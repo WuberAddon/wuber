@@ -30,6 +30,7 @@ One-line index of the helper scripts here (the full list with their flags is in 
 - `suite-par.sh <tree> [N] [filter] [flags]`: the full suite over parallel shards, joined into one result. See below.
 - `make-baseline.sh <repo> <commit> [shards] [out]`: makes `tests/transcripts/baseline.txt` from two full runs on a fresh clone and keeps it only when both transcripts are byte-identical (`--help`).
 - `suite-guard.sh`: helpers sourced by `suite-par.sh` (machine-wide lock, result cache, shard count).
+- `pr-checks.sh <tree>`: every check before a pull request, one summary line; it picks the fast or the full gate from the branch's changes (`pr-scope.lua`, which says why). Test: `tests/lessons/pr_gate_scope_test.lua`.
 - `suite-win.sh`, `suite.sh`: the serial runs (`suite.sh` queues through the same portable lock as `suite-par.sh`; no `flock` needed).
 - `layout-check.lua`: the layout sweep of the screens (`--probe <fixture>` lets a probe fixture's measured "was it cut" answers decide for the strings it measured and prints "N of M current strings unmeasured"; `--text-rule flat` is the first draft's flat 6% (a proof only); `--collect-labels <file>` lists every drawn string with its font, size and box; `--comfort` adds the comfort guards: the colour-blind check of the state colours; `--config WxH@scale,uiN` judges at the game's measured text widths).
 - `rec/probe-labels.lua`: turns that list into the probe's `P.LABELS` block (`data`) or a labelled DERIVED fixture (`derive`); see its header.
