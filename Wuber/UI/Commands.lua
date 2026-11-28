@@ -4,7 +4,7 @@
 -- API: W.SelfTest, W.SlashCommand, W.MissingParts, SLASH_WUBER1, SLASH_WUBER2, BINDING_HEADER_WUBER, BINDING_NAME_WUBER_TOGGLE
 -- Internals: (none)
 -- Uses: (none: Core via W)
--- Later: FX.Emblem (W.Emblem.Command: /wuber emblem), UI.Bug (UI.Bug.Open: /wuber bug), UI.Tips (IsOn, SetOn, ShowNow, ShowAgain: /wuber tips),
+-- Later: Core.Perf (W.Perf.Command: /wuber perf), FX.Emblem (W.Emblem.Command: /wuber emblem), UI.Bug (UI.Bug.Open: /wuber bug), UI.Tips (IsOn, SetOn, ShowNow, ShowAgain: /wuber tips),
 --   /wuber why: UI.Tips (Why), UI.Bird (Why), UI.FlightPins (Why), UI.InFlight (Why), UI.Driver.Customers (WhyInvite), UI.Rider.Home (WhyUsual, WhyBounty),
 --   UI.Coach (Why), Net.Update (Why), UI.Moments (WhyMilestone), UI.WhatsNew (Why)
 -- Events: listens login; fires SETTINGS
@@ -607,6 +607,8 @@ local function run(msg)
 		updates(rest)
 	elseif cmd == "bug" then
 		bug()
+	elseif cmd == "perf" and type(W.Perf) == "table" and type(W.Perf.Command) == "function" then
+		return select(2, W.Safe("perf", W.Perf.Command, rest))
 	elseif cmd == "emblem" and type(W.Emblem) == "table" then
 		W.Safe("emblem", W.Emblem.Command, rest)
 	else
