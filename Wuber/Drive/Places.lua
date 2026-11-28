@@ -682,9 +682,14 @@ function DR.PublicWant(text)
 			if rest and rest ~= "" and rest:find("^s?um") then buyer = true end
 		end
 	end
-	for w in norm:gmatch("%S+") do
+	local words = {}
+	for w in norm:gmatch("%S+") do words[#words + 1] = w end
+	for i, w in ipairs(words) do
 		if SELL[w] and not (buyer and SOFT_SELL[w]) then return nil end
-		if TOPIC[w] or summonish(w) or topicish(w) or mineKw[w] then topic = true end
+		local isPort = (w == "port" or w == "ports")
+		local portOK = not isPort or words[i + 1] == "to" or words[i + 1] == "2" or words[i + 1] == "me"
+			or words[i - 1] == "mage" or (words[i + 1] ~= nil and DR.PlaceEntry(words[i + 1]) ~= nil)
+		if (not isPort and TOPIC[w]) or (isPort and portOK) or summonish(w) or topicish(w) or mineKw[w] then topic = true end
 		if WANT[w] then want = true end
 		if SELLISH[w] then sellish = true end
 		for _, p in ipairs(JOINED) do
@@ -704,8 +709,6 @@ function DR.PublicWant(text)
 		-- a price with no ask is an advert: "70s", "1g", "50 silver", "2 gold"
 		if norm:find(" %d+ ?[gs] ") or norm:find(" %d+ ?silver ") or norm:find(" %d+ ?gold ") then return nil end
 	end
-	local words = {}
-	for w in norm:gmatch("%S+") do words[#words + 1] = w end
 	local function notPlace(w)
 		return TOPIC[w] or WANT[w] or SELLISH[w] or mineKw[w] or summonish(w) or topicish(w)
 	end

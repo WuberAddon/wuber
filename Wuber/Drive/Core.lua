@@ -68,6 +68,8 @@ DR.OPT_DEFAULTS = {
 	-- (2.4, the author's yes of 21 Nov 2026) one whisper back to a clear public request for your place
 	-- (Drive.AutoReply); off: such a line only waits as a lead
 	autoReply = true,
+	-- (#209) also answer mage portal requests for your place while autoReply is on
+	answerPortals = true,
 	watchChannels = "services, trade, lookingforgroup, world, general",
 	keywords = DR.KEYWORDS,
 	whisperMode = "auto", autoTrade = true, acceptUnder = false, remindPay = true, kickAfter = true,
