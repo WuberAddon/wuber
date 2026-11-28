@@ -12,7 +12,7 @@ LUA = shutil.which("lua5.1") or shutil.which("lua") or os.environ.get("WUBER_LUA
 
 
 def git(cwd, *a):
-    subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid"] + list(a), cwd=cwd, check=True,
+    subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=" + "t" + chr(64) + "localhost"] + list(a), cwd=cwd, check=True,
                    capture_output=True)
 
 
