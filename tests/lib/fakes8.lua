@@ -161,7 +161,7 @@ return function(H, World, Client)
 
 		-- NPCs (World:addNpc) are not players; enemies are the other faction (or a hostile NPC)
 		api.UnitIsPlayer = function(unit) local u = client:unit(unit) return u ~= nil and not u.npc end
-		api.UnitGUID = function(unit) local u = client:unit(unit) return u and guid(u) or nil end
+		api.UnitGUID = function(unit) local u = client:unit(unit) if u and client.secrets.guid then return H.SECRET end return u and guid(u) or nil end
 		local function enemies(x, y)
 			if x.npc or y.npc then
 				if x.npc and y.npc then return false end
