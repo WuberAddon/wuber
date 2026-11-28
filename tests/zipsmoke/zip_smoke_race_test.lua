@@ -10,7 +10,9 @@ T.test("zip smoke race: the fixtures are not in the shared tests/out folder", fu
 	local src = f:read("*a")
 	f:close()
 	ok(not src:find("/out/zip-smoke-selftest", 1, true), "the zip smoke fixtures must not be a fixed folder under tests/out")
-	ok(not src:find('"/f" .. n', 1, true), "the fixture folder must not be f<n> in a root every process shares")
+	local rootLine = src:match("\nlocal root = [^\n]*") or ""
+	ok(rootLine ~= "" and not rootLine:find("T.dir", 1, true), "the fixture root must not be built from the shared tests folder")
+	ok(src:find("os.tmpname", 1, true) and src:find("os.time", 1, true), "the fixture root must be unique to each process")
 end)
 
 -- guard: infra (on the old shared folder this can only fail when the processes overlap in time, so it is a probe, not a proof)
