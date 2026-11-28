@@ -262,5 +262,45 @@ class Licence(unittest.TestCase):
         self.assertIn("X-License", r.stderr)
 
 
+@unittest.skipUnless(__import__("shutil").which(os.environ.get("WUBER_LUA") or "lua5.1"), "needs lua5.1 (WUBER_LUA)")
+class Smoke(unittest.TestCase):
+    """--smoke: the built zip is unpacked and loaded (needs lua5.1; WUBER_LUA names another)."""
+
+    @staticmethod
+    def own_zip(change=None):
+        import io
+        buf = io.BytesIO()
+        top = os.path.join(os.path.dirname(HERE), "Wuber")
+        with zipfile.ZipFile(buf, "w") as z:
+            for dp, _, fn in os.walk(top):
+                for f in fn:
+                    p = os.path.join(dp, f)
+                    arc = "Wuber/" + os.path.relpath(p, top).replace(os.sep, "/")
+                    with open(p, "rb") as fh:
+                        data = fh.read()
+                    if change:
+                        data = change(arc, data)
+                    z.writestr(arc, data)
+        return buf.getvalue()
+
+    def test_the_repos_own_addon_passes_the_smoke(self):
+        folder, problems = M.smoke_zip(self.own_zip(), None, os.path.dirname(HERE))
+        self.assertEqual(problems, [], folder)
+
+    def test_a_toc_with_another_version_fails_the_smoke(self):
+        def change(arc, data):
+            if arc == "Wuber/Wuber.toc":
+                return data.replace(b"## Version: ", b"## Version: 9.", 1)
+            return data
+        folder, problems = M.smoke_zip(self.own_zip(change), None, os.path.dirname(HERE))
+        self.assertTrue(any("W.VERSION" in p for p in problems), problems)
+
+    def test_smoke_cannot_go_with_check_only(self):
+        d, _ = repo(ADDON)
+        r = cli(d, "--check-only", "--smoke", "HEAD", "--curseforge", tempfile.mkdtemp())
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("--smoke needs a build", r.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()

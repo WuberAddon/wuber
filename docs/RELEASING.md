@@ -15,7 +15,7 @@ Only the maintainer tags, uploads and publishes. Nobody else pushes a tag or mak
 ## Tag and zip
 1. Set the version in `Wuber/Wuber.toc` (`## Version`) and `W.VERSION` in `Wuber/Core/Base.lua` (the zip tool can stamp both into the zip's copy from a `-dev` version).
 2. Tag the release commit `v<version>` (maintainer only).
-3. Build the zip from the tag: `python tools/make_release_zip.py --version <version> v<version> Wuber-<version>.zip`. It builds from committed files only, checks the TOC and version, refuses personal words, e-mail addresses and local paths, and checks that every file the TOC lists is in the zip.
+3. Build the zip from the tag: `python tools/make_release_zip.py --version <version> --smoke v<version> Wuber-<version>.zip` (the `--smoke` part unpacks the zip into an empty folder, checks that every TOC carries the version and every listed file is there and compiles, and loads the unpacked addon in the fake game; it needs lua5.1 or `WUBER_LUA`). It builds from committed files only, checks the TOC and version, refuses personal words, e-mail addresses and local paths, and checks that every file the TOC lists is in the zip.
 4. Unzip it into a clean `Interface\AddOns` and start the game once to see Wuber load without errors.
 
 ## What is NOT shipped
