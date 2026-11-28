@@ -125,6 +125,7 @@ local function openDriver(spot, wantPublic)
 	w:advance(15)
 	local DR = a.W.Drive
 	DR.opts().autoInvite = true
+	DR.opts().answerPortals = false
 	if wantPublic then
 		DR.opts().watchPublic = true
 		DR.opts().autoPublic = true
@@ -451,6 +452,7 @@ local function openReplyDriver(spot)
 	w:advance(15)
 	local DR = a.W.Drive
 	DR.opts().autoInvite = true
+	DR.opts().answerPortals = false
 	DR.opts().watchPublic = true
 	ok(DR.SetOpen(true), spot .. ": driver open")
 	w:advance(3)

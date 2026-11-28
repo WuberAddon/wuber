@@ -56,6 +56,8 @@ local PROBES = {
 		label = function(ctl) return ctl.label:GetText() end },
 	{ key = "drive.autoReply", sec = "driving", adv = true, kind = "toggle",
 		get = function(W) return W.Drive.opts().autoReply == true end },
+	{ key = "drive.answerPortals", sec = "driving", adv = true, kind = "toggle",
+		get = function(W) return W.Drive.opts().answerPortals ~= false end },
 	{ key = "drive.watchChannels", sec = "driving", adv = true, kind = "field", alt = "trade world",
 		get = function(W)
 			local v = W.Drive.opts().watchChannels
