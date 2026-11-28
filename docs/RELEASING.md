@@ -4,6 +4,7 @@ Only the maintainer tags, uploads and publishes. Nobody else pushes a tag or mak
 
 ## Before you start
 1. Every pull request for the release is merged. `main` is green locally: `lua5.1 tools/check.lua`, the whole suite (`WUBER_LUA=lua5.1 bash tools/suite-par.sh .`), `lua5.1 tools/layout-check.lua`, and the scrub check `python scrub-check.py . --patterns scrub-patterns.public.txt` with 0 hits.
+   Also check that every closed bug issue has a test or a ledger line: the `--issues` run in `docs/KNOWN-BUGS.md` ("Closed bug issues") must say 0 problems.
 2. Regenerate the generated files once, after the last merge: `lua5.1 tools/map.lua --write` (ARCHITECTURE.md), then `lua5.1 tools/map.lua --check` must pass.
 3. Play-test the build in the real game (the checks cannot show everything; see tests/README.md, "What tests cannot prove").
 

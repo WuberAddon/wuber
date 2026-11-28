@@ -26,6 +26,12 @@ Ids never change and are never reused. Add new ones at the end.
 - `lua5.1 tools/known-bugs-check.lua` fails on a duplicated KB id, a malformed line, a test file that
   does not exist, or a test name that is not in that file. The suite runs it
   (`tests/tools/known_bugs_check_test.lua`).
+- **Closed bug issues.** Before a release, every issue with the label `bug` that was closed as completed must be
+  named as `#<number>` in a line here or in a test under `tests/`. Issues labelled `duplicate`, `invalid`,
+  `wontfix` or `resolution:*`, and issues with a `released:<version>` label for a release that is already out, are
+  left out. A real gap goes in `tests/fixtures/closed-issue-gaps.txt` with a reason; the check says when a gap is no
+  longer needed. Run: `gh issue list --state closed --limit 500 --json number,title,labels,stateReason > closed.json`
+  (outside the repository), then `lua5.1 tools/known-bugs-check.lua --issues closed.json`.
 - Not every old fixed bug is here yet. Bugs whose test is only named by round folder, or has no test
   that cites the bug, are left out until someone links them to a real test. Add them as you find them.
 

@@ -1,0 +1,7 @@
+# Closed bug issues that no test and no docs/KNOWN-BUGS.md line names yet (tools/known-bugs-check.lua --issues).
+# One line each: <issue number><TAB><reason>. The reason is required. When a test or a ledger line names the issue
+# as #<number>, delete its line here (the check reports a gap that is no longer needed).
+59	Closed before the check existed: the fix has a test, but its name does not cite #59; add the number to the test name or a ledger line.
+60	Closed before the check existed: a tool fix, covered by tools/test_rerun_fixed_repro.py, which does not cite #60.
+82	Closed before the check existed: the fix has a test, but its name does not cite #82; add the number to the test name or a ledger line.
+98	Closed before the check existed: the fix has a test, but its name does not cite #98; add the number to the test name or a ledger line.
