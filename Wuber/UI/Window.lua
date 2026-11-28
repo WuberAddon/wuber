@@ -766,7 +766,7 @@ local function maybeSimpleNote()
 		db.simpleNote = nil
 		return
 	end
-	if KitMod.inCombat() then return end
+	if not UI.MayOpen("toast") then UI.WhenMayOpen("toast", function() W.Safe("simpleNote", maybeSimpleNote) end, { key = "simpleNote", every = 1, max = 120 }) return end -- (waits for a fight, a cinematic, the map, another card of ours)
 	db.simpleNote = nil
 	if type(UI.Toast) == "function" then
 		UI.Toast("Wuber is simpler now. Everything else is in Settings: Advanced mode.", "info")
