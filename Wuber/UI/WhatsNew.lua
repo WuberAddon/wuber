@@ -44,6 +44,12 @@ Mod.NOTES = {
 		"The flight master's map shows price tags beside places an open driver summons to, and mid-flight Wuber may offer a faster summon.",
 	},
 }
+Mod.NOTES["2.4.4"] = {
+	title = "What's new in Wuber 2.4",
+	"Settings has a new Theme row: Classic, Daylight, Night or Fel. The window changes colour at once.",
+	"If a driver removes you from the group at the summon box, the ride now ends with \"Removed from the group\". Map pulses are calmer.",
+	"Drivers: Customers shows the last ride's tip, and you can type \"WTS\" in your own advert line.",
+}
 Mod.NOTES["2.4.2"] = Mod.NOTES["2.4.3"] -- the same card for a 2.4.2 build (no new words; 2.4.3 only fixes and polishes)
 
 local K = { W = 300, PAD = 16, TOP = 56, FOOT = 70, LINK = 30, TOP_Y = -120, GAP = 32, WATCH = 0.25, FIRST = 3, RETRY = 10, TRIES = 60, SLOW = 30, MINH = 120 }
