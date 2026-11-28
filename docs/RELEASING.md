@@ -7,6 +7,20 @@ Only the maintainer tags, uploads and publishes. Nobody else pushes a tag or mak
 2. Regenerate the generated files once, after the last merge: `lua5.1 tools/map.lua --write` (ARCHITECTURE.md), then `lua5.1 tools/map.lua --check` must pass.
 3. Play-test the build in the real game (the checks cannot show everything; see tests/README.md, "What tests cannot prove").
 
+## Issues: labels and closing fixed issues
+
+Labels on issues (created in the repository; nobody else's issue labels are changed by this):
+- `confirmed`: a failing test or a real game recording shows the bug.
+- `has-pr`: a pull request for the issue is open.
+- `fix-merged`: the fix is on `main`, but no release has it yet.
+- `released:v<version>`: the fix is in that release (one label per version, created when the release is prepared).
+- `needs-info`: the report is missing what is needed to reproduce it.
+- `known-issue`: a real bug that is not planned for a fix yet; it is listed in `docs/KNOWN-BUGS.md`.
+
+The `google` label means the work is assigned to another contributor. Do not change its meaning or use it for anything else.
+
+**Before publishing:** close every issue whose fix is in this release, before the release is published. For each one, add the label `released:v<version>` (create it if it does not exist), close the issue as completed, and write one line that names the version, for example "Fixed in v2.4.4." Issues still labelled `fix-merged` after that have a fix on `main` that is not in this release.
+
 ## Changelog
 1. Write `release/CHANGELOG-<version>.md`: what changed for players, in plain words, newest first. Say if new files were added (then: exit the game completely and start it again; `/reload` is not enough) and list them.
 2. Describe nothing about price. No personal names, paths, job or process numbers.
