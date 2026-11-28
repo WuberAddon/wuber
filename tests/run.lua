@@ -2187,6 +2187,7 @@ for _, part in ipairs({ "core/registry_test", "core/base_test",
 	"ui/driver/demand_test", "ui/driver/customers_test", "ui/driver/draw_test", "ui/driver/build_test", "ui/driver/rows_test", "ui/driver/sheets_test", "ui/accessibility_esc_test", "ui/accessibility_enter_test", "ui/driver/raid_test", "ui/driver/mini_test", "ui/driver/earnings_test", "fx/gold_test", "fx/emblem_test", "fx/badge_test",
 	"theme/tokens_test", "theme/widgets_test", "theme/noglow_test", "theme/segmented_test", "harness_draw", "theme/forms_test", "ui/lists_test", "drive/button_test",
 	"drive/button_seen_test", "drive/blocked_toast_test", "ui/chatclear_test", "ui/crewoffer_clear_test", "run1_h_removal",
+	"scenes/scenes_test",
 	"upgrade/upgrade_saved_vars", -- F2: saved data of older versions upgrades cleanly
 	"r24_d_hold", -- BRIEF24 F1 (group D): the alpha hold covers a texture's SetAlpha
 	"r24_e_proof", -- BRIEF24 F2 (group E): SetAlpha held during A.SlideIn / A.ZoomIn

@@ -242,6 +242,20 @@ After the tests, `run.lua` prints:
   `C_Club.AcceptInvitation` without a hardware click is a violation. Counters:
   `client.clubChannelAdds`, `client.commSends`, `client.acceptInvitationCalls`, `w.clubInvitesSent`.
 
+## Scene counts with budgets (tests/scenes/scenes_test.lua)
+Each scene plays one situation in the fake game (login, login with everything off, a busy capital with 200 Trade lines,
+the same as a driver, a summon, a flight map, and logins on saved data from older versions) and counts what Wuber does:
+chat lines, sounds, alerts, raid-warning lines and automatic actions (addon messages sent, rule violations). The ceilings
+are in `tests/fixtures/scene-budgets.lua`; the counter is `tests/lib/scenecount.lua`.
+- Counts gate. A red scene is a bug in the addon: the ceiling is not raised to turn it green.
+- A scene that is in the table but not in the test (or the other way round) fails: a skipped scene fails.
+- Time only warns. `WUBER_TIME_BUDGETS=warn` (the default) prints a line; `WUBER_TIME_BUDGETS=fail` fails a slow scene on
+  a quiet machine. On CI (`CI` set) time never fails.
+- Memory: the login figure (KB after a full collect) is frozen at code freeze; the test allows 3 % over it.
+- Budgets move once per release, at code freeze, with a line in the "Moves" list of the fixture.
+- `WUBER_SCENES_PRINT=1 lua5.1 tests/run.lua "scenes:"` prints the measured figures.
+- The saved data of older versions comes from `tests/fixtures/upgrade/` (2.2 rider, 2.3.1 driver); there is no 2.4.3 file yet.
+
 ## What tests cannot prove
 
 The fake game is a model. Each line: a thing it does not simulate (or models from too little evidence), and the check in the game that covers it. A green suite says nothing about these.

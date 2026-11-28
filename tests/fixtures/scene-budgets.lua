@@ -1,0 +1,23 @@
+-- tests/fixtures/scene-budgets.lua: the ceilings for tests/scenes/scenes_test.lua (A4 of the testing review).
+-- COUNTS gate: a scene whose count goes above its ceiling fails. TIMES (ms) never gate on CI: they warn
+-- (WUBER_TIME_BUDGETS=warn, the default) or fail on a quiet machine (WUBER_TIME_BUDGETS=fail).
+-- Rules for this file:
+--   * A red scene is a bug in the addon, not a reason to raise a number.
+--   * A ceiling moves once per release, at code freeze, with one line in the table below saying why.
+--   * Memory: the login figure is frozen at the last code freeze; the test allows +3 % over it.
+--   * A scene that does not run (skipped, missing from the test, missing here) fails.
+-- Moves:
+--   2.4.4 first figures, measured in the fake game on the commit that added this file (counts exact; ms is a loose warning line).
+return {
+	memory = { login_kb = 13100, frozen_at = "2.4.4 (first figure)" }, -- KB one login holds after a full collect; measured 12833 to 13066
+	scenes = {
+	login                 = { chat = 0, sound = 0, alert = 0, raid = 0, auto = 1, ms = 1000 },
+	login_everything_off  = { chat = 0, sound = 0, alert = 0, raid = 0, auto = 1, ms = 1000 },
+	upgrade_rider_22      = { chat = 0, sound = 0, alert = 0, raid = 0, auto = 3, ms = 1000 },
+	upgrade_driver_231    = { chat = 1, sound = 0, alert = 0, raid = 0, auto = 4, ms = 1000 },
+	busy_capital          = { chat = 0, sound = 0, alert = 0, raid = 0, auto = 0, ms = 1000 },
+	busy_capital_driver   = { chat = 0, sound = 0, alert = 0, raid = 0, auto = 0, ms = 1000 },
+	summon                = { chat = 0, sound = 0, alert = 0, raid = 0, auto = 0, ms = 1000 },
+	flight                = { chat = 0, sound = 0, alert = 0, raid = 0, auto = 0, ms = 1000 },
+	},
+}
