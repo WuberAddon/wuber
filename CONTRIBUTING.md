@@ -3,7 +3,7 @@
 Thank you for helping. Wuber is a World of Warcraft addon (Lua 5.1) with a fake game, so every change can be proven without the game.
 
 ## Licence of contributions
-By opening a pull request you agree that your contribution is licensed under the MIT License, as in LICENSE.
+By opening a pull request you agree that your contribution is licensed under the GNU General Public License, version 3 only (GPL-3.0-only), as in LICENSE.
 
 ## Run the checks
 You need Lua 5.1 (not LuaJIT), Python 3, and Git Bash on Windows. Run from the repository root (or your worktree). See [docs/RUNNING-TESTS.md](docs/RUNNING-TESTS.md) for setup, what a pass looks like and where failures are written.

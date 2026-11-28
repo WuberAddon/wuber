@@ -1,11 +1,24 @@
 Wuber
-Copyright (c) 2026 Anita Lift. Released under the MIT License (see LICENSE).
+Copyright (c) 2026 Anita Lift. Licensed under the GNU General Public License, version 3 only (SPDX: GPL-3.0-only).
+The full text is in LICENSE; the release zip carries a copy as Wuber/LICENSE.
 
-Third-party material included in this repository:
+Wuber is released without any warranty; see the licence. Old tagged releases (before this change) stay under the MIT License.
+
+What the licence covers, and what it does not:
+
+  Code: every Lua, XML, Python and JavaScript file written for Wuber (Wuber/, lab/, tools/, tests/) is under the GPL-3.0-only.
+
+  Art and logo: the textures in Wuber/Media (drawn by the scripts in tools/ or by the author), the Wuber logo and wordmark in
+  brand/ and any sound are NOT relicensed by this change. They stay under the terms they were published with (textures: the MIT
+  License as in the old releases; logo and wordmark: the author's own terms, shown only to name Wuber). The scripts that draw the
+  textures are code and are GPL-3.0-only. See docs/THIRD-PARTY.md.
+
+Third-party material included in this repository (the full list, with licences and what is shipped, is docs/THIRD-PARTY.md):
 
   Inter (Inter-Regular.ttf, Inter-Medium.ttf, Inter-Bold.ttf in Wuber/Media/fonts/)
     Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter)
     Licensed under the SIL Open Font License, Version 1.1. The licence text is in Wuber/Media/fonts/OFL.txt.
+    The fonts keep that licence; it allows them to be bundled with GPL software. They are not relicensed.
 
   Poppins (fonts inside tests/round1/, an old copy of the addon's media kept as a test fixture)
     Copyright 2020 The Poppins Project Authors (https://github.com/itfoundry/Poppins)
@@ -13,9 +26,6 @@ Third-party material included in this repository:
     These fonts are not part of the current addon and are not shipped in a release.
 
 The wordmark in brand/wuber-logo*.png is set in Poppins (see above).
-
-All textures in Wuber/Media were drawn by the scripts in tools/ (make_media.py, make_fx.py, art/still.py) or made by
-the author, and are released under the MIT License like the code.
 
 World of Warcraft, Blizzard Entertainment and related names are trademarks of Blizzard Entertainment, Inc. Wuber is a
 fan-made addon. It is not made, endorsed or supported by Blizzard. Wuber ships no Blizzard art or data files; it uses the

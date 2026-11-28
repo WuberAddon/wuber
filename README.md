@@ -43,5 +43,5 @@ Work is tracked in the Issues tab. Open a branch, make the change with a test, o
 Font: Inter (SIL Open Font License 1.1). Logo art by Anita Lift.
 
 ## Licence
-MIT (see LICENSE). Inter fonts are under the SIL Open Font License (see NOTICE).
+GNU General Public License, version 3 only (GPL-3.0-only; see LICENSE). Releases tagged before this change stay under the MIT License. Inter fonts are under the SIL Open Font License; the art and logo are not relicensed (see NOTICE and docs/THIRD-PARTY.md).
 World of Warcraft is a trademark of Blizzard Entertainment; Wuber is not affiliated with Blizzard.

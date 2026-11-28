@@ -2,6 +2,7 @@
 ## Title: Wuber Lab (developer only - never ship)
 ## Notes: Test mode for Wuber (and the old summoning addon): the test plan in game, logs, a checklist, fake drivers, screenshots of every screen. Developer only; never ship it.
 ## Author: Wuber
+## X-License: GPL-3.0-only
 ## Version: 1.2.0
 ## OptionalDeps: Wuber, RitualRides
 ## SavedVariables: WuberLabDB

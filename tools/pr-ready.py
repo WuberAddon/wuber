@@ -248,7 +248,7 @@ def pr_body(a, results, skipped):
         "## Check results",
         *rows, "",
         "Checks run by tools/pr-ready.py on the pushed commit.", "",
-        "By opening this pull request I agree that my contribution is licensed under the MIT License (see LICENSE).",
+        "By opening this pull request I agree that my contribution is licensed under the GNU General Public License, version 3 only (see LICENSE).",
     ]) + "\n"
 
 

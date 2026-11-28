@@ -87,6 +87,8 @@ When Blizzard fix their end, I'll update Wuber so syncing is instant and nobody 
 
 ---
 
+Licence: GNU General Public License version 3 only (GPL-3.0-only). The licence text is in the zip as Wuber/LICENSE. Versions tagged before this change stay under the MIT License. The art and logo are not relicensed.
+
 Source code and bug reports: [https://github.com/WuberAddon/wuber](https://github.com/WuberAddon/wuber)
 
 Found a bug or got an idea? Leave a comment and I'll have a look. You can also open an issue on GitHub.
