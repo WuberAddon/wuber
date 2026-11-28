@@ -8,7 +8,7 @@
 #     full suite on every pull request, and a branch like that cannot change another test's result except through shared state.
 #   FULL gate, for anything else (addon code, tools, a changed or deleted test, test machinery):
 #     1. lua5.1 tools/check.lua
-#     2. the full suite (tools/suite-par.sh, --shards N, default 16); --baseline <file> compares the transcript with that file
+#     2. the full suite (tools/suite-par.sh, --shards N, default 4, never more than 4); --baseline <file> compares the transcript with that file
 #        (WUBER_BASELINE, --compare-transcript); --record <file> records this tree's transcript and copies it there
 #     3. AT THE SAME TIME as 2, the layout check: --layout full (every shot and the route walks), quick (--quick), none, or
 #        auto (the default: full, but skipped when nothing under Wuber/ or the layout check's own files changed)
@@ -17,13 +17,16 @@
 # Usage: bash tools/pr-checks.sh <repo or worktree> [--mode auto|fast|full] [--base REF] [--baseline FILE | --record FILE]
 #                                [--layout auto|full|quick|none] [--private FILE] [--shards N] [--no-suite]
 # --mode fast on a branch that needs the full gate is refused (exit 2). --baseline and --record always mean the full gate.
+# CPU (tools/cpu-friendly.sh): the run drops itself to below-normal priority at the start, so every process it starts is
+# below normal too, and looks for the game (Wow.exe) at the start and before each phase: while it runs, at most 2 shards
+# (never more than half the cores) and the fast gate's runs at most 2 at a time; it prints a "pr-checks: cpu" line when that changes.
 # Lua 5.1: lua5.1 on the PATH, or LUA / WUBER_LUA. Python: python, or PYTHON.
 # Every step's full output goes to tests/out/pr-checks-<step>.txt; the LAST line printed is the summary:
 #   pr-checks: mode=<fast|full> check=<ok|FAIL> suite=<passed>/<failed>[x3] transcript=<same|DIFF|recorded|-> layout=<problems|skip|-> scrub=<0|HITS>/<0|HITS|-> => PASS|FAIL
 # Exit 0 when everything passed.
 if [ "$1" = "--help" ] || [ -z "$1" ]; then awk 'NR > 1 && /^#/ { print; next } NR > 1 { exit }' "$0"; exit 0; fi
 dir="$1"; shift
-baseline=""; record=""; layout="auto"; private=""; shards=16; suite=1; mode=auto; base=origin/main
+baseline=""; record=""; layout="auto"; private=""; shards=4; suite=1; mode=auto; base=origin/main
 while [ $# -gt 0 ]; do
   case "$1" in
     --baseline) baseline="$2"; shift ;;
@@ -42,6 +45,20 @@ case "$mode" in auto|fast|full) ;; *) echo "pr-checks: --mode auto, fast or full
 LUA="${WUBER_LUA:-${LUA:-lua5.1}}"
 PY="${PYTHON:-python}"
 here="$(cd "$(dirname "$0")" && pwd)"
+# CPU-friendly run (tools/cpu-friendly.sh); a copy of this script without it keeps 4 shards at most and normal priority
+if [ -f "$here/cpu-friendly.sh" ]; then
+  . "$here/cpu-friendly.sh"
+else
+  friendly_wow() { return 1; }
+  friendly_shards() { local w="${1:-4}"; [ "$w" -gt 4 ] && w=4; echo "$w"; }
+  friendly_beside() { return 0; }
+  friendly_note() { :; }
+  friendly_lower() { :; }
+fi
+friendly_lower "$here"
+cpu_state=""
+cpu_phase() { local s=off; friendly_wow && s=on; [ "$s" != "$cpu_state" ] && friendly_note "$1"; cpu_state="$s"; }
+cpu_phase start
 cd "$dir" || exit 2
 mkdir -p tests/out
 out=tests/out
@@ -76,6 +93,7 @@ if [ "$mode" = fast ] && [ "$smode" != fast ]; then echo "pr-checks: REFUSED --m
 [ "$mode" = full ] && { smode=full; sreason="--mode full"; }
 echo "pr-checks: $smode gate: $sreason"
 # 1. check.lua
+cpu_phase check
 if "$LUA" tools/check.lua > "$out/pr-checks-check.txt" 2>&1; then chk=ok; else chk=FAIL; fail=1; fi
 st="-"; tr="-"; lay="-"
 if [ "$smode" = fast ]; then
@@ -84,7 +102,12 @@ if [ "$smode" = fast ]; then
   # 3. the new tests, 3 runs at once (an order or state problem inside them shows as a run that differs)
   plist=$(printf '%s\n' "$parts" | grep . | sort -u | paste -sd, -)
   if [ -n "$plist" ]; then
-    for i in 1 2 3; do timeout 900 "$LUA" tests/run.lua --files="$plist" > "$out/pr-checks-fast-$i.txt" 2>&1 & done
+    cpu_phase tests
+    for i in 1 2 3; do
+      # while the game runs, the third run waits for the first two
+      [ "$i" = 3 ] && friendly_wow && wait
+      timeout 900 "$LUA" tests/run.lua --files="$plist" > "$out/pr-checks-fast-$i.txt" 2>&1 &
+    done
     wait
     tp=0; tf=0
     for i in 1 2 3; do
@@ -102,19 +125,23 @@ fi
 if [ "$layout" = auto ]; then
   if printf '%s\n' "$scope" | grep -q '^layout=skip'; then layout=none; lay=skip; else layout=full; fi
 fi
-# 3. the layout check, started first so it runs while the suite runs
+# 3. the layout check, started first so it runs while the suite runs (after it while the game runs on a small PC)
 lpid=""
-if [ "$layout" != "none" ]; then
+cpu_phase suite
+beside=1; friendly_beside || beside=0
+start_layout() {
   lflags=()
   [ "$layout" = quick ] && lflags=(--quick)
   "$LUA" tools/layout-check.lua "${lflags[@]}" > "$out/pr-checks-layout.txt" 2>&1 &
   lpid=$!
-fi
+}
+[ "$layout" != "none" ] && [ "$beside" = 1 ] && start_layout
 # 2. the suite
 if [ "$suite" = 1 ]; then
   flags=()
   if [ -n "$baseline" ]; then flags=(--compare-transcript); export WUBER_BASELINE="$baseline"; fi
   if [ -n "$record" ]; then flags=(--record-transcript); fi
+  shards=$(friendly_shards "$shards")
   WUBER_LUA="$LUA" bash tools/suite-par.sh . "$shards" "${flags[@]}" > "$out/pr-checks-suite.txt" 2>&1
   code=$?
   counts=$(grep -E '[0-9]+ passed, [0-9]+ failed' "$out/pr-checks-suite.txt" | tail -n 1)
@@ -126,6 +153,7 @@ if [ "$suite" = 1 ]; then
   if [ -n "$record" ]; then cp "$out/transcript.txt" "$record" && tr=recorded || tr=FAIL; fi
   if [ "$code" != 0 ] || [ "${f:-1}" != 0 ] || [ "$tr" = DIFF ] || [ "$tr" = FAIL ]; then fail=1; fi
 fi
+[ "$layout" != "none" ] && [ "$beside" = 0 ] && { cpu_phase layout; start_layout; }
 if [ -n "$lpid" ]; then
   wait "$lpid"
   lcode=$?
@@ -134,6 +162,7 @@ if [ -n "$lpid" ]; then
   [ "$lcode" != 0 ] && { fail=1; lay="$lay(exit $lcode)"; }
 fi
 # 4. the scrub check on the committed tree
+cpu_phase scrub
 tmp="$out/pr-checks-archive"
 rm -rf "$tmp"; mkdir -p "$tmp"
 git archive HEAD | tar -x -C "$tmp"

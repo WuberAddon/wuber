@@ -48,6 +48,8 @@ Wuber has a fake copy of the game's API (`tests/harness.lua`), so the addon is t
 
 It looks at what the branch changed against `origin/main` and picks the gate. `--mode full` forces the full gate; `--mode fast` on a branch that needs the full gate is refused. The first line it prints says which gate and why; the last line is the summary (`pr-checks: mode=fast ... => PASS`).
 
+It keeps the PC usable: it runs at most 4 shards, drops itself to below-normal priority (so every process it starts is below normal too), and while the game (`Wow.exe`) runs it uses at most 2 shards, never more than half the cores. It looks for the game at the start and again before each phase and prints a `pr-checks: cpu` line when that changes (`tools/cpu-friendly.sh`).
+
 The two gates:
 
 - **Fast gate** (about a minute): the branch only adds new `tests/<folder>/<name>_test.lua` files in a folder that already exists, or edits Markdown outside `Wuber/` and `lab/`. It runs `tools/check.lua`, the click ratchet, the new test files 3 times at once (plus the test files that name a changed Markdown file) and the scrub check. The hosted checks then run the full suite on the pull request.
