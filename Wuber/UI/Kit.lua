@@ -585,14 +585,14 @@ local GATE = {
 	rank = { bird = 1, inflight = 2, splash = 3, bug = 3, wrapped = 3, pay = 3, tip = 4, coach = 4, crew = 5, raincheck = 5,
 		milestone = 6, rank = 4, news = 7, toast = 8 },
 	-- the rules a thing does not ask: Skip the bird lives on the flight map and the mid-flight offer sends the player to the world map; the
-	-- pay window asks only for combat, a cinematic and the map (money is owed); a toast has no login wait; a ride toast ("toastnow", the
+	-- pay window asks only for combat, a cinematic and the map (money is owed); a toast has no login wait; a raincheck offer (the answer to the rider's own ask) asks for combat, a cinematic and the map only; a ride toast ("toastnow", the
 	-- player must act at once) waits for a cinematic only
 	skip = {
 		bird = { map = true }, inflight = { map = true },
-		pay = { login = true, other = true }, toast = { login = true }, toastnow = { combat = true, login = true, map = true, other = true },
+		pay = { login = true, other = true }, toast = { login = true }, raincheck = { login = true, other = true }, toastnow = { combat = true, login = true, map = true, other = true },
 	},
 	loginAt = nil,
-	cinematicAt = nil, -- set by CINEMATIC_START / PLAY_MOVIE, cleared by CINEMATIC_STOP / STOP_MOVIE (a stop that never came ends by itself)
+	cinematicAt = nil, -- set by CINEMATIC_START, cleared by CINEMATIC_STOP (a stop that never came ends by itself; a movie is read from MovieFrame)
 	CINEMATIC_MAX = 600,
 }
 
@@ -702,13 +702,13 @@ end
 -- itself listens to W.Listen("MAYOPEN_CLOSED", fn(reason)) and puts itself away NOT SEEN, then asks again through UI.WhenMayOpen.
 function UI.GameClosed(reason) W.Fire("MAYOPEN_CLOSED", reason) end
 W.On("PLAYER_REGEN_DISABLED", function() UI.GameClosed("combat") end)
-for _, ev in ipairs({ "CINEMATIC_START", "PLAY_MOVIE" }) do
+for _, ev in ipairs({ "CINEMATIC_START" }) do
 	W.On(ev, function()
 		GATE.cinematicAt = now()
 		UI.GameClosed("cinematic")
 	end)
 end
-for _, ev in ipairs({ "CINEMATIC_STOP", "STOP_MOVIE" }) do
+for _, ev in ipairs({ "CINEMATIC_STOP" }) do
 	W.On(ev, function() GATE.cinematicAt = nil end)
 end
 
