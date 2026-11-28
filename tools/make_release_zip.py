@@ -25,11 +25,17 @@ word (the list in the file $WUBER_PERSONAL_WORDS names; none when unset), an ema
 
     python tools/make_release_zip.py --check-only [git ref] [--changelog F] [--curseforge DIR]
         scans without building (default ref HEAD); same exit codes.
+
+    --smoke (with a build, not with --check-only): after the zip is written, unpack it into a new empty folder (in the
+        system temp folder, left there for you to look at), run tools/zip-smoke.lua on it (every TOC carries the
+        version, every listed file is there and compiles) and load the unpacked addon in the fake game
+        (tests/zipsmoke/zip_smoke_test.lua, WUBER_SMOKE_DIR). Any problem: exit 1. Needs lua5.1 (WUBER_LUA names another).
 """
 import glob
 import io
 import os
 import re
+import shutil
 import struct
 import subprocess
 import sys
@@ -227,6 +233,30 @@ def scan_extras(roots, want, changelog=None, cf_dir=None):
     return hits
 
 
+def smoke_zip(data, version=None, root=None):
+    """Unpack the zip bytes into a new empty folder, smoke-check it with Lua, return (folder, problems list)."""
+    root = root or ROOT or repo_root()
+    lua = os.environ.get("WUBER_LUA") or os.environ.get("LUA") or "lua5.1"
+    if shutil.which(lua) is None:
+        fail("--smoke needs a Lua 5.1: %s was not found (set WUBER_LUA to its full path)" % lua)
+    folder = tempfile.mkdtemp(prefix="wuber-zip-smoke-")
+    zipfile.ZipFile(io.BytesIO(data)).extractall(folder)
+    problems = []
+    cmd = [lua, os.path.join(root, "tools", "zip-smoke.lua"), folder] + ([version] if version else [])
+    r = subprocess.run(cmd, capture_output=True, text=True, cwd=root)
+    if r.returncode != 0:
+        problems += [l for l in (r.stdout + r.stderr).splitlines() if l.strip()]
+    else:
+        env = dict(os.environ, WUBER_SMOKE_DIR=folder, WUBER_SMOKE_VERSION=version or "")
+        r = subprocess.run([lua, os.path.join(root, "tests", "run.lua"), "zip smoke live"], capture_output=True,
+                           text=True, cwd=root, env=env)
+        out = r.stdout + r.stderr
+        m = re.search(r"^(\d+) passed, 0 failed", out, re.M)
+        if r.returncode != 0 or not m or int(m.group(1)) < 1:
+            problems += ["the unpacked zip did not load in the fake game:"] + out.strip().splitlines()[-12:]
+    return folder, problems
+
+
 def refuse(hits):
     if not hits:
         return
@@ -251,6 +281,11 @@ def main():
     args = sys.argv[1:]
     changelog, cf_dir, version = opt(args, "--changelog"), opt(args, "--curseforge"), opt(args, "--version")
     check_only = "--check-only" in args
+    smoke = "--smoke" in args
+    if smoke:
+        args.remove("--smoke")
+        if check_only:
+            fail("--smoke needs a build: it cannot go with --check-only")
     if check_only:
         args.remove("--check-only")
         args = [args[0] if args else "HEAD", None] + args[1:]
@@ -321,6 +356,11 @@ def main():
         fail("the TOC lists Bindings.xml: the game loads it by itself")
     with open(out, "wb") as f:
         f.write(data)
+    if smoke:
+        folder, problems = smoke_zip(data, ver)
+        if problems:
+            fail("SMOKE FAILED on %s (unpacked in %s):\n  %s" % (out, folder, "\n  ".join(problems)))
+        print("smoke: the unpacked zip (%s) loads in the fake game and every TOC says %s" % (folder, ver))
     print("%s: %d files, %.1f KB, Wuber/Wuber.toc ## Version: %s%s, %d TOC files all present; changelog scanned: %s"
           % (out, len(names), len(data) / 1024, ver, " (stamped into the zip only)" if version else "", len(listed),
              getattr(scan_extras, "changelog", None) or "none found"))
