@@ -580,15 +580,31 @@ Mod.REQUEST_TIMEOUT = REQUEST_TIMEOUT
 -- the What's new card last. A name not listed waits for all of them.
 local GATE = {
 	LOGIN = 2, -- seconds after login before anything opens by itself (a thing with a longer delay keeps its own)
-	order = { "bird", "inflight", "splash", "tip", "coach", "milestone", "news" },
-	rank = { bird = 1, inflight = 2, splash = 3, tip = 4, coach = 4, milestone = 5, news = 6 },
+	order = { "bird", "inflight", "splash", "bug", "wrapped", "tip", "coach", "crew", "raincheck", "milestone", "rank", "news", "toast" },
+	-- (bug and wrapped never open by themselves; they only must not be covered, so every self-opening thing but the two journeys waits for them)
+	rank = { bird = 1, inflight = 2, splash = 3, bug = 3, wrapped = 3, pay = 3, tip = 4, coach = 4, crew = 5, raincheck = 5,
+		milestone = 6, rank = 4, news = 7, toast = 8 },
+	-- the rules a thing does not ask: Skip the bird lives on the flight map and the mid-flight offer sends the player to the world map; the
+	-- pay window asks only for combat, a cinematic and the map (money is owed); a toast has no login wait; a raincheck offer (the answer to the rider's own ask) asks for combat, a cinematic and the map only; a ride toast ("toastnow", the
+	-- player must act at once) waits for a cinematic only
+	skip = {
+		bird = { map = true }, inflight = { map = true },
+		pay = { login = true, other = true }, toast = { login = true }, raincheck = { login = true, other = true }, toastnow = { combat = true, login = true, map = true, other = true },
+	},
 	loginAt = nil,
+	cinematicAt = nil, -- set by CINEMATIC_START, cleared by CINEMATIC_STOP (a stop that never came ends by itself; a movie is read from MovieFrame)
+	CINEMATIC_MAX = 600,
 }
 
 local function frameUp(f)
 	return type(f) == "table" and type(f.IsShown) == "function" and W.Plain(call(f.IsShown, f)) == true
 end
 local function namedUp(name) return frameUp(rawget(_G, name)) end
+local function visibleUp(f)
+	if type(f) ~= "table" then return false end
+	if type(f.IsVisible) == "function" then return W.Plain(call(f.IsVisible, f)) == true end
+	return frameUp(f)
+end
 
 -- is that thing on screen now (the frames by their names: asking a module for its card could build it)
 GATE.up = {
@@ -602,10 +618,22 @@ GATE.up = {
 	coach = function() return ui.coaching and true or false end,
 	milestone = function() return frameUp(ui.pop) end,
 	news = function() return namedUp("WuberNewsCard") end,
+	-- (frames asked by name or by what a module says it shows: asking a module for its card could build it; IsVisible, because the
+	-- offer and the report sit inside the window)
+	rank = function() return visibleUp(ui.rankCard) end,
+	raincheck = function() return visibleUp(ui.rcOffer) end,
+	crew = function() return visibleUp(rawget(_G, "WuberCrewOffer")) end,
+	bug = function() return visibleUp(rawget(_G, "WuberBug")) end,
+	wrapped = function()
+		local m = W.Mod("UI.Rider.Wrapped")
+		return type(m) == "table" and type(m.Shown) == "function" and call(m.Shown) == true or false
+	end,
 }
 
 -- a cinematic or a movie plays (the game hides the whole interface for it)
 local function inCinematic()
+	local at = GATE.cinematicAt
+	if at and now() - at < GATE.CINEMATIC_MAX then return true end
 	if namedUp("CinematicFrame") or namedUp("MovieFrame") then return true end
 	for _, name in ipairs({ "InCinematic", "IsInCinematicScene" }) do
 		local fn = rawget(_G, name)
@@ -614,10 +642,23 @@ local function inCinematic()
 	return false
 end
 
+-- the player has the world map open (read only: never shown, hidden, moved or given another map from here)
+local function mapUp()
+	local m = rawget(_G, "WorldMapFrame")
+	return frameUp(m)
+end
+
+function UI.InCinematic() return inCinematic() end
+
+-- UI.MayOpen(what) -> true | false, reason, who. reason: "combat" | "cinematic" | "login" | "map" | "other" (who: the thing it waits for).
+-- Read only: it asks, it never shows or hides anything, so it is safe in a fight and around secure frames.
 function UI.MayOpen(what)
-	if inCombat() then return false, "combat" end
+	local skip = GATE.skip[what] or {}
+	if not skip.combat and inCombat() then return false, "combat" end
 	if inCinematic() then return false, "cinematic" end
-	if not GATE.loginAt or now() - GATE.loginAt < GATE.LOGIN then return false, "login" end
+	if not skip.login and (not GATE.loginAt or now() - GATE.loginAt < GATE.LOGIN) then return false, "login" end
+	if not skip.map and mapUp() then return false, "map" end
+	if skip.other then return true end
 	local mine = GATE.rank[what] or (#GATE.order + 1)
 	for _, name in ipairs(GATE.order) do
 		if name ~= what and GATE.rank[name] <= mine and GATE.up[name]() then return false, "other", name end
@@ -625,6 +666,51 @@ function UI.MayOpen(what)
 	return true
 end
 W.OnLogin(function() GATE.loginAt = now() end)
+
+-- UI.WhenMayOpen(what, fn, opts): calls fn() as soon as UI.MayOpen(what) says yes (at once when it already does), looking again every
+-- opts.every seconds (1). opts.max: give up after that many seconds (nil: never). opts.key: a newer call with the same key (default: what)
+-- replaces the older one, so two timers never race. opts.override(reason, waited): true to go ahead anyway (the pay window after 20 s
+-- of an open map). Returns a token table; token.cancelled = true stops it.
+local waits = {}
+function UI.WhenMayOpen(what, fn, opts)
+	opts = type(opts) == "table" and opts or {}
+	local key = opts.key or what
+	local w = { since = now() }
+	waits[key] = w
+	local function step()
+		if waits[key] ~= w or w.cancelled then return end
+		local okNow, why = UI.MayOpen(what)
+		local waited = now() - w.since
+		local go = okNow
+		if not go and type(opts.override) == "function" then go = call(opts.override, why, waited) == true end
+		if go then
+			waits[key] = nil
+			fn()
+			return
+		end
+		if opts.max and waited >= opts.max then
+			waits[key] = nil
+			return
+		end
+		W.After(opts.every or 1, step)
+	end
+	step()
+	return w
+end
+
+-- what the game does that puts a self-opening thing away without the player: a fight, a cinematic, a movie. Each thing that opens by
+-- itself listens to W.Listen("MAYOPEN_CLOSED", fn(reason)) and puts itself away NOT SEEN, then asks again through UI.WhenMayOpen.
+function UI.GameClosed(reason) W.Fire("MAYOPEN_CLOSED", reason) end
+W.On("PLAYER_REGEN_DISABLED", function() UI.GameClosed("combat") end)
+for _, ev in ipairs({ "CINEMATIC_START" }) do
+	W.On(ev, function()
+		GATE.cinematicAt = now()
+		UI.GameClosed("cinematic")
+	end)
+end
+for _, ev in ipairs({ "CINEMATIC_STOP" }) do
+	W.On(ev, function() GATE.cinematicAt = nil end)
+end
 
 Mod.RIDE_RANK = RIDE_RANK
 Mod.S = S

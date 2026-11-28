@@ -203,7 +203,9 @@ local function tradeOpen()
 	return type(tf) == "table" and type(tf.IsShown) == "function" and W.Plain(call(tf.IsShown, tf)) == true
 end
 
-local function openForPay(why)
+local PAY_MAP_WAIT = 20 -- seconds the open world map holds the pay window back (money is owed, so then it opens anyway)
+
+local function openForPay(why, go)
 	local rv = tradePayWanted()
 	if not rv or (N(rv.price) or 0) <= 0 then return false end
 	if why == "arrived" and payOpened[rv.id] then return false end
@@ -224,6 +226,17 @@ local function openForPay(why)
 			end)
 		end
 		return false
+	end
+	-- (may it open now?) a cinematic holds it as long as it plays, the world map up to 20 seconds
+	if not go then
+		local okNow = UI.MayOpen("pay")
+		if not okNow then
+			UI.WhenMayOpen("pay", function() openForPay(why, true) end, {
+				every = 1,
+				override = function(reason, waited) return reason == "map" and waited >= PAY_MAP_WAIT end,
+			})
+			return false
+		end
 	end
 	payOpened[rv.id] = true
 	-- the ride's own screen, not a look at Home or a dismissed view
