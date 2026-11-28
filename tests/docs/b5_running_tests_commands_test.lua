@@ -67,7 +67,24 @@ test("docs/RUNNING-TESTS.md: paths exist and tool --help knows documented flags"
 		if helpCache[tool] ~= nil then return helpCache[tool] end
 		local runner = tool:match("%.py$") and pyExe or luaExe
 		local target = (root == "tests/..") and tool or (root .. "/" .. tool)
-		local out = runHelp(string.format('%s %s --help', runner, target))
+		local out
+		if tool:match("%.sh$") then
+			-- a shell tool's --help prints its comment header (the "#" lines after the first): read it, since the shell
+			-- that io.popen finds on Windows may not be Git Bash
+			local text = readAll(target) or ""
+			local head = {}
+			local n = 0
+			for line in (text .. "\n"):gmatch("(.-)\r?\n") do
+				n = n + 1
+				if n > 1 then
+					if not line:match("^#") then break end
+					head[#head + 1] = line
+				end
+			end
+			out = #head > 0 and table.concat(head, "\n") or nil
+		else
+			out = runHelp(string.format('%s %s --help', runner, target))
+		end
 		helpCache[tool] = out or false
 		return helpCache[tool]
 	end

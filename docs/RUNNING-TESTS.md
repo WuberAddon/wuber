@@ -42,6 +42,16 @@ Wuber has a fake copy of the game's API (`tests/harness.lua`), so the addon is t
 
    Pass: prints `0 hits` and exits `0`.
 
+## Before a pull request: one command
+
+    bash tools/pr-checks.sh . --private <private patterns file>
+
+It looks at what the branch changed against `origin/main` and picks the gate. `--mode full` forces the full gate; `--mode fast` on a branch that needs the full gate is refused. The first line it prints says which gate and why; the last line is the summary (`pr-checks: mode=fast ... => PASS`).
+
+The two gates:
+
+- **Fast gate** (about a minute): the branch only adds new `tests/<folder>/<name>_test.lua` files in a folder that already exists, or edits Markdown outside `Wuber/` and `lab/`. It runs `tools/check.lua`, the click ratchet, the new test files 3 times at once (plus the test files that name a changed Markdown file) and the scrub check. The hosted checks then run the full suite on the pull request.
+- **Full gate**: anything else (addon code, `lab/`, `tools/`, CI, test machinery, a changed, renamed or deleted test, a new `tests/` folder). It runs `tools/check.lua`, the full suite and the layout check at the same time, then the scrub check. The layout check is skipped when nothing under `Wuber/` or the layout check's own files changed.
 ## Running one test by name
 
 Pass any substring of the test name to `tests/run.lua`:

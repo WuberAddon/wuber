@@ -55,7 +55,7 @@ local function tree(name)
 	return d
 end
 local function run(d, env, args)
-	return sh('unset WUBER_SHARDS WUBER_SUITE_PARENT WUBER_CORES WUBER_SUITE_LOCK WUBER_SUITE_CACHE WUBER_SUITE_WAIT_MAX WUBER_SUITE_SLOTS; cd "' .. d .. '" && export ' .. (env == "" and "WUBER_X=1" or env) .. ' && WUBER_LUA="' .. d .. '/fakelua.sh" WUBER_SUITE_POLL=1 bash "' .. PAR .. '" "' .. d .. '" ' .. args .. '; echo "exit=$?"')
+	return sh('unset WUBER_SUITE_FRESH WUBER_SHARDS WUBER_SUITE_PARENT WUBER_CORES WUBER_SUITE_LOCK WUBER_SUITE_CACHE WUBER_SUITE_WAIT_MAX WUBER_SUITE_SLOTS; cd "' .. d .. '" && export ' .. (env == "" and "WUBER_X=1" or env) .. ' && WUBER_LUA="' .. d .. '/fakelua.sh" WUBER_SUITE_POLL=1 bash "' .. PAR .. '" "' .. d .. '" ' .. args .. '; echo "exit=$?"')
 end
 
 -- guard: failed before because suite-par.sh had no result cache

@@ -6,15 +6,18 @@
 # The suite needs no old addon: tests/fixtures/addons/OldDriver stands in for one.
 #
 # Which jobs run for which event (the required check is "all-checks"; do not rename it):
-#   pull_request (also Dependabot)     quick, quick-changed, layout-extra, all-checks   (a few minutes)
-#   push to main, workflow_dispatch,   quick, suite x16, layout x3, layout-extra, all-checks (waits for every job)
+#   pull_request (also Dependabot)     quick, quick-changed, suite x4, layout x3, layout-extra, all-checks
+#   push to main, workflow_dispatch,   quick, suite x4, layout x3, layout-extra, all-checks (waits for every job)
 #   nightly schedule (03:17 UTC)       (quick-changed is skipped: it only makes sense for a pull request)
+# Every pull request gets the FULL suite here: hosted runners are free for a public repository and pull requests run side by side,
+# so a branch that only adds tests can skip the local full suite (tools/pr-checks.sh picks its fast gate by itself).
 #   quick          scrub check + its tests, check.lua (which also fails on forbidden calls)   (about 1 minute)
 #   quick-changed  tools/quick-check.sh for the files the PR changes (pull_request only)
-#   suite (x16)    tools/ci-shard.sh K 16: one sixteenth of the tests each, its failing-test names uploaded
+#   suite (x4)     four runners, each running 4 of the 16 shards at once on its 4 cores (tools/ci-shard.sh K 16);
+#                  the failing-test names of each shard are uploaded (11 jobs a run, so two runs fit the 20-job limit at once)
 #   layout (x3)    tools/layout-check.lua, one game window (3 sizes) each
-#   layout-extra   the Daylight pass and the route walks (under a minute, so it runs on PRs too)
-#   all-checks     merges the failing-test lists; on a PR it needs only the quick jobs, otherwise every job
+#   layout-extra   the Daylight pass and the route walks (under a minute)
+#   all-checks     merges the failing-test lists; it needs every job
 name: checks
 on:
   pull_request:
@@ -57,32 +60,39 @@ jobs:
       - name: Quick check of the changed files
         run: bash tools/quick-check.sh --since "origin/${{ github.base_ref }}"
   suite:
-    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+        group: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v7
       - name: Install Lua 5.1
         run: sudo apt-get install -y --no-install-recommends lua5.1 || { sudo apt-get update && sudo apt-get install -y --no-install-recommends lua5.1; }
-      - name: Tests, shard ${{ matrix.shard }} of 16
-        run: bash tools/ci-shard.sh ${{ matrix.shard }} 16
-      - name: Failing tests of this shard
+      - name: Tests, shards ${{ matrix.group }}, +4, +8, +12 of 16, all four at once
+        run: |
+          mkdir -p tests/out
+          g=${{ matrix.group }}; pids=(); ks=()
+          for k in $g $((g + 4)) $((g + 8)) $((g + 12)); do
+            bash tools/ci-shard.sh "$k" 16 > "tests/out/ci-shard-$k.txt" 2>&1 &
+            pids+=("$!"); ks+=("$k")
+          done
+          code=0
+          for i in "${!pids[@]}"; do wait "${pids[$i]}" || code=1; tail -n 1 "tests/out/ci-shard-${ks[$i]}.txt"; done
+          exit $code
+      - name: Failing tests of these shards
         if: always()
         run: |
-          echo "failing tests in shard ${{ matrix.shard }}/16: $(grep -c . tests/out/failed-${{ matrix.shard }}-of-16.txt || true)"
-          cat tests/out/failed-${{ matrix.shard }}-of-16.txt || true
+          for f in tests/out/failed-*-of-16.txt; do echo "== $f: $(grep -c . "$f" || true) failing"; cat "$f"; done
+          grep -h -A12 '^FAIL  ' tests/out/ci-shard-*.txt | head -n 200 || true
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: failed-suite-${{ matrix.shard }}
-          path: tests/out/failed-${{ matrix.shard }}-of-16.txt
+          name: failed-suite-${{ matrix.group }}
+          path: tests/out/failed-*-of-16.txt
           if-no-files-found: warn
   layout:
-    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
@@ -142,7 +152,7 @@ jobs:
           FULL: ${{ needs.suite.result }} ${{ needs.layout.result }}
         run: |
           if [ "$EVENT" = pull_request ]; then
-            RESULTS="$QUICK"   # a pull request is judged on the quick jobs only; the full suite runs on main
+            RESULTS="$QUICK $FULL"   # a pull request is judged on every job, the full suite and layout included
           else
             RESULTS="${QUICK/ skipped / success } $FULL"   # quick-changed is skipped outside pull requests
           fi
