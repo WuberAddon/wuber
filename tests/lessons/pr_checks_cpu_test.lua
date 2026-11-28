@@ -1,0 +1,133 @@
+-- tools/cpu-friendly.sh and its use in tools/pr-checks.sh: a pre-PR run stays light while the game runs (the PC felt
+-- sluggish during a full run, so the maintainer did not start the game). Never more than 4 shards; while Wow.exe runs at
+-- most 2 and never more than half the cores; the run drops itself to below-normal priority, so what it starts inherits that.
+-- The unit cases source the helper with WUBER_WOW_RUNNING / WUBER_CORES set; the last ones run pr-checks.sh on a throwaway
+-- git tree with a fake Lua, so no real suite starts.
+local T = ...
+local eq, ok = T.eq, T.ok
+
+local seq = 0
+local function tmpbase() return (os.getenv("TEMP") or os.getenv("TMPDIR") or "/tmp"):gsub("\\", "/") end
+local function sh(cmd)
+	seq = seq + 1
+	local path = tmpbase() .. "/wuber-prcpu-cmd-" .. os.time() .. "-" .. tostring({}):gsub("%W", "") .. "-" .. seq .. ".sh"
+	local f = assert(io.open(path, "wb"))
+	f:write(cmd, "\n")
+	f:close()
+	local p = io.popen('bash "' .. path .. '" 2>&1')
+	local out = p:read("*a")
+	p:close()
+	os.remove(path)
+	return out
+end
+local ROOT = sh("pwd"):gsub("%s+$", "")
+local REAL_LUA = (os.getenv("WUBER_LUA") ~= "" and os.getenv("WUBER_LUA")) or (arg and arg[-1]) or "lua5.1"
+local function friendly(env, call)
+	return (sh('unset WUBER_WOW_RUNNING WUBER_WOW_EXE WUBER_CORES; ' .. env .. ' . "' .. ROOT .. '/tools/cpu-friendly.sh"; ' .. call):gsub("%s+$", ""))
+end
+
+-- guard: infra, failed before because tools/cpu-friendly.sh did not exist and pr-checks.sh defaulted to 16 shards
+T.test("cpu-friendly: never more than 4 shards; while the game runs at most 2, and at most half the cores", function()
+	eq(friendly("export WUBER_WOW_RUNNING=0 WUBER_CORES=32;", "friendly_shards 16"), "4")
+	eq(friendly("export WUBER_WOW_RUNNING=0 WUBER_CORES=32;", "friendly_shards 3"), "3")
+	eq(friendly("export WUBER_WOW_RUNNING=0 WUBER_CORES=32;", "friendly_shards"), "4")
+	eq(friendly("export WUBER_WOW_RUNNING=1 WUBER_CORES=32;", "friendly_shards 16"), "2")
+	eq(friendly("export WUBER_WOW_RUNNING=1 WUBER_CORES=32;", "friendly_shards 1"), "1")
+	eq(friendly("export WUBER_WOW_RUNNING=1 WUBER_CORES=3;", "friendly_shards 4"), "1")
+	eq(friendly("export WUBER_WOW_RUNNING=1 WUBER_CORES=2;", "friendly_shards 4"), "1")
+	eq(friendly("export WUBER_WOW_RUNNING=1 WUBER_CORES=4;", "friendly_shards 4"), "2")
+end)
+
+-- guard: infra, failed before because tools/cpu-friendly.sh did not exist
+T.test("cpu-friendly: the layout check runs beside the suite unless the game runs on a PC with under 6 cores", function()
+	eq(friendly("export WUBER_WOW_RUNNING=0 WUBER_CORES=2;", "friendly_beside && echo beside || echo after"), "beside")
+	eq(friendly("export WUBER_WOW_RUNNING=1 WUBER_CORES=32;", "friendly_beside && echo beside || echo after"), "beside")
+	eq(friendly("export WUBER_WOW_RUNNING=1 WUBER_CORES=4;", "friendly_beside && echo beside || echo after"), "after")
+end)
+
+-- guard: infra, failed before because tools/cpu-friendly.sh did not exist
+T.test("cpu-friendly: the game check finds a running program by name and not a missing one", function()
+	-- the bash running this check is itself a running bash.exe (Windows) or bash (elsewhere)
+	local self = friendly("", '[ -r /proc/$$/winpid ] && echo bash.exe || echo bash')
+	eq(friendly("export WUBER_WOW_EXE=" .. self .. ";", "friendly_wow && echo yes || echo no"), "yes")
+	eq(friendly("export WUBER_WOW_EXE=wuber-no-such-game-zz.exe;", "friendly_wow && echo yes || echo no"), "no")
+	eq(friendly("export WUBER_WOW_EXE=bash.exe WUBER_WOW_RUNNING=0;", "friendly_wow && echo yes || echo no"), "no")
+	eq(friendly("export WUBER_WOW_EXE=wuber-no-such-game-zz.exe WUBER_WOW_RUNNING=1;", "friendly_wow && echo yes || echo no"), "yes")
+end)
+
+-- guard: infra, failed before because tools/cpu-friendly.sh and tools/below-normal.py did not exist
+T.test("cpu-friendly: friendly_lower puts the shell at below-normal priority and a process it starts inherits it", function()
+	local out = friendly("", [[friendly_lower "]] .. ROOT .. [[/tools"; py=python; [ -n "$PYTHON" ] && py="$PYTHON"; export py; bash -c 'if [ -r /proc/$$/winpid ]; then read -r w < /proc/$$/winpid; "$py" "]] .. ROOT .. [[/tools/below-normal.py" --show "$w"; else n=$(ps -o ni= -p $$ 2>/dev/null | tr -d " "); if [ -z "$n" ]; then echo below-normal; elif [ "$n" -ge 10 ]; then echo below-normal; else echo "nice $n"; fi; fi']])
+	ok(out == "below-normal" or out == "idle", out)
+end)
+
+-- the end-to-end cases: a git tree with pr-checks.sh, the helper and the suite runner, a fake Lua that "passes" and logs its arguments
+local function put(path, text)
+	local f = assert(io.open(path, "wb"))
+	f:write(text)
+	f:close()
+	if path:match("%.sh$") then sh('chmod +x "' .. path .. '"') end
+end
+local function tree()
+	local d = tmpbase() .. "/wuber-prcpu-" .. os.time() .. "-" .. tostring({}):gsub("%W", "") .. "-" .. seq
+	sh('mkdir -p "' .. d .. '/Wuber" "' .. d .. '/tests/mutation" "' .. d .. '/tools" && cd "' .. ROOT .. '/tools" && cp pr-checks.sh pr-scope.lua cpu-friendly.sh below-normal.py suite-par.sh suite-guard.sh "' .. d .. '/tools/"')
+	put(d .. "/Wuber/a.lua", "return 1\n")
+	put(d .. "/tools/x.sh", "# x\n")
+	put(d .. "/tests/mutation/old_test.lua", "-- old\n")
+	put(d .. "/tests/run.lua", "local NOT_AUTO = { lib = true, ui = true,\n\tfixtures = true }\n")
+	put(d .. "/fakelua.sh", '#!/bin/bash\nif [ "$1" = tools/pr-scope.lua ]; then exec "' .. REAL_LUA .. '" "$@"; fi\necho "$*" >> "' .. d .. '/calls.txt"\necho "5 passed, 0 failed, 0 pending, 0 skipped"\nexit 0\n')
+	put(d .. "/fakepy.sh", "#!/bin/bash\necho '0 hits'\nexit 0\n")
+	put(d .. "/.gitignore", "tests/out/\ncalls.txt\nfake*.sh\n")
+	sh('cd "' .. d .. '" && git init -q . && git add -A && git -c user.name=t -c user.email=t@t commit -qm base && git branch -q base')
+	return d
+end
+local function checks(d, env, args)
+	return sh('unset WUBER_SHARDS WUBER_SUITE_PARENT WUBER_SUITE_NESTED WUBER_CORES WUBER_SUITE_LOCK WUBER_SUITE_CACHE WUBER_SUITE_SLOTS WUBER_SUITE_FRESH WUBER_WOW_EXE; cd "' .. d .. '" && export ' .. env .. ' && WUBER_LUA="' .. d .. '/fakelua.sh" PYTHON="' .. d .. '/fakepy.sh" bash tools/pr-checks.sh . --base base ' .. args .. '; echo "exit=$?"')
+end
+local function shardsOf(calls)
+	local seen = {}
+	for k, n in calls:gmatch("%-%-shard (%d+)/(%d+)") do seen[#seen + 1] = k .. "/" .. n end
+	table.sort(seen)
+	return table.concat(seen, ",")
+end
+
+-- guard: infra, failed before because pr-checks.sh ran 16 shards whether or not the game was running
+T.test("pr-checks: while the game runs a full gate uses 2 shards even when 16 are asked for, and says so", function()
+	local d = tree()
+	put(d .. "/tools/x.sh", "# y\n")
+	sh('cd "' .. d .. '" && git add -A && git -c user.name=t -c user.email=t@t commit -qm tools')
+	local out = checks(d, "WUBER_WOW_RUNNING=1 WUBER_CORES=32", "--shards 16")
+	ok(out:find("mode=full", 1, true), out)
+	ok(out:find("Wow.exe running: at most 2 shards", 1, true), out)
+	ok(out:find("=> PASS", 1, true), out)
+	local calls = sh('cat "' .. d .. '/calls.txt"')
+	eq(shardsOf(calls), "1/2,2/2", calls)
+	ok(calls:find("--join 2", 1, true), calls)
+end)
+
+-- guard: infra, failed before because pr-checks.sh defaulted to 16 shards
+T.test("pr-checks: without the game a full gate uses at most 4 shards, the default too", function()
+	local d = tree()
+	put(d .. "/tools/x.sh", "# y\n")
+	sh('cd "' .. d .. '" && git add -A && git -c user.name=t -c user.email=t@t commit -qm tools')
+	local out = checks(d, "WUBER_WOW_RUNNING=0 WUBER_CORES=32", "")
+	ok(out:find("game not running: at most 4 shards", 1, true), out)
+	ok(out:find("=> PASS", 1, true), out)
+	local calls = sh('cat "' .. d .. '/calls.txt"')
+	eq(shardsOf(calls), "1/4,2/4,3/4,4/4", calls)
+end)
+
+-- guard: infra, failed before because pr-checks.sh did not look for the game
+T.test("pr-checks: while the game runs the fast gate still runs the new test 3 times", function()
+	local d = tree()
+	put(d .. "/tests/mutation/new_guards_test.lua", "-- new\n")
+	sh('cd "' .. d .. '" && git add -A && git -c user.name=t -c user.email=t@t commit -qm new')
+	local out = checks(d, "WUBER_WOW_RUNNING=1 WUBER_CORES=32", "")
+	ok(out:find("mode=fast", 1, true), out)
+	ok(out:find("suite=5/0x3", 1, true), out)
+	ok(out:find("Wow.exe running", 1, true), out)
+	local calls = sh('cat "' .. d .. '/calls.txt"')
+	local n = 0
+	for _ in calls:gmatch("tests/run%.lua %-%-files=mutation/new_guards_test") do n = n + 1 end
+	eq(n, 3, calls)
+end)
