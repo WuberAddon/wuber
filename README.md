@@ -7,6 +7,10 @@ Summons are paid for in game gold between players; Wuber never takes or moves go
 ## For players
 Read the [player guide](docs/PLAYER-GUIDE.md).
 
+In game, type `/wuber` (or `/ride`) to open Wuber. Useful subcommands: `/wuber advanced` (Simple/Advanced mode), `/wuber drive`, `/wuber price`, `/wuber ping`, `/wuber map`, `/wuber minimap`, `/wuber status`, `/wuber tips`, `/wuber why`, `/wuber updates`, `/wuber bug`, `/wuber test`, and `/wuber emblem`.
+
+In Settings under Window, the `Theme` control switches the Wuber window live without `/reload` (`Classic`, `Daylight`, `Night`, `Fel`).
+
 ## Install
 1. Download the latest release zip from the project's CurseForge page (or from this repository's Releases when it has one).
 2. Unzip so that the folder `Wuber` sits inside your game's `Interface\AddOns` folder.
