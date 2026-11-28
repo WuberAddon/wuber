@@ -419,6 +419,7 @@ function Mod.Check()
 	if shownThisFlight or (card and card:IsShown()) then return false end
 	if not W.db or W.db.flightOffers == false or W.db.midFlight == false then return false end
 	if inCombat() or rideBlocks() then return false end
+	if not UI.MayOpen("inflight") then return false end -- (a cinematic, the login delay, another card of ours; never the world map)
 	local left, dest = flightLeft()
 	if not left or left < K.MIN_LEFT or not dest then return false end
 	local d = pickDriver(dest, left)
@@ -467,7 +468,13 @@ end)
 W.On("TAXIMAP_CLOSED", function()
 	W.After(1.1, beginFlight)
 end)
-W.On("PLAYER_REGEN_DISABLED", function() Mod.Hide() end)
+-- the game puts the offer away (a fight, a cinematic): not shown on this flight, so it comes back when it may
+local function gameHid()
+	if card and card:IsShown() then shownThisFlight = false end
+	Mod.Hide()
+end
+W.On("PLAYER_REGEN_DISABLED", gameHid)
+W.Listen("MAYOPEN_CLOSED", function(reason) if reason == "cinematic" then gameHid() end end)
 W.On("PLAYER_ENTERING_WORLD", function()
 	if not onTaxi() then onLand() else Mod.Hide() end
 end)

@@ -1102,13 +1102,33 @@ end
 
 local fullscreen = {} -- running screen effects, so a new one replaces the old
 
+-- a cinematic or a movie plays (the game hides the whole interface for it): a screen moment would play under it, unseen. Read only; the
+-- same signs UI.MayOpen reads (this layer loads before the UI, so it cannot ask it).
+local function cinematicPlaying()
+	for _, name in ipairs({ "CinematicFrame", "MovieFrame" }) do
+		local f = rawget(_G, name)
+		if type(f) == "table" and type(f.IsShown) == "function" then
+			local ok, shown = pcall(f.IsShown, f)
+			if ok and W.Plain(shown) == true then return true end
+		end
+	end
+	for _, name in ipairs({ "InCinematic", "IsInCinematicScene" }) do
+		local fn = rawget(_G, name)
+		if type(fn) == "function" then
+			local ok, yes = pcall(fn)
+			if ok and W.Plain(yes) == true then return true end
+		end
+	end
+	return false
+end
+
 -- A screen moment, centred and click-through, under Wuber's window and the game's popups.
 function FX.Fullscreen(name, opts)
 	if type(name) ~= "string" then return nil end
 	local ok, res = pcall(function()
 		opts = type(opts) == "table" and opts or {}
 		local mode = FX.Mode()
-		if mode == "off" or mode == "light" or W.InCombat() then return nil end -- Light: no full-screen effects
+		if mode == "off" or mode == "light" or W.InCombat() or cinematicPlaying() then return nil end -- Light: no full-screen effects
 		if opts.gold then name = FX.Goldify(name, true) end
 		local def = EFFECTS[name]
 		if not def then return nil end

@@ -176,12 +176,16 @@ local function buildPop()
 end
 
 -- why the next card waits ("combat", "ride": a ride not ended), or nil when it may show
-local function popHeld()
+local function heldFor(what)
 	if inCombat() then return "combat" end
 	local rv = rideView()
 	if rv and not ENDED[rv.state] then return "ride" end
+	-- the one shared answer (UI.MayOpen): a cinematic, the login delay, the world map, another card up
+	local okNow, why = UI.MayOpen(what)
+	if not okNow then return why or "other" end
 	return nil
 end
+local function popHeld() return heldFor("milestone") end
 local function popAllowed() return popHeld() == nil end
 
 function UI.ShowNextPop()
@@ -190,7 +194,7 @@ function UI.ShowNextPop()
 	if not popAllowed() then
 		if not ui.popWait then
 			ui.popWait = true
-			W.After(3, function()
+			W.After(1, function()
 				ui.popWait = false
 				UI.ShowNextPop()
 			end)
@@ -223,6 +227,19 @@ function UI.ShowNextPop()
 		A.FadeOut(f, 0.4, function() W.After(0.3, UI.ShowNextPop) end)
 	end)
 end
+
+-- a cinematic closes the card on screen: not seen. It goes back to the front of the queue (its 7 seconds are void) and comes again
+-- when UI.MayOpen says so.
+W.Listen("MAYOPEN_CLOSED", function(reason)
+	if reason ~= "cinematic" then return end
+	local f = popFrame
+	if f and f:IsShown() and type(f.data) == "table" then
+		f.token = (f.token or 0) + 1
+		table.insert(pops, 1, f.data)
+		f:Hide()
+		W.After(1, UI.ShowNextPop)
+	end
+end)
 
 -- Celebrate(mainId, ids): the MILESTONE event. One card: a level-up wins, other new
 -- milestones are mentioned on it.
@@ -260,7 +277,7 @@ W.Listen("MILESTONE", function(mainId, ids) UI.Celebrate(mainId, ids) end)
 -- Favourites and watched places coming online (Net merges them and keeps the rate limits).
 local function onlineToast(kind, driver, count)
 	local d = driverView(driver)
-	if not d or inCombat() then return end
+	if not d then return end -- (a fight no longer drops it: UI.Toast holds a background toast until UI.MayOpen says yes)
 	count = N(count) or 1
 	local text
 	if kind == "fav" then
@@ -436,6 +453,11 @@ function UI.RaincheckOffer()
 	for _, rc in ipairs(list) do
 		local id = type(rc) == "table" and S(rc.id)
 		if id and S(rc.state) == "offered" and not ui.rcSeen[id] then
+			-- (may it open now?) a fight, a cinematic, the login delay, the world map or another card up: asked again every second
+			if not UI.MayOpen("raincheck") then
+				UI.WhenMayOpen("raincheck", UI.RaincheckOffer, { every = 1 })
+				return nil
+			end
 			local win = ui.win
 			local inApp = (win and win:IsShown()) and true or false
 			if inApp and offerFrame and offerFrame.host ~= win then offerFrame = nil end
@@ -487,7 +509,7 @@ local RANK_SHEET_H = 176
 local rankCard, lastRank
 
 local function rankHeld()
-	local why = popHeld()
+	local why = heldFor("rank")
 	if why then return why end
 	if popFrame and popFrame:IsShown() then return "pop" end
 	if (offerFrame and offerFrame:IsShown()) or (offerCard and offerCard:IsShown()) then return "offer" end
@@ -610,7 +632,7 @@ function UI.RankCard()
 	if rankHeld() then
 		if not ui.rankWait then
 			ui.rankWait = true
-			W.After(3, function()
+			W.After(1, function()
 				ui.rankWait = false
 				UI.RankCard()
 			end)
@@ -636,8 +658,10 @@ function UI.RankCard()
 	n = math.floor(n)
 	title = title or "New title"
 	rankCard = rankCard or buildRankCard()
+	ui.rankCard = rankCard -- (UI.MayOpen reads it: nothing else opens over the title card)
 	local f = rankCard
 	f.rung = rung
+	f.prevSeen = N(r.cardSeen)
 	f.rankN = n
 	f.rankTitle = title
 	f.head:SetText(title)
@@ -653,6 +677,15 @@ function UI.RankCard()
 	if type(UI.SyncSecure) == "function" then call(UI.SyncSecure) end
 	return f
 end
+
+-- a cinematic closes the title card: not seen (what was saved before is put back), and it comes again when UI.MayOpen says so
+W.Listen("MAYOPEN_CLOSED", function(reason)
+	if reason ~= "cinematic" or not (rankCard and rankCard:IsShown()) then return end
+	local ch = W.Char()
+	local r = type(ch) == "table" and type(ch.rank) == "table" and ch.rank or nil
+	if r and N(r.cardSeen) == rankCard.rung then r.cardSeen = rankCard.prevSeen end
+	rankCard:Close(true)
+end)
 
 W.Listen("DRIVE_RANK", function(n, rung, title, rungChanged)
 	rung = N(rung)
