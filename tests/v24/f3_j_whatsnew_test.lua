@@ -1,6 +1,6 @@
 -- Wuber 2.4 FIX3 group J: the "What's new" card (UI.WhatsNew). Loaded by tests/run.lua with its helper table T.
 -- Once per account per version, saved as WuberDB.newsSeen; never on a fresh install; waits for combat, a ride and
--- another card; only the player's own close counts as seen; "2.4.3-dev" counts as 2.4.3.
+-- another card; only the player's own close counts as seen; "2.4.4-dev" counts as 2.4.4.
 local T = ...
 local H, test, eq, ok = T.H, T.test, T.eq, T.ok
 
@@ -40,12 +40,12 @@ test("v24 whatsnew: an updated player gets the card a few seconds after login, a
 	card.got:Click()
 	w:advance(1)
 	ok(not up(Mod), "closed")
-	eq(W.db.newsSeen, "2.4.3", "the account has seen 2.4.3")
+	eq(W.db.newsSeen, "2.4.4", "the account has seen 2.4.4")
 	local saved = w:logout(c)
 	local _, W2, Mod2 = login(w, saved)
 	w:advance(30)
 	ok(not up(Mod2), "not again on the next login")
-	eq(W2.db.newsSeen, "2.4.3", "still saved")
+	eq(W2.db.newsSeen, "2.4.4", "still saved")
 	T.clean(w)
 end)
 
@@ -57,7 +57,7 @@ test("v24 whatsnew: the close cross counts as seen too, and a player from before
 	ok(card, "no newsSeen but the guide is done: an update")
 	card.close:Click()
 	w:advance(1)
-	eq(W.db.newsSeen, "2.4.3", "saved")
+	eq(W.db.newsSeen, "2.4.4", "saved")
 	T.clean(w)
 end)
 
@@ -66,7 +66,7 @@ test("v24 whatsnew: a fresh install never sees it (the version is saved quietly)
 	local _, W, Mod = login(w, { Wuber = {} })
 	w:advance(30)
 	ok(not up(Mod), "no card on a fresh install")
-	eq(W.db.newsSeen, "2.4.3", "the current version is saved")
+	eq(W.db.newsSeen, "2.4.4", "the current version is saved")
 	eq(Mod.Pending(), nil, "nothing pending")
 	T.clean(w)
 end)
@@ -81,7 +81,7 @@ test("v24 whatsnew: a driver who never rode and never did the guide is an update
 end)
 
 test("v24 whatsnew: the same or a newer version already seen shows nothing", function()
-	for _, seen in ipairs({ "2.4.3", "2.5.0" }) do
+	for _, seen in ipairs({ "2.4.4", "2.5.0" }) do
 		local w = T.newWorld()
 		local _, W, Mod = login(w, { Wuber = { coach = true, newsSeen = seen } })
 		w:advance(30)
@@ -94,13 +94,13 @@ end)
 test("v24 whatsnew: a version with no entry shows no card; -dev counts as the release", function()
 	local w = T.newWorld()
 	local c, W, Mod = login(w, updated())
-	eq(W.VERSION, "2.4.3-dev", "this branch's version")
-	eq(Mod.Version(), "2.4.3", "2.4.3-dev is 2.4.3")
-	W.VERSION = "2.4.3"
-	eq(Mod.Version(), "2.4.3", "2.4.3 is 2.4.3")
+	eq(W.VERSION, "2.4.4-dev", "this branch's version")
+	eq(Mod.Version(), "2.4.4", "2.4.4-dev is 2.4.4")
+	W.VERSION = "2.4.4"
+	eq(Mod.Version(), "2.4.4", "2.4.4 is 2.4.4")
 	W.VERSION = "2.4"
 	eq(Mod.Version(), nil, "not a version")
-	W.VERSION = "2.4.3-dev"
+	W.VERSION = "2.4.4-dev"
 	w:advance(5)
 	Mod.Card():Hide()
 	T.clean(w)
@@ -171,14 +171,15 @@ test("v24 whatsnew: the card grows to hold its longest text, whole", function()
 	local w = T.newWorld()
 	local _, W, Mod = login(w, updated())
 	local v, e = Mod.Longest()
-	eq(v, "2.4.3", "the longest entry")
+	eq(v, "2.4.3", "the longest entry (the 2.4.3 card has the most words)")
 	ok(#e >= 1 and #e <= 3, "one to three lines per version")
+	ok(#Mod.NOTES[Mod.Version()] <= 3, "and so does this version")
 	w:advance(5)
 	local card = up(Mod)
 	ok(card, "shown")
 	ok(Mod.Expand(), "See what's new opens the list")
 	local text = card.text:GetText()
-	for _, line in ipairs(e) do ok(text:find(line, 1, true), "the whole line is on the card: " .. line:sub(1, 20)) end
+	for _, line in ipairs(Mod.NOTES[Mod.Version()]) do ok(text:find(line, 1, true), "the whole line is on the card: " .. line:sub(1, 20)) end
 	ok(card:GetHeight() >= 36 + card.text:GetStringHeight() + 40, "the card is as tall as its text plus the button row")
 	ok(card.close and card.got, "close controls")
 	T.clean(w)
@@ -239,15 +240,15 @@ test("v24 whatsnew: [Not now] closes the pop-up as seen, and a card shown again 
 	card.got:Click()
 	w:advance(1)
 	ok(not up(Mod), "closed from the list")
-	eq(W.db.newsSeen, "2.4.3", "seen")
+	eq(W.db.newsSeen, "2.4.4", "seen")
 	W.db.newsSeen = "2.3.4"
-	ok(Mod.Show("2.4.3"), "shown again")
+	ok(Mod.Show("2.4.4"), "shown again")
 	w:advance(1)
 	eq(card.got.label:GetText(), "See what's new", "a pop-up again, with its two buttons")
 	ok(H.visible(card.notNow), "Not now is back")
 	card.notNow:Click()
 	w:advance(1)
 	ok(not up(Mod), "Not now closes the card")
-	eq(W.db.newsSeen, "2.4.3", "and counts as seen, as Got it does")
+	eq(W.db.newsSeen, "2.4.4", "and counts as seen, as Got it does")
 	T.clean(w)
 end)
