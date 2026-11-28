@@ -1,0 +1,34 @@
+# tools/release-text-rules.txt: the rules of tools/release-text-check.py (release text, commit messages, branch names, pull request text).
+# One rule per line:  KIND<TAB>REGEX<TAB>what to say when it matches        (case-insensitive; # starts a comment)
+# Kinds:
+#   prose-size, prose-hype, prose-compare, price   checked in release text, commit messages and pull request text
+#   names                                           other addons' names: checked in release text and pull request text only
+#   private                                         checked everywhere, branch names too: job numbers, drive paths, e-mail addresses
+#   ALLOW                                           a line that matches is exempt ("a real use"; keep these rare, with a reason above)
+# The private word lists (names of people) are NOT here: pass them with --patterns (the scrub-check list format).
+# A hit prints the rule, the file:line and the message, and never the line itself.
+
+# Size claims: a release is described by what changed, never by how big it is.
+prose-size	\b(biggest|largest|greatest)\b[^.\n]{0,24}\b(update|release|version)\b	size claim: say what changed, not how big the update is
+prose-size	\b(massive|huge|giant|enormous|mega|monster)\b[ -]{1,2}(update|release|version)\b	size claim: say what changed, not how big the update is
+prose-size	\bbiggest ever\b	size claim
+prose-hype	\b(game[- ]?changing|revolutionary|groundbreaking|mind[- ]?blowing|next[- ]?level|ultimate)\b	hype word: plain words about what changed
+prose-hype	\b(best|greatest|perfect) (summon )?addon\b	hype claim
+# Comparisons with other addons.
+prose-compare	\b(unlike|better than|beats|faster than|smarter than) (the )?(other|any|every|all|those|most) (summon |warlock |ride )?(addons?|guides?|tools?)\b	comparison with other addons
+prose-compare	\bthe only (summon |warlock |ride )?addon\b	comparison with other addons
+prose-compare	\bno other addon\b	comparison with other addons
+# Price: Wuber's text says nothing about price (docs/RELEASING.md).
+price	\bwuber (is|stays|remains|will stay|will remain)( completely| totally| always| 100%)? free\b	price wording: say nothing about price
+price	\bfree of charge\b	price wording: say nothing about price
+# Other addons' names. Add the names of addons Wuber's text must not mention; OpenMap is Wuber's own named partner and is fine.
+names	\b(Questie|TomTom|Zygor|Shortest Path Forever|Atlas ?Loot)\b	another addon's name
+# Never public.
+private	\bjob[ -]?(no\.? ?)?#?[0-9]{3,5}\b	a job number
+private	\bjobs?[\\/]	a path of the job runner
+private	(?<![A-Za-z0-9])[A-Za-z]:[\\/]	a drive path
+private	[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+	an e-mail address
+ALLOW	@users[.]noreply[.]github[.]com$
+ALLOW	^Co-Authored-By:
+ALLOW	^Generated with
+ALLOW	^.{0,3}Generated with \[Claude Code\]
