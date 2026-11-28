@@ -116,7 +116,7 @@ test("themeswitcher: clicking each theme choice in Settings via Client:clickOn s
 	ok(foundTheme, "Settings search for 'theme' finds the Theme row")
 
 	-- Click each choice through the topmost frame (Client:clickOn)
-	for _, id in ipairs({ "daylight", "night", "fel", "classic" }) do
+	for _, id in ipairs({ "daylight", "night", "fel", "ember", "contrast", "classic" }) do
 		local btn = ctl.byId[id]
 		ok(btn ~= nil, id .. ": button exists")
 		ok(btn.swatch and btn.swatch.bg and btn.swatch.card and btn.swatch.accent and btn.swatch.gold,

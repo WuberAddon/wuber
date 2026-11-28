@@ -375,7 +375,7 @@ W.DEFAULTS = {
 	advanced = nil,         -- Simple or Advanced (W.Advanced): W.InitDB makes it false the first time; never filled from here
 	groupFinder = false,    -- the Group Finder preview (draft, Net.GroupFinder): off by default; on, Wuber may search and delist from clicks
 	simpleNote = nil,       -- true while a player whose saved data is older than Simple mode has not been told yet
-	theme = "classic",      -- window theme: "classic", "daylight", "night" or "fel" (Theme.Tokens)
+	theme = "classic",      -- window theme: "classic", "daylight", "night", "fel", "ember" or "contrast" (Theme.Tokens)
 }
 
 -- Driver mode settings belong to one character (logging in on another Warlock must not
@@ -417,7 +417,7 @@ local function fill(db, defaults)
 end
 
 local FX_LEVELS = { full = true, light = true, off = true }
-local THEME_IDS = { classic = true, daylight = true, night = true, fel = true }
+local THEME_IDS = { classic = true, daylight = true, night = true, fel = true, ember = true, contrast = true }
 
 function W.InitDB()
 	if type(WuberDB) ~= "table" then WuberDB = {} end
