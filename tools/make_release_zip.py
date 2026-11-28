@@ -14,7 +14,8 @@
 Builds the zip with `git archive` (so only committed files, never a stray local file), then checks it:
 every entry is under Wuber/, nothing from lab, tests, tools or docs, Wuber/Wuber.toc says the expected
 ## Version (and Core/Base.lua's W.VERSION says the same) and keeps ## X-Curse-Project-ID, and every
-file the TOC lists is in the zip.
+file the TOC lists is in the zip. It also requires Wuber/LICENSE (the GNU GPL v3 text) in the zip and
+`## X-License: GPL-3.0-only` in the TOC, and prints the licence line when it has built the zip.
 
 It REFUSES to build (exit 1, file:line:word on stderr) if any shipped file, the changelog
 (release/CHANGELOG-<version>.md, else the newest CHANGELOG-*.md; release/ is untracked, so it is looked for
@@ -300,6 +301,14 @@ def main():
         fail("Wuber/Core/Base.lua says W.VERSION %s, the TOC %s" % (base, ver))
     if not re.search(r"^## X-Curse-Project-ID: *1813140\s*$", toc, re.M):
         fail("X-Curse-Project-ID missing")
+    # the licence (GPL-3.0-only): the zip carries its text as Wuber/LICENSE and the TOC names it
+    if "Wuber/LICENSE" not in names:
+        fail("Wuber/LICENSE is missing from the zip (the GPL-3.0 text must ship)")
+    lic = z.read("Wuber/LICENSE").decode("utf-8", "replace")
+    if "GNU GENERAL PUBLIC LICENSE" not in lic or "Version 3, 29 June 2007" not in lic:
+        fail("Wuber/LICENSE is not the GNU GPL version 3 text")
+    if not re.search(r"^## X-License: *GPL-3\.0-only\s*$", toc, re.M):
+        fail("Wuber/Wuber.toc has no '## X-License: GPL-3.0-only'")
     listed = [l.strip() for l in toc.splitlines() if l.strip() and not l.startswith("#")]
     missing = [l for l in listed if "Wuber/" + l.replace("\\", "/") not in names]
     if missing:
@@ -315,6 +324,7 @@ def main():
     print("%s: %d files, %.1f KB, Wuber/Wuber.toc ## Version: %s%s, %d TOC files all present; changelog scanned: %s"
           % (out, len(names), len(data) / 1024, ver, " (stamped into the zip only)" if version else "", len(listed),
              getattr(scan_extras, "changelog", None) or "none found"))
+    print("licence: GPL-3.0-only (Wuber/LICENSE in the zip, ## X-License in the TOC)")
 
 if __name__ == "__main__":
     main()

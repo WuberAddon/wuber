@@ -51,3 +51,5 @@ One-line index of the helper scripts here (the full list with their flags is in 
 | shard count | Not given: the core count (`nproc`, else `NUMBER_OF_PROCESSORS`, `WUBER_CORES` overrides), at most 16; at most half of it while the lock folder shows other suites queued or running. `WUBER_SHARDS` or the N argument wins. 16 is only a default for fast PCs; `lua5.1 tests/run.lua` runs serially anywhere. |
 
 Tests: `tests/lessons/l26_suite_lock_test.lua` (fake Lua, fake `nproc`, fake lock folder, cache hit and miss, stale lock, wait cap).
+
+- `license-check.py`: fails if `LICENSE` (or the zip's copy `Wuber/LICENSE`) is not the GPL-3.0 text, a `.toc` still says MIT, or `NOTICE`/`README.md` do not say GPL-3.0-only (`python tools/license-check.py`; its test: `python tools/test_license_check.py`).

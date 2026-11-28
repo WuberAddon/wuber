@@ -96,7 +96,7 @@ class Cli(unittest.TestCase):
         self.assertIn("CHANGELOG.md:1:", r.stderr)
 
 
-TOC = ("## Interface: 16001\n## Title: Wuber\n## Version: 1.2.3-dev\n## X-Curse-Project-ID: 1813140\n"
+TOC = ("## Interface: 16001\n## Title: Wuber\n## Version: 1.2.3-dev\n## X-License: GPL-3.0-only\n## X-Curse-Project-ID: 1813140\n"
        "Core\\Base.lua\na.lua\n")
 BASE = '-- the author\nlocal _, W = ...\nW.VERSION = "1.2.3-dev"\nW.PREFIX = "WUBER"\n'
 
@@ -133,7 +133,9 @@ def cli(cwd, *args):
                           cwd=cwd, capture_output=True, text=True, env=env)
 
 
-ADDON = {"Wuber.toc": TOC, "Core/Base.lua": BASE, "a.lua": "-- the author\nlocal x = 1\n"}
+GPL = "GNU GENERAL PUBLIC LICENSE\nVersion 3, 29 June 2007\n"
+ADDON = {"Wuber.toc": TOC, "Core/Base.lua": BASE, "a.lua": "-- the author\nlocal x = 1\n", "LICENSE": GPL,
+         "Bindings.xml": "<Bindings>\n</Bindings>\n"}
 
 
 class Stamp(unittest.TestCase):
@@ -229,6 +231,35 @@ class Stamp(unittest.TestCase):
         r = cli(wt, "--version", "1.2.3", os.path.join(tempfile.mkdtemp(), "w.zip"), "--curseforge", tempfile.mkdtemp())
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         self.assertIn("CHANGELOG-1.2.3.md:1:Zork", r.stderr)
+
+
+class Licence(unittest.TestCase):
+    def build(self, files):
+        d, _ = repo(files)
+        out = os.path.join(tempfile.mkdtemp(), "w.zip")
+        r = cli(d, "--version", "1.2.3", "HEAD", out, "--curseforge", tempfile.mkdtemp(), "--changelog", clean_changelog())
+        return r, out
+
+    def test_zip_carries_the_gpl_text_and_prints_the_licence_line(self):
+        r, out = self.build(ADDON)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("licence: GPL-3.0-only", r.stdout)
+        self.assertIn(b"Version 3, 29 June 2007", zipfile.ZipFile(out).read("Wuber/LICENSE"))
+
+    def test_missing_licence_file_refuses(self):
+        r, _ = self.build({k: v for k, v in ADDON.items() if k != "LICENSE"})
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("Wuber/LICENSE is missing", r.stderr)
+
+    def test_mit_text_refuses(self):
+        r, _ = self.build(dict(ADDON, LICENSE="MIT License\n"))
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("not the GNU GPL version 3", r.stderr)
+
+    def test_toc_without_x_license_refuses(self):
+        r, _ = self.build(dict(ADDON, **{"Wuber.toc": TOC.replace("## X-License: GPL-3.0-only\n", "")}))
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("X-License", r.stderr)
 
 
 if __name__ == "__main__":
