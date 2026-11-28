@@ -24,8 +24,11 @@ The `google` label means the work is assigned to another contributor. Do not cha
 
 ## Changelog
 1. Write `release/CHANGELOG-<version>.md`: what changed for players, in plain words, newest first. Say if new files were added (then: exit the game completely and start it again; `/reload` is not enough) and list them.
-2. Describe nothing about price. No personal names, paths, job or process numbers.
+2. Describe nothing about price. No personal names, paths, job or process numbers. `python tools/release-text-check.py --release` checks the changelog, the release notes and the CurseForge page text (size claims such as "biggest update", hype words, comparisons with other addons, price wording, other addons' names, job numbers, drive paths, e-mail addresses) and must say 0 hits; the rules are in `tools/release-text-rules.txt`. Add `--patterns <private list>` to include the private word list (its hits never print the matched text). CI runs the same check on every pull request, and on the pull request's title and text.
 3. Update `docs/curseforge-page.md` (the page and its short description) and `release/curseforge-page.html` if the page text changes, and put the changelog text for the CurseForge changelog box in `docs/release-notes-<version>.md` (a new file per version).
+
+## Commit and branch text
+`git config core.hooksPath tools/hooks` turns on two hooks that run the same public-text check: `commit-msg` (the message) and `pre-push` (the branch name, which must look like `claude/<words>`, `author/<words>` or `google/<words>`, and every commit being pushed). Set `WUBER_TEXT_PATTERNS` to the private word list file to check that list too.
 
 ## Tag and zip
 1. Set the version in `Wuber/Wuber.toc` (`## Version`) and `W.VERSION` in `Wuber/Core/Base.lua` (the zip tool can stamp both into the zip's copy from a `-dev` version).

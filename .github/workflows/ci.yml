@@ -11,7 +11,7 @@
 #   nightly schedule (03:17 UTC)       (quick-changed is skipped: it only makes sense for a pull request)
 # Every pull request gets the FULL suite here: hosted runners are free for a public repository and pull requests run side by side,
 # so a branch that only adds tests can skip the local full suite (tools/pr-checks.sh picks its fast gate by itself).
-#   quick          scrub check + its tests, check.lua (which also fails on forbidden calls)   (about 1 minute)
+#   quick          scrub check + its tests, public-text check of the release files and the PR text, check.lua (which also fails on forbidden calls)   (about 1 minute)
 #   quick-changed  tools/quick-check.sh for the files the PR changes (pull_request only)
 #   suite (x4)     four runners, each running 4 of the 16 shards at once on its 4 cores (tools/ci-shard.sh K 16);
 #                  the failing-test names of each shard are uploaded (11 jobs a run, so two runs fit the 20-job limit at once)
@@ -45,6 +45,16 @@ jobs:
         run: python3 scrub-check.py . --patterns scrub-patterns.public.txt
       - name: Scrub checker's own tests
         run: python3 test_scrub_check.py
+      - name: Public text of the release files
+        run: python3 tools/release-text-check.py --release
+      - name: Public text checker's own tests
+        run: python3 tools/test_release_text_check.py
+      - name: Public text of the pull request
+        if: github.event_name == 'pull_request'
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: python3 tools/release-text-check.py --pr-env
       - name: Syntax, globals and bytecode check
         run: lua5.1 tools/check.lua
   quick-changed:
