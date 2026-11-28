@@ -9,6 +9,7 @@ Closes #
 <!-- Anything you could not check, including what only the real game can show. -->
 
 ## Checklist
+- [ ] the description has the line `pr-checks: PASS (fast gate)` or `pr-checks: PASS (full gate)` from `bash tools/pr-checks.sh . --shards 4` (a change under `Wuber/` needs the full gate)
 - [ ] `lua5.1 tools/check.lua` passes
 - [ ] the whole suite passes (`WUBER_LUA=lua5.1 bash tools/suite-par.sh . 16`)
 - [ ] `lua5.1 tools/layout-check.lua` passes
