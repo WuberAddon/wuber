@@ -21,7 +21,7 @@
 # Every step's full output goes to tests/out/pr-checks-<step>.txt; the LAST line printed is the summary:
 #   pr-checks: mode=<fast|full> check=<ok|FAIL> suite=<passed>/<failed>[x3] transcript=<same|DIFF|recorded|-> layout=<problems|skip|-> scrub=<0|HITS>/<0|HITS|-> => PASS|FAIL
 # Exit 0 when everything passed.
-if [ "$1" = "--help" ] || [ -z "$1" ]; then sed -n '2,25p' "$0"; exit 0; fi
+if [ "$1" = "--help" ] || [ -z "$1" ]; then awk 'NR > 1 && /^#/ { print; next } NR > 1 { exit }' "$0"; exit 0; fi
 dir="$1"; shift
 baseline=""; record=""; layout="auto"; private=""; shards=16; suite=1; mode=auto; base=origin/main
 while [ $# -gt 0 ]; do
