@@ -12,7 +12,7 @@ Wuber is a World of Warcraft addon for WoW Forever (Interface 16001, Lua 5.1) th
 - Several contributors and tools may work in this repository at the same time, each on their own branch. GitHub (issues and pull requests) is the only shared place; nobody starts, drives or reads another contributor's tool.
 - Read `ROLES.md` to see which role you play and its limits.
 - A finding from a reviewer or another tool becomes a bug only after a failing test proves it.
-- Before a pull request run `tools/check.lua`, the whole suite and `tools/layout-check.lua` (commands below) and the scrub check.
+- Before a pull request run the gate in "Testing gate" below (check.lua, the suite, the layout check and the scrub check in one command).
 - A pull request says what changed, the test that fails before and passes after, and anything not proven.
 
 ## Hard rules (never break these)
@@ -77,6 +77,15 @@ Use Lua 5.1, not LuaJIT (LuaJIT changes table order and random numbers, so tests
       & "$env:ProgramFiles\Git\bin\bash.exe" tools/suite-par.sh . 16
 
 - **Shell rule:** never write long nested-quote PowerShell inside a bash command. Put it in a `.ps1` or `.py` file and run that.
+
+## Testing gate
+- Run `bash tools/pr-checks.sh . --shards 4` in your worktree. It picks the fast or the full gate itself and says which on its first line.
+- A pull request that only adds new test files uses the fast gate: open it at once, the hosted checks run the full suite.
+- A pull request that changes `Wuber/` needs the full gate to PASS.
+- Never pass `--mode`. Run one full gate at a time.
+- Paste the gate line and the PASS line into the pull request description, as a line of its own: `pr-checks: PASS (fast gate)` or `pr-checks: PASS (full gate)`.
+- The hosted check `tools/pr-gate-check.py` fails a pull request with no such line, or with the fast line when `Wuber/` changed. A pull request of docs or release text only can carry the label `no-gate`; Dependabot is skipped.
+- The description is read when the check runs: after editing it, re-run the failed check.
 
 ## Git
 - Work on your own branch in your own worktree.

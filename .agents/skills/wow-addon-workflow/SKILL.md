@@ -21,7 +21,16 @@ Roles are named, not tools: lead, builder, test runner, reviewer. See ROLES.md. 
 - UI changes: `lua5.1 tools/layout-check.lua --screen <id>` (0 problems), and the full `lua5.1 tools/layout-check.lua` before a pull request.
 - Once at the end: the whole suite, `WUBER_LUA=lua5.1 bash tools/suite-par.sh . 16`. A final count only counts on a fresh clone of the final commit (a leftover `tests/out` from an earlier run can hide order-dependent failures).
 - Scrub check: `python scrub-check.py . --patterns scrub-patterns.public.txt` must print 0 hits.
-- **CI:** Before opening a pull request, run the WHOLE suite locally (and the full layout check for UI changes). The hosted checks on a pull request are the quick set only; the full hosted suite runs on main after merging. If main goes red, fix it first, before anything else is merged.
+- **CI:** Run the gate in "Testing gate" below before opening a pull request. The hosted checks run the full suite and the layout check on every pull request. If main goes red, fix it first, before anything else is merged.
+
+### Testing gate (the same rule as AGENTS.md)
+- Run `bash tools/pr-checks.sh . --shards 4` in your worktree. It picks the fast or the full gate itself and says which on its first line.
+- A pull request that only adds new test files uses the fast gate: open it at once, the hosted checks run the full suite.
+- A pull request that changes `Wuber/` needs the full gate to PASS.
+- Never pass `--mode`. Run one full gate at a time.
+- Paste the gate line and the PASS line into the pull request description, as a line of its own: `pr-checks: PASS (fast gate)` or `pr-checks: PASS (full gate)`.
+- The hosted check `tools/pr-gate-check.py` fails a pull request with no such line, or with the fast line when `Wuber/` changed. A pull request of docs or release text only can carry the label `no-gate`; Dependabot is skipped.
+- The description is read when the check runs: after editing it, re-run the failed check.
 
 ## 2. Addon hard rules
 - Lua 5.1 only; at most 200 locals per function/chunk (aim for 170 or fewer), at most 60 upvalues.
