@@ -297,8 +297,14 @@ local function placeMini(f, b)
 	return true
 end
 
+local function mapShown()
+	local m = rawget(_G, "WorldMapFrame")
+	return type(m) == "table" and type(m.IsShown) == "function" and W.Plain(Try(m, "IsShown")) == true
+end
+
 local function miniWanted()
 	if dr("Lock") then return nil end
+	if mapShown() then return nil end
 	local b = DR.button
 	if type(b) ~= "table" or type(b.IsShown) ~= "function" or not b:IsShown() then return nil end
 	if type(DR.Button) == "table" and type(DR.Button.Floating) == "function" then
@@ -607,7 +613,7 @@ function D.SyncMini()
 end
 function D.MiniTicking() return miniTicker ~= nil end
 
-local hooked
+local hooked, hookedMap
 local function hookButton()
 	local B = DR.Button
 	if type(B) == "table" and not B.wuberMiniHook then
@@ -623,6 +629,12 @@ local function hookButton()
 		hooked = true
 		pcall(b.HookScript, b, "OnShow", function() W.Safe("drive mini", D.SyncMini) end)
 		pcall(b.HookScript, b, "OnHide", function() W.Safe("drive mini", D.SyncMini) end)
+	end
+	local map = rawget(_G, "WorldMapFrame")
+	if not hookedMap and type(map) == "table" and type(map.HookScript) == "function" then
+		hookedMap = true
+		pcall(map.HookScript, map, "OnShow", function() W.Safe("drive mini", D.SyncMini) end)
+		pcall(map.HookScript, map, "OnHide", function() W.Safe("drive mini", D.SyncMini) end)
 	end
 end
 
