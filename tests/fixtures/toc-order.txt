@@ -3,6 +3,7 @@ Core\Registry.lua
 Core\Base.lua
 Core\Stats.lua
 Core\Runtime.lua
+Core\Perf.lua
 Core\Words.lua
 Core\Places.lua
 Core\Flights.lua

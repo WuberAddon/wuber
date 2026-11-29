@@ -14,6 +14,7 @@ Foundation layer: addon constants, rulesets, module registry, event bus, place/f
 - `Wuber/Core/Base.lua` (`Core.Base`): addon constants, rulesets (`W.FOUNDER_RULESET`), seed drivers (`W.SEEDS`), pioneers (`W.PIONEERS`), secret-value guards (`W.Plain`/`Str`/`Num`), and `W.InitDB`/`W.Char`/`W.Advanced`.
 - `Wuber/Core/Stats.lua` (`Core.Stats`): trip history, lifetime totals (`W.Stats`), rider tiers (`W.TIERS`), ranks (`W.RANKS`), and milestones (`W.MILESTONES`).
 - `Wuber/Core/Runtime.lua` (`Core.Runtime`): logging (`W.Print`/`Error`/`Safe`/`Debug`), timers (`W.After`/`Every`), event bus (`W.On`/`Listen`/`Fire`/`OnLogin`), name/money/text helpers, sounds, combat/group checks, and blocked-action guard.
+- `Wuber/Core/Perf.lua` (`Core.Perf`): off-by-default handler-timing probe (`/wuber perf on|off|report`) using `debugprofilestop`, auto-off after 10 minutes.
 - `Wuber/Core/Words.lua` (`Core.Words`): editable blocked-word and place-nickname data (`W.Words`, `W.SPAM_WORDS`).
 - `Wuber/Core/Places.lua` (`Core.Places`): `W.PLACES` table, place search/matching, anti-spam checks (`W.SpamReason`, `W.SentenceSpam`), world positions, and travel time saved (`W.TravelSaved`).
 - `Wuber/Core/Flights.lua` (`Core.Flights`): flight cost and duration lookups (`W.FlightCost`, `W.FlightTime`, `W.TAXI`) and learned-price store.
