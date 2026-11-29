@@ -5,6 +5,7 @@
 # The transcript comparison is also left out (the baseline file is about 110 MB and is not stored here).
 # The suite needs no old addon: tests/fixtures/addons/OldDriver stands in for one.
 #
+# Every job starts with the merge-check step (.github/actions/merge-check): it prints the tested commit and warns (never fails) when a pull request's merge commit is stale.
 # Which jobs run for which event (the required check is "all-checks"; do not rename it):
 #   pull_request (also Dependabot)     quick, quick-changed, suite x4, layout x3, layout-extra, all-checks
 #   push to main, workflow_dispatch,   quick, suite x4, layout x3, layout-extra, all-checks (waits for every job)
@@ -39,6 +40,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
+      - uses: ./.github/actions/merge-check
       - name: Install Lua 5.1
         run: sudo apt-get install -y --no-install-recommends lua5.1 || { sudo apt-get update && sudo apt-get install -y --no-install-recommends lua5.1; }
       - name: Scrub check (no personal data in the tree)
@@ -70,6 +72,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+      - uses: ./.github/actions/merge-check
       - name: Gate line in the pull request description
         env:
           GH_TOKEN: ${{ github.token }}
@@ -92,6 +95,7 @@ jobs:
         group: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v7
+      - uses: ./.github/actions/merge-check
       - name: Install Lua 5.1
         run: sudo apt-get install -y --no-install-recommends lua5.1 || { sudo apt-get update && sudo apt-get install -y --no-install-recommends lua5.1; }
       - name: Tests, shards ${{ matrix.group }}, +4, +8, +12 of 16, all four at once
@@ -125,6 +129,7 @@ jobs:
         window: ["2662x2089", "1920x1080", "3840x2160"]
     steps:
       - uses: actions/checkout@v7
+      - uses: ./.github/actions/merge-check
       - name: Install Lua 5.1
         run: sudo apt-get install -y --no-install-recommends lua5.1 || { sudo apt-get update && sudo apt-get install -y --no-install-recommends lua5.1; }
       - name: Layout check, window ${{ matrix.window }} at 3 sizes
@@ -151,6 +156,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+      - uses: ./.github/actions/merge-check
       - name: Install Lua 5.1
         run: sudo apt-get install -y --no-install-recommends lua5.1 || { sudo apt-get update && sudo apt-get install -y --no-install-recommends lua5.1; }
       - name: Layout check, Daylight pass
@@ -163,6 +169,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/merge-check
       - uses: actions/download-artifact@v8
         with:
           pattern: failed-*
@@ -202,6 +210,7 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
+      - uses: ./.github/actions/merge-check
       - uses: leafo/gh-actions-lua@v13
         with:
           luaVersion: "5.1"
