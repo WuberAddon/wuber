@@ -124,7 +124,9 @@ local pops, popFrame = {}, nil
 local function buildPop()
 	local f = CreateFrame("Button", nil, UIParent)
 	f:SetSize(310, 112)
-	f:SetFrameStrata("FULLSCREEN_DIALOG")
+	-- TOOLTIP: the Skip the bird card can ride that high over another card, and must not take this card's tap
+	f:SetFrameStrata("TOOLTIP")
+	f:SetFrameLevel(900) -- and high in it, so a card that rises later (the bird card) stays under
 	f:SetPoint("TOP", UIParent, "TOP", 0, -84)
 	f.under = CreateFrame("Frame", nil, f)
 	f.under:SetAllPoints(f)
