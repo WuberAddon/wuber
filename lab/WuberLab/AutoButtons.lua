@@ -367,9 +367,13 @@ function B.flush()
 	for _, p in ipairs(pending) do
 		local row = p.row
 		if not row then
+			local stopped = not p.done
 			p.done = true -- (stop polling: the next screen opens its own page now)
 			if not p.after then
 				row = { name = p.name, status = "skip", detail = "the page after the click was not read", steps = { "BUTTONS-BACK" } }
+			elseif stopped and not sameWhere(p.want, p.after) then
+				-- the next screen opened its own page before the wanted page was seen: what is on screen now is that page, not the back arrow's
+				row = { name = p.name, status = "skip", detail = "the next page opened before the click's page was seen (last read " .. whereText(p.after) .. "): not a verdict on the arrow", steps = { "BUTTONS-BACK" } }
 			elseif sameWhere(p.want, p.after) then
 				row = backRow(p.name, true, "on top at its centre, and its click went back to the page before (" .. whereText(p.after) .. "): " .. p.why)
 			else

@@ -172,7 +172,7 @@ test("lab buttons: a back arrow that goes to the WRONG page fails the row (guard
 	clean(w)
 end)
 
-test("lab buttons: a good back arrow passes even when the next screen opens another page straight after the click (the page is read at the click, not later)", function()
+test("lab buttons: a good back arrow passes even when the next screen opens another page 0.3 s after the click (the page is polled from the click, not read 0.8 s later)", function()
 	local w, c = fresh()
 	local L = labOf(c)
 	local B = L.AutoButtons
@@ -182,9 +182,11 @@ test("lab buttons: a good back arrow passes even when the next screen opens anot
 	w:advance(3)
 	B.flush()
 	B.backPage(c.W, "Settings from Ride", { tab = "Ride", screen = "home", settings = false, help = false })
-	eq(sc.run(c.W, "folded"), true, "the next screen opens Settings again before any timer fires")
+	w:advance(0.3) -- the slide is done well before the old 0.8 s read
+	eq(sc.run(c.W, "folded"), true, "the next screen opens Settings again before 0.8 s have passed")
+	w:advance(1)
 	local row = B.flush()[1]
-	eq(row.status, "pass", "read at the click: " .. tostring(row.detail))
+	eq(row.status, "pass", "seen at the click: " .. tostring(row.detail))
 	clean(w)
 end)
 
