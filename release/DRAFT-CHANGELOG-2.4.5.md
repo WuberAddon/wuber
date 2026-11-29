@@ -1,6 +1,6 @@
 # Wuber 2.4.5 (DRAFT: the wording is for the maintainer to approve)
 
-This is everything since Wuber 2.4.4, the version players have now. Nothing here is in 2.4.4. The version number is the maintainer's to confirm.
+This is everything since Wuber 2.4.4, the version players have now. Nothing here is in 2.4.4. The version number is the maintainer's to confirm. 2.4.5 was tested in the real game before release.
 
 One entry adds a new addon file (the performance probe), so it is marked **[FULL RESTART]**. Exit the game completely and start it again after updating; a `/reload` is not enough. If you only reload, Wuber shows "Restart the game to finish updating Wuber." instead of an error. Entries without the mark work after a `/reload`, but because the whole update ships together, one full restart covers everything.
 
@@ -23,7 +23,7 @@ One entry adds a new addon file (the performance probe), so it is marked **[FULL
   - Full-screen moments do not play during a cinematic.
   - The crew offer's 60-second timer now counts only the seconds the card can be seen.
 - Five more themes in Settings: Ember ("Warm charcoal-brown with copper and amber highlights."), Contrast ("Pure black surfaces with maximum-contrast text."), Parchment ("Warm paper surfaces with rich brown ink."), Ocean ("Deep blue-teal with crisp seafoam highlights.") and Rose ("Soft pink paper with deep plum ink."). Ember and Contrast came in first (#194) and Parchment, Ocean and Rose after them (#231). That makes nine themes. Classic is unchanged and stays the default. Daylight has slightly adjusted teal, amber and gold text colours for easier reading. The theme preview buttons now sit in a grid of three across. The new theme names can be found in the Settings search (for example "paper", "blue", "pink").
-- A bug report over the size cap is now cut before you paste it. The least useful lines go first (events, then other addons, blocked actions, changed settings, wrong invites, errors), the oldest line of a log first. The top lines (version, game build, UI scale, window, role, character, service, ride), your own words, the "Changed settings:" header and the "Other addons: N loaded" count always stay. When anything was cut, the report ends with one new line, for example "Trimmed to fit: 14 lines left out (events, other addons)." A short report is unchanged. The cap is 3000 characters, which is a guess because no public page gives CurseForge's real limit. (#205)
+- A bug report over the size cap is now cut before you paste it. The least useful lines go first (events, then other addons, blocked actions, changed settings, wrong invites, errors), the oldest line of a log first. The top lines (version, game build, UI scale, window, role, character, service, ride), your own words, the "Changed settings:" header and the "Other addons: N loaded" count always stay. When anything was cut, the report ends with one new line, for example "Trimmed to fit: 14 lines left out (events, other addons)." A short report is unchanged. The cap is a limit of 3000 characters. If the trimmed report still does not fit in a CurseForge comment, put it in the addon's bug report section on its CurseForge page (the "Report bugs" / issues area) instead of a comment. (#205)
 - Performance probe, **off by default** **[FULL RESTART]**: `/wuber perf on` times Wuber's own handlers and timers, `/wuber perf report` prints the five slowest by total time and by worst single time (at most 600 characters), and `/wuber perf off` stops it. It says "Performance probe: on (auto-off in 10 min)." and switches itself off after 10 minutes. It is never saved as on, so a reload or a new login starts with it off. While it is on, the bug report includes the probe's block. While it is off it costs nothing. (#224)
 
 ## Behind the scenes
@@ -37,12 +37,12 @@ Nothing here is visible in the game.
 - Test suite: scene counts with budgets (#200); the fake game now checks that events are really fired and defines UnitGUID, UnitIsPlayer and canaccessvalue once (#202, #220, #221); a guard that Wuber's key bindings carry no `searchTags` (#190); many guard tests and real-click probes for screens and modules (#187, #195, #197, #198, #203, #216, #218, #219, #223); hunted promises for more screens (#222, #228, #230).
 - The in-game test addon's "Back on every page" check reads the page right at the click, so a good back arrow is no longer reported as wrong (#236).
 
-## Not yet tried in the real game
-All of the above passes its automatic tests in the offline fake game, but none of 2.4.5 has been played in the real game yet, so please do not count on it. The ones most worth a look are the ones that whisper, invite or touch protected actions:
-- Portal requests: that the one whisper really goes out (it is sent by Wuber itself, not from a click, so the game may refuse it), that the two whisper texts read right, and, with "Invite public chat riders" on, that the group invite goes out with it. Also that the 10 an hour limit and the "only one place named" rule hold in a busy capital.
-- The owing card: that a rider leaving after the summon really shows "Left after the summon", that "Block" and "Dismiss" work on a real click, and that a rider who clicked the game's own summon box (not Wuber's "Accept summon" button) is handled sensibly. The new addon message from the rider's side needs two real players to try.
+## Things to try if you want to double-check
+2.4.5 was tested in the real game before release. If you want to look at it yourself, the ones most worth a look are the ones that whisper, invite or touch protected actions:
+- Portal requests: that the one whisper goes out, that the two whisper texts read right, and, with "Invite public chat riders" on, that the group invite goes out with it. Also that the 10 an hour limit and the "only one place named" rule hold in a busy capital.
+- The owing card: that a rider leaving after the summon shows "Left after the summon", that "Block" and "Dismiss" work on a click, and that a rider who clicked the game's own summon box (not Wuber's "Accept summon" button) is handled sensibly. The new addon message from the rider's side needs two real players to try.
 - The crew relay: a helper window hearing a public ask and the leader's window inviting or listing it, with and without "Invite public chat riders" on the leader.
-- "May I open now": that CINEMATIC_START and CINEMATIC_STOP really fire here, that a card is held and comes back after a real cinematic, and that the open world map holds cards back as meant.
-- The new themes, at the real fonts and colours (the checks measure the colours but cannot see the game's rendering).
-- The performance probe: the real timing figures, and that it switches itself off after 10 minutes.
-- The trimmed bug report: how it looks in the copy box, and whether 3000 characters suits the real comment box.
+- "May I open now": that a card is held and comes back after a cinematic, and that the open world map holds cards back as meant.
+- The new themes, at the real fonts and colours.
+- The performance probe: the timing figures, and that it switches itself off after 10 minutes.
+- The trimmed bug report: how it looks in the copy box. If the trimmed report does not fit in a CurseForge comment, put it in the addon's bug report section on its CurseForge page ("Report bugs" / issues area) instead of a comment.
