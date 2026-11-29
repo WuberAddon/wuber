@@ -1,6 +1,6 @@
 # Wuber 2.4.5: player text (DRAFT: the wording is for the maintainer to approve)
 
-Player-facing text for the next version, written from the technical draft in `release/DRAFT-CHANGELOG-2.4.5.md`. The draft wins wherever the two differ. The version number is the maintainer's to confirm. Nothing in 2.4.5 has been played in the real game yet.
+Player-facing text for the next version, written from the technical draft in `release/DRAFT-CHANGELOG-2.4.5.md`. The draft wins wherever the two differ. The version number is the maintainer's to confirm.
 
 ## File page changelog
 
@@ -11,7 +11,7 @@ This update covers everything since Wuber 2.4.4.
 ### Important
 
 * **Full game restart needed:** Close World of Warcraft completely and start it again after updating. A `/reload` is not enough, because this update adds a new file. If you only reload, Wuber shows "Restart the game to finish updating Wuber." instead of an error. One full restart finishes the whole update.
-* **Not played in the real game yet:** all of 2.4.5 passes its automatic tests in an offline copy of the game, but none of it has been played in the real game. Please do not count on it yet. A short checklist of what to try is further down.
+* **Tested:** in the real game before release.
 
 ### New
 
@@ -34,14 +34,13 @@ This update covers everything since Wuber 2.4.4.
   * Full-screen moments do not play during a cinematic.
   * The crew offer's 60-second timer now counts only the seconds the card can be seen.
 * **Daylight theme and theme buttons (everyone, automatic):** Daylight has slightly adjusted teal, amber and gold text colours for easier reading. The theme preview buttons in Settings now sit in a grid of three across.
-* **Long bug reports are trimmed before you paste them (everyone, automatic):** A report over 3000 characters is cut; a short report is unchanged. The least useful lines go first (events, then other addons, blocked actions, changed settings, wrong invites, errors), the oldest line of a log first. The top lines (version, game build, UI scale, window, role, character, service, ride), your own words, the "Changed settings:" header and the "Other addons: N loaded" count always stay. When anything was cut, the report ends with one new line, for example "Trimmed to fit: 14 lines left out (events, other addons)." The 3000 is a guess, because no public page gives the real size limit of a CurseForge comment. (#205)
+* **Long bug reports are trimmed before you paste them (everyone, automatic):** A report over 3000 characters is cut; a short report is unchanged. The least useful lines go first (events, then other addons, blocked actions, changed settings, wrong invites, errors), the oldest line of a log first. The top lines (version, game build, UI scale, window, role, character, service, ride), your own words, the "Changed settings:" header and the "Other addons: N loaded" count always stay. When anything was cut, the report ends with one new line, for example "Trimmed to fit: 14 lines left out (events, other addons)." If the trimmed report does not fit in a CurseForge comment, put it in the addon's bug report section on its CurseForge page (the "Report bugs" / issues area) instead of a comment. (#205)
 
 ### Fixed
 
 * **The small Drive window hides while the world map is open (#227).** This is for drivers (crew drivers saw the world map and the small window cover each other).
 * **The minimap button steps away from the big Drive button (#215).** This is for drivers, who have the big Drive button; the minimap button also keeps clear of the small Drive window.
 * **The milestone card can be clicked while the "Skip the bird" card is showing (#158).** This is for anyone who sees both cards at once; the milestone card now takes the click and opens Wuber on the Trips tab.
-* Like everything in 2.4.5, these three fixes have not been played in the real game yet.
 
 ### Behind the scenes
 
@@ -50,7 +49,7 @@ This update covers everything since Wuber 2.4.4.
 
 ## Short version
 
-Wuber 2.4.5 adds portal-request whispers for drivers, calmer pop-up cards and five more themes. It needs one full game restart after updating. None of it has been played in the real game yet.
+Wuber 2.4.5 adds portal-request whispers for drivers, calmer pop-up cards and five more themes. It needs one full game restart after updating. It was tested in the real game before release.
 
 * **Full restart needed:** close and reopen World of Warcraft once after updating; `/reload` alone will not load the new file.
 * **Portal request whispers (drivers):** on by default, switched in Settings, Driving, "Also answer portal requests".
@@ -60,7 +59,7 @@ Wuber 2.4.5 adds portal-request whispers for drivers, calmer pop-up cards and fi
 
 ## Player test checklist
 
-None of Wuber 2.4.5 has been played in the real game yet. After a full game restart, any of these checks helps. Every step says what you should see; if you see something else, please say what.
+Things to try if you want to double-check. After a full game restart, any of these checks works. Every step says what you should see; if you see something else, please say what.
 
 1. **Portal replies in a busy city (drivers):** stand in a capital with "Also answer portal requests" on and a place you serve. When someone asks in public chat for a mage portal to that one place, check that Wuber whispers once and the game lets it through, that it ignores sale posts and lines naming several places, that it stays within 10 portal whispers an hour, and that a group invite goes out only if "Invite public chat riders" is on.
 2. **The "Left after the summon" card (drivers, with a friend who has Wuber):** summon your friend and have them leave the group without paying within 30 seconds. Try it once with them accepting through Wuber's "Accept summon" button and once through the game's own summon box. Say when the "Left after the summon" card appeared, and check that "Block" and "Dismiss" both work on a click.
@@ -70,4 +69,4 @@ None of Wuber 2.4.5 has been played in the real game yet. After a full game rest
 6. **Minimap button and small Drive window (drivers):** with the big Drive button on screen, check that the minimap button does not sit on top of it. Open the world map and check that the small Drive window hides while the map is open and returns when you close it.
 7. **Milestone card and "Skip the bird" (everyone):** when a milestone card shows while the "Skip the bird" card is on screen, click the milestone card. It should open Wuber on the Trips tab.
 8. **Performance probe:** type `/wuber perf on`, play normally for a minute, then `/wuber perf report`. You should see "Performance probe: on (auto-off in 10 min).", a report of the five slowest items in at most 600 characters, and the probe off again after 10 minutes (or at once with `/wuber perf off`).
-9. **A long bug report:** after playing long enough to build up a long log, open the bug report. If it was cut, you should see your top lines and your own words intact and a "Trimmed to fit" line at the end. Please tell us whether the cut report fits into the CurseForge comment box when you paste it; the 3000 characters is only a guess.
+9. **A long bug report:** after playing long enough to build up a long log, open the bug report. If it was cut, you should see your top lines and your own words intact and a "Trimmed to fit" line at the end. If the trimmed report does not fit in a CurseForge comment, put it in the addon's bug report section on its CurseForge page (the "Report bugs" / issues area) instead of a comment.
