@@ -67,6 +67,18 @@ class Private(unittest.TestCase):
             self.assertEqual(kinds("job 4168 did it", as_), ["private"], as_)
             self.assertEqual(kinds("mail a.b" + AT + "example.org", as_), ["private"], as_)
 
+    def test_a_window_size_with_a_scale_is_not_an_address(self):
+        for t in ("size=1920x1080" + AT + "2.2", "1920x1080" + AT + "2", "3840x2160" + AT + "1.5"):
+            for as_ in ("files", "message", "pr", "branch"):
+                self.assertEqual(kinds(t, as_), [], t)
+
+    def test_real_addresses_still_hit(self):
+        for t in ("a" + AT + "b.com", "first.last" + AT + "sub.example.co.uk", "someone" + AT + "example.com",
+                  "12345+anita" + AT + "users.noreply.github.com"):
+            self.assertTrue(any(k == "private" and rx.search(t) for k, rx, _ in RULES if "e-mail" in _), t)
+        for t in ("a" + AT + "b.com", "first.last" + AT + "sub.example.co.uk", "someone" + AT + "example.com"):
+            self.assertEqual(kinds(t, "message"), ["private"], t)
+
     def test_the_no_reply_address_and_attribution_lines_are_fine(self):
         self.assertEqual(kinds("Anita Lift <12345+anita" + AT + "users.noreply.github.com>", "message"), [])
         self.assertEqual(kinds("Co-Authored-By: Claude <noreply" + AT + "example.net>", "message"), [])
