@@ -328,12 +328,15 @@ B.BACK_PAGES = {
 	-- Help opens over Settings: the page before it is Settings itself
 	{ "a_back_help", "Help", function(W) return openTour(W, "help") end, true, { settings = true, help = false } },
 }
-B.SETTLE = 0.8 -- seconds after the click before the page is read (the slide is done)
+B.POLL = 0.1 -- seconds between reads while the page has not changed yet (game clock)
+B.POLL_MAX = 2 -- the longest the page is given to change after the click
 
-local pending = {} -- rows waiting for their page to settle: { name, want, after, row }
+local pending = {} -- rows waiting for their page to change: { name, want, after, done, row }
 
--- One page, already open and settled: the arrow, the top check, the click. The page the click lands on is read B.SETTLE seconds
--- later (a timer), and the row is given by the next back screen's verify (or the last one's). -> nothing
+-- One page, already open and settled: the arrow, the top check, the click. The page the click lands on is read at once (the page
+-- changes in the click; only the slide takes time), before the next screen's run can open another page. If it is not the wanted
+-- page yet it is read again every B.POLL seconds for up to B.POLL_MAX seconds. The row is given by the next back screen's verify
+-- (or the last one's). -> nothing
 function B.backPage(W, label, want)
 	local name = "back " .. label
 	local p = { name = name, want = want or {} }
@@ -347,8 +350,15 @@ function B.backPage(W, label, want)
 	local okClick, err = pcall(a.Click, a)
 	if not okClick then p.row = backRow(name, false, "its click broke: " .. tostring(err)) return end
 	local timer = rawget(_G, "C_Timer")
-	local function read() p.after = B.where(W) end
-	if type(timer) == "table" and fn(timer, "After") then timer.After(B.SETTLE, read) else read() end
+	local function read(waited)
+		p.after = B.where(W)
+		if sameWhere(p.want, p.after) or waited >= B.POLL_MAX or not (type(timer) == "table" and fn(timer, "After")) then
+			p.done = true
+		else
+			timer.After(B.POLL, function() if not p.done then read(waited + B.POLL) end end)
+		end
+	end
+	read(0)
 end
 
 -- the rows of every page clicked so far whose page has settled (unsettled ones are skip rows)
@@ -357,8 +367,9 @@ function B.flush()
 	for _, p in ipairs(pending) do
 		local row = p.row
 		if not row then
+			p.done = true -- (stop polling: the next screen opens its own page now)
 			if not p.after then
-				row = { name = p.name, status = "skip", detail = "the page after the click was not read in time", steps = { "BUTTONS-BACK" } }
+				row = { name = p.name, status = "skip", detail = "the page after the click was not read", steps = { "BUTTONS-BACK" } }
 			elseif sameWhere(p.want, p.after) then
 				row = backRow(p.name, true, "on top at its centre, and its click went back to the page before (" .. whereText(p.after) .. "): " .. p.why)
 			else
