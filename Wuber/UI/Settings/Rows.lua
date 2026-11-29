@@ -89,6 +89,7 @@ local KEYWORDS = {
 	["List me in Wuber's starter list"] = "new riders starter list find",
 	["Invite riders who whisper me"] = "auto invite group party whisper app requests",
 	["Invite public chat riders"] = "auto invite trade lfg lookingforgroup public chat riders buyers",
+	["Also answer portal requests"] = "portal port teleport mage whisper public",
 	["Group size"] = "largest group one rider at a time raid group size party",
 	["Chat channels"] = "channels to watch advert channels advertise chat channels trade lfg lookingforgroup services general",
 	["Request words"] = "keywords whisper words",
@@ -841,6 +842,31 @@ local function buildDriving(drive, dy)
 		"Whispers once to a clear public request for your place. Once an hour per person; never in combat, a raid, an instance or a ride.")
 	st.notes = st.notes or {}
 	dy, st.notes.autoReply = noteUnder(st.controls["drive.autoReply"], dy, NOTES.replyNote) -- (quick wins)
+	local function syncPortalRow()
+		local sw = st.controls and st.controls["drive.answerPortals"]
+		if not sw then return end
+		local replyOn = dopts().autoReply ~= false
+		local on = dopts().answerPortals ~= false
+		if sw.on ~= on then sw:SetOn(on) end
+		sw.disabled = not replyOn
+		Try(sw, "EnableMouse", replyOn)
+		local r = sw.row or sw:GetParent()
+		if r then Try(r, "SetAlpha", replyOn and 1 or 0.4) end
+	end
+	dy = toggleRow(drive, dy, "drive.answerPortals", "Also answer portal requests", "",
+		"Whispers once to someone asking a mage for a portal to your place, to offer a summon instead. Needs Whisper back to public requests.",
+		function() return dopts().answerPortals ~= false end,
+		function(on)
+			if dopts().autoReply == false then return end
+			setOpt("answerPortals", on)
+		end)
+	syncPortalRow()
+	if not st.portalSyncHooked then
+		st.portalSyncHooked = true
+		W.Listen("SETTINGS", function(key)
+			if key == "drive.autoReply" or key == "drive.answerPortals" then syncPortalRow() end
+		end)
+	end
 	local cr
 	local watchTip = "The public channels Wuber reads for riders. Usually: services, trade, lookingforgroup, world, general."
 	local adTip = "Where your adverts go, in turn: the one posted to longest ago first. Usually services, trade, lookingforgroup."

@@ -1,7 +1,7 @@
 -- Module: Drive.AutoReply
 -- Purpose: Auto-reply whisper for clear public summon requests (Wuber 2.4).
--- API: W.Drive, DR.REPLY_EVERY, DR.REPLY_MAX, DR.ReplyText, DR.ReplyPlace, DR.CanReply, DR.ReplyTurn, DR.TryReply, DR.LastReply,
---   DR.ReplyHeard
+-- API: W.Drive, DR.REPLY_EVERY, DR.REPLY_MAX, DR.PORTAL_REPLY_HOURLY, DR.ReplyText, DR.PortalReplyText,
+--   DR.ReplyPlace, DR.PortalAsk, DR.CanReply, DR.ReplyTurn, DR.TryReply, DR.LastReply, DR.ReplyHeard
 -- Internals: (none)
 -- Uses: Drive.Places, Drive.Careful (nothing bound at load: DR.AskedPlaces, DR.PlaceEntry, DR.Norm, DR.DestIn,
 --   DR.MultiStation and DR.Careful are called at run time; the list keeps this file after them in the TOC)
@@ -36,8 +36,10 @@ DR.REPLY_MAX = 200
 -- 8 s x 30 = 4 minutes of whispering at the full rate; 30 an hour is one stranger every two minutes on average.
 DR.REPLY_GAP = 8
 DR.REPLY_HOURLY = 30
+DR.PORTAL_REPLY_HOURLY = 10
 
 local sentAt = {} -- W.Now() of each whisper-back sent, oldest first (this session only)
+local portalSentAt = {} -- W.Now() of each portal whisper-back sent in the last hour
 
 local sessionReplied = {}
 local lastReply = nil
@@ -171,6 +173,159 @@ function DR.ReplyText(place)
 	return 'Want a summon to ' .. place .. '? Whisper me "summon ' .. place .. '".'
 end
 
+function DR.PortalReplyText(place, invited)
+	place = W.Str(place)
+	if not place or place == "" then return nil end
+	if invited then
+		return "No portal here, but I can summon you to " .. place .. ". I've sent you a group invite: accept it, then accept the summon."
+	end
+	return "No portal here, but I can summon you to " .. place .. ". Whisper me to be invited, then accept the summon."
+end
+
+local PORTAL_WORDS = { portal = true, portals = true, poral = true, porals = true, protal = true, portl = true, tele = true, teleport = true }
+local PORTAL_WANT = {
+	wtb = true, lf = true, lfs = true, lfg = true, looking = true, lookin = true,
+	need = true, needs = true, needing = true, any = true, anyone = true, anybody = true,
+	someone = true, somebody = true, buying = true, buy = true, paying = true, pay = true,
+	want = true, wanting = true, wanted = true, pls = true, plz = true, please = true, iso = true,
+}
+local PORTAL_SOFT_SELL = { whisper = true, whisp = true, wisp = true, ready = true }
+
+local function edit1(a, b)
+	local la, lb = #a, #b
+	if math.abs(la - lb) > 1 then return false end
+	if la == lb then
+		local d = 0
+		for i = 1, la do
+			if a:byte(i) ~= b:byte(i) then
+				d = d + 1
+				if d > 1 then return false end
+			end
+		end
+		return d == 1
+	end
+	if la > lb then a, b, la, lb = b, a, lb, la end
+	local i, j, d = 1, 1, 0
+	while i <= la and j <= lb do
+		if a:byte(i) ~= b:byte(j) then
+			d = d + 1
+			if d > 1 then return false end
+			j = j + 1
+		else
+			i, j = i + 1, j + 1
+		end
+	end
+	return true
+end
+
+local function isPortalTypo(w)
+	if PORTAL_WORDS[w] then return true end
+	if #w >= 5 and #w <= 9 then
+		return edit1(w, "portal") or edit1(w, "teleport")
+	end
+	return false
+end
+
+local function hasPhrase(norm, p)
+	return (" " .. norm .. " "):find(" " .. p .. " ", 1, true) ~= nil
+end
+
+function DR.PortalAsk(text)
+	text = W.Str(text)
+	if not text or text == "" or #text > 160 then return nil, "no text" end
+	if DR.HasGameLink and DR.HasGameLink(text) then return nil, "game link" end
+	if text:lower():find("[wuber]", 1, true) then return nil, "wuber tag" end
+	local norm = DR.Norm and DR.Norm((text:gsub(">+", " to "))) or text:lower()
+	local padded = " " .. norm .. " "
+	if padded:find(" %d+ ?[gsc] ") or padded:find(" %d+ ?gold ") or padded:find(" %d+ ?silver ") or padded:find(" %d+ ?copper ") then
+		return nil, "price"
+	end
+	local words = {}
+	for w in norm:gmatch("%S+") do words[#words + 1] = w end
+	local buyer, want, sellish = false, text:find("?", 1, true) ~= nil, false
+	for _, w in ipairs(words) do
+		if w == "wtb" or w == "lf" or w == "lfs" or w == "lfg" then buyer = true end
+		if PORTAL_WANT[w] then want = true end
+	end
+	local placesMod = W.Mod and W.Mod("Drive.Places") or {}
+	local sellTbl = type(placesMod.SELL) == "table" and placesMod.SELL or {}
+	local sellishTbl = type(placesMod.SELLISH) == "table" and placesMod.SELLISH or {}
+	local advPhrases = type(placesMod.ADVERT_PHRASES) == "table" and placesMod.ADVERT_PHRASES or {}
+	local hasPortal, startsPortal = false, false
+	for i, w in ipairs(words) do
+		if sellTbl[w] and not (buyer and PORTAL_SOFT_SELL[w]) then return nil, "seller word" end
+		if sellishTbl[w] then sellish = true end
+		if isPortalTypo(w) then
+			hasPortal = true
+			if i == 1 then startsPortal = true end
+		elseif w == "port" or w == "ports" then
+			local nxt, prv = words[i + 1], words[i - 1]
+			if nxt == "to" or nxt == "2" or nxt == "me" or prv == "mage" or (nxt and DR.PlaceEntry and DR.PlaceEntry(nxt) ~= nil) then
+				hasPortal = true
+				if i == 1 and (nxt == "to" or nxt == "from" or nxt == "me") then startsPortal = true end
+			end
+		elseif w == "tp" then
+			local nxt = words[i + 1]
+			if nxt == "to" or nxt == "2" or nxt == "me" then
+				hasPortal = true
+			end
+		end
+	end
+	if not hasPortal then return nil, "no portal word" end
+	if hasPhrase(norm, "port me") or hasPhrase(norm, "tp me") or startsPortal then want = true end
+	if not want then return nil, "no asking shape" end
+	for _, p in ipairs(advPhrases) do
+		if hasPhrase(norm, p) then return nil, "advert phrase" end
+	end
+	if sellish and not buyer and not text:find("?", 1, true) then return nil, "seller word" end
+	if DR.PublicWant and DR.PublicWant(text) == "elsewhere" then return nil, "elsewhere" end
+	local served = servedList()
+	if not served then return nil, "no served place" end
+	local asked = DR.AskedPlaces and DR.AskedPlaces(text) or {}
+	if #asked == 0 then return nil, "no place named" end
+	local toOnly = {}
+	for _, p in ipairs(asked) do
+		if p.to then toOnly[#toOnly + 1] = p end
+	end
+	if #toOnly > 0 then
+		if #asked > #toOnly then
+			local inTo = false
+			for _, w in ipairs(words) do
+				if w == "to" or w == "2" then inTo = true
+				elseif w == "from" or w == "in" or w == "at" then inTo = false
+				elseif inTo and (w == "and" or w == "or") then
+					return nil, "more than one place"
+				end
+			end
+		end
+		asked = toOnly
+	end
+	local distinct = {}
+	for _, p in ipairs(asked) do
+		local name = W.Str(p and p.name)
+		if name and name ~= "" then
+			local seen = false
+			for _, d in ipairs(distinct) do
+				if sameKnown(d, name) then seen = true break end
+			end
+			if not seen then distinct[#distinct + 1] = name end
+		end
+	end
+	if #distinct ~= 1 then return nil, #distinct == 0 and "no place named" or "more than one place" end
+	local wantPlace, match = distinct[1], nil
+	for _, s in ipairs(served) do
+		local name = W.Str(s)
+		if name and name ~= "" and sameKnown(wantPlace, name) then
+			if match and not sameKnown(match, name) then return nil, "more than one place" end
+			match = match or name
+		end
+	end
+	if not match then return nil, "place not served" end
+	local t1, t2 = DR.PortalReplyText(match, true), DR.PortalReplyText(match, false)
+	if not t1 or #t1 > 255 or not t2 or #t2 > 255 then return nil, "reply too long" end
+	return match
+end
+
 function DR.ReplyPlace(text)
 	text = W.Str(text)
 	if not text or text == "" then return nil, "no text" end
@@ -229,7 +384,7 @@ function DR.ReplyPlace(text)
 end
 
 -- Is there room under the overall limit right now? (Not recorded against any asker.)
-local function underCap()
+local function underCap(isPortal)
 	local now = W.Now and W.Now() or 0
 	local fresh = {}
 	for _, t in ipairs(sentAt) do
@@ -243,10 +398,20 @@ local function underCap()
 	if #sentAt >= DR.REPLY_HOURLY then
 		return false, "whisper back limit for the hour reached"
 	end
+	if isPortal then
+		local pFresh = {}
+		for _, t in ipairs(portalSentAt) do
+			if now - t < 3600 then pFresh[#pFresh + 1] = t end
+		end
+		portalSentAt = pFresh
+		if #portalSentAt >= DR.PORTAL_REPLY_HOURLY then
+			return false, "portal whisper back limit for the hour reached"
+		end
+	end
 	return true
 end
 
-function DR.CanReply(sender)
+function DR.CanReply(sender, isPortal, justRequested)
 	if not DR.on or not DR.Role or DR.Role() ~= "driver" then
 		return false, "not a driver"
 	end
@@ -292,7 +457,7 @@ function DR.CanReply(sender)
 	if W.InInstance and W.InInstance() then
 		return false, "in an instance"
 	end
-	if DR.Busy and DR.Busy() then
+	if not justRequested and DR.Busy and DR.Busy() then
 		return false, "a ride is in progress"
 	end
 	if DR.inviteHold and W.Now and W.Now() < DR.inviteHold then
@@ -333,13 +498,13 @@ function DR.CanReply(sender)
 		return false, "not served again yet" -- the driver's own "don't serve again until" (Drive.Book)
 	end
 	local c = type(DR.customers) == "table" and DR.customers[key] or nil
-	if c and c.state ~= "lead" and c.state ~= "done" then
+	if c and c.state ~= "lead" and c.state ~= "done" and not justRequested then
 		return false, "already a rider"
 	end
 	if alreadyReplied(key, wallNow()) then
 		return false, "already whispered within the hour"
 	end
-	local room, roomWhy = underCap()
+	local room, roomWhy = underCap(isPortal)
 	if not room then
 		return false, roomWhy
 	end
@@ -391,7 +556,7 @@ local function crewDrivers()
 	return out
 end
 
-function DR.ReplyTurn(askerKey, place)
+function DR.ReplyTurn(askerKey, place, isRelay)
 	local myKey = W.Str(W.myKey)
 	if not myKey or myKey == "" then
 		return true
@@ -423,11 +588,13 @@ function DR.ReplyTurn(askerKey, place)
 	end
 	-- (#72, multibox) the player's own crew windows in my group are drivers too, whether or not their beacons reached me
 	-- (a crew's windows follow the captain's one beacon): the same turn for all of them, so exactly one answers
-	for _, dk in ipairs(crewDrivers()) do
-		local score = replyTurnScore(ask, dk)
-		if score < bestScore or (score == bestScore and dk < bestKey) then
-			bestScore = score
-			bestKey = dk
+	if not isRelay then
+		for _, dk in ipairs(crewDrivers()) do
+			local score = replyTurnScore(ask, dk)
+			if score < bestScore or (score == bestScore and dk < bestKey) then
+				bestScore = score
+				bestKey = dk
+			end
 		end
 	end
 	if bestKey ~= myKey then
@@ -436,18 +603,35 @@ function DR.ReplyTurn(askerKey, place)
 	return true
 end
 
-function DR.TryReply(sender, text, verdict)
-	if verdict ~= "invite" then
+function DR.TryReply(sender, text, verdict, invited, justRequested, relayPlace)
+	local isPortal = (verdict == "portal")
+	if verdict ~= "invite" and not isPortal then
 		return false, "not a clear request"
 	end
-	if DR.HasGameLink and DR.HasGameLink(text) then
+	if isPortal and DR.opts and DR.opts().answerPortals == false then
+		return false, "Also answer portal requests is off"
+	end
+	if text and DR.HasGameLink and DR.HasGameLink(text) then
 		return false, "game link"
 	end
-	local place, why = DR.ReplyPlace(text)
+	local place, why
+	if isPortal and not text and relayPlace then
+		local served = servedList()
+		if served then
+			for _, s in ipairs(served) do
+				if sameKnown(relayPlace, s) then place = s break end
+			end
+		end
+		if not place then why = "place not served" end
+	elseif isPortal then
+		place, why = DR.PortalAsk(text)
+	else
+		place, why = DR.ReplyPlace(text)
+	end
 	if not place then
 		return false, why
 	end
-	local can, canWhy = DR.CanReply(sender)
+	local can, canWhy = DR.CanReply(sender, isPortal, justRequested)
 	if not can then
 		return false, canWhy
 	end
@@ -459,11 +643,11 @@ function DR.TryReply(sender, text, verdict)
 	if not key then
 		return false, "not a full name"
 	end
-	local turn, turnWhy = DR.ReplyTurn(key, place)
+	local turn, turnWhy = DR.ReplyTurn(key, place, isPortal and not text and relayPlace ~= nil)
 	if not turn then
 		return false, turnWhy
 	end
-	local line = DR.ReplyText(place)
+	local line = isPortal and DR.PortalReplyText(place, invited) or DR.ReplyText(place)
 	if not line or #line > 255 then
 		return false, "reply too long"
 	end
@@ -483,7 +667,9 @@ function DR.TryReply(sender, text, verdict)
 		sessionReplied[key] = beforeSess
 		return false, (W.IsBlocked and W.IsBlocked("chat")) and "the game refuses addon chat" or "could not send"
 	end
-	sentAt[#sentAt + 1] = W.Now and W.Now() or 0
+	local monoNow = W.Now and W.Now() or 0
+	sentAt[#sentAt + 1] = monoNow
+	if isPortal then portalSentAt[#portalSentAt + 1] = monoNow end
 	tellCrew(key)
 	lastReply = { to = clean, place = place, at = now }
 	return true

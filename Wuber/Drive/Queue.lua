@@ -611,22 +611,37 @@ local function publicLine(text, sender, inMarket)
 	-- the demand log still hears a buyer for a place we don't serve (logged, never listed); a seller's
 	-- line or a bare place name ("Port Orgrimmar") is no demand
 	if want and DR.LogAsk and (verdict ~= "ignore" or why == "another place") then DR.LogAsk(want, sender, text, inMarket) end
-	if verdict == "ignore" then return end
+	local portalPlace = (opts.answerPortals ~= false and opts.autoReply ~= false and DR.PortalAsk) and DR.PortalAsk(text) or nil
+	if verdict == "ignore" and not portalPlace then return end
 	if DR.db.blocklist[key] then return end
 	local c = DR.customers[key]
 	if c and c.state ~= "lead" and c.state ~= "done" then return end
-	if verdict == "invite" and inMarket and (opts.autoPublic or helper) then
+	if not DR.IsLeader() and DR.CanInvite and DR.CanInvite() and portalPlace and inMarket then
+		if not c then
+			c = DR.Lead(sender, text, "public")
+			if c then c.portalAsk = portalPlace end
+		end
+		DR.Send("ASK", sender, "port", portalPlace, DR.char().price)
+		return
+	end
+	local invitedNow, justRequested = false, false
+	if (verdict == "invite" or portalPlace) and inMarket and (opts.autoPublic or (verdict == "invite" and helper)) then
 		if helper and not opts.autoPublic and DR.TryReply then DR.TryReply(sender, text, verdict) end
+		local wasBusy = DR.Busy and DR.Busy() or false
 		c = DR.Request(sender, "public", text)
 		if c and (c.state == "queued" or c.state == "invited") then
 			c.offer = true
 			c.auto, c.autoMsg = "public", text
+			if portalPlace then c.portalAsk = portalPlace end
 			if o().autoInvite and DR.CountAuto then DR.CountAuto(c) end
+			invitedNow = (c.state == "invited")
+			justRequested = not wasBusy
 		end
-		return
+		if not portalPlace then return end
 	end
-	if not c then DR.Lead(sender, text, "public") end
-	if DR.TryReply then DR.TryReply(sender, text, verdict) end
+	if not c then c = DR.Lead(sender, text, "public") end
+	if c and portalPlace then c.portalAsk = portalPlace end
+	if DR.TryReply then DR.TryReply(sender, text, portalPlace and "portal" or verdict, invitedNow, justRequested) end
 end
 DR.PublicLine = publicLine
 
@@ -1424,10 +1439,38 @@ function DR.Apply(kind, from, a, b, c3, d, e, f, g, h, i, j, k)
 					if made and c3 then made.station = c3 end
 				end
 			elseif DR.Role() == "driver" then
-				DR.relayStation = c3 -- routed by the window that heard them
-				local made = DR.Request(a, "relay")
-				DR.relayStation = nil
-				if type(made) == "table" then lockPrice(made, fare) end
+				if b == "pub" or b == "port" then
+					local isPort = (b == "port")
+					if isPort and o().autoReply == false then
+						DR.Lead(a, nil, "relay")
+						return
+					end
+					if o().autoPublic then
+						local wasBusy = DR.Busy and DR.Busy() or false
+						DR.relayStation = c3
+						local made = DR.Request(a, "relay")
+						DR.relayStation = nil
+						if type(made) == "table" then
+							lockPrice(made, fare)
+							if isPort then made.portalAsk = c3 end
+						end
+						if isPort and DR.TryReply then
+							local inv = (made ~= nil and made.state == "invited")
+							DR.TryReply(a, nil, "portal", inv, not wasBusy, c3)
+						end
+					else
+						local l = DR.Lead(a, nil, "relay")
+						if l and isPort then l.portalAsk = c3 end
+						if isPort and DR.TryReply then
+							DR.TryReply(a, nil, "portal", false, false, c3)
+						end
+					end
+				else
+					DR.relayStation = c3 -- routed by the window that heard them
+					local made = DR.Request(a, "relay")
+					DR.relayStation = nil
+					if type(made) == "table" then lockPrice(made, fare) end
+				end
 			end
 		elseif DR.IsLeaderKey(from) or (b == nil and DR.Find(a)) then
 			if b == nil then

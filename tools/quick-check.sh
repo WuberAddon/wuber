@@ -136,9 +136,6 @@ for f in $wfiles; do
 done
 if [ -n "$foldertests" ]; then parts="$foldertests$parts"; fi
 parts=$(printf '%s' "$parts" | tr ',' '\n' | grep . | sort -u | paste -sd, -)
-if [ -n "$parts" ]; then
-  cmds+=("timeout 600 \"$LUA\" tests/run.lua --files=$parts > $tmp/p.out 2>&1"); labels+=("test parts $parts")
-fi
 # the surface group: the same selected tests again with the guard on (a copy of each --names= / --files= command, its own .out)
 case "$surface" in
   0|off) surface=0 ;;
@@ -146,6 +143,25 @@ case "$surface" in
   *) surface=0; [ -n "$wfiles" ] && surface=1; printf '%s\n' "$otherfiles" | grep -qE '^tests/(surface|harness|fixtures/surface)' && surface=1 ;;
 esac
 [ -f tests/surface-guard.lua ] || surface=0
+if [ -n "$parts" ]; then
+  IFS=',' read -r -a _parts <<< "$parts"
+  nchunks="$JOBS"
+  [ "$surface" = 1 ] && [ "$nchunks" -gt 1 ] && nchunks=$((nchunks / 2))
+  [ "${#_parts[@]}" -lt "$nchunks" ] && nchunks="${#_parts[@]}"
+  if [ "$nchunks" -le 1 ]; then
+    cmds+=("timeout 600 \"$LUA\" tests/run.lua --files=$parts > $tmp/p.out 2>&1"); labels+=("test parts $parts")
+  else
+    declare -a _chunks
+    for idx in "${!_parts[@]}"; do
+      c=$((idx % nchunks))
+      _chunks[$c]="${_chunks[$c]:+${_chunks[$c]},}${_parts[$idx]}"
+    done
+    for c in "${!_chunks[@]}"; do
+      k=$((c + 1))
+      cmds+=("timeout 600 \"$LUA\" tests/run.lua --files=${_chunks[$c]} > $tmp/p$k.out 2>&1"); labels+=("test parts ${_chunks[$c]}")
+    done
+  fi
+fi
 if [ "$surface" = 1 ]; then
   for k in "${!cmds[@]}"; do
     case "${cmds[$k]}" in
@@ -180,19 +196,19 @@ for k in "${!cmds[@]}"; do
   if [ "${labels[$k]}" = "tools/click-ratchet.lua" ] && [ $rc -ne 0 ]; then bad+=("tools/click-ratchet.lua: a test clicks without the hit test"); echo "--- tools/click-ratchet.lua"; cat "$tmp/ratchet.out"; fi
   if [ "${labels[$k]}" = "tools/arch-guard.lua" ] && [ $rc -ne 0 ]; then bad+=("tools/arch-guard.lua: the branch changes ARCHITECTURE.md"); echo "--- tools/arch-guard.lua"; cat "$tmp/arch.out"; fi
 done
-# collect the test outputs (n*.out chunks, f*.out filters, p.out parts)
-for o in "$tmp"/n*.out "$tmp"/f*.out "$tmp"/p.out; do
+# collect the test outputs (n*.out chunks, f*.out filters, p*.out parts)
+for o in "$tmp"/n*.out "$tmp"/f*.out "$tmp"/p*.out; do
   [ -f "$o" ] || continue
   p=$(sed -n 's/^\([0-9]*\) passed, \([0-9]*\) failed.*/\1 \2/p' "$o" | tail -1)
   np=${p% *}; nf=${p#* }
   ntests=$((ntests + ${np:-0}))
   if [ -z "$p" ] || [ "${nf:-1}" != 0 ] || [ "${np:-0}" = 0 ]; then
-    b=$(basename "$o" .out); case "$b" in n*) b="tests chunk ${b#n}";; f*) b="whole-repo test ${b#f}";; p) b="test parts $parts";; esac; bad+=("$b"); echo "--- $o"; grep -v "^PASS" "$o" | head -15
+    b=$(basename "$o" .out); case "$b" in n*) b="tests chunk ${b#n}";; f*) b="whole-repo test ${b#f}";; p*) b="test parts ${b#p}";; esac; bad+=("$b"); echo "--- $o"; grep -v "^PASS" "$o" | head -15
   fi
 done
 # the surface group's outputs: a failing test here (and not in the plain run) is a guard hit; they do not count in ntests
 nsurf=0
-for o in "$tmp"/s-n*.out "$tmp"/s-p.out; do
+for o in "$tmp"/s-n*.out "$tmp"/s-p*.out; do
   [ -f "$o" ] || continue
   p=$(sed -n 's/^\([0-9]*\) passed, \([0-9]*\) failed.*/\1 \2/p' "$o" | tail -1)
   np=${p% *}; nf=${p#* }
