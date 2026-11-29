@@ -51,7 +51,7 @@ Tip: put "Wuber" in your trade chat adverts. Wuber watches chat for it, so rider
 
 - Wuber invites by itself only when a whisper clearly asks for a ride. Anything it isn't sure about waits in your list, and one click invites.
 - A line that sounds like a seller's advert ("WTS", "whisper me", "pst") never invites anyone.
-- If someone in public chat clearly asks for a summon to your place, Wuber whispers them once to say how to ask you. That one whisper is the only line Wuber ever sends by itself, at most once an hour per person. Never in combat, in a raid, in an instance or during a ride. Turn it off in Settings, Driving. With Also answer portal requests on (on by default), Wuber also answers a mage portal request for your place with one whisper, and invites them when Invite public chat riders is on.
+- If someone in public chat clearly asks for a summon to your place, Wuber whispers them once to say how to ask you. That one whisper is the only line Wuber ever sends by itself, at most once an hour per person. Never in combat, in a raid, in an instance or during a ride. Turn it off in Settings, Driving. With Also answer portal requests on (on by default), Wuber treats a mage portal request for your place like any summon request: the same one whisper, and the same invite when Invite public chat riders is on.
 - Invited the wrong person? "Oops, wrong invite" on their row says sorry on your next click and takes them out. Wuber remembers them, on your PC only.
 
 ## What's new in 2.4.3

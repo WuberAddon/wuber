@@ -854,7 +854,7 @@ local function buildDriving(drive, dy)
 		if r then Try(r, "SetAlpha", replyOn and 1 or 0.4) end
 	end
 	dy = toggleRow(drive, dy, "drive.answerPortals", "Also answer portal requests", "",
-		"Whispers once to someone asking a mage for a portal to your place, to offer a summon instead. Needs Whisper back to public requests.",
+		"Treats someone asking a mage for a portal to your place like any summon request: the same whisper and the same invite. Needs Whisper back to public requests.",
 		function() return dopts().answerPortals ~= false end,
 		function(on)
 			if dopts().autoReply == false then return end

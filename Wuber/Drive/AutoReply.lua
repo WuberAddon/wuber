@@ -1,6 +1,6 @@
 -- Module: Drive.AutoReply
 -- Purpose: Auto-reply whisper for clear public summon requests (Wuber 2.4).
--- API: W.Drive, DR.REPLY_EVERY, DR.REPLY_MAX, DR.PORTAL_REPLY_HOURLY, DR.ReplyText, DR.PortalReplyText,
+-- API: W.Drive, DR.REPLY_EVERY, DR.REPLY_MAX, DR.PORTAL_REPLY_HOURLY, DR.ReplyText,
 --   DR.ReplyPlace, DR.PortalAsk, DR.CanReply, DR.ReplyTurn, DR.TryReply, DR.LastReply, DR.ReplyHeard
 -- Internals: (none)
 -- Uses: Drive.Places, Drive.Careful (nothing bound at load: DR.AskedPlaces, DR.PlaceEntry, DR.Norm, DR.DestIn,
@@ -173,15 +173,6 @@ function DR.ReplyText(place)
 	return 'Want a summon to ' .. place .. '? Whisper me "summon ' .. place .. '".'
 end
 
-function DR.PortalReplyText(place, invited)
-	place = W.Str(place)
-	if not place or place == "" then return nil end
-	if invited then
-		return "No portal here, but I can summon you to " .. place .. ". I've sent you a group invite: accept it, then accept the summon."
-	end
-	return "No portal here, but I can summon you to " .. place .. ". Whisper me to be invited, then accept the summon."
-end
-
 local PORTAL_WORDS = { portal = true, portals = true, poral = true, porals = true, protal = true, portl = true, tele = true, teleport = true }
 local PORTAL_WANT = {
 	wtb = true, lf = true, lfs = true, lfg = true, looking = true, lookin = true,
@@ -321,8 +312,8 @@ function DR.PortalAsk(text)
 		end
 	end
 	if not match then return nil, "place not served" end
-	local t1, t2 = DR.PortalReplyText(match, true), DR.PortalReplyText(match, false)
-	if not t1 or #t1 > 255 or not t2 or #t2 > 255 then return nil, "reply too long" end
+	local t1 = DR.ReplyText(match)
+	if not t1 or #t1 > 255 then return nil, "reply too long" end
 	return match
 end
 
@@ -647,7 +638,7 @@ function DR.TryReply(sender, text, verdict, invited, justRequested, relayPlace)
 	if not turn then
 		return false, turnWhy
 	end
-	local line = isPortal and DR.PortalReplyText(place, invited) or DR.ReplyText(place)
+	local line = DR.ReplyText(place)
 	if not line or #line > 255 then
 		return false, "reply too long"
 	end
