@@ -43,3 +43,5 @@ LFG_LIST_ACTIVE_ENTRY_UPDATE	Net/GroupFinder.lua group-finder listing; listed as
 LFG_LIST_SEARCH_FAILED	Net/GroupFinder.lua group-finder search; listed as known 27 Nov 2026 (gauntlet slimming decision); no recording yet: it leaves this list once a WuberRec recording shows it
 LFG_LIST_SEARCH_RESULTS_RECEIVED	Net/GroupFinder.lua group-finder search; listed as known 27 Nov 2026 (gauntlet slimming decision); no recording yet: it leaves this list once a WuberRec recording shows it
 TRADE_REQUEST_CANCEL	Net/Rides.lua trade request handler; listed as known 27 Nov 2026 (gauntlet slimming decision); no recording yet: it leaves this list once a WuberRec recording shows it
+CINEMATIC_START	UI/Kit.lua puts self-opening cards away on it; a real game event (Blizzard API docs list it); fires only for a new character's intro, a scene or a vehicle ride, which no recording had; Wuber registers it through a guarded call; not yet recorded
+CINEMATIC_STOP	UI/Kit.lua clears the cinematic flag on it; a real game event (Blizzard API docs list it); pairs with CINEMATIC_START, which no recording had; not yet recorded
