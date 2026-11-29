@@ -863,6 +863,8 @@ end)
 -- its BLK). The caster's; with the caster gone, the leader's when it is crew, else the captain.
 DR.owing = DR.owing or {} -- [key] = { c, at }: left owing, decided after DR.OWING_GRACE
 DR.OWING_GRACE = 10
+DR.leftUnpaid = DR.leftUnpaid or {} -- [key] = { key, name, due, at, c }: left within 30s after summon, unpaid (unaccepted)
+DR.LEFT_UNPAID_WINDOW = 30
 
 local function crewHere()
 	for k in pairs(DR.units) do
@@ -893,14 +895,82 @@ local function left(c)
 	elseif c.state == "paid" then
 		c.gone = true -- the thanks can still go out
 	else
+		local now = GetTime()
 		-- (AUD-20) this window left the group itself: the rider is still there, not a walk-out
 		if c.state == "arrived" and (c.tries or 0) > 0 and not c.walked and not selfLeft and DR.DecidesNonPayer(c) then
 			-- with crew windows about, a PAID may still be on its way: decided in a moment; a solo driver waits 2 s for the trade timers
-			DR.owing[c.key] = { c = c, at = GetTime(), grace = crewHere() and DR.OWING_GRACE or 2 }
+			DR.owing[c.key] = { c = c, at = now, grace = crewHere() and DR.OWING_GRACE or 2 }
+		elseif (c.state == "summoning" or c.state == "waiting") and (c.tries or 0) > 0 and not c.walked and not selfLeft and DR.DecidesNonPayer(c) and DR.Due(c) > 0 then
+			if c.summonAccepted then
+				DR.SetState(c, "arrived")
+				DR.owing[c.key] = { c = c, at = now, grace = crewHere() and DR.OWING_GRACE or 2 }
+			else
+				local ref = c.endAt or (c.state == "summoning" and (c.castAt or c.at)) or c.at
+				if ref and now - ref <= DR.LEFT_UNPAID_WINDOW and not DR.owing[c.key] and not (DR.BlockEntry and DR.BlockEntry(c.key)) then
+					DR.leftUnpaid[c.key] = DR.leftUnpaid[c.key] or { key = c.key, name = c.name, due = DR.Due(c), at = now, c = c }
+				end
+			end
 		end
 		DR.Remove(c, "left")
-		DR.OwingTick(GetTime())
+		DR.OwingTick(now)
 	end
+end
+
+function DR.LeftUnpaidList()
+	local out = {}
+	for _, e in pairs(DR.leftUnpaid) do out[#out + 1] = e end
+	table.sort(out, function(a, b)
+		if a.at ~= b.at then return a.at < b.at end
+		return (a.key or "") < (b.key or "")
+	end)
+	return out
+end
+
+function DR.BlockLeftUnpaid(key)
+	local e = key and DR.leftUnpaid[key]
+	if not e then return false end
+	DR.leftUnpaid[key] = nil
+	if DR.Blacklist then
+		local reason = (DR.NONPAY_REASON or "left without paying") .. " (" .. W.Money(e.due or 0) .. ")"
+		DR.Blacklist(e.name, reason, false, nil, true)
+	end
+	DR.Changed()
+	return true
+end
+
+function DR.DismissLeftUnpaid(key)
+	if not key or not DR.leftUnpaid[key] then return false end
+	DR.leftUnpaid[key] = nil
+	DR.Changed()
+	return true
+end
+
+-- Summon-accepted report (kind Y, 1 field: rideId) from the rider's own Wuber.
+function Mod.heard(_, _, key, fields)
+	key = W.Key(str(key))
+	if not key or key == "" or key == myKey() then return false end
+	local id = type(fields) == "table" and str(fields[1]) or nil
+	if not id or id == "" then return false end
+	local c = DR.customers[key]
+	if c and (not c.wuberRide or c.wuberRide == id) then
+		c.summonAccepted = true
+		return true
+	end
+	local now = GetTime()
+	local u = DR.leftUnpaid[key]
+	local rc = (u and u.c) or (DR.recentLeft[key] and DR.recentLeft[key].c)
+	if rc and (not rc.wuberRide or rc.wuberRide == id) and (rc.tries or 0) > 0 and not rc.walked and DR.DecidesNonPayer(rc) and DR.Due(rc) > 0 then
+		DR.leftUnpaid[key] = nil
+		rc.summonAccepted = true
+		if rc.state ~= "arrived" then DR.SetState(rc, "arrived") end
+		if not DR.owing[key] and not (DR.BlockEntry and DR.BlockEntry(key)) then
+			DR.owing[key] = { c = rc, at = now, grace = crewHere() and DR.OWING_GRACE or 2 }
+			DR.OwingTick(now)
+		end
+		DR.Changed()
+		return true
+	end
+	return false
 end
 
 -- Riders who left owing: blocked (or reported) once the grace is over and they still owe.
@@ -1183,6 +1253,7 @@ local function applyPaid(c, key, from, mine, a, b, c3, now)
 	local copper = math.max(0, math.min(99999999, W.Int(b) or 0))
 	local byHand = c3 == "m"
 	if not c and key and DR.owing[key] then c = DR.owing[key].c end
+	if not c and key and DR.leftUnpaid[key] then c = DR.leftUnpaid[key].c end
 	-- (H24-13) a rider who left the group a moment ago: the PAID still counts for them
 	local gone = key and DR.recentLeft[key]
 	if not c and gone and GetTime() - gone.at <= DR.LEFT_KEEP then c = gone.c end
@@ -1199,6 +1270,7 @@ local function applyPaid(c, key, from, mine, a, b, c3, now)
 		if c.paid >= price or byHand or o().acceptUnder then
 			DR.session.rides = DR.session.rides + 1
 			DR.owing[c.key] = nil
+			DR.leftUnpaid[c.key] = nil
 			DR.recentLeft[c.key] = nil -- counted: a second PAID is no second ride
 		end
 		DR.Changed()
@@ -1432,7 +1504,7 @@ function DR.Apply(kind, from, a, b, c3, d, e, f, g, h, i, j, k)
 
 	if kind == "CAST" then
 		-- b: the summoner without Wuber whose cast a crew window saw
-		c.caster, c.castAt, c.endSeen = namedCaster(b) or from, now, nil
+		c.caster, c.castAt, c.endSeen, c.endAt, c.summonAccepted = namedCaster(b) or from, now, nil, nil, nil
 		c.tries = (c.tries or 0) + 1
 		c.priority, c.helps, c.awayAt, c.called, c.calledAt = nil, nil, nil, nil, nil
 		if RANK[c.state] < RANK.arrived then DR.SetState(c, "summoning") end

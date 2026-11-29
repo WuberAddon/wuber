@@ -411,6 +411,70 @@ local function drawReady(v, y)
 	return y + ly + 8 + 12
 end
 
+local OWING_ROW_H = 66
+-- Draft card for riders who left within 30s after the summon cast finished without paying (unaccepted).
+local function drawOwing(v, y)
+	local list = dr("LeftUnpaidList")
+	if type(list) ~= "table" or #list == 0 then
+		if v.owing then v.owing:Hide() end
+		return y
+	end
+	local card = v.owing
+	if not card then
+		card = T.Card(v.scroll.content, SLOT_W, 80, { colour = "card", radius = 14, border = "gold" })
+		card.title = T.Text(card, "sub", "gold", "LEFT", "bold")
+		card.title:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -12)
+		card.title:SetWidth(SLOT_W - 28)
+		card.title:SetText("Left after the summon")
+		card.rows = {}
+		v.owing = card
+	end
+	local ly = 36
+	for i, e in ipairs(list) do
+		local row = card.rows[i]
+		if not row then
+			row = CreateFrame("Frame", nil, card)
+			row:SetSize(SLOT_W - 28, OWING_ROW_H)
+			row.title = T.Text(row, "body", "white", "LEFT", "bold")
+			row.title:SetPoint("TOPLEFT", row, "TOPLEFT", 0, -2)
+			row.title:SetWidth(SLOT_W - 28)
+			row.sub = T.Text(row, "caption", "gold", "LEFT", "medium")
+			row.sub:SetPoint("TOPLEFT", row, "TOPLEFT", 0, -20)
+			row.sub:SetWidth(SLOT_W - 28)
+			row.block = T.Pill(row, "Block", "danger", 76, 26)
+			row.block:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 0, 2)
+			safeScript(row.block, "OnClick", function(self)
+				local p = self:GetParent()
+				if p and p.key then dr("BlockLeftUnpaid", p.key) end
+				D.Refresh()
+			end)
+			T.Tip(row.block, "Block", "Won't be served again. Undo it in Blocked.")
+			row.dismiss = T.Pill(row, "Dismiss", "ghost", 82, 26)
+			row.dismiss:SetPoint("LEFT", row.block, "RIGHT", 8, 0)
+			safeScript(row.dismiss, "OnClick", function(self)
+				local p = self:GetParent()
+				if p and p.key then dr("DismissLeftUnpaid", p.key) end
+				D.Refresh()
+			end)
+			T.Tip(row.dismiss, "Dismiss", "Hide this card without blocking.")
+			card.rows[i] = row
+		end
+		row.key = e.key
+		row.title:SetText(short(e.name) .. " · " .. money(e.due or 0))
+		row.sub:SetText("left after the summon, unpaid · owes " .. money(e.due or 0))
+		row:ClearAllPoints()
+		row:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -ly)
+		row:Show()
+		ly = ly + OWING_ROW_H + 6
+	end
+	for i = #list + 1, #card.rows do card.rows[i]:Hide() end
+	card:SetHeight(ly + 6)
+	card:ClearAllPoints()
+	card:SetPoint("TOPLEFT", v.scroll.content, "TOPLEFT", PAD, -y)
+	card:Show()
+	return y + ly + 6 + 12
+end
+
 -- (2.3) "PvP nearby · riders are warned": a chip while Drive.Danger's level is 1 or
 -- 2 (made the first time it shows; no setting hides it)
 local function drawDanger(v, y)
@@ -874,6 +938,7 @@ local function drawConsole(v)
 	local y = 4
 	y = drawGroupFinder(v, y) -- (Group Finder, B1) nothing at all with the setting off
 	y = drawReady(v, y)
+	y = drawOwing(v, y)
 	if RaidMode() then
 		hideSell(v)
 		y = RaidMod.drawRaid(v, y, t)

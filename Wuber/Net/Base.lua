@@ -135,6 +135,7 @@ W.NetKind("G", {}, lateHandler("Net.Portal"))         -- portal tracker (driver 
 W.NetKind("V", {}, lateHandler("Net.Raincheck"))      -- raincheck (both ways)
 W.NetKind("W", { channel = true, whisperToo = true }, lateHandler("Net.Bounty")) -- want-to-go bounty
 W.NetKind("L", {}, lateHandler("Drive.Rank"))         -- 2.4: landed, the rider's own arrival report (rider -> driver; an older Wuber drops it)
+W.NetKind("Y", {}, lateHandler("Drive.Queue"))        -- summon accepted report (rider -> driver; an older Wuber drops it)
 -- S stages on the wire; "waiting" (an older word for portal) is sent as "portal"
 local STAGES = { invited = true, summoning = true, portal = true, arrived = true, paid = true, done = true }
 local STAGE_ALIAS = { waiting = "portal" }
