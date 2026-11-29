@@ -2,11 +2,32 @@
 -- zip (tools/make_release_zip.py --smoke sets it), the load of that addon in the fake game.
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
-local test, eq, ok = T.test, T.eq, T.ok
+local eq, ok = T.eq, T.ok
 
 local chunk = loadfile(T.dir .. "/../tools/zip-smoke.lua")
 local check = chunk and chunk("--lib") or function() error("tools/zip-smoke.lua is missing") end
-local root = T.dir .. "/out/zip-smoke-selftest"
+
+-- Every process gets its own fixture folder in the OS temp folder (shards run as separate processes at the same time, and
+-- a shared folder let one shard's files leak into another's fixture). Each test removes the folder when it ends.
+local function tempBase()
+	local t = os.getenv("TEMP") or os.getenv("TMPDIR") or os.getenv("TMP") or "/tmp"
+	return (t:gsub("\\", "/"):gsub("/+$", ""))
+end
+local unique = os.tmpname()
+os.remove(unique) -- only the name is wanted; on Windows tmpname makes a file in the drive root
+local root = tempBase() .. "/wuber-zip-smoke-" .. os.time() .. "-" .. (tostring({}):gsub("%W", "")) .. "-"
+	.. ((unique:gsub("\\", "/"):match("([^/]*)$")):gsub("%W", ""))
+local function cleanup()
+	if package.config:sub(1, 1) == "\\" then os.execute('rmdir /s /q "' .. root:gsub("/", "\\") .. '" 2>nul')
+	else os.execute('rm -rf "' .. root .. '"') end
+end
+local function test(name, fn)
+	T.test(name, function()
+		local okRun, err = pcall(fn)
+		cleanup()
+		if not okRun then error(err, 0) end
+	end)
+end
 
 local function mkdir(path)
 	if package.config:sub(1, 1) == "\\" then os.execute('mkdir "' .. path:gsub("/", "\\") .. '" 2>nul')

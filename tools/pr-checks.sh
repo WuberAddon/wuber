@@ -6,16 +6,23 @@
 #     1. lua5.1 tools/check.lua   2. the click ratchet   3. the new test files (and the test files that name a changed Markdown
 #     file) 3 times, in 3 processes at once   4. the scrub check. No full suite and no layout check here: the hosted checks run the
 #     full suite on every pull request, and a branch like that cannot change another test's result except through shared state.
-#   FULL gate, for anything else (addon code, tools, a changed or deleted test, test machinery):
-#     1. lua5.1 tools/check.lua
-#     2. the full suite (tools/suite-par.sh, --shards N, default 4, never more than 4); --baseline <file> compares the transcript with that file
+#   FULL gate, for anything else (addon code, tools, a changed or deleted test, test machinery). From 28 Nov 2026 the LIGHT full gate
+#   is the default: the hosted checks run the whole suite (4 shards) on every pull request and are required to merge, so the local
+#   "(full gate)" means: the cheap local checks plus the tests of the changed files passed; the hosted full suite is the required check.
+#     1. lua5.1 tools/check.lua (it runs the forbidden and taint checks)
+#     2. tools/quick-check.sh --since <merge base>: only the tests for the changed files, plus every test file the branch adds or edits
+#        (no whole suite). Add --suite (or --full-suite) to run the whole suite locally as before: rounds, releases, a transcript compare.
+#        --baseline and --record always mean --suite.
+#     2 (with --suite). the full suite (tools/suite-par.sh, --shards N, default 4, never more than 4); --baseline <file> compares the transcript with that file
 #        (WUBER_BASELINE, --compare-transcript); --record <file> records this tree's transcript and copies it there
-#     3. AT THE SAME TIME as 2, the layout check: --layout full (every shot and the route walks), quick (--quick), none, or
+#     3. AT THE SAME TIME as 2, the layout check (when anything under Wuber/ changed): --layout full (every shot and the route walks), quick (--quick), none, or
 #        auto (the default: full, but skipped when nothing under Wuber/ or the layout check's own files changed)
 #     4. the scrub check on what is COMMITTED (git archive HEAD, so tests/out and local files are not scanned):
 #        the public list always, and --private <patterns file> (a list kept outside the repository) when given
 # Usage: bash tools/pr-checks.sh <repo or worktree> [--mode auto|fast|full] [--base REF] [--baseline FILE | --record FILE]
 #                                [--layout auto|full|quick|none] [--private FILE] [--shards N] [--no-suite]
+#                                [--suite | --full-suite] [--plan]
+# --plan prints what would run ("pr-checks: plan mode=... suite=none|changed-files|whole layout=...") and runs nothing.
 # --mode fast on a branch that needs the full gate is refused (exit 2). --baseline and --record always mean the full gate.
 # CPU (tools/cpu-friendly.sh): the run drops itself to below-normal priority at the start, so every process it starts is
 # below normal too, and looks for the game (Wow.exe) at the start and before each phase: while it runs, at most 2 shards
@@ -23,10 +30,12 @@
 # Lua 5.1: lua5.1 on the PATH, or LUA / WUBER_LUA. Python: python, or PYTHON.
 # Every step's full output goes to tests/out/pr-checks-<step>.txt; the LAST line printed is the summary:
 #   pr-checks: mode=<fast|full> check=<ok|FAIL> suite=<passed>/<failed>[x3] transcript=<same|DIFF|recorded|-> layout=<problems|skip|-> scrub=<0|HITS>/<0|HITS|-> => PASS|FAIL
+# On PASS it also prints, before the summary, a line of its own: "pr-checks: PASS (fast gate)" or "pr-checks: PASS (full gate)" (the line
+# tools/pr-gate-check.py looks for in the pull request description) and, for the light full gate, what it means.
 # Exit 0 when everything passed.
 if [ "$1" = "--help" ] || [ -z "$1" ]; then awk 'NR > 1 && /^#/ { print; next } NR > 1 { exit }' "$0"; exit 0; fi
 dir="$1"; shift
-baseline=""; record=""; layout="auto"; private=""; shards=4; suite=1; mode=auto; base=origin/main
+baseline=""; record=""; layout="auto"; private=""; shards=4; suite=1; mode=auto; base=origin/main; wholesuite=0; plan=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --baseline) baseline="$2"; shift ;;
@@ -37,6 +46,8 @@ while [ $# -gt 0 ]; do
     --mode) mode="$2"; shift ;;
     --base) base="$2"; shift ;;
     --no-suite) suite=0 ;;
+    --suite|--full-suite) wholesuite=1 ;;
+    --plan) plan=1 ;;
     *) echo "pr-checks: unknown option $1"; exit 2 ;;
   esac
   shift
@@ -88,10 +99,20 @@ for d in $(printf '%s\n' "$scope" | sed -n 's/^doc=//p'); do
     fi
   done
 done
-[ -n "$baseline$record" ] && { smode=full; sreason="a transcript run"; }
+[ -n "$baseline$record" ] && { smode=full; sreason="a transcript run"; wholesuite=1; }
 if [ "$mode" = fast ] && [ "$smode" != fast ]; then echo "pr-checks: REFUSED --mode fast: this branch needs the full gate ($sreason)"; exit 2; fi
 [ "$mode" = full ] && { smode=full; sreason="--mode full"; }
+light=0; [ "$smode" = full ] && [ "$wholesuite" = 0 ] && light=1
+mbase=$(git merge-base "$base" HEAD 2>/dev/null) || mbase="$base"
+if [ "$plan" = 1 ]; then
+  if [ "$smode" = fast ]; then ps=new-tests; elif [ "$light" = 1 ]; then ps=changed-files; else ps=whole; fi
+  pl="$layout"
+  if [ "$smode" = fast ]; then pl=none; elif [ "$layout" = auto ]; then if printf '%s\n' "$scope" | grep -q '^layout=skip'; then pl=none; else pl=full; fi; fi
+  echo "pr-checks: plan mode=$smode suite=$ps layout=$pl"
+  exit 0
+fi
 echo "pr-checks: $smode gate: $sreason"
+[ "$light" = 1 ] && echo "pr-checks: light full gate: check.lua, the changed-file tests and the layout check run here; the hosted full suite is the required check (--suite runs the whole suite locally)"
 # 1. check.lua
 cpu_phase check
 if "$LUA" tools/check.lua > "$out/pr-checks-check.txt" 2>&1; then chk=ok; else chk=FAIL; fail=1; fi
@@ -136,8 +157,13 @@ start_layout() {
   lpid=$!
 }
 [ "$layout" != "none" ] && [ "$beside" = 1 ] && start_layout
+# 2. the tests of the changed files only (the light full gate)
+if [ "$light" = 1 ]; then
+  cpu_phase tests
+  if bash tools/quick-check.sh . --since "$mbase" > "$out/pr-checks-quick.txt" 2>&1; then st=quick; else st=quick-FAIL; fail=1; fi
+fi
 # 2. the suite
-if [ "$suite" = 1 ]; then
+if [ "$suite" = 1 ] && [ "$light" = 0 ]; then
   flags=()
   if [ -n "$baseline" ]; then flags=(--compare-transcript); export WUBER_BASELINE="$baseline"; fi
   if [ -n "$record" ]; then flags=(--record-transcript); fi
@@ -175,5 +201,9 @@ rm -rf "$tmp"
 [ "$pub" != 0 ] && fail=1
 [ -n "$private" ] && [ "$prv" != 0 ] && fail=1
 verdict=PASS; [ "$fail" = 1 ] && verdict=FAIL
+if [ "$fail" = 0 ]; then
+  echo "pr-checks: PASS ($smode gate)"
+  [ "$light" = 1 ] && echo "pr-checks: the full gate here means the cheap local checks plus the changed-file tests passed; the hosted full suite is the required check"
+fi
 echo "pr-checks: mode=$smode check=$chk suite=$st transcript=$tr layout=$lay scrub=$pub/$prv => $verdict"
 exit $fail

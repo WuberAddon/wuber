@@ -75,7 +75,6 @@ return function(H, World, Client)
 				w.violations[#w.violations + 1] = p.name .. ": " .. name .. " called by addon"
 			end
 		end
-		env.canaccessvalue = function(v) return v ~= SECRET end
 		env.C_LFGList = {
 			HasActiveEntryInfo = call("HasActiveEntryInfo", function() return L.listings[p.name] ~= nil end),
 			GetActiveEntryInfo = call("GetActiveEntryInfo", function()

@@ -363,11 +363,11 @@ end
 -- report ends with one line saying how much was cut. The cap is a guess, not a measured limit: no public
 -- CurseForge page states the length of a comment, so it stays well under the usual few thousand characters.
 local CAP = 3000
-local CUT_ORDER = { "event", "addon", "blocked", "setting", "oops", "error" }
+local CUT_ORDER = { "perf", "event", "addon", "blocked", "setting", "oops", "error" }
 -- the end of the list goes first for these; for the others (logs, oldest first) the oldest line goes first
-local CUT_FROM_END = { addon = true, setting = true }
-local CUT_WORDS = { event = "events", addon = "other addons", blocked = "blocked actions", setting = "changed settings",
-	oops = "wrong invites", error = "errors" }
+local CUT_FROM_END = { addon = true, setting = true, perf = true }
+local CUT_WORDS = { perf = "perf probe", event = "events", addon = "other addons", blocked = "blocked actions",
+	setting = "changed settings", oops = "wrong invites", error = "errors" }
 
 -- characters the way a web comment box counts them: one per character (not per byte), and a line break as two
 -- (the form sends it as CR LF)
@@ -512,6 +512,22 @@ local function build(note)
 		if #others > 0 then add("  " .. table.concat(others, ", "), "addon", true) end
 	else
 		add("Other addons: unknown")
+	end
+	local perfOn = type(W.Perf) == "table" and type(W.Perf.IsOn) == "function" and call(W.Perf.IsOn) == true
+	if perfOn and type(W.Perf.Report) == "function" then
+		local rep = call(W.Perf.Report)
+		if type(rep) == "string" and rep ~= "" then
+			add("", "perf")
+			local first = true
+			for l in rep:gmatch("[^\n]+") do
+				if first then
+					add(l, "perf")
+					first = false
+				else
+					add(l:find("^  ") and l or ("  " .. l), "perf", true)
+				end
+			end
+		end
 	end
 	return (assemble(out, CAP))
 end
