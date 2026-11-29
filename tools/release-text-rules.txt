@@ -27,7 +27,7 @@ names	\b(Questie|TomTom|Zygor|Shortest Path Forever|Atlas ?Loot)\b	another addon
 private	\bjob[ -]?(no\.? ?)?#?[0-9]{3,5}\b	a job number
 private	\bjobs?[\\/]	a path of the job runner
 private	(?<![A-Za-z0-9])[A-Za-z]:[\\/]	a drive path
-private	[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+	an e-mail address
+private	(?=[A-Za-z0-9._%+-]*[A-Za-z])[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}(?![A-Za-z0-9-])	an e-mail address
 ALLOW	@users[.]noreply[.]github[.]com$
 ALLOW	^Co-Authored-By:
 ALLOW	^Generated with
