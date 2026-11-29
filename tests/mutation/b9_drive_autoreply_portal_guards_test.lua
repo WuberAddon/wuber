@@ -24,19 +24,6 @@ local function setupDriver(spot, opts)
 	return w, d, d.W, d.W.Drive
 end
 
--- guards Wuber/Drive/AutoReply.lua:178 (swap or->and: nil/empty place returns text)
--- guards Wuber/Drive/AutoReply.lua:179 (if cond negated: invited vs non-invited text swapped)
-test("mutation b9 drive.autoreply.portal: PortalReplyText handles empty place and invited flag", function()
-	local w, _, _, DR = setupDriver("Orgrimmar")
-	eq(DR.PortalReplyText(nil, true), nil, "nil place returns nil")
-	eq(DR.PortalReplyText("", false), nil, "empty place returns nil")
-	local inv = DR.PortalReplyText("Orgrimmar", true)
-	local noInv = DR.PortalReplyText("Orgrimmar", false)
-	ok(type(inv) == "string" and inv:find("sent you a group invite", 1, true) ~= nil, "invited text mentions sent invite")
-	ok(type(noInv) == "string" and noInv:find("Whisper me to be invited", 1, true) ~= nil, "non-invited text asks for whisper")
-	T.clean(w)
-end)
-
 -- guards Wuber/Drive/AutoReply.lua:235 (cmp ==->~=: empty or >160 char text accepted)
 -- guards Wuber/Drive/AutoReply.lua:236 (swap and->or: game link check broken)
 -- guards Wuber/Drive/AutoReply.lua:240 (if cond negated: price filter inverted)
@@ -140,7 +127,7 @@ test("mutation b9 drive.autoreply.portal: TryReply enforces 10/hour portal cap a
 end)
 
 -- guards Wuber/Drive/AutoReply.lua:618 (swap and->or: relayPlace branch misfires)
--- guards Wuber/Drive/AutoReply.lua:650 (local value -> nil: PortalReplyText not used for portal)
+-- guards Wuber/Drive/AutoReply.lua:640 (local value -> nil: the normal whisper text not used for portal)
 test("mutation b9 drive.autoreply.portal: TryReply handles relayPlace and only whispers once per player per hour", function()
 	local w, d, _, DR = setupDriver("Orgrimmar", { autoReply = true, answerPortals = true })
 	w:addBot("RelayAsk-Realm", { spot = "Ratchet", faction = "Horde" })
@@ -148,7 +135,7 @@ test("mutation b9 drive.autoreply.portal: TryReply handles relayPlace and only w
 	eq(okRelay, true, "relayPlace portal reply succeeds: " .. tostring(whyRelay))
 	local wh = whispersFor(w, "RelayAsk")
 	eq(#wh, 1, "exactly one whisper sent")
-	ok((wh[1].text or wh[1].msg or ""):find("No portal here", 1, true) ~= nil, "portal reply text used")
+	eq(wh[1].text or wh[1].msg, DR.ReplyText("Orgrimmar"), "the normal whisper text is used")
 
 	w:advance(DR.REPLY_GAP + 1)
 	local okDup, whyDup = DR.TryReply("RelayAsk-Realm", nil, "portal", true, false, "Orgrimmar")

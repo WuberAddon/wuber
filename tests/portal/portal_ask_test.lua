@@ -1,4 +1,4 @@
--- Portal requests (#209): public mage portal asks answered with one whisper and, with invites on, a group invite.
+-- Portal requests (#209): public mage portal asks answered with the normal summon whisper and, with invites on, a group invite.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 
@@ -66,7 +66,7 @@ test("portal 2: Orgrimmar driver with autoPublic on invites and whispers invite 
 	eq(#replies, 1, "one whisper sent")
 	eq(
 		replies[1] and replies[1].text,
-		"No portal here, but I can summon you to Orgrimmar. I've sent you a group invite: accept it, then accept the summon.",
+		DR.ReplyText("Orgrimmar"),
 		"exact invite-sent portal whisper text"
 	)
 	local c = DR.customers[key("Dan Portal")]
@@ -89,7 +89,7 @@ test("portal 2b: when invite is held back by a limit, second whisper text is sen
 	eq(#replies, 1, "one whisper sent")
 	eq(
 		replies[1] and replies[1].text,
-		"No portal here, but I can summon you to Orgrimmar. Whisper me to be invited, then accept the summon.",
+		DR.ReplyText("Orgrimmar"),
 		"second whisper text when invite is held back"
 	)
 	T.clean(w)
@@ -104,7 +104,7 @@ test("portal 3: Orgrimmar driver with autoPublic off whispers second text and do
 	eq(#replies, 1, "one whisper sent")
 	eq(
 		replies[1] and replies[1].text,
-		"No portal here, but I can summon you to Orgrimmar. Whisper me to be invited, then accept the summon.",
+		DR.ReplyText("Orgrimmar"),
 		"exact non-invite portal whisper text"
 	)
 	local c = DR.customers[key("Eve Portal")]
@@ -131,7 +131,7 @@ test("portal 5: Undercity driver answers and invites portal from Org to UC", fun
 	eq(#replies, 1, "one whisper sent")
 	eq(
 		replies[1] and replies[1].text,
-		"No portal here, but I can summon you to Undercity. I've sent you a group invite: accept it, then accept the summon.",
+		DR.ReplyText("Undercity"),
 		"exact Undercity invite whisper"
 	)
 	ok(DR.customers[key("Gil Portal")] ~= nil, "listed")
@@ -151,28 +151,18 @@ test("portal 6: Orgrimmar driver answers WTB tp to Org and anyone tp to org?", f
 	T.clean(w)
 end)
 
-test("portal 7: both whisper texts are clean, <=255 bytes, and exact", function()
+test("portal 7: the whisper a portal request gets is the normal one: clean, <=255 bytes, no portal wording", function()
 	local w, a, DR = openDriver("Orgrimmar")
-	ok(type(DR.PortalReplyText) == "function", "DR.PortalReplyText exists")
-	if type(DR.PortalReplyText) == "function" then
-		for _, invited in ipairs({ true, false }) do
-			local txt = DR.PortalReplyText("Orgrimmar", invited)
-			ok(type(txt) == "string" and #txt <= 255, "text <= 255 bytes")
-			ok(not txt:find("WTB", 1, true), "no WTB")
-			ok(not txt:find("%d"), "no digit")
-			ok(not txt:find("|", 1, true), "no pipe")
-			ok(not txt:lower():find("mage", 1, true), "no mage")
-			ok(not txt:lower():find(" %d+[gs] "), "no money token")
-		end
-		eq(
-			DR.PortalReplyText("Orgrimmar", true),
-			"No portal here, but I can summon you to Orgrimmar. I've sent you a group invite: accept it, then accept the summon."
-		)
-		eq(
-			DR.PortalReplyText("Orgrimmar", false),
-			"No portal here, but I can summon you to Orgrimmar. Whisper me to be invited, then accept the summon."
-		)
-	end
+	eq(DR.PortalReplyText, nil, "no separate portal whisper text exists")
+	local txt = DR.ReplyText("Orgrimmar")
+	ok(type(txt) == "string" and #txt <= 255, "text <= 255 bytes")
+	ok(not txt:find("WTB", 1, true), "no WTB")
+	ok(not txt:find("%d"), "no digit")
+	ok(not txt:find("|", 1, true), "no pipe")
+	ok(not txt:lower():find("portal", 1, true), "no portal")
+	ok(not txt:lower():find("mage", 1, true), "no mage")
+	ok(not txt:lower():find("summon you to", 1, true), "no summon-you-to wording")
+	eq(txt, 'Want a summon to Orgrimmar? Whisper me "summon Orgrimmar".')
 	T.clean(w)
 end)
 
@@ -327,8 +317,8 @@ test("portal 14: helper window relays public portal ask when leader has autoPubl
 	eq(#replies, 1, "one portal whisper sent")
 	eq(
 		replies[1] and replies[1].text,
-		"No portal here, but I can summon you to Orgrimmar. Whisper me to be invited, then accept the summon.",
-		"leader sends non-invite portal whisper"
+		'Want a summon to Orgrimmar? Whisper me "summon Orgrimmar".',
+		"leader sends the normal whisper"
 	)
 	T.clean(w)
 end)
