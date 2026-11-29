@@ -172,6 +172,24 @@ test("lab buttons: a back arrow that goes to the WRONG page fails the row (guard
 	clean(w)
 end)
 
+test("lab buttons: a good back arrow passes even when the next screen opens another page 0.6 s after the click (the page is polled from the click, not read 0.8 s later)", function()
+	local w, c = fresh()
+	local L = labOf(c)
+	local B = L.AutoButtons
+	local sc
+	for _, s in ipairs(L.AUTO_SCREENS) do if s.id == "a_back_settings_ride" then sc = s end end
+	eq(sc.run(c.W, "folded"), true, "Settings opened")
+	w:advance(3)
+	B.flush()
+	B.backPage(c.W, "Settings from Ride", { tab = "Ride", screen = "home", settings = false, help = false })
+	w:advance(0.6) -- the slide (0.25 s and a little) is done before the old 0.8 s read
+	eq(sc.run(c.W, "folded"), true, "the next screen opens Settings again before 0.8 s have passed")
+	w:advance(1)
+	local row = B.flush()[1]
+	eq(row.status, "pass", "seen at the click: " .. tostring(row.detail))
+	clean(w)
+end)
+
 test("lab buttons: Click every safe local button: each allow-listed button is on top, does what the list expects, and nothing is sent", function()
 	local w, c = fresh()
 	local before = { addon = #w.addonLog, whisper = #(w.whispers or {}), invite = #(w.invites or {}), chat = #(w.chatPosts or {}), macro = #(w.macros or {}), mine = sentBy(w, "Anita Lift") }
