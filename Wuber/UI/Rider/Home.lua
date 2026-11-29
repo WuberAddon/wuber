@@ -107,7 +107,7 @@ local function toggleWatch(place)
 		W.db.watch[k] = on or nil
 		W.Fire("SETTINGS", "watch")
 	end
-	UI.Toast(on and ("We'll tell you when a driver to " .. place .. " comes online") or ("No more alerts for " .. place), on and "watch" or "info")
+	UI.Toast(on and ("We'll tell you when a driver to " .. place .. " comes online") or ("No more alerts for " .. place), on and "watch" or "info", nil, true) -- the answer to the rider's own click: never held behind a card
 	UI.Refresh(true)
 	return on
 end

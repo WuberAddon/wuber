@@ -452,25 +452,26 @@ local function buildToastHost()
 	end)
 end
 
--- Toast(text, kind, onClick): kind "found", "summon", "request", "info", "fav", "watch", "warn",
+-- Toast(text, kind, onClick, direct): kind "found", "summon", "request", "info", "fav", "watch", "warn",
 -- "error", or a driver alert kind (portal, shards, advert, nonpayer, blocked, paid, away, offer,
 -- raincheck), or "update" (a newer Wuber is out); an unknown kind looks like "info". onClick (optional) runs when the toast is
--- clicked (default: open the window).
+-- clicked (default: open the window). direct (optional, true): the answer to the player's own click (the bell): it asks like a ride toast,
+-- so no card of ours holds it.
 -- (may it open now?) A toast asks UI.MayOpen first. A background one (a favourite or a watched place online, a newer Wuber) waits for
 -- a fight, a cinematic, the world map and any other card of ours; a ride or driver alert toast, which the player must act on at once,
--- waits for a cinematic only. A held toast is not dropped: "fav" and "watch" come back by themselves (UI.WhenMayOpen, two minutes at
--- most); "update" returns nil, which Net.Update reads as "try again later". A held one returns nil.
+-- waits for a cinematic only. A held toast is not dropped: "fav" and "watch" come back by themselves (UI.WhenMayOpen, kept until
+-- the card closes, one per text); "update" returns nil, which Net.Update reads as "try again later". A held one returns nil.
 local BACKGROUND = { fav = true, watch = true, update = true }
 local showToast
 
-function UI.Toast(text, kind, onClick)
+function UI.Toast(text, kind, onClick, direct)
 	text = S(text)
 	if not text then return nil end
-	local what = BACKGROUND[kind or ""] and "toast" or "toastnow"
+	local what = (BACKGROUND[kind or ""] and not direct) and "toast" or "toastnow"
 	if UI.MayOpen(what) then return showToast(text, kind, onClick) end
 	if kind ~= "update" then
 		UI.WhenMayOpen(what, function() showToast(text, kind, onClick) end,
-			{ key = "toast:" .. text, every = 1, max = what == "toast" and 120 or 600 })
+			{ key = "toast:" .. text, every = 1, max = what ~= "toast" and 600 or nil })
 	end
 	return nil
 end
