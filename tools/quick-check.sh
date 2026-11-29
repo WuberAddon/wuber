@@ -66,7 +66,8 @@ t0=$(date +%s.%N)
 folder_part() { [ -d "tests/$1" ] && ! awk '/NOT_AUTO = \{/,/\}/' tests/run.lua | grep -qw "$1"; }
 # the changed files: against the base, the working tree, and untracked files
 if [ -z "$since" ]; then git rev-parse --verify -q HEAD~1 >/dev/null && since="HEAD~1" || since="HEAD"; fi
-changed=$( { git diff --name-only "$since" 2>/dev/null; git ls-files --others --exclude-standard 2>/dev/null; } | sort -u )
+diffbase=$(git merge-base "$since" HEAD 2>/dev/null) || diffbase="$since"
+changed=$( { git diff --name-only "$diffbase" 2>/dev/null; git ls-files --others --exclude-standard 2>/dev/null; } | sort -u )
 nchanged=$(printf '%s\n' "$changed" | grep -c .)
 wfiles=$(printf '%s\n' "$changed" | grep -E '^Wuber/.*\.lua$')
 otherfiles=$(printf '%s\n' "$changed" | grep -E '^(tests/|Wuber/.*\.(toc|xml)$|Wuber/Media/)')
@@ -107,7 +108,7 @@ fi
 foldertests=""; restfiles=""
 for f in $otherfiles; do
   if [[ "$f" =~ ^tests/([A-Za-z0-9_]+)/([A-Za-z0-9_]+_test)\.lua$ ]] && folder_part "${BASH_REMATCH[1]}"; then
-    foldertests="$foldertests${BASH_REMATCH[1]}/${BASH_REMATCH[2]},"
+    [ -f "$f" ] && foldertests="$foldertests${BASH_REMATCH[1]}/${BASH_REMATCH[2]},"
   else restfiles="$restfiles $f"; fi
 done
 # the file-name map (tools/tests-for.lua) for what the coverage map cannot say
