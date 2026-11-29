@@ -685,6 +685,10 @@ function W.AcceptSummon()
 	if r then
 		r.summonAccepted = true
 		r.summonNoName = nil
+		if str(r.id) and r.id ~= "" and str(r.addr) and r.addr ~= "" and not r.summonAcceptedSent then
+			r.summonAcceptedSent = true
+			W.SendTo(r.addr, "Y", r.id)
+		end
 		W.After(2, function() if W.CheckArrival then W.CheckArrival() end end)
 		W.After(5, function() if W.CheckArrival then W.CheckArrival() end end)
 	end

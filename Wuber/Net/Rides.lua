@@ -607,6 +607,10 @@ end)
 W.On("GROUP_ROSTER_UPDATE", function()
 	local r = W.ride
 	if not W.RideActive() then return end
+	if r.summonAccepted and not r.summonAcceptedSent and str(r.id) and r.id ~= "" and str(r.addr) and r.addr ~= "" then
+		r.summonAcceptedSent = true
+		W.SendTo(r.addr, "Y", r.id)
+	end
 	local rank = RANK[r.state] or 0
 	if rank >= RANK.accepted and rank < RANK.ingroup and rideGroup(r) then advance(r, "ingroup") end
 	-- the way back: "in the group" with no group (the summon ran out in the group and the rider left later) is waiting for the invite again
