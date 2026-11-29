@@ -469,7 +469,7 @@ function DR.Request(name, source, msg)
 		DR.SetState(c, "joined")
 		DR.Send("ADD", name, c.station)
 	elseif not DR.IsLeader() then
-		if source ~= "relay" then DR.Send("ASK", name, "", c.station, c.price) end -- only the leader invites
+		if source ~= "relay" then DR.Send("ASK", name, source == "public" and "public" or "", c.station, c.price) end -- only the leader invites
 	else
 		-- the leader lists the rider in every crew window (the queues stay identical)
 		DR.Send("ASK", name, "queued", c.station, c.price)
@@ -593,7 +593,8 @@ end
 DR.Market = market
 
 local function publicLine(text, sender, inMarket)
-	if not DR.on or DR.Role() ~= "driver" then return end
+	local helper = W.InGroup and W.InGroup() and not DR.IsLeader()
+	if not DR.on or (DR.Role() ~= "driver" and not (helper and DR.Role() == "helper")) then return end
 	text, sender = str(text), str(sender)
 	if not text or not sender then return end
 	local key
@@ -614,7 +615,8 @@ local function publicLine(text, sender, inMarket)
 	if DR.db.blocklist[key] then return end
 	local c = DR.customers[key]
 	if c and c.state ~= "lead" and c.state ~= "done" then return end
-	if verdict == "invite" and inMarket and opts.autoPublic then
+	if verdict == "invite" and inMarket and (opts.autoPublic or helper) then
+		if helper and not opts.autoPublic and DR.TryReply then DR.TryReply(sender, text, verdict) end
 		c = DR.Request(sender, "public", text)
 		if c and (c.state == "queued" or c.state == "invited") then
 			c.offer = true
@@ -1344,6 +1346,11 @@ function DR.Apply(kind, from, a, b, c3, d, e, f, g, h, i, j, k)
 			if known and known.state ~= "lead" and known.state ~= "done" then
 				station(known)
 				lockPrice(known, fare)
+			elseif b == "public" and not o().autoPublic then
+				if not known then
+					local made = DR.Lead(a, nil, "public")
+					if made and c3 then made.station = c3 end
+				end
 			elseif DR.Role() == "driver" then
 				DR.relayStation = c3 -- routed by the window that heard them
 				local made = DR.Request(a, "relay")
