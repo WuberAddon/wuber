@@ -35,6 +35,7 @@ local COLS, CELL_W, CELL_H = 4, INNER / 4, 96
 local HALO = 64 -- the earned glow's size: under a cell's width (81) and the side pane's pitch (108)
 local WIDE = { cols = 3, pitch = 108, rowH = 86, top = 16, wrapH = 96 }
 local ROW_H = 54
+local SUB_EXTRA = 14 -- a row whose sub line wraps is this much taller (one more caption line)
 
 local function S(v) return W.Str(v) end
 local function N(v) return W.Num(v) end
@@ -187,6 +188,7 @@ local function buildRow(parent)
 	r.sub = T.Text(r, "caption", "muted", "LEFT", "regular")
 	r.sub:SetPoint("TOPLEFT", r.dest, "BOTTOMLEFT", 0, -3)
 	r.sub:SetWidth(190)
+	T.Lines(r.sub, 2) -- (H245-03) a long line wraps whole onto a second one, never "..."
 	r.price = T.Text(r, "body", "gold", "RIGHT", "bold")
 	r.price:SetPoint("TOPRIGHT", r, "TOPRIGHT", -12, -9)
 	r.stars = {}
@@ -713,8 +715,6 @@ local function fillHistory(top)
 				r = buildRow(tr.list)
 				tr.rows[shown] = r
 			end
-			r:ClearAllPoints()
-			r:SetPoint("TOPLEFT", tr.list, "TOPLEFT", 0, -(shown - 1) * ROW_H)
 			r.trip = t
 			r.dest:SetText(S(t.dest) or "Somewhere")
 			local when = day(t.at)
@@ -732,6 +732,18 @@ local function fillHistory(top)
 			r:Show()
 		end
 	end
+	-- (H245-03) one row's sub line wrapped onto a second line: every row is a line taller, so the rows stay even
+	local rowH = ROW_H
+	for i = 1, shown do
+		if tr.rows[i].sub.wuberWrapped then rowH = ROW_H + SUB_EXTRA break end
+	end
+	tr.rowH = rowH
+	for i = 1, shown do
+		local r = tr.rows[i]
+		r:SetSize(INNER, rowH - 6)
+		r:ClearAllPoints()
+		r:SetPoint("TOPLEFT", tr.list, "TOPLEFT", 0, -(i - 1) * rowH)
+	end
 	for i = shown + 1, #tr.rows do
 		tr.rows[i].live = false
 		tr.rows[i]:Hide()
@@ -744,7 +756,7 @@ local function fillHistory(top)
 		return top + 80
 	end
 	tr.empty:Hide()
-	return top + 30 + shown * ROW_H + 10
+	return top + 30 + shown * rowH + 10
 end
 
 -- folded: a milestone row the view's edge would slice is left out (never half a medal),
@@ -821,9 +833,9 @@ function Mod.trimCells()
 	local edge = y + clipH - 30 -- the cue's height plus its gap
 	for i, r in ipairs(tr.rows) do
 		r.cut = (r.live and showCue and tr.listTop
-			and tr.listTop + (i - 1) * ROW_H + (ROW_H - 6) > edge + 0.5) and true or false
+			and tr.listTop + (i - 1) * (tr.rowH or ROW_H) + ((tr.rowH or ROW_H) - 6) > edge + 0.5) and true or false
 		r:SetShown(r.live and not r.cut)
-		if r.live and not r.cut and tr.listTop then lowest = math.max(lowest or 0, tr.listTop + (i - 1) * ROW_H + (ROW_H - 6) - y) end
+		if r.live and not r.cut and tr.listTop then lowest = math.max(lowest or 0, tr.listTop + (i - 1) * (tr.rowH or ROW_H) + ((tr.rowH or ROW_H) - 6) - y) end
 	end
 	-- like a trip row, a heading the pill's band (the view's bottom 30 down to 8) would touch is hidden
 	-- whole (with its count), never covered; shown again on every pass, and always on the unfolded page
