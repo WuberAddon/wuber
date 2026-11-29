@@ -4,7 +4,7 @@
 -- Internals: buildMinimap, placeMinimap, refreshMinimap
 -- Uses: UI.Kit
 -- Later: (none)
--- Events: listens (none); fires (none)
+-- Events: listens On PLAYER_REGEN_ENABLED, Listen DRIVE, FOLD; fires (none)
 -- Standalone: no
 -- Test: tests/ui/minimap_test.lua
 -- From: UI.lua 4962-5095 (Wuber 2.2.1)
@@ -27,9 +27,68 @@ local UI = W.UI
 -- Minimap button
 ---------------------------------------------------------------------------
 
+local function boxOf(f, ue)
+	if not (type(f) == "table" and type(f.IsVisible) == "function" and f:IsVisible()) then return nil end
+	local l, r, bt, tp, e = N(f:GetLeft()), N(f:GetRight()), N(f:GetBottom()), N(f:GetTop()), N(f:GetEffectiveScale())
+	if not (l and r and bt and tp and e and ue > 0) then return nil end
+	local k = e / ue
+	return { l * k, r * k, bt * k, tp * k }
+end
+
+local function overlapsBox(a, b)
+	return a[1] < b[2] and a[2] > b[1] and a[3] < b[4] and a[4] > b[3]
+end
+
+local function dodgeAngle(b, baseDeg, r)
+	if type(InCombatLockdown) == "function" and call(InCombatLockdown) == true then return baseDeg end
+	if type(UIParent) ~= "table" then return baseDeg end
+	local ue = N(UIParent:GetEffectiveScale())
+	local sw, sh = N(UIParent:GetWidth()), N(UIParent:GetHeight())
+	local me = N(Minimap:GetEffectiveScale())
+	local mx, my = Minimap:GetCenter()
+	mx, my = N(mx), N(my)
+	if not (ue and ue > 0 and sw and sh and me and me > 0 and mx and my) then return baseDeg end
+	local avoid = {}
+	for _, name in ipairs({ "WuberDriveButton", "WuberDriveMini" }) do
+		local box = boxOf(rawget(_G, name), ue)
+		if box then avoid[#avoid + 1] = box end
+	end
+	if #avoid == 0 then return baseDeg end
+	local k = me / ue
+	local bw = (N(b:GetWidth()) or 32) * k
+	local bh = (N(b:GetHeight()) or 32) * k
+	local cx0, cy0 = mx * k, my * k
+	local rk = r * k
+	local function clearAt(deg, checkScreen)
+		local rad = math.rad(deg)
+		local cx = cx0 + math.cos(rad) * rk
+		local cy = cy0 + math.sin(rad) * rk
+		local box = { cx - bw / 2, cx + bw / 2, cy - bh / 2, cy + bh / 2 }
+		if checkScreen and (box[1] < 0 or box[2] > sw or box[3] < 0 or box[4] > sh) then return false end
+		for _, a in ipairs(avoid) do
+			if overlapsBox(box, a) then return false end
+		end
+		return true
+	end
+	if clearAt(baseDeg, true) then return baseDeg end
+	for step = 15, 180, 15 do
+		if clearAt(baseDeg + step, true) then return baseDeg + step end
+		if step < 180 and clearAt(baseDeg - step, true) then return baseDeg - step end
+	end
+	for step = 0, 180, 15 do
+		if clearAt(baseDeg + step, false) then return baseDeg + step end
+		if step > 0 and step < 180 and clearAt(baseDeg - step, false) then return baseDeg - step end
+	end
+	return baseDeg
+end
+
 local function placeMinimap(b)
-	local angle = math.rad(N(W.db and W.db.minimapAngle) or 215)
+	if not (b and type(Minimap) == "table") then return end
+	if not b.dragging and type(InCombatLockdown) == "function" and call(InCombatLockdown) == true then return end
+	local baseDeg = N(W.db and W.db.minimapAngle) or 215
 	local r = ((N(Minimap:GetWidth()) or 140) / 2) + 10
+	local deg = b.dragging and baseDeg or dodgeAngle(b, baseDeg, r)
+	local angle = math.rad(deg)
 	b:ClearAllPoints()
 	b:SetPoint("CENTER", Minimap, "CENTER", math.cos(angle) * r, math.sin(angle) * r)
 end
@@ -84,6 +143,7 @@ local function buildMinimap()
 		end
 	end)
 	safeScript(b, "OnDragStart", function(self)
+		self.dragging = true
 		self:SetScript("OnUpdate", function()
 			local ok = pcall(function()
 				local mx, my = Minimap:GetCenter()
@@ -94,10 +154,17 @@ local function buildMinimap()
 				if W.db then W.db.minimapAngle = math.floor(math.deg(math.atan2(y / scale - my, x / scale - mx)) + 0.5) end
 				placeMinimap(self)
 			end)
-			if not ok then self:SetScript("OnUpdate", nil) end
+			if not ok then
+				self.dragging = nil
+				self:SetScript("OnUpdate", nil)
+			end
 		end)
 	end)
-	safeScript(b, "OnDragStop", function(self) self:SetScript("OnUpdate", nil) end)
+	safeScript(b, "OnDragStop", function(self)
+		self.dragging = nil
+		self:SetScript("OnUpdate", nil)
+		placeMinimap(self)
+	end)
 	safeScript(b, "OnEnter", function(self)
 		self.hover:Show()
 		-- (design 4) Wuber's own tip card, beside the button (T.TipShow); the words are as they were
@@ -142,9 +209,24 @@ function UI.FlashMinimap(on, colour)
 	end
 end
 
+local settlePending = false
+local function settlePlace()
+	settlePending = false
+	if ui.minimap and not ui.minimap.dragging then placeMinimap(ui.minimap) end
+end
+
+local function schedulePlace()
+	if ui.minimap and not ui.minimap.dragging then placeMinimap(ui.minimap) end
+	if not settlePending and type(W.After) == "function" then
+		settlePending = true
+		W.After(0.6, settlePlace)
+	end
+end
+
 local function refreshMinimap()
 	local b = ui.minimap
 	if not b then return end
+	if not b.dragging then schedulePlace() end
 	local open = false
 	for _, d in ipairs(UI.Drivers()) do
 		if d.state == "open" then open = true break end
@@ -163,6 +245,10 @@ local function refreshMinimap()
 end
 
 UI.RefreshMinimap = function() W.Safe("minimap", refreshMinimap) end
+
+W.Listen("DRIVE", schedulePlace)
+W.Listen("FOLD", schedulePlace)
+W.On("PLAYER_REGEN_ENABLED", schedulePlace)
 
 -- internals other modules use (bound at load by later modules, or called late)
 Mod.buildMinimap = buildMinimap
