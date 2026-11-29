@@ -1,0 +1,37 @@
+name: merge-check
+description: Prints which commit this job tests and warns when the tested pull request merge is based on an old tip of the base branch. Only prints; never fails a job.
+runs:
+  using: composite
+  steps:
+    - name: Print the tested commit and warn if the merge is stale
+      shell: bash
+      env:
+        EVENT: ${{ github.event_name }}
+        PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        PR_BASE: ${{ github.event.pull_request.base.ref }}
+      run: |
+        # A pull request run tests refs/pull/N/merge as it was when the event fired, and a plain re-run keeps that old merge commit.
+        # If main moved since, the run tests an old main. Close the pull request, wait 60 s, reopen it: that builds a fresh merge commit.
+        set +e
+        tested="$(git rev-parse HEAD)"
+        echo "MERGE-CHECK tested commit:   $tested (event: $EVENT)"
+        if [ "$EVENT" != pull_request ]; then
+          echo "MERGE-CHECK push event (or not a pull request): the tested commit is the branch tip, no merge to compare"
+          exit 0
+        fi
+        echo "MERGE-CHECK PR head SHA:     $PR_HEAD"
+        echo "MERGE-CHECK PR base branch:  $PR_BASE"
+        tip="$(git ls-remote origin "refs/heads/$PR_BASE" | cut -f1)"
+        echo "MERGE-CHECK base tip now:    ${tip:-unknown}"
+        parent="$(git cat-file -p HEAD | sed -n 's/^parent //p' | head -n 1)"
+        echo "MERGE-CHECK first parent:    ${parent:-unknown}"
+        if [ -z "$tip" ] || [ -z "$parent" ]; then
+          echo "MERGE-CHECK could not compare (tip or parent unknown); not a failure"
+        elif [ "$parent" = "$tip" ]; then
+          echo "MERGE BASE IS CURRENT"
+        else
+          msg="STALE: tested merge is based on ${parent:0:7}, $PR_BASE is now ${tip:0:7}, close, wait 60 s and reopen the PR"
+          echo "$msg"
+          echo "::warning title=Stale merge commit::$msg"
+        fi
+        exit 0
