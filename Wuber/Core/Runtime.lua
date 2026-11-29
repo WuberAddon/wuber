@@ -8,7 +8,7 @@
 --   W.InInstance, W.blocked, W.blockedAt, W.crumbs, W.Crumb, W.Build, W.IsBlocked, W.Try, W.RetryBlocked, W.OnLogin, W.GamepadUI
 -- Internals: (none)
 -- Uses: (none)
--- Later: (none)
+-- Later: Core.Perf
 -- Events: listens On PLAYER_REGEN_ENABLED, On ADDON_ACTION_BLOCKED, On ADDON_ACTION_FORBIDDEN, On
 --   ADDON_LOADED, On PLAYER_ENTERING_WORLD, On PLAYER_LOGIN; fires BLOCKED
 -- Standalone: no
@@ -78,7 +78,13 @@ end
 
 function W.After(delay, fn)
 	C_Timer.After(delay, function()
-		local ok, err = pcall(fn)
+		local p = W.Perf
+		local ok, err
+		if p and p.on and p.Run then
+			ok, err = p.Run("timer:" .. tostring(delay), fn)
+		else
+			ok, err = pcall(fn)
+		end
 		if not ok then W.Error("timer", err) end
 	end)
 end
@@ -86,7 +92,13 @@ end
 -- A repeating timer; returns the ticker (ticker:Cancel() stops it).
 function W.Every(delay, fn)
 	return C_Timer.NewTicker(delay, function()
-		local ok, err = pcall(fn)
+		local p = W.Perf
+		local ok, err
+		if p and p.on and p.Run then
+			ok, err = p.Run("ticker:" .. tostring(delay), fn)
+		else
+			ok, err = pcall(fn)
+		end
 		if not ok then W.Error("ticker", err) end
 	end)
 end
@@ -114,8 +126,15 @@ end
 frame:SetScript("OnEvent", function(_, event, ...)
 	local list = handlers[event]
 	if not list then return end
+	local p = W.Perf
+	local timing = p and p.on and p.Run
 	for i = 1, #list do
-		local ok, err = pcall(list[i], ...)
+		local ok, err
+		if timing then
+			ok, err = timing(event, list[i], ...)
+		else
+			ok, err = pcall(list[i], ...)
+		end
 		if not ok then W.Error(event, err) end
 	end
 end)

@@ -14,7 +14,7 @@ local F = {}
 
 -- old file (without .lua) -> the module files that hold its code after the move (map 1.1)
 F.NEW = {
-	Core = { "Core/Base.lua", "Core/Stats.lua", "Core/Runtime.lua" },
+	Core = { "Core/Base.lua", "Core/Stats.lua", "Core/Runtime.lua", "Core/Perf.lua" },
 	Places = { "Core/Words.lua", "Core/Places.lua", "Core/Flights.lua" },
 	Net = { "Net/Base.lua", "Net/Update.lua", "Net/Community.lua", "Net/Transport.lua", "Net/Beacons.lua", "Net/Requests.lua",
 		"Net/Rides.lua", "Net/Favourites.lua", "Net/Discovery.lua", "Net/Outreach.lua", "Net/Flights.lua",

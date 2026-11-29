@@ -1628,6 +1628,9 @@ test("Settings: Check my game runs W.SelfTest in a panel; Hidden drivers: show a
 	goOnline(d)
 	r.W.HideDriver("anita lift")
 	openSettings(r)
+	showSettingsRow(r, "Check my game")
+	r.W.UI.settings.scrollTarget = r.W.UI.settings.scrollMax or 120
+	w:advance(1)
 	r:click(control(r, "Check my game"))
 	w:advance(1)
 	ok(#r:findText("[Ww]orks") + #r:findText("OK") + #r:findText("✓") + #r:findText("[Pp]roblem") > 0 or #r.W.SelfTest() > 0, "results shown (" .. texts(r) .. ")")

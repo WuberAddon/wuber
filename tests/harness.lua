@@ -6030,10 +6030,9 @@ function World:addClient(name, opts)
 	end
 	env.UnitLevel = function(unit) local u = client:unit(unit) return u and u.level or 0 end
 	env.UnitFactionGroup = function(unit) local u = client:unit(unit) if u then return u.faction or "Horde", u.faction or "Horde" end end
-	env.UnitGUID = function(unit) local u = client:unit(unit) if u and client.secrets.guid then return SECRET end return u and ("Player-1-" .. key(u.name)) or nil end
 	env.UnitExists = function(unit) return client:unit(unit) ~= nil end
 	env.UnitIsUnit = function(a, b) local x, y = client:unit(a), client:unit(b) return x ~= nil and x == y end
-	env.UnitIsPlayer = function(unit) return client:unit(unit) ~= nil end
+	-- (UnitGUID and UnitIsPlayer: one definition each, in tests/lib/fakes8.lua, which knows NPCs and the secret-GUID mode)
 	env.UnitIsConnected = function(unit) local u = client:unit(unit) return u ~= nil and u.online end
 	env.UnitIsDeadOrGhost = function(unit) return false end
 	env.UnitIsVisible = function(unit) local u = client:unit(unit) return u ~= nil and u.online and u.zone == p.zone end

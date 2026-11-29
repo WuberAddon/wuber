@@ -834,7 +834,7 @@ Mod.hex, Mod.MISSING, Mod.method = hex, MISSING, method
 
 T.C.well = hex("090913")
 T.DEFAULT_THEME = "classic"
-T.THEME_ORDER = { "classic", "daylight", "night", "fel" }
+T.THEME_ORDER = { "classic", "daylight", "night", "fel", "ember", "contrast", "parchment", "ocean", "rose" }
 T.THEMES = {
 	classic = {
 		id = "classic", name = "Classic", desc = "Night-sky violet and gold.",
@@ -856,8 +856,8 @@ T.THEMES = {
 			hover = hex("E9ECF5"), line = hex("C5CADB"), raised = hex("DDE1EE"), well = hex("F2F4FA"),
 			white = hex("181A24"), ink = hex("FFFFFF"), muted = hex("4E5368"),
 			accent = hex("6D3FD6"), glow = hex("6D3FD6"), magenta = hex("6D3FD6"),
-			teal = hex("0B7A70"), gold = hex("8E5C00"), goldLight = hex("A66C00"),
-			goldPress = hex("734900"), goldDeep = hex("704800"), amber = hex("A65900"),
+			teal = hex("08685F"), gold = hex("8E5C00"), goldLight = hex("8C5B00"),
+			goldPress = hex("734900"), goldDeep = hex("704800"), amber = hex("8F4C00"),
 			off = hex("585D72"), offText = hex("5E6378"), red = hex("C41E3A"),
 			shadow = hex("000000", 0.25),
 		},
@@ -886,6 +886,71 @@ T.THEMES = {
 			goldPress = hex("E0AE2E"), goldDeep = hex("B1873F"), amber = hex("F9A23E"),
 			off = hex("82A898"), offText = hex("89B0A0"), red = hex("FF6B7E"),
 			shadow = hex("000000", 0.65),
+		},
+	},
+	ember = {
+		id = "ember", name = "Ember", desc = "Warm charcoal-brown with copper and amber highlights.",
+		c = {
+			black = hex("120B08"), nightTop = hex("1E130E"), panel = hex("211611"), card = hex("2B1D17"),
+			hover = hex("38261E"), line = hex("4D362B"), raised = hex("38261E"), well = hex("0E0806"),
+			white = hex("FFF3EB"), ink = hex("1C100B"), muted = hex("D4B8A8"),
+			accent = hex("F28C52"), glow = hex("F28C52"), magenta = hex("F28C52"),
+			teal = hex("4CD9C4"), gold = hex("FFC94D"), goldLight = hex("FFDA7A"),
+			goldPress = hex("E0A82E"), goldDeep = hex("B3822B"), amber = hex("FFA347"),
+			off = hex("B59684"), offText = hex("BD9E8C"), red = hex("FF6B78"),
+			shadow = hex("000000", 0.65),
+		},
+	},
+	contrast = {
+		id = "contrast", name = "Contrast", desc = "Pure black surfaces with maximum-contrast text.",
+		c = {
+			black = hex("000000"), nightTop = hex("050508"), panel = hex("0A0A10"), card = hex("12121A"),
+			hover = hex("1E1E2B"), line = hex("5A5A78"), raised = hex("1E1E2B"), well = hex("000000"),
+			white = hex("FFFFFF"), ink = hex("000000"), muted = hex("D8D8EC"),
+			accent = hex("7CE8FF"), glow = hex("7CE8FF"), magenta = hex("7CE8FF"),
+			teal = hex("59FFE8"), gold = hex("FFE14D"), goldLight = hex("FFEB85"),
+			goldPress = hex("E6C32E"), goldDeep = hex("B89B24"), amber = hex("FFB84D"),
+			off = hex("A8A8C2"), offText = hex("B0B0CA"), red = hex("FF6E88"),
+			shadow = hex("000000", 0.85),
+		},
+	},
+	parchment = {
+		id = "parchment", name = "Parchment", desc = "Warm paper surfaces with rich brown ink.",
+		c = {
+			black = hex("F3E9D7"), nightTop = hex("FAF3E6"), panel = hex("EADCC5"), card = hex("FFF9EE"),
+			hover = hex("EFE1C9"), line = hex("CDBB9E"), raised = hex("E5D4B8"), well = hex("F7EFE1"),
+			white = hex("2E1E12"), ink = hex("FFF9EE"), muted = hex("5C4633"),
+			accent = hex("7C4A1E"), glow = hex("7C4A1E"), magenta = hex("7C4A1E"),
+			teal = hex("0D685E"), gold = hex("855400"), goldLight = hex("825200"),
+			goldPress = hex("6B4200"), goldDeep = hex("694100"), amber = hex("8C4900"),
+			off = hex("624C39"), offText = hex("624C39"), red = hex("B3242E"),
+			shadow = hex("2E1E12", 0.22),
+		},
+	},
+	ocean = {
+		id = "ocean", name = "Ocean", desc = "Deep blue-teal with crisp seafoam highlights.",
+		c = {
+			black = hex("06131A"), nightTop = hex("0B202B"), panel = hex("0D2430"), card = hex("133140"),
+			hover = hex("1B4154"), line = hex("26556B"), raised = hex("1B4154"), well = hex("050F15"),
+			white = hex("E8F7FA"), ink = hex("06131A"), muted = hex("9AC6D4"),
+			accent = hex("38D9D9"), glow = hex("38D9D9"), magenta = hex("38D9D9"),
+			teal = hex("5CEBD4"), gold = hex("F5C542"), goldLight = hex("FFD96E"),
+			goldPress = hex("D9A826"), goldDeep = hex("A8822C"), amber = hex("FFA647"),
+			off = hex("84B2C2"), offText = hex("8BB8C7"), red = hex("FF6B81"),
+			shadow = hex("000000", 0.65),
+		},
+	},
+	rose = {
+		id = "rose", name = "Rose", desc = "Soft pink paper with deep plum ink.",
+		c = {
+			black = hex("F7E8EE"), nightTop = hex("FDF3F7"), panel = hex("EFD9E2"), card = hex("FFF7FA"),
+			hover = hex("F2DEE6"), line = hex("D6B6C4"), raised = hex("EAD1DC"), well = hex("FAF0F4"),
+			white = hex("331528"), ink = hex("FFF7FA"), muted = hex("693B56"),
+			accent = hex("9E2A6B"), glow = hex("9E2A6B"), magenta = hex("9E2A6B"),
+			teal = hex("0A6B66"), gold = hex("8A5400"), goldLight = hex("875200"),
+			goldPress = hex("704300"), goldDeep = hex("6E4200"), amber = hex("944800"),
+			off = hex("6E405B"), offText = hex("6E405B"), red = hex("B81D45"),
+			shadow = hex("331528", 0.22),
 		},
 	},
 }

@@ -109,7 +109,7 @@ local KEYWORDS = {
 	["Reduce motion"] = "animations slide sliding still calm fade accessibility", -- design 2
 	["Sounds"] = "sound volume audio noise chime ping alert mute quiet",
 	["Advanced mode"] = "simple advanced extra tools all settings",
-	["Theme"] = "theme colour color dark light daylight night classic fel look appearance skin",
+	["Theme"] = "theme colour color dark light daylight night classic fel ember warm contrast parchment paper ocean teal blue rose pink plum look appearance skin",
 	["Window size"] = "scale size bigger smaller zoom position move reset middle centre center",
 	["Wide pages"] = "fold unfold wide narrow two pane reset per page",
 	["What Wuber sends"] = "privacy limits limit hidden messages message whispers sending sent spam rate how many often chat addon", -- decisions N
@@ -1286,14 +1286,16 @@ Mod.st = st
 Mod.tipsOn = tipsOn
 Mod.toggleRow = toggleRow
 local function themeRow(parent, y)
+	local order = type(T.THEME_ORDER) == "table" and T.THEME_ORDER or { "classic" }
+	local cols = #order <= 4 and math.max(1, #order) or 3
+	local nRows = math.ceil(#order / cols)
+	local gapT, btnH, rowGap = 6, 48, 6
+	local belowH = nRows * btnH + math.max(0, nRows - 1) * rowGap + 6
 	local tr
 	tr, y = row(parent, y, "Theme", "Look of the Wuber window.",
-		"Changes the colours of the Wuber window at once without /reload. Pre-baked bezel art, badges and the floating driver button keep their own look.", 108)
+		"Changes the colours of the Wuber window at once without /reload. Pre-baked bezel art, badges and the floating driver button keep their own look.", 54 + belowH)
 	local themeCtl = { buttons = {}, byId = {}, value = T.ThemeId and T.ThemeId() or "classic" }
-	local order = type(T.THEME_ORDER) == "table" and T.THEME_ORDER or { "classic" }
-	local gapT = 6
-	local btnW = math.floor((INNER - 28 - gapT * math.max(0, #order - 1)) / math.max(1, #order))
-	local btnH = 48
+	local btnW = math.floor((INNER - 28 - gapT * math.max(0, cols - 1)) / cols)
 	local function paintThemes()
 		local cur = type(T.ThemeId) == "function" and T.ThemeId() or "classic"
 		themeCtl.value = cur
@@ -1312,9 +1314,11 @@ local function themeRow(parent, y)
 	for i, tid in ipairs(order) do
 		local th = type(T.THEMES) == "table" and T.THEMES[tid]
 		if type(th) == "table" and type(th.c) == "table" then
+			local colIdx = (i - 1) % cols
+			local rowIdx = math.floor((i - 1) / cols)
 			local tb = CreateFrame("Button", nil, tr.below)
 			tb:SetSize(btnW, btnH)
-			tb:SetPoint("TOPLEFT", tr.below, "TOPLEFT", (i - 1) * (btnW + gapT), -2)
+			tb:SetPoint("TOPLEFT", tr.below, "TOPLEFT", colIdx * (btnW + gapT), -2 - rowIdx * (btnH + rowGap))
 			tb:RegisterForClicks("LeftButtonUp")
 			tb.themeId, tb.value = tid, tid
 			tb.bg = T.Rounded(tb, "raised", 10, "BACKGROUND", 0)
