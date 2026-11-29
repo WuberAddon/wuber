@@ -84,6 +84,8 @@ end
 
 local function placeMinimap(b)
 	if not (b and type(Minimap) == "table") then return end
+	-- a minimap-button collector may have taken the button into its own strip: leave it where the collector put it
+	if type(b.GetParent) == "function" and b:GetParent() ~= Minimap then return end
 	if not b.dragging and type(InCombatLockdown) == "function" and call(InCombatLockdown) == true then return end
 	local baseDeg = N(W.db and W.db.minimapAngle) or 215
 	local r = ((N(Minimap:GetWidth()) or 140) / 2) + 10
