@@ -257,6 +257,13 @@ local function stopCoachForNow()
 	ui.coachTried = false
 end
 
+-- a cinematic closes the guide too (UI.GameClosed): stopped for now, never "done", and it starts again where it was when the rules allow
+W.Listen("MAYOPEN_CLOSED", function(reason)
+	if reason ~= "cinematic" or not ui.coaching then return end
+	stopCoachForNow()
+	UI.WhenMayOpen("coach", function() UI.MaybeCoach() end, { key = "coach", every = 1, max = 600 })
+end)
+
 -- the common rules' lines (UI.MayOpen's reasons)
 local GATE_WHY = {
 	combat = "First-open guide: not in combat.",

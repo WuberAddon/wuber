@@ -431,4 +431,6 @@ local function gameHid()
 	end
 end
 W.On("PLAYER_REGEN_DISABLED", gameHid)
+-- a cinematic closes it too (UI.GameClosed): not seen, and it comes back when the rules allow
+W.Listen("MAYOPEN_CLOSED", function(reason) if reason == "cinematic" then gameHid() end end)
 W.Listen("RIDE", function() if card and card:IsShown() and rideActive() then gameHid() end end)

@@ -147,7 +147,7 @@ local function placeOffer(f)
 	f:SetPoint("TOP", UIParent, "TOP", x, y)
 end
 
-function UI.CrewOffer(fromName, service)
+function UI.CrewOffer(fromName, service, resume)
 	fromName = S(fromName)
 	if not fromName then return false end
 	offerCard = offerCard or buildOffer()
@@ -174,16 +174,26 @@ function UI.CrewOffer(fromName, service)
 	f:SetAlpha(1)
 	A.FadeIn(f, 0.2)
 	A.Move(f, 0, 30, 0.26)
-	W.Sound("found")
+	if not resume then W.Sound("found") end
 	local token = (f.token or 0) + 1
 	f.token = token
-	-- no answer in a minute: put away (no answer is sent)
-	W.After(60, function()
-		if f.token == token and f.from then
-			f.from = nil
-			A.FadeOut(f, 0.3)
-		end
-	end)
+	f.service = svc
+	if not resume then f.seen = 0 end
+	-- no answer in a minute ON SCREEN: put away (no answer is sent). Only the seconds the card is visible count, so a cinematic
+	-- or a fight (UI.GameClosed) does not use the minute up unseen.
+	local function tick()
+		W.After(1, function()
+			if f.token ~= token or not f.from then return end
+			if W.Plain(Try(f, "IsVisible")) == true then f.seen = (f.seen or 0) + 1 end
+			if (f.seen or 0) >= 60 then
+				f.from = nil
+				A.FadeOut(f, 0.3)
+				return
+			end
+			tick()
+		end)
+	end
+	tick()
 	-- (issue 102) the big button or its console can show after the card does: look again until it is
 	-- answered, so the card never sits on them (a place that has not changed is set again, unseen)
 	local function keepClear()
@@ -491,7 +501,24 @@ W.Listen("DRIVE_BLOCKED", function(name, reason, auto)
 	D.Refresh(true)
 end)
 
-W.Listen("DRIVE_OFFER", function(fromName, service) UI.CrewOffer(fromName, service) end)
+-- (may it open now?) the offer waits for the rules every self-opening card waits for (UI.MayOpen("crew"): a fight, a cinematic, the
+-- first seconds after login, the world map, another card of ours); a later offer replaces a waiting one
+W.Listen("DRIVE_OFFER", function(fromName, service)
+	UI.WhenMayOpen("crew", function() UI.CrewOffer(fromName, service) end, { key = "crew", every = 1 })
+end)
+-- the game puts it away (a fight, a cinematic): unanswered and not used up; it comes back when UI.MayOpen says so
+W.Listen("MAYOPEN_CLOSED", function()
+	local f = offerCard
+	if not (f and f.from and W.Plain(Try(f, "IsShown")) == true) then return end
+	local from, svc = f.from, f.service
+	f.token = (f.token or 0) + 1 -- (its timers stop; the seconds it was seen stay in f.seen)
+	f:Hide()
+	f:SetAlpha(0)
+	-- (a moment later: the fight's flag is not always set yet when the event arrives)
+	W.After(0.3, function()
+		UI.WhenMayOpen("crew", function() UI.CrewOffer(from, svc, true) end, { key = "crew", every = 1 })
+	end)
+end)
 
 -- the mini console and the minimap's gold flash follow the engine
 W.Listen("DRIVE", function()
