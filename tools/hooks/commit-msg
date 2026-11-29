@@ -1,0 +1,11 @@
+#!/bin/sh
+# Public-text check of the commit message (tools/release-text-check.py). Turn the hooks on with:
+#   git config core.hooksPath tools/hooks
+# Private word lists: set WUBER_TEXT_PATTERNS to a scrub-check list file (checked too; its hits never print the text).
+here="$(cd "$(dirname "$0")" && pwd)"
+py="${PYTHON:-python3}"
+command -v "$py" >/dev/null 2>&1 || py=python
+if [ -n "$WUBER_TEXT_PATTERNS" ]; then
+  exec "$py" "$here/../release-text-check.py" --message "$1" --patterns "$WUBER_TEXT_PATTERNS"
+fi
+exec "$py" "$here/../release-text-check.py" --message "$1"

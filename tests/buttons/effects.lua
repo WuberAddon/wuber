@@ -461,6 +461,8 @@ G.settings3 = {
 	{ id = "Daylight <Button> @Rows.lua", action = "click", on = "settings_undo", expect = "same", why = "switching theme recolours the window live without changing visibleTexts (verified in themeswitcher and settings probe tests)" },
 	{ id = "Night <Button> @Rows.lua", action = "click", on = "settings_undo", expect = "same", why = "switching theme recolours the window live without changing visibleTexts (verified in themeswitcher and settings probe tests)" },
 	{ id = "Fel <Button> @Rows.lua", action = "click", on = "settings_undo", expect = "same", why = "switching theme recolours the window live without changing visibleTexts (verified in themeswitcher and settings probe tests)" },
+	{ id = "Ember <Button> @Rows.lua", action = "click", on = "settings_undo", expect = "same", why = "switching theme recolours the window live without changing visibleTexts (verified in themeswitcher and settings probe tests)" },
+	{ id = "Contrast <Button> @Rows.lua", action = "click", on = "settings_undo", expect = "same", why = "switching theme recolours the window live without changing visibleTexts (verified in themeswitcher and settings probe tests)" },
 	{ id = "Check <Button> @Rows.lua", action = "click", on = "settings_undo", expect = "changed" },
 	{ id = "12 settings reset. <Button> @Toasts.lua", action = "click", on = "settings_undo", expect = "changed" },
 	{ id = "Undo <Button> @Toasts.lua", action = "click", on = "settings_undo", expect = "changed" },

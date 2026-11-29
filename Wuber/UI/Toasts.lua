@@ -456,9 +456,26 @@ end
 -- "error", or a driver alert kind (portal, shards, advert, nonpayer, blocked, paid, away, offer,
 -- raincheck), or "update" (a newer Wuber is out); an unknown kind looks like "info". onClick (optional) runs when the toast is
 -- clicked (default: open the window).
+-- (may it open now?) A toast asks UI.MayOpen first. A background one (a favourite or a watched place online, a newer Wuber) waits for
+-- a fight, a cinematic, the world map and any other card of ours; a ride or driver alert toast, which the player must act on at once,
+-- waits for a cinematic only. A held toast is not dropped: "fav" and "watch" come back by themselves (UI.WhenMayOpen, two minutes at
+-- most); "update" returns nil, which Net.Update reads as "try again later". A held one returns nil.
+local BACKGROUND = { fav = true, watch = true, update = true }
+local showToast
+
 function UI.Toast(text, kind, onClick)
 	text = S(text)
 	if not text then return nil end
+	local what = BACKGROUND[kind or ""] and "toast" or "toastnow"
+	if UI.MayOpen(what) then return showToast(text, kind, onClick) end
+	if kind ~= "update" then
+		UI.WhenMayOpen(what, function() showToast(text, kind, onClick) end,
+			{ key = "toast:" .. text, every = 1, max = what == "toast" and 120 or 600 })
+	end
+	return nil
+end
+
+function showToast(text, kind, onClick)
 	local spec = TOAST_KIND[kind or "info"] or TOAST_KIND.info
 	local t0 = now()
 	for _, x in ipairs(toasts) do

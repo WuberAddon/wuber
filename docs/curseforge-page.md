@@ -21,7 +21,7 @@ Wuber connects players who want a Warlock summon with players who sell them on W
 
 Riders see who is summoning, where to and for how much, and book from a window or the maps. Drivers get one big button that walks through each step.
 
-Type `/wuber` or click the minimap button to open it; a short first-open guide shows the main screens.
+Type `/wuber` (or `/ride`) or click the minimap button to open it; a short first-open guide shows the main screens.
 
 ## For riders
 
@@ -50,7 +50,7 @@ Wuber now starts in Simple mode. Riders see the map, the drivers and one main bu
 ## What is new in 2.4.3
 
 - Simple mode by default, with "Advanced mode" one switch away.
-- A calmer look: Ride, Trips and Drive tabs at the bottom, flat cards, "Reduce motion", and a bar at the top that follows your ride.
+- A calmer look: Ride, Trips and Drive tabs at the bottom, flat cards, "Reduce motion", a "Theme" switcher in Settings ("Classic", "Daylight", "Night", "Fel" — applies live without `/reload`), and a bar at the top that follows your ride.
 - Price tags on the flight master's map, and a "Wuber only" view of the world map.
 - Real summon times from drivers, and driver titles confirmed by riders.
 - Key bindings, a more careful Auto mode, and rides that survive a `/reload`.

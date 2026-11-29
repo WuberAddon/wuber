@@ -641,6 +641,8 @@ local function gameHid()
 end
 Mod.gameHid = gameHid
 W.On("PLAYER_REGEN_DISABLED", gameHid)
+-- a cinematic closes it too (UI.GameClosed): not seen, and it comes back when UI.MayOpen says so
+W.Listen("MAYOPEN_CLOSED", function(reason) if reason == "cinematic" then gameHid() end end)
 W.Listen("RIDE", function() if card and card:IsShown() and rideActive() then gameHid() end end)
 -- the ring goes with its target: leaving the screen must not leave it floating over the next one
 local function ringGone()

@@ -8,10 +8,27 @@ Only the maintainer tags, uploads and publishes. Nobody else pushes a tag or mak
 2. Regenerate the generated files once, after the last merge: `lua5.1 tools/map.lua --write` (ARCHITECTURE.md), then `lua5.1 tools/map.lua --check` must pass.
 3. Play-test the build in the real game (the checks cannot show everything; see tests/README.md, "What tests cannot prove").
 
+## Issues: labels and closing fixed issues
+
+Labels on issues (created in the repository; nobody else's issue labels are changed by this):
+- `confirmed`: a failing test or a real game recording shows the bug.
+- `has-pr`: a pull request for the issue is open.
+- `fix-merged`: the fix is on `main`, but no release has it yet.
+- `released:v<version>`: the fix is in that release (one label per version, created when the release is prepared).
+- `needs-info`: the report is missing what is needed to reproduce it.
+- `known-issue`: a real bug that is not planned for a fix yet; it is listed in `docs/KNOWN-BUGS.md`.
+
+The `google` label means the work is assigned to another contributor. Do not change its meaning or use it for anything else.
+
+**Before publishing:** close every issue whose fix is in this release, before the release is published. For each one, add the label `released:v<version>` (create it if it does not exist), close the issue as completed, and write one line that names the version, for example "Fixed in v2.4.4." Issues still labelled `fix-merged` after that have a fix on `main` that is not in this release.
+
 ## Changelog
 1. Write `release/CHANGELOG-<version>.md`: what changed for players, in plain words, newest first. Say if new files were added (then: exit the game completely and start it again; `/reload` is not enough) and list them.
-2. Describe nothing about price. No personal names, paths, job or process numbers.
+2. Describe nothing about price. No personal names, paths, job or process numbers. `python tools/release-text-check.py --release` checks the changelog, the release notes and the CurseForge page text (size claims such as "biggest update", hype words, comparisons with other addons, price wording, other addons' names, job numbers, drive paths, e-mail addresses) and must say 0 hits; the rules are in `tools/release-text-rules.txt`. Add `--patterns <private list>` to include the private word list (its hits never print the matched text). CI runs the same check on every pull request, and on the pull request's title and text.
 3. Update `docs/curseforge-page.md` (the page and its short description) and `release/curseforge-page.html` if the page text changes, and put the changelog text for the CurseForge changelog box in `docs/release-notes-<version>.md` (a new file per version).
+
+## Commit and branch text
+`git config core.hooksPath tools/hooks` turns on two hooks that run the same public-text check: `commit-msg` (the message) and `pre-push` (the branch name, which must look like `claude/<words>`, `author/<words>` or `google/<words>`, and every commit being pushed). Set `WUBER_TEXT_PATTERNS` to the private word list file to check that list too.
 
 ## Tag and zip
 1. Set the version in `Wuber/Wuber.toc` (`## Version`) and `W.VERSION` in `Wuber/Core/Base.lua` (the zip tool can stamp both into the zip's copy from a `-dev` version).

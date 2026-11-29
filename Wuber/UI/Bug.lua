@@ -3,9 +3,9 @@
 --   window opens first when it is closed) with a ready-made bug
 --   report in a copy box (version, game build, UI scale, folded, role, class and level, open or closed, the last 10 errors
 --   and the last 20 events, the settings that differ from their defaults, and the other loaded addons) and a box for what happened. Other players' names become "player 1",
---   "player 2"; nothing from chat; nothing is ever sent: the player copies it to CurseForge.
+--   "player 2"; nothing from chat; the report is cut to a cap (CAP) in a fixed order (CUT_ORDER) and ends with a line saying what was cut; nothing is ever sent: the player copies it to CurseForge.
 -- API: UI.Bug, UI.Bug.Open, UI.Bug.Close, UI.Bug.Shown, UI.Bug.Report
--- Internals: names, anonymise, ago, line, shownName, build, frame
+-- Internals: names, anonymise, ago, line, shownName, charCount, assemble, build, frame
 -- Uses: UI.Kit
 -- Later: UI.Fold (IsUnfolded), UI.Window (UI.IsShown), Drive.Core (DR.Role), Drive.Careful (DR.OopsLog), Net.Beacons (W.DriverBeacon)
 -- Events: listens (none); fires (none)
@@ -358,11 +358,90 @@ local function characterLine()
 	return "unknown"
 end
 
+-- (size) Where the report is pasted decides how long it may be. Every line has a kind; when the whole is over the cap,
+-- whole kinds lose lines in CUT_ORDER (the least useful first; errors last), the lines at the top stay, and the
+-- report ends with one line saying how much was cut. The cap is a guess, not a measured limit: no public
+-- CurseForge page states the length of a comment, so it stays well under the usual few thousand characters.
+local CAP = 3000
+local CUT_ORDER = { "event", "addon", "blocked", "setting", "oops", "error" }
+-- the end of the list goes first for these; for the others (logs, oldest first) the oldest line goes first
+local CUT_FROM_END = { addon = true, setting = true }
+local CUT_WORDS = { event = "events", addon = "other addons", blocked = "blocked actions", setting = "changed settings",
+	oops = "wrong invites", error = "errors" }
+
+-- characters the way a web comment box counts them: one per character (not per byte), and a line break as two
+-- (the form sends it as CR LF)
+local function charCount(s)
+	local _, cont = s:gsub("[\128-\191]", "")
+	local _, breaks = s:gsub("\n", "")
+	return #s - cont + breaks
+end
+
+-- entries = { { text, kind, item } }: item = a line that may be cut, else a header or blank line that goes with its kind
+-- (keep = the header stays when every line under it is cut). Returns the text and what was cut.
+local function assemble(entries, cap)
+	local function size()
+		local n = 0
+		for _, e in ipairs(entries) do n = n + charCount(e.text) + 2 end
+		return n
+	end
+	local cut, order, total = {}, {}, 0
+	local function note(kind) if not cut[kind] then cut[kind] = 0 order[#order + 1] = kind end cut[kind] = cut[kind] + 1 total = total + 1 end
+	local function remove(i) table.remove(entries, i) end
+	local function tailLine()
+		local words = {}
+		for _, k in ipairs(order) do words[#words + 1] = CUT_WORDS[k] end
+		return "Trimmed to fit: " .. total .. (total == 1 and " line" or " lines") .. " left out (" .. table.concat(words, ", ") .. ")."
+	end
+	if size() > cap then
+		local reserve = charCount(tailLine()) + 120
+		for _, kind in ipairs(CUT_ORDER) do
+			while size() + reserve > cap do
+				local pick
+				for i, e in ipairs(entries) do
+					if e.kind == kind and e.item then
+						pick = i
+						if not CUT_FROM_END[kind] then break end
+					end
+				end
+				if not pick then break end
+				remove(pick)
+				note(kind)
+			end
+			-- nothing of the kind left: its header and blank line go too
+			local left, keep = false, false
+			for _, e in ipairs(entries) do
+				if e.kind == kind and e.item then left = true end
+				if e.kind == kind and e.keep then keep = true end
+			end
+			if not left and not keep then
+				for i = #entries, 1, -1 do if entries[i].kind == kind then remove(i) end end
+			end
+			if size() + reserve <= cap then break end
+		end
+	end
+	local out = {}
+	for _, e in ipairs(entries) do out[#out + 1] = e.text end
+	if total > 0 then
+		out[#out + 1] = ""
+		out[#out + 1] = tailLine()
+	end
+	return table.concat(out, "\n"), total
+end
+
 local function build(note)
 	local me = type(W.Me) == "function" and call(W.Me) or nil
 	local ctx = { vars = variants(names(), plain(me)), ids = {}, n = 0 }
 	local out = {}
-	local function add(t) out[#out + 1] = t end
+	-- add(text): a line that always stays; add(text, kind): a header or blank line of a kind; add(text, kind, true): a line of that kind that may be cut
+	-- a line with no kind takes the one set in "section" (a line that starts with two spaces is then a line of it); the settings
+	-- header stays whatever is cut under it
+	local section
+	local function add(t, kind, item)
+		kind = kind or section
+		if item == nil then item = kind ~= nil and t:find("^  ") ~= nil end
+		out[#out + 1] = { text = t, kind = kind, item = item, keep = kind == "setting" and not item }
+	end
 	local F = UI.Fold
 	local unfolded = type(F) == "table" and type(F.IsUnfolded) == "function" and call(F.IsUnfolded) == true
 	local shown = type(UI.IsShown) == "function" and call(UI.IsShown) == true
@@ -380,59 +459,61 @@ local function build(note)
 	add("What happened:")
 	local n = tostring(note or ""):gsub("^%s+", ""):gsub("%s+$", "")
 	add(n ~= "" and anonymiseRealms(anonymise(n, ctx), ctx) or "(not filled in)")
-	add("")
-	add("Errors (last 10):")
+	add("", "error")
+	add("Errors (last 10):", "error")
 	local errs = type(W.errorLog) == "table" and W.errorLog or {}
-	if #errs == 0 then add("  none") end
+	if #errs == 0 then add("  none", "error", true) end
 	for i = math.max(1, #errs - 9), #errs do
 		local e = errs[i]
 		add("  " .. ago(e.at) .. "  " .. anonymiseRealms(anonymise(line(shownName(e.where) .. ": " .. tostring(e.text)), ctx), ctx)
-			.. ((e.n or 1) > 1 and (" (x" .. e.n .. ")") or ""))
+			.. ((e.n or 1) > 1 and (" (x" .. e.n .. ")") or ""), "error", true)
 	end
-	add("")
-	add("Events (last 20):")
+	add("", "event")
+	add("Events (last 20):", "event")
 	local evs = type(W.eventLog) == "table" and W.eventLog or {}
-	if #evs == 0 then add("  none") end
+	if #evs == 0 then add("  none", "event", true) end
 	for i = math.max(1, #evs - 19), #evs do
 		local e = evs[i]
-		add("  " .. ago(e.at) .. "  " .. anonymise(line(shownName(e.name)), ctx) .. ((e.n or 1) > 1 and (" (x" .. e.n .. ")") or ""))
+		add("  " .. ago(e.at) .. "  " .. anonymise(line(shownName(e.name)), ctx) .. ((e.n or 1) > 1 and (" (x" .. e.n .. ")") or ""), "event", true)
 	end
 	local blocked = type(W.blockedAt) == "table" and W.blockedAt or {}
 	if #blocked > 0 then
-		add("")
-		add("Blocked actions (last 5, the Wuber code that made the call):")
+		add("", "blocked")
+		add("Blocked actions (last 5, the Wuber code that made the call):", "blocked")
 		for _, b in ipairs(blocked) do
 			add("  " .. ago(b.at) .. "  " .. anonymise(line(tostring(b.func) .. " from " .. tostring(b.where or "unknown")), ctx)
-				.. (b.guess and " (the last Wuber call before it)" or "") .. ((b.n or 1) > 1 and (" (x" .. b.n .. ")") or ""))
+				.. (b.guess and " (the last Wuber call before it)" or "") .. ((b.n or 1) > 1 and (" (x" .. b.n .. ")") or ""), "blocked", true)
 		end
 		local crumbs = type(W.crumbs) == "table" and W.crumbs or {}
-		add("Wuber calls the game may refuse (last 5):")
-		if #crumbs == 0 then add("  none recorded") end
+		add("Wuber calls the game may refuse (last 5):", "blocked")
+		if #crumbs == 0 then add("  none recorded", "blocked", true) end
 		for _, c in ipairs(crumbs) do
 			add("  " .. ago(c.at) .. "  " .. anonymise(line(tostring(c.tag) .. " from " .. tostring(c.where or "unknown")), ctx)
-				.. ((c.n or 1) > 1 and (" (x" .. c.n .. ")") or ""))
+				.. ((c.n or 1) > 1 and (" (x" .. c.n .. ")") or ""), "blocked", true)
 		end
 	end
 	local oops = oopsLines()
 	if oops then
-		add("")
-		add("Wrong invites (last 10):")
+		add("", "oops")
+		add("Wrong invites (last 10):", "oops")
 		for _, s in ipairs(oops) do
-			add("  " .. anonymiseRealms(anonymise(line(s), ctx), ctx))
+			add("  " .. anonymiseRealms(anonymise(line(s), ctx), ctx), "oops", true)
 		end
 	end
 	add("")
+	section = "setting"
 	add("Changed settings:")
 	for _, s in ipairs(settingsLines()) do add(s) end
+	section = nil
 	local others = addonNames()
 	add("")
 	if others then
 		add("Other addons: " .. #others .. " loaded")
-		if #others > 0 then add("  " .. table.concat(others, ", ")) end
+		if #others > 0 then add("  " .. table.concat(others, ", "), "addon", true) end
 	else
 		add("Other addons: unknown")
 	end
-	return table.concat(out, "\n")
+	return (assemble(out, CAP))
 end
 
 function Bug.Report(note)

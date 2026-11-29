@@ -26,9 +26,10 @@ end)
 
 local function setup(openSettings)
 	local w = T.newWorld()
-	local r = T.rider(w, T.TESTCHAR, { money = 100000 })
+	local r = T.rider(w, T.TESTCHAR, { money = 100000, saved = { Wuber = { coach = true, tipsOn = false } } })
 	T.settle(w)
 	local UI = r.W.UI
+	-- (the milestone card now waits for the first-open guide and the login tip card, UI.MayOpen; this test is about the milestone card's click)
 	UI.Toggle(true) w:advance(3)
 	if openSettings then UI.OpenSettings() w:advance(1) end
 	UI.Celebrate("first", { "first" })
