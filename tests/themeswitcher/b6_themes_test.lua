@@ -36,7 +36,7 @@ test("themeswitcher b6: six themes exist, persist across login, and keep Classic
 	T.settle(w)
 	local Th = c.W.Theme
 
-	eq(#Th.THEME_ORDER, 6, "six themes in THEME_ORDER")
+	eq(#Th.THEME_ORDER, 9, "nine themes in THEME_ORDER")
 	ok(Th.THEMES.ember ~= nil and Th.THEMES.contrast ~= nil, "ember and contrast themes exist")
 	T.clean(w)
 
