@@ -375,6 +375,8 @@ W.DEFAULTS = {
 	advanced = nil,         -- Simple or Advanced (W.Advanced): W.InitDB makes it false the first time; never filled from here
 	groupFinder = false,    -- the Group Finder preview (draft, Net.GroupFinder): off by default; on, Wuber may search and delist from clicks
 	simpleNote = nil,       -- true while a player whose saved data is older than Simple mode has not been told yet
+	showNotes = true,       -- "Show my notes on players" (Net.Notes): marks and lines from the player's own private notes; they never leave the PC
+	askRemoved = true,      -- "Ask to keep a note when I am removed after a summon" (Warlocks only; a later step)
 	theme = "classic",      -- window theme: "classic", "daylight", "night", "fel", "ember", "contrast", "parchment", "ocean" or "rose" (Theme.Tokens)
 }
 
