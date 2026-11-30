@@ -1,0 +1,153 @@
+# Public chat lines the seller reader (DR.SellerLine) must read, and lines it must never read.
+# Row: seller<TAB>line<TAB>place<TAB>price<TAB>why   price is copper, or - when the line names none
+#  or: never<TAB>line<TAB>why   the reader answers nil for it
+# Lines starting with # are skipped. Use the neutral names the tests use, never a real player or character name.
+# To add a row: when a real line was read wrongly (or missed on purpose), add it here with the answer it should give.
+seller	WTS summons to Orgrimmar 1g	Orgrimmar	10000	plain seller
+seller	WTS summon to Orgrimmar 50s	Orgrimmar	5000	silver
+seller	WTS summons Ironforge 1g50s	Ironforge	15000	gold and silver, no 'to'
+seller	WTS summons to Darnassus 3g, whisper me	Darnassus	30000	advert phrase
+seller	WTS warlock summons to Thunder Bluff for 1g, w me	Thunder Bluff	10000	two-word place
+seller	WTS summon to Booty Bay 5g	Booty Bay	50000	two-word place
+seller	offering summon to Orgrimmar free	Orgrimmar	0	free is a price of 0
+seller	WTS free summons to Undercity	Undercity	0	free first
+seller	WTS summons at Stormwind 1g	Stormwind	10000	a place after at counts for a seller
+seller	WTS summons in Ironforge 2g	Ironforge	20000	a place after in counts for a seller
+seller	wts sumon to orgrimmar 1g	Orgrimmar	10000	misspelt summon
+seller	WTS summons to org 1g	Orgrimmar	10000	short name
+seller	WTS summons to UC 75s	Undercity	7500	short name
+seller	WTS lock summons tb 1g	Thunder Bluff	10000	short name, no 'to'
+seller	available for summons to Orgrimmar 1g, pm me	Orgrimmar	10000	available
+seller	WTS summons to Stratholme 2g	Stratholme	20000	a dungeon
+seller	WTS Summons to Orgrimmar 1g, whisper me	Orgrimmar	10000	capitals
+seller	WTS summons to Undercity 30 silver	Undercity	3000	silver as a word
+seller	WTS summons to Orgrimmar 1.5g	Orgrimmar	15000	decimal gold
+seller	WTS summons to Ironforge, whisper me	Ironforge	-	no price given
+seller	WTS summon to Orgrimmar pst	Orgrimmar	-	pst
+seller	WTS summons to Orgrimmar 1g, whisper me inv	Orgrimmar	10000	a seller taken for a buyer before (misread list)
+seller	WTS summons to Orgrimmar 1g, w me	Orgrimmar	10000	short form (misread list)
+seller	WTS summons to Stormwind 1g!!	Stormwind	10000	exclamation marks
+seller	WTS SUMMONS TO ORGRIMMAR 1G	Orgrimmar	10000	all capitals
+seller	wts summons to undercity 25s	Undercity	2500	lower case
+seller	WTS summons to Orgrimmar 60s, quick	Orgrimmar	6000	extra word
+seller	WTS summons to Booty Bay 3g, whisper	Booty Bay	30000	whisper
+seller	WTS lock taxi to Orgrimmar 1g	Orgrimmar	10000	lock taxi
+seller	WTS summons to Orgrimmar 2g, whisper me	Orgrimmar	20000	advert phrase
+seller	WTS summon Undercity 1g	Undercity	10000	no 'to'
+seller	WTS summons to Stormwind 3g	Stormwind	30000	gold
+seller	WTS summons to Ironforge 40s	Ironforge	4000	silver
+seller	WTS summons to Darnassus 1g w me	Darnassus	10000	w me
+seller	WTS lock summons to Orgrimmar 1g, msg me	Orgrimmar	10000	msg me
+seller	WTS summons to Orgrimmar 20s pm me	Orgrimmar	2000	pm me
+seller	WTS summons Thunder Bluff 1g	Thunder Bluff	10000	two-word place, no 'to'
+seller	WTS summons to Booty Bay, whisper me for price	Booty Bay	-	no price named
+seller	WTS summons to Undercity 1g50s	Undercity	15000	gold and silver
+seller	WTS summons to Stormwind 99s	Stormwind	9900	silver
+seller	WTS lock summons Ironforge 2g w me	Ironforge	20000	w me
+seller	wts summons to stratholme 1g	Stratholme	10000	lower case dungeon
+seller	offering summons to Ironforge 1g	Ironforge	10000	offering
+seller	available: summons to Orgrimmar 1g	Orgrimmar	10000	colon
+seller	Offering summon to Undercity, 1g, w me	Undercity	10000	comma list
+never	WTB summon to Orgrimmar	buyer
+never	WTB summon to Undercity pls	buyer, polite
+never	LF summon to Orgrimmar	looking for
+never	LF sleeping bag summons	a summon of a thing, not a ride
+never	Any summons to org?	a question
+never	anyone selling a summon to Stormwind?	a buyer's question
+never	can i get a summon to Ironforge	can i
+never	need a summon to Darnassus	need
+never	need summon to Orgrimmar 1g	need, with a price
+never	looking for a summon to Undercity	looking for
+never	wtb sum to sw 1g	wtb
+never	WTB summon to Orgrimmar paying 2g	paying
+never	buying summon to Stormwind 1g	buying
+never	can someone summon me to Orgrimmar	can someone
+never	summon me to org pls	asks for a summon
+never	Port Orgrimmar	the bare place name
+never	WTS Port Orgrimmar 2g, WTB mage portal to SW	a seller that also buys
+never	WTS portal to Orgrimmar 1g	mage portal, not a summon
+never	WTS portals to Stormwind 1g	mage portals
+never	selling ports to Undercity 1g	ports
+never	WTS mage portal Orgrimmar 1g and summons	portal word
+never	[Wuber] Summons to Orgrimmar, whisper me	another driver's tagged advert
+never	[wuber] WTS summons to Undercity 1g	tagged, lower case
+never	WTS summons	no place
+never	WTS summons to 1g	no place, a price
+never	WTS summons to Orgrimmar and Undercity 1g	two places
+never	WTS summons to Orgrimmar, Stormwind, Ironforge 1g	three places
+never	WTS summons to Orgrimmar or Stormwind	two places, or
+never	WTS Orgrimmar 1g	a place and a price but no summon
+never	WTS Orgrimmar boosting 1g	not a summon
+never	Orgrimmar summons	no seller word
+never	summons to Orgrimmar	no seller word, no buyer word
+never	Summon to Orgrimmar 1g	a price alone does not make a seller
+never	LFM BRD need summon at stone	group search
+never	LFM Stratholme need warlock for summons	group search
+never	LFG Stratholme summons at the door	group search
+never	Guild recruiting, summons to Orgrimmar for members	guild advert
+never	guild offering summons to Stormwind	guild word
+never	Warlock looking for group, can summon to Orgrimmar	looking
+never	Selling summons?	a question
+never	WTS summons to Orgrimmar 1g?	a question mark
+never	WTS summons to Orgrimmar 1g or 2g to Stormwind	two prices, two places
+never	|cff9d9d9d|Hitem:12345::::::::60:::::|h[Portal Scroll: Orgrimmar]|h|r wts summon to Orgrimmar	an item link
+never	WTS summon to Orgrimmar |cff71d5ff|Hspell:23161|h[Summon Dreadsteed]|h|r	a spell link
+never	WTS summons to Orgrimmar 1g é	a byte above 127
+never	WTS summons to Orgrimmar 1g üö	non-ASCII letters
+never	WTS summons to Orgrimmar 1g\nWTS summons to Stormwind	a line break
+never	WTS summons to Orgrimmar 1g|nwhisper	a pipe
+never	WTS summons to Orgrimmar 1g /invite me	a slash command in the line
+never	WTS gold cheap g o l d 100g for 5$ visit site dot com	gold seller
+never	WTS gold 1000g = 10$ summons Orgrimmar	gold seller with a summon word
+never	www.goldsite.com cheap gold WTS summons to Orgrimmar	website advert
+never	WTS summons to Orgrimmar 1g xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx	over 160 bytes
+never	WTS summons to Orgrimmar 1g to Undercity	two places with a price
+never	summons	one word
+never	WTS	one word
+never	1g	one word
+never	hi	greeting
+never	thanks for the summon to Orgrimmar!	thanks
+never	thx for the summon, Orgrimmar here	thanks
+never	Just got summoned to Orgrimmar by a Warlock	a story
+never	Warlocks are great, summons to Orgrimmar are fast	chatter
+never	Anyone selling summons to Orgrimmar	a buyer without a mark
+never	Anybody wts summon to Undercity	a buyer
+never	someone sell summon to Stormwind	a buyer
+never	wtb lock summon Stormwind	wtb
+never	lfsummon org	joined lf
+never	wtbsummon to org 1g	joined wtb
+never	pls summon org wts 1g	a please
+never	need warlock summon to orgrimmar wts?	a question
+never	I will pay 5g for a summon to Orgrimmar	paying
+never	paying 3g for summon to uc	paying
+never	want a summon to Ironforge	want
+never	Can you summon me to Darnassus?	can you
+never	could you summon me to Undercity	could you
+never	WTS Orgrimmar summons to Orgrimmar 1g Thunder Bluff	three mentions, two places
+never	wts summons to Orgrimmar and back to Undercity	two places
+never	WTS portal service to Orgrimmar 70s	a portal service
+never	Mage portals to Stormwind 1g WTS	mage portals
+never	WTS teleport to Orgrimmar 1g	teleport is a mage word, no summon word
+never	selling boost to Orgrimmar 1g	no summon word
+never	WTS lock to Orgrimmar 1g	a lock but no summon word
+never	WTS summoning stone clickers Stratholme 1g	summoning stone, not a lock summon (two words near a place)
+never	WTS key to Stratholme 1g	no summon
+never	Selling Orgrimmar mail 1g summons	two nouns, no place word before
+never	    	only spaces
+never	WTS summons to Orgrimmar 1g Orgrimmar Undercity Stormwind Ironforge Darnassus Thunder Bluff	six places
+never	WTS summon to Orgrimmar 1g || 2g	a pipe
+never	selling summons to Undercity 2g	the spam word list (W.SentenceSpam) holds this seller word (selling, cheap, gold): strict on purpose, a missed seller costs nothing
+never	Selling summon to Stormwind, 1g	the spam word list (W.SentenceSpam) holds this seller word (selling, cheap, gold): strict on purpose, a missed seller costs nothing
+never	selling summon to sw 1g	the spam word list (W.SentenceSpam) holds this seller word (selling, cheap, gold): strict on purpose, a missed seller costs nothing
+never	Selling summons to Darn 1g	the spam word list (W.SentenceSpam) holds this seller word (selling, cheap, gold): strict on purpose, a missed seller costs nothing
+never	cheap summons to Stormwind 50s	the spam word list (W.SentenceSpam) holds this seller word (selling, cheap, gold): strict on purpose, a missed seller costs nothing
+never	WTS summons to Orgrimmar 1 gold	the spam word list (W.SentenceSpam) holds this seller word (selling, cheap, gold): strict on purpose, a missed seller costs nothing
+never	Selling summons to Undercity 1g. Whisper me	the spam word list (W.SentenceSpam) holds this seller word (selling, cheap, gold): strict on purpose, a missed seller costs nothing
+never	Selling Warlock summons - Orgrimmar - 1g	the spam word list (W.SentenceSpam) holds this seller word (selling, cheap, gold): strict on purpose, a missed seller costs nothing
+never	selling summons to Thunder Bluff 80s	the spam word list (W.SentenceSpam) holds this seller word (selling, cheap, gold): strict on purpose, a missed seller costs nothing
+never	Warlock selling summons to Stormwind 1g	the spam word list (W.SentenceSpam) holds this seller word (selling, cheap, gold): strict on purpose, a missed seller costs nothing
+never	WTS summons to Ironforge 1g dm me	"dm" is also a dungeon's short name, so the line names two places
+never	WTS summon to Darnassus 1g w me pls	pls is an asking word: strict on purpose, a missed seller costs nothing
+never	WTS [Lionheart Helm] 800g / org summon 4g	a bracketed item name: the line sells an item (found by the gauntlet)
+never	sum to silithus 6g // WTS runecloth 2g	two adverts in one line (found by the gauntlet)
+never	WTS summons to Orgrimmar 1g/2g	a slash in the line
