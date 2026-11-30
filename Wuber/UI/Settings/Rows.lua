@@ -868,7 +868,7 @@ local function buildDriving(drive, dy)
 		end)
 	end
 	dy = toggleRow(drive, dy, "drive.skipLowOffers", "Skip requests that offer less than my price", "",
-		"Wuber does not invite or whisper someone in public chat who offers less than your price, like 70s when you ask 1g. A request with no price still counts.",
+		"Wuber does not invite or whisper someone in public chat or in a whisper who offers less than your price, like 70s when you ask 1g. A request with no price still counts.",
 		function() return dopts().skipLowOffers ~= false end,
 		function(on) setOpt("skipLowOffers", on) end)
 	-- (accept lower price) the lowest price taken from someone who names their own; only with the skip switch off
@@ -878,7 +878,7 @@ local function buildDriving(drive, dy)
 		return (v and v > 0) and W.Money(v) or ""
 	end
 	dy = fieldRow(drive, dy, "drive.lowestPrice", "Lowest price I accept", "Empty: off.",
-		"Someone in public chat who offers less than your price, but at least this, gets the ride for what they offered, and the whisper back names their price. Less than this is skipped. Needs Skip requests that offer less than my price off. Empty: off.",
+		"Someone in public chat or in a whisper who offers less than your price, but at least this, gets the ride for what they offered, and the whisper back names their price. Less than this is skipped. Needs Skip requests that offer less than my price off. Empty: off.",
 		lowGet, function(t)
 			t = S(t) or ""
 			if t:gsub("%s", "") == "" then
