@@ -199,6 +199,11 @@ return function(Hunt)
 					install(ctx)
 					ctx:advance(3) -- the drivers' beacons are heard before the map opens
 					openMap(ctx)
+					if ctx.sit and ctx.sit.ride and ctx.sit.ride ~= "none" then
+						ctx.w:closeTaxiMap(ctx.me)
+						ctx:advance(0.1)
+						f.flightMapOpen = false
+					end
 				end
 				f.continent = contOf(ctx, ctx.me.player)
 			end) end }
@@ -276,6 +281,11 @@ return function(Hunt)
 	-- Combat (the phone's "before" is done by phone.lua's own hook, which opens the phone: see there)
 	---------------------------------------------------------------------------
 	local function fight(ctx)
+		if ctx.facts.flightMapOpen then
+			ctx.w:closeTaxiMap(ctx.me)
+			ctx:advance(0.1)
+			ctx.facts.flightMapOpen = false
+		end
 		if not ctx.me.player.combat then ctx.w:enterCombat(ctx.me) end
 		ctx.facts.inCombat = true
 	end
