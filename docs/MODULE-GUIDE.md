@@ -75,6 +75,7 @@ Driver engine: service state, customer queue, raid summons, trade payment detect
 - `Wuber/Drive/Chat.lua` (`Drive.Chat`): outgoing driver message templates, placeholders, and paced chat queue (`DR.TEMPLATES`, `DR.Template`, `DR.PumpChat`).
 - `Wuber/Drive/Trade.lua` (`Drive.Trade`): trade-window payment detection (`DR.TradeUpdate`, `DR.TradeDone`, `DR.PumpTrade`).
 - `Wuber/Drive/Service.lua` (`Drive.Service`): open/pause state, price, destination, service name, caster/summoners, soul shards, and advert scheduling (`DR.SetOpen`, `DR.SetPrice`, `DR.SetDest`).
+- `Wuber/Drive/LineTest.lua` (`Drive.LineTest`): the dry run behind the Settings box "What would this line do?"; `DR.WouldDo(text, source)` says what Auto mode would do with one chat line and why, and sends and saves nothing.
 - `Wuber/Drive/Ready.lua` (`Drive.Ready`): blocklist (`DR.Blacklist`, `DR.Unblacklist`), readiness checks (`DR.Readiness`), and the 1 s `DR.Tick`.
 - `Wuber/Drive/Raid.lua` (`Drive.Raid`): raid summons engine: raid queue, claims, summoner picks, and sync (`DR.RaidQueue`, `DR.RaidTick`, `DR.RaidPick`, `DR.RaidSync`).
 - `Wuber/Drive/Log.lua` (`Drive.Log`): earnings log, stats, 24 h / 7x24 heatmap data (`DR.BestHours`, `DR.Heatmap`), shift summaries, and summon average (`DR.SummonAvg`).
