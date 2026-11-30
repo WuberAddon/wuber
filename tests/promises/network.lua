@@ -359,14 +359,15 @@ return function(Hunt)
 
 	local NOTE_PAT = "Wuber %d+%.%d+%.%d+ is out"
 
-	-- records every toast the phone raises (the quiet note is a toast); returns the list it fills
+	-- records every toast the phone really shows (the quiet note is a toast); returns the list it fills
 	local function watchToasts(ctx)
 		local list = {}
 		local UI = ctx.W.UI
 		local real = UI.Toast
-		UI.Toast = function(text, kind, fn)
-			if tostring(text):find(NOTE_PAT) then list[#list + 1] = tostring(text) end
-			return real(text, kind, fn)
+		UI.Toast = function(text, kind, fn, direct)
+			local t = real(text, kind, fn, direct)
+			if t and tostring(text):find(NOTE_PAT) then list[#list + 1] = tostring(text) end
+			return t
 		end
 		return list
 	end
