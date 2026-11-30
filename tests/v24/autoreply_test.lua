@@ -97,7 +97,8 @@ test("v24 autoreply: never in combat, in a raid, in an instance, during a ride, 
 	sayInTrade(w, faction, "Ida Frost", "WTB summon to Orgrimmar")
 	eq(#w:whispersTo("Ida Frost", "reply"), 1, "new asker gets a reply after combat")
 
-	-- in an instance
+	-- in an instance (this part tests the whisper's own rule: the driver pause for an instance, on by default, is off here)
+	DR.SetOpt("autoPause", false)
 	a.player.instance = true
 	sayInTrade(w, faction, "Jon Vale", "WTB summon to Orgrimmar")
 	eq(#w:whispersTo("Jon Vale", "reply"), 0, "no reply in an instance")
@@ -105,6 +106,7 @@ test("v24 autoreply: never in combat, in a raid, in an instance, during a ride, 
 	a.player.instance = false
 	sayInTrade(w, faction, "Kay Pine", "WTB summon to Orgrimmar", true) -- r51 SEC-M2: 8 s after the last whisper-back
 	eq(#w:whispersTo("Kay Pine", "reply"), 1, "new asker gets a reply outside an instance")
+	DR.SetOpt("autoPause", true)
 
 	-- during a ride in progress
 	w:addBot("Leo Marsh", { spot = "Ratchet", acceptsInvites = false, faction = faction })

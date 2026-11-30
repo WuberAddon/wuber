@@ -316,7 +316,7 @@ end
 -- (the 20 rewrites, W-13) the row shows the short line; the whole of what is sent is its tooltip
 local SENDING = { title = "What Wuber sends",
 	text = "Hidden messages: at most 12 at once, then 2 a second. One whisper back to a public request, once an hour for each person, never in combat. Every other line waits for your click, unless you switched it on in Messages.",
-	tip = "Hidden messages go only to Wuber's own hidden channels, to your group and to your driver, your riders, your crew and your alert character: at most 12 at once, then at most 2 a second. The only chat lines Wuber sends by itself are one whisper back to a public request (at most once an hour for each person; never in combat, in a raid, in an instance or during a ride) and the lines you switch on in Messages; every other line waits for your own click or key press." }
+	tip = "Hidden messages go only to Wuber's own hidden channels, to your group and to your driver, your riders, your crew and your alert character, and to other Wuber players Wuber knows of or who write \"wuber\" in public chat (a hidden question whether they are driving, from login and before you use any feature, which shows them that you run Wuber and are online), and while you drive other Wuber players see your name, that you are online and driving, your price, place and map position, whether you are open, paused or busy, your faction and your Wuber version: at most 12 at once, then at most 2 a second. The only chat lines Wuber sends by itself are one whisper back to a public request (at most once an hour for each person; never in combat, in a raid, in an instance or during a ride) and the lines you switch on in Messages; every other line waits for your own click or key press." }
 local function sendingRow(parent, y)
 	local r
 	r, y = row(parent, y, SENDING.title, SENDING.text, SENDING.tip)
@@ -908,6 +908,10 @@ local function buildDriving(drive, dy)
 			if key == "drive.skipLowOffers" or key == "drive.lowestPrice" then syncLowRow() end
 		end)
 	end
+	dy = toggleRow(drive, dy, "drive.autoPause", "Pause driving when I am away, in an instance or on a flight", "",
+		"While you are away (AFK), inside a dungeon, raid, battleground or arena, or on a flight path, Wuber does not invite or whisper riders for you. It carries on by itself when you are back. Whether you are online as a driver is not changed.",
+		function() return dopts().autoPause ~= false end,
+		function(on) setOpt("autoPause", on) end)
 	local cr
 	local watchTip = "The public channels Wuber reads for riders. Usually: services, trade, lookingforgroup, world, general."
 	local adTip = "Where your adverts go, in turn: the one posted to longest ago first. Usually services, trade, lookingforgroup."

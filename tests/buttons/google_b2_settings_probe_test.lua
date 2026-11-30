@@ -67,6 +67,8 @@ local PROBES = {
 			local v = tonumber(W.Char().lowestPrice)
 			return (v and v > 0) and W.Money(v) or ""
 		end },
+	{ key = "drive.autoPause", sec = "driving", adv = true, kind = "toggle",
+		get = function(W) return W.Drive.opts().autoPause ~= false end },
 	{ key = "drive.watchChannels", sec = "driving", adv = true, kind = "field", alt = "trade world",
 		get = function(W)
 			local v = W.Drive.opts().watchChannels
