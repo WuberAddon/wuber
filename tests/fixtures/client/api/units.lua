@@ -402,4 +402,14 @@ return {
 		build = nil,
 		game = "lab.unit.on_taxi",
 	},
+	{
+		name = "UnitIsAFK",
+		calls = 2,
+		first = "Wuber/Drive/Service.lua:98",
+		fake = "function: returns boolean whether the unit is flagged away from keyboard (a test sets c.player.afk)",
+		evidence = "docs",
+		source = "tests/surface/apisurface.lua S.globals.UnitIsAFK flag aut=true (SecretArguments=AllowedWhenUntainted); the result is read through W.Plain",
+		build = nil,
+		game = "lab.unit.is_afk",
+	},
 }

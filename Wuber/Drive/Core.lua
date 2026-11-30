@@ -72,6 +72,9 @@ DR.OPT_DEFAULTS = {
 	answerPortals = true,
 	-- (skip below price) a public request that names a price below yours is not invited and not whispered; on for everyone
 	skipLowOffers = true,
+	-- (driver auto pause) no invites or whispers while the driver is away, in an instance or on a flight; on for everyone.
+	-- A runtime pause only: it never changes the saved driving on/off.
+	autoPause = true,
 	watchChannels = "services, trade, lookingforgroup, world, general",
 	keywords = DR.KEYWORDS,
 	whisperMode = "auto", autoTrade = true, acceptUnder = false, remindPay = true, kickAfter = true,

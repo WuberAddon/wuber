@@ -471,6 +471,14 @@ local CHECKS = {
 			return "UnitOnTaxi(player)=" .. s, { value = s }
 		end,
 	},
+	{
+		id = "lab.unit.is_afk",
+		title = "UnitIsAFK",
+		run = function()
+			local s = firstShape(gfn("UnitIsAFK"), "player")
+			return "UnitIsAFK(player)=" .. s, { value = s }
+		end,
+	},
 
 	-- frames.lua (15)
 	{

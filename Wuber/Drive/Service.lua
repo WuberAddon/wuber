@@ -2,15 +2,16 @@
 -- Purpose: Open/pause, price, place, service, caster, summoners, who casts, soul shards, advert
 --   targets.
 -- API: W.Drive, DR.refusals, DR.adPosted, DR.IsOpen, DR.Selling, DR.Mode, DR.RaidOn, DR.IsPaused,
+--   DR.AutoPauseReason, DR.AutoPauseLine, DR.AutoPauseCheck (driver auto pause),
 --   DR.SetOpen, DR.SetPaused, DR.SetPrice, DR.SetDest, DR.SetService, DR.SetCaster, DR.NameOf,
 --   DR.Summoners, DR.SetSummoners, DR.AddSummoner, DR.RemoveSummoner, DR.SetOpt, DR.CastOrder,
 --   DR.MainCaster, DR.CanCast, DR.MayCast, DR.NextCaster, DR.Payee, DR.PayeeHasApp, DR.WhoIs,
 --   DR.TeamShards, DR.ShardsChanged, DR.AdTargets, DR.NextAd, DR.MarkAdvert, DR.AdvertDue,
 --   DR.AdvertText, DR.CheckAdvert
--- Internals: myKey, o
+-- Internals: myKey, o, AUTO_LINES, autoSeen
 -- Uses: (none)
 -- Later: (none)
--- Events: listens On BAG_UPDATE_DELAYED, Listen ADVERT; fires DRIVE_CREW, SETTINGS
+-- Events: listens On BAG_UPDATE_DELAYED, On PLAYER_FLAGS_CHANGED, On PLAYER_ENTERING_WORLD, Listen ADVERT; fires DRIVE_CREW, SETTINGS
 -- Standalone: no
 -- Test: tests/drive/service_test.lua
 -- From: Drive_Service.lua 1-602 (Wuber 2.2.1)
@@ -75,6 +76,53 @@ function DR.RaidOn()
 end
 
 function DR.IsPaused() return DR.char().paused == true end
+
+---------------------------------------------------------------------------
+-- (driver auto pause) A runtime pause, never saved: while the driver is AFK, inside an instance (dungeon, raid,
+-- battleground, arena) or on a flight path, nothing is invited or whispered by itself. It is read live from the
+-- game each time, so it ends by itself when the driver is back and leaves the saved driving setting alone.
+---------------------------------------------------------------------------
+
+local AUTO_LINES = { away = "Paused: away", instance = "Paused: in an instance", flight = "Paused: on a flight" }
+local autoSeen = nil
+
+-- "flight", "instance", "away" or nil (not paused, or "Pause driving when I am away, in an instance or on a flight" is off)
+function DR.AutoPauseReason()
+	if not DR.on or DR.opts().autoPause == false then return nil end
+	if type(UnitOnTaxi) == "function" then
+		local ok, v = pcall(UnitOnTaxi, "player")
+		if ok and W.Plain(v) == true then return "flight" end
+	end
+	if W.InInstance and W.InInstance() then return "instance" end
+	if type(UnitIsAFK) == "function" then
+		local ok, v = pcall(UnitIsAFK, "player")
+		if ok and W.Plain(v) == true then return "away" end
+	end
+	return nil
+end
+
+-- The one plain line for the Drive screen while paused this way; nil when not paused or not open
+function DR.AutoPauseLine()
+	local why = DR.AutoPauseReason()
+	if not why or not DR.IsOpen() then return nil end
+	return AUTO_LINES[why]
+end
+
+-- The reason changed (an event or the queue timer): screens redraw, and on the way back waiting riders go on
+function DR.AutoPauseCheck()
+	local why = DR.AutoPauseReason()
+	if why == autoSeen then return end
+	autoSeen = why
+	W.Fire("SETTINGS", "paused")
+	DR.Changed()
+	if not why and DR.PumpInvites then DR.PumpInvites() end
+end
+
+-- (no listener for PLAYER_CONTROL_LOST or _GAINED: a flight is seen on the queue timer, one second at most; Core.FlightTimes
+-- keeps those two events unregistered for a player who never flies)
+for _, ev in ipairs({ "PLAYER_FLAGS_CHANGED", "PLAYER_ENTERING_WORLD" }) do
+	W.On(ev, function() if DR.on then DR.AutoPauseCheck() end end)
+end
 
 -- Open (GO ONLINE) or close; in raid mode Start / Stop raid summons. Returns ok, why ("rr",
 -- "provider", "class", "summoner": a non-Warlock runner with nobody to cast, "lead": raid

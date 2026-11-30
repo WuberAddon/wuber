@@ -457,6 +457,10 @@ function DR.CanReply(sender, isPortal, justRequested)
 	if W.InInstance and W.InInstance() then
 		return false, "in an instance"
 	end
+	-- (driver auto pause) away or on a flight (an instance is named above)
+	if DR.AutoPauseReason and DR.AutoPauseReason() then
+		return false, "paused (away or on a flight)"
+	end
 	if not justRequested and DR.Busy and DR.Busy() then
 		return false, "a ride is in progress"
 	end

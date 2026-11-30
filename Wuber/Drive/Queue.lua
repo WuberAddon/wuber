@@ -641,6 +641,9 @@ local function publicLine(text, sender, inMarket)
 	-- a closed driver's chat costs nothing here. Net still reads "[Wuber]" adverts for discovery.)
 	local opts = o()
 	if not (open() and opts.watchPublic) then return end
+	-- (driver auto pause) away, in an instance or on a flight: no invite, no whisper, nothing passed to the leader,
+	-- and no lead kept (the same as a skipped low price)
+	if DR.AutoPauseReason and DR.AutoPauseReason() then return end
 	if DR.HasGameLink and DR.HasGameLink(text) then return end -- (LRN-06) a linked item or spell is no request
 	local verdict, why, want = "ignore", nil, nil
 	if DR.Careful then verdict, why, want = DR.Careful(text, "public", sender) end
@@ -830,6 +833,7 @@ end
 -- (r30) Room for an invite now, the timer's and a click's alike: false, or true and converts (to a raid).
 local function inviteRoom(opts, now, sweep)
 	if (DR.IsPaused and DR.IsPaused()) or (opts.oneAtATime and DR.Busy()) then return false end
+	if DR.AutoPauseReason and DR.AutoPauseReason() then return false end -- (driver auto pause)
 	if (DR.inviteHold and now < DR.inviteHold) or now - (DR.lastInviteAt or -100) < 1.5 then return false end
 	-- a hearth or teleport on its way: nobody is invited to the place we leave
 	if DR.Travelling() then return false end
@@ -1855,6 +1859,7 @@ end
 
 function DR.QueueTick(now)
 	local opts = o()
+	if DR.AutoPauseCheck then DR.AutoPauseCheck() end -- (driver auto pause) a flight has no event of its own at landing
 	DR.PlaceSweep()
 	for key, c in pairs(DR.customers) do
 		local unit = DR.units[key]
