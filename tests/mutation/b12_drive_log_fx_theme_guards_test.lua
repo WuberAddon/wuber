@@ -112,7 +112,7 @@ end)
 test("mutation b12 log: BestHours needs 30+ open minutes and TryHours needs closed asks under 30", function()
 	local w, d, W, DR = setupDriver()
 	local l = DR.Log()
-	local hk = os.date("%Y%m%d%H", os.time())
+	local hk = os.date("%Y%m%d%H", d.env.time()) -- the fake game's frozen clock, never the real one
 	l.open[hk] = 10
 	DR.LogRide(5000, "RiderA", "t", 5000)
 	local best = DR.BestHours("today", 3)
@@ -126,7 +126,7 @@ end)
 test("mutation b12 log: RideCount merges payments within 30 minutes and separates older ones", function()
 	local w, d, W, DR = setupDriver()
 	local l = DR.Log()
-	local t0 = os.time() - 5000
+	local t0 = d.env.time() - 5000 -- the fake game's frozen clock, never the real one
 	l.rides[#l.rides + 1] = string.format("%d,2000,MergeRider,Orgrimmar,t,5000", t0)
 	l.rides[#l.rides + 1] = string.format("%d,3000,MergeRider,Orgrimmar,t,5000", t0 + 100)
 	W.Fire("DRIVE_LOG")

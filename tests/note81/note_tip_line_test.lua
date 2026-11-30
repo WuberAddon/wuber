@@ -9,7 +9,7 @@ local function sheet(adv)
 	local W = a.W
 	local DR, D = W.Drive, W.Driver
 	W.SetAdvanced(adv)
-	local now = (type(GetServerTime) == "function" and GetServerTime()) or os.time()
+	local now = a.env.GetServerTime() -- the fake game's frozen clock, never the real one
 	local rides = W.db.drive.log.rides
 	-- two paid rides on different days, both tipped: the longest tip line
 	rides[#rides + 1] = (now - 3 * 86400) .. ",60000,Zed Return,Orgrimmar,t,50000"
