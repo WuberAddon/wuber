@@ -590,6 +590,9 @@ local function onRequest(ride)
 	-- 2.3.0: the rider's version (R field 6) for the live tracker (G)
 	local ver = str(ride.riderVer) or str(ride.version)
 	c.wuberVer = ver and W.Clean(ver, 12) or nil
+	-- (accept lower price) an asker whose own price was accepted in public chat (same place, deal still live) pays that
+	local deal = call("AgreedPrice", c)
+	if deal and deal < kept then kept = deal NET.rides[ckey].price, c.wuberPrice = kept, kept end
 	if kept then c.price = kept end
 	local before = ahead(c)
 	local charged = tonumber(c.price) or kept or current

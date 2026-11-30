@@ -1220,7 +1220,9 @@ local SNAP = { "key", "name", "state", "source", "order", "paid", "price", "trie
 	"auto", "autoMsg", "oops", "gone",
 	-- (r54 FAB-11) the place the rider booked: without it a restored rider took whatever place the window read first
 	-- after the login (the continent, "Kalimdor") and was dropped as "moved" once the real place came back
-	"forPlace" }
+	"forPlace",
+	-- (accept lower price) the price agreed in public chat and its place; old saved data has neither (the normal price)
+	"agreed", "agreedFor" }
 
 local function snapshot()
 	if not DR.on then return end

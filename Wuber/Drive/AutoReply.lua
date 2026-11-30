@@ -1,6 +1,6 @@
 -- Module: Drive.AutoReply
 -- Purpose: Auto-reply whisper for clear public summon requests (Wuber 2.4).
--- API: W.Drive, DR.REPLY_EVERY, DR.REPLY_MAX, DR.PORTAL_REPLY_HOURLY, DR.ReplyText,
+-- API: W.Drive, DR.REPLY_EVERY, DR.REPLY_MAX, DR.PORTAL_REPLY_HOURLY, DR.ReplyText, DR.DealText,
 --   DR.ReplyPlace, DR.PortalAsk, DR.CanReply, DR.ReplyTurn, DR.TryReply, DR.LastReply, DR.ReplyHeard
 -- Internals: (none)
 -- Uses: Drive.Places, Drive.Careful (nothing bound at load: DR.AskedPlaces, DR.PlaceEntry, DR.Norm, DR.DestIn,
@@ -171,6 +171,15 @@ function DR.ReplyText(place)
 	place = W.Str(place)
 	if not place or place == "" then return nil end
 	return 'Want a summon to ' .. place .. '? Whisper me "summon ' .. place .. '".'
+end
+
+-- (accept lower price) The same one whisper for an asker whose own price the driver accepts: it names THEIR price
+-- (never the driver's own) and how to go on, in the same words as the normal one.
+function DR.DealText(place, copper)
+	place = W.Str(place)
+	copper = tonumber(copper)
+	if not place or place == "" or not copper or copper <= 0 then return nil end
+	return 'Deal: a summon to ' .. place .. ' for ' .. W.Money(copper) .. '. Whisper me "summon ' .. place .. '".'
 end
 
 local PORTAL_WORDS = { portal = true, portals = true, poral = true, porals = true, protal = true, portl = true, tele = true, teleport = true }
@@ -594,7 +603,8 @@ function DR.ReplyTurn(askerKey, place, isRelay)
 	return true
 end
 
-function DR.TryReply(sender, text, verdict, invited, justRequested, relayPlace)
+-- dealPrice (accept lower price): the asker's own price the driver accepts; the whisper names it (DR.DealText).
+function DR.TryReply(sender, text, verdict, invited, justRequested, relayPlace, dealPrice)
 	local isPortal = (verdict == "portal")
 	if verdict ~= "invite" and not isPortal then
 		return false, "not a clear request"
@@ -638,7 +648,7 @@ function DR.TryReply(sender, text, verdict, invited, justRequested, relayPlace)
 	if not turn then
 		return false, turnWhy
 	end
-	local line = DR.ReplyText(place)
+	local line = (dealPrice and DR.DealText(place, dealPrice)) or DR.ReplyText(place)
 	if not line or #line > 255 then
 		return false, "reply too long"
 	end

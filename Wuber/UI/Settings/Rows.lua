@@ -871,6 +871,43 @@ local function buildDriving(drive, dy)
 		"Wuber does not invite or whisper someone in public chat who offers less than your price, like 70s when you ask 1g. A request with no price still counts.",
 		function() return dopts().skipLowOffers ~= false end,
 		function(on) setOpt("skipLowOffers", on) end)
+	-- (accept lower price) the lowest price taken from someone who names their own; only with the skip switch off
+	local function lowGet()
+		local ch = W.Char and W.Char()
+		local v = type(ch) == "table" and tonumber(ch.lowestPrice) or nil
+		return (v and v > 0) and W.Money(v) or ""
+	end
+	dy = fieldRow(drive, dy, "drive.lowestPrice", "Lowest price I accept", "Empty: off.",
+		"Someone in public chat who offers less than your price, but at least this, gets the ride for what they offered, and the whisper back names their price. Less than this is skipped. Needs Skip requests that offer less than my price off. Empty: off.",
+		lowGet, function(t)
+			t = S(t) or ""
+			if t:gsub("%s", "") == "" then
+				call(DR().SetLowestPrice, nil)
+			else
+				local copper = W.ParseMoney(t)
+				if copper then call(DR().SetLowestPrice, copper) end
+			end
+			W.Fire("SETTINGS", "drive.lowestPrice")
+		end, { max = 16, placeholder = "70s" })
+	local function syncLowRow()
+		local f = st.controls and st.controls["drive.lowestPrice"]
+		if not f then return end
+		local usable = dopts().skipLowOffers == false
+		f.disabled = not usable
+		if f.edit then
+			Try(f.edit, "EnableMouse", usable)
+			if not usable then Try(f.edit, "ClearFocus") end
+		end
+		local r = f:GetParent()
+		if r then Try(r, "SetAlpha", usable and 1 or 0.4) end
+	end
+	syncLowRow()
+	if not st.lowSyncHooked then
+		st.lowSyncHooked = true
+		W.Listen("SETTINGS", function(key)
+			if key == "drive.skipLowOffers" or key == "drive.lowestPrice" then syncLowRow() end
+		end)
+	end
 	local cr
 	local watchTip = "The public channels Wuber reads for riders. Usually: services, trade, lookingforgroup, world, general."
 	local adTip = "Where your adverts go, in turn: the one posted to longest ago first. Usually services, trade, lookingforgroup."
