@@ -1,7 +1,7 @@
 -- Skip requests that offer less than my price: a public line that names a price under the driver's own is not invited,
 -- not whispered and not passed on by a helper; no price, or a price at or above, behaves as before.
 -- (A portal line that names any price is no request today, see portal 9, so the portal path is only reached by
--- the words free and tip, or by no price at all.)
+-- the word free, or by no price at all. A tip is extra money and is never a price.)
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 
@@ -53,11 +53,14 @@ test("skip price 1: the stated price is read in the common forms", function()
 	local cases = {
 		{ "lf port uc 70s", 7000 }, { "lf port uc 70 s", 7000 }, { "lf port uc 70 silver", 7000 }, { "lf port uc 1g", GOLD },
 		{ "lf port uc 1 gold", GOLD }, { "lf port uc 1g50s", 15000 }, { "lf port uc 1g 50s", 15000 }, { "lf port uc 5g", 50000 },
-		{ "lf port uc 1.5g", 15000 }, { "lf port uc 50c", 50 }, { "lf port uc free", 0 }, { "lf port uc tip", 0 },
+		{ "lf port uc 1.5g", 15000 }, { "lf port uc 50c", 50 }, { "lf port uc free", 0 }, { "lf port uc tip 2g", 20000 },
 		{ "lf port uc 70s.", 7000 },
 	}
 	for _, c in ipairs(cases) do eq(DR.OfferedPrice(c[1]), c[2], c[1]) end
 	eq(DR.OfferedPrice("lf port uc"), nil, "no price")
+	eq(DR.OfferedPrice("lf port uc tip"), nil, "tip alone: no price")
+	eq(DR.OfferedPrice("lf port uc will tip"), nil, "will tip: no price")
+	eq(DR.OfferedPrice("lf port uc 70s + tip"), 7000, "70s + tip: 70s")
 	eq(DR.OfferedPrice("lf port uc 70"), nil, "a bare number is no price")
 	eq(DR.OfferedPrice("lf port uc 70sec"), nil, "a word is no unit")
 	eq(DR.OfferedPrice("lf port uc in 30s"), nil, "a time is no price")
@@ -96,11 +99,15 @@ test("skip price 4: at or above the price, or no price, is answered as today (su
 	end
 end)
 
-test("skip price 5: portal path: no price is answered, free and tip are skipped, a priced portal line stays no request", function()
+test("skip price 5: portal path: no price is answered, free is skipped, a tip alone is answered, a priced portal line stays no request", function()
 	eq((outcome("lf port uc", GOLD)), 2, "lf port uc: invited and whispered")
 	eq((outcome("lf port uc 70", GOLD)), 2, "a bare number: invited and whispered")
 	eq((outcome("lf port uc free", GOLD)), 0, "free: skipped")
-	eq((outcome("lf port uc tip", GOLD)), 0, "tip: skipped")
+	eq((outcome("lf port uc tip", GOLD)), 2, "tip alone: invited and whispered")
+	eq((outcome("lf port uc will tip", GOLD)), 2, "will tip: invited and whispered")
+	eq((outcome("lf port uc 70s + tip", GOLD)), 0, "70s + tip: skipped for 70s")
+	eq((outcome("wtb summon to uc 70s + tip", GOLD)), 0, "summon 70s + tip: skipped for 70s")
+	eq((outcome("wtb summon to uc will tip", GOLD)), 1, "summon will tip: invited")
 	eq((outcome("lf port uc 70s", GOLD)), 0, "70s: no answer (a price in a portal line is no request, as before)")
 	eq((outcome("lf port uc 1g", GOLD)), 0, "1g: no answer, as before")
 	eq((outcome("lf port uc free", GOLD, false)), 2, "switch off: free is answered")

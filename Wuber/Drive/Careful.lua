@@ -471,7 +471,7 @@ local function wordsBefore(s, i)
 	return a, b
 end
 
--- The price a public line offers, in copper: "70s", "70 silver", "1g", "1.5g", "1g50s", "50c", "free", "tip".
+-- The price a public line offers, in copper: "70s", "70 silver", "1g", "1.5g", "1g50s", "50c", "free". A tip is extra money, so the word tip alone is no price.
 -- nil when it names none (a bare number is no price), or names several and none stands next to a word like
 -- pay / for / paying / offering.
 function DR.OfferedPrice(text)
@@ -518,7 +518,7 @@ function DR.OfferedPrice(text)
 	end
 	if #found == 0 then
 		for w in s:gmatch("%a+") do
-			if w == "free" or w == "tip" or w == "tips" or w == "tipping" then return 0 end
+			if w == "free" then return 0 end
 		end
 		return nil
 	end
