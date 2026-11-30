@@ -983,6 +983,20 @@ local allSlices = setmetatable({}, { __mode = "k" })
 local allPills = setmetatable({}, { __mode = "k" })
 local allRepaint = setmetatable({}, { __mode = "k" })
 local allBackdrops = setmetatable({}, { __mode = "k" })
+-- Both tables are keyed by frame, and pairs() walks them in memory-address order. A backdrop makes its fill texture the
+-- first time it is painted, so a theme switch must walk them in the order they were registered (the same widgets in the
+-- same order on every run), not in address order.
+local regSeq, regCount = setmetatable({}, { __mode = "k" }), 0
+local function stamp(key)
+	regCount = regCount + 1
+	regSeq[key] = regCount
+end
+local function inOrder(tbl)
+	local list = {}
+	for key, val in pairs(tbl) do list[#list + 1] = { key, val, regSeq[key] or 0 } end
+	table.sort(list, function(a, b) return a[3] < b[3] end)
+	return list
+end
 
 local origText = T.Text
 function T.Text(parent, size, colour, justify, weight, layer)
@@ -1090,7 +1104,10 @@ local function paintBackdrop(bd)
 end
 
 function T.OnTheme(obj, fn)
-	if obj ~= nil and type(fn) == "function" then allRepaint[obj] = fn end
+	if obj ~= nil and type(fn) == "function" then
+		stamp(obj)
+		allRepaint[obj] = fn
+	end
 end
 
 function T.RegisterBackdrop(frame, opts)
@@ -1101,6 +1118,7 @@ function T.RegisterBackdrop(frame, opts)
 		top = opts.top or 0, bottom = opts.bottom or 0,
 		layer = opts.layer or "BACKGROUND", sub = opts.sub or -4,
 	}
+	stamp(frame)
 	allBackdrops[frame] = bd
 	if T.activeTheme ~= T.DEFAULT_THEME then paintBackdrop(bd) end
 	return bd
@@ -1152,8 +1170,8 @@ function T.ApplyTheme(id, force)
 			if type(fn) == "function" then pcall(fn, fs, T.RGB(fs.wuberColor, fs.wuberAlpha)) end
 		end
 	end
-	for _, bd in pairs(allBackdrops) do paintBackdrop(bd) end
-	for obj, fn in pairs(allRepaint) do pcall(fn, obj) end
+	for _, e in ipairs(inOrder(allBackdrops)) do paintBackdrop(e[2]) end
+	for _, e in ipairs(inOrder(allRepaint)) do pcall(e[2], e[1]) end
 	return id
 end
 

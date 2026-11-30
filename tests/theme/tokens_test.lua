@@ -64,3 +64,33 @@ test("Theme.Tokens: secondary text is brighter and a disabled button's label is 
 	ok(c < contrast(Th.C.white, card) * 0.6, "still clearly quieter than an active label")
 	T.clean(w)
 end)
+
+-- Switching theme paints the registered backdrops (and runs the OnTheme repaints) in the order they were
+-- registered, not in the order of the frames' memory addresses: a backdrop makes its fill texture the first time
+-- it is painted, so address order gave two runs of the same test different widget lists (and a different digest).
+test("Theme.Tokens: a theme switch paints backdrops and repaints in registration order, not address order", function()
+	local W, w = T.contract("Theme.Tokens", "tests/theme/tokens_test.lua", { ["W.Theme"] = "table" })
+	local Th = W.Theme
+	local env = w.clients[1].env
+	Th.ApplyTheme(Th.DEFAULT_THEME, true)
+	local made, order, calls = {}, {}, {}
+	local N = 60
+	for i = 1, N do
+		local f = env.CreateFrame("Frame", nil, env.UIParent)
+		local mk = f.CreateTexture
+		f.CreateTexture = function(self, ...) made[#made + 1] = i return mk(self, ...) end
+		Th.RegisterBackdrop(f)
+		local o = {}
+		Th.OnTheme(o, function() calls[#calls + 1] = i end)
+		order[i] = i
+	end
+	Th.ApplyTheme("ember", true)
+	eq(#made, N, "every backdrop made its fill once")
+	eq(#calls, N, "every repaint ran once")
+	for i = 1, N do
+		eq(made[i], i, "fill " .. i .. " was made in registration order")
+		eq(calls[i], i, "repaint " .. i .. " ran in registration order")
+	end
+	Th.ApplyTheme(Th.DEFAULT_THEME, true)
+	T.clean(w)
+end)
