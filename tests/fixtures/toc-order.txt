@@ -15,6 +15,7 @@ Net\Update.lua
 Net\Community.lua
 Net\Transport.lua
 Net\Beacons.lua
+Net\DriverList.lua
 Net\Requests.lua
 Net\Rides.lua
 Net\Favourites.lua
@@ -41,6 +42,7 @@ UI\Rider\HomeMap.lua
 UI\Rider\SeaRoute.lua
 UI\Rider\WorldMap.lua
 UI\Rider\Cards.lua
+UI\Rider\ListBar.lua
 UI\Rider\Home.lua
 UI\Rider\Booking.lua
 UI\Rider\Confirm.lua
