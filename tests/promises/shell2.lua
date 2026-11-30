@@ -30,22 +30,82 @@ return function(Hunt)
 
 	local function inCombat(ctx) return ctx.me.player.combat == true end
 
-	-- cards a player closes before going on: the Report a bug sheet (its x) and the What's new card (Got it)
+	-- cards a player closes before going on: the Report a bug sheet, What's new, Wrapped, Bird, login tip, coach, splash, world map
 	local function closeCardsInTheWay(ctx)
 		local U = ctx.W.UI
-		if U.Bug and type(U.Bug.Shown) == "function" and U.Bug.Shown() == true and type(U.Bug.Close) == "function" then
-			U.Bug.Close()
-			ctx:advance(0.8)
-			ctx:note("close the Report a bug sheet")
-		end
-		local nc = rawget(ctx.me.env, "WuberNewsCard")
-		if type(nc) == "table" and type(nc.IsShown) == "function" and nc:IsShown() == true then
-			local b = ctx.me:button("Got it")
-			if b and ctx:visible(b) then
-				ctx.me:clickOn(b)
+		local K = ctx:mod("UI.Kit")
+		local env = ctx.me.env
+		for _ = 1, 5 do
+			local changed = false
+			if U.EndSplash and K and K.ui and K.ui.splashing then
+				U.EndSplash()
+				ctx:advance(0.5)
+				changed = true
+			end
+			if U.Bug and type(U.Bug.Shown) == "function" and U.Bug.Shown() == true and type(U.Bug.Close) == "function" then
+				U.Bug.Close()
+				ctx:advance(0.8)
+				ctx:note("close the Report a bug sheet")
+				changed = true
+			end
+			local wr = ctx:mod("UI.Rider.Wrapped")
+			if wr and type(wr.Shown) == "function" and wr.Shown() == true and type(wr.Close) == "function" then
+				wr.Close()
+				ctx:advance(0.5)
+				ctx:note("close the Wrapped card")
+				changed = true
+			end
+			local bd = ctx:mod("UI.Bird")
+			if bd and type(bd.Card) == "function" then
+				local bc = bd.Card()
+				if bc and type(bc.IsShown) == "function" and bc:IsShown() == true and type(bd.Hide) == "function" then
+					bd.Hide()
+					ctx:advance(0.5)
+					ctx:note("close the Skip the bird card")
+					changed = true
+				end
+			end
+			local nc = rawget(env, "WuberNewsCard")
+			if type(nc) == "table" and type(nc.IsShown) == "function" and nc:IsShown() == true then
+				local b = ctx.me:button("Got it")
+				if b and ctx:visible(b) then
+					ctx.me:clickOn(b)
+				else
+					nc:Hide()
+				end
 				ctx:advance(0.8)
 				ctx:note("click Got it on the What's new card")
+				changed = true
 			end
+			local tc = rawget(env, "WuberTipCard")
+			if type(tc) == "table" and type(tc.IsShown) == "function" and tc:IsShown() == true then
+				if U.Tips and type(U.Tips.Hide) == "function" then U.Tips.Hide() else tc:Hide() end
+				ctx:advance(0.5)
+				ctx:note("close the login tip card")
+				changed = true
+			end
+			if K and K.ui and K.ui.coaching then
+				local b = ctx.me:button("Skip tips") or ctx.me:button("Got it")
+				if b and ctx:visible(b) then ctx.me:clickOn(b) else K.ui.coaching = false end
+				ctx:advance(0.5)
+				changed = true
+			end
+			local wm = rawget(env, "WorldMapFrame")
+			if type(wm) == "table" and type(wm.IsShown) == "function" and wm:IsShown() == true then
+				wm:Hide()
+				ctx:advance(0.5)
+				ctx:note("close the world map")
+				changed = true
+			end
+			if type(U.MayOpen) == "function" then
+				for _ = 1, 6 do
+					local okGate, why = U.MayOpen("toast")
+					if okGate or why ~= "login" then break end
+					ctx:advance(0.5)
+				end
+			end
+			if not changed and (type(U.MayOpen) ~= "function" or U.MayOpen("toast")) then break end
+			ctx:advance(0.5)
 		end
 	end
 
@@ -575,8 +635,9 @@ return function(Hunt)
 	local function waitNote(ctx, secs) return waitFor(ctx, function() return noteUp(ctx) ~= nil end, secs, 0.5) end
 
 	local function settled(ctx, secs)
-		-- the build may have left a toast up: let it go before the check starts
+		-- the build may have left a toast or gate card up: let it go before the check starts
 		ctx:advance(secs or 12)
+		closeCardsInTheWay(ctx)
 	end
 
 	Hunt.promise{
@@ -750,6 +811,7 @@ return function(Hunt)
 			if inCombat(ctx) then ctx:na("in combat") end
 			local UI = ctx.W.UI
 			ctx:advance(10)
+			closeCardsInTheWay(ctx)
 			for _, kind in ipairs({ "info", "found", "fav", "watch", "warn", "error", "portal", "advert", "nonpayer", "away", "offer", "raincheck", "update" }) do
 				local text = "Zed note of kind " .. kind
 				UI.Toast(text, kind)
@@ -776,6 +838,7 @@ return function(Hunt)
 			if shown(ctx) then ctx:na("Wuber is already open") end
 			local UI = ctx.W.UI
 			ctx:advance(10)
+			closeCardsInTheWay(ctx)
 			UI.Toast("Zed says hello.", "info")
 			ctx:advance(0.6)
 			local fs = ctx.me:findText("Zed says hello.", false, true)

@@ -323,6 +323,37 @@ return function(Hunt)
 			local K = ctx:mod("UI.Kit")
 			if K and type(K.rideActive) == "function" and K.rideActive() then ctx:na("ride is active") end
 			local UI = ctx.W.UI
+			local env = ctx.me.env
+			if UI.EndSplash and K and K.ui and K.ui.splashing then UI.EndSplash() ctx:advance(0.5) end
+			if UI.Bug and type(UI.Bug.Shown) == "function" and UI.Bug.Shown() == true and type(UI.Bug.Close) == "function" then
+				UI.Bug.Close() ctx:advance(0.5)
+			end
+			local wr = ctx:mod("UI.Rider.Wrapped")
+			if wr and type(wr.Shown) == "function" and wr.Shown() == true and type(wr.Close) == "function" then
+				wr.Close() ctx:advance(0.5)
+			end
+			local bd = ctx:mod("UI.Bird")
+			if bd and type(bd.Card) == "function" then
+				local bc = bd.Card()
+				if bc and type(bc.IsShown) == "function" and bc:IsShown() == true and type(bd.Hide) == "function" then bd.Hide() ctx:advance(0.5) end
+			end
+			local nc = rawget(env, "WuberNewsCard")
+			if type(nc) == "table" and type(nc.IsShown) == "function" and nc:IsShown() == true then nc:Hide() ctx:advance(0.5) end
+			local tc = rawget(env, "WuberTipCard")
+			if type(tc) == "table" and type(tc.IsShown) == "function" and tc:IsShown() == true then
+				if UI.Tips and type(UI.Tips.Hide) == "function" then UI.Tips.Hide() else tc:Hide() end
+				ctx:advance(0.5)
+			end
+			if K and K.ui and K.ui.coaching then K.ui.coaching = false ctx:advance(0.5) end
+			local wm = rawget(env, "WorldMapFrame")
+			if type(wm) == "table" and type(wm.IsShown) == "function" and wm:IsShown() == true then wm:Hide() ctx:advance(0.5) end
+			if type(UI.MayOpen) == "function" then
+				for _ = 1, 6 do
+					local okGate, why = UI.MayOpen("milestone")
+					if okGate or why ~= "login" then break end
+					ctx:advance(0.5)
+				end
+			end
 			ctx.w:enterCombat(ctx.me)
 			ctx:advance(0.2)
 			UI.Celebrate("first")
