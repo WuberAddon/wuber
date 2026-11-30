@@ -21,7 +21,11 @@ local function forgive(w) w.violations = {} end -- the test planted it on purpos
 
 -- guard: infra (tests the guard itself; a base with no guard has nothing to run)
 test("fakegame taint guard: an entry in the allow file with no reason is refused", function()
-	local path = os.tmpname()
+	-- os.tmpname() on Windows names a file in the drive root, which may not be writable: only its name is used, the file goes in the OS temp folder
+	local unique = os.tmpname()
+	os.remove(unique)
+	local base = (os.getenv("TEMP") or os.getenv("TMPDIR") or os.getenv("TMP") or "/tmp"):gsub("\\", "/"):gsub("/+$", "")
+	local path = base .. "/wuber-taint-allow-" .. os.time() .. "-" .. (tostring({}):gsub("%W", "")) .. "-" .. unique:gsub("\\", "/"):match("([^/]*)$"):gsub("%W", "") .. ".lua"
 	local f = assert(io.open(path, "w"))
 	f:write('return { tables = { Foo = { append = "^x" } }, parents = {} }')
 	f:close()
