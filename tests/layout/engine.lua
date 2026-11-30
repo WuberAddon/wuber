@@ -645,13 +645,13 @@ function E.check(c, opts)
 		if isAncestor(a.frame, b.frame) or isAncestor(b.frame, a.frame) then return end
 		if tipRoot and a.root ~= b.root and (a.root == tipRoot or b.root == tipRoot) then return end
 		local w, h = inter(a.vis, b.vis)
-		-- (job 2525, E) a page box wholly under a modal sheet's dim is covered on purpose: the sheet's frames (or another box under
-		-- the dim) lying over it are no overlap; a box the dim cuts is the sheet-edge kind's
+		-- (job 2525, E) a page box under a modal sheet's dim (wholly or partly covered by the sheet) is covered on purpose:
+		-- the sheet's frames (or another box wholly under the dim) lying over it are no overlap; a box the dim cuts is the sheet-edge kind's
 		if w > K.SLOP and h > K.SLOP and #sheetsUp > 0 then
 			local hi, lo = a, b
 			if above(b.z, a.z) then hi, lo = b, a end
 			for _, m in ipairs(sheetsUp) do
-				if m.under(lo.frame, lo.vis) and (m.mine(hi.frame) or m.under(hi.frame, hi.vis)) then return end
+				if (m.mine(hi.frame) and m.page(lo.frame)) or (m.under(lo.frame, lo.vis) and m.under(hi.frame, hi.vis)) then return end
 			end
 		end
 		if w > K.SLOP and h > K.SLOP and a.root ~= b.root then

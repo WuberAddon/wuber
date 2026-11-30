@@ -74,13 +74,92 @@ return function(Hunt)
 		end
 		return n
 	end
+	local clearGateCards
 	local function waitToast(ctx, pat, secs)
 		for _ = 1, math.floor(secs * 2) do
 			ctx:advance(0.5)
 			local t = has(ctx, pat)
 			if t then return t end
+			if type(ctx.W.UI.MayOpen) == "function" and not ctx.W.UI.MayOpen("toast") then
+				clearGateCards(ctx)
+				t = has(ctx, pat)
+				if t then return t end
+			end
 		end
 		return nil
+	end
+	clearGateCards = function(ctx)
+		local U = ctx.W.UI
+		local K = ctx:mod("UI.Kit")
+		local env = ctx.me.env
+		for _ = 1, 5 do
+			local changed = false
+			if U.EndSplash and K and K.ui and K.ui.splashing then
+				U.EndSplash()
+				ctx:advance(0.5)
+				changed = true
+			end
+			if U.Bug and type(U.Bug.Shown) == "function" and U.Bug.Shown() == true and type(U.Bug.Close) == "function" then
+				U.Bug.Close()
+				ctx:advance(0.5)
+				ctx:note("close the Report a bug sheet")
+				changed = true
+			end
+			local wr = ctx:mod("UI.Rider.Wrapped")
+			if wr and type(wr.Shown) == "function" and wr.Shown() == true and type(wr.Close) == "function" then
+				wr.Close()
+				ctx:advance(0.5)
+				ctx:note("close the Wrapped card")
+				changed = true
+			end
+			local bd = ctx:mod("UI.Bird")
+			if bd and type(bd.Card) == "function" then
+				local bc = bd.Card()
+				if bc and type(bc.IsShown) == "function" and bc:IsShown() == true and type(bd.Hide) == "function" then
+					bd.Hide()
+					ctx:advance(0.5)
+					ctx:note("close the Skip the bird card")
+					changed = true
+				end
+			end
+			local nc = rawget(env, "WuberNewsCard")
+			if type(nc) == "table" and type(nc.IsShown) == "function" and nc:IsShown() == true then
+				local b = ctx.me:button("Got it")
+				if b and ctx:visible(b) then ctx.me:clickOn(b) else nc:Hide() end
+				ctx:advance(0.5)
+				ctx:note("close the What's new card")
+				changed = true
+			end
+			local tc = rawget(env, "WuberTipCard")
+			if type(tc) == "table" and type(tc.IsShown) == "function" and tc:IsShown() == true then
+				if U.Tips and type(U.Tips.Hide) == "function" then U.Tips.Hide() else tc:Hide() end
+				ctx:advance(0.5)
+				ctx:note("close the login tip card")
+				changed = true
+			end
+			if K and K.ui and K.ui.coaching then
+				local b = ctx.me:button("Skip tips") or ctx.me:button("Got it")
+				if b and ctx:visible(b) then ctx.me:clickOn(b) else K.ui.coaching = false end
+				ctx:advance(0.5)
+				changed = true
+			end
+			local wm = rawget(env, "WorldMapFrame")
+			if type(wm) == "table" and type(wm.IsShown) == "function" and wm:IsShown() == true then
+				wm:Hide()
+				ctx:advance(0.5)
+				ctx:note("close the world map")
+				changed = true
+			end
+			if type(U.MayOpen) == "function" then
+				for _ = 1, 6 do
+					local okGate, why = U.MayOpen("toast")
+					if okGate or why ~= "login" then break end
+					ctx:advance(0.5)
+				end
+			end
+			if not changed and (type(U.MayOpen) ~= "function" or U.MayOpen("toast")) then break end
+			ctx:advance(1.1)
+		end
 	end
 	local function conditions(ctx)
 		if ctx.me.player.combat then ctx:na("in combat") end
@@ -91,6 +170,7 @@ return function(Hunt)
 			local ok, active = pcall(K.rideActive)
 			if ok and active then ctx:na("a ride is on") end
 		end
+		clearGateCards(ctx)
 	end
 	local function UIof(ctx) return ctx.W.UI end
 	-- the player has Wuber open already (so the first-open tip is not what the tap meets: that is HUNT-13)
@@ -100,6 +180,7 @@ return function(Hunt)
 			ctx:advance(3)
 			ctx:note("/wuber")
 		end
+		clearGateCards(ctx)
 	end
 	-- the heart's handler (what a tap on a heart runs): the driver becomes a favourite
 	local function heart(ctx, k, name)
@@ -133,10 +214,12 @@ return function(Hunt)
 			local c, d = firstDriver(ctx)
 			heart(ctx, key(d.name), d.name)
 			closes(ctx, c, d.name)
+			clearGateCards(ctx)
 			opens(ctx, c, d.name)
 			if not waitToast(ctx, "is online", 14) then ctx:na("the first note never came (home.favourite_online_note says so)") end
 			ctx:advance(12)
 			closes(ctx, c, d.name)
+			clearGateCards(ctx)
 			opens(ctx, c, d.name)
 			local n = toastEdges(ctx, "is online", 14)
 			if n > 0 then
@@ -157,12 +240,14 @@ return function(Hunt)
 			local c, d = firstDriver(ctx)
 			heart(ctx, key(d.name), d.name)
 			closes(ctx, c, d.name)
+			clearGateCards(ctx)
 			opens(ctx, c, d.name)
 			if not waitToast(ctx, "is online", 14) then ctx:na("the first note never came") end
 			ctx:reload()
 			ctx:advance(8)
 			if not ctx.W.IsFav(key(d.name)) then ctx:na("the favourite was lost on /reload (home.favourite_saved says so)") end
 			closes(ctx, c, d.name)
+			clearGateCards(ctx)
 			opens(ctx, c, d.name)
 			local n = toastEdges(ctx, "is online", 14)
 			if n > 0 then
@@ -195,6 +280,7 @@ return function(Hunt)
 			for _, r in ipairs(rows) do r.client.W.Driver.SetOnline(false) end
 			ctx:note("all three favourites close")
 			ctx:advance(15)
+			clearGateCards(ctx)
 			for _, r in ipairs(rows) do r.client.W.Driver.SetOnline(true) end
 			ctx:note("all three open again")
 			local t = waitToast(ctx, " online · ", 14)
@@ -229,6 +315,7 @@ return function(Hunt)
 			ctx:note("right-click " .. d.name .. " and Hide this driver")
 			ctx:advance(1)
 			closes(ctx, c, d.name)
+			clearGateCards(ctx)
 			opens(ctx, c, d.name)
 			local n = toastEdges(ctx, "is online", 14)
 			if n > 0 then ctx:fail(("You hide %s, a favourite, and when they open again you are told they are online."):format(d.name), onScreen(ctx)) end
@@ -329,6 +416,7 @@ return function(Hunt)
 			heart(ctx, key(d.name), d.name)
 			bell(ctx, d.dest, true)
 			closes(ctx, c, d.name)
+			clearGateCards(ctx)
 			opens(ctx, c, d.name)
 			local n = toastEdges(ctx, " online · ", 20)
 			if n > 1 then
@@ -1008,6 +1096,7 @@ return function(Hunt)
 		check = function(ctx)
 			conditions(ctx)
 			atHome(ctx)
+			clearGateCards(ctx)
 			pin(ctx, "Ironforge", 8000)
 			local function left()
 				if not (has(ctx, "Your bounty:", true) and has(ctx, "for Ironforge", true)) then return nil end
@@ -1121,6 +1210,7 @@ return function(Hunt)
 		check = function(ctx)
 			conditions(ctx)
 			atHome(ctx)
+			clearGateCards(ctx)
 			pin(ctx, "Ironforge", 8000)
 			local _, name = driverOpens(ctx, "Ironforge", 9000)
 			local t = waitToast(ctx, "Your bounty ended", 16)
