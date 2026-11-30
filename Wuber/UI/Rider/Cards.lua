@@ -288,7 +288,8 @@ local function buildCard(parent)
 		local look = T.PioneerLook(d.key) -- the shipped list only; a founder: none
 		if look then lines = lines .. " " .. T.PIONEER[look].tip .. "." end
 		local LB = W.Mod("UI.Rider.ListBar")
-		local note = LB and LB.NoteOf(d)
+		local noteOf = LB and LB.NoteOf
+		local note = noteOf and noteOf(d)
 		if note then lines = lines .. " Note: " .. note end
 		if self.updated then lines = lines .. " " .. self.updated .. "." end
 		if self.disabled then return lines .. " Paused for now." end
@@ -558,7 +559,8 @@ local function fillCard(c, d, glow, hold)
 	-- (driver list) the driver's note follows the place (the row wraps and grows, nothing is cut); a driver not heard for
 	-- 130 s says so at the end
 	local LB = W.Mod("UI.Rider.ListBar")
-	local note = LB and LB.NoteOf(d)
+	local noteOf = LB and LB.NoteOf
+	local note = noteOf and noteOf(d)
 	local quiet = heardText(d)
 	c.quiet = quiet ~= nil
 	c.subText = "To " .. d.dest .. (note and (" · " .. note) or "") .. " · " .. (d.summoner and ("Summoned by " .. d.summoner) or helpersText(d))

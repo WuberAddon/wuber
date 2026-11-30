@@ -1,5 +1,7 @@
 -- Layout scenes for the rider's driver list bar on Home (driver list, Build B). Installed by tests/layout/extra_screens.lua at
--- its end (X.install calls this file's install), so they work alone (--screen home_list) and inside a whole sweep.
+-- its end (X.install calls this file's install) ONLY while WUBER_LAYOUT_DRIVERLIST=1 is set (the Lab's Auto check and the
+-- button probe gate list every extra scene, so these stay out of the standing sweep):
+--   WUBER_LAYOUT_DRIVERLIST=1 lua5.1 tools/layout-check.lua --screen home_list
 --   home_list_notes    every driver's second line carries a note of 32 bytes; the list is sorted Ready now
 --   home_list_free     Free only is on and some drivers are busy: "N busy drivers hidden · Show" under the list
 --   home_list_stale    one driver was last heard 131 s ago: "heard 2 min ago" ends its second line
@@ -47,7 +49,6 @@ function X.install(L, W)
 	local PLACES = {
 		{ place = "Orgrimmar", count = 4 },
 		{ place = "Undercity", count = 3 },
-		{ place = "Booty Bay", count = 2 },
 	}
 	scene("home_list_notes", "home", "Rider home: a 32-byte note on every row, sorted Ready now", function(w)
 		for _, k in ipairs(keys(w)) do w.drivers[k].note = "Free summons for guild and pals!" end
@@ -65,6 +66,7 @@ function X.install(L, W)
 		if ks[1] then w.drivers[ks[1]].heard = (w.drivers[ks[1]].heard or 0) - 131 end
 	end)
 	scene("home_list_recent", "home_empty", "Rider home, nobody online: the recent places above the empty state", function(w)
+		shotStub(w, "Usual", function() return nil end) -- no usual place: the short empty stack (the places show only above it)
 		shotStub(w.DriverList, "RecentPlaces", function() return PLACES end)
 	end)
 	scene("home_list_short", "home", "Rider home: a short list with the recent places under it", function(w)

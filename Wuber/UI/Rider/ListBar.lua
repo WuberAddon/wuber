@@ -1,10 +1,11 @@
 -- Module: UI.Rider.ListBar
--- Purpose: the thin sort and filter row of Home's driver list (Sort chip, Free only chip), the grey line that says
---   listings cannot be checked, and under the list: "N busy drivers hidden · Show" and "Seen in the last 48 hours".
---   Also the one place that decides whether a driver's note may be shown (NoteOf).
+-- Purpose: the thin sort and filter row of Home's driver list (Sort chip, Free only chip; it stands right above the
+--   driver rows), the grey line under it that says listings cannot be checked, and under the list: "N busy drivers
+--   hidden · Show" and "Seen in the last 48 hours". Also the one place that decides whether a driver's note may be
+--   shown (NoteOf). Reads the roster rules from W.DriverList (Net.DriverList, Build A).
 -- API: UI.Rider.ListBar.Order, SetOrder, FreeOnly, SetFreeOnly, NoteOf, Apply, Build, LayoutBar, LayoutFoot
 -- Internals: chip, setChip, placeChips; module state freeOnly (session only, never saved)
--- Uses: UI.Kit, Net.DriverList (W.DriverList)
+-- Uses: UI.Kit
 -- Later: UI.Rider.Cards (the note on the row and in its tip), UI.Rider.Confirm (the note under the name),
 --   UI.Rider.Home (places the bar and the foot, filters and orders the list)
 -- Events: listens (none); fires (none)
@@ -197,7 +198,7 @@ function Mod.LayoutBar(s, on, y)
 	bar:ClearAllPoints()
 	bar:SetPoint("TOPLEFT", s.content, "TOPLEFT", KitMod.PAD, -y)
 	bar:Show()
-	return h + 6
+	return h + 14 -- the list's own top gap (UI.LIST_PAD) under the bar, as above it
 end
 
 -- Under the list: the hidden count and the recent places. Places the foot at y; returns its height with the gap

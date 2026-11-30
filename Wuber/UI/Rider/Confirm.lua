@@ -497,7 +497,8 @@ local function buildConfirm(body)
 		end
 		-- (driver list) the note under the grey line, when notes are on and the driver sent one
 		local LB = W.Mod("UI.Rider.ListBar")
-		local note = LB and LB.NoteOf(d)
+		local noteOf = LB and LB.NoteOf
+		local note = noteOf and noteOf(d)
 		local noteH = 0
 		if note then
 			card.note:SetText(note)
