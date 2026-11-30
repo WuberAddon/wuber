@@ -60,6 +60,13 @@ local PROBES = {
 		get = function(W) return W.Drive.opts().answerPortals ~= false end },
 	{ key = "drive.skipLowOffers", sec = "driving", adv = true, kind = "toggle",
 		get = function(W) return W.Drive.opts().skipLowOffers ~= false end },
+	-- (accept lower price) usable only with the skip switch off, so the probe turns it off first
+	{ key = "drive.lowestPrice", sec = "driving", adv = true, kind = "field", alt = "70s",
+		prep = function(W) W.Drive.SetOpt("skipLowOffers", false) end,
+		get = function(W)
+			local v = tonumber(W.Char().lowestPrice)
+			return (v and v > 0) and W.Money(v) or ""
+		end },
 	{ key = "drive.watchChannels", sec = "driving", adv = true, kind = "field", alt = "trade world",
 		get = function(W)
 			local v = W.Drive.opts().watchChannels
@@ -197,6 +204,7 @@ end
 
 local function probeOne(p)
 	local ctx = Lib.newWorld()
+	if p.prep then p.prep(ctx.W) end
 	local w, c, W = ctx.w, ctx.c, ctx.W
 	local st = openSection(ctx, p.sec, p.adv)
 	local saved0 = p.get(W)

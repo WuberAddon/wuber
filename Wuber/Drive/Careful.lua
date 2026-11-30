@@ -1,6 +1,7 @@
 -- Module: Drive.Careful
 -- Purpose: Strict auto-invite gate DR.Careful(text, channel, sender) and oops learning for whispers and public chat.
--- API: W.Drive, DR.Careful, DR.CanOops, DR.Oops, DR.OopsLog, DR.OfferedPrice, DR.PriceFor, DR.OfferBelowPrice
+-- API: W.Drive, DR.Careful, DR.CanOops, DR.Oops, DR.OopsLog, DR.OfferedPrice, DR.PriceFor, DR.OfferBelowPrice,
+--   DR.LowestPrice, DR.SetLowestPrice, DR.OfferDeal
 -- Internals: (none)
 -- Uses: Drive.Places
 -- Later: Drive.Queue, Drive.Log (DR.Remove, DR.Changed, DR.CountWrong at run time)
@@ -547,4 +548,51 @@ function DR.OfferBelowPrice(text, place)
 	local mine = DR.PriceFor(place)
 	if mine > 0 and offered < mine then return true, offered, mine end
 	return false
+end
+
+---------------------------------------------------------------------------
+-- The lowest price the driver accepts (accept lower price): with "Skip requests that offer less than my price"
+-- off, a public line naming a price under the driver's own but at least this is taken at the asker's price.
+---------------------------------------------------------------------------
+
+-- The lowest price in force (copper), or nil when it does nothing: unset, the skip switch on, or not below the
+-- driver's own price (then there is no lower deal to make). Never under Wuber's lowest fare.
+function DR.LowestPrice(place)
+	if not (DR.opts and DR.opts().skipLowOffers == false) then return nil end
+	local ch = DR.char and DR.char()
+	local low = tonumber(ch and ch.lowestPrice)
+	if not low or low ~= low or low <= 0 then return nil end
+	low = math.max(W.MIN_PRICE or 5000, math.floor(low))
+	if low >= DR.PriceFor(place) then return nil end
+	return low
+end
+
+-- Sets the lowest price (copper); nil or 0 switches it off. Kept on the character, next to the price.
+function DR.SetLowestPrice(copper)
+	local ch = DR.char and DR.char()
+	if type(ch) ~= "table" then return nil end
+	copper = tonumber(copper)
+	if not copper or copper ~= copper or copper <= 0 then
+		ch.lowestPrice = nil
+	else
+		ch.lowestPrice = math.max(W.MIN_PRICE or 5000, math.min(99999999, math.floor(copper + 0.5)))
+	end
+	if DR.Changed then DR.Changed() end
+	return ch.lowestPrice
+end
+
+-- What a public line's price means for the driver: "skip", offered, limit (below the price with the skip switch on,
+-- or below the lowest price with it off); "deal", offered, mine (taken at the asker's price); or nil (no price, a
+-- price that cannot be read, or at or above the driver's own: the normal price).
+function DR.OfferDeal(text, place)
+	local low, offered, mine = DR.OfferBelowPrice(text, place)
+	if low then return "skip", offered, mine end
+	local lowest = DR.LowestPrice(place)
+	if not lowest then return nil end
+	offered = DR.OfferedPrice(text)
+	if offered == nil then return nil end
+	mine = DR.PriceFor(place)
+	if offered >= mine then return nil end
+	if offered < lowest then return "skip", offered, lowest end
+	return "deal", math.floor(offered), mine
 end
