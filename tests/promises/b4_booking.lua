@@ -426,10 +426,12 @@ return function(Hunt)
 		check = function(ctx)
 			openHome(ctx)
 			local d = firstDriver(ctx)
-			local drv = ctx.W.drivers and ctx.W.drivers[key(d.name)]
-			if not drv then ctx:na("driver record missing") end
-			drv.danger = 2
-			drv.dangerAt = ctx.me.env.time and ctx.me.env.time() or 1000
+			local peer = ctx.w:clientOf(d.name)
+			if not (peer and peer.W and peer.W.Drive and peer.W.Drive.danger) then ctx:na("driver peer missing") end
+			peer.W.Drive.danger.listening = true
+			peer.W.Drive.danger.fightAt = peer.env.time and peer.env.time() or 1000
+			if peer.W.Drive.NetCheck then peer.W.Drive.NetCheck() end
+			ctx:advance(6)
 			local s = tapDriver(ctx, d)
 			if not (s.pvp and ctx:visible(s.pvp)) then
 				ctx:fail("The driver's summon spot has PvP danger nearby, and the booking screen does not show the PvP warning card.", joined(ctx))
