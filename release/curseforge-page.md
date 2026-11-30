@@ -33,6 +33,7 @@ There are loads of Warlocks happy to sell summons, and loads of people who'd buy
 - Hit the main button. Wuber accepts the group invite for you and tells you when to accept the summon.
 - Pay in the trade window. Wuber shows you the exact amount, but you type it in yourself. Tipping is up to you.
 - There's also a trip history, rider levels and a few medals if you like that sort of thing.
+- The driver list (new, not yet tried in the real game): sort the list by "Sort: Price" or "Sort: Ready now", tap "Free only" to see only drivers who can take you now, and read a driver's note on their row. "Seen in the last 48 hours" names places, never drivers. Drivers set their own price and note, and Wuber can't check them. "Show drivers' notes" in Settings, Riding turns notes off.
 
 **Works with OpenMap.** If you've got the free [OpenMap](https://www.curseforge.com/wow/addons/openmap) addon, every driver shows up as a pin on your world map with their price, even zoomed right out to the whole continent. Click a pin to book, and Wuber draws your route. Click a driver in the app and the map glides over to them. You don't need OpenMap, though: without it you still see every driver in the app and on the game's own world map.
 
@@ -74,6 +75,7 @@ Tip: put "Wuber" in your trade chat adverts. Wuber watches chat for it, so rider
 
 - **It never clicks for you.** The game doesn't let addons cast, chat or trade on their own, so every one of those is your click. Wuber just lines them up. The one exception is the single whisper-back above, which you can turn off.
 - **It never touches your gold.** You always type the amount yourself, and only completed trades count.
+- **Drivers: a note is optional and public.** "Note for riders" in Settings, Driving is empty until you type one; every Wuber user on your realm and faction sees it while you are open. "What riders see about you" lists everything riders can see.
 - Not sure it's working? Settings has a "Check my game" button, or type `/wuber test`.
 
 [picture: All of Wuber's features]

@@ -3,7 +3,7 @@
 --   options. (design 2) A page is groups of rows (T.RowGroup): row() adds a row to the group of the row before it,
 --   section() starts a new group under a quiet heading that does not say the page's name again.
 -- API: UI.settings
--- Internals: INNER, KEYWORDS, N, PAD, S, TOP_H, WIN_W, btn, index, buildDriving, keyRow, optToggle, tipsOn, setTips, buildDriving2, buildDriving3, buildRiding8,
+-- Internals: LISTWORDS, buildNoteRows, buildNotesSwitch, INNER, KEYWORDS, N, PAD, S, TOP_H, WIN_W, btn, index, buildDriving, keyRow, optToggle, tipsOn, setTips, buildDriving2, buildDriving3, buildRiding8,
 --   buildWindow8, sync8, buttonRow, call, db, dopts, hiddenCount, inCombat, isWarlock, row, runCheck,
 --   safeScript, section, headingText, groupAt, grow, set, st, toggleRow, friendlyPlatesOn, turnOnPlates, newerVersion, aboutText,
 --   syncUpdates (round 11); (decisions N) resetDone ("3 settings reset." with Undo for 10 s), SENDING and sendingRow (the
@@ -87,6 +87,9 @@ local KEYWORDS = {
 	["Your badge"] = "icon crown emblem badge look",
 	["Post an advert when I go online"] = "advert advertise chat trade services online",
 	["List me in Wuber's starter list"] = "new riders starter list find",
+	["Note for riders"] = "note message line text say public riders list row",
+	["What riders see about you"] = "privacy private public see visible shown reveals who sees data information",
+	["Show drivers' notes"] = "note notes privacy hide drivers list rider",
 	["Invite riders who whisper me"] = "auto invite group party whisper app requests",
 	["Invite public chat riders"] = "auto invite trade lfg lookingforgroup public chat riders buyers",
 	["Also answer portal requests"] = "portal port teleport mage whisper public",
@@ -678,6 +681,111 @@ local function listText(v)
 end
 
 -- "press a key" capture for the big button
+-- (driver list, build C) the driver's note, what riders see about a driver, and the rider's switch for notes.
+-- Every word here is a DRAFT for the maintainer (listed in the pull request); none is shortened to fit.
+local LISTWORDS = {
+	noteName = "Note for riders",
+	noteDesc = "A short line riders read on your row. Empty: none.",
+	noteTip = "A short line (32 letters at most) that rides on your regular beacon, so riders read it on your row and on the Confirm card before they ask you. "
+		.. "Empty: nothing is added. Letters, digits and simple punctuation only; no links, no gold selling. Changing it sends no extra message: the next regular beacon carries it.",
+	notePlaceholder = "No note",
+	noteSeen = "Every Wuber user on your realm and faction sees this while you are open.",
+	noteFull = "Not sent right now: your beacon is full",
+	noteNotSaved = "Not saved: ",
+	noteWhy = {
+		word = "it has a word Wuber doesn't allow (gold selling, links)",
+		digits = "it has a long number in it",
+		link = "it has a web address in it",
+		codes = "it has a colour code or a picture code in it",
+		none = "it has nothing Wuber can send (letters, digits and . , ! ? : ( ) ' - only)",
+		other = "the spam filter refused it",
+	},
+	seenName = "What riders see about you",
+	seenText = "While you are open as a driver, every Wuber user on your realm and faction can see: your character's name, that you are online, "
+		.. "the place you stand in and where on its map, your price, whether you are free, busy or paused and how many are waiting, "
+		.. "your average summon time and summon count, your note, and which Wuber version you use. While you are closed, nothing about you is sent. "
+		.. "Riders who heard you in the last 14 days remember your name and the place you were at, so they can ask you again; "
+		.. "unless you turn off \"List me in Wuber's starter list\", the place (never your name) also counts toward \"Seen in the last 48 hours\" on their screen.",
+	starterAdd = " Off also keeps you out of riders' \"Seen in the last 48 hours\" counts.",
+	showName = "Show drivers' notes",
+	showDesc = "The short line a driver adds under their place.",
+	showTip = "On: a driver's note shows on their row, in its tooltip and on the Confirm card. Off: no notes are shown. Hiding a driver hides their note too. Drivers set their own notes; Wuber can't check them.",
+}
+
+local function driverNoteChar()
+	local ch = type(W.Char) == "function" and call(W.Char)
+	return type(ch) == "table" and ch or nil
+end
+
+local function buildNoteRows(drive, dy)
+	local DL = W.DriverList
+	if type(DL) ~= "table" or type(DL.CleanNote) ~= "function" then return dy end
+	local LW = LISTWORDS
+	local y, f, r = fieldRow(drive, dy, "driverNote", LW.noteName, LW.noteDesc, LW.noteTip,
+		function()
+			local ch = driverNoteChar()
+			return ch and S(ch.driverNote) or ""
+		end,
+		function(text)
+			local ch = driverNoteChar()
+			if not ch then return end
+			local plain = S(W.Plain(text)) or ""
+			if plain:gsub("%s", "") == "" then
+				ch.driverNote, st.noteWhy = nil, nil -- emptied: no note, nothing new is sent
+			else
+				local clean, why = DL.CleanNote(text)
+				if clean then
+					ch.driverNote, st.noteWhy = clean, nil -- kept; the next regular beacon carries it (no send now)
+				else
+					st.noteWhy = LW.noteWhy[why or "none"] or LW.noteWhy.other -- refused: the saved note stays
+				end
+			end
+			W.Fire("SETTINGS", "driverNote")
+		end, { max = DL.NOTE_MAX or 32, placeholder = LW.notePlaceholder })
+	-- under the box: what everyone sees (always), and why a note was not saved or not sent (when so)
+	local w = INNER - 28
+	local pub = T.Para(r, "caption", "muted", w, "regular")
+	local stat = T.Para(r, "caption", "red", w, "regular")
+	local longest = LW.noteNotSaved .. LW.noteWhy.none
+	if #LW.noteFull > #longest then longest = LW.noteFull end
+	local pubH = pub:SetPara(LW.noteSeen)
+	local statH = stat:SetPara(longest)
+	stat:SetText("")
+	local extra = pubH + statH + 8
+	grow(r, extra)
+	f:ClearAllPoints()
+	f:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 8, 12 + extra)
+	stat:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 16, 10)
+	pub:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 16, 10 + statH + 4)
+	f.pub, f.stat = pub, stat
+	local sync = f.Sync
+	function f.Sync(self)
+		sync(self)
+		local txt = ""
+		if st.noteWhy then
+			txt = LW.noteNotSaved .. st.noteWhy
+		elseif DL.Full() then
+			txt = LW.noteFull
+		end
+		stat:SetText(txt)
+	end
+	f:Sync()
+	-- the block that says plainly what riders see, above the starter list row
+	local sr
+	sr, y = row(drive, y + extra, LW.seenName, LW.seenText, LW.seenText)
+	return y
+end
+
+local function buildNotesSwitch(c, y)
+	local LW = LISTWORDS
+	return toggleRow(c, y, "showNotes", LW.showName, LW.showDesc, LW.showTip,
+		function() return db().showNotes ~= false end,
+		function(on)
+			if on then set("showNotes", nil) else set("showNotes", false) end
+			if type(UI.Refresh) == "function" then UI.Refresh(true) end
+		end)
+end
+
 local function keyRow(parent, y)
 	local r
 	local tip = "Press this key to click the big button, also with Wuber closed. Click Set, then press the key. Clear removes it."
@@ -791,9 +899,10 @@ local function buildDriving(drive, dy)
 			-- (review #6) no popup to ask with: say so, as /wuber drive market does
 			if res == nil then UI.Toast("Invite public chat riders: off (the warning can't be shown right now).", "warn") end
 		end)
+	dy = buildNoteRows(drive, dy)
 	dy = toggleRow(drive, dy, "starter", "List me in Wuber's starter list", "So new riders can find you.",
 		"New Wuber users start with a short list of drivers to ask. On: you can be on it (only your name; riders still see you "
-		.. "only when you answer them yourself). Off: you are never put on it.",
+		.. "only when you answer them yourself). Off: you are never put on it." .. LISTWORDS.starterAdd,
 		function()
 			local ch = type(W.Char) == "function" and call(W.Char)
 			return not (type(ch) == "table" and ch.starter == false)
@@ -1181,7 +1290,7 @@ local function buildRiding8(c, y)
 	attachSwitchButton(tipsRow, "coach", "Replay", 64, "Replay",
 		"Shows the first-open tips again, from the first: how to find a driver, how paying works and where to sell summons.",
 		function() if UI.ReplayCoach then UI.ReplayCoach() end end)
-	return toggleRow(c, y, "flightOffers", "Flight offers", "A summon that beats flying: beside the flight map, on it, and while you fly.",
+	y = toggleRow(c, y, "flightOffers", "Flight offers", "A summon that beats flying: beside the flight map, on it, and while you fly.",
 		"Shows a faster summon at a flight master's map, and once mid-flight. Never in combat or during a ride. Off: no cards.",
 		function()
 			local d = db()
@@ -1192,6 +1301,7 @@ local function buildRiding8(c, y)
 			set("birdTip", on)
 			set("flightOffers", on)
 		end)
+	return buildNotesSwitch(c, y)
 end
 
 local function foldDB()
@@ -1439,6 +1549,7 @@ local function themeRow(parent, y)
 	return y
 end
 
+Mod.LISTWORDS = LISTWORDS -- (driver list C) the draft words, for tests
 Mod.themeRow = themeRow
 Mod.friendlyPlatesOn = friendlyPlatesOn
 Mod.turnOnPlates = turnOnPlates
