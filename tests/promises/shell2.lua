@@ -136,6 +136,7 @@ return function(Hunt)
 		local st = U.settings
 		local b = st and st.controls and st.controls.check
 		if not (b and ctx:visible(b)) then ctx:cannot("no Check my game button on screen") end
+		ctx.me:scrollIntoView(b)
 		ctx.me:clickOn(b)
 		ctx:advance(1.5)
 		ctx:note("click Check my game")
