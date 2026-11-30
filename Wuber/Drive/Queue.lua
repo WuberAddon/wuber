@@ -570,9 +570,26 @@ local function onWhisper(text, sender)
 			DR.Request(sender, "whisper", text)
 			return
 		end
-		local verdict = DR.Careful and DR.Careful(text, "whisper", sender) or "lead"
+		-- (whisper price rules) a whisper that names a price follows the same rules as a public line: under my price
+		-- (skip switch on) or under my lowest price (switch off) nothing is sent and nothing is kept; at or above the
+		-- lowest and under my price the ride is at their price (dealNow)
+		local verdict, why = "lead", nil
+		if DR.Careful then verdict, why = DR.Careful(text, "whisper", sender) end
+		if DR.OfferDeal and not (why and tostring(why):find("^seller")) then
+			local what, offered, mine = DR.OfferDeal(text, nil)
+			if what == "skip" then
+				DR.lastLowSkip = { name = sender, offered = offered, price = mine }
+				return
+			elseif what == "deal" then
+				local how, named = askedFor(text)
+				dealNow = { key = key, price = offered, place = (how == "match" and named) or nil }
+			end
+		end
 		if verdict == "invite" then
 			local made = DR.Request(sender, "whisper", text)
+			if made and dealNow and not made.agreed and (made.state == "queued" or made.state == "invited") then
+				made.price = rideFare(made)
+			end
 			if made and (made.state == "queued" or made.state == "invited") then
 				made.auto, made.autoMsg = "whisper", text
 				-- (HUNT-123) counted only when the timer will invite them (switch on); off, they only wait for a click
@@ -581,6 +598,10 @@ local function onWhisper(text, sender)
 			return
 		end
 		local l = DR.Lead(sender, text, "whisper")
+		if l and dealNow and not l.agreed and l.state == "lead" then
+			l.price = rideFare(l)
+			DR.Changed()
+		end
 		if l and l.state == "lead" and not multi() then
 			local want, place = askedFor(text)
 			if (want == "elsewhere" or want == "unclear") and place then
@@ -610,7 +631,7 @@ W.On("CHAT_MSG_WHISPER", function(text, sender, _, _, _, _, _, _, _, _, _, guid)
 	hearing = realGuid(guid)
 	hearingKey = hearing and W.Key(str(sender)) or nil
 	local ok, err = pcall(onWhisper, text, sender)
-	hearing, hearingKey = nil, nil
+	hearing, hearingKey, dealNow = nil, nil, nil
 	if not ok then error(err, 0) end
 end)
 
