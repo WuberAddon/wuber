@@ -387,8 +387,8 @@ G.settings1 = {
 	{ id = "price <EditBox> @Find.lua", action = "click", on = "settings_search", expect = "same", why = "edit field: a click only gives it the cursor, nothing else shows" },
 	{ id = "[circle] <Button> @Find.lua", action = "click", on = "settings_search", expect = "changed" },
 	{ id = "My time is worth <Button> @Find.lua", action = "click", on = "settings_search", expect = "changed" },
+	{ id = "What riders see about you <Button> @Find.lua", action = "click", on = "settings_search", expect = "changed" }, -- (driver list C) "price" is in its words
 	{ id = "Drivers on the world map <Button> @Find.lua", action = "click", on = "settings_search", expect = "changed" },
-	{ id = "Count a smaller payment as paid <Button> @Find.lua", action = "click", on = "settings_search", expect = "changed" },
 	{ id = "(long text) <Button> @Find.lua", action = "click", on = "settings_search", expect = "changed" },
 	{ id = "Lowest price I accept <Button> @Find.lua", action = "click", on = "settings_search", expect = "changed" },
 	{ id = "What Wuber sends <Button> @Find.lua", action = "click", on = "settings_search", expect = "changed" },
@@ -397,6 +397,7 @@ G.settings1 = {
 	{ id = "Clear <Button> @Find.lua", action = "click", on = "settings_nomatch", expect = "changed" },
 }
 G.settings2 = {
+	{ id = "No note <Frame> @Rows.lua", action = "click", on = "settings_invite", expect = "changed", why = "edit field: a click gives it the focus, its placeholder hint goes (and the focus look shows)" },
 	{ id = "[signal] <Frame> @Phone.lua", elsewhere = "rider1", why = "the same header, tab bar or minimap control on every screen: clicked on rider1's home" },
 	{ id = "Wide <Button> @Phone.lua", elsewhere = "rider1", why = "the same header, tab bar or minimap control on every screen: clicked on rider1's home" },
 	{ id = "(no label) Phone.lua <Button> @Phone.lua", elsewhere = "rider1", why = "the same header, tab bar or minimap control on every screen: clicked on rider1's home" },
@@ -405,7 +406,6 @@ G.settings2 = {
 	{ id = "Trips <Button> @Window.lua", elsewhere = "rider1", why = "the same header, tab bar or minimap control on every screen: clicked on rider1's home" },
 	{ id = "Drive <Button> @Window.lua", elsewhere = "rider1", why = "the same header, tab bar or minimap control on every screen: clicked on rider1's home" },
 	{ id = "[circle] <Button> @Panel.lua", action = "click", on = "settings_opened", expect = "changed" },
-	{ id = "[circle] <Slider> @Rows.lua", action = "click", on = "settings_opened", expect = "same", why = "fake game clickOn only fires OnMouseDown/OnMouseUp (enabling wheelOn) and does not move a Slider's value (wheel + db checked in google_b2_probes_test.lua)" },
 	{ id = "[pill] <Button> @Rows.lua", action = "click", on = "settings_opened", expect = "changed" },
 	{ id = "Reset place <Button> @Rows.lua", action = "click", on = "settings_opened", expect = "changed" },
 	{ id = "Always <Button> @Rows.lua", action = "click", on = "settings_opened", expect = "changed" },
@@ -436,6 +436,8 @@ G.settings2 = {
 	{ id = "Select all <Button> @Bug.lua", action = "click", on = "bug_window", expect = "same", why = "focuses the report box and calls HighlightText() without changing visible text or frames (checked in google_b2_probes_test.lua)" },
 }
 G.settings3 = {
+	{ id = "No note <Frame> @Rows.lua", action = "click", on = "settings_invite_warning", expect = "changed", why = "edit field: a click gives it the focus, its placeholder hint goes (and the focus look shows)" },
+	{ id = "(no label) Rows.lua <EditBox> @Rows.lua", action = "click", on = "settings_invite_warning", expect = "same", why = "edit field: the field already has the focus from the click on its pill, so this click changes nothing more" },
 	{ id = "[signal] <Frame> @Phone.lua", elsewhere = "rider1", why = "the same header, tab bar or minimap control on every screen: clicked on rider1's home" },
 	{ id = "Wide <Button> @Phone.lua", elsewhere = "rider1", why = "the same header, tab bar or minimap control on every screen: clicked on rider1's home" },
 	{ id = "(no label) Phone.lua <Button> @Phone.lua", elsewhere = "rider1", why = "the same header, tab bar or minimap control on every screen: clicked on rider1's home" },
@@ -445,7 +447,6 @@ G.settings3 = {
 	{ id = "Drive <Button> @Window.lua", elsewhere = "rider1", why = "the same header, tab bar or minimap control on every screen: clicked on rider1's home" },
 	{ id = "[circle] <Button> @Panel.lua", action = "click", on = "settings_invite_warning", expect = "changed" },
 	{ id = "[pill] <Button> @Rows.lua", action = "click", on = "settings_invite_warning", expect = "same", why = "Invite public chat riders stays off until the confirmation dialog is accepted" },
-	{ id = "[circle] <Slider> @Rows.lua", action = "click", on = "settings_invite_warning", expect = "same", why = "fake game clickOn only fires OnMouseDown/OnMouseUp (enabling wheelOn) and does not move a Slider's value (wheel + db checked in google_b2_probes_test.lua)" },
 	{ id = "[circle] <Button> @Minimap.lua", elsewhere = "rider1", why = "the same header, tab bar or minimap control on every screen: clicked on rider1's home" },
 	{ id = "Ask or search: how do I mute sounds? <Frame> @Find.lua", action = "click", on = "settings_check_long", expect = "changed", why = "edit field: a click gives it the focus, its placeholder hint goes (and the focus look shows)" },
 	{ id = "(no label) Find.lua <EditBox> @Find.lua", action = "click", on = "settings_check_long", expect = "same", why = "edit field: a click only gives it the cursor, nothing else shows" },

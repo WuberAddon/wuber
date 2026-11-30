@@ -9,7 +9,7 @@
 -- Moves:
 --   2.4.4 first figures, measured in the fake game on the commit that added this file (counts exact; ms is a loose warning line).
 return {
-	memory = { login_kb = 13100, frozen_at = "2.4.4 (first figure)" }, -- KB one login holds after a full collect; measured 12833 to 13066
+	memory = { login_kb = 13500, frozen_at = "2.4.4 (first figure), raised 13100 to 13500 for the driver list (note box, list bar)" }, -- KB one login holds after a full collect; measured 12833 to 13066 before, 13393 to 13753 with the driver list (the figure moves about 250 KB between runs)
 	scenes = {
 	login                 = { chat = 0, sound = 0, alert = 0, raid = 0, auto = 1, ms = 1000 },
 	login_everything_off  = { chat = 0, sound = 0, alert = 0, raid = 0, auto = 1, ms = 1000 },
