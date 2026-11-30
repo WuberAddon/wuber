@@ -1017,6 +1017,46 @@ local function buildDriving(drive, dy)
 		{ min = 0, max = 60, step = 5, value = 15, labelW = 100, get = function() return N(dopts().adEvery) or 15 end,
 			format = function(v) return v == 0 and "never" or ("every " .. math.floor(math.max(15, v)) .. " min") end,
 			onChange = function(v) if v > 0 and v < 15 then v = 15 end setOpt("adEvery", v) end })
+	-- (line tester) "What would this line do?": a dry run. DR.WouldDo only reads; the line and the source are kept for this
+	-- window only (st.lineTest), never saved, and nothing is sent.
+	local LT_LABEL = { invite = "Would invite", lead = "Would hold as a lead", skip = "Would skip", ignore = "Would ignore" }
+	local LT_TIP = "Type or paste a chat line and choose where it came from. Wuber says what Auto mode would do with it, and why: invite, hold as a lead, skip or ignore. It follows your own settings, your price, Lowest price I accept and the pause. Nothing is sent, nobody is invited and nothing is saved."
+	st.lineTest = st.lineTest or { text = "", source = "public" }
+	local lt = st.lineTest
+	local lr
+	lr, dy = row(drive, dy, "What would this line do?", "Nothing is sent or saved.", LT_TIP, 178)
+	local ltResult = T.Para(lr, "caption", "muted", INNER - 32, "regular")
+	ltResult:SetPoint("BOTTOMLEFT", lr, "BOTTOMLEFT", 16, 12)
+	local function ltShow()
+		local d = DR()
+		local line = S(lt.text) or ""
+		local shown = ""
+		local r = line:gsub("%s", "") ~= "" and type(d.WouldDo) == "function" and call(d.WouldDo, line, lt.source) or nil
+		if type(r) == "table" then
+			shown = (LT_LABEL[r.action] or "Would ignore") .. ": " .. tostring(r.reason or "") .. (r.note and (" (" .. tostring(r.note) .. ")") or "") .. "."
+		end
+		st.lineTestShown = shown -- (for tests)
+		ltResult:SetPara(shown)
+	end
+	local ltField = T.Field(lr, INNER - 16, 30, {
+		max = 200, placeholder = "Paste a chat line", size = "caption",
+		get = function() return lt.text end,
+		onCommit = function(text) lt.text = S(text) or "" ltShow() end,
+	})
+	ltField:SetPoint("BOTTOMLEFT", lr, "BOTTOMLEFT", 8, 48)
+	ltField.edit:ClearAllPoints()
+	ltField.edit:SetPoint("TOPLEFT", ltField, "TOPLEFT", 10, 0)
+	ltField.edit:SetPoint("BOTTOMRIGHT", ltField, "BOTTOMRIGHT", -10, 0)
+	T.Tip(ltField.edit, "What would this line do?", LT_TIP)
+	ltField.get = function() return lt.text end
+	st.controls["drive.lineTest"] = ltField
+	st.fields[#st.fields + 1] = ltField
+	local ltSeg = T.Segmented(lr, {
+		{ value = "public", label = "Public chat", tip = "The line was said in a public channel you read." },
+		{ value = "whisper", label = "Whisper", tip = "The line was whispered to you." },
+	}, lt.source, function(v) lt.source = v == "whisper" and "whisper" or "public" ltShow() end, INNER - 28, 30)
+	ltSeg:SetPoint("BOTTOMLEFT", lr, "BOTTOMLEFT", 16, 86)
+	st.controls["drive.lineTestSource"] = ltSeg
 	return dy
 end
 
@@ -1261,46 +1301,6 @@ local function buildDriving3(drive, dy)
 			end
 			setOpt("showPass", on)
 		end)
-	-- (line tester) "What would this line do?": a dry run. DR.WouldDo only reads; the line and the source are kept for this
-	-- window only (st.lineTest), never saved, and nothing is sent.
-	local LT_LABEL = { invite = "Would invite", lead = "Would hold as a lead", skip = "Would skip", ignore = "Would ignore" }
-	local LT_TIP = "Type or paste a chat line and choose where it came from. Wuber says what Auto mode would do with it, and why: invite, hold as a lead, skip or ignore. It follows your own settings, your price, Lowest price I accept and the pause. Nothing is sent, nobody is invited and nothing is saved."
-	st.lineTest = st.lineTest or { text = "", source = "public" }
-	local lt = st.lineTest
-	local lr
-	lr, dy = row(drive, dy, "What would this line do?", "Nothing is sent or saved.", LT_TIP, 178)
-	local ltResult = T.Para(lr, "caption", "muted", INNER - 32, "regular")
-	ltResult:SetPoint("BOTTOMLEFT", lr, "BOTTOMLEFT", 16, 12)
-	local function ltShow()
-		local d = DR()
-		local line = S(lt.text) or ""
-		local shown = ""
-		local r = line:gsub("%s", "") ~= "" and type(d.WouldDo) == "function" and call(d.WouldDo, line, lt.source) or nil
-		if type(r) == "table" then
-			shown = (LT_LABEL[r.action] or "Would ignore") .. ": " .. tostring(r.reason or "") .. (r.note and (" (" .. tostring(r.note) .. ")") or "") .. "."
-		end
-		st.lineTestShown = shown -- (for tests)
-		ltResult:SetPara(shown)
-	end
-	local ltField = T.Field(lr, INNER - 16, 30, {
-		max = 200, placeholder = "Paste a chat line", size = "caption",
-		get = function() return lt.text end,
-		onCommit = function(text) lt.text = S(text) or "" ltShow() end,
-	})
-	ltField:SetPoint("BOTTOMLEFT", lr, "BOTTOMLEFT", 8, 48)
-	ltField.edit:ClearAllPoints()
-	ltField.edit:SetPoint("TOPLEFT", ltField, "TOPLEFT", 10, 0)
-	ltField.edit:SetPoint("BOTTOMRIGHT", ltField, "BOTTOMRIGHT", -10, 0)
-	T.Tip(ltField.edit, "What would this line do?", LT_TIP)
-	ltField.get = function() return lt.text end
-	st.controls["drive.lineTest"] = ltField
-	st.fields[#st.fields + 1] = ltField
-	local ltSeg = T.Segmented(lr, {
-		{ value = "public", label = "Public chat", tip = "The line was said in a public channel you read." },
-		{ value = "whisper", label = "Whisper", tip = "The line was whispered to you." },
-	}, lt.source, function(v) lt.source = v == "whisper" and "whisper" or "public" ltShow() end, INNER - 28, 30)
-	ltSeg:SetPoint("BOTTOMLEFT", lr, "BOTTOMLEFT", 16, 86)
-	st.controls["drive.lineTestSource"] = ltSeg
 	local cmd = T.Text(drive, "caption", "muted", "LEFT", "regular")
 	cmd:SetPoint("TOPLEFT", drive, "TOPLEFT", PAD + 4, -(dy + 10))
 	cmd:SetWidth(INNER - 8)

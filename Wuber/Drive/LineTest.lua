@@ -54,6 +54,7 @@ function DR.WouldDo(text, source)
 		if DR.HasGameLink and DR.HasGameLink(text) then return result("ignore", "a game link, not a request") end
 	end
 	local verdict, reason
+	local priceRules = isPublic -- a whisper follows the price rules too, unless it is a Wuber rider's own request line
 	if isPublic then
 		verdict, reason = DR.Careful(text, "public")
 	else
@@ -65,6 +66,7 @@ function DR.WouldDo(text, source)
 			verdict, reason = "invite", "a Wuber rider's request"
 		else
 			verdict, reason = DR.Careful(text, "whisper")
+			priceRules = not tostring(reason):find("^seller")
 		end
 	end
 	local portal = nil
@@ -74,9 +76,9 @@ function DR.WouldDo(text, source)
 		if portal then verdict, reason = "invite", "a portal request for " .. tostring(portal) end
 	end
 	if verdict == "ignore" then return result("ignore", why(reason)) end
-	-- the price rules, public chat only (a whisper names no price rule)
+	-- the price rules (public chat, and whispers that clearly ask)
 	local note
-	if isPublic and DR.OfferDeal then
+	if priceRules and DR.OfferDeal then
 		local what, offered, mine = DR.OfferDeal(text, portal)
 		if what == "skip" then
 			return result("skip", "offers " .. money(offered) .. ", below " .. money(mine))
