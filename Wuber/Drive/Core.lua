@@ -70,6 +70,8 @@ DR.OPT_DEFAULTS = {
 	autoReply = true,
 	-- (#209) also count mage portal requests for your place as summon requests (same whisper, same invite) while autoReply is on
 	answerPortals = true,
+	-- (skip below price) a public request that names a price below yours is not invited and not whispered; on for everyone
+	skipLowOffers = true,
 	watchChannels = "services, trade, lookingforgroup, world, general",
 	keywords = DR.KEYWORDS,
 	whisperMode = "auto", autoTrade = true, acceptUnder = false, remindPay = true, kickAfter = true,

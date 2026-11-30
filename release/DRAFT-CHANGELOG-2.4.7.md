@@ -6,11 +6,12 @@ This update adds no new addon file, so a `/reload` is enough; no full restart is
 
 ## What changes, and what is on by default
 - **Changes what you see without any setting:** the whisper a portal request gets (drivers), the minimap button next to a minimap-button collector, a long line under a trip in the Trips list, and when notes and the bell answer show behind the What's new card.
-- **Settings:** no new setting. "Also answer portal requests" is still on by default, and still needs "Whisper back to public requests" (on by default).
+- **Settings:** one new switch, "Skip requests that offer less than my price" (Settings, Driving; on by default). "Also answer portal requests" is still on by default, and still needs "Whisper back to public requests" (on by default).
 - The strings below are quoted as written in the code.
 
 ## For drivers
 - Portal requests now get the normal summon whisper. When someone in public chat asks a mage for a portal to a place you serve, Wuber treats it like any summon request: the same one whisper, "Want a summon to <place>? Whisper me "summon <place>".", and the same group invite when "Invite public chat riders" is on (it is off by default). The separate portal whisper texts that came with 2.4.5 are gone, and the portal request no longer has a whisper of its own. What did not change: Wuber only answers when exactly one place you serve is named, never answers an offer to sell or a price (a line like "WTB port wine" is not read as a request), and keeps to its limit of 10 portal answers an hour inside the usual 30 whispers an hour. The setting is still Settings, Driving, "Also answer portal requests"; its tooltip now reads "Treats someone asking a mage for a portal to your place like any summon request: the same whisper and the same invite. Needs Whisper back to public requests." (#261)
+- Settings, Driving: "Skip requests that offer less than my price" (on by default). Its tooltip: "Wuber does not invite or whisper someone in public chat who offers less than your price, like 70s when you ask 1g. A request with no price still counts." A public line that names a price below your price (70s, 70 silver, 1g, 1.5g, 1g50s, 50c, free, tip) gets no invite and no whisper, and a helper does not pass it to the crew leader. A bare number is no price.
 - The crew relay is unchanged: when a helper passes a portal request to the crew leader, the leader answers it with the same normal summon whisper by the same rules.
 
 ## For everyone

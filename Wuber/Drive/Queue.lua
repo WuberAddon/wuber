@@ -614,6 +614,14 @@ local function publicLine(text, sender, inMarket)
 	local portalPlace = (opts.answerPortals ~= false and opts.autoReply ~= false and DR.PortalAsk) and DR.PortalAsk(text) or nil
 	if verdict == "ignore" and not portalPlace then return end
 	if DR.db.blocklist[key] then return end
+	-- (skip below price) the line names a price under mine: no invite, no whisper, nothing passed to the leader
+	if opts.skipLowOffers ~= false and DR.OfferBelowPrice then
+		local low, offered, mine = DR.OfferBelowPrice(text, want or portalPlace)
+		if low then
+			DR.lastLowSkip = { name = sender, offered = offered, price = mine }
+			return
+		end
+	end
 	local c = DR.customers[key]
 	if c and c.state ~= "lead" and c.state ~= "done" then return end
 	if not DR.IsLeader() and DR.CanInvite and DR.CanInvite() and portalPlace and inMarket then
