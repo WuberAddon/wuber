@@ -1,0 +1,33 @@
+# Wuber 2.4.6 (DRAFT: the wording is for the maintainer to approve)
+
+This is everything since Wuber 2.4.5, the version players have now. Nothing here is in 2.4.5. The version number is the maintainer's to confirm. These changes have passed the automatic tests; they have not been tried in the real game by this draft.
+
+This update adds no new addon file, so a `/reload` is enough; no full restart is needed.
+
+## What changes, and what is on by default
+- **Changes what you see without any setting:** the whisper a portal request gets (drivers), the minimap button next to a minimap-button collector, and a long line under a trip in the Trips list.
+- **Settings:** no new setting. "Also answer portal requests" is still on by default, and still needs "Whisper back to public requests" (on by default).
+- The strings below are quoted as written in the code.
+
+## For drivers
+- Portal requests now get the normal summon whisper. When someone in public chat asks a mage for a portal to a place you serve, Wuber treats it like any summon request: the same one whisper, "Want a summon to <place>? Whisper me "summon <place>".", and the same group invite when "Invite public chat riders" is on (it is off by default). The separate portal whisper texts that came with 2.4.5 are gone, and the portal request no longer has a whisper of its own. What did not change: Wuber only answers when exactly one place you serve is named, never answers an offer to sell or a price (a line like "WTB port wine" is not read as a request), and keeps to its limit of 10 portal answers an hour inside the usual 30 whispers an hour. The setting is still Settings, Driving, "Also answer portal requests"; its tooltip now reads "Treats someone asking a mage for a portal to your place like any summon request: the same whisper and the same invite. Needs Whisper back to public requests." (#261)
+- The crew relay is unchanged: when a helper passes a portal request to the crew leader, the leader answers it with the same normal summon whisper by the same rules.
+
+## For everyone
+- A minimap button collector can keep the Wuber button. If another addon has taken the Wuber minimap button into its own strip, Wuber leaves it where the collector put it instead of moving it back onto the minimap. (#262)
+- Trips: a long line under a trip's destination (for example the line with the friend's name, the date and the minutes saved) now wraps onto a second line instead of being cut short with "...". When any row wraps, every row in the list is one line taller so the list stays even. The words are unchanged. (#269)
+- Themes: switching theme now repaints the windows in the same order every time. This is a small fix with no visible change you should notice; it keeps the test records steady. (#277)
+
+## Behind the scenes
+- The CurseForge page text (`docs/curseforge-page.md` and `release/curseforge-page.md`) describes the portal answer as "like any summon request: the same one whisper (and the same group invite when Invite public chat riders is on)".
+
+## For developers
+Nothing here is visible in the game.
+- Test suite: guard tests for more modules (#252, #263, #264, #271, #272, #278), real-click button probes for more screens (#265), more hunted promises for screens, commands and settings pages (#273, #279), a repair of the card-gate waits in those promises and of the layout sheet cover rule (#280).
+- The known-unseen list now names the two cinematic events (CINEMATIC_START and CINEMATIC_STOP) with a reason (#270).
+
+## Things to try if you want to double-check
+- Portal requests: ask in public chat, from another character, for a mage portal to one place a driver serves. The driver should whisper once with the normal summon text above, and, with "Invite public chat riders" on, send a group invite with it. Check that a sale post and a line naming several places get nothing.
+- The minimap button with a minimap-button collector addon: it should stay in the collector's strip after a reload and after login.
+- Trips on a narrow window: a long line under a trip wraps onto a second line, and every row stays evenly spaced.
+- Switching themes in Settings: the windows should look as before.
