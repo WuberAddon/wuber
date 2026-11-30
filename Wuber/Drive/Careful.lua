@@ -1,7 +1,7 @@
 -- Module: Drive.Careful
 -- Purpose: Strict auto-invite gate DR.Careful(text, channel, sender) and oops learning for whispers and public chat.
 -- API: W.Drive, DR.Careful, DR.CanOops, DR.Oops, DR.OopsLog, DR.OfferedPrice, DR.PriceFor, DR.OfferBelowPrice,
---   DR.LowestPrice, DR.SetLowestPrice, DR.OfferDeal
+--   DR.LowestPrice, DR.SetLowestPrice, DR.OfferDeal, DR.OfferVerdict
 -- Internals: (none)
 -- Uses: Drive.Places
 -- Later: Drive.Queue, Drive.Log (DR.Remove, DR.Changed, DR.CountWrong at run time)
@@ -585,13 +585,20 @@ end
 -- or below the lowest price with it off); "deal", offered, mine (taken at the asker's price); or nil (no price, a
 -- price that cannot be read, or at or above the driver's own: the normal price).
 function DR.OfferDeal(text, place)
-	local low, offered, mine = DR.OfferBelowPrice(text, place)
-	if low then return "skip", offered, mine end
+	return DR.OfferVerdict(DR.OfferedPrice(text), place)
+end
+
+-- The same rule on a number (copper) instead of a line of text: an offer made in the app. Gives what OfferDeal
+-- gives: "skip", offered, limit / "deal", offered, mine / nil. nil also for no number.
+function DR.OfferVerdict(offered, place)
+	offered = tonumber(offered)
+	if offered == nil or offered ~= offered then return nil end
+	local mine = DR.PriceFor(place)
+	if not (DR.opts and DR.opts().skipLowOffers == false) and mine > 0 and offered < mine then
+		return "skip", offered, mine
+	end
 	local lowest = DR.LowestPrice(place)
 	if not lowest then return nil end
-	offered = DR.OfferedPrice(text)
-	if offered == nil then return nil end
-	mine = DR.PriceFor(place)
 	if offered >= mine then return nil end
 	if offered < lowest then return "skip", offered, lowest end
 	return "deal", math.floor(offered), mine

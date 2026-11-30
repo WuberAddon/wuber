@@ -10,6 +10,8 @@
 -- Later: (none)
 -- Events: listens (none); fires RATING, REQUESTS
 -- Standalone: no
+-- R's fields (read in heardRequest): rideId, dest, price, tier, rides, version, raincheck id, and (offers in the
+--   app) field 8 = the rider's own offer in copper, kept as ride.offer; nothing sends it yet.
 -- Test: tests/net/requests_test.lua
 -- From: Net.lua 1830-2131 (Wuber 2.2.1)
 --
@@ -201,6 +203,7 @@ local function heardRequest(addr, name, key, f, byChat)
 	local rides = netInt(f[5], 0, 9999, nil)
 	local ver = cleanVer(f[6]) -- "2.3.3-rc1": 2.3.3
 	local voucher = (f[7] or ""):match("^%w%w%w%w%w%w%w%w$")
+	local offer = netInt(f[8], 0, NETK.MAX_PRICE, nil) -- (offers in the app) the rider's own price; nil when absent or not a number
 	if ver ~= "" then noteVersion(id, key, ver) end
 	local ride = {
 		id = id, buyer = addr, name = name, buyerKey = key,
@@ -209,6 +212,7 @@ local function heardRequest(addr, name, key, f, byChat)
 		tier = tier, rides = rides, label = W.RiderLabel(tier, rides),
 		chat = byChat or nil, -- asked by chat only (the rider can't send addon messages)
 		riderVer = ver ~= "" and ver or nil, voucher = voucher, -- (2.3.0)
+		offer = offer,
 	}
 	W.incoming[#W.incoming + 1] = ride
 	W.Fire("REQUESTS", W.incoming)
