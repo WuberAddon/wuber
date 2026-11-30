@@ -1213,7 +1213,7 @@ P{ id = "universal.no_banned_words", kind = "always", text = "Wuber never says a
 	end }
 
 P{ id = "universal.only_wuber_drivers", kind = "always", text = "The rider's list shows only Wuber drivers, never someone whose only trace is a line in public chat.",
-	source = "CLAUDE.md: only [Wuber] drivers ever appear",
+	source = "CODE-RULES.md: only [Wuber] drivers ever appear as drivers (heard sellers only in the separate Heard in chat block)",
 	check = function(ctx)
 		local c, w = ctx.me, ctx.w
 		if not (c and c.alive) then return end

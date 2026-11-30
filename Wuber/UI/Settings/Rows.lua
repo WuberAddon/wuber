@@ -82,6 +82,7 @@ local KEYWORDS = {
 	["My time is worth"] = "value gold hour price fare cost money worth",
 	["Auto-accept my driver's invite"] = "invite group party join accept",
 	["Leave the group after the ride"] = "group party leave quit",
+	["Show sellers heard in chat (preview)"] = "heard chat sellers selling summon trade public warlock list whisper",
 	["Flight offers"] = "flight master tip flying flight path bird skip gryphon wyvern taxi",
 	["Hidden drivers"] = "hide hidden block ignore unhide show",
 	["Your badge"] = "icon crown emblem badge look",
@@ -1181,7 +1182,7 @@ local function buildRiding8(c, y)
 	attachSwitchButton(tipsRow, "coach", "Replay", 64, "Replay",
 		"Shows the first-open tips again, from the first: how to find a driver, how paying works and where to sell summons.",
 		function() if UI.ReplayCoach then UI.ReplayCoach() end end)
-	return toggleRow(c, y, "flightOffers", "Flight offers", "A summon that beats flying: beside the flight map, on it, and while you fly.",
+	y = toggleRow(c, y, "flightOffers", "Flight offers", "A summon that beats flying: beside the flight map, on it, and while you fly.",
 		"Shows a faster summon at a flight master's map, and once mid-flight. Never in combat or during a ride. Off: no cards.",
 		function()
 			local d = db()
@@ -1192,6 +1193,10 @@ local function buildRiding8(c, y)
 			set("birdTip", on)
 			set("flightOffers", on)
 		end)
+	-- (Heard in chat, off by default) sellers heard in public chat, listed for a few minutes: never drivers
+	return toggleRow(c, y, "heardSellers", "Show sellers heard in chat (preview)", "List players who offer a summon in public chat. They are not Wuber drivers.",
+		"Lists players who offer a summon in public chat you can already see, even if they don't use Wuber. They are not Wuber drivers and Wuber can't check them. Nothing about them is saved or sent. A row lasts 5 minutes. Off: nothing is listed.",
+		function() return db().heardSellers == true end, function(on) set("heardSellers", on and true or false) end)
 end
 
 local function foldDB()

@@ -136,18 +136,29 @@ never	Selling Orgrimmar mail 1g summons	two nouns, no place word before
 never	    	only spaces
 never	WTS summons to Orgrimmar 1g Orgrimmar Undercity Stormwind Ironforge Darnassus Thunder Bluff	six places
 never	WTS summon to Orgrimmar 1g || 2g	a pipe
-never	selling summons to Undercity 2g	the spam word list (W.SentenceSpam) holds this seller word (selling, cheap, gold): strict on purpose, a missed seller costs nothing
-never	Selling summon to Stormwind, 1g	the spam word list (W.SentenceSpam) holds this seller word (selling, cheap, gold): strict on purpose, a missed seller costs nothing
-never	selling summon to sw 1g	the spam word list (W.SentenceSpam) holds this seller word (selling, cheap, gold): strict on purpose, a missed seller costs nothing
-never	Selling summons to Darn 1g	the spam word list (W.SentenceSpam) holds this seller word (selling, cheap, gold): strict on purpose, a missed seller costs nothing
-never	cheap summons to Stormwind 50s	the spam word list (W.SentenceSpam) holds this seller word (selling, cheap, gold): strict on purpose, a missed seller costs nothing
-never	WTS summons to Orgrimmar 1 gold	the spam word list (W.SentenceSpam) holds this seller word (selling, cheap, gold): strict on purpose, a missed seller costs nothing
-never	Selling summons to Undercity 1g. Whisper me	the spam word list (W.SentenceSpam) holds this seller word (selling, cheap, gold): strict on purpose, a missed seller costs nothing
-never	Selling Warlock summons - Orgrimmar - 1g	the spam word list (W.SentenceSpam) holds this seller word (selling, cheap, gold): strict on purpose, a missed seller costs nothing
-never	selling summons to Thunder Bluff 80s	the spam word list (W.SentenceSpam) holds this seller word (selling, cheap, gold): strict on purpose, a missed seller costs nothing
-never	Warlock selling summons to Stormwind 1g	the spam word list (W.SentenceSpam) holds this seller word (selling, cheap, gold): strict on purpose, a missed seller costs nothing
+never	selling summons to Undercity 2g	strict: selling, cheap and gold are still refused by the spam list
+never	Selling summon to Stormwind, 1g	strict: selling, cheap and gold are still refused by the spam list
+never	selling summon to sw 1g	strict: selling, cheap and gold are still refused by the spam list
+never	Selling summons to Darn 1g	strict: selling, cheap and gold are still refused by the spam list
+never	cheap summons to Stormwind 50s	strict: selling, cheap and gold are still refused by the spam list
+never	WTS summons to Orgrimmar 1 gold	strict: selling, cheap and gold are still refused by the spam list
+never	Selling summons to Undercity 1g. Whisper me	strict: selling, cheap and gold are still refused by the spam list
+never	Selling Warlock summons - Orgrimmar - 1g	strict: selling, cheap and gold are still refused by the spam list
+never	selling summons to Thunder Bluff 80s	strict: selling, cheap and gold are still refused by the spam list
+never	Warlock selling summons to Stormwind 1g	strict: selling, cheap and gold are still refused by the spam list
 never	WTS summons to Ironforge 1g dm me	"dm" is also a dungeon's short name, so the line names two places
 never	WTS summon to Darnassus 1g w me pls	pls is an asking word: strict on purpose, a missed seller costs nothing
 never	WTS [Lionheart Helm] 800g / org summon 4g	a bracketed item name: the line sells an item (found by the gauntlet)
 never	sum to silithus 6g // WTS runecloth 2g	two adverts in one line (found by the gauntlet)
 never	WTS summons to Orgrimmar 1g/2g	a slash in the line
+never	anyone selling summons to Undercity	a buyer without a mark
+never	looking for cheap summon to Orgrimmar	a buyer asks for a cheap one
+never	need cheap summon to Stormwind pls	a buyer
+never	buying gold summon to Undercity	a buyer
+never	WTB summon to Undercity	a buyer
+never	wtb cheap summon to Stormwind 50s	a buyer with a cheap word
+never	anybody selling a summon to Orgrimmar 1g	a buyer asking who sells
+never	[Wuber] Selling summons to Undercity, 50s. Pay after you land	a driver's own advert
+never	selling gold 1000g summons Orgrimmar	digits still refused
+never	selling g o l d 100 summons Orgrimmar	letters spelling gold
+never	cheap gold www.site.com summon Orgrimmar	a link

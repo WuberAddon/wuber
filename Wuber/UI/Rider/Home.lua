@@ -16,7 +16,7 @@
 -- never a bookable card. The empty line's usual hours need 5 sightings on 3 days (local time); else the last
 -- driver seen. No bounty or "usual" offer for the city you stand in.
 -- Uses: UI.Kit, UI.Rider.HomeMap, UI.Rider.Cards
--- Later: UI.Fold (Register: the unfolded "ride" page), UI.Rider.WorldMap (Build, Show: its Here/World
+-- Later: UI.Rider.HeardRows (UI.HeardBlock.Layout, Tick: the "Heard in chat" block under the drivers), UI.Fold (Register: the unfolded "ride" page), UI.Rider.WorldMap (Build, Show: its Here/World
 --   control and the world view in the side pane)
 -- Unfolded: the drivers' sheet fills the left pane from y 16; Home's map moves
 -- into the side pane (HomeMap's Dock: 360 x 512 under the Here/World control, the rider centred).
@@ -873,6 +873,7 @@ local function buildHome(body)
 	safeScript(clip, "OnMouseWheel", function(_, delta)
 		ui.scrollTarget = ui.scrollTarget - (tonumber(delta) or 0) * 64
 		ui.scrollTarget = clamp(ui.scrollTarget, 0, ui.scrollMax or 0)
+		if UI.HeardBlock then UI.HeardBlock.Scrolled() end -- (Heard in chat) its Whisper overlay follows the page once it has settled
 	end)
 	s.clip = clip
 	-- S6: the shared soft edges, in the sheet's colour (a small lift: the bar stays under Settings and Help, REV-r25-1)
@@ -1332,7 +1333,7 @@ local function buildHome(body)
 				local over = math.ceil(need(top, hint) - room)
 				if over > 0 or belowGF then
 					over = math.max(over, 0)
-					local tail = belowGF and (8 + (N(s.gfRows:GetHeight()) or 0)) or 0
+					local tail = belowGF and (8 + (N(s.gfBlockH) or 0)) or 0
 					e:ClearAllPoints()
 					-- (#317, run 5) under the card above it by anchors (the Group Finder card, moved below, is not above)
 					local under = s.emptyUnder
@@ -1344,8 +1345,8 @@ local function buildHome(body)
 					end
 					e:SetSize(N(clip:GetWidth()) or WIN_W, avail + over)
 					if belowGF then
-						s.gfRows:ClearAllPoints()
-						s.gfRows:SetPoint("TOPLEFT", e, "BOTTOMLEFT", PAD, -8)
+						s.gfFirst:ClearAllPoints()
+						s.gfFirst:SetPoint("TOPLEFT", e, "BOTTOMLEFT", PAD, -8)
 					end
 					content:SetHeight(off + avail + over + tail)
 					ui.scrollMax = over + tail
@@ -1383,6 +1384,7 @@ local function buildHome(body)
 	end
 
 	function s.tick() -- every 10 s while shown: the "Updated..." texts
+		if UI.HeardBlock then UI.HeardBlock.Tick(s) end -- (Heard in chat) the rows' ages, a seller gone
 		for _, c in pairs(ui.cards) do
 			if c.view and c.view.heard then c.updated = updatedText(c.view) end
 		end
@@ -1530,22 +1532,32 @@ function UI.LayoutCards(s, list)
 	end
 	-- (Group Finder) under the drivers; with no driver it stands at the top and the empty state starts under it
 	local gfH = layoutGroupFinder(s)
+	-- (Heard in chat, setting heardSellers) the block of sellers heard in public chat stands under the Group Finder card, or alone:
+	-- the same place and the same rule for an empty list; it is never a driver's row
+	local hdH = UI.HeardBlock and UI.HeardBlock.Layout(s) or 0
 	s.gfPushed = false
-	if gfH > 0 then
+	if gfH > 0 or hdH > 0 then
+		local first = gfH > 0 and s.gfRows or s.heardRows
+		local blockH = gfH + hdH + ((gfH > 0 and hdH > 0) and 8 or 0)
 		local gy = rowsH > 0 and (top + rowsH + 8) or top
-		s.gfRows:ClearAllPoints()
-		s.gfRows:SetPoint("TOPLEFT", s.content, "TOPLEFT", PAD, -gy)
-		rowsH = (rowsH > 0 and (rowsH + 8) or 0) + gfH
+		first:ClearAllPoints()
+		first:SetPoint("TOPLEFT", s.content, "TOPLEFT", PAD, -gy)
+		if gfH > 0 and hdH > 0 then
+			s.heardRows:ClearAllPoints()
+			s.heardRows:SetPoint("TOPLEFT", s.gfRows, "BOTTOMLEFT", 0, -8)
+		end
+		rowsH = (rowsH > 0 and (rowsH + 8) or 0) + blockH
+		s.gfFirst, s.gfBlockH = first, blockH
 		if #list == 0 then
 			-- (#317, run 5) on top of an empty list it stands under your bounty's card by anchors, and the empty
 			-- state under it (s.update)
 			local above = s.emptyUnder
 			if above and above:IsShown() then
-				s.gfRows:ClearAllPoints()
-				s.gfRows:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -8)
+				first:ClearAllPoints()
+				first:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -8)
 			end
-			s.emptyUnder = s.gfRows
-			s.listTop = top + gfH + 8
+			s.emptyUnder = hdH > 0 and s.heardRows or s.gfRows
+			s.listTop = top + blockH + 8
 			s.gfPushed = true
 			rowsH = 0
 			top = s.listTop
@@ -1683,7 +1695,7 @@ function Mod.WhyBounty()
 end
 
 W.Listen("SETTINGS", function(key)
-	if key == "advanced" or key == "groupFinder" then UI.Refresh(true) end
+	if key == "advanced" or key == "groupFinder" or key == "heardSellers" then UI.Refresh(true) end
 end)
 
 -- (Group Finder) a search began, ended or changed the listed drivers: the rows and the cards are drawn again
