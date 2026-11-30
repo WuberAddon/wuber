@@ -4,7 +4,7 @@
 --   book's sync between this driver's OWN crew windows (addon whispers to trusted crew members only).
 -- API: DR.BOOK, DR.BookEntry, DR.SetNote, DR.SetGifted, DR.CustomerFacts, DR.Customers, DR.GetAppState,
 --   DR.ServeHold, DR.SetServeHold, DR.OwesFare, DR.HasWuber, DR.AskGetApp, DR.GetAppOwed, DR.GetAppSent, DR.BookShareOn, DR.BookOwn, DR.SetBookOwn, DR.BookPeers,
---   DR.BookHeard, DR.BookTick, DR.BookBacklog
+--   DR.BookHeard, DR.BookTick, DR.BookBacklog, DR.Regulars, DR.SetRegulars, DR.RegularPrice
 -- Internals: book, ensure, touch, apply, newer, recordMessages, parts, pump (the sync's own paced queue),
 --   ask (my open BKQ per crew window), ownList, appHeard (who sent a Wuber addon message this session)
 -- Uses: (none)
@@ -731,6 +731,50 @@ function DR.Customers(filter)
 		return x.key < y.key
 	end)
 	return out
+end
+
+---------------------------------------------------------------------------
+-- Regulars (step 1): a rider who has already had enough rides from THIS driver gets a lower price. The driver's own rule,
+-- off unless set, read from the driver's own earnings log (DR.CustomerFacts); nothing is sent, shown or saved about the rider.
+-- ch.regulars = { after = rides needed, off = percent off the driver's price }.
+---------------------------------------------------------------------------
+
+DR.REGULAR_MAX_OFF = 50
+
+-- { after, off } while the rule is on, else nil.
+function DR.Regulars()
+	local ch = DR.char and DR.char()
+	local r = type(ch) == "table" and ch.regulars or nil
+	if type(r) ~= "table" then return nil end
+	local after, off = tonumber(r.after), tonumber(r.off)
+	if not after or not off or after ~= after or off ~= off or after < 1 or off < 1 then return nil end
+	return { after = math.floor(after), off = math.min(DR.REGULAR_MAX_OFF, math.floor(off)) }
+end
+
+-- Sets the rule; nil, or either number under 1, switches it off.
+function DR.SetRegulars(after, off)
+	local ch = DR.char and DR.char()
+	if type(ch) ~= "table" then return nil end
+	after, off = tonumber(after), tonumber(off)
+	if not after or not off or after ~= after or off ~= off or after < 1 or off < 1 then
+		ch.regulars = nil
+	else
+		ch.regulars = { after = math.min(99, math.floor(after)), off = math.min(DR.REGULAR_MAX_OFF, math.floor(off)) }
+	end
+	if DR.Changed then DR.Changed() end
+	return DR.Regulars()
+end
+
+-- The price (copper) a regular pays for a ride to place, or nil: the rule is off, they are not yet a regular, or the lower
+-- price would not be under the driver's own. Never under Wuber's lowest fare.
+function DR.RegularPrice(name, place)
+	local r = DR.Regulars()
+	if not r or not name then return nil end
+	if (DR.CustomerFacts(name).rides or 0) < r.after then return nil end
+	local mine = DR.PriceFor and DR.PriceFor(place) or tonumber(DR.char().price) or 0
+	local price = math.max(W.MIN_PRICE or 5000, math.floor(mine * (100 - r.off) / 100))
+	if price >= mine then return nil end
+	return price
 end
 
 ---------------------------------------------------------------------------

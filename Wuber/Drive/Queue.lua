@@ -16,7 +16,7 @@
 -- Uses: Drive.Careful, Drive.AutoReply
 -- Later: Drive.Raincheck (DR.RaincheckFact: DR.Apply hands it the IOU facts), Drive.Service
 --   (DR.SendConfig, DR.Summoners: a Warlock who left a typed place), Drive.Chat (DR.PlacesText),
---   Drive.Book (DR.ServeHold: a held rider's request is a lead, never queued by itself)
+--   Drive.Book (DR.ServeHold: a held rider's request is a lead, never queued by itself; DR.RegularPrice: a returning rider's lower fare)
 -- Events: listens On CHAT_MSG_WHISPER, On CHAT_MSG_CHANNEL, On CHAT_MSG_SAY, On CHAT_MSG_YELL, On
 --   CHAT_MSG_SYSTEM, On GROUP_ROSTER_UPDATE, On GROUP_JOINED, On GROUP_LEFT, On PARTY_LEADER_CHANGED,
 --   On PARTY_INVITE_REQUEST; fires DRIVE_MODE, DRIVE_PAID, DRIVE_RAID, DRIVE_REMOVED, DRIVE_STATE,
@@ -90,6 +90,11 @@ end
 local function rideFare(c)
 	if dealNow and c and dealNow.key == c.key and not c.agreed then
 		c.agreed, c.agreedFor, c.agreedAt = dealNow.price, dealNow.place, GetTime()
+	end
+	-- (regulars, off unless set) a returning rider's lower price is kept like a deal: the first price set wins
+	if c and not c.agreed and DR.RegularPrice then
+		local reg = DR.RegularPrice(c.name, c.forPlace or c.askedFor)
+		if reg then c.agreed, c.agreedFor, c.agreedAt = reg, c.forPlace or c.askedFor, GetTime() end
 	end
 	return DR.AgreedPrice(c) or DR.char().price
 end
