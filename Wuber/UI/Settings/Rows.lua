@@ -867,6 +867,10 @@ local function buildDriving(drive, dy)
 			if key == "drive.autoReply" or key == "drive.answerPortals" then syncPortalRow() end
 		end)
 	end
+	dy = toggleRow(drive, dy, "drive.skipLowOffers", "Skip requests that offer less than my price", "",
+		"Wuber does not invite or whisper someone in public chat who offers less than your price, like 70s when you ask 1g. A request with no price still counts.",
+		function() return dopts().skipLowOffers ~= false end,
+		function(on) setOpt("skipLowOffers", on) end)
 	local cr
 	local watchTip = "The public channels Wuber reads for riders. Usually: services, trade, lookingforgroup, world, general."
 	local adTip = "Where your adverts go, in turn: the one posted to longest ago first. Usually services, trade, lookingforgroup."

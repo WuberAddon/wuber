@@ -1,6 +1,6 @@
 -- Module: Drive.Careful
 -- Purpose: Strict auto-invite gate DR.Careful(text, channel, sender) and oops learning for whispers and public chat.
--- API: W.Drive, DR.Careful, DR.CanOops, DR.Oops, DR.OopsLog
+-- API: W.Drive, DR.Careful, DR.CanOops, DR.Oops, DR.OopsLog, DR.OfferedPrice, DR.PriceFor, DR.OfferBelowPrice
 -- Internals: (none)
 -- Uses: Drive.Places
 -- Later: Drive.Queue, Drive.Log (DR.Remove, DR.Changed, DR.CountWrong at run time)
@@ -447,4 +447,104 @@ function DR.Careful(text, channel, sender)
 		return "lead", reason, want
 	end
 	return "lead", not hasAsk and "no asking word" or (want == "noplace" and "no place named" or "unclear destination"), want
+end
+
+---------------------------------------------------------------------------
+-- A price named in a public request (the driver's "Skip requests that offer less than my price")
+---------------------------------------------------------------------------
+
+local COIN = { g = 10000, gp = 10000, gold = 10000, s = 100, sil = 100, silver = 100, c = 1, cu = 1, copper = 1 }
+local PAY_MARK = { pay = true, paying = true, ["for"] = true, offer = true, offering = true, give = true, giving = true, tip = true, tipping = true }
+local TIME_MARK = { ["in"] = true, within = true, after = true }
+
+local function readNumber(str)
+	str = str:gsub("[%.,]+$", "")
+	if str:match("^%d+,%d%d%d$") then str = str:gsub(",", "")
+	elseif str:match("^%d+,%d%d?$") then str = str:gsub(",", ".") end
+	return tonumber(str)
+end
+
+-- The words just before position i of s (at most two, lower case).
+local function wordsBefore(s, i)
+	local a, b
+	for w in s:sub(math.max(1, i - 24), i - 1):gmatch("%a+") do a, b = b, w end
+	return a, b
+end
+
+-- The price a public line offers, in copper: "70s", "70 silver", "1g", "1.5g", "1g50s", "50c", "free". A tip is extra money, so the word tip alone is no price.
+-- nil when it names none (a bare number is no price), or names several and none stands next to a word like
+-- pay / for / paying / offering.
+function DR.OfferedPrice(text)
+	if type(text) ~= "string" then return nil end
+	local s = (text:lower():gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
+	local found, i, n = {}, 1, #s
+	while i <= n do
+		local numStr = s:match("^%d[%d%.,]*", i)
+		if numStr and (i == 1 or not s:sub(i - 1, i - 1):match("%w")) then
+			local cur, total, last, any = i, 0, math.huge, false
+			while true do
+				local ns = s:match("^%d[%d%.,]*", cur)
+				if not ns then break end
+				local ne = cur + #ns
+				local us = s:match("^ ?(%a+)", ne)
+				local mult = us and COIN[us]
+				if not mult or mult >= last then
+					-- "1g50": two digits tight after gold are silver
+					local tight = (any and last == 10000 and ns:match("^%d%d?$") and s:sub(cur - 1, cur - 1):match("%a")) and ns or nil
+					if tight then total = total + tonumber(tight) * 100 cur = ne end
+					break
+				end
+				local v = readNumber(ns)
+				if not v then any = false break end
+				total, last, any = total + v * mult, mult, true
+				cur = ne + (s:sub(ne, ne) == " " and 1 or 0) + #us
+				local after = s:sub(cur, cur)
+				if after:match("%a") then any = false break end -- "70sec", "5 coins": a word, not a unit
+				if s:sub(cur, cur) == " " then
+					local nxt = s:match("^ (%d[%d%.,]*)", cur)
+					if nxt then cur = cur + 1 end
+				end
+			end
+			if any then
+				local a, b = wordsBefore(s, i)
+				if not (TIME_MARK[b or ""] and total < 10000) then
+					found[#found + 1] = { v = math.floor(total + 0.5), mark = (PAY_MARK[a or ""] or PAY_MARK[b or ""]) and true or false }
+				end
+			end
+			i = math.max(cur, i + #numStr)
+		else
+			i = i + 1
+		end
+	end
+	if #found == 0 then
+		for w in s:gmatch("%a+") do
+			if w == "free" then return 0 end
+		end
+		return nil
+	end
+	local only, marked = nil, nil
+	for _, f in ipairs(found) do
+		if only == nil then only = f.v elseif only ~= f.v then only = false end
+		if f.mark then
+			if marked == nil then marked = f.v elseif marked ~= f.v then marked = false end
+		end
+	end
+	if only then return only end
+	return marked or nil
+end
+
+-- What the driver asks for a ride to this place (copper). One price for every place today.
+function DR.PriceFor(place)
+	local ch = DR.char and DR.char()
+	return tonumber(ch and ch.price) or W.MIN_PRICE or 5000
+end
+
+-- true, offered, mine when the line names a price below the driver's own (and the switch is on).
+function DR.OfferBelowPrice(text, place)
+	if DR.opts and DR.opts().skipLowOffers == false then return false end
+	local offered = DR.OfferedPrice(text)
+	if offered == nil then return false end
+	local mine = DR.PriceFor(place)
+	if mine > 0 and offered < mine then return true, offered, mine end
+	return false
 end
