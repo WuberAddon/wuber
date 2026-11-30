@@ -391,6 +391,7 @@ G.settings1 = {
 	{ id = "Count a smaller payment as paid <Button> @Find.lua", action = "click", on = "settings_search", expect = "changed" },
 	{ id = "(long text) <Button> @Find.lua", action = "click", on = "settings_search", expect = "changed" },
 	{ id = "Lowest price I accept <Button> @Find.lua", action = "click", on = "settings_search", expect = "changed" },
+	{ id = "What Wuber sends <Button> @Find.lua", action = "click", on = "settings_search", expect = "changed" },
 	{ id = "zzqx <Frame> @Find.lua", action = "click", on = "settings_nomatch", expect = "same", why = "edit field: a click only gives it the cursor, nothing else shows" },
 	{ id = "zzqx <EditBox> @Find.lua", action = "click", on = "settings_nomatch", expect = "same", why = "edit field: a click only gives it the cursor, nothing else shows" },
 	{ id = "Clear <Button> @Find.lua", action = "click", on = "settings_nomatch", expect = "changed" },

@@ -205,6 +205,7 @@ function DR.CanLine(kind, c)
 		-- accepted, and waiting only for room: this driver invites by themselves, is not paused and leads the group
 		if not (type(DR.opts) == "function" and DR.opts().autoInvite) then return false, "you invite riders yourself" end
 		if type(DR.IsPaused) == "function" and DR.IsPaused() then return false, "paused" end
+		if type(DR.AutoPauseReason) == "function" and DR.AutoPauseReason() then return false, "paused" end
 		if type(DR.IsLeader) ~= "function" or not DR.IsLeader() then return false, "not the group's leader" end
 		if firstInLine() ~= c then return false, "not first in your line" end
 		if W.Now() - (tonumber(c.at) or W.Now()) < DR.LINES.wait then return false, "in your line under " .. DR.LINES.wait .. " seconds" end

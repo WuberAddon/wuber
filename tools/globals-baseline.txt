@@ -127,6 +127,7 @@ read UnitIsGroupLeader
 read UnitIsPlayer
 read UnitIsUnit
 read UnitFullName
+read UnitIsAFK
 read UnitIsVisible
 read UnitLevel
 read UnitName

@@ -43,6 +43,7 @@ local function idlePlan(plan)
 		elseif c.state == "queued" then queued = queued or c end
 	end
 	local paused = call("IsPaused") == true
+	local autoLine = call("AutoPauseLine") -- (driver auto pause) "Paused: away" and the like, or nil
 	-- (2.4) a rider DR.NextSummon passed over because the game says they have a summon waiting already (DR.SummonHeld)
 	local held = call("SummonHeld", plan.station)
 	if waiting then
@@ -60,6 +61,10 @@ local function idlePlan(plan)
 	elseif invited then
 		plan.title = "Invited " .. short(invited.name)
 		plan.sub = "waiting for them to join the group"
+	elseif autoLine and queued then
+		plan.color = "wait"
+		plan.title = autoLine
+		plan.sub = count("queued") .. " waiting: nobody new is invited until you are back"
 	elseif queued and paused then
 		plan.color = "wait"
 		plan.title = "Paused - " .. count("queued") .. " waiting"
@@ -70,6 +75,10 @@ local function idlePlan(plan)
 		local byHand = call("ClickInvites", queued) == true
 		plan.sub = (byHand and "click a name in the list to invite")
 			or (isLeader() and "the invite goes out as soon as there is room" or "the group leader invites")
+	elseif autoLine and not paused then
+		plan.color = "wait"
+		plan.title = autoLine
+		plan.sub = "nobody new is invited until you are back"
 	elseif paused then
 		plan.color = "wait"
 		plan.title = "Paused"
