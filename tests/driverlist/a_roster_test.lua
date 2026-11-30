@@ -92,20 +92,20 @@ end)
 
 -- age an entry: seconds ago
 local function seenAgo(r, key, secs)
-	r.W.db.seenDrivers[key].at = time() - secs
+	r.W.db.seenDrivers[key].at = r.env.time() - secs
 end
 
 test("driver list A: RecentPlaces: 48 hours, 2 or more drivers a place, no unlisted, no entries without a place, at most 3", function()
 	local w, r = rider()
 	local DL = r.W.DriverList
-	eq(#DL.RecentPlaces(time()), 0, "nobody seen: nothing")
+	eq(#DL.RecentPlaces(r.env.time()), 0, "nobody seen: nothing")
 	beacon(w, "Org One", { dest = "Orgrimmar" })
-	eq(#DL.RecentPlaces(time()), 0, "one driver at a place: not shown")
+	eq(#DL.RecentPlaces(r.env.time()), 0, "one driver at a place: not shown")
 	beacon(w, "Org Two", { dest = "Orgrimmar" })
 	beacon(w, "Org Three", { dest = "Orgrimmar" })
 	beacon(w, "Und One", { dest = "Undercity" })
 	beacon(w, "Und Two", { dest = "Undercity" })
-	local list = DL.RecentPlaces(time())
+	local list = DL.RecentPlaces(r.env.time())
 	eq(#list, 2, "two places")
 	eq(list[1].place, "Orgrimmar", "most first")
 	eq(list[1].count, 3, "three drivers")
@@ -113,25 +113,25 @@ test("driver list A: RecentPlaces: 48 hours, 2 or more drivers a place, no unlis
 	eq(list[2].count, 2)
 	-- older than 48 hours: not counted
 	seenAgo(r, "und two", 49 * 3600)
-	list = DL.RecentPlaces(time())
+	list = DL.RecentPlaces(r.env.time())
 	eq(#list, 1, "Undercity falls to one driver")
 	seenAgo(r, "und two", 47 * 3600)
-	eq(#DL.RecentPlaces(time()), 2, "47 hours: counted again")
+	eq(#DL.RecentPlaces(r.env.time()), 2, "47 hours: counted again")
 	-- opted out of the starter list (field 16 "0"): not counted
 	beacon(w, "Und Two", { dest = "Undercity", starter = "0" })
 	seenAgo(r, "und two", 60)
-	eq(#DL.RecentPlaces(time()), 1, "an opted-out driver is not counted")
+	eq(#DL.RecentPlaces(r.env.time()), 1, "an opted-out driver is not counted")
 	beacon(w, "Und Two", { dest = "Undercity" })
-	eq(#DL.RecentPlaces(time()), 2, "listed again: counted")
+	eq(#DL.RecentPlaces(r.env.time()), 2, "listed again: counted")
 	-- an old entry with no place: not counted
 	r.W.db.seenDrivers["und one"].place = nil
-	eq(#DL.RecentPlaces(time()), 1, "no place: not counted")
+	eq(#DL.RecentPlaces(r.env.time()), 1, "no place: not counted")
 	-- at most 3 places
 	for _, p in ipairs({ "Stormwind City", "Ironforge", "Thunder Bluff", "Booty Bay" }) do
 		beacon(w, p .. " A", { dest = p })
 		beacon(w, p .. " B", { dest = p })
 	end
-	local many = DL.RecentPlaces(time())
+	local many = DL.RecentPlaces(r.env.time())
 	eq(#many, 3, "never more than 3")
 	eq(many[1].place, "Orgrimmar", "the biggest first")
 	for _, e in ipairs(many) do ok(e.count >= 2, "a count of 2 or more") end
@@ -146,7 +146,7 @@ test("driver list A: sending nothing: the roster and counts send no message and 
 	beacon(w, "Org Two", { dest = "Orgrimmar" })
 	local sent = #w.addonLog
 	r.W.DriverList.Sorted("ready", { free = true })
-	r.W.DriverList.RecentPlaces(time())
+	r.W.DriverList.RecentPlaces(r.env.time())
 	eq(#w.addonLog, sent, "no addon message")
 	T.clean(w)
 end)
