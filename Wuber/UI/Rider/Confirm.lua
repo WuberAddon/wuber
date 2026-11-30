@@ -295,6 +295,11 @@ local function buildConfirm(body)
 	card.driver = T.Text(row, "caption", "muted", "LEFT", "regular")
 	card.driver:SetPoint("TOPLEFT", row, "TOPLEFT", 74, -40)
 	card.driver:SetWidth(INNER - 74 - favRoom - 2)
+	-- (driver list) the driver's note, under the grey line (wraps; the card grows)
+	card.note = T.Text(row, "caption", "muted", "LEFT", "regular")
+	card.note:SetPoint("TOPLEFT", row, "TOPLEFT", 74, -58)
+	card.note:SetWidth(INNER - 74 - favRoom - 2)
+	card.note:Hide()
 	card.heart:SetPoint("RIGHT", row, "RIGHT", -(12 + math.max(0, math.ceil((favW - heartW) / 2))), 6)
 	card.heart.word = T.Text(card.heart, "caption", "muted", "CENTER", "regular")
 	card.heart.word:SetPoint("TOP", card.heart, "BOTTOM", 0, 2)
@@ -490,10 +495,26 @@ local function buildConfirm(body)
 			local one = T.DrawnSize(card.driver.wuberPx or "caption")
 			extra = math.max(13, math.ceil((N(card.driver:GetStringHeight()) or one) - one))
 		end
-		local rowH = (again and Mod.ROW_AGAIN or 70) + extra
+		-- (driver list) the note under the grey line, when notes are on and the driver sent one
+		local LB = W.Mod("UI.Rider.ListBar")
+		local note = LB and LB.NoteOf(d)
+		local noteH = 0
+		if note then
+			card.note:SetText(note)
+			card.note:ClearAllPoints()
+			card.note:SetPoint("TOPLEFT", row, "TOPLEFT", 74, -(58 + extra))
+			UI.FitOrWrap(card.note)
+			local one = T.DrawnSize(card.note.wuberPx or "caption")
+			noteH = math.max(13, math.ceil(N(card.note:GetStringHeight()) or one))
+			card.note:Show()
+		else
+			card.note:SetText("")
+			card.note:Hide()
+		end
+		local rowH = (again and Mod.ROW_AGAIN or 70) + extra + noteH
 		if card.again then
 			card.again:ClearAllPoints()
-			card.again:SetPoint("TOPLEFT", card.row, "TOPLEFT", 74, -58 - extra)
+			card.again:SetPoint("TOPLEFT", card.row, "TOPLEFT", 74, -58 - extra - noteH)
 		end
 		row:SetHeight(rowH)
 		card.avatar:SetVertexColor(T.RGB(d.creator and "goldDeep" or "accent"))
