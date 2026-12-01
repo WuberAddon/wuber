@@ -9,7 +9,7 @@ return function(Hunt)
 		if inCombat(ctx) then ctx:na("in combat") end
 		local M = wn(ctx)
 		if not M then ctx:cannot("no UI.WhatsNew") end
-		local ver = v or M.Version() or "2.4.4"
+		local ver = v or M.Version() or "2.4.7"
 		local ok = M.Show(ver, expanded)
 		ctx:note("show What's new for " .. tostring(ver))
 		ctx:advance(0.3)
@@ -82,7 +82,7 @@ return function(Hunt)
 		needs = { phone = "closed" },
 		when = function(sit) return sit.combat ~= "before" and sit.ride == "none" end,
 		check = function(ctx)
-			local M, c = showCard(ctx, "2.4.4", false)
+			local M, c = showCard(ctx, "2.4.7", false)
 			if not ctx:visible(c.got) then ctx:na("See what's new button not visible") end
 			ctx.me:clickOn(c.got)
 			ctx:note("click See what's new")
@@ -105,12 +105,12 @@ return function(Hunt)
 		needs = { phone = "closed" },
 		when = function(sit) return sit.combat ~= "before" and sit.ride == "none" end,
 		check = function(ctx)
-			local M, c = showCard(ctx, "2.4.4", false)
+			local M, c = showCard(ctx, "2.4.7", false)
 			if not ctx:visible(c.notNow) then ctx:na("Not now link not visible") end
 			ctx.me:clickOn(c.notNow)
 			ctx:note("click Not now")
 			ctx:advance(0.4)
-			if c:IsShown() or ctx.W.db.newsSeen ~= "2.4.4" or M.Pending() ~= nil then
+			if c:IsShown() or ctx.W.db.newsSeen ~= "2.4.7" or M.Pending() ~= nil then
 				ctx:fail("Clicking Not now did not close card and record newsSeen.", "newsSeen=" .. tostring(ctx.W.db.newsSeen))
 			end
 		end,
@@ -125,12 +125,12 @@ return function(Hunt)
 		needs = { phone = "closed" },
 		when = function(sit) return sit.combat ~= "before" and sit.ride == "none" end,
 		check = function(ctx)
-			local M, c = showCard(ctx, "2.4.4", true)
+			local M, c = showCard(ctx, "2.4.7", true)
 			if not ctx:visible(c.got) then ctx:na("Got it button not visible") end
 			ctx.me:clickOn(c.got)
 			ctx:note("click Got it")
 			ctx:advance(0.4)
-			if c:IsShown() or ctx.W.db.newsSeen ~= "2.4.4" or M.Pending() ~= nil then
+			if c:IsShown() or ctx.W.db.newsSeen ~= "2.4.7" or M.Pending() ~= nil then
 				ctx:fail("Clicking Got it did not close card and record newsSeen.", "newsSeen=" .. tostring(ctx.W.db.newsSeen))
 			end
 		end,
@@ -145,12 +145,12 @@ return function(Hunt)
 		needs = { phone = "closed" },
 		when = function(sit) return sit.combat ~= "before" and sit.ride == "none" end,
 		check = function(ctx)
-			local M, c = showCard(ctx, "2.4.4", false)
+			local M, c = showCard(ctx, "2.4.7", false)
 			if not ctx:visible(c.close) then ctx:na("close cross not visible") end
 			ctx.me:clickOn(c.close)
 			ctx:note("click close cross")
 			ctx:advance(0.4)
-			if c:IsShown() or ctx.W.db.newsSeen ~= "2.4.4" or M.Pending() ~= nil then
+			if c:IsShown() or ctx.W.db.newsSeen ~= "2.4.7" or M.Pending() ~= nil then
 				ctx:fail("Clicking close cross did not record newsSeen.", "newsSeen=" .. tostring(ctx.W.db.newsSeen))
 			end
 		end,
@@ -166,11 +166,11 @@ return function(Hunt)
 		when = function(sit) return sit.combat ~= "before" and sit.ride == "none" end,
 		check = function(ctx)
 			ctx.W.db.newsSeen = "2.3.4"
-			local M, c = showCard(ctx, "2.4.4", false)
+			local M, c = showCard(ctx, "2.4.7", false)
 			ctx.w:enterCombat(ctx.me)
 			ctx:note("enter combat with What's new open")
 			ctx:advance(0.2)
-			if c:IsShown() or ctx.W.db.newsSeen ~= "2.3.4" or M.Pending() ~= "2.4.4" then
+			if c:IsShown() or ctx.W.db.newsSeen ~= "2.3.4" or M.Pending() ~= "2.4.7" then
 				ctx.w:leaveCombat(ctx.me)
 				ctx:fail("Combat did not hide What's new without marking it seen.", "newsSeen=" .. tostring(ctx.W.db.newsSeen))
 			end
@@ -188,7 +188,7 @@ return function(Hunt)
 		when = function(sit) return sit.combat ~= "before" and sit.ride == "none" end,
 		check = function(ctx)
 			ctx.W.db.newsSeen = "2.3.4"
-			local M, c = showCard(ctx, "2.4.4", false)
+			local M, c = showCard(ctx, "2.4.7", false)
 			ctx.w:enterCombat(ctx.me)
 			ctx:advance(0.1)
 			local blk = M.Block()
@@ -214,7 +214,7 @@ return function(Hunt)
 			ctx:advance(2.5)
 			local wf = ctx.me.env.WuberFrame
 			if not (wf and wf:IsShown()) then ctx:na("WuberFrame not shown") end
-			local M, c = showCard(ctx, "2.4.4", false)
+			local M, c = showCard(ctx, "2.4.7", false)
 			local function rect(f)
 				local u = (ctx.me.env.UIParent and ctx.me.env.UIParent:GetEffectiveScale()) or 1
 				local s = (f.GetEffectiveScale and f:GetEffectiveScale()) or u
@@ -267,10 +267,10 @@ return function(Hunt)
 			local M = wn(ctx)
 			if not M then ctx:cannot("no UI.WhatsNew") end
 			local orig = ctx.W.VERSION
-			ctx.W.VERSION = "2.4.4-dev"
+			ctx.W.VERSION = "2.4.7-dev"
 			local parsed = M.Version()
 			ctx.W.VERSION = orig
-			if parsed ~= "2.4.4" then
+			if parsed ~= "2.4.7" then
 				ctx:fail("Mod.Version did not strip -dev suffix.", "parsed=" .. tostring(parsed))
 			end
 		end,
