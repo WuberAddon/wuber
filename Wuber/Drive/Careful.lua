@@ -402,6 +402,21 @@ function DR.OopsLog(n)
 	return out
 end
 
+-- True when the line names a mage, or its only topic words are portal / port / tp words (no summon or Warlock word).
+local PORTAL_WORD = { portal = true, portals = true, port = true, ports = true, tp = true, tele = true, teleport = true,
+	poral = true, porals = true, protal = true, portl = true }
+local MAGE_WORD = { mage = true, mages = true }
+local LOCK_WORD = { warlock = true, warlocks = true, lock = true, locks = true, lfs = true }
+local function mageAsk(words)
+	local portal = false
+	for _, w in ipairs(words) do
+		if MAGE_WORD[w] then return true end
+		if PORTAL_WORD[w] then portal = true
+		elseif LOCK_WORD[w] or (DR.Summonish and DR.Summonish(w)) then return false end
+	end
+	return portal
+end
+
 -- Decides whether a chat line clearly asks for a summon for the sender.
 -- channel: "whisper" or "public". sender: optional player name. Returns verdict ("invite", "lead", "ignore") and a plain reason.
 function DR.Careful(text, channel, sender)
@@ -447,7 +462,12 @@ function DR.Careful(text, channel, sender)
 		end
 		return "lead", reason, want
 	end
-	return "lead", not hasAsk and "no asking word" or (want == "noplace" and "no place named" or "unclear destination"), want
+	-- (the maintainer, 1 Dec 2026) a public line becomes a rider only when it asks for a place we serve: a line with
+	-- no place or an unclear one ("LF MAGE portal", "summon plz") is ignored; whispers are not read here
+	if want ~= "match" then
+		return "ignore", mageAsk(allWords) and "asks for a mage's portal" or (want == "noplace" and "no place named" or "unclear destination"), want
+	end
+	return "lead", "no asking word", want
 end
 
 ---------------------------------------------------------------------------

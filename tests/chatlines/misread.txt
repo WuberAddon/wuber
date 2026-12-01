@@ -7,7 +7,8 @@
 # Not the chat gauntlet (tests/fixtures/gauntlet): that is a big generated sample; this is the short kept list.
 ignore	Port Orgrimmar	the bare place name in Trade (an example the author gave)
 ignore	WTS Port Orgrimmar 2g, WTB mage portal to SW	a seller's advert that also says WTB
-lead	LF sleeping bag summons	real line: a summon of a thing, not a ride; wait as a lead, never invite
+ignore	LF sleeping bag summons	real line: a summon of a thing, not a ride; no place named, so never listed (the maintainer, 1 Dec 2026)
+ignore	LF MAGE portal	real line (Trade, 1 Dec 2026): asks a mage for a portal and names no place; never listed
 ignore	WTS summons to Orgrimmar 1g, whisper me inv	a seller's advert taken for a buyer
 ignore	WTS summons to Orgrimmar 1g, w me	a seller's advert, short form
 ignore	[Wuber] Summons to Orgrimmar, whisper me	another driver's tagged advert is never a buyer

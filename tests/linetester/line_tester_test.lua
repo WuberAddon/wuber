@@ -42,7 +42,7 @@ local CASES = {
 	{ name = "price below mine", src = "public", text = "lf summon to uc paying 70s", action = "skip", reason = "offers 70s, below 1g" },
 	{ name = "price at mine", src = "public", text = "lf summon to uc paying 1g", action = "invite", reason = "clear request" },
 	{ name = "price above mine", src = "public", text = "lf summon to uc paying 2g", action = "invite", reason = "clear request" },
-	{ name = "no place", src = "public", text = "anyone summon pls?", action = "lead", reason = "no place named" },
+	{ name = "no place", src = "public", text = "anyone summon pls?", action = "ignore", reason = "no place named" }, -- (the maintainer, 1 Dec 2026: only my place is listed)
 	{ name = "empty", src = "public", text = "   ", action = "ignore", reason = "nothing typed" },
 	{ name = "whisper request", src = "whisper", text = "summon to uc please", action = "invite" },
 	{ name = "whisper price below mine", src = "whisper", text = "summon to uc for 70s", action = "skip", reason = "offers 70s, below 1g" },
