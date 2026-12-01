@@ -596,25 +596,40 @@ test("b18_upgrade_matrix: (e) nothing grows without bound across 50 reloads", fu
 end)
 
 test("b18_upgrade_matrix: (f) login memory budget is not changed by old data", function()
-	local function measureLoginKB(saved)
+	-- Same method as the scenes login test (tests/lib/scenecount.lua): a full collect (twice) before and after
+	-- each reading, and one throw-away login of the same shape first, so first-login caches and the garbage
+	-- of earlier logins do not depend on test order. Each shape is read three times and the lowest figure kept:
+	-- a collect cannot make a figure smaller than what the login really holds, so this removes only GC timing.
+	local function fullCollect()
 		collectgarbage("collect")
 		collectgarbage("collect")
-		local before = collectgarbage("count")
+		return collectgarbage("count")
+	end
+	local function loginOnce(saved)
 		local w = newWorld({ realm = H.FOUNDER_REALM })
 		local c = driver(w, DRIVER_NAME, { saved = saved })
 		settle(w)
-		collectgarbage("collect")
-		local after = collectgarbage("count")
-		clean(w)
-		return after - before
+		return w, c
+	end
+	local function measureLoginKB(saved)
+		do local w0 = loginOnce(saved) clean(w0) end
+		local best
+		for _ = 1, 3 do
+			local before = fullCollect()
+			local w = loginOnce(saved)
+			local after = fullCollect()
+			clean(w)
+			local kb = after - before
+			if not best or kb < best then best = kb end
+		end
+		return best
 	end
 
-	-- Warm up once so one-time Lua caches don't skew the first measurement
-	measureLoginKB(nil)
 	local freshKB = measureLoginKB(nil)
 	local v1KB = measureLoginKB({ Wuber = shapeV1Early() })
 	local v2KB = measureLoginKB({ Wuber = shapeV2PrePaid() })
 	local v23KB = measureLoginKB({ Wuber = shapeV23Pre24() })
+	if os.getenv("WUBER_B18_PRINT") then print(("b18 login KB fresh=%.1f v1=%.1f v2=%.1f v23=%.1f"):format(freshKB, v1KB, v2KB, v23KB)) end
 
 	-- Old realistic SavedVariables must not add more than 512 KB over a fresh login
 	local budgetKB = 512
