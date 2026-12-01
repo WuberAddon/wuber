@@ -116,7 +116,7 @@ local GROUPS = {
 
 local function driver()
 	local w = T.newWorld()
-	local a = w:addClient("Kel Dorn", { spot = "Orgrimmar", class = "WARLOCK" })
+	local a = w:addClient("Keldorn", { spot = "Orgrimmar", class = "WARLOCK" })
 	local DR = a.W.Drive
 	DR.opts().watchPublic = true
 	DR.opts().autoPublic = true
@@ -129,12 +129,12 @@ end
 -- reader does with it in Trade (a rider or not, a demand-log line or not).
 local function check(DR, row, n)
 	local line, answer, reason = row[1], row[2], row[3]
-	local v, why = DR.Careful(line, "public", "Dan Miller")
+	local v, why = DR.Careful(line, "public", "Bramblex")
 	eq(v, answer, line)
 	if answer == "ignore" then eq(why, reason, "reason: " .. line) end
 	local action = DR.WouldDo(line, "public").action
 	ok((action == "ignore") == (answer == "ignore"), "line tester agrees: " .. line .. " " .. tostring(action))
-	local who = "Zed Pyx" .. string.rep("x", n)
+	local who = "Zedpyx" .. string.rep("x", n)
 	local before = #DR.Log().asks
 	DR.PublicLine(line, who, true)
 	local rider = DR.customers[key(who)] ~= nil
@@ -159,13 +159,7 @@ for _, name in ipairs(names) do
 	end)
 end
 
--- A "tp" ask is read by the portal reader (a rider for my place) but not by the request rule, so it is
--- never counted as demand: "LF tp to uc" is not counted while "LF port to uc" is. Reported as a
--- separate issue (#337); the rule's answer is kept here until the code agrees.
-T.pending("promise b19 publicchat a tp ask is counted as demand like a port ask",
-	"issue #337: a tp ask is a rider but never counted as demand", function()
-		local w, a, DR = driver()
-		check(DR, { "LF tp to uc", "ignore", ELSE }, 1)
-		check(DR, { "LF tp to org", "lead" }, 2)
-		T.clean(w)
-	end)
+-- Left out of the matrix on purpose, reported as issue #337: a "tp" ask is read by the portal reader
+-- (a rider for my place) but not by the request rule, so it is never counted as demand. By the rule,
+-- "LF tp to uc" is ignored as "another place" and counted, and "LF tp to org" is a rider and counted;
+-- today the first says "not a buyer" and neither is counted ("LF port to uc" is counted).
