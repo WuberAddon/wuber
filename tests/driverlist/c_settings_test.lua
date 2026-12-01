@@ -94,18 +94,18 @@ for _, wide in ipairs({ false, true }) do
 	end)
 end
 
-test("driver list C: Show drivers' notes off sets W.db.showNotes = false, on clears it", function()
+test("driver list C: Show drivers' notes off sets W.db.showDriverNotes = false, on clears it", function()
 	local w, c, st = open(false)
-	local sw = st.controls.showNotes
+	local sw = st.controls.showDriverNotes
 	ok(sw, "the switch is on the Riding page")
 	eq(sw.get(), true, "on by default")
-	eq(c.W.db.showNotes, nil, "nothing saved while on")
+	eq(c.W.db.showDriverNotes, nil, "nothing saved while on")
 	c:clickOn(sw)
 	w:advance(0.5)
-	eq(c.W.db.showNotes, false, "off: false")
+	eq(c.W.db.showDriverNotes, false, "off: false")
 	c:clickOn(sw)
 	w:advance(0.5)
-	eq(c.W.db.showNotes, nil, "on again: cleared")
+	eq(c.W.db.showDriverNotes, nil, "on again: cleared")
 	T.clean(w)
 end)
 

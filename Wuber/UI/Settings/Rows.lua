@@ -782,10 +782,10 @@ end
 
 local function buildNotesSwitch(c, y)
 	local LW = LISTWORDS
-	return toggleRow(c, y, "showNotes", LW.showName, LW.showDesc, LW.showTip,
-		function() return db().showNotes ~= false end,
+	return toggleRow(c, y, "showDriverNotes", LW.showName, LW.showDesc, LW.showTip,
+		function() return db().showDriverNotes ~= false end,
 		function(on)
-			if on then set("showNotes", nil) else set("showNotes", false) end
+			if on then set("showDriverNotes", nil) else set("showDriverNotes", false) end
 			if type(UI.Refresh) == "function" then UI.Refresh(true) end
 		end)
 end

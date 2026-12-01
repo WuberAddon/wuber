@@ -100,7 +100,7 @@ Unchanged: tap the row, Confirm, Request (R through the existing outbox, `NETK.R
 ## Saved data (SavedVariables, additive only)
 - `W.Char().drive.note` or the drive options table, string, default absent (per character, next to the price).
 - `W.db.ui.driverSort` = "price" | "ready" | "wait" | "rank", default absent = "price".
-- `W.db.showNotes` = false only when turned off.
+- `W.db.showDriverNotes` = false only when turned off.
 - `W.db.seenDrivers[key].place` = known place name, added when heard. Old entries without it are not counted.
 No migration: missing values mean the default.
 

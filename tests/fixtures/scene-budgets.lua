@@ -10,8 +10,9 @@
 --   2.4.4 first figures, measured in the fake game on the commit that added this file (counts exact; ms is a loose warning line).
 --   2.4.7 memory 13100 -> 13200 KB: the Settings, Driving "What would this line do?" row (a field, a two-way switch and a result line) is built with the rest of Settings at login and adds memory; the hosted figure with it was 13532 KB, which is over 13100 + 3 %.
 --   Regulars step 1 memory 13200 -> 13350 KB: the two Settings, Driving Regulars rows (rides needed, percent off) are built with the rest of Settings at login; the hosted runner measures 13710 KB with them (the local PC 13620 KB), which is over 13230 + 3 %; 13350 + 3 % = 13750 KB covers it.
+--   Driver list merged with Regulars step 1 memory 13350 -> 13650 KB: the note box, the privacy block and the list bar add to the Regulars rows; the local PC measures 13914 KB with both (13620 KB on main), which is over 13500 + 3 % = 13905; 13650 + 3 % = 14060 KB leaves the hosted runner (about 90 KB above local) room.
 return {
-	memory = { login_kb = 13500, frozen_at = "2.4.4 (first figure), raised 13100 to 13500 for the driver list (note box, list bar)" }, -- KB one login holds after a full collect; measured 12833 to 13066 before, 13393 to 13753 with the driver list (the figure moves about 250 KB between runs)
+	memory = { login_kb = 13650, frozen_at = "Driver list merged with Regulars step 1" }, -- KB one login holds after a full collect; measured 12833 to 13066 before, 13620 on main with the Regulars rows, 13914 with the driver list too (the figure moves about 250 KB between runs)
 	scenes = {
 	login                 = { chat = 0, sound = 0, alert = 0, raid = 0, auto = 1, ms = 1000 },
 	login_everything_off  = { chat = 0, sound = 0, alert = 0, raid = 0, auto = 1, ms = 1000 },

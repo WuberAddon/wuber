@@ -73,11 +73,11 @@ end
 function Mod.FreeOnly() return Mod.freeOnly == true end
 function Mod.SetFreeOnly(on) Mod.freeOnly = on and true or false end
 
--- The driver's note as the rider may see it, or nil: none sent, notes turned off (W.db.showNotes == false), or a
+-- The driver's note as the rider may see it, or nil: none sent, notes turned off (W.db.showDriverNotes == false), or a
 -- driver the rider hid. d: a driver view (UI.Drivers / UI.Driver) or a raw driver.
 function Mod.NoteOf(d)
 	if type(d) ~= "table" then return nil end
-	if W.db and W.db.showNotes == false then return nil end
+	if W.db and W.db.showDriverNotes == false then return nil end
 	local key = d.key
 	if key and type(W.IsHidden) == "function" and W.IsHidden(key) then return nil end
 	local raw = type(d.raw) == "table" and d.raw or d

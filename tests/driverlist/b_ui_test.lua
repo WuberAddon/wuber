@@ -226,7 +226,7 @@ test("driver list B: with Show drivers' notes off, or a hidden driver, no note s
 	beacon(w, "Noted Driver", { note = NOTE })
 	showHome(w, r)
 	ok(has(r, NOTE), "control: shown")
-	r.W.db.showNotes = false
+	r.W.db.showDriverNotes = false
 	r.W.UI.Refresh(true)
 	w:advance(1)
 	ok(not has(r, NOTE), "off: not on the row: " .. texts(r))
@@ -235,7 +235,7 @@ test("driver list B: with Show drivers' notes off, or a hidden driver, no note s
 	ok(not (r.env.GameTooltipTextLeft2:GetText() or ""):find(NOTE, 1, true), "off: not in the tip")
 	T.openConfirm(r, "noted driver")
 	ok(not has(r, NOTE), "off: not on Confirm")
-	r.W.db.showNotes = nil
+	r.W.db.showDriverNotes = nil
 	r.W.HideDriver("noted driver", true)
 	local LB = r.W.Mod("UI.Rider.ListBar")
 	eq(LB.NoteOf({ key = "noted driver", raw = { note = NOTE } }), nil, "a hidden driver's note never shows")
