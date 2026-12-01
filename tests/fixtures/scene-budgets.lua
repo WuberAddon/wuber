@@ -9,10 +9,11 @@
 -- Moves:
 --   2.4.4 first figures, measured in the fake game on the commit that added this file (counts exact; ms is a loose warning line).
 --   2.4.7 memory 13100 -> 13200 KB: the Settings, Driving "What would this line do?" row (a field, a two-way switch and a result line) is built with the rest of Settings at login and adds memory; the hosted figure with it was 13532 KB, which is over 13100 + 3 %.
+--   Lazy Settings memory 13350 -> 9220 KB: the Settings panel is built the first time the window opens, not at login; a login holds 8946 KB (local PC) instead of 13620 KB, and 9220 + 3 % is above the measured figure + 3 %.
 --   Regulars step 1 memory 13200 -> 13350 KB: the two Settings, Driving Regulars rows (rides needed, percent off) are built with the rest of Settings at login; the hosted runner measures 13710 KB with them (the local PC 13620 KB), which is over 13230 + 3 %; 13350 + 3 % = 13750 KB covers it.
 --   Driver list merged with Regulars step 1 memory 13350 -> 13800 KB: the note box, the privacy block and the list bar add to the Regulars rows; the local PC measures 13914 to 14075 KB with both over three runs (13620 KB on main), which is over 13500 + 3 % = 13905; 13800 + 3 % = 14214 KB leaves the hosted runner (about 90 KB above local) room.
 return {
-	memory = { login_kb = 13800, frozen_at = "Driver list merged with Regulars step 1" }, -- KB one login holds after a full collect; measured 12833 to 13066 before, 13620 on main with the Regulars rows, 14075 with the driver list too (the figure moves about 250 KB between runs)
+	memory = { login_kb = 9220, frozen_at = "Lazy Settings (built on the window's first open)" }, -- KB one login holds after a full collect; measured 8946 locally
 	scenes = {
 	login                 = { chat = 0, sound = 0, alert = 0, raid = 0, auto = 1, ms = 1000 },
 	login_everything_off  = { chat = 0, sound = 0, alert = 0, raid = 0, auto = 1, ms = 1000 },

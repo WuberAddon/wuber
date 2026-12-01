@@ -1039,7 +1039,7 @@ local function buildDriving(drive, dy)
 			if f and f.Sync then f:Sync() end
 		end
 	end
-	local REG_TIP = "Give a lower price to a rider who has already had enough rides from you. Set both numbers: how many rides they need (1 to 99) and how much off your price, in percent (1 to 50). Wuber counts the rides in your own earnings log, never goes under its lowest fare, and a lower price the rider typed and you accepted still wins. Nothing is sent and nothing is shown to the rider. Empty: off."
+	local REG_TIP = "Give a lower price to a rider who has already had enough rides from you. Set both numbers: how many rides they need (1 to 99) and how much off your price, in percent (1 to 50). Wuber counts the rides in your own earnings log, never goes under its lowest fare, and a lower price the rider typed and you accepted still wins. The rider gets no new line about it: the lower price simply appears in your normal price message. Empty: off."
 	dy = fieldRow(drive, dy, "drive.regularsAfter", "Regulars: rides needed", "Empty: off.", REG_TIP,
 		regGet("after"), regPut("after"), { max = 2, placeholder = "5" })
 	dy = fieldRow(drive, dy, "drive.regularsOff", "Regulars: percent off", "Empty: off.", REG_TIP,

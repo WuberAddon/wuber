@@ -422,6 +422,11 @@ end
 local FX_LEVELS = { full = true, light = true, off = true }
 local THEME_IDS = { classic = true, daylight = true, night = true, fel = true, ember = true, contrast = true, parchment = true, ocean = true, rose = true }
 
+-- saved lifetime totals that W.Stats and W.AddTrip can use: the table with its drivers and places tables
+local function totalsUsable(t)
+	return type(t) == "table" and type(t.drivers) == "table" and type(t.places) == "table"
+end
+
 function W.InitDB()
 	if type(WuberDB) ~= "table" then WuberDB = {} end
 	local db = WuberDB
@@ -452,9 +457,9 @@ function W.InitDB()
 	-- milestones those trips already earned, marked without any celebration
 	if not db.progressReady then
 		db.progressReady = true
-		if type(db.totals) ~= "table" then W.RebuildTotals() end
+		if not totalsUsable(db.totals) then W.RebuildTotals() end
 		if W.CheckMilestones then W.CheckMilestones(true) end
-	elseif type(db.totals) ~= "table" then
+	elseif not totalsUsable(db.totals) then
 		W.RebuildTotals()
 	elseif not db.totals.paidOnly and #db.rides < 100 then
 		-- totals from an older version counted unpaid rides; every trip is still saved (fewer than 100), so count again

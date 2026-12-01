@@ -43,6 +43,8 @@ local function open(w, c, opts)
 	local W = c.W
 	W.db.coach = true -- no first-open tips (their page is nil: always folded)
 	if opts.scale then W.db.scale = opts.scale end
+	-- Settings is built when the window first opens (not at login): build it now, so the spy below replaces its real fold registration as it did at login
+	if W.UI.state and W.UI.state.win then W.UI.BuildSettings(W.UI.state.win) end
 	local log = opts.noPages and { built = {}, calls = {} } or spyPages(c, opts.pages)
 	local fl = folds(c)
 	W.UI.Toggle(true)

@@ -389,6 +389,9 @@ G.settings1 = {
 	{ id = "My time is worth <Button> @Find.lua", action = "click", on = "settings_search", expect = "changed" },
 	{ id = "What riders see about you <Button> @Find.lua", action = "click", on = "settings_search", expect = "changed" }, -- (driver list C) "price" is in its words
 	{ id = "Drivers on the world map <Button> @Find.lua", action = "click", on = "settings_search", expect = "changed" },
+	{ id = "smaller payment <Frame> @Find.lua", action = "click", on = "settings_search_pay", expect = "same", why = "edit field: a click only gives it the cursor, nothing else shows" },
+	{ id = "smaller payment <EditBox> @Find.lua", action = "click", on = "settings_search_pay", expect = "same", why = "edit field: a click only gives it the cursor, nothing else shows" },
+	{ id = "Count a smaller payment as paid <Button> @Find.lua", action = "click", on = "settings_search_pay", expect = "changed" },
 	{ id = "(long text) <Button> @Find.lua", action = "click", on = "settings_search", expect = "changed" },
 	{ id = "Lowest price I accept <Button> @Find.lua", action = "click", on = "settings_search", expect = "changed" },
 	{ id = "What Wuber sends <Button> @Find.lua", action = "click", on = "settings_search", expect = "changed" },

@@ -417,6 +417,19 @@ function X.install(L, W)
 				return true
 			end }
 		added[#added + 1] = "settings_check_long"
+		-- (Regulars follow-up) the search "smaller payment": the tour's "price" search list is cut at the screen's height, and
+		-- the Regulars rows push "Count a smaller payment as paid" off it; this screen shows that row so its click stays tested
+		L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = { id = "settings_search_pay", side = "settings", unfold = true,
+			title = "Settings search: \"smaller payment\"",
+			run = function(w)
+				local r = settingsBase.run(w)
+				if r ~= true then return r end
+				local okp, P = pcall(w.Mod, "UI.Settings.Panel")
+				if not (okp and type(P) == "table" and type(P.search) == "function") then return "no settings search" end
+				P.search("smaller payment")
+				return true
+			end }
+		added[#added + 1] = "settings_search_pay"
 	end
 	-- (round 47 H, AUD-155) the Confirm screen's dial for a free zeppelin trip: "The zeppelin is free, about 25 min
 	-- slower" takes two lines at the unfolded verdict's 15 px, and the dial makes room for the second
