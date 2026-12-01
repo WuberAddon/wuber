@@ -2189,6 +2189,7 @@ for _, part in ipairs({ "core/registry_test", "core/base_test",
 	"drive/button_seen_test", "drive/blocked_toast_test", "ui/chatclear_test", "ui/crewoffer_clear_test", "run1_h_removal",
 	"scenes/scenes_test",
 	"upgrade/upgrade_saved_vars", -- F2: saved data of older versions upgrades cleanly
+	"upgrade/upgrade_truncated_totals", -- saved totals cut short (no drivers or places table) are counted again
 	"r24_d_hold", -- BRIEF24 F1 (group D): the alpha hold covers a texture's SetAlpha
 	"r24_e_proof", -- BRIEF24 F2 (group E): SetAlpha held during A.SlideIn / A.ZoomIn
 	"round8_d",
