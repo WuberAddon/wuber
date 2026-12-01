@@ -383,15 +383,25 @@ local function searchBox(p, f)
 	end
 	p:HookScript("OnShow", release)
 	p:HookScript("OnHide", release)
-	if type(hooksecurefunc) == "function" and type(W.UI) == "table" and type(W.UI.SelectTab) == "function" then
-		pcall(hooksecurefunc, W.UI, "SelectTab", release)
-	end
 	local watch = CreateFrame("Frame", nil, p)
 	pcall(watch.RegisterEvent, watch, "GLOBAL_MOUSE_DOWN")
 	watch:SetScript("OnEvent", function()
 		if eb:HasFocus() and not pressedInside() then release() end
 	end)
 	f.releaseKeys = release
+end
+
+-- made once at login (Window.lua), whether or not Settings is built yet: choosing a tab lets go of the search box's keyboard
+local tabsHooked = false
+function Mod.hookTabs()
+	if tabsHooked then return end
+	if type(hooksecurefunc) == "function" and type(W.UI) == "table" and type(W.UI.SelectTab) == "function" then
+		tabsHooked = true
+		pcall(hooksecurefunc, W.UI, "SelectTab", function()
+			local f = st.find
+			if f and f.releaseKeys then f.releaseKeys() end
+		end)
+	end
 end
 
 function Mod.build(p)
