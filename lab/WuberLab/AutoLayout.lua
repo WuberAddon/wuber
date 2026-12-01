@@ -492,6 +492,20 @@ screen({ id = "settings_check_long", side = "settings", unfold = true,
 		return true
 	end })
 
+-- (Regulars follow-up) the search "smaller payment": the tour's "price" search list is cut at the screen's height, and the Regulars
+-- rows push "Count a smaller payment as paid" off it; this screen shows that row
+screen({ id = "settings_search_pay", side = "settings", unfold = true,
+	title = "Settings search: \"smaller payment\"",
+	need = gate("the tour's settings", function() return haveTour("settings") end),
+	run = function(w)
+		local r = runOf("settings")(w)
+		if r ~= true then return r end
+		local Panel = mod(w, "UI.Settings.Panel")
+		if not (type(Panel) == "table" and type(Panel.search) == "function") then return "no settings search" end
+		Panel.search("smaller payment")
+		return true
+	end })
+
 -- (AUD-155) the Confirm screen's dial for a free zeppelin trip: "The zeppelin is free, about 25 min slower" takes two lines at the
 -- unfolded verdict's 15 px, and the dial makes room for the second
 screen({ id = "confirm_dial_zeppelin", side = "rider", unfold = true,
