@@ -493,7 +493,7 @@ local function pruneSeen()
 end
 
 -- A driver was heard (a beacon that passed the faction and fare filters).
-local function rememberSeen(key, name, addr, ruleset, unlisted)
+local function rememberSeen(key, name, addr, ruleset, unlisted, place)
 	local list = seenList()
 	local s = list[key]
 	local isNew = type(s) ~= "table"
@@ -502,6 +502,8 @@ local function rememberSeen(key, name, addr, ruleset, unlisted)
 	-- for tools/build-seeds.js: the driver's ruleset, and whether he opted out of the starter list
 	s.ruleset = ruleset or s.ruleset
 	s.unlisted = unlisted and true or nil
+	-- driver list: the known place he was last heard at (a place name only; none when he stood somewhere unknown)
+	s.place = (type(place) == "string" and place ~= "") and place or nil
 	list[key] = s
 	if isNew then pruneSeen() end
 end

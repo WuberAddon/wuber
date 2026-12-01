@@ -454,6 +454,8 @@ test("OpenMap: the hint shows once without OpenMap, never with it; the Settings 
 	r.W.UI.CloseSettings(true)
 	w:advance(1)
 	-- dismissed: gone, and after a reload never again
+	if r.W.UI.state.coaching then r:clickText("Skip tips") w:advance(1) end -- the first-open tips cover the lower list
+	r:scrollIntoView(r.W.UI.state.screens.home.mapHint.close) -- (driver list) the bar above the list puts the last row under the fold: the player scrolls
 	r:click(r.W.UI.state.screens.home.mapHint.close)
 	w:advance(1)
 	eq(#r:findText("Get OpenMap to see drivers on your world map"), 0, "dismissed")

@@ -9,6 +9,7 @@
 --   W.SetDriving, NETK.{RIDER_KEEP,PUSH_MAX,REPLY_QUIET,REPLY_CAP,STAGGER_MAX,BOOKED_FOR}
 -- Internals: beaconFor, chanFlag, dangerLevel, heardBeacon, heardPing, heardWhisperPing, impl, tickBeacon,
 --   tickPass (the passphrase flag to whisper riders riding with us), whisperBeacon; hook slots noteOnline (set by Net.Favourites), noteDirectory (Net.Discovery),
+--   noteWire (our D field 23, the driver's note) and noteHeard (field 23 of a heard D), both set by Net.DriverList; noteFull (set here: the note was left out, D too long),
 --   noteInvite (nothing sets it since round 12, when community invites were forbidden; still
 --   called when set)
 -- Uses: Net.Base, Net.Community, Net.Transport
@@ -179,10 +180,12 @@ local function heardBeacon(addr, name, key, f, proto, via, viaComm)
 	-- 2.4: field 22 = the driver's verified summons (1..99999); absent, not plain digits or out of range: nil
 	local rank = (f[22] or ""):match("^%d+$") and W.Int(f[22]) or nil
 	d.rank = (rank and rank >= 1 and rank <= 99999) and rank or nil
+	-- Build A of the driver list: field 23 = the driver's note (opt-in; absent, an older driver: none)
+	if Mod.noteHeard then W.Safe("note", Mod.noteHeard, d, f) else d.note = nil end
 	d.ruleset = W.RulesetOf(d.realm) or W.Ruleset()
 	if d.ver then
 		fb.direct[key] = { name = name, at = d.heard }
-		rememberSeen(key, name, addr, d.ruleset, d.unlisted)
+		rememberSeen(key, name, addr, d.ruleset, d.unlisted, d.destOk and d.dest or nil)
 		if Mod.noteDirectory then Mod.noteDirectory(key, name, d) end
 	end
 	local adv = fb.advertHeard and fb.advertHeard[key]
@@ -487,7 +490,8 @@ end
 -- "level:seconds") only while there is danger, 19 (round 9) "1" = riders see the ride passphrase,
 -- 20 (2.3.2) "0" = this Pioneer hid their emblem (FX.Emblem; hide-only), 21 (2.3.4, FEAT-01) the
 -- driver's average summon in whole seconds (only with 3 or more whole rides), 22 (2.4) the
--- driver's verified summons (1..99999, omitted when 0).
+-- driver's verified summons (1..99999, omitted when 0), 23 (driver list) the driver's note (Net.DriverList; only while set, and
+-- left out of a beacon that would pass 250 bytes with it: nothing else is shortened for it).
 local function beaconArgs(b)
 	local x = b.x and math.floor(b.x * 1000 + 0.5) or nil
 	local y = b.y and math.floor(b.y * 1000 + 0.5) or nil
@@ -495,8 +499,23 @@ local function beaconArgs(b)
 		W.VERSION, b.badge, b.queue, chanFlag(), W.RealmHere(), b.unlisted and "0" or "1" }
 	local tail = { b.summoner, (b.danger or 0) > 0 and (b.danger .. ":" .. (b.dangerSecs or 0)) or nil,
 		b.showPass and "1" or nil, (W.EmblemFlag and W.EmblemFlag()) or nil, b.avgSummon, b.rank }
+	local note = Mod.noteWire and Mod.noteWire() or nil
+	if type(note) == "string" and note ~= "" then tail[7] = note end
 	local last = 16
-	for i = 1, 6 do if tail[i] ~= nil then last = 16 + i end end
+	for i = 1, 7 do if tail[i] ~= nil then last = 16 + i end end
+	Mod.noteFull = nil
+	if tail[7] ~= nil then
+		-- the D with the note must fit in 250 bytes (AGENTS.md): else the note stays out of this beacon, every other field whole
+		local size = 1 + 1 + #tostring(W.PROTO)
+		for i = 1, 16 do size = size + 1 + #tostring(t[i] == nil and "" or t[i]) end
+		for i = 1, 6 do size = size + 1 + #tostring(tail[i] == nil and "" or tail[i]) end
+		size = size + 1 + #tail[7]
+		if size > 250 then
+			tail[7], Mod.noteFull = nil, true
+			last = 16
+			for i = 1, 6 do if tail[i] ~= nil then last = 16 + i end end
+		end
+	end
 	for i = 17, last do
 		local v = tail[i - 16]
 		if v == nil then v = "" end

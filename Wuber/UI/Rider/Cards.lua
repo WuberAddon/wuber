@@ -10,7 +10,7 @@
 --   fillCard(c, d, glow, hold) lays the group out again unless hold is true (the caller then calls group:Layout()).
 -- API: UI.IsFav, UI.ToggleFav, UI.HideDriver, UI.HeartButton, UI.DangerOf, UI.DangerLine
 -- Internals: applySearch, buildCard, buildSearch, chipFor, fillCard, heartButton, isFav, matches,
---   updatedText, shieldChip, usualSummon (FEAT-01 b: "about 45 sec" for an open driver with nobody waiting who sends
+--   updatedText, heardText (driver list: "heard 2 min ago" after 130 s), shieldChip, usualSummon (FEAT-01 b: "about 45 sec" for an open driver with nobody waiting who sends
 --   their average summon; the list card's right-hand line says "Usually about 45 sec", Confirm's grey line ends with it)
 -- Uses: UI.Kit
 -- Later: (none)
@@ -287,6 +287,10 @@ local function buildCard(parent)
 		if d.creator then lines = lines .. " A Wuber founder. Wuber was made by this driver's team." end
 		local look = T.PioneerLook(d.key) -- the shipped list only; a founder: none
 		if look then lines = lines .. " " .. T.PIONEER[look].tip .. "." end
+		local LB = W.Mod("UI.Rider.ListBar")
+		local noteOf = LB and LB.NoteOf
+		local note = noteOf and noteOf(d)
+		if note then lines = lines .. " Note: " .. note end
 		if self.updated then lines = lines .. " " .. self.updated .. "." end
 		if self.disabled then return lines .. " Paused for now." end
 		return lines .. (W.Advanced() and " Click to book. Right-click to favourite or hide." or " Click to book.")
@@ -528,6 +532,16 @@ local function updatedText(d)
 	return "Updated " .. W.Ago(now() - d.heard)
 end
 
+-- (driver list) "heard 2 min ago" for a driver not heard for more than 130 s (more than one missed beacon: beacons
+-- come every 60 s, give or take 10); nil while the driver is fresh
+local QUIET_AFTER = 130
+local function heardText(d)
+	if type(d) ~= "table" or not N(d.heard) then return nil end
+	local age = now() - d.heard
+	if age <= QUIET_AFTER then return nil end
+	return "heard " .. W.Ago(age)
+end
+
 -- (design 2) Fills a driver row. The state words that sat beside the heart ("Busy · 3 waiting", "Group full",
 -- "Usually about 45 sec", "Paused") join the second line as plain words (c.stateText keeps them alone); the row
 -- wraps and grows, nothing is cut or shrunk. hold: the caller lays the group out itself (Home: once for all rows).
@@ -542,8 +556,15 @@ local function fillCard(c, d, glow, hold)
 	if usual then state = "Usually " .. usual end
 	c.stateText = state
 	-- "To Undercity · No helpers"; who casts, when it isn't the driver
-	c.subText = "To " .. d.dest .. " · " .. (d.summoner and ("Summoned by " .. d.summoner) or helpersText(d))
-		.. (state and (" · " .. state) or "")
+	-- (driver list) the driver's note follows the place (the row wraps and grows, nothing is cut); a driver not heard for
+	-- 130 s says so at the end
+	local LB = W.Mod("UI.Rider.ListBar")
+	local noteOf = LB and LB.NoteOf
+	local note = noteOf and noteOf(d)
+	local quiet = heardText(d)
+	c.quiet = quiet ~= nil
+	c.subText = "To " .. d.dest .. (note and (" · " .. note) or "") .. " · " .. (d.summoner and ("Summoned by " .. d.summoner) or helpersText(d))
+		.. (state and (" · " .. state) or "") .. (quiet and (" · " .. quiet) or "")
 	-- (Group Finder) a driver the last search found listed there: the second line says where (it wraps, nothing is cut)
 	local GF = W.GroupFinder
 	local gz = GF and GF.ListedZone(d.key)
@@ -696,4 +717,5 @@ Mod.heartButton = heartButton
 Mod.isFav = isFav
 Mod.matches = matches
 Mod.updatedText = updatedText
+Mod.heardText = heardText
 Mod.usualSummon = usualSummon

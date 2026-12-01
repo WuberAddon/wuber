@@ -598,8 +598,12 @@ end)
 test("b18_upgrade_matrix: (f) login memory budget is not changed by old data", function()
 	-- Same method as the scenes login test (tests/lib/scenecount.lua): a full collect (twice) before and after
 	-- each reading, and one throw-away login of the same shape first, so first-login caches and the garbage
-	-- of earlier logins do not depend on test order. Each shape is read three times and the lowest figure kept:
-	-- a collect cannot make a figure smaller than what the login really holds, so this removes only GC timing.
+	-- of earlier logins do not depend on test order. Each shape is read five times and the MIDDLE figure kept.
+	-- The lowest is not safe: after some test orders one reading of a shape comes out about 1 MB under the others
+	-- (seen on the fresh shape: 8039 KB against 9004 KB for the rest), because memory that earlier tests left
+	-- reachable is let go during that login, so a fresh figure that low made old data look 1 MB dearer. One reading
+	-- can also come out higher (a table or the string table growing to its next size inside that login). The
+	-- middle of five ignores up to two such readings either way; the budget itself is unchanged.
 	local function fullCollect()
 		collectgarbage("collect")
 		collectgarbage("collect")
@@ -613,16 +617,21 @@ test("b18_upgrade_matrix: (f) login memory budget is not changed by old data", f
 	end
 	local function measureLoginKB(saved)
 		do local w0 = loginOnce(saved) clean(w0) end
-		local best
-		for _ = 1, 3 do
+		local readings = {}
+		for i = 1, 5 do
 			local before = fullCollect()
 			local w = loginOnce(saved)
 			local after = fullCollect()
 			clean(w)
-			local kb = after - before
-			if not best or kb < best then best = kb end
+			readings[i] = after - before
 		end
-		return best
+		if os.getenv("WUBER_B18_PRINT") then
+			local s = {}
+			for i, kb in ipairs(readings) do s[i] = ("%.1f"):format(kb) end
+			print("b18 readings " .. table.concat(s, " "))
+		end
+		table.sort(readings)
+		return readings[3]
 	end
 
 	local freshKB = measureLoginKB(nil)

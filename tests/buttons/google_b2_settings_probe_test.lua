@@ -11,6 +11,8 @@ local PROBES = {
 	-- Riding (Simple)
 	{ key = "tips", sec = "riding", adv = false, kind = "toggle",
 		get = function(W) return W.db.tipsOn ~= false end },
+	{ key = "showDriverNotes", sec = "riding", adv = false, kind = "toggle",
+		get = function(W) return W.db.showDriverNotes ~= false end },
 	{ key = "heardSellers", sec = "riding", adv = false, kind = "toggle",
 		get = function(W) return W.db.heardSellers == true end },
 	{ key = "flightOffers", sec = "riding", adv = false, kind = "toggle",
@@ -45,6 +47,9 @@ local PROBES = {
 		get = function(W) return W.Drive.opts().autoPublic == true end },
 	{ key = "starter", sec = "driving", adv = true, kind = "toggle",
 		get = function(W) local ch = W.Char(); return ch and ch.starter ~= false end },
+	-- (driver list C) the note box is per character; the notes switch clears W.db.showDriverNotes when on
+	{ key = "driverNote", sec = "driving", adv = true, kind = "field", alt = "Back at nine",
+		get = function(W) local ch = W.Char(); return ch and ch.driverNote or "" end },
 	{ key = "groupFinder", sec = "driving", adv = true, kind = "toggle",
 		get = function(W) return W.db.groupFinder == true end },
 	{ key = "drive.maxGroup", sec = "driving", adv = true, kind = "slider", alt = 10,

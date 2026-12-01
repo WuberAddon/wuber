@@ -29,6 +29,7 @@ Type `/wuber` (or `/ride`) or click the minimap button to open it; a short first
 - **Compare with flying:** Wuber shows how long flying there would take and cost, with "continues by boat" or "continues by zeppelin" where the route crosses the sea. Open drivers also show on the world map (a "Wuber only" switch dims the rest) and as price tags on the flight master's map.
 - **Book and follow your ride:** press the main button. Wuber accepts your driver's group invite for you and shows where the ride is ("Finding a driver", "Accepted", "Summoning", "Portal open", "Arrived") on a bar at the top. While you wait it says "Stay put" and "Accept the portal when it pops up."
 - **You stay in charge of your gold:** Wuber never trades for you. It shows what you owe while you type the amount into the trade window yourself, dims the pay card and warns you if a stranger opens a trade, and keeps track of part payments, change and trips.
+- **The driver list (new, not yet tried in the real game):** under the list, "Sort: Price" or "Sort: Ready now" and a "Free only" chip; a driver can add a short note that shows after their place and on the Confirm card; "Seen in the last 48 hours" names places where two or more drivers were open, never a driver. Drivers set their own price and note, and Wuber can't check them. Settings, Riding, "Show drivers' notes" turns the notes off.
 
 ## For drivers
 
@@ -36,6 +37,7 @@ Type `/wuber` (or `/ride`) or click the minimap button to open it; a short first
 - **Find buyers:** take bookings from riders, or pick up buyers from whispers and chat. Auto mode invites by itself only when a whisper clearly asks for a ride; anything it is not sure about waits in your list as a lead you can click, and "Oops, wrong invite" on a rider's row sorts out a mistake.
 - **Run it your way:** alone, with Warlock friends, or with several game windows of your own as a crew. "Raid summons" lets you run summons for your own raid at no charge, with the Warlocks you pick.
 - **See how you are doing:** the Drive tab shows your gold per open hour, a "Best hours" grid and, once enough summons are counted, your own average summon time ("Your summons"). Your driver title comes from summons that riders confirm.
+- **Note for riders (new, not yet tried in the real game):** Settings, Driving, "Note for riders" is empty, so nothing is added, until you type one. Every Wuber user on your realm and faction sees it while you are open. "What riders see about you", right above "List me in Wuber's starter list", says plainly everything riders can see while you are open.
 
 ## Simple mode and Advanced mode
 

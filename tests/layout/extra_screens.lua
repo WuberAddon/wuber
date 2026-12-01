@@ -983,6 +983,20 @@ function X.install(L, W)
 			end
 		end
 	end
+	-- (driver list, Build B) the list bar, the notes, the quiet driver and the recent places
+	do
+		local src = debug and debug.getinfo and debug.getinfo(1, "S").source or ""
+		local dir = src:match("^@(.*)[/\]")
+		-- (only with WUBER_LAYOUT_DRIVERLIST=1: every extra scene needs a Lab Auto check row and button probe lines)
+		local ch = dir and os.getenv("WUBER_LAYOUT_DRIVERLIST") == "1" and loadfile(dir .. "/driverlist_b_screens.lua")
+		if ch then
+			local okx, R = pcall(ch)
+			if okx and type(R) == "table" and R.install then
+				local oki, ids = pcall(R.install, L, W)
+				if oki and type(ids) == "table" then for _, id in ipairs(ids) do added[#added + 1] = id end end
+			end
+		end
+	end
 	-- (Group Finder, group D) the tallest card on the empty Home with a bounty to pin
 	do
 		local src = debug and debug.getinfo and debug.getinfo(1, "S").source or ""

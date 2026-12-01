@@ -15,7 +15,9 @@
 -- goes to the Drive tab) - the empty state's pill, or a chip above the list when others are listed too; you are
 -- never a bookable card. The empty line's usual hours need 5 sightings on 3 days (local time); else the last
 -- driver seen. No bounty or "usual" offer for the city you stand in.
--- Uses: UI.Kit, UI.Rider.HomeMap, UI.Rider.Cards
+-- Uses: UI.Kit, UI.Rider.HomeMap, UI.Rider.Cards, UI.Rider.ListBar
+-- (UI.Rider.ListBar draws the Sort and Free only chips under the place chips and the hidden-driver count and the recent
+-- places under the list; Home applies Free only and the chosen order and places those pieces.)
 -- Later: UI.Rider.HeardRows (UI.HeardBlock.Layout, Tick: the "Heard in chat" block under the drivers), UI.Fold (Register: the unfolded "ride" page), UI.Rider.WorldMap (Build, Show: its Here/World
 --   control and the world view in the side pane)
 -- Unfolded: the drivers' sheet fills the left pane from y 16; Home's map moves
@@ -26,11 +28,12 @@
 -- From: UI.lua 1859-2470 (Wuber 2.2.1)
 --
 local _, W = ...
-local Mod = W.Module("UI.Rider.Home", { "UI.Kit", "UI.Rider.HomeMap", "UI.Rider.Cards" })
+local Mod = W.Module("UI.Rider.Home", { "UI.Kit", "UI.Rider.HomeMap", "UI.Rider.Cards", "UI.Rider.ListBar" })
 
 local KitMod = W.Mod("UI.Kit")
 local HomeMapMod = W.Mod("UI.Rider.HomeMap")
 local CardsMod = W.Mod("UI.Rider.Cards")
+local ListBarMod = W.Mod("UI.Rider.ListBar")
 local BODY_H = KitMod.BODY_H
 local CARD_GAP = KitMod.CARD_GAP
 local CARD_H = KitMod.CARD_H
@@ -891,6 +894,8 @@ local function buildHome(body)
 	s.raidCard = UI.BuildRaidCard(content)
 	s.bountyChip = buildBountyChip(content)
 	s.ownChip = buildOwnChip(content)
+	-- the Sort and Free only chips; the hidden count and the recent places (a game that did not load ListBar.lua draws none)
+	if type(ListBarMod.Build) == "function" then s.listBar, s.listFoot = ListBarMod.Build(s, content) end
 	s.empty.bounty = buildBounty(s.empty)
 
 	-- (design 2, item 10) the drivers: rows of ONE card (UI.LayoutCards fills and orders them)
@@ -989,6 +994,10 @@ local function buildHome(body)
 		local showCount = adv and #list > 0
 		s.count:SetText(showCount and (open .. " open · " .. #list .. " online") or "")
 		setShown(s.count, showCount)
+		-- the list bar: Free only leaves out the drivers who cannot take the rider now, the chosen order sorts the rest
+		local hiddenN = 0
+		if type(ListBarMod.Apply) == "function" then list, hiddenN = ListBarMod.Apply(list) end
+		s.barPushed = false
 		-- the bell (a place searched) sits right of the header; the count moves left of it
 		local place = f and f.place
 		-- (design 1, K) with no driver listed the empty state has its own "Tell me when one opens" button
@@ -1124,10 +1133,28 @@ local function buildHome(body)
 		else
 			note:Hide()
 		end
+		-- the Sort and Free only chips and the grey line under them stand right above the driver rows (while there is a
+		-- list, or Free only hid it)
+		if type(ListBarMod.LayoutBar) == "function" then s.listTop = s.listTop + ListBarMod.LayoutBar(s, #list > 0 or hiddenN > 0, s.listTop) end
 		local keepScroll = ui.scrollTarget -- (H24-14) an empty state taller than the list scrolls (below)
 		UI.LayoutCards(s, list)
+		-- under the list: "N busy drivers hidden · Show" and the recent places (a short list only)
+		if #list > 0 or hiddenN > 0 then
+			local height = N(s.content:GetHeight()) or 0
+			local footH = type(ListBarMod.LayoutFoot) == "function" and ListBarMod.LayoutFoot(s, hiddenN, #list, height - UI.LIST_PAD + 6) or 0
+			if footH > 0 then
+				s.content:SetHeight(height + footH)
+				local clipH = N(s.clip:GetHeight()) or (BODY_H - SHEET_TOP - LIST_TOP - 8)
+				ui.scrollMax = math.max(0, height + footH - clipH)
+				-- (UI.LayoutCards clamped the scroll to the list without the foot: the rider's place in it is put back)
+				ui.scrollTarget = clamp(keepScroll or 0, 0, ui.scrollMax)
+			end
+		else
+			-- an empty list: the foot stays down here; the empty state may stand it above itself (below)
+			if type(ListBarMod.LayoutFoot) == "function" then ListBarMod.LayoutFoot(s, 0, math.huge, 0) end
+		end
 		-- the empty state
-		local empty = #list == 0 and not raid
+		local empty = #list == 0 and not raid and hiddenN == 0
 		if empty then
 			local e = s.empty
 			-- (round 9, C8) under the bounty chip, never behind it: (#317, run 5) by anchors, the same gap as always
@@ -1153,6 +1180,20 @@ local function buildHome(body)
 			if up and atHere(up) then up = nil end
 			local ubounty = adv and up and not mine and UI.BountyPlace(up, all) or nil
 			if own then bplace, up, ubounty = nil, nil, nil end
+			-- (driver list) the recent places stand above the empty state when it is the short stack (no bounty card, no bell
+			-- button, no card above it): the stack keeps all its room otherwise
+			if type(ListBarMod.LayoutFoot) == "function" and not s.emptyUnder and not own and not mine
+				and bplace == nil and ubounty == nil and wplace == nil and up == nil then
+				local footH = ListBarMod.LayoutFoot(s, 0, 0, s.listTop)
+				if footH > 0 then
+					s.emptyUnder = s.listFoot
+					s.listTop = s.listTop + footH
+					s.barPushed = true
+					e:ClearAllPoints()
+					e:SetPoint("TOPLEFT", s.emptyUnder, "BOTTOMLEFT", -PAD, -EMPTY_GAP)
+					e:SetPoint("BOTTOMRIGHT", clip, "BOTTOMRIGHT", 0, 0)
+				end
+			end
 			local plain = up ~= nil
 			local mapHintOn = s.hintOn == true and bplace == nil and not own
 			local bb = e.bounty
@@ -1269,7 +1310,7 @@ local function buildHome(body)
 				-- (G1) never less than one line: a label whose font has not loaded yet says 0
 				local titleH = math.max(T.DrawnSize("body"), math.ceil(N(e.title:GetStringHeight()) or 17))
 				local subH = math.max(T.DrawnSize("sub"), math.ceil(N(e.sub:GetStringHeight()) or one))
-				local off = (mine or s.gfPushed) and (s.listTop - UI.LIST_PAD + 4) or 0
+				local off = (mine or s.gfPushed or s.barPushed) and (s.listTop - UI.LIST_PAD + 4) or 0
 				local avail = clipH - off
 				-- (#235) a bounty card to pin: its pills sit under the sub (or 74 down), the note under them (under the box for an
 				-- amount of your own), Pin at the foot; the stack needs all of that, so a short list (a Group Finder card on top, a long
@@ -1384,10 +1425,16 @@ local function buildHome(body)
 	end
 
 	function s.tick() -- every 10 s while shown: the "Updated..." texts
+		local quietChanged = false
 		if UI.HeardBlock then UI.HeardBlock.Tick(s) end -- (Heard in chat) the rows' ages, a seller gone
 		for _, c in pairs(ui.cards) do
-			if c.view and c.view.heard then c.updated = updatedText(c.view) end
+			if c.view and c.view.heard then
+				c.updated = updatedText(c.view)
+				-- a row that has gone quiet (130 s) says so on its second line: draw the list again
+				if (CardsMod.heardText(c.view) ~= nil) ~= (c.quiet == true) then quietChanged = true end
+			end
 		end
+		if quietChanged then UI.Refresh(true) end
 	end
 
 	-- the unfolded page
