@@ -701,11 +701,14 @@ local LISTWORDS = {
 		other = "the spam filter refused it",
 	},
 	seenName = "What riders see about you",
-	seenText = "While you are open as a driver, every Wuber user on your realm and faction can see: your character's name, that you are online, "
-		.. "the place you stand in and where on its map, your price, whether you are free, busy or paused and how many are waiting, "
-		.. "your average summon time and summon count, your note, and which Wuber version you use. While you are closed, nothing about you is sent. "
-		.. "Riders who heard you in the last 14 days remember your name and the place you were at, so they can ask you again; "
-		.. "unless you turn off \"List me in Wuber's starter list\", the place (never your name) also counts toward \"Seen in the last 48 hours\" on their screen.",
+	seenText = "While you are open as a driver, every Wuber user on your realm and faction can see: your character's name and service name, that you are online, "
+		.. "the place you stand in and where on its map, your price, whether you are free, busy or paused, how many are waiting and whether your group is full, "
+		.. "who summons for you when that is another character, your PvP danger warning while there is one, your badge, "
+		.. "your average summon time and summon count, your note, and which Wuber version you use. While you are closed, your Wuber sends nothing about you. "
+		.. "Riders who heard you in the last 14 days remember your name and the place you were at, so they can ask you again. "
+		.. "Their Wuber also passes your name to other Wuber users so those can ask whether you are open (they see you only if you answer): "
+		.. "for 30 minutes after it last heard you and, unless you turn off \"List me in Wuber's starter list\", for 24 hours (a Wuber founder's for 30 days). "
+		.. "That switch also keeps the place (never your name) out of \"Seen in the last 48 hours\" on their screen.",
 	starterAdd = " Off also keeps you out of riders' \"Seen in the last 48 hours\" counts.",
 	showName = "Show drivers' notes",
 	showDesc = "The short line a driver adds under their place.",

@@ -67,6 +67,7 @@ Filters (all together): the existing search box and place chips, plus **Free onl
 ## Privacy: what other players can see, said plainly
 New block in Settings, Driving, above "List me in Wuber's starter list", titled **What riders see about you**. Draft words (the maintainer's to approve; never shortened to fit):
 > While you are open as a driver, every Wuber user on your realm and faction can see: your character's name, that you are online, the place you stand in and where on its map, your price, whether you are free, busy or paused and how many are waiting, your average summon time and summon count, your note, and which Wuber version you use. While you are closed, nothing about you is sent. Riders who heard you in the last 14 days remember your name and the place you were at, so they can ask you again; unless you turn off "List me in Wuber's starter list", the place (never your name) also counts toward "Seen in the last 48 hours" on their screen.
+(review: words widened to match what Wuber sends)
 
 Rider side, under the list's sort row (one grey line, tap for the tooltip): "Drivers set their own price and note. Wuber can't check them."
 
