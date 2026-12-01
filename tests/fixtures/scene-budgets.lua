@@ -9,9 +9,9 @@
 -- Moves:
 --   2.4.4 first figures, measured in the fake game on the commit that added this file (counts exact; ms is a loose warning line).
 --   2.4.7 memory 13100 -> 13200 KB: the Settings, Driving "What would this line do?" row (a field, a two-way switch and a result line) is built with the rest of Settings at login and adds memory; the hosted figure with it was 13532 KB, which is over 13100 + 3 %.
---   Regulars step 1 memory 13200 -> 13230 KB: the two Settings, Driving Regulars rows (rides needed, percent off) are built with the rest of Settings at login; main measures 13498 KB and the branch 13617 to 13620 KB, which is over 13200 + 3 %.
+--   Regulars step 1 memory 13200 -> 13350 KB: the two Settings, Driving Regulars rows (rides needed, percent off) are built with the rest of Settings at login; the hosted runner measures 13710 KB with them (the local PC 13620 KB), which is over 13230 + 3 %; 13350 + 3 % = 13750 KB covers it.
 return {
-	memory = { login_kb = 13230, frozen_at = "Regulars step 1 (two Settings rows)" }, -- KB one login holds after a full collect; measured 12833 to 13066
+	memory = { login_kb = 13350, frozen_at = "Regulars step 1 (two Settings rows, hosted figure)" }, -- KB one login holds after a full collect; measured 12833 to 13066
 	scenes = {
 	login                 = { chat = 0, sound = 0, alert = 0, raid = 0, auto = 1, ms = 1000 },
 	login_everything_off  = { chat = 0, sound = 0, alert = 0, raid = 0, auto = 1, ms = 1000 },
