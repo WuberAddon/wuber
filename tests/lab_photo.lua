@@ -913,7 +913,7 @@ test("lab photo: B5 - the floating button shots match their titles (who casts, s
 	ok(not has2("float_raid_idle", "Dan") and not has2("float_raid_idle", "Eve") and not has2("float_raid_idle", "Gus"), "raid idle: nobody listed")
 	ok(has2("float_closed", "tap Open below") and not has2("float_closed", "Pause"), "closed: tap Open below, no Pause")
 	ok(has2("float_raid_stopped", "tap Start below") and not has2("float_raid_stopped", "Pause"), "raid stopped: tap Start below")
-	ok(has2("float_open", "Close | 12"), "an open Warlock still shows its own 12 (the stubs don't leak)")
+	ok(has2("float_open", "Close | Main window | 12"), "an open Warlock still shows its own 12 (the stubs don't leak)")
 	clean(w)
 end)
 
