@@ -60,6 +60,7 @@ Tip: put "Wuber" in your trade chat adverts. Wuber watches chat for it, so rider
 
 ## What's new in 2.4.3
 
+- **Wuber 2.4.7 adds new addon files: exit the game completely and start it again. A `/reload` is not enough.**
 - Simple mode by default: riders see the map, the drivers and one button; drivers see the big button and their queue. Everything else is one switch away in Settings, Advanced mode.
 - A calmer look: one typeface, flat cards, violet for what's chosen and gold for prices. Tooltips are Wuber's own small cards.
 - Tabs at the bottom (Ride, Trips, Drive), pages that slide in and out, and a black pill at the top that follows your ride. "Reduce motion" keeps everything still.

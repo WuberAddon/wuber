@@ -1,8 +1,8 @@
-# Wuber 2.4.7: player text (DRAFT: the wording is for the maintainer to approve)
+# Release notes 2.4.7 (CurseForge changelog box)
 
-Player-facing text for the next version, written from the technical draft in `release/DRAFT-CHANGELOG-2.4.7.md`. The draft wins wherever the two differ. The version number is the maintainer's to confirm. This text covers only what changed since Wuber 2.4.6 (the v2.4.6 tag).
+Paste everything below the line into the CurseForge changelog box for version 2.4.7. It is the file page changelog from `release/PLAYER-TEXT-2.4.7.md`; every quoted text on screen is kept exactly. Keep it in step with `release/CHANGELOG-2.4.7.md` in the release.
 
-## File page changelog
+---
 
 # Wuber 2.4.7
 
@@ -21,6 +21,11 @@ This update covers everything since Wuber 2.4.6.
 * **Show sellers heard in chat (riders, off until you turn it on):** Settings, Riding, "Show sellers heard in chat (preview)" (off until you turn it on): Home shows a block called "Heard in chat" under the drivers with players who offered a summon in public chat. They are not Wuber drivers: never in the driver list, on a map, in a count or in a ride, and Wuber cannot check them. A row lasts 5 minutes; nothing about them is saved or sent. The "Whisper" button sends one whisper from you, only when you click it. Not yet proven in the real game; needs a full restart.
 * **Long lines in the Trips list wrap (everyone, automatic):** The line under a trip's destination used to be cut short with "..." when it was too long. It now wraps onto a second line, and when any row wraps every row is one line taller so the list stays even. The words are unchanged. (#269)
 
+* **Driver list for riders (everyone):** A "Sort: Price" / "Sort: Ready now" chip and a "Free only" chip sit above the driver rows on the Ride screen. A driver can add a short note that riders read on their row and on the Confirm card. Under the list, "Seen in the last 48 hours:" names places where two or more drivers were open (never a driver). Drivers set their own price and note, and Wuber can't check them. (full restart)
+* **Note for riders (drivers, empty until you type one):** Settings, Driving, "Note for riders". Every Wuber user on your realm and faction sees it while you are open. A new note sends no message of its own; the next regular beacon carries it.
+* **What riders see about you (drivers):** Settings, Driving, says in full what other players can see while you are open.
+* **Show drivers' notes (riders, on by default):** Settings, Riding. Off hides every note.
+
 ### Fixed
 
 * **Switching themes repaints in a steady order (#277).** There is no change you should see; it keeps the test records steady.
@@ -28,18 +33,3 @@ This update covers everything since Wuber 2.4.6.
 ### Behind the scenes
 
 * More automatic tests for modules, screens and settings pages, and a list of two game events the test game cannot show (the start and stop of a cinematic). Nothing about how the addon works changes.
-
-## Short version
-
-Wuber 2.4.7 lets a driver skip or accept lower offers, pauses driving while away, in an instance or on a flight, wraps long lines in the Trips list, and adds a "What would this line do?" box in Settings, Driving, and an off-by-default "Heard in chat" block on Home. This update adds new addon files, so a full game restart is needed, not just a `/reload`.
-
-* **Prices (drivers):** "Skip requests that offer less than my price" (on by default) and "Lowest price I accept" (off until set).
-* **Pause driving (drivers):** on by default while away, in an instance or on a flight.
-* **Trips (everyone):** a long line under a trip wraps onto a second line instead of ending in "...".
-
-## Player test checklist
-
-Things to try if you want to double-check. Every step says what you should see; if you see something else, please say what.
-
-1. **Trips on a narrow window (everyone):** open Trips with a long line under a trip. It should wrap onto a second line, with every row evenly spaced.
-2. **Themes:** switch between themes in Settings. The windows should look as before.

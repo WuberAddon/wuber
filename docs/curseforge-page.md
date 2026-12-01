@@ -51,6 +51,7 @@ Wuber now starts in Simple mode. Riders see the map, the drivers and one main bu
 
 ## What is new in 2.4.3
 
+- **Wuber 2.4.7 adds new addon files: exit the game completely and start it again. A `/reload` is not enough.**
 - Simple mode by default, with "Advanced mode" one switch away.
 - A calmer look: Ride, Trips and Drive tabs at the bottom, flat cards, "Reduce motion", a "Theme" switcher in Settings ("Classic", "Daylight", "Night", "Fel" — applies live without `/reload`), and a bar at the top that follows your ride.
 - Price tags on the flight master's map, and a "Wuber only" view of the world map.

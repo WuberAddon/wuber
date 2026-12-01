@@ -1,4 +1,4 @@
-# Driver list for riders (DRAFT: the wording is for the maintainer to approve)
+# Driver list for riders
 
 A release line file for the next version (the draft is its own file so it cannot clash with the other drafts; fold it into that version's changelog and player text when the version is chosen). Not yet tried in the real game. **Full game restart needed:** this adds new addon files, and a /reload does not load new files.
 

@@ -50,6 +50,12 @@ Mod.NOTES["2.4.4"] = {
 	"If a driver removes you from the group at the summon box, the ride now ends with \"Removed from the group\". Map pulses are calmer.",
 	"Drivers: Customers shows the last ride's tip, and you can type \"WTS\" in your own advert line.",
 }
+Mod.NOTES["2.4.7"] = {
+	title = "What's new in Wuber 2.4",
+	"Drivers: Settings, Driving has \"Skip requests that offer less than my price\" and \"Lowest price I accept\". Wuber pauses driving when you are away, in an instance or on a flight.",
+	"Riders: the driver list has a \"Sort: Price\" / \"Sort: Ready now\" chip, a \"Free only\" chip and drivers' notes.",
+	"Exit the game completely and start it again once: this update adds new files.",
+}
 Mod.NOTES["2.4.2"] = Mod.NOTES["2.4.3"] -- the same card for a 2.4.2 build (no new words; 2.4.3 only fixes and polishes)
 
 local K = { W = 300, PAD = 16, TOP = 56, FOOT = 70, LINK = 30, TOP_Y = -120, GAP = 32, WATCH = 0.25, FIRST = 3, RETRY = 10, TRIES = 60, SLOW = 30, MINH = 120 }
