@@ -4,7 +4,7 @@
 --   book's sync between this driver's OWN crew windows (addon whispers to trusted crew members only).
 -- API: DR.BOOK, DR.BookEntry, DR.SetNote, DR.SetGifted, DR.CustomerFacts, DR.Customers, DR.GetAppState,
 --   DR.ServeHold, DR.SetServeHold, DR.OwesFare, DR.HasWuber, DR.AskGetApp, DR.GetAppOwed, DR.GetAppSent, DR.BookShareOn, DR.BookOwn, DR.SetBookOwn, DR.BookPeers,
---   DR.BookHeard, DR.BookTick, DR.BookBacklog, DR.Regulars, DR.SetRegulars, DR.RegularPrice
+--   DR.BookHeard, DR.BookTick, DR.BookBacklog, DR.Regulars, DR.SetRegulars, DR.SetRegularsPart, DR.RegularPrice
 -- Internals: book, ensure, touch, apply, newer, recordMessages, parts, pump (the sync's own paced queue),
 --   ask (my open BKQ per crew window), ownList, appHeard (who sent a Wuber addon message this session)
 -- Uses: (none)
@@ -761,6 +761,23 @@ function DR.SetRegulars(after, off)
 	else
 		ch.regulars = { after = math.min(99, math.floor(after)), off = math.min(DR.REGULAR_MAX_OFF, math.floor(off)) }
 	end
+	if DR.Changed then DR.Changed() end
+	return DR.Regulars()
+end
+
+-- Sets one number ("after" rides needed 1 to 99, "off" percent 1 to 50); empty or under 1 clears it. The settings row uses
+-- this so a half-typed rule is kept but stays off. Returns the rule while it is on, else nil.
+function DR.SetRegularsPart(which, v)
+	local ch = DR.char and DR.char()
+	if type(ch) ~= "table" or (which ~= "after" and which ~= "off") then return nil end
+	local r = type(ch.regulars) == "table" and ch.regulars or {}
+	v = tonumber(v)
+	if not v or v ~= v or v < 1 then
+		r[which] = nil
+	else
+		r[which] = math.min(which == "after" and 99 or DR.REGULAR_MAX_OFF, math.floor(v))
+	end
+	ch.regulars = (r.after or r.off) and r or nil
 	if DR.Changed then DR.Changed() end
 	return DR.Regulars()
 end

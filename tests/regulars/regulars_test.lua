@@ -100,3 +100,51 @@ test("regulars 4: rule off: a regular pays the normal price; a lower price they 
 	eq(DR2.customers[key(who2)] and DR2.customers[key(who2)].price, 7000, "the accepted offer is kept, not the regular price")
 	T.clean(w2)
 end)
+
+test("regulars 5: a half-set rule is kept but stays off; each number is limited", function()
+	local w, a, DR = openDriver()
+	eq(DR.SetRegularsPart("after", 3), nil, "one number alone: still off")
+	eq(DR.char().regulars.after, 3, "the number is kept")
+	eq(DR.SetRegularsPart("off", 10).after, 3, "both set: on")
+	eq(DR.SetRegularsPart("after", 500).after, 99, "rides needed never above 99")
+	eq(DR.SetRegularsPart("off", 90).off, 50, "never more than half off")
+	eq(DR.SetRegularsPart("off", ""), nil, "empty percent: off")
+	eq(DR.char().regulars.off, nil, "and not kept")
+	eq(DR.SetRegularsPart("after", 0), nil, "zero rides: off")
+	eq(DR.char().regulars, nil, "both empty leaves nothing saved")
+	T.clean(w)
+end)
+
+local function type_(f, s)
+	f.edit:SetFocus(); f.edit:SetText(s); f.edit:ClearFocus()
+end
+
+test("regulars 6: Settings, Driving (advanced): the two Regulars rows, tooltips, nothing sent", function()
+	local w = T.newWorld()
+	local d = T.driver(w, T.ANITA, { spot = "Undercity" })
+	T.settle(w)
+	d.W.db.coach = true
+	d.W.UI.Toggle(true)
+	w:advance(3)
+	d.W.UI.OpenSettings("driving")
+	w:advance(1)
+	local C = d.W.UI.settings.controls
+	local a, o = C["drive.regularsAfter"], C["drive.regularsOff"]
+	ok(a ~= nil and o ~= nil, "both fields exist")
+	if a and o then
+		eq(a:GetParent().label:GetText(), "Regulars: rides needed", "exact label")
+		eq(o:GetParent().label:GetText(), "Regulars: percent off", "exact label")
+		eq(a:Text(), "", "empty: off")
+		type_(a, "3"); w:advance(0.3)
+		eq(d.W.Drive.Regulars(), nil, "one number: still off")
+		type_(o, "10"); w:advance(0.3)
+		eq(d.W.Drive.Regulars().after, 3, "rides needed saved")
+		eq(d.W.Drive.Regulars().off, 10, "percent saved")
+		type_(o, "90"); w:advance(0.3)
+		eq(d.W.Drive.Regulars().off, 50, "at most 50")
+		eq(o:Text(), "50", "the box shows the limit")
+		type_(a, ""); w:advance(0.3)
+		eq(d.W.Drive.Regulars(), nil, "empty: off")
+	end
+	T.clean(w)
+end)

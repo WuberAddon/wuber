@@ -909,6 +909,29 @@ local function buildDriving(drive, dy)
 			if key == "drive.skipLowOffers" or key == "drive.lowestPrice" then syncLowRow() end
 		end)
 	end
+	-- (regulars, step 1) a lower price for a rider who has had enough rides from this driver; off until both numbers are set
+	local function regGet(which)
+		return function()
+			local ch = W.Char and W.Char()
+			local r = type(ch) == "table" and ch.regulars or nil
+			local v = type(r) == "table" and tonumber(r[which]) or nil
+			return v and tostring(v) or ""
+		end
+	end
+	local function regPut(which)
+		return function(t)
+			t = S(t) or ""
+			call(DR().SetRegularsPart, which, tonumber((t:gsub("%s", ""))))
+			W.Fire("SETTINGS", "drive.regulars")
+			local f = st.controls and st.controls[which == "after" and "drive.regularsAfter" or "drive.regularsOff"]
+			if f and f.Sync then f:Sync() end
+		end
+	end
+	local REG_TIP = "Give a lower price to a rider who has already had enough rides from you. Set both numbers: how many rides they need (1 to 99) and how much off your price, in percent (1 to 50). Wuber counts the rides in your own earnings log, never goes under its lowest fare, and a lower price the rider typed and you accepted still wins. Nothing is sent and nothing is shown to the rider. Empty: off."
+	dy = fieldRow(drive, dy, "drive.regularsAfter", "Regulars: rides needed", "Empty: off.", REG_TIP,
+		regGet("after"), regPut("after"), { max = 2, placeholder = "5" })
+	dy = fieldRow(drive, dy, "drive.regularsOff", "Regulars: percent off", "Empty: off.", REG_TIP,
+		regGet("off"), regPut("off"), { max = 2, placeholder = "10" })
 	dy = toggleRow(drive, dy, "drive.autoPause", "Pause driving when I am away, in an instance or on a flight", "",
 		"While you are away (AFK), inside a dungeon, raid, battleground or arena, or on a flight path, Wuber does not invite or whisper riders for you. It carries on by itself when you are back. Whether you are online as a driver is not changed.",
 		function() return dopts().autoPause ~= false end,
