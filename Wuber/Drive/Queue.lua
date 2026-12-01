@@ -677,7 +677,7 @@ local function publicLine(text, sender, inMarket)
 	if DR.Careful then verdict, why, want = DR.Careful(text, "public", sender) end
 	-- the demand log still hears a buyer for a place we don't serve (logged, never listed); a seller's
 	-- line or a bare place name ("Port Orgrimmar") is no demand
-	if want and DR.LogAsk and (verdict ~= "ignore" or why == "another place") then DR.LogAsk(want, sender, text, inMarket) end
+	if want and DR.LogAsk and (verdict ~= "ignore" or why == "another place" or why == "no place named" or why == "unclear destination") then DR.LogAsk(want, sender, text, inMarket) end
 	local portalPlace = (opts.answerPortals ~= false and opts.autoReply ~= false and DR.PortalAsk) and DR.PortalAsk(text) or nil
 	if verdict == "ignore" and not portalPlace then return end
 	if DR.db.blocklist[key] then return end
