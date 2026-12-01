@@ -86,6 +86,13 @@ function DR.WouldDo(text, source)
 			note = "at their price, " .. money(offered)
 		end
 	end
+	if verdict == "invite" and not isPublic and DR.AskedFor and not (DR.MultiStation and DR.MultiStation()) then
+		-- (the real whisper reader: DR.Request holds a whisper naming only a place we don't serve as a lead)
+		local want = DR.AskedFor(text)
+		if want == "elsewhere" or want == "unclear" then
+			return result("lead", "asks for another place; waits for your click", note)
+		end
+	end
 	if verdict == "invite" then
 		if isPublic and not opts.autoPublic then
 			return result("lead", "clear request; Invite public chat riders is off", note)
