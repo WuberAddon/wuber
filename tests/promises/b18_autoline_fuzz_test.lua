@@ -396,10 +396,8 @@ test("b18_autoline_fuzz: tester parity between DR.WouldDo and real chat reader",
 			actual = "ignore"
 		end
 
-		local isKnownOtherPlaceWhisper = (src == "whisper" and expected.action == "invite" and actual == "lead"
-			and c ~= nil and c.askedFor ~= nil)
 		local isEmptyWhisper = (src == "whisper" and line:match("^%s*$") ~= nil and expected.action == "ignore")
-		if actual ~= expected.action and not isKnownOtherPlaceWhisper and not isEmptyWhisper then
+		if actual ~= expected.action and not isEmptyWhisper then
 			error(string.format(
 				"TESTER PARITY MISMATCH: src=%s line=%q WouldDo=%s (%s) real=%s",
 				src, line, tostring(expected.action), tostring(expected.reason), tostring(actual)
