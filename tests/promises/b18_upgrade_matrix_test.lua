@@ -113,29 +113,29 @@ local function assertClean(w, c, label)
 	eq(#(w.violations or {}), 0, label .. ": violations: " .. tostring((w.violations or {})[1]))
 end
 
--- Open every window and page the fake game can draw
-local function openAllPages(w, c)
+-- Open every window and page the fake game can draw (no pcall swallowing errors)
+local function openAllPages(w, c, label)
 	local W = c.W
-	if not (W and W.UI) then return end
-	if W.UI.Open then W.UI.Open() end
+	W.UI.Toggle(true)
 	w:advance(0.5)
-	for _, page in ipairs({ "home", "trips", "wrapped", "settings", "map" }) do
-		if W.UI.ShowPage then
-			pcall(W.UI.ShowPage, page)
-			w:advance(0.25)
-		end
+	ok(W.UI.IsShown(), label .. ": window is shown")
+	W.UI.Show("home")
+	w:advance(0.2)
+	for _, tab in ipairs({ "Ride", "Trips", "Drive", "Map" }) do
+		W.UI.SelectTab(tab)
+		w:advance(0.15)
 	end
-	if W.UI.ShowPage then
-		pcall(W.UI.ShowPage, "home")
-		w:advance(0.25)
-	end
-	if W.UI.Close then W.UI.Close() end
-	w:advance(0.25)
+	W.UI.Show("settings")
+	w:advance(0.2)
+	if W.UI.CloseSettings then W.UI.CloseSettings(true) end
+	w:advance(0.15)
+	W.UI.Toggle(false)
+	w:advance(0.2)
 end
 
--- Run one rider ride against an online driver
-local function runRiderRide(w, r, d)
-	w:advance(2)
+-- Run one real rider + driver ride lifecycle
+local function runRiderRide(w, r, d, label)
+	w:advance(1)
 	T.goOnline(d)
 	w:advance(3)
 	if not r.W.drivers[H.key(d.player.name)] then
@@ -147,12 +147,9 @@ local function runRiderRide(w, r, d)
 	end
 	r.W.RequestRide(H.key(d.player.name), "Ratchet")
 	w:advance(3)
-	-- Driver accepts and completes
-	if d.W.Drive and d.W.Drive.Accept then
-		d.W.Drive.Accept(H.key(r.player.name))
-	end
+	ok(r.W.ride ~= nil, label .. ": rider has active ride")
+	T.take(d)
 	w:advance(2)
-	-- Cleanly end ride so state is settled
 	if r.W.EndRide then r.W.EndRide() end
 	w:advance(1)
 end
@@ -434,13 +431,13 @@ test("b18_upgrade_matrix: (a) every historical and hostile shape loads, reloads 
 		assertClean(w, d, entry.name .. " driver reload 2")
 
 		-- Open all pages the fake game can draw
-		openAllPages(w, r)
-		openAllPages(w, d)
+		openAllPages(w, r, entry.name .. " rider")
+		openAllPages(w, d, entry.name .. " driver")
 		assertClean(w, r, entry.name .. " rider pages")
 		assertClean(w, d, entry.name .. " driver pages")
 
 		-- Run one ride of each role
-		runRiderRide(w, r, d)
+		runRiderRide(w, r, d, entry.name)
 		assertClean(w, r, entry.name .. " rider ride")
 		assertClean(w, d, entry.name .. " driver ride")
 
