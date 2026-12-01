@@ -78,7 +78,9 @@ F.ADDED = { "Core/Registry.lua",
 	-- 2.4 (p4): driver ranks
 	"Drive/Rank.lua",
 	-- 2.5: the Group Finder listing (decision draft)
-	"Net/GroupFinder.lua" }
+	"Net/GroupFinder.lua",
+	-- local trust notes (step 1): the store, and two files that later steps fill
+	"Net/Notes.lua", "Drive/Trust.lua", "UI/Notes.lua" }
 
 local H -- set by F.init (the harness: H.tocFiles, H.ADDONS, H.exists)
 

@@ -30,6 +30,7 @@ Net\Beacons.lua
 Net\Requests.lua
 Net\Rides.lua
 Net\Favourites.lua
+Net\Notes.lua
 Net\Discovery.lua
 Net\Outreach.lua
 Net\Heard.lua
@@ -74,6 +75,7 @@ UI\Settings\Rows.lua
 UI\Settings\Find.lua
 UI\Settings\Pages.lua
 UI\Settings\Panel.lua
+UI\Notes.lua
 UI\Bird.lua
 UI\FlightPins.lua
 UI\InFlight.lua
@@ -109,6 +111,7 @@ Drive\Raincheck.lua
 Drive\Rank.lua
 Drive\Book.lua
 Drive\Mail.lua
+Drive\Trust.lua
 Drive\Commands.lua
 UI\Driver\State.lua
 UI\Driver\Rows.lua
