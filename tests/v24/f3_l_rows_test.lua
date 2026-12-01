@@ -14,6 +14,7 @@ local function build(desc, label)
 	local w = T.newWorld()
 	local c = T.rider(w, T.TESTCHAR)
 	T.settle(w)
+	c.W.UI.BuildSettings(c.W.UI.state.win) -- Settings is built when the window first opens: the row helpers need its state
 	local Rows = c.W.Mod("UI.Settings.Rows")
 	local host = CreateFrame and nil
 	local parent = c.env.CreateFrame("Frame", nil, c.env.UIParent)
