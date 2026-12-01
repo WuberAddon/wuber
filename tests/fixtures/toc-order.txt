@@ -20,6 +20,7 @@ Net\Rides.lua
 Net\Favourites.lua
 Net\Discovery.lua
 Net\Outreach.lua
+Net\Heard.lua
 Net\Flights.lua
 Net\Inbox.lua
 Net\Portal.lua
@@ -41,6 +42,7 @@ UI\Rider\HomeMap.lua
 UI\Rider\SeaRoute.lua
 UI\Rider\WorldMap.lua
 UI\Rider\Cards.lua
+UI\Rider\HeardRows.lua
 UI\Rider\Home.lua
 UI\Rider\Booking.lua
 UI\Rider\Confirm.lua

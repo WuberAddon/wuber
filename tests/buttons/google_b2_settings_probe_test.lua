@@ -11,6 +11,8 @@ local PROBES = {
 	-- Riding (Simple)
 	{ key = "tips", sec = "riding", adv = false, kind = "toggle",
 		get = function(W) return W.db.tipsOn ~= false end },
+	{ key = "heardSellers", sec = "riding", adv = false, kind = "toggle",
+		get = function(W) return W.db.heardSellers == true end },
 	{ key = "flightOffers", sec = "riding", adv = false, kind = "toggle",
 		get = function(W) return W.db.birdTip ~= false and W.db.flightOffers ~= false end },
 	{ key = "coach", sec = "riding", adv = false,

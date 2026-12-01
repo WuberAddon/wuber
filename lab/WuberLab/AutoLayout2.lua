@@ -814,6 +814,45 @@ do
 end
 
 ---------------------------------------------------------------------------
+-- tests/layout/heard_screens.lua: the "Heard in chat" block on Home (home_heard, home_heard_few, home_heard_empty)
+---------------------------------------------------------------------------
+
+-- Demo values only: the Settings switch and W.Heard.List are stubbed for the shot (the tour's shot stubs put them back), so
+-- nothing is heard, saved or sent.
+do
+	local PLACES = { "Blackrock Depths", "Stratholme", "Thunder Bluff", "Undercity", "Orgrimmar", "Booty Bay", "Gadgetzan", "Ratchet" }
+	for _, v in ipairs({
+		{ "home_heard", "home", "Rider home: the Heard in chat block under the drivers, eight rows", 8 },
+		{ "home_heard_few", "home", "Rider home: the Heard in chat block under the drivers, two rows", 2 },
+		{ "home_heard_empty", "home_empty", "Rider home, nobody online: the Heard in chat block above the empty state", 2 },
+	}) do
+		local id, base, n = v[1], v[2], v[4]
+		screen({ id = id, side = "rider", unfold = true, declares = KIT.NO_UNFOLD, title = v[3],
+			need = gate("Heard in chat block (W.Heard, the tour's " .. base .. ")", function(W)
+				return type(W.Heard) == "table" and haveTour(base)
+			end),
+			run = function(w, view)
+				local function rows()
+					local out = {}
+					for i = 1, n do
+						out[i] = { key = "seller" .. i, name = i == 1 and "Alexandrina Longname" or ("Seller " .. string.char(64 + i)), place = PLACES[i],
+							price = (i % 2 == 1) and (i * 5000) or nil, at = (w.Now and w.Now() or 0) - i * 40, where = "Trade", text = "WTS summons" }
+					end
+					return out
+				end
+				shotStub(w.db, "heardSellers", true)
+				shotStub(w.Heard, "List", rows)
+				local r = runOf(base)(w, view)
+				if r ~= true then return r end
+				if w.UI.RefreshNow then w.UI.RefreshNow() end
+				return true
+			end,
+			wait = (timing(base)), maxWait = select(2, timing(base)),
+			ready = hookIf(base, "ready"), post = hookIf(base, "post"), afterShot = hookIf(base, "afterShot") })
+	end
+end
+
+---------------------------------------------------------------------------
 -- pay_part: LAST of the rows on purpose
 ---------------------------------------------------------------------------
 

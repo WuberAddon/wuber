@@ -1,0 +1,131 @@
+-- Heard in chat (the block, the secure button, the switch): what the rider sees and what a real click sends. Loaded by tests/run.lua with its helper table T.
+local T = ...
+local test, eq, ok = T.test, T.eq, T.ok
+
+local HEADING = "Heard in chat"
+local NOTE = "Not Wuber drivers. Wuber only read what they wrote in public chat and can't check it."
+local SWITCH = "Show sellers heard in chat (preview)"
+
+local function world(on, withDriver)
+	local w = T.newWorld()
+	local d = T.driver(w, T.ANITA)
+	local r = T.rider(w, T.TESTCHAR)
+	T.settle(w)
+	if withDriver then T.goOnline(d) end
+	if on then r.W.db.heardSellers = true end
+	return w, d, r
+end
+
+local function has(r, needle)
+	for _, t in ipairs(r:visibleTexts()) do
+		if t:find(needle, 1, true) then return t end
+	end
+	return nil
+end
+
+local function open(w, r)
+	r.W.UI.Toggle(true)
+	w:advance(2.5)
+end
+
+local function say(w, who, text) w:chatFrom(who, text, "CHANNEL", "Trade") end
+
+local function count(t) local n = 0 for _ in pairs(t) do n = n + 1 end return n end
+
+test("heard ui: the block is hidden with the switch off", function()
+	local w, d, r = world(false, true)
+	say(w, "Dan Seller", "WTS summons to Undercity 2g")
+	open(w, r)
+	w:advance(3)
+	eq(has(r, HEADING), nil, "no heading")
+	eq(has(r, "Whisper"), nil, "no whisper button")
+	T.clean(w)
+end)
+
+test("heard ui: with the switch on the block shows under the drivers and under the empty state", function()
+	for _, withDriver in ipairs({ true, false }) do
+		local w, d, r = world(true, withDriver)
+		open(w, r)
+		say(w, "Dan Seller", "WTS summons to Undercity 2g")
+		say(w, "Bea Seller", "WTS summons to Stratholme")
+		w:advance(3)
+		ok(has(r, HEADING), "the heading (driver " .. tostring(withDriver) .. ")")
+		ok(has(r, NOTE), "the line that says they are not Wuber drivers")
+		ok(has(r, "Dan Seller"), "the seller's name")
+		ok(has(r, "Summon to Undercity \194\183 2g \194\183 just now") or has(r, "Summon to Undercity"), "place and price (" .. table.concat(r:visibleTexts(), " | ") .. ")")
+		ok(has(r, "no price given"), "no price given")
+		eq(count(r.W.UI.state.cards), withDriver and 1 or 0, "a heard row is no driver card")
+		T.clean(w)
+	end
+end)
+
+test("heard ui: turning the switch off takes the block and the rows away", function()
+	local w, d, r = world(true, true)
+	open(w, r)
+	say(w, "Dan Seller", "WTS summons to Undercity 2g")
+	w:advance(3)
+	ok(has(r, HEADING), "the block shows")
+	r.W.db.heardSellers = false
+	r.W.Fire("SETTINGS", "heardSellers")
+	w:advance(3)
+	eq(has(r, HEADING), nil, "the block is gone")
+	eq(#r.W.Heard.List(), 0, "the rows are gone")
+	T.clean(w)
+end)
+
+test("heard ui: the secure button is made at login and holds no text until a click", function()
+	local w, d, r = world(true, true)
+	open(w, r)
+	local b = r.env.WuberHeardButton
+	ok(b ~= nil, "WuberHeardButton exists")
+	if b then eq(b:GetAttribute("macrotext") or "", "", "no text before a click") end
+	T.clean(w)
+end)
+
+test("heard ui: a real click sends exactly one whisper and the row says so", function()
+	local w, d, r = world(true, false)
+	w:addBot("Dan Seller", { class = "WARLOCK" })
+	open(w, r)
+	say(w, "Dan Seller", "WTS summons to Undercity 2g")
+	w:advance(3)
+	-- the block stands under the empty state, below the fold: the rider scrolls to it, and the overlay follows
+	local row = r.W.UI.state.screens.home.heardPool[1]
+	ok(r:scrollIntoView(row.button), "scrolled to the row")
+	w:advance(1.5)
+	r:clickText("Whisper")
+	w:advance(1)
+	eq(#w.whispers, 1, "one whisper")
+	local m = w.whispers[1]
+	eq(m.to, "Dan Seller", "to the seller")
+	eq(m.text, "WTB summon to Undercity for 2g", "the request line")
+	ok(has(r, "Whispered. Watch your chat for the answer."), "the row after the click")
+	local b = r.env.WuberHeardButton
+	eq(b and b:GetAttribute("macrotext") or "", "", "the text is emptied after the click")
+	T.clean(w)
+end)
+
+test("heard ui: in combat the button sends nothing", function()
+	local w, d, r = world(true, true)
+	open(w, r)
+	say(w, "Dan Seller", "WTS summons to Undercity 2g")
+	w:advance(3)
+	w:enterCombat(r)
+	w:advance(1)
+	pcall(function() r:clickText("Whisper") end)
+	w:advance(1)
+	eq(#w.whispers, 0, "no whisper in combat")
+	w:leaveCombat(r)
+	T.clean(w)
+end)
+
+test("heard settings: the switch is on the Riding page, off on a fresh install, and found by search", function()
+	local w, d, r = world(false, true)
+	eq(r.W.db.heardSellers, false, "off on a fresh install")
+	r.W.UI.Toggle(true)
+	w:advance(1)
+	r.W.UI.OpenSettings("riding")
+	w:advance(1)
+	ok(r.W.UI.settings.controls.heardSellers ~= nil, "the control exists")
+	ok(has(r, SWITCH), "the switch's words show (" .. table.concat(r:visibleTexts(), " | ") .. ")")
+	T.clean(w)
+end)
