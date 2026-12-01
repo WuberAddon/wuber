@@ -234,7 +234,7 @@ end
 local MINI_H = 300
 -- (round 31, HUNT-94) the console's own measures (UI.Driver.Mini, its units): 8 above the rows, 48 a row, 16 the
 -- "+N more" line and 38 the pills; at most four rows
-local MINI = { rows = 4, row = 48, base = 62 }
+local MINI = { rows = 4, row = 48, base = 90 } -- (base: the foot's two lines, Pause / Close and Main window)
 local function windowBox()
 	local win = WuberFrame
 	if type(win) ~= "table" or type(win.IsShown) ~= "function" or not win:IsShown() then return nil end

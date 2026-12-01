@@ -458,7 +458,8 @@ test("drive: a price question is answered, not invited", function()
 	clean(w)
 end)
 
-test("drive: public chat for another place or none makes a lead, never an invite; a click invites", function()
+-- (the maintainer, 1 Dec 2026) a public line with no place is no longer listed: only a line for my place is
+test("drive: public chat for another place or none is not listed; my place with no clear ask makes a lead, never an invite; a click invites", function()
 	local w, ana = team()
 	w:addBot("Fay Reed")
 	trade(ana, "LF summon to BRM, paying", "Fay Reed")
@@ -468,7 +469,10 @@ test("drive: public chat for another place or none makes a lead, never an invite
 	eq(customer(ana, "Gus Competitor"), nil, "a seller: never")
 	trade(ana, "LF summon pls", "Fay Reed")
 	w:advance(0.2)
-	eq(state(ana, "Fay Reed"), "lead", "no place: a lead")
+	eq(customer(ana, "Fay Reed"), nil, "no place: not listed")
+	trade(ana, "summon to uc?", "Fay Reed")
+	w:advance(0.2)
+	eq(state(ana, "Fay Reed"), "lead", "my place, no asking word: a lead")
 	eq(#w.invites, 0, "nobody is invited unasked")
 	DRof(ana).Invite(customer(ana, "Fay Reed")) -- the row's click
 	w:advance(0.5)
@@ -1606,7 +1610,8 @@ test("drive: two places in one line: the one after 'to' is where they want to go
 	clean(w)
 end)
 
-test("drive: a line naming two places without saying which is listed, not invited", function()
+-- (the maintainer, 1 Dec 2026) an unclear place is no longer listed: only a line for my place is
+test("drive: a line naming two places without saying which is not listed and not invited", function()
 	local w, ana = team()
 	w:addBot("Dan Miller")
 	w:addBot("Eve Long")
@@ -1614,7 +1619,7 @@ test("drive: a line naming two places without saying which is listed, not invite
 	channel(ana, "lf summon tb uc", "Eve Long", "Services", 3) -- (2.4, careful mode: a public line needs an asking word to be listed; "summon tb uc" alone is nobody's request)
 	w:advance(3)
 	eq(customer(ana, "Dan Miller"), nil, "wants Thunder Bluff: left alone")
-	eq(state(ana, "Eve Long"), "lead", "unclear: listed for a click")
+	eq(customer(ana, "Eve Long"), nil, "unclear: not listed")
 	clean(w)
 end)
 

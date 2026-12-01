@@ -84,7 +84,7 @@ test("v24 careful: the verdict table", function()
 		{ "summon to org pls", "public", "invite" },
 		{ "summon 2 org?", "public", "lead" },
 		{ "Any summons to org?", "public", "lead" },
-		{ "LF sleeping bag summons", "public", "lead" },
+		{ "LF sleeping bag summons", "public", "ignore" }, -- (the maintainer, 1 Dec 2026) no place named: not listed
 		{ "WTB summon to Undercity", "public", "ignore" },
 		{ "summon to org", "public", "ignore" },
 	}

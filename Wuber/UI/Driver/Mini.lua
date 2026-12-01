@@ -215,6 +215,9 @@ end
 
 local mini
 local PILL_H = 30 -- Pause and Close: a pill keeps half its height clear at each end of its label
+local MAIN_H = 24 -- the "Main window" pill under them (its own line)
+local MAIN_LINE = PILL_H + 4 + MAIN_H -- the foot's two lines: Pause / Close, then Main window
+local FOOT = 8 + MAIN_LINE -- from the foot's top to the console's bottom edge
 
 local function buildMini()
 	local f = CreateFrame("Frame", "WuberDriveMini", UIParent)
@@ -254,6 +257,18 @@ local function buildMini()
 		if K.RaidMode and K.RaidMode() then return "Stop or start raid summons. The full console is in Wuber's Drive tab." end
 		return "Close: stop taking riders. Open: take riders again. The full console is in Wuber's Drive tab."
 	end)
+	-- the main window: a real click only, and only where Wuber may open by itself (not in a fight or a cinematic)
+	f.main = T.Pill(f, "Main window", "dark", 284, MAIN_H)
+	f.main.fill:SetColor("raised")
+	safeScript(f.main, "OnClick", function()
+		local mayOpen, why = UI.MayOpen("mini")
+		if not mayOpen then
+			toast(why == "cinematic" and "Not during a cinematic." or "Not in combat.", "warn")
+			return
+		end
+		if not (UI.Show and call(UI.Show, "drive")) then toast("Driving isn't available here", "info") end
+	end)
+	T.Tip(f.main, "Main window", "Open the full Wuber window on the Drive tab.")
 	f.more = T.Text(f, "caption", "muted", "CENTER", "medium")
 	f.more:SetWidth(284)
 	-- (2.3) the small fuel gauge between Pause and Close
@@ -399,7 +414,7 @@ function D.UpdateMini()
 		if i <= n then
 			if raid then D.PaintRaidRow(r, list[i], t) else D.PaintRow(r, list[i], t) end
 			local rh = N(r:GetHeight()) or 44
-			local foot = (#list > i and 16 or 0) + 38
+			local foot = (#list > i and 16 or 0) + FOOT
 			if (budget and i > 1 and y + rh + 4 > budget) or (room and y + rh + 4 + foot > room) then
 				n = i - 1
 				r:Hide()
@@ -412,7 +427,7 @@ function D.UpdateMini()
 			r:Hide()
 		end
 	end
-	if #list > n and (not room or y + 16 + 38 <= room) then
+	if #list > n and (not room or y + 16 + FOOT <= room) then
 		f.more:ClearAllPoints()
 		f.more:SetPoint("TOP", f, "TOP", 0, -y)
 		f.more:SetText("+" .. (#list - n) .. " more in Wuber's Drive tab")
@@ -448,7 +463,10 @@ function D.UpdateMini()
 		-- (20 Nov hotfix) the gauge draws above the pills, so a pill can never cover the shard count
 		pcall(f.fuel.SetFrameLevel, f.fuel, (tonumber(f.pause:GetFrameLevel()) or 0) + 3)
 	end
-	f:SetHeight(y + 38)
+	f.main:SetWidth(wdt - 16)
+	f.main:ClearAllPoints()
+	f.main:SetPoint("TOPLEFT", f, "TOPLEFT", 8, -(y + PILL_H + 4))
+	f:SetHeight(y + FOOT)
 	if not f:IsShown() then f:Show() end
 end
 
