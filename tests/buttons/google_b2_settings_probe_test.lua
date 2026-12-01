@@ -69,6 +69,10 @@ local PROBES = {
 			local v = tonumber(W.Char().lowestPrice)
 			return (v and v > 0) and W.Money(v) or ""
 		end },
+	{ key = "drive.regularsAfter", sec = "driving", adv = true, kind = "field", alt = "7",
+		get = function(W) local r = W.Char().regulars; return r and r.after and tostring(r.after) or "" end },
+	{ key = "drive.regularsOff", sec = "driving", adv = true, kind = "field", alt = "15",
+		get = function(W) local r = W.Char().regulars; return r and r.off and tostring(r.off) or "" end },
 	{ key = "drive.autoPause", sec = "driving", adv = true, kind = "toggle",
 		get = function(W) return W.Drive.opts().autoPause ~= false end },
 	{ key = "drive.lineTest", sec = "driving", adv = true,
