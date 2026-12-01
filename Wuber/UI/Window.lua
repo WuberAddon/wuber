@@ -947,9 +947,10 @@ local function buildWindow()
 
 	ui.splash = PhoneMod.buildSplash(win)
 	ui.splash:SetFrameLevel(win:GetFrameLevel() + HEAD.splash) -- over the header's buttons too
-	if type(UI.BuildSettings) == "function" then W.Safe("settings", UI.BuildSettings, win) end
 
 	safeScript(win, "OnShow", function()
+		-- Settings is built the first time the window opens, not at login (BuildSettings does nothing once the panel exists)
+		if type(UI.BuildSettings) == "function" then W.Safe("settings", UI.BuildSettings, win) end
 		-- (2.3.2 C1) the first-show text refresh used to be a HookScript, which this SetScript dropped
 		pcall(onShowRefresh)
 		pcall(syncTabs)
