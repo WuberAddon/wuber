@@ -73,13 +73,13 @@ not the folder.
 | `Wuber/Net/` | 20 | 8317 |
 | `Wuber/Theme/` | 4 | 4746 |
 | `Wuber/FX/` | 4 | 2554 |
-| `Wuber/UI/` | 19 | 10029 |
+| `Wuber/UI/` | 19 | 10030 |
 | `Wuber/UI/Rider/` | 14 | 10505 |
 | `Wuber/UI/Settings/` | 4 | 4062 |
 | `Wuber/UI/Map/` | 4 | 2602 |
-| `Wuber/Drive/` | 28 | 18562 |
-| `Wuber/UI/Driver/` | 15 | 11216 |
-| total | 123 | 77310 |
+| `Wuber/Drive/` | 28 | 18582 |
+| `Wuber/UI/Driver/` | 15 | 11234 |
+| total | 123 | 77349 |
 
 ### Modules in load order
 
@@ -384,7 +384,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/fx/moments_test.lua` (not written yet); standalone: no
 
 #### 38. UI.Kit
-`Wuber/UI/Kit.lua`, 744 lines. Rider app shared kit: window constants, the ui state table (UI.state), small helpers, driver and ride views (UI.Drivers, UI.Driver, UI.Ride, UI.Prominence), flight-cost lines, UI.HabitLine, group/network checks.
+`Wuber/UI/Kit.lua`, 745 lines. Rider app shared kit: window constants, the ui state table (UI.state), small helpers, driver and ride views (UI.Drivers, UI.Driver, UI.Ride, UI.Prominence), flight-cost lines, UI.HabitLine, group/network checks.
 
 - API: W.UI, UI.DEFAULT_SCALE, UI.PHONE, UI.LIST_PAD, UI.state, UI.Duration, UI.SummonWait, UI.Ordinal, UI.FillSaved, UI.Prominence, UI.Drivers, UI.Driver, UI.Ride, UI.HabitLine, UI.FitOrWrap, UI.MayOpen MayOpen(what): the one "may I open now?" answer for everything that opens by itself. what: "bird", "inflight", "tip", "coach", "milestone" or "news". Returns true, or false and the first common rule that says no: "combat", "cinematic" (a cinematic or movie plays), "login" (the first 2 s after login), "other" (with the name of the self-opening thing already up that it waits for). Read-only. Each thing keeps its own extra rules.
 - Uses: (none); Later: UI.Bird (Card: is the Skip the bird card up, for UI.MayOpen)
@@ -712,7 +712,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/drive/places_test.lua` (not written yet); standalone: no
 
 #### 79. Drive.Careful
-`Wuber/Drive/Careful.lua`, 678 lines. Strict auto-invite gate DR.Careful(text, channel, sender) and oops learning for whispers and public chat.
+`Wuber/Drive/Careful.lua`, 698 lines. Strict auto-invite gate DR.Careful(text, channel, sender) and oops learning for whispers and public chat.
 
 - API: W.Drive, DR.Careful, DR.CanOops, DR.Oops, DR.OopsLog, DR.OfferedPrice, DR.PriceFor, DR.OfferBelowPrice, DR.LowestPrice, DR.SetLowestPrice, DR.OfferDeal, DR.OfferVerdict, DR.SellerLine
 - Uses: Drive.Places; Later: Drive.Queue, Drive.Log (DR.Remove, DR.Changed, DR.CountWrong at run time)
@@ -1032,7 +1032,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/ui/driver/customers_test.lua`; standalone: no
 
 #### 119. UI.Driver.Mini
-`Wuber/UI/Driver/Mini.lua`, 651 lines. Crew-offer card (UI.CrewOffer), the floating mini console, driver toasts and alerts, UI.ShowDrive / DriveSlot / DriveSummary / DriveWantsClick. the crew offer keeps off the chat frame and the action bars (UI.ClearOfHud, at run time). (round 31) the console shows the rows its place has room for (DR.Button.MiniRows, at run time).
+`Wuber/UI/Driver/Mini.lua`, 669 lines. Crew-offer card (UI.CrewOffer), the floating mini console, driver toasts and alerts, UI.ShowDrive / DriveSlot / DriveSummary / DriveWantsClick. the crew offer keeps off the chat frame and the action bars (UI.ClearOfHud, at run time). (round 31) the console shows the rows its place has room for (DR.Button.MiniRows, at run time).
 
 - API: UI.CrewOffer, D.UpdateMini, UI.ShowDrive, UI.DriveSlot, UI.DriveSummary, UI.DriveWantsClick, D.SyncMini, D.MiniTicking
 - Uses: UI.Driver.Screens; Later: (none)

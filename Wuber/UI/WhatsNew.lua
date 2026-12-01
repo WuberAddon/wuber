@@ -52,7 +52,7 @@ Mod.NOTES["2.4.4"] = {
 }
 Mod.NOTES["2.4.7"] = {
 	title = "What's new in Wuber 2.4",
-	"Drivers: Settings, Driving has \"Skip requests that offer less than my price\" and \"Lowest price I accept\". Wuber pauses driving when you are away, in an instance or on a flight. Regulars gives riders you have driven enough times a lower price (off until you set it), and the small console has a Main window button.",
+	"Drivers: Settings, Driving has \"Skip requests that offer less than my price\" and \"Lowest price I accept\". Wuber pauses driving when you are away, in an instance or on a flight. New: Regulars (a lower price for returning riders, off by default) and a Main window button on the small console.",
 	"Riders: the driver list has a \"Sort: Price\" / \"Sort: Ready now\" chip, a \"Free only\" chip and drivers' notes.",
 	"Exit the game completely and start it again once: this update adds new files.",
 }
