@@ -735,7 +735,7 @@ end
 
 ---------------------------------------------------------------------------
 -- Regulars (step 1): a rider who has already had enough rides from THIS driver gets a lower price. The driver's own rule,
--- off unless set, read from the driver's own earnings log (DR.CustomerFacts); nothing is sent, shown or saved about the rider.
+-- off unless set, read from the driver's own earnings log (DR.CustomerFacts); no new line is sent to the rider (the lower price just appears in the normal price message) and nothing about the rider is saved.
 -- ch.regulars = { after = rides needed, off = percent off the driver's price }.
 ---------------------------------------------------------------------------
 

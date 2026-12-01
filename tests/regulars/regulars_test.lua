@@ -1,6 +1,6 @@
 -- Regulars (step 1): a rider who already had enough rides from this driver gets a lower price. The driver's own rule,
 -- off unless set, computed from the driver's own earnings log; the price is kept like an accepted deal (c.agreed), so
--- every whisper, the due and the paid check use it. Nothing new is sent, shown or saved about the rider.
+-- every whisper, the due and the paid check use it. No new line is sent to the rider (the lower price just appears in the normal price message) and nothing about the rider is saved.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 
