@@ -36,12 +36,14 @@ Peer-to-peer addon messaging, discovery beacons, ride state protocol, community 
 - `Wuber/Net/Favourites.lua` (`Net.Favourites`): favourites, watched destinations, hidden drivers, "your usual" (`W.Usual`), and online/watch toasts.
 - `Wuber/Net/Discovery.lua` (`Net.Discovery`): whisper rounds, gossip mesh (`K`), known drivers, contacts, founders' directory, and driver announces (`W.WhisperRound`, `W.KnownDrivers`).
 - `Wuber/Net/Outreach.lua` (`Net.Outreach`): public chat `[Wuber]` adverts (`W.AdvertPlan`, `W.HeardChatLine`) and network status lines (`W.NetStatus`).
+- `Wuber/Net/Heard.lua` (`Net.Heard`): sellers heard in public chat for the "Heard in chat" block (`W.Heard`): a short-lived list in memory, never drivers, nothing sent or saved; the one-click whisper's words.
 - `Wuber/Net/Flights.lua` (`Net.Flights`): shared flight prices between Wuber users (`W.FlyNet`, `W.AskFlight`, `F~` messages).
 - `Wuber/Net/Inbox.lua` (`Net.Inbox`): incoming `CHAT_MSG_ADDON`/`CHAT_MSG_WHISPER` dispatchers, channel/club events, and the 1 s `W.NetTick`.
 - `Wuber/Net/Portal.lua` (`Net.Portal`): live portal tracker wire (`W.SendRitual`), two-word passphrase (`W.Passphrase`), and founder gold-portal check (`W.FounderSummon`).
 - `Wuber/Net/Raincheck.lua` (`Net.Raincheck`): lag-drop raincheck wire (`W.Raincheck.*`, `W.SendIOU`) and rider-side raincheck display copy.
 - `Wuber/Net/Bounty.lua` (`Net.Bounty`): want-to-go bounties (`W.Bounty.Pin`/`Cancel`/`Mine`/`Demand`/`Place`, `W.bounties`).
 - `Wuber/Net/Provider.lua` (`Net.Provider`): public `WuberAPI` for external driver addons (`WuberAPI.SetDriver`, `Accept`, `Decline`, `Beacon`, `Drivers`, `Queue`).
+- `Wuber/Net/Notes.lua` (`Net.Notes`): the player's own private notes on other players (`W.Notes.Get`, `AddFact`, `SetText`, `Remove`, `All`, `Clear`) and the facts written from the rider's own rides; saved in `W.db.notes`, never sent.
 - `Wuber/Net/GroupFinder.lua` (`Net.GroupFinder`): optional Group Finder integration (`W.GroupFinder`) for rider searches and driver listing status.
 
 ## `Wuber/Theme/`
@@ -75,6 +77,7 @@ Driver engine: service state, customer queue, raid summons, trade payment detect
 - `Wuber/Drive/Chat.lua` (`Drive.Chat`): outgoing driver message templates, placeholders, and paced chat queue (`DR.TEMPLATES`, `DR.Template`, `DR.PumpChat`).
 - `Wuber/Drive/Trade.lua` (`Drive.Trade`): trade-window payment detection (`DR.TradeUpdate`, `DR.TradeDone`, `DR.PumpTrade`).
 - `Wuber/Drive/Service.lua` (`Drive.Service`): open/pause state, price, destination, service name, caster/summoners, soul shards, and advert scheduling (`DR.SetOpen`, `DR.SetPrice`, `DR.SetDest`).
+- `Wuber/Drive/LineTest.lua` (`Drive.LineTest`): the dry run behind the Settings box "What would this line do?"; `DR.WouldDo(text, source)` says what Auto mode would do with one chat line and why, and sends and saves nothing.
 - `Wuber/Drive/Ready.lua` (`Drive.Ready`): blocklist (`DR.Blacklist`, `DR.Unblacklist`), readiness checks (`DR.Readiness`), and the 1 s `DR.Tick`.
 - `Wuber/Drive/Raid.lua` (`Drive.Raid`): raid summons engine: raid queue, claims, summoner picks, and sync (`DR.RaidQueue`, `DR.RaidTick`, `DR.RaidPick`, `DR.RaidSync`).
 - `Wuber/Drive/Log.lua` (`Drive.Log`): earnings log, stats, 24 h / 7x24 heatmap data (`DR.BestHours`, `DR.Heatmap`), shift summaries, and summon average (`DR.SummonAvg`).
@@ -91,6 +94,7 @@ Driver engine: service state, customer queue, raid summons, trade payment detect
 - `Wuber/Drive/Rank.lua` (`Drive.Rank`): driver rank count from verified rider-reported summons (`DR.RankCount`, `DR.RankInfo`).
 - `Wuber/Drive/Book.lua` (`Drive.Book`): driver customer book (`DR.BookEntry`, `DR.SetNote`, `DR.SetGifted`, `DR.CustomerFacts`) with crew-window sync.
 - `Wuber/Drive/Mail.lua` (`Drive.Mail`): after-the-ride mail instructions and inbox header scan (`DR.MailLine`, `DR.MailScan`, `DR.MailNote`).
+- `Wuber/Drive/Trust.lua` (`Drive.Trust`): the driver's joined view of the player's notes on a rider (empty module so far; a later step fills it).
 - `Wuber/Drive/Commands.lua` (`Drive.Commands`): `/wuber drive` subcommands (`DR.COMMANDS`, `DR.Command`).
 
 ## `Wuber/UI/`
@@ -153,6 +157,7 @@ Rider-facing screens: Home, Confirm/Booking, Ride progress, Payment/Tips, Done/S
 - `Wuber/UI/Rider/SeaRoute.lua` (`UI.Rider.SeaRoute`): splits sea-crossing routes and draws "continues by boat / zeppelin" arrows (`SeaRoute.Split`, `Arrow`, `Draw`).
 - `Wuber/UI/Rider/WorldMap.lua` (`UI.Rider.WorldMap`): unfolded two-continent world map side pane (`WorldMap.Build`, `Show`, `Refresh`, `Project`).
 - `Wuber/UI/Rider/Cards.lua` (`UI.Rider.Cards`): driver row/card builder, avatar/badge, heart/favourite/hide menu, and search filtering.
+- `Wuber/UI/Rider/HeardRows.lua` (`UI.Rider.HeardRows`): the "Heard in chat" block on Home (`UI.HeardBlock`): rows for heard sellers with a Whisper button; never a driver card.
 - `Wuber/UI/Rider/Home.lua` (`UI.Rider.Home`): Home screen, driver list (`UI.LayoutCards`), "Your usual", raid card, empty state, and bounty pin controls.
 - `Wuber/UI/Rider/Booking.lua` (`UI.Rider.Booking`): shared booking widgets: Fly-vs-Summon dial (`Booking.Dial`, `Score`, `Verdict`) and route header (`Booking.RouteHeader`).
 - `Wuber/UI/Rider/Confirm.lua` (`UI.Rider.Confirm`): Confirm booking screen and Finding screen (`UI.TierChip`, `UI.RaincheckCover`).
@@ -170,6 +175,7 @@ Settings panel, search, page navigation, and option rows/toggles/sliders. Read `
 - `Wuber/UI/Settings/Find.lua` (`UI.Settings.Find`): Settings "Ask or search" box, keyword matching (`Mod.match`), section summaries, and match highlight.
 - `Wuber/UI/Settings/Pages.lua` (`UI.Settings.Pages`): pushed Settings/Help/section page container, Help text (`UI.HELP_TITLE`, `UI.HELP`), and Blizzard AddOns options page builder.
 - `Wuber/UI/Settings/Panel.lua` (`UI.Settings.Panel`): Settings panel build/layout/update (`UI.BuildSettings`, `UI.OpenSettings`, `UI.CloseSettings`, `UI.LayoutSettings`) and `WuberOptionsPage`.
+- `Wuber/UI/Notes.lua` (`UI.Notes`): the screens of the player's private notes (empty module so far; a later step fills it).
 
 ## `Wuber/Media/`
 

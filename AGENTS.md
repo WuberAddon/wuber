@@ -23,7 +23,7 @@ The full list is in `CODE-RULES.md`. The ones every session needs:
 - **Secure and hardware-click rules:** chat, cast, `/target` and trade-accept only from a secure macro on a real click. No `SendChatMessage` from addon code. Secure frames only at PLAYER_LOGIN, never changed in combat. Addon messages at most 250 bytes, sent through the existing outboxes.
 - **Forbidden calls:** `C_TradeInfo.SetTradeMoney` and everything in `tools/forbidden.lua` (the one list; see `CODE-RULES.md`). Wuber never puts gold in a trade.
 - **Never Scale-animate a frame that holds text.**
-- **No one-click payment claims.** Only `[Wuber]` drivers appear in the rider's list.
+- **No one-click payment claims.** Only `[Wuber]` drivers appear as drivers in the rider's list; sellers heard in public chat may be shown only in the separate "Heard in chat" block (off unless the player turns it on), never as drivers: never in `W.drivers`, on a map, in a count or in a ride record.
 - **Founder status is locked** to EU-PvE and the creator list in `Core/Base.lua`. Do not loosen it.
 - **Marketing wording** (price, "free"): see `CODE-RULES.md` "Hard rules".
 - **Public names never change** (`W.*`, `UI.*`, `DR.*`, `D.*`, `T.*`, `FX.*`, `W.Map.*`, `WuberAPI.*`).

@@ -210,6 +210,13 @@ test("lab auto coverage: a real Auto check over the ported rows ends, shoots eve
 	eq(#notMet, 0, #notMet .. " ported rows whose need is not met in the fake game: " .. list(notMet, " | "))
 	W.UI.Toggle(true)
 	w:advance(2)
+	-- the Drive log's per-hour counters (seen, open, rivals ...) are filled by the one-minute tick while the check runs: the longer
+	-- the check, the more a minute tick adds. They are time, not something a screen saved: left out of the compare.
+	local function noClock()
+		local lg = W.db.drive and W.db.drive.log
+		if type(lg) == "table" then for _, k in ipairs({ "seen", "open", "rivals", "wreq", "wdec" }) do if type(lg[k]) == "table" then lg[k] = {} end end end
+	end
+	noClock()
 	local before, sent, drivers, ride, db = dbText(c), sentBy(w, "Anita Lift"), W.drivers, W.ride, W.db
 	local sendTo, invite, toast, drivePlan = W.SendTo, W.Invite, W.UI.Toast, W.Drive.Plan
 	local started, why = L.AutoStart({ words = ids })
@@ -263,6 +270,7 @@ test("lab auto coverage: a real Auto check over the ported rows ends, shoots eve
 	eq(#problems, 0, #problems .. " problems: " .. list(problems, " | "))
 	-- nothing sent, nothing saved, every stub put back
 	eq(sentBy(w, "Anita Lift") - sent, 0, "messages, whispers, chat lines or invites sent during the Auto check")
+	noClock()
 	eq(dbText(c), before, "WuberDB after the Auto check")
 	ok(W.drivers == drivers and W.ride == ride and W.db == db, "W.drivers, W.ride and W.db are the same tables as before")
 	ok(W.SendTo == sendTo and W.Invite == invite and W.UI.Toast == toast and W.Drive.Plan == drivePlan, "the stubbed functions are back")

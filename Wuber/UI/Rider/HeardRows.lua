@@ -1,0 +1,197 @@
+-- Module: UI.Rider.HeardRows
+-- Purpose: The "Heard in chat" block on Home (setting heardSellers, off by default): sellers heard in public chat, one row
+--   each, under the drivers (or under the empty state's cards). They are not Wuber drivers: no card, no heart, no price
+--   type, no map, no count, no ride. Each row has a Whisper button; the real click is on UI.Secure's WuberHeardButton.
+-- API: UI.HeardBlock (Layout, Target, Key, Tick, Scrolled)
+-- Internals: buildBlock, fillRow, ageText, signature
+-- Uses: UI.Kit
+-- Later: Net.Heard (W.Heard.List, Whisper, Whispered, WasWhispered at run time)
+-- Events: listens Listen HEARD, Listen SETTINGS; fires (none)
+-- Standalone: no
+-- Test: tests/heard/c_ui_test.lua
+-- From: new in Wuber 2.4.7
+--
+-- The block is one T.RowGroup (like the Group Finder's): a heading row ("Heard in chat" and the line that says they are not
+-- Wuber drivers), then at most W.NETK.HEARD_MAX rows from a pool. A row says the place, the price (or "no price given") and
+-- how long ago the line was heard. UI.HeardBlock.Layout(s) returns the card's height (0: nothing shows: switch off or no seller).
+-- The Whisper pill under the pointer (else the first one) is the secure overlay's target (UI.HeardBlock.Target).
+-- After the click the row says "Whispered. Watch your chat for the answer."; that is all Wuber does: it never follows the ride.
+local _, W = ...
+local Mod = W.Module("UI.Rider.HeardRows", { "UI.Kit" })
+local KitMod = W.Mod("UI.Kit")
+local INNER = KitMod.INNER
+local N = KitMod.N
+local S = KitMod.S
+local inCombat = KitMod.inCombat
+local setShown = KitMod.setShown
+local ui = KitMod.ui
+local now = KitMod.now
+local T = W.Theme
+local UI = W.UI
+
+local HB = {}
+UI.HeardBlock = HB
+
+local MAX_ROWS = 8
+local DOT = " \194\183 "
+local WORDS = {
+	heading = "Heard in chat",
+	note = "Not Wuber drivers. Wuber only read what they wrote in public chat and can't check it.",
+	button = "Whisper",
+	noPrice = "no price given",
+	whispered = "Whispered. Watch your chat for the answer.",
+	combat = "Not in combat.",
+}
+HB.WORDS = WORDS
+
+local hoverKey = nil
+
+local function ageText(secs)
+	secs = math.max(0, secs)
+	if secs < 60 then return "just now" end
+	return math.floor(secs / 60) .. " min ago"
+end
+
+-- What the block would show now: used to draw again only when it changed.
+local function signature(list)
+	local parts = {}
+	local t = now()
+	for _, r in ipairs(list) do
+		parts[#parts + 1] = r.key .. ":" .. tostring(r.place) .. ":" .. tostring(r.price) .. ":" .. math.floor((t - r.at) / 60)
+			.. ":" .. ((W.Heard.WasWhispered(r.key)) and "w" or "")
+	end
+	return table.concat(parts, "|")
+end
+
+local function onEnterRow(row)
+	if hoverKey ~= row.heardKey then
+		hoverKey = row.heardKey
+		if type(UI.SyncSecure) == "function" then UI.SyncSecure() end
+	end
+end
+
+local function buildBlock(s)
+	local content = s.content
+	local g = T.RowGroup(content, INNER)
+	g:SetFrameLevel(content:GetFrameLevel() + 3)
+	g:Hide()
+	s.heardRows = g
+	s.heardHead = g:Row({ title = WORDS.heading, sub = WORDS.note, tip = false })
+	s.heardPool = {}
+	for i = 1, MAX_ROWS do
+		local tip = { title = "", body = "" }
+		local row = g:Row({ title = "", sub = "", right = "button", value = WORDS.button, tip = tip,
+			onClick = function(r)
+				-- the real click is the secure overlay's (UI.Secure); this one runs only when it is not over the pill
+				if inCombat() then UI.Toast(WORDS.combat, "warn") end
+			end })
+		row.heardTip = tip
+		row.off = true
+		row:Hide()
+		if row.button then
+			row.button:HookScript("OnEnter", function() onEnterRow(row) end)
+		end
+		s.heardPool[i] = row
+	end
+	return g
+end
+
+local function fillRow(row, r)
+	row.heardKey = r.key
+	local price = r.price and W.Money(r.price) or WORDS.noPrice
+	row:SetTitle(r.name)
+	local whispered = W.Heard.WasWhispered(r.key)
+	if whispered then
+		row:SetSub(WORDS.whispered)
+	else
+		row:SetSub("Summon to " .. r.place .. DOT .. price .. DOT .. ageText(now() - r.at))
+	end
+	if row.button then row.button:SetActive(not whispered) end
+	local ask = "WTB summon to " .. r.place .. (r.price and (" for " .. W.Money(r.price)) or "")
+	row.heardTip.title = "Whisper " .. r.name
+	row.heardTip.body = "Sends one whisper from you: \"" .. ask .. "\". After that it is between you and them. Wuber does not follow this ride."
+		.. (r.text ~= "" and ("\nThey wrote: \"" .. r.text .. "\"") or "")
+end
+
+-- The card's height under the drivers (0: nothing shows). Called by UI.LayoutCards.
+function HB.Layout(s)
+	local on = type(W.Heard) == "table" and W.Heard.On()
+	local list = on and W.Heard.List() or {}
+	if not on or #list == 0 then
+		if s.heardRows then
+			setShown(s.heardRows, false)
+			hoverKey = nil
+		end
+		s.heardSig = nil
+		return 0
+	end
+	local g = s.heardRows or buildBlock(s)
+	for i, row in ipairs(s.heardPool) do
+		local r = list[i]
+		row.off = r == nil
+		if r then fillRow(row, r) end
+		setShown(row, r ~= nil)
+	end
+	s.heardHead.off = false
+	setShown(s.heardHead, true)
+	s.heardSig = signature(list)
+	local h = g:Layout()
+	setShown(g, h > 0)
+	return h
+end
+
+-- The Whisper pill the secure overlay sits on, and its seller's key: the one under the pointer, else the first row's.
+function HB.Target()
+	local s = ui.screens and ui.screens.home
+	local g = s and s.heardRows
+	if not (g and g:IsShown()) then return nil end
+	local first, pick
+	for _, row in ipairs(s.heardPool) do
+		if not row.off and row.button and row.button:IsVisible() and not row.button.inactive then
+			first = first or row
+			if row.heardKey == hoverKey then pick = row end
+		end
+	end
+	pick = pick or first
+	if not pick then return nil end
+	-- inside the list's clip (a row scrolled out of sight gets no overlay)
+	local clip = s.clip
+	if clip then
+		local top, bottom = N(clip:GetTop()), N(clip:GetBottom())
+		local c = N(pick.button:GetTop())
+		local b = N(pick.button:GetBottom())
+		if top and bottom and c and b and (c > top + 0.5 or b < bottom - 0.5) then return nil end
+	end
+	return pick.button, pick.heardKey
+end
+
+function HB.Key()
+	local _, key = HB.Target()
+	return key
+end
+
+-- The list was scrolled: the secure overlay looks again once the page has settled (not for every wheel notch).
+local nudged = false
+function HB.Scrolled()
+	if nudged or not (W.Heard and W.Heard.On()) or type(W.After) ~= "function" then return end
+	nudged = true
+	W.After(0.4, function()
+		nudged = false
+		if type(UI.SyncSecure) == "function" then UI.SyncSecure() end
+	end)
+end
+
+-- Every 10 s while Home shows: draw again when the rows, their ages or a whisper changed.
+function HB.Tick(s)
+	if not (s and W.Heard and W.Heard.On()) then return end
+	local list = W.Heard.List()
+	local sig = #list > 0 and signature(list) or nil
+	if sig ~= s.heardSig then UI.Refresh(true) end
+end
+
+W.Listen("HEARD", function()
+	if W.Heard and W.Heard.On() or (ui.screens and ui.screens.home and ui.screens.home.heardSig) then UI.Refresh(true) end
+end)
+W.Listen("SETTINGS", function(key)
+	if key == "heardSellers" then UI.Refresh(true) end
+end)

@@ -1,0 +1,100 @@
+-- Module: Drive.LineTest
+-- Purpose: The dry run behind "What would this line do?": what Auto mode would do with one chat line, and why.
+-- API: DR.WouldDo
+-- Internals: SOURCES, money, careful
+-- Uses: Drive.Careful, Drive.Service
+-- Later: UI.Settings.Rows (the Settings box calls DR.WouldDo)
+-- Events: (none)
+-- Standalone: no
+-- Test: tests/linetester/line_tester_test.lua
+-- From: (new, Wuber 2.4.7)
+--
+-- Drive.LineTest: one pure question, DR.WouldDo(text, source). It only reads: the pure verdict functions
+-- (DR.Careful, DR.Classify, DR.OfferDeal, DR.AutoPauseReason, DR.PortalAsk) and the driver's settings. It sends
+-- nothing, invites nobody, and changes no queue, lead, customer or saved value.
+
+local _, W = ...
+local Mod = W.Module("Drive.LineTest", { "Drive.Careful", "Drive.Service" })
+
+W.Drive = W.Drive or {}
+local DR = W.Drive
+
+local PAUSE_WORDS = { away = "you are away", instance = "you are in an instance", flight = "you are on a flight" }
+
+local function money(copper)
+	return W.Money and W.Money(copper) or tostring(copper)
+end
+
+local function result(action, reason, note)
+	return { action = action, reason = reason, note = note }
+end
+
+-- The Careful gate's own reason, as one short plain phrase.
+local function why(reason)
+	if type(reason) ~= "string" or reason == "" then return "not clear enough" end
+	return reason
+end
+
+-- What Auto mode would do with this chat line.
+-- text: the line. source: "public" (public chat) or "whisper". Returns a table:
+--   action: "invite", "lead" (held for your click), "skip" (a price below yours) or "ignore"
+--   reason: one short plain reason; note: an extra short line or nil (the price taken, a switch that is off)
+-- Nothing is sent or saved.
+function DR.WouldDo(text, source)
+	local isPublic = source ~= "whisper"
+	if type(text) ~= "string" or text:match("^%s*$") then return result("ignore", "nothing typed") end
+	if not (DR.on and DR.Role and DR.Role() == "driver" and DR.IsOpen and DR.IsOpen()) then
+		return result("ignore", "you are not online as a driver")
+	end
+	local opts = DR.opts and DR.opts() or {}
+	local pause = DR.AutoPauseReason and DR.AutoPauseReason() or nil
+	if isPublic then
+		if opts.watchPublic == false then return result("ignore", "you do not read public chat") end
+		if pause then return result("ignore", "paused: " .. (PAUSE_WORDS[pause] or pause)) end
+		if DR.HasGameLink and DR.HasGameLink(text) then return result("ignore", "a game link, not a request") end
+	end
+	local verdict, reason
+	local priceRules = isPublic -- a whisper follows the price rules too, unless it is a Wuber rider's own request line
+	if isPublic then
+		verdict, reason = DR.Careful(text, "public")
+	else
+		local kind = DR.Classify(text)
+		if kind == "cancel" then return result("ignore", "a cancel; nothing is done by itself") end
+		if kind == "price" then return result("lead", "asks your price; waits for your click") end
+		if kind == "other" then return result("lead", "not a clear request; waits for your click") end
+		if DR.WuberLine(text) then
+			verdict, reason = "invite", "a Wuber rider's request"
+		else
+			verdict, reason = DR.Careful(text, "whisper")
+			priceRules = not tostring(reason):find("^seller")
+		end
+	end
+	local portal = nil
+	-- (the public reader treats a portal request for one place we serve like a request)
+	if isPublic and verdict ~= "invite" and opts.answerPortals ~= false and opts.autoReply ~= false and DR.PortalAsk then
+		portal = DR.PortalAsk(text)
+		if portal then verdict, reason = "invite", "a portal request for " .. tostring(portal) end
+	end
+	if verdict == "ignore" then return result("ignore", why(reason)) end
+	-- the price rules (public chat, and whispers that clearly ask)
+	local note
+	if priceRules and DR.OfferDeal then
+		local what, offered, mine = DR.OfferDeal(text, portal)
+		if what == "skip" then
+			return result("skip", "offers " .. money(offered) .. ", below " .. money(mine))
+		elseif what == "deal" then
+			note = "at their price, " .. money(offered)
+		end
+	end
+	if verdict == "invite" then
+		if isPublic and not opts.autoPublic then
+			return result("lead", "clear request; Invite public chat riders is off", note)
+		end
+		if pause then return result("lead", "clear request; waits while " .. (PAUSE_WORDS[pause] or pause), note) end
+		if not isPublic and not opts.autoInvite then
+			return result("lead", "clear request; you invite riders yourself", note)
+		end
+		return result("invite", why(reason), note)
+	end
+	return result("lead", why(reason), note)
+end

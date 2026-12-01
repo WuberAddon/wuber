@@ -5,7 +5,7 @@
 -- Internals: BLOCK_TEXT, buildSecure, combatRequest, doCancel, hideOverlays, requestBlock, requestMacro, settleLater
 --   (an overlay whose pill moved looks again every 0.1 s for half a second, so it follows a rising sheet)
 -- Uses: UI.Kit
--- Later: UI.Share (Target, Macro, Shared: the share pill under WuberShareButton)
+-- Later: UI.Share (Target, Macro, Shared: the share pill under WuberShareButton), UI.Rider.HeardRows (UI.HeardBlock.Target, Key: the Whisper pill under WuberHeardButton), Net.Heard (W.Heard.Whisper, Whispered)
 -- Events: listens (none); fires (none)
 -- Standalone: no
 -- Test: tests/ui/secure_test.lua
@@ -140,6 +140,16 @@ local function overlayTarget(which)
 	end
 	if not (win and win:IsShown()) or ui.moving or ui.splashing or ui.settingsOpen or ui.closing then return nil end
 	if now() < ui.animUntil then return nil end
+	if which == "heard" then
+		-- the Whisper pill of a heard seller on Home (UI.HeardBlock): the one under the pointer, else the first
+		if ui.tab ~= "Ride" or ui.screen ~= "home" then return nil end
+		local HB = UI.HeardBlock
+		if type(HB) ~= "table" or not W.Heard or not W.Heard.On() then return nil end
+		local pill, key = call(HB.Target)
+		if not (pill and key) then return nil end
+		if not W.Heard.Whisper(key) then return nil end -- not for a seller who is gone, asked lately or over the limit
+		return pill
+	end
 	if which == "go" or which == "advert" then
 		if ui.tab ~= "Drive" then return nil end
 		local Dr = W.Driver
@@ -248,6 +258,7 @@ function UI.SyncSecure()
 	if secure.go then placeOverlay(secure.go, overlayTarget("go")) end
 	if secure.advert then placeOverlay(secure.advert, overlayTarget("advert")) end
 	if secure.share then placeOverlay(secure.share, overlayTarget("share")) end
+	if secure.heard then placeOverlay(secure.heard, overlayTarget("heard")) end
 	-- the big driver button docks over its slot on the Drive tab, else floats (Driver.lua)
 	local Dr = W.Driver
 	if type(Dr) == "table" and type(Dr.SyncDock) == "function" then call(Dr.SyncDock) end
@@ -402,6 +413,31 @@ local function buildSecure()
 			if Sh then call(Sh.Shared, armed.pill, armed.line) end
 		elseif inCombat() then
 			UI.Toast("Share after combat", "warn")
+		end
+		UI.Refresh(true)
+	end)
+	-- the Whisper pill of a heard seller (Heard in chat): "/w <name> WTB summon to <place>[ for <money>]", set only in the click itself
+	-- from W.Heard.Whisper (the sender, Wuber's own place and W.Money: nothing of the seller's text), emptied after; never in combat
+	secure.heard = makeSecure("WuberHeardButton", function(self, _, down)
+		self.armed = nil
+		if down or inCombat() then return end
+		self:SetAttribute("macrotext", "")
+		local HB = UI.HeardBlock
+		if overlayTarget("heard") == nil or type(HB) ~= "table" then return end
+		local key = call(HB.Key)
+		local line, to = nil, nil
+		if key and W.Heard then line, to = W.Heard.Whisper(key) end
+		if not (line and to) then return end
+		local macro = checkMacro("/w " .. to .. " " .. line)
+		if not macro then return end
+		self:SetAttribute("type", "macro")
+		self:SetAttribute("macrotext", macro)
+		self.armed = key
+	end, function(self, armed)
+		if armed then
+			if W.Heard then W.Heard.Whispered(armed) end
+		elseif inCombat() then
+			UI.Toast("Not in combat.", "warn")
 		end
 		UI.Refresh(true)
 	end)

@@ -1,7 +1,7 @@
 -- Module: Drive.Careful
 -- Purpose: Strict auto-invite gate DR.Careful(text, channel, sender) and oops learning for whispers and public chat.
 -- API: W.Drive, DR.Careful, DR.CanOops, DR.Oops, DR.OopsLog, DR.OfferedPrice, DR.PriceFor, DR.OfferBelowPrice,
---   DR.LowestPrice, DR.SetLowestPrice, DR.OfferDeal, DR.OfferVerdict
+--   DR.LowestPrice, DR.SetLowestPrice, DR.OfferDeal, DR.OfferVerdict, DR.SellerLine
 -- Internals: (none)
 -- Uses: Drive.Places
 -- Later: Drive.Queue, Drive.Log (DR.Remove, DR.Changed, DR.CountWrong at run time)
@@ -602,4 +602,77 @@ function DR.OfferVerdict(offered, place)
 	if offered >= mine then return nil end
 	if offered < lowest then return "skip", offered, lowest end
 	return "deal", math.floor(offered), mine
+end
+
+---------------------------------------------------------------------------
+-- A seller's advert in public chat ("Heard in chat", reader only: it lists nothing, sends nothing, saves nothing)
+---------------------------------------------------------------------------
+
+local SELLER_LINE_MAX = 160
+local PORT_WORDS = { port = true, portal = true, ports = true, portals = true }
+-- Words of a line that asks, recruits or looks for a group: never a seller of a summon.
+local NOT_SELLER = { lfm = true, lfg = true, lf = true, lfs = true, wtb = true, iso = true, looking = true, lookin = true,
+	recruiting = true, guild = true, anyone = true, anybody = true, someone = true, somebody = true,
+	need = true, needs = true, needed = true, want = true, wanted = true, wanting = true,
+	buy = true, buying = true, pay = true, paying = true, can = true, could = true, any = true,
+	stone = true, stones = true, mail = true }
+-- A seller marker that cannot be read as the asker's own words ("ready", "open", "whisper" alone are not enough).
+local STRONG_SELL = { wts = true, sell = true, sells = true, sellin = true, offering = true, offer = true,
+	offers = true, available = true, avail = true, cheapest = true }
+local SHORT_SUMMON = { sum = true, summ = true, sums = true, summs = true }
+
+-- The one place a line names (its entry in the place table), counted over the whole line whatever word stands
+-- before it, or nil for none or for two or more different places.
+local function onePlace(words)
+	if not (DR.Mentions and DR.PlaceEntry) then return nil end
+	local mine, others = DR.Mentions(words)
+	local seen, count, first = {}, 0, nil
+	local function add(entry)
+		if entry and not seen[entry] then
+			seen[entry] = true
+			count = count + 1
+			first = first or entry
+		end
+	end
+	for _, m in ipairs(mine) do add(DR.PlaceEntry(m.name)) end
+	for _, m in ipairs(others) do add(m.entry) end
+	if count == 1 then return first end
+	return nil
+end
+
+-- What a public line sells: the place (the place table's own spelling) and the price in copper (nil when it names
+-- none), or nil when the line is not clearly one seller's advert for one summon to one known place. Strict on
+-- purpose: a missed seller costs nothing, a wrong one costs trust. The careful gate's reading in reverse; it uses
+-- the same word lists. Pure: no state, nothing logged.
+function DR.SellerLine(text)
+	if type(text) ~= "string" or #text == 0 or #text > SELLER_LINE_MAX then return nil end
+	if text:lower():find("[wuber]", 1, true) then return nil end
+	if DR.HasGameLink and DR.HasGameLink(text) then return nil end
+	if text:find("\n", 1, true) or text:find("\r", 1, true) or text:find("|", 1, true) then return nil end
+	if text:gsub("\226\128\153", "'"):find("[\128-\255]") then return nil end
+	if text:find("?", 1, true) or text:find("[", 1, true) or text:find("]", 1, true)
+		or text:find("/", 1, true) then return nil end
+	if not W.SentenceSpam or W.SentenceSpam(text, true) then return nil end
+	local norm = DR.Norm((text:gsub(">+", " to ")))
+	local words = {}
+	for w in norm:gmatch("%S+") do words[#words + 1] = w end
+	if #words == 0 then return nil end
+	local sells = findSeller(norm, words, false)
+	if not sells then return nil end
+	local strong = sells:find("^advert phrase") ~= nil
+	for _, w in ipairs(words) do
+		if STRONG_SELL[w] then strong = true end
+	end
+	if not strong then return nil end
+	if asksToBuy(words) or clearBuyerAsk(text, words) or hasPublicAsk(norm, words) then return nil end
+	local about = false
+	for _, w in ipairs(words) do
+		if PORT_WORDS[w] or NOT_SELLER[w] then return nil end
+		if SHORT_SUMMON[w] or DR.Summonish(w) then about = true end
+	end
+	if not about and (hasPhrase(norm, "lock taxi") or hasPhrase(norm, "locks taxi") or hasPhrase(norm, "warlock taxi")) then about = true end
+	if not about then return nil end
+	local entry = onePlace(words)
+	if not entry then return nil end
+	return entry[1], DR.OfferedPrice(text)
 end
