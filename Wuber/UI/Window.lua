@@ -780,7 +780,7 @@ local function buildWindow()
 	-- labels built while hidden (before the addon font was loaded) are redrawn the first times the
 	-- window shows, then once more a moment later
 	local refreshes = 0
-	local function onShowRefresh()
+	local function onShowRefresh() if type(UI.BuildSettings) == "function" then W.Safe("settings", UI.BuildSettings, win) end -- first open builds Settings (see the note by the splash below)
 		-- opening the app during a ride shows the ride, not a peek at Home
 		local rv = rideView and rideView()
 		if rv and ui.peek == rv.id then ui.peek = nil end
@@ -947,10 +947,12 @@ local function buildWindow()
 
 	ui.splash = PhoneMod.buildSplash(win)
 	ui.splash:SetFrameLevel(win:GetFrameLevel() + HEAD.splash) -- over the header's buttons too
+	-- Settings is built the first time the window opens (onShowRefresh above), not at login; BuildSettings does nothing once the panel exists
+	-- the one hook Settings makes (its search lets go of the keyboard when a tab is chosen) is made here at login, as before Settings was built lazily
+	local findMod = W.Mod and W.Mod("UI.Settings.Find")
+	if findMod and findMod.hookTabs then W.Safe("settings hook", findMod.hookTabs) end
 
 	safeScript(win, "OnShow", function()
-		-- Settings is built the first time the window opens, not at login (BuildSettings does nothing once the panel exists)
-		if type(UI.BuildSettings) == "function" then W.Safe("settings", UI.BuildSettings, win) end
 		-- (2.3.2 C1) the first-show text refresh used to be a HookScript, which this SetScript dropped
 		pcall(onShowRefresh)
 		pcall(syncTabs)
