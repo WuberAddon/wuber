@@ -69,6 +69,10 @@ local PROBES = {
 		end },
 	{ key = "drive.autoPause", sec = "driving", adv = true, kind = "toggle",
 		get = function(W) return W.Drive.opts().autoPause ~= false end },
+	{ key = "drive.lineTest", sec = "driving", adv = true,
+		skip = "dry run: the typed line is kept for this window only and nothing is sent or saved" },
+	{ key = "drive.lineTestSource", sec = "driving", adv = true,
+		skip = "dry run: the source choice is kept for this window only and nothing is sent or saved" },
 	{ key = "drive.watchChannels", sec = "driving", adv = true, kind = "field", alt = "trade world",
 		get = function(W)
 			local v = W.Drive.opts().watchChannels

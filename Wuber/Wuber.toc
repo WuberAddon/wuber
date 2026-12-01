@@ -90,6 +90,7 @@ Drive\Queue.lua
 Drive\Chat.lua
 Drive\Trade.lua
 Drive\Service.lua
+Drive\LineTest.lua
 Drive\Ready.lua
 Drive\Raid.lua
 Drive\Log.lua
