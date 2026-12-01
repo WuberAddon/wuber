@@ -589,6 +589,7 @@ local GATE = {
 	-- player must act at once) waits for a cinematic only
 	skip = {
 		bird = { map = true }, inflight = { map = true },
+		mini = { login = true, map = true, other = true }, -- the console's Main window pill (a real click): refused in a fight or a cinematic only
 		pay = { login = true, other = true }, toast = { login = true }, raincheck = { login = true, other = true }, toastnow = { combat = true, login = true, map = true, other = true },
 	},
 	loginAt = nil,
