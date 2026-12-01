@@ -82,6 +82,7 @@ local KEYWORDS = {
 	["My time is worth"] = "value gold hour price fare cost money worth",
 	["Auto-accept my driver's invite"] = "invite group party join accept",
 	["Leave the group after the ride"] = "group party leave quit",
+	["Show sellers heard in chat (preview)"] = "heard chat sellers selling summon trade public warlock list whisper",
 	["Flight offers"] = "flight master tip flying flight path bird skip gryphon wyvern taxi",
 	["Hidden drivers"] = "hide hidden block ignore unhide show",
 	["Your badge"] = "icon crown emblem badge look",
@@ -1020,6 +1021,29 @@ local function buildDriving(drive, dy)
 			if key == "drive.skipLowOffers" or key == "drive.lowestPrice" then syncLowRow() end
 		end)
 	end
+	-- (regulars, step 1) a lower price for a rider who has had enough rides from this driver; off until both numbers are set
+	local function regGet(which)
+		return function()
+			local ch = W.Char and W.Char()
+			local r = type(ch) == "table" and ch.regulars or nil
+			local v = type(r) == "table" and tonumber(r[which]) or nil
+			return v and tostring(v) or ""
+		end
+	end
+	local function regPut(which)
+		return function(t)
+			t = S(t) or ""
+			call(DR().SetRegularsPart, which, tonumber((t:gsub("%s", ""))))
+			W.Fire("SETTINGS", "drive.regulars")
+			local f = st.controls and st.controls[which == "after" and "drive.regularsAfter" or "drive.regularsOff"]
+			if f and f.Sync then f:Sync() end
+		end
+	end
+	local REG_TIP = "Give a lower price to a rider who has already had enough rides from you. Set both numbers: how many rides they need (1 to 99) and how much off your price, in percent (1 to 50). Wuber counts the rides in your own earnings log, never goes under its lowest fare, and a lower price the rider typed and you accepted still wins. Nothing is sent and nothing is shown to the rider. Empty: off."
+	dy = fieldRow(drive, dy, "drive.regularsAfter", "Regulars: rides needed", "Empty: off.", REG_TIP,
+		regGet("after"), regPut("after"), { max = 2, placeholder = "5" })
+	dy = fieldRow(drive, dy, "drive.regularsOff", "Regulars: percent off", "Empty: off.", REG_TIP,
+		regGet("off"), regPut("off"), { max = 2, placeholder = "10" })
 	dy = toggleRow(drive, dy, "drive.autoPause", "Pause driving when I am away, in an instance or on a flight", "",
 		"While you are away (AFK), inside a dungeon, raid, battleground or arena, or on a flight path, Wuber does not invite or whisper riders for you. It carries on by itself when you are back. Whether you are online as a driver is not changed.",
 		function() return dopts().autoPause ~= false end,
@@ -1129,6 +1153,46 @@ local function buildDriving(drive, dy)
 		{ min = 0, max = 60, step = 5, value = 15, labelW = 100, get = function() return N(dopts().adEvery) or 15 end,
 			format = function(v) return v == 0 and "never" or ("every " .. math.floor(math.max(15, v)) .. " min") end,
 			onChange = function(v) if v > 0 and v < 15 then v = 15 end setOpt("adEvery", v) end })
+	-- (line tester) "What would this line do?": a dry run. DR.WouldDo only reads; the line and the source are kept for this
+	-- window only (st.lineTest), never saved, and nothing is sent.
+	local LT_LABEL = { invite = "Would invite", lead = "Would hold as a lead", skip = "Would skip", ignore = "Would ignore" }
+	local LT_TIP = "Type or paste a chat line and choose where it came from. Wuber says what Auto mode would do with it, and why: invite, hold as a lead, skip or ignore. It follows your own settings, your price, Lowest price I accept and the pause. Nothing is sent, nobody is invited and nothing is saved."
+	st.lineTest = st.lineTest or { text = "", source = "public" }
+	local lt = st.lineTest
+	local lr
+	lr, dy = row(drive, dy, "What would this line do?", "Nothing is sent or saved.", LT_TIP, 178)
+	local ltResult = T.Para(lr, "caption", "muted", INNER - 32, "regular")
+	ltResult:SetPoint("BOTTOMLEFT", lr, "BOTTOMLEFT", 16, 12)
+	local function ltShow()
+		local d = DR()
+		local line = S(lt.text) or ""
+		local shown = ""
+		local r = line:gsub("%s", "") ~= "" and type(d.WouldDo) == "function" and call(d.WouldDo, line, lt.source) or nil
+		if type(r) == "table" then
+			shown = (LT_LABEL[r.action] or "Would ignore") .. ": " .. tostring(r.reason or "") .. (r.note and (" (" .. tostring(r.note) .. ")") or "") .. "."
+		end
+		st.lineTestShown = shown -- (for tests)
+		ltResult:SetPara(shown)
+	end
+	local ltField = T.Field(lr, INNER - 16, 30, {
+		max = 200, placeholder = "Paste a chat line", size = "caption",
+		get = function() return lt.text end,
+		onCommit = function(text) lt.text = S(text) or "" ltShow() end,
+	})
+	ltField:SetPoint("BOTTOMLEFT", lr, "BOTTOMLEFT", 8, 48)
+	ltField.edit:ClearAllPoints()
+	ltField.edit:SetPoint("TOPLEFT", ltField, "TOPLEFT", 10, 0)
+	ltField.edit:SetPoint("BOTTOMRIGHT", ltField, "BOTTOMRIGHT", -10, 0)
+	T.Tip(ltField.edit, "What would this line do?", LT_TIP)
+	ltField.get = function() return lt.text end
+	st.controls["drive.lineTest"] = ltField
+	st.fields[#st.fields + 1] = ltField
+	local ltSeg = T.Segmented(lr, {
+		{ value = "public", label = "Public chat", tip = "The line was said in a public channel you read." },
+		{ value = "whisper", label = "Whisper", tip = "The line was whispered to you." },
+	}, lt.source, function(v) lt.source = v == "whisper" and "whisper" or "public" ltShow() end, INNER - 28, 30)
+	ltSeg:SetPoint("BOTTOMLEFT", lr, "BOTTOMLEFT", 16, 86)
+	st.controls["drive.lineTestSource"] = ltSeg
 	return dy
 end
 
@@ -1304,7 +1368,11 @@ local function buildRiding8(c, y)
 			set("birdTip", on)
 			set("flightOffers", on)
 		end)
-	return buildNotesSwitch(c, y)
+	y = buildNotesSwitch(c, y)
+	-- (Heard in chat, off by default) sellers heard in public chat, listed for a few minutes: never drivers
+	return toggleRow(c, y, "heardSellers", "Show sellers heard in chat (preview)", "List players who offer a summon in public chat. They are not Wuber drivers.",
+		"Lists players who offer a summon in public chat you can already see, even if they don't use Wuber. They are not Wuber drivers and Wuber can't check them. Nothing about them is saved or sent. A row lasts 5 minutes. Off: nothing is listed.",
+		function() return db().heardSellers == true end, function(on) set("heardSellers", on and true or false) end)
 end
 
 local function foldDB()

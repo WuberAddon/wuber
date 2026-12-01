@@ -10,13 +10,15 @@ This update covers everything since Wuber 2.4.6.
 
 ### Important
 
-* **No full restart needed:** this update adds no new file, so a `/reload` (or a normal login) is enough.
+* **Full game restart needed:** this update adds new addon files (`Wuber/Drive/LineTest.lua`, `Wuber/Net/Heard.lua` and `Wuber/UI/Rider/HeardRows.lua`), so exit the game completely and start it again. A `/reload` is not enough.
 
 ### Changed
 
 * **Skip requests that offer less than my price (drivers, on by default):** Settings, Driving, "Skip requests that offer less than my price". With Skip requests that offer less than my price on (Settings, Driving; on by default), Wuber does not invite or whisper someone in public chat or in a whisper who names a price below yours, like 70s when you ask 1g, and a helper in your crew does not pass it on. A request with no price, or one at or above yours, is answered as before.
 * **Lowest price I accept (drivers, off until you set it):** Settings, Driving, "Lowest price I accept". With Skip requests that offer less than my price off, someone in public chat or in a whisper who offers less than your price, but at least your lowest price, gets the ride for what they offered. Wuber's one whisper back names their price (a line that starts with the word Deal, names the place and their price only, and tells them to whisper you "summon" and the place), and their ride, the payment Wuber expects and tips all use their price; your own price is never told to them. Less than your lowest price is skipped. The field is greyed out while Skip requests that offer less than my price is on.
 * **Pause driving when I am away, in an instance or on a flight (drivers, on by default):** Settings, Driving, "Pause driving when I am away, in an instance or on a flight" (on by default; you can turn it off): while you are away (AFK), inside a dungeon, raid, battleground or arena, or on a flight path, Wuber does not invite or whisper riders for you, and a helper in your crew does not pass public requests on. The Drive screen says "Paused: away", "Paused: in an instance" or "Paused: on a flight". A public request that comes in during the pause is not kept as a lead. When you are back, out of the instance or landed, Wuber carries on by itself as it was before. Whether you are online as a driver is not changed.
+* **What would this line do? (drivers, Settings, Driving, advanced):** a box where you type or paste a chat line, choose "Public chat" or "Whisper", and see what Auto mode would do with it: "Would invite", "Would hold as a lead", "Would skip" or "Would ignore", with a short reason. It uses the same reading Wuber uses for real lines, your price, "Lowest price I accept" and the pause. It sends nothing, invites nobody and changes no queue, lead or saved setting, and the line you type is not saved.
+* **Show sellers heard in chat (riders, off until you turn it on):** Settings, Riding, "Show sellers heard in chat (preview)" (off until you turn it on): Home shows a block called "Heard in chat" under the drivers with players who offered a summon in public chat. They are not Wuber drivers: never in the driver list, on a map, in a count or in a ride, and Wuber cannot check them. A row lasts 5 minutes; nothing about them is saved or sent. The "Whisper" button sends one whisper from you, only when you click it. Not yet proven in the real game; needs a full restart.
 * **Long lines in the Trips list wrap (everyone, automatic):** The line under a trip's destination used to be cut short with "..." when it was too long. It now wraps onto a second line, and when any row wraps every row is one line taller so the list stays even. The words are unchanged. (#269)
 
 ### Fixed
@@ -29,7 +31,7 @@ This update covers everything since Wuber 2.4.6.
 
 ## Short version
 
-Wuber 2.4.7 lets a driver skip or accept lower offers, pauses driving while away, in an instance or on a flight, and wraps long lines in the Trips list. No full restart is needed.
+Wuber 2.4.7 lets a driver skip or accept lower offers, pauses driving while away, in an instance or on a flight, wraps long lines in the Trips list, and adds a "What would this line do?" box in Settings, Driving, and an off-by-default "Heard in chat" block on Home. This update adds new addon files, so a full game restart is needed, not just a `/reload`.
 
 * **Prices (drivers):** "Skip requests that offer less than my price" (on by default) and "Lowest price I accept" (off until set).
 * **Pause driving (drivers):** on by default while away, in an instance or on a flight.

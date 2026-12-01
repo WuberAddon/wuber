@@ -13,6 +13,8 @@ local PROBES = {
 		get = function(W) return W.db.tipsOn ~= false end },
 	{ key = "showNotes", sec = "riding", adv = false, kind = "toggle",
 		get = function(W) return W.db.showNotes ~= false end },
+	{ key = "heardSellers", sec = "riding", adv = false, kind = "toggle",
+		get = function(W) return W.db.heardSellers == true end },
 	{ key = "flightOffers", sec = "riding", adv = false, kind = "toggle",
 		get = function(W) return W.db.birdTip ~= false and W.db.flightOffers ~= false end },
 	{ key = "coach", sec = "riding", adv = false,
@@ -72,8 +74,16 @@ local PROBES = {
 			local v = tonumber(W.Char().lowestPrice)
 			return (v and v > 0) and W.Money(v) or ""
 		end },
+	{ key = "drive.regularsAfter", sec = "driving", adv = true, kind = "field", alt = "7",
+		get = function(W) local r = W.Char().regulars; return r and r.after and tostring(r.after) or "" end },
+	{ key = "drive.regularsOff", sec = "driving", adv = true, kind = "field", alt = "15",
+		get = function(W) local r = W.Char().regulars; return r and r.off and tostring(r.off) or "" end },
 	{ key = "drive.autoPause", sec = "driving", adv = true, kind = "toggle",
 		get = function(W) return W.Drive.opts().autoPause ~= false end },
+	{ key = "drive.lineTest", sec = "driving", adv = true,
+		skip = "dry run: the typed line is kept for this window only and nothing is sent or saved" },
+	{ key = "drive.lineTestSource", sec = "driving", adv = true,
+		skip = "dry run: the source choice is kept for this window only and nothing is sent or saved" },
 	{ key = "drive.watchChannels", sec = "driving", adv = true, kind = "field", alt = "trade world",
 		get = function(W)
 			local v = W.Drive.opts().watchChannels

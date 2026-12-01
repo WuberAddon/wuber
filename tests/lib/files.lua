@@ -17,12 +17,12 @@ F.NEW = {
 	Core = { "Core/Base.lua", "Core/Stats.lua", "Core/Runtime.lua", "Core/Perf.lua" },
 	Places = { "Core/Words.lua", "Core/Places.lua", "Core/Flights.lua" },
 	Net = { "Net/Base.lua", "Net/Update.lua", "Net/Community.lua", "Net/Transport.lua", "Net/Beacons.lua", "Net/DriverList.lua", "Net/Requests.lua",
-		"Net/Rides.lua", "Net/Favourites.lua", "Net/Discovery.lua", "Net/Outreach.lua", "Net/Flights.lua",
+		"Net/Rides.lua", "Net/Favourites.lua", "Net/Discovery.lua", "Net/Outreach.lua", "Net/Heard.lua", "Net/Flights.lua",
 		"Net/Inbox.lua", "Net/Provider.lua" },
 	Theme = { "Theme/Tokens.lua", "Theme/Anim.lua", "Theme/Widgets.lua", "Theme/Forms.lua" },
 	FX = { "FX/Effects.lua", "FX/Moments.lua" },
 	UI = { "UI/Kit.lua", "UI/Toasts.lua", "UI/Secure.lua", "UI/Window.lua", "UI/Rider/HomeMap.lua",
-		"UI/Rider/Cards.lua", "UI/Rider/ListBar.lua", "UI/Rider/Home.lua", "UI/Rider/Confirm.lua", "UI/Rider/Pay.lua", "UI/Rider/Ride.lua",
+		"UI/Rider/Cards.lua", "UI/Rider/ListBar.lua", "UI/Rider/HeardRows.lua", "UI/Rider/Home.lua", "UI/Rider/Confirm.lua", "UI/Rider/Pay.lua", "UI/Rider/Ride.lua",
 		"UI/Rider/Done.lua", "UI/Moments.lua", "UI/Coach.lua", "UI/Phone.lua", "UI/Minimap.lua" },
 	UI_Trips = { "UI/Rider/Trips.lua" },
 	UI_Settings = { "UI/Settings/Rows.lua", "UI/Settings/Find.lua", "UI/Settings/Pages.lua", "UI/Settings/Panel.lua" },
@@ -33,7 +33,7 @@ F.NEW = {
 	Drive_Queue = { "Drive/Queue.lua" },
 	Drive_Chat = { "Drive/Chat.lua" },
 	Drive_Trade = { "Drive/Trade.lua" },
-	Drive_Service = { "Drive/Service.lua", "Drive/Ready.lua", "Drive/Raid.lua" },
+	Drive_Service = { "Drive/Service.lua", "Drive/LineTest.lua", "Drive/Ready.lua", "Drive/Raid.lua" },
 	Drive_Log = { "Drive/Log.lua" },
 	Drive_Button = { "Drive/Cast.lua", "Drive/Plan.lua", "Drive/Button.lua" },
 	Drive_Net = { "Drive/Net.lua" },
@@ -78,7 +78,9 @@ F.ADDED = { "Core/Registry.lua",
 	-- 2.4 (p4): driver ranks
 	"Drive/Rank.lua",
 	-- 2.5: the Group Finder listing (decision draft)
-	"Net/GroupFinder.lua" }
+	"Net/GroupFinder.lua",
+	-- local trust notes (step 1): the store, and two files that later steps fill
+	"Net/Notes.lua", "Drive/Trust.lua", "UI/Notes.lua" }
 
 local H -- set by F.init (the harness: H.tocFiles, H.ADDONS, H.exists)
 

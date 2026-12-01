@@ -7,7 +7,7 @@
 --   DR.ClickInvites (r30: whisper invites off, a queued rider's row click invites when the timer would),
 --   DR.SetPriority, DR.MarkPaid, DR.NotRider, DR.Market, DR.PublicLine, DR.Busy, DR.LeaderOf,
 --   DR.CanInvite, DR.LeadTarget, DR.HandLead, DR.LeadFix, DR.PumpInvites, DR.owing, DR.OWING_GRACE, DR.recentLeft, DR.LEFT_KEEP (riders who left in the last 120 s: a late PAID still counts),
---   DR.DecidesNonPayer, DR.OwingTick, DR.SyncRoster, DR.LockPrice, DR.Apply, DR.QueueTick,
+--   DR.DecidesNonPayer, DR.OwingTick, DR.SyncRoster, DR.LockPrice, DR.AppDeal, DR.OFFER_GAP, DR.offerRefused, DR.Apply, DR.QueueTick,
 --   DR.PLACE_SETTLE, DR.MOVED_TTL, DR.moved, DR.ServedPlaces, DR.PlaceOK, DR.PlaceStale, DR.PlaceSweep,
 --   DR.Travelling (a request's place; riders for a place the driver left), DR.AskedFor,
 --   DR.AskOK (a request naming a place we don't serve is a lead, never invited),
@@ -16,7 +16,7 @@
 -- Uses: Drive.Careful, Drive.AutoReply
 -- Later: Drive.Raincheck (DR.RaincheckFact: DR.Apply hands it the IOU facts), Drive.Service
 --   (DR.SendConfig, DR.Summoners: a Warlock who left a typed place), Drive.Chat (DR.PlacesText),
---   Drive.Book (DR.ServeHold: a held rider's request is a lead, never queued by itself)
+--   Drive.Book (DR.ServeHold: a held rider's request is a lead, never queued by itself; DR.RegularPrice: a returning rider's lower fare)
 -- Events: listens On CHAT_MSG_WHISPER, On CHAT_MSG_CHANNEL, On CHAT_MSG_SAY, On CHAT_MSG_YELL, On
 --   CHAT_MSG_SYSTEM, On GROUP_ROSTER_UPDATE, On GROUP_JOINED, On GROUP_LEFT, On PARTY_LEADER_CHANGED,
 --   On PARTY_INVITE_REQUEST; fires DRIVE_MODE, DRIVE_PAID, DRIVE_RAID, DRIVE_REMOVED, DRIVE_STATE,
@@ -64,6 +64,8 @@ local order = 0
 
 DR.LEAD_TTL = 180
 DR.QUEUE_TTL = 900
+DR.OFFER_GAP = 900 -- an app offer from a rider that was not taken: every further app offer from them is refused for this long
+DR.offerRefused = {} -- rider key -> GetTime() of the refusal (memory only; pruned in DR.QueueTick)
 DR.WAIT_TTL = 130
 DR.CAST_TTL = 330
 DR.AWAY_AFTER = 240
@@ -90,6 +92,11 @@ end
 local function rideFare(c)
 	if dealNow and c and dealNow.key == c.key and not c.agreed then
 		c.agreed, c.agreedFor, c.agreedAt = dealNow.price, dealNow.place, GetTime()
+	end
+	-- (regulars, off unless set) a returning rider's lower price is kept like a deal: the first price set wins
+	if c and not c.agreed and DR.RegularPrice then
+		local reg = DR.RegularPrice(c.name, c.forPlace or c.askedFor)
+		if reg then c.agreed, c.agreedFor, c.agreedAt = reg, c.forPlace or c.askedFor, GetTime() end
 	end
 	return DR.AgreedPrice(c) or DR.char().price
 end
@@ -1423,6 +1430,8 @@ local function crewDeal(c, fare)
 	DR.Changed()
 end
 
+DR.AppDeal = crewDeal -- (offers in the app) an offer the driver's rules took: the same record a chat deal keeps
+
 local function applyState(c, key, mine, a, b, c3, d, e, f, price, ride)
 	if mine or not key or not DR.units[key] or DR.NeverRider(key) then return end
 	-- 2.3.0: another ride id for a listed rider (they booked again): the old row's ride is over
@@ -1880,6 +1889,9 @@ end
 
 function DR.QueueTick(now)
 	local opts = o()
+	for key, at in pairs(DR.offerRefused) do
+		if now - at >= DR.OFFER_GAP then DR.offerRefused[key] = nil end
+	end
 	if DR.AutoPauseCheck then DR.AutoPauseCheck() end -- (driver auto pause) a flight has no event of its own at landing
 	DR.PlaceSweep()
 	for key, c in pairs(DR.customers) do
