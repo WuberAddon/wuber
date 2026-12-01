@@ -30,8 +30,10 @@ Net\Beacons.lua
 Net\Requests.lua
 Net\Rides.lua
 Net\Favourites.lua
+Net\Notes.lua
 Net\Discovery.lua
 Net\Outreach.lua
+Net\Heard.lua
 Net\Flights.lua
 Net\Inbox.lua
 Net\Portal.lua
@@ -53,6 +55,7 @@ UI\Rider\HomeMap.lua
 UI\Rider\SeaRoute.lua
 UI\Rider\WorldMap.lua
 UI\Rider\Cards.lua
+UI\Rider\HeardRows.lua
 UI\Rider\Home.lua
 UI\Rider\Booking.lua
 UI\Rider\Confirm.lua
@@ -72,6 +75,7 @@ UI\Settings\Rows.lua
 UI\Settings\Find.lua
 UI\Settings\Pages.lua
 UI\Settings\Panel.lua
+UI\Notes.lua
 UI\Bird.lua
 UI\FlightPins.lua
 UI\InFlight.lua
@@ -90,6 +94,7 @@ Drive\Queue.lua
 Drive\Chat.lua
 Drive\Trade.lua
 Drive\Service.lua
+Drive\LineTest.lua
 Drive\Ready.lua
 Drive\Raid.lua
 Drive\Log.lua
@@ -106,6 +111,7 @@ Drive\Raincheck.lua
 Drive\Rank.lua
 Drive\Book.lua
 Drive\Mail.lua
+Drive\Trust.lua
 Drive\Commands.lua
 UI\Driver\State.lua
 UI\Driver\Rows.lua
