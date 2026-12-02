@@ -14,6 +14,7 @@ This update fixes things that went wrong in Wuber 2.4.8. Nothing new is added.
 
 ### Fixed
 
+* **Crew screens (drivers):** a disconnected crew member shows as "offline" on the Crew page, and the Ready checklist no longer counts them. (#365)
 * **Disconnected crew (drivers):** a crew member who disconnects no longer counts as one of your 2 helpers. While one is offline the Drive screen says "Paused: crew not complete", and you open again by yourself when they are back. (#363)
 * **Drive welcome page (drivers):** it no longer promises driving alone; it says Open needs two others in your group. (#361)
 * **Trade line (drivers):** a trade with someone who owes nothing no longer says "waiting for free" or "free is due". (#360)
@@ -28,4 +29,4 @@ This update fixes things that went wrong in Wuber 2.4.8. Nothing new is added.
 
 ### Behind the scenes
 
-* More automatic tests for the upgrade to 2.4.9 and the Driver rank card. Nothing about how the addon works changes.
+* More automatic tests for the upgrade to 2.4.9 and the Driver rank card, and a long soak test of a driver's day. Nothing about how the addon works changes.
