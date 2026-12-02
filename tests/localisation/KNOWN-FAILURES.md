@@ -13,17 +13,20 @@ Run: `bash tools/locale-tests.sh all` (or one locale: `bash tools/locale-tests.s
 
 ## Locales x checks (main, 2026-12-02)
 
+Updated after the channel-name fix (pull request 368, W.ChannelBase reads the local channel names): 54 channel cells now pass
+and are off the list (143 known failures before, 89 now).
+
 | Check | enUS | deDE | frFR | esES | esMX | ptBR | ruRU | koKR | zhCN | zhTW |
 |---|---|---|---|---|---|---|---|---|---|---|
 | fake-client | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
-| advert-trade | ok | **KF** | **KF** | **KF** | **KF** | **KF** | **KF** | **KF** | **KF** | **KF** |
-| advert-general-only | ok | **KF** | **KF** | ok | ok | **KF** | **KF** | **KF** | **KF** | **KF** |
-| driver-adtargets | ok | **KF** | **KF** | **KF** | **KF** | **KF** | **KF** | **KF** | **KF** | **KF** |
-| channel-base-general | ok | **KF** | **KF** | ok | ok | **KF** | **KF** | **KF** | **KF** | **KF** |
-| channel-base-trade | ok | **KF** | **KF** | **KF** | **KF** | **KF** | **KF** | **KF** | **KF** | **KF** |
-| channel-base-localdefense | ok | **KF** | **KF** | **KF** | **KF** | **KF** | **KF** | **KF** | **KF** | **KF** |
-| channel-base-lookingforgroup | ok | **KF** | **KF** | **KF** | **KF** | **KF** | **KF** | **KF** | **KF** | **KF** |
-| channel-base-services | ok | **KF** | **KF** | **KF** | **KF** | **KF** | **KF** | **KF** | **KF** | **KF** |
+| advert-trade | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
+| advert-general-only | ok | ok | ok | ok | ok | ok | ok | **KF** | ok | ok |
+| driver-adtargets | ok | ok | ok | **KF** | ok | ok | ok | ok | ok | ok |
+| channel-base-general | ok | ok | ok | ok | ok | ok | ok | **KF** | ok | ok |
+| channel-base-trade | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
+| channel-base-localdefense | ok | ok | ok | ok | ok | ok | **KF** | **KF** | **KF** | **KF** |
+| channel-base-lookingforgroup | ok | ok | ok | **KF** | ok | ok | ok | ok | ok | ok |
+| channel-base-services | ok | ok | ok | **KF** | **KF** | **KF** | **KF** | ok | **KF** | **KF** |
 | buyer-watch-trade | ok | **KF** | **KF** | **KF** | **KF** | **KF** | **KF** | **KF** | **KF** | **KF** |
 | buyer-watch-lfg | ok | **KF** | **KF** | **KF** | **KF** | **KF** | **KF** | **KF** | **KF** | **KF** |
 | dest-town | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
@@ -38,21 +41,19 @@ Run: `bash tools/locale-tests.sh all` (or one locale: `bash tools/locale-tests.s
 | money-words | **KF** | **KF** | **KF** | **KF** | **KF** | **KF** | **KF** | **KF** | **KF** | **KF** |
 | ride-complete | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
 | mixed-dest | ok | ok | ok | **KF** | **KF** | **KF** | **KF** | **KF** | **KF** | **KF** |
-| known failures | 1 | 12 | 15 | 15 | 15 | 17 | 17 | 17 | 17 | 17 |
+| known failures | 1 | 4 | 7 | 12 | 10 | 10 | 11 | 12 | 11 | 11 |
 
 enUS is the same shape in English (channel names with " - Zone" / " - City", zoneChannelID, UnitRace): it shows which failures come
 from the language, not the shape. The one enUS failure (money-words) is English-only too: W.ParseMoney does not read "5 Gold".
 
 ## Why each check fails (one line per check; the per-locale "got:" values are in known_failures.lua)
 
-- **advert-trade** (deDE, frFR, esES, esMX, ptBR, zhCN, zhTW, ruRU, koKR): W.AdvertChannel finds channels through W.ChannelBase (Wuber/Net/Outreach.lua:78-84), which knows only the English names (Trade, General, Trade (Services)); the local Trade channel is not found.
-- **advert-general-only** (deDE, frFR, ptBR, zhCN, zhTW, ruRU, koKR): W.ChannelBase (Wuber/Net/Outreach.lua:78-84) reads only English channel names, so the local General channel is not an advert channel: the player is told to join General while in it (the German player's report).
-- **driver-adtargets** (deDE, frFR, esES, esMX, ptBR, zhCN, zhTW, ruRU, koKR): DR.AdTargets (Wuber/Drive/Service.lua) picks channels by W.ChannelBase, English names only.
-- **channel-base-general** (deDE, frFR, ptBR, zhCN, zhTW, ruRU, koKR): W.ChannelBase (Wuber/Net/Outreach.lua:83) takes the first ASCII word: a local name is not mapped to 'general' (accented or non-Latin letters even cut it short).
-- **channel-base-trade** (deDE, frFR, esES, esMX, ptBR, zhCN, zhTW, ruRU, koKR): W.ChannelBase (Wuber/Net/Outreach.lua:83): the local Trade name is not mapped to 'trade'.
-- **channel-base-localdefense** (deDE, frFR, esES, esMX, ptBR, zhCN, zhTW, ruRU, koKR): W.ChannelBase (Wuber/Net/Outreach.lua:83): the local LocalDefense name is not mapped to 'localdefense'.
-- **channel-base-lookingforgroup** (deDE, frFR, esES, esMX, ptBR, zhCN, zhTW, ruRU, koKR): W.ChannelBase (Wuber/Net/Outreach.lua:83): the local LookingForGroup name is not mapped to 'lookingforgroup'.
-- **channel-base-services** (deDE, frFR, esES, esMX, ptBR, zhCN, zhTW, ruRU, koKR): W.ChannelBase (Wuber/Net/Outreach.lua:82) knows only the English 'Trade (Services)'.
+- **advert-general-only** (koKR): W.ChannelBase (Wuber/Net/Outreach.lua:78-84) reads only English channel names, so the local General channel is not an advert channel: the player is told to join General while in it (the German player's report).
+- **driver-adtargets** (esES): DR.AdTargets (Wuber/Drive/Service.lua) picks channels by W.ChannelBase, English names only.
+- **channel-base-general** (koKR): W.ChannelBase (Wuber/Net/Outreach.lua:83) takes the first ASCII word: a local name is not mapped to 'general' (accented or non-Latin letters even cut it short).
+- **channel-base-localdefense** (zhCN, zhTW, ruRU, koKR): W.ChannelBase (Wuber/Net/Outreach.lua:83): the local LocalDefense name is not mapped to 'localdefense'.
+- **channel-base-lookingforgroup** (esES): W.ChannelBase (Wuber/Net/Outreach.lua:83): the local LookingForGroup name is not mapped to 'lookingforgroup'.
+- **channel-base-services** (esES, esMX, ptBR, zhCN, zhTW, ruRU): W.ChannelBase (Wuber/Net/Outreach.lua:82) knows only the English 'Trade (Services)'.
 - **buyer-watch-trade** (deDE, frFR, esES, esMX, ptBR, zhCN, zhTW, ruRU, koKR): DR.Market (Wuber/Drive/Queue.lua:646-656) matches the channel name against the English words of watchChannels (Wuber/Drive/Core.lua:78): a driver hears no buyers in the local Trade channel.
 - **buyer-watch-lfg** (deDE, frFR, esES, esMX, ptBR, zhCN, zhTW, ruRU, koKR): DR.Market (Wuber/Drive/Queue.lua:646-656) matches English words only: a driver hears no buyers in the local LookingForGroup channel.
 - **dest-city-no-position** (frFR, esES, esMX, ptBR, zhCN, zhTW, ruRU, koKR): W.DestHere (Wuber/Core/Places.lua:289-295) matches GetRealZoneText against the English place table; with no map position the local city name is not a place (W.CleanDest also drops non-ASCII letters).
