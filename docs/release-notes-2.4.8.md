@@ -21,7 +21,7 @@ This update covers everything since Wuber 2.4.7.
 
 ### Changed
 
-* **Soul-shard crystal beside the shard count (drivers):** it now sits right beside "N shards" in the Drive screen's status strip and in the small floating console, follows the number when the window is resized, and no longer hangs over a card's edge.
+* **Soul-shard crystal beside the shard count (drivers):** it now sits right beside "N shards" in the Drive screen's status strip and in the small floating console, follows the number when the window is resized, and no longer hangs over a card's edge. The small console and its pills keep their size.
 
 ### Fixed
 
