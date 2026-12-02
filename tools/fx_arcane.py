@@ -47,19 +47,24 @@ def load_light(path, gain):
     return np.asarray(np.load(path), dtype=np.float64) * gain
 
 
-def light_frame(E, content, bloom=True, fade=True, wrap_x=False):
-    """Linear light (any size, square or not) -> game-ready straight RGBA of content size (h, w)."""
+BLOOM = ((0.012, 0.55), (0.04, 0.35), (0.1, 0.22))   # round-1 glow
+TIGHT = ((0.008, 0.40), (0.028, 0.20), (0.07, 0.07))  # round 2: a tighter glow, so ADD art does not wash out on light ground
+
+
+def light_frame(E, content, bloom=True, fade=True, wrap_x=False, weights=BLOOM, sharpen=0.0):
+    """Linear light (any size, square or not) -> game-ready straight RGBA of content size (h, w).
+    sharpen > 0: a light unsharp pass on the downscaled premultiplied frame (round-2 sheets)."""
     h, w = E.shape[:2]
     if bloom:
         px = max(h, w) if h == w else 2 * min(h, w)  # strips: glow sized to the row, not its length
         if wrap_x:
             out = E.copy()
-            for s, wt in ((0.012, 0.55), (0.04, 0.35), (0.1, 0.22)):
+            for s, wt in weights:
                 sig = max(0.6, s * px)
                 out += wt * np.dstack([M.ndimage.gaussian_filter(E[..., c], sig, mode=("constant", "wrap")) for c in range(3)])
             E = out
         else:
-            E = M.bloom(E, px)
+            E = M.bloom(E, px, weights)
     if fade:
         E = M.edge_fade(E) if h == w else E
     elif h != w:
@@ -75,7 +80,22 @@ def light_frame(E, content, bloom=True, fade=True, wrap_x=False):
         im = Image.fromarray(P[..., c].astype(np.float32), "F")
         out.append(np.asarray(im.resize((cw, ch), Image.LANCZOS)))
     P = np.clip(np.dstack(out), 0, None)
+    if sharpen:
+        P = unsharp(P, sharpen, wrap_x)
     return M.straight_from_premult(P)
+
+
+def unsharp(P, amount, wrap_x=False):
+    """A light unsharp mask on premultiplied RGBA (radius about 0.8 px); alpha never below 0."""
+    mode = ("nearest", "wrap") if wrap_x else "nearest"
+    out = P.copy()
+    for c in range(4):
+        b = M.ndimage.gaussian_filter(P[..., c], 0.8, mode=mode)
+        out[..., c] = P[..., c] + amount * (P[..., c] - b)
+    out = np.clip(out, 0, None)
+    out[..., 3] = np.clip(out[..., 3], 0, 1)
+    out[..., :3] = np.minimum(out[..., :3], out[..., 3:4])
+    return out
 
 
 def object_frame(path, content, glow, halo=0.5, glints=2):
@@ -149,12 +169,12 @@ def look(d, kind, gain=1.0):
 # name: (script, args for the final render, frames, a file that proves the render is complete)
 RENDERS = {
     "summon": ("summon_arcane_blend.py", (40, 368, 512), "f39.npy"),
-    "rift": ("rift_arcane_blend.py", (32, 240, 384), "f31.npy"),
+    "rift": ("rift_arcane_blend.py", (32, 384, 256), "f31.npy"),
     "soulshard": ("soulshard_arcane_blend.py", (32, 256, 512), "f31.png"),
     "tether": ("tether_arcane_blend.py", (8, 4, 256), "e07.npy"),
-    "wisps": ("wisps_arcane_blend.py", (16, 240, 384), "f15.npy"),
+    "wisps": ("wisps_arcane_blend.py", (16, 384, 256), "f15.npy"),
     "hourglass": ("hourglass_arcane_blend.py", (24, 256, 512), "f23.png"),
-    "titles": ("titles_arcane_blend.py", (10, 240, 384), os.path.join("founder", "f09.png")),
+    "titles": ("titles_arcane_blend.py", (10, 384, 384), os.path.join("founder", "f09.png")),
     "constellation": ("constellation_arcane_blend.py", (16, 240, 256), "f15.npy"),
 }
 ITEMS = list(RENDERS)
@@ -178,8 +198,10 @@ def npy(d, n):
     return os.path.join(d, n)
 
 
-def light_frames(d, n, content, gain=1.0, prefix="f"):
-    return [light_frame(load_light(npy(d, "%s%02d.npy" % (prefix, i)), gain), content) for i in range(n)]
+def light_frames(d, n, content, gain=1.0, prefix="f", r2=False):
+    """r2: the round-2 finish (tighter glow and a light unsharp pass)."""
+    kw = dict(weights=TIGHT, sharpen=0.35) if r2 else {}
+    return [light_frame(load_light(npy(d, "%s%02d.npy" % (prefix, i)), gain), content, **kw) for i in range(n)]
 
 
 def encode(name, d):
@@ -188,9 +210,9 @@ def encode(name, d):
         fr = light_frames(d, 40, 92)
         return place(pack_grid(fr, 10, 5, 96), 1024, 512), "ADD", dict(cols=10, cell=96, frames=40)
     if name == "rift":
-        return pack_grid(light_frames(d, 32, 60, 1.0), 8, 4, 64), "ADD", dict(cols=8, cell=64, frames=32)
+        return pack_grid(light_frames(d, 32, 60, 1.0, r2=True), 8, 4, 64), "ADD", dict(cols=8, cell=64, frames=32)
     if name == "wisps":
-        return pack_grid(light_frames(d, 16, 60, 1.0), 8, 2, 64), "ADD", dict(cols=8, cell=64, frames=16)
+        return pack_grid(light_frames(d, 16, 60, 1.0, r2=True), 8, 2, 64), "ADD", dict(cols=8, cell=64, frames=16)
     if name == "constellation":
         return pack_grid(light_frames(d, 16, 60, 1.0), 8, 2, 64), "ADD", dict(cols=8, cell=64, frames=16)
     if name == "soulshard":
