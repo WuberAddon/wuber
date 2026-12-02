@@ -458,6 +458,8 @@ local function buildControls(v)
 			return "Start raid summons: raiders who type 123 (or summ) in raid chat, or ask in Wuber, are queued and your Warlocks summon them one by one. No charge, no adverts, no invites."
 		end
 		if IsOpen() then return "Stop taking riders. If riders are still with you, Wuber asks first. You vanish from the map." end
+		-- (2.4.8) Open is disabled until the crew is in the group: the tip says why and what to do
+		if dr("IsCaptain") ~= false and dr("CrewShort") == true then return D.OPEN_WHY.crew end
 		local t = "Start taking riders: Wuber shows you on riders' maps, answers whispers and invites people who ask."
 		if advertOn() then t = t .. " This click also posts one advert line in public chat (Settings: Post an advert when I go online)." end
 		return t

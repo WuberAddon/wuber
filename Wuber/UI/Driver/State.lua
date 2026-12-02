@@ -304,6 +304,7 @@ D.OPEN_WHY = {
 	rr = "Your old summoning addon is still on",
 	provider = "Another addon drives for you right now",
 	member = "Your captain starts and stops the raid summons.",
+	crew = "Open needs 2 others in your group to click the portal: invite them from Crew.", -- (2.4.8) DR.CREW_LINE
 }
 
 -- The shift that ends when a seller closes (review #20): DR.ShiftSummary() taken just before
@@ -474,6 +475,8 @@ function D.AdvertTarget(which)
 			local s = dr("Summoners")
 			if type(s) ~= "table" or #s == 0 then return nil end
 		end
+		-- (2.4.8) Open would be refused (the crew is not in the group): no advert either
+		if dr("CrewShort") == true then return nil end
 		if not D.AdvertPlan() then return nil end
 		return v.open
 	elseif which == "advert" then

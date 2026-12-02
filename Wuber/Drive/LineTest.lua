@@ -19,7 +19,8 @@ local Mod = W.Module("Drive.LineTest", { "Drive.Careful", "Drive.Service" })
 W.Drive = W.Drive or {}
 local DR = W.Drive
 
-local PAUSE_WORDS = { away = "you are away", instance = "you are in an instance", flight = "you are on a flight" }
+local PAUSE_WORDS = { away = "you are away", instance = "you are in an instance", flight = "you are on a flight",
+	crew = "your crew is not complete" }
 
 local function money(copper)
 	return W.Money and W.Money(copper) or tostring(copper)

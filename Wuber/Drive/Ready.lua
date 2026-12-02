@@ -219,7 +219,7 @@ function DR.Readiness()
 			add(false, "Crew not set up yet: who summons with you?", { "Set up my crew", showWizard })
 		end
 	elseif members == 0 then
-		add(true, "Driving alone: riders bring 2 helpers.")
+		-- (2.4.8) no "Driving alone" any more: Open needs the crew (the line below)
 	else
 		add(here >= members, here >= members and ("Crew: all " .. members .. " in your group.")
 			or ("Crew: " .. here .. " of " .. members .. " in your group - invite them."), here < members and { "Crew", function()
@@ -232,6 +232,14 @@ function DR.Readiness()
 			add(heard >= apps, heard >= apps and "Hearing Wuber from all of them."
 				or ("Heard Wuber from " .. heard .. " of " .. apps .. ": is it on there?"))
 		end
+	end
+
+	-- (2.4.8) Open needs 2 others in the group to click the portal (sell mode, the runner)
+	if runner and DR.Mode() ~= "raid" and DR.CrewShort() then
+		add(false, DR.CREW_LINE, { "Crew", function()
+			local UI = W.UI
+			if UI and UI.ShowDrive then UI.ShowDrive("crew") end
+		end })
 	end
 
 	-- the spell and the shards (a Warlock who summons)

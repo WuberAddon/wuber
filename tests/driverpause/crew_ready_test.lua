@@ -1,0 +1,184 @@
+-- Drivers can only list when their crew is ready (2.4.8, the maintainer's decision): a rider is summoned to the
+-- driver's place and brings nobody, so in sell mode a driver opens only with at least 3 people in their own group
+-- who can click the ritual portal (the caster and 2 crew members in the group). Raid mode is unchanged. Old tests
+-- drive solo (the harness keeps the rule off); these tests switch it on with client.crewRule = true.
+local T = ...
+local test, eq, ok = T.test, T.eq, T.ok
+
+local ANA, BEA, CAL = "Ana Smith", "Bea Jones", "Cal Brown"
+local SPOT = "Undercity"
+local LINE = "Open needs 2 others in your group to click the portal: invite them from Crew."
+
+local function key(name) return (name:lower():gsub("[%s%-]+", " ")) end
+
+local function invitesTo(w, name)
+	local n, k = 0, key(name)
+	for _, inv in ipairs(w.invites) do
+		if key(inv.to) == k then n = n + 1 end
+	end
+	return n
+end
+
+-- a driver (Warlock by default) with crew entries for the given names (no Wuber there: plain helpers or
+-- Warlocks), the crew bots in the world; grouped with the names in o.group
+local function setup(o)
+	o = o or {}
+	local crew = {}
+	for _, m in ipairs(o.crew or {}) do crew[#crew + 1] = { name = m[1], role = m[2] or "helper", app = false } end
+	local w = T.newWorld()
+	local chars = { [key(ANA)] = { captain = "", wizard = true, crew = crew, runner = o.runner or nil,
+		summoners = o.summoners or nil, mode = o.mode } }
+	local a = w:addClient(ANA, { spot = SPOT, class = o.class or "WARLOCK", saved = { Wuber = { chars = chars } } })
+	a.crewRule = true
+	for _, m in ipairs(o.crew or {}) do w:addBot(m[1], { spot = SPOT, class = m[2] == "lock" and "WARLOCK" or "MAGE" }) end
+	T.settle(w)
+	if o.group then w:group(o.group) end
+	w:advance(2)
+	local DR = a.W.Drive
+	DR.opts().autoInvite, DR.opts().watchPublic, DR.opts().autoPublic = true, true, true
+	return w, a, DR
+end
+
+local function say(w, faction, text, name, accepts)
+	if not w:player(name) then w:addBot(name, { spot = "Ratchet", acceptsInvites = accepts == true, faction = faction }) end
+	w:chatFrom(name, text, "CHANNEL", "Trade", faction)
+	w:advance(0.5)
+	return name
+end
+
+local function faction(a) return (a.player and a.player.faction) or "Horde" end
+
+local function hasLine(DR, text, want)
+	for _, l in ipairs(DR.Readiness()) do
+		if l.text == text and l.ok == want then return true end
+	end
+	return false
+end
+
+test("crew ready 1: a solo driver cannot open; the reason is crew and the screens say what to do", function()
+	local w, a, DR = setup({})
+	local okOpen, why = DR.SetOpen(true)
+	eq(okOpen, false, "solo: Open refused")
+	eq(why, "crew", "the reason is crew")
+	eq(DR.IsOpen(), false, "still closed")
+	eq(DR.CREW_LINE, LINE, "the one plain line")
+	eq(a.W.Driver.OPEN_WHY.crew, LINE, "a refused Open click says it")
+	ok(hasLine(DR, LINE, false), "the Ready checklist has it as a not-ready line")
+	eq(DR.Ready(), false, "not ready")
+	local plan = DR.Plan()
+	eq(plan.title, "Closed", "the Drive screen: closed")
+	eq(plan.sub, LINE, "and why Open is disabled, with what to do")
+	eq(plan.here, LINE, "in the Drive tab too")
+	eq(DR.NetBeacon(), nil, "not listed")
+	eq(DR.AdvertDue(), false, "no advert")
+	T.clean(w)
+end)
+
+test("crew ready 2: a driver with 2 crew members in the group opens and takes riders", function()
+	local w, a, DR = setup({ crew = { { BEA }, { CAL } }, group = { ANA, BEA, CAL } })
+	eq(DR.CrewShort(), false, "3 in the group who can click")
+	ok(DR.SetOpen(true), "crew of 3: Open")
+	ok(DR.IsOpen(), "open")
+	eq(DR.AutoPauseReason(), nil, "no pause")
+	ok(DR.NetBeacon() ~= nil, "listed")
+	eq(invitesTo(w, say(w, faction(a), "lf port uc", "Pat One")), 1, "a public asker is invited")
+	T.clean(w)
+end)
+
+test("crew ready 3: crew in the list but only one in the group: still refused", function()
+	local w, a, DR = setup({ crew = { { BEA }, { CAL } }, group = { ANA, BEA } })
+	local okOpen, why = DR.SetOpen(true)
+	eq(okOpen, false, "2 of 3 in the group: refused")
+	eq(why, "crew")
+	ok(hasLine(DR, LINE, false), "the checklist says why")
+	T.clean(w)
+end)
+
+test("crew ready 4: a crew member leaves while open: listing and new riders stop, the ride going on finishes; back: open again by itself", function()
+	local w, a, DR = setup({ crew = { { BEA }, { CAL } }, group = { ANA, BEA, CAL } })
+	ok(DR.SetOpen(true), "open")
+	w:advance(2)
+	-- a rider who is taken now (joins the group)
+	say(w, faction(a), "lf port uc", "Rae Going", true)
+	w:advance(3)
+	local rider = DR.customers[key("Rae Going")]
+	ok(rider ~= nil, "the rider is taken")
+	local state = rider and rider.state
+	w:leave(CAL)
+	w:advance(1.5)
+	eq(DR.AutoPauseReason(), "crew", "paused: crew not complete")
+	eq(DR.AutoPauseLine(), "Paused: crew not complete", "the Drive screen says so")
+	ok(DR.IsOpen(), "still open (no click needed later)")
+	ok(DR.Selling(), "the ride going on carries on")
+	ok(DR.customers[key("Rae Going")] ~= nil, "the rider already taken stays")
+	eq(DR.customers[key("Rae Going")] and DR.customers[key("Rae Going")].state, state, "and keeps their place in the ride")
+	local b = DR.NetBeacon()
+	ok(b == nil or b.state == "paused", "not listed as open to new riders")
+	eq(DR.AdvertDue(), false, "no advert")
+	eq(invitesTo(w, say(w, faction(a), "lf port uc", "Pat Late")), 0, "a new public asker is not invited")
+	eq(#w:whispersTo("Pat Late", "reply"), 0, "nor whispered")
+	local plan = DR.Plan()
+	ok(tostring(plan.title):find("Rae", 1, true), "the ride going on is still the next step: " .. tostring(plan.title))
+	-- the crew is back
+	w:join(w:player(ANA), w:player(CAL))
+	w:advance(1.5)
+	eq(DR.AutoPauseReason(), nil, "crew back: no pause")
+	ok(DR.IsOpen(), "open again, no click")
+	eq(invitesTo(w, say(w, faction(a), "lf port uc", "Pat Back")), 1, "a new asker is invited again")
+	T.clean(w)
+end)
+
+test("crew ready 5: raid mode is unchanged (the raid, not the crew)", function()
+	local w, a, DR = setup({ mode = "raid" })
+	eq(DR.Mode(), "raid", "raid mode")
+	eq(DR.CrewShort(), false, "no crew rule in raid mode")
+	local _, why = DR.SetOpen(true)
+	ok(why ~= "crew", "Start is never refused for the crew")
+	T.clean(w)
+end)
+
+test("crew ready 6: a non-Warlock runner with a Warlock crew opens as today", function()
+	local w, a, DR = setup({ class = "MAGE", runner = true, summoners = { BEA },
+		crew = { { BEA, "lock" }, { CAL } }, group = { ANA, BEA, CAL } })
+	eq(DR.Role(), "driver", "the runner")
+	ok(DR.SetOpen(true), "runner + Warlock + helper in the group: Open")
+	DR.SetOpen(false)
+	w:leave(CAL)
+	w:advance(1.5)
+	local okOpen, why = DR.SetOpen(true)
+	eq(okOpen, false, "runner + Warlock only: refused")
+	eq(why, "crew")
+	T.clean(w)
+end)
+
+test("crew ready 7: a driver with team = 1 saved keeps the setting and cannot open until the crew is there", function()
+	local w, a, DR = setup({})
+	a.W.db.team = 1
+	local _, why = DR.SetOpen(true)
+	eq(why, "crew", "refused")
+	eq(a.W.db.team, 1, "nothing wiped")
+	T.clean(w)
+end)
+
+test("crew ready 9: the always-a-way-out promise: Open disabled says why and what to do", function()
+	local Hunt = dofile(T.dir .. "/hunt/lib.lua")
+	Hunt.init({})
+	local res = Hunt.runPromise("nowayout.open_disabled_says_why", { role = "warlock", ride = "none" }, 1, { always = false })
+	eq(res.status, "pass", tostring(res.seen or res.detail or res.status))
+end)
+
+test("crew ready 8: the solo texts changed", function()
+	local function src(p)
+		local f = assert(io.open(p, "r"))
+		local s = f:read("*a")
+		f:close()
+		return s
+	end
+	local NEW = "You need two others in your group to click the portal before you can open."
+	local ready, wiz, crew = src("Wuber/Drive/Ready.lua"), src("Wuber/UI/Driver/Wizard.lua"), src("Wuber/UI/Driver/Crew.lua")
+	ok(not ready:find("Driving alone: riders bring 2 helpers.", 1, true), "Ready: the old solo line is gone")
+	ok(not wiz:find("Riders bring two friends to click", 1, true), "Wizard: the old solo tip is gone")
+	ok(wiz:find(NEW, 1, true), "Wizard: the new sentence")
+	ok(not crew:find("Riders bring two friends to click", 1, true), "Crew: the old solo line is gone")
+	ok(crew:find(NEW, 1, true), "Crew: the new sentence")
+end)

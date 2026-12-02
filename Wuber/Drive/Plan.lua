@@ -44,6 +44,8 @@ local function idlePlan(plan)
 	end
 	local paused = call("IsPaused") == true
 	local autoLine = call("AutoPauseLine") -- (driver auto pause) "Paused: away" and the like, or nil
+	-- (2.4.8) paused for the crew: what to do instead of "until you are back"
+	local crewLine = autoLine and call("AutoPauseReason") == "crew" and DR.CREW_LINE or nil
 	-- (2.4) a rider DR.NextSummon passed over because the game says they have a summon waiting already (DR.SummonHeld)
 	local held = call("SummonHeld", plan.station)
 	if waiting then
@@ -64,7 +66,7 @@ local function idlePlan(plan)
 	elseif autoLine and queued then
 		plan.color = "wait"
 		plan.title = autoLine
-		plan.sub = count("queued") .. " waiting: nobody new is invited until you are back"
+		plan.sub = crewLine or (count("queued") .. " waiting: nobody new is invited until you are back")
 	elseif queued and paused then
 		plan.color = "wait"
 		plan.title = "Paused - " .. count("queued") .. " waiting"
@@ -78,7 +80,7 @@ local function idlePlan(plan)
 	elseif autoLine and not paused then
 		plan.color = "wait"
 		plan.title = autoLine
-		plan.sub = "nobody new is invited until you are back"
+		plan.sub = crewLine or "nobody new is invited until you are back"
 	elseif paused then
 		plan.color = "wait"
 		plan.title = "Paused"
@@ -531,6 +533,10 @@ function DR.Plan()
 		plan.here = raid and "Tap Start below to begin raid summons" or "Tap Open below to start taking riders"
 		-- floating with its console right under it: the pill is below
 		plan.below = raid and "tap Start below" or "tap Open below"
+		-- (2.4.8) Open is refused until the crew is in the group: say why and what to do
+		if not raid and call("IsCaptain") ~= false and call("CrewShort") == true then
+			plan.sub, plan.here, plan.below = DR.CREW_LINE, DR.CREW_LINE, DR.CREW_LINE
+		end
 		return plan
 	end
 

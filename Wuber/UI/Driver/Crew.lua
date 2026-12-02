@@ -307,7 +307,7 @@ D.screens.crew = function(parent)
 			local r = s.members.get(1)
 			local lock = dr("IsWarlock") ~= false
 			paintPerson(r, { name = "Just you", key = W.myKey, role = lock and "lock" or "helper" }, nil)
-			r.sub:SetText(lock and "Riders bring two friends to click the portal" or ROLE_TEXT.helper)
+			r.sub:SetText(lock and "You need two others in your group to click the portal before you can open." or ROLE_TEXT.helper)
 			if D.CrewOwnMark then D.CrewOwnMark(r, nil) end
 			spaceOwn(r)
 			r:ClearAllPoints()

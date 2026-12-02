@@ -292,6 +292,7 @@ local function drawControls(v)
 	end
 	if helper then return end
 	if raid then
+		v.open:SetActive(true)
 		v.open:SetLabel(open and "Stop" or "Start")
 		v.open:SetStyle(open and "dark" or "primary")
 		if open then v.open.label:SetTextColor(T.RGB("white")) end
@@ -305,6 +306,8 @@ local function drawControls(v)
 		return
 	end
 	v.open:SetLabel(open and "Close" or "Open")
+	-- (2.4.8) closed and the crew not in the group: Open shows disabled (its tip and a click say why)
+	v.open:SetActive(open or not (dr("IsCaptain") ~= false and dr("CrewShort") == true))
 	v.open:SetStyle(open and "dark" or "primary")
 	if open then v.open.label:SetTextColor(T.RGB("white")) end
 	v.pause:SetLabel(paused and "Resume" or "Pause")
