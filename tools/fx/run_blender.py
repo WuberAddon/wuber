@@ -22,7 +22,7 @@ def find_blender():
     exe = shutil.which("blender")
     if exe:
         return exe
-    cands = sorted(glob.glob(os.path.join(os.environ.get("ProgramFiles", "C:\\Program Files"), "Blender Foundation", "Blender*", "blender.exe")))
+    cands = sorted(glob.glob(os.path.join(os.environ.get("ProgramFiles", ""), "Blender Foundation", "Blender*", "blender.exe")))
     return cands[-1] if cands else None
 
 
