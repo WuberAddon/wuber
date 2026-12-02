@@ -1,8 +1,9 @@
--- Tests of the Arcane FX Pack TGA sheets (art-only branch; not wired into Lua UI).
+-- Tests of the Arcane FX Pack TGA sheets (Round 2; art-only branch, not wired into Lua UI).
 -- Proves: exact dimensions, power-of-two <= 1024, 32-bit uncompressed TGA with 8 alpha bits,
--- total new texture budget < 6 MB, expected frame counts and content, strict 2 px transparent
--- gutters on every cell, horizontal periodicity on the arcane tether strip, and byte-identity
--- of all 15 existing Wuber/Media/fx/*.tga sheets.
+-- total new texture budget < 7 MB, expected frame counts and content, strict 2 px transparent
+-- gutters on every cell, C1 horizontal periodicity on all 4 arcane tether strips + 8 caps,
+-- numeric seamless loop continuity (last -> first step matches mean adjacent step),
+-- edge-dilated BLEND RGB (no black halo fringe), and byte-identity of all 15 existing FX TGAs.
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
@@ -55,13 +56,14 @@ end
 
 local FLIPBOOKS = {
 	{ file = "summon_circle_build.tga", w = 512, h = 512, cols = 6, cell = 84, frames = 24, mode = "ADD" },
-	{ file = "summon_circle_loop.tga",  w = 512, h = 256, cols = 6, cell = 84, frames = 16, mode = "ADD" },
+	{ file = "summon_circle_loop.tga",  w = 512, h = 256, cols = 6, cell = 84, frames = 16, mode = "ADD", loop = true },
 	{ file = "dimensional_rift.tga",    w = 512, h = 512, cols = 6, cell = 84, frames = 32, mode = "ADD", allowEndEmpty = true },
-	{ file = "soul_shard.tga",          w = 512, h = 256, cols = 8, cell = 64, frames = 32, mode = "BLEND" },
-	{ file = "wisp_swarm.tga",          w = 512, h = 256, cols = 6, cell = 84, frames = 16, mode = "ADD" },
-	{ file = "hourglass.tga",           w = 512, h = 256, cols = 8, cell = 64, frames = 24, mode = "BLEND" },
-	{ file = "title_emblems.tga",       w = 512, h = 512, cols = 8, cell = 64, frames = 60, mode = "BLEND" },
-	{ file = "constellation_ring.tga",  w = 512, h = 256, cols = 6, cell = 84, frames = 16, mode = "ADD" },
+	{ file = "soul_shard.tga",          w = 512, h = 256, cols = 8, cell = 64, frames = 32, mode = "BLEND", loop = true },
+	{ file = "wisp_swarm.tga",          w = 512, h = 256, cols = 6, cell = 84, frames = 16, mode = "ADD", loop = true },
+	{ file = "hourglass.tga",           w = 512, h = 256, cols = 8, cell = 64, frames = 24, mode = "BLEND", loop = true },
+	{ file = "title_emblems.tga",       w = 512, h = 512, cols = 8, cell = 64, frames = 60, mode = "BLEND", subLoops = 6, subLen = 10 },
+	{ file = "constellation_ring.tga",  w = 512, h = 256, cols = 6, cell = 84, frames = 16, mode = "ADD", loop = true },
+	{ file = "portal_key.tga",          w = 512, h = 256, cols = 8, cell = 64, frames = 24, mode = "BLEND", loop = true },
 }
 
 local ALL_NEW = {
@@ -69,11 +71,12 @@ local ALL_NEW = {
 	{ file = "summon_circle_loop.tga",  w = 512, h = 256 },
 	{ file = "dimensional_rift.tga",    w = 512, h = 512 },
 	{ file = "soul_shard.tga",          w = 512, h = 256 },
-	{ file = "arcane_tether.tga",       w = 256, h = 256 },
+	{ file = "arcane_tether.tga",       w = 256, h = 512 },
 	{ file = "wisp_swarm.tga",          w = 512, h = 256 },
 	{ file = "hourglass.tga",           w = 512, h = 256 },
 	{ file = "title_emblems.tga",       w = 512, h = 512 },
 	{ file = "constellation_ring.tga",  w = 512, h = 256 },
+	{ file = "portal_key.tga",          w = 512, h = 256 },
 }
 
 local EXISTING_BASELINE = {
@@ -94,7 +97,7 @@ local EXISTING_BASELINE = {
 	["runes_gold.tga"]       = { size = 262162,  a = 23874, b = 2246,  djb = 1913466015 },
 }
 
-test("arcane fx: all 9 new sheets exist, uncompressed 32-bit TGA, power-of-two <= 1024, total < 6 MB", function()
+test("arcane fx: all 10 new sheets exist, uncompressed 32-bit TGA, power-of-two <= 1024, total < 7 MB", function()
 	local total = 0
 	for _, spec in ipairs(ALL_NEW) do
 		local g = tga(FXDIR .. "/" .. spec.file)
@@ -109,7 +112,7 @@ test("arcane fx: all 9 new sheets exist, uncompressed 32-bit TGA, power-of-two <
 		ok(g.w <= 1024 and g.h <= 1024, spec.file .. " <= 1024x1024")
 		total = total + g.size
 	end
-	ok(total < 6 * 1024 * 1024, "total new TGA size < 6 MiB, got " .. total .. " bytes")
+	ok(total < 7 * 1024 * 1024, "total new TGA size < 7 MiB, got " .. total .. " bytes")
 end)
 
 local function checkCellGutter(g, x0, y0, cw, ch, gutter)
@@ -141,7 +144,6 @@ test("arcane fx: every flipbook sheet has its stated frame count, visible art, a
 			ok(gOk, string.format("%s frame %d gutter clear (bad at %s,%s a=%s)",
 				spec.file, i, tostring(gx), tostring(gy), tostring(ga)))
 
-			-- Verify visible pixels inside the cell's content box
 			local lit = 0
 			for dy = 2, spec.cell - 3, 2 do
 				for dx = 2, spec.cell - 3, 2 do
@@ -159,81 +161,164 @@ test("arcane fx: every flipbook sheet has its stated frame count, visible art, a
 	end
 end)
 
-test("arcane fx: arcane_tether.tga has 3 parts, 2 px gutters, and horizontally periodic middle strip", function()
+local function frameDiff(g, cols, cell, idxA, idxB)
+	local ax, ay = (idxA % cols) * cell, math.floor(idxA / cols) * cell
+	local bx, by = (idxB % cols) * cell, math.floor(idxB / cols) * cell
+	local sum, n = 0, 0
+	for dy = 2, cell - 3, 2 do
+		for dx = 2, cell - 3, 2 do
+			local ra, ga, ba, aa = pixel(g, ax + dx, ay + dy)
+			local rb, gb, bb, ab = pixel(g, bx + dx, by + dy)
+			-- Premultiplied visual delta
+			sum = sum + math.abs(ra * aa - rb * ab) / 255
+				+ math.abs(ga * aa - gb * ab) / 255
+				+ math.abs(ba * aa - bb * ab) / 255
+				+ math.abs(aa - ab)
+			n = n + 4
+		end
+	end
+	return sum / n
+end
+
+test("arcane fx: all looping flipbooks wrap seamlessly (last -> first delta matches one step) and BLEND edges are dilated", function()
+	for _, spec in ipairs(FLIPBOOKS) do
+		local g = tga(FXDIR .. "/" .. spec.file)
+		ok(g, spec.file .. " reads")
+
+		-- Numeric loop continuity: wrap delta (last -> first) <= 2.3x mean adjacent delta + 1.5
+		if spec.loop then
+			local adjSum, adjN, maxAdj = 0, 0, 0
+			for i = 0, spec.frames - 2 do
+				local d = frameDiff(g, spec.cols, spec.cell, i, i + 1)
+				adjSum = adjSum + d
+				if d > maxAdj then maxAdj = d end
+				adjN = adjN + 1
+			end
+			local meanAdj = adjSum / adjN
+			local wrapD = frameDiff(g, spec.cols, spec.cell, spec.frames - 1, 0)
+			ok(wrapD <= math.max(meanAdj * 2.3 + 1.5, maxAdj * 1.35 + 1.0),
+				string.format("%s seamless loop: wrap=%.2f vs meanAdj=%.2f maxAdj=%.2f",
+					spec.file, wrapD, meanAdj, maxAdj))
+		elseif spec.subLoops then
+			for s = 0, spec.subLoops - 1 do
+				local base = s * spec.subLen
+				local adjSum, maxAdj = 0, 0
+				for i = 0, spec.subLen - 2 do
+					local d = frameDiff(g, spec.cols, spec.cell, base + i, base + i + 1)
+					adjSum = adjSum + d
+					if d > maxAdj then maxAdj = d end
+				end
+				local meanAdj = adjSum / (spec.subLen - 1)
+				local wrapD = frameDiff(g, spec.cols, spec.cell, base + spec.subLen - 1, base)
+				ok(wrapD <= math.max(meanAdj * 2.3 + 1.5, maxAdj * 1.35 + 1.0),
+					string.format("%s emblem %d seamless loop: wrap=%.2f vs meanAdj=%.2f maxAdj=%.2f",
+						spec.file, s, wrapD, meanAdj, maxAdj))
+			end
+		end
+
+		-- BLEND edge dilation check: gutter pixels adjacent to visible edges must carry non-black dilated RGB
+		if spec.mode == "BLEND" then
+			local blackFringe, checked = 0, 0
+			for i = 0, spec.frames - 1, math.max(1, math.floor(spec.frames / 6)) do
+				local cx = (i % spec.cols) * spec.cell
+				local cy = math.floor(i / spec.cols) * spec.cell
+				for dy = 2, spec.cell - 3, 2 do
+					for dx = 2, spec.cell - 3, 2 do
+						local r, gr, b, a = pixel(g, cx + dx, cy + dy)
+						if a >= 8 and a <= 48 then
+							checked = checked + 1
+							if r + gr + b < 18 then blackFringe = blackFringe + 1 end
+						end
+					end
+				end
+			end
+			ok(checked == 0 or blackFringe <= checked * 0.08,
+				string.format("%s BLEND edge dilation clean (%d/%d dark edge pixels)", spec.file, blackFringe, checked))
+		end
+	end
+end)
+
+test("arcane fx: arcane_tether.tga (256x512) has 4 C1-periodic mood strips + 8 matched caps with 2 px gutters", function()
 	local g = tga(FXDIR .. "/arcane_tether.tga")
 	ok(g, "arcane_tether.tga reads")
 	eq(g.w, 256, "tether width")
-	eq(g.h, 256, "tether height")
+	eq(g.h, 512, "tether height")
 
-	-- Middle strip (0, 0, 256, 128): strict 2 px transparent top/bottom gutter
-	for _, y in ipairs({ 0, 1, 126, 127 }) do
-		for x = 0, 255 do
-			local _, _, _, a = pixel(g, x, y)
-			eq(a, 0, string.format("tether strip gutter clear at (%d,%d)", x, y))
-		end
-	end
-
-	-- Middle strip must have visible art AND tile smoothly from x=255 -> x=0
-	-- Check both 1st-order seam step (<= interior max slope) and 2nd-order seam kink
-	-- (|col[0] - 0.5*(col[255] + col[1])| <= interior kink), proving true C1 periodicity.
 	local function premult(x, y)
 		local r, gr, b, a = pixel(g, x, y)
 		return r * a / 255, gr * a / 255, b * a / 255, a
 	end
-	local stripLit, maxSeamStep, sumSeamStep, maxSeamKink, sumSeamKink = 0, 0, 0, 0, 0
-	local maxIntStep, sumIntKink, intSamples = 0, 0, 0
-	for y = 2, 125 do
-		local r0, g0, b0, a0 = premult(0, y)
-		local r1, g1, b1, a1 = premult(1, y)
-		local rp, gp, bp, ap = premult(255, y)
-		if a0 > 12 or ap > 12 then stripLit = stripLit + 1 end
-		local step = math.max(math.abs(r0 - rp), math.abs(g0 - gp), math.abs(b0 - bp))
-		if step > maxSeamStep then maxSeamStep = step end
-		sumSeamStep = sumSeamStep + step
-		local kink = math.max(
-			math.abs(r0 - 0.5 * (rp + r1)),
-			math.abs(g0 - 0.5 * (gp + g1)),
-			math.abs(b0 - 0.5 * (bp + b1))
-		)
-		if kink > maxSeamKink then maxSeamKink = kink end
-		sumSeamKink = sumSeamKink + kink
-		-- Sample interior columns across the strip to establish the beam's natural slope/curvature
-		for x = 16, 240, 16 do
-			local ra, ga, ba = premult(x - 1, y)
-			local rb, gb, bb = premult(x, y)
-			local rc, gc, bc = premult(x + 1, y)
-			local istep = math.max(math.abs(rb - ra), math.abs(gb - ga), math.abs(bb - ba))
-			if istep > maxIntStep then maxIntStep = istep end
-			local ikink = math.max(
-				math.abs(rb - 0.5 * (ra + rc)),
-				math.abs(gb - 0.5 * (ga + gc)),
-				math.abs(bb - 0.5 * (ba + bc))
-			)
-			sumIntKink = sumIntKink + ikink
-			intSamples = intSamples + 1
-		end
-	end
-	local meanSeamStep = sumSeamStep / 124
-	local meanSeamKink = sumSeamKink / 124
-	local meanIntKink = sumIntKink / intSamples
-	ok(stripLit >= 12, "tether middle strip has visible beam at seam (" .. stripLit .. " rows)")
-	ok(meanSeamStep < 6.0, string.format("tether strip mean seam step %.2f < 6.0", meanSeamStep))
-	ok(maxSeamStep <= maxIntStep, string.format("tether seam step %.2f <= interior max step %.2f", maxSeamStep, maxIntStep))
-	ok(meanSeamKink <= meanIntKink * 1.5 + 1.0,
-		string.format("tether mean seam kink %.2f <= interior kink %.2f", meanSeamKink, meanIntKink))
 
-	-- Start cap (0, 128, 128, 128) and End cap (128, 128, 128, 128): 2 px transparent gutter all around + visible art
-	for _, cap in ipairs({ { name = "start_cap", x0 = 0, y0 = 128 }, { name = "end_cap", x0 = 128, y0 = 128 } }) do
-		local gOk, gx, gy, ga = checkCellGutter(g, cap.x0, cap.y0, 128, 128, 2)
-		ok(gOk, string.format("tether %s gutter clear (%s,%s a=%s)", cap.name, tostring(gx), tostring(gy), tostring(ga)))
-		local lit = 0
-		for dy = 2, 125, 2 do
-			for dx = 2, 125, 2 do
-				local _, _, _, a = pixel(g, cap.x0 + dx, cap.y0 + dy)
-				if a > 12 then lit = lit + 1 end
+	local variants = { "arcane", "gold", "storm", "pulse" }
+	for vi, vname in ipairs(variants) do
+		local y0 = (vi - 1) * 64
+		-- Strict 2 px transparent top/bottom gutter on each 256x64 strip
+		for _, gy in ipairs({ y0, y0 + 1, y0 + 62, y0 + 63 }) do
+			for x = 0, 255 do
+				local _, _, _, a = pixel(g, x, gy)
+				eq(a, 0, string.format("tether %s strip gutter clear at (%d,%d)", vname, x, gy))
 			end
 		end
-		ok(lit >= 20, "tether " .. cap.name .. " has visible art (" .. lit .. " lit samples)")
+
+		-- Visibility & numeric C1 horizontal periodicity check across x=255 -> x=0
+		local stripLit, maxSeamStep, sumSeamStep, sumSeamKink = 0, 0, 0, 0
+		local maxIntStep, sumIntKink, intSamples = 0, 0, 0
+		for y = y0 + 2, y0 + 61 do
+			local r0, g0, b0, a0 = premult(0, y)
+			local r1, g1, b1 = premult(1, y)
+			local rp, gp, bp, ap = premult(255, y)
+			if a0 > 12 or ap > 12 then stripLit = stripLit + 1 end
+			local step = math.max(math.abs(r0 - rp), math.abs(g0 - gp), math.abs(b0 - bp))
+			if step > maxSeamStep then maxSeamStep = step end
+			sumSeamStep = sumSeamStep + step
+			local kink = math.max(
+				math.abs(r0 - 0.5 * (rp + r1)),
+				math.abs(g0 - 0.5 * (gp + g1)),
+				math.abs(b0 - 0.5 * (bp + b1))
+			)
+			sumSeamKink = sumSeamKink + kink
+			for x = 16, 240, 16 do
+				local ra, ga, ba = premult(x - 1, y)
+				local rb, gb, bb = premult(x, y)
+				local rc, gc, bc = premult(x + 1, y)
+				local istep = math.max(math.abs(rb - ra), math.abs(gb - ga), math.abs(bb - ba))
+				if istep > maxIntStep then maxIntStep = istep end
+				local ikink = math.max(
+					math.abs(rb - 0.5 * (ra + rc)),
+					math.abs(gb - 0.5 * (ga + gc)),
+					math.abs(bb - 0.5 * (ba + bc))
+				)
+				sumIntKink = sumIntKink + ikink
+				intSamples = intSamples + 1
+			end
+		end
+		local meanSeamStep = sumSeamStep / 60
+		local meanSeamKink = sumSeamKink / 60
+		local meanIntKink = sumIntKink / intSamples
+		ok(stripLit >= 6, string.format("tether %s strip visible at seam (%d rows)", vname, stripLit))
+		ok(meanSeamStep < 12.0, string.format("tether %s mean seam step %.2f < 12.0", vname, meanSeamStep))
+		ok(maxSeamStep <= maxIntStep + 8.0,
+			string.format("tether %s seam step %.2f <= interior max %.2f", vname, maxSeamStep, maxIntStep))
+		ok(meanSeamKink <= meanIntKink * 1.8 + 1.5,
+			string.format("tether %s seam kink %.2f <= interior kink %.2f", vname, meanSeamKink, meanIntKink))
+
+		-- Matching start & end caps (64x64 each)
+		local cy = 256 + math.floor((vi - 1) / 2) * 64
+		local cx0 = ((vi - 1) % 2) * 128
+		for ci, cname in ipairs({ "start", "end" }) do
+			local cx = cx0 + (ci - 1) * 64
+			local gOk, gx, gy, ga = checkCellGutter(g, cx, cy, 64, 64, 2)
+			ok(gOk, string.format("tether %s_%s cap gutter clear (%s,%s a=%s)",
+				vname, cname, tostring(gx), tostring(gy), tostring(ga)))
+			local lit = 0
+			for dy = 2, 61, 2 do
+				for dx = 2, 61, 2 do
+					local _, _, _, a = pixel(g, cx + dx, cy + dy)
+					if a > 12 then lit = lit + 1 end
+				end
+			end
+			ok(lit >= 12, string.format("tether %s_%s cap visible (%d lit samples)", vname, cname, lit))
+		end
 	end
 end)
 

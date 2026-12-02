@@ -93,34 +93,45 @@ Every proposed effect follows Wuber's existing FX rules:
 
 ---
 
-### 4. Arcane Tether (`arcane_tether.tga`)
-- **Sheet spec:** `256x256`, 3-part atlas, `ADD`:
-  - Tileable middle strip: `(0, 0, 256, 128)` -> UV `u in [0, 1]` (horizontally periodic, 2 px transparent top/bottom gutter), `v in [0, 0.5]`
-  - Start cap (driver anchor): `(0, 128, 128, 128)` -> UV `u in [0, 0.5]`, `v in [0.5, 1.0]` (2 px gutter all around)
-  - End cap (rider convergence): `(128, 128, 128, 128)` -> UV `u in [0.5, 1.0]`, `v in [0.5, 1.0]` (2 px gutter all around)
+### 4. Arcane Tether — 4 Mood Variants (`arcane_tether.tga`)
+- **Sheet spec:** `256x512` (0.50 MiB), 4-mood × 3-part atlas (`ADD`):
+  - **Tileable periodic middle strips** (`256x64` each, horizontally periodic `u in [0, 1]`, 2 px transparent top/bottom gutter):
+    - `arcane` (signature violet/teal + gold helix): `v in [0.000, 0.125]` (`y = 0..63`)
+    - `gold` (calm gold silk ribbon — idle/confirmed driver-to-rider link): `v in [0.125, 0.250]` (`y = 64..127`)
+    - `storm` (violent storm arc — active ritual / urgent summon): `v in [0.250, 0.375]` (`y = 128..191`)
+    - `pulse` (pulse-travelling surge — summon cast in progress / energy packet flowing): `v in [0.375, 0.500]` (`y = 192..255`)
+  - **Matched Start & End Caps** (`64x64` each, 2 px transparent gutter all around):
+    - `arcane`: start `(0, 256)` `u=[0,0.25], v=[0.500,0.625]`; end `(64, 256)` `u=[0.25,0.50], v=[0.500,0.625]`
+    - `gold`: start `(128, 256)` `u=[0.50,0.75], v=[0.500,0.625]`; end `(192, 256)` `u=[0.75,1.00], v=[0.500,0.625]`
+    - `storm`: start `(0, 320)` `u=[0,0.25], v=[0.625,0.750]`; end `(64, 320)` `u=[0.25,0.50], v=[0.625,0.750]`
+    - `pulse`: start `(128, 320)` `u=[0.50,0.75], v=[0.625,0.750]`; end `(192, 320)` `u=[0.75,1.00], v=[0.625,0.750]`
 - **Where in the UI:**
-  1. **Driver-to-Rider Route Line** (`Wuber/UI/Map/Route.lua` on Wuber's own docked map panel `M.RouteOnPanel`, as an optional high-FX visual upgrade to the flowing dots when `FX.Mode() == "full"`).
-  2. **Ride Progress Connector** (`Wuber/UI/Rider/Ride.lua` between the driver node and rider node on the active ride header!).
-- **Frame rate & display size:** Beam height `20` to `28 px`; start/end caps `28x28 px` anchored at endpoints; middle strip stretched to distance `d` rotated by `atan2(dy, dx)` using `SetRotation` (or 4-corner `SetTexCoord` rotation) with `uOffset` scrolling at **1.2 repeats/sec** (stepped by the shared `FX` driver `OnUpdate` at 20 fps — zero extra `OnUpdate` frames!).
+  1. **Driver-to-Rider Route Line** (`Wuber/UI/Map/Route.lua` on Wuber's docked map panel `M.RouteOnPanel`): `gold` while waiting/queued, `arcane` when accepted/en-route, `pulse` while summoning, `storm` for urgent/express summons when `FX.Mode() == "full"`.
+  2. **Ride Progress Connector** (`Wuber/UI/Rider/Ride.lua` between driver and rider nodes on the active ride header).
+- **Frame rate & display size:** Beam height `18` to `26 px`; start/end caps `26x26 px` anchored at endpoints; middle strip stretched to distance `len` with `uScroll` stepping at **1.2 repeats/sec** via the shared `FX` driver (zero extra `OnUpdate` frames).
 - **Exact texture calls:**
   ```lua
   local PATH = "Interface\\AddOns\\Wuber\\Media\\fx\\arcane_tether"
-  -- Start cap (driver end):
+  local TETHER = {
+      arcane = { sv0 = 0.000, sv1 = 0.125, cu = 0.00, cv0 = 0.500, cv1 = 0.625 },
+      gold   = { sv0 = 0.125, sv1 = 0.250, cu = 0.50, cv0 = 0.500, cv1 = 0.625 },
+      storm  = { sv0 = 0.250, sv1 = 0.375, cu = 0.00, cv0 = 0.625, cv1 = 0.750 },
+      pulse  = { sv0 = 0.375, sv1 = 0.500, cu = 0.50, cv0 = 0.625, cv1 = 0.750 },
+  }
+  local t = TETHER[mood or "arcane"]
   capStart:SetTexture(PATH, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
   capStart:SetBlendMode("ADD")
-  capStart:SetTexCoord(0, 0.5, 0.5, 1)
-  -- End cap (rider end):
+  capStart:SetTexCoord(t.cu, t.cu + 0.25, t.cv0, t.cv1)
   capEnd:SetTexture(PATH, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
   capEnd:SetBlendMode("ADD")
-  capEnd:SetTexCoord(0.5, 1, 0.5, 1)
-  -- Middle strip (horizontally repeating along beam length `len`, height `h`):
-  local reps = math.max(1, len / (h * 2))
+  capEnd:SetTexCoord(t.cu + 0.25, t.cu + 0.50, t.cv0, t.cv1)
+  local reps = math.max(1, len / (h * 4))
   mid:SetTexture(PATH, "REPEAT", "CLAMPTOBLACKADDITIVE")
   mid:SetBlendMode("ADD")
-  mid:SetTexCoord(uScroll, uScroll + reps, 0, 0.5)
+  mid:SetTexCoord(uScroll, uScroll + reps, t.sv0, t.sv1)
   ```
-- **Combat & taint safety:** Drawn strictly on Wuber's own non-secure map panel or Ride frame (NOT injected into Blizzard's protected `WorldMapFrame` pin tables in a tainting way; follows `Wuber/UI/Map/Route.lua`'s existing safe host frame pattern). Click-through; static (no UV scroll) when `FX.Mode() ~= "full"`.
-- **What the player sees:** A living arc of violet-and-teal braided energy and white-hot arcane lightning crackling continuously from the Warlock driver's golden anchor sigil across to the rider's shimmering teal impact flare.
+- **Combat & taint safety:** Drawn strictly on Wuber's own non-secure map panel or Ride frame (never modifying Blizzard's protected `WorldMapFrame` tables). Click-through; static (no UV scroll) when `FX.Mode() ~= "full"`.
+- **What the player sees:** A living mood-matched arcane energy arc — calm flowing gold silk when queued, braided violet-teal lightning when matched, pulsing energy surges while summoning, or crackling storm bolts during active casts — seamlessly linking driver to rider with zero visible tiling seam.
 
 ---
 
@@ -214,6 +225,25 @@ Every proposed effect follows Wuber's existing FX rules:
 
 ---
 
+### 9. Portal Key (`portal_key.tga`) — Round 2 New Piece
+- **Sheet spec:** `512x256` (0.50 MiB), `8x4` grid of `64x64` cells (2 px transparent gutter), 24 frames (indices `0..23`), `BLEND`
+- **Where in the UI:**
+  1. **Summon Ready / Unlocked Banner** (`Wuber/UI/Rider/Ride.lua` when a ride transitions to `"accepted"` or `"portal"` — signalling that the driver's portal is unlocked and ready to accept!).
+  2. **Confirm / Regulars Unlock Accent** (`Wuber/UI/Rider/Confirm.lua` beside the "Request summon" summary or regulars card header, strictly outside `UI.Secure`'s protected button!).
+- **Frame rate & display size:** **16 fps** (1.50 s seamless 360° spin + dripping arcane light motes), displayed at `32x32` to `44x44` in a dedicated non-text icon container. Under `"light"` or `"off"`, displays static hero frame `0`.
+- **Exact texture calls:**
+  ```lua
+  portal_key = { file = "portal_key", w = 512, h = 256, cell = 64, cols = 8, blend = "BLEND" },
+  -- BOOKS:
+  portal_key = { sheet = "portal_key", first = 0, count = 24, fps = 16, loop = true },
+  -- Runtime:
+  local keyFx = W.FX.Flipbook(readyIconHost, "portal_key", 38)
+  ```
+- **Combat & taint safety:** Plain non-secure decorative frame, click-through (`EnableMouse(false)`), never parented to `UI.Secure`'s secure button, auto-unregisters on `OnHide`, zero `Scale` animation on text containers, respects `FX.Mode()` and `W.Theme.ReduceMotion()`.
+- **What the player sees:** An ornate floating Warlock skeleton key forged in burnished gold and obsidian with a faceted amethyst-teal heart crystal, spinning majestically in place while dripping luminous golden and violet arcane droplets from its runic teeth.
+
+---
+
 ## Summary Table
 
 | # | Effect | Sheet(s) | Blend | FPS | Suggested UI Size | Primary Screen(s) |
@@ -221,8 +251,9 @@ Every proposed effect follows Wuber's existing FX rules:
 | 1 | Summoning circle | `summon_circle_build.tga`, `summon_circle_loop.tga` | `ADD` | 20 / 16 | 160–280 px | `UI.Rider.Ride`, `FX.Moments`, `UI.Driver.Draw` |
 | 2 | Dimensional rift | `dimensional_rift.tga` | `ADD` | 20 | 144–240 px | `FX.Moments`, `UI.Rider.Ride` |
 | 3 | Soul-shard crystal | `soul_shard.tga` | `BLEND` | 16 | 36–48 px | `UI.Rider.Confirm`, `UI.Driver.Build` |
-| 4 | Arcane tether | `arcane_tether.tga` | `ADD` | 20 (UV scroll) | 20–28 px tall | `UI.Map.Route`, `UI.Rider.Ride` |
+| 4 | Arcane tether (×4 moods) | `arcane_tether.tga` (`256x512`) | `ADD` | 20 (UV scroll) | 18–26 px tall | `UI.Map.Route`, `UI.Rider.Ride` |
 | 5 | Wisp swarm | `wisp_swarm.tga` | `ADD` | 18 | 72–112 px | `UI.Rider.Confirm` (Finding), `UI.Driver.Draw` |
 | 6 | Hourglass of stars | `hourglass.tga` | `BLEND` | 12 | 28–44 px | `UI.Rider.Ride`, `UI.Rider.Confirm` (ETA/wait) |
 | 7 | Title emblems (×6) | `title_emblems.tga` | `BLEND` | 12 | 28–48 px | `UI.Rider.Trips`, `UI.Rider.Wrapped`, `UI.Moments` |
 | 8 | Constellation ring | `constellation_ring.tga` | `ADD` | 16 | 64–120 px | `UI.Moments`, `UI.Rider.Wrapped`, `UI.Map.Pins` |
+| 9 | Portal key | `portal_key.tga` | `BLEND` | 16 | 32–44 px | `UI.Rider.Ride`, `UI.Rider.Confirm` |
