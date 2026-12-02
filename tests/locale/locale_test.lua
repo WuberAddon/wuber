@@ -179,3 +179,14 @@ test("locale: sync keeps a translator's note line above its entry", function()
 	ok(out:find('%-%- note: not sure of the meaning\n%-%- L%["Later"%] = "Later"'), "note above an untranslated entry: " .. out)
 	eq(I18N.parseFile(out).entries["Open"].value, "Geöffnet", "the entry still reads")
 end)
+
+test("locale: a percent sign in a plain text is not a format place (\"10% for\" is not \"% f\")", function()
+	local function fails(kind, value)
+		local src = table.concat({ "local _, W = ...", "W.LocalePacks = W.LocalePacks or {}", "W.LocalePacks.deDE = function(L)",
+			'L["Add 10% for your Warlock"] = ' .. string.format("%q", value), "end" }, "\n")
+		return table.concat(I18N.checkFile("deDE", src, { { key = "Add 10% for your Warlock", kind = kind } }, {}, {}), "; ")
+	end
+	eq(fails("L", "10 % mehr für deinen Hexenmeister"), "", "a plain label")
+	eq(fails("pending", "Füge 10% hinzu"), "", "a text not converted yet")
+	ok(fails("Lf", "Füge 10% hinzu %s") ~= "", "a format key still compares its places")
+end)

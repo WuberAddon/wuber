@@ -556,8 +556,16 @@ function LIB.checkFile(loc, src, keys, few, opts)
 			translated = translated + 1
 			local english = key:match("^plural few: (.*)$") or key
 			if want[key] and want[key].kind == "LC" then english = key:match("^.-: (.*)$") or key end
+			-- A plain label (W.L, W.LC, a text not converted yet) is shown as it is, so its places only count when the
+			-- English plainly has one ("%s", "%d"): "10% for" is a percent sign, not the place "% f".
+			local kind = want[key] and want[key].kind or "L"
+			local formatted = kind == "Lf" or kind == "few" or tostring(kind):find("^Plural")
+				or english:gsub("%%%%", ""):find("%%[%d%$%-%+#%.]*[sdif]")
 			local a = argTypes(english)
 			local b, errB = argTypes(e.value)
+			if not formatted then
+				a, b = nil, b or {}
+			end
 			if not b then
 				fails[#fails + 1] = loc .. ":" .. e.line .. " format: " .. errB .. ": " .. quote(e.value)
 			elseif a then
