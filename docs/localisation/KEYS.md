@@ -13,7 +13,7 @@ use this key once converted); **places**: the format places to keep; **max**: th
 where known (else keep a label within about 1.3 times the English); **notes**: context, and where a game
 word comes from the client instead.
 
-2351 keys (ruRU has 1 more: the plural few forms).
+2360 keys (ruRU has 1 more: the plural few forms).
 
 | key | where | kind | places | max | notes |
 |---|---|---|---|---|---|
@@ -1351,7 +1351,6 @@ word comes from the client instead.
 | Summoners | Drive/Chat.lua:220 (+15) | pending, label |  |  |  |
 | Find | Drive/Chat.lua:235 (+4) | pending, label |  |  |  |
 | any of us | Drive/Chat.lua:259 (+2) | pending, label |  |  |  |
-| Stations | Drive/Chat.lua:279 (+6) | pending, label |  |  | glossary: station |
 | Dest | Drive/Chat.lua:285 (+5) | pending, label |  |  |  |
 | no such message | Drive/Chat.lua:355 | pending, label |  |  |  |
 | Send | Drive/Chat.lua:360 (+3) | pending, label |  |  |  |
@@ -1508,7 +1507,6 @@ word comes from the client instead.
 | tells the price,  | Drive/Plan.lua:494 | pending, label |  |  |  |
 | , then Enter sends the price | Drive/Plan.lua:495 | pending, sentence |  |  |  |
 | click, then press Enter to send it | Drive/Plan.lua:500 | pending, sentence |  |  |  |
-| Your crew | Drive/Plan.lua:505 (+1) | pending, label |  |  | glossary: crew |
 | click the portal here when it opens | Drive/Plan.lua:506 | pending, sentence |  |  | glossary: portal |
 | Your Warlock | Drive/Plan.lua:515 | pending, label |  |  | glossary: warlock |
 | asked in chat - click the portal when it opens | Drive/Plan.lua:516 | pending, sentence |  |  | glossary: portal |
@@ -1537,7 +1535,6 @@ word comes from the client instead.
 | not waiting in your line | Drive/AutoLines.lua:180 | pending, label |  |  |  |
 | not a rider in your group | Drive/AutoLines.lua:182 | pending, sentence |  |  | glossary: group, rider |
 | already in your group | Drive/AutoLines.lua:189 | pending, label |  |  | glossary: group |
-| not in your group | Drive/AutoLines.lua:191 (+1) | pending, label |  |  | glossary: group |
 | a crew member | Drive/AutoLines.lua:194 | pending, label |  |  | glossary: crew |
 | pay reminders are off | Drive/AutoLines.lua:200 | pending, label |  |  |  |
 | not landed yet | Drive/AutoLines.lua:201 | pending, label |  |  |  |
@@ -1553,7 +1550,6 @@ word comes from the client instead.
 | secure attribute | Drive/Button.lua:745 | pending, label |  |  |  |
 | Paused during combat | Drive/Button.lua:781 (+1) | pending, label |  |  |  |
 | the button works again after the fight | Drive/Button.lua:781 (+1) | pending, sentence |  |  |  |
-| Remove | Drive/Button.lua:841 (+4) | pending, label |  |  |  |
 | A click presses Trade in the trade window. | Drive/Button.lua:901 | pending, sentence |  |  |  |
 | Nothing to click right now: the button says what comes next. | Drive/Button.lua:903 | pending, sentence |  |  |  |
 | Wuber driving | Drive/Button.lua:914 | pending, label |  |  |  |
@@ -1785,7 +1781,6 @@ word comes from the client instead.
 |  Each summon uses one. | UI/Driver/Draw.lua:92 | pending, sentence |  |  | glossary: summon |
 | Your captain | UI/Driver/Draw.lua:172 | pending, label |  |  |  |
 | summoned tonight | UI/Driver/Draw.lua:180 | pending, label |  |  |  |
-| no Wuber | UI/Driver/Draw.lua:335 (+3) | pending, label |  |  |  |
 | Ready to summon? | UI/Driver/Draw.lua:347 | pending, sentence |  |  | glossary: summon |
 | Pick who summons: tap Warlocks | UI/Driver/Draw.lua:366 | pending, sentence |  |  | glossary: summon, warlock |
 | Pick the Warlock (a friend or your own) who casts the summons. | UI/Driver/Draw.lua:369 | pending, sentence |  |  | glossary: summon, warlock |
@@ -1856,30 +1851,29 @@ word comes from the client instead.
 | What this character was paid since midnight. Earnings has the rest. | UI/Driver/Console.lua:420 | sentence |  |  |  |
 | Auto-invites | UI/Driver/Console.lua:435 | label |  |  |  |
 | Invites Wuber sent by itself after a clear request, and how many of them you marked as wrong. | UI/Driver/Console.lua:435 | sentence |  |  |  |
-| Your title | UI/Driver/Console.lua:448 | label |  |  |  |
-| Verified summons count once a rider who asked through Wuber arrives by your summon: once per rider a day, never your crew. | UI/Driver/Console.lua:449 | sentence |  |  | glossary: crew, rider, summon |
-|  The next title comes at %s. | UI/Driver/Console.lua:450 | format | s |  |  |
-| Me | UI/Driver/Console.lua:496 | label |  |  |  |
-| Today's takings · %s | UI/Driver/Console.lua:518 | format | s |  |  |
-| %d sec | UI/Driver/Console.lua:527 | format | d |  |  |
-| about %s | UI/Driver/Console.lua:527 | format | s |  |  |
-| Your summons: %s | UI/Driver/Console.lua:529 | format | s |  | glossary: summon |
-| Request to arrival, averaged over your last %d counted summons. Counted: no queue, arrived, paid by trade. Cast to arrival: %s. | UI/Driver/Console.lua:530 | format | d s |  | glossary: summon |
-| Your summons | UI/Driver/Console.lua:531 | label |  |  | glossary: summon |
-| %d summon | UI/Driver/Console.lua:562 | plural | d |  | glossary: summon |
-| %d summons | UI/Driver/Console.lua:562 | plural | d |  | glossary: summon |
-| %d to %s | UI/Driver/Console.lua:566 | format | d s |  |  |
-| Open a few hours to find your best ones | UI/Driver/Console.lua:601 | sentence |  |  |  |
-| Top window: %02d:00–%02d:00 | UI/Driver/Console.lua:601 | format | d d |  |  |
-| Close | UI/Driver/Console.lua:766 | label |  |  |  |
-| Hide the driver window. | UI/Driver/Console.lua:766 | sentence |  |  | glossary: driver |
-| Wuber Drive | UI/Driver/Console.lua:769 | label |  |  |  |
+| Your title | UI/Driver/Console.lua:449 | label |  |  |  |
+| Verified summons count once a rider who asked through Wuber arrives by your summon: once per rider a day, never your crew. | UI/Driver/Console.lua:450 | sentence |  |  | glossary: crew, rider, summon |
+|  The next title comes at %s. | UI/Driver/Console.lua:451 | format | s |  |  |
+| Me | UI/Driver/Console.lua:497 | label |  |  |  |
+| Today's takings · %s | UI/Driver/Console.lua:519 | format | s |  |  |
+| %d sec | UI/Driver/Console.lua:528 | format | d |  |  |
+| about %s | UI/Driver/Console.lua:528 | format | s |  |  |
+| Your summons: %s | UI/Driver/Console.lua:530 | format | s |  | glossary: summon |
+| Request to arrival, averaged over your last %d counted summons. Counted: no queue, arrived, paid by trade. Cast to arrival: %s. | UI/Driver/Console.lua:531 | format | d s |  | glossary: summon |
+| Your summons | UI/Driver/Console.lua:532 | label |  |  | glossary: summon |
+| %d summon | UI/Driver/Console.lua:563 | plural | d |  | glossary: summon |
+| %d summons | UI/Driver/Console.lua:563 | plural | d |  | glossary: summon |
+| %d to %s | UI/Driver/Console.lua:567 | format | d s |  |  |
+| Open a few hours to find your best ones | UI/Driver/Console.lua:602 | sentence |  |  |  |
+| Top window: %02d:00–%02d:00 | UI/Driver/Console.lua:602 | format | d d |  |  |
+| Close | UI/Driver/Console.lua:767 | label |  |  |  |
+| Hide the driver window. | UI/Driver/Console.lua:767 | sentence |  |  | glossary: driver |
+| Wuber Drive | UI/Driver/Console.lua:770 | label |  |  |  |
 | no frame | UI/Driver/Console.lua:148 (+1) | pending, label |  |  |  |
-| Hours | UI/Driver/Console.lua:599 (+1) | pending, label |  |  |  |
+| Hours | UI/Driver/Console.lua:600 (+1) | pending, label |  |  |  |
 | Back to your driver console. | UI/Driver/Screens.lua:161 | pending, sentence |  |  | glossary: driver |
 | Just me | UI/Driver/Wizard.lua:38 (+1) | pending, label |  |  |  |
 | You need two others in your group to click. | UI/Driver/Wizard.lua:39 | pending, sentence |  |  | glossary: group |
-| You need two others in your group to click the portal before you can open. | UI/Driver/Wizard.lua:40 (+1) | pending, sentence |  |  | glossary: group, portal |
 | My friends help | UI/Driver/Wizard.lua:41 | pending, label |  |  |  |
 | They click the portal. Warlocks can summon too. | UI/Driver/Wizard.lua:42 | pending, sentence |  |  | glossary: portal, summon, warlock |
 | Friends in your group click the portal (any class). Warlock friends can summon too. | UI/Driver/Wizard.lua:43 | pending, sentence |  |  | glossary: group, portal, summon, warlock |
@@ -1896,7 +1890,6 @@ word comes from the client instead.
 | Summons and clicks | UI/Driver/Wizard.lua:67 | pending, label |  |  | glossary: summon |
 | In my crew | UI/Driver/Wizard.lua:132 | pending, label |  |  | glossary: crew |
 | On: this person gets a crew offer when you tap Send offers. They must tap Yes on their side. | UI/Driver/Wizard.lua:132 | pending, sentence |  |  | glossary: crew |
-| Add | UI/Driver/Wizard.lua:133 (+3) | pending, label |  |  |  |
 | A Warlock: summons and clicks the portal. | UI/Driver/Wizard.lua:165 | pending, sentence |  |  | glossary: portal, summon, warlock |
 | Any other class: clicks the portal. | UI/Driver/Wizard.lua:165 | pending, sentence |  |  | glossary: portal |
 | Add anyway | UI/Driver/Wizard.lua:172 (+2) | pending, label |  |  |  |
@@ -1938,7 +1931,6 @@ word comes from the client instead.
 | I have a second account to alert | UI/Driver/Wizard.lua:592 | pending, sentence |  |  |  |
 | A character on another account that flashes and beeps when one of your windows needs a click. Set it in Settings. | UI/Driver/Wizard.lua:597 | pending, sentence |  |  |  |
 | main caster | UI/Driver/Wizard.lua:644 | pending, label |  |  |  |
-| not heard lately | UI/Driver/Wizard.lua:647 (+1) | pending, label |  |  |  |
 | Tick to summon | UI/Driver/Wizard.lua:648 | pending, label |  |  | glossary: summon |
 | A Warlock with Wuber: their big button casts when it's their turn. | UI/Driver/Wizard.lua:655 | pending, sentence |  |  | glossary: warlock |
 | A Warlock without Wuber: when it's their turn, your big button asks them in party chat to summon the rider. | UI/Driver/Wizard.lua:656 | pending, sentence |  |  | glossary: party, rider, summon, warlock |
@@ -1950,40 +1942,57 @@ word comes from the client instead.
 | You're set up. Press Open when you're ready. | UI/Driver/Wizard.lua:799 | pending, sentence |  |  |  |
 | Finish the setup. Nobody is ticked to summon yet: your console will ask you to choose. | UI/Driver/Wizard.lua:805 | pending, sentence |  |  | glossary: summon |
 | Finish the setup and go back to your console. Press Open there to take riders. | UI/Driver/Wizard.lua:806 | pending, sentence |  |  | glossary: rider |
-| Summon here | UI/Driver/Crew.lua:76 | pending, label |  |  | glossary: summon |
-| Station | UI/Driver/Crew.lua:80 | pending, label |  |  | glossary: station |
-| no summoner | UI/Driver/Crew.lua:88 | pending, label |  |  |  |
-| Your crew's summoners stand in different places. Each Warlock summons riders who want the place they stand in. | UI/Driver/Crew.lua:145 | pending, sentence |  |  | glossary: crew, rider, summon, warlock |
-| one price for all | UI/Driver/Crew.lua:149 | pending, label |  |  |  |
-|  · off | UI/Driver/Crew.lua:158 | pending, label |  |  |  |
-|  · ready | UI/Driver/Crew.lua:158 | pending, label |  |  |  |
-|  · riders bring a friend | UI/Driver/Crew.lua:158 | pending, sentence |  |  | glossary: rider |
-| A summoner and two more to click the portal are there. | UI/Driver/Crew.lua:162 | pending, sentence |  |  | glossary: portal |
-| Fewer than three there: riders are asked to bring a friend to click the portal. | UI/Driver/Crew.lua:163 | pending, sentence |  |  | glossary: portal, rider |
-| In your crew | UI/Driver/Crew.lua:184 | pending, label |  |  | glossary: crew |
-| Takes them out of your crew. They're told, and are treated like anyone else again. | UI/Driver/Crew.lua:193 | pending, sentence |  |  | glossary: crew |
-| In your group | UI/Driver/Crew.lua:197 | pending, label |  |  | glossary: group |
-| Sends them a crew offer. They tap Yes in their Wuber. No answer? You can add them anyway as a helper. | UI/Driver/Crew.lua:213 | pending, sentence |  |  | glossary: crew |
-| Fair split | UI/Driver/Crew.lua:223 (+3) | pending, label |  |  |  |
-| By clicks: the Warlocks who cast share their part by casts, everyone else by portal clicks. Equal: everyone who cast or  | UI/Driver/Crew.lua:224 | pending, sentence |  |  | glossary: portal, warlock |
-| How the shift's gold is split | UI/Driver/Crew.lua:226 | pending, sentence |  |  |  |
-| Shown on the end-of-shift card. | UI/Driver/Crew.lua:226 | pending, sentence |  |  |  |
-| By clicks | UI/Driver/Crew.lua:228 | pending, label |  |  |  |
-| Casters share their part by casts; the rest by clicks. | UI/Driver/Crew.lua:228 | pending, sentence |  |  |  |
-| Equal | UI/Driver/Crew.lua:229 | pending, label |  |  |  |
-| Everyone who cast or clicked gets the same. | UI/Driver/Crew.lua:229 | pending, sentence |  |  |  |
-| How much of the shift's gold goes to the Warlocks who cast (shared by casts); the rest goes to the clickers. | UI/Driver/Crew.lua:236 | pending, sentence |  |  | glossary: warlock |
-| Casters' part | UI/Driver/Crew.lua:238 (+1) | pending, label |  |  |  |
-| with the By clicks rule | UI/Driver/Crew.lua:238 | pending, label |  |  |  |
-| Run the setup again | UI/Driver/Crew.lua:250 (+1) | pending, label |  |  |  |
-| The three-step setup: who summons with you, your crew, the caster and a check. | UI/Driver/Crew.lua:253 | pending, sentence |  |  | glossary: crew, summon |
-| Leave this crew | UI/Driver/Crew.lua:254 (+2) | pending, label |  |  | glossary: crew |
-| Click again to leave | UI/Driver/Crew.lua:258 | pending, label |  |  |  |
-| You left the crew | UI/Driver/Crew.lua:264 | pending, label |  |  | glossary: crew |
-| You stop helping this captain: no more portal calls, their invites aren't accepted for you. Click twice. | UI/Driver/Crew.lua:267 | pending, sentence |  |  | glossary: portal |
-| Captain | UI/Driver/Crew.lua:270 | pending, label |  |  |  |
-| Your crew. Warlocks cast and click; others click the portal. Each says yes once. | UI/Driver/Crew.lua:272 | pending, sentence |  |  | glossary: crew, portal, warlock |
-| Just you | UI/Driver/Crew.lua:315 | pending, label |  |  |  |
+| No more riders for %s | UI/Driver/Crew.lua:71 | format | s |  | glossary: rider |
+| Summoning at %s again | UI/Driver/Crew.lua:71 | format | s |  |  |
+| Summon here | UI/Driver/Crew.lua:76 | label |  |  | glossary: summon |
+| On: riders who want %s are summoned there. Off: they're told the places you do summon to. | UI/Driver/Crew.lua:77 | format | s |  | glossary: rider, summon |
+| Station | UI/Driver/Crew.lua:80 | label |  |  | glossary: station |
+| no summoner | UI/Driver/Crew.lua:88 | label |  |  |  |
+| Stations | UI/Driver/Crew.lua:139 (+1) | label |  |  | glossary: station |
+| Your crew's summoners stand in different places. Each Warlock summons riders who want the place they stand in. | UI/Driver/Crew.lua:145 | sentence |  |  | glossary: crew, rider, summon, warlock |
+| one price for all | UI/Driver/Crew.lua:149 | label |  |  |  |
+|  · off | UI/Driver/Crew.lua:158 | label |  |  |  |
+|  · ready | UI/Driver/Crew.lua:158 | label |  |  |  |
+|  · riders bring a friend | UI/Driver/Crew.lua:158 | sentence |  |  | glossary: rider |
+| A summoner and two more to click the portal are there. | UI/Driver/Crew.lua:162 | sentence |  |  | glossary: portal |
+| Fewer than three there: riders are asked to bring a friend to click the portal. | UI/Driver/Crew.lua:163 | sentence |  |  | glossary: portal, rider |
+| Your crew | UI/Driver/Crew.lua:178 | label |  |  | glossary: crew |
+| In your crew | UI/Driver/Crew.lua:184 | label |  |  | glossary: crew |
+| %s is out of your crew | UI/Driver/Crew.lua:190 | format | s |  | glossary: crew |
+| Remove | UI/Driver/Crew.lua:193 | label |  |  |  |
+| Takes them out of your crew. They're told, and are treated like anyone else again. | UI/Driver/Crew.lua:193 | sentence |  |  | glossary: crew |
+| In your group | UI/Driver/Crew.lua:197 | label |  |  | glossary: group |
+| %s added as a helper (without Wuber) | UI/Driver/Crew.lua:204 | format | s |  |  |
+| Crew is full (%d players) | UI/Driver/Crew.lua:206 | format | d |  | glossary: crew |
+| Add | UI/Driver/Crew.lua:213 | label |  |  |  |
+| Sends them a crew offer. They tap Yes in their Wuber. No answer? You can add them anyway as a helper. | UI/Driver/Crew.lua:213 | sentence |  |  | glossary: crew |
+| Fair split | UI/Driver/Crew.lua:223 | label |  |  |  |
+| By clicks: the Warlocks who cast share their part by casts, everyone else by portal clicks. Equal: everyone who cast or clicked gets the same. Wuber never moves gold: pay your helpers by trade. | UI/Driver/Crew.lua:224 | sentence |  |  | glossary: portal, warlock |
+| How the shift's gold is split | UI/Driver/Crew.lua:225 | sentence |  |  |  |
+| Shown on the end-of-shift card. | UI/Driver/Crew.lua:225 | sentence |  |  |  |
+| By clicks | UI/Driver/Crew.lua:227 | label |  |  |  |
+| Casters share their part by casts; the rest by clicks. | UI/Driver/Crew.lua:227 | sentence |  |  |  |
+| Equal | UI/Driver/Crew.lua:228 | label |  |  |  |
+| Everyone who cast or clicked gets the same. | UI/Driver/Crew.lua:228 | sentence |  |  |  |
+| How much of the shift's gold goes to the Warlocks who cast (shared by casts); the rest goes to the clickers. | UI/Driver/Crew.lua:235 | sentence |  |  | glossary: warlock |
+| Casters' part | UI/Driver/Crew.lua:237 (+1) | label |  |  |  |
+| with the By clicks rule | UI/Driver/Crew.lua:237 | label |  |  |  |
+| Run the setup again | UI/Driver/Crew.lua:249 (+1) | label |  |  |  |
+| The three-step setup: who summons with you, your crew, the caster and a check. | UI/Driver/Crew.lua:252 | sentence |  |  | glossary: crew, summon |
+| Leave this crew | UI/Driver/Crew.lua:253 (+2) | label |  |  | glossary: crew |
+| Click again to leave | UI/Driver/Crew.lua:257 | label |  |  |  |
+| You left the crew | UI/Driver/Crew.lua:263 | label |  |  | glossary: crew |
+| You stop helping this captain: no more portal calls, their invites aren't accepted for you. Click twice. | UI/Driver/Crew.lua:266 | sentence |  |  | glossary: portal |
+| Your crew. Warlocks cast and click; others click the portal. Each says yes once. | UI/Driver/Crew.lua:271 | sentence |  |  | glossary: crew, portal, warlock |
+| You're in %s's crew: you get the call to click the portal, and their invites are accepted for you. | UI/Driver/Crew.lua:272 | format | s |  | glossary: crew, portal |
+| captain | UI/Driver/Crew.lua:287 | label |  |  |  |
+| no Wuber | UI/Driver/Crew.lua:288 | label |  |  |  |
+| not heard lately | UI/Driver/Crew.lua:289 | label |  |  |  |
+| not in your group | UI/Driver/Crew.lua:292 | label |  |  | glossary: group |
+| offline | UI/Driver/Crew.lua:293 | label |  |  |  |
+| Just you | UI/Driver/Crew.lua:314 | label |  |  |  |
+| You need two others in your group to click the portal before you can open. | UI/Driver/Crew.lua:315 | sentence |  |  | glossary: group, portal |
+| Captain | UI/Driver/Crew.lua:269 | pending, label |  |  |  |
 | Greeting | UI/Driver/Messages.lua:38 | pending, label |  |  |  |
 | when you start their summon | UI/Driver/Messages.lua:38 | pending, sentence |  |  | glossary: summon |
 | Price | UI/Driver/Messages.lua:39 | pending, label |  |  |  |
