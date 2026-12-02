@@ -1225,6 +1225,8 @@ end)
 -- the game window or the UI scale changed while Wuber is up: the size it fits the screen at is worked out again
 W.On("DISPLAY_SIZE_CHANGED", function() if ui.win and ui.win:IsShown() and not KitMod.inCombat() then W.Safe("scale", applyScale) end end)
 W.On("UI_SCALE_CHANGED", function() if ui.win and ui.win:IsShown() and not KitMod.inCombat() then W.Safe("scale", applyScale) end end)
+-- the same, for a change that came in a fight (nothing is resized then): once the fight is over
+W.On("PLAYER_REGEN_ENABLED", function() W.After(0.3, function() if ui.win and ui.win:IsShown() and not KitMod.inCombat() then W.Safe("scale", applyScale) end end) end)
 W.Listen("DRIVE_OFFER", syncTabs)
 W.Listen("DRIVE_CREW", syncTabs)
 W.Listen("DRIVE_MODE", syncTabs)
