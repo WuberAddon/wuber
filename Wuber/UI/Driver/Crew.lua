@@ -288,13 +288,16 @@ D.screens.crew = function(parent)
 					if m.captain then bits[#bits + 1] = "captain" end
 					if m.app == false then bits[#bits + 1] = "no Wuber"
 					elseif m.silent then bits[#bits + 1] = "not heard lately" end
-					if m.here == false then bits[#bits + 1] = "not in your group" end
+					-- (2.4.8) in the group but disconnected: does not count for Open
+					local offline = m.here ~= false and dr("CrewOffline", m.key) == true
+					if m.here == false then bits[#bits + 1] = "not in your group"
+					elseif offline then bits[#bits + 1] = "offline" end
 					if m.role == "lock" and N(m.shards) then bits[#bits + 1] = plural(m.shards, "shard") end
 					-- (round 13, I18) with news to give, the role words go (the icon and the tooltip say the role):
 					-- 'Summons and clicks · not in your ...' was cut
 					if #bits > 1 then table.remove(bits, 1) end
 					r.sub:SetText(table.concat(bits, " · "))
-					r.sub:SetTextColor(T.RGB((m.silent or m.here == false) and "red" or "muted"))
+					r.sub:SetTextColor(T.RGB((m.silent or m.here == false or offline) and "red" or "muted"))
 					if D.CrewOwnMark then D.CrewOwnMark(r, m) end -- round 9: who gets my customer notes
 					-- placed before it is fitted: a row not placed yet has no width, and fitSub would never wrap its line
 					r:ClearAllPoints()
