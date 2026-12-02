@@ -1,0 +1,334 @@
+#!/usr/bin/env python3
+"""The arcane effect pack: eight Blender-rendered effects for Wuber, encoded as 32-bit TGA sheets
+in Wuber/Media/fx (art only: nothing in the addon loads them yet).
+
+    python tools/make_fx.py --arcane                  # render what is missing, encode every sheet
+    python tools/make_fx.py --arcane=summon,rift      # only those items
+    python tools/make_fx.py --arcane --rerender       # render the Blender frames again first
+    python tools/fx_arcane.py --look DIR KIND [gain]  # a quick-look PNG of test frames in DIR
+
+The older sheets are never touched by these flags. Frames are rendered by tools/fx/*_arcane_blend.py
+through tools/fx/run_blender.py (Cycles on the GPU, below-normal priority, hidden). The render
+cache lives in WUBER_FX_WORK (default: <temp>/fxr_arcane), never in the project.
+
+Sheets (cell sizes include the 2 px transparent gutter; frames row-major):
+    summon.tga        1024x512  10x5 cells of 96: frames 0-23 build-up, 24-39 the 16-frame idle loop, ADD
+    rift.tga           512x256  8x4 cells of 64, 32 frames (open, hold, seal), ADD
+    soulshard.tga      512x256  8x4 cells of 64, 32-frame seamless turn, BLEND
+    tether.tga         512x256  8 rows of 32 (frames): start cap 64x32 | middle strip 384x32 | end cap 64x32, ADD
+    wisps.tga          512x128  8x2 cells of 64, 16-frame seamless loop, ADD
+    hourglass.tga      512x256  8x4 cells of 64, 24 frames (sand runs, then the flip), BLEND
+    titles.tga         512x512  8x8 cells of 64, 6 emblems x 10 frames (row-major, like badges.tga), BLEND
+    constellation.tga  512x128  8x2 cells of 64, 16-frame seamless loop, ADD
+"""
+import math
+import os
+import sys
+import tempfile
+import time
+
+import numpy as np
+from PIL import Image, ImageDraw
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(HERE, "fx"))
+import make_fx as M  # noqa: E402
+import run_blender  # noqa: E402
+
+OUT = M.OUT
+WORK = os.environ.get("WUBER_FX_WORK") or os.path.join(tempfile.gettempdir(), "fxr_arcane")
+GUTTER = M.GUTTER
+NIGHT = np.array(M.NIGHT)
+TITLE_ORDER = ["learner", "cabbie", "blackcab", "chauffeur", "knowledge", "founder"]
+
+
+def load_light(path, gain):
+    return np.asarray(np.load(path), dtype=np.float64) * gain
+
+
+def light_frame(E, content, bloom=True, fade=True, wrap_x=False):
+    """Linear light (any size, square or not) -> game-ready straight RGBA of content size (h, w)."""
+    h, w = E.shape[:2]
+    if bloom:
+        px = max(h, w) if h == w else 2 * min(h, w)  # strips: glow sized to the row, not its length
+        if wrap_x:
+            out = E.copy()
+            for s, wt in ((0.012, 0.55), (0.04, 0.35), (0.1, 0.22)):
+                sig = max(0.6, s * px)
+                out += wt * np.dstack([M.ndimage.gaussian_filter(E[..., c], sig, mode=("constant", "wrap")) for c in range(3)])
+            E = out
+        else:
+            E = M.bloom(E, px)
+    if fade:
+        E = M.edge_fade(E) if h == w else E
+    elif h != w:
+        # long strips: fade to nothing towards the top and bottom edges, so the glow has no box
+        yy = np.abs((np.arange(h) + 0.5) / h * 2 - 1)
+        E = E * (1 - M.smoothstep(0.62, 0.97, yy))[:, None, None]
+    rgba = M.emission_to_rgba(E)
+    P = rgba.copy()
+    P[..., :3] *= P[..., 3:4]
+    ch, cw = content if isinstance(content, tuple) else (content, content)
+    out = []
+    for c in range(4):
+        im = Image.fromarray(P[..., c].astype(np.float32), "F")
+        out.append(np.asarray(im.resize((cw, ch), Image.LANCZOS)))
+    P = np.clip(np.dstack(out), 0, None)
+    return M.straight_from_premult(P)
+
+
+def object_frame(path, content, glow, halo=0.5, glints=2):
+    return M.object_frame(path, content, np.asarray(glow), halo=halo, glints=glints)
+
+
+def pack_grid(frames, cols, rows, cw, ch=None):
+    """frames: straight RGBA of (ch-4, cw-4); a sheet of cols x rows cells with transparent gutters."""
+    ch = ch or cw
+    sheet = np.zeros((rows * ch, cols * cw, 4))
+    for i, fr in enumerate(frames):
+        cx, cy = (i % cols) * cw, (i // cols) * ch
+        block = np.zeros((ch, cw, 4))
+        block[GUTTER:GUTTER + fr.shape[0], GUTTER:GUTTER + fr.shape[1]] = fr
+        block[..., :3] = M.dilate_rgb(block[..., :3], block[..., 3], steps=GUTTER + 2)
+        sheet[cy:cy + ch, cx:cx + cw] = block
+    return sheet
+
+
+def pow2_size(cols, rows, cw, ch):
+    def up(v):
+        p = 1
+        while p < v:
+            p *= 2
+        return p
+    return up(cols * cw), up(rows * ch)
+
+
+def place(sheet_small, W, H):
+    out = np.zeros((H, W, 4))
+    h, w = sheet_small.shape[:2]
+    out[:h, :w] = sheet_small
+    return out
+
+
+def over_night(rgba, mode):
+    return M.over_night(rgba, mode)
+
+
+def look(d, kind, gain=1.0):
+    """Quick look: every frame in d (npy light or png object) on the night colour, 2x, one strip."""
+    names = sorted(n for n in os.listdir(d) if n.endswith(".npy") or (n.endswith(".png") and n.startswith("f")))
+    tiles = []
+    for n in names:
+        p = os.path.join(d, n)
+        if n.endswith(".npy"):
+            E = load_light(p, gain)
+            fr = light_frame(E, (E.shape[0], E.shape[1]))
+            rgb = over_night(fr, "ADD")
+        else:
+            fr = object_frame(p, Image.open(p).size[0], M.BRIGHT)
+            rgb = over_night(fr, "BLEND")
+        tiles.append(Image.fromarray((np.clip(rgb, 0, 1) * 255).astype(np.uint8)))
+    W_ = sum(t.size[0] for t in tiles) + 10 * (len(tiles) + 1)
+    H_ = max(t.size[1] for t in tiles) + 20
+    img = Image.new("RGB", (W_, H_), tuple(int(c * 255) for c in NIGHT))
+    x = 10
+    for t, n in zip(tiles, names):
+        img.paste(t, (x, 16))
+        ImageDraw.Draw(img).text((x, 2), n, fill=(220, 220, 235))
+        x += t.size[0] + 10
+    path = os.path.join(d, "look_%s.png" % kind)
+    img.save(path)
+    return path
+
+
+# ---------------------------------------------------------------------------
+# The eight items: render (if missing), encode, check
+# ---------------------------------------------------------------------------
+
+# name: (script, args for the final render, frames, a file that proves the render is complete)
+RENDERS = {
+    "summon": ("summon_arcane_blend.py", (40, 368, 512), "f39.npy"),
+    "rift": ("rift_arcane_blend.py", (32, 240, 384), "f31.npy"),
+    "soulshard": ("soulshard_arcane_blend.py", (32, 256, 512), "f31.png"),
+    "tether": ("tether_arcane_blend.py", (8, 4, 256), "e07.npy"),
+    "wisps": ("wisps_arcane_blend.py", (16, 240, 384), "f15.npy"),
+    "hourglass": ("hourglass_arcane_blend.py", (24, 256, 512), "f23.png"),
+    "titles": ("titles_arcane_blend.py", (10, 240, 384), os.path.join("founder", "f09.png")),
+    "constellation": ("constellation_arcane_blend.py", (16, 240, 256), "f15.npy"),
+}
+ITEMS = list(RENDERS)
+TITLE_GLOW = {"learner": (0.2, 0.8, 0.4), "cabbie": (1.0, 0.65, 0.1), "blackcab": (0.7, 0.72, 0.8),
+              "chauffeur": (0.25, 0.45, 1.0), "knowledge": (0.2, 0.88, 0.8), "founder": (0.8, 0.49, 0.96)}
+
+
+def ensure_render(name, rerender=False):
+    script, args, proof = RENDERS[name]
+    d = os.path.join(WORK, name)
+    if rerender or not os.path.exists(os.path.join(d, proof)):
+        t = time.time()
+        code = run_blender.run(script, d, *args)
+        if code != 0:
+            raise SystemExit("%s: Blender failed (exit %s), see %s" % (name, code, os.path.join(d, "blender.log")))
+        print("  %s rendered in %.1f min" % (name, (time.time() - t) / 60), flush=True)
+    return d
+
+
+def npy(d, n):
+    return os.path.join(d, n)
+
+
+def light_frames(d, n, content, gain=1.0, prefix="f"):
+    return [light_frame(load_light(npy(d, "%s%02d.npy" % (prefix, i)), gain), content) for i in range(n)]
+
+
+def encode(name, d):
+    """Returns (sheet RGBA float, mode, layout) for one item."""
+    if name == "summon":
+        fr = light_frames(d, 40, 92)
+        return place(pack_grid(fr, 10, 5, 96), 1024, 512), "ADD", dict(cols=10, cell=96, frames=40)
+    if name == "rift":
+        return pack_grid(light_frames(d, 32, 60, 1.0), 8, 4, 64), "ADD", dict(cols=8, cell=64, frames=32)
+    if name == "wisps":
+        return pack_grid(light_frames(d, 16, 60, 1.0), 8, 2, 64), "ADD", dict(cols=8, cell=64, frames=16)
+    if name == "constellation":
+        return pack_grid(light_frames(d, 16, 60, 1.0), 8, 2, 64), "ADD", dict(cols=8, cell=64, frames=16)
+    if name == "soulshard":
+        fr = [object_frame(os.path.join(d, "f%02d.png" % i), 60, M.BRIGHT, 0.6, 2) for i in range(32)]
+        return pack_grid(fr, 8, 4, 64), "BLEND", dict(cols=8, cell=64, frames=32)
+    if name == "hourglass":
+        fr = [object_frame(os.path.join(d, "f%02d.png" % i), 60, np.array([0.2, 0.88, 0.8]) * 0.6 + M.GOLD * 0.4, 0.45, 2)
+              for i in range(24)]
+        return pack_grid(fr, 8, 4, 64), "BLEND", dict(cols=8, cell=64, frames=24)
+    if name == "titles":
+        fr = []
+        for t in TITLE_ORDER:
+            fr += [object_frame(os.path.join(d, t, "f%02d.png" % i), 60, TITLE_GLOW[t], 0.45, 1) for i in range(10)]
+        return pack_grid(fr, 8, 8, 64), "BLEND", dict(cols=8, cell=64, frames=60)
+    if name == "tether":
+        sheet = np.zeros((256, 512, 4))
+        for f in range(8):
+            parts = [("s", 0, 64, False), ("m", 64, 384, True), ("e", 448, 64, False)]
+            for p, x0, w, wrap in parts:
+                E = load_light(npy(d, "%s%02d.npy" % (p, f)), 1.0)
+                fr = light_frame(E, (28, w - 4), bloom=True, fade=False, wrap_x=wrap)
+                sheet[f * 32:(f + 1) * 32, x0:x0 + w] = pack_grid([fr], 1, 1, w, 32)
+        return sheet, "ADD", dict(rows=8, row=32, parts=(64, 384, 64), frames=8)
+    raise KeyError(name)
+
+
+def frames_of(name, sheet, lay):
+    """The game-ready frames of a sheet, for previews."""
+    out = []
+    if name == "tether":
+        for f in range(8):
+            out.append(sheet[f * 32:(f + 1) * 32])
+        return out
+    c, cols = lay["cell"], lay["cols"]
+    for i in range(lay["frames"]):
+        out.append(sheet[(i // cols) * c:(i // cols + 1) * c, (i % cols) * c:(i % cols + 1) * c])
+    return out
+
+
+def to_rgb(fr, mode, scale):
+    rgb = over_night(fr, mode)
+    im = Image.fromarray((np.clip(rgb, 0, 1) * 255 + 0.5).astype(np.uint8))
+    return im.resize((im.size[0] * scale, im.size[1] * scale), Image.LANCZOS)
+
+
+def tether_strip(fr):
+    """start cap + two middle strips + end cap, joined as the game would draw them (gutters cut off)."""
+    g = GUTTER
+    s, m, e = fr[g:32 - g, g:64 - g], fr[g:32 - g, 64 + g:448 - g], fr[g:32 - g, 448 + g:512 - g]
+    return np.concatenate([s, m, m, e], axis=1)
+
+
+def gif(name, frames, mode, scale, loops=3, hold=0):
+    ims = [to_rgb(f, mode, scale) for f in frames] * loops
+    ims += [ims[-1]] * hold
+    p = os.path.join(HERE, "fx_arcane_%s.gif" % name)
+    ims[0].save(p, save_all=True, append_images=ims[1:], duration=50, loop=0, optimize=True)
+    return p
+
+
+def previews(results):
+    paths = []
+    for name, (sheet, mode, lay) in results.items():
+        fr = frames_of(name, sheet, lay)
+        if name == "tether":
+            paths.append(gif(name, [tether_strip(f) for f in fr], mode, 2, 4))
+        elif name == "summon":
+            paths.append(gif(name, fr[:24] + fr[24:] * 3, mode, 2, 1, 0))
+        elif name == "titles":
+            rows = []
+            for i in range(10):
+                rows.append(np.concatenate([fr[t * 10 + i] for t in range(6)], axis=1))
+            paths.append(gif(name, rows, mode, 2, 3))
+        else:
+            paths.append(gif(name, fr, mode, 3 if lay.get("cell") == 64 else 2, 3 if lay["frames"] < 30 else 2))
+    paths.append(contact(results))
+    return paths
+
+
+def contact(results):
+    """tools/fx_arcane_contact.png: eight frames of each item on the night colour, 2x."""
+    rows = []
+    for name, (sheet, mode, lay) in results.items():
+        fr = frames_of(name, sheet, lay)
+        if name == "tether":
+            ims = [to_rgb(tether_strip(fr[0])[:, :500], mode, 2), to_rgb(tether_strip(fr[4])[:, -500:], mode, 2)]
+        elif name == "titles":
+            ims = [to_rgb(fr[t * 10 + 2], mode, 2) for t in range(6)] + [to_rgb(fr[50 + i], mode, 2) for i in (0, 1)]
+        else:
+            n = lay["frames"]
+            idx = [int(round(k * (n - 1) / 7)) for k in range(8)]
+            ims = [to_rgb(fr[i], mode, 2) for i in idx]
+        rows.append(("%s.tga (%s, %d frames)" % (name, mode, lay["frames"]), ims))
+    W_ = max(sum(i.size[0] + 8 for i in ims) for _, ims in rows) + 20
+    H_ = sum(max(i.size[1] for i in ims) + 26 for _, ims in rows) + 40
+    img = Image.new("RGB", (W_, H_), tuple(int(c * 255) for c in NIGHT))
+    d = ImageDraw.Draw(img)
+    d.text((10, 8), "Wuber arcane fx pack (art only, not wired): Cycles renders, game-ready frames on the night colour, 2x",
+           fill=(240, 236, 255))
+    y = 30
+    for title, ims in rows:
+        d.text((10, y), title, fill=(210, 200, 235))
+        x = 10
+        for im in ims:
+            img.paste(im, (x, y + 14))
+            x += im.size[0] + 8
+        y += max(i.size[1] for i in ims) + 26
+    p = os.path.join(HERE, "fx_arcane_contact.png")
+    img.save(p, optimize=True)
+    return p
+
+
+def main(flag="--arcane", rerender=False):
+    want = ITEMS if "=" not in flag else [x for x in flag.split("=", 1)[1].split(",") if x]
+    for w in want:
+        if w not in RENDERS:
+            raise SystemExit("unknown arcane item %r (have: %s)" % (w, ", ".join(ITEMS)))
+    os.makedirs(OUT, exist_ok=True)
+    results, total = {}, 0
+    for name in want:
+        print(name, flush=True)
+        d = ensure_render(name, rerender)
+        sheet, mode, lay = encode(name, d)
+        path = os.path.join(OUT, name + ".tga")
+        M.write_tga(M.to_image(sheet), path)
+        M.check_tga(path)
+        total += os.path.getsize(path)
+        print("  %-14s %4dx%-4d %7.1f KB %s" % (name, sheet.shape[1], sheet.shape[0], os.path.getsize(path) / 1024, mode), flush=True)
+        results[name] = (M.read_tga_rgba(path), mode, lay)
+    print("arcane media: %.2f MB" % (total / 1024 / 1024))
+    if set(want) == set(ITEMS):
+        for p in previews(results):
+            print("preview:", p, "%.2f MB" % (os.path.getsize(p) / 1024 / 1024))
+    return results
+
+
+if __name__ == "__main__":
+    if len(sys.argv) >= 4 and sys.argv[1] == "--look":
+        print(look(sys.argv[2], sys.argv[3], float(sys.argv[4]) if len(sys.argv) > 4 else 1.0))
+    else:
+        main(next((a for a in sys.argv if a.startswith("--arcane")), "--arcane"), "--rerender" in sys.argv)
