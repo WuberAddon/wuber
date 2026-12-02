@@ -8,11 +8,11 @@ This update adds new addon files (`Wuber/Media/fx/arcane_tether.tga`, `Wuber/Med
 
 ## What changes, and what is on by default
 - **Changes what you see without any setting:** new arcane effects on the rider and driver screens (on when Settings, Sound, "Effects" is Full, the default; Light holds them still, Off hides them).
-- **Changes what drivers can do:** a driver now needs 2 helpers in their group before they can open. Until then "Open" is greyed out and says what is missing.
+- **Changes what drivers can do:** when selling, a driver now needs 2 helpers in their group before they can open. Until then "Open" is greyed out and says what is missing.
 - **Settings:** nothing new. The existing "Effects" row (Full, Light or Off) turns the new effects down or off.
 
 ## For drivers
-- **Drivers can only list when their crew is ready:** a summon needs two more players to click the portal, so a driver now needs 2 helpers in their group before they can open and appear in riders' lists. Until the crew is ready, "Open" is greyed out and tells you what is missing.
+- **Drivers can only list when their crew is ready (selling only; Raid summons is unchanged):** a summon needs two more players to click the portal, and a rider has nobody at your place to help, so you now need 2 helpers in your own group (your crew; riders in the group do not count) before you can open and appear in riders' lists. Until then "Open" is greyed out, and its tip, a click on it, the Drive screen and the Ready checklist say "Open needs 2 others in your group to click the portal: invite them from Crew." If your crew drops below 2 helpers while you are open, the Drive screen says "Paused: crew not complete": no new invites or automatic whispers, and you leave the list, but a ride already going on finishes normally. When the crew is back, you are open again by itself. Saved settings are kept. (#349)
 - **Arcane effects on the driver screens:** the summoning circle turns on the queue row of the rider you are summoning; when that rider takes the summon and lands, a rift opens once over their row and a portal key turns beside it. Wisps drift around the status dot while you are open, and an hourglass of stars sits beside "Riders · N in progress" while riders wait. Your driver title shows as an emblem with a ring of stars on the rank card, on the Earnings page title and, once you have a confirmed summon, on the Trips page and the Azeroth Wrapped card.
 - **Soul-shard crystal beside the shard count:** a small soul-shard crystal now sits right beside "N shards" in the Drive screen's status strip and in the small floating console, inside the count's own space. It follows the number when the strip's words change or the window is resized, and it no longer hangs over the edge of the hero card or the small console. It shows for a Warlock who is open, not paused and not in combat.
 - The row menu on the Drive tab no longer grows over the "Sell summons" / "Raid summons" switch: a long menu scrolls inside its sheet instead. (#343)
@@ -30,5 +30,5 @@ Nothing here is visible in the game.
 
 ## Things to try if you want to double-check
 - Effects on Full, Light and Off: on Full the effects move; on Light they hold still; on Off they are gone.
-- As a driver without a full crew: "Open" is greyed out and says what is missing; with 2 helpers in the group it can be pressed.
+- As a driver without a full crew: "Open" is greyed out and says "Open needs 2 others in your group to click the portal: invite them from Crew." With 2 helpers in the group it can be pressed; if one leaves while you are open, the Drive screen says "Paused: crew not complete".
 - The shard count at both window widths and in the small console: the crystal sits beside the number and inside its strip.
