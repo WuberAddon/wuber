@@ -273,6 +273,13 @@ local function hideOverlays()
 	end
 end
 
+-- (red-team a) an overlay the fight left up (it cannot be hidden then) may be over nothing now: the window shut or
+-- another page opened. Its click acts only while the pill it was laid over is still on the screen.
+local function overPill(b)
+	local pill = b.pill
+	return pill ~= nil and pill:IsVisible() == true
+end
+
 local function forward(b, script, pill)
 	pill = pill or b.pill
 	if not pill then return end
@@ -359,7 +366,8 @@ local function buildSecure()
 		self:SetAttribute("type", "macro")
 		self:SetAttribute("macrotext", macro)
 		self.armed = "whisper"
-	end, function(_, armed)
+	end, function(self, armed)
+		if armed == nil and inCombat() and not overPill(self) then return end
 		doCancel(armed == "whisper")
 	end)
 	-- the Drive tab: GO ONLINE that also posts the advert, and the Advertise pill. The line is
@@ -382,7 +390,8 @@ local function buildSecure()
 			self:SetAttribute("type", "macro")
 			self:SetAttribute("macrotext", macro)
 			self.armed = plan
-		end, function(_, armed)
+		end, function(self, armed)
+			if armed == nil and inCombat() and not overPill(self) then return end
 			local Dr = W.Driver
 			if type(Dr) == "table" and type(Dr.AdvertClicked) == "function" then
 				call(Dr.AdvertClicked, which, type(armed) == "table" and armed or nil)
