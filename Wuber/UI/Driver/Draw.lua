@@ -113,6 +113,10 @@ end
 function D.PaintFuel(g)
 	if type(g) ~= "table" or not g.num then return end
 	local n, colour = D.FuelInfo()
+	-- (arcane fx) the soul-shard crystal beside the count while a Warlock is open and not paused, out of combat
+	if type(g.SetCrystal) == "function" then
+		g:SetCrystal(n ~= nil and IsWarlock() and IsOpen() and not IsPaused() and not inCombat())
+	end
 	-- (design 1 J) the count in words, white; red only when it warns; an unknown count shows nothing
 	g:SetShards(n and plural(n, "shard") or "", colour == "red" and "red" or "white")
 	g.colour = n and colour or "off"
@@ -137,6 +141,30 @@ local function drawStatus(v)
 	s.dot:SetVertexColor(T.RGB(st[2]))
 	s.halo:SetVertexColor(T.RGB(st[2], 0.45))
 	s.halo:SetShown(key ~= "closed" and key ~= "rclosed") -- hidden when closed, never an alpha change
+	-- (arcane fx) the wisp swarm circling the status dot while the service is open: a light accent drawn on Full only
+	-- (W.FX hides it on Light / Off / Reduce motion), a plain click-through frame with no text; made on first use
+	local wantWisps = key == "open" or key == "ropen"
+	if wantWisps and not s.wisps and W.FX and type(W.FX.Flipbook) == "function" then
+		-- inside a box that clips it round the dot (4 either side, the strip's height), so it never hangs past the strip
+		-- or over a Pioneer's badge or the status word; placed below, with the dot
+		local box = type(W.FX.Clip) == "function" and W.FX.Clip(s) or s
+		if box ~= s then
+			box:SetWidth(18)
+			s.wispBox = box
+		end
+		local okW, wisps = pcall(W.FX.Flipbook, box, "wisp_swarm", 28)
+		if okW and wisps then
+			wisps:SetPoint("CENTER", s.dot, "CENTER", 0, 0)
+			wisps:SetAlpha(0.7)
+			s.wisps = wisps
+		end
+	end
+	if s.wispBox then
+		s.wispBox:ClearAllPoints()
+		s.wispBox:SetPoint("TOPLEFT", s, "TOPLEFT", s.pioneerShift or 0, 0)
+		s.wispBox:SetPoint("BOTTOMLEFT", s, "BOTTOMLEFT", s.pioneerShift or 0, 0)
+	end
+	if s.wisps then setShown(s.wisps, wantWisps) end
 	local c = Char()
 	local cap = c and S(c.captain) or nil
 	s.word:SetText(helper and ((cap and cap ~= "" and short(cap) or "Your captain") .. "'s crew") or st[1])
@@ -596,6 +624,24 @@ local function drawQueue(v, y, t)
 		elseif x.state ~= "paid" and x.state ~= "done" then waiting = waiting + 1 end
 	end
 	v.qcount:SetText(#all == 0 and "" or (waiting > 0 and (waiting .. " in progress") or (asking > 0 and plural(asking, "asking", "asking") or "")))
+	-- (arcane fx) the hourglass of stars after the count while a rider waits for their summon (queued, invited, in the
+	-- group): a plain click-through frame, still on Light / Off / Reduce motion; made on first use
+	local queued = false
+	for _, x in ipairs(all) do
+		if x.state == "queued" or x.state == "invited" or x.state == "joined" then queued = true break end
+	end
+	if queued and not v.qglass and W.FX and type(W.FX.Flipbook) == "function" then
+		local okG, glass = pcall(W.FX.Flipbook, c, "hourglass", 22)
+		if okG and glass then v.qglass = glass end
+	end
+	if v.qglass then
+		if queued then
+			local cw = N(T.Try(v.qcount, "GetStringWidth")) or 0
+			v.qglass:ClearAllPoints()
+			v.qglass:SetPoint("LEFT", v.qcount, "LEFT", math.min(190, math.ceil(cw) + 6), 0)
+		end
+		setShown(v.qglass, queued)
+	end
 	y = y + 24
 	local stations = D.Stations()
 	D.multiStation = #stations >= 2
