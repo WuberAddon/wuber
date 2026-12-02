@@ -9,6 +9,10 @@ Languages: German (deDE), Spanish of Spain (esES), Latin American Spanish (esMX,
 line), French (frFR), Korean (koKR), Brazilian Portuguese (ptBR), Russian (ruRU), Simplified Chinese (zhCN),
 Traditional Chinese (zhTW). English clients (enUS, enGB) read the English. Another client (itIT) plays in English.
 
+Every language is **machine translated, corrections welcome**: the translations were written by Claude (an AI)
+from KEYS.md and GLOSSARY.md, not yet read by a native speaker. A native speaker who corrects a file helps every
+player of that language: see "Translations" in CONTRIBUTING.md.
+
 ## The code
 
 - `W.L["Open"]`: a label. The key is the English text, byte for byte. Write the literal where it is shown, never
