@@ -130,8 +130,8 @@ end
 local function Provider()
 	local p = W.provider
 	if p == nil or p == false then return nil end
-	if type(p) == "table" then return S(p.name) or "another addon" end
-	return "another addon"
+	if type(p) == "table" then return S(p.name) or W.L["another addon"] end
+	return W.L["another addon"]
 end
 
 local function Price()
@@ -298,13 +298,13 @@ end
 
 -- why DR.SetOpen said no, in plain words
 D.OPEN_WHY = {
-	summoner = "Choose who summons first: a Warlock has to cast",
-	lead = "You need lead or assist in your raid",
-	class = "Set up driving first",
-	rr = "Your old summoning addon is still on",
-	provider = "Another addon drives for you right now",
-	member = "Your captain starts and stops the raid summons.",
-	crew = "Open needs 2 others in your group to click the portal: invite them from Crew.", -- (2.4.8) DR.CREW_LINE
+	summoner = W.L["Choose who summons first: a Warlock has to cast"],
+	lead = W.L["You need lead or assist in your raid"],
+	class = W.L["Set up driving first"],
+	rr = W.L["Your old summoning addon is still on"],
+	provider = W.L["Another addon drives for you right now"],
+	member = W.L["Your captain starts and stops the raid summons."],
+	crew = W.L["Open needs 2 others in your group to click the portal: invite them from Crew."], -- (2.4.8) DR.CREW_LINE
 }
 
 -- The shift that ends when a seller closes (review #20): DR.ShiftSummary() taken just before
@@ -356,7 +356,7 @@ local function askClose(n)
 	if type(dialogs) ~= "table" or type(show) ~= "function" then return false end
 	dialogs[CLOSE_ASK] = {
 		text = n .. (n == 1 and " rider is" or " riders are") .. " still with you. Close anyway?",
-		button1 = "Yes", button2 = "Cancel",
+		button1 = W.L["Yes"], button2 = W.L["Cancel"],
 		OnAccept = function() W.Safe("close", setOnline, false) end,
 		OnCancel = function() end,
 		timeout = 0, whileDead = 1, hideOnEscape = 1, preferredIndex = 3,
@@ -400,7 +400,7 @@ function setOnline(on)
 	W.Sound(on and "open" or "close")
 	if on and not RaidMode() and D.Role() == "driver" and IsOpen() and not c.advertTipShown then
 		c.advertTipShown = true
-		toast("Tip: put the word Wuber in any advert you type yourself. Wuber players' addons hear it and find you.", "info")
+		toast(W.L["Tip: put the word Wuber in any advert you type yourself. Wuber players' addons hear it and find you."], "info")
 	end
 	D.Refresh()
 	if shiftEnds and not IsOpen() then D.ShiftEnded(dr("ShiftSummary"), cut) end
@@ -414,7 +414,7 @@ function D.CanPause() return D.Role() ~= "helper" end
 function D.SetPaused(on)
 	if type(DR.SetPaused) ~= "function" then return false end
 	if not D.CanPause() then
-		toast("Only your crew's Warlocks can pause", "info")
+		toast(W.L["Only your crew's Warlocks can pause"], "info")
 		return false
 	end
 	call(DR.SetPaused, on and true or false)
@@ -427,7 +427,7 @@ end
 -- macro buttons are UI.lua's WuberGoButton and WuberAdvertButton)
 ---------------------------------------------------------------------------
 
-local WHY_TEXT = { combat = "Not in combat", channel = "Join Trade or General first", text = "Couldn't make the advert" }
+local WHY_TEXT = { combat = W.L["Not in combat"], channel = W.L["Join Trade or General first"], text = W.L["Couldn't make the advert"] }
 
 -- What a click would post now, or nil and why (see W.AdvertPlan).
 function D.AdvertPlan()
@@ -449,9 +449,9 @@ function D.AdvertWhy(why, wait)
 		return "You can advertise again in " .. m .. " min"
 	end
 	if why == "spam" or why == "word" or why == "link" or why == "digits" or why == "letters" then
-		return "Your advert line was refused by the spam check. Change it in Messages."
+		return W.L["Your advert line was refused by the spam check. Change it in Messages."]
 	end
-	return WHY_TEXT[why or ""] or "Couldn't post the advert"
+	return WHY_TEXT[why or ""] or W.L["Couldn't post the advert"]
 end
 
 local function advertOn()
@@ -517,7 +517,7 @@ function D.PaintAdvert(v, online)
 	local b = v and v.advert
 	if not b then return end
 	if not online then
-		b:SetLabel("Advertise")
+		b:SetLabel(W.L["Advertise"])
 		b:SetStyle("dark")
 		b:SetActive(false)
 		return
@@ -526,7 +526,7 @@ function D.PaintAdvert(v, online)
 	if plan then
 		-- quiet like its neighbours (round 7: gold is the big button's); a due reminder glows violet
 		local due = dr("AdvertDue") == true
-		b:SetLabel(due and "Advertise!" or "Advertise")
+		b:SetLabel(due and W.L["Advertise!"] or W.L["Advertise"])
 		b:SetStyle(due and "violet" or "dark")
 		b:SetActive(true)
 	else
@@ -534,11 +534,11 @@ function D.PaintAdvert(v, online)
 			local m = math.max(1, math.ceil((tonumber(wait) or 60) / 60))
 			b:SetLabel("Advert " .. m .. "m")
 		elseif why == "combat" then
-			b:SetLabel("In combat")
+			b:SetLabel(W.L["In combat"])
 		elseif why == "channel" then
-			b:SetLabel("No channel")
+			b:SetLabel(W.L["No channel"])
 		else
-			b:SetLabel("Advertise")
+			b:SetLabel(W.L["Advertise"])
 		end
 		b:SetStyle("dark")
 		b:SetActive(true)

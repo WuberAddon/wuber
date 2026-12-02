@@ -145,7 +145,7 @@ function D.ShowScreen(name, arg)
 	if not scr then
 		local ok, s = pcall(maker, ui.root)
 		if not ok or type(s) ~= "table" or not s.frame then
-			W.Error("drive screen " .. name, ok and "no frame" or s)
+			W.Error("drive screen " .. name, ok and W.L["no frame"] or s)
 			return false
 		end
 		scr = s
@@ -182,7 +182,7 @@ function D.ShowSheet(name, arg)
 	if not sh then
 		local ok, s = pcall(maker, ui.root)
 		if not ok or type(s) ~= "table" or not s.frame then
-			W.Error("drive sheet " .. name, ok and "no frame" or s)
+			W.Error("drive sheet " .. name, ok and W.L["no frame"] or s)
 			return false
 		end
 		sh = s
@@ -334,9 +334,9 @@ function D.SideChip(parent)
 	safeScript(b, "OnLeave", function(self) self.bg:SetColor("card") end)
 	T.Press(b, { fill = b.bg })
 	safeScript(b, "OnClick", function() D.ShowScreen("crew") end)
-	T.Tip(b, function(self) return S(self.m and self.m.name) or "Crew" end, function(self)
+	T.Tip(b, function(self) return S(self.m and self.m.name) or W.L["Crew"] end, function(self)
 		local m = self.m or {}
-		local t = m.role == "lock" and "Summons and clicks." or "Clicks the portal."
+		local t = m.role == "lock" and W.L["Summons and clicks."] or W.L["Clicks the portal."]
 		if m.role == "lock" and m.app == false then t = t .. " No Wuber: nobody sees their Soul Shards." end
 		if self.turn then t = t .. " Casts the next summon." end
 		if m.silent then t = t .. " Not heard from for a while." end
@@ -350,7 +350,7 @@ function D.PaintSideChip(b, m, turn)
 	b.glyph:SetTexture(T.MEDIA .. (m.role == "lock" and "summon" or "ride"))
 	local silent = m.silent == true
 	b.glyph:SetVertexColor(T.RGB(silent and "off" or (m.role == "lock" and "glow" or "white")))
-	b.name:SetText(m.key == W.myKey and "You" or W.Short(S(m.name) or "?"))
+	b.name:SetText(m.key == W.myKey and W.L["You"] or W.Short(S(m.name) or "?"))
 	b.name:SetTextColor(T.RGB(silent and "off" or "white"))
 	local words, colour = D.ChipCount(m) -- (round 9) the folded chips' words
 	b.count:SetText(words)
@@ -403,7 +403,7 @@ local function buildConsoleSide(holder)
 	local p = sidePane(holder)
 	local c = p.content
 	p.crewHead = T.Text(c, "body", "white", "LEFT", "bold")
-	p.crewHead:SetText("Crew")
+	p.crewHead:SetText(W.L["Crew"])
 	p.shards = T.Text(c, "caption", "muted", "LEFT", "medium")
 	p.shards:SetPoint("LEFT", p.crewHead, "RIGHT", 8, 0)
 	p.shards:SetWidth(220)
@@ -412,12 +412,12 @@ local function buildConsoleSide(holder)
 	p.today.head = T.Text(p.today, "sub", "muted", "LEFT", "medium")
 	p.today.head:SetPoint("TOPLEFT", p.today, "TOPLEFT", 14, -12)
 	p.today.head:SetWidth(SIDE_W - 28)
-	p.today.head:SetText("Today's takings")
+	p.today.head:SetText(W.L["Today's takings"])
 	p.today.gold = T.Text(p.today, "title", "gold", "LEFT", "bold")
 	p.today.gold:SetPoint("TOPLEFT", p.today, "TOPLEFT", 14, -30)
 	p.today.gold:SetWidth(SIDE_W - 28)
 	p.today:EnableMouse(true)
-	T.Tip(p.today, "Today's takings", "What this character was paid since midnight. Earnings has the rest.")
+	T.Tip(p.today, W.L["Today's takings"], W.L["What this character was paid since midnight. Earnings has the rest."])
 	-- (r46, FEAT-01) the average summon: one grey line under the gold figure (shown from the third counted ride), its own tip
 	p.today.avgHit = CreateFrame("Frame", nil, p.today)
 	p.today.avgHit:SetSize(SIDE_W - 28, 16)
@@ -432,7 +432,7 @@ local function buildConsoleSide(holder)
 	p.today.recordHit:SetSize(SIDE_W - 28, 16)
 	p.today.recordHit:SetPoint("TOPLEFT", p.today, "TOPLEFT", 14, -56)
 	p.today.recordHit:EnableMouse(true)
-	T.Tip(p.today.recordHit, "Auto-invites", "Invites Wuber sent by itself after a clear request, and how many of them you marked as wrong.")
+	T.Tip(p.today.recordHit, "Auto-invites", W.L["Invites Wuber sent by itself after a clear request, and how many of them you marked as wrong."])
 	p.today.record = T.Text(p.today.recordHit, "caption", "muted", "LEFT", "medium")
 	p.today.record:SetPoint("LEFT", p.today.recordHit, "LEFT", 0, 0)
 	p.today.record:SetWidth(SIDE_W - 28)
@@ -445,8 +445,8 @@ local function buildConsoleSide(holder)
 	p.rank.bar = T.Bar(p.rank, SIDE_W - 28 - RANK_EMBLEM_ROOM, 6, "accent")
 	p.rank.bar:SetPoint("TOPLEFT", p.rank.text, "BOTTOMLEFT", 0, -8)
 	p.rank:EnableMouse(true)
-	T.Tip(p.rank, "Your title", function(self)
-		local body = "Verified summons count once a rider who asked through Wuber arrives by your summon: once per rider a day, never your crew."
+	T.Tip(p.rank, W.L["Your title"], function(self)
+		local body = W.L["Verified summons count once a rider who asked through Wuber arrives by your summon: once per rider a day, never your crew."]
 		if self.nextAt then return body .. " The next title comes at " .. self.nextAt .. "." end
 		return body
 	end)
@@ -527,7 +527,7 @@ function D.DrawConsoleSide(v)
 				return "about " .. (sec < 60 and (math.floor(sec + 0.5) .. " sec") or W.UI.Duration(sec))
 			end
 			p.today.avg:SetText("Your summons: " .. words(total))
-			T.Tip(p.today.avgHit, "Your summons", "Request to arrival, averaged over your last " .. math.floor(n)
+			T.Tip(p.today.avgHit, W.L["Your summons"], "Request to arrival, averaged over your last " .. math.floor(n)
 				.. " counted summons. Counted: no queue, arrived, paid by trade. Cast to arrival: "
 				.. words(cast) .. ".")
 			p.today.avgHit:Show()
@@ -560,7 +560,7 @@ function D.DrawConsoleSide(v)
 		local info = type(DR.RankInfo) == "function" and DR.RankInfo() or nil
 		if p.rank and type(info) == "table" and info.title then
 			local n = math.max(0, math.floor(N(info.n) or 0))
-			local countWords = n == 1 and "1 summon" or (n .. " summons")
+			local countWords = n == 1 and W.L["1 summon"] or (n .. " summons")
 			local nxt = info.rung and type(W.RANKS) == "table" and W.RANKS[info.rung + 1] or nil
 			local line = info.title .. " · " .. countWords
 			if nxt and info.nextAt then
@@ -599,7 +599,7 @@ function D.DrawConsoleSide(v)
 			y = y + (N(p.heat:GetHeight()) or 196) + 8
 			local hours = StateMod.dr("Hours", 7, "me")
 			local th = type(D.TopWindow) == "function" and D.TopWindow(hours) or nil
-			p.top:SetText(th and ("Top window: %02d:00–%02d:00"):format(th, (th + 3) % 24) or "Open a few hours to find your best ones")
+			p.top:SetText(th and W.Lf("Top window: %02d:00–%02d:00", th, (th + 3) % 24) or W.L["Open a few hours to find your best ones"])
 			p.top:ClearAllPoints()
 			p.top:SetPoint("TOPLEFT", c, "TOPLEFT", SIDE_PAD + 4, -y)
 			y = y + 20
@@ -764,10 +764,10 @@ function D.Toggle()
 		local close = T.RoundButton(f, "close", 28, "card")
 		close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -10, -10)
 		close:SetScript("OnClick", function() f:Hide() end)
-		T.Tip(close, "Close", "Hide the driver window.")
+		T.Tip(close, W.L["Close"], W.L["Hide the driver window."])
 		local title = T.Text(f, "heading", "white", "LEFT", "bold")
 		title:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -16)
-		title:SetText("Wuber Drive")
+		title:SetText(W.L["Wuber Drive"])
 		local body = CreateFrame("Frame", nil, f)
 		body:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -56)
 		body:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0)

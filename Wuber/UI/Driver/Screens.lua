@@ -158,7 +158,7 @@ local function Screen(parent, title, bottom, opts)
 		if s.onBack and s.onBack() then return end
 		D.ShowScreen("console")
 	end)
-	T.Tip(s.back, "Back", "Back to your driver console.")
+	T.Tip(s.back, W.L["Back"], W.L["Back to your driver console."])
 	s.title = T.Text(f, big and "display" or "heading", "white", "LEFT", "bold")
 	if big then
 		local th = math.ceil(T.DrawnSize("display")) + 6

@@ -53,7 +53,7 @@ local SIDE_W = 324 -- what fits in it at x PAD (18 px padding, as the rider's pa
 -- Earnings: tiles, the 24-hour chart, best hours, try these
 ---------------------------------------------------------------------------
 
-local WDAY = { [0] = "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat" }
+local WDAY = { [0] = W.L["Sun"], W.L["Mon"], W.L["Tue"], W.L["Wed"], W.L["Thu"], W.L["Fri"], W.L["Sat"] }
 local function dayName(n)
 	n = N(n)
 	if not n then return "?" end
@@ -181,9 +181,9 @@ local function buildChart(s, ch, top)
 			if open >= ENOUGH then
 				parts[1] = gph((N(d.copper) or 0) / (open / 60)) .. " per open hour"
 			elseif open > 0 then
-				parts[1] = "not enough time open yet"
+				parts[1] = W.L["not enough time open yet"]
 			else
-				parts[1] = "never open at this hour"
+				parts[1] = W.L["never open at this hour"]
 			end
 			parts[#parts + 1] = plural(N(d.rides) or 0, "ride")
 			parts[#parts + 1] = hoursText(open) .. " open"
@@ -214,12 +214,12 @@ local function buildChart(s, ch, top)
 	ch.key = D.BuildRampKey(box)
 	ch.key:SetPoint("TOPRIGHT", ch, "TOPRIGHT", -14, -(ch.base + 21))
 	ch.legend:SetWidth(INNER - 28 - ch.key.keyW - 8)
-	ch.legend:SetText("Gold an hour, by time of day")
+	ch.legend:SetText(W.L["Gold an hour, by time of day"])
 	ch.legendHit = CreateFrame("Frame", nil, box)
 	ch.legendHit:SetPoint("TOPLEFT", ch, "TOPLEFT", 14, -(ch.base + 20))
 	ch.legendHit:SetSize(INNER - 28 - ch.key.keyW - 8, 16)
 	ch.legendHit:EnableMouse(true)
-	T.Tip(ch.legendHit, "Gold an hour, by time of day", "Hollow: under 30 min open")
+	T.Tip(ch.legendHit, W.L["Gold an hour, by time of day"], W.L["Hollow: under 30 min open"])
 	return ch.base + 22 + 24
 end
 
@@ -294,7 +294,7 @@ local function paintChart(s)
 	end
 end
 
-local RANGES = { today = { 1, "Today" }, week = { 7, "7 days" }, month = { 30, "30 days" } }
+local RANGES = { today = { 1, W.L["Today"] }, week = { 7, W.L["7 days"] }, month = { 30, W.L["30 days"] } }
 
 local function since(range)
 	if range == "today" then
@@ -348,7 +348,7 @@ function D.CutWords(casts, clicks)
 	local bits = {}
 	if casts > 0 then bits[#bits + 1] = plural(casts, "cast") end
 	if clicks > 0 then bits[#bits + 1] = plural(clicks, "click") end
-	if #bits == 0 then return "no clicks yet" end
+	if #bits == 0 then return W.L["no clicks yet"] end
 	return table.concat(bits, " · ")
 end
 
@@ -376,14 +376,14 @@ function D.CutRuleText(rule, pct, rows, short)
 	for _, r in ipairs(type(rows) == "table" and rows or {}) do
 		if type(r) == "table" then casts, clicks = (casts or 0) + (N(r.casts) or 0), (clicks or 0) + (N(r.clicks) or 0) end
 	end
-	local tail = ", in whole silver; any silver left goes to the runner."
-	if casts and casts + clicks <= 0 then return "Nobody cast or clicked, so it all goes to the runner." end
+	local tail = W.L[", in whole silver; any silver left goes to the runner."]
+	if casts and casts + clicks <= 0 then return W.L["Nobody cast or clicked, so it all goes to the runner."] end
 	if casts and rule ~= "equal" and clicks <= 0 then return "Nobody clicked, so casters share it all by casts" .. tail end
 	if casts and rule ~= "equal" and casts <= 0 then return "Nobody cast, so clickers share it all by clicks" .. tail end
-	if rule == "equal" then return "Everyone who cast or clicked gets the same, in whole silver; any silver left goes to the runner." end
+	if rule == "equal" then return W.L["Everyone who cast or clicked gets the same, in whole silver; any silver left goes to the runner."] end
 	pct = math.max(0, math.min(100, math.floor((N(pct) or 40) + 0.5)))
-	if short then return ("Casters %d%%, clickers %d%%."):format(pct, 100 - pct) end
-	return ("Casters share %d%% by casts, clickers %d%% by clicks, in whole silver; any silver left goes to the runner."):format(pct, 100 - pct)
+	if short then return W.Lf("Casters %d%%, clickers %d%%.", pct, 100 - pct) end
+	return W.Lf("Casters share %d%% by casts, clickers %d%% by clicks, in whole silver; any silver left goes to the runner.", pct, 100 - pct)
 end
 
 -- rainchecks given and used since `from` (time()); given is DR.RaincheckGiven (the rider accepted it:
@@ -456,18 +456,18 @@ function D.PaintCut(s, c, y, crewView, shares)
 		card = T.Card(c, w, 60, { colour = "card", radius = 16, shadow = false })
 		card.title = T.Text(card, "body", "white", "LEFT", "bold")
 		card.title:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -12)
-		card.title:SetText("This shift")
+		card.title:SetText(W.L["This shift"])
 		card.sub = T.Text(card, "caption", "muted", "RIGHT", "regular")
 		card.sub:SetPoint("TOPRIGHT", card, "TOPRIGHT", -14, -14)
 		card.sub:SetWidth(w - 120)
-		card.sub:SetText("casts and clicks")
+		card.sub:SetText(W.L["casts and clicks"])
 		card.lines = {}
 		card:EnableMouse(true)
-		T.Tip(card, "This shift", "Who cast and who clicked the portal since you opened. Every crew window counts the same way, so you all see the same numbers.")
+		T.Tip(card, W.L["This shift"], W.L["Who cast and who clicked the portal since you opened. Every crew window counts the same way, so you all see the same numbers."])
 		s[key] = card
 	end
-	card.title:SetText(shares and "Fair split, this shift" or "This shift")
-	card.sub:SetText(shares and "so far" or "casts and clicks")
+	card.title:SetText(shares and W.L["Fair split, this shift"] or W.L["This shift"])
+	card.sub:SetText(shares and W.L["so far"] or W.L["casts and clicks"])
 	local ly = 36
 	for i, x in ipairs(rows) do
 		if i > 8 then break end
@@ -479,7 +479,7 @@ function D.PaintCut(s, c, y, crewView, shares)
 			l.what.wuberMin = T.SIZE.sub
 			card.lines[i] = l
 		end
-		local nm = x.key == W.myKey and "You" or W.Short(x.name)
+		local nm = x.key == W.myKey and W.L["You"] or W.Short(x.name)
 		-- the name takes what it needs, the words and the money get the rest of the row
 		local nameW = math.min(140, math.ceil(T.MeasureText(nm, "sub", "bold") * 1.08) + 6)
 		l.name:SetWidth(nameW)
@@ -523,7 +523,7 @@ function D.PaintIou(s, c, y, from)
 		s.iou.text:SetPoint("LEFT", s.iou, "LEFT", 4, 0)
 		s.iou.text:SetWidth(INNER - 8)
 		s.iou:EnableMouse(true)
-		T.Tip(s.iou, "Rainchecks", "One summon later at no charge, given instead of a refund when a paid ride failed before the rider arrived. Used: they rode on it.")
+		T.Tip(s.iou, W.L["Rainchecks"], W.L["One summon later at no charge, given instead of a refund when a paid ride failed before the rider arrived. Used: they rode on it."])
 	end
 	local w = (s.side ~= nil and c == s.side.content) and SIDE_W or INNER
 	s.iou:SetWidth(w)
@@ -633,7 +633,7 @@ local function moreCue(s)
 end
 
 D.screens.earnings = function(parent)
-	local s = Screen(parent, "Earnings", nil, { bigTitle = true })
+	local s = Screen(parent, W.L["Earnings"], nil, { bigTitle = true })
 	st.screens.earnings = s
 	s.range, s.scope = "today", "me"
 	local c = s.content
@@ -642,16 +642,16 @@ D.screens.earnings = function(parent)
 	dash:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -2)
 	s.dash = dash
 	s.seg = T.Segmented(dash, {
-		{ value = "today", label = "Today", tip = "Since midnight." },
-		{ value = "week", label = "7 days", tip = "The last seven days." },
-		{ value = "month", label = "30 days", tip = "The last thirty days." },
+		{ value = "today", label = W.L["Today"], tip = W.L["Since midnight."] },
+		{ value = "week", label = W.L["7 days"], tip = W.L["The last seven days."] },
+		{ value = "month", label = W.L["30 days"], tip = W.L["The last thirty days."] },
 	}, "today", function(v) s.range = v s.update() end, 232, 26, { byLabel = true })
 	s.seg:SetPoint("TOPLEFT", dash, "TOPLEFT", 12, -12)
 	if D.CalmSegmented then D.CalmSegmented(s.seg) end
 	steady(s.seg)
 	s.who = T.Segmented(dash, {
-		{ value = "me", label = "Me", tip = "Rides this character's window was paid for." },
-		{ value = "crew", label = "Crew", tip = "Every ride your crew took, whoever was paid." },
+		{ value = "me", label = W.L["Me"], tip = W.L["Rides this character's window was paid for."] },
+		{ value = "crew", label = W.L["Crew"], tip = W.L["Every ride your crew took, whoever was paid."] },
 	}, "me", function(v) s.scope = v s.update() end, 144, 30) -- (2.3.2, S4) 116 clipped "Crew" to "Cre..."
 	s.who:SetPoint("TOPRIGHT", dash, "TOPRIGHT", -14, -54)
 	if D.CalmSegmented then D.CalmSegmented(s.who) end
@@ -678,11 +678,10 @@ D.screens.earnings = function(parent)
 		return table.concat(parts, " · ")
 	end)
 	dash:EnableMouse(true)
-	T.Tip(dash, "Gold per open hour", function()
+	T.Tip(dash, W.L["Gold per open hour"], function()
 		local tot = s.tot or {}
-		return "Gold earned divided by the hours you were open (not paused): the number to beat.\n\n"
-			.. ("Riders seen asking: %d for your place, %d in all. Wuber requests: %d (%d declined). Most rival drivers online: %d.")
-			:format(N(tot.match) or 0, N(tot.asks) or 0, N(tot.wreq) or 0, N(tot.wdec) or 0, N(tot.rivals) or 0)
+		return W.L["Gold earned divided by the hours you were open (not paused): the number to beat.\n\n"]
+			.. W.Lf("Riders seen asking: %d for your place, %d in all. Wuber requests: %d (%d declined). Most rival drivers online: %d.", N(tot.match) or 0, N(tot.asks) or 0, N(tot.wreq) or 0, N(tot.wdec) or 0, N(tot.rivals) or 0)
 	end)
 	local h = buildChart(s, dash, 146)
 	s.dashFullH = h
@@ -699,8 +698,8 @@ D.screens.earnings = function(parent)
 	s.cue.fill = T.PillFill(s.cue, "panel", 22, "BACKGROUND", 0)
 	s.cue.label = T.Text(s.cue, "caption", "muted", "CENTER", "medium")
 	s.cue.label:SetPoint("CENTER", s.cue, "CENTER", 0, 0)
-	s.cue.label:SetText("Scroll for more")
-	s.cue:SetWidth(math.ceil(T.MeasureText("Scroll for more", "caption", "medium") * 1.08) + 26)
+	s.cue.label:SetText(W.L["Scroll for more"])
+	s.cue:SetWidth(math.ceil(T.MeasureText(W.L["Scroll for more"], "caption", "medium") * 1.08) + 26)
 	s.cue:Hide()
 	s.cueTick = CreateFrame("Frame", nil, s.frame)
 	s.cueTick.wait = 0
@@ -711,9 +710,9 @@ D.screens.earnings = function(parent)
 		moreCue(s)
 	end)
 	s.top = chip(c)
-	T.Tip(s.top, "Top window", "Your best three hours in a row, by gold per open hour. Open then.")
+	T.Tip(s.top, W.L["Top window"], W.L["Your best three hours in a row, by gold per open hour. Open then."])
 	s.try = chip(c)
-	T.Tip(s.try, "Try this hour", "Riders asked for summons at this hour while you were closed.")
+	T.Tip(s.try, W.L["Try this hour"], W.L["Riders asked for summons at this hour while you were closed."])
 	s.reset = CreateFrame("Button", nil, c)
 	s.reset:SetSize(84, 30)
 	s.reset:RegisterForClicks("LeftButtonUp")
@@ -731,54 +730,54 @@ D.screens.earnings = function(parent)
 		self.line:SetPoint("TOPRIGHT", self.label, "BOTTOMRIGHT", 0, -1)
 		self.line:SetWidth(wd - 2)
 	end
-	s.reset:SetLabel("Reset stats")
+	s.reset:SetLabel(W.L["Reset stats"])
 	safeScript(s.reset, "OnEnter", function(self) self.label:SetTextColor(T.RGB("white")) end)
 	safeScript(s.reset, "OnLeave", function(self) self.label:SetTextColor(T.RGB(s.sure and "amber" or "muted")) end)
 	T.Press(s.reset)
 	safeScript(s.reset, "OnClick", function()
 		if not s.sure then
 			s.sure = true
-			s.reset:SetLabel("Click again to reset")
+			s.reset:SetLabel(W.L["Click again to reset"])
 			s.reset.label:SetTextColor(T.RGB("amber"))
 			W.After(4, function()
 				s.sure = nil
-				if s.reset.label.wuberText ~= "Reset stats" then
-					s.reset:SetLabel("Reset stats")
+				if s.reset.label.wuberText ~= W.L["Reset stats"] then
+					s.reset:SetLabel(W.L["Reset stats"])
 					s.reset.label:SetTextColor(T.RGB("muted"))
 				end
 			end)
 			return
 		end
 		s.sure = nil
-		s.reset:SetLabel("Reset stats")
+		s.reset:SetLabel(W.L["Reset stats"])
 		s.reset.label:SetTextColor(T.RGB("muted"))
 		-- (decisions N) Undo for 10 s: the counts taken away are kept only in the toast's undo
 		local removed = dr("ResetStats")
 		local UIm = W.UI
 		if type(removed) == "table" and (removed.n or 0) > 0 and type(UIm.UndoToast) == "function" then
-			UIm.UndoToast("Counts reset.", function()
+			UIm.UndoToast(W.L["Counts reset."], function()
 				dr("RestoreStats", removed)
 				s.update()
 			end)
 		elseif not (type(UIm.UndoPending) == "function" and UIm.UndoPending()) then
-			toast("Counts reset", "info")
+			toast(W.L["Counts reset"], "info")
 		end
 		s.update()
 	end)
-	T.Tip(s.reset, "Reset stats", "Sets the counters of /wuber drive stats and of this session back to zero (click twice). The totals here come from the hour-by-hour log, which stays.")
-	local targetTip = "The gold per open hour you aim for: the dotted line on the Earnings chart."
+	T.Tip(s.reset, W.L["Reset stats"], "Sets the counters of /wuber drive stats and of this session back to zero (click twice). The totals here come from the hour-by-hour log, which stays.")
+	local targetTip = W.L["The gold per open hour you aim for: the dotted line on the Earnings chart."]
 	local function getTarget() return N(opts().target) or 100000 end
 	local tr = T.Card(c, INNER, 94, { colour = "card", radius = 14, shadow = false })
 	tr.title = T.Text(tr, "body", "white", "LEFT", "bold")
 	tr.title:SetPoint("TOPLEFT", tr, "TOPLEFT", 14, -10)
 	tr.title:SetWidth(INNER - 28)
-	tr.title:SetText("My target per hour")
+	tr.title:SetText(W.L["My target per hour"])
 	tr.desc = T.Text(tr, "caption", "muted", "LEFT", "regular")
 	tr.desc:SetPoint("TOPLEFT", tr, "TOPLEFT", 14, -27)
 	tr.desc:SetWidth(INNER - 28)
-	tr.desc:SetText("for the Earnings chart")
+	tr.desc:SetText(W.L["for the Earnings chart"])
 	tr:EnableMouse(true)
-	T.Tip(tr, "My target per hour", targetTip)
+	T.Tip(tr, W.L["My target per hour"], targetTip)
 	-- (#264) the value's room is the widest value ("50g / hour") as the game draws it, about 6% over the font table, not a fixed 60
 	local targetLabelW = math.max(60, math.ceil((N(T.MeasureText("50g / hour", "sub", "bold")) or 56) * 1.08) + 4)
 	local sl = T.Slider(tr, INNER - 28, {
@@ -791,7 +790,7 @@ D.screens.earnings = function(parent)
 		end,
 	})
 	sl.holder:SetPoint("TOPLEFT", tr, "TOPLEFT", 14, -44)
-	T.Tip(sl, "My target per hour", targetTip)
+	T.Tip(sl, W.L["My target per hour"], targetTip)
 	sl.get = getTarget
 	tr:SetHeight(44 + (N(sl.holder:GetHeight()) or 40) + 10)
 	s.target = sl
@@ -824,7 +823,7 @@ D.screens.earnings = function(parent)
 		s.per:SetText(figure)
 		s.per:SetTextColor(T.RGB(per and "gold" or "off"))
 		s.perSub:SetText(per and ("an hour · " .. ((per >= target) and ("above your " .. gph(target) .. " target")
-			or ("target " .. gph(target)))) or "an hour · open for a while to see it")
+			or ("target " .. gph(target)))) or W.L["an hour · open for a while to see it"])
 		s.stats:SetText(plural(N(tot.rides) or 0, "ride") .. " · " .. T.Code("gold") .. earned(copper) .. "|r · " .. hoursText(open) .. " open")
 		setShown(dash.chartBox, isAdv)
 		dash:SetHeight(isAdv and s.dashFullH or 144)
@@ -861,11 +860,11 @@ D.screens.earnings = function(parent)
 			local y = (wide and 4 or (2 + (N(dash:GetHeight()) or 300) + 12)) + (N(heat:GetHeight()) or 200) + 12
 			local th, tper = D.TopWindow(s.hours)
 			if th then
-				s.topText = ("Top window: %02d:00–%02d:00"):format(th, (th + 3) % 24)
+				s.topText = W.Lf("Top window: %02d:00–%02d:00", th, (th + 3) % 24)
 				s.top:Set(s.topText, "white")
 				T.RefreshTip(s.top)
 			else
-				s.topText = "Open a few hours to find your best ones"
+				s.topText = W.L["Open a few hours to find your best ones"]
 				s.top:Set(s.topText, "muted")
 			end
 			s.top.per = tper
@@ -984,11 +983,11 @@ end)
 
 local HM_LEFT, HM_CELL, HM_GAP = 36, 15, 1
 -- the heatmap's tip: the original sentence with only the colour words changed (one local so it can be swapped)
-local HEAT_TIP = "Each square is one hour of one weekday: the stronger the violet, the more you earned per hour open. "
+local HEAT_TIP = W.L["Each square is one hour of one weekday: the stronger the violet, the more you earned per hour open. "]
 	.. "Outlined squares: riders asked while you were closed. Tap a square for its numbers."
 local PILL_PAD = 14 -- the tapped hour's words to its pill's ends
 local HM_ORDER = { 1, 2, 3, 4, 5, 6, 0 } -- Mon .. Sun (wday 0 = Sunday, as DR.WDAYS)
-local HM_DAYS = { [0] = "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat" }
+local HM_DAYS = { [0] = W.L["Sun"], W.L["Mon"], W.L["Tue"], W.L["Wed"], W.L["Thu"], W.L["Fri"], W.L["Sat"] }
 
 -- DR.Heatmap's answer as grid[wday][hour] = { copper, rides, open, asks }; also takes a flat
 -- list of slots ({ wday, hour, ... }, as DR.BestHours' slots). nil when there is none.
@@ -1052,7 +1051,7 @@ function D.BuildHeatmap(parent, w)
 	hm.title = T.Text(hm, "body", "white", "LEFT", "bold")
 	hm.title:SetPoint("TOPLEFT", hm, "TOPLEFT", 14, -14)
 	hm.title:SetWidth(w - 118)
-	hm.title:SetText("Best hours, last 7 days")
+	hm.title:SetText(W.L["Best hours, last 7 days"])
 	hm.sub = T.Text(hm, "caption", "muted", "RIGHT", "regular")
 	hm.sub:SetPoint("TOPRIGHT", hm, "TOPRIGHT", -14, -16)
 	hm.sub:SetWidth(84)
@@ -1134,9 +1133,9 @@ function D.BuildHeatmap(parent, w)
 	hm.empty.text:SetPoint("CENTER", hm.empty, "CENTER", 0, 0)
 	hm.empty.text:SetWidth(gridW - 36) -- its own width: it wraps in two even before its card is placed
 	T.Lines(hm.empty.text, 2)
-	hm.empty.text:SetText("Open for a few hours and your best times light up here.")
+	hm.empty.text:SetText(W.L["Open for a few hours and your best times light up here."])
 	hm:EnableMouse(true)
-	T.Tip(hm, "Peak hours", HEAT_TIP)
+	T.Tip(hm, W.L["Peak hours"], HEAT_TIP)
 	hm.key = D.BuildRampKey(hm)
 	hm.key:SetPoint("BOTTOMRIGHT", hm, "BOTTOMRIGHT", -14, 12)
 	hm.baseH = gy + 18 + 28 + 14 + 18
@@ -1154,7 +1153,7 @@ function D.HeatInfo(hm, cell)
 	local e = cell and hm.grid and hm.grid[cell.wday] and hm.grid[cell.wday][cell.hour]
 	local text, bits
 	if not cell then
-		text = hm.grid and "Tap a square for its numbers." or ""
+		text = hm.grid and W.L["Tap a square for its numbers."] or ""
 	else
 		local when = HM_DAYS[cell.wday] .. " " .. ("%02d:00"):format(cell.hour)
 		if not e or (e.open <= 0 and e.rides <= 0 and e.asks <= 0) then
@@ -1225,7 +1224,7 @@ function D.PaintHeatmap(hm, days, scope)
 	local grid = D.HeatGrid(days, scope)
 	hm.grid = grid
 	hm.title:SetText("Best hours, last " .. days .. " days")
-	hm.sub:SetText("tap a square")
+	hm.sub:SetText(W.L["tap a square"])
 	local best, bestCell = 0, nil
 	if grid then
 		for _, row in pairs(grid) do
