@@ -1108,10 +1108,20 @@ def arcane_blend_frame(path, content, glow_col, halo=0.50, glints=2, glint_col=(
 
 
 def arcane_add_frame(path, content, gain=1.45, radial_fade=True, box_fade=False,
-                     bloom_w=((0.014, 0.48), (0.040, 0.32), (0.088, 0.15)), sharp=0.35):
-    """Convert a Blender emission render into a crisp game-ready ADD cell with gentle unsharp."""
+                     bloom_w=((0.014, 0.48), (0.040, 0.32), (0.088, 0.15)), sharp=0.35,
+                     contrast_gamma=1.0, sat_boost=1.0):
+    """Convert a Blender emission render into a crisp game-ready ADD cell with gentle unsharp.
+    contrast_gamma > 1.0 suppresses diffuse veil washout over bright map backgrounds while
+    keeping vivid saturated runes/stars/arcs razor-sharp on dark night UI."""
     P = load_premult(path)
     E = P[..., :3].copy()
+    if contrast_gamma != 1.0:
+        # Preserve hue ratios while suppressing broad mid-low veil haze
+        peak = np.maximum(E.max(axis=2, keepdims=True), 1e-6)
+        E = E * (np.clip(peak, 0.0, 1.0) ** (contrast_gamma - 1.0))
+    if sat_boost != 1.0:
+        lum = (E[..., 0] * 0.2126 + E[..., 1] * 0.7152 + E[..., 2] * 0.0722)[..., None]
+        E = np.clip(lum + (E - lum) * sat_boost, 0.0, None)
     px = E.shape[0]
     out_E = E.copy()
     for s, w in bloom_w:
@@ -1329,7 +1339,7 @@ def arcane_contact_sheet(sheets, total_bytes, r1_dir=None):
         return im
 
     W = 1320
-    H = 2160
+    H = 1975
     img = Image.new("RGB", (W, H), bg)
     d = ImageDraw.Draw(img)
 
@@ -1609,15 +1619,19 @@ def make_arcane(argv):
     print("packing arcane sheets...", flush=True)
 
     # 1a & 1b: Summoning circle (build 24f + loop 16f, ADD, 84px cell -> 80px content)
+    # Tighter bloom + contrast_gamma prevents disc washout over bright map backgrounds
     sc_dir = os.path.join(arcane_dir, "summon_circle")
-    sc_build = [arcane_add_frame(os.path.join(sc_dir, "build", "f%02d.png" % i), 80, gain=1.40) for i in range(24)]
-    sc_loop = [arcane_add_frame(os.path.join(sc_dir, "loop", "f%02d.png" % i), 80, gain=1.40) for i in range(16)]
+    sc_kw = dict(gain=1.22, bloom_w=((0.010, 0.28), (0.026, 0.14)), sharp=0.45, contrast_gamma=1.45, sat_boost=1.18)
+    sc_build = [arcane_add_frame(os.path.join(sc_dir, "build", "f%02d.png" % i), 80, **sc_kw) for i in range(24)]
+    sc_loop = [arcane_add_frame(os.path.join(sc_dir, "loop", "f%02d.png" % i), 80, **sc_kw) for i in range(16)]
     sheets["summon_circle_build"] = (pack_arcane(sc_build, 512, 512, 6, 84), 6, 84)
     sheets["summon_circle_loop"] = (pack_arcane(sc_loop, 512, 256, 6, 84), 6, 84)
 
     # 2: Dimensional rift (32f, ADD, 84px cell -> 80px content)
     dr_dir = os.path.join(arcane_dir, "dimensional_rift")
-    dr_frames = [arcane_add_frame(os.path.join(dr_dir, "f%02d.png" % i), 80, gain=1.45) for i in range(32)]
+    dr_frames = [arcane_add_frame(os.path.join(dr_dir, "f%02d.png" % i), 80, gain=1.35,
+                                  bloom_w=((0.012, 0.36), (0.032, 0.20)), sharp=0.42, contrast_gamma=1.20, sat_boost=1.12)
+                 for i in range(32)]
     sheets["dimensional_rift"] = (pack_arcane(dr_frames, 512, 512, 6, 84), 6, 84)
 
     # 3: Soul-shard crystal (32f, BLEND, 64px cell -> 60px content)
@@ -1631,7 +1645,9 @@ def make_arcane(argv):
 
     # 5: Wisp swarm (16f, ADD, 84px cell -> 80px content)
     ws_dir = os.path.join(arcane_dir, "wisp_swarm")
-    ws_frames = [arcane_add_frame(os.path.join(ws_dir, "f%02d.png" % i), 80, gain=1.50) for i in range(16)]
+    ws_frames = [arcane_add_frame(os.path.join(ws_dir, "f%02d.png" % i), 80, gain=1.38,
+                                  bloom_w=((0.012, 0.36), (0.032, 0.18)), sharp=0.40, contrast_gamma=1.18, sat_boost=1.15)
+                 for i in range(16)]
     sheets["wisp_swarm"] = (pack_arcane(ws_frames, 512, 256, 6, 84), 6, 84)
 
     # 6: Hourglass of stars (24f, BLEND, 64px cell -> 60px content)
@@ -1650,8 +1666,11 @@ def make_arcane(argv):
     sheets["title_emblems"] = (pack_arcane(te_frames, 512, 512, 8, 64), 8, 64)
 
     # 8: Constellation ring (16f, ADD, 84px cell -> 80px content)
+    # Keep nebula veil airy so bright grey/green map backgrounds show cleanly through the center
     cr_dir = os.path.join(arcane_dir, "constellation_ring")
-    cr_frames = [arcane_add_frame(os.path.join(cr_dir, "f%02d.png" % i), 80, gain=1.50) for i in range(16)]
+    cr_frames = [arcane_add_frame(os.path.join(cr_dir, "f%02d.png" % i), 80, gain=1.22,
+                                  bloom_w=((0.010, 0.26), (0.025, 0.12)), sharp=0.45, contrast_gamma=1.55, sat_boost=1.22)
+                 for i in range(16)]
     sheets["constellation_ring"] = (pack_arcane(cr_frames, 512, 256, 6, 84), 6, 84)
 
     # 9: Portal Key (24f, BLEND, 64px cell -> 60px content, 512x256)
