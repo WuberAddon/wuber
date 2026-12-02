@@ -635,6 +635,20 @@ end
 D.screens.earnings = function(parent)
 	local s = Screen(parent, "Earnings", nil, { bigTitle = true })
 	st.screens.earnings = s
+	-- (arcane fx) the emblem of the driver's title at the right end of the page title, the constellation ring turning
+	-- behind it (W.FX.TitleEmblem: plain click-through frames with no text; the emblem turns and the ring shows on
+	-- Full only). It follows the title each time the page shows.
+	if W.FX and type(W.FX.TitleEmblem) == "function" then
+		local emb = W.FX.TitleEmblem(s.frame, 30, 52)
+		if emb then
+			emb:SetPoint("RIGHT", s.title, "RIGHT", 4, 0)
+			emb:Hide()
+			s.emblem = emb
+			local function follow() if s.emblem then s.emblem:SetTitle(W.FX.MyTitle()) end end
+			s.frame:HookScript("OnShow", follow)
+			follow()
+		end
+	end
 	s.range, s.scope = "today", "me"
 	local c = s.content
 	-- the dashboard: gold per open hour, the hours' bars

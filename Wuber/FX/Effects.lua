@@ -2,7 +2,7 @@
 -- Purpose: the effects engine: art tables, the shared driver frame, flipbooks, crowns and badges, layered
 --   screen effects, optional models (FX.Play, FX.Fullscreen, FX.Crown, FX.Badge...).
 -- API: W.FX, FX.BADGE_IDS, FX.BadgeFirst, FX.TITLE_IDS, FX.TitleFirst, FX.TitleForRung, FX.TETHER_MOODS, FX.Tether,
---   FX.SheetInfo, FX.BookInfo, FX.Hash, FX.Mode, FX.FrameCoords, FX.TryNative, FX.Crown, FX.Badge,
+--   FX.TitleEmblem, FX.MyTitle, FX.SheetInfo, FX.BookInfo, FX.Hash, FX.Mode, FX.FrameCoords, FX.TryNative, FX.Crown, FX.Badge,
 --   FX.Flipbook, FX.Has, Handle:Stop, Handle:IsPlaying, FX.Play, FX.Fullscreen, FX.StopAll, FX.Refresh,
 --   FX.Stats, FX.Model, FX.Goldify (the *_gold effects: portal_open_gold, portal_loop_gold, arrival_gold)
 -- Internals: (none)
@@ -746,6 +746,58 @@ function FX.Tether(parent, len, h, mood)
 	if ok then return res end
 	W.Error("fx tether", res)
 	return nil
+end
+
+-- (arcane pack, driver side) A title emblem with the constellation ring turning behind it, on a plain click-through
+-- host with no text: host:SetTitle(id) shows the emblem for an FX.TITLE_IDS id (nil hides the host). The emblem turns
+-- on Full only (the badge rule), the ring is drawn on Full only (an overlay). Nothing loads before it is seen.
+function FX.TitleEmblem(parent, size, ringSize)
+	local ok, res = pcall(function()
+		size = W.Num(size) or 30
+		ringSize = W.Num(ringSize) or floor(size * 1.75)
+		local host = CreateFrame("Frame") host:SetParent(parent or UIParent)
+		host:SetSize(max(size, ringSize), max(size, ringSize))
+		call(host, "EnableMouse", false)
+		host.ring = FX.Flipbook(host, "constellation", ringSize)
+		if host.ring then host.ring:SetPoint("CENTER", host, "CENTER", 0, 0) end
+		host.SetTitle = function(self, id)
+			if not (id and TITLE_FIRST[id]) then
+				self:Hide()
+				return
+			end
+			if not self.emblem then
+				self.emblem = FX.Flipbook(self, "title_" .. id, size)
+				if self.emblem then
+					self.emblem:SetPoint("CENTER", self, "CENTER", 0, 0)
+					if self.ring then self.emblem:SetFrameLevel((W.Num(self.ring:GetFrameLevel()) or 1) + 1) end
+				end
+			elseif self.titleId ~= id then
+				self.emblem:SetBook("title_" .. id)
+			end
+			self.titleId = id
+			self:Show()
+		end
+		return host
+	end)
+	if ok then return res end
+	W.Error("fx title emblem", res)
+	return nil
+end
+
+-- The player's own driver title id (W.Drive.RankInfo's rung; the founder's crest on the founder's character), or nil.
+-- needDriven: nil unless this character has a verified summon (for rider pages: a rider who never drove has no title).
+function FX.MyTitle(needDriven)
+	local DRv = W.Drive
+	if type(DRv) ~= "table" or type(DRv.RankInfo) ~= "function" then return nil end
+	local okI, info = pcall(DRv.RankInfo)
+	if not okI or type(info) ~= "table" then return nil end
+	local founder = false
+	if type(W.IsCreator) == "function" and type(W.Me) == "function" then
+		local okF, yes = pcall(function() return W.IsCreator(W.Me()) end)
+		founder = okF and yes == true
+	end
+	if needDriven and not founder and (W.Num(info.n) or 0) <= 0 then return nil end
+	return FX.TitleForRung(info.rung, founder)
 end
 
 -- Any looping flipbook by name ("crown", "badge_star", "portal_loop", "coin", ...)

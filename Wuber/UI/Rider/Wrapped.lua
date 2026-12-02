@@ -201,9 +201,19 @@ function Mod.Card(parent)
 	T.Press(c, { fill = c.bg })
 	safeScript(c, "OnClick", function(self) if self.year then Mod.Open(self.year, self.month) end end)
 	T.Tip(c, "Azeroth Wrapped", "Your month in summons: places, time saved, your favourite driver. Tap to play it.")
+	-- (arcane fx) a rider who also drives: their driver title's emblem at the card's top right, by the kicker, the
+	-- constellation ring behind it (W.FX.TitleEmblem: click-through, no text; moves on Full only). SetMonth sets it.
+	if W.FX and type(W.FX.TitleEmblem) == "function" then
+		c.emblem = W.FX.TitleEmblem(c, 24, 40)
+		if c.emblem then
+			c.emblem:SetPoint("CENTER", c, "TOPRIGHT", -28, -20)
+			c.emblem:Hide()
+		end
+	end
 	function c.SetMonth(self, y, m)
 		self.year, self.month = y, m
 		self.title:SetText("Your " .. W.Mod("Core.Wrapped").MonthName(m) .. " in Azeroth is ready")
+		if self.emblem and type(W.FX.MyTitle) == "function" then self.emblem:SetTitle(W.FX.MyTitle(true)) end
 	end
 	c:Hide()
 	return c

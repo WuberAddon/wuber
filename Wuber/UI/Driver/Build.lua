@@ -314,6 +314,17 @@ local function buildSlot(v)
 	hero.shine:SetPoint("LEFT", hero, "LEFT", 0, 0)
 	hero.shine:SetAlpha(0)
 	hero.shine:Hide()
+	-- (arcane fx) the soul-shard crystal turning at the left of the card's top band (the slot and the button docked over
+	-- it are below the band): a plain click-through frame with no text, still on Light / Off / Reduce motion. Shown by
+	-- drawSlot while a Warlock is open and ready to summon; no sheet is loaded before it is first seen.
+	if W.FX and type(W.FX.Flipbook) == "function" then
+		local okS, shard = pcall(W.FX.Flipbook, hero, "soulshard", 30)
+		if okS and shard then
+			shard:SetPoint("CENTER", hero, "TOPLEFT", 28, -17)
+			shard:Hide()
+			hero.shard = shard
+		end
+	end
 	hero:EnableMouse(true)
 	T.Tip(hero, "The big button", function()
 		local plan = DR.button and DR.button.plan or dr("Plan")

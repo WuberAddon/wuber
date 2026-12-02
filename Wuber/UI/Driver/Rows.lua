@@ -3,7 +3,7 @@
 --   D.RowClick, D.OpenMenu, raid rows), D.Row / D.PaintRow.
 -- API: D.STATE, D.Describe, D.RowTip, D.RowAction, D.RowClick, D.OpenMenu, D.RaidAction,
 --   D.RaidRowClick, D.DescribeRaid, D.RaidTip, D.Row, D.LayRow, D.RideCount, D.PaintAgain,
---   D.PaintRaidRow, D.PaintRow, D.Passphrase, D.RaincheckRide, D.GiveRaincheck, D.ToggleGetApp
+--   D.PaintRaidRow, D.PaintRow, D.RowArcane, D.Passphrase, D.RaincheckRide, D.GiveRaincheck, D.ToggleGetApp
 -- Internals: layRow (design 3: the chips flow onto more lines and the row grows, r.grown / r.laidH; lists place
 --   the next row by its height), textW, paintGetApp (the "Invite to Wuber" pill on a chat rider's row, made
 --   on first use; a tap only queues or cancels the whisper, the big button's next click sends it),
@@ -11,7 +11,7 @@
 --   window", "summon accepted", "declined: summon again?", or a shorter form where the row is narrow)
 -- Uses: UI.Driver.State
 -- Later: UI.Driver.Mini (UI.ShowDrive, when D.OpenMenu finds the Drive page hidden)
--- Events: listens Listen DRIVE_PAID, Listen DRIVE_LOG; fires -; reads D.ui (UI.Driver.Console's ui)
+-- Events: listens Listen DRIVE_PAID, Listen DRIVE_LOG, Listen DRIVE_STATE; fires -; reads D.ui (UI.Driver.Console's ui)
 -- Standalone: no
 -- Test: tests/ui/driver/rows_test.lua
 -- From: Driver.lua 438-855 (Wuber 2.2.1)
@@ -744,6 +744,7 @@ function D.PaintRaidRow(r, row, t)
 	r.c, r.raidRow = row, true
 	paintAgain(r, nil)
 	paintGetApp(r, nil)
+	if D.RowArcane then D.RowArcane(r, nil) end -- (arcane fx) a raid row has no summoning circle
 	local what, right, rc = D.DescribeRaid(row, t)
 	local name = short(row.name)
 	r.name:SetText(name)
@@ -793,6 +794,77 @@ local function leadForms(c, what, src)
 	return forms
 end
 
+-- (arcane fx) on a rider's row, made the first time it is wanted, each a plain click-through frame with no text over the
+-- ringed initial (W.FX: Light / Off / Reduce motion hold still): the summoning circle while the summon is cast or the
+-- rider has the summon window (it draws itself on Full, then turns); and, once, when the rider takes the summon and
+-- lands, the dimensional rift tearing open over the initial with the portal key turning for a moment (Full only,
+-- never in combat). landedAt: rider key -> when DRIVE_STATE said they landed from a summon.
+local ARC_CIRCLE = { summoning = true, waiting = true }
+local ARC_FROM = { summoning = true, waiting = true, joined = true }
+local landedAt = {}
+W.Listen("DRIVE_STATE", function(c, was)
+	if type(c) == "table" and c.state == "arrived" and ARC_FROM[was] and not c.walked and S(c.key) then
+		landedAt[c.key] = now()
+	end
+end)
+local function rowArcane(r, c)
+	local FXm = W.FX
+	if not (FXm and type(FXm.Flipbook) == "function" and type(FXm.Mode) == "function") then return end
+	local key = type(c) == "table" and S(c.key) or nil
+	local want = key ~= nil and ARC_CIRCLE[c.state] == true
+	if want and not r.arcCircle then
+		local ok, b = pcall(FXm.Flipbook, r, "summon_loop", 46)
+		if ok and b then
+			b:SetPoint("CENTER", r.disc, "CENTER", 0, 0)
+			b:SetAlpha(0.85)
+			b:Hide()
+			b.onDone = function(self) pcall(self.SetBook, self, "summon_loop") end
+			r.arcCircle = b
+		end
+	end
+	if r.arcCircle then
+		if want then
+			if not r.arcCircle:IsShown() or r.arcFor ~= key then
+				r.arcCircle.done = false
+				r.arcCircle:SetBook(FXm.Mode() == "full" and "summon_build" or "summon_loop")
+				r.arcCircle:Show()
+			end
+		else
+			r.arcCircle:Hide()
+		end
+	end
+	r.arcFor = key
+	if r.arcKey and (r.arcKeyFor ~= key or now() > (r.arcKeyUntil or 0)) then r.arcKey:Hide() end
+	local at = key and landedAt[key]
+	if not at then return end
+	landedAt[key] = nil
+	if now() - at > 4 or FXm.Mode() ~= "full" or StateMod.inCombat() then return end
+	if not r.arcHost then
+		r.arcHost = CreateFrame("Frame", nil, r)
+		r.arcHost:SetSize(1, 1)
+		r.arcHost:SetPoint("CENTER", r.disc, "CENTER", 0, 0)
+		T.Try(r.arcHost, "EnableMouse", false)
+	end
+	if type(FXm.Play) == "function" then pcall(FXm.Play, "dimensional_rift", r.arcHost, { size = 64, level = 4 }) end
+	if not r.arcKey then
+		local ok, k = pcall(FXm.Flipbook, r, "portal_key", 26)
+		if ok and k then
+			k:SetPoint("CENTER", r.disc, "TOPRIGHT", 2, -2)
+			r.arcKey = k
+		end
+	end
+	if r.arcKey then
+		r.arcKeyFor, r.arcKeyUntil = key, now() + 2.5
+		r.arcKey:Show()
+		if type(C_Timer) == "table" and type(C_Timer.After) == "function" then
+			pcall(C_Timer.After, 2.6, function()
+				if r.arcKey and now() >= (r.arcKeyUntil or 0) then r.arcKey:Hide() end
+			end)
+		end
+	end
+end
+D.RowArcane = rowArcane
+
 function D.PaintRow(r, c, t)
 	r.c, r.raidRow = c, nil
 	local what, right, rc = D.Describe(c, t)
@@ -820,6 +892,7 @@ function D.PaintRow(r, c, t)
 		if fits(r.what) then break end
 		r.what:SetText(" · " .. forms[i])
 	end
+	rowArcane(r, c)
 	r:Show()
 end
 

@@ -137,6 +137,18 @@ local function drawStatus(v)
 	s.dot:SetVertexColor(T.RGB(st[2]))
 	s.halo:SetVertexColor(T.RGB(st[2], 0.45))
 	s.halo:SetShown(key ~= "closed" and key ~= "rclosed") -- hidden when closed, never an alpha change
+	-- (arcane fx) the wisp swarm circling the status dot while the service is open: a light accent drawn on Full only
+	-- (W.FX hides it on Light / Off / Reduce motion), a plain click-through frame with no text; made on first use
+	local wantWisps = key == "open" or key == "ropen"
+	if wantWisps and not s.wisps and W.FX and type(W.FX.Flipbook) == "function" then
+		local okW, wisps = pcall(W.FX.Flipbook, s, "wisp_swarm", 40)
+		if okW and wisps then
+			wisps:SetPoint("CENTER", s.dot, "CENTER", 0, 0)
+			wisps:SetAlpha(0.7)
+			s.wisps = wisps
+		end
+	end
+	if s.wisps then setShown(s.wisps, wantWisps) end
 	local c = Char()
 	local cap = c and S(c.captain) or nil
 	s.word:SetText(helper and ((cap and cap ~= "" and short(cap) or "Your captain") .. "'s crew") or st[1])
@@ -217,6 +229,8 @@ local function drawSlot(v)
 	local B = DR.Button
 	slotWords(v, type(B) == "table" and call(B.Docked) == true and DR.button ~= nil and DR.button:IsShown())
 	if colour == "off" then setShown(slot.bar, false) end -- S3: no line while idle or closed
+	-- (arcane fx) the soul-shard crystal in the card's top band while a Warlock is open and ready to summon (UI.Driver.Build)
+	if hero.shard then setShown(hero.shard, IsOpen() and not IsPaused() and IsWarlock() and not inCombat()) end
 	-- Skip in the card's top band (not secure: it may come and go in a fight)
 	setShown(v.skip, adv() and type(dr("SkipTarget")) == "table")
 	-- a new click is due: one sweep of light
@@ -593,6 +607,24 @@ local function drawQueue(v, y, t)
 		elseif x.state ~= "paid" and x.state ~= "done" then waiting = waiting + 1 end
 	end
 	v.qcount:SetText(#all == 0 and "" or (waiting > 0 and (waiting .. " in progress") or (asking > 0 and plural(asking, "asking", "asking") or "")))
+	-- (arcane fx) the hourglass of stars after the count while a rider waits for their summon (queued, invited, in the
+	-- group): a plain click-through frame, still on Light / Off / Reduce motion; made on first use
+	local queued = false
+	for _, x in ipairs(all) do
+		if x.state == "queued" or x.state == "invited" or x.state == "joined" then queued = true break end
+	end
+	if queued and not v.qglass and W.FX and type(W.FX.Flipbook) == "function" then
+		local okG, glass = pcall(W.FX.Flipbook, c, "hourglass", 22)
+		if okG and glass then v.qglass = glass end
+	end
+	if v.qglass then
+		if queued then
+			local cw = N(T.Try(v.qcount, "GetStringWidth")) or 0
+			v.qglass:ClearAllPoints()
+			v.qglass:SetPoint("LEFT", v.qcount, "LEFT", math.min(190, math.ceil(cw) + 6), 0)
+		end
+		setShown(v.qglass, queued)
+	end
 	y = y + 24
 	local stations = D.Stations()
 	D.multiStation = #stations >= 2
