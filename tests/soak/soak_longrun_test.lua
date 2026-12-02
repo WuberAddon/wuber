@@ -365,6 +365,7 @@ local function noErrors(w, where)
 end
 
 -- hour 1 against the last hour: a count that grew by more than the slack (absolute and fraction) is a leak
+local PLAY_CAP = 10
 local function flat(first, last, field, slackAbs, slackFrac, label, second)
 	local a, b = first[field], last[field]
 	if second and second[field] and second[field] > a then a = second[field] end
@@ -700,7 +701,8 @@ test("soak: driver day (" .. HOURS .. " h, seed " .. SEED .. ")", function()
 			flat(f[who], l[who], "frames", 8, 0, who, f2[who])
 			flat(f[who], l[who], "widgets", 40, 0, who, f2[who])
 			flat(f[who], l[who], "groups", 4, 0, who, f2[who])
-			flat(f[who], l[who], "playing", 2, 0, who, f2[who])
+			-- (playing depends on the ride state at that minute, 0 to 7 seen: A.Pulse rings; held under a cap, the groups count holds the leak)
+			for h = 1, last do ok(hourly[h][who].playing <= PLAY_CAP, ("%s: %d animation groups playing in a shut window at hour %d (cap %d)"):format(who, hourly[h][who].playing, h, PLAY_CAP)) end
 			flat(f[who], l[who], "upd", 0, 0, who)
 			flat(f[who], l[who], "timers", 3, 0, who)
 			flat(f[who], l[who], "tables", 50, 0.05, who, f2[who])
@@ -812,7 +814,7 @@ for _, fx in ipairs({ "full", "light", "off" }) do
 			flat(f, l, "frames", 8, 0, "rider " .. fx, f2)
 			flat(f, l, "widgets", 40, 0, "rider " .. fx, f2)
 			flat(f, l, "groups", 4, 0, "rider " .. fx, f2)
-			flat(f, l, "playing", 2, 0, "rider " .. fx, f2)
+			for h = 1, last do ok(hourly[h].playing <= PLAY_CAP, ("rider %s: %d animation groups playing in a shut window at hour %d (cap %d)"):format(fx, hourly[h].playing, h, PLAY_CAP)) end
 			flat(f, l, "upd", 0, 0, "rider " .. fx)
 			flat(f, l, "timers", 3, 0, "rider " .. fx)
 			flat(f, l, "tables", 50, 0.05, "rider " .. fx)
