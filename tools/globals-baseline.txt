@@ -49,6 +49,7 @@ read GetGameTime
 read GetGuildInfo
 read GetInboxHeaderInfo
 read GetInboxNumItems
+read GetLocale
 read GetMoney
 read GetMouseFoci
 read GetMouseFocus
@@ -93,6 +94,7 @@ read OpenMapAPI
 read PlaySound
 read RAID_CLASS_COLORS
 read ReloadUI
+read STANDARD_TEXT_FONT
 read SetCVar
 read SetChannelPassword
 read SetOverrideBindingClick
