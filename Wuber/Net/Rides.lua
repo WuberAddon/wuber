@@ -70,7 +70,7 @@ local function persist(r)
 		W.db.ride = nil
 		return
 	end
-	local saved = { savedAt = clock() }
+	local saved = { savedAt = clock(), owner = myKey() } -- (the saved table is the account's: another character must not take the ride over)
 	for _, k in ipairs(SAVED) do saved[k] = r[k] end
 	W.db.ride = saved
 end
@@ -984,6 +984,7 @@ end
 local function restoreRide()
 	local s = W.db and W.db.ride
 	if type(s) ~= "table" then return end
+	if s.owner ~= nil and s.owner ~= myKey() then return end -- another character of this account booked it: it stays theirs
 	local age = clock() - (num(s.savedAt) or 0)
 	local state = str(s.state)
 	local started = num(s.startedAt)
