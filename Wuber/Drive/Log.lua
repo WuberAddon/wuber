@@ -935,9 +935,9 @@ function DR.LogReport()
 		local function pay(c) return math.floor((tonumber(c) or 0) + 0.5) > 0 and W.Money(c) or "0c" end
 		local rate = hours >= 0.1 and (" = " .. pay(s.copper / hours) .. " per open hour") or ""
 		W.Print(("%s, this window: %d rides, %s in %.1f open hours%s; %d riders seen (%d for %s)."):format(row[1], s.rides,
-			pay(s.copper), hours, rate, s.asks, s.match, destNow() ~= "" and destNow() or "your place"))
+			pay(s.copper), hours, rate, s.asks, s.match, destNow() ~= "" and destNow() or W.L["your place"]))
 	end
-	W.Print("The heatmap (gold per open hour, by weekday and hour) is in the Drive tab: Earnings.")
+	W.Print(W.L["The heatmap (gold per open hour, by weekday and hour) is in the Drive tab: Earnings."])
 end
 
 ---------------------------------------------------------------------------
