@@ -188,14 +188,17 @@ end)
 test("d3 a: every character that isn't plain ASCII in Wuber's code is in all three files", function()
 	local toc = slurp(ROOT .. "Wuber/Wuber.toc")
 	ok(toc, "the TOC")
-	local files, found = 0, {}
+	local files, found, marked = 0, {}, {}
 	for line in (toc or ""):gmatch("[^\r\n]+") do
 		local rel = line:match("^%s*([%w_\\/%.%-]+%.lua)%s*$")
 		local src = rel and slurp(ROOT .. "Wuber/" .. rel:gsub("\\", "/"))
 		if src then
 			files = files + 1
 			for code in src:gmatch("[^\r\n]+") do
-				if not code:match("^%s*%-%-") then -- a comment line is never drawn
+				-- a comment line is never drawn, nor a line of names Wuber only matches against the game's own (it ends
+				-- with the comment "(matched, never drawn)": the client's channel names in Net/Outreach.lua)
+				if code:find("%-%- %(matched, never drawn%)%s*$") then marked[#marked + 1] = rel end
+				if not code:match("^%s*%-%-") and not code:find("%-%- %(matched, never drawn%)%s*$") then
 					utf8codes(code, function(cp) found[cp] = rel end)
 					-- and the same characters written as decimal bytes ("\226\128\166")
 					for run in code:gmatch("\\%d%d%d[\\%d]*") do
@@ -211,6 +214,9 @@ test("d3 a: every character that isn't plain ASCII in Wuber's code is in all thr
 	end
 	ok(files > 80, "read the addon's files, got " .. files)
 	ok(found[0xB7], "control: the middle dot is found")
+	for _, rel in ipairs(marked) do
+		ok(rel:gsub("\\", "/") == "Net/Outreach.lua", "the mark (matched, never drawn) is only for the channel names of Net/Outreach.lua, found in " .. rel)
+	end
 	for cp, rel in pairs(found) do
 		for weight, name in pairs(WEIGHTS) do
 			local f = shipped()[weight]
