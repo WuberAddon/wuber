@@ -19,5 +19,5 @@ end)
 
 -- guard: the label was kept on purpose (card 2: change only the tooltip)
 test("retire pill label is unchanged: Switch it off and reload", function()
-	ok(sheets():find('T.Pill(card, "Switch it off and reload"', 1, true), "the pill label is kept")
+	ok(sheets():find('T.Pill(card, W.L["Switch it off and reload"]', 1, true), "the pill label is kept")
 end)
