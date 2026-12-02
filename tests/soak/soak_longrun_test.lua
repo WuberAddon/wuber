@@ -1,6 +1,6 @@
 -- tests/soak/soak_longrun_test.lua: a long seeded soak of a driver's day and a rider's long wait in the fake game.
 --
--- OPT-IN, not part of the normal suite (the suite loads this folder, finds no WUBER_SOAK and registers nothing):
+-- OPT-IN, not part of the normal suite (without WUBER_SOAK only the soak's own quick check of its budget model runs):
 --   WUBER_SOAK=1 lua5.1 tests/run.lua "soak:"                    8 game hours, seed 2481
 --   WUBER_SOAK=1 WUBER_SOAK_HOURS=12 WUBER_SOAK_SEED=7 lua5.1 tests/run.lua "soak:"
 --   WUBER_SOAK=1 WUBER_SOAK_HOURS=0.5 ...                         a short smoke of the same script
@@ -23,7 +23,7 @@
 -- (Theme/Anim.lua) keep "playing" inside the shut window; that is old (pre-2.4.8) and flat, so the count is held,
 -- not zeroed.
 local T = ...
-if not os.getenv("WUBER_SOAK") then return end
+local LONG = os.getenv("WUBER_SOAK") ~= nil
 local H, test, eq, ok = T.H, T.test, T.eq, T.ok
 local S = H.state
 
@@ -140,7 +140,8 @@ local function label(obj)
 end
 
 -- where each animation group was made (the first addon line on the stack), to name the ones that keep playing
-do
+-- (only in a soak run: the normal suite's fake game stays as it is)
+if LONG then
 	local made = H.newAnimGroup
 	H.newAnimGroup = function(client, owner, name)
 		local g = made(client, owner, name)
@@ -372,6 +373,48 @@ local function flat(first, last, field, slackAbs, slackFrac, label, second)
 	local limit = a + math.max(slackAbs, math.floor(a * slackFrac))
 	ok(b <= limit, ("%s: %s grew from %d to %d (limit %d)"):format(label, field, a, b, limit))
 end
+
+---------------------------------------------------------------------------
+-- The soak's own checks, in the normal suite (milliseconds, no game world): the seeded numbers repeat, and the
+-- send-budget model counts a burst over the budget, the crew prefix's own budget and a fresh window after a reload.
+---------------------------------------------------------------------------
+
+test("soak: the seeded numbers repeat and the send-budget model counts what it should", function()
+	local a, b = rng(2481), rng(2481)
+	for _ = 1, 20 do eq(a.next(), b.next(), "same seed, same numbers") end
+	local function log(list)
+		local w = { addonLog = {}, chatPosts = {}, whispers = {}, invites = {} }
+		for _, e in ipairs(list) do
+			w.addonLog[#w.addonLog + 1] = { from = e[1], prefix = e[2], at = e[3], text = "X~1", chatType = "PARTY", result = 0 }
+		end
+		return w
+	end
+	-- WUBER: 4 at once, then 1 a second
+	local A = newAudit(nil, { "Ana Smith" })
+	audit(A, log({ { "Ana Smith", "WUBER", 0 }, { "Ana Smith", "WUBER", 0 }, { "Ana Smith", "WUBER", 0 }, { "Ana Smith", "WUBER", 0 },
+		{ "Ana Smith", "WUBER", 1 }, { "Ana Smith", "WUBER", 1.5 } }), 4, 1)
+	eq(#A.over, 1, "the 6th message, half a second after the 5th, is over the budget")
+	-- WUBERT: its own outbox, 9 within the second
+	A = newAudit(nil, { "Ana Smith" })
+	local nine = {}
+	for i = 1, 10 do nine[i] = { "Ana Smith", "WUBERT", 0 } end
+	audit(A, log(nine), 4, 1)
+	eq(#A.over, 1, "9 crew messages at once are within the crew outbox, the 10th is not")
+	-- a reload starts a fresh outbox
+	A = newAudit(nil, { "Ana Smith" })
+	audit(A, log({ { "Ana Smith", "WUBER", 0 }, { "Ana Smith", "WUBER", 0 }, { "Ana Smith", "WUBER", 0 }, { "Ana Smith", "WUBER", 0 } }), 4, 1)
+	A.fresh["Ana Smith"] = 0.5
+	audit(A, log({ { "Ana Smith", "WUBER", 0.6 }, { "Ana Smith", "WUBER", 0.6 }, { "Ana Smith", "WUBER", 0.6 }, { "Ana Smith", "WUBER", 0.6 } }), 4, 1)
+	eq(#A.over, 0, "after a reload the new window's 4 are within its own budget")
+	eq(A.restarts, 1, "and the restart is counted")
+	-- other players' sends are not ours
+	A = newAudit(nil, { "Ana Smith" })
+	audit(A, log({ { "Bob Stone", "WUBER", 0 }, { "Bob Stone", "WUBER", 0 }, { "Bob Stone", "WUBER", 0 }, { "Bob Stone", "WUBER", 0 }, { "Bob Stone", "WUBER", 0 } }), 4, 1)
+	eq(#A.over, 0, "only the soak's own windows are counted")
+end)
+
+-- the long runs: only with WUBER_SOAK
+if not LONG then return end
 
 ---------------------------------------------------------------------------
 -- (a) the driver's day
