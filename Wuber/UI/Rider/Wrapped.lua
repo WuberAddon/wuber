@@ -206,7 +206,7 @@ function Mod.Card(parent)
 	if W.FX and type(W.FX.TitleEmblem) == "function" then
 		c.emblem = W.FX.TitleEmblem(c, 24, 40)
 		if c.emblem then
-			c.emblem:SetPoint("CENTER", c, "TOPRIGHT", -28, -20)
+			c.emblem:SetPoint("CENTER", c, "TOPRIGHT", -30, -24) -- the ring 4 inside the card's top, 10 inside its right
 			c.emblem:Hide()
 		end
 	end

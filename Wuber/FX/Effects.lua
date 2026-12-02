@@ -2,7 +2,7 @@
 -- Purpose: the effects engine: art tables, the shared driver frame, flipbooks, crowns and badges, layered
 --   screen effects, optional models (FX.Play, FX.Fullscreen, FX.Crown, FX.Badge...).
 -- API: W.FX, FX.BADGE_IDS, FX.BadgeFirst, FX.TITLE_IDS, FX.TitleFirst, FX.TitleForRung, FX.TETHER_MOODS, FX.Tether,
---   FX.TitleEmblem, FX.MyTitle, FX.SheetInfo, FX.BookInfo, FX.Hash, FX.Mode, FX.FrameCoords, FX.TryNative, FX.Crown, FX.Badge,
+--   FX.TitleEmblem, FX.MyTitle, FX.Clip, FX.SheetInfo, FX.BookInfo, FX.Hash, FX.Mode, FX.FrameCoords, FX.TryNative, FX.Crown, FX.Badge,
 --   FX.Flipbook, FX.Has, Handle:Stop, Handle:IsPlaying, FX.Play, FX.Fullscreen, FX.StopAll, FX.Refresh,
 --   FX.Stats, FX.Model, FX.Goldify (the *_gold effects: portal_open_gold, portal_loop_gold, arrival_gold)
 -- Internals: (none)
@@ -746,6 +746,15 @@ function FX.Tether(parent, len, h, mood)
 	if ok then return res end
 	W.Error("fx tether", res)
 	return nil
+end
+
+-- (arcane pack, driver side) A plain click-through host that cuts its children off at its edges (SetClipsChildren):
+-- an accent laid on a card goes inside it, so a sprite can never hang over the card's edge. No text, no mouse.
+function FX.Clip(parent)
+	local f = CreateFrame("Frame") f:SetParent(parent or UIParent) -- no parent first, then parented (PST-01: one line, alpha-known.txt)
+	call(f, "EnableMouse", false)
+	call(f, "SetClipsChildren", true)
+	return f
 end
 
 -- (arcane pack, driver side) A title emblem with the constellation ring turning behind it, on a plain click-through

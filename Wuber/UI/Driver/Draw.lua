@@ -113,6 +113,10 @@ end
 function D.PaintFuel(g)
 	if type(g) ~= "table" or not g.num then return end
 	local n, colour = D.FuelInfo()
+	-- (arcane fx) the soul-shard crystal beside the count while a Warlock is open and not paused, out of combat
+	if type(g.SetCrystal) == "function" then
+		g:SetCrystal(n ~= nil and IsWarlock() and IsOpen() and not IsPaused() and not inCombat())
+	end
 	-- (design 1 J) the count in words, white; red only when it warns; an unknown count shows nothing
 	g:SetShards(n and plural(n, "shard") or "", colour == "red" and "red" or "white")
 	g.colour = n and colour or "off"
@@ -141,12 +145,24 @@ local function drawStatus(v)
 	-- (W.FX hides it on Light / Off / Reduce motion), a plain click-through frame with no text; made on first use
 	local wantWisps = key == "open" or key == "ropen"
 	if wantWisps and not s.wisps and W.FX and type(W.FX.Flipbook) == "function" then
-		local okW, wisps = pcall(W.FX.Flipbook, s, "wisp_swarm", 40)
+		-- inside a box that clips it round the dot (4 either side, the strip's height), so it never hangs past the strip
+		-- or over a Pioneer's badge or the status word; placed below, with the dot
+		local box = type(W.FX.Clip) == "function" and W.FX.Clip(s) or s
+		if box ~= s then
+			box:SetWidth(18)
+			s.wispBox = box
+		end
+		local okW, wisps = pcall(W.FX.Flipbook, box, "wisp_swarm", 28)
 		if okW and wisps then
 			wisps:SetPoint("CENTER", s.dot, "CENTER", 0, 0)
 			wisps:SetAlpha(0.7)
 			s.wisps = wisps
 		end
+	end
+	if s.wispBox then
+		s.wispBox:ClearAllPoints()
+		s.wispBox:SetPoint("TOPLEFT", s, "TOPLEFT", s.pioneerShift or 0, 0)
+		s.wispBox:SetPoint("BOTTOMLEFT", s, "BOTTOMLEFT", s.pioneerShift or 0, 0)
 	end
 	if s.wisps then setShown(s.wisps, wantWisps) end
 	local c = Char()
@@ -229,8 +245,6 @@ local function drawSlot(v)
 	local B = DR.Button
 	slotWords(v, type(B) == "table" and call(B.Docked) == true and DR.button ~= nil and DR.button:IsShown())
 	if colour == "off" then setShown(slot.bar, false) end -- S3: no line while idle or closed
-	-- (arcane fx) the soul-shard crystal in the card's top band while a Warlock is open and ready to summon (UI.Driver.Build)
-	if hero.shard then setShown(hero.shard, IsOpen() and not IsPaused() and IsWarlock() and not inCombat()) end
 	-- Skip in the card's top band (not secure: it may come and go in a fight)
 	setShown(v.skip, adv() and type(dr("SkipTarget")) == "table")
 	-- a new click is due: one sweep of light

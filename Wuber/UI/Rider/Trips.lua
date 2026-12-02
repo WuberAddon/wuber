@@ -239,9 +239,9 @@ function UI.BuildTrips(body)
 	-- (arcane fx) a rider who also drives: their driver title's emblem at the right end of the page title, the
 	-- constellation ring behind it (W.FX.TitleEmblem: click-through, no text; moves on Full only). fillLevel sets it.
 	if W.FX and type(W.FX.TitleEmblem) == "function" then
-		tr.emblem = W.FX.TitleEmblem(c, 28, 48)
+		tr.emblem = W.FX.TitleEmblem(c, 28, 44)
 		if tr.emblem then
-			tr.emblem:SetPoint("CENTER", c, "TOPRIGHT", -(PAD + 26), -21)
+			tr.emblem:SetPoint("CENTER", c, "TOPRIGHT", -(PAD + 26), -24) -- the ring 2 under the page's top, clear of the hero card
 			tr.emblem:Hide()
 		end
 	end

@@ -43,16 +43,16 @@ local function rankEmblem(card, rung)
 		return
 	end
 	if not card.ring then
-		local okR, ring = pcall(FXm.Flipbook, card, "constellation", 52)
+		local okR, ring = pcall(FXm.Flipbook, card, "constellation", 48)
 		if okR and ring then
-			ring:SetPoint("CENTER", card, "RIGHT", -26, 0)
+			ring:SetPoint("CENTER", card, "RIGHT", -30, 0) -- 6 inside the card's right and 3 inside its top and bottom
 			card.ring = ring
 		end
 	end
 	if not card.emblem then
 		local okE, emb = pcall(FXm.Flipbook, card, "title_" .. id, 30)
 		if okE and emb then
-			emb:SetPoint("CENTER", card, "RIGHT", -26, 0)
+			emb:SetPoint("CENTER", card, "RIGHT", -30, 0)
 			if card.ring then emb:SetFrameLevel((N(card.ring:GetFrameLevel()) or 1) + 1) end
 			card.emblem, card.emblemId = emb, id
 		end

@@ -108,3 +108,102 @@ test("fx.arcane driver: the row circle, the landing flourish and the title emble
 	ok(not host:IsShown(), "no title: the emblem is hidden")
 	T.clean(w)
 end)
+
+-- (placement) every driver-side accent lies inside the card or row it decorates, folded and unfolded: the soul shard in
+-- the hero card's top band (clear of the rounded corner and Skip), the wisps in a box that clips them to the status
+-- strip, the row's circle and portal key in a box that clips them to the row, the emblems inside their pages and cards.
+local function inside(child, parent, what, slack)
+	slack = slack or 0.01
+	local l, r, t, b = child:GetLeft(), child:GetRight(), child:GetTop(), child:GetBottom()
+	local pl, pr, pt, pb = parent:GetLeft(), parent:GetRight(), parent:GetTop(), parent:GetBottom()
+	ok(l and pl and l >= pl - slack and r <= pr + slack and t <= pt + slack and b >= pb - slack,
+		what .. (" inside (%s,%s,%s,%s) of (%s,%s,%s,%s)"):format(tostring(l), tostring(r), tostring(t), tostring(b),
+			tostring(pl), tostring(pr), tostring(pt), tostring(pb)))
+end
+
+test("fx.arcane driver: placement - the shard, the wisps, the row accents and the emblems lie inside their cards, folded and unfolded", function()
+	local w = T.newWorld()
+	local a = T.driver(w, T.ANITA, { spot = "Undercity" })
+	w:advance(15)
+	local W = a.W
+	local D = W.Driver
+	W.db.fx, W.db.reduceMotion = nil, false
+	W.Drive.SetOpen(true)
+	w:advance(2)
+	for _, wide in ipairs({ false, true }) do
+		local how = wide and "unfolded" or "folded"
+		if wide then a.wide = true end
+		W.UI.WindowWide(wide)
+		T.openDrive(a)
+		w:advance(2)
+		D.ShowScreen("console")
+		w:advance(1)
+		D.RefreshNow()
+		local v = D.ui.console
+		ok(v.hero.shard == nil, how .. ": no crystal on the hero card any more")
+		local g = v.status.fuel
+		ok(g.crystal and g.crystalBox:IsShown(), how .. ": the crystal shows beside the count (a Warlock, open)")
+		eq(g.crystal:GetParent(), g.crystalBox, how .. ": the crystal turns in its box")
+		ok(g.crystalBox:DoesClipChildren(), how .. ": the box clips")
+		inside(g.crystalBox, g, how .. ": the crystal's box in the shard gauge")
+		inside(g, v.status, how .. ": the shard gauge in the status strip")
+		ok(g.crystalBox:GetLeft() >= g.num:GetLeft() + 4, how .. ": the crystal after the count")
+		ok(g.crystalBox:GetRight() + 2 <= v.fare:GetLeft(), how .. ": a clear gap before the place chip")
+		ok(g.num:GetLeft() > v.status.dot:GetRight(), how .. ": the count clear of the status dot")
+		local s = v.status
+		ok(s.wisps and s.wisps:IsShown(), how .. ": the wisps show while open")
+		eq(s.wisps:GetParent(), s.wispBox, how .. ": the wisps in their box")
+		ok(s.wispBox:DoesClipChildren(), how .. ": the wisps' box clips")
+		inside(s.wispBox, s, how .. ": the wisps' box in the status strip")
+		ok(s.wispBox:GetRight() <= s.word:GetLeft() + 0.01, how .. ": the wisps stop before the status word")
+	end
+	-- paused: no crystal, and the gauge gives its room back; open again: it is back beside the count
+	local g = D.ui.console.status.fuel
+	local wOpen = g:GetWidth()
+	W.Drive.SetPaused(true)
+	D.RefreshNow()
+	ok(not g.crystalBox:IsShown() and g:GetWidth() < wOpen, "paused: the crystal hides and its room goes")
+	W.Drive.SetPaused(false)
+	D.RefreshNow()
+	ok(g.crystalBox:IsShown(), "open again: the crystal is back")
+	-- the mini console's gauge (the same D.FuelGauge): the crystal inside it, in the panel
+	local panel = a.env.CreateFrame("Frame", nil, a.env.UIParent)
+	panel:SetSize(240, 40)
+	panel:SetPoint("CENTER")
+	panel:Show()
+	local mg = D.FuelGauge(panel, 24, 16, "caption")
+	D.PaintFuel(mg)
+	mg:SetPoint("CENTER", panel, "TOPLEFT", 120, -20)
+	ok(mg.crystal and mg.crystalBox:IsShown(), "mini: the crystal beside its count")
+	inside(mg.crystalBox, mg, "mini: the crystal's box in the gauge")
+	inside(mg, panel, "mini: the gauge in the panel")
+	-- a rider's row: the circle and the portal key in a box that clips them to the row
+	local parent = a.env.CreateFrame("Frame", nil, a.env.UIParent)
+	parent:SetSize(400, 200)
+	parent:SetPoint("CENTER")
+	parent:Show()
+	local r = D.Row(parent, 340)
+	r:SetHeight(52)
+	r:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
+	local c = { name = "Dan Rider", key = "dan rider", state = "summoning", caster = W.myKey, at = 1 }
+	D.PaintRow(r, c, 10)
+	ok(r.arcClip and r.arcClip:DoesClipChildren(), "the row's clip box")
+	inside(r.arcClip, r, "the row's clip box in the row")
+	eq(r.arcCircle:GetParent(), r.arcClip, "the circle in the clip box")
+	inside(r.arcCircle, r, "the circle in the row")
+	c.state = "arrived"
+	W.Fire("DRIVE_STATE", c, "summoning")
+	D.PaintRow(r, c, 11)
+	ok(r.arcKey and r.arcKey:GetParent() == r.arcClip, "the portal key in the clip box")
+	inside(r.arcKey, r, "the portal key in the row")
+	ok(r.arcHost and r.arcHost:GetParent() == r.arcClip, "the rift's host in the clip box")
+	-- the Earnings title emblem: inside the page, its right end inside the title's room
+	D.ShowScreen("earnings")
+	w:advance(1)
+	local e = W.UI.drive.screens.earnings
+	if e and e.emblem and e.emblem:IsShown() then
+		inside(e.emblem, e.frame, "the Earnings emblem in its page")
+		ok(e.emblem:GetRight() <= e.title:GetRight() + 0.01, "the Earnings emblem inside the title's room")
+	end
+	T.clean(w)
+end)

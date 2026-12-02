@@ -812,8 +812,14 @@ local function rowArcane(r, c)
 	if not (FXm and type(FXm.Flipbook) == "function" and type(FXm.Mode) == "function") then return end
 	local key = type(c) == "table" and S(c.key) or nil
 	local want = key ~= nil and ARC_CIRCLE[c.state] == true
+	-- every accent goes in a box that clips to the row (it grows with the row), so none hangs over the row's edge
+	if not r.arcClip and type(FXm.Clip) == "function" then
+		r.arcClip = FXm.Clip(r)
+		r.arcClip:SetAllPoints(r)
+	end
+	local host = r.arcClip or r
 	if want and not r.arcCircle then
-		local ok, b = pcall(FXm.Flipbook, r, "summon_loop", 46)
+		local ok, b = pcall(FXm.Flipbook, host, "summon_loop", 40)
 		if ok and b then
 			b:SetPoint("CENTER", r.disc, "CENTER", 0, 0)
 			b:SetAlpha(0.85)
@@ -840,16 +846,16 @@ local function rowArcane(r, c)
 	landedAt[key] = nil
 	if now() - at > 4 or FXm.Mode() ~= "full" or StateMod.inCombat() then return end
 	if not r.arcHost then
-		r.arcHost = CreateFrame("Frame", nil, r)
+		r.arcHost = CreateFrame("Frame", nil, host)
 		r.arcHost:SetSize(1, 1)
 		r.arcHost:SetPoint("CENTER", r.disc, "CENTER", 0, 0)
 		T.Try(r.arcHost, "EnableMouse", false)
 	end
-	if type(FXm.Play) == "function" then pcall(FXm.Play, "dimensional_rift", r.arcHost, { size = 64, level = 4 }) end
+	if type(FXm.Play) == "function" then pcall(FXm.Play, "dimensional_rift", r.arcHost, { size = 48, level = 4 }) end
 	if not r.arcKey then
-		local ok, k = pcall(FXm.Flipbook, r, "portal_key", 26)
+		local ok, k = pcall(FXm.Flipbook, host, "portal_key", 22)
 		if ok and k then
-			k:SetPoint("CENTER", r.disc, "TOPRIGHT", 2, -2)
+			k:SetPoint("CENTER", r.disc, "TOPRIGHT", -2, -6)
 			r.arcKey = k
 		end
 	end

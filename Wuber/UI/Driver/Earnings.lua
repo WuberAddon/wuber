@@ -641,7 +641,7 @@ D.screens.earnings = function(parent)
 	if W.FX and type(W.FX.TitleEmblem) == "function" then
 		local emb = W.FX.TitleEmblem(s.frame, 30, 52)
 		if emb then
-			emb:SetPoint("RIGHT", s.title, "RIGHT", 4, 0)
+			emb:SetPoint("RIGHT", s.title, "RIGHT", -4, 0) -- inside the title's room, never past the page's edge
 			emb:Hide()
 			s.emblem = emb
 			local function follow() if s.emblem then s.emblem:SetTitle(W.FX.MyTitle()) end end

@@ -33,6 +33,7 @@ local DR = W.Drive
 
 local D = W.Driver
 local GOLD_STEPS = { "heading", "body", "sub", "caption" } -- the take gives up size down the scale (round 30)
+local CRYSTAL_GAP = 5 -- (arcane fx) clear space between the shard count and its crystal
 
 ---------------------------------------------------------------------------
 -- Building the console
@@ -47,17 +48,41 @@ function D.FuelGauge(parent, w, h, px)
 	g:SetSize(w, h)
 	g.w = w
 	g.num = T.Text(g, px or "caption", "white", "CENTER", "medium", "OVERLAY")
-	g.num:SetPoint("CENTER", g, "CENTER", 0, 0)
+	g.num:SetPoint("LEFT", g, "LEFT", 0, 0)
 	g.num:SetWidth(w)
 	g.num:SetText("")
+	g.ch = h
 	function g:SetShards(text, colour)
 		self.num:SetWidth(200) -- room first, so the words are fitted at their own size
 		self.num:SetText(text)
 		self.num:SetTextColor(T.RGB(colour))
 		local tw = text == "" and 1 or math.ceil(textW(self.num) * 1.06) + 2
+		-- (arcane fx) the soul-shard crystal right after the count, inside the gauge: the gauge grows by its room
+		-- (a gap, the crystal, a spare 3), so every layout that reads g.w keeps it clear of the next thing
+		if self.crystalOn and text ~= "" then tw = tw + CRYSTAL_GAP + self.ch + 3 end
 		self.w = tw
-		self.num:SetWidth(tw)
+		self.num:SetWidth(text == "" and 1 or math.ceil(textW(self.num) * 1.06) + 2)
 		self:SetWidth(tw)
+	end
+	-- (arcane fx) g:SetCrystal(on): the turning soul shard beside the count, made on first use (no sheet before it is
+	-- seen), in a click-through box that clips it to the gauge (FX.Clip): it can never hang over any edge. Call it
+	-- before SetShards, which makes the room. W.FX keeps it still on Light / Off / Reduce motion.
+	function g:SetCrystal(on)
+		on = on == true
+		if on and not self.crystal and W.FX and type(W.FX.Flipbook) == "function" and type(W.FX.Clip) == "function" then
+			local box = W.FX.Clip(self)
+			box:SetPoint("RIGHT", self, "RIGHT", -3, 0)
+			box:SetSize(self.ch, self.ch)
+			local okS, shard = pcall(W.FX.Flipbook, box, "soulshard", self.ch)
+			if okS and shard then
+				shard:SetPoint("CENTER", box, "CENTER", 0, 0)
+				self.crystal, self.crystalBox = shard, box
+			else
+				box:Hide()
+			end
+		end
+		if self.crystalBox then self.crystalBox:SetShown(on) end
+		self.crystalOn = on and self.crystal ~= nil
 	end
 	g:EnableMouse(true)
 	T.Tip(g, "Soul Shards", function()
@@ -314,17 +339,6 @@ local function buildSlot(v)
 	hero.shine:SetPoint("LEFT", hero, "LEFT", 0, 0)
 	hero.shine:SetAlpha(0)
 	hero.shine:Hide()
-	-- (arcane fx) the soul-shard crystal turning at the left of the card's top band (the slot and the button docked over
-	-- it are below the band): a plain click-through frame with no text, still on Light / Off / Reduce motion. Shown by
-	-- drawSlot while a Warlock is open and ready to summon; no sheet is loaded before it is first seen.
-	if W.FX and type(W.FX.Flipbook) == "function" then
-		local okS, shard = pcall(W.FX.Flipbook, hero, "soulshard", 30)
-		if okS and shard then
-			shard:SetPoint("CENTER", hero, "TOPLEFT", 28, -17)
-			shard:Hide()
-			hero.shard = shard
-		end
-	end
 	hero:EnableMouse(true)
 	T.Tip(hero, "The big button", function()
 		local plan = DR.button and DR.button.plan or dr("Plan")
