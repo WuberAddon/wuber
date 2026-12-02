@@ -24,6 +24,12 @@ local Mod = W.Module("Locales.frFR", {})
 W.LocalePacks = W.LocalePacks or {}
 W.LocalePacks.frFR = function(L)
 
+-- Core/Locale.lua
+L["The game client is in English: Wuber shows English."] = "Le client du jeu est en anglais : Wuber s'affiche en anglais."
+L["Language test on: Wuber shows %s (%s). /wuber language off goes back to English."] = "Test de langue activé : Wuber s'affiche en %s (%s). /wuber language off revient à l'anglais."
+L["Language test on: Wuber shows %s (%s) after a /reload."] = "Test de langue activé : Wuber s'affichera en %s (%s) après un /reload."
+L["Wuber shows English: %s (%s) is not switched on yet. /wuber language on tries it."] = "Wuber s'affiche en anglais : %s (%s) n'est pas encore activé. /wuber language on permet de l'essayer."
+
 -- Core/Stats.lua (not converted yet)
 L["Bronze"] = "Bronze"
 L["Gold"] = "Or"
@@ -122,6 +128,18 @@ L["Leave combat first."] = "Quittez d'abord le combat."
 L["Trade complete."] = "Échange terminé."
 
 -- Net/Outreach.lua (not converted yet)
+-- L["Allgemein"] = "Allgemein"
+-- L["Generale"] = "Generale"
+-- L["Geral"] = "Geral"
+-- L["Comercio"] = "Comercio"
+-- L["Commerce"] = "Commerce"
+-- L["Commercio"] = "Commercio"
+-- L["Handel"] = "Handel"
+-- L["Comercio (Servicios)"] = "Comercio (Servicios)"
+-- L["Commerce (Services)"] = "Commerce (Services)"
+-- L["Commercio (Servizi)"] = "Commercio (Servizi)"
+-- L["Comércio (Serviços)"] = "Comércio (Serviços)"
+-- L["Handel (Dienstleistungen)"] = "Handel (Dienstleistungen)"
 L["1 driver by whisper"] = "1 chauffeur par chuchotement"
 L["Network: not joined. Requests still work by whisper."] = "Réseau : non rejoint. Les demandes passent toujours par chuchotement."
 L["realm unknown"] = "royaume inconnu"
@@ -1783,6 +1801,7 @@ L["Only your crew's Warlocks can pause"] = "Seuls les démonistes de votre équi
 L["Couldn't make the advert"] = "Impossible de créer l'annonce"
 L["Join Trade or General first"] = "Rejoignez d'abord Commerce ou Général"
 L["Not in combat"] = "Pas en combat"
+-- L["No adverts while your crew is not complete."] = "No adverts while your crew is not complete."
 L["Your advert line was refused by the spam check. Change it in Messages."] = "Votre ligne d'annonce a été refusée par le filtre anti-spam. Modifiez-la dans Messages."
 L["Couldn't post the advert"] = "Impossible de poster l'annonce"
 L["Advertise"] = "Annoncer"
