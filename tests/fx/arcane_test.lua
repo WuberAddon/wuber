@@ -17,8 +17,9 @@ local GRIDS = {
 	hourglass = { 512, 256, 64, 64, 8, 24 },
 	titles = { 512, 512, 64, 64, 8, 60 },
 	constellation = { 512, 128, 64, 64, 8, 16 },
+	stamp = { 512, 256, 64, 64, 8, 24 },
 }
-local ORDER = { "summon", "rift", "soulshard", "wisps", "hourglass", "titles", "constellation" }
+local ORDER = { "summon", "rift", "soulshard", "wisps", "hourglass", "titles", "constellation", "stamp" }
 
 local function load(name)
 	local t = T.readFile(MEDIA .. name .. ".tga")

@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
-"""The arcane effect pack: eight Blender-rendered effects for Wuber, encoded as 32-bit TGA sheets
-in Wuber/Media/fx (art only: nothing in the addon loads them yet).
+"""The arcane effect pack: nine Blender-rendered effects for Wuber, encoded as 32-bit TGA sheets
+in Wuber/Media/fx (art only: nothing in the addon loads them yet). Round 2 renders every final frame at
+384 px or more (552 px for the summon circle), uses a tighter glow and a light unsharp pass on the light
+effects, and adds the rune stamp.
 
     python tools/make_fx.py --arcane                  # render what is missing, encode every sheet
     python tools/make_fx.py --arcane=summon,rift      # only those items
@@ -15,11 +17,13 @@ Sheets (cell sizes include the 2 px transparent gutter; frames row-major):
     summon.tga        1024x512  10x5 cells of 96: frames 0-23 build-up, 24-39 the 16-frame idle loop, ADD
     rift.tga           512x256  8x4 cells of 64, 32 frames (open, hold, seal), ADD
     soulshard.tga      512x256  8x4 cells of 64, 32-frame seamless turn, BLEND
-    tether.tga         512x256  8 rows of 32 (frames): start cap 64x32 | middle strip 384x32 | end cap 64x32, ADD
+    tether.tga         512x512  16 rows of 32: 4 looks (arcane, calm, storm, pulse) x 4 frames, row = look * 4 + frame;
+                                each row: start cap 64x32 | middle strip 384x32 | end cap 64x32, ADD
     wisps.tga          512x128  8x2 cells of 64, 16-frame seamless loop, ADD
     hourglass.tga      512x256  8x4 cells of 64, 24 frames (sand runs, then the flip), BLEND
     titles.tga         512x512  8x8 cells of 64, 6 emblems x 10 frames (row-major, like badges.tga), BLEND
     constellation.tga  512x128  8x2 cells of 64, 16-frame seamless loop, ADD
+    stamp.tga          512x256  8x4 cells of 64, 24 frames (drop, impact and shock rings, hold, break-up), ADD
 """
 import math
 import os
@@ -206,6 +210,7 @@ RENDERS = {
     "hourglass": ("hourglass_arcane_blend.py", (24, 384, 512), "f23.png"),
     "titles": ("titles_arcane_blend.py", (10, 384, 384), os.path.join("founder", "f09.png")),
     "constellation": ("constellation_arcane_blend.py", (16, 384, 256), "f15.npy"),
+    "stamp": ("stamp_arcane_blend.py", (24, 384, 256), "f23.npy"),
 }
 ITEMS = list(RENDERS)
 TETHER_LOOKS, TETHER_FRAMES = 4, 4
@@ -247,6 +252,8 @@ def encode(name, d):
         return pack_grid(light_frames(d, 16, 60, 1.0, r2=True), 8, 2, 64), "ADD", dict(cols=8, cell=64, frames=16)
     if name == "constellation":
         return pack_grid(light_frames(d, 16, 60, 1.0, r2=True), 8, 2, 64), "ADD", dict(cols=8, cell=64, frames=16)
+    if name == "stamp":
+        return pack_grid(light_frames(d, 24, 60, 1.0, r2=True), 8, 4, 64), "ADD", dict(cols=8, cell=64, frames=24)
     if name == "soulshard":
         fr = [object_frame(os.path.join(d, "f%02d.png" % i), 60, M.BRIGHT, 0.6, 2) for i in range(32)]
         return pack_grid(fr, 8, 4, 64), "BLEND", dict(cols=8, cell=64, frames=32)
