@@ -209,7 +209,8 @@ local function driver(w, name, opts)
 	local c = w:addClient(name or ANITA, { spot = opts.spot or "Ratchet", class = "WARLOCK", channels = opts.channels,
 		secrets = opts.secrets, openMap = opts.openMap, allowMissing = not HAVE_UI or opts.addonDirs ~= nil, addonDirs = opts.addonDirs,
 		roundOne = opts.roundOne, mooLoaded = opts.mooLoaded, saved = opts.saved, faction = opts.faction, prepare = opts.prepare,
-		lockEngine = opts.netOnly or opts.lockEngine, loadRR = opts.loadRR, shards = opts.shards, simple = opts.simple })
+		lockEngine = opts.netOnly or opts.lockEngine, loadRR = opts.loadRR, shards = opts.shards, simple = opts.simple,
+		locale = opts.locale })
 	if opts.netOnly then netOnly(c) end
 	return c
 end
@@ -219,7 +220,8 @@ local function rider(w, name, opts)
 	return w:addClient(name or TESTCHAR, { spot = opts.spot or "Orgrimmar", class = opts.class or "MAGE", channels = opts.channels,
 		money = opts.money or 100000, secrets = opts.secrets, openMap = opts.openMap, screenW = opts.screenW, screenH = opts.screenH,
 		physH = opts.physH, allowMissing = not HAVE_UI or opts.addonDirs ~= nil, addonDirs = opts.addonDirs, roundOne = opts.roundOne,
-		mooLoaded = opts.mooLoaded, saved = opts.saved, faction = opts.faction, prepare = opts.prepare, version = opts.version, simple = opts.simple })
+		mooLoaded = opts.mooLoaded, saved = opts.saved, faction = opts.faction, prepare = opts.prepare, version = opts.version, simple = opts.simple,
+		locale = opts.locale })
 end
 
 -- the network comes up (channel joins wait for the game's own channels)

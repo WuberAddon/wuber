@@ -158,9 +158,11 @@ end
 LIB.keyKind = keyKind
 
 -- -> keys (list in first-use order of { key, file, line, kind, uses, where }), byKey
+local manyForm = {} -- the keys W.Plural uses as the many form (filled by LIB.codeKeys)
 function LIB.codeKeys(root)
 	root = root or ROOT
 	local keys, byKey = {}, {}
+	manyForm = {}
 	local function add(key, file, line, kind)
 		local k = byKey[key]
 		if k then
@@ -185,6 +187,8 @@ function LIB.codeKeys(root)
 					ctx = nil
 				elseif kind == "Plural one" or kind == "Plural many" then
 					add(s.text, f, s.line, "plural")
+					-- Russian's middle form is asked of the many form only (W.Plural)
+					if kind == "Plural many" then manyForm[s.text] = true end
 				elseif kind then
 					add(s.text, f, s.line, kind)
 				end
@@ -282,7 +286,7 @@ function LIB.allKeys(root)
 	end
 	local few = {}
 	for _, k in ipairs(keys) do
-		if k.kind == "plural" then few[#few + 1] = "plural few: " .. k.key end
+		if k.kind == "plural" and manyForm[k.key] then few[#few + 1] = "plural few: " .. k.key end
 	end
 	-- stable: first by the file's place in the .toc, then by line
 	local order = {}
