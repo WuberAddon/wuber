@@ -495,14 +495,22 @@ end
 -- The row menu (hold a name, or its "..."): big labelled rows
 ---------------------------------------------------------------------------
 
+local MENU_FOOT = 18 -- the row menu's space under its last option
+
 D.screens.menu = function(parent)
 	local sh = T.Sheet(parent, 380, "Rider")
 	local s = { frame = sh }
 	st.menu = s
 	local b = sh.body
 	s.items = {}
+	-- (hunt F014) the options scroll inside the sheet when they are taller than the room under the header (the Sell /
+	-- Raid summons switch lives there): the sheet never grows over it
+	s.scroll = T.Scroll(b)
+	s.scroll:SetPoint("TOPLEFT", b, "TOPLEFT", 0, 0)
+	s.scroll:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 0, MENU_FOOT)
+	s.list = s.scroll.content
 	local function item(id, text, sub, glyph, colour)
-		local r = T.ListButton(b, 320, 46, text, sub, glyph, colour)
+		local r = T.ListButton(s.list, 320, 46, text, sub, glyph, colour)
 		r.id = id
 		safeScript(r, "OnClick", function(self) s.pick(self.id) end)
 		T.Tip(r, function() return (r.label and r.label:GetText()) or text end, function() return (r.sub and r.sub:GetText()) or sub end)
@@ -609,8 +617,8 @@ D.screens.menu = function(parent)
 		for _, id in ipairs(list) do
 			local r = s.items[id]
 			r:ClearAllPoints()
-			r:SetPoint("TOPLEFT", b, "TOPLEFT", 16, -y)
-			r:SetPoint("TOPRIGHT", b, "TOPRIGHT", -16, -y) -- the sheet is the phone's width: the row takes what it has
+			r:SetPoint("TOPLEFT", s.list, "TOPLEFT", 16, -y)
+			r:SetPoint("TOPRIGHT", s.list, "TOPRIGHT", -16, -y) -- the sheet is the phone's width: the row takes what it has
 			-- words are never cut: a second line that does not fit its room wraps, and the row grows to hold it
 			local room = (b:GetWidth() or 360) - 32 - 64
 			local text = r.sub and r.sub.GetText and r.sub:GetText()
@@ -623,7 +631,12 @@ D.screens.menu = function(parent)
 			r:Show()
 			y = y + (long and 68 or 52)
 		end
-		sh:SetSheetHeight(66 + y + 18)
+		-- at most the page under the header zone (UI.HEAD_H); a longer list scrolls
+		local room = (N(sh:GetHeight()) or 0) - (N(W.UI and W.UI.HEAD_H) or 56)
+		local want = 66 + y + MENU_FOOT
+		sh:SetSheetHeight(room > 66 + MENU_FOOT + 46 and math.min(want, room) or want)
+		s.scroll:SetContentHeight(y)
+		s.scroll:ScrollTo(0, true)
 	end
 	s.enter = function(c)
 		s.c = c
