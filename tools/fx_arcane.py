@@ -198,16 +198,18 @@ def look(d, kind, gain=1.0):
 
 # name: (script, args for the final render, frames, a file that proves the render is complete)
 RENDERS = {
-    "summon": ("summon_arcane_blend.py", (40, 368, 512), "f39.npy"),
+    "summon": ("summon_arcane_blend.py", (40, 552, 384), "f39.npy"),
     "rift": ("rift_arcane_blend.py", (32, 384, 256), "f31.npy"),
-    "soulshard": ("soulshard_arcane_blend.py", (32, 256, 512), "f31.png"),
-    "tether": ("tether_arcane_blend.py", (8, 4, 256), "e07.npy"),
+    "soulshard": ("soulshard_arcane_blend.py", (32, 384, 512), "f31.png"),
+    "tether": ("tether_arcane_blend.py", (4, 6, 192), "e303.npy"),
     "wisps": ("wisps_arcane_blend.py", (16, 384, 256), "f15.npy"),
-    "hourglass": ("hourglass_arcane_blend.py", (24, 256, 512), "f23.png"),
+    "hourglass": ("hourglass_arcane_blend.py", (24, 384, 512), "f23.png"),
     "titles": ("titles_arcane_blend.py", (10, 384, 384), os.path.join("founder", "f09.png")),
     "constellation": ("constellation_arcane_blend.py", (16, 240, 256), "f15.npy"),
 }
 ITEMS = list(RENDERS)
+TETHER_LOOKS, TETHER_FRAMES = 4, 4
+TETHER_NAMES = ["arcane", "calm", "storm", "pulse"]
 TITLE_GLOW = {"learner": (0.2, 0.8, 0.4), "cabbie": (0.3, 0.55, 1.0), "blackcab": (0.6, 0.25, 1.0),
               "chauffeur": (1.0, 0.2, 0.3), "knowledge": (1.0, 0.85, 0.5), "founder": (1.0, 0.75, 0.3)}
 
@@ -237,7 +239,7 @@ def light_frames(d, n, content, gain=1.0, prefix="f", r2=False):
 def encode(name, d):
     """Returns (sheet RGBA float, mode, layout) for one item."""
     if name == "summon":
-        fr = light_frames(d, 40, 92)
+        fr = light_frames(d, 40, 92, r2=True)
         return place(pack_grid(fr, 10, 5, 96), 1024, 512), "ADD", dict(cols=10, cell=96, frames=40)
     if name == "rift":
         return pack_grid(light_frames(d, 32, 60, 1.0, r2=True), 8, 4, 64), "ADD", dict(cols=8, cell=64, frames=32)
@@ -259,14 +261,17 @@ def encode(name, d):
                    for i in range(10)]
         return pack_grid(fr, 8, 8, 64), "BLEND", dict(cols=8, cell=64, frames=60)
     if name == "tether":
-        sheet = np.zeros((256, 512, 4))
-        for f in range(8):
-            parts = [("s", 0, 64, False), ("m", 64, 384, True), ("e", 448, 64, False)]
-            for p, x0, w, wrap in parts:
-                E = load_light(npy(d, "%s%02d.npy" % (p, f)), 1.0)
-                fr = light_frame(E, (28, w - 4), bloom=True, fade=False, wrap_x=wrap)
-                sheet[f * 32:(f + 1) * 32, x0:x0 + w] = pack_grid([fr], 1, 1, w, 32)
-        return sheet, "ADD", dict(rows=8, row=32, parts=(64, 384, 64), frames=8)
+        # round 2: four looks (arcane, calm, storm, pulse) x 4 frames; row = look * 4 + frame
+        sheet = np.zeros((512, 512, 4))
+        for v in range(TETHER_LOOKS):
+            for f in range(TETHER_FRAMES):
+                row = v * TETHER_FRAMES + f
+                parts = [("s", 0, 64, False), ("m", 64, 384, True), ("e", 448, 64, False)]
+                for p, x0, w, wrap in parts:
+                    E = load_light(npy(d, "%s%d%02d.npy" % (p, v, f)), 1.0)
+                    fr = light_frame(E, (28, w - 4), bloom=True, fade=False, wrap_x=wrap, weights=TIGHT, sharpen=0.25)
+                    sheet[row * 32:(row + 1) * 32, x0:x0 + w] = pack_grid([fr], 1, 1, w, 32)
+        return sheet, "ADD", dict(rows=16, row=32, parts=(64, 384, 64), frames=16)
     raise KeyError(name)
 
 
@@ -274,7 +279,7 @@ def frames_of(name, sheet, lay):
     """The game-ready frames of a sheet, for previews."""
     out = []
     if name == "tether":
-        for f in range(8):
+        for f in range(lay["rows"]):
             out.append(sheet[f * 32:(f + 1) * 32])
         return out
     c, cols = lay["cell"], lay["cols"]
