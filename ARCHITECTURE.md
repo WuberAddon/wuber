@@ -74,12 +74,12 @@ not the folder.
 | `Wuber/Theme/` | 4 | 4746 |
 | `Wuber/FX/` | 4 | 2751 |
 | `Wuber/UI/` | 19 | 10036 |
-| `Wuber/UI/Rider/` | 14 | 10679 |
+| `Wuber/UI/Rider/` | 14 | 10659 |
 | `Wuber/UI/Settings/` | 4 | 4062 |
 | `Wuber/UI/Map/` | 4 | 2602 |
 | `Wuber/Drive/` | 28 | 18650 |
-| `Wuber/UI/Driver/` | 15 | 11484 |
-| total | 123 | 78044 |
+| `Wuber/UI/Driver/` | 15 | 11462 |
+| total | 123 | 78002 |
 
 ### Modules in load order
 
@@ -568,7 +568,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/ui/minimap_test.lua` (not written yet); standalone: no
 
 #### 61. UI.Rider.Trips
-`Wuber/UI/Rider/Trips.lua`, 966 lines. The Trips tab (was UI_Trips.lua): time saved, rider level, habit chips, milestones and trip history.
+`Wuber/UI/Rider/Trips.lua`, 956 lines. The Trips tab (was UI_Trips.lua): time saved, rider level, habit chips, milestones and trip history.
 
 - API: UI.trips, UI.TripsHM, UI.BuildTrips, UI.TripsHabits, UI.TripsChips, UI.UpdateTrips, UI.RaincheckList
 - Uses: (none); Later: UI.Rider.Wrapped (the Wrapped card, chip and story, through W.Mod at run time), UI.Fold (Register: the unfolded "trips" page)
@@ -576,7 +576,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/ui/rider/trips_test.lua`; standalone: no
 
 #### 62. UI.Rider.Wrapped
-`Wuber/UI/Rider/Wrapped.lua`, 520 lines. Azeroth Wrapped on the Trips tab: the "Your October in Azeroth" card, the 5-slide story (tap or 6 s, progress bars, paused on hover), the share pill and the last 6 months' chip.
+`Wuber/UI/Rider/Wrapped.lua`, 510 lines. Azeroth Wrapped on the Trips tab: the "Your October in Azeroth" card, the 5-slide story (tap or 6 s, progress bars, paused on hover), the share pill and the last 6 months' chip.
 
 - API: Mod.Due, Mod.Months, Mod.Card, Mod.Chip, Mod.Open, Mod.Close, Mod.Shown, Mod.Next, Mod.Prev, Mod.Slides, Mod.ShareText, Mod.Story, Mod.SyncSummary
 - Uses: UI.Kit; Later: Core.Wrapped (the numbers, through W.Mod at run time), UI.Share (the share pill)
@@ -1000,7 +1000,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/ui/driver/messages_test.lua`; standalone: no
 
 #### 115. UI.Driver.Earnings
-`Wuber/UI/Driver/Earnings.lua`, 1279 lines. Earnings screen, the 24 h chart, best hours, the 7x24 heatmap (D.HeatGrid, D.BuildHeatmap...), the crew's cut and the rainchecks given (the end-of-shift card is UI.Driver.Sheets' since 2.3).
+`Wuber/UI/Driver/Earnings.lua`, 1257 lines. Earnings screen, the 24 h chart, best hours, the 7x24 heatmap (D.HeatGrid, D.BuildHeatmap...), the crew's cut and the rainchecks given (the end-of-shift card is UI.Driver.Sheets' since 2.3).
 
 - API: D.TopWindow, D.screens.earnings, D.HeatGrid, D.BuildHeatmap, D.HeatInfo, D.PaintHeatmap, D.CutRows, D.CutFor, D.CutWords, D.CutRowWords, D.CutRuleText, D.RaincheckCounts, D.PaintCut, D.PaintIou, D.FOLD.earnings
 - Uses: UI.Driver.Screens; Later: (none)
