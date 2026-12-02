@@ -3292,6 +3292,7 @@ end
 -- GetLocale, the game's channels, zone and map names, class names, GlobalStrings, money words); nil: English again.
 function World:setLocale(loc, o)
 	H.locales = H.locales or dofile(H.root .. "/tests/lib/locales.lua")(H)
+	self.localeLayer = true -- (C8) only a world that asked for it gets the localised game layer
 	return H.locales.setWorld(self, loc, o)
 end
 
@@ -5548,7 +5549,9 @@ function World:addClient(name, opts)
 		gameChannels[#gameChannels + 1] = { index = i, name = DEFAULT_CHANNELS[i] or ("Custom" .. i) }
 	end
 	-- (localised clients, tests/lib/locales.lua) a client of another language names the game's channels in it
-	if (opts.locale or self.locale) and H.locales then H.locales.channels(self, opts.locale or self.locale, gameChannels, p.zone) end
+	-- (only in a world that called setLocale: H.locales stays loaded for the whole process once any test loads it, so
+	-- without this a client's opts.locale alone would get the game layer or not depending on test order and shard)
+	if (opts.locale or self.locale) and self.localeLayer and H.locales then H.locales.channels(self, opts.locale or self.locale, gameChannels, p.zone) end
 	local arrive = opts.channelsArrive or self.channelsArrive
 	if not (opts.keepChannels and p.channels) then
 		p.channels = {}
@@ -6901,7 +6904,7 @@ function World:addClient(name, opts)
 	if H.surface then H.surface:install(client) end -- (surface guard hook 2/3)
 	-- (localised clients, tests/lib/locales.lua) GetLocale and every text the real client localises
 	client.locale = opts.locale or self.locale
-	if client.locale and H.locales then H.locales.install(client) end
+	if client.locale and self.localeLayer and H.locales then H.locales.install(client) end
 	if H.taint then H.taint.snap(client) end -- (tests/fakegame/taint-allow.lua) what the game owns, before any addon loads
 
 	-- load the addons as the client does: every file of each TOC, called with (name, namespace)
@@ -6911,6 +6914,9 @@ function World:addClient(name, opts)
 		local files, dir = H.tocFiles(addon, client.addonDirs and client.addonDirs[addon])
 		if not files then error("no TOC for " .. addon) end
 		local ns = {}
+		-- (localisation, Core/Locale.lua's language gate) opts.languageOn: this Wuber shows the client's language from
+		-- the first file on, as a language switched on for players does (W.Locale.ON); the game never sets it
+		if addon == "Wuber" and opts.languageOn then ns.languageOnForTests = true end
 		client.ns[addon] = ns
 		local savedName = addon == "Wuber" and "WuberDB" or (addon .. "DB")
 		if client.saved[addon] ~= nil then rawset(env, savedName, client.saved[addon]) end

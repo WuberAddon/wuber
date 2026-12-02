@@ -20,7 +20,7 @@ Foundation layer: addon constants, rulesets, module registry, event bus, place/f
 - `Wuber/Locales/ruRU.lua` (`Locales.ruRU`): the ruRU words of Wuber (machine translated), written by `tools/i18n/i18n.lua sync`; see `docs/localisation/README.md`.
 - `Wuber/Locales/zhCN.lua` (`Locales.zhCN`): the zhCN words of Wuber (machine translated), written by `tools/i18n/i18n.lua sync`; see `docs/localisation/README.md`.
 - `Wuber/Locales/zhTW.lua` (`Locales.zhTW`): the zhTW words of Wuber (machine translated), written by `tools/i18n/i18n.lua sync`; see `docs/localisation/README.md`.
-- `Wuber/Core/Locale.lua` (`Core.Locale`): the words in the client's language (`W.L`, `W.LC`, `W.Lf`, `W.Format`, `W.Plural`, `W.Locale`), adapted from Polestar; covered by `tests/locale/locale_test.lua`.
+- `Wuber/Core/Locale.lua` (`Core.Locale`): the words in the client's language (`W.L`, `W.LC`, `W.Lf`, `W.Format`, `W.Plural`, `W.Locale`), adapted from Polestar, behind the language gate (`W.Locale.ON`; every client English until 2.5.0); covered by `tests/locale/locale_test.lua` and `tests/locale/gate_test.lua`.
 - `Wuber/Core/Base.lua` (`Core.Base`): addon constants, rulesets (`W.FOUNDER_RULESET`), seed drivers (`W.SEEDS`), pioneers (`W.PIONEERS`), secret-value guards (`W.Plain`/`Str`/`Num`), and `W.InitDB`/`W.Char`/`W.Advanced`.
 - `Wuber/Core/Stats.lua` (`Core.Stats`): trip history, lifetime totals (`W.Stats`), rider tiers (`W.TIERS`), ranks (`W.RANKS`), and milestones (`W.MILESTONES`).
 - `Wuber/Core/Runtime.lua` (`Core.Runtime`): logging (`W.Print`/`Error`/`Safe`/`Debug`), timers (`W.After`/`Every`), event bus (`W.On`/`Listen`/`Fire`/`OnLogin`), name/money/text helpers, sounds, combat/group checks, and blocked-action guard.
