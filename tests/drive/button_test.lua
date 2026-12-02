@@ -197,6 +197,8 @@ local function evaluate(code)
 			short = function() return LONG_NAME end, money = function() return "199g 99s" end,
 			count = function() return 12 end, due = function() return 1999900 end, now = function() return 0 end,
 			CALL_AGAIN = 30, n = 12,
+			-- the words go through W.L (localisation): the English key is the text, as on an English client
+			W = { L = setmetatable({}, { __index = function(_, k) return k end }) },
 		}, { __index = function() if truthy then return stub end return nil end })
 		local fn = loadstring(code)
 		if fn then
@@ -229,6 +231,8 @@ local function planTexts()
 	local src = f:read("*a")
 	f:close()
 	for t, s in src:gmatch('title = "([^"]+)", sub = "([^"]+)"') do add("title", t) add("sub", s) end
+	-- (localisation) the same plan with its words through W.L["..."]
+	for t, s in src:gmatch('title = W%.L%["([^"]+)"%], sub = W%.L%["([^"]+)"%]') do add("title", t) add("sub", s) end
 	return texts, bad
 end
 
