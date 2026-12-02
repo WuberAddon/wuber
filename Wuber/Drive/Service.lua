@@ -97,11 +97,12 @@ local AUTO_LINES = { away = "Paused: away", instance = "Paused: in an instance",
 DR.CREW_NEED = 3
 DR.CREW_LINE = "Open needs 2 others in your group to click the portal: invite them from Crew."
 
--- The people in my group who can click the portal: me and the crew members in my group.
+-- The people in my group who can click the portal: me and the crew members in my group who are online (the game
+-- keeps a disconnected member in the group, but they cannot click).
 function DR.CrewHere()
 	local n = 0
 	for _, m in ipairs(DR.Crew()) do
-		if m.here then n = n + 1 end
+		if m.here and (m.me or DR.Online(DR.units[m.key]) ~= false) then n = n + 1 end
 	end
 	return n
 end
