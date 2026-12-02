@@ -7,7 +7,8 @@ local test, eq, ok = T.test, T.eq, T.ok
 
 local function loadPromise(file, id)
 	local list = {}
-	local Hunt = { promise = function(p) list[#list + 1] = p end }
+	-- the real hunt lib behind the stand-in: promise files call its helpers (Hunt.version, Hunt.newerThan) while they load
+	local Hunt = setmetatable({ promise = function(p) list[#list + 1] = p end }, { __index = dofile("tests/hunt/lib.lua") })
 	local fn = assert(loadfile(file))()
 	fn(Hunt)
 	for _, p in ipairs(list) do
