@@ -13,6 +13,7 @@ Wuber is under the GNU General Public License, version 3 only (see `LICENSE`). T
 | OpenMap | not included | its own licence | no | Only its public API is called when the addon is installed; none of its code is here. |
 | Blizzard art, data and trademarks | not included | Blizzard Entertainment | no | Wuber ships none. |
 | Lua libraries (Ace3, LibStub, CallbackHandler and the like) | none | none | no | Wuber bundles no Lua library. |
+| Localised client test data (names the game shows in German, French, Spanish, Portuguese, Russian, Korean and Chinese) | `tests/lib/locales/` | Names and texts of the game belong to Blizzard Entertainment; gathered from Polestar's generated name data (GPL-3.0, Copyright (c) 2026 The Polestar authors; its Ding fixtures by Yendi, GPL-3.0, were checked), Questie zone translations (GPL-3.0), the client tables on wago.tools, a public GlobalStrings dump, warcraft.wiki.gg and the locale files of public addons; each file names its sources and every name says where it was seen | no | Yes (test data, not shipped). The fake game's locale layer (`tests/lib/locales.lua`) is Wuber's own code, written after studying how Polestar fakes a language (`tests/helpers/locale.js`); no Polestar code is copied. |
 | Python and JavaScript helper tools | `tools/` | Wuber's own code, GPL-3.0-only; they use only each language's standard library or the maker's own installed tools | no | Yes. |
 
 Flagged libraries with an incompatible licence: none found.

@@ -3288,6 +3288,13 @@ function World:setChannelPassword(name, pw, actor)
 	end
 end
 
+-- (localised clients) w:setLocale("deDE"): every client added after this plays a German client (tests/lib/locales.lua:
+-- GetLocale, the game's channels, zone and map names, class names, GlobalStrings, money words); nil: English again.
+function World:setLocale(loc, o)
+	H.locales = H.locales or dofile(H.root .. "/tests/lib/locales.lua")(H)
+	return H.locales.setWorld(self, loc, o)
+end
+
 function World:leaveChannel(client, name)
 	local p = client.player
 	for i, c in ipairs(p.channels) do
@@ -3831,8 +3838,9 @@ function World:publicLine(fromName, faction, text, kind, cname, how, fromClient)
 		if c.alive and (c.player.faction or "Horde") == (faction or "Horde") then
 			if kind == "CHANNEL" then
 				for _, ch in ipairs(c.player.channels) do
-					if ch.name:lower() == cname:lower() and (not fromClient or self:sameCopy(fromClient, c, cname)) then
-						c:chatEvent("CHAT_MSG_CHANNEL", text, c:secretArg("sender", fromName), "", ch.index .. ". " .. ch.name, "", "", 0,
+					-- (localised clients) a game channel is the same channel whatever the client calls it ("Trade" = "Handel - Stadt")
+					if (ch.name:lower() == cname:lower() or (ch.base and ch.base == cname:lower())) and (not fromClient or self:sameCopy(fromClient, c, cname)) then
+						c:chatEvent("CHAT_MSG_CHANNEL", text, c:secretArg("sender", fromName), "", ch.index .. ". " .. ch.name, "", "", ch.zoneID or 0,
 							ch.index, ch.name, 0, self.lineID, c:secretArg("guid", "Player-1-" .. key(fromName)))
 					end
 				end
@@ -5539,6 +5547,8 @@ function World:addClient(name, opts)
 	for i = 1, opts.channels or 5 do
 		gameChannels[#gameChannels + 1] = { index = i, name = DEFAULT_CHANNELS[i] or ("Custom" .. i) }
 	end
+	-- (localised clients, tests/lib/locales.lua) a client of another language names the game's channels in it
+	if (opts.locale or self.locale) and H.locales then H.locales.channels(self, opts.locale or self.locale, gameChannels, p.zone) end
 	local arrive = opts.channelsArrive or self.channelsArrive
 	if not (opts.keepChannels and p.channels) then
 		p.channels = {}
@@ -6889,6 +6899,9 @@ function World:addClient(name, opts)
 	H.fakeOptionsList(env, client, "new") -- this build has the Settings API only; a test's prepare may change it ("old", "none")
 	if opts.prepare then opts.prepare(env, client) end
 	if H.surface then H.surface:install(client) end -- (surface guard hook 2/3)
+	-- (localised clients, tests/lib/locales.lua) GetLocale and every text the real client localises
+	client.locale = opts.locale or self.locale
+	if client.locale and H.locales then H.locales.install(client) end
 	if H.taint then H.taint.snap(client) end -- (tests/fakegame/taint-allow.lua) what the game owns, before any addon loads
 
 	-- load the addons as the client does: every file of each TOC, called with (name, namespace)
@@ -7010,7 +7023,7 @@ function World:addClient(name, opts)
 			local used = {}
 			for _, c in ipairs(p.channels) do used[c.index] = true end
 			for _, c in ipairs(gameChannels) do
-				if not used[c.index] then p.channels[#p.channels + 1] = { index = c.index, name = c.name } end
+				if not used[c.index] then p.channels[#p.channels + 1] = { index = c.index, name = c.name, base = c.base, zoneID = c.zoneID } end
 			end
 			table.sort(p.channels, function(a, b) return a.index < b.index end)
 			if #gameChannels > 0 then client:fire("CHANNEL_UI_UPDATE") end
