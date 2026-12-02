@@ -174,22 +174,53 @@ test("arcane fx: arcane_tether.tga has 3 parts, 2 px gutters, and horizontally p
 	end
 
 	-- Middle strip must have visible art AND tile smoothly from x=255 -> x=0
-	local stripLit, maxDiff, sumDiff = 0, 0, 0
-	for y = 2, 125 do
-		local r0, g0, b0, a0 = pixel(g, 0, y)
-		local r1, g1, b1, a1 = pixel(g, 255, y)
-		if a0 > 12 or a1 > 12 then stripLit = stripLit + 1 end
-		-- Compare premultiplied light added (colour * alpha / 255)
-		local dr = math.abs(r0 * a0 - r1 * a1) / 255
-		local dg = math.abs(g0 * a0 - g1 * a1) / 255
-		local db = math.abs(b0 * a0 - b1 * a1) / 255
-		local d = math.max(dr, dg, db)
-		if d > maxDiff then maxDiff = d end
-		sumDiff = sumDiff + d
+	-- Check both 1st-order seam step (<= interior max slope) and 2nd-order seam kink
+	-- (|col[0] - 0.5*(col[255] + col[1])| <= interior kink), proving true C1 periodicity.
+	local function premult(x, y)
+		local r, gr, b, a = pixel(g, x, y)
+		return r * a / 255, gr * a / 255, b * a / 255, a
 	end
+	local stripLit, maxSeamStep, sumSeamStep, maxSeamKink, sumSeamKink = 0, 0, 0, 0, 0
+	local maxIntStep, sumIntKink, intSamples = 0, 0, 0
+	for y = 2, 125 do
+		local r0, g0, b0, a0 = premult(0, y)
+		local r1, g1, b1, a1 = premult(1, y)
+		local rp, gp, bp, ap = premult(255, y)
+		if a0 > 12 or ap > 12 then stripLit = stripLit + 1 end
+		local step = math.max(math.abs(r0 - rp), math.abs(g0 - gp), math.abs(b0 - bp))
+		if step > maxSeamStep then maxSeamStep = step end
+		sumSeamStep = sumSeamStep + step
+		local kink = math.max(
+			math.abs(r0 - 0.5 * (rp + r1)),
+			math.abs(g0 - 0.5 * (gp + g1)),
+			math.abs(b0 - 0.5 * (bp + b1))
+		)
+		if kink > maxSeamKink then maxSeamKink = kink end
+		sumSeamKink = sumSeamKink + kink
+		-- Sample interior columns across the strip to establish the beam's natural slope/curvature
+		for x = 16, 240, 16 do
+			local ra, ga, ba = premult(x - 1, y)
+			local rb, gb, bb = premult(x, y)
+			local rc, gc, bc = premult(x + 1, y)
+			local istep = math.max(math.abs(rb - ra), math.abs(gb - ga), math.abs(bb - ba))
+			if istep > maxIntStep then maxIntStep = istep end
+			local ikink = math.max(
+				math.abs(rb - 0.5 * (ra + rc)),
+				math.abs(gb - 0.5 * (ga + gc)),
+				math.abs(bb - 0.5 * (ba + bc))
+			)
+			sumIntKink = sumIntKink + ikink
+			intSamples = intSamples + 1
+		end
+	end
+	local meanSeamStep = sumSeamStep / 124
+	local meanSeamKink = sumSeamKink / 124
+	local meanIntKink = sumIntKink / intSamples
 	ok(stripLit >= 12, "tether middle strip has visible beam at seam (" .. stripLit .. " rows)")
-	ok(sumDiff / 124 < 6.0, string.format("tether strip horizontally periodic (mean seam diff %.2f < 6.0)", sumDiff / 124))
-	ok(maxDiff < 28.0, string.format("tether strip max seam diff %.2f < 28.0", maxDiff))
+	ok(meanSeamStep < 6.0, string.format("tether strip mean seam step %.2f < 6.0", meanSeamStep))
+	ok(maxSeamStep <= maxIntStep, string.format("tether seam step %.2f <= interior max step %.2f", maxSeamStep, maxIntStep))
+	ok(meanSeamKink <= meanIntKink * 1.5 + 1.0,
+		string.format("tether mean seam kink %.2f <= interior kink %.2f", meanSeamKink, meanIntKink))
 
 	-- Start cap (0, 128, 128, 128) and End cap (128, 128, 128, 128): 2 px transparent gutter all around + visible art
 	for _, cap in ipairs({ { name = "start_cap", x0 = 0, y0 = 128 }, { name = "end_cap", x0 = 128, y0 = 128 } }) do

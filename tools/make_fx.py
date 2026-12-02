@@ -1210,8 +1210,7 @@ def arcane_contact_sheet(sheets, total_bytes):
     f_small = _load_ui_font(11, bold=False)
 
     W = 1240
-    # Compute clean vertical sections
-    H = 1480
+    H = 1370
     img = Image.new("RGB", (W, H), bg)
     d = ImageDraw.Draw(img)
 
@@ -1260,9 +1259,9 @@ def arcane_contact_sheet(sheets, total_bytes):
     y += 140
 
     # Row 3: Soul-Shard Crystal (left) + Hourglass of Stars (right)
-    d.text((20, y), "3. SOUL-SHARD CRYSTAL  —  soul_shard.tga (512x256, 32f loop)  [BLEND, 64px cell, 2x]",
+    d.text((20, y), "3. SOUL-SHARD CRYSTAL  —  soul_shard.tga (512x256, 32f)  [BLEND, 64px]",
            fill=gold_c, font=f_head)
-    d.text((635, y), "6. HOURGLASS OF STARS  —  hourglass.tga (512x256, 24f pour + flip)  [BLEND, 64px cell, 2x]",
+    d.text((635, y), "6. HOURGLASS OF STARS  —  hourglass.tga (512x256, 24f flip)  [BLEND, 64px]",
            fill=gold_c, font=f_head)
     y += 22
     for k, fi in enumerate([0, 6, 12, 18, 24]):
@@ -1277,9 +1276,9 @@ def arcane_contact_sheet(sheets, total_bytes):
     y += 140
 
     # Row 4: Wisp Swarm (left) + Constellation Ring (right)
-    d.text((20, y), "5. WISP SWARM  —  wisp_swarm.tga (512x256, 16f fel & teal loop)  [ADD, 84px cell]",
+    d.text((20, y), "5. WISP SWARM  —  wisp_swarm.tga (512x256, 16f loop)  [ADD, 84px]",
            fill=teal_c, font=f_head)
-    d.text((635, y), "8. CONSTELLATION RING  —  constellation_ring.tga (512x256, 16f twinkle loop)  [ADD, 84px cell]",
+    d.text((635, y), "8. CONSTELLATION RING  —  constellation_ring.tga (512x256, 16f)  [ADD, 84px]",
            fill=teal_c, font=f_head)
     y += 22
     for k, fi in enumerate([0, 3, 6, 10, 13]):
@@ -1325,10 +1324,10 @@ def arcane_contact_sheet(sheets, total_bytes):
         by = y + row_g * 144
         d.rectangle((bx, by, bx + 388, by + 132), fill=panel, outline=(58, 52, 98), width=1)
         d.text((bx + 10, by + 6), ARCANE_EMBLEM_LABELS[eid], fill=white_c, font=f_head)
-        for k, foff in enumerate([0, 2, 5]):
+        for k, foff in enumerate([0, 2, 3]):
             im = cell_im("title_emblems", idx_e * 10 + foff, "BLEND", 1.55)  # 99x99
             img.paste(im, (bx + 12 + k * 124, by + 26))
-    y += 300
+    y += 296
 
     # Row 7: 1:1 Actual Game Cell Strip (proof of readability at native client pixel size!)
     d.line((20, y, W - 20, y), fill=(55, 48, 92), width=1)
@@ -1342,13 +1341,13 @@ def arcane_contact_sheet(sheets, total_bytes):
         ("wisps", "wisp_swarm", 6, "ADD"),
         ("hourglass", "hourglass", 4, "BLEND"),
         ("constell", "constellation_ring", 4, "ADD"),
-    ] + [(eid[:8], "title_emblems", i * 10, "BLEND") for i, eid in enumerate(ARCANE_EMBLEM_ORDER)]
+    ] + [(eid, "title_emblems", i * 10, "BLEND") for i, eid in enumerate(ARCANE_EMBLEM_ORDER)]
     nx = 20
     for lbl, sname, fi, md in natives:
         im = cell_im(sname, fi, md, 1.0)
         img.paste(im, (nx, y))
         d.text((nx, y + im.height + 3), lbl, fill=muted_c, font=f_small)
-        nx += max(im.width + 12, 74)
+        nx += max(im.width + 14, 86)
 
     # Footer
     d.rectangle((0, H - 32, W, H), fill=panel)
