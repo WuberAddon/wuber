@@ -11,6 +11,16 @@ Holds `Wuber/Wuber.toc` (the addon load order) and `Wuber/Bindings.xml` (keybind
 Foundation layer: addon constants, rulesets, module registry, event bus, place/flight data, and lifetime stats. Read `Wuber/Core/Registry.lua`, `Wuber/Core/Base.lua`, and `Wuber/Core/Runtime.lua` first. Covered by `tests/core/` (including `tests/core/registry_test.lua`, `tests/core/base_test.lua`, and `tests/core/flightpaths_test.lua`). Easy to get wrong: never copy `W.db` or `W.Char()` into a module-level local, never loosen `W.FOUNDER_RULESET` or `W.IsCreator` in `Wuber/Core/Base.lua`, and never hand-edit generated seed or flight blocks.
 
 - `Wuber/Core/Registry.lua` (`Core.Registry`): module registry (`W.Module`, `W.Mod`, `W.CheckModules`).
+- `Wuber/Locales/deDE.lua` (`Locales.deDE`): the deDE words of Wuber (machine translated), written by `tools/i18n/i18n.lua sync`; see `docs/localisation/README.md`.
+- `Wuber/Locales/esES.lua` (`Locales.esES`): the esES words of Wuber (machine translated), written by `tools/i18n/i18n.lua sync`; see `docs/localisation/README.md`.
+- `Wuber/Locales/esMX.lua` (`Locales.esMX`): the esMX words of Wuber (machine translated), written by `tools/i18n/i18n.lua sync`; see `docs/localisation/README.md`.
+- `Wuber/Locales/frFR.lua` (`Locales.frFR`): the frFR words of Wuber (machine translated), written by `tools/i18n/i18n.lua sync`; see `docs/localisation/README.md`.
+- `Wuber/Locales/koKR.lua` (`Locales.koKR`): the koKR words of Wuber (machine translated), written by `tools/i18n/i18n.lua sync`; see `docs/localisation/README.md`.
+- `Wuber/Locales/ptBR.lua` (`Locales.ptBR`): the ptBR words of Wuber (machine translated), written by `tools/i18n/i18n.lua sync`; see `docs/localisation/README.md`.
+- `Wuber/Locales/ruRU.lua` (`Locales.ruRU`): the ruRU words of Wuber (machine translated), written by `tools/i18n/i18n.lua sync`; see `docs/localisation/README.md`.
+- `Wuber/Locales/zhCN.lua` (`Locales.zhCN`): the zhCN words of Wuber (machine translated), written by `tools/i18n/i18n.lua sync`; see `docs/localisation/README.md`.
+- `Wuber/Locales/zhTW.lua` (`Locales.zhTW`): the zhTW words of Wuber (machine translated), written by `tools/i18n/i18n.lua sync`; see `docs/localisation/README.md`.
+- `Wuber/Core/Locale.lua` (`Core.Locale`): the words in the client's language (`W.L`, `W.LC`, `W.Lf`, `W.Format`, `W.Plural`, `W.Locale`), adapted from Polestar; covered by `tests/locale/locale_test.lua`.
 - `Wuber/Core/Base.lua` (`Core.Base`): addon constants, rulesets (`W.FOUNDER_RULESET`), seed drivers (`W.SEEDS`), pioneers (`W.PIONEERS`), secret-value guards (`W.Plain`/`Str`/`Num`), and `W.InitDB`/`W.Char`/`W.Advanced`.
 - `Wuber/Core/Stats.lua` (`Core.Stats`): trip history, lifetime totals (`W.Stats`), rider tiers (`W.TIERS`), ranks (`W.RANKS`), and milestones (`W.MILESTONES`).
 - `Wuber/Core/Runtime.lua` (`Core.Runtime`): logging (`W.Print`/`Error`/`Safe`/`Debug`), timers (`W.After`/`Every`), event bus (`W.On`/`Listen`/`Fire`/`OnLogin`), name/money/text helpers, sounds, combat/group checks, and blocked-action guard.

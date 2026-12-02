@@ -1,3 +1,12 @@
+-- Module: Locales.ruRU
+-- Purpose: the Russian (ruRU) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on
+--   that client.
+-- API: W.LocalePacks.ruRU
+-- Internals: (none)
+-- Uses: (none)
+-- Later: (none)
+-- Events: (none)
+-- Standalone: yes
 -- Russian (ruRU): Wuber's words. Machine translated, corrections welcome (see "Translations" in CONTRIBUTING.md).
 -- Written by tools/i18n/i18n.lua sync; the translations are yours.
 -- Keys are the English text exactly as the code writes it: never change a key, translate the right-hand side.

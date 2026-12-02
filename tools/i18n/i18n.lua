@@ -375,6 +375,18 @@ function LIB.parseFile(src)
 	return res
 end
 
+local MODULE_HEADER = [[
+-- Module: Locales.%s
+-- Purpose: the %s (%s) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on
+--   that client.
+-- API: W.LocalePacks.%s
+-- Internals: (none)
+-- Uses: (none)
+-- Later: (none)
+-- Events: (none)
+-- Standalone: yes
+]]
+
 local HEADER = [[
 -- %s (%s): Wuber's words. Machine translated, corrections welcome (see "Translations" in CONTRIBUTING.md).
 -- Written by tools/i18n/i18n.lua sync; the translations are yours.
@@ -391,7 +403,7 @@ local HEADER = [[
 
 function LIB.render(loc, keys, few, old)
 	old = old or { entries = {}, retired = {} }
-	local out = { string.format(HEADER, LIB.NAMES[loc] or loc, loc) }
+	local out = { string.format(MODULE_HEADER, loc, LIB.NAMES[loc] or loc, loc, loc) .. string.format(HEADER, LIB.NAMES[loc] or loc, loc) }
 	out[#out + 1] = "local _, W = ..."
 	out[#out + 1] = string.format("local Mod = W.Module(%q, {})", "Locales." .. loc)
 	out[#out + 1] = "W.LocalePacks = W.LocalePacks or {}"
