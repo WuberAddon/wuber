@@ -109,11 +109,29 @@ end
 -- differs between two identical runs.
 local BASE_TEXT = { metrics = H.textMetrics, pixels = H.TEXT_PIXELS, hold = H.ALPHA_HOLD }
 
+-- (localisation) W.Lf and W.Plural never fall back quietly: a text that could not be filled (a format key with the
+-- wrong arguments, or a translation that does not fit its English) fails the test. Core/Locale.lua notes each
+-- one in W.Locale.fallbacks; a test that breaks a line on purpose empties that list itself.
+local function localeFallbacks()
+	local out = {}
+	for _, client in ipairs(H.made or {}) do
+		local Lc = client.W and client.W.Locale
+		if type(Lc) == "table" and type(Lc.fallbacks) == "table" then
+			for _, key in ipairs(Lc.fallbacks) do out[#out + 1] = tostring(client.player and client.player.name) .. ": " .. key end
+		end
+	end
+	return out
+end
+
 local function runOne(fn)
 	local ok, err = xpcall(fn, function(e) return debug.traceback(tostring(e), 2) end)
 	local left = H.forbiddenLeft()
 	if ok and #left > 0 then
 		ok, err = false, "forbidden in this client (tools/forbidden.lua), raised during the test:\n" .. table.concat(left, "\n")
+	end
+	local fell = localeFallbacks()
+	if ok and #fell > 0 then
+		ok, err = false, "W.Lf or W.Plural fell back (Core/Locale.lua: the text could not be filled):\n" .. table.concat(fell, "\n")
 	end
 	return ok, err
 end
@@ -209,7 +227,8 @@ local function driver(w, name, opts)
 	local c = w:addClient(name or ANITA, { spot = opts.spot or "Ratchet", class = "WARLOCK", channels = opts.channels,
 		secrets = opts.secrets, openMap = opts.openMap, allowMissing = not HAVE_UI or opts.addonDirs ~= nil, addonDirs = opts.addonDirs,
 		roundOne = opts.roundOne, mooLoaded = opts.mooLoaded, saved = opts.saved, faction = opts.faction, prepare = opts.prepare,
-		lockEngine = opts.netOnly or opts.lockEngine, loadRR = opts.loadRR, shards = opts.shards, simple = opts.simple })
+		lockEngine = opts.netOnly or opts.lockEngine, loadRR = opts.loadRR, shards = opts.shards, simple = opts.simple,
+		locale = opts.locale, languageOn = opts.languageOn })
 	if opts.netOnly then netOnly(c) end
 	return c
 end
@@ -219,7 +238,8 @@ local function rider(w, name, opts)
 	return w:addClient(name or TESTCHAR, { spot = opts.spot or "Orgrimmar", class = opts.class or "MAGE", channels = opts.channels,
 		money = opts.money or 100000, secrets = opts.secrets, openMap = opts.openMap, screenW = opts.screenW, screenH = opts.screenH,
 		physH = opts.physH, allowMissing = not HAVE_UI or opts.addonDirs ~= nil, addonDirs = opts.addonDirs, roundOne = opts.roundOne,
-		mooLoaded = opts.mooLoaded, saved = opts.saved, faction = opts.faction, prepare = opts.prepare, version = opts.version, simple = opts.simple })
+		mooLoaded = opts.mooLoaded, saved = opts.saved, faction = opts.faction, prepare = opts.prepare, version = opts.version, simple = opts.simple,
+		locale = opts.locale, languageOn = opts.languageOn })
 end
 
 -- the network comes up (channel joins wait for the game's own channels)

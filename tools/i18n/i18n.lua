@@ -158,9 +158,11 @@ end
 LIB.keyKind = keyKind
 
 -- -> keys (list in first-use order of { key, file, line, kind, uses, where }), byKey
+local manyForm = {} -- the keys W.Plural uses as the many form (filled by LIB.codeKeys)
 function LIB.codeKeys(root)
 	root = root or ROOT
 	local keys, byKey = {}, {}
+	manyForm = {}
 	local function add(key, file, line, kind)
 		local k = byKey[key]
 		if k then
@@ -185,6 +187,8 @@ function LIB.codeKeys(root)
 					ctx = nil
 				elseif kind == "Plural one" or kind == "Plural many" then
 					add(s.text, f, s.line, "plural")
+					-- Russian's middle form is asked of the many form only (W.Plural)
+					if kind == "Plural many" then manyForm[s.text] = true end
 				elseif kind then
 					add(s.text, f, s.line, kind)
 				end
@@ -211,7 +215,9 @@ local CODE_CALLS = { "DR%.Send", "W%.Send", "SendAddonMessage", "C_ChatInfo", "W
 	"W%.Sound", ":match", ":find", ":gsub", ":gmatch", "string%.match", "string%.find", "string%.gsub", "string%.gmatch",
 	"W%.IsBlocked", "W%.Debug", "W%.Log", "W%.Perf", "W%.Error", "error", "assert", "rawget", "rawset", "GetAddOnMetadata",
 	"IsAddOnLoaded", "LoadAddOn", "C_Map", "C_Timer", "UI%.Show", "D%.ShowScreen", "UI%.MayOpen", "setOpt", "getOpt",
-	"W%.Opt", "hooksecurefunc", "type", "tonumber", "tostring", "select", "setmetatable", "W%.Words" }
+	"W%.Opt", "hooksecurefunc", "type", "tonumber", "tostring", "select", "setmetatable", "W%.Words",
+	-- a module's own function called by name (call("Ritual"), dr("SetStation")): an identifier, never words
+	"%f[%w_]call", "%f[%w_]dr" }
 local STAY_ENGLISH_FILES = { ["Core/Locale.lua"] = true, ["Core/Words.lua"] = true, ["Net/Transport.lua"] = true, ["Net/Base.lua"] = true, ["Core/Registry.lua"] = true }
 local GAME_FILES = { ["Core/Places.lua"] = true, ["Core/Flights.lua"] = true, ["Core/FlightPaths.lua"] = true,
 	["Core/FlightTimes.lua"] = true, ["Drive/Places.lua"] = true }
@@ -227,6 +233,9 @@ local function pathish(t)
 		or t:find("^|[cTtrA]")
 end
 
+-- The game's own names the code writes in English (the /cast name, by spell id in the game): never a key
+local GAME_TEXTS = { ["Ritual of Summoning"] = true }
+
 -- -> group ("key", "static", "concat", "format", "english", "game") or nil (not words)
 function LIB.classify(file, s)
 	local t = s.text:gsub("^%s+", ""):gsub("%s+$", "")
@@ -240,7 +249,7 @@ function LIB.classify(file, s)
 		if s.before:find(c .. "%s*%(?%s*$") then return "english" end
 	end
 	if t:find("[Wuber]", 1, true) then return "english" end
-	if GAME_FILES[file] then return "game" end
+	if GAME_FILES[file] or GAME_TEXTS[t] then return "game" end
 	if s.before:find("%.%.%s*$") or (s.after or ""):find("^%s*%.%.") then return "concat" end
 	if t:find("%%[%-%+ #0]*%d*%.?%d*[sdif]") then return "format" end
 	return "static"
@@ -282,7 +291,7 @@ function LIB.allKeys(root)
 	end
 	local few = {}
 	for _, k in ipairs(keys) do
-		if k.kind == "plural" then few[#few + 1] = "plural few: " .. k.key end
+		if k.kind == "plural" and manyForm[k.key] then few[#few + 1] = "plural few: " .. k.key end
 	end
 	-- stable: first by the file's place in the .toc, then by line
 	local order = {}

@@ -3,18 +3,18 @@
 --   missing key shows itself, so a client without a translation reads English. The translations are
 --   Wuber/Locales/<locale>.lua (one per language, listed in Wuber.toc before this file); each adds a function to
 --   W.LocalePacks, and this file runs the client's one at load, before any file that reads W.L at load.
--- API: W.L, W.LC, W.Lf, W.Format, W.Plural, W.Locale (Code, Client, LANGUAGES, CHOICES, PluralForm, Font, font,
---   ScriptFont, Use, Packs)
--- Internals: L, packs, apply, english, pluralRule, FONTS
+-- API: W.L, W.LC, W.Lf, W.Format, W.Plural, W.Locale (Code, Client, LANGUAGES, CHOICES, ON, Wanted, Active, Saved,
+--   Command, fallbacks, PluralForm, Font, font, ScriptFont, Use, Packs)
+-- Internals: L, packs, apply, english, pluralRule, FONTS, fellBack
 -- Uses: (none)
 -- Later: (none)
 -- Events: (none)
 -- Standalone: yes
--- Test: tests/locale/locale_test.lua
+-- Test: tests/locale/gate_test.lua
 -- From: Polestar (addon/Polestar/Core/Init.lua "Translations", Core/Locale.lua and Theme/Theme.lua ScriptFont),
 --   Copyright (c) 2026 The Polestar authors, GPL-3.0 (see docs/THIRD-PARTY.md).
 --   Modified for Wuber: one Lua file per language inside the Wuber folder instead of a load-on-demand addon per
---   language; the client's language only (no Language setting yet); esMX falls back to esES; W.Format with its
+--   language; the client's language only, behind the language gate (Locale.ON, below); esMX falls back to esES; W.Format with its
 --   own %n$ positions so the fake game (plain Lua 5.1) and the client run the same code; W.Plural with each
 --   language's plural rule; the client's own font for Cyrillic, Korean and Chinese (Wuber's Inter is Latin-only).
 --
@@ -24,6 +24,11 @@
 --   W.Lf("%s is on the way", name)       a sentence with names or numbers: one key, never pieces glued with ..
 --   W.Plural(n, "%d Soul Shard", "%d Soul Shards")   one key per English form; ruRU adds "plural few: <many>"
 -- Never through W.L: what is sent to other players' addons, saved, compared or matched in chat.
+--
+-- The language gate: every client shows English until its language is switched on for players in Locale.ON
+-- (2.5.0 does that, only for the languages whose letters were seen on a real client). A hotfix cut from main
+-- in between therefore ships no half-translated screens. For testing, one saved switch (WuberDB.languageTest,
+-- set by /wuber language on) shows the client's own language after a /reload.
 
 local _, W = ...
 local Mod = W.Module("Core.Locale", {})
@@ -67,17 +72,28 @@ function W.Format(fmt, ...)
 	return format(fmt, ...)
 end
 
+local Locale = {}
+W.Locale = Locale
+
+-- Every time W.Lf or W.Plural could not fill its text and fell back (the English, or the bare key), the key is
+-- noted here (the first 20). The fake game fails any test that leaves one (tests/run.lua): an English client
+-- must never take that path, and a translation must fit its English. A test that breaks a line on purpose
+-- empties the list itself.
+Locale.fallbacks = {}
+local function fellBack(key)
+	local list = Locale.fallbacks
+	if type(list) == "table" and #list < 20 then list[#list + 1] = tostring(key) end
+end
+
 -- The translation of the format key, filled in. A translation whose places do not fit the arguments (a broken
 -- line in a language file) falls back to the English, so a typo never stops a screen.
 function W.Lf(key, ...)
 	local ok, text = pcall(W.Format, L[key], ...)
 	if ok and text then return text end
+	fellBack(key)
 	local okE, english = pcall(W.Format, key, ...)
 	return okE and english or tostring(key)
 end
-
-local Locale = {}
-W.Locale = Locale
 
 -- The languages Wuber ships a file for (the same list as Polestar's), named in their own language for the
 -- settings and in English for the files. A client in another language (itIT) plays in English.
@@ -96,6 +112,21 @@ local function english(loc) return loc == nil or loc == "enUS" or loc == "enGB" 
 local client = type(GetLocale) == "function" and GetLocale() or "enUS"
 if type(client) ~= "string" or english(client) then client = "enUS" end
 local shown = "enUS"
+
+-- The language gate: the languages switched on for players. Empty until 2.5.0: every client reads English.
+-- A language goes in only once its letters were seen on a real client (the Lab's glyph strip).
+Locale.ON = {}
+
+-- The language Wuber shows on this client: its own when that is switched on for players, or when the saved
+-- test switch is on (db: WuberDB); English otherwise.
+function Locale.Wanted(db)
+	if client == "enUS" then return "enUS" end
+	if Locale.ON[client] == true then return client end
+	-- (the fake game only: tests/harness.lua sets it for a client made with languageOn, as if switched on)
+	if W.languageOnForTests == true then return client end
+	if type(db) == "table" and db.languageTest == true then return client end
+	return "enUS"
+end
 
 -- The plural form a count takes in a language: "one", "few" or "many" (CLDR's rules, cut to what the
 -- shipped languages need). English, German, Spanish: one for 1. French and Brazilian Portuguese: one for 0
@@ -131,6 +162,7 @@ function W.Plural(n, one, many, ...)
 	end
 	local ok, text = pcall(W.Format, fmt, n, ...)
 	if ok and text then return text end
+	fellBack(many)
 	local okE, english = pcall(W.Format, (n == 1) and one or many, n, ...)
 	return okE and english or tostring(many)
 end
@@ -153,6 +185,7 @@ end
 
 function Locale.Code() return shown end
 function Locale.Client() return client end
+function Locale.Active() return shown ~= "enUS" end
 
 -- Tests and the language preview: show another language. fn (optional) is that language's pack, read from its
 -- file by the caller: in the game only the client's own pack is kept once it is in, to free the memory.
@@ -188,15 +221,51 @@ function Locale.ScriptFont(text)
 	return SCRIPT_FONTS[text:byte(at) >= 234 and "hangul" or "han"]
 end
 
-apply(client)
+-- the languages a client can still need: its own (and the one its own falls back to)
+local function keepOnly(loc)
+	local keep = {}
+	keep[loc] = packs[loc]
+	if FALLBACK[loc] then keep[FALLBACK[loc]] = packs[FALLBACK[loc]] end
+	packs = keep
+end
+
+-- The game hands Wuber its saved settings only after every file has loaded, so at load only Locale.ON can
+-- switch a language on; the saved test switch is read at ADDON_LOADED (Locale.Saved, from Core/Runtime.lua).
+apply(Locale.Wanted(nil))
 -- read by Theme/Tokens.lua while the files load (a field, not a call: tools/check.lua's load-time rule)
 Locale.font = Locale.Font()
--- the other languages are not needed in the game: let them go
-do
-	local keep = {}
-	keep[shown] = packs[shown]
-	if FALLBACK[shown] then keep[FALLBACK[shown]] = packs[FALLBACK[shown]] end
-	packs = keep
+-- the other languages are not needed in the game: let them go (the client's own stays until the saved
+-- switch is read)
+keepOnly(client)
+
+-- ADDON_LOADED: the saved test switch. The words change; a font chosen at load (Locale.font) does not.
+function Locale.Saved(db)
+	local want = Locale.Wanted(db)
+	-- (a language whose pack was let go comes back only with a /reload)
+	if want ~= shown and (want == "enUS" or packs[want] ~= nil) then apply(want) end
+	keepOnly(shown)
+end
+
+-- /wuber language [on|off]: the test switch. The fake game and the Lab use it to see the client's language
+-- before it is switched on for players.
+function Locale.Command(rest)
+	local word = (type(rest) == "string" and rest or ""):lower():match("^%s*(%S*)") or ""
+	local name = Locale.LANGUAGES[client]
+	local db = W.db
+	if word == "on" or word == "off" then
+		if type(db) == "table" then db.languageTest = (word == "on") or nil end
+		Locale.Saved(db)
+	end
+	if client == "enUS" then
+		W.Print(L["The game client is in English: Wuber shows English."])
+	elseif shown == client then
+		W.Print(W.Lf("Language test on: Wuber shows %s (%s). /wuber language off goes back to English.", name or client, client))
+	elseif type(db) == "table" and db.languageTest == true then
+		W.Print(W.Lf("Language test on: Wuber shows %s (%s) after a /reload.", name or client, client))
+	else
+		W.Print(W.Lf("Wuber shows English: %s (%s) is not switched on yet. /wuber language on tries it.", name or client, client))
+	end
+	return shown
 end
 
 Mod.L, Mod.apply = L, apply
