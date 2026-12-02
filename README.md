@@ -44,7 +44,7 @@ You need Lua 5.1 (not LuaJIT; the tests rely on 5.1's table order), Python 3, an
 Work is tracked in the Issues tab. Open a branch, make the change with a test, open a pull request. Any new words that players see need the maintainer's approval first. See CONTRIBUTING.md.
 
 ## Credits
-Font: Inter (SIL Open Font License 1.1). Logo art by Anita Lift.
+Font: Inter (SIL Open Font License 1.1). Logo art by Anita Lift. Arcane effects pack: six pieces from the Google pack and three from the Claude pack, rendered with Blender (see docs/FX-REPORT.md).
 
 ## Licence
 GNU General Public License, version 3 only (GPL-3.0-only; see LICENSE). Releases tagged before this change stay under the MIT License. Inter fonts are under the SIL Open Font License; the art and logo are not relicensed (see NOTICE and docs/THIRD-PARTY.md).
