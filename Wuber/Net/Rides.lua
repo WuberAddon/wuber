@@ -772,11 +772,14 @@ function W.PayFare()
 	end
 	local fare = clamp(localInt(r.price) or 0, 0, NETK.MAX_PRICE)
 	if fare <= 0 then return false, "This ride costs nothing, so there is nothing to pay." end
+	-- part of it may be paid already (a trade that took only some): what is left is what the purse must cover
+	local left = fare - (localInt(r.paidSoFar) or 0)
+	if left <= 0 then left = fare end
 	local m = money()
-	if m and m < fare then return false, "You need " .. W.Money(fare) .. "." end
+	if m and m < left then return false, "You need " .. W.Money(left) .. "." end
 	if W.InCombat() then return false, "Leave combat first." end
 	r.moneyBefore = r.moneyBefore or m
-	return true, W.FareSteps(fare)
+	return true, W.FareSteps(left)
 end
 
 -- Whether `key` may take this ride's fare (SPEC5 tradecheck; review 2.2 #1): the driver, the
