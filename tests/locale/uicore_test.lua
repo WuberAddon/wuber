@@ -25,7 +25,7 @@ local PACK = table.concat({
 
 local function client(locale)
 	local w = T.newWorld()
-	local c = w:addClient("Lingo", { spot = "Orgrimmar", class = "MAGE", locale = locale,
+	local c = w:addClient("Lingo", { spot = "Orgrimmar", class = "MAGE", locale = locale, languageOn = locale ~= nil,
 		rewrite = function(addon, file, text)
 			if addon == "Wuber" and file:gsub("\\", "/") == "Locales/deDE.lua" then return PACK end
 			return text
