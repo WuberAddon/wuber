@@ -166,8 +166,9 @@ W.Listen("RATING", function(id, name, stars) FX.OnRating(id, name, stars) end)
 W.Listen("PAID", function(id) FX.OnPaid(id) end) -- if NET ever fires it
 W.Listen("DRIVE_RITUAL", function(...) FX.OnDriveRitual(...) end)
 W.Listen("DRIVE_PAID", function(...) FX.OnDrivePaid(...) end)
+-- Effects (fx) or Reduce motion (FX.Mode reads "off" while it is on): every flipbook on screen takes the new mode now
 W.Listen("SETTINGS", function(key)
-	if key == nil or key == "fx" then FX.Refresh() end
+	if key == nil or key == "fx" or key == "reduceMotion" then FX.Refresh() end
 end)
 
 W.On("PLAYER_LEAVING_WORLD", function() loading = true end)
