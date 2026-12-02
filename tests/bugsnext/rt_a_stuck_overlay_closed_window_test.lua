@@ -37,7 +37,7 @@ test("red-team a: the Cancel overlay over a closed window in a fight does not ca
 	r.W.UI.Toggle()
 	w:advance(1)
 	ok(not (r.W.UI.state.win and r.W.UI.state.win:IsShown()), "the window is closed")
-	if H.visible(b) then r:click(b) w:advance(1) end
+	if H.visible(b) then r:clickOn(b) w:advance(1) end
 	eq(T.rideState(r), state0, "the ride was not cancelled by a click on an overlay over nothing")
 	T.clean(w)
 end)
@@ -57,7 +57,7 @@ test("red-team a: the GO ONLINE overlay over a closed window in a fight does not
 	d.W.UI.Toggle()
 	w:advance(1)
 	ok(not (d.W.UI.state.win and d.W.UI.state.win:IsShown()), "the window is closed")
-	if H.visible(b) then d:click(b) w:advance(1) end
+	if H.visible(b) then d:clickOn(b) w:advance(1) end
 	ok(not d.W.Drive.IsOpen(), "a click on an overlay over nothing did not open the driver for business")
 	T.clean(w)
 end)
