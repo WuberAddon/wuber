@@ -7,9 +7,9 @@ local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 
 -- a client whose game is in another language (the fake's GetLocale says so before Wuber loads)
-local function client(locale, saved)
+local function client(locale, saved, languageOn)
 	local w = T.newWorld()
-	local c = w:addClient("Lockale", { spot = "Orgrimmar", class = "MAGE", saved = saved,
+	local c = w:addClient("Lockale", { spot = "Orgrimmar", class = "MAGE", saved = saved, languageOn = languageOn,
 		prepare = locale and function(env) env.GetLocale = function() return locale end end or nil })
 	return c.W, w, c
 end
@@ -70,6 +70,16 @@ test("language gate: a German client loaded with the test switch saved on asks f
 	-- this step ships no language file yet: with no German pack the words stay English, without an error
 	eq(W.L["Open"], "Open", "no German pack: English")
 	T.clean(w)
+end)
+
+test("language gate: the fake game's languageOn client wants its language from the first file on", function()
+	local W, w = client("deDE", nil, true)
+	eq(W.Locale.Wanted(nil), "deDE", "wanted at load, before saved settings")
+	eq(next(W.Locale.ON), nil, "still no language switched on for players")
+	local Wen, w2 = client(nil, nil, true)
+	eq(Wen.Locale.Wanted(nil), "enUS", "an English client stays English")
+	T.clean(w)
+	T.clean(w2)
 end)
 
 test("language gate: /wuber language on and off set the saved switch and say what Wuber shows", function()

@@ -6897,6 +6897,9 @@ function World:addClient(name, opts)
 		local files, dir = H.tocFiles(addon, client.addonDirs and client.addonDirs[addon])
 		if not files then error("no TOC for " .. addon) end
 		local ns = {}
+		-- (localisation, Core/Locale.lua's language gate) opts.languageOn: this Wuber shows the client's language from
+		-- the first file on, as a language switched on for players does (W.Locale.ON); the game never sets it
+		if addon == "Wuber" and opts.languageOn then ns.languageOnForTests = true end
 		client.ns[addon] = ns
 		local savedName = addon == "Wuber" and "WuberDB" or (addon .. "DB")
 		if client.saved[addon] ~= nil then rawset(env, savedName, client.saved[addon]) end

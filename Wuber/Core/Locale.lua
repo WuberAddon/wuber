@@ -122,6 +122,8 @@ Locale.ON = {}
 function Locale.Wanted(db)
 	if client == "enUS" then return "enUS" end
 	if Locale.ON[client] == true then return client end
+	-- (the fake game only: tests/harness.lua sets it for a client made with languageOn, as if switched on)
+	if W.languageOnForTests == true then return client end
 	if type(db) == "table" and db.languageTest == true then return client end
 	return "enUS"
 end
