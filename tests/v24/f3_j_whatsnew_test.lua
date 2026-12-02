@@ -4,9 +4,8 @@
 local T = ...
 local H, test, eq, ok = T.H, T.test, T.eq, T.ok
 
--- asBuilt: the window keeps the version the files say, also in a transcript run on a stamped tree
-local function login(w, saved, asBuilt)
-	local c = T.rider(w, T.TESTCHAR, { saved = saved, asBuilt = asBuilt })
+local function login(w, saved)
+	local c = T.rider(w, T.TESTCHAR, { saved = saved })
 	local W = c.W
 	return c, W, W.Mod("UI.WhatsNew")
 end
@@ -94,7 +93,8 @@ end)
 
 test("v24 whatsnew: a version with no entry shows no card; -dev counts as the release", function()
 	local w = T.newWorld()
-	local c, W, Mod = login(w, updated(), true)
+	w.asBuilt = true -- (the files' own version, also in a transcript run on a stamped tree)
+	local c, W, Mod = login(w, updated())
 	eq(W.VERSION, "2.4.9", "this branch's version")
 	eq(Mod.Version(), "2.4.9", "2.4.9 is 2.4.9")
 	W.VERSION = "2.4.9-dev"
