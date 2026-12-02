@@ -63,9 +63,9 @@ Mod.NOTES["2.4.8"] = {
 	W.L["Exit the game completely and start it again once: this update adds new files."],
 }
 Mod.NOTES["2.4.9"] = {
-	title = "What's new in Wuber 2.4",
-	"Drivers: a crew member who disconnects no longer counts as one of your 2 helpers, and the small console's Open is greyed out until your crew is in the group.",
-	"Reduce motion now stops the arcane effects at once.",
+	title = W.L["What's new in Wuber 2.4"],
+	W.L["Drivers: a crew member who disconnects no longer counts as one of your 2 helpers, and the small console's Open is greyed out until your crew is in the group."],
+	W.L["Reduce motion now stops the arcane effects at once."],
 }
 Mod.NOTES["2.4.2"] = Mod.NOTES["2.4.3"] -- the same card for a 2.4.2 build (no new words; 2.4.3 only fixes and polishes)
 

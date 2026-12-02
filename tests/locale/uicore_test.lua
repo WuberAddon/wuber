@@ -20,6 +20,8 @@ local PACK = table.concat({
 	'L["Tips are on. The next one shows when you open Wuber."] = "Tipps sind an. Der nächste kommt, wenn du Wuber öffnest."',
 	'L["Pioneer"] = "Pionier"',
 	'L["Wide"] = "Breit"',
+	'L["What\'s new in Wuber 2.4"] = "Neu in Wuber 2.4"',
+	'L["Reduce motion now stops the arcane effects at once."] = "Weniger Bewegung stoppt die Arkan-Effekte sofort."',
 	"end",
 }, "\n")
 
@@ -70,5 +72,13 @@ test("locale ui-core: an English client reads the same English as before", funct
 	eq(W.Ago(5), "just now", "a moment ago")
 	c:slash("/wuber tips")
 	ok(said(c, "Tips are on."), "English chat line: " .. table.concat(c.chatLines, " | "))
+	T.clean(w)
+end)
+
+test("locale ui-core: a German client reads the 2.4.9 What's new card in German (UI/WhatsNew.lua)", function()
+	local W, w = client("deDE")
+	local card = W.Mod("UI.WhatsNew").NOTES["2.4.9"]
+	eq(card.title, "Neu in Wuber 2.4", "card title")
+	eq(card[2], "Weniger Bewegung stoppt die Arkan-Effekte sofort.", "card line")
 	T.clean(w)
 end)
