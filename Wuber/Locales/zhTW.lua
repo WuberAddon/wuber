@@ -24,6 +24,12 @@ local Mod = W.Module("Locales.zhTW", {})
 W.LocalePacks = W.LocalePacks or {}
 W.LocalePacks.zhTW = function(L)
 
+-- Core/Locale.lua
+L["The game client is in English: Wuber shows English."] = "遊戲用戶端為英文：Wuber 顯示英文。"
+L["Language test on: Wuber shows %s (%s). /wuber language off goes back to English."] = "語言測試已開啟：Wuber 顯示為 %s（%s）。/wuber language off 恢復英文。"
+L["Language test on: Wuber shows %s (%s) after a /reload."] = "語言測試已開啟：/reload 後 Wuber 將顯示為 %s（%s）。"
+L["Wuber shows English: %s (%s) is not switched on yet. /wuber language on tries it."] = "Wuber 顯示英文：%s（%s）尚未開啟。/wuber language on 可試用。"
+
 -- Core/Stats.lua (not converted yet)
 L["Bronze"] = "青銅"
 L["Gold"] = "黃金"
@@ -122,6 +128,18 @@ L["Leave combat first."] = "請先脫離戰鬥。"
 L["Trade complete."] = "交易完成。"
 
 -- Net/Outreach.lua (not converted yet)
+-- L["Allgemein"] = "Allgemein"
+-- L["Generale"] = "Generale"
+-- L["Geral"] = "Geral"
+-- L["Comercio"] = "Comercio"
+-- L["Commerce"] = "Commerce"
+-- L["Commercio"] = "Commercio"
+-- L["Handel"] = "Handel"
+-- L["Comercio (Servicios)"] = "Comercio (Servicios)"
+-- L["Commerce (Services)"] = "Commerce (Services)"
+-- L["Commercio (Servizi)"] = "Commercio (Servizi)"
+-- L["Comércio (Serviços)"] = "Comércio (Serviços)"
+-- L["Handel (Dienstleistungen)"] = "Handel (Dienstleistungen)"
 L["1 driver by whisper"] = "1 位司機 (密語)"
 L["Network: not joined. Requests still work by whisper."] = "網路:尚未加入。仍可透過密語提出請求。"
 L["realm unknown"] = "伺服器未知"
@@ -1783,6 +1801,7 @@ L["Only your crew's Warlocks can pause"] = "只有你車隊的術士可以暫停
 L["Couldn't make the advert"] = "無法製作廣告"
 L["Join Trade or General first"] = "請先加入交易或綜合頻道"
 L["Not in combat"] = "非戰鬥中"
+-- L["No adverts while your crew is not complete."] = "No adverts while your crew is not complete."
 L["Your advert line was refused by the spam check. Change it in Messages."] = "你的廣告行被垃圾訊息檢查拒絕。請在「訊息」中修改。"
 L["Couldn't post the advert"] = "無法發佈廣告"
 L["Advertise"] = "廣告"
