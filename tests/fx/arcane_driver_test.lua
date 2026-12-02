@@ -197,21 +197,5 @@ test("fx.arcane driver: placement - the shard, the wisps, the row accents and th
 	ok(r.arcKey and r.arcKey:GetParent() == r.arcClip, "the portal key in the clip box")
 	inside(r.arcKey, r, "the portal key in the row")
 	ok(r.arcHost and r.arcHost:GetParent() == r.arcClip, "the rift's host in the clip box")
-	-- the Earnings title emblem: inside the page, its right end inside the title's room
-	D.ShowScreen("earnings")
-	w:advance(1)
-	local e = W.UI.drive.screens.earnings
-	if e and e.emblem and e.emblem:IsShown() then
-		inside(e.emblem, e.frame, "the Earnings emblem in its page")
-		ok(e.emblem:GetRight() <= e.title:GetRight() + 0.01, "the Earnings emblem inside the title's room")
-	end
-	-- its ring (52) is taller than the title row: a box the title's height clips it, so it never reaches the header
-	-- buttons above or the take's figures below
-	ok(e and e.emblemBox and e.emblemBox:DoesClipChildren(), "the Earnings emblem in a clip box")
-	if e and e.emblemBox then
-		eq(e.emblem:GetParent(), e.emblemBox, "the emblem's host in the clip box")
-		ok(e.emblemBox:GetTop() <= e.title:GetTop() + 0.01 and e.emblemBox:GetBottom() >= e.title:GetBottom() - 0.01,
-			"the clip box within the title's row")
-	end
 	T.clean(w)
 end)

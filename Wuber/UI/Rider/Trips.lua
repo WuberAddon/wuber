@@ -236,15 +236,6 @@ function UI.BuildTrips(body)
 	tr.title = T.Text(c, "display", "white", "LEFT", "bold")
 	tr.title:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -4)
 	tr.title:SetText("Trips")
-	-- (arcane fx) a rider who also drives: their driver title's emblem at the right end of the page title, the
-	-- constellation ring behind it (W.FX.TitleEmblem: click-through, no text; moves on Full only). fillLevel sets it.
-	if W.FX and type(W.FX.TitleEmblem) == "function" then
-		tr.emblem = W.FX.TitleEmblem(c, 28, 44)
-		if tr.emblem then
-			tr.emblem:SetPoint("CENTER", c, "TOPRIGHT", -(PAD + 26), -24) -- the ring 2 under the page's top, clear of the hero card
-			tr.emblem:Hide()
-		end
-	end
 	tr.hero = buildHero(c)
 	tr.hero:SetPoint("TOP", c, "TOP", 0, -48)
 	local lv = T.Card(c, INNER, 100, { colour = "card", radius = 22 })
@@ -425,7 +416,6 @@ end
 
 local function fillLevel(st)
 	local lv = tr.level
-	if tr.emblem and W.FX and type(W.FX.MyTitle) == "function" then tr.emblem:SetTitle(W.FX.MyTitle(true)) end
 	local tier, rides, from, nextAt
 	if type(W.TierProgress) == "function" then tier, rides, from, nextAt = call(W.TierProgress) end
 	-- (round 13, I12) one number on the whole page: the rides the line under the time saved
