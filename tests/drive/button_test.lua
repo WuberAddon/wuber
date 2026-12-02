@@ -198,7 +198,7 @@ local function evaluate(code)
 			count = function() return 12 end, due = function() return 1999900 end, now = function() return 0 end,
 			CALL_AGAIN = 30, n = 12,
 			-- the words go through W.L (localisation): the English key is the text, as on an English client
-			W = { L = setmetatable({}, { __index = function(_, k) return k end }) },
+			W = setmetatable({ L = setmetatable({}, { __index = function(_, k) return k end }) }, { __index = function() if truthy then return stub end return nil end }),
 		}, { __index = function() if truthy then return stub end return nil end })
 		local fn = loadstring(code)
 		if fn then
