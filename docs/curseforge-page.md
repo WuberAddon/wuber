@@ -1,6 +1,6 @@
 # CurseForge page text
 
-The text of Wuber's CurseForge description, as a plain file so it can be reviewed in a pull request. The one-line HTML to paste into the CurseForge editor (Source view) is `release/curseforge-page.html`; keep the two in step. The text for the changelog box is in `docs/release-notes-2.4.3.md`.
+The text of Wuber's CurseForge description, as a plain file so it can be reviewed in a pull request. The one-line HTML to paste into the CurseForge editor (Source view) is `release/curseforge-page.html`; keep the two in step. The text for the changelog box is in `docs/release-notes-2.4.8.md`.
 
 Rules for this page: never describe Wuber's price and never call Wuber free (only the separate OpenMap addon is free); every claim must match the current release and the code; features listed under "Not yet tried in the real game" in the release notes are not promoted here; the pictures are uploaded on the project's Images tab and are retaken for each release.
 
@@ -35,7 +35,8 @@ Type `/wuber` (or `/ride`) or click the minimap button to open it; a short first
 
 - **One big button:** each click does the next step (invite, greet, summon, thank, remove from the group) and holds back when a rider already has a summon waiting. Wuber never casts or trades for you: every cast and trade is your own click. Summoning still needs a Warlock and people at the destination to click the portal.
 - **Find buyers:** take bookings from riders, or pick up buyers from whispers and chat. Auto mode invites by itself only when a whisper clearly asks for a ride; anything it is not sure about waits in your list as a lead you can click, and "Oops, wrong invite" on a rider's row sorts out a mistake.
-- **Run it your way:** alone, with Warlock friends, or with several game windows of your own as a crew. "Raid summons" lets you run summons for your own raid at no charge, with the Warlocks you pick.
+- **Run it your way:** with Warlock friends, or with several game windows of your own as a crew. "Raid summons" lets you run summons for your own raid at no charge, with the Warlocks you pick.
+- **Bring 2 helpers:** a summon needs two more players to click the portal, so a driver needs 2 helpers in their group before they can open. Until then "Open" is greyed out and says what is missing.
 - **See how you are doing:** the Drive tab shows your gold per open hour, a "Best hours" grid and, once enough summons are counted, your own average summon time ("Your summons"). Your driver title comes from summons that riders confirm.
 - **Note for riders (new, not yet tried in the real game):** Settings, Driving, "Note for riders" is empty, so nothing is added, until you type one. Every Wuber user on your realm and faction sees it while you are open. "What riders see about you", right above "List me in Wuber's starter list", says plainly everything riders can see while you are open.
 
@@ -51,7 +52,8 @@ Wuber now starts in Simple mode. Riders see the map, the drivers and one main bu
 
 ## What is new in 2.4.3
 
-- **Wuber 2.4.7 adds new addon files: exit the game completely and start it again. A `/reload` is not enough.**
+- **Wuber 2.4.8 adds new addon files: exit the game completely and start it again. A `/reload` is not enough.**
+- 2.4.8: new arcane effects on the rider and driver screens, and a soul-shard crystal beside the shard count. Settings, Sound, "Effects" turns them down (Light) or off.
 - Simple mode by default, with "Advanced mode" one switch away.
 - A calmer look: Ride, Trips and Drive tabs at the bottom, flat cards, "Reduce motion", a "Theme" switcher in Settings ("Classic", "Daylight", "Night", "Fel" — applies live without `/reload`), and a bar at the top that follows your ride.
 - Price tags on the flight master's map, and a "Wuber only" view of the world map.

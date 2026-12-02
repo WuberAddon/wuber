@@ -3,7 +3,7 @@
 ## Notes: Call a summon like a ride: see which Warlocks are online, where they are and their price, and request one with a click. Warlocks can drive too.
 ## Author: Anita Lift
 ## X-License: GPL-3.0-only
-## Version: 2.4.7
+## Version: 2.4.8
 ## IconTexture: Interface\AddOns\Wuber\Media\icon
 ## SavedVariables: WuberDB
 ## OptionalDeps: OpenMap
