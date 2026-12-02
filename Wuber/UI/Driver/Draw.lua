@@ -114,7 +114,7 @@ function D.PaintFuel(g)
 	if type(g) ~= "table" or not g.num then return end
 	local n, colour = D.FuelInfo()
 	-- (arcane fx) the soul-shard crystal beside the count while a Warlock is open and not paused, out of combat.
-	-- (2.4.8.1) the automatic pause (crew not complete, away, in an instance, on a flight) is a pause too
+	-- (2.4.9) the automatic pause (crew not complete, away, in an instance, on a flight) is a pause too
 	if type(g.SetCrystal) == "function" then
 		g:SetCrystal(n ~= nil and IsWarlock() and IsOpen() and not IsPaused() and dr("AutoPauseReason") == nil
 			and not inCombat())

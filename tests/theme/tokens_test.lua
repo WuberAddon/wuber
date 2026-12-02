@@ -74,6 +74,9 @@ test("Theme.Tokens: a theme switch paints backdrops and repaints in registration
 	local env = w.clients[1].env
 	Th.ApplyTheme(Th.DEFAULT_THEME, true)
 	local made, order, calls = {}, {}, {}
+	-- the owners are held here: Th.OnTheme keeps them weakly, so a garbage collection during the test (more likely
+	-- since the language files load) would drop unreferenced ones and their repaints
+	local owners = {}
 	local N = 60
 	for i = 1, N do
 		local f = env.CreateFrame("Frame", nil, env.UIParent)
@@ -81,6 +84,7 @@ test("Theme.Tokens: a theme switch paints backdrops and repaints in registration
 		f.CreateTexture = function(self, ...) made[#made + 1] = i return mk(self, ...) end
 		Th.RegisterBackdrop(f)
 		local o = {}
+		owners[i] = o
 		Th.OnTheme(o, function() calls[#calls + 1] = i end)
 		order[i] = i
 	end

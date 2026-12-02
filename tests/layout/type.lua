@@ -16,6 +16,10 @@ function Type.allowed(c)
 	-- (a tree from before the scale, T.SCALE missing, is judged by the same seven)
 	for _, px in ipairs(type(T.SCALE) == "table" and T.SCALE or { 11, 12, 14, 17, 22, 28, 40 }) do out.sizes[px] = true end
 	for _, path in pairs(T.FONTS) do out.files[tostring(path):gsub("/", "\\"):lower()] = true end
+	-- (localisation) a Russian, Korean or Chinese client draws Wuber in its own font (Core/Locale.lua W.Locale.font),
+	-- the theme's one file then: Inter has no Cyrillic, Hangul or Han
+	local lf = type(W.Locale) == "table" and W.Locale.font
+	if type(lf) == "string" then out.files[lf:gsub("/", "\\"):lower()] = true end
 	return out
 end
 

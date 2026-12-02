@@ -611,6 +611,8 @@ local function run(msg)
 		return select(2, W.Safe("perf", W.Perf.Command, rest))
 	elseif cmd == "emblem" and type(W.Emblem) == "table" then
 		W.Safe("emblem", W.Emblem.Command, rest)
+	elseif cmd == "language" and type(W.Locale) == "table" and type(W.Locale.Command) == "function" then
+		W.Safe("language", W.Locale.Command, rest)
 	else
 		help() -- "help", "settings", "options" or anything else: the Settings screen
 	end
