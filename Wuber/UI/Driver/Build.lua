@@ -53,6 +53,7 @@ function D.FuelGauge(parent, w, h, px)
 	g.num:SetText("")
 	g.ch = h
 	function g:SetShards(text, colour)
+		self.shardText, self.shardColour = text, colour
 		self.num:SetWidth(200) -- room first, so the words are fitted at their own size
 		self.num:SetText(text)
 		self.num:SetTextColor(T.RGB(colour))
@@ -83,6 +84,14 @@ function D.FuelGauge(parent, w, h, px)
 		end
 		if self.crystalBox then self.crystalBox:SetShown(on) end
 		self.crystalOn = on and self.crystal ~= nil
+	end
+	-- (arcane fx) g:YieldCrystal(): the crystal is decoration: when the strip is short of room it hides and the gauge
+	-- gives its room back (true when it did). The next paint asks again.
+	function g:YieldCrystal()
+		if not self.crystalOn then return false end
+		self:SetCrystal(false)
+		self:SetShards(self.shardText or "", self.shardColour or "white")
+		return true
 	end
 	g:EnableMouse(true)
 	T.Tip(g, "Soul Shards", function()
@@ -255,6 +264,10 @@ local function layStatus(v)
 		s.rides:SetPoint("RIGHT", s, "RIGHT", -2, 0)
 		s.gold:ClearAllPoints()
 		s.gold:SetPoint("RIGHT", s.rides, "LEFT", -3, 0)
+	end
+	-- (arcane fx) the fare would still be cut short at its smallest size: the shard crystal gives its room back first
+	if fareOn and room < fmin and s.fuel and type(s.fuel.YieldCrystal) == "function" and s.fuel:YieldCrystal() then
+		return layStatus(v)
 	end
 	s.rides:SetWidth(rw)
 	s.gold:SetWidth(gw)

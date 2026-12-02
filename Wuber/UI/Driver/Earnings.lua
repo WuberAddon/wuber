@@ -639,7 +639,15 @@ D.screens.earnings = function(parent)
 	-- behind it (W.FX.TitleEmblem: plain click-through frames with no text; the emblem turns and the ring shows on
 	-- Full only). It follows the title each time the page shows.
 	if W.FX and type(W.FX.TitleEmblem) == "function" then
-		local emb = W.FX.TitleEmblem(s.frame, 30, 52)
+		-- in a box that clips it to the title's row (FX.Clip): the ring (52) is taller than the title and would reach the
+		-- header buttons above and the take's figures below
+		local box = type(W.FX.Clip) == "function" and W.FX.Clip(s.frame) or s.frame
+		if box ~= s.frame then
+			box:SetPoint("TOPLEFT", s.title, "TOPLEFT", 0, 0)
+			box:SetPoint("BOTTOMRIGHT", s.title, "BOTTOMRIGHT", 0, 0)
+			s.emblemBox = box
+		end
+		local emb = W.FX.TitleEmblem(box, 30, 52)
 		if emb then
 			emb:SetPoint("RIGHT", s.title, "RIGHT", -4, 0) -- inside the title's room, never past the page's edge
 			emb:Hide()
