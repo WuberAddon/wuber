@@ -290,6 +290,21 @@ function Hunt.init(opts)
 	return Hunt
 end
 
+-- the loaded Wuber's own plain version number "a.b.c" (the W.VERSION line of Core/Base.lua, "-dev" cut off), so a promise
+-- about versions reads the code under test and not a number written into the promise ("2.3.0" went stale at every release)
+function Hunt.version()
+	local base = Hunt.readFile((Hunt.addonDir or "?") .. "/Core/Base.lua") or ""
+	local v = (base:match('W%.VERSION%s*=%s*"([^"]+)"') or ""):match("^(%d+%.%d+%.%d+)")
+	return v or "2.4.7"
+end
+
+-- a version one patch newer than v ("2.4.7" -> "2.4.8"): what another player's newer Wuber says
+function Hunt.newerThan(v)
+	local a, b, c = tostring(v):match("^(%d+)%.(%d+)%.(%d+)")
+	if not a then return "9.9.9" end
+	return ("%d.%d.%d"):format(tonumber(a), tonumber(b), tonumber(c) + 1)
+end
+
 -- what Wuber is loaded from (the --addon proof): the folder, its VERSION line and a fingerprint of its TOC
 function Hunt.addonInfo()
 	local dir = Hunt.addonDir or "?"
@@ -437,7 +452,10 @@ end
 function Hunt.loadAll()
 	Hunt.Sit = dofile(Hunt.SRCDIR .. "/situations.lua")(Hunt)
 	Hunt.Sit.loadDials()
-	for _, p in ipairs(Hunt.listLua(Hunt.ROOT .. "/tests/promises")) do Hunt.loadFile(p) end
+	for _, p in ipairs(Hunt.listLua(Hunt.ROOT .. "/tests/promises")) do
+		-- *_test.lua here are normal suite tests (they take the suite's T, not Hunt): the hunt does not load them
+		if not tostring(p):match("_test%.lua$") then Hunt.loadFile(p) end
+	end
 	local act = Hunt.DIR .. "/actions.lua"
 	if Hunt.exists(act) then Hunt.loadFile(act) end
 	for _, d in ipairs(Hunt.dialOrder) do
@@ -661,6 +679,11 @@ function Ctx:login(extra)
 	local o = copy(self.clientOpts)
 	for k, v in pairs(extra or {}) do o[k] = v end
 	o.saved = plain(self.saved) or {}
+	-- the quiet start (Hunt.quietStart): a player who has already seen this version's What's new card, so the card does
+	-- not sit over the screen the promise is about. Not on a first run (no saved data at all) and not for a promise about the card.
+	if not self.keepCards and not self.facts.firstRun then
+		o.saved.newsSeen = Hunt.version()
+	end
 	local keep = copy(o)
 	keep.saved = nil
 	self.loginOpts = keep
@@ -767,11 +790,57 @@ local savedTextMetrics, haveSavedTM
 
 -- builds a full situation (throws the ctx signals or errors; runCase sorts them out). extraPre: a promise's
 -- own pre (after every dial's)
-function Hunt.build(full, seed, extraPre)
+-- keepCards: the promise is about the What's new card or the tip card (Hunt.keepsCards), so the build leaves them as a player's
+-- situation would have them; any other promise starts from a quiet screen: the card marked seen at login (Ctx:login) and a
+-- tip card that came up is closed with its cross, as a player does before looking at anything else
+Hunt.CARD_AREAS = { WhatsNew = true, Tips = true, Coach = true }
+function Hunt.keepsCards(p)
+	return p and (p.keepCards == true or Hunt.CARD_AREAS[p.area] == true) or false
+end
+
+-- closes what a player closes before going on (cards of ours lying over the screen): the tip card, the What's new card, the
+-- Report a bug sheet (only withBug: a promise that opened it keeps it). Returns true when it closed something.
+function Hunt.closeCards(ctx, withBug)
+	local closed = false
+	local env = ctx.me and ctx.me.env
+	local bug = withBug and ctx.W and ctx.W.UI and ctx.W.UI.Bug
+	if bug and type(bug.Shown) == "function" and bug.Shown() == true and type(bug.Close) == "function" then
+		pcall(bug.Close)
+		ctx:advance(0.8)
+		closed = true
+	end
+	local tip = env and rawget(env, "WuberTipCard")
+	if tip and tip.IsShown and tip:IsShown() then
+		local x = tip.close
+		if x and ctx:visible(x) then pcall(function() ctx.me:clickOn(x) end) end
+		if tip:IsShown() then pcall(function() local T = ctx:mod("UI.Tips") if T and T.Hide then T.Hide() end end) end
+		ctx:advance(0.4)
+		closed = true
+	end
+	local news = env and rawget(env, "WuberNewsCard")
+	if news and news.IsShown and news:IsShown() then
+		local x = news.notNow
+		if x and ctx:visible(x) then pcall(function() ctx.me:clickOn(x) end) end
+		if news:IsShown() then pcall(function() local N = ctx:mod("UI.WhatsNew") if N and N.Hide then N.Hide() end end) end
+		ctx:advance(0.4)
+		closed = true
+	end
+	return closed
+end
+
+-- the quiet start of a build (Hunt.build): a tip card comes up about a second after the phone opens (UI.Tips waits 0.8-1 s), so
+-- give it that second, then close the cards
+function Hunt.quietStart(ctx)
+	if ctx.me and ctx.me.player and not ctx.me.player.combat then ctx:advance(1.5) end
+	Hunt.closeCards(ctx)
+end
+
+function Hunt.build(full, seed, extraPre, keepCards)
 	if not haveSavedTM then savedTextMetrics, haveSavedTM = H.textMetrics, true end
 	local okU, U = pcall(dofile, Hunt.DIR .. "/lib/universal_util.lua")
 	if okU and type(U) == "table" and U.TL then H.textMetrics = U.TL end
 	local ctx = newCtx(full, seed)
+	ctx.keepCards = keepCards and true or false
 	Hunt.current = ctx
 	local hooks = hooksOf(full)
 	for _, h in ipairs(hooks) do
@@ -801,6 +870,7 @@ function Hunt.build(full, seed, extraPre)
 	if ctx._loginAt and ctx.w and ctx.w.time and ctx.w.time >= ctx._loginAt then ctx.settleSeconds = ctx.w.time - ctx._loginAt end
 	ctx.stage = "apply"
 	for _, h in ipairs(hooks) do if h.value.apply then ctx.hook = h.dial.name h.value.apply(ctx) end end
+	if not ctx.keepCards then Hunt.quietStart(ctx) end
 	ctx.stage, ctx.hook = "built", nil
 	return ctx
 end
@@ -913,7 +983,7 @@ function Hunt.runCase(case, opts)
 	end
 	if not p then res.status, res.detail = "broken-check", "no promise called " .. tostring(case.promise) return done() end
 	local ctx
-	local ok, err = guard(function() ctx = Hunt.build(case.sit, case.seed, p.pre) end)
+	local ok, err = guard(function() ctx = Hunt.build(case.sit, case.seed, p.pre, Hunt.keepsCards(p)) end)
 	ctx = ctx or Hunt.current
 	if not ok then
 		local sig = signalOf(ctx, err)

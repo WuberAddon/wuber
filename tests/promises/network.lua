@@ -348,8 +348,8 @@ return function(Hunt)
 	---------------------------------------------------------------------------------------------------------------
 	-- 2. "A newer Wuber is out"
 	---------------------------------------------------------------------------------------------------------------
-	local NEWER = "2.9.0"
-	local OLDER = "2.3.0"
+	local NEWER = Hunt.newerThan(Hunt.version())
+	local OLDER = Hunt.version() -- this Wuber's own version, so a release never makes the promise stale
 
 	-- a released build's number (a test build says "-dev" and, as designed, never shows the notice)
 	local function asReleased(ctx)
@@ -381,6 +381,13 @@ return function(Hunt)
 			if ok and active then ctx:na("a ride is on") end
 		end
 		if ctx.W.db and ctx.W.db.updateNotes == false then ctx:na("Tell me about updates is off") end
+		-- a background note (UI.Toast: update, fav, watch) waits while another card of ours is open (Wrapped, a bug report, a
+		-- tip...), by design (UI.MayOpen "toast"): then the promise does not apply
+		local UI = ctx.W.UI
+		if UI and type(UI.MayOpen) == "function" then
+			local okMay, may, gate, who = pcall(UI.MayOpen, "toast")
+			if okMay and may == false then ctx:na("another card of ours holds the background note (" .. tostring(gate) .. " " .. tostring(who) .. ")") end
+		end
 	end
 
 	local function peerOnVersion(ctx, spot)

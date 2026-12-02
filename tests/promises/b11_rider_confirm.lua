@@ -51,7 +51,7 @@ return function(Hunt)
 			if not txt:find("Undercity", 1, true) then
 				ctx:fail("Confirm screen missing destination Undercity.", txt)
 			end
-			if not (s.req and s.req:IsShown()) then
+			if not (s.request and s.request:IsShown()) then
 				ctx:fail("Confirm screen missing Request pill.", txt)
 			end
 		end,
@@ -130,7 +130,7 @@ return function(Hunt)
 			ctx.W.UI.Refresh(true)
 			ctx:advance(0.2)
 			local txt = onScreen(ctx)
-			local lbl = s.req and s.req.label and s.req.label:GetText() or ""
+			local lbl = s.request and s.request.label and s.request.label:GetText() or ""
 			if not lbl:lower():find("combat", 1, true) and not txt:lower():find("in combat", 1, true) then
 				ctx:fail("Request pill did not show combat warning in combat.", lbl)
 			end
@@ -148,7 +148,7 @@ return function(Hunt)
 		check = function(ctx)
 			ctx.me.env.IsInGroup = function() return true end
 			local s = openConfirm(ctx)
-			if not (s.group and s.group:IsShown()) then
+			if not (s.warn and s.warn:IsShown()) then
 				ctx:fail("Confirm did not show group warning while rider was in another group.", onScreen(ctx))
 			end
 		end,
@@ -255,7 +255,7 @@ return function(Hunt)
 			if ctx.W.ride then ctx:na("active ride") end
 			if ctx.W.UI.Fold and ctx.W.UI.Fold.Set then ctx.W.UI.Fold.Set(true) end
 			local s = openConfirm(ctx)
-			if not (s.req and s.req:IsShown()) then
+			if not (s.request and s.request:IsShown()) then
 				ctx:fail("Request pill hidden in unfolded Confirm.", "")
 			end
 		end,
