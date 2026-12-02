@@ -3,7 +3,7 @@
 --   targets.
 -- API: W.Drive, DR.refusals, DR.adPosted, DR.IsOpen, DR.Selling, DR.Mode, DR.RaidOn, DR.IsPaused,
 --   DR.AutoPauseReason, DR.AutoPauseLine, DR.AutoPauseCheck (driver auto pause),
---   DR.CREW_NEED, DR.CREW_LINE, DR.CrewHere, DR.CrewShort (Open needs the crew, 2.4.8),
+--   DR.CREW_NEED, DR.CREW_LINE, DR.CrewHere, DR.CrewShort, DR.CrewOffline (Open needs the crew, 2.4.8),
 --   DR.SetOpen, DR.SetPaused, DR.SetPrice, DR.SetDest, DR.SetService, DR.SetCaster, DR.NameOf,
 --   DR.Summoners, DR.SetSummoners, DR.AddSummoner, DR.RemoveSummoner, DR.SetOpt, DR.CastOrder,
 --   DR.MainCaster, DR.CanCast, DR.MayCast, DR.NextCaster, DR.Payee, DR.PayeeHasApp, DR.WhoIs,
@@ -105,6 +105,13 @@ function DR.CrewHere()
 		if m.here and (m.me or DR.Online(DR.units[m.key]) ~= false) then n = n + 1 end
 	end
 	return n
+end
+
+-- A crew member in my group who is disconnected (the game keeps them in the party; they cannot click): the crew
+-- screens say so (Ready checklist, Crew page), as CrewHere does not count them.
+function DR.CrewOffline(key)
+	local unit = key and DR.units[key]
+	return unit ~= nil and DR.Online(unit) == false
 end
 
 -- Sell mode with fewer than DR.CREW_NEED of the crew in my group: Open is refused, and while open nothing is
