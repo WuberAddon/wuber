@@ -24,6 +24,12 @@ local Mod = W.Module("Locales.koKR", {})
 W.LocalePacks = W.LocalePacks or {}
 W.LocalePacks.koKR = function(L)
 
+-- Core/Locale.lua
+L["The game client is in English: Wuber shows English."] = "게임 클라이언트가 영어입니다: Wuber는 영어로 표시됩니다."
+L["Language test on: Wuber shows %s (%s). /wuber language off goes back to English."] = "언어 테스트 켜짐: Wuber가 %s (%s)(으)로 표시됩니다. /wuber language off로 영어로 돌아갑니다."
+L["Language test on: Wuber shows %s (%s) after a /reload."] = "언어 테스트 켜짐: /reload 후 Wuber가 %s (%s)(으)로 표시됩니다."
+L["Wuber shows English: %s (%s) is not switched on yet. /wuber language on tries it."] = "Wuber는 영어로 표시됩니다: %s (%s)은(는) 아직 켜지지 않았습니다. /wuber language on으로 시도해 보세요."
+
 -- Core/Stats.lua (not converted yet)
 L["Bronze"] = "브론즈"
 L["Gold"] = "골드"
@@ -122,6 +128,18 @@ L["Leave combat first."] = "먼저 전투에서 벗어나세요."
 L["Trade complete."] = "거래가 완료되었습니다."
 
 -- Net/Outreach.lua (not converted yet)
+-- L["Allgemein"] = "Allgemein"
+-- L["Generale"] = "Generale"
+-- L["Geral"] = "Geral"
+-- L["Comercio"] = "Comercio"
+-- L["Commerce"] = "Commerce"
+-- L["Commercio"] = "Commercio"
+-- L["Handel"] = "Handel"
+-- L["Comercio (Servicios)"] = "Comercio (Servicios)"
+-- L["Commerce (Services)"] = "Commerce (Services)"
+-- L["Commercio (Servizi)"] = "Commercio (Servizi)"
+-- L["Comércio (Serviços)"] = "Comércio (Serviços)"
+-- L["Handel (Dienstleistungen)"] = "Handel (Dienstleistungen)"
 L["1 driver by whisper"] = "귓속말로 기사 1명"
 L["Network: not joined. Requests still work by whisper."] = "네트워크: 연결되지 않았습니다. 요청은 귓속말로 계속 보낼 수 있습니다."
 L["realm unknown"] = "서버 알 수 없음"
@@ -1783,6 +1801,7 @@ L["Only your crew's Warlocks can pause"] = "크루의 흑마법사만 일시 중
 L["Couldn't make the advert"] = "홍보 문구를 만들지 못했습니다"
 L["Join Trade or General first"] = "먼저 Trade나 General 채널에 들어가세요"
 L["Not in combat"] = "전투 중에는 안 됩니다"
+-- L["No adverts while your crew is not complete."] = "No adverts while your crew is not complete."
 L["Your advert line was refused by the spam check. Change it in Messages."] = "홍보 문구가 스팸 검사에서 거부되었습니다. 메시지에서 바꾸세요."
 L["Couldn't post the advert"] = "홍보 문구를 올리지 못했습니다"
 L["Advertise"] = "홍보"
