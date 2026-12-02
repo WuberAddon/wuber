@@ -23,7 +23,7 @@ end
 
 -- guards Wuber/UI/WhatsNew.lua:79 (cmp ~=->==: already seen version does not re-queue on login)
 test("mutation b17 whatsnew seen version is not queued again on login", function()
-	local w, c, W = setupClient({ saved = { Wuber = { coach = true, newsSeen = "2.4.7" } } })
+	local w, c, W = setupClient({ saved = { Wuber = { coach = true, newsSeen = "2.4.8" } } })
 	local Mod = W.Mod("UI.WhatsNew")
 	eq(Mod.Pending(), nil, "already seen version is not pending")
 	T.clean(w)
