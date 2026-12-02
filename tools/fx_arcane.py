@@ -102,6 +102,36 @@ def object_frame(path, content, glow, halo=0.5, glints=2):
     return M.object_frame(path, content, np.asarray(glow), halo=halo, glints=glints)
 
 
+def title_finish(fr, f, n):
+    """Round-2 title polish on a straight RGBA frame: a gentle diagonal glint sweep across the metal
+    (frames 1-6 of the loop) and a tiny four-point sparkle that pulses on the brightest upper-right
+    highlight (frames 5-9). Both are zero at the loop's ends, so the 10-frame loop stays seamless."""
+    c = fr.shape[0]
+    rgb, a = fr[..., :3].copy(), fr[..., 3].copy()
+    yy, xx = np.mgrid[0:c, 0:c]
+    x = (xx + 0.5) / c * 2 - 1
+    y = 1 - (yy + 0.5) / c * 2
+    u = (f - 1) / 5.0
+    if 0 <= u <= 1:
+        pos = -1.5 + 3.0 * u
+        band = np.exp(-((0.75 * x + 0.66 * y) - pos) ** 2 / (2 * 0.10 ** 2))
+        k = 0.55 * band * M.smoothstep(0.55, 0.95, a) * np.sin(math.pi * u) ** 0.5
+        rgb = rgb + (1 - rgb) * k[..., None]
+    pulse = math.sin(math.pi * (f - 5) / 4.0) ** 2 if 5 <= f <= 9 else 0.0
+    if pulse > 0.01:
+        lum = (rgb[..., 0] * 0.3 + rgb[..., 1] * 0.55 + rgb[..., 2] * 0.15) * (a > 0.8) * (x > 0.05) * (y > 0.05)
+        py, px_ = np.unravel_index(np.argmax(lum), lum.shape)
+        E = np.zeros((c, c, 3))
+        M.splat(E, c, (px_ + 0.5) / c * 2 - 1, 1 - (py + 0.5) / c * 2, 0.11, np.array([1.0, 0.98, 0.92]), 1.0 * pulse,
+                shape="star", ang=0.0)
+        ea = np.clip(E.max(axis=2), 0, 1)
+        P = rgb * a[..., None]
+        P = P + np.clip(E, 0, 1) * (1 - P)
+        a = np.maximum(a, ea)
+        rgb = np.where(a[..., None] > 1e-4, P / np.maximum(a[..., None], 1e-4), rgb)
+    return M.straight_from_premult(np.dstack([np.clip(rgb, 0, 1) * a[..., None], a]))
+
+
 def pack_grid(frames, cols, rows, cw, ch=None):
     """frames: straight RGBA of (ch-4, cw-4); a sheet of cols x rows cells with transparent gutters."""
     ch = ch or cw
@@ -178,8 +208,8 @@ RENDERS = {
     "constellation": ("constellation_arcane_blend.py", (16, 240, 256), "f15.npy"),
 }
 ITEMS = list(RENDERS)
-TITLE_GLOW = {"learner": (0.2, 0.8, 0.4), "cabbie": (1.0, 0.65, 0.1), "blackcab": (0.7, 0.72, 0.8),
-              "chauffeur": (0.25, 0.45, 1.0), "knowledge": (0.2, 0.88, 0.8), "founder": (0.8, 0.49, 0.96)}
+TITLE_GLOW = {"learner": (0.2, 0.8, 0.4), "cabbie": (0.3, 0.55, 1.0), "blackcab": (0.6, 0.25, 1.0),
+              "chauffeur": (1.0, 0.2, 0.3), "knowledge": (1.0, 0.85, 0.5), "founder": (1.0, 0.75, 0.3)}
 
 
 def ensure_render(name, rerender=False):
@@ -225,7 +255,8 @@ def encode(name, d):
     if name == "titles":
         fr = []
         for t in TITLE_ORDER:
-            fr += [object_frame(os.path.join(d, t, "f%02d.png" % i), 60, TITLE_GLOW[t], 0.45, 1) for i in range(10)]
+            fr += [title_finish(object_frame(os.path.join(d, t, "f%02d.png" % i), 60, TITLE_GLOW[t], 0.35, 1), i, 10)
+                   for i in range(10)]
         return pack_grid(fr, 8, 8, 64), "BLEND", dict(cols=8, cell=64, frames=60)
     if name == "tether":
         sheet = np.zeros((256, 512, 4))
