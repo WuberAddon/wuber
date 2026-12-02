@@ -26,6 +26,7 @@ local BeaconsMod = W.Mod("Net.Beacons")
 local NETK, REASONS, STAGES, STAGE_ALIAS, address = BaseMod.NETK, BaseMod.REASONS, BaseMod.STAGES, BaseMod.STAGE_ALIAS, BaseMod.address
 local clamp, clock, copy, fb, localInt = BaseMod.clamp, BaseMod.clock, BaseMod.copy, BaseMod.fb, BaseMod.localInt
 local netInt, now, rideId = BaseMod.netInt, BaseMod.now, BaseMod.rideId
+local junkReply = BaseMod.junkReply
 local beaconFor, impl = BeaconsMod.beaconFor, BeaconsMod.impl
 local str = W.Str
 
@@ -181,7 +182,7 @@ local function heardRequest(addr, name, key, f, byChat)
 	end
 	local price = netInt(f[3], 0, NETK.MAX_PRICE, 0)
 	if price < W.MIN_PRICE or (not impl() and not W.PriceOk(price, b.price)) then
-		W.SendTo(addr, "N", id, "price")
+		if junkReply(key) then W.SendTo(addr, "N", id, "price") end
 		return
 	end
 	-- one request per rider: a new one replaces the old. With a driver engine (impl) the old one
@@ -194,7 +195,7 @@ local function heardRequest(addr, name, key, f, byChat)
 	end
 	if not impl() or others >= NETK.MAX_INCOMING then dropOlder(key) end
 	if others >= NETK.MAX_INCOMING then
-		W.SendTo(addr, "N", id, "full")
+		if junkReply(key) then W.SendTo(addr, "N", id, "full") end
 		W.Fire("REQUESTS", W.incoming)
 		return
 	end

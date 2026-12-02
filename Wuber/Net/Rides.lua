@@ -33,7 +33,7 @@ local TransportMod = W.Mod("Net.Transport")
 local ENDED, NETK, RANK, REASONS, STAGES = BaseMod.ENDED, BaseMod.NETK, BaseMod.RANK, BaseMod.REASONS, BaseMod.STAGES
 local STAGE_ALIAS, STATE_LIMIT, clamp, clock, fb = BaseMod.STAGE_ALIAS, BaseMod.STATE_LIMIT, BaseMod.clamp, BaseMod.clock, BaseMod.fb
 local localInt, myKey, netInt, now, rideId = BaseMod.localInt, BaseMod.myKey, BaseMod.netInt, BaseMod.now, BaseMod.rideId
-local whisperedRecently = BaseMod.whisperedRecently
+local whisperedRecently, junkReply = BaseMod.whisperedRecently, BaseMod.junkReply
 local CX = CommunityMod.CX
 local hideInvitePopup, money = TransportMod.hideInvitePopup, TransportMod.money
 local plain, str, num = W.Plain, W.Str, W.Num
@@ -409,7 +409,7 @@ local function heardAccept(addr, key, f)
 		r = w
 	end
 	if not r then
-		W.SendTo(addr, "C", id) -- not a ride we are waiting for: let the driver drop it
+		if junkReply(key) then W.SendTo(addr, "C", id) end -- not a ride we are waiting for: let the driver drop it
 		return
 	end
 	local price = W.Int(f[2])

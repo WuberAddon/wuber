@@ -556,7 +556,7 @@ local function listen()
 end
 
 -- Sends a message by addon whisper to one player: W.SendTo("Anita Lift", "R", id, ...).
--- A queued S (or P, or G) for the same ride and player is replaced by the newer one. Returns
+-- A queued S (or P, or G, or A) for the same ride and player is replaced by the newer one. Returns
 -- false for a bad name, or ourselves.
 -- The whisper fallback's kinds go this way too (D, X, Q, K): a queued D or X to the same
 -- player is replaced by the newer one, a queued Q or K is not doubled (nor a W, 2.3.0: the
@@ -566,7 +566,7 @@ function W.SendTo(name, kind, ...)
 	local key = W.Key(target)
 	if not KINDS[kind] or (CHANNEL_KINDS[kind] and not WHISPER_TOO[kind]) or not key or key == myKey() then return false end
 	local coalesce = nil
-	if kind == "S" or kind == "P" or kind == "G" then coalesce = kind .. ":" .. tostring((...)) .. ":" .. key end
+	if kind == "S" or kind == "P" or kind == "G" or kind == "A" then coalesce = kind .. ":" .. tostring((...)) .. ":" .. key end
 	if kind == "D" or kind == "X" then coalesce = "wD:" .. key end
 	if kind == "Q" or kind == "K" or kind == "W" then coalesce = "w" .. kind .. ":" .. key end
 	local text = W.Encode(kind, ...)
