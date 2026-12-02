@@ -498,7 +498,9 @@ local function buildControls(v)
 		toast(D.AdvertWhy(why, wait), "warn")
 	end)
 	T.Tip(v.advert, "Advertise", function()
-		local plan = D.AdvertPlan()
+		local plan, why = D.AdvertPlan()
+		-- paused for the crew: the pill is greyed, the tip says why
+		if why == "crew" then return D.AdvertWhy(why) end
 		local line = type(plan) == "table" and S(plan.text)
 		return "Posts one line in public chat, always starting [Wuber], so riders find you and get the addon."
 			.. (line and ("\n\n" .. line) or "")

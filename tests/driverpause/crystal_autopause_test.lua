@@ -1,4 +1,4 @@
--- (2.4.8.1) The soul-shard crystal beside the shard count turns only while the driver is open and not paused. The
+-- (2.4.9) The soul-shard crystal beside the shard count turns only while the driver is open and not paused. The
 -- automatic pause (the crew is not complete, away, in an instance, on a flight) is a pause too: the Drive screen says
 -- "Paused: crew not complete" or "Paused: away", so the crystal must not keep turning as if the driver took riders.
 local T = ...
