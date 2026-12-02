@@ -55,7 +55,7 @@ test("mini open crew 1: closed with the crew short, the mini console's Open is d
 	eq(m.close.inactive, true, "Open is disabled, as on the Drive screen")
 	eq(tipText(m.close), LINE, "the tip says why and what to do")
 	-- a click still says why and changes nothing
-	a:click(m.close)
+	a:clickOn(m.close)
 	w:advance(0.5)
 	eq(DR.IsOpen(), false, "still closed")
 	T.clean(w)
