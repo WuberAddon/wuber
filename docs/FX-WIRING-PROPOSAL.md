@@ -1,6 +1,6 @@
 # Arcane FX Pack — UI Wiring Proposal (Art Only, Not Yet Wired)
 
-> **Status:** Proposal for maintainer review. No Lua or UI files are modified in this branch; all nine new TGA sheets live under `Wuber/Media/fx/` ready to wire once approved.
+> **Status:** Proposal for maintainer review. No Lua or UI files are modified in this branch; all ten new TGA sheets live under `Wuber/Media/fx/` ready to wire once approved.
 
 ## Shared Engine Conventions (`Wuber/FX/Effects.lua`)
 
