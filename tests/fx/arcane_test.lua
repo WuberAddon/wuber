@@ -103,10 +103,11 @@ for _, name in ipairs(ORDER) do
 	end)
 end
 
-test("arcane fx: tether.tga is 512x256, 8 frames of start cap 64 | middle 384 | end cap 64, rows of 32, clear gutters", function()
+-- tether: four looks (arcane, calm, storm, pulse) x 4 frames, one row of 32 each (row = look * 4 + frame)
+test("arcane fx: tether.tga is 512x512, 4 looks x 4 frames of start cap 64 | middle 384 | end cap 64, rows of 32, clear gutters", function()
 	local s = load("tether")
-	header("tether", s, 512, 256)
-	for f = 0, 7 do
+	header("tether", s, 512, 512)
+	for f = 0, 15 do
 		local x0 = 0
 		for _, w in ipairs({ 64, 384, 64 }) do
 			ok(anyAlpha(s, x0, f * 32, w, 32), "tether frame " .. f .. " part at x " .. x0 .. " has art")
@@ -117,11 +118,11 @@ test("arcane fx: tether.tga is 512x256, 8 frames of start cap 64 | middle 384 | 
 	end
 end)
 
-test("arcane fx: the pack stays modest (under 6 MB of TGA)", function()
+test("arcane fx: the pack stays modest (under 7 MB of TGA)", function()
 	local total = 0
 	for _, name in ipairs(ORDER) do total = total + #T.readFile(MEDIA .. name .. ".tga") end
 	total = total + #T.readFile(MEDIA .. "tether.tga")
-	ok(total < 6 * 1024 * 1024, "arcane sheets total " .. total .. " bytes")
+	ok(total < 7 * 1024 * 1024, "arcane sheets total " .. total .. " bytes")
 end)
 
 test("arcane fx: the fake game finds every sheet as Wuber media (and flags a wrong name)", function()
