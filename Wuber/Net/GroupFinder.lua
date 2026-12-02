@@ -44,8 +44,8 @@ GF.DRAFT_WORDS = {
 	listButton = W.L["List me in the Group Finder"],                                    -- draft
 	removeButton = W.L["Remove my listing"],                                            -- draft
 	searchButton = W.L["Search the Group Finder"],                                      -- draft
-	card = "In the Group Finder, %s",                                              -- draft: the driver card line (%s = zone)
-	extra = "%d more listings mention Wuber: open the Group Finder",               -- draft: the count line
+	card = W.L["In the Group Finder, %s"],                                              -- draft: the driver card line (%s = zone)
+	extra = W.L["%d more listings mention Wuber: open the Group Finder"],               -- draft: the count line
 	stillListed = W.L["You are offline but still listed in the Group Finder"],          -- draft: the reminder
 	steps = W.L["Open the Group Finder, go to List yourself, choose the Custom category, pick a Playstyle, click the Note box and type the note below by hand, then List me."], -- draft: the sheet's steps
 	busy = "Searching...",                                                         -- draft: why the search button waits
