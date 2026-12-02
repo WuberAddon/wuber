@@ -1,6 +1,7 @@
 -- The driver title emblem (FX.TitleForRung's book in title_emblems, the constellation ring behind it) shows on the
 -- Driver side panel's rank card ("Your title") and on no other screen: not by the Earnings page title, not on Trips,
 -- not on the Azeroth Wrapped card (the maintainer: at the top right of the window it got in the way).
+-- The fake game draws the card only on the unfolded console (the side pane), so the test unfolds it (client.wide).
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
@@ -45,6 +46,9 @@ test("fx.emblem rank card only: the title emblem is on the rank card and on no o
 	DR.customers = {}
 	DR.IsOpen = function() return true end
 	W.db.coach = true
+	-- the harness keeps a window folded unless the test opts in (client.wide): W.UI.WindowWide(true) alone saves
+	-- nothing the room check reads, so the side pane, and its rank card, were never drawn here
+	a.wide = true
 	W.UI.WindowWide(true)
 	T.openDrive(a)
 	W.UI.ShowDrive("console")
@@ -64,9 +68,55 @@ test("fx.emblem rank card only: the title emblem is on the rank card and on no o
 		if tostring(f.name):find("^title_") then titles = titles + 1 end
 		ok(rankCardOf(f), "a title emblem or ring outside the rank card (" .. tostring(f.name) .. ")")
 	end
-	-- a drawn rank card keeps its emblem (the fake game draws it only when the side pane lays out the card)
+	ok(W.Driver.Wide("console"), "setup: the console is unfolded, so the side pane draws the rank card")
+	-- a drawn rank card shows its emblem and its ring
+	local rings = 0
+	for _, f in ipairs(all) do if f.name == "constellation" then rings = rings + 1 end end
+	eq(titles, 1, "the rank card draws one title emblem")
+	eq(rings, 1, "and one constellation ring behind it")
 	local cards = 0
 	for _, f in ipairs(all) do if rankCardOf(f) then cards = cards + 1 end end
 	eq(cards, #all, "every title emblem and ring found is on a rank card (" .. titles .. " title emblems)")
+	T.clean(w)
+end)
+
+test("fx.emblem rank card only: a driver's own title emblem is drawn on the rank card and follows the title", function()
+	local w = T.newWorld()
+	local a = T.driver(w, T.ANA, { spot = "Undercity" })
+	w:advance(15)
+	local W = a.W
+	local DR, D = W.Drive, W.Driver
+	ok(not W.IsCreator(W.Me()), "setup: not a founder (no founder's crest)")
+	local n = 0
+	DR.RankCount = function() return n end
+	DR.Shards = function() return 12 end
+	DR.Sorted = function() return {} end
+	DR.customers = {}
+	DR.IsOpen = function() return true end
+	W.db.coach = true
+	a.wide = true
+	T.openDrive(a)
+	W.UI.ShowDrive("console")
+	w:advance(1)
+	D.RefreshNow()
+	w:advance(1)
+	ok(D.Wide("console"), "setup: the console is unfolded")
+	local function cardEmblem()
+		for _, f in ipairs(emblemsUnder(a.env.UIParent)) do
+			if tostring(f.name):find("^title_") then return f.name, f:IsVisible() end
+		end
+	end
+	local first = W.FX.TitleForRung(select(1, W.RankOf(0)), false)
+	local name, vis = cardEmblem()
+	eq(name, "title_" .. first, "a new driver's card shows the first title's emblem")
+	ok(vis, "and it is visible")
+	-- a higher title: the same emblem frame shows the new title's book
+	local top = W.RANKS[#W.RANKS]
+	n = top.at
+	D.RefreshNow()
+	w:advance(1)
+	name = cardEmblem()
+	eq(name, "title_" .. W.FX.TitleForRung(#W.RANKS, false), "the card follows the title (" .. tostring(top.title) .. ")")
+	eq(#w.errors, 0, "no Lua error")
 	T.clean(w)
 end)
