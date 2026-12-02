@@ -1114,11 +1114,28 @@ def arcane_tether_sheet(tether_dir):
     strip_block[128 - GUTTER:, :, 3] = 0.0
     sheet[0:128, 0:256] = strip_block
 
-    # 2. Start cap (left) and End cap (right), 128x128 each with 2 px gutter all around
+    # 2. Start cap (left) and End cap (right), 128x128 each with 2 px gutter all around.
+    # Keep beam energy continuous up to the joining seam edge (right of start_cap, left of end_cap).
     cap_content = 128 - 2 * GUTTER
-    for col_idx, fname in enumerate(("start_cap.png", "end_cap.png")):
-        fr = arcane_add_frame(os.path.join(tether_dir, fname), cap_content, gain=1.45,
-                              radial_fade=False, box_fade=True)
+    for col_idx, (fname, seam_side) in enumerate((("start_cap.png", "right"), ("end_cap.png", "left"))):
+        Pc = load_premult(os.path.join(tether_dir, fname))
+        Ec = Pc[..., :3].copy()
+        ch, cw = Ec.shape[:2]
+        bc = Ec.copy()
+        for s_frac, wt in ((0.018, 0.50), (0.052, 0.34), (0.11, 0.16)):
+            bc += wt * blur(Ec, max(0.8, s_frac * ch))
+        xc, yc = grid(cw)
+        v_fade = 1.0 - smoothstep(0.82, 0.98, np.abs(yc))
+        if seam_side == "right":
+            h_fade = 1.0 - smoothstep(0.84, 0.98, np.maximum(-xc, 0.0))
+        else:
+            h_fade = 1.0 - smoothstep(0.84, 0.98, np.maximum(xc, 0.0))
+        bc *= (v_fade * h_fade)[..., None]
+        rgba_c = emission_to_rgba(bc * 1.45)
+        Pr_c = rgba_c.copy()
+        Pr_c[..., :3] *= Pr_c[..., 3:4]
+        Pr_c = resize_premult(Pr_c, cap_content)
+        fr = straight_from_premult(Pr_c)
         blk = np.zeros((128, 128, 4), dtype=np.float64)
         blk[GUTTER:GUTTER + cap_content, GUTTER:GUTTER + cap_content] = fr
         blk[..., :3] = dilate_rgb(blk[..., :3], blk[..., 3], steps=GUTTER + 2)
@@ -1159,8 +1176,8 @@ def _stitch_tether_demo(tether_sheet, repeats=3, scroll_px=0):
     end_c = tether_sheet[128:256, 128:256]
     rolled = np.roll(strip, int(scroll_px) % 256, axis=1)
     mid = np.tile(rolled, (1, repeats, 1))
-    # Overlap caps slightly into the strip in ADD space for a continuous living beam
-    ov = 18
+    # Skip the 2 px transparent cap gutter at each seam so cap beam meets the strip pixel-for-pixel
+    ov = GUTTER
     total_w = 128 + mid.shape[1] + 128 - 2 * ov
     canvas = np.zeros((128, total_w, 3), dtype=np.float64) + np.asarray(NIGHT)
 
