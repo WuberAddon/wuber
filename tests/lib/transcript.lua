@@ -404,13 +404,15 @@ function TR.str(s) return str(s) end
 
 -- A stamped tree: every window World:addClient makes runs as `dev` (the harness's opts.version, set
 -- after the files load and before ADDON_LOADED); a test's own opts.version still wins, and the
--- caller's opts table is left as it was.
+-- caller's opts table is left as it was. Left as they are: a window that runs other code (opts.addonDirs,
+-- e.g. the round-one 1.0 files: their version is their own) and a test that checks the stamped number
+-- itself (opts.asBuilt).
 function TR.devWindows(World, dev)
 	if type(World) ~= "table" or type(World.addClient) ~= "function" then return false end
 	local addClient = World.addClient
 	World.addClient = function(self, name, opts)
 		opts = opts or {}
-		if opts.version ~= nil then return addClient(self, name, opts) end
+		if opts.version ~= nil or opts.addonDirs ~= nil or opts.asBuilt then return addClient(self, name, opts) end
 		opts.version = dev
 		local c = addClient(self, name, opts)
 		opts.version = nil
