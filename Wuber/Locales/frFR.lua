@@ -1299,6 +1299,8 @@ L["Drivers: Settings, Driving has \"Skip requests that offer less than my price\
 L["Exit the game completely and start it again once: this update adds new files."] = "Quittez complètement le jeu et relancez-le une fois : cette mise à jour ajoute de nouveaux fichiers."
 L["New arcane effects on the rider and driver screens. Settings, Sound, \"Effects\" turns them down (Light) or off."] = "De nouveaux effets arcaniques sur les écrans de passager et de chauffeur. Paramètres, Son, « Effets » les atténue (Léger) ou les désactive."
 L["Drivers: you need 2 helpers in your group before you can open. Until then Open is greyed out and says what is missing."] = "Chauffeurs : il vous faut 2 assistants dans votre groupe avant de pouvoir ouvrir. Jusque-là, Ouvrir est grisé et indique ce qui manque."
+L["Drivers: a crew member who disconnects no longer counts as one of your 2 helpers, and the small console's Open is greyed out until your crew is in the group."] = "Chauffeurs : un membre de l'équipe qui se déconnecte ne compte plus comme l'un de vos 2 assistants, et « Ouvert » sur la petite console est grisé tant que votre équipe n'est pas dans le groupe."
+L["Reduce motion now stops the arcane effects at once."] = "« Réduire les mouvements » arrête désormais immédiatement les effets des arcanes."
 L["What's new card: not in combat."] = "Carte Nouveautés : pas en combat."
 L["What's new card: not during a cinematic."] = "Carte Nouveautés : pas pendant une cinématique."
 L["What's new card: shows a few seconds after login."] = "Carte Nouveautés : s'affiche quelques secondes après la connexion."

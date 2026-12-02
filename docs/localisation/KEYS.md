@@ -13,7 +13,7 @@ use this key once converted); **places**: the format places to keep; **max**: th
 where known (else keep a label within about 1.3 times the English); **notes**: context, and where a game
 word comes from the client instead.
 
-2329 keys (ruRU has 1 more: the plural few forms).
+2331 keys (ruRU has 1 more: the plural few forms).
 
 | key | where | kind | places | max | notes |
 |---|---|---|---|---|---|
@@ -1184,7 +1184,7 @@ word comes from the client instead.
 | Login tip: it shows on the Ride tab's first screen. | UI/Tips.lua:579 | pending, sentence |  |  | glossary: ride, tip |
 | Login tip: shows a few seconds after login. | UI/Tips.lua:580 | pending, sentence |  |  | glossary: tip |
 | Login tip: waits for the card or guide on screen to close. | UI/Tips.lua:581 | pending, sentence |  |  | glossary: tip |
-| What's new in Wuber 2.4 | UI/WhatsNew.lua:41 (+3) | pending, label |  |  |  |
+| What's new in Wuber 2.4 | UI/WhatsNew.lua:41 (+4) | pending, label |  |  |  |
 | Auto mode is careful now: Wuber invites by itself when a whisper clearly asks for a ride (public chat buyers only if you switch that on). Anything a whisper leaves unclear waits in your list as a lead. | UI/WhatsNew.lua:42 | pending, sentence |  |  | glossary: ride, whisper |
 | Wuber can whisper back once to a clear public request for a summon to your place. Settings, Driving, "Whisper back to public requests" turns it off. | UI/WhatsNew.lua:43 | pending, sentence |  |  | glossary: summon, whisper |
 | The flight master's map shows price tags beside places an open driver summons to, and mid-flight Wuber may offer a faster summon. | UI/WhatsNew.lua:44 | pending, sentence |  |  | glossary: driver, flight master, summon |
@@ -1195,20 +1195,22 @@ word comes from the client instead.
 | Exit the game completely and start it again once: this update adds new files. | UI/WhatsNew.lua:57 (+1) | pending, sentence |  |  |  |
 | New arcane effects on the rider and driver screens. Settings, Sound, "Effects" turns them down (Light) or off. | UI/WhatsNew.lua:61 | pending, sentence |  |  | glossary: driver, rider |
 | Drivers: you need 2 helpers in your group before you can open. Until then Open is greyed out and says what is missing. | UI/WhatsNew.lua:62 | pending, sentence |  |  | glossary: driver, group |
-| What's new card: not in combat. | UI/WhatsNew.lua:126 | pending, sentence |  |  |  |
-| What's new card: not during a cinematic. | UI/WhatsNew.lua:127 | pending, sentence |  |  |  |
-| What's new card: shows a few seconds after login. | UI/WhatsNew.lua:128 (+1) | pending, sentence |  |  |  |
-| What's new card: not during a ride. | UI/WhatsNew.lua:129 | pending, sentence |  |  | glossary: ride |
-| What's new card: not during a flight. | UI/WhatsNew.lua:130 | pending, sentence |  |  |  |
-| What's new card: waits for another message to close. | UI/WhatsNew.lua:131 | pending, sentence |  |  |  |
-| What's new card: not while you are summoning. | UI/WhatsNew.lua:132 | pending, sentence |  |  |  |
-| What's new card: waits for the card or guide on screen to close. | UI/WhatsNew.lua:133 | pending, sentence |  |  |  |
-| What's new card: no room beside the Wuber window. | UI/WhatsNew.lua:141 | pending, sentence |  |  |  |
-| See what's new | UI/WhatsNew.lua:312 (+2) | pending, label |  |  |  |
-| Show what changed in this version. | UI/WhatsNew.lua:312 (+1) | pending, sentence |  |  |  |
-| Hide this card. You won't see it again. | UI/WhatsNew.lua:313 (+2) | pending, sentence |  |  |  |
-| Not now | UI/WhatsNew.lua:313 | pending, label |  |  |  |
-| What's new | UI/WhatsNew.lua:370 | pending, label |  |  |  |
+| Drivers: a crew member who disconnects no longer counts as one of your 2 helpers, and the small console's Open is greyed out until your crew is in the group. | UI/WhatsNew.lua:67 | pending, sentence |  |  | glossary: crew, driver, group |
+| Reduce motion now stops the arcane effects at once. | UI/WhatsNew.lua:68 | pending, sentence |  |  |  |
+| What's new card: not in combat. | UI/WhatsNew.lua:131 | pending, sentence |  |  |  |
+| What's new card: not during a cinematic. | UI/WhatsNew.lua:132 | pending, sentence |  |  |  |
+| What's new card: shows a few seconds after login. | UI/WhatsNew.lua:133 (+1) | pending, sentence |  |  |  |
+| What's new card: not during a ride. | UI/WhatsNew.lua:134 | pending, sentence |  |  | glossary: ride |
+| What's new card: not during a flight. | UI/WhatsNew.lua:135 | pending, sentence |  |  |  |
+| What's new card: waits for another message to close. | UI/WhatsNew.lua:136 | pending, sentence |  |  |  |
+| What's new card: not while you are summoning. | UI/WhatsNew.lua:137 | pending, sentence |  |  |  |
+| What's new card: waits for the card or guide on screen to close. | UI/WhatsNew.lua:138 | pending, sentence |  |  |  |
+| What's new card: no room beside the Wuber window. | UI/WhatsNew.lua:146 | pending, sentence |  |  |  |
+| See what's new | UI/WhatsNew.lua:317 (+2) | pending, label |  |  |  |
+| Show what changed in this version. | UI/WhatsNew.lua:317 (+1) | pending, sentence |  |  |  |
+| Hide this card. You won't see it again. | UI/WhatsNew.lua:318 (+2) | pending, sentence |  |  |  |
+| Not now | UI/WhatsNew.lua:318 | pending, label |  |  |  |
+| What's new | UI/WhatsNew.lua:375 | pending, label |  |  |  |
 | One of your favourites | UI/Map/Pins.lua:243 | pending, label |  |  |  |
 | Busy right now | UI/Map/Pins.lua:247 | pending, label |  |  |  |
 | Group full | UI/Map/Pins.lua:258 | pending, label |  |  | glossary: group |

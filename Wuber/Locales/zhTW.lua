@@ -1299,6 +1299,8 @@ L["Drivers: Settings, Driving has \"Skip requests that offer less than my price\
 L["Exit the game completely and start it again once: this update adds new files."] = "請完全退出遊戲並重新啟動一次:這次更新新增了檔案。"
 L["New arcane effects on the rider and driver screens. Settings, Sound, \"Effects\" turns them down (Light) or off."] = "乘客與司機畫面新增奧術特效。「設定 > 音效 > 特效」可調低 (精簡) 或關閉。"
 L["Drivers: you need 2 helpers in your group before you can open. Until then Open is greyed out and says what is missing."] = "司機:你的小隊中需要 2 位幫手才能開放。在此之前「開放」會變灰,並說明缺少什麼。"
+L["Drivers: a crew member who disconnects no longer counts as one of your 2 helpers, and the small console's Open is greyed out until your crew is in the group."] = "司機:斷線的車隊成員不再計入你的 2 名幫手,而且在車隊加入小隊之前,小控制台的「開放」按鈕會呈灰色。"
+L["Reduce motion now stops the arcane effects at once."] = "「減少動態」現在會立即停止奧術特效。"
 L["What's new card: not in combat."] = "新功能卡片:戰鬥中不顯示。"
 L["What's new card: not during a cinematic."] = "新功能卡片:過場動畫中不顯示。"
 L["What's new card: shows a few seconds after login."] = "新功能卡片:登入幾秒後顯示。"

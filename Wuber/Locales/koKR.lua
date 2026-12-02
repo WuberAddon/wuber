@@ -1299,6 +1299,8 @@ L["Drivers: Settings, Driving has \"Skip requests that offer less than my price\
 L["Exit the game completely and start it again once: this update adds new files."] = "게임을 완전히 종료한 뒤 한 번 다시 시작하세요: 이 업데이트는 새 파일을 추가합니다."
 L["New arcane effects on the rider and driver screens. Settings, Sound, \"Effects\" turns them down (Light) or off."] = "승객 화면과 기사 화면에 새로운 신비한 효과가 생겼습니다. 설정 > 소리의 \"효과\"에서 약하게 하거나 끌 수 있습니다."
 L["Drivers: you need 2 helpers in your group before you can open. Until then Open is greyed out and says what is missing."] = "기사: 예약을 열려면 파티에 도우미가 2명 있어야 합니다. 그 전까지는 열기가 회색으로 표시되며 부족한 것을 알려 줍니다."
+L["Drivers: a crew member who disconnects no longer counts as one of your 2 helpers, and the small console's Open is greyed out until your crew is in the group."] = "기사: 접속이 끊긴 크루원은 더 이상 도우미 2명에 포함되지 않으며, 크루가 파티에 들어오기 전까지는 작은 콘솔의 '예약 가능' 버튼이 회색으로 표시됩니다."
+L["Reduce motion now stops the arcane effects at once."] = "'움직임 줄이기'를 켜면 이제 비전 효과가 즉시 멈춥니다."
 L["What's new card: not in combat."] = "새 소식 카드: 전투 중에는 표시하지 않습니다."
 L["What's new card: not during a cinematic."] = "새 소식 카드: 영상 재생 중에는 표시하지 않습니다."
 L["What's new card: shows a few seconds after login."] = "새 소식 카드: 접속 몇 초 뒤에 표시됩니다."

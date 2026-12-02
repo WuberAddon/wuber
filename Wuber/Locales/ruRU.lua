@@ -1303,6 +1303,8 @@ L["Drivers: Settings, Driving has \"Skip requests that offer less than my price\
 L["Exit the game completely and start it again once: this update adds new files."] = "Полностью выйдите из игры и запустите ее заново один раз: это обновление добавляет новые файлы."
 L["New arcane effects on the rider and driver screens. Settings, Sound, \"Effects\" turns them down (Light) or off."] = "Новые тайные эффекты на экранах пассажира и водителя. «Настройки, Звук, Эффекты» уменьшает их (Легкие) или выключает."
 L["Drivers: you need 2 helpers in your group before you can open. Until then Open is greyed out and says what is missing."] = "Водителям: чтобы открыться, нужны 2 помощника в вашей группе. Пока их нет, «Открыться» неактивна и говорит, чего не хватает."
+L["Drivers: a crew member who disconnects no longer counts as one of your 2 helpers, and the small console's Open is greyed out until your crew is in the group."] = "Для водителей: член команды, отключившийся от игры, больше не считается одним из ваших 2 помощников, а кнопка «Свободен» на малой панели неактивна, пока вашей команды нет в Группе."
+L["Reduce motion now stops the arcane effects at once."] = "«Меньше движения» теперь сразу останавливает тайные эффекты."
 L["What's new card: not in combat."] = "Карточка «Что нового»: не в бою."
 L["What's new card: not during a cinematic."] = "Карточка «Что нового»: не во время ролика."
 L["What's new card: shows a few seconds after login."] = "Карточка «Что нового»: появляется через несколько секунд после входа."
