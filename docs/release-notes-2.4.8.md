@@ -16,7 +16,7 @@ This update covers everything since Wuber 2.4.7.
 ### New
 
 * **Arcane effects on the rider screens:** wisps while you wait for a driver, an hourglass of stars while your driver is on the way, a summoning circle behind the portal picture, a rift when the portal opens, a portal key when it is ready to take, a tether along the step bar, and a soul-shard crystal on the driver card of the Confirm screen.
-* **Arcane effects on the driver screens:** the summoning circle on the row of the rider you are summoning, a rift and a portal key when that rider lands, wisps around the status dot while you are open, an hourglass beside the riders count, and your driver title as an emblem on the rank card, Earnings, and (once you have a confirmed summon) Trips and Azeroth Wrapped.
+* **Arcane effects on the driver screens:** the summoning circle on the row of the rider you are summoning, a rift and a portal key when that rider lands, wisps around the status dot while you are open, an hourglass beside the riders count, and your driver title as an emblem on the Driver rank card only.
 * **Turn them down or off:** Settings, Sound, "Effects": Full (every effect, moving), Light (they hold still; wisps and the ring of stars are hidden) or Off. "Reduce motion" holds them still too.
 
 ### Changed
