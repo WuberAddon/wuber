@@ -96,7 +96,9 @@ local CARD_H, CARD_STEP = 60, 66
 local EXTRA_H = 12 -- a news line too long for one row wraps to a second line and the card grows by this
 local function fitSub(r)
 	local extra = 0
-	local room = r.sub:GetWidth() or 0
+	local room = N(r.sub:GetWidth()) or 0
+	-- (a row not laid out yet answers 0: the room paintPerson gave the line)
+	if room <= 0 then room = N(r.sub.wuberRoom) or 0 end
 	local text = r.sub.wuberText or ""
 	local long = room > 0 and T.MeasureText(text, "caption", "regular") > room
 	r.sub:SetWordWrap(long and true or false)
@@ -294,9 +296,10 @@ D.screens.crew = function(parent)
 					r.sub:SetText(table.concat(bits, " · "))
 					r.sub:SetTextColor(T.RGB((m.silent or m.here == false) and "red" or "muted"))
 					if D.CrewOwnMark then D.CrewOwnMark(r, m) end -- round 9: who gets my customer notes
-					spaceOwn(r)
+					-- placed before it is fitted: a row not placed yet has no width, and fitSub would never wrap its line
 					r:ClearAllPoints()
 					r:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -y)
+					spaceOwn(r)
 					y = y + CARD_STEP + (r:GetHeight() - CARD_H)
 				end
 			end
@@ -309,10 +312,10 @@ D.screens.crew = function(parent)
 			paintPerson(r, { name = "Just you", key = W.myKey, role = lock and "lock" or "helper" }, nil)
 			r.sub:SetText(lock and "You need two others in your group to click the portal before you can open." or ROLE_TEXT.helper)
 			if D.CrewOwnMark then D.CrewOwnMark(r, nil) end
-			spaceOwn(r)
 			r:ClearAllPoints()
 			r:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -y)
-			y = y + CARD_STEP
+			spaceOwn(r)
+			y = y + CARD_STEP + (r:GetHeight() - CARD_H)
 		end
 		local j = 0
 		if captain then
