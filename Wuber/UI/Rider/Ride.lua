@@ -296,6 +296,137 @@ end
 --     WINDOW, the exact silver big and gold, the fare and tip, the tip buttons (No tip, 10%,
 --     20%, Custom: the stops 0 to 100%), what flying would have cost; then a status pill with a
 --     spinner until the trade opens. A stranger's trade puts the amber card over the title.
+-- (arcane fx) the arcane pack on the Driver-found screen. Everything is made the first time it is wanted (no sheet is
+-- loaded before), click-through, and on frames of its own with no text (W.FX keeps Light / Off / Reduce motion still,
+-- and the rift never plays in combat or on Light):
+--   the summoning circle behind the portal picture while the summon is cast and the portal is open (it draws itself,
+--     then turns; Light and Off show its resting seal);
+--   the dimensional rift tearing open once over the portal when it opens (Full only, never in combat);
+--   the hourglass of stars left of the portal while the driver is on the way (accepted, invited, in the group);
+--   the portal key right of the portal when the portal is ready to take;
+--   the arcane tether along the step bar from the first step to the one reached: gold while on the way, pulse while
+--     the summon is cast, arcane once the portal is open and after.
+-- Each piece is wholly inside or wholly clear of every other box on the page: the circle, the rift, the hourglass and
+-- the key lie in click-through boxes that cut them off (FX.Clip) under the dark header bar and above the headline, the
+-- hourglass and key just clear of the circle and the rift either side; the tether runs from the first step's dot's
+-- left edge to the reached dot's right edge, so each dot it passes is whole inside it.
+local CIRCLE_STATES = { summoning = true, portal = true }
+local TETHER_PAD = 9 -- the tether reaches past each end dot's centre by half the dot (16) and one more: the dot lies whole inside it
+local WAIT_STATES = { accepted = true, invited = true, ingroup = true }
+local function arcaneMood(st)
+	if WAIT_STATES[st] then return "gold" end
+	if st == "summoning" then return "pulse" end
+	return "arcane"
+end
+-- the portal's fx box: from under the dark header bar to just above the headline, the page's width; cuts off what it holds
+local function arcaneBox(s, parent)
+	local FXm = W.FX
+	if not (FXm and type(FXm.Clip) == "function") then return parent end
+	local box = FXm.Clip(parent)
+	box:SetPoint("TOPLEFT", s.frame, "TOPLEFT", 0, -(HEAD_H + 2))
+	box:SetPoint("TOPRIGHT", s.frame, "TOPRIGHT", 0, -(HEAD_H + 2))
+	box:SetPoint("BOTTOM", s.hero.art, "BOTTOM", 0, -(PORTAL.gap - 2))
+	return box
+end
+local function arcaneBook(parent, name, size)
+	local FXm = W.FX
+	if not (FXm and type(FXm.Flipbook) == "function") then return nil end
+	local ok, b = pcall(FXm.Flipbook, parent, name, size)
+	return ok and b or nil
+end
+local function arcaneUpdate(s, rv)
+	local FXm = W.FX
+	if not FXm or not rv then return end
+	local hero, art = s.hero, s.hero and s.hero.art
+	if not art then return end
+	local live = s.mode == "live"
+	local st = rv.state
+	local aw = N(art:GetWidth()) or PORTAL.first
+	if aw <= 0 then aw = PORTAL.first end
+	-- the summoning circle, behind the portal picture
+	local wantCircle = live and CIRCLE_STATES[st] == true
+	if wantCircle and not s.circle then
+		s.backBox = s.backBox or arcaneBox(s, s.head) -- behind the portal picture
+		if s.backBox ~= s.head then s.backBox:SetFrameLevel(math.max(N(s.head:GetFrameLevel()) or 0, (N(hero:GetFrameLevel()) or 1) - 1)) end
+		s.circle = arcaneBook(s.backBox, "summon_loop", aw)
+		if s.circle then
+			s.circle:SetPoint("CENTER", art, "CENTER", 0, 0)
+			s.circle:SetFrameLevel(math.max(N(s.backBox:GetFrameLevel()) or 0, (N(hero:GetFrameLevel()) or 1) - 1))
+			s.circle:Hide()
+			s.circle.onDone = function(b) pcall(b.SetBook, b, "summon_loop") end
+		end
+	end
+	if s.circle then
+		if wantCircle then
+			s.circle:SetSize(aw * 1.25, aw * 1.25)
+			if not s.circle:IsShown() then
+				s.circle.done = false
+				s.circle:SetBook(FXm.Mode() == "full" and "summon_build" or "summon_loop")
+				s.circle:Show()
+			end
+		else
+			s.circle:Hide()
+		end
+	end
+	-- the rift, once a ride, as the portal opens while the page watches: a page that first sees the ride at the portal
+	-- (built after a /reload) does not tear it open again
+	local seenBefore = s.arcaneId == rv.id and s.arcaneSt ~= nil and s.arcaneSt ~= "portal"
+	s.arcaneId, s.arcaneSt = rv.id, st
+	s.frontBox = s.frontBox or arcaneBox(s, hero) -- over the portal picture
+	if live and st == "portal" and seenBefore and s.riftFor ~= rv.id then
+		s.riftFor = rv.id
+		local inCombat = type(W.InCombat) == "function" and W.InCombat() == true
+		if FXm.Mode() == "full" and not inCombat and type(FXm.Play) == "function" then
+			if not s.riftHost then
+				s.riftHost = CreateFrame("Frame", nil, s.frontBox)
+				s.riftHost:SetSize(1, 1)
+				s.riftHost:SetPoint("CENTER", art, "CENTER", 0, 0)
+				Try(s.riftHost, "EnableMouse", false)
+			end
+			pcall(FXm.Play, "dimensional_rift", s.riftHost, { size = aw * 1.3, level = 4 })
+		end
+	end
+	-- the hourglass (waiting) and the portal key (ready), either side of the portal, clear of the rift (1.3 x the
+	-- picture) and the circle (1.25 x) round it
+	local side = math.ceil(aw * 0.15) + 6
+	local wantGlass = live and WAIT_STATES[st] == true
+	if wantGlass and not s.glass then
+		s.glass = arcaneBook(s.frontBox, "hourglass", 34)
+	end
+	if s.glass then
+		s.glass:ClearAllPoints()
+		s.glass:SetPoint("RIGHT", art, "LEFT", -side, 0)
+		setShown(s.glass, wantGlass)
+	end
+	local wantKey = live and st == "portal"
+	if wantKey and not s.key then
+		s.key = arcaneBook(s.frontBox, "portal_key", 38)
+	end
+	if s.key then
+		s.key:ClearAllPoints()
+		s.key:SetPoint("LEFT", art, "RIGHT", side, 0)
+		setShown(s.key, wantKey)
+	end
+	-- the tether along the step bar (under the step dots)
+	local len = N(s.fillTarget) or 0
+	local wantTether = len >= 24 and st ~= "done"
+	if wantTether and not s.tether and type(FXm.Tether) == "function" then
+		local ok, t = pcall(FXm.Tether, s.prog, len + 2 * TETHER_PAD, 18, arcaneMood(st))
+		if ok and t then
+			s.tether = t
+			t:SetPoint("LEFT", s.prog, "TOPLEFT", STEP_X0 - TETHER_PAD, -8)
+			t:SetFrameLevel(N(s.prog:GetFrameLevel()) or 1)
+		end
+	end
+	if s.tether then
+		if wantTether then
+			s.tether:SetMood(arcaneMood(st))
+			s.tether:SetLength(len + 2 * TETHER_PAD)
+		end
+		setShown(s.tether, wantTether)
+	end
+end
+
 local function buildFound(body)
 	local s = { frame = CreateFrame("Frame", nil, body) }
 	local f = s.frame
@@ -846,6 +977,7 @@ local function buildFound(body)
 			if not paying then A.SlideUp(tip, 12, 0.25) end
 		end
 		s.reached = reached
+		arcaneUpdate(s, rv) -- (arcane fx) after the step bar's target is known
 		-- the pay card
 		local payTo = rv.payto or rv.short
 		if paying then
