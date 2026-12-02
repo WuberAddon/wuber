@@ -487,6 +487,15 @@ return {
 		build = "71037",
 	},
 	{
+		name = "GetLocale",
+		calls = 1,
+		first = "Wuber/Core/Locale.lua:96",
+		fake = "GetLocale() returns the client's locale code ('enGB' by default; the harness option locale sets another, e.g. 'deDE')",
+		evidence = "guess",
+		source = "tests/harness.lua env.GetLocale (localisation); the game returns enUS, enGB, deDE, esES, esMX, frFR, itIT, koKR, ptBR, ruRU, zhCN or zhTW",
+		build = nil,
+	},
+	{
 		name = "GetCVar",
 		calls = 6,
 		first = "Wuber/UI/Settings/Rows.lua:343",
