@@ -31,7 +31,7 @@ end
 -- a rider whose game client reads German (the made-up pack above) from login
 local function germanRider(w, name)
 	local extra = packSource()
-	local r = w:addClient(name or T.TESTCHAR, { spot = "Orgrimmar", class = "MAGE", money = 100000, locale = "deDE",
+	local r = w:addClient(name or T.TESTCHAR, { spot = "Orgrimmar", class = "MAGE", money = 100000, locale = "deDE", languageOn = true,
 		allowMissing = not T.HAVE_UI,
 		rewrite = function(addon, file, text)
 			if addon == "Wuber" and file:gsub("\\", "/") == "Locales/deDE.lua" then return text .. extra end
