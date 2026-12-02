@@ -16,6 +16,7 @@ Two kinds of art:
     python3 tools/make_fx.py            # everything (runs Blender if its frames are missing)
     python3 tools/make_fx.py --rerender # render the Blender frames again first
     python3 tools/make_fx.py --gold     # the founder gold sheets (*_gold.tga) from the violet ones
+    python3 tools/make_fx.py --arcane   # the arcane pack (tools/fx_arcane.py; --arcane=summon,rift for some)
 
 Sheets (all power of two, at most 1024 x 1024; cell size includes the gutter):
     crown.tga        512x256   8x4 cells of 64, 32 frames, BLEND (a 72 degree turn: seamless)
@@ -953,6 +954,12 @@ def gold_preview():
 
 
 def main():
+    arcane = [a for a in sys.argv if a.startswith("--arcane")]
+    if arcane:
+        # the arcane pack (tools/fx_arcane.py): its own sheets only, the ones above stay as they are
+        import fx_arcane
+        fx_arcane.main(arcane[0], "--rerender" in sys.argv)
+        return
     os.makedirs(OUT, exist_ok=True)
     if "--gold" in sys.argv:
         print("preview:", make_gold())
