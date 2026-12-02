@@ -91,7 +91,8 @@ return function(H)
 	end
 
 	-- the game's channels: English base key -> the zoneChannelID the game gives it (warcraft.wiki.gg
-	-- CHAT_MSG_CHANNEL: 1 General, 2 Trade, 22 LocalDefense; 26 LookingForGroup as LFG-Bulletin-Board reads it)
+	-- CHAT_MSG_CHANNEL: 1 General, 2 Trade, 22 LocalDefense; LookingForGroup UNCONFIRMED: 26 as LFG-Bulletin-Board
+	-- reads it, 24 in the wago.tools ChatChannels rows the zhCN data cites). Wuber reads none of them today.
 	L.ZONE_CHANNEL_ID = { general = 1, trade = 2, localdefense = 22, lookingforgroup = 26 }
 	local BASE_OF = { General = "general", Trade = "trade", LocalDefense = "localdefense", LookingForGroup = "lookingforgroup",
 		WorldDefense = "worlddefense", Services = "services" }

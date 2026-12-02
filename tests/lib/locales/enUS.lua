@@ -15,7 +15,7 @@ return {
 		localdefense = { "LocalDefense", "CONFIRMED warcraft.wiki.gg" },
 		lookingforgroup = { "LookingForGroup", "CONFIRMED warcraft.wiki.gg" },
 		worlddefense = { "WorldDefense", "CONFIRMED warcraft.wiki.gg" },
-		services = { "Trade (Services)", "CONFIRMED Wuber tests (Trade (Services) - City)" },
+		services = { "Services", "CONFIRMED wago.tools ChatChannels (build 1.15.9) row 45, as read by the zhCN and esES data; Wuber's older tests also use the spelling Trade (Services)" },
 	},
 	cityWord = { "City", "CONFIRMED recorded chat (Trade - City)" },
 	classes = {
