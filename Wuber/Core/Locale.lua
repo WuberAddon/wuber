@@ -114,7 +114,7 @@ if type(client) ~= "string" or english(client) then client = "enUS" end
 local shown = "enUS"
 
 -- The language gate: the languages switched on for players. Empty until 2.5.0: every client reads English.
--- A language goes in only once its letters were seen on a real client (the Lab's glyph strip).
+-- A language goes in only once its letters were seen on a real client (a glyph check in the game).
 Locale.ON = {}
 
 -- The language Wuber shows on this client: its own when that is switched on for players, or when the saved
@@ -246,8 +246,8 @@ function Locale.Saved(db)
 	keepOnly(shown)
 end
 
--- /wuber language [on|off]: the test switch. The fake game and the Lab use it to see the client's language
--- before it is switched on for players.
+-- /wuber language [on|off]: the test switch. The fake game and checks on a real client use it to see the client's
+-- language before it is switched on for players.
 function Locale.Command(rest)
 	local word = (type(rest) == "string" and rest or ""):lower():match("^%s*(%S*)") or ""
 	local name = Locale.LANGUAGES[client]
