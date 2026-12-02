@@ -157,6 +157,56 @@ return function(Hunt)
 			end
 		end,
 	}
+	-- 2.4.8: Open needs 2 others in the driver's group to click the portal. While it is refused the driver always sees
+	-- why and what to do: the Drive screen's line, a refused click's reason and the Ready checklist's line with a Crew button.
+	-- (The harness keeps the crew rule off for older tests; this promise switches it on for its own check.)
+	Hunt.promise{
+		id = "nowayout.open_disabled_says_why",
+		area = "Driver",
+		text = "A driver whose crew is not in the group cannot open, and always sees why and what to do: the Drive screen, a refused Open and the Ready checklist all say 'Open needs 2 others in your group to click the portal: invite them from Crew.', and the checklist line has a Crew button.",
+		source = "2.4.8 crew ready (Drive/Service.lua DR.CrewShort, DR.CREW_LINE; Drive/Plan.lua; Drive/Ready.lua; UI/Driver/State.lua D.OPEN_WHY.crew)",
+		kind = "scenario",
+		needs = { role = "warlock", ride = "none" },
+		when = canDrive,
+		check = function(ctx)
+			noCombat(ctx)
+			local DR, D = ctx.W.Drive, ctx.W.Driver
+			if not (DR and DR.CrewShort and DR.CREW_LINE) then ctx:cannot("no crew rule") end
+			if DR.IsOpen and DR.IsOpen() then
+				DR.SetOpen(false)
+				ctx:advance(1)
+			end
+			if DR.IsOpen and DR.IsOpen() then ctx:na("could not close") end
+			if DR.Mode and DR.Mode() ~= "sell" then ctx:na("raid mode") end
+			if DR.IsCaptain and not DR.IsCaptain() then ctx:na("a crew member follows the captain") end
+			local was = ctx.me.crewRule
+			ctx.me.crewRule = true
+			local okRun, err = pcall(function()
+				if not DR.CrewShort() then ctx:na("the crew is in the group") end
+				local line = DR.CREW_LINE
+				local plan = DR.Plan and DR.Plan() or {}
+				if plan.sub ~= line then
+					ctx:fail("Your crew is not in the group and the Drive screen does not say why Open is disabled (it says: " .. tostring(plan.sub) .. ").", allText(ctx))
+				end
+				local okOpen, why = DR.SetOpen(true)
+				if okOpen then ctx:fail("Your crew is not in the group and Open went through.", allText(ctx)) end
+				if why ~= "crew" or not (D and D.OPEN_WHY and D.OPEN_WHY.crew == line) then
+					ctx:fail("A refused Open does not tell you to invite your crew (reason " .. tostring(why) .. ").", allText(ctx))
+				end
+				local found
+				for _, l in ipairs(DR.Readiness()) do
+					if l.text == line and l.ok == false then found = l end
+				end
+				if not found then ctx:fail("The Ready checklist does not say Open needs 2 others in your group.", allText(ctx)) end
+				if type(found.fix) ~= "table" or type(found.fix[2]) ~= "function" then
+					ctx:fail("The Ready checklist says Open needs your crew but gives no button to the Crew screen.", allText(ctx))
+				end
+			end)
+			ctx.me.crewRule = was
+			if not okRun then error(err, 0) end
+		end,
+	}
+
 	-- r53 A: Ride/confirm always has a way back (the author 24 Nov 13:21: the Ride tab did nothing, close + reopen came back to confirm)
 	Hunt.promise{
 		id = "nowayout.ride_confirm_back",

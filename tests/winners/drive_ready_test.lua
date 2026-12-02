@@ -712,10 +712,11 @@ test("breakit Drive.Ready: a runner with no crew is told to set one up", functio
 end)
 
 -- gap drop:198:3:1, written by an automated writer
-test("breakit Drive.Ready: a lone driver is told riders bring two helpers", function()
+test("breakit Drive.Ready: a lone driver is told Open needs two others in the group", function()
   local w = T.newWorld()
   local r = T.rider(w, T.TESTCHAR, { spot = "Orgrimmar", class = "MAGE" })
   T.settle(w)
+  r.crewRule = true
   local ch = r.W.Char()
   ch.captain = ""
   ch.runner = true
@@ -723,7 +724,7 @@ test("breakit Drive.Ready: a lone driver is told riders bring two helpers", func
   ch.summoners = {}
   ch.crew = {}
   r:slash("/wuber drive status")
-  ok(r:said("Driving alone"), "the status list says the lone driver's riders bring helpers")
+  ok(r:said("Open needs 2 others in your group"), "the status list says Open needs the crew (2.4.8)")
   T.clean(w)
 end)
 
