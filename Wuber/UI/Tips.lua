@@ -276,12 +276,12 @@ local function buildCard()
 	Try(c.text, "SetMaxLines", 0) -- the sheet grows for its text (Mod.Layout)
 	Try(c.text, "SetJustifyV", "TOP")
 	c.close = sh.close
-	c.show = sh:MainButton("Show me", function() Mod.ShowMe() end, "Open the screen this tip is about.")
-	c.never = sh:Link("Don't show again", function() Mod.Never() end,
-		"Turn login tips off. Settings > Riding > Tips turns them back on.")
-	c.next = T.Pill(cd, "Next tip", "dark", 200, L.NEXT_H)
+	c.show = sh:MainButton(W.L["Show me"], function() Mod.ShowMe() end, W.L["Open the screen this tip is about."])
+	c.never = sh:Link(W.L["Don't show again"], function() Mod.Never() end,
+		W.L["Turn login tips off. Settings > Riding > Tips turns them back on."])
+	c.next = T.Pill(cd, W.L["Next tip"], "dark", 200, L.NEXT_H)
 	c.next:SetHeight(L.NEXT_H)
-	T.Tip(c.next, "Next tip", "Show the next tip now.")
+	T.Tip(c.next, W.L["Next tip"], W.L["Show the next tip now."])
 	sh.onClose = function() st.current, st.closeAt = nil, 0 reserve(false) end
 	-- the sheet's own drop ends hidden: the frame that carries the name goes with it
 	sh:HookScript("OnHide", function() c:Hide() end)
@@ -291,7 +291,7 @@ local function buildCard()
 	safeScript(c.show, "OnClick", function() Mod.ShowMe() end)
 	safeScript(c.next, "OnClick", function() Mod.NextTip() end)
 	safeScript(c.never, "OnClick", function() Mod.Never() end)
-	T.Tip(c.close, "Close", "Hide this tip. You won't see it again.")
+	T.Tip(c.close, W.L["Close"], W.L["Hide this tip. You won't see it again."])
 	-- the off line and the last-tip line close by themselves
 	safeScript(c, "OnUpdate", function()
 		if st.closeAt > 0 and (tonumber(call(GetTime)) or 0) >= st.closeAt then hideCard(true) end
@@ -414,7 +414,7 @@ end
 
 function Mod.Never()
 	Mod.SetOn(false)
-	return showLine("TIPS OFF", OFF_LINE, L.STAY_OFF)
+	return showLine(W.L["TIPS OFF"], OFF_LINE, L.STAY_OFF)
 end
 
 ---------------------------------------------------------------------------
@@ -557,28 +557,28 @@ Mod.MaybeShow = maybeShow
 function Mod.Why()
 	if card and card:IsShown() then return nil end
 	if st.waiting then return nil end -- it shows once the splash has gone
-	if not Mod.IsOn() then return "Login tip: off in Settings (Riding, Tips)." end
+	if not Mod.IsOn() then return W.L["Login tip: off in Settings (Riding, Tips)."] end
 	local d = db()
-	if not (type(d) == "table" and d.coach == true) then return "Login tip: waits until the first-open guide has run." end
+	if not (type(d) == "table" and d.coach == true) then return W.L["Login tip: waits until the first-open guide has run."] end
 	local list = Mod.Eligible()
 	local seen = type(d.tipsSeen) == "table" and d.tipsSeen or {}
 	local left = false
 	for _, tip in ipairs(list) do
 		if not seen[tip.id] then left = true break end
 	end
-	if #list > 0 and not left then return "Login tip: you have seen every tip." end
+	if #list > 0 and not left then return W.L["Login tip: you have seen every tip."] end
 	if not st.armed and st.reloaded and not st.shown then
 		return "Login tip: one shows when you log in, not again after a /reload. /wuber tips shows one now."
 	end
 	if not st.armed then return "Login tip: already shown this login. /wuber tips shows it again." end
-	if st.hold then return "Login tip: shows the next time you open Wuber." end
+	if st.hold then return W.L["Login tip: shows the next time you open Wuber."] end
 	local okGate, gate = UI.MayOpen("tip")
-	if gate == "combat" then return "Login tip: not in combat." end
-	if gate == "cinematic" then return "Login tip: not during a cinematic." end
-	if rideActive() then return "Login tip: not during a ride." end
-	if not homeReady() then return "Login tip: it shows on the Ride tab's first screen." end
-	if gate == "login" then return "Login tip: shows a few seconds after login." end
-	if not okGate then return "Login tip: waits for the card or guide on screen to close." end
+	if gate == "combat" then return W.L["Login tip: not in combat."] end
+	if gate == "cinematic" then return W.L["Login tip: not during a cinematic."] end
+	if rideActive() then return W.L["Login tip: not during a ride."] end
+	if not homeReady() then return W.L["Login tip: it shows on the Ride tab's first screen."] end
+	if gate == "login" then return W.L["Login tip: shows a few seconds after login."] end
+	if not okGate then return W.L["Login tip: waits for the card or guide on screen to close."] end
 	return nil
 end
 

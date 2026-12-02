@@ -38,29 +38,29 @@ local T = W.Theme
 -- one to three short lines per version; a version with no entry shows no card. The title is the card's heading.
 Mod.NOTES = {
 	["2.4.3"] = {
-		title = "What's new in Wuber 2.4",
-		"Auto mode is careful now: Wuber invites by itself when a whisper clearly asks for a ride (public chat buyers only if you switch that on). Anything a whisper leaves unclear waits in your list as a lead.",
-		"Wuber can whisper back once to a clear public request for a summon to your place. Settings, Driving, \"Whisper back to public requests\" turns it off.",
-		"The flight master's map shows price tags beside places an open driver summons to, and mid-flight Wuber may offer a faster summon.",
+		title = W.L["What's new in Wuber 2.4"],
+		W.L["Auto mode is careful now: Wuber invites by itself when a whisper clearly asks for a ride (public chat buyers only if you switch that on). Anything a whisper leaves unclear waits in your list as a lead."],
+		W.L["Wuber can whisper back once to a clear public request for a summon to your place. Settings, Driving, \"Whisper back to public requests\" turns it off."],
+		W.L["The flight master's map shows price tags beside places an open driver summons to, and mid-flight Wuber may offer a faster summon."],
 	},
 }
 Mod.NOTES["2.4.4"] = {
-	title = "What's new in Wuber 2.4",
-	"Settings has a new Theme row: Classic, Daylight, Night or Fel. The window changes colour at once.",
-	"If a driver removes you from the group at the summon box, the ride now ends with \"Removed from the group\". Map pulses are calmer.",
-	"Drivers: Customers shows the last ride's tip, and you can type \"WTS\" in your own advert line.",
+	title = W.L["What's new in Wuber 2.4"],
+	W.L["Settings has a new Theme row: Classic, Daylight, Night or Fel. The window changes colour at once."],
+	W.L["If a driver removes you from the group at the summon box, the ride now ends with \"Removed from the group\". Map pulses are calmer."],
+	W.L["Drivers: Customers shows the last ride's tip, and you can type \"WTS\" in your own advert line."],
 }
 Mod.NOTES["2.4.7"] = {
-	title = "What's new in Wuber 2.4",
-	"Drivers: Settings, Driving has \"Skip requests that offer less than my price\" and \"Lowest price I accept\". Wuber pauses driving when you are away, in an instance or on a flight. New: Regulars (a lower price for returning riders, off by default) and a Main window button on the small console.",
+	title = W.L["What's new in Wuber 2.4"],
+	W.L["Drivers: Settings, Driving has \"Skip requests that offer less than my price\" and \"Lowest price I accept\". Wuber pauses driving when you are away, in an instance or on a flight. New: Regulars (a lower price for returning riders, off by default) and a Main window button on the small console."],
 	"Riders: the driver list has a \"Sort: Price\" / \"Sort: Ready now\" chip, a \"Free only\" chip and drivers' notes.",
-	"Exit the game completely and start it again once: this update adds new files.",
+	W.L["Exit the game completely and start it again once: this update adds new files."],
 }
 Mod.NOTES["2.4.8"] = {
-	title = "What's new in Wuber 2.4",
-	"New arcane effects on the rider and driver screens. Settings, Sound, \"Effects\" turns them down (Light) or off.",
-	"Drivers: you need 2 helpers in your group before you can open. Until then Open is greyed out and says what is missing.",
-	"Exit the game completely and start it again once: this update adds new files.",
+	title = W.L["What's new in Wuber 2.4"],
+	W.L["New arcane effects on the rider and driver screens. Settings, Sound, \"Effects\" turns them down (Light) or off."],
+	W.L["Drivers: you need 2 helpers in your group before you can open. Until then Open is greyed out and says what is missing."],
+	W.L["Exit the game completely and start it again once: this update adds new files."],
 }
 Mod.NOTES["2.4.2"] = Mod.NOTES["2.4.3"] -- the same card for a 2.4.2 build (no new words; 2.4.3 only fixes and polishes)
 
@@ -123,14 +123,14 @@ end
 function Mod.Block() return blocked() end
 
 local WHY = {
-	combat = "What's new card: not in combat.",
-	cinematic = "What's new card: not during a cinematic.",
-	login = "What's new card: shows a few seconds after login.",
-	ride = "What's new card: not during a ride.",
-	flight = "What's new card: not during a flight.",
-	toast = "What's new card: waits for another message to close.",
-	summoning = "What's new card: not while you are summoning.",
-	other = "What's new card: waits for the card or guide on screen to close.",
+	combat = W.L["What's new card: not in combat."],
+	cinematic = W.L["What's new card: not during a cinematic."],
+	login = W.L["What's new card: shows a few seconds after login."],
+	ride = W.L["What's new card: not during a ride."],
+	flight = W.L["What's new card: not during a flight."],
+	toast = W.L["What's new card: waits for another message to close."],
+	summoning = W.L["What's new card: not while you are summoning."],
+	other = W.L["What's new card: waits for the card or guide on screen to close."],
 }
 
 function Mod.Why()
@@ -138,8 +138,8 @@ function Mod.Why()
 	if not st.pending then return nil end
 	local why = blocked()
 	if why then return WHY[why] end
-	if st.noRoom then return "What's new card: no room beside the Wuber window." end
-	if st.waiting then return "What's new card: shows a few seconds after login." end
+	if st.noRoom then return W.L["What's new card: no room beside the Wuber window."] end
+	if st.waiting then return W.L["What's new card: shows a few seconds after login."] end
 	return nil
 end
 
@@ -309,12 +309,12 @@ local function buildCard()
 	c.text = T.Para(sc.body, "sub", "white", K.W - 2 * K.PAD)
 	-- (the 20 rewrites, W-20) the pop-up is a title and two buttons: [See what's new] opens the list of lines, [Not now] closes it
 	-- as seen; in the list the one button is [Got it]. c.got is the main button in both.
-	c.got = sc:MainButton("See what's new", function() Mod.Expand() end, "Show what changed in this version.")
-	c.notNow = sc:Link("Not now", close, "Hide this card. You won't see it again.")
+	c.got = sc:MainButton(W.L["See what's new"], function() Mod.Expand() end, W.L["Show what changed in this version."])
+	c.notNow = sc:Link(W.L["Not now"], close, W.L["Hide this card. You won't see it again."])
 	c.linkSlot = sc.card.linkBtn
 	T.Press(c.close)
 	safeScript(c.close, "OnClick", close)
-	T.Tip(c.close, "Close", "Hide this card. You won't see it again.")
+	T.Tip(c.close, W.L["Close"], W.L["Hide this card. You won't see it again."])
 	-- the sheet's own fade-out ends hidden: the frame that carries the name goes with it
 	sc:HookScript("OnHide", function() c:Hide() end)
 	c:Hide()
@@ -329,17 +329,17 @@ local function setMode(c, expanded, e)
 	if c.expanded then
 		c.text:SetPara(table.concat(e, "\n\n"))
 		c.text:Show()
-		c.got:SetLabel("Got it")
+		c.got:SetLabel(W.L["Got it"])
 		safeScript(c.got, "OnClick", close)
-		T.Tip(c.got, "Got it", "Hide this card. You won't see it again.")
+		T.Tip(c.got, W.L["Got it"], W.L["Hide this card. You won't see it again."])
 		if c.linkSlot then c.linkSlot:Hide() end
 		c.sheet.card.linkBtn = nil
 	else
 		c.text:SetPara("")
 		c.text:Hide()
-		c.got:SetLabel("See what's new")
+		c.got:SetLabel(W.L["See what's new"])
 		safeScript(c.got, "OnClick", function() Mod.Expand() end)
-		T.Tip(c.got, "See what's new", "Show what changed in this version.")
+		T.Tip(c.got, W.L["See what's new"], W.L["Show what changed in this version."])
 		c.sheet.card.linkBtn = c.linkSlot
 		if c.linkSlot then c.linkSlot:Show() end
 	end
@@ -367,7 +367,7 @@ function Mod.Show(v, expanded)
 	if not e then return false end
 	st.pending = v
 	local c = buildCard()
-	c.sheet:SetTitle(e.title or "What's new")
+	c.sheet:SetTitle(e.title or W.L["What's new"])
 	setMode(c, expanded == true, e)
 	if not place(c) then
 		hideNow()

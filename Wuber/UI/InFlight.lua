@@ -116,24 +116,24 @@ local function buildCard()
 	c.line2 = T.Para(sc.body, "caption", "muted", K.TEXT_W, "regular")
 	c.line2:SetPoint("TOPLEFT", c.line1, "BOTTOMLEFT", 0, -6)
 
-	c.book = sc:MainButton("Book", openBook, "Opens Wuber on this driver. You still click Request yourself.")
+	c.book = sc:MainButton(W.L["Book"], openBook, W.L["Opens Wuber on this driver. You still click Request yourself."])
 	c.x = sc.close
 	T.Press(c.x)
 	safeScript(c.x, "OnClick", function() Mod.Hide() end)
-	T.Tip(c.x, "Close")
-	c.never = sc:Link("Don't show", function()
+	T.Tip(c.x, W.L["Close"])
+	c.never = sc:Link(W.L["Don't show"], function()
 		if W.db then W.db.midFlight = false end
 		W.Fire("SETTINGS", "midFlight")
 		Mod.Hide()
-		UI.Toast("No more offers while you fly. To get them back, turn Flight offers off and on in Settings (Riding).", "info")
-	end, "No more offers while you fly.")
+		UI.Toast(W.L["No more offers while you fly. To get them back, turn Flight offers off and on in Settings (Riding)."], "info")
+	end, W.L["No more offers while you fly."])
 	-- (run 1) the card can be dragged by the left button (from the card, its sheet, or its inner sheet card); the spot is saved
 	c:SetMovable(true)
 	sc.card.wuberNoTip = nil
 	for _, f in ipairs({ c, sc, sc.card }) do
 		f:EnableMouse(true)
 		-- (run 1, Q5, 22 Nov) "Drag to move" on Wuber's own tip card; below the card, never above it (the Daylight "Flying to" bar is up there)
-		T.Tip(f, "Drag to move", nil, "ANCHOR_BOTTOM")
+		T.Tip(f, W.L["Drag to move"], nil, "ANCHOR_BOTTOM")
 		f:RegisterForDrag("LeftButton")
 		safeScript(f, "OnDragStart", function()
 			dragging = true
@@ -448,17 +448,17 @@ function Mod.Why()
 	if card and card:IsShown() then return nil end
 	if not W.db then return nil end
 	if W.db.flightOffers == false or W.db.midFlight == false then
-		return "Mid-flight offer: off in Settings (Riding, Flight offers)."
+		return W.L["Mid-flight offer: off in Settings (Riding, Flight offers)."]
 	end
 	if not onTaxi() then return nil end
-	if shownThisFlight then return "Mid-flight offer: already shown on this flight." end
-	if inCombat() then return "Mid-flight offer: in combat." end
-	if rideBlocks() then return "Mid-flight offer: on a ride." end
+	if shownThisFlight then return W.L["Mid-flight offer: already shown on this flight."] end
+	if inCombat() then return W.L["Mid-flight offer: in combat."] end
+	if rideBlocks() then return W.L["Mid-flight offer: on a ride."] end
 	local left, dest = flightLeft()
-	if not left then return "Mid-flight offer: time left is unknown." end
-	if left < K.MIN_LEFT then return "Mid-flight offer: under 90 seconds left." end
-	if not pickDriver(dest, left) then return "Mid-flight offer: no open driver to that place." end
-	if noRoom then return "Mid-flight offer: no room beside Wuber's window." end
+	if not left then return W.L["Mid-flight offer: time left is unknown."] end
+	if left < K.MIN_LEFT then return W.L["Mid-flight offer: under 90 seconds left."] end
+	if not pickDriver(dest, left) then return W.L["Mid-flight offer: no open driver to that place."] end
+	if noRoom then return W.L["Mid-flight offer: no room beside Wuber's window."] end
 	return nil
 end
 

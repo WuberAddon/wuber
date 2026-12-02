@@ -229,9 +229,9 @@ local function notePage()
 end
 
 local TAB_TIPS = {
-	Ride = "Find a Warlock and book a summon.",
-	Trips = "Your rides, your rider level and the milestones you've earned.",
-	Drive = "Sell summons: your driver console, crew, messages and earnings (Warlocks and their crews).",
+	Ride = W.L["Find a Warlock and book a summon."],
+	Trips = W.L["Your rides, your rider level and the milestones you've earned."],
+	Drive = W.L["Sell summons: your driver console, crew, messages and earnings (Warlocks and their crews)."],
 }
 
 -- (design 2, C) The header zone and the tab bar: sizes in one table.
@@ -769,7 +769,7 @@ local function maybeSimpleNote()
 	if not UI.MayOpen("toast") then UI.WhenMayOpen("toast", function() W.Safe("simpleNote", maybeSimpleNote) end, { key = "simpleNote", every = 1, max = 120 }) return end -- (waits for a fight, a cinematic, the map, another card of ours)
 	db.simpleNote = nil
 	if type(UI.Toast) == "function" then
-		UI.Toast("Wuber is simpler now. Everything else is in Settings: Advanced mode.", "info")
+		UI.Toast(W.L["Wuber is simpler now. Everything else is in Settings: Advanced mode."], "info")
 	end
 end
 
@@ -835,7 +835,7 @@ local function buildWindow()
 		end
 		UI.Toggle(false)
 	end)
-	T.Tip(close, "Close", "Hide Wuber. Your ride carries on; type /wuber to open it again.", "ANCHOR_BOTTOM")
+	T.Tip(close, W.L["Close"], "Hide Wuber. Your ride carries on; type /wuber to open it again.", "ANCHOR_BOTTOM")
 	-- the tab bar: 56 high at the bottom of the screen, above the home strip; the sheet's flat colour, a line on top
 	-- (design 4, C) it lives in a strip of its own size that cuts it off: on its way out (a ride) it drops out of
 	-- sight there and never over the handset's foot
@@ -880,9 +880,9 @@ local function buildWindow()
 			UI.OpenSettings(UI.state and UI.state.tab == "Drive" and "drive" or nil)
 		end
 	end)
-	T.Tip(gear, "Settings", function()
-		if UI.state and UI.state.tab == "Drive" then return "Every driving option, in plain words, and the rest of Wuber's settings." end
-		return "Sounds, effects, the map, your time's worth, and a check of your game."
+	T.Tip(gear, W.L["Settings"], function()
+		if UI.state and UI.state.tab == "Drive" then return W.L["Every driving option, in plain words, and the rest of Wuber's settings."] end
+		return W.L["Sounds, effects, the map, your time's worth, and a check of your game."]
 	end, "ANCHOR_BOTTOM")
 	ui.gear = gear
 	-- (design 1, K) the cog is never gold: white, and while Settings is open it wears the chosen look

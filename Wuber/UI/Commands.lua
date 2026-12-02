@@ -43,7 +43,7 @@ local function toggleWindow()
 	if type(ui) == "table" and type(ui.Toggle) == "function" then
 		W.Safe("window", ui.Toggle)
 	else
-		say("The Wuber window isn't loaded.")
+		say(W.L["The Wuber window isn't loaded."])
 	end
 end
 
@@ -64,7 +64,7 @@ local function bug()
 	if type(b) == "table" and type(b.Open) == "function" then
 		W.Safe("bug", b.Open)
 	else
-		say("The bug report isn't loaded. Restart the game to finish updating Wuber.")
+		say(W.L["The bug report isn't loaded. Restart the game to finish updating Wuber."])
 	end
 end
 
@@ -83,17 +83,17 @@ local function drive(arg)
 			-- 2.1: any class runs a service, with a Warlock who summons
 			say("Set up driving in the Drive tab first (" .. Y .. "/wuber drive" .. R .. "): pick the Warlock who summons for you.")
 		else
-			say("You can't drive right now.")
+			say(W.L["You can't drive right now."])
 		end
 		return
 	end
 	if on and not W.DriverBeacon() then
-		say("Driver mode isn't loaded, so riders can't see you yet.")
+		say(W.L["Driver mode isn't loaded, so riders can't see you yet."])
 	elseif on then
 		say("You're online as a driver at " .. W.Money(c.price) .. ".")
-		if not W.OnNetwork() then say("You're not on the Wuber network yet, so riders can't see you unless your community is joined.") end
+		if not W.OnNetwork() then say(W.L["You're not on the Wuber network yet, so riders can't see you unless your community is joined."]) end
 	else
-		say("You're offline.")
+		say(W.L["You're offline."])
 	end
 end
 
@@ -169,9 +169,9 @@ end
 local function ping()
 	local sent, why = W.Ping()
 	if sent then
-		say("Drivers have been asked to check in.")
+		say(W.L["Drivers have been asked to check in."])
 	elseif why == "offline" then
-		say("You're not on the Wuber network yet.")
+		say(W.L["You're not on the Wuber network yet."])
 	else
 		say("Wait " .. tostring(why) .. " s before asking again.")
 	end
@@ -197,11 +197,11 @@ local function tips(rest)
 	if has and type(m.ShowNow) == "function" then
 		local ok, shown = pcall(again and m.ShowAgain or m.ShowNow)
 		if ok and shown == false then
-			say("Tips are on. The next one shows when you open Wuber.")
+			say(W.L["Tips are on. The next one shows when you open Wuber."])
 			return
 		end
 	end
-	say("Tips are on.")
+	say(W.L["Tips are on."])
 end
 
 -- /wuber updates [on|off]: WuberDB.updateNotes (false = off; anything else = on).
@@ -236,10 +236,10 @@ local function why()
 		end
 	end
 	if #lines == 0 then
-		say("Nothing is hidden right now.")
+		say(W.L["Nothing is hidden right now."])
 		return
 	end
-	say("Hidden right now, and why:")
+	say(W.L["Hidden right now, and why:"])
 	for _, line in ipairs(lines) do say(line) end
 end
 
@@ -263,7 +263,7 @@ local function status()
 		if idx then
 			say("Network: joined (channel " .. idx .. ").")
 		else
-			say("Network: not joined. Requests still work by whisper.")
+			say(W.L["Network: not joined. Requests still work by whisper."])
 		end
 		say("Drivers online: " .. count .. ".")
 	end
@@ -273,7 +273,7 @@ local function status()
 	elseif W.DriverBeacon() then
 		say("Driving: online at " .. W.Money(W.Char().price) .. ". Requests waiting: " .. #W.incoming .. ".")
 	else
-		say("Driving: offline.")
+		say(W.L["Driving: offline."])
 	end
 	local r = W.ride
 	if r then
@@ -404,12 +404,12 @@ function W.SelfTest()
 	end
 
 	if not has(CreateFrame) then
-		add("Drawing windows", false, { "CreateFrame" })
+		add(W.L["Drawing windows"], false, { "CreateFrame" })
 		return out
 	end
 	local made, why = makeTest()
 	if not made then
-		add("Drawing windows", false, { "CreateFrame: " .. tostring(why) })
+		add(W.L["Drawing windows"], false, { "CreateFrame: " .. tostring(why) })
 		return out
 	end
 
@@ -431,7 +431,7 @@ function W.SelfTest()
 		if not grad then grad = (try(t.SetGradientAlpha, t, "VERTICAL", 0, 0, 0, 1, 1, 1, 1, 1)) end
 		pics[#pics + 1] = { "SetGradient", grad }
 	end
-	group("Pictures", pics)
+	group(W.L["Pictures"], pics)
 
 	-- fonts
 	local fonts = { { "CreateFontString", testFont ~= nil } }
@@ -452,7 +452,7 @@ function W.SelfTest()
 		try(fs.SetFont, fs, ARIALN, 14, "")
 		fonts[#fonts + 1] = { "SetText", (try(fs.SetText, fs, "Wuber")) }
 	end
-	group("Fonts", fonts)
+	group(W.L["Fonts"], fonts)
 
 	-- animations
 	local anims = {}
@@ -487,7 +487,7 @@ function W.SelfTest()
 			end
 		end
 	end
-	group("Animations", anims)
+	group(W.L["Animations"], anims)
 
 	-- the map
 	local CM = type(C_Map) == "table" and C_Map or {}
@@ -513,13 +513,13 @@ function W.SelfTest()
 	end
 	-- (the two map rows are left out there: nothing was checked, and no row claims otherwise)
 	if not mapSkipped then
-		group("Your position on the map", maps)
-		add("Distances (time saved, map pins)", world, { "C_Map world positions" })
+		group(W.L["Your position on the map"], maps)
+		add(W.L["Distances (time saved, map pins)"], world, { "C_Map world positions" })
 	end
 
 	-- the network
 	local CI = type(C_ChatInfo) == "table" and C_ChatInfo or {}
-	group("Wuber network", {
+	group(W.L["Wuber network"], {
 		{ "C_ChatInfo.SendAddonMessage", has(CI.SendAddonMessage) },
 		{ "C_ChatInfo.RegisterAddonMessagePrefix", has(CI.RegisterAddonMessagePrefix) },
 		{ "JoinTemporaryChannel", has(JoinTemporaryChannel) or has(JoinChannelByName) },
@@ -529,16 +529,16 @@ function W.SelfTest()
 		{ "ChatFrame_AddMessageEventFilter", has(ChatFrame_AddMessageEventFilter)
 			or (type(ChatFrameUtil) == "table" and has(ChatFrameUtil.AddMessageEventFilter)) },
 	})
-	add("Network channel joined", W.OnNetwork(), { "not joined yet (or 10 channels already)" })
-	group("Invites and groups", {
+	add(W.L["Network channel joined"], W.OnNetwork(), { W.L["not joined yet (or 10 channels already)"] })
+	group(W.L["Invites and groups"], {
 		{ "InviteUnit", (type(C_PartyInfo) == "table" and has(C_PartyInfo.InviteUnit)) or has(InviteUnit) },
 		{ "AcceptGroup", has(AcceptGroup) },
 		{ "StaticPopup_FindVisible", has(StaticPopup_FindVisible) },
 	})
-	group("Summons", {
+	group(W.L["Summons"], {
 		{ "ConfirmSummon", (type(C_SummonInfo) == "table" and has(C_SummonInfo.ConfirmSummon)) or has(ConfirmSummon) },
 	})
-	group("Money and where you are", {
+	group(W.L["Money and where you are"], {
 		{ "GetMoney", has(GetMoney) },
 		{ "UnitFactionGroup", W.Faction() ~= "" },
 		{ "GetSubZoneText", has(GetSubZoneText) },
@@ -546,15 +546,15 @@ function W.SelfTest()
 	local secure = { { "InCombatLockdown", has(InCombatLockdown) } }
 	-- the hidden request button was made once at PLAYER_LOGIN (secure frames are made at login only); never touched here
 	secure[#secure + 1] = { "SecureActionButtonTemplate", testSecure ~= nil }
-	group("Request buttons", secure)
+	group(W.L["Request buttons"], secure)
 	-- the automatic help (only whether the calls exist: none is made here)
-	add("Accept the driver's invite for you", has(AcceptGroup) and not W.IsBlocked("accept"),
-		{ has(AcceptGroup) and "the game refused it on this version (you click Accept invite instead)" or "AcceptGroup" })
-	add("Leave the group after the ride", ((type(C_PartyInfo) == "table" and has(C_PartyInfo.LeaveParty)) or has(LeaveParty))
+	add(W.L["Accept the driver's invite for you"], has(AcceptGroup) and not W.IsBlocked("accept"),
+		{ has(AcceptGroup) and W.L["the game refused it on this version (you click Accept invite instead)"] or "AcceptGroup" })
+	add(W.L["Leave the group after the ride"], ((type(C_PartyInfo) == "table" and has(C_PartyInfo.LeaveParty)) or has(LeaveParty))
 		and not W.IsBlocked("leave"),
 		{ ((type(C_PartyInfo) == "table" and has(C_PartyInfo.LeaveParty)) or has(LeaveParty))
-			and "the game refused it on this version" or "LeaveParty" })
-	add("Crowns over heads (nameplates)", type(C_NamePlate) == "table" and has(C_NamePlate.GetNamePlateForUnit),
+			and W.L["the game refused it on this version"] or "LeaveParty" })
+	add(W.L["Crowns over heads (nameplates)"], type(C_NamePlate) == "table" and has(C_NamePlate.GetNamePlateForUnit),
 		{ "C_NamePlate.GetNamePlateForUnit" })
 	return out
 end
@@ -589,9 +589,9 @@ local function run(msg)
 	elseif cmd == "ping" then
 		ping()
 	elseif cmd == "map" then
-		toggleSetting("mapPins", "Drivers on the world map")
+		toggleSetting("mapPins", W.L["Drivers on the world map"])
 	elseif cmd == "minimap" then
-		toggleSetting("minimapHidden", "Minimap button", true)
+		toggleSetting("minimapHidden", W.L["Minimap button"], true)
 	elseif cmd == "status" then
 		status()
 	elseif cmd == "test" then
@@ -661,7 +661,7 @@ W.OnLogin(function()
 	local missing = W.MissingParts()
 	if #missing == 0 then return end
 	W.Debug("update", "not loaded: " .. table.concat(missing, ", "))
-	local text = "Restart the game to finish updating Wuber."
+	local text = W.L["Restart the game to finish updating Wuber."]
 	local ui = W.UI
 	W.After(3, function()
 		if type(ui) == "table" and type(ui.Toast) == "function" then
@@ -684,9 +684,9 @@ end
 -- WuberDriveButton, a real key press; the Set row in Settings (Drive/Button.lua, an override binding) is a second way
 -- to the same button: the override wins when both use one key, so one press is one click, and neither clears the other.
 BINDING_HEADER_WUBER = "Wuber"
-BINDING_NAME_WUBER_TOGGLE = "Open or close Wuber"
+BINDING_NAME_WUBER_TOGGLE = W.L["Open or close Wuber"]
 if type(_G) == "table" then
-	_G["BINDING_NAME_CLICK WuberDriveButton:LeftButton"] = "Key for the big button"
+	_G["BINDING_NAME_CLICK WuberDriveButton:LeftButton"] = W.L["Key for the big button"]
 end
 -- the handler stays with the Gamepad UI too: Bindings.xml's "Open or close Wuber" key calls it (no SLASH_ name: no chat command)
 if type(SlashCmdList) == "table" then

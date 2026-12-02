@@ -158,7 +158,7 @@ function W.Stats()
 end
 
 -- Rider levels: Bronze from 3 rides, Silver from 10, Gold from 25.
-W.TIERS = { { name = "Bronze", at = 3 }, { name = "Silver", at = 10 }, { name = "Gold", at = 25 } }
+W.TIERS = { { name = W.L["Bronze"], at = 3 }, { name = W.L["Silver"], at = 10 }, { name = W.L["Gold"], at = 25 } }
 
 -- The rider's level 0..3 (0: none yet), from `rides` or the lifetime total.
 function W.Tier(rides)
@@ -174,7 +174,7 @@ end
 function W.TierName(t)
 	t = tonumber(t) or 0
 	local e = W.TIERS[t]
-	return e and e.name or "New rider"
+	return e and e.name or W.L["New rider"]
 end
 
 -- For the level bar: tier, rides, rides where this level began, rides for the next (nil at Gold).
@@ -220,20 +220,20 @@ local function M(id, name, desc, icon, test)
 	return { id = id, name = name, desc = desc, icon = icon, test = test }
 end
 W.MILESTONES = {
-	M("first", "First Ride", "Take your first ride.", "ride", function(s) return s.rides >= 1 end),
-	M("rides5", "5 Rides", "Take 5 rides.", "star", function(s) return s.rides >= 5 end),
-	M("rides10", "10 Rides", "Take 10 rides.", "star", function(s) return s.rides >= 10 end),
-	M("rides25", "25 Rides", "Take 25 rides.", "star", function(s) return s.rides >= 25 end),
-	M("rides50", "50 Rides", "Take 50 rides.", "star", function(s) return s.rides >= 50 end),
-	M("rides100", "100 Rides", "Take 100 rides.", "star", function(s) return s.rides >= 100 end),
-	M("explorer", "Explorer", "Ride to 5 different places.", "pin", function(s) return s.places >= 5 end),
-	M("globetrotter", "Globetrotter", "Ride to 10 different places.", "pin", function(s) return s.places >= 10 end),
-	M("worldwalker", "World Walker", "Ride to 20 different places.", "pin", function(s) return s.places >= 20 end),
-	M("hoursaver", "Hour Saver", "Save an hour of flying in total.", "radar", function(s) return s.saved >= 3600 end),
-	M("daysaver", "Day Saver", "Save a whole day of flying in total.", "radar", function(s) return s.saved >= 86400 end),
-	M("loyal", "Loyal", "Take 5 rides with the same driver.", "check", function(s) return s.favouriteCount >= 5 end),
-	M("nightowl", "Night Owl", "Take a ride between midnight and 5 am.", "circle", function(s) return s.nightOwl end),
-	M("weekend", "Weekend Warrior", "Ride on a Saturday and the Sunday after it.", "summon", function(s) return s.weekend end),
+	M("first", W.L["First Ride"], W.L["Take your first ride."], "ride", function(s) return s.rides >= 1 end),
+	M("rides5", W.L["5 Rides"], W.L["Take 5 rides."], "star", function(s) return s.rides >= 5 end),
+	M("rides10", W.L["10 Rides"], W.L["Take 10 rides."], "star", function(s) return s.rides >= 10 end),
+	M("rides25", W.L["25 Rides"], W.L["Take 25 rides."], "star", function(s) return s.rides >= 25 end),
+	M("rides50", W.L["50 Rides"], W.L["Take 50 rides."], "star", function(s) return s.rides >= 50 end),
+	M("rides100", W.L["100 Rides"], W.L["Take 100 rides."], "star", function(s) return s.rides >= 100 end),
+	M("explorer", W.L["Explorer"], W.L["Ride to 5 different places."], "pin", function(s) return s.places >= 5 end),
+	M("globetrotter", W.L["Globetrotter"], W.L["Ride to 10 different places."], "pin", function(s) return s.places >= 10 end),
+	M("worldwalker", W.L["World Walker"], W.L["Ride to 20 different places."], "pin", function(s) return s.places >= 20 end),
+	M("hoursaver", W.L["Hour Saver"], W.L["Save an hour of flying in total."], "radar", function(s) return s.saved >= 3600 end),
+	M("daysaver", W.L["Day Saver"], W.L["Save a whole day of flying in total."], "radar", function(s) return s.saved >= 86400 end),
+	M("loyal", W.L["Loyal"], W.L["Take 5 rides with the same driver."], "check", function(s) return s.favouriteCount >= 5 end),
+	M("nightowl", W.L["Night Owl"], W.L["Take a ride between midnight and 5 am."], "circle", function(s) return s.nightOwl end),
+	M("weekend", W.L["Weekend Warrior"], W.L["Ride on a Saturday and the Sunday after it."], "summon", function(s) return s.weekend end),
 }
 
 -- Name, how to earn and icon for any milestone id, including level-ups "tier1".."tier3".
