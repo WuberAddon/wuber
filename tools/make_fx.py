@@ -16,6 +16,9 @@ Two kinds of art:
     python3 tools/make_fx.py            # everything (runs Blender if its frames are missing)
     python3 tools/make_fx.py --rerender # render the Blender frames again first
     python3 tools/make_fx.py --gold     # the founder gold sheets (*_gold.tga) from the violet ones
+    python3 tools/make_fx.py --arcane   # arcane pack, part 1: rift, wisps, title emblems, tether, hourglass, portal key
+    python3 tools/make_fx.py --arcane2  # arcane pack, part 2: soul shard, summon circle, constellation (tools/fx_arcane.py;
+                                        # --arcane2=summon,soulshard for some)
 
 Sheets (all power of two, at most 1024 x 1024; cell size includes the gutter):
     crown.tga        512x256   8x4 cells of 64, 32 frames, BLEND (a 72 degree turn: seamless)
@@ -27,11 +30,14 @@ Sheets (all power of two, at most 1024 x 1024; cell size includes the gutter):
     parts.tga        512x256   sprite atlas (see PARTS below), ADD white sprites + BLEND coins
     runes.tga, rays.tga 256x256 each, ADD white (they turn in game)
 """
+import glob
 import math
 import os
+import shutil
 import struct
 import subprocess
 import sys
+import tempfile
 
 import numpy as np
 from PIL import Image, ImageDraw
@@ -952,10 +958,455 @@ def gold_preview():
     return path
 
 
+# ---------------------------------------------------------------------------
+# Arcane FX Pack, part 1 (--arcane): Cycles GPU renders -> 6 TGA sheets & GIFs.
+# Part 2 (soul shard, summon circle, constellation ring) is tools/fx_arcane.py (--arcane2).
+# ---------------------------------------------------------------------------
+
+TEAL = np.array([0x33, 0xE0, 0xCC]) / 255.0
+FEL = np.array([0x36, 0xFF, 0x6E]) / 255.0
+ARCANE_EMBLEM_ORDER = ["learner", "cabbie", "black_cab", "chauffeur", "knowledge", "founder"]
+ARCANE_EMBLEM_LABELS = {
+    "learner": "Learner",
+    "cabbie": "Cabbie",
+    "black_cab": "Black Cab",
+    "chauffeur": "Chauffeur",
+    "knowledge": "Has The Knowledge",
+    "founder": "Founder",
+}
+ARCANE_EMBLEM_HALOS = {
+    "learner": TEAL,
+    "cabbie": np.array([0.25, 0.78, 1.0]),
+    "black_cab": BRIGHT,
+    "chauffeur": MAGENTA,
+    "knowledge": GOLD * 0.6 + TEAL * 0.4,
+    "founder": GOLD,
+}
+
+ARCANE_TETHER_VARIANTS = ("arcane", "gold", "storm", "pulse")
+ARCANE_TETHER_LABELS = {
+    "arcane": "Arcane (violet/teal)",
+    "gold": "Calm Gold Ribbon",
+    "storm": "Violent Storm Arc",
+    "pulse": "Pulse-Travelling Surge",
+}
+
+ARCANE_GENERATORS = [
+    ("dimensional_rift", "dimensional_rift_blend.py", ("f31.png",), [448, 160]),
+    ("arcane_tether", "arcane_tether_blend.py", ("pulse_end.png",), [128, 160]),
+    ("wisp_swarm", "wisp_swarm_blend.py", ("f15.png",), [448, 160]),
+    ("hourglass", "hourglass_blend.py", ("f23.png",), [448, 160]),
+    ("title_emblems", "title_emblems_blend.py", ("founder", "f09.png"), [384, 128]),
+    ("portal_key", "portal_key_blend.py", ("f23.png",), [448, 160]),
+]
+
+
+def find_blender_cmd():
+    """Return command prefix to run a bpy script: either plain Python (if bpy is installed)
+    or Blender CLI (`blender --background --factory-startup --python`). No drive paths hardcoded."""
+    env_bin = os.environ.get("WUBER_BLENDER")
+    if env_bin and os.path.isfile(env_bin):
+        return [env_bin, "--background", "--factory-startup", "--python"], True
+    try:
+        import importlib.util
+        if importlib.util.find_spec("bpy") is not None:
+            return [sys.executable], False
+    except Exception:
+        pass
+    which = shutil.which("blender")
+    if which:
+        return [which, "--background", "--factory-startup", "--python"], True
+    if os.name == "nt":
+        pf = os.environ.get("PROGRAMFILES", "")
+        if pf:
+            hits = sorted(glob.glob(os.path.join(pf, "Blender Foundation", "Blender *", "blender.exe")), reverse=True)
+            if hits:
+                return [hits[0], "--background", "--factory-startup", "--python"], True
+    return [sys.executable], False
+
+
+def blender_arcane(script, *args):
+    prefix, use_dash = find_blender_cmd()
+    script_path = os.path.join(HERE, "fx", script)
+    cmd = prefix + [script_path] + (["--"] if use_dash else []) + [str(a) for a in args]
+    print("  blender-arcane:", script, " ".join(str(a) for a in args), flush=True)
+    subprocess.run(cmd, check=True)
+
+
+def pack_arcane(frames, sheet_w, sheet_h, cols, cell, gutter=GUTTER):
+    """Pack straight-RGBA frames of (cell - 2*gutter) px into a power-of-two sheet with
+    strictly transparent 2 px gutters (alpha == 0) and dilated RGB."""
+    sheet = np.zeros((sheet_h, sheet_w, 4), dtype=np.float64)
+    for i, fr in enumerate(frames):
+        cx, cy = (i % cols) * cell, (i // cols) * cell
+        c = fr.shape[0]
+        block = np.zeros((cell, cell, 4), dtype=np.float64)
+        block[gutter:gutter + c, gutter:gutter + c] = fr
+        block[..., :3] = dilate_rgb(block[..., :3], block[..., 3], steps=gutter + 2)
+        # Guarantee strictly zero alpha in the 2 px transparent gutter border
+        block[:gutter, :, 3] = 0.0
+        block[cell - gutter:, :, 3] = 0.0
+        block[:, :gutter, 3] = 0.0
+        block[:, cell - gutter:, 3] = 0.0
+        sheet[cy:cy + cell, cx:cx + cell] = block
+    return sheet
+
+
+def resize_premult_wh(P, w, h):
+    """Lanczos resize of a premultiplied float RGBA image to (w, h)."""
+    out = []
+    for c in range(4):
+        im = Image.fromarray(P[..., c].astype(np.float32), "F")
+        out.append(np.asarray(im.resize((w, h), Image.LANCZOS)))
+    return np.clip(np.dstack(out), 0.0, None)
+
+
+def unsharp_premult(P, amount=0.38, sigma=0.75, wrap_x=False):
+    """Gentle unsharp mask on premultiplied RGB so fine runes/facets survive downscaling
+    to 60-80 px without ringing alpha edges."""
+    if amount <= 0:
+        return P
+    out = P.copy()
+    mode = ("constant", "wrap") if wrap_x else "constant"
+    for c in range(3):
+        lo = ndimage.gaussian_filter(P[..., c], sigma=(sigma, sigma), mode=mode)
+        out[..., c] = np.clip(P[..., c] + amount * (P[..., c] - lo), 0.0, 1.0)
+    return out
+
+
+def arcane_blend_frame(path, content, glow_col, halo=0.50, glints=2, glint_col=(1.0, 0.97, 0.88),
+                       sharp=0.40):
+    """High-res Cycles BLEND frame -> crisp game cell with gentle unsharp, halo, glints & dilated RGB."""
+    P = load_premult(path)
+    P = resize_premult(P, content)
+    P = unsharp_premult(P, amount=sharp, sigma=0.70)
+    a = np.clip(P[..., 3], 0.0, 1.0)
+    lum = (P[..., 0] * 0.3 + P[..., 1] * 0.55 + P[..., 2] * 0.15)
+    bright = np.clip(lum - 0.62, 0.0, None)[..., None] * (P[..., :3] / np.maximum(a[..., None], 1e-3))
+    g = 0.85 * blur(bright, 1.2) + 0.65 * blur(bright, 2.8)
+    sil = ndimage.gaussian_filter(a, 2.4)
+    g += sil[..., None] * np.asarray(glow_col) * halo * 0.55
+    g_a = np.clip(g.max(axis=2), 0.0, 0.82)
+    G = np.dstack([np.clip(g, 0.0, 1.0), g_a])
+    G[..., :3] = np.where(g_a[..., None] > 0, np.clip(g / np.maximum(g_a[..., None], 1e-3), 0.0, 1.0) * g_a[..., None], 0.0)
+    out = P + G * (1.0 - a[..., None])
+    if glints:
+        L = lum * (a > 0.6)
+        mx = ndimage.maximum_filter(L, size=9)
+        peaks = np.argwhere((L == mx) & (L > 0.85))
+        order = np.argsort(-L[peaks[:, 0], peaks[:, 1]]) if len(peaks) else []
+        E = np.zeros((content, content, 3))
+        for k in list(order)[:glints]:
+            py, px_ = peaks[k]
+            s = (L[py, px_] - 0.85) / 0.15
+            x = (px_ + 0.5) / content * 2.0 - 1.0
+            y = 1.0 - (py + 0.5) / content * 2.0
+            splat(E, content, x, y, 0.032, np.asarray(glint_col), 0.85 * (0.4 + 0.6 * s), shape="star", ang=0.0)
+        ea = np.clip(E.max(axis=2), 0.0, 1.0)
+        out[..., :3] = out[..., :3] + np.clip(E, 0.0, 1.0) * (1.0 - out[..., :3])
+        out[..., 3] = np.maximum(out[..., 3], ea)
+    return straight_from_premult(np.clip(out, 0.0, 1.0))
+
+
+def arcane_add_frame(path, content, gain=1.45, radial_fade=True, box_fade=False,
+                     bloom_w=((0.014, 0.48), (0.040, 0.32), (0.088, 0.15)), sharp=0.35,
+                     contrast_gamma=1.0, sat_boost=1.0):
+    """Convert a Blender emission render into a crisp game-ready ADD cell with gentle unsharp.
+    contrast_gamma > 1.0 suppresses diffuse veil washout over bright map backgrounds while
+    keeping vivid saturated runes/stars/arcs razor-sharp on dark night UI."""
+    P = load_premult(path)
+    E = P[..., :3].copy()
+    if contrast_gamma != 1.0:
+        # Preserve hue ratios while suppressing broad mid-low veil haze
+        peak = np.maximum(E.max(axis=2, keepdims=True), 1e-6)
+        E = E * (np.clip(peak, 0.0, 1.0) ** (contrast_gamma - 1.0))
+    if sat_boost != 1.0:
+        lum = (E[..., 0] * 0.2126 + E[..., 1] * 0.7152 + E[..., 2] * 0.0722)[..., None]
+        E = np.clip(lum + (E - lum) * sat_boost, 0.0, None)
+    px = E.shape[0]
+    out_E = E.copy()
+    for s, w in bloom_w:
+        out_E += w * blur(E, max(0.8, s * px))
+    if radial_fade:
+        x, y = grid(px)
+        out_E *= (1.0 - smoothstep(0.84, 0.99, np.hypot(x, y)))[..., None]
+    elif box_fade:
+        x, y = grid(px)
+        m = np.maximum(np.abs(x), np.abs(y))
+        out_E *= (1.0 - smoothstep(0.86, 0.99, m))[..., None]
+    rgba = emission_to_rgba(out_E * gain)
+    Pr = rgba.copy()
+    Pr[..., :3] *= Pr[..., 3:4]
+    Pr = resize_premult(Pr, content)
+    Pr = unsharp_premult(Pr, amount=sharp, sigma=0.72)
+    return straight_from_premult(Pr)
+
+
+def arcane_tether_sheet(tether_dir):
+    """Pack all 4 Arcane Tether mood variants + 8 matched caps into a 256x512 ADD TGA:
+    - y = 0..63   (256x64): arcane periodic strip (2 px top/bottom gutter)
+    - y = 64..127 (256x64): gold (calm ribbon) periodic strip (2 px top/bottom gutter)
+    - y = 128..191(256x64): storm (violent arc) periodic strip (2 px top/bottom gutter)
+    - y = 192..255(256x64): pulse (pulse-travelling surge) periodic strip (2 px top/bottom gutter)
+    - y = 256..319: arcane_start (0), arcane_end (64), gold_start (128), gold_end (192) [64x64 each]
+    - y = 320..383: storm_start (0), storm_end (64), pulse_start (128), pulse_end (192) [64x64 each]
+    - y = 384..511: transparent reserved area
+    """
+    sheet = np.zeros((512, 256, 4), dtype=np.float64)
+    strip_h = 64
+    strip_content_h = strip_h - 2 * GUTTER  # 60 px
+    cap_sz = 64
+    cap_content = cap_sz - 2 * GUTTER       # 60 px
+
+    for v_idx, vname in enumerate(ARCANE_TETHER_VARIANTS):
+        # 1. Horizontally periodic middle strip (wrap-mode blur & wrap-padded Lanczos resize)
+        Ps = load_premult(os.path.join(tether_dir, f"{vname}_strip.png"))
+        Es = Ps[..., :3].copy()
+        sh, sw = Es.shape[:2]
+        bloom_s = Es.copy()
+        for s_frac, wt in ((0.018, 0.48), (0.050, 0.32), (0.105, 0.14)):
+            sig = max(0.8, s_frac * sh)
+            b_ch = [ndimage.gaussian_filter(Es[..., c], sigma=(sig, sig), mode=("constant", "wrap")) for c in range(3)]
+            bloom_s += wt * np.dstack(b_ch)
+        yy = (np.arange(sh) + 0.5) / sh * 2.0 - 1.0
+        vfade = 1.0 - smoothstep(0.80, 0.98, np.abs(yy))
+        bloom_s *= vfade[:, None, None]
+        rgba_s = emission_to_rgba(bloom_s * 1.45)
+        Pr = rgba_s.copy()
+        Pr[..., :3] *= Pr[..., 3:4]
+        pad = 16
+        Pr_wrap = np.concatenate([Pr[:, -pad:], Pr, Pr[:, :pad]], axis=1)
+        pad_out = int(round(pad * 256 / sw))
+        Pr_rs = resize_premult_wh(Pr_wrap, 256 + 2 * pad_out, strip_content_h)
+        Pr_rs = Pr_rs[:, pad_out:pad_out + 256]
+        Pr_rs = unsharp_premult(Pr_rs, amount=0.30, sigma=0.70, wrap_x=True)
+        strip_fr = straight_from_premult(Pr_rs)
+        sblk = np.zeros((strip_h, 256, 4), dtype=np.float64)
+        sblk[GUTTER:strip_h - GUTTER, :, :] = strip_fr
+        sblk[..., :3] = dilate_rgb(sblk[..., :3], sblk[..., 3], steps=GUTTER + 2)
+        sblk[:GUTTER, :, 3] = 0.0
+        sblk[strip_h - GUTTER:, :, 3] = 0.0
+        sheet[v_idx * strip_h:(v_idx + 1) * strip_h, 0:256] = sblk
+
+        # 2. Start & end caps (64x64 each with 2 px transparent gutter all around; continuous seam edge)
+        cap_row = 256 + (v_idx // 2) * cap_sz
+        cap_x0 = (v_idx % 2) * (cap_sz * 2)
+        for ci, (suffix, seam_side) in enumerate((("start", "right"), ("end", "left"))):
+            Pc = load_premult(os.path.join(tether_dir, f"{vname}_{suffix}.png"))
+            Ec = Pc[..., :3].copy()
+            ch, cw = Ec.shape[:2]
+            bc = Ec.copy()
+            for s_frac, wt in ((0.018, 0.48), (0.050, 0.32), (0.105, 0.14)):
+                bc += wt * blur(Ec, max(0.8, s_frac * ch))
+            xc, yc = grid(cw)
+            v_fade = 1.0 - smoothstep(0.80, 0.98, np.abs(yc))
+            if seam_side == "right":
+                h_fade = 1.0 - smoothstep(0.82, 0.98, np.maximum(-xc, 0.0))
+            else:
+                h_fade = 1.0 - smoothstep(0.82, 0.98, np.maximum(xc, 0.0))
+            bc *= (v_fade * h_fade)[..., None]
+            rgba_c = emission_to_rgba(bc * 1.45)
+            Pr_c = rgba_c.copy()
+            Pr_c[..., :3] *= Pr_c[..., 3:4]
+            Pr_c = resize_premult(Pr_c, cap_content)
+            Pr_c = unsharp_premult(Pr_c, amount=0.30, sigma=0.70)
+            fr = straight_from_premult(Pr_c)
+            blk = np.zeros((cap_sz, cap_sz, 4), dtype=np.float64)
+            blk[GUTTER:GUTTER + cap_content, GUTTER:GUTTER + cap_content] = fr
+            blk[..., :3] = dilate_rgb(blk[..., :3], blk[..., 3], steps=GUTTER + 2)
+            blk[:GUTTER, :, 3] = 0.0
+            blk[cap_sz - GUTTER:, :, 3] = 0.0
+            blk[:, :GUTTER, 3] = 0.0
+            blk[:, cap_sz - GUTTER:, 3] = 0.0
+            cx = cap_x0 + ci * cap_sz
+            sheet[cap_row:cap_row + cap_sz, cx:cx + cap_sz] = blk
+
+    return sheet
+
+
+def _stitch_tether_demo(tether_sheet, repeats=3, scroll_px=0, variant_idx=0, bg=None):
+    """Composite start_cap + tiled middle strip (scrolled by scroll_px) + end_cap over bg."""
+    if bg is None:
+        bg = NIGHT
+    h_sh = tether_sheet.shape[0]
+    if h_sh == 256:
+        # Round 1 legacy 256x256 layout (used for Before row in R2 comparison sheet)
+        strip = tether_sheet[0:128, 0:256]
+        start_c = tether_sheet[128:256, 0:128]
+        end_c = tether_sheet[128:256, 128:256]
+        bh, cw = 128, 128
+    else:
+        # Round 2 256x512 4-variant layout (64 px tall strips & 64x64 caps)
+        bh, cw = 64, 64
+        strip = tether_sheet[variant_idx * bh:(variant_idx + 1) * bh, 0:256]
+        cap_row = 256 + (variant_idx // 2) * cw
+        cap_x0 = (variant_idx % 2) * (cw * 2)
+        start_c = tether_sheet[cap_row:cap_row + cw, cap_x0:cap_x0 + cw]
+        end_c = tether_sheet[cap_row:cap_row + cw, cap_x0 + cw:cap_x0 + 2 * cw]
+    rolled = np.roll(strip, int(scroll_px) % 256, axis=1)
+    mid = np.tile(rolled, (1, repeats, 1))
+    ov = GUTTER
+    total_w = cw + mid.shape[1] + cw - 2 * ov
+    canvas = np.zeros((bh, total_w, 3), dtype=np.float64) + np.asarray(bg)
+
+    def add_at(src, x0):
+        w = src.shape[1]
+        canvas[:, x0:x0 + w] = np.clip(canvas[:, x0:x0 + w] + src[..., :3] * src[..., 3:4], 0.0, 1.0)
+
+    add_at(start_c, 0)
+    add_at(mid, cw - ov)
+    add_at(end_c, cw - ov + mid.shape[1] - ov)
+    return Image.fromarray((canvas * 255.0 + 0.5).astype(np.uint8), "RGB")
+
+
+def arcane_gifs(sheets):
+    """Build compact (strictly < 1 MB each) animated preview GIFs in tools/ from packed TGAs."""
+    out = []
+
+    def render_cells(name, mode, first, count, target_px):
+        sh, cols, cell = sheets[name]
+        ims = []
+        for c in cells(sh, cols, cell, first, count):
+            comp = over_night(c, mode)
+            im = Image.fromarray((comp * 255.0 + 0.5).astype(np.uint8), "RGB")
+            if target_px != cell:
+                im = im.resize((target_px, target_px), Image.LANCZOS)
+            ims.append(im)
+        return ims
+
+    def save_gif(ims, fname, duration=55):
+        p = os.path.join(HERE, fname)
+        ims[0].save(p, save_all=True, append_images=ims[1:], duration=duration, loop=0, optimize=True)
+        # Guarantee strictly < 1 MB (1,048,576 bytes) per Round 2 rule
+        if os.path.getsize(p) >= 1024 * 1024:
+            q = [im.quantize(colors=128, method=Image.Quantize.MEDIANCUT) for im in ims]
+            q[0].save(p, save_all=True, append_images=q[1:], duration=duration, loop=0, optimize=True)
+        if os.path.getsize(p) >= 1024 * 1024:
+            w, h = ims[0].size
+            s = [im.resize((int(w * 0.8), int(h * 0.8)), Image.LANCZOS).quantize(colors=128) for im in ims]
+            s[0].save(p, save_all=True, append_images=s[1:], duration=duration, loop=0, optimize=True)
+        assert os.path.getsize(p) < 1024 * 1024, (fname, os.path.getsize(p))
+        out.append(p)
+
+    # 2. Dimensional rift: 32 frames + short pause
+    rift_ims = render_cells("dimensional_rift", "ADD", 0, 32, 168)
+    save_gif(rift_ims + [rift_ims[-1]] * 4, "fx_arcane_rift.gif", duration=55)
+    # 4. Arcane tether: all 4 moods scrolling seamlessly stacked
+    tether_sh = sheets["arcane_tether"][0]
+    t_ims = []
+    for i in range(16):
+        stack = Image.new("RGB", (440, 4 * 52 + 12), tuple(int(c * 255) for c in NIGHT))
+        for vi in range(4):
+            row_im = _stitch_tether_demo(tether_sh, repeats=2, scroll_px=i * 16, variant_idx=vi).resize((432, 48), Image.LANCZOS)
+            stack.paste(row_im, (4, 4 + vi * 52))
+        t_ims.append(stack)
+    save_gif(t_ims, "fx_arcane_tether.gif", duration=55)
+    # 5. Wisp swarm: 16 frames x 2
+    save_gif(render_cells("wisp_swarm", "ADD", 0, 16, 168) * 2, "fx_arcane_wisps.gif", duration=55)
+    # 6. Hourglass of stars: 24 frames at 3x (192x192)
+    save_gif(render_cells("hourglass", "BLEND", 0, 24, 192), "fx_arcane_hourglass.gif", duration=65)
+    # 7. All 6 Title Emblems turning together in a 3x2 grid
+    em_frames = []
+    for f in range(10):
+        grid_im = Image.new("RGB", (3 * 128 + 20, 2 * 128 + 20), tuple(int(c * 255) for c in NIGHT))
+        for ei in range(6):
+            im = render_cells("title_emblems", "BLEND", ei * 10 + f, 1, 120)[0]
+            grid_im.paste(im, (10 + (ei % 3) * 128, 10 + (ei // 3) * 128))
+        em_frames.append(grid_im)
+    save_gif(em_frames * 2, "fx_arcane_emblems.gif", duration=85)
+    # 9. Portal Key: 24 frames at 3x (192x192)
+    save_gif(render_cells("portal_key", "BLEND", 0, 24, 192), "fx_arcane_key.gif", duration=60)
+    return out
+
+
+def make_arcane(argv):
+    """python3 tools/make_fx.py --arcane [--arcane-dir DIR] [--rerender]:
+    renders and packs arcane pack part 1 (dimensional rift, wisp swarm, title emblems, arcane tether,
+    hourglass of stars, portal key) into 6 TGA sheets in Wuber/Media/fx/ plus preview GIFs, leaving
+    every other FX sheet untouched. Part 2 is tools/fx_arcane.py (--arcane2)."""
+    rerender = "--rerender" in argv
+    arcane_dir = os.environ.get("WUBER_ARCANE_DIR") or os.path.join(tempfile.gettempdir(), "fxr_arcane")
+    if "--arcane-dir" in argv:
+        idx = argv.index("--arcane-dir")
+        if idx + 1 < len(argv):
+            arcane_dir = argv[idx + 1]
+    os.makedirs(arcane_dir, exist_ok=True)
+    os.makedirs(OUT, exist_ok=True)
+
+    for folder, script, sentinel, extra_args in ARCANE_GENERATORS:
+        target = os.path.join(arcane_dir, folder)
+        check_path = os.path.join(target, *sentinel)
+        if rerender or not os.path.exists(check_path):
+            blender_arcane(script, target, *extra_args)
+
+    sheets = {}  # name -> (rgba_array, cols, cell)
+    print("packing arcane sheets...", flush=True)
+
+    # 2: Dimensional rift (32f, ADD, 84px cell -> 80px content)
+    dr_dir = os.path.join(arcane_dir, "dimensional_rift")
+    dr_frames = [arcane_add_frame(os.path.join(dr_dir, "f%02d.png" % i), 80, gain=1.35,
+                                  bloom_w=((0.012, 0.36), (0.032, 0.20)), sharp=0.42, contrast_gamma=1.20, sat_boost=1.12)
+                 for i in range(32)]
+    sheets["dimensional_rift"] = (pack_arcane(dr_frames, 512, 512, 6, 84), 6, 84)
+
+    # 4: Arcane tether (4 moods + 8 caps in 256x512, ADD)
+    sheets["arcane_tether"] = (arcane_tether_sheet(os.path.join(arcane_dir, "arcane_tether")), 1, 256)
+
+    # 5: Wisp swarm (16f, ADD, 84px cell -> 80px content)
+    ws_dir = os.path.join(arcane_dir, "wisp_swarm")
+    ws_frames = [arcane_add_frame(os.path.join(ws_dir, "f%02d.png" % i), 80, gain=1.38,
+                                  bloom_w=((0.012, 0.36), (0.032, 0.18)), sharp=0.40, contrast_gamma=1.18, sat_boost=1.15)
+                 for i in range(16)]
+    sheets["wisp_swarm"] = (pack_arcane(ws_frames, 512, 256, 6, 84), 6, 84)
+
+    # 6: Hourglass of stars (24f, BLEND, 64px cell -> 60px content)
+    hg_dir = os.path.join(arcane_dir, "hourglass")
+    hg_frames = [arcane_blend_frame(os.path.join(hg_dir, "f%02d.png" % i), 60, GOLD * 0.65 + TEAL * 0.35, halo=0.50, glints=2)
+                 for i in range(24)]
+    sheets["hourglass"] = (pack_arcane(hg_frames, 512, 256, 8, 64), 8, 64)
+
+    # 7: Title emblems (6 x 10 = 60f, BLEND, 64px cell -> 60px content, 512x512 like badges.tga)
+    te_dir = os.path.join(arcane_dir, "title_emblems")
+    te_frames = []
+    for eid in ARCANE_EMBLEM_ORDER:
+        hcol = ARCANE_EMBLEM_HALOS[eid]
+        for i in range(10):
+            te_frames.append(arcane_blend_frame(os.path.join(te_dir, eid, "f%02d.png" % i), 60, hcol, halo=0.46, glints=2))
+    sheets["title_emblems"] = (pack_arcane(te_frames, 512, 512, 8, 64), 8, 64)
+
+    # 9: Portal Key (24f, BLEND, 64px cell -> 60px content, 512x256)
+    pk_dir = os.path.join(arcane_dir, "portal_key")
+    pk_frames = [arcane_blend_frame(os.path.join(pk_dir, "f%02d.png" % i), 60, GOLD * 0.55 + BRIGHT * 0.45, halo=0.52, glints=2)
+                 for i in range(24)]
+    sheets["portal_key"] = (pack_arcane(pk_frames, 512, 256, 8, 64), 8, 64)
+
+    total = 0
+    for name, (sheet, _, _) in sheets.items():
+        path = os.path.join(OUT, name + ".tga")
+        write_tga(to_image(sheet), path)
+        check_tga(path)
+        sz = os.path.getsize(path)
+        total += sz
+        print("  %-22s %4dx%-4d %7.1f KB" % (name, sheet.shape[1], sheet.shape[0], sz / 1024.0))
+    print("arcane media total: %.2f MB (%d bytes)" % (total / 1024.0 / 1024.0, total))
+
+    for g in arcane_gifs(sheets):
+        print("gif:", g, "%.1f KB" % (os.path.getsize(g) / 1024.0))
+
+
 def main():
+    arcane2 = [a for a in sys.argv if a.startswith("--arcane2")]
+    if arcane2:
+        # arcane pack part 2 (tools/fx_arcane.py): its own sheets only, the ones above stay as they are
+        import fx_arcane
+        fx_arcane.main(arcane2[0], "--rerender" in sys.argv)
+        return
     os.makedirs(OUT, exist_ok=True)
     if "--gold" in sys.argv:
         print("preview:", make_gold())
+        return
+    if "--arcane" in sys.argv:
+        make_arcane(sys.argv[1:])
         return
     rerender = "--rerender" in sys.argv
     if rerender or not os.path.exists(os.path.join(WORK, "crown", "f31.png")):
