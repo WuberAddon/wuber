@@ -1253,6 +1253,7 @@ return function(Hunt)
 		text = "With nobody online, the first-open tip card does not hide what to do about it: No drivers online, Ping drivers and Why? stay on Home.",
 		source = "Help: If you see nobody (tap Ping drivers); Home empty state (Why?); inferred",
 		kind = "scenario",
+		keepCards = true, -- about the first-open tip card on Home: the build leaves it up as the player's login has it
 		needs = { net = "none", role = "rider" },
 		when = function(sit) return HELP_WHEN(sit) and is(sit, "coach", "done") and sit.tipsOn ~= "off" end,
 		check = function(ctx)
