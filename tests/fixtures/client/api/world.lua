@@ -494,7 +494,7 @@ return {
 		evidence = "docs",
 		source = "warcraft.wiki.gg API_GetLocale (enUS, enGB, deDE, esES, esMX, frFR, itIT, koKR, ptBR, ruRU, zhCN, zhTW)",
 		build = nil,
-		game = "locale_code: on a client set to another text language, GetLocale() returns its code (deDE, frFR ...) while the files load",
+		offline = "a plain code read once while the files load; tests/locale/gate_test.lua plays a deDE client",
 	},
 	{
 		name = "GetCVar",
