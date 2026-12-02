@@ -616,7 +616,9 @@ return function(Hunt)
 	local NOTE_PAT = "is out%. Get it on CurseForge"
 
 	-- a released build (a plain number: the dev build the author tests with is silent by design)
-	local function released(ctx) ctx.clientOpts.version = "2.3.0" end
+	local REL = Hunt.version() -- this Wuber's own version (not a number written here), so a release never makes these stale
+	local NEWV = Hunt.newerThan(REL) -- what another player's newer Wuber says
+	local function released(ctx) ctx.clientOpts.version = REL end
 
 	local UPD_WHEN = function(sit)
 		return sit.session ~= "first" and is(sit, "combat", "no") and is(sit, "ride", "none") and is(sit, "role", "rider")
@@ -651,13 +653,13 @@ return function(Hunt)
 		check = function(ctx)
 			if inCombat(ctx) then ctx:na("in combat") end
 			if ctx.W.OnFounderRuleset and not ctx.W.OnFounderRuleset() then ctx:na("not on the founders' ruleset") end
-			if ctx.W.VERSION ~= "2.3.0" then ctx:cannot("could not give the window a released version number") end
+			if ctx.W.VERSION ~= REL then ctx:cannot("could not give the window a released version number") end
 			settled(ctx)
-			heard(ctx, FOUNDER, "2.3.1")
+			heard(ctx, FOUNDER, NEWV)
 			if not waitNote(ctx, 60) then
-				ctx:fail("The founder's Wuber says version 2.3.1 is out, you are idle and have the update note on, and a minute later no note has told you.", onScreen(ctx))
+				ctx:fail("The founder's Wuber says version " .. NEWV .. " is out, you are idle and have the update note on, and a minute later no note has told you.", onScreen(ctx))
 			end
-			if not visibleText(ctx, "2%.3%.1") then ctx:fail("The update note does not name the new version.", tostring(noteUp(ctx))) end
+			if not visibleText(ctx, (NEWV:gsub("%.", "%%."))) then ctx:fail("The update note does not name the new version.", tostring(noteUp(ctx))) end
 		end,
 	}
 
@@ -671,13 +673,13 @@ return function(Hunt)
 		when = function(sit) return UPD_WHEN(sit) and sit.updateNotes ~= "off" end,
 		check = function(ctx)
 			if inCombat(ctx) then ctx:na("in combat") end
-			if ctx.W.VERSION ~= "2.3.0" then ctx:cannot("could not give the window a released version number") end
+			if ctx.W.VERSION ~= REL then ctx:cannot("could not give the window a released version number") end
 			settled(ctx)
-			heard(ctx, "Bea Jones", "2.3.1")
+			heard(ctx, "Bea Jones", NEWV)
 			if waitNote(ctx, 40) then ctx:fail("One ordinary player says a newer Wuber is out and you are already told.", tostring(noteUp(ctx))) end
-			heard(ctx, "Cal Brown", "2.3.1")
+			heard(ctx, "Cal Brown", NEWV)
 			if not waitNote(ctx, 60) then
-				ctx:fail("Two different players say version 2.3.1 is out, you are idle with the note on, and a minute later no note has told you.", onScreen(ctx))
+				ctx:fail("Two different players say version " .. NEWV .. " is out, you are idle with the note on, and a minute later no note has told you.", onScreen(ctx))
 			end
 		end,
 	}
@@ -693,10 +695,10 @@ return function(Hunt)
 		when = UPD_WHEN,
 		check = function(ctx)
 			if inCombat(ctx) then ctx:na("in combat") end
-			if ctx.W.VERSION ~= "2.3.0" then ctx:cannot("could not give the window a released version number") end
+			if ctx.W.VERSION ~= REL then ctx:cannot("could not give the window a released version number") end
 			if ctx.W.db.updateNotes ~= false then ctx:na("the switch is not off") end
 			settled(ctx)
-			heard(ctx, FOUNDER, "2.3.1")
+			heard(ctx, FOUNDER, NEWV)
 			if waitNote(ctx, 60) then ctx:fail("You switched Tell me about updates off and the founder says a newer Wuber is out: a note tells you anyway.", tostring(noteUp(ctx))) end
 		end,
 	}
@@ -711,14 +713,14 @@ return function(Hunt)
 		pre = released,
 		when = function(sit) return sit.session ~= "first" and is(sit, "role", "rider") and is(sit, "ride", "none") and sit.updateNotes ~= "off" and is(sit, "combat", "no") end,
 		check = function(ctx)
-			if ctx.W.VERSION ~= "2.3.0" then ctx:cannot("could not give the window a released version number") end
+			if ctx.W.VERSION ~= REL then ctx:cannot("could not give the window a released version number") end
 			settled(ctx)
 			ctx.w:enterCombat(ctx.me)
 			ctx:note("a foe attacks: combat starts")
-			heard(ctx, FOUNDER, "2.3.1")
+			heard(ctx, FOUNDER, NEWV)
 			-- r51 (HUNT F005): off the founders' ruleset one player's word is not trusted (Net/Update.lua NEED = 2),
 			-- so a second player is heard too; on the founders' realm the founder alone was already enough.
-			heard(ctx, "Bea Jones", "2.3.1")
+			heard(ctx, "Bea Jones", NEWV)
 			if waitNote(ctx, 40) then ctx:fail("You are in a fight and the note that a newer Wuber is out pops up in the middle of it.", tostring(noteUp(ctx))) end
 			ctx.w:leaveCombat(ctx.me)
 			ctx:note("the fight ends")
@@ -738,14 +740,14 @@ return function(Hunt)
 		when = function(sit) return UPD_WHEN(sit) and sit.updateNotes ~= "off" end,
 		check = function(ctx)
 			if inCombat(ctx) then ctx:na("in combat") end
-			if ctx.W.VERSION ~= "2.3.0" then ctx:cannot("could not give the window a released version number") end
+			if ctx.W.VERSION ~= REL then ctx:cannot("could not give the window a released version number") end
 			settled(ctx)
-			heard(ctx, FOUNDER, "2.3.1")
+			heard(ctx, FOUNDER, NEWV)
 			if not waitNote(ctx, 60) then ctx:na("the note did not come (another promise says so)") end
 			ctx:advance(15)
-			heard(ctx, FOUNDER, "2.3.1")
-			heard(ctx, "Bea Jones", "2.3.1")
-			heard(ctx, "Cal Brown", "2.3.1")
+			heard(ctx, FOUNDER, NEWV)
+			heard(ctx, "Bea Jones", NEWV)
+			heard(ctx, "Cal Brown", NEWV)
 			if waitNote(ctx, 90) then ctx:fail("The note that a newer Wuber is out has shown, and it comes up again in the same session.", tostring(noteUp(ctx))) end
 			ctx:relog()
 			ctx:note("log out and in again, still on the old version")
@@ -766,9 +768,9 @@ return function(Hunt)
 		when = function(sit) return UPD_WHEN(sit) and sit.updateNotes ~= "off" end,
 		check = function(ctx)
 			if inCombat(ctx) then ctx:na("in combat") end
-			if ctx.W.VERSION ~= "2.3.0" then ctx:cannot("could not give the window a released version number") end
+			if ctx.W.VERSION ~= REL then ctx:cannot("could not give the window a released version number") end
 			settled(ctx)
-			heard(ctx, FOUNDER, "2.3.1")
+			heard(ctx, FOUNDER, NEWV)
 			if not waitNote(ctx, 60) then ctx:na("the note did not come (another promise says so)") end
 			local fs = ctx.me:findText(NOTE_PAT)
 			if #fs == 0 then ctx:cannot("the note's text is not findable") end
@@ -861,11 +863,11 @@ return function(Hunt)
 		when = function(sit) return UPD_WHEN(sit) and sit.updateNotes ~= "off" end,
 		check = function(ctx)
 			if inCombat(ctx) then ctx:na("in combat") end
-			if ctx.W.VERSION ~= "2.3.0" then ctx:cannot("could not give the window a released version number") end
+			if ctx.W.VERSION ~= REL then ctx:cannot("could not give the window a released version number") end
 			settled(ctx)
 			ctx.W.UI.Toast("Zed has not paid before.", "nonpayer")
 			ctx:note("a ten-second warning note comes up")
-			heard(ctx, FOUNDER, "2.3.1")
+			heard(ctx, FOUNDER, NEWV)
 			for i = 1, 16 do
 				ctx:advance(0.5)
 				if i <= 17 and noteUp(ctx) and toastTexts(ctx, "Zed has not paid") == 0 and i < 18 then
@@ -1342,10 +1344,10 @@ return function(Hunt)
 		when = function(sit) return UPD_WHEN(sit) and sit.session ~= "first" end,
 		check = function(ctx)
 			if inCombat(ctx) then ctx:na("in combat") end
-			if ctx.W.VERSION ~= "2.3.0" then ctx:cannot("could not give the window a released version number") end
+			if ctx.W.VERSION ~= REL then ctx:cannot("could not give the window a released version number") end
 			if ctx.W.db.updateNotes ~= false then ctx:na("the switch is not off") end
 			settled(ctx)
-			heard(ctx, FOUNDER, "2.3.1")
+			heard(ctx, FOUNDER, NEWV)
 			ctx:advance(40)
 			local st = openSettingsPage(ctx, "window")
 			if noteUp(ctx) then ctx:fail("Tell me about updates is off and the note came anyway.", onScreen(ctx)) end
