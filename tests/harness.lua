@@ -5758,7 +5758,8 @@ function World:addClient(name, opts)
 		if opts and type(opts.buildInfo) == "table" then return unpack(opts.buildInfo) end
 		return "1.60.1", "71037", "Nov 18 2026", 16001, "1.60.1", "release"
 	end
-	env.GetLocale = function() return "enGB" end
+	-- (localisation) opts.locale: a client in another language ("deDE"); English (enGB) by default
+	env.GetLocale = function() return (opts and type(opts.locale) == "string" and opts.locale) or "enGB" end
 	-- (Forever's realm names carry the region and ruleset: "CAMWOW EU5 Realm 5 PvE")
 	-- (REC realm.name.empty71037, D16) build 71037 names no realm: "" by default (H.DEFAULT_REALM). A world or client
 	-- realm = false: both give nil; secrets "realm": a secret
