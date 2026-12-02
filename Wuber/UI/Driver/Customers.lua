@@ -201,7 +201,7 @@ function D.CustomerMenu(s, list, item, c)
 		r.sub:SetText(why[2])
 		add[#add + 1] = "getappwhy"
 	end
-	if not s.items.custnote then s.items.custnote = noteRow(s, s.frame.body) end
+	if not s.items.custnote then s.items.custnote = noteRow(s, s.list or s.frame.body) end
 	local at = giftOf(c.name)
 	local row = s.items.custnote
 	row.gift.label:SetText(at and ("Gifted " .. (dayText(at) or "")) or "Gifted")
