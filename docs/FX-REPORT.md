@@ -54,6 +54,26 @@ Every item went through a two-stage visual quality gate: low-sample (`32 spp`) n
 
 ---
 
+## Round 2 Refinement Progress & Resumable Checkpoint
+
+> **Quota pause note:** Gemini 4 quota reached **3% remaining** (resets `2026-12-02T03:30:40Z`). Paused cleanly per pacing rules after completing and committing the top 4 priority Round 2 items (`rift`, `wisps`, `emblems`, `shard`). A scheduled `"continue"` resumes Waves 3–4 immediately after the reset. Round 1 baseline TGAs are preserved outside the repository (`fx-r1-snapshot/`) for the Round 2 before-and-after contact sheet.
+
+### Completed in Round 2 (Verified, Packed, Tested & Committed)
+1. **Dimensional Rift (`tools/fx/dimensional_rift_blend.py` -> `dimensional_rift.tga`)** — Redesigned from a lavender crystal silhouette into a jagged lightning-crack reality tear with stark dark star-studded void interior, curling white-hot/magenta/gold plasma lips, 12 volumetric leaking light shafts, dark-reflective space splinters, and a bottom-to-top gold zipper heal (`448x448 @ 160spp` + OIDN, 32 frames in `26.47 s`, `@verifier` APPROVED).
+2. **Wisp Swarm (`tools/fx/wisp_swarm_blend.py` -> `wisp_swarm.tga`)** — Redesigned from thin ribbons into a lively swarm of 7 distinct variably sized spirits across arcane teal, warm gold, royal violet, and fel-emerald with blazing spherical heads, plush halos, wide-to-dust comet tails, and 76 trailing sparks (`448x448 @ 160spp` + OIDN, 16 seamless frames in `9.44 s`, `@verifier` APPROVED).
+3. **Title Emblems (`tools/fx/title_emblems_blend.py` -> `title_emblems.tga`)** — Upgraded tier contrast across all 6 ranks (`learner` bronze+emerald -> `cabbie` silver+sapphire -> `black_cab` sleek onyx+amethyst -> `chauffeur` rose-gold+ruby -> `knowledge` gold astrolabe+diamond with orbiting golden rune -> `founder` crowned 12-ray sunburst with deep filigree), plus travelling specular glint sweep and sparkle pulse (`384x384 @ 128spp` + OIDN, 60 frames, `@verifier` APPROVED).
+4. **Soul-Shard Crystal (`tools/fx/soul_shard_blend.py` -> `soul_shard.tga`)** — Deepened dark-amethyst refraction so internal swirling teal/magenta volumetric nebula and golden light shafts punch through bevelled facets, added crisp rim lighting, subtle floor under-glow pool, and twin counter-tilted gyroscopic golden rune rings (`448x448 @ 160spp` + OIDN, 32 seamless frames in `211.96 s`, `@verifier` APPROVED).
+
+### Remaining for Post-Reset Resume (`03:30 UTC+`)
+5. **Summoning Circle** (`lane-a`, `summon_circle_blend.py`): richer varied engraved runes, counter-rotating rings with travelling rune glints, rising column of ignition motes, softer outer fade (`448x448 @ 160spp`).
+6. **Arcane Tether** (`lane-d`, `arcane_tether_blend.py`): add 2 mood variants (calm gold ribbon + violent storm arc) + pulse-travelling variant on a 256-wide sheet (`256x512` = 0.50 MiB, +0.25 MiB) with numerically verified seamless strip seams.
+7. **Hourglass of Stars** (`lane-d`, `hourglass_blend.py`): deeper cosmic star-sand with tiny crisp star specks inside glass, razor-clear glowing falling thread, and crisp neck spark on 180-deg flip (`448x448 @ 160spp`).
+8. **Constellation Ring** (`lane-a`, `constellation_ring_blend.py`): soft cosmic nebula behind ring, 2–3 shooting stars crossing it, distinct glyph-shaped stars twinkling in a wave (`448x448 @ 160spp`).
+9. **New 9th Piece — Portal Key** (`portal_key_blend.py` -> `portal_key.tga`, `BLEND`, 24f, `512x256`, `64px` cell, 0.50 MiB; projected R2 total `6.50 MiB` < 7 MiB limit): ornate floating gold/obsidian/amethyst Warlock summon key that spins and drips arcane light motes.
+10. **Final Round 2 Polish & Delivery:** gentle unsharp pass in `tools/make_fx.py --arcane`, 1:1 check over `#0B0B16` night AND bright light-grey & green map backgrounds, numeric loop-seam verification in `tests/fx/arcane_pack_test.lua`, Round 2 before-and-after contact sheet (`tools/fx_arcane_contact_r2.png` copied to `FX-COMPARE/google-contact-sheet-r2.png`), updated GIFs (all < 1 MB), updated `docs/FX-WIRING-PROPOSAL.md` & `docs/FX-REPORT.md`, final `tools/pr-checks.sh` gate, push & update Draft PR #342, and `ALL DONE` on the board.
+
+---
+
 ## Ranked Top 5 Next Arcane FX Ideas (Not Yet Done)
 
 1. **Astral Compass Rose (`compass_rose.tga`, `BLEND`, 24 frames, `512x256`, 0.50 MiB)** — An ornate articulated brass-and-amethyst 3D pocket astrolabe with a floating refractive teal needle that gently settles toward north while engraved rune rings counter-rotate inside a bevelled glass bezel. Ideal for the rider's destination picker and world-map header (`UI.Rider.Home` / `UI.Rider.WorldMap`) to visually anchor "Where to?" and cross-continent distance.
