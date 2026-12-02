@@ -52,8 +52,8 @@ local function newClient(cfg, name, opts)
 	TL.resetCache()
 	local w = H.NewWorld({})
 	if opts and opts.fontLate then w.fontReadyAt = (w.time or 0) + 25 end
-	if not (opts and opts.alone) then w:addClient("Mia Runner", { spot = "Undercity", class = "WARLOCK", locale = Run.locale }) end
-	local c = w:addClient(name or "Anita Lift", { spot = (opts and opts.spot) or "Undercity", class = "WARLOCK", money = 100000, locale = Run.locale,
+	if not (opts and opts.alone) then w:addClient("Mia Runner", { spot = "Undercity", class = "WARLOCK", locale = Run.locale, languageOn = Run.locale ~= nil }) end
+	local c = w:addClient(name or "Anita Lift", { spot = (opts and opts.spot) or "Undercity", class = "WARLOCK", money = 100000, locale = Run.locale, languageOn = Run.locale ~= nil,
 		addons = (opts and opts.addons) or { "Wuber", "WuberLab" }, screenW = unitW, screenH = unitH, physW = cfg.w, physH = cfg.h })
 	-- the chat frame where the game puts it
 	local chat = c.env.DEFAULT_CHAT_FRAME

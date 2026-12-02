@@ -9,7 +9,7 @@ local ROOT = T.dir .. "/.."
 
 local function client(locale, name)
 	local w = T.newWorld()
-	local c = w:addClient(name or "Lockale", { spot = "Orgrimmar", class = "MAGE", locale = locale })
+	local c = w:addClient(name or "Lockale", { spot = "Orgrimmar", class = "MAGE", locale = locale, languageOn = true })
 	return c.W, w, c
 end
 
@@ -43,6 +43,8 @@ test("locale: a German pack translates, a broken translation falls back to the E
 	eq(W.LC("menu", "Open"), "Öffnen", "a context key")
 	eq(W.Lf("%s is on the way", "Bob"), "Bob ist unterwegs", "a format key")
 	eq(W.Lf("%d riders", 3), "3 riders", "a translation with an extra place: the English")
+	eq(W.Locale.fallbacks[1], "%d riders", "the fallback is noted (tests/run.lua fails a test that leaves one)")
+	W.Locale.fallbacks = {} -- (on purpose: this test broke the line)
 	eq(W.L["Close"], "Close", "an untranslated key stays English")
 	W.Locale.Use("enUS")
 	eq(W.L["Open"], "Open", "back to English: the translations are gone")

@@ -7,7 +7,7 @@ local test, eq, ok = T.test, T.eq, T.ok
 
 local function console(locale, list)
 	local w = T.newWorld()
-	local a = T.driver(w, T.ANITA, { spot = "Undercity", locale = locale })
+	local a = T.driver(w, T.ANITA, { spot = "Undercity", locale = locale, languageOn = true })
 	w:advance(15)
 	local W = a.W
 	W.db.drive = W.db.drive or {}

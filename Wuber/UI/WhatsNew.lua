@@ -62,6 +62,11 @@ Mod.NOTES["2.4.8"] = {
 	"Drivers: you need 2 helpers in your group before you can open. Until then Open is greyed out and says what is missing.",
 	"Exit the game completely and start it again once: this update adds new files.",
 }
+Mod.NOTES["2.4.9"] = {
+	title = "What's new in Wuber 2.4",
+	"Drivers: a crew member who disconnects no longer counts as one of your 2 helpers, and the small console's Open is greyed out until your crew is in the group.",
+	"Reduce motion now stops the arcane effects at once.",
+}
 Mod.NOTES["2.4.2"] = Mod.NOTES["2.4.3"] -- the same card for a 2.4.2 build (no new words; 2.4.3 only fixes and polishes)
 
 local K = { W = 300, PAD = 16, TOP = 56, FOOT = 70, LINK = 30, TOP_Y = -120, GAP = 32, WATCH = 0.25, FIRST = 3, RETRY = 10, TRIES = 60, SLOW = 30, MINH = 120 }

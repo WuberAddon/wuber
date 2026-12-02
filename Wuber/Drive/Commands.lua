@@ -3,7 +3,7 @@
 -- API: W.Drive, DR.COMMAND_TOGGLES, DR.COMMANDS, DR.Command
 -- Internals: (none)
 -- Uses: (none)
--- Later: UI.Driver.State (D.OPEN_WHY, read at run time)
+-- Later: UI.Driver.State (D.OPEN_WHY, D.AdvertPlan, D.AdvertWhy, read at run time)
 -- Events: listens -; fires SETTINGS
 -- Standalone: no
 -- Test: tests/drive/commands_test.lua
@@ -216,6 +216,15 @@ function C.ad(arg)
 		end
 	end
 	-- a typed command can't post: the line goes into the chat box for your Enter
+	-- open but paused because the crew is not complete: no advert, as the greyed Advertise pill (UI.Driver.State)
+	local Dv = W.Driver
+	if type(Dv) == "table" and type(Dv.AdvertPlan) == "function" and type(Dv.AdvertWhy) == "function" then
+		local _, dwhy = Dv.AdvertPlan()
+		if dwhy == "crew" then
+			say(Dv.AdvertWhy(dwhy))
+			return
+		end
+	end
 	local own = call("AdvertText")
 	local nextAd = call("NextAd")
 	local plan, why, wait = W.AdvertPlan(dest(), price(), { text = own, channel = type(nextAd) == "table" and nextAd.index or nil })
