@@ -205,7 +205,7 @@ RENDERS = {
     "wisps": ("wisps_arcane_blend.py", (16, 384, 256), "f15.npy"),
     "hourglass": ("hourglass_arcane_blend.py", (24, 384, 512), "f23.png"),
     "titles": ("titles_arcane_blend.py", (10, 384, 384), os.path.join("founder", "f09.png")),
-    "constellation": ("constellation_arcane_blend.py", (16, 240, 256), "f15.npy"),
+    "constellation": ("constellation_arcane_blend.py", (16, 384, 256), "f15.npy"),
 }
 ITEMS = list(RENDERS)
 TETHER_LOOKS, TETHER_FRAMES = 4, 4
@@ -246,7 +246,7 @@ def encode(name, d):
     if name == "wisps":
         return pack_grid(light_frames(d, 16, 60, 1.0, r2=True), 8, 2, 64), "ADD", dict(cols=8, cell=64, frames=16)
     if name == "constellation":
-        return pack_grid(light_frames(d, 16, 60, 1.0), 8, 2, 64), "ADD", dict(cols=8, cell=64, frames=16)
+        return pack_grid(light_frames(d, 16, 60, 1.0, r2=True), 8, 2, 64), "ADD", dict(cols=8, cell=64, frames=16)
     if name == "soulshard":
         fr = [object_frame(os.path.join(d, "f%02d.png" % i), 60, M.BRIGHT, 0.6, 2) for i in range(32)]
         return pack_grid(fr, 8, 4, 64), "BLEND", dict(cols=8, cell=64, frames=32)
