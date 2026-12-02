@@ -52,8 +52,8 @@ local function newClient(cfg, name, opts)
 	TL.resetCache()
 	local w = H.NewWorld({})
 	if opts and opts.fontLate then w.fontReadyAt = (w.time or 0) + 25 end
-	if not (opts and opts.alone) then w:addClient("Mia Runner", { spot = "Undercity", class = "WARLOCK" }) end
-	local c = w:addClient(name or "Anita Lift", { spot = (opts and opts.spot) or "Undercity", class = "WARLOCK", money = 100000,
+	if not (opts and opts.alone) then w:addClient("Mia Runner", { spot = "Undercity", class = "WARLOCK", locale = Run.locale }) end
+	local c = w:addClient(name or "Anita Lift", { spot = (opts and opts.spot) or "Undercity", class = "WARLOCK", money = 100000, locale = Run.locale,
 		addons = (opts and opts.addons) or { "Wuber", "WuberLab" }, screenW = unitW, screenH = unitH, physW = cfg.w, physH = cfg.h })
 	-- the chat frame where the game puts it
 	local chat = c.env.DEFAULT_CHAT_FRAME
@@ -292,6 +292,7 @@ function Run.config(cfg, opts)
 	local t0 = os.clock()
 	local res = { hits = {}, errors = {}, broken = {}, notes = {}, words = {}, shots = 0, screens = opts.screens }
 	TL.STRETCH = opts.stretch and (1 + opts.stretch / 100) or 1 -- (tools/layout-check.lua --stretch N)
+	Run.locale = opts.locale -- (tools/layout-check.lua --locale xxYY) the clients' language
 	-- (job 2893) --text-rule flat: the first draft's flat 6%; --probe <fixture>: what a probe run measured decides "cut" for the strings it measured
 	-- (tests/lib/probe_learn.lua); opts.collect(fs, t, name): called for every shown text (tools/rec/probe-labels.lua)
 	TL.FLAT = opts.textRule == "flat" or nil

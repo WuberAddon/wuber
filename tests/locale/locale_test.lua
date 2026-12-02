@@ -190,3 +190,11 @@ test("locale: a percent sign in a plain text is not a format place (\"10% for\" 
 	eq(fails("pending", "Füge 10% hinzu"), "", "a text not converted yet")
 	ok(fails("Lf", "Füge 10% hinzu %s") ~= "", "a format key still compares its places")
 end)
+
+test("locale: Russian's middle plural form is a key for the many form only", function()
+	local _, _, few = I18N.allKeys(ROOT)
+	local set = {}
+	for _, k in ipairs(few) do set[k] = true end
+	ok(set["plural few: %d summons"], "the many form of the console's summon count has its few key")
+	ok(not set["plural few: %d summon"], "the one form has none")
+end)
