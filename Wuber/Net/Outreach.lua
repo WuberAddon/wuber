@@ -74,10 +74,37 @@ function W.AdvertText(dest, price)
 	return W.Clean(W.ADVERT_TAG .. " " .. head .. DEFAULT_TAIL, NETK.ADVERT_MAX)
 end
 
--- "2. Trade - City" / "Trade - City" / "Trade" -> "trade"; "Trade (Services) - City" -> "services".
+-- The game names its own channels in the client's language: "Allgemein - Dalaran" on a German
+-- client is "General - Dalaran" on an English one. Each base below lists those names (the
+-- part before " - <zone>", as the game spells it); the English names are read by the rule in
+-- channelBase. (A name missing here falls back to its first word, as before.)
+-- deDE, frFR, esES/esMX, ptBR, itIT, ruRU, koKR, zhCN, zhTW.
+local LOCAL_CHANNELS = {
+	general = { "Allgemein", "G\195\169n\195\169ral", "Generale", "Geral", "\208\158\208\177\209\137\208\184\208\185", "\208\190\208\177\209\137\208\184\208\185", "\236\157\188\235\176\152", "\231\187\188\229\144\136", "\231\182\156\229\144\136" },
+	trade = { "Handel", "Commerce", "Comercio", "Com\195\169rcio", "Commercio", "\208\162\208\190\209\128\208\179\208\190\208\178\208\187\209\143", "\209\130\208\190\209\128\208\179\208\190\208\178\208\187\209\143", "\234\177\176\235\158\152", "\228\186\164\230\152\147" },
+	services = { "Handel (Dienstleistungen)", "Commerce (Services)", "Comercio (Servicios)", "Com\195\169rcio (Servi\195\167os)", "Commercio (Servizi)", "\208\162\208\190\209\128\208\179\208\190\208\178\208\187\209\143 (\209\131\209\129\208\187\209\131\208\179\208\184)", "\209\130\208\190\209\128\208\179\208\190\208\178\208\187\209\143 (\209\131\209\129\208\187\209\131\208\179\208\184)", "\234\177\176\235\158\152 (\236\132\156\235\185\132\236\138\164)", "\228\186\164\230\152\147 (\230\156\141\229\138\161)", "\228\186\164\230\152\147 (\230\156\141\229\139\153)" },
+	lookingforgroup = { "SucheNachGruppe", "RechercheDeGroupe", "BuscarGrupo", "ProcurandoGrupo", "CercaGruppo", "\208\159\208\190\208\184\209\129\208\186\208\161\208\191\209\131\209\130\208\189\208\184\208\186\208\190\208\178", "\237\140\140\237\139\176\236\176\190\234\184\176", "\229\175\187\230\177\130\231\187\132\233\152\159", "\229\176\139\230\177\130\231\181\132\233\154\138" },
+	localdefense = { "LokaleVerteidigung", "D\195\169fenseLocale", "DefensaLocal", "DefesaLocal", "DifesaLocale" },
+	worlddefense = { "WeltVerteidigung", "D\195\169fenseUniverselle", "DefensaGeneral", "DefesaGeral", "DifesaMondiale" },
+}
+-- "2. Handel - Stadt" -> "handel"; "Recherche de groupe" -> "recherchedegroupe".
+local function squash(n)
+	n = n:lower():gsub("^%d+%.%s*", "")
+	n = n:gsub("%s+%-%s+.*$", "")
+	return (n:gsub("%s+", ""))
+end
+local LOCAL_BASE = {}
+for b, names in pairs(LOCAL_CHANNELS) do
+	for _, nm in ipairs(names) do LOCAL_BASE[squash(nm)] = b end
+end
+
+-- "2. Trade - City" / "Trade - City" / "Trade" -> "trade"; "Trade (Services) - City" -> "services";
+-- a local name ("2. Handel - Stadt") -> its English base ("trade").
 local function channelBase(name)
 	local n = str(name)
 	if not n then return nil end
+	local loc = LOCAL_BASE[squash(n)]
+	if loc then return loc end
 	n = n:lower():gsub("^%d+%.%s*", "")
 	if n:find("^trade %(services%)") then return "services" end
 	return n:match("^(%a+)")
