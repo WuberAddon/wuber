@@ -640,6 +640,7 @@ return function(Hunt)
 		-- the build may have left a toast or gate card up: let it go before the check starts
 		ctx:advance(secs or 12)
 		closeCardsInTheWay(ctx)
+		Hunt.closeCards(ctx) -- What's new or a tip card that came up late (held back by a fight, say) lies over the screen too
 	end
 
 	Hunt.promise{
