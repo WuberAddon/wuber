@@ -255,6 +255,8 @@ local function buildMini()
 		return dr("IsOpen") == true and "Close" or "Open"
 	end, function()
 		if K.RaidMode and K.RaidMode() then return "Stop or start raid summons. The full console is in Wuber's Drive tab." end
+		-- (2.4.8) Open is disabled until the crew is in the group: the same line as the Drive screen's Open
+		if dr("IsOpen") ~= true and dr("IsCaptain") ~= false and dr("CrewShort") == true and D.OPEN_WHY then return D.OPEN_WHY.crew end
 		return "Close: stop taking riders. Open: take riders again. The full console is in Wuber's Drive tab."
 	end)
 	-- the main window: a real click only, and only where Wuber may open by itself (not in a fight or a cinematic)
@@ -459,6 +461,13 @@ function D.UpdateMini()
 	f.pause:SetLabel(pauseWord)
 	f.pause:SetActive(open and canPause)
 	f.close:SetLabel(closeWord)
+	-- (2.4.8 crew-ready rule) closed in sell mode with the crew not in the group: Open shows disabled, as on the Drive
+	-- screen (its tip and a click say why); the fill goes back to the console's own colour when it is live again
+	local crewOff = not open and not raid and dr("IsCaptain") ~= false and dr("CrewShort") == true
+	if (f.close.inactive == true) ~= crewOff then
+		f.close:SetActive(not crewOff)
+		if not crewOff then f.close.fill:SetColor("raised") end
+	end
 	f.pause:ClearAllPoints()
 	f.pause:SetPoint("TOPLEFT", f, "TOPLEFT", 8, -y)
 	f.close:ClearAllPoints()
