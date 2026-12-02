@@ -112,6 +112,12 @@ local function tradeOpen()
 	return W.Plain(call(f.IsShown, f)) == true
 end
 
+-- The booked driver's beacon says paused (UI.Driver: the driver as riders hear them), or false.
+local function driverPaused(rv)
+	local d = rv and rv.driverKey and type(UI.Driver) == "function" and call(UI.Driver, rv.driverKey) or nil
+	return type(d) == "table" and d.state == "paused"
+end
+
 local function foundTexts(rv)
 	local who, dest, price = rv.short, rv.dest, money(UI.PayTotal(rv))
 	local payto = rv.payto or who
@@ -122,6 +128,12 @@ local function foundTexts(rv)
 		return "The portal is up", sub,
 			"Accept the summon", "Click Accept summon below, or Accept on the game's summon window."
 	elseif st == "accepted" then
+		-- (Decision: rider words while the booked driver is paused) the driver's beacon says paused (a pause by hand,
+		-- away, or the crew not complete): no invite comes until they are back, so no "on its way"
+		if driverPaused(rv) then
+			return who .. " accepted", who .. " has paused for now. You keep your place in line.",
+				"Keep this window handy", "Accept the invite when it comes. You'll be summoned to " .. dest .. "."
+		end
 		local eta = rv.etaAt and math.max(0, math.ceil(rv.etaAt - now())) or rv.eta
 		local when = (eta and eta > 0) and ("in about " .. eta .. " s") or "shortly"
 		return who .. " accepted", "A group invite is on its way " .. when .. ".",
@@ -1322,6 +1334,11 @@ local function buildFound(body)
 			left = eta - (now() - s.qAt)
 		end
 		local where = pos == 1 and "You're next" or ("You're " .. ordinal(pos) .. " in line")
+		-- (Decision) the driver is paused: no countdown to "any moment now"
+		if driverPaused(rv) then
+			left = nil
+			where = where .. " · " .. tostring(rv.short) .. " has paused"
+		end
 		if left then
 			left = math.max(0, math.floor(left + 0.5))
 			local when = left <= 0 and "any moment now" or (left < 60 and "under a minute" or ("about " .. math.ceil(left / 60) .. " min"))
