@@ -166,7 +166,7 @@ end
 
 local LEFT_OUT = { duplicate = true, invalid = true, wontfix = true }
 
--- opts: issuesText (gh json), ledgerText, testTexts (list of file contents), gapsText, tocVersion ("2.4.4-dev").
+-- opts: issuesText (gh json), ledgerText, testTexts (list of file contents), gapsText, tocVersion ("2.4.7").
 -- Returns problems (list of strings) and how many closed bug issues were checked.
 local function checkIssues(opts)
 	local problems, checked = {}, 0

@@ -21,7 +21,7 @@ test("buttons b17 WhatsNew: See what's new expands card and Got it closes and ma
 	local ctx = Lib.newWorld()
 	local W, w, c = ctx.W, ctx.w, ctx.c
 	local WN = W.Mod("UI.WhatsNew")
-	local ver = WN.Version() or "2.4.4"
+	local ver = WN.Version() or "2.4.7"
 	W.db.newsSeen = nil
 	ok(WN.Show(ver, false), "WhatsNew card shown collapsed")
 	w:advance(0.4)
@@ -47,7 +47,7 @@ test("buttons b17 WhatsNew: Not now link and Close button close card and mark se
 	local ctx = Lib.newWorld()
 	local W, w, c = ctx.W, ctx.w, ctx.c
 	local WN = W.Mod("UI.WhatsNew")
-	local ver = WN.Version() or "2.4.4"
+	local ver = WN.Version() or "2.4.7"
 
 	-- Not now link
 	W.db.newsSeen = nil

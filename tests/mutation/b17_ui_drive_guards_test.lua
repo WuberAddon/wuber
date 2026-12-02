@@ -23,7 +23,7 @@ end
 
 -- guards Wuber/UI/WhatsNew.lua:79 (cmp ~=->==: already seen version does not re-queue on login)
 test("mutation b17 whatsnew seen version is not queued again on login", function()
-	local w, c, W = setupClient({ saved = { Wuber = { coach = true, newsSeen = "2.4.4" } } })
+	local w, c, W = setupClient({ saved = { Wuber = { coach = true, newsSeen = "2.4.7" } } })
 	local Mod = W.Mod("UI.WhatsNew")
 	eq(Mod.Pending(), nil, "already seen version is not pending")
 	T.clean(w)
@@ -75,7 +75,7 @@ test("mutation b17 whatsnew Why reports no room when screen cannot fit card", fu
 	local origW, origH = uiParent.GetWidth, uiParent.GetHeight
 	uiParent.GetWidth = function() return 100 end
 	uiParent.GetHeight = function() return 100 end
-	eq(Mod.Show("2.4.4"), false, "Show returns false when screen too small")
+	eq(Mod.Show("2.4.7"), false, "Show returns false when screen too small")
 	local why = Mod.Why()
 	uiParent.GetWidth, uiParent.GetHeight = origW, origH
 	ok(type(why) == "string" and why:find("no room", 1, true) ~= nil, "Why reports no room")
@@ -88,7 +88,7 @@ test("mutation b17 whatsnew Expand returns false when card is hidden and true wh
 	local Mod = W.Mod("UI.WhatsNew")
 	Mod.Hide()
 	eq(Mod.Expand(), false, "Expand returns false when hidden")
-	ok(Mod.Show("2.4.4", false), "Show succeeds in collapsed mode")
+	ok(Mod.Show("2.4.7", false), "Show succeeds in collapsed mode")
 	eq(Mod.Expand(), true, "Expand returns true when shown")
 	T.clean(w)
 end)
