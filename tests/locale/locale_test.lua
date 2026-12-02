@@ -168,3 +168,14 @@ test("locale: the lenient check (the suite's) lets a text not converted yet be m
 	ok(lenient:find('missing key "Open"', 1, true), "lenient still wants the converted key: " .. lenient)
 	ok(not lenient:find("Later", 1, true) and not lenient:find("extra key", 1, true), "lenient: " .. lenient)
 end)
+
+test("locale: sync keeps a translator's note line above its entry", function()
+	local src = table.concat({ "local _, W = ...", "W.LocalePacks = W.LocalePacks or {}", "W.LocalePacks.deDE = function(L)",
+		'-- note: too long for the button? shorter: "Offen"', 'L["Open"] = "Geöffnet"',
+		'-- note: not sure of the meaning', '-- L["Later"] = "Later"', "end" }, "\n")
+	local old = I18N.parseFile(src)
+	local out = I18N.render("deDE", { { key = "Open", file = "UI/A.lua" }, { key = "Later", file = "UI/A.lua" } }, {}, old)
+	ok(out:find('%-%- note: too long for the button%? shorter: "Offen"\nL%["Open"%] = "Geöffnet"'), "note above a translated entry: " .. out)
+	ok(out:find('%-%- note: not sure of the meaning\n%-%- L%["Later"%] = "Later"'), "note above an untranslated entry: " .. out)
+	eq(I18N.parseFile(out).entries["Open"].value, "Geöffnet", "the entry still reads")
+end)

@@ -8,6 +8,7 @@
 -- "plural few: ..." (Russian only): the form for 2-4, 22-24 ...; the key without it is the form for 5-20.
 -- Lines are grouped under the file that first uses them; "not converted yet" groups are texts the code still
 -- shows in English: translate them too, they will be used as they are. Words and context: docs/localisation/.
+-- A line "-- note: ..." right above an entry (a shorter version, a doubt) is kept there by sync.
 
 local _, W = ...
 local Mod = W.Module("Locales.ptBR", {})

@@ -349,10 +349,13 @@ function LIB.parseFile(src)
 	if not src then return res end
 	local inRetired = false
 	local ln = 0
+	local notes = {}
 	for line in (src .. "\n"):gmatch("([^\n]*)\n") do
 		ln = ln + 1
 		line = line:gsub("\r$", "")
 		if line:find("^%s*%-%- No longer in the code") then inRetired = true end
+		-- a translator's "-- note: ..." line (a shorter version, a question) stays above the entry it precedes
+		if line:find("^%s*%-%- note:") then notes[#notes + 1] = (line:gsub("^%s+", "")) end
 		local state, key, val = entryLine(line)
 		if state == "bad" then
 			res.bad[#res.bad + 1] = ln
@@ -361,9 +364,12 @@ function LIB.parseFile(src)
 				res.retired[#res.retired + 1] = line
 			else
 				if res.entries[key] then res.dup[#res.dup + 1] = key end
-				res.entries[key] = { value = val, translated = state == "translated", line = ln }
+				res.entries[key] = { value = val, translated = state == "translated", line = ln, notes = (#notes > 0) and notes or nil }
 				res.order[#res.order + 1] = key
 			end
+			notes = {}
+		elseif not line:find("^%s*%-%- note:") then
+			notes = {}
 		end
 	end
 	return res
@@ -380,6 +386,7 @@ local HEADER = [[
 -- "plural few: ..." (Russian only): the form for 2-4, 22-24 ...; the key without it is the form for 5-20.
 -- Lines are grouped under the file that first uses them; "not converted yet" groups are texts the code still
 -- shows in English: translate them too, they will be used as they are. Words and context: docs/localisation/.
+-- A line "-- note: ..." right above an entry (a shorter version, a doubt) is kept there by sync.
 ]]
 
 function LIB.render(loc, keys, few, old)
@@ -394,9 +401,10 @@ function LIB.render(loc, keys, few, old)
 	local function line(key)
 		used[key] = true
 		local e = old.entries[key]
-		if e and e.translated then return "L[" .. quote(key) .. "] = " .. quote(e.value) end
+		local pre = (e and e.notes) and (table.concat(e.notes, "\n") .. "\n") or ""
+		if e and e.translated then return pre .. "L[" .. quote(key) .. "] = " .. quote(e.value) end
 		local english = key:match("^plural few: (.*)$") or key
-		return "-- L[" .. quote(key) .. "] = " .. quote(english)
+		return pre .. "-- L[" .. quote(key) .. "] = " .. quote(english)
 	end
 	for _, k in ipairs(keys) do
 		local g = k.file .. (k.pending and " (not converted yet)" or "")
