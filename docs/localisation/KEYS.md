@@ -102,24 +102,24 @@ word comes from the client instead.
 | This ride costs nothing, so there is nothing to pay. | Net/Rides.lua:774 | pending, sentence |  |  | glossary: ride |
 | Leave combat first. | Net/Rides.lua:777 | pending, sentence |  |  |  |
 | Trade complete. | Net/Rides.lua:880 | pending, sentence |  |  |  |
-| Allgemein | Net/Outreach.lua:83 | pending, label |  |  |  |
-| Generale | Net/Outreach.lua:83 | pending, label |  |  |  |
-| Geral | Net/Outreach.lua:83 | pending, label |  |  |  |
-| Comercio | Net/Outreach.lua:84 | pending, label |  |  |  |
-| Commerce | Net/Outreach.lua:84 | pending, label |  |  |  |
-| Commercio | Net/Outreach.lua:84 | pending, label |  |  |  |
-| Handel | Net/Outreach.lua:84 | pending, label |  |  |  |
-| Comercio (Servicios) | Net/Outreach.lua:85 | pending, label |  |  |  |
-| Commerce (Services) | Net/Outreach.lua:85 | pending, label |  |  |  |
-| Commercio (Servizi) | Net/Outreach.lua:85 | pending, label |  |  |  |
-| Comércio (Serviços) | Net/Outreach.lua:85 | pending, label |  |  |  |
-| Handel (Dienstleistungen) | Net/Outreach.lua:85 | pending, sentence |  |  |  |
-| 1 driver by whisper | Net/Outreach.lua:459 | pending, label |  |  | glossary: driver, whisper |
-| Network: not joined. Requests still work by whisper. | Net/Outreach.lua:465 (+1) | pending, sentence |  |  | glossary: whisper |
-| realm unknown | Net/Outreach.lua:480 | pending, label |  |  |  |
-| by whisper | Net/Outreach.lua:481 | pending, label |  |  | glossary: whisper |
-| in the community | Net/Outreach.lua:481 | pending, label |  |  |  |
-| on the channel | Net/Outreach.lua:481 | pending, label |  |  |  |
+| Allgemein | Net/Outreach.lua:84 | pending, label |  |  |  |
+| Generale | Net/Outreach.lua:84 | pending, label |  |  |  |
+| Geral | Net/Outreach.lua:84 | pending, label |  |  |  |
+| Comercio | Net/Outreach.lua:85 | pending, label |  |  |  |
+| Commerce | Net/Outreach.lua:85 | pending, label |  |  |  |
+| Commercio | Net/Outreach.lua:85 | pending, label |  |  |  |
+| Handel | Net/Outreach.lua:85 | pending, label |  |  |  |
+| Comercio (Servicios) | Net/Outreach.lua:86 | pending, label |  |  |  |
+| Commerce (Services) | Net/Outreach.lua:86 | pending, label |  |  |  |
+| Commercio (Servizi) | Net/Outreach.lua:86 | pending, label |  |  |  |
+| Comércio (Serviços) | Net/Outreach.lua:86 | pending, label |  |  |  |
+| Handel (Dienstleistungen) | Net/Outreach.lua:86 | pending, sentence |  |  |  |
+| 1 driver by whisper | Net/Outreach.lua:460 | pending, label |  |  | glossary: driver, whisper |
+| Network: not joined. Requests still work by whisper. | Net/Outreach.lua:466 (+1) | pending, sentence |  |  | glossary: whisper |
+| realm unknown | Net/Outreach.lua:481 | pending, label |  |  |  |
+| by whisper | Net/Outreach.lua:482 | pending, label |  |  | glossary: whisper |
+| in the community | Net/Outreach.lua:482 | pending, label |  |  |  |
+| on the channel | Net/Outreach.lua:482 | pending, label |  |  |  |
 | Amber | Net/Portal.lua:161 | pending, label |  |  |  |
 | Azure | Net/Portal.lua:161 | pending, label |  |  |  |
 | Copper | Net/Portal.lua:161 | pending, label |  |  |  |
