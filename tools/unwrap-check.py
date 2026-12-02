@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """tools/unwrap-check.py: proves a localisation step only WRAPPED English text (plan: "unwrap check").
 
-For every Lua file under Wuber/ that the branch changed against --base (default origin/main, through the merge
-base), it replaces each W.L["x"] (and W.L['x']) in the NEW file by the plain string "x" and compares the result
-with the OLD file. A pure wrap gives back the old file byte for byte. Whatever is left is printed as a short diff:
+For every Lua file under Wuber/ (not the language files Wuber/Locales/) that the branch changed against --base (default origin/main, through the merge
+base), it replaces each W.L["x"] (and W.L['x']) by the plain string "x" in the NEW file and in the OLD one and
+compares the two. A pure wrap gives back the old file byte for byte. Whatever is left is printed as a short diff:
 the list of non-trivial edits (W.Lf, W.LC, W.Plural, comparisons, moved lines), each of which needs a test that
 names it. New files and deleted files are listed, not compared.
 
@@ -80,7 +80,8 @@ def main(argv):
     for line in changed.splitlines():
         parts = line.split("\t")
         status, path = parts[0], parts[-1]
-        if not path.endswith(".lua") or (paths and path not in paths):
+        # the language files are data written by tools/i18n/i18n.lua, not wrapped code
+        if not path.endswith(".lua") or path.startswith("Wuber/Locales/") or (paths and path not in paths):
             continue
         if status.startswith("A"):
             print("unwrap-check: new file %s (not compared)" % path)
@@ -95,10 +96,11 @@ def main(argv):
                 new = f.read().decode("utf-8", "replace")
         except OSError:
             continue
-        if unwrap(new) == old:
+        # both sides unwrapped: a base that already wraps some text (a stacked step) compares like a plain one
+        if unwrap(new) == unwrap(old):
             pure += 1
             continue
-        diff = list(difflib.unified_diff(old.splitlines(), unwrap(new).splitlines(), "a/" + path, "b/" + path + " (unwrapped)", n=0, lineterm=""))
+        diff = list(difflib.unified_diff(unwrap(old).splitlines(), unwrap(new).splitlines(), "a/" + path + " (unwrapped)", "b/" + path + " (unwrapped)", n=0, lineterm=""))
         n = sum(1 for d in diff if d[:1] in "+-" and not d.startswith(("+++", "---")))
         noisy.append((path, n))
         if not quiet:
