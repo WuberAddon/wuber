@@ -1,11 +1,14 @@
-"""Wuber Arcane FX Pack — Item 5: Wisp Swarm (16-frame seamless ADD loop).
+"""Wuber Arcane FX Pack — Item 5: Wisp Swarm (Round 2, 16-frame seamless ADD loop).
 
-A living 3D swarm of electric fel-fire emerald-lime and luminous arcane-teal
-wisps accented with violet-gold arcane sparks. Seven sculpted wisps swoop along
-braided 3D helical and Lissajous paths with true perspective depth, delicate
-Cycles depth of field, sleek double-layer UV-fading luminous ribbon trails that
-dissolve smoothly into smoky ethereal threads, and 64 periodic micro-embers
-shedding with 100% mathematical seamlessness from frame 15 back to frame 0.
+A lively 3D swarm of 7 distinct glowing arcane spirits of varied sizes, colours,
+and orbital speeds (swooping inward into a bright swirl then scattering outward
+in a 100% periodic 16-frame loop):
+- Big luminous blazing spherical core heads + plush multi-layer soft spherical halos
+- Short-to-medium, plush, wide-to-dust tapering comet tails (bright near head,
+  dissolving smoothly into luminous stardust — zero tangled wire loops!)
+- Rich Wuber colour variety across arcane teal, royal violet/orchid, warm gold,
+  and vivid fel-emerald highlights
+- 76 fading sparkling stardust motes trailing seamlessly behind the spirits
 
 Usage:
     blender --background --factory-startup --python tools/fx/wisp_swarm_blend.py -- \\
@@ -44,8 +47,8 @@ def parse_args():
             pos.append(tok)
             i += 1
     out_dir = pos[0] if len(pos) > 0 else "out_wisp_swarm"
-    res = int(pos[1]) if len(pos) > 1 else 320
-    samples = int(pos[2]) if len(pos) > 2 else 112
+    res = int(pos[1]) if len(pos) > 1 else 448
+    samples = int(pos[2]) if len(pos) > 2 else 160
     frames = only_frames if only_frames is not None else list(range(FRAMES))
     return out_dir, res, samples, frames
 
@@ -72,98 +75,106 @@ def smoothstep(e0, e1, x):
 
 
 # ---------------------------------------------------------------------------
-# 7 Sculpted 3D Wisp Parametric Orbits (100% exact integer harmonics -> seamless)
-# Balanced angular spacing so every frame reads as a rich sweeping vortex!
+# 7 Distinct Glowing Spirit Wisps (varied sizes, colours & integer harmonic speeds)
+# Rich Wuber palette: arcane teal, warm gold, royal violet/orchid, fel-emerald accents!
 # ---------------------------------------------------------------------------
 WISP_SPECS = [
+    # 1. Hero Arcane Teal spirit (large plush head, graceful wide comet tail)
     dict(
-        kind="fel", radius=0.72, base_ang=0.20, dir=1, z_tilt=0.95,
-        depth_amp=0.68, depth_freq=1, depth_ph=0.3,
-        liss_x=0.14, liss_z=0.13, liss_freq=2, liss_ph=0.4,
-        pulse_ph=0.0, core_r=0.034, trail_span=0.52 * TWO_PI,
-        wave_amp=0.056, wave_k=2.8, wave_n=2, halo=True, halo_col="gold",
+        theme="teal", radius=0.70, base_ang=0.25, speed=1, z_tilt=0.96,
+        depth_amp=0.58, depth_freq=1, depth_ph=0.4,
+        liss_x=0.12, liss_z=0.11, liss_freq=2, liss_ph=0.3,
+        pulse_ph=0.0, core_r=0.062, trail_span=0.24 * TWO_PI,
+        wave_amp=0.032, wave_k=2.2, wave_n=2, star_glint=True,
     ),
+    # 2. Hero Warm Burnished Gold spirit (radiant star-wisp)
     dict(
-        kind="teal", radius=0.68, base_ang=1.18, dir=1, z_tilt=0.98,
-        depth_amp=0.72, depth_freq=2, depth_ph=1.6,
-        liss_x=0.15, liss_z=0.14, liss_freq=2, liss_ph=2.2,
-        pulse_ph=0.8, core_r=0.032, trail_span=0.54 * TWO_PI,
-        wave_amp=0.058, wave_k=3.0, wave_n=2, halo=True, halo_col="gold",
+        theme="gold", radius=0.62, base_ang=1.42, speed=1, z_tilt=0.94,
+        depth_amp=0.64, depth_freq=2, depth_ph=1.7,
+        liss_x=0.13, liss_z=0.12, liss_freq=2, liss_ph=2.1,
+        pulse_ph=0.9, core_r=0.058, trail_span=0.23 * TWO_PI,
+        wave_amp=0.030, wave_k=2.4, wave_n=2, star_glint=True,
     ),
+    # 3. Hero Royal Violet / Electric Orchid spirit
     dict(
-        kind="fel", radius=0.62, base_ang=2.12, dir=1, z_tilt=0.92,
-        depth_amp=0.62, depth_freq=2, depth_ph=2.8,
-        liss_x=0.16, liss_z=0.15, liss_freq=3, liss_ph=1.1,
-        pulse_ph=1.7, core_r=0.030, trail_span=0.48 * TWO_PI,
-        wave_amp=0.052, wave_k=2.6, wave_n=3, halo=True, halo_col="orchid",
+        theme="orchid", radius=0.68, base_ang=2.58, speed=1, z_tilt=0.98,
+        depth_amp=0.60, depth_freq=1, depth_ph=3.1,
+        liss_x=0.14, liss_z=0.12, liss_freq=2, liss_ph=4.0,
+        pulse_ph=1.8, core_r=0.056, trail_span=0.24 * TWO_PI,
+        wave_amp=0.032, wave_k=2.2, wave_n=2, star_glint=True,
     ),
+    # 4. Medium Vivid Fel-Emerald highlight spirit (counter-swooping!)
     dict(
-        kind="teal", radius=0.74, base_ang=3.18, dir=1, z_tilt=0.94,
-        depth_amp=0.64, depth_freq=1, depth_ph=3.9,
-        liss_x=0.14, liss_z=0.15, liss_freq=2, liss_ph=4.2,
-        pulse_ph=2.5, core_r=0.032, trail_span=0.54 * TWO_PI,
-        wave_amp=0.060, wave_k=3.2, wave_n=2, halo=True, halo_col="gold",
+        theme="fel", radius=0.56, base_ang=3.75, speed=-1, z_tilt=1.02,
+        depth_amp=0.66, depth_freq=2, depth_ph=4.6,
+        liss_x=0.16, liss_z=0.14, liss_freq=2, liss_ph=1.2,
+        pulse_ph=2.6, core_r=0.050, trail_span=0.22 * TWO_PI,
+        wave_amp=0.028, wave_k=2.5, wave_n=2, star_glint=True,
     ),
+    # 5. Medium-Small Swift Arcane Teal darting spirit (faster 2-orbit harmonic!)
     dict(
-        kind="fel", radius=0.52, base_ang=4.22, dir=-1, z_tilt=1.02,
-        depth_amp=0.76, depth_freq=2, depth_ph=5.0,
-        liss_x=0.19, liss_z=0.17, liss_freq=2, liss_ph=0.9,
-        pulse_ph=3.3, core_r=0.028, trail_span=0.46 * TWO_PI,
-        wave_amp=0.048, wave_k=2.8, wave_n=2, halo=False, halo_col="orchid",
+        theme="teal", radius=0.46, base_ang=4.90, speed=2, z_tilt=0.92,
+        depth_amp=0.52, depth_freq=2, depth_ph=0.8,
+        liss_x=0.14, liss_z=0.15, liss_freq=1, liss_ph=3.2,
+        pulse_ph=3.5, core_r=0.044, trail_span=0.18 * TWO_PI,
+        wave_amp=0.024, wave_k=2.0, wave_n=2, star_glint=False,
     ),
+    # 6. Small-Medium Royal Violet / Magenta fairy-wisp
     dict(
-        kind="teal", radius=0.48, base_ang=5.28, dir=-1, z_tilt=0.92,
-        depth_amp=0.68, depth_freq=1, depth_ph=0.9,
-        liss_x=0.18, liss_z=0.18, liss_freq=3, liss_ph=3.3,
-        pulse_ph=4.2, core_r=0.027, trail_span=0.48 * TWO_PI,
-        wave_amp=0.050, wave_k=2.6, wave_n=3, halo=False, halo_col="gold",
+        theme="orchid", radius=0.42, base_ang=5.85, speed=-1, z_tilt=1.04,
+        depth_amp=0.56, depth_freq=1, depth_ph=2.2,
+        liss_x=0.17, liss_z=0.16, liss_freq=3, liss_ph=5.0,
+        pulse_ph=4.4, core_r=0.042, trail_span=0.20 * TWO_PI,
+        wave_amp=0.026, wave_k=2.4, wave_n=3, star_glint=False,
     ),
+    # 7. Small Energetic Fel-Lime / Gold inner dancer (brisk 2-orbit inner swirl)
     dict(
-        kind="fel", radius=0.32, base_ang=0.72, dir=1, z_tilt=1.04,
-        depth_amp=0.56, depth_freq=3, depth_ph=2.1,
-        liss_x=0.18, liss_z=0.16, liss_freq=2, liss_ph=5.1,
-        pulse_ph=5.0, core_r=0.027, trail_span=0.44 * TWO_PI,
-        wave_amp=0.042, wave_k=3.2, wave_n=2, halo=False, halo_col="orchid",
+        theme="fel", radius=0.30, base_ang=0.85, speed=2, z_tilt=0.96,
+        depth_amp=0.48, depth_freq=3, depth_ph=3.8,
+        liss_x=0.15, liss_z=0.14, liss_freq=1, liss_ph=1.9,
+        pulse_ph=5.2, core_r=0.038, trail_span=0.17 * TWO_PI,
+        wave_amp=0.022, wave_k=2.0, wave_n=2, star_glint=False,
     ),
 ]
 
 
 def swarm_pulse(u):
-    """Global dynamic breathing: tight swirling vortex -> glowing wide scatter (peaks f=6) -> vortex."""
-    return 0.78 + 0.24 * math.sin(u - 0.785398)
+    """Dynamic swarm choreography: swoop inward into tight glowing cluster -> scatter wide (f=6..8) -> inward."""
+    return 0.70 + 0.30 * math.sin(u - 0.785398)
 
 
 def wisp_pos(spec, u):
-    """Exact 100%-periodic 3D position (x, y, z) at loop phase u in [0, 2*pi)."""
-    mod = swarm_pulse(u) * (1.0 + 0.12 * math.sin(u + spec["pulse_ph"]))
+    """Exact 100%-periodic 3D spirit orbit at loop phase u in [0, 2*pi)."""
+    mod = swarm_pulse(u) * (1.0 + 0.13 * math.sin(u + spec["pulse_ph"]))
     r = spec["radius"] * mod
-    ang = spec["base_ang"] + spec["dir"] * u + 0.24 * math.sin(2.0 * u + spec["liss_ph"])
+    ang = spec["base_ang"] + spec["speed"] * u + 0.22 * math.sin(2.0 * u + spec["liss_ph"])
     x = r * math.cos(ang) + spec["liss_x"] * mod * math.cos(spec["liss_freq"] * u + spec["liss_ph"])
     z = r * math.sin(ang) * spec["z_tilt"] + spec["liss_z"] * mod * math.sin(
         (spec["liss_freq"] + 1) * u + spec["liss_ph"] * 0.7
     )
     y = spec["depth_amp"] * math.sin(spec["depth_freq"] * u + spec["depth_ph"])
 
-    # Soft containment ceiling well inside frame radius 0.82
+    # Clean radial containment ceiling so plush halos never clip cell edges!
     rr = math.hypot(x, z)
-    if rr > 0.93:
-        scale = 0.93 / rr
+    if rr > 0.86:
+        scale = 0.86 / rr
         x *= scale
         z *= scale
     return (x, y, z)
 
 
-def wisp_trail_points(spec, theta, n_pts=52):
-    """Sample a graceful, undulating 3D comet-ribbon trail behind the wisp head."""
+def wisp_comet_points(spec, theta, n_pts=36):
+    """Sample a short-to-medium, plush wide-to-dust tapering comet tail behind the spirit head."""
     pts = []
     radii_core = []
-    radii_aura = []
-    span = spec["trail_span"]
+    radii_plush = []
+    # Scale span inversely for 2x-speed wisps so all trails stay gracefully compact & tangle-free!
+    span = spec["trail_span"] / max(1, abs(spec["speed"]) * 0.75)
     for i in range(n_pts):
-        t = i / (n_pts - 1)  # 0 at head -> 1 at tail tip
+        t = i / (n_pts - 1)  # 0 at head -> 1 at dissolved tail tip
         u = theta - span * t
         px, py, pz = wisp_pos(spec, u)
-        eps = 0.018
+        eps = 0.015
         nx, ny, nz = wisp_pos(spec, u + eps)
         tx, ty, tz = nx - px, ny - py, nz - pz
         tlen = math.sqrt(tx * tx + ty * ty + tz * tz) + 1e-6
@@ -172,37 +183,36 @@ def wisp_trail_points(spec, theta, n_pts=52):
         plen = math.hypot(perp_x, perp_z) + 1e-6
         perp_x /= plen
         perp_z /= plen
-        # Serpentine flame-wisp wave growing smoothly from head -> tail
-        env_w = (t ** 0.85) * (1.0 - 0.20 * t)
+        # Gentle organic flame flutter growing softly toward the dissolving tail tip
+        env_w = (t ** 1.1) * (1.0 - 0.15 * t)
         wave = spec["wave_amp"] * env_w * math.sin(
             spec["wave_k"] * TWO_PI * t - spec["wave_n"] * theta + spec["pulse_ph"]
         )
-        wave_y = spec["wave_amp"] * 0.7 * env_w * math.cos(
+        wave_y = spec["wave_amp"] * 0.65 * env_w * math.cos(
             spec["wave_k"] * TWO_PI * t - spec["wave_n"] * theta + spec["depth_ph"]
         )
         wx = px + perp_x * wave
         wy = py + wave_y
         wz = pz + perp_z * wave
         rr = math.hypot(wx, wz)
-        if rr > 0.95:
-            sc = 0.95 / rr
+        if rr > 0.89:
+            sc = 0.89 / rr
             wx *= sc
             wz *= sc
         pts.append((wx, wy, wz))
 
-        # Sleek aerodynamic teardrop-comet profile: blends smoothly into head, tapers finely to tip!
-        head_blend = 0.82 + 0.18 * smoothstep(0.0, 0.07, t)
-        radii_core.append(max(0.04, head_blend * ((1.0 - t) ** 1.45) * (0.90 + 0.10 * math.sin(t * 14.0 - theta * 2.0))))
-        radii_aura.append(max(0.06, head_blend * ((1.0 - t) ** 0.95) * (0.85 + 0.15 * math.cos(t * 11.0 - theta * 2.0))))
-    return pts, radii_core, radii_aura
+        # Plush wide teardrop comet taper: fat & velvety behind head, rapidly tapering to fine dust!
+        radii_core.append(max(0.02, ((1.0 - t) ** 1.75)))
+        radii_plush.append(max(0.03, ((1.0 - t) ** 1.35) * (0.90 + 0.10 * math.cos(t * 9.0 - theta * 2.0))))
+    return pts, radii_core, radii_plush
 
 
 # ---------------------------------------------------------------------------
-# Color-disciplined Cycles Shaders (vivid fel-green & electric teal, zero blowout!)
+# Shaders: plush spherical halos & wide-to-dust tapering comet tails
 # ---------------------------------------------------------------------------
-def ribbon_trail_material(name, col_head, col_mid, col_tail, strength=1.8,
-                          power_u=2.0, radial_power=1.8, noise_amp=0.40, is_aura=False):
-    """Tapered UV-gradient ribbon shader fading from incandescent head (UV.x=0) to smoky tip (UV.x=1)."""
+def comet_tail_material(name, col_head, col_mid, col_tail, strength=1.8,
+                        power_u=2.6, radial_power=2.2, noise_amp=0.42, is_plush=False):
+    """Soft wide tapering comet tail shader dissolving cleanly from head (UV.x=0) into stardust (UV.x=1)."""
     m = bpy.data.materials.new(name)
     nt = A._ensure_tree(m)
     for n in list(nt.nodes):
@@ -217,35 +227,34 @@ def ribbon_trail_material(name, col_head, col_mid, col_tail, strength=1.8,
     inv_u.operation = "SUBTRACT"
     inv_u.inputs[0].default_value = 1.0
     nt.links.new(sep.outputs["X"], inv_u.inputs[1])
-
-    clamp_u = nt.nodes.new("ShaderNodeClamp")
-    nt.links.new(inv_u.outputs["Value"], clamp_u.inputs["Value"])
+    cl_u = nt.nodes.new("ShaderNodeClamp")
+    nt.links.new(inv_u.outputs["Value"], cl_u.inputs["Value"])
 
     u_pow = nt.nodes.new("ShaderNodeMath")
     u_pow.operation = "POWER"
     u_pow.inputs[1].default_value = power_u
-    nt.links.new(clamp_u.outputs["Result"], u_pow.inputs[0])
+    nt.links.new(cl_u.outputs["Result"], u_pow.inputs[0])
 
-    # Seamless circular phase vector (cos(theta), sin(theta)) for living ethereal flame texture
+    # Seamless circular phase vector (cos(theta), sin(theta)) for living comet-dust vapor
     phase_node = nt.nodes.new("ShaderNodeCombineXYZ")
     phase_node.name = "loop_phase_vec"
     phase_node.inputs["X"].default_value = 0.0
-    phase_node.inputs["Y"].default_value = 0.9
+    phase_node.inputs["Y"].default_value = 0.85
     phase_node.inputs["Z"].default_value = 0.0
 
-    u_scale = nt.nodes.new("ShaderNodeMath")
-    u_scale.operation = "MULTIPLY"
-    u_scale.inputs[1].default_value = 6.0
-    nt.links.new(sep.outputs["X"], u_scale.inputs[0])
+    u_sc = nt.nodes.new("ShaderNodeMath")
+    u_sc.operation = "MULTIPLY"
+    u_sc.inputs[1].default_value = 5.0
+    nt.links.new(sep.outputs["X"], u_sc.inputs[0])
 
-    v_scale = nt.nodes.new("ShaderNodeMath")
-    v_scale.operation = "MULTIPLY"
-    v_scale.inputs[1].default_value = 2.0
-    nt.links.new(sep.outputs["Y"], v_scale.inputs[0])
+    v_sc = nt.nodes.new("ShaderNodeMath")
+    v_sc.operation = "MULTIPLY"
+    v_sc.inputs[1].default_value = 2.0
+    nt.links.new(sep.outputs["Y"], v_sc.inputs[0])
 
     uv_vec = nt.nodes.new("ShaderNodeCombineXYZ")
-    nt.links.new(u_scale.outputs["Value"], uv_vec.inputs["X"])
-    nt.links.new(v_scale.outputs["Value"], uv_vec.inputs["Y"])
+    nt.links.new(u_sc.outputs["Value"], uv_vec.inputs["X"])
+    nt.links.new(v_sc.outputs["Value"], uv_vec.inputs["Y"])
 
     vec_add = nt.nodes.new("ShaderNodeVectorMath")
     vec_add.operation = "ADD"
@@ -254,32 +263,31 @@ def ribbon_trail_material(name, col_head, col_mid, col_tail, strength=1.8,
 
     noise = nt.nodes.new("ShaderNodeTexNoise")
     noise.noise_dimensions = "3D"
-    noise.inputs["Scale"].default_value = 1.8
+    noise.inputs["Scale"].default_value = 2.2
     noise.inputs["Detail"].default_value = 4.5
-    noise.inputs["Roughness"].default_value = 0.60
-    noise.inputs["Distortion"].default_value = 1.1
+    noise.inputs["Roughness"].default_value = 0.62
+    noise.inputs["Distortion"].default_value = 1.2
     nt.links.new(vec_add.outputs["Vector"], noise.inputs["Vector"])
 
     n_mr = nt.nodes.new("ShaderNodeMapRange")
     n_mr.clamp = True
     n_mr.inputs["From Min"].default_value = 0.22
-    n_mr.inputs["From Max"].default_value = 0.84
+    n_mr.inputs["From Max"].default_value = 0.85
     n_mr.inputs["To Min"].default_value = max(0.15, 1.0 - noise_amp)
     n_mr.inputs["To Max"].default_value = 1.0 + noise_amp * 0.75
     nt.links.new(noise.outputs["Fac"], n_mr.inputs["Value"])
 
-    # Rich color gradient along length u
     cr = nt.nodes.new("ShaderNodeValToRGB")
     cr.color_ramp.interpolation = "B_SPLINE"
     cr.color_ramp.elements[0].position = 0.0
     cr.color_ramp.elements[0].color = (*col_head, 1.0)
-    e1 = cr.color_ramp.elements.new(0.20)
+    e1 = cr.color_ramp.elements.new(0.26)
     e1.color = (*col_mid, 1.0)
-    cr.color_ramp.elements[-1].position = 0.82
+    cr.color_ramp.elements[-1].position = 0.80
     cr.color_ramp.elements[-1].color = (*col_tail, 1.0)
     nt.links.new(sep.outputs["X"], cr.inputs["Fac"])
 
-    # Soft radial silhouette falloff
+    # Very soft plush radial falloff so tails NEVER look like hard plastic wires!
     lw = nt.nodes.new("ShaderNodeLayerWeight")
     lw.inputs["Blend"].default_value = 0.5
     inv_f = nt.nodes.new("ShaderNodeMath")
@@ -291,52 +299,72 @@ def ribbon_trail_material(name, col_head, col_mid, col_tail, strength=1.8,
     f_pow.inputs[1].default_value = radial_power
     nt.links.new(inv_f.outputs["Value"], f_pow.inputs[0])
 
-    # Intensity = strength * u_pow * noise * radial
-    em_mod = nt.nodes.new("ShaderNodeMath")
-    em_mod.operation = "MULTIPLY"
-    nt.links.new(u_pow.outputs["Value"], em_mod.inputs[0])
-    nt.links.new(n_mr.outputs["Result"], em_mod.inputs[1])
+    # Intensity = strength * u_pow * noise * f_pow
+    em_m1 = nt.nodes.new("ShaderNodeMath")
+    em_m1.operation = "MULTIPLY"
+    nt.links.new(u_pow.outputs["Value"], em_m1.inputs[0])
+    nt.links.new(n_mr.outputs["Result"], em_m1.inputs[1])
+
+    em_m2 = nt.nodes.new("ShaderNodeMath")
+    em_m2.operation = "MULTIPLY"
+    nt.links.new(em_m1.outputs["Value"], em_m2.inputs[0])
+    nt.links.new(f_pow.outputs["Value"], em_m2.inputs[1])
 
     em_str = nt.nodes.new("ShaderNodeMath")
     em_str.operation = "MULTIPLY"
     em_str.inputs[1].default_value = strength
-    nt.links.new(em_mod.outputs["Value"], em_str.inputs[0])
+    nt.links.new(em_m2.outputs["Value"], em_str.inputs[0])
 
     em = nt.nodes.new("ShaderNodeEmission")
     nt.links.new(cr.outputs["Color"], em.inputs["Color"])
     nt.links.new(em_str.outputs["Value"], em.inputs["Strength"])
 
-    # Translucent mix so overlapping 3D ribbons weave cleanly like glowing luminous silk!
-    u_alpha = nt.nodes.new("ShaderNodeMath")
-    u_alpha.operation = "POWER"
-    u_alpha.inputs[1].default_value = 0.85 if is_aura else 0.55
-    nt.links.new(clamp_u.outputs["Result"], u_alpha.inputs[0])
-
-    alpha_mul = nt.nodes.new("ShaderNodeMath")
-    alpha_mul.operation = "MULTIPLY"
-    nt.links.new(u_alpha.outputs["Value"], alpha_mul.inputs[0])
-    nt.links.new(f_pow.outputs["Value"], alpha_mul.inputs[1])
-
-    alpha_cap = nt.nodes.new("ShaderNodeMath")
-    alpha_cap.operation = "MULTIPLY"
-    alpha_cap.inputs[1].default_value = 0.52 if is_aura else 0.88
-    nt.links.new(alpha_mul.outputs["Value"], alpha_cap.inputs[0])
-
-    alpha_clamp = nt.nodes.new("ShaderNodeClamp")
-    nt.links.new(alpha_cap.outputs["Value"], alpha_clamp.inputs["Value"])
-
+    # Pure additive transparent mix -> overlapping comet tails glow like luminous stardust clouds!
     trans = nt.nodes.new("ShaderNodeBsdfTransparent")
-    mix_s = nt.nodes.new("ShaderNodeMixShader")
-    nt.links.new(alpha_clamp.outputs["Result"], mix_s.inputs["Fac"])
-    nt.links.new(trans.outputs["BSDF"], mix_s.inputs[1])
-    nt.links.new(em.outputs["Emission"], mix_s.inputs[2])
-    nt.links.new(mix_s.outputs["Shader"], out.inputs["Surface"])
+    add_s = nt.nodes.new("ShaderNodeAddShader")
+    nt.links.new(trans.outputs["BSDF"], add_s.inputs[0])
+    nt.links.new(em.outputs["Emission"], add_s.inputs[1])
+    nt.links.new(add_s.outputs["Shader"], out.inputs["Surface"])
 
     return m, phase_node
 
 
-def build_uv_tapered_ribbon(name, mat, points, base_radius, radii, rseg=10):
-    """Build a parallel-transport 3D tube mesh with exact UV.x = 0 (head) -> 1 (tail)."""
+def plush_halo_material(name, color, strength=1.2, falloff=3.0):
+    """Velvety additive spherical spirit halo (transparent center-peaked glow, zero hard rim!)."""
+    m = bpy.data.materials.new(name)
+    nt = A._ensure_tree(m)
+    for n in list(nt.nodes):
+        nt.nodes.remove(n)
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    lw = nt.nodes.new("ShaderNodeLayerWeight")
+    lw.inputs["Blend"].default_value = 0.5
+    inv = nt.nodes.new("ShaderNodeMath")
+    inv.operation = "SUBTRACT"
+    inv.inputs[0].default_value = 1.0
+    nt.links.new(lw.outputs["Facing"], inv.inputs[1])
+    pw = nt.nodes.new("ShaderNodeMath")
+    pw.operation = "POWER"
+    pw.inputs[1].default_value = falloff
+    nt.links.new(inv.outputs["Value"], pw.inputs[0])
+    mul = nt.nodes.new("ShaderNodeMath")
+    mul.operation = "MULTIPLY"
+    mul.inputs[1].default_value = strength
+    nt.links.new(pw.outputs["Value"], mul.inputs[0])
+
+    em = nt.nodes.new("ShaderNodeEmission")
+    em.inputs["Color"].default_value = (*color, 1.0)
+    nt.links.new(mul.outputs["Value"], em.inputs["Strength"])
+
+    trans = nt.nodes.new("ShaderNodeBsdfTransparent")
+    add_s = nt.nodes.new("ShaderNodeAddShader")
+    nt.links.new(trans.outputs["BSDF"], add_s.inputs[0])
+    nt.links.new(em.outputs["Emission"], add_s.inputs[1])
+    nt.links.new(add_s.outputs["Shader"], out.inputs["Surface"])
+    return m
+
+
+def build_uv_tapered_comet(name, mat, points, base_radius, radii, rseg=12):
+    """Build a parallel-transport 3D comet plume mesh with exact UV.x = 0 (head) -> 1 (tail tip)."""
     bm = bmesh.new()
     uv_layer = bm.loops.layers.uv.new("UVMap")
     n = len(points)
@@ -359,8 +387,7 @@ def build_uv_tapered_ribbon(name, mat, points, base_radius, radii, rseg=10):
     nl = math.sqrt(nx * nx + ny * ny + nz * nz) + 1e-8
     nx, ny, nz = nx / nl, ny / nl, nz / nl
 
-    rings = []
-    u_vals = []
+    rings, u_vals = [], []
     for i in range(n):
         tx, ty, tz = tans[i]
         dot = nx * tx + ny * ty + nz * tz
@@ -379,10 +406,11 @@ def build_uv_tapered_ribbon(name, mat, points, base_radius, radii, rseg=10):
         for j in range(rseg):
             ang = TWO_PI * j / rseg
             ca, sa = math.cos(ang), math.sin(ang)
-            vx = px + rr * (ca * nx + sa * bx)
-            vy = py + rr * (ca * ny + sa * by)
-            vz = pz + rr * (ca * nz + sa * bz)
-            ring.append(bm.verts.new((vx, vy, vz)))
+            ring.append(bm.verts.new((
+                px + rr * (ca * nx + sa * bx),
+                py + rr * (ca * ny + sa * by),
+                pz + rr * (ca * nz + sa * bz),
+            )))
         rings.append(ring)
         u_vals.append(i / (n - 1))
 
@@ -392,26 +420,21 @@ def build_uv_tapered_ribbon(name, mat, points, base_radius, radii, rseg=10):
             nj = (j + 1) % rseg
             v0, v1 = j / rseg, (j + 1) / rseg
             f = bm.faces.new((rings[i][j], rings[i + 1][j], rings[i + 1][nj], rings[i][nj]))
-            loops = f.loops
-            loops[0][uv_layer].uv = (u0, v0)
-            loops[1][uv_layer].uv = (u1, v0)
-            loops[2][uv_layer].uv = (u1, v1)
-            loops[3][uv_layer].uv = (u0, v1)
-
-    head_cap = bm.faces.new(list(reversed(rings[0])))
-    for loop in head_cap.loops:
-        loop[uv_layer].uv = (0.0, 0.5)
+            f.loops[0][uv_layer].uv = (u0, v0)
+            f.loops[1][uv_layer].uv = (u1, v0)
+            f.loops[2][uv_layer].uv = (u1, v1)
+            f.loops[3][uv_layer].uv = (u0, v1)
 
     return A.mesh_object(name, bm, mat, smooth=True)
 
 
 def build_four_point_glint(name, mat, glints):
-    """Crisp 3D 4-point star sparkles [(x, y, z, r), ...] for wisp head catchlights."""
+    """Crisp 3D 4-point star sparkles [(x, y, z, r), ...] for spirit head catchlights."""
     bm = bmesh.new()
     for x, y, z, r in glints:
         if r <= 1e-5:
             continue
-        t = r * 0.20
+        t = r * 0.19
         dy = r * 0.18
         cf = bm.verts.new((x, y - dy, z))
         cb = bm.verts.new((x, y + dy, z))
@@ -434,29 +457,26 @@ def build_four_point_glint(name, mat, glints):
 
 
 # ---------------------------------------------------------------------------
-# Periodic Micro-Ember & Arcane Mote Population (64 motes, 100% seamless)
+# 76 Seamless Periodic Fading Stardust Sparks Trailing Behind Each Wisp
 # ---------------------------------------------------------------------------
-def init_embers(count=64):
-    rng = random.Random(5524)
-    embers = []
+def init_trailing_sparks(count=76):
+    rng = random.Random(6632)
+    sparks = []
     for i in range(count):
         wisp_idx = i % len(WISP_SPECS)
         spec = WISP_SPECS[wisp_idx]
+        # Spawned along the wisp's wake with cyclic age in [0, 1) -> 100% seamless loop!
         birth = rng.uniform(0.0, 1.0)
-        cycles = 1 if i % 3 != 0 else 2
+        cycles = 2 if i % 2 == 0 else 1  # integer cycles per 16 frames -> exact wrap!
         drift_ang = rng.uniform(0.0, TWO_PI)
-        drift_spd = rng.uniform(0.15, 0.36)
-        drift_y = rng.uniform(-0.24, 0.24)
-        size = rng.uniform(0.015, 0.032)
+        drift_spd = rng.uniform(0.08, 0.24)
+        drift_y = rng.uniform(-0.18, 0.18)
+        size = rng.uniform(0.013, 0.029)
         tw_ph = rng.uniform(0.0, TWO_PI)
         tw_n = rng.choice([2, 3])
-        if i % 5 == 0:
-            col_group = "gold"
-        elif i % 7 == 0:
-            col_group = "orchid"
-        else:
-            col_group = spec["kind"]
-        embers.append(dict(
+        # Mostly parent spirit theme + golden star-dust accents!
+        theme = "gold" if (i % 5 == 0) else spec["theme"]
+        sparks.append(dict(
             wisp_idx=wisp_idx,
             birth=birth,
             cycles=cycles,
@@ -466,9 +486,9 @@ def init_embers(count=64):
             size=size,
             tw_ph=tw_ph,
             tw_n=tw_n,
-            col_group=col_group,
+            theme=theme,
         ))
-    return embers
+    return sparks
 
 
 def remove_objects(objs):
@@ -500,98 +520,75 @@ def main():
     )
     A.arcane_world("add")
 
-    # Camera with delicate 3D depth of field so foreground/background crossing trails feel truly 3D!
-    A.setup_camera((0.0, -5.15, 0.32), (0.0, 0.0, 0.0), lens=80.0, dof_dist=5.15, fstop=1.8)
+    # Crisp 3D framing with delicate depth of field so spirits pop at 80x80 with generous margin!
+    A.setup_camera((0.0, -5.25, 0.30), (0.0, 0.0, 0.0), lens=80.0, dof_dist=5.25, fstop=2.2)
 
-    # Color-disciplined shaders: pinpoint white-hot core + ULTRA-SATURATED fel emerald & arcane teal!
-    mat_fel_core = A.emissive_material(
-        "fel_core",
-        color=(0.94, 1.00, 0.80),
-        strength=2.8,
-        rim_color=(0.06, 1.00, 0.10),
-        rim_strength=1.5,
-    )
-    mat_fel_corona = A.emissive_material(
-        "fel_corona",
-        color=(0.04, 1.00, 0.08),
-        strength=1.45,
-        rim_color=(0.01, 0.72, 0.06),
-        rim_strength=0.65,
-        falloff_power=3.0,
-        alpha_fade=True,
-    )
-    mat_teal_core = A.emissive_material(
-        "teal_core",
-        color=(0.86, 1.00, 1.00),
-        strength=2.8,
-        rim_color=(0.02, 0.94, 0.96),
-        rim_strength=1.5,
-    )
-    mat_teal_corona = A.emissive_material(
-        "teal_corona",
-        color=(0.01, 0.88, 0.96),
-        strength=1.45,
-        rim_color=(0.01, 0.56, 0.82),
-        rim_strength=0.65,
-        falloff_power=3.0,
-        alpha_fade=True,
-    )
-
-    # Crisp accent mini-halos (warm burnished gold & vivid orchid)
-    mat_halo_gold = A.emissive_material(
-        "halo_gold", color=(1.0, 0.68, 0.06), strength=1.6,
-        rim_color=(0.95, 0.42, 0.02), rim_strength=0.9,
-    )
-    mat_halo_orchid = A.emissive_material(
-        "halo_orchid", color=(0.88, 0.14, 1.0), strength=1.5,
-        rim_color=(0.52, 0.05, 0.95), rim_strength=0.8,
+    # Four rich Wuber spirit colour palettes (arcane teal, warm gold, royal orchid, fel emerald)
+    THEMES = dict(
+        teal=dict(
+            core=((0.90, 1.00, 1.00), (0.02, 0.94, 0.98)),
+            halo_in=(0.02, 0.92, 0.98),
+            halo_out=(0.06, 0.55, 0.95),
+            tail_c=((0.68, 1.00, 1.00), (0.02, 0.92, 0.98), (0.35, 0.12, 0.95)),
+            tail_p=((0.02, 0.88, 0.96), (0.08, 0.48, 0.92), (0.42, 0.06, 0.88)),
+            spark=(0.08, 0.98, 1.00),
+            glint=(0.80, 1.00, 1.00),
+        ),
+        gold=dict(
+            core=((1.00, 0.98, 0.86), (1.00, 0.72, 0.08)),
+            halo_in=(1.00, 0.70, 0.06),
+            halo_out=(0.95, 0.42, 0.04),
+            tail_c=((1.00, 0.92, 0.55), (1.00, 0.68, 0.06), (0.85, 0.22, 0.78)),
+            tail_p=((1.00, 0.64, 0.08), (0.92, 0.36, 0.22), (0.52, 0.08, 0.88)),
+            spark=(1.00, 0.78, 0.12),
+            glint=(1.00, 0.94, 0.68),
+        ),
+        orchid=dict(
+            core=((1.00, 0.92, 1.00), (0.94, 0.18, 1.00)),
+            halo_in=(0.88, 0.14, 1.00),
+            halo_out=(0.44, 0.06, 0.96),
+            tail_c=((1.00, 0.74, 1.00), (0.92, 0.16, 1.00), (0.36, 0.08, 0.94)),
+            tail_p=((0.84, 0.14, 1.00), (0.48, 0.06, 0.94), (0.08, 0.52, 0.88)),
+            spark=(0.96, 0.24, 1.00),
+            glint=(1.00, 0.80, 1.00),
+        ),
+        fel=dict(
+            core=((0.94, 1.00, 0.84), (0.08, 1.00, 0.14)),
+            halo_in=(0.05, 0.98, 0.12),
+            halo_out=(0.02, 0.74, 0.22),
+            tail_c=((0.74, 1.00, 0.36), (0.04, 0.98, 0.12), (0.02, 0.62, 0.48)),
+            tail_p=((0.06, 0.92, 0.16), (0.02, 0.66, 0.34), (0.18, 0.10, 0.78)),
+            spark=(0.18, 1.00, 0.22),
+            glint=(0.84, 1.00, 0.68),
+        ),
     )
 
-    # Double-layer UV-fading tapered ribbon shaders:
-    # Fel: luminous lime-hot head -> electric fel emerald mid -> deep emerald-teal smoky tail
-    mat_fel_rib_core, ph_fc = ribbon_trail_material(
-        "fel_ribbon_core",
-        col_head=(0.62, 1.00, 0.24),
-        col_mid=(0.03, 0.98, 0.09),
-        col_tail=(0.01, 0.48, 0.28),
-        strength=1.95, power_u=1.85, radial_power=1.35, noise_amp=0.30, is_aura=False,
-    )
-    mat_fel_rib_aura, ph_fa = ribbon_trail_material(
-        "fel_ribbon_aura",
-        col_head=(0.04, 0.96, 0.10),
-        col_mid=(0.02, 0.68, 0.22),
-        col_tail=(0.24, 0.04, 0.68),
-        strength=0.95, power_u=1.55, radial_power=2.45, noise_amp=0.52, is_aura=True,
-    )
-    # Teal: bright cyan-white head -> electric arcane teal mid -> mystical royal violet smoky tail
-    mat_teal_rib_core, ph_tc = ribbon_trail_material(
-        "teal_ribbon_core",
-        col_head=(0.58, 1.00, 0.98),
-        col_mid=(0.01, 0.90, 0.96),
-        col_tail=(0.32, 0.10, 0.92),
-        strength=1.95, power_u=1.85, radial_power=1.35, noise_amp=0.30, is_aura=False,
-    )
-    mat_teal_rib_aura, ph_ta = ribbon_trail_material(
-        "teal_ribbon_aura",
-        col_head=(0.02, 0.86, 0.94),
-        col_mid=(0.08, 0.45, 0.88),
-        col_tail=(0.45, 0.05, 0.88),
-        strength=0.95, power_u=1.55, radial_power=2.45, noise_amp=0.52, is_aura=True,
-    )
+    mats = {}
+    phase_nodes = []
+    for tname, cfg in THEMES.items():
+        m_core = A.emissive_material(
+            "core_" + tname, color=cfg["core"][0], strength=3.1,
+            rim_color=cfg["core"][1], rim_strength=1.7,
+        )
+        m_hin = plush_halo_material("halo_in_" + tname, cfg["halo_in"], strength=1.75, falloff=3.4)
+        m_hout = plush_halo_material("halo_out_" + tname, cfg["halo_out"], strength=0.68, falloff=4.2)
+        m_tc, p_tc = comet_tail_material(
+            "tail_c_" + tname, cfg["tail_c"][0], cfg["tail_c"][1], cfg["tail_c"][2],
+            strength=2.25, power_u=2.3, radial_power=1.8, noise_amp=0.35, is_plush=False,
+        )
+        m_tp, p_tp = comet_tail_material(
+            "tail_p_" + tname, cfg["tail_p"][0], cfg["tail_p"][1], cfg["tail_p"][2],
+            strength=1.28, power_u=1.95, radial_power=2.5, noise_amp=0.52, is_plush=True,
+        )
+        m_sp = A.emissive_material("spark_" + tname, cfg["spark"], strength=2.7)
+        m_gl = A.emissive_material("glint_" + tname, cfg["glint"], strength=3.0)
+        mats[tname] = dict(core=m_core, hin=m_hin, hout=m_hout, tc=m_tc, tp=m_tp, sp=m_sp, gl=m_gl)
+        phase_nodes.extend([p_tc, p_tp])
 
-    # Ember & arcane sparkle shaders (vividly saturated!)
-    mat_emb_fel = A.emissive_material("emb_fel", (0.12, 1.00, 0.14), strength=2.6)
-    mat_emb_teal = A.emissive_material("emb_teal", (0.04, 0.96, 0.98), strength=2.6)
-    mat_emb_gold = A.emissive_material("emb_gold", (1.00, 0.72, 0.06), strength=2.8)
-    mat_emb_orchid = A.emissive_material("emb_orchid", (0.92, 0.16, 1.00), strength=2.5)
-    mat_glint_fel = A.emissive_material("glint_fel", (0.80, 1.00, 0.65), strength=2.8)
-    mat_glint_teal = A.emissive_material("glint_teal", (0.72, 1.00, 1.00), strength=2.8)
-
-    phase_nodes = [ph_fc, ph_fa, ph_tc, ph_ta]
-    embers = init_embers(64)
+    sparks = init_trailing_sparks(76)
 
     print(
-        "wisp_swarm: device=%s res=%d samples=%d frames=%d" % (dev, res, samples, len(frames)),
+        "wisp_swarm(R2): device=%s res=%d samples=%d frames=%d" % (dev, res, samples, len(frames)),
         flush=True,
     )
 
@@ -601,111 +598,82 @@ def main():
             theta = TWO_PI * f / FRAMES
             dynamic_objs = []
 
-            # Circular seamless phase vector on all ribbon shaders
-            cx_ph = 0.9 * math.cos(theta)
-            cz_ph = 0.9 * math.sin(theta)
+            cx_ph = 0.85 * math.cos(theta)
+            cz_ph = 0.85 * math.sin(theta)
             for pnode in phase_nodes:
                 pnode.inputs["Y"].default_value = cx_ph
                 pnode.inputs["Z"].default_value = cz_ph
 
-            # Build all 7 sculpted 3D wisps + double-layer tapered luminous ribbons
-            glints_fel, glints_teal = [], []
+            glints_by_theme = {t: [] for t in THEMES}
             for k, spec in enumerate(WISP_SPECS):
                 hx, hy, hz = wisp_pos(spec, theta)
-                is_fel = (spec["kind"] == "fel")
-                m_core = mat_fel_core if is_fel else mat_teal_core
-                m_cor = mat_fel_corona if is_fel else mat_teal_corona
-                m_rc = mat_fel_rib_core if is_fel else mat_teal_rib_core
-                m_ra = mat_fel_rib_aura if is_fel else mat_teal_rib_aura
+                tname = spec["theme"]
+                mt = mats[tname]
 
-                beat = 1.0 + 0.12 * math.sin(2.0 * theta + spec["pulse_ph"])
+                beat = 1.0 + 0.13 * math.sin(2.0 * theta + spec["pulse_ph"])
                 cr = spec["core_r"] * beat
 
-                # 1. Jewel-crisp white-hot pinpoint core orb
-                dynamic_objs.append(A.add_sphere("wisp_core_%d" % k, m_core, cr, loc=(hx, hy, hz), segs=20))
-                # 2. Vivid saturated Fresnel flame-corona halo
-                dynamic_objs.append(A.add_sphere("wisp_cor_%d" % k, m_cor, cr * 2.55, loc=(hx, hy, hz), segs=20))
+                # 1. Big luminous blazing spherical core head
+                dynamic_objs.append(A.add_sphere("wisp_core_%d" % k, mt["core"], cr, loc=(hx, hy, hz), segs=22))
+                # 2. Plush velvety twin-layer spherical spirit halo
+                dynamic_objs.append(A.add_sphere("wisp_hin_%d" % k, mt["hin"], cr * 2.15, loc=(hx, hy, hz), segs=22))
+                dynamic_objs.append(A.add_sphere("wisp_hout_%d" % k, mt["hout"], cr * 3.35, loc=(hx, hy, hz), segs=20))
 
-                # 3. Delicate tumbling golden/orchid inner halo ring on the 4 hero wisps
-                if spec["halo"]:
-                    m_halo = mat_halo_gold if spec["halo_col"] == "gold" else mat_halo_orchid
-                    rot_x = theta * 1.0 + spec["pulse_ph"]
-                    rot_y = theta * 2.0 + spec["depth_ph"]
-                    rot_z = theta * 1.0 * spec["dir"]
-                    dynamic_objs.append(
-                        A.add_torus(
-                            "wisp_halo_%d" % k,
-                            m_halo,
-                            major=cr * 1.85,
-                            minor=0.0085,
-                            loc=(hx, hy, hz),
-                            rot=(rot_x, rot_y, rot_z),
-                            seg=36,
-                            rseg=10,
-                        )
-                    )
-                    gl_item = (hx, hy - cr * 0.7, hz, cr * 1.55 * (0.85 + 0.25 * math.sin(2.0 * theta + k)))
-                    if is_fel:
-                        glints_fel.append(gl_item)
-                    else:
-                        glints_teal.append(gl_item)
+                # 3. Crisp 4-point catchlight on the 4 hero spirits
+                if spec["star_glint"]:
+                    gl_r = cr * 1.28 * (0.85 + 0.25 * math.sin(2.0 * theta + k))
+                    glints_by_theme[tname].append((hx, hy - cr * 0.75, hz, gl_r))
 
-                # 4. Long, graceful, tapered, undulating 3D double-layer ribbon trail
-                t_pts, r_core, r_aura = wisp_trail_points(spec, theta, n_pts=52)
+                # 4. Short-to-medium, wide-to-dust plush tapering comet tail
+                t_pts, r_core, r_plush = wisp_comet_points(spec, theta, n_pts=36)
                 dynamic_objs.append(
-                    build_uv_tapered_ribbon("wisp_trail_c_%d" % k, m_rc, t_pts, cr * 0.90, r_core, rseg=10)
+                    build_uv_tapered_comet("wisp_tc_%d" % k, mt["tc"], t_pts, cr * 0.78, r_core, rseg=12)
                 )
                 dynamic_objs.append(
-                    build_uv_tapered_ribbon("wisp_trail_a_%d" % k, m_ra, t_pts, cr * 2.18, r_aura, rseg=10)
+                    build_uv_tapered_comet("wisp_tp_%d" % k, mt["tp"], t_pts, cr * 1.68, r_plush, rseg=12)
                 )
 
-            if glints_fel:
-                dynamic_objs.append(build_four_point_glint("wisp_glints_f", mat_glint_fel, glints_fel))
-            if glints_teal:
-                dynamic_objs.append(build_four_point_glint("wisp_glints_t", mat_glint_teal, glints_teal))
+            for tname, g_list in glints_by_theme.items():
+                if g_list:
+                    dynamic_objs.append(build_four_point_glint("glints_" + tname, mats[tname]["gl"], g_list))
 
-            # 64 Periodic micro-embers & violet-gold arcane motes shedding seamlessly off the trails
-            buckets = dict(fel=[], teal=[], gold=[], orchid=[])
+            # 76 Fading sparkling stardust particles trailing behind the wisps (100% periodic!)
+            buckets = {t: [] for t in THEMES}
             t_norm = f / float(FRAMES)
-            for emb in embers:
-                age = ((t_norm * emb["cycles"]) - emb["birth"]) % 1.0
-                if emb["cycles"] == 2:
-                    half_idx = int((t_norm * 2.0 - emb["birth"]) // 1.0) % 2
-                    spawn_u = TWO_PI * ((emb["birth"] + half_idx) * 0.5)
+            for sp in sparks:
+                age = ((t_norm * sp["cycles"]) - sp["birth"]) % 1.0
+                if sp["cycles"] == 2:
+                    half_idx = int((t_norm * 2.0 - sp["birth"]) // 1.0) % 2
+                    spawn_u = TWO_PI * ((sp["birth"] + half_idx) * 0.5)
                 else:
-                    spawn_u = TWO_PI * emb["birth"]
-                sx, sy, sz = wisp_pos(WISP_SPECS[emb["wisp_idx"]], spawn_u)
-                drift_fac = age ** 0.80
-                px = sx + emb["dx"] * drift_fac
-                py = sy + emb["dy"] * drift_fac
-                pz = sz + emb["dz"] * drift_fac
+                    spawn_u = TWO_PI * sp["birth"]
+                sx, sy, sz = wisp_pos(WISP_SPECS[sp["wisp_idx"]], spawn_u)
+                drift = age ** 0.85
+                px = sx + sp["dx"] * drift
+                py = sy + sp["dy"] * drift
+                pz = sz + sp["dz"] * drift
                 rr = math.hypot(px, pz)
-                if rr > 0.94:
-                    sc_r = 0.94 / rr
+                if rr > 0.90:
+                    sc_r = 0.90 / rr
                     px *= sc_r
                     pz *= sc_r
-                env = smoothstep(0.0, 0.12, age) * ((1.0 - age) ** 1.15)
-                tw = 0.55 + 0.45 * math.sin(emb["tw_ph"] + emb["tw_n"] * theta)
-                rad = emb["size"] * env * tw
-                if rad > 0.0018:
-                    buckets[emb["col_group"]].append((px, py, pz, rad))
+                env = smoothstep(0.0, 0.10, age) * ((1.0 - age) ** 1.35)
+                tw = 0.55 + 0.45 * math.sin(sp["tw_ph"] + sp["tw_n"] * theta)
+                rad = sp["size"] * env * tw
+                if rad > 0.002:
+                    buckets[sp["theme"]].append((px, py, pz, rad))
 
-            if buckets["fel"]:
-                dynamic_objs.append(A.add_spark_cloud("embers_fel", mat_emb_fel, buckets["fel"]))
-            if buckets["teal"]:
-                dynamic_objs.append(A.add_spark_cloud("embers_teal", mat_emb_teal, buckets["teal"]))
-            if buckets["gold"]:
-                dynamic_objs.append(A.add_spark_cloud("embers_gold", mat_emb_gold, buckets["gold"]))
-            if buckets["orchid"]:
-                dynamic_objs.append(A.add_spark_cloud("embers_orchid", mat_emb_orchid, buckets["orchid"]))
+            for tname, items in buckets.items():
+                if items:
+                    dynamic_objs.append(A.add_spark_cloud("sparks_" + tname, mats[tname]["sp"], items))
 
             out_path = os.path.join(out_dir, "f%02d.png" % f)
             A.render_to(out_path)
-            print("wisp_swarm f%02d done in %.2fs" % (f, time.time() - t_f), flush=True)
+            print("wisp_swarm(R2) f%02d done in %.2fs" % (f, time.time() - t_f), flush=True)
 
             remove_objects(dynamic_objs)
 
-    print("wisp_swarm total=%.2fs" % (time.time() - t_start), flush=True)
+    print("wisp_swarm(R2) total=%.2fs" % (time.time() - t_start), flush=True)
 
 
 if __name__ == "__main__":
