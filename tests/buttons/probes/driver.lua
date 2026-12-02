@@ -25,7 +25,7 @@ return {
 		skip = "secure button: WuberDriveButton runs a game macro or secure action, never clicked" },
 	{ id = "Open <Button> @Build.lua", on = "console_open",
 		skip = "covered by secure button WuberGoButton in this state, never clicked" },
-	{ id = "(no label) Build.lua <Frame> @Build.lua", srcMatch = "Build%.lua:325", on = "console_open",
+	{ id = "(no label) Build.lua <Frame> @Build.lua", srcMatch = "Build%.lua:364", on = "console_open",
 		skip = "covered by secure button WuberDriveButton in this state, never clicked" },
 	{ id = "Closed <Frame> @Build.lua", on = "note",
 		skip = "covered by the Note sheet backdrop in this state" },
@@ -112,7 +112,7 @@ return {
 			local sh = ctx.W.Driver.ui and ctx.W.Driver.ui.sheets and ctx.W.Driver.ui.sheets.sheet
 			return sh and sh.frame and sh.frame:IsShown() == true, "expected price/place sheet to be shown"
 		end },
-	{ id = "(no label) Build.lua <Frame> @Build.lua", srcMatch = "Build%.lua:116", on = "console_open",
+	{ id = "(no label) Build.lua <Frame> @Build.lua", srcMatch = "Build%.lua:151", on = "console_open",
 		does = "Opens the Earnings screen when clicking today's takings.",
 		check = function(ctx)
 			local scr = ctx.W.UI.drive and ctx.W.UI.drive.screens and ctx.W.UI.drive.screens.earnings

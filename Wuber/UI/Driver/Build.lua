@@ -60,6 +60,7 @@ function D.FuelGauge(parent, w, h, px)
 		local tw = text == "" and 1 or math.ceil(textW(self.num) * 1.06) + 2
 		-- (arcane fx) the soul-shard crystal right after the count, inside the gauge: the gauge grows by its room
 		-- (a gap, the crystal, a spare 3), so every layout that reads g.w keeps it clear of the next thing
+		self.textW = tw -- the count's own room, without the crystal (the mini console lays its pills out by it)
 		if self.crystalOn and text ~= "" then tw = tw + CRYSTAL_GAP + self.ch + 3 end
 		self.w = tw
 		self.num:SetWidth(text == "" and 1 or math.ceil(textW(self.num) * 1.06) + 2)

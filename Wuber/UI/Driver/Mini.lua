@@ -370,7 +370,9 @@ function D.UpdateMini()
 	local closeWord = raid and (open and "Stop" or "Start") or (open and "Close" or "Open")
 	-- laid out from measured geometry: 8 | pill | gap | gauge | gap | pill | 8, the gauge between the pills
 	if f.fuel and D.PaintFuel then call(D.PaintFuel, f.fuel) end -- (design 1 J) the words first: their width is the gauge's
-	local gw = f.fuel and (N(f.fuel:GetWidth()) or 24) or 0
+	-- (arcane fx) the pills and the console are laid out by the count's own room, never the crystal's: the crystal
+	-- is decoration and only shows below if the room left between the pills still holds it (else it yields)
+	local gw = f.fuel and (N(f.fuel.textW) or N(f.fuel:GetWidth()) or 24) or 0
 	local gap = f.fuel and MINI_GAP or 6
 	-- (design 3) the foot holds its words whole in the button's width: two equal pills where both labels fit in
 	-- them (as it always was); else each pill is as wide as its own label needs (the label, half the pill's height
@@ -397,6 +399,10 @@ function D.UpdateMini()
 	if grow ~= (N(f.grow) or 0) then
 		f.grow = grow
 		anchorMini(f)
+	end
+	if f.fuel and f.fuel.crystalOn and type(f.fuel.YieldCrystal) == "function" then
+		local between = open and (wdt - 16 - pauseW - closeW - 2 * gap) or 0
+		if (N(f.fuel.w) or gw) > between then f.fuel:YieldCrystal() end
 	end
 	local y = 8
 	-- (round 31) as many rows as the button's place has room for (B.MiniRows; nil: four)
