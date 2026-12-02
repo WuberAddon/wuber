@@ -251,7 +251,7 @@ local function audit(A, w, burst, rate)
 					if #A.over == 0 then
 						local fr = {}
 						for n, t in pairs(A.fresh) do fr[#fr + 1] = n .. "@" .. t end
-						print("SOAK first-over ring " .. bk .. " fresh[" .. table.concat(fr, ",") .. "]: " .. table.concat(ring, " | "))
+						say("SOAK first-over ring " .. bk .. " fresh[" .. table.concat(fr, ",") .. "]: " .. table.concat(ring, " | "))
 					end
 					A.over[#A.over + 1] = ("%s %.1f %s %s %s"):format(e.from, e.at, tostring(e.prefix), tostring(e.chatType), e.text:sub(1, 40))
 				end
