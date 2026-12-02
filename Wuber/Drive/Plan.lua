@@ -160,10 +160,15 @@ local function tradeStep(plan)
 		return true
 	elseif t.giving then
 		plan.tradeTitle, plan.tradeSub = who .. " is trading", "you put something in - accept by hand"
-	elseif (t.money or 0) > 0 then
-		plan.tradeTitle, plan.tradeSub = who .. " offers " .. money(t.money), money(t.due) .. " is due - accept by hand if that is fine"
 	else
-		plan.tradeTitle, plan.tradeSub = who .. " is trading", "waiting for " .. money(t.due)
+		-- the amount due only when something is: money(0) is "free", and Wuber never makes a free claim
+		local owed = (tonumber(t.due) or 0) > 0
+		if (t.money or 0) > 0 then
+			plan.tradeTitle = who .. " offers " .. money(t.money)
+			plan.tradeSub = owed and (money(t.due) .. " is due - accept by hand if that is fine") or "accept by hand if that is fine"
+		else
+			plan.tradeTitle, plan.tradeSub = who .. " is trading", owed and ("waiting for " .. money(t.due)) or nil
+		end
 	end
 	return false
 end
