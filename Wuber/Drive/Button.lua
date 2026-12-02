@@ -778,7 +778,7 @@ W.On("PLAYER_REGEN_DISABLED", function()
 		state.sig = nil
 		B.Place()
 	end
-	local paused = { marks = {}, paused = true, color = "off", title = "Paused during combat", sub = "the button works again after the fight" }
+	local paused = { marks = {}, paused = true, color = "off", title = W.L["Paused during combat"], sub = W.L["the button works again after the fight"] }
 	apply(b, paused)
 	paint(b, paused, true)
 end)
@@ -806,7 +806,7 @@ function B.CombatView(on)
 		W.Fire("DRIVE_BUTTON_STALE", false)
 		b:SetAlpha(1)
 		local plan = b.plan
-		if type(plan) ~= "table" then plan = { marks = {}, paused = true, color = "off", title = "Paused during combat", sub = "the button works again after the fight" } end
+		if type(plan) ~= "table" then plan = { marks = {}, paused = true, color = "off", title = W.L["Paused during combat"], sub = W.L["the button works again after the fight"] } end
 		paint(b, plan, true)
 	end
 end
@@ -898,9 +898,9 @@ local function tooltip(self)
 	if plan.say then
 		lines[#lines + 1] = { "A click " .. plan.say .. ".", "white" }
 	elseif plan.type == "click" then
-		lines[#lines + 1] = { "A click presses Trade in the trade window.", "white" }
+		lines[#lines + 1] = { W.L["A click presses Trade in the trade window."], "white" }
 	else
-		lines[#lines + 1] = { "Nothing to click right now: the button says what comes next.", "white" }
+		lines[#lines + 1] = { W.L["Nothing to click right now: the button says what comes next."], "white" }
 	end
 	local key = btnDB().key
 	lines[#lines + 1] = (key and ("Your key " .. key .. " clicks it too. ") or "") .. "Shift-drag moves it when it floats."
@@ -911,7 +911,7 @@ local function tooltip(self)
 		lines[#lines + 1] = " "
 		lines[#lines + 1] = shown
 	end
-	Th.TipShow(self, plan.title ~= "" and plan.title or "Wuber driving", lines, "ANCHOR_TOPLEFT")
+	Th.TipShow(self, plan.title ~= "" and plan.title or W.L["Wuber driving"], lines, "ANCHOR_TOPLEFT")
 end
 
 -- (design round 3) sizes are T.SIZE names; without the theme the file font needs a number
@@ -1080,7 +1080,7 @@ function DR.BuildButton()
 	end)
 	-- its own tooltip (what the click does, then the macro); marked like a T.Tip for the
 	-- "every control has a tip" walk
-	b.wuberTip = { title = "The big button", text = "Does what it says: one click, one step.", own = true }
+	b.wuberTip = { title = W.L["The big button"], text = W.L["Does what it says: one click, one step."], own = true }
 	b:SetScript("OnEnter", function(self) W.Safe("drive tooltip", tooltip, self) end)
 	b:SetScript("OnLeave", function(self)
 		local Th = W.Theme

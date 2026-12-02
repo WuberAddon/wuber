@@ -51,18 +51,18 @@ local function idlePlan(plan)
 	if waiting then
 		plan.color = "wait"
 		plan.title = "Summon sent to " .. short(waiting.name)
-		plan.sub = "waiting for them to accept it"
+		plan.sub = W.L["waiting for them to accept it"]
 	elseif type(held) == "table" then
 		plan.color = "wait"
 		plan.title = short(held.name) .. " has a summon waiting"
-		plan.sub = "no second summon while it is up: it would waste a Soul Shard"
+		plan.sub = W.L["no second summon while it is up: it would waste a Soul Shard"]
 	elseif arrived then
 		plan.color = "wait"
 		plan.title = "Waiting for " .. short(arrived.name) .. "'s " .. money(due(arrived))
-		plan.sub = "they open a trade with any of you and type the gold"
+		plan.sub = W.L["they open a trade with any of you and type the gold"]
 	elseif invited then
 		plan.title = "Invited " .. short(invited.name)
-		plan.sub = "waiting for them to join the group"
+		plan.sub = W.L["waiting for them to join the group"]
 	elseif autoLine and queued then
 		plan.color = "wait"
 		plan.title = autoLine
@@ -70,40 +70,40 @@ local function idlePlan(plan)
 	elseif queued and paused then
 		plan.color = "wait"
 		plan.title = "Paused - " .. count("queued") .. " waiting"
-		plan.sub = "nobody new is invited: tap Resume"
+		plan.sub = W.L["nobody new is invited: tap Resume"]
 	elseif queued then
 		plan.title = short(queued.name) .. " is in the queue"
 		-- (r30 HUNT-12) "Invite riders who whisper me" off: nothing invites them by itself, a click on the name does
 		local byHand = call("ClickInvites", queued) == true
-		plan.sub = (byHand and "click a name in the list to invite")
-			or (isLeader() and "the invite goes out as soon as there is room" or "the group leader invites")
+		plan.sub = (byHand and W.L["click a name in the list to invite"])
+			or (isLeader() and W.L["the invite goes out as soon as there is room"] or W.L["the group leader invites"])
 	elseif autoLine and not paused then
 		plan.color = "wait"
 		plan.title = autoLine
-		plan.sub = crewLine or "nobody new is invited until you are back"
+		plan.sub = crewLine or W.L["nobody new is invited until you are back"]
 	elseif paused then
 		plan.color = "wait"
-		plan.title = "Paused"
-		plan.sub = "nobody new is invited: tap Resume"
+		plan.title = W.L["Paused"]
+		plan.sub = W.L["nobody new is invited: tap Resume"]
 	elseif joined then
 		-- (run 1 item 8) a rider is in the group but DR.NextSummon passed over them: say why, not "waiting for riders"
 		local u = units()[joined.key]
 		plan.color = "wait"
 		plan.title = short(joined.name) .. " is in the group"
-		if call("Online", u) == false then plan.sub = "they are offline"
-		elseif call("Here", u) then plan.sub = "they are already here - no summon needed"
-		elseif call("PlaceStale", joined) == true then plan.sub = "they asked for another place"
-		else plan.sub = "no summon to send right now" end
+		if call("Online", u) == false then plan.sub = W.L["they are offline"]
+		elseif call("Here", u) then plan.sub = W.L["they are already here - no summon needed"]
+		elseif call("PlaceStale", joined) == true then plan.sub = W.L["they asked for another place"]
+		else plan.sub = W.L["no summon to send right now"] end
 	else
 		local stray = DR.StrayIgnored and DR.StrayIgnored()
 		if stray then
 			plan.color = "wait"
 			plan.title = short(stray.name) .. " is in the group"
-			plan.sub = "taken off the list: right-click their portrait to remove them"
+			plan.sub = W.L["taken off the list: right-click their portrait to remove them"]
 			return plan
 		end
 		local dest = call("Dest") or ""
-		plan.title = "Open - waiting for riders"
+		plan.title = W.L["Open - waiting for riders"]
 		plan.sub = money(tonumber(W.Char().price) or W.MIN_PRICE) .. " to " .. tostring(dest) .. " - whisper word: " .. (DR.Keyword and DR.Keyword() or "summon")
 	end
 	return plan
@@ -149,9 +149,9 @@ local function tradeStep(plan)
 		-- in the trade window, until "Retry blocked actions"
 		if tb and not W.IsBlocked("trade") then
 			plan.type, plan.clickbutton = "click", tb
-			plan.sub = "click: accepts the trade"
+			plan.sub = W.L["click: accepts the trade"]
 		else
-			plan.sub = "click Trade in the trade window"
+			plan.sub = W.L["click Trade in the trade window"]
 		end
 		return true
 	elseif t.ready then
@@ -159,13 +159,13 @@ local function tradeStep(plan)
 		plan.title, plan.sub = "Waiting for " .. who .. " to accept", money(t.money) .. " is in the trade window"
 		return true
 	elseif t.giving then
-		plan.tradeTitle, plan.tradeSub = who .. " is trading", "you put something in - accept by hand"
+		plan.tradeTitle, plan.tradeSub = who .. " is trading", W.L["you put something in - accept by hand"]
 	else
 		-- the amount due only when something is: money(0) is "free", and Wuber never makes a free claim
 		local owed = (tonumber(t.due) or 0) > 0
 		if (t.money or 0) > 0 then
 			plan.tradeTitle = who .. " offers " .. money(t.money)
-			plan.tradeSub = owed and (money(t.due) .. " is due - accept by hand if that is fine") or "accept by hand if that is fine"
+			plan.tradeSub = owed and (money(t.due) .. " is due - accept by hand if that is fine") or W.L["accept by hand if that is fine"]
 		else
 			plan.tradeTitle, plan.tradeSub = who .. " is trading", owed and ("waiting for " .. money(t.due)) or nil
 		end
@@ -423,37 +423,37 @@ local function raidTitle(plan)
 	elseif also then
 		plan.color, plan.title, plan.sub = "go", also, "click"
 	elseif plan.raidHold then
-		plan.color, plan.title, plan.sub = "wait", "Summon " .. short(plan.raidHold.name), "a moment - making sure no other summoner takes them"
+		plan.color, plan.title, plan.sub = "wait", "Summon " .. short(plan.raidHold.name), W.L["a moment - making sure no other summoner takes them"]
 	elseif DR.cast then
 		plan.color = "wait"
 		plan.title = "Summoning " .. short(DR.cast.name or "?")
-		plan.sub = "the raid clicks the portal"
+		plan.sub = W.L["the raid clicks the portal"]
 	elseif busyName and busyCaster ~= W.myKey then
 		plan.color = "alert"
-		plan.title = "CLICK THE PORTAL"
+		plan.title = W.L["CLICK THE PORTAL"]
 		plan.sub = "right-click the portal (" .. tostring((DR.ShortOf and DR.ShortOf(busyCaster)) or "a Warlock") .. " summons " .. short(busyName) .. ")"
 	elseif call("IsPaused") == true then
-		plan.color, plan.title, plan.sub = "wait", "Paused - " .. n .. " waiting", "nobody is summoned: tap Resume"
+		plan.color, plan.title, plan.sub = "wait", "Paused - " .. n .. " waiting", W.L["nobody is summoned: tap Resume"]
 	elseif W.IsWarlock() and opts().needShards ~= false and (call("Shards") == 0 or plan.simDry) then
-		plan.color, plan.title, plan.sub = "wait", "No Soul Shards on this Warlock", "the other summoners take the raiders"
+		plan.color, plan.title, plan.sub = "wait", W.L["No Soul Shards on this Warlock"], W.L["the other summoners take the raiders"]
 		if plan.simDry then plan.sub = short(plan.simDry.name) .. " isn't in test mode: a real summon needs Soul Shards" end
 	elseif plan.held then
 		-- (2.4) the raider this Warlock would summon has a summon waiting already
 		plan.color = "wait"
 		plan.title = short(plan.held.name or "?") .. " has a summon waiting"
-		plan.sub = "no second summon while it is up: it would waste a Soul Shard"
+		plan.sub = W.L["no second summon while it is up: it would waste a Soul Shard"]
 	elseif n > 0 then
 		plan.color = "wait"
 		plan.title = n .. (n == 1 and " raider wants" or " raiders want") .. " a summon"
-		plan.sub = "your summoners take them in turn"
+		plan.sub = W.L["your summoners take them in turn"]
 	elseif plan.accepting then
 		-- never "nobody waiting" while their row says "has the summon window"
 		plan.color = "wait"
 		plan.title = "Summon sent to " .. short(plan.accepting.name or "?")
-		plan.sub = "waiting for them to accept it"
+		plan.sub = W.L["waiting for them to accept it"]
 	else
-		plan.title = "Raid summons - nobody waiting"
-		plan.sub = "raiders say 123 in raid chat to ask"
+		plan.title = W.L["Raid summons - nobody waiting"]
+		plan.sub = W.L["raiders say 123 in raid chat to ask"]
 	end
 end
 
@@ -479,10 +479,10 @@ local function title(plan)
 		if busyCaster == W.myKey then
 			plan.color = "wait"
 			plan.title = "Summoning " .. short(busyName)
-			plan.sub = "your crew clicks the portal"
+			plan.sub = W.L["your crew clicks the portal"]
 		else
 			plan.color = "alert"
-			plan.title = "CLICK THE PORTAL"
+			plan.title = W.L["CLICK THE PORTAL"]
 			local p = busyCaster and DR.peers and DR.peers[busyCaster]
 			local who = (p and p.name and short(p.name)) or (busyCaster and call("WhoIs", busyCaster)) or "your crew"
 			plan.sub = "right-click the portal (" .. tostring(who) .. " is casting)"
@@ -497,24 +497,24 @@ local function title(plan)
 	elseif also then
 		plan.color = "go"
 		plan.title = also
-		plan.sub = plan.box and "click, then press Enter to send it" or "click"
+		plan.sub = plan.box and W.L["click, then press Enter to send it"] or "click"
 	elseif plan.tradeTitle then
 		plan.color, plan.title, plan.sub = "wait", plan.tradeTitle, plan.tradeSub
 	elseif plan.up and W.IsWarlock() and not plan.mayCast then
 		plan.color = "wait"
 		plan.title = tostring(call("WhoIs", plan.turn) or "Your crew") .. " summons " .. short(plan.up.name)
-		plan.sub = "click the portal here when it opens"
+		plan.sub = W.L["click the portal here when it opens"]
 	elseif plan.up and plan.dry then
 		plan.color = "wait"
-		plan.title = "No Soul Shards on this Warlock"
+		plan.title = W.L["No Soul Shards on this Warlock"]
 		plan.sub = "summon " .. short(plan.up.name) .. " from another window"
 		if DR.SimHooks then plan.sub = short(plan.up.name) .. " isn't in test mode: a real summon needs Soul Shards" end
 	elseif plan.up and not W.IsWarlock() then
 		plan.color = "wait"
 		local who = plan.turn and DR.ShortOf and DR.ShortOf(plan.turn)
 		plan.title = (who or "Your Warlock") .. " summons " .. short(plan.up.name)
-		plan.sub = (now() - (plan.up.calledAt or -100) < CALL_AGAIN) and "asked in chat - click the portal when it opens"
-			or "click the portal when it opens"
+		plan.sub = (now() - (plan.up.calledAt or -100) < CALL_AGAIN) and W.L["asked in chat - click the portal when it opens"]
+			or W.L["click the portal when it opens"]
 	else
 		idlePlan(plan)
 	end
@@ -527,17 +527,17 @@ end
 function DR.Plan()
 	local plan = { marks = {}, color = "idle", title = "", sub = "", doing = {}, says = {}, lines = 0 }
 	if call("Lock") ~= nil then
-		plan.color, plan.title = "off", "Closed"
+		plan.color, plan.title = "off", W.L["Closed"]
 		plan.sub = (W.Provider and W.Provider() or "another addon") .. " is driving"
 		return plan
 	end
 	local raid = mode() == "raid"
 	if not call("IsOpen") then
-		plan.color, plan.title = "off", raid and "Raid summons stopped" or "Closed"
-		plan.sub = raid and "tap Start in Wuber's Drive tab" or "tap Open in Wuber's Drive tab"
-		plan.here = raid and "Tap Start below to begin raid summons" or "Tap Open below to start taking riders"
+		plan.color, plan.title = "off", raid and W.L["Raid summons stopped"] or W.L["Closed"]
+		plan.sub = raid and W.L["tap Start in Wuber's Drive tab"] or W.L["tap Open in Wuber's Drive tab"]
+		plan.here = raid and W.L["Tap Start below to begin raid summons"] or W.L["Tap Open below to start taking riders"]
 		-- floating with its console right under it: the pill is below
-		plan.below = raid and "tap Start below" or "tap Open below"
+		plan.below = raid and W.L["tap Start below"] or W.L["tap Open below"]
 		-- (2.4.8) Open is refused until the crew is in the group: say why and what to do
 		if not raid and call("IsCaptain") ~= false and call("CrewShort") == true then
 			plan.sub, plan.here, plan.below = DR.CREW_LINE, DR.CREW_LINE, DR.CREW_LINE

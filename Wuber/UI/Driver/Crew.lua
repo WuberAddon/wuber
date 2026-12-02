@@ -68,13 +68,13 @@ local function stationRow(parent)
 	r.toggle = T.Toggle(r, true, function(on)
 		if r.placeName then
 			dr("SetStation", r.placeName, on)
-			toast(on and ("Summoning at " .. r.placeName .. " again") or ("No more riders for " .. r.placeName), "info")
+			toast(on and W.Lf("Summoning at %s again", r.placeName) or W.Lf("No more riders for %s", r.placeName), "info")
 			D.Refresh(true)
 		end
 	end)
 	r.toggle:SetPoint("RIGHT", r, "RIGHT", 0, 0)
 	T.Tip(r.toggle, W.L["Summon here"], function()
-		return "On: riders who want " .. tostring(r.placeName) .. " are summoned there. Off: they're told the places you do summon to."
+		return W.Lf("On: riders who want %s are summoned there. Off: they're told the places you do summon to.", tostring(r.placeName))
 	end)
 	r:EnableMouse(true)
 	T.Tip(r, function() return r.placeName or W.L["Station"] end, function() return r.tipText end)
@@ -94,13 +94,17 @@ end
 -- label clears the bottom edge, and the pair sits 8 px further left so the label clears Remove.
 local CARD_H, CARD_STEP = 60, 66
 local EXTRA_H = 12 -- a news line too long for one row wraps to a second line and the card grows by this
+local SUB_SPARE = 1.06 -- as Customers.lua CrewOwnMark's wuberSpare
 local function fitSub(r)
 	local extra = 0
 	local room = N(r.sub:GetWidth()) or 0
 	-- (a row not laid out yet answers 0: the room paintPerson gave the line)
 	if room <= 0 then room = N(r.sub.wuberRoom) or 0 end
 	local text = r.sub.wuberText or ""
-	local long = room > 0 and T.MeasureText(text, "caption", "regular") > room
+	-- (the game draws some words a touch wider than measured: the room keeps the same 6% spare the "my window"
+	-- switch path gives it, which a card has not when Share notes is off; and the game's own width counts too)
+	local need = math.max(T.MeasureText(text, "caption", "regular") * SUB_SPARE, N(r.sub:GetStringWidth()) or 0)
+	local long = room > 0 and need > room
 	r.sub:SetWordWrap(long and true or false)
 	if long then
 		local lines, cur = 1, ""
@@ -187,7 +191,7 @@ D.screens.crew = function(parent)
 		safeScript(r.btn, "OnClick", function()
 			if not r.person then return end
 			dr("RemoveCrew", r.person.name)
-			toast(short(r.person.name) .. " is out of your crew", "info")
+			toast(W.Lf("%s is out of your crew", short(r.person.name)), "info")
 			D.Refresh(true)
 		end)
 		T.Tip(r.btn, W.L["Remove"], W.L["Takes them out of your crew. They're told, and are treated like anyone else again."])
@@ -201,9 +205,9 @@ D.screens.crew = function(parent)
 			if not r.person then return end
 			if r.anyway then
 				if dr("AddPlainHelper", r.person.name, (r.person.role or WizardMod.classRole(r.person.class)) == "lock" and "lock" or nil) then
-					toast(short(r.person.name) .. " added as a helper (without Wuber)", "info")
+					toast(W.Lf("%s added as a helper (without Wuber)", short(r.person.name)), "info")
 				else
-					toast("Crew is full (" .. (tonumber(W.Drive.CREW_MAX) or 8) .. " players)", "warn")
+					toast(W.Lf("Crew is full (%d players)", tonumber(W.Drive.CREW_MAX) or 8), "warn")
 				end
 				D.Refresh(true)
 			else
@@ -221,8 +225,7 @@ D.screens.crew = function(parent)
 	end)
 	s.splitHead = T.Text(c, "caption", "glow", "LEFT", "bold")
 	s.splitHead:SetText(W.L["Fair split"])
-	local ruleTip = W.L["By clicks: the Warlocks who cast share their part by casts, everyone else by portal clicks. Equal: everyone who cast or "]
-		.. "clicked gets the same. Wuber never moves gold: pay your helpers by trade."
+	local ruleTip = W.L["By clicks: the Warlocks who cast share their part by casts, everyone else by portal clicks. Equal: everyone who cast or clicked gets the same. Wuber never moves gold: pay your helpers by trade."]
 	local rr = splitCard(c, W.L["How the shift's gold is split"], W.L["Shown on the end-of-shift card."], ruleTip, 84)
 	s.cutSeg = T.Segmented(rr, {
 		{ value = "clicks", label = W.L["By clicks"], tip = W.L["Casters share their part by casts; the rest by clicks."] },
@@ -270,7 +273,7 @@ D.screens.crew = function(parent)
 		local capName = S(dr("Captain"))
 		local y = 4
 		s.intro:SetText(captain and W.L["Your crew. Warlocks cast and click; others click the portal. Each says yes once."]
-			or ("You're in " .. nameOf(capName) .. "'s crew: you get the call to click the portal, and their invites are accepted for you."))
+			or W.Lf("You're in %s's crew: you get the call to click the portal, and their invites are accepted for you.", nameOf(capName)))
 		y = y + 40
 		y = drawStations(s, c, y, captain)
 		s.head1:ClearAllPoints()
@@ -285,13 +288,13 @@ D.screens.crew = function(parent)
 					local r = s.members.get(i)
 					paintPerson(r, m, captain and "member" or nil)
 					local bits = { ROLE_TEXT[m.role] or ROLE_TEXT.helper }
-					if m.captain then bits[#bits + 1] = "captain" end
+					if m.captain then bits[#bits + 1] = W.L["captain"] end
 					if m.app == false then bits[#bits + 1] = W.L["no Wuber"]
 					elseif m.silent then bits[#bits + 1] = W.L["not heard lately"] end
 					-- (2.4.8) in the group but disconnected: does not count for Open
 					local offline = m.here ~= false and dr("CrewOffline", m.key) == true
 					if m.here == false then bits[#bits + 1] = W.L["not in your group"]
-					elseif offline then bits[#bits + 1] = "offline" end
+					elseif offline then bits[#bits + 1] = W.L["offline"] end
 					if m.role == "lock" and N(m.shards) then bits[#bits + 1] = plural(m.shards, "shard") end
 					-- (round 13, I18) with news to give, the role words go (the icon and the tooltip say the role):
 					-- 'Summons and clicks · not in your ...' was cut

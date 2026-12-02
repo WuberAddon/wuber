@@ -633,9 +633,9 @@ local function buildBanner()
 	f.hint = label(f, "caption", "regular", "GameFontDisableSmall")
 	f.hint:SetTextColor(0.5, 0.5, 0.5) -- the grey the game's small disabled font gave it
 	f.hint:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -12, 8)
-	f.hint:SetText("Wuber - click to dismiss")
+	f.hint:SetText(W.L["Wuber - click to dismiss"])
 	f:SetScript("OnClick", function() W.Safe("alert character", DR.BellDismiss) end)
-	if W.Theme and W.Theme.Tip then W.Theme.Tip(f, "Alert", "Click to hide this banner. The alert count stays until you click it.") end
+	if W.Theme and W.Theme.Tip then W.Theme.Tip(f, W.L["Alert"], W.L["Click to hide this banner. The alert count stays until you click it."]) end
 	f:Hide()
 	return f
 end
@@ -659,7 +659,7 @@ local function buildCounter()
 	f.text:SetPoint("CENTER", f, "CENTER", 0, 0)
 	f.text:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
 	f:SetScript("OnClick", function() W.Safe("alert character", DR.BellClear) end)
-	if W.Theme and W.Theme.Tip then W.Theme.Tip(f, "Alerts", "Click to clear the alert count and close this box.") end
+	if W.Theme and W.Theme.Tip then W.Theme.Tip(f, W.L["Alerts"], W.L["Click to clear the alert count and close this box."]) end
 	f:Hide()
 	return f
 end
@@ -733,7 +733,7 @@ end
 -- Names the alert character ("" or nil: off). Returns ok, why.
 function DR.BellSet(name)
 	local b = cfg()
-	if not b then return false, "not ready" end
+	if not b then return false, W.L["not ready"] end
 	name = clean(name or "", 40)
 	if name == "" or name:lower() == "off" or name:lower() == "none" then
 		b.name = ""
@@ -742,7 +742,7 @@ function DR.BellSet(name)
 		return true
 	end
 	local key = W.Key(name)
-	if not key then return false, "no such name" end
+	if not key then return false, W.L["no such name"] end
 	if key ~= myKey() and isCrewKey(key) then
 		return false, W.Short(name) .. " is in your crew - the alert character is a character on another account"
 	end
@@ -757,7 +757,7 @@ end
 -- banner shows here. Returns ok, what happened.
 function DR.BellTest()
 	local name = bellName()
-	if not name then return false, "no alert character set" end
+	if not name then return false, W.L["no alert character set"] end
 	if W.Key(name) == myKey() then
 		DR.BellAlert("Test - the alert works")
 		return true, "here"

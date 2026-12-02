@@ -753,7 +753,7 @@ function W.FareSteps(fare)
 	if g > 0 then parts[#parts + 1] = g .. " in gold" end
 	if sv > 0 then parts[#parts + 1] = sv .. " in silver" end
 	if c > 0 then parts[#parts + 1] = c .. " in copper" end
-	if #parts == 0 then return "Nothing to pay." end
+	if #parts == 0 then return W.L["Nothing to pay."] end
 	return "Type " .. table.concat(parts, ", ") .. ", then click Trade."
 end
 
@@ -761,20 +761,20 @@ end
 -- ok and the line saying what to type. It puts nothing in the trade and accepts nothing.
 function W.PayFare()
 	local r = W.ride
-	if not W.RideActive() then return false, "There's no ride to pay for." end
-	if (RANK[r.state] or 0) < RANK.arrived then return false, "Pay once you've arrived." end
-	if not tradeShown() then return false, "Wait for your driver to open a trade." end
+	if not W.RideActive() then return false, W.L["There's no ride to pay for."] end
+	if (RANK[r.state] or 0) < RANK.arrived then return false, W.L["Pay once you've arrived."] end
+	if not tradeShown() then return false, W.L["Wait for your driver to open a trade."] end
 	local partner = W.Key(W.UnitName("npc"))
 	if partner then
-		if not W.RideTrader(r, partner) then return false, "That trade isn't with your driver." end
+		if not W.RideTrader(r, partner) then return false, W.L["That trade isn't with your driver."] end
 	elseif not rideGroup(r) then
-		return false, "That trade isn't with your driver."
+		return false, W.L["That trade isn't with your driver."]
 	end
 	local fare = clamp(localInt(r.price) or 0, 0, NETK.MAX_PRICE)
-	if fare <= 0 then return false, "This ride costs nothing, so there is nothing to pay." end
+	if fare <= 0 then return false, W.L["This ride costs nothing, so there is nothing to pay."] end
 	local m = money()
 	if m and m < fare then return false, "You need " .. W.Money(fare) .. "." end
-	if W.InCombat() then return false, "Leave combat first." end
+	if W.InCombat() then return false, W.L["Leave combat first."] end
 	r.moneyBefore = r.moneyBefore or m
 	return true, W.FareSteps(fare)
 end

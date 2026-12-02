@@ -337,10 +337,10 @@ function D.SideChip(parent)
 	T.Tip(b, function(self) return S(self.m and self.m.name) or W.L["Crew"] end, function(self)
 		local m = self.m or {}
 		local t = m.role == "lock" and W.L["Summons and clicks."] or W.L["Clicks the portal."]
-		if m.role == "lock" and m.app == false then t = t .. " No Wuber: nobody sees their Soul Shards." end
-		if self.turn then t = t .. " Casts the next summon." end
-		if m.silent then t = t .. " Not heard from for a while." end
-		return t .. "\nThis shift: " .. (self.cutWords or "no clicks yet") .. ".\nClick: your crew."
+		if m.role == "lock" and m.app == false then t = t .. W.L[" No Wuber: nobody sees their Soul Shards."] end
+		if self.turn then t = t .. W.L[" Casts the next summon."] end
+		if m.silent then t = t .. W.L[" Not heard from for a while."] end
+		return t .. W.Lf("\nThis shift: %s.\nClick: your crew.", self.cutWords or W.L["no clicks yet"])
 	end)
 	return b
 end
@@ -432,7 +432,7 @@ local function buildConsoleSide(holder)
 	p.today.recordHit:SetSize(SIDE_W - 28, 16)
 	p.today.recordHit:SetPoint("TOPLEFT", p.today, "TOPLEFT", 14, -56)
 	p.today.recordHit:EnableMouse(true)
-	T.Tip(p.today.recordHit, "Auto-invites", W.L["Invites Wuber sent by itself after a clear request, and how many of them you marked as wrong."])
+	T.Tip(p.today.recordHit, W.L["Auto-invites"], W.L["Invites Wuber sent by itself after a clear request, and how many of them you marked as wrong."])
 	p.today.record = T.Text(p.today.recordHit, "caption", "muted", "LEFT", "medium")
 	p.today.record:SetPoint("LEFT", p.today.recordHit, "LEFT", 0, 0)
 	p.today.record:SetWidth(SIDE_W - 28)
@@ -442,12 +442,13 @@ local function buildConsoleSide(holder)
 	p.rank.text = T.Text(p.rank, "sub", "white", "LEFT", "medium")
 	p.rank.text:SetPoint("TOPLEFT", p.rank, "TOPLEFT", 14, -12)
 	p.rank.text:SetWidth(SIDE_W - 28 - RANK_EMBLEM_ROOM)
+	p.rank.text:SetWordWrap(true) -- the card grows a line where the line is longer (the refresh measures it; German runs long)
 	p.rank.bar = T.Bar(p.rank, SIDE_W - 28 - RANK_EMBLEM_ROOM, 6, "accent")
 	p.rank.bar:SetPoint("TOPLEFT", p.rank.text, "BOTTOMLEFT", 0, -8)
 	p.rank:EnableMouse(true)
 	T.Tip(p.rank, W.L["Your title"], function(self)
 		local body = W.L["Verified summons count once a rider who asked through Wuber arrives by your summon: once per rider a day, never your crew."]
-		if self.nextAt then return body .. " The next title comes at " .. self.nextAt .. "." end
+		if self.nextAt then return body .. W.Lf(" The next title comes at %s.", self.nextAt) end
 		return body
 	end)
 	p.rank:Hide()
@@ -493,7 +494,7 @@ function D.DrawConsoleSide(v)
 	setShown(p.crewHead, show)
 	setShown(p.shards, show)
 	if show then
-		table.insert(crew, 1, { name = W.Me and W.Me() or "Me", key = W.myKey, role = StateMod.IsWarlock() and "lock" or "helper",
+		table.insert(crew, 1, { name = W.Me and W.Me() or W.L["Me"], key = W.myKey, role = StateMod.IsWarlock() and "lock" or "helper",
 			shards = StateMod.dr("Shards"), app = true })
 		p.crewHead:ClearAllPoints()
 		p.crewHead:SetPoint("TOPLEFT", c, "TOPLEFT", SIDE_PAD + 4, -y)
@@ -515,7 +516,7 @@ function D.DrawConsoleSide(v)
 		local rides, copper = D.Today()
 		local c0 = math.max(0, math.floor((N(copper) or 0) + 0.5))
 		p.today.gold:SetText(c0 > 0 and W.Money(c0) or "0g") -- in letters, gold; nothing taken is "0g", never "free"
-		p.today.head:SetText("Today's takings · " .. StateMod.plural(N(rides) or 0, "ride"))
+		p.today.head:SetText(W.Lf("Today's takings · %s", StateMod.plural(N(rides) or 0, "ride")))
 		-- (r46, FEAT-01) "Your summons: about 45 sec": DR.SummonAvg, worded as the Fly or summon card words a summon
 		-- (seconds under a minute, else UI.Duration); nothing before the third counted ride, and the card keeps 64
 		local total, cast, n = nil, nil, nil
@@ -524,12 +525,11 @@ function D.DrawConsoleSide(v)
 		local cardH = 64
 		if total and cast and n then
 			local function words(sec)
-				return "about " .. (sec < 60 and (math.floor(sec + 0.5) .. " sec") or W.UI.Duration(sec))
+				return W.Lf("about %s", sec < 60 and W.Lf("%d sec", math.floor(sec + 0.5)) or W.UI.Duration(sec))
 			end
-			p.today.avg:SetText("Your summons: " .. words(total))
-			T.Tip(p.today.avgHit, W.L["Your summons"], "Request to arrival, averaged over your last " .. math.floor(n)
-				.. " counted summons. Counted: no queue, arrived, paid by trade. Cast to arrival: "
-				.. words(cast) .. ".")
+			p.today.avg:SetText(W.Lf("Your summons: %s", words(total)))
+			local tipText = W.Lf("Request to arrival, averaged over your last %d counted summons. Counted: no queue, arrived, paid by trade. Cast to arrival: %s.", math.floor(n), words(cast))
+			T.Tip(p.today.avgHit, W.L["Your summons"], tipText)
 			p.today.avgHit:Show()
 			cardH = 80
 		else
@@ -560,11 +560,11 @@ function D.DrawConsoleSide(v)
 		local info = type(DR.RankInfo) == "function" and DR.RankInfo() or nil
 		if p.rank and type(info) == "table" and info.title then
 			local n = math.max(0, math.floor(N(info.n) or 0))
-			local countWords = n == 1 and W.L["1 summon"] or (n .. " summons")
+			local countWords = W.Plural(n, "%d summon", "%d summons")
 			local nxt = info.rung and type(W.RANKS) == "table" and W.RANKS[info.rung + 1] or nil
 			local line = info.title .. " · " .. countWords
 			if nxt and info.nextAt then
-				line = line .. " · " .. (N(info.toNext) or 0) .. " to " .. nxt.title
+				line = line .. " · " .. W.Lf("%d to %s", N(info.toNext) or 0, nxt.title)
 			end
 			local lineW = SIDE_W - 28 - RANK_EMBLEM_ROOM
 			local lines = 1

@@ -23,6 +23,20 @@
 -- helpers for values the 1.60.1 client may keep secret. Nothing here draws or talks.
 
 local ADDON, W = ...
+-- (localisation) a /reload right after an update runs the old file list (a new file needs a game restart), so
+-- Core/Locale.lua may be missing: the words then read their English keys instead of stopping with a Lua error.
+if not W.L then
+	W.L = setmetatable({}, { __index = function(_, k) return k end })
+	W.LC = function(_, text) return text end
+	W.Lf = function(fmt, ...)
+		local ok, text = pcall(string.format, fmt, ...)
+		return ok and text or tostring(fmt)
+	end
+	W.Plural = function(n, one, many, ...)
+		local ok, text = pcall(string.format, n == 1 and one or many, n, ...)
+		return ok and text or tostring(many)
+	end
+end
 local Mod = W.Module("Core.Base", {})
 W.ADDON = ADDON
 Wuber = W -- the one global (also read by tests and by /dump)
@@ -30,7 +44,7 @@ Wuber = W -- the one global (also read by tests and by /dump)
 -- Internal builds say "a.b.c-dev" (PLAN-2.3.2 release rule): the update notice's strict a.b.c
 -- parse ignores it, every version gate (W.VerAtLeast) reads it as a.b.c. Only the CurseForge build
 -- says the plain number.
-W.VERSION = "2.4.8"
+W.VERSION = "2.4.9"
 W.PREFIX = "WUBER"      -- addon message prefix (registered at login)
 W.CHANNEL = "WuberNet"  -- the hidden chat channel the network runs on
 W.PROTO = 1             -- protocol version carried in every message

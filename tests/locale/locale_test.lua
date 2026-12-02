@@ -9,7 +9,7 @@ local ROOT = T.dir .. "/.."
 
 local function client(locale, name)
 	local w = T.newWorld()
-	local c = w:addClient(name or "Lockale", { spot = "Orgrimmar", class = "MAGE", locale = locale })
+	local c = w:addClient(name or "Lockale", { spot = "Orgrimmar", class = "MAGE", locale = locale, languageOn = true })
 	return c.W, w, c
 end
 
@@ -43,6 +43,8 @@ test("locale: a German pack translates, a broken translation falls back to the E
 	eq(W.LC("menu", "Open"), "Öffnen", "a context key")
 	eq(W.Lf("%s is on the way", "Bob"), "Bob ist unterwegs", "a format key")
 	eq(W.Lf("%d riders", 3), "3 riders", "a translation with an extra place: the English")
+	eq(W.Locale.fallbacks[1], "%d riders", "the fallback is noted (tests/run.lua fails a test that leaves one)")
+	W.Locale.fallbacks = {} -- (on purpose: this test broke the line)
 	eq(W.L["Close"], "Close", "an untranslated key stays English")
 	W.Locale.Use("enUS")
 	eq(W.L["Open"], "Open", "back to English: the translations are gone")
@@ -189,4 +191,12 @@ test("locale: a percent sign in a plain text is not a format place (\"10% for\" 
 	eq(fails("L", "10 % mehr für deinen Hexenmeister"), "", "a plain label")
 	eq(fails("pending", "Füge 10% hinzu"), "", "a text not converted yet")
 	ok(fails("Lf", "Füge 10% hinzu %s") ~= "", "a format key still compares its places")
+end)
+
+test("locale: Russian's middle plural form is a key for the many form only", function()
+	local _, _, few = I18N.allKeys(ROOT)
+	local set = {}
+	for _, k in ipairs(few) do set[k] = true end
+	ok(set["plural few: %d summons"], "the many form of the console's summon count has its few key")
+	ok(not set["plural few: %d summon"], "the one form has none")
 end)

@@ -427,11 +427,14 @@ end
 -- macro buttons are UI.lua's WuberGoButton and WuberAdvertButton)
 ---------------------------------------------------------------------------
 
-local WHY_TEXT = { combat = W.L["Not in combat"], channel = W.L["Join Trade or General first"], text = W.L["Couldn't make the advert"] }
+local WHY_TEXT = { combat = W.L["Not in combat"], channel = W.L["Join Trade or General first"], text = W.L["Couldn't make the advert"],
+	crew = W.L["No adverts while your crew is not complete."] }
 
--- What a click would post now, or nil and why (see W.AdvertPlan).
+-- What a click would post now, or nil and why (see W.AdvertPlan). "crew": open but paused because the crew is not
+-- complete (nothing is advertised by itself then, so the Advertise pill is greyed too; the maintainer's decision, 2 Dec).
 function D.AdvertPlan()
 	if type(W.AdvertPlan) ~= "function" then return nil, "text" end
+	if IsOpen() and not RaidMode() and dr("IsCaptain") ~= false and dr("CrewShort") == true then return nil, "crew" end
 	local opts
 	local own = S(dr("AdvertText"))
 	local nextAd = dr("NextAd")
@@ -541,8 +544,9 @@ function D.PaintAdvert(v, online)
 			b:SetLabel(W.L["Advertise"])
 		end
 		b:SetStyle("dark")
-		b:SetActive(true)
-		b.label:SetTextColor(T.RGB("muted"))
+		-- paused for the crew: greyed (disabled), as Open is while closed with the crew short; its tip and a click say why
+		b:SetActive(why ~= "crew")
+		if why ~= "crew" then b.label:SetTextColor(T.RGB("muted")) end
 	end
 end
 

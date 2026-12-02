@@ -344,9 +344,9 @@ function DR.TemplateSpam(text)
 end
 
 local SPAM_WHY = {
-	word = "it has a word Wuber doesn't allow (gold selling, links)",
-	digits = "it has a long number in it",
-	link = "it has a web address in it",
+	word = W.L["it has a word Wuber doesn't allow (gold selling, links)"],
+	digits = W.L["it has a long number in it"],
+	link = W.L["it has a web address in it"],
 }
 
 -- Changes one message; nil or "" puts the default back. Shared with the crew (TPL).
@@ -377,10 +377,10 @@ function DR.SetTemplate(kind, text)
 		end
 	end
 	local why = DR.TemplateSpam(clean)
-	if why then return false, SPAM_WHY[why] or "the spam filter refused it" end
+	if why then return false, SPAM_WHY[why] or W.L["the spam filter refused it"] end
 	if kind == "advert" and W.AdvertOwnText then
 		local line, bad = W.AdvertOwnText(clean)
-		if not line then return false, bad == "spam" and "the spam filter refused it" or "it is empty" end
+		if not line then return false, bad == "spam" and W.L["the spam filter refused it"] or W.L["it is empty"] end
 	end
 	-- (3045 answer 4) the editor opens with Wuber's own advert line (place and fare filled in): saving it
 	-- unchanged keeps the default, so the place and fare still follow the driver
@@ -566,7 +566,7 @@ function DR.WatchEcho(list)
 		local mode = opts().whisperMode
 		if chat.confirms == 0 and chat.misses >= 3 and not chat.failed and (mode == nil or mode == "auto") then
 			chat.failed = true
-			W.Fire("DRIVE_ALERT", "No whisper sent by the button showed up in your chat. From now on a whisper goes into the chat box and your Enter sends it.", "info")
+			W.Fire("DRIVE_ALERT", W.L["No whisper sent by the button showed up in your chat. From now on a whisper goes into the chat box and your Enter sends it."], "info")
 			changed()
 		end
 	end)
