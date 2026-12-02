@@ -187,7 +187,27 @@ local function watchClient(w, c)
 					local _, text = ...
 					if type(text) == "string" and #text >= 2 then w.huntU.typed[#w.huntU.typed + 1] = text end
 				end
-				return orig(self, ...)
+				-- a click that no player could make (the frame is covered, clipped out, or nothing takes the mouse) is the check's
+				-- own problem, not Wuber's: close what a player closes first (tip card, What's new, bug sheet) and click again;
+				-- when the target is still out of reach, the check does not apply in this situation (n/a with the reason),
+				-- not a "broken check"
+				local args = { ... }
+				local n = select("#", ...)
+				local res = { pcall(orig, self, ...) }
+				if res[1] then return unpack(res, 2) end
+				local err = res[2]
+				local hunt = U.Hunt
+				local ctx = hunt and hunt.current
+				if type(err) == "string" and ctx and ctx.me == c and (err:find("nothing takes the mouse", 1, true)
+					or err:find("a player cannot reach", 1, true) or err:find("is not registered for drag", 1, true)) then
+					if hunt.closeCards and hunt.closeCards(ctx, true) then
+						local again = { pcall(orig, self, unpack(args, 1, n)) }
+						if again[1] then return unpack(again, 2) end
+						err = again[2]
+					end
+					ctx:na("a click could not reach its target in this situation: " .. tostring(err):gsub("%s*stack traceback:.*$", ""):sub(1, 220))
+				end
+				error(err, 0)
 			end
 		end
 	end

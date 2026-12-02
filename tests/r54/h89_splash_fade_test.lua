@@ -30,7 +30,8 @@ test("#89: universal.layout reports nothing while the splash fades out, and stil
 	Hunt.loadAll()
 	local p = Hunt.promises["universal.layout"]
 	ok(p, "control: the promise exists")
-	local ctx = Hunt.build(Hunt.full(SIT), 1090210571)
+	-- keepCards: skip the 1.5 s quiet start so the build still ends inside the splash's 0.4 s fade
+	local ctx = Hunt.build(Hunt.full(SIT), 1090210571, nil, true)
 	local ui = ctx:mod("UI.Kit").ui
 	ok(ui and ui.splash, "control: the window has a splash frame")
 	-- the build ends inside the fade: the addon says the splash is over, the frame is still on screen
