@@ -492,8 +492,9 @@ return {
 		first = "Wuber/Core/Locale.lua:112",
 		fake = "GetLocale() returns the client's locale code ('enGB' by default; a test's prepare may set another, e.g. 'deDE')",
 		evidence = "docs",
-		source = "warcraft.wiki.gg API_GetLocale (enUS, enGB, deDE, esES, esMX, frFR, itIT, koKR, ptBR, ruRU, zhCN, zhTW); lab/WuberLab/AutoSteps6.lua reads it on the real client",
+		source = "warcraft.wiki.gg API_GetLocale (enUS, enGB, deDE, esES, esMX, frFR, itIT, koKR, ptBR, ruRU, zhCN, zhTW)",
 		build = nil,
+		game = "locale_code: on a client set to another text language, GetLocale() returns its code (deDE, frFR ...) while the files load",
 	},
 	{
 		name = "GetCVar",
