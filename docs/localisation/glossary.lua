@@ -23,4 +23,18 @@ return {
 	["rain check"] = { source = "wuber", deDE = "Gutschein", esES = "vale", esMX = "vale", frFR = "bon", koKR = "보상권", ptBR = "vale", ruRU = "купон", zhCN = "补偿券", zhTW = "補償券" },
 	["bounty"] = { source = "wuber", deDE = "Kopfgeld", esES = "recompensa", esMX = "recompensa", frFR = "prime", koKR = "현상금", ptBR = "recompensa", ruRU = "награда", zhCN = "悬赏", zhTW = "懸賞" },
 	["station"] = { source = "wuber", deDE = "Station", esES = "parada", esMX = "parada", frFR = "station", koKR = "정류장", ptBR = "ponto", ruRU = "станци", zhCN = "站点", zhTW = "站點" },
+	-- From Polestar's data/i18n/glossary/<locale>.json (GPL-3.0, The Polestar authors): the game client's words.
+	["flight path"] = { source = "client", deDE = "Flugroute", esES = "Ruta de vuelo", esMX = "Ruta de vuelo", frFR = "Trajet aérien", koKR = "비행 경로", ptBR = "Rota de voo", ruRU = "Маршрут полета", zhCN = "飞行路线", zhTW = "飛行路線" },
+	["innkeeper"] = { source = "client", deDE = "Gastwirt", esES = "Tabernero", esMX = "Tabernero", frFR = "Aubergiste", koKR = "여관주인", ptBR = "Estalajadeiro", ruRU = "Хозяин таверны", zhCN = "旅店老板", zhTW = "旅店老闆" },
+	["inn"] = { source = "client", deDE = "Gasthaus", esES = "Posada", esMX = "Posada", frFR = "Auberge", koKR = "여관", ptBR = "Estalagem", ruRU = "Таверна", zhCN = "旅店", zhTW = "旅店" },
+	["dungeon"] = { source = "client", deDE = "Dungeon", esES = "Mazmorra", esMX = "Calabozo", frFR = "Donjon", koKR = "던전", ptBR = "Masmorra", ruRU = "Подземелье", zhCN = "地下城", zhTW = "地城" },
+	["group"] = { source = "client", deDE = "Gruppe", esES = "Grupo", esMX = "Grupo", frFR = "Groupe", koKR = "파티", ptBR = "Grupo", ruRU = "Группа", zhCN = "小队", zhTW = "小隊" },
+	["mount"] = { source = "client", deDE = "Reittier", esES = "Montura", esMX = "Montura", frFR = "Monture", koKR = "탈것", ptBR = "Montaria", ruRU = "Транспорт", zhCN = "坐骑", zhTW = "坐騎" },
+	["zone"] = { source = "client", deDE = "Gebiet", esES = "Zona", esMX = "Zona", frFR = "Zone", koKR = "지역", ptBR = "Zona", ruRU = "Зона", zhCN = "地区", zhTW = "地區" },
+	["minimap"] = { source = "client", deDE = "Minikarte", esES = "Minimapa", esMX = "Minimapa", frFR = "Minicarte", koKR = "미니맵", ptBR = "Minimapa", ruRU = "Мини-карта", zhCN = "微缩地图", zhTW = "小地圖" },
+	["world map"] = { source = "client", deDE = "Weltkarte", esES = "Mapa", esMX = "Mapa", frFR = "Carte", koKR = "지도", ptBR = "Mapa", ruRU = "Карта", zhCN = "地图", zhTW = "地圖" },
+	["level"] = { source = "client", deDE = "Stufe", esES = "Nivel", esMX = "Nivel", frFR = "Niveau", koKR = "레벨", ptBR = "Nível", ruRU = "Уровень", zhCN = "等级", zhTW = "等級" },
+	["boat"] = { source = "client", deDE = "Boot", esES = "Barco", esMX = "Barco", frFR = "Bateau", koKR = "배", ptBR = "Barco", ruRU = "Корабль", zhCN = "船", zhTW = "船" },
+	["item"] = { source = "client", deDE = "Gegenstand", esES = "Objeto", esMX = "Objeto", frFR = "Objet", koKR = "아이템", ptBR = "Item", ruRU = "Предмет", zhCN = "物品", zhTW = "物品" },
+	["vendor"] = { source = "client", deDE = "Händler", esES = "Mercader", esMX = "Mercader", frFR = "Marchand", koKR = "상인", ptBR = "Mercador", ruRU = "Торговец", zhCN = "商人", zhTW = "商人" },
 }

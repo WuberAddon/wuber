@@ -28,3 +28,18 @@ in the code, never translated in the files.
 | station | wuber | Station | parada | parada | station | 정류장 | ponto | станци | 站点 | 站點 |
 | summon | wuber | beschwör | invoca | invoca | invoca | 소환 | evoca | призыв | 召唤 | 召喚 |
 | tip | wuber | Trinkgeld | propina | propina | pourboire | 팁 | gorjeta | чаев | 小费 | 小費 |
+| flight path | client | Flugroute | Ruta de vuelo | Ruta de vuelo | Trajet aérien | 비행 경로 | Rota de voo | Маршрут полета | 飞行路线 | 飛行路線 |
+| innkeeper | client | Gastwirt | Tabernero | Tabernero | Aubergiste | 여관주인 | Estalajadeiro | Хозяин таверны | 旅店老板 | 旅店老闆 |
+| inn | client | Gasthaus | Posada | Posada | Auberge | 여관 | Estalagem | Таверна | 旅店 | 旅店 |
+| dungeon | client | Dungeon | Mazmorra | Calabozo | Donjon | 던전 | Masmorra | Подземелье | 地下城 | 地城 |
+| group | client | Gruppe | Grupo | Grupo | Groupe | 파티 | Grupo | Группа | 小队 | 小隊 |
+| mount | client | Reittier | Montura | Montura | Monture | 탈것 | Montaria | Транспорт | 坐骑 | 坐騎 |
+| zone | client | Gebiet | Zona | Zona | Zone | 지역 | Zona | Зона | 地区 | 地區 |
+| minimap | client | Minikarte | Minimapa | Minimapa | Minicarte | 미니맵 | Minimapa | Мини-карта | 微缩地图 | 小地圖 |
+| world map | client | Weltkarte | Mapa | Mapa | Carte | 지도 | Mapa | Карта | 地图 | 地圖 |
+| level | client | Stufe | Nivel | Nivel | Niveau | 레벨 | Nível | Уровень | 等级 | 等級 |
+| boat | client | Boot | Barco | Barco | Bateau | 배 | Barco | Корабль | 船 | 船 |
+| item | client | Gegenstand | Objeto | Objeto | Objet | 아이템 | Item | Предмет | 物品 | 物品 |
+| vendor | client | Händler | Mercader | Mercader | Marchand | 상인 | Mercador | Торговец | 商人 | 商人 |
+
+The client terms from flight path on are taken from Polestar's glossary (data/i18n/glossary, GPL-3.0, The Polestar authors).
