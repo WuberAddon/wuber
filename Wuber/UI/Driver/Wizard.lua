@@ -36,7 +36,7 @@ local S, N = W.Str, W.Num
 
 local CHOICES = {
 	{ id = "solo", title = "Just me", glyph = "summon",
-		text = "Riders bring two to click.",
+		text = "You need two others in your group to click.",
 		tip = "You need two others in your group to click the portal before you can open." },
 	{ id = "friends", title = "My friends help", glyph = "ride",
 		text = "They click the portal. Warlocks can summon too.",
