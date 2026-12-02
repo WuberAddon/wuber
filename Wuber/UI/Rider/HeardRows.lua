@@ -35,12 +35,12 @@ UI.HeardBlock = HB
 local MAX_ROWS = 8
 local DOT = " \194\183 "
 local WORDS = {
-	heading = "Heard in chat",
-	note = "Not Wuber drivers. Wuber only read what they wrote in public chat and can't check it.",
-	button = "Whisper",
-	noPrice = "no price given",
-	whispered = "Whispered. Watch your chat for the answer.",
-	combat = "Not in combat.",
+	heading = W.L["Heard in chat"],
+	note = W.L["Not Wuber drivers. Wuber only read what they wrote in public chat and can't check it."],
+	button = W.L["Whisper"],
+	noPrice = W.L["no price given"],
+	whispered = W.L["Whispered. Watch your chat for the answer."],
+	combat = W.L["Not in combat."],
 }
 HB.WORDS = WORDS
 
@@ -48,7 +48,7 @@ local hoverKey = nil
 
 local function ageText(secs)
 	secs = math.max(0, secs)
-	if secs < 60 then return "just now" end
+	if secs < 60 then return W.L["just now"] end
 	return math.floor(secs / 60) .. " min ago"
 end
 

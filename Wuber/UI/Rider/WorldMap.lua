@@ -63,7 +63,7 @@ local ACC = T.C.accent
 local WM = {
 	PANE_W = 360, PANE_H = 544,
 	SEG_W = 184, SEG_H = 28, SEG_Y = 14, SEG_X = 16,
-	BOX = { [1] = { name = "Kalimdor", left = true }, [0] = { name = "Eastern Kingdoms" } },
+	BOX = { [1] = { name = W.L["Kalimdor"], left = true }, [0] = { name = W.L["Eastern Kingdoms"] } },
 	BOX_Y = 44, BOX_H = 470, LEGEND_Y = 516,
 	-- the area both crops share and the cut between them (none now: the crops touch); (round 26) the crop's margin past the
 	-- land (yards) and the boxes' margin inside the area (pane units)
@@ -717,7 +717,7 @@ local function drawStatic(wm)
 			end
 			b:ClearAllPoints()
 			b:SetPoint("CENTER", wm.view, "TOPLEFT", x, -y)
-			T.Tip(b, n[1], "A flight master.")
+			T.Tip(b, n[1], W.L["A flight master."])
 			b:Show()
 		end
 	end
@@ -754,7 +754,7 @@ end
 
 local function waitLine(d)
 	local q = N(d.queue)
-	if q == 0 then return "No queue" end
+	if q == 0 then return W.L["No queue"] end
 	if q then return q .. " in the queue" end
 	return nil
 end
@@ -992,7 +992,7 @@ local function drawDrivers(wm)
 		local lines = {}
 		for _, o in ipairs(g.list) do
 			local wl = waitLine(o)
-			lines[#lines + 1] = o.short .. " · " .. money(o.price) .. (o.state == "paused" and " · paused" or o.state ~= "open" and " · busy" or (wl and (" · " .. wl) or ""))
+			lines[#lines + 1] = o.short .. " · " .. money(o.price) .. (o.state == "paused" and W.L[" · paused"] or o.state ~= "open" and W.L[" · busy"] or (wl and (" · " .. wl) or ""))
 		end
 		T.Tip(p, "To " .. d.dest, table.concat(lines, "\n") .. (open and ("\nClick to book " .. d.short .. ".") or "\nClick to see this driver."))
 		if d.creator then
@@ -1064,7 +1064,7 @@ local function drawOwn(wm)
 		p:SetFrameLevel((N(wm.pinLayer:GetFrameLevel()) or 0) + 5)
 		p.icon = T.Icon(p, "pin", WM.PIN, "accent", "ARTWORK")
 		p.icon:SetPoint("BOTTOM", p, "CENTER", 0, -2)
-		p.tag = T.Tag(p, "You", { h = WM.TAG_H, size = WM.TAG_SIZE, pad = 7, fill = "card", text = "white" })
+		p.tag = T.Tag(p, W.L["You"], { h = WM.TAG_H, size = WM.TAG_SIZE, pad = 7, fill = "card", text = "white" })
 		p.tag:SetPoint("TOP", p, "BOTTOM", 0, 0)
 		p:RegisterForClicks("LeftButtonUp")
 		safeScript(p, "OnClick", function()
@@ -1073,7 +1073,7 @@ local function drawOwn(wm)
 		T.Press(p)
 		wm.ownPin = p
 	end
-	T.Tip(p, "You, as a driver", "Riders see you in " .. (S(b.destShown) or S(b.dest) or "your place") .. " for " .. money(N(b.price) or 0)
+	T.Tip(p, W.L["You, as a driver"], "Riders see you in " .. (S(b.destShown) or S(b.dest) or W.L["your place"]) .. " for " .. money(N(b.price) or 0)
 		.. ". You can't book yourself. Click to open the Drive tab.")
 	local ox = x - 12
 	p:ClearAllPoints()
@@ -1140,7 +1140,7 @@ local function drawBounties(wm)
 			c:SetPoint("CENTER", wm.view, "TOPLEFT", x + 9, -(y - 9))
 			wm.coinAt[W.NormPlace(pl and pl.name or e.place)] = { x + 9, y - 9 }
 			c.count:SetText(tostring(math.min(99, e.n)))
-			T.Tip(c, "Wanted: " .. e.place, ((e.mine and "Your bounty. " or "") .. ((not e.mine or e.others) and (((e.others or e.n) == 1 and "1 rider wants to go here. ") or ((e.others or e.n) .. " riders want to go here. ")) or ""))
+			T.Tip(c, "Wanted: " .. e.place, ((e.mine and W.L["Your bounty. "] or "") .. ((not e.mine or e.others) and (((e.others or e.n) == 1 and W.L["1 rider wants to go here. "]) or ((e.others or e.n) .. " riders want to go here. ")) or ""))
 				.. "A bounty is a wish, not a payment.")
 			c:Show()
 		end
@@ -1404,12 +1404,12 @@ local function buildView(wm)
 	-- (round 13, I21) the Horde's dashed crossings are mostly zeppelins: the legend says so
 	local x = 12
 	wm.legend = {}
-	local crossWord = side() == "H" and "Boat or zeppelin" or "Boat"
+	local crossWord = side() == "H" and W.L["Boat or zeppelin"] or W.L["Boat"]
 	-- (design round 4) the two line swatches are the lines as drawn: the same violet, strength and dashes (a flight's
 	-- long and faint, a crossing's short and strong)
 	wm.swatch = {}
-	for _, it in ipairs({ { "dash", WM.FLIGHT, "Flight", 20, 2, WM.PERIOD, "flight" }, { "dash", WM.BOAT, crossWord, 20, 2, WM.BOAT_PERIOD, "boat" },
-		{ "pin", ACC, "Driver", 10, 10 }, { "coin", WM.SILVER, "Bounty", 10, 10 } }) do
+	for _, it in ipairs({ { "dash", WM.FLIGHT, W.L["Flight"], 20, 2, WM.PERIOD, "flight" }, { "dash", WM.BOAT, crossWord, 20, 2, WM.BOAT_PERIOD, "boat" },
+		{ "pin", ACC, W.L["Driver"], 10, 10 }, { "coin", WM.SILVER, W.L["Bounty"], 10, 10 } }) do
 		local t
 		if it[6] and wm.hasLines then
 			-- a Line, as the routes are (the dash pattern repeats along it)
@@ -1498,8 +1498,8 @@ function Mod.Build(holder, opts)
 		wm.view:SetSize(WM.PANE_W, WM.PANE_H)
 		wm.view:Hide()
 		wm.seg = T.Segmented(holder, {
-			{ value = "here", label = "Here", tip = "The zone you're in, with drivers near you." },
-			{ value = "world", label = "World", tip = "Both continents: flight routes, drivers and bounties." },
+			{ value = "here", label = W.L["Here"], tip = W.L["The zone you're in, with drivers near you."] },
+			{ value = "world", label = W.L["World"], tip = W.L["Both continents: flight routes, drivers and bounties."] },
 		}, wm.mode, function(v)
 			wm.mode = v
 			if W.db then W.db.mapView = v end -- (the player's pick: remembered)

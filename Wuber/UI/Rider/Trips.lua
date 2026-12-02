@@ -99,7 +99,7 @@ UI.TripsHM = hm
 local function buildHero(parent)
 	local h = CreateFrame("Frame", nil, parent)
 	h:SetSize(INNER, 128)
-	h.kicker = T.Tag(h, "Time saved", { fill = { 0.42, 0.22, 0.72, 1 }, text = "muted", weight = "bold", size = "sub", h = 30,
+	h.kicker = T.Tag(h, W.L["Time saved"], { fill = { 0.42, 0.22, 0.72, 1 }, text = "muted", weight = "bold", size = "sub", h = 30,
 		icon = "clock", iconColour = "muted", iconSize = 14, pad = 14 })
 	for _, t in ipairs(h.kicker.fill.parts) do t:Hide() end
 	h.kicker:SetPoint("TOP", h, "TOP", 0, 0)
@@ -110,7 +110,7 @@ local function buildHero(parent)
 	h.cap:SetPoint("TOP", h, "TOP", 0, -98)
 	h.cap:SetWidth(INNER)
 	h:EnableMouse(true)
-	T.Tip(h, "Time saved", function() return h.tip or "Flying you didn't have to do, added up over every ride, and what that time is worth (your rate is in Settings)." end)
+	T.Tip(h, W.L["Time saved"], function() return h.tip or W.L["Flying you didn't have to do, added up over every ride, and what that time is worth (your rate is in Settings)."] end)
 	-- the count-up
 	safeScript(h, "OnUpdate", function(self)
 		if not self.to then return end
@@ -169,7 +169,7 @@ local function buildCell(parent, i)
 		local how = S(m.desc) or ""
 		if self.earned then
 			local when = day(self.earnedAt)
-			return (when and ("Earned on " .. when .. ". ") or "Earned. ") .. how
+			return (when and ("Earned on " .. when .. ". ") or W.L["Earned. "]) .. how
 		end
 		return "How to earn: " .. how
 	end)
@@ -201,11 +201,11 @@ local function buildRow(parent)
 	T.Tip(r, function(self) return self.trip and ("To " .. (S(self.trip.dest) or "?")) end, function(self)
 		local t = self.trip
 		if not t then return nil end
-		local parts = { "With " .. (S(t.driver) or "a driver") .. (day(t.at) and (" on " .. day(t.at)) or "") .. "." }
+		local parts = { "With " .. (S(t.driver) or W.L["a driver"]) .. (day(t.at) and (" on " .. day(t.at)) or "") .. "." }
 		local saved = N(t.saved)
 		if saved and saved > 0 then parts[#parts + 1] = "Saved about " .. UI.Duration(saved) .. " of flying." end
 		local stars = N(t.stars)
-		parts[#parts + 1] = stars and ("You gave " .. stars .. (stars == 1 and " star." or " stars.")) or "Not rated."
+		parts[#parts + 1] = stars and ("You gave " .. stars .. (stars == 1 and " star." or " stars.")) or W.L["Not rated."]
 		return table.concat(parts, " ")
 	end)
 	return r
@@ -235,7 +235,7 @@ function UI.BuildTrips(body)
 	-- (E3b-05 / D3-10) big page title on the page itself, then time saved (07 v2) and the level card
 	tr.title = T.Text(c, "display", "white", "LEFT", "bold")
 	tr.title:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -4)
-	tr.title:SetText("Trips")
+	tr.title:SetText(W.L["Trips"])
 	tr.hero = buildHero(c)
 	tr.hero:SetPoint("TOP", c, "TOP", 0, -48)
 	local lv = T.Card(c, INNER, 100, { colour = "card", radius = 22 })
@@ -261,7 +261,7 @@ function UI.BuildTrips(body)
 	lv.sub:SetPoint("TOPLEFT", lv, "TOPLEFT", 106, -70)
 	lv.sub:SetWidth(INNER - 124)
 	lv:EnableMouse(true)
-	T.Tip(lv, "Rider levels", "Bronze from 3 rides, Silver from 10, Gold from 25. Drivers see your level when you request.")
+	T.Tip(lv, W.L["Rider levels"], W.L["Bronze from 3 rides, Silver from 10, Gold from 25. Drivers see your level when you request."])
 	tr.level = lv
 	-- a hairline under the level card
 	tr.rule = T.Line(c, "line", 0.8)
@@ -274,15 +274,15 @@ function UI.BuildTrips(body)
 	tr.chips = {
 		buildChip(c, "heart", "magenta"), buildChip(c, "star", "glow"), buildChip(c, "coin", "gold"),
 	}
-	T.Tip(tr.chips[1], "Your go-to driver", function() return tr.chipTips and tr.chipTips[1] or "The driver you've ridden with most." end)
-	T.Tip(tr.chips[2], "Ride streak", function() return tr.chipTips and tr.chipTips[2] or "Days in a row you've taken a Wuber ride." end)
-	T.Tip(tr.chips[3], "Spent on summons", function() return tr.chipTips and tr.chipTips[3] or "Every fare you've paid through Wuber, tips not counted." end)
+	T.Tip(tr.chips[1], W.L["Your go-to driver"], function() return tr.chipTips and tr.chipTips[1] or W.L["The driver you've ridden with most."] end)
+	T.Tip(tr.chips[2], W.L["Ride streak"], function() return tr.chipTips and tr.chipTips[2] or W.L["Days in a row you've taken a Wuber ride."] end)
+	T.Tip(tr.chips[3], W.L["Spent on summons"], function() return tr.chipTips and tr.chipTips[3] or W.L["Every fare you've paid through Wuber, tips not counted."] end)
 	for _, ch in ipairs(tr.chips) do ch:Hide() end
 
 	-- milestones, on a tray of their own (the medals exactly as they were)
 	tr.tray = T.Card(c, INNER + 12, 150, { colour = "panel", radius = 22, shadow = false })
 	tr.mHead = T.Text(tr.tray, "heading", "white", "LEFT", "bold")
-	tr.mHead:SetText("Milestones")
+	tr.mHead:SetText(W.L["Milestones"])
 	tr.mCount = T.Text(tr.tray, "heading", "muted", "LEFT", "regular")
 	tr.grid = CreateFrame("Frame", nil, c)
 	tr.grid:SetSize(WIN_W, CELL_H)
@@ -290,13 +290,13 @@ function UI.BuildTrips(body)
 
 	-- history
 	tr.hHead = T.Text(c, "heading", "white", "LEFT", "bold")
-	tr.hHead:SetText("Your trips")
+	tr.hHead:SetText(W.L["Your trips"])
 	tr.hCount = T.Text(c, "sub", "muted", "RIGHT", "regular")
 	tr.list = CreateFrame("Frame", nil, c)
 	tr.list:SetSize(WIN_W, 10)
 	tr.empty = T.Text(c, "sub", "muted", "CENTER", "regular")
 	tr.empty:SetWidth(INNER)
-	tr.empty:SetText("No trips yet. Your first ride shows up here.")
+	tr.empty:SetText(W.L["No trips yet. Your first ride shows up here."])
 
 	-- round 8: Azeroth Wrapped (its card, its chip) and the rainchecks you hold
 	local WR = W.Mod("UI.Rider.Wrapped")
@@ -306,7 +306,7 @@ function UI.BuildTrips(body)
 		tr.wrapChip:SetPoint("TOPRIGHT", c, "TOPRIGHT", -PAD, -10) -- (design 3) its right end stands on the cards' edge, not 4 past it
 	end
 	tr.rain = buildChip(c, "ride", "glow")
-	T.Tip(tr.rain, "Rainchecks", function() return tr.rainTip or "Summons at no charge that drivers gave you after a paid ride failed." end)
+	T.Tip(tr.rain, W.L["Rainchecks"], function() return tr.rainTip or W.L["Summons at no charge that drivers gave you after a paid ride failed."] end)
 	tr.rain:Hide()
 
 	safeScript(body, "OnShow", function()
@@ -431,11 +431,11 @@ local function fillLevel(st)
 	from, nextAt = N(from) or 0, N(nextAt)
 	local look = T.TIER[tier] or T.TIER[0]
 	local name = type(W.TierName) == "function" and S(call(W.TierName, tier)) or look.name
-	lv.title:SetText(tier >= 1 and (name .. " Rider") or "New rider")
+	lv.title:SetText(tier >= 1 and (name .. " Rider") or W.L["New rider"])
 	local rideText = rides .. (rides == 1 and " ride" or " rides")
 	if nextAt then
 		local need = math.max(0, nextAt - rides)
-		local nextName = (T.TIER[tier + 1] and T.TIER[tier + 1].name) or "the next level"
+		local nextName = (T.TIER[tier + 1] and T.TIER[tier + 1].name) or W.L["the next level"]
 		if type(W.TierName) == "function" then nextName = S(call(W.TierName, tier + 1)) or nextName end
 		lv.sub:SetText(rideText .. " · " .. need .. " more to " .. nextName)
 		local span = math.max(1, nextAt - from)
@@ -460,7 +460,7 @@ local function fillHero(st)
 	-- "4g 12s saved vs flying · 12 rides across 5 places" (flight costs: exact only, else what
 	-- the time is worth, else just the rides)
 	local cap = st.rides > 0 and (st.rides .. (st.rides == 1 and " ride" or " rides") .. " across " .. st.places .. (st.places == 1 and " place" or " places"))
-		or "Your first ride starts the count"
+		or W.L["Your first ride starts the count"]
 	local flight
 	if UI.FlightSavedLine then flight = select(2, UI.FlightSavedLine()) end
 	local worth = st.savedValue > 0 and ("worth " .. roundMoney(st.savedValue) .. " of your time") or nil
@@ -611,7 +611,7 @@ local function fillRound8(top)
 		ch:Show()
 		local tips = {}
 		for _, rc in ipairs(list) do
-			local who = S(rc.driver) and W.Short(S(rc.driver)) or S(rc.service) or "a crew"
+			local who = S(rc.driver) and W.Short(S(rc.driver)) or S(rc.service) or W.L["a crew"]
 			local untilDay = UI.RaincheckDate and UI.RaincheckDate(rc.expires) or nil
 			tips[#tips + 1] = who .. ": one summon at no charge, up to " .. money(N(rc.cover) or 0) .. (untilDay and (", until " .. untilDay) or "")
 		end
@@ -716,10 +716,10 @@ local function fillHistory(top)
 				tr.rows[shown] = r
 			end
 			r.trip = t
-			r.dest:SetText(S(t.dest) or "Somewhere")
+			r.dest:SetText(S(t.dest) or W.L["Somewhere"])
 			local when = day(t.at)
 			local saved = N(t.saved)
-			local sub = "with " .. W.Short(S(t.driver) or "a driver") .. (when and (" · " .. when) or "")
+			local sub = "with " .. W.Short(S(t.driver) or W.L["a driver"]) .. (when and (" · " .. when) or "")
 			if saved and saved > 0 then sub = sub .. " · saved " .. UI.Duration(saved) end
 			r.sub:SetText(sub)
 			r.price:SetText(money(N(t.price) or 0))
@@ -873,7 +873,7 @@ function Mod.trimCells()
 		tr.cue:SetPoint("BOTTOM", tr.body, "BOTTOM", 0, 8 + lift)
 	end
 	if showCue then
-		local t = (tr.histTop and tr.histTop - y > clipH) and "Scroll for your trips" or "Scroll for more"
+		local t = (tr.histTop and tr.histTop - y > clipH) and W.L["Scroll for your trips"] or W.L["Scroll for more"]
 		tr.cue.label:SetText(t)
 		tr.cue:SetWidth(math.floor((T.TextWidth(tr.cue.label, t) or 100) + 28))
 		tr.cue:Show()
