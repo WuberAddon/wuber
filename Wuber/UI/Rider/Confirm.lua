@@ -281,6 +281,17 @@ local function buildConfirm(body)
 	card.avatar:SetPoint("LEFT", row, "LEFT", 14, 0)
 	card.glyph = T.Icon(row, "summon", 24, "ink", "OVERLAY")
 	card.glyph:SetPoint("CENTER", card.avatar, "CENTER")
+	-- (arcane fx) the soul-shard crystal turning on the driver's disc in place of the summon glyph (W.FX: still on
+	-- Light / Off / Reduce motion; a plain click-through frame on the card, nowhere near the secure Request button)
+	if W.FX and type(W.FX.Flipbook) == "function" then
+		local okS, shard = pcall(W.FX.Flipbook, row, "soulshard", 40)
+		if okS and shard then
+			shard:SetPoint("CENTER", card.avatar, "CENTER", 0, 0)
+			shard:SetFrameLevel((N(row:GetFrameLevel()) or 1) + 1)
+			card.shard = shard
+			card.glyph:Hide()
+		end
+	end
 	-- (decisions H) "Favourite" is written with the heart, under it (beside it, it took a fifth of the grey line's
 	-- room and ordinary lines wrapped). (decisions X4) The pair sits so the WORD, wider than the heart, keeps the
 	-- card's 12 px margin; favRoom is how far the word's left end is from the card's right edge, off both text lines.
@@ -752,6 +763,17 @@ local function buildFinding(body)
 	art:SetSize(74, 74)
 	art:SetPoint("CENTER", centre, "CENTER")
 	s.centre = centre
+	-- (arcane fx) the wisp swarm circling behind the portal disc while the request waits: a light accent, drawn on
+	-- Full only (W.FX hides it on Light / Off / Reduce motion), click-through, under the disc
+	if W.FX and type(W.FX.Flipbook) == "function" then
+		local okW, wisps = pcall(W.FX.Flipbook, radar, "wisp_swarm", 112)
+		if okW and wisps then
+			wisps:SetPoint("CENTER", radar, "CENTER", 0, 0)
+			wisps:SetAlpha(0.75)
+			wisps:SetFrameLevel(math.max(N(radar:GetFrameLevel()) or 1, (N(centre:GetFrameLevel()) or 2) - 1))
+			s.wisps = wisps
+		end
+	end
 
 	s.title = T.Text(f, "display", "white", "CENTER", "bold")
 	s.title:SetPoint("TOP", f, "TOP", 0, -318)

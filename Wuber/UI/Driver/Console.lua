@@ -27,6 +27,42 @@ local StateMod = W.Mod("UI.Driver.State")
 local BuildMod = W.Mod("UI.Driver.Build")
 local DrawMod = W.Mod("UI.Driver.Draw")
 local N, S, call, inCombat = StateMod.N, StateMod.S, StateMod.call, StateMod.inCombat
+
+-- (arcane fx) the title emblem of the driver's rank at the rank card's right, a constellation ring turning behind it.
+-- The founder's own character gets the founder's crest (W.IsCreator on the player). Both are plain click-through
+-- frames with no text; the emblem turns on Full only, the ring is drawn on Full only (W.FX). Made on first use.
+local RANK_EMBLEM_ROOM = 40 -- the rank line and bar stop this much short, clear of the emblem
+local function rankEmblem(card, rung)
+	local FXm = W.FX
+	if not (FXm and type(FXm.Flipbook) == "function" and type(FXm.TitleForRung) == "function") then return end
+	local founder = type(W.IsCreator) == "function" and type(W.Me) == "function" and call(W.IsCreator, W.Me()) == true
+	local id = FXm.TitleForRung(rung, founder)
+	if not id then
+		if card.emblem then card.emblem:Hide() end
+		if card.ring then card.ring:Hide() end
+		return
+	end
+	if not card.ring then
+		local okR, ring = pcall(FXm.Flipbook, card, "constellation", 52)
+		if okR and ring then
+			ring:SetPoint("CENTER", card, "RIGHT", -26, 0)
+			card.ring = ring
+		end
+	end
+	if not card.emblem then
+		local okE, emb = pcall(FXm.Flipbook, card, "title_" .. id, 30)
+		if okE and emb then
+			emb:SetPoint("CENTER", card, "RIGHT", -26, 0)
+			if card.ring then emb:SetFrameLevel((N(card.ring:GetFrameLevel()) or 1) + 1) end
+			card.emblem, card.emblemId = emb, id
+		end
+	elseif card.emblemId ~= id then
+		card.emblem:SetBook("title_" .. id)
+		card.emblemId = id
+	end
+	if card.ring then card.ring:Show() end
+	if card.emblem then card.emblem:Show() end
+end
 local now, safeScript, setShown = StateMod.now, StateMod.safeScript, StateMod.setShown
 local buildConsole, buildProvider, buildWelcome, paintWelcome = BuildMod.buildConsole, BuildMod.buildProvider, BuildMod.buildWelcome, BuildMod.paintWelcome
 local drawConsole, drawProvider, slotWords = DrawMod.drawConsole, DrawMod.drawProvider, DrawMod.slotWords
@@ -405,8 +441,8 @@ local function buildConsoleSide(holder)
 	p.rank = T.Card(c, SIDE_W, 54, { colour = "card", radius = 18, shadow = false })
 	p.rank.text = T.Text(p.rank, "sub", "white", "LEFT", "medium")
 	p.rank.text:SetPoint("TOPLEFT", p.rank, "TOPLEFT", 14, -12)
-	p.rank.text:SetWidth(SIDE_W - 28)
-	p.rank.bar = T.Bar(p.rank, SIDE_W - 28, 6, "accent")
+	p.rank.text:SetWidth(SIDE_W - 28 - RANK_EMBLEM_ROOM)
+	p.rank.bar = T.Bar(p.rank, SIDE_W - 28 - RANK_EMBLEM_ROOM, 6, "accent")
 	p.rank.bar:SetPoint("TOPLEFT", p.rank.text, "BOTTOMLEFT", 0, -8)
 	p.rank:EnableMouse(true)
 	T.Tip(p.rank, "Your title", function(self)
@@ -530,7 +566,7 @@ function D.DrawConsoleSide(v)
 			if nxt and info.nextAt then
 				line = line .. " · " .. (N(info.toNext) or 0) .. " to " .. nxt.title
 			end
-			local lineW = SIDE_W - 28
+			local lineW = SIDE_W - 28 - RANK_EMBLEM_ROOM
 			local lines = 1
 			if type(T.MeasureText) == "function" then
 				local tw = N(T.MeasureText(line, "sub", "medium")) or 0
@@ -548,6 +584,7 @@ function D.DrawConsoleSide(v)
 			p.rank:ClearAllPoints()
 			p.rank:SetPoint("TOPLEFT", c, "TOPLEFT", SIDE_PAD, -y)
 			p.rank:Show()
+			rankEmblem(p.rank, info.rung)
 			y = y + rankH + 10
 		elseif p.rank then
 			p.rank:Hide()
