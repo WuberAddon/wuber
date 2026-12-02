@@ -271,6 +271,9 @@ def arcane_world(mode="blend", strength=1.15):
     out = nt.nodes.new("ShaderNodeOutputWorld")
     bg = nt.nodes.new("ShaderNodeBackground")
     if mode == "add":
+        # Pitch-black opaque film preserves 100% of additive volumetric & transparent-emissive glow
+        # (straight-alpha 8-bit PNG clamps RGB <= Alpha when film_transparent=True).
+        bpy.context.scene.render.film_transparent = False
         bg.inputs["Color"].default_value = (0.0, 0.0, 0.0, 1.0)
         bg.inputs["Strength"].default_value = 0.0
         nt.links.new(bg.outputs["Background"], out.inputs["Surface"])
@@ -448,7 +451,25 @@ def dispersive_glass_material(name, tint=(0.88, 0.72, 1.0), ior=1.58, dispersion
         nt.links.new(tf.outputs["BSDF"], mix_tf.inputs[2])
         final_shader = mix_tf.outputs["Shader"]
 
-    nt.links.new(final_shader, out.inputs["Surface"])
+    # Let 80% of direct light pass through glass shadow rays so inner cores/star-sand shine brightly
+    lp = nt.nodes.new("ShaderNodeLightPath")
+    sh_mul = nt.nodes.new("ShaderNodeMath")
+    sh_mul.operation = "MULTIPLY"
+    sh_mul.inputs[1].default_value = 0.80
+    nt.links.new(lp.outputs["Is Shadow Ray"], sh_mul.inputs[0])
+    sh_trans = nt.nodes.new("ShaderNodeBsdfTransparent")
+    sh_trans.inputs["Color"].default_value = (
+        min(1.0, tint[0] * 0.65 + 0.35),
+        min(1.0, tint[1] * 0.65 + 0.35),
+        min(1.0, tint[2] * 0.65 + 0.35),
+        1.0,
+    )
+    mix_sh = nt.nodes.new("ShaderNodeMixShader")
+    nt.links.new(sh_mul.outputs["Value"], mix_sh.inputs["Fac"])
+    nt.links.new(final_shader, mix_sh.inputs[1])
+    nt.links.new(sh_trans.outputs["BSDF"], mix_sh.inputs[2])
+
+    nt.links.new(mix_sh.outputs["Shader"], out.inputs["Surface"])
     return m
 
 
