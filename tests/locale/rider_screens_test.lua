@@ -18,6 +18,8 @@ local KEYS = {
 	"Finding your driver", "Cancel request", "Ride cancelled",
 	-- Trips
 	"Trips", "Milestones", "Your trips", "No trips yet. Your first ride shows up here.",
+	-- Wrapped's driver slide (a number goes into the words: W.Lf)
+	"Best hour: %02d:00",
 }
 
 -- the made-up pack, added to the end of the German file as the client loads it
@@ -130,4 +132,24 @@ test("locale rider: an English client reads the same English words on the same s
 	r.W.UI.UpdateTrips()
 	ok(shows(r, "No trips yet. Your first ride shows up here."), "the empty history line in English")
 	T.clean(w)
+end)
+
+test("locale rider: Wrapped's driver slide puts the best hour into the client's words (W.Lf), and English is unchanged", function()
+	local w = T.newWorld()
+	local r = germanRider(w)
+	local Wrapped = r.W.Mod("UI.Rider.Wrapped")
+	ok(Wrapped and Wrapped.Slides, "the Wrapped module")
+	local function lines(rr)
+		local out = {}
+		for _, s in ipairs(rr) do for _, l in ipairs(s.lines or {}) do out[#out + 1] = l end end
+		return table.concat(out, " | ")
+	end
+	local slides = Wrapped.Slides({ name = "May", rides = 4, places = 2, saved = 120, driver = { rides = 3, bestHour = 7 } })
+	local text = lines(slides)
+	ok(text:find("[de] Best hour: 07:00", 1, true), "the German words carry the hour (" .. text .. ")")
+	local w2 = T.newWorld()
+	local e = w2:addClient(T.TESTCHAR, { spot = "Orgrimmar", class = "MAGE", money = 100000, allowMissing = not T.HAVE_UI })
+	T.settle(w2)
+	local en = lines(e.W.Mod("UI.Rider.Wrapped").Slides({ name = "May", rides = 4, places = 2, saved = 120, driver = { rides = 3, bestHour = 7 } }))
+	ok(en:find("Best hour: 07:00", 1, true) and not en:find("[de]", 1, true), "an English client reads Best hour: 07:00 (" .. en .. ")")
 end)
