@@ -6982,6 +6982,19 @@ function World:addClient(name, opts)
 			return false, "small"
 		end
 	end
+	-- (2.4.8) Open needs the crew (DR.CrewShort: 3 of the crew in the group, sell mode). Older tests drive solo, so
+	-- they keep the behaviour from before the rule: it is off unless the test opts in, opts.crewRule at creation or
+	-- client.crewRule = true at run time (tests/driverpause/crew_ready_test.lua). Only the check is wrapped (through
+	-- the table, as every caller asks it); nothing is saved.
+	client.crewRule = opts.crewRule == true
+	local drv = client.W and client.W.Drive
+	if drv and type(drv.CrewShort) == "function" then
+		local realShort = drv.CrewShort
+		drv.CrewShort = function(...)
+			if client.crewRule then return realShort(...) end
+			return false
+		end
+	end
 	for _, addon in ipairs(client.addons) do client:fire("ADDON_LOADED", addon, false) end
 	client:fire("VARIABLES_LOADED")
 	client:fire("PLAYER_LOGIN")

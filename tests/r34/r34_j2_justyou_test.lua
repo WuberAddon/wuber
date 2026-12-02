@@ -2,7 +2,7 @@ local T = ...
 local H, test, eq, ok = T.H, T.test, T.eq, T.ok
 
 -- HUNT-64: a player who is not a Warlock and has no crew is not shown the Warlock role or the
--- "Riders bring two friends" sentence on the Crew screen's Just you card.
+-- Warlock sentence on the Crew screen's Just you card (2.4.8: "You need two others in your group to click the portal before you can open.").
 
 local function card(isLock)
 	local w = T.newWorld()
@@ -25,8 +25,8 @@ test("r34 j2: a non-Warlock with no crew sees 'Clicks the portal', not the Warlo
 	T.clean(w)
 end)
 
-test("r34 j2: a Warlock with no crew still sees the Riders sentence", function()
+test("r34 j2: a Warlock with no crew still sees the Warlock sentence", function()
 	local w, row = card(true)
-	eq(row.sub:GetText(), "Riders bring two friends to click the portal")
+	eq(row.sub:GetText(), "You need two others in your group to click the portal before you can open.")
 	T.clean(w)
 end)

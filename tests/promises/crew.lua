@@ -199,7 +199,7 @@ end
 		id = "crew.just_you",
 		area = "Crew",
 		text = "With nobody in your crew the Crew screen shows a Just you card, and with crew mates it lists each of them.",
-		source = "Crew screen (Riders bring two friends to click the portal)",
+		source = "Crew screen (You need two others in your group to click the portal before you can open.)",
 		kind = "scenario",
 		needs = { phone = "drive_crew" },
 		when = function(sit) return sit.role == "warlock" or sit.role == "friend" end,

@@ -549,7 +549,7 @@ return function(Hunt)
 		id = "wizard.just_me_done",
 		area = "Wizard",
 		text = "A Warlock who picks Just me and taps Next and Done is set up: the console stops saying the crew is not set up and says you drive alone.",
-		source = "Wizard (Just me: You summon alone. Riders bring two friends to click the portal; You're set up. Press Open when you're ready)",
+		source = "Wizard (Just me: You need two others in your group to click the portal before you can open.; You're set up. Press Open when you're ready)",
 		kind = "scenario",
 		needs = { phone = "drive_wizard", role = "warlock" },
 		when = function(sit) return sit.saved == nil or sit.saved == "fresh" end,
