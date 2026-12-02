@@ -308,7 +308,7 @@ def tether_strip(fr):
     return np.concatenate([s, m, m, e], axis=1)
 
 
-def gif(name, frames, mode, scale, loops=3, hold=0):
+def gif(name, frames, mode, scale, loops=1, hold=0):
     ims = [to_rgb(f, mode, scale) for f in frames] * loops
     ims += [ims[-1]] * hold
     p = os.path.join(HERE, "fx_arcane_%s.gif" % name)
@@ -316,54 +316,112 @@ def gif(name, frames, mode, scale, loops=3, hold=0):
     return p
 
 
+def tether_looks(fr):
+    """The four tether looks stacked (cap | strip | strip | cap), one GIF frame per sheet frame."""
+    out = []
+    for f in range(TETHER_FRAMES):
+        rows = [tether_strip(fr[v * TETHER_FRAMES + f]) for v in range(TETHER_LOOKS)]
+        pad = np.zeros((4,) + rows[0].shape[1:])
+        out.append(np.concatenate(sum(([r, pad] for r in rows), [])[:-1], axis=0))
+    return out
+
+
 def previews(results):
     paths = []
     for name, (sheet, mode, lay) in results.items():
         fr = frames_of(name, sheet, lay)
         if name == "tether":
-            paths.append(gif(name, [tether_strip(f) for f in fr], mode, 2, 4))
+            paths.append(gif(name, tether_looks(fr) * 3, mode, 1, 1))
         elif name == "summon":
-            paths.append(gif(name, fr[:24] + fr[24:] * 3, mode, 2, 1, 0))
+            paths.append(gif(name, fr[:24] + fr[24:] * 2, mode, 2, 1, 0))
         elif name == "titles":
             rows = []
             for i in range(10):
                 rows.append(np.concatenate([fr[t * 10 + i] for t in range(6)], axis=1))
-            paths.append(gif(name, rows, mode, 2, 3))
+            paths.append(gif(name, rows * 2, mode, 2, 1))
         else:
-            paths.append(gif(name, fr, mode, 3 if lay.get("cell") == 64 else 2, 3 if lay["frames"] < 30 else 2))
-    paths.append(contact(results))
+            reps = 2 if lay["frames"] < 30 else 1
+            paths.append(gif(name, fr * reps, mode, 3, 1, 6 if name in ("rift", "stamp") else 0))
+    paths.append(contact_r2(results))
     return paths
 
 
-def contact(results):
-    """tools/fx_arcane_contact.png: eight frames of each item on the night colour, 2x."""
-    rows = []
+BEFORE_REF = "45afdcd"   # the round-1 commit whose sheets are the "before" rows
+BGS = {"night": NIGHT, "grey": np.array([0.72, 0.72, 0.74]), "green": np.array([0.16, 0.42, 0.18])}
+
+
+def before_sheet(name):
+    """The round-1 sheet from git (None for pieces new in round 2)."""
+    import subprocess
+    try:
+        data = subprocess.run(["git", "-C", HERE, "show", "%s:Wuber/Media/fx/%s.tga" % (BEFORE_REF, name)],
+                              capture_output=True, check=True).stdout
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    tmp = os.path.join(WORK, "before_%s.tga" % name)
+    with open(tmp, "wb") as fh:
+        fh.write(data)
+    return M.read_tga_rgba(tmp)
+
+
+def on(fr, mode, bg, scale=2):
+    rgb = M.over_night(fr, mode, np.zeros(fr.shape[:2] + (3,)) + BGS[bg])
+    im = Image.fromarray((np.clip(rgb, 0, 1) * 255 + 0.5).astype(np.uint8))
+    return im.resize((im.size[0] * scale, im.size[1] * scale), Image.LANCZOS)
+
+
+def pick(name, fr, lay):
+    if name == "titles":
+        return [fr[t * 10 + 2] for t in range(6)] + [fr[45], fr[57]]
+    n = lay["frames"]
+    return [fr[int(round(k * (n - 1) / 7))] for k in range(8)]
+
+
+def contact_r2(results):
+    """tools/fx_arcane_contact_r2.png: per piece a BEFORE row (round 1) and an AFTER row (round 2) on the
+    night colour, then the same after frames 1:1 on night, light grey and green (ADD must not wash out)."""
+    blocks = []
     for name, (sheet, mode, lay) in results.items():
         fr = frames_of(name, sheet, lay)
+        old = before_sheet(name)
+        rows = []
         if name == "tether":
-            ims = [to_rgb(tether_strip(fr[0])[:, :500], mode, 2), to_rgb(tether_strip(fr[4])[:, -500:], mode, 2)]
-        elif name == "titles":
-            ims = [to_rgb(fr[t * 10 + 2], mode, 2) for t in range(6)] + [to_rgb(fr[50 + i], mode, 2) for i in (0, 1)]
+            if old is not None:
+                ofr = [old[f * 32:(f + 1) * 32] for f in range(8)]
+                rows.append(("before (round 1, one look)", [on(tether_strip(ofr[0])[:, :460], mode, "night")]))
+            rows.append(("after: arcane, calm, storm, pulse", [on(tether_strip(fr[v * TETHER_FRAMES])[:, :460], mode, "night")
+                                                              for v in range(TETHER_LOOKS)]))
+            rows.append(("after 1:1 on night / grey / green", [on(tether_strip(fr[v * TETHER_FRAMES])[:, :300], mode, bg, 1)
+                                                               for v in (0, 2) for bg in ("night", "grey", "green")]))
         else:
-            n = lay["frames"]
-            idx = [int(round(k * (n - 1) / 7)) for k in range(8)]
-            ims = [to_rgb(fr[i], mode, 2) for i in idx]
-        rows.append(("%s.tga (%s, %d frames)" % (name, mode, lay["frames"]), ims))
-    W_ = max(sum(i.size[0] + 8 for i in ims) for _, ims in rows) + 20
-    H_ = sum(max(i.size[1] for i in ims) + 26 for _, ims in rows) + 40
-    img = Image.new("RGB", (W_, H_), tuple(int(c * 255) for c in NIGHT))
+            if old is not None:
+                olay = dict(lay)
+                rows.append(("before (round 1)", [on(f, mode, "night") for f in pick(name, frames_of(name, old, olay), olay)]))
+            else:
+                rows.append(("new in round 2", []))
+            sel = pick(name, fr, lay)
+            rows.append(("after (round 2)", [on(f, mode, "night") for f in sel]))
+            rows.append(("after 1:1 on night / grey / green", [on(f, mode, bg, 1) for f in sel[2:6] for bg in ("night", "grey", "green")]))
+        blocks.append(("%s.tga (%s, %d frames)" % (name, mode, lay["frames"]), rows))
+    W_ = max(sum(i.size[0] + 6 for i in ims) for _, rows in blocks for _, ims in rows) + 190
+    H_ = 40 + sum(22 + sum((max([i.size[1] for i in ims] or [12]) + 8) for _, ims in rows) for _, rows in blocks)
+    img = Image.new("RGB", (W_, H_), (24, 24, 34))
     d = ImageDraw.Draw(img)
-    d.text((10, 8), "Wuber arcane fx pack (art only, not wired): Cycles renders, game-ready frames on the night colour, 2x",
+    d.text((10, 10), "Wuber arcane fx pack, round 2 (art only, not wired): before and after per piece; 2x on the night colour, then 1:1 on night, grey and green",
            fill=(240, 236, 255))
-    y = 30
-    for title, ims in rows:
-        d.text((10, y), title, fill=(210, 200, 235))
-        x = 10
-        for im in ims:
-            img.paste(im, (x, y + 14))
-            x += im.size[0] + 8
-        y += max(i.size[1] for i in ims) + 26
-    p = os.path.join(HERE, "fx_arcane_contact.png")
+    y = 34
+    for title, rows in blocks:
+        d.text((10, y), title, fill=(235, 215, 140))
+        y += 18
+        for label, ims in rows:
+            d.text((14, y + 4), label, fill=(190, 185, 215))
+            x = 185
+            for im in ims:
+                img.paste(im, (x, y))
+                x += im.size[0] + 6
+            y += max([i.size[1] for i in ims] or [12]) + 8
+        y += 4
+    p = os.path.join(HERE, "fx_arcane_contact_r2.png")
     img.save(p, optimize=True)
     return p
 
