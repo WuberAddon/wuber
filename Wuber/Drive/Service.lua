@@ -3,6 +3,7 @@
 --   targets.
 -- API: W.Drive, DR.refusals, DR.adPosted, DR.IsOpen, DR.Selling, DR.Mode, DR.RaidOn, DR.IsPaused,
 --   DR.AutoPauseReason, DR.AutoPauseLine, DR.AutoPauseCheck (driver auto pause),
+--   DR.CREW_NEED, DR.CREW_LINE, DR.CrewHere, DR.CrewShort (Open needs the crew, 2.4.8),
 --   DR.SetOpen, DR.SetPaused, DR.SetPrice, DR.SetDest, DR.SetService, DR.SetCaster, DR.NameOf,
 --   DR.Summoners, DR.SetSummoners, DR.AddSummoner, DR.RemoveSummoner, DR.SetOpt, DR.CastOrder,
 --   DR.MainCaster, DR.CanCast, DR.MayCast, DR.NextCaster, DR.Payee, DR.PayeeHasApp, DR.WhoIs,
@@ -83,12 +84,42 @@ function DR.IsPaused() return DR.char().paused == true end
 -- game each time, so it ends by itself when the driver is back and leaves the saved driving setting alone.
 ---------------------------------------------------------------------------
 
-local AUTO_LINES = { away = "Paused: away", instance = "Paused: in an instance", flight = "Paused: on a flight" }
+local AUTO_LINES = { away = "Paused: away", instance = "Paused: in an instance", flight = "Paused: on a flight",
+	crew = "Paused: crew not complete" }
+
+---------------------------------------------------------------------------
+-- (2.4.8) Open needs the crew: a rider is summoned to the driver's place and brings nobody, so in sell mode a driver
+-- lists only with at least 3 people in their own group who can click the ritual portal (the caster and 2 crew
+-- members in the group). The crew list with "here" (DR.Crew) counts, not the group size: riders in the group never
+-- count as clickers. Raid mode (the raid clicks) never asks.
+---------------------------------------------------------------------------
+
+DR.CREW_NEED = 3
+DR.CREW_LINE = "Open needs 2 others in your group to click the portal: invite them from Crew."
+
+-- The people in my group who can click the portal: me and the crew members in my group.
+function DR.CrewHere()
+	local n = 0
+	for _, m in ipairs(DR.Crew()) do
+		if m.here then n = n + 1 end
+	end
+	return n
+end
+
+-- Sell mode with fewer than DR.CREW_NEED of the crew in my group: Open is refused, and while open nothing is
+-- listed, advertised, invited or whispered by itself (a ride already going on finishes).
+function DR.CrewShort()
+	if not DR.on or DR.Mode() ~= "sell" then return false end
+	return DR.CrewHere() < DR.CREW_NEED
+end
 local autoSeen = nil
 
--- "flight", "instance", "away" or nil (not paused, or "Pause driving when I am away, in an instance or on a flight" is off)
+-- "crew" (the crew is not complete: always, whatever the setting), "flight", "instance", "away" or nil (not paused,
+-- or "Pause driving when I am away, in an instance or on a flight" is off)
 function DR.AutoPauseReason()
-	if not DR.on or DR.opts().autoPause == false then return nil end
+	if not DR.on then return nil end
+	if DR.CrewShort() then return "crew" end
+	if DR.opts().autoPause == false then return nil end
 	if type(UnitOnTaxi) == "function" then
 		local ok, v = pcall(UnitOnTaxi, "player")
 		if ok and W.Plain(v) == true then return "flight" end
@@ -123,10 +154,14 @@ end
 for _, ev in ipairs({ "PLAYER_FLAGS_CHANGED", "PLAYER_ENTERING_WORLD" }) do
 	W.On(ev, function() if DR.on then DR.AutoPauseCheck() end end)
 end
+-- (2.4.8) the crew joins or leaves: looked at once the roster is read (Drive.Queue's own handler fills DR.units)
+W.On("GROUP_ROSTER_UPDATE", function()
+	if DR.on then W.After(0.1, function() if DR.on then DR.AutoPauseCheck() end end) end
+end)
 
 -- Open (GO ONLINE) or close; in raid mode Start / Stop raid summons. Returns ok, why ("rr",
 -- "provider", "class", "summoner": a non-Warlock runner with nobody to cast, "lead": raid
--- summons without lead or assist).
+-- summons without lead or assist, "crew": fewer than 3 of the crew in the group, DR.CREW_LINE).
 function DR.SetOpen(on)
 	on = on and true or false
 	if on then
@@ -137,6 +172,11 @@ function DR.SetOpen(on)
 	end
 	if DR.Mode() == "raid" then return DR.SetRaidRun(on) end
 	if on and not DR.IsWarlock() and #DR.Summoners() == 0 then return false, "summoner" end
+	-- (2.4.8) the runner opens only with the crew in the group; a crew member follows the captain as before
+	if on and DR.IsCaptain() then
+		if DR.SyncRoster then DR.SyncRoster() end
+		if DR.CrewShort() then return false, "crew" end
+	end
 	local ch = DR.char()
 	if ch.price < (W.MIN_PRICE or 5000) then ch.price = W.MIN_PRICE or 5000 end
 	local was = ch.drive == true
@@ -649,6 +689,7 @@ end)
 function DR.AdvertDue()
 	local every = (tonumber(o().adEvery) or 0) * 60
 	if every <= 0 or not DR.Selling() or DR.IsPaused() or not DR.IsLeader() or DR.Role() ~= "driver" then return false end
+	if DR.CrewShort() then return false end -- (2.4.8) the crew is not complete: not listed anywhere
 	if W.AdvertWait and W.AdvertWait() > 0 then return false end
 	local now = GetTime()
 	for _, t in ipairs(DR.AdTargets()) do

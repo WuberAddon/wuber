@@ -205,6 +205,14 @@ local function count(state)
 	return tonumber(n) or 0
 end
 
+-- (2.4.8) a rider taken already (invited, in the group, summoned, paying): not a lead, a queued asker or done
+local function rideGoing()
+	for _, c in pairs(type(DR.customers) == "table" and DR.customers or {}) do
+		if type(c) == "table" and c.state ~= "lead" and c.state ~= "queued" and c.state ~= "done" then return true end
+	end
+	return false
+end
+
 -- What this window tells riders, or nil (closed, locked, or not the window on the network).
 function DR.NetBeacon()
 	if call("Lock") ~= nil then return nil end
@@ -214,12 +222,16 @@ function DR.NetBeacon()
 	if selling == nil then selling = call("IsOpen") end
 	if not selling then return nil end
 	if not DR.NetDriver() then return nil end
+	-- (2.4.8) the crew is not complete: off the list; a ride already going on keeps a paused beacon (its rider
+	-- keeps the driver)
+	local crewShort = call("CrewShort") == true
+	if crewShort and not rideGoing() then return nil end
 	-- a runner who is no Warlock and has nobody to summon is not open to riders
 	local chosen = call("Summoners")
 	if not W.IsWarlock() and (type(chosen) ~= "table" or #chosen == 0) then return nil end
 	local state = "open"
 	-- nobody in the group can invite (a helper or a stranger leads): not open to riders
-	if call("IsPaused") or call("CanInvite") == false then
+	if call("IsPaused") or call("CanInvite") == false or crewShort then
 		state = "paused"
 	elseif call("Busy") then
 		state = "busy"
@@ -516,7 +528,7 @@ local function onRequest(ride)
 		decline(ride, buyer, "blocked")
 		return
 	end
-	if not call("IsOpen") or call("IsPaused") or call("Lock") ~= nil then
+	if not call("IsOpen") or call("IsPaused") or call("Lock") ~= nil or call("CrewShort") == true then
 		decline(ride, buyer, "closed")
 		return
 	end

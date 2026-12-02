@@ -251,7 +251,7 @@ return function(Hunt)
 	promise{
 		id = "b5rows.crew_just_you_when_empty",
 		area = "Crew",
-		text = "When a solo Warlock has no other crew members, the Crew screen shows 'Just you' with 'Riders bring two friends to click the portal'.",
+		text = "When a solo Warlock has no other crew members, the Crew screen shows 'Just you' with 'You need two others in your group to click the portal before you can open.'",
 		source = "Wuber/UI/Driver/Crew.lua:305-316",
 		kind = "scenario",
 		when = function(sit) return sit.role == "warlock" end,
@@ -264,7 +264,7 @@ return function(Hunt)
 			end
 			if others > 0 then ctx:na("crew already has other members") end
 			openCrew(ctx)
-			if not hasText(ctx, "Just you", true) or not hasText(ctx, "Riders bring two friends to click the portal", true) then
+			if not hasText(ctx, "Just you", true) or not hasText(ctx, "You need two others in your group to click the portal before you can open.", true) then
 				ctx:fail("An empty Warlock crew did not show 'Just you' on the Crew screen.", seen(ctx))
 			end
 		end,
