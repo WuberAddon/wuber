@@ -299,7 +299,8 @@ test("every Media file the Lua names exists (Media/fx too); every TGA uncompress
 	ok(n > 0, "no TGA files")
 	eq(#bad, 0, "bad TGA: " .. list(bad))
 	-- + 4 MB: the Pioneer emblem's two 1024x512 atlases (violet and teal), loaded only when one shows
-	ok(fxBytes <= 19 * 1024 * 1024, ("Media/fx is %.1f MB (budget about 18 MB: 9 MB violet + 5 MB founder gold + 4 MB Pioneer emblem)"):format(fxBytes / 1048576))
+	-- + 7 MB: the Arcane FX Pack (10 new TGA sheets = 6.50 MB, art-only until wired)
+	ok(fxBytes <= 26 * 1024 * 1024, ("Media/fx is %.1f MB (budget about 25 MB: 9 MB violet + 5 MB founder gold + 4 MB Pioneer emblem + 7 MB Arcane FX pack)"):format(fxBytes / 1048576))
 	if HAVE_FX then ok(fxBytes > 0, "FX.lua exists but Media/fx has no TGA sheets") end
 end)
 
