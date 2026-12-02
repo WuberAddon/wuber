@@ -795,7 +795,7 @@ local WELCOME = {
 	lock = {
 		title = "Sell summons with Wuber",
 		sub = "Riders find you on the map and in chat. Wuber invites them, whispers and reads the trade: you press one big button.",
-		points = { "You set your own price (50s or more)", "Drive alone, with friends, or multibox", "Nothing goes in chat without your click, except the short auto-reply to riders who ask in public and the Messages lines you switch on (Settings can turn the auto-reply off)" },
+		points = { "You set your own price (50s or more)", "Drive with friends or multibox", "Nothing goes in chat without your click, except the short auto-reply to riders who ask in public and the Messages lines you switch on (Settings can turn the auto-reply off)" },
 	},
 	other = {
 		title = "Run a summoning service",
@@ -843,7 +843,7 @@ local function buildWelcome(root)
 		D.Refresh()
 	end)
 	T.Tip(v.skip, function() return IsWarlock() and "Just open the console" or "Just help a friend's summons" end, function()
-		if IsWarlock() then return "Skip the setup and drive on your own. You can set up a crew any time from Crew." end
+		if IsWarlock() then return "Skip the setup. Open needs two others in your group: set up your crew any time from Crew." end
 		return "Any class can click a Warlock's portal. When a friend adds you to their crew, a card asks you to say yes; then Wuber calls you when it's time to click."
 	end)
 	v:Hide()

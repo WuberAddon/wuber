@@ -77,7 +77,7 @@ test("c2807 #5 the driver intro points stay whole, apart and above the buttons a
 		local go = a:findText("Set up driving")[1]
 		local skip = a:findText("Just open the console")[1]
 		ok(go and skip, label .. ": the button and the link are shown")
-		local pts = { a:findText("You set your own price")[1], a:findText("Drive alone, with friends")[1], a:findText("Nothing goes in chat without your click")[1] }
+		local pts = { a:findText("You set your own price")[1], a:findText("Drive with friends or multibox")[1], a:findText("Nothing goes in chat without your click")[1] }
 		local top = go:GetParent():GetTop()
 		for i, fs in ipairs(pts) do
 			ok(fs, label .. ": point " .. i .. " is shown")
