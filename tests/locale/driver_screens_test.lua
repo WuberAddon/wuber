@@ -17,7 +17,7 @@ local FAKE_PACK = table.concat({
 
 local function germanDriver(name)
 	local w = T.newWorld()
-	local d = w:addClient(name or "Anita", { spot = "Ratchet", class = "WARLOCK", locale = "deDE", shards = 20,
+	local d = w:addClient(name or "Anita", { spot = "Ratchet", class = "WARLOCK", locale = "deDE", languageOn = true, shards = 20,
 		prepare = function(_, client)
 			client.rewrite = function(_, file) if file:find("Locales[\\/]deDE%.lua$") then return FAKE_PACK end end
 		end })
