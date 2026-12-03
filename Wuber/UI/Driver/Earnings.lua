@@ -75,7 +75,7 @@ local function gph(copper)
 	copper = N(copper) or 0
 	if copper >= 10000 then
 		local g = copper / 10000
-		return (g >= 10 and tostring(math.floor(g + 0.5)) or (("%.1f"):format(g):gsub("%.0$", ""))) .. "g"
+		return W.Locale.Decimal(g >= 10 and tostring(math.floor(g + 0.5)) or (("%.1f"):format(g):gsub("%.0$", ""))) .. "g"
 	end
 	if copper < 1 then return "0g" end
 	return money(copper)
@@ -85,7 +85,7 @@ local function hoursText(minutes)
 	minutes = N(minutes) or 0
 	if minutes < 60 then return W.Lf("%d min", math.floor(minutes + 0.5)) end
 	local h = minutes / 60
-	return W.Lf("%s h", h >= 10 and tostring(math.floor(h + 0.5)) or (("%.1f"):format(h):gsub("%.0$", "")))
+	return W.Lf("%s h", W.Locale.Decimal(h >= 10 and tostring(math.floor(h + 0.5)) or (("%.1f"):format(h):gsub("%.0$", ""))))
 end
 
 local CHART_H, BAR_W, BAR_GAP = 96, 10, 3
@@ -217,12 +217,18 @@ local function buildChart(s, ch, top)
 	ch.key:SetPoint("TOPRIGHT", ch, "TOPRIGHT", -14, -(ch.base + 21))
 	ch.legend:SetWidth(INNER - 28 - ch.key.keyW - 8)
 	ch.legend:SetText(W.L["Gold an hour, by time of day"])
+	-- (w4) a legend that is cut on one line (another language) takes a second line, and the card is that much taller
+	local more = 0
+	if W.Locale and W.Locale.Active and W.Locale.Active() and T.CutOneLine(ch.legend) then
+		D.WrapLines(ch.legend, 2)
+		more = T.DrawnSize("caption") + T.Spacing("caption")
+	end
 	ch.legendHit = CreateFrame("Frame", nil, box)
 	ch.legendHit:SetPoint("TOPLEFT", ch, "TOPLEFT", 14, -(ch.base + 20))
-	ch.legendHit:SetSize(INNER - 28 - ch.key.keyW - 8, 16)
+	ch.legendHit:SetSize(INNER - 28 - ch.key.keyW - 8, 16 + more)
 	ch.legendHit:EnableMouse(true)
 	T.Tip(ch.legendHit, W.L["Gold an hour, by time of day"], W.L["Hollow: under 30 min open"])
-	return ch.base + 22 + 24
+	return ch.base + 22 + 24 + more
 end
 
 local function paintChart(s)
@@ -642,18 +648,23 @@ D.screens.earnings = function(parent)
 	local dash = T.Card(c, INNER, 300, { colour = "card", radius = 18, shadow = false })
 	dash:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -2)
 	s.dash = dash
+	-- (w4) the tabs are as wide as their words need (T.Segmented's own measure), never under the old 232 and 144
+	local segW, whoW = 4, 4
+	for _, word in ipairs({ W.L["Today"], W.L["7 days"], W.L["30 days"] }) do segW = segW + T.MeasureText(word, "sub", "medium") * 1.05 + 22 + 2 end
+	for _, word in ipairs({ W.L["Me"], W.L["Crew"] }) do whoW = whoW + T.MeasureText(word, "sub", "medium") * 1.05 + 26 + 2 end
+	segW, whoW = math.max(232, math.min(INNER - 24, math.ceil(segW))), math.max(144, math.min(INNER - 28, math.ceil(whoW)))
 	s.seg = T.Segmented(dash, {
 		{ value = "today", label = W.L["Today"], tip = W.L["Since midnight."] },
 		{ value = "week", label = W.L["7 days"], tip = W.L["The last seven days."] },
 		{ value = "month", label = W.L["30 days"], tip = W.L["The last thirty days."] },
-	}, "today", function(v) s.range = v s.update() end, 232, 26, { byLabel = true })
+	}, "today", function(v) s.range = v s.update() end, segW, 26, { byLabel = true })
 	s.seg:SetPoint("TOPLEFT", dash, "TOPLEFT", 12, -12)
 	if D.CalmSegmented then D.CalmSegmented(s.seg) end
 	steady(s.seg)
 	s.who = T.Segmented(dash, {
 		{ value = "me", label = W.L["Me"], tip = W.L["Rides this character's window was paid for."] },
 		{ value = "crew", label = W.L["Crew"], tip = W.L["Every ride your crew took, whoever was paid."] },
-	}, "me", function(v) s.scope = v s.update() end, 144, 30) -- (2.3.2, S4) 116 clipped "Crew" to "Cre..."
+	}, "me", function(v) s.scope = v s.update() end, whoW, 30) -- (2.3.2, S4) 116 clipped "Crew" to "Cre..."
 	s.who:SetPoint("TOPRIGHT", dash, "TOPRIGHT", -14, -54)
 	if D.CalmSegmented then D.CalmSegmented(s.who) end
 	steady(s.who)
@@ -873,8 +884,12 @@ D.screens.earnings = function(parent)
 			s.top:SetPoint("TOPLEFT", rc, "TOPLEFT", PAD, -y)
 			-- (round 9, S13) nothing logged: the heatmap's own note says it; not again under it
 			setShown(s.top, th ~= nil or heatData == true)
-			local try = dr("TryHours", math.max(days, 7), 1)
-			try = type(try) == "table" and try[1] or nil
+			-- (a period with no ride and no open minute has nothing to try an hour against: no chip)
+			local try
+			if (N(tot.rides) or 0) > 0 or (N(tot.open) or 0) > 0 then
+				try = dr("TryHours", math.max(days, 7), 1)
+				try = type(try) == "table" and try[1] or nil
+			end
 			local x = PAD + (s.top:IsShown() and ((N(s.top:GetWidth()) or 120) + 6) or 0)
 			if type(try) == "table" and N(try.hour) then
 				s.tryText = W.Lf("Try %s %s", dayName(try.wday), ("%02d:00"):format(N(try.hour)))
@@ -1054,6 +1069,11 @@ function D.BuildHeatmap(parent, w)
 	hm.sub = T.Text(hm, "caption", "muted", "RIGHT", "regular")
 	hm.sub:SetPoint("TOPRIGHT", hm, "TOPRIGHT", -14, -16)
 	hm.sub:SetWidth(84)
+	-- (w4) a hint wider than its 84 (another language) takes two lines, a little higher, clear of the squares
+	if T.MeasureText(W.L["tap a square"], "caption", "regular") * 1.06 > 84 then
+		hm.sub:SetPoint("TOPRIGHT", hm, "TOPRIGHT", -14, -10)
+		D.WrapLines(hm.sub, 2)
+	end
 	local cw = math.floor((w - HM_LEFT - 14) / 24) -- 12 px columns on the 340 px card
 	hm.cw = cw
 	hm.cells, hm.days = {}, {}

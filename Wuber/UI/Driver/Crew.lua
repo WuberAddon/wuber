@@ -68,16 +68,16 @@ local function stationRow(parent)
 	r.toggle = T.Toggle(r, true, function(on)
 		if r.placeName then
 			dr("SetStation", r.placeName, on)
-			toast(on and W.Lf("Summoning at %s again", r.placeName) or W.Lf("No more riders for %s", r.placeName), "info")
+			toast(on and W.Lf("Summoning at %s again", W.PlaceLabel(r.placeName)) or W.Lf("No more riders for %s", W.PlaceLabel(r.placeName)), "info")
 			D.Refresh(true)
 		end
 	end)
 	r.toggle:SetPoint("RIGHT", r, "RIGHT", 0, 0)
 	T.Tip(r.toggle, W.L["Summon here"], function()
-		return W.Lf("On: riders who want %s are summoned there. Off: they're told the places you do summon to.", tostring(r.placeName))
+		return W.Lf("On: riders who want %s are summoned there. Off: they're told the places you do summon to.", tostring(W.PlaceLabel(r.placeName)))
 	end)
 	r:EnableMouse(true)
-	T.Tip(r, function() return r.placeName or W.L["Station"] end, function() return r.tipText end)
+	T.Tip(r, function() return W.PlaceLabel(r.placeName) or W.L["Station"] end, function() return r.tipText end)
 	return r
 end
 
@@ -122,10 +122,10 @@ end
 local function spaceOwn(r)
 	r:SetHeight(CARD_H + fitSub(r))
 	if not (r.own and r.ownLabel and r.own:IsShown()) then return end
-	local right = (r.btn and r.btn:IsShown()) and 110 or 20
+	local right = (r.btn and r.btn:IsShown()) and ((N(r.btn:GetWidth()) or 84) + 26) or 20 -- (w4) 110 for the usual 84 wide button
 	r.own:ClearAllPoints()
 	r.own:SetPoint("RIGHT", r, "RIGHT", -right, 8)
-	r.ownLabel:SetWidth(72) -- (design 3) "my account" measures 65 at the smallest size
+	r.ownLabel:SetWidth(r.ownW or 72) -- (design 3) "my account" measures 65 at the smallest size
 	r.ownLabel:ClearAllPoints()
 	r.ownLabel:SetPoint("TOP", r.own, "BOTTOM", 0, -4)
 end
@@ -157,7 +157,7 @@ local function drawStations(s, c, y, captain)
 		local ready = D.StationReady and D.StationReady(st)
 		local on = st.open ~= false
 		r.placeName = S(st.place)
-		r.place:SetText(S(st.place))
+		r.place:SetText(W.PlaceLabel(S(st.place))) -- (w4) the client's own name of a city or zone; r.placeName stays the English identity
 		r.place:SetTextColor(T.RGB(on and "white" or "muted"))
 		r.who:SetText(whoText(st) .. (on and (ready and W.L[" · ready"] or W.L[" · riders bring a friend"]) or W.L[" · off"]))
 		r.dot:SetVertexColor(T.RGB(not on and "off" or (ready and "glow" or "muted")))
@@ -345,7 +345,8 @@ D.screens.crew = function(parent)
 					paintPerson(r, p, "add")
 					r:ClearAllPoints()
 					r:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -y)
-					y = y + 56
+					-- (w4) a row that grew for a wrapped line moves the next one down, only while Wuber shows another language: English rows step 56 as they always did
+					y = y + ((W.Locale and W.Locale.Active and W.Locale.Active()) and math.max(56, (N(r:GetHeight()) or 50) + 6) or 56)
 				end
 			else
 				s.head2:Hide()

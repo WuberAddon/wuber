@@ -80,7 +80,7 @@ local function factsText(name)
 	local parts = { W.Plural(N(f.rides) or 0, "%d ride with you", "%d rides with you") }
 	local day = dayText(f.last)
 	if day then parts[#parts + 1] = W.Lf("last %s", day) end
-	if S(f.place) then parts[#parts + 1] = W.Clean(S(f.place), 24) end
+	if S(f.place) then parts[#parts + 1] = W.Clean(W.PlaceLabel(S(f.place)), 24) end
 	-- (playtest) the tip of the last ride and the total, worked out from the logged payments
 	local lastTip, lastPrice, total = N(f.lastTip), N(f.lastPrice), N(f.tipTotal)
 	if lastTip and lastPrice and lastPrice > 0 then
@@ -165,6 +165,33 @@ local function noteRow(s, b)
 		if at then return W.Lf("You gave them a ride as a gift on %s. The stamp stops you gifting them twice.", dayText(at) or "?") end
 		return W.L["Click when you give this rider a ride as a gift: it stamps today's date, so you never gift the same person twice. Your own accounts (marked on the Crew page) get the stamp too."]
 	end)
+	-- (w4) words that need more than the buttons' room (another language: "Notiz bearbeiten", "Beschenkt 15 Nov") share the row's 312
+	-- by what they need, and take two lines where the words allow; the usual 132 | 180 stay when they hold the words
+	function f.fit()
+		local function need(l) -- the width two lines of this label need
+			local text, word = l.wuberText or "", 0
+			for w in text:gmatch("%S+") do word = math.max(word, T.MeasureText(w, "body", "bold")) end
+			return math.ceil(math.min(math.max(word, T.MeasureText(text, "body", "bold") * 0.55) * 1.12, T.TextWidth(l) * 1.12)) + 64
+		end
+		local wn, wg = 132, 180
+		-- (only while Wuber shows another language: English words keep 132 | 180 and one line, whatever the game measures)
+		local lang = W.Locale and W.Locale.Active and W.Locale.Active()
+		if lang and (T.TextWidth(f.note.label) > wn - 64 or T.TextWidth(f.gift.label) > wg - 64) then
+			local nn, ng = need(f.note.label), need(f.gift.label)
+			wn = nn + (nn + ng <= 312 and math.floor((312 - nn - ng) / 2) or 0)
+			if nn + ng > 312 then wn = math.floor(312 * nn / (nn + ng)) end
+			wg = 312 - wn
+		end
+		if f.sized or wn ~= 132 then
+			f.sized = wn ~= 132
+			f.note:SetWidth(wn)
+			f.gift:SetWidth(wg)
+			T.Fit(f.note.label)
+			T.Fit(f.gift.label)
+		end
+		if lang and T.TextWidth(f.note.label) > wn - 64 then D.WrapLines(f.note.label, 2) end
+		if lang and T.TextWidth(f.gift.label) > wg - 64 then D.WrapLines(f.gift.label, 2) end
+	end
 	return f
 end
 
@@ -205,6 +232,7 @@ function D.CustomerMenu(s, list, item, c)
 	row.gift.label:SetTextColor(T.RGB(at and "muted" or "white"))
 	local rec = entry(c.name)
 	row.note.label:SetText((rec and S(rec.note)) and W.L["Edit note"] or "Note...")
+	row.fit()
 	add[#add + 1] = "custnote"
 	local at2 = #list + 1
 	for i, id in ipairs(list) do
@@ -311,13 +339,15 @@ function D.CrewOwnMark(r, m)
 		T.Tip(r.own, W.L["My own window"], W.L["Share customer notes with this window. Only mark your own characters."])
 		r.ownLabel = T.Text(r, "caption", "muted", "CENTER", "medium")
 		r.ownLabel:SetText(W.L["my window"])
-		r.ownLabel:SetWidth(72)
+		-- (w4) wider when the words are (UI.Driver.Crew's spaceOwn keeps it)
+		r.ownW = T.MeasureText(W.L["my window"], "caption", "medium") * 1.12 > 72 and math.ceil(T.MeasureText(W.L["my window"], "caption", "medium") * 1.2) + 4 or 72
+		r.ownLabel:SetWidth(r.ownW)
 		r.ownLabel:SetPoint("TOP", r.own, "BOTTOM", 0, -1)
 	end
 	r.ownKey, r.ownName = show and m.key or nil, show and S(m.name) or nil
 	setShown(r.own, show)
 	setShown(r.ownLabel, show)
-	local right = (r.btn and r.btn:IsShown()) and 102 or 14
+	local right = (r.btn and r.btn:IsShown()) and ((N(r.btn:GetWidth()) or 84) + 18) or 14 -- (w4) 102 for the usual 84 wide button
 	r.own:ClearAllPoints()
 	r.own:SetPoint("RIGHT", r, "RIGHT", -right, 5)
 	if show then r.own:SetOn(dr("BookOwn", m.key) == true) end
@@ -552,6 +582,7 @@ D.screens.note = function(parent)
 		local why = appWhy(s.name, true, c) -- why no "Get Wuber", in the header
 		sh:SetTitle(s.name, why and W.Lf("Your note · %s", why) or W.L["Your note"])
 		s.facts:SetText(factsText(s.name))
+		if T.poppins == false then D.WrapLines(s.facts, 2) end -- (w4) no Inter: T.Lines does not wrap by itself
 		local rec = entry(s.name)
 		s.field:SetText(rec and S(rec.note) or "")
 		savedReset(s.save)
@@ -680,6 +711,7 @@ local function paintSide(p, name)
 	p.name = name
 	p.title:SetText(name)
 	p.facts:SetText(factsText(name))
+	if T.poppins == false then D.WrapLines(p.facts, 2) end -- (w4) no Inter: T.Lines does not wrap by itself
 	giftLook(p.gift, giftOf(name))
 end
 
@@ -751,8 +783,11 @@ end
 -- lines and its row grows; it is never cut with "...".
 local SUB_LINE, wrapLongWords = 13 -- one line of the 10 px sub text
 local function subLines(text)
-	text = wrapLongWords(text, 10, "regular", SUB_W - 4)
-	local ok, n = pcall(T.ParaLines, text, 10, "regular", SUB_W - 4)
+	-- (w4) Chinese, Japanese and Korean letters (20%), and any text of a client without Inter (12%), are wider than the font table says: less room
+	-- (only while Wuber shows another language: a note typed in Chinese on an English client keeps the room it always had)
+	local room = (W.Locale and W.Locale.Active and W.Locale.Active() and text:find("[\227-\237]") and (SUB_W - 4) * 0.8) or (T.poppins == false and (SUB_W - 4) * 0.88) or SUB_W - 4
+	text = wrapLongWords(text, 10, "regular", room)
+	local ok, n = pcall(T.ParaLines, text, 10, "regular", room)
 	return ok and N(n) or 1, text
 end
 
@@ -797,7 +832,7 @@ local function paintCust(r, e)
 	local sub = {}
 	local day = dayText(e.last)
 	if day then sub[#sub + 1] = W.Lf("last %s", day) end
-	if S(e.place) then sub[#sub + 1] = W.Clean(S(e.place), 20) end
+	if S(e.place) then sub[#sub + 1] = W.Clean(W.PlaceLabel(S(e.place)), 20) end
 	local base = table.concat(sub, " · ")
 	-- the whole note (200 is the most a note can hold where it is typed, DR.SetNote; W.Clean still cleans one that
 	-- came from a crew mate's window before it is drawn)

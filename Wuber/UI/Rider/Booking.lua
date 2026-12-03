@@ -485,6 +485,7 @@ function Mod.RouteHeader(parent, w)
 	function h.SetMaxWidth(self, mw) self.maxW = mw end
 	function h.Set(self, from, to, via)
 		from, to = S(from) or W.L["Here"], S(to) or "?"
+		from, to = W.PlaceLabel(from), W.PlaceLabel(to) -- (shown only: the places in the client's language, English as before on an English client)
 		self.fromText, self.toText, self.viaText = from, to, S(via)
 		-- (prep-242 r3 b) a header whose top lies in the window's header row (the Waiting-for-the-driver screen) stops short of
 		-- the header's round buttons, so its via tag never lies in their place; the tag then takes its own row (below)

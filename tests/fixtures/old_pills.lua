@@ -251,14 +251,14 @@ end]] },
 	{ commit = "441fcf8", file = "UI/Driver/Earnings.lua", hunk = "@@ -448,12 +488,14 @@",
 		why = "BRIEF19 F5: the Earnings period pills before their fix (no steady lit pills; s.update does not set the choice from the range)",
 		fixed = [[
-	}, "today", function(v) s.range = v s.update() end, 232, 26, { byLabel = true })
+	}, "today", function(v) s.range = v s.update() end, segW, 26, { byLabel = true })
 	s.seg:SetPoint("TOPLEFT", dash, "TOPLEFT", 12, -12)
 	if D.CalmSegmented then D.CalmSegmented(s.seg) end
 	steady(s.seg)
 	s.who = T.Segmented(dash, {
 		{ value = "me", label = W.L["Me"], tip = W.L["Rides this character's window was paid for."] },
 		{ value = "crew", label = W.L["Crew"], tip = W.L["Every ride your crew took, whoever was paid."] },
-	}, "me", function(v) s.scope = v s.update() end, 144, 30) -- (2.3.2, S4) 116 clipped "Crew" to "Cre..."
+	}, "me", function(v) s.scope = v s.update() end, whoW, 30) -- (2.3.2, S4) 116 clipped "Crew" to "Cre..."
 	s.who:SetPoint("TOPRIGHT", dash, "TOPRIGHT", -14, -54)
 	if D.CalmSegmented then D.CalmSegmented(s.who) end
 	steady(s.who)

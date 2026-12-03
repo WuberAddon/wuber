@@ -364,6 +364,11 @@ D.screens.messages = function(parent)
 		r.title:SetWidth(titleW)
 		T.Lines(r.title, 2)
 		r.title:SetText(m[1])
+		-- (w4) the game draws some words wider than the estimate (Cyrillic, Chinese): once cut, the game's own width decides
+		if listWhen ~= "" and W.Locale and W.Locale.Active and W.Locale.Active() and T.CutOneLine(r.title) then
+			titleW = math.min(INNER - 126, math.ceil(T.TextWidth(r.title) * 1.05) + 4)
+			r.title:SetWidth(titleW)
+		end
 		r.when = T.Text(r, "caption", "muted", "RIGHT", "regular")
 		r.when:SetPoint("TOPRIGHT", r, "TOPRIGHT", -12, -13)
 		local whenW = math.max(100, INNER - 38 - titleW)
@@ -438,8 +443,23 @@ D.screens.messages = function(parent)
 		if words then
 			local au = e.auto
 			au.label:SetText(words[1])
+			-- (w4) a switch title that is cut on one line (another language) takes two, and the line under it moves down
+			local autoRoom = iw - 86
+			if W.Locale and W.Locale.Active and W.Locale.Active() and (T.CutOneLine(au.label) or T.TextWidth(au.label) * 1.06 > autoRoom) then
+				-- the lines it needs (at most three), counted as the label is wide
+				local n = math.min(3, math.max(2, N(T.ParaLines(words[1], "sub", "bold", autoRoom, 1.12)) or 2))
+				D.WrapLines(au.label, n)
+				au.lines = n
+			end
+			local nLines = math.max(au.label.wuberWrapped and (au.lines or 2) or 1, au.lines and tonumber(Try(au.label, "GetNumLines")) or 1)
+			local more = nLines > 1 and (wrapH(math.min(nLines, 3), "sub") - wrapH(1, "sub")) or 0
+			if (au.noteMore or 0) ~= more then
+				au.noteMore = more
+				au.note:ClearAllPoints()
+				au.note:SetPoint("TOPLEFT", au, "TOPLEFT", 14, -(30 + more))
+			end
 			au.note:SetText(words[2])
-			local h = 30 + (au.note.paraH or 28) + 12
+			local h = 30 + more + (au.note.paraH or 28) + 12
 			au:SetHeight(h)
 			au:ClearAllPoints()
 			au:SetPoint("TOPLEFT", e.body, "TOPLEFT", pad, -y)
@@ -607,6 +627,15 @@ D.screens.blocked = function(parent)
 		r.why:SetPoint("TOPLEFT", r, "TOPLEFT", 38, -27)
 		r.btn = T.Pill(r, W.L["Unblock"], "dark", 86, 28)
 		r.btn:SetPoint("RIGHT", r, "RIGHT", -10, 0)
+		-- (w4) a word the pill cuts at 86 even at the smallest size (another language): a wider pill, the name and the reason stop short of it
+		if T.MeasureText(W.L["Unblock"], "sub", "medium") * 1.15 > (tonumber(r.btn.label.wuberRoom) or math.huge) then
+			local ubW = math.ceil(math.max(T.TextWidth(r.btn.label), T.MeasureText(W.L["Unblock"], "sub", "medium")) * 1.12) + 28 + 4
+			r.btn:SetWidth(ubW)
+			r.btn:SetLabel(W.L["Unblock"])
+			r.name:SetPoint("RIGHT", r, "RIGHT", -(ubW + 18), 0)
+			r.why:SetWidth(INNER - 38 - (ubW + 18))
+			r.why.paraW = INNER - 38 - (ubW + 18)
+		end
 		r.btn.fill:SetColor("raised")
 		r.btn:HookScript("OnLeave", function(self) self.fill:SetColor("raised") end)
 		safeScript(r.btn, "OnClick", function()

@@ -413,7 +413,10 @@ function X.install(L, W)
 				DR.Readiness = keep
 				if w.Driver and w.Driver.RefreshNow then w.Driver.RefreshNow() end
 				local head = st.results and st.results.head and st.results.head:GetText() or ""
-				if not head:find("12 driver lines need a look", 1, true) then return "heading is: " .. head end
+				-- (the client's own words: the heading for twelve driver lines, its game-check count any number)
+				local want = w.Plural(12, "All %2$d game checks passed. %1$d driver line needs a look: see your Drive tab.", "All %2$d game checks passed. %1$d driver lines need a look: see your Drive tab.", 987654)
+				want = want:gsub("%p", "%%%0"):gsub("987654", "%%d+")
+				if not head:find("^" .. want .. "$") then return "heading is: " .. head end
 				return true
 			end }
 		added[#added + 1] = "settings_check_long"
@@ -460,7 +463,10 @@ function X.install(L, W)
 				if not (dial and dial:IsShown()) then return "the Fly or summon dial is not showing" end
 				local fs = dial.verdict
 				local said = fs.wuberText or ""
-				if not said:find("costs nothing, about", 1, true) then return "the verdict is: " .. said end
+				-- (the client's own words: the zeppelin verdict with any time in it)
+				local want = W.Lf("The zeppelin costs nothing, about %s slower", "\1")
+				local pre, post = want:match("^(.-)\1(.*)$")
+				if not (pre and said:sub(1, #pre) == pre and (post == "" or said:sub(-#post) == post)) then return "the verdict is: " .. said end
 				if ((dial.extra or 0) > 0) ~= (fs.wuberWrapped == true) then
 					return "the verdict at " .. tostring(fs.wuberPx) .. " px has room for the wrong number of lines (extra "
 						.. tostring(dial.extra) .. "): " .. said
@@ -534,10 +540,18 @@ function X.install(L, W)
 			for _, r in ipairs(rows or {}) do
 				if type(r) == "table" and r.sub and r.IsShown and r:IsShown() and r.person then
 					local txt = r.sub:GetText() or ""
-					if txt ~= "No answer: Wolfgangbert may not have Wuber" then return "the row says: " .. txt end
+					if txt ~= w.Lf("No answer: %s may not have Wuber", "Wolfgangbert") then return "the row says: " .. txt end
 					if not (r.btn and r.btn:IsShown()) then return "no Add anyway button on the row" end
 					-- whole, inside the row and clear of the button (the frame edges, in screen units)
 					local sb, rb, sr, bl = r.sub:GetBottom(), r:GetBottom(), r.sub:GetRight(), r.btn:GetLeft()
+					-- a client in another language: a longer line is a layout finding of that screen (not a broken run): said
+					-- on stderr, the shot is still taken for the sweep's own checks
+					if w.L["No answer: %s may not have Wuber"] ~= "No answer: %s may not have Wuber" then
+						local why = (sb and rb and sb < rb and "the line runs below its row") or (sr and bl and sr > bl and "the line reaches the button")
+							or (r.sub.IsTruncated and r.sub:IsTruncated() and "the line is cut")
+						if why then io.stderr:write("layout note (" .. tostring(want) .. "): " .. why .. "\n") end
+						return true
+					end
 					if sb and rb and sb < rb then return "the line runs below its row (" .. sb .. " < " .. rb .. ")" end
 					if sr and bl and sr > bl then return "the line reaches the button (" .. sr .. " > " .. bl .. ")" end
 					if r.sub.IsTruncated and r.sub:IsTruncated() then return "the line is cut" end
@@ -748,7 +762,7 @@ function X.install(L, W)
 						IF.Check()
 						w.OnTaxi = curOnTaxi
 						-- (lead) with no room beside Wuber's window the card rightly waits: the shot is the phone alone
-						if tostring(why):find("no room beside", 1, true) then return true end
+						if tostring(why):find("no room beside", 1, true) or why == w.L["Mid-flight offer: no room beside Wuber's window."] then return true end
 						return "the mid-flight offer card did not show: " .. tostring(why)
 					end
 					return true

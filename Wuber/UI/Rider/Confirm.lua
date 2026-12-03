@@ -321,7 +321,7 @@ local function buildConfirm(body)
 	T.Tip(row, function() return card.service.wuberText end, function()
 		local d = s.last
 		if not d then return nil end
-		return W.Lf("%s summons you to %s.", d.name, d.dest) .. " " .. (d.team >= 3 and W.L["Their crew clicks the portal: nobody else needed."]
+		return W.Lf("%s summons you to %s.", d.name, W.PlaceLabel(d.dest)) .. " " .. (d.team >= 3 and W.L["Their crew clicks the portal: nobody else needed."]
 			or W.Plural(3 - d.team, "Bring %d friend to click the portal.", "Bring %d friends to click the portal."))
 	end)
 	-- how you pay: one quiet row
@@ -499,7 +499,7 @@ local function buildConfirm(body)
 		local who = d.summoner and W.Format(W.LC("driver name", "%s summons"), d.summoner) or (d.creator and W.L["Founder"] or nil)
 		-- (FEAT-01 b) an open driver with nobody waiting who sends their average: "· usually about 45 sec" at the end
 		local usual = usualSummon(d)
-		card.driver:SetText(d.dest .. " · " .. crew .. " · " .. state .. (who and (" · " .. who) or "") .. (usual and (" · " .. W.Lf("usually %s", usual)) or ""))
+		card.driver:SetText(W.PlaceLabel(d.dest) .. " · " .. crew .. " · " .. state .. (who and (" · " .. who) or "") .. (usual and (" · " .. W.Lf("usually %s", usual)) or ""))
 		UI.FitOrWrap(card.driver) -- (HUNT-118) shrink first; a line still too long wraps to a second, never cut
 		card.heart.key, card.heart.name = d.key, d.name
 		card.heart:SetFav(isFav(d.key))
@@ -553,7 +553,7 @@ local function buildConfirm(body)
 			pb:ClearAllPoints()
 			pb:SetPoint("CENTER", card.avatar, "BOTTOMRIGHT", -2, 2)
 		end
-		card.headline:SetText(W.Lf("Summon to %s", d.dest))
+		card.headline:SetText(W.Lf("Summon to %s", W.PlaceLabel(d.dest)))
 		UI.FitOrWrap(card.headline) -- (r46, REV-r46-1) shrink first; a place still too long wraps to a second line, never cut
 		s.headExtra = card.headline.wuberWrapped and 14 or 0
 		card.price:SetText(money(d.price))
@@ -738,7 +738,13 @@ local function leaveRow(s, f, y)
 	s.group:SetPoint("TOP", f, "TOP", 0, y)
 	s.group:SetWidth(INNER)
 	Try(s.group, "SetWordWrap", true)
-	s.leave = T.Pill(f, W.L["Leave group"], "dark", 130, 32)
+	-- (a longer word in another language: as wide as its words, as the share pills are; English keeps 130)
+	local leaveW = 130
+	if type(T.MeasureText) == "function" then
+		local okm, m = pcall(T.MeasureText, W.L["Leave group"], "sub", "medium")
+		if okm and tonumber(m) then leaveW = math.max(leaveW, math.ceil(tonumber(m) * 1.06) + 32) end
+	end
+	s.leave = T.Pill(f, W.L["Leave group"], "dark", leaveW, 32)
 	s.leave:SetPoint("TOP", s.group, "BOTTOM", 0, -8)
 	safeScript(s.leave, "OnClick", leaveGroup)
 	T.Tip(s.leave, W.L["Leave group"], W.L["Leave your group so the driver can invite you to theirs."]) -- (HUNT-143) same words as the first pill
@@ -791,6 +797,8 @@ local function buildFinding(body)
 	s.title = T.Text(f, "display", "white", "CENTER", "bold")
 	s.title:SetPoint("TOP", f, "TOP", 0, -318)
 	s.title:SetText(W.L["Finding your driver"])
+	-- (a longer title in another language: held to the window's width, then fitted; English is narrower and keeps its size)
+	if type(T.MeasureText) == "function" and (N(T.MeasureText(W.L["Finding your driver"], "display", "bold")) or 0) * 1.06 > INNER then s.title:SetWidth(INNER) end
 	s.sub = T.Text(f, "body", "muted", "CENTER", "regular")
 	s.sub:SetPoint("TOP", s.title, "BOTTOM", 0, -8)
 	s.sub:SetWidth(INNER)
@@ -841,6 +849,14 @@ local function buildFinding(body)
 		setShown(s.group, grouped)
 		setShown(s.leave, grouped)
 		if grouped then s.group:SetText(W.Lf("You're in a group. Leave it so %s can invite you.", who)) end
+		-- (a longer sentence in another language takes a second line: the leave pill sits closer under it so it stays clear of the
+		-- cancel button. Only while Wuber shows another language: the English sentence also takes two lines with a driver name of
+		-- about nine letters or more, and there the pill stays where it always was)
+		local gl = (grouped and W.Locale and W.Locale.Active and W.Locale.Active()) and (N(Try(s.group, "GetNumLines")) or 1) or 1
+		if gl >= 2 or s.groupTight then
+			s.groupTight = gl >= 2 or nil
+			s.leave:SetPoint("TOP", s.group, "BOTTOM", 0, gl >= 2 and 0 or -8)
+		end
 		s.cancel:SetLabel(W.L["Cancel request"])
 		s.tier:Update()
 		if rv then
@@ -938,11 +954,11 @@ local function aboutLines(d)
 		local usual = prices[math.floor((#prices + 1) / 2)]
 		local diff = price - usual
 		if math.abs(diff) < 100 then
-			lines[#lines + 1] = W.Lf("The usual fare to %s (%s)", d.dest, money(usual))
+			lines[#lines + 1] = W.Lf("The usual fare to %s (%s)", W.PlaceLabel(d.dest), money(usual))
 		elseif diff < 0 then
-			lines[#lines + 1] = W.Lf("%s under the usual %s to %s", money(-diff), money(usual), d.dest)
+			lines[#lines + 1] = W.Lf("%s under the usual %s to %s", money(-diff), money(usual), W.PlaceLabel(d.dest))
 		else
-			lines[#lines + 1] = W.Lf("%s over the usual %s to %s", money(diff), money(usual), d.dest)
+			lines[#lines + 1] = W.Lf("%s over the usual %s to %s", money(diff), money(usual), W.PlaceLabel(d.dest))
 		end
 	end
 	local team = N(d.team) or 0

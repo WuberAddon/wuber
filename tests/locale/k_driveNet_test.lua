@@ -12,7 +12,7 @@ end
 local function printed(W) local out = {} W.Print = function(t) out[#out + 1] = tostring(t) end return out end
 
 local KEYS = {
-	"Type %s, then click Trade.", "%s in silver", "Send %s to %s by mail, subject %s.", "is not a Warlock", "nothing typed",
+	"Type %s in silver, then click Trade.", "Send %s to %s by mail, subject %s.", "is not a Warlock", "nothing typed",
 	"Network: channel not joined, %d drivers by whisper.", "Network: channel not joined, %d driver by whisper.",
 	"%2$s rated the ride %1$d star.", "%2$s rated the ride %1$d stars.",
 	"%d Soul Shard left.", "%d Soul Shards left.", "Drain Soul a mob as it dies to make more.",
@@ -119,7 +119,7 @@ test("locale k driveNet: the German pack's keys come through with the values fil
 	for i, e in ipairs(de) do
 		local label = e[1]
 		if label == "fare steps" then
-			eq(e[2], "DE:Type DE:50 in silver, then click Trade.", label)
+			eq(e[2], "DE:Type 50 in silver, then click Trade.", label)
 		elseif label == "mail line" then
 			eq(e[2], "DE:Send " .. a.W.Money(5000) .. " to Mia Runner by mail, subject Wuber.", label)
 		elseif label == "shards 1" or label == "shards 2" then

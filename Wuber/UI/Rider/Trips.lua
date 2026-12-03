@@ -198,7 +198,7 @@ local function buildRow(parent)
 		r.stars[i] = st
 	end
 	r:EnableMouse(true)
-	T.Tip(r, function(self) return self.trip and W.Lf("To %s", S(self.trip.dest) or "?") end, function(self)
+	T.Tip(r, function(self) return self.trip and W.Lf("To %s", W.PlaceLabel(S(self.trip.dest) or "?")) end, function(self)
 		local t = self.trip
 		if not t then return nil end
 		local parts = { day(t.at) and W.Lf("With %s on %s.", S(t.driver) or W.L["a driver"], day(t.at)) or W.Lf("With %s.", S(t.driver) or W.L["a driver"]) }
@@ -717,7 +717,7 @@ local function fillHistory(top)
 				tr.rows[shown] = r
 			end
 			r.trip = t
-			r.dest:SetText(S(t.dest) or W.L["Somewhere"])
+			r.dest:SetText(W.PlaceLabel(S(t.dest)) or W.L["Somewhere"])
 			local when = day(t.at)
 			local saved = N(t.saved)
 			local sub = W.Lf("with %s", W.Short(S(t.driver) or W.L["a driver"])) .. (when and (" · " .. when) or "")

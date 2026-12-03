@@ -110,7 +110,7 @@ local function toggleWatch(place)
 		W.db.watch[k] = on or nil
 		W.Fire("SETTINGS", "watch")
 	end
-	UI.Toast(on and W.Lf("We'll tell you when a driver to %s comes online", place) or W.Lf("No more alerts for %s", place), on and "watch" or "info", nil, true) -- the answer to the rider's own click: never held behind a card
+	UI.Toast(on and W.Lf("We'll tell you when a driver to %s comes online", W.PlaceLabel(place)) or W.Lf("No more alerts for %s", W.PlaceLabel(place)), on and "watch" or "info", nil, true) -- the answer to the rider's own click: never held behind a card
 	UI.Refresh(true)
 	return on
 end
@@ -119,8 +119,8 @@ UI.ToggleWatch = toggleWatch
 local function bellTip(self)
 	local place = (type(self) == "table" and self.place) or (ui.filter and ui.filter.place)
 	if not place then return W.L["Search for a place first."] end
-	if isWatching(place) then return W.Lf("You'll get a note when a driver to %s comes online. Click to stop.", place) end
-	return W.Lf("Get a note the moment a driver to %s comes online.", place)
+	if isWatching(place) then return W.Lf("You'll get a note when a driver to %s comes online. Click to stop.", W.PlaceLabel(place)) end
+	return W.Lf("Get a note the moment a driver to %s comes online.", W.PlaceLabel(place))
 end
 
 -- (2.3.2, B6) whether the rider already stands in this place (no bounty or "usual" offer for it)
@@ -320,7 +320,7 @@ function UI.PinBounty(place, copper)
 	local ok, why = call(B.Pin, place, copper)
 	if ok then
 		ui.bountyPlace = place
-		UI.Toast(W.Lf("Bounty pinned: drivers see you want %s", place), "watch")
+		UI.Toast(W.Lf("Bounty pinned: drivers see you want %s", W.PlaceLabel(place)), "watch")
 	else
 		local WHY = { served = W.L["Someone summons there now: book them"], ride = W.L["Not during a ride"], place = W.L["Pick a town or city"] }
 		UI.Toast(WHY[S(why) or ""] or W.L["Couldn't pin a bounty right now"], "warn")
@@ -408,7 +408,7 @@ local function buildBounty(e)
 		end
 	end)
 	T.Tip(bb.pin, W.L["Pin a bounty"], function()
-		return W.Lf("Drivers nearby see that you want %s for about %s for 30 minutes. %s", bb.place or W.L["this place"], money(bb.copper or 0), UI.BOUNTY_NOTE)
+		return W.Lf("Drivers nearby see that you want %s for about %s for 30 minutes. %s", W.PlaceLabel(bb.place) or W.L["this place"], money(bb.copper or 0), UI.BOUNTY_NOTE)
 	end)
 	bb.note = T.Text(bb, "caption", "muted", "LEFT", "regular")
 	bb.note:SetPoint("TOPLEFT", bb, "TOPLEFT", 0, -40)
@@ -623,7 +623,7 @@ local function buildEmpty(parent)
 	T.Tip(f.watch, W.L["Tell me when a driver comes online"], function(self)
 		local place = (type(self) == "table" and self.place) or (ui.filter and ui.filter.place)
 		local body = bellTip(self)
-		return place and W.Lf("Tell me when one to %s opens\n%s", place, body) or body
+		return place and W.Lf("Tell me when one to %s opens\n%s", W.PlaceLabel(place), body) or body
 	end)
 	f.watch:Hide()
 	-- (round 9, Y2) nobody online: a bounty for the rider's usual place (opens its bounty card)
@@ -640,8 +640,8 @@ local function buildEmpty(parent)
 		applySearch(self.place, true)
 	end)
 	T.Tip(f.bountyGo, W.L["Pin a bounty"], function(self)
-		local body = W.Lf("Tell drivers you want %s: pick what you'd pay, and drivers nearby see it for 30 minutes. %s", self.place or W.L["a place"], UI.BOUNTY_NOTE)
-		return self.place and W.Lf("Pin a bounty for %s\n%s", self.place, body) or body
+		local body = W.Lf("Tell drivers you want %s: pick what you'd pay, and drivers nearby see it for 30 minutes. %s", W.PlaceLabel(self.place) or W.L["a place"], UI.BOUNTY_NOTE)
+		return self.place and W.Lf("Pin a bounty for %s\n%s", W.PlaceLabel(self.place), body) or body
 	end)
 	f.bountyGo:Hide()
 	safeScript(f.ping, "OnClick", function(self)
@@ -756,7 +756,7 @@ function UI.FillPlaceChips(s, all)
 			end)
 			T.Tip(c, function(self) return self.place or W.L["All drivers"] end, function(self)
 				if not self.place then return W.L["Show every driver online."] end
-				return W.Lf("Only drivers going to %s.", self.place)
+				return W.Lf("Only drivers going to %s.", W.PlaceLabel(self.place))
 			end)
 			row.list[i] = c
 		end
@@ -849,6 +849,13 @@ local function buildHome(body)
 	-- Off: the second button (bell). On: the chosen look (violet fill, ink words) and a tick instead of the bell,
 	-- so the state does not rest on colour alone.
 	s.bell = T.Pill(sheet, W.L["Tell me when one opens"], "dark", 214, 30)
+	-- (a longer sentence in another language: the pill is as wide as its words, up to the list's width; English keeps 214)
+	s.bell.wuberW = 214
+	if s.bell.label.wuberBase and type(T.MeasureText) == "function" then
+		local fs = s.bell.label
+		s.bell.wuberW = math.max(214, math.min(INNER, math.ceil((N(T.MeasureText(fs.wuberText or "", fs.wuberBase, fs.wuberWeight)) or 0) * 1.06) + 50))
+		if s.bell.wuberW > 214 then s.bell:SetWidth(s.bell.wuberW) end
+	end
 	s.bell.onFill = T.PillFill(s.bell, "accent", 30, "BACKGROUND", 1)
 	s.bell.onFill:SetShown(false)
 	s.bell.icon = T.Icon(s.bell, "bell", 14, "white", "OVERLAY")
@@ -859,7 +866,7 @@ local function buildHome(body)
 	s.bell.label:ClearAllPoints()
 	s.bell.label:SetPoint("LEFT", s.bell, "LEFT", 34, 0)
 	s.bell.label:SetPoint("RIGHT", s.bell, "RIGHT", -14, 0)
-	s.bell.label.wuberRoom = 214 - 48
+	s.bell.label.wuberRoom = s.bell.wuberW - 48
 	T.Fit(s.bell.label) -- the room is narrower than the pill fitted it to: fit again (the words stay whole)
 	function s.bell.SetOn(self, on)
 		self.watching = on and true or false
@@ -991,7 +998,7 @@ local function buildHome(body)
 		local adv = W.Advanced()
 		s.hintOn = (not hasOM) and ui.openMapHintOn == true and not (W.db and W.db.openMapHint) -- (design 2) the last row of the list: UI.LayoutCards shows it
 		local f = ui.filter
-		s.header:SetText(f and f.place and W.Lf("Drivers to %s", f.place) or (f and W.L["Matching drivers"] or W.L["Drivers online"]))
+		s.header:SetText(f and f.place and W.Lf("Drivers to %s", W.PlaceLabel(f.place)) or (f and W.L["Matching drivers"] or W.L["Drivers online"]))
 		local open = 0
 		for _, d in ipairs(list) do
 			if d.state == "open" then open = open + 1 end
@@ -1048,7 +1055,7 @@ local function buildHome(body)
 		-- can put the title or the picks under the card
 		s.emptyUnder = nil
 		if mine then
-			bc.row:SetTitle(W.Lf("Your bounty: %s for %s", money(N(mine.copper) or 0), mine.place))
+			bc.row:SetTitle(W.Lf("Your bounty: %s for %s", money(N(mine.copper) or 0), W.PlaceLabel(mine.place)))
 			bc.row:SetSub(W.Lf("%s min", minutesLeft(mine)))
 			bc:ClearAllPoints()
 			bc:SetPoint("TOPLEFT", content, "TOPLEFT", PAD, -s.listTop)
@@ -1095,7 +1102,7 @@ local function buildHome(body)
 		end
 		if ud then
 			u.key = ud.key
-			u.title:SetText(udest)
+			u.title:SetText(W.PlaceLabel(udest))
 			u.sub:SetText(W.Lf("with %s", ud.service) .. (ud.state == "busy" and W.L[" · busy"] or ""))
 			u.price:SetText(money(ud.price))
 			u:ClearAllPoints()
@@ -1124,13 +1131,13 @@ local function buildHome(body)
 		if raidMain then
 			s.main:SetLabel(W.L["Request a summon"])
 		elseif ud then
-			s.main:SetLabel(W.Lf("Ride again · %s · %s", udest, money(ud.price)))
+			s.main:SetLabel(W.Lf("Ride again · %s · %s", W.PlaceLabel(udest), money(ud.price)))
 		end
 		clip:ClearAllPoints()
 		clip:SetPoint("TOPLEFT", sheet, "TOPLEFT", 0, -LIST_TOP)
 		clip:SetPoint("BOTTOMRIGHT", sheet, "BOTTOMRIGHT", 0, mainOn and (T.MAIN.foot + T.MAIN.h + 8) or 8)
 		if upl and not atHere(upl) and #list > 0 then
-			note:SetText(W.Lf("Your usual: %s - nobody's there right now", upl))
+			note:SetText(W.Lf("Your usual: %s - nobody's there right now", W.PlaceLabel(upl)))
 			note:ClearAllPoints()
 			note:SetPoint("TOPLEFT", content, "TOPLEFT", PAD + 2, -s.listTop)
 			s.listTop = s.listTop + 24
@@ -1171,7 +1178,7 @@ local function buildHome(body)
 			end
 			e:SetPoint("BOTTOMRIGHT", clip, "BOTTOMRIGHT", 0, 0)
 			if f then
-				e.title:SetText(f.place and W.Lf("No drivers to %s yet", f.place) or W.L["No drivers match that"])
+				e.title:SetText(f.place and W.Lf("No drivers to %s yet", W.PlaceLabel(f.place)) or W.L["No drivers match that"])
 			else
 				e.title:SetText(W.L["No drivers online"])
 			end
@@ -1223,7 +1230,7 @@ local function buildHome(body)
 				if e.pulse.running then e.pulse:Stop() end
 			elseif bplace then
 				e.title:SetPoint("TOP", e, "TOP", 0, -10)
-				e.title:SetText(W.Lf("Nobody summons to %s right now", bplace))
+				e.title:SetText(W.Lf("Nobody summons to %s right now", W.PlaceLabel(bplace)))
 				if e.pulse.running then e.pulse:Stop() end
 				bb.Paint()
 			elseif plain then
@@ -1275,7 +1282,7 @@ local function buildHome(body)
 			local subHours = nil
 			if ownEmpty then
 				e.sub:SetText(own.state == "paused" and W.L["Riders see you as paused. Open up on the Drive tab to take riders."]
-					or W.Lf("Riders see you in %s for %s. No other drivers are online.", ownPlace(own), money(N(own.price) or 0)))
+					or W.Lf("Riders see you in %s for %s. No other drivers are online.", W.PlaceLabel(ownPlace(own)), money(N(own.price) or 0)))
 			elseif bplace then
 				local mine2 = UI.BountyMine()
 				e.sub:SetText((mine2 and W.SamePlace and call(W.SamePlace, mine2.place, bplace)) and W.L["Your bounty is up: drivers see you want it."]

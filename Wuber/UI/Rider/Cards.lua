@@ -282,8 +282,8 @@ local function buildCard(parent)
 	end, function(self)
 		local d = self.view
 		if not d then return nil end
-		local lines = W.Lf("%s summons you to %s for %s.", d.name, d.dest, money(d.price))
-		if d.summoner then lines = W.Lf("%s runs it; %s (a Warlock) summons you to %s for %s. You pay %s.", d.name, d.summoner, d.dest, money(d.price), d.summoner) end
+		local lines = W.Lf("%s summons you to %s for %s.", d.name, W.PlaceLabel(d.dest), money(d.price))
+		if d.summoner then lines = W.Lf("%s runs it; %s (a Warlock) summons you to %s for %s. You pay %s.", d.name, d.summoner, W.PlaceLabel(d.dest), money(d.price), d.summoner) end
 		-- (design 2) the crown after the name is gone: its words are here
 		if d.creator then lines = lines .. W.L[" A Wuber founder. Wuber was made by this driver's team."] end
 		local look = T.PioneerLook(d.key) -- the shipped list only; a founder: none
@@ -572,7 +572,7 @@ local function fillCard(c, d, glow, hold)
 	local note = noteOf and noteOf(d)
 	local quiet = heardText(d)
 	c.quiet = quiet ~= nil
-	c.subText = W.Lf("To %s", d.dest) .. (note and (" · " .. note) or "") .. " · " .. (d.summoner and W.Lf("Summoned by %s", d.summoner) or helpersText(d))
+	c.subText = W.Lf("To %s", W.PlaceLabel(d.dest)) .. (note and (" · " .. note) or "") .. " · " .. (d.summoner and W.Lf("Summoned by %s", d.summoner) or helpersText(d))
 		.. (state and (" · " .. state) or "") .. (quiet and (" · " .. quiet) or "")
 	-- (Group Finder) a driver the last search found listed there: the second line says where (it wraps, nothing is cut)
 	local GF = W.GroupFinder
@@ -692,7 +692,7 @@ local function buildSearch(sheet)
 			for _, d in ipairs(UI.Drivers()) do
 				if matches(d, f) then any = true break end
 			end
-			if not any then UI.Toast(W.Lf("No drivers to %s right now", f.place), "info") end
+			if not any then UI.Toast(W.Lf("No drivers to %s right now", W.PlaceLabel(f.place)), "info") end
 		elseif f then
 			local any = false
 			for _, d in ipairs(UI.Drivers()) do

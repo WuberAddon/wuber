@@ -20,6 +20,8 @@ function X.install(L, W)
 	if not (okm and type(Mail) == "table" and type(Mail.RiderLine) == "function" and type(DR) == "table" and type(DR.MailNote) == "function") then
 		return added
 	end
+	-- the longest line in the client's own words (English: X.LINE, byte for byte)
+	local LINE = W.L["Still owe the fare?"] .. " " .. W.Lf("Send %s to %s by mail, subject %s.", W.Money(1234567), "Wolfgangbert Longsurname", "Wuber")
 	local K = L.PhotoKit
 	local function shotStub(tbl, key, value)
 		local t = K and type(K.tour) == "function" and K.tour()
@@ -51,14 +53,14 @@ function X.install(L, W)
 				ride.arrivedAt = type(time) == "function" and time() or 1
 				ride.price, ride.paidSoFar = 1234567, nil
 				ride.payee, ride.payto = "Wolfgangbert Longsurname", "Wolfgangbert"
-				if Mail.RiderLine(ride) ~= X.LINE then return "the line is not the longest: " .. tostring(Mail.RiderLine(ride)) end
+				if Mail.RiderLine(ride) ~= LINE then return "the line is not the longest: " .. tostring(Mail.RiderLine(ride)) end
 				w.Fire("RIDE")
 				w.UI.Show("done")
 				local scr = type(w.UI.state) == "table" and type(w.UI.state.screens) == "table" and w.UI.state.screens.done
 				if type(scr) == "table" and type(scr.update) == "function" then scr.update() end
 				-- the scene checks itself: the card shows the line (a shot of something else would prove nothing)
 				local text = type(scr) == "table" and scr.unpaidText and scr.unpaidText:GetText() or ""
-				if not tostring(text):find(X.LINE, 1, true) then return "the unpaid card does not show the mail line" end
+				if not tostring(text):find(LINE, 1, true) then return "the unpaid card does not show the mail line" end
 				return true
 			end })
 	end

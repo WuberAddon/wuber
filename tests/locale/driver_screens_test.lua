@@ -12,6 +12,8 @@ local FAKE_PACK = table.concat({
 	"W.LocalePacks = W.LocalePacks or {}",
 	"W.LocalePacks.deDE = function(L)",
 	"	setmetatable(L, { __index = function(_, key) return '" .. MARK .. "' .. key end })",
+	-- W.LC reads a context key raw (no fall-through to the marked lookup): a word with two meanings has its own entry
+	"	L['button: Open'] = '" .. MARK .. "button: Open'",
 	"end",
 }, "\n")
 
@@ -43,7 +45,7 @@ test("locale driver: the console (Build, Draw, State) shows its words in the cli
 	local d, w = germanDriver()
 	eq(d.W.Locale.Code(), "deDE", "the fake German client")
 	T.openDrive(d)
-	expect(d, { "Open", "Riders", "Crew" }, "console")
+	expect(d, { "button: Open", "Riders", "Crew" }, "console")
 	T.clean(w)
 end)
 

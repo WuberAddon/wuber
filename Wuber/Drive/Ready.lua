@@ -124,7 +124,9 @@ function DR.Refuse(name, text)
 	local r = DR.refusals[key]
 	local now = GetTime()
 	if r and now - r.at < 600 then return end
-	DR.refusals[key] = { name = DR.CleanName(name) or name, key = key, reason = e.reason ~= "" and e.reason or W.L["you are on our blocked list"], at = now }
+	-- (a block without a reason: Wuber's own words are put in when the whisper is made, in the language other players are written
+	-- to, Drive.Chat's DR.Text; nothing translated is kept here)
+	DR.refusals[key] = { name = DR.CleanName(name) or name, key = key, reason = e.reason, noReason = e.reason == "" or nil, at = now }
 	DR.Changed()
 end
 

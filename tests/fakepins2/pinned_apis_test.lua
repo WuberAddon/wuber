@@ -52,7 +52,7 @@ local PINS = {
 		rank = 3,
 		api = ":SetText",
 		ledgerCalls = 541,
-		wuberFirst = "Wuber/Theme/Widgets.lua:293",
+		wuberFirst = "Wuber/Theme/Widgets.lua:311",
 		harness = "tests/harness.lua:1383",
 		harnessToken = "function FontString:SetText(",
 		blizzDoc = "Blizzard_APIDocumentationGenerated/SimpleFontStringAPIDocumentation.lua:664",
@@ -74,20 +74,8 @@ local PINS = {
 	},
 	{
 		rank = 5,
-		api = ":SetSize",
-		ledgerCalls = 338,
-		wuberFirst = "Wuber/Theme/Tokens.lua:652",
-		harness = "tests/harness.lua:984",
-		harnessToken = "function Region:SetSize(",
-		blizzDoc = "Blizzard_APIDocumentationGenerated/SimpleScriptRegionResizingAPIDocumentation.lua:163",
-		blizzUI = "Blizzard_SharedXML/PixelUtil.lua:49",
-		fakeGap = "FAKE-GAPS job 102: SetSize updates GetWidth/GetHeight immediately, coalesces OnSizeChanged into one call only when dimensions change, yields to two-point opposite anchors until cleared, and blocks protected frames in combat",
-		test = "fakepins2 b20 :SetSize [tests/harness.lua:984 | Blizzard_APIDocumentationGenerated/SimpleScriptRegionResizingAPIDocumentation.lua:163]: single OnSizeChanged dispatch, idempotence, two-anchor span override, strict numeric args, and combat lockdown",
-	},
-	{
-		rank = 6,
 		api = ":SetWidth",
-		ledgerCalls = 333,
+		ledgerCalls = 363,
 		wuberFirst = "Wuber/Theme/Tokens.lua:780",
 		harness = "tests/harness.lua:982",
 		harnessToken = "function Region:SetWidth(",
@@ -95,6 +83,18 @@ local PINS = {
 		blizzUI = "Blizzard_SharedXML/PixelUtil.lua:39",
 		fakeGap = "FAKE-GAPS Round 29 & Round 31: FontString:SetWidth sets H.textRoom so narrow single-line text flips IsTruncated() true (driving Wuber T.Fit shrink) while SetWidth(0) leaves room unbounded; Frame:SetWidth fires OnSizeChanged(w, h or 0)",
 		test = "fakepins2 b20 :SetWidth [tests/harness.lua:982 | Blizzard_APIDocumentationGenerated/SimpleScriptRegionResizingAPIDocumentation.lua:175]: OnSizeChanged default height, FontString truncation room and T.Fit shrink, and combat lockdown",
+	},
+	{
+		rank = 6,
+		api = ":SetSize",
+		ledgerCalls = 361,
+		wuberFirst = "Wuber/Theme/Tokens.lua:652",
+		harness = "tests/harness.lua:984",
+		harnessToken = "function Region:SetSize(",
+		blizzDoc = "Blizzard_APIDocumentationGenerated/SimpleScriptRegionResizingAPIDocumentation.lua:163",
+		blizzUI = "Blizzard_SharedXML/PixelUtil.lua:49",
+		fakeGap = "FAKE-GAPS job 102: SetSize updates GetWidth/GetHeight immediately, coalesces OnSizeChanged into one call only when dimensions change, yields to two-point opposite anchors until cleared, and blocks protected frames in combat",
+		test = "fakepins2 b20 :SetSize [tests/harness.lua:984 | Blizzard_APIDocumentationGenerated/SimpleScriptRegionResizingAPIDocumentation.lua:163]: single OnSizeChanged dispatch, idempotence, two-anchor span override, strict numeric args, and combat lockdown",
 	},
 	{
 		rank = 7,
@@ -122,20 +122,8 @@ local PINS = {
 	},
 	{
 		rank = 9,
-		api = ":SetVertexColor",
-		ledgerCalls = 156,
-		wuberFirst = "Wuber/Theme/Tokens.lua:653",
-		harness = "tests/harness.lua:1120",
-		harnessToken = "function Layered:SetVertexColor(",
-		blizzDoc = "Blizzard_APIDocumentationGenerated/SimpleRegionAPIDocumentation.lua:191",
-		blizzUI = "Blizzard_SharedXML/NineSlice.lua:323",
-		fakeGap = "FAKE-GAPS design round 1 / lab-real-facts: SetVertexColor defaults nilable alpha to 1 on LayeredRegions (absent on Frame), holds drawn vertex alpha while an Alpha animation plays on the region or ancestor, and applies once stopped",
-		test = "fakepins2 b20 :SetVertexColor [tests/harness.lua:1120 | Blizzard_APIDocumentationGenerated/SimpleRegionAPIDocumentation.lua:191]: LayeredRegion inheritance, default alpha 1, held vertex alpha under playing Alpha animation, and arg validation",
-	},
-	{
-		rank = 10,
 		api = ":SetHeight",
-		ledgerCalls = 155,
+		ledgerCalls = 163,
 		wuberFirst = "Wuber/Theme/Tokens.lua:814",
 		harness = "tests/harness.lua:983",
 		harnessToken = "function Region:SetHeight(",
@@ -143,6 +131,18 @@ local PINS = {
 		blizzUI = "Blizzard_SharedXML/PixelUtil.lua:44",
 		fakeGap = "FAKE-GAPS Round 29 & Round 30: FontString:SetHeight imposes a line cap via H.textTall (size * 1.2 per line) so wrapped multi-line text flips IsTruncated() true until height grows; Frame:SetHeight fires OnSizeChanged(w or 0, h) and blocks protected frames in combat",
 		test = "fakepins2 b20 :SetHeight [tests/harness.lua:983 | Blizzard_APIDocumentationGenerated/SimpleScriptRegionResizingAPIDocumentation.lua:124]: OnSizeChanged default width, wrapped FontString height-cap truncation, vertical anchor span override, and combat lockdown",
+	},
+	{
+		rank = 10,
+		api = ":SetVertexColor",
+		ledgerCalls = 159,
+		wuberFirst = "Wuber/Theme/Tokens.lua:653",
+		harness = "tests/harness.lua:1120",
+		harnessToken = "function Layered:SetVertexColor(",
+		blizzDoc = "Blizzard_APIDocumentationGenerated/SimpleRegionAPIDocumentation.lua:191",
+		blizzUI = "Blizzard_SharedXML/NineSlice.lua:323",
+		fakeGap = "FAKE-GAPS design round 1 / lab-real-facts: SetVertexColor defaults nilable alpha to 1 on LayeredRegions (absent on Frame), holds drawn vertex alpha while an Alpha animation plays on the region or ancestor, and applies once stopped",
+		test = "fakepins2 b20 :SetVertexColor [tests/harness.lua:1120 | Blizzard_APIDocumentationGenerated/SimpleRegionAPIDocumentation.lua:191]: LayeredRegion inheritance, default alpha 1, held vertex alpha under playing Alpha animation, and arg validation",
 	},
 }
 
@@ -296,7 +296,7 @@ test(PINS[2].test, function()
 end)
 
 -- 3. :SetText (tests/harness.lua:1383; Blizzard_APIDocumentationGenerated/SimpleFontStringAPIDocumentation.lua:664;
---    Blizzard_SharedXML/Shared/InputBox/InputBoxTemplates.lua:110; Wuber/Theme/Widgets.lua:293)
+--    Blizzard_SharedXML/Shared/InputBox/InputBoxTemplates.lua:110; Wuber/Theme/Widgets.lua:311)
 test(PINS[3].test, function()
 	local w, _, env = bare()
 	local f = env.CreateFrame("Frame", nil, env.UIParent)
@@ -404,7 +404,7 @@ end)
 
 -- 5. :SetSize (tests/harness.lua:984; Blizzard_APIDocumentationGenerated/SimpleScriptRegionResizingAPIDocumentation.lua:163;
 --    Blizzard_SharedXML/PixelUtil.lua:49; Wuber/Theme/Tokens.lua:652)
-test(PINS[5].test, function()
+test(PINS[6].test, function()
 	local w, c, env = bare()
 	local f = env.CreateFrame("Frame", nil, env.UIParent)
 	f:SetPoint("TOPLEFT", env.UIParent, "TOPLEFT", 10, -10)
@@ -461,7 +461,7 @@ end)
 
 -- 6. :SetWidth (tests/harness.lua:982; Blizzard_APIDocumentationGenerated/SimpleScriptRegionResizingAPIDocumentation.lua:175;
 --    Blizzard_SharedXML/PixelUtil.lua:39; Wuber/Theme/Tokens.lua:780)
-test(PINS[6].test, function()
+test(PINS[5].test, function()
 	local w = T.newWorld()
 	local r = T.rider(w, T.ANITA)
 	local env = r.env
@@ -620,7 +620,7 @@ end)
 
 -- 9. :SetVertexColor (tests/harness.lua:1120; Blizzard_APIDocumentationGenerated/SimpleRegionAPIDocumentation.lua:191;
 --    Blizzard_SharedXML/NineSlice.lua:323; Wuber/Theme/Tokens.lua:653)
-test(PINS[9].test, function()
+test(PINS[10].test, function()
 	local w, _, env = bare()
 	local f = env.CreateFrame("Frame", nil, env.UIParent)
 	eq(f.SetVertexColor, nil, "plain Frame has no SetVertexColor (LayeredRegion only)")
@@ -671,7 +671,7 @@ end)
 
 -- 10. :SetHeight (tests/harness.lua:983; Blizzard_APIDocumentationGenerated/SimpleScriptRegionResizingAPIDocumentation.lua:124;
 --     Blizzard_SharedXML/PixelUtil.lua:44; Wuber/Theme/Tokens.lua:814)
-test(PINS[10].test, function()
+test(PINS[9].test, function()
 	local w, c, env = bare()
 	local f = env.CreateFrame("Frame", nil, env.UIParent)
 	f:SetPoint("TOPLEFT", env.UIParent, "TOPLEFT", 20, -20)

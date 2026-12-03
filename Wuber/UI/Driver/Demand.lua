@@ -107,7 +107,7 @@ end
 -- "Serve it": the price and place sheet with that place chosen (only where the driver stands)
 local function serve(place)
 	if not Here(place) then
-		ScreensMod.toast(W.Lf("Go to %s to serve them: Wuber summons riders to where you stand", place), "info")
+		ScreensMod.toast(W.Lf("Go to %s to serve them: Wuber summons riders to where you stand", W.PlaceLabel(place)), "info")
 		return false
 	end
 	return D.ShowSheet("sheet", { dest = place }) == true
@@ -132,20 +132,21 @@ local function placeRow(parent, w)
 	r.sub:SetWidth(w - 38 - 12)
 	r.serve = T.Pill(r, W.L["Serve it"], "dark", 84, 26)
 	r.serve:SetPoint("TOPRIGHT", r, "TOPRIGHT", -10, -6)
+	D.RoomyPill(r.serve, 90, 9) -- (w4) a long translated word: the pill grows to where the place's room ends
 	safeScript(r.serve, "OnClick", function()
 		if r.e and serve(r.e.place) and r.onServe then r.onServe() end
 	end)
 	T.Tip(r.serve, W.L["Serve it"], function()
 		if r.e and not Here(r.e.place) then return W.L["Go there to serve them. Wuber summons riders to where you stand."] end
-		return W.Lf("Opens your price and place with %s chosen. Riders who wanted it hear you serve it.", r.e and r.e.place or W.L["this place"])
+		return W.Lf("Opens your price and place with %s chosen. Riders who wanted it hear you serve it.", r.e and W.PlaceLabel(r.e.place) or W.L["this place"])
 	end)
 	r:EnableMouse(true)
-	T.Tip(r, function() return r.e and r.e.place or W.L["Wanted"] end, function()
+	T.Tip(r, function() return r.e and W.PlaceLabel(r.e.place) or W.L["Wanted"] end, function()
 		return W.L["Riders pinned a bounty for this place: nobody summons there right now. A bounty is a wish, not a payment: they still pay your fare."]
 	end)
 	function r.Set(self, e)
 		self.e = e
-		self.place:SetText(e.place)
+		self.place:SetText(W.PlaceLabel(e.place)) -- (display only: self.e.place keeps the English name)
 		self.sub:SetText(detail(e))
 		local here = Here(e.place)
 		self.serve:SetStyle(here and "primary" or "dark")
@@ -188,7 +189,7 @@ local function drawLine(v, y)
 	end
 	local top = list[1]
 	local more = #list > 1 and (" · " .. W.Lf("+%d more", #list - 1)) or ""
-	b.text:SetText(W.Plural(top.riders, "%d rider wants %s", "%d riders want %s", top.place) .. more)
+	b.text:SetText(W.Plural(top.riders, "%d rider wants %s", "%d riders want %s", W.PlaceLabel(top.place)) .. more)
 	b:ClearAllPoints()
 	b:SetPoint("TOPLEFT", v.scroll.content, "TOPLEFT", PAD, -y)
 	b:Show()
@@ -261,6 +262,11 @@ function D.DemandCard(parent, w)
 	card.sub:SetPoint("TOPRIGHT", card, "TOPRIGHT", -4, -2)
 	card.sub:SetWidth(w - 130)
 	card.sub:SetText(W.L["a wish, not a payment"])
+	-- (w4) a translated heading wider than its half of the line: the wish takes what is left (English keeps w - 130)
+	if W.Locale and W.Locale.Active and W.Locale.Active() and T.poppins ~= false and card.head.wuberBase then
+		local hw = math.ceil(T.MeasureText(card.head.wuberText or "", card.head.wuberBase, card.head.wuberWeight) * 1.06) + 1
+		card.sub:SetWidth(math.max(60, math.min(w - 130, w - 8 - hw - 6)))
+	end
 	card:EnableMouse(true)
 	T.Tip(card, W.L["Wanted nearby"], W.L["Riders pinned bounties for these places: nobody summons there right now. They still pay your fare; Wuber never moves gold."])
 	card.rows = {}

@@ -28,7 +28,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 DEFAULT_RULES = os.path.join(HERE, "release-text-rules.txt")
-RELEASE_GLOBS = ["release/*.md", "release/*.txt", "release/*.html", "docs/release-notes-*.md", "docs/curseforge-page.md"]
+RELEASE_GLOBS = ["release/*.md", "release/changes/*.md", "release/*.txt", "release/*.html", "docs/release-notes-*.md", "docs/curseforge-page.md"]
 BRANCH_OK = re.compile(r"^(claude|author|google)/[a-z0-9][a-z0-9._-]*$")
 # which kinds apply to which kind of text
 APPLIES = {

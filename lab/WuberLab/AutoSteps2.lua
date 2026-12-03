@@ -221,7 +221,7 @@ screen({ id = "a_bug_report", side = "settings",
 -- does not stand in for the old step; it only says the button did not flip here.
 screen({ id = "a_pause_closed", side = "driver", title = "Drive while closed: the dimmed Pause, clicked, still says Pause",
 	run = function(W)
-		return P.console(W, { open = false, queue = {}, plan = { color = "off", title = "Closed", sub = "tap Open to take riders" } })
+		return P.console(W, { open = false, queue = {}, plan = function(W) return { color = "off", title = P.say(W, "Closed"), sub = "tap Open to take riders" } end })
 	end,
 	post = function(W)
 		local d = data()

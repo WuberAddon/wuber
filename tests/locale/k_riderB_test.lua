@@ -38,16 +38,16 @@ test("locale k riderB: Booking's verdicts fill the places of the pack's sentence
 	eq(en, "Summon wins by 7 min", "English: summon wins, exact")
 	eq(de, "[de] Summon wins by 7 min", "German: summon wins, exact")
 	local info = { timeSaved = 420, flyAbout = true, crossing = "zeppelin", flightCost = 0, fare = 5000 }
-	en, de = bothWays(W, { "The %s costs nothing, about %s slower", "zeppelin" }, function() return Booking.Verdict(info, -5000) end)
+	en, de = bothWays(W, { "The zeppelin costs nothing, about %s slower" }, function() return Booking.Verdict(info, -5000) end)
 	eq(en, "The zeppelin costs nothing, about 7 min slower", "English: the crossing costs nothing")
-	eq(de, "[de] The [de] zeppelin costs nothing, about 7 min slower", "German: the crossing costs nothing")
+	eq(de, "[de] The zeppelin costs nothing, about 7 min slower", "German: the crossing costs nothing")
 	local fly = { timeSaved = 120, flightCost = 1000, fare = 6000 }
 	en, de = bothWays(W, { "Flying is %s cheaper, %s slower" }, function() return Booking.Verdict(fly, -5000) end)
 	eq(en, "Flying is 50s cheaper, 2 min slower", "English: flying is cheaper")
 	eq(de, "[de] Flying is 50s cheaper, 2 min slower", "German: flying is cheaper")
-	en, de = bothWays(W, { "The %s wins", "boat" }, function() return Booking.Verdict({ timeSaved = 0, crossing = "boat", flightCost = 0, fare = 0 }, -5000) end)
+	en, de = bothWays(W, { "The boat wins" }, function() return Booking.Verdict({ timeSaved = 0, crossing = "boat", flightCost = 0, fare = 0 }, -5000) end)
 	eq(en, "The boat wins", "English: the boat wins")
-	eq(de, "[de] The [de] boat wins", "German: the boat wins")
+	eq(de, "[de] The boat wins", "German: the boat wins")
 	T.clean(w)
 end)
 

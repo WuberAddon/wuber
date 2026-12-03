@@ -114,7 +114,7 @@ local function tradeOpen()
 end
 
 local function foundTexts(rv)
-	local who, dest, price = rv.short, rv.dest, money(UI.PayTotal(rv))
+	local who, dest, price = rv.short, W.PlaceLabel(rv.dest), money(UI.PayTotal(rv)) -- (dest is shown only: the label)
 	local payto = rv.payto or who
 	local st = rv.state
 	if rv.portalUp then
@@ -225,6 +225,13 @@ local function kitchenTick(s, rv)
 	if not text then
 		if k:IsShown() then k:Hide() end
 		return false
+	end
+	-- a longer line in another language wraps, never cut; only while Wuber shows one: an English line with a wide caster name
+	-- ("Mmmmmmmmmmmm is getting ready") stays one smaller line in the 36 high card, as it always was
+	local lines = (W.Locale and W.Locale.Active and W.Locale.Active()) and 2 or nil
+	if k.text.wuberLines ~= lines then
+		k.text.wuberLines = lines
+		if not lines then Try(k.text, "SetWordWrap", false) end
 	end
 	k.text:SetText(text)
 	for i, pip in ipairs(k.pips) do
@@ -548,7 +555,13 @@ local function buildFound(body)
 		n.dot:SetPoint("CENTER", n, "CENTER")
 		n.pulse = A.Pulse(n, { size = 34, colour = "magenta", alpha = 0.6, period = 1.6, rings = 2, start = false })
 		n.label = T.Text(prog, "caption", "muted", "CENTER", "medium")
-		n.label:SetPoint("TOP", n, "BOTTOM", 0, -12) -- (ING-09) the pulse ring reaches 9 under the node: the words start clear of it
+		-- (a longer word in another language: the first step's word moves right until it is inside the window; English stays put)
+		local dx = 0
+		if i == 1 and type(T.MeasureText) == "function" then
+			local half = math.ceil((N(T.MeasureText(name, "caption", "medium")) or 0) * 1.06 / 2)
+			if half > STEP_X0 - 3 then dx = half - (STEP_X0 - 3) end
+		end
+		n.label:SetPoint("TOP", n, "BOTTOM", dx, -12) -- (ING-09) the pulse ring reaches 9 under the node: the words start clear of it
 		n.label:SetText(name)
 		s.nodes[i] = n
 	end
@@ -623,7 +636,13 @@ local function buildFound(body)
 	s.passHit:EnableMouse(true)
 	T.Tip(s.passHit, W.L["Passphrase"], W.L["Your driver sees the same words."])
 	s.passHit:Hide()
-	s.share = T.Pill(head, W.L["Share"], "dark", 92, 30)
+	-- (a longer word in another language: as wide as its words, as the share pills are; English keeps 92)
+	local shareW = 92
+	if type(T.MeasureText) == "function" then
+		local okm, m = pcall(T.MeasureText, W.L["Share"], "sub", "medium")
+		if okm and tonumber(m) then shareW = math.max(shareW, math.ceil(tonumber(m) * 1.06) + 32) end
+	end
+	s.share = T.Pill(head, W.L["Share"], "dark", shareW, 30)
 	s.share:SetPoint("TOPRIGHT", f, "TOPRIGHT", -PAD, -((UI.HEAD_ROW or 44) + 4)) -- (design 2, C) under the window's buttons (the chip's corner)
 	safeScript(s.share, "OnClick", function()
 		-- only reached when the secure share button isn't over it (combat, not grouped)
@@ -686,6 +705,12 @@ local function buildFound(body)
 		b:RegisterForClicks("LeftButtonUp")
 		function b.Paint(self, top, bottom, on)
 			self.on = on and true or false
+			-- "No tip" in a longer language wraps, never cut; only while Wuber shows one (a long English amount shrinks, as it always did)
+			local lines = (W.Locale and W.Locale.Active and W.Locale.Active()) and 2 or nil
+			if self.top.wuberLines ~= lines then
+				self.top.wuberLines = lines
+				if not lines then Try(self.top, "SetWordWrap", false) end
+			end
 			self.top:SetText(top or "")
 			self.bottom:SetText(bottom or "")
 			self.top:ClearAllPoints()
@@ -958,7 +983,7 @@ local function buildFound(body)
 		end
 		card.avatar:SetVertexColor(T.RGB(creator and "goldDeep" or "accent"))
 		card.price:SetText(money(rv.price))
-		card.dest:SetText(W.Lf("to %s", rv.dest))
+		card.dest:SetText(W.Lf("to %s", W.PlaceLabel(rv.dest)))
 		setShown(card, not paying)
 		-- progress
 		local reached = REACHED[rv.state] or 1

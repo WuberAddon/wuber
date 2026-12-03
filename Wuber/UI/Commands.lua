@@ -277,7 +277,7 @@ local function status()
 	end
 	local r = W.ride
 	if r then
-		say(W.Lf("Your ride: %s, %s with %s.", tostring(r.state), tostring(r.dest), W.Short(r.driver)))
+		say(W.Lf("Your ride: %s, %s with %s.", tostring(r.state), W.PlaceLabel(tostring(r.dest)), W.Short(r.driver)))
 	end
 	local n = W.net
 	say(W.Lf("Messages: %s sent, %s heard, %s failed, %s waiting.", n.sent, n.heard, n.failed, W.QueueLength()))
