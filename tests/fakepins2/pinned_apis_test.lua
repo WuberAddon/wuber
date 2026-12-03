@@ -28,7 +28,7 @@ local PINS = {
 		rank = 1,
 		api = ":SetPoint",
 		ledgerCalls = 1514,
-		wuberFirst = "Wuber/Theme/Tokens.lua:699",
+		wuberFirst = "Wuber/Theme/Tokens.lua:707",
 		harness = "tests/harness.lua:906",
 		harnessToken = "function Region:SetPoint(",
 		blizzDoc = "Blizzard_APIDocumentationGenerated/SimpleScriptRegionResizingAPIDocumentation.lua:135",
@@ -40,7 +40,7 @@ local PINS = {
 		rank = 2,
 		api = ":Hide",
 		ledgerCalls = 631,
-		wuberFirst = "Wuber/Theme/Tokens.lua:292",
+		wuberFirst = "Wuber/Theme/Tokens.lua:298",
 		harness = "tests/harness.lua:794",
 		harnessToken = "function Region:Hide()",
 		blizzDoc = "Blizzard_APIDocumentationGenerated/SimpleFrameAPIDocumentation.lua:687",
@@ -76,7 +76,7 @@ local PINS = {
 		rank = 5,
 		api = ":SetSize",
 		ledgerCalls = 338,
-		wuberFirst = "Wuber/Theme/Tokens.lua:644",
+		wuberFirst = "Wuber/Theme/Tokens.lua:652",
 		harness = "tests/harness.lua:984",
 		harnessToken = "function Region:SetSize(",
 		blizzDoc = "Blizzard_APIDocumentationGenerated/SimpleScriptRegionResizingAPIDocumentation.lua:163",
@@ -88,7 +88,7 @@ local PINS = {
 		rank = 6,
 		api = ":SetWidth",
 		ledgerCalls = 333,
-		wuberFirst = "Wuber/Theme/Tokens.lua:772",
+		wuberFirst = "Wuber/Theme/Tokens.lua:780",
 		harness = "tests/harness.lua:982",
 		harnessToken = "function Region:SetWidth(",
 		blizzDoc = "Blizzard_APIDocumentationGenerated/SimpleScriptRegionResizingAPIDocumentation.lua:175",
@@ -100,7 +100,7 @@ local PINS = {
 		rank = 7,
 		api = ":Show",
 		ledgerCalls = 305,
-		wuberFirst = "Wuber/Theme/Tokens.lua:674",
+		wuberFirst = "Wuber/Theme/Tokens.lua:682",
 		harness = "tests/harness.lua:790",
 		harnessToken = "function Region:Show()",
 		blizzDoc = "Blizzard_APIDocumentationGenerated/SimpleFrameAPIDocumentation.lua:1539",
@@ -124,7 +124,7 @@ local PINS = {
 		rank = 9,
 		api = ":SetVertexColor",
 		ledgerCalls = 156,
-		wuberFirst = "Wuber/Theme/Tokens.lua:645",
+		wuberFirst = "Wuber/Theme/Tokens.lua:653",
 		harness = "tests/harness.lua:1120",
 		harnessToken = "function Layered:SetVertexColor(",
 		blizzDoc = "Blizzard_APIDocumentationGenerated/SimpleRegionAPIDocumentation.lua:191",
@@ -136,7 +136,7 @@ local PINS = {
 		rank = 10,
 		api = ":SetHeight",
 		ledgerCalls = 155,
-		wuberFirst = "Wuber/Theme/Tokens.lua:806",
+		wuberFirst = "Wuber/Theme/Tokens.lua:814",
 		harness = "tests/harness.lua:983",
 		harnessToken = "function Region:SetHeight(",
 		blizzDoc = "Blizzard_APIDocumentationGenerated/SimpleScriptRegionResizingAPIDocumentation.lua:124",
@@ -147,7 +147,7 @@ local PINS = {
 }
 
 -- 1. :SetPoint (tests/harness.lua:906; Blizzard_APIDocumentationGenerated/SimpleScriptRegionResizingAPIDocumentation.lua:135;
---    Blizzard_SharedXMLBase/AnchorUtil.lua:47; Wuber/Theme/Tokens.lua:699)
+--    Blizzard_SharedXMLBase/AnchorUtil.lua:47; Wuber/Theme/Tokens.lua:707)
 test(PINS[1].test, function()
 	local w, c, env = bare()
 	local parent = env.CreateFrame("Frame", "WuberPin2Parent", env.UIParent)
@@ -229,7 +229,7 @@ test(PINS[1].test, function()
 end)
 
 -- 2. :Hide (tests/harness.lua:794; Blizzard_APIDocumentationGenerated/SimpleFrameAPIDocumentation.lua:687;
---    Blizzard_APIDocumentationGenerated/SimpleScriptRegionAPIDocumentation.lua:357; Wuber/Theme/Tokens.lua:292)
+--    Blizzard_APIDocumentationGenerated/SimpleScriptRegionAPIDocumentation.lua:357; Wuber/Theme/Tokens.lua:298)
 test(PINS[2].test, function()
 	local w, c, env = bare()
 	local parent = env.CreateFrame("Frame", nil, env.UIParent)
@@ -403,7 +403,7 @@ test(PINS[4].test, function()
 end)
 
 -- 5. :SetSize (tests/harness.lua:984; Blizzard_APIDocumentationGenerated/SimpleScriptRegionResizingAPIDocumentation.lua:163;
---    Blizzard_SharedXML/PixelUtil.lua:49; Wuber/Theme/Tokens.lua:644)
+--    Blizzard_SharedXML/PixelUtil.lua:49; Wuber/Theme/Tokens.lua:652)
 test(PINS[5].test, function()
 	local w, c, env = bare()
 	local f = env.CreateFrame("Frame", nil, env.UIParent)
@@ -460,7 +460,7 @@ test(PINS[5].test, function()
 end)
 
 -- 6. :SetWidth (tests/harness.lua:982; Blizzard_APIDocumentationGenerated/SimpleScriptRegionResizingAPIDocumentation.lua:175;
---    Blizzard_SharedXML/PixelUtil.lua:39; Wuber/Theme/Tokens.lua:772)
+--    Blizzard_SharedXML/PixelUtil.lua:39; Wuber/Theme/Tokens.lua:780)
 test(PINS[6].test, function()
 	local w = T.newWorld()
 	local r = T.rider(w, T.ANITA)
@@ -488,7 +488,7 @@ test(PINS[6].test, function()
 	fs:SetWidth(0)
 	eq(fs:IsTruncated(), false, "SetWidth(0) leaves H.textRoom unbounded (not truncated)")
 
-	-- Wuber T.Text hook on SetWidth triggers T.Fit font step-down when room is tight (Wuber/Theme/Tokens.lua:622-626)
+	-- Wuber T.Text hook on SetWidth triggers T.Fit font step-down when room is tight (Wuber/Theme/Tokens.lua:630-634)
 	local lbl = r.W.Theme.Text(f, 14, "white", "LEFT", "medium")
 	lbl:SetText("Summon to Feathermoon Stronghold")
 	lbl:SetWidth(400)
@@ -509,7 +509,7 @@ test(PINS[6].test, function()
 end)
 
 -- 7. :Show (tests/harness.lua:790; Blizzard_APIDocumentationGenerated/SimpleFrameAPIDocumentation.lua:1539;
---    Blizzard_APIDocumentationGenerated/SimpleScriptRegionAPIDocumentation.lua:751; Wuber/Theme/Tokens.lua:674)
+--    Blizzard_APIDocumentationGenerated/SimpleScriptRegionAPIDocumentation.lua:751; Wuber/Theme/Tokens.lua:682)
 test(PINS[7].test, function()
 	local w, c, env = bare()
 	local parent = env.CreateFrame("Frame", nil, env.UIParent)
@@ -619,7 +619,7 @@ test(PINS[8].test, function()
 end)
 
 -- 9. :SetVertexColor (tests/harness.lua:1120; Blizzard_APIDocumentationGenerated/SimpleRegionAPIDocumentation.lua:191;
---    Blizzard_SharedXML/NineSlice.lua:323; Wuber/Theme/Tokens.lua:645)
+--    Blizzard_SharedXML/NineSlice.lua:323; Wuber/Theme/Tokens.lua:653)
 test(PINS[9].test, function()
 	local w, _, env = bare()
 	local f = env.CreateFrame("Frame", nil, env.UIParent)
@@ -670,7 +670,7 @@ test(PINS[9].test, function()
 end)
 
 -- 10. :SetHeight (tests/harness.lua:983; Blizzard_APIDocumentationGenerated/SimpleScriptRegionResizingAPIDocumentation.lua:124;
---     Blizzard_SharedXML/PixelUtil.lua:44; Wuber/Theme/Tokens.lua:806)
+--     Blizzard_SharedXML/PixelUtil.lua:44; Wuber/Theme/Tokens.lua:814)
 test(PINS[10].test, function()
 	local w, c, env = bare()
 	local f = env.CreateFrame("Frame", nil, env.UIParent)
