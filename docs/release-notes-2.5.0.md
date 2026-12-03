@@ -20,6 +20,7 @@ Wuber 2.5.0 brings translations for nine languages (not switched on yet) and a n
 ### Fixed
 
 * **Paused drivers (drivers):** a driver Wuber has paused by itself (away, in an instance, on a flight, crew short) now shows as paused to riders, in the console, the small console and `/wuber drive status`, and declines app requests. (#393, #416)
+* **Earnings (drivers):** the "Try <day> <hour>" hint is no longer shown for a period with no rides and no open time, and on a German, French, Spanish (Spain), Portuguese or Russian client with the language on, the figures use a decimal comma.
 * **Advertise (drivers):** greyed while the crew is not complete. (#371)
 * **Advertise on other-language clients (drivers):** the button finds the game's channels by their local names. (#369)
 * **Reading chat (drivers):** "im free now" is no longer read as an offer of nothing, and "5g, will tip 20s" reads as 5g. (#388, #382)

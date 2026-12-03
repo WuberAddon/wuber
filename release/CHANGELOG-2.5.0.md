@@ -21,6 +21,8 @@ This is everything since Wuber 2.4.9 (the v2.4.9 tag), newest first. Nothing her
 - **A tip paid in a second trade counts as a tip:** the Earnings page counted it, but the customer's row said "no tip". (#383)
 - **A driver's replies to junk requests are capped:** whispers from other players asking for rides under the minimum fare, or accepting rides nobody asked for, can no longer fill your send queue and delay a real rider's answer. (#385)
 - **The Crew page wraps a member's news line:** with "Share notes with my own accounts" off, "not heard lately · not in your group" is no longer cut short. (#367)
+- **The Earnings page no longer suggests a time to try when it has nothing to go on:** the "Try <day> <hour>" hint is not shown for a period with no rides and no open time.
+- **Earnings figures use a decimal comma in five languages:** on a German, French, Spanish (Spain), Portuguese or Russian client with the language switched on, figures such as "1,7g" and "2,4 h" are written with a comma. English and the other languages keep the point; the saved target and the gold you type are not changed.
 - **The driver visibility lines in Settings fit small windows:** the block that tells a driver what other players can see about them is no longer cut off at 1024x768 and 1366x768. (#387)
 
 ## For riders
@@ -41,6 +43,7 @@ This is everything since Wuber 2.4.9 (the v2.4.9 tag), newest first. Nothing her
 Nothing here is visible in the game.
 - The offline fake game can now play a German, French, Spanish, Portuguese, Russian, Korean or Chinese client, so language bugs show in tests (#369).
 - The behaviour-transcript baseline works again on a release tree (#392).
+- Each pull request can carry its own changelog line in `release/changes/`, and `tools/release-warm.py` builds the changelog and player text drafts from them, so pull requests no longer conflict over the changelog.
 - New guard, mutation, button-probe and pinned-API tests, a crew-rule bug-hunt and a study of other summon addons' features (#399, #400, #405, #406, #407).
 
 ## Things to try if you want to double-check
@@ -52,4 +55,4 @@ Nothing here is visible in the game.
 ## Maintainer notes (not for players; not copied to CurseForge)
 - **LANGUAGES ON IN THIS RELEASE: (filled in by the maintainer; none on this branch, `W.Locale.ON` is empty)**
 - The change that switches languages on adds its own lines to this file, to `docs/release-notes-2.5.0.md` and to the What's new card, and rewrites the first bullet under "What changes" (it says no language is on).
-- Words that need the maintainer's yes: the What's new card, the first two bullets under "What changes", and the bullets for #371, #388, #393, #415 and #416 (merged as drafts).
+- Words that need the maintainer's yes: the What's new card, the first two bullets under "What changes", the two Earnings bullets, and the bullets for #371, #388, #393, #415 and #416 (merged as drafts).
