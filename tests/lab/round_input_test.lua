@@ -222,3 +222,16 @@ test("lab round input: the Lab's own addon whispers never stop a tour; Wuber's s
 	ok(L.PhotoIsReal("CHAT_MSG_WHISPER", "hi", "Mia Runner"), "a whisper")
 	clean(w)
 end)
+
+-- (job 4588) other addons' whispers never stop a tour (a capital city is full of them); only Wuber's own prefixes count
+test("lab round input: only Wuber's own addon whispers stop a tour, other addons' never do", function()
+	local w, c, L, W = world()
+	eq(L.PhotoIsReal("CHAT_MSG_ADDON", "OtherAddon", "x", "WHISPER", "Mia Runner"), nil, "another addon's whisper")
+	eq(L.PhotoIsReal("CHAT_MSG_ADDON", "WLAB", "SIM~hi", "WHISPER", "Farra Way"), nil, "the Lab's own")
+	eq(L.PhotoIsReal("CHAT_MSG_ADDON", "WUBER", "x", "PARTY", "Mia Runner"), nil, "not a whisper")
+	local why = L.PhotoIsReal("CHAT_MSG_ADDON", "WUBER", "x", "WHISPER", "Mia Runner-SomeRealm")
+	eq(why, "a Wuber message from Mia Runner", "WUBER whisper names the sender, realm cut off")
+	ok(L.PhotoIsReal("CHAT_MSG_ADDON", "WUBERT", "x", "WHISPER", "Mia Runner"), "WUBERT (the driver one) counts")
+	ok(L.PhotoIsReal("CHAT_MSG_WHISPER", "hi", "Mia Runner"), "a plain whisper")
+	clean(w)
+end)

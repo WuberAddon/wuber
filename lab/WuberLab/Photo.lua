@@ -384,10 +384,32 @@ local function labPrefix(prefix)
 	if type(prefix) ~= "string" then return false end
 	return prefix == (L.PLAN_PREFIX or "WLAB") or prefix:sub(1, 4) == "WLAB" or prefix:sub(1, 8) == "WuberLab"
 end
+-- (job 4588) only an addon whisper with one of Wuber's own prefixes counts (W.PREFIX "WUBER" in Net/Inbox.lua, DR.TPREFIX
+-- "WUBERT" in Drive/Team.lua and Drive/Bell.lua: every RegisterAddonMessagePrefix in Wuber/). Other addons whisper all the time
+-- in a capital city and stopped a German Auto round at its start; Wuber does not hear any addon message while a tour runs.
+local function wuberPrefix(prefix)
+	prefix = L.plain(prefix)
+	if type(prefix) ~= "string" then return false end
+	local W = L.W and L.W()
+	local DR = type(W) == "table" and W.Drive or nil
+	return prefix == (type(W) == "table" and W.PREFIX or "WUBER") or prefix == "WUBER"
+		or prefix == (type(DR) == "table" and DR.TPREFIX or "WUBERT") or prefix == "WUBERT"
+end
+local function shortName(who)
+	who = L.plain(who)
+	if type(who) ~= "string" or who == "" then return "someone" end
+	who = who:match("^([^%-]+)") or who
+	if #who > 24 then who = who:sub(1, 24) .. "..." end
+	return who
+end
 function L.PhotoIsReal(event, ...)
 	if event == "CHAT_MSG_ADDON" then
-		if labPrefix((...)) then return nil end
-		return L.plain((select(3, ...))) == "WHISPER" and "an addon whisper from a real player" or nil
+		local prefix = (...)
+		if labPrefix(prefix) or not wuberPrefix(prefix) then return nil end
+		if L.plain((select(3, ...))) ~= "WHISPER" then return nil end
+		local who = shortName((select(4, ...)))
+		if L.Log then L.Log("photo", ("stopped by a Wuber addon whisper: prefix=%s from %s"):format(tostring(L.plain(prefix)), who)) end
+		return "a Wuber message from " .. who
 	end
 	return REAL[event]
 end
