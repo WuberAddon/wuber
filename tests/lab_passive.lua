@@ -828,7 +828,7 @@ test("lab passive: a real trade during the auto tour stops it first, then reache
 	for _, ev in ipairs({ "TRADE_SHOW", "TRADE_MONEY_CHANGED", "TRADE_ACCEPT_UPDATE", "TRADE_CLOSED", "CANCEL_SUMMON" }) do c2:fire(ev) end
 	ok(not L2.Touring(), "a manual tour stops for a real trade")
 	eq(L2.lastTour and L2.lastTour.reason, "a trade", "why")
-	eq(list(heard2), "TRADE_SHOW, TRADE_MONEY_CHANGED, TRADE_ACCEPT_UPDATE, TRADE_CLOSED, CANCEL_SUMMON", "Wuber heard all of it, after the tour had put its data back")
+	eq(list(heard2), "TRADE_SHOW; TRADE_MONEY_CHANGED; TRADE_ACCEPT_UPDATE; TRADE_CLOSED; CANCEL_SUMMON", "Wuber heard all of it, after the tour had put its data back")
 	eq(dbText(c2), before2, "WuberDB put back")
 	f2:SetScript("OnEvent", orig2)
 	clean(w2)
