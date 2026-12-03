@@ -22,12 +22,12 @@
 # Usage: bash tools/pr-checks.sh <repo or worktree> [--mode auto|fast|full] [--base REF] [--baseline FILE | --record FILE]
 #                                [--layout auto|full|quick|none] [--private FILE] [--shards N] [--no-suite]
 #                                [--suite | --full-suite] [--wide] [--plan]
-# WIDE MODE (release proofs and other whole-suite runs that should finish fast): --wide, or --suite with --shards above 4.
+# WIDE MODE (release proofs and other whole-suite runs that should finish fast): only the explicit --wide flag switches it on.
 #   --wide means the full gate with the whole suite at --shards N (default 16, at most 16). Wide mode needs the suite lock
 #   (WUBER_SUITE_LOCK set; refused with exit 2 without it, so nothing else heavy runs beside it), does not apply the game's
 #   2-shard limit (a release proof runs at its width also while the game runs), and prints "pr-checks: wide suite" lines with
-#   the start time and how long the suite took. Without --wide and with at most 4 shards nothing changes: default 4, and at
-#   most 2 shards while Wow.exe runs.
+#   the start time and how long the suite took. Without --wide nothing changes, --suite --shards N included: default 4,
+#   never more than 4, and at most 2 shards while Wow.exe runs.
 # --plan prints what would run ("pr-checks: plan mode=... suite=none|changed-files|whole layout=...") and runs nothing.
 # --mode fast on a branch that needs the full gate is refused (exit 2). --baseline and --record always mean the full gate.
 # CPU (tools/cpu-friendly.sh): the run drops itself to below-normal priority at the start, so every process it starts is
@@ -60,12 +60,12 @@ while [ $# -gt 0 ]; do
   shift
 done
 case "$mode" in auto|fast|full) ;; *) echo "pr-checks: --mode auto, fast or full, got $mode"; exit 2 ;; esac
-if ! [[ "$shards" =~ ^[0-9]+$ ]] || [ "$shards" -lt 1 ]; then echo "pr-checks: --shards $shards is not a count from 1 to 16; using 4"; shards=4; fi
-[ "$shards" -gt 16 ] && { echo "pr-checks: --shards $shards: at most 16; using 16"; shards=16; }
-# wide mode: --wide (default 16 shards), or --suite/--full-suite with more than 4 shards
-[ "$wide" = 1 ] && [ "$shards_given" = 0 ] && shards=16
-[ "$wholesuite" = 1 ] && [ "$shards" -gt 4 ] && wide=1
-[ "$wide" = 0 ] && [ "$shards" -gt 4 ] && { echo "pr-checks: --shards above 4 needs --wide or --suite (wide mode); using 4"; shards=4; }
+# wide mode: only --wide (default 16 shards, 1 to 16). Without --wide the shard count is left as before (friendly_shards caps it).
+if [ "$wide" = 1 ]; then
+  [ "$shards_given" = 0 ] && shards=16
+  if ! [[ "$shards" =~ ^[0-9]+$ ]] || [ "$shards" -lt 1 ]; then echo "pr-checks: --shards $shards is not a count from 1 to 16; using 16"; shards=16; fi
+  [ "$shards" -gt 16 ] && { echo "pr-checks: --shards $shards: at most 16; using 16"; shards=16; }
+fi
 LUA="${WUBER_LUA:-${LUA:-lua5.1}}"
 PY="${PYTHON:-python}"
 here="$(cd "$(dirname "$0")" && pwd)"
