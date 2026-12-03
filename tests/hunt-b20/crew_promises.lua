@@ -320,7 +320,7 @@ return function(Hunt)
 			if not (b and ctx.H.visible(b)) then ctx:cannot("big summon button not visible") end
 			local cast = false
 			for _ = 1, 4 do
-				ctx.me:click(b)
+				ctx.me:clickOn(b)
 				if waitFor(ctx, function()
 					local r = ctx.w.rituals and ctx.w.rituals[ctx.name]
 					return r and r.stage == "channel"
