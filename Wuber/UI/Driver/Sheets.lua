@@ -758,7 +758,7 @@ local function gph(copper)
 	copper = N(copper) or 0
 	if copper >= 10000 then
 		local g = copper / 10000
-		return (g >= 10 and tostring(math.floor(g + 0.5)) or (("%.1f"):format(g):gsub("%.0$", ""))) .. "g"
+		return W.Locale.Decimal(g >= 10 and tostring(math.floor(g + 0.5)) or (("%.1f"):format(g):gsub("%.0$", ""))) .. "g"
 	end
 	return money(copper)
 end
@@ -767,7 +767,7 @@ local function hoursText(minutes)
 	minutes = N(minutes) or 0
 	if minutes < 60 then return W.Lf("%d min", math.floor(minutes + 0.5)) end
 	local h = minutes / 60
-	return W.Lf("%s h", h >= 10 and tostring(math.floor(h + 0.5)) or (("%.1f"):format(h):gsub("%.0$", "")))
+	return W.Lf("%s h", W.Locale.Decimal(h >= 10 and tostring(math.floor(h + 0.5)) or (("%.1f"):format(h):gsub("%.0$", ""))))
 end
 
 
