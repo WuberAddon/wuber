@@ -377,8 +377,16 @@ local REAL = { CHAT_MSG_WHISPER = "a whisper from a real player", CHAT_MSG_WHISP
 	TRADE_SHOW = "a trade", TRADE_UPDATE = "a trade", TRADE_ACCEPT_UPDATE = "a trade", TRADE_MONEY_CHANGED = "a trade",
 	TRADE_PLAYER_ITEM_CHANGED = "a trade", TRADE_TARGET_ITEM_CHANGED = "a trade", TRADE_CLOSED = "a trade", TRADE_REQUEST_CANCEL = "a trade",
 	PLAYER_TRADE_MONEY = "a trade" }
+-- (job 4587) the Lab's own addon messages between the run's windows (WLAB, and its game-fact probes' WLAB.../WuberLab...
+-- prefixes) are never a real player: a four-window run's "SIM~hi" from another window stopped a hand-started tour at shot 16
+local function labPrefix(prefix)
+	prefix = L.plain(prefix)
+	if type(prefix) ~= "string" then return false end
+	return prefix == (L.PLAN_PREFIX or "WLAB") or prefix:sub(1, 4) == "WLAB" or prefix:sub(1, 8) == "WuberLab"
+end
 function L.PhotoIsReal(event, ...)
 	if event == "CHAT_MSG_ADDON" then
+		if labPrefix((...)) then return nil end
 		return L.plain((select(3, ...))) == "WHISPER" and "an addon whisper from a real player" or nil
 	end
 	return REAL[event]
