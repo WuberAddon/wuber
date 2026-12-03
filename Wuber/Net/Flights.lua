@@ -46,7 +46,7 @@ NETK.FLY_BYTES = 250
 NETK.FLY_IN_CAP = 3
 NETK.FLY_WANTS = 8
 local fly = { sent = {}, lastTo = {}, count = {}, sentTo = {}, heardFrom = {}, wants = {}, capable = {}, inAt = {},
-	asked = {}, retry = {}, checked = {}, queued = {}, out = 0, heard = 0 }
+	asked = {}, retry = {}, checked = {}, queued = {}, seen = {}, out = 0, heard = 0, prunedAt = 0 }
 W.FlyNet = fly -- read by the tests
 
 local function verNum(v)
@@ -156,6 +156,24 @@ local function flySend(addr, key, text)
 	return true
 end
 
+-- Long sessions: a peer that is no listed driver and neither sent us an F nor was offered one
+-- for FORGET seconds is forgotten (all its per-peer rows), so the tables only hold the peers of
+-- the last half hour. Checked at most once a FLY_GAP, from the F paths themselves.
+local FORGET = 1800
+local PEER_MAPS = { "lastTo", "count", "sentTo", "heardFrom", "wants", "capable", "inAt", "checked", "queued", "seen" }
+local function forget(t)
+	if t - fly.prunedAt < NETK.FLY_GAP then return end
+	fly.prunedAt = t
+	for key, at in pairs(fly.seen) do
+		if t - at >= FORGET and not fly.retry[key] and not waiting(key, t) and not W.drivers[key] then
+			for _, m in ipairs(PEER_MAPS) do fly[m][key] = nil end
+		end
+	end
+	for ak, at in pairs(fly.asked) do
+		if t - at >= FORGET then fly.asked[ak] = nil end
+	end
+end
+
 -- One F to a peer, if the limits allow and there is something they haven't had from us.
 -- Returns true when one was queued.
 function CX.flyMaybe(addr, key)
@@ -163,6 +181,8 @@ function CX.flyMaybe(addr, key)
 	local s = side()
 	if not s then return false end
 	local t = now()
+	forget(t)
+	fly.seen[key] = t
 	local last = fly.lastTo[key]
 	if waiting(key, t) or (last and t - last < NETK.FLY_GAP) then
 		-- asked meanwhile: once the minute is up
@@ -230,6 +250,8 @@ end
 -- F heard (by whisper): an ask, or entries for the pool.
 function CX.flyHeard(addr, key, f)
 	local t = now()
+	forget(t)
+	fly.seen[key] = t
 	local inList = fly.inAt[key] or {}
 	fly.inAt[key] = inList
 	if capLeft(inList, t, NETK.FLY_IN_CAP) <= 0 then return end
