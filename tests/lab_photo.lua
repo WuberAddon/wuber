@@ -944,3 +944,31 @@ test("lab photo: S6 - a partial tour by group or id start: the subset is saved a
 	ok(list(c.chatLines, " / "):find("/reload", 1, true), "the done message says /reload: " .. list(c.chatLines, " / "))
 	clean(w)
 end)
+
+test("lab photo: the staged plan words follow Wuber's own keys (W.L / W.Lf / W.Plural), plain English without them", function()
+	local w = newWorld()
+	local c = photoClient(w, "Anita Lift", "WARLOCK")
+	local P = labOf(c).PhotoShotKit
+	local Wb = c.W
+	eq(P.say(Wb, "Paused"), "Paused", "English client: the key itself")
+	eq(P.sayf(Wb, "Summon sent to %s", "Dan"), "Summon sent to Dan", "English client: formatted")
+	eq(P.sayn(Wb, 3, "%d raider wants a summon", "%d raiders want a summon"), "3 raiders want a summon", "English plural")
+	eq(P.summonPlan(Wb, "Dan", "click: targets and casts", 12).sub, "click: targets and casts  -  12 shards", "the summon sub is Plan.lua's")
+	if type(Wb.Locale) == "table" and type(Wb.Locale.Use) == "function" then
+		Wb.Locale.Use("deDE", function(L)
+			L["Paused"] = "Pausiert"
+			L["Summon sent to %s"] = "Beschwörung an %s gesendet"
+			L["%d raiders want a summon"] = "%d Raider wollen eine Beschwörung"
+		end)
+		eq(P.say(Wb, "Paused"), "Pausiert", "German client: W.L")
+		eq(P.sayf(Wb, "Summon sent to %s", "Dan"), "Beschwörung an Dan gesendet", "German client: W.Lf")
+		eq(P.sayn(Wb, 3, "%d raider wants a summon", "%d raiders want a summon"), "3 Raider wollen eine Beschwörung", "German client: W.Plural")
+		Wb.Locale.Use("enUS")
+	end
+	-- an older Wuber: no W.Lf, W.L or W.Plural
+	local old = {}
+	eq(P.say(old, "Paused"), "Paused", "no W.L: the key")
+	eq(P.sayf(old, "%s is in the queue", "Dan"), "Dan is in the queue", "no W.Lf: formatted English")
+	eq(P.sayn(old, 1, "%d raider wants a summon", "%d raiders want a summon"), "1 raider wants a summon", "no W.Plural: formatted English")
+	clean(w)
+end)

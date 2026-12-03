@@ -58,7 +58,7 @@ local function data()
 	return t.autoData
 end
 local function closed(W)
-	return P.console(W, { open = false, queue = {}, plan = { color = "off", title = "Closed", sub = "tap Open to take riders" } })
+	return P.console(W, { open = false, queue = {}, plan = function(W) return { color = "off", title = P.say(W, "Closed"), sub = "tap Open to take riders" } end })
 end
 local function children(f)
 	local out = {}
@@ -408,6 +408,16 @@ screen({ id = "a_blocked_empty", side = "driver", title = "Drive > Blocked, empt
 		return P.driveScreen(W, "blocked")
 	end,
 	verify = function(W)
+		-- (finding 29) the note is one Wuber sentence: looked up as W.L of its key (the client's language), else the English words
+		local NOTE = "Shift-right-click a rider to block them. Riders who leave without paying are not blocked by themselves: that switch is off in Settings."
+		local own = P.say and P.say(W, NOTE) or NOTE
+		if own ~= NOTE then
+			local mine = X.find(X.scan(W), own, true)
+			if mine then
+				if fn(mine.obj, "IsTruncated") and mine.obj:IsTruncated() == true then return "look", "the note is cut" end
+				return "pass", "the whole note shows"
+			end
+		end
 		local note = X.find(X.scan(W), "that switch is off in Settings", true)
 		if not note then return "look", 'the note "...that switch is off in Settings." is not on screen' end
 		if fn(note.obj, "IsTruncated") and note.obj:IsTruncated() == true then return "look", "the note is cut" end
