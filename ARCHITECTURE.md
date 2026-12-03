@@ -69,18 +69,18 @@ not the folder.
 
 | Folder | Modules | Lines |
 |---|---|---|
-| `Wuber/Core/` | 12 | 5078 |
-| `Wuber/Locales/` | 9 | 33248 |
+| `Wuber/Core/` | 12 | 5125 |
+| `Wuber/Locales/` | 9 | 33311 |
 | `Wuber/Net/` | 21 | 8777 |
 | `Wuber/Theme/` | 4 | 4834 |
 | `Wuber/FX/` | 4 | 2752 |
 | `Wuber/UI/` | 20 | 10394 |
 | `Wuber/UI/Rider/` | 14 | 10783 |
-| `Wuber/UI/Settings/` | 4 | 4188 |
+| `Wuber/UI/Settings/` | 4 | 4200 |
 | `Wuber/UI/Map/` | 4 | 2603 |
 | `Wuber/Drive/` | 28 | 18884 |
 | `Wuber/UI/Driver/` | 15 | 11686 |
-| total | 135 | 113227 |
+| total | 135 | 113349 |
 
 ### Modules in load order
 
@@ -97,7 +97,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/core/registry_test.lua`; standalone: no
 
 #### 2. Locales.deDE
-`Wuber/Locales/deDE.lua`, 3688 lines. the German (deDE) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
+`Wuber/Locales/deDE.lua`, 3695 lines. the German (deDE) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
 
 - API: W.LocalePacks.deDE
 - Uses: (none); Later: (none)
@@ -105,7 +105,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: (none); standalone: yes
 
 #### 3. Locales.esES
-`Wuber/Locales/esES.lua`, 3687 lines. the Spanish (Spain) (esES) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
+`Wuber/Locales/esES.lua`, 3694 lines. the Spanish (Spain) (esES) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
 
 - API: W.LocalePacks.esES
 - Uses: (none); Later: (none)
@@ -113,7 +113,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: (none); standalone: yes
 
 #### 4. Locales.esMX
-`Wuber/Locales/esMX.lua`, 3690 lines. the Spanish (Latin America) (esMX) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
+`Wuber/Locales/esMX.lua`, 3697 lines. the Spanish (Latin America) (esMX) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
 
 - API: W.LocalePacks.esMX
 - Uses: (none); Later: (none)
@@ -121,7 +121,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: (none); standalone: yes
 
 #### 5. Locales.frFR
-`Wuber/Locales/frFR.lua`, 3685 lines. the French (frFR) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
+`Wuber/Locales/frFR.lua`, 3692 lines. the French (frFR) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
 
 - API: W.LocalePacks.frFR
 - Uses: (none); Later: (none)
@@ -129,7 +129,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: (none); standalone: yes
 
 #### 6. Locales.koKR
-`Wuber/Locales/koKR.lua`, 3685 lines. the Korean (koKR) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
+`Wuber/Locales/koKR.lua`, 3692 lines. the Korean (koKR) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
 
 - API: W.LocalePacks.koKR
 - Uses: (none); Later: (none)
@@ -137,7 +137,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: (none); standalone: yes
 
 #### 7. Locales.ptBR
-`Wuber/Locales/ptBR.lua`, 3694 lines. the Portuguese (Brazil) (ptBR) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
+`Wuber/Locales/ptBR.lua`, 3701 lines. the Portuguese (Brazil) (ptBR) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
 
 - API: W.LocalePacks.ptBR
 - Uses: (none); Later: (none)
@@ -145,7 +145,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: (none); standalone: yes
 
 #### 8. Locales.ruRU
-`Wuber/Locales/ruRU.lua`, 3749 lines. the Russian (ruRU) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
+`Wuber/Locales/ruRU.lua`, 3756 lines. the Russian (ruRU) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
 
 - API: W.LocalePacks.ruRU
 - Uses: (none); Later: (none)
@@ -153,7 +153,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: (none); standalone: yes
 
 #### 9. Locales.zhCN
-`Wuber/Locales/zhCN.lua`, 3685 lines. the Simplified Chinese (zhCN) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
+`Wuber/Locales/zhCN.lua`, 3692 lines. the Simplified Chinese (zhCN) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
 
 - API: W.LocalePacks.zhCN
 - Uses: (none); Later: (none)
@@ -161,7 +161,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: (none); standalone: yes
 
 #### 10. Locales.zhTW
-`Wuber/Locales/zhTW.lua`, 3685 lines. the Traditional Chinese (zhTW) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
+`Wuber/Locales/zhTW.lua`, 3692 lines. the Traditional Chinese (zhTW) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
 
 - API: W.LocalePacks.zhTW
 - Uses: (none); Later: (none)
@@ -169,9 +169,9 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: (none); standalone: yes
 
 #### 11. Core.Locale
-`Wuber/Core/Locale.lua`, 315 lines. the words Wuber shows, in the language of the game client. A key is the exact English text and a missing key shows itself, so a client without a translation reads English. The translations are Wuber/Locales/<locale>.lua (one per language, listed in Wuber.toc before this file); each adds a function to W.LocalePacks, and this file runs the client's one at load, before any file that reads W.L at load.
+`Wuber/Core/Locale.lua`, 361 lines. the words Wuber shows, in the language of the game client. A key is the exact English text and a missing key shows itself, so a client without a translation reads English. The translations are Wuber/Locales/<locale>.lua (one per language, listed in Wuber.toc before this file); each adds a function to W.LocalePacks, and this file runs the client's one at load, before any file that reads W.L at load.
 
-- API: W.L, W.LC, W.Lf, W.Format, W.Plural, W.LWords, W.Locale (Code, Client, LANGUAGES, CHOICES, ON, Wanted, Active, Decimal, Saved, Command, fallbacks, PluralForm, Font, font, ScriptFont, Use, Packs, Building)
+- API: W.L, W.LC, W.Lf, W.Format, W.Plural, W.LWords, W.Locale (Code, Client, LANGUAGES, CHOICES, ON, Offered, Wanted, Active, Decimal, Saved, Command, fallbacks, PluralForm, Font, font, ScriptFont, Use, Packs, Building)
 - Uses: (none); Later: (none)
 - Events: (none)
 - Test: `tests/locale/gate_test.lua`; standalone: yes
@@ -193,7 +193,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/core/stats_test.lua` (not written yet); standalone: no
 
 #### 14. Core.Runtime
-`Wuber/Core/Runtime.lua`, 643 lines. Print/Error/Safe/Debug, timers, the event bus (W.On, W.Listen, W.Fire, W.OnLogin), names, money and text helpers, sounds, combat/group facts, the blocked-action guard, and start-up (ADDON_LOADED -> InitDB, PLAYER_LOGIN -> W.CheckModules, then the login functions).
+`Wuber/Core/Runtime.lua`, 644 lines. Print/Error/Safe/Debug, timers, the event bus (W.On, W.Listen, W.Fire, W.OnLogin), names, money and text helpers, sounds, combat/group facts, the blocked-action guard, and start-up (ADDON_LOADED -> InitDB, PLAYER_LOGIN -> W.CheckModules, then the login functions).
 
 - API: W.Print, W.Error, W.Safe, W.errorLog, W.eventLog, W.debugLog, W.Debug, W.After, W.Every, W.Now, W.frame, W.On, W.Listen, W.Fire, W.Sep, W.IsRealmTail, W.SplitName, W.Key, W.Tell, W.Short, W.UnitName, W.Me, W.Int, W.Split, W.Money, W.MoneyIcons, W.ParseMoney, W.Clean, W.Ago, W.SOUND, W.Sound, W.InCombat, W.InGroup, W.AfterCombat, W.InInstance, W.blocked, W.blockedAt, W.crumbs, W.Crumb, W.Build, W.IsBlocked, W.Try, W.RetryBlocked, W.OnLogin, W.GamepadUI
 - Uses: (none); Later: Core.Perf
@@ -673,7 +673,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/ui/rider/wrapped_test.lua`; standalone: no
 
 #### 74. UI.Settings.Rows
-`Wuber/UI/Settings/Rows.lua`, 1708 lines. Settings building blocks and option logic: rows, toggles, buttons, "Check my game", driving options. (design 2) A page is groups of rows (T.RowGroup): row() adds a row to the group of the row before it, section() starts a new group under a quiet heading that does not say the page's name again.
+`Wuber/UI/Settings/Rows.lua`, 1720 lines. Settings building blocks and option logic: rows, toggles, buttons, "Check my game", driving options. (design 2) A page is groups of rows (T.RowGroup): row() adds a row to the group of the row before it, section() starts a new group under a quiet heading that does not say the page's name again.
 
 - API: UI.settings
 - Uses: (none); Later: UI.Tips (IsOn, SetOn: the Tips switch)

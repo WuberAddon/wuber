@@ -4,7 +4,7 @@
 --   section() starts a new group under a quiet heading that does not say the page's name again.
 -- API: UI.settings
 -- Internals: LISTWORDS, buildNoteRows, buildNotesSwitch, INNER, KEYWORDS, N, PAD, S, TOP_H, WIN_W, btn, index, buildDriving, keyRow, optToggle, tipsOn, setTips, buildDriving2, buildDriving3, buildRiding8,
---   buildWindow8, sync8, buttonRow, call, db, dopts, hiddenCount, inCombat, isWarlock, row, runCheck,
+--   buildWindow8, languageRow, sync8, buttonRow, call, db, dopts, hiddenCount, inCombat, isWarlock, row, runCheck,
 --   safeScript, section, headingText, groupAt, grow, set, st, toggleRow, friendlyPlatesOn, turnOnPlates, newerVersion, aboutText,
 --   syncUpdates (round 11); (decisions N) resetDone ("3 settings reset." with Undo for 10 s), SENDING and sendingRow (the
 --   one quiet row that states what Wuber sends, and how much; its numbers are the code's: see SENDING);
@@ -120,6 +120,7 @@ local KEYWORDS = W.LWords(function() return {
 	[W.L["What Wuber sends"]] = W.L["privacy limits limit hidden messages message whispers sending sent spam rate how many often chat addon"], -- decisions N
 	[W.L["Login tips"]] = W.L["login tips hints help tip advice learn how tutorial coach replay"],
 	[W.L["Check my game"]] = W.L["test diagnose problems broken"],
+	[W.L["Show Wuber in English"]] = W.L["language english translation translate locale german french spanish portuguese russian korean chinese"],
 } end)
 
 -- lists something in the search (rows do it themselves)
@@ -1458,6 +1459,16 @@ local function buildRiding8(c, y)
 		function() return db().clickersBoard ~= false end, function(on) set("clickersBoard", on and true or false) end)
 end
 
+-- (2.5.0, the languages) "Show Wuber in English": only on a client whose language Wuber shows to players, so an
+-- English client (and one whose language Wuber has no file for) has no such row. It is there whether Wuber shows
+-- that language or English right now: it is the way back too. Core/Locale.lua reads the setting at ADDON_LOADED.
+local function languageRow(parent, y)
+	if not (type(W.Locale.Offered) == "function" and W.Locale.Offered()) then return y end
+	y = toggleRow(parent, y, "showEnglish", W.L["Show Wuber in English"], W.L["Wuber's own text in English instead of your game's language; a change takes effect after a /reload."], "",
+		function() return db().showEnglish == true end, function(on) set("showEnglish", on and true or nil) end)
+	return y
+end
+
 local function foldDB()
 	local d = db()
 	return type(d.fold) == "table" and d.fold or {}
@@ -1600,6 +1611,7 @@ Mod.buildDriving2 = buildDriving2
 Mod.buildDriving3 = buildDriving3
 Mod.buildRiding8 = buildRiding8
 Mod.buildWindow8 = buildWindow8
+Mod.languageRow = languageRow
 Mod.sync8 = sync8
 Mod.buttonRow = buttonRow
 Mod.call = call

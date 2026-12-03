@@ -2,9 +2,11 @@
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 
+-- on = the saved test switch; a German taken off the gate (languageOff) is the "gate shut" case
 local function german(w, on)
 	w:setLocale("deDE")
 	return w:addClient("Lockale", { spot = "Orgrimmar", class = "MAGE", money = 100000, locale = "deDE",
+		languageOff = not on and "deDE" or nil,
 		allowMissing = not T.HAVE_UI,
 		saved = on and { Wuber = { languageTest = true } } or nil,
 		prepare = function(env) env.GetLocale = function() return "deDE" end end })

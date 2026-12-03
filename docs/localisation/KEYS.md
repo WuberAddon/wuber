@@ -13,14 +13,18 @@ use this key once converted); **places**: the format places to keep; **max**: th
 where known (else keep a label within about 1.3 times the English); **notes**: context, and where a game
 word comes from the client instead.
 
-3266 keys (ruRU has 48 more: the plural few forms).
+3273 keys (ruRU has 48 more: the plural few forms).
 
 | key | where | kind | places | max | notes |
 |---|---|---|---|---|---|
-| The game client is in English: Wuber shows English. | Core/Locale.lua:304 | sentence |  |  |  |
-| Language test on: Wuber shows %s (%s). /wuber language off goes back to English. | Core/Locale.lua:306 | format | s s |  |  |
-| Language test on: Wuber shows %s (%s) after a /reload. | Core/Locale.lua:308 | format | s s |  |  |
-| Wuber shows English: %s (%s) is not switched on yet. /wuber language on tries it. | Core/Locale.lua:310 | format | s s |  |  |
+| The game client is in English: Wuber shows English. | Core/Locale.lua:339 | sentence |  |  |  |
+| Wuber shows English, as you chose. /wuber language on goes back to %s (%s), after a /reload. | Core/Locale.lua:343 | format | s s |  |  |
+| Wuber shows English after a /reload. /wuber language on keeps %s (%s). | Core/Locale.lua:345 | format | s s |  |  |
+| Wuber shows %s (%s). /wuber language off shows English instead, after a /reload. | Core/Locale.lua:347 | format | s s |  |  |
+| Wuber shows %s (%s) after a /reload. /wuber language off keeps English. | Core/Locale.lua:349 | format | s s |  |  |
+| Language test on: Wuber shows %s (%s). /wuber language off goes back to English. | Core/Locale.lua:352 | format | s s |  |  |
+| Language test on: Wuber shows %s (%s) after a /reload. | Core/Locale.lua:354 | format | s s |  |  |
+| Wuber shows English: %s (%s) is not switched on yet. /wuber language on tries it. | Core/Locale.lua:356 | format | s s |  |  |
 | Bronze | Core/Stats.lua:161 (+1) | label |  |  |  |
 | Gold | Core/Stats.lua:161 (+1) | label |  |  |  |
 | Silver | Core/Stats.lua:161 (+1) | label |  |  |  |
@@ -1220,192 +1224,195 @@ word comes from the client instead.
 | login tips hints help tip advice learn how tutorial coach replay | UI/Settings/Rows.lua:121 | sentence |  |  | glossary: tip |
 | Check my game | UI/Settings/Rows.lua:122 (+1) | label |  |  |  |
 | test diagnose problems broken | UI/Settings/Rows.lua:122 | sentence |  |  |  |
-| Map | UI/Settings/Rows.lua:134 (+2) | label |  |  |  |
-| Riding | UI/Settings/Rows.lua:134 (+2) | label |  |  |  |
-| This window | UI/Settings/Rows.lua:134 (+2) | label |  |  |  |
-| %d setting reset. | UI/Settings/Rows.lua:388 | plural | d |  |  |
-| %d settings reset. | UI/Settings/Rows.lua:388 | plural | d |  |  |
-| Hidden messages: at most 12 at once, then 2 a second. One whisper back to a public request, once an hour for each person, never in combat. Every other line waits for your click, unless you switched it on in Messages. | UI/Settings/Rows.lua:402 | sentence |  |  | glossary: whisper |
-| Hidden messages go only to Wuber's own hidden channels, to your group and to your driver, your riders, your crew and your alert character, and to other Wuber players Wuber knows of or who write "wuber" in public chat (a hidden question whether they are driving, from login and before you use any feature, which shows them that you run Wuber and are online), and while you drive other Wuber players see your name, that you are online and driving, your price, place and map position, whether you are open, paused or busy, your faction and your Wuber version: at most 12 at once, then at most 2 a second. The only chat lines Wuber sends by itself are one whisper back to a public request (at most once an hour for each person; never in combat, in a raid, in an instance or during a ride) and the lines you switch on in Messages; every other line waits for your own click or key press. | UI/Settings/Rows.lua:403 | sentence |  |  | glossary: crew, driver, group, raid, ride, rider, whisper |
-| Friendly nameplates are on | UI/Settings/Rows.lua:487 | sentence |  |  |  |
-| Couldn't turn them on. Try the game's Interface options. | UI/Settings/Rows.lua:489 | sentence |  |  |  |
-| Turn on friendly nameplates in the game's Interface options | UI/Settings/Rows.lua:493 | sentence |  |  |  |
-| The check isn't available in this version | UI/Settings/Rows.lua:524 | sentence |  |  |  |
-| Works in your game. | UI/Settings/Rows.lua:544 | sentence |  |  |  |
-| Not working: %s. Wuber carries on without it. | UI/Settings/Rows.lua:545 | format | s |  |  |
-| Crew messages: %d sent, %d refused, %d heard | UI/Settings/Rows.lua:573 | format | d d d |  | glossary: crew |
-| Fine. | UI/Settings/Rows.lua:591 | sentence |  |  |  |
-| Needs a look: see your Drive tab. | UI/Settings/Rows.lua:591 | sentence |  |  |  |
-| All %2$d game checks passed. %1$d driver line needs a look: see your Drive tab. | UI/Settings/Rows.lua:612 | plural | 2$d 1$d |  | glossary: driver |
-| All %2$d game checks passed. %1$d driver lines need a look: see your Drive tab. | UI/Settings/Rows.lua:612 | plural | 2$d 1$d |  | glossary: driver |
-| All %2$d game checks passed. %1$d line below needs a look. | UI/Settings/Rows.lua:614 | plural | 2$d 1$d |  |  |
-| All %2$d game checks passed. %1$d lines below need a look. | UI/Settings/Rows.lua:614 | plural | 2$d 1$d |  |  |
-| All %d checks passed. Your game runs Wuber fully. | UI/Settings/Rows.lua:618 | format | d |  |  |
-| %d passed, %d not working (Wuber works around them) | UI/Settings/Rows.lua:621 | format | d d |  |  |
-| A short line riders read on your row. Empty: none. | UI/Settings/Rows.lua:769 | sentence |  |  | glossary: rider |
-| A short line (32 letters at most) that rides on your regular beacon, so riders read it on your row and on the Confirm card before they ask you. Empty: nothing is added. Letters, digits and simple punctuation only; no links, no gold selling. Changing it sends no extra message: the next regular beacon carries it. | UI/Settings/Rows.lua:770 | sentence |  |  | glossary: ride, rider |
-| No note | UI/Settings/Rows.lua:771 | label |  |  |  |
-| Every Wuber user on your realm and faction sees this while you are open. | UI/Settings/Rows.lua:772 | sentence |  |  |  |
-| Not sent right now: your beacon is full | UI/Settings/Rows.lua:773 | sentence |  |  |  |
-| it has a word Wuber doesn't allow (gold selling, links) | UI/Settings/Rows.lua:775 (+1) | sentence |  |  |  |
-| it has a long number in it | UI/Settings/Rows.lua:776 (+1) | sentence |  |  |  |
-| it has a web address in it | UI/Settings/Rows.lua:777 (+1) | sentence |  |  |  |
-| it has a colour code or a picture code in it | UI/Settings/Rows.lua:778 | sentence |  |  |  |
-| it has nothing Wuber can send (letters, digits and . , ! ? : ( ) ' - only) | UI/Settings/Rows.lua:779 | sentence |  |  |  |
-| the spam filter refused it | UI/Settings/Rows.lua:780 (+2) | sentence |  |  |  |
-| While you are open as a driver, every Wuber user on your realm and faction can see: your character's name and service name, that you are online, the place you stand in and where on its map, your price, whether you are free, busy or paused, how many are waiting and whether your group is full, who summons for you when that is another character, your PvP danger warning while there is one, your badge, your average summon time and summon count, your note, and which Wuber version you use. While you are closed, your Wuber sends nothing about you. Riders who heard you in the last 14 days remember your name and the place you were at, so they can ask you again. Their Wuber also passes your name to other Wuber users so those can ask whether you are open (they see you only if you answer): for 30 minutes after it last heard you and, unless you turn off "List me in Wuber's starter list", for 24 hours (a Wuber founder's for 30 days). That switch also keeps the place (never your name) out of "Seen in the last 48 hours" on their screen. | UI/Settings/Rows.lua:783 | sentence |  |  | glossary: driver, group, rider, summon |
-| The short line a driver adds under their place. | UI/Settings/Rows.lua:785 | sentence |  |  | glossary: driver |
-| On: a driver's note shows on their row, in its tooltip and on the Confirm card. Off: no notes are shown. Hiding a driver hides their note too. Drivers set their own notes; Wuber can't check them. | UI/Settings/Rows.lua:786 | sentence |  |  | glossary: driver |
-| Not saved: %s | UI/Settings/Rows.lua:823 (+2) | format | s |  |  |
-| Press this key to click the big button, also with Wuber closed. Click Set, then press the key. Clear removes it. | UI/Settings/Rows.lua:865 | sentence |  |  |  |
-| None set | UI/Settings/Rows.lua:867 (+1) | label |  |  |  |
-| Set | UI/Settings/Rows.lua:868 (+3) | label |  |  |  |
-| After the fight | UI/Settings/Rows.lua:902 (+2) | label |  |  |  |
-| Press... | UI/Settings/Rows.lua:904 | sentence |  |  |  |
-| The big button is on %s | UI/Settings/Rows.lua:922 | format | s |  |  |
-| Click, then press the key you want (Shift, Ctrl or Alt with it is fine). Esc cancels. | UI/Settings/Rows.lua:935 | sentence |  |  |  |
-| Set a key | UI/Settings/Rows.lua:935 | label |  |  |  |
-| No key for the big button. | UI/Settings/Rows.lua:936 | sentence |  |  |  |
-| Driving: inviting | UI/Settings/Rows.lua:943 | label |  |  |  |
-| Public chat channels you read, not whispers. | UI/Settings/Rows.lua:946 | sentence |  |  | glossary: whisper |
-| On: invites riders in the public chat channels you read (see Chat channels) who name your place. Wuber can misread chat, so it asks you once when you switch this on. Off: click a name to invite. | UI/Settings/Rows.lua:947 | sentence |  |  | glossary: rider |
-| Invite public chat riders: off (the warning can't be shown right now). | UI/Settings/Rows.lua:974 | sentence |  |  | glossary: rider |
-| So new riders can find you. | UI/Settings/Rows.lua:977 | sentence |  |  | glossary: rider |
-| New Wuber users start with a short list of drivers to ask. On: you can be on it (only your name; riders still see you only when you answer them yourself). Off: you are never put on it. Off also keeps you out of riders' "Seen in the last 48 hours" counts. | UI/Settings/Rows.lua:978 | sentence |  |  | glossary: driver, rider |
-| auto: 5, or 10 with a crew of 3+ | UI/Settings/Rows.lua:995 | sentence |  |  | glossary: crew |
-| One rider at a time; the next after the last pays. Size includes your crew. Over 5, the game asks once for a raid. | UI/Settings/Rows.lua:996 | sentence |  |  | glossary: crew, raid, rider |
-| One at a time | UI/Settings/Rows.lua:1007 | label |  |  |  |
-| Auto | UI/Settings/Rows.lua:1008 (+1) | label |  |  |  |
-| %d people | UI/Settings/Rows.lua:1009 | format | d |  |  |
-| Advanced: one whisper, then they whisper you. | UI/Settings/Rows.lua:1023 | sentence |  |  | glossary: whisper |
-| Whisper back to public requests | UI/Settings/Rows.lua:1023 | sentence |  |  | glossary: whisper |
-| Whispers once to a clear public request for your place. Once an hour per person; never in combat, a raid, an instance or a ride. | UI/Settings/Rows.lua:1024 | sentence |  |  | glossary: raid, ride, whisper |
-| Whispers and group lines Wuber writes for you go out in English, for realms with players of many languages. | UI/Settings/Rows.lua:1028 | sentence |  |  | glossary: group, whisper |
-| Write to other players in English | UI/Settings/Rows.lua:1028 | sentence |  |  |  |
-| Treats someone asking a mage for a portal to your place like any summon request: the same whisper and the same invite. Needs Whisper back to public requests. | UI/Settings/Rows.lua:1041 | sentence |  |  | glossary: mage, portal, summon, whisper |
-| Skip requests that offer less than my price | UI/Settings/Rows.lua:1054 | sentence |  |  |  |
-| Wuber does not invite or whisper someone in public chat or in a whisper who offers less than your price, like 70s when you ask 1g. A request with no price still counts. | UI/Settings/Rows.lua:1055 | sentence |  |  | glossary: whisper |
-| Empty: off. | UI/Settings/Rows.lua:1064 (+2) | sentence |  |  |  |
-| Lowest price I accept | UI/Settings/Rows.lua:1064 | label |  |  |  |
-| Someone in public chat or in a whisper who offers less than your price, but at least this, gets the ride for what they offered, and the whisper back names their price. Less than this is skipped. Needs Skip requests that offer less than my price off. Empty: off. | UI/Settings/Rows.lua:1065 | sentence |  |  | glossary: ride, whisper |
-| Give a lower price to a rider who has already had enough rides from you. Set both numbers: how many rides they need (1 to 99) and how much off your price, in percent (1 to 50). Wuber counts the rides in your own earnings log, never goes under its lowest fare, and a lower price the rider typed and you accepted still wins. The rider gets no new line about it: the lower price simply appears in your normal price message. Empty: off. | UI/Settings/Rows.lua:1113 | sentence |  |  | glossary: fare, ride, rider |
-| Regulars: rides needed | UI/Settings/Rows.lua:1114 | label |  |  | glossary: ride |
-| Regulars: percent off | UI/Settings/Rows.lua:1116 | label |  |  |  |
-| Pause driving when I am away, in an instance or on a flight | UI/Settings/Rows.lua:1118 | sentence |  |  |  |
-| While you are away (AFK), inside a dungeon, raid, battleground or arena, or on a flight path, Wuber does not invite or whisper riders for you. It carries on by itself when you are back. Whether you are online as a driver is not changed. | UI/Settings/Rows.lua:1119 | sentence |  |  | glossary: driver, dungeon, flight path, raid, rider, whisper |
-| The public channels Wuber reads for riders. Usually: services, trade, lookingforgroup, world, general. | UI/Settings/Rows.lua:1123 | sentence |  |  | glossary: rider |
-| Where your adverts go, in turn: the one posted to longest ago first. Usually services, trade, lookingforgroup. | UI/Settings/Rows.lua:1124 | sentence |  |  |  |
-| Read these | UI/Settings/Rows.lua:1128 (+1) | label |  |  |  |
-| Advertise in these | UI/Settings/Rows.lua:1145 (+1) | label |  |  |  |
-| A whisper with one of these is a request. | UI/Settings/Rows.lua:1160 | sentence |  |  | glossary: whisper |
-| Words that make a whisper a request, separated by spaces: summon summons summ sum inv invite ride taxi. | UI/Settings/Rows.lua:1161 | sentence |  |  | glossary: ride, summon, whisper |
-| Driving: whispers and trades | UI/Settings/Rows.lua:1164 | sentence |  |  | glossary: whisper |
-| Button: your click sends them. | UI/Settings/Rows.lua:1166 | sentence |  |  |  |
-| Button: each whisper goes out when you click the big button (the safe way). Chat box: Wuber types it, you press Enter. Off: riders are told nothing. | UI/Settings/Rows.lua:1167 | sentence |  |  | glossary: rider, whisper |
-| Your big-button click sends each whisper (falls back to the chat box if your whispers do not go through). | UI/Settings/Rows.lua:1169 | sentence |  |  | glossary: whisper |
-| Chat box | UI/Settings/Rows.lua:1170 | label |  |  |  |
-| Wuber puts each whisper in the chat box; Enter sends it. | UI/Settings/Rows.lua:1170 | sentence |  |  | glossary: whisper |
-| No whispers at all. | UI/Settings/Rows.lua:1171 | sentence |  |  | glossary: whisper |
-| Off | UI/Settings/Rows.lua:1171 (+1) | label |  |  |  |
-| Count a smaller payment as paid | UI/Settings/Rows.lua:1175 | sentence |  |  |  |
-| Off: they're asked for the rest. | UI/Settings/Rows.lua:1175 | sentence |  |  |  |
-| Off: the big button never accepts less than your price; the rider is asked for the rest. On: any payment counts. | UI/Settings/Rows.lua:1176 | sentence |  |  | glossary: rider |
-| Remove riders after the thanks | UI/Settings/Rows.lua:1178 | sentence |  |  | glossary: rider |
-| Shared with your crew. | UI/Settings/Rows.lua:1178 (+1) | sentence |  |  | glossary: crew |
-| After the thank-you whisper the rider is removed from your group, freeing the seat. Your crew does the same. | UI/Settings/Rows.lua:1179 | sentence |  |  | glossary: crew, group, rider, whisper |
-| A rider who was summoned, landed and left the group owing gold is blocked by themselves (Undo for 10 seconds). | UI/Settings/Rows.lua:1188 | sentence |  |  | glossary: group, rider |
-| A blocked player who asks again gets one whisper saying why (at most once every ten minutes). | UI/Settings/Rows.lua:1189 | sentence |  |  | glossary: whisper |
-| You get a toast with Undo. | UI/Settings/Rows.lua:1192 | sentence |  |  |  |
-| Block and tell them | UI/Settings/Rows.lua:1194 | label |  |  |  |
-| Block quietly | UI/Settings/Rows.lua:1195 | label |  |  |  |
-| Do nothing | UI/Settings/Rows.lua:1196 | label |  |  |  |
-| Nothing happens: the rider stays unblocked and you only get a toast. | UI/Settings/Rows.lua:1196 | sentence |  |  | glossary: rider |
-| Driving: summoning | UI/Settings/Rows.lua:1211 | label |  |  |  |
-| 0: never | UI/Settings/Rows.lua:1212 (+1) | label |  |  |  |
-| Warn me at this many shards | UI/Settings/Rows.lua:1212 | sentence |  |  |  |
-| A warning when your Soul Shards drop to this many, and each one lower. | UI/Settings/Rows.lua:1213 | sentence |  |  | glossary: soul shard |
-| %d shard | UI/Settings/Rows.lua:1215 (+5) | plural | d |  |  |
-| %d shards | UI/Settings/Rows.lua:1215 (+6) | plural | d |  |  |
-| never | UI/Settings/Rows.lua:1215 (+1) | label |  |  |  |
-| Advanced: only if the button won't cast. | UI/Settings/Rows.lua:1217 | sentence |  |  |  |
-| Summoning spell name | UI/Settings/Rows.lua:1217 | label |  |  |  |
-| The summoning spell's name as your game shows it, if the button can't find it (another language). Empty: found by itself. | UI/Settings/Rows.lua:1218 | sentence |  |  |  |
-| Found by itself | UI/Settings/Rows.lua:1219 | label |  |  |  |
-| Driving: adverts | UI/Settings/Rows.lua:1221 | label |  |  |  |
-| Advert reminder | UI/Settings/Rows.lua:1222 | label |  |  |  |
-| The Advertise button turns violet and rings after this many minutes (15 at least). It never posts by itself. | UI/Settings/Rows.lua:1223 | sentence |  |  |  |
-| every %d min | UI/Settings/Rows.lua:1225 | format | d |  |  |
-| Would hold as a lead | UI/Settings/Rows.lua:1229 | label |  |  |  |
-| Would ignore | UI/Settings/Rows.lua:1229 (+1) | label |  |  |  |
-| Would invite | UI/Settings/Rows.lua:1229 | label |  |  |  |
-| Would skip | UI/Settings/Rows.lua:1229 | label |  |  |  |
-| Type or paste a chat line and choose where it came from. Wuber says what Auto mode would do with it, and why: invite, hold as a lead, skip or ignore. It follows your own settings, your price, Lowest price I accept and the pause. Nothing is sent, nobody is invited and nothing is saved. | UI/Settings/Rows.lua:1230 | sentence |  |  |  |
-| Nothing is sent or saved. | UI/Settings/Rows.lua:1234 | sentence |  |  |  |
-| What would this line do? | UI/Settings/Rows.lua:1234 (+1) | sentence |  |  |  |
-| %s: %s (%s). | UI/Settings/Rows.lua:1245 | format | s s s |  |  |
-| %s: %s. | UI/Settings/Rows.lua:1247 | format | s s |  |  |
-| Paste a chat line | UI/Settings/Rows.lua:1254 | label |  |  |  |
-| Public chat | UI/Settings/Rows.lua:1267 | label |  |  |  |
-| The line was said in a public channel you read. | UI/Settings/Rows.lua:1267 | sentence |  |  |  |
-| The line was whispered to you. | UI/Settings/Rows.lua:1268 | sentence |  |  |  |
-| Driving: the big button | UI/Settings/Rows.lua:1277 | label |  |  |  |
-| Fit: sized for your window | UI/Settings/Rows.lua:1278 | sentence |  |  |  |
-| Makes the floating big button bigger or smaller. Fit window sizes it for small screens. | UI/Settings/Rows.lua:1279 | sentence |  |  |  |
-| Fit | UI/Settings/Rows.lua:1288 | label |  |  |  |
-| Sizes the big button for your game window by itself (good for small screens). | UI/Settings/Rows.lua:1289 | sentence |  |  |  |
-| No moving it by accident. | UI/Settings/Rows.lua:1297 | sentence |  |  |  |
-| Locked: shift-drag doesn't move the floating big button. | UI/Settings/Rows.lua:1298 | sentence |  |  |  |
-| Reset place | UI/Settings/Rows.lua:1300 (+1) | label |  |  |  |
-| Puts the floating big button back where it starts. | UI/Settings/Rows.lua:1301 | sentence |  |  |  |
-| The big button is back in place | UI/Settings/Rows.lua:1310 | sentence |  |  |  |
-| Shows the floating big button (with the mini list under it) while the Wuber window is closed. | UI/Settings/Rows.lua:1314 | sentence |  |  |  |
-| Keeps the big button on screen while you're closed and whether or not anyone is in your list. | UI/Settings/Rows.lua:1315 | sentence |  |  |  |
-| Always | UI/Settings/Rows.lua:1320 | label |  |  |  |
-| When riders wait | UI/Settings/Rows.lua:1321 | label |  |  | glossary: rider |
-| Hidden when Wuber is closed. | UI/Settings/Rows.lua:1322 | sentence |  |  |  |
-| Only in Wuber | UI/Settings/Rows.lua:1322 | label |  |  |  |
-| Driving: more | UI/Settings/Rows.lua:1339 | label |  |  |  |
-| A character you have logged in on another account: it flashes, beeps and shows a banner when one of your windows needs a click. Empty: off. | UI/Settings/Rows.lua:1342 | sentence |  |  |  |
-| A character on another account. | UI/Settings/Rows.lua:1343 | sentence |  |  |  |
-| Name-Realm (empty: off) | UI/Settings/Rows.lua:1355 | label |  |  |  |
-| Sound in Background is off in the game's sound settings, so the bell is silent while another window is in front | UI/Settings/Rows.lua:1359 | sentence |  |  |  |
-| Test | UI/Settings/Rows.lua:1366 (+2) | label |  |  |  |
-| No alert character set | UI/Settings/Rows.lua:1373 (+1) | label |  |  |  |
-| Test sent | UI/Settings/Rows.lua:1373 (+1) | label |  |  |  |
-| Sends one test alert to your alert character: it should flash, beep and show a banner. | UI/Settings/Rows.lua:1375 | sentence |  |  |  |
-| Forget | UI/Settings/Rows.lua:1377 (+2) | label |  |  |  |
-| Forgotten | UI/Settings/Rows.lua:1383 | label |  |  |  |
-| On your alert character: forget which drivers it listens to (it learns again from the next hello). | UI/Settings/Rows.lua:1385 | sentence |  |  | glossary: driver |
-| On: this window takes the first crew hello only from your own driver, so nobody else can make your alert ring. Turn it on in the window you keep for alerts. | UI/Settings/Rows.lua:1388 | sentence |  |  | glossary: crew, driver |
-| A short tip inside Wuber the next time you open it. | UI/Settings/Rows.lua:1431 | sentence |  |  | glossary: tip |
-| On: a small tip card shows when you open Wuber after login, each tip once. Off: none. Type /wuber tips for one now. | UI/Settings/Rows.lua:1432 | sentence |  |  | glossary: tip |
-| Replay | UI/Settings/Rows.lua:1434 (+1) | label |  |  |  |
-| Shows the first-open tips again, from the first: how to find a driver, how paying works and where to sell summons. | UI/Settings/Rows.lua:1435 | sentence |  |  | glossary: driver, summon, tip |
-| A summon that beats flying: beside the flight map, on it, and while you fly. | UI/Settings/Rows.lua:1438 | sentence |  |  | glossary: summon |
-| Shows a faster summon at a flight master's map, and once mid-flight. Never in combat or during a ride. Off: no cards. | UI/Settings/Rows.lua:1439 | sentence |  |  | glossary: flight master, ride, summon |
-| List players who offer a summon in public chat. They are not Wuber drivers. | UI/Settings/Rows.lua:1451 | sentence |  |  | glossary: driver, summon |
-| Lists players who offer a summon in public chat you can already see, even if they don't use Wuber. They are not Wuber drivers and Wuber can't check them. Nothing about them is saved or sent. A row lasts 5 minutes. Off: nothing is listed. | UI/Settings/Rows.lua:1452 | sentence |  |  | glossary: driver, summon |
-| A tab of Warlocks who need people to click their portal. | UI/Settings/Rows.lua:1456 | sentence |  |  | glossary: portal, warlock |
-| Show the Clickers board | UI/Settings/Rows.lua:1456 | label |  |  |  |
-| Shows the Clickers tab: Warlocks who can't summon yet because they need people to click their portal. You can offer to click for one. They are not drivers you can book. Off: no tab, nothing is kept. | UI/Settings/Rows.lua:1457 | sentence |  |  | glossary: driver, portal, summon, warlock |
-| Some pages open out to two panes. | UI/Settings/Rows.lua:1468 | sentence |  |  |  |
-| Auto: pages that need room (the drivers, booking, trips, settings and the Drive screens) open wide when your game window has room. Always narrow: Wuber stays phone-sized. The button at the top of the window opens or closes a page too. | UI/Settings/Rows.lua:1469 | sentence |  |  | glossary: driver |
-| Reset | UI/Settings/Rows.lua:1470 (+5) | label |  |  |  |
-| Open wide where it helps, when there is room. | UI/Settings/Rows.lua:1472 | sentence |  |  |  |
-| Always narrow | UI/Settings/Rows.lua:1473 | label |  |  |  |
-| Always phone-sized. | UI/Settings/Rows.lua:1473 | sentence |  |  |  |
-| Every page is back to Auto | UI/Settings/Rows.lua:1505 | sentence |  |  |  |
-| Each page remembers whether you opened or closed it with the button at the top. This forgets them all: every page goes back to Auto. | UI/Settings/Rows.lua:1507 | sentence |  |  |  |
-| Driving: riders and notes | UI/Settings/Rows.lua:1514 | sentence |  |  | glossary: rider |
-| Two words you and the rider both see. | UI/Settings/Rows.lua:1516 (+1) | sentence |  |  | glossary: rider |
-| On: you and a Wuber rider see the same two words, so you know it's the right person. Your crew follows the captain. | UI/Settings/Rows.lua:1517 | sentence |  |  | glossary: crew, rider |
-| Typed commands: /wuber drive help | UI/Settings/Rows.lua:1530 | sentence |  |  |  |
-| Wuber %s · Wuber %s is out: see above.\n/wuber opens this app. | UI/Settings/Rows.lua:1541 | format | s s |  |  |
-| Wuber %s · summons on demand · no website, no server.\n/wuber opens this app. | UI/Settings/Rows.lua:1542 | format | s |  | glossary: summon |
-| Follows your captain's setting. | UI/Settings/Rows.lua:1565 | sentence |  |  |  |
-| Look of the Wuber window. | UI/Settings/Rows.lua:1629 | sentence |  |  |  |
-| Changes the colours of the Wuber window at once without /reload. Pre-baked bezel art, badges and the floating driver button keep their own look. | UI/Settings/Rows.lua:1630 | sentence |  |  | glossary: driver |
-| %s Applies at once without /reload. Pre-baked bezel art, badges and the floating driver button keep their own look. | UI/Settings/Rows.lua:1694 | format | s |  | glossary: driver |
+| Show Wuber in English | UI/Settings/Rows.lua:123 (+1) | label |  |  |  |
+| language english translation translate locale german french spanish portuguese russian korean chinese | UI/Settings/Rows.lua:123 | sentence |  |  |  |
+| Map | UI/Settings/Rows.lua:135 (+2) | label |  |  |  |
+| Riding | UI/Settings/Rows.lua:135 (+2) | label |  |  |  |
+| This window | UI/Settings/Rows.lua:135 (+2) | label |  |  |  |
+| %d setting reset. | UI/Settings/Rows.lua:389 | plural | d |  |  |
+| %d settings reset. | UI/Settings/Rows.lua:389 | plural | d |  |  |
+| Hidden messages: at most 12 at once, then 2 a second. One whisper back to a public request, once an hour for each person, never in combat. Every other line waits for your click, unless you switched it on in Messages. | UI/Settings/Rows.lua:403 | sentence |  |  | glossary: whisper |
+| Hidden messages go only to Wuber's own hidden channels, to your group and to your driver, your riders, your crew and your alert character, and to other Wuber players Wuber knows of or who write "wuber" in public chat (a hidden question whether they are driving, from login and before you use any feature, which shows them that you run Wuber and are online), and while you drive other Wuber players see your name, that you are online and driving, your price, place and map position, whether you are open, paused or busy, your faction and your Wuber version: at most 12 at once, then at most 2 a second. The only chat lines Wuber sends by itself are one whisper back to a public request (at most once an hour for each person; never in combat, in a raid, in an instance or during a ride) and the lines you switch on in Messages; every other line waits for your own click or key press. | UI/Settings/Rows.lua:404 | sentence |  |  | glossary: crew, driver, group, raid, ride, rider, whisper |
+| Friendly nameplates are on | UI/Settings/Rows.lua:488 | sentence |  |  |  |
+| Couldn't turn them on. Try the game's Interface options. | UI/Settings/Rows.lua:490 | sentence |  |  |  |
+| Turn on friendly nameplates in the game's Interface options | UI/Settings/Rows.lua:494 | sentence |  |  |  |
+| The check isn't available in this version | UI/Settings/Rows.lua:525 | sentence |  |  |  |
+| Works in your game. | UI/Settings/Rows.lua:545 | sentence |  |  |  |
+| Not working: %s. Wuber carries on without it. | UI/Settings/Rows.lua:546 | format | s |  |  |
+| Crew messages: %d sent, %d refused, %d heard | UI/Settings/Rows.lua:574 | format | d d d |  | glossary: crew |
+| Fine. | UI/Settings/Rows.lua:592 | sentence |  |  |  |
+| Needs a look: see your Drive tab. | UI/Settings/Rows.lua:592 | sentence |  |  |  |
+| All %2$d game checks passed. %1$d driver line needs a look: see your Drive tab. | UI/Settings/Rows.lua:613 | plural | 2$d 1$d |  | glossary: driver |
+| All %2$d game checks passed. %1$d driver lines need a look: see your Drive tab. | UI/Settings/Rows.lua:613 | plural | 2$d 1$d |  | glossary: driver |
+| All %2$d game checks passed. %1$d line below needs a look. | UI/Settings/Rows.lua:615 | plural | 2$d 1$d |  |  |
+| All %2$d game checks passed. %1$d lines below need a look. | UI/Settings/Rows.lua:615 | plural | 2$d 1$d |  |  |
+| All %d checks passed. Your game runs Wuber fully. | UI/Settings/Rows.lua:619 | format | d |  |  |
+| %d passed, %d not working (Wuber works around them) | UI/Settings/Rows.lua:622 | format | d d |  |  |
+| A short line riders read on your row. Empty: none. | UI/Settings/Rows.lua:770 | sentence |  |  | glossary: rider |
+| A short line (32 letters at most) that rides on your regular beacon, so riders read it on your row and on the Confirm card before they ask you. Empty: nothing is added. Letters, digits and simple punctuation only; no links, no gold selling. Changing it sends no extra message: the next regular beacon carries it. | UI/Settings/Rows.lua:771 | sentence |  |  | glossary: ride, rider |
+| No note | UI/Settings/Rows.lua:772 | label |  |  |  |
+| Every Wuber user on your realm and faction sees this while you are open. | UI/Settings/Rows.lua:773 | sentence |  |  |  |
+| Not sent right now: your beacon is full | UI/Settings/Rows.lua:774 | sentence |  |  |  |
+| it has a word Wuber doesn't allow (gold selling, links) | UI/Settings/Rows.lua:776 (+1) | sentence |  |  |  |
+| it has a long number in it | UI/Settings/Rows.lua:777 (+1) | sentence |  |  |  |
+| it has a web address in it | UI/Settings/Rows.lua:778 (+1) | sentence |  |  |  |
+| it has a colour code or a picture code in it | UI/Settings/Rows.lua:779 | sentence |  |  |  |
+| it has nothing Wuber can send (letters, digits and . , ! ? : ( ) ' - only) | UI/Settings/Rows.lua:780 | sentence |  |  |  |
+| the spam filter refused it | UI/Settings/Rows.lua:781 (+2) | sentence |  |  |  |
+| While you are open as a driver, every Wuber user on your realm and faction can see: your character's name and service name, that you are online, the place you stand in and where on its map, your price, whether you are free, busy or paused, how many are waiting and whether your group is full, who summons for you when that is another character, your PvP danger warning while there is one, your badge, your average summon time and summon count, your note, and which Wuber version you use. While you are closed, your Wuber sends nothing about you. Riders who heard you in the last 14 days remember your name and the place you were at, so they can ask you again. Their Wuber also passes your name to other Wuber users so those can ask whether you are open (they see you only if you answer): for 30 minutes after it last heard you and, unless you turn off "List me in Wuber's starter list", for 24 hours (a Wuber founder's for 30 days). That switch also keeps the place (never your name) out of "Seen in the last 48 hours" on their screen. | UI/Settings/Rows.lua:784 | sentence |  |  | glossary: driver, group, rider, summon |
+| The short line a driver adds under their place. | UI/Settings/Rows.lua:786 | sentence |  |  | glossary: driver |
+| On: a driver's note shows on their row, in its tooltip and on the Confirm card. Off: no notes are shown. Hiding a driver hides their note too. Drivers set their own notes; Wuber can't check them. | UI/Settings/Rows.lua:787 | sentence |  |  | glossary: driver |
+| Not saved: %s | UI/Settings/Rows.lua:824 (+2) | format | s |  |  |
+| Press this key to click the big button, also with Wuber closed. Click Set, then press the key. Clear removes it. | UI/Settings/Rows.lua:866 | sentence |  |  |  |
+| None set | UI/Settings/Rows.lua:868 (+1) | label |  |  |  |
+| Set | UI/Settings/Rows.lua:869 (+3) | label |  |  |  |
+| After the fight | UI/Settings/Rows.lua:903 (+2) | label |  |  |  |
+| Press... | UI/Settings/Rows.lua:905 | sentence |  |  |  |
+| The big button is on %s | UI/Settings/Rows.lua:923 | format | s |  |  |
+| Click, then press the key you want (Shift, Ctrl or Alt with it is fine). Esc cancels. | UI/Settings/Rows.lua:936 | sentence |  |  |  |
+| Set a key | UI/Settings/Rows.lua:936 | label |  |  |  |
+| No key for the big button. | UI/Settings/Rows.lua:937 | sentence |  |  |  |
+| Driving: inviting | UI/Settings/Rows.lua:944 | label |  |  |  |
+| Public chat channels you read, not whispers. | UI/Settings/Rows.lua:947 | sentence |  |  | glossary: whisper |
+| On: invites riders in the public chat channels you read (see Chat channels) who name your place. Wuber can misread chat, so it asks you once when you switch this on. Off: click a name to invite. | UI/Settings/Rows.lua:948 | sentence |  |  | glossary: rider |
+| Invite public chat riders: off (the warning can't be shown right now). | UI/Settings/Rows.lua:975 | sentence |  |  | glossary: rider |
+| So new riders can find you. | UI/Settings/Rows.lua:978 | sentence |  |  | glossary: rider |
+| New Wuber users start with a short list of drivers to ask. On: you can be on it (only your name; riders still see you only when you answer them yourself). Off: you are never put on it. Off also keeps you out of riders' "Seen in the last 48 hours" counts. | UI/Settings/Rows.lua:979 | sentence |  |  | glossary: driver, rider |
+| auto: 5, or 10 with a crew of 3+ | UI/Settings/Rows.lua:996 | sentence |  |  | glossary: crew |
+| One rider at a time; the next after the last pays. Size includes your crew. Over 5, the game asks once for a raid. | UI/Settings/Rows.lua:997 | sentence |  |  | glossary: crew, raid, rider |
+| One at a time | UI/Settings/Rows.lua:1008 | label |  |  |  |
+| Auto | UI/Settings/Rows.lua:1009 (+1) | label |  |  |  |
+| %d people | UI/Settings/Rows.lua:1010 | format | d |  |  |
+| Advanced: one whisper, then they whisper you. | UI/Settings/Rows.lua:1024 | sentence |  |  | glossary: whisper |
+| Whisper back to public requests | UI/Settings/Rows.lua:1024 | sentence |  |  | glossary: whisper |
+| Whispers once to a clear public request for your place. Once an hour per person; never in combat, a raid, an instance or a ride. | UI/Settings/Rows.lua:1025 | sentence |  |  | glossary: raid, ride, whisper |
+| Whispers and group lines Wuber writes for you go out in English, for realms with players of many languages. | UI/Settings/Rows.lua:1029 | sentence |  |  | glossary: group, whisper |
+| Write to other players in English | UI/Settings/Rows.lua:1029 | sentence |  |  |  |
+| Treats someone asking a mage for a portal to your place like any summon request: the same whisper and the same invite. Needs Whisper back to public requests. | UI/Settings/Rows.lua:1042 | sentence |  |  | glossary: mage, portal, summon, whisper |
+| Skip requests that offer less than my price | UI/Settings/Rows.lua:1055 | sentence |  |  |  |
+| Wuber does not invite or whisper someone in public chat or in a whisper who offers less than your price, like 70s when you ask 1g. A request with no price still counts. | UI/Settings/Rows.lua:1056 | sentence |  |  | glossary: whisper |
+| Empty: off. | UI/Settings/Rows.lua:1065 (+2) | sentence |  |  |  |
+| Lowest price I accept | UI/Settings/Rows.lua:1065 | label |  |  |  |
+| Someone in public chat or in a whisper who offers less than your price, but at least this, gets the ride for what they offered, and the whisper back names their price. Less than this is skipped. Needs Skip requests that offer less than my price off. Empty: off. | UI/Settings/Rows.lua:1066 | sentence |  |  | glossary: ride, whisper |
+| Give a lower price to a rider who has already had enough rides from you. Set both numbers: how many rides they need (1 to 99) and how much off your price, in percent (1 to 50). Wuber counts the rides in your own earnings log, never goes under its lowest fare, and a lower price the rider typed and you accepted still wins. The rider gets no new line about it: the lower price simply appears in your normal price message. Empty: off. | UI/Settings/Rows.lua:1114 | sentence |  |  | glossary: fare, ride, rider |
+| Regulars: rides needed | UI/Settings/Rows.lua:1115 | label |  |  | glossary: ride |
+| Regulars: percent off | UI/Settings/Rows.lua:1117 | label |  |  |  |
+| Pause driving when I am away, in an instance or on a flight | UI/Settings/Rows.lua:1119 | sentence |  |  |  |
+| While you are away (AFK), inside a dungeon, raid, battleground or arena, or on a flight path, Wuber does not invite or whisper riders for you. It carries on by itself when you are back. Whether you are online as a driver is not changed. | UI/Settings/Rows.lua:1120 | sentence |  |  | glossary: driver, dungeon, flight path, raid, rider, whisper |
+| The public channels Wuber reads for riders. Usually: services, trade, lookingforgroup, world, general. | UI/Settings/Rows.lua:1124 | sentence |  |  | glossary: rider |
+| Where your adverts go, in turn: the one posted to longest ago first. Usually services, trade, lookingforgroup. | UI/Settings/Rows.lua:1125 | sentence |  |  |  |
+| Read these | UI/Settings/Rows.lua:1129 (+1) | label |  |  |  |
+| Advertise in these | UI/Settings/Rows.lua:1146 (+1) | label |  |  |  |
+| A whisper with one of these is a request. | UI/Settings/Rows.lua:1161 | sentence |  |  | glossary: whisper |
+| Words that make a whisper a request, separated by spaces: summon summons summ sum inv invite ride taxi. | UI/Settings/Rows.lua:1162 | sentence |  |  | glossary: ride, summon, whisper |
+| Driving: whispers and trades | UI/Settings/Rows.lua:1165 | sentence |  |  | glossary: whisper |
+| Button: your click sends them. | UI/Settings/Rows.lua:1167 | sentence |  |  |  |
+| Button: each whisper goes out when you click the big button (the safe way). Chat box: Wuber types it, you press Enter. Off: riders are told nothing. | UI/Settings/Rows.lua:1168 | sentence |  |  | glossary: rider, whisper |
+| Your big-button click sends each whisper (falls back to the chat box if your whispers do not go through). | UI/Settings/Rows.lua:1170 | sentence |  |  | glossary: whisper |
+| Chat box | UI/Settings/Rows.lua:1171 | label |  |  |  |
+| Wuber puts each whisper in the chat box; Enter sends it. | UI/Settings/Rows.lua:1171 | sentence |  |  | glossary: whisper |
+| No whispers at all. | UI/Settings/Rows.lua:1172 | sentence |  |  | glossary: whisper |
+| Off | UI/Settings/Rows.lua:1172 (+1) | label |  |  |  |
+| Count a smaller payment as paid | UI/Settings/Rows.lua:1176 | sentence |  |  |  |
+| Off: they're asked for the rest. | UI/Settings/Rows.lua:1176 | sentence |  |  |  |
+| Off: the big button never accepts less than your price; the rider is asked for the rest. On: any payment counts. | UI/Settings/Rows.lua:1177 | sentence |  |  | glossary: rider |
+| Remove riders after the thanks | UI/Settings/Rows.lua:1179 | sentence |  |  | glossary: rider |
+| Shared with your crew. | UI/Settings/Rows.lua:1179 (+1) | sentence |  |  | glossary: crew |
+| After the thank-you whisper the rider is removed from your group, freeing the seat. Your crew does the same. | UI/Settings/Rows.lua:1180 | sentence |  |  | glossary: crew, group, rider, whisper |
+| A rider who was summoned, landed and left the group owing gold is blocked by themselves (Undo for 10 seconds). | UI/Settings/Rows.lua:1189 | sentence |  |  | glossary: group, rider |
+| A blocked player who asks again gets one whisper saying why (at most once every ten minutes). | UI/Settings/Rows.lua:1190 | sentence |  |  | glossary: whisper |
+| You get a toast with Undo. | UI/Settings/Rows.lua:1193 | sentence |  |  |  |
+| Block and tell them | UI/Settings/Rows.lua:1195 | label |  |  |  |
+| Block quietly | UI/Settings/Rows.lua:1196 | label |  |  |  |
+| Do nothing | UI/Settings/Rows.lua:1197 | label |  |  |  |
+| Nothing happens: the rider stays unblocked and you only get a toast. | UI/Settings/Rows.lua:1197 | sentence |  |  | glossary: rider |
+| Driving: summoning | UI/Settings/Rows.lua:1212 | label |  |  |  |
+| 0: never | UI/Settings/Rows.lua:1213 (+1) | label |  |  |  |
+| Warn me at this many shards | UI/Settings/Rows.lua:1213 | sentence |  |  |  |
+| A warning when your Soul Shards drop to this many, and each one lower. | UI/Settings/Rows.lua:1214 | sentence |  |  | glossary: soul shard |
+| %d shard | UI/Settings/Rows.lua:1216 (+5) | plural | d |  |  |
+| %d shards | UI/Settings/Rows.lua:1216 (+6) | plural | d |  |  |
+| never | UI/Settings/Rows.lua:1216 (+1) | label |  |  |  |
+| Advanced: only if the button won't cast. | UI/Settings/Rows.lua:1218 | sentence |  |  |  |
+| Summoning spell name | UI/Settings/Rows.lua:1218 | label |  |  |  |
+| The summoning spell's name as your game shows it, if the button can't find it (another language). Empty: found by itself. | UI/Settings/Rows.lua:1219 | sentence |  |  |  |
+| Found by itself | UI/Settings/Rows.lua:1220 | label |  |  |  |
+| Driving: adverts | UI/Settings/Rows.lua:1222 | label |  |  |  |
+| Advert reminder | UI/Settings/Rows.lua:1223 | label |  |  |  |
+| The Advertise button turns violet and rings after this many minutes (15 at least). It never posts by itself. | UI/Settings/Rows.lua:1224 | sentence |  |  |  |
+| every %d min | UI/Settings/Rows.lua:1226 | format | d |  |  |
+| Would hold as a lead | UI/Settings/Rows.lua:1230 | label |  |  |  |
+| Would ignore | UI/Settings/Rows.lua:1230 (+1) | label |  |  |  |
+| Would invite | UI/Settings/Rows.lua:1230 | label |  |  |  |
+| Would skip | UI/Settings/Rows.lua:1230 | label |  |  |  |
+| Type or paste a chat line and choose where it came from. Wuber says what Auto mode would do with it, and why: invite, hold as a lead, skip or ignore. It follows your own settings, your price, Lowest price I accept and the pause. Nothing is sent, nobody is invited and nothing is saved. | UI/Settings/Rows.lua:1231 | sentence |  |  |  |
+| Nothing is sent or saved. | UI/Settings/Rows.lua:1235 | sentence |  |  |  |
+| What would this line do? | UI/Settings/Rows.lua:1235 (+1) | sentence |  |  |  |
+| %s: %s (%s). | UI/Settings/Rows.lua:1246 | format | s s s |  |  |
+| %s: %s. | UI/Settings/Rows.lua:1248 | format | s s |  |  |
+| Paste a chat line | UI/Settings/Rows.lua:1255 | label |  |  |  |
+| Public chat | UI/Settings/Rows.lua:1268 | label |  |  |  |
+| The line was said in a public channel you read. | UI/Settings/Rows.lua:1268 | sentence |  |  |  |
+| The line was whispered to you. | UI/Settings/Rows.lua:1269 | sentence |  |  |  |
+| Driving: the big button | UI/Settings/Rows.lua:1278 | label |  |  |  |
+| Fit: sized for your window | UI/Settings/Rows.lua:1279 | sentence |  |  |  |
+| Makes the floating big button bigger or smaller. Fit window sizes it for small screens. | UI/Settings/Rows.lua:1280 | sentence |  |  |  |
+| Fit | UI/Settings/Rows.lua:1289 | label |  |  |  |
+| Sizes the big button for your game window by itself (good for small screens). | UI/Settings/Rows.lua:1290 | sentence |  |  |  |
+| No moving it by accident. | UI/Settings/Rows.lua:1298 | sentence |  |  |  |
+| Locked: shift-drag doesn't move the floating big button. | UI/Settings/Rows.lua:1299 | sentence |  |  |  |
+| Reset place | UI/Settings/Rows.lua:1301 (+1) | label |  |  |  |
+| Puts the floating big button back where it starts. | UI/Settings/Rows.lua:1302 | sentence |  |  |  |
+| The big button is back in place | UI/Settings/Rows.lua:1311 | sentence |  |  |  |
+| Shows the floating big button (with the mini list under it) while the Wuber window is closed. | UI/Settings/Rows.lua:1315 | sentence |  |  |  |
+| Keeps the big button on screen while you're closed and whether or not anyone is in your list. | UI/Settings/Rows.lua:1316 | sentence |  |  |  |
+| Always | UI/Settings/Rows.lua:1321 | label |  |  |  |
+| When riders wait | UI/Settings/Rows.lua:1322 | label |  |  | glossary: rider |
+| Hidden when Wuber is closed. | UI/Settings/Rows.lua:1323 | sentence |  |  |  |
+| Only in Wuber | UI/Settings/Rows.lua:1323 | label |  |  |  |
+| Driving: more | UI/Settings/Rows.lua:1340 | label |  |  |  |
+| A character you have logged in on another account: it flashes, beeps and shows a banner when one of your windows needs a click. Empty: off. | UI/Settings/Rows.lua:1343 | sentence |  |  |  |
+| A character on another account. | UI/Settings/Rows.lua:1344 | sentence |  |  |  |
+| Name-Realm (empty: off) | UI/Settings/Rows.lua:1356 | label |  |  |  |
+| Sound in Background is off in the game's sound settings, so the bell is silent while another window is in front | UI/Settings/Rows.lua:1360 | sentence |  |  |  |
+| Test | UI/Settings/Rows.lua:1367 (+2) | label |  |  |  |
+| No alert character set | UI/Settings/Rows.lua:1374 (+1) | label |  |  |  |
+| Test sent | UI/Settings/Rows.lua:1374 (+1) | label |  |  |  |
+| Sends one test alert to your alert character: it should flash, beep and show a banner. | UI/Settings/Rows.lua:1376 | sentence |  |  |  |
+| Forget | UI/Settings/Rows.lua:1378 (+2) | label |  |  |  |
+| Forgotten | UI/Settings/Rows.lua:1384 | label |  |  |  |
+| On your alert character: forget which drivers it listens to (it learns again from the next hello). | UI/Settings/Rows.lua:1386 | sentence |  |  | glossary: driver |
+| On: this window takes the first crew hello only from your own driver, so nobody else can make your alert ring. Turn it on in the window you keep for alerts. | UI/Settings/Rows.lua:1389 | sentence |  |  | glossary: crew, driver |
+| A short tip inside Wuber the next time you open it. | UI/Settings/Rows.lua:1432 | sentence |  |  | glossary: tip |
+| On: a small tip card shows when you open Wuber after login, each tip once. Off: none. Type /wuber tips for one now. | UI/Settings/Rows.lua:1433 | sentence |  |  | glossary: tip |
+| Replay | UI/Settings/Rows.lua:1435 (+1) | label |  |  |  |
+| Shows the first-open tips again, from the first: how to find a driver, how paying works and where to sell summons. | UI/Settings/Rows.lua:1436 | sentence |  |  | glossary: driver, summon, tip |
+| A summon that beats flying: beside the flight map, on it, and while you fly. | UI/Settings/Rows.lua:1439 | sentence |  |  | glossary: summon |
+| Shows a faster summon at a flight master's map, and once mid-flight. Never in combat or during a ride. Off: no cards. | UI/Settings/Rows.lua:1440 | sentence |  |  | glossary: flight master, ride, summon |
+| List players who offer a summon in public chat. They are not Wuber drivers. | UI/Settings/Rows.lua:1452 | sentence |  |  | glossary: driver, summon |
+| Lists players who offer a summon in public chat you can already see, even if they don't use Wuber. They are not Wuber drivers and Wuber can't check them. Nothing about them is saved or sent. A row lasts 5 minutes. Off: nothing is listed. | UI/Settings/Rows.lua:1453 | sentence |  |  | glossary: driver, summon |
+| A tab of Warlocks who need people to click their portal. | UI/Settings/Rows.lua:1457 | sentence |  |  | glossary: portal, warlock |
+| Show the Clickers board | UI/Settings/Rows.lua:1457 | label |  |  |  |
+| Shows the Clickers tab: Warlocks who can't summon yet because they need people to click their portal. You can offer to click for one. They are not drivers you can book. Off: no tab, nothing is kept. | UI/Settings/Rows.lua:1458 | sentence |  |  | glossary: driver, portal, summon, warlock |
+| Wuber's own text in English instead of your game's language; a change takes effect after a /reload. | UI/Settings/Rows.lua:1467 | sentence |  |  |  |
+| Some pages open out to two panes. | UI/Settings/Rows.lua:1479 | sentence |  |  |  |
+| Auto: pages that need room (the drivers, booking, trips, settings and the Drive screens) open wide when your game window has room. Always narrow: Wuber stays phone-sized. The button at the top of the window opens or closes a page too. | UI/Settings/Rows.lua:1480 | sentence |  |  | glossary: driver |
+| Reset | UI/Settings/Rows.lua:1481 (+5) | label |  |  |  |
+| Open wide where it helps, when there is room. | UI/Settings/Rows.lua:1483 | sentence |  |  |  |
+| Always narrow | UI/Settings/Rows.lua:1484 | label |  |  |  |
+| Always phone-sized. | UI/Settings/Rows.lua:1484 | sentence |  |  |  |
+| Every page is back to Auto | UI/Settings/Rows.lua:1516 | sentence |  |  |  |
+| Each page remembers whether you opened or closed it with the button at the top. This forgets them all: every page goes back to Auto. | UI/Settings/Rows.lua:1518 | sentence |  |  |  |
+| Driving: riders and notes | UI/Settings/Rows.lua:1525 | sentence |  |  | glossary: rider |
+| Two words you and the rider both see. | UI/Settings/Rows.lua:1527 (+1) | sentence |  |  | glossary: rider |
+| On: you and a Wuber rider see the same two words, so you know it's the right person. Your crew follows the captain. | UI/Settings/Rows.lua:1528 | sentence |  |  | glossary: crew, rider |
+| Typed commands: /wuber drive help | UI/Settings/Rows.lua:1541 | sentence |  |  |  |
+| Wuber %s · Wuber %s is out: see above.\n/wuber opens this app. | UI/Settings/Rows.lua:1552 | format | s s |  |  |
+| Wuber %s · summons on demand · no website, no server.\n/wuber opens this app. | UI/Settings/Rows.lua:1553 | format | s |  | glossary: summon |
+| Follows your captain's setting. | UI/Settings/Rows.lua:1576 | sentence |  |  |  |
+| Look of the Wuber window. | UI/Settings/Rows.lua:1641 | sentence |  |  |  |
+| Changes the colours of the Wuber window at once without /reload. Pre-baked bezel art, badges and the floating driver button keep their own look. | UI/Settings/Rows.lua:1642 | sentence |  |  | glossary: driver |
+| %s Applies at once without /reload. Pre-baked bezel art, badges and the floating driver button keep their own look. | UI/Settings/Rows.lua:1706 | format | s |  | glossary: driver |
 | off | UI/Settings/Find.lua:51 | label |  |  |  |
 | on | UI/Settings/Find.lua:51 | label |  |  |  |
 | Founder (automatic) | UI/Settings/Find.lua:62 (+2) | label |  |  |  |
@@ -1639,7 +1646,7 @@ word comes from the client instead.
 | Drivers: a crew member who disconnects no longer counts as one of your 2 helpers, and the small console's Open is greyed out until your crew is in the group. | UI/WhatsNew.lua:66 | sentence |  |  | glossary: crew, driver, group |
 | Reduce motion now stops the arcane effects at once. | UI/WhatsNew.lua:67 | sentence |  |  |  |
 | What's new in Wuber 2.5 | UI/WhatsNew.lua:70 | label |  |  |  |
-| Wuber now holds translations for German, French, Spanish, Portuguese, Russian, Korean and Chinese. Everyone still reads English: type /wuber language on to try the one for your game. | UI/WhatsNew.lua:71 | sentence |  |  |  |
+| Wuber now speaks your game's language: German, French, Spanish, Portuguese, Russian, Korean or Chinese. Prefer English? Settings has "Show Wuber in English". | UI/WhatsNew.lua:71 | sentence |  |  |  |
 | New Clickers tab: a Warlock whose crew is short can ask for clickers, and you can offer to click. | UI/WhatsNew.lua:72 | sentence |  |  | glossary: crew, warlock |
 | What's new card: not in combat. | UI/WhatsNew.lua:137 | sentence |  |  |  |
 | What's new card: not during a cinematic. | UI/WhatsNew.lua:138 | sentence |  |  |  |

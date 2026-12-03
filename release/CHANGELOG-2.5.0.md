@@ -5,7 +5,10 @@ This is everything since Wuber 2.4.9 (the v2.4.9 tag), newest first. Nothing her
 **Upgrading from 2.4.9: a full game restart is needed.** This update adds new addon files (`Wuber/Core/Locale.lua`, `Wuber/Locales/deDE.lua`, `Wuber/Locales/esES.lua`, `Wuber/Locales/esMX.lua`, `Wuber/Locales/frFR.lua`, `Wuber/Locales/koKR.lua`, `Wuber/Locales/ptBR.lua`, `Wuber/Locales/ruRU.lua`, `Wuber/Locales/zhCN.lua`, `Wuber/Locales/zhTW.lua`, `Wuber/Net/Clickers.lua` and `Wuber/UI/Clickers.lua`), so the game needs a full restart, not just a `/reload`. Exit the game completely and start it again.
 
 ## What changes, and what is on by default
-- **Translations for nine languages are inside, but not switched on:** German, French, Spanish (Spain and Latin America), Brazilian Portuguese, Russian, Korean, Simplified Chinese and Traditional Chinese. Every game still reads English. To try the language of your game, type `/wuber language on` (then `/reload` if the words do not change at once); `/wuber language off` goes back to English, and `/wuber language` says what is shown. The Russian, Korean and Chinese letters have not been checked in the real game yet. **Every translation is machine-made, and corrections are welcome:** see CONTRIBUTING.md, "Translations".
+- **Wuber now follows your game client's language:** German, French, Spanish (Spain), Spanish (Latin America), Portuguese (Brazil), Russian, Korean, Simplified Chinese and Traditional Chinese. An English client sees no change, and a client in any other language reads English as before.
+- **Every language is machine translated, and corrections are welcome:** see "Translations" in CONTRIBUTING.md. Russian, Korean and Chinese use the game's own font, so their letters look like the game's, not like Wuber's.
+- **Prefer English?** Turn on "Show Wuber in English" in Settings (This window), or type `/wuber language off`, then `/reload`. `/wuber language on` goes back to your game's language.
+- **This update adds new files, so it needs a full game restart, not a `/reload`.**
 - **The Clickers board is new and on by default:** a fourth tab lists Warlocks who cannot open yet because their crew is short, and you can offer to click for them. Settings, Riding, "Show the Clickers board" turns it off.
 - **Drivers:** nothing about the crew rule changes (Open still needs 2 others in your group), but the places that show a driver as paused now agree with each other.
 
@@ -22,7 +25,7 @@ This is everything since Wuber 2.4.9 (the v2.4.9 tag), newest first. Nothing her
 - **A driver's replies to junk requests are capped:** whispers from other players asking for rides under the minimum fare, or accepting rides nobody asked for, can no longer fill your send queue and delay a real rider's answer. (#385)
 - **The Crew page wraps a member's news line:** with "Share notes with my own accounts" off, "not heard lately · not in your group" is no longer cut short. (#367)
 - **The Earnings page no longer suggests a time to try when it has nothing to go on:** the "Try <day> <hour>" hint is not shown for a period with no rides and no open time.
-- **Earnings figures use a decimal comma in five languages:** on a German, French, Spanish (Spain), Portuguese or Russian client with the language switched on, figures such as "1,7g" and "2,4 h" are written with a comma. English and the other languages keep the point; the saved target and the gold you type are not changed.
+- **Earnings figures use a decimal comma in five languages:** on a German, French, Spanish (Spain), Portuguese or Russian client, figures such as "1,7g" and "2,4 h" are written with a comma. English and the other languages keep the point; the saved target and the gold you type are not changed.
 - **The driver visibility lines in Settings fit small windows:** the block that tells a driver what other players can see about them is no longer cut off at 1024x768 and 1366x768. (#387)
 
 ## For riders
@@ -31,7 +34,7 @@ This is everything since Wuber 2.4.9 (the v2.4.9 tag), newest first. Nothing her
 - **A raincheck offer comes back after a reload or login:** the card with Accept and No thanks is shown again while the offer is still open for its 30 minutes. (#390)
 
 ## For everyone
-- **Translations for nine languages (see above):** the language files, the lookup that reads them and the conversion of the screens: top-level windows, settings and themes (#421), the rider screens (#418), the driver's and the network's words (#419, #420), on the language files (#417) and the language gate (#391). The Clickers board's words are translated too. Text boxes grow or wrap to fit a longer translation; in English nothing moves.
+- **Translations for nine languages (see above), on for every player:** the language files, the lookup that reads them and the conversion of the screens: top-level windows, settings and themes (#421), the rider screens (#418), the driver's and the network's words (#419, #420), on the language files (#417) and the language gate (#391). The Clickers board's words are translated too. Text boxes grow or wrap to fit a longer translation; in English nothing moves.
 - **The Advertise button finds the game's channels on other-language clients:** on a German client "Allgemein" and "Handel" were not found, and the button said to join Trade or General first. It now knows the local channel names. (#369)
 - **Long paragraphs keep their last words:** on a small screen, a list row's second line, a Settings note or the What's new card could lose its last words to "...". The game's own measurement now decides the height. (#413)
 - **Wuber refits when the game window changes:** making the game window smaller, or changing the UI scale, with Wuber open no longer leaves the window running off the screen. (#380)
@@ -47,12 +50,11 @@ Nothing here is visible in the game.
 - New guard, mutation, button-probe and pinned-API tests, a crew-rule bug-hunt and a study of other summon addons' features (#399, #400, #405, #406, #407).
 
 ## Things to try if you want to double-check
-- On a client in one of the nine languages, type `/wuber language on`: the Wuber screens read in that language; `/wuber language off` goes back to English. Without it, every client reads English.
+- On a client in one of the nine languages, the Wuber screens read in that language. Turn on "Show Wuber in English" in Settings (or type `/wuber language off`) and `/reload`: they read English. `/wuber language on` goes back.
 - As a Warlock with no crew: tick "Ask for clickers" on the Crew page; on a second account, open the Clickers tab and press "Offer to click".
 - As an open driver, fly a flight path: a rider's list shows you as paused, and as open again once you land.
 - Shrink the game window with Wuber open: the window refits.
 
 ## Maintainer notes (not for players; not copied to CurseForge)
-- **LANGUAGES ON IN THIS RELEASE: (filled in by the maintainer; none on this branch, `W.Locale.ON` is empty)**
-- The change that switches languages on adds its own lines to this file, to `docs/release-notes-2.5.0.md` and to the What's new card, and rewrites the first bullet under "What changes" (it says no language is on).
-- Words that need the maintainer's yes: the What's new card, the first two bullets under "What changes", the two Earnings bullets, and the bullets for #371, #388, #393, #415 and #416 (merged as drafts).
+- **LANGUAGES ON IN THIS RELEASE: deDE, esES, esMX, frFR, koKR, ptBR, ruRU, zhCN, zhTW**
+- Words that need the maintainer's yes: the What's new card, the four language bullets under "What changes", the two Earnings bullets, and the bullets for #371, #388, #393, #415 and #416 (merged as drafts).

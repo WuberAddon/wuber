@@ -29,9 +29,10 @@ local function packSource()
 	return table.concat(lines, "\n")
 end
 
--- a German client that loaded in English (the gate is shut) and gets German from the saved test switch at ADDON_LOADED
+-- a German client that loaded in English (German taken off the gate: languageOff) and gets German from the saved test
+-- switch at ADDON_LOADED
 local function client(w)
-	return w:addClient("Lockale", { spot = "Orgrimmar", class = "MAGE", money = 100000, locale = "deDE",
+	return w:addClient("Lockale", { spot = "Orgrimmar", class = "MAGE", money = 100000, locale = "deDE", languageOff = "deDE",
 		allowMissing = not T.HAVE_UI,
 		saved = { Wuber = { languageTest = true } },
 		prepare = function(env) env.GetLocale = function() return "deDE" end end,
@@ -100,14 +101,14 @@ end)
 
 test("locale k3 coreui: a client that loads in English with no switch keeps the English words", function()
 	local w = T.newWorld()
-	local c = w:addClient("Lockale", { spot = "Orgrimmar", class = "MAGE", money = 100000, locale = "deDE", allowMissing = not T.HAVE_UI,
+	local c = w:addClient("Lockale", { spot = "Orgrimmar", class = "MAGE", money = 100000, locale = "deDE", languageOff = "deDE", allowMissing = not T.HAVE_UI,
 		prepare = function(env) env.GetLocale = function() return "deDE" end end,
 		rewrite = function(addon, file, text)
 			if addon == "Wuber" and file:gsub("\\", "/") == "Locales/deDE.lua" then return text .. packSource() end
 			return nil
 		end })
 	T.settle(w)
-	eq(c.W.Locale.Code(), "enUS", "the gate is shut")
+	eq(c.W.Locale.Code(), "enUS", "the gate is shut for German")
 	compare(c.W, false)
 	eq(c.W.MILESTONES[1].id, "first", "an id is untouched")
 	eq(c.W.RANKS[3].title, "Black Cab", "a rank title (an id) stays English")

@@ -37,7 +37,7 @@ Wuber has translations for German, French, Spanish (Spain and Latin America), Br
 - To correct a text, edit the file for that language in `Wuber/Locales/` (`deDE.lua`, `frFR.lua`, `esES.lua`, `esMX.lua`, `ptBR.lua`, `ruRU.lua`, `koKR.lua`, `zhCN.lua`, `zhTW.lua`). Each line is `L["English text"] = "translation"`: change only the part after the equals sign, never the English key.
 - Keep every `%s`, `%d` and colour code of the English, in the same kind and order, and use the shared words in [docs/localisation/GLOSSARY.md](docs/localisation/GLOSSARY.md).
 - Check your file with `lua5.1 tools/i18n/i18n.lua check <locale>`; it must say 0 failures. [docs/localisation/README.md](docs/localisation/README.md) explains the files and the tools, and `docs/localisation/KEYS.md` lists every text and where it shows.
-- To see a language in the game before it is switched on, type `/wuber language on` (and `/wuber language off` to go back). Say in the pull request which language you checked and how.
+- To see a language in the game, play a client in that language (Wuber follows the game's language). "Show Wuber in English" in Settings, or `/wuber language off` and a `/reload`, shows English; `/wuber language on` goes back. Say in the pull request which language you checked and how.
 - A new text players see goes through `W.L` or `W.Lf` in the code and needs all nine translations before it is merged.
 
 Read AGENTS.md and CODE-RULES.md for the code rules.

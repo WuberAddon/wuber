@@ -68,7 +68,7 @@ notes["2.4.9"] = {
 }
 notes["2.5.0"] = {
 	title = W.L["What's new in Wuber 2.5"],
-	W.L["Wuber now holds translations for German, French, Spanish, Portuguese, Russian, Korean and Chinese. Everyone still reads English: type /wuber language on to try the one for your game."],
+	W.L["Wuber now speaks your game's language: German, French, Spanish, Portuguese, Russian, Korean or Chinese. Prefer English? Settings has \"Show Wuber in English\"."],
 	W.L["New Clickers tab: a Warlock whose crew is short can ask for clickers, and you can offer to click."],
 	W.L["Exit the game completely and start it again once: this update adds new files."],
 }

@@ -44,9 +44,10 @@ end
 
 local function seen(c) return table.concat(c:visibleTexts(), " | ") end
 
--- a Warlock that loads in English (the gate is shut) and gets German from the saved test switch at ADDON_LOADED
+-- a Warlock that loads in English (German taken off the gate: languageOff) and gets German from the saved test switch
+-- at ADDON_LOADED
 local function lateGerman(w)
-	local c = w:addClient("Lockale", { spot = "Orgrimmar", class = "WARLOCK", money = 100000, shards = 20, locale = "deDE",
+	local c = w:addClient("Lockale", { spot = "Orgrimmar", class = "WARLOCK", money = 100000, shards = 20, locale = "deDE", languageOff = "deDE",
 		allowMissing = not T.HAVE_UI, saved = { Wuber = { languageTest = true } },
 		prepare = function(env) env.GetLocale = function() return "deDE" end end,
 		rewrite = function(addon, file, text)
