@@ -477,6 +477,10 @@ end
 local COIN = { g = 10000, gp = 10000, gold = 10000, s = 100, sil = 100, silver = 100, c = 1, cu = 1, copper = 1 }
 local PAY_MARK = { pay = true, paying = true, ["for"] = true, offer = true, offering = true, give = true, giving = true, tip = true, tipping = true }
 local TIME_MARK = { ["in"] = true, within = true, after = true }
+-- "free" is a price of nothing only where it asks for a free summon ("free summon", "for free", the last word),
+-- not where the rider says they are free (available): "im free now", "free to go", "got a free slot", "will be free soon"
+local FREE_NOT_BEFORE = { im = true, m = true, am = true, are = true, be = true, is = true, got = true }
+local FREE_NOT_AFTER = { to = true, now = true, after = true, soon = true, slot = true, later = true, atm = true, rn = true, ["in"] = true }
 
 local function readNumber(str)
 	str = str:gsub("[%.,]+$", "")
@@ -538,8 +542,13 @@ function DR.OfferedPrice(text)
 		end
 	end
 	if #found == 0 then
-		for w in s:gmatch("%a+") do
-			if w == "free" then return 0 end
+		local words = {}
+		for w in s:gmatch("%a+") do words[#words + 1] = w end
+		for k, w in ipairs(words) do
+			if w == "free" then
+				local before, after = words[k - 1], words[k + 1]
+				if before == "for" or not (FREE_NOT_BEFORE[before or ""] or FREE_NOT_AFTER[after or ""]) then return 0 end
+			end
 		end
 		return nil
 	end
