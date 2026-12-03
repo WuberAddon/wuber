@@ -489,7 +489,7 @@ end
 function L.RoundStart(opts)
 	opts = opts or {}
 	if not L.AutoStart then return false, "no Auto check" end
-	if L.AutoRunning and L.AutoRunning() then say("the Auto round is running (a click anywhere stops it)") return false, "running" end
+	if L.AutoRunning and L.AutoRunning() then say("the Auto round is running (/lab round stop stops it)") return false, "running" end
 	local d = db()
 	if d and type(d.langRound) == "table" and (d.langRound.phase == "english" or d.langRound.phase == "back") then
 		showButton(d.langRound.phase == "english" and "Reload (1 of 2): Wuber comes back in English" or "Reload (2 of 2): Wuber goes back to " .. tostring(d.langRound.client))
