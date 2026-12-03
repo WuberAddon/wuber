@@ -677,6 +677,11 @@ local function pruneFallback(t)
 	older(fb.answeredAt, 1800)
 	older(fb.lastBeacon, 330)
 	older(fb.replyAt, 60)
+	older(fb.booked, NETK.BOOKED_FOR or 600) -- booked() only clears the one it is asked about
+	for k in pairs(fb.qAddr) do -- only read while its Q is within RIDER_KEEP (Bounty, Rides)
+		local q = fb.qAt[k]
+		if not q or t - q > (NETK.RIDER_KEEP or 330) then fb.qAddr[k] = nil end
+	end
 	older(fb.riders, 330) -- (RIDER_KEEP) a client that never drives would keep every asker
 	older(fb.kSentTo, NETK.GOSSIP_PEER_GAP)
 	older(fb.rejected, NETK.GOSSIP_FRESH)
