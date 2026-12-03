@@ -631,8 +631,9 @@ local INPUT = {
 	CINEMATIC_START = "a cinematic", LOADING_SCREEN_ENABLED = "a loading screen", PLAYER_CONTROL_LOST = "lost control",
 	MERCHANT_SHOW = "a vendor", GOSSIP_SHOW = "an NPC", MAIL_SHOW = "the mailbox", BANKFRAME_OPENED = "the bank",
 	AUCTION_HOUSE_SHOW = "the auction house", LOOT_OPENED = "loot", QUEST_DETAIL = "a quest",
-	PLAYER_INTERACTION_MANAGER_FRAME_SHOW = "an NPC window", CHAT_MSG_WHISPER_INFORM = "a whisper sent",
-	CHAT_MSG_BN_WHISPER_INFORM = "a whisper sent", CHAT_MSG_WHISPER = "a whisper", CHAT_MSG_BN_WHISPER = "a whisper",
+	PLAYER_INTERACTION_MANAGER_FRAME_SHOW = "an NPC window",
+	-- (job 4588) no whisper of any kind (sent or received, Battle.net too) calls off or stops a tour: the maintainer, "DON'T
+	-- MAKE IT STOP FOR WHISPERS"; they show in chat as normal and the run goes on
 	PARTY_INVITE_REQUEST = "an invite", CONFIRM_SUMMON = "a summon", TRADE_SHOW = "a trade",
 	PLAYER_REGEN_DISABLED = "combat",
 }
@@ -641,7 +642,7 @@ local OWN_CHAT = { "CHAT_MSG_SAY", "CHAT_MSG_YELL", "CHAT_MSG_PARTY", "CHAT_MSG_
 	"CHAT_MSG_RAID_LEADER", "CHAT_MSG_GUILD", "CHAT_MSG_CHANNEL", "CHAT_MSG_EMOTE" }
 
 -- (Photo.lua, while a passive tour runs) Wuber's event frame got one of the events the tour
--- holds back: a whisper, an addon whisper, an invite or a summon from a real player stops the
+-- holds back: an invite or a summon from a real player stops the (never a whisper of any kind: job 4588)
 -- tour, and Photo.lua passes the event on to Wuber.
 -- (review) A real trade (any of its events) or a summon being cancelled too: Wuber hears it only
 -- after the tour has put its own data back.

@@ -1,6 +1,6 @@
 -- Lab job 4578: an Auto check, Auto round or photo tour started by hand (the Lab bar, /lab auto, /lab tour) never stops and never
 -- changes a verdict when the maintainer moves the mouse, clicks, turns the wheel, presses a key or holds Shift. The stops that stay:
--- combat, a loading screen, a trade, a whisper, invite or summon from a real player, /lab auto stop and /lab tour stop, each said in
+-- combat, a loading screen, a trade, an invite or summon from a real player (never a whisper: job 4588), /lab auto stop and /lab tour stop, each said in
 -- one chat line and saved. Passive play's own tour still stops on any input. Times are the fake game's clock.
 local T = ...
 local H, test, eq, ok = T.H, T.test, T.eq, T.ok
@@ -144,17 +144,14 @@ local STOPS = {
 	{ "combat", function(w, c) w:enterCombat(c) end, "combat started" },
 	{ "a loading screen", function(w, c) c:fire("LOADING_SCREEN_ENABLED") end, "a loading screen" },
 	{ "a trade", function(w, c) c:fire("TRADE_SHOW") end, "a trade" },
-	{ "a whisper", function(w, c) c:fire("CHAT_MSG_WHISPER", "hi, are you about?", "Bob Stone") end, "a whisper from a real player" },
 	{ "an invite", function(w, c) c:fire("PARTY_INVITE_REQUEST", "Bob Stone") end, "an invite from a real player" },
 	{ "a summon", function(w, c) c:fire("CONFIRM_SUMMON") end, "a summon from a real player" },
 	{ "/lab auto stop", function(w, c) c:slash("/lab auto stop") end, "/lab auto stop" },
 }
 
-test("lab round input: combat, a loading screen, a trade, a whisper, an invite, a summon and /lab auto stop still stop it, each with one chat line and the reason saved", function()
+test("lab round input: combat, a loading screen, a trade, an invite, a summon and /lab auto stop still stop it, each with one chat line and the reason saved", function()
 	for _, case in ipairs(STOPS) do
 		local w, c, L, W = world()
-		local whispers = 0
-		W.On("CHAT_MSG_WHISPER", function() whispers = whispers + 1 end)
 		ok(L.AutoStart({ words = { "ride" } }), case[1] .. ": the Auto check started")
 		w:advance(3)
 		ok(L.AutoRunning(), case[1] .. ": under way")
@@ -164,7 +161,6 @@ test("lab round input: combat, a loading screen, a trade, a whisper, an invite, 
 		eq(L.lastAuto and L.lastAuto.reason, case[3], case[1] .. ": the reason")
 		eq(c.env.WuberLabDB.autoCheck and c.env.WuberLabDB.autoCheck.reason, case[3], case[1] .. ": the reason is saved")
 		ok(said(c, "Auto check stopped (" .. case[3] .. ")"), case[1] .. ": one chat line says why")
-		if case[1] == "a whisper" then eq(whispers, 1, "Wuber heard the whisper once the tour had put its data back") end
 		if case[1] == "combat" then w:leaveCombat(c) end
 		clean(w)
 	end
@@ -209,29 +205,35 @@ test("lab round input: a tour started by hand right after passive play's own end
 	clean(w)
 end)
 
--- (job 4587) the Lab's own window-to-window messages are never "a real player": a four-window run's WLAB whisper from another
--- window stopped a hand-started tour after 16 shots (tests/lab_run.lua). Wuber's own addon whisper still counts.
-test("lab round input: the Lab's own addon whispers never stop a tour; Wuber's still do", function()
+-- (job 4588, the maintainer: "DON'T MAKE IT STOP FOR WHISPERS") no whisper of any kind stops a tour: an addon whisper with any
+-- prefix (another addon's, the Lab's own WLAB, Wuber's WUBER/WUBERT), a plain whisper, the player's own whisper. Invites, summons
+-- and trades still do.
+test("lab round input: no whisper of any kind is a reason to stop a tour; invites, summons and trades still are", function()
 	local w, c, L, W = world()
-	local wp = W.PREFIX or "WUBER"
-	for _, p in ipairs({ L.PLAN_PREFIX or "WLAB", "WLABSM", "WuberLabT" }) do
-		eq(L.PhotoIsReal("CHAT_MSG_ADDON", p, "SIM~hi", "WHISPER", "Farra Way"), nil, p .. " is the Lab's own")
+	for _, p in ipairs({ "OtherAddon", L.PLAN_PREFIX or "WLAB", "WLABSM", "WuberLabT", W.PREFIX or "WUBER", "WUBER", "WUBERT" }) do
+		eq(L.PhotoIsReal("CHAT_MSG_ADDON", p, "x", "WHISPER", "Mia Runner"), nil, p .. " addon whisper")
+		eq(L.PhotoIsReal("CHAT_MSG_ADDON", p, "x", "PARTY", "Mia Runner"), nil, p .. " party message")
 	end
-	ok(L.PhotoIsReal("CHAT_MSG_ADDON", wp, "x", "WHISPER", "Mia Runner"), "Wuber's addon whisper from a real player")
-	eq(L.PhotoIsReal("CHAT_MSG_ADDON", wp, "x", "PARTY", "Mia Runner"), nil, "not a whisper")
-	ok(L.PhotoIsReal("CHAT_MSG_WHISPER", "hi", "Mia Runner"), "a whisper")
+	eq(L.PhotoIsReal("CHAT_MSG_WHISPER", "hi", "Mia Runner"), nil, "a whisper")
+	eq(L.PhotoIsReal("CHAT_MSG_WHISPER_INFORM", "hi", "Mia Runner"), nil, "a whisper you sent")
+	ok(L.PhotoIsReal("PARTY_INVITE_REQUEST", "Mia Runner"), "an invite")
+	ok(L.PhotoIsReal("CONFIRM_SUMMON"), "a summon")
+	ok(L.PhotoIsReal("TRADE_SHOW"), "a trade")
 	clean(w)
 end)
 
--- (job 4588) other addons' whispers never stop a tour (a capital city is full of them); only Wuber's own prefixes count
-test("lab round input: only Wuber's own addon whispers stop a tour, other addons' never do", function()
+test("lab round input: whispers of every kind during the Auto check never stop it", function()
 	local w, c, L, W = world()
-	eq(L.PhotoIsReal("CHAT_MSG_ADDON", "OtherAddon", "x", "WHISPER", "Mia Runner"), nil, "another addon's whisper")
-	eq(L.PhotoIsReal("CHAT_MSG_ADDON", "WLAB", "SIM~hi", "WHISPER", "Farra Way"), nil, "the Lab's own")
-	eq(L.PhotoIsReal("CHAT_MSG_ADDON", "WUBER", "x", "PARTY", "Mia Runner"), nil, "not a whisper")
-	local why = L.PhotoIsReal("CHAT_MSG_ADDON", "WUBER", "x", "WHISPER", "Mia Runner-SomeRealm")
-	eq(why, "a Wuber message from Mia Runner", "WUBER whisper names the sender, realm cut off")
-	ok(L.PhotoIsReal("CHAT_MSG_ADDON", "WUBERT", "x", "WHISPER", "Mia Runner"), "WUBERT (the driver one) counts")
-	ok(L.PhotoIsReal("CHAT_MSG_WHISPER", "hi", "Mia Runner"), "a plain whisper")
+	ok(L.AutoStart({ words = { "ride" } }), "the Auto check started")
+	w:advance(3)
+	ok(L.AutoRunning(), "under way")
+	c:fire("CHAT_MSG_WHISPER", "hi, are you about?", "Bob Stone")
+	c:fire("CHAT_MSG_WHISPER_INFORM", "on my way", "Bob Stone")
+	c:fire("CHAT_MSG_ADDON", "OtherAddon", "x", "WHISPER", "Bob Stone")
+	c:fire("CHAT_MSG_ADDON", W.PREFIX or "WUBER", "x", "WHISPER", "Bob Stone")
+	w:advance(0.5)
+	ok(L.AutoRunning(), "still running after the whispers")
+	ok(not said(c, "Auto check stopped"), "no stop line")
+	L.AutoStop()
 	clean(w)
 end)
