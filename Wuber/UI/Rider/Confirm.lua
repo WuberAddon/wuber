@@ -82,7 +82,7 @@ local function leaveGroup()
 		if type(fn) ~= "function" then fn = LeaveParty end
 		ok = type(fn) == "function" and pcall(fn)
 	end
-	if ok then UI.Toast("You left your group", "info") else UI.Toast("Leave your group from your portrait menu", "warn") end
+	if ok then UI.Toast(W.L["You left your group"], "info") else UI.Toast(W.L["Leave your group from your portrait menu"], "warn") end
 	W.After(0.5, function() UI.Refresh(true) end)
 end
 
@@ -254,7 +254,7 @@ local function buildConfirm(body)
 	s.saved = T.Tag(card, "", { fill = { 0.36, 0.2, 0.62, 0.95 }, text = "white", h = 28, size = "sub", pad = 14 })
 	s.saved:SetPoint("TOPLEFT", card, "TOPLEFT", PAD, -62)
 	s.saved:EnableMouse(true)
-	T.Tip(s.saved, "Against flying", function() return s.savedTip end)
+	T.Tip(s.saved, W.L["Against flying"], function() return s.savedTip end)
 	s.saved:Hide()
 	-- the dial: Fly <-> Summon, in place of the pill when flying is known
 	s.dial = Booking.Dial(card, INNER, 88)
@@ -266,7 +266,7 @@ local function buildConfirm(body)
 	Try(ds.text, "SetWordWrap", true)
 	Try(ds.text, "SetMaxLines", 0)
 	ds:EnableMouse(true)
-	T.Tip(ds, "Against flying", function() return s.savedTip or "How long the summon takes compared with flying there." end)
+	T.Tip(ds, W.L["Against flying"], function() return s.savedTip or W.L["How long the summon takes compared with flying there."] end)
 	ds:Hide()
 	s.dialSimple = ds
 	-- the route header (5.2) on the map strip, just above the sheet
@@ -296,7 +296,7 @@ local function buildConfirm(body)
 	-- room and ordinary lines wrapped). (decisions X4) The pair sits so the WORD, wider than the heart, keeps the
 	-- card's 12 px margin; favRoom is how far the word's left end is from the card's right edge, off both text lines.
 	card.heart = heartButton(row, 18)
-	local favW = math.ceil(N(T.MeasureText("Favourite", "caption", "regular")) or 42)
+	local favW = math.ceil(N(T.MeasureText(W.L["Favourite"], "caption", "regular")) or 42)
 	local heartW = N(card.heart:GetWidth()) or 18
 	local favRoom = 12 + math.max(0, math.ceil((favW - heartW) / 2)) + math.ceil((heartW + favW) / 2)
 	card.service = T.Text(row, "body", "white", "LEFT", "bold")
@@ -314,14 +314,14 @@ local function buildConfirm(body)
 	card.heart:SetPoint("RIGHT", row, "RIGHT", -(12 + math.max(0, math.ceil((favW - heartW) / 2))), 6)
 	card.heart.word = T.Text(card.heart, "caption", "muted", "CENTER", "regular")
 	card.heart.word:SetPoint("TOP", card.heart, "BOTTOM", 0, 2)
-	card.heart.word:SetText("Favourite")
+	card.heart.word:SetText(W.L["Favourite"])
 	local hitX = math.max(8, math.ceil((favW - heartW) / 2))
 	Try(card.heart, "SetHitRectInsets", -hitX, -hitX, 0, -10) -- a click on the word is a click on the heart
 	row:EnableMouse(true)
 	T.Tip(row, function() return card.service.wuberText end, function()
 		local d = s.last
 		if not d then return nil end
-		return d.name .. " summons you to " .. d.dest .. ". " .. (d.team >= 3 and "Their crew clicks the portal: nobody else needed."
+		return d.name .. " summons you to " .. d.dest .. ". " .. (d.team >= 3 and W.L["Their crew clicks the portal: nobody else needed."]
 			or ("Bring " .. (3 - d.team) .. " friend" .. (3 - d.team == 1 and "" or "s") .. " to click the portal."))
 	end)
 	-- how you pay: one quiet row
@@ -335,13 +335,13 @@ local function buildConfirm(body)
 	s.note:SetPoint("LEFT", pay, "LEFT", 44, 0)
 	s.note:SetWidth(INNER - 56)
 	pay:EnableMouse(true)
-	T.Tip(pay, "How you pay", "Nothing now. After the summon your driver opens a trade: you type the gold yourself and click Trade.")
+	T.Tip(pay, W.L["How you pay"], W.L["Nothing now. After the summon your driver opens a trade: you type the gold yourself and click Trade."])
 	s.pay = pay
 
 	-- PvP near the summon spot (5.6): a warning, never a block
 	s.pvp = T.AlertCard(card, INNER, 64)
 	s.pvp:EnableMouse(true)
-	T.Tip(s.pvp, "PvP near the summon", "Wuber saw a fight or enemy players near where you'll land. You can still book; be ready.")
+	T.Tip(s.pvp, W.L["PvP near the summon"], W.L["Wuber saw a fight or enemy players near where you'll land. You can still book; be ready."])
 	s.pvp:Hide()
 	-- "Use raincheck (covers 50s)" (5.8), on by default
 	local rc = CreateFrame("Frame", nil, card)
@@ -362,9 +362,9 @@ local function buildConfirm(body)
 	end)
 	rc.toggle:SetPoint("RIGHT", rc, "RIGHT", -10, 0)
 	rc:EnableMouse(true)
-	local rcTip = "A raincheck is one summon at no charge from this crew after a paid ride that failed. The driver's Wuber checks it when you request."
-	T.Tip(rc, "Use raincheck", rcTip)
-	T.Tip(rc.toggle, "Use raincheck", rcTip)
+	local rcTip = W.L["A raincheck is one summon at no charge from this crew after a paid ride that failed. The driver's Wuber checks it when you request."]
+	T.Tip(rc, W.L["Use raincheck"], rcTip)
+	T.Tip(rc.toggle, W.L["Use raincheck"], rcTip)
 	rc:Hide()
 	s.rc = rc
 
@@ -372,12 +372,12 @@ local function buildConfirm(body)
 	s.warn:SetPoint("TOPLEFT", card, "TOPLEFT", PAD, -236)
 	s.warn:SetWidth(180)
 	Try(s.warn, "SetWordWrap", true)
-	s.leave = T.Pill(card, "Leave group", "dark", 130, 34)
+	s.leave = T.Pill(card, W.L["Leave group"], "dark", 130, 34)
 	s.leave:SetPoint("TOPRIGHT", card, "TOPRIGHT", -PAD, -232)
 	safeScript(s.leave, "OnClick", leaveGroup)
-	T.Tip(s.leave, "Leave group", "Leave your group so the driver can invite you to theirs.")
+	T.Tip(s.leave, W.L["Leave group"], W.L["Leave your group so the driver can invite you to theirs."])
 
-	s.request = T.MainButton(card, "Request summon") -- (Design 2) the one main button's place; the secure overlay follows its rect
+	s.request = T.MainButton(card, W.L["Request summon"]) -- (Design 2) the one main button's place; the secure overlay follows its rect
 	safeScript(s.request, "OnClick", function(self)
 		-- only reached when the secure button isn't over it
 		if self.inactive then return end
@@ -386,28 +386,28 @@ local function buildConfirm(body)
 			-- book while busy: the request goes out, the chat whisper (protected) doesn't
 			local ride, no = call(W.RequestRide, ui.confirmKey)
 			if ride then
-				UI.Toast("Request sent. No whisper in combat.", "info")
+				UI.Toast(W.L["Request sent. No whisper in combat."], "info")
 				ui.manual = "home"
 				UI.Refresh(true)
 			else
-				UI.Toast(BLOCK_TEXT[no or ""] or "Couldn't send the request", "warn")
+				UI.Toast(BLOCK_TEXT[no or ""] or W.L["Couldn't send the request"], "warn")
 			end
 			return
 		end
 		if why then
-			UI.Toast(BLOCK_TEXT[why] or "Can't request right now", "warn")
+			UI.Toast(BLOCK_TEXT[why] or W.L["Can't request right now"], "warn")
 			return
 		end
 		ui.animUntil = 0
 		UI.SyncSecure()
-		UI.Toast("One moment - click Request again", "info")
+		UI.Toast(W.L["One moment - click Request again"], "info")
 	end)
-	T.Tip(s.request, "Request summon", function()
-		if inCombat() then return "Sends your request now. The chat whisper can't be sent in combat; the driver still gets it." end
-		return "Whispers the driver and sends your request. You pay after you arrive."
+	T.Tip(s.request, W.L["Request summon"], function()
+		if inCombat() then return W.L["Sends your request now. The chat whisper can't be sent in combat; the driver still gets it."] end
+		return W.L["Whispers the driver and sends your request. You pay after you arrive."]
 			.. (s.whisper and ("\n\nWhispers: \"" .. s.whisper .. "\"") or "")
 	end, "ANCHOR_TOP")
-	T.Tip(s.back, "Back", "Back to the list of drivers.")
+	T.Tip(s.back, W.L["Back"], W.L["Back to the list of drivers."])
 
 	function s.enter(key)
 		ui.manual = "confirm"
@@ -436,9 +436,9 @@ local function buildConfirm(body)
 		local free = info and info.crossing and (N(info.flightCost) or 0) <= 0
 		local parts, tips = {}, {}
 		if sec and sec > 0 then
-			parts[1] = (summonWins and "" or "Summon is ") .. (info.flyAbout and "about " or "") .. duration(sec) .. " faster" -- (AU24-18) a worked-out time says about
+			parts[1] = (summonWins and "" or W.L["Summon is "]) .. (info.flyAbout and "about " or "") .. duration(sec) .. " faster" -- (AU24-18) a worked-out time says about
 			tips[1] = "Saves about " .. duration(sec) .. (free and (" against the " .. info.crossing .. " from where you stand (the wait for the summon taken off).")
-				or (" against flying from where you stand (getting to a flight master included, the wait for the summon taken off)."))
+				or (W.L[" against flying from where you stand (getting to a flight master included, the wait for the summon taken off)."]))
 		end
 		local fl, cost = UI.FlightLine(d.dest, false, total)
 		if free then fl, cost = nil, nil end
@@ -457,7 +457,7 @@ local function buildConfirm(body)
 				tips[#tips + 1] = "That time is worth about " .. money(value) .. " to you (Settings)."
 			else
 				parts[#parts + 1] = "worth about " .. T.Code("gold") .. money(value) .. "|r of your time" -- (S18: by a time)
-				tips[#tips + 1] = "Change what your time is worth in Settings."
+				tips[#tips + 1] = W.L["Change what your time is worth in Settings."]
 			end
 		end
 		if #parts == 0 then return nil end
@@ -469,9 +469,9 @@ local function buildConfirm(body)
 		if d then s.last = d end
 		d = d or s.last
 		if not d then
-			card.service:SetText("Driver gone")
-			card.headline:SetText("This driver went offline")
-			s.request:SetLabel("Driver went offline")
+			card.service:SetText(W.L["Driver gone"])
+			card.headline:SetText(W.L["This driver went offline"])
+			s.request:SetLabel(W.L["Driver went offline"])
 			s.request:SetActive(false)
 			-- (AUD-134) the earlier driver's price, route, dial and rows go
 			card.price:SetText("")
@@ -485,9 +485,9 @@ local function buildConfirm(body)
 		local atDest = requestBlock(d.key) == "here"
 		s.map.routeDest = (not atDest) and d.dest or nil
 		card.service:SetText(d.service)
-		local crew = d.team >= 3 and "Crew ready" or ("Bring " .. (3 - d.team) .. (3 - d.team == 1 and " friend" or " friends"))
-		local state = d.state == "open" and "Open" or (chipFor(d))
-		local who = d.summoner and (d.summoner .. " summons") or (d.creator and "Founder" or nil)
+		local crew = d.team >= 3 and W.L["Crew ready"] or ("Bring " .. (3 - d.team) .. (3 - d.team == 1 and " friend" or " friends"))
+		local state = d.state == "open" and W.L["Open"] or (chipFor(d))
+		local who = d.summoner and (d.summoner .. " summons") or (d.creator and W.L["Founder"] or nil)
 		-- (FEAT-01 b) an open driver with nobody waiting who sends their average: "· usually about 45 sec" at the end
 		local usual = usualSummon(d)
 		card.driver:SetText(d.dest .. " · " .. crew .. " · " .. state .. (who and (" · " .. who) or "") .. (usual and (" · usually " .. usual) or ""))
@@ -624,7 +624,7 @@ local function buildConfirm(body)
 		setShown(s.leave, grouped)
 		if grouped then
 			s.warn:SetWidth(180)
-			s.warn:SetText("You're in a group. Leave it so the driver can invite you.")
+			s.warn:SetText(W.L["You're in a group. Leave it so the driver can invite you."])
 			blocks[#blocks + 1] = { frame = s.warn, h = 36, dy = 4, also = s.leave }
 		elseif why == "here" then
 			-- (r53 B) blocked because the rider already stands in the driver's place: say what to do, in the card's width
@@ -644,17 +644,17 @@ local function buildConfirm(body)
 		if useRc then due = math.max(0, due - cover) end
 		local payText = "Trade " .. money(d.price) .. " after you arrive"
 		if useRc then
-			payText = "Raincheck covers " .. money(math.min(cover, N(d.price) or 0)) .. (due > 0 and (" · trade " .. money(due) .. " after") or " · nothing to pay")
+			payText = "Raincheck covers " .. money(math.min(cover, N(d.price) or 0)) .. (due > 0 and (" · trade " .. money(due) .. " after") or W.L[" · nothing to pay"])
 		end
-		s.note:SetText(inside and "You're inside: your driver waits until you're out"
-			or (payText .. (d.seats == 0 and " · group full" or "")))
+		s.note:SetText(inside and W.L["You're inside: your driver waits until you're out"]
+			or (payText .. (d.seats == 0 and W.L[" · group full"] or "")))
 		if rcId then s.rc.sub:SetText(s.note.wuberText or payText) end
 		if why == "here" then
 			local place = type(W.AlreadyAt) == "function" and call(W.AlreadyAt, d.dest) or d.dest
 			s.request:SetLabel("You're already in " .. tostring(place) .. ".")
 			s.request:SetActive(false)
 		elseif why then
-			s.request:SetLabel(BLOCK_TEXT[why] or "Can't request")
+			s.request:SetLabel(BLOCK_TEXT[why] or W.L["Can't request"])
 			s.request:SetActive(false)
 		else
 			local label = "Request summon · " .. money(d.price)
@@ -690,15 +690,15 @@ end
 local function tierChip(parent)
 	local c = T.Chip(parent, "", "white")
 	c:EnableMouse(true)
-	T.Tip(c, "Your rider level", function()
+	T.Tip(c, W.L["Your rider level"], function()
 		local tier, rides, _, nextAt = nil, nil, nil, nil
 		if type(W.TierProgress) == "function" then tier, rides, _, nextAt = call(W.TierProgress) end
 		rides = N(rides)
 		if nextAt and rides then
 			local n = nextAt - rides
-			return "Bronze from 3 rides, Silver from 10, Gold from 25. " .. n .. (n == 1 and " more ride" or " more rides") .. " to the next level."
+			return "Bronze from 3 rides, Silver from 10, Gold from 25. " .. n .. (n == 1 and W.L[" more ride"] or W.L[" more rides"]) .. " to the next level."
 		end
-		return "Bronze from 3 rides, Silver from 10, Gold from 25. Drivers see your level."
+		return W.L["Bronze from 3 rides, Silver from 10, Gold from 25. Drivers see your level."]
 	end)
 	function c.Update(self)
 		if not W.Advanced() then
@@ -725,10 +725,10 @@ local function leaveRow(s, f, y)
 	s.group:SetPoint("TOP", f, "TOP", 0, y)
 	s.group:SetWidth(INNER)
 	Try(s.group, "SetWordWrap", true)
-	s.leave = T.Pill(f, "Leave group", "dark", 130, 32)
+	s.leave = T.Pill(f, W.L["Leave group"], "dark", 130, 32)
 	s.leave:SetPoint("TOP", s.group, "BOTTOM", 0, -8)
 	safeScript(s.leave, "OnClick", leaveGroup)
-	T.Tip(s.leave, "Leave group", "Leave your group so the driver can invite you to theirs.") -- (HUNT-143) same words as the first pill
+	T.Tip(s.leave, W.L["Leave group"], W.L["Leave your group so the driver can invite you to theirs."]) -- (HUNT-143) same words as the first pill
 	s.group:Hide()
 	s.leave:Hide()
 end
@@ -777,7 +777,7 @@ local function buildFinding(body)
 
 	s.title = T.Text(f, "display", "white", "CENTER", "bold")
 	s.title:SetPoint("TOP", f, "TOP", 0, -318)
-	s.title:SetText("Finding your driver")
+	s.title:SetText(W.L["Finding your driver"])
 	s.sub = T.Text(f, "body", "muted", "CENTER", "regular")
 	s.sub:SetPoint("TOP", s.title, "BOTTOM", 0, -8)
 	s.sub:SetWidth(INNER)
@@ -794,13 +794,13 @@ local function buildFinding(body)
 	s.left:SetPoint("TOP", track, "BOTTOM", 0, -8)
 	leaveRow(s, f, -424)
 
-	s.cancel = T.Pill(f, "Cancel request", "dark", T.MAIN.h, T.MAIN.h) -- (Design 2) the main button's place, a second button
+	s.cancel = T.Pill(f, W.L["Cancel request"], "dark", T.MAIN.h, T.MAIN.h) -- (Design 2) the main button's place, a second button
 	s.cancel:ClearAllPoints()
 	s.cancel:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", T.MAIN.side, T.MAIN.foot)
 	s.cancel:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -T.MAIN.side, T.MAIN.foot)
 	s.cancel:SetHeight(T.MAIN.h)
 	safeScript(s.cancel, "OnClick", function() doCancel(false) end)
-	T.Tip(s.cancel, "Cancel request", "Take back your request. Nothing to pay.", "ANCHOR_TOP")
+	T.Tip(s.cancel, W.L["Cancel request"], W.L["Take back your request. Nothing to pay."], "ANCHOR_TOP")
 	s.tier = tierChip(f)
 	s.tier:SetPoint("TOPRIGHT", f, "TOPRIGHT", -PAD, -((UI.HEAD_ROW or 44) + 4)) -- (design 2, C) under the window's buttons
 	-- the route header (5.2), top left over the radar's corner
@@ -821,14 +821,14 @@ local function buildFinding(body)
 
 	function s.update()
 		local rv = rideView()
-		local who = rv and rv.short or "the driver"
+		local who = rv and rv.short or W.L["the driver"]
 		s.sub:SetText("Waiting for " .. who .. " to accept...")
 		-- (HUNT-27: ride.grouped is never set anywhere, so ask the roster itself)
 		local grouped = rv and inGroup() and not inGroupWith(rv.driverKey)
 		setShown(s.group, grouped)
 		setShown(s.leave, grouped)
 		if grouped then s.group:SetText("You're in a group. Leave it so " .. who .. " can invite you.") end
-		s.cancel:SetLabel("Cancel request")
+		s.cancel:SetLabel(W.L["Cancel request"])
 		s.tier:Update()
 		if rv then
 			s.route:SetMaxWidth(s.tier:IsShown() and (INNER - 120) or INNER)
@@ -933,7 +933,7 @@ local function aboutLines(d)
 		end
 	end
 	local team = N(d.team) or 0
-	lines[#lines + 1] = team >= 3 and "Their crew clicks the portal" or "Bring friends to click the portal"
+	lines[#lines + 1] = team >= 3 and W.L["Their crew clicks the portal"] or W.L["Bring friends to click the portal"]
 	return lines
 end
 Mod.aboutLines = aboutLines
@@ -944,7 +944,7 @@ function Mod.againChip(card)
 	local c = T.Chip(card.row, "", "muted")
 	c:SetPoint("TOPLEFT", card.row, "TOPLEFT", 74, -58)
 	c:EnableMouse(true)
-	T.Tip(c, "Rides with this driver", "Counted from the trips Wuber keeps on this account.")
+	T.Tip(c, W.L["Rides with this driver"], W.L["Counted from the trips Wuber keeps on this account."])
 	c:Hide()
 	card.again = c
 	return c
@@ -955,7 +955,7 @@ function Mod.aboutBuild(card)
 	local a = T.Card(card, INNER, 60, { colour = "card", radius = 16, shadow = false })
 	a.head = T.Text(a, "sub", "white", "LEFT", "bold")
 	a.head:SetPoint("TOPLEFT", a, "TOPLEFT", 16, -ABOUT.top)
-	a.head:SetText("About this driver")
+	a.head:SetText(W.L["About this driver"])
 	a.lines = {}
 	for i = 1, 3 do
 		local fs = T.Text(a, "caption", "muted", "LEFT", "regular")
@@ -964,7 +964,7 @@ function Mod.aboutBuild(card)
 		a.lines[i] = fs
 	end
 	a:EnableMouse(true)
-	T.Tip(a, "About this driver", "Your rides with this driver (the trips Wuber keeps) and their fare against other drivers to the same place.")
+	T.Tip(a, W.L["About this driver"], W.L["Your rides with this driver (the trips Wuber keeps) and their fare against other drivers to the same place."])
 	a:Hide()
 	side.about = a
 end
