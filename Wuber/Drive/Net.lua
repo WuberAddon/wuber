@@ -230,8 +230,9 @@ function DR.NetBeacon()
 	local chosen = call("Summoners")
 	if not W.IsWarlock() and (type(chosen) ~= "table" or #chosen == 0) then return nil end
 	local state = "open"
-	-- nobody in the group can invite (a helper or a stranger leads): not open to riders
-	if call("IsPaused") or call("CanInvite") == false or crewShort then
+	-- nobody in the group can invite (a helper or a stranger leads): not open to riders; nor while Wuber has paused
+	-- the driver by itself (away, on a flight, in an instance): nobody is invited then, so riders see paused
+	if call("IsPaused") or call("CanInvite") == false or crewShort or call("AutoPauseReason") ~= nil then
 		state = "paused"
 	elseif call("Busy") then
 		state = "busy"
