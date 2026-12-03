@@ -809,7 +809,9 @@ function X.install(L, W)
 					local scr = type(w.UI.state) == "table" and type(w.UI.state.screens) == "table" and w.UI.state.screens.done
 					if type(scr) == "table" and type(scr.update) == "function" then scr.update() end
 					local text = type(scr) == "table" and scr.unpaidText and scr.unpaidText:GetText() or ""
-					if not tostring(text):find("Removed from the group", 1, true) then return "the card does not show the line" end
+					-- the line in the client's language (a localised client shows the translation, not the English)
+					local want = type(w.L) == "table" and w.L["Removed from the group"] or "Removed from the group"
+					if not tostring(text):find(want, 1, true) then return "the card does not show the line" end
 					return true
 				end })
 			added[#added + 1] = "done_removed"
