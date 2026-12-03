@@ -3,9 +3,9 @@
 --   missing key shows itself, so a client without a translation reads English. The translations are
 --   Wuber/Locales/<locale>.lua (one per language, listed in Wuber.toc before this file); each adds a function to
 --   W.LocalePacks, and this file runs the client's one at load, before any file that reads W.L at load.
--- API: W.L, W.LC, W.Lf, W.Format, W.Plural, W.Locale (Code, Client, LANGUAGES, CHOICES, ON, Wanted, Active, Saved,
---   Command, fallbacks, PluralForm, Font, font, ScriptFont, Use, Packs)
--- Internals: L, packs, apply, english, pluralRule, FONTS, fellBack
+-- API: W.L, W.LC, W.Lf, W.Format, W.Plural, W.Words, W.Locale (Code, Client, LANGUAGES, CHOICES, ON, Wanted, Active,
+--   Saved, Command, fallbacks, PluralForm, Font, font, ScriptFont, Use, Packs, Building)
+-- Internals: L, packs, apply, fillWords, builders, rebuild, english, pluralRule, FONTS, fellBack
 -- Uses: (none)
 -- Later: (none)
 -- Events: (none)
@@ -171,7 +171,36 @@ end
 local packs = W.LocalePacks or {}
 W.LocalePacks = nil
 
-local function apply(loc)
+-- Words a file keeps in a table from the moment it loads (labels, tips, lists of choices). The language can still
+-- change after the files have loaded (the saved switches are read at ADDON_LOADED), so such a table is made
+-- through W.Words: build runs now and again each time the language changes, and fills the SAME table, so every
+-- file that kept a reference reads the new words. build returns a fresh table (its fields are copied in), or
+-- fills the table it is handed, or just sets what it must (a global the game reads).
+--   local WORDS = W.Words(function() return { title = W.L["Settings"], hint = W.L["Hover over anything for help"] } end)
+-- Outside W.Words no file looks a text up while it loads (tests/locale/k_loadtime_test.lua).
+local builders, building = {}, false
+local function rebuild(fill)
+	building = true
+	local ok, err = pcall(fill)
+	building = false
+	if not ok then error(err, 0) end
+end
+function W.Words(build)
+	local t = {}
+	local function fill()
+		for k in pairs(t) do t[k] = nil end
+		local src = build(t)
+		if type(src) == "table" and src ~= t then
+			for k, v in pairs(src) do t[k] = v end
+		end
+	end
+	builders[#builders + 1] = fill
+	rebuild(fill)
+	return t
+end
+function Locale.Building() return building end
+
+local function fillWords(loc)
 	for k in pairs(L) do L[k] = nil end
 	shown = english(loc) and "enUS" or loc
 	if shown == "enUS" then return true end
@@ -180,6 +209,12 @@ local function apply(loc)
 	local fn = packs[shown]
 	if type(fn) ~= "function" then return false end
 	local ok = pcall(fn, L)
+	return ok
+end
+
+local function apply(loc)
+	local ok = fillWords(loc)
+	for i = 1, #builders do rebuild(builders[i]) end
 	return ok
 end
 
