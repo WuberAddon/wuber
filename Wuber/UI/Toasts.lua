@@ -323,7 +323,7 @@ function UI.ToastShowing() return #toasts > 0 end
 
 -- a toast grows taller to hold its whole text (never cut): a 2 line toast is TOAST_H, each line more adds TOAST_LINE
 local TOAST_LINE, TOAST_ROOM = 17, 251 -- the text's width: TOAST_W less the icon (13 + 30 + 12) and the right margin 14
-local UNDO = { w = 66, h = 28, right = 12, gap = 10, tip = "Puts back what was just reset." } -- (decisions N) the Undo button
+local UNDO = { w = 66, h = 28, right = 12, gap = 10, tip = W.L["Puts back what was just reset."] } -- (decisions N) the Undo button
 local function toastHeight(t)
 	local fs = t.text
 	local need = W.Num(fs.GetUnboundedStringWidth and fs:GetUnboundedStringWidth()) or 0
@@ -410,8 +410,8 @@ local function buildToast()
 	end)
 	T.Tip(t, "Wuber", function(self)
 		if self.tip then return self.tip end
-		if self.onClick then return "Click to see this driver and book a ride." end
-		return "Click to open Wuber."
+		if self.onClick then return W.L["Click to see this driver and book a ride."] end
+		return W.L["Click to open Wuber."]
 	end)
 	return t
 end
@@ -553,10 +553,10 @@ function UI.UndoToast(text, undo)
 	local t = UI.Toast(text, "undo")
 	if type(t) ~= "table" or type(undo) ~= "function" or not t.card then return t end
 	if not t.undo then
-		t.undo = T.Pill(t.card, "Undo", "dark", UNDO.w, UNDO.h) -- the second button kind: gold is only for a price and the one main button
+		t.undo = T.Pill(t.card, W.L["Undo"], "dark", UNDO.w, UNDO.h) -- the second button kind: gold is only for a price and the one main button
 		t.undo:SetPoint("RIGHT", t.card, "RIGHT", -UNDO.right, 0)
 		safeScript(t.undo, "OnClick", function() runUndo(t) end)
-		T.Tip(t.undo, "Undo", UNDO.tip)
+		T.Tip(t.undo, W.L["Undo"], UNDO.tip)
 	end
 	t.undo:Show()
 	t.text:SetPoint("RIGHT", t.card, "RIGHT", -UNDO.right - UNDO.w - UNDO.gap, 0)

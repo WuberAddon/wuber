@@ -51,13 +51,13 @@ local function requestBlock(key)
 end
 
 local BLOCK_TEXT = {
-	gone = "That driver has gone offline",
-	self = "That's you!",
-	paused = "That driver has paused for now",
-	active = "You already have a ride under way",
-	group = "Leave your group first",
-	offline = "The network is unavailable",
-	here = "You're already there",
+	gone = W.L["That driver has gone offline"],
+	self = W.L["That's you!"],
+	paused = W.L["That driver has paused for now"],
+	active = W.L["You already have a ride under way"],
+	group = W.L["Leave your group first"],
+	offline = W.L["The network is unavailable"],
+	here = W.L["You're already there"],
 }
 
 -- "/w Name-Surname text" checked: one line, a plain name, at most 255 bytes.
@@ -107,21 +107,21 @@ end
 local function doCancel(whispered)
 	local rv = rideView()
 	if not cancellable(rv) then
-		UI.Toast("Too late to cancel now", "warn")
+		UI.Toast(W.L["Too late to cancel now"], "warn")
 		return
 	end
 	local ok = call(W.CancelRide)
 	if ok == false then
-		UI.Toast("Too late to cancel now", "warn")
+		UI.Toast(W.L["Too late to cancel now"], "warn")
 		return
 	end
 	ui.dismissed[rv.id] = true
 	call(W.ClearRide)
 	ui.manual = "home"
 	if whispered or not inCombat() then
-		UI.Toast("Ride cancelled", "info")
+		UI.Toast(W.L["Ride cancelled"], "info")
 	else
-		UI.Toast("Ride cancelled. No whisper in combat.", "info")
+		UI.Toast(W.L["Ride cancelled. No whisper in combat."], "info")
 	end
 	UI.Refresh(true)
 end
@@ -248,17 +248,17 @@ local function combatRequest(b)
 	local pill = scr and scr.request
 	if not (key and pill and b.pill == pill and overPill(b) and ui.tab == "Ride" and ui.screen == "confirm" and win and win:IsShown()
 		and pill:IsVisible() and not pill.inactive and not (ui.closing or ui.settingsOpen or ui.moving)) then
-		UI.Toast("Can't request in combat", "warn")
+		UI.Toast(W.L["Can't request in combat"], "warn")
 		return
 	end
 	local ride
 	local why = requestBlock(key)
 	if not why then ride, why = call(W.RequestRide, key) end
 	if not ride then
-		UI.Toast(BLOCK_TEXT[why or ""] or "Couldn't send the request", "warn")
+		UI.Toast(BLOCK_TEXT[why or ""] or W.L["Couldn't send the request"], "warn")
 		return
 	end
-	UI.Toast("Request sent. No whisper in combat.", "info")
+	UI.Toast(W.L["Request sent. No whisper in combat."], "info")
 	ui.manual = "home"
 	UI.Refresh(true)
 end
@@ -348,14 +348,14 @@ local function buildSecure()
 	end, function(self, armed)
 		if armed then
 			local ride, why = call(W.RequestRide, armed)
-			if not ride and why then UI.Toast(BLOCK_TEXT[why] or "Couldn't send the request", "warn") end
+			if not ride and why then UI.Toast(BLOCK_TEXT[why] or W.L["Couldn't send the request"], "warn") end
 			ui.manual = "home"
 			UI.Refresh(true)
 		elseif inCombat() then
 			combatRequest(self)
 		else
 			local why = requestBlock(ui.confirmKey)
-			UI.Toast(BLOCK_TEXT[why or ""] or "Couldn't send the request", "warn")
+			UI.Toast(BLOCK_TEXT[why or ""] or W.L["Couldn't send the request"], "warn")
 		end
 	end)
 	secure.cancel = makeSecure("WuberCancelButton", function(self, _, down)
@@ -427,7 +427,7 @@ local function buildSecure()
 		if type(armed) == "table" then
 			if Sh then call(Sh.Shared, armed.pill, armed.line) end
 		elseif inCombat() then
-			UI.Toast("Share after combat", "warn")
+			UI.Toast(W.L["Share after combat"], "warn")
 		end
 		UI.Refresh(true)
 	end)
@@ -452,7 +452,7 @@ local function buildSecure()
 		if armed then
 			if W.Heard then W.Heard.Whispered(armed) end
 		elseif inCombat() then
-			UI.Toast("Not in combat.", "warn")
+			UI.Toast(W.L["Not in combat."], "warn")
 		end
 		UI.Refresh(true)
 	end)

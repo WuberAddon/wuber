@@ -340,7 +340,7 @@ function P.EnsureSelf()
 			call(selfCrown, "SetMouseClickEnabled", false)
 		end
 		if W.Theme and W.Theme.Tip then
-			W.Theme.Tip(selfCrown, "Wuber founder", "Your founder's crown. It shows on your card, pin and over your head by itself; it can't be picked or given to anyone else.")
+			W.Theme.Tip(selfCrown, W.L["Wuber founder"], W.L["Your founder's crown. It shows on your card, pin and over your head by itself; it can't be picked or given to anyone else."])
 		end
 	end
 	placeSelf()
@@ -413,7 +413,7 @@ end
 -- Only ever from the Settings button (a click), out of combat.
 function P.TurnOnFriendlyPlates()
 	if W.InCombat() then
-		tell("Can't change nameplates in combat. Try again after the fight.", "error")
+		tell(W.L["Can't change nameplates in combat. Try again after the fight."], "error")
 		return false
 	end
 	local done = false
@@ -421,10 +421,10 @@ function P.TurnOnFriendlyPlates()
 		if readCVar(name) ~= nil then done = writeCVar(name, "1") or done end
 	end
 	if done then
-		tell("Friendly nameplates are on: crowns and badges show over heads. Shift+V turns them off.")
+		tell(W.L["Friendly nameplates are on: crowns and badges show over heads. Shift+V turns them off."])
 		W.After(0.5, P.Sweep)
 	else
-		tell("Couldn't switch them on from here. Press Shift+V, or turn on friendly nameplates in the game's settings.", "error")
+		tell(W.L["Couldn't switch them on from here. Press Shift+V, or turn on friendly nameplates in the game's settings."], "error")
 	end
 	return done
 end
@@ -458,7 +458,7 @@ local function lineFor(key)
 		local r, g, b = W.Theme.RGB(pio.colour)
 		return PIN_ICON .. " " .. pio.tip, r, g, b
 	end
-	local text = "Wuber driver"
+	local text = W.L["Wuber driver"]
 	local price = W.Num(d.price)
 	local dest = W.Str(d.dest)
 	if price and dest then

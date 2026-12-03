@@ -30,8 +30,8 @@ local UI = W.UI
 local Bug = {}
 UI.Bug = Bug
 
-local WHERE = "Paste it in the comments on Wuber's CurseForge page."
-local HOW = "Copy this (Select all, Ctrl+C) and paste it in the comments on Wuber's CurseForge page. Nothing is sent; players' names are left out."
+local WHERE = W.L["Paste it in the comments on Wuber's CurseForge page."]
+local HOW = W.L["Copy this (Select all, Ctrl+C) and paste it in the comments on Wuber's CurseForge page. Nothing is sent; players' names are left out."]
 local HOW_OOPS = HOW .. " It includes the chat lines you marked as wrong invites, with names removed."
 local SIZE = { w = 420, h = 486, inner = 380 }
 
@@ -659,7 +659,7 @@ local function frame()
 	holder:SetFrameStrata(sheetStrata(win))
 	holder:SetFrameLevel(400)
 	holder:Hide()
-	local f = T.Sheet(holder, SIZE.h, "Report a bug", { head = UI.HEAD_H or 56 })
+	local f = T.Sheet(holder, SIZE.h, W.L["Report a bug"], { head = UI.HEAD_H or 56 })
 	f.win, f.holder = win, holder
 	place(f)
 	Bug.frame = f
@@ -688,13 +688,13 @@ local function frame()
 	Try(f.how, "SetWordWrap", true)
 	f.how:SetText(HOW)
 	f.hasOops = false
-	f.noteLbl = label(host, "What happened?")
+	f.noteLbl = label(host, W.L["What happened?"])
 	f.note = T.Field(host, SIZE.inner, 64, { multi = true, max = 500, size = "caption",
-		placeholder = "What did you do, and what went wrong?",
+		placeholder = W.L["What did you do, and what went wrong?"],
 		onChange = function() refresh(f) end,
 		onEscape = function() Bug.Close() end })
-	T.Tip(f.note.edit, "What happened?", "Type what you did and what went wrong. It goes into the report below. Names are left out.")
-	f.copyLbl = label(host, "Your report")
+	T.Tip(f.note.edit, W.L["What happened?"], W.L["Type what you did and what went wrong. It goes into the report below. Names are left out."])
+	f.copyLbl = label(host, W.L["Your report"])
 	f.copy = T.Field(host, SIZE.inner, 218, { multi = true, max = 6000, size = "caption",
 		get = function() return f.text or "" end,
 		-- read-only: anything typed or pasted puts the report back, all selected
@@ -704,7 +704,7 @@ local function frame()
 	pcall(f.copy.edit.HookScript, f.copy.edit, "OnEditFocusGained", function(self) pcall(self.HighlightText, self) end)
 	pcall(f.copy.edit.HookScript, f.copy.edit, "OnMouseUp", function(self) pcall(self.HighlightText, self) end)
 	T.Tip(f.copy.edit, "Your report", "Click it to select it all, then press Ctrl+C to copy. " .. WHERE)
-	f.select = f:MainButton("Select all", function() selectAll(f) end,
+	f.select = f:MainButton(W.L["Select all"], function() selectAll(f) end,
 		"Selects the whole report. Then press Ctrl+C to copy it. " .. WHERE)
 	f.onClose = function() pcall(f.note.edit.ClearFocus, f.note.edit) pcall(f.copy.edit.ClearFocus, f.copy.edit) end
 	layout(f)

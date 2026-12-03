@@ -47,7 +47,7 @@ local Share = {}
 UI.Share = Share
 
 local MAX_LINE = 240 -- "/ra " + 240 stays well under the macro's 255
-local AFTER_COMBAT = "Share after combat"
+local AFTER_COMBAT = W.L["Share after combat"]
 local COMBAT_W = 124 -- a pill reading AFTER_COMBAT is at least this wide
 
 -- (HUNT-129) the pill is as wide as its words: their measured width, with the pill's own side padding (half its
@@ -83,7 +83,7 @@ function Share.Register(pill, textFn, opts)
 		byPill[pill] = e
 	end
 	e.textFn = textFn
-	e.label = S(opts.label) or "Share"
+	e.label = S(opts.label) or W.L["Share"]
 	e.onShared = type(opts.onShared) == "function" and opts.onShared or nil
 	e.guild = opts.guild == true
 	W.Safe("share", Share.Sync)
@@ -173,7 +173,7 @@ function Share.Shared(pill, line)
 	local toGuild = e.guild and inGuild()
 	if e.onShared then W.Safe("share", e.onShared, line) end
 	if UI.Toast then
-		local msg = toGuild and "Shared with your guild" or (inRaid() and "Shared with your raid" or "Shared with your party")
+		local msg = toGuild and W.L["Shared with your guild"] or (inRaid() and W.L["Shared with your raid"] or W.L["Shared with your party"])
 		UI.Toast(msg, "info")
 	end
 	Share.Sync()
