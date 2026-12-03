@@ -35,27 +35,27 @@ local S, N = W.Str, W.Num
 ---------------------------------------------------------------------------
 
 local MESSAGES = {
-	greet = { "Greeting", "when you start their summon" },
-	price = { "Price", "when someone asks what it costs", list = "when someone asks" },
-	offer = { "Offer", "to a buyer in public chat, with the invite", list = "to a buyer in public chat" },
-	pay = { "Welcome, please pay", "when they land" },
-	thanks = { "Thanks", "when they have paid" },
-	tip = { "Thanks for the tip", "when they pay more than your price", list = "" },
-	short = { "Paid too little", "when the trade is short", list = "" },
-	busy = { "Already in a group", "when they can't be invited" },
-	refuse = { "Blocked", "to a blocked player who asks" },
+	greet = { W.L["Greeting"], W.L["when you start their summon"] },
+	price = { W.L["Price"], W.L["when someone asks what it costs"], list = W.L["when someone asks"] },
+	offer = { W.L["Offer"], W.L["to a buyer in public chat, with the invite"], list = W.L["to a buyer in public chat"] },
+	pay = { W.L["Welcome, please pay"], W.L["when they land"] },
+	thanks = { W.L["Thanks"], W.L["when they have paid"] },
+	tip = { W.L["Thanks for the tip"], W.L["when they pay more than your price"], list = "" },
+	short = { W.L["Paid too little"], W.L["when the trade is short"], list = "" },
+	busy = { W.L["Already in a group"], W.L["when they can't be invited"] },
+	refuse = { W.L["Blocked"], W.L["to a blocked player who asks"] },
 	-- 2.4: the big button's oops step (Drive.Careful's DR.Oops)
-	oops = { "Oops, wrong invite", "when you undo a wrong invite" },
-	advert = { "My advert line", "in public chat when you click Advertise" },
+	oops = { W.L["Oops, wrong invite"], W.L["when you undo a wrong invite"] },
+	advert = { W.L["My advert line"], W.L["in public chat when you click Advertise"] },
 	-- 2.1: stations, summoners without Wuber, raid summons
-	where = { "Where to?", "when we don't know the place" },
-	callsum = { "Ask a summoner", "chat, to a Warlock without Wuber" },
-	raidsum = { "Raid: summon coming", "whisper to the raider" },
-	raidclick = { "Raid: click the portal", "a raid chat line" },
+	where = { W.L["Where to?"], W.L["when we don't know the place"] },
+	callsum = { W.L["Ask a summoner"], W.L["chat, to a Warlock without Wuber"] },
+	raidsum = { W.L["Raid: summon coming"], W.L["whisper to the raider"] },
+	raidclick = { W.L["Raid: click the portal"], W.L["a raid chat line"] },
 	-- round 9 (Y1): only when you pick "Get Wuber" for a rider without the app (Drive.Book): the row's pill
-	getapp = { "Get Wuber", "on your next big-button click after you tap Invite to Wuber on their row" },
+	getapp = { W.L["Get Wuber"], W.L["on your next big-button click after you tap Invite to Wuber on their row"] },
 	-- 2.4 (the decisions round): sent only by itself, with its switch on (Drive.AutoLines)
-	next = { "You're next", "to the first rider waiting in your line" },
+	next = { W.L["You're next"], W.L["to the first rider waiting in your line"] },
 }
 local MSG_ORDER = { "greet", "price", "offer", "next", "pay", "thanks", "tip", "short", "busy", "refuse", "oops", "advert", "where", "getapp", "callsum", "raidsum", "raidclick" }
 
@@ -63,12 +63,12 @@ local MSG_ORDER = { "greet", "price", "offer", "next", "pay", "thanks", "tip", "
 -- (Drive.AutoLines, DR.LINE_KINDS): each has its own switch in its editor, off until the driver turns it on.
 -- { the switch's label, the line under it, the tooltip's text }
 local AUTO_WORDS = {
-	greet = { "Send the greeting by itself", "Wuber whispers it to your rider without your click, when you start their summon.",
-		"Only to a rider who asked you and is in your group. Skipped when it cannot go, like in combat. Off: your click sends it." },
-	pay = { "Send the pay reminder by itself", "Wuber whispers it to your rider without your click, 25 seconds after they land, once per ride.",
-		"Only to a rider who asked you and is in your group. When it cannot go by itself, for example in combat, it waits for your click as before. Off: your click sends it." },
-	next = { "Send You're next by itself", "Wuber whispers it without your click to a rider without the app who is first in your line and has waited 10 seconds, once per ride.",
-		"Only to a rider who whispered you and waits for room. Skipped when it cannot go, such as in combat. Off: never sent." },
+	greet = { W.L["Send the greeting by itself"], W.L["Wuber whispers it to your rider without your click, when you start their summon."],
+		W.L["Only to a rider who asked you and is in your group. Skipped when it cannot go, like in combat. Off: your click sends it."] },
+	pay = { W.L["Send the pay reminder by itself"], W.L["Wuber whispers it to your rider without your click, 25 seconds after they land, once per ride."],
+		W.L["Only to a rider who asked you and is in your group. When it cannot go by itself, for example in combat, it waits for your click as before. Off: your click sends it."] },
+	next = { W.L["Send You're next by itself"], W.L["Wuber whispers it without your click to a rider without the app who is first in your line and has waited 10 seconds, once per ride."],
+		W.L["Only to a rider who whispered you and waits for room. Skipped when it cannot go, such as in combat. Off: never sent."] },
 }
 
 -- the made-up rider every preview is written for
@@ -77,8 +77,8 @@ local AUTO_WORDS = {
 local function sample(kind)
 	local price = (K.Price and K.Price()) or W.MIN_PRICE or 5000
 	local paid = kind == "tip" and math.floor(price * 1.2) or (kind == "short" and math.floor(price * 0.6)) or price
-	return { name = "Dan Rider", key = "dan rider", price = price, paid = paid, state = "arrived",
-		reason = "you left without paying last time",
+	return { name = "Dan Rider", key = W.L["dan rider"], price = price, paid = paid, state = "arrived",
+		reason = W.L["you left without paying last time"],
 		summoner = type(W.Me) == "function" and S(W.Me()) or nil }
 end
 
@@ -167,7 +167,7 @@ local function fitView(s, on)
 	s.scroll:SetContentHeight(N(s.content:GetHeight()) or 1)
 end
 
-UI.ADVERT_TIP = "Typing your own adverts in Trade? Put Wuber in them: other Wuber players' addons hear it and add you, so riders find you."
+UI.ADVERT_TIP = W.L["Typing your own adverts in Trade? Put Wuber in them: other Wuber players' addons hear it and add you, so riders find you."]
 
 -- the editor on c, its parts at x pad, iw wide (folded: 10 and 340; in the side pane: 10 and 324)
 local function edFoot(e, on)
@@ -203,21 +203,21 @@ local function buildEditor(s, c, pad, iw, host)
 	e.field = T.Field(bd, iw, 112, { multi = true, max = 230, size = "sub",
 		onChange = function() s.preview() end })
 	e.field:SetPoint("TOPLEFT", bd, "TOPLEFT", pad, -24)
-	T.Tip(e.field.edit, "Your message", "Type it as you'd say it. Tap a chip below to put in the rider's name, your price and so on.")
+	T.Tip(e.field.edit, W.L["Your message"], W.L["Type it as you'd say it. Tap a chip below to put in the rider's name, your price and so on."])
 	e.meter = T.Text(bd, "caption", "muted", "RIGHT", "medium")
 	e.meter:SetPoint("TOPRIGHT", bd, "TOPRIGHT", -pad - 4, -142)
 	e.meter:SetWidth(120)
 	e.chipHead = T.Text(bd, "caption", "glow", "LEFT", "bold")
 	e.chipHead:SetPoint("TOPLEFT", bd, "TOPLEFT", pad + 4, -142)
-	e.chipHead:SetText("Tap to add")
+	e.chipHead:SetText(W.L["Tap to add"])
 	e.chips = {}
 	local x, y = pad, 160
 	local places = DR.PLACEHOLDERS or { "name", "price", "dest", "service", "guild", "keyword", "paid", "due", "reason" }
 	local TIPS = {
-		name = "The rider's name", price = "Your price", dest = "Where you summon to", service = "The name riders see",
-		guild = "Your guild's name", keyword = "The word riders whisper", paid = "What they paid", due = "What they still owe",
-		reason = "Why they're blocked", payto = "Who they trade the gold to", places = "Every place your crew summons to",
-		summoner = "The Warlock who summons them", caster = "Who casts this summon",
+		name = W.L["The rider's name"], price = W.L["Your price"], dest = W.L["Where you summon to"], service = W.L["The name riders see"],
+		guild = W.L["Your guild's name"], keyword = W.L["The word riders whisper"], paid = W.L["What they paid"], due = W.L["What they still owe"],
+		reason = W.L["Why they're blocked"], payto = W.L["Who they trade the gold to"], places = W.L["Every place your crew summons to"],
+		summoner = W.L["The Warlock who summons them"], caster = W.L["Who casts this summon"],
 	}
 	-- (round 9, S17) what a chip becomes, for the made-up rider Dan (with this window as the summoner)
 	local function example(p)
@@ -263,12 +263,12 @@ local function buildEditor(s, c, pad, iw, host)
 	y = y + 36
 	e.prevHead = T.Text(bd, "caption", "glow", "LEFT", "bold")
 	e.prevHead:SetPoint("TOPLEFT", bd, "TOPLEFT", pad + 4, -y)
-	e.prevHead:SetText("As the rider reads it")
+	e.prevHead:SetText(W.L["As the rider reads it"])
 	y = y + 18
 	e.bubble = T.Card(bd, iw, 70, { colour = { 0.53, 0.25, 0.85, 0.32 }, radius = 16, shadow = false }) -- its alpha from the start
 	e.bubble:SetPoint("TOPLEFT", bd, "TOPLEFT", pad, -y)
 	e.bubble:EnableMouse(true)
-	T.Tip(e.bubble, "Preview", "Exactly what Wuber whispers, here for a made-up rider called Dan.")
+	T.Tip(e.bubble, W.L["Preview"], W.L["Exactly what Wuber whispers, here for a made-up rider called Dan."])
 	e.prev = para(e.bubble, "caption", "white", iw - 24, 5)
 	e.prev:SetPoint("TOPLEFT", e.bubble, "TOPLEFT", 12, -10)
 	e.prevY = y
@@ -297,29 +297,29 @@ local function buildEditor(s, c, pad, iw, host)
 	T.Tip(au, autoTitle, autoTip)
 	au:Hide()
 	e.auto = au
-	e.reset = T.Pill(host, "Reset to default", "ghost", 150, 34)
+	e.reset = T.Pill(host, W.L["Reset to default"], "ghost", 150, 34)
 	e.reset:SetPoint("BOTTOM", host, "BOTTOM", 0, T.MAIN.foot + T.MAIN.h + 6) -- centred over the main button
 	e.reset:Hide()
 	e.reset.label:SetTextColor(T.RGB("muted"))
 	safeScript(e.reset, "OnClick", function()
 		local ok, why = dr("SetTemplate", s.kind, nil)
 		if ok then
-			toast("Back to Wuber's own words", "info")
+			toast(W.L["Back to Wuber's own words"], "info")
 			e.field:SetText(shownTemplate(s.kind))
 			s.preview()
 		else
-			toast(S(why) or "Couldn't reset it", "warn")
+			toast(S(why) or W.L["Couldn't reset it"], "warn")
 		end
 	end)
-	T.Tip(e.reset, "Reset to default", "Puts back Wuber's own wording for this message (your crew gets it too if you lead the crew).")
-	e.save = T.MainButton(host, "Save")
+	T.Tip(e.reset, W.L["Reset to default"], W.L["Puts back Wuber's own wording for this message (your crew gets it too if you lead the crew)."])
+	e.save = T.MainButton(host, W.L["Save"])
 	e.save:Hide()
 	safeScript(e.save, "OnClick", function()
 		local ok, why = dr("SetTemplate", s.kind, e.field:Text())
 		if ok then
 			-- (HUNT-30) only the crew's captain shares it; a member's window keeps its own words
 			local member = type(DR.char) == "function" and (S((DR.char() or {}).captain) or "") ~= ""
-			toast(member and "Saved" or "Saved · your crew uses it too", "found")
+			toast(member and W.L["Saved"] or W.L["Saved · your crew uses it too"], "found")
 			-- (#80) in Simple mode the advert line is the only message page: Save leaves it, as Back does
 			if type(W.Advanced) == "function" and W.Advanced() ~= true then
 				D.ShowScreen("console")
@@ -335,18 +335,18 @@ local function buildEditor(s, c, pad, iw, host)
 			pcall(sc.ScrollTo, sc, tonumber(sc.max) or 0, true)
 		end
 	end)
-	T.Tip(e.save, "Save", "Uses this message from now on. If you lead the crew, every window of your crew uses it too.")
+	T.Tip(e.save, W.L["Save"], W.L["Uses this message from now on. If you lead the crew, every window of your crew uses it too."])
 	return e
 end
 
 D.screens.messages = function(parent)
-	local s = Screen(parent, "Messages")
+	local s = Screen(parent, W.L["Messages"])
 	st.screens.messages = s
 	local c = s.content
 	s.rows = {}
 	s.intro = para(c, "caption", "muted", INNER - 8, 2)
 	s.intro:SetPoint("TOPLEFT", c, "TOPLEFT", PAD + 4, -4)
-	s.intro:SetText("Your whispers. Tap one to change it.")
+	s.intro:SetText(W.L["Your whispers. Tap one to change it."])
 	local y = 32
 	for i, kind in ipairs(MSG_ORDER) do
 		local m = MESSAGES[kind]
@@ -471,7 +471,7 @@ D.screens.messages = function(parent)
 		e:Show()
 		edFoot(e, true)
 		if wide then
-			s.title:SetText("Messages")
+			s.title:SetText(W.L["Messages"])
 			s.intro:Show()
 			for _, r in ipairs(s.rows) do
 				r:Show()
@@ -496,7 +496,7 @@ D.screens.messages = function(parent)
 		-- unfolded, the list is always there: the editor shows the chosen one (the first at first)
 		if s.isWide() then return s.edit(s.kind or MSG_ORDER[1]) end
 		s.kind = nil
-		s.title:SetText("Messages")
+		s.title:SetText(W.L["Messages"])
 		s.editor:Hide()
 		edFoot(s.editor, false)
 		pcall(s.editor.field.edit.ClearFocus, s.editor.field.edit)
@@ -567,12 +567,12 @@ D.FOLD.messages = {
 ---------------------------------------------------------------------------
 
 D.screens.blocked = function(parent)
-	local s = Screen(parent, "Blocked")
+	local s = Screen(parent, W.L["Blocked"])
 	st.screens.blocked = s
 	local c = s.content
 	s.intro = para(c, "caption", "muted", INNER - 8, 2)
 	s.intro:SetPoint("TOPLEFT", c, "TOPLEFT", PAD + 4, -4)
-	s.intro:SetText("Players Wuber won't invite or summon. Your crew shares this list.")
+	s.intro:SetText(W.L["Players Wuber won't invite or summon. Your crew shares this list."])
 	s.empty = CreateFrame("Frame", nil, c)
 	s.empty:SetSize(INNER, 120)
 	s.empty:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -48)
@@ -581,7 +581,7 @@ D.screens.blocked = function(parent)
 	icon:SetPoint("TOP", s.empty, "TOP", 0, -18)
 	local t1 = T.Text(s.empty, "body", "white", "CENTER", "bold")
 	t1:SetPoint("TOP", icon, "BOTTOM", 0, -10)
-	t1:SetText("Nobody blocked")
+	t1:SetText(W.L["Nobody blocked"])
 	local t2 = para(s.empty, "caption", "muted", INNER - 40, 2)
 	t2:SetPoint("TOP", t1, "BOTTOM", 0, -6)
 	t2:SetJustifyH("CENTER")
@@ -597,7 +597,7 @@ D.screens.blocked = function(parent)
 		r.name:SetPoint("RIGHT", r, "RIGHT", -104, 0)
 		r.why = para(r, "caption", "muted", INNER - 38 - 104) -- wraps: the row grows with the reason (s.update)
 		r.why:SetPoint("TOPLEFT", r, "TOPLEFT", 38, -27)
-		r.btn = T.Pill(r, "Unblock", "dark", 86, 28)
+		r.btn = T.Pill(r, W.L["Unblock"], "dark", 86, 28)
 		r.btn:SetPoint("RIGHT", r, "RIGHT", -10, 0)
 		r.btn.fill:SetColor("raised")
 		r.btn:HookScript("OnLeave", function(self) self.fill:SetColor("raised") end)
@@ -607,7 +607,7 @@ D.screens.blocked = function(parent)
 			toast(nameOf(r.entry.name or r.entry.key) .. " can ride with you again", "info")
 			D.Refresh(true)
 		end)
-		T.Tip(r.btn, "Unblock", "They can ask you for summons again. Your crew is told too.")
+		T.Tip(r.btn, W.L["Unblock"], W.L["They can ask you for summons again. Your crew is told too."])
 		r:EnableMouse(true)
 		T.Tip(r, function() return nameOf(r.entry and (r.entry.name or r.entry.key)) end, function() return "Blocked: " .. (S(r.entry and r.entry.reason) or "no reason given") end)
 		return r
@@ -618,8 +618,8 @@ D.screens.blocked = function(parent)
 		s.right:SetText(#list > 0 and plural(#list, "player") or "")
 		local selfBlock = dr("Opt", "autoBlock")
 		s.emptyNote:SetText("Shift-right-click a rider to block them. " .. (selfBlock == false
-			and "Riders who leave without paying are not blocked by themselves: that switch is off in Settings."
-			or "Riders who leave without paying are blocked by themselves."))
+			and W.L["Riders who leave without paying are not blocked by themselves: that switch is off in Settings."]
+			or W.L["Riders who leave without paying are blocked by themselves."]))
 		s.empty:SetHeight(math.max(120, 92 + (s.emptyNote.paraH or 30))) -- the card grows with the note, nothing cut
 		local y = 48
 		for i, e in ipairs(list) do

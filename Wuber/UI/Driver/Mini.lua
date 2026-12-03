@@ -48,7 +48,7 @@ local function buildOffer()
 	f:SetSize(OFFER_W, OFFER_H)
 	f:SetFrameStrata("FULLSCREEN_DIALOG")
 	f:EnableMouse(true)
-	T.Tip(f, "Crew offer", "A Warlock asks you to help with their summons. Yes or No thanks: nothing changes without your tap.")
+	T.Tip(f, W.L["Crew offer"], W.L["A Warlock asks you to help with their summons. Yes or No thanks: nothing changes without your tap."])
 	f.under = CreateFrame("Frame", nil, f)
 	f.under:SetAllPoints(f)
 	f.glow = T.OuterGlow(f.under, "accent", 0.5, 18)
@@ -61,15 +61,15 @@ local function buildOffer()
 	f.icon:SetPoint("CENTER", f.disc, "CENTER")
 	f.kicker = T.Text(host, "caption", "glow", "LEFT", "bold")
 	f.kicker:SetPoint("TOPLEFT", f, "TOPLEFT", 74, -20)
-	f.kicker:SetText("Wuber · crew offer")
+	f.kicker:SetText(W.L["Wuber · crew offer"])
 	f.title = T.Text(host, "body", "white", "LEFT", "bold")
 	f.title:SetPoint("TOPLEFT", f, "TOPLEFT", 74, -36)
 	f.title:SetWidth(240)
 	f.text = para(host, "caption", "muted", 296, 3)
 	f.text:SetPoint("TOPLEFT", f, "TOPLEFT", 18, -72)
-	f.yes = T.Pill(host, "Yes", "primary", 124, 36)
+	f.yes = T.Pill(host, W.L["Yes"], "primary", 124, 36)
 	f.yes:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -16, 14)
-	f.no = T.Pill(host, "No thanks", "dark", 108, 36)
+	f.no = T.Pill(host, W.L["No thanks"], "dark", 108, 36)
 	f.no:SetPoint("RIGHT", f.yes, "LEFT", -8, 0)
 	f.no.fill:SetColor("raised")
 	f.no:HookScript("OnLeave", function(self) self.fill:SetColor("raised") end)
@@ -78,7 +78,7 @@ local function buildOffer()
 	f.never:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 16, 22)
 	f.never.text = T.Text(f.never, "caption", "muted", "LEFT", "regular")
 	f.never.text:SetPoint("LEFT", f.never, "LEFT", 0, 0)
-	f.never.text:SetText("Hide them")
+	f.never.text:SetText(W.L["Hide them"])
 	local function answer(yes)
 		local who = f.from
 		f.from = nil
@@ -99,12 +99,12 @@ local function buildOffer()
 		if k and W.db and type(W.db.hidden) == "table" then W.db.hidden[k] = true end
 		answer(false)
 	end)
-	T.Tip(f.yes, "Yes, join", function()
-		if f.raid then return "You summon raiders who ask: your big button casts on the next one. Leave any time from Crew." end
-		return "You'll get a call to click their portal, and their group invites are accepted for you. Leave any time from Crew."
+	T.Tip(f.yes, W.L["Yes, join"], function()
+		if f.raid then return W.L["You summon raiders who ask: your big button casts on the next one. Leave any time from Crew."] end
+		return W.L["You'll get a call to click their portal, and their group invites are accepted for you. Leave any time from Crew."]
 	end)
-	T.Tip(f.no, "No thanks", "Says no. Nothing changes for you.")
-	T.Tip(f.never, "Hide them", "Says no and hides this player in Wuber: no more offers from them.")
+	T.Tip(f.no, W.L["No thanks"], W.L["Says no. Nothing changes for you."])
+	T.Tip(f.never, W.L["Hide them"], W.L["Says no and hides this player in Wuber: no more offers from them."])
 	f:Hide()
 	return f
 end
@@ -158,11 +158,11 @@ function UI.CrewOffer(fromName, service, resume)
 	f.raid = svc == "raid"
 	if f.raid then
 		-- raid summons: a Warlock in the raid is asked to summon for it
-		f.kicker:SetText("Wuber · raid summons")
+		f.kicker:SetText(W.L["Wuber · raid summons"])
 		f.title:SetText("Summon for " .. who .. "'s raid?")
-		f.text:SetText("You'll get a big button that summons the next raider. No charge, for your own raid; stop any time.")
+		f.text:SetText(W.L["You'll get a big button that summons the next raider. No charge, for your own raid; stop any time."])
 	else
-		f.kicker:SetText("Wuber · crew offer")
+		f.kicker:SetText(W.L["Wuber · crew offer"])
 		f.title:SetText("Join " .. who .. "'s summoning crew?")
 		f.text:SetText((svc and svc ~= "" and svc ~= fromName and (svc .. ". ") or "") .. "You'll get a call to click the portal and "
 			.. who .. "'s invites are accepted for you.")
@@ -231,19 +231,19 @@ local function buildMini()
 		r:SetPoint("TOPLEFT", f, "TOPLEFT", 8, -8 - (i - 1) * 48)
 		f.rows[i] = r
 	end
-	f.pause = T.Pill(f, "Pause", "dark", 136, PILL_H)
+	f.pause = T.Pill(f, W.L["Pause"], "dark", 136, PILL_H)
 	f.pause.fill:SetColor("raised")
 	safeScript(f.pause, "OnClick", function()
 		-- a helper's pause would only pause their own screen (review #17): Warlocks pause
 		if D.CanPause and not D.CanPause() then return end
 		D.SetPaused(not (dr("IsPaused") == true))
 	end)
-	T.Tip(f.pause, function() return dr("IsPaused") == true and "Resume" or "Pause" end,
+	T.Tip(f.pause, function() return dr("IsPaused") == true and W.L["Resume"] or W.L["Pause"] end,
 		function()
-			if K.RaidMode and K.RaidMode() then return "Pause: no new summons. Resume: summon raiders again." end
-			return "Pause: no new invites, riders in your group are still summoned. Resume: invite again."
+			if K.RaidMode and K.RaidMode() then return W.L["Pause: no new summons. Resume: summon raiders again."] end
+			return W.L["Pause: no new invites, riders in your group are still summoned. Resume: invite again."]
 		end)
-	f.close = T.Pill(f, "Close", "dark", 136, PILL_H)
+	f.close = T.Pill(f, W.L["Close"], "dark", 136, PILL_H)
 	f.close.fill:SetColor("raised")
 	safeScript(f.close, "OnClick", function()
 		local wasOpen = dr("IsOpen") == true
@@ -251,26 +251,26 @@ local function buildMini()
 		if wasOpen and dr("IsOpen") ~= true then D.DelistOnOffline() end
 	end)
 	T.Tip(f.close, function()
-		if K.RaidMode and K.RaidMode() then return dr("IsOpen") == true and "Stop" or "Start" end
-		return dr("IsOpen") == true and "Close" or "Open"
+		if K.RaidMode and K.RaidMode() then return dr("IsOpen") == true and W.L["Stop"] or W.L["Start"] end
+		return dr("IsOpen") == true and W.L["Close"] or W.L["Open"]
 	end, function()
-		if K.RaidMode and K.RaidMode() then return "Stop or start raid summons. The full console is in Wuber's Drive tab." end
+		if K.RaidMode and K.RaidMode() then return W.L["Stop or start raid summons. The full console is in Wuber's Drive tab."] end
 		-- (2.4.8) Open is disabled until the crew is in the group: the same line as the Drive screen's Open
 		if dr("IsOpen") ~= true and dr("IsCaptain") ~= false and dr("CrewShort") == true and D.OPEN_WHY then return D.OPEN_WHY.crew end
-		return "Close: stop taking riders. Open: take riders again. The full console is in Wuber's Drive tab."
+		return W.L["Close: stop taking riders. Open: take riders again. The full console is in Wuber's Drive tab."]
 	end)
 	-- the main window: a real click only, and only where Wuber may open by itself (not in a fight or a cinematic)
-	f.main = T.Pill(f, "Main window", "dark", 284, MAIN_H)
+	f.main = T.Pill(f, W.L["Main window"], "dark", 284, MAIN_H)
 	f.main.fill:SetColor("raised")
 	safeScript(f.main, "OnClick", function()
 		local mayOpen, why = UI.MayOpen("mini")
 		if not mayOpen then
-			toast(why == "cinematic" and "Not during a cinematic." or "Not in combat.", "warn")
+			toast(why == "cinematic" and W.L["Not during a cinematic."] or W.L["Not in combat."], "warn")
 			return
 		end
-		if not (UI.Show and call(UI.Show, "drive")) then toast("Driving isn't available here", "info") end
+		if not (UI.Show and call(UI.Show, "drive")) then toast(W.L["Driving isn't available here"], "info") end
 	end)
-	T.Tip(f.main, "Main window", "Open the full Wuber window on the Drive tab.")
+	T.Tip(f.main, W.L["Main window"], W.L["Open the full Wuber window on the Drive tab."])
 	f.more = T.Text(f, "caption", "muted", "CENTER", "medium")
 	f.more:SetWidth(284)
 	-- (2.3) the small fuel gauge between Pause and Close
@@ -368,8 +368,8 @@ function D.UpdateMini()
 	local wdt = N(f.baseW) or N(f:GetWidth()) or 300
 	local open = dr("IsOpen") == true
 	local canPause = not D.CanPause or D.CanPause()
-	local pauseWord = canPause and (dr("IsPaused") == true and "Resume" or "Pause") or "Warlocks pause"
-	local closeWord = raid and (open and "Stop" or "Start") or (open and "Close" or "Open")
+	local pauseWord = canPause and (dr("IsPaused") == true and W.L["Resume"] or W.L["Pause"]) or W.L["Warlocks pause"]
+	local closeWord = raid and (open and W.L["Stop"] or W.L["Start"]) or (open and W.L["Close"] or W.L["Open"])
 	-- laid out from measured geometry: 8 | pill | gap | gauge | gap | pill | 8, the gauge between the pills
 	if f.fuel and D.PaintFuel then call(D.PaintFuel, f.fuel) end -- (design 1 J) the words first: their width is the gauge's
 	-- (arcane fx) the pills and the console are laid out by the count's own room, never the crystal's: the crystal
@@ -502,7 +502,7 @@ local function raincheckAlert(text, data, name)
 		if UI.ShowDrive then UI.ShowDrive("console") end
 		if ride then D.ShowSheet("menu", { name = who or "Rider", key = who and W.Key(who), wuberRide = ride, iouOnly = true }) end
 	end)
-	if type(t) == "table" then t.tip = "Click to give a raincheck: one summon later at no charge. It counts only once they accept." end
+	if type(t) == "table" then t.tip = W.L["Click to give a raincheck: one summon later at no charge. It counts only once they accept."] end
 	return t
 end
 
@@ -517,7 +517,7 @@ W.Listen("DRIVE_ALERT", function(text, kind, data, name)
 		t = toast(text, kind, function()
 			if UI.Show then UI.Show("drive") end
 		end)
-		if type(t) == "table" then t.tip = "Click to open your driver console." end
+		if type(t) == "table" then t.tip = W.L["Click to open your driver console."] end
 	end
 	W.Sound("alert")
 	if kind == "portal" and type(UIErrorsFrame) == "table" and type(UIErrorsFrame.AddMessage) == "function" then
@@ -536,7 +536,7 @@ W.Listen("DRIVE_BLOCKED", function(name, reason, auto)
 		toast(short(name) .. " is unblocked", "info")
 		D.Refresh(true)
 	end)
-	if type(t) == "table" then t.tip = "Click within 10 seconds to unblock them (your crew too)." end
+	if type(t) == "table" then t.tip = W.L["Click within 10 seconds to unblock them (your crew too)."] end
 	D.Refresh(true)
 end)
 
@@ -615,7 +615,7 @@ function UI.DriveSummary()
 	local _, copper = 0, 0
 	if D.Today then _, copper = D.Today() end
 	local state = open and (paused and "Paused" or "Open") or "Closed"
-	if not open and n == 0 and (copper or 0) == 0 then return "Driving: closed" end
+	if not open and n == 0 and (copper or 0) == 0 then return W.L["Driving: closed"] end
 	return "Driving: " .. state .. " · " .. plural(n, "rider") .. " · " .. ((copper or 0) > 0 and money(copper) or "0g") .. " today"
 end
 

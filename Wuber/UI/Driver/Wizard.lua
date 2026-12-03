@@ -35,27 +35,27 @@ local S, N = W.Str, W.Num
 ---------------------------------------------------------------------------
 
 local CHOICES = {
-	{ id = "solo", title = "Just me", glyph = "summon",
-		text = "You need two others in your group to click.",
-		tip = "You need two others in your group to click the portal before you can open." },
-	{ id = "friends", title = "My friends help", glyph = "ride",
-		text = "They click the portal. Warlocks can summon too.",
-		tip = "Friends in your group click the portal (any class). Warlock friends can summon too." },
-	{ id = "multi", title = "My other characters", glyph = "star",
-		text = "Each window says yes once.",
-		tip = "You multibox. Your other windows summon and click; each says yes once." },
+	{ id = "solo", title = W.L["Just me"], glyph = "summon",
+		text = W.L["You need two others in your group to click."],
+		tip = W.L["You need two others in your group to click the portal before you can open."] },
+	{ id = "friends", title = W.L["My friends help"], glyph = "ride",
+		text = W.L["They click the portal. Warlocks can summon too."],
+		tip = W.L["Friends in your group click the portal (any class). Warlock friends can summon too."] },
+	{ id = "multi", title = W.L["My other characters"], glyph = "star",
+		text = W.L["Each window says yes once."],
+		tip = W.L["You multibox. Your other windows summon and click; each says yes once."] },
 }
 
 -- a runner who isn't a Warlock needs one to cast: step 1 says so
 local CHOICES_OTHER = {
-	{ id = "solo", title = "Just me", glyph = "summon", off = true,
-		tip = "You need a Warlock to cast: pick one in the next step." },
-	{ id = "friends", title = "A Warlock friend", glyph = "ride",
-		text = "You invite and take the gold.",
-		tip = "A Warlock friend in your group casts. You invite, set the price and look after riders." },
-	{ id = "multi", title = "My other account", glyph = "star",
-		text = "Each window says yes once.",
-		tip = "Your own Warlock in another window casts; each window says yes once." },
+	{ id = "solo", title = W.L["Just me"], glyph = "summon", off = true,
+		tip = W.L["You need a Warlock to cast: pick one in the next step."] },
+	{ id = "friends", title = W.L["A Warlock friend"], glyph = "ride",
+		text = W.L["You invite and take the gold."],
+		tip = W.L["A Warlock friend in your group casts. You invite, set the price and look after riders."] },
+	{ id = "multi", title = W.L["My other account"], glyph = "star",
+		text = W.L["Each window says yes once."],
+		tip = W.L["Your own Warlock in another window casts; each window says yes once."] },
 }
 
 local function isWarlock() return K.IsWarlock and K.IsWarlock() == true end
@@ -64,7 +64,7 @@ local function classRole(class)
 	return S(class) == "WARLOCK" and "lock" or "helper"
 end
 
-local ROLE_TEXT = { lock = "Summons and clicks", helper = "Clicks the portal" }
+local ROLE_TEXT = { lock = W.L["Summons and clicks"], helper = W.L["Clicks the portal"] }
 
 local function unitClass(unit)
 	if not unit then return nil end
@@ -129,13 +129,13 @@ local function personRow(parent)
 		if r.picks and r.person and r.person.key then r.picks[r.person.key] = on end -- (AUD-193) kept by person, not by pooled row
 	end)
 	r.toggle:SetPoint("RIGHT", r, "RIGHT", -12, 0)
-	T.Tip(r.toggle, "In my crew", "On: this person gets a crew offer when you tap Send offers. They must tap Yes on their side.")
-	r.btn = T.Pill(r, "Add", "dark", 84, 28)
+	T.Tip(r.toggle, W.L["In my crew"], W.L["On: this person gets a crew offer when you tap Send offers. They must tap Yes on their side."])
+	r.btn = T.Pill(r, W.L["Add"], "dark", 84, 28)
 	r.btn:SetPoint("RIGHT", r, "RIGHT", -10, 0)
 	r.btn.fill:SetColor("raised")
 	r.btn:HookScript("OnLeave", function(self) if not self.inactive then self.fill:SetColor("raised") end end)
 	r:EnableMouse(true)
-	T.Tip(r, function() return S(r.person and r.person.name) or "Crew" end, function() return r.tipText end)
+	T.Tip(r, function() return S(r.person and r.person.name) or W.L["Crew"] end, function() return r.tipText end)
 	return r
 end
 
@@ -162,14 +162,14 @@ local function paintPerson(r, p, mode, picks)
 	local subLines = r.sub.wuberWrapped and math.max(2, N(r.sub.wuberLines) or 2) or 1
 	r:SetHeight(math.max(50, r.subTop + subLines * T.DrawnSize("caption") + (subLines - 1) * T.Spacing("caption") + 2))
 	r.sub:SetTextColor(T.RGB(colour or "muted"))
-	r.tipText = role == "lock" and "A Warlock: summons and clicks the portal." or "Any other class: clicks the portal."
+	r.tipText = role == "lock" and W.L["A Warlock: summons and clicks the portal."] or W.L["Any other class: clicks the portal."]
 	r.toggle:Hide()
 	r.btn:Hide()
 	r.anyway = anyway
 	if mode == "pick" then
 		if live then
 			if anyway then
-				r.btn:SetLabel("Add anyway")
+				r.btn:SetLabel(W.L["Add anyway"])
 				r.btn:Show()
 			end
 		else
@@ -179,10 +179,10 @@ local function paintPerson(r, p, mode, picks)
 			r.toggle:Show()
 		end
 	elseif mode == "add" then
-		r.btn:SetLabel(anyway and "Add anyway" or (live and "Ask again" or "Add"))
+		r.btn:SetLabel(anyway and W.L["Add anyway"] or (live and W.L["Ask again"] or W.L["Add"]))
 		r.btn:Show()
 	elseif mode == "member" then
-		r.btn:SetLabel("Remove")
+		r.btn:SetLabel(W.L["Remove"])
 		r.btn:Show()
 	end
 	r:Show()
@@ -196,22 +196,22 @@ local function addByName(parent, onAdd)
 		-- (the ends are trimmed for the player; a double space inside is still refused, so ValidName gets the text as typed)
 		local typed = tostring(box.field:Text() or ""):gsub("^%s+", ""):gsub("%s+$", "")
 		local name = W.Clean(typed, 48)
-		if name == "" then toast("Type a name first", "warn") return end
+		if name == "" then toast(W.L["Type a name first"], "warn") return end
 		if dr("ValidName", typed) == false then
-			toast("That isn't a player's name. Type the name as the game shows it (each part 2 to 12 letters), with -Realm for another realm.", "warn")
+			toast(W.L["That isn't a player's name. Type the name as the game shows it (each part 2 to 12 letters), with -Realm for another realm."], "warn")
 			return
 		end
 		box.field:SetText("")
 		pcall(box.field.edit.ClearFocus, box.field.edit)
 		onAdd(name)
 	end
-	box.field = T.Field(box, INNER - 92, 34, { placeholder = "Name or Name-Realm", max = 48, onEnter = submit })
+	box.field = T.Field(box, INNER - 92, 34, { placeholder = W.L["Name or Name-Realm"], max = 48, onEnter = submit })
 	box.field:SetPoint("LEFT", box, "LEFT", 0, 0)
-	box.add = T.Pill(box, "Add", "dark", 84, 34)
+	box.add = T.Pill(box, W.L["Add"], "dark", 84, 34)
 	box.add:SetPoint("RIGHT", box, "RIGHT", 0, 0)
 	safeScript(box.add, "OnClick", submit)
-	T.Tip(box.add, "Add by name", "Sends a crew offer to this player. They tap Yes in their Wuber. Someone without Wuber can be added anyway as a helper.")
-	T.Tip(box.field.edit, "Add by name", "A player who isn't in your group yet: type their name (with -Realm if they're on another realm).")
+	T.Tip(box.add, W.L["Add by name"], W.L["Sends a crew offer to this player. They tap Yes in their Wuber. Someone without Wuber can be added anyway as a helper."])
+	T.Tip(box.field.edit, W.L["Add by name"], W.L["A player who isn't in your group yet: type their name (with -Realm if they're on another realm)."])
 	return box
 end
 
@@ -220,9 +220,9 @@ local function offer(name)
 	if ok then
 		toast("Crew offer sent to " .. short(name), "info")
 	elseif why == "badname" then
-		toast("That isn't a player's name. Type the name as the game shows it (each part 2 to 12 letters), with -Realm for another realm.", "warn")
+		toast(W.L["That isn't a player's name. Type the name as the game shows it (each part 2 to 12 letters), with -Realm for another realm."], "warn")
 	elseif why == "member" then
-		toast("Only your crew's captain can add people", "warn")
+		toast(W.L["Only your crew's captain can add people"], "warn")
 	else
 		toast("Couldn't send the offer to " .. short(name), "warn")
 	end
@@ -234,11 +234,11 @@ local function stepOne(w, c)
 	local y = 4
 	w.q1 = T.Text(c, "title", "white", "LEFT", "bold")
 	w.q1:SetPoint("TOPLEFT", c, "TOPLEFT", PAD + 4, -y)
-	w.q1:SetText("Who summons with you?")
+	w.q1:SetText(W.L["Who summons with you?"])
 	y = y + 30
 	local sub = para(c, "caption", "muted", INNER - 8, 2)
 	sub:SetPoint("TOPLEFT", c, "TOPLEFT", PAD + 4, -y)
-	sub:SetText("You and two who click the portal. You can change this later.")
+	sub:SetText(W.L["You and two who click the portal. You can change this later."])
 	w.q1sub = sub
 	y = y + 40
 	w.choices = {}
@@ -260,7 +260,7 @@ local function stepOne(w, c)
 		b.id = ch.id
 		safeScript(b, "OnClick", function(self)
 			if self.off then
-				toast(self.offText or "Pick another one", "info")
+				toast(self.offText or W.L["Pick another one"], "info")
 				return
 			end
 			w.choice = self.id
@@ -276,9 +276,9 @@ local function stepOne(w, c)
 	-- the words for this character's class (any class can run a service)
 	function w.paintOne()
 		local lock = isWarlock()
-		w.q1:SetText(lock and "Who summons with you?" or "Who casts?")
-		w.q1sub:SetText(lock and "You and two who click the portal. You can change this later."
-			or "One Warlock casts. Two more click the portal.")
+		w.q1:SetText(lock and W.L["Who summons with you?"] or W.L["Who casts?"])
+		w.q1sub:SetText(lock and W.L["You and two who click the portal. You can change this later."]
+			or W.L["One Warlock casts. Two more click the portal."])
 		local y = 74
 		for i, b in ipairs(w.choices) do
 			local ch = lock and CHOICES[i] or CHOICES_OTHER[i]
@@ -306,7 +306,7 @@ local function stepTwo(w, c)
 	local y = 4
 	local q = T.Text(c, "title", "white", "LEFT", "bold")
 	q:SetPoint("TOPLEFT", c, "TOPLEFT", PAD + 4, -y)
-	q:SetText("Pick your crew")
+	q:SetText(W.L["Pick your crew"])
 	y = y + 30
 	w.q2sub = para(c, "caption", "muted", INNER - 8, 2)
 	w.q2sub:SetPoint("TOPLEFT", c, "TOPLEFT", PAD + 4, -y)
@@ -323,7 +323,7 @@ local function stepTwo(w, c)
 		w.paint()
 	end)
 	-- (Design 2) on the page's bar, not in the scrolling step: the main button's place until the offers are sent, then a link above Next
-	w.send = T.MainButton(w.bar, "Send offers")
+	w.send = T.MainButton(w.bar, W.L["Send offers"])
 	w.send:Hide()
 	safeScript(w.send, "OnClick", function()
 		local n = 0
@@ -342,11 +342,11 @@ local function stepTwo(w, c)
 				n = n + 1
 			end
 		end
-		if n == 0 then toast("Pick someone first, or add a name", "warn") return end
+		if n == 0 then toast(W.L["Pick someone first, or add a name"], "warn") return end
 		w.sent = true
 		w.paint()
 	end)
-	T.Tip(w.send, "Send offers", "Each person you picked gets one card: \"Join your summoning crew?\" They tap Yes or No thanks. Nobody joins without their own click.")
+	T.Tip(w.send, W.L["Send offers"], W.L["Each person you picked gets one card: \"Join your summoning crew?\" They tap Yes or No thanks. Nobody joins without their own click."])
 end
 
 -- the people step 2 lists: my group (not yet crew), the names added, and the crew so far
@@ -378,8 +378,8 @@ end
 
 local function paintTwo(w, c)
 	local multi = w.choice == "multi"
-	w.q2sub:SetText(multi and "Your other characters in this group. Each window shows a card: tap Yes there once."
-		or "People in your group now. Warlocks summon and click; anyone else clicks the portal.")
+	w.q2sub:SetText(multi and W.L["Your other characters in this group. Each window shows a card: tap Yes there once."]
+		or W.L["People in your group now. Warlocks summon and click; anyone else clicks the portal."])
 	local y = w.top2
 	local list = wizardPeople(w)
 	for i, p in ipairs(list) do
@@ -401,7 +401,7 @@ local function paintTwo(w, c)
 					w.paint()
 				end
 			end)
-			T.Tip(r.btn, "Add anyway", "Trusts them on this window only: they're never treated as a rider. They don't get the portal call.")
+			T.Tip(r.btn, W.L["Add anyway"], W.L["Trusts them on this window only: they're never treated as a rider. They don't get the portal call."])
 		end
 		-- a row that grew for a wrapped status line moves the next one down with it (the usual 50 px row still steps 56)
 		y = y + math.max(56, (N(r:GetHeight()) or 50) + 6)
@@ -410,8 +410,8 @@ local function paintTwo(w, c)
 	if #list == 0 then
 		w.none:ClearAllPoints()
 		w.none:SetPoint("TOPLEFT", c, "TOPLEFT", PAD + 4, -y)
-		w.none:SetText(multi and "Nobody in your group yet. Invite your other characters, then they show here."
-			or "Nobody in your group yet. Invite your friends, then they show here. Or add a name below.")
+		w.none:SetText(multi and W.L["Nobody in your group yet. Invite your other characters, then they show here."]
+			or W.L["Nobody in your group yet. Invite your friends, then they show here. Or add a name below."])
 		w.none:Show()
 		y = y + 50
 	else
@@ -420,7 +420,7 @@ local function paintTwo(w, c)
 	w.adder:ClearAllPoints()
 	w.adder:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -(y + 4))
 	y = y + 48
-	w.send:SetLabel(w.sent and "Send offers again" or "Send offers")
+	w.send:SetLabel(w.sent and W.L["Send offers again"] or W.L["Send offers"])
 	return y + 10
 end
 
@@ -512,30 +512,30 @@ local function summonerRow(parent, onTick, onMove)
 	r.sub:SetPoint("RIGHT", r, "RIGHT", -112, 0)
 	r.toggle = T.Toggle(r, false, function(on) onTick(r, on) end)
 	r.toggle:SetPoint("RIGHT", r, "RIGHT", -10, 0)
-	T.Tip(r.toggle, "Summons", function()
-		return (r.p and r.p.me) and "On: you cast summons too (first in the list = the main caster)."
-			or "On: this Warlock casts summons. The first in the list casts; when they can't (no shard, away), the next one does."
+	T.Tip(r.toggle, W.L["Summons"], function()
+		return (r.p and r.p.me) and W.L["On: you cast summons too (first in the list = the main caster)."]
+			or W.L["On: this Warlock casts summons. The first in the list casts; when they can't (no shard, away), the next one does."]
 	end)
 	r.up = arrow(r, true)
 	r.up:SetPoint("RIGHT", r.toggle, "LEFT", -6, 0)
 	safeScript(r.up, "OnClick", function() onMove(r, -1) end)
-	T.Tip(r.up, "Earlier", "Move up the order: the first one casts first.")
+	T.Tip(r.up, W.L["Earlier"], W.L["Move up the order: the first one casts first."])
 	r.down = arrow(r, false)
 	r.down:SetPoint("RIGHT", r.up, "LEFT", -2, 0)
 	safeScript(r.down, "OnClick", function() onMove(r, 1) end)
-	T.Tip(r.down, "Later", "Move down the order: casts only when the ones above can't.")
+	T.Tip(r.down, W.L["Later"], W.L["Move down the order: casts only when the ones above can't."])
 	r:EnableMouse(true)
-	T.Tip(r, function() return S(r.p and r.p.name) or "Warlock" end, function() return r.tipText end)
+	T.Tip(r, function() return S(r.p and r.p.name) or W.L["Warlock"] end, function() return r.tipText end)
 	return r
 end
 
 local function stepThree(w, c)
 	local q = T.Text(c, "title", "white", "LEFT", "bold")
 	q:SetPoint("TOPLEFT", c, "TOPLEFT", PAD + 4, -4)
-	q:SetText("Who summons?")
+	q:SetText(W.L["Who summons?"])
 	w.q3sub = para(c, "caption", "muted", INNER - 8, 2)
 	w.q3sub:SetPoint("TOPLEFT", c, "TOPLEFT", PAD + 4, -34)
-	w.q3sub:SetText("Tick the Warlocks who cast. The first one is the main caster; when they can't, the next one does.")
+	w.q3sub:SetText(W.L["Tick the Warlocks who cast. The first one is the main caster; when they can't, the next one does."])
 	w.order = {}
 	local function onTick(r, on)
 		if not r.p then return end
@@ -554,7 +554,7 @@ local function stepThree(w, c)
 	end
 	w.summoners = Pool(c, function(parent) return summonerRow(parent, onTick, onMove) end)
 	w.noLock = para(c, "caption", "red", INNER - 8, 3)
-	w.any = T.ListButton(c, INNER, 44, "Whoever clicks first", nil, "ride", "glow")
+	w.any = T.ListButton(c, INNER, 44, W.L["Whoever clicks first"], nil, "ride", "glow")
 	w.any.tick = T.Icon(w.any, "check", 14, "ink", "OVERLAY")
 	w.any.tick:SetPoint("RIGHT", w.any, "RIGHT", -16, 0)
 	safeScript(w.any, "OnClick", function()
@@ -573,9 +573,9 @@ local function stepThree(w, c)
 	w.any:HookScript("OnEnter", function(self)
 		if S((Char() or {}).caster) == "-" then self.bg:SetColor("glow") end
 	end)
-	T.Tip(w.any, "Whoever clicks first", "On: no main caster. Any ticked Warlock casts when they click their big button first. Click again for the order above.")
+	T.Tip(w.any, W.L["Whoever clicks first"], W.L["On: no main caster. Any ticked Warlock casts when they click their big button first. Click again for the order above."])
 	w.checkHead = T.Text(c, "caption", "glow", "LEFT", "bold")
-	w.checkHead:SetText("Ready to drive")
+	w.checkHead:SetText(W.L["Ready to drive"])
 	w.checks = Pool(c, function(parent)
 		local l = CreateFrame("Frame", nil, parent)
 		l:SetSize(INNER - 8, 30)
@@ -586,15 +586,15 @@ local function stepThree(w, c)
 		l.text:SetWidth(INNER - 32)
 		T.Lines(l.text, 2)
 		l:EnableMouse(true)
-		T.Tip(l, "Ready to drive", function(self) return self.tipText end)
+		T.Tip(l, W.L["Ready to drive"], function(self) return self.tipText end)
 		return l
 	end)
-	w.bell = T.Pill(c, "I have a second account to alert", "ghost", INNER, 30)
+	w.bell = T.Pill(c, W.L["I have a second account to alert"], "ghost", INNER, 30)
 	w.bell.label:SetTextColor(T.RGB("glow"))
 	safeScript(w.bell, "OnClick", function()
 		if UI.OpenSettings then call(UI.OpenSettings, "bell") end
 	end)
-	T.Tip(w.bell, "Alert character", "A character on another account that flashes and beeps when one of your windows needs a click. Set it in Settings.")
+	T.Tip(w.bell, W.L["Alert character"], W.L["A character on another account that flashes and beeps when one of your windows needs a click. Set it in Settings."])
 end
 
 -- keep Step 3 true to the engine: when the summoners change while it is open (a Warlock
@@ -641,19 +641,19 @@ local function paintThree(w, c)
 		local n = pos[p.key]
 		r.name:SetText(p.me and ("You (" .. short(p.name) .. ")") or short(p.name))
 		local bits = {}
-		if n == 1 then bits[#bits + 1] = "main caster" elseif n then bits[#bits + 1] = "casts " .. (({ "", "second", "third" })[n] or (n .. "th")) end
-		if not p.app then bits[#bits + 1] = "no Wuber" end
+		if n == 1 then bits[#bits + 1] = W.L["main caster"] elseif n then bits[#bits + 1] = "casts " .. (({ "", "second", "third" })[n] or (n .. "th")) end
+		if not p.app then bits[#bits + 1] = W.L["no Wuber"] end
 		if N(p.shards) and p.app then bits[#bits + 1] = plural(p.shards, "shard") end
-		if p.silent and p.app then bits[#bits + 1] = "not heard lately" end
-		r.sub:SetText(#bits > 0 and table.concat(bits, " · ") or "Tick to summon")
+		if p.silent and p.app then bits[#bits + 1] = W.L["not heard lately"] end
+		r.sub:SetText(#bits > 0 and table.concat(bits, " · ") or W.L["Tick to summon"])
 		r.sub:SetTextColor(T.RGB(n and "glow" or "muted"))
 		r.num:SetText(n and tostring(n) or "")
 		setShown(r.icon, not n)
 		r.toggle:SetOn(n ~= nil)
 		setShown(r.up, n ~= nil and n > 1)
 		setShown(r.down, n ~= nil and w.order[n + 1] ~= nil)
-		r.tipText = p.app and "A Warlock with Wuber: their big button casts when it's their turn."
-			or "A Warlock without Wuber: when it's their turn, your big button asks them in party chat to summon the rider."
+		r.tipText = p.app and W.L["A Warlock with Wuber: their big button casts when it's their turn."]
+			or W.L["A Warlock without Wuber: when it's their turn, your big button asks them in party chat to summon the rider."]
 		r:ClearAllPoints()
 		r:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -y)
 		r:Show()
@@ -663,8 +663,8 @@ local function paintThree(w, c)
 	if #list == 0 or (#w.order == 0 and not isWarlock()) then
 		w.noLock:ClearAllPoints()
 		w.noLock:SetPoint("TOPLEFT", c, "TOPLEFT", PAD + 4, -y)
-		w.noLock:SetText(#list == 0 and "No Warlock in your crew yet. Go Back and add your Warlock friend (or your own Warlock), then tick them here."
-			or "Tick at least one Warlock: someone has to cast.")
+		w.noLock:SetText(#list == 0 and W.L["No Warlock in your crew yet. Go Back and add your Warlock friend (or your own Warlock), then tick them here."]
+			or W.L["Tick at least one Warlock: someone has to cast."])
 		w.noLock:Show()
 		y = y + (w.noLock.paraH or 30) + 8
 	else
@@ -714,7 +714,7 @@ local function paintThree(w, c)
 end
 
 D.screens.wizard = function(parent)
-	local w = Screen(parent, "Set up driving", 64)
+	local w = Screen(parent, W.L["Set up driving"], 64)
 	st.wizard = w
 	w.step = 1
 	w.dots = {}
@@ -736,12 +736,12 @@ D.screens.wizard = function(parent)
 	stepThree(w, w.pages[3])
 	-- (Design 2) one main button at the bottom: Next (Send offers on step 2 until they are sent); the way back is the
 	-- chevron at the top (Screen's s.back, which asks w.onBack), so there is no Back button here any more
-	w.next = T.MainButton(w.bar, "Next")
-	w.skip = T.Pill(w.bar, "Skip for now", "ghost", 200, 30)
+	w.next = T.MainButton(w.bar, W.L["Next"])
+	w.skip = T.Pill(w.bar, W.L["Skip for now"], "ghost", 200, 30)
 	w.skip:SetPoint("BOTTOM", w.bar, "BOTTOM", 0, T.MAIN.foot + T.MAIN.h + 6)
 	w.skip.label:SetTextColor(T.RGB("muted"))
 	w.skip:Hide()
-	T.Tip(w.skip, "Skip for now", "The next step.")
+	T.Tip(w.skip, W.L["Skip for now"], W.L["The next step."])
 	-- step 3 starts from the saved order (a Warlock alone: just me)
 	local function loadOrder()
 		w.order = summonerOrder()
@@ -784,7 +784,7 @@ D.screens.wizard = function(parent)
 	safeScript(w.skip, "OnClick", function() go(3) end)
 	safeScript(w.next, "OnClick", function()
 		if w.step == 1 then
-			if not w.choice then toast("Pick one of the three first", "warn") return end
+			if not w.choice then toast(W.L["Pick one of the three first"], "warn") return end
 			go(w.choice == "solo" and 3 or 2)
 		elseif w.step == 2 then
 			go(3)
@@ -796,16 +796,16 @@ D.screens.wizard = function(parent)
 			saveOrder(w.order)
 			call(DR.Changed)
 			W.Sound("found")
-			toast("You're set up. Press Open when you're ready.", "found")
+			toast(W.L["You're set up. Press Open when you're ready."], "found")
 			D.ShowScreen("console")
 		end
 	end)
-	T.Tip(w.next, function() return w.step == 3 and "Done" or "Next" end, function()
+	T.Tip(w.next, function() return w.step == 3 and W.L["Done"] or W.L["Next"] end, function()
 		if w.step == 3 then
-			if #w.order == 0 and not isWarlock() then return "Finish the setup. Nobody is ticked to summon yet: your console will ask you to choose." end
-			return "Finish the setup and go back to your console. Press Open there to take riders."
+			if #w.order == 0 and not isWarlock() then return W.L["Finish the setup. Nobody is ticked to summon yet: your console will ask you to choose."] end
+			return W.L["Finish the setup and go back to your console. Press Open there to take riders."]
 		end
-		return "The next step."
+		return W.L["The next step."]
 	end)
 	function w.paint()
 		for i = 1, 3 do
@@ -846,15 +846,15 @@ D.screens.wizard = function(parent)
 				b.sub2:SetTextColor(T.RGB(on and "ink" or "muted"))
 				setShown(b.tick, on)
 			end
-			w.next:SetLabel("Next")
+			w.next:SetLabel(W.L["Next"])
 			w.next:SetActive(w.choice ~= nil)
 		elseif w.step == 2 then
 			h = paintTwo(w, w.pages[2])
-			w.next:SetLabel("Next")
+			w.next:SetLabel(W.L["Next"])
 			w.next:SetActive(true)
 		else
 			h = paintThree(w, w.pages[3])
-			w.next:SetLabel("Done")
+			w.next:SetLabel(W.L["Done"])
 			w.next:SetActive(true)
 		end
 		w.scroll:SetContentHeight(h + 10)

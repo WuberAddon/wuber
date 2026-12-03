@@ -48,8 +48,8 @@ end)
 
 test("words244 d: the Crew card says my window", function()
 	local p = "Wuber/UI/Driver/Customers.lua"
-	has(p, 'T.Tip(r.own, "My own window"')
-	has(p, 'SetText("my window")')
+	has(p, 'T.Tip(r.own, W.L["My own window"]')
+	has(p, 'SetText(W.L["my window"])')
 	hasnt(p, 'SetText("my account")')
 	hasnt(p, 'T.Tip(r.own, "My own account"')
 end)
