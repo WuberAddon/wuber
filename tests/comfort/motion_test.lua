@@ -134,6 +134,15 @@ test("comfort.motion: control: with Reduce motion OFF the monitor sees the anima
 	c.W.db.reduceMotion = true -- the monitor only counts while it is on: switch it on for the opening of the window
 	c.W.UI.Toggle(true)
 	w:advance(3)
+	-- every start of Wuber's own asks the switch now (the tip outline was the last that did not, and was what this
+	-- control used to see), so the control starts a repeating animation of its own through the same game calls
+	local f = c.env.CreateFrame("Frame", nil, c.env.UIParent)
+	local g = f:CreateAnimationGroup()
+	g:SetLooping("REPEAT")
+	local a = g:CreateAnimation("Alpha")
+	a:SetDuration(1)
+	g:Play()
+	w:advance(1)
 	undo()
 	ok(next(found) ~= nil, "the monitor saw animations start when the window opened")
 	T.clean(w)

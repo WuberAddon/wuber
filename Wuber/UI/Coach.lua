@@ -200,7 +200,7 @@ function UI.CoachStep(i)
 	b.ring:SetPoint("TOPLEFT", target, "TOPLEFT", -4, 4)
 	b.ring:SetPoint("BOTTOMRIGHT", target, "BOTTOMRIGHT", 4, -4)
 	b.ring:Show()
-	b.ring.ag:Play()
+	if not T.ReduceMotion() then b.ring.ag:Play() end -- Reduce motion: the outline stands still, lit
 	if not b:IsShown() then A.Pop(b, 0.3) end
 	b:Show()
 end
