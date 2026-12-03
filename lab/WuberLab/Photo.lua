@@ -1147,7 +1147,7 @@ function L.TourFull(opts)
 end
 
 -- (job 105c) opts.auto: the Auto check's hooks { audit(W, e, settled, why), shot(e, n, at), skipped(e, why), done(reason, lastTour) }
--- and opts.screens: its screen list. The tour is the same (nothing sent, nothing saved, a click stops it).
+-- and opts.screens: its screen list. The tour is the same (nothing sent, nothing saved, clicks and keys ignored: job 4578).
 -- Starts the photo tour. opts.subset: a label for a partial tour (saved with the shot list). opts.click: a click per shot (where the game refuses Screenshot()
 -- from a timer; learned by itself the first time it is refused). opts.only: a list of screen ids.
 -- opts.passive: passive play's own tour (never a click per shot: a refused shot ends it).
