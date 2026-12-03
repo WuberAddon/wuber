@@ -4,7 +4,8 @@
 --   DR.LogRivals, DR.Rivals, DR.LogTick, DR.ResetStats, DR.RestoreStats, DR.Stats, DR.LogSince, DR.LogTotals, DR.Hours,
 --   DR.BestHours, DR.TryHours, DR.WDAYS, DR.Heatmap, DR.RideCount, DR.ShiftCheck, DR.ShiftSummary,
 --   DR.LogReport, DR.LogPrune, DR.SummonAvg (FEAT-01: the mean summon time of the last 20 whole rides),
---   DR.CountAuto, DR.CountWrong, DR.AutoRecord, DR.AutoRecordText
+--   DR.CountAuto, DR.CountWrong, DR.AutoRecord, DR.AutoRecordText,
+--   DR.CountRide (a full fare from a rider who left the group a moment ago: Drive.Queue's applyPaid)
 -- Internals: (none)
 -- Uses: (none)
 -- Later: (none)
@@ -382,13 +383,12 @@ W.Listen("DRIVE_PAID", function(name, copper, tip, cashierKey, mine, how, price)
 	end
 end)
 
--- a ride counts once, when its rider reaches "paid" (on the cashier's account for the lifetime)
+-- a ride counts once, when its rider reaches "paid" (on the cashier's account for the lifetime),
+-- or, for a rider who left the group a moment ago and then paid in full (a row that never reaches
+-- "paid"), when Drive.Queue counts it in the session (DR.CountRide)
 local counted = setmetatable({}, { __mode = "k" })
-W.Listen("DRIVE_STATE", function(c, was)
-	if type(c) ~= "table" then return end
-	-- the same row back below paid is a new ride (a repeat rider): it counts again
-	if counted[c] and DR.Rank and DR.Rank(c.state) < DR.Rank("paid") then counted[c] = nil handPaid[c] = nil end
-	if c.state ~= "paid" or counted[c] or locked() then return end
+local function countRide(c)
+	if type(c) ~= "table" or counted[c] or locked() then return end
 	counted[c] = true
 	local me = W.Key(W.Me())
 	local cashier = c.cashier and W.Key(c.cashier)
@@ -397,6 +397,14 @@ W.Listen("DRIVE_STATE", function(c, was)
 		if st then st.rides = st.rides + 1 end
 	end
 	changed()
+end
+function DR.CountRide(c) countRide(c) end
+W.Listen("DRIVE_STATE", function(c, was)
+	if type(c) ~= "table" then return end
+	-- the same row back below paid is a new ride (a repeat rider): it counts again
+	if counted[c] and DR.Rank and DR.Rank(c.state) < DR.Rank("paid") then counted[c] = nil handPaid[c] = nil end
+	if c.state ~= "paid" then return end
+	countRide(c)
 end)
 
 -- "Reset counts" (Earnings): the lifetime and session counts, not the log.
