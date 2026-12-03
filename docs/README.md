@@ -14,6 +14,7 @@
 | [curseforge-page.md](curseforge-page.md) | The CurseForge page text |
 | [KNOWN-BUGS.md](KNOWN-BUGS.md) | Known bugs and where they are pinned by tests |
 | [POLITE-SENDING.md](POLITE-SENDING.md) | How Wuber paces what it sends |
+| [FIELD-NOTES-WOW-FOREVER.md](FIELD-NOTES-WOW-FOREVER.md) | What we learned about the WoW Forever client: layers, secure actions, addon messages, forbidden API |
 | [DESIGN-GROUP-FINDER.md](DESIGN-GROUP-FINDER.md) | Design notes for the group finder |
 | [TEST-REGROUP.md](TEST-REGROUP.md) | Notes on how the tests are grouped |
 | [../tests/README.md](../tests/README.md) | The fake game and what tests cannot prove |
