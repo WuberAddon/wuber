@@ -390,6 +390,8 @@ test("v24 simple driver: 9 Simple Earnings shows the period choice, total, rides
 	ok(vis(s.total) or count(a, "g") > 0, "Simple: the total shows")
 	local simpleH = s.scroll.content:GetHeight()
 	switch(w, a, true)
+	-- (the Try chip needs a period with some activity: an hour open)
+	a.W.Drive.LogTotals = function() return { rides = 0, copper = 0, open = 60 } end
 	s.update()
 	w:advance(0.5)
 	p = parts()

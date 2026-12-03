@@ -276,6 +276,7 @@ test("ui.driver.draw: r18 Earnings tips stay inside the pane (no cut-off second 
 		local w, a, W, DR = console({ wide = wide, queue = {} })
 		local D = W.Driver
 		DR.TryHours = function() return { { wday = 6, hour = 21 } } end
+		DR.LogTotals = function() return { rides = 1, copper = 5000, open = 60 } end -- (the Try chip needs a period with some activity)
 		D.TopWindow = function() return nil end
 		local paint = D.PaintHeatmap
 		D.PaintHeatmap = function(...) paint(...) return true end -- some rides logged, none yet in a top window: both tips show

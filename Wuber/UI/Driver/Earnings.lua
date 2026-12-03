@@ -884,8 +884,12 @@ D.screens.earnings = function(parent)
 			s.top:SetPoint("TOPLEFT", rc, "TOPLEFT", PAD, -y)
 			-- (round 9, S13) nothing logged: the heatmap's own note says it; not again under it
 			setShown(s.top, th ~= nil or heatData == true)
-			local try = dr("TryHours", math.max(days, 7), 1)
-			try = type(try) == "table" and try[1] or nil
+			-- (a period with no ride and no open minute has nothing to try an hour against: no chip)
+			local try
+			if (N(tot.rides) or 0) > 0 or (N(tot.open) or 0) > 0 then
+				try = dr("TryHours", math.max(days, 7), 1)
+				try = type(try) == "table" and try[1] or nil
+			end
 			local x = PAD + (s.top:IsShown() and ((N(s.top:GetWidth()) or 120) + 6) or 0)
 			if type(try) == "table" and N(try.hour) then
 				s.tryText = W.Lf("Try %s %s", dayName(try.wday), ("%02d:00"):format(N(try.hour)))
