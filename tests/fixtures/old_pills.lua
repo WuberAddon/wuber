@@ -34,7 +34,7 @@ local function tabButton(name)
 	b.glyph:SetPoint("TOP", b, "TOP", 0, -8)
 	b.label = T.Text(b, "caption", "offText", "CENTER", "medium")
 	b.label:SetPoint("BOTTOM", b, "BOTTOM", 0, 8)
-	b.label:SetText(name)
+	b.label:SetText(W.L[name]) -- (the name stays the tab's English id; only the drawn label is in the client's language)
 	safeScript(b, "OnEnter", function(self) self.hover = true end)
 	safeScript(b, "OnLeave", function(self) self.hover = nil end)
 	-- the press look: the words and the glyph answer at once (T.Press plays the click)
@@ -46,7 +46,7 @@ local function tabButton(name)
 		if ui.settingsOpen and UI.CloseSettings then W.Safe("settings", UI.CloseSettings, true) end
 		W.Safe("tab", UI.SelectTab, self.tabName)
 	end)
-	T.Tip(b, name, TAB_TIPS[name] or ("Open the " .. name .. " tab."), "ANCHOR_TOP")
+	T.Tip(b, W.L[name], TAB_TIPS[name] or ("Open the " .. name .. " tab."), "ANCHOR_TOP")
 	setShown(b, tabShown(name))
 	return b
 end

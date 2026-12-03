@@ -343,7 +343,7 @@ function DR.SetAutoPublic(on, done)
 		end
 	end
 	dialogs[DR.PUBLIC_POPUP] = {
-		text = DR.PUBLIC_WARNING, button1 = "Yes", button2 = "Cancel",
+		text = DR.PUBLIC_WARNING, button1 = W.L["Yes"], button2 = W.L["Cancel"],
 		OnAccept = function() W.Safe("public invites", answer, true) end,
 		OnCancel = function() W.Safe("public invites", answer, false) end,
 		OnShow = function(self) W.Safe("public invites", DR.PlacePublicWarning, self) end,

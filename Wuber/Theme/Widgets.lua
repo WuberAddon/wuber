@@ -1236,8 +1236,8 @@ end
 ---------------------------------------------------------------------------
 
 T.PIONEER = {
-	rider = { tip = "Pioneer: one of Wuber's first riders", word = "Pioneer", colour = "glow" },
-	driver = { tip = "Pioneer Driver: one of Wuber's first drivers", word = "Pioneer Driver", colour = "teal" },
+	rider = { tip = W.L["Pioneer: one of Wuber's first riders"], word = W.L["Pioneer"], colour = "glow" },
+	driver = { tip = W.L["Pioneer Driver: one of Wuber's first drivers"], word = W.L["Pioneer Driver"], colour = "teal" },
 }
 
 -- "rider", "driver" or nil for a name or key: the Pioneer look to show (a founder: nil).
@@ -1297,8 +1297,8 @@ end
 
 -- Rider levels: 1 Bronze, 2 Silver, 3 Gold.
 T.TIER = {
-	[0] = { name = "New rider", colour = "muted" },
-	{ name = "Bronze", colour = hex("D08A55"), from = 3 },
-	{ name = "Silver", colour = hex("C9CEDF"), from = 10 },
-	{ name = "Gold", colour = "gold", from = 25 },
+	[0] = { name = W.L["New rider"], colour = "muted" },
+	{ name = W.L["Bronze"], colour = hex("D08A55"), from = 3 },
+	{ name = W.L["Silver"], colour = hex("C9CEDF"), from = 10 },
+	{ name = W.L["Gold"], colour = "gold", from = 25 },
 }

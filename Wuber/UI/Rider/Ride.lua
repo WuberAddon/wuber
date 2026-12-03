@@ -59,7 +59,7 @@ local UI = W.UI
 -- (44 = 60 less the 16 the picture moved down), so the headline is still 8 under the picture.
 local PORTAL = { max = 200, min = 104, top = 24, gap = 8, base = 44, foot = 6, first = 88 }
 local PORTAL_TURN = 8 -- seconds for one full turn (the approved preview)
-local STEPS = { "Accepted", "Invite", "Portal", "Arrived", "Pay" }
+local STEPS = { W.L["Accepted"], W.L["Invite"], W.L["Portal"], W.L["Arrived"], W.L["Pay"] }
 local REACHED = { accepted = 1, invited = 2, ingroup = 2, summoning = 3, portal = 3, arrived = 4, paying = 5, done = 5 }
 local STEP_X0, STEP_GAP = 34, 73
 -- (design 3) with no second line under the live title (display, about 34 high) the steps row rises by this much, not more:
@@ -69,7 +69,7 @@ local NO_SUB_LIFT = 24
 -- shows Home with the tabs and leaves the ride alone (UI.Show("home")); the black pill opens this page again. left:
 -- where the level chip's room (live look) and the warning (pay look) start, 8 after it; the title (pay look) follows
 -- it by 12; row: what the chevron's row adds to the live look's dark bar (the route has the row under it).
-local BACK = { size = 36, x = 16, y = 10, gap = 8, title = 12, row = 36, tip = { "Back", "Back to the list of drivers." } }
+local BACK = { size = 36, x = 16, y = 10, gap = 8, title = 12, row = 36, tip = { W.L["Back"], W.L["Back to the list of drivers."] } }
 BACK.left = BACK.x + BACK.size + BACK.gap
 -- (round 13, I16) the dark bar over the portal: the route and the level chip. (design 4, C) Two rows now: the back
 -- chevron, the level chip and the window's x, then the route with the whole width to itself; the page has the room
@@ -119,31 +119,31 @@ local function foundTexts(rv)
 	if rv.portalUp then
 		local blank = rv.raw and W.Plain(rv.raw.summonNoName) == true
 		local sub = blank and ((rv.summoner or who) .. " is summoning you to " .. dest) or ("Ready to teleport to " .. dest)
-		return "The portal is up", sub,
-			"Accept the summon", "Click Accept summon below, or Accept on the game's summon window."
+		return W.L["The portal is up"], sub,
+			W.L["Accept the summon"], W.L["Click Accept summon below, or Accept on the game's summon window."]
 	elseif st == "accepted" then
 		local eta = rv.etaAt and math.max(0, math.ceil(rv.etaAt - now())) or rv.eta
 		local when = (eta and eta > 0) and ("in about " .. eta .. " s") or "shortly"
 		return who .. " accepted", "A group invite is on its way " .. when .. ".",
-			"Keep this window handy", "Accept the invite when it comes. You'll be summoned to " .. dest .. "."
+			W.L["Keep this window handy"], "Accept the invite when it comes. You'll be summoned to " .. dest .. "."
 	elseif st == "invited" then
-		return who .. " invited you", "Join the group to be summoned.",
-			"Accept the invite", "Click Accept invite below to join " .. who .. "'s group."
+		return who .. " invited you", W.L["Join the group to be summoned."],
+			W.L["Accept the invite"], "Click Accept invite below to join " .. who .. "'s group."
 	elseif st == "ingroup" then
-		return "You're in the group", "",
-			"Stay put", "Accept the portal when it pops up."
+		return W.L["You're in the group"], "",
+			W.L["Stay put"], W.L["Accept the portal when it pops up."]
 	elseif st == "summoning" then
-		return "Your summon is under way", "Your portal to " .. dest .. " is coming.",
-			"Almost there", "When the summon window shows, accept it."
+		return W.L["Your summon is under way"], "Your portal to " .. dest .. " is coming.",
+			W.L["Almost there"], W.L["When the summon window shows, accept it."]
 	elseif st == "arrived" then
-		return "You've arrived", "Welcome to " .. dest .. ".",
+		return W.L["You've arrived"], "Welcome to " .. dest .. ".",
 			(rv.payto and ("Pay " .. payto .. " " .. price) or ("Trade " .. who .. " " .. price)),
 			payto .. " opens a trade. Put " .. price .. " in and accept."
 	elseif st == "paying" then
-		return "Time to pay", "Put " .. price .. " in the trade window" .. (rv.payto and (" for " .. payto) or "") .. ".",
+		return W.L["Time to pay"], "Put " .. price .. " in the trade window" .. (rv.payto and (" for " .. payto) or "") .. ".",
 			(rv.payto and ("Pay " .. payto .. " " .. price) or ("Trade " .. who .. " " .. price)), "Put " .. price .. " in the trade window and click Trade."
 	end
-	return "On the way", "", "", ""
+	return W.L["On the way"], "", "", ""
 end
 
 ---------------------------------------------------------------------------
@@ -181,13 +181,13 @@ function UI.RitualText(rv)
 	elseif phase == "t" then
 		return caster .. " is getting ready", 0, need
 	elseif phase == "c" then
-		return "Opening rift...", 0, need
+		return W.L["Opening rift..."], 0, need
 	elseif phase == "h" then
 		return "Opening rift... " .. tapped .. "/" .. need .. " clickers tapped", tapped, need
 	elseif phase == "s" then
-		return "Summon sent - accept it!", need, need
+		return W.L["Summon sent - accept it!"], need, need
 	elseif phase == "f" then
-		return "The rift closed - trying again", 0, need
+		return W.L["The rift closed - trying again"], 0, need
 	end
 	return nil
 end
@@ -208,7 +208,7 @@ local function buildKitchen(f)
 		k.pips[i] = pip
 	end
 	k:EnableMouse(true)
-	T.Tip(k, "The summon, live", "Your driver's Wuber says how the summon is going: the caster, then each helper's click on the portal.")
+	T.Tip(k, W.L["The summon, live"], W.L["Your driver's Wuber says how the summon is going: the caster, then each helper's click on the portal."])
 	k:Hide()
 	return k
 end
@@ -581,7 +581,7 @@ local function buildFound(body)
 	q.clock = T.Text(q, "body", "white", "RIGHT", "bold")
 	q.clock:SetPoint("RIGHT", q, "RIGHT", -16, 0)
 	q:EnableMouse(true)
-	T.Tip(q, "Your place in line", "Riders ahead of you are summoned first. The time counts down as the driver works through the line.")
+	T.Tip(q, W.L["Your place in line"], W.L["Riders ahead of you are summoned first. The time counts down as the driver works through the line."])
 	q:Hide()
 	s.queue = q
 
@@ -620,18 +620,18 @@ local function buildFound(body)
 	s.passHit = CreateFrame("Frame", nil, f)
 	s.passHit:SetAllPoints(s.pass)
 	s.passHit:EnableMouse(true)
-	T.Tip(s.passHit, "Passphrase", "Your driver sees the same words.")
+	T.Tip(s.passHit, W.L["Passphrase"], W.L["Your driver sees the same words."])
 	s.passHit:Hide()
-	s.share = T.Pill(head, "Share", "dark", 92, 30)
+	s.share = T.Pill(head, W.L["Share"], "dark", 92, 30)
 	s.share:SetPoint("TOPRIGHT", f, "TOPRIGHT", -PAD, -((UI.HEAD_ROW or 44) + 4)) -- (design 2, C) under the window's buttons (the chip's corner)
 	safeScript(s.share, "OnClick", function()
 		-- only reached when the secure share button isn't over it (combat, not grouped)
-		UI.Toast(inCombat() and "Share after combat" or "Join a group to share", "info")
+		UI.Toast(inCombat() and W.L["Share after combat"] or W.L["Join a group to share"], "info")
 	end)
-	T.Tip(s.share, "Share", function() return s.shareLine and ("Posts to your group: \"" .. s.shareLine .. "\"") or "Posts one line to your party." end)
+	T.Tip(s.share, W.L["Share"], function() return s.shareLine and ("Posts to your group: \"" .. s.shareLine .. "\"") or W.L["Posts one line to your party."] end)
 	s.share:Hide()
 	if UI.Share and type(UI.Share.Register) == "function" then
-		pcall(UI.Share.Register, s.share, function() return W.Advanced() and s.shareLine or nil end, { label = "Share", onShared = function()
+		pcall(UI.Share.Register, s.share, function() return W.Advanced() and s.shareLine or nil end, { label = W.L["Share"], onShared = function()
 			local rv = rideView()
 			if rv then ui.flexShared = ui.flexShared or {} ui.flexShared[rv.id] = true end
 			s.shareLine = nil
@@ -644,7 +644,7 @@ local function buildFound(body)
 	pc:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -160)
 	pc.kicker = T.Text(pc, "caption", "muted", "CENTER", "bold")
 	pc.kicker:SetPoint("TOP", pc, "TOP", 0, -18)
-	pc.kicker:SetText("Type in trade window")
+	pc.kicker:SetText(W.L["Type in trade window"])
 	pc.big = T.Text(pc, "hero", "gold", "CENTER", "bold")
 	pc.big:SetPoint("TOP", pc, "TOP", 0, -34)
 	pc.big:SetWidth(INNER - 24)
@@ -660,7 +660,7 @@ local function buildFound(body)
 	pc.flight:SetPoint("TOP", pc, "TOP", 0, -198)
 	pc.flight:SetWidth(INNER - 24)
 	pc:EnableMouse(true)
-	T.Tip(pc, "What to type", "When the trade opens, type this much in the trade window's money box yourself and click Trade. "
+	T.Tip(pc, W.L["What to type"], W.L["When the trade opens, type this much in the trade window's money box yourself and click Trade. "]
 		.. "The game only lets you put gold in a trade.")
 	-- (round 20, B7) a stranger's trade: the card is dimmed under the warning. A separate shaded card
 	-- that is Shown/Hidden on every tick (a texture's alpha set at build did not take in the client)
@@ -723,10 +723,10 @@ local function buildFound(body)
 		end)
 		s.tipKeys[i] = b
 	end
-	T.Tip(s.tipKeys[1], "No tip", "Pay the fare only. You can always tip next time.")
-	T.Tip(s.tipKeys[2], "10% tip", "Add 10% for your Warlock, rounded up to whole silver. Wuber remembers your choice.")
-	T.Tip(s.tipKeys[3], "20% tip", "Add 20% for your Warlock, rounded up to whole silver. Wuber remembers your choice.")
-	T.Tip(s.tipKeys[4], "Custom tip", "Pick any tip from 0 to 100%, rounded up to whole silver. Wuber remembers your choice.")
+	T.Tip(s.tipKeys[1], W.L["No tip"], W.L["Pay the fare only. You can always tip next time."])
+	T.Tip(s.tipKeys[2], W.L["10% tip"], W.L["Add 10% for your Warlock, rounded up to whole silver. Wuber remembers your choice."])
+	T.Tip(s.tipKeys[3], W.L["20% tip"], W.L["Add 20% for your Warlock, rounded up to whole silver. Wuber remembers your choice."])
+	T.Tip(s.tipKeys[4], W.L["Custom tip"], W.L["Pick any tip from 0 to 100%, rounded up to whole silver. Wuber remembers your choice."])
 	-- Custom: every stop, 0 to 100%
 	local pick = CreateFrame("Frame", nil, pc)
 	pick:SetPoint("TOPLEFT", pc, "TOPLEFT", 10, -130)
@@ -743,7 +743,7 @@ local function buildFound(body)
 		b:SetPoint("TOPLEFT", pick, "TOPLEFT", 6 + col * (PW + 6), -6 - rowN * 38)
 		b.pct = pct
 		if pct == 0 then
-			T.Tip(b, "No tip", "Leave no tip. Wuber remembers your choice.")
+			T.Tip(b, W.L["No tip"], W.L["Leave no tip. Wuber remembers your choice."])
 		else
 			T.Tip(b, pct .. "% tip", "Add " .. pct .. "% for your Warlock, rounded up to whole silver. Wuber remembers your choice.")
 		end -- (AU24-33)
@@ -777,18 +777,18 @@ local function buildFound(body)
 			end
 			if b.pct then
 				local t = UI.TipFor(price, b.pct)
-				b:Paint(b.pct == 0 and "No tip" or (b.pct .. "%"), b.pct > 0 and ("(+" .. money(t) .. ")") or nil, pct == b.pct)
+				b:Paint(b.pct == 0 and W.L["No tip"] or (b.pct .. "%"), b.pct > 0 and ("(+" .. money(t) .. ")") or nil, pct == b.pct)
 			else
 				if custom then
 					b:Paint(pct .. "%", "(+" .. money(UI.TipFor(price, pct)) .. ")", true)
 				else
-					b:Paint("Custom", nil, s.picking)
+					b:Paint(W.L["Custom"], nil, s.picking)
 				end
 			end
 			setShown(b, show)
 		end
 		for _, b in ipairs(s.pick.keys) do
-			b:Paint(b.pct == 0 and "None" or (b.pct .. "%"), nil, b.pct == pct)
+			b:Paint(b.pct == 0 and W.L["None"] or (b.pct .. "%"), nil, b.pct == pct)
 		end
 		setShown(s.pick, want and showCustom and s.picking)
 		return want
@@ -803,34 +803,34 @@ local function buildFound(body)
 	-- a spinner while Wuber waits (the trade, the invite, the portal)
 	s.spin = T.Icon(s.action, "arc", 22, "glow", "OVERLAY")
 	s.spin:Hide()
-	s.cancel = T.Pill(f, "Cancel ride", "ghost", INNER, 40)
+	s.cancel = T.Pill(f, W.L["Cancel ride"], "ghost", INNER, 40)
 	s.cancel:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", PAD, T.MAIN.foot + T.MAIN.h + 8) -- a link above the main button
 	s.cancel.label:SetTextColor(T.RGB("muted"))
 	safeScript(s.cancel, "OnClick", function() doCancel(false) end)
 	-- (AU24-17, as AUD-190) once part or all of the fare is paid, "Nothing to pay" would be wrong
-	T.Tip(s.cancel, "Cancel ride", function()
+	T.Tip(s.cancel, W.L["Cancel ride"], function()
 		local rv = rideView()
 		local raw = rv and type(rv.raw) == "table" and rv.raw or {}
 		if (N(raw.paid) or 0) > 0 or (N(raw.paidSoFar) or 0) > 0 then
-			return "Stop this ride before the summon. You have already paid some or all of the fare."
+			return W.L["Stop this ride before the summon. You have already paid some or all of the fare."]
 		end
-		return "Stop this ride before the summon. Nothing to pay."
+		return W.L["Stop this ride before the summon. Nothing to pay."]
 	end, "ANCHOR_TOP")
 	-- after arriving (no trade came, or paid another way): end the ride here
-	s.endRide = T.Pill(f, "End ride", "ghost", INNER, 40)
+	s.endRide = T.Pill(f, W.L["End ride"], "ghost", INNER, 40)
 	s.endRide:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", PAD, T.MAIN.foot + T.MAIN.h + 8)
 	s.endRide.label:SetTextColor(T.RGB("muted"))
 	safeScript(s.endRide, "OnClick", function()
 		if type(W.EndRide) == "function" then call(W.EndRide, "rider") end
 	end)
-	T.Tip(s.endRide, "End ride", "Finish this ride without paying through Wuber, e.g. if you already paid or the driver waived it.", "ANCHOR_TOP")
+	T.Tip(s.endRide, W.L["End ride"], W.L["Finish this ride without paying through Wuber, e.g. if you already paid or the driver waived it."], "ANCHOR_TOP")
 	s.endRide:Hide()
 	T.Tip(s.action, function(self) return self.label:GetText() end, function(self)
-		if self.what == "summon" then return "Accepts the summon: you're on your way." end
-		if self.what == "invite" then return "Joins the driver's group so they can summon you." end
-		if self.what == "pay" then return "Puts the cursor in the trade's money box and tells you exactly what to type. The game only lets you put gold in a trade yourself." end
-		if self.what == "leave" then return "Leave your group so the driver can invite you." end
-		return "Wuber follows each step for you."
+		if self.what == "summon" then return W.L["Accepts the summon: you're on your way."] end
+		if self.what == "invite" then return W.L["Joins the driver's group so they can summon you."] end
+		if self.what == "pay" then return W.L["Puts the cursor in the trade's money box and tells you exactly what to type. The game only lets you put gold in a trade yourself."] end
+		if self.what == "leave" then return W.L["Leave your group so the driver can invite you."] end
+		return W.L["Wuber follows each step for you."]
 	end, "ANCHOR_TOP")
 
 	-- (design 4, A2) where a live-look item sits: it sat n under the header zone before the portal grew; now it is
@@ -911,10 +911,10 @@ local function buildFound(body)
 		s.layout(paying and "pay" or "live")
 		local title, sub, headText, tipText = foundTexts(rv)
 		if rv.raw and W.Plain(rv.raw.waitingOut) == true and rv.rank < RIDE_RANK.summoning then
-			sub = "Your driver will wait until you're out."
+			sub = W.L["Your driver will wait until you're out."]
 		end
 		if rv.state == "invited" and not invitePending(rv) then
-			headText, tipText = "Joining the group", "Wuber accepted " .. rv.short .. "'s invite for you."
+			headText, tipText = W.L["Joining the group"], "Wuber accepted " .. rv.short .. "'s invite for you."
 		end
 		-- the pay look has no driver card: the line under the title says who summoned you
 		if paying and rv.summoner then sub = sub .. " Summoned by " .. rv.summoner .. "." end
@@ -941,7 +941,7 @@ local function buildFound(body)
 		s.tip.head:SetText(headText)
 		s.tip.body:SetText(tipText)
 		card.name:SetText(rv.driver)
-		card.service:SetText(rv.summoner and ("Summoned by " .. rv.summoner) or (rv.service or "Wuber driver"))
+		card.service:SetText(rv.summoner and ("Summoned by " .. rv.summoner) or (rv.service or W.L["Wuber driver"]))
 		s.tier:Update()
 		founderLook(hero, rv)
 		if not paying then fitHeader(s, rv) end
@@ -988,7 +988,7 @@ local function buildFound(body)
 			local due = rv.price or 0
 			local tipC = due > 0 and UI.TipFor(due) or 0
 			local paidC = (type(rv.raw) == "table" and tonumber(rv.raw.paidSoFar)) or 0 -- part already paid: say what is left
-			pc.big:SetText(total > 0 and money(total) or "Nothing to pay")
+			pc.big:SetText(total > 0 and money(total) or W.L["Nothing to pay"])
 			pc.sub:SetText((rcLine and rcCover) and (rcLine .. " · " .. ((rv.payto and rv.payto ~= rv.short) and ("Pay " .. rv.payto) or rv.driver))
 				or (((paidC > 0 and paidC < due) and (money(due - paidC) .. " left of " .. money(due)) or (money(rv.price or 0) .. " fare"))
 				.. (tipC > 0 and (" + " .. money(tipC) .. " tip") or "")
@@ -1019,17 +1019,17 @@ local function buildFound(body)
 		-- (HUNT-82: a free ride has no price to type, but a stranger's trade is still warned about)
 		local stranger = trade and UI.TradePartnerOK(rv) == false
 		if grouped then
-			a:SetLabel("Leave your group first")
+			a:SetLabel(W.L["Leave your group first"])
 			a:SetStyle("dark")
 			a:SetActive(true)
 			a.what = "leave"
 		elseif rv.portalUp then
-			a:SetLabel("Accept summon")
+			a:SetLabel(W.L["Accept summon"])
 			a:SetStyle("primary")
 			a:SetActive(true)
 			a.what = "summon"
 		elseif rv.state == "invited" and invitePending(rv) then
-			a:SetLabel("Accept invite")
+			a:SetLabel(W.L["Accept invite"])
 			a:SetStyle("primary")
 			a:SetActive(true)
 			a.what = "invite"
@@ -1044,11 +1044,11 @@ local function buildFound(body)
 			spin = true
 		else
 			local waiting = {
-				accepted = "Waiting for the invite", ingroup = "Waiting for the portal",
-				summoning = "Summon on its way", arrived = "Waiting for " .. payTo .. " to trade",
+				accepted = W.L["Waiting for the invite"], ingroup = W.L["Waiting for the portal"],
+				summoning = W.L["Summon on its way"], arrived = "Waiting for " .. payTo .. " to trade",
 				paying = "Waiting for " .. payTo .. " to trade", -- (round 13, I18: was cut at "open tra...")
 			}
-			a:SetLabel(waiting[rv.state] or "On the way")
+			a:SetLabel(waiting[rv.state] or W.L["On the way"])
 			a:SetStyle("dark")
 			a:SetActive(false)
 			spin = true
@@ -1088,10 +1088,10 @@ local function buildFound(body)
 		if mapOK == false then
 			-- the map check (review #26): a warning card, never a block
 			where = S(where)
-			head = where and ("Summoner is in " .. where) or "Check before accepting"
+			head = where and ("Summoner is in " .. where) or W.L["Check before accepting"]
 			bodyText = where and ("Not " .. rv.dest .. " - check before accepting")
 				or ("Nobody in this group seems to be in " .. rv.dest .. ".")
-			s.alertTitle = "Check before you accept"
+			s.alertTitle = W.L["Check before you accept"]
 			s.alertTip = (where and ("Careful: your summoner is in " .. where .. ", not " .. rv.dest .. ". ")
 				or ("Careful: nobody in this group seems to be in " .. rv.dest .. ". "))
 				.. "The summon may take you somewhere else. Read where the game's summon window says before you accept."
@@ -1104,15 +1104,15 @@ local function buildFound(body)
 			local dh, db = UI.DangerLine(level, secs, rv.short)
 			if dh then
 				head, bodyText = dh, db
-				s.alertTitle = "PvP near the summon"
+				s.alertTitle = W.L["PvP near the summon"]
 				s.alertTip = db .. " Accepting is still up to you."
 			end
 		end
 		if not head and stranger then
-			local who = W.Short(S(call(W.UnitName, "npc")) or "Someone")
+			local who = W.Short(S(call(W.UnitName, "npc")) or W.L["Someone"])
 			head = who .. " isn't your driver"
 			bodyText = "Don't pay this trade: pay " .. (rv.payto or rv.short) .. "."
-			s.alertTitle = "Not your driver"
+			s.alertTitle = W.L["Not your driver"]
 			s.alertTip = who .. " isn't your driver or their crew. Cancel this trade and wait for " .. (rv.payto or rv.short) .. "."
 		end
 		-- the pay card is dimmed while a stranger's trade is warned about (never offered as a way to pay)
@@ -1321,10 +1321,10 @@ local function buildFound(body)
 			if s.qSig ~= sig then s.qSig, s.qAt = sig, now() end
 			left = eta - (now() - s.qAt)
 		end
-		local where = pos == 1 and "You're next" or ("You're " .. ordinal(pos) .. " in line")
+		local where = pos == 1 and W.L["You're next"] or ("You're " .. ordinal(pos) .. " in line")
 		if left then
 			left = math.max(0, math.floor(left + 0.5))
-			local when = left <= 0 and "any moment now" or (left < 60 and "under a minute" or ("about " .. math.ceil(left / 60) .. " min"))
+			local when = left <= 0 and W.L["any moment now"] or (left < 60 and W.L["under a minute"] or ("about " .. math.ceil(left / 60) .. " min"))
 			q.text:SetText(where .. " · " .. when)
 			q.clock:SetText(("%d:%02d"):format(math.floor(left / 60), left % 60))
 		else
@@ -1370,7 +1370,7 @@ end
 function UI.DoAction(what)
 	if what == "pay" then
 		if inCombat() then
-			UI.Toast("Leave combat first", "warn")
+			UI.Toast(W.L["Leave combat first"], "warn")
 		elseif type(W.PayFare) == "function" then
 			local ok, line = call(W.PayFare)
 			if ok then
@@ -1378,17 +1378,17 @@ function UI.DoAction(what)
 				if total > 0 then line = W.FareSteps(total) end
 				if S(line) then UI.Toast(line, "found") end
 			else
-				UI.Toast(S(line) or "Put the fare in the trade window and click Trade", "warn")
+				UI.Toast(S(line) or W.L["Put the fare in the trade window and click Trade"], "warn")
 			end
 		else
-			UI.Toast("Put the fare in the trade window and click Trade", "info")
+			UI.Toast(W.L["Put the fare in the trade window and click Trade"], "info")
 		end
 	elseif what == "leave" then
 		leaveGroup()
 	elseif what == "invite" then
 		if type(W.AcceptInvite) == "function" then
 			local ok, line = call(W.AcceptInvite)
-			if not ok then UI.Toast(S(line) or "Click Accept on the invite window", "warn") end
+			if not ok then UI.Toast(S(line) or W.L["Click Accept on the invite window"], "warn") end
 		else
 			local ok = type(AcceptGroup) == "function" and pcall(AcceptGroup)
 			if ok then
@@ -1396,17 +1396,17 @@ function UI.DoAction(what)
 				hidePopup("PARTY_INVITE", "inviteAccepted")
 				W.After(0.2, function() hidePopup("PARTY_INVITE", "inviteAccepted") end)
 			else
-				UI.Toast("Click Accept on the invite window", "warn")
+				UI.Toast(W.L["Click Accept on the invite window"], "warn")
 			end
 		end
 	elseif what == "summon" then
 		if inCombat() then
-			UI.Toast("Leave combat first", "warn")
+			UI.Toast(W.L["Leave combat first"], "warn")
 			return
 		end
 		if type(W.AcceptSummon) == "function" then
 			local ok, line = call(W.AcceptSummon)
-			if not ok then UI.Toast(S(line) or "Click Accept on the summon window", "warn") end
+			if not ok then UI.Toast(S(line) or W.L["Click Accept on the summon window"], "warn") end
 		else
 			local fn = type(C_SummonInfo) == "table" and C_SummonInfo.ConfirmSummon
 			local ok = type(fn) == "function" and pcall(fn)
@@ -1414,7 +1414,7 @@ function UI.DoAction(what)
 				if W.ride then W.ride.summonNoName = nil end
 				hidePopup("CONFIRM_SUMMON")
 			else
-				UI.Toast("Click Accept on the summon window", "warn")
+				UI.Toast(W.L["Click Accept on the summon window"], "warn")
 			end
 		end
 	end

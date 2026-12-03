@@ -30,16 +30,11 @@ L["Language test on: Wuber shows %s (%s). /wuber language off goes back to Engli
 L["Language test on: Wuber shows %s (%s) after a /reload."] = "Проверка языка включена: Wuber будет на языке %s (%s) после /reload."
 L["Wuber shows English: %s (%s) is not switched on yet. /wuber language on tries it."] = "Wuber показывается на английском: %s (%s) ещё не включён. Попробовать: /wuber language on."
 
--- Core/Stats.lua (not converted yet)
+-- Core/Stats.lua
 L["Bronze"] = "Бронзовый"
 L["Gold"] = "Золотой"
 L["Silver"] = "Серебряный"
 L["New rider"] = "Новый пассажир"
-L["Learner"] = "Новичок"
-L["Cabbie"] = "Таксист"
-L["Black Cab"] = "Чёрное такси"
-L["Chauffeur"] = "Шофёр"
-L["Has The Knowledge"] = "Знаток дорог"
 L["First Ride"] = "Первая поездка"
 L["Take your first ride."] = "Совершите первую поездку."
 L["5 Rides"] = "5 поездок"
@@ -69,9 +64,19 @@ L["Take a ride between midnight and 5 am."] = "Совершите поездку
 L["Ride on a Saturday and the Sunday after it."] = "Совершите поездки в субботу и в следующее за ней воскресенье."
 L["Weekend Warrior"] = "Воин выходного дня"
 
+-- Core/Stats.lua (not converted yet)
+L["Learner"] = "Новичок"
+L["Cabbie"] = "Таксист"
+L["Black Cab"] = "Чёрное такси"
+L["Chauffeur"] = "Шофёр"
+L["Has The Knowledge"] = "Знаток дорог"
+
+-- Core/Runtime.lua
+L["just now"] = "только что"
+L["the game blocked one of Wuber's actions."] = "игра заблокировала одно из действий Wuber."
+
 -- Core/Runtime.lua (not converted yet)
 L["Unknown"] = "Неизвестно"
-L["the game blocked one of Wuber's actions."] = "игра заблокировала одно из действий Wuber."
 
 -- Core/Perf.lua (not converted yet)
 L["Sl"] = "Sl"
@@ -82,7 +87,7 @@ L["Top worst:"] = "Самые медленные:"
 L["Performance probe: on (auto-off in 10 min)."] = "Замер производительности: вкл. (выключится через 10 мин)."
 L["Performance probe: off."] = "Замер производительности: выкл."
 
--- Core/Wrapped.lua (not converted yet)
+-- Core/Wrapped.lua
 L["April"] = "Апрель"
 L["August"] = "Август"
 L["February"] = "Февраль"
@@ -96,24 +101,23 @@ L["December"] = "Декабрь"
 L["November"] = "Ноябрь"
 L["October"] = "Октябрь"
 
--- Net/Update.lua (not converted yet)
+-- Net/Update.lua
 L["Update notice: not in combat."] = "Уведомление об обновлении: не в бою."
 L["Update notice: waits for another message to close."] = "Уведомление об обновлении: ждет закрытия другого сообщения."
 L["Update notice: not during a ride."] = "Уведомление об обновлении: не во время поездки."
 L["Update notice: not while you are summoning."] = "Уведомление об обновлении: не во время призыва."
 
--- Net/Community.lua (not converted yet)
-L["not available (no C_Club)"] = "недоступно (нет C_Club)"
-L["not a member of the Wuber community"] = "не состоите в сообществе Wuber"
-L[", switched off"] = ", выключено"
+-- Net/Community.lua
 L["Community: not available in this game."] = "Сообщество: недоступно в этой игре."
 L["Community: not joined."] = "Сообщество: вы не вступили."
 L["Community: joined."] = "Сообщество: вы вступили."
 
--- Net/Rides.lua (not converted yet)
-L["by boat"] = "на корабле"
-L["by zeppelin"] = "на дирижабле"
-L["Sorry, I have to cancel - thanks anyway"] = "Извините, мне придется отменить - все равно спасибо"
+-- Net/Community.lua (not converted yet)
+L["not available (no C_Club)"] = "недоступно (нет C_Club)"
+L["not a member of the Wuber community"] = "не состоите в сообществе Wuber"
+L[", switched off"] = ", выключено"
+
+-- Net/Rides.lua
 L["Nothing to pay."] = "Платить нечего."
 L["There's no ride to pay for."] = "Нет поездки для оплаты."
 L["Pay once you've arrived."] = "Оплатите по прибытии."
@@ -121,7 +125,20 @@ L["Wait for your driver to open a trade."] = "Дождитесь, пока во�
 L["That trade isn't with your driver."] = "Этот обмен не с вашим водителем."
 L["This ride costs nothing, so there is nothing to pay."] = "Эта поездка ничего не стоит, платить не нужно."
 L["Leave combat first."] = "Сначала выйдите из боя."
+
+-- Net/Rides.lua (not converted yet)
+L["by boat"] = "на корабле"
+L["by zeppelin"] = "на дирижабле"
+L["Sorry, I have to cancel - thanks anyway"] = "Извините, мне придется отменить - все равно спасибо"
 L["Trade complete."] = "Обмен завершен."
+
+-- Net/Outreach.lua
+L["1 driver by whisper"] = "1 водитель шепотом"
+L["Network: not joined. Requests still work by whisper."] = "Сеть: вы не подключены. Запросы по-прежнему работают через шепот."
+L["realm unknown"] = "мир неизвестен"
+L["by whisper"] = "шепотом"
+L["in the community"] = "в сообществе"
+L["on the channel"] = "на канале"
 
 -- Net/Outreach.lua (not converted yet)
 -- L["Allgemein"] = "Allgemein"
@@ -136,12 +153,6 @@ L["Trade complete."] = "Обмен завершен."
 -- L["Commercio (Servizi)"] = "Commercio (Servizi)"
 -- L["Comércio (Serviços)"] = "Comércio (Serviços)"
 -- L["Handel (Dienstleistungen)"] = "Handel (Dienstleistungen)"
-L["1 driver by whisper"] = "1 водитель шепотом"
-L["Network: not joined. Requests still work by whisper."] = "Сеть: вы не подключены. Запросы по-прежнему работают через шепот."
-L["realm unknown"] = "мир неизвестен"
-L["by whisper"] = "шепотом"
-L["in the community"] = "в сообществе"
-L["on the channel"] = "на канале"
 
 -- Net/Portal.lua (not converted yet)
 L["Amber"] = "Янтарный"
@@ -273,17 +284,15 @@ L["Tortoise"] = "Черепах"
 
 -- Net/Provider.lua (not converted yet)
 L["Driving"] = "Вождение"
-L["Accept"] = "Принять"
 L["Decline"] = "Отклонить"
 L["Status"] = "Статус"
 L["Beacon"] = "Маяк"
 L["Drivers"] = "Водители"
 L["Queue"] = "Очередь"
 
--- Net/GroupFinder.lua (not converted yet)
+-- Net/GroupFinder.lua
 L["Group Finder (preview)"] = "Поиск группы (предпросмотр)"
 L["Find and be found through the game's Group Finder"] = "Находите других и будьте найдены через игровой Поиск группы"
-L["Wuber summons to %s"] = "Wuber призывает в %s"
 L["You are listed in the Group Finder"] = "Вы размещены в Поиске группы"
 L["You are not listed in the Group Finder"] = "Вы не размещены в Поиске группы"
 L["List me in the Group Finder"] = "Разместить меня в Поиске группы"
@@ -296,12 +305,14 @@ L["Open the Group Finder, go to List yourself, choose the Custom category, pick 
 L["No Group Finder category found"] = "Категория Поиска группы не найдена"
 L["The Group Finder is not available"] = "Поиск группы недоступен"
 
+-- Net/GroupFinder.lua (not converted yet)
+L["Wuber summons to %s"] = "Wuber призывает в %s"
+
 -- Net/Clickers.lua (not converted yet)
 -- L["Mode"] = "Mode"
 -- L["Busy"] = "Busy"
 
--- Theme/Tokens.lua (not converted yet)
-L["uruuru uruuru"] = "uruuru uruuru"
+-- Theme/Tokens.lua
 L["Classic"] = "Классика"
 L["Night-sky violet and gold."] = "Фиолетовый цвет ночного неба и золото."
 L["Bright paper cards with dark ink."] = "Светлые бумажные карточки и темные чернила."
@@ -321,35 +332,39 @@ L["Ocean"] = "Океан"
 L["Rose"] = "Роза"
 L["Soft pink paper with deep plum ink."] = "Мягкая розовая бумага и темно-сливовые чернила."
 
+-- Theme/Tokens.lua (not converted yet)
+L["uruuru uruuru"] = "uruuru uruuru"
+
 -- Theme/Anim.lua (not converted yet)
 L["Move"] = "Движение"
 L["Pop"] = "Всплеск"
 L["Push"] = "Сдвиг"
 
--- Theme/Widgets.lua (not converted yet)
-L["Crown"] = "Корона"
-L["Badge"] = "Значок"
+-- Theme/Widgets.lua
 L["Pioneer"] = "Первопроходец"
 L["Pioneer: one of Wuber's first riders"] = "Первопроходец: один из первых пассажиров Wuber"
 L["Pioneer Driver"] = "Первопроходец-водитель"
 L["Pioneer Driver: one of Wuber's first drivers"] = "Первопроходец-водитель: один из первых водителей Wuber"
 
--- Theme/Forms.lua (not converted yet)
+-- Theme/Widgets.lua (not converted yet)
+L["Crown"] = "Корона"
+L["Badge"] = "Значок"
+
+-- Theme/Forms.lua
+L["Close"] = "Закрыть"
 L["Close this without changing anything else."] = "Закрыть, ничего больше не меняя."
 
 -- UI/Kit.lua (not converted yet)
-L["under a minute"] = "меньше минуты"
-L["your driver"] = "ваш водитель"
 L["your destination"] = "ваш пункт назначения"
 L["would cost "] = "обошелся бы в "
 
--- UI/Toasts.lua (not converted yet)
+-- UI/Toasts.lua
 L["Puts back what was just reset."] = "Возвращает только что сброшенное."
 L["Click to see this driver and book a ride."] = "Нажмите, чтобы увидеть водителя и заказать поездку."
 L["Click to open Wuber."] = "Нажмите, чтобы открыть Wuber."
 L["Undo"] = "Отменить"
 
--- UI/Secure.lua (not converted yet)
+-- UI/Secure.lua
 L["That driver has gone offline"] = "Этот водитель вышел из сети"
 L["That's you!"] = "Это вы!"
 L["That driver has paused for now"] = "Этот водитель пока на паузе"
@@ -360,45 +375,49 @@ L["You're already there"] = "Вы уже на месте"
 L["Too late to cancel now"] = "Отменять уже поздно"
 L["Ride cancelled"] = "Поездка отменена"
 L["Ride cancelled. No whisper in combat."] = "Поездка отменена. В бою шепот не отправляется."
-L["Ride"] = "Поездка"
-L["Drive"] = "Вождение"
 L["Can't request in combat"] = "Нельзя отправить запрос в бою"
 L["Couldn't send the request"] = "Не удалось отправить запрос"
 L["Request sent. No whisper in combat."] = "Запрос отправлен. В бою шепот не отправляется."
+L["Share after combat"] = "Поделитесь после боя"
+L["Not in combat."] = "Не в бою."
+
+-- UI/Secure.lua (not converted yet)
+L["Ride"] = "Поездка"
+L["Drive"] = "Вождение"
 
 -- UI/Window.lua
-L["Warlocks who need people to click their portal. Offer to click for one."] = "Чернокнижники, которым нужны люди, чтобы нажать на их портал. Предложите помощь одному из них."
-
--- UI/Window.lua (not converted yet)
 L["Find a Warlock and book a summon."] = "Найдите чернокнижника и закажите призыв."
 L["Your rides, your rider level and the milestones you've earned."] = "Ваши поездки, уровень пассажира и полученные достижения."
 L["Sell summons: your driver console, crew, messages and earnings (Warlocks and their crews)."] = "Продавайте призывы: панель водителя, команда, сообщения и заработок (для чернокнижников и их команд)."
--- L["Clickers"] = "Clickers"
 L["Wuber is simpler now. Everything else is in Settings: Advanced mode."] = "Теперь Wuber проще. Все остальное - в настройках: расширенный режим."
 L["Settings"] = "Настройки"
 L["Every driving option, in plain words, and the rest of Wuber's settings."] = "Все параметры водителя простыми словами и остальные настройки Wuber."
 L["Sounds, effects, the map, your time's worth, and a check of your game."] = "Звуки, эффекты, карта, цена вашего времени и проверка вашей игры."
-L["Trips"] = "Поездки"
+L["Warlocks who need people to click their portal. Offer to click for one."] = "Чернокнижники, которым нужны люди, чтобы нажать на их портал. Предложите помощь одному из них."
 
--- UI/Rider/HomeMap.lua (not converted yet)
+-- UI/Window.lua (not converted yet)
+L["Clickers"] = "Помощники"
+
+-- UI/Rider/HomeMap.lua
 L["Network offline"] = "Сеть недоступна"
 L["Back to your ride's screen."] = "Назад к экрану вашей поездки."
 L["Your ride"] = "Ваша поездка"
 L["Wuber founder"] = "Основатель Wuber"
 L["Click to request"] = "Нажмите, чтобы отправить запрос"
 L["Click to see this driver"] = "Нажмите, чтобы увидеть водителя"
+L["You"] = "Вы"
 L["This is where riders see you. You can't book yourself. Click to open the Drive tab."] = "Здесь вас видят пассажиры. Заказать поездку у себя нельзя. Нажмите, чтобы открыть вкладку «Вождение»."
 L["You, as a driver"] = "Вы как водитель"
+L["You're next"] = "Вы следующий"
 L["Azeroth"] = "Азерот"
 
--- UI/Rider/WorldMap.lua (not converted yet)
+-- UI/Rider/WorldMap.lua
 L["Eastern Kingdoms"] = "Восточные королевства"
 L["Kalimdor"] = "Калимдор"
 L["A flight master."] = "Распорядитель полетов."
 L["No queue"] = "Без очереди"
 L[" · busy"] = " · занят"
 L[" · paused"] = " · на паузе"
-L["\nClick to see this driver."] = "\nНажмите, чтобы увидеть водителя."
 L["your place"] = "ваше место"
 L["1 rider wants to go here. "] = "1 пассажир хочет попасть сюда. "
 L["Your bounty. "] = "Ваша награда. "
@@ -412,7 +431,10 @@ L["The zone you're in, with drivers near you."] = "Зона, где вы нах�
 L["Both continents: flight routes, drivers and bounties."] = "Оба континента: маршруты полета, водители и награды."
 L["World"] = "Мир"
 
--- UI/Rider/Cards.lua (not converted yet)
+-- UI/Rider/WorldMap.lua (not converted yet)
+L["\nClick to see this driver."] = "\nНажмите, чтобы увидеть водителя."
+
+-- UI/Rider/Cards.lua
 L["This driver"] = "Этот водитель"
 L["That driver"] = "Этот водитель"
 L["Favourite"] = "Избранное"
@@ -432,12 +454,16 @@ L["The crew"] = "Команда"
 L["Enemy players were seen near the summon spot."] = "Рядом с местом призыва замечены вражеские игроки."
 L["PvP near the summon"] = "PvP рядом с призывом"
 L["No helpers needed"] = "Помощники не нужны"
+L["Open"] = "Свободен"
 L["Busy · about 2 min"] = "Занят · около 2 мин"
+L["Paused"] = "На паузе"
+L["Group full"] = "Группа заполнена"
+L["Where to?"] = "Куда?"
 L["Type a place, like Undercity or Booty Bay. Only drivers who match are listed."] = "Введите место, например Подгород или Пиратская Бухта. Показаны только подходящие водители."
 L["Clear"] = "Очистить"
 L["Clear the search and show every driver."] = "Очистить поиск и показать всех водителей."
 
--- UI/Rider/ListBar.lua (not converted yet)
+-- UI/Rider/ListBar.lua
 L["Sort: Price"] = "Сортировка: цена"
 L["Sort: Ready now"] = "Сортировка: готовы сейчас"
 L["Free only"] = "Только свободные"
@@ -454,14 +480,14 @@ L["Places where two or more drivers were seen in the last 48 hours. Tap one to b
 L[" busy driver hidden · Show"] = " занятый водитель скрыт · Показать"
 L[" busy drivers hidden · Show"] = " занятых водителей скрыто · Показать"
 
--- UI/Rider/HeardRows.lua (not converted yet)
+-- UI/Rider/HeardRows.lua
 L["Heard in chat"] = "Услышано в чате"
 L["Not Wuber drivers. Wuber only read what they wrote in public chat and can't check it."] = "Это не водители Wuber. Wuber лишь прочитал, что они написали в общем чате, и не может это проверить."
 L["Whisper"] = "Шепнуть"
 L["no price given"] = "цена не указана"
 L["Whispered. Watch your chat for the answer."] = "Шепот отправлен. Ждите ответ в чате."
 
--- UI/Rider/Home.lua (not converted yet)
+-- UI/Rider/Home.lua
 L["Search for a place first."] = "Сначала найдите место."
 L["Your usual"] = "Как обычно"
 L["Your most frequent ride. One click takes you straight to booking it."] = "Ваша самая частая поездка. Один щелчок - и вы сразу заказываете ее."
@@ -471,6 +497,7 @@ L["Your raid · summons at no charge"] = "Ваш рейд · призыв без
 L["Cancel request"] = "Отменить запрос"
 L["Cancel my request"] = "Отменить мой запрос"
 L["Takes you off your raid's summon list."] = "Убирает вас из списка призыва рейда."
+L["Raid summons"] = "Призыв рейда"
 L["Your raid leader runs summons at no charge for the raid with Wuber. Ask here instead of typing in raid chat."] = "Лидер вашего рейда проводит призыв для рейда через Wuber без оплаты. Просите здесь, а не пишите в рейдовый чат."
 L["You're on the summon list"] = "Вы в списке призыва"
 L["Your summon is coming"] = "Ваш призыв уже идет"
@@ -484,7 +511,6 @@ L["Pick a town or city"] = "Выберите поселение или горо�
 L["Someone summons there now: book them"] = "Там сейчас кто-то призывает: закажите у него"
 L["Couldn't pin a bounty right now"] = "Сейчас не удалось закрепить награду"
 L["Bounty taken down"] = "Награда снята"
-L["Custom"] = "Своя"
 L["What you'd like to pay for a summon there. Drivers see it; nothing is paid now."] = "Сколько вы хотели бы заплатить за призыв туда. Водители это видят; сейчас ничего не оплачивается."
 L["Your own amount"] = "Своя сумма"
 L["Type an amount like 60s or 1g 20s, then press Enter."] = "Введите сумму, например 60s или 1g 20s, и нажмите Enter."
@@ -512,6 +538,7 @@ L["How Wuber finds drivers, and what helps when the list is short."] = "Как W
 L["Why can't I see anyone?"] = "Почему я никого не вижу?"
 L["Get OpenMap to see drivers on your world map"] = "Установите OpenMap, чтобы видеть водителей на карте мира"
 L["Install the free OpenMap addon (on CurseForge) to see drivers, prices and your route on its world map. "] = "Установите бесплатный аддон OpenMap (на CurseForge), чтобы видеть водителей, цены и свой маршрут на его карте мира. "
+L["All"] = "Все"
 L["All drivers"] = "Все водители"
 L["Show every driver online."] = "Показать всех водителей в сети."
 L["Tell me when one opens"] = "Сообщить, когда откроется"
@@ -542,11 +569,10 @@ L["Bounty offers: Wuber can't reach its network."] = "Предложения н�
 L["Bounty offers: you already have one pinned."] = "Предложения наград: у вас уже есть закреплённая."
 L["Bounty offers: you are an open driver."] = "Предложения наград: вы открытый водитель."
 
--- UI/Rider/Booking.lua (not converted yet)
+-- UI/Rider/Booking.lua
 L["About the same"] = "Примерно одинаково"
 L["Summon wins"] = "Призыв выигрывает"
 L["Flying"] = "Перелёт"
-L["same continent"] = "тот же континент"
 L["Zeppelin"] = "Дирижабль"
 L["Fly"] = "Лететь"
 L["Summon"] = "Призыв"
@@ -555,7 +581,10 @@ L["Where the knob sits weighs the time a summon saves (at what your time is wort
 L[" A flight time with about in front is worked out from the flight paths, not timed."] = " Время полёта со словом «примерно» рассчитано по маршрутам полёта, а не измерено."
 L["Your trip"] = "Ваша поездка"
 
--- UI/Rider/Confirm.lua (not converted yet)
+-- UI/Rider/Booking.lua (not converted yet)
+L["same continent"] = "тот же континент"
+
+-- UI/Rider/Confirm.lua
 L["Leave your group from your portrait menu"] = "Выйдите из группы через меню портрета"
 L["You left your group"] = "Вы вышли из группы"
 L["Against flying"] = "В сравнении с полётом"
@@ -573,6 +602,7 @@ L["Can't request right now"] = "Сейчас нельзя запросить"
 L["One moment - click Request again"] = "Секунду - нажмите «Запросить» ещё раз"
 L["Sends your request now. The chat whisper can't be sent in combat; the driver still gets it."] = "Отправляет запрос сейчас. Шёпот в чат нельзя отправить в бою; водитель всё равно получит запрос."
 L["Whispers the driver and sends your request. You pay after you arrive."] = "Шепчет водителю и отправляет запрос. Вы платите после прибытия."
+L["Back"] = "Назад"
 L["Back to the list of drivers."] = "Назад к списку водителей."
 L["Summon is "] = "Призыв быстрее: "
 L[" against flying from where you stand (getting to a flight master included, the wait for the summon taken off)."] = " по сравнению с перелётом из того места, где вы стоите (с дорогой до распорядителя полетов, без ожидания призыва)."
@@ -600,13 +630,15 @@ L["Rides with this driver"] = "Поездки с этим водителем"
 L["About this driver"] = "Об этом водителе"
 L["Your rides with this driver (the trips Wuber keeps) and their fare against other drivers to the same place."] = "Ваши поездки с этим водителем (поездки, которые хранит Wuber) и его тариф по сравнению с другими водителями до того же места."
 
--- UI/Rider/Pay.lua (not converted yet)
+-- UI/Rider/Pay.lua
 L["Raincheck not taken: normal fare"] = "Купон не использован: обычный тариф"
 L["nothing to pay"] = "платить не нужно"
+L["your driver"] = "ваш водитель"
 
--- UI/Rider/Ride.lua (not converted yet)
+-- UI/Rider/Ride.lua
 L["Accepted"] = "Принято"
 L["Arrived"] = "Прибыли"
+L["Invite"] = "Приглашение"
 L["Pay"] = "Оплата"
 L["Portal"] = "Портал"
 L["The portal is up"] = "Портал открыт"
@@ -650,6 +682,7 @@ L["Add 20% for your Warlock, rounded up to whole silver. Wuber remembers your ch
 L["Custom tip"] = "Свои чаевые"
 L["Pick any tip from 0 to 100%, rounded up to whole silver. Wuber remembers your choice."] = "Выберите любые чаевые от 0 до 100% с округлением вверх до целых серебра. Wuber запомнит ваш выбор."
 L["Leave no tip. Wuber remembers your choice."] = "Не оставлять чаевых. Wuber запомнит ваш выбор."
+L["Custom"] = "Своя"
 L["None"] = "Нет"
 L["Cancel ride"] = "Отменить поездку"
 L["Stop this ride before the summon. You have already paid some or all of the fare."] = "Остановить эту поездку до призыва. Вы уже оплатили часть тарифа или весь."
@@ -675,12 +708,13 @@ L["Check before you accept"] = "Проверьте, прежде чем прин
 L["Someone"] = "Кто-то"
 L["Not your driver"] = "Не ваш водитель"
 L["any moment now"] = "с минуты на минуту"
+L["under a minute"] = "меньше минуты"
 L["Leave combat first"] = "Сначала выйдите из боя"
 L["Put the fare in the trade window and click Trade"] = "Положите тариф в окно обмена и нажмите «Обмен»"
 L["Click Accept on the invite window"] = "Нажмите «Принять» в окне приглашения"
 L["Click Accept on the summon window"] = "Нажмите «Принять» в окне призыва"
 
--- UI/Rider/Done.lua (not converted yet)
+-- UI/Rider/Done.lua
 L["Ask for a raincheck"] = "Попросить купон"
 L["You paid and the summon didn't happen. Ask the driver for one summon later at no charge instead. "] = "Вы заплатили, но призыва не было. Попросите у водителя один призыв позже без оплаты. "
 L["Couldn't send your rating"] = "Не удалось отправить оценку"
@@ -688,14 +722,13 @@ L["Rate your ride. Your driver is told the stars. You see your ratings in Trips.
 L["Every paid ride goes into Trips: time saved, places, milestones."] = "Каждая оплаченная поездка попадает в «Поездки»: сэкономленное время, места, достижения."
 L["Saved to your trips"] = "Сохранено в ваших поездках"
 L["The flight master's price for the same trip (as you, or one of your characters, saw it), against what you paid."] = "Цена распорядителя полетов за такую же поездку (как её видели вы или один из ваших персонажей) в сравнении с тем, сколько заплатили вы."
+L["Done"] = "Готово"
 L["Back to the drivers. An unpaid ride isn't saved in Trips."] = "Назад к водителям. Неоплаченная поездка не сохраняется в «Поездках»."
 L["Back to the drivers. This trip is saved in Trips."] = "Назад к водителям. Эта поездка сохранена в «Поездках»."
 L["Tap a star"] = "Нажмите на звезду"
 L["Thanks for rating"] = "Спасибо за оценку"
 L["Ride ended"] = "Поездка завершена"
 L["Removed from the group"] = "Удалены из группы"
-L["Not paid, so no level progress.\n\n"] = "Не оплачено, поэтому уровень не растёт.\n\n"
-L["Flying: "] = "Перелёт: "
 L["They're busy with another ride."] = "Он занят другой поездкой."
 L["Their group is full right now."] = "Его группа сейчас заполнена."
 L["They've just closed for now."] = "Он только что закрылся."
@@ -713,19 +746,21 @@ L["This ride didn't work out"] = "Поездка не удалась"
 L["Something went wrong along the way. Try another driver."] = "По дороге что-то пошло не так. Попробуйте другого водителя."
 L["They can't take your ride right now."] = "Он сейчас не может взять вашу поездку."
 
--- UI/Moments.lua (not converted yet)
+-- UI/Rider/Done.lua (not converted yet)
+L["Not paid, so no level progress.\n\n"] = "Не оплачено, поэтому уровень не растёт.\n\n"
+L["Flying: "] = "Перелёт: "
+
+-- UI/Moments.lua
 L["The ride didn't work out"] = "Поездка не удалась"
 L["Click to see your trips and milestones."] = "Нажмите, чтобы увидеть поездки и достижения."
 L["Nice one!"] = "Отлично!"
 L["New"] = "Новый"
 L["Level up"] = "Новый уровень"
 L["Milestone"] = "Достижение"
-L[" more milestone."] = " ещё достижение."
-L[" more milestones."] = " ещё достижений."
-L["A driver"] = "Водитель"
-L["this crew"] = "эта команда"
 L["Couldn't answer right now"] = "Сейчас не удалось ответить"
+L["Accept"] = "Принять"
 L["Your next summon from this crew costs nothing, up to the amount shown. Nothing is paid back in gold."] = "Ваш следующий призыв от этой команды ничего не стоит, до показанной суммы. Золотом ничего не возвращается."
+L["No thanks"] = "Нет, спасибо"
 L["Turn it down. Nothing changes."] = "Отказаться. Ничего не изменится."
 L["Raincheck"] = "Купон"
 L["Your driver"] = "Ваш водитель"
@@ -736,7 +771,13 @@ L["Milestone card: waits until the card on screen closes."] = "Карточка 
 L["Milestone card: waits until combat ends."] = "Карточка достижения: ждёт конца боя."
 L["Milestone card: waits until your ride ends."] = "Карточка достижения: ждёт конца вашей поездки."
 
--- UI/Coach.lua (not converted yet)
+-- UI/Moments.lua (not converted yet)
+L[" more milestone."] = " ещё достижение."
+L[" more milestones."] = " ещё достижений."
+L["A driver"] = "Водитель"
+L["this crew"] = "эта команда"
+
+-- UI/Coach.lua
 L["Type a place, like Undercity. Only drivers who match are listed."] = "Введите место, например Подгород. Показаны только подходящие водители."
 L["Click a card to see the fare, then Request summon."] = "Нажмите на карточку, чтобы увидеть тариф, затем «Запросить призыв»."
 L["Pick a driver"] = "Выберите водителя"
@@ -746,6 +787,7 @@ L["Sell summons too"] = "Продавайте призывы тоже"
 L["Warlocks and their friends can sell summons from the Drive tab."] = "Чернокнижники и их друзья могут продавать призывы на вкладке «Вождение»."
 L["Trips keeps your rides. The cog has every option; hover for tips."] = "«Поездки» хранят ваши поездки. В шестерёнке все настройки; наведите курсор для подсказок."
 L["Your trips and settings"] = "Ваши поездки и настройки"
+L["Next"] = "Далее"
 L["Skip tips"] = "Без подсказок"
 L["Next tip"] = "Следующая подсказка"
 L["Show the next tip."] = "Показать следующую подсказку."
@@ -761,7 +803,7 @@ L["First-open guide: it shows on the Ride tab's first screen."] = "Руково�
 L["First-open guide: not during a ride."] = "Руководство первого запуска: не во время поездки."
 L["First-open guide: waiting for the tip card to close."] = "Руководство первого запуска: ждёт, пока закроется карточка подсказки."
 
--- UI/TipTexts.lua (not converted yet)
+-- UI/TipTexts.lua
 L["Fly or summon? Wuber shows what flying costs and how long, before you book."] = "Лететь или призыв? Wuber покажет, сколько стоит перелёт и сколько он длится, до заказа."
 L["Tap World to see every driver on the whole map, with flight routes and boats."] = "Нажмите «Мир», чтобы увидеть всех водителей на всей карте, с маршрутами полетов и кораблями."
 L["No driver going your way? Pin a bounty; Warlocks see it."] = "Нет водителя по пути? Закрепите награду; чернокнижники её видят."
@@ -776,7 +818,7 @@ L["Crews: sell with friends, share the Soul Shards and split the gold fairly."] 
 L["Customers remembers your regulars; add your own note to each."] = "«Клиенты» помнят ваших постоянных; добавьте свою заметку к каждому."
 L["Put \"Wuber\" in your Trade adverts so riders find you faster."] = "Напишите «Wuber» в своих объявлениях в чате торговли, чтобы пассажиры находили вас быстрее."
 
--- UI/Phone.lua (not converted yet)
+-- UI/Phone.lua
 L["Summons, on demand"] = "Призыв по запросу"
 L["Not on Wuber's network yet: it joins by itself in a moment."] = "Пока не в сети Wuber: через мгновение подключится сам."
 L["On Wuber's network. No drivers heard yet."] = "В сети Wuber. Водителей пока не слышно."
@@ -793,34 +835,40 @@ L["Show this page wide, with the map or details beside it."] = "Показать
 L["Click to open your ride."] = "Нажмите, чтобы открыть вашу поездку."
 L["Network"] = "Сеть"
 L["Close Wuber"] = "Закрыть Wuber"
+
+-- UI/Phone.lua (not converted yet)
 L["Finding a driver"] = "Ищем водителя"
 L["Invited"] = "Приглашены"
 L["Portal open"] = "Портал открыт"
 L["Summoning"] = "Призыв"
 L["Portal opening"] = "Портал открывается"
 
--- UI/Fold.lua (not converted yet)
+-- UI/Fold.lua
 L["Narrow"] = "Узкий"
 L["Wide"] = "Широкий"
 
--- UI/Share.lua (not converted yet)
+-- UI/Share.lua
 L["Shared with your guild"] = "Отправлено в гильдию"
 L["Shared with your party"] = "Отправлено в группу"
 L["Shared with your raid"] = "Отправлено в рейд"
 
--- UI/Minimap.lua (not converted yet)
+-- UI/Minimap.lua
 L["Paused: no new invites"] = "Пауза: новых приглашений нет"
 L["Resumed: inviting riders again"] = "Возобновлено: снова приглашаем пассажиров"
-L["1 driver open now"] = "1 водитель открыт сейчас"
+L["Driving isn't available here"] = "Здесь вождение недоступно"
 L["Left-click: open or close. Drag: move."] = "ЛКМ: открыть или закрыть. Перетащить: переместить."
+
+-- UI/Minimap.lua (not converted yet)
+L["1 driver open now"] = "1 водитель открыт сейчас"
 L[" Shift-right-click: pause or resume driving."] = " Shift + ПКМ: пауза или возобновление вождения."
 
--- UI/Rider/Trips.lua (not converted yet)
+-- UI/Rider/Trips.lua
 L["Time saved"] = "Сэкономлено времени"
 L["Flying you didn't have to do, added up over every ride, and what that time is worth (your rate is in Settings)."] = "Перелёты, которых вам не пришлось делать, за все поездки, и сколько стоит это время (ваша ставка в настройках)."
 L["Earned. "] = "Получено. "
 L["a driver"] = "водитель"
 L["Not rated."] = "Без оценки."
+L["Trips"] = "Поездки"
 L["Bronze from 3 rides, Silver from 10, Gold from 25. Drivers see your level when you request."] = "Бронза с 3 поездок, серебро с 10, золото с 25. Водители видят ваш уровень, когда вы делаете запрос."
 L["Rider levels"] = "Уровни пассажира"
 L["The driver you've ridden with most."] = "Водитель, с которым вы ездили чаще всего."
@@ -832,14 +880,16 @@ L["Spent on summons"] = "Потрачено на призывы"
 L["Milestones"] = "Достижения"
 L["Your trips"] = "Ваши поездки"
 L["No trips yet. Your first ride shows up here."] = "Поездок пока нет. Ваша первая поездка появится здесь."
+L["Rainchecks"] = "Купоны"
 L["Summons at no charge that drivers gave you after a paid ride failed."] = "Призывы без оплаты, которые водители дали вам после неудавшейся оплаченной поездки."
 L["the next level"] = "следующего уровня"
 L["Your first ride starts the count"] = "Ваша первая поездка начнёт счёт"
 L["a crew"] = "команда"
 L["Somewhere"] = "Где-то"
+L["Scroll for more"] = "Прокрутите, чтобы увидеть ещё"
 L["Scroll for your trips"] = "Прокрутите, чтобы увидеть поездки"
 
--- UI/Rider/Wrapped.lua (not converted yet)
+-- UI/Rider/Wrapped.lua
 L["A few minutes"] = "Несколько минут"
 L["Flying you didn't have to do."] = "Перелёты, которых вам не пришлось делать."
 L["Favourite driver"] = "Любимый водитель"
@@ -880,7 +930,6 @@ L["My time is worth"] = "Моё время стоит"
 L["value gold hour price fare cost money worth"] = "стоимость золото час цена тариф цена деньги value gold hour price fare cost money worth"
 L["Auto-accept my driver's invite"] = "Автоприём приглашения моего водителя"
 L["invite group party join accept"] = "приглашение группа join accept принять вступить invite party"
-L["Leave the group after the ride"] = "Выйти из группы после поездки"
 L["group party leave quit"] = "группа выйти покинуть group party leave quit"
 L["Show sellers heard in chat (preview)"] = "Показывать продавцов из чата (предпросмотр)"
 L["heard chat sellers selling summon trade public warlock list whisper"] = "чат продавцы продажа призыв торговля чернокнижник список шепот chat sellers summon trade warlock whisper"
@@ -916,7 +965,6 @@ L["How whispers leave"] = "Как уходят шепоты"
 L["whisper send button chat"] = "шепот отправка кнопка чат whisper send button chat"
 L["Riders who leave without paying"] = "Пассажиры, ушедшие без оплаты"
 L["block blocked tell why unpaid leavers leave paying"] = "блок блокировка сказать почему неплательщик ушел не заплатил оплата block"
-L["Key for the big button"] = "Клавиша большой кнопки"
 L["keybind hotkey binding key"] = "клавиша горячая назначение привязка keybind hotkey"
 L["Big button size"] = "Размер большой кнопки"
 L["scale size bigger smaller fit window"] = "масштаб размер больше меньше вместить окно"
@@ -929,19 +977,16 @@ L["This is my alert window"] = "Это мое окно оповещений"
 L["bell alert alt multibox account window crew own driver"] = "звонок оповещение альт мультибокс аккаунт окно команда свой водитель"
 L["Show ride passphrase"] = "Показывать пароль поездки"
 L["password code word secret phrase"] = "пароль код слово секрет фраза"
-L["Drivers on the world map"] = "Водители на карте мира"
 L["pins map world openmap addon"] = "метки карта мир openmap аддон"
 L["Badges over heads"] = "Значки над головой"
 L["crowns badges pioneer emblems nameplates plates crown badge heads names"] = "короны значки первопроходец эмблемы индикаторы имена головы корона"
 L["Turn on friendly nameplates"] = "Включить индикаторы союзников"
 L["nameplates plates names"] = "таблички имена индикаторы"
-L["Minimap button"] = "Кнопка у миникарты"
 L["minimap icon button"] = "миникарта мини-карта значок кнопка"
 L["Effects"] = "Эффекты"
 L["animations portals sparkles motion calm graphics fx"] = "анимация порталы искры движение спокойно графика эффекты fx"
 L["Reduce motion"] = "Меньше движения"
 L["animations slide sliding still calm fade accessibility"] = "анимация скольжение неподвижно спокойно затухание доступность"
-L["Sounds"] = "Звуки"
 L["sound volume audio noise chime ping alert mute quiet"] = "звук громкость аудио шум сигнал оповещение тишина выключить"
 L["Advanced mode"] = "Расширенный режим"
 L["simple advanced extra tools all settings"] = "простой расширенный дополнительно инструменты все настройки"
@@ -981,12 +1026,8 @@ L["No note"] = "Без заметки"
 L["Every Wuber user on your realm and faction sees this while you are open."] = "Каждый пользователь Wuber на вашем игровом мире и в вашей фракции видит это, пока вы открыты."
 L["Not sent right now: your beacon is full"] = "Сейчас не отправлено: ваш маяк заполнен"
 L["Not saved: "] = "Не сохранено: "
-L["it has a word Wuber doesn't allow (gold selling, links)"] = "там слово, которое Wuber не разрешает (продажа золота, ссылки)"
-L["it has a long number in it"] = "там длинное число"
-L["it has a web address in it"] = "там веб-адрес"
 L["it has a colour code or a picture code in it"] = "там цветовой код или код картинки"
 L["it has nothing Wuber can send (letters, digits and . , ! ? : ( ) ' - only)"] = "там нет ничего, что Wuber может отправить (только буквы, цифры и . , ! ? : ( ) ' -)"
-L["the spam filter refused it"] = "спам-фильтр отклонил это"
 L["While you are open as a driver, every Wuber user on your realm and faction can see: your character's name and service name, that you are online, "] = "Пока вы открыты как водитель, каждый пользователь Wuber на вашем игровом мире и в вашей фракции видит: имя вашего персонажа и название услуги, что вы в сети, "
 L[" Off also keeps you out of riders' \"Seen in the last 48 hours\" counts."] = " Выключение также убирает вас из счетчиков пассажиров «Замечены за последние 48 часов»."
 L["The short line a driver adds under their place."] = "Короткая строка, которую водитель добавляет под своим местом."
@@ -1091,8 +1132,6 @@ L["A character you have logged in on another account: it flashes, beeps and show
 L["A character on another account."] = "Персонаж на другом аккаунте."
 L["Name-Realm (empty: off)"] = "Имя-Мир (пусто: выкл.)"
 L["Test"] = "Тест"
-L["No alert character set"] = "Персонаж для оповещений не задан"
-L["Test sent"] = "Тест отправлен"
 L["Sends one test alert to your alert character: it should flash, beep and show a banner."] = "Отправляет одно тестовое оповещение вашему персонажу для оповещений: он должен мигнуть, пискнуть и показать баннер."
 L["Forget"] = "Забыть"
 L["Forgotten"] = "Забыто"
@@ -1132,7 +1171,6 @@ L["Click and type a word (sound, invite, map, price) to find a setting. Esc or t
 L["Help: how Wuber finds drivers"] = "Справка: как Wuber находит водителей"
 L["Why you might see few or no drivers, and what helps."] = "Почему вы можете видеть мало водителей или не видеть их совсем, и что поможет."
 L["Opens a short report to copy: your Wuber version, game build, window and the last errors. Other players' names become \"player 1\", \"player 2\" and nothing is sent."] = "Открывает короткий отчет для копирования: версию Wuber, сборку игры, окно и последние ошибки. Имена других игроков заменяются на «игрок 1», «игрок 2», и ничего не отправляется."
-L["Report a bug"] = "Сообщить об ошибке"
 L["No settings match"] = "Нет подходящих настроек"
 L["Try another word, like sound, invite or map."] = "Попробуйте другое слово, например звук, приглашение или карта."
 L["Clears the search and shows every section again."] = "Очищает поиск и снова показывает все разделы."
@@ -1234,12 +1272,11 @@ L["Opens a short report to copy. Other players' names are left out and nothing i
 L["No tip now: try again out of combat."] = "Сейчас без подсказки: попробуйте вне боя."
 L["No tip now: try again after your ride."] = "Сейчас без подсказки: попробуйте после поездки."
 L["You have seen every tip."] = "Вы видели все подсказки."
-L["Tips are on. The next one shows when you open Wuber."] = "Подсказки включены. Следующая появится при открытии Wuber."
 L["Help: finding drivers"] = "Справка: поиск водителей"
 L["How Wuber finds drivers: why you might see few or none, and what helps."] = "Как Wuber находит водителей: почему вы можете видеть мало или ни одного и что поможет."
 L["Opens a short report to copy. Nothing is sent."] = "Открывает короткий отчет для копирования. Ничего не отправляется."
 
--- UI/Bird.lua (not converted yet)
+-- UI/Bird.lua
 L["Book"] = "Заказать"
 L["Book this summon instead of flying. The flight map stays open."] = "Закажите этот призыв вместо полета. Карта полетов остается открытой."
 L["Hide this tip."] = "Скрыть эту подсказку."
@@ -1248,7 +1285,6 @@ L["No more flight master tips. Turn them back on in Settings > Riding > Flight o
 L["No more of these tips. Turn them back on in Settings > Riding > Flight offers."] = "Больше таких подсказок не будет. Включить снова можно в «Настройки > Поездки > Предложения полётов»."
 L["A Wuber driver summons there faster than the flight. Click to book."] = "Водитель Wuber призовет туда быстрее, чем полет. Щелкните, чтобы заказать."
 L["Skip the bird"] = "Без грифона"
-L["about 1 min"] = "около 1 мин"
 L["Skip the bird: already shown for this flight map."] = "Без грифона: уже показано для этой карты полетов."
 L["Skip the bird: off. Turn Flight offers on in Settings, Riding."] = "Без грифона: выкл. Включите «Предложения полётов» в настройках, «Поездки»."
 L["Skip the bird: not in combat."] = "Без грифона: не в бою."
@@ -1259,12 +1295,15 @@ L["Skip the bird: no flight map is open."] = "Без грифона: карта 
 L["Skip the bird: no room beside the flight map."] = "Без грифона: нет места рядом с картой полетов."
 L["Skip the bird: no driver is open."] = "Без грифона: нет открытого водителя."
 
--- UI/FlightPins.lua (not converted yet)
+-- UI/Bird.lua (not converted yet)
+L["about 1 min"] = "около 1 мин"
+
+-- UI/FlightPins.lua
 L["Flight map prices: off in Settings (Riding, Flight offers)."] = "Цены на карте полетов: выкл. в настройках (Поездки, Предложения полётов)."
 L["Flight map prices: this flight map is not one Wuber knows."] = "Цены на карте полетов: Wuber не знает эту карту полетов."
 L["Flight map prices: no open driver summons to a place on this flight map."] = "Цены на карте полетов: ни один открытый водитель не призывает в место на этой карте полетов."
 
--- UI/InFlight.lua (not converted yet)
+-- UI/InFlight.lua
 L["Opens Wuber on this driver. You still click Request yourself."] = "Открывает Wuber на этом водителе. Нажать «Запросить» нужно самому."
 L["Don't show"] = "Не показывать"
 L["No more offers while you fly. To get them back, turn Flight offers off and on in Settings (Riding)."] = "Больше никаких предложений в полете. Чтобы вернуть их, выключите и снова включите «Предложения полётов» в настройках (Поездки)."
@@ -1279,13 +1318,12 @@ L["Mid-flight offer: under 90 seconds left."] = "Предложение в по�
 L["Mid-flight offer: no open driver to that place."] = "Предложение в полете: нет открытого водителя в это место."
 L["Mid-flight offer: no room beside Wuber's window."] = "Предложение в полете: нет места рядом с окном Wuber."
 
--- UI/Tips.lua (not converted yet)
+-- UI/Tips.lua
 L["Open the screen this tip is about."] = "Откройте экран, о котором эта подсказка."
 L["Show me"] = "Показать"
 L["Turn login tips off. Settings > Riding > Tips turns them back on."] = "Выключить подсказки при входе. Включить снова можно в «Настройки > Поездки > Подсказки»."
 L["Show the next tip now."] = "Показать следующую подсказку сейчас."
 L["Hide this tip. You won't see it again."] = "Скрыть эту подсказку. Вы больше ее не увидите."
-L["Tip"] = "Подсказка"
 L["TIPS OFF"] = "ПОДСКАЗКИ ВЫКЛ."
 L["Login tip: off in Settings (Riding, Tips)."] = "Подсказка при входе: выкл. в настройках (Поездки, Подсказки)."
 L["Login tip: waits until the first-open guide has run."] = "Подсказка при входе: ждет, пока пройдет руководство первого запуска."
@@ -1298,7 +1336,10 @@ L["Login tip: it shows on the Ride tab's first screen."] = "Подсказка �
 L["Login tip: shows a few seconds after login."] = "Подсказка при входе: появляется через несколько секунд после входа."
 L["Login tip: waits for the card or guide on screen to close."] = "Подсказка при входе: ждет, пока закроется карточка или руководство на экране."
 
--- UI/WhatsNew.lua (not converted yet)
+-- UI/Tips.lua (not converted yet)
+L["Tip"] = "Подсказка"
+
+-- UI/WhatsNew.lua
 L["What's new in Wuber 2.4"] = "Что нового в Wuber 2.4"
 L["Auto mode is careful now: Wuber invites by itself when a whisper clearly asks for a ride (public chat buyers only if you switch that on). Anything a whisper leaves unclear waits in your list as a lead."] = "Авто-режим теперь осторожнее: Wuber приглашает сам, когда шепот явно просит поездку (покупателей из открытого чата только если вы это включили). Все, что в шепоте неясно, ждет в вашем списке как заявка."
 L["Wuber can whisper back once to a clear public request for a summon to your place. Settings, Driving, \"Whisper back to public requests\" turns it off."] = "Wuber может один раз шепнуть в ответ на понятный открытый запрос призыва в ваше место. Выключается в «Настройки, Вождение, Отвечать шепотом на открытые запросы»."
@@ -1330,7 +1371,6 @@ L["What's new"] = "Что нового"
 -- UI/Map/Pins.lua (not converted yet)
 L["One of your favourites"] = "Один из ваших избранных"
 L["Busy right now"] = "Сейчас занят"
-L["Group full"] = "Группа заполнена"
 L[" rider waiting"] = " пассажир ждет"
 L[" riders waiting"] = " пассажиров ждут"
 L["This is you"] = "Это вы"
@@ -1342,6 +1382,10 @@ L["Wuber only"] = "Только Wuber"
 L["Dims the rest of the map so Wuber's pins stand out."] = "Затемняет остальную карту, чтобы метки Wuber выделялись."
 L["Wuber drivers"] = "Водители Wuber"
 L["Leave combat first, then open the map."] = "Сначала выйдите из боя, потом откройте карту."
+
+-- Drive/Core.lua
+L["Cancel"] = "Отмена"
+L["Yes"] = "Да"
 
 -- Drive/Core.lua (not converted yet)
 L["services, trade, lookingforgroup, world, general"] = "услуги, торговля, поиск спутников, мир, общий"
@@ -1442,11 +1486,21 @@ L["Also answer portal requests is off"] = "Ответ на просьбы о п�
 L["nowhere to remember the whisper"] = "негде запомнить шепот"
 L["could not send"] = "не удалось отправить"
 
+-- Drive/Queue.lua
+L["Convert to raid"] = "Преобразовать в рейд"
+
 -- Drive/Queue.lua (not converted yet)
 L["caster cashier castAt endAt arrivedAt paidAt joinedAt invitedAt greeted thanked reminded short shortTold walked priority gone busy "] = "caster cashier castAt endAt arrivedAt paidAt joinedAt invitedAt greeted thanked reminded short shortTold walked priority gone busy "
-L["Convert to raid"] = "Преобразовать в рейд"
 L["left without paying"] = "ушёл, не заплатив"
 L["astral recall"] = "астральное возвращение"
+
+-- Drive/Chat.lua
+L["it has a word Wuber doesn't allow (gold selling, links)"] = "там слово, которое Wuber не разрешает (продажа золота, ссылки)"
+L["it has a long number in it"] = "там длинное число"
+L["it has a web address in it"] = "там веб-адрес"
+L["the spam filter refused it"] = "спам-фильтр отклонил это"
+L["it is empty"] = "пусто"
+L["No whisper sent by the button showed up in your chat. From now on a whisper goes into the chat box and your Enter sends it."] = "Ни один шепот, отправленный кнопкой, не появился в вашем чате. Теперь шепот попадает в поле чата, а отправляете его вы клавишей Enter."
 
 -- Drive/Chat.lua (not converted yet)
 L["{service} - instant summons to {dest} for {price}! Whisper me \"{keyword}\" for an invite."] = "{service} - мгновенный призыв в {dest} за {price}! Шепните мне \"{keyword}\", и получите приглашение."
@@ -1477,17 +1531,18 @@ L["any of us"] = "любым из нас"
 L["no such message"] = "нет такого сообщения"
 L["not a text"] = "не текст"
 L["Dan Rider"] = "Дэн Пассажир"
-L["it is empty"] = "пусто"
-L["No whisper sent by the button showed up in your chat. From now on a whisper goes into the chat box and your Enter sends it."] = "Ни один шепот, отправленный кнопкой, не появился в вашем чате. Теперь шепот попадает в поле чата, а отправляете его вы клавишей Enter."
 
 -- Drive/Trade.lua (not converted yet)
 L["Somebody"] = "Кто-то"
 
--- Drive/Service.lua (not converted yet)
+-- Drive/Service.lua
 L["Paused: away"] = "Пауза: отошли"
 L["Paused: in an instance"] = "Пауза: в подземелье"
 L["Paused: on a flight"] = "Пауза: в полёте"
 L["Paused: crew not complete"] = "Пауза: команда неполная"
+L["Open needs 2 others in your group to click the portal: invite them from Crew."] = "Чтобы открыться, нужны ещё 2 игрока в вашей группе для нажатия на портал: пригласите их в разделе «Команда»."
+
+-- Drive/Service.lua (not converted yet)
 L["is not a Warlock"] = "не чернокнижник"
 L["does not know the summoning spell"] = "не знает заклинание призыва"
 L["has no Soul Shards"] = "нет осколков души"
@@ -1540,19 +1595,22 @@ L["Whispers go in the chat box: Enter sends each one."] = "Шепот попад
 L["Whispers are off: riders are told nothing."] = "Шепот выключен: пассажирам ничего не сообщается."
 L["Another addon now drives for Wuber: your driving is closed."] = "Теперь за Wuber управляет другой аддон: ваше вождение закрыто."
 
--- Drive/Raid.lua (not converted yet)
+-- Drive/Raid.lua
 L["Make or join a raid first."] = "Сначала создайте рейд или вступите в него."
+L["You need lead or assist"] = "Нужен лидер или помощник"
 L["Raid summons stopped: you're back to selling summons."] = "Рейдовые призывы остановлены: вы снова продаёте призывы."
 L["Raid summons stopped: you left the raid."] = "Рейдовые призывы остановлены: вы покинули рейд."
 L["Raid summons stopped: the crew captain left the group."] = "Рейдовые призывы остановлены: капитан команды покинул группу."
 L["Raid summons paused: you need lead or assist."] = "Рейдовые призывы приостановлены: нужен лидер или помощник."
 L["Nobody runs raid summons in your group."] = "В вашей группе никто не ведёт рейдовые призывы."
 
--- Drive/Log.lua (not converted yet)
-L["%d %s · %d wrong"] = "%d %s · ошибочных: %d"
+-- Drive/Log.lua
 L["last 7 days"] = "последние 7 дней"
 L["%s, this window: %d rides, %s in %.1f open hours%s; %d riders seen (%d for %s)."] = "%s, это окно: поездок %d, %s за %.1f ч. открытой работы%s; пассажиров замечено %d (%d для %s)."
 L["The heatmap (gold per open hour, by weekday and hour) is in the Drive tab: Earnings."] = "Тепловая карта (золото за час открытой работы, по дням недели и часам) находится на вкладке «Вождение»: «Заработок»."
+
+-- Drive/Log.lua (not converted yet)
+L["%d %s · %d wrong"] = "%d %s · ошибочных: %d"
 
 -- Drive/Cast.lua (not converted yet)
 L["Answer"] = "Ответить"
@@ -1586,7 +1644,7 @@ L["place changed"] = "место изменено"
 L["summon pending"] = "призыв ожидается"
 L["nobody listed"] = "никого в списке"
 
--- Drive/Plan.lua (not converted yet)
+-- Drive/Plan.lua
 L["waiting for them to accept it"] = "ждём, пока они его примут"
 L["no second summon while it is up: it would waste a Soul Shard"] = "второго призыва, пока идёт этот, не будет: он потратит осколок души"
 L["they open a trade with any of you and type the gold"] = "они открывают обмен с любым из вас и вводят золото"
@@ -1601,33 +1659,26 @@ L["they are already here - no summon needed"] = "они уже здесь - пр
 L["they asked for another place"] = "они попросили другое место"
 L["no summon to send right now"] = "сейчас нечего отправлять"
 L["taken off the list: right-click their portrait to remove them"] = "убраны из списка: нажмите правой кнопкой на портрет, чтобы удалить"
+L["Open - waiting for riders"] = "Открыто - ждём пассажиров"
 L["click: accepts the trade"] = "клик: принять обмен"
 L["click Trade in the trade window"] = "нажмите «Обмен» в окне обмена"
 L["you put something in - accept by hand"] = "вы что-то положили - примите вручную"
 L["accept by hand if that is fine"] = "примите вручную, если всё в порядке"
-L["asks the raid to click, "] = "просит рейд нажать, "
-L["calls the clickers, "] = "зовёт тех, кто нажимает, "
 L["a moment - making sure no other summoner takes them"] = "минутку - проверяем, что другой призыватель их не заберёт"
 L["the raid clicks the portal"] = "рейд нажимает на портал"
 L["CLICK THE PORTAL"] = "НАЖМИТЕ НА ПОРТАЛ"
-L["a Warlock"] = "чернокнижник"
 L["nobody is summoned: tap Resume"] = "никого не призывают: нажмите «Продолжить»"
 L["No Soul Shards on this Warlock"] = "У этого чернокнижника нет осколков души"
 L["the other summoners take the raiders"] = "остальных рейдеров берут другие призыватели"
-L[" raider wants"] = " рейдер просит"
-L[" raiders want"] = " рейдеров просят"
 L["your summoners take them in turn"] = "ваши призыватели берут их по очереди"
 L["Raid summons - nobody waiting"] = "Рейдовые призывы - никто не ждёт"
 L["raiders say 123 in raid chat to ask"] = "рейдеры пишут 123 в рейд-чат, чтобы попросить"
 L["your crew clicks the portal"] = "ваша команда нажимает на портал"
-L["your crew"] = "ваша команда"
-L["tells the price, "] = "называет цену, "
-L[", then Enter sends the price"] = ", затем Enter отправит цену"
 L["click, then press Enter to send it"] = "нажмите, затем Enter, чтобы отправить"
 L["click the portal here when it opens"] = "нажмите здесь на портал, когда он откроется"
-L["Your Warlock"] = "Ваш чернокнижник"
 L["asked in chat - click the portal when it opens"] = "просили в чате - нажмите на портал, когда он откроется"
 L["click the portal when it opens"] = "нажмите на портал, когда он откроется"
+L["Closed"] = "Закрыто"
 L["Raid summons stopped"] = "Рейдовые призывы остановлены"
 L["tap Open in Wuber's Drive tab"] = "нажмите «Открыть» на вкладке «Вождение» Wuber"
 L["tap Start in Wuber's Drive tab"] = "нажмите «Запуск» на вкладке «Вождение» Wuber"
@@ -1635,6 +1686,17 @@ L["Tap Open below to start taking riders"] = "Нажмите «Открыть» 
 L["Tap Start below to begin raid summons"] = "Нажмите «Запуск» ниже, чтобы начать рейдовые призывы"
 L["tap Open below"] = "нажмите «Открыть» ниже"
 L["tap Start below"] = "нажмите «Запуск» ниже"
+
+-- Drive/Plan.lua (not converted yet)
+L["asks the raid to click, "] = "просит рейд нажать, "
+L["calls the clickers, "] = "зовёт тех, кто нажимает, "
+L["a Warlock"] = "чернокнижник"
+L[" raider wants"] = " рейдер просит"
+L[" raiders want"] = " рейдеров просят"
+L["your crew"] = "ваша команда"
+L["tells the price, "] = "называет цену, "
+L[", then Enter sends the price"] = ", затем Enter отправит цену"
+L["Your Warlock"] = "Ваш чернокнижник"
 
 -- Drive/AutoLines.lua (not converted yet)
 L["the same line went to them under 10 minutes ago"] = "им уже отправляли эту строку меньше 10 минут назад"
@@ -1664,15 +1726,18 @@ L["already told on this ride"] = "уже сообщали в этой поезд
 L["already greeted"] = "уже поприветствован"
 L["no words to send"] = "нет слов для отправки"
 
--- Drive/Button.lua (not converted yet)
-L["secure attribute"] = "защищённый атрибут"
+-- Drive/Button.lua
 L["Paused during combat"] = "Пауза на время боя"
 L["the button works again after the fight"] = "кнопка снова заработает после боя"
 L["A click presses Trade in the trade window."] = "Клик нажимает «Обмен» в окне обмена."
 L["Nothing to click right now: the button says what comes next."] = "Сейчас нечего нажимать: кнопка подскажет, что дальше."
 L["Wuber driving"] = "Вождение Wuber"
-L["Regular"] = "Обычный"
 L["Does what it says: one click, one step."] = "Делает что написано: один клик, один шаг."
+L["The big button"] = "Большая кнопка"
+
+-- Drive/Button.lua (not converted yet)
+L["secure attribute"] = "защищённый атрибут"
+L["Regular"] = "Обычный"
 L["skipped and blocked by hand"] = "пропущен и заблокирован вручную"
 L[". They are still in the group: right-click their portrait to remove them."] = ". Они всё ещё в группе: нажмите правой кнопкой на портрет, чтобы удалить."
 L["off screen"] = "за экраном"
@@ -1686,9 +1751,7 @@ L["drive cancel"] = "отмена вождения"
 L["drive rating"] = "оценка вождения"
 L["Another addon"] = "Другой аддон"
 
--- Drive/Bell.lua (not converted yet)
-L["No player named '%s' is currently playing."] = "Игрока с именем '%s' сейчас нет в игре."
-L["not one of your crew - Settings > Driving > Alert character > Forget, then Test from a crew window, trusts a new crew"] = "не из вашей команды - Настройки > Вождение > Персонаж для оповещений > Забыть, затем «Тест» из окна команды, чтобы доверять новой команде"
+-- Drive/Bell.lua
 L["Wuber - click to dismiss"] = "Wuber - нажмите, чтобы закрыть"
 L["Alert"] = "Оповещение"
 L["Click to hide this banner. The alert count stays until you click it."] = "Нажмите, чтобы скрыть этот баннер. Счётчик оповещений останется, пока вы не нажмёте на него."
@@ -1697,9 +1760,13 @@ L["Click to clear the alert count and close this box."] = "Нажмите, чт�
 L["not ready"] = "не готово"
 L["no such name"] = "нет такого имени"
 L["no alert character set"] = "персонаж для оповещений не задан"
+
+-- Drive/Bell.lua (not converted yet)
+L["No player named '%s' is currently playing."] = "Игрока с именем '%s' сейчас нет в игре."
+L["not one of your crew - Settings > Driving > Alert character > Forget, then Test from a crew window, trusts a new crew"] = "не из вашей команды - Настройки > Вождение > Персонаж для оповещений > Забыть, затем «Тест» из окна команды, чтобы доверять новой команде"
 L["Test - the alert works"] = "Проверка - оповещение работает"
 
--- Drive/Commands.lua (not converted yet)
+-- Drive/Commands.lua
 L["Removing riders after their ride"] = "Удаление пассажиров после их поездки"
 L["Opening the trade for a rider who landed"] = "Открытие обмена для приземлившегося пассажира"
 L["Listing people who ask for a summon in public chat"] = "Список тех, кто просит призыв в открытом чате"
@@ -1709,6 +1776,7 @@ L["Blocking riders who leave without paying"] = "Блокировка пасса
 L["Telling blocked players why"] = "Объяснение заблокированным игрокам причины"
 L["Reminding riders who haven't paid"] = "Напоминание пассажирам, которые не заплатили"
 L["Only casting with a Soul Shard"] = "Призыв только с осколком души"
+L["Sounds"] = "Звуки"
 L["Inviting riders who whisper you or ask in the app"] = "Приглашение пассажиров, которые шепчут вам или просят в приложении"
 L["Counting a smaller payment as paid"] = "Засчитывание меньшей оплаты как полной"
 L["Accepting your crew's invites"] = "Принятие приглашений вашей команды"
@@ -1722,11 +1790,9 @@ L["Can't open right now."] = "Сейчас нельзя открыть."
 L["Can't close right now."] = "Сейчас нельзя закрыть."
 L["Open: raid summons. Raiders who say 123 in raid chat are summoned at no charge."] = "Открыто: рейдовые призывы. Рейдеры, написавшие 123 в рейд-чат, призываются без платы."
 L["Closed. Nobody is invited or asked to pay."] = "Закрыто. Никого не приглашают и не просят платить."
-L["your crew's Warlock"] = "чернокнижник вашей команды"
 L["Paused: nobody is summoned until you resume."] = "Пауза: никого не призывают, пока вы не продолжите."
 L["Paused: nobody new is invited. Riders already with you carry on."] = "Пауза: новых никого не приглашают. Пассажиры, которые уже с вами, едут дальше."
 L["Resumed."] = "Продолжено."
-L[" (where you stand)"] = " (где вы стоите)"
 L["Your crew is cleared."] = "Ваша команда очищена."
 L["You left the crew."] = "Вы покинули команду."
 L["The crew wizard isn't loaded."] = "Мастер команды не загружен."
@@ -1741,26 +1807,33 @@ L["You are the main caster (the next Warlock takes over when you can't)."] = "В
 L["No Soul Shard warning."] = "Предупреждения об осколках души нет."
 L["Key removed."] = "Клавиша убрана."
 L["Escape can't be the big button's key. The key was removed."] = "Escape нельзя назначить на большую кнопку. Клавиша убрана."
-L[" after this fight."] = " после этого боя."
 L["Open first."] = "Сначала откройте."
-L["blocked by hand"] = "заблокирован вручную"
 L["Wuber can't whisper by itself on this game: whispers go by the button (macro) or the chat box."] = "В этой версии игры Wuber не может шептать сам: шёпот отправляется кнопкой (макрос) или через строку чата."
-L["the summoning spell"] = "заклинание призыва"
-L[", which isn't in this spellbook."] = ", которого нет в этой книге заклинаний."
 L["No alert character."] = "Нет персонажа для оповещений."
+L["No alert character set"] = "Персонаж для оповещений не задан"
+L["Test sent"] = "Тест отправлен"
 L["This window forgot the crews it alerted for."] = "Это окно забыло команды, о которых оповещало."
+L["Counts reset."] = "Счётчики сброшены."
 L["This version can't switch modes."] = "В этой версии нельзя переключать режимы."
-L["not now"] = "сейчас нельзя"
 L["Selling summons."] = "Продаёте призывы."
 L["No summoner chosen: pick a Warlock friend in the crew wizard."] = "Призывающий не выбран: выберите друга-чернокнижника в мастере команды."
 L["You summon (no summoners chosen)."] = "Призываете вы (призывающие не выбраны)."
-L[" - switched off"] = " - выключено"
 L["Everything the game refused before is tried again."] = "Всё, что игра отклонила раньше, будет проверено снова."
-L[", paused"] = ", пауза"
 L["The big button is shown."] = "Большая кнопка показана."
 L["The big button stays where it is."] = "Большая кнопка остаётся на месте."
 L["Shift-drag the big button to move it."] = "Перетащите большую кнопку с Shift, чтобы переместить."
 L["The big button is back in the middle."] = "Большая кнопка снова в центре."
+
+-- Drive/Commands.lua (not converted yet)
+L["your crew's Warlock"] = "чернокнижник вашей команды"
+L[" (where you stand)"] = " (где вы стоите)"
+L[" after this fight."] = " после этого боя."
+L["blocked by hand"] = "заблокирован вручную"
+L["the summoning spell"] = "заклинание призыва"
+L[", which isn't in this spellbook."] = ", которого нет в этой книге заклинаний."
+L["not now"] = "сейчас нельзя"
+L[" - switched off"] = " - выключено"
+L[", paused"] = ", пауза"
 
 -- UI/Driver/State.lua
 L["another addon"] = "другой аддон"
@@ -1770,9 +1843,6 @@ L["Set up driving first"] = "Сначала настройте работу во
 L["Your old summoning addon is still on"] = "Ваш старый аддон призыва всё ещё включён"
 L["Another addon drives for you right now"] = "Сейчас за вас водит другой аддон"
 L["Your captain starts and stops the raid summons."] = "Капитан запускает и останавливает призывы в рейде."
-L["Open needs 2 others in your group to click the portal: invite them from Crew."] = "Чтобы открыться, нужны ещё 2 игрока в вашей группе для нажатия на портал: пригласите их в разделе «Команда»."
-L["Cancel"] = "Отмена"
-L["Yes"] = "Да"
 L["Tip: put the word Wuber in any advert you type yourself. Wuber players' addons hear it and find you."] = "Совет: добавьте слово Wuber в любое объявление, которое пишете сами. Аддоны игроков Wuber услышат его и найдут вас."
 L["Only your crew's Warlocks can pause"] = "Ставить паузу могут только чернокнижники вашей команды"
 L["Couldn't make the advert"] = "Не удалось составить объявление"
@@ -1839,15 +1909,11 @@ L["Summoned tonight"] = "Призвано сегодня вечером"
 L["Today"] = "Сегодня"
 L["Raiders your Warlocks summoned in the last six hours. Click for your earnings from selling."] = "Рейдеры, которых ваши чернокнижники призвали за последние шесть часов. Нажмите, чтобы увидеть заработок от продаж."
 L["Gold and (rides) since midnight. Click for your earnings: which hours pay best."] = "Золото и (поездки) с полуночи. Нажмите, чтобы увидеть заработок: в какие часы платят лучше всего."
-L["The big button"] = "Большая кнопка"
 L["Skip"] = "Пропустить"
 L["this rider"] = "этот пассажир"
-L["Open"] = "Свободен"
-L["You need lead or assist"] = "Нужен лидер или помощник"
 -- note: long; shorter: "Запуск"
 L["Start"] = "Запуск"
 L["Stop"] = "Стоп"
-L["Close"] = "Закрыть"
 L["Stop raid summons. Nobody new is queued; your Warlocks' buttons go quiet."] = "Остановить призывы в рейде. Новые в очередь не попадают; кнопки ваших чернокнижников затихают."
 L["Start raid summons: raiders who type 123 (or summ) in raid chat, or ask in Wuber, are queued and your Warlocks summon them one by one. No charge, no adverts, no invites."] = "Запустить призывы в рейде: рейдеры, которые пишут 123 (или summ) в рейдовый чат или просят в Wuber, встают в очередь, и ваши чернокнижники призывают их по одному. Без оплаты, без объявлений, без приглашений."
 L["Stop taking riders. If riders are still with you, Wuber asks first. You vanish from the map."] = "Перестать брать пассажиров. Если пассажиры ещё с вами, Wuber сначала спросит. Вы исчезнете с карты."
@@ -1884,7 +1950,6 @@ L["Raid summons aren't ready in this Wuber yet"] = "Призывы в рейде
 L["Couldn't switch"] = "Не удалось переключить"
 L["Paying riders from anywhere: they find you on the map and in chat, and pay the Warlock who summons them."] = "Платящие пассажиры отовсюду: они находят вас на карте и в чате и платят чернокнижнику, который их призывает."
 L["Sell summons"] = "Продавать призывы"
-L["Raid summons"] = "Призыв рейда"
 L["Summons at no charge for your own raid: raiders type 123 in raid chat and your Warlocks bring them to where they stand."] = "Призывы без оплаты для вашего рейда: рейдеры пишут 123 в рейдовый чат, и ваши чернокнижники приводят их туда, где стоят сами."
 L["Sell summons with Wuber"] = "Продавайте призывы с Wuber"
 L["Riders find you on the map and in chat. Wuber invites them, whispers and reads the trade: you press one big button."] = "Пассажиры находят вас на карте и в чате. Wuber приглашает их, шепчет и следит за обменом: вы нажимаете одну большую кнопку."
@@ -1913,13 +1978,10 @@ L["Starting"] = "Запуск"
 L["Soul Shard"] = "Осколок души"
 
 -- UI/Driver/Draw.lua
-L["Closed"] = "Закрыто"
-L["Paused"] = "На паузе"
 L["Running"] = "Работает"
 L["Stopped"] = "Остановлено"
 L[" Each summon uses one."] = " Каждый призыв тратит один."
 L["summoned tonight"] = "призвано сегодня вечером"
-L["Open - waiting for riders"] = "Открыто - ждём пассажиров"
 L["no Wuber"] = "нет Wuber"
 L["Ready to summon?"] = "Готовы призывать?"
 L["Pick who summons: tap Warlocks"] = "Выберите, кто призывает: нажмите «Чернокнижники»"
@@ -1941,13 +2003,11 @@ L["An enemy player who can attack you showed near your summon spot."] = "Ряд�
 L["PvP nearby · riders are warned"] = "PvP рядом · пассажиры предупреждены"
 L["All places"] = "Все места"
 L["Show the riders for every place your crew summons to."] = "Показать пассажиров для всех мест, куда призывает ваша команда."
-L["All"] = "Все"
 L["Tap All to see every rider"] = "Нажмите «Все», чтобы увидеть всех пассажиров"
 L["You're closed"] = "Вы закрыты"
 L["Riders who ask show up here"] = "Здесь появятся пассажиры, которые попросят"
 L["No new invites until you resume"] = "Новых приглашений нет, пока вы не продолжите"
 L["Waiting for riders"] = "Ждём пассажиров"
-L["You"] = "Вы"
 L["Tip: join the Wuber community for more visibility"] = "Совет: вступите в сообщество Wuber, чтобы вас видели чаще"
 L["The Wuber community's member list (Guild & Communities, J) helps riders on other realm copies find you. "] = "Список участников сообщества Wuber (Гильдии и сообщества, J) помогает пассажирам на других копиях мира найти вас. "
 L["Wuber community"] = "Сообщество Wuber"
@@ -2022,7 +2082,6 @@ L["Hide the driver window."] = "Скрыть окно водителя."
 L["Wuber Drive"] = "Wuber: Вождение"
 
 -- UI/Driver/Screens.lua
-L["Back"] = "Назад"
 L["Back to your driver console."] = "Назад к консоли водителя."
 
 -- UI/Driver/Wizard.lua
@@ -2098,13 +2157,11 @@ L["A Warlock with Wuber: their big button casts when it's their turn."] = "Че�
 L["A Warlock without Wuber: when it's their turn, your big button asks them in party chat to summon the rider."] = "Чернокнижник без Wuber: когда подходит его очередь, ваша большая кнопка просит его в чате группы призвать пассажира."
 L["No Warlock in your crew yet. Go Back and add your Warlock friend (or your own Warlock), then tick them here."] = "В вашей команде пока нет чернокнижника. Вернитесь назад и добавьте друга-чернокнижника (или своего), затем отметьте его здесь."
 L["Tick at least one Warlock: someone has to cast."] = "Отметьте хотя бы одного чернокнижника: кто-то должен колдовать."
-L["Next"] = "Далее"
 -- note: long; shorter: "Позже"
 L["Skip for now"] = "Пропустить пока"
 L["The next step."] = "Следующий шаг."
 L["Pick one of the three first"] = "Сначала выберите один из трёх"
 L["You're set up. Press Open when you're ready."] = "Всё настроено. Нажмите «Открыть», когда будете готовы."
-L["Done"] = "Готово"
 L["Finish the setup. Nobody is ticked to summon yet: your console will ask you to choose."] = "Завершите настройку. Призывающий пока не отмечен: консоль попросит вас выбрать."
 L["Finish the setup and go back to your console. Press Open there to take riders."] = "Завершите настройку и вернитесь в консоль. Нажмите там «Открыть», чтобы брать пассажиров."
 
@@ -2182,7 +2239,6 @@ L["to a blocked player who asks"] = "заблокированному игрок
 L["Oops, wrong invite"] = "Ой, не то приглашение"
 L["when you undo a wrong invite"] = "когда вы отменяете неверное приглашение"
 L["in public chat when you click Advertise"] = "в общий чат, когда вы нажимаете «Объявить»"
-L["Where to?"] = "Куда?"
 L["when we don't know the place"] = "когда мы не знаем место"
 L["Ask a summoner"] = "Позвать призывающего"
 L["chat, to a Warlock without Wuber"] = "чат, чернокнижнику без Wuber"
@@ -2192,7 +2248,6 @@ L["Raid: click the portal"] = "Рейд: кликните по порталу"
 L["a raid chat line"] = "строка в рейдовый чат"
 L["Get Wuber"] = "Получить Wuber"
 L["on your next big-button click after you tap Invite to Wuber on their row"] = "при следующем клике большой кнопки после нажатия «Пригласить в Wuber» в их строке"
-L["You're next"] = "Вы следующий"
 L["to the first rider waiting in your line"] = "первому пассажиру, ждущему в вашей очереди"
 L["Send the greeting by itself"] = "Отправлять приветствие само"
 L["Wuber whispers it to your rider without your click, when you start their summon."] = "Wuber шепчет его вашему пассажиру без вашего клика, когда вы начинаете его призыв."
@@ -2270,7 +2325,6 @@ L["Who cast and who clicked the portal since you opened. Every crew window count
 L["Fair split, this shift"] = "Честный раздел, эта смена"
 L["so far"] = "пока что"
 L["One summon later at no charge, given instead of a refund when a paid ride failed before the rider arrived. Used: they rode on it."] = "Один призыв позже без оплаты, выдаётся вместо возврата, если оплаченная поездка сорвалась до прибытия пассажира. Использован: пассажир поехал по нему."
-L["Rainchecks"] = "Купоны"
 L["Since midnight."] = "С полуночи."
 L["The last seven days."] = "Последние семь дней."
 L["The last thirty days."] = "Последние тридцать дней."
@@ -2279,14 +2333,12 @@ L["Every ride your crew took, whoever was paid."] = "Все поездки ва�
 L["Gold per open hour"] = "Золото за час работы"
 L["Gold earned divided by the hours you were open (not paused): the number to beat.\n\n"] = "Заработанное золото, делённое на часы, когда вы были открыты (не на паузе): число, которое нужно побить.\n\n"
 L["Riders seen asking: %d for your place, %d in all. Wuber requests: %d (%d declined). Most rival drivers online: %d."] = "Замечено пассажиров с запросом: %d на ваше место, %d всего. Запросов Wuber: %d (%d отклонено). Больше всего водителей-соперников онлайн: %d."
-L["Scroll for more"] = "Прокрутите, чтобы увидеть ещё"
 L["Top window"] = "Лучшее окно"
 L["Your best three hours in a row, by gold per open hour. Open then."] = "Ваши три лучших часа подряд по золоту за час работы. Откройтесь тогда."
 L["Riders asked for summons at this hour while you were closed."] = "В этот час пассажиры просили призыв, пока вы были закрыты."
 L["Try this hour"] = "Попробуйте этот час"
 L["Reset stats"] = "Сбросить статистику"
 L["Click again to reset"] = "Нажмите ещё раз для сброса"
-L["Counts reset."] = "Счётчики сброшены."
 L["Counts reset"] = "Счётчики сброшены"
 L["The gold per open hour you aim for: the dotted line on the Earnings chart."] = "Золото за час работы, к которому вы стремитесь: пунктирная линия на графике заработка."
 L["My target per hour"] = "Моя цель в час"
@@ -2348,7 +2400,6 @@ L["Has Wuber: gets the big button and the portal call."] = "Есть Wuber: по
 L["No Wuber: you call them in raid chat when it's their turn."] = "Нет Wuber: вы зовёте его в рейд-чате, когда придёт его очередь."
 L["No Warlocks in your raid yet. Invite them, then tick who summons here."] = "В вашем рейде пока нет чернокнижников. Пригласите их, затем отметьте, кто призывает здесь."
 L["Warlocks in your raid · tick who summons"] = "Чернокнижники в вашем рейде · отметьте, кто призывает"
-L["Invite"] = "Приглашение"
 L["Invite them to your group now"] = "Пригласить в вашу группу сейчас"
 L["Summon next"] = "Призвать следующего"
 L["Their summon comes before the others"] = "Их призыв идёт перед остальными"
@@ -2381,7 +2432,6 @@ L["Switch it off and reload"] = "Выключить и перезагрузит�
 L["After the fight"] = "После боя"
 L["Switch it off"] = "Выключить"
 L["Keep the old addon driving for now. The card comes back next time you log in."] = "Пока пусть возит старый аддон. Карточка вернётся при следующем входе."
-L["Share after combat"] = "Поделитесь после боя"
 L["Pay your helpers by trade."] = "Платите помощникам обменом."
 L["Post to party"] = "Отправить в группу"
 L["Join a party to post the split"] = "Вступите в группу, чтобы отправить расчёт"
@@ -2468,7 +2518,6 @@ L["Your note"] = "Ваша заметка"
 L["A Warlock asks you to help with their summons. Yes or No thanks: nothing changes without your tap."] = "Чернокнижник просит вас помочь с его призывами. «Да» или «Нет, спасибо»: без вашего нажатия ничего не изменится."
 L["Crew offer"] = "Предложение в команду"
 L["Wuber · crew offer"] = "Wuber · предложение в команду"
-L["No thanks"] = "Нет, спасибо"
 L["Hide them"] = "Скрыть"
 L["Yes, join"] = "Да, вступить"
 L["You summon raiders who ask: your big button casts on the next one. Leave any time from Crew."] = "Вы призываете рейдеров, которые просят: ваша большая кнопка призывает следующего. Выйти можно в любой момент в разделе «Команда»."
@@ -2483,8 +2532,6 @@ L["Stop or start raid summons. The full console is in Wuber's Drive tab."] = "О
 L["Close: stop taking riders. Open: take riders again. The full console is in Wuber's Drive tab."] = "Закрыто: не брать пассажиров. Открыто: снова брать пассажиров. Полная консоль на вкладке «Вождение» окна Wuber."
 L["Main window"] = "Главное окно"
 L["Not during a cinematic."] = "Не во время ролика."
-L["Not in combat."] = "Не в бою."
-L["Driving isn't available here"] = "Здесь вождение недоступно"
 L["Open the full Wuber window on the Drive tab."] = "Открыть полное окно Wuber на вкладке «Вождение»."
 L["Warlocks pause"] = "Пауза чернокнижников"
 L["Click to give a raincheck: one summon later at no charge. It counts only once they accept."] = "Нажмите, чтобы выдать купон: один призыв позже без оплаты. Засчитывается только после их согласия."
@@ -2509,23 +2556,24 @@ L["Players with the Clickers board see that you need clickers. Riders don't see 
 L["Offers to click"] = "Предложения помощи"
 L["Add to crew"] = "В команду"
 L["wants to click"] = "хочет помочь"
-L["just now"] = "только что"
 L["%d min ago"] = "%d мин назад"
 L["needs %d clicker"] = "нужен %d помощник"
 L["needs %d clickers"] = "нужно %d помощников"
 L["Sends them a crew offer. They tap Yes in their Wuber."] = "Отправляет им приглашение в команду. Они нажимают «Да» в своём Wuber."
+
+-- FX/Nameplates.lua
+L["Your founder's crown. It shows on your card, pin and over your head by itself; it can't be picked or given to anyone else."] = "Ваша корона основателя. Она сама показывается на вашей карточке, метке и над головой; её нельзя выбрать или отдать другому."
+L["Can't change nameplates in combat. Try again after the fight."] = "Нельзя менять индикаторы здоровья в бою. Попробуйте после боя."
+L["Friendly nameplates are on: crowns and badges show over heads. Shift+V turns them off."] = "Индикаторы дружественных игроков включены: короны и значки видны над головами. Shift+V выключает их."
+L["Couldn't switch them on from here. Press Shift+V, or turn on friendly nameplates in the game's settings."] = "Отсюда включить их не удалось. Нажмите Shift+V или включите индикаторы дружественных игроков в настройках игры."
 
 -- FX/Nameplates.lua (not converted yet)
 L["Moo"] = "Moo"
 L["Added"] = "Добавлено"
 L["Removed"] = "Удалено"
 L["Sweep"] = "Sweep"
-L["Your founder's crown. It shows on your card, pin and over your head by itself; it can't be picked or given to anyone else."] = "Ваша корона основателя. Она сама показывается на вашей карточке, метке и над головой; её нельзя выбрать или отдать другому."
-L["Can't change nameplates in combat. Try again after the fight."] = "Нельзя менять индикаторы здоровья в бою. Попробуйте после боя."
-L["Friendly nameplates are on: crowns and badges show over heads. Shift+V turns them off."] = "Индикаторы дружественных игроков включены: короны и значки видны над головами. Shift+V выключает их."
-L["Couldn't switch them on from here. Press Shift+V, or turn on friendly nameplates in the game's settings."] = "Отсюда включить их не удалось. Нажмите Shift+V или включите индикаторы дружественных игроков в настройках игры."
 
--- FX/Emblem.lua (not converted yet)
+-- FX/Emblem.lua
 L["Ring"] = "Кольцо"
 L["a small portal just above the name, quicker"] = "маленький портал над именем, быстрее"
 L["Orb"] = "Сфера"
@@ -2541,9 +2589,17 @@ L["You aren't on the Pioneer list, so you have no emblem to hide."] = "Вас н
 L["Your Pioneer emblem is hidden, for you and for others with Wuber."] = "Ваша эмблема первопроходца скрыта, для вас и для других с Wuber."
 L["Your Pioneer emblem shows again."] = "Ваша эмблема первопроходца снова видна."
 
--- UI/Bug.lua (not converted yet)
+-- UI/Bug.lua
 L["Paste it in the comments on Wuber's CurseForge page."] = "Вставьте это в комментарии на странице Wuber на CurseForge."
 L["Copy this (Select all, Ctrl+C) and paste it in the comments on Wuber's CurseForge page. Nothing is sent; players' names are left out."] = "Скопируйте это (Выделить всё, Ctrl+C) и вставьте в комментарии на странице Wuber на CurseForge. Ничего не отправляется; имена игроков убраны."
+L["Report a bug"] = "Сообщить об ошибке"
+L["What happened?"] = "Что случилось?"
+L["What did you do, and what went wrong?"] = "Что вы сделали и что пошло не так?"
+L["Type what you did and what went wrong. It goes into the report below. Names are left out."] = "Напишите, что вы сделали и что пошло не так. Это попадёт в отчёт ниже. Имена убираются."
+L["Your report"] = "Ваш отчёт"
+L["Select all"] = "Выделить всё"
+
+-- UI/Bug.lua (not converted yet)
 L["SUMMON PORTAL"] = "ПОРТАЛ ПРИЗЫВА"
 L["alert character"] = "персонаж с оповещением"
 L["not driving"] = "не водит"
@@ -2564,13 +2620,8 @@ L["  none recorded"] = "  ничего не записано"
 L["Wrong invites (last 10):"] = "Неверные приглашения (последние 10):"
 L["Changed settings:"] = "Изменённые настройки:"
 L["Other addons: unknown"] = "Другие аддоны: неизвестно"
-L["What happened?"] = "Что случилось?"
-L["What did you do, and what went wrong?"] = "Что вы сделали и что пошло не так?"
-L["Type what you did and what went wrong. It goes into the report below. Names are left out."] = "Напишите, что вы сделали и что пошло не так. Это попадёт в отчёт ниже. Имена убираются."
-L["Your report"] = "Ваш отчёт"
-L["Select all"] = "Выделить всё"
 
--- UI/Commands.lua (not converted yet)
+-- UI/Commands.lua
 L["The Wuber window isn't loaded."] = "Окно Wuber не загружено."
 L["The bug report isn't loaded. Restart the game to finish updating Wuber."] = "Отчёт об ошибке не загружен. Перезапустите игру, чтобы закончить обновление Wuber."
 L["You can't drive right now."] = "Сейчас вы не можете водить."
@@ -2579,18 +2630,16 @@ L["You're not on the Wuber network yet, so riders can't see you unless your comm
 L["You're offline."] = "Вы не в сети."
 L["Drivers have been asked to check in."] = "Водителей попросили отметиться."
 L["You're not on the Wuber network yet."] = "Вы ещё не в сети Wuber."
+L["Tips are on. The next one shows when you open Wuber."] = "Подсказки включены. Следующая появится при открытии Wuber."
 L["Tips are on."] = "Подсказки включены."
-L["Why"] = "Почему"
 L["Nothing is hidden right now."] = "Сейчас ничего не скрыто."
 L["Hidden right now, and why:"] = "Сейчас скрыто, и почему:"
 L["Driving: offline."] = "Вождение: не в сети."
 L["Drawing windows"] = "Отрисовка окон"
 L["Pictures"] = "Картинки"
-L["Wuber summons Ratchet 50s"] = "Wuber призывает в Кабестан 50s"
 L["Fonts"] = "Шрифты"
 L["Animations"] = "Анимации"
 L["Your position on the map"] = "Ваша позиция на карте"
-L["C_Map world positions"] = "Мировые позиции C_Map"
 L["Distances (time saved, map pins)"] = "Расстояния (сэкономленное время, метки на карте)"
 L["Wuber network"] = "Сеть Wuber"
 L["Network channel joined"] = "Канал сети подключён"
@@ -2600,8 +2649,19 @@ L["Money and where you are"] = "Деньги и ваше местоположе�
 L["Request buttons"] = "Кнопки запросов"
 L["Accept the driver's invite for you"] = "Принять за вас приглашение водителя"
 L["the game refused it on this version (you click Accept invite instead)"] = "игра отклонила это в данной версии (нажмите «Принять приглашение» сами)"
+L["Leave the group after the ride"] = "Выйти из группы после поездки"
 L["the game refused it on this version"] = "игра отклонила это в данной версии"
 L["Crowns over heads (nameplates)"] = "Короны над головами (индикаторы здоровья)"
+L["Drivers on the world map"] = "Водители на карте мира"
+L["Minimap button"] = "Кнопка у миникарты"
+L["Restart the game to finish updating Wuber."] = "Перезапустите игру, чтобы закончить обновление Wuber."
+L["Open or close Wuber"] = "Открыть или закрыть Wuber"
+L["Key for the big button"] = "Клавиша большой кнопки"
+
+-- UI/Commands.lua (not converted yet)
+L["Why"] = "Почему"
+L["Wuber summons Ratchet 50s"] = "Wuber призывает в Кабестан 50s"
+L["C_Map world positions"] = "Мировые позиции C_Map"
 L["Request"] = "Запрос"
 L["Send"] = "Отправить"
 L["Text"] = "Текст"
@@ -2609,8 +2669,6 @@ L["Command"] = "Команда"
 L["Readiness"] = "Готовность"
 L["Bug"] = "Ошибка"
 L["Show"] = "Показать"
-L["Restart the game to finish updating Wuber."] = "Перезапустите игру, чтобы закончить обновление Wuber."
-L["Open or close Wuber"] = "Открыть или закрыть Wuber"
 L["BINDING_NAME_CLICK WuberDriveButton:LeftButton"] = "Клавиша большой кнопки"
 
 -- Plural: the form for 2-4, 22-24 ... (W.Plural)

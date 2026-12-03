@@ -140,36 +140,36 @@ function Mod.Slides(r)
 	slides[#slides + 1] = { kicker = "Your " .. (S(r.name) or "month") .. " in Azeroth", big = rides .. (rides == 1 and " summon" or " summons"),
 		lines = { (N(r.places) or 0) .. ((N(r.places) or 0) == 1 and " place" or " places") .. (S(r.topPlace) and (" · most of all " .. r.topPlace) or "") } }
 	local saved = N(r.saved) or 0
-	local s2 = { kicker = "Time saved", big = saved >= 60 and ((r.about and "about " or "") .. duration(saved)) or "A few minutes", lines = {} }
+	local s2 = { kicker = W.L["Time saved"], big = saved >= 60 and ((r.about and "about " or "") .. duration(saved)) or W.L["A few minutes"], lines = {} }
 	if (N(r.flightSaved) or 0) > 0 then s2.lines[#s2.lines + 1] = money(r.flightSaved) .. " of flights skipped" end
-	s2.lines[#s2.lines + 1] = "Flying you didn't have to do."
+	s2.lines[#s2.lines + 1] = W.L["Flying you didn't have to do."]
 	slides[#slides + 1] = s2
-	local s3 = { kicker = "Favourite driver", big = S(r.topDriver) or "Lots of drivers", lines = {} }
+	local s3 = { kicker = W.L["Favourite driver"], big = S(r.topDriver) or W.L["Lots of drivers"], lines = {} }
 	if N(r.topDriverN) and r.topDriverN > 1 then s3.lines[#s3.lines + 1] = r.topDriverN .. " rides together" end
 	local hop = r.longestHop
 	if type(hop) == "table" and S(hop.from) and S(hop.to) then s3.lines[#s3.lines + 1] = "Longest hop: " .. hop.from .. " to " .. hop.to end
 	slides[#slides + 1] = s3
 	local newN = type(r.newPlaces) == "table" and #r.newPlaces or 0
-	local s4 = { kicker = "New this month", big = newN .. (newN == 1 and " new place" or " new places"), lines = {} }
-	if newN > 0 then s4.lines[#s4.lines + 1] = table.concat(r.newPlaces, ", ", 1, math.min(3, newN)) .. (newN > 3 and " and more" or "") end
+	local s4 = { kicker = W.L["New this month"], big = newN .. (newN == 1 and W.L[" new place"] or W.L[" new places"]), lines = {} }
+	if newN > 0 then s4.lines[#s4.lines + 1] = table.concat(r.newPlaces, ", ", 1, math.min(3, newN)) .. (newN > 3 and W.L[" and more"] or "") end
 	if (N(r.streak) or 0) >= 2 then s4.lines[#s4.lines + 1] = r.streak .. " days in a row" end
 	local tier = N(r.tier) or 0
 	if tier >= 1 and type(W.TierName) == "function" then s4.lines[#s4.lines + 1] = S(call(W.TierName, tier)) .. " rider" end
 	slides[#slides + 1] = s4
 	local dr = r.driver
 	if type(dr) == "table" and (N(dr.rides) or 0) > 0 then
-		local s5 = { kicker = "Behind the portal", big = dr.rides .. (dr.rides == 1 and " ride given" or " rides given"), lines = {} }
+		local s5 = { kicker = W.L["Behind the portal"], big = dr.rides .. (dr.rides == 1 and W.L[" ride given"] or W.L[" rides given"]), lines = {} }
 		if (N(dr.gold) or 0) > 0 then s5.lines[1] = money(dr.gold) .. " taken" end
-		if N(dr.bestHour) then s5.lines[#s5.lines + 1] = string.format("Best hour: %02d:00", dr.bestHour) end
-		if (N(dr.helpers) or 0) > 0 then s5.lines[#s5.lines + 1] = dr.helpers .. (dr.helpers == 1 and " helper thanked" or " helpers thanked") end
+		if N(dr.bestHour) then s5.lines[#s5.lines + 1] = W.Lf("Best hour: %02d:00", dr.bestHour) end
+		if (N(dr.helpers) or 0) > 0 then s5.lines[#s5.lines + 1] = dr.helpers .. (dr.helpers == 1 and W.L[" helper thanked"] or W.L[" helpers thanked"]) end
 		slides[#slides + 1] = s5
 	end
-	local sum = { kicker = (S(r.name) or "Month") .. " in short", big = "That's a wrap", lines = {}, summary = true }
+	local sum = { kicker = (S(r.name) or W.L["Month"]) .. " in short", big = W.L["That's a wrap"], lines = {}, summary = true }
 	local nPlaces = N(r.places) or 0
 	sum.lines[#sum.lines + 1] = rides .. (rides == 1 and " summon" or " summons") .. " · " .. nPlaces .. (nPlaces == 1 and " place" or " places")
-	if saved >= 60 then sum.lines[#sum.lines + 1] = (r.about and "About " or "") .. duration(saved) .. " saved" end
+	if saved >= 60 then sum.lines[#sum.lines + 1] = (r.about and W.L["About "] or "") .. duration(saved) .. " saved" end
 	if S(r.topDriver) then sum.lines[#sum.lines + 1] = "Favourite driver: " .. r.topDriver end
-	if r.capped then sum.lines[#sum.lines + 1] = "From your last 100 rides" end
+	if r.capped then sum.lines[#sum.lines + 1] = W.L["From your last 100 rides"] end
 	slides[#slides + 1] = sum
 	return slides
 end
@@ -189,18 +189,18 @@ function Mod.Card(parent)
 	c.art:SetVertexColor(T.RGB("glow", 0.25))
 	c.kicker = T.Text(c, "caption", "muted", "LEFT", "bold")
 	c.kicker:SetPoint("TOPLEFT", c, "TOPLEFT", 16, -14)
-	c.kicker:SetText("Azeroth Wrapped") -- the feature's name keeps its capitals
+	c.kicker:SetText(W.L["Azeroth Wrapped"]) -- the feature's name keeps its capitals
 	c.title = T.Text(c, "heading", "white", "LEFT", "bold")
 	c.title:SetPoint("TOPLEFT", c, "TOPLEFT", 16, -32)
 	c.title:SetWidth(INNER - 32)
 	c.sub = T.Text(c, "sub", "muted", "LEFT", "regular")
 	c.sub:SetPoint("TOPLEFT", c, "TOPLEFT", 16, -58)
 	c.sub:SetWidth(INNER - 32)
-	c.sub:SetText("Tap to see your month")
+	c.sub:SetText(W.L["Tap to see your month"])
 	c:RegisterForClicks("LeftButtonUp")
 	T.Press(c, { fill = c.bg })
 	safeScript(c, "OnClick", function(self) if self.year then Mod.Open(self.year, self.month) end end)
-	T.Tip(c, "Azeroth Wrapped", "Your month in summons: places, time saved, your favourite driver. Tap to play it.")
+	T.Tip(c, W.L["Azeroth Wrapped"], W.L["Your month in summons: places, time saved, your favourite driver. Tap to play it."])
 	function c.SetMonth(self, y, m)
 		self.year, self.month = y, m
 		self.title:SetText("Your " .. W.Mod("Core.Wrapped").MonthName(m) .. " in Azeroth is ready")
@@ -213,7 +213,7 @@ end
 function Mod.Chip(parent)
 	local c = CreateFrame("Button", nil, parent)
 	c:SetSize(86, 26)
-	c.tag = T.Tag(c, "Wrapped", { fill = { 0.24, 0.13, 0.42, 1 }, text = "white", h = 26, size = "caption", pad = 12, icon = "star", iconColour = "glow", iconSize = 12 })
+	c.tag = T.Tag(c, W.L["Wrapped"], { fill = { 0.24, 0.13, 0.42, 1 }, text = "white", h = 26, size = "caption", pad = 12, icon = "star", iconColour = "glow", iconSize = 12 })
 	c.tag:SetPoint("RIGHT", c, "RIGHT", 0, 0)
 	c.tag:EnableMouse(false)
 	-- the button is as wide as the tag, so the whole chip (star end too) clicks and shows its tip
@@ -227,7 +227,7 @@ function Mod.Chip(parent)
 		local e = list[self.pick]
 		Mod.Open(e.year, e.month)
 	end)
-	T.Tip(c, "Azeroth Wrapped", "Your months in summons. Click: the last month. Right-click: the months before (up to 6).")
+	T.Tip(c, W.L["Azeroth Wrapped"], W.L["Your months in summons. Click: the last month. Right-click: the months before (up to 6)."])
 	c:Hide()
 	return c
 end
@@ -255,7 +255,7 @@ local function buildStory(host)
 	end
 	st.close:SetFrameLevel((N(st:GetFrameLevel()) or 0) + 6)
 	safeScript(st.close, "OnClick", function() Mod.Close() end)
-	T.Tip(st.close, "Close", "Back to your trips.")
+	T.Tip(st.close, W.L["Close"], W.L["Back to your trips."])
 	-- the slide (moved by translation and alpha only)
 	local sl = CreateFrame("Frame", nil, st)
 	sl:SetPoint("TOPLEFT", st, "TOPLEFT", PAD, -70)
@@ -286,21 +286,21 @@ local function buildStory(host)
 		safeScript(b, "OnLeave", function() st.paused = false end)
 		safeScript(b, "OnClick", function() if side == "LEFT" then Mod.Prev() else Mod.Next() end end)
 		T.Press(b)
-		T.Tip(b, side == "LEFT" and "Back" or "Next", "Tap the left or right half to move through your month. Hover to pause.")
+		T.Tip(b, side == "LEFT" and W.L["Back"] or W.L["Next"], W.L["Tap the left or right half to move through your month. Hover to pause."])
 		return b
 	end
 	st.left, st.right = half("LEFT"), half("RIGHT")
 	-- the share pill on the summary (UI.Share's secure button posts it on your click)
-	st.share = T.Pill(st, "Share", "primary", INNER, 46)
+	st.share = T.Pill(st, W.L["Share"], "primary", INNER, 46)
 	st.share:SetPoint("BOTTOMLEFT", st, "BOTTOMLEFT", PAD, PAD)
 	st.share:SetFrameLevel((N(st:GetFrameLevel()) or 0) + 6)
 	safeScript(st.share, "OnClick", function()
-		UI.Toast(KitMod.inCombat() and "Share after combat" or "Join a group to share", "info")
+		UI.Toast(KitMod.inCombat() and W.L["Share after combat"] or W.L["Join a group to share"], "info")
 	end)
-	T.Tip(st.share, "Share", function() return st.shareLine and ("Posts to your group: \"" .. st.shareLine .. "\"") or "Posts one line to your party." end, "ANCHOR_TOP")
+	T.Tip(st.share, W.L["Share"], function() return st.shareLine and ("Posts to your group: \"" .. st.shareLine .. "\"") or W.L["Posts one line to your party."] end, "ANCHOR_TOP")
 	st.share:Hide()
 	if UI.Share and type(UI.Share.Register) == "function" then
-		pcall(UI.Share.Register, st.share, function() return st:IsShown() and st.shareLine or nil end, { label = "Share", onShared = function()
+		pcall(UI.Share.Register, st.share, function() return st:IsShown() and st.shareLine or nil end, { label = W.L["Share"], onShared = function()
 			local d = wdb()
 			if d and st.key then d.shared[st.key] = type(time) == "function" and time() or 0 end
 			st.shareLine = nil
@@ -370,7 +370,7 @@ local function buildSummary(holder)
 	f.close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -12, -16)
 	f.close:SetFrameLevel((N(f:GetFrameLevel()) or 0) + 6)
 	safeScript(f.close, "OnClick", function() Mod.Close() end)
-	T.Tip(f.close, "Close", "Back to your trips.")
+	T.Tip(f.close, W.L["Close"], W.L["Back to your trips."])
 	f.rows = {}
 	for i = 1, ROW.max do
 		local r = CreateFrame("Button", nil, f)
@@ -390,7 +390,7 @@ local function buildSummary(holder)
 		safeScript(r, "OnClick", function(self)
 			if story and story:IsShown() and self.index then showSlide(self.index, self.index >= (story.index or 1) and 1 or -1) end
 		end)
-		T.Tip(r, "Your month", "Shows this part of your month on the left.")
+		T.Tip(r, W.L["Your month"], W.L["Shows this part of your month on the left."])
 		r:Hide()
 		f.rows[i] = r
 	end

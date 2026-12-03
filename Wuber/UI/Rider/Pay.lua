@@ -82,11 +82,11 @@ end
 function UI.RaincheckLine(rv)
 	local cover, taken = UI.RaincheckCover(rv)
 	if not cover or taken == nil then return nil end
-	if not taken then return "Raincheck not taken: normal fare" end
+	if not taken then return W.L["Raincheck not taken: normal fare"] end
 	local r = rv.raw or rv
 	local fare = N(r.fare) or N(rv.price) or 0
 	local due = UI.PayTotal(rv)
-	return "Raincheck covers " .. W.Money(math.min(cover, fare)) .. " · " .. (due > 0 and ("type " .. W.Money(due)) or "nothing to pay")
+	return "Raincheck covers " .. W.Money(math.min(cover, fare)) .. " · " .. (due > 0 and ("type " .. W.Money(due)) or W.L["nothing to pay"])
 end
 
 -- what to type for a ride: what is due (the fare, less a raincheck the driver took: Net.Rides
@@ -141,7 +141,7 @@ function showTradePay()
 		-- a stranger opened trade mid-ride: no "Type 50 in silver" under their trade, a warning
 		if tradePay then tradePay:Hide() end
 		local raw = (rv or rideView() or {}).raw or {}
-		local payTo = S(raw.payto) or (S(raw.driver) and W.Short(raw.driver)) or "your driver"
+		local payTo = S(raw.payto) or (S(raw.driver) and W.Short(raw.driver)) or W.L["your driver"]
 		UI.Toast(W.Short(S(call(W.UnitName, "npc")) or partner) .. " isn't your driver or crew. Don't pay this trade: pay " .. payTo .. ".", "warn")
 		return
 	end

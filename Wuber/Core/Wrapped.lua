@@ -24,8 +24,8 @@
 local _, W = ...
 local Mod = W.Module("Core.Wrapped", {})
 
-local MONTHS = { "January", "February", "March", "April", "May", "June", "July", "August", "September",
-	"October", "November", "December" }
+local MONTHS = { W.L["January"], W.L["February"], W.L["March"], W.L["April"], W.L["May"], W.L["June"], W.L["July"], W.L["August"], W.L["September"],
+	W.L["October"], W.L["November"], W.L["December"] }
 
 local function num(v) return type(v) == "number" and v or tonumber(v) end
 

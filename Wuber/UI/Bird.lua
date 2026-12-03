@@ -111,10 +111,10 @@ local function buildCard()
 	c.sub:SetPoint("TOPLEFT", c.text, "BOTTOMLEFT", 0, -2)
 	c.sub:SetWidth(W_ - 60)
 	T.Lines(c.sub, 4) -- a long name or place wraps
-	c.open = T.Pill(c.card, "Book", "primary", 76, 22)
+	c.open = T.Pill(c.card, W.L["Book"], "primary", 76, 22)
 	c.open:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", 34, 7)
 	safeScript(c.open, "OnClick", function() Mod.Open() end)
-	T.Tip(c.open, "Book", "Book this summon instead of flying. The flight map stays open.")
+	T.Tip(c.open, W.L["Book"], W.L["Book this summon instead of flying. The flight map stays open."])
 	c.x = CreateFrame("Button", nil, c.card)
 	c.x:SetSize(22, 22)
 	c.x:SetPoint("TOPRIGHT", c, "TOPRIGHT", -3, -3)
@@ -123,27 +123,27 @@ local function buildCard()
 	c.x.glyph:SetPoint("CENTER", c.x, "CENTER")
 	T.Press(c.x)
 	safeScript(c.x, "OnClick", function() Mod.Hide() end)
-	T.Tip(c.x, "Close", "Hide this tip.")
+	T.Tip(c.x, W.L["Close"], W.L["Hide this tip."])
 	c.never = CreateFrame("Button", nil, c.card)
 	c.never:SetSize(76, 18)
 	c.never:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", -8, 9)
 	c.never:RegisterForClicks("LeftButtonUp")
 	c.never.label = T.Text(c.never, "caption", "muted", "RIGHT", "regular")
 	c.never.label:SetPoint("RIGHT", c.never, "RIGHT", 0, 0)
-	c.never.label:SetText("Don't show again")
+	c.never.label:SetText(W.L["Don't show again"])
 	T.Press(c.never)
 	safeScript(c.never, "OnClick", function()
 		if W.db then W.db.birdTip = false end
 		W.Fire("SETTINGS", "birdTip")
-		UI.Toast("No more flight master tips. Turn them back on in Settings > Riding > Flight offers.", "info")
+		UI.Toast(W.L["No more flight master tips. Turn them back on in Settings > Riding > Flight offers."], "info")
 		Mod.Hide()
 	end)
-	T.Tip(c.never, "Don't show again", "No more of these tips. Turn them back on in Settings > Riding > Flight offers.")
+	T.Tip(c.never, W.L["Don't show again"], W.L["No more of these tips. Turn them back on in Settings > Riding > Flight offers."])
 	c:RegisterForClicks("LeftButtonUp")
 	T.Press(c)
 	safeScript(c, "OnClick", function() Mod.Open() end)
-	c.tipBody = "A Wuber driver summons there faster than the flight. Click to book."
-	T.Tip(c, "Skip the bird", function(self) return self.tipBody end)
+	c.tipBody = W.L["A Wuber driver summons there faster than the flight. Click to book."]
+	T.Tip(c, W.L["Skip the bird"], function(self) return self.tipBody end)
 	c:Hide()
 	return c
 end
@@ -343,20 +343,20 @@ end
 -- Read-only (it never builds, places or shows the card).
 function Mod.Why()
 	if card and card:IsShown() then return nil end
-	if shownThisOpen then return "Skip the bird: already shown for this flight map." end
+	if shownThisOpen then return W.L["Skip the bird: already shown for this flight map."] end
 	if not W.db then return nil end
-	if W.db.birdTip == false then return "Skip the bird: off. Turn Flight offers on in Settings, Riding." end
+	if W.db.birdTip == false then return W.L["Skip the bird: off. Turn Flight offers on in Settings, Riding."] end
 	local _, gate = UI.MayOpen("bird")
-	if gate == "combat" then return "Skip the bird: not in combat." end
-	if gate == "cinematic" then return "Skip the bird: not during a cinematic." end
-	if gate == "login" then return "Skip the bird: shows a few seconds after login." end
+	if gate == "combat" then return W.L["Skip the bird: not in combat."] end
+	if gate == "cinematic" then return W.L["Skip the bird: not during a cinematic."] end
+	if gate == "login" then return W.L["Skip the bird: shows a few seconds after login."] end
 	local rv = KitMod.rideView()
-	if rideActive(rv) and (rv.rank or 0) < KitMod.RIDE_RANK.arrived then return "Skip the bird: your ride is waiting for its summon." end
-	if not mapFrame() then return "Skip the bird: no flight map is open." end
+	if rideActive(rv) and (rv.rank or 0) < KitMod.RIDE_RANK.arrived then return W.L["Skip the bird: your ride is waiting for its summon."] end
+	if not mapFrame() then return W.L["Skip the bird: no flight map is open."] end
 	if Mod.Pick() then
 		-- until Mod.Show has tried to place the card (the 0.1 s after the map opens) nothing is known about room
 		if not placeTried then return nil end
-		return "Skip the bird: no room beside the flight map."
+		return W.L["Skip the bird: no room beside the flight map."]
 	end
 	-- why no driver passed Mod.Pick: the longest known flight, else the first unknown one
 	local open, unknown, longest, longestSecs, longestWait
@@ -380,7 +380,7 @@ function Mod.Why()
 			end
 		end
 	end
-	if not open then return "Skip the bird: no driver is open." end
+	if not open then return W.L["Skip the bird: no driver is open."] end
 	if longest then
 		local how = longestSecs < 60 and "under a minute" or ("about " .. duration(longestSecs))
 		if longestSecs <= longestWait then

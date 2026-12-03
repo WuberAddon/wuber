@@ -63,7 +63,7 @@ local function buildSplash(win)
 	badge:SetAllPoints(sp.art)
 	sp.caption = T.Text(sp, "sub", "muted", "CENTER", "medium")
 	sp.caption:SetPoint("TOP", sp.art, "BOTTOM", 0, -22)
-	sp.caption:SetText("Summons, on demand")
+	sp.caption:SetText(W.L["Summons, on demand"])
 	sp:Hide()
 	return sp
 end
@@ -117,10 +117,10 @@ function UI.SignalBars()
 end
 
 local SIGNAL_TIP = {
-	[0] = "Not on Wuber's network yet: it joins by itself in a moment.",
-	[2] = "On Wuber's network. No drivers heard yet.",
-	[3] = "On Wuber's network and hearing it. No drivers online right now.",
-	[4] = "On Wuber's network with drivers online. Full bars.",
+	[0] = W.L["Not on Wuber's network yet: it joins by itself in a moment."],
+	[2] = W.L["On Wuber's network. No drivers heard yet."],
+	[3] = W.L["On Wuber's network and hearing it. No drivers online right now."],
+	[4] = W.L["On Wuber's network with drivers online. Full bars."],
 }
 
 local function gameClock()
@@ -134,7 +134,7 @@ end
 local function dragFrom(f)
 	f:EnableMouse(true)
 	f:RegisterForDrag("LeftButton")
-	if not f.wuberTip then T.Tip(f, "Wuber", "Drag here to move the app.") end
+	if not f.wuberTip then T.Tip(f, "Wuber", W.L["Drag here to move the app."]) end
 	safeScript(f, "OnDragStart", function()
 		ui.moving = true
 		hideOverlays()
@@ -166,10 +166,10 @@ end
 -- UI.Window then docks it in the app header, a round button left of Settings (b:Dock), so it is
 -- plain to see folded and unfolded.
 local FOLD_TIP = {
-	small = "Not enough room to unfold. Make the game window wider or Wuber smaller (Settings > Window size).",
-	combat = "After combat",
+	small = W.L["Not enough room to unfold. Make the game window wider or Wuber smaller (Settings > Window size)."],
+	combat = W.L["After combat"],
 	-- at its default place the wide window would cover the chat box (UI.Fold)
-	chat = "Kept narrow so it doesn't cover your chat box.",
+	chat = W.L["Kept narrow so it doesn't cover your chat box."],
 }
 local function foldButton(bar, right)
 	local b = CreateFrame("Button", nil, bar)
@@ -218,9 +218,9 @@ local function foldButton(bar, right)
 	safeScript(b, "OnClick", function()
 		if UI.Fold and UI.Fold.Toggle then UI.Fold.Toggle() end
 	end)
-	T.Tip(b, function(self) return self.unfolded and "Fold" or "Unfold" end, function(self)
+	T.Tip(b, function(self) return self.unfolded and W.L["Fold"] or W.L["Unfold"] end, function(self)
 		if self.why then return FOLD_TIP[self.why] end
-		return self.unfolded and "Back to the phone size: one page, 360 wide." or "Show this page wide, with the map or details beside it."
+		return self.unfolded and W.L["Back to the phone size: one page, 360 wide."] or W.L["Show this page wide, with the map or details beside it."]
 	end, "ANCHOR_BOTTOM")
 	b:Hide()
 	return b
@@ -306,7 +306,7 @@ local function buildPhone(win)
 	ph.island.words:SetAlpha(0)
 	ph.island.words:Hide()
 	dragFrom(ph.island) -- a drag on the pill still moves the window
-	T.Tip(ph.island, "Your ride", "Click to open your ride.", "ANCHOR_BOTTOM")
+	T.Tip(ph.island, W.L["Your ride"], W.L["Click to open your ride."], "ANCHOR_BOTTOM")
 	ph.island:RegisterForClicks("LeftButtonUp")
 	safeScript(ph.island, "OnClick", function() Mod.openRide() end)
 	ph.island:EnableMouse(false) -- at rest it takes no mouse
@@ -330,7 +330,7 @@ local function buildPhone(win)
 	ph.signal.lit:SetPoint("TOPLEFT", ph.signal, "TOPLEFT", 0, 0)
 	ph.signal.lit:SetPoint("BOTTOMLEFT", ph.signal, "BOTTOMLEFT", 0, 0)
 	ph.signal.lit:SetVertexColor(T.RGB("white"))
-	T.Tip(ph.signal, "Network", function()
+	T.Tip(ph.signal, W.L["Network"], function()
 		return (SIGNAL_TIP[UI.SignalBars()] or SIGNAL_TIP[0]) .. "\nFew drivers? Tap to see how Wuber finds them"
 	end, "ANCHOR_BOTTOM")
 	safeScript(ph.signal, "OnMouseUp", function()
@@ -383,7 +383,7 @@ local function buildPhone(win)
 		end)
 	end
 	safeScript(home, "OnClick", function() UI.Toggle(false) end)
-	T.Tip(home, "Close Wuber", "Swipe home: hides the app. Your ride carries on; the minimap button or /wuber opens it again.", "ANCHOR_BOTTOM")
+	T.Tip(home, W.L["Close Wuber"], "Swipe home: hides the app. Your ride carries on; the minimap button or /wuber opens it again.", "ANCHOR_BOTTOM")
 	ph.home = home
 
 	-- the bezel itself is a drag handle (left, right, bottom; the status bar covers the top)

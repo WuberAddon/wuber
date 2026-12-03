@@ -60,7 +60,7 @@ local function toggleFav(key, name)
 		W.db.favs[key] = on or nil
 		W.Fire("SETTINGS", "favs")
 	end
-	local who = name and W.Short(name) or "This driver"
+	local who = name and W.Short(name) or W.L["This driver"]
 	UI.Toast(on and (who .. " is a favourite. We'll tell you when they're online.") or (who .. " is no longer a favourite"), on and "fav" or "info")
 	UI.Refresh(true)
 	return on
@@ -76,7 +76,7 @@ local function hideDriver(key, name)
 		W.db.hidden[key] = true
 		W.Fire("SETTINGS", "hidden")
 	end
-	UI.Toast((name and W.Short(name) or "That driver") .. " is hidden. Show them again in Settings.", "info")
+	UI.Toast((name and W.Short(name) or W.L["That driver"]) .. " is hidden. Show them again in Settings.", "info")
 	UI.Refresh(true)
 end
 UI.HideDriver = hideDriver
@@ -104,9 +104,9 @@ local function heartButton(parent, size)
 		self:SetFav(toggleFav(self.key, self.name))
 		A.Pop(self, 0.3)
 	end)
-	T.Tip(h, "Favourite", function(self)
-		if self.on then return "Remove from your favourites." end
-		return "Add to your favourites: we'll tell you when they come online."
+	T.Tip(h, W.L["Favourite"], function(self)
+		if self.on then return W.L["Remove from your favourites."] end
+		return W.L["Add to your favourites: we'll tell you when they come online."]
 	end)
 	return h
 end
@@ -123,9 +123,9 @@ local function showCardMenu(card)
 		cardMenu:EnableMouse(true)
 		local host = T.Card(cardMenu, 190, 92, { colour = "panel", radius = 12, border = "line" })
 		host:SetAllPoints(cardMenu)
-		cardMenu.fav = T.Pill(host, "Favourite", "ghost", 178, 38)
+		cardMenu.fav = T.Pill(host, W.L["Favourite"], "ghost", 178, 38)
 		cardMenu.fav:SetPoint("TOP", cardMenu, "TOP", 0, -6)
-		cardMenu.hide = T.Pill(host, "Hide this driver", "ghost", 178, 38)
+		cardMenu.hide = T.Pill(host, W.L["Hide this driver"], "ghost", 178, 38)
 		cardMenu.hide:SetPoint("TOP", cardMenu.fav, "BOTTOM", 0, -4)
 		cardMenu.hide.label:SetTextColor(T.RGB("red"))
 		safeScript(cardMenu.fav, "OnClick", function()
@@ -136,8 +136,8 @@ local function showCardMenu(card)
 			cardMenu:Hide()
 			hideDriver(cardMenu.key, cardMenu.name)
 		end)
-		T.Tip(cardMenu.fav, "Favourite", "Favourites get a heart, and a note when they come online.")
-		T.Tip(cardMenu.hide, "Hide this driver", "You won't see this driver anywhere in Wuber. Settings can show them again.")
+		T.Tip(cardMenu.fav, W.L["Favourite"], W.L["Favourites get a heart, and a note when they come online."])
+		T.Tip(cardMenu.hide, W.L["Hide this driver"], W.L["You won't see this driver anywhere in Wuber. Settings can show them again."])
 		cardMenu:Hide()
 		W.On("GLOBAL_MOUSE_DOWN", function()
 			if cardMenu:IsShown() and not cardMenu:IsMouseOver() then cardMenu:Hide() end
@@ -160,7 +160,7 @@ local function showCardMenu(card)
 		p = p.GetParent and p:GetParent() or nil
 	end
 	cardMenu.key, cardMenu.name = card.key, card.view and card.view.name
-	cardMenu.fav:SetLabel(isFav(card.key) and "Remove favourite" or "Favourite")
+	cardMenu.fav:SetLabel(isFav(card.key) and W.L["Remove favourite"] or W.L["Favourite"])
 	cardMenu:ClearAllPoints()
 	local we, ue = N(ui.win and ui.win:GetEffectiveScale()) or 1, N(UIParent:GetEffectiveScale()) or 1
 	cardMenu:SetScale(ue > 0 and we / ue or 1)
@@ -198,9 +198,9 @@ end
 -- glows, sweeps or breathes. Made once per row, shown only while the row shows a founder; cardMarks places it.
 local function creatorLook(c, on)
 	if on and not c.royal then
-		local chip = T.Badge(c, "Founder", "gold")
+		local chip = T.Badge(c, W.L["Founder"], "gold")
 		overCard(chip, c)
-		T.Tip(chip, "Wuber founder", "The people who made Wuber. Rides with them are the real deal.")
+		T.Tip(chip, W.L["Wuber founder"], W.L["The people who made Wuber. Rides with them are the real deal."])
 		c.royal = { chip = chip }
 	end
 	if c.royal then setShown(c.royal.chip, on and true or false) end
@@ -230,7 +230,7 @@ local function rankLook(c, rank)
 		c.rankChip:SetBadge(text, "muted")
 	end
 	c.rankTitle = title
-	c.rankTipBody = (n == 1 and "1 verified summon" or (n .. " verified summons"))
+	c.rankTipBody = (n == 1 and W.L["1 verified summon"] or (n .. " verified summons"))
 		.. ". A summon is verified when a rider who asked through Wuber arrives by it."
 	c.rankChip:Show()
 end
@@ -269,7 +269,7 @@ local function buildCard(parent)
 			return
 		end
 		if self.disabled then
-			UI.Toast((self.short or "This driver") .. " has paused for now", "info")
+			UI.Toast((self.short or W.L["This driver"]) .. " has paused for now", "info")
 			return
 		end
 		UI.Show("confirm", self.key)
@@ -293,7 +293,7 @@ local function buildCard(parent)
 		if note then lines = lines .. " Note: " .. note end
 		if self.updated then lines = lines .. " " .. self.updated .. "." end
 		if self.disabled then return lines .. " Paused for now." end
-		return lines .. (W.Advanced() and " Click to book. Right-click to favourite or hide." or " Click to book.")
+		return lines .. (W.Advanced() and W.L[" Click to book. Right-click to favourite or hide."] or W.L[" Click to book."])
 	end)
 	return c
 end
@@ -471,10 +471,10 @@ function UI.DangerLine(level, secs, who)
 	level = N(level) or 0
 	if level < 1 then return nil end
 	if level >= 2 then
-		local ago = secs and (secs < 60 and "just now" or (W.UI.Duration(secs) .. " ago")) or "recently"
-		return "Hot drop", (who and (who .. "'s crew") or "The crew") .. " fought enemy players " .. ago .. ". You may land in a fight."
+		local ago = secs and (secs < 60 and W.L["just now"] or (W.UI.Duration(secs) .. " ago")) or "recently"
+		return W.L["Hot drop"], (who and (who .. "'s crew") or W.L["The crew"]) .. " fought enemy players " .. ago .. ". You may land in a fight."
 	end
-	return "Hot drop", "Enemy players were seen near the summon spot."
+	return W.L["Hot drop"], W.L["Enemy players were seen near the summon spot."]
 end
 
 -- the small shield on a card whose summon spot is hot (made the first time it is needed)
@@ -489,7 +489,7 @@ local function shieldChip(c, level)
 		sh.icon = T.Icon(sh, "shield", 16, "red", "ARTWORK")
 		sh.icon:SetPoint("CENTER", sh, "CENTER")
 		overCard(sh, c) -- takes the mouse for its tooltip, passes hover and clicks to the card
-		T.Tip(sh, "PvP near the summon", function()
+		T.Tip(sh, W.L["PvP near the summon"], function()
 			local _, body = UI.DangerLine(c.dangerLevel, c.dangerSecs, c.short)
 			return body
 		end)
@@ -502,18 +502,18 @@ local function shieldChip(c, level)
 end
 
 local function helpersText(d)
-	if d.team >= 3 then return "No helpers needed" end
+	if d.team >= 3 then return W.L["No helpers needed"] end
 	local n = 3 - d.team
 	return "Bring " .. n .. (n == 1 and " helper" or " helpers")
 end
 
 local function chipFor(d)
-	if d.state == "open" then return "Open", "glow" end
+	if d.state == "open" then return W.L["Open"], "glow" end
 	if d.state == "busy" then
 		if d.queue and d.queue > 0 then return "Busy · " .. d.queue .. " waiting", "muted" end
-		return "Busy · about 2 min", "muted"
+		return W.L["Busy · about 2 min"], "muted"
 	end
-	return "Paused", "off"
+	return W.L["Paused"], "off"
 end
 
 -- (FEAT-01 b) A driver's usual summon, said: "about 45 sec", "about 2 min" (the Fly or summon card's words and
@@ -550,7 +550,7 @@ local function fillCard(c, d, glow, hold)
 	c.titleText = tostring(d.service or "")
 	local state = nil
 	if d.state ~= "open" then state = (chipFor(d)) end
-	if d.seats == 0 then state = (state and (state .. " · ") or "") .. "Group full" end
+	if d.seats == 0 then state = (state and (state .. " · ") or "") .. W.L["Group full"] end
 	-- (FEAT-01 b) an open driver with nobody waiting who sends their average: "Usually about 45 sec"
 	local usual = not state and usualSummon(d)
 	if usual then state = "Usually " .. usual end
@@ -650,7 +650,7 @@ local function buildSearch(sheet)
 	box.edit = e
 	box.hint = T.Text(box, "heading", "white", "LEFT", "bold")
 	box.hint:SetPoint("LEFT", box, "LEFT", 46, 0)
-	box.hint:SetText("Where to?")
+	box.hint:SetText(W.L["Where to?"])
 	box.clear = T.RoundButton(box, "close", 26, "line")
 	box.clear:SetPoint("RIGHT", box, "RIGHT", -10, 0)
 	box.clear:Hide()
@@ -698,8 +698,8 @@ local function buildSearch(sheet)
 		e:ClearFocus()
 		applySearch("", false)
 	end)
-	T.Tip(e, "Where to?", "Type a place, like Undercity or Booty Bay. Only drivers who match are listed.")
-	T.Tip(box.clear, "Clear", "Clear the search and show every driver.")
+	T.Tip(e, W.L["Where to?"], W.L["Type a place, like Undercity or Booty Bay. Only drivers who match are listed."])
+	T.Tip(box.clear, W.L["Clear"], W.L["Clear the search and show every driver."])
 	return box
 end
 

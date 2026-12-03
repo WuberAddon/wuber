@@ -73,9 +73,9 @@ end
 -- The three looks (size and lift in px, spin in radians a second). the author picked 2, the Orb:
 -- it is the default; the others stay for "/wuber emblem 1|3".
 E.LOOKS = {
-	{ name = "Ring", desc = "a small portal just above the name, quicker", size = 44, lift = 4, spin = 0.9, alpha = 1, glow = 1.5 },
-	{ name = "Orb", desc = "Wuber's portal, bigger and higher up", size = 64, lift = 18, spin = 0.6, alpha = 1, glow = 1.7 },
-	{ name = "Spark", desc = "a small faint portal, slow", size = 32, lift = 2, spin = 0.4, alpha = 0.75, glow = 1.3 },
+	{ name = W.L["Ring"], desc = W.L["a small portal just above the name, quicker"], size = 44, lift = 4, spin = 0.9, alpha = 1, glow = 1.5 },
+	{ name = W.L["Orb"], desc = W.L["Wuber's portal, bigger and higher up"], size = 64, lift = 18, spin = 0.6, alpha = 1, glow = 1.7 },
+	{ name = W.L["Spark"], desc = W.L["a small faint portal, slow"], size = 32, lift = 2, spin = 0.4, alpha = 0.75, glow = 1.3 },
 }
 local DEFAULT_LOOK = 2
 
@@ -528,8 +528,8 @@ E.Previewing = function() return preview.on, preview.kind end
 function E.Status()
 	local shown = selfH and selfH:IsShown() and selfH or nil
 	if not shown then for _, h in pairs(byUnit) do shown = h break end end
-	local model = "custom portal"
-	if shown and shown.flat then model = "flat ring (the portal art didn't load)" end
+	local model = W.L["custom portal"]
+	if shown and shown.flat then model = W.L["flat ring (the portal art didn't load)"] end
 	return { look = look(), lookName = E.LOOKS[look()].name, on = wanted(), count = count, preview = preview.on,
 		previewKind = preview.kind, selfShown = selfH ~= nil and selfH:IsShown() and true or false,
 		flat = shown and shown.flat or false, model = model, pioneer = iAmPioneer(), mineHidden = W.db and W.db.myEmblem == false }
@@ -559,25 +559,25 @@ function E.Command(text)
 		if on then
 			say("Preview on: " .. E.Status().model .. " (" .. preview.kind .. " colour, look " .. lookLine(look()) .. "). Only you see it; it ends in two minutes. /wuber emblem stop ends it now.")
 		else
-			say("Preview off.")
+			say(W.L["Preview off."])
 		end
 	elseif a == "stop" then
 		E.Preview(false)
-		say("Preview off.")
+		say(W.L["Preview off."])
 	elseif a == "on" or a == "off" then
 		if a == "off" then W.db.emblems = false else W.db.emblems = nil end
 		E.Sweep()
 		syncSettings()
-		say(a == "on" and "Pioneer emblems over heads: on." or "Pioneer emblems over heads: off.")
+		say(a == "on" and W.L["Pioneer emblems over heads: on."] or W.L["Pioneer emblems over heads: off."])
 	elseif a == "mine" then
 		if not iAmPioneer() then
-			say("You aren't on the Pioneer list, so you have no emblem to hide.")
+			say(W.L["You aren't on the Pioneer list, so you have no emblem to hide."])
 		elseif b == "on" or b == "off" then
 			if b == "off" then W.db.myEmblem = false else W.db.myEmblem = nil end
 			E.Sweep()
 			syncSettings()
 			if W.SendBeacon then W.Safe("emblem beacon", W.SendBeacon) end -- others learn it now, not with the next beacon
-			say(b == "on" and "Your Pioneer emblem shows again." or "Your Pioneer emblem is hidden, for you and for others with Wuber.")
+			say(b == "on" and W.L["Your Pioneer emblem shows again."] or W.L["Your Pioneer emblem is hidden, for you and for others with Wuber."])
 		else
 			say("Your Pioneer emblem: " .. (W.db.myEmblem == false and "hidden" or "showing") .. ". /wuber emblem mine on|off")
 		end

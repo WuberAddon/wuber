@@ -37,25 +37,25 @@ Mod.freeOnly = false
 
 -- The words (drafts for the maintainer; every one is listed in the pull request).
 local WORDS = {
-	sortPrice = "Sort: Price",
-	sortReady = "Sort: Ready now",
-	free = "Free only",
-	line = "Drivers set their own price and note. Wuber can't check them.",
-	recent = "Seen in the last 48 hours:",
-	sortTipTitle = "Sort the list",
-	sortTipBody = "Price: open drivers first, then busy, then paused; the cheapest first within each. Ready now: the same, but among busy drivers the shortest queue comes first.",
-	freeTipTitle = "Free only",
-	freeTipBody = "Show only drivers who are open, with nobody waiting and room in their group. Wuber does not keep this switch for next time.",
-	lineTipTitle = "Listings are not checked",
-	lineTipBody = "Each driver sets their own price and note. Wuber shows what they send and cannot check it. You pay in the trade window, after the summon.",
-	showTipTitle = "Show every driver",
-	showTipBody = "Turn Free only off.",
-	recentTipBody = "Places where two or more drivers were seen in the last 48 hours. Tap one to be told when a driver to that place comes online.",
+	sortPrice = W.L["Sort: Price"],
+	sortReady = W.L["Sort: Ready now"],
+	free = W.L["Free only"],
+	line = W.L["Drivers set their own price and note. Wuber can't check them."],
+	recent = W.L["Seen in the last 48 hours:"],
+	sortTipTitle = W.L["Sort the list"],
+	sortTipBody = W.L["Price: open drivers first, then busy, then paused; the cheapest first within each. Ready now: the same, but among busy drivers the shortest queue comes first."],
+	freeTipTitle = W.L["Free only"],
+	freeTipBody = W.L["Show only drivers who are open, with nobody waiting and room in their group. Wuber does not keep this switch for next time."],
+	lineTipTitle = W.L["Listings are not checked"],
+	lineTipBody = W.L["Each driver sets their own price and note. Wuber shows what they send and cannot check it. You pay in the trade window, after the summon."],
+	showTipTitle = W.L["Show every driver"],
+	showTipBody = W.L["Turn Free only off."],
+	recentTipBody = W.L["Places where two or more drivers were seen in the last 48 hours. Tap one to be told when a driver to that place comes online."],
 }
 Mod.WORDS = WORDS
 
 function Mod.hiddenText(n)
-	return n .. (n == 1 and " busy driver hidden · Show" or " busy drivers hidden · Show")
+	return n .. (n == 1 and W.L[" busy driver hidden · Show"] or W.L[" busy drivers hidden · Show"])
 end
 
 -- "price" or "ready" (the saved choice; anything else is price)
