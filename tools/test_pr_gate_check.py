@@ -1,6 +1,7 @@
 """Tests for tools/pr-gate-check.py.  python tools/test_pr_gate_check.py"""
 import importlib.util
 import os
+import shutil
 import subprocess
 import sys
 import unittest
@@ -12,6 +13,7 @@ _spec.loader.exec_module(G)
 
 FAST = "pr-checks: PASS (fast gate)"
 FULL = "pr-checks: PASS (full gate)"
+SMALL = "pr-checks: PASS (small change: scrub only)"
 TESTS_ONLY = ["tests/ui/new_test.lua"]
 ADDON = ["Wuber/UI/Driver/Draw.lua", "tests/ui/new_test.lua"]
 
@@ -58,6 +60,75 @@ class Scope(unittest.TestCase):
 
     def test_docs_only_with_fast_line_passes(self):
         self.assertTrue(ok(FAST, ["docs/notes.md", "AGENTS.md"]))
+
+
+class Small(unittest.TestCase):
+    FOLDERS = {"mutation", "ui", "lessons"}
+    NOT_AUTO = {"ui", "lib"}
+
+    def small_ok(self, changes, body=SMALL):
+        return G.check(body, [], "someone", [p for _, p in changes], changes, self.FOLDERS, self.NOT_AUTO)
+
+    def test_small_line_passes_for_small_files(self):
+        good, why = self.small_ok([("M", "docs/a.md"), ("A", "tests/mutation/n_test.lua"), ("M", "lab/WuberLab/Lab.lua"),
+                                   ("M", "release/CHANGELOG-2.5.0.md"), ("M", "tools/make_release_zip.py")])
+        self.assertTrue(good, why)
+
+    def test_small_line_fails_when_any_file_is_not_small(self):
+        for st, p in (("M", "Wuber/Core/Base.lua"), ("M", "tools/pr-checks.sh"), ("M", ".github/workflows/ci.yml"), ("M", "AGENTS.md"),
+                      ("M", "tests/mutation/old_test.lua"), ("A", "tests/ui/n_test.lua"), ("A", "tests/new/n_test.lua"),
+                      ("D", "docs/a.md"), ("M", "tests/harness.lua"), ("M", "tools/globals-baseline.txt"), ("M", "scrub-check.py")):
+            good, why = self.small_ok([("M", "docs/a.md"), (st, p)])
+            self.assertFalse(good, p)
+            self.assertIn("small change", why)
+
+    def test_small_line_with_files_only_counts_tests_as_changed(self):
+        self.assertFalse(ok(SMALL, ["tests/mutation/n_test.lua"]))
+        self.assertTrue(ok(SMALL, ["docs/a.md", "README.md"]))
+
+    def test_full_line_beside_small_line_is_judged_as_full(self):
+        self.assertTrue(ok(SMALL + "\n" + FULL, ["Wuber/a.lua"]))
+
+    def test_small_line_must_stand_alone_and_be_exact(self):
+        self.assertFalse(ok("I think " + SMALL, ["docs/a.md"]))
+        self.assertFalse(ok("pr-checks: PASS (small gate)", ["docs/a.md"]))
+
+    def test_old_lines_still_accepted(self):
+        self.assertTrue(ok(FAST, TESTS_ONLY))
+        self.assertTrue(ok(FULL, ADDON))
+
+
+LUA = shutil.which("lua5.1") or os.environ.get("WUBER_LUA") or os.environ.get("LUA")
+
+
+@unittest.skipUnless(LUA and shutil.which(LUA), "needs lua5.1")
+class SameRuleAsPrScope(unittest.TestCase):
+    """small() here and P.small in tools/pr-scope.lua must agree path by path."""
+    CASES = [("M", "docs/a.md"), ("A", "docs/img/x.png"), ("M", "docs/x.lua"), ("M", "README.md"), ("M", "AGENTS.md"), ("M", "CLAUDE.md"),
+             ("M", "lab/WuberLab/Lab.lua"), ("M", "release/CHANGELOG.md"), ("M", "release/x.py"), ("M", "release/page.html"),
+             ("A", "tests/mutation/n_test.lua"), ("A", "tests/ui/n_test.lua"), ("A", "tests/zzz/n_test.lua"), ("M", "tests/mutation/o_test.lua"),
+             ("M", "tests/harness.lua"), ("A", "tests/lib/x.lua"), ("M", "tests/run.lua"), ("M", "Wuber/a.lua"), ("M", ".github/x.yml"),
+             ("M", "scrub-check.py"), ("D", "docs/a.md"), ("M", ".gitignore"), ("M", "LICENSE")] + \
+            [("M", "tools/" + n) for n in ("pr-checks.sh", "quick-check.sh", "quick-check.ps1", "ci-shard.sh", "suite-par.sh", "suite-guard.sh",
+                                          "suite.sh", "cpu-friendly.sh", "check.lua", "forbidden.lua", "taint.lua", "pr-scope.lua",
+                                          "pr-gate-check.py", "arch-guard.lua", "unwrap-check.py", "click-ratchet.lua", "quick-select.lua",
+                                          "tests-for.lua", "layout-check.lua", "globals-baseline.txt", "i18n/i18n.lua", "preview/x.lua",
+                                          "hooks/pre-push", "test_pr_gate_check.py", "make_release_zip.py", "hunt/x.lua", "test_new.py",
+                                          "log-digest.py")]
+
+    def test_python_and_lua_agree(self):
+        script = ('local P = dofile("tools/pr-scope.lua")\n'
+                  'for line in io.lines() do local s, p = line:match("^(%S+)\\t(.*)$")\n'
+                  'print((P.small(s, p, { mutation = true, ui = true }, { ui = true })) and "1" or "0") end\n')
+        root = os.path.dirname(HERE)
+        r = subprocess.run([LUA, "-e", script], input="\n".join("%s\t%s" % c for c in self.CASES) + "\n", capture_output=True,
+                           text=True, cwd=root)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        lua = r.stdout.split()
+        for (st, p), l in zip(self.CASES, lua):
+            py = G.small(st, p, {"mutation", "ui"}, {"ui"})[0]
+            self.assertEqual(py, l == "1", "%s %s: python %s, lua %s" % (st, p, py, l))
+        self.assertEqual(len(lua), len(self.CASES))
 
 
 class Skips(unittest.TestCase):
