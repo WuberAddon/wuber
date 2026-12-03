@@ -13,7 +13,7 @@ use this key once converted); **places**: the format places to keep; **max**: th
 where known (else keep a label within about 1.3 times the English); **notes**: context, and where a game
 word comes from the client instead.
 
-3263 keys (ruRU has 48 more: the plural few forms).
+3266 keys (ruRU has 48 more: the plural few forms).
 
 | key | where | kind | places | max | notes |
 |---|---|---|---|---|---|
@@ -1633,25 +1633,28 @@ word comes from the client instead.
 | Drivers: Customers shows the last ride's tip, and you can type "WTS" in your own advert line. | UI/WhatsNew.lua:50 | sentence |  |  | glossary: driver, ride, tip |
 | Drivers: Settings, Driving has "Skip requests that offer less than my price" and "Lowest price I accept". Wuber pauses driving when you are away, in an instance or on a flight. New: Regulars (a lower price for returning riders, off by default) and a Main window button on the small console. | UI/WhatsNew.lua:54 | sentence |  |  | glossary: driver, rider |
 | Riders: the driver list has a "Sort: Price" / "Sort: Ready now" chip, a "Free only" chip and drivers' notes. | UI/WhatsNew.lua:55 | sentence |  |  | glossary: driver, rider |
-| Exit the game completely and start it again once: this update adds new files. | UI/WhatsNew.lua:56 (+1) | sentence |  |  |  |
+| Exit the game completely and start it again once: this update adds new files. | UI/WhatsNew.lua:56 (+2) | sentence |  |  |  |
 | New arcane effects on the rider and driver screens. Settings, Sound, "Effects" turns them down (Light) or off. | UI/WhatsNew.lua:60 | sentence |  |  | glossary: driver, rider |
 | Drivers: you need 2 helpers in your group before you can open. Until then Open is greyed out and says what is missing. | UI/WhatsNew.lua:61 | sentence |  |  | glossary: driver, group |
 | Drivers: a crew member who disconnects no longer counts as one of your 2 helpers, and the small console's Open is greyed out until your crew is in the group. | UI/WhatsNew.lua:66 | sentence |  |  | glossary: crew, driver, group |
 | Reduce motion now stops the arcane effects at once. | UI/WhatsNew.lua:67 | sentence |  |  |  |
-| What's new card: not in combat. | UI/WhatsNew.lua:131 | sentence |  |  |  |
-| What's new card: not during a cinematic. | UI/WhatsNew.lua:132 | sentence |  |  |  |
-| What's new card: shows a few seconds after login. | UI/WhatsNew.lua:133 (+1) | sentence |  |  |  |
-| What's new card: not during a ride. | UI/WhatsNew.lua:134 | sentence |  |  | glossary: ride |
-| What's new card: not during a flight. | UI/WhatsNew.lua:135 | sentence |  |  |  |
-| What's new card: waits for another message to close. | UI/WhatsNew.lua:136 | sentence |  |  |  |
-| What's new card: not while you are summoning. | UI/WhatsNew.lua:137 | sentence |  |  |  |
-| What's new card: waits for the card or guide on screen to close. | UI/WhatsNew.lua:138 | sentence |  |  |  |
-| What's new card: no room beside the Wuber window. | UI/WhatsNew.lua:146 | sentence |  |  |  |
-| See what's new | UI/WhatsNew.lua:317 (+2) | label |  |  |  |
-| Show what changed in this version. | UI/WhatsNew.lua:317 (+1) | sentence |  |  |  |
-| Hide this card. You won't see it again. | UI/WhatsNew.lua:318 (+2) | sentence |  |  |  |
-| Not now | UI/WhatsNew.lua:318 | label |  |  |  |
-| What's new | UI/WhatsNew.lua:375 | label |  |  |  |
+| What's new in Wuber 2.5 | UI/WhatsNew.lua:70 | label |  |  |  |
+| Wuber now holds translations for German, French, Spanish, Portuguese, Russian, Korean and Chinese. Everyone still reads English: type /wuber language on to try the one for your game. | UI/WhatsNew.lua:71 | sentence |  |  |  |
+| New Clickers tab: a Warlock whose crew is short can ask for clickers, and you can offer to click. | UI/WhatsNew.lua:72 | sentence |  |  | glossary: crew, warlock |
+| What's new card: not in combat. | UI/WhatsNew.lua:137 | sentence |  |  |  |
+| What's new card: not during a cinematic. | UI/WhatsNew.lua:138 | sentence |  |  |  |
+| What's new card: shows a few seconds after login. | UI/WhatsNew.lua:139 (+1) | sentence |  |  |  |
+| What's new card: not during a ride. | UI/WhatsNew.lua:140 | sentence |  |  | glossary: ride |
+| What's new card: not during a flight. | UI/WhatsNew.lua:141 | sentence |  |  |  |
+| What's new card: waits for another message to close. | UI/WhatsNew.lua:142 | sentence |  |  |  |
+| What's new card: not while you are summoning. | UI/WhatsNew.lua:143 | sentence |  |  |  |
+| What's new card: waits for the card or guide on screen to close. | UI/WhatsNew.lua:144 | sentence |  |  |  |
+| What's new card: no room beside the Wuber window. | UI/WhatsNew.lua:152 | sentence |  |  |  |
+| See what's new | UI/WhatsNew.lua:323 (+2) | label |  |  |  |
+| Show what changed in this version. | UI/WhatsNew.lua:323 (+1) | sentence |  |  |  |
+| Hide this card. You won't see it again. | UI/WhatsNew.lua:324 (+2) | sentence |  |  |  |
+| Not now | UI/WhatsNew.lua:324 | label |  |  |  |
+| What's new | UI/WhatsNew.lua:381 | label |  |  |  |
 | %s badge | UI/Map/Pins.lua:236 | format | s |  |  |
 | One of your favourites | UI/Map/Pins.lua:244 | label |  |  |  |
 | Busy right now | UI/Map/Pins.lua:248 | label |  |  |  |
