@@ -1549,6 +1549,10 @@ function DR.Apply(kind, from, a, b, c3, d, e, f, g, h, i, j, k)
 			if known and known.state ~= "lead" and known.state ~= "done" then
 				station(known)
 				lockPrice(known, fare)
+			elseif (b == "public" or b == "pub" or b == "port") and DR.AutoPauseReason and DR.AutoPauseReason() then
+				-- (driver auto pause) a public chat buyer a crew window heard: ignored here as on this window's own
+				-- chat (no invite, no whisper, no lead kept)
+				return
 			elseif b == "public" and not o().autoPublic then
 				if not known then
 					local made = DR.Lead(a, nil, "public")
