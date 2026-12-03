@@ -152,6 +152,23 @@ local function tour(cfg, res, sel)
 	sizes(c, cfg)
 	local L = c.ns.WuberLab
 	if not (L and L.TourStart and L.PHOTO_SCREENS) then error("Wuber Lab has no photo tour (L.TourStart)") end
+	-- a client in another language: the Lab names Settings rows and searches by their ENGLISH text, which that client no
+	-- longer shows. Row names go through the client's own words (W.L, the same key the code uses); the one search the Lab
+	-- types as a word ("passphrase") types the row's own translated label, the row found by what the client shows.
+	if Run.locale then
+		local openSetting = L.PhotoOpenSetting
+		if type(openSetting) == "function" then
+			L.PhotoOpenSetting = function(UI, P, label) return openSetting(UI, P, W.L[label]) end
+		end
+		local okp, Panel = pcall(W.Mod, "UI.Settings.Panel")
+		if okp and type(Panel) == "table" and type(Panel.search) == "function" then
+			local search = Panel.search
+			Panel.search = function(q, ...)
+				if q == "passphrase" then q = W.L["Show ride passphrase"]:lower() end
+				return search(q, ...)
+			end
+		end
+	end
 	-- the tip card and the new World map: tests/layout/extra_screens.lua adds them when their modules exist
 	do
 		local ch = loadfile(root .. "/tests/layout/extra_screens.lua")

@@ -242,7 +242,7 @@ local function Tooltip(pin)
 		if title then add(W.L[title] .. " · " .. rank, "white") end
 	end
 	if IsFav(pin.key) then add(W.L["One of your favourites"], "glow") end
-	add(W.Lf("To %s", Text(d.dest, "?")), "white")
+	add(W.Lf("To %s", W.PlaceLabel(Text(d.dest, "?"))), "white")
 	add(W.Money(W.Num(d.price) or 0), "gold")
 	if d.state == "busy" then
 		add(W.L["Busy right now"], "muted")

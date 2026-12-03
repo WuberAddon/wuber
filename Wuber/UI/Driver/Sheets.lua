@@ -48,11 +48,19 @@ D.screens.sheet = function(parent)
 	st.screens.sheet = s
 	local b = sh.body
 	local y = 4
-	local function rowLabel(text, yy)
+	local function rowLabel(text, yy, besideW)
 		local l = T.Text(b, "caption", "muted", "LEFT", "medium")
 		l:SetPoint("TOPLEFT", b, "TOPLEFT", 20, -yy)
 		l:SetWidth(200)
 		l:SetText(text)
+		-- (w4) a label that would run under the box beside it (another language) stops short of it and takes two lines
+		if besideW then
+			local free = (N(b:GetWidth()) or 360) - 40 - besideW - 6
+			if T.MeasureText(text, "caption", "medium") * 1.05 > free then
+				l:SetWidth(free)
+				D.WrapLines(l, 2)
+			end
+		end
 		return l
 	end
 	rowLabel(W.L["My price"], y + 9)
@@ -97,14 +105,14 @@ D.screens.sheet = function(parent)
 			for _, x in ipairs(s.hits) do x:Hide() end
 			s.check()
 		end)
-		T.Tip(h, function(self) return self.place end, W.L["Summon riders to this place."])
+		T.Tip(h, function(self) return W.PlaceLabel(self.place) end, W.L["Summon riders to this place."])
 		h:Hide()
 		s.hits[i] = h
 	end
-	s.alsoLabel = rowLabel(W.L["Also called"], 0)
+	s.alsoLabel = rowLabel(W.L["Also called"], 0, 190)
 	s.also = T.Field(b, 190, 30, { placeholder = W.L["uc, under city"], max = 60, onEnter = function() s.commit(true) end }) -- (#304)
 	T.Tip(s.also.edit, W.L["Also called"], W.L["Other words riders use for this place, separated by commas (uc, under city). Wuber spots them in chat."])
-	s.nameLabel = rowLabel(W.L["Name riders see"], 0)
+	s.nameLabel = rowLabel(W.L["Name riders see"], 0, 190)
 	s.service = T.Field(b, 190, 32, { max = 32, onChange = function() s.check() end, onEnter = function() s.commit(true) end,
 		placeholder = W.myName or W.L["Your name"] })
 	T.Tip(s.service.edit, W.L["Name riders see"], W.L["On your card, your map pin and in your whispers. Leave it empty to use your character's name."])
@@ -118,14 +126,15 @@ D.screens.sheet = function(parent)
 		local x, row = 20, 0
 		for i, h in ipairs(s.hits) do
 			local name = list and placeName(list[i])
-			local wd = name and math.min(320, math.floor(T.MeasureText(name, h.label.wuberBase or "caption", h.label.wuberWeight) + 36))
+			local shown = name and W.PlaceLabel(name) -- (w4) the client's own name of a city or zone; h.place stays the English identity
+			local wd = name and math.min(320, math.floor(T.MeasureText(shown, h.label.wuberBase or "caption", h.label.wuberWeight) + 36))
 			-- a name that does not fit the rest of the row wraps onto the next row (the sheet grows by it), never skipped
 			if name and x > 20 and x + wd > 340 then x = 20 row = row + 1 end
 			if name then
 				h.place = name
 				-- width first, so the label fits that room at its normal size; pills past the card's edge are not placed
 				h:SetWidth(wd)
-				h:SetLabel(name)
+				h:SetLabel(shown)
 				h.label.wuberRoom = wd - 26 -- (the label sits 13 in from each edge)
 				h:ClearAllPoints()
 				h:SetPoint("TOPLEFT", b, "TOPLEFT", x, -(s.yChoose + 38 + (s.capH or 0) + row * 32))
@@ -183,7 +192,7 @@ D.screens.sheet = function(parent)
 		setShown(s.multiSub, multi)
 		if multi then
 			local names = {}
-			for _, st in ipairs(list) do names[#names + 1] = S(st.place) end
+			for _, st in ipairs(list) do names[#names + 1] = W.PlaceLabel(S(st.place)) end
 			s.multi:ClearAllPoints()
 			s.multi:SetPoint("TOPLEFT", b, "TOPLEFT", 20, -(yy - 34))
 			s.multiSub:ClearAllPoints()
@@ -207,7 +216,7 @@ D.screens.sheet = function(parent)
 			yy = yy + 70 + s.capH + (s.hitRows or 0) * 32
 			if showAlso then
 				s.alsoLabel:ClearAllPoints()
-				s.alsoLabel:SetPoint("TOPLEFT", b, "TOPLEFT", 20, -(yy + 8))
+				s.alsoLabel:SetPoint("TOPLEFT", b, "TOPLEFT", 20, -(yy + 8 - (s.alsoLabel.wuberWrapped and 7 or 0)))
 				s.also:ClearAllPoints()
 				s.also:SetPoint("TOPRIGHT", b, "TOPRIGHT", -20, -yy)
 				yy = yy + 40
@@ -223,14 +232,14 @@ D.screens.sheet = function(parent)
 			s.hereText:SetPoint("TOPLEFT", b, "TOPLEFT", 20, -yy)
 			s.hereText:SetWidth(320)
 			local here = type(W.DestHere) == "function" and call(W.DestHere) or nil
-			s.hereText:SetText(W.Lf("Right now: %s", placeName(here) or W.L["where you are"]))
+			s.hereText:SetText(W.Lf("Right now: %s", W.PlaceLabel(placeName(here)) or W.L["where you are"]))
 			if not choose and not multi then yy = yy + 30 end
 		end
 		setShown(s.nameLabel, isAdv)
 		setShown(s.service, isAdv)
 		if isAdv then
 			s.nameLabel:ClearAllPoints()
-			s.nameLabel:SetPoint("TOPLEFT", b, "TOPLEFT", 20, -(yy + 9))
+			s.nameLabel:SetPoint("TOPLEFT", b, "TOPLEFT", 20, -(yy + 9 - (s.nameLabel.wuberWrapped and 7 or 0)))
 			s.service:ClearAllPoints()
 			s.service:SetPoint("TOPRIGHT", b, "TOPRIGHT", -20, -yy)
 			yy = yy + 38

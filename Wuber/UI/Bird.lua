@@ -156,6 +156,10 @@ function Mod.Card() return card end
 function Mod.Layout(c)
 	local lw = N(call(c.never.label.GetStringWidth, c.never.label)) or 76
 	-- the font may not be loaded yet (a narrower stand-in measures about 60): never less than the real width, about 86 at 9pt
+	local lab = c.never.label
+	-- another language's longer word (the English one measures 93 and keeps its width): the measure of the real font plus a tenth
+	local meas = lab.wuberBase and lab.wuberText and N(call(T.MeasureText, lab.wuberText, lab.wuberBase, lab.wuberWeight)) or 0
+	if meas > 94 then lw = math.max(lw, meas * 1.1) end
 	lw = math.max(LABEL_MIN, math.ceil(lw) + 2)
 	local pillW, left, pad, gapRow = 76, 34, 10, 10
 	local w, h, stacked = math.max(W_, left + pillW + gapRow + lw + pad), H_, false
@@ -287,7 +291,7 @@ end
 -- costs once the flight money is saved (or that it saves gold, when the flight costs more).
 function Mod.Message(d, info)
 	local function ab(x) return info.about and W.Lf("about %s", x) or x end
-	local s = W.Lf("Skip the bird: %s summons to %s for %s. Flying is %s and %s. ", d.short, d.dest, money(d.price), ab(money(info.cost)), ab(duration(info.secs)))
+	local s = W.Lf("Skip the bird: %s summons to %s for %s. Flying is %s and %s. ", d.short, W.PlaceLabel(d.dest), money(d.price), ab(money(info.cost)), ab(duration(info.secs)))
 	local diff = (N(d.price) or 0) - info.cost
 	local back = ab(duration(info.back or info.secs))
 	if diff > 0 then
@@ -317,7 +321,7 @@ function Mod.Show()
 	local flySecs = N(info.secs) or 60
 	local flyText = flySecs < 60 and W.L["about 1 min"] or W.Lf("about %s", duration(flySecs))
 	card.text:SetText(W.Lf("Summon %s. Fly %s.", sumText, flyText))
-	card.sub:SetText((S(d.short) or "") .. " · " .. (S(d.dest) or "") .. " · " .. money(d.price))
+	card.sub:SetText((S(d.short) or "") .. " · " .. (W.PlaceLabel(S(d.dest)) or "") .. " · " .. money(d.price))
 	card.tipBody = W.L["A Wuber driver summons there faster than the flight. Click to book."] .. "\n\n" .. Mod.Message(d, info)
 	if not Mod.Place(card, map) then return false end
 	shownThisOpen = true
@@ -382,11 +386,11 @@ function Mod.Why()
 	if longest then
 		local how = longestSecs < 60 and W.L["under a minute"] or W.Lf("about %s", duration(longestSecs))
 		if longestSecs <= longestWait then
-			return W.Lf("Skip the bird: the flight to %s is %s, shorter than a summon's wait.", longest, how)
+			return W.Lf("Skip the bird: the flight to %s is %s, shorter than a summon's wait.", W.PlaceLabel(longest), how)
 		end
-		return W.Lf("Skip the bird: the flight to %s is %s, so a summon gives under a minute back.", longest, how)
+		return W.Lf("Skip the bird: the flight to %s is %s, so a summon gives under a minute back.", W.PlaceLabel(longest), how)
 	end
-	if unknown then return W.Lf("Skip the bird: Wuber does not know the flight from here to %s yet.", unknown) end
+	if unknown then return W.Lf("Skip the bird: Wuber does not know the flight from here to %s yet.", W.PlaceLabel(unknown)) end
 	return nil
 end
 

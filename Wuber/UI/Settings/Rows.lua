@@ -230,7 +230,24 @@ local function noteUnder(ctl, y, text)
 	f:SetSize(INNER - 28, 14)
 	f.text = T.Para(f, "caption", "muted", INNER - 28, "regular")
 	f.text:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
-	f:SetHeight(f.text:SetPara(text))
+	local ph = f.text:SetPara(text)
+	-- (k4) a run with no spaces wider than the room (Chinese) breaks inside the word: its lines are counted as Help counts them
+	-- (a word that fits, always so in English, changes nothing)
+	local Pages = W.Mod("UI.Settings.Pages")
+	for word in tostring(text):gmatch("%S+") do
+		if (N(T.MeasureText(word, "caption", "regular")) or 0) * 1.07 > INNER - 28 then
+			local lines = Pages and Pages.linesFor and Pages.linesFor(f.text, text, "caption", INNER - 28) or 1
+			local had = f.text.paraLines or 1
+			if lines > had then
+				ph = ph + (lines - had) * (T.DrawnSize("caption") + T.Spacing("caption"))
+				f.text:SetHeight(ph)
+				Try(f.text, "SetMaxLines", lines + 1)
+				f.text.paraLines = lines
+			end
+			break
+		end
+	end
+	f:SetHeight(ph)
 	local before = N(r:GetHeight()) or 0
 	r.below = f
 	r.group:Layout()
@@ -260,6 +277,64 @@ local function fitExtraRows(g)
 	end
 end
 
+-- (k4) a pill's width: as it was unless its words, as the game draws them (about 7% over the font table) and the pill's
+-- own padding (half its height each side) need more, so a longer language is not cut. English keeps the old width.
+function Mod.pillW(text, w, h)
+	if type(T.MeasureText) ~= "function" then return w end
+	local px, weight = "sub", "medium"
+	if h >= 48 then px, weight = "heading", "bold" elseif h >= 36 then px, weight = "body", "medium" end
+	return math.max(w, math.ceil((N(T.MeasureText(text, px, weight)) or 0) * 1.07) + h)
+end
+
+-- (k4) T.Segmented options: the opts as given while every label fits (always so in English); else the segments are sized
+-- by their words, with the padding at each side eased until the words fit the width
+function Mod.segOpts(choices, width, height, opts)
+	if type(T.MeasureText) ~= "function" then return opts end
+	local ph = height - 4
+	local px, weight = "sub", "medium"
+	if ph >= 48 then px, weight = "heading", "bold" elseif ph >= 36 then px, weight = "body", "medium" end
+	local pad = (type(opts) == "table" and tonumber(opts.pad)) or (ph / 2)
+	local byLabel = type(opts) == "table" and opts.byLabel
+	local n, texts, over = #choices, 0, false
+	for _, ch in ipairs(choices) do
+		local tw = (N(T.MeasureText(ch.label, px, weight)) or 0) * 1.05
+		texts = texts + tw
+		if not byLabel and tw + pad * 2 + 2 > (width - 4) / n then over = true end
+	end
+	-- sized by words, the segments shrink to the width in proportion: English does so by 2.5%, which its labels take; much
+	-- more than that cuts them
+	if byLabel and (width - 4) / (texts + (pad * 2 + 2) * n) < 0.93 then over = true end
+	if not over then return opts end
+	local room = (width - 4 - texts) / n - 2
+	return { byLabel = true, pad = math.max(2, math.min(pad, math.floor(room / 2))) }
+end
+
+function Mod.segmented(parent, choices, value, onChange, width, height, opts)
+	return T.Segmented(parent, choices, value, onChange, width, height, Mod.segOpts(choices, width, height, opts))
+end
+
+-- (k4) the row's words need more lines beside the pill than they did beside the switch alone (a longer language): the
+-- row gives the pill's width out of its own room, so the words wrap and the row grows. Returns how much it grew
+-- (0 in English, where the words fit as they are).
+function Mod.widenRow(g, r, w)
+	if not (r.switch and r.textX and g.width and T.ParaLines) then return 0 end
+	local sw = N(r.switch:GetWidth()) or 44
+	local room = math.max(100, INNER - 16 - sw - 8 - w - 20)
+	local was = math.max(40, g.width - r.textX - (r.rightW + T.ROW.gap) - T.ROW.pad)
+	if room >= was then return 0 end
+	local more = T.ParaLines(r.titleText, T.ROW.title, "bold", room) > T.ParaLines(r.titleText, T.ROW.title, "bold", was)
+	if not more and (r.subText or "") ~= "" then
+		more = T.ParaLines(r.subText, T.ROW.sub, "regular", room) > T.ParaLines(r.subText, T.ROW.sub, "regular", was)
+	end
+	if not more then return 0 end
+	local before = N(r:GetHeight()) or 0
+	r.rightW = g.width - r.textX - T.ROW.pad - T.ROW.gap - room
+	g:Layout()
+	local grew = (N(r:GetHeight()) or before) - before
+	g.nextY = g.nextY + grew
+	return grew
+end
+
 local function attachSwitchButton(r, key, text, width, tipTitle, tipBody, onClick)
 	-- (#261) the pill is as wide as it was unless its words, as the game draws them (about 7% over the font table), need more: its label
 	-- stands 8 in from each end (a capsule's curve is under the words only past that), not 13, so the row beside it keeps its room
@@ -278,6 +353,7 @@ local function attachSwitchButton(r, key, text, width, tipTitle, tipBody, onClic
 	T.Tip(b, tipTitle, tipBody)
 	if key then st.controls[key] = b end
 	local g = r.group
+	local extra = 0
 	if g then
 		if not g.wuberExtraRows then
 			g.wuberExtraRows = {}
@@ -290,8 +366,9 @@ local function attachSwitchButton(r, key, text, width, tipTitle, tipBody, onClic
 		end
 		g.wuberExtraRows[#g.wuberExtraRows + 1] = { r = r, w = width }
 		fitExtraRows(g)
+		extra = Mod.widenRow(g, r, width)
 	end
-	return b
+	return b, extra
 end
 
 -- one small button at the row's right (fitted to its words unless a width is given)
@@ -788,9 +865,9 @@ local function keyRow(parent, y)
 	local tip = W.L["Press this key to click the big button, also with Wuber closed. Click Set, then press the key. Clear removes it."]
 	-- (design 2) its two buttons sit under the words (a row has one control at its right)
 	r, y = row(parent, y, W.L["Key for the big button"], W.L["None set"], tip, 82)
-	local set = T.Pill(r, W.L["Set"], "dark", 84, 28) -- wide enough for "Press..."
+	local set = T.Pill(r, W.L["Set"], "dark", Mod.pillW(W.L["Set"], 84, 28), 28) -- wide enough for "Press..."
 	set:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 16, 12)
-	local clear = T.Pill(r, W.L["Clear"], "dark", 66, 28)
+	local clear = T.Pill(r, W.L["Clear"], "dark", Mod.pillW(W.L["Clear"], 66, 28), 28)
 	clear:SetPoint("LEFT", set, "RIGHT", 8, 0)
 	local cap = CreateFrame("Frame", nil, r)
 	cap:SetAllPoints(r)
@@ -1088,7 +1165,7 @@ local function buildDriving(drive, dy)
 	local wr
 	wr, dy = row(drive, dy, W.L["How whispers leave"], W.L["Button: your click sends them."],
 		W.L["Button: each whisper goes out when you click the big button (the safe way). Chat box: Wuber types it, you press Enter. Off: riders are told nothing."], 84)
-	local seg = T.Segmented(wr, {
+	local seg = Mod.segmented(wr, {
 		{ value = "auto", label = "Button", tip = W.L["Your big-button click sends each whisper (falls back to the chat box if your whispers do not go through)."] },
 		{ value = "box", label = W.L["Chat box"], tip = W.L["Wuber puts each whisper in the chat box; Enter sends it."] },
 		{ value = "off", label = W.L["Off"], tip = W.L["No whispers at all."] },
@@ -1113,7 +1190,7 @@ local function buildDriving(drive, dy)
 	local lo = dopts()
 	local lv0 = lo.autoBlock ~= true and "off" or (lo.tellBlocked == true and "tell" or "quiet")
 	lr, dy = row(drive, dy, W.L["Riders who leave without paying"], W.L["You get a toast with Undo."], blkTip .. " " .. tellTip, 84)
-	local lseg = T.Segmented(lr, {
+	local lseg = Mod.segmented(lr, {
 		{ value = "tell", label = W.L["Block and tell them"], tip = blkTip .. " " .. tellTip },
 		{ value = "quiet", label = W.L["Block quietly"], tip = blkTip },
 		{ value = "off", label = W.L["Do nothing"], tip = W.L["Nothing happens: the rider stays unblocked and you only get a toast."] },
@@ -1220,7 +1297,7 @@ local function buildDriving2(drive, dy)
 	dy, lockRow = toggleRow(drive, dy, "drive.locked", W.L["Lock the big button"], W.L["No moving it by accident."],
 		W.L["Locked: shift-drag doesn't move the floating big button."],
 		function() return btn().locked == true end, function(on) btn().locked = on btnChanged() end)
-	attachSwitchButton(lockRow, "drive.resetPos", W.L["Reset place"], 90, W.L["Reset place"],
+	local _, grew = attachSwitchButton(lockRow, "drive.resetPos", W.L["Reset place"], 90, W.L["Reset place"],
 		W.L["Puts the floating big button back where it starts."], function()
 			if inCombat() then UI.Toast(W.L["After the fight"], "warn") return end
 			local was = btn().pos -- (decisions N) kept only in the Undo
@@ -1232,13 +1309,14 @@ local function buildDriving2(drive, dy)
 				btnChanged()
 			end, W.L["The big button is back in place"])
 		end)
+	dy = dy + grew -- (k4) the row grew when a longer language wrapped its words beside the pill (0 in English)
 	local orow
 	local showTip = W.L["Shows the floating big button (with the mini list under it) while the Wuber window is closed."]
 	local keepTip = W.L["Keeps the big button on screen while you're closed and whether or not anyone is in your list."]
 	local b0 = btn()
 	local os0 = b0.shown == false and "wuber" or (b0.keepClosed == true and "always" or "waiting")
 	orow, dy = row(drive, dy, W.L["Big button on screen"], "", showTip .. " " .. keepTip, 84)
-	local oseg = T.Segmented(orow, {
+	local oseg = Mod.segmented(orow, {
 		{ value = "always", label = W.L["Always"], tip = showTip .. " " .. keepTip },
 		{ value = "waiting", label = W.L["When riders wait"], tip = showTip },
 		{ value = "wuber", label = W.L["Only in Wuber"], tip = W.L["Hidden when Wuber is closed."] },
@@ -1285,7 +1363,7 @@ local function buildDriving2(drive, dy)
 	dy = dy + grow(bellRow, 36)
 	bellField:ClearAllPoints()
 	bellField:SetPoint("BOTTOMLEFT", bellRow, "BOTTOMLEFT", 8, 48)
-	local bellTest = T.Pill(bellRow, W.L["Test"], "dark", 64, 28)
+	local bellTest = T.Pill(bellRow, W.L["Test"], "dark", Mod.pillW(W.L["Test"], 64, 28), 28)
 	bellTest:SetPoint("BOTTOMLEFT", bellRow, "BOTTOMLEFT", 16, 12)
 	bellTest.fill:SetColor("raised")
 	bellTest:HookScript("OnLeave", function(self) self.fill:SetColor("raised") end)
@@ -1296,7 +1374,7 @@ local function buildDriving2(drive, dy)
 	end)
 	T.Tip(bellTest, W.L["Test"], W.L["Sends one test alert to your alert character: it should flash, beep and show a banner."])
 	st.controls["drive.bellTest"] = bellTest
-	local bellForget = T.Pill(bellRow, W.L["Forget"], "dark", 74, 28)
+	local bellForget = T.Pill(bellRow, W.L["Forget"], "dark", Mod.pillW(W.L["Forget"], 74, 28), 28)
 	bellForget:SetPoint("LEFT", bellTest, "RIGHT", 8, 0)
 	bellForget.fill:SetColor("raised")
 	bellForget:HookScript("OnLeave", function(self) self.fill:SetColor("raised") end)
@@ -1353,9 +1431,10 @@ local function buildRiding8(c, y)
 	y, tipsRow = toggleRow(c, y, "tips", W.L["Login tips"], W.L["A short tip inside Wuber the next time you open it."],
 		W.L["On: a small tip card shows when you open Wuber after login, each tip once. Off: none. Type /wuber tips for one now."],
 		tipsOn, setTips)
-	attachSwitchButton(tipsRow, "coach", W.L["Replay"], 64, W.L["Replay"],
+	local _, grew = attachSwitchButton(tipsRow, "coach", W.L["Replay"], 64, W.L["Replay"],
 		W.L["Shows the first-open tips again, from the first: how to find a driver, how paying works and where to sell summons."],
 		function() if UI.ReplayCoach then UI.ReplayCoach() end end)
+	y = y + grew -- (k4) as above
 	y = toggleRow(c, y, "flightOffers", W.L["Flight offers"], W.L["A summon that beats flying: beside the flight map, on it, and while you fly."],
 		W.L["Shows a faster summon at a flight master's map, and once mid-flight. Never in combat or during a ride. Off: no cards."],
 		function()
@@ -1388,8 +1467,8 @@ local function buildWindow8(rest, y)
 	local wr
 	wr, y = row(rest, y, W.L["Wide pages"], W.L["Some pages open out to two panes."],
 		W.L["Auto: pages that need room (the drivers, booking, trips, settings and the Drive screens) open wide when your game window has room. Always narrow: Wuber stays phone-sized. The button at the top of the window opens or closes a page too."], 84)
-	local resetW = 80 -- (gauntlet #43) the label's room is the width less the height: 64 left 34, too little for "Reset" at a big window scale
-	local seg = T.Segmented(wr, {
+	local resetW = Mod.pillW(W.L["Reset"], 80, 30) -- (gauntlet #43) the label's room is the width less the height: 64 left 34, too little for "Reset" at a big window scale
+	local seg = Mod.segmented(wr, {
 		{ value = "auto", label = W.L["Auto"], tip = W.L["Open wide where it helps, when there is room."] },
 		{ value = "narrow", label = W.L["Always narrow"], tip = W.L["Always phone-sized."] },
 	}, foldDB().narrow and "narrow" or "auto", function(v)

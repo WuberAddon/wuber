@@ -387,7 +387,7 @@ local function build(win)
 	local er
 	er, y = row(sound, y, W.L["Effects"], W.L["Portals, sparkles and celebrations."],
 		W.L["Full: every effect. Light: no full-screen effects, still badges. Off: no effects at all. Only the minimap button still pulses, while your summon is up or the big button has a click for you."], 84)
-	local fx = T.Segmented(er, {
+	local fx = RowsMod.segmented(er, {
 		{ value = "full", label = W.L["Full"], tip = W.L["Every effect, full screen portals included."] },
 		{ value = "light", label = W.L["Light"], tip = W.L["Effects in the window only, still badges."] },
 		{ value = "off", label = W.L["Off"], tip = W.L["No effects. Calm and quick."] },
@@ -441,7 +441,7 @@ local function build(win)
 	wr, y = row(winSec, y, W.L["Window size"], W.L["let go to apply"],
 		W.L["Makes the Wuber window bigger or smaller."], "slider")
 	y = y + RowsMod.grow(wr, 4)
-	local resetW = 64
+	local resetW = RowsMod.pillW(W.L["Reset"], 64, 26) -- (k4) as wide as its words need; English keeps 64
 	local sizeSlider = T.Slider(wr, INNER - 28 - resetW - 10, {
 		min = 0.6, max = 1.6, step = 0.05, value = scaleNow(),
 		format = function(v) return math.floor(v * 100 + 0.5) .. "%" end,
@@ -972,7 +972,8 @@ local function buildHelp(win)
 	local _, tipHead = paragraph(tipRow, 12, W.L["Tips"], HELP_HEAD_PX, "white", "bold", INNER - 140, 14)
 	local _, tipBody = paragraph(tipRow, 12, W.L["A short hint on the Ride tab."], HELP_PX, "muted", "regular", INNER - 140, 14)
 	help.tipRow, help.tipHead, help.tipBody = tipRow, tipHead, tipBody
-	local tipBtn = T.Pill(tipRow, W.L["Show a tip"], "dark", 112, 30)
+	help.tipW = RowsMod.pillW(W.L["Show a tip"], 112, 30) -- (k4) the words beside it keep to the room it leaves (helpLayout)
+	local tipBtn = T.Pill(tipRow, W.L["Show a tip"], "dark", help.tipW, 30)
 	tipBtn:SetPoint("RIGHT", tipRow, "RIGHT", -10, 0)
 	tipBtn.fill:SetColor("raised")
 	tipBtn:HookScript("OnLeave", function(self) self.fill:SetColor("raised") end)
@@ -984,7 +985,8 @@ local function buildHelp(win)
 	local _, bugHead = paragraph(bugRow, 12, W.L["Something not working?"], HELP_HEAD_PX, "white", "bold", INNER - 140, 14)
 	local _, bugBody = paragraph(bugRow, 12, W.L["Make a report to copy. Nothing is sent."], HELP_PX, "muted", "regular", INNER - 140, 14)
 	help.bugHead, help.bugBody = bugHead, bugBody
-	local bugBtn = T.Pill(bugRow, W.L["Report a bug"], "dark", 112, 30)
+	help.bugW = RowsMod.pillW(W.L["Report a bug"], 112, 30)
+	local bugBtn = T.Pill(bugRow, W.L["Report a bug"], "dark", help.bugW, 30)
 	bugBtn:SetPoint("RIGHT", bugRow, "RIGHT", -10, 0)
 	bugBtn.fill:SetColor("raised")
 	bugBtn:HookScript("OnLeave", function(self) self.fill:SetColor("raised") end)
@@ -1031,7 +1033,8 @@ function Mod.helpLayout(w)
 	urlCard:SetHeight(noteY + 12)
 	y = y + noteY + 12 + 8
 	y = placePara(help.footer, y + 4, inner) + 16
-	local function row(card, head, body)
+	local function row(card, head, body, pw)
+		local rw = rw - math.max(0, (pw or 112) - 112) -- (k4) a wider pill takes its extra width from the words' room
 		card:SetWidth(inner)
 		card:ClearAllPoints()
 		card:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -y)
@@ -1041,9 +1044,9 @@ function Mod.helpLayout(w)
 		card:SetHeight(h)
 		return h
 	end
-	y = y + row(help.tipRow, help.tipHead, help.tipBody) + 8
+	y = y + row(help.tipRow, help.tipHead, help.tipBody, help.tipW) + 8
 	help.tops[#help.cards + 1] = y -- the bug row
-	y = y + row(help.bugRow, help.bugHead, help.bugBody) + 16
+	y = y + row(help.bugRow, help.bugHead, help.bugBody, help.bugW) + 16
 	c:SetHeight(y)
 	help.height = y
 end
@@ -1420,6 +1423,16 @@ function Mod.foldBuild(holder)
 	nav.help.mark = T.Text(nav.help, "body", "glow", "RIGHT", "bold")
 	nav.help.mark:SetPoint("RIGHT", nav.help, "RIGHT", -14, 0)
 	nav.help.mark:SetText("?")
+	-- (k4) a longer name stops before the ? and may take a second line; English fits as it is and keeps its width
+	do
+		local room = WIDE.navW - PAD - 36 - 16
+		if (tonumber(T.MeasureText(nav.help.label.wuberText or "", "body", "medium")) or 0) * 1.05 > room then
+			nav.help.label:SetWidth(room)
+			T.Lines(nav.help.label, 2)
+			Try(nav.help.label, "SetWordWrap", true)
+			nav.help.label:SetHeight((N(nav.help.label:GetHeight()) or 19) * 2) -- a fixed height is a line limit: room for the two lines
+		end
+	end
 	safeScript(nav.help, "OnClick", function() UI.OpenHelp("settings") end)
 	-- the bug report, a link under Help
 	nav.bug = navRow(nav, "bug", W.L["Report a bug"], W.L["Opens a short report to copy. Nothing is sent."], WIDE.navW - PAD)

@@ -53,9 +53,9 @@ local function onRide()
 	ui.peek = nil -- the ride moved on: back to its screen
 	local who, dest, price = rv.short, rv.dest, money(rv.price)
 	if rv.portalUp then
-		UI.Toast(W.Lf("Accept the summon to %s!", dest), "summon")
+		UI.Toast(W.Lf("Accept the summon to %s!", W.PlaceLabel(dest)), "summon")
 	elseif rv.state == "accepted" then
-		UI.Toast(W.Lf("%s accepted - %s to %s", who, price, dest), "found")
+		UI.Toast(W.Lf("%s accepted - %s to %s", who, price, W.PlaceLabel(dest)), "found")
 	elseif rv.state == "invited" then
 		if invitePending(rv) and not (rv.raw and W.Plain(rv.raw.autoAccepted) == true) then
 			UI.Toast(W.Lf("%s invited you. Accept the invite.", who), "info")
@@ -63,7 +63,7 @@ local function onRide()
 			UI.Toast(W.Lf("Joining %s's group", who), "info")
 		end
 	elseif rv.state == "arrived" then
-		UI.Toast(W.Lf("You've arrived in %s", dest), "found")
+		UI.Toast(W.Lf("You've arrived in %s", W.PlaceLabel(dest)), "found")
 		-- something still due: the app opens on the pay screen (UI.Rider.Pay; once per ride, not in combat)
 		if UI.OpenForPay then UI.OpenForPay("arrived") end
 	elseif rv.state == "paying" then
@@ -284,9 +284,9 @@ local function onlineToast(kind, driver, count)
 	local text
 	if kind == "fav" then
 		if count > 1 then
-			text = W.Lf("%s favourites online · %s %s to %s", count, d.short, money(d.price), d.dest)
+			text = W.Lf("%s favourites online · %s %s to %s", count, d.short, money(d.price), W.PlaceLabel(d.dest))
 		else
-			text = W.Lf("%s is online · %s to %s", d.short, money(d.price), d.dest)
+			text = W.Lf("%s is online · %s to %s", d.short, money(d.price), W.PlaceLabel(d.dest))
 		end
 	else
 		-- a pinned bounty's place is served now: say so; the bounty ends
@@ -300,12 +300,12 @@ local function onlineToast(kind, driver, count)
 		local same = bplace and type(W.SamePlace) == "function" and call(W.SamePlace, bplace, d.dest) == true
 		if same then
 			if ui.bountyServed and ui.bountyServed.at and now() - ui.bountyServed.at < 10 then return end
-			text = W.Lf("%s now summons to %s · %s. Your bounty ended.", d.short, d.dest, money(d.price))
+			text = W.Lf("%s now summons to %s · %s. Your bounty ended.", d.short, W.PlaceLabel(d.dest), money(d.price))
 			ui.bountyServed = { place = bplace, at = now() }
 		elseif count > 1 then
-			text = W.Lf("%s drivers to %s are online · from %s", count, d.dest, money(d.price))
+			text = W.Lf("%s drivers to %s are online · from %s", count, W.PlaceLabel(d.dest), money(d.price))
 		else
-			text = W.Lf("A driver to %s is online · %s %s", d.dest, d.short, money(d.price))
+			text = W.Lf("A driver to %s is online · %s %s", W.PlaceLabel(d.dest), d.short, money(d.price))
 		end
 	end
 	UI.Toast(text, kind, function() UI.Show("confirm", d.key) end)
@@ -317,7 +317,7 @@ W.Listen("BOUNTY", function(kind, b, why, who)
 	if not b and why == "served" then
 		local place = ui.bountyPlace
 		if place and not (ui.bountyServed and ui.bountyServed.at and now() - ui.bountyServed.at < 10) and not inCombat() then
-			UI.Toast(W.Lf("%s now summons to %s. Your bounty ended.", S(who) and W.Short(S(who)) or W.L["A driver"], place), "watch")
+			UI.Toast(W.Lf("%s now summons to %s. Your bounty ended.", S(who) and W.Short(S(who)) or W.L["A driver"], W.PlaceLabel(place)), "watch")
 			ui.bountyServed = { place = place, at = now() }
 		end
 	end
@@ -570,7 +570,13 @@ local function wireRank(f)
 	Try(f.sub, "SetWordWrap", true)
 	Try(f.sub, "SetMaxLines", 2)
 	-- the brag pill: the same dark pill every share pill is (T.Pill), never a colour of its own
-	local p = T.Pill(body, W.L["Tell the guild"], "dark", 124, 30)
+	-- (a longer word in another language: as wide as its words, as the share pills are; English keeps 124)
+	local pw = 124
+	if type(T.MeasureText) == "function" then
+		local okm, m = pcall(T.MeasureText, W.L["Tell the guild"], "sub", "medium")
+		if okm and tonumber(m) then pw = math.max(pw, math.ceil(tonumber(m) * 1.06) + 32) end
+	end
+	local p = T.Pill(body, W.L["Tell the guild"], "dark", pw, 30)
 	p:SetPoint("TOPLEFT", f.sub, "BOTTOMLEFT", 0, -14)
 	T.Tip(p, W.L["Tell the guild"], W.L["Posts one line in guild chat, on this click: your new title and your verified summons. Party or raid chat when you have no guild. Once for each title."])
 	p:Hide()

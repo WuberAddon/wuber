@@ -143,6 +143,10 @@ function Mod.linesFor(fs, text, px, room)
 		else
 			cur = try
 		end
+		-- (k4) a run with no spaces (Chinese) wider than the room breaks inside the word: a line for each room it fills
+		-- (a word that fits, always so in English, adds nothing)
+		local ww = room > 0 and width(cur) or 0
+		if ww > room then n, cur = n + math.ceil(ww / room) - 1, "" end
 	end
 	return n
 end
@@ -163,7 +167,7 @@ local function buildOptionsPage()
 	f.status = T.Text(f, "sub", "muted", "LEFT", "regular")
 	f.status:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -88)
 	f.status:SetText("")
-	f.openBtn = T.Pill(f, W.L["Open Wuber settings"], "dark", 180, 32)
+	f.openBtn = T.Pill(f, W.L["Open Wuber settings"], "dark", RowsMod.pillW(W.L["Open Wuber settings"], 180, 32), 32)
 	f.openBtn:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -48)
 	safeScript(f.openBtn, "OnClick", function()
 		if InCombatLockdown and InCombatLockdown() then

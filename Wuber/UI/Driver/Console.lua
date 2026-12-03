@@ -74,6 +74,17 @@ local DR = W.Drive
 
 local D = W.Driver
 
+-- (w4) D.WrapLines(fs, n): the label may take n lines. T.Lines does it where Inter is the font; a client whose language has none
+-- (T.poppins false: Russian, Korean, Chinese) has T.Fit off, so the wrap is turned on here.
+function D.WrapLines(fs, n)
+	T.Lines(fs, n)
+	if T.poppins == false then
+		fs.wuberLines = n
+		Try(fs, "SetWordWrap", true)
+		fs.wuberWrapped = true
+	end
+end
+
 local ui -- the built tab (D.ui for tests)
 local refreshNow -- (below)
 
@@ -574,6 +585,8 @@ function D.DrawConsoleSide(v)
 			local textH = math.max(16, lines * 15)
 			local rankH = 12 + textH + 8 + 6 + 12
 			p.rank.text:SetText(line)
+			-- (w4) a line the smaller size still cuts (another language): the label wraps (the card is already as tall as the lines)
+			if lines > 1 and T.TextWidth(p.rank.text) > lineW then D.WrapLines(p.rank.text, lines) end
 			local curAt = info.rung and type(W.RANKS) == "table" and W.RANKS[info.rung] and N(W.RANKS[info.rung].at) or 0
 			local nextAt = N(info.nextAt)
 			local frac = (nextAt and nextAt > curAt) and ((n - curAt) / (nextAt - curAt)) or 1

@@ -338,7 +338,7 @@ local function buildDone(body)
 		-- what was really paid (the tip included) when the trade said so, else the fare
 		local paid = rv.raw and N(rv.raw.paid)
 		paid = (paid and paid > 0) and paid or rv.price
-		s.title:SetText(rv.dest .. ((paid and paid > 0) and (" · " .. W.Lf("Paid %s to %s", money(paid), rv.payto or rv.short)) or ""))
+		s.title:SetText(W.PlaceLabel(rv.dest) .. ((paid and paid > 0) and (" · " .. W.Lf("Paid %s to %s", money(paid), rv.payto or rv.short)) or ""))
 		s.centreTop()
 		rate.q:SetText(W.Lf("Thank you for\nriding with %s", rv.short))
 		local habit = adv and UI.HabitLine and UI.HabitLine(rv.driverKey) or nil

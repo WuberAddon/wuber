@@ -272,6 +272,23 @@ local function pillText(h)
 	return "sub", "medium"
 end
 
+-- (wave 4) T.GrowPill(pill): a one-line pill whose label is still too wide after T.Fit's smallest size (a long word in
+-- another language) grows to hold it, from the width it was given (the minimum): English fits already, so nothing there
+-- changes. Not automatic: a caller calls it where the pill has room to grow (its neighbours sit clear of the new width).
+function T.GrowPill(b)
+	local h = tonumber((b:GetHeight())) or 0
+	local lab = b.label
+	if h >= 34 or type(lab) ~= "table" or not lab.wuberBase then return end
+	local text = lab.wuberText
+	if type(text) ~= "string" or text == "" then return end
+	local need = math.ceil(T.TextWidth(lab, text) * 1.08) + h
+	local have = tonumber((b:GetWidth())) or 0
+	if need > have + 1 then
+		b:SetWidth(need)
+		lab.wuberRoom = need - h
+	end
+end
+
 function T.Pill(parent, text, style, w, h, name, template)
 	w, h = w or 140, h or 44
 	local b = CreateFrame("Button", name, parent, template)

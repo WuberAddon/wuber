@@ -132,12 +132,15 @@ function X.install(L, W)
 			run = function(w) return edit.run(w) end,
 			post = function(w)
 				local list = tipped(w)
+				-- the chip tip's last words in the client's own language (English: ".\nTap to put it where the cursor is.")
+				local pre, post = w.Lf("%s.\nTap to put it where the cursor is.", "\1"):match("^(.-)\1(.*)$")
+				local mark = (post and #post >= #(pre or "")) and post or pre
 				local pick
 				for _, f in ipairs(list) do
 					local text = f.wuberTip.text
 					if type(text) == "function" then
 						local ok, got = pcall(text, f)
-						if ok and type(got) == "string" and got:find("Tap to put it", 1, true) then pick = pick or f end
+						if ok and type(got) == "string" and mark and mark ~= "" and got:find(mark, 1, true) then pick = pick or f end
 					end
 				end
 				return show(w, pick)

@@ -192,7 +192,7 @@ local function drawStatus(v)
 	end
 	-- 2+ stations: one price, each Warlock summons where they stand
 	local nst = #D.Stations()
-	v.fare.text:SetText(nst >= 2 and W.Plural(nst, "%2$s to %1$d place", "%2$s to %1$d places", T.Code("gold") .. money(Price()) .. "|r") or W.Lf("%s to %s", T.Code("gold") .. money(Price()) .. "|r", Dest()))
+	v.fare.text:SetText(nst >= 2 and W.Plural(nst, "%2$s to %1$d place", "%2$s to %1$d places", T.Code("gold") .. money(Price()) .. "|r") or W.Lf("%s to %s", T.Code("gold") .. money(Price()) .. "|r", W.PlaceLabel(Dest())))
 	setShown(v.fare, not helper)
 	local rides, copper = D.Today()
 	s.gold:SetText(copper > 0 and money(copper) or "0g")
@@ -565,9 +565,9 @@ local function filterChip(parent)
 		if ui2 then ui2.stationFilter = self.place end
 		D.Refresh(true)
 	end)
-	T.Tip(b, function(self) return self.place or W.L["All places"] end, function(self)
+	T.Tip(b, function(self) return W.PlaceLabel(self.place) or W.L["All places"] end, function(self)
 		if not self.place then return W.L["Show the riders for every place your crew summons to."] end
-		return self.ready and W.Lf("Show only riders summoned at %s.", self.place) or W.Lf("Show only riders summoned at %s (not enough people there to click the portal yet).", self.place)
+		return self.ready and W.Lf("Show only riders summoned at %s.", W.PlaceLabel(self.place)) or W.Lf("Show only riders summoned at %s (not enough people there to click the portal yet).", W.PlaceLabel(self.place))
 	end)
 	return b
 end
@@ -582,7 +582,7 @@ local function drawFilter(v, y, stations)
 	local items = { { label = W.L["All"] } }
 	local seen = false
 	for _, st in ipairs(stations) do
-		items[#items + 1] = { label = W.Clean(S(st.place), 16), place = S(st.place), ready = D.StationReady(st), off = st.open == false }
+		items[#items + 1] = { label = W.Clean(W.PlaceLabel(S(st.place)), 16), place = S(st.place), ready = D.StationReady(st), off = st.open == false }
 		if S(st.place) == v.stationFilter then seen = true end
 	end
 	if not seen then v.stationFilter = nil end
@@ -671,7 +671,7 @@ local function drawQueue(v, y, t)
 		v.empty:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -y)
 		local open = IsOpen() or helper
 		if #all > 0 then
-			v.empty.text:SetText(W.Lf("Nobody at %s right now", tostring(v.stationFilter)))
+			v.empty.text:SetText(W.Lf("Nobody at %s right now", W.PlaceLabel(tostring(v.stationFilter))))
 			v.empty.sub:SetText(W.L["Tap All to see every rider"])
 		elseif not open then
 			v.empty.text:SetText(W.L["You're closed"])
@@ -1097,7 +1097,7 @@ local function drawProvider(v)
 			v.cards[i] = card
 		end
 		card.name:SetText(short(r.buyer))
-		card.info:SetText(W.Lf("to %s", S(r.dest) or "?") .. "  ·  " .. money(r.price))
+		card.info:SetText(W.Lf("to %s", W.PlaceLabel(S(r.dest)) or "?") .. "  ·  " .. money(r.price))
 		local st = S(r.stage) or S(r.state) or ""
 		card.state:SetText((st:gsub("^%l", string.upper)))
 		card:ClearAllPoints()

@@ -50,7 +50,7 @@ function X.install(L, W)
 				if r ~= true then return r end
 				local Find, Panel = w.Mod("UI.Settings.Find"), w.Mod("UI.Settings.Panel")
 				local hit
-				for _, m in ipairs(Find.match("what wuber sends")) do if m.label == "What Wuber sends" then hit = m end end
+				for _, m in ipairs(Find.match(w.L["What Wuber sends"]:lower())) do if m.label == w.L["What Wuber sends"] then hit = m end end
 				if not hit then return "the search does not find the row" end
 				Panel.openResult(hit)
 				local st = w.UI.settings

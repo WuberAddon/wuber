@@ -427,7 +427,7 @@ local function CornerButton()
 			local Th = W.Theme
 			if not (Th and Th.TipShow and self.place) then return end
 			-- (design 4) Wuber's own tip card: a frame under UIParent, never under the game's map
-			Th.TipShow(self, W.L["Ride here"], W.Lf("Opens Wuber on %s: its drivers, cheapest first. Ctrl-click a place on the map does the same.", tostring(self.place.name)), "ANCHOR_TOP")
+			Th.TipShow(self, W.L["Ride here"], W.Lf("Opens Wuber on %s: its drivers, cheapest first. Ctrl-click a place on the map does the same.", W.PlaceLabel(tostring(self.place.name))), "ANCHOR_TOP")
 		end)
 	end)
 	b:SetScript("OnLeave", function(self)
@@ -660,8 +660,8 @@ local function UpdateHover()
 		local p = place or hover.place
 		if b.place ~= p then
 			b.place = p
-			b.text:SetText(W.Lf("Ride here: %s", tostring(p.name)))
-			b:SetWidth(TextWidth(b.text, W.Lf("Ride here: %s", tostring(p.name))) + 28)
+			b.text:SetText(W.Lf("Ride here: %s", W.PlaceLabel(tostring(p.name)))) -- (display only: b.place keeps the English name)
+			b:SetWidth(TextWidth(b.text, W.Lf("Ride here: %s", W.PlaceLabel(tostring(p.name)))) + 28)
 		end
 		local okl, level = call(WorldMapFrame.ScrollContainer, "GetFrameLevel")
 		level = okl and W.Num(level) or 1

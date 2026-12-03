@@ -788,10 +788,26 @@ local function paraLines(text, px, weight, room, slack)
 	for line in (tostring(text or "") .. "\n"):gmatch("([^\n]*)\n") do
 		local n, cur = 1, ""
 		for word in line:gmatch("%S+") do
-			local try = cur == "" and word or (cur .. " " .. word)
+			-- (wave 4) Chinese and Japanese have no spaces: each character may end a line, so a word holding such characters is
+			-- measured piece by piece (a word without them is the one piece it always was)
+			local pieceList = word:find("[\227-\233\239]") and {} or nil
+			if pieceList then
+				local at = 1
+				while at <= #word do
+					local s, e = word:find("^[\227-\233\239][\128-\191]*", at)
+					if not s then s, e = word:find("^[^\227-\233\239]+", at) end
+					pieceList[#pieceList + 1] = word:sub(s, e)
+					at = e + 1
+				end
+			end
+			local whole = word
+			for p = 1, pieceList and #pieceList or 1 do
+			word = pieceList and pieceList[p] or whole
+			local try = cur == "" and word or (cur .. ((pieceList and p > 1) and "" or " ") .. word)
 			-- (#265 #269 #270) 7% over the font table (was 4): the game draws small text about 6% wider than the font table (2.4.3 run 3);
 			-- a spare line costs a little height, a cut line loses words
 			if cur ~= "" and T.MeasureText(try, px, weight) * (slack or 1.07) > room then n, cur = n + 1, word else cur = try end
+			end
 		end
 		total = total + n
 	end
@@ -845,6 +861,9 @@ function T.Para(parent, px, colour, width, weight)
 	Try(fs, "SetJustifyV", "TOP")
 	fs.paraW = width
 	function fs.SetPara(self, text)
+		-- (wave 4) Chinese is written without spaces: the game must be allowed to wrap between characters (English: as built)
+		local cjk = W.Locale and W.Locale.Code and (W.Locale.Code() == "zhCN" or W.Locale.Code() == "zhTW") or false
+		if cjk ~= (self.paraCJK or false) then self.paraCJK = cjk Try(self, "SetNonSpaceWrap", cjk) end
 		local lines = paraLines(text, px, weight or "regular", self.paraW, self.paraSlack)
 		-- one line: as it always was; each further line adds the label's own step (its drawn size and line spacing)
 		local step = T.DrawnSize(px) + (tonumber(Try(self, "GetSpacing")) or T.Spacing(px))

@@ -176,7 +176,7 @@ local function buildMinimap()
 		for _, d in ipairs(list) do if d.state == "open" then open = open + 1 end end
 		lines[#lines + 1] = { W.Plural(open, "%d driver open now", "%d drivers open now"), "white" }
 		local rv = rideView()
-		if rideActive(rv) then lines[#lines + 1] = { W.Lf("Your ride: %s to %s", rv.short, rv.dest), "glow" } end
+		if rideActive(rv) then lines[#lines + 1] = { W.Lf("Your ride: %s to %s", rv.short, W.PlaceLabel(rv.dest)), "glow" } end
 		local drive = UI.DriveSummary and UI.DriveSummary()
 		if drive then lines[#lines + 1] = { drive, "white" } end
 		if call(W.Advanced) == false then

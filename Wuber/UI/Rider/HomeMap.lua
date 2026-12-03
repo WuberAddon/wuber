@@ -194,7 +194,7 @@ local function mapPin(m, i)
 		if d.creator then lines[#lines + 1] = { W.L["Wuber founder"], "gold" } end
 		local look = T.PioneerLook(d.key) -- the shipped list only
 		if look then lines[#lines + 1] = { T.PIONEER[look].tip, T.PIONEER[look].colour } end
-		lines[#lines + 1] = W.Lf("%s · to %s", d.name, d.dest)
+		lines[#lines + 1] = W.Lf("%s · to %s", d.name, W.PlaceLabel(d.dest))
 		lines[#lines + 1] = { money(d.price), "gold" }
 		lines[#lines + 1] = { d.state == "open" and W.L["Click to request"] or W.L["Click to see this driver"], "glow" }
 		T.TipShow(self, d.service, lines, "ANCHOR_RIGHT")
@@ -418,7 +418,7 @@ local function updateMap(m, list)
 			if pos and pos >= 1 and rv.rank < RIDE_RANK.summoning and rv.rank >= RIDE_RANK.accepted then
 				m.ride:SetLabel((pos == 1 and W.L["You're next"] or W.Lf("You're %s in line", ordinal(pos))) .. " · " .. rv.short)
 			else
-				m.ride:SetLabel(W.Lf("Your ride · %s to %s", rv.short, rv.dest))
+				m.ride:SetLabel(W.Lf("Your ride · %s to %s", rv.short, W.PlaceLabel(rv.dest)))
 			end
 		end
 		setShown(m.ride, on)

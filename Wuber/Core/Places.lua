@@ -3,7 +3,7 @@
 --   positions and travel time saved.
 -- API: W.PLACES, W.CleanDest, W.NormPlace, W.ExactPlace, W.FindPlace, W.SearchPlaces, W.PlaceAt,
 --   W.MyPosition, W.DestHere, W.SamePlace, W.ZoneHere, W.SPAM_WORDS, W.SpamReason, W.SentenceSpam,
---   W.CleanService,
+--   W.CleanService, W.PlaceLabel,
 --   W.ValidDest, W.WorldPos, W.PlaceWorld, W.CROSSINGS, W.SUMMON_SECS, W.TravelSaved, W.TimeValue
 -- Internals: call, exact
 -- Uses: Core.Words (W.Words, the blocked-word lists)
@@ -17,6 +17,8 @@
 -- on that map (x, y from 0 to 1), so a pin can be placed, plus the names riders type.
 --
 --   W.PLACES               the list (see the fields below)
+--   W.PlaceLabel(name)     the text to SHOW for a place (a name or a W.PLACES entry): the client's own map name for a
+--                          city or zone when Wuber shows a language, else the English name given. Display only.
 --   W.NormPlace(text)      "Light's Hope" -> "lights hope"
 --   W.FindPlace(text)      a place from what a rider typed ("uc", "org", "booty"), or nil
 --   W.SearchPlaces(text)   every place that starts with / contains what was typed
@@ -174,6 +176,26 @@ for _, p in ipairs(W.PLACES) do
 		p.names[i] = n
 		if n ~= "" and not byName[n] then byName[n] = p end
 	end
+end
+
+-- The text to SHOW for a place. Given a place name (or a W.PLACES entry): for a city or zone with a map, on a client whose
+-- language Wuber shows, the client's own map name; otherwise exactly what was given (nil stays nil). The English name
+-- stays the identity everywhere it is sent, saved, compared or looked up: use this only at a draw call.
+local shownByName = {}
+for _, p in ipairs(W.PLACES) do
+	if (p.kind == "city" or p.kind == "zone") and p.mapID and not shownByName[p.name] then shownByName[p.name] = p end
+end
+function W.PlaceLabel(place)
+	local given = place
+	if type(place) == "table" then given = place.name end
+	if type(given) ~= "string" then return place end
+	local loc = W.Locale
+	if not (loc and loc.Active and loc.Active()) then return given end
+	local p = shownByName[given]
+	if not p or not (C_Map and C_Map.GetMapInfo) then return given end
+	local okc, info = pcall(C_Map.GetMapInfo, p.mapID)
+	if okc and type(info) == "table" and type(info.name) == "string" and info.name ~= "" then return info.name end
+	return given
 end
 
 -- The place a name belongs to exactly (any of its names, "the" in front or not), or nil.

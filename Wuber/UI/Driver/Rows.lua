@@ -151,7 +151,7 @@ function D.RowTip(c)
 	local pass = D.Passphrase(c)
 	if pass then lines[#lines + 1] = W.Lf("Passphrase: %s (the rider sees the same words).", pass) end
 	if D.CustomerTip then D.CustomerTip(c, lines) end -- round 9: the note and the Gifted stamp
-	if S(c.station) and #D.Stations() >= 2 then lines[#lines + 1] = W.Lf("Summoned at %s.", S(c.station)) end
+	if S(c.station) and #D.Stations() >= 2 then lines[#lines + 1] = W.Lf("Summoned at %s.", W.PlaceLabel(S(c.station))) end
 	local payee = D.PayeeName(c)
 	if payee and c.payeeBlind then
 		lines[#lines + 1] = W.Lf("%s has no Wuber, so nobody sees the trade: ask %s if they paid, then Mark as paid.", payee, payee)
@@ -588,7 +588,7 @@ D.LayRow = layRow
 -- the station chip (2+ stations only)
 local function paintStation(r, place)
 	if place then
-		r.station:SetChip(W.Clean(place, 14), "glow")
+		r.station:SetChip(W.Clean(W.PlaceLabel(place), 14), "glow")
 		r.station:Show()
 	else
 		r.station:Hide()
@@ -788,8 +788,8 @@ local function leadForms(c, what, src)
 	add(q)
 	local place = S(c.askedFor) or S(dr("DestIn", msg))
 	if place then
-		if src then add(W.Lf("asked for %s · %s", place, src)) end
-		add(W.Lf("asked for %s", place))
+		if src then add(W.Lf("asked for %s · %s", W.PlaceLabel(place), src)) end
+		add(W.Lf("asked for %s", W.PlaceLabel(place)))
 	end
 	add(SHORT_SRC[c.source or ""] or W.L["asked for a summon"])
 	return forms

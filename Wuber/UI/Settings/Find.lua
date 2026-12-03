@@ -320,7 +320,18 @@ local function fitHint(box)
 	local pick = HINTS[#HINTS]
 	for _, text in ipairs(HINTS) do
 		hint:SetText(text)
-		if T.TextWidth(hint, text) <= room then pick = text break end
+		-- (k4) at the font's own size and the game's 7% over its font table (a text already made smaller to fit does not count)
+		local base = type(T.MeasureText) == "function" and hint.wuberBase and (N(T.MeasureText(text, hint.wuberBase, hint.wuberWeight)) or 0) or 0
+		if math.max(T.TextWidth(hint, text), base) * 1.07 <= room then pick = text break end
+	end
+	-- none fits: the last one stays whole, a size smaller (T.Fit, with the same 7% spare) rather than cut; English picks one that fits
+	if pick == HINTS[#HINTS] and not (hint.wuberBase and (N(T.MeasureText(pick, hint.wuberBase, hint.wuberWeight)) or 0) * 1.07 <= room) then
+		hint.wuberRoom, hint.wuberSpare = room, 1.07
+		T.Lines(hint, 2) -- the box is tall enough for a second line; English never gets here
+		Try(hint, "SetWordWrap", true)
+	else
+		hint.wuberRoom, hint.wuberSpare = nil, nil
+		if hint.wuberLines then hint.wuberLines = nil Try(hint, "SetWordWrap", false) end
 	end
 	hint:SetText(pick)
 	box.hintText = pick
@@ -454,7 +465,12 @@ function Mod.build(p)
 	f.none.sub:SetPoint("TOP", f.none.head, "BOTTOM", 0, -6)
 	f.none.sub:SetWidth(INNER)
 	f.none.sub:SetText(W.L["Try another word, like sound, invite or map."])
-	f.none.clear = T.Pill(f.none, W.L["Clear"], "dark", 96, 30)
+	-- (k4) a longer language wraps onto more lines instead of being cut (English fits one line, far inside)
+	if (N(T.MeasureText(f.none.sub.wuberText or "", "caption", "regular")) or 0) * 1.07 > INNER then
+		T.Lines(f.none.sub, 3)
+		Try(f.none.sub, "SetWordWrap", true)
+	end
+	f.none.clear = T.Pill(f.none, W.L["Clear"], "dark", RowsMod.pillW(W.L["Clear"], 96, 30), 30)
 	f.none.clear:SetPoint("TOP", f.none.sub, "BOTTOM", 0, -14)
 	f.none.clear.fill:SetColor("raised")
 	f.none.clear:HookScript("OnLeave", function(self) self.fill:SetColor("raised") end)

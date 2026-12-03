@@ -174,7 +174,7 @@ local function tooltipLine(d, price, fallbackPlace)
 	wait = math.max(1, math.floor(wait + 0.5))
 	-- (decisions H, the author's words) the price beside the wait: the time first with no "about", then "costing" and
 	-- the gold price. The flying sentence after it is a time alone and keeps "about".
-	local line = W.Lf("%s · summon to %s · %s sec · costing %s", driverName(d), place, wait, T.Code("gold") .. money(price) .. "|r")
+	local line = W.Lf("%s · summon to %s · %s sec · costing %s", driverName(d), W.PlaceLabel(place), wait, T.Code("gold") .. money(price) .. "|r")
 	local secs = type(W.FlightTime) == "function" and N((call(W.FlightTime, nil, place))) or nil
 	if secs and secs > 0 then
 		local mins = math.max(1, math.floor(secs / 60 + 0.5))
