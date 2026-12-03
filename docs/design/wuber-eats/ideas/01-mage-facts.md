@@ -29,13 +29,13 @@ Cast time: **3.0 sec** for all ranks. Stack size: **20**. Tradeable: **Yes**. Lo
 
 | Rank | Mage Level Learned | Item Created | Min Level to Drink | Items / Cast (at learn -> cap) | Mana Cost | Restore Amount & Duration | How Learned | Source |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| Rank 1 | 4 | Conjured Water | 1 | 2 -> 20 | 30 | 151 mana over 18 sec | Mage Trainer | web: https://wowpedia.fandom.com/wiki/Conjure_Water |
-| Rank 2 | 10 | Conjured Fresh Water | 5 | 2 -> 20 | 60 | 436 mana over 21 sec | Mage Trainer | web: https://wowpedia.fandom.com/wiki/Conjure_Water |
-| Rank 3 | 20 | Conjured Purified Water | 15 | 2 -> 20 | 180 | 835 mana over 24 sec | Mage Trainer | web: https://wowpedia.fandom.com/wiki/Conjure_Water |
-| Rank 4 | 30 | Conjured Spring Water | 25 | 2 -> 20 | 300 | 1,344 mana over 27 sec | Mage Trainer | web: https://wowpedia.fandom.com/wiki/Conjure_Water |
-| Rank 5 | 40 | Conjured Mineral Water | 35 | 2 -> 20 | 420 | 1,992 mana over 30 sec | Mage Trainer | web: https://wowpedia.fandom.com/wiki/Conjure_Water |
-| Rank 6 | 50 | Conjured Sparkling Water | 45 | 2 -> 20 | 600 | 2,934 mana over 30 sec | Mage Trainer | web: https://wowpedia.fandom.com/wiki/Conjure_Water |
-| Rank 7 | 60 | Conjured Crystal Water | 55 | 10 -> 20 | 780 | 4,200 mana over 30 sec | Quest *Arcane Refreshment* (Dire Maul) in Classic; Trainer in TBC | web: https://wowpedia.fandom.com/wiki/Conjure_Water |
+| Rank 1 | 4 | Conjured Water | 1 | 2 -> 20 | 60 | 151 mana over 18 sec | Mage Trainer | web: https://classicdb.ch/?spell=5504 |
+| Rank 2 | 10 | Conjured Fresh Water | 5 | 2 -> 20 | 105 | 436 mana over 21 sec | Mage Trainer | web: https://classicdb.ch/?spell=5505 |
+| Rank 3 | 20 | Conjured Purified Water | 15 | 2 -> 20 | 180 | 835 mana over 24 sec | Mage Trainer | web: https://classicdb.ch/?spell=5506 |
+| Rank 4 | 30 | Conjured Spring Water | 25 | 2 -> 20 | 285 | 1,344 mana over 27 sec | Mage Trainer | web: https://classicdb.ch/?spell=6127 |
+| Rank 5 | 40 | Conjured Mineral Water | 35 | 2 -> 20 | 420 | 1,992 mana over 30 sec | Mage Trainer | web: https://classicdb.ch/?spell=10138 |
+| Rank 6 | 50 | Conjured Sparkling Water | 45 | 2 -> 20 | 585 | 2,934 mana over 30 sec | Mage Trainer | web: https://classicdb.ch/?spell=10139 |
+| Rank 7 | 60 | Conjured Crystal Water | 55 | 10 -> 20 | 780 | 4,200 mana over 30 sec | Quest *Arcane Refreshment* (Dire Maul) in Classic; Trainer in TBC | web: https://classicdb.ch/?spell=10140 |
 | Rank 8 (TBC) | 65 | Conjured Mountain Spring Water | 60 | 10 -> 20 | ~810 | 5,100 mana over 30 sec | Mage Trainer (TBC); availability on WoW Forever 16001 | UNVERIFIED |
 | Rank 9 (TBC) | 70 | Conjured Glacier Water | 65 | 20 | 885 | 7,200 mana over 30 sec | Tome of Conjure Water IX (Outland drop); availability on WoW Forever 16001 | UNVERIFIED |
 
@@ -76,11 +76,11 @@ Cast time: **3.0 sec**. Stack size: **1 (Unique per gem name)**. Tradeable: **No
 
 | Spell / Gem | Rank | Mage Level Learned | Charges | Mana Restored | Mana Cost | Tradeable | Source |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| Conjure Mana Agate | 1 | 28 | 1 | 390–410 | ~75% base mana | No (Soulbound) | web: https://wowpedia.fandom.com/wiki/Conjure_Mana_Gem |
-| Conjure Mana Jade | 2 | 38 | 1 | 585–615 | ~75% base mana | No (Soulbound) | web: https://wowpedia.fandom.com/wiki/Conjure_Mana_Gem |
-| Conjure Mana Citrine | 3 | 48 | 1 | 829–871 | ~75% base mana | No (Soulbound) | web: https://wowpedia.fandom.com/wiki/Conjure_Mana_Gem |
-| Conjure Mana Ruby | 4 | 58 | 1 | 1,073–1,127 | ~75% base mana | No (Soulbound) | web: https://wowpedia.fandom.com/wiki/Conjure_Mana_Gem |
-| Conjure Mana Emerald (TBC) | 5 | 68 | 3 | 2,340–2,460 per charge | ~75% base mana | No (Soulbound); availability on WoW Forever 16001 | UNVERIFIED |
+| Conjure Mana Agate | 1 | 28 | 1 | 375–425 | 530 | No (Soulbound) | web: https://classicdb.ch/?spell=759 |
+| Conjure Mana Jade | 2 | 38 | 1 | 550–650 | 800 | No (Soulbound) | web: https://classicdb.ch/?spell=3552 |
+| Conjure Mana Citrine | 3 | 48 | 1 | 775–925 | 1,130 | No (Soulbound) | web: https://classicdb.ch/?spell=10053 |
+| Conjure Mana Ruby | 4 | 58 | 1 | 1,000–1,200 | 1,470 | No (Soulbound) | web: https://classicdb.ch/?spell=10054 |
+| Conjure Mana Emerald (TBC) | 5 | 68 | 3 | 2,340–2,460 per charge | TBC flat mana cost | No (Soulbound); availability on WoW Forever 16001 | UNVERIFIED |
 
 ---
 
