@@ -498,7 +498,11 @@ local function demoLog(W)
 		t.demoLog, t.demoInfo = L.PhotoDemoLog(epoch(), W.myKey)
 		-- a target the demo's evenings reach in their best hours (the chart's line)
 		local o = fn(DR, "opts") and call(DR.opts)
-		if type(o) == "table" then stub(o, "target", 20000) end
+		if type(o) == "table" then
+			stub(o, "target", 20000)
+			-- (the stub writes the table: the settings event repaints what shows the target, the goal slider too)
+			if fn(W, "Fire") then pcall(W.Fire, "SETTINGS", "drive.target") end
+		end
 	end
 	local d = type(W.db) == "table" and W.db.drive
 	if type(d) ~= "table" then return nil end

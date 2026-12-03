@@ -972,3 +972,21 @@ test("lab photo: the staged plan words follow Wuber's own keys (W.L / W.Lf / W.P
 	eq(P.sayn(old, 1, "%d raider wants a summon", "%d raiders want a summon"), "1 raider wants a summon", "no W.Plural: formatted English")
 	clean(w)
 end)
+
+test("lab photo: the demo's target fires the settings event, so the screens show the target that was set", function()
+	local w = newWorld()
+	local c = photoClient(w, "Anita Lift", "WARLOCK")
+	local W = c.W
+	cameraOn(c)
+	local keys = {}
+	W.Listen("SETTINGS", function(k) keys[#keys + 1] = tostring(k) end)
+	W.UI.Toggle(true)
+	w:advance(2)
+	local result = runTour(c, w, { only = { "earnings" } })
+	eq(#result.skipped, 0, "skipped: " .. list(result.skipped))
+	local fired = false
+	for _, k in ipairs(keys) do if k == "drive.target" then fired = true end end
+	ok(fired, "SETTINGS drive.target fired when the demo set its target")
+	eq(W.Drive.opts().target, 100000, "and the tour put the target back")
+	clean(w)
+end)
