@@ -205,10 +205,14 @@ local function count(state)
 	return tonumber(n) or 0
 end
 
--- (2.4.8) a rider taken already (invited, in the group, summoned, paying): not a lead, a queued asker or done
+-- (2.4.8) a rider taken already (invited, in the group, summoned, paying): not a lead, a queued asker or done.
+-- A Wuber rider whose request was accepted and who waits in the queue counts too: their Wuber keeps the driver
+-- (a paused beacon) instead of hearing X while still told their place in the queue.
 local function rideGoing()
-	for _, c in pairs(type(DR.customers) == "table" and DR.customers or {}) do
-		if type(c) == "table" and c.state ~= "lead" and c.state ~= "queued" and c.state ~= "done" then return true end
+	for key, c in pairs(type(DR.customers) == "table" and DR.customers or {}) do
+		if type(c) == "table" and c.state ~= "lead" and c.state ~= "done" then
+			if c.state ~= "queued" or NET.rides[key] ~= nil then return true end
+		end
 	end
 	return false
 end
@@ -529,7 +533,9 @@ local function onRequest(ride)
 		decline(ride, buyer, "blocked")
 		return
 	end
-	if not call("IsOpen") or call("IsPaused") or call("Lock") ~= nil or call("CrewShort") == true then
+	-- (driver auto pause) away, on a flight or in an instance: nobody is invited then, so no ride is taken
+	if not call("IsOpen") or call("IsPaused") or call("Lock") ~= nil or call("CrewShort") == true
+		or call("AutoPauseReason") ~= nil then
 		decline(ride, buyer, "closed")
 		return
 	end
