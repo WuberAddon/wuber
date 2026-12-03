@@ -18,7 +18,7 @@
 --   messages_edit   LNG-8 the editor's "Reset to default" whole and inside its button
 --   a_lang_row      LNG-9 Settings, This window: the "Show Wuber in English" row whole, inside its row (wrapped is fine)
 --   (after the walk) LNG-10 /wuber language off, a Reload: Wuber shows English; LNG-11 /wuber language on (or the player's own
---                   earlier choice), a Reload: Wuber shows the client's language again. The game blocks ReloadUI() from addon
+--                   earlier choice), a Reload: Wuber shows the client's language again. The game blocks a reload called from addon
 --                   code (2.4.4 run 1), so each Reload is one click on a big secure /reload button (made at login, out of combat,
 --                   like the Lab bar's own Reload). A screenshot of Wuber's home after each. Their results join the same report.
 -- WuberLabDB.langRound { v, locale, client, started, orig, phase = "english" | "back" | "done", steps, details, shots } keeps the
