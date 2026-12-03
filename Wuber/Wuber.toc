@@ -12,6 +12,7 @@
 ## X-Curse-Project-ID: 1813140
 
 Core\Registry.lua
+Core\Locale.lua
 Core\Base.lua
 Core\Stats.lua
 Core\Runtime.lua

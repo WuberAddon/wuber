@@ -48,6 +48,8 @@ F.NEW = {
 
 -- files the restructure (and later rounds) add that hold no old file's code
 F.ADDED = { "Core/Registry.lua",
+	-- 2.5.0: localisation (Polestar's approach): the lookup, behind the language gate
+	"Core/Locale.lua",
 	-- round 8 (Wuber 2.3.0): new modules, no old file's code
 	"Core/FlightPaths.lua", "Core/FlightTimes.lua", "Core/Wrapped.lua", "Net/Portal.lua", "Net/Raincheck.lua",
 	"Net/Bounty.lua", "Drive/Danger.lua", "Drive/Kitchen.lua", "Drive/Cut.lua", "Drive/Raincheck.lua", "UI/Fold.lua",
