@@ -67,7 +67,7 @@ end
 
 -- Lead or assist (in a party: lead) lets this character run raid summons. ok, why.
 function DR.CanRunRaid()
-	if not W.InGroup() then return false, "Make or join a raid first." end
+	if not W.InGroup() then return false, W.L["Make or join a raid first."] end
 	if DR.IsLeader() then return true end
 	if DR.InRaid() then
 		for _, fname in ipairs({ "UnitIsGroupAssistant", "UnitIsRaidOfficer" }) do
@@ -92,7 +92,7 @@ function DR.CanRunRaid()
 			end
 		end
 	end
-	return false, "You need lead or assist"
+	return false, W.L["You need lead or assist"]
 end
 
 -- Sell or raid summons (the console's segmented control). The runner only.
@@ -106,7 +106,7 @@ function DR.SetMode(m)
 		if not DR.IsWarlock() then ch.runner = true end
 	elseif ch.raidRun then
 		ch.raidRun = false
-		DR.Alert("Raid summons stopped: you're back to selling summons.", "raid")
+		DR.Alert(W.L["Raid summons stopped: you're back to selling summons."], "raid")
 	end
 	ch.mode = m
 	for k in pairs(DR.raidRows) do DR.raidRows[k] = nil end
@@ -441,7 +441,7 @@ function DR.RaidTick(now)
 	-- saved, and the next party would see "Request a summon")
 	if DR.IsRunner() and not W.InGroup() and DR.char().captain == "" then
 		DR.SetRaidRun(false)
-		DR.Alert("Raid summons stopped: you left the raid.", "raid")
+		DR.Alert(W.L["Raid summons stopped: you left the raid."], "raid")
 		return
 	end
 	-- (AU24-30) a crew window: the runner left the group and no window keeps the queue (not me, not another
@@ -455,7 +455,7 @@ function DR.RaidTick(now)
 				DR.raidKeeperGoneAt = nil
 				DR.crewRaidRun = false
 				for k in pairs(DR.raidRows) do DR.raidRows[k] = nil end
-				DR.Alert("Raid summons stopped: the crew captain left the group.", "raid")
+				DR.Alert(W.L["Raid summons stopped: the crew captain left the group."], "raid")
 				if W.InGroup() then DR.Hello() end
 				W.Fire("DRIVE_RAID")
 				W.Fire("SETTINGS", "drive")
@@ -471,7 +471,7 @@ function DR.RaidTick(now)
 		DR.SetPaused(true)
 		if not DR.raidLostTold then
 			DR.raidLostTold = true
-			DR.Alert("Raid summons paused: you need lead or assist.", "raid")
+			DR.Alert(W.L["Raid summons paused: you need lead or assist."], "raid")
 		end
 	end
 	if changed then raidChanged() end
@@ -591,7 +591,7 @@ end
 
 -- "Request a summon" (the Ride tab in a raid running raid summons). ok, why.
 function DR.RaidAsk()
-	if not DR.RaidHere() then return false, "Nobody runs raid summons in your group." end
+	if not DR.RaidHere() then return false, W.L["Nobody runs raid summons in your group."] end
 	DR.Send("RQ")
 	return true
 end

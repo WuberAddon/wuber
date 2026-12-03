@@ -36,21 +36,21 @@ GF.CATEGORY = nil
 
 -- Every player-facing word of this feature. ALL OF THESE ARE DRAFTS: none is approved wording (needs the maintainer).
 GF.DRAFT_WORDS = {
-	settingName = "Group Finder (preview)",                                        -- draft
-	settingHint = "Find and be found through the game's Group Finder",             -- draft
+	settingName = W.L["Group Finder (preview)"],                                        -- draft
+	settingHint = W.L["Find and be found through the game's Group Finder"],             -- draft
 	note = "Wuber summons to %s",                                                  -- draft: the short note the driver types by hand (%s = destination); must contain "Wuber" (handleResults)
-	listed = "You are listed in the Group Finder",                                 -- draft: the driver's status line
-	notListed = "You are not listed in the Group Finder",                          -- draft: the driver's status line
-	listButton = "List me in the Group Finder",                                    -- draft
-	removeButton = "Remove my listing",                                            -- draft
-	searchButton = "Search the Group Finder",                                      -- draft
-	card = "In the Group Finder, %s",                                              -- draft: the driver card line (%s = zone)
-	extra = "%d more listings mention Wuber: open the Group Finder",               -- draft: the count line
-	stillListed = "You are offline but still listed in the Group Finder",          -- draft: the reminder
-	steps = "Open the Group Finder, go to List yourself, choose the Custom category, pick a Playstyle, click the Note box and type the note below by hand, then List me.", -- draft: the sheet's steps
+	listed = W.L["You are listed in the Group Finder"],                                 -- draft: the driver's status line
+	notListed = W.L["You are not listed in the Group Finder"],                          -- draft: the driver's status line
+	listButton = W.L["List me in the Group Finder"],                                    -- draft
+	removeButton = W.L["Remove my listing"],                                            -- draft
+	searchButton = W.L["Search the Group Finder"],                                      -- draft
+	card = W.L["In the Group Finder, %s"],                                              -- draft: the driver card line (%s = zone)
+	extra = W.L["%d more listings mention Wuber: open the Group Finder"],               -- draft: the count line
+	stillListed = W.L["You are offline but still listed in the Group Finder"],          -- draft: the reminder
+	steps = W.L["Open the Group Finder, go to List yourself, choose the Custom category, pick a Playstyle, click the Note box and type the note below by hand, then List me."], -- draft: the sheet's steps
 	busy = "Searching...",                                                         -- draft: why the search button waits
-	nocategory = "No Group Finder category found",                                 -- draft: why the search button is off
-	nolfg = "The Group Finder is not available",                                   -- draft: why the search button is off
+	nocategory = W.L["No Group Finder category found"],                                 -- draft: why the search button is off
+	nolfg = W.L["The Group Finder is not available"],                                   -- draft: why the search button is off
 	here = "here",                                                                 -- draft: the note's destination when the driver has none
 }
 

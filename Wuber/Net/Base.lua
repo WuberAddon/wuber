@@ -55,6 +55,11 @@
 -- receipt; whispers go to the event's sender, never to a name inside a message.
 
 local _, W = ...
+
+-- (localisation) a /reload right after an update runs the old file list, without Core/Locale.lua (a new file
+-- needs a game restart): the driver and network words then show their English keys instead of a Lua error.
+if not W.L then W.L = setmetatable({}, { __index = function(_, k) return k end }) end
+if not W.Lf then W.Lf = function(fmt, ...) return string.format(fmt, ...) end end
 local Mod = W.Module("Net.Base", {})
 
 local plain, str, num = W.Plain, W.Str, W.Num
