@@ -130,18 +130,18 @@ local function placeRow(parent, w)
 	r.sub = T.Text(r, "caption", "muted", "LEFT", "regular")
 	r.sub:SetPoint("TOPLEFT", r, "TOPLEFT", 38, -33)
 	r.sub:SetWidth(w - 38 - 12)
-	r.serve = T.Pill(r, "Serve it", "dark", 84, 26)
+	r.serve = T.Pill(r, W.L["Serve it"], "dark", 84, 26)
 	r.serve:SetPoint("TOPRIGHT", r, "TOPRIGHT", -10, -6)
 	safeScript(r.serve, "OnClick", function()
 		if r.e and serve(r.e.place) and r.onServe then r.onServe() end
 	end)
-	T.Tip(r.serve, "Serve it", function()
-		if r.e and not Here(r.e.place) then return "Go there to serve them. Wuber summons riders to where you stand." end
+	T.Tip(r.serve, W.L["Serve it"], function()
+		if r.e and not Here(r.e.place) then return W.L["Go there to serve them. Wuber summons riders to where you stand."] end
 		return "Opens your price and place with " .. (r.e and r.e.place or "this place") .. " chosen. Riders who wanted it hear you serve it."
 	end)
 	r:EnableMouse(true)
-	T.Tip(r, function() return r.e and r.e.place or "Wanted" end, function()
-		return "Riders pinned a bounty for this place: nobody summons there right now. A bounty is a wish, not a payment: they still pay your fare."
+	T.Tip(r, function() return r.e and r.e.place or W.L["Wanted"] end, function()
+		return W.L["Riders pinned a bounty for this place: nobody summons there right now. A bounty is a wish, not a payment: they still pay your fare."]
 	end)
 	function r.Set(self, e)
 		self.e = e
@@ -183,7 +183,7 @@ local function drawLine(v, y)
 		safeScript(b, "OnLeave", function(self) self.fill:SetColor("card") end)
 		T.Press(b, { fill = b.fill })
 		safeScript(b, "OnClick", function() D.ShowSheet("demand") end)
-		T.Tip(b, "What riders want", "Riders pinned bounties for places nobody summons to right now. Tap to see them all and serve one.")
+		T.Tip(b, W.L["What riders want"], W.L["Riders pinned bounties for places nobody summons to right now. Tap to see them all and serve one."])
 		v.demand = b
 	end
 	local top = list[1]
@@ -204,18 +204,18 @@ end
 ---------------------------------------------------------------------------
 
 D.screens.demand = function(parent)
-	local sh = T.Sheet(parent, 300, "What riders want")
+	local sh = T.Sheet(parent, 300, W.L["What riders want"])
 	local s = { frame = sh, rows = {} }
 	st.screens.demand = s
 	local b = sh.body
 	s.note = T.Text(b, "caption", "muted", "LEFT", "regular")
 	s.note:SetWidth(320)
 	T.Lines(s.note, 2)
-	s.note:SetText("A bounty is a wish, not a payment: riders still pay your fare. Wuber never moves gold.")
+	s.note:SetText(W.L["A bounty is a wish, not a payment: riders still pay your fare. Wuber never moves gold."])
 	s.empty = T.Text(b, "sub", "muted", "LEFT", "regular")
 	s.empty:SetPoint("TOPLEFT", b, "TOPLEFT", 20, -6)
 	s.empty:SetWidth(320)
-	s.empty:SetText("Nobody is asking for a place right now.")
+	s.empty:SetText(W.L["Nobody is asking for a place right now."])
 	s.update = function()
 		local list = List(MAX_PLACES)
 		local y = 2
@@ -240,7 +240,7 @@ D.screens.demand = function(parent)
 		sh:SetSheetHeight(66 + y + 40)
 	end
 	s.enter = function()
-		sh:SetTitle("What riders want", "Places nobody summons to right now")
+		sh:SetTitle(W.L["What riders want"], W.L["Places nobody summons to right now"])
 	end
 	return s
 end
@@ -256,13 +256,13 @@ function D.DemandCard(parent, w)
 	card:SetSize(w, 40)
 	card.head = T.Text(card, "body", "white", "LEFT", "bold")
 	card.head:SetPoint("TOPLEFT", card, "TOPLEFT", 4, 0)
-	card.head:SetText("Wanted nearby")
+	card.head:SetText(W.L["Wanted nearby"])
 	card.sub = T.Text(card, "caption", "muted", "RIGHT", "regular")
 	card.sub:SetPoint("TOPRIGHT", card, "TOPRIGHT", -4, -2)
 	card.sub:SetWidth(w - 130)
-	card.sub:SetText("a wish, not a payment")
+	card.sub:SetText(W.L["a wish, not a payment"])
 	card:EnableMouse(true)
-	T.Tip(card, "Wanted nearby", "Riders pinned bounties for these places: nobody summons there right now. They still pay your fare; Wuber never moves gold.")
+	T.Tip(card, W.L["Wanted nearby"], W.L["Riders pinned bounties for these places: nobody summons there right now. They still pay your fare; Wuber never moves gold."])
 	card.rows = {}
 	function card.Update(self)
 		local list = List(MAX_PLACES)

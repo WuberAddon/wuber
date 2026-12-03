@@ -145,7 +145,7 @@ function D.ShowScreen(name, arg)
 	if not scr then
 		local ok, s = pcall(maker, ui.root)
 		if not ok or type(s) ~= "table" or not s.frame then
-			W.Error("drive screen " .. name, ok and "no frame" or s)
+			W.Error("drive screen " .. name, ok and W.L["no frame"] or s)
 			return false
 		end
 		scr = s
@@ -182,7 +182,7 @@ function D.ShowSheet(name, arg)
 	if not sh then
 		local ok, s = pcall(maker, ui.root)
 		if not ok or type(s) ~= "table" or not s.frame then
-			W.Error("drive sheet " .. name, ok and "no frame" or s)
+			W.Error("drive sheet " .. name, ok and W.L["no frame"] or s)
 			return false
 		end
 		sh = s

@@ -245,10 +245,10 @@ function Mod.Why()
 	if shown then return "Update notice: already shown this session (Wuber " .. v .. " is out)." end
 	if not noticeOn() then return "Update notice: off (type /wuber updates on)." end
 	local why = busy()
-	if why == "combat" then return "Update notice: not in combat." end
-	if why == "toast" then return "Update notice: waits for another message to close." end
-	if why == "ride" then return "Update notice: not during a ride." end
-	if why == "summoning" then return "Update notice: not while you are summoning." end
+	if why == "combat" then return W.L["Update notice: not in combat."] end
+	if why == "toast" then return W.L["Update notice: waits for another message to close."] end
+	if why == "ride" then return W.L["Update notice: not during a ride."] end
+	if why == "summoning" then return W.L["Update notice: not while you are summoning."] end
 	return nil
 end
 

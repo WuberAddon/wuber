@@ -43,7 +43,7 @@ local function placeName(p)
 end
 
 D.screens.sheet = function(parent)
-	local sh = T.Sheet(parent, 412, "Price and place")
+	local sh = T.Sheet(parent, 412, W.L["Price and place"])
 	local s = { frame = sh }
 	st.screens.sheet = s
 	local b = sh.body
@@ -55,19 +55,19 @@ D.screens.sheet = function(parent)
 		l:SetText(text)
 		return l
 	end
-	rowLabel("My price", y + 9)
+	rowLabel(W.L["My price"], y + 9)
 	s.price = T.Field(b, 140, 32, { justify = "RIGHT", max = 16, onChange = function() s.check() end,
 		onEnter = function() s.commit(true) end })
 	s.price:SetPoint("TOPRIGHT", b, "TOPRIGHT", -20, -y)
-	T.Tip(s.price.edit, "My price", "What one summon costs. Type 50s, 1g or 1g 50s, then Enter or Save. Wuber's lowest fare is 50s.")
+	T.Tip(s.price.edit, W.L["My price"], W.L["What one summon costs. Type 50s, 1g or 1g 50s, then Enter or Save. Wuber's lowest fare is 50s."])
 	s.priceNote = T.Text(b, "caption", "muted", "RIGHT", "regular")
 	s.priceNote:SetPoint("TOPRIGHT", b, "TOPRIGHT", -22, -(y + 36))
 	s.priceNote:SetWidth(300)
 	y = y + 56
-	s.toLabel = rowLabel("Summon to", y + 7)
+	s.toLabel = rowLabel(W.L["Summon to"], y + 7)
 	s.where = T.Segmented(b, {
-		{ value = "here", label = "Where I stand", tip = "Riders are summoned to the place you're standing in (it follows you)." },
-		{ value = "choose", label = "Choose", tip = "Pick a place by name: it stays the same wherever you stand." },
+		{ value = "here", label = W.L["Where I stand"], tip = W.L["Riders are summoned to the place you're standing in (it follows you)."] },
+		{ value = "choose", label = W.L["Choose"], tip = W.L["Pick a place by name: it stays the same wherever you stand."] },
 	}, "here", function(v)
 		s.mode = v
 		s.layout()
@@ -76,14 +76,14 @@ D.screens.sheet = function(parent)
 	s.where:SetPoint("TOPRIGHT", b, "TOPRIGHT", -20, -y)
 	y = y + 38
 	s.yChoose = y
-	s.search = T.Field(b, 320, 32, { placeholder = "Search places (Undercity, Ratchet...)", max = 40,
+	s.search = T.Field(b, 320, 32, { placeholder = W.L["Search places (Undercity, Ratchet...)"], max = 40,
 		onChange = function(text) s.results(text) end,
 		onEnter = function() s.commit(true) end }) -- (#304) Enter saves, like in the price box
-	T.Tip(s.search.edit, "Choose a place", "Type part of a place's name and tap it below.")
+	T.Tip(s.search.edit, W.L["Choose a place"], W.L["Type part of a place's name and tap it below."])
 	-- an empty place box means "where I stand" (ING-04): say so under it
 	s.emptyNote = T.Text(b, "caption", "muted", "LEFT", "regular")
 	s.emptyNote:SetWidth(320)
-	s.emptyNote:SetText("Leave it empty to use where you stand.")
+	s.emptyNote:SetText(W.L["Leave it empty to use where you stand."])
 	s.capH = 18
 	s.hits = {}
 	for i = 1, 3 do
@@ -97,22 +97,22 @@ D.screens.sheet = function(parent)
 			for _, x in ipairs(s.hits) do x:Hide() end
 			s.check()
 		end)
-		T.Tip(h, function(self) return self.place end, "Summon riders to this place.")
+		T.Tip(h, function(self) return self.place end, W.L["Summon riders to this place."])
 		h:Hide()
 		s.hits[i] = h
 	end
-	s.alsoLabel = rowLabel("Also called", 0)
-	s.also = T.Field(b, 190, 30, { placeholder = "uc, under city", max = 60, onEnter = function() s.commit(true) end }) -- (#304)
-	T.Tip(s.also.edit, "Also called", "Other words riders use for this place, separated by commas (uc, under city). Wuber spots them in chat.")
-	s.nameLabel = rowLabel("Name riders see", 0)
+	s.alsoLabel = rowLabel(W.L["Also called"], 0)
+	s.also = T.Field(b, 190, 30, { placeholder = W.L["uc, under city"], max = 60, onEnter = function() s.commit(true) end }) -- (#304)
+	T.Tip(s.also.edit, W.L["Also called"], W.L["Other words riders use for this place, separated by commas (uc, under city). Wuber spots them in chat."])
+	s.nameLabel = rowLabel(W.L["Name riders see"], 0)
 	s.service = T.Field(b, 190, 32, { max = 32, onChange = function() s.check() end, onEnter = function() s.commit(true) end,
-		placeholder = W.myName or "Your name" })
-	T.Tip(s.service.edit, "Name riders see", "On your card, your map pin and in your whispers. Leave it empty to use your character's name.")
+		placeholder = W.myName or W.L["Your name"] })
+	T.Tip(s.service.edit, W.L["Name riders see"], W.L["On your card, your map pin and in your whispers. Leave it empty to use your character's name."])
 	s.why = T.Text(b, "caption", "red", "RIGHT", "regular")
 	s.why:SetWidth(320)
-	s.save = T.Pill(b, "Save", "primary", 320, 46)
+	s.save = T.Pill(b, W.L["Save"], "primary", 320, 46)
 	safeScript(s.save, "OnClick", function() s.commit() end)
-	T.Tip(s.save, "Save", "Riders see the new price and place at once; your crew gets them too.")
+	T.Tip(s.save, W.L["Save"], W.L["Riders see the new price and place at once; your crew gets them too."])
 	function s.results(text)
 		local list = (text and text ~= "" and type(W.SearchPlaces) == "function") and call(W.SearchPlaces, text, 3) or {}
 		local x, row = 20, 0
@@ -145,7 +145,7 @@ D.screens.sheet = function(parent)
 		local floor = W.MIN_PRICE or 5000
 		local okPrice = true
 		if not copper then
-			s.priceNote:SetText("Type it like 50s, 1g or 1g 50s")
+			s.priceNote:SetText(W.L["Type it like 50s, 1g or 1g 50s"])
 			s.priceNote:SetTextColor(T.RGB("red"))
 			okPrice = false
 		elseif copper < floor then
@@ -169,7 +169,7 @@ D.screens.sheet = function(parent)
 	-- 2+ stations: each Warlock summons where they stand; no place to choose
 	s.multi = T.Text(b, "sub", "white", "LEFT", "medium")
 	s.multi:SetWidth(320)
-	s.multi:SetText("Each Warlock summons to where they stand")
+	s.multi:SetText(W.L["Each Warlock summons to where they stand"])
 	s.multiSub = T.Text(b, "caption", "muted", "LEFT", "regular")
 	s.multiSub:SetWidth(320)
 	function s.layout()
@@ -372,18 +372,18 @@ local function pickRow(parent, onTick)
 	r.sub:SetPoint("RIGHT", r, "RIGHT", -62, 0)
 	r.toggle = T.Toggle(r, false, function(on) onTick(r, on) end)
 	r.toggle:SetPoint("RIGHT", r, "RIGHT", -10, 0)
-	T.Tip(r.toggle, "Summons for the raid", function()
-		if r.p and r.p.me then return "On: you summon raiders too." end
-		if r.p and not r.p.app then return "On: this Warlock has no Wuber, so your big button asks them in raid chat to summon each raider." end
-		return "On: this Warlock gets a card to say yes; then their big button summons the next raider."
+	T.Tip(r.toggle, W.L["Summons for the raid"], function()
+		if r.p and r.p.me then return W.L["On: you summon raiders too."] end
+		if r.p and not r.p.app then return W.L["On: this Warlock has no Wuber, so your big button asks them in raid chat to summon each raider."] end
+		return W.L["On: this Warlock gets a card to say yes; then their big button summons the next raider."]
 	end)
 	r:EnableMouse(true)
-	T.Tip(r, function() return S(r.p and r.p.name) or "Warlock" end, function() return r.tipText end)
+	T.Tip(r, function() return S(r.p and r.p.name) or W.L["Warlock"] end, function() return r.tipText end)
 	return r
 end
 
 D.screens.raidpick = function(parent)
-	local sh = T.Sheet(parent, 420, "Pick summoners")
+	local sh = T.Sheet(parent, 420, W.L["Pick summoners"])
 	local s = { frame = sh }
 	st.screens.raidpick = s
 	local b = sh.body
@@ -435,10 +435,10 @@ D.screens.raidpick = function(parent)
 		s.update()
 	end
 	s.rows = Pool(c, function(p) return pickRow(p, onTick) end)
-	s.done = T.Pill(b, "Done", "primary", 320, 44)
+	s.done = T.Pill(b, W.L["Done"], "primary", 320, 44)
 	s.done:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 20, 14)
 	safeScript(s.done, "OnClick", function() sh:Close() end)
-	T.Tip(s.done, "Done", "Back to the raid console. Ticked Warlocks who said yes summon in this order.")
+	T.Tip(s.done, W.L["Done"], W.L["Back to the raid console. Ticked Warlocks who said yes summon in this order."])
 	s.update = function()
 		local list = raidWarlocks()
 		local order = dr("Summoners")
@@ -455,18 +455,18 @@ D.screens.raidpick = function(parent)
 			local said = not n and ((type(o) == "table" and o.state) or p.offer)
 			r.name:SetText(p.me and ("You (" .. short(p.name) .. ")") or short(p.name))
 			r.name:SetTextColor(T.RGB(D.ClassColour and D.ClassColour(p.class) or "glow"))
-			r.app:SetChip(p.app and "Wuber" or "no Wuber", p.app and "glow" or "off")
+			r.app:SetChip(p.app and "Wuber" or W.L["no Wuber"], p.app and "glow" or "off")
 			local bits = {}
-			if n then bits[#bits + 1] = n == 1 and "summons first" or ("summons " .. (({ "", "second", "third" })[n] or (n .. "th"))) end
-			if waiting then bits[#bits + 1] = "waiting for a yes" elseif said == "no" then bits[#bits + 1] = "said no" end
+			if n then bits[#bits + 1] = n == 1 and W.L["summons first"] or ("summons " .. (({ "", "second", "third" })[n] or (n .. "th"))) end
+			if waiting then bits[#bits + 1] = W.L["waiting for a yes"] elseif said == "no" then bits[#bits + 1] = W.L["said no"] end
 			local sh2 = N(p.shards)
-			bits[#bits + 1] = sh2 and plural(sh2, "shard") or "shards unknown"
+			bits[#bits + 1] = sh2 and plural(sh2, "shard") or W.L["shards unknown"]
 			r.sub:SetText(table.concat(bits, " · "))
 			r.sub:SetTextColor(T.RGB((sh2 and sh2 == 0) and "red" or (n and "glow" or "muted")))
 			r.num:SetText(n and tostring(n) or "")
 			setShown(r.icon, not n)
 			r.toggle:SetOn(n ~= nil or waiting == true)
-			r.tipText = p.app and "Has Wuber: gets the big button and the portal call." or "No Wuber: you call them in raid chat when it's their turn."
+			r.tipText = p.app and W.L["Has Wuber: gets the big button and the portal call."] or W.L["No Wuber: you call them in raid chat when it's their turn."]
 			r:ClearAllPoints()
 			r:SetPoint("TOPLEFT", c, "TOPLEFT", 20, -y)
 			r:Show()
@@ -474,7 +474,7 @@ D.screens.raidpick = function(parent)
 		end
 		s.rows.hideFrom(#list)
 		if #list == 0 then
-			s.none:SetText("No Warlocks in your raid yet. Invite them, then tick who summons here.")
+			s.none:SetText(W.L["No Warlocks in your raid yet. Invite them, then tick who summons here."])
 			s.none:Show()
 			y = y + 50
 		else
@@ -485,7 +485,7 @@ D.screens.raidpick = function(parent)
 		s.scroll:SetContentHeight(y + 4)
 	end
 	s.enter = function()
-		sh:SetTitle("Pick summoners", "Warlocks in your raid · tick who summons")
+		sh:SetTitle(W.L["Pick summoners"], W.L["Warlocks in your raid · tick who summons"])
 		s.scroll:ScrollTo(0, true)
 	end
 	return s
@@ -498,7 +498,7 @@ end
 local MENU_FOOT = 18 -- the row menu's space under its last option
 
 D.screens.menu = function(parent)
-	local sh = T.Sheet(parent, 380, "Rider")
+	local sh = T.Sheet(parent, 380, W.L["Rider"])
 	local s = { frame = sh }
 	st.menu = s
 	local b = sh.body
@@ -517,33 +517,33 @@ D.screens.menu = function(parent)
 		s.items[id] = r
 		return r
 	end
-	item("invite", "Invite", "Invite them to your group now", "ride", "glow")
-	item("next", "Summon next", "Their summon comes before the others", "summon", "glow")
-	item("paid", "Mark as paid", "They paid some other way (Ctrl-click)", "coin", "glow")
-	item("helper", "Not a rider (a helper)", "They came to click the portal: never billed", "star", "glow")
-	item("oops", "Oops, wrong invite", "Says sorry and removes them", "close", "glow")
-	item("drop", "Take off the list", "Nothing is said (right-click)", "close", "muted")
-	item("block", "Block...", "Never serve them again (shift-right-click)", "lock", "red")
+	item("invite", W.L["Invite"], W.L["Invite them to your group now"], "ride", "glow")
+	item("next", W.L["Summon next"], W.L["Their summon comes before the others"], "summon", "glow")
+	item("paid", W.L["Mark as paid"], W.L["They paid some other way (Ctrl-click)"], "coin", "glow")
+	item("helper", W.L["Not a rider (a helper)"], W.L["They came to click the portal: never billed"], "star", "glow")
+	item("oops", W.L["Oops, wrong invite"], W.L["Says sorry and removes them"], "close", "glow")
+	item("drop", W.L["Take off the list"], W.L["Nothing is said (right-click)"], "close", "muted")
+	item("block", "Block...", W.L["Never serve them again (shift-right-click)"], "lock", "red")
 	-- raid summons: no money, no blocks
-	item("top", "Move to top", "Summoned next, before the others (click)", "summon", "glow")
-	item("rdrop", "Take off the list", "Nothing is said (right-click)", "close", "muted")
+	item("top", W.L["Move to top"], W.L["Summoned next, before the others (click)"], "summon", "glow")
+	item("rdrop", W.L["Take off the list"], W.L["Nothing is said (right-click)"], "close", "muted")
 	-- the block step: a reason, then Block
-	s.reason = T.Field(b, 320, 34, { max = 60, placeholder = "Why (they're told if you chose Block and tell them)",
+	s.reason = T.Field(b, 320, 34, { max = 60, placeholder = W.L["Why (they're told if you chose Block and tell them)"],
 		-- (job 2767) Enter confirms like the Block button
 		onEnter = function()
 			local click = s.doBlock and s.doBlock:GetScript("OnClick")
 			if click and s.doBlock:IsShown() then pcall(click, s.doBlock) end
 		end })
 	s.reason:Hide()
-	T.Tip(s.reason.edit, "Reason", "A few words on why. Shared with your crew; told to them if that setting is on.")
-	s.doBlock = T.Pill(b, "Block", "danger", 320, 42)
+	T.Tip(s.reason.edit, W.L["Reason"], W.L["A few words on why. Shared with your crew; told to them if that setting is on."])
+	s.doBlock = T.Pill(b, W.L["Block"], "danger", 320, 42)
 	s.doBlock:Hide()
 	safeScript(s.doBlock, "OnClick", function()
 		local why = W.Clean(s.reason:Text(), 60)
 		if K and D.RowAction then D.RowAction(s.c, "block", why ~= "" and why or "blocked by hand") end
 		sh:Close()
 	end)
-	T.Tip(s.doBlock, "Block", "They won't be invited or summoned again by your crew. Undo it in Blocked.")
+	T.Tip(s.doBlock, W.L["Block"], W.L["They won't be invited or summoned again by your crew. Undo it in Blocked."])
 	function s.pick(id)
 		-- round 9: "Get Wuber", "Note..." and "Gifted" (UI.Driver.Customers)
 		if D.CustomerPick and D.CustomerPick(s, id) then return end
@@ -573,7 +573,7 @@ D.screens.menu = function(parent)
 		s.doBlock:Hide()
 		local y = 0
 		if s.blocking then
-			sh:SetTitle("Block " .. short(c.name) .. "?", "They won't be served again")
+			sh:SetTitle("Block " .. short(c.name) .. "?", W.L["They won't be served again"])
 			s.reason:SetPoint("TOPLEFT", b, "TOPLEFT", 20, -y)
 			s.reason:Show()
 			s.doBlock:SetPoint("TOPLEFT", b, "TOPLEFT", 20, -(y + 46))
@@ -592,14 +592,14 @@ D.screens.menu = function(parent)
 		-- (2.3) a paid ride that failed before they arrived: one free summon later
 		-- (the row is made the first time it is offered)
 		if iou and not s.items.raincheck then
-			item("raincheck", "Give raincheck", "One summon later at no charge from your crew, instead of a refund", "coin", "glow")
+			item("raincheck", W.L["Give raincheck"], W.L["One summon later at no charge from your crew, instead of a refund"], "coin", "glow")
 		end
 		if c.iouOnly then
 			list = iou and { "raincheck" } or {}
 		elseif not s.raid then
 			if c.state == "joined" or c.state == "waiting" then
 				list[#list + 1] = "next"
-				s.items.next.label:SetText((c.state == "waiting" or (N(c.tries) or 0) > 0) and "Summon again" or "Summon next")
+				s.items.next.label:SetText((c.state == "waiting" or (N(c.tries) or 0) > 0) and W.L["Summon again"] or W.L["Summon next"])
 			end
 			if isAdv then
 				list[#list + 1] = "paid"
@@ -607,8 +607,8 @@ D.screens.menu = function(parent)
 				list[#list + 1] = "helper"
 			end
 			if dr("CanOops", c) == true then list[#list + 1] = "oops" end
-			s.items.drop.sub:SetText(isAdv and "Nothing is said (right-click)" or "Nothing is said")
-			s.items.block.sub:SetText(isAdv and "Never serve them again (shift-right-click)" or "Never serve them again")
+			s.items.drop.sub:SetText(isAdv and W.L["Nothing is said (right-click)"] or W.L["Nothing is said"])
+			s.items.block.sub:SetText(isAdv and W.L["Never serve them again (shift-right-click)"] or W.L["Never serve them again"])
 			list[#list + 1] = "drop"
 			list[#list + 1] = "block"
 		end
@@ -646,7 +646,7 @@ D.screens.menu = function(parent)
 		local look = T.PioneerLook(S(c and c.name))
 		local pioneer = look and T.PIONEER[look].word or nil
 		if s.raid then
-			sh:SetTitle(S(c and c.name) or "Raider", (pioneer and (pioneer .. " · ") or "") .. "Raid summon · no charge")
+			sh:SetTitle(S(c and c.name) or W.L["Raider"], (pioneer and (pioneer .. " · ") or "") .. "Raid summon · no charge")
 			s.layout()
 			if W.db then W.db.holdTip = true end
 			return
@@ -655,19 +655,19 @@ D.screens.menu = function(parent)
 			-- (2.3) from the raincheck alert: only "Give raincheck"
 			local yes, why = nil, nil
 			if D.RaincheckRide then yes, why = D.RaincheckRide(c) end
-			sh:SetTitle(S(c.name) or "Rider", yes and "Paid by trade · the summon failed before they arrived"
-				or (S(why) or "No raincheck for this ride now"))
+			sh:SetTitle(S(c.name) or W.L["Rider"], yes and W.L["Paid by trade · the summon failed before they arrived"]
+				or (S(why) or W.L["No raincheck for this ride now"]))
 			s.layout()
 			return
 		end
 		local reason = (c and (N(c.paid) or 0) == 0 and (c.state == "arrived" or c.state == "waiting")) and "didn't pay" or "blocked by hand"
 		s.reason:SetText(reason)
-		local sub = S(c and c.wuberLabel) or (c and c.source == "wuber" and "Booked through Wuber") or nil
+		local sub = S(c and c.wuberLabel) or (c and c.source == "wuber" and W.L["Booked through Wuber"]) or nil
 		-- (2.3) the app rider's passphrase in the header
 		local pass = D.Passphrase and D.Passphrase(c) or nil
 		if pass then sub = (sub and (sub .. " · ") or "") .. pass end
 		if pioneer then sub = pioneer .. (sub and (" · " .. sub) or "") end
-		sh:SetTitle(S(c and c.name) or "Rider", sub)
+		sh:SetTitle(S(c and c.name) or W.L["Rider"], sub)
 		s.layout()
 		if W.db then W.db.holdTip = true end
 	end
@@ -701,14 +701,14 @@ D.screens.retire = function(parent)
 	card.title = T.Text(card, "body", "white", "LEFT", "bold")
 	card.title:SetPoint("LEFT", icon, "RIGHT", 10, 0)
 	card.title:SetWidth(INNER - 60)
-	card.title:SetText("Your old summoning addon is still on")
+	card.title:SetText(W.L["Your old summoning addon is still on"])
 	card.text = para(card, "caption", "muted", INNER - 32, 3)
 	card.text:SetPoint("TOPLEFT", card, "TOPLEFT", 16, -44)
-	card.text:SetText("Your price, crew, messages, blocked list and earnings are copied into Wuber. Switch the old addon off and Wuber drives from now on.")
-	card.go = T.Pill(card, "Switch it off and reload", "primary", INNER - 32, 40)
+	card.text:SetText(W.L["Your price, crew, messages, blocked list and earnings are copied into Wuber. Switch the old addon off and Wuber drives from now on."])
+	card.go = T.Pill(card, W.L["Switch it off and reload"], "primary", INNER - 32, 40)
 	card.go:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", 16, 46)
 	safeScript(card.go, "OnClick", function()
-		if inCombat() then toast("After the fight", "warn") return end
+		if inCombat() then toast(W.L["After the fight"], "warn") return end
 		if disableRR() then
 			-- (#230) ReloadUI from addon code is blocked in the real client (tainted): the player types it
 			card.text:SetText("Type /reload to finish")
@@ -718,8 +718,8 @@ D.screens.retire = function(parent)
 		card.text:SetText("Untick your old summoning addon in the AddOns list (Esc > AddOns), then type /reload.")
 		card.text:SetTextColor(T.RGB("red"))
 	end)
-	T.Tip(card.go, "Switch it off", "Turns your old summoning addon off and asks you to type /reload to finish. Wuber then drives with everything it had.")
-	card.later = T.Pill(card, "Later", "ghost", 100, 30)
+	T.Tip(card.go, W.L["Switch it off"], "Turns your old summoning addon off and asks you to type /reload to finish. Wuber then drives with everything it had.")
+	card.later = T.Pill(card, W.L["Later"], "ghost", 100, 30)
 	card.later:SetPoint("BOTTOM", card, "BOTTOM", 0, 10)
 	card.later.label:SetTextColor(T.RGB("muted"))
 	safeScript(card.later, "OnClick", function()
@@ -728,7 +728,7 @@ D.screens.retire = function(parent)
 		if type(db) == "table" then db.rrCard = "later" end
 		D.Refresh(true)
 	end)
-	T.Tip(card.later, "Later", "Keep the old addon driving for now. The card comes back next time you log in.")
+	T.Tip(card.later, W.L["Later"], W.L["Keep the old addon driving for now. The card comes back next time you log in."])
 	card.update = function()
 		local db = DR.db or (W.db and W.db.drive)
 		local imported = type(db) == "table" and db.imported ~= nil
@@ -786,7 +786,7 @@ end
 local function inGroup() return type(W.InGroup) == "function" and call(W.InGroup) == true end
 
 local function postPillWidth()
-	local m = T.MeasureText and tonumber((T.MeasureText("Share after combat", "body", "medium"))) or 0
+	local m = T.MeasureText and tonumber((T.MeasureText(W.L["Share after combat"], "body", "medium"))) or 0
 	return math.max(156, math.ceil(m * 1.06) + 46)
 end
 
@@ -794,12 +794,12 @@ local function buildSplit(s, b, sh)
 	local p = {}
 	p.head = T.Text(b, "body", "white", "LEFT", "bold")
 	p.head:SetPoint("TOPLEFT", b, "TOPLEFT", 20, -218)
-	p.head:SetText("Fair split")
+	p.head:SetText(W.L["Fair split"])
 	p.headHit = CreateFrame("Frame", nil, b)
 	p.headHit:SetPoint("TOPLEFT", p.head, "TOPLEFT", 0, 2)
-	p.headHit:SetSize(math.ceil(T.MeasureText("Fair split", "body", "bold") * 1.1) + 8, 18)
+	p.headHit:SetSize(math.ceil(T.MeasureText(W.L["Fair split"], "body", "bold") * 1.1) + 8, 18)
 	p.headHit:EnableMouse(true)
-	T.Tip(p.headHit, "Fair split", function()
+	T.Tip(p.headHit, W.L["Fair split"], function()
 		local cut = D.lastShift and D.lastShift.cut
 		if type(cut) ~= "table" then return D.CutRuleText() end
 		return D.CutRuleText(cut.rule, cut.pct, cut.rows)
@@ -810,8 +810,8 @@ local function buildSplit(s, b, sh)
 	T.Lines(p.rule, 2)
 	p.note = T.Text(b, "caption", "muted", "LEFT", "medium")
 	p.note:SetWidth(320)
-	p.note:SetText("Pay your helpers by trade.")
-	p.post = T.Pill(b, "Post to party", "primary", 156, 44)
+	p.note:SetText(W.L["Pay your helpers by trade."])
+	p.post = T.Pill(b, W.L["Post to party"], "primary", 156, 44)
 	p.post:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 20, 14)
 	if type(p.post.HookScript) == "function" then
 		call(p.post.HookScript, p.post, "OnSizeChanged", function(_, w)
@@ -822,13 +822,13 @@ local function buildSplit(s, b, sh)
 	end
 	safeScript(p.post, "OnClick", function()
 		-- reached only when the secure share button isn't over it: say why
-		if call(W.InCombat) == true then toast("Share after combat", "warn") return end
-		toast("Join a party to post the split", "info")
+		if call(W.InCombat) == true then toast(W.L["Share after combat"], "warn") return end
+		toast(W.L["Join a party to post the split"], "info")
 	end)
-	T.Tip(p.post, "Post to party", function()
+	T.Tip(p.post, W.L["Post to party"], function()
 		local line = D.SplitText(D.lastShift and D.lastShift.cut)
-		return (call(W.InCombat) == true and "Waits for the fight to end, then you can post the split in party chat (raid chat in a raid), once, on your click."
-			or "Posts the split in party chat (raid chat in a raid), once, on your click.")
+		return (call(W.InCombat) == true and W.L["Waits for the fight to end, then you can post the split in party chat (raid chat in a raid), once, on your click."]
+			or W.L["Posts the split in party chat (raid chat in a raid), once, on your click."])
 			.. (line and ("\n\n" .. line) or "") .. "\n\nNothing is paid by this: trade your helpers their share."
 	end)
 	-- the share overlay (UI.Share, the secure WuberShareButton) docks over the pill; once per card
@@ -860,7 +860,7 @@ local function buildSplit(s, b, sh)
 	end
 	p.post.onShared = shared
 	if W.UI and W.UI.Share and type(W.UI.Share.Register) == "function" then
-		call(W.UI.Share.Register, p.post, textFn, { label = "Post to party", onShared = shared })
+		call(W.UI.Share.Register, p.post, textFn, { label = W.L["Post to party"], onShared = shared })
 	end
 	s.split = p
 	return p
@@ -944,7 +944,7 @@ function D.PaintSplit(s, sh)
 			p.lines[i] = l
 		end
 		-- one size: a line too long for 230 px drops its casts and clicks, never shrinks
-		local who = x.key == W.myKey and "You" or W.Short(x.name)
+		local who = x.key == W.myKey and W.L["You"] or W.Short(x.name)
 		local words = " · " .. D.CutWords(x.casts, x.clicks)
 		if T.MeasureText(who .. words, "sub", "medium") * 1.04 > 230 then words = "" end
 		l.name:SetText(who .. T.Code("muted") .. words .. "|r")
@@ -981,7 +981,7 @@ function D.PaintSplit(s, sh)
 		show = inGroup() and D.SplitText(cut) ~= nil
 		local fight = call(W.InCombat) == true
 		p.post:SetWidth(fight and postPillWidth() or 156)
-		p.post:SetLabel(posted and "Posted" or (fight and "Share after combat" or "Post to party"))
+		p.post:SetLabel(posted and W.L["Posted"] or (fight and W.L["Share after combat"] or W.L["Post to party"]))
 		p.post:SetActive(not posted and not fight)
 	end
 	setShown(p.post, show)
@@ -1033,7 +1033,7 @@ local function coverPills(sh)
 end
 
 D.screens.shift = function(parent)
-	local sh = T.Sheet(parent, 352, "Shift complete")
+	local sh = T.Sheet(parent, 352, W.L["Shift complete"])
 	local s = { frame = sh }
 	st.screens.shift = s
 	local b = sh.body
@@ -1045,17 +1045,17 @@ D.screens.shift = function(parent)
 	s.goldSub:SetWidth(320)
 	local tw = math.floor((320 - 8) / 2)
 	s.tiles = {}
-	for i, def in ipairs({ { "Rides", "white" }, { "Tips", "gold" }, { "Best hour", "glow" }, { "Open", "white" } }) do
+	for i, def in ipairs({ { W.L["Rides"], "white" }, { W.L["Tips"], "gold" }, { W.L["Best hour"], "glow" }, { W.L["Open"], "white" } }) do
 		local t = tile(b, tw, 66, def[1], def[2])
 		local col, row = (i - 1) % 2, math.floor((i - 1) / 2)
 		t:SetPoint("TOPLEFT", b, "TOPLEFT", 20 + col * (tw + 8), -(70 + row * 74))
 		setShown(t, i <= 2 or adv())
 		s.tiles[i] = t
 	end
-	s.done = T.Pill(b, "Nice", "primary", 320, 44)
+	s.done = T.Pill(b, W.L["Nice"], "primary", 320, 44)
 	s.done:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 20, 14)
 	safeScript(s.done, "OnClick", function() sh:Close() end)
-	T.Tip(s.done, "Done", "Back to your console. Earnings has every shift's numbers.")
+	T.Tip(s.done, W.L["Done"], W.L["Back to your console. Earnings has every shift's numbers."])
 	-- (#16) a closed card has no line to share: the pill and its overlay go with the first frame of the drop
 	sh.onClose = function()
 		local Share = W.UI and W.UI.Share
@@ -1078,7 +1078,7 @@ D.screens.shift = function(parent)
 		-- (review 13) with a crew the whole isn't all mine: "taken", beside "your crew took"
 		s.goldSub:SetText("this shift" .. rate)
 		s.tiles[1].value:SetText(tostring(rides + crewR))
-		s.tiles[1].sub:SetText(crewR > 0 and (rides .. " yours · " .. crewR .. " crew") or (rides == 1 and "rider paid" or "riders paid"))
+		s.tiles[1].sub:SetText(crewR > 0 and (rides .. " yours · " .. crewR .. " crew") or (rides == 1 and W.L["rider paid"] or W.L["riders paid"]))
 		s.tiles[2].value:SetText(tips > 0 and money(tips) or "-")
 		s.tiles[2].sub:SetText("")
 		local bh = N(sum.bestHour)

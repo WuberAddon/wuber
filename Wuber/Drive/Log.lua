@@ -928,16 +928,16 @@ end
 
 -- /wuber drive log: this account's takings today and over seven days.
 function DR.LogReport()
-	for _, row in ipairs({ { "today", "today" }, { "last 7 days", 7 } }) do
+	for _, row in ipairs({ { "today", "today" }, { W.L["last 7 days"], 7 } }) do
 		local s = DR.LogTotals(sinceOf(row[2]))
 		local hours = s.open / 60
 		-- no takings read 0c, never W.Money's "free"
 		local function pay(c) return math.floor((tonumber(c) or 0) + 0.5) > 0 and W.Money(c) or "0c" end
 		local rate = hours >= 0.1 and (" = " .. pay(s.copper / hours) .. " per open hour") or ""
-		W.Print(("%s, this window: %d rides, %s in %.1f open hours%s; %d riders seen (%d for %s)."):format(row[1], s.rides,
-			pay(s.copper), hours, rate, s.asks, s.match, destNow() ~= "" and destNow() or "your place"))
+		W.Print(W.Lf("%s, this window: %d rides, %s in %.1f open hours%s; %d riders seen (%d for %s).", row[1], s.rides,
+			pay(s.copper), hours, rate, s.asks, s.match, destNow() ~= "" and destNow() or W.L["your place"]))
 	end
-	W.Print("The heatmap (gold per open hour, by weekday and hour) is in the Drive tab: Earnings.")
+	W.Print(W.L["The heatmap (gold per open hour, by weekday and hour) is in the Drive tab: Earnings."])
 end
 
 ---------------------------------------------------------------------------

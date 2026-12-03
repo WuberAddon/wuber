@@ -256,8 +256,8 @@ end]] },
 	if D.CalmSegmented then D.CalmSegmented(s.seg) end
 	steady(s.seg)
 	s.who = T.Segmented(dash, {
-		{ value = "me", label = "Me", tip = "Rides this character's window was paid for." },
-		{ value = "crew", label = "Crew", tip = "Every ride your crew took, whoever was paid." },
+		{ value = "me", label = W.L["Me"], tip = W.L["Rides this character's window was paid for."] },
+		{ value = "crew", label = W.L["Crew"], tip = W.L["Every ride your crew took, whoever was paid."] },
 	}, "me", function(v) s.scope = v s.update() end, 144, 30) -- (2.3.2, S4) 116 clipped "Crew" to "Cre..."
 	s.who:SetPoint("TOPRIGHT", dash, "TOPRIGHT", -14, -54)
 	if D.CalmSegmented then D.CalmSegmented(s.who) end
@@ -270,8 +270,8 @@ end]] },
 	s.seg:SetPoint("TOPLEFT", dash, "TOPLEFT", 12, -12)
 	if D.CalmSegmented then D.CalmSegmented(s.seg) end
 	s.who = T.Segmented(dash, {
-		{ value = "me", label = "Me", tip = "Rides this character's window was paid for." },
-		{ value = "crew", label = "Crew", tip = "Every ride your crew took, whoever was paid." },
+		{ value = "me", label = W.L["Me"], tip = W.L["Rides this character's window was paid for."] },
+		{ value = "crew", label = W.L["Crew"], tip = W.L["Every ride your crew took, whoever was paid."] },
 	}, "me", function(v) s.scope = v s.update() end, 144, 30) -- (2.3.2, S4) 116 clipped "Crew" to "Cre..."
 	s.who:SetPoint("TOPRIGHT", dash, "TOPRIGHT", -14, -54)
 	if D.CalmSegmented then D.CalmSegmented(s.who) end
