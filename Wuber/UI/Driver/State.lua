@@ -245,18 +245,18 @@ D.kit.RaidMode, D.kit.List = RaidMode, List
 -- client, or for a word that already fits, nothing moves (the English pill is exactly as it was).
 function D.RoomyPill(p, maxW, inset)
 	local loc = W.Locale
-	local lab = type(p) == "table" and p.label
-	if not (loc and loc.Active and loc.Active()) or not lab or not lab.wuberBase or T.poppins == false then return end
+	local fs = type(p) == "table" and p.label
+	if not (loc and loc.Active and loc.Active()) or not fs or not fs.wuberBase or T.poppins == false then return end
 	local w, h = N(p:GetWidth()) or 0, N(p:GetHeight()) or 0
-	local need = math.ceil(T.MeasureText(lab.wuberText or "", lab.wuberBase, lab.wuberWeight) * 1.06) + 1
+	local need = math.ceil(T.MeasureText(fs.wuberText or "", fs.wuberBase, fs.wuberWeight) * 1.06) + 1
 	if need <= w - h then return end
 	local nw = math.min(maxW or w, math.max(w, need + 2 * inset))
 	if nw ~= w then p:SetWidth(nw) end
-	lab:ClearAllPoints()
-	lab:SetPoint("LEFT", p, "LEFT", inset, 0)
-	lab:SetPoint("RIGHT", p, "RIGHT", -inset, 0)
-	lab.wuberRoom = nw - 2 * inset
-	T.Fit(lab)
+	fs:ClearAllPoints()
+	fs:SetPoint("LEFT", p, "LEFT", inset, 0)
+	fs:SetPoint("RIGHT", p, "RIGHT", -inset, 0)
+	fs.wuberRoom = nw - 2 * inset
+	T.Fit(fs)
 end
 
 -- The stations: places where a crew summoner stands. 2+ = several stations.

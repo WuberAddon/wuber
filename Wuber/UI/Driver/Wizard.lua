@@ -221,16 +221,23 @@ local function addByName(parent, onAdd)
 		pcall(box.field.edit.ClearFocus, box.field.edit)
 		onAdd(name)
 	end
+	-- (English identity) the name box is made before the pill, as it always was (the order widgets are made in is part of what
+	-- a client holds); only while Wuber shows another language is the pill made first, so its word can be measured
+	local lang = W.Locale and W.Locale.Active and W.Locale.Active()
+	local function nameField(w)
+		box.field = T.Field(box, w, 34, { placeholder = W.L["Name or Name-Realm"], max = 48, onEnter = submit })
+		box.field:SetPoint("LEFT", box, "LEFT", 0, 0)
+	end
+	if not lang then nameField(INNER - 92) end
 	box.add = T.Pill(box, W.L["Add"], "dark", 84, 34)
 	-- (w4) a word the pill cuts even at the smallest size (another language) gets a wider pill, the name box the rest
 	local addW = 84
-	if W.Locale and W.Locale.Active and W.Locale.Active() and T.TextWidth(box.add.label) > (tonumber(box.add.label.wuberRoom) or math.huge) then
+	if lang and T.TextWidth(box.add.label) > (tonumber(box.add.label.wuberRoom) or math.huge) then
 		addW = math.ceil(math.max(T.TextWidth(box.add.label), T.MeasureText(W.L["Add"], "sub", "medium")) * 1.12) + 34 + 4
 		box.add:SetWidth(addW)
 		box.add:SetLabel(W.L["Add"])
 	end
-	box.field = T.Field(box, INNER - 8 - addW, 34, { placeholder = W.L["Name or Name-Realm"], max = 48, onEnter = submit })
-	box.field:SetPoint("LEFT", box, "LEFT", 0, 0)
+	if lang then nameField(INNER - 8 - addW) end
 	box.add:SetPoint("RIGHT", box, "RIGHT", 0, 0)
 	safeScript(box.add, "OnClick", submit)
 	T.Tip(box.add, W.L["Add by name"], W.L["Sends a crew offer to this player. They tap Yes in their Wuber. Someone without Wuber can be added anyway as a helper."])

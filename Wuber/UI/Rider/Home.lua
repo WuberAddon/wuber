@@ -852,8 +852,8 @@ local function buildHome(body)
 	-- (a longer sentence in another language: the pill is as wide as its words, up to the list's width; English keeps 214)
 	s.bell.wuberW = 214
 	if s.bell.label.wuberBase and type(T.MeasureText) == "function" then
-		local lab = s.bell.label
-		s.bell.wuberW = math.max(214, math.min(INNER, math.ceil((N(T.MeasureText(lab.wuberText or "", lab.wuberBase, lab.wuberWeight)) or 0) * 1.06) + 50))
+		local fs = s.bell.label
+		s.bell.wuberW = math.max(214, math.min(INNER, math.ceil((N(T.MeasureText(fs.wuberText or "", fs.wuberBase, fs.wuberWeight)) or 0) * 1.06) + 50))
 		if s.bell.wuberW > 214 then s.bell:SetWidth(s.bell.wuberW) end
 	end
 	s.bell.onFill = T.PillFill(s.bell, "accent", 30, "BACKGROUND", 1)

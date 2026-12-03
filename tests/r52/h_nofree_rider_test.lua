@@ -15,7 +15,10 @@ local ITEMS = {
 	{ "Wuber/UI/Moments.lua", '"One free summon"', 'W.L["One summon at no charge."]' },
 	{ "Wuber/UI/Moments.lua", '"One free summon', 'W.Lf("One summon at no charge, up to %s.", money(cover))' },
 	{ "Wuber/UI/Moments.lua", "Raincheck kept: one free summon from", "Raincheck kept: one summon at no charge from" },
-	{ "Wuber/UI/Rider/Booking.lua", '" is free"', 'W.Lf("The %s costs nothing", noun)' },
+	-- (localisation) one whole sentence per vehicle (no noun spliced in), still "costs nothing"
+	{ "Wuber/UI/Rider/Booking.lua", '" is free"', 'W.L["The boat costs nothing"]' },
+	{ "Wuber/UI/Rider/Booking.lua", '" is free"', 'W.L["The zeppelin costs nothing"]' },
+	{ "Wuber/UI/Rider/Booking.lua", '" is free"', 'W.Lf("The zeppelin costs nothing, %s slower", duration(saved))' },
 	{ "Wuber/UI/Rider/Confirm.lua", "is one free summon from this crew", "is one summon at no charge from this crew" },
 	{ "Wuber/UI/Rider/Done.lua", "for one free summon later instead.", "for one summon later at no charge instead." },
 	{ "Wuber/UI/Rider/Home.lua", "Your raid \194\183 free summons", "Your raid \194\183 summons at no charge" },

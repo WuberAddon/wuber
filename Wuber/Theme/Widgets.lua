@@ -277,16 +277,16 @@ end
 -- English pill keeps the width it was given, whatever the game measures. Not automatic: a caller calls it where the pill has room to grow (its neighbours sit clear of the new width).
 function T.GrowPill(b)
 	local h = tonumber((b:GetHeight())) or 0
-	local lab = b.label
-	if h >= 34 or type(lab) ~= "table" or not lab.wuberBase then return end
+	local fs = b.label
+	if h >= 34 or type(fs) ~= "table" or not fs.wuberBase then return end
 	if not (W.Locale and W.Locale.Active and W.Locale.Active()) then return end
-	local text = lab.wuberText
+	local text = fs.wuberText
 	if type(text) ~= "string" or text == "" then return end
-	local need = math.ceil(T.TextWidth(lab, text) * 1.08) + h
+	local need = math.ceil(T.TextWidth(fs, text) * 1.08) + h
 	local have = tonumber((b:GetWidth())) or 0
 	if need > have + 1 then
 		b:SetWidth(need)
-		lab.wuberRoom = need - h
+		fs.wuberRoom = need - h
 	end
 end
 

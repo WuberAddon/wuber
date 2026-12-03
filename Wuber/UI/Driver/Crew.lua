@@ -345,7 +345,8 @@ D.screens.crew = function(parent)
 					paintPerson(r, p, "add")
 					r:ClearAllPoints()
 					r:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -y)
-					y = y + math.max(56, (N(r:GetHeight()) or 50) + 6) -- (w4) a row that grew for a wrapped line moves the next one down
+					-- (w4) a row that grew for a wrapped line moves the next one down, only while Wuber shows another language: English rows step 56 as they always did
+					y = y + ((W.Locale and W.Locale.Active and W.Locale.Active()) and math.max(56, (N(r:GetHeight()) or 50) + 6) or 56)
 				end
 			else
 				s.head2:Hide()

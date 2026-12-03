@@ -1758,7 +1758,7 @@ L["Settings has a new Theme row: Classic, Daylight, Night or Fel. The window cha
 L["If a driver removes you from the group at the summon box, the ride now ends with \"Removed from the group\". Map pulses are calmer."] = "如果司機在召喚視窗出現時把你移出小隊，行程現在會以「已移出小隊」結束。地圖閃動更平靜了。"
 L["Drivers: Customers shows the last ride's tip, and you can type \"WTS\" in your own advert line."] = "司機：顧客會顯示上一趟行程的小費，而且你可在自己的廣告行中輸入「WTS」。"
 L["Drivers: Settings, Driving has \"Skip requests that offer less than my price\" and \"Lowest price I accept\". Wuber pauses driving when you are away, in an instance or on a flight. New: Regulars (a lower price for returning riders, off by default) and a Main window button on the small console."] = "司機：「設定 > 駕駛」新增「略過出價低於我價格的請求」與「我接受的最低價格」。你離開、在副本或飛行時，Wuber 會暫停駕駛。新增：常客（回頭乘客的較低價格，預設關閉）與小型控制台上的「主視窗」按鈕。"
-L["Riders: the driver list has a \"Sort: Price\" / \"Sort: Ready now\" chip, a \"Free only\" chip and drivers' notes."] = "乘客：司機列表新增「排序：價格」／「排序：可立即出發」標籤、「僅限免費」標籤，以及司機的備註。"
+L["Riders: the driver list has a \"Sort: Price\" / \"Sort: Ready now\" chip, a \"Free only\" chip and drivers' notes."] = "乘客：司機列表新增「排序：價格」／「排序：可立即出發」標籤、「僅限可用」標籤，以及司機的備註。"
 L["Exit the game completely and start it again once: this update adds new files."] = "請完全退出遊戲並重新啟動一次：這次更新新增了檔案。"
 L["New arcane effects on the rider and driver screens. Settings, Sound, \"Effects\" turns them down (Light) or off."] = "乘客與司機畫面新增秘法特效。「設定 > 音效 > 特效」可調低（精簡）或關閉。"
 L["Drivers: you need 2 helpers in your group before you can open. Until then Open is greyed out and says what is missing."] = "司機：你的小隊中需要 2 位幫手才能開放。在此之前「開放」會變灰，並說明缺少什麼。"
