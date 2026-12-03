@@ -476,6 +476,7 @@ end
 
 local COIN = { g = 10000, gp = 10000, gold = 10000, s = 100, sil = 100, silver = 100, c = 1, cu = 1, copper = 1 }
 local PAY_MARK = { pay = true, paying = true, ["for"] = true, offer = true, offering = true, give = true, giving = true, tip = true, tipping = true }
+local TIP_MARK = { tip = true, tipping = true }
 local TIME_MARK = { ["in"] = true, within = true, after = true }
 
 local function readNumber(str)
@@ -529,7 +530,8 @@ function DR.OfferedPrice(text)
 			if any then
 				local a, b = wordsBefore(s, i)
 				if not (TIME_MARK[b or ""] and total < 10000) then
-					found[#found + 1] = { v = math.floor(total + 0.5), mark = (PAY_MARK[a or ""] or PAY_MARK[b or ""]) and true or false }
+					found[#found + 1] = { v = math.floor(total + 0.5), mark = (PAY_MARK[a or ""] or PAY_MARK[b or ""]) and true or false,
+						tip = (TIP_MARK[a or ""] or TIP_MARK[b or ""]) and true or false }
 				end
 			end
 			i = math.max(cur, i + #numStr)
@@ -543,6 +545,10 @@ function DR.OfferedPrice(text)
 		end
 		return nil
 	end
+	-- an amount after the word tip is extra money on top of a price named elsewhere in the line, never the price itself
+	local rest = {}
+	for _, f in ipairs(found) do if not f.tip then rest[#rest + 1] = f end end
+	if #rest > 0 then found = rest end
 	local only, marked = nil, nil
 	for _, f in ipairs(found) do
 		if only == nil then only = f.v elseif only ~= f.v then only = false end
