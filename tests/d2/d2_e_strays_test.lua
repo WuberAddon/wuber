@@ -71,7 +71,7 @@ test("d2 e: What's new is a card of the sheet look, clear of the phone, with lin
 	ok(Mod.Expand(), "(the 20 rewrites, W-20) See what's new opens the list")
 	eq(card.got.style, "primary", "Got it is the main button")
 	eq(primaries({ card.got }), 1)
-	eq(card.title:GetText(), "What's new in Wuber 2.4", "the words unchanged")
+	eq(card.title:GetText(), "What's new in Wuber 2.5", "the words unchanged")
 	ok((card.text.paraLines or 0) >= 3, "wrapped text of several lines")
 	ok(card.text.paraH >= card.text.paraLines * c.W.Theme.DrawnSize(12), "the text box holds its lines and their spacing")
 	ok(card.text:GetBottom() >= card.got:GetTop() - 0.01, "the words end above the button")
