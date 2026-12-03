@@ -80,11 +80,32 @@ class Modes(unittest.TestCase):
         code, out = self.plan("--baseline", "x.txt")
         self.assertIn("suite=whole", out)
 
-    def test_tests_only_stays_fast(self):
+    def test_tests_only_is_small_and_fast_on_request(self):
         self.reset()
         self.commit("tests/ui/new_test.lua")
         code, out = self.plan()
-        self.assertIn("plan mode=fast suite=new-tests layout=none", out)
+        self.assertIn("plan mode=small suite=none layout=none", out)
+        self.assertIn("plan mode=fast suite=new-tests layout=none", self.plan("--mode", "fast")[1])
+
+    def test_docs_and_plain_tools_are_small(self):
+        self.reset()
+        self.commit("docs/guide.md")
+        self.commit("tools/helper.py")
+        self.assertIn("plan mode=small suite=none layout=none", self.plan()[1])
+
+    def test_gate_machinery_is_never_small(self):
+        for rel in ("tools/quick-check.sh", "tools/check.lua", "AGENTS.md", "Wuber/Core/Base.lua"):
+            self.reset()
+            self.commit(rel)
+            self.assertNotIn("mode=small", self.plan()[1], rel)
+            code, out = self.plan("--mode", "small")
+            self.assertEqual(code, 2, rel + out)
+            self.assertIn("REFUSED --mode small", out)
+
+    def test_small_plus_mode_full_is_full(self):
+        self.reset()
+        self.commit("docs/guide.md")
+        self.assertIn("plan mode=full", self.plan("--mode", "full")[1])
 
     def test_layout_runs_when_wuber_changed(self):
         self.reset()
@@ -165,6 +186,7 @@ class Printed(unittest.TestCase):
         with open(SH, encoding="utf-8") as fh:
             src = fh.read()
         self.assertIn('echo "pr-checks: PASS ($smode gate)"', src)
+        self.assertIn('echo "pr-checks: PASS (small change: scrub only)"', src)
         self.assertIn("hosted full suite is the required check", src)
         self.assertIn("--full-suite", src)
 

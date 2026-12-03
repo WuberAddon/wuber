@@ -9,23 +9,26 @@ local FOLDERS = { mutation = true, front = true, lessons = true, ui = true }
 local NOT_AUTO = { ui = true, lib = true, fixtures = true }
 local function decide(lines) return P.decide(lines, FOLDERS, NOT_AUTO) end
 
-T.test("pr-scope: a new test file in an existing folder is the fast gate, with that test as its part", function()
+T.test("pr-scope: a new test file in an existing folder is small (fast with --mode fast), with that test as its part", function()
 	local r = decide({ "A\ttests/mutation/b7_new_guards_test.lua" })
-	eq(r.mode, "fast")
+	eq(r.mode, "small")
+	eq(r.fastOk, true)
 	eq(#r.parts, 1)
 	eq(r.parts[1], "mutation/b7_new_guards_test")
 end)
 
-T.test("pr-scope: a changed Markdown file outside Wuber/ stays fast and is listed for the tests that name it", function()
+T.test("pr-scope: a changed Markdown file outside Wuber/ is small (fast-able) and is listed for the tests that name it", function()
 	local r = decide({ "M\tdocs/RUNNING-TESTS.md", "A\ttests/front/x_test.lua" })
-	eq(r.mode, "fast")
+	eq(r.mode, "small")
+	eq(r.fastOk, true)
 	eq(r.docs[1], "docs/RUNNING-TESTS.md")
 	eq(r.parts[1], "front/x_test")
 end)
 
-T.test("pr-scope: addon code, lab, tools, CI, test machinery, changed, deleted or renamed tests all need the full gate", function()
+-- lab/ is a small change since 3 Dec 2026 (never the fast gate): tests/lessons/pr_scope_small_test.lua
+T.test("pr-scope: addon code, gate tools, CI, test machinery, changed, deleted or renamed tests all need the full gate", function()
 	local full = {
-		"M\tWuber/UI/Kit.lua", "A\tWuber/Core/New.lua", "M\tWuber/README.md", "M\tlab/WuberLab/Lab.lua", "M\ttools/check.lua",
+		"M\tWuber/UI/Kit.lua", "A\tWuber/Core/New.lua", "M\tWuber/README.md", "M\ttools/check.lua",
 		"M\t.github/workflows/ci.yml", "M\ttests/harness.lua", "A\ttests/lib/helper.lua", "M\ttests/run.lua",
 		"M\ttests/mutation/old_test.lua", "D\ttests/mutation/old_test.lua", "R100\ttests/mutation/a_test.lua\ttests/mutation/b_test.lua",
 		"A\ttests/brandnew/x_test.lua", "A\ttests/ui/x_test.lua", "A\ttests/fixtures/data.txt", "A\ttests/mutation/helper.lua",
@@ -92,11 +95,11 @@ local function checks(d, args)
 	return sh('cd "' .. d .. '" && WUBER_LUA="' .. d .. '/fakelua.sh" PYTHON="' .. d .. '/fakepy.sh" bash tools/pr-checks.sh . --base base ' .. args .. '; echo "exit=$?"')
 end
 
-T.test("pr-checks: a branch that only adds a test file runs the fast gate: check.lua, that test 3 times, no suite, no layout", function()
+T.test("pr-checks: --mode fast on a branch that only adds a test file runs the fast gate: check.lua, that test 3 times, no suite, no layout", function()
 	local d = tree()
 	put(d .. "/tests/mutation/new_guards_test.lua", "-- new\n")
 	sh('cd "' .. d .. '" && git add -A && git -c user.name=t -c user.email=t@t commit -qm new')
-	local out = checks(d, "")
+	local out = checks(d, "--mode fast")
 	ok(out:find("mode=fast", 1, true), out)
 	ok(out:find("suite=5/0x3", 1, true), out)
 	ok(out:find("layout=-", 1, true), out)

@@ -2,6 +2,10 @@
 # tools/pr-checks.sh: the checks AGENTS.md asks for before a pull request, in one command, with a short summary
 # (job 2749; made so a helper runs one command instead of many steps).
 # It first reads what the branch changed against --base (default origin/main; tools/pr-scope.lua decides):
+#   SMALL change (the maintainer, 3 Dec 2026), when every change is docs or Markdown outside Wuber/ (not the rule files), release/ text,
+#     lab/, a NEW test file in an existing tests/ folder, or a tools/ script that is not gate or CI machinery (pr-scope.lua lists them):
+#     ONLY the scrub check, in seconds; it prints "pr-checks: PASS (small change: scrub only)". The hosted checks and main's own hosted
+#     full suite are the safety net; a red main is fixed first. --mode small on a branch that is not small is refused (exit 2).
 #   FAST gate, when every change is a NEW test file in an existing tests/ folder or a Markdown file outside Wuber/ and lab/:
 #     1. lua5.1 tools/check.lua   2. the click ratchet   3. the new test files (and the test files that name a changed Markdown
 #     file) 3 times, in 3 processes at once   4. the scrub check. No full suite and no layout check here: the hosted checks run the
@@ -19,7 +23,7 @@
 #        auto (the default: full, but skipped when nothing under Wuber/ or the layout check's own files changed)
 #     4. the scrub check on what is COMMITTED (git archive HEAD, so tests/out and local files are not scanned):
 #        the public list always, and --private <patterns file> (a list kept outside the repository) when given
-# Usage: bash tools/pr-checks.sh <repo or worktree> [--mode auto|fast|full] [--base REF] [--baseline FILE | --record FILE]
+# Usage: bash tools/pr-checks.sh <repo or worktree> [--mode auto|small|fast|full] [--base REF] [--baseline FILE | --record FILE]
 #                                [--layout auto|full|quick|none] [--private FILE] [--shards N] [--no-suite]
 #                                [--suite | --full-suite] [--wide] [--plan]
 # WIDE MODE (release proofs and other whole-suite runs that should finish fast): only the explicit --wide flag switches it on.
@@ -35,8 +39,9 @@
 # (never more than half the cores) and the fast gate's runs at most 2 at a time; it prints a "pr-checks: cpu" line when that changes.
 # Lua 5.1: lua5.1 on the PATH, or LUA / WUBER_LUA. Python: python, or PYTHON.
 # Every step's full output goes to tests/out/pr-checks-<step>.txt; the LAST line printed is the summary:
-#   pr-checks: mode=<fast|full> check=<ok|FAIL> suite=<passed>/<failed>[x3] transcript=<same|DIFF|recorded|-> layout=<problems|skip|-> scrub=<0|HITS>/<0|HITS|-> => PASS|FAIL
-# On PASS it also prints, before the summary, a line of its own: "pr-checks: PASS (fast gate)" or "pr-checks: PASS (full gate)" (the line
+#   pr-checks: mode=<small|fast|full> check=<ok|FAIL> suite=<passed>/<failed>[x3] transcript=<same|DIFF|recorded|-> layout=<problems|skip|-> scrub=<0|HITS>/<0|HITS|-> => PASS|FAIL
+# On PASS it also prints, before the summary, a line of its own: "pr-checks: PASS (small change: scrub only)", "pr-checks: PASS (fast gate)"
+# or "pr-checks: PASS (full gate)" (the line
 # tools/pr-gate-check.py looks for in the pull request description) and, for the light full gate, what it means.
 # Exit 0 when everything passed.
 if [ "$1" = "--help" ] || [ -z "$1" ]; then awk 'NR > 1 && /^#/ { print; next } NR > 1 { exit }' "$0"; exit 0; fi
@@ -59,7 +64,7 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
-case "$mode" in auto|fast|full) ;; *) echo "pr-checks: --mode auto, fast or full, got $mode"; exit 2 ;; esac
+case "$mode" in auto|small|fast|full) ;; *) echo "pr-checks: --mode auto, small, fast or full, got $mode"; exit 2 ;; esac
 # wide mode: only --wide (default 16 shards, 1 to 16). Without --wide the shard count is left as before (friendly_shards caps it).
 if [ "$wide" = 1 ]; then
   [ "$shards_given" = 0 ] && shards=16
@@ -101,8 +106,14 @@ scope=$(scope_in | "$LUA" tools/pr-scope.lua --folders="$folders" --not-auto="$n
 smode=$(printf '%s\n' "$scope" | sed -n 's/^mode=//p')
 sreason=$(printf '%s\n' "$scope" | sed -n 's/^reason=//p')
 parts=$(printf '%s\n' "$scope" | sed -n 's/^part=//p')
+fastok=$(printf '%s\n' "$scope" | sed -n 's/^fast=//p')
+if [ "$mode" = small ] && [ "$smode" != small ]; then echo "pr-checks: REFUSED --mode small: this branch is not a small change ($sreason)"; exit 2; fi
+# a small branch asked for the stricter fast gate: fast when pr-scope says it fits, else the full gate
+if [ "$smode" = small ] && [ "$mode" = fast ]; then
+  if [ "$fastok" = yes ]; then smode=fast; sreason="--mode fast"; else smode=full; sreason="small but not a fast-gate branch (lab or tools)"; fi
+fi
 # a changed Markdown file: the test files that name it run too; one that is not a folder test (harness, lib, run.lua) means the full gate
-for d in $(printf '%s\n' "$scope" | sed -n 's/^doc=//p'); do
+[ "$smode" = fast ] && for d in $(printf '%s\n' "$scope" | sed -n 's/^doc=//p'); do
   b=$(basename "$d")
   for h in $(grep -rlF --include='*.lua' "$b" tests 2>/dev/null | grep -v '^tests/out/'); do
     if [[ "$h" =~ ^tests/([A-Za-z0-9_]+)/([A-Za-z0-9_]+_test)\.lua$ ]] && [[ ",$folders," == *",${BASH_REMATCH[1]},"* ]] && [[ ",$notauto," != *",${BASH_REMATCH[1]},"* ]]; then
@@ -119,9 +130,9 @@ if [ "$mode" = fast ] && [ "$smode" != fast ]; then echo "pr-checks: REFUSED --m
 light=0; [ "$smode" = full ] && [ "$wholesuite" = 0 ] && light=1
 mbase=$(git merge-base "$base" HEAD 2>/dev/null) || mbase="$base"
 if [ "$plan" = 1 ]; then
-  if [ "$smode" = fast ]; then ps=new-tests; elif [ "$light" = 1 ]; then ps=changed-files; else ps=whole; fi
+  if [ "$smode" = small ]; then ps=none; elif [ "$smode" = fast ]; then ps=new-tests; elif [ "$light" = 1 ]; then ps=changed-files; else ps=whole; fi
   pl="$layout"
-  if [ "$smode" = fast ]; then pl=none; elif [ "$layout" = auto ]; then if printf '%s\n' "$scope" | grep -q '^layout=skip'; then pl=none; else pl=full; fi; fi
+  if [ "$smode" = fast ] || [ "$smode" = small ]; then pl=none; elif [ "$layout" = auto ]; then if printf '%s\n' "$scope" | grep -q '^layout=skip'; then pl=none; else pl=full; fi; fi
   if [ "$wide" = 1 ]; then echo "pr-checks: plan mode=$smode suite=$ps layout=$pl wide=$shards"; else echo "pr-checks: plan mode=$smode suite=$ps layout=$pl"; fi
   exit 0
 fi
@@ -130,10 +141,15 @@ if [ "$wide" = 1 ] && [ -z "$WUBER_SUITE_LOCK" ]; then
 fi
 echo "pr-checks: $smode gate: $sreason"
 [ "$light" = 1 ] && echo "pr-checks: light full gate: check.lua, the changed-file tests and the layout check run here; the hosted full suite is the required check (--suite runs the whole suite locally)"
+st="-"; tr="-"; lay="-"
+if [ "$smode" = small ]; then
+  # a small change: nothing but the scrub check below
+  chk="-"; suite=0; layout=none
+else
 # 1. check.lua
 cpu_phase check
 if "$LUA" tools/check.lua > "$out/pr-checks-check.txt" 2>&1; then chk=ok; else chk=FAIL; fail=1; fi
-st="-"; tr="-"; lay="-"
+fi
 if [ "$smode" = fast ]; then
   # 2. the click ratchet (a new test may not click past the hit test)
   if [ -f tools/click-ratchet.lua ] && ! "$LUA" tools/click-ratchet.lua > "$out/pr-checks-ratchet.txt" 2>&1; then chk="$chk,ratchet=FAIL"; fail=1; fi
@@ -224,7 +240,9 @@ rm -rf "$tmp"
 [ "$pub" != 0 ] && fail=1
 [ -n "$private" ] && [ "$prv" != 0 ] && fail=1
 verdict=PASS; [ "$fail" = 1 ] && verdict=FAIL
-if [ "$fail" = 0 ]; then
+if [ "$fail" = 0 ] && [ "$smode" = small ]; then
+  echo "pr-checks: PASS (small change: scrub only)"
+elif [ "$fail" = 0 ]; then
   echo "pr-checks: PASS ($smode gate)"
   [ "$light" = 1 ] && echo "pr-checks: the full gate here means the cheap local checks plus the changed-file tests passed; the hosted full suite is the required check"
 fi
