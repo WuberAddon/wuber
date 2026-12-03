@@ -232,6 +232,7 @@ local TAB_TIPS = {
 	Ride = "Find a Warlock and book a summon.",
 	Trips = "Your rides, your rider level and the milestones you've earned.",
 	Drive = "Sell summons: your driver console, crew, messages and earnings (Warlocks and their crews).",
+	Clickers = W.L["Warlocks who need people to click their portal. Offer to click for one."], -- (2.5.0) UI.Clickers
 }
 
 -- (design 2, C) The header zone and the tab bar: sizes in one table.
@@ -239,7 +240,7 @@ local HEAD = { h = 56, bar = 56, btn = 32, gap = 8, edge = 16, foldW = 48, hitGa
 UI.HEAD_H = HEAD.h
 UI.TABBAR_H = HEAD.bar
 UI.HEAD_ROW = HEAD.row
-local TAB_GLYPH = { Ride = "ride", Trips = "clock", Drive = "wheel" }
+local TAB_GLYPH = { Ride = "ride", Trips = "clock", Drive = "wheel", Clickers = "portal" }
 local pushed = {}
 
 local function headButtons()
@@ -419,6 +420,8 @@ local function paintTabs()
 end
 
 local function tabShown(name)
+	-- (2.5.0) the Clickers tab (UI.Clickers) shows while the board is on (Net.Clickers: on by default)
+	if name == "Clickers" then return type(W.Clickers) == "table" and call(W.Clickers.BoardOn) == true end
 	if name ~= "Drive" then return true end
 	if call(W.Advanced) ~= false then return true end
 	if call(W.IsWarlock) == true then return true end
@@ -1205,7 +1208,7 @@ W.Listen("RIDE", function()
 	if MomentsMod.popCount() > 0 then W.After(1.5, UI.ShowNextPop) end
 end)
 W.Listen("SETTINGS", function(key)
-	if key == "advanced" then
+	if key == "advanced" or key == "clickersBoard" then
 		syncTabs()
 		local db = W.db
 		if type(db) == "table" and db.simpleNote == true and call(W.Advanced) ~= false then

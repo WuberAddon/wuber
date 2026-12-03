@@ -9,6 +9,10 @@ local function openWindow(wide)
 	r.wide = wide and true or nil
 	T.settle(w)
 	r.W.db.coach = true
+	-- (2.5.0) the Clickers tab (on by default) switched off: this is the three-tab bar (tests/clickers/e_tabs_test.lua proves the
+	-- bar with the board off is the bar of a build without it)
+	r.W.db.clickersBoard = false
+	r.W.Fire("SETTINGS", "clickersBoard")
 	r.W.UI.Toggle(true)
 	w:advance(3)
 	return w, r, r.W.UI.state, r.W.UI
@@ -42,9 +46,11 @@ test("d2 c: the tabs are in a 56-high bar at the bottom of the screen, a glyph o
 	ok(near(bar.h, 56), "56 high: " .. bar.h)
 	ok(near(bar.b, win.b), "at the bottom of the screen")
 	ok(near(bar.w, win.w), "as wide as the screen")
-	eq(#ui.tabs, 3, "three tabs")
+	local shownTabs = {}
+	for _, tab in ipairs(ui.tabs) do if tab.button:IsShown() then shownTabs[#shownTabs + 1] = tab end end
+	eq(#shownTabs, 3, "three tabs")
 	local names = {}
-	for i, tab in ipairs(ui.tabs) do
+	for i, tab in ipairs(shownTabs) do
 		names[i] = tab.name
 		local b = tab.button
 		local br = rect(b)

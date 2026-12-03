@@ -1370,9 +1370,14 @@ local function buildRiding8(c, y)
 		end)
 	y = buildNotesSwitch(c, y)
 	-- (Heard in chat, off by default) sellers heard in public chat, listed for a few minutes: never drivers
-	return toggleRow(c, y, "heardSellers", "Show sellers heard in chat (preview)", "List players who offer a summon in public chat. They are not Wuber drivers.",
+	y = toggleRow(c, y, "heardSellers", "Show sellers heard in chat (preview)", "List players who offer a summon in public chat. They are not Wuber drivers.",
 		"Lists players who offer a summon in public chat you can already see, even if they don't use Wuber. They are not Wuber drivers and Wuber can't check them. Nothing about them is saved or sent. A row lasts 5 minutes. Off: nothing is listed.",
 		function() return db().heardSellers == true end, function(on) set("heardSellers", on and true or false) end)
+	-- (2.5.0) the Clickers board (Net.Clickers, on by default): only when the feature is built
+	if not (type(W.Clickers) == "table" and W.Clickers.Built()) then return y end
+	return toggleRow(c, y, "clickersBoard", W.L["Show the Clickers board"], W.L["A tab of Warlocks who need people to click their portal."],
+		W.L["Shows the Clickers tab: Warlocks who can't summon yet because they need people to click their portal. You can offer to click for one. They are not drivers you can book. Off: no tab, nothing is kept."],
+		function() return db().clickersBoard ~= false end, function(on) set("clickersBoard", on and true or false) end)
 end
 
 local function foldDB()
