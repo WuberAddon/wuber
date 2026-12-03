@@ -22,6 +22,10 @@ local PACK = table.concat({
 	'L["Wide"] = "Breit"',
 	'L["What\'s new in Wuber 2.4"] = "Neu in Wuber 2.4"',
 	'L["Reduce motion now stops the arcane effects at once."] = "Weniger Bewegung stoppt die Arkan-Effekte sofort."',
+	'L["Ride"] = "Fahrt"',
+	'L["Trips"] = "Fahrten"',
+	'L["Drive"] = "Fahren"',
+	'L["Clickers"] = "Klicker"',
 	"end",
 }, "\n")
 
@@ -80,5 +84,37 @@ test("locale ui-core: a German client reads the 2.4.9 What's new card in German 
 	local card = W.Mod("UI.WhatsNew").NOTES["2.4.9"]
 	eq(card.title, "Neu in Wuber 2.4", "card title")
 	eq(card[2], "Weniger Bewegung stoppt die Arkan-Effekte sofort.", "card line")
+	T.clean(w)
+end)
+
+-- UI/Window.lua tabButton: the label drawn on each tab (and its tip's title) reads W.L[name]; the tab's name stays its
+-- English id (UI.SelectTab, TAB_TIPS, the saved tab)
+local function tabLabels(W, w)
+	W.UI.Toggle(true)
+	w:advance(3)
+	local out = {}
+	for _, tab in ipairs(W.UI.state.tabs) do out[tab.name] = tab.button.label:GetText() end
+	return out
+end
+
+test("locale ui-core: a German client's tab bar reads Fahrt, Fahrten, Fahren and Klicker; the tabs keep their English ids (UI/Window.lua)", function()
+	local W, w = client("deDE")
+	local labels = tabLabels(W, w)
+	eq(labels.Ride, "Fahrt", "Ride tab label")
+	eq(labels.Trips, "Fahrten", "Trips tab label")
+	eq(labels.Drive, "Fahren", "Drive tab label")
+	eq(labels.Clickers, "Klicker", "Clickers tab label")
+	W.UI.SelectTab("Trips")
+	eq(W.UI.state.tab, "Trips", "the tab is still chosen by its English id")
+	T.clean(w)
+end)
+
+test("locale ui-core: an English client's tab bar reads Ride, Trips, Drive and Clickers as before (UI/Window.lua)", function()
+	local W, w = client(nil)
+	local labels = tabLabels(W, w)
+	eq(labels.Ride, "Ride", "Ride tab label")
+	eq(labels.Trips, "Trips", "Trips tab label")
+	eq(labels.Drive, "Drive", "Drive tab label")
+	eq(labels.Clickers, "Clickers", "Clickers tab label")
 	T.clean(w)
 end)
