@@ -103,7 +103,7 @@ local function buildMapPanel(home, height, visible)
 	-- where you are: a light pill with a violet dot (the author's pick, 01 v2)
 	m.zone = T.Tag(m.dots, "", { fill = { 0.95, 0.93, 1, 0.96 }, text = "ink", dot = "accent", h = 26, size = "sub", pad = 12 })
 	m.zone:SetPoint("TOPLEFT", m, "TOPLEFT", 16, -12)
-	m.net = T.Chip(m.dots, "Network offline", "amber")
+	m.net = T.Chip(m.dots, W.L["Network offline"], "amber")
 	m.net:SetPoint("TOPRIGHT", m, "TOPRIGHT", -16, -46) -- (HUNT-136) under the round header buttons (they reach 32 into the map)
 	m.net:Hide()
 	-- the rider
@@ -124,7 +124,7 @@ local function buildMapPanel(home, height, visible)
 		ui.peek = nil
 		UI.Refresh(true)
 	end)
-	T.Tip(m.ride, "Your ride", "Back to your ride's screen.")
+	T.Tip(m.ride, W.L["Your ride"], W.L["Back to your ride's screen."])
 	m.ride:Hide()
 	return m
 end
@@ -191,12 +191,12 @@ local function mapPin(m, i)
 		if not d then return end
 		-- (design 4) Wuber's own tip card (T.TipShow); the words are as they were
 		local lines = {}
-		if d.creator then lines[#lines + 1] = { "Wuber founder", "gold" } end
+		if d.creator then lines[#lines + 1] = { W.L["Wuber founder"], "gold" } end
 		local look = T.PioneerLook(d.key) -- the shipped list only
 		if look then lines[#lines + 1] = { T.PIONEER[look].tip, T.PIONEER[look].colour } end
 		lines[#lines + 1] = d.name .. " · to " .. d.dest
 		lines[#lines + 1] = { money(d.price), "gold" }
-		lines[#lines + 1] = { d.state == "open" and "Click to request" or "Click to see this driver", "glow" }
+		lines[#lines + 1] = { d.state == "open" and W.L["Click to request"] or W.L["Click to see this driver"], "glow" }
 		T.TipShow(self, d.service, lines, "ANCHOR_RIGHT")
 	end)
 	safeScript(p, "OnLeave", function(self) T.TipHide(self) end)
@@ -228,14 +228,14 @@ local function ownPin(m, mapID, cw, ch)
 		p.dot:SetPoint("CENTER", p, "CENTER")
 		p.glyph = T.Icon(p, "summon", 12, "white", "OVERLAY")
 		p.glyph:SetPoint("CENTER", p, "CENTER")
-		p.tag = T.Tag(p, "You", { h = 18, size = "caption", pad = 7, fill = "card", text = "white" })
+		p.tag = T.Tag(p, W.L["You"], { h = 18, size = "caption", pad = 7, fill = "card", text = "white" })
 		p.tag:SetPoint("TOP", p, "BOTTOM", 0, -2)
 		p:RegisterForClicks("LeftButtonUp")
 		T.Press(p)
 		safeScript(p, "OnClick", function()
 			if type(UI.SelectTab) == "function" then UI.SelectTab("Drive") end
 		end)
-		T.Tip(p, "You, as a driver", "This is where riders see you. You can't book yourself. Click to open the Drive tab.")
+		T.Tip(p, W.L["You, as a driver"], W.L["This is where riders see you. You can't book yourself. Click to open the Drive tab."])
 		m.ownPin = p
 	end
 	p:ClearAllPoints()
@@ -416,7 +416,7 @@ local function updateMap(m, list)
 		if on then
 			local pos = rv.position
 			if pos and pos >= 1 and rv.rank < RIDE_RANK.summoning and rv.rank >= RIDE_RANK.accepted then
-				m.ride:SetLabel((pos == 1 and "You're next" or ("You're " .. ordinal(pos) .. " in line")) .. " · " .. rv.short)
+				m.ride:SetLabel((pos == 1 and W.L["You're next"] or ("You're " .. ordinal(pos) .. " in line")) .. " · " .. rv.short)
 			else
 				m.ride:SetLabel("Your ride · " .. rv.short .. " to " .. rv.dest)
 			end
@@ -424,7 +424,7 @@ local function updateMap(m, list)
 		setShown(m.ride, on)
 	end
 	if not m.strip then
-		m.zone:SetTag(zone or "Azeroth")
+		m.zone:SetTag(zone or W.L["Azeroth"])
 		-- (round 20, B7) the location pill pokes out from behind the raincheck sheet: hidden while it shows
 		local rc = ui.rcOffer
 		setShown(m.zone, not (rc and rc:IsShown()))
