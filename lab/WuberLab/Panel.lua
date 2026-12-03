@@ -967,7 +967,7 @@ function L.Slash(msg)
 		elseif a == "stop" or a == "off" then
 			if not L.AutoStop() then L.Say("no Auto check is running") end
 		elseif L.AutoRunning() then
-			L.Say("Auto check is running (/lab auto stop, or click anywhere)")
+			L.Say("Auto check is running (/lab auto stop stops it; clicks and keys are ignored)")
 		elseif L.Touring() then
 			L.Say("the photo tour is running (/lab tour stop)")
 		else

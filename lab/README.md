@@ -149,8 +149,12 @@ game once. Offline test: `lua5.1 test/autocheck_test.lua [quick]` (Wuber's fake 
     timeline gets "tour shot <n>/<total> <id> <folded|unfolded> | <title>" (the log stores "|"
     as "/") and `WuberLabDB.photoTour` = { started, ended, shots = { { n, id, title, view, at } } }
     (the last tour; at is the timeline's epoch.ms clock).
-    Out of combat only, not during a ride, not while open as a driver. Hands off:
-    a click anywhere stops it, and so do combat, `/lab tour stop`, a logout or /reload. The demo
+    Out of combat only, not during a ride, not while open as a driver. Hands off, but a
+    click, the mouse wheel, a moving mouse or a key never stops a tour started by hand (and
+    never reaches Wuber; Escape cannot close its window); what stops it: combat, a loading
+    screen, a trade, a whisper, invite or summon from a real player, `/lab tour stop` (or
+    `/lab auto stop`), a logout or /reload, each with one chat line saying why
+    (`WuberLabDB.photoTour.stopped`). Passive play's own tour still stops on any input. The demo
     data is never sent (Wuber's senders, invites and engine tick do nothing meanwhile, its
     outgoing queues wait, incoming chat and addon messages are not passed to it) and never saved
     (WuberDB is put back exactly as it was). No "DEMO" banner is drawn. The rest of the game UI
