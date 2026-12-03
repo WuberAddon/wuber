@@ -50,6 +50,13 @@ Wuber now starts in Simple mode. Riders see the map, the drivers and one main bu
 2. In game, type `/wuber`, or bind a key under "Wuber" in the game's Key Bindings list. Options, AddOns also has an "Open Wuber settings" button.
 3. **After updating, exit the game completely and start it again.** A `/reload` is not enough for new addon files; if you only reload, Wuber says "Restart the game to finish updating Wuber."
 
+## What is new in 2.5.0
+
+- **Wuber 2.5.0 adds new addon files: exit the game completely and start it again. A `/reload` is not enough.**
+- Translations for German, French, Spanish, Portuguese, Russian, Korean and Chinese are inside, but not switched on yet: every game still reads English. Type `/wuber language on` to try the language of your game. They are machine-made, and corrections are welcome.
+- A new Clickers tab lists Warlocks whose crew is short, and you can offer to click for them. Settings, Riding, "Show the Clickers board" turns it off.
+- Fixes for paused drivers, payments, small screens and chat reading. The changelog has them all.
+
 ## What is new in 2.4.3
 
 - **Wuber 2.4.8 adds new addon files: exit the game completely and start it again. A `/reload` is not enough.**

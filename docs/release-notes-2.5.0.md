@@ -6,7 +6,7 @@ Paste everything below the line into the CurseForge changelog box for version 2.
 
 # Wuber 2.5.0
 
-Wuber now speaks nine more languages, and there is a new Clickers board.
+Wuber 2.5.0 brings translations for nine languages (not switched on yet) and a new Clickers board.
 
 ### Important
 
@@ -14,14 +14,14 @@ Wuber now speaks nine more languages, and there is a new Clickers board.
 
 ### New
 
-* **Nine more languages:** German, French, Spanish (Spain and Latin America), Brazilian Portuguese, Russian, Korean, Simplified Chinese and Traditional Chinese. Wuber follows your game client's language where that language is switched on; other clients keep reading English. Every translation is machine-made, and corrections are welcome (see CONTRIBUTING.md, "Translations"). (#417, #418, #419, #421)
-* **LANGUAGES ON IN THIS RELEASE: (filled in by the release lead)**
+* **Translations for nine languages are inside, but not switched on:** German, French, Spanish (Spain and Latin America), Brazilian Portuguese, Russian, Korean, Simplified Chinese and Traditional Chinese. Every game still reads English; type `/wuber language on` to try the language of your game, `/wuber language off` to go back. Every translation is machine-made, and corrections are welcome (see CONTRIBUTING.md, "Translations"). (#417, #418, #419, #420, #421)
 * **Clickers board:** a Warlock whose crew is short can ask for clickers on the Crew page, and other players can offer to click from the new Clickers tab. On by default; Settings, Riding, "Show the Clickers board" turns it off. (#415)
 
 ### Fixed
 
 * **Paused drivers (drivers):** a driver Wuber has paused by itself (away, in an instance, on a flight, crew short) now shows as paused to riders, in the console, the small console and `/wuber drive status`, and declines app requests. (#393, #416)
 * **Advertise (drivers):** greyed while the crew is not complete. (#371)
+* **Advertise on other-language clients (drivers):** the button finds the game's channels by their local names. (#369)
 * **Reading chat (drivers):** "im free now" is no longer read as an offer of nothing, and "5g, will tip 20s" reads as 5g. (#388, #382)
 * **Payments (drivers):** a rider who pays in full is unblocked, a fare paid just after the rider left counts as a ride, a tip paid in a second trade counts as a tip, and junk requests can no longer delay a real rider's answer. (#381, #379, #383, #385)
 * **Small screens:** the Crew page news line, the driver visibility lines in Settings and long paragraphs are no longer cut short, and the window refits when the game window or UI scale changes. (#367, #387, #413, #380)
