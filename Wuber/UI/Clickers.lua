@@ -90,13 +90,7 @@ local function buildBoard(body)
 	b.intro:SetWordWrap(true)
 	b.intro:SetText(WORDS.intro)
 	b.group = T.RowGroup(c, WIDTH - 32)
-	b.rows = {}
-	for i = 1, MAX_ROWS do
-		local row = b.group:Row({ title = "", sub = "", right = "button", value = WORDS.offer, tip = false, onClick = onOffer })
-		row.off = true
-		row:Hide()
-		b.rows[i] = row
-	end
+	b.rows = {} -- (made as they are needed: nothing is built at login)
 	b.empty = T.Text(c, "body", "muted", "LEFT", "regular")
 	b.empty:SetWidth(WIDTH - 40)
 	b.empty:SetWordWrap(true)
@@ -105,8 +99,15 @@ local function buildBoard(body)
 	b.note:SetWidth(WIDTH - 40)
 	b.note:SetWordWrap(true)
 	b.note:SetText(WORDS.note)
-	body:HookScript("OnShow", function() UB.Update() end)
 	return b
+end
+
+local function newRow(b)
+	local row = b.group:Row({ title = "", sub = "", right = "button", value = WORDS.offer, tip = false, onClick = onOffer })
+	row.off = true
+	row:Hide()
+	b.rows[#b.rows + 1] = row
+	return row
 end
 
 function UB.Update()
@@ -116,8 +117,9 @@ function UB.Update()
 	local list = cl and cl.List() or {}
 	local c = b.scroll.content
 	local y = 4 + math.max(14, tonumber(b.intro:GetStringHeight()) or 14) + 12
-	for i, row in ipairs(b.rows) do
+	for i = 1, math.min(MAX_ROWS, math.max(#list, #b.rows)) do
 		local r = list[i]
+		local row = b.rows[i] or newRow(b)
 		row.off = r == nil
 		if r then
 			row.clickKey = r.key
@@ -150,10 +152,12 @@ function UB.Update()
 	b.scroll:SetContentHeight(y)
 end
 
--- The tab's body (UI.AddTab's build function).
+-- The tab's body (UI.AddTab's build function): the board is built the first time the tab shows (nothing at login).
 function UB.Build(body)
-	board = buildBoard(body)
-	UB.Update()
+	body:HookScript("OnShow", function()
+		if not board then board = buildBoard(body) end
+		UB.Update()
+	end)
 	return body
 end
 UB.Board = function() return board end

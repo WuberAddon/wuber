@@ -232,7 +232,6 @@ local TAB_TIPS = {
 	Ride = "Find a Warlock and book a summon.",
 	Trips = "Your rides, your rider level and the milestones you've earned.",
 	Drive = "Sell summons: your driver console, crew, messages and earnings (Warlocks and their crews).",
-	Clickers = W.L["Warlocks who need people to click their portal. Offer to click for one."], -- (2.5.0) UI.Clickers
 }
 
 -- (design 2, C) The header zone and the tab bar: sizes in one table.
@@ -420,9 +419,7 @@ local function paintTabs()
 end
 
 local function tabShown(name)
-	-- (2.5.0) the Clickers tab (UI.Clickers) shows while the board is on (Net.Clickers: on by default)
-	if name == "Clickers" then return type(W.Clickers) == "table" and call(W.Clickers.BoardOn) == true end
-	if name ~= "Drive" then return true end
+	if name ~= "Drive" then return name ~= "Clickers" or (type(W.Clickers) == "table" and call(W.Clickers.BoardOn) == true) end -- (2.5.0) Clickers: while the board is on
 	if call(W.Advanced) ~= false then return true end
 	if call(W.IsWarlock) == true then return true end
 	local DR = W.Drive
@@ -1293,3 +1290,6 @@ W.Listen("DRIVE_BUTTON_STALE", function(on)
 	raise()
 	if on and win and type(win.Raise) == "function" then win:Raise() end
 end)
+
+-- (2.5.0) the Clickers tab's tip (UI.Clickers adds the tab at login; set here, at the end, so no line above moves)
+TAB_TIPS.Clickers = W.L["Warlocks who need people to click their portal. Offer to click for one."]

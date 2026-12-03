@@ -97,7 +97,7 @@ test("clickers tabs: the board lists the asking Warlock with an Offer to click b
 	local row = b and b.rows[1]
 	ok(row and row:IsVisible(), "a row shows")
 	ok(row and row.button and row.button:IsVisible(), "with its button")
-	d:click(row.button)
+	d:clickOn(row.button)
 	w:advance(2)
 	eq(#T.msgs(w, "H", DAN, "WHISPER"), 1, "the click sent one offer")
 	eq(#a.W.Clickers.Offers(), 1, "the Warlock has it")
@@ -115,7 +115,7 @@ test("clickers tabs: the Crew page shows Ask for clickers only while the crew is
 	if s and s.update then s.update() end
 	local card = s and s.clickersCard
 	ok(card and card:IsVisible(), "the card shows while short")
-	a:click(card.toggle)
+	a:clickOn(card.toggle)
 	w:advance(2)
 	eq(a.W.Clickers.Asking(), true, "the switch asks")
 	w:group({ ANA, BEA, CAL })

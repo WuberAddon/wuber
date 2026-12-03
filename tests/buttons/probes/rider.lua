@@ -126,6 +126,14 @@ return {
 		end,
 	},
 	{
+		id = "Clickers <Button> @Window.lua",
+		on = "home",
+		does = "Clicking the Clickers tab (2.5.0, on by default) switches to the Clickers board.",
+		check = function(ctx)
+			eq(ctx.W.UI.state.tab, "Clickers", "switched to Clickers tab")
+		end,
+	},
+	{
 		id = "[circle] <Button> @Minimap.lua",
 		on = "home",
 		does = "Clicking the minimap button toggles the Wuber window closed.",

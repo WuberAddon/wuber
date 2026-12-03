@@ -84,6 +84,11 @@ return {
 		check = function(ctx)
 			return ctx.W.UI.state.tab == "Drive", "expected tab Drive, got " .. tostring(ctx.W.UI.state.tab)
 		end },
+	{ id = "Clickers <Button> @Window.lua", on = "console_open",
+		does = "Switches from the Drive tab to the Clickers board (2.5.0, on by default).",
+		check = function(ctx)
+			return ctx.W.UI.state.tab == "Clickers", "expected tab Clickers, got " .. tostring(ctx.W.UI.state.tab)
+		end },
 	{ id = "[circle] <Button> @Minimap.lua", on = "console_open",
 		does = "Toggles the Wuber window closed from the minimap button.",
 		check = function(ctx)
