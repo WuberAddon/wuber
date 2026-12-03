@@ -273,12 +273,13 @@ local function pillText(h)
 end
 
 -- (wave 4) T.GrowPill(pill): a one-line pill whose label is still too wide after T.Fit's smallest size (a long word in
--- another language) grows to hold it, from the width it was given (the minimum): English fits already, so nothing there
--- changes. Not automatic: a caller calls it where the pill has room to grow (its neighbours sit clear of the new width).
+-- another language) grows to hold it, from the width it was given (the minimum). Only while Wuber shows another language: an
+-- English pill keeps the width it was given, whatever the game measures. Not automatic: a caller calls it where the pill has room to grow (its neighbours sit clear of the new width).
 function T.GrowPill(b)
 	local h = tonumber((b:GetHeight())) or 0
 	local lab = b.label
 	if h >= 34 or type(lab) ~= "table" or not lab.wuberBase then return end
+	if not (W.Locale and W.Locale.Active and W.Locale.Active()) then return end
 	local text = lab.wuberText
 	if type(text) ~= "string" or text == "" then return end
 	local need = math.ceil(T.TextWidth(lab, text) * 1.08) + h

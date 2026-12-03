@@ -98,10 +98,18 @@ test("locale k4 coreui: T.GrowPill widens a pill for a long word in German, an E
 	T.clean(w)
 end)
 
-test("locale k4 coreui: a Chinese paragraph is counted in lines by its characters, an English one as before", function()
-	local w, c = statusWith(nil)
+-- (k5) the count by characters is only for a client that shows a language: on an English client a text typed in Chinese is
+-- counted as it always was (one word, one line), so no paragraph there changes its height
+test("locale k4 coreui: a Chinese paragraph is counted in lines by its characters where a language is shown, as before in English", function()
+	local chinese = string.rep("复制这些内容", 12)
+	local w, c = statusWith("zhCN")
 	local T1 = c.W.Theme
-	ok(T1.ParaLines(string.rep("复制这些内容", 12), "sub", "regular", 120) > 1, "Chinese text without spaces wraps")
-	eq(T1.ParaLines("a short line", "sub", "regular", 300), 1, "English one line")
+	eq(c.W.Locale.Active(), true, "a language is shown")
+	ok(T1.ParaLines(chinese, "sub", "regular", 120) > 1, "Chinese text without spaces wraps")
 	T.clean(w)
+	local w2, c2 = statusWith(nil)
+	local T2 = c2.W.Theme
+	eq(T2.ParaLines(chinese, "sub", "regular", 120), 1, "English client: the same text is one line, as before")
+	eq(T2.ParaLines("a short line", "sub", "regular", 300), 1, "English one line")
+	T.clean(w2)
 end)

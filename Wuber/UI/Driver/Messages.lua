@@ -365,7 +365,7 @@ D.screens.messages = function(parent)
 		T.Lines(r.title, 2)
 		r.title:SetText(m[1])
 		-- (w4) the game draws some words wider than the estimate (Cyrillic, Chinese): once cut, the game's own width decides
-		if listWhen ~= "" and T.CutOneLine(r.title) then
+		if listWhen ~= "" and W.Locale and W.Locale.Active and W.Locale.Active() and T.CutOneLine(r.title) then
 			titleW = math.min(INNER - 126, math.ceil(T.TextWidth(r.title) * 1.05) + 4)
 			r.title:SetWidth(titleW)
 		end
@@ -445,7 +445,7 @@ D.screens.messages = function(parent)
 			au.label:SetText(words[1])
 			-- (w4) a switch title that is cut on one line (another language) takes two, and the line under it moves down
 			local autoRoom = iw - 86
-			if T.CutOneLine(au.label) or T.TextWidth(au.label) * 1.06 > autoRoom then
+			if W.Locale and W.Locale.Active and W.Locale.Active() and (T.CutOneLine(au.label) or T.TextWidth(au.label) * 1.06 > autoRoom) then
 				-- the lines it needs (at most three), counted as the label is wide
 				local n = math.min(3, math.max(2, N(T.ParaLines(words[1], "sub", "bold", autoRoom, 1.12)) or 2))
 				D.WrapLines(au.label, n)

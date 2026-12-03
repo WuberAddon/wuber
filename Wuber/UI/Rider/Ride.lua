@@ -201,7 +201,6 @@ local function buildKitchen(f)
 	k.text = T.Text(k, "sub", "white", "LEFT", "bold")
 	k.text:SetPoint("LEFT", k.icon, "RIGHT", 9, 0)
 	k.text:SetWidth(INNER - 100)
-	T.Lines(k.text, 2) -- a longer line in another language wraps, never cut
 	k.pips = {}
 	for i = 1, 2 do
 		local pip = T.Circle(k, 12, "glow", "ARTWORK")
@@ -226,6 +225,13 @@ local function kitchenTick(s, rv)
 	if not text then
 		if k:IsShown() then k:Hide() end
 		return false
+	end
+	-- a longer line in another language wraps, never cut; only while Wuber shows one: an English line with a wide caster name
+	-- ("Mmmmmmmmmmmm is getting ready") stays one smaller line in the 36 high card, as it always was
+	local lines = (W.Locale and W.Locale.Active and W.Locale.Active()) and 2 or nil
+	if k.text.wuberLines ~= lines then
+		k.text.wuberLines = lines
+		if not lines then Try(k.text, "SetWordWrap", false) end
 	end
 	k.text:SetText(text)
 	for i, pip in ipairs(k.pips) do
@@ -694,12 +700,17 @@ local function buildFound(body)
 		b.bg = T.Rounded(b, "panel", 12, "BACKGROUND", 1)
 		b.top = T.Text(b, "body", "white", "CENTER", "bold")
 		b.top:SetWidth(w - 8)
-		T.Lines(b.top, 2) -- "No tip" in a longer language wraps, never cut
 		b.bottom = T.Text(b, "caption", "white", "CENTER", "regular")
 		b.bottom:SetWidth(w - 8)
 		b:RegisterForClicks("LeftButtonUp")
 		function b.Paint(self, top, bottom, on)
 			self.on = on and true or false
+			-- "No tip" in a longer language wraps, never cut; only while Wuber shows one (a long English amount shrinks, as it always did)
+			local lines = (W.Locale and W.Locale.Active and W.Locale.Active()) and 2 or nil
+			if self.top.wuberLines ~= lines then
+				self.top.wuberLines = lines
+				if not lines then Try(self.top, "SetWordWrap", false) end
+			end
 			self.top:SetText(top or "")
 			self.bottom:SetText(bottom or "")
 			self.top:ClearAllPoints()

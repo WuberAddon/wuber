@@ -849,8 +849,10 @@ local function buildFinding(body)
 		setShown(s.group, grouped)
 		setShown(s.leave, grouped)
 		if grouped then s.group:SetText(W.Lf("You're in a group. Leave it so %s can invite you.", who)) end
-		-- (a longer sentence in another language takes a second line: the leave pill sits closer under it so it stays clear of the cancel button; English is one line and stays put)
-		local gl = grouped and (N(Try(s.group, "GetNumLines")) or 1) or 1
+		-- (a longer sentence in another language takes a second line: the leave pill sits closer under it so it stays clear of the
+		-- cancel button. Only while Wuber shows another language: the English sentence also takes two lines with a driver name of
+		-- about nine letters or more, and there the pill stays where it always was)
+		local gl = (grouped and W.Locale and W.Locale.Active and W.Locale.Active()) and (N(Try(s.group, "GetNumLines")) or 1) or 1
 		if gl >= 2 or s.groupTight then
 			s.groupTight = gl >= 2 or nil
 			s.leave:SetPoint("TOP", s.group, "BOTTOM", 0, gl >= 2 and 0 or -8)

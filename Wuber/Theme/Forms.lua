@@ -785,12 +785,14 @@ end
 -- after the text is set, the game is asked whether it is cut and its answer decides the lines (T.ParaFit).
 local function paraLines(text, px, weight, room, slack)
 	local total = 0
+	-- (only while Wuber shows another language: text a player typed in Chinese on an English client counts its lines as it always did)
+	local lang = W.Locale and W.Locale.Active and W.Locale.Active()
 	for line in (tostring(text or "") .. "\n"):gmatch("([^\n]*)\n") do
 		local n, cur = 1, ""
 		for word in line:gmatch("%S+") do
 			-- (wave 4) Chinese and Japanese have no spaces: each character may end a line, so a word holding such characters is
 			-- measured piece by piece (a word without them is the one piece it always was)
-			local pieceList = word:find("[\227-\233\239]") and {} or nil
+			local pieceList = lang and word:find("[\227-\233\239]") and {} or nil
 			if pieceList then
 				local at = 1
 				while at <= #word do

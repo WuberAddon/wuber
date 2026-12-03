@@ -383,7 +383,8 @@ local function filled(kind, c, draft, limit)
 		price = money(price),
 		keyword = DR.Keyword(),
 		name = c and c.name and W.Short(c.name) or "",
-		reason = c and c.reason or "",
+		-- (a blocked player without a saved reason, DR.Refuse: Wuber's own words, in the language this line is written in)
+		reason = c and ((c.noReason and out().L["you are on our blocked list"]) or c.reason) or "",
 		paid = money(paid),
 		due = money(math.max(0, price - paid)),
 		payto = to,

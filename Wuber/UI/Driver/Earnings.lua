@@ -219,7 +219,7 @@ local function buildChart(s, ch, top)
 	ch.legend:SetText(W.L["Gold an hour, by time of day"])
 	-- (w4) a legend that is cut on one line (another language) takes a second line, and the card is that much taller
 	local more = 0
-	if T.CutOneLine(ch.legend) then
+	if W.Locale and W.Locale.Active and W.Locale.Active() and T.CutOneLine(ch.legend) then
 		D.WrapLines(ch.legend, 2)
 		more = T.DrawnSize("caption") + T.Spacing("caption")
 	end
