@@ -143,6 +143,18 @@ return {
 		end,
 	},
 	{
+		id = "Clickers <Button> @Window.lua",
+		on = "home",
+		does = "Clickers tab (2.5.0, on by default) switches the active tab to the Clickers board.",
+		before = function(ctx)
+			return { tab = ctx.W.UI.state and ctx.W.UI.state.tab }
+		end,
+		check = function(ctx, before)
+			assert(before.tab == "Ride", "tab should be Ride before clicking Clickers")
+			assert(ctx.W.UI.state and ctx.W.UI.state.tab == "Clickers", "Clickers tab did not switch tab to Clickers")
+		end,
+	},
+	{
 		id = "[circle] <Button> @Minimap.lua",
 		on = "home",
 		does = "Minimap button toggles the Wuber window closed when open.",

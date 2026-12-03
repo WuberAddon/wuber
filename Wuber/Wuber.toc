@@ -43,6 +43,7 @@ Net\Raincheck.lua
 Net\Bounty.lua
 Net\Provider.lua
 Net\GroupFinder.lua
+Net\Clickers.lua
 Theme\Tokens.lua
 Theme\Anim.lua
 Theme\Widgets.lua
@@ -131,6 +132,7 @@ UI\Driver\Demand.lua
 UI\Driver\Sheets.lua
 UI\Driver\Customers.lua
 UI\Driver\Mini.lua
+UI\Clickers.lua
 FX\Nameplates.lua
 FX\Emblem.lua
 UI\Bug.lua

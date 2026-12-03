@@ -121,6 +121,7 @@ local function loadCoverage()
 		["Flight offers"] = { "flightOffers" },
 		["Show drivers' notes"] = { "showDriverNotes" },
 		["Show sellers heard in chat (preview)"] = { "heardSellers" },
+		["Show the Clickers board"] = { "clickersBoard" }, -- (2.5.0) Clickers wanted
 		["Hidden drivers"] = { "hidden" },
 		["Auto-accept my driver's invite"] = { "autoAccept" },
 		["Leave the group after the ride"] = { "autoLeave" },

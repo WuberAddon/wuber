@@ -629,7 +629,7 @@ end
 function UI.UpdateSettings()
 	if not st.panel then return end
 	local c = st.controls
-	for _, key in ipairs({ "advanced", "mapPins", "plates", "myEmblem", "minimap", "sound", "autoAccept", "autoLeave", "advertOnline", "starter", "reduceMotion", "groupFinder", "showDriverNotes", "heardSellers" }) do
+	for _, key in ipairs({ "advanced", "mapPins", "plates", "myEmblem", "minimap", "sound", "autoAccept", "autoLeave", "advertOnline", "starter", "reduceMotion", "groupFinder", "showDriverNotes", "heardSellers", "clickersBoard" }) do
 		local t = c[key]
 		if t and t.get then
 			local on = t.get() and true or false

@@ -324,6 +324,8 @@ D.screens.crew = function(parent)
 			spaceOwn(r)
 			y = y + CARD_STEP + (r:GetHeight() - CARD_H)
 		end
+		-- (2.5.0) "Ask for clickers" and the offers heard (UI.Clickers), only while the crew is short
+		if D.ClickersCrew then y = D.ClickersCrew(s, c, y, captain) end
 		local j = 0
 		if captain then
 			local list = rosterNotCrew()

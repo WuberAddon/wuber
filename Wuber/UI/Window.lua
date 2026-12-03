@@ -239,7 +239,7 @@ local HEAD = { h = 56, bar = 56, btn = 32, gap = 8, edge = 16, foldW = 48, hitGa
 UI.HEAD_H = HEAD.h
 UI.TABBAR_H = HEAD.bar
 UI.HEAD_ROW = HEAD.row
-local TAB_GLYPH = { Ride = "ride", Trips = "clock", Drive = "wheel" }
+local TAB_GLYPH = { Ride = "ride", Trips = "clock", Drive = "wheel", Clickers = "portal" }
 local pushed = {}
 
 local function headButtons()
@@ -419,7 +419,7 @@ local function paintTabs()
 end
 
 local function tabShown(name)
-	if name ~= "Drive" then return true end
+	if name ~= "Drive" then return name ~= "Clickers" or (type(W.Clickers) == "table" and call(W.Clickers.BoardOn) == true) end -- (2.5.0) Clickers: while the board is on
 	if call(W.Advanced) ~= false then return true end
 	if call(W.IsWarlock) == true then return true end
 	local DR = W.Drive
@@ -1205,7 +1205,7 @@ W.Listen("RIDE", function()
 	if MomentsMod.popCount() > 0 then W.After(1.5, UI.ShowNextPop) end
 end)
 W.Listen("SETTINGS", function(key)
-	if key == "advanced" then
+	if key == "advanced" or key == "clickersBoard" then
 		syncTabs()
 		local db = W.db
 		if type(db) == "table" and db.simpleNote == true and call(W.Advanced) ~= false then
@@ -1295,3 +1295,6 @@ W.Listen("DRIVE_BUTTON_STALE", function(on)
 	raise()
 	if on and win and type(win.Raise) == "function" then win:Raise() end
 end)
+
+-- (2.5.0) the Clickers tab's tip (UI.Clickers adds the tab at login; set here, at the end, so no line above moves)
+TAB_TIPS.Clickers = W.L["Warlocks who need people to click their portal. Offer to click for one."]

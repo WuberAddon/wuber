@@ -23,6 +23,9 @@ test("v24 simple shell: Mage in Simple hides Drive, splits Ride and Trips evenly
 	T.settle(w)
 	local W = r.W
 	W.db.coach = true
+	-- (2.5.0) the Clickers tab (on by default) switched off: this checks the Drive rule on the bar of a build without it
+	W.db.clickersBoard = false
+	W.Fire("SETTINGS", "clickersBoard")
 	W.UI.Toggle(true)
 	w:advance(3)
 	local ui = W.UI.state

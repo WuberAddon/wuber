@@ -47,6 +47,7 @@ Peer-to-peer addon messaging, discovery beacons, ride state protocol, community 
 - `Wuber/Net/Provider.lua` (`Net.Provider`): public `WuberAPI` for external driver addons (`WuberAPI.SetDriver`, `Accept`, `Decline`, `Beacon`, `Drivers`, `Queue`).
 - `Wuber/Net/Notes.lua` (`Net.Notes`): the player's own private notes on other players (`W.Notes.Get`, `AddFact`, `SetText`, `Remove`, `All`, `Clear`) and the facts written from the rider's own rides; saved in `W.db.notes`, never sent.
 - `Wuber/Net/GroupFinder.lua` (`Net.GroupFinder`): optional Group Finder integration (`W.GroupFinder`) for rider searches and driver listing status.
+- `Wuber/Net/Clickers.lua` (`Net.Clickers`): "Clickers wanted" (`W.Clickers`): a short-crewed Warlock's ask (kind `H`), the board of asks heard, offers to click; never a driver; one build switch turns it off.
 
 ## `Wuber/Theme/`
 
@@ -141,6 +142,7 @@ Driver console screens, queue rows, sheets, crew wizard, raid view, and earnings
 - `Wuber/UI/Driver/Sheets.lua` (`UI.Driver.Sheets`): price/place sheet, raid summoner picker, row menu, retire card, and end-of-shift fair-split card (`D.screens.sheet`, `shift`, `menu`).
 - `Wuber/UI/Driver/Customers.lua` (`UI.Driver.Customers`): customer book UI, Note sheet, "Get Wuber" / "Gifted" marks, and Customers screen (`D.CustomerMenu`, `D.PaintMarks`, `D.CrewOwnMark`).
 - `Wuber/UI/Driver/Mini.lua` (`UI.Driver.Mini`): crew-offer card (`UI.CrewOffer`), floating mini console (`D.UpdateMini`), and driver toast/alert helpers (`UI.ShowDrive`).
+- `Wuber/UI/Clickers.lua` (`UI.Clickers`): the Clickers tab (`UI.ClickersBoard`) and the Crew page's "Ask for clickers" card with the offers heard (`D.ClickersCrew`).
 
 ## `Wuber/UI/Map/`
 

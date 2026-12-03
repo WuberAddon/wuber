@@ -5,6 +5,7 @@ local META = {
 		-- Post-2.4.5 Settings controls & rows
 		{ key = "showDriverNotes", label = "Show drivers' notes", sec = "riding", adv = false },
 		{ key = "heardSellers", label = "Show sellers heard in chat (preview)", sec = "riding", adv = false },
+		{ key = "clickersBoard", label = "Show the Clickers board", sec = "riding", adv = false }, -- (2.5.0) on by default
 		{ key = "driverNote", label = "Note for riders", sec = "driving", adv = true },
 		{ key = "_info:seen", label = "What riders see about you", sec = "driving", adv = true, infoOnly = true },
 		{ key = "drive.skipLowOffers", label = "Skip requests that offer less than my price", sec = "driving", adv = true },

@@ -81,6 +81,8 @@ F.ADDED = { "Core/Registry.lua",
 	"Drive/Rank.lua",
 	-- 2.5: the Group Finder listing (decision draft)
 	"Net/GroupFinder.lua",
+	-- 2.5.0: Clickers wanted (the board and the Crew page's ask)
+	"Net/Clickers.lua", "UI/Clickers.lua",
 	-- local trust notes (step 1): the store, and two files that later steps fill
 	"Net/Notes.lua", "Drive/Trust.lua", "UI/Notes.lua" }
 
