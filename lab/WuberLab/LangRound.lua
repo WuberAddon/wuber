@@ -505,7 +505,7 @@ function L.RoundStart(opts)
 	local lang = mode == "lang"
 	if lang and not words then words = L.LangRunScreens() end
 	local t0 = L.Now and L.Now() or 0
-	local okA, why = L.AutoStart({ round = true, lang = lang or nil, full = words == nil, words = words })
+	local okA, why = L.AutoStart({ round = true, lang = lang or nil, full = words == nil, words = words, exact = lang or nil })
 	if okA then
 		local d2 = db()
 		if d2 then d2.roundMode = { mode = mode, t0 = epoch(), client = client, code = code } end

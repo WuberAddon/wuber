@@ -1161,7 +1161,7 @@ function L.AutoStart(opts)
 	-- (job 2913) A targeted check: with no words of its own, the run walks only the screens the Steps note names
 	-- (WuberLabBarSteps.auto, from "<!-- auto: home_bounty home -->" in STEPS-*.md). /lab auto all (opts.full) or a note
 	-- with no names: every screen, as before. Each named screen also gets its one screenshot.
-	local words, exact, named = opts.words, false, nil
+	local words, exact, named = opts.words, opts.exact == true, nil -- (job 4579) exact: whole ids mean only that screen
 	if type(words) ~= "table" or #words == 0 then
 		words = nil
 		if not opts.full and type(steps) == "table" and type(steps.auto) == "table" and #steps.auto > 0 then
