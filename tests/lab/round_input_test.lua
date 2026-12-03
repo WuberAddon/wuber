@@ -208,3 +208,17 @@ test("lab round input: a tour started by hand right after passive play's own end
 	L.PassiveSet(false)
 	clean(w)
 end)
+
+-- (job 4587) the Lab's own window-to-window messages are never "a real player": a four-window run's WLAB whisper from another
+-- window stopped a hand-started tour after 16 shots (tests/lab_run.lua). Wuber's own addon whisper still counts.
+test("lab round input: the Lab's own addon whispers never stop a tour; Wuber's still do", function()
+	local w, c, L, W = world()
+	local wp = W.PREFIX or "WUBER"
+	for _, p in ipairs({ L.PLAN_PREFIX or "WLAB", "WLABSM", "WuberLabT" }) do
+		eq(L.PhotoIsReal("CHAT_MSG_ADDON", p, "SIM~hi", "WHISPER", "Farra Way"), nil, p .. " is the Lab's own")
+	end
+	ok(L.PhotoIsReal("CHAT_MSG_ADDON", wp, "x", "WHISPER", "Mia Runner"), "Wuber's addon whisper from a real player")
+	eq(L.PhotoIsReal("CHAT_MSG_ADDON", wp, "x", "PARTY", "Mia Runner"), nil, "not a whisper")
+	ok(L.PhotoIsReal("CHAT_MSG_WHISPER", "hi", "Mia Runner"), "a whisper")
+	clean(w)
+end)
