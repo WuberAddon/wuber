@@ -19,7 +19,8 @@
 --              a function another file defines, directly or through a local function of its own
 --              it calls there, except W.Module, W.Mod, W.On, W.Listen, W.OnLogin and the allow-list
 --              ALLOW_LOAD (the ones that exist: REFACTOR-MAP fact 6's three, and Drive_Places')
---  5 size      a new module file (not in tools/check-legacy.txt): FAIL > 2,000 lines, WARN > 1,500 (the author 20 Nov: raised from 1,200)
+--  5 size      a new module file (not in tools/check-legacy.txt): FAIL > 2,000 lines, WARN > 1,500 (the author 20 Nov: raised from 1,200);
+--              not the language files Locales/<locale>.lua (one line per text, written by tools/i18n/i18n.lua)
 --  6 modules   a new module file has exactly one W.Module("<its path with dots>", { deps }); no
 --              two share a name; every dep is a module earlier in the TOC; every W.Mod("x") names
 --              a module in the TOC (only once modules exist; legacy files are skipped)
@@ -887,6 +888,8 @@ function C.check(opts)
 		P.index = i
 		if not legacy[P.file] then
 			local n = select(2, P.src:gsub("\n", "\n")) + 1
+			-- (localisation) a language file is one line per text, written by tools/i18n/i18n.lua: no size cap
+			if P.file:find("^Locales/") then n = 0 end
 			if n > L.sizeFail then fail(P.file, 0, n .. " lines (a module's cap is " .. L.sizeFail .. ")")
 			elseif n > L.sizeWarn then warn(P.file, 0, n .. " lines (over " .. L.sizeWarn .. ")") end
 			local found = {}

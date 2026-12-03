@@ -1,5 +1,14 @@
 # Wuber.toc's file lines, in order (round2's TOC order test). Change with the TOC, same commit.
 Core\Registry.lua
+Locales\deDE.lua
+Locales\esES.lua
+Locales\esMX.lua
+Locales\frFR.lua
+Locales\koKR.lua
+Locales\ptBR.lua
+Locales\ruRU.lua
+Locales\zhCN.lua
+Locales\zhTW.lua
 Core\Locale.lua
 Core\Base.lua
 Core\Stats.lua

@@ -191,6 +191,12 @@ test("d3 a: every character that isn't plain ASCII in Wuber's code is in all thr
 	local files, found, marked = 0, {}, {}
 	for line in (toc or ""):gmatch("[^\r\n]+") do
 		local rel = line:match("^%s*([%w_\\/%.%-]+%.lua)%s*$")
+		-- (localisation) the Russian, Korean and Chinese language files are drawn in the client's own font, never
+		-- Inter (Core/Locale.lua W.Locale.font, Theme/Tokens.lua); the Latin languages' files are checked like code
+		if rel and rel:gsub("\\", "/"):match("^Locales/(%a%a%u%u)%.lua$") then
+			local loc = rel:gsub("\\", "/"):match("^Locales/(%a%a%u%u)%.lua$")
+			if loc == "ruRU" or loc == "koKR" or loc == "zhCN" or loc == "zhTW" then rel = nil end
+		end
 		local src = rel and slurp(ROOT .. "Wuber/" .. rel:gsub("\\", "/"))
 		if src then
 			files = files + 1

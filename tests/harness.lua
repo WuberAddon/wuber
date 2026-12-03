@@ -3292,6 +3292,7 @@ end
 -- GetLocale, the game's channels, zone and map names, class names, GlobalStrings, money words); nil: English again.
 function World:setLocale(loc, o)
 	H.locales = H.locales or dofile(H.root .. "/tests/lib/locales.lua")(H)
+	self.localeLayer = true -- (C8) only a world that asked for it gets the localised game layer
 	return H.locales.setWorld(self, loc, o)
 end
 
@@ -5548,7 +5549,9 @@ function World:addClient(name, opts)
 		gameChannels[#gameChannels + 1] = { index = i, name = DEFAULT_CHANNELS[i] or ("Custom" .. i) }
 	end
 	-- (localised clients, tests/lib/locales.lua) a client of another language names the game's channels in it
-	if (opts.locale or self.locale) and H.locales then H.locales.channels(self, opts.locale or self.locale, gameChannels, p.zone) end
+	-- (only in a world that called setLocale: H.locales stays loaded for the whole process once any test loads it, so
+	-- without this a client's opts.locale alone would get the game layer or not depending on test order and shard)
+	if (opts.locale or self.locale) and self.localeLayer and H.locales then H.locales.channels(self, opts.locale or self.locale, gameChannels, p.zone) end
 	local arrive = opts.channelsArrive or self.channelsArrive
 	if not (opts.keepChannels and p.channels) then
 		p.channels = {}
@@ -5768,7 +5771,8 @@ function World:addClient(name, opts)
 		if opts and type(opts.buildInfo) == "table" then return unpack(opts.buildInfo) end
 		return "1.60.1", "71037", "Nov 18 2026", 16001, "1.60.1", "release"
 	end
-	env.GetLocale = function() return "enGB" end
+	-- (localisation) opts.locale: a client in another language ("deDE"); English (enGB) by default
+	env.GetLocale = function() return (opts and type(opts.locale) == "string" and opts.locale) or "enGB" end
 	-- (Forever's realm names carry the region and ruleset: "CAMWOW EU5 Realm 5 PvE")
 	-- (REC realm.name.empty71037, D16) build 71037 names no realm: "" by default (H.DEFAULT_REALM). A world or client
 	-- realm = false: both give nil; secrets "realm": a secret
@@ -6900,7 +6904,7 @@ function World:addClient(name, opts)
 	if H.surface then H.surface:install(client) end -- (surface guard hook 2/3)
 	-- (localised clients, tests/lib/locales.lua) GetLocale and every text the real client localises
 	client.locale = opts.locale or self.locale
-	if client.locale and H.locales then H.locales.install(client) end
+	if client.locale and self.localeLayer and H.locales then H.locales.install(client) end
 	if H.taint then H.taint.snap(client) end -- (tests/fakegame/taint-allow.lua) what the game owns, before any addon loads
 
 	-- load the addons as the client does: every file of each TOC, called with (name, namespace)

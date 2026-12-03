@@ -26,6 +26,7 @@
 --   lua tools/layout-check.lua --stretch 15       the same sweep with every text 15% wider (30: German runs about 30% longer):
 --                                                 the problems listed by screen, a count per screen, a total (tools only; the
 --                                                 normal run is unchanged without the flag)
+--   lua tools/layout-check.lua --locale deDE       (localisation) the same sweep on a client in that language (its Wuber/Locales file)
 --   lua tools/layout-check.lua --text-rule flat   the first draft's flat "+6% at 12 px and under" instead of the measured ratios (a proof only: it over-flags)
 --   lua tools/layout-check.lua --probe tests/fixtures/probe/<fixture>.lua   strings the probe measured in their box are cut or not as the game answered
 --                                                 (tests/lib/probe_learn.lua); the others stay on the metric and the run says "N of M current strings unmeasured"
@@ -122,6 +123,8 @@ do
 			end
 		elseif a == "--stretch" then opt.stretch = tonumber(args[i + 1]) i = i + 1
 			if not opt.stretch or opt.stretch <= 0 then die("--stretch N (percent wider, e.g. 15 or 30)") end
+		elseif a == "--locale" then opt.locale = args[i + 1] i = i + 1 -- (localisation) the client's language, e.g. deDE
+			if not (opt.locale or ""):match("^%a%a%u%u$") then die("--locale xxYY (deDE, ruRU, zhCN ...)") end
 		elseif a == "--text-rule" then opt.textRule = args[i + 1] i = i + 1
 			if opt.textRule ~= "flat" and opt.textRule ~= "measured" then die("--text-rule flat|measured") end
 			if opt.textRule == "measured" then opt.textRule = nil end
@@ -213,7 +216,7 @@ local function runChild(cfgText)
 	if not opt.noTopmost then dofile(root .. "/tests/layout/topmost.lua").wrap(H, E) end
 	if opt.daylightChild then return assert(loadfile(root .. "/tests/layout/daylight.lua"))(H, E, root).config(cfg, {}) end
 	local Run = assert(loadfile(root .. "/tests/layout/run.lua"))(H, E, root)
-	local res = Run.config(cfg, { screens = opt.screens, scenes = not opt.noScenes, verbose = opt.verbose, stretch = opt.stretch, textRule = opt.textRule, probe = opt.probe, labels = opt.labelsOut ~= nil })
+	local res = Run.config(cfg, { screens = opt.screens, scenes = not opt.noScenes, verbose = opt.verbose, stretch = opt.stretch, locale = opt.locale, textRule = opt.textRule, probe = opt.probe, labels = opt.labelsOut ~= nil })
 	if res.probeNote then res.notes[#res.notes + 1] = res.probeNote end
 	return res
 end
@@ -315,7 +318,7 @@ for _, c in ipairs(configs) do parseConfig(c) end
 -- (group C) the Daylight pass: one more run, unless a filter narrows the sweep (--screen, --files, --stretch) or it is off
 local DAYLIGHT_CFG = "1920x1080@1"
 if opt.daylightOnly then configs = {} end
-local runDaylight = opt.daylightOnly or (not opt.noDaylight and not opt.screens and not opt.stretch)
+local runDaylight = opt.daylightOnly or (not opt.noDaylight and not opt.screens and not opt.stretch and not opt.locale)
 
 local t0 = os.time()
 local clock0 = os.clock()
@@ -331,6 +334,7 @@ local function childCmd(cfg)
 	if opt.noScenes then parts[#parts + 1] = "--no-scenes" end
 	if opt.noTopmost then parts[#parts + 1] = "--no-topmost" end
 	if opt.stretch then parts[#parts + 1] = "--stretch" parts[#parts + 1] = tostring(opt.stretch) end
+	if opt.locale then parts[#parts + 1] = "--locale" parts[#parts + 1] = opt.locale end
 	if opt.labelsOut then parts[#parts + 1] = "--collect-labels" parts[#parts + 1] = "1" end
 	if opt.textRule then parts[#parts + 1] = "--text-rule" parts[#parts + 1] = opt.textRule end
 	if opt.probe then parts[#parts + 1] = "--probe" parts[#parts + 1] = q(opt.probe) end
