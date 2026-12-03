@@ -13,7 +13,7 @@ use this key once converted); **places**: the format places to keep; **max**: th
 where known (else keep a label within about 1.3 times the English); **notes**: context, and where a game
 word comes from the client instead.
 
-3270 keys (ruRU has 48 more: the plural few forms).
+3273 keys (ruRU has 48 more: the plural few forms).
 
 | key | where | kind | places | max | notes |
 |---|---|---|---|---|---|
@@ -1534,33 +1534,33 @@ word comes from the client instead.
 | Window back in its usual place | UI/Settings/Panel.lua:484 | sentence |  |  |  |
 | Window moves after combat | UI/Settings/Panel.lua:489 | sentence |  |  |  |
 | Puts the window back at its usual place and size: the middle of the screen, or beside the chat box when the middle would cover it. | UI/Settings/Panel.lua:495 | sentence |  |  |  |
-| See what your game supports. | UI/Settings/Panel.lua:512 | sentence |  |  |  |
-| Check | UI/Settings/Panel.lua:513 | label |  |  |  |
-| Tests the game features Wuber uses (drawing, the map, the network, summons) and lists the results. | UI/Settings/Panel.lua:513 | sentence |  |  | glossary: summon |
-| %d driver is hidden. | UI/Settings/Panel.lua:656 | plural | d |  | glossary: driver |
-| %d drivers are hidden. | UI/Settings/Panel.lua:656 | plural | d |  | glossary: driver |
-| In Advanced mode, right-click a card to hide a driver. | UI/Settings/Panel.lua:656 | sentence |  |  | glossary: driver |
-| key: On %s | UI/Settings/Panel.lua:709 | context | s |  |  |
-| Founder (automatic): the crown shows on your card. | UI/Settings/Panel.lua:726 | sentence |  |  |  |
-| Your badge shows on your card. Pick the crown to show it again. | UI/Settings/Panel.lua:727 | sentence |  |  |  |
-| Back to where you were. | UI/Settings/Panel.lua:871 | sentence |  |  |  |
-| Where to get Wuber | UI/Settings/Panel.lua:929 (+2) | label |  |  |  |
-| Click the box, then press Ctrl+C to copy the address. | UI/Settings/Panel.lua:963 (+1) | sentence |  |  |  |
-| To stop the note that says a newer Wuber is out, type /wuber updates off. | UI/Settings/Panel.lua:966 | sentence |  |  |  |
-| Tips | UI/Settings/Panel.lua:974 | label |  |  | glossary: tip |
-| A short hint on the Ride tab. | UI/Settings/Panel.lua:975 | sentence |  |  | glossary: ride |
-| Show a tip | UI/Settings/Panel.lua:977 (+2) | label |  |  | glossary: tip |
-| Shows a short Wuber tip again on the Ride tab. | UI/Settings/Panel.lua:983 | sentence |  |  | glossary: ride, tip |
-| Something not working? | UI/Settings/Panel.lua:987 | sentence |  |  |  |
-| Make a report to copy. Nothing is sent. | UI/Settings/Panel.lua:988 | sentence |  |  |  |
-| Opens a short report to copy. Other players' names are left out and nothing is sent: you paste it in the comments on Wuber's CurseForge page. | UI/Settings/Panel.lua:996 | sentence |  |  |  |
-| No tip now: try again out of combat. | UI/Settings/Panel.lua:1066 | sentence |  |  | glossary: tip |
-| No tip now: try again after your ride. | UI/Settings/Panel.lua:1067 | sentence |  |  | glossary: ride, tip |
-| You have seen every tip. | UI/Settings/Panel.lua:1068 | sentence |  |  | glossary: tip |
-| Tips are on. The next one shows when you open Wuber. | UI/Settings/Panel.lua:1070 (+1) | sentence |  |  | glossary: tip |
-| Help: finding drivers | UI/Settings/Panel.lua:1421 | label |  |  | glossary: driver |
-| How Wuber finds drivers: why you might see few or none, and what helps. | UI/Settings/Panel.lua:1421 | sentence |  |  | glossary: driver |
-| Opens a short report to copy. Nothing is sent. | UI/Settings/Panel.lua:1440 | sentence |  |  |  |
+| See what your game supports. | UI/Settings/Panel.lua:510 | sentence |  |  |  |
+| Check | UI/Settings/Panel.lua:511 | label |  |  |  |
+| Tests the game features Wuber uses (drawing, the map, the network, summons) and lists the results. | UI/Settings/Panel.lua:511 | sentence |  |  | glossary: summon |
+| %d driver is hidden. | UI/Settings/Panel.lua:654 | plural | d |  | glossary: driver |
+| %d drivers are hidden. | UI/Settings/Panel.lua:654 | plural | d |  | glossary: driver |
+| In Advanced mode, right-click a card to hide a driver. | UI/Settings/Panel.lua:654 | sentence |  |  | glossary: driver |
+| key: On %s | UI/Settings/Panel.lua:707 | context | s |  |  |
+| Founder (automatic): the crown shows on your card. | UI/Settings/Panel.lua:724 | sentence |  |  |  |
+| Your badge shows on your card. Pick the crown to show it again. | UI/Settings/Panel.lua:725 | sentence |  |  |  |
+| Back to where you were. | UI/Settings/Panel.lua:869 | sentence |  |  |  |
+| Where to get Wuber | UI/Settings/Panel.lua:927 (+2) | label |  |  |  |
+| Click the box, then press Ctrl+C to copy the address. | UI/Settings/Panel.lua:961 (+1) | sentence |  |  |  |
+| To stop the note that says a newer Wuber is out, type /wuber updates off. | UI/Settings/Panel.lua:964 | sentence |  |  |  |
+| Tips | UI/Settings/Panel.lua:972 | label |  |  | glossary: tip |
+| A short hint on the Ride tab. | UI/Settings/Panel.lua:973 | sentence |  |  | glossary: ride |
+| Show a tip | UI/Settings/Panel.lua:975 (+2) | label |  |  | glossary: tip |
+| Shows a short Wuber tip again on the Ride tab. | UI/Settings/Panel.lua:981 | sentence |  |  | glossary: ride, tip |
+| Something not working? | UI/Settings/Panel.lua:985 | sentence |  |  |  |
+| Make a report to copy. Nothing is sent. | UI/Settings/Panel.lua:986 | sentence |  |  |  |
+| Opens a short report to copy. Other players' names are left out and nothing is sent: you paste it in the comments on Wuber's CurseForge page. | UI/Settings/Panel.lua:994 | sentence |  |  |  |
+| No tip now: try again out of combat. | UI/Settings/Panel.lua:1064 | sentence |  |  | glossary: tip |
+| No tip now: try again after your ride. | UI/Settings/Panel.lua:1065 | sentence |  |  | glossary: ride, tip |
+| You have seen every tip. | UI/Settings/Panel.lua:1066 | sentence |  |  | glossary: tip |
+| Tips are on. The next one shows when you open Wuber. | UI/Settings/Panel.lua:1068 (+1) | sentence |  |  | glossary: tip |
+| Help: finding drivers | UI/Settings/Panel.lua:1419 | label |  |  | glossary: driver |
+| How Wuber finds drivers: why you might see few or none, and what helps. | UI/Settings/Panel.lua:1419 | sentence |  |  | glossary: driver |
+| Opens a short report to copy. Nothing is sent. | UI/Settings/Panel.lua:1438 | sentence |  |  |  |
 | Book | UI/Bird.lua:114 (+2) | label |  |  |  |
 | Book this summon instead of flying. The flight map stays open. | UI/Bird.lua:117 | sentence |  |  | glossary: summon |
 | Hide this tip. | UI/Bird.lua:126 | sentence |  |  | glossary: tip |
@@ -1640,25 +1640,28 @@ word comes from the client instead.
 | Drivers: Customers shows the last ride's tip, and you can type "WTS" in your own advert line. | UI/WhatsNew.lua:50 | sentence |  |  | glossary: driver, ride, tip |
 | Drivers: Settings, Driving has "Skip requests that offer less than my price" and "Lowest price I accept". Wuber pauses driving when you are away, in an instance or on a flight. New: Regulars (a lower price for returning riders, off by default) and a Main window button on the small console. | UI/WhatsNew.lua:54 | sentence |  |  | glossary: driver, rider |
 | Riders: the driver list has a "Sort: Price" / "Sort: Ready now" chip, a "Free only" chip and drivers' notes. | UI/WhatsNew.lua:55 | sentence |  |  | glossary: driver, rider |
-| Exit the game completely and start it again once: this update adds new files. | UI/WhatsNew.lua:56 (+1) | sentence |  |  |  |
+| Exit the game completely and start it again once: this update adds new files. | UI/WhatsNew.lua:56 (+2) | sentence |  |  |  |
 | New arcane effects on the rider and driver screens. Settings, Sound, "Effects" turns them down (Light) or off. | UI/WhatsNew.lua:60 | sentence |  |  | glossary: driver, rider |
 | Drivers: you need 2 helpers in your group before you can open. Until then Open is greyed out and says what is missing. | UI/WhatsNew.lua:61 | sentence |  |  | glossary: driver, group |
 | Drivers: a crew member who disconnects no longer counts as one of your 2 helpers, and the small console's Open is greyed out until your crew is in the group. | UI/WhatsNew.lua:66 | sentence |  |  | glossary: crew, driver, group |
 | Reduce motion now stops the arcane effects at once. | UI/WhatsNew.lua:67 | sentence |  |  |  |
-| What's new card: not in combat. | UI/WhatsNew.lua:131 | sentence |  |  |  |
-| What's new card: not during a cinematic. | UI/WhatsNew.lua:132 | sentence |  |  |  |
-| What's new card: shows a few seconds after login. | UI/WhatsNew.lua:133 (+1) | sentence |  |  |  |
-| What's new card: not during a ride. | UI/WhatsNew.lua:134 | sentence |  |  | glossary: ride |
-| What's new card: not during a flight. | UI/WhatsNew.lua:135 | sentence |  |  |  |
-| What's new card: waits for another message to close. | UI/WhatsNew.lua:136 | sentence |  |  |  |
-| What's new card: not while you are summoning. | UI/WhatsNew.lua:137 | sentence |  |  |  |
-| What's new card: waits for the card or guide on screen to close. | UI/WhatsNew.lua:138 | sentence |  |  |  |
-| What's new card: no room beside the Wuber window. | UI/WhatsNew.lua:146 | sentence |  |  |  |
-| See what's new | UI/WhatsNew.lua:317 (+2) | label |  |  |  |
-| Show what changed in this version. | UI/WhatsNew.lua:317 (+1) | sentence |  |  |  |
-| Hide this card. You won't see it again. | UI/WhatsNew.lua:318 (+2) | sentence |  |  |  |
-| Not now | UI/WhatsNew.lua:318 | label |  |  |  |
-| What's new | UI/WhatsNew.lua:375 | label |  |  |  |
+| What's new in Wuber 2.5 | UI/WhatsNew.lua:70 | label |  |  |  |
+| Wuber now speaks your game's language: German, French, Spanish, Portuguese, Russian, Korean or Chinese. Prefer English? Settings has "Show Wuber in English". | UI/WhatsNew.lua:71 | sentence |  |  |  |
+| New Clickers tab: a Warlock whose crew is short can ask for clickers, and you can offer to click. | UI/WhatsNew.lua:72 | sentence |  |  | glossary: crew, warlock |
+| What's new card: not in combat. | UI/WhatsNew.lua:137 | sentence |  |  |  |
+| What's new card: not during a cinematic. | UI/WhatsNew.lua:138 | sentence |  |  |  |
+| What's new card: shows a few seconds after login. | UI/WhatsNew.lua:139 (+1) | sentence |  |  |  |
+| What's new card: not during a ride. | UI/WhatsNew.lua:140 | sentence |  |  | glossary: ride |
+| What's new card: not during a flight. | UI/WhatsNew.lua:141 | sentence |  |  |  |
+| What's new card: waits for another message to close. | UI/WhatsNew.lua:142 | sentence |  |  |  |
+| What's new card: not while you are summoning. | UI/WhatsNew.lua:143 | sentence |  |  |  |
+| What's new card: waits for the card or guide on screen to close. | UI/WhatsNew.lua:144 | sentence |  |  |  |
+| What's new card: no room beside the Wuber window. | UI/WhatsNew.lua:152 | sentence |  |  |  |
+| See what's new | UI/WhatsNew.lua:323 (+2) | label |  |  |  |
+| Show what changed in this version. | UI/WhatsNew.lua:323 (+1) | sentence |  |  |  |
+| Hide this card. You won't see it again. | UI/WhatsNew.lua:324 (+2) | sentence |  |  |  |
+| Not now | UI/WhatsNew.lua:324 | label |  |  |  |
+| What's new | UI/WhatsNew.lua:381 | label |  |  |  |
 | %s badge | UI/Map/Pins.lua:236 | format | s |  |  |
 | One of your favourites | UI/Map/Pins.lua:244 | label |  |  |  |
 | Busy right now | UI/Map/Pins.lua:248 | label |  |  |  |

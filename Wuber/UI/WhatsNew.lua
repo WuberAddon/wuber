@@ -66,6 +66,12 @@ notes["2.4.9"] = {
 	W.L["Drivers: a crew member who disconnects no longer counts as one of your 2 helpers, and the small console's Open is greyed out until your crew is in the group."],
 	W.L["Reduce motion now stops the arcane effects at once."],
 }
+notes["2.5.0"] = {
+	title = W.L["What's new in Wuber 2.5"],
+	W.L["Wuber now speaks your game's language: German, French, Spanish, Portuguese, Russian, Korean or Chinese. Prefer English? Settings has \"Show Wuber in English\"."],
+	W.L["New Clickers tab: a Warlock whose crew is short can ask for clickers, and you can offer to click."],
+	W.L["Exit the game completely and start it again once: this update adds new files."],
+}
 notes["2.4.2"] = notes["2.4.3"] -- the same card for a 2.4.2 build (no new words; 2.4.3 only fixes and polishes)
 end)
 
