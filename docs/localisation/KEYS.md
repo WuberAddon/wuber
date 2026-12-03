@@ -1839,24 +1839,24 @@ word comes from the client instead.
 | What this character was paid since midnight. Earnings has the rest. | UI/Driver/Console.lua:420 | sentence |  |  |  |
 | Auto-invites | UI/Driver/Console.lua:435 | label |  |  |  |
 | Invites Wuber sent by itself after a clear request, and how many of them you marked as wrong. | UI/Driver/Console.lua:435 | sentence |  |  |  |
-| Your title | UI/Driver/Console.lua:449 | label |  |  |  |
-| Verified summons count once a rider who asked through Wuber arrives by your summon: once per rider a day, never your crew. | UI/Driver/Console.lua:450 | sentence |  |  | glossary: crew, rider, summon |
-|  The next title comes at %s. | UI/Driver/Console.lua:451 | format | s |  |  |
-| Me | UI/Driver/Console.lua:497 | label |  |  |  |
-| Today's takings · %s | UI/Driver/Console.lua:519 | format | s |  |  |
-| %d sec | UI/Driver/Console.lua:528 | format | d |  |  |
-| about %s | UI/Driver/Console.lua:528 | format | s |  |  |
-| Your summons: %s | UI/Driver/Console.lua:530 | format | s |  | glossary: summon |
-| Request to arrival, averaged over your last %d counted summons. Counted: no queue, arrived, paid by trade. Cast to arrival: %s. | UI/Driver/Console.lua:531 | format | d s |  | glossary: summon |
-| Your summons | UI/Driver/Console.lua:532 | label |  |  | glossary: summon |
-| %d summon | UI/Driver/Console.lua:563 | plural | d |  | glossary: summon |
-| %d summons | UI/Driver/Console.lua:563 | plural | d |  | glossary: summon |
-| %d to %s | UI/Driver/Console.lua:567 | format | d s |  |  |
-| Open a few hours to find your best ones | UI/Driver/Console.lua:602 | sentence |  |  |  |
-| Top window: %02d:00–%02d:00 | UI/Driver/Console.lua:602 | format | d d |  |  |
-| Close | UI/Driver/Console.lua:767 | label |  |  |  |
-| Hide the driver window. | UI/Driver/Console.lua:767 | sentence |  |  | glossary: driver |
-| Wuber Drive | UI/Driver/Console.lua:770 | label |  |  |  |
+| Your title | UI/Driver/Console.lua:448 | label |  |  |  |
+| Verified summons count once a rider who asked through Wuber arrives by your summon: once per rider a day, never your crew. | UI/Driver/Console.lua:449 | sentence |  |  | glossary: crew, rider, summon |
+|  The next title comes at %s. | UI/Driver/Console.lua:450 | format | s |  |  |
+| Me | UI/Driver/Console.lua:496 | label |  |  |  |
+| Today's takings · %s | UI/Driver/Console.lua:518 | format | s |  |  |
+| %d sec | UI/Driver/Console.lua:527 | format | d |  |  |
+| about %s | UI/Driver/Console.lua:527 | format | s |  |  |
+| Your summons: %s | UI/Driver/Console.lua:529 | format | s |  | glossary: summon |
+| Request to arrival, averaged over your last %d counted summons. Counted: no queue, arrived, paid by trade. Cast to arrival: %s. | UI/Driver/Console.lua:530 | format | d s |  | glossary: summon |
+| Your summons | UI/Driver/Console.lua:531 | label |  |  | glossary: summon |
+| %d summon | UI/Driver/Console.lua:562 | plural | d |  | glossary: summon |
+| %d summons | UI/Driver/Console.lua:562 | plural | d |  | glossary: summon |
+| %d to %s | UI/Driver/Console.lua:566 | format | d s |  |  |
+| Open a few hours to find your best ones | UI/Driver/Console.lua:601 | sentence |  |  |  |
+| Top window: %02d:00–%02d:00 | UI/Driver/Console.lua:601 | format | d d |  |  |
+| Close | UI/Driver/Console.lua:766 | label |  |  |  |
+| Hide the driver window. | UI/Driver/Console.lua:766 | sentence |  |  | glossary: driver |
+| Wuber Drive | UI/Driver/Console.lua:769 | label |  |  |  |
 | no frame | UI/Driver/Console.lua:148 (+1) | pending, label |  |  |  |
 | Back to your driver console. | UI/Driver/Screens.lua:161 | pending, sentence |  |  | glossary: driver |
 | Just me | UI/Driver/Wizard.lua:38 (+1) | pending, label |  |  |  |
