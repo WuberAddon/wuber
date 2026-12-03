@@ -224,6 +224,19 @@ local function placeOverlay(b, pill)
 	if not b:IsShown() then b:Show() end
 end
 
+-- (red-team a) an overlay the fight left up (it cannot be hidden or moved then) may be over nothing now: the window shut,
+-- another page opened, or the window was dragged away. Its click acts only while the pill it was laid over is still
+-- on the screen AND still where the overlay lies (the place placeOverlay saw: b.sig).
+local function overPill(b)
+	local pill = b.pill
+	if not (pill and pill:IsVisible() == true) then return false end
+	local l, bt = N(pill:GetLeft()), N(pill:GetBottom())
+	local w, h = N(pill:GetWidth()), N(pill:GetHeight())
+	local pe, ue = N(pill:GetEffectiveScale()), N(UIParent:GetEffectiveScale())
+	if not (l and bt and w and h and pe and ue) or ue <= 0 then return false end
+	return b.sig == ("%.1f:%.1f:%.1f:%.1f:%.4f"):format(l, bt, w, h, pe / ue)
+end
+
 -- A click on the Request overlay in a fight. The overlay is put away as a fight begins (UI.Window),
 -- but if the lockdown came first it stays over the pill with an empty macro (nothing protected runs).
 -- Book as the pill does in a fight (UI.Rider.Confirm): the request goes, the whisper doesn't. Only
@@ -233,7 +246,7 @@ local function combatRequest(b)
 	local key, win = ui.confirmKey, ui.win
 	local scr = ui.screens and ui.screens.confirm
 	local pill = scr and scr.request
-	if not (key and pill and b.pill == pill and ui.tab == "Ride" and ui.screen == "confirm" and win and win:IsShown()
+	if not (key and pill and b.pill == pill and overPill(b) and ui.tab == "Ride" and ui.screen == "confirm" and win and win:IsShown()
 		and pill:IsVisible() and not pill.inactive and not (ui.closing or ui.settingsOpen or ui.moving)) then
 		UI.Toast("Can't request in combat", "warn")
 		return
@@ -359,7 +372,8 @@ local function buildSecure()
 		self:SetAttribute("type", "macro")
 		self:SetAttribute("macrotext", macro)
 		self.armed = "whisper"
-	end, function(_, armed)
+	end, function(self, armed)
+		if armed == nil and inCombat() and not overPill(self) then return end
 		doCancel(armed == "whisper")
 	end)
 	-- the Drive tab: GO ONLINE that also posts the advert, and the Advertise pill. The line is
@@ -382,7 +396,8 @@ local function buildSecure()
 			self:SetAttribute("type", "macro")
 			self:SetAttribute("macrotext", macro)
 			self.armed = plan
-		end, function(_, armed)
+		end, function(self, armed)
+			if armed == nil and inCombat() and not overPill(self) then return end
 			local Dr = W.Driver
 			if type(Dr) == "table" and type(Dr.AdvertClicked) == "function" then
 				call(Dr.AdvertClicked, which, type(armed) == "table" and armed or nil)
