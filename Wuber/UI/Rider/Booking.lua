@@ -69,14 +69,14 @@ end
 function Mod.Verdict(info, benefit)
 	local saved = N(info.timeSaved) or 0
 	local about = info.flyAbout and "about " or ""
-	if math.abs(benefit or 0) < 1000 then return "About the same" end
+	if math.abs(benefit or 0) < 1000 then return W.L["About the same"] end
 	if benefit > 0 then
 		if saved >= 60 then return "Summon wins by " .. about .. duration(saved) end
-		return "Summon wins"
+		return W.L["Summon wins"]
 	end
 	local cost, fare = N(info.flightCost), N(info.fare) or 0
 	-- (round 13, I14) by boat or zeppelin: named so, never "Flying"
-	local other = info.crossing and (((cost or 0) > 0 and "Flying" or ("The " .. info.crossing))) or "Flying"
+	local other = info.crossing and (((cost or 0) > 0 and W.L["Flying"] or ("The " .. info.crossing))) or W.L["Flying"]
 	if cost and cost <= 0 and fare > 0 and info.crossing then
 		return "The " .. info.crossing .. " costs nothing" .. (saved >= 60 and (", " .. about .. duration(saved) .. " slower") or "")
 	end
@@ -191,7 +191,7 @@ function Mod.DialInfo(d, total, opts)
 	end
 	local info = {
 		dest = d.dest, flySecs = flySecs, flyAbout = flyAbout, flightCost = flyCost, fare = N(total) or N(d.price) or 0,
-		crossing = crossing, flyHead = crossing and ((flyCost or 0) > 0 and ("Fly + " .. crossing) or (crossing == "zeppelin" and "Zeppelin" or "Boat")) or nil,
+		crossing = crossing, flyHead = crossing and ((flyCost or 0) > 0 and ("Fly + " .. crossing) or (crossing == "zeppelin" and W.L["Zeppelin"] or W.L["Boat"])) or nil,
 		wait = wait, waitKnown = waitKnown,
 		timeSaved = flySecs and math.max(0, flySecs - (wait or ready)) or 0,
 		line = opts.line,
@@ -278,10 +278,10 @@ function Mod.Dial(parent, w, h)
 	knob.disc:SetPoint("CENTER", knob, "CENTER")
 	dial.knob = knob
 	dial.flyHead = T.Text(dial, "sub", "white", "LEFT", "bold")
-	dial.flyHead:SetText("Fly")
+	dial.flyHead:SetText(W.L["Fly"])
 	dial.flyText = T.Text(dial, "caption", "muted", "LEFT", "regular")
 	dial.sumHead = T.Text(dial, "sub", "white", "RIGHT", "bold")
-	dial.sumHead:SetText("Summon")
+	dial.sumHead:SetText(W.L["Summon"])
 	dial.summonText = T.Text(dial, "caption", "muted", "RIGHT", "regular")
 	dial.verdict = T.Text(dial, "body", "white", "CENTER", "bold")
 	dial.verdict:SetWidth((w or 324) - 16)
@@ -292,11 +292,11 @@ function Mod.Dial(parent, w, h)
 	dial.line = T.Text(dial, "caption", "muted", "CENTER", "regular")
 	dial.line:SetWidth((w or 324) - 16)
 	dial:EnableMouse(true)
-	T.Tip(dial, "Fly or summon?", function()
+	T.Tip(dial, W.L["Fly or summon?"], function()
 		local i = dial.info
 		if not i then return nil end
-		return "Where the knob sits weighs the time a summon saves (at what your time is worth, in Settings) against what it "
-			.. "costs more than flying." .. (i.flyAbout and " A flight time with about in front is worked out from the flight paths, not timed." or "")
+		return W.L["Where the knob sits weighs the time a summon saves (at what your time is worth, in Settings) against what it "]
+			.. "costs more than flying." .. (i.flyAbout and W.L[" A flight time with about in front is worked out from the flight paths, not timed."] or "")
 	end)
 	local baseSize = dial.SetSize
 	-- hh is the dial's own height (88 / 96 / 62); a wrapped verdict adds dial.extra under it (Confirm reads it)
@@ -343,7 +343,7 @@ function Mod.Dial(parent, w, h)
 		if info.flightCost then fly[#fly + 1] = info.flightCost > 0 and ((flyBoth and "costing " or "") .. coins(info.flightCost)) or "free" end
 		self.flyText:SetText(table.concat(fly, " · "))
 		UI.FitOrWrap(self.flyText) -- (r33, HUNT-98) shrink first; a line still too long wraps
-		self.flyHead:SetText(S(info.flyHead) or "Fly")
+		self.flyHead:SetText(S(info.flyHead) or W.L["Fly"])
 		local sum = {}
 		-- (26b) a summon under a minute says its seconds ("about 30 sec", not "about under a minute": that is wider than a side)
 		-- (r46, HUNT-39) "about", never a tilde, like the fly side
@@ -414,7 +414,7 @@ function Mod.RouteFrom()
 	end
 	local zone = type(W.ZoneHere) == "function" and S(call(W.ZoneHere)) or nil
 	if zone and zone ~= "Unknown" then return zone end
-	return "Here"
+	return W.L["Here"]
 end
 
 local live = setmetatable({}, { __mode = "k" }) -- headers that follow the rider
@@ -438,14 +438,14 @@ function Mod.RouteHeader(parent, w)
 	h.via = T.Tag(h, "", { fill = "raised", text = "muted", h = 20, size = "caption", pad = 8 })
 	h.via:Hide()
 	h:EnableMouse(true)
-	T.Tip(h, "Your trip", function()
-		local route = (h.fromText or "Here") .. " to " .. (h.toText or "?") .. ". "
+	T.Tip(h, W.L["Your trip"], function()
+		local route = (h.fromText or W.L["Here"]) .. " to " .. (h.toText or "?") .. ". "
 		if h.viaText then return route .. "Flying there takes a " .. h.viaText .. " on the way." end
 		return route .. "From where you stand to where the driver summons you."
 	end)
 	function h.SetMaxWidth(self, mw) self.maxW = mw end
 	function h.Set(self, from, to, via)
-		from, to = S(from) or "Here", S(to) or "?"
+		from, to = S(from) or W.L["Here"], S(to) or "?"
 		self.fromText, self.toText, self.viaText = from, to, S(via)
 		-- (prep-242 r3 b) a header whose top lies in the window's header row (the Waiting-for-the-driver screen) stops short of
 		-- the header's round buttons, so its via tag never lies in their place; the tag then takes its own row (below)

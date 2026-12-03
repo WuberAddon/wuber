@@ -34,7 +34,6 @@ L["Wuber shows English: %s (%s) is not switched on yet. /wuber language on tries
 L["Bronze"] = "브론즈"
 L["Gold"] = "골드"
 L["Silver"] = "실버"
-L["New rider"] = "새 승객"
 L["Learner"] = "견습생"
 L["Cabbie"] = "택시 기사"
 L["Black Cab"] = "블랙 캡"
@@ -339,12 +338,9 @@ L["Pioneer Driver"] = "개척자 기사"
 L["Pioneer Driver: one of Wuber's first drivers"] = "개척자 기사: Wuber의 첫 기사 중 한 명"
 
 -- Theme/Forms.lua (not converted yet)
-L["Close"] = "닫기"
 L["Close this without changing anything else."] = "다른 것은 바꾸지 않고 닫습니다."
 
 -- UI/Kit.lua (not converted yet)
-L["under a minute"] = "1분 미만"
-L["your driver"] = "내 기사"
 L["your destination"] = "목적지"
 L["would cost "] = "예상 요금 "
 
@@ -359,19 +355,13 @@ L["That driver has gone offline"] = "그 기사는 접속을 종료했습니다"
 L["That's you!"] = "본인입니다!"
 L["That driver has paused for now"] = "그 기사는 지금 잠시 쉬고 있습니다"
 L["You already have a ride under way"] = "이미 진행 중인 탑승이 있습니다"
-L["Leave your group first"] = "먼저 파티에서 나가세요"
 L["The network is unavailable"] = "네트워크를 사용할 수 없습니다"
 L["You're already there"] = "이미 그곳에 있습니다"
 L["Too late to cancel now"] = "지금은 취소하기에 너무 늦었습니다"
-L["Ride cancelled"] = "탑승이 취소되었습니다"
 L["Ride cancelled. No whisper in combat."] = "탑승이 취소되었습니다. 전투 중에는 귓속말을 보내지 않습니다."
 L["Ride"] = "탑승"
 L["Drive"] = "운행"
 L["Can't request in combat"] = "전투 중에는 요청할 수 없습니다"
-L["Couldn't send the request"] = "요청을 보내지 못했습니다"
-L["Request sent. No whisper in combat."] = "요청을 보냈습니다. 전투 중에는 귓속말을 보내지 않습니다."
-L["Share after combat"] = "전투 후 공유"
-L["Not in combat."] = "전투 중에는 안 됩니다."
 
 -- UI/Window.lua
 L["Warlocks who need people to click their portal. Offer to click for one."] = "자신의 차원문을 클릭해 줄 사람이 필요한 흑마법사입니다. 한 명에게 클릭을 제안해 보세요."
@@ -385,9 +375,8 @@ L["Wuber is simpler now. Everything else is in Settings: Advanced mode."] = "Wub
 L["Settings"] = "설정"
 L["Every driving option, in plain words, and the rest of Wuber's settings."] = "모든 운행 옵션을 쉬운 말로, 그리고 Wuber의 나머지 설정."
 L["Sounds, effects, the map, your time's worth, and a check of your game."] = "소리, 효과, 지도, 내 시간의 가치, 게임 점검."
-L["Trips"] = "이동 기록"
 
--- UI/Rider/HomeMap.lua (not converted yet)
+-- UI/Rider/HomeMap.lua
 L["Network offline"] = "네트워크 오프라인"
 L["Back to your ride's screen."] = "탑승 화면으로 돌아갑니다."
 L["Your ride"] = "내 탑승"
@@ -400,14 +389,13 @@ L["You, as a driver"] = "기사로서의 나"
 L["You're next"] = "다음 순서입니다"
 L["Azeroth"] = "아제로스"
 
--- UI/Rider/WorldMap.lua (not converted yet)
+-- UI/Rider/WorldMap.lua
 L["Eastern Kingdoms"] = "동부 왕국"
 L["Kalimdor"] = "칼림도어"
 L["A flight master."] = "비행 조련사."
 L["No queue"] = "대기 없음"
 L[" · busy"] = " · 바쁨"
 L[" · paused"] = " · 쉬는 중"
-L["\nClick to see this driver."] = "\n클릭하여 이 기사를 보세요."
 L["your place"] = "내 위치"
 L["1 rider wants to go here. "] = "승객 1명이 이곳에 가고 싶어 합니다. "
 L["Your bounty. "] = "내 현상금. "
@@ -421,7 +409,10 @@ L["The zone you're in, with drivers near you."] = "지금 있는 지역과 근�
 L["Both continents: flight routes, drivers and bounties."] = "두 대륙의 비행 경로, 기사, 현상금."
 L["World"] = "세계"
 
--- UI/Rider/Cards.lua (not converted yet)
+-- UI/Rider/WorldMap.lua (not converted yet)
+L["\nClick to see this driver."] = "\n클릭하여 이 기사를 보세요."
+
+-- UI/Rider/Cards.lua
 L["This driver"] = "이 기사"
 L["That driver"] = "그 기사"
 L["Favourite"] = "즐겨찾기"
@@ -436,6 +427,7 @@ L["The people who made Wuber. Rides with them are the real deal."] = "Wuber를 �
 L["1 verified summon"] = "확인된 소환 1회"
 L[" Click to book."] = " 클릭하여 예약하세요."
 L[" Click to book. Right-click to favourite or hide."] = " 클릭하여 예약하고, 오른쪽 클릭으로 즐겨찾기나 숨기기를 하세요."
+L["just now"] = "방금"
 L["Hot drop"] = "위험 구역"
 L["The crew"] = "크루"
 L["Enemy players were seen near the summon spot."] = "소환 지점 근처에서 적 플레이어가 목격되었습니다."
@@ -444,12 +436,13 @@ L["No helpers needed"] = "도우미 필요 없음"
 L["Open"] = "예약 가능"
 L["Busy · about 2 min"] = "바쁨 · 약 2분"
 L["Paused"] = "쉬는 중"
+L["Group full"] = "파티 가득 참"
 L["Where to?"] = "어디로 가세요?"
 L["Type a place, like Undercity or Booty Bay. Only drivers who match are listed."] = "장소를 입력하세요. 예: 언더시티, 무법항. 일치하는 기사만 표시됩니다."
 L["Clear"] = "지우기"
 L["Clear the search and show every driver."] = "검색을 지우고 모든 기사를 표시합니다."
 
--- UI/Rider/ListBar.lua (not converted yet)
+-- UI/Rider/ListBar.lua
 L["Sort: Price"] = "정렬: 가격"
 L["Sort: Ready now"] = "정렬: 바로 가능"
 L["Free only"] = "가능한 기사만"
@@ -466,14 +459,15 @@ L["Places where two or more drivers were seen in the last 48 hours. Tap one to b
 L[" busy driver hidden · Show"] = " 바쁜 기사 숨김 · 보기"
 L[" busy drivers hidden · Show"] = " 바쁜 기사 숨김 · 보기"
 
--- UI/Rider/HeardRows.lua (not converted yet)
+-- UI/Rider/HeardRows.lua
 L["Heard in chat"] = "채팅에서 확인됨"
 L["Not Wuber drivers. Wuber only read what they wrote in public chat and can't check it."] = "Wuber 기사가 아닙니다. 공개 대화에 쓴 내용만 읽었으며 확인할 수 없습니다."
 L["Whisper"] = "귓속말"
 L["no price given"] = "가격 미기재"
 L["Whispered. Watch your chat for the answer."] = "귓속말을 보냈습니다. 답은 대화창에서 확인하세요."
+L["Not in combat."] = "전투 중에는 안 됩니다."
 
--- UI/Rider/Home.lua (not converted yet)
+-- UI/Rider/Home.lua
 L["Search for a place first."] = "먼저 장소를 검색하세요."
 L["Your usual"] = "평소 가는 곳"
 L["Your most frequent ride. One click takes you straight to booking it."] = "가장 자주 타는 탑승입니다. 한 번 클릭하면 바로 예약합니다."
@@ -497,7 +491,6 @@ L["Pick a town or city"] = "마을이나 도시를 고르세요"
 L["Someone summons there now: book them"] = "지금 그곳으로 소환하는 사람이 있어요: 예약하세요"
 L["Couldn't pin a bounty right now"] = "지금은 현상금을 걸 수 없습니다"
 L["Bounty taken down"] = "현상금을 내렸습니다"
-L["Custom"] = "직접 입력"
 L["What you'd like to pay for a summon there. Drivers see it; nothing is paid now."] = "그곳으로 가는 소환에 내고 싶은 금액입니다. 기사에게 보이며, 지금 지불되는 것은 없습니다."
 L["Your own amount"] = "원하는 금액"
 L["Type an amount like 60s or 1g 20s, then press Enter."] = "60s 또는 1g 20s처럼 금액을 입력한 뒤 Enter를 누르세요."
@@ -556,11 +549,10 @@ L["Bounty offers: Wuber can't reach its network."] = "현상금 제안: Wuber가
 L["Bounty offers: you already have one pinned."] = "현상금 제안: 이미 걸어 둔 현상금이 있습니다."
 L["Bounty offers: you are an open driver."] = "현상금 제안: 현재 예약 가능한 기사 상태입니다."
 
--- UI/Rider/Booking.lua (not converted yet)
+-- UI/Rider/Booking.lua
 L["About the same"] = "거의 같음"
 L["Summon wins"] = "소환이 유리"
 L["Flying"] = "비행"
-L["same continent"] = "같은 대륙"
 L["Zeppelin"] = "비행선"
 L["Fly"] = "비행"
 L["Summon"] = "소환"
@@ -569,7 +561,10 @@ L["Where the knob sits weighs the time a summon saves (at what your time is wort
 L[" A flight time with about in front is worked out from the flight paths, not timed."] = " 앞에 '약'이 붙은 비행 시간은 직접 잰 것이 아니라 비행 경로로 계산한 값입니다."
 L["Your trip"] = "내 여정"
 
--- UI/Rider/Confirm.lua (not converted yet)
+-- UI/Rider/Booking.lua (not converted yet)
+L["same continent"] = "같은 대륙"
+
+-- UI/Rider/Confirm.lua
 L["Leave your group from your portrait menu"] = "초상화 메뉴에서 파티에서 나가세요"
 L["You left your group"] = "파티에서 나갔습니다"
 L["Against flying"] = "비행과 비교"
@@ -583,6 +578,8 @@ L["Use raincheck"] = "보상권 사용"
 L["Leave group"] = "파티 나가기"
 L["Leave your group so the driver can invite you to theirs."] = "기사가 자신의 파티로 초대할 수 있도록 파티에서 나가세요."
 L["Request summon"] = "소환 요청"
+L["Request sent. No whisper in combat."] = "요청을 보냈습니다. 전투 중에는 귓속말을 보내지 않습니다."
+L["Couldn't send the request"] = "요청을 보내지 못했습니다"
 L["Can't request right now"] = "지금은 요청할 수 없습니다"
 L["One moment - click Request again"] = "잠시만요. 요청을 다시 클릭하세요"
 L["Sends your request now. The chat whisper can't be sent in combat; the driver still gets it."] = "지금 요청을 보냅니다. 전투 중에는 대화 귓속말을 보낼 수 없지만 기사는 요청을 받습니다."
@@ -615,11 +612,12 @@ L["Rides with this driver"] = "이 기사와의 탑승"
 L["About this driver"] = "이 기사 정보"
 L["Your rides with this driver (the trips Wuber keeps) and their fare against other drivers to the same place."] = "이 기사와의 내 탑승(Wuber가 보관한 이동 기록)과 같은 장소로 가는 다른 기사 대비 이 기사의 요금."
 
--- UI/Rider/Pay.lua (not converted yet)
+-- UI/Rider/Pay.lua
 L["Raincheck not taken: normal fare"] = "보상권 미사용: 정상 요금"
 L["nothing to pay"] = "낼 금액 없음"
+L["your driver"] = "내 기사"
 
--- UI/Rider/Ride.lua (not converted yet)
+-- UI/Rider/Ride.lua
 L["Accepted"] = "수락됨"
 L["Arrived"] = "도착"
 L["Invite"] = "초대"
@@ -651,6 +649,7 @@ L["Passphrase"] = "암호 문구"
 L["Your driver sees the same words."] = "기사에게도 같은 문구가 보입니다."
 L["Share"] = "공유"
 L["Join a group to share"] = "공유하려면 파티에 들어가세요"
+L["Share after combat"] = "전투 후 공유"
 L["Posts one line to your party."] = "파티 대화에 한 줄을 올립니다."
 L["Type in trade window"] = "거래창에 입력"
 L["What to type"] = "입력할 내용"
@@ -664,6 +663,7 @@ L["Add 20% for your Warlock, rounded up to whole silver. Wuber remembers your ch
 L["Custom tip"] = "직접 정한 팁"
 L["Pick any tip from 0 to 100%, rounded up to whole silver. Wuber remembers your choice."] = "0~100% 사이에서 팁을 고르세요. 실버 단위로 올립니다. Wuber가 선택을 기억합니다."
 L["Leave no tip. Wuber remembers your choice."] = "팁을 주지 않습니다. Wuber가 선택을 기억합니다."
+L["Custom"] = "직접 입력"
 L["None"] = "없음"
 L["Cancel ride"] = "탑승 취소"
 L["Stop this ride before the summon. You have already paid some or all of the fare."] = "소환 전에 이 탑승을 중단합니다. 요금을 이미 일부 또는 전부 지불했습니다."
@@ -679,6 +679,7 @@ L["Your driver will wait until you're out."] = "나올 때까지 기사가 기�
 L["Joining the group"] = "파티 합류 중"
 L["Wuber driver"] = "Wuber 기사"
 L["Nothing to pay"] = "낼 금액 없음"
+L["Leave your group first"] = "먼저 파티에서 나가세요"
 L["Accept summon"] = "소환 수락"
 L["Accept invite"] = "초대 수락"
 L["Waiting for the invite"] = "초대를 기다리는 중"
@@ -689,12 +690,13 @@ L["Check before you accept"] = "수락하기 전에 확인하세요"
 L["Someone"] = "누군가"
 L["Not your driver"] = "내 기사가 아님"
 L["any moment now"] = "곧"
+L["under a minute"] = "1분 미만"
 L["Leave combat first"] = "먼저 전투에서 벗어나세요"
 L["Put the fare in the trade window and click Trade"] = "거래창에 요금을 넣고 거래를 클릭하세요"
 L["Click Accept on the invite window"] = "초대 창에서 수락을 클릭하세요"
 L["Click Accept on the summon window"] = "소환 창에서 수락을 클릭하세요"
 
--- UI/Rider/Done.lua (not converted yet)
+-- UI/Rider/Done.lua
 L["Ask for a raincheck"] = "보상권 요청"
 L["You paid and the summon didn't happen. Ask the driver for one summon later at no charge instead. "] = "지불했는데 소환이 이루어지지 않았습니다. 대신 나중에 비용 없는 소환 1회를 기사에게 요청하세요. "
 L["Couldn't send your rating"] = "평점을 보내지 못했습니다"
@@ -709,8 +711,6 @@ L["Tap a star"] = "별을 누르세요"
 L["Thanks for rating"] = "평가해 주셔서 고마워요"
 L["Ride ended"] = "탑승 종료됨"
 L["Removed from the group"] = "파티에서 제외됨"
-L["Not paid, so no level progress.\n\n"] = "지불하지 않아서 레벨 진행이 없습니다.\n\n"
-L["Flying: "] = "비행: "
 L["They're busy with another ride."] = "다른 탑승으로 바쁩니다."
 L["Their group is full right now."] = "지금은 파티가 가득 찼습니다."
 L["They've just closed for now."] = "방금 영업을 마감했습니다."
@@ -722,11 +722,16 @@ L["The cheapest other driver going to the same place. Click to book them."] = "�
 L["Try another driver"] = "다른 기사 시도"
 L["The driver"] = "기사"
 L["Drivers sometimes step away. Try another one."] = "기사가 자리를 비울 때도 있어요. 다른 기사를 시도해 보세요."
+L["Ride cancelled"] = "탑승이 취소되었습니다"
 L["Pick another driver when you're ready."] = "준비되면 다른 기사를 고르세요."
 L["Nothing to pay. Pick another driver when you're ready."] = "낼 금액은 없습니다. 준비되면 다른 기사를 고르세요."
 L["This ride didn't work out"] = "이 탑승은 성사되지 않았습니다"
 L["Something went wrong along the way. Try another driver."] = "도중에 문제가 생겼습니다. 다른 기사를 시도해 보세요."
 L["They can't take your ride right now."] = "지금은 탑승을 받을 수 없습니다."
+
+-- UI/Rider/Done.lua (not converted yet)
+L["Not paid, so no level progress.\n\n"] = "지불하지 않아서 레벨 진행이 없습니다.\n\n"
+L["Flying: "] = "비행: "
 
 -- UI/Moments.lua (not converted yet)
 L["The ride didn't work out"] = "탑승이 성사되지 않았습니다"
@@ -762,7 +767,6 @@ L["Sell summons too"] = "소환 판매도 해 보세요"
 L["Warlocks and their friends can sell summons from the Drive tab."] = "흑마법사와 친구들은 운행 탭에서 소환을 판매할 수 있습니다."
 L["Trips keeps your rides. The cog has every option; hover for tips."] = "이동 기록에 탑승이 보관됩니다. 톱니바퀴에 모든 옵션이 있습니다. 마우스를 올리면 안내가 나옵니다."
 L["Your trips and settings"] = "이동 기록과 설정"
-L["Next"] = "다음"
 L["Skip tips"] = "안내 건너뛰기"
 L["Next tip"] = "다음 안내"
 L["Show the next tip."] = "다음 안내를 표시합니다."
@@ -833,12 +837,13 @@ L["1 driver open now"] = "지금 예약 가능한 기사 1명"
 L["Left-click: open or close. Drag: move."] = "왼쪽 클릭: 열기/닫기. 끌기: 이동."
 L[" Shift-right-click: pause or resume driving."] = " Shift+오른쪽 클릭: 운행 일시 중지/재개."
 
--- UI/Rider/Trips.lua (not converted yet)
+-- UI/Rider/Trips.lua
 L["Time saved"] = "절약한 시간"
 L["Flying you didn't have to do, added up over every ride, and what that time is worth (your rate is in Settings)."] = "하지 않아도 된 비행을 모든 탑승에 걸쳐 합산한 시간과 그 시간의 가치 (시간 가치는 설정에서 정합니다)."
 L["Earned. "] = "달성. "
 L["a driver"] = "어떤 기사"
 L["Not rated."] = "평가 없음."
+L["Trips"] = "이동 기록"
 L["Bronze from 3 rides, Silver from 10, Gold from 25. Drivers see your level when you request."] = "브론즈는 3회 탑승부터, 실버는 10회, 골드는 25회부터입니다. 요청하면 기사에게 내 레벨이 보입니다."
 L["Rider levels"] = "승객 레벨"
 L["The driver you've ridden with most."] = "가장 많이 탑승한 기사."
@@ -852,6 +857,7 @@ L["Your trips"] = "내 이동 기록"
 L["No trips yet. Your first ride shows up here."] = "아직 이동 기록이 없습니다. 첫 탑승이 여기에 표시됩니다."
 L["Rainchecks"] = "보상권"
 L["Summons at no charge that drivers gave you after a paid ride failed."] = "유료 탑승이 실패한 뒤 기사에게서 받은, 비용 없는 소환."
+L["New rider"] = "새 승객"
 L["the next level"] = "다음 레벨"
 L["Your first ride starts the count"] = "첫 탑승부터 집계가 시작됩니다"
 L["a crew"] = "어떤 크루"
@@ -859,7 +865,7 @@ L["Somewhere"] = "어딘가"
 L["Scroll for more"] = "스크롤하여 더 보기"
 L["Scroll for your trips"] = "스크롤하여 이동 기록 보기"
 
--- UI/Rider/Wrapped.lua (not converted yet)
+-- UI/Rider/Wrapped.lua
 L["A few minutes"] = "몇 분"
 L["Flying you didn't have to do."] = "하지 않아도 된 비행."
 L["Favourite driver"] = "즐겨 찾는 기사"
@@ -884,6 +890,8 @@ L["Your month in summons: places, time saved, your favourite driver. Tap to play
 L["Wrapped"] = "랩드"
 L["Your months in summons. Click: the last month. Right-click: the months before (up to 6)."] = "소환으로 본 지난 몇 달. 클릭: 지난달. 오른쪽 클릭: 그 이전 달 (최대 6개월)."
 L["Back to your trips."] = "이동 기록으로 돌아갑니다."
+L["Close"] = "닫기"
+L["Next"] = "다음"
 L["Tap the left or right half to move through your month. Hover to pause."] = "왼쪽이나 오른쪽 절반을 눌러 한 달을 넘겨 보세요. 마우스를 올리면 멈춥니다."
 L["Shows this part of your month on the left."] = "왼쪽에 이달의 이 부분을 표시합니다."
 L["Your month"] = "내 한 달"
@@ -1351,7 +1359,6 @@ L["What's new"] = "새로운 점"
 -- UI/Map/Pins.lua (not converted yet)
 L["One of your favourites"] = "즐겨찾기 중 한 명"
 L["Busy right now"] = "지금 바쁨"
-L["Group full"] = "파티 가득 참"
 L[" rider waiting"] = " 명의 승객 대기 중"
 L[" riders waiting"] = " 명의 승객 대기 중"
 L["This is you"] = "나입니다"
@@ -2455,7 +2462,6 @@ L["Players with the Clickers board see that you need clickers. Riders don't see 
 L["Offers to click"] = "클릭 제안 목록"
 L["Add to crew"] = "크루에 추가"
 L["wants to click"] = "클릭하고 싶어 함"
-L["just now"] = "방금"
 L["%d min ago"] = "%d분 전"
 L["needs %d clicker"] = "클릭 도우미 %d명 필요"
 L["needs %d clickers"] = "클릭 도우미 %d명 필요"

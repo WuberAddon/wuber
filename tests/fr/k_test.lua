@@ -28,7 +28,7 @@ test("fr.k: HUNT-143 the finding screen's second Leave group pill has a tooltip"
 	ok(Confirm and Booking, "modules")
 	local src = T.readFile(T.dir .. "/../Wuber/UI/Rider/Confirm.lua")
 	local n = 0
-	for _ in src:gmatch('T%.Tip%(s%.leave, "Leave group"') do n = n + 1 end
+	for _ in src:gmatch('T%.Tip%(s%.leave, W%.L%["Leave group"%]') do n = n + 1 end
 	ok(n >= 2, "both Leave group pills have T.Tip: " .. n)
 	T.clean(w)
 end)
