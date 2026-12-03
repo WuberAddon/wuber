@@ -597,12 +597,14 @@ end
 
 function C.status()
 	local lines = call("Readiness") or {}
+	-- the automatic pause (crew not complete, away, in an instance, on a flight) is a pause too
+	local paused = call("IsPaused") or call("AutoPauseReason") ~= nil
 	if call("Mode") == "raid" then
-		say("Raid summons " .. (call("IsOpen") and "running" or "stopped") .. (call("IsPaused") and ", paused" or "") .. ".")
+		say("Raid summons " .. (call("IsOpen") and "running" or "stopped") .. (paused and ", paused" or "") .. ".")
 	end
 	if call("Mode") ~= "raid" then
 		say("Driving " .. (call("IsOpen") and ("open: " .. W.Money(price()) .. " to " .. dest()) or "closed")
-			.. (call("IsPaused") and ", paused" or "") .. ".")
+			.. (paused and ", paused" or "") .. ".")
 	end
 	for _, l in ipairs(lines) do
 		if type(l) == "table" then say((l.ok and "|cff60ff60 ok |r " or (l.ok == nil and "|cffa0a0a0 -- |r " or "|cffff5050 !! |r ")) .. tostring(l.text or "")) end
