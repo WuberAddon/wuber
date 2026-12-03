@@ -96,6 +96,43 @@ class Modes(unittest.TestCase):
         self.commit("tests/ui/old_test.lua")
         self.assertIn("plan mode=full suite=changed-files", self.plan()[1])
 
+    def test_wide_flag_means_whole_suite_at_16(self):
+        self.reset()
+        self.commit("Wuber/Core/Base.lua")
+        code, out = self.plan("--wide")
+        self.assertEqual(code, 0, out)
+        self.assertIn("plan mode=full suite=whole layout=full wide=16", out)
+        self.assertIn("wide=8", self.plan("--wide", "--shards", "8")[1])
+
+    def test_suite_with_more_than_4_shards_is_wide(self):
+        self.reset()
+        self.commit("Wuber/Core/Base.lua")
+        self.assertIn("suite=whole layout=full wide=12", self.plan("--suite", "--shards", "12")[1])
+        self.assertIn("wide=16", self.plan("--suite", "--shards", "40")[1])
+
+    def test_default_mode_stays_at_4_shards(self):
+        self.reset()
+        self.commit("Wuber/Core/Base.lua")
+        code, out = self.plan("--shards", "8")
+        self.assertIn("needs --wide or --suite", out)
+        self.assertNotIn("wide=", out)
+        self.assertNotIn("wide=", self.plan("--suite")[1])
+        self.assertNotIn("wide=", self.plan("--suite", "--shards", "4")[1])
+
+    def test_wide_on_a_tests_only_branch_is_the_full_gate(self):
+        self.reset()
+        self.commit("tests/ui/new_test.lua")
+        self.assertIn("plan mode=full suite=whole", self.plan("--wide")[1])
+
+    def test_wide_needs_the_suite_lock(self):
+        self.reset()
+        self.commit("Wuber/Core/Base.lua")
+        env = dict(os.environ, LUA=LUA)
+        env.pop("WUBER_SUITE_LOCK", None)
+        r = subprocess.run(["bash", "tools/pr-checks.sh", ".", "--base", "main", "--wide"], cwd=self.tmp, capture_output=True, text=True, env=env)
+        self.assertEqual(r.returncode, 2, r.stdout)
+        self.assertIn("REFUSED wide mode (16 shards): set WUBER_SUITE_LOCK", r.stdout)
+
 
 class Printed(unittest.TestCase):
     def test_script_prints_the_gate_lines_and_meaning(self):
