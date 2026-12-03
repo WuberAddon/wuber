@@ -845,7 +845,7 @@ T.DEFAULT_THEME = "classic"
 T.THEME_ORDER = { "classic", "daylight", "night", "fel", "ember", "contrast", "parchment", "ocean", "rose" }
 T.THEMES = {
 	classic = {
-		id = "classic", name = "Classic", desc = "Night-sky violet and gold.",
+		id = "classic", name = W.L["Classic"], desc = W.L["Night-sky violet and gold."],
 		c = {
 			black = hex("0B0B16"), nightTop = hex("141228"), panel = hex("181630"), card = hex("211E3B"),
 			hover = hex("2A2748"), line = hex("333154"), raised = hex("2A2748"), well = hex("090913"),
@@ -858,7 +858,7 @@ T.THEMES = {
 		},
 	},
 	daylight = {
-		id = "daylight", name = "Daylight", desc = "Bright paper cards with dark ink.",
+		id = "daylight", name = W.L["Daylight"], desc = W.L["Bright paper cards with dark ink."],
 		c = {
 			black = hex("EEF0F6"), nightTop = hex("F7F8FC"), panel = hex("E4E7F0"), card = hex("FFFFFF"),
 			hover = hex("E9ECF5"), line = hex("C5CADB"), raised = hex("DDE1EE"), well = hex("F2F4FA"),
@@ -871,7 +871,7 @@ T.THEMES = {
 		},
 	},
 	night = {
-		id = "night", name = "Night", desc = "Deep charcoal with cool ice-blue highlights.",
+		id = "night", name = W.L["Night"], desc = W.L["Deep charcoal with cool ice-blue highlights."],
 		c = {
 			black = hex("07080C"), nightTop = hex("0E1118"), panel = hex("11141D"), card = hex("181C28"),
 			hover = hex("222838"), line = hex("2C3347"), raised = hex("222838"), well = hex("0A0C12"),
@@ -884,7 +884,7 @@ T.THEMES = {
 		},
 	},
 	fel = {
-		id = "fel", name = "Fel", desc = "Dark obsidian with Warlock fel-green highlights.",
+		id = "fel", name = W.L["Fel"], desc = W.L["Dark obsidian with Warlock fel-green highlights."],
 		c = {
 			black = hex("08110E"), nightTop = hex("0F1D17"), panel = hex("11201A"), card = hex("182B23"),
 			hover = hex("21392F"), line = hex("2D4A3E"), raised = hex("21392F"), well = hex("09130F"),
@@ -897,7 +897,7 @@ T.THEMES = {
 		},
 	},
 	ember = {
-		id = "ember", name = "Ember", desc = "Warm charcoal-brown with copper and amber highlights.",
+		id = "ember", name = W.L["Ember"], desc = W.L["Warm charcoal-brown with copper and amber highlights."],
 		c = {
 			black = hex("120B08"), nightTop = hex("1E130E"), panel = hex("211611"), card = hex("2B1D17"),
 			hover = hex("38261E"), line = hex("4D362B"), raised = hex("38261E"), well = hex("0E0806"),
@@ -910,7 +910,7 @@ T.THEMES = {
 		},
 	},
 	contrast = {
-		id = "contrast", name = "Contrast", desc = "Pure black surfaces with maximum-contrast text.",
+		id = "contrast", name = W.L["Contrast"], desc = W.L["Pure black surfaces with maximum-contrast text."],
 		c = {
 			black = hex("000000"), nightTop = hex("050508"), panel = hex("0A0A10"), card = hex("12121A"),
 			hover = hex("1E1E2B"), line = hex("5A5A78"), raised = hex("1E1E2B"), well = hex("000000"),
@@ -923,7 +923,7 @@ T.THEMES = {
 		},
 	},
 	parchment = {
-		id = "parchment", name = "Parchment", desc = "Warm paper surfaces with rich brown ink.",
+		id = "parchment", name = W.L["Parchment"], desc = W.L["Warm paper surfaces with rich brown ink."],
 		c = {
 			black = hex("F3E9D7"), nightTop = hex("FAF3E6"), panel = hex("EADCC5"), card = hex("FFF9EE"),
 			hover = hex("EFE1C9"), line = hex("CDBB9E"), raised = hex("E5D4B8"), well = hex("F7EFE1"),
@@ -936,7 +936,7 @@ T.THEMES = {
 		},
 	},
 	ocean = {
-		id = "ocean", name = "Ocean", desc = "Deep blue-teal with crisp seafoam highlights.",
+		id = "ocean", name = W.L["Ocean"], desc = W.L["Deep blue-teal with crisp seafoam highlights."],
 		c = {
 			black = hex("06131A"), nightTop = hex("0B202B"), panel = hex("0D2430"), card = hex("133140"),
 			hover = hex("1B4154"), line = hex("26556B"), raised = hex("1B4154"), well = hex("050F15"),
@@ -949,7 +949,7 @@ T.THEMES = {
 		},
 	},
 	rose = {
-		id = "rose", name = "Rose", desc = "Soft pink paper with deep plum ink.",
+		id = "rose", name = W.L["Rose"], desc = W.L["Soft pink paper with deep plum ink."],
 		c = {
 			black = hex("F7E8EE"), nightTop = hex("FDF3F7"), panel = hex("EFD9E2"), card = hex("FFF7FA"),
 			hover = hex("F2DEE6"), line = hex("D6B6C4"), raised = hex("EAD1DC"), well = hex("FAF0F4"),

@@ -75,7 +75,7 @@ local function onRide()
 	elseif rv.state == "timeout" then
 		UI.Toast("No answer from " .. who, "warn")
 	elseif rv.state == "failed" then
-		UI.Toast("The ride didn't work out", "error")
+		UI.Toast(W.L["The ride didn't work out"], "error")
 	end
 	UI.FlashMinimap(rv.portalUp and not (ui.win and ui.win:IsShown()))
 end
@@ -172,7 +172,7 @@ local function buildPop()
 		local tips = W.Mod("UI.Tips")
 		if type(tips) == "table" and type(tips.NoteTabAsked) == "function" then tips.NoteTabAsked() end
 	end)
-	T.Tip(f, "Nice one!", "Click to see your trips and milestones.")
+	T.Tip(f, W.L["Nice one!"], W.L["Click to see your trips and milestones."])
 	f:Hide()
 	return f
 end
@@ -258,13 +258,13 @@ function UI.Celebrate(mainId, ids)
 		end
 	end
 	if level then
-		local name = type(W.TierName) == "function" and S(call(W.TierName, level)) or (T.TIER[level] and T.TIER[level].name) or "New"
-		p.kicker = "Level up"
+		local name = type(W.TierName) == "function" and S(call(W.TierName, level)) or (T.TIER[level] and T.TIER[level].name) or W.L["New"]
+		p.kicker = W.L["Level up"]
 		p.title = "You're a " .. name .. " rider!"
 		p.sub = "Drivers now see you as a " .. name .. " rider."
 		p.colour = T.TIER[level] and T.TIER[level].colour or "gold"
 	else
-		p.kicker = "Milestone"
+		p.kicker = W.L["Milestone"]
 		p.title = (S(m.name) or mainId) .. " unlocked!"
 		p.sub = S(m.desc) or ""
 	end
@@ -381,14 +381,14 @@ local function wireOffer(f)
 			ui.rcKept = ui.rcKept or {}
 			ui.rcKept[id] = who or "this crew"
 		elseif yes then
-			UI.Toast("Couldn't answer right now", "warn")
+			UI.Toast(W.L["Couldn't answer right now"], "warn")
 		end
 		-- (r47) only close when the card still shows this offer, not a newly shown next one
 		if f.id == id then f:Close() end
 	end
-	f.yes = f:MainButton("Accept", function() answer(true) end,
-		"Your next summon from this crew costs nothing, up to the amount shown. Nothing is paid back in gold.")
-	f.no = f:Link("No thanks", function() answer(false) end, "Turn it down. Nothing changes.")
+	f.yes = f:MainButton(W.L["Accept"], function() answer(true) end,
+		W.L["Your next summon from this crew costs nothing, up to the amount shown. Nothing is paid back in gold."])
+	f.no = f:Link(W.L["No thanks"], function() answer(false) end, W.L["Turn it down. Nothing changes."])
 	-- the home map's location pill steps aside while the sheet shows (HomeMap reads ui.rcOffer)
 	safeScript(f, "OnShow", function() UI.Refresh(true) end)
 	safeScript(f, "OnHide", function()
@@ -423,7 +423,7 @@ local function buildOffer()
 	-- click closes the offer as its x would
 	holder:SetFrameStrata("FULLSCREEN_DIALOG")
 	holder:SetFrameLevel(400)
-	local f = T.Sheet(holder, SHEET_H, "Raincheck", { head = UI.HEAD_H or 56 })
+	local f = T.Sheet(holder, SHEET_H, W.L["Raincheck"], { head = UI.HEAD_H or 56 })
 	f.host, f.holder = ui.win, holder
 	placeOffer(f)
 	local tab
@@ -438,7 +438,7 @@ local function buildOffer()
 end
 
 local function buildOfferCard()
-	local f = T.SheetCard(UIParent, 310, SHEET_H, "Raincheck")
+	local f = T.SheetCard(UIParent, 310, SHEET_H, W.L["Raincheck"])
 	f:SetFrameStrata("FULLSCREEN_DIALOG")
 	f:SetPoint("TOP", UIParent, "TOP", 0, -84)
 	wireOffer(f)
@@ -474,7 +474,7 @@ function UI.RaincheckOffer()
 				if offerFrame and offerFrame:IsShown() then offerFrame:Close(true) end
 			end
 			f.id = id
-			local who = S(rc.driver) and W.Short(S(rc.driver)) or S(rc.service) or "Your driver"
+			local who = S(rc.driver) and W.Short(S(rc.driver)) or S(rc.service) or W.L["Your driver"]
 			f.who = who
 			f.head:SetText(who .. " offers a raincheck")
 			local cover, untilDay = N(rc.cover), UI.RaincheckDate(rc.expires)
@@ -497,7 +497,7 @@ W.Listen("RAINCHECK", function(op, id)
 			UI.Toast("Raincheck kept: one summon at no charge from " .. who, "found")
 		else
 			if ui.rcSeen then ui.rcSeen[id] = nil end
-			UI.Toast("Couldn't answer right now", "warn")
+			UI.Toast(W.L["Couldn't answer right now"], "warn")
 		end
 	end
 	UI.RaincheckOffer()
@@ -559,15 +559,15 @@ local function wireRank(f)
 	Try(f.sub, "SetWordWrap", true)
 	Try(f.sub, "SetMaxLines", 2)
 	-- the brag pill: the same dark pill every share pill is (T.Pill), never a colour of its own
-	local p = T.Pill(body, "Tell the guild", "dark", 124, 30)
+	local p = T.Pill(body, W.L["Tell the guild"], "dark", 124, 30)
 	p:SetPoint("TOPLEFT", f.sub, "BOTTOMLEFT", 0, -14)
-	T.Tip(p, "Tell the guild", "Posts one line in guild chat, on this click: your new title and your verified summons. Party or raid chat when you have no guild. Once for each title.")
+	T.Tip(p, W.L["Tell the guild"], W.L["Posts one line in guild chat, on this click: your new title and your verified summons. Party or raid chat when you have no guild. Once for each title."])
 	p:Hide()
 	f.pill = p
 	local Sh = UI.Share
 	if type(Sh) == "table" and type(Sh.Register) == "function" then
 		call(Sh.Register, p, function() return rankBragLine(f) end, {
-			label = "Tell the guild",
+			label = W.L["Tell the guild"],
 			guild = true,
 			onShared = function()
 				local rung = N(f.rung)
@@ -594,7 +594,7 @@ local function wireRank(f)
 end
 
 local function buildRankCard()
-	local f = T.SheetCard(UIParent, 310, RANK_SHEET_H, "New title")
+	local f = T.SheetCard(UIParent, 310, RANK_SHEET_H, W.L["New title"])
 	f:SetFrameStrata("FULLSCREEN_DIALOG")
 	f:SetPoint("TOP", UIParent, "TOP", 0, -84)
 	wireRank(f)
@@ -658,7 +658,7 @@ function UI.RankCard()
 		n = (type(W.RANKS) == "table" and type(W.RANKS[rung]) == "table" and N(W.RANKS[rung].at)) or 0
 	end
 	n = math.floor(n)
-	title = title or "New title"
+	title = title or W.L["New title"]
 	rankCard = rankCard or buildRankCard()
 	ui.rankCard = rankCard -- (UI.MayOpen reads it: nothing else opens over the title card)
 	local f = rankCard
@@ -726,9 +726,9 @@ function Mod.popCount() return #pops end
 -- (REC-01) /wuber why: the milestone / level-up card held back right now (UI.ShowNextPop's own
 -- rules, read only), or nil when none waits
 local POP_WHY = {
-	up = "Milestone card: waits until the card on screen closes.",
-	combat = "Milestone card: waits until combat ends.",
-	ride = "Milestone card: waits until your ride ends.",
+	up = W.L["Milestone card: waits until the card on screen closes."],
+	combat = W.L["Milestone card: waits until combat ends."],
+	ride = W.L["Milestone card: waits until your ride ends."],
 }
 function Mod.WhyMilestone()
 	if #pops == 0 then return nil end
