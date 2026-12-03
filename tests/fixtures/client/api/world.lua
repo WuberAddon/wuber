@@ -490,7 +490,7 @@ return {
 		name = "GetLocale",
 		calls = 1,
 		first = "Wuber/Core/Locale.lua:112",
-		fake = "GetLocale() returns the client's locale code ('enGB' by default; a test's prepare may set another, e.g. 'deDE')",
+		fake = "GetLocale() returns the client's locale code ('enGB' by default; the harness option locale or the world's setLocale sets another, e.g. 'deDE')",
 		evidence = "docs",
 		source = "warcraft.wiki.gg API_GetLocale (enUS, enGB, deDE, esES, esMX, frFR, itIT, koKR, ptBR, ruRU, zhCN, zhTW)",
 		build = nil,
