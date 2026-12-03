@@ -84,8 +84,8 @@ function DR.IsPaused() return DR.char().paused == true end
 -- game each time, so it ends by itself when the driver is back and leaves the saved driving setting alone.
 ---------------------------------------------------------------------------
 
-local AUTO_LINES = { away = "Paused: away", instance = "Paused: in an instance", flight = "Paused: on a flight",
-	crew = "Paused: crew not complete" }
+local AUTO_LINES = { away = W.L["Paused: away"], instance = W.L["Paused: in an instance"], flight = W.L["Paused: on a flight"],
+	crew = W.L["Paused: crew not complete"] }
 
 ---------------------------------------------------------------------------
 -- (2.4.8) Open needs the crew: a rider is summoned to the driver's place and brings nobody, so in sell mode a driver
@@ -95,7 +95,7 @@ local AUTO_LINES = { away = "Paused: away", instance = "Paused: in an instance",
 ---------------------------------------------------------------------------
 
 DR.CREW_NEED = 3
-DR.CREW_LINE = "Open needs 2 others in your group to click the portal: invite them from Crew."
+DR.CREW_LINE = W.L["Open needs 2 others in your group to click the portal: invite them from Crew."]
 
 -- The people in my group who can click the portal: me and the crew members in my group who are online (the game
 -- keeps a disconnected member in the group, but they cannot click).

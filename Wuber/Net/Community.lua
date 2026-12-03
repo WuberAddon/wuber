@@ -302,11 +302,11 @@ end
 
 -- For /wuber status: "Community: joined, channel 7." and the like.
 function W.CommunityStatus()
-	if not W.CommunityAvailable() then return "Community: not available in this game." end
-	if not findClub() then return "Community: not joined." end
+	if not W.CommunityAvailable() then return W.L["Community: not available in this game."] end
+	if not findClub() then return W.L["Community: not joined."] end
 	local idx = W.CommunityIndex()
 	if idx then return "Community: joined, channel " .. idx .. "." end
-	return "Community: joined."
+	return W.L["Community: joined."]
 end
 
 -- A send on the community channel failed (why: the result or "error").
