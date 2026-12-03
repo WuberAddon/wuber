@@ -603,7 +603,8 @@ function UI.DriveSummary()
 	if dr("Lock") then return nil end
 	local role = D.Role and D.Role() or nil
 	if not role then return nil end
-	local open, paused = dr("IsOpen") == true, dr("IsPaused") == true
+	-- the automatic pause (crew not complete, away, in an instance, on a flight) is a pause too
+	local open, paused = dr("IsOpen") == true, dr("IsPaused") == true or dr("AutoPauseReason") ~= nil
 	if K.RaidMode and K.RaidMode() then
 		local q = dr("RaidQueue")
 		local nq = type(q) == "table" and #q or 0
