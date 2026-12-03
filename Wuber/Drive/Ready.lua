@@ -216,7 +216,7 @@ function DR.Readiness()
 	if not ch.wizard and members == 0 then
 		-- Raid mode picks its Warlocks with the Warlocks pill, not the crew wizard
 		if DR.Mode() ~= "raid" then
-			add(false, W.L["Crew not set up yet: who summons with you?"], { "Set up my crew", showWizard })
+			add(false, W.L["Crew not set up yet: who summons with you?"], { W.L["Set up my crew"], showWizard })
 		end
 	elseif members == 0 then
 		-- (2.4.8) no "Driving alone" any more: Open needs the crew (the line below)

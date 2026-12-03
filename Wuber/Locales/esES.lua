@@ -30,15 +30,11 @@ L["Language test on: Wuber shows %s (%s). /wuber language off goes back to Engli
 L["Language test on: Wuber shows %s (%s) after a /reload."] = "Prueba de idioma activada: Wuber se mostrará en %s (%s) tras un /reload."
 L["Wuber shows English: %s (%s) is not switched on yet. /wuber language on tries it."] = "Wuber se muestra en inglés: %s (%s) aún no está activado. /wuber language on lo prueba."
 
--- Core/Stats.lua (not converted yet)
+-- Core/Stats.lua
 L["Bronze"] = "Bronce"
 L["Gold"] = "Oro"
 L["Silver"] = "Plata"
-L["Learner"] = "Aprendiz"
-L["Cabbie"] = "Taxista"
-L["Black Cab"] = "Taxi negro"
-L["Chauffeur"] = "Chófer"
-L["Has The Knowledge"] = "Se lo sabe todo"
+L["New rider"] = "Pasajero nuevo"
 L["First Ride"] = "Primer viaje"
 L["Take your first ride."] = "Haz tu primer viaje."
 L["5 Rides"] = "5 viajes"
@@ -68,9 +64,19 @@ L["Take a ride between midnight and 5 am."] = "Haz un viaje entre la medianoche 
 L["Ride on a Saturday and the Sunday after it."] = "Haz un viaje un sábado y el domingo siguiente."
 L["Weekend Warrior"] = "Guerrero de fin de semana"
 
+-- Core/Stats.lua (not converted yet)
+L["Learner"] = "Aprendiz"
+L["Cabbie"] = "Taxista"
+L["Black Cab"] = "Taxi negro"
+L["Chauffeur"] = "Chófer"
+L["Has The Knowledge"] = "Se lo sabe todo"
+
+-- Core/Runtime.lua
+L["just now"] = "ahora mismo"
+L["the game blocked one of Wuber's actions."] = "el juego ha bloqueado una de las acciones de Wuber."
+
 -- Core/Runtime.lua (not converted yet)
 L["Unknown"] = "Desconocido"
-L["the game blocked one of Wuber's actions."] = "el juego ha bloqueado una de las acciones de Wuber."
 
 -- Core/Perf.lua (not converted yet)
 L["Sl"] = "Sl"
@@ -81,7 +87,7 @@ L["Top worst:"] = "Peores casos:"
 L["Performance probe: on (auto-off in 10 min)."] = "Sonda de rendimiento: activada (se apaga sola en 10 min)."
 L["Performance probe: off."] = "Sonda de rendimiento: desactivada."
 
--- Core/Wrapped.lua (not converted yet)
+-- Core/Wrapped.lua
 L["April"] = "abril"
 L["August"] = "agosto"
 L["February"] = "febrero"
@@ -95,27 +101,23 @@ L["December"] = "diciembre"
 L["November"] = "noviembre"
 L["October"] = "octubre"
 
--- Net/Update.lua (not converted yet)
+-- Net/Update.lua
 L["Update notice: not in combat."] = "Aviso de actualización: no en combate."
 L["Update notice: waits for another message to close."] = "Aviso de actualización: espera a otro mensaje para cerrarse."
 L["Update notice: not during a ride."] = "Aviso de actualización: no durante un viaje."
 L["Update notice: not while you are summoning."] = "Aviso de actualización: no mientras invocas."
 
--- Net/Community.lua (not converted yet)
-L["not available (no C_Club)"] = "no disponible (sin C_Club)"
-L["not a member of the Wuber community"] = "no eres miembro de la comunidad de Wuber"
-L[", switched off"] = ", desactivada"
+-- Net/Community.lua
 L["Community: not available in this game."] = "Comunidad: no disponible en este juego."
 L["Community: not joined."] = "Comunidad: sin unirse."
 L["Community: joined."] = "Comunidad: unido."
 
--- Net/Beacons.lua (not converted yet)
-L["another addon"] = "otro addon"
+-- Net/Community.lua (not converted yet)
+L["not available (no C_Club)"] = "no disponible (sin C_Club)"
+L["not a member of the Wuber community"] = "no eres miembro de la comunidad de Wuber"
+L[", switched off"] = ", desactivada"
 
--- Net/Rides.lua (not converted yet)
-L["by boat"] = "en barco"
-L["by zeppelin"] = "en zepelín"
-L["Sorry, I have to cancel - thanks anyway"] = "Lo siento, tengo que cancelar. Gracias de todos modos"
+-- Net/Rides.lua
 L["Nothing to pay."] = "Nada que pagar."
 L["There's no ride to pay for."] = "No hay ningún viaje que pagar."
 L["Pay once you've arrived."] = "Paga cuando hayas llegado."
@@ -123,7 +125,20 @@ L["Wait for your driver to open a trade."] = "Espera a que tu conductor abra un 
 L["That trade isn't with your driver."] = "Ese intercambio no es con tu conductor."
 L["This ride costs nothing, so there is nothing to pay."] = "Este viaje no cuesta nada, así que no hay nada que pagar."
 L["Leave combat first."] = "Sal primero del combate."
+
+-- Net/Rides.lua (not converted yet)
+L["by boat"] = "en barco"
+L["by zeppelin"] = "en zepelín"
+L["Sorry, I have to cancel - thanks anyway"] = "Lo siento, tengo que cancelar. Gracias de todos modos"
 L["Trade complete."] = "Intercambio completado."
+
+-- Net/Outreach.lua
+L["1 driver by whisper"] = "1 conductor por susurro"
+L["Network: not joined. Requests still work by whisper."] = "Red: sin unirse. Las peticiones siguen funcionando por susurro."
+L["realm unknown"] = "reino desconocido"
+L["by whisper"] = "por susurro"
+L["in the community"] = "en la comunidad"
+L["on the channel"] = "en el canal"
 
 -- Net/Outreach.lua (not converted yet)
 -- L["Allgemein"] = "Allgemein"
@@ -138,12 +153,6 @@ L["Trade complete."] = "Intercambio completado."
 -- L["Commercio (Servizi)"] = "Commercio (Servizi)"
 -- L["Comércio (Serviços)"] = "Comércio (Serviços)"
 -- L["Handel (Dienstleistungen)"] = "Handel (Dienstleistungen)"
-L["1 driver by whisper"] = "1 conductor por susurro"
-L["Network: not joined. Requests still work by whisper."] = "Red: sin unirse. Las peticiones siguen funcionando por susurro."
-L["realm unknown"] = "reino desconocido"
-L["by whisper"] = "por susurro"
-L["in the community"] = "en la comunidad"
-L["on the channel"] = "en el canal"
 
 -- Net/Portal.lua (not converted yet)
 L["Amber"] = "Ámbar"
@@ -275,17 +284,15 @@ L["Tortoise"] = "Tortuga terrestre"
 
 -- Net/Provider.lua (not converted yet)
 L["Driving"] = "Conducir"
-L["Accept"] = "Aceptar"
 L["Decline"] = "Rechazar"
 L["Status"] = "Estado"
 L["Beacon"] = "Baliza"
 L["Drivers"] = "Conductores"
 L["Queue"] = "Cola"
 
--- Net/GroupFinder.lua (not converted yet)
+-- Net/GroupFinder.lua
 L["Group Finder (preview)"] = "Buscador de grupos (vista previa)"
 L["Find and be found through the game's Group Finder"] = "Encuentra y deja que te encuentren con el Buscador de grupos del juego"
-L["Wuber summons to %s"] = "Wuber invoca a %s"
 L["You are listed in the Group Finder"] = "Estás en la lista del Buscador de grupos"
 L["You are not listed in the Group Finder"] = "No estás en la lista del Buscador de grupos"
 L["List me in the Group Finder"] = "Ponme en la lista del Buscador de grupos"
@@ -298,12 +305,14 @@ L["Open the Group Finder, go to List yourself, choose the Custom category, pick 
 L["No Group Finder category found"] = "No se ha encontrado ninguna categoría del Buscador de grupos"
 L["The Group Finder is not available"] = "El Buscador de grupos no está disponible"
 
+-- Net/GroupFinder.lua (not converted yet)
+L["Wuber summons to %s"] = "Wuber invoca a %s"
+
 -- Net/Clickers.lua (not converted yet)
 -- L["Mode"] = "Mode"
 -- L["Busy"] = "Busy"
 
--- Theme/Tokens.lua (not converted yet)
-L["uruuru uruuru"] = "uruuru uruuru"
+-- Theme/Tokens.lua
 L["Classic"] = "Clásico"
 L["Night-sky violet and gold."] = "Violeta de cielo nocturno y dorado."
 L["Bright paper cards with dark ink."] = "Tarjetas de papel claro con tinta oscura."
@@ -323,58 +332,71 @@ L["Ocean"] = "Océano"
 L["Rose"] = "Rosa"
 L["Soft pink paper with deep plum ink."] = "Papel rosa suave con tinta ciruela oscura."
 
+-- Theme/Tokens.lua (not converted yet)
+L["uruuru uruuru"] = "uruuru uruuru"
+
 -- Theme/Anim.lua (not converted yet)
-L["Stop"] = "Parar"
 L["Move"] = "Mover"
 L["Pop"] = "Pop"
 L["Push"] = "Empujar"
 
--- Theme/Widgets.lua (not converted yet)
-L["Crown"] = "Corona"
-L["Badge"] = "Insignia"
+-- Theme/Widgets.lua
 L["Pioneer"] = "Pionero"
 L["Pioneer: one of Wuber's first riders"] = "Pionero: uno de los primeros pasajeros de Wuber"
 L["Pioneer Driver"] = "Conductor pionero"
 L["Pioneer Driver: one of Wuber's first drivers"] = "Conductor pionero: uno de los primeros conductores de Wuber"
 
--- Theme/Forms.lua (not converted yet)
+-- Theme/Widgets.lua (not converted yet)
+L["Crown"] = "Corona"
+L["Badge"] = "Insignia"
+
+-- Theme/Forms.lua
+L["Close"] = "Cerrar"
 L["Close this without changing anything else."] = "Cierra esto sin cambiar nada más."
 
 -- UI/Kit.lua (not converted yet)
 L["your destination"] = "tu destino"
 L["would cost "] = "costaría "
 
--- UI/Toasts.lua (not converted yet)
+-- UI/Toasts.lua
 L["Puts back what was just reset."] = "Recupera lo que se acaba de restablecer."
 L["Click to see this driver and book a ride."] = "Haz clic para ver a este conductor y reservar un viaje."
 L["Click to open Wuber."] = "Haz clic para abrir Wuber."
 L["Undo"] = "Deshacer"
 
--- UI/Secure.lua (not converted yet)
+-- UI/Secure.lua
 L["That driver has gone offline"] = "Ese conductor se ha desconectado"
 L["That's you!"] = "¡Eres tú!"
 L["That driver has paused for now"] = "Ese conductor está en pausa por ahora"
 L["You already have a ride under way"] = "Ya tienes un viaje en curso"
+L["Leave your group first"] = "Sal primero de tu grupo"
 L["The network is unavailable"] = "La red no está disponible"
 L["You're already there"] = "Ya estás allí"
 L["Too late to cancel now"] = "Ya es tarde para cancelar"
+L["Ride cancelled"] = "Viaje cancelado"
 L["Ride cancelled. No whisper in combat."] = "Viaje cancelado. Sin susurro en combate."
+L["Can't request in combat"] = "No se puede pedir en combate"
+L["Couldn't send the request"] = "No se pudo enviar la petición"
+L["Request sent. No whisper in combat."] = "Petición enviada. Sin susurro en combate."
+L["Share after combat"] = "Compartir tras el combate"
+L["Not in combat."] = "No en combate."
+
+-- UI/Secure.lua (not converted yet)
 L["Ride"] = "Viaje"
 L["Drive"] = "Conducir"
-L["Can't request in combat"] = "No se puede pedir en combate"
 
 -- UI/Window.lua
-L["Warlocks who need people to click their portal. Offer to click for one."] = "Brujos que necesitan gente que haga clic en su portal. Ofrécete a hacer clic por uno."
-
--- UI/Window.lua (not converted yet)
 L["Find a Warlock and book a summon."] = "Encuentra a un brujo y reserva una invocación."
 L["Your rides, your rider level and the milestones you've earned."] = "Tus viajes, tu nivel de pasajero y los hitos que has logrado."
 L["Sell summons: your driver console, crew, messages and earnings (Warlocks and their crews)."] = "Vende invocaciones: tu consola de conductor, equipo, mensajes y ganancias (brujos y sus equipos)."
-L["Clickers"] = "Clics"
 L["Wuber is simpler now. Everything else is in Settings: Advanced mode."] = "Wuber es ahora más simple. Todo lo demás está en Ajustes: modo avanzado."
 L["Settings"] = "Ajustes"
 L["Every driving option, in plain words, and the rest of Wuber's settings."] = "Todas las opciones de conducción, en palabras sencillas, y el resto de ajustes de Wuber."
 L["Sounds, effects, the map, your time's worth, and a check of your game."] = "Sonidos, efectos, el mapa, lo que vale tu tiempo y una revisión de tu juego."
+L["Warlocks who need people to click their portal. Offer to click for one."] = "Brujos que necesitan gente que haga clic en su portal. Ofrécete a hacer clic por uno."
+
+-- UI/Window.lua (not converted yet)
+L["Clickers"] = "Clics"
 
 -- UI/Rider/HomeMap.lua
 L["Network offline"] = "Red sin conexión"
@@ -427,7 +449,6 @@ L["The people who made Wuber. Rides with them are the real deal."] = "Las person
 L["1 verified summon"] = "1 invocación verificada"
 L[" Click to book."] = " Haz clic para reservar."
 L[" Click to book. Right-click to favourite or hide."] = " Haz clic para reservar. Clic derecho para marcar favorito u ocultar."
-L["just now"] = "ahora mismo"
 L["Hot drop"] = "Zona caliente"
 L["The crew"] = "El equipo"
 L["Enemy players were seen near the summon spot."] = "Se vio a jugadores enemigos cerca del lugar de invocación."
@@ -465,7 +486,6 @@ L["Not Wuber drivers. Wuber only read what they wrote in public chat and can't c
 L["Whisper"] = "Susurrar"
 L["no price given"] = "sin precio indicado"
 L["Whispered. Watch your chat for the answer."] = "Susurro enviado. Atento al chat para ver la respuesta."
-L["Not in combat."] = "No en combate."
 
 -- UI/Rider/Home.lua
 L["Search for a place first."] = "Busca primero un lugar."
@@ -578,8 +598,6 @@ L["Use raincheck"] = "Usar vale"
 L["Leave group"] = "Salir del grupo"
 L["Leave your group so the driver can invite you to theirs."] = "Sal de tu grupo para que el conductor pueda invitarte al suyo."
 L["Request summon"] = "Pedir invocación"
-L["Request sent. No whisper in combat."] = "Petición enviada. Sin susurro en combate."
-L["Couldn't send the request"] = "No se pudo enviar la petición"
 L["Can't request right now"] = "No se puede pedir ahora"
 L["One moment - click Request again"] = "Un momento: pulsa Pedir de nuevo"
 L["Sends your request now. The chat whisper can't be sent in combat; the driver still gets it."] = "Envía tu petición ahora. El susurro no se puede enviar en combate; el conductor lo recibe igualmente."
@@ -649,7 +667,6 @@ L["Passphrase"] = "Contraseña"
 L["Your driver sees the same words."] = "Tu conductor ve las mismas palabras."
 L["Share"] = "Compartir"
 L["Join a group to share"] = "Únete a un grupo para compartir"
-L["Share after combat"] = "Compartir tras el combate"
 L["Posts one line to your party."] = "Publica una línea en tu grupo."
 L["Type in trade window"] = "Escribir en el intercambio"
 L["What to type"] = "Qué escribir"
@@ -679,7 +696,6 @@ L["Your driver will wait until you're out."] = "Tu conductor esperará a que sal
 L["Joining the group"] = "Uniéndote al grupo"
 L["Wuber driver"] = "Conductor de Wuber"
 L["Nothing to pay"] = "Nada que pagar"
-L["Leave your group first"] = "Sal primero de tu grupo"
 L["Accept summon"] = "Aceptar invocación"
 L["Accept invite"] = "Aceptar invitación"
 L["Waiting for the invite"] = "Esperando la invitación"
@@ -722,7 +738,6 @@ L["The cheapest other driver going to the same place. Click to book them."] = "E
 L["Try another driver"] = "Prueba con otro conductor"
 L["The driver"] = "El conductor"
 L["Drivers sometimes step away. Try another one."] = "A veces los conductores se ausentan. Prueba con otro."
-L["Ride cancelled"] = "Viaje cancelado"
 L["Pick another driver when you're ready."] = "Elige otro conductor cuando quieras."
 L["Nothing to pay. Pick another driver when you're ready."] = "Nada que pagar. Elige otro conductor cuando quieras."
 L["This ride didn't work out"] = "Este viaje no salió bien"
@@ -733,18 +748,15 @@ L["They can't take your ride right now."] = "No pueden aceptar tu viaje ahora mi
 L["Not paid, so no level progress.\n\n"] = "Sin pagar, así que no hay progreso de nivel.\n\n"
 L["Flying: "] = "Volando: "
 
--- UI/Moments.lua (not converted yet)
+-- UI/Moments.lua
 L["The ride didn't work out"] = "El viaje no salió bien"
 L["Click to see your trips and milestones."] = "Haz clic para ver tus trayectos e hitos."
 L["Nice one!"] = "¡Bien hecho!"
 L["New"] = "Nuevo"
 L["Level up"] = "Subida de nivel"
 L["Milestone"] = "Hito"
-L[" more milestone."] = " hito más."
-L[" more milestones."] = " hitos más."
-L["A driver"] = "Un conductor"
-L["this crew"] = "este equipo"
 L["Couldn't answer right now"] = "No se pudo responder ahora mismo"
+L["Accept"] = "Aceptar"
 L["Your next summon from this crew costs nothing, up to the amount shown. Nothing is paid back in gold."] = "Tu próxima invocación de este equipo no cuesta nada, hasta la cantidad indicada. No se devuelve nada en oro."
 L["No thanks"] = "No, gracias"
 L["Turn it down. Nothing changes."] = "Recházalo. No cambia nada."
@@ -757,7 +769,13 @@ L["Milestone card: waits until the card on screen closes."] = "Tarjeta de hito: 
 L["Milestone card: waits until combat ends."] = "Tarjeta de hito: espera a que acabe el combate."
 L["Milestone card: waits until your ride ends."] = "Tarjeta de hito: espera a que termine tu viaje."
 
--- UI/Coach.lua (not converted yet)
+-- UI/Moments.lua (not converted yet)
+L[" more milestone."] = " hito más."
+L[" more milestones."] = " hitos más."
+L["A driver"] = "Un conductor"
+L["this crew"] = "este equipo"
+
+-- UI/Coach.lua
 L["Type a place, like Undercity. Only drivers who match are listed."] = "Escribe un lugar, como Entrañas. Solo se muestran los conductores que coinciden."
 L["Click a card to see the fare, then Request summon."] = "Haz clic en una tarjeta para ver la tarifa y luego Pedir invocación."
 L["Pick a driver"] = "Elige un conductor"
@@ -767,6 +785,7 @@ L["Sell summons too"] = "Vende también invocaciones"
 L["Warlocks and their friends can sell summons from the Drive tab."] = "Los brujos y sus amigos pueden vender invocaciones desde la pestaña Conducir."
 L["Trips keeps your rides. The cog has every option; hover for tips."] = "Trayectos guarda tus viajes. La rueda dentada tiene todas las opciones; pasa el cursor para ver consejos."
 L["Your trips and settings"] = "Tus trayectos y ajustes"
+L["Next"] = "Siguiente"
 L["Skip tips"] = "Omitir consejos"
 L["Next tip"] = "Siguiente consejo"
 L["Show the next tip."] = "Muestra el siguiente consejo."
@@ -782,7 +801,7 @@ L["First-open guide: it shows on the Ride tab's first screen."] = "Guía de prim
 L["First-open guide: not during a ride."] = "Guía de primera apertura: no durante un viaje."
 L["First-open guide: waiting for the tip card to close."] = "Guía de primera apertura: esperando a que se cierre la tarjeta de consejo."
 
--- UI/TipTexts.lua (not converted yet)
+-- UI/TipTexts.lua
 L["Fly or summon? Wuber shows what flying costs and how long, before you book."] = "¿Volar o invocar? Wuber muestra lo que cuesta volar y cuánto tarda, antes de reservar."
 L["Tap World to see every driver on the whole map, with flight routes and boats."] = "Pulsa Mundo para ver a todos los conductores en todo el mapa, con rutas de vuelo y barcos."
 L["No driver going your way? Pin a bounty; Warlocks see it."] = "¿Ningún conductor va a tu destino? Fija una recompensa; los brujos la ven."
@@ -797,7 +816,7 @@ L["Crews: sell with friends, share the Soul Shards and split the gold fairly."] 
 L["Customers remembers your regulars; add your own note to each."] = "Clientes recuerda a tus habituales; añade tu propia nota a cada uno."
 L["Put \"Wuber\" in your Trade adverts so riders find you faster."] = "Pon \"Wuber\" en tus anuncios de Comercio para que los pasajeros te encuentren antes."
 
--- UI/Phone.lua (not converted yet)
+-- UI/Phone.lua
 L["Summons, on demand"] = "Invocaciones, a demanda"
 L["Not on Wuber's network yet: it joins by itself in a moment."] = "Aún no estás en la red de Wuber: se une sola en un momento."
 L["On Wuber's network. No drivers heard yet."] = "En la red de Wuber. Aún no se ha oído a ningún conductor."
@@ -814,27 +833,31 @@ L["Show this page wide, with the map or details beside it."] = "Muestra esta pá
 L["Click to open your ride."] = "Haz clic para abrir tu viaje."
 L["Network"] = "Red"
 L["Close Wuber"] = "Cerrar Wuber"
+
+-- UI/Phone.lua (not converted yet)
 L["Finding a driver"] = "Buscando un conductor"
 L["Invited"] = "Invitado"
 L["Portal open"] = "Portal abierto"
 L["Summoning"] = "Invocando"
 L["Portal opening"] = "Abriendo portal"
 
--- UI/Fold.lua (not converted yet)
+-- UI/Fold.lua
 L["Narrow"] = "Estrecha"
 L["Wide"] = "Ancha"
 
--- UI/Share.lua (not converted yet)
+-- UI/Share.lua
 L["Shared with your guild"] = "Compartido con tu hermandad"
 L["Shared with your party"] = "Compartido con tu grupo"
 L["Shared with your raid"] = "Compartido con tu banda"
 
--- UI/Minimap.lua (not converted yet)
+-- UI/Minimap.lua
 L["Paused: no new invites"] = "En pausa: sin invitaciones nuevas"
 L["Resumed: inviting riders again"] = "Reanudado: se vuelve a invitar a pasajeros"
 L["Driving isn't available here"] = "Conducir no está disponible aquí"
-L["1 driver open now"] = "1 conductor abierto ahora"
 L["Left-click: open or close. Drag: move."] = "Clic izquierdo: abrir o cerrar. Arrastrar: mover."
+
+-- UI/Minimap.lua (not converted yet)
+L["1 driver open now"] = "1 conductor abierto ahora"
 L[" Shift-right-click: pause or resume driving."] = " Shift + clic derecho: pausar o reanudar la conducción."
 
 -- UI/Rider/Trips.lua
@@ -857,7 +880,6 @@ L["Your trips"] = "Tus trayectos"
 L["No trips yet. Your first ride shows up here."] = "Aún no hay trayectos. Tu primer viaje aparecerá aquí."
 L["Rainchecks"] = "Vales"
 L["Summons at no charge that drivers gave you after a paid ride failed."] = "Invocaciones sin cargo que te dieron los conductores tras un viaje pagado que falló."
-L["New rider"] = "Pasajero nuevo"
 L["the next level"] = "el siguiente nivel"
 L["Your first ride starts the count"] = "Tu primer viaje empieza la cuenta"
 L["a crew"] = "un equipo"
@@ -890,8 +912,6 @@ L["Your month in summons: places, time saved, your favourite driver. Tap to play
 L["Wrapped"] = "Wrapped"
 L["Your months in summons. Click: the last month. Right-click: the months before (up to 6)."] = "Tus meses en invocaciones. Clic: el último mes. Clic derecho: los meses anteriores (hasta 6)."
 L["Back to your trips."] = "Volver a tus trayectos."
-L["Close"] = "Cerrar"
-L["Next"] = "Siguiente"
 L["Tap the left or right half to move through your month. Hover to pause."] = "Pulsa la mitad izquierda o derecha para moverte por tu mes. Pasa el cursor para pausar."
 L["Shows this part of your month on the left."] = "Muestra esta parte de tu mes a la izquierda."
 L["Your month"] = "Tu mes"
@@ -908,7 +928,6 @@ L["My time is worth"] = "Mi tiempo vale"
 L["value gold hour price fare cost money worth"] = "valor oro hora precio tarifa coste dinero vale"
 L["Auto-accept my driver's invite"] = "Aceptar automáticamente la invitación de mi conductor"
 L["invite group party join accept"] = "invitar invitación grupo unirse aceptar"
-L["Leave the group after the ride"] = "Salir del grupo tras el viaje"
 L["group party leave quit"] = "grupo salir abandonar"
 L["Show sellers heard in chat (preview)"] = "Mostrar vendedores oídos en el chat (vista previa)"
 L["heard chat sellers selling summon trade public warlock list whisper"] = "oído chat vendedores vender invocación invocar intercambio público brujo lista susurro"
@@ -944,7 +963,6 @@ L["How whispers leave"] = "Cómo salen los susurros"
 L["whisper send button chat"] = "susurro enviar botón chat"
 L["Riders who leave without paying"] = "Pasajeros que se van sin pagar"
 L["block blocked tell why unpaid leavers leave paying"] = "bloquear bloqueado avisar por qué impagos pasajeros que se van pagando"
-L["Key for the big button"] = "Tecla del botón grande"
 L["keybind hotkey binding key"] = "atajo tecla asignación teclas keybind hotkey"
 L["Big button size"] = "Tamaño del botón grande"
 L["scale size bigger smaller fit window"] = "escala tamaño más grande más pequeño ajustar ventana"
@@ -952,25 +970,21 @@ L["Lock the big button"] = "Bloquear el botón grande"
 L["lock big button position move reset middle centre center place"] = "bloquear botón grande posición mover restablecer medio centro lugar"
 L["Big button on screen"] = "Botón grande en pantalla"
 L["show big button keep closed always waiting only in wuber"] = "mostrar botón grande mantener cerrado siempre esperando solo en wuber"
-L["Alert character"] = "Personaje de alertas"
 L["bell alert alt multibox account test forget crew"] = "campana alerta alter multicuenta cuenta prueba olvidar equipo"
 L["This is my alert window"] = "Esta es mi ventana de alertas"
 L["bell alert alt multibox account window crew own driver"] = "campana alerta alter multicuenta cuenta ventana equipo propio conductor"
 L["Show ride passphrase"] = "Mostrar la contraseña del viaje"
 L["password code word secret phrase"] = "contraseña código palabra secreto frase"
-L["Drivers on the world map"] = "Conductores en el mapa del mundo"
 L["pins map world openmap addon"] = "chinchetas mapa mundo openmap addon"
 L["Badges over heads"] = "Insignias sobre las cabezas"
 L["crowns badges pioneer emblems nameplates plates crown badge heads names"] = "coronas insignias pionero emblemas placas de nombre corona insignia cabezas nombres"
 L["Turn on friendly nameplates"] = "Activar placas de nombre amistosas"
 L["nameplates plates names"] = "placas de nombre placas nombres"
-L["Minimap button"] = "Botón del minimapa"
 L["minimap icon button"] = "minimapa icono botón"
 L["Effects"] = "Efectos"
 L["animations portals sparkles motion calm graphics fx"] = "animaciones portales destellos movimiento calma gráficos fx"
 L["Reduce motion"] = "Reducir movimiento"
 L["animations slide sliding still calm fade accessibility"] = "animaciones deslizar deslizamiento quieto calma fundido accesibilidad"
-L["Sounds"] = "Sonidos"
 L["sound volume audio noise chime ping alert mute quiet"] = "sonido volumen audio ruido campanilla aviso alerta silenciar silencio"
 L["Advanced mode"] = "Modo avanzado"
 L["simple advanced extra tools all settings"] = "simple avanzado extra herramientas todos los ajustes"
@@ -1008,12 +1022,8 @@ L["No note"] = "Sin nota"
 L["Every Wuber user on your realm and faction sees this while you are open."] = "Todos los usuarios de Wuber de tu reino y facción ven esto mientras estás abierto."
 L["Not sent right now: your beacon is full"] = "No se envía ahora: tu baliza está llena"
 L["Not saved: "] = "No guardada: "
-L["it has a word Wuber doesn't allow (gold selling, links)"] = "tiene una palabra que Wuber no permite (venta de oro, enlaces)"
-L["it has a long number in it"] = "tiene un número largo"
-L["it has a web address in it"] = "tiene una dirección web"
 L["it has a colour code or a picture code in it"] = "tiene un código de color o de imagen"
 L["it has nothing Wuber can send (letters, digits and . , ! ? : ( ) ' - only)"] = "no tiene nada que Wuber pueda enviar (solo letras, dígitos y . , ! ? : ( ) ' -)"
-L["the spam filter refused it"] = "el filtro antispam la rechazó"
 L["While you are open as a driver, every Wuber user on your realm and faction can see: your character's name and service name, that you are online, "] = "Mientras estás abierto como conductor, todos los usuarios de Wuber de tu reino y facción pueden ver: el nombre de tu personaje y el nombre de tu servicio, que estás conectado, "
 L[" Off also keeps you out of riders' \"Seen in the last 48 hours\" counts."] = " Desactivado también te deja fuera de los recuentos de \"Vistos en las últimas 48 horas\" de los pasajeros."
 L["The short line a driver adds under their place."] = "La línea corta que un conductor añade bajo su lugar."
@@ -1021,7 +1031,6 @@ L["On: a driver's note shows on their row, in its tooltip and on the Confirm car
 L["Press this key to click the big button, also with Wuber closed. Click Set, then press the key. Clear removes it."] = "Pulsa esta tecla para hacer clic en el botón grande, también con Wuber cerrado. Pulsa Asignar y luego la tecla. Borrar la quita."
 L["None set"] = "Sin asignar"
 L["Set"] = "Asignar"
-L["After the fight"] = "Después del combate"
 L["Click, then press the key you want (Shift, Ctrl or Alt with it is fine). Esc cancels."] = "Haz clic y pulsa la tecla que quieras (con Shift, Ctrl o Alt también vale). Esc cancela."
 L["Set a key"] = "Asignar una tecla"
 L["No key for the big button."] = "Sin tecla para el botón grande."
@@ -1119,8 +1128,6 @@ L["A character you have logged in on another account: it flashes, beeps and show
 L["A character on another account."] = "Un personaje de otra cuenta."
 L["Name-Realm (empty: off)"] = "Nombre-Reino (vacío: desactivado)"
 L["Test"] = "Probar"
-L["No alert character set"] = "Ningún personaje de alertas fijado"
-L["Test sent"] = "Prueba enviada"
 L["Sends one test alert to your alert character: it should flash, beep and show a banner."] = "Envía una alerta de prueba a tu personaje de alertas: debería parpadear, pitar y mostrar un cartel."
 L["Forget"] = "Olvidar"
 L["Forgotten"] = "Olvidado"
@@ -1160,7 +1167,6 @@ L["Click and type a word (sound, invite, map, price) to find a setting. Esc or t
 L["Help: how Wuber finds drivers"] = "Ayuda: cómo encuentra Wuber a los conductores"
 L["Why you might see few or no drivers, and what helps."] = "Por qué puedes ver pocos conductores o ninguno, y qué ayuda."
 L["Opens a short report to copy: your Wuber version, game build, window and the last errors. Other players' names become \"player 1\", \"player 2\" and nothing is sent."] = "Abre un informe corto para copiar: tu versión de Wuber, la versión del juego, la ventana y los últimos errores. Los nombres de otros jugadores pasan a ser \"jugador 1\", \"jugador 2\" y no se envía nada."
-L["Report a bug"] = "Informar de un error"
 L["No settings match"] = "Ningún ajuste coincide"
 L["Try another word, like sound, invite or map."] = "Prueba otra palabra, como sonido, invitar o mapa."
 L["Clears the search and shows every section again."] = "Borra la búsqueda y vuelve a mostrar todas las secciones."
@@ -1253,7 +1259,6 @@ L["Your badge shows on your card. Pick the crown to show it again."] = "Tu insig
 L["Back to where you were."] = "Volver a donde estabas."
 L["Where to get Wuber"] = "Dónde conseguir Wuber"
 L["Click the box, then press Ctrl+C to copy the address."] = "Haz clic en el cuadro y pulsa Ctrl+C para copiar la dirección."
-L["Tips"] = "Consejos"
 L["A short hint on the Ride tab."] = "Una pista breve en la pestaña Viaje."
 L["Show a tip"] = "Mostrar un consejo"
 L["Shows a short Wuber tip again on the Ride tab."] = "Vuelve a mostrar un consejo breve de Wuber en la pestaña Viaje."
@@ -1263,12 +1268,11 @@ L["Opens a short report to copy. Other players' names are left out and nothing i
 L["No tip now: try again out of combat."] = "Ningún consejo ahora: inténtalo fuera de combate."
 L["No tip now: try again after your ride."] = "Ningún consejo ahora: inténtalo tras tu viaje."
 L["You have seen every tip."] = "Has visto todos los consejos."
-L["Tips are on. The next one shows when you open Wuber."] = "Los consejos están activados. El siguiente aparece cuando abras Wuber."
 L["Help: finding drivers"] = "Ayuda: encontrar conductores"
 L["How Wuber finds drivers: why you might see few or none, and what helps."] = "Cómo encuentra Wuber a los conductores: por qué puedes ver pocos o ninguno, y qué ayuda."
 L["Opens a short report to copy. Nothing is sent."] = "Abre un informe corto para copiar. No se envía nada."
 
--- UI/Bird.lua (not converted yet)
+-- UI/Bird.lua
 L["Book"] = "Reservar"
 L["Book this summon instead of flying. The flight map stays open."] = "Reserva esta invocación en lugar de volar. El mapa de vuelo sigue abierto."
 L["Hide this tip."] = "Ocultar este consejo."
@@ -1277,7 +1281,6 @@ L["No more flight master tips. Turn them back on in Settings > Riding > Flight o
 L["No more of these tips. Turn them back on in Settings > Riding > Flight offers."] = "No más de estos consejos. Vuelve a activarlos en Ajustes > Viajar > Ofertas de vuelo."
 L["A Wuber driver summons there faster than the flight. Click to book."] = "Un conductor de Wuber invoca allí más rápido que el vuelo. Haz clic para reservar."
 L["Skip the bird"] = "Sáltate el pájaro"
-L["about 1 min"] = "aprox. 1 min"
 L["Skip the bird: already shown for this flight map."] = "Sáltate el pájaro: ya se mostró para este mapa de vuelo."
 L["Skip the bird: off. Turn Flight offers on in Settings, Riding."] = "Sáltate el pájaro: desactivado. Activa Ofertas de vuelo en Ajustes, Viajar."
 L["Skip the bird: not in combat."] = "Sáltate el pájaro: no en combate."
@@ -1288,12 +1291,15 @@ L["Skip the bird: no flight map is open."] = "Sáltate el pájaro: no hay ningú
 L["Skip the bird: no room beside the flight map."] = "Sáltate el pájaro: no hay espacio junto al mapa de vuelo."
 L["Skip the bird: no driver is open."] = "Sáltate el pájaro: no hay ningún conductor abierto."
 
--- UI/FlightPins.lua (not converted yet)
+-- UI/Bird.lua (not converted yet)
+L["about 1 min"] = "aprox. 1 min"
+
+-- UI/FlightPins.lua
 L["Flight map prices: off in Settings (Riding, Flight offers)."] = "Precios del mapa de vuelo: desactivado en Ajustes (Viajar, Ofertas de vuelo)."
 L["Flight map prices: this flight map is not one Wuber knows."] = "Precios del mapa de vuelo: este mapa de vuelo no lo conoce Wuber."
 L["Flight map prices: no open driver summons to a place on this flight map."] = "Precios del mapa de vuelo: ningún conductor abierto invoca a un lugar de este mapa de vuelo."
 
--- UI/InFlight.lua (not converted yet)
+-- UI/InFlight.lua
 L["Opens Wuber on this driver. You still click Request yourself."] = "Abre Wuber en este conductor. Tú sigues haciendo clic en Pedir."
 L["Don't show"] = "No mostrar"
 L["No more offers while you fly. To get them back, turn Flight offers off and on in Settings (Riding)."] = "No más ofertas mientras vuelas. Para recuperarlas, desactiva y activa Ofertas de vuelo en Ajustes (Viajar)."
@@ -1308,13 +1314,12 @@ L["Mid-flight offer: under 90 seconds left."] = "Oferta en pleno vuelo: quedan m
 L["Mid-flight offer: no open driver to that place."] = "Oferta en pleno vuelo: ningún conductor abierto a ese lugar."
 L["Mid-flight offer: no room beside Wuber's window."] = "Oferta en pleno vuelo: no hay espacio junto a la ventana de Wuber."
 
--- UI/Tips.lua (not converted yet)
+-- UI/Tips.lua
 L["Open the screen this tip is about."] = "Abre la pantalla de la que trata este consejo."
 L["Show me"] = "Muéstramelo"
 L["Turn login tips off. Settings > Riding > Tips turns them back on."] = "Desactiva los consejos al iniciar. Ajustes > Viajar > Consejos los vuelve a activar."
 L["Show the next tip now."] = "Mostrar ahora el siguiente consejo."
 L["Hide this tip. You won't see it again."] = "Ocultar este consejo. No lo volverás a ver."
-L["Tip"] = "Consejo"
 L["TIPS OFF"] = "CONSEJOS DESACTIVADOS"
 L["Login tip: off in Settings (Riding, Tips)."] = "Consejo al iniciar: desactivado en Ajustes (Viajar, Consejos)."
 L["Login tip: waits until the first-open guide has run."] = "Consejo al iniciar: espera a que se haya ejecutado la guía de primera apertura."
@@ -1327,7 +1332,10 @@ L["Login tip: it shows on the Ride tab's first screen."] = "Consejo al iniciar: 
 L["Login tip: shows a few seconds after login."] = "Consejo al iniciar: aparece unos segundos después de iniciar sesión."
 L["Login tip: waits for the card or guide on screen to close."] = "Consejo al iniciar: espera a que se cierre la tarjeta o guía en pantalla."
 
--- UI/WhatsNew.lua (not converted yet)
+-- UI/Tips.lua (not converted yet)
+L["Tip"] = "Consejo"
+
+-- UI/WhatsNew.lua
 L["What's new in Wuber 2.4"] = "Novedades de Wuber 2.4"
 L["Auto mode is careful now: Wuber invites by itself when a whisper clearly asks for a ride (public chat buyers only if you switch that on). Anything a whisper leaves unclear waits in your list as a lead."] = "El modo Auto es ahora cuidadoso: Wuber invita por sí solo cuando un susurro pide claramente un viaje (compradores del chat público solo si lo activas). Lo que un susurro deja poco claro espera en tu lista como pista."
 L["Wuber can whisper back once to a clear public request for a summon to your place. Settings, Driving, \"Whisper back to public requests\" turns it off."] = "Wuber puede susurrar una vez en respuesta a una petición pública clara de una invocación a tu lugar. Ajustes, Conducir, \"Responder por susurro a las peticiones públicas\" lo desactiva."
@@ -1371,12 +1379,14 @@ L["Dims the rest of the map so Wuber's pins stand out."] = "Atenúa el resto del
 L["Wuber drivers"] = "Conductores de Wuber"
 L["Leave combat first, then open the map."] = "Sal primero del combate y luego abre el mapa."
 
+-- Drive/Core.lua
+L["Cancel"] = "Cancelar"
+L["Yes"] = "Sí"
+
 -- Drive/Core.lua (not converted yet)
 L["services, trade, lookingforgroup, world, general"] = "services, trade, lookingforgroup, world, general"
 L["services, trade, lookingforgroup"] = "services, trade, lookingforgroup"
 L["Wuber reads public chat channels (Trade, LookingForGroup, Services, World, General) and invites players who seem to want your place. It can misread"] = "Wuber lee los canales de chat públicos (Comercio, BuscarGrupo, Servicios, World, General) e invita a los jugadores que parecen querer tu lugar. Puede leer mal"
-L["Cancel"] = "Cancelar"
-L["Yes"] = "Sí"
 L["our spot"] = "nuestro sitio"
 
 -- Drive/Careful.lua (not converted yet)
@@ -1461,7 +1471,6 @@ L["a ride is in progress"] = "hay un viaje en curso"
 L["invites paused"] = "invitaciones en pausa"
 L["group is full"] = "el grupo está lleno"
 L["not a full name"] = "no es un nombre completo"
-L["in your group"] = "en tu grupo"
 L["another driver"] = "otro conductor"
 L["never a rider"] = "nunca es pasajero"
 L["not served again yet"] = "aún no se le ha atendido de nuevo"
@@ -1473,11 +1482,21 @@ L["Also answer portal requests is off"] = "Responder también a peticiones de po
 L["nowhere to remember the whisper"] = "ningún lugar donde recordar el susurro"
 L["could not send"] = "no se pudo enviar"
 
+-- Drive/Queue.lua
+L["Convert to raid"] = "Convertir en banda"
+
 -- Drive/Queue.lua (not converted yet)
 L["caster cashier castAt endAt arrivedAt paidAt joinedAt invitedAt greeted thanked reminded short shortTold walked priority gone busy "] = "caster cashier castAt endAt arrivedAt paidAt joinedAt invitedAt greeted thanked reminded short shortTold walked priority gone busy "
-L["Convert to raid"] = "Convertir en banda"
 L["left without paying"] = "se fue sin pagar"
 L["astral recall"] = "retorno astral"
+
+-- Drive/Chat.lua
+L["it has a word Wuber doesn't allow (gold selling, links)"] = "tiene una palabra que Wuber no permite (venta de oro, enlaces)"
+L["it has a long number in it"] = "tiene un número largo"
+L["it has a web address in it"] = "tiene una dirección web"
+L["the spam filter refused it"] = "el filtro antispam la rechazó"
+L["it is empty"] = "está vacío"
+L["No whisper sent by the button showed up in your chat. From now on a whisper goes into the chat box and your Enter sends it."] = "Ningún susurro enviado con el botón apareció en tu chat. A partir de ahora el susurro va al cuadro de chat y lo envías tú con Intro."
 
 -- Drive/Chat.lua (not converted yet)
 L["{service} - instant summons to {dest} for {price}! Whisper me \"{keyword}\" for an invite."] = "{service} - ¡invocaciones al instante a {dest} por {price}! Susúrrame \"{keyword}\" para una invitación."
@@ -1508,20 +1527,18 @@ L["any of us"] = "cualquiera de nosotros"
 L["no such message"] = "no existe ese mensaje"
 L["not a text"] = "no es un texto"
 L["Dan Rider"] = "Dan Rider"
-L["dan rider"] = "dan rider"
-L["you left without paying last time"] = "la última vez te fuiste sin pagar"
-L["it is empty"] = "está vacío"
-L["No whisper sent by the button showed up in your chat. From now on a whisper goes into the chat box and your Enter sends it."] = "Ningún susurro enviado con el botón apareció en tu chat. A partir de ahora el susurro va al cuadro de chat y lo envías tú con Intro."
 
 -- Drive/Trade.lua (not converted yet)
 L["Somebody"] = "Alguien"
 
--- Drive/Service.lua (not converted yet)
+-- Drive/Service.lua
 L["Paused: away"] = "En pausa: ausente"
 L["Paused: in an instance"] = "En pausa: en una instancia"
 L["Paused: on a flight"] = "En pausa: en vuelo"
 L["Paused: crew not complete"] = "En pausa: equipo incompleto"
 L["Open needs 2 others in your group to click the portal: invite them from Crew."] = "Abrir necesita 2 más en tu grupo para hacer clic en el portal: invítalos desde Equipo."
+
+-- Drive/Service.lua (not converted yet)
 L["is not a Warlock"] = "no es brujo"
 L["does not know the summoning spell"] = "no conoce el hechizo de invocación"
 L["has no Soul Shards"] = "no tiene fragmentos de alma"
@@ -1548,8 +1565,7 @@ L["asks for another place; waits for your click"] = "pide otro lugar; espera tu 
 L["clear request; Invite public chat riders is off"] = "petición clara; Invitar a pasajeros del chat público está desactivado"
 L["clear request; you invite riders yourself"] = "petición clara; tú invitas a los pasajeros"
 
--- Drive/Ready.lua (not converted yet)
-L["you are on our blocked list"] = "estás en nuestra lista de bloqueados"
+-- Drive/Ready.lua
 L["Your old summoning addon is still on: it drives until you switch it off."] = "Tu antiguo addon de invocación sigue activo: conduce hasta que lo desactives."
 L["Another addon drives for Wuber now."] = "Otro addon conduce ahora por Wuber."
 L["Set up driving to run a summoning service with a Warlock friend."] = "Configura la conducción para llevar un servicio de invocaciones con un amigo brujo."
@@ -1558,24 +1574,27 @@ L["Choose"] = "Elegir"
 L["Choose who summons"] = "Elige quién invoca"
 L["Crew not set up yet: who summons with you?"] = "Equipo sin configurar: ¿quién invoca contigo?"
 L["Set up my crew"] = "Configurar mi equipo"
-L["Crew"] = "Equipo"
 L["Hearing Wuber from all of them."] = "Se oye a Wuber de todos ellos."
+L["Crew"] = "Equipo"
 L["Knows the summoning spell."] = "Conoce el hechizo de invocación."
 L["The summoning spell isn't known yet: a Warlock trainer teaches it at level 20."] = "Aún no se conoce el hechizo de invocación: un instructor de brujos lo enseña en el nivel 20."
 L["The Soul Shard count can't be read."] = "No se puede leer la cantidad de fragmentos de alma."
 L["No Soul Shards: Drain Soul a mob as it dies to make one."] = "Sin fragmentos de alma: usa Drenar alma con un enemigo al morir para crear uno."
-L[" - riders bring a friend"] = " - los pasajeros traen a un amigo"
 L["Me as caster"] = "Yo como lanzador"
 L["Whoever clicks casts."] = "Quien hace clic lanza."
 L["You lead the group: this window invites riders."] = "Diriges el grupo: esta ventana invita a los pasajeros."
 L["Another window leads and invites; this one helps."] = "Otra ventana dirige e invita; esta ayuda."
-L["Someone else"] = "Otra persona"
 L["Whispers go out when you click the big button."] = "Los susurros salen cuando haces clic en el botón grande."
 L["Whispers go in the chat box: Enter sends each one."] = "Los susurros van al cuadro de chat: Intro envía cada uno."
 L["Whispers are off: riders are told nothing."] = "Los susurros están desactivados: no se avisa a los pasajeros."
 L["Another addon now drives for Wuber: your driving is closed."] = "Otro addon conduce ahora por Wuber: tu conducción está cerrada."
 
--- Drive/Raid.lua (not converted yet)
+-- Drive/Ready.lua (not converted yet)
+L["you are on our blocked list"] = "estás en nuestra lista de bloqueados"
+L[" - riders bring a friend"] = " - los pasajeros traen a un amigo"
+L["Someone else"] = "Otra persona"
+
+-- Drive/Raid.lua
 L["Make or join a raid first."] = "Crea o únete primero a una banda."
 L["You need lead or assist"] = "Necesitas ser líder o ayudante"
 L["Raid summons stopped: you're back to selling summons."] = "Invocaciones de banda detenidas: vuelves a vender invocaciones."
@@ -1584,18 +1603,13 @@ L["Raid summons stopped: the crew captain left the group."] = "Invocaciones de b
 L["Raid summons paused: you need lead or assist."] = "Invocaciones de banda en pausa: necesitas ser líder o ayudante."
 L["Nobody runs raid summons in your group."] = "Nadie hace invocaciones de banda en tu grupo."
 
--- Drive/Log.lua (not converted yet)
-L["%d %s · %d wrong"] = "%d %s · %d erróneos"
-L["Fri"] = "vie"
-L["Mon"] = "lun"
-L["Sat"] = "sáb"
-L["Sun"] = "dom"
-L["Thu"] = "jue"
-L["Tue"] = "mar"
-L["Wed"] = "mié"
+-- Drive/Log.lua
 L["last 7 days"] = "últimos 7 días"
 L["%s, this window: %d rides, %s in %.1f open hours%s; %d riders seen (%d for %s)."] = "%s, esta ventana: %d viajes, %s en %.1f horas abiertas%s; %d pasajeros vistos (%d para %s)."
 L["The heatmap (gold per open hour, by weekday and hour) is in the Drive tab: Earnings."] = "El mapa de calor (oro por hora abierta, por día de la semana y hora) está en la pestaña Conducir: Ganancias."
+
+-- Drive/Log.lua (not converted yet)
+L["%d %s · %d wrong"] = "%d %s · %d erróneos"
 
 -- Drive/Cast.lua (not converted yet)
 L["Answer"] = "Responder a"
@@ -1629,7 +1643,7 @@ L["place changed"] = "lugar cambiado"
 L["summon pending"] = "invocación pendiente"
 L["nobody listed"] = "nadie en la lista"
 
--- Drive/Plan.lua (not converted yet)
+-- Drive/Plan.lua
 L["waiting for them to accept it"] = "esperando a que la acepte"
 L["no second summon while it is up: it would waste a Soul Shard"] = "no hay segunda invocación mientras haya una activa: se gastaría un fragmento de alma"
 L["they open a trade with any of you and type the gold"] = "abren un intercambio con cualquiera de vosotros y escriben el oro"
@@ -1649,28 +1663,18 @@ L["click: accepts the trade"] = "clic: acepta el intercambio"
 L["click Trade in the trade window"] = "pulsa Comerciar en la ventana de intercambio"
 L["you put something in - accept by hand"] = "has puesto algo: acepta a mano"
 L["accept by hand if that is fine"] = "acepta a mano si te parece bien"
-L["asks the raid to click, "] = "pide a la banda que haga clic, "
-L["calls the clickers, "] = "llama a quienes hacen clic, "
 L["a moment - making sure no other summoner takes them"] = "un momento: asegurando que ningún otro invocador se los lleve"
 L["the raid clicks the portal"] = "la banda hace clic en el portal"
 L["CLICK THE PORTAL"] = "HAZ CLIC EN EL PORTAL"
-L["a Warlock"] = "un brujo"
 L["nobody is summoned: tap Resume"] = "no se invoca a nadie: pulsa Reanudar"
 L["No Soul Shards on this Warlock"] = "Sin fragmentos de alma en este brujo"
 L["the other summoners take the raiders"] = "los otros invocadores se llevan a los de la banda"
-L[" raider wants"] = " miembro de banda quiere"
-L[" raiders want"] = " miembros de banda quieren"
 L["your summoners take them in turn"] = "tus invocadores se los llevan por turnos"
 L["Raid summons - nobody waiting"] = "Invocaciones de banda: nadie esperando"
 L["raiders say 123 in raid chat to ask"] = "los miembros de la banda dicen 123 en el chat de banda para pedir"
 L["your crew clicks the portal"] = "tu equipo hace clic en el portal"
-L["your crew"] = "tu equipo"
-L["tells the price, "] = "dice el precio, "
-L[", then Enter sends the price"] = ", luego Intro envía el precio"
 L["click, then press Enter to send it"] = "haz clic y pulsa Intro para enviarlo"
-L["Your crew"] = "Tu equipo"
 L["click the portal here when it opens"] = "haz clic aquí en el portal cuando se abra"
-L["Your Warlock"] = "Tu brujo"
 L["asked in chat - click the portal when it opens"] = "pidió en el chat: haz clic en el portal cuando se abra"
 L["click the portal when it opens"] = "haz clic en el portal cuando se abra"
 L["Closed"] = "Cerrado"
@@ -1681,6 +1685,17 @@ L["Tap Open below to start taking riders"] = "Pulsa Abrir abajo para empezar a a
 L["Tap Start below to begin raid summons"] = "Pulsa Iniciar abajo para empezar las invocaciones de banda"
 L["tap Open below"] = "pulsa Abrir abajo"
 L["tap Start below"] = "pulsa Iniciar abajo"
+
+-- Drive/Plan.lua (not converted yet)
+L["asks the raid to click, "] = "pide a la banda que haga clic, "
+L["calls the clickers, "] = "llama a quienes hacen clic, "
+L["a Warlock"] = "un brujo"
+L[" raider wants"] = " miembro de banda quiere"
+L[" raiders want"] = " miembros de banda quieren"
+L["your crew"] = "tu equipo"
+L["tells the price, "] = "dice el precio, "
+L[", then Enter sends the price"] = ", luego Intro envía el precio"
+L["Your Warlock"] = "Tu brujo"
 
 -- Drive/AutoLines.lua (not converted yet)
 L["the same line went to them under 10 minutes ago"] = "se les envió la misma línea hace menos de 10 minutos"
@@ -1698,7 +1713,6 @@ L["a lead, not a rider"] = "una pista, no un pasajero"
 L["not waiting in your line"] = "no espera en tu cola"
 L["not a rider in your group"] = "no es un pasajero de tu grupo"
 L["already in your group"] = "ya está en tu grupo"
-L["not in your group"] = "no está en tu grupo"
 L["a crew member"] = "un miembro del equipo"
 L["pay reminders are off"] = "los recordatorios de pago están desactivados"
 L["not landed yet"] = "aún no ha llegado"
@@ -1711,16 +1725,18 @@ L["already told on this ride"] = "ya se le avisó en este viaje"
 L["already greeted"] = "ya se le saludó"
 L["no words to send"] = "no hay palabras que enviar"
 
--- Drive/Button.lua (not converted yet)
-L["secure attribute"] = "secure attribute"
+-- Drive/Button.lua
 L["Paused during combat"] = "En pausa durante el combate"
 L["the button works again after the fight"] = "el botón vuelve a funcionar tras el combate"
 L["A click presses Trade in the trade window."] = "Un clic pulsa Comerciar en la ventana de intercambio."
 L["Nothing to click right now: the button says what comes next."] = "Nada que pulsar ahora: el botón dice lo que viene después."
 L["Wuber driving"] = "Conducir con Wuber"
-L["Regular"] = "Regular"
 L["Does what it says: one click, one step."] = "Hace lo que dice: un clic, un paso."
 L["The big button"] = "El botón grande"
+
+-- Drive/Button.lua (not converted yet)
+L["secure attribute"] = "secure attribute"
+L["Regular"] = "Regular"
 L["skipped and blocked by hand"] = "omitido y bloqueado a mano"
 L[". They are still in the group: right-click their portrait to remove them."] = ". Siguen en el grupo: haz clic derecho en su retrato para sacarlos."
 L["off screen"] = "fuera de pantalla"
@@ -1734,9 +1750,7 @@ L["drive cancel"] = "drive cancel"
 L["drive rating"] = "drive rating"
 L["Another addon"] = "Otro addon"
 
--- Drive/Bell.lua (not converted yet)
-L["No player named '%s' is currently playing."] = "Ningún jugador llamado '%s' está jugando ahora mismo."
-L["not one of your crew - Settings > Driving > Alert character > Forget, then Test from a crew window, trusts a new crew"] = "no es de tu equipo: Ajustes > Conducir > Personaje de alertas > Olvidar, y luego Probar desde una ventana del equipo, da confianza a un equipo nuevo"
+-- Drive/Bell.lua
 L["Wuber - click to dismiss"] = "Wuber: haz clic para descartar"
 L["Alert"] = "Alerta"
 L["Click to hide this banner. The alert count stays until you click it."] = "Haz clic para ocultar este cartel. El recuento de alertas se mantiene hasta que hagas clic en él."
@@ -1745,9 +1759,13 @@ L["Click to clear the alert count and close this box."] = "Haz clic para borrar 
 L["not ready"] = "no está listo"
 L["no such name"] = "no existe ese nombre"
 L["no alert character set"] = "ningún personaje de alertas fijado"
+
+-- Drive/Bell.lua (not converted yet)
+L["No player named '%s' is currently playing."] = "Ningún jugador llamado '%s' está jugando ahora mismo."
+L["not one of your crew - Settings > Driving > Alert character > Forget, then Test from a crew window, trusts a new crew"] = "no es de tu equipo: Ajustes > Conducir > Personaje de alertas > Olvidar, y luego Probar desde una ventana del equipo, da confianza a un equipo nuevo"
 L["Test - the alert works"] = "Prueba: la alerta funciona"
 
--- Drive/Commands.lua (not converted yet)
+-- Drive/Commands.lua
 L["Removing riders after their ride"] = "Quitar a los pasajeros tras su viaje"
 L["Opening the trade for a rider who landed"] = "Abrir el intercambio para un pasajero que llegó"
 L["Listing people who ask for a summon in public chat"] = "Listar a quienes piden una invocación en el chat público"
@@ -1757,6 +1775,7 @@ L["Blocking riders who leave without paying"] = "Bloquear a los pasajeros que se
 L["Telling blocked players why"] = "Decir a los jugadores bloqueados por qué"
 L["Reminding riders who haven't paid"] = "Recordar a los pasajeros que no han pagado"
 L["Only casting with a Soul Shard"] = "Lanzar solo con un fragmento de alma"
+L["Sounds"] = "Sonidos"
 L["Inviting riders who whisper you or ask in the app"] = "Invitar a los pasajeros que te susurran o piden en la aplicación"
 L["Counting a smaller payment as paid"] = "Contar un pago menor como pagado"
 L["Accepting your crew's invites"] = "Aceptar las invitaciones de tu equipo"
@@ -1770,11 +1789,9 @@ L["Can't open right now."] = "No se puede abrir ahora mismo."
 L["Can't close right now."] = "No se puede cerrar ahora mismo."
 L["Open: raid summons. Raiders who say 123 in raid chat are summoned at no charge."] = "Abierto: invocaciones de banda. Los miembros de la banda que dicen 123 en el chat de banda son invocados sin cargo."
 L["Closed. Nobody is invited or asked to pay."] = "Cerrado. No se invita ni se pide pago a nadie."
-L["your crew's Warlock"] = "el brujo de tu equipo"
 L["Paused: nobody is summoned until you resume."] = "En pausa: no se invoca a nadie hasta que reanudes."
 L["Paused: nobody new is invited. Riders already with you carry on."] = "En pausa: no se invita a nadie nuevo. Los pasajeros que ya están contigo siguen."
 L["Resumed."] = "Reanudado."
-L[" (where you stand)"] = " (donde estás)"
 L["Your crew is cleared."] = "Tu equipo está vacío."
 L["You left the crew."] = "Has salido del equipo."
 L["The crew wizard isn't loaded."] = "El asistente de equipo no está cargado."
@@ -1789,38 +1806,42 @@ L["You are the main caster (the next Warlock takes over when you can't)."] = "Er
 L["No Soul Shard warning."] = "Sin aviso de fragmentos de alma."
 L["Key removed."] = "Tecla quitada."
 L["Escape can't be the big button's key. The key was removed."] = "Escape no puede ser la tecla del botón grande. Se quitó la tecla."
-L[" after this fight."] = " tras este combate."
 L["Open first."] = "Abre primero."
-L["blocked by hand"] = "bloqueado a mano"
 L["Wuber can't whisper by itself on this game: whispers go by the button (macro) or the chat box."] = "Wuber no puede susurrar por sí solo en este juego: los susurros salen con el botón (macro) o el cuadro de chat."
-L["the summoning spell"] = "el hechizo de invocación"
-L[", which isn't in this spellbook."] = ", que no está en este libro de hechizos."
 L["No alert character."] = "Sin personaje de alertas."
+L["No alert character set"] = "Ningún personaje de alertas fijado"
+L["Test sent"] = "Prueba enviada"
 L["This window forgot the crews it alerted for."] = "Esta ventana olvidó los equipos para los que alertó."
 L["Counts reset."] = "Recuentos restablecidos."
 L["This version can't switch modes."] = "Esta versión no puede cambiar de modo."
-L["not now"] = "ahora no"
 L["Selling summons."] = "Vendiendo invocaciones."
 L["No summoner chosen: pick a Warlock friend in the crew wizard."] = "No se ha elegido invocador: elige a un amigo brujo en el asistente de equipo."
 L["You summon (no summoners chosen)."] = "Invocas tú (sin invocadores elegidos)."
-L[" - switched off"] = " - desactivado"
 L["Everything the game refused before is tried again."] = "Se vuelve a intentar todo lo que el juego rechazó antes."
-L[", paused"] = ", en pausa"
 L["The big button is shown."] = "Se muestra el botón grande."
 L["The big button stays where it is."] = "El botón grande se queda donde está."
 L["Shift-drag the big button to move it."] = "Arrastra el botón grande con Shift para moverlo."
 L["The big button is back in the middle."] = "El botón grande vuelve al centro."
 
--- UI/Driver/State.lua (not converted yet)
-L["Stations"] = "Paradas"
+-- Drive/Commands.lua (not converted yet)
+L["your crew's Warlock"] = "el brujo de tu equipo"
+L[" (where you stand)"] = " (donde estás)"
+L[" after this fight."] = " tras este combate."
+L["blocked by hand"] = "bloqueado a mano"
+L["the summoning spell"] = "el hechizo de invocación"
+L[", which isn't in this spellbook."] = ", que no está en este libro de hechizos."
+L["not now"] = "ahora no"
+L[" - switched off"] = " - desactivado"
+L[", paused"] = ", en pausa"
+
+-- UI/Driver/State.lua
+L["another addon"] = "otro addon"
 L["Choose who summons first: a Warlock has to cast"] = "Elige primero quién invoca: tiene que lanzar un brujo"
 L["You need lead or assist in your raid"] = "Necesitas ser líder o ayudante en tu banda"
 L["Set up driving first"] = "Configura primero la conducción"
 L["Your old summoning addon is still on"] = "Tu antiguo addon de invocación sigue activo"
 L["Another addon drives for you right now"] = "Otro addon conduce por ti ahora mismo"
 L["Your captain starts and stops the raid summons."] = "Tu capitán inicia y detiene las invocaciones de banda."
-L[" rider is"] = " pasajero está"
-L[" riders are"] = " pasajeros están"
 L["Tip: put the word Wuber in any advert you type yourself. Wuber players' addons hear it and find you."] = "Consejo: pon la palabra Wuber en cualquier anuncio que escribas tú. Los addons de los jugadores de Wuber la oyen y te encuentran."
 L["Only your crew's Warlocks can pause"] = "Solo los brujos de tu equipo pueden pausar"
 L["Couldn't make the advert"] = "No se pudo crear el anuncio"
@@ -1834,7 +1855,11 @@ L["Advertise!"] = "¡Anunciar!"
 L["In combat"] = "En combate"
 L["No channel"] = "Ningún canal"
 
--- UI/Driver/Rows.lua (not converted yet)
+-- UI/Driver/State.lua (not converted yet)
+L[" rider is"] = " pasajero está"
+L[" riders are"] = " pasajeros están"
+
+-- UI/Driver/Rows.lua
 L["summon accepted"] = "invocación aceptada"
 L["declined: summon again?"] = "rechazada: ¿invocar otra vez?"
 L["summon declined"] = "invocación rechazada"
@@ -1850,6 +1875,7 @@ L["is here (no ride)"] = "está aquí (sin viaje)"
 L["paid, left"] = "pagó, se fue"
 L["added by you"] = "añadido por ti"
 L["in chat"] = "en el chat"
+L["in your group"] = "en tu grupo"
 L["Booked through the Wuber app."] = "Reservado a través de la aplicación Wuber."
 L["Click: options."] = "Clic: opciones."
 L["Click: invite them."] = "Clic: invitarlo."
@@ -1863,13 +1889,15 @@ L["asked for a summon"] = "pidió una invocación"
 L["Right-click: take off the list (nothing is said)."] = "Clic derecho: quitar de la lista (no se dice nada)."
 L["Options"] = "Opciones"
 L["Rider"] = "Pasajero"
-L["%s asked without the app. Tap: your next big-button click whispers them how to get Wuber"] = "%s pidió sin la aplicación. Pulsa: tu próximo clic en el botón grande le susurra cómo conseguir Wuber"
 L["Queued: your next big-button click whispers %s how to get Wuber. Tap again to cancel."] = "En cola: tu próximo clic en el botón grande susurra a %s cómo conseguir Wuber. Pulsa de nuevo para cancelar."
 L["Invite to Wuber"] = "Invitar a Wuber"
 L["Next click sends"] = "El siguiente clic envía"
 L["whispered you"] = "te susurró"
 
--- UI/Driver/Build.lua (not converted yet)
+-- UI/Driver/Rows.lua (not converted yet)
+L["%s asked without the app. Tap: your next big-button click whispers them how to get Wuber"] = "%s pidió sin la aplicación. Pulsa: tu próximo clic en el botón grande le susurra cómo conseguir Wuber"
+
+-- UI/Driver/Build.lua
 L["Soul Shards"] = "Fragmentos de alma"
 L["No charge for your raid"] = "Sin cargo para tu banda"
 L["Price and place"] = "Precio y lugar"
@@ -1881,9 +1909,8 @@ L["Raiders your Warlocks summoned in the last six hours. Click for your earnings
 L["Gold and (rides) since midnight. Click for your earnings: which hours pay best."] = "Oro y (viajes) desde medianoche. Haz clic para ver tus ganancias: qué horas pagan mejor."
 L["Skip"] = "Omitir"
 L["this rider"] = "a este pasajero"
-L["Opening"] = "Abriendo"
-L["Starting"] = "Iniciando"
 L["Start"] = "Iniciar"
+L["Stop"] = "Parar"
 L["Stop raid summons. Nobody new is queued; your Warlocks' buttons go quiet."] = "Detener las invocaciones de banda. No se pone en cola a nadie nuevo; los botones de tus brujos se quedan en silencio."
 L["Start raid summons: raiders who type 123 (or summ) in raid chat, or ask in Wuber, are queued and your Warlocks summon them one by one. No charge, no adverts, no invites."] = "Iniciar las invocaciones de banda: los miembros que escriben 123 (o summ) en el chat de banda, o piden en Wuber, se ponen en cola y tus brujos los invocan uno a uno. Sin cargo, sin anuncios, sin invitaciones."
 L["Stop taking riders. If riders are still with you, Wuber asks first. You vanish from the map."] = "Dejar de aceptar pasajeros. Si aún hay pasajeros contigo, Wuber pregunta antes. Desapareces del mapa."
@@ -1902,7 +1929,6 @@ L["Riders"] = "Pasajeros"
 L["Tip: hold a name (or tap its Options button) for more."] = "Consejo: mantén pulsado un nombre (o su botón Opciones) para ver más."
 L["A Warlock in your crew: summons and clicks."] = "Un brujo de tu equipo: invoca y hace clic."
 L["A helper in your crew: clicks the portal."] = "Un ayudante de tu equipo: hace clic en el portal."
-L["Soul Shard"] = "Fragmento de alma"
 L["Who summons and clicks with you. Add friends or your own other characters."] = "Quién invoca y hace clic contigo. Añade amigos u otros personajes tuyos."
 L["Messages"] = "Mensajes"
 L["What Wuber whispers to riders (greeting, price, thanks...). Change any of them."] = "Lo que Wuber susurra a los pasajeros (saludo, precio, agradecimiento...). Cambia cualquiera."
@@ -1941,13 +1967,16 @@ L["Any class can click a Warlock's portal. When a friend adds you to their crew,
 L["Wuber requests"] = "Peticiones de Wuber"
 L["No Wuber requests yet"] = "Aún no hay peticiones de Wuber"
 
--- UI/Driver/Draw.lua (not converted yet)
+-- UI/Driver/Build.lua (not converted yet)
+L["Opening"] = "Abriendo"
+L["Starting"] = "Iniciando"
+L["Soul Shard"] = "Fragmento de alma"
+
+-- UI/Driver/Draw.lua
 L["Running"] = "En marcha"
 L["Stopped"] = "Detenido"
 L[" Each summon uses one."] = " Cada invocación gasta uno."
-L["Your captain"] = "Tu capitán"
 L["summoned tonight"] = "invocados esta noche"
-L["Summoners"] = "Invocadores"
 L["no Wuber"] = "sin Wuber"
 L["Ready to summon?"] = "¿Listo para invocar?"
 L["Pick who summons: tap Warlocks"] = "Elige quién invoca: pulsa Brujos"
@@ -1963,18 +1992,15 @@ L["Won't be served again. Undo it in Blocked."] = "No se le atenderá más. Desh
 L["Dismiss"] = "Descartar"
 L["Hide this card without blocking."] = "Oculta esta tarjeta sin bloquear."
 L["PvP nearby"] = "JcJ cerca"
-L[" a few minutes ago"] = " hace unos minutos"
 L["An enemy player who can attack you showed near your summon spot."] = "Un jugador enemigo que puede atacarte apareció cerca de tu lugar de invocación."
 L["PvP nearby · riders are warned"] = "JcJ cerca · se avisa a los pasajeros"
 L["All places"] = "Todos los lugares"
 L["Show the riders for every place your crew summons to."] = "Muestra a los pasajeros de todos los lugares a los que invoca tu equipo."
-L[" (not enough people there to click the portal yet)."] = " (aún no hay suficiente gente allí para hacer clic en el portal)."
 L["Tap All to see every rider"] = "Pulsa Todos para ver a todos los pasajeros"
 L["You're closed"] = "Estás cerrado"
 L["Riders who ask show up here"] = "Los pasajeros que piden aparecen aquí"
 L["No new invites until you resume"] = "Sin invitaciones nuevas hasta que reanudes"
 L["Waiting for riders"] = "Esperando pasajeros"
-L["Me"] = "Yo"
 L["Tip: join the Wuber community for more visibility"] = "Consejo: únete a la comunidad de Wuber para tener más visibilidad"
 L["The Wuber community's member list (Guild & Communities, J) helps riders on other realm copies find you. "] = "La lista de miembros de la comunidad de Wuber (Hermandad y comunidades, J) ayuda a que te encuentren los pasajeros de otras copias de reino. "
 L["Wuber community"] = "Comunidad de Wuber"
@@ -1987,9 +2013,15 @@ L["Open Guild & Communities (J) to accept"] = "Abre Hermandad y comunidades (J) 
 L["Your old addon is driving"] = "Tu antiguo addon está conduciendo"
 L["Your old addon answers Wuber requests until you switch it off."] = "Tu antiguo addon responde a las peticiones de Wuber hasta que lo desactives."
 
--- UI/Driver/Raid.lua (not converted yet)
+-- UI/Driver/Draw.lua (not converted yet)
+L["Your captain"] = "Tu capitán"
+L[" a few minutes ago"] = " hace unos minutos"
+L[" (not enough people there to click the portal yet)."] = " (aún no hay suficiente gente allí para hacer clic en el portal)."
+
+-- UI/Driver/Raid.lua
 L["Adds them to the summon queue by hand. Only for someone who asked (in voice, say): nobody is queued who didn't ask."] = "Lo añade a la cola de invocación a mano. Solo para quien lo pidió (por voz, por ejemplo): no se pone en cola a nadie que no lo pidiera."
 L["Raid member"] = "Miembro de banda"
+L["Summoners"] = "Invocadores"
 L["Change"] = "Cambiar"
 L["Change summoners"] = "Cambiar invocadores"
 L["Tick the Warlocks in your raid who summon, and set who casts first."] = "Marca los brujos de tu banda que invocan, y fija quién lanza primero."
@@ -2010,27 +2042,41 @@ L["Raiders type 123 in raid chat, or tap Request a summon"] = "Los miembros escr
 L["click: summon next"] = "clic: invocar al siguiente"
 L["Nobody waiting: raiders type 123 in raid chat"] = "Nadie esperando: los miembros escriben 123 en el chat de banda"
 
--- UI/Driver/Console.lua (not converted yet)
+-- UI/Driver/Console.lua
 L["no frame"] = "sin marco"
 L["Clicks the portal."] = "Hace clic en el portal."
 L["Summons and clicks."] = "Invoca y hace clic."
+L[" No Wuber: nobody sees their Soul Shards."] = " Sin Wuber: nadie ve sus fragmentos de alma."
+L[" Casts the next summon."] = " Lanza la siguiente invocación."
+L[" Not heard from for a while."] = " Hace tiempo que no da señales."
+L["\nThis shift: %s.\nClick: your crew."] = "\nEste turno: %s.\nClic: tu equipo."
 L["no clicks yet"] = "aún sin clics"
 L["Today's takings"] = "Cobros de hoy"
 L["What this character was paid since midnight. Earnings has the rest."] = "Lo que se pagó a este personaje desde medianoche. Ganancias tiene el resto."
+L["Auto-invites"] = "Autoinvitaciones"
 L["Invites Wuber sent by itself after a clear request, and how many of them you marked as wrong."] = "Invitaciones que Wuber envió por sí solo tras una petición clara, y cuántas marcaste como erróneas."
 L["Your title"] = "Tu título"
 L["Verified summons count once a rider who asked through Wuber arrives by your summon: once per rider a day, never your crew."] = "Las invocaciones verificadas cuentan cuando llega por tu invocación un pasajero que pidió a través de Wuber: una vez por pasajero al día, nunca tu equipo."
+L[" The next title comes at %s."] = " El siguiente título llega con %s."
+L["Me"] = "Yo"
+L["Today's takings · %s"] = "Cobros de hoy · %s"
+L["%d sec"] = "%d s"
+L["about %s"] = "unos %s"
+L["Your summons: %s"] = "Tus invocaciones: %s"
+L["Request to arrival, averaged over your last %d counted summons. Counted: no queue, arrived, paid by trade. Cast to arrival: %s."] = "De la petición a la llegada, promedio de tus últimas %d invocaciones contadas. Cuentan: sin cola, llegada, pago por intercambio. Del lanzamiento a la llegada: %s."
 L["Your summons"] = "Tus invocaciones"
--- L["1 summon"] = "1 summon"
+L["%d summon"] = "%d invocación"
+L["%d summons"] = "%d invocaciones"
+L["%d to %s"] = "%d para %s"
 L["Open a few hours to find your best ones"] = "Abre unas horas para encontrar las mejores"
 L["Top window: %02d:00–%02d:00"] = "Mejor franja: %02d:00–%02d:00"
 L["Hide the driver window."] = "Oculta la ventana de conductor."
 L["Wuber Drive"] = "Wuber Conducir"
 
--- UI/Driver/Screens.lua (not converted yet)
+-- UI/Driver/Screens.lua
 L["Back to your driver console."] = "Volver a tu consola de conductor."
 
--- UI/Driver/Wizard.lua (not converted yet)
+-- UI/Driver/Wizard.lua
 L["Just me"] = "Solo yo"
 L["You need two others in your group to click."] = "Necesitas a otros dos en tu grupo para hacer clic."
 L["You need two others in your group to click the portal before you can open."] = "Necesitas a otros dos en tu grupo para hacer clic en el portal antes de poder abrir."
@@ -2092,6 +2138,7 @@ L["Whoever clicks first"] = "Quien haga clic primero"
 L["On: no main caster. Any ticked Warlock casts when they click their big button first. Click again for the order above."] = "Activado: sin lanzador principal. Cualquier brujo marcado lanza cuando hace clic primero en su botón grande. Haz clic de nuevo para el orden de arriba."
 L["I have a second account to alert"] = "Tengo una segunda cuenta a la que avisar"
 L["A character on another account that flashes and beeps when one of your windows needs a click. Set it in Settings."] = "Un personaje de otra cuenta que parpadea y pita cuando una de tus ventanas necesita un clic. Se fija en Ajustes."
+L["Alert character"] = "Personaje de alertas"
 L["main caster"] = "lanzador principal"
 L["not heard lately"] = "sin noticias recientes"
 L["Tick to summon"] = "Marca para invocar"
@@ -2106,10 +2153,14 @@ L["You're set up. Press Open when you're ready."] = "Todo listo. Pulsa Abrir cua
 L["Finish the setup. Nobody is ticked to summon yet: your console will ask you to choose."] = "Termina la configuración. Nadie está marcado para invocar aún: tu consola te pedirá que elijas."
 L["Finish the setup and go back to your console. Press Open there to take riders."] = "Termina la configuración y vuelve a tu consola. Pulsa Abrir allí para aceptar pasajeros."
 
--- UI/Driver/Crew.lua (not converted yet)
+-- UI/Driver/Crew.lua
+L["No more riders for %s"] = "No hay más pasajeros para %s"
+L["Summoning at %s again"] = "Invocando de nuevo en %s"
 L["Summon here"] = "Invocar aquí"
+L["On: riders who want %s are summoned there. Off: they're told the places you do summon to."] = "Activado: los pasajeros que quieren ir a %s son invocados allí. Desactivado: se les indican los lugares a los que sí invocas."
 L["Station"] = "Parada"
 L["no summoner"] = "sin invocador"
+L["Stations"] = "Paradas"
 L["Your crew's summoners stand in different places. Each Warlock summons riders who want the place they stand in."] = "Los invocadores de tu equipo están en sitios distintos. Cada brujo invoca a los pasajeros que quieren el lugar donde está."
 L["one price for all"] = "un precio para todos"
 L[" · off"] = " · desactivado"
@@ -2117,12 +2168,16 @@ L[" · ready"] = " · listo"
 L[" · riders bring a friend"] = " · los pasajeros traen a un amigo"
 L["A summoner and two more to click the portal are there."] = "Hay un invocador y dos más para hacer clic en el portal."
 L["Fewer than three there: riders are asked to bring a friend to click the portal."] = "Menos de tres allí: se pide a los pasajeros que traigan a un amigo para hacer clic en el portal."
+L["Your crew"] = "Tu equipo"
 L["In your crew"] = "En tu equipo"
+L["%s is out of your crew"] = "%s ya no está en tu equipo"
 L["Takes them out of your crew. They're told, and are treated like anyone else again."] = "Lo saca de tu equipo. Se le avisa y se le trata como a cualquier otro de nuevo."
 L["In your group"] = "En tu grupo"
+L["%s added as a helper (without Wuber)"] = "%s añadido como ayudante (sin Wuber)"
+L["Crew is full (%d players)"] = "El equipo está completo (%d jugadores)"
 L["Sends them a crew offer. They tap Yes in their Wuber. No answer? You can add them anyway as a helper."] = "Le envía una oferta de equipo. Esa persona pulsa Sí en su Wuber. ¿Sin respuesta? Puedes añadirlo igualmente como ayudante."
 L["Fair split"] = "Reparto justo"
--- L["By clicks: the Warlocks who cast share their part by casts, everyone else by portal clicks. Equal: everyone who cast or "] = "By clicks: the Warlocks who cast share their part by casts, everyone else by portal clicks. Equal: everyone who cast or "
+L["By clicks: the Warlocks who cast share their part by casts, everyone else by portal clicks. Equal: everyone who cast or clicked gets the same. Wuber never moves gold: pay your helpers by trade."] = "Por clics: los brujos que invocan reparten su parte según las invocaciones y el resto según los clics en el portal. Igual: todos los que invocaron o hicieron clic reciben lo mismo. Wuber nunca mueve oro: paga a tus ayudantes por comercio."
 L["How the shift's gold is split"] = "Cómo se reparte el oro del turno"
 L["Shown on the end-of-shift card."] = "Se muestra en la tarjeta de fin de turno."
 L["By clicks"] = "Por clics"
@@ -2139,9 +2194,13 @@ L["Click again to leave"] = "Haz clic de nuevo para salir"
 L["You left the crew"] = "Has salido del equipo"
 L["You stop helping this captain: no more portal calls, their invites aren't accepted for you. Click twice."] = "Dejas de ayudar a este capitán: no más llamadas del portal, sus invitaciones no se aceptan por ti. Haz clic dos veces."
 L["Your crew. Warlocks cast and click; others click the portal. Each says yes once."] = "Tu equipo. Los brujos lanzan y hacen clic; los demás hacen clic en el portal. Cada uno dice que sí una vez."
+L["You're in %s's crew: you get the call to click the portal, and their invites are accepted for you."] = "Estás en el equipo de %s: recibes el aviso para hacer clic en el portal y sus invitaciones se aceptan por ti."
+L["captain"] = "capitán"
+L["not in your group"] = "no está en tu grupo"
+L["offline"] = "desconectado"
 L["Just you"] = "Solo tú"
 
--- UI/Driver/Messages.lua (not converted yet)
+-- UI/Driver/Messages.lua
 L["Greeting"] = "Saludo"
 L["when you start their summon"] = "cuando empiezas su invocación"
 L["Price"] = "Precio"
@@ -2183,6 +2242,8 @@ L["Only to a rider who asked you and is in your group. When it cannot go by itse
 L["Send You're next by itself"] = "Enviar Eres el siguiente automáticamente"
 L["Wuber whispers it without your click to a rider without the app who is first in your line and has waited 10 seconds, once per ride."] = "Wuber lo susurra sin tu clic a un pasajero sin la aplicación que es el primero de tu cola y ha esperado 10 segundos, una vez por viaje."
 L["Only to a rider who whispered you and waits for room. Skipped when it cannot go, such as in combat. Off: never sent."] = "Solo a un pasajero que te susurró y espera sitio. Se omite cuando no puede salir, como en combate. Desactivado: nunca se envía."
+L["dan rider"] = "dan rider"
+L["you left without paying last time"] = "la última vez te fuiste sin pagar"
 L["Typing your own adverts in Trade? Put Wuber in them: other Wuber players' addons hear it and add you, so riders find you."] = "¿Escribes tus propios anuncios en Comercio? Pon Wuber en ellos: los addons de otros jugadores de Wuber lo oyen y te añaden, así los pasajeros te encuentran."
 L["Type it as you'd say it. Tap a chip below to put in the rider's name, your price and so on."] = "Escríbelo como lo dirías. Pulsa una etiqueta de abajo para poner el nombre del pasajero, tu precio, etc."
 L["Your message"] = "Tu mensaje"
@@ -2212,16 +2273,25 @@ L["Saved"] = "Guardado"
 L["Saved · your crew uses it too"] = "Guardado · tu equipo también lo usa"
 L["Uses this message from now on. If you lead the crew, every window of your crew uses it too."] = "Usa este mensaje a partir de ahora. Si diriges el equipo, todas las ventanas de tu equipo también lo usan."
 L["Your whispers. Tap one to change it."] = "Tus susurros. Pulsa uno para cambiarlo."
-L["Sent "] = "Enviado "
 L["Players Wuber won't invite or summon. Your crew shares this list."] = "Jugadores a los que Wuber no invitará ni invocará. Tu equipo comparte esta lista."
 L["Nobody blocked"] = "Nadie bloqueado"
 L["Unblock"] = "Desbloquear"
 L["They can ask you for summons again. Your crew is told too."] = "Pueden volver a pedirte invocaciones. Tu equipo también recibe el aviso."
-L["no reason given"] = "sin motivo indicado"
 L["Riders who leave without paying are not blocked by themselves: that switch is off in Settings."] = "Los pasajeros que se van sin pagar no se bloquean solos: ese interruptor está desactivado en Ajustes."
 L["Riders who leave without paying are blocked by themselves."] = "Los pasajeros que se van sin pagar se bloquean solos."
 
--- UI/Driver/Earnings.lua (not converted yet)
+-- UI/Driver/Messages.lua (not converted yet)
+L["Sent "] = "Enviado "
+L["no reason given"] = "sin motivo indicado"
+
+-- UI/Driver/Earnings.lua
+L["Fri"] = "vie"
+L["Mon"] = "lun"
+L["Sat"] = "sáb"
+L["Sun"] = "dom"
+L["Thu"] = "jue"
+L["Tue"] = "mar"
+L["Wed"] = "mié"
 L["not enough time open yet"] = "aún no ha estado abierto el tiempo suficiente"
 L["never open at this hour"] = "nunca abierto a esta hora"
 L["Gold an hour, by time of day"] = "Oro por hora, según la hora del día"
@@ -2265,7 +2335,7 @@ L["Peak hours"] = "Horas punta"
 L["Tap a square for its numbers."] = "Pulsa un cuadrado para ver sus números."
 L["tap a square"] = "pulsa un cuadrado"
 
--- UI/Driver/Demand.lua (not converted yet)
+-- UI/Driver/Demand.lua
 L["Serve it"] = "Atenderlo"
 L["Go there to serve them. Wuber summons riders to where you stand."] = "Ve allí para atenderlos. Wuber invoca a los pasajeros a donde estás."
 L["Wanted"] = "Buscado"
@@ -2279,7 +2349,7 @@ L["Wanted nearby"] = "Buscado cerca"
 L["a wish, not a payment"] = "un deseo, no un pago"
 L["Riders pinned bounties for these places: nobody summons there right now. They still pay your fare; Wuber never moves gold."] = "Los pasajeros fijaron recompensas para estos lugares: nadie invoca allí ahora. Siguen pagando tu tarifa; Wuber nunca mueve oro."
 
--- UI/Driver/Sheets.lua (not converted yet)
+-- UI/Driver/Sheets.lua
 L["My price"] = "Mi precio"
 L["What one summon costs. Type 50s, 1g or 1g 50s, then Enter or Save. Wuber's lowest fare is 50s."] = "Lo que cuesta una invocación. Escribe 50s, 1g o 1g 50s y pulsa Intro o Guardar. La tarifa mínima de Wuber es 50s."
 L["Summon to"] = "Invocar a"
@@ -2300,7 +2370,6 @@ L["On your card, your map pin and in your whispers. Leave it empty to use your c
 L["Riders see the new price and place at once; your crew gets them too."] = "Los pasajeros ven al instante el nuevo precio y lugar; tu equipo también los recibe."
 L["Type it like 50s, 1g or 1g 50s"] = "Escríbelo como 50s, 1g o 1g 50s"
 L["Each Warlock summons to where they stand"] = "Cada brujo invoca a donde está"
-L["where you are"] = "donde estás"
 L["Summons for the raid"] = "Invocaciones para la banda"
 L["On: you summon raiders too."] = "Activado: tú también invocas a miembros de la banda."
 L["On: this Warlock has no Wuber, so your big button asks them in raid chat to summon each raider."] = "Activado: este brujo no tiene Wuber, así que tu botón grande le pide en el chat de banda que invoque a cada miembro."
@@ -2341,10 +2410,10 @@ L["Never serve them again"] = "No atenderlo nunca más"
 L["Raider"] = "Miembro de banda"
 L["Paid by trade · the summon failed before they arrived"] = "Pagado por intercambio · la invocación falló antes de que llegaran"
 L["No raincheck for this ride now"] = "Ya no hay vale para este viaje"
-L["didn't pay"] = "no pagó"
 L["Booked through Wuber"] = "Reservado a través de Wuber"
 L["Your price, crew, messages, blocked list and earnings are copied into Wuber. Switch the old addon off and Wuber drives from now on."] = "Tu precio, equipo, mensajes, lista de bloqueados y ganancias se copian a Wuber. Desactiva el addon antiguo y Wuber conducirá a partir de ahora."
 L["Switch it off and reload"] = "Desactivarlo y recargar"
+L["After the fight"] = "Después del combate"
 L["Switch it off"] = "Desactivarlo"
 L["Keep the old addon driving for now. The card comes back next time you log in."] = "Dejar que el addon antiguo siga conduciendo por ahora. La tarjeta vuelve la próxima vez que inicies sesión."
 L["Pay your helpers by trade."] = "Paga a tus ayudantes por intercambio."
@@ -2356,12 +2425,17 @@ L["Posted"] = "Publicado"
 L["Shift complete"] = "Turno completado"
 L["Best hour"] = "Mejor hora"
 L["Rides"] = "Viajes"
+L["Tips"] = "Consejos"
 L["Nice"] = "Bien"
 L["Back to your console. Earnings has every shift's numbers."] = "Volver a tu consola. Ganancias tiene los números de cada turno."
 L["rider paid"] = "pasajero pagó"
 L["riders paid"] = "pasajeros pagaron"
 
--- UI/Driver/Customers.lua (not converted yet)
+-- UI/Driver/Sheets.lua (not converted yet)
+L["where you are"] = "donde estás"
+L["didn't pay"] = "no pagó"
+
+-- UI/Driver/Customers.lua
 L["No rides with you yet"] = "Aún no hay viajes contigo"
 L["no tip"] = "sin propina"
 L["Cancel \"Get Wuber\""] = "Cancelar \"Consigue Wuber\""
@@ -2403,7 +2477,6 @@ L["One note per rider, 200 letters at most (accented letters count double). Only
 L["Only you and your own windows see notes. Never the rider."] = "Solo tú y tus propias ventanas veis las notas. Nunca el pasajero."
 L[" stamped gifted "] = " sellado como regalado "
 L[" was already gifted on "] = " ya estaba regalado el "
-L["Your note"] = "Tu nota"
 L["Pick a customer on the left: their note, rides and Gifted stamp show here."] = "Elige un cliente a la izquierda: aquí aparecen su nota, sus viajes y el sello de Regalado."
 L["Customer"] = "Cliente"
 L["Click: the note and the Gifted stamp."] = "Clic: la nota y el sello de Regalado."
@@ -2422,7 +2495,10 @@ L["Invite to Wuber: not in raid mode."] = "Invitar a Wuber: no en modo banda."
 L["Invite to Wuber: whispers to customers are off."] = "Invitar a Wuber: los susurros a clientes están desactivados."
 L["Invite to Wuber: your whisper text is empty."] = "Invitar a Wuber: el texto de tu susurro está vacío."
 
--- UI/Driver/Mini.lua (not converted yet)
+-- UI/Driver/Customers.lua (not converted yet)
+L["Your note"] = "Tu nota"
+
+-- UI/Driver/Mini.lua
 L["A Warlock asks you to help with their summons. Yes or No thanks: nothing changes without your tap."] = "Un brujo te pide ayuda con sus invocaciones. Sí o No, gracias: nada cambia sin tu pulsación."
 L["Crew offer"] = "Oferta de equipo"
 L["Wuber · crew offer"] = "Wuber · oferta de equipo"
@@ -2441,13 +2517,15 @@ L["Close: stop taking riders. Open: take riders again. The full console is in Wu
 L["Main window"] = "Ventana principal"
 L["Not during a cinematic."] = "No durante una escena."
 L["Open the full Wuber window on the Drive tab."] = "Abre la ventana completa de Wuber en la pestaña Conducir."
-L["Sorted"] = "Sorted"
 L["Warlocks pause"] = "Pausan los brujos"
 L["Click to give a raincheck: one summon later at no charge. It counts only once they accept."] = "Haz clic para dar un vale: una invocación más adelante sin cargo. Solo cuenta cuando lo aceptan."
 L["Click to open your driver console."] = "Haz clic para abrir tu consola de conductor."
-L["by hand"] = "a mano"
 L["Click within 10 seconds to unblock them (your crew too)."] = "Haz clic en 10 segundos para desbloquearlo (a tu equipo también)."
 L["Driving: closed"] = "Conducir: cerrado"
+
+-- UI/Driver/Mini.lua (not converted yet)
+L["Sorted"] = "Sorted"
+L["by hand"] = "a mano"
 
 -- UI/Clickers.lua
 L["Clickers wanted"] = "Se busca quien haga clic"
@@ -2467,17 +2545,19 @@ L["needs %d clicker"] = "necesita %d persona para clic"
 L["needs %d clickers"] = "necesita %d personas para clic"
 L["Sends them a crew offer. They tap Yes in their Wuber."] = "Les envía una oferta de equipo. Pulsan Sí en su Wuber."
 
--- FX/Nameplates.lua (not converted yet)
-L["Moo"] = "Moo"
-L["Added"] = "Added"
-L["Removed"] = "Removed"
-L["Sweep"] = "Sweep"
+-- FX/Nameplates.lua
 L["Your founder's crown. It shows on your card, pin and over your head by itself; it can't be picked or given to anyone else."] = "Tu corona de fundador. Aparece sola en tu tarjeta, chincheta y sobre tu cabeza; no se puede elegir ni dar a nadie más."
 L["Can't change nameplates in combat. Try again after the fight."] = "No se pueden cambiar las placas de nombre en combate. Inténtalo de nuevo tras el combate."
 L["Friendly nameplates are on: crowns and badges show over heads. Shift+V turns them off."] = "Las placas de nombre amistosas están activadas: las coronas e insignias se ven sobre las cabezas. Shift+V las desactiva."
 L["Couldn't switch them on from here. Press Shift+V, or turn on friendly nameplates in the game's settings."] = "No se pudieron activar desde aquí. Pulsa Shift+V, o activa las placas de nombre amistosas en los ajustes del juego."
 
--- FX/Emblem.lua (not converted yet)
+-- FX/Nameplates.lua (not converted yet)
+L["Moo"] = "Moo"
+L["Added"] = "Added"
+L["Removed"] = "Removed"
+L["Sweep"] = "Sweep"
+
+-- FX/Emblem.lua
 L["Ring"] = "Anillo"
 L["a small portal just above the name, quicker"] = "un portal pequeño justo sobre el nombre, más rápido"
 L["Orb"] = "Orbe"
@@ -2493,9 +2573,17 @@ L["You aren't on the Pioneer list, so you have no emblem to hide."] = "No estás
 L["Your Pioneer emblem is hidden, for you and for others with Wuber."] = "Tu emblema de Pionero está oculto, para ti y para otros con Wuber."
 L["Your Pioneer emblem shows again."] = "Tu emblema de Pionero vuelve a mostrarse."
 
--- UI/Bug.lua (not converted yet)
+-- UI/Bug.lua
 L["Paste it in the comments on Wuber's CurseForge page."] = "Pégalo en los comentarios de la página de Wuber en CurseForge."
 L["Copy this (Select all, Ctrl+C) and paste it in the comments on Wuber's CurseForge page. Nothing is sent; players' names are left out."] = "Copia esto (Seleccionar todo, Ctrl+C) y pégalo en los comentarios de la página de Wuber en CurseForge. No se envía nada; se omiten los nombres de los jugadores."
+L["Report a bug"] = "Informar de un error"
+L["What happened?"] = "¿Qué pasó?"
+L["What did you do, and what went wrong?"] = "¿Qué hiciste y qué salió mal?"
+L["Type what you did and what went wrong. It goes into the report below. Names are left out."] = "Escribe lo que hiciste y qué salió mal. Va al informe de abajo. Se omiten los nombres."
+L["Your report"] = "Tu informe"
+L["Select all"] = "Seleccionar todo"
+
+-- UI/Bug.lua (not converted yet)
 L["SUMMON PORTAL"] = "PORTAL DE INVOCACIÓN"
 L["alert character"] = "personaje de alertas"
 L["not driving"] = "sin conducir"
@@ -2516,13 +2604,8 @@ L["  none recorded"] = "  ninguna registrada"
 L["Wrong invites (last 10):"] = "Invitaciones erróneas (últimas 10):"
 L["Changed settings:"] = "Ajustes cambiados:"
 L["Other addons: unknown"] = "Otros addons: desconocido"
-L["What happened?"] = "¿Qué pasó?"
-L["What did you do, and what went wrong?"] = "¿Qué hiciste y qué salió mal?"
-L["Type what you did and what went wrong. It goes into the report below. Names are left out."] = "Escribe lo que hiciste y qué salió mal. Va al informe de abajo. Se omiten los nombres."
-L["Your report"] = "Tu informe"
-L["Select all"] = "Seleccionar todo"
 
--- UI/Commands.lua (not converted yet)
+-- UI/Commands.lua
 L["The Wuber window isn't loaded."] = "La ventana de Wuber no está cargada."
 L["The bug report isn't loaded. Restart the game to finish updating Wuber."] = "El informe de errores no está cargado. Reinicia el juego para terminar de actualizar Wuber."
 L["You can't drive right now."] = "No puedes conducir ahora mismo."
@@ -2531,18 +2614,16 @@ L["You're not on the Wuber network yet, so riders can't see you unless your comm
 L["You're offline."] = "Estás desconectado."
 L["Drivers have been asked to check in."] = "Se ha pedido a los conductores que den señales."
 L["You're not on the Wuber network yet."] = "Aún no estás en la red de Wuber."
+L["Tips are on. The next one shows when you open Wuber."] = "Los consejos están activados. El siguiente aparece cuando abras Wuber."
 L["Tips are on."] = "Los consejos están activados."
-L["Why"] = "Por qué"
 L["Nothing is hidden right now."] = "Nada está oculto ahora mismo."
 L["Hidden right now, and why:"] = "Oculto ahora mismo, y por qué:"
 L["Driving: offline."] = "Conducir: sin conexión."
 L["Drawing windows"] = "Dibujo de ventanas"
 L["Pictures"] = "Imágenes"
-L["Wuber summons Ratchet 50s"] = "Wuber invoca a Trinquete 50s"
 L["Fonts"] = "Fuentes"
 L["Animations"] = "Animaciones"
 L["Your position on the map"] = "Tu posición en el mapa"
-L["C_Map world positions"] = "Posiciones del mundo C_Map"
 L["Distances (time saved, map pins)"] = "Distancias (tiempo ahorrado, chinchetas del mapa)"
 L["Wuber network"] = "Red de Wuber"
 L["Network channel joined"] = "Canal de red unido"
@@ -2552,8 +2633,19 @@ L["Money and where you are"] = "Dinero y dónde estás"
 L["Request buttons"] = "Botones de petición"
 L["Accept the driver's invite for you"] = "Aceptar por ti la invitación del conductor"
 L["the game refused it on this version (you click Accept invite instead)"] = "el juego la rechazó en esta versión (tú pulsas Aceptar invitación)"
+L["Leave the group after the ride"] = "Salir del grupo tras el viaje"
 L["the game refused it on this version"] = "el juego la rechazó en esta versión"
 L["Crowns over heads (nameplates)"] = "Coronas sobre las cabezas (placas de nombre)"
+L["Drivers on the world map"] = "Conductores en el mapa del mundo"
+L["Minimap button"] = "Botón del minimapa"
+L["Restart the game to finish updating Wuber."] = "Reinicia el juego para terminar de actualizar Wuber."
+L["Open or close Wuber"] = "Abrir o cerrar Wuber"
+L["Key for the big button"] = "Tecla del botón grande"
+
+-- UI/Commands.lua (not converted yet)
+L["Why"] = "Por qué"
+L["Wuber summons Ratchet 50s"] = "Wuber invoca a Trinquete 50s"
+L["C_Map world positions"] = "Posiciones del mundo C_Map"
 L["Request"] = "Request"
 L["Send"] = "Send"
 L["Text"] = "Texto"
@@ -2561,8 +2653,6 @@ L["Command"] = "Command"
 L["Readiness"] = "Preparación"
 L["Bug"] = "Bug"
 L["Show"] = "Show"
-L["Restart the game to finish updating Wuber."] = "Reinicia el juego para terminar de actualizar Wuber."
-L["Open or close Wuber"] = "Abrir o cerrar Wuber"
 L["BINDING_NAME_CLICK WuberDriveButton:LeftButton"] = "BINDING_NAME_CLICK WuberDriveButton:LeftButton"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.

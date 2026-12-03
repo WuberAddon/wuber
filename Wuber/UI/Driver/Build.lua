@@ -95,7 +95,7 @@ function D.FuelGauge(parent, w, h, px)
 		return true
 	end
 	g:EnableMouse(true)
-	T.Tip(g, "Soul Shards", function()
+	T.Tip(g, W.L["Soul Shards"], function()
 		local _, _, tip = D.FuelInfo()
 		return tip
 	end)
@@ -137,9 +137,9 @@ local function buildStatus(v)
 	safeScript(fare, "OnLeave", function(self) self.fill:SetColor("card") end)
 	T.Press(fare, { fill = fare.fill })
 	safeScript(fare, "OnClick", function() D.ShowSheet(RaidMode() and "raidpick" or "sheet") end)
-	T.Tip(fare, function() return RaidMode() and "No charge for your raid" or "Price and place" end, function()
-		if RaidMode() then return "Raid summons cost nothing and are only for your own raid. Click to pick which Warlocks summon." end
-		return "Your fare and where you summon riders to. Click to change them, or the name riders see."
+	T.Tip(fare, function() return RaidMode() and W.L["No charge for your raid"] or W.L["Price and place"] end, function()
+		if RaidMode() then return W.L["Raid summons cost nothing and are only for your own raid. Click to pick which Warlocks summon."] end
+		return W.L["Your fare and where you summon riders to. Click to change them, or the name riders see."]
 	end)
 	v.fare = fare
 	s.rides = T.Text(s, "body", "muted", "RIGHT", "regular")
@@ -154,9 +154,9 @@ local function buildStatus(v)
 	today:EnableMouse(true)
 	safeScript(today, "OnMouseUp", function() D.ShowScreen("earnings") end)
 	T.Press(today)
-	T.Tip(today, function() return RaidMode() and "Summoned tonight" or "Today" end, function()
-		if RaidMode() then return "Raiders your Warlocks summoned in the last six hours. Click for your earnings from selling." end
-		return "Gold and (rides) since midnight. Click for your earnings: which hours pay best."
+	T.Tip(today, function() return RaidMode() and W.L["Summoned tonight"] or W.L["Today"] end, function()
+		if RaidMode() then return W.L["Raiders your Warlocks summoned in the last six hours. Click for your earnings from selling."] end
+		return W.L["Gold and (rides) since midnight. Click for your earnings: which hours pay best."]
 	end)
 	v.today = today
 	-- (round 9) the fare's room reaches under the take's frame: the fare is on top there, so a click
@@ -354,7 +354,7 @@ local function buildSlot(v)
 	hero.shine:SetAlpha(0)
 	hero.shine:Hide()
 	hero:EnableMouse(true)
-	T.Tip(hero, "The big button", function()
+	T.Tip(hero, W.L["The big button"], function()
 		local plan = DR.button and DR.button.plan or dr("Plan")
 		local say = type(plan) == "table" and S(plan.say)
 		return (say and (say .. "\n\n") or "") .. "Its words always say what your next click does: summon, accept the gold, thank. Bind a key to it in Settings."
@@ -381,7 +381,7 @@ local function buildSlot(v)
 	slot.sub.wuberSpare = 1.06 -- (round 13, I18) fitted with spare: the game draws it a touch wider
 	T.Lines(slot.sub, 2)
 	slot:EnableMouse(true)
-	T.Tip(slot, "The big button", function()
+	T.Tip(slot, W.L["The big button"], function()
 		local plan = DR.button and DR.button.plan or dr("Plan")
 		local say = type(plan) == "table" and S(plan.say)
 		return (say and (say .. "\n\n") or "") .. "Its words always say what your next click does: summon, accept the gold, thank. Bind a key to it in Settings."
@@ -397,7 +397,7 @@ local function buildSlot(v)
 	skip.fill:SetColor("white", 0.12)
 	skip.label = T.Text(skip, "sub", "white", "CENTER", "medium")
 	skip.label:SetPoint("CENTER", skip, "CENTER", 0, 0)
-	skip.label:SetText("Skip")
+	skip.label:SetText(W.L["Skip"])
 	safeScript(skip, "OnEnter", function(self) self.fill:SetColor("white", 0.2) end)
 	safeScript(skip, "OnLeave", function(self) self.fill:SetColor("white", 0.12) end)
 	T.Press(skip, { fill = skip.fill })
@@ -416,9 +416,9 @@ local function buildSlot(v)
 		end
 		D.Refresh()
 	end)
-	T.Tip(skip, "Skip", function()
+	T.Tip(skip, W.L["Skip"], function()
 		local c = dr("SkipTarget")
-		local who = type(c) == "table" and short(c.name) or "this rider"
+		local who = type(c) == "table" and short(c.name) or W.L["this rider"]
 		return "Skip " .. who .. ": off the list, nothing is said. Shift-click: skip and block."
 	end)
 	skip:Hide()
@@ -438,66 +438,66 @@ end
 local function buildControls(v)
 	local w = math.floor((SLOT_W - 16) / 3)
 	local y = -(STRIP_H + 10 + HERO_H + 12)
-	v.open = T.Pill(v, "Open", "primary", w, PILL_H)
+	v.open = T.Pill(v, W.L["Open"], "primary", w, PILL_H)
 	v.open:SetPoint("TOPLEFT", v.up, "TOPLEFT", PAD, y)
 	safeScript(v.open, "OnClick", function()
 		if inCombat() and not IsOpen() then toast((RaidMode() and "Starting" or "Opening") .. " works after the fight", "warn") return end
 		if RaidMode() and not IsOpen() then
 			local can, why = dr("CanRunRaid")
-			if can == false then toast(S(why) or "You need lead or assist", "warn") return end
+			if can == false then toast(S(why) or W.L["You need lead or assist"], "warn") return end
 		end
 		local wasOpen = IsOpen()
 		D.SetOnline(not wasOpen)
 		if wasOpen and not IsOpen() then D.DelistOnOffline() end
 	end)
 	T.Tip(v.open, function()
-		if RaidMode() then return IsOpen() and "Stop" or "Start" end
-		return IsOpen() and "Close" or "Open"
+		if RaidMode() then return IsOpen() and W.L["Stop"] or W.L["Start"] end
+		return IsOpen() and W.L["Close"] or W.L["Open"]
 	end, function()
 		if RaidMode() then
-			if IsOpen() then return "Stop raid summons. Nobody new is queued; your Warlocks' buttons go quiet." end
-			return "Start raid summons: raiders who type 123 (or summ) in raid chat, or ask in Wuber, are queued and your Warlocks summon them one by one. No charge, no adverts, no invites."
+			if IsOpen() then return W.L["Stop raid summons. Nobody new is queued; your Warlocks' buttons go quiet."] end
+			return W.L["Start raid summons: raiders who type 123 (or summ) in raid chat, or ask in Wuber, are queued and your Warlocks summon them one by one. No charge, no adverts, no invites."]
 		end
-		if IsOpen() then return "Stop taking riders. If riders are still with you, Wuber asks first. You vanish from the map." end
+		if IsOpen() then return W.L["Stop taking riders. If riders are still with you, Wuber asks first. You vanish from the map."] end
 		-- (2.4.8) Open is disabled until the crew is in the group: the tip says why and what to do
 		if dr("IsCaptain") ~= false and dr("CrewShort") == true then return D.OPEN_WHY.crew end
-		local t = "Start taking riders: Wuber shows you on riders' maps, answers whispers and invites people who ask."
+		local t = W.L["Start taking riders: Wuber shows you on riders' maps, answers whispers and invites people who ask."]
 		if advertOn() then t = t .. " This click also posts one advert line in public chat (Settings: Post an advert when I go online)." end
 		return t
 	end)
-	v.pause = T.Pill(v, "Pause", "dark", w, PILL_H)
+	v.pause = T.Pill(v, W.L["Pause"], "dark", w, PILL_H)
 	v.pause:SetPoint("LEFT", v.open, "RIGHT", 8, 0)
 	safeScript(v.pause, "OnClick", function()
 		if not IsOpen() then return end -- dimmed while closed: a click changes nothing (AUD-195)
 		D.SetPaused(not IsPaused())
 	end)
-	T.Tip(v.pause, function() return IsPaused() and "Resume" or "Pause" end, function()
+	T.Tip(v.pause, function() return IsPaused() and W.L["Resume"] or W.L["Pause"] end, function()
 		if RaidMode() then
-			if IsPaused() then return "Summon raiders again." end
-			return "A short break: raiders can still ask and stay in the queue, but nobody is summoned until you resume."
+			if IsPaused() then return W.L["Summon raiders again."] end
+			return W.L["A short break: raiders can still ask and stay in the queue, but nobody is summoned until you resume."]
 		end
-		if IsPaused() then return "Start inviting new riders again." end
-		return "A short break: no new invites. Riders already in your group are still summoned and paid."
+		if IsPaused() then return W.L["Start inviting new riders again."] end
+		return W.L["A short break: no new invites. Riders already in your group are still summoned and paid."]
 	end)
 	-- raid summons: who summons (in place of Advertise)
 	-- (round 13, I17) "Warlocks": "Summoners" didn't fit its pill ("Summone...")
-	v.pick = T.Pill(v, "Warlocks", "dark", w, PILL_H)
+	v.pick = T.Pill(v, W.L["Warlocks"], "dark", w, PILL_H)
 	v.pick:SetPoint("LEFT", v.pause, "RIGHT", 8, 0)
 	safeScript(v.pick, "OnClick", function() D.ShowSheet("raidpick") end)
-	T.Tip(v.pick, "Warlocks", "Pick which Warlocks in your raid summon, and in what order. Each one with Wuber gets a card to say yes.")
+	T.Tip(v.pick, W.L["Warlocks"], W.L["Pick which Warlocks in your raid summon, and in what order. Each one with Wuber gets a card to say yes."])
 	-- (round 13, I18) its one word has the pill's width, less a small inset (not half its height)
 	v.pick.label:SetPoint("LEFT", v.pick, "LEFT", 10, 0)
 	v.pick.label:SetPoint("RIGHT", v.pick, "RIGHT", -10, 0)
 	v.pick:Hide()
-	v.advert = T.Pill(v, "Advertise", "dark", w, PILL_H)
+	v.advert = T.Pill(v, W.L["Advertise"], "dark", w, PILL_H)
 	v.advert:SetPoint("LEFT", v.pause, "RIGHT", 8, 0)
 	safeScript(v.advert, "OnClick", function()
 		-- only reached when the secure button isn't over it: say why not
-		if not IsOpen() then toast("Open first, then advertise", "info") return end
+		if not IsOpen() then toast(W.L["Open first, then advertise"], "info") return end
 		local _, why, wait = D.AdvertPlan()
 		toast(D.AdvertWhy(why, wait), "warn")
 	end)
-	T.Tip(v.advert, "Advertise", function()
+	T.Tip(v.advert, W.L["Advertise"], function()
 		local plan, why = D.AdvertPlan()
 		-- paused for the crew: the pill is greyed, the tip says why
 		if why == "crew" then return D.AdvertWhy(why) end
@@ -524,14 +524,14 @@ local function buildMiddle(v)
 	ready:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -2)
 	ready.title = T.Text(ready, "body", "red", "LEFT", "bold")
 	ready.title:SetPoint("TOPLEFT", ready, "TOPLEFT", 14, -12)
-	ready.title:SetText("Ready to drive?")
+	ready.title:SetText(W.L["Ready to drive?"])
 	ready.lines = {}
 	ready:Hide()
 	v.ready = ready
 
 	-- the queue
 	v.qhead = T.Text(c, "body", "white", "LEFT", "bold")
-	v.qhead:SetText("Riders")
+	v.qhead:SetText(W.L["Riders"])
 	v.qcount = T.Text(c, "caption", "muted", "LEFT", "regular")
 	v.qcount:SetPoint("LEFT", v.qhead, "RIGHT", 8, 0)
 	v.qcount:SetWidth(200)
@@ -552,7 +552,7 @@ local function buildMiddle(v)
 	v.empty.sub:SetPoint("TOPLEFT", v.empty.text, "BOTTOMLEFT", 0, -3)
 	v.empty.sub:SetPoint("RIGHT", v.empty, "RIGHT", -12, 0)
 	v.coach = T.Text(c, "caption", "muted", "LEFT", "regular")
-	v.coach:SetText("Tip: hold a name (or tap its Options button) for more.")
+	v.coach:SetText(W.L["Tip: hold a name (or tap its Options button) for more."])
 	v.coach:SetWidth(SLOT_W)
 	v.coach:Hide()
 	v.rows = {}
@@ -565,7 +565,7 @@ local function buildMiddle(v)
 
 	-- the crew strip
 	v.crewHead = T.Text(c, "body", "white", "LEFT", "bold")
-	v.crewHead:SetText("Crew")
+	v.crewHead:SetText(W.L["Crew"])
 	v.shards = T.Text(c, "caption", "muted", "RIGHT", "medium")
 	v.shards:SetWidth(200)
 	v.chips = {}
@@ -588,9 +588,9 @@ local function crewChip(parent)
 	safeScript(b, "OnEnter", function(self) self.fill:SetColor("hover") end)
 	safeScript(b, "OnLeave", function(self) self.fill:SetColor("card") end)
 	safeScript(b, "OnClick", function() D.ShowScreen("crew") end)
-	T.Tip(b, function(self) return S(self.m and self.m.name) or "Crew" end, function(self)
+	T.Tip(b, function(self) return S(self.m and self.m.name) or W.L["Crew"] end, function(self)
 		local m = self.m or {}
-		local t = m.role == "lock" and "A Warlock in your crew: summons and clicks." or "A helper in your crew: clicks the portal."
+		local t = m.role == "lock" and W.L["A Warlock in your crew: summons and clicks."] or W.L["A helper in your crew: clicks the portal."]
 		if m.role == "lock" and N(m.shards) and m.shards >= 0 then t = t .. " " .. plural(m.shards, "Soul Shard") .. "." end
 		if self.turn then t = t .. " Casts the next summon." end
 		if m.silent then t = t .. " Not heard from for a while (no Wuber running, or away)." end
@@ -607,14 +607,14 @@ end
 -- Crew · Messages · Blocked (N) · Earnings · Customers (round 13, I20: Settings is the top bar's
 -- gear only)
 local LINKS = {
-	{ "crew", "Crew", "Who summons and clicks with you. Add friends or your own other characters.", "summon" },
-	{ "messages", "Messages", "What Wuber whispers to riders (greeting, price, thanks...). Change any of them.", "chat" },
+	{ "crew", W.L["Crew"], W.L["Who summons and clicks with you. Add friends or your own other characters."], "summon" },
+	{ "messages", W.L["Messages"], W.L["What Wuber whispers to riders (greeting, price, thanks...). Change any of them."], "chat" },
 	-- (playtest) Simple mode: ONE row for the advert line (the rest of Messages stays Advanced); it opens Messages on the advert
-	{ "advert", "My advert line", "The public line the Advertise button posts. Change its words here.", "chat" },
-	{ "blocked", "Blocked", "Players you won't serve, and why. Unblock anyone here.", "lock" },
-	{ "earnings", "Earnings", "Rides, gold and which hours of the day pay best.", "coin" },
+	{ "advert", W.L["My advert line"], W.L["The public line the Advertise button posts. Change its words here."], "chat" },
+	{ "blocked", W.L["Blocked"], W.L["Players you won't serve, and why. Unblock anyone here."], "lock" },
+	{ "earnings", W.L["Earnings"], W.L["Rides, gold and which hours of the day pay best."], "coin" },
 	-- round 9 (Y3): everyone who rode with you, your notes and gifts (UI.Driver.Customers)
-	{ "customers", "Customers", "Everyone who rode with you: your notes, gifts and their rides. Search by name.", "note" },
+	{ "customers", W.L["Customers"], W.L["Everyone who rode with you: your notes, gifts and their rides. Search by name."], "note" },
 }
 
 -- (design round 2, item 11) "Your business": Crew, Messages, Blocked, Earnings, Customers as ONE grouped list
@@ -627,7 +627,7 @@ local function buildBusiness(v)
 	local g = T.RowGroup(c, SLOT_W)
 	g:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -40)
 	v.business = g
-	v.businessHead = T.RowHeading(c, "Your business", g)
+	v.businessHead = T.RowHeading(c, W.L["Your business"], g)
 	v.links = {}
 	for i, l in ipairs(LINKS) do
 		local b = g:Row({ title = l[2], icon = l[4], right = "chevron", tip = { body = l[3] },
@@ -670,12 +670,12 @@ end
 -- Sell summons / Raid summons: only for characters that set up driving
 function D.SetMode(m)
 	if type(DR.SetMode) ~= "function" then
-		toast("Raid summons aren't ready in this Wuber yet", "warn")
+		toast(W.L["Raid summons aren't ready in this Wuber yet"], "warn")
 		return false
 	end
 	if m == dr("Mode") then return true end
 	local ok, why = call(DR.SetMode, m)
-	if ok == false then toast(S(why) or "Couldn't switch", "warn") end
+	if ok == false then toast(S(why) or W.L["Couldn't switch"], "warn") end
 	D.Refresh(true)
 	return ok ~= false
 end
@@ -747,8 +747,8 @@ end
 
 local function buildModeBar(v)
 	local seg = T.Segmented(v, {
-		{ value = "sell", label = "Sell summons", tip = "Paying riders from anywhere: they find you on the map and in chat, and pay the Warlock who summons them." },
-		{ value = "raid", label = "Raid summons", tip = "Summons at no charge for your own raid: raiders type 123 in raid chat and your Warlocks bring them to where they stand." },
+		{ value = "sell", label = W.L["Sell summons"], tip = W.L["Paying riders from anywhere: they find you on the map and in chat, and pay the Warlock who summons them."] },
+		{ value = "raid", label = W.L["Raid summons"], tip = W.L["Summons at no charge for your own raid: raiders type 123 in raid chat and your Warlocks bring them to where they stand."] },
 	}, "sell", function(m) D.SetMode(m) end, SLOT_W, MODE.h)
 	D.CalmSegmented(seg)
 	seg:SetValue("sell")
@@ -795,14 +795,14 @@ end
 -- (any other class: a Warlock friend or your own Warlock casts)
 local WELCOME = {
 	lock = {
-		title = "Sell summons with Wuber",
-		sub = "Riders find you on the map and in chat. Wuber invites them, whispers and reads the trade: you press one big button.",
-		points = { "You set your own price (50s or more)", "Drive with friends or multibox", "Nothing goes in chat without your click, except the short auto-reply to riders who ask in public and the Messages lines you switch on (Settings can turn the auto-reply off)" },
+		title = W.L["Sell summons with Wuber"],
+		sub = W.L["Riders find you on the map and in chat. Wuber invites them, whispers and reads the trade: you press one big button."],
+		points = { W.L["You set your own price (50s or more)"], W.L["Drive with friends or multibox"], W.L["Nothing goes in chat without your click, except the short auto-reply to riders who ask in public and the Messages lines you switch on (Settings can turn the auto-reply off)"] },
 	},
 	other = {
-		title = "Run a summoning service",
-		sub = "Any class can run it: a Warlock friend or your own Warlock casts, you invite riders, set the price and press one big button.",
-		points = { "A Warlock friend or your own Warlock summons", "Riders pay the Warlock who summons them", "Raid summons at no charge for your own raid too" },
+		title = W.L["Run a summoning service"],
+		sub = W.L["Any class can run it: a Warlock friend or your own Warlock casts, you invite riders, set the price and press one big button."],
+		points = { W.L["A Warlock friend or your own Warlock summons"], W.L["Riders pay the Warlock who summons them"], W.L["Raid summons at no charge for your own raid too"] },
 	},
 }
 
@@ -826,27 +826,27 @@ local function buildWelcome(root)
 		v.points[i] = { icon = icon, text = t }
 	end
 	-- (Design 2) the main button's place; the link under it ("Just open the console") takes the 12 under the page's foot
-	v.go = T.MainButton(v, "Set up driving", { foot = T.MAIN.foot + 30 + 6 })
+	v.go = T.MainButton(v, W.L["Set up driving"], { foot = T.MAIN.foot + 30 + 6 })
 	safeScript(v.go, "OnClick", function() D.ShowScreen("wizard") end)
-	T.Tip(v.go, "Set up driving", function()
-		if IsWarlock() then return "Three short steps: who summons with you, your crew, then a quick check. No commands to type." end
-		return "Three short steps: whose Warlock summons, your crew, then who casts. No commands to type."
+	T.Tip(v.go, W.L["Set up driving"], function()
+		if IsWarlock() then return W.L["Three short steps: who summons with you, your crew, then a quick check. No commands to type."] end
+		return W.L["Three short steps: whose Warlock summons, your crew, then who casts. No commands to type."]
 	end)
-	v.skip = T.Pill(v, "Just open the console", "ghost", 240, 30)
+	v.skip = T.Pill(v, W.L["Just open the console"], "ghost", 240, 30)
 	v.skip:SetPoint("TOP", v.go, "BOTTOM", 0, -6)
 	v.skip.label:SetTextColor(T.RGB("muted"))
 	safeScript(v.skip, "OnClick", function()
 		if not IsWarlock() then
-			toast("When a Warlock adds you to their crew, a card asks you to say yes", "info")
+			toast(W.L["When a Warlock adds you to their crew, a card asks you to say yes"], "info")
 			return
 		end
 		local c = Char()
 		if c then c.welcomed = true end
 		D.Refresh()
 	end)
-	T.Tip(v.skip, function() return IsWarlock() and "Just open the console" or "Just help a friend's summons" end, function()
-		if IsWarlock() then return "Skip the setup. Open needs two others in your group: set up your crew any time from Crew." end
-		return "Any class can click a Warlock's portal. When a friend adds you to their crew, a card asks you to say yes; then Wuber calls you when it's time to click."
+	T.Tip(v.skip, function() return IsWarlock() and W.L["Just open the console"] or W.L["Just help a friend's summons"] end, function()
+		if IsWarlock() then return W.L["Skip the setup. Open needs two others in your group: set up your crew any time from Crew."] end
+		return W.L["Any class can click a Warlock's portal. When a friend adds you to their crew, a card asks you to say yes; then Wuber calls you when it's time to click."]
 	end)
 	v:Hide()
 	return v
@@ -868,7 +868,7 @@ local function paintWelcome(v)
 		local ph = p.text:SetPara(w.points[i]) or 14
 		y = y - math.max(24, ph + 10)
 	end
-	v.skip:SetLabel(lock and "Just open the console" or "Just help a friend's summons")
+	v.skip:SetLabel(lock and W.L["Just open the console"] or W.L["Just help a friend's summons"])
 end
 
 -- Another addon drives (a third-party provider, or the old 1.x summoning addon): its requests,
@@ -887,9 +887,9 @@ local function buildProvider(root)
 	T.Lines(v.sub, 2) -- (2.4 fix round, HUNT-140) a long addon name wraps onto a second line, the words are never cut
 	v.top = 82
 	v.head = T.Text(v, "body", "white", "LEFT", "bold")
-	v.head:SetText("Wuber requests")
+	v.head:SetText(W.L["Wuber requests"])
 	v.empty = T.Text(v, "sub", "muted", "CENTER", "regular")
-	v.empty:SetText("No Wuber requests yet")
+	v.empty:SetText(W.L["No Wuber requests yet"])
 	v.empty:SetWidth(SLOT_W)
 	v.cards = {}
 	v:Hide()

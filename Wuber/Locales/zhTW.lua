@@ -30,15 +30,11 @@ L["Language test on: Wuber shows %s (%s). /wuber language off goes back to Engli
 L["Language test on: Wuber shows %s (%s) after a /reload."] = "語言測試已開啟：/reload 後 Wuber 將顯示為 %s（%s）。"
 L["Wuber shows English: %s (%s) is not switched on yet. /wuber language on tries it."] = "Wuber 顯示英文：%s（%s）尚未開啟。/wuber language on 可試用。"
 
--- Core/Stats.lua (not converted yet)
+-- Core/Stats.lua
 L["Bronze"] = "青銅"
 L["Gold"] = "黃金"
 L["Silver"] = "白銀"
-L["Learner"] = "實習生"
-L["Cabbie"] = "計程車司機"
-L["Black Cab"] = "黑色計程車"
-L["Chauffeur"] = "專屬司機"
-L["Has The Knowledge"] = "識途老馬"
+L["New rider"] = "新乘客"
 L["First Ride"] = "首次行程"
 L["Take your first ride."] = "搭乘你的第一趟行程。"
 L["5 Rides"] = "5 趟行程"
@@ -68,9 +64,19 @@ L["Take a ride between midnight and 5 am."] = "在午夜到凌晨 5 點之間搭
 L["Ride on a Saturday and the Sunday after it."] = "在週六和隨後的週日都搭乘行程。"
 L["Weekend Warrior"] = "週末戰士"
 
+-- Core/Stats.lua (not converted yet)
+L["Learner"] = "實習生"
+L["Cabbie"] = "計程車司機"
+L["Black Cab"] = "黑色計程車"
+L["Chauffeur"] = "專屬司機"
+L["Has The Knowledge"] = "識途老馬"
+
+-- Core/Runtime.lua
+L["just now"] = "剛剛"
+L["the game blocked one of Wuber's actions."] = "遊戲阻擋了 Wuber 的一項動作。"
+
 -- Core/Runtime.lua (not converted yet)
 L["Unknown"] = "未知"
-L["the game blocked one of Wuber's actions."] = "遊戲阻擋了 Wuber 的一項動作。"
 
 -- Core/Perf.lua (not converted yet)
 L["Sl"] = "Sl"
@@ -81,7 +87,7 @@ L["Top worst:"] = "單次最慢："
 L["Performance probe: on (auto-off in 10 min)."] = "效能偵測：開啟（10 分鐘後自動關閉）。"
 L["Performance probe: off."] = "效能偵測：關閉。"
 
--- Core/Wrapped.lua (not converted yet)
+-- Core/Wrapped.lua
 L["April"] = "四月"
 L["August"] = "八月"
 L["February"] = "二月"
@@ -95,27 +101,23 @@ L["December"] = "十二月"
 L["November"] = "十一月"
 L["October"] = "十月"
 
--- Net/Update.lua (not converted yet)
+-- Net/Update.lua
 L["Update notice: not in combat."] = "更新通知：戰鬥中不顯示。"
 L["Update notice: waits for another message to close."] = "更新通知：等其他訊息關閉後再顯示。"
 L["Update notice: not during a ride."] = "更新通知：行程中不顯示。"
 L["Update notice: not while you are summoning."] = "更新通知：召喚進行中不顯示。"
 
--- Net/Community.lua (not converted yet)
-L["not available (no C_Club)"] = "無法使用（沒有 C_Club）"
-L["not a member of the Wuber community"] = "不是 Wuber 社群的成員"
-L[", switched off"] = "，已關閉"
+-- Net/Community.lua
 L["Community: not available in this game."] = "社群：此遊戲中無法使用。"
 L["Community: not joined."] = "社群：尚未加入。"
 L["Community: joined."] = "社群：已加入。"
 
--- Net/Beacons.lua (not converted yet)
-L["another addon"] = "其他插件"
+-- Net/Community.lua (not converted yet)
+L["not available (no C_Club)"] = "無法使用（沒有 C_Club）"
+L["not a member of the Wuber community"] = "不是 Wuber 社群的成員"
+L[", switched off"] = "，已關閉"
 
--- Net/Rides.lua (not converted yet)
-L["by boat"] = "搭船"
-L["by zeppelin"] = "搭飛艇"
-L["Sorry, I have to cancel - thanks anyway"] = "抱歉，我得取消了，還是謝謝你"
+-- Net/Rides.lua
 L["Nothing to pay."] = "無需付款。"
 L["There's no ride to pay for."] = "沒有需要付款的行程。"
 L["Pay once you've arrived."] = "抵達後再付款。"
@@ -123,7 +125,20 @@ L["Wait for your driver to open a trade."] = "請等司機開啟交易。"
 L["That trade isn't with your driver."] = "這筆交易不是與你的司機進行的。"
 L["This ride costs nothing, so there is nothing to pay."] = "這趟行程不收費，所以無需付款。"
 L["Leave combat first."] = "請先脫離戰鬥。"
+
+-- Net/Rides.lua (not converted yet)
+L["by boat"] = "搭船"
+L["by zeppelin"] = "搭飛艇"
+L["Sorry, I have to cancel - thanks anyway"] = "抱歉，我得取消了，還是謝謝你"
 L["Trade complete."] = "交易完成。"
+
+-- Net/Outreach.lua
+L["1 driver by whisper"] = "1 位司機（密語）"
+L["Network: not joined. Requests still work by whisper."] = "網路：尚未加入。仍可透過密語提出請求。"
+L["realm unknown"] = "伺服器未知"
+L["by whisper"] = "透過密語"
+L["in the community"] = "在社群中"
+L["on the channel"] = "在頻道上"
 
 -- Net/Outreach.lua (not converted yet)
 -- L["Allgemein"] = "Allgemein"
@@ -138,12 +153,6 @@ L["Trade complete."] = "交易完成。"
 -- L["Commercio (Servizi)"] = "Commercio (Servizi)"
 -- L["Comércio (Serviços)"] = "Comércio (Serviços)"
 -- L["Handel (Dienstleistungen)"] = "Handel (Dienstleistungen)"
-L["1 driver by whisper"] = "1 位司機（密語）"
-L["Network: not joined. Requests still work by whisper."] = "網路：尚未加入。仍可透過密語提出請求。"
-L["realm unknown"] = "伺服器未知"
-L["by whisper"] = "透過密語"
-L["in the community"] = "在社群中"
-L["on the channel"] = "在頻道上"
 
 -- Net/Portal.lua (not converted yet)
 L["Amber"] = "琥珀"
@@ -275,17 +284,15 @@ L["Tortoise"] = "陸龜"
 
 -- Net/Provider.lua (not converted yet)
 L["Driving"] = "駕駛"
-L["Accept"] = "接受"
 L["Decline"] = "拒絕"
 L["Status"] = "狀態"
 L["Beacon"] = "信標"
 L["Drivers"] = "司機"
 L["Queue"] = "排隊"
 
--- Net/GroupFinder.lua (not converted yet)
+-- Net/GroupFinder.lua
 L["Group Finder (preview)"] = "小隊搜尋器（預覽）"
 L["Find and be found through the game's Group Finder"] = "透過遊戲的小隊搜尋器尋找與被找到"
-L["Wuber summons to %s"] = "Wuber 召喚前往 %s"
 L["You are listed in the Group Finder"] = "你已登記在小隊搜尋器中"
 L["You are not listed in the Group Finder"] = "你尚未登記在小隊搜尋器中"
 L["List me in the Group Finder"] = "將我登記到小隊搜尋器"
@@ -298,12 +305,14 @@ L["Open the Group Finder, go to List yourself, choose the Custom category, pick 
 L["No Group Finder category found"] = "找不到小隊搜尋器分類"
 L["The Group Finder is not available"] = "小隊搜尋器無法使用"
 
+-- Net/GroupFinder.lua (not converted yet)
+L["Wuber summons to %s"] = "Wuber 召喚前往 %s"
+
 -- Net/Clickers.lua (not converted yet)
 -- L["Mode"] = "Mode"
 -- L["Busy"] = "Busy"
 
--- Theme/Tokens.lua (not converted yet)
-L["uruuru uruuru"] = "uruuru uruuru"
+-- Theme/Tokens.lua
 L["Classic"] = "經典"
 L["Night-sky violet and gold."] = "夜空紫與金色。"
 L["Bright paper cards with dark ink."] = "明亮的紙卡配深色墨水。"
@@ -323,58 +332,71 @@ L["Ocean"] = "海洋"
 L["Rose"] = "玫瑰"
 L["Soft pink paper with deep plum ink."] = "柔粉紙面配深李紫墨水。"
 
+-- Theme/Tokens.lua (not converted yet)
+L["uruuru uruuru"] = "uruuru uruuru"
+
 -- Theme/Anim.lua (not converted yet)
-L["Stop"] = "停止"
 L["Move"] = "移動"
 L["Pop"] = "彈出"
 L["Push"] = "推入"
 
--- Theme/Widgets.lua (not converted yet)
-L["Crown"] = "皇冠"
-L["Badge"] = "徽章"
+-- Theme/Widgets.lua
 L["Pioneer"] = "先驅"
 L["Pioneer: one of Wuber's first riders"] = "先驅：Wuber 最早的乘客之一"
 L["Pioneer Driver"] = "先驅司機"
 L["Pioneer Driver: one of Wuber's first drivers"] = "先驅司機：Wuber 最早的司機之一"
 
--- Theme/Forms.lua (not converted yet)
+-- Theme/Widgets.lua (not converted yet)
+L["Crown"] = "皇冠"
+L["Badge"] = "徽章"
+
+-- Theme/Forms.lua
+L["Close"] = "關閉"
 L["Close this without changing anything else."] = "關閉此視窗，不更動其他設定。"
 
 -- UI/Kit.lua (not converted yet)
 L["your destination"] = "你的目的地"
 L["would cost "] = "需花費 "
 
--- UI/Toasts.lua (not converted yet)
+-- UI/Toasts.lua
 L["Puts back what was just reset."] = "還原剛剛重設的內容。"
 L["Click to see this driver and book a ride."] = "點擊查看這位司機並預約行程。"
 L["Click to open Wuber."] = "點擊開啟 Wuber。"
 L["Undo"] = "復原"
 
--- UI/Secure.lua (not converted yet)
+-- UI/Secure.lua
 L["That driver has gone offline"] = "那位司機已離線"
 L["That's you!"] = "那就是你！"
 L["That driver has paused for now"] = "那位司機目前暫停接單"
 L["You already have a ride under way"] = "你已有一趟進行中的行程"
+L["Leave your group first"] = "請先離開你的小隊"
 L["The network is unavailable"] = "網路無法使用"
 L["You're already there"] = "你已經在那裡了"
 L["Too late to cancel now"] = "現在取消太晚了"
+L["Ride cancelled"] = "行程已取消"
 L["Ride cancelled. No whisper in combat."] = "行程已取消。戰鬥中無法密語。"
+L["Can't request in combat"] = "戰鬥中無法提出請求"
+L["Couldn't send the request"] = "無法送出請求"
+L["Request sent. No whisper in combat."] = "請求已送出。戰鬥中無法密語。"
+L["Share after combat"] = "戰鬥後分享"
+L["Not in combat."] = "不在戰鬥中。"
+
+-- UI/Secure.lua (not converted yet)
 L["Ride"] = "行程"
 L["Drive"] = "駕駛"
-L["Can't request in combat"] = "戰鬥中無法提出請求"
 
 -- UI/Window.lua
-L["Warlocks who need people to click their portal. Offer to click for one."] = "需要人點擊傳送門的術士。可向其中一位提議點擊。"
-
--- UI/Window.lua (not converted yet)
 L["Find a Warlock and book a summon."] = "找一位術士，預約召喚。"
 L["Your rides, your rider level and the milestones you've earned."] = "你的行程、乘客等級與已獲得的里程碑。"
 L["Sell summons: your driver console, crew, messages and earnings (Warlocks and their crews)."] = "販售召喚：你的司機控制台、車隊、訊息與收入（術士及其車隊）。"
-L["Clickers"] = "點擊者"
 L["Wuber is simpler now. Everything else is in Settings: Advanced mode."] = "Wuber 變簡單了。其他功能都在設定中：進階模式。"
 L["Settings"] = "設定"
 L["Every driving option, in plain words, and the rest of Wuber's settings."] = "所有駕駛選項，用白話說明，以及 Wuber 其餘設定。"
 L["Sounds, effects, the map, your time's worth, and a check of your game."] = "音效、特效、地圖、你的時間價值，以及遊戲檢查。"
+L["Warlocks who need people to click their portal. Offer to click for one."] = "需要人點擊傳送門的術士。可向其中一位提議點擊。"
+
+-- UI/Window.lua (not converted yet)
+L["Clickers"] = "點擊者"
 
 -- UI/Rider/HomeMap.lua
 L["Network offline"] = "網路離線"
@@ -427,7 +449,6 @@ L["The people who made Wuber. Rides with them are the real deal."] = "打造 Wub
 L["1 verified summon"] = "1 次已驗證的召喚"
 L[" Click to book."] = " 點擊預約。"
 L[" Click to book. Right-click to favourite or hide."] = " 點擊預約。右鍵可加入最愛或隱藏。"
-L["just now"] = "剛剛"
 L["Hot drop"] = "危險落點"
 L["The crew"] = "車隊"
 L["Enemy players were seen near the summon spot."] = "召喚點附近出現敵方玩家。"
@@ -465,7 +486,6 @@ L["Not Wuber drivers. Wuber only read what they wrote in public chat and can't c
 L["Whisper"] = "密語"
 L["no price given"] = "未標價"
 L["Whispered. Watch your chat for the answer."] = "已密語。請留意聊天視窗的回覆。"
-L["Not in combat."] = "不在戰鬥中。"
 
 -- UI/Rider/Home.lua
 L["Search for a place first."] = "請先搜尋地點。"
@@ -578,8 +598,6 @@ L["Use raincheck"] = "使用補償券"
 L["Leave group"] = "離開小隊"
 L["Leave your group so the driver can invite you to theirs."] = "離開你的小隊，讓司機邀請你加入他們的小隊。"
 L["Request summon"] = "請求召喚"
-L["Request sent. No whisper in combat."] = "請求已送出。戰鬥中無法密語。"
-L["Couldn't send the request"] = "無法送出請求"
 L["Can't request right now"] = "現在無法請求"
 L["One moment - click Request again"] = "請稍候，再點擊一次「請求」"
 L["Sends your request now. The chat whisper can't be sent in combat; the driver still gets it."] = "立即送出你的請求。戰鬥中無法送出聊天密語；司機仍會收到請求。"
@@ -649,7 +667,6 @@ L["Passphrase"] = "通關密語"
 L["Your driver sees the same words."] = "你的司機會看到相同的字詞。"
 L["Share"] = "分享"
 L["Join a group to share"] = "加入小隊後才能分享"
-L["Share after combat"] = "戰鬥後分享"
 L["Posts one line to your party."] = "在你的隊伍頻道發一行訊息。"
 L["Type in trade window"] = "在交易視窗輸入"
 L["What to type"] = "要輸入什麼"
@@ -679,7 +696,6 @@ L["Your driver will wait until you're out."] = "你的司機會等你出來。"
 L["Joining the group"] = "加入小隊中"
 L["Wuber driver"] = "Wuber 司機"
 L["Nothing to pay"] = "無需付款"
-L["Leave your group first"] = "請先離開你的小隊"
 L["Accept summon"] = "接受召喚"
 L["Accept invite"] = "接受邀請"
 L["Waiting for the invite"] = "等待邀請"
@@ -722,7 +738,6 @@ L["The cheapest other driver going to the same place. Click to book them."] = "�
 L["Try another driver"] = "試試其他司機"
 L["The driver"] = "司機"
 L["Drivers sometimes step away. Try another one."] = "司機有時會暫時離開。試試其他司機。"
-L["Ride cancelled"] = "行程已取消"
 L["Pick another driver when you're ready."] = "準備好時再選另一位司機。"
 L["Nothing to pay. Pick another driver when you're ready."] = "無需付款。準備好時再選另一位司機。"
 L["This ride didn't work out"] = "這趟行程沒有成功"
@@ -733,18 +748,15 @@ L["They can't take your ride right now."] = "他們現在無法接你的行程�
 L["Not paid, so no level progress.\n\n"] = "未付款，所以沒有等級進度。\n\n"
 L["Flying: "] = "飛行："
 
--- UI/Moments.lua (not converted yet)
+-- UI/Moments.lua
 L["The ride didn't work out"] = "行程沒有成功"
 L["Click to see your trips and milestones."] = "點擊查看你的旅程與里程碑。"
 L["Nice one!"] = "太棒了！"
 L["New"] = "新"
 L["Level up"] = "等級提升"
 L["Milestone"] = "里程碑"
-L[" more milestone."] = " 個里程碑。"
-L[" more milestones."] = " 個里程碑。"
-L["A driver"] = "一位司機"
-L["this crew"] = "這個車隊"
 L["Couldn't answer right now"] = "現在無法回應"
+L["Accept"] = "接受"
 L["Your next summon from this crew costs nothing, up to the amount shown. Nothing is paid back in gold."] = "你下一次向這個車隊的召喚不收費，以所示金額為上限。不會以金幣退款。"
 L["No thanks"] = "不用了，謝謝"
 L["Turn it down. Nothing changes."] = "拒絕。不會有任何改變。"
@@ -757,7 +769,13 @@ L["Milestone card: waits until the card on screen closes."] = "里程碑卡片�
 L["Milestone card: waits until combat ends."] = "里程碑卡片：等戰鬥結束後顯示。"
 L["Milestone card: waits until your ride ends."] = "里程碑卡片：等行程結束後顯示。"
 
--- UI/Coach.lua (not converted yet)
+-- UI/Moments.lua (not converted yet)
+L[" more milestone."] = " 個里程碑。"
+L[" more milestones."] = " 個里程碑。"
+L["A driver"] = "一位司機"
+L["this crew"] = "這個車隊"
+
+-- UI/Coach.lua
 L["Type a place, like Undercity. Only drivers who match are listed."] = "輸入地點，例如幽暗城。只會列出符合的司機。"
 L["Click a card to see the fare, then Request summon."] = "點擊卡片查看車資，然後按「請求召喚」。"
 L["Pick a driver"] = "選擇司機"
@@ -767,6 +785,7 @@ L["Sell summons too"] = "也來販售召喚"
 L["Warlocks and their friends can sell summons from the Drive tab."] = "術士和他們的朋友可在「駕駛」分頁販售召喚。"
 L["Trips keeps your rides. The cog has every option; hover for tips."] = "旅程會保存你的行程。齒輪內有所有選項；滑過可看提示。"
 L["Your trips and settings"] = "你的旅程與設定"
+L["Next"] = "下一個"
 L["Skip tips"] = "略過提示"
 L["Next tip"] = "下一則提示"
 L["Show the next tip."] = "顯示下一則提示。"
@@ -782,7 +801,7 @@ L["First-open guide: it shows on the Ride tab's first screen."] = "首次開啟�
 L["First-open guide: not during a ride."] = "首次開啟導覽：行程中不顯示。"
 L["First-open guide: waiting for the tip card to close."] = "首次開啟導覽：等提示卡片關閉後顯示。"
 
--- UI/TipTexts.lua (not converted yet)
+-- UI/TipTexts.lua
 L["Fly or summon? Wuber shows what flying costs and how long, before you book."] = "飛行還是召喚？預約前 Wuber 會顯示飛行要花多少錢、多少時間。"
 L["Tap World to see every driver on the whole map, with flight routes and boats."] = "點「世界」可在整張地圖上看到所有司機，包含飛行路線與船班。"
 L["No driver going your way? Pin a bounty; Warlocks see it."] = "沒有司機往你要去的方向？釘選懸賞；術士看得到。"
@@ -797,7 +816,7 @@ L["Crews: sell with friends, share the Soul Shards and split the gold fairly."] 
 L["Customers remembers your regulars; add your own note to each."] = "顧客會記住你的常客；可為每位加上自己的備註。"
 L["Put \"Wuber\" in your Trade adverts so riders find you faster."] = "在你的交易廣告中加入「Wuber」，乘客更快找到你。"
 
--- UI/Phone.lua (not converted yet)
+-- UI/Phone.lua
 L["Summons, on demand"] = "召喚，隨叫隨到"
 L["Not on Wuber's network yet: it joins by itself in a moment."] = "尚未加入 Wuber 網路：稍後會自動加入。"
 L["On Wuber's network. No drivers heard yet."] = "已加入 Wuber 網路。尚未聽到司機。"
@@ -814,27 +833,31 @@ L["Show this page wide, with the map or details beside it."] = "以寬版顯示�
 L["Click to open your ride."] = "點擊開啟你的行程。"
 L["Network"] = "網路"
 L["Close Wuber"] = "關閉 Wuber"
+
+-- UI/Phone.lua (not converted yet)
 L["Finding a driver"] = "尋找司機"
 L["Invited"] = "已邀請"
 L["Portal open"] = "傳送門已開"
 L["Summoning"] = "召喚中"
 L["Portal opening"] = "傳送門開啟中"
 
--- UI/Fold.lua (not converted yet)
+-- UI/Fold.lua
 L["Narrow"] = "窄版"
 L["Wide"] = "寬版"
 
--- UI/Share.lua (not converted yet)
+-- UI/Share.lua
 L["Shared with your guild"] = "已分享到你的公會"
 L["Shared with your party"] = "已分享到你的隊伍"
 L["Shared with your raid"] = "已分享到你的團隊"
 
--- UI/Minimap.lua (not converted yet)
+-- UI/Minimap.lua
 L["Paused: no new invites"] = "已暫停：不發新邀請"
 L["Resumed: inviting riders again"] = "已恢復：再次邀請乘客"
 L["Driving isn't available here"] = "此處無法駕駛"
-L["1 driver open now"] = "1 位司機開放中"
 L["Left-click: open or close. Drag: move."] = "左鍵：開啟或關閉。拖曳：移動。"
+
+-- UI/Minimap.lua (not converted yet)
+L["1 driver open now"] = "1 位司機開放中"
 L[" Shift-right-click: pause or resume driving."] = " Shift+右鍵：暫停或恢復駕駛。"
 
 -- UI/Rider/Trips.lua
@@ -857,7 +880,6 @@ L["Your trips"] = "你的旅程"
 L["No trips yet. Your first ride shows up here."] = "還沒有旅程。你的第一趟行程會出現在這裡。"
 L["Rainchecks"] = "補償券"
 L["Summons at no charge that drivers gave you after a paid ride failed."] = "付費行程失敗後，司機給你的不收費召喚。"
-L["New rider"] = "新乘客"
 L["the next level"] = "下一個等級"
 L["Your first ride starts the count"] = "你的第一趟行程開始計數"
 L["a crew"] = "一個車隊"
@@ -890,8 +912,6 @@ L["Your month in summons: places, time saved, your favourite driver. Tap to play
 L["Wrapped"] = "回顧"
 L["Your months in summons. Click: the last month. Right-click: the months before (up to 6)."] = "你每個月的召喚。點擊：上個月。右鍵：更早的月份（最多 6 個月）。"
 L["Back to your trips."] = "返回你的旅程。"
-L["Close"] = "關閉"
-L["Next"] = "下一個"
 L["Tap the left or right half to move through your month. Hover to pause."] = "點擊左半或右半在你的這個月中前進。滑過可暫停。"
 L["Shows this part of your month on the left."] = "在左側顯示這個月的這一段。"
 L["Your month"] = "你的這個月"
@@ -908,7 +928,6 @@ L["My time is worth"] = "我的時間價值"
 L["value gold hour price fare cost money worth"] = "價值 金幣 每小時 價格 車資 費用 金錢 值多少 worth"
 L["Auto-accept my driver's invite"] = "自動接受司機的邀請"
 L["invite group party join accept"] = "邀請 小隊 隊伍 加入 接受 invite"
-L["Leave the group after the ride"] = "行程後離開小隊"
 L["group party leave quit"] = "小隊 隊伍 離開 退出"
 L["Show sellers heard in chat (preview)"] = "顯示聊天中聽到的賣家（預覽）"
 L["heard chat sellers selling summon trade public warlock list whisper"] = "聽到 聊天 賣家 販售 召喚 交易 公開 術士 名單 密語"
@@ -944,7 +963,6 @@ L["How whispers leave"] = "密語如何送出"
 L["whisper send button chat"] = "密語 送出 按鈕 聊天"
 L["Riders who leave without paying"] = "沒付款就離開的乘客"
 L["block blocked tell why unpaid leavers leave paying"] = "封鎖 已封鎖 告知 原因 未付款 離開 付款"
-L["Key for the big button"] = "大按鈕快捷鍵"
 L["keybind hotkey binding key"] = "按鍵 快捷鍵 綁定 hotkey keybind"
 L["Big button size"] = "大按鈕大小"
 L["scale size bigger smaller fit window"] = "縮放 大小 放大 縮小 適應 視窗"
@@ -952,25 +970,21 @@ L["Lock the big button"] = "鎖定大按鈕"
 L["lock big button position move reset middle centre center place"] = "鎖定 大按鈕 位置 移動 重設 中間 置中"
 L["Big button on screen"] = "畫面上的大按鈕"
 L["show big button keep closed always waiting only in wuber"] = "顯示 大按鈕 保持 關閉 永遠 等待 只在 wuber"
-L["Alert character"] = "提醒角色"
 L["bell alert alt multibox account test forget crew"] = "鈴 提醒 分身 小號 多開 帳號 測試 忘記 車隊"
 L["This is my alert window"] = "這是我的提醒視窗"
 L["bell alert alt multibox account window crew own driver"] = "鈴 提醒 分身 小號 多開 帳號 視窗 車隊 自己的 司機"
 L["Show ride passphrase"] = "顯示行程通關密語"
 L["password code word secret phrase"] = "密碼 代碼 單字 秘密 片語 通關密語"
-L["Drivers on the world map"] = "世界地圖上的司機"
 L["pins map world openmap addon"] = "標記 地圖 世界 openmap 插件"
 L["Badges over heads"] = "頭上徽章"
 L["crowns badges pioneer emblems nameplates plates crown badge heads names"] = "皇冠 徽章 先驅 紋章 名條 姓名板 頭上 名字"
 L["Turn on friendly nameplates"] = "開啟友方名條"
 L["nameplates plates names"] = "名條 姓名板 名字"
-L["Minimap button"] = "小地圖按鈕"
 L["minimap icon button"] = "小地圖 圖示 按鈕"
 L["Effects"] = "特效"
 L["animations portals sparkles motion calm graphics fx"] = "動畫 傳送門 閃光 動態 平靜 圖形 fx"
 L["Reduce motion"] = "減少動態"
 L["animations slide sliding still calm fade accessibility"] = "動畫 滑動 靜止 平靜 淡出 無障礙"
-L["Sounds"] = "音效"
 L["sound volume audio noise chime ping alert mute quiet"] = "音效 音量 音訊 噪音 鈴聲 提示音 提醒 靜音 安靜"
 L["Advanced mode"] = "進階模式"
 L["simple advanced extra tools all settings"] = "簡易 進階 額外 工具 所有設定"
@@ -1008,12 +1022,8 @@ L["No note"] = "無備註"
 L["Every Wuber user on your realm and faction sees this while you are open."] = "你所在伺服器與陣營的每位 Wuber 使用者，在你開放期間都會看到這一行。"
 L["Not sent right now: your beacon is full"] = "目前未送出：你的信標已滿"
 L["Not saved: "] = "未儲存："
-L["it has a word Wuber doesn't allow (gold selling, links)"] = "含有 Wuber 不允許的字詞（賣金幣、連結）"
-L["it has a long number in it"] = "含有一長串數字"
-L["it has a web address in it"] = "含有網址"
 L["it has a colour code or a picture code in it"] = "含有顏色代碼或圖片代碼"
 L["it has nothing Wuber can send (letters, digits and . , ! ? : ( ) ' - only)"] = "沒有 Wuber 能送出的內容（只能用字母、數字與 . , ! ? : ( ) ' -）"
-L["the spam filter refused it"] = "垃圾訊息過濾器拒絕了它"
 L["While you are open as a driver, every Wuber user on your realm and faction can see: your character's name and service name, that you are online, "] = "當你以司機身分開放時，你所在伺服器與陣營的每位 Wuber 使用者都能看到：你的角色名稱與服務名稱、你在線上，"
 L[" Off also keeps you out of riders' \"Seen in the last 48 hours\" counts."] = " 關閉也會讓你不計入乘客看到的「過去 48 小時內出現」人數。"
 L["The short line a driver adds under their place."] = "司機加在其地點下方的簡短一行。"
@@ -1021,7 +1031,6 @@ L["On: a driver's note shows on their row, in its tooltip and on the Confirm car
 L["Press this key to click the big button, also with Wuber closed. Click Set, then press the key. Clear removes it."] = "按下此鍵即可點擊大按鈕，Wuber 關閉時也可以。點擊「設定」，然後按下按鍵。「清除」可移除。"
 L["None set"] = "未設定"
 L["Set"] = "設定"
-L["After the fight"] = "戰鬥後"
 L["Click, then press the key you want (Shift, Ctrl or Alt with it is fine). Esc cancels."] = "點擊後按下你要的按鍵（可搭配 Shift、Ctrl 或 Alt）。Esc 取消。"
 L["Set a key"] = "設定按鍵"
 L["No key for the big button."] = "大按鈕沒有按鍵。"
@@ -1119,8 +1128,6 @@ L["A character you have logged in on another account: it flashes, beeps and show
 L["A character on another account."] = "另一個帳號上的角色。"
 L["Name-Realm (empty: off)"] = "角色名-伺服器（留空：關閉）"
 L["Test"] = "測試"
-L["No alert character set"] = "未設定提醒角色"
-L["Test sent"] = "測試已送出"
 L["Sends one test alert to your alert character: it should flash, beep and show a banner."] = "對你的提醒角色送出一則測試提醒：它應會閃爍、嗶聲並顯示橫幅。"
 L["Forget"] = "忘記"
 L["Forgotten"] = "已忘記"
@@ -1160,7 +1167,6 @@ L["Click and type a word (sound, invite, map, price) to find a setting. Esc or t
 L["Help: how Wuber finds drivers"] = "說明：Wuber 如何找到司機"
 L["Why you might see few or no drivers, and what helps."] = "你可能看到很少或沒有司機的原因，以及可以怎麼做。"
 L["Opens a short report to copy: your Wuber version, game build, window and the last errors. Other players' names become \"player 1\", \"player 2\" and nothing is sent."] = "開啟一份可複製的簡短報告：你的 Wuber 版本、遊戲版本、視窗與最近的錯誤。其他玩家的名字會變成「玩家 1」、「玩家 2」，不會送出任何內容。"
-L["Report a bug"] = "回報錯誤"
 L["No settings match"] = "沒有符合的設定"
 L["Try another word, like sound, invite or map."] = "試試其他詞，例如音效、邀請或地圖。"
 L["Clears the search and shows every section again."] = "清除搜尋並再次顯示所有區段。"
@@ -1253,7 +1259,6 @@ L["Your badge shows on your card. Pick the crown to show it again."] = "你的�
 L["Back to where you were."] = "返回你剛才的位置。"
 L["Where to get Wuber"] = "哪裡取得 Wuber"
 L["Click the box, then press Ctrl+C to copy the address."] = "點擊方框，然後按 Ctrl+C 複製網址。"
-L["Tips"] = "提示"
 L["A short hint on the Ride tab."] = "「行程」分頁上的簡短提示。"
 L["Show a tip"] = "顯示一則提示"
 L["Shows a short Wuber tip again on the Ride tab."] = "在「行程」分頁再次顯示一則 Wuber 簡短提示。"
@@ -1263,12 +1268,11 @@ L["Opens a short report to copy. Other players' names are left out and nothing i
 L["No tip now: try again out of combat."] = "現在沒有提示：戰鬥結束後再試。"
 L["No tip now: try again after your ride."] = "現在沒有提示：行程結束後再試。"
 L["You have seen every tip."] = "你已看過所有提示。"
-L["Tips are on. The next one shows when you open Wuber."] = "提示已開啟。下一則會在你開啟 Wuber 時顯示。"
 L["Help: finding drivers"] = "說明：尋找司機"
 L["How Wuber finds drivers: why you might see few or none, and what helps."] = "Wuber 如何找到司機：為何你可能看到很少或沒有，以及可以怎麼做。"
 L["Opens a short report to copy. Nothing is sent."] = "開啟一份可複製的簡短報告。不會送出任何內容。"
 
--- UI/Bird.lua (not converted yet)
+-- UI/Bird.lua
 L["Book"] = "預約"
 L["Book this summon instead of flying. The flight map stays open."] = "預約這趟召喚，不用飛。飛行地圖會保持開啟。"
 L["Hide this tip."] = "隱藏此提示。"
@@ -1277,7 +1281,6 @@ L["No more flight master tips. Turn them back on in Settings > Riding > Flight o
 L["No more of these tips. Turn them back on in Settings > Riding > Flight offers."] = "不再顯示這些提示。可在「設定 > 乘車 > 飛行優惠」重新開啟。"
 L["A Wuber driver summons there faster than the flight. Click to book."] = "Wuber 司機的召喚比飛行更快到那裡。點擊預約。"
 L["Skip the bird"] = "跳過飛行"
-L["about 1 min"] = "約 1 分鐘"
 L["Skip the bird: already shown for this flight map."] = "跳過飛行：此飛行地圖已顯示過。"
 L["Skip the bird: off. Turn Flight offers on in Settings, Riding."] = "跳過飛行：已關閉。請在「設定」「乘車」中開啟「飛行優惠」。"
 L["Skip the bird: not in combat."] = "跳過飛行：戰鬥中不顯示。"
@@ -1288,12 +1291,15 @@ L["Skip the bird: no flight map is open."] = "跳過飛行：沒有開啟的飛�
 L["Skip the bird: no room beside the flight map."] = "跳過飛行：飛行地圖旁沒有空間。"
 L["Skip the bird: no driver is open."] = "跳過飛行：沒有開放中的司機。"
 
--- UI/FlightPins.lua (not converted yet)
+-- UI/Bird.lua (not converted yet)
+L["about 1 min"] = "約 1 分鐘"
+
+-- UI/FlightPins.lua
 L["Flight map prices: off in Settings (Riding, Flight offers)."] = "飛行地圖價格：已在設定中關閉（乘車、飛行優惠）。"
 L["Flight map prices: this flight map is not one Wuber knows."] = "飛行地圖價格：這張飛行地圖不是 Wuber 認識的。"
 L["Flight map prices: no open driver summons to a place on this flight map."] = "飛行地圖價格：沒有開放中的司機召喚到這張飛行地圖上的地點。"
 
--- UI/InFlight.lua (not converted yet)
+-- UI/InFlight.lua
 L["Opens Wuber on this driver. You still click Request yourself."] = "在這位司機上開啟 Wuber。你仍須自己點擊「請求」。"
 L["Don't show"] = "不顯示"
 L["No more offers while you fly. To get them back, turn Flight offers off and on in Settings (Riding)."] = "飛行時不再顯示優惠。要恢復，請在設定（乘車）中將「飛行優惠」關閉再開啟。"
@@ -1308,13 +1314,12 @@ L["Mid-flight offer: under 90 seconds left."] = "飛行途中優惠：剩餘不�
 L["Mid-flight offer: no open driver to that place."] = "飛行途中優惠：沒有前往該地點的開放司機。"
 L["Mid-flight offer: no room beside Wuber's window."] = "飛行途中優惠：Wuber 視窗旁沒有空間。"
 
--- UI/Tips.lua (not converted yet)
+-- UI/Tips.lua
 L["Open the screen this tip is about."] = "開啟這則提示所說的畫面。"
 L["Show me"] = "帶我去"
 L["Turn login tips off. Settings > Riding > Tips turns them back on."] = "關閉登入提示。「設定 > 乘車 > 提示」可重新開啟。"
 L["Show the next tip now."] = "立即顯示下一則提示。"
 L["Hide this tip. You won't see it again."] = "隱藏這則提示。你不會再看到它。"
-L["Tip"] = "提示"
 L["TIPS OFF"] = "提示已關閉"
 L["Login tip: off in Settings (Riding, Tips)."] = "登入提示：已在設定中關閉（乘車、提示）。"
 L["Login tip: waits until the first-open guide has run."] = "登入提示：等首次開啟導覽執行完畢。"
@@ -1327,7 +1332,10 @@ L["Login tip: it shows on the Ride tab's first screen."] = "登入提示：顯�
 L["Login tip: shows a few seconds after login."] = "登入提示：登入幾秒後顯示。"
 L["Login tip: waits for the card or guide on screen to close."] = "登入提示：等畫面上的卡片或導覽關閉後顯示。"
 
--- UI/WhatsNew.lua (not converted yet)
+-- UI/Tips.lua (not converted yet)
+L["Tip"] = "提示"
+
+-- UI/WhatsNew.lua
 L["What's new in Wuber 2.4"] = "Wuber 2.4 新功能"
 L["Auto mode is careful now: Wuber invites by itself when a whisper clearly asks for a ride (public chat buyers only if you switch that on). Anything a whisper leaves unclear waits in your list as a lead."] = "自動模式更謹慎了：當密語明確要求行程時，Wuber 會自動邀請（公開聊天買家須由你開啟才會處理）。密語中任何不明確的內容會作為線索留在你的名單中。"
 L["Wuber can whisper back once to a clear public request for a summon to your place. Settings, Driving, \"Whisper back to public requests\" turns it off."] = "Wuber 現在可對明確要求召喚到你所在地點的公開請求回覆一則密語。「設定 > 駕駛 > 『回覆公開請求的密語』」可關閉。"
@@ -1371,12 +1379,14 @@ L["Dims the rest of the map so Wuber's pins stand out."] = "讓地圖其餘部�
 L["Wuber drivers"] = "Wuber 司機"
 L["Leave combat first, then open the map."] = "請先脫離戰鬥，再開啟地圖。"
 
+-- Drive/Core.lua
+L["Cancel"] = "取消"
+L["Yes"] = "是"
+
 -- Drive/Core.lua (not converted yet)
 L["services, trade, lookingforgroup, world, general"] = "services, trade, lookingforgroup, world, general"
 L["services, trade, lookingforgroup"] = "services, trade, lookingforgroup"
 L["Wuber reads public chat channels (Trade, LookingForGroup, Services, World, General) and invites players who seem to want your place. It can misread"] = "Wuber 會讀取公開聊天頻道（交易、尋求組隊、服務、世界、綜合），並邀請似乎想去你所在地點的玩家。它可能誤判"
-L["Cancel"] = "取消"
-L["Yes"] = "是"
 L["our spot"] = "這個地點"
 
 -- Drive/Careful.lua (not converted yet)
@@ -1461,7 +1471,6 @@ L["a ride is in progress"] = "行程進行中"
 L["invites paused"] = "邀請已暫停"
 L["group is full"] = "小隊已滿"
 L["not a full name"] = "不是完整名稱"
-L["in your group"] = "在你的小隊中"
 L["another driver"] = "另一位司機"
 L["never a rider"] = "絕不是乘客"
 L["not served again yet"] = "尚未再次服務"
@@ -1473,11 +1482,21 @@ L["Also answer portal requests is off"] = "「也回應傳送門請求」已關�
 L["nowhere to remember the whisper"] = "沒有地方記住這則密語"
 L["could not send"] = "無法送出"
 
+-- Drive/Queue.lua
+L["Convert to raid"] = "轉為團隊"
+
 -- Drive/Queue.lua (not converted yet)
 L["caster cashier castAt endAt arrivedAt paidAt joinedAt invitedAt greeted thanked reminded short shortTold walked priority gone busy "] = "caster cashier castAt endAt arrivedAt paidAt joinedAt invitedAt greeted thanked reminded short shortTold walked priority gone busy "
-L["Convert to raid"] = "轉為團隊"
 L["left without paying"] = "未付款就離開"
 L["astral recall"] = "astral recall"
+
+-- Drive/Chat.lua
+L["it has a word Wuber doesn't allow (gold selling, links)"] = "含有 Wuber 不允許的字詞（賣金幣、連結）"
+L["it has a long number in it"] = "含有一長串數字"
+L["it has a web address in it"] = "含有網址"
+L["the spam filter refused it"] = "垃圾訊息過濾器拒絕了它"
+L["it is empty"] = "是空的"
+L["No whisper sent by the button showed up in your chat. From now on a whisper goes into the chat box and your Enter sends it."] = "按鈕送出的密語都沒有出現在你的聊天中。從現在起，密語會放進聊天框，由你按 Enter 送出。"
 
 -- Drive/Chat.lua (not converted yet)
 L["{service} - instant summons to {dest} for {price}! Whisper me \"{keyword}\" for an invite."] = "{service} - 即時召喚到 {dest} 只要 {price}！密語我「{keyword}」即可獲得邀請。"
@@ -1508,20 +1527,18 @@ L["any of us"] = "我們任何一人"
 L["no such message"] = "沒有這種訊息"
 L["not a text"] = "不是文字"
 L["Dan Rider"] = "Dan Rider"
-L["dan rider"] = "dan rider"
-L["you left without paying last time"] = "你上次沒付款就離開"
-L["it is empty"] = "是空的"
-L["No whisper sent by the button showed up in your chat. From now on a whisper goes into the chat box and your Enter sends it."] = "按鈕送出的密語都沒有出現在你的聊天中。從現在起，密語會放進聊天框，由你按 Enter 送出。"
 
 -- Drive/Trade.lua (not converted yet)
 L["Somebody"] = "有人"
 
--- Drive/Service.lua (not converted yet)
+-- Drive/Service.lua
 L["Paused: away"] = "已暫停：離開"
 L["Paused: in an instance"] = "已暫停：在副本中"
 L["Paused: on a flight"] = "已暫停：飛行中"
 L["Paused: crew not complete"] = "已暫停：車隊不完整"
 L["Open needs 2 others in your group to click the portal: invite them from Crew."] = "「開放」需要你的小隊中另有 2 人來點擊傳送門：從「車隊」邀請他們。"
+
+-- Drive/Service.lua (not converted yet)
 L["is not a Warlock"] = "不是術士"
 L["does not know the summoning spell"] = "不知道召喚法術"
 L["has no Soul Shards"] = "沒有靈魂碎片"
@@ -1548,8 +1565,7 @@ L["asks for another place; waits for your click"] = "要求另一個地點；等
 L["clear request; Invite public chat riders is off"] = "明確的請求；「邀請公開頻道的乘客」已關閉"
 L["clear request; you invite riders yourself"] = "明確的請求；由你自己邀請乘客"
 
--- Drive/Ready.lua (not converted yet)
-L["you are on our blocked list"] = "你在我們的封鎖名單上"
+-- Drive/Ready.lua
 L["Your old summoning addon is still on: it drives until you switch it off."] = "你舊的召喚插件仍在運作：在你關閉它之前，它負責駕駛。"
 L["Another addon drives for Wuber now."] = "現在由另一個插件替 Wuber 駕駛。"
 L["Set up driving to run a summoning service with a Warlock friend."] = "設定駕駛，和術士朋友一起經營召喚服務。"
@@ -1558,24 +1574,27 @@ L["Choose"] = "選擇"
 L["Choose who summons"] = "選擇誰負責召喚"
 L["Crew not set up yet: who summons with you?"] = "尚未設定車隊：誰與你一起召喚？"
 L["Set up my crew"] = "設定我的車隊"
-L["Crew"] = "車隊"
 L["Hearing Wuber from all of them."] = "能從他們所有人那裡聽到 Wuber。"
+L["Crew"] = "車隊"
 L["Knows the summoning spell."] = "已學會召喚法術。"
 L["The summoning spell isn't known yet: a Warlock trainer teaches it at level 20."] = "尚未學會召喚法術：術士訓練師在等級 20 教授。"
 L["The Soul Shard count can't be read."] = "無法讀取靈魂碎片數量。"
 L["No Soul Shards: Drain Soul a mob as it dies to make one."] = "沒有靈魂碎片：對正在死亡的怪物使用吸取靈魂可獲得一個。"
-L[" - riders bring a friend"] = " - 乘客可帶朋友"
 L["Me as caster"] = "我來施法"
 L["Whoever clicks casts."] = "誰點擊誰施法。"
 L["You lead the group: this window invites riders."] = "你是小隊隊長：此視窗負責邀請乘客。"
 L["Another window leads and invites; this one helps."] = "另一個視窗負責領導與邀請；這個負責協助。"
-L["Someone else"] = "其他人"
 L["Whispers go out when you click the big button."] = "點擊大按鈕時送出密語。"
 L["Whispers go in the chat box: Enter sends each one."] = "密語放在聊天框：按 Enter 送出每一則。"
 L["Whispers are off: riders are told nothing."] = "密語已關閉：不通知乘客。"
 L["Another addon now drives for Wuber: your driving is closed."] = "另一個插件現在替 Wuber 駕駛：你的駕駛已關閉。"
 
--- Drive/Raid.lua (not converted yet)
+-- Drive/Ready.lua (not converted yet)
+L["you are on our blocked list"] = "你在我們的封鎖名單上"
+L[" - riders bring a friend"] = " - 乘客可帶朋友"
+L["Someone else"] = "其他人"
+
+-- Drive/Raid.lua
 L["Make or join a raid first."] = "請先建立或加入團隊。"
 L["You need lead or assist"] = "你需要隊長或助理權限"
 L["Raid summons stopped: you're back to selling summons."] = "團隊召喚已停止：你回到販售召喚。"
@@ -1584,18 +1603,13 @@ L["Raid summons stopped: the crew captain left the group."] = "團隊召喚已�
 L["Raid summons paused: you need lead or assist."] = "團隊召喚已暫停：你需要隊長或助理權限。"
 L["Nobody runs raid summons in your group."] = "你的小隊中沒有人進行團隊召喚。"
 
--- Drive/Log.lua (not converted yet)
-L["%d %s · %d wrong"] = "%d %s · %d 個錯誤"
-L["Fri"] = "週五"
-L["Mon"] = "週一"
-L["Sat"] = "週六"
-L["Sun"] = "週日"
-L["Thu"] = "週四"
-L["Tue"] = "週二"
-L["Wed"] = "週三"
+-- Drive/Log.lua
 L["last 7 days"] = "過去 7 天"
 L["%s, this window: %d rides, %s in %.1f open hours%s; %d riders seen (%d for %s)."] = "%s，此視窗：%d 趟行程，收入 %s，開放 %.1f 小時%s；看到 %d 位乘客（%d 位前往 %s）。"
 L["The heatmap (gold per open hour, by weekday and hour) is in the Drive tab: Earnings."] = "熱度圖（依星期與小時的每開放小時金幣）在「駕駛」分頁：收入。"
+
+-- Drive/Log.lua (not converted yet)
+L["%d %s · %d wrong"] = "%d %s · %d 個錯誤"
 
 -- Drive/Cast.lua (not converted yet)
 L["Answer"] = "回覆"
@@ -1629,7 +1643,7 @@ L["place changed"] = "地點已更改"
 L["summon pending"] = "召喚待處理"
 L["nobody listed"] = "名單上沒有人"
 
--- Drive/Plan.lua (not converted yet)
+-- Drive/Plan.lua
 L["waiting for them to accept it"] = "等待對方接受"
 L["no second summon while it is up: it would waste a Soul Shard"] = "召喚進行中不再發第二次：會浪費一顆靈魂碎片"
 L["they open a trade with any of you and type the gold"] = "他們對你們任何一人開啟交易並輸入金額"
@@ -1649,28 +1663,18 @@ L["click: accepts the trade"] = "點擊：接受交易"
 L["click Trade in the trade window"] = "在交易視窗點擊「交易」"
 L["you put something in - accept by hand"] = "你放了東西進去 - 請手動接受"
 L["accept by hand if that is fine"] = "若沒問題請手動接受"
-L["asks the raid to click, "] = "請團隊點擊，"
-L["calls the clickers, "] = "呼叫點擊者，"
 L["a moment - making sure no other summoner takes them"] = "稍候 - 確保沒有其他召喚者帶走他們"
 L["the raid clicks the portal"] = "團隊點擊傳送門"
 L["CLICK THE PORTAL"] = "點擊傳送門"
-L["a Warlock"] = "一位術士"
 L["nobody is summoned: tap Resume"] = "沒有人被召喚：點「繼續」"
 L["No Soul Shards on this Warlock"] = "這位術士沒有靈魂碎片"
 L["the other summoners take the raiders"] = "其他召喚者帶走團隊成員"
-L[" raider wants"] = " 位團員想要"
-L[" raiders want"] = " 位團員想要"
 L["your summoners take them in turn"] = "你的召喚者會輪流帶走他們"
 L["Raid summons - nobody waiting"] = "團隊召喚 - 沒有人在等"
 L["raiders say 123 in raid chat to ask"] = "團員在團隊頻道說 123 來請求"
 L["your crew clicks the portal"] = "你的車隊點擊傳送門"
-L["your crew"] = "你的車隊"
-L["tells the price, "] = "告知價格，"
-L[", then Enter sends the price"] = "，然後按 Enter 送出價格"
 L["click, then press Enter to send it"] = "點擊，然後按 Enter 送出"
-L["Your crew"] = "你的車隊"
 L["click the portal here when it opens"] = "傳送門開啟時在這裡點擊"
-L["Your Warlock"] = "你的術士"
 L["asked in chat - click the portal when it opens"] = "在聊天中詢問 - 傳送門開啟時點擊"
 L["click the portal when it opens"] = "傳送門開啟時點擊"
 L["Closed"] = "已關閉"
@@ -1681,6 +1685,17 @@ L["Tap Open below to start taking riders"] = "點下方「開放」開始接乘�
 L["Tap Start below to begin raid summons"] = "點下方「開始」開始團隊召喚"
 L["tap Open below"] = "點下方「開放」"
 L["tap Start below"] = "點下方「開始」"
+
+-- Drive/Plan.lua (not converted yet)
+L["asks the raid to click, "] = "請團隊點擊，"
+L["calls the clickers, "] = "呼叫點擊者，"
+L["a Warlock"] = "一位術士"
+L[" raider wants"] = " 位團員想要"
+L[" raiders want"] = " 位團員想要"
+L["your crew"] = "你的車隊"
+L["tells the price, "] = "告知價格，"
+L[", then Enter sends the price"] = "，然後按 Enter 送出價格"
+L["Your Warlock"] = "你的術士"
 
 -- Drive/AutoLines.lua (not converted yet)
 L["the same line went to them under 10 minutes ago"] = "同一行不到 10 分鐘前已送給他們"
@@ -1698,7 +1713,6 @@ L["a lead, not a rider"] = "是線索，不是乘客"
 L["not waiting in your line"] = "沒有在你的隊列中等待"
 L["not a rider in your group"] = "不是你小隊中的乘客"
 L["already in your group"] = "已在你的小隊中"
-L["not in your group"] = "不在你的小隊中"
 L["a crew member"] = "車隊成員"
 L["pay reminders are off"] = "付款提醒已關閉"
 L["not landed yet"] = "尚未降落"
@@ -1711,16 +1725,18 @@ L["already told on this ride"] = "這趟行程已告知過"
 L["already greeted"] = "已問候過"
 L["no words to send"] = "沒有可送出的文字"
 
--- Drive/Button.lua (not converted yet)
-L["secure attribute"] = "secure attribute"
+-- Drive/Button.lua
 L["Paused during combat"] = "戰鬥中暫停"
 L["the button works again after the fight"] = "戰鬥後按鈕恢復運作"
 L["A click presses Trade in the trade window."] = "點擊會在交易視窗按下「交易」。"
 L["Nothing to click right now: the button says what comes next."] = "現在沒有可點擊的：按鈕會說明下一步。"
 L["Wuber driving"] = "Wuber 駕駛"
-L["Regular"] = "Regular"
 L["Does what it says: one click, one step."] = "說到做到：一次點擊，一個步驟。"
 L["The big button"] = "大按鈕"
+
+-- Drive/Button.lua (not converted yet)
+L["secure attribute"] = "secure attribute"
+L["Regular"] = "Regular"
 L["skipped and blocked by hand"] = "已略過並手動封鎖"
 L[". They are still in the group: right-click their portrait to remove them."] = "。他們仍在小隊中：右鍵點擊其頭像可移出。"
 L["off screen"] = "畫面外"
@@ -1734,9 +1750,7 @@ L["drive cancel"] = "drive cancel"
 L["drive rating"] = "drive rating"
 L["Another addon"] = "另一個插件"
 
--- Drive/Bell.lua (not converted yet)
-L["No player named '%s' is currently playing."] = "目前沒有名為 '%s' 的玩家在線上。"
-L["not one of your crew - Settings > Driving > Alert character > Forget, then Test from a crew window, trusts a new crew"] = "不是你的車隊成員 - 「設定 > 駕駛 > 提醒角色 > 忘記」，然後從車隊視窗「測試」，即可信任新車隊"
+-- Drive/Bell.lua
 L["Wuber - click to dismiss"] = "Wuber - 點擊關閉"
 L["Alert"] = "提醒"
 L["Click to hide this banner. The alert count stays until you click it."] = "點擊隱藏此橫幅。提醒計數會保留到你點擊它。"
@@ -1745,9 +1759,13 @@ L["Click to clear the alert count and close this box."] = "點擊清除提醒計
 L["not ready"] = "尚未就緒"
 L["no such name"] = "沒有這個名字"
 L["no alert character set"] = "未設定提醒角色"
+
+-- Drive/Bell.lua (not converted yet)
+L["No player named '%s' is currently playing."] = "目前沒有名為 '%s' 的玩家在線上。"
+L["not one of your crew - Settings > Driving > Alert character > Forget, then Test from a crew window, trusts a new crew"] = "不是你的車隊成員 - 「設定 > 駕駛 > 提醒角色 > 忘記」，然後從車隊視窗「測試」，即可信任新車隊"
 L["Test - the alert works"] = "測試 - 提醒運作正常"
 
--- Drive/Commands.lua (not converted yet)
+-- Drive/Commands.lua
 L["Removing riders after their ride"] = "行程結束後移除乘客"
 L["Opening the trade for a rider who landed"] = "為已降落的乘客開啟交易"
 L["Listing people who ask for a summon in public chat"] = "列出在公開聊天要求召喚的人"
@@ -1757,6 +1775,7 @@ L["Blocking riders who leave without paying"] = "封鎖未付款就離開的乘�
 L["Telling blocked players why"] = "告知被封鎖的玩家原因"
 L["Reminding riders who haven't paid"] = "提醒尚未付款的乘客"
 L["Only casting with a Soul Shard"] = "僅在有靈魂碎片時施法"
+L["Sounds"] = "音效"
 L["Inviting riders who whisper you or ask in the app"] = "邀請對你密語或在應用程式詢問的乘客"
 L["Counting a smaller payment as paid"] = "把較小的付款算作已付"
 L["Accepting your crew's invites"] = "接受你車隊的邀請"
@@ -1770,11 +1789,9 @@ L["Can't open right now."] = "現在無法開放。"
 L["Can't close right now."] = "現在無法關閉。"
 L["Open: raid summons. Raiders who say 123 in raid chat are summoned at no charge."] = "開放：團隊召喚。在團隊頻道說 123 的團員會被不收費召喚。"
 L["Closed. Nobody is invited or asked to pay."] = "已關閉。不邀請任何人，也不要求付款。"
-L["your crew's Warlock"] = "你車隊的術士"
 L["Paused: nobody is summoned until you resume."] = "已暫停：在你繼續前不會召喚任何人。"
 L["Paused: nobody new is invited. Riders already with you carry on."] = "已暫停：不邀請新乘客。已在你身邊的乘客會繼續。"
 L["Resumed."] = "已繼續。"
-L[" (where you stand)"] = " （你所在位置）"
 L["Your crew is cleared."] = "你的車隊已清除。"
 L["You left the crew."] = "你已離開車隊。"
 L["The crew wizard isn't loaded."] = "車隊設定精靈尚未載入。"
@@ -1789,38 +1806,42 @@ L["You are the main caster (the next Warlock takes over when you can't)."] = "�
 L["No Soul Shard warning."] = "沒有靈魂碎片警告。"
 L["Key removed."] = "按鍵已移除。"
 L["Escape can't be the big button's key. The key was removed."] = "Esc 不能當大按鈕的按鍵。按鍵已移除。"
-L[" after this fight."] = " 於本場戰鬥後。"
 L["Open first."] = "請先開放。"
-L["blocked by hand"] = "手動封鎖"
 L["Wuber can't whisper by itself on this game: whispers go by the button (macro) or the chat box."] = "Wuber 在這個遊戲版本無法自行密語：密語會透過按鈕（巨集）或聊天框送出。"
-L["the summoning spell"] = "召喚法術"
-L[", which isn't in this spellbook."] = "，不在這本法術書中。"
 L["No alert character."] = "沒有提醒角色。"
+L["No alert character set"] = "未設定提醒角色"
+L["Test sent"] = "測試已送出"
 L["This window forgot the crews it alerted for."] = "此視窗已忘記它曾提醒過的車隊。"
 L["Counts reset."] = "計數已重設。"
 L["This version can't switch modes."] = "此版本無法切換模式。"
-L["not now"] = "現在不行"
 L["Selling summons."] = "販售召喚中。"
 L["No summoner chosen: pick a Warlock friend in the crew wizard."] = "尚未選擇召喚者：請在車隊設定精靈中選一位術士朋友。"
 L["You summon (no summoners chosen)."] = "你自己召喚（未選擇召喚者）。"
-L[" - switched off"] = " - 已關閉"
 L["Everything the game refused before is tried again."] = "先前遊戲拒絕的一切都會重試。"
-L[", paused"] = "，已暫停"
 L["The big button is shown."] = "大按鈕已顯示。"
 L["The big button stays where it is."] = "大按鈕留在原處。"
 L["Shift-drag the big button to move it."] = "Shift+拖曳大按鈕可移動它。"
 L["The big button is back in the middle."] = "大按鈕已回到中央。"
 
--- UI/Driver/State.lua (not converted yet)
-L["Stations"] = "站點"
+-- Drive/Commands.lua (not converted yet)
+L["your crew's Warlock"] = "你車隊的術士"
+L[" (where you stand)"] = " （你所在位置）"
+L[" after this fight."] = " 於本場戰鬥後。"
+L["blocked by hand"] = "手動封鎖"
+L["the summoning spell"] = "召喚法術"
+L[", which isn't in this spellbook."] = "，不在這本法術書中。"
+L["not now"] = "現在不行"
+L[" - switched off"] = " - 已關閉"
+L[", paused"] = "，已暫停"
+
+-- UI/Driver/State.lua
+L["another addon"] = "其他插件"
 L["Choose who summons first: a Warlock has to cast"] = "請先選擇誰召喚：必須由術士施法"
 L["You need lead or assist in your raid"] = "你在團隊中需要隊長或助理權限"
 L["Set up driving first"] = "請先設定駕駛"
 L["Your old summoning addon is still on"] = "你舊的召喚插件仍在運作"
 L["Another addon drives for you right now"] = "目前由另一個插件替你駕駛"
 L["Your captain starts and stops the raid summons."] = "由你的隊長開始與停止團隊召喚。"
-L[" rider is"] = " 位乘客"
-L[" riders are"] = " 位乘客"
 L["Tip: put the word Wuber in any advert you type yourself. Wuber players' addons hear it and find you."] = "提示：在你自己輸入的任何廣告中加入「Wuber」一詞。使用 Wuber 的玩家的插件會聽到並找到你。"
 L["Only your crew's Warlocks can pause"] = "只有你車隊的術士可以暫停"
 L["Couldn't make the advert"] = "無法製作廣告"
@@ -1834,7 +1855,11 @@ L["Advertise!"] = "廣告！"
 L["In combat"] = "戰鬥中"
 L["No channel"] = "沒有頻道"
 
--- UI/Driver/Rows.lua (not converted yet)
+-- UI/Driver/State.lua (not converted yet)
+L[" rider is"] = " 位乘客"
+L[" riders are"] = " 位乘客"
+
+-- UI/Driver/Rows.lua
 L["summon accepted"] = "召喚已接受"
 L["declined: summon again?"] = "已拒絕：再召喚一次？"
 L["summon declined"] = "召喚被拒絕"
@@ -1850,6 +1875,7 @@ L["is here (no ride)"] = "在這裡（沒有行程）"
 L["paid, left"] = "已付款，已離開"
 L["added by you"] = "由你加入"
 L["in chat"] = "在聊天中"
+L["in your group"] = "在你的小隊中"
 L["Booked through the Wuber app."] = "透過 Wuber 應用程式預約。"
 L["Click: options."] = "點擊：選項。"
 L["Click: invite them."] = "點擊：邀請他們。"
@@ -1863,13 +1889,15 @@ L["asked for a summon"] = "要求了召喚"
 L["Right-click: take off the list (nothing is said)."] = "右鍵：從名單移除（不會說任何話）。"
 L["Options"] = "選項"
 L["Rider"] = "乘客"
-L["%s asked without the app. Tap: your next big-button click whispers them how to get Wuber"] = "%s 未使用應用程式就詢問。點擊：你下次點擊大按鈕時會密語告訴他們如何取得 Wuber"
 L["Queued: your next big-button click whispers %s how to get Wuber. Tap again to cancel."] = "已排入隊列：你下次點擊大按鈕時，會密語告訴 %s 如何取得 Wuber。再次點擊可取消。"
 L["Invite to Wuber"] = "邀請使用 Wuber"
 L["Next click sends"] = "下次點擊會送出"
 L["whispered you"] = "密語了你"
 
--- UI/Driver/Build.lua (not converted yet)
+-- UI/Driver/Rows.lua (not converted yet)
+L["%s asked without the app. Tap: your next big-button click whispers them how to get Wuber"] = "%s 未使用應用程式就詢問。點擊：你下次點擊大按鈕時會密語告訴他們如何取得 Wuber"
+
+-- UI/Driver/Build.lua
 L["Soul Shards"] = "靈魂碎片"
 L["No charge for your raid"] = "對你的團隊不收費"
 L["Price and place"] = "價格與地點"
@@ -1881,9 +1909,8 @@ L["Raiders your Warlocks summoned in the last six hours. Click for your earnings
 L["Gold and (rides) since midnight. Click for your earnings: which hours pay best."] = "午夜以來的金幣與（行程）。點擊查看收入：哪些時段最賺。"
 L["Skip"] = "略過"
 L["this rider"] = "這位乘客"
-L["Opening"] = "開啟中"
-L["Starting"] = "開始中"
 L["Start"] = "開始"
+L["Stop"] = "停止"
 L["Stop raid summons. Nobody new is queued; your Warlocks' buttons go quiet."] = "停止團隊召喚。不再排入新人；你術士的按鈕會安靜下來。"
 L["Start raid summons: raiders who type 123 (or summ) in raid chat, or ask in Wuber, are queued and your Warlocks summon them one by one. No charge, no adverts, no invites."] = "開始團隊召喚：在團隊頻道輸入 123（或 summ）或在 Wuber 中詢問的團員會排入隊列，你的術士會逐一召喚他們。不收費、不廣告、不邀請。"
 L["Stop taking riders. If riders are still with you, Wuber asks first. You vanish from the map."] = "停止接乘客。若仍有乘客在你身邊，Wuber 會先詢問。你會從地圖上消失。"
@@ -1902,7 +1929,6 @@ L["Riders"] = "乘客"
 L["Tip: hold a name (or tap its Options button) for more."] = "提示：按住名字（或點它的「選項」按鈕）可看更多。"
 L["A Warlock in your crew: summons and clicks."] = "你車隊中的術士：負責召喚與點擊。"
 L["A helper in your crew: clicks the portal."] = "你車隊中的幫手：負責點擊傳送門。"
-L["Soul Shard"] = "靈魂碎片"
 L["Who summons and clicks with you. Add friends or your own other characters."] = "與你一起召喚與點擊的人。可加入朋友或你自己的其他角色。"
 L["Messages"] = "訊息"
 L["What Wuber whispers to riders (greeting, price, thanks...). Change any of them."] = "Wuber 對乘客的密語（問候、價格、感謝等）。每一則都可更改。"
@@ -1941,13 +1967,16 @@ L["Any class can click a Warlock's portal. When a friend adds you to their crew,
 L["Wuber requests"] = "Wuber 請求"
 L["No Wuber requests yet"] = "還沒有 Wuber 請求"
 
--- UI/Driver/Draw.lua (not converted yet)
+-- UI/Driver/Build.lua (not converted yet)
+L["Opening"] = "開啟中"
+L["Starting"] = "開始中"
+L["Soul Shard"] = "靈魂碎片"
+
+-- UI/Driver/Draw.lua
 L["Running"] = "運作中"
 L["Stopped"] = "已停止"
 L[" Each summon uses one."] = " 每次召喚會用掉一個。"
-L["Your captain"] = "你的隊長"
 L["summoned tonight"] = "今晚已召喚"
-L["Summoners"] = "Summoners"
 L["no Wuber"] = "沒有 Wuber"
 L["Ready to summon?"] = "準備好召喚了嗎？"
 L["Pick who summons: tap Warlocks"] = "選擇誰召喚：點擊術士"
@@ -1963,18 +1992,15 @@ L["Won't be served again. Undo it in Blocked."] = "不會再服務。可在「�
 L["Dismiss"] = "忽略"
 L["Hide this card without blocking."] = "隱藏此卡片而不封鎖。"
 L["PvP nearby"] = "附近有 PvP"
-L[" a few minutes ago"] = " 幾分鐘前"
 L["An enemy player who can attack you showed near your summon spot."] = "一位能攻擊你的敵方玩家出現在你的召喚點附近。"
 L["PvP nearby · riders are warned"] = "附近有 PvP · 已警告乘客"
 L["All places"] = "所有地點"
 L["Show the riders for every place your crew summons to."] = "顯示你車隊召喚到的每個地點的乘客。"
-L[" (not enough people there to click the portal yet)."] = " （那裡的人還不夠點擊傳送門）。"
 L["Tap All to see every rider"] = "點「全部」查看所有乘客"
 L["You're closed"] = "你已關閉"
 L["Riders who ask show up here"] = "詢問的乘客會顯示在這裡"
 L["No new invites until you resume"] = "在你繼續前不會有新邀請"
 L["Waiting for riders"] = "等待乘客"
-L["Me"] = "我"
 L["Tip: join the Wuber community for more visibility"] = "提示：加入 Wuber 社群可提高曝光"
 L["The Wuber community's member list (Guild & Communities, J) helps riders on other realm copies find you. "] = "Wuber 社群的成員名單（公會與社群，J）能幫助其他伺服器副本上的乘客找到你。 "
 L["Wuber community"] = "Wuber 社群"
@@ -1987,9 +2013,15 @@ L["Open Guild & Communities (J) to accept"] = "開啟公會與社群（J）來�
 L["Your old addon is driving"] = "你的舊插件正在駕駛"
 L["Your old addon answers Wuber requests until you switch it off."] = "你的舊插件會回應 Wuber 請求，直到你把它關閉。"
 
--- UI/Driver/Raid.lua (not converted yet)
+-- UI/Driver/Draw.lua (not converted yet)
+L["Your captain"] = "你的隊長"
+L[" a few minutes ago"] = " 幾分鐘前"
+L[" (not enough people there to click the portal yet)."] = " （那裡的人還不夠點擊傳送門）。"
+
+-- UI/Driver/Raid.lua
 L["Adds them to the summon queue by hand. Only for someone who asked (in voice, say): nobody is queued who didn't ask."] = "手動把他們加入召喚隊列。僅限曾詢問的人（例如透過語音）：沒有詢問的人不會被排入。"
 L["Raid member"] = "團隊成員"
+L["Summoners"] = "Summoners"
 L["Change"] = "更改"
 L["Change summoners"] = "更改召喚者"
 L["Tick the Warlocks in your raid who summon, and set who casts first."] = "勾選團隊中負責召喚的術士，並設定誰先施法。"
@@ -2010,27 +2042,41 @@ L["Raiders type 123 in raid chat, or tap Request a summon"] = "團員在團隊�
 L["click: summon next"] = "點擊：召喚下一位"
 L["Nobody waiting: raiders type 123 in raid chat"] = "沒有人在等：團員在團隊頻道輸入 123"
 
--- UI/Driver/Console.lua (not converted yet)
+-- UI/Driver/Console.lua
 L["no frame"] = "沒有框架"
 L["Clicks the portal."] = "點擊傳送門。"
 L["Summons and clicks."] = "召喚並點擊。"
+L[" No Wuber: nobody sees their Soul Shards."] = " 沒有 Wuber：沒人能看到其靈魂碎片。"
+L[" Casts the next summon."] = " 施放下一次召喚。"
+L[" Not heard from for a while."] = " 已有一段時間沒有回應。"
+L["\nThis shift: %s.\nClick: your crew."] = "\n本班次：%s。\n點擊：你的車隊。"
 L["no clicks yet"] = "尚未點擊"
 L["Today's takings"] = "今日收入"
 L["What this character was paid since midnight. Earnings has the rest."] = "這個角色自午夜起收到的款項。其餘在「收入」。"
+L["Auto-invites"] = "自動邀請"
 L["Invites Wuber sent by itself after a clear request, and how many of them you marked as wrong."] = "Wuber 在明確請求後自動送出的邀請，以及你把其中多少標記為錯誤。"
 L["Your title"] = "你的頭銜"
 L["Verified summons count once a rider who asked through Wuber arrives by your summon: once per rider a day, never your crew."] = "已驗證的召喚：當透過 Wuber 詢問的乘客因你的召喚抵達時計一次：每位乘客每天一次，不含你的車隊。"
+L[" The next title comes at %s."] = " 下一個頭銜將在%s獲得。"
+L["Me"] = "我"
+L["Today's takings · %s"] = "今日收入 · %s"
+L["%d sec"] = "%d秒"
+L["about %s"] = "約%s"
+L["Your summons: %s"] = "你的召喚：%s"
+L["Request to arrival, averaged over your last %d counted summons. Counted: no queue, arrived, paid by trade. Cast to arrival: %s."] = "從請求到抵達，為你最近%d次計入的召喚的平均值。計入條件：無排隊、已抵達、透過交易付款。從施放到抵達：%s。"
 L["Your summons"] = "你的召喚"
--- L["1 summon"] = "1 summon"
+L["%d summon"] = "%d次召喚"
+L["%d summons"] = "%d次召喚"
+L["%d to %s"] = "距%2$s：%1$d"
 L["Open a few hours to find your best ones"] = "開放幾個小時，找出你最賺的時段"
 L["Top window: %02d:00–%02d:00"] = "最佳時段：%02d:00–%02d:00"
 L["Hide the driver window."] = "隱藏司機視窗。"
 L["Wuber Drive"] = "Wuber 駕駛"
 
--- UI/Driver/Screens.lua (not converted yet)
+-- UI/Driver/Screens.lua
 L["Back to your driver console."] = "返回你的司機控制台。"
 
--- UI/Driver/Wizard.lua (not converted yet)
+-- UI/Driver/Wizard.lua
 L["Just me"] = "只有我"
 L["You need two others in your group to click."] = "你的小隊中需要另外兩人來點擊。"
 L["You need two others in your group to click the portal before you can open."] = "你的小隊中需要另外兩人點擊傳送門，才能開放。"
@@ -2092,6 +2138,7 @@ L["Whoever clicks first"] = "誰先點擊誰施法"
 L["On: no main caster. Any ticked Warlock casts when they click their big button first. Click again for the order above."] = "開啟：沒有主要施法者。任何勾選的術士先點擊自己的大按鈕時就施法。再次點擊可回到上面的順序。"
 L["I have a second account to alert"] = "我有第二個帳號要提醒"
 L["A character on another account that flashes and beeps when one of your windows needs a click. Set it in Settings."] = "另一個帳號上的角色，在你的某個視窗需要點擊時會閃爍並發出嗶聲。在設定中設定。"
+L["Alert character"] = "提醒角色"
 L["main caster"] = "主要施法者"
 L["not heard lately"] = "近期無回應"
 L["Tick to summon"] = "勾選以召喚"
@@ -2106,10 +2153,14 @@ L["You're set up. Press Open when you're ready."] = "設定完成。準備好時
 L["Finish the setup. Nobody is ticked to summon yet: your console will ask you to choose."] = "完成設定。還沒有人被勾選為召喚者：你的控制台會請你選擇。"
 L["Finish the setup and go back to your console. Press Open there to take riders."] = "完成設定並返回控制台。在那裡按「開放」接乘客。"
 
--- UI/Driver/Crew.lua (not converted yet)
+-- UI/Driver/Crew.lua
+L["No more riders for %s"] = "%s已沒有乘客了"
+L["Summoning at %s again"] = "再次在%s召喚"
 L["Summon here"] = "在此召喚"
+L["On: riders who want %s are summoned there. Off: they're told the places you do summon to."] = "開：想去%s的乘客會被召喚到那裡。關：會告知他們你召喚的地點。"
 L["Station"] = "站點"
 L["no summoner"] = "沒有召喚者"
+L["Stations"] = "站點"
 L["Your crew's summoners stand in different places. Each Warlock summons riders who want the place they stand in."] = "你車隊的召喚者站在不同的地方。每位術士召喚想去他所站位置的乘客。"
 L["one price for all"] = "全部統一價格"
 L[" · off"] = " · 關閉"
@@ -2117,12 +2168,16 @@ L[" · ready"] = " · 就緒"
 L[" · riders bring a friend"] = " · 乘客帶朋友"
 L["A summoner and two more to click the portal are there."] = "一位召喚者和另外兩位點擊傳送門的人都在那裡。"
 L["Fewer than three there: riders are asked to bring a friend to click the portal."] = "那裡不到三人：會請乘客帶朋友來點擊傳送門。"
+L["Your crew"] = "你的車隊"
 L["In your crew"] = "在你的車隊中"
+L["%s is out of your crew"] = "%s已不在你的車隊中"
 L["Takes them out of your crew. They're told, and are treated like anyone else again."] = "把他們移出你的車隊。對方會收到通知，並恢復按一般玩家處理。"
 L["In your group"] = "在你的小隊中"
+L["%s added as a helper (without Wuber)"] = "%s已加入為幫手（沒有Wuber）"
+L["Crew is full (%d players)"] = "車隊已滿（%d名玩家）"
 L["Sends them a crew offer. They tap Yes in their Wuber. No answer? You can add them anyway as a helper."] = "向他們送出車隊邀請。他們在自己的 Wuber 點「是」。沒有回應？你仍可把他們作為幫手加入。"
 L["Fair split"] = "公平分帳"
--- L["By clicks: the Warlocks who cast share their part by casts, everyone else by portal clicks. Equal: everyone who cast or "] = "By clicks: the Warlocks who cast share their part by casts, everyone else by portal clicks. Equal: everyone who cast or "
+L["By clicks: the Warlocks who cast share their part by casts, everyone else by portal clicks. Equal: everyone who cast or clicked gets the same. Wuber never moves gold: pay your helpers by trade."] = "依點擊：施法的術士依施法次數分得自己的份額，其他人依點擊傳送門的次數分配。平均：所有施法或點擊的人獲得相同份額。Wuber從不轉移金幣：請透過交易向幫手支付。"
 L["How the shift's gold is split"] = "輪班金幣如何分配"
 L["Shown on the end-of-shift card."] = "顯示在輪班結束卡片上。"
 L["By clicks"] = "依點擊"
@@ -2139,9 +2194,13 @@ L["Click again to leave"] = "再次點擊以離開"
 L["You left the crew"] = "你已離開車隊"
 L["You stop helping this captain: no more portal calls, their invites aren't accepted for you. Click twice."] = "你不再協助這位隊長：不再收到傳送門呼叫，也不會替你接受他們的邀請。點擊兩次。"
 L["Your crew. Warlocks cast and click; others click the portal. Each says yes once."] = "你的車隊。術士施法並點擊；其他人點擊傳送門。每人答應一次。"
+L["You're in %s's crew: you get the call to click the portal, and their invites are accepted for you."] = "你在%s的車隊中：你會收到點擊傳送門的通知，對方的邀請會自動替你接受。"
+L["captain"] = "隊長"
+L["not in your group"] = "不在你的小隊中"
+L["offline"] = "離線"
 L["Just you"] = "只有你"
 
--- UI/Driver/Messages.lua (not converted yet)
+-- UI/Driver/Messages.lua
 L["Greeting"] = "問候"
 L["when you start their summon"] = "當你開始他們的召喚時"
 L["Price"] = "價格"
@@ -2183,6 +2242,8 @@ L["Only to a rider who asked you and is in your group. When it cannot go by itse
 L["Send You're next by itself"] = "自動送出「輪到你了」"
 L["Wuber whispers it without your click to a rider without the app who is first in your line and has waited 10 seconds, once per ride."] = "Wuber 不需你點擊，就把它密語給沒有應用程式、排在你隊列第一位且已等了 10 秒的乘客，每趟行程一次。"
 L["Only to a rider who whispered you and waits for room. Skipped when it cannot go, such as in combat. Off: never sent."] = "只送給密語過你且在等空位的乘客。無法送出時（例如戰鬥中）會略過。關閉：不會送出。"
+L["dan rider"] = "dan rider"
+L["you left without paying last time"] = "你上次沒付款就離開"
 L["Typing your own adverts in Trade? Put Wuber in them: other Wuber players' addons hear it and add you, so riders find you."] = "在交易頻道自己輸入廣告？請加入 Wuber：其他 Wuber 玩家的插件會聽到並加你，乘客就能找到你。"
 L["Type it as you'd say it. Tap a chip below to put in the rider's name, your price and so on."] = "照你平常說話的方式輸入。點擊下方的標籤可插入乘客名字、你的價格等。"
 L["Your message"] = "你的訊息"
@@ -2212,16 +2273,25 @@ L["Saved"] = "已儲存"
 L["Saved · your crew uses it too"] = "已儲存 · 你的車隊也使用"
 L["Uses this message from now on. If you lead the crew, every window of your crew uses it too."] = "從現在起使用這則訊息。若你是車隊隊長，車隊的每個視窗也會使用它。"
 L["Your whispers. Tap one to change it."] = "你的密語。點擊一則可更改。"
-L["Sent "] = "已送出 "
 L["Players Wuber won't invite or summon. Your crew shares this list."] = "Wuber 不會邀請或召喚的玩家。你的車隊共用此名單。"
 L["Nobody blocked"] = "沒有被封鎖的人"
 L["Unblock"] = "解除封鎖"
 L["They can ask you for summons again. Your crew is told too."] = "他們可以再次向你要求召喚。你的車隊也會收到通知。"
-L["no reason given"] = "未說明原因"
 L["Riders who leave without paying are not blocked by themselves: that switch is off in Settings."] = "未付款就離開的乘客不會被自動封鎖：該開關在設定中已關閉。"
 L["Riders who leave without paying are blocked by themselves."] = "未付款就離開的乘客會被自動封鎖。"
 
--- UI/Driver/Earnings.lua (not converted yet)
+-- UI/Driver/Messages.lua (not converted yet)
+L["Sent "] = "已送出 "
+L["no reason given"] = "未說明原因"
+
+-- UI/Driver/Earnings.lua
+L["Fri"] = "週五"
+L["Mon"] = "週一"
+L["Sat"] = "週六"
+L["Sun"] = "週日"
+L["Thu"] = "週四"
+L["Tue"] = "週二"
+L["Wed"] = "週三"
 L["not enough time open yet"] = "開放時間還不夠"
 L["never open at this hour"] = "這個時段從未開放"
 L["Gold an hour, by time of day"] = "每小時金幣，依時段"
@@ -2265,7 +2335,7 @@ L["Peak hours"] = "高峰時段"
 L["Tap a square for its numbers."] = "點擊方格查看數字。"
 L["tap a square"] = "點擊方格"
 
--- UI/Driver/Demand.lua (not converted yet)
+-- UI/Driver/Demand.lua
 L["Serve it"] = "去服務"
 L["Go there to serve them. Wuber summons riders to where you stand."] = "前往那裡服務他們。Wuber 會把乘客召喚到你所站的位置。"
 L["Wanted"] = "求召喚"
@@ -2279,7 +2349,7 @@ L["Wanted nearby"] = "附近的懸賞"
 L["a wish, not a payment"] = "是心願，不是付款"
 L["Riders pinned bounties for these places: nobody summons there right now. They still pay your fare; Wuber never moves gold."] = "乘客為這些地點釘選了懸賞：現在沒人召喚到那裡。他們仍會付你的車資；Wuber 絕不轉移金幣。"
 
--- UI/Driver/Sheets.lua (not converted yet)
+-- UI/Driver/Sheets.lua
 L["My price"] = "我的價格"
 L["What one summon costs. Type 50s, 1g or 1g 50s, then Enter or Save. Wuber's lowest fare is 50s."] = "一次召喚的價格。輸入 50s、1g 或 1g 50s，然後按 Enter 或儲存。Wuber 的最低車資是 50s。"
 L["Summon to"] = "召喚到"
@@ -2300,7 +2370,6 @@ L["On your card, your map pin and in your whispers. Leave it empty to use your c
 L["Riders see the new price and place at once; your crew gets them too."] = "乘客立即看到新價格與地點；你的車隊也會收到。"
 L["Type it like 50s, 1g or 1g 50s"] = "輸入像 50s、1g 或 1g 50s"
 L["Each Warlock summons to where they stand"] = "每位術士召喚到他所站的位置"
-L["where you are"] = "你所在的位置"
 L["Summons for the raid"] = "團隊召喚"
 L["On: you summon raiders too."] = "開啟：你也召喚團員。"
 L["On: this Warlock has no Wuber, so your big button asks them in raid chat to summon each raider."] = "開啟：這位術士沒有 Wuber，所以你的大按鈕會在團隊頻道請他召喚每位團員。"
@@ -2341,10 +2410,10 @@ L["Never serve them again"] = "不再服務他們"
 L["Raider"] = "團員"
 L["Paid by trade · the summon failed before they arrived"] = "以交易付款 · 召喚在他們抵達前失敗"
 L["No raincheck for this ride now"] = "這趟行程現在不能給補償券"
-L["didn't pay"] = "沒付款"
 L["Booked through Wuber"] = "透過 Wuber 預約"
 L["Your price, crew, messages, blocked list and earnings are copied into Wuber. Switch the old addon off and Wuber drives from now on."] = "你的價格、車隊、訊息、封鎖名單與收入都已複製到 Wuber。請關閉舊插件，從此由 Wuber 駕駛。"
 L["Switch it off and reload"] = "關閉並重新載入"
+L["After the fight"] = "戰鬥後"
 L["Switch it off"] = "關閉"
 L["Keep the old addon driving for now. The card comes back next time you log in."] = "暫時讓舊插件繼續駕駛。這張卡片下次登入時會再出現。"
 L["Pay your helpers by trade."] = "以交易支付你的幫手。"
@@ -2356,12 +2425,17 @@ L["Posted"] = "已發佈"
 L["Shift complete"] = "輪班完成"
 L["Best hour"] = "最佳時段"
 L["Rides"] = "行程"
+L["Tips"] = "提示"
 L["Nice"] = "不錯"
 L["Back to your console. Earnings has every shift's numbers."] = "返回你的控制台。「收入」有每次輪班的數字。"
 L["rider paid"] = "位乘客已付款"
 L["riders paid"] = "位乘客已付款"
 
--- UI/Driver/Customers.lua (not converted yet)
+-- UI/Driver/Sheets.lua (not converted yet)
+L["where you are"] = "你所在的位置"
+L["didn't pay"] = "沒付款"
+
+-- UI/Driver/Customers.lua
 L["No rides with you yet"] = "還沒有與你的行程"
 L["no tip"] = "沒有小費"
 L["Cancel \"Get Wuber\""] = "取消「取得 Wuber」"
@@ -2403,7 +2477,6 @@ L["One note per rider, 200 letters at most (accented letters count double). Only
 L["Only you and your own windows see notes. Never the rider."] = "只有你和你自己的視窗看得到備註。乘客絕不會看到。"
 L[" stamped gifted "] = " 已蓋上送禮印記 "
 L[" was already gifted on "] = " 已在以下日期送過禮 "
-L["Your note"] = "你的備註"
 L["Pick a customer on the left: their note, rides and Gifted stamp show here."] = "在左邊選一位顧客：他們的備註、行程與送禮印記會顯示在這裡。"
 L["Customer"] = "顧客"
 L["Click: the note and the Gifted stamp."] = "點擊：備註與送禮印記。"
@@ -2422,7 +2495,10 @@ L["Invite to Wuber: not in raid mode."] = "邀請使用 Wuber：不在團隊模�
 L["Invite to Wuber: whispers to customers are off."] = "邀請使用 Wuber：對顧客的密語已關閉。"
 L["Invite to Wuber: your whisper text is empty."] = "邀請使用 Wuber：你的密語內容是空的。"
 
--- UI/Driver/Mini.lua (not converted yet)
+-- UI/Driver/Customers.lua (not converted yet)
+L["Your note"] = "你的備註"
+
+-- UI/Driver/Mini.lua
 L["A Warlock asks you to help with their summons. Yes or No thanks: nothing changes without your tap."] = "一位術士請你協助他的召喚。選「是」或「不用了」：沒有你點擊就不會有任何改變。"
 L["Crew offer"] = "車隊邀請"
 L["Wuber · crew offer"] = "Wuber · 車隊邀請"
@@ -2441,13 +2517,15 @@ L["Close: stop taking riders. Open: take riders again. The full console is in Wu
 L["Main window"] = "主視窗"
 L["Not during a cinematic."] = "過場動畫中不可用。"
 L["Open the full Wuber window on the Drive tab."] = "在「駕駛」分頁開啟完整的 Wuber 視窗。"
-L["Sorted"] = "Sorted"
 L["Warlocks pause"] = "術士暫停"
 L["Click to give a raincheck: one summon later at no charge. It counts only once they accept."] = "點擊給予補償券：之後一次不收費的召喚。對方接受後才算數。"
 L["Click to open your driver console."] = "點擊開啟你的司機控制台。"
-L["by hand"] = "手動"
 L["Click within 10 seconds to unblock them (your crew too)."] = "10 秒內點擊可解除封鎖（你的車隊也是）。"
 L["Driving: closed"] = "駕駛：已關閉"
+
+-- UI/Driver/Mini.lua (not converted yet)
+L["Sorted"] = "Sorted"
+L["by hand"] = "手動"
 
 -- UI/Clickers.lua
 L["Clickers wanted"] = "需要點擊者"
@@ -2467,17 +2545,19 @@ L["needs %d clicker"] = "需要 %d 名點擊者"
 L["needs %d clickers"] = "需要 %d 名點擊者"
 L["Sends them a crew offer. They tap Yes in their Wuber."] = "向對方送出車隊邀請。對方在自己的 Wuber 中點擊「是」。"
 
--- FX/Nameplates.lua (not converted yet)
-L["Moo"] = "Moo"
-L["Added"] = "Added"
-L["Removed"] = "Removed"
-L["Sweep"] = "Sweep"
+-- FX/Nameplates.lua
 L["Your founder's crown. It shows on your card, pin and over your head by itself; it can't be picked or given to anyone else."] = "你的創始人皇冠。它會自動顯示在你的卡片、標記與頭上；不能選擇，也不能給任何其他人。"
 L["Can't change nameplates in combat. Try again after the fight."] = "戰鬥中無法更改名條。戰鬥結束後再試。"
 L["Friendly nameplates are on: crowns and badges show over heads. Shift+V turns them off."] = "友方名條已開啟：皇冠與徽章會顯示在頭上。Shift+V 可關閉。"
 L["Couldn't switch them on from here. Press Shift+V, or turn on friendly nameplates in the game's settings."] = "無法從這裡開啟。請按 Shift+V，或在遊戲設定中開啟友方名條。"
 
--- FX/Emblem.lua (not converted yet)
+-- FX/Nameplates.lua (not converted yet)
+L["Moo"] = "Moo"
+L["Added"] = "Added"
+L["Removed"] = "Removed"
+L["Sweep"] = "Sweep"
+
+-- FX/Emblem.lua
 L["Ring"] = "環"
 L["a small portal just above the name, quicker"] = "名字上方的小型傳送門，較快"
 L["Orb"] = "光球"
@@ -2493,9 +2573,17 @@ L["You aren't on the Pioneer list, so you have no emblem to hide."] = "你不在
 L["Your Pioneer emblem is hidden, for you and for others with Wuber."] = "你的先驅紋章已隱藏，對你和其他使用 Wuber 的人都一樣。"
 L["Your Pioneer emblem shows again."] = "你的先驅紋章再次顯示。"
 
--- UI/Bug.lua (not converted yet)
+-- UI/Bug.lua
 L["Paste it in the comments on Wuber's CurseForge page."] = "貼到 Wuber 的 CurseForge 頁面的留言中。"
 L["Copy this (Select all, Ctrl+C) and paste it in the comments on Wuber's CurseForge page. Nothing is sent; players' names are left out."] = "複製這段（全選，Ctrl+C）並貼到 Wuber 的 CurseForge 頁面的留言中。不會送出任何內容；玩家名字已省略。"
+L["Report a bug"] = "回報錯誤"
+L["What happened?"] = "發生了什麼事？"
+L["What did you do, and what went wrong?"] = "你做了什麼，哪裡出了問題？"
+L["Type what you did and what went wrong. It goes into the report below. Names are left out."] = "輸入你做了什麼、哪裡出了問題。它會放進下方的報告。名字會省略。"
+L["Your report"] = "你的報告"
+L["Select all"] = "全選"
+
+-- UI/Bug.lua (not converted yet)
 L["SUMMON PORTAL"] = "SUMMON PORTAL"
 L["alert character"] = "alert character"
 L["not driving"] = "not driving"
@@ -2516,13 +2604,8 @@ L["  none recorded"] = "  none recorded"
 L["Wrong invites (last 10):"] = "Wrong invites (last 10):"
 L["Changed settings:"] = "Changed settings:"
 L["Other addons: unknown"] = "Other addons: unknown"
-L["What happened?"] = "發生了什麼事？"
-L["What did you do, and what went wrong?"] = "你做了什麼，哪裡出了問題？"
-L["Type what you did and what went wrong. It goes into the report below. Names are left out."] = "輸入你做了什麼、哪裡出了問題。它會放進下方的報告。名字會省略。"
-L["Your report"] = "你的報告"
-L["Select all"] = "全選"
 
--- UI/Commands.lua (not converted yet)
+-- UI/Commands.lua
 L["The Wuber window isn't loaded."] = "Wuber 視窗尚未載入。"
 L["The bug report isn't loaded. Restart the game to finish updating Wuber."] = "錯誤回報尚未載入。請重新啟動遊戲以完成 Wuber 的更新。"
 L["You can't drive right now."] = "你現在無法駕駛。"
@@ -2531,18 +2614,16 @@ L["You're not on the Wuber network yet, so riders can't see you unless your comm
 L["You're offline."] = "你已離線。"
 L["Drivers have been asked to check in."] = "已請司機報到。"
 L["You're not on the Wuber network yet."] = "你還沒加入 Wuber 網路。"
+L["Tips are on. The next one shows when you open Wuber."] = "提示已開啟。下一則會在你開啟 Wuber 時顯示。"
 L["Tips are on."] = "提示已開啟。"
-L["Why"] = "為什麼"
 L["Nothing is hidden right now."] = "現在沒有任何隱藏。"
 L["Hidden right now, and why:"] = "目前隱藏，與原因："
 L["Driving: offline."] = "駕駛：離線。"
 L["Drawing windows"] = "繪製視窗"
 L["Pictures"] = "圖片"
-L["Wuber summons Ratchet 50s"] = "Wuber summons Ratchet 50s"
 L["Fonts"] = "字型"
 L["Animations"] = "動畫"
 L["Your position on the map"] = "你在地圖上的位置"
-L["C_Map world positions"] = "C_Map world positions"
 L["Distances (time saved, map pins)"] = "距離（節省的時間、地圖標記）"
 L["Wuber network"] = "Wuber 網路"
 L["Network channel joined"] = "已加入網路頻道"
@@ -2552,8 +2633,19 @@ L["Money and where you are"] = "金錢與你所在位置"
 L["Request buttons"] = "請求按鈕"
 L["Accept the driver's invite for you"] = "替你接受司機的邀請"
 L["the game refused it on this version (you click Accept invite instead)"] = "此版本的遊戲拒絕了它（你改為點擊「接受邀請」）"
+L["Leave the group after the ride"] = "行程後離開小隊"
 L["the game refused it on this version"] = "此版本的遊戲拒絕了它"
 L["Crowns over heads (nameplates)"] = "頭上的皇冠（名條）"
+L["Drivers on the world map"] = "世界地圖上的司機"
+L["Minimap button"] = "小地圖按鈕"
+L["Restart the game to finish updating Wuber."] = "請重新啟動遊戲以完成 Wuber 的更新。"
+L["Open or close Wuber"] = "開啟或關閉 Wuber"
+L["Key for the big button"] = "大按鈕快捷鍵"
+
+-- UI/Commands.lua (not converted yet)
+L["Why"] = "為什麼"
+L["Wuber summons Ratchet 50s"] = "Wuber summons Ratchet 50s"
+L["C_Map world positions"] = "C_Map world positions"
 L["Request"] = "Request"
 L["Send"] = "Send"
 L["Text"] = "文字"
@@ -2561,8 +2653,6 @@ L["Command"] = "Command"
 L["Readiness"] = "就緒狀態"
 L["Bug"] = "Bug"
 L["Show"] = "Show"
-L["Restart the game to finish updating Wuber."] = "請重新啟動遊戲以完成 Wuber 的更新。"
-L["Open or close Wuber"] = "開啟或關閉 Wuber"
 L["BINDING_NAME_CLICK WuberDriveButton:LeftButton"] = "大按鈕快捷鍵"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.

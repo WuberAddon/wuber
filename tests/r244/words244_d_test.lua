@@ -41,15 +41,18 @@ end)
 
 test("words244 d: Crew is full says players, in all three places", function()
 	for _, p in ipairs({ "Wuber/UI/Driver/Crew.lua", "Wuber/UI/Driver/Wizard.lua", "Wuber/UI/Driver/Sheets.lua" }) do
-		has(p, '" players)", "warn")')
+		-- (localisation) a converted file says it as one format key, the others as before
+		local converted = src(p):find('W.Lf("Crew is full (%d players)"', 1, true) ~= nil
+		if converted then has(p, 'W.Lf("Crew is full (%d players)", tonumber(W.Drive.CREW_MAX) or 8), "warn")')
+		else has(p, '" players)", "warn")') end
 		hasnt(p, '.. ")", "warn")')
 	end
 end)
 
 test("words244 d: the Crew card says my window", function()
 	local p = "Wuber/UI/Driver/Customers.lua"
-	has(p, 'T.Tip(r.own, "My own window"')
-	has(p, 'SetText("my window")')
+	has(p, 'T.Tip(r.own, W.L["My own window"]')
+	has(p, 'SetText(W.L["my window"])')
 	hasnt(p, 'SetText("my account")')
 	hasnt(p, 'T.Tip(r.own, "My own account"')
 end)

@@ -366,7 +366,8 @@ local function openDrive(d)
 	if d.W.UI and type(d.W.UI.Toggle) == "function" and HAVE_UI then
 		d.W.UI.Toggle(true)
 		d.world:advance(2.5)
-		d:clickText("Drive")
+		-- the tab's label is W.L["Drive"] (UI/Window.lua tabButton): "Fahren" on a German client
+		d:clickText(d.W.L and d.W.L["Drive"] or "Drive")
 	else
 		if not (D.window and D.window:IsShown()) then D.Toggle() end
 	end

@@ -64,12 +64,12 @@ end
 -- longest first: the row shows the first that fits (as a lead's chat line does), never a cut one. (The study's
 -- "summon declined: summon again?" needs 214 px at the smallest size; the widest row has 217 for a three-letter
 -- name, so it would never show: the rider is the subject here, as in "has the summon window" and "landed".)
-local ACCEPTED = { "summon accepted", "accepted" }
-local DECLINED = { "declined: summon again?", "summon declined", "declined" }
+local ACCEPTED = { W.L["summon accepted"], "accepted" }
+local DECLINED = { W.L["declined: summon again?"], W.L["summon declined"], "declined" }
 local SUMMON_FORMS = { [ACCEPTED[1]] = ACCEPTED, [DECLINED[1]] = DECLINED }
 local function summonSays(c, t, right)
 	local seen, since = dr("SummonSeen", c)
-	if seen == "waiting" then return "has the summon window", right or secs(t - (N(since) or t)), "glow" end
+	if seen == "waiting" then return W.L["has the summon window"], right or secs(t - (N(since) or t)), "glow" end
 	if seen == "accepted" then return ACCEPTED[1], right or "", "glow" end
 	if seen == "declined" then return DECLINED[1], right or "", "red" end
 	return nil
@@ -81,39 +81,39 @@ function D.Describe(c, t)
 	local s = c.state
 	if S(c.helperOf) then return "came with " .. short(c.helperOf) .. "?", "", "muted" end
 	if s == "lead" then
-		if c.busy then return "already in a group", "", "muted" end
-		if c.wantsPrice then return c.priceTold and "asked the price - answered" or "asks the price", "", "muted" end
+		if c.busy then return W.L["already in a group"], "", "muted" end
+		if c.wantsPrice then return c.priceTold and W.L["asked the price - answered"] or W.L["asks the price"], "", "muted" end
 		local msg = W.Clean(S(c.msg) or "", 40)
-		return msg ~= "" and ("\"" .. msg .. "\"") or "asked in chat", "", "muted"
+		return msg ~= "" and ("\"" .. msg .. "\"") or W.L["asked in chat"], "", "muted"
 	elseif s == "queued" then
-		return "in the queue", secs(t - (N(c.at) or t)), "muted"
+		return W.L["in the queue"], secs(t - (N(c.at) or t)), "muted"
 	elseif s == "invited" then
 		return "invited", secs(t - (N(c.invitedAt) or N(c.at) or t)), "muted"
 	elseif s == "joined" then
 		local what, right, colour = summonSays(c, t)
 		if what then return what, right, colour end
-		return (N(c.tries) or 0) > 0 and "summon again" or "ready to summon", "", "white"
+		return (N(c.tries) or 0) > 0 and W.L["summon again"] or W.L["ready to summon"], "", "white"
 	elseif s == "summoning" then
 		local who = c.caster == W.myKey and "you" or (S(dr("WhoIs", c.caster)) or "?")
 		return "summoning (" .. who .. ")", "", "glow"
 	elseif s == "waiting" then
 		local what, right, colour = summonSays(c, t)
-		if what and what ~= "has the summon window" then return what, right, colour end
-		return "has the summon window", secs(t - (N(c.endAt) or N(c.at) or t)), "glow"
+		if what and what ~= W.L["has the summon window"] then return what, right, colour end
+		return W.L["has the summon window"], secs(t - (N(c.endAt) or N(c.at) or t)), "glow"
 	elseif s == "arrived" then
-		if c.walked then return "is here (no ride)", "", "muted" end
+		if c.walked then return W.L["is here (no ride)"], "", "muted" end
 		-- they pay the summoner who cast them; one without Wuber can't see the trade
 		local payee = D.PayeeName(c)
 		if c.payeeBlind and payee then return "paid? ask " .. payee, "owes " .. money(due(c)), "gold" end
 		if (N(c.paid) or 0) > 0 then return "paid " .. money(c.paid), "owes " .. money(due(c)), "gold" end
 		return payee and ("landed · pays " .. payee) or "landed", "owes " .. money(due(c)), "gold"
 	elseif s == "paid" then
-		return c.gone and "paid, left" or "paid", (N(c.paid) or 0) > 0 and money(c.paid) or "", "glow"
+		return c.gone and W.L["paid, left"] or "paid", (N(c.paid) or 0) > 0 and money(c.paid) or "", "glow"
 	end
 	return "done", (N(c.paid) or 0) > 0 and money(c.paid) or "", "muted"
 end
 
-local SOURCE_TEXT = { whisper = "whisper", public = "in chat", manual = "added by you", group = "in your group" }
+local SOURCE_TEXT = { whisper = "whisper", public = W.L["in chat"], manual = W.L["added by you"], group = W.L["in your group"] }
 
 -- (2.3) The two words an app rider sees on their Found screen ("Violet Otter"), from
 -- the ride id (W.Passphrase, Net.Portal). Only for riders who booked through the app; nil
@@ -144,7 +144,7 @@ function D.RowTip(c)
 	local label = S(c.wuberLabel)
 	if label then lines[#lines + 1] = label end
 	if S(c.msg) then lines[#lines + 1] = "\"" .. W.Clean(S(c.msg), 120) .. "\"" end
-	if c.source == "wuber" then lines[#lines + 1] = "Booked through the Wuber app." end
+	if c.source == "wuber" then lines[#lines + 1] = W.L["Booked through the Wuber app."] end
 	local pass = D.Passphrase(c)
 	if pass then lines[#lines + 1] = "Passphrase: " .. pass .. " (the rider sees the same words)." end
 	if D.CustomerTip then D.CustomerTip(c, lines) end -- round 9: the note and the Gifted stamp
@@ -157,18 +157,18 @@ function D.RowTip(c)
 	end
 	lines[#lines + 1] = " "
 	if S(c.helperOf) then
-		lines[#lines + 1] = "Click: options." -- (r46 AUD-124) same order as D.RowClick: a helper row opens the menu
+		lines[#lines + 1] = W.L["Click: options."] -- (r46 AUD-124) same order as D.RowClick: a helper row opens the menu
 	elseif c.state == "lead" or (c.state == "queued" and dr("ClickInvites", c) == true) then
-		lines[#lines + 1] = "Click: invite them."
+		lines[#lines + 1] = W.L["Click: invite them."]
 	elseif c.state == "joined" or c.state == "waiting" then
-		lines[#lines + 1] = "Click: summon this one next."
+		lines[#lines + 1] = W.L["Click: summon this one next."]
 	else
-		lines[#lines + 1] = "Click: options."
+		lines[#lines + 1] = W.L["Click: options."]
 	end
-	lines[#lines + 1] = "Ctrl-click: mark as paid."
-	lines[#lines + 1] = "Right-click: take off the list."
-	lines[#lines + 1] = "Shift-right-click: block (never serve again)."
-	lines[#lines + 1] = "Hold, or the Options button: all options."
+	lines[#lines + 1] = W.L["Ctrl-click: mark as paid."]
+	lines[#lines + 1] = W.L["Right-click: take off the list."]
+	lines[#lines + 1] = W.L["Shift-right-click: block (never serve again)."]
+	lines[#lines + 1] = W.L["Hold, or the Options button: all options."]
 	return table.concat(lines, "\n")
 end
 
@@ -267,7 +267,7 @@ function D.ToggleGetApp(c)
 	local queued = dr("GetAppState", c) == "queued"
 	local changed = dr("AskGetApp", c, not queued) == true
 	if changed then
-		toast(queued and "\"Get Wuber\" won't be sent"
+		toast(queued and W.L["\"Get Wuber\" won't be sent"]
 			or ("Your next big-button click tells " .. short(c.name) .. " how to get Wuber"), "info")
 	end
 	D.Refresh(true)
@@ -323,7 +323,7 @@ function D.DescribeRaid(row, t)
 	local seenWhat, _, seenColour = summonSays(row, t, ago)
 	if row.state == "waiting" then
 		if seenWhat then return seenWhat, ago, seenColour end
-		return "has the summon window", ago, "glow"
+		return W.L["has the summon window"], ago, "glow"
 	end
 	if by then
 		local who = by == W.myKey and "you" or short(S(dr("WhoIs", by)) or by)
@@ -332,7 +332,7 @@ function D.DescribeRaid(row, t)
 	if seenWhat then return seenWhat, ago, seenColour end
 	local tries = N(row.tries) or 0
 	if tries > 0 then return "summon again (try " .. (tries + 1) .. ")", ago, "red" end
-	return "asked for a summon", ago, "white"
+	return W.L["asked for a summon"], ago, "white"
 end
 
 function D.RaidTip(row)
@@ -343,9 +343,9 @@ function D.RaidTip(row)
 	if look then lines[#lines + 1] = T.PIONEER[look].tip end
 	lines[#lines + 1] = (what:gsub("^%l", string.upper)) .. "."
 	lines[#lines + 1] = " "
-	lines[#lines + 1] = "Click: summon this one next."
-	lines[#lines + 1] = "Right-click: take off the list (nothing is said)."
-	lines[#lines + 1] = "Hold, or the Options button: all options."
+	lines[#lines + 1] = W.L["Click: summon this one next."]
+	lines[#lines + 1] = W.L["Right-click: take off the list (nothing is said)."]
+	lines[#lines + 1] = W.L["Hold, or the Options button: all options."]
 	return table.concat(lines, "\n")
 end
 
@@ -358,7 +358,7 @@ local function optionsLook(b)
 	b.label = T.Text(b, "caption", "white", "CENTER", "medium")
 	b.label:SetPoint("CENTER", b, "CENTER", 0, 0)
 	b.label:SetWidth(OPT_W - 4)
-	b.label:SetText("Options")
+	b.label:SetText(W.L["Options"])
 end
 
 -- the width a label's words take (Inter's own measure when the addon's fonts are on)
@@ -401,7 +401,7 @@ function D.Row(parent, w)
 	optionsLook(r.more)
 	T.Press(r.more, { fill = r.more.fill })
 	safeScript(r.more, "OnClick", function() D.OpenMenu(r.c) end)
-	T.Tip(r.more, "Options", function() return "Everything you can do for " .. short(r.c and r.c.name) .. "." end)
+	T.Tip(r.more, W.L["Options"], function() return "Everything you can do for " .. short(r.c and r.c.name) .. "." end)
 	-- the long press (0.4 s held = the menu): the OnUpdate runs only while the button is down,
 	-- never on an idle row (review #27)
 	local function holdStop(self)
@@ -440,7 +440,7 @@ function D.Row(parent, w)
 		if self.raidRow then return D.RaidRowClick(self.c, button or "LeftButton") end
 		D.RowClick(self.c, button or "LeftButton")
 	end)
-	T.Tip(r, function(self) return S(self.c and self.c.name) or "Rider" end, function(self)
+	T.Tip(r, function(self) return S(self.c and self.c.name) or W.L["Rider"] end, function(self)
 		if self.raidRow then return D.RaidTip(self.c) end
 		return D.RowTip(self.c)
 	end)
@@ -655,7 +655,7 @@ end
 local GETAPP_TIP = {
 	ok = "%s asked without the app. Tap: your next big-button click whispers them how to get Wuber"
 		.. " (edit it in Messages). At most once a day per rider.",
-	queued = "Queued: your next big-button click whispers %s how to get Wuber. Tap again to cancel.",
+	queued = W.L["Queued: your next big-button click whispers %s how to get Wuber. Tap again to cancel."],
 }
 
 local function getAppPill(r)
@@ -672,7 +672,7 @@ local function getAppPill(r)
 	b.label:SetPoint("LEFT", b.icon, "RIGHT", 4, 0)
 	T.Press(b, { fill = function(self) return self.queued and self.solid or self.fill end })
 	safeScript(b, "OnClick", function() D.ToggleGetApp(r.c) end)
-	T.Tip(b, function() return b.queued and "Next click sends" or "Invite to Wuber" end, function()
+	T.Tip(b, function() return b.queued and W.L["Next click sends"] or W.L["Invite to Wuber"] end, function()
 		return GETAPP_TIP[b.queued and "queued" or "ok"]:format(short(r.c and r.c.name))
 	end)
 	return b
@@ -691,7 +691,7 @@ local function paintGetApp(r, c)
 	end
 	if not r.getapp then r.getapp = getAppPill(r) end
 	local b, queued = r.getapp, state == "queued"
-	local text = queued and "Next click sends" or "Invite to Wuber"
+	local text = queued and W.L["Next click sends"] or W.L["Invite to Wuber"]
 	if b.queued ~= queued or b.label:GetText() ~= text then
 		b.queued = queued
 		local colour = queued and "accent" or "glow"
@@ -772,7 +772,7 @@ end
 -- A lead's line, longest first: the row shows the first that fits, so a chat line is
 -- the whole quote or a shorter form ("asked for Loch Modan"), never cut ('"Any summons to loch modan?" · in...').
 -- The whole line is in the row's tooltip.
-local SHORT_SRC = { public = "asked in chat", whisper = "whispered you", manual = "added by you", group = "in your group" }
+local SHORT_SRC = { public = W.L["asked in chat"], whisper = W.L["whispered you"], manual = W.L["added by you"], group = W.L["in your group"] }
 local function leadForms(c, what, src)
 	local forms = {}
 	local function add(s) if s and s ~= "" then forms[#forms + 1] = s end end
@@ -790,7 +790,7 @@ local function leadForms(c, what, src)
 		if src then add("asked for " .. place .. " · " .. src) end
 		add("asked for " .. place)
 	end
-	add(SHORT_SRC[c.source or ""] or "asked for a summon")
+	add(SHORT_SRC[c.source or ""] or W.L["asked for a summon"])
 	return forms
 end
 

@@ -47,9 +47,9 @@ end
 ---------------------------------------------------------------------------
 
 local STATUS = {
-	open = { "Open", "glow" }, paused = { "Paused", "amber" }, closed = { "Closed", "off" }, combat = { "In combat", "red" },
+	open = { W.L["Open"], "glow" }, paused = { W.L["Paused"], "amber" }, closed = { W.L["Closed"], "off" }, combat = { W.L["In combat"], "red" },
 	-- raid summons
-	ropen = { "Running", "glow" }, rpaused = { "Paused", "amber" }, rclosed = { "Stopped", "off" },
+	ropen = { W.L["Running"], "glow" }, rpaused = { W.L["Paused"], "amber" }, rclosed = { W.L["Stopped"], "off" },
 }
 
 -- raiders summoned "tonight": the last six hours (Drive_Log's raid count)
@@ -89,7 +89,7 @@ function D.FuelInfo()
 	local o = dr("opts")
 	local low = N(type(o) == "table" and o.lowShards) or 3
 	local n, tip
-	local each = " Each summon uses one."
+	local each = W.L[" Each summon uses one."]
 	if RaidMode() or not IsWarlock() then
 		local list = RaidMode() and (D.RaidSummoners and D.RaidSummoners() or {}) or crewLocks()
 		local parts
@@ -177,7 +177,7 @@ local function drawStatus(v)
 		v.fare.text:SetText(T.Code("glow") .. "No charge|r")
 		setShown(v.fare, not helper)
 		s.gold:SetText(tostring(D.RaidTonight()))
-		s.rides:SetText("summoned tonight")
+		s.rides:SetText(W.L["summoned tonight"])
 		layStatus(v)
 		return
 	end
@@ -232,7 +232,7 @@ local function drawSlot(v)
 	local plan = dr("Plan")
 	plan = type(plan) == "table" and plan or {}
 	local slot, hero = v.slot, v.hero
-	slot.title:SetText(S(plan.title) or (IsOpen() and "Open - waiting for riders" or "Closed"))
+	slot.title:SetText(S(plan.title) or (IsOpen() and W.L["Open - waiting for riders"] or W.L["Closed"]))
 	slot.sub:SetText(S(plan.here) or S(plan.sub) or "") -- (the slot is in the Drive tab)
 	local pc = S(plan.color) or "off"
 	local colour = ({ go = "gold", wait = "amber", alert = "red", off = "off", idle = "off" })[pc] or "accent"
@@ -295,24 +295,24 @@ local function drawControls(v)
 	if helper then return end
 	if raid then
 		v.open:SetActive(true)
-		v.open:SetLabel(open and "Stop" or "Start")
+		v.open:SetLabel(open and W.L["Stop"] or W.L["Start"])
 		v.open:SetStyle(open and "dark" or "primary")
 		if open then v.open.label:SetTextColor(T.RGB("white")) end
-		v.pause:SetLabel(paused and "Resume" or "Pause")
+		v.pause:SetLabel(paused and W.L["Resume"] or W.L["Pause"])
 		v.pause:SetStyle(paused and "violet" or "dark")
 		v.pause:SetActive(open)
 		v.pause:SetAlpha(open and 1 or 0.5) -- (round 13, I24) dimmed while stopped
 		local n = #List("Summoners")
-		v.pick:SetLabel("Warlocks") -- (round 13, I17: whole in its pill; the chips below list them)
+		v.pick:SetLabel(W.L["Warlocks"]) -- (round 13, I17: whole in its pill; the chips below list them)
 		v.pick:SetStyle(n > 0 and "dark" or "violet")
 		return
 	end
-	v.open:SetLabel(open and "Close" or "Open")
+	v.open:SetLabel(open and W.L["Close"] or W.L["Open"])
 	-- (2.4.8) closed and the crew not in the group: Open shows disabled (its tip and a click say why)
 	v.open:SetActive(open or not (dr("IsCaptain") ~= false and dr("CrewShort") == true))
 	v.open:SetStyle(open and "dark" or "primary")
 	if open then v.open.label:SetTextColor(T.RGB("white")) end
-	v.pause:SetLabel(paused and "Resume" or "Pause")
+	v.pause:SetLabel(paused and W.L["Resume"] or W.L["Pause"])
 	v.pause:SetStyle(paused and "violet" or "dark")
 	v.pause:SetActive(open)
 	D.PaintAdvert(v, open)
@@ -332,7 +332,7 @@ end
 -- D.ChipCount(m) -> words, colour
 function D.ChipCount(m)
 	local sh = N(m.shards)
-	if m.role == "lock" and m.app == false then return "no Wuber", "muted" end
+	if m.role == "lock" and m.app == false then return W.L["no Wuber"], "muted" end
 	-- (design 1) a shard count is not a price: white, never gold (red at 0)
 	if m.role == "lock" and sh and sh >= 0 then return math.floor(sh) .. " shards", sh == 0 and "red" or "white" end
 	return "", "white"
@@ -344,7 +344,7 @@ end
 local function drawReady(v, y)
 	local card = v.ready
 	local running = RaidMode() and IsOpen()
-	card.title:SetText(RaidMode() and "Ready to summon?" or "Ready to drive?")
+	card.title:SetText(RaidMode() and W.L["Ready to summon?"] or W.L["Ready to drive?"])
 	local list = not running and dr("Readiness") or nil
 	local bad = {}
 	if type(list) == "table" then
@@ -361,22 +361,22 @@ local function drawReady(v, y)
 	local raid = RaidMode()
 	if runner and raid then
 		local can, why = dr("CanRunRaid")
-		if can == false then addBad(S(why) or "You need lead or assist", nil) end
+		if can == false then addBad(S(why) or W.L["You need lead or assist"], nil) end
 		-- (round 9, S7/S10) one way to pick: the Warlocks pill beside Start (no second button here)
-		if not running and #List("Summoners") == 0 then addBad("Pick who summons: tap Warlocks", nil) end
+		if not running and #List("Summoners") == 0 then addBad(W.L["Pick who summons: tap Warlocks"], nil) end
 	elseif runner and not IsWarlock() and #List("Summoners") == 0 then
 		-- a runner who isn't a Warlock needs a Warlock to cast
-		addBad("Choose who summons", { label = "Choose", run = function() D.ShowScreen("wizard", 3) end, tip = "Pick the Warlock (a friend or your own) who casts the summons." })
+		addBad(W.L["Choose who summons"], { label = W.L["Choose"], run = function() D.ShowScreen("wizard", 3) end, tip = W.L["Pick the Warlock (a friend or your own) who casts the summons."] })
 	end
 	local c = Char()
 	if c and c.wizard ~= true and runner and not raid then
 		local seen = false
 		for _, l in ipairs(bad) do
 			local f = D.Fix(l.fix)
-			if f and f.label == "Set up my crew" then seen = true end
+			if f and f.label == W.L["Set up my crew"] then seen = true end
 		end
 		if not seen then
-			bad[#bad + 1] = { ok = false, text = "Your crew isn't set up yet", fix = { label = "Set up my crew", run = function() D.ShowScreen("wizard") end } }
+			bad[#bad + 1] = { ok = false, text = W.L["Your crew isn't set up yet"], fix = { label = W.L["Set up my crew"], run = function() D.ShowScreen("wizard") end } }
 		end
 	end
 	if #bad == 0 then
@@ -395,7 +395,7 @@ local function drawReady(v, y)
 			line.text:SetPoint("LEFT", line, "LEFT", 18, 0)
 			line.text:SetPoint("RIGHT", line, "RIGHT", -112, 0)
 			T.Lines(line.text, 2)
-			line.fix = T.Pill(line, "Fix", "primary", 104, 26)
+			line.fix = T.Pill(line, W.L["Fix"], "primary", 104, 26)
 			line.fix:SetPoint("RIGHT", line, "RIGHT", 0, 0)
 			safeScript(line.fix, "OnClick", function(self)
 				local fix = self.fixData
@@ -405,10 +405,10 @@ local function drawReady(v, y)
 				end
 				D.Refresh()
 			end)
-			T.Tip(line.fix, function(self) return S(self.fixData and self.fixData.label) or "Fix" end,
-				function(self) return S(self.fixData and self.fixData.tip) or "Puts this right in one click." end)
+			T.Tip(line.fix, function(self) return S(self.fixData and self.fixData.label) or W.L["Fix"] end,
+				function(self) return S(self.fixData and self.fixData.tip) or W.L["Puts this right in one click."] end)
 			line:EnableMouse(true)
-			T.Tip(line, function() return RaidMode() and "Ready to summon" or "Ready to drive" end, function(self) return self.tipText end)
+			T.Tip(line, function() return RaidMode() and W.L["Ready to summon"] or W.L["Ready to drive"] end, function(self) return self.tipText end)
 			card.lines[i] = line
 		end
 		line.tipText = S(l.text) or ""
@@ -420,7 +420,7 @@ local function drawReady(v, y)
 		-- (2.4 fix round, HUNT-134) the Fix pill is as wide as its label needs (never under 104): "Set up my crew" was cut
 		local fixW = 104
 		if fix then
-			local lw = T.MeasureText(S(fix.label) or "Fix", "sub", "medium")
+			local lw = T.MeasureText(S(fix.label) or W.L["Fix"], "sub", "medium")
 			fixW = math.max(104, math.ceil(lw * 1.06) + 26 + 4)
 		end
 		line.fix:SetWidth(fixW)
@@ -458,7 +458,7 @@ local function drawOwing(v, y)
 		card.title = T.Text(card, "sub", "gold", "LEFT", "bold")
 		card.title:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -12)
 		card.title:SetWidth(SLOT_W - 28)
-		card.title:SetText("Left after the summon")
+		card.title:SetText(W.L["Left after the summon"])
 		card.rows = {}
 		v.owing = card
 	end
@@ -474,22 +474,22 @@ local function drawOwing(v, y)
 			row.sub = T.Text(row, "caption", "gold", "LEFT", "medium")
 			row.sub:SetPoint("TOPLEFT", row, "TOPLEFT", 0, -20)
 			row.sub:SetWidth(SLOT_W - 28)
-			row.block = T.Pill(row, "Block", "danger", 76, 26)
+			row.block = T.Pill(row, W.L["Block"], "danger", 76, 26)
 			row.block:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 0, 2)
 			safeScript(row.block, "OnClick", function(self)
 				local p = self:GetParent()
 				if p and p.key then dr("BlockLeftUnpaid", p.key) end
 				D.Refresh()
 			end)
-			T.Tip(row.block, "Block", "Won't be served again. Undo it in Blocked.")
-			row.dismiss = T.Pill(row, "Dismiss", "ghost", 82, 26)
+			T.Tip(row.block, W.L["Block"], W.L["Won't be served again. Undo it in Blocked."])
+			row.dismiss = T.Pill(row, W.L["Dismiss"], "ghost", 82, 26)
 			row.dismiss:SetPoint("LEFT", row.block, "RIGHT", 8, 0)
 			safeScript(row.dismiss, "OnClick", function(self)
 				local p = self:GetParent()
 				if p and p.key then dr("DismissLeftUnpaid", p.key) end
 				D.Refresh()
 			end)
-			T.Tip(row.dismiss, "Dismiss", "Hide this card without blocking.")
+			T.Tip(row.dismiss, W.L["Dismiss"], W.L["Hide this card without blocking."])
 			card.rows[i] = row
 		end
 		row.key = e.key
@@ -520,19 +520,19 @@ local function drawDanger(v, y)
 	if not v.pvp then
 		v.pvp = T.Chip(v.scroll.content, "", "amber")
 		v.pvp:EnableMouse(true)
-		T.Tip(v.pvp, "PvP nearby", function(self)
+		T.Tip(v.pvp, W.L["PvP nearby"], function(self)
 			local mins = self.ago and math.max(1, math.floor(self.ago / 60 + 0.5))
 			if self.level >= 2 then
 				return "Your crew fought enemy players" .. (mins and (" " .. mins .. " min ago") or " a few minutes ago")
 					.. ". Riders booking you see a warning that they may land in a fight. It clears after 5 quiet minutes."
 					.. " Wuber only sees enemy players whose nameplates show."
 			end
-			return "An enemy player who can attack you showed near your summon spot."
+			return W.L["An enemy player who can attack you showed near your summon spot."]
 				.. " Riders booking you see a warning. Wuber can't see players without nameplates, and never stops a booking for it."
 		end)
 	end
 	v.pvp.level, v.pvp.ago = level, N(ago)
-	v.pvp:SetChip("PvP nearby · riders are warned", level >= 2 and "red" or "amber")
+	v.pvp:SetChip(W.L["PvP nearby · riders are warned"], level >= 2 and "red" or "amber")
 	v.pvp:ClearAllPoints()
 	v.pvp:SetPoint("TOPLEFT", v.scroll.content, "TOPLEFT", PAD, -y)
 	v.pvp:Show()
@@ -555,8 +555,8 @@ local function filterChip(parent)
 		if ui2 then ui2.stationFilter = self.place end
 		D.Refresh(true)
 	end)
-	T.Tip(b, function(self) return self.place or "All places" end, function(self)
-		if not self.place then return "Show the riders for every place your crew summons to." end
+	T.Tip(b, function(self) return self.place or W.L["All places"] end, function(self)
+		if not self.place then return W.L["Show the riders for every place your crew summons to."] end
 		return "Show only riders summoned at " .. self.place .. (self.ready and "." or " (not enough people there to click the portal yet).")
 	end)
 	return b
@@ -569,7 +569,7 @@ local function drawFilter(v, y, stations)
 		v.stationFilter = nil
 		return y
 	end
-	local items = { { label = "All" } }
+	local items = { { label = W.L["All"] } }
 	local seen = false
 	for _, st in ipairs(stations) do
 		items[#items + 1] = { label = W.Clean(S(st.place), 16), place = S(st.place), ready = D.StationReady(st), off = st.open == false }
@@ -617,7 +617,7 @@ local function drawQueue(v, y, t)
 	local helper = D.Role() == "helper"
 	v.qhead:ClearAllPoints()
 	v.qhead:SetPoint("TOPLEFT", c, "TOPLEFT", PAD + 4, -y)
-	v.qhead:SetText("Riders")
+	v.qhead:SetText(W.L["Riders"])
 	v.qhead:Show()
 	v.qcount:Show()
 	local waiting, asking = 0, 0
@@ -662,15 +662,15 @@ local function drawQueue(v, y, t)
 		local open = IsOpen() or helper
 		if #all > 0 then
 			v.empty.text:SetText("Nobody at " .. tostring(v.stationFilter) .. " right now")
-			v.empty.sub:SetText("Tap All to see every rider")
+			v.empty.sub:SetText(W.L["Tap All to see every rider"])
 		elseif not open then
-			v.empty.text:SetText("You're closed")
-			v.empty.sub:SetText("Riders who ask show up here") -- (round 9: the card above says how to open)
+			v.empty.text:SetText(W.L["You're closed"])
+			v.empty.sub:SetText(W.L["Riders who ask show up here"]) -- (round 9: the card above says how to open)
 		elseif IsPaused() then
-			v.empty.text:SetText("Paused")
-			v.empty.sub:SetText("No new invites until you resume")
+			v.empty.text:SetText(W.L["Paused"])
+			v.empty.sub:SetText(W.L["No new invites until you resume"])
 		else
-			v.empty.text:SetText("Waiting for riders")
+			v.empty.text:SetText(W.L["Waiting for riders"])
 			v.empty.sub:SetText("Whisper word: " .. D.WhisperWord() .. " · or the Wuber app")
 		end
 		v.empty.icon:SetVertexColor(T.RGB(open and "glow" or "off"))
@@ -760,7 +760,7 @@ local function layChips(pool, parent, list, y, turn)
 		b.glyph:SetTexture(T.MEDIA .. (m.role == "lock" and "summon" or "ride"))
 		local silent = m.silent == true
 		b.glyph:SetVertexColor(T.RGB(silent and "off" or (m.role == "lock" and "glow" or "gold")))
-		local nm = m.key == W.myKey and "You" or short(m.name)
+		local nm = m.key == W.myKey and W.L["You"] or short(m.name)
 		b.name:SetText(nm)
 		b.name:SetTextColor(T.RGB(silent and "off" or "white"))
 		-- (round 9, S7) "You · 10 shards", never "You10"; "· no Wuber" (D.ChipCount)
@@ -837,9 +837,9 @@ local function drawCommunity(v, y)
 		h:SetSize(SLOT_W, 20)
 		h.text = T.Text(h, "caption", "muted", "CENTER", "regular")
 		h.text:SetAllPoints(h)
-		h.text:SetText("Tip: join the Wuber community for more visibility")
+		h.text:SetText(W.L["Tip: join the Wuber community for more visibility"])
 		h:EnableMouse(true)
-		T.Tip(h, "Wuber community", "The Wuber community's member list (Guild & Communities, J) helps riders on other realm copies find you. "
+		T.Tip(h, W.L["Wuber community"], W.L["The Wuber community's member list (Guild & Communities, J) helps riders on other realm copies find you. "]
 			.. "Ask the founder's team for an invitation. Wuber adds no channel and nothing shows in your chat.")
 		v.commHint = h
 	end
@@ -862,12 +862,12 @@ local function drawCommunity(v, y)
 		card.title = T.Text(card, "body", "white", "LEFT", "bold")
 		card.title:SetPoint("TOPLEFT", card, "TOPLEFT", 44, -10)
 		card.title:SetPoint("RIGHT", card, "RIGHT", -90, 0)
-		card.title:SetText("Join the Wuber community")
+		card.title:SetText(W.L["Join the Wuber community"])
 		card.text = T.Text(card, "caption", "muted", "LEFT", "regular")
 		card.text:SetPoint("TOPLEFT", card.title, "BOTTOMLEFT", 0, -3)
 		card.text:SetPoint("RIGHT", card, "RIGHT", -90, 0)
 		T.Lines(card.text, 2) -- (r47 AUD-163) wraps to a second line before it is cut
-		card.join = T.Pill(card, "Join", "primary", 70, 30)
+		card.join = T.Pill(card, W.L["Join"], "primary", 70, 30)
 		card.join:SetPoint("RIGHT", card, "RIGHT", -12, 0)
 		safeScript(card.join, "OnClick", function()
 			-- a hardware click on Join: the only place AcceptInvitation is called
@@ -875,15 +875,15 @@ local function drawCommunity(v, y)
 			card.failed = not fine
 			D.Refresh()
 		end)
-		T.Tip(card.join, "Join", "Accepts the invitation to the Wuber community. Its member list helps riders find you across realms.")
+		T.Tip(card.join, W.L["Join"], W.L["Accepts the invitation to the Wuber community. Its member list helps riders find you across realms."])
 		card:EnableMouse(true)
-		T.Tip(card, "Wuber community", "The community's member list helps riders on other realm copies find you (Guild & Communities, J). No channel, nothing in your chat.")
+		T.Tip(card, W.L["Wuber community"], W.L["The community's member list helps riders on other realm copies find you (Guild & Communities, J). No channel, nothing in your chat."])
 		v.comm = card
 	end
 	if card.clubId ~= clubId then card.failed = nil end
 	card.clubId = clubId
 	setShown(card.join, not card.failed)
-	card.text:SetText(card.failed and "Open Guild & Communities (J) to accept" or "Its member list helps riders find you across realms.")
+	card.text:SetText(card.failed and W.L["Open Guild & Communities (J) to accept"] or W.L["Its member list helps riders find you across realms."])
 	card:ClearAllPoints()
 	card:SetPoint("TOPLEFT", v.scroll.content, "TOPLEFT", PAD, -y)
 	card:Show()
@@ -1028,10 +1028,10 @@ end
 local function drawProvider(v)
 	-- (never the old addon's own name on screen: "your old summoning addon")
 	if dr("Lock") == "rr" then
-		v.title:SetText("Your old addon is driving")
-		v.sub:SetText("Your old addon answers Wuber requests until you switch it off.")
+		v.title:SetText(W.L["Your old addon is driving"])
+		v.sub:SetText(W.L["Your old addon answers Wuber requests until you switch it off."])
 	else
-		local name = Provider() or "another addon"
+		local name = Provider() or W.L["another addon"]
 		v.title:SetText("Driving with " .. name)
 		v.sub:SetText(name .. " answers your Wuber requests. Use its window to drive.")
 	end

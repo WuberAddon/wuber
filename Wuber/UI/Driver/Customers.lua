@@ -76,7 +76,7 @@ end
 -- "3 rides with you · last 12 Nov · Orgrimmar" (from the earnings log), or "No rides with you yet"
 local function factsText(name)
 	local f = dr("CustomerFacts", name)
-	if type(f) ~= "table" or (N(f.rides) or 0) < 1 then return "No rides with you yet" end
+	if type(f) ~= "table" or (N(f.rides) or 0) < 1 then return W.L["No rides with you yet"] end
 	local parts = { plural(N(f.rides) or 0, "ride") .. " with you" }
 	local day = dayText(f.last)
 	if day then parts[#parts + 1] = "last " .. day end
@@ -87,7 +87,7 @@ local function factsText(name)
 		if lastTip > 0 then
 			parts[#parts + 1] = "tipped " .. W.Money(lastTip) .. " (" .. math.floor(lastTip * 100 / lastPrice + 0.5) .. "%)"
 		else
-			parts[#parts + 1] = "no tip"
+			parts[#parts + 1] = W.L["no tip"]
 		end
 	end
 	if total and total > 0 and (total ~= lastTip or (N(f.rides) or 0) > 1) then parts[#parts + 1] = W.Money(total) .. " tipped in all" end
@@ -101,19 +101,19 @@ D.CustomerFacts = factsText
 
 local function getappWords(state)
 	if state == "queued" then
-		return "Cancel \"Get Wuber\"", "Not sent yet: your next big-button click would send it"
+		return W.L["Cancel \"Get Wuber\""], W.L["Not sent yet: your next big-button click would send it"]
 	end
-	return "Send \"Get Wuber\"", "Your next big-button click whispers how to get Wuber"
+	return W.L["Send \"Get Wuber\""], W.L["Your next big-button click whispers how to get Wuber"]
 end
 
 -- why "Get Wuber" isn't offered (DR.GetAppState), as the menu line and its sub
 local APP_WHY = {
-	app = { "Already uses Wuber", "No need to tell them about it" },
-	crew = { "Already uses Wuber", "One of your crew" },
-	sent = { "Sent \"Get Wuber\" today", "Once a day per rider: again tomorrow" },
-	off = { "\"Get Wuber\" is off", "Whispers are off, or its message is empty (Messages)" },
+	app = { W.L["Already uses Wuber"], W.L["No need to tell them about it"] },
+	crew = { W.L["Already uses Wuber"], W.L["One of your crew"] },
+	sent = { W.L["Sent \"Get Wuber\" today"], W.L["Once a day per rider: again tomorrow"] },
+	off = { W.L["\"Get Wuber\" is off"], W.L["Whispers are off, or its message is empty (Messages)"] },
 }
-local APP_WHY_TIP = "\"Get Wuber\" whispers a rider who asked in chat how to get Wuber. It isn't offered to"
+local APP_WHY_TIP = W.L["\"Get Wuber\" whispers a rider who asked in chat how to get Wuber. It isn't offered to"]
 	.. " riders Wuber knows run it, more than once a day, or while whispers are off."
 
 -- the live queue customer of this name (its "Get Wuber" may be queued), else a plain one
@@ -143,7 +143,7 @@ local function appWhy(name, brief, c)
 	if not S(name) then return nil end
 	local state = dr("GetAppState", type(c) == "table" and c or customerOf(name), true) -- read only (painting)
 	if APP_WHY[state] then return APP_WHY[state][1] end
-	if state == "queued" then return brief and "\"Get Wuber\" queued" or "\"Get Wuber\" goes with your next big-button click" end
+	if state == "queued" then return brief and W.L["\"Get Wuber\" queued"] or W.L["\"Get Wuber\" goes with your next big-button click"] end
 	return nil
 end
 
@@ -154,18 +154,18 @@ local function noteRow(s, b)
 	f.note = T.ListButton(f, 132, 46, "Note...", nil, "note", "glow")
 	f.note:SetPoint("LEFT", f, "LEFT", 0, 0)
 	safeScript(f.note, "OnClick", function() s.pick("note") end)
-	T.Tip(f.note, "Note", function()
+	T.Tip(f.note, W.L["Note"], function()
 		local rec = entry(s.c and s.c.name)
 		return (rec and S(rec.note) and ("\"" .. rec.note .. "\"\n\n") or "")
 			.. "Your own note about this rider. Only you and your own windows see it; the rider never does."
 	end)
-	f.gift = T.ListButton(f, 180, 46, "Gifted", nil, "gift", "glow")
+	f.gift = T.ListButton(f, 180, 46, W.L["Gifted"], nil, "gift", "glow")
 	f.gift:SetPoint("RIGHT", f, "RIGHT", 0, 0)
 	safeScript(f.gift, "OnClick", function() s.pick("gifted") end)
-	T.Tip(f.gift, "Gifted", function()
+	T.Tip(f.gift, W.L["Gifted"], function()
 		local at = giftOf(s.c and s.c.name)
 		if at then return "You gave them a ride as a gift on " .. (dayText(at) or "?") .. ". The stamp stops you gifting them twice." end
-		return "Click when you give this rider a ride as a gift: it stamps today's date, so you never gift the same person twice. Your own accounts (marked on the Crew page) get the stamp too."
+		return W.L["Click when you give this rider a ride as a gift: it stamps today's date, so you never gift the same person twice. Your own accounts (marked on the Crew page) get the stamp too."]
 	end)
 	return f
 end
@@ -180,8 +180,8 @@ function D.CustomerMenu(s, list, item, c)
 		local text, sub = getappWords(state)
 		if not s.items.getapp then
 			item("getapp", text, sub, "chat", "glow")
-			T.Tip(s.items.getapp, "Get Wuber", function()
-				return "For a rider who asked in chat, not through the app: whispers them how to get Wuber ("
+			T.Tip(s.items.getapp, W.L["Get Wuber"], function()
+				return W.L["For a rider who asked in chat, not through the app: whispers them how to get Wuber ("]
 					.. "edit it in Messages). Only when you click the big button, at most once a day per rider."
 			end)
 		end
@@ -193,7 +193,7 @@ function D.CustomerMenu(s, list, item, c)
 		local why = APP_WHY[state]
 		if not s.items.getappwhy then
 			item("getappwhy", why[1], why[2], "portal", "muted")
-			T.Tip(s.items.getappwhy, "Get Wuber", APP_WHY_TIP)
+			T.Tip(s.items.getappwhy, W.L["Get Wuber"], APP_WHY_TIP)
 		end
 		local r = s.items.getappwhy
 		r.label:SetText(why[1])
@@ -207,7 +207,7 @@ function D.CustomerMenu(s, list, item, c)
 	row.gift.label:SetText(at and ("Gifted " .. (dayText(at) or "")) or "Gifted")
 	row.gift.label:SetTextColor(T.RGB(at and "muted" or "white"))
 	local rec = entry(c.name)
-	row.note.label:SetText((rec and S(rec.note)) and "Edit note" or "Note...")
+	row.note.label:SetText((rec and S(rec.note)) and W.L["Edit note"] or "Note...")
 	add[#add + 1] = "custnote"
 	local at2 = #list + 1
 	for i, id in ipairs(list) do
@@ -257,7 +257,7 @@ function D.CustomerTip(c, lines)
 	local rec = entry(c.name)
 	if rec and S(rec.note) then lines[#lines + 1] = "Note: " .. W.Clean(rec.note, 200) end
 	if rec and N(rec.gift) then lines[#lines + 1] = "Gifted on " .. (dayText(rec.gift) or "?") .. ": you gave them a ride as a gift." end
-	if dr("GetAppState", c) == "queued" then lines[#lines + 1] = "\"Get Wuber\" goes with your next big-button click." end
+	if dr("GetAppState", c) == "queued" then lines[#lines + 1] = W.L["\"Get Wuber\" goes with your next big-button click."] end
 	-- (payment by mail, Drive.Mail) "Mail seen: 5g from Dan, 21 Nov.": what lay in the mailbox, never "paid"
 	local mail = S(dr("MailNote", c.name))
 	if mail then lines[#lines + 1] = mail end
@@ -294,7 +294,7 @@ end
 -- The Crew page: "My own account" on each member's card (who gets the notes)
 ---------------------------------------------------------------------------
 
-local OWN_TIP = "Share customer notes with this window. Only mark your own characters."
+local OWN_TIP = W.L["Share customer notes with this window. Only mark your own characters."]
 
 -- (UI.Driver.Crew) m = the crew member on card r, or nil (the card shows something else)
 function D.CrewOwnMark(r, m)
@@ -313,9 +313,9 @@ function D.CrewOwnMark(r, m)
 			toast(on and ("Notes go to " .. short(r.ownName) .. " once it marks this window too")
 				or ("Notes no longer go to " .. short(r.ownName)), "info")
 		end)
-		T.Tip(r.own, "My own window", OWN_TIP)
+		T.Tip(r.own, W.L["My own window"], OWN_TIP)
 		r.ownLabel = T.Text(r, "caption", "muted", "CENTER", "medium")
-		r.ownLabel:SetText("my window")
+		r.ownLabel:SetText(W.L["my window"])
 		r.ownLabel:SetWidth(72)
 		r.ownLabel:SetPoint("TOP", r.own, "BOTTOM", 0, -1)
 	end
@@ -373,14 +373,14 @@ local function savedReset(btn)
 	end
 	askPaint(btn)
 	btn:SetStyle(btn.style) -- drops the ask's red text: a pill keeps a colour its screen set until its style is set again (AUD-149)
-	btn:SetLabel("Save")
+	btn:SetLabel(W.L["Save"])
 	if btn.tick then btn.tick:Hide() end
 end
 
 local function savedFlash(btn)
 	-- (design 1) the tick takes the colour of the button's words: ink on the gold main button, white on a second button
 	if not btn.tick then btn.tick = T.Icon(btn, "check", 14, btn.style == "primary" and "ink" or "white", "OVERLAY") end
-	btn:SetLabel("Saved")
+	btn:SetLabel(W.L["Saved"])
 	local okW, wd = pcall(btn.label.GetStringWidth, btn.label)
 	wd = (okW and type(wd) == "number" and wd > 0) and wd or 40
 	btn.tick:ClearAllPoints()
@@ -405,14 +405,14 @@ local function saveNote(btn, name, text)
 	local old = rec and S(rec.note) or ""
 	if clean == old then
 		savedReset(btn)
-		toast(clean == "" and "Nothing to save: the note is empty" or "No changes to save", "info")
+		toast(clean == "" and W.L["Nothing to save: the note is empty"] or W.L["No changes to save"], "info")
 		return clean == "" and "empty" or "same"
 	end
 	if clean == "" and not btn.removeAsk then
 		savedReset(btn)
 		btn.removeAsk = true
 		askPaint(btn)
-		btn:SetLabel("Remove note?")
+		btn:SetLabel(W.L["Remove note?"])
 		local token = btn.savedToken
 		W.After(REMOVE_SECS, function()
 			if btn.savedToken == token then savedReset(btn) end
@@ -422,11 +422,11 @@ local function saveNote(btn, name, text)
 	end
 	savedReset(btn)
 	if dr("SetNote", name, clean) ~= true then return false end
-	toast((clean == "" and "Note removed for " or "Note saved for ") .. short(name), "info")
+	toast((clean == "" and W.L["Note removed for "] or W.L["Note saved for "]) .. short(name), "info")
 	return clean == "" and "removed" or "saved"
 end
 
-local SAVE_TIP = "Keeps the note. To remove one, empty the box and click Save twice. Your own accounts get it too, once each has marked the other on the Crew page."
+local SAVE_TIP = W.L["Keeps the note. To remove one, empty the box and click Save twice. Your own accounts get it too, once each has marked the other on the Crew page."]
 
 -- (round 13, I27) the Gifted pill: "Gifted" or, stamped, a tick and "Gifted 17 Nov"; its tooltip says
 -- what the stamp means (a free ride given), so a new driver can read it
@@ -445,10 +445,10 @@ end
 -- (design 4, H) "Don't serve again until <date>": the driver's own hold on a rider who left owing (Drive.Book).
 -- The words, in one table so the author can swap them. The label shows the date it ends (when set) or would end.
 local SERVE = {
-	LABEL = "Don't serve again until ",
-	TIP = "Don't serve again",
-	TIP_OFF = "For %d days Wuber will not invite this rider by itself or whisper them back; their request stays on your list for you to decide. Only you see this: they are never told and it is never sent to anyone.",
-	TIP_ON = "Wuber is not inviting or answering this rider by itself until then. Their request still shows on your list. Click to take it off.",
+	LABEL = W.L["Don't serve again until "],
+	TIP = W.L["Don't serve again"],
+	TIP_OFF = W.L["For %d days Wuber will not invite this rider by itself or whisper them back; their request stays on your list for you to decide. Only you see this: they are never told and it is never sent to anyone."],
+	TIP_ON = W.L["Wuber is not inviting or answering this rider by itself until then. Their request still shows on your list. Click to take it off."],
 }
 
 -- shows or hides the pill: only in Advanced, only for a rider who left owing (or already has a hold, so it can come off)
@@ -476,7 +476,7 @@ end
 
 local function giftTip(at)
 	if at then return "You gave them a ride as a gift on " .. (dayText(at) or "?") .. ". The stamp stops you gifting them twice." end
-	return "Click when you give this rider a ride as a gift: it stamps today's date, so you never gift the same person twice."
+	return W.L["Click when you give this rider a ride as a gift: it stamps today's date, so you never gift the same person twice."]
 end
 
 -- A note box never shows more than Save keeps: the game's SetMaxBytes counts an end byte (hence NOTE_MAX + 1
@@ -499,7 +499,7 @@ local function capNote(field)
 end
 
 D.screens.note = function(parent)
-	local sh = T.Sheet(parent, 346, "Note")
+	local sh = T.Sheet(parent, 346, W.L["Note"])
 	local s = { frame = sh }
 	local b = sh.body
 	s.facts = T.Text(b, "caption", "glow", "LEFT", "medium")
@@ -507,21 +507,21 @@ D.screens.note = function(parent)
 	s.facts:SetWidth(320)
 	T.Lines(s.facts, 2) -- (#81) the tip words may take a second line; the note box sits one line lower
 	s.field = T.Field(b, 320, 92, { multi = true, max = 200, size = "sub",
-		placeholder = "Anything you want to remember (200 letters)", onChange = function(t) s.cap(t) end })
+		placeholder = W.L["Anything you want to remember (200 letters)"], onChange = function(t) s.cap(t) end })
 	s.cap = capNote(s.field)
 	s.field:SetPoint("TOPLEFT", b, "TOPLEFT", 20, -40)
 	-- the game counts an end byte, so NOTE_MAX + 1 takes the book's 200 bytes (an accented letter is two)
 	pcall(s.field.edit.SetMaxBytes, s.field.edit, DR.BOOK.NOTE_MAX + 1)
-	T.Tip(s.field.edit, "Note", "One note per rider, 200 letters at most (accented letters count double). Only you and your own windows see it; the rider never does.")
+	T.Tip(s.field.edit, W.L["Note"], W.L["One note per rider, 200 letters at most (accented letters count double). Only you and your own windows see it; the rider never does."])
 	s.privacy = para(b, "caption", "muted", 320)
 	s.privacy:SetPoint("TOPLEFT", b, "TOPLEFT", 20, -140)
-	s.privacy:SetText("Only you and your own windows see notes. Never the rider.")
+	s.privacy:SetText(W.L["Only you and your own windows see notes. Never the rider."])
 	-- Save and Gifted share the note box's 320 (round 9 previews: two 156s from both card edges met)
-	s.save = T.MainButton(sh.card, "Save") -- (Design 2) the one main button's place
-	T.Tip(s.save, "Save", SAVE_TIP)
-	s.gift = T.Pill(s.frame.card, "Gifted", "dark", 150, 34)
+	s.save = T.MainButton(sh.card, W.L["Save"]) -- (Design 2) the one main button's place
+	T.Tip(s.save, W.L["Save"], SAVE_TIP)
+	s.gift = T.Pill(s.frame.card, W.L["Gifted"], "dark", 150, 34)
 	s.gift:SetPoint("BOTTOMRIGHT", sh.card, "BOTTOMRIGHT", -T.MAIN.side, T.MAIN.foot + T.MAIN.h + 8)
-	T.Tip(s.gift, "Gifted", function() return giftTip(giftOf(s.name)) end)
+	T.Tip(s.gift, W.L["Gifted"], function() return giftTip(giftOf(s.name)) end)
 	s.serve = T.Pill(b, SERVE.LABEL, "dark", 320, 34)
 	s.serve:SetPoint("TOPLEFT", b, "TOPLEFT", 20, -184)
 	T.Tip(s.serve, SERVE.TIP, function() return serveTip(s.name) end)
@@ -546,7 +546,7 @@ D.screens.note = function(parent)
 	end)
 	safeScript(s.gift, "OnClick", function()
 		local okG, at = dr("SetGifted", s.name)
-		toast(short(s.name) .. (okG and " stamped gifted " or " was already gifted on ") .. (dayText(at) or "today"), "info")
+		toast(short(s.name) .. (okG and W.L[" stamped gifted "] or W.L[" was already gifted on "]) .. (dayText(at) or "today"), "info")
 		s.update()
 	end)
 	function s.update()
@@ -587,29 +587,29 @@ local function buildSide(p)
 	p.facts:SetWidth(SIDE_W)
 	T.Lines(p.facts, 2) -- (playtest) the tip words may take a second line
 	p.field = T.Field(c, SIDE_W, 110, { multi = true, max = 200, size = "sub",
-		placeholder = "Anything you want to remember (200 letters)", onChange = function(t) p.cap(t) end })
+		placeholder = W.L["Anything you want to remember (200 letters)"], onChange = function(t) p.cap(t) end })
 	p.cap = capNote(p.field)
 	p.field:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -74)
 	pcall(p.field.edit.SetMaxBytes, p.field.edit, DR.BOOK.NOTE_MAX + 1) -- (as the Note sheet's)
-	T.Tip(p.field.edit, "Note", "One note per rider, 200 letters at most (accented letters count double). Only you and your own windows see it; the rider never does.")
+	T.Tip(p.field.edit, W.L["Note"], W.L["One note per rider, 200 letters at most (accented letters count double). Only you and your own windows see it; the rider never does."])
 	-- (round 13, I27) the Note sheet's order: the note, the privacy line, then Save | Gifted
 	p.privacy = para(c, "caption", "muted", SIDE_W)
 	p.privacy:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -192)
-	p.privacy:SetText("Only you and your own windows see notes. Never the rider.")
-	p.save = T.Pill(c, "Save", "dark", 156, 36)
+	p.privacy:SetText(W.L["Only you and your own windows see notes. Never the rider."])
+	p.save = T.Pill(c, W.L["Save"], "dark", 156, 36)
 	p.save:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -230)
-	T.Tip(p.save, "Save", SAVE_TIP)
-	p.gift = T.Pill(c, "Gifted", "dark", 156, 36)
+	T.Tip(p.save, W.L["Save"], SAVE_TIP)
+	p.gift = T.Pill(c, W.L["Gifted"], "dark", 156, 36)
 	p.gift:SetPoint("TOPLEFT", c, "TOPLEFT", PAD + SIDE_W - 156, -230)
-	T.Tip(p.gift, "Gifted", function() return giftTip(giftOf(p.name)) end)
+	T.Tip(p.gift, W.L["Gifted"], function() return giftTip(giftOf(p.name)) end)
 	-- their Wuber, under Save | Gifted: why "Get Wuber" isn't offered, or that it waits
 	p.app = T.Text(c, "caption", "muted", "LEFT", "medium")
 	p.app:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -278)
 	p.app:SetWidth(SIDE_W)
 	-- the Invite to Wuber action, as the queue row's pill (D.ToggleGetApp), for a rider in the queue
-	p.invite = T.Pill(c, "Invite to Wuber", "dark", SIDE_W, 36)
+	p.invite = T.Pill(c, W.L["Invite to Wuber"], "dark", SIDE_W, 36)
 	p.invite:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -278)
-	T.Tip(p.invite, function() return p.inviteQueued and "Next click sends" or "Invite to Wuber" end, function()
+	T.Tip(p.invite, function() return p.inviteQueued and W.L["Next click sends"] or W.L["Invite to Wuber"] end, function()
 		if p.inviteQueued then
 			return "Queued: your next big-button click whispers " .. short(p.name) .. " how to get Wuber. Click again to cancel."
 		end
@@ -629,7 +629,7 @@ local function buildSide(p)
 	end)
 	p.none = para(c, "sub", "muted", SIDE_W)
 	p.none:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -8)
-	p.none:SetText("Pick a customer on the left: their note, rides and Gifted stamp show here.")
+	p.none:SetText(W.L["Pick a customer on the left: their note, rides and Gifted stamp show here."])
 	safeScript(p.save, "OnClick", function()
 		local done = p.name and saveNote(p.save, p.name, p.field:Text())
 		if done == "saved" or done == "removed" then
@@ -644,7 +644,7 @@ local function buildSide(p)
 	safeScript(p.gift, "OnClick", function()
 		if not p.name then return end
 		local okG, at = dr("SetGifted", p.name)
-		toast(short(p.name) .. (okG and " stamped gifted " or " was already gifted on ") .. (dayText(at) or "today"), "info")
+		toast(short(p.name) .. (okG and W.L[" stamped gifted "] or W.L[" was already gifted on "]) .. (dayText(at) or "today"), "info")
 		D.Refresh(true)
 	end)
 	p.scroll:SetContentHeight(380)
@@ -665,7 +665,7 @@ local function paintSide(p, name)
 	setShown(p.invite, offer)
 	if offer then
 		p.inviteQueued = st2 == "queued"
-		p.invite:SetLabel(p.inviteQueued and "Next click sends" or "Invite to Wuber")
+		p.invite:SetLabel(p.inviteQueued and W.L["Next click sends"] or W.L["Invite to Wuber"])
 		p.invite:SetStyle(p.inviteQueued and "violet" or "dark")
 		T.RefreshTip(p.invite)
 		why = nil
@@ -740,7 +740,7 @@ local function custRow(parent)
 			D.ShowSheet("note", { name = self.e.name })
 		end
 	end)
-	T.Tip(r, function(self) return self.e and self.e.name or "Customer" end, function(self)
+	T.Tip(r, function(self) return self.e and self.e.name or W.L["Customer"] end, function(self)
 		local e = self.e or {}
 		local lines = { factsText(e.name) }
 		if S(e.note) then lines[#lines + 1] = "Note: " .. e.note end
@@ -748,7 +748,7 @@ local function custRow(parent)
 		local why = appWhy(e.name)
 		if why then lines[#lines + 1] = why .. "." end
 		lines[#lines + 1] = " "
-		lines[#lines + 1] = isWide() and "Click: their note on the right." or "Click: the note and the Gifted stamp."
+		lines[#lines + 1] = isWide() and W.L["Click: their note on the right."] or W.L["Click: the note and the Gifted stamp."]
 		return table.concat(lines, "\n")
 	end)
 	return r
@@ -811,7 +811,7 @@ local function paintCust(r, e)
 	local note = S(e.note) and W.Clean(e.note, 200) or nil
 	if note == "" then note = nil end
 	local text = note and ((base ~= "" and (base .. " · ") or "") .. "\"" .. note .. "\"") or base
-	if text == "" then text = "no rides yet" end
+	if text == "" then text = W.L["no rides yet"] end
 	-- (payment by mail, Drive.Mail) "Mail seen: 5g from Dan, 21 Nov." after the facts and the note, whole
 	local mail = S(e.mail)
 	if mail then text = text .. " · " .. mail end
@@ -827,12 +827,12 @@ local function paintCust(r, e)
 end
 
 D.screens.customers = function(parent)
-	local s = Screen(parent, "Customers")
+	local s = Screen(parent, W.L["Customers"])
 	st.screens.customers = s
 	local c = s.content
-	s.search = T.Field(c, INNER, 32, { max = 40, placeholder = "Search by name", onChange = function() s.update() end })
+	s.search = T.Field(c, INNER, 32, { max = 40, placeholder = W.L["Search by name"], onChange = function() s.update() end })
 	s.search:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -4)
-	T.Tip(s.search.edit, "Search", "Type part of a name.")
+	T.Tip(s.search.edit, W.L["Search"], W.L["Type part of a name."])
 	s.empty = para(c, "sub", "muted", INNER - 8)
 	s.empty:SetPoint("TOPLEFT", c, "TOPLEFT", PAD + 4, -48)
 	s.pool = Pool(c, custRow)
@@ -880,7 +880,7 @@ D.screens.customers = function(parent)
 		local filtered = S(s.search:Text()) ~= nil
 		setShown(s.empty, #list == 0)
 		if #list == 0 then
-			s.empty:SetText(filtered and "Nobody by that name." or "Nobody yet. Riders who pay you show here, the latest first, with your notes and gifts.")
+			s.empty:SetText(filtered and W.L["Nobody by that name."] or W.L["Nobody yet. Riders who pay you show here, the latest first, with your notes and gifts."])
 			y = y + (s.empty.paraH or 20)
 		end
 		setShown(s.more, #list > n)
@@ -934,13 +934,13 @@ Mod.factsText = factsText
 -- (REC-01) /wuber why: why the right pane's Invite to Wuber pill (paintSide) is not there, read only.
 -- nil when it shows, or when no rider is picked on the unfolded Customers pane.
 local INVITE_WHY = {
-	live = "Invite to Wuber: only for a rider in your queue now.",
-	app = "Invite to Wuber: this rider already has Wuber.",
-	crew = "Invite to Wuber: this rider is one of your crew.",
-	sent = "Invite to Wuber: already sent today.",
-	raid = "Invite to Wuber: not in raid mode.",
-	off = "Invite to Wuber: whispers to customers are off.",
-	empty = "Invite to Wuber: your whisper text is empty.",
+	live = W.L["Invite to Wuber: only for a rider in your queue now."],
+	app = W.L["Invite to Wuber: this rider already has Wuber."],
+	crew = W.L["Invite to Wuber: this rider is one of your crew."],
+	sent = W.L["Invite to Wuber: already sent today."],
+	raid = W.L["Invite to Wuber: not in raid mode."],
+	off = W.L["Invite to Wuber: whispers to customers are off."],
+	empty = W.L["Invite to Wuber: your whisper text is empty."],
 }
 function Mod.WhyInvite()
 	local s = st.screens.customers

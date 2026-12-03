@@ -114,9 +114,9 @@ local function notHereRow(parent, w)
 		D.Refresh(true)
 	end)
 	T.Tip(r.add, function() return "Queue " .. short(r.who) end,
-		"Adds them to the summon queue by hand. Only for someone who asked (in voice, say): nobody is queued who didn't ask.")
+		W.L["Adds them to the summon queue by hand. Only for someone who asked (in voice, say): nobody is queued who didn't ask."])
 	r:EnableMouse(true)
-	T.Tip(r, function() return S(r.who) or "Raid member" end, function()
+	T.Tip(r, function() return S(r.who) or W.L["Raid member"] end, function()
 		return "In your raid but not where your summoners stand" .. (r.where and (" (in " .. r.where .. ")") or "") .. ". Tap + to queue them."
 	end)
 	return r
@@ -127,18 +127,18 @@ local function raidPart(v)
 	local c = v.scroll.content
 	local R = { chips = {}, nh = {} }
 	R.sumHead = T.Text(c, "body", "white", "LEFT", "bold")
-	R.sumHead:SetText("Summoners")
-	R.edit = T.Pill(c, "Change", "dark", 84, 24)
+	R.sumHead:SetText(W.L["Summoners"])
+	R.edit = T.Pill(c, W.L["Change"], "dark", 84, 24)
 	R.edit.fill:SetColor("raised")
 	R.edit:HookScript("OnLeave", function(self) self.fill:SetColor("raised") end)
 	safeScript(R.edit, "OnClick", function() D.ShowSheet("raidpick") end)
-	T.Tip(R.edit, "Change summoners", "Tick the Warlocks in your raid who summon, and set who casts first.")
+	T.Tip(R.edit, W.L["Change summoners"], W.L["Tick the Warlocks in your raid who summon, and set who casts first."])
 	R.none = T.Text(c, "caption", "red", "LEFT", "medium")
 	R.none:SetWidth(SLOT_W - 8)
-	R.none:SetText("Nobody summons yet: tap Warlocks to pick who summons")
+	R.none:SetText(W.L["Nobody summons yet: tap Warlocks to pick who summons"])
 	T.Lines(R.none, 2) -- (design 3, P) wraps onto a second line when Inter's size needs it; the page below follows
 	R.qHead = T.Text(c, "body", "white", "LEFT", "bold")
-	R.qHead:SetText("Raiders")
+	R.qHead:SetText(W.L["Raiders"])
 	R.qCount = T.Text(c, "caption", "muted", "LEFT", "regular")
 	R.qCount:SetPoint("LEFT", R.qHead, "RIGHT", 8, 0)
 	R.qCount:SetWidth(200)
@@ -171,7 +171,7 @@ local function raidPart(v)
 		R.open = not R.open
 		D.Refresh(true)
 	end)
-	T.Tip(R.nhHead, "Not here", "Raid members who aren't where your summoners stand. Open the list to queue someone by hand (only if they asked).")
+	T.Tip(R.nhHead, W.L["Not here"], W.L["Raid members who aren't where your summoners stand. Open the list to queue someone by hand (only if they asked)."])
 	R.nhMore = T.Text(c, "caption", "muted", "CENTER", "medium")
 	R.nhMore:SetWidth(SLOT_W)
 	R.tonight = T.Text(c, "caption", "muted", "CENTER", "medium")
@@ -286,7 +286,7 @@ local function cueParts(v, R)
 	safeScript(b, "OnMouseWheel", function(_, delta)
 		v.scroll:ScrollTo((N(v.scroll.target) or 0) - (N(delta) or 0) * 60)
 	end)
-	T.Tip(b, "More below", "The raid page goes on below. Tap to scroll down, or use the mouse wheel.")
+	T.Tip(b, W.L["More below"], W.L["The raid page goes on below. Tap to scroll down, or use the mouse wheel."])
 	holder.wait = 0
 	holder:SetScript("OnUpdate", function(self, elapsed)
 		self.wait = self.wait - (N(elapsed) or 0)
@@ -341,9 +341,9 @@ end
 -- (round 9, S7) "Not here" with nobody listed: everyone is here only when there is a raid
 local function nobodyAway()
 	-- a raid console that is open, or has raiders waiting, is a raid (a demo has no real group)
-	if dr("InRaid") == false and not IsOpen() and #raidQueue() == 0 then return "Join a raid to see who isn't here" end
-	if dr("InRaid") == false then return "Nobody to wait for" end
-	return "Everyone in your raid is here"
+	if dr("InRaid") == false and not IsOpen() and #raidQueue() == 0 then return W.L["Join a raid to see who isn't here"] end
+	if dr("InRaid") == false then return W.L["Nobody to wait for"] end
+	return W.L["Everyone in your raid is here"]
 end
 
 local function drawRaid(v, y, t)
@@ -416,11 +416,11 @@ local function drawRaid(v, y, t)
 		R.empty:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -y)
 		R.empty.icon:SetVertexColor(T.RGB(IsOpen() and "glow" or "off"))
 		if not IsOpen() then
-			R.empty.text:SetText("Raid summons are stopped")
-			R.empty.sub:SetText(runner and "Press Start, then raiders type 123 in raid chat" or "Your raid leader starts them")
+			R.empty.text:SetText(W.L["Raid summons are stopped"])
+			R.empty.sub:SetText(runner and W.L["Press Start, then raiders type 123 in raid chat"] or W.L["Your raid leader starts them"])
 		else
-			R.empty.text:SetText("Nobody waiting")
-			R.empty.sub:SetText("Raiders type 123 in raid chat, or tap Request a summon")
+			R.empty.text:SetText(W.L["Nobody waiting"])
+			R.empty.sub:SetText(W.L["Raiders type 123 in raid chat, or tap Request a summon"])
 		end
 		local h = 56 + (R.empty.sub.wuberWrapped and (T.DrawnSize("caption") + T.Spacing("caption")) or 0)
 		R.empty:SetHeight(h)
@@ -525,15 +525,15 @@ local function buildRaidSide(holder)
 	p.nhNone:SetWidth(SIDE_W - 8)
 	p.nh = {}
 	p.sumHead = T.Text(c, "body", "white", "LEFT", "bold")
-	p.sumHead:SetText("Summoners")
-	p.edit = T.Pill(c, "Change", "dark", 84, 24)
+	p.sumHead:SetText(W.L["Summoners"])
+	p.edit = T.Pill(c, W.L["Change"], "dark", 84, 24)
 	p.edit.fill:SetColor("raised")
 	p.edit:HookScript("OnLeave", function(self) self.fill:SetColor("raised") end)
 	safeScript(p.edit, "OnClick", function() D.ShowSheet("raidpick") end)
-	T.Tip(p.edit, "Change summoners", "Tick the Warlocks in your raid who summon, and set who casts first.")
+	T.Tip(p.edit, W.L["Change summoners"], W.L["Tick the Warlocks in your raid who summon, and set who casts first."])
 	p.none = T.Text(c, "caption", "red", "LEFT", "medium")
 	p.none:SetWidth(SIDE_W - 8)
-	p.none:SetText("Nobody summons yet: tap Warlocks to pick who summons")
+	p.none:SetText(W.L["Nobody summons yet: tap Warlocks to pick who summons"])
 	T.Lines(p.none, 2)
 	side = p
 end
@@ -549,7 +549,7 @@ function D.DrawRaidSide(v, t)
 	p.qHead:ClearAllPoints()
 	p.qHead:SetPoint("TOPLEFT", c, "TOPLEFT", PAD + 4, -y)
 	p.qHead:SetText("Raiders (" .. #q .. ")")
-	p.qCount:SetText(#q > 0 and "click: summon next" or "")
+	p.qCount:SetText(#q > 0 and W.L["click: summon next"] or "")
 	y = y + 26
 	for i = 1, math.max(#q, #p.rows) do
 		local r = p.rows[i]
@@ -572,7 +572,7 @@ function D.DrawRaidSide(v, t)
 	if #q == 0 then
 		p.empty:ClearAllPoints()
 		p.empty:SetPoint("TOPLEFT", c, "TOPLEFT", PAD + 4, -y)
-		p.empty:SetText(IsOpen() and "Nobody waiting: raiders type 123 in raid chat" or "Raid summons are stopped")
+		p.empty:SetText(IsOpen() and W.L["Nobody waiting: raiders type 123 in raid chat"] or W.L["Raid summons are stopped"])
 		y = y + 24
 	end
 	y = y + 8
