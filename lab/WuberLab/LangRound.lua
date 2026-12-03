@@ -24,6 +24,12 @@
 -- WuberLabDB.langRound { v, locale, client, started, orig, phase = "english" | "back" | "done", steps, details, shots } keeps the
 -- switch's state over the reloads. /lab round: the Auto round. /lab lang: what the switch knows; /lab lang stop: forget a switch
 -- half-way (the saved choice stays as it is; /wuber language on|off sets it).
+-- (job 4579, the maintainer 3 Dec 22:33: "I have to do this 9 times") THE LANGUAGE RUN: on a client whose language Wuber shows,
+-- the Lab bar's Auto round button (or /lab round lang) walks only L.LANG_RUN: the screens with translated words (the LNG
+-- questions' own screens, the main window, What's new, Settings, Help, the long-text screens), adds "Wuber loaded in this
+-- language without errors" (LNG-0), then the English switch and back as before. Everything else (button presses, keys, speed,
+-- combat/trade/passive checks, maps and screens whose words are the same in every language) is left out. /lab round full is the
+-- whole round (release rounds; the English client's default). The keep/skip list with timings: lab/README.md "Language run".
 -- New file: needs a full game restart (a /reload does not find it).
 
 local _, L = ...
@@ -327,6 +333,50 @@ screen({ id = "a_lang_row", side = "settings", unfold = true, wait = 0.15, maxWa
 
 L.LANG_SCREENS = { "home_search", "console_open", "crew", "wizard_notlock", "messages", "messages_edit", "a_lang_row" }
 
+-- (job 4579) the language run's screens, in walk order: the LNG screens plus every other screen whose words come from the
+-- language files and can run long (the keep list in lab/README.md "Language run"; a screen id here that the Lab does not know
+-- is left out, never an error)
+L.LANG_RUN = { "home", "home_search", "console_open", "crew", "wizard_notlock", "messages", "messages_edit", "a_lang_row" }
+
+-- the language run's ids that exist (tour screens and Auto check screens), in L.LANG_RUN order
+function L.LangRunScreens()
+	local known = {}
+	for _, s in ipairs(L.AutoScreens and L.AutoScreens() or {}) do known[s.id] = true end
+	local out = {}
+	for _, id in ipairs(L.LANG_RUN) do if known[id] then out[#out + 1] = id end end
+	return out
+end
+
+-- (job 4579) LNG-0: Wuber loaded in this language without errors. The Lab's error handler (Log.lua) sees every Lua error from
+-- its own load on; Wuber loads first, so a load error shows as Wuber or its language missing (W.Locale, W.UI), and a later one
+-- as an error naming Wuber's folder.
+L.LANG_IDS.LOAD = "LNG-0"
+local wuberErrors = {}
+do
+	local orig = L.LuaError
+	if type(orig) == "function" then
+		L.LuaError = function(msg, source, ...)
+			local m = tostring(msg)
+			if m:find("AddOns[\/]Wuber[\/]") or m:find("^Wuber[\/]") then
+				if #wuberErrors < 20 then wuberErrors[#wuberErrors + 1] = m:sub(1, 160) end
+			end
+			return orig(msg, source, ...)
+		end
+	end
+end
+L.LangWuberErrors = function() return wuberErrors end
+function L.LangLoadCheck(W)
+	W = W or L.W()
+	local bad = {}
+	if type(W) ~= "table" then return "look", "Wuber is not loaded" end
+	if type(W.Locale) ~= "table" or not fn(W.Locale, "Code") then bad[#bad + 1] = "no language module (W.Locale)" end
+	if type(W.UI) ~= "table" then bad[#bad + 1] = "no window (W.UI)" end
+	if #wuberErrors > 0 then bad[#bad + 1] = #wuberErrors .. " Lua error(s) in Wuber: " .. wuberErrors[1] end
+	local code, client = locale(W)
+	if #bad > 0 then return "look", table.concat(bad, "; ") end
+	return "pass", ("Wuber %s loaded, shows %s on a %s client, no Lua error from Wuber"):format(tostring(W.VERSION), tostring(code), tostring(client))
+end
+
 ---------------------------------------------------------------------------
 -- The English switch and back (two Reload clicks)
 ---------------------------------------------------------------------------
@@ -409,8 +459,13 @@ local function finished(extra)
 	local c = type(ac) == "table" and ac.counts or {}
 	if type(ac) == "table" then ac.roundEnded = epoch() end
 	local shots = type(ac) == "table" and type(ac.shots) == "table" and #ac.shots or 0
-	say(("Auto round finished: %d passed, %s%s; %s. Log out (that saves it), then tell Claude \"done\".")
-		:format(c.pass or 0, (c.look or 0) == 0 and "nothing needs a look" or plural(c.look, "needs a look", "need a look"),
+	local rm = db() and db().roundMode
+	local took = type(rm) == "table" and num(rm.t0) and (epoch() - rm.t0) or nil
+	if type(rm) == "table" and took then rm.took = took end
+	local what = (type(ac) == "table" and ac.lang) and "Language run" or "Auto round"
+	if took then extra = (extra or "") .. (", %d min %02d s"):format(math.floor(took / 60), took % 60) end
+	say(("%s finished: %d passed, %s%s; %s. Log out (that saves it), then tell Claude \"done\".")
+		:format(what, c.pass or 0, (c.look or 0) == 0 and "nothing needs a look" or plural(c.look, "needs a look", "need a look"),
 			extra or "", plural(shots, "screenshot", "screenshots")))
 end
 
@@ -426,12 +481,26 @@ function L.RoundStart(opts)
 		return false, "a Reload is waiting"
 	end
 	local words = type(opts.words) == "table" and #opts.words > 0 and opts.words or nil
-	local okA, why = L.AutoStart({ round = true, full = words == nil, words = words })
+	-- (job 4579) which round: "lang" (the language run), "full" (everything); none named: the language run on a client whose
+	-- language Wuber shows, else the whole round. Screen ids given (tests, /lab round <ids>) walk only those, in either mode.
+	local W = L.W()
+	local code, client, offered = locale(W)
+	local mode = opts.mode
+	if mode ~= "lang" and mode ~= "full" then mode = (offered and client ~= "enUS" and client ~= "enGB") and "lang" or "full" end
+	local lang = mode == "lang"
+	if lang and not words then words = L.LangRunScreens() end
+	local t0 = L.Now and L.Now() or 0
+	local okA, why = L.AutoStart({ round = true, lang = lang or nil, full = words == nil, words = words })
 	if okA then
-		local W = L.W()
-		local _, client, offered = locale(W)
-		say("Auto round: every check and every screenshot in one go" .. (offered and (", then two Reload clicks for the English switch (" .. tostring(client) .. ")") or "")
-			.. ". Leave the mouse and keys alone: a click anywhere stops it.")
+		local d2 = db()
+		if d2 then d2.roundMode = { mode = mode, t0 = epoch(), client = client, code = code } end
+		L.roundT0 = t0
+		if lang then
+			say(("Language run (%s): only the screens with translated words (%d), then two Reload clicks for the English switch. The whole round is /lab round full. Mouse and keys are safe to touch."):format(tostring(client), words and #words or 0))
+		else
+			say("Auto round: every check and every screenshot in one go" .. (offered and (", then two Reload clicks for the English switch (" .. tostring(client) .. ")") or "")
+				.. ". Mouse and keys are safe to touch.")
+		end
 	end
 	return okA, why
 end
@@ -446,6 +515,20 @@ function L.AutoAfter(saved, reason)
 	local d = db()
 	local W = L.W()
 	local code, client, offered = locale(W)
+	if saved.lang then
+		-- (job 4579) the language run: LNG-0 (Wuber loaded in this language without errors) joins the report
+		local okL, st, det = pcall(L.LangLoadCheck, W)
+		if not okL then st, det = "look", "the check itself broke: " .. tostring(st) end
+		saved.results = saved.results or {}
+		saved.steps = saved.steps or {}
+		saved.counts = saved.counts or {}
+		saved.results[#saved.results + 1] = { id = "language_load", view = "-", kind = "verify", status = st, detail = det, steps = L.LANG_IDS.LOAD }
+		saved.steps[L.LANG_IDS.LOAD] = st
+		saved.counts[st] = (saved.counts[st] or 0) + 1
+		saved.mode = "lang"
+	else
+		saved.mode = "full"
+	end
 	if not (d and offered and W and type(W.Locale) == "table" and fn(W.Locale, "Command")) then
 		if d then d.langRound = { v = 1, locale = code, client = client, started = epoch(), phase = "done",
 			steps = { [L.LANG_IDS.ENG] = "skip", [L.LANG_IDS.BACK] = "skip" }, details = { [L.LANG_IDS.ENG] = "not a client whose language Wuber shows" } } end
