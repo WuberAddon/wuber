@@ -5,6 +5,7 @@ local T = ...
 local test, ok, eq = T.test, T.ok, T.eq
 local Lib = assert(loadfile(T.dir .. "/buttons/lib.lua"))(T)
 local PROBES = assert(loadfile(T.dir .. "/buttons/probes/rider.lua"))()
+local GF = dofile(T.dir .. "/lib/gatefix.lua") -- (tools/update-gates.sh tour-probes rewrites the rows this gate reports)
 
 local TARGET_SCREENS = {
 	"home", "home_search", "home_empty", "home_bounty",
@@ -95,6 +96,7 @@ test("b4 probe gate: every control on the 9 rider screens has a row and no row i
 			end
 			if not foundRow then
 				missing[#missing + 1] = ctl.id .. " @ " .. tostring(ctl.src) .. " (on " .. sid .. ")"
+				GF.note("tour-probes", "skip-add", "rider.lua", sid, ctl.id)
 			end
 		end
 	end
@@ -105,10 +107,11 @@ test("b4 probe gate: every control on the 9 rider screens has a row and no row i
 		local k = rowKey(row)
 		if not matched[k] then
 			stale[#stale + 1] = k .. " (expected on " .. row.on .. ")"
+			GF.note("tour-probes", "row-gone", "rider.lua", row.on, row.id, row.srcMatch)
 		end
 	end
 	table.sort(missing)
 	table.sort(stale)
-	ok(#missing == 0, #missing .. " control(s) with no probe row:\n  " .. table.concat(missing, "\n  "))
-	ok(#stale == 0, #stale .. " stale probe row(s):\n  " .. table.concat(stale, "\n  "))
+	ok(#missing == 0, #missing .. " control(s) with no probe row:\n  " .. table.concat(missing, "\n  ") .. GF.hint("tour-probes"))
+	ok(#stale == 0, #stale .. " stale probe row(s):\n  " .. table.concat(stale, "\n  ") .. GF.hint("tour-probes"))
 end)
