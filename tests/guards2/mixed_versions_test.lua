@@ -11,6 +11,7 @@ end
 -- guards Wuber/Core/Base.lua:33, Wuber/UI/WhatsNew.lua:59, Wuber/UI/WhatsNew.lua:65, Wuber/UI/WhatsNew.lua:67, Wuber/UI/WhatsNew.lua:68
 test("guards2 b20 mixver 1: W.VERSION is 2.4.9 and WhatsNew carries 2.4.8 and 2.4.9 release notes", function()
 	local w = T.newWorld()
+	w.asBuilt = true -- (the files' own version, also in a transcript run on a stamped tree)
 	local r = T.rider(w, TESTCHAR, { saved = { Wuber = { whatsNewSeen = "2.4.7" } } })
 	w:advance(6)
 	eq(r.W.VERSION, "2.4.9", "shipped version is 2.4.9")
