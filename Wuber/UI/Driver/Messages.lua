@@ -16,7 +16,7 @@ local _, W = ...
 local Mod = W.Module("UI.Driver.Messages", { "UI.Driver.Screens" })
 local ScreensMod = W.Mod("UI.Driver.Screens")
 local INNER, PAD, Pool, Screen = ScreensMod.INNER, ScreensMod.PAD, ScreensMod.Pool, ScreensMod.Screen
-local dr, nameOf, para, plural = ScreensMod.dr, ScreensMod.nameOf, ScreensMod.para, ScreensMod.plural
+local dr, nameOf, para = ScreensMod.dr, ScreensMod.nameOf, ScreensMod.para
 local safeScript, setShown, st, toast = ScreensMod.safeScript, ScreensMod.setShown, ScreensMod.st, ScreensMod.toast
 local T = W.Theme
 local function wrapH(n, size) return n * T.DrawnSize(size) + (n - 1) * T.Spacing(size) end -- n wrapped lines, spacing between them
@@ -256,7 +256,8 @@ local function buildEditor(s, c, pad, iw, host)
 		end)
 		T.Tip(b, text, function()
 			local ex = example(p)
-			return (TIPS[p] or p) .. (ex and (". For example: " .. ex) or "") .. ".\nTap to put it where the cursor is."
+			if ex then return W.Lf("%s. For example: %s.\nTap to put it where the cursor is.", TIPS[p] or p, ex) end
+			return W.Lf("%s.\nTap to put it where the cursor is.", TIPS[p] or p)
 		end)
 		e.chips[#e.chips + 1] = b
 	end
@@ -328,7 +329,7 @@ local function buildEditor(s, c, pad, iw, host)
 			end
 		else
 			-- (AUD-167) kept, so the preview reserves its height above Reset and Save
-			e.refused = { draft = e.field:Text(), text = "Not saved: " .. (S(why) or "refused") }
+			e.refused = { draft = e.field:Text(), text = W.Lf("Not saved: %s", S(why) or W.L["refused"]) }
 			s.preview()
 			-- the refusal sits at the foot of the editor: bring it into view, above Reset and Save
 			local sc = s.isWide() and mside.scroll or s.scroll
@@ -384,7 +385,7 @@ D.screens.messages = function(parent)
 		T.Press(r, { fill = r.bg })
 		safeScript(r, "OnClick", function(self) s.edit(self.kind) end)
 		T.Tip(r, m[1], function()
-			return "Sent " .. m[2] .. ". Click to change it.\n\n" .. textOf(kind)
+			return W.Lf("Sent %s. Click to change it.\n\n%s", m[2], textOf(kind))
 		end)
 		s.rows[i] = r
 		y = y + h + 6
@@ -412,7 +413,7 @@ D.screens.messages = function(parent)
 		e.why:ClearAllPoints()
 		e.why:SetPoint("TOPLEFT", e.body, "TOPLEFT", pad + 4, -y)
 		if why then
-			e.why:SetText("The spam check would refuse this (" .. tostring(why) .. "). Change the words.")
+			e.why:SetText(W.Lf("The spam check would refuse this (%s). Change the words.", tostring(why)))
 			e.why:Show()
 			y = y + 36
 		elseif e.refused and e.refused.draft == draft then
@@ -458,7 +459,13 @@ D.screens.messages = function(parent)
 		local m = MESSAGES[kind]
 		local wide = s.isWide()
 		local e = s.editor
-		e.when:SetText((wide and (m[1] .. " · sent ") or "Sent ") .. m[2] .. (kind == "advert" and ". Wuber adds [Wuber] in front." or "."))
+		local sent -- "Sent <when>." (the advert: and that Wuber puts its tag first); the tag itself is never translated
+		if kind == "advert" then
+			sent = wide and W.Lf("sent %s. Wuber adds %s in front.", m[2], "[Wuber]") or W.Lf("Sent %s. Wuber adds %s in front.", m[2], "[Wuber]")
+		else
+			sent = wide and W.Lf("sent %s.", m[2]) or W.Lf("Sent %s.", m[2])
+		end
+		e.when:SetText(wide and (m[1] .. " · " .. sent) or sent)
 		e.shift = math.max(0, (e.when.paraH or 0) - 18)
 		e.body:ClearAllPoints()
 		e.body:SetPoint("TOPLEFT", e, "TOPLEFT", 0, -e.shift)
@@ -604,22 +611,22 @@ D.screens.blocked = function(parent)
 		safeScript(r.btn, "OnClick", function()
 			if not r.entry then return end
 			dr("Unblacklist", r.entry.name or nameOf(r.entry.key))
-			toast(nameOf(r.entry.name or r.entry.key) .. " can ride with you again", "info")
+			toast(W.Lf("%s can ride with you again", nameOf(r.entry.name or r.entry.key)), "info")
 			D.Refresh(true)
 		end)
 		T.Tip(r.btn, W.L["Unblock"], W.L["They can ask you for summons again. Your crew is told too."])
 		r:EnableMouse(true)
-		T.Tip(r, function() return nameOf(r.entry and (r.entry.name or r.entry.key)) end, function() return "Blocked: " .. (S(r.entry and r.entry.reason) or "no reason given") end)
+		T.Tip(r, function() return nameOf(r.entry and (r.entry.name or r.entry.key)) end, function() return W.Lf("Blocked: %s", S(r.entry and r.entry.reason) or W.L["no reason given"]) end)
 		return r
 	end)
 	s.update = function()
 		local list = dr("BlockedList")
 		list = type(list) == "table" and list or {}
-		s.right:SetText(#list > 0 and plural(#list, "player") or "")
+		s.right:SetText(#list > 0 and W.Plural(#list, "%d player", "%d players") or "")
 		local selfBlock = dr("Opt", "autoBlock")
-		s.emptyNote:SetText("Shift-right-click a rider to block them. " .. (selfBlock == false
-			and W.L["Riders who leave without paying are not blocked by themselves: that switch is off in Settings."]
-			or W.L["Riders who leave without paying are blocked by themselves."]))
+		s.emptyNote:SetText(selfBlock == false
+			and W.L["Shift-right-click a rider to block them. Riders who leave without paying are not blocked by themselves: that switch is off in Settings."]
+			or W.L["Shift-right-click a rider to block them. Riders who leave without paying are blocked by themselves."])
 		s.empty:SetHeight(math.max(120, 92 + (s.emptyNote.paraH or 30))) -- the card grows with the note, nothing cut
 		local y = 48
 		for i, e in ipairs(list) do

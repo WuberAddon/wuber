@@ -286,18 +286,16 @@ end
 -- The card's words: the summon's price, the flight's gold and time, and what the summon really
 -- costs once the flight money is saved (or that it saves gold, when the flight costs more).
 function Mod.Message(d, info)
-	local ab = info.about and "about " or ""
-	local s = "Skip the bird: " .. d.short .. " summons to " .. d.dest .. " for " .. money(d.price) .. ". Flying is "
-		.. ab .. money(info.cost) .. " and " .. ab .. duration(info.secs) .. ". "
+	local function ab(x) return info.about and W.Lf("about %s", x) or x end
+	local s = W.Lf("Skip the bird: %s summons to %s for %s. Flying is %s and %s. ", d.short, d.dest, money(d.price), ab(money(info.cost)), ab(duration(info.secs)))
 	local diff = (N(d.price) or 0) - info.cost
+	local back = ab(duration(info.back or info.secs))
 	if diff > 0 then
-		s = s .. money(d.price) .. " - " .. money(info.cost) .. " = really " .. ab .. money(diff)
+		return s .. W.Lf("%s - %s = really %s, and %s back.", money(d.price), money(info.cost), ab(money(diff)), back)
 	elseif diff == 0 then
-		s = s .. "The summon costs the same as flying"
-	else
-		s = s .. "The summon saves " .. ab .. money(-diff) .. " of gold"
+		return s .. W.Lf("The summon costs the same as flying, and %s back.", back)
 	end
-	return s .. ", and " .. ab .. duration(info.back or info.secs) .. " back."
+	return s .. W.Lf("The summon saves %s of gold, and %s back.", ab(money(-diff)), back)
 end
 
 -- Shows the card for this open if everything allows it; returns true when shown.
@@ -315,12 +313,12 @@ function Mod.Show()
 	card = card or buildCard()
 	placeTried = true
 	local wait = N(UI.SummonWait(d)) or 30
-	local sumText = wait < 60 and (math.floor(wait + 0.5) .. " sec") or ("about " .. duration(wait))
+	local sumText = wait < 60 and W.Lf("%s sec", math.floor(wait + 0.5)) or W.Lf("about %s", duration(wait))
 	local flySecs = N(info.secs) or 60
-	local flyText = flySecs < 60 and "about 1 min" or ("about " .. duration(flySecs))
-	card.text:SetText("Summon " .. sumText .. ". Fly " .. flyText .. ".")
+	local flyText = flySecs < 60 and W.L["about 1 min"] or W.Lf("about %s", duration(flySecs))
+	card.text:SetText(W.Lf("Summon %s. Fly %s.", sumText, flyText))
 	card.sub:SetText((S(d.short) or "") .. " · " .. (S(d.dest) or "") .. " · " .. money(d.price))
-	card.tipBody = "A Wuber driver summons there faster than the flight. Click to book.\n\n" .. Mod.Message(d, info)
+	card.tipBody = W.L["A Wuber driver summons there faster than the flight. Click to book."] .. "\n\n" .. Mod.Message(d, info)
 	if not Mod.Place(card, map) then return false end
 	shownThisOpen = true
 	card.key = d.key
@@ -382,13 +380,13 @@ function Mod.Why()
 	end
 	if not open then return W.L["Skip the bird: no driver is open."] end
 	if longest then
-		local how = longestSecs < 60 and "under a minute" or ("about " .. duration(longestSecs))
+		local how = longestSecs < 60 and W.L["under a minute"] or W.Lf("about %s", duration(longestSecs))
 		if longestSecs <= longestWait then
-			return "Skip the bird: the flight to " .. longest .. " is " .. how .. ", shorter than a summon's wait."
+			return W.Lf("Skip the bird: the flight to %s is %s, shorter than a summon's wait.", longest, how)
 		end
-		return "Skip the bird: the flight to " .. longest .. " is " .. how .. ", so a summon gives under a minute back."
+		return W.Lf("Skip the bird: the flight to %s is %s, so a summon gives under a minute back.", longest, how)
 	end
-	if unknown then return "Skip the bird: Wuber does not know the flight from here to " .. unknown .. " yet." end
+	if unknown then return W.Lf("Skip the bird: Wuber does not know the flight from here to %s yet.", unknown) end
 	return nil
 end
 

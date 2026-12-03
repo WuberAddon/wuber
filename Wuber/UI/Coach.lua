@@ -172,7 +172,7 @@ function UI.CoachStep(i)
 		end
 	end
 	ui.coachStep = i
-	b.step:SetText("Tip " .. pos .. " of " .. total)
+	b.step:SetText(W.Lf("Tip %s of %s", pos, total))
 	b.title:SetText(tip.title)
 	b.text:SetText(tip.text)
 	b.next:SetLabel(pos == total and W.L["Got it"] or W.L["Next"])

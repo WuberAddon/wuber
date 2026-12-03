@@ -378,7 +378,7 @@ end
 
 askNow = function(e)
 	e.asked, e.askWait = true, nil
-	DR.Alert(W.Short(e.name) .. " asks for a raincheck: their paid ride failed. Give one from their row.", "raincheck",
+	DR.Alert(W.Lf("%s asks for a raincheck: their paid ride failed. Give one from their row.", W.Short(e.name)), "raincheck",
 		{ rideId = e.ride, name = e.name })
 end
 

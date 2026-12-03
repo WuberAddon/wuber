@@ -86,7 +86,8 @@ function UI.RaincheckLine(rv)
 	local r = rv.raw or rv
 	local fare = N(r.fare) or N(rv.price) or 0
 	local due = UI.PayTotal(rv)
-	return "Raincheck covers " .. W.Money(math.min(cover, fare)) .. " · " .. (due > 0 and ("type " .. W.Money(due)) or W.L["nothing to pay"])
+	if due > 0 then return W.Lf("Raincheck covers %s · type %s", W.Money(math.min(cover, fare)), W.Money(due)) end
+	return W.Lf("Raincheck covers %s · nothing to pay", W.Money(math.min(cover, fare)))
 end
 
 -- what to type for a ride: what is due (the fare, less a raincheck the driver took: Net.Rides
@@ -142,7 +143,7 @@ function showTradePay()
 		if tradePay then tradePay:Hide() end
 		local raw = (rv or rideView() or {}).raw or {}
 		local payTo = S(raw.payto) or (S(raw.driver) and W.Short(raw.driver)) or W.L["your driver"]
-		UI.Toast(W.Short(S(call(W.UnitName, "npc")) or partner) .. " isn't your driver or crew. Don't pay this trade: pay " .. payTo .. ".", "warn")
+		UI.Toast(W.Lf("%s isn't your driver or crew. Don't pay this trade: pay %s.", W.Short(S(call(W.UnitName, "npc")) or partner), payTo), "warn")
 		return
 	end
 	if not rv then
@@ -161,9 +162,9 @@ function showTradePay()
 	local total = UI.PayTotal(rv)
 	local rcLine = UI.RaincheckLine(rv)
 	if total <= 0 and rcLine then
-		tradePay:SetLabel("Wuber: " .. rcLine)
+		tradePay:SetLabel(W.Lf("Wuber: %s", rcLine))
 	else
-		tradePay:SetLabel("Wuber: " .. (rv.payto and ("Pay " .. rv.payto .. ". ") or "") .. (rcLine and (rcLine .. ". ") or "") .. W.FareSteps(total))
+		tradePay:SetLabel(W.Lf("Wuber: %s", (rv.payto and (W.Lf("Pay %s", rv.payto) .. ". ") or "") .. (rcLine and (rcLine .. ". ") or "") .. W.FareSteps(total)))
 	end
 	tradePay:Show()
 	-- what the summon really costs against flying (under the strip; hidden without data)

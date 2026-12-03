@@ -174,15 +174,19 @@ local function buildMinimap()
 		local list = UI.Drivers()
 		local open = 0
 		for _, d in ipairs(list) do if d.state == "open" then open = open + 1 end end
-		lines[#lines + 1] = { open == 1 and "1 driver open now" or (open .. " drivers open now"), "white" }
+		lines[#lines + 1] = { W.Plural(open, "%d driver open now", "%d drivers open now"), "white" }
 		local rv = rideView()
-		if rideActive(rv) then lines[#lines + 1] = { "Your ride: " .. rv.short .. " to " .. rv.dest, "glow" } end
+		if rideActive(rv) then lines[#lines + 1] = { W.Lf("Your ride: %s to %s", rv.short, rv.dest), "glow" } end
 		local drive = UI.DriveSummary and UI.DriveSummary()
 		if drive then lines[#lines + 1] = { drive, "white" } end
 		if call(W.Advanced) == false then
 			lines[#lines + 1] = W.L["Left-click: open or close. Drag: move."]
 		else
-			lines[#lines + 1] = "Left-click: open or close. Right-click: your driver console." .. (UI.MayPause() and type(W.Drive) == "table" and type(W.Drive.IsOpen) == "function" and call(W.Drive.IsOpen) == true and " Shift-right-click: pause or resume driving." or "") .. " Drag: move."
+			if UI.MayPause() and type(W.Drive) == "table" and type(W.Drive.IsOpen) == "function" and call(W.Drive.IsOpen) == true then
+				lines[#lines + 1] = W.L["Left-click: open or close. Right-click: your driver console. Shift-right-click: pause or resume driving. Drag: move."]
+			else
+				lines[#lines + 1] = W.L["Left-click: open or close. Right-click: your driver console. Drag: move."]
+			end
 		end
 		T.TipShow(self, "Wuber", lines, "ANCHOR_LEFT")
 	end)

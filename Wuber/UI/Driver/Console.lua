@@ -499,7 +499,7 @@ function D.DrawConsoleSide(v)
 		p.crewHead:SetPoint("TOPLEFT", c, "TOPLEFT", SIDE_PAD + 4, -y)
 		-- (round 13, I10) the team's total: the chips' own counts added up (UI.Driver.State)
 		local total = D.CrewShards and D.CrewShards(crew) or nil
-		p.shards:SetText(total and ("· " .. StateMod.plural(total, "shard")) or "")
+		p.shards:SetText(total and ("· " .. W.Plural(total, "%d shard", "%d shards")) or "")
 		y = y + 24
 		local _, turn = StateMod.dr("MayCast")
 		y = D.LaySideChips(p.chips, c, crew, y, turn) + 10
@@ -515,7 +515,7 @@ function D.DrawConsoleSide(v)
 		local rides, copper = D.Today()
 		local c0 = math.max(0, math.floor((N(copper) or 0) + 0.5))
 		p.today.gold:SetText(c0 > 0 and W.Money(c0) or "0g") -- in letters, gold; nothing taken is "0g", never "free"
-		p.today.head:SetText(W.Lf("Today's takings · %s", StateMod.plural(N(rides) or 0, "ride")))
+		p.today.head:SetText(W.Lf("Today's takings · %s", W.Plural(N(rides) or 0, "%d ride", "%d rides")))
 		-- (r46, FEAT-01) "Your summons: about 45 sec": DR.SummonAvg, worded as the Fly or summon card words a summon
 		-- (seconds under a minute, else UI.Duration); nothing before the third counted ride, and the card keeps 64
 		local total, cast, n = nil, nil, nil

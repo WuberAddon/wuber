@@ -18,7 +18,7 @@ local _, W = ...
 local Mod = W.Module("UI.Driver.Mini", { "UI.Driver.Screens" })
 local ScreensMod = W.Mod("UI.Driver.Screens")
 local call, dr, money, now = ScreensMod.call, ScreensMod.dr, ScreensMod.money, ScreensMod.now
-local para, plural, safeScript, short = ScreensMod.para, ScreensMod.plural, ScreensMod.safeScript, ScreensMod.short
+local para, safeScript, short = ScreensMod.para, ScreensMod.safeScript, ScreensMod.short
 local st, toast = ScreensMod.st, ScreensMod.toast
 local T = W.Theme
 local A = T.Animate
@@ -86,7 +86,7 @@ local function buildOffer()
 		if not who then return end
 		dr("AnswerOffer", who, yes)
 		if yes then
-			toast(f.raid and ("You summon for " .. short(who) .. "'s raid") or ("You're in " .. short(who) .. "'s crew"), "found")
+			toast(f.raid and W.Lf("You summon for %s's raid", short(who)) or W.Lf("You're in %s's crew", short(who)), "found")
 		end
 		D.Refresh(true)
 	end
@@ -159,13 +159,16 @@ function UI.CrewOffer(fromName, service, resume)
 	if f.raid then
 		-- raid summons: a Warlock in the raid is asked to summon for it
 		f.kicker:SetText(W.L["Wuber · raid summons"])
-		f.title:SetText("Summon for " .. who .. "'s raid?")
+		f.title:SetText(W.Lf("Summon for %s's raid?", who))
 		f.text:SetText(W.L["You'll get a big button that summons the next raider. No charge, for your own raid; stop any time."])
 	else
 		f.kicker:SetText(W.L["Wuber · crew offer"])
-		f.title:SetText("Join " .. who .. "'s summoning crew?")
-		f.text:SetText((svc and svc ~= "" and svc ~= fromName and (svc .. ". ") or "") .. "You'll get a call to click the portal and "
-			.. who .. "'s invites are accepted for you.")
+		f.title:SetText(W.Lf("Join %s's summoning crew?", who))
+		if svc and svc ~= "" and svc ~= fromName then
+			f.text:SetText(W.Lf("%s. You'll get a call to click the portal and %s's invites are accepted for you.", svc, who))
+		else
+			f.text:SetText(W.Lf("You'll get a call to click the portal and %s's invites are accepted for you.", who))
+		end
 	end
 	local h = OFFER_H + ((f.text.paraH or 0) > 49 and (f.text.paraH - OFFER_TEXT_ROOM) or 0)
 	f:SetHeight(h)
@@ -438,7 +441,7 @@ function D.UpdateMini()
 	if #list > n and (not room or y + 16 + FOOT <= room) then
 		f.more:ClearAllPoints()
 		f.more:SetPoint("TOP", f, "TOP", 0, -y)
-		f.more:SetText("+" .. (#list - n) .. " more in Wuber's Drive tab")
+		f.more:SetText(W.Lf("+%d more in Wuber's Drive tab", #list - n))
 		f.more:Show()
 		y = y + 16
 	else
@@ -500,7 +503,7 @@ local function raincheckAlert(text, data, name)
 	end
 	local t = toast(text, "raincheck", function()
 		if UI.ShowDrive then UI.ShowDrive("console") end
-		if ride then D.ShowSheet("menu", { name = who or "Rider", key = who and W.Key(who), wuberRide = ride, iouOnly = true }) end
+		if ride then D.ShowSheet("menu", { name = who or W.L["Rider"], key = who and W.Key(who), wuberRide = ride, iouOnly = true }) end
 	end)
 	if type(t) == "table" then t.tip = W.L["Click to give a raincheck: one summon later at no charge. It counts only once they accept."] end
 	return t
@@ -529,11 +532,11 @@ end)
 W.Listen("DRIVE_BLOCKED", function(name, reason, auto)
 	name = S(name)
 	if not name then return end
-	local text = auto and (short(name) .. " left without paying: blocked. Click to undo.")
-		or (short(name) .. " is blocked (" .. (S(reason) or "by hand") .. "). Click to undo.")
+	local text = auto and W.Lf("%s left without paying: blocked. Click to undo.", short(name))
+		or W.Lf("%s is blocked (%s). Click to undo.", short(name), S(reason) or W.L["by hand"])
 	local t = toast(text, auto and "nonpayer" or "blocked", function()
 		dr("Unblacklist", name)
-		toast(short(name) .. " is unblocked", "info")
+		toast(W.Lf("%s is unblocked", short(name)), "info")
 		D.Refresh(true)
 	end)
 	if type(t) == "table" then t.tip = W.L["Click within 10 seconds to unblock them (your crew too)."] end
@@ -608,16 +611,16 @@ function UI.DriveSummary()
 	if K.RaidMode and K.RaidMode() then
 		local q = dr("RaidQueue")
 		local nq = type(q) == "table" and #q or 0
-		return "Raid summons: " .. (open and (paused and "paused" or "running") or "stopped") .. " · " .. nq .. " waiting"
-			.. " · " .. (D.RaidTonight and D.RaidTonight() or 0) .. " tonight"
+		return W.Lf("Raid summons: %s · %d waiting · %s tonight", open and (paused and W.L["paused"] or W.L["running"]) or W.L["stopped"], nq,
+			D.RaidTonight and D.RaidTonight() or 0)
 	end
 	local list = dr("Sorted")
 	local n = type(list) == "table" and #list or 0
 	local _, copper = 0, 0
 	if D.Today then _, copper = D.Today() end
-	local state = open and (paused and "Paused" or "Open") or "Closed"
+	local state = open and (paused and W.L["Paused"] or W.L["Open"]) or W.L["Closed"]
 	if not open and n == 0 and (copper or 0) == 0 then return W.L["Driving: closed"] end
-	return "Driving: " .. state .. " · " .. plural(n, "rider") .. " · " .. ((copper or 0) > 0 and money(copper) or "0g") .. " today"
+	return W.Lf("Driving: %s · %s · %s today", state, W.Plural(n, "%d rider", "%d riders"), (copper or 0) > 0 and money(copper) or "0g")
 end
 
 -- the big button has a click for you (a summon, a trade, a thanks, the portal)

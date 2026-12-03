@@ -30,9 +30,8 @@ local UI = W.UI
 local Bug = {}
 UI.Bug = Bug
 
-local WHERE = W.L["Paste it in the comments on Wuber's CurseForge page."]
 local HOW = W.L["Copy this (Select all, Ctrl+C) and paste it in the comments on Wuber's CurseForge page. Nothing is sent; players' names are left out."]
-local HOW_OOPS = HOW .. " It includes the chat lines you marked as wrong invites, with names removed."
+local HOW_OOPS = W.L["Copy this (Select all, Ctrl+C) and paste it in the comments on Wuber's CurseForge page. Nothing is sent; players' names are left out. It includes the chat lines you marked as wrong invites, with names removed."]
 local SIZE = { w = 420, h = 486, inner = 380 }
 
 ---------------------------------------------------------------------------
@@ -703,9 +702,9 @@ local function frame()
 	Try(f.copy.inner, "SetClipsChildren", true)
 	pcall(f.copy.edit.HookScript, f.copy.edit, "OnEditFocusGained", function(self) pcall(self.HighlightText, self) end)
 	pcall(f.copy.edit.HookScript, f.copy.edit, "OnMouseUp", function(self) pcall(self.HighlightText, self) end)
-	T.Tip(f.copy.edit, "Your report", "Click it to select it all, then press Ctrl+C to copy. " .. WHERE)
+	T.Tip(f.copy.edit, W.L["Your report"], W.L["Click it to select it all, then press Ctrl+C to copy. Paste it in the comments on Wuber's CurseForge page."])
 	f.select = f:MainButton(W.L["Select all"], function() selectAll(f) end,
-		"Selects the whole report. Then press Ctrl+C to copy it. " .. WHERE)
+		W.L["Selects the whole report. Then press Ctrl+C to copy it. Paste it in the comments on Wuber's CurseForge page."])
 	f.onClose = function() pcall(f.note.edit.ClearFocus, f.note.edit) pcall(f.copy.edit.ClearFocus, f.copy.edit) end
 	layout(f)
 	return f

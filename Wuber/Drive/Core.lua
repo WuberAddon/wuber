@@ -230,8 +230,9 @@ end
 ---------------------------------------------------------------------------
 
 DR.PUBLIC_POPUP = "WUBER_AUTO_PUBLIC"
-DR.PUBLIC_WARNING = "Wuber reads public chat channels (Trade, LookingForGroup, Services, World, General) and invites players who seem to want your place. It can misread"
-	.. " messages, so set your place and stations correctly first, and expect the odd wrong invite. Turn it on?"
+-- (the channel names stay in the sentence: a translation names the client's own channels)
+function DR.PublicWarning() return W.L["Wuber reads public chat channels (Trade, LookingForGroup, Services, World, General) and invites players who seem to want your place. It can misread messages, so set your place and stations correctly first, and expect the odd wrong invite. Turn it on?"] end
+DR.PUBLIC_WARNING = DR.PublicWarning()
 
 -- (2.3.2, E1) The warning is the game's own popup, which opens at the top of the screen, over the
 -- phone's back arrow, title and search, in small text. OnShow centres it on the open phone,
@@ -343,7 +344,7 @@ function DR.SetAutoPublic(on, done)
 		end
 	end
 	dialogs[DR.PUBLIC_POPUP] = {
-		text = DR.PUBLIC_WARNING, button1 = W.L["Yes"], button2 = W.L["Cancel"],
+		text = DR.PublicWarning(), button1 = W.L["Yes"], button2 = W.L["Cancel"],
 		OnAccept = function() W.Safe("public invites", answer, true) end,
 		OnCancel = function() W.Safe("public invites", answer, false) end,
 		OnShow = function(self) W.Safe("public invites", DR.PlacePublicWarning, self) end,
@@ -1060,8 +1061,7 @@ local function importChar(rr)
 		if W.Key(name) ~= mine then crew[#crew + 1] = { name = name, role = "lock", app = true } end
 	end
 	if skipped > 0 then
-		W.Print("Your old summoning addon's team had " .. skipped .. " first name" .. (skipped == 1 and "" or "s")
-			.. " only: left out. Add them in Drive > Crew.")
+		W.Print(W.Plural(skipped, "Your old summoning addon's team had %d first name only: left out. Add them in Drive > Crew.", "Your old summoning addon's team had %d first names only: left out. Add them in Drive > Crew."))
 	end
 	if #crew > 0 then
 		c.crew = crew

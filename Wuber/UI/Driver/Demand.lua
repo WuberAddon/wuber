@@ -24,7 +24,7 @@ local Mod = W.Module("UI.Driver.Demand", { "UI.Driver.Screens" })
 local ScreensMod = W.Mod("UI.Driver.Screens")
 local PAD, INNER = ScreensMod.PAD, ScreensMod.INNER
 local call, dr, money = ScreensMod.call, ScreensMod.dr, ScreensMod.money
-local opts, plural, safeScript, setShown = ScreensMod.opts, ScreensMod.plural, ScreensMod.safeScript, ScreensMod.setShown
+local opts, safeScript, setShown = ScreensMod.opts, ScreensMod.safeScript, ScreensMod.setShown
 local st = ScreensMod.st
 local T = W.Theme
 
@@ -96,18 +96,18 @@ local function Here(place)
 end
 
 local function detail(e)
-	local bits = { plural(e.riders, "rider") }
+	local bits = { W.Plural(e.riders, "%d rider", "%d riders") }
 	local range = Range(e)
 	if range then bits[#bits + 1] = range end
 	local ago = age(e)
-	if ago then bits[#bits + 1] = "newest " .. ago end
+	if ago then bits[#bits + 1] = W.Lf("newest %s", ago) end
 	return table.concat(bits, " · ")
 end
 
 -- "Serve it": the price and place sheet with that place chosen (only where the driver stands)
 local function serve(place)
 	if not Here(place) then
-		ScreensMod.toast("Go to " .. place .. " to serve them: Wuber summons riders to where you stand", "info")
+		ScreensMod.toast(W.Lf("Go to %s to serve them: Wuber summons riders to where you stand", place), "info")
 		return false
 	end
 	return D.ShowSheet("sheet", { dest = place }) == true
@@ -137,7 +137,7 @@ local function placeRow(parent, w)
 	end)
 	T.Tip(r.serve, W.L["Serve it"], function()
 		if r.e and not Here(r.e.place) then return W.L["Go there to serve them. Wuber summons riders to where you stand."] end
-		return "Opens your price and place with " .. (r.e and r.e.place or "this place") .. " chosen. Riders who wanted it hear you serve it."
+		return W.Lf("Opens your price and place with %s chosen. Riders who wanted it hear you serve it.", r.e and r.e.place or W.L["this place"])
 	end)
 	r:EnableMouse(true)
 	T.Tip(r, function() return r.e and r.e.place or W.L["Wanted"] end, function()
@@ -187,8 +187,8 @@ local function drawLine(v, y)
 		v.demand = b
 	end
 	local top = list[1]
-	local more = #list > 1 and (" · +" .. (#list - 1) .. " more") or ""
-	b.text:SetText(plural(top.riders, "rider") .. " want" .. (top.riders == 1 and "s " or " ") .. top.place .. more)
+	local more = #list > 1 and (" · " .. W.Lf("+%d more", #list - 1)) or ""
+	b.text:SetText(W.Plural(top.riders, "%d rider wants %s", "%d riders want %s", top.place) .. more)
 	b:ClearAllPoints()
 	b:SetPoint("TOPLEFT", v.scroll.content, "TOPLEFT", PAD, -y)
 	b:Show()

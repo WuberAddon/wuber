@@ -330,7 +330,7 @@ function D.ShiftEnded(sum, cut)
 	local onDrive = W.UI and W.UI.IsShown and W.UI.IsShown() and W.UI.state and W.UI.state.tab == "Drive"
 	if onDrive and D.ShowSheet("shift") then return D.lastShift end
 	-- (round 13, I11) the crew's whole takings, as the card's headline
-	toast("Shift closed: " .. plural(rides, "ride") .. " · " .. money(D.lastShift.copper + D.lastShift.crewCopper) .. ". Click for your summary.", "found", function()
+	toast(W.Lf("Shift closed: %s · %s. Click for your summary.", W.Plural(rides, "%d ride", "%d rides"), money(D.lastShift.copper + D.lastShift.crewCopper)), "found", function()
 		if W.UI and W.UI.ShowDrive then W.UI.ShowDrive("console") end
 		D.ShowSheet("shift")
 	end)
@@ -355,7 +355,7 @@ local function askClose(n)
 	local dialogs, show = rawget(_G, "StaticPopupDialogs"), rawget(_G, "StaticPopup_Show")
 	if type(dialogs) ~= "table" or type(show) ~= "function" then return false end
 	dialogs[CLOSE_ASK] = {
-		text = n .. (n == 1 and " rider is" or " riders are") .. " still with you. Close anyway?",
+		text = W.Plural(n, "%d rider is still with you. Close anyway?", "%d riders are still with you. Close anyway?"),
 		button1 = W.L["Yes"], button2 = W.L["Cancel"],
 		OnAccept = function() W.Safe("close", setOnline, false) end,
 		OnCancel = function() end,
@@ -449,7 +449,7 @@ end
 function D.AdvertWhy(why, wait)
 	if why == "wait" then
 		local m = math.max(1, math.ceil((tonumber(wait) or 60) / 60))
-		return "You can advertise again in " .. m .. " min"
+		return W.Lf("You can advertise again in %d min", m)
 	end
 	if why == "spam" or why == "word" or why == "link" or why == "digits" or why == "letters" then
 		return W.L["Your advert line was refused by the spam check. Change it in Messages."]
@@ -502,11 +502,11 @@ function D.AdvertClicked(which, plan)
 		-- (AUD-131) a line that went out is always recorded (15-minute wait), open or refused
 		if plan and type(W.AdvertPosted) == "function" then
 			call(W.AdvertPosted, plan)
-			if IsOpen() then toast("You're open · advert posted in " .. channelLabel(plan), "info") end
+			if IsOpen() then toast(W.Lf("You're open · advert posted in %s", channelLabel(plan)), "info") end
 		end
 	elseif plan and type(W.AdvertPosted) == "function" then
 		call(W.AdvertPosted, plan)
-		toast("Advert posted in " .. channelLabel(plan), "info")
+		toast(W.Lf("Advert posted in %s", channelLabel(plan)), "info")
 	else
 		local _, why, wait = D.AdvertPlan()
 		toast(D.AdvertWhy(why, wait), "warn")
@@ -535,7 +535,7 @@ function D.PaintAdvert(v, online)
 	else
 		if why == "wait" then
 			local m = math.max(1, math.ceil((tonumber(wait) or 60) / 60))
-			b:SetLabel("Advert " .. m .. "m")
+			b:SetLabel(W.Lf("Advert %dm", m))
 		elseif why == "combat" then
 			b:SetLabel(W.L["In combat"])
 		elseif why == "channel" then

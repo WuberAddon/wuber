@@ -457,12 +457,11 @@ end -- adverts
 function W.NetStatus()
 	local idx = W.ChannelIndex()
 	local n = W.net.byWhisper or 0
-	local by = n == 1 and W.L["1 driver by whisper"] or (n .. " drivers by whisper")
 	if idx then
-		if n > 0 then return "Network: channel joined, " .. by .. "." end
-		return "Network: joined (channel " .. idx .. ")."
+		if n > 0 then return W.Plural(n, "Network: channel joined, %d driver by whisper.", "Network: channel joined, %d drivers by whisper.") end
+		return W.Lf("Network: joined (channel %s).", idx)
 	end
-	if n > 0 then return "Network: channel not joined, " .. by .. "." end
+	if n > 0 then return W.Plural(n, "Network: channel not joined, %d driver by whisper.", "Network: channel not joined, %d drivers by whisper.") end
 	return W.L["Network: not joined. Requests still work by whisper."]
 end
 
@@ -471,7 +470,7 @@ end
 -- with each driver's internal realm and how we hear them (at most 6 named).
 function W.NetStatusLines()
 	local net = W.NetStatus()
-	if W.net.cantSend then net = net .. " This account can't send addon messages: listening only." end
+	if W.net.cantSend then net = net .. " " .. W.L["This account can't send addon messages: listening only."] end
 	local list, parts = W.DriversSorted(), {}
 	for i, d in ipairs(list) do
 		if i > 6 then
@@ -481,11 +480,13 @@ function W.NetStatusLines()
 		parts[#parts + 1] = tostring(d.name) .. ": " .. (d.realm or W.L["realm unknown"]) .. ", "
 			.. (d.via == "WHISPER" and W.L["by whisper"] or (d.viaComm and W.L["in the community"] or W.L["on the channel"]))
 	end
-	local drivers = "Drivers online: " .. #list .. (#parts > 0 and (" (" .. table.concat(parts, "; ") .. ")") or "") .. "."
+	local drivers
+	if #parts > 0 then drivers = W.Lf("Drivers online: %s (%s).", #list, table.concat(parts, "; "))
+	else drivers = W.Lf("Drivers online: %s.", #list) end
 	local adverts = W.net.advertsHeard or 0
 	drivers = drivers .. " [Wuber] adverts heard: " .. adverts .. "."
 	-- the community and the ruleset on the network line (old subcommands print no more lines than before)
-	return { net .. " " .. W.CommunityStatus() .. " Ruleset: " .. (W.Ruleset() or "unknown") .. ".", drivers }
+	return { net .. " " .. W.CommunityStatus() .. " " .. W.Lf("Ruleset: %s.", W.Ruleset() or W.L["unknown"]), drivers }
 end
 
 ---------------------------------------------------------------------------

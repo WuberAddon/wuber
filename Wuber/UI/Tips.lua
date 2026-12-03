@@ -322,7 +322,7 @@ local function showTip(tip, i, n)
 	if type(d) == "table" then d.tipsPending = nil end
 	st.current, st.last, st.closeAt = tip, tip, 0
 	st.shown = true
-	c.kicker:SetText(i and n and ("Tip " .. i .. " of " .. n) or "Tip")
+	c.kicker:SetText(i and n and W.Lf("Tip %s of %s", i, n) or W.L["Tip"])
 	c.text:SetText(tip.text)
 	setButtons(c, true)
 	Mod.Layout(c)

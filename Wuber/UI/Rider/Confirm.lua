@@ -165,14 +165,14 @@ local function simpleDialLine(info)
 	local wait = N(info.wait)
 	if wait and wait > 0 then
 		if wait < 60 then
-			parts[#parts + 1] = "Summon " .. math.floor(wait + 0.5) .. " sec."
+			parts[#parts + 1] = W.Lf("Summon %d sec.", math.floor(wait + 0.5))
 		else
-			parts[#parts + 1] = "Summon about " .. math.max(1, math.floor(wait / 60 + 0.5)) .. " min."
+			parts[#parts + 1] = W.Lf("Summon about %d min.", math.max(1, math.floor(wait / 60 + 0.5)))
 		end
 	end
 	local fly = N(info.flySecs)
 	if fly and fly > 0 then
-		parts[#parts + 1] = "Fly about " .. math.max(1, math.floor(fly / 60 + 0.5)) .. " min."
+		parts[#parts + 1] = W.Lf("Fly about %d min.", math.max(1, math.floor(fly / 60 + 0.5)))
 	end
 	if #parts == 0 then return nil end
 	return table.concat(parts, " ")
@@ -321,8 +321,8 @@ local function buildConfirm(body)
 	T.Tip(row, function() return card.service.wuberText end, function()
 		local d = s.last
 		if not d then return nil end
-		return d.name .. " summons you to " .. d.dest .. ". " .. (d.team >= 3 and W.L["Their crew clicks the portal: nobody else needed."]
-			or ("Bring " .. (3 - d.team) .. " friend" .. (3 - d.team == 1 and "" or "s") .. " to click the portal."))
+		return W.Lf("%s summons you to %s.", d.name, d.dest) .. " " .. (d.team >= 3 and W.L["Their crew clicks the portal: nobody else needed."]
+			or W.Plural(3 - d.team, "Bring %d friend to click the portal.", "Bring %d friends to click the portal."))
 	end)
 	-- how you pay: one quiet row
 	local pay = CreateFrame("Frame", nil, card)
@@ -405,7 +405,7 @@ local function buildConfirm(body)
 	T.Tip(s.request, W.L["Request summon"], function()
 		if inCombat() then return W.L["Sends your request now. The chat whisper can't be sent in combat; the driver still gets it."] end
 		return W.L["Whispers the driver and sends your request. You pay after you arrive."]
-			.. (s.whisper and ("\n\nWhispers: \"" .. s.whisper .. "\"") or "")
+			.. (s.whisper and ("\n\n" .. W.Lf("Whispers: \"%s\"", s.whisper)) or "")
 	end, "ANCHOR_TOP")
 	T.Tip(s.back, W.L["Back"], W.L["Back to the list of drivers."])
 
@@ -436,9 +436,19 @@ local function buildConfirm(body)
 		local free = info and info.crossing and (N(info.flightCost) or 0) <= 0
 		local parts, tips = {}, {}
 		if sec and sec > 0 then
-			parts[1] = (summonWins and "" or W.L["Summon is "]) .. (info.flyAbout and "about " or "") .. duration(sec) .. " faster" -- (AU24-18) a worked-out time says about
-			tips[1] = "Saves about " .. duration(sec) .. (free and (" against the " .. info.crossing .. " from where you stand (the wait for the summon taken off).")
-				or (W.L[" against flying from where you stand (getting to a flight master included, the wait for the summon taken off)."]))
+			-- (AU24-18) a worked-out time says about
+			if summonWins then
+				parts[1] = info.flyAbout and W.Lf("about %s faster", duration(sec)) or W.Lf("%s faster", duration(sec))
+			else
+				parts[1] = info.flyAbout and W.Lf("Summon is about %s faster", duration(sec)) or W.Lf("Summon is %s faster", duration(sec))
+			end
+			if free then
+				-- the crossing's word ("zeppelin" / "boat") is the booking's identity; translated only where shown
+				local cw = info.crossing == "zeppelin" and W.L["zeppelin"] or (info.crossing == "boat" and W.L["boat"] or info.crossing)
+				tips[1] = W.Lf("Saves about %s against the %s from where you stand (the wait for the summon taken off).", duration(sec), cw)
+			else
+				tips[1] = W.Lf("Saves about %s against flying from where you stand (getting to a flight master included, the wait for the summon taken off).", duration(sec))
+			end
 		end
 		local fl, cost = UI.FlightLine(d.dest, false, total)
 		if free then fl, cost = nil, nil end
@@ -446,7 +456,7 @@ local function buildConfirm(body)
 			local net = total - cost
 			-- (design 1 H) next to "3 min faster": the amount in letters
 			local function coins(c) return T.Code("gold") .. money(c) .. "|r" end -- (design 1 P)
-			parts[#parts + 1] = net > 0 and ("Net " .. coins(net) .. " vs flying") or ("Saves " .. coins(-net) .. " vs flying")
+			parts[#parts + 1] = net > 0 and W.Lf("Net %s vs flying", coins(net)) or W.Lf("Saves %s vs flying", coins(-net))
 			tips[#tips + 1] = fl .. "."
 		end
 		-- what the time is worth, when it beats the fare: in the pill without a flight cost
@@ -454,9 +464,9 @@ local function buildConfirm(body)
 		local value = sec and sec > 0 and type(W.TimeValue) == "function" and N(call(W.TimeValue, sec)) or nil
 		if value and value > (N(d.price) or 0) and value > 0 then
 			if fl and cost then
-				tips[#tips + 1] = "That time is worth about " .. money(value) .. " to you (Settings)."
+				tips[#tips + 1] = W.Lf("That time is worth about %s to you (Settings).", money(value))
 			else
-				parts[#parts + 1] = "worth about " .. T.Code("gold") .. money(value) .. "|r of your time" -- (S18: by a time)
+				parts[#parts + 1] = W.Lf("worth about %s of your time", T.Code("gold") .. money(value) .. "|r") -- (S18: by a time)
 				tips[#tips + 1] = W.L["Change what your time is worth in Settings."]
 			end
 		end
@@ -485,12 +495,12 @@ local function buildConfirm(body)
 		local atDest = requestBlock(d.key) == "here"
 		s.map.routeDest = (not atDest) and d.dest or nil
 		card.service:SetText(d.service)
-		local crew = d.team >= 3 and W.L["Crew ready"] or ("Bring " .. (3 - d.team) .. (3 - d.team == 1 and " friend" or " friends"))
+		local crew = d.team >= 3 and W.L["Crew ready"] or W.Plural(3 - d.team, "Bring %d friend", "Bring %d friends")
 		local state = d.state == "open" and W.L["Open"] or (chipFor(d))
-		local who = d.summoner and (d.summoner .. " summons") or (d.creator and W.L["Founder"] or nil)
+		local who = d.summoner and W.Lf("%s summons", d.summoner) or (d.creator and W.L["Founder"] or nil)
 		-- (FEAT-01 b) an open driver with nobody waiting who sends their average: "· usually about 45 sec" at the end
 		local usual = usualSummon(d)
-		card.driver:SetText(d.dest .. " · " .. crew .. " · " .. state .. (who and (" · " .. who) or "") .. (usual and (" · usually " .. usual) or ""))
+		card.driver:SetText(d.dest .. " · " .. crew .. " · " .. state .. (who and (" · " .. who) or "") .. (usual and (" · " .. W.Lf("usually %s", usual)) or ""))
 		UI.FitOrWrap(card.driver) -- (HUNT-118) shrink first; a line still too long wraps to a second, never cut
 		card.heart.key, card.heart.name = d.key, d.name
 		card.heart:SetFav(isFav(d.key))
@@ -544,7 +554,7 @@ local function buildConfirm(body)
 			pb:ClearAllPoints()
 			pb:SetPoint("CENTER", card.avatar, "BOTTOMRIGHT", -2, 2)
 		end
-		card.headline:SetText("Summon to " .. d.dest)
+		card.headline:SetText(W.Lf("Summon to %s", d.dest))
 		UI.FitOrWrap(card.headline) -- (r46, REV-r46-1) shrink first; a place still too long wraps to a second line, never cut
 		s.headExtra = card.headline.wuberWrapped and 14 or 0
 		card.price:SetText(money(d.price))
@@ -605,7 +615,7 @@ local function buildConfirm(body)
 		s.rcId, s.rcCover = rcId, cover
 		local useRc = rcId and raincheckWanted()
 		if rcId then
-			s.rc.label:SetText("Use raincheck (covers " .. money(cover) .. ")")
+			s.rc.label:SetText(W.Lf("Use raincheck (covers %s)", money(cover)))
 			if s.rc.toggle.on ~= (useRc and true or false) then s.rc.toggle:SetOn(useRc and true or false) end
 			s.rc:Show()
 			blocks[#blocks + 1] = { frame = s.rc, h = 44 }
@@ -631,7 +641,7 @@ local function buildConfirm(body)
 			local place = type(W.AlreadyAt) == "function" and call(W.AlreadyAt, d.dest) or d.dest
 			local cw = N(s.card:GetWidth()) or 0
 			s.warn:SetWidth(math.max(180, cw - 2 * PAD))
-			s.warn:SetText("This driver summons to " .. tostring(place) .. ", where you are now. Go back and pick a driver going somewhere else.")
+			s.warn:SetText(W.Lf("This driver summons to %s, where you are now. Go back and pick a driver going somewhere else.", tostring(place)))
 			setShown(s.warn, true)
 			blocks[#blocks + 1] = { frame = s.warn, h = 4 * (T.DrawnSize("sub") + T.Spacing("sub")), dy = 4 }
 		end
@@ -642,26 +652,30 @@ local function buildConfirm(body)
 		local inside = type(W.InInstance) == "function" and call(W.InInstance) == true
 		local due = N(d.price) or 0
 		if useRc then due = math.max(0, due - cover) end
-		local payText = "Trade " .. money(d.price) .. " after you arrive"
+		local payText = W.Lf("Trade %s after you arrive", money(d.price))
 		if useRc then
-			payText = "Raincheck covers " .. money(math.min(cover, N(d.price) or 0)) .. (due > 0 and (" · trade " .. money(due) .. " after") or W.L[" · nothing to pay"])
+			if due > 0 then
+				payText = W.Lf("Raincheck covers %s · trade %s after", money(math.min(cover, N(d.price) or 0)), money(due))
+			else
+				payText = W.Lf("Raincheck covers %s · nothing to pay", money(math.min(cover, N(d.price) or 0)))
+			end
 		end
 		s.note:SetText(inside and W.L["You're inside: your driver waits until you're out"]
 			or (payText .. (d.seats == 0 and W.L[" · group full"] or "")))
 		if rcId then s.rc.sub:SetText(s.note.wuberText or payText) end
 		if why == "here" then
 			local place = type(W.AlreadyAt) == "function" and call(W.AlreadyAt, d.dest) or d.dest
-			s.request:SetLabel("You're already in " .. tostring(place) .. ".")
+			s.request:SetLabel(W.Lf("You're already in %s.", tostring(place)))
 			s.request:SetActive(false)
 		elseif why then
 			s.request:SetLabel(BLOCK_TEXT[why] or W.L["Can't request"])
 			s.request:SetActive(false)
 		else
-			local label = "Request summon · " .. money(d.price)
+			local label = W.Lf("Request summon · %s", money(d.price))
 			if inCombat() then
-				label = label .. " (in combat: no whisper)"
+				label = W.Lf("Request summon · %s (in combat: no whisper)", money(d.price))
 			elseif d.state == "busy" then
-				label = label .. " (busy)"
+				label = W.Lf("Request summon · %s (busy)", money(d.price))
 			end
 			local small = inCombat()
 			if s.request.small ~= small then
@@ -696,7 +710,7 @@ local function tierChip(parent)
 		rides = N(rides)
 		if nextAt and rides then
 			local n = nextAt - rides
-			return "Bronze from 3 rides, Silver from 10, Gold from 25. " .. n .. (n == 1 and W.L[" more ride"] or W.L[" more rides"]) .. " to the next level."
+			return W.L["Bronze from 3 rides, Silver from 10, Gold from 25."] .. " " .. W.Plural(n, "%d more ride to the next level.", "%d more rides to the next level.")
 		end
 		return W.L["Bronze from 3 rides, Silver from 10, Gold from 25. Drivers see your level."]
 	end)
@@ -822,12 +836,12 @@ local function buildFinding(body)
 	function s.update()
 		local rv = rideView()
 		local who = rv and rv.short or W.L["the driver"]
-		s.sub:SetText("Waiting for " .. who .. " to accept...")
+		s.sub:SetText(W.Lf("Waiting for %s to accept...", who))
 		-- (HUNT-27: ride.grouped is never set anywhere, so ask the roster itself)
 		local grouped = rv and inGroup() and not inGroupWith(rv.driverKey)
 		setShown(s.group, grouped)
 		setShown(s.leave, grouped)
-		if grouped then s.group:SetText("You're in a group. Leave it so " .. who .. " can invite you.") end
+		if grouped then s.group:SetText(W.Lf("You're in a group. Leave it so %s can invite you.", who)) end
 		s.cancel:SetLabel(W.L["Cancel request"])
 		s.tier:Update()
 		if rv then
@@ -903,7 +917,7 @@ function Mod.againLine(d)
 	if type(d) ~= "table" or not d.key then return nil end
 	local n = ridesWith(d)
 	if n < 1 then return nil end
-	return ordinal(n + 1) .. " ride with " .. tostring(d.short or d.name or "")
+	return W.Lf("%s ride with %s", ordinal(n + 1), tostring(d.short or d.name or ""))
 end
 
 -- "About this driver": rides with you (the trips kept), the fare against the usual one to that
@@ -911,7 +925,7 @@ end
 local function aboutLines(d)
 	local lines = {}
 	local n = ridesWith(d)
-	lines[1] = n == 0 and ("Your first ride with " .. d.short) or (ordinal(n + 1) .. " ride with " .. d.short)
+	lines[1] = n == 0 and W.Lf("Your first ride with %s", d.short) or W.Lf("%s ride with %s", ordinal(n + 1), d.short)
 	local prices = {}
 	for _, o in ipairs(UI.Drivers()) do
 		local p = N(o.price)
@@ -925,11 +939,11 @@ local function aboutLines(d)
 		local usual = prices[math.floor((#prices + 1) / 2)]
 		local diff = price - usual
 		if math.abs(diff) < 100 then
-			lines[#lines + 1] = "The usual fare to " .. d.dest .. " (" .. money(usual) .. ")"
+			lines[#lines + 1] = W.Lf("The usual fare to %s (%s)", d.dest, money(usual))
 		elseif diff < 0 then
-			lines[#lines + 1] = money(-diff) .. " under the usual " .. money(usual) .. " to " .. d.dest
+			lines[#lines + 1] = W.Lf("%s under the usual %s to %s", money(-diff), money(usual), d.dest)
 		else
-			lines[#lines + 1] = money(diff) .. " over the usual " .. money(usual) .. " to " .. d.dest
+			lines[#lines + 1] = W.Lf("%s over the usual %s to %s", money(diff), money(usual), d.dest)
 		end
 	end
 	local team = N(d.team) or 0

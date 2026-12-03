@@ -65,14 +65,14 @@ local function askPill(f, s)
 		if ok then
 			ui.rcAsked = ui.rcAsked or {}
 			ui.rcAsked[rv.id] = true
-			UI.Toast("Asked " .. rv.short .. " for a raincheck", "info")
+			UI.Toast(W.Lf("Asked %s for a raincheck", rv.short), "info")
 		else
 			UI.Toast(W.L["Couldn't ask right now"], "warn")
 		end
 		UI.Refresh(true)
 	end)
 	T.Tip(b, W.L["Ask for a raincheck"], W.L["You paid and the summon didn't happen. Ask the driver for one summon later at no charge instead. "]
-		.. "Wuber never sends gold back; the driver decides.", "ANCHOR_TOP")
+		.. W.L["Wuber never sends gold back; the driver decides."], "ANCHOR_TOP")
 	b:Hide()
 	return b
 end
@@ -180,9 +180,9 @@ local function buildDone(body)
 			local pops = {}
 			for k = 1, i do pops[k] = s.stars[k] end
 			A.Stagger(pops, 0.06, "Pop")
-			rate.note:SetText(s.rated and ("Thanks! You gave " .. i .. (i == 1 and " star." or " stars.")) or W.L["Couldn't send your rating"])
+			rate.note:SetText(s.rated and W.Plural(i, "Thanks! You gave %d star.", "Thanks! You gave %d stars.") or W.L["Couldn't send your rating"])
 		end)
-		T.Tip(st, i .. (i == 1 and " star" or " stars"), W.L["Rate your ride. Your driver is told the stars. You see your ratings in Trips."])
+		T.Tip(st, W.Plural(i, "%d star", "%d stars"), W.L["Rate your ride. Your driver is told the stars. You see your ratings in Trips."])
 		s.stars[i] = st
 	end
 	-- the unpaid end's words (inside the same card, no avatar, no stars)
@@ -230,7 +230,7 @@ local function buildDone(body)
 	safeScript(s.share, "OnClick", function()
 		UI.Toast(inCombat() and W.L["Share after combat"] or W.L["Join a group to share"], "info")
 	end)
-	T.Tip(s.share, W.L["Share"], function() return s.shareLine and ("Posts to your group: \"" .. s.shareLine .. "\"") or W.L["Posts one line to your party."] end, "ANCHOR_TOP")
+	T.Tip(s.share, W.L["Share"], function() return s.shareLine and W.Lf("Posts to your group: \"%s\"", s.shareLine) or W.L["Posts one line to your party."] end, "ANCHOR_TOP")
 	s.share:Hide()
 	if UI.Share and type(UI.Share.Register) == "function" then
 		pcall(UI.Share.Register, s.share, function() return W.Advanced() and s.shareLine or nil end, { label = W.L["Share"], onShared = function()
@@ -319,8 +319,8 @@ local function buildDone(body)
 			if removed then
 				s.unpaidText:SetPara(W.L["Removed from the group"])
 			else
-				s.unpaidText:SetPara("Not paid, so no level progress.\n\n"
-					.. T.Code("red") .. "Drivers can block riders who don't pay.|r"
+				s.unpaidText:SetPara(W.L["Not paid, so no level progress."] .. "\n\n"
+					.. T.Code("red") .. W.L["Drivers can block riders who don't pay."] .. "|r"
 					.. (mailLine and ("\n\n" .. mailLine) or ""))
 			end
 			rate:SetHeight(math.max(96, (s.unpaidText.paraH or 60) + 48))
@@ -338,9 +338,9 @@ local function buildDone(body)
 		-- what was really paid (the tip included) when the trade said so, else the fare
 		local paid = rv.raw and N(rv.raw.paid)
 		paid = (paid and paid > 0) and paid or rv.price
-		s.title:SetText(rv.dest .. ((paid and paid > 0) and (" · Paid " .. money(paid) .. " to " .. (rv.payto or rv.short)) or ""))
+		s.title:SetText(rv.dest .. ((paid and paid > 0) and (" · " .. W.Lf("Paid %s to %s", money(paid), rv.payto or rv.short)) or ""))
 		s.centreTop()
-		rate.q:SetText("Thank you for\nriding with " .. rv.short)
+		rate.q:SetText(W.Lf("Thank you for\nriding with %s", rv.short))
 		local habit = adv and UI.HabitLine and UI.HabitLine(rv.driverKey) or nil
 		if habit then s.habit:SetText(habit) end
 		setShown(s.habit, habit ~= nil)
@@ -350,7 +350,7 @@ local function buildDone(body)
 		if saved and saved > 0 then
 			local how = rv.raw and S(rv.raw.savedHow)
 			local about = not (how == "own" or how == "shared")
-			s.saved:SetText("You saved " .. (about and "about " or "") .. duration(saved) .. " of flying · saved to your trips")
+			s.saved:SetText(about and W.Lf("You saved about %s of flying · saved to your trips", duration(saved)) or W.Lf("You saved %s of flying · saved to your trips", duration(saved)))
 		else
 			s.saved:SetText(W.L["Saved to your trips"])
 		end
@@ -360,7 +360,7 @@ local function buildDone(body)
 		sp:Show()
 		local fl = adv and UI.FlightLine(rv, true, nil, true) or nil
 		-- the short form: "Flying: 23s · this summon really cost 37s" (round 9, S18: with coin icons, under a time)
-		if fl then s.flight:SetText((fl:gsub("^Flying here would cost ", "Flying: "))) end
+		if fl then s.flight:SetText((fl:gsub("^Flying here would cost ", W.L["Flying: "]))) end
 		fitPill(fp)
 		fp:ClearAllPoints()
 		fp:SetPoint("TOP", sp, "BOTTOM", 0, -8)
@@ -458,7 +458,7 @@ local function buildSorry(body)
 		local who = rv and rv.short or W.L["The driver"]
 		local st = rv and rv.state
 		if st == "timeout" then
-			s.title:SetText("No answer from " .. who)
+			s.title:SetText(W.Lf("No answer from %s", who))
 			s.sub:SetText(W.L["Drivers sometimes step away. Try another one."])
 			s.glyph:SetTexture(T.MEDIA .. "ride")
 		elseif st == "cancelled" then
@@ -475,7 +475,7 @@ local function buildSorry(body)
 			s.sub:SetText(W.L["Something went wrong along the way. Try another driver."])
 			s.glyph:SetTexture(T.MEDIA .. "close")
 		else
-			s.title:SetText(who .. " can't take this one")
+			s.title:SetText(W.Lf("%s can't take this one", who))
 			s.sub:SetText(REASON_TEXT[rv and rv.reason or ""] or W.L["They can't take your ride right now."])
 			s.glyph:SetTexture(T.MEDIA .. "close")
 		end

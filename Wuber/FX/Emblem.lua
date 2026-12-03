@@ -552,12 +552,12 @@ function E.Command(text)
 	local n = tonumber(a)
 	if n and E.LOOKS[n] then
 		E.SetLook(n)
-		say("Pioneer emblem look " .. lookLine(look()) .. ".")
+		say(W.Lf("Pioneer emblem look %s.", lookLine(look())))
 	elseif a == "preview" or a == "show" then
 		local on = b == "driver" or b == "rider" or not preview.on
 		E.Preview(on, b)
 		if on then
-			say("Preview on: " .. E.Status().model .. " (" .. preview.kind .. " colour, look " .. lookLine(look()) .. "). Only you see it; it ends in two minutes. /wuber emblem stop ends it now.")
+			say(W.Lf("Preview on: %s (%s colour, look %s). Only you see it; it ends in two minutes. /wuber emblem stop ends it now.", E.Status().model, preview.kind, lookLine(look())))
 		else
 			say(W.L["Preview off."])
 		end
@@ -579,11 +579,11 @@ function E.Command(text)
 			if W.SendBeacon then W.Safe("emblem beacon", W.SendBeacon) end -- others learn it now, not with the next beacon
 			say(b == "on" and W.L["Your Pioneer emblem shows again."] or W.L["Your Pioneer emblem is hidden, for you and for others with Wuber."])
 		else
-			say("Your Pioneer emblem: " .. (W.db.myEmblem == false and "hidden" or "showing") .. ". /wuber emblem mine on|off")
+			say(W.db.myEmblem == false and W.L["Your Pioneer emblem: hidden. /wuber emblem mine on|off"] or W.L["Your Pioneer emblem: showing. /wuber emblem mine on|off"])
 		end
 	else
 		local s = E.Status()
-		say("Pioneer emblems: " .. (s.on and "on" or "off") .. ", look " .. lookLine(s.look) .. ". Art: " .. s.model .. ".")
+		say(s.on and W.Lf("Pioneer emblems: on, look %s. Art: %s.", lookLine(s.look), s.model) or W.Lf("Pioneer emblems: off, look %s. Art: %s.", lookLine(s.look), s.model))
 		say("/wuber emblem 1|2|3 picks the look; /wuber emblem preview [driver] shows it over your head; on|off; mine on|off.")
 	end
 end

@@ -646,7 +646,7 @@ local function onCancel(rideId, buyer)
 	local rank = tonumber(call("Rank", c and c.state or "")) or 0
 	local summoning = tonumber(call("Rank", "summoning")) or 99
 	if type(c) == "table" and rank >= summoning then
-		W.Print(c.name .. " cancelled on Wuber, but the summon has begun.")
+		W.Print(W.Lf("%s cancelled on Wuber, but the summon has begun.", c.name))
 		return
 	end
 	NET.rides[key] = nil
@@ -654,7 +654,7 @@ local function onCancel(rideId, buyer)
 		call("Do", "DROP", c.name) -- first: the book frees a raincheck tied to this ride while it still has its id
 		c.wuberRide, c.wuberBuyer, c.wuberPrice = nil, nil, nil
 	end
-	W.Print(W.CleanName(buyer) .. " cancelled their Wuber ride.")
+	W.Print(W.Lf("%s cancelled their Wuber ride.", W.CleanName(buyer)))
 end
 
 local function onRating(rideId, buyer, stars)
@@ -664,7 +664,7 @@ local function onRating(rideId, buyer, stars)
 	stars = math.floor(stars)
 	if stars < 1 or stars > 5 then return end
 	NET.rated[rideId] = true
-	W.Print((W.CleanName(buyer) or buyer) .. " rated the ride " .. stars .. (stars == 1 and " star" or " stars") .. ".")
+	W.Print(W.Plural(stars, "%2$s rated the ride %1$d star.", "%2$s rated the ride %1$d stars.", W.CleanName(buyer) or buyer))
 end
 
 local function guarded(where, fn)
@@ -771,7 +771,7 @@ W.Listen("PROVIDER", function(p)
 	if not NET.toldProvider and not (DR.Lock and DR.Lock() == "rr") then
 		NET.toldProvider = true
 		local name = (type(p) == "table" and str(p.name)) or nil
-		if not name or name:lower():find("ritual%s*rides") then name = "Another addon" end
-		W.Fire("DRIVE_ALERT", name .. " drives for you now: Wuber's own driving is off.", "info")
+		if not name or name:lower():find("ritual%s*rides") then name = W.L["Another addon"] end
+		W.Fire("DRIVE_ALERT", W.Lf("%s drives for you now: Wuber's own driving is off.", name), "info")
 	end
 end)

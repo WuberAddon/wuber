@@ -41,6 +41,13 @@ local function wrapH(n, size) return n * T.DrawnSize(size) + (n - 1) * T.Spacing
 local Try = T.Try
 local UI = W.UI
 
+-- the crossing's word ("zeppelin" / "boat" stay English in the data, they are compared) as the rider reads it
+local function crossNoun(word)
+	if word == "zeppelin" then return W.L["zeppelin"] end
+	if word == "boat" then return W.L["boat"] end
+	return word
+end
+
 local SCALE = 5000 -- copper: 50s of benefit moves the knob most of the way
 
 local function tanh(x)
@@ -68,24 +75,44 @@ end
 -- "Summon wins by 7 min" / "Flying is 27s cheaper, 7 min slower" / "About the same"
 function Mod.Verdict(info, benefit)
 	local saved = N(info.timeSaved) or 0
-	local about = info.flyAbout and "about " or ""
 	if math.abs(benefit or 0) < 1000 then return W.L["About the same"] end
 	if benefit > 0 then
-		if saved >= 60 then return "Summon wins by " .. about .. duration(saved) end
+		if saved >= 60 then
+			if info.flyAbout then return W.Lf("Summon wins by about %s", duration(saved)) end
+			return W.Lf("Summon wins by %s", duration(saved))
+		end
 		return W.L["Summon wins"]
 	end
 	local cost, fare = N(info.flightCost), N(info.fare) or 0
 	-- (round 13, I14) by boat or zeppelin: named so, never "Flying"
-	local other = info.crossing and (((cost or 0) > 0 and W.L["Flying"] or ("The " .. info.crossing))) or W.L["Flying"]
+	local viaCross = info.crossing and not ((cost or 0) > 0)
+	local noun = crossNoun(info.crossing)
 	if cost and cost <= 0 and fare > 0 and info.crossing then
-		return "The " .. info.crossing .. " costs nothing" .. (saved >= 60 and (", " .. about .. duration(saved) .. " slower") or "")
+		if saved >= 60 then
+			if info.flyAbout then return W.Lf("The %s costs nothing, about %s slower", noun, duration(saved)) end
+			return W.Lf("The %s costs nothing, %s slower", noun, duration(saved))
+		end
+		return W.Lf("The %s costs nothing", noun)
 	end
 	if cost and fare > cost then
 		-- (round 9, S18) next to a time: the amount with the game's coin icon
 		-- (round 22, C1) plain "49s 50c": the coin icons made "49c 50c" and measured wide, so the line was cut
-		return other .. " is " .. money(fare - cost) .. " cheaper" .. (saved >= 60 and (", " .. about .. duration(saved) .. " slower") or "")
+		local m = money(fare - cost)
+		if viaCross then
+			if saved >= 60 then
+				if info.flyAbout then return W.Lf("The %s is %s cheaper, about %s slower", noun, m, duration(saved)) end
+				return W.Lf("The %s is %s cheaper, %s slower", noun, m, duration(saved))
+			end
+			return W.Lf("The %s is %s cheaper", noun, m)
+		end
+		if saved >= 60 then
+			if info.flyAbout then return W.Lf("Flying is %s cheaper, about %s slower", m, duration(saved)) end
+			return W.Lf("Flying is %s cheaper, %s slower", m, duration(saved))
+		end
+		return W.Lf("Flying is %s cheaper", m)
 	end
-	return other .. " wins"
+	if viaCross then return W.Lf("The %s wins", noun) end
+	return W.L["Flying wins"]
 end
 
 -- The flight route's two ends (W.TAXI.nodes ids) on different continents: a crossing even
@@ -191,7 +218,7 @@ function Mod.DialInfo(d, total, opts)
 	end
 	local info = {
 		dest = d.dest, flySecs = flySecs, flyAbout = flyAbout, flightCost = flyCost, fare = N(total) or N(d.price) or 0,
-		crossing = crossing, flyHead = crossing and ((flyCost or 0) > 0 and ("Fly + " .. crossing) or (crossing == "zeppelin" and W.L["Zeppelin"] or W.L["Boat"])) or nil,
+		crossing = crossing, flyHead = crossing and ((flyCost or 0) > 0 and W.Lf("Fly + %s", crossNoun(crossing)) or (crossing == "zeppelin" and W.L["Zeppelin"] or W.L["Boat"])) or nil,
 		wait = wait, waitKnown = waitKnown,
 		timeSaved = flySecs and math.max(0, flySecs - (wait or ready)) or 0,
 		line = opts.line,
@@ -295,8 +322,8 @@ function Mod.Dial(parent, w, h)
 	T.Tip(dial, W.L["Fly or summon?"], function()
 		local i = dial.info
 		if not i then return nil end
-		return W.L["Where the knob sits weighs the time a summon saves (at what your time is worth, in Settings) against what it "]
-			.. "costs more than flying." .. (i.flyAbout and W.L[" A flight time with about in front is worked out from the flight paths, not timed."] or "")
+		if i.flyAbout then return W.L["Where the knob sits weighs the time a summon saves (at what your time is worth, in Settings) against what it costs more than flying. A flight time with about in front is worked out from the flight paths, not timed."] end
+		return W.L["Where the knob sits weighs the time a summon saves (at what your time is worth, in Settings) against what it costs more than flying."]
 	end)
 	local baseSize = dial.SetSize
 	-- hh is the dial's own height (88 / 96 / 62); a wrapped verdict adds dial.extra under it (Confirm reads it)
@@ -439,9 +466,9 @@ function Mod.RouteHeader(parent, w)
 	h.via:Hide()
 	h:EnableMouse(true)
 	T.Tip(h, W.L["Your trip"], function()
-		local route = (h.fromText or W.L["Here"]) .. " to " .. (h.toText or "?") .. ". "
-		if h.viaText then return route .. "Flying there takes a " .. h.viaText .. " on the way." end
-		return route .. "From where you stand to where the driver summons you."
+		local from, to = h.fromText or W.L["Here"], h.toText or "?"
+		if h.viaText then return W.Lf("%s to %s. Flying there takes a %s on the way.", from, to, crossNoun(h.viaText)) end
+		return W.Lf("%s to %s. From where you stand to where the driver summons you.", from, to)
 	end)
 	function h.SetMaxWidth(self, mw) self.maxW = mw end
 	function h.Set(self, from, to, via)
@@ -457,7 +484,7 @@ function Mod.RouteHeader(parent, w)
 		end
 		local viaW = 0
 		if self.viaText then
-			self.via:SetTag(self.viaText)
+			self.via:SetTag(crossNoun(self.viaText))
 			viaW = (N(self.via:GetWidth()) or 60) + 8
 		end
 		-- the origin always keeps room for its longest word (a word cannot wrap); the destination gives that back

@@ -447,7 +447,7 @@ local PIN_ICON = "|TInterface\\AddOns\\Wuber\\Media\\pin:14:14|t"
 
 local function lineFor(key)
 	if W.IsCreator(key) then
-		return CROWN_ICON .. " Wuber founder", 0.976, 0.773, 0.243
+		return CROWN_ICON .. " " .. W.L["Wuber founder"], 0.976, 0.773, 0.243
 	end
 	-- a Pioneer's line (under the driver's, when he drives)
 	local pioneer = pioneerOf(key)
@@ -462,9 +462,9 @@ local function lineFor(key)
 	local price = W.Num(d.price)
 	local dest = W.Str(d.dest)
 	if price and dest then
-		text = text .. " · " .. W.Money(price) .. " to " .. dest
+		text = text .. " · " .. W.Lf("%s to %s", W.Money(price), dest)
 	elseif dest then
-		text = text .. " · to " .. dest
+		text = text .. " · " .. W.Lf("to %s", dest)
 	end
 	if pio then text = text .. "\n" .. W.Theme.Code(pio.colour) .. pio.tip .. "|r" end
 	return badgeIcon(W.Str(d.badge)) .. text, 0.804, 0.490, 0.961

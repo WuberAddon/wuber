@@ -79,7 +79,7 @@ end
 function D.Describe(c, t)
 	t = t or now()
 	local s = c.state
-	if S(c.helperOf) then return "came with " .. short(c.helperOf) .. "?", "", "muted" end
+	if S(c.helperOf) then return W.Lf("came with %s?", short(c.helperOf)), "", "muted" end
 	if s == "lead" then
 		if c.busy then return W.L["already in a group"], "", "muted" end
 		if c.wantsPrice then return c.priceTold and W.L["asked the price - answered"] or W.L["asks the price"], "", "muted" end
@@ -94,8 +94,8 @@ function D.Describe(c, t)
 		if what then return what, right, colour end
 		return (N(c.tries) or 0) > 0 and W.L["summon again"] or W.L["ready to summon"], "", "white"
 	elseif s == "summoning" then
-		local who = c.caster == W.myKey and "you" or (S(dr("WhoIs", c.caster)) or "?")
-		return "summoning (" .. who .. ")", "", "glow"
+		local who = c.caster == W.myKey and W.L["you"] or (S(dr("WhoIs", c.caster)) or "?")
+		return W.Lf("summoning (%s)", who), "", "glow"
 	elseif s == "waiting" then
 		local what, right, colour = summonSays(c, t)
 		if what and what ~= W.L["has the summon window"] then return what, right, colour end
@@ -104,9 +104,9 @@ function D.Describe(c, t)
 		if c.walked then return W.L["is here (no ride)"], "", "muted" end
 		-- they pay the summoner who cast them; one without Wuber can't see the trade
 		local payee = D.PayeeName(c)
-		if c.payeeBlind and payee then return "paid? ask " .. payee, "owes " .. money(due(c)), "gold" end
-		if (N(c.paid) or 0) > 0 then return "paid " .. money(c.paid), "owes " .. money(due(c)), "gold" end
-		return payee and ("landed · pays " .. payee) or "landed", "owes " .. money(due(c)), "gold"
+		if c.payeeBlind and payee then return W.Lf("paid? ask %s", payee), W.Lf("owes %s", money(due(c))), "gold" end
+		if (N(c.paid) or 0) > 0 then return W.Lf("paid %s", money(c.paid)), W.Lf("owes %s", money(due(c))), "gold" end
+		return payee and W.Lf("landed · pays %s", payee) or "landed", W.Lf("owes %s", money(due(c))), "gold"
 	elseif s == "paid" then
 		return c.gone and W.L["paid, left"] or "paid", (N(c.paid) or 0) > 0 and money(c.paid) or "", "glow"
 	end
@@ -146,14 +146,14 @@ function D.RowTip(c)
 	if S(c.msg) then lines[#lines + 1] = "\"" .. W.Clean(S(c.msg), 120) .. "\"" end
 	if c.source == "wuber" then lines[#lines + 1] = W.L["Booked through the Wuber app."] end
 	local pass = D.Passphrase(c)
-	if pass then lines[#lines + 1] = "Passphrase: " .. pass .. " (the rider sees the same words)." end
+	if pass then lines[#lines + 1] = W.Lf("Passphrase: %s (the rider sees the same words).", pass) end
 	if D.CustomerTip then D.CustomerTip(c, lines) end -- round 9: the note and the Gifted stamp
-	if S(c.station) and #D.Stations() >= 2 then lines[#lines + 1] = "Summoned at " .. S(c.station) .. "." end
+	if S(c.station) and #D.Stations() >= 2 then lines[#lines + 1] = W.Lf("Summoned at %s.", S(c.station)) end
 	local payee = D.PayeeName(c)
 	if payee and c.payeeBlind then
-		lines[#lines + 1] = payee .. " has no Wuber, so nobody sees the trade: ask " .. payee .. " if they paid, then Mark as paid."
+		lines[#lines + 1] = W.Lf("%s has no Wuber, so nobody sees the trade: ask %s if they paid, then Mark as paid.", payee, payee)
 	elseif payee then
-		lines[#lines + 1] = "Pays " .. payee .. " (the Warlock who summons them)."
+		lines[#lines + 1] = W.Lf("Pays %s (the Warlock who summons them).", payee)
 	end
 	lines[#lines + 1] = " "
 	if S(c.helperOf) then
@@ -202,7 +202,7 @@ function D.RowAction(c, what, reason)
 		call(DR.Do, "DROP", name)
 	elseif what == "block" then
 		call(DR.Blacklist, name, S(reason) or "blocked by hand")
-		toast(short(name) .. " won't be served again. Undo it in Blocked.", "info")
+		toast(W.Lf("%s won't be served again. Undo it in Blocked.", short(name)), "info")
 	elseif what == "helper" then
 		call(DR.NotRider, c)
 	else
@@ -247,14 +247,14 @@ function D.GiveRaincheck(c)
 	local ride = D.RaincheckRide(c)
 	local who = short(type(c) == "table" and c.name or nil)
 	if not ride then
-		toast("No raincheck for this ride: only a ride paid by trade that failed before " .. who .. " arrived", "warn")
+		toast(W.Lf("No raincheck for this ride: only a ride paid by trade that failed before %s arrived", who), "warn")
 		return false
 	end
 	if dr("GiveRaincheck", ride) ~= true then
-		toast("Couldn't offer a raincheck to " .. who, "warn")
+		toast(W.Lf("Couldn't offer a raincheck to %s", who), "warn")
 		return false
 	end
-	toast("Raincheck offered to " .. who .. ". It counts once they accept.", "info")
+	toast(W.Lf("Raincheck offered to %s. It counts once they accept.", who), "info")
 	D.Refresh()
 	return true
 end
@@ -268,7 +268,7 @@ function D.ToggleGetApp(c)
 	local changed = dr("AskGetApp", c, not queued) == true
 	if changed then
 		toast(queued and W.L["\"Get Wuber\" won't be sent"]
-			or ("Your next big-button click tells " .. short(c.name) .. " how to get Wuber"), "info")
+			or W.Lf("Your next big-button click tells %s how to get Wuber", short(c.name)), "info")
 	end
 	D.Refresh(true)
 	return changed
@@ -295,10 +295,10 @@ function D.RaidAction(row, what)
 	if what == "top" then
 		if type(DR.RaidTop) ~= "function" then return false end
 		call(DR.RaidTop, name)
-		toast(short(name) .. " is summoned next", "info")
+		toast(W.Lf("%s is summoned next", short(name)), "info")
 	elseif what == "drop" then
 		call(DR.RaidDrop, name, "hand")
-		toast(short(name) .. " is off the list", "info")
+		toast(W.Lf("%s is off the list", short(name)), "info")
 	else
 		return false
 	end
@@ -326,12 +326,12 @@ function D.DescribeRaid(row, t)
 		return W.L["has the summon window"], ago, "glow"
 	end
 	if by then
-		local who = by == W.myKey and "you" or short(S(dr("WhoIs", by)) or by)
-		return "summoning (" .. who .. ")", ago, "glow"
+		local who = by == W.myKey and W.L["you"] or short(S(dr("WhoIs", by)) or by)
+		return W.Lf("summoning (%s)", who), ago, "glow"
 	end
 	if seenWhat then return seenWhat, ago, seenColour end
 	local tries = N(row.tries) or 0
-	if tries > 0 then return "summon again (try " .. (tries + 1) .. ")", ago, "red" end
+	if tries > 0 then return W.Lf("summon again (try %d)", tries + 1), ago, "red" end
 	return W.L["asked for a summon"], ago, "white"
 end
 
@@ -401,7 +401,7 @@ function D.Row(parent, w)
 	optionsLook(r.more)
 	T.Press(r.more, { fill = r.more.fill })
 	safeScript(r.more, "OnClick", function() D.OpenMenu(r.c) end)
-	T.Tip(r.more, W.L["Options"], function() return "Everything you can do for " .. short(r.c and r.c.name) .. "." end)
+	T.Tip(r.more, W.L["Options"], function() return W.Lf("Everything you can do for %s.", short(r.c and r.c.name)) end)
 	-- the long press (0.4 s held = the menu): the OnUpdate runs only while the button is down,
 	-- never on an idle row (review #27)
 	local function holdStop(self)
@@ -626,13 +626,13 @@ local function paintAgain(r, c)
 	end
 	-- (playtest) a lead is a whisper, not a ride yet: it shows the rides so far ("1 ride with you"), never "2nd"
 	if c.state == "lead" then
-		r.again:SetChip(before .. (before == 1 and " ride" or " rides") .. " with you", "muted")
+		r.again:SetChip(W.Plural(before, "%d ride with you", "%d rides with you"), "muted")
 		r.again:Show()
 		return
 	end
 	local nth = before + 1
 	local suffix = (nth % 100 >= 11 and nth % 100 <= 13) and "th" or ({ "st", "nd", "rd" })[nth % 10] or "th"
-	r.again:SetChip(nth .. suffix .. " ride with you", "muted")
+	r.again:SetChip(W.Lf("%s ride with you", nth .. suffix), "muted")
 	r.again:Show()
 end
 D.PaintAgain = paintAgain
@@ -653,8 +653,7 @@ end
 -- the "Invite to Wuber" pill on the second line: offered (teal tint) or queued (violet,
 -- a tick, "Next click sends"); a tap toggles it. Made the first time a row offers it.
 local GETAPP_TIP = {
-	ok = "%s asked without the app. Tap: your next big-button click whispers them how to get Wuber"
-		.. " (edit it in Messages). At most once a day per rider.",
+	ok = W.L["%s asked without the app. Tap: your next big-button click whispers them how to get Wuber (edit it in Messages). At most once a day per rider."],
 	queued = W.L["Queued: your next big-button click whispers %s how to get Wuber. Tap again to cancel."],
 }
 
@@ -787,8 +786,8 @@ local function leadForms(c, what, src)
 	add(q)
 	local place = S(c.askedFor) or S(dr("DestIn", msg))
 	if place then
-		if src then add("asked for " .. place .. " · " .. src) end
-		add("asked for " .. place)
+		if src then add(W.Lf("asked for %s · %s", place, src)) end
+		add(W.Lf("asked for %s", place))
 	end
 	add(SHORT_SRC[c.source or ""] or W.L["asked for a summon"])
 	return forms

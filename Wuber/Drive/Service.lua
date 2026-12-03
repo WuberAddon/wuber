@@ -460,12 +460,12 @@ end
 function DR.CanCast(key)
 	local opts, now = o(), GetTime()
 	if key == myKey() then
-		if not DR.IsWarlock() then return false, "is not a Warlock" end
+		if not DR.IsWarlock() then return false, W.L["is not a Warlock"] end
 		local _, known, early = DR.Ritual()
-		if not known and not early then return false, "does not know the summoning spell" end -- (early: the spellbook may not be loaded yet)
+		if not known and not early then return false, W.L["does not know the summoning spell"] end -- (early: the spellbook may not be loaded yet)
 		local shards = DR.Shards()
-		if opts.needShards and shards == 0 then return false, "has no Soul Shards" end
-		if DR.RitualCooldown() > 0 then return false, "summon on cooldown" end
+		if opts.needShards and shards == 0 then return false, W.L["has no Soul Shards"] end
+		if DR.RitualCooldown() > 0 then return false, W.L["summon on cooldown"] end
 		return true
 	end
 	if DR.units[key] and not DR.SummonerHasApp(key) then
@@ -474,11 +474,11 @@ function DR.CanCast(key)
 		if m and m.role == "lock" then return true end
 	end
 	local peer = DR.peers[key]
-	if not peer or not DR.units[key] then return false, "not in the group" end
-	if not peerIsLock(key) then return false, "is not a Warlock" end
-	if now - (peer.at or 0) > 45 then return false, "its window is silent" end
-	if opts.needShards and peer.shards == 0 then return false, "has no Soul Shards" end
-	if (peer.cdUntil or 0) > now then return false, "summon on cooldown" end
+	if not peer or not DR.units[key] then return false, W.L["not in the group"] end
+	if not peerIsLock(key) then return false, W.L["is not a Warlock"] end
+	if now - (peer.at or 0) > 45 then return false, W.L["its window is silent"] end
+	if opts.needShards and peer.shards == 0 then return false, W.L["has no Soul Shards"] end
+	if (peer.cdUntil or 0) > now then return false, W.L["summon on cooldown"] end
 	return true
 end
 
@@ -597,8 +597,8 @@ function DR.ShardsChanged()
 	if low > 0 and n <= low and warnedAt ~= n then
 		warnedAt = n
 		local main = DR.MainCaster()
-		local more = (main and main ~= myKey()) and "" or " Drain Soul a mob as it dies to make more."
-		DR.Alert(n .. " Soul Shard" .. (n == 1 and "" or "s") .. " left." .. more, "shards")
+		local more = (main and main ~= myKey()) and "" or (" " .. W.L["Drain Soul a mob as it dies to make more."])
+		DR.Alert(W.Plural(n, "%d Soul Shard left.", "%d Soul Shards left.") .. more, "shards")
 	end
 end
 W.On("BAG_UPDATE_DELAYED", function() if DR.on then DR.ShardsChanged() end end)
@@ -743,7 +743,8 @@ function DR.CheckAdvert()
 	if due and not DR.adReminded then
 		DR.adReminded = true
 		local t = DR.NextAd()
-		DR.Alert("Time to advertise" .. (t and (" in " .. t.name) or "") .. ": tap Advertise.", "advert")
+		if t then DR.Alert(W.Lf("Time to advertise in %s: tap Advertise.", t.name), "advert")
+		else DR.Alert(W.L["Time to advertise: tap Advertise."], "advert") end
 	end
 	if not due then DR.adReminded = nil end
 end

@@ -14,7 +14,7 @@ local Mod = W.Module("UI.Driver.Crew", { "UI.Driver.Screens", "UI.Driver.Wizard"
 local ScreensMod = W.Mod("UI.Driver.Screens")
 local WizardMod = W.Mod("UI.Driver.Wizard")
 local INNER, PAD, Pool, Screen = ScreensMod.INNER, ScreensMod.PAD, ScreensMod.Pool, ScreensMod.Screen
-local call, dr, nameOf, opts, para, plural = ScreensMod.call, ScreensMod.dr, ScreensMod.nameOf, ScreensMod.opts, ScreensMod.para, ScreensMod.plural
+local call, dr, nameOf, opts, para = ScreensMod.call, ScreensMod.dr, ScreensMod.nameOf, ScreensMod.opts, ScreensMod.para
 local safeScript, setShown, short, st = ScreensMod.safeScript, ScreensMod.setShown, ScreensMod.short, ScreensMod.st
 local toast = ScreensMod.toast
 local ROLE_TEXT, addByName, offer, paintPerson = WizardMod.ROLE_TEXT, WizardMod.addByName, WizardMod.offer, WizardMod.paintPerson
@@ -86,7 +86,7 @@ local function whoText(st)
 	for _, k in ipairs(type(st.summoners) == "table" and st.summoners or {}) do names[#names + 1] = short(nameOf(k)) end
 	local helpers = type(st.helpers) == "table" and #st.helpers or 0
 	local t = #names > 0 and table.concat(names, ", ") or W.L["no summoner"]
-	if helpers > 0 then t = t .. " + " .. plural(helpers, "helper") end
+	if helpers > 0 then t = t .. " + " .. W.Plural(helpers, "%d helper", "%d helpers") end
 	return t
 end
 
@@ -241,7 +241,7 @@ D.screens.crew = function(parent)
 	local cr = splitCard(c, W.L["Casters' part"], W.L["with the By clicks rule"], casterTip, 94)
 	local csl = T.Slider(cr, INNER - 28, {
 		min = 0, max = 100, step = 5, value = 40, get = getCaster,
-		format = function(v) return math.floor(v + 0.5) .. "%" end,
+		format = function(v) return W.Lf("%d%%", math.floor(v + 0.5)) end,
 		onChange = function(v) setOpt("cutCaster", v) end,
 	})
 	csl.holder:SetPoint("TOPLEFT", cr, "TOPLEFT", 14, -44)
@@ -295,7 +295,7 @@ D.screens.crew = function(parent)
 					local offline = m.here ~= false and dr("CrewOffline", m.key) == true
 					if m.here == false then bits[#bits + 1] = W.L["not in your group"]
 					elseif offline then bits[#bits + 1] = W.L["offline"] end
-					if m.role == "lock" and N(m.shards) then bits[#bits + 1] = plural(m.shards, "shard") end
+					if m.role == "lock" and N(m.shards) then bits[#bits + 1] = W.Plural(m.shards, "%d shard", "%d shards") end
 					-- (round 13, I18) with news to give, the role words go (the icon and the tooltip say the role):
 					-- 'Summons and clicks · not in your ...' was cut
 					if #bits > 1 then table.remove(bits, 1) end

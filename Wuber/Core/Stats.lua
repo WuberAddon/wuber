@@ -198,11 +198,11 @@ end
 
 -- Driver ranks (from verified summons): rung 1..5, title, nextAt (nil on the top rung).
 W.RANKS = {
-	{ at = 0, title = "Learner" },
-	{ at = 10, title = "Cabbie" },
-	{ at = 50, title = "Black Cab" },
-	{ at = 250, title = "Chauffeur" },
-	{ at = 1000, title = "Has The Knowledge" },
+	{ at = 0, title = "Learner", label = W.L["Learner"] },
+	{ at = 10, title = "Cabbie", label = W.L["Cabbie"] },
+	{ at = 50, title = "Black Cab", label = W.L["Black Cab"] },
+	{ at = 250, title = "Chauffeur", label = W.L["Chauffeur"] },
+	{ at = 1000, title = "Has The Knowledge", label = W.L["Has The Knowledge"] },
 }
 
 function W.RankOf(count)
@@ -244,7 +244,7 @@ function W.MilestoneInfo(id)
 	local n = type(id) == "string" and tonumber(id:match("^tier(%d)$"))
 	if n and W.TIERS[n] then
 		return { id = id, name = W.TIERS[n].name .. " rider", icon = "badge",
-			desc = "Take " .. W.TIERS[n].at .. " rides." }
+			desc = W.Lf("Take %s rides.", W.TIERS[n].at) }
 	end
 	return nil
 end

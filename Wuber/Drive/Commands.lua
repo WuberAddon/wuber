@@ -23,6 +23,14 @@ local Y, R = "|cffffd200", "|r"
 
 local function say(text) W.Print(text) end
 
+-- a typed command word, in the help colour (the words a player types stay English, passed into the line as %s)
+local function K(s) return Y .. s .. R end
+local function kl(words)
+	local out = {}
+	for i = 1, #words do out[i] = K(words[i]) end
+	return table.concat(out, ", ")
+end
+
 local function trim(s) return (tostring(s or ""):gsub("^%s+", ""):gsub("%s+$", "")) end
 
 local function call(name, ...)
@@ -102,22 +110,18 @@ DR.COMMANDS = C
 
 function C.help()
 	say(W.L["Driving commands (everything is also in the Drive tab and Settings):"])
-	say(Y .. "on" .. R .. " / " .. Y .. "off" .. R .. ", " .. Y .. "pause" .. R .. ", " .. Y .. "resume" .. R .. ", "
-		.. Y .. "price 1g" .. R .. ", " .. Y .. "dest <place>" .. R .. " (or auto), " .. Y .. "service <name>" .. R .. ", " .. Y .. "team" .. R)
-	say(Y .. "add" .. R .. ", " .. Y .. "drop" .. R .. ", " .. Y .. "paid" .. R .. ", " .. Y .. "block" .. R .. ", " .. Y .. "unblock" .. R
-		.. " <name>; " .. Y .. "blocked" .. R .. ", " .. Y .. "msgs" .. R .. ", " .. Y .. "msg <kind> <text>" .. R .. ", " .. Y .. "keywords" .. R)
-	say(Y .. "ad" .. R .. ", " .. Y .. "adevery 15" .. R .. ", " .. Y .. "caster" .. R .. ", " .. Y .. "lowshards 3" .. R .. ", " .. Y .. "max 10" .. R
-		.. ", " .. Y .. "mode auto" .. R .. " (macro, box or off), " .. Y .. "spell" .. R .. ", " .. Y .. "bell <name>" .. R)
-	say(Y .. "bind F5" .. R .. ", " .. Y .. "show" .. R .. ", " .. Y .. "hide" .. R .. ", " .. Y .. "lock" .. R .. ", " .. Y .. "unlock" .. R
-		.. ", " .. Y .. "resetpos" .. R .. ", " .. Y .. "scale 1.5" .. R .. ", " .. Y .. "status" .. R .. ", " .. Y .. "stats" .. R .. ", "
-		.. Y .. "log" .. R .. ", " .. Y .. "retry" .. R)
-	say(Y .. "raid" .. R .. " / " .. Y .. "sell" .. R .. " (raid summons or selling), " .. Y .. "summoners Bea Jones, Cal Brown" .. R
-		.. " (who casts, in order; " .. Y .. "summoners clear" .. R .. "), " .. Y .. "stations" .. R .. " (" .. Y .. "stations Orgrimmar off" .. R .. ")")
-	say("Someone who joins your group while you are open and leading becomes a rider (joined). " .. Y .. "add <name>" .. R .. " invites a player yourself.")
+	say(W.Lf("%s / %s, %s, %s, %s, %s (or %s), %s, %s", K("on"), K("off"), K("pause"), K("resume"), K("price 1g"), K("dest <place>"), "auto", K("service <name>"), K("team")))
+	-- (the next line is command words only: nothing in it to translate)
+	say(kl({ "add", "drop", "paid", "block", "unblock" }) .. string.format(" <name>; %s", kl({ "blocked", "msgs", "msg <kind> <text>", "keywords" })))
+	say(W.Lf("%s, %s, %s, %s, %s, %s (%s, %s or %s), %s, %s", K("ad"), K("adevery 15"), K("caster"), K("lowshards 3"), K("max 10"), K("mode auto"), "macro", "box", "off", K("spell"), K("bell <name>")))
+	-- (command words only again)
+	say(kl({ "bind F5", "show", "hide", "lock", "unlock", "resetpos", "scale 1.5", "status", "stats", "log", "retry" }))
+	say(W.Lf("%s / %s (raid summons or selling), %s (who casts, in order; %s), %s (%s)", K("raid"), K("sell"), K("summoners Bea Jones, Cal Brown"), K("summoners clear"), K("stations"), K("stations Orgrimmar off")))
+	say(W.Lf("Someone who joins your group while you are open and leading becomes a rider (joined). %s invites a player yourself.", K("add <name>")))
 	local names = {}
 	for k in pairs(TOGGLES) do names[#names + 1] = k end
 	table.sort(names)
-	say("Switches, each with on or off: " .. table.concat(names, ", ") .. ".")
+	say(W.Lf("Switches, each with %s or %s: %s.", "on", "off", table.concat(names, ", ")))
 end
 
 local function open(on)
@@ -134,7 +138,7 @@ local function open(on)
 	if on and call("Mode") == "raid" then
 		say(W.L["Open: raid summons. Raiders who say 123 in raid chat are summoned at no charge."])
 	elseif on then
-		say("Open: " .. W.Money(price()) .. " to " .. dest() .. ". Riders whisper \"" .. (DR.Keyword and DR.Keyword() or "summon") .. "\".")
+		say(W.Lf("Open: %s to %s. Riders whisper \"%s\".", W.Money(price()), dest(), DR.Keyword and DR.Keyword() or "summon"))
 	else
 		say(W.L["Closed. Nobody is invited or asked to pay."])
 	end
@@ -149,7 +153,7 @@ C.open, C.close = C.on, C.off
 local function mayPause()
 	local role = call("Role")
 	if role == nil or role == "driver" then return true end
-	say("Only " .. ((DR.ShortOf and DR.ShortOf(W.Char().captain)) or "your crew's Warlock") .. " can pause or resume: you click the portal.")
+	say(W.Lf("Only %s can pause or resume: you click the portal.", (DR.ShortOf and DR.ShortOf(W.Char().captain)) or W.L["your crew's Warlock"]))
 	return false
 end
 
@@ -169,25 +173,25 @@ end
 function C.price(arg)
 	local copper = W.ParseMoney(arg)
 	if not copper then
-		say("Your price is " .. W.Money(price()) .. ". Change it like this: " .. Y .. "/wuber drive price 1g" .. R)
+		say(W.Lf("Your price is %s. Change it like this: %s", W.Money(price()), Y .. "/wuber drive price 1g" .. R))
 		return
 	end
 	if copper < W.MIN_PRICE then
-		say("Wuber's lowest fare is " .. W.Money(W.MIN_PRICE) .. ", so that's your price.")
+		say(W.Lf("Wuber's lowest fare is %s, so that's your price.", W.Money(W.MIN_PRICE)))
 		copper = W.MIN_PRICE
 	end
 	if type(DR.SetPrice) == "function" then call("SetPrice", copper) else W.Char().price = copper end
-	say("Price: " .. W.Money(price()) .. " (riders already in the group keep the price they were told).")
+	say(W.Lf("Price: %s (riders already in the group keep the price they were told).", W.Money(price())))
 end
 
 function C.dest(arg)
 	if arg == "" then
 		local d = W.Char().dest
-		say("You summon to " .. dest() .. ((d == nil or d == "") and " (where you stand)" or "") .. ".")
+		if d == nil or d == "" then say(W.Lf("You summon to %s (where you stand).", dest())) else say(W.Lf("You summon to %s.", dest())) end
 		return
 	end
 	call("SetDest", arg:lower() == "auto" and "" or arg)
-	say("You summon to " .. dest() .. ".")
+	say(W.Lf("You summon to %s.", dest()))
 end
 
 function C.team(arg)
@@ -212,7 +216,7 @@ function C.ad(arg)
 		if opts().adChannels == "" then
 			say(W.L["Timed adverts are off. Advertise still posts to the first channel joined."])
 		else
-			say("Adverts go to: " .. tostring(opts().adChannels) .. ", in turn.")
+			say(W.Lf("Adverts go to: %s, in turn.", tostring(opts().adChannels)))
 		end
 	end
 	-- a typed command can't post: the line goes into the chat box for your Enter
@@ -230,7 +234,7 @@ function C.ad(arg)
 	local plan, why, wait = W.AdvertPlan(dest(), price(), { text = own, channel = type(nextAd) == "table" and nextAd.index or nil })
 	if not plan then
 		if why == "wait" then
-			say("Your next advert can go in " .. math.ceil((tonumber(wait) or 0) / 60) .. " min.")
+			say(W.Lf("Your next advert can go in %s min.", math.ceil((tonumber(wait) or 0) / 60)))
 		elseif why == "combat" then
 			say(W.L["Not in combat."])
 		elseif why == "channel" then
@@ -252,7 +256,7 @@ function C.adevery(arg)
 	local n = tonumber(arg)
 	if n then setOpt("adEvery", math.max(0, math.floor(n))) end
 	local every = tonumber(opts().adEvery) or 0
-	say(every > 0 and ("Advert reminder every " .. every .. " minutes while open.") or W.L["No advert reminder."])
+	say(every > 0 and W.Lf("Advert reminder every %s minutes while open.", every) or W.L["No advert reminder."])
 end
 
 function C.caster(arg)
@@ -272,7 +276,7 @@ function C.caster(arg)
 	elseif c == nil or c == "" then
 		say(W.L["You are the main caster (the next Warlock takes over when you can't)."])
 	else
-		say("Main caster: " .. tostring(c) .. " (the next Warlock takes over when they can't).")
+		say(W.Lf("Main caster: %s (the next Warlock takes over when they can't).", tostring(c)))
 	end
 end
 
@@ -280,14 +284,14 @@ function C.lowshards(arg)
 	local n = tonumber(arg)
 	if n then setOpt("lowShards", math.max(0, math.min(10, math.floor(n)))) end
 	local v = tonumber(opts().lowShards) or 0
-	say(v > 0 and ("Warning at " .. v .. " Soul Shards.") or W.L["No Soul Shard warning."])
+	say(v > 0 and W.Lf("Warning at %s Soul Shards.", v) or W.L["No Soul Shard warning."])
 end
 
 function C.bind(arg)
 	if arg == "" then
 		local key = W.db and W.db.drive and W.db.drive.button and W.db.drive.button.key
-		say(key and ("The big button is on " .. key .. ". " .. Y .. "/wuber drive bind none" .. R .. " removes it.")
-			or ("No key is set. Example: " .. Y .. "/wuber drive bind F5" .. R))
+		say(key and W.Lf("The big button is on %s. %s removes it.", key, Y .. "/wuber drive bind none" .. R)
+			or W.Lf("No key is set. Example: %s", Y .. "/wuber drive bind F5" .. R))
 		return
 	end
 	if arg:lower() == "none" then
@@ -299,13 +303,13 @@ function C.bind(arg)
 			say(W.L["Escape can't be the big button's key. The key was removed."])
 			return
 		end
-		say("The big button is on " .. tostring(key or arg:upper()) .. (W.InCombat() and " after this fight." or "."))
+		if W.InCombat() then say(W.Lf("The big button is on %s after this fight.", tostring(key or arg:upper()))) else say(W.Lf("The big button is on %s.", tostring(key or arg:upper()))) end
 	end
 end
 
 function C.add(arg)
 	if arg == "" then
-		say(Y .. "/wuber drive add <name>" .. R .. " puts a player on the list and invites them.")
+		say(W.Lf("%s puts a player on the list and invites them.", Y .. "/wuber drive add <name>" .. R))
 		return
 	end
 	if not call("IsOpen") then
@@ -314,23 +318,23 @@ function C.add(arg)
 	end
 	local c
 	if call("Mode") == "raid" then c = call("RaidAdd", arg) else c = call("Request", arg, "manual") end
-	say(type(c) == "table" and (c.name .. " is on the list.") or (arg .. " can't be added to the list right now."))
+	if type(c) == "table" then say(W.Lf("%s is on the list.", c.name)) else say(W.Lf("%s can't be added to the list right now.", arg)) end
 end
 
 function C.drop(arg)
 	local c = findName(arg)
 	if not c then
-		say("Nobody called \"" .. arg .. "\" is on the list.")
+		say(W.Lf("Nobody called \"%s\" is on the list.", arg))
 		return
 	end
 	call("Do", "DROP", c.name)
-	say(c.name .. " is off the list.")
+	say(W.Lf("%s is off the list.", c.name))
 end
 
 function C.paid(arg)
 	local c = findName(arg)
 	if not c then
-		say("Nobody called \"" .. arg .. "\" is on the list.")
+		say(W.Lf("Nobody called \"%s\" is on the list.", arg))
 		return
 	end
 	if type(DR.MarkPaid) == "function" then
@@ -339,7 +343,7 @@ function C.paid(arg)
 		local owed = tonumber(call("Due", c)) or 0
 		call("Do", "PAID", c.name, owed > 0 and owed or (tonumber(c.price) or price()), "m")
 	end
-	say(c.name .. " is marked as paid.")
+	say(W.Lf("%s is marked as paid.", c.name))
 end
 
 function C.block(arg)
@@ -352,7 +356,7 @@ function C.block(arg)
 	who = who or arg
 	local c = findName(who)
 	local key = call("Blacklist", c and c.name or who, reason or "blocked by hand")
-	say(key and ((c and c.name or who) .. " won't be served again, in every crew window.") or (arg .. " can't be blocked (in your crew?)."))
+	say(key and W.Lf("%s won't be served again, in every crew window.", c and c.name or who) or W.Lf("%s can't be blocked (in your crew?).", arg))
 end
 
 function C.unblock(arg)
@@ -362,13 +366,13 @@ function C.unblock(arg)
 	end
 	if W.Key(arg) == nil then return end
 	local n = tonumber(call("Unblacklist", arg)) or 0
-	say(n > 0 and (arg .. " is served again.") or (arg .. " wasn't blocked."))
+	say(n > 0 and W.Lf("%s is served again.", arg) or W.Lf("%s wasn't blocked.", arg))
 end
 
 function C.blocked()
 	if not show("blocked") then
 		local list = call("BlockedList") or {}
-		say(#list .. " blocked.")
+		say(W.Lf("%s blocked.", #list))
 	end
 end
 C.blacklist = C.blocked
@@ -380,64 +384,64 @@ function C.mode(arg)
 		return
 	end
 	if arg ~= "auto" and arg ~= "macro" and arg ~= "box" and arg ~= "off" then
-		say("Whispers go by " .. (DR.ChatMode and DR.ChatMode() or "macro") .. " (setting: " .. tostring(opts().whisperMode or "auto")
-			.. "). Choose auto, macro, box or off.")
+		say(W.Lf("Whispers go by %s (setting: %s). Choose %s, %s, %s or %s.", DR.ChatMode and DR.ChatMode() or "macro", tostring(opts().whisperMode or "auto"), "auto", "macro", "box", "off"))
 		return
 	end
 	setOpt("whisperMode", arg)
 	if DR.ResetChat then DR.ResetChat() end
 	if DR.SendConfig then call("SendConfig") end
-	say("Whispers: " .. arg .. ".")
+	say(W.Lf("Whispers: %s.", arg))
 end
 
 function C.max(arg)
 	local n = tonumber(arg)
 	if not n then
-		say("The group grows to " .. tostring(call("MaxGroup") or opts().maxGroup) .. " at most (your crew included).")
+		say(W.Lf("The group grows to %s at most (your crew included).", tostring(call("MaxGroup") or opts().maxGroup)))
 		return
 	end
 	setOpt("maxGroup", math.max(3, math.min(40, math.floor(n))))
 	if DR.SendConfig then call("SendConfig") end
-	say("Largest group: " .. tostring(call("MaxGroup") or opts().maxGroup) .. ".")
+	say(W.Lf("Largest group: %s.", tostring(call("MaxGroup") or opts().maxGroup)))
 end
 
 function C.msgs()
 	local own = (W.db and W.db.drive and W.db.drive.templates) or {}
 	for _, kind in ipairs(DR.TEMPLATE_ORDER or {}) do
-		say(Y .. kind .. R .. (own[kind] and " (yours)" or "") .. ": " .. tostring(DR.Template and DR.Template(kind) or ""))
+		local text = tostring(DR.Template and DR.Template(kind) or "")
+		if own[kind] then say(W.Lf("%s (yours): %s", Y .. kind .. R, text)) else say(Y .. kind .. R .. ": " .. text) end
 	end
-	say("Placeholders: {" .. table.concat(DR.PLACEHOLDERS or {}, "} {") .. "}")
+	say(W.Lf("Placeholders: %s", "{" .. table.concat(DR.PLACEHOLDERS or {}, "} {") .. "}"))
 end
 
 function C.msg(arg)
 	local kind, text = arg:match("^(%S+)%s*(.*)$")
 	kind = kind and kind:lower()
 	if not kind or not (DR.TEMPLATES and DR.TEMPLATES[kind]) then
-		say(Y .. "/wuber drive msg <kind> <text>" .. R .. " - the kinds: " .. table.concat(DR.TEMPLATE_ORDER or {}, ", "))
+		say(W.Lf("%s - the kinds: %s", Y .. "/wuber drive msg <kind> <text>" .. R, table.concat(DR.TEMPLATE_ORDER or {}, ", ")))
 		return
 	end
 	text = trim(text)
 	if text == "" then
 		say(kind .. ": " .. tostring(DR.Template and DR.Template(kind) or ""))
-		say("Now reads: " .. (DR.Text and DR.Text(kind) or ""))
+		say(W.Lf("Now reads: %s", DR.Text and DR.Text(kind) or ""))
 		return
 	end
 	local newText = text
 	if text:lower() == "reset" then newText = nil end
 	local ok, why = DR.SetTemplate(kind, newText)
 	if not ok then
-		say("Not saved: " .. tostring(why) .. ".")
+		say(W.Lf("Not saved: %s.", tostring(why)))
 		return
 	end
 	local sample = DR.Text and DR.Text(kind) or ""
-	say(kind .. " now reads: " .. sample)
-	if #sample >= (DR.TEXT_MAX or 190) and kind ~= "advert" then say("That is cut off at " .. (DR.TEXT_MAX or 190) .. " characters: make it shorter.") end
+	say(W.Lf("%s now reads: %s", kind, sample))
+	if #sample >= (DR.TEXT_MAX or 190) and kind ~= "advert" then say(W.Lf("That is cut off at %s characters: make it shorter.", DR.TEXT_MAX or 190)) end
 end
 
 function C.keywords(arg)
 	if arg == "" then
 		local k = opts().keywords
-		say("A whisper with one of these words is a request: " .. (type(k) == "table" and table.concat(k, ", ") or tostring(k or "")))
+		say(W.Lf("A whisper with one of these words is a request: %s", type(k) == "table" and table.concat(k, ", ") or tostring(k or "")))
 		return
 	end
 	local words = {}
@@ -445,18 +449,18 @@ function C.keywords(arg)
 	if #words == 0 then return end
 	setOpt("keywords", table.concat(words, " "))
 	if DR.SendService then call("SendService") end
-	say("Request words: " .. table.concat(words, ", ") .. " (the first one is named in your messages).")
+	say(W.Lf("Request words: %s (the first one is named in your messages).", table.concat(words, ", ")))
 end
 
 function C.service(arg)
 	if arg ~= "" then
 		local ok, why = call("SetService", arg)
 		if ok == false then
-			say("That name isn't allowed" .. (why and (" (" .. tostring(why) .. ")") or "") .. ".")
+			if why then say(W.Lf("That name isn't allowed (%s).", tostring(why))) else say(W.L["That name isn't allowed."]) end
 			return
 		end
 	end
-	say("Your service is called " .. (DR.ServiceName and DR.ServiceName() or W.Me()) .. ".")
+	say(W.Lf("Your service is called %s.", DR.ServiceName and DR.ServiceName() or W.Me()))
 end
 
 function C.ritual(arg)
@@ -467,9 +471,11 @@ function C.ritual(arg)
 	-- (round 13, I8) the game's name only when the player set one of their own
 	local own = opts().ritual
 	own = type(own) == "string" and own ~= "" and own or nil
-	if own and own ~= spell then say("\"" .. own .. "\" isn't in this spellbook.") end
-	local what = (own and own == spell) and ("\"" .. tostring(spell) .. "\"") or "the summoning spell"
-	say("The button casts " .. what .. (known and "." or ", which isn't in this spellbook."))
+	if own and own ~= spell then say(W.Lf("\"%s\" isn't in this spellbook.", own)) end
+	if own and own == spell then
+		if known then say(W.Lf("The button casts \"%s\".", tostring(spell))) else say(W.Lf("The button casts \"%s\", which isn't in this spellbook.", tostring(spell))) end
+	elseif known then say(W.L["The button casts the summoning spell."])
+	else say(W.L["The button casts the summoning spell, which isn't in this spellbook."]) end
 end
 
 C.spell = C.ritual -- (round 13, I8: the help says "spell"; the old word still works)
@@ -480,7 +486,7 @@ function C.bell(arg)
 	local low = arg:lower()
 	if low == "" then
 		local b = W.db and W.db.drive and W.db.drive.bell
-		say((b and b.name ~= "" and ("Your alert character is " .. b.name .. ".")) or ("No alert character. " .. Y .. "/wuber drive bell <name>" .. R))
+		if b and b.name ~= "" then say(W.Lf("Your alert character is %s.", b.name)) else say(W.Lf("No alert character. %s", Y .. "/wuber drive bell <name>" .. R)) end
 	elseif low == "off" or low == "none" then
 		call("BellSet", "")
 		say(W.L["No alert character."])
@@ -492,7 +498,7 @@ function C.bell(arg)
 		say(W.L["This window forgot the crews it alerted for."])
 	else
 		local set, why = call("BellSet", arg)
-		if set == false and why then say(tostring(why)) else say("Your alert character is " .. arg .. ".") end
+		if set == false and why then say(tostring(why)) else say(W.Lf("Your alert character is %s.", arg)) end
 	end
 end
 
@@ -504,13 +510,13 @@ function C.stats(arg)
 	end
 	local life, session = call("Stats")
 	if type(session) == "table" then
-		say("This session: " .. (session.rides or 0) .. " rides, " .. W.Money(session.copper or 0) .. ".")
+		say(W.Lf("This session: %s rides, %s.", session.rides or 0, W.Money(session.copper or 0)))
 	end
 	if type(life) == "table" then
-		say("Ever, on this account: " .. (life.rides or 0) .. " rides, " .. W.Money(life.copper or 0) .. ".")
+		say(W.Lf("Ever, on this account: %s rides, %s.", life.rides or 0, W.Money(life.copper or 0)))
 	end
 	local raid = tonumber(call("RaidCount")) or 0
-	if raid > 0 then say("Raiders summoned tonight: " .. raid .. ".") end
+	if raid > 0 then say(W.Lf("Raiders summoned tonight: %s.", raid)) end
 end
 
 -- 2.1: raid summons (free, for your own raid) or selling
@@ -521,12 +527,13 @@ local function setMode(m)
 	end
 	local okM, why = call("SetMode", m)
 	if okM == false then
-		say("Can't switch: " .. tostring(why or "not now") .. ".")
+		say(W.Lf("Can't switch: %s.", tostring(why or W.L["not now"])))
 		return
 	end
 	if m == "raid" then
 		local can, reason = call("CanRunRaid")
-		say("Raid summons: raiders who say 123 in raid chat are summoned at no charge." .. (can == false and (" Not yet: " .. tostring(reason or ""):gsub("[%.!?]+$", "") .. ".") or ""))
+		if can == false then say(W.Lf("Raid summons: raiders who say 123 in raid chat are summoned at no charge. Not yet: %s.", (tostring(reason or ""):gsub("[%.!?]+$", ""))))
+			else say(W.L["Raid summons: raiders who say 123 in raid chat are summoned at no charge."]) end
 	else
 		say(W.L["Selling summons."])
 	end
@@ -567,9 +574,9 @@ function C.summoners(arg)
 	local names = {}
 	for _, k in ipairs(now) do
 		names[#names + 1] = (DR.ShortOf and DR.ShortOf(k)) or k
-		if DR.KeyHasApp and not DR.KeyHasApp(k) then names[#names] = names[#names] .. " (no Wuber: your button asks them in chat)" end
+		if DR.KeyHasApp and not DR.KeyHasApp(k) then names[#names] = W.Lf("%s (no Wuber: your button asks them in chat)", names[#names]) end
 	end
-	say(#names > 0 and ("Summoners, in order: " .. table.concat(names, ", ") .. ".")
+	say(#names > 0 and W.Lf("Summoners, in order: %s.", table.concat(names, ", "))
 		or (W.IsWarlock() and W.L["You summon (no summoners chosen)."] or W.L["No summoner chosen: pick a Warlock friend in the crew wizard."]))
 end
 
@@ -578,13 +585,16 @@ function C.stations(arg)
 	if place and (onoff:lower() == "on" or onoff:lower() == "off") then call("SetStation", place, onoff:lower() == "on") end
 	local list = call("Stations") or {}
 	if #list == 0 then
-		say("You summon to " .. dest() .. ".")
+		say(W.Lf("You summon to %s.", dest()))
 		return
 	end
 	for _, st in ipairs(list) do
 		if type(st) == "table" then
-			say(tostring(st.place) .. ": " .. #(st.summoners or {}) .. " summoner(s), " .. #(st.helpers or {}) .. " helper(s)"
-				.. (st.open == false and " - switched off" or ""))
+			if st.open == false then
+				say(W.Lf("%s: %d summoner(s), %d helper(s) - switched off", tostring(st.place), #(st.summoners or {}), #(st.helpers or {})))
+			else
+				say(W.Lf("%s: %d summoner(s), %d helper(s)", tostring(st.place), #(st.summoners or {}), #(st.helpers or {})))
+			end
 		end
 	end
 end
@@ -600,19 +610,21 @@ function C.status()
 	-- the automatic pause (crew not complete, away, in an instance, on a flight) is a pause too
 	local paused = call("IsPaused") or call("AutoPauseReason") ~= nil
 	if call("Mode") == "raid" then
-		say("Raid summons " .. (call("IsOpen") and "running" or "stopped") .. (paused and ", paused" or "") .. ".")
+		if call("IsOpen") then say(paused and W.L["Raid summons running, paused."] or W.L["Raid summons running."])
+		else say(paused and W.L["Raid summons stopped, paused."] or W.L["Raid summons stopped."]) end
 	end
 	if call("Mode") ~= "raid" then
-		say("Driving " .. (call("IsOpen") and ("open: " .. W.Money(price()) .. " to " .. dest()) or "closed")
-			.. (paused and ", paused" or "") .. ".")
+		if call("IsOpen") then
+			if paused then say(W.Lf("Driving open: %s to %s, paused.", W.Money(price()), dest())) else say(W.Lf("Driving open: %s to %s.", W.Money(price()), dest())) end
+		else say(paused and W.L["Driving closed, paused."] or W.L["Driving closed."]) end
 	end
 	for _, l in ipairs(lines) do
 		if type(l) == "table" then say((l.ok and "|cff60ff60 ok |r " or (l.ok == nil and "|cffa0a0a0 -- |r " or "|cffff5050 !! |r ")) .. tostring(l.text or "")) end
 	end
 	local comm = DR.comm or {}
-	say("Crew messages: " .. (comm.sent or 0) .. " sent, " .. (comm.failed or 0) .. " refused, " .. (comm.heard or 0) .. " heard.")
+	say(W.Lf("Crew messages: %s sent, %s refused, %s heard.", comm.sent or 0, comm.failed or 0, comm.heard or 0))
 	local chat = DR.chat or {}
-	say("Whispers go by " .. (DR.ChatMode and DR.ChatMode() or "macro") .. "; seen leaving " .. (chat.confirms or 0) .. ", not seen " .. (chat.misses or 0) .. ".")
+	say(W.Lf("Whispers go by %s; seen leaving %s, not seen %s.", DR.ChatMode and DR.ChatMode() or "macro", chat.confirms or 0, chat.misses or 0))
 end
 C.check = C.status
 
@@ -622,7 +634,7 @@ function C.show()
 end
 function C.hide()
 	if DR.Button and DR.Button.SetShown then DR.Button.SetShown(false) end
-	say("The big button is hidden. " .. Y .. "/wuber drive show" .. R .. " brings it back.")
+	say(W.Lf("The big button is hidden. %s brings it back.", Y .. "/wuber drive show" .. R))
 end
 function C.lock()
 	if DR.Button and DR.Button.SetLocked then DR.Button.SetLocked(true) end
@@ -641,21 +653,21 @@ function C.scale(arg)
 	local low = arg:lower()
 	if low == "auto" or low == "fit" then
 		DR.SetScale(nil)
-		say("The big button fits the window: " .. math.floor(DR.Scale() * 100 + 0.5) .. "% here.")
+		say(W.Lf("The big button fits the window: %s%% here.", math.floor(DR.Scale() * 100 + 0.5)))
 		return
 	end
 	local n = tonumber(arg)
 	if not n then
-		say("The big button is at " .. math.floor(DR.Scale() * 100 + 0.5) .. "%. Try 1.5 (0.5 to 3) or auto.")
+		say(W.Lf("The big button is at %s%%. Try %s (0.5 to 3) or %s.", math.floor(DR.Scale() * 100 + 0.5), "1.5", "auto"))
 		return
 	end
 	if n >= 10 then n = n / 100 end -- "150" means 150%
 	if n < 0.5 or n > 3 then
-		say("The big button can be 0.5 to 3 (or 50 to 300 percent), or auto. It stays at " .. math.floor(DR.Scale() * 100 + 0.5) .. "%.")
+		say(W.Lf("The big button can be 0.5 to 3 (or 50 to 300 percent), or %s. It stays at %s%%.", "auto", math.floor(DR.Scale() * 100 + 0.5)))
 		return
 	end
 	DR.SetScale(n)
-	say("Big button size: " .. math.floor(DR.Scale() * 100 + 0.5) .. "%.")
+	say(W.Lf("Big button size: %s%%.", math.floor(DR.Scale() * 100 + 0.5)))
 end
 
 local function run(line)
@@ -676,10 +688,10 @@ local function run(line)
 			-- (Yes / Cancel on screen); the answer is said when it comes
 			if toggle.key == "autoPublic" and type(DR.SetAutoPublic) == "function" then
 				local res = DR.SetAutoPublic(on, function(yes)
-					say(toggle.text .. ": " .. (yes and "on" or "off") .. ".")
+					say(yes and W.Lf("%s: on.", toggle.text) or W.Lf("%s: off.", toggle.text))
 					call("Changed")
 				end)
-				if res == nil then say(toggle.text .. ": off (the warning can't be shown right now).") end
+				if res == nil then say(W.Lf("%s: off (the warning can't be shown right now).", toggle.text)) end
 				return
 			end
 			if toggle.db then
@@ -691,7 +703,7 @@ local function run(line)
 			end
 			if toggle.shared and DR.SendConfig then call("SendConfig") end
 		elseif v ~= "" then
-			say(Y .. "/wuber drive " .. cmd .. " on" .. R .. ", or " .. Y .. "off" .. R)
+			say(W.Lf("%s, or %s", Y .. "/wuber drive " .. cmd .. " on" .. R, Y .. "off" .. R))
 			return
 		end
 		local cur
@@ -701,7 +713,7 @@ local function run(line)
 			cur = type(DR.Opt) == "function" and call("Opt", toggle.key)
 			if cur == nil then cur = db[toggle.key] end
 		end
-		say(toggle.text .. ": " .. (cur ~= false and "on" or "off") .. ".")
+		say(cur ~= false and W.Lf("%s: on.", toggle.text) or W.Lf("%s: off.", toggle.text))
 		call("Changed")
 		return
 	end
@@ -711,7 +723,7 @@ local function run(line)
 		call("Changed")
 		return
 	end
-	say("Unknown: " .. cmd .. ". " .. Y .. "/wuber drive help" .. R .. " lists the commands.")
+	say(W.Lf("Unknown: %s. %s lists the commands.", cmd, Y .. "/wuber drive help" .. R))
 end
 
 -- Runs one typed driving command ("price 1g", "pause"...), as after "/wuber drive".

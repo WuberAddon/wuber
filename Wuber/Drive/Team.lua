@@ -460,7 +460,7 @@ local function heardHello(key, name, p)
 	if (not known or wantsSync) and GetTime() - (DR.lastHi or -100) >= 2 then DR.Hello() end
 	if not known and p[3] and p[3] ~= W.VERSION and not DR.versionHint then
 		DR.versionHint = true
-		W.Print(W.Short(name) .. " runs Wuber " .. p[3] .. ", this window " .. W.VERSION .. " - update the older one.")
+		W.Print(W.Lf("%s runs Wuber %s, this window %s - update the older one.", W.Short(name), p[3], W.VERSION))
 	end
 	if wantsSync then
 		if DR.SyncAnswerer() then
@@ -784,7 +784,7 @@ local function heardWhisper(kind, key, sender, p)
 			forgetCrewState()
 			DR.peers = DR.peers or {}
 			for k in pairs(DR.peers) do DR.peers[k] = nil end
-			W.Print("you are no longer in " .. W.Short(sender) .. "'s crew.")
+			W.Print(W.Lf("you are no longer in %s's crew.", W.Short(sender)))
 		elseif DR.IsCaptain() and DR.CrewEntry(key) then
 			DR.DropCrewMember(key)
 			DR.offers[key] = nil
@@ -896,7 +896,7 @@ W.On("CHAT_MSG_SYSTEM", function(text)
 	local o = k and DR.offers[k]
 	if not o or o.state ~= "waiting" then return end
 	DR.offers[k] = nil
-	W.Print("Nobody called " .. W.Short(o.name or who) .. " is online, so that crew offer is gone.")
+	W.Print(W.Lf("Nobody called %s is online, so that crew offer is gone.", W.Short(o.name or who)))
 	W.Fire("DRIVE_CREW")
 	DR.Changed()
 end)

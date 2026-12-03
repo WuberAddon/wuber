@@ -29,7 +29,7 @@ local Try = T.Try
 local UI = W.UI
 
 function Mod.timeFormat(copper)
-	return math.floor(copper / 10000 + 0.5) .. "g / hour"
+	return W.Lf("%dg / hour", math.floor(copper / 10000 + 0.5))
 end
 
 function Mod.scaleNow()
@@ -56,7 +56,7 @@ function Mod.pagesOf(win)
 		c:SetAllPoints(win)
 		c:SetFrameLevel(win:GetFrameLevel() + 1)
 		Try(c, "SetClipsChildren", true)
-		c.noEdgeFade = "the pages' frame, not a list"
+		c.noEdgeFade = W.L["the pages' frame, not a list"]
 		st.pages = c
 		local u = CreateFrame("Frame", nil, c)
 		u:SetPoint("TOPLEFT", c, "TOPLEFT", 0, 0)
@@ -159,15 +159,15 @@ local function buildOptionsPage()
 	f.wuberOptionsPage = true
 	f.line = T.Text(f, "body", "white", "LEFT", "regular")
 	f.line:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -16)
-	f.line:SetText("Wuber's settings are in Wuber's own window.")
+	f.line:SetText(W.L["Wuber's settings are in Wuber's own window."])
 	f.status = T.Text(f, "sub", "muted", "LEFT", "regular")
 	f.status:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -88)
 	f.status:SetText("")
-	f.openBtn = T.Pill(f, "Open Wuber settings", "dark", 180, 32)
+	f.openBtn = T.Pill(f, W.L["Open Wuber settings"], "dark", 180, 32)
 	f.openBtn:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -48)
 	safeScript(f.openBtn, "OnClick", function()
 		if InCombatLockdown and InCombatLockdown() then
-			f.status:SetText("In combat. Try again when it ends.")
+			f.status:SetText(W.L["In combat. Try again when it ends."])
 			return
 		end
 		f.status:SetText("")
@@ -177,7 +177,7 @@ local function buildOptionsPage()
 		UI.OpenSettings()
 	end)
 	f:HookScript("OnShow", function() f.status:SetText("") end)
-	T.Tip(f.openBtn, "Open Wuber settings", "Opens Wuber's own settings window.")
+	T.Tip(f.openBtn, W.L["Open Wuber settings"], W.L["Opens Wuber's own settings window."])
 	return f
 end
 
@@ -232,44 +232,44 @@ function Mod.paragraph(parent, y, text, px, colour, weight, room, x)
 	return Mod.placePara(e, y, room), e
 end
 
-UI.HELP_TITLE = "How Wuber finds drivers"
+UI.HELP_TITLE = W.L["How Wuber finds drivers"]
 UI.HELP = {
 	{ icon = "pulse", title = "",
-		text = "Wuber is a radio network. Drivers call out; every Wuber on your realm hears them." },
+		text = W.L["Wuber is a radio network. Drivers call out; every Wuber on your realm hears them."] },
 	{ icon = "signal", title = "",
-		text = "It reaches every Wuber on your realm." },
+		text = W.L["It reaches every Wuber on your realm."] },
 	{ icon = "check", title = "",
-		text = "Whispers are the backup, so a driver may show a few seconds late. A driver's price comes only from that driver's own character." },
+		text = W.L["Whispers are the backup, so a driver may show a few seconds late. A driver's price comes only from that driver's own character."] },
 	{ icon = "star", title = "",
-		text = "More users, more drivers. Your list grows with every ride and favourite." },
+		text = W.L["More users, more drivers. Your list grows with every ride and favourite."] },
 	{ icon = "pin", title = "",
-		text = "Drivers: Wuber adds the [Wuber] tag to your advert for you. Other players' Wuber reads it." },
+		text = W.L["Drivers: Wuber adds the [Wuber] tag to your advert for you. Other players' Wuber reads it."] },
 	{ icon = "lock", title = "",
-		text = "Each ruleset is its own world. You only see your own." },
+		text = W.L["Each ruleset is its own world. You only see your own."] },
 	{ icon = "pin", title = "",
-		text = "World map: best with the free OpenMap addon." },
+		text = W.L["World map: best with the free OpenMap addon."] },
 	{ icon = "bell", title = "",
-		text = "Nobody there? Wait a minute. Tap Ping drivers. Tap Tell me." },
+		text = W.L["Nobody there? Wait a minute. Tap Ping drivers. Tap Tell me."] },
 }
-UI.HELP_FOOTER = "Nothing here is shared outside the game, and Wuber never sends anything in chat without your click, except the short auto-reply to riders who ask in public and the Messages lines you switch on (Settings can turn the auto-reply off)."
+UI.HELP_FOOTER = W.L["Nothing here is shared outside the game, and Wuber never sends anything in chat without your click, except the short auto-reply to riders who ask in public and the Messages lines you switch on (Settings can turn the auto-reply off)."]
 
 -- the credits: "Thanks to our first riders and drivers", the Pioneers' short names
 -- (W.PioneerNames: the shipped lists only); nil while both lists are empty
 function Mod.creditsText()
 	local n, lines = type(W.PioneerNames) == "function" and RowsMod.call(W.PioneerNames) or nil, {}
 	if type(n) ~= "table" then return nil end
-	if type(n.drivers) == "table" and #n.drivers > 0 then lines[#lines + 1] = "Drivers: " .. table.concat(n.drivers, ", ") end
-	if type(n.riders) == "table" and #n.riders > 0 then lines[#lines + 1] = "Riders: " .. table.concat(n.riders, ", ") end
-	return #lines > 0 and (T.Code("glow") .. "Thanks to our first riders and drivers|r\n" .. table.concat(lines, "\n")) or nil
+	if type(n.drivers) == "table" and #n.drivers > 0 then lines[#lines + 1] = W.Lf("Drivers: %s", table.concat(n.drivers, ", ")) end
+	if type(n.riders) == "table" and #n.riders > 0 then lines[#lines + 1] = W.Lf("Riders: %s", table.concat(n.riders, ", ")) end
+	return #lines > 0 and (T.Code("glow") .. W.L["Thanks to our first riders and drivers"] .. "|r\n" .. table.concat(lines, "\n")) or nil
 end
 
 -- the sections, top to bottom (Driving only while it shows): key, label, tip
 Mod.SECTIONS = {
-	{ "riding", "Riding", "Your time, invites, the flight master tip, hidden drivers." },
-	{ "driving", "Driving", "For Warlocks and crews: badge, adverts, invites, trades, the shift's split." },
-	{ "map", "Map", "Drivers on the world map, OpenMap, the minimap button." },
-	{ "sound", "Sound and effects", "Pings, chimes and the summon alert; portals, sparkles, crowns and badges over heads." },
-	{ "window", "This window", "Size, wide pages, position, tips, updates and Check my game." },
+	{ "riding", W.L["Riding"], W.L["Your time, invites, the flight master tip, hidden drivers."] },
+	{ "driving", W.L["Driving"], W.L["For Warlocks and crews: badge, adverts, invites, trades, the shift's split."] },
+	{ "map", W.L["Map"], W.L["Drivers on the world map, OpenMap, the minimap button."] },
+	{ "sound", W.L["Sound and effects"], W.L["Pings, chimes and the summon alert; portals, sparkles, crowns and badges over heads."] },
+	{ "window", W.L["This window"], W.L["Size, wide pages, position, tips, updates and Check my game."] },
 }
 local SECTIONS = Mod.SECTIONS
 

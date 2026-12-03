@@ -50,29 +50,29 @@ local function idlePlan(plan)
 	local held = call("SummonHeld", plan.station)
 	if waiting then
 		plan.color = "wait"
-		plan.title = "Summon sent to " .. short(waiting.name)
+		plan.title = W.Lf("Summon sent to %s", short(waiting.name))
 		plan.sub = W.L["waiting for them to accept it"]
 	elseif type(held) == "table" then
 		plan.color = "wait"
-		plan.title = short(held.name) .. " has a summon waiting"
+		plan.title = W.Lf("%s has a summon waiting", short(held.name))
 		plan.sub = W.L["no second summon while it is up: it would waste a Soul Shard"]
 	elseif arrived then
 		plan.color = "wait"
-		plan.title = "Waiting for " .. short(arrived.name) .. "'s " .. money(due(arrived))
+		plan.title = W.Lf("Waiting for %s's %s", short(arrived.name), money(due(arrived)))
 		plan.sub = W.L["they open a trade with any of you and type the gold"]
 	elseif invited then
-		plan.title = "Invited " .. short(invited.name)
+		plan.title = W.Lf("Invited %s", short(invited.name))
 		plan.sub = W.L["waiting for them to join the group"]
 	elseif autoLine and queued then
 		plan.color = "wait"
 		plan.title = autoLine
-		plan.sub = crewLine or (count("queued") .. " waiting: nobody new is invited until you are back")
+		plan.sub = crewLine or W.Lf("%s waiting: nobody new is invited until you are back", count("queued"))
 	elseif queued and paused then
 		plan.color = "wait"
-		plan.title = "Paused - " .. count("queued") .. " waiting"
+		plan.title = W.Lf("Paused - %s waiting", count("queued"))
 		plan.sub = W.L["nobody new is invited: tap Resume"]
 	elseif queued then
-		plan.title = short(queued.name) .. " is in the queue"
+		plan.title = W.Lf("%s is in the queue", short(queued.name))
 		-- (r30 HUNT-12) "Invite riders who whisper me" off: nothing invites them by itself, a click on the name does
 		local byHand = call("ClickInvites", queued) == true
 		plan.sub = (byHand and W.L["click a name in the list to invite"])
@@ -89,7 +89,7 @@ local function idlePlan(plan)
 		-- (run 1 item 8) a rider is in the group but DR.NextSummon passed over them: say why, not "waiting for riders"
 		local u = units()[joined.key]
 		plan.color = "wait"
-		plan.title = short(joined.name) .. " is in the group"
+		plan.title = W.Lf("%s is in the group", short(joined.name))
 		if call("Online", u) == false then plan.sub = W.L["they are offline"]
 		elseif call("Here", u) then plan.sub = W.L["they are already here - no summon needed"]
 		elseif call("PlaceStale", joined) == true then plan.sub = W.L["they asked for another place"]
@@ -98,13 +98,13 @@ local function idlePlan(plan)
 		local stray = DR.StrayIgnored and DR.StrayIgnored()
 		if stray then
 			plan.color = "wait"
-			plan.title = short(stray.name) .. " is in the group"
+			plan.title = W.Lf("%s is in the group", short(stray.name))
 			plan.sub = W.L["taken off the list: right-click their portrait to remove them"]
 			return plan
 		end
 		local dest = call("Dest") or ""
 		plan.title = W.L["Open - waiting for riders"]
-		plan.sub = money(tonumber(W.Char().price) or W.MIN_PRICE) .. " to " .. tostring(dest) .. " - whisper word: " .. (DR.Keyword and DR.Keyword() or "summon")
+		plan.sub = W.Lf("%s to %s - whisper word: %s", money(tonumber(W.Char().price) or W.MIN_PRICE), tostring(dest), DR.Keyword and DR.Keyword() or "summon")
 	end
 	return plan
 end
@@ -142,8 +142,8 @@ local function tradeStep(plan)
 	local who = short(tc.name)
 	if t.ready and t.mine ~= 1 then
 		plan.color = "go"
-		plan.title = "Accept " .. money(t.money) .. " from " .. who
-		plan.say = "accepts the trade: " .. money(t.money) .. " from " .. tc.name
+		plan.title = W.Lf("Accept %s from %s", money(t.money), who)
+		plan.say = W.Lf("accepts the trade: %s from %s", money(t.money), tc.name)
 		local tb = TradeFrameTradeButton
 		-- the game refused the forwarded click once (cap "trade"): the player clicks Trade
 		-- in the trade window, until "Retry blocked actions"
@@ -156,18 +156,18 @@ local function tradeStep(plan)
 		return true
 	elseif t.ready then
 		plan.color = "wait"
-		plan.title, plan.sub = "Waiting for " .. who .. " to accept", money(t.money) .. " is in the trade window"
+		plan.title, plan.sub = W.Lf("Waiting for %s to accept", who), W.Lf("%s is in the trade window", money(t.money))
 		return true
 	elseif t.giving then
-		plan.tradeTitle, plan.tradeSub = who .. " is trading", W.L["you put something in - accept by hand"]
+		plan.tradeTitle, plan.tradeSub = W.Lf("%s is trading", who), W.L["you put something in - accept by hand"]
 	else
 		-- the amount due only when something is: money(0) is "free", and Wuber never makes a free claim
 		local owed = (tonumber(t.due) or 0) > 0
 		if (t.money or 0) > 0 then
-			plan.tradeTitle = who .. " offers " .. money(t.money)
-			plan.tradeSub = owed and (money(t.due) .. " is due - accept by hand if that is fine") or W.L["accept by hand if that is fine"]
+			plan.tradeTitle = W.Lf("%s offers %s", who, money(t.money))
+			plan.tradeSub = owed and W.Lf("%s is due - accept by hand if that is fine", money(t.due)) or W.L["accept by hand if that is fine"]
 		else
-			plan.tradeTitle, plan.tradeSub = who .. " is trading", owed and ("waiting for " .. money(t.due)) or nil
+			plan.tradeTitle, plan.tradeSub = W.Lf("%s is trading", who), owed and W.Lf("waiting for %s", money(t.due)) or nil
 		end
 	end
 	return false
@@ -245,8 +245,8 @@ local function castStep(plan, add, whisperOf, mode)
 		elseif plan.lines == 0 and add({ greet }) then
 			-- too long for one macro: the greeting now, the cast on the next click
 			marks[#marks + 1] = { kind = "greet", c = up }
-			doing[#doing + 1] = "Greet " .. short(up.name)
-			says[#says + 1] = "whispers " .. short(up.name) .. " the greeting (the summon is the next click)"
+			doing[#doing + 1] = W.Lf("Greet %s", short(up.name))
+			says[#says + 1] = W.Lf("whispers %s the greeting (the summon is the next click)", short(up.name))
 		end
 		-- otherwise this click is full: the summon, with its greeting, is the next one
 	elseif add(cast) then
@@ -257,7 +257,9 @@ local function castStep(plan, add, whisperOf, mode)
 		if greets then marks[#marks + 1] = { kind = "greet", c = up } end
 		marks[#marks + 1] = { kind = "cast", c = up, sim = sim or nil }
 		plan.summon, plan.greets = summon, greets
-		says[#says + 1] = (greets and "whispers " .. short(up.name) .. " the greeting, " or "") .. "targets " .. short(up.name) .. " and casts the summon" -- (round 13, I8: the spell's name only in the /cast line)
+		-- (round 13, I8: the spell's name only in the /cast line)
+			if greets then says[#says + 1] = W.Lf("whispers %s the greeting, targets %s and casts the summon", short(up.name), short(up.name))
+			else says[#says + 1] = W.Lf("targets %s and casts the summon", short(up.name)) end
 	end
 end
 
@@ -285,15 +287,21 @@ local function addCall(plan, add, whisperOf, chatMode, c, key)
 	local who, marks = DR.ShortOf and DR.ShortOf(key) or key, plan.marks
 	if greets then marks[#marks + 1] = { kind = "greet", c = c } end
 	marks[#marks + 1] = { kind = "callsum", c = c, summoner = key }
-	plan.doing[#plan.doing + 1] = "Ask " .. who .. " to summon " .. short(c.name)
-	plan.says[#plan.says + 1] = (greets and ("whispers " .. short(c.name) .. " the greeting, ") or "") .. "asks " .. who
-		.. " in " .. (line:sub(1, 3) == "/ra" and "raid" or "party") .. " chat to summon " .. short(c.name)
+	plan.doing[#plan.doing + 1] = W.Lf("Ask %s to summon %s", who, short(c.name))
+	local inRaid = line:sub(1, 3) == "/ra"
+	if greets then
+		plan.says[#plan.says + 1] = inRaid and W.Lf("whispers %s the greeting, asks %s in raid chat to summon %s", short(c.name), who, short(c.name))
+			or W.Lf("whispers %s the greeting, asks %s in party chat to summon %s", short(c.name), who, short(c.name))
+	else
+		plan.says[#plan.says + 1] = inRaid and W.Lf("asks %s in raid chat to summon %s", who, short(c.name))
+			or W.Lf("asks %s in party chat to summon %s", who, short(c.name))
+	end
 	plan.called = plan.called or c
 	-- (r33 AUD-101) whispers by chat box: the greeting this call line left out goes into the chat box
 	if chatMode == "box" and owesGreet(c) and c.state ~= "raid" and not plan.box then
 		plan.box = { c = c, kind = "greet" }
-		plan.doing[#plan.doing + 1] = (VERB.greet or "Tell") .. " " .. short(c.name) .. " (chat box)"
-		plan.says[#plan.says + 1] = "puts " .. (SAY.greet or "greet") .. " for " .. short(c.name) .. " into the chat box"
+		plan.doing[#plan.doing + 1] = W.Lf("%s %s (chat box)", VERB.greet or W.L["Tell"], short(c.name))
+		plan.says[#plan.says + 1] = W.Lf("puts %s for %s into the chat box", SAY.greet or "greet", short(c.name))
 	end
 	return true
 end
@@ -344,8 +352,8 @@ local function raidPlan(plan, add, whisperOf)
 			local who = { name = r.name, key = k, caster = W.myKey }
 			if add({ "/w " .. W.Tell(r.name) .. " " .. DR.Text("raidsum", who) }) then
 				marks[#marks + 1] = { kind = "raidsum", c = who }
-				doing[#doing + 1] = "Tell " .. short(r.name)
-				says[#says + 1] = "whispers " .. short(r.name) .. " that the summon is coming"
+				doing[#doing + 1] = W.Lf("Tell %s", short(r.name))
+				says[#says + 1] = W.Lf("whispers %s that the summon is coming", short(r.name))
 			end
 		end
 	end
@@ -400,8 +408,10 @@ local function raidPlan(plan, add, whisperOf)
 				if told then marks[#marks + 1] = { kind = "raidsum", c = { name = row.name, key = k, caster = W.myKey } } end
 				marks[#marks + 1] = { kind = "cast", c = row, sim = sim or nil }
 				plan.summon, plan.clickLine = row, clicked
-				says[#says + 1] = (told and ("whispers " .. short(row.name) .. " the summon is coming, ") or "")
-					.. (clicked and "asks the raid to click, " or "") .. "targets " .. short(row.name) .. " and casts the summon"
+				if told and clicked then says[#says + 1] = W.Lf("whispers %s the summon is coming, asks the raid to click, targets %s and casts the summon", short(row.name), short(row.name))
+					elseif told then says[#says + 1] = W.Lf("whispers %s the summon is coming, targets %s and casts the summon", short(row.name), short(row.name))
+					elseif clicked then says[#says + 1] = W.Lf("asks the raid to click, targets %s and casts the summon", short(row.name))
+					else says[#says + 1] = W.Lf("targets %s and casts the summon", short(row.name)) end
 			end
 		elseif a.key ~= W.myKey and not held and DR.IsPlainSummoner(a.key) and DR.RunnerWindow() and not summonerBusy(a.key, t) then
 			addCall(plan, add, whisperOf, "raid", row, a.key)
@@ -417,39 +427,39 @@ local function raidTitle(plan)
 	local n = plan.queued or 0
 	if plan.summon then
 		plan.color = "go"
-		plan.title = "Summon " .. short(plan.summon.name)
-		plan.sub = "click: " .. (plan.clickLine and "calls the clickers, " or "") .. "targets and casts"
-			.. (also and ("; " .. also) or "") .. (plan.shards and ("  -  " .. plan.shards .. " shards") or "")
+		plan.title = W.Lf("Summon %s", short(plan.summon.name))
+		plan.sub = (plan.clickLine and W.L["click: calls the clickers, targets and casts"] or W.L["click: targets and casts"])
+			.. (also and ("; " .. also) or "") .. (plan.shards and ("  -  " .. W.Lf("%s shards", plan.shards)) or "")
 	elseif also then
 		plan.color, plan.title, plan.sub = "go", also, "click"
 	elseif plan.raidHold then
-		plan.color, plan.title, plan.sub = "wait", "Summon " .. short(plan.raidHold.name), W.L["a moment - making sure no other summoner takes them"]
+		plan.color, plan.title, plan.sub = "wait", W.Lf("Summon %s", short(plan.raidHold.name)), W.L["a moment - making sure no other summoner takes them"]
 	elseif DR.cast then
 		plan.color = "wait"
-		plan.title = "Summoning " .. short(DR.cast.name or "?")
+		plan.title = W.Lf("Summoning %s", short(DR.cast.name or "?"))
 		plan.sub = W.L["the raid clicks the portal"]
 	elseif busyName and busyCaster ~= W.myKey then
 		plan.color = "alert"
 		plan.title = W.L["CLICK THE PORTAL"]
-		plan.sub = "right-click the portal (" .. tostring((DR.ShortOf and DR.ShortOf(busyCaster)) or "a Warlock") .. " summons " .. short(busyName) .. ")"
+		plan.sub = W.Lf("right-click the portal (%s summons %s)", tostring((DR.ShortOf and DR.ShortOf(busyCaster)) or W.L["a Warlock"]), short(busyName))
 	elseif call("IsPaused") == true then
-		plan.color, plan.title, plan.sub = "wait", "Paused - " .. n .. " waiting", W.L["nobody is summoned: tap Resume"]
+		plan.color, plan.title, plan.sub = "wait", W.Lf("Paused - %s waiting", n), W.L["nobody is summoned: tap Resume"]
 	elseif W.IsWarlock() and opts().needShards ~= false and (call("Shards") == 0 or plan.simDry) then
 		plan.color, plan.title, plan.sub = "wait", W.L["No Soul Shards on this Warlock"], W.L["the other summoners take the raiders"]
-		if plan.simDry then plan.sub = short(plan.simDry.name) .. " isn't in test mode: a real summon needs Soul Shards" end
+		if plan.simDry then plan.sub = W.Lf("%s isn't in test mode: a real summon needs Soul Shards", short(plan.simDry.name)) end
 	elseif plan.held then
 		-- (2.4) the raider this Warlock would summon has a summon waiting already
 		plan.color = "wait"
-		plan.title = short(plan.held.name or "?") .. " has a summon waiting"
+		plan.title = W.Lf("%s has a summon waiting", short(plan.held.name or "?"))
 		plan.sub = W.L["no second summon while it is up: it would waste a Soul Shard"]
 	elseif n > 0 then
 		plan.color = "wait"
-		plan.title = n .. (n == 1 and " raider wants" or " raiders want") .. " a summon"
+		plan.title = W.Plural(n, "%d raider wants a summon", "%d raiders want a summon")
 		plan.sub = W.L["your summoners take them in turn"]
 	elseif plan.accepting then
 		-- never "nobody waiting" while their row says "has the summon window"
 		plan.color = "wait"
-		plan.title = "Summon sent to " .. short(plan.accepting.name or "?")
+		plan.title = W.Lf("Summon sent to %s", short(plan.accepting.name or "?"))
 		plan.sub = W.L["waiting for them to accept it"]
 	else
 		plan.title = W.L["Raid summons - nobody waiting"]
@@ -465,9 +475,9 @@ local function leadStep(plan)
 	local who = fix.short or short(fix.name or "?")
 	plan.lead = fix
 	plan.color = "go"
-	plan.title = fix.title or ("Give lead to " .. who)
-	plan.sub = "click: makes " .. who .. " the group leader, so riders get their invites"
-	plan.say = "makes " .. who .. " the group leader (only the leader can invite riders)"
+	plan.title = fix.title or W.Lf("Give lead to %s", who)
+	plan.sub = W.Lf("click: makes %s the group leader, so riders get their invites", who)
+	plan.say = W.Lf("makes %s the group leader (only the leader can invite riders)", who)
 	return true
 end
 
@@ -478,22 +488,26 @@ local function title(plan)
 	if busyName then
 		if busyCaster == W.myKey then
 			plan.color = "wait"
-			plan.title = "Summoning " .. short(busyName)
+			plan.title = W.Lf("Summoning %s", short(busyName))
 			plan.sub = W.L["your crew clicks the portal"]
 		else
 			plan.color = "alert"
 			plan.title = W.L["CLICK THE PORTAL"]
 			local p = busyCaster and DR.peers and DR.peers[busyCaster]
-			local who = (p and p.name and short(p.name)) or (busyCaster and call("WhoIs", busyCaster)) or "your crew"
-			plan.sub = "right-click the portal (" .. tostring(who) .. " is casting)"
+			local who = (p and p.name and short(p.name)) or (busyCaster and call("WhoIs", busyCaster)) or W.L["your crew"]
+			plan.sub = W.Lf("right-click the portal (%s is casting)", tostring(who))
 		end
-		if also then plan.sub = plan.sub .. " · also " .. also end
+		if also then plan.sub = W.Lf("%s · also %s", plan.sub, also) end
 	elseif plan.summon then
 		plan.color = "go"
-		plan.title = "Summon " .. short(plan.summon.name)
-		plan.sub = "click: " .. (plan.greets and "tells the price, " or "") .. "targets and casts"
-			.. ((plan.box and plan.box.kind == "greet") and ", then Enter sends the price" or "")
-			.. (also and ("; " .. also) or "") .. (plan.shards and ("  -  " .. plan.shards .. " shards") or "")
+		plan.title = W.Lf("Summon %s", short(plan.summon.name))
+		local enter = plan.box and plan.box.kind == "greet"
+		local head
+		if plan.greets and enter then head = W.L["click: tells the price, targets and casts, then Enter sends the price"]
+		elseif plan.greets then head = W.L["click: tells the price, targets and casts"]
+		elseif enter then head = W.L["click: targets and casts, then Enter sends the price"]
+		else head = W.L["click: targets and casts"] end
+		plan.sub = head .. (also and ("; " .. also) or "") .. (plan.shards and ("  -  " .. W.Lf("%s shards", plan.shards)) or "")
 	elseif also then
 		plan.color = "go"
 		plan.title = also
@@ -502,17 +516,17 @@ local function title(plan)
 		plan.color, plan.title, plan.sub = "wait", plan.tradeTitle, plan.tradeSub
 	elseif plan.up and W.IsWarlock() and not plan.mayCast then
 		plan.color = "wait"
-		plan.title = tostring(call("WhoIs", plan.turn) or "Your crew") .. " summons " .. short(plan.up.name)
+		plan.title = W.Lf("%s summons %s", tostring(call("WhoIs", plan.turn) or W.L["Your crew"]), short(plan.up.name))
 		plan.sub = W.L["click the portal here when it opens"]
 	elseif plan.up and plan.dry then
 		plan.color = "wait"
 		plan.title = W.L["No Soul Shards on this Warlock"]
-		plan.sub = "summon " .. short(plan.up.name) .. " from another window"
-		if DR.SimHooks then plan.sub = short(plan.up.name) .. " isn't in test mode: a real summon needs Soul Shards" end
+		plan.sub = W.Lf("summon %s from another window", short(plan.up.name))
+		if DR.SimHooks then plan.sub = W.Lf("%s isn't in test mode: a real summon needs Soul Shards", short(plan.up.name)) end
 	elseif plan.up and not W.IsWarlock() then
 		plan.color = "wait"
 		local who = plan.turn and DR.ShortOf and DR.ShortOf(plan.turn)
-		plan.title = (who or "Your Warlock") .. " summons " .. short(plan.up.name)
+		plan.title = W.Lf("%s summons %s", who or W.L["Your Warlock"], short(plan.up.name))
 		plan.sub = (now() - (plan.up.calledAt or -100) < CALL_AGAIN) and W.L["asked in chat - click the portal when it opens"]
 			or W.L["click the portal when it opens"]
 	else
@@ -528,7 +542,7 @@ function DR.Plan()
 	local plan = { marks = {}, color = "idle", title = "", sub = "", doing = {}, says = {}, lines = 0 }
 	if call("Lock") ~= nil then
 		plan.color, plan.title = "off", W.L["Closed"]
-		plan.sub = (W.Provider and W.Provider() or "another addon") .. " is driving"
+		plan.sub = W.Lf("%s is driving", W.Provider and W.Provider() or W.L["another addon"])
 		return plan
 	end
 	local raid = mode() == "raid"
@@ -592,8 +606,8 @@ function DR.Plan()
 			end
 			if added then
 				marks[#marks + 1] = { kind = "oops", c = c }
-				doing[#doing + 1] = "Oops: remove " .. short(c.name)
-				says[#says + 1] = "says sorry to " .. short(c.name) .. " and takes them out of the group"
+				doing[#doing + 1] = W.Lf("Oops: remove %s", short(c.name))
+				says[#says + 1] = W.Lf("says sorry to %s and takes them out of the group", short(c.name))
 				plan.type, plan.macrotext = "macro", table.concat(lines, "\n")
 				title(plan)
 				plan.say = table.concat(says, "; ")
@@ -609,15 +623,15 @@ function DR.Plan()
 		for _, w in ipairs(pending) do
 			if add({ whisper(w.c, w.kind) }) then
 				marks[#marks + 1] = { kind = w.kind, c = w.c }
-				doing[#doing + 1] = (VERB[w.kind] or "Tell") .. " " .. short(w.c.name)
-				says[#says + 1] = "whispers " .. short(w.c.name) .. " " .. (SAY[w.kind] or w.kind)
+				doing[#doing + 1] = (VERB[w.kind] or W.L["Tell"]) .. " " .. short(w.c.name)
+				says[#says + 1] = W.Lf("whispers %s %s", short(w.c.name), SAY[w.kind] or w.kind)
 				if w.kind == "thanks" or w.kind == "tip" then thanking[w.c.key] = true end
 			end
 		end
 	elseif chat == "box" and pending[1] then
 		plan.box = pending[1]
-		doing[#doing + 1] = (VERB[pending[1].kind] or "Tell") .. " " .. short(pending[1].c.name) .. " (chat box)"
-		says[#says + 1] = "puts " .. (SAY[pending[1].kind] or pending[1].kind) .. " for " .. short(pending[1].c.name) .. " into the chat box"
+		doing[#doing + 1] = W.Lf("%s %s (chat box)", VERB[pending[1].kind] or W.L["Tell"], short(pending[1].c.name))
+		says[#says + 1] = W.Lf("puts %s for %s into the chat box", SAY[pending[1].kind] or pending[1].kind, short(pending[1].c.name))
 	end
 
 	-- 3. riders who are done leave the group (the leader's window)
@@ -629,8 +643,8 @@ function DR.Plan()
 			if over and kicks < 2 and units()[c.key] and (c.kicks or 0) < 3 and t - (c.kickedAt or -100) >= 8 then
 				if add({ "/uninvite " .. c.name }) then
 					marks[#marks + 1] = { kind = "kick", c = c }
-					doing[#doing + 1] = "Remove " .. short(c.name)
-					says[#says + 1] = "takes " .. short(c.name) .. " out of the group"
+					doing[#doing + 1] = W.Lf("Remove %s", short(c.name))
+					says[#says + 1] = W.Lf("takes %s out of the group", short(c.name))
 					kicks = kicks + 1
 				end
 			end
@@ -649,8 +663,8 @@ function DR.Plan()
 		local s = DR.StrayIgnored(true)
 		if s and add({ "/uninvite " .. s.name }) then
 			marks[#marks + 1] = { kind = "kick", c = s }
-			doing[#doing + 1] = "Remove " .. short(s.name)
-			says[#says + 1] = "takes " .. short(s.name) .. " out of the group"
+			doing[#doing + 1] = W.Lf("Remove %s", short(s.name))
+			says[#says + 1] = W.Lf("takes %s out of the group", short(s.name))
 		end
 	end
 

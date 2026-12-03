@@ -331,7 +331,7 @@ local function buildPhone(win)
 	ph.signal.lit:SetPoint("BOTTOMLEFT", ph.signal, "BOTTOMLEFT", 0, 0)
 	ph.signal.lit:SetVertexColor(T.RGB("white"))
 	T.Tip(ph.signal, W.L["Network"], function()
-		return (SIGNAL_TIP[UI.SignalBars()] or SIGNAL_TIP[0]) .. "\nFew drivers? Tap to see how Wuber finds them"
+		return (SIGNAL_TIP[UI.SignalBars()] or SIGNAL_TIP[0]) .. "\n" .. W.L["Few drivers? Tap to see how Wuber finds them"]
 	end, "ANCHOR_BOTTOM")
 	safeScript(ph.signal, "OnMouseUp", function()
 		if type(UI.OpenHelp) == "function" then UI.OpenHelp("status") end
@@ -424,12 +424,16 @@ function Mod.pillWords(rv)
 	local counted = tapped and need and need >= 1
 	if counted and tapped < need and (state == "Summoning" or state == "Portal open") then state = "Portal opening" end
 	if state == "Portal open" or state == "Portal opening" then
-		if counted then step = math.max(0, math.min(tapped, need)) .. " of " .. need end
+		if counted then step = W.Lf("%s of %s", math.max(0, math.min(tapped, need)), need) end
 	elseif state == "Arrived" then
 		local due = type(UI.PayTotal) == "function" and N(UI.PayTotal(rv)) or N(rv.price)
 		if due and due > 0 then step = W.Money(due) end
 	end
-	return state, step
+	-- (the state words above stay the English ids compared in this function; only the returned label is translated)
+	return state == "Finding a driver" and W.L["Finding a driver"] or state == "Accepted" and W.L["Accepted"]
+		or state == "Invited" and W.L["Invited"] or state == "Summoning" and W.L["Summoning"]
+		or state == "Portal open" and W.L["Portal open"] or state == "Portal opening" and W.L["Portal opening"]
+		or state == "Arrived" and W.L["Arrived"] or W.L[state], step
 end
 
 -- A click on the pill: the ride, from any tab and from Settings.

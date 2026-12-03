@@ -16,7 +16,7 @@ local Mod = W.Module("UI.Driver.Wizard", { "UI.Driver.Screens" })
 local ScreensMod = W.Mod("UI.Driver.Screens")
 local Char, INNER, PAD, Pool = ScreensMod.Char, ScreensMod.INNER, ScreensMod.PAD, ScreensMod.Pool
 local Screen, call, dr, nameOf = ScreensMod.Screen, ScreensMod.call, ScreensMod.dr, ScreensMod.nameOf
-local para, plural, safeScript, setShown = ScreensMod.para, ScreensMod.plural, ScreensMod.safeScript, ScreensMod.setShown
+local para, safeScript, setShown = ScreensMod.para, ScreensMod.safeScript, ScreensMod.setShown
 local short, st, toast = ScreensMod.short, ScreensMod.st, ScreensMod.toast
 local T = W.Theme
 local A = T.Animate
@@ -95,17 +95,17 @@ local function offerState(key, name)
 	if type(crew) == "table" then
 		for _, m in ipairs(crew) do
 			if m.key == key and not m.me then
-				if m.app == false then return short(name) .. " doesn't have Wuber: added as a helper without it", "muted" end
-				return short(name) .. " joined", "glow"
+				if m.app == false then return W.Lf("%s doesn't have Wuber: added as a helper without it", short(name)), "muted" end
+				return W.Lf("%s joined", short(name)), "glow"
 			end
 		end
 	end
 	local o = type(DR.offers) == "table" and DR.offers[key] or nil
 	if type(o) ~= "table" then return nil end
-	if o.state == "no" then return short(name) .. " said no", "red" end
-	if o.state == "noapp" then return "No answer: " .. short(name) .. " may not have Wuber", "red", true end
-	if o.state == "yes" then return short(name) .. " joined", "glow" end
-	return "Waiting for " .. short(name) .. " to tap Yes", "muted"
+	if o.state == "no" then return W.Lf("%s said no", short(name)), "red" end
+	if o.state == "noapp" then return W.Lf("No answer: %s may not have Wuber", short(name)), "red", true end
+	if o.state == "yes" then return W.Lf("%s joined", short(name)), "glow" end
+	return W.Lf("Waiting for %s to tap Yes", short(name)), "muted"
 end
 
 -- a person row: name, role line or live offer state, a toggle (pick) or a button
@@ -218,13 +218,13 @@ end
 local function offer(name)
 	local ok, why = dr("OfferCrew", name)
 	if ok then
-		toast("Crew offer sent to " .. short(name), "info")
+		toast(W.Lf("Crew offer sent to %s", short(name)), "info")
 	elseif why == "badname" then
 		toast(W.L["That isn't a player's name. Type the name as the game shows it (each part 2 to 12 letters), with -Realm for another realm."], "warn")
 	elseif why == "member" then
 		toast(W.L["Only your crew's captain can add people"], "warn")
 	else
-		toast("Couldn't send the offer to " .. short(name), "warn")
+		toast(W.Lf("Couldn't send the offer to %s", short(name)), "warn")
 	end
 	D.Refresh(true)
 	return ok and true or false
@@ -393,9 +393,9 @@ local function paintTwo(w, c)
 			safeScript(r.btn, "OnClick", function()
 				if r.person then
 					if dr("AddPlainHelper", r.person.name, (r.person.role or classRole(r.person.class)) == "lock" and "lock" or nil) then
-						toast(short(r.person.name) .. " added as a helper (without Wuber)", "info")
+						toast(W.Lf("%s added as a helper (without Wuber)", short(r.person.name)), "info")
 					else
-						toast("Crew is full (" .. (tonumber(DR.CREW_MAX) or 8) .. " players)", "warn")
+						toast(W.Lf("Crew is full (%d players)", tonumber(W.Drive.CREW_MAX) or 8), "warn")
 					end
 					D.Refresh(true)
 					w.paint()
@@ -639,11 +639,11 @@ local function paintThree(w, c)
 		local r = w.summoners.get(i)
 		r.p = p
 		local n = pos[p.key]
-		r.name:SetText(p.me and ("You (" .. short(p.name) .. ")") or short(p.name))
+		r.name:SetText(p.me and W.Lf("You (%s)", short(p.name)) or short(p.name))
 		local bits = {}
-		if n == 1 then bits[#bits + 1] = W.L["main caster"] elseif n then bits[#bits + 1] = "casts " .. (({ "", "second", "third" })[n] or (n .. "th")) end
+		if n == 1 then bits[#bits + 1] = W.L["main caster"] elseif n then bits[#bits + 1] = (n == 2 and W.L["casts second"]) or (n == 3 and W.L["casts third"]) or W.Lf("casts %dth", n) end
 		if not p.app then bits[#bits + 1] = W.L["no Wuber"] end
-		if N(p.shards) and p.app then bits[#bits + 1] = plural(p.shards, "shard") end
+		if N(p.shards) and p.app then bits[#bits + 1] = W.Plural(p.shards, "%d shard", "%d shards") end
 		if p.silent and p.app then bits[#bits + 1] = W.L["not heard lately"] end
 		r.sub:SetText(#bits > 0 and table.concat(bits, " · ") or W.L["Tick to summon"])
 		r.sub:SetTextColor(T.RGB(n and "glow" or "muted"))
@@ -698,7 +698,7 @@ local function paintThree(w, c)
 				row.icon:SetTexture(T.MEDIA .. (bad and "close" or (l.ok and "check" or "star")))
 				row.icon:SetVertexColor(T.RGB(bad and "red" or (l.ok and "glow" or "muted")))
 				row.text:SetText(l.text)
-				row.tipText = bad and (l.text .. " Fix it on your console's Ready card.") or l.text
+				row.tipText = bad and W.Lf("%s Fix it on your console's Ready card.", l.text) or l.text
 				row.text:SetTextColor(T.RGB(bad and "red" or "white"))
 				row:ClearAllPoints()
 				row:SetPoint("TOPLEFT", c, "TOPLEFT", PAD + 4, -y)

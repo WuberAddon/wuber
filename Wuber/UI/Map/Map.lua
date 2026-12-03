@@ -306,10 +306,10 @@ M.DriversTo = DriversTo
 -- the tag's text: "Ride here · 2 drivers · from 50s" (or "Ride here · no drivers yet")
 local function TagText(place)
 	local n, price = DriversTo(place)
-	local text = "|cffcd7df5Ride here|r  ·  " .. tostring(place.name)
-	if n == 0 then return text .. "  ·  no drivers yet" end
-	text = text .. "  ·  " .. n .. (n == 1 and " driver" or " drivers")
-	if price then text = text .. "  ·  from |cfff9c53e" .. W.Money(price) .. "|r" end
+	local text = "|cffcd7df5" .. W.L["Ride here"] .. "|r  ·  " .. tostring(place.name)
+	if n == 0 then return text .. "  ·  " .. W.L["no drivers yet"] end
+	text = text .. "  ·  " .. W.Plural(n, "%d driver", "%d drivers")
+	if price then text = text .. "  ·  " .. W.Lf("from %s", "|cfff9c53e" .. W.Money(price) .. "|r") end
 	return text
 end
 M.TagText = TagText
@@ -327,7 +327,7 @@ function M.BookPlace(place)
 	end
 	if type(place) ~= "table" or not W.Str(place.name) then return false end
 	if W.InCombat and W.InCombat() then
-		if W.UI and type(W.UI.Toast) == "function" then W.Safe("toast", W.UI.Toast, "Leave combat first", "warn") end
+		if W.UI and type(W.UI.Toast) == "function" then W.Safe("toast", W.UI.Toast, W.L["Leave combat first"], "warn") end
 		return false
 	end
 	if not (W.UI and type(W.UI.Show) == "function") then return false end
@@ -427,7 +427,7 @@ local function CornerButton()
 			local Th = W.Theme
 			if not (Th and Th.TipShow and self.place) then return end
 			-- (design 4) Wuber's own tip card: a frame under UIParent, never under the game's map
-			Th.TipShow(self, "Ride here", "Opens Wuber on " .. tostring(self.place.name) .. ": its drivers, cheapest first. Ctrl-click a place on the map does the same.", "ANCHOR_TOP")
+			Th.TipShow(self, W.L["Ride here"], W.Lf("Opens Wuber on %s: its drivers, cheapest first. Ctrl-click a place on the map does the same.", tostring(self.place.name)), "ANCHOR_TOP")
 		end)
 	end)
 	b:SetScript("OnLeave", function(self)
@@ -549,8 +549,8 @@ local function EnsureOnlyPill()
 	local text = b:CreateFontString(nil, "OVERLAY")
 	TagFont(text, "sub")
 	text:SetPoint("CENTER", b, "CENTER", 0, 0)
-	text:SetText("Wuber only")
-	b:SetWidth(TextWidth(text, "Wuber only") + 28)
+	text:SetText(W.L["Wuber only"])
+	b:SetWidth(TextWidth(text, W.L["Wuber only"]) + 28)
 	b.text = text
 	local function onOnly()
 		W.Safe("wuber only", function()
@@ -576,7 +576,7 @@ local function EnsureOnlyPill()
 		W.Safe("wuber only tip", function()
 			local Th = W.Theme
 			if not (Th and Th.TipShow) then return end
-			Th.TipShow(self, "Wuber only", "Dims the rest of the map so Wuber's pins stand out.", "ANCHOR_TOP")
+			Th.TipShow(self, W.L["Wuber only"], W.L["Dims the rest of the map so Wuber's pins stand out."], "ANCHOR_TOP")
 		end)
 	end)
 	b:SetScript("OnLeave", function(self)
@@ -660,8 +660,8 @@ local function UpdateHover()
 		local p = place or hover.place
 		if b.place ~= p then
 			b.place = p
-			b.text:SetText("Ride here: " .. tostring(p.name))
-			b:SetWidth(TextWidth(b.text, "Ride here: " .. tostring(p.name)) + 28)
+			b.text:SetText(W.Lf("Ride here: %s", tostring(p.name)))
+			b:SetWidth(TextWidth(b.text, W.Lf("Ride here: %s", tostring(p.name))) + 28)
 		end
 		local okl, level = call(WorldMapFrame.ScrollContainer, "GetFrameLevel")
 		level = okl and W.Num(level) or 1
@@ -701,7 +701,7 @@ local function MouseUp(_, button)
 		if x and y and math.abs(x - downX) + math.abs(y - downY) > 8 then return end -- a drag
 	end
 	if W.InCombat and W.InCombat() then
-		if W.UI and type(W.UI.Toast) == "function" then W.Safe("toast", W.UI.Toast, "Leave combat first", "warn") end
+		if W.UI and type(W.UI.Toast) == "function" then W.Safe("toast", W.UI.Toast, W.L["Leave combat first"], "warn") end
 		return
 	end
 	local place = downPlace or M.PlaceUnderCursor(true)
@@ -821,7 +821,7 @@ local function SetupOpenMap()
 	if type(api.RegisterMenuToggle) == "function" then
 		W.Safe("map menu", api.RegisterMenuToggle, "Wuber", {
 			id = "drivers",
-			label = "Wuber drivers",
+			label = W.L["Wuber drivers"],
 			icon = MEDIA .. "pin",
 			get = function() return PinsOn() end,
 			set = function(on) M.SetShown(on) end,
@@ -887,7 +887,7 @@ end
 function M.ShowDriver(key)
 	-- opening or moving the world map from addon code in combat can be blocked and taint it
 	if W.InCombat and W.InCombat() then
-		if W.UI and W.UI.Toast then W.UI.Toast("Leave combat first, then open the map.", "warn") end
+		if W.UI and W.UI.Toast then W.UI.Toast(W.L["Leave combat first, then open the map."], "warn") end
 		return false
 	end
 	local d = Driver(key)

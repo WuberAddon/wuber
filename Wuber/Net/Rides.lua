@@ -750,11 +750,11 @@ function W.FareSteps(fare)
 	fare = math.max(0, math.floor(tonumber(fare) or 0))
 	local g, sv, c = math.floor(fare / 10000), math.floor(fare % 10000 / 100), fare % 100
 	local parts = {}
-	if g > 0 then parts[#parts + 1] = g .. " in gold" end
-	if sv > 0 then parts[#parts + 1] = sv .. " in silver" end
-	if c > 0 then parts[#parts + 1] = c .. " in copper" end
+	if g > 0 then parts[#parts + 1] = W.Lf("%s in gold", g) end
+	if sv > 0 then parts[#parts + 1] = W.Lf("%s in silver", sv) end
+	if c > 0 then parts[#parts + 1] = W.Lf("%s in copper", c) end
 	if #parts == 0 then return W.L["Nothing to pay."] end
-	return "Type " .. table.concat(parts, ", ") .. ", then click Trade."
+	return W.Lf("Type %s, then click Trade.", table.concat(parts, ", "))
 end
 
 -- W.PayFare(): kept for the UI and old callers; checks the ride and the trade and returns
@@ -776,7 +776,7 @@ function W.PayFare()
 	local left = fare - (localInt(r.paidSoFar) or 0)
 	if left <= 0 then left = fare end
 	local m = money()
-	if m and m < left then return false, "You need " .. W.Money(left) .. "." end
+	if m and m < left then return false, W.Lf("You need %s.", W.Money(left)) end
 	if W.InCombat() then return false, W.L["Leave combat first."] end
 	r.moneyBefore = r.moneyBefore or m
 	return true, W.FareSteps(left)

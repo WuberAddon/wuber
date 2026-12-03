@@ -110,8 +110,8 @@ function DR.NonPayer(c)
 	if o().autoBlock and not blind then
 		DR.Blacklist(c.name, DR.NONPAY_REASON .. " (" .. W.Money(due) .. ")", false, nil, true)
 	else
-		local ask = blind and c.caster and (" Ask " .. DR.WhoIs(c.caster) .. " if they paid.") or ""
-		DR.Alert(W.Short(c.name) .. " left without paying " .. W.Money(due) .. "." .. ask, "nonpayer")
+		local ask = blind and c.caster and (" " .. W.Lf("Ask %s if they paid.", DR.WhoIs(c.caster))) or ""
+		DR.Alert(W.Lf("%s left without paying %s.", W.Short(c.name), W.Money(due)) .. ask, "nonpayer")
 	end
 end
 
@@ -124,7 +124,7 @@ function DR.Refuse(name, text)
 	local r = DR.refusals[key]
 	local now = GetTime()
 	if r and now - r.at < 600 then return end
-	DR.refusals[key] = { name = DR.CleanName(name) or name, key = key, reason = e.reason ~= "" and e.reason or "you are on our blocked list", at = now }
+	DR.refusals[key] = { name = DR.CleanName(name) or name, key = key, reason = e.reason ~= "" and e.reason or W.L["you are on our blocked list"], at = now }
 	DR.Changed()
 end
 
@@ -140,7 +140,7 @@ function DR.BlockedAskToast(name)
 	askedToastAt[key] = now
 	local who = W.Short(DR.CleanName(name) or name)
 	if not who or who == "" then return false end
-	DR.Alert(who .. " asked again: blocked for not paying.", "nonpayer")
+	DR.Alert(W.Lf("%s asked again: blocked for not paying.", who), "nonpayer")
 	return true
 end
 
@@ -163,12 +163,12 @@ function DR.Readiness()
 	if lock == "provider" then add(false, W.L["Another addon drives for Wuber now."]) end
 	local runner = DR.Role() == "driver" and ch.captain == ""
 	if not DR.IsWarlock() and not runner then
-		add(ch.captain ~= "", ch.captain ~= "" and ("In " .. W.Short(ch.captain) .. "'s crew: you click the portal.")
+		add(ch.captain ~= "", ch.captain ~= "" and W.Lf("In %s's crew: you click the portal.", W.Short(ch.captain))
 			or W.L["Set up driving to run a summoning service with a Warlock friend."])
 		local _, to = DR.LeadTarget()
 		if to then
 			add(false, W.L["You lead the group: only the leader can invite riders."],
-				{ "Make " .. W.Short(to) .. " leader", function() DR.HandLead(true) end })
+				{ W.Lf("Make %s leader", W.Short(to)), function() DR.HandLead(true) end })
 		end
 		return out
 	end
@@ -194,14 +194,14 @@ function DR.Readiness()
 				local n = DR.Shards()
 				s = s .. " " .. tostring(n or "?")
 			elseif not DR.SummonerHasApp(k) then
-				s = s .. " (no Wuber)"
+				s = W.Lf("%s (no Wuber)", s)
 			elseif peer and (peer.shards or -1) >= 0 then
 				s = s .. " " .. peer.shards
 			end
-			if k ~= myKey() and not DR.units[k] then s = s .. " - not in your group" end
+			if k ~= myKey() and not DR.units[k] then s = W.Lf("%s - not in your group", s) end
 			parts[#parts + 1] = s
 		end
-		add(nil, "Summoners: " .. table.concat(parts, ", ") .. ".")
+		add(nil, W.Lf("Summoners: %s.", table.concat(parts, ", ")))
 	end
 
 	-- the crew
@@ -221,8 +221,8 @@ function DR.Readiness()
 	elseif members == 0 then
 		-- (2.4.8) no "Driving alone" any more: Open needs the crew (the line below)
 	else
-		add(here >= members, here >= members and ("Crew: all " .. members .. " in your group.")
-			or ("Crew: " .. here .. " of " .. members .. " in your group - invite them."), here < members and { "Crew", function()
+		add(here >= members, here >= members and W.Lf("Crew: all %s in your group.", members)
+			or W.Lf("Crew: %s of %s in your group - invite them.", here, members), here < members and { W.L["Crew"], function()
 				local UI = W.UI
 				if UI and UI.ShowDrive then UI.ShowDrive("crew") end
 			end } or nil)
@@ -230,7 +230,7 @@ function DR.Readiness()
 		for i = 2, #crew do if crew[i].app and crew[i].here then apps = apps + 1 end end
 		if apps > 0 then
 			add(heard >= apps, heard >= apps and W.L["Hearing Wuber from all of them."]
-				or ("Heard Wuber from " .. heard .. " of " .. apps .. ": is it on there?"))
+				or W.Lf("Heard Wuber from %s of %s: is it on there?", heard, apps))
 		end
 	end
 
@@ -253,7 +253,7 @@ function DR.Readiness()
 		local shards = DR.Shards()
 		if o().needShards then
 			add(shards ~= nil and shards > 0, shards == nil and W.L["The Soul Shard count can't be read."]
-				or (shards > 0 and (shards .. " Soul Shard" .. (shards == 1 and "" or "s") .. " (one per summon).")
+				or (shards > 0 and W.Plural(shards, "%d Soul Shard (one per summon).", "%d Soul Shards (one per summon).")
 				or W.L["No Soul Shards: Drain Soul a mob as it dies to make one."]))
 		end
 	end
@@ -263,9 +263,12 @@ function DR.Readiness()
 	if #stations >= 2 then
 		local parts = {}
 		for _, st in ipairs(stations) do
-			parts[#parts + 1] = st.place .. (st.open and "" or " (off)") .. (st.ready and "" or " - riders bring a friend")
+			local item = st.place
+			if not st.open then item = W.Lf("%s (off)", item) end
+			if not st.ready then item = W.Lf("%s - riders bring a friend", item) end
+			parts[#parts + 1] = item
 		end
-		add(nil, "Stations: " .. table.concat(parts, ", ") .. ".")
+		add(nil, W.Lf("Stations: %s.", table.concat(parts, ", ")))
 	end
 
 	-- who casts
@@ -276,11 +279,11 @@ function DR.Readiness()
 			local _, turn = DR.MayCast()
 			local okMain, why = DR.CanCast(main)
 			if okMain then
-				add(true, "Main caster: " .. DR.WhoIs(main) .. ". The others click the portal.")
+				add(true, W.Lf("Main caster: %s. The others click the portal.", DR.WhoIs(main)))
 			elseif turn and DR.CanCast(turn) then
-				add(true, DR.WhoIs(main) .. " " .. why .. ": " .. DR.WhoIs(turn) .. " summons instead.")
+				add(true, W.Lf("%s %s: %s summons instead.", DR.WhoIs(main), why, DR.WhoIs(turn)))
 			else
-				add(false, "Nobody can summon now (" .. DR.WhoIs(main) .. " " .. tostring(why) .. ").")
+				add(false, W.Lf("Nobody can summon now (%s %s).", DR.WhoIs(main), tostring(why)))
 			end
 		else
 			add(nil, W.L["Whoever clicks casts."], { W.L["Me as caster"], function() DR.SetCaster(W.myName or "") end })
@@ -293,8 +296,8 @@ function DR.Readiness()
 				or W.L["Another window leads and invites; this one helps."])
 		elseif DR.Mode() ~= "raid" then -- raid summons never invite, so the lead does not matter
 			local lk, lname = DR.LeaderOf()
-			local who = lname and W.Short(lname) or "Someone else"
-			add(false, who .. " leads the group: only the leader can invite. Ask " .. who .. " to make you leader.")
+			local who = lname and W.Short(lname) or W.L["Someone else"]
+			add(false, W.Lf("%s leads the group: only the leader can invite. Ask %s to make you leader.", who, who))
 		end
 	end
 	local mode = DR.ChatMode and DR.ChatMode() or o().whisperMode

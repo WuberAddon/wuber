@@ -53,27 +53,27 @@ local function onRide()
 	ui.peek = nil -- the ride moved on: back to its screen
 	local who, dest, price = rv.short, rv.dest, money(rv.price)
 	if rv.portalUp then
-		UI.Toast("Accept the summon to " .. dest .. "!", "summon")
+		UI.Toast(W.Lf("Accept the summon to %s!", dest), "summon")
 	elseif rv.state == "accepted" then
-		UI.Toast(who .. " accepted - " .. price .. " to " .. dest, "found")
+		UI.Toast(W.Lf("%s accepted - %s to %s", who, price, dest), "found")
 	elseif rv.state == "invited" then
 		if invitePending(rv) and not (rv.raw and W.Plain(rv.raw.autoAccepted) == true) then
-			UI.Toast(who .. " invited you. Accept the invite.", "info")
+			UI.Toast(W.Lf("%s invited you. Accept the invite.", who), "info")
 		else
-			UI.Toast("Joining " .. who .. "'s group", "info")
+			UI.Toast(W.Lf("Joining %s's group", who), "info")
 		end
 	elseif rv.state == "arrived" then
-		UI.Toast("You've arrived in " .. dest, "found")
+		UI.Toast(W.Lf("You've arrived in %s", dest), "found")
 		-- something still due: the app opens on the pay screen (UI.Rider.Pay; once per ride, not in combat)
 		if UI.OpenForPay then UI.OpenForPay("arrived") end
 	elseif rv.state == "paying" then
 		-- the same amount the pay card and strip ask for: what is left, plus the chosen tip
 		local due = UI.PayTotal and UI.PayTotal(rv)
-		UI.Toast("Trade " .. (rv.payto or who) .. " " .. (due and due > 0 and money(due) or price), "info")
+		UI.Toast(W.Lf("Trade %s %s", rv.payto or who, due and due > 0 and money(due) or price), "info")
 	elseif rv.state == "declined" then
-		UI.Toast(who .. " can't take this ride", "warn")
+		UI.Toast(W.Lf("%s can't take this ride", who), "warn")
 	elseif rv.state == "timeout" then
-		UI.Toast("No answer from " .. who, "warn")
+		UI.Toast(W.Lf("No answer from %s", who), "warn")
 	elseif rv.state == "failed" then
 		UI.Toast(W.L["The ride didn't work out"], "error")
 	end
@@ -260,15 +260,15 @@ function UI.Celebrate(mainId, ids)
 	if level then
 		local name = type(W.TierName) == "function" and S(call(W.TierName, level)) or (T.TIER[level] and T.TIER[level].name) or W.L["New"]
 		p.kicker = W.L["Level up"]
-		p.title = "You're a " .. name .. " rider!"
-		p.sub = "Drivers now see you as a " .. name .. " rider."
+		p.title = W.Lf("You're a %s rider!", name)
+		p.sub = W.Lf("Drivers now see you as a %s rider.", name)
 		p.colour = T.TIER[level] and T.TIER[level].colour or "gold"
 	else
 		p.kicker = W.L["Milestone"]
-		p.title = (S(m.name) or mainId) .. " unlocked!"
+		p.title = W.Lf("%s unlocked!", S(m.name) or mainId)
 		p.sub = S(m.desc) or ""
 	end
-	if others > 0 then p.sub = p.sub .. " Plus " .. others .. (others == 1 and " more milestone." or " more milestones.") end
+	if others > 0 then p.sub = p.sub .. " " .. W.Plural(others, "Plus %d more milestone.", "Plus %d more milestones.") end
 	pops = { p } -- one pop slot: the newest wins
 	UI.ShowNextPop()
 	UI.Refresh()
@@ -284,9 +284,9 @@ local function onlineToast(kind, driver, count)
 	local text
 	if kind == "fav" then
 		if count > 1 then
-			text = count .. " favourites online · " .. d.short .. " " .. money(d.price) .. " to " .. d.dest
+			text = W.Lf("%s favourites online · %s %s to %s", count, d.short, money(d.price), d.dest)
 		else
-			text = d.short .. " is online · " .. money(d.price) .. " to " .. d.dest
+			text = W.Lf("%s is online · %s to %s", d.short, money(d.price), d.dest)
 		end
 	else
 		-- a pinned bounty's place is served now: say so; the bounty ends
@@ -300,12 +300,12 @@ local function onlineToast(kind, driver, count)
 		local same = bplace and type(W.SamePlace) == "function" and call(W.SamePlace, bplace, d.dest) == true
 		if same then
 			if ui.bountyServed and ui.bountyServed.at and now() - ui.bountyServed.at < 10 then return end
-			text = d.short .. " now summons to " .. d.dest .. " · " .. money(d.price) .. ". Your bounty ended."
+			text = W.Lf("%s now summons to %s · %s. Your bounty ended.", d.short, d.dest, money(d.price))
 			ui.bountyServed = { place = bplace, at = now() }
 		elseif count > 1 then
-			text = count .. " drivers to " .. d.dest .. " are online · from " .. money(d.price)
+			text = W.Lf("%s drivers to %s are online · from %s", count, d.dest, money(d.price))
 		else
-			text = "A driver to " .. d.dest .. " is online · " .. d.short .. " " .. money(d.price)
+			text = W.Lf("A driver to %s is online · %s %s", d.dest, d.short, money(d.price))
 		end
 	end
 	UI.Toast(text, kind, function() UI.Show("confirm", d.key) end)
@@ -317,7 +317,7 @@ W.Listen("BOUNTY", function(kind, b, why, who)
 	if not b and why == "served" then
 		local place = ui.bountyPlace
 		if place and not (ui.bountyServed and ui.bountyServed.at and now() - ui.bountyServed.at < 10) and not inCombat() then
-			UI.Toast((S(who) and W.Short(S(who)) or "A driver") .. " now summons to " .. place .. ". Your bounty ended.", "watch")
+			UI.Toast(W.Lf("%s now summons to %s. Your bounty ended.", S(who) and W.Short(S(who)) or W.L["A driver"], place), "watch")
 			ui.bountyServed = { place = place, at = now() }
 		end
 	end
@@ -379,7 +379,7 @@ local function wireOffer(f)
 		-- (round 34) "Raincheck kept" waits for Net.Raincheck's RAINCHECK "kept" (the listener below)
 		if yes and ok then
 			ui.rcKept = ui.rcKept or {}
-			ui.rcKept[id] = who or "this crew"
+			ui.rcKept[id] = who or W.L["this crew"]
 		elseif yes then
 			UI.Toast(W.L["Couldn't answer right now"], "warn")
 		end
@@ -476,9 +476,12 @@ function UI.RaincheckOffer()
 			f.id = id
 			local who = S(rc.driver) and W.Short(S(rc.driver)) or S(rc.service) or W.L["Your driver"]
 			f.who = who
-			f.head:SetText(who .. " offers a raincheck")
+			f.head:SetText(W.Lf("%s offers a raincheck", who))
 			local cover, untilDay = N(rc.cover), UI.RaincheckDate(rc.expires)
-			f.sub:SetText("One summon at no charge" .. (cover and (", up to " .. money(cover)) or "") .. (untilDay and (", until " .. untilDay) or "") .. ".")
+			if cover and untilDay then f.sub:SetText(W.Lf("One summon at no charge, up to %s, until %s.", money(cover), untilDay))
+			elseif cover then f.sub:SetText(W.Lf("One summon at no charge, up to %s.", money(cover)))
+			elseif untilDay then f.sub:SetText(W.Lf("One summon at no charge, until %s.", untilDay))
+			else f.sub:SetText(W.L["One summon at no charge."]) end
 			ui.rcOffer = f
 			if f.holder then placeOffer(f) end
 			if not (f.open and f:IsShown()) then f:Open() end
@@ -494,7 +497,7 @@ W.Listen("RAINCHECK", function(op, id)
 	if who and (op == "kept" or op == "offer") then
 		ui.rcKept[id] = nil
 		if op == "kept" then
-			UI.Toast("Raincheck kept: one summon at no charge from " .. who, "found")
+			UI.Toast(W.Lf("Raincheck kept: one summon at no charge from %s", who), "found")
 		else
 			if ui.rcSeen then ui.rcSeen[id] = nil end
 			UI.Toast(W.L["Couldn't answer right now"], "warn")
@@ -675,7 +678,7 @@ function UI.RankCard()
 	f.rankN = n
 	f.rankTitle = title
 	f.head:SetText(title)
-	f.sub:SetText(n .. " verified summons")
+	f.sub:SetText(W.Lf("%s verified summons", n))
 	r.cardSeen = rung
 	local Sh = UI.Share
 	if type(Sh) == "table" and type(Sh.Sync) == "function" then call(Sh.Sync) end

@@ -19,7 +19,7 @@ local Mod = W.Module("UI.Driver.Earnings", { "UI.Driver.Screens" })
 local ScreensMod = W.Mod("UI.Driver.Screens")
 local INNER, PAD, Screen, WIDTH = ScreensMod.INNER, ScreensMod.PAD, ScreensMod.Screen, ScreensMod.WIDTH
 local call, dr, money, now = ScreensMod.call, ScreensMod.dr, ScreensMod.money, ScreensMod.now
-local opts, plural, safeScript, setShown = ScreensMod.opts, ScreensMod.plural, ScreensMod.safeScript, ScreensMod.setShown
+local opts, safeScript, setShown = ScreensMod.opts, ScreensMod.safeScript, ScreensMod.setShown
 local st, toast = ScreensMod.st, ScreensMod.toast
 local T = W.Theme
 
@@ -179,15 +179,15 @@ local function buildChart(s, ch, top)
 			local open = N(d.open) or 0
 			local parts = {}
 			if open >= ENOUGH then
-				parts[1] = gph((N(d.copper) or 0) / (open / 60)) .. " per open hour"
+				parts[1] = W.Lf("%s per open hour", gph((N(d.copper) or 0) / (open / 60)))
 			elseif open > 0 then
 				parts[1] = W.L["not enough time open yet"]
 			else
 				parts[1] = W.L["never open at this hour"]
 			end
-			parts[#parts + 1] = plural(N(d.rides) or 0, "ride")
-			parts[#parts + 1] = hoursText(open) .. " open"
-			parts[#parts + 1] = plural(N(d.asks) or 0, "rider", "riders") .. " asked"
+			parts[#parts + 1] = W.Plural(N(d.rides) or 0, "%d ride", "%d rides")
+			parts[#parts + 1] = W.Lf("%s open", hoursText(open))
+			parts[#parts + 1] = W.Plural(N(d.asks) or 0, "%d rider asked", "%d riders asked")
 			return table.concat(parts, " · ")
 		end)
 		b.hit = hit
@@ -284,7 +284,7 @@ local function paintChart(s)
 	local cols = math.ceil(64 / (BAR_W + BAR_GAP))
 	local rightHit, leftHit = tallest(24 - cols, 23), tallest(0, cols - 1)
 	ch.targetText:ClearAllPoints()
-	ch.targetText:SetText("target " .. gph(target))
+	ch.targetText:SetText(W.Lf("target %s", gph(target)))
 	if rightHit > lineH and leftHit < rightHit then
 		ch.targetText:SetJustifyH("LEFT")
 		ch.targetText:SetPoint("BOTTOMLEFT", ch, "TOPLEFT", ch.left, -(ty - 2))
@@ -346,8 +346,8 @@ end
 function D.CutWords(casts, clicks)
 	casts, clicks = N(casts) or 0, N(clicks) or 0
 	local bits = {}
-	if casts > 0 then bits[#bits + 1] = plural(casts, "cast") end
-	if clicks > 0 then bits[#bits + 1] = plural(clicks, "click") end
+	if casts > 0 then bits[#bits + 1] = W.Plural(casts, "%d cast", "%d casts") end
+	if clicks > 0 then bits[#bits + 1] = W.Plural(clicks, "%d click", "%d clicks") end
 	if #bits == 0 then return W.L["no clicks yet"] end
 	return table.concat(bits, " · ")
 end
@@ -376,10 +376,9 @@ function D.CutRuleText(rule, pct, rows, short)
 	for _, r in ipairs(type(rows) == "table" and rows or {}) do
 		if type(r) == "table" then casts, clicks = (casts or 0) + (N(r.casts) or 0), (clicks or 0) + (N(r.clicks) or 0) end
 	end
-	local tail = W.L[", in whole silver; any silver left goes to the runner."]
 	if casts and casts + clicks <= 0 then return W.L["Nobody cast or clicked, so it all goes to the runner."] end
-	if casts and rule ~= "equal" and clicks <= 0 then return "Nobody clicked, so casters share it all by casts" .. tail end
-	if casts and rule ~= "equal" and casts <= 0 then return "Nobody cast, so clickers share it all by clicks" .. tail end
+	if casts and rule ~= "equal" and clicks <= 0 then return W.L["Nobody clicked, so casters share it all by casts, in whole silver; any silver left goes to the runner."] end
+	if casts and rule ~= "equal" and casts <= 0 then return W.L["Nobody cast, so clickers share it all by clicks, in whole silver; any silver left goes to the runner."] end
 	if rule == "equal" then return W.L["Everyone who cast or clicked gets the same, in whole silver; any silver left goes to the runner."] end
 	pct = math.max(0, math.min(100, math.floor((N(pct) or 40) + 0.5)))
 	if short then return W.Lf("Casters %d%%, clickers %d%%.", pct, 100 - pct) end
@@ -528,7 +527,7 @@ function D.PaintIou(s, c, y, from)
 	local w = (s.side ~= nil and c == s.side.content) and SIDE_W or INNER
 	s.iou:SetWidth(w)
 	s.iou.text:SetWidth(w - 8)
-	s.iou.text:SetText("Rainchecks: given " .. given .. " · used " .. used)
+	s.iou.text:SetText(W.Lf("Rainchecks: given %d · used %d", given, used))
 	s.iou:ClearAllPoints()
 	s.iou:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -y)
 	s.iou:Show()
@@ -673,8 +672,8 @@ D.screens.earnings = function(parent)
 		local tot = s.tot or {}
 		local tips = N(tot.tips) or 0
 		local parts = {}
-		if tips > 0 then parts[#parts + 1] = earned(tips) .. " tips" end
-		parts[#parts + 1] = plural(N(tot.asks) or 0, "rider", "riders") .. " asked"
+		if tips > 0 then parts[#parts + 1] = W.Lf("%s tips", earned(tips)) end
+		parts[#parts + 1] = W.Plural(N(tot.asks) or 0, "%d rider asked", "%d riders asked")
 		return table.concat(parts, " · ")
 	end)
 	dash:EnableMouse(true)
@@ -783,7 +782,7 @@ D.screens.earnings = function(parent)
 	local sl = T.Slider(tr, INNER - 28, {
 		labelW = targetLabelW,
 		min = 10000, max = 500000, step = 10000, value = 100000, get = getTarget,
-		format = function(v) return math.floor(v / 10000 + 0.5) .. "g / hour" end,
+		format = function(v) return W.Lf("%dg / hour", math.floor(v / 10000 + 0.5)) end,
 		onChange = function(v)
 			setOpt("target", v)
 			s.update()
@@ -822,9 +821,9 @@ D.screens.earnings = function(parent)
 		T.SetFont(s.per, figureSize(figure), "bold")
 		s.per:SetText(figure)
 		s.per:SetTextColor(T.RGB(per and "gold" or "off"))
-		s.perSub:SetText(per and ("an hour · " .. ((per >= target) and ("above your " .. gph(target) .. " target")
-			or ("target " .. gph(target)))) or W.L["an hour · open for a while to see it"])
-		s.stats:SetText(plural(N(tot.rides) or 0, "ride") .. " · " .. T.Code("gold") .. earned(copper) .. "|r · " .. hoursText(open) .. " open")
+		s.perSub:SetText(per and ((per >= target) and W.Lf("an hour · above your %s target", gph(target))
+			or W.Lf("an hour · target %s", gph(target))) or W.L["an hour · open for a while to see it"])
+		s.stats:SetText(W.Plural(N(tot.rides) or 0, "%d ride", "%d rides") .. " · " .. T.Code("gold") .. earned(copper) .. "|r · " .. W.Lf("%s open", hoursText(open)))
 		setShown(dash.chartBox, isAdv)
 		dash:SetHeight(isAdv and s.dashFullH or 144)
 		if isAdv then paintChart(s) end
@@ -876,7 +875,7 @@ D.screens.earnings = function(parent)
 			try = type(try) == "table" and try[1] or nil
 			local x = PAD + (s.top:IsShown() and ((N(s.top:GetWidth()) or 120) + 6) or 0)
 			if type(try) == "table" and N(try.hour) then
-				s.tryText = "Try " .. dayName(try.wday) .. " " .. ("%02d:00"):format(N(try.hour))
+				s.tryText = W.Lf("Try %s %s", dayName(try.wday), ("%02d:00"):format(N(try.hour)))
 				s.try:Set(s.tryText, "glow")
 				-- both tips never run past the pane: the second goes under the first
 				local tw = N(s.try:GetWidth()) or 100
@@ -983,8 +982,7 @@ end)
 
 local HM_LEFT, HM_CELL, HM_GAP = 36, 15, 1
 -- the heatmap's tip: the original sentence with only the colour words changed (one local so it can be swapped)
-local HEAT_TIP = W.L["Each square is one hour of one weekday: the stronger the violet, the more you earned per hour open. "]
-	.. "Outlined squares: riders asked while you were closed. Tap a square for its numbers."
+local HEAT_TIP = W.L["Each square is one hour of one weekday: the stronger the violet, the more you earned per hour open. Outlined squares: riders asked while you were closed. Tap a square for its numbers."]
 local PILL_PAD = 14 -- the tapped hour's words to its pill's ends
 local HM_ORDER = { 1, 2, 3, 4, 5, 6, 0 } -- Mon .. Sun (wday 0 = Sunday, as DR.WDAYS)
 local HM_DAYS = { [0] = W.L["Sun"], W.L["Mon"], W.L["Tue"], W.L["Wed"], W.L["Thu"], W.L["Fri"], W.L["Sat"] }
@@ -1157,13 +1155,13 @@ function D.HeatInfo(hm, cell)
 	else
 		local when = HM_DAYS[cell.wday] .. " " .. ("%02d:00"):format(cell.hour)
 		if not e or (e.open <= 0 and e.rides <= 0 and e.asks <= 0) then
-			text = when .. " · nothing yet"
+			text = when .. " · " .. W.L["nothing yet"]
 		else
 			bits = { when }
 			if e.open >= HEAT_ENOUGH then bits[#bits + 1] = gph(e.copper / (e.open / 60)) .. "/h" end -- (round 13) as the chart's "g/h"
-			bits[#bits + 1] = plural(e.rides, "ride")
-			bits[#bits + 1] = "open " .. hoursText(e.open)
-			if e.asks > 0 then bits[#bits + 1] = plural(e.asks, "rider") .. " asked" end
+			bits[#bits + 1] = W.Plural(e.rides, "%d ride", "%d rides")
+			bits[#bits + 1] = W.Lf("open %s", hoursText(e.open))
+			if e.asks > 0 then bits[#bits + 1] = W.Plural(e.asks, "%d rider asked", "%d riders asked") end
 			text = table.concat(bits, " · ")
 		end
 	end
@@ -1223,7 +1221,7 @@ end
 function D.PaintHeatmap(hm, days, scope)
 	local grid = D.HeatGrid(days, scope)
 	hm.grid = grid
-	hm.title:SetText("Best hours, last " .. days .. " days")
+	hm.title:SetText(W.Lf("Best hours, last %s days", days))
 	hm.sub:SetText(W.L["tap a square"])
 	local best, bestCell = 0, nil
 	if grid then

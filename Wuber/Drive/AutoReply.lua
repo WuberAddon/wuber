@@ -167,10 +167,21 @@ local function sendWhisper(line, target)
 	return true
 end
 
+-- (localisation) A sentence of the whisper back, in the language other players are written to (Drive.Chat's
+-- DR.SaidLf: the driver's client language unless "Write to other players in English" is on; English when the
+-- translation is missing, broken or over 255 bytes). The asker whispers back the request word and the place, which
+-- the whisper reader takes only in these words: a translation that lost "summon <place>" gives the English too.
+local function saidLf(key, place, ...)
+	if type(DR.SaidLf) ~= "function" then return W.Format(key, place, ...) end
+	local line, english = DR.SaidLf(key, place, ...)
+	if line ~= english and not line:find('"summon ' .. place .. '"', 1, true) then return english end
+	return line
+end
+
 function DR.ReplyText(place)
 	place = W.Str(place)
 	if not place or place == "" then return nil end
-	return 'Want a summon to ' .. place .. '? Whisper me "summon ' .. place .. '".'
+	return saidLf('Want a summon to %s? Whisper me "summon %s".', place, place)
 end
 
 -- (accept lower price) The same one whisper for an asker whose own price the driver accepts: it names THEIR price
@@ -179,7 +190,7 @@ function DR.DealText(place, copper)
 	place = W.Str(place)
 	copper = tonumber(copper)
 	if not place or place == "" or not copper or copper <= 0 then return nil end
-	return 'Deal: a summon to ' .. place .. ' for ' .. W.Money(copper) .. '. Whisper me "summon ' .. place .. '".'
+	return saidLf('Deal: a summon to %s for %s. Whisper me "summon %s".', place, W.Money(copper), place)
 end
 
 local PORTAL_WORDS = { portal = true, portals = true, poral = true, porals = true, protal = true, portl = true, tele = true, teleport = true }

@@ -128,13 +128,13 @@ end
 -- "14 min", "1 h 20 min", "3 h", "under a minute"
 local function duration(sec)
 	sec = N(sec) or 0
-	if sec < 60 then return "under a minute" end
+	if sec < 60 then return W.L["under a minute"] end
 	local m = math.floor(sec / 60 + 0.5)
-	if m < 60 then return m .. " min" end
+	if m < 60 then return W.Lf("%d min", m) end
 	local h = math.floor(m / 60)
 	m = m - h * 60
-	if m == 0 then return h .. " h" end
-	return h .. " h " .. m .. " min"
+	if m == 0 then return W.Lf("%d h", h) end
+	return W.Lf("%d h %d min", h, m)
 end
 UI.Duration = duration
 
@@ -168,10 +168,10 @@ function UI.FillSaved(strip, dest, price, seconds)
 		strip:Hide()
 		return nil
 	end
-	strip.head:SetText("Saves about " .. duration(sec) .. " of flying")
+	strip.head:SetText(W.Lf("Saves about %s of flying", duration(sec)))
 	local value = type(W.TimeValue) == "function" and N(call(W.TimeValue, sec)) or nil
 	local worth = value and value > (N(price) or 0) and value > 0
-	strip.sub:SetText(worth and ("Worth about " .. money(value) .. " of your time") or "")
+	strip.sub:SetText(worth and W.Lf("Worth about %s of your time", money(value)) or "")
 	strip.head:ClearAllPoints()
 	if worth then
 		strip.head:SetPoint("TOPLEFT", strip, "TOPLEFT", 48, -10)
@@ -299,8 +299,8 @@ local function rideView()
 	local r = W.ride
 	if type(r) ~= "table" then return nil end
 	local v = {
-		id = S(r.id) or tostring(r), driver = S(r.driver) or "your driver", driverKey = S(r.driverKey),
-		dest = S(r.dest) or "your destination", price = N(r.price), state = S(r.state) or "requesting",
+		id = S(r.id) or tostring(r), driver = S(r.driver) or W.L["your driver"], driverKey = S(r.driverKey),
+		dest = S(r.dest) or W.L["your destination"], price = N(r.price), state = S(r.state) or "requesting",
 		at = N(r.at), eta = N(r.eta), etaAt = N(r.etaAt), stage = S(r.stage), reason = S(r.reason),
 		service = S(r.service), summonUp = W.Plain(r.summonUp) == true, grouped = W.Plain(r.grouped) == true,
 		stars = N(r.stars), rated = W.Plain(r.rated) == true, raw = r,
@@ -397,15 +397,17 @@ do
 		if not cost or not price or price <= 0 then return nil end
 		-- (design 1 P) beside a time the amount is gold letters, so "23s" is never read as seconds
 		local function amt(c) return coins and (T.Code("gold") .. money(c) .. "|r") or money(c) end
-		local head = "Flying here " .. (done and "would cost " or "costs ") .. amt(cost)
 		if price > cost then
-			return head .. " · this summon really cost" .. (done and " " or "s ") .. amt(price - cost), cost, exact
+			if done then return W.Lf("Flying here would cost %s · this summon really cost %s", amt(cost), amt(price - cost)), cost, exact end
+			return W.Lf("Flying here costs %s · this summon really costs %s", amt(cost), amt(price - cost)), cost, exact
 		end
 		if price == cost then
-			return head .. " · the summon cost" .. (done and " " or "s ") .. "the same", cost, exact
+			if done then return W.Lf("Flying here would cost %s · the summon cost the same", amt(cost)), cost, exact end
+			return W.Lf("Flying here costs %s · the summon costs the same", amt(cost)), cost, exact
 		end
 		-- never a negative: the summon is the cheaper way
-		return head .. " · this summon " .. (done and "saved" or "saves") .. " you " .. amt(cost - price), cost, exact
+		if done then return W.Lf("Flying here would cost %s · this summon saved you %s", amt(cost), amt(cost - price)), cost, exact end
+		return W.Lf("Flying here costs %s · this summon saves you %s", amt(cost), amt(cost - price)), cost, exact
 	end
 
 	-- A paid ride adds what flying would have cost to the stand-in lifetime total, once (only
@@ -433,7 +435,7 @@ do
 			if type(t) == "table" then copper = N(t.copper) end
 		end
 		if not copper or copper <= 0 then return nil end
-		return "Saved " .. money(copper) .. " of flight costs", copper
+		return W.Lf("Saved %s of flight costs", money(copper)), copper
 	end
 end
 
@@ -457,14 +459,14 @@ function UI.HabitLine(driverKey, stats)
 	if type(stats) ~= "table" then return nil end
 	local parts = {}
 	local streak = N(stats.streakDays) or 0
-	if streak >= 2 then parts[#parts + 1] = streak .. "-day ride streak" end
+	if streak >= 2 then parts[#parts + 1] = W.Lf("%s-day ride streak", streak) end
 	local favN = N(stats.favouriteCount) or 0
 	local fav = S(stats.favouriteDriver)
 	if fav and favN >= 2 and (not driverKey or W.Key(fav) == driverKey or S(stats.favouriteKey) == driverKey) then
-		parts[#parts + 1] = favN .. " rides with " .. W.Short(fav)
+		parts[#parts + 1] = W.Lf("%s rides with %s", favN, W.Short(fav))
 	end
 	local spent = N(stats.spent) or 0
-	if spent > 0 and (N(stats.rides) or 0) >= 2 then parts[#parts + 1] = money(spent) .. " in all" end
+	if spent > 0 and (N(stats.rides) or 0) >= 2 then parts[#parts + 1] = W.Lf("%s in all", money(spent)) end
 	if #parts == 0 then return nil end
 	return table.concat(parts, " · ")
 end

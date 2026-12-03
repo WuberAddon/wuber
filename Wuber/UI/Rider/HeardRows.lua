@@ -49,7 +49,7 @@ local hoverKey = nil
 local function ageText(secs)
 	secs = math.max(0, secs)
 	if secs < 60 then return W.L["just now"] end
-	return math.floor(secs / 60) .. " min ago"
+	return W.Lf("%d min ago", math.floor(secs / 60))
 end
 
 -- What the block would show now: used to draw again only when it changed.
@@ -104,13 +104,17 @@ local function fillRow(row, r)
 	if whispered then
 		row:SetSub(WORDS.whispered)
 	else
-		row:SetSub("Summon to " .. r.place .. DOT .. price .. DOT .. ageText(now() - r.at))
+		row:SetSub(W.Lf("Summon to %s", r.place) .. DOT .. price .. DOT .. ageText(now() - r.at))
 	end
 	if row.button then row.button:SetActive(not whispered) end
 	local ask = "WTB summon to " .. r.place .. (r.price and (" for " .. W.Money(r.price)) or "")
-	row.heardTip.title = "Whisper " .. r.name
-	row.heardTip.body = "Sends one whisper from you: \"" .. ask .. "\". After that it is between you and them. Wuber does not follow this ride."
-		.. (r.text ~= "" and ("\nThey wrote: \"" .. r.text .. "\"") or "")
+	row.heardTip.title = W.Lf("Whisper %s", r.name)
+	-- (the whisper itself, ask, is what gets sent: English, never translated)
+	if r.text ~= "" then
+		row.heardTip.body = W.Lf("Sends one whisper from you: \"%s\". After that it is between you and them. Wuber does not follow this ride.\nThey wrote: \"%s\"", ask, r.text)
+	else
+		row.heardTip.body = W.Lf("Sends one whisper from you: \"%s\". After that it is between you and them. Wuber does not follow this ride.", ask)
+	end
 end
 
 -- The card's height under the drivers (0: nothing shows). Called by UI.LayoutCards.

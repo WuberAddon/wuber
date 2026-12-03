@@ -48,7 +48,7 @@ local ICONS = { riding = "ride", driving = "wheel", map = "pin", sound = "speake
 
 local function Panel() return W.Mod("UI.Settings.Panel") end
 
-local function onOff(v) return v and "on" or "off" end
+local function onOff(v) return v and W.L["on"] or W.L["off"] end
 
 ---------------------------------------------------------------------------
 -- One line per section: what it is set to now
@@ -59,8 +59,8 @@ local function badgeName()
 	local id = type(ch) == "table" and S(ch.badge) or nil
 	if not id or id == "" then -- (r54 B) a founder with no pick shows the crown (no badge saved at all counts too)
 		local mine = W.myKey
-		if type(W.IsCreator) == "function" and mine and W.IsCreator(mine) == true then return "Founder (automatic)" end
-		return "none"
+		if type(W.IsCreator) == "function" and mine and W.IsCreator(mine) == true then return W.L["Founder (automatic)"] end
+		return W.L["none"]
 	end
 	for _, b in ipairs(type(W.BADGES) == "table" and W.BADGES or {}) do
 		if type(b) == "table" and b.id == id then return S(b.name) or id end
@@ -72,29 +72,29 @@ local SUMMARY = {
 	riding = function(d)
 		local adv = type(W.Advanced) == "function" and W.Advanced() == true
 		if not adv then
-			return "Tips " .. onOff(RowsMod.tipsOn()) .. " · flight offers " .. onOff(d.birdTip ~= false and d.flightOffers ~= false)
+			return W.Lf("Tips %s · flight offers %s", onOff(RowsMod.tipsOn()), onOff(d.birdTip ~= false and d.flightOffers ~= false))
 		end
-		return "Auto-accept " .. onOff(d.autoAccept ~= false) .. " · your time "
-			.. math.floor((N(d.timeValue) or 100000) / 10000 + 0.5) .. "g an hour"
+		return W.Lf("Auto-accept %s · your time %dg an hour", onOff(d.autoAccept ~= false), math.floor((N(d.timeValue) or 100000) / 10000 + 0.5))
 	end,
-	driving = function(d) return "Badge: " .. badgeName() .. " · advert " .. onOff(d.advertOnline ~= false) end,
+	driving = function(d) return W.Lf("Badge: %s · advert %s", badgeName(), onOff(d.advertOnline ~= false)) end,
 	map = function(d)
-		return "Map pins " .. onOff(d.mapPins ~= false) .. " · minimap " .. onOff(not d.minimapHidden)
+		return W.Lf("Map pins %s · minimap %s", onOff(d.mapPins ~= false), onOff(not d.minimapHidden))
 	end,
 	sound = function(d)
-		local fx = type(T.FxLevel) == "function" and S(T.FxLevel()) or "full"
-		return "Sound " .. onOff(d.sound ~= false) .. " · effects " .. fx .. " · badges " .. onOff(d.plates ~= false)
+		local lvl = type(T.FxLevel) == "function" and S(T.FxLevel()) or "full"
+		local fx = lvl == "full" and W.L["full"] or lvl == "light" and W.L["light"] or lvl == "off" and W.L["off"] or lvl
+		return W.Lf("Sound %s · effects %s · badges %s", onOff(d.sound ~= false), fx, onOff(d.plates ~= false))
 	end,
 	window = function(d)
 		local win = UI.state and UI.state.win
 		local s = N(d.scale) or (win and N(win:GetScale())) or 1
 		local adv = type(W.Advanced) == "function" and W.Advanced() == true
-		if not adv then return "Size " .. math.floor(s * 100 + 0.5) .. "%" end
+		if not adv then return W.Lf("Size %d%%", math.floor(s * 100 + 0.5)) end
 		local narrow = type(d.fold) == "table" and d.fold.narrow == true
-		return "Size " .. math.floor(s * 100 + 0.5) .. "% · wide pages " .. (narrow and "off" or "auto")
+		return W.Lf("Size %d%% · wide pages %s", math.floor(s * 100 + 0.5), narrow and W.L["off"] or W.L["auto"])
 	end,
-	help = function() return "Why you might see few drivers" end,
-	bug = function() return "A report to copy. Nothing is sent." end,
+	help = function() return W.L["Why you might see few drivers"] end,
+	bug = function() return W.L["A report to copy. Nothing is sent."] end,
 }
 
 -- the line under a section's name on the home (tests)
@@ -150,9 +150,15 @@ local function rowInfo(rec)
 end
 
 -- words a question is wrapped in ("how do I turn off the sound?"): left out when other words are typed too
-local FILLER = {}
-for w in ("how do does did i me my we can could would should will to where is are was what whats which "
-	.. "turn off on stop the a an it of for in get make why find change set"):gmatch("%S+") do FILLER[w] = true end
+-- (the words of the language shown: this one key's translation is that language's list; built when first asked)
+local FILLER, fillerCode = {}, nil
+local function isFiller(w)
+	if fillerCode ~= W.Locale.Code() then
+		fillerCode, FILLER = W.Locale.Code(), {}
+		for f in W.L["how do does did i me my we can could would should will to where is are was what whats which turn off on stop the a an it of for in get make why find change set"]:gmatch("%S+") do FILLER[f] = true end
+	end
+	return FILLER[w] == true
+end
 
 -- the typed words; with more than one word, the question's filler and "?" are dropped (never all of them,
 -- and a one-word search is exactly as typed)
@@ -163,7 +169,7 @@ local function searchWords(query)
 	local keep = {}
 	for _, w in ipairs(words) do
 		local bare = w:gsub("^[%?!%.,:;]+", ""):gsub("[%?!%.,:;]+$", "")
-		if bare ~= "" and not FILLER[bare] then keep[#keep + 1] = bare end
+		if bare ~= "" and not isFiller(bare) then keep[#keep + 1] = bare end
 	end
 	if #keep == 0 then return words end
 	return keep
@@ -289,9 +295,9 @@ local function item(f, i)
 		local m = self.m
 		if not m then return nil end
 		local why = m.why or {}
-		local where = m.adv and (m.section .. ", Advanced") or m.section
-		local text = "In " .. where .. ". " .. Mod.lit(S(m.rec.tip) or "", why)
-		if #why > 0 then text = text .. "\n\nMatches: " .. Mod.lit(table.concat(why, " "), why) end
+		local where = m.adv and W.Lf("%s, Advanced", m.section) or m.section
+		local text = W.Lf("In %s. %s", where, Mod.lit(S(m.rec.tip) or "", why))
+		if #why > 0 then text = text .. "\n\n" .. W.Lf("Matches: %s", Mod.lit(table.concat(why, " "), why)) end
 		return text
 	end)
 	safeScript(b, "OnClick", function(self)
@@ -303,7 +309,7 @@ local function item(f, i)
 end
 
 -- the placeholder: the longest of these that fits the box on one line (never cut, never wrapped)
-local HINTS = { "Ask or search: how do I mute sounds?", "Ask or search settings", "Search settings" }
+local HINTS = { W.L["Ask or search: how do I mute sounds?"], W.L["Ask or search settings"], W.L["Search settings"] }
 Mod.HINTS = HINTS
 
 local function fitHint(box)
@@ -322,7 +328,7 @@ end
 Mod.fitHint = fitHint
 
 local function searchBox(p, f)
-	local box = T.Field(p, INNER, L.fieldH, { placeholder = "Search settings", size = "sub", max = 40,
+	local box = T.Field(p, INNER, L.fieldH, { placeholder = W.L["Search settings"], size = "sub", max = 40,
 		get = function() return st.query or "" end,
 		onChange = function(text) Panel().search(text) end })
 	-- the magnifier left, the x right; the typing room between them
@@ -338,7 +344,7 @@ local function searchBox(p, f)
 	box.clear:SetPoint("RIGHT", box, "RIGHT", -5, 0)
 	box.clear:SetFrameLevel((N(box:GetFrameLevel()) or 0) + 5)
 	safeScript(box.clear, "OnClick", function() Panel().search("") end)
-	T.Tip(box.clear, "Clear", "Clears the search.")
+	T.Tip(box.clear, W.L["Clear"], W.L["Clears the search."])
 	box.clear:Hide()
 	-- Esc clears it (and lets go of the keyboard)
 	safeScript(eb, "OnEscapePressed", function(self)
@@ -348,8 +354,8 @@ local function searchBox(p, f)
 		box:Sync()
 	end)
 	box:EnableMouse(true)
-	T.Tip(box, "Search settings", "Click and type a word (sound, invite, map, price) to find a setting. Esc or the x clears it.")
-	T.Tip(eb, "Search settings", "Click and type a word (sound, invite, map, price) to find a setting. Esc or the x clears it.")
+	T.Tip(box, W.L["Search settings"], W.L["Click and type a word (sound, invite, map, price) to find a setting. Esc or the x clears it."])
+	T.Tip(eb, W.L["Search settings"], W.L["Click and type a word (sound, invite, map, price) to find a setting. Esc or the x clears it."])
 	f.box = box
 	-- (#203) the game leaves the keyboard in a box until Esc, whatever the player presses next, and then no key reaches the game
 	-- (movement, bars, the big button's key). Let go when Settings shows or hides, on a tab switch, and on a press anywhere
@@ -429,31 +435,31 @@ function Mod.build(p)
 			f.quick[#f.quick + 1] = r
 		end
 	end
-	f.help = card(f.groups[4], "help", "Help: how Wuber finds drivers", "Why you might see few or no drivers, and what helps.")
+	f.help = card(f.groups[4], "help", W.L["Help: how Wuber finds drivers"], W.L["Why you might see few or no drivers, and what helps."])
 	f.cards[#f.cards + 1] = f.help
 	-- the bug report is a row on the home too, not only a row deep in "This window"
-	f.bug = card(f.groups[4], "bug", "Report a bug", "Opens a short report to copy: your Wuber version, game build, window and the last errors. Other players' names become \"player 1\", \"player 2\" and nothing is sent.")
+	f.bug = card(f.groups[4], "bug", W.L["Report a bug"], W.L["Opens a short report to copy: your Wuber version, game build, window and the last errors. Other players' names become \"player 1\", \"player 2\" and nothing is sent."])
 	f.cards[#f.cards + 1] = f.bug
 	f.ver = T.Text(inner, "caption", "muted", "CENTER", "regular")
 	f.ver:SetWidth(INNER)
-	f.ver:SetText("Wuber " .. tostring(W.VERSION or "") .. " · /wuber opens this app")
+	f.ver:SetText(W.Lf("Wuber %s · /wuber opens this app", tostring(W.VERSION or "")))
 	-- the matches (a scroll with the shared soft edges) and the empty state
 	f.results = T.Scroll(p, {})
 	f.none = CreateFrame("Frame", nil, p)
 	f.none.head = T.Text(f.none, "body", "white", "CENTER", "bold")
 	f.none.head:SetPoint("TOP", f.none, "TOP", 0, -36)
 	f.none.head:SetWidth(INNER)
-	f.none.head:SetText("No settings match")
+	f.none.head:SetText(W.L["No settings match"])
 	f.none.sub = T.Text(f.none, "caption", "muted", "CENTER", "regular")
 	f.none.sub:SetPoint("TOP", f.none.head, "BOTTOM", 0, -6)
 	f.none.sub:SetWidth(INNER)
-	f.none.sub:SetText("Try another word, like sound, invite or map.")
-	f.none.clear = T.Pill(f.none, "Clear", "dark", 96, 30)
+	f.none.sub:SetText(W.L["Try another word, like sound, invite or map."])
+	f.none.clear = T.Pill(f.none, W.L["Clear"], "dark", 96, 30)
 	f.none.clear:SetPoint("TOP", f.none.sub, "BOTTOM", 0, -14)
 	f.none.clear.fill:SetColor("raised")
 	f.none.clear:HookScript("OnLeave", function(self) self.fill:SetColor("raised") end)
 	safeScript(f.none.clear, "OnClick", function() Panel().search("") end)
-	T.Tip(f.none.clear, "Clear", "Clears the search and shows every section again.")
+	T.Tip(f.none.clear, W.L["Clear"], W.L["Clears the search and shows every section again."])
 	-- the highlight's fade (alpha only, never a scale)
 	f.ticker = CreateFrame("Frame", nil, p)
 	f.ticker:Hide()
@@ -560,10 +566,10 @@ function Mod.why(words)
 	local function fits(t) return (N(T.MeasureText(t, L.whyPx, "regular")) or 0) <= room end
 	local list = {}
 	for i = 1, #words do list[i] = words[i] end
-	local text = "matches: " .. table.concat(list, " ")
+	local text = W.Lf("matches: %s", table.concat(list, " "))
 	while not fits(text) and #list > 1 do
 		list[#list] = nil
-		text = "matches: " .. table.concat(list, " ")
+		text = W.Lf("matches: %s", table.concat(list, " "))
 	end
 	-- one very long word: as much of it as fits
 	while not fits(text) and #text > 10 do text = text:sub(1, -2) end
@@ -604,7 +610,7 @@ function Mod.paint(query)
 		local b = item(f, i)
 		b.m = m
 		b.label:SetText(m.label)
-		b.where:SetText(m.adv and (m.section .. " · Advanced") or m.section)
+		b.where:SetText(m.adv and W.Lf("%s · Advanced", m.section) or m.section)
 		local why = Mod.why(m.why)
 		b.why:SetText(why or "")
 		showIf(b.why, why ~= nil)

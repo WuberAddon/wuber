@@ -254,7 +254,7 @@ local function applyRow(kind, from, a, b, now, mirror, c3)
 			-- (review 2.2 #5: my own ritual on the raider I lost: stop it, keep the shard)
 			local mine = DR.cast and DR.cast.name and rowKey(DR.cast.name) == k
 			if loser == myKey() and mine and not mirror then
-				DR.Alert((DR.WhoIs and DR.WhoIs(winner) or winner) .. " has " .. W.Short(row.name) .. ": stop your summon.", "raid")
+				DR.Alert(W.Lf("%s has %s: stop your summon.", DR.WhoIs and DR.WhoIs(winner) or winner, W.Short(row.name)), "raid")
 				stopTold = true
 			end
 			if winner ~= claimer then return end
@@ -265,7 +265,7 @@ local function applyRow(kind, from, a, b, now, mirror, c3)
 		local _, spotMap = DR.RaidSpot()
 		-- (round 17, C2) only the crew's windows: a raider's own window (a mirror) is never told
 		if not mirror and claimer ~= myKey() and not stopTold and (not spotMap or DR.MapOf("player") == spotMap) then
-			DR.Alert("Click the summoning portal - " .. W.Short(row.name) .. " is on the way!", "portal")
+			DR.Alert(W.Lf("Click the summoning portal - %s is on the way!", W.Short(row.name)), "portal")
 		end
 	elseif kind == "END" then
 		if row.state ~= "summoning" then return end

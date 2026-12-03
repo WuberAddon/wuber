@@ -66,7 +66,7 @@ function Mod.Arrow(split, edge)
 	local x2 = ex
 	if math.abs(x2 - x) < Mod.GAP then x2 = x + dir * Mod.GAP end
 	return { x1 = x, y1 = y, x2 = x2, y2 = y, dir = dir, kind = split.word,
-		label = "continues by " .. split.word,
+		label = split.word == "zeppelin" and W.L["continues by zeppelin"] or W.L["continues by boat"],
 		head = { x2 - dir * Mod.HEAD, y - Mod.HEAD / 2, x2, y, x2 - dir * Mod.HEAD, y + Mod.HEAD / 2 } }
 end
 

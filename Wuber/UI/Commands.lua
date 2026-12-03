@@ -71,7 +71,7 @@ end
 local function drive(arg)
 	local provider = W.Provider()
 	if provider then
-		say("You drive with " .. provider .. ". Use its own window.")
+		say(W.Lf("You drive with %s. Use its own window.", provider))
 		return
 	end
 	local c = W.Char()
@@ -81,7 +81,7 @@ local function drive(arg)
 	if not ok then
 		if why == "class" then
 			-- 2.1: any class runs a service, with a Warlock who summons
-			say("Set up driving in the Drive tab first (" .. Y .. "/wuber drive" .. R .. "): pick the Warlock who summons for you.")
+			say(W.Lf("Set up driving in the Drive tab first (%s): pick the Warlock who summons for you.", Y .. "/wuber drive" .. R))
 		else
 			say(W.L["You can't drive right now."])
 		end
@@ -90,7 +90,7 @@ local function drive(arg)
 	if on and not W.DriverBeacon() then
 		say(W.L["Driver mode isn't loaded, so riders can't see you yet."])
 	elseif on then
-		say("You're online as a driver at " .. W.Money(c.price) .. ".")
+		say(W.Lf("You're online as a driver at %s.", W.Money(c.price)))
 		if not W.OnNetwork() then say(W.L["You're not on the Wuber network yet, so riders can't see you unless your community is joined."]) end
 	else
 		say(W.L["You're offline."])
@@ -137,25 +137,25 @@ end
 local function price(arg)
 	local provider = W.Provider()
 	if provider then
-		say(provider .. " sets your price.")
+		say(W.Lf("%s sets your price.", provider))
 		return
 	end
 	local c = W.Char()
 	if not arg or arg == "" then
-		say("Your price is " .. W.Money(c.price) .. ". Change it with " .. Y .. "/wuber price 50s" .. R .. ".")
+		say(W.Lf("Your price is %s. Change it with %s.", W.Money(c.price), Y .. "/wuber price 50s" .. R))
 		return
 	end
 	local copper = W.ParseMoney(arg)
 	if not copper then
-		say("That isn't a price. Try " .. Y .. "/wuber price 50s" .. R .. " or " .. Y .. "/wuber price 1g" .. R .. ".")
+		say(W.Lf("That isn't a price. Try %s or %s.", Y .. "/wuber price 50s" .. R, Y .. "/wuber price 1g" .. R))
 		return
 	end
 	if copper < W.MIN_PRICE then
-		say("The lowest fare on Wuber is " .. W.Money(W.MIN_PRICE) .. ". A driver's time is worth it.")
+		say(W.Lf("The lowest fare on Wuber is %s. A driver's time is worth it.", W.Money(W.MIN_PRICE)))
 		return
 	end
 	if copper > 99999999 then -- the most the driver engine and the network carry
-		say("The highest fare on Wuber is " .. W.Money(99999999) .. ".")
+		say(W.Lf("The highest fare on Wuber is %s.", W.Money(99999999)))
 		return
 	end
 	local DR = W.Drive
@@ -163,7 +163,7 @@ local function price(arg)
 	c.price = copper
 	W.Fire("SETTINGS", "price")
 	W.SendBeacon()
-	say("Your price is now " .. W.Money(copper) .. ".")
+	say(W.Lf("Your price is now %s.", W.Money(copper)))
 end
 
 local function ping()
@@ -173,7 +173,7 @@ local function ping()
 	elseif why == "offline" then
 		say(W.L["You're not on the Wuber network yet."])
 	else
-		say("Wait " .. tostring(why) .. " s before asking again.")
+		say(W.Lf("Wait %s s before asking again.", tostring(why)))
 	end
 end
 
@@ -190,7 +190,7 @@ local function tips(rest)
 		(W.db or W.InitDB()).tipsOn = not off
 	end
 	if off then
-		say("Tips are off. Turn Login tips back on in Settings > Riding, or type /wuber tips.")
+		say(W.L["Tips are off. Turn Login tips back on in Settings > Riding, or type /wuber tips."])
 		return
 	end
 	-- ShowNow says false (combat, a ride, the coach marks, nothing left) when it cannot show one now
@@ -212,7 +212,7 @@ local function updates(rest)
 		db.updateNotes = v == "on"
 		W.Fire("SETTINGS", "updateNotes")
 	end
-	say("Update notes: " .. (db.updateNotes ~= false and "on" or "off") .. ".")
+	say(db.updateNotes ~= false and W.L["Update notes: on."] or W.L["Update notes: off."])
 end
 
 -- /wuber why: each surface a rule can hide says (Mod.Why-style, no arguments) nil or one line naming
@@ -249,38 +249,38 @@ local function toggleSetting(key, label, invert)
 	W.Fire("SETTINGS", key)
 	local on = db[key]
 	if invert then on = not on end
-	say(label .. ": " .. (on and "on" or "off") .. ".")
+	say(on and W.Lf("%s: on.", label) or W.Lf("%s: off.", label))
 end
 
 local function status()
 	local count = 0
 	for _ in pairs(W.drivers) do count = count + 1 end
 	local idx = W.ChannelIndex()
-	say("version " .. tostring(W.VERSION) .. ".")
+	say(W.Lf("version %s.", tostring(W.VERSION)))
 	if type(W.NetStatusLines) == "function" then
 		for _, line in ipairs(W.NetStatusLines()) do say(line) end -- network; drivers with their realms
 	else
 		if idx then
-			say("Network: joined (channel " .. idx .. ").")
+			say(W.Lf("Network: joined (channel %s).", idx))
 		else
 			say(W.L["Network: not joined. Requests still work by whisper."])
 		end
-		say("Drivers online: " .. count .. ".")
+		say(W.Lf("Drivers online: %s.", count))
 	end
 	local provider = W.Provider()
 	if provider then
-		say("Driving: with " .. provider .. ".")
+		say(W.Lf("Driving: with %s.", provider))
 	elseif W.DriverBeacon() then
-		say("Driving: online at " .. W.Money(W.Char().price) .. ". Requests waiting: " .. #W.incoming .. ".")
+		say(W.Lf("Driving: online at %s. Requests waiting: %s.", W.Money(W.Char().price), #W.incoming))
 	else
 		say(W.L["Driving: offline."])
 	end
 	local r = W.ride
 	if r then
-		say("Your ride: " .. tostring(r.state) .. ", " .. tostring(r.dest) .. " with " .. W.Short(r.driver) .. ".")
+		say(W.Lf("Your ride: %s, %s with %s.", tostring(r.state), tostring(r.dest), W.Short(r.driver)))
 	end
 	local n = W.net
-	say("Messages: " .. n.sent .. " sent, " .. n.heard .. " heard, " .. n.failed .. " failed, " .. W.QueueLength() .. " waiting.")
+	say(W.Lf("Messages: %s sent, %s heard, %s failed, %s waiting.", n.sent, n.heard, n.failed, W.QueueLength()))
 end
 
 ---------------------------------------------------------------------------
@@ -567,9 +567,9 @@ local function selfTest()
 		if not c.ok then failed[#failed + 1] = c.name .. (c.detail and (" (" .. c.detail .. ")") or "") end
 	end
 	if #failed == 0 then
-		say("All " .. #list .. " checks passed.")
+		say(W.Lf("All %s checks passed.", #list))
 	else
-		say(#failed .. " of " .. #list .. " checks failed: " .. table.concat(failed, "; "))
+		say(W.Lf("%s of %s checks failed: %s", #failed, #list, table.concat(failed, "; ")))
 	end
 end
 
@@ -602,7 +602,7 @@ local function run(msg)
 		why()
 	elseif cmd == "advanced" then
 		W.SetAdvanced(not W.Advanced())
-		say("Advanced mode: " .. (W.Advanced() and "on" or "off") .. ".")
+		say(W.Advanced() and W.L["Advanced mode: on."] or W.L["Advanced mode: off."])
 	elseif cmd == "updates" then
 		updates(rest)
 	elseif cmd == "bug" then
