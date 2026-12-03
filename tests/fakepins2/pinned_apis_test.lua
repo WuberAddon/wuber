@@ -3,6 +3,7 @@
 -- Cross-checked against FAKE-GAPS.md, tests/harness.lua, and Blizzard UI 1.60.1.71037 source.
 local T = ...
 local H = T.H
+local SRC = dofile(T.dir .. "/lib/srctext.lua") -- (anchors) citations by statement text
 local rawTest, eq, ok = T.test, T.eq, T.ok
 
 local registered = {}
@@ -28,125 +29,125 @@ local PINS = {
 		rank = 1,
 		api = ":SetPoint",
 		ledgerCalls = 1514,
-		wuberFirst = "Wuber/Theme/Tokens.lua:707",
-		harness = "tests/harness.lua:906",
+		wuberFirst = "Wuber/Theme/Tokens.lua", wuberText = "p.TL:SetPoint(\"TOPLEFT\", to, \"TOPLEFT\", -out, out)",
+		harness = "tests/harness.lua",
 		harnessToken = "function Region:SetPoint(",
 		blizzDoc = "Blizzard_APIDocumentationGenerated/SimpleScriptRegionResizingAPIDocumentation.lua:135",
 		blizzUI = "Blizzard_SharedXMLBase/AnchorUtil.lua:47",
 		fakeGap = "FAKE-GAPS job 102 ('A size of 0 before the first layout'): fake computes anchored rect immediately instead of waiting for a layout pass; protected frame in combat fires ADDON_ACTION_BLOCKED",
-		test = "fakepins2 b20 :SetPoint [tests/harness.lua:906 | Blizzard_APIDocumentationGenerated/SimpleScriptRegionResizingAPIDocumentation.lua:135]: overloads, same-point overwrite, immediate two-anchor span, cycle rejection, and combat lockdown",
+		test = "fakepins2 b20 :SetPoint [tests/harness.lua | Blizzard_APIDocumentationGenerated/SimpleScriptRegionResizingAPIDocumentation.lua:135]: overloads, same-point overwrite, immediate two-anchor span, cycle rejection, and combat lockdown",
 	},
 	{
 		rank = 2,
 		api = ":Hide",
 		ledgerCalls = 631,
-		wuberFirst = "Wuber/Theme/Tokens.lua:298",
-		harness = "tests/harness.lua:794",
+		wuberFirst = "Wuber/Theme/Tokens.lua", wuberText = "f:Hide()",
+		harness = "tests/harness.lua",
 		harnessToken = "function Region:Hide()",
 		blizzDoc = "Blizzard_APIDocumentationGenerated/SimpleFrameAPIDocumentation.lua:687",
 		blizzUI = "Blizzard_APIDocumentationGenerated/SimpleScriptRegionAPIDocumentation.lua:357",
 		fakeGap = "FAKE-GAPS job 102 ('Animations on hidden frames') & D4-G01: hiding stops OnUpdate and fires OnHide once on newly hidden subtree frames while keeping playing AnimationGroups running; hiding mirrored GameTooltip hides WuberTip; protected frame in combat is blocked",
-		test = "fakepins2 b20 :Hide [tests/harness.lua:794 | Blizzard_APIDocumentationGenerated/SimpleFrameAPIDocumentation.lua:687]: void return, OnHide transition idempotence, child visibility propagation, WuberTip mirror, and combat lockdown",
+		test = "fakepins2 b20 :Hide [tests/harness.lua | Blizzard_APIDocumentationGenerated/SimpleFrameAPIDocumentation.lua:687]: void return, OnHide transition idempotence, child visibility propagation, WuberTip mirror, and combat lockdown",
 	},
 	{
 		rank = 3,
 		api = ":SetText",
 		ledgerCalls = 541,
-		wuberFirst = "Wuber/Theme/Widgets.lua:311",
-		harness = "tests/harness.lua:1383",
+		wuberFirst = "Wuber/Theme/Widgets.lua", wuberText = "b.label:SetText(text or \"\")",
+		harness = "tests/harness.lua",
 		harnessToken = "function FontString:SetText(",
 		blizzDoc = "Blizzard_APIDocumentationGenerated/SimpleFontStringAPIDocumentation.lua:664",
 		blizzUI = "Blizzard_SharedXML/Shared/InputBox/InputBoxTemplates.lua:110",
 		fakeGap = "FAKE-GAPS C60r-3 & 2.4.8.1 hunt sweep: FontString:SetText('') leaves GetText() as '' (not nil) and requires SetFont first; EditBox:SetText clears HighlightText, fires OnTextChanged(self, false), and does not truncate to SetMaxLetters",
-		test = "fakepins2 b20 :SetText [tests/harness.lua:1383 | Blizzard_APIDocumentationGenerated/SimpleFontStringAPIDocumentation.lua:664]: FontString font requirement and empty-string return, Button lazy FontString, and EditBox OnTextChanged and SetMaxLetters gap",
+		test = "fakepins2 b20 :SetText [tests/harness.lua | Blizzard_APIDocumentationGenerated/SimpleFontStringAPIDocumentation.lua:664]: FontString font requirement and empty-string return, Button lazy FontString, and EditBox OnTextChanged and SetMaxLetters gap",
 	},
 	{
 		rank = 4,
 		api = ":ClearAllPoints",
 		ledgerCalls = 440,
-		wuberFirst = "Wuber/Theme/Anim.lua:727",
-		harness = "tests/harness.lua:943",
+		wuberFirst = "Wuber/Theme/Anim.lua", wuberText = "frame:ClearAllPoints()",
+		harness = "tests/harness.lua",
 		harnessToken = "function Region:ClearAllPoints()",
 		blizzDoc = "Blizzard_APIDocumentationGenerated/SimpleScriptRegionResizingAPIDocumentation.lua:22",
 		blizzUI = "Blizzard_SharedXML/RegionUtil.lua:101",
 		fakeGap = "FAKE-GAPS ING-01 / A1: ClearAllPoints immediately invalidates the rect so GetLeft/GetCenter/GetRect/GetPoint return zero values (MayReturnNothing) while explicit SetSize width/height stay stored; protected frame in combat is blocked",
-		test = "fakepins2 b20 :ClearAllPoints [tests/harness.lua:943 | Blizzard_APIDocumentationGenerated/SimpleScriptRegionResizingAPIDocumentation.lua:22]: immediate rect invalidation, zero-return edge getters, dependency release, and combat lockdown",
+		test = "fakepins2 b20 :ClearAllPoints [tests/harness.lua | Blizzard_APIDocumentationGenerated/SimpleScriptRegionResizingAPIDocumentation.lua:22]: immediate rect invalidation, zero-return edge getters, dependency release, and combat lockdown",
 	},
 	{
 		rank = 5,
 		api = ":SetWidth",
 		ledgerCalls = 363,
-		wuberFirst = "Wuber/Theme/Tokens.lua:780",
-		harness = "tests/harness.lua:982",
+		wuberFirst = "Wuber/Theme/Tokens.lua", wuberText = "self.parts[1]:SetWidth(h / 2)",
+		harness = "tests/harness.lua",
 		harnessToken = "function Region:SetWidth(",
 		blizzDoc = "Blizzard_APIDocumentationGenerated/SimpleScriptRegionResizingAPIDocumentation.lua:175",
 		blizzUI = "Blizzard_SharedXML/PixelUtil.lua:39",
 		fakeGap = "FAKE-GAPS Round 29 & Round 31: FontString:SetWidth sets H.textRoom so narrow single-line text flips IsTruncated() true (driving Wuber T.Fit shrink) while SetWidth(0) leaves room unbounded; Frame:SetWidth fires OnSizeChanged(w, h or 0)",
-		test = "fakepins2 b20 :SetWidth [tests/harness.lua:982 | Blizzard_APIDocumentationGenerated/SimpleScriptRegionResizingAPIDocumentation.lua:175]: OnSizeChanged default height, FontString truncation room and T.Fit shrink, and combat lockdown",
+		test = "fakepins2 b20 :SetWidth [tests/harness.lua | Blizzard_APIDocumentationGenerated/SimpleScriptRegionResizingAPIDocumentation.lua:175]: OnSizeChanged default height, FontString truncation room and T.Fit shrink, and combat lockdown",
 	},
 	{
 		rank = 6,
 		api = ":SetSize",
 		ledgerCalls = 361,
-		wuberFirst = "Wuber/Theme/Tokens.lua:652",
-		harness = "tests/harness.lua:984",
+		wuberFirst = "Wuber/Theme/Tokens.lua", wuberText = "t:SetSize(size or 16, size or 16)", wuberAfter = "-- A white glyph from Media (summon, ride, check, star, close, back, search, ...), tinted.",
+		harness = "tests/harness.lua",
 		harnessToken = "function Region:SetSize(",
 		blizzDoc = "Blizzard_APIDocumentationGenerated/SimpleScriptRegionResizingAPIDocumentation.lua:163",
 		blizzUI = "Blizzard_SharedXML/PixelUtil.lua:49",
 		fakeGap = "FAKE-GAPS job 102: SetSize updates GetWidth/GetHeight immediately, coalesces OnSizeChanged into one call only when dimensions change, yields to two-point opposite anchors until cleared, and blocks protected frames in combat",
-		test = "fakepins2 b20 :SetSize [tests/harness.lua:984 | Blizzard_APIDocumentationGenerated/SimpleScriptRegionResizingAPIDocumentation.lua:163]: single OnSizeChanged dispatch, idempotence, two-anchor span override, strict numeric args, and combat lockdown",
+		test = "fakepins2 b20 :SetSize [tests/harness.lua | Blizzard_APIDocumentationGenerated/SimpleScriptRegionResizingAPIDocumentation.lua:163]: single OnSizeChanged dispatch, idempotence, two-anchor span override, strict numeric args, and combat lockdown",
 	},
 	{
 		rank = 7,
 		api = ":Show",
 		ledgerCalls = 305,
-		wuberFirst = "Wuber/Theme/Tokens.lua:682",
-		harness = "tests/harness.lua:790",
+		wuberFirst = "Wuber/Theme/Tokens.lua", wuberText = "if shown then t:Show() else t:Hide() end",
+		harness = "tests/harness.lua",
 		harnessToken = "function Region:Show()",
 		blizzDoc = "Blizzard_APIDocumentationGenerated/SimpleFrameAPIDocumentation.lua:1539",
 		blizzUI = "Blizzard_APIDocumentationGenerated/SimpleScriptRegionAPIDocumentation.lua:751",
 		fakeGap = "FAKE-GAPS #234 & D4-G01: frames start shown so Show() is a no-op until hidden; showing under a hidden parent defers OnShow until ancestor shows; SetToplevel raises above visible peers in strata; protected frame in combat is blocked",
-		test = "fakepins2 b20 :Show [tests/harness.lua:790 | Blizzard_APIDocumentationGenerated/SimpleFrameAPIDocumentation.lua:1539]: default shown state, hidden-parent OnShow deferral, SetToplevel strata raise, tooltip-hook guard, and combat lockdown",
+		test = "fakepins2 b20 :Show [tests/harness.lua | Blizzard_APIDocumentationGenerated/SimpleFrameAPIDocumentation.lua:1539]: default shown state, hidden-parent OnShow deferral, SetToplevel strata raise, tooltip-hook guard, and combat lockdown",
 	},
 	{
 		rank = 8,
 		api = ":IsShown",
 		ledgerCalls = 275,
-		wuberFirst = "Wuber/Core/Flights.lua:646",
-		harness = "tests/harness.lua:806",
+		wuberFirst = "Wuber/Core/Flights.lua", wuberText = "if type(f.IsShown) == \"function\" and W.Plain(call(f.IsShown, f)) == true then W.Safe(\"flight map shown\", mapShown) end",
+		harness = "tests/harness.lua",
 		harnessToken = "function Region:IsShown()",
 		blizzDoc = "Blizzard_APIDocumentationGenerated/SimpleFrameAPIDocumentation.lua:915",
 		blizzUI = "Blizzard_APIDocumentationGenerated/SimpleScriptRegionAPIDocumentation.lua:568",
 		fakeGap = "FAKE-GAPS #233 (SecretReturnsForAspect Shown): IsShown returns strict boolean for own flag even when parent is hidden, works on protected frames in combat, and returns secret value on client:secretFrame (filtered to nil by W.Plain)",
-		test = "fakepins2 b20 :IsShown [tests/harness.lua:806 | Blizzard_APIDocumentationGenerated/SimpleFrameAPIDocumentation.lua:915]: strict boolean return, own flag vs hidden parent, combat read safety, and SecretAspect.Shown secret return",
+		test = "fakepins2 b20 :IsShown [tests/harness.lua | Blizzard_APIDocumentationGenerated/SimpleFrameAPIDocumentation.lua:915]: strict boolean return, own flag vs hidden parent, combat read safety, and SecretAspect.Shown secret return",
 	},
 	{
 		rank = 9,
 		api = ":SetHeight",
 		ledgerCalls = 163,
-		wuberFirst = "Wuber/Theme/Tokens.lua:814",
-		harness = "tests/harness.lua:983",
+		wuberFirst = "Wuber/Theme/Tokens.lua", wuberText = "s:SetHeight(h or 32)",
+		harness = "tests/harness.lua",
 		harnessToken = "function Region:SetHeight(",
 		blizzDoc = "Blizzard_APIDocumentationGenerated/SimpleScriptRegionResizingAPIDocumentation.lua:124",
 		blizzUI = "Blizzard_SharedXML/PixelUtil.lua:44",
 		fakeGap = "FAKE-GAPS Round 29 & Round 30: FontString:SetHeight imposes a line cap via H.textTall (size * 1.2 per line) so wrapped multi-line text flips IsTruncated() true until height grows; Frame:SetHeight fires OnSizeChanged(w or 0, h) and blocks protected frames in combat",
-		test = "fakepins2 b20 :SetHeight [tests/harness.lua:983 | Blizzard_APIDocumentationGenerated/SimpleScriptRegionResizingAPIDocumentation.lua:124]: OnSizeChanged default width, wrapped FontString height-cap truncation, vertical anchor span override, and combat lockdown",
+		test = "fakepins2 b20 :SetHeight [tests/harness.lua | Blizzard_APIDocumentationGenerated/SimpleScriptRegionResizingAPIDocumentation.lua:124]: OnSizeChanged default width, wrapped FontString height-cap truncation, vertical anchor span override, and combat lockdown",
 	},
 	{
 		rank = 10,
 		api = ":SetVertexColor",
 		ledgerCalls = 159,
-		wuberFirst = "Wuber/Theme/Tokens.lua:653",
-		harness = "tests/harness.lua:1120",
+		wuberFirst = "Wuber/Theme/Tokens.lua", wuberText = "t:SetVertexColor(T.RGB(colour or \"white\"))", wuberAfter = "-- A white glyph from Media (summon, ride, check, star, close, back, search, ...), tinted.",
+		harness = "tests/harness.lua",
 		harnessToken = "function Layered:SetVertexColor(",
 		blizzDoc = "Blizzard_APIDocumentationGenerated/SimpleRegionAPIDocumentation.lua:191",
 		blizzUI = "Blizzard_SharedXML/NineSlice.lua:323",
 		fakeGap = "FAKE-GAPS design round 1 / lab-real-facts: SetVertexColor defaults nilable alpha to 1 on LayeredRegions (absent on Frame), holds drawn vertex alpha while an Alpha animation plays on the region or ancestor, and applies once stopped",
-		test = "fakepins2 b20 :SetVertexColor [tests/harness.lua:1120 | Blizzard_APIDocumentationGenerated/SimpleRegionAPIDocumentation.lua:191]: LayeredRegion inheritance, default alpha 1, held vertex alpha under playing Alpha animation, and arg validation",
+		test = "fakepins2 b20 :SetVertexColor [tests/harness.lua | Blizzard_APIDocumentationGenerated/SimpleRegionAPIDocumentation.lua:191]: LayeredRegion inheritance, default alpha 1, held vertex alpha under playing Alpha animation, and arg validation",
 	},
 }
 
--- 1. :SetPoint (tests/harness.lua:906; Blizzard_APIDocumentationGenerated/SimpleScriptRegionResizingAPIDocumentation.lua:135;
+-- 1. :SetPoint (tests/harness.lua; Blizzard_APIDocumentationGenerated/SimpleScriptRegionResizingAPIDocumentation.lua:135;
 --    Blizzard_SharedXMLBase/AnchorUtil.lua:47; Wuber/Theme/Tokens.lua:707)
 test(PINS[1].test, function()
 	local w, c, env = bare()
@@ -228,7 +229,7 @@ test(PINS[1].test, function()
 	T.clean(w)
 end)
 
--- 2. :Hide (tests/harness.lua:794; Blizzard_APIDocumentationGenerated/SimpleFrameAPIDocumentation.lua:687;
+-- 2. :Hide (tests/harness.lua; Blizzard_APIDocumentationGenerated/SimpleFrameAPIDocumentation.lua:687;
 --    Blizzard_APIDocumentationGenerated/SimpleScriptRegionAPIDocumentation.lua:357; Wuber/Theme/Tokens.lua:298)
 test(PINS[2].test, function()
 	local w, c, env = bare()
@@ -295,7 +296,7 @@ test(PINS[2].test, function()
 	T.clean(w)
 end)
 
--- 3. :SetText (tests/harness.lua:1383; Blizzard_APIDocumentationGenerated/SimpleFontStringAPIDocumentation.lua:664;
+-- 3. :SetText (tests/harness.lua; Blizzard_APIDocumentationGenerated/SimpleFontStringAPIDocumentation.lua:664;
 --    Blizzard_SharedXML/Shared/InputBox/InputBoxTemplates.lua:110; Wuber/Theme/Widgets.lua:311)
 test(PINS[3].test, function()
 	local w, _, env = bare()
@@ -352,7 +353,7 @@ test(PINS[3].test, function()
 	T.clean(w)
 end)
 
--- 4. :ClearAllPoints (tests/harness.lua:943; Blizzard_APIDocumentationGenerated/SimpleScriptRegionResizingAPIDocumentation.lua:22;
+-- 4. :ClearAllPoints (tests/harness.lua; Blizzard_APIDocumentationGenerated/SimpleScriptRegionResizingAPIDocumentation.lua:22;
 --    Blizzard_SharedXML/RegionUtil.lua:101; Wuber/Theme/Anim.lua:727)
 test(PINS[4].test, function()
 	local w, c, env = bare()
@@ -402,7 +403,7 @@ test(PINS[4].test, function()
 	T.clean(w)
 end)
 
--- 5. :SetSize (tests/harness.lua:984; Blizzard_APIDocumentationGenerated/SimpleScriptRegionResizingAPIDocumentation.lua:163;
+-- 5. :SetSize (tests/harness.lua; Blizzard_APIDocumentationGenerated/SimpleScriptRegionResizingAPIDocumentation.lua:163;
 --    Blizzard_SharedXML/PixelUtil.lua:49; Wuber/Theme/Tokens.lua:652)
 test(PINS[6].test, function()
 	local w, c, env = bare()
@@ -459,7 +460,7 @@ test(PINS[6].test, function()
 	T.clean(w)
 end)
 
--- 6. :SetWidth (tests/harness.lua:982; Blizzard_APIDocumentationGenerated/SimpleScriptRegionResizingAPIDocumentation.lua:175;
+-- 6. :SetWidth (tests/harness.lua; Blizzard_APIDocumentationGenerated/SimpleScriptRegionResizingAPIDocumentation.lua:175;
 --    Blizzard_SharedXML/PixelUtil.lua:39; Wuber/Theme/Tokens.lua:780)
 test(PINS[5].test, function()
 	local w = T.newWorld()
@@ -508,7 +509,7 @@ test(PINS[5].test, function()
 	T.clean(w)
 end)
 
--- 7. :Show (tests/harness.lua:790; Blizzard_APIDocumentationGenerated/SimpleFrameAPIDocumentation.lua:1539;
+-- 7. :Show (tests/harness.lua; Blizzard_APIDocumentationGenerated/SimpleFrameAPIDocumentation.lua:1539;
 --    Blizzard_APIDocumentationGenerated/SimpleScriptRegionAPIDocumentation.lua:751; Wuber/Theme/Tokens.lua:682)
 test(PINS[7].test, function()
 	local w, c, env = bare()
@@ -566,7 +567,7 @@ test(PINS[7].test, function()
 	T.clean(w)
 end)
 
--- 8. :IsShown (tests/harness.lua:806; Blizzard_APIDocumentationGenerated/SimpleFrameAPIDocumentation.lua:915;
+-- 8. :IsShown (tests/harness.lua; Blizzard_APIDocumentationGenerated/SimpleFrameAPIDocumentation.lua:915;
 --    Blizzard_APIDocumentationGenerated/SimpleScriptRegionAPIDocumentation.lua:568; Wuber/Core/Flights.lua:646)
 test(PINS[8].test, function()
 	local w = T.newWorld()
@@ -618,7 +619,7 @@ test(PINS[8].test, function()
 	T.clean(w)
 end)
 
--- 9. :SetVertexColor (tests/harness.lua:1120; Blizzard_APIDocumentationGenerated/SimpleRegionAPIDocumentation.lua:191;
+-- 9. :SetVertexColor (tests/harness.lua; Blizzard_APIDocumentationGenerated/SimpleRegionAPIDocumentation.lua:191;
 --    Blizzard_SharedXML/NineSlice.lua:323; Wuber/Theme/Tokens.lua:653)
 test(PINS[10].test, function()
 	local w, _, env = bare()
@@ -669,7 +670,7 @@ test(PINS[10].test, function()
 	T.clean(w)
 end)
 
--- 10. :SetHeight (tests/harness.lua:983; Blizzard_APIDocumentationGenerated/SimpleScriptRegionResizingAPIDocumentation.lua:124;
+-- 10. :SetHeight (tests/harness.lua; Blizzard_APIDocumentationGenerated/SimpleScriptRegionResizingAPIDocumentation.lua:124;
 --     Blizzard_SharedXML/PixelUtil.lua:44; Wuber/Theme/Tokens.lua:814)
 test(PINS[9].test, function()
 	local w, c, env = bare()
@@ -685,7 +686,7 @@ test(PINS[9].test, function()
 	f:SetHeight(64)
 	eq(#seen, 1, "repeating identical SetHeight fires no OnSizeChanged")
 
-	-- Wrapped FontString fixed height acts as a line cap via H.textTall (tests/harness.lua:1586, 1652-1658)
+	-- Wrapped FontString fixed height acts as a line cap via H.textTall (tests/harness.lua, 1652-1658)
 	local fs = f:CreateFontString(nil, "OVERLAY")
 	fs:SetFont("Fonts\\FRIZQT__.TTF", 10, "")
 	fs:SetWordWrap(true)
@@ -719,7 +720,7 @@ end)
 -- Gate / index test: programmatically ranks all Wuber client/widget APIs (from both tests/fixtures/client/api/*.lua
 -- and a live token scan of Wuber/Wuber.toc), filters out APIs already pinned in tests/fakegame/google_b2_assumptions_test.lua
 -- or tests/rec/real_*_test.lua, and verifies all 10 PINS entries, test names, and source citations.
-test("fakepins2 b20 gate [tests/harness.lua:367 | Blizzard_APIDocumentationGenerated/SimpleFrameAPIDocumentation.lua:4]: programmatic top-10 unpinned API ranking and citation index", function()
+test("fakepins2 b20 gate [tests/harness.lua | Blizzard_APIDocumentationGenerated/SimpleFrameAPIDocumentation.lua:4]: programmatic top-10 unpinned API ranking and citation index", function()
 	local root = T.dir .. "/.."
 	local S = assert(dofile(T.dir .. "/surface/apisurface.lua"))
 
@@ -741,24 +742,6 @@ test("fakepins2 b20 gate [tests/harness.lua:367 | Blizzard_APIDocumentationGener
 		local s = fh:read("*a")
 		fh:close()
 		return s
-	end
-
-	local function readLineAt(repoRelSpec)
-		local rel, lnStr = repoRelSpec:match("^([%w_./%-]+%.lua):(%d+)$")
-		local ln = tonumber(lnStr)
-		if not rel or not ln or ln < 1 then return nil, "bad repo spec " .. tostring(repoRelSpec) end
-		local fh = io.open(root .. "/" .. rel, "rb")
-		if not fh then return nil, "cannot open " .. rel end
-		local i = 0
-		for l in fh:lines() do
-			i = i + 1
-			if i == ln then
-				fh:close()
-				return (l:gsub("\r", ""))
-			end
-		end
-		fh:close()
-		return nil, rel .. " has fewer than " .. ln .. " lines"
 	end
 
 	local function lex(src)
@@ -1022,15 +1005,14 @@ test("fakepins2 b20 gate [tests/harness.lua:367 | Blizzard_APIDocumentationGener
 		ok(row.test:find(row.harness, 1, true) ~= nil, row.api .. " test name cites " .. row.harness)
 		ok(row.test:find(row.blizzDoc, 1, true) ~= nil, row.api .. " test name cites " .. row.blizzDoc)
 
-		local hLine, hErr = readLineAt(row.harness)
-		ok(hLine ~= nil, row.api .. " harness citation valid: " .. tostring(hErr))
-		ok(hLine and hLine:find(row.harnessToken, 1, true) ~= nil,
-			row.api .. " harness line mismatch at " .. row.harness .. ": " .. tostring(hLine))
+		-- (anchors) a citation names its line by the statement text, never a line number (tests/lib/srctext.lua)
+		local hLn, hErr = SRC.find(row.harness, row.harnessToken)
+		ok(hLn ~= nil, row.api .. " harness citation valid: " .. tostring(hErr))
 
-		local wLine, wErr = readLineAt(row.wuberFirst)
+		local wLn, wLine = SRC.find(row.wuberFirst, row.wuberText, row.wuberAfter)
 		local bareMethod = row.api:gsub("^:", "")
-		ok(wLine ~= nil, row.api .. " Wuber first-call citation valid: " .. tostring(wErr))
-		ok(wLine and wLine:find(bareMethod, 1, true) ~= nil,
+		ok(wLn ~= nil, row.api .. " Wuber first-call citation valid: " .. tostring(wLine))
+		ok(wLn and wLine:find(bareMethod, 1, true) ~= nil,
 			row.api .. " Wuber line mismatch at " .. row.wuberFirst .. ": " .. tostring(wLine))
 
 		for _, bspec in ipairs({ row.blizzDoc, row.blizzUI }) do
@@ -1051,9 +1033,9 @@ test("fakepins2 b20 gate [tests/harness.lua:367 | Blizzard_APIDocumentationGener
 		ok(not raw:find("Player%-%d+%-%x%x%x%x%x%x"), "no real Player GUID in " .. fname)
 		for tname in raw:gmatch('\ntest%(%s*"([^"]+)"') do
 			ok(tname:find("^fakepins2 b20 ") ~= nil, "test prefix in " .. fname .. ": " .. tname)
-			local hspec = tname:match("(tests/harness%.lua:%d+)")
+			local hspec = tname:match("(tests/harness%.lua)")
 			local bspec = tname:match("(Blizzard_[%w_]+/[%w_./%-]+%.lua:%d+)")
-			ok(hspec ~= nil and readLineAt(hspec) ~= nil, "valid tests/harness.lua:<line> in test name: " .. tname)
+			ok(hspec ~= nil and SRC.lines(hspec) ~= nil, "the test name cites tests/harness.lua: " .. tname)
 			ok(bspec ~= nil, "valid Blizzard_.../....lua:<line> in test name: " .. tname)
 		end
 	end

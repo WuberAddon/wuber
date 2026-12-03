@@ -49,7 +49,7 @@ end
 
 for _, row in ipairs(PROBES) do
 	if not row.skip then
-		local label = row.srcMatch and (row.id .. " [" .. row.srcMatch .. "]") or row.id
+		local label = row.srcMatch and (row.id .. " [" .. (row.srcName or row.srcMatch) .. "]") or row.id
 		test("b4 probe: " .. label .. " (" .. row.on .. ")", function()
 			local ctx = Lib.newWorld()
 			local s = findScreen(ctx, row.on)
