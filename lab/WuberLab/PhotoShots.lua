@@ -57,6 +57,47 @@ local function epoch() return num(call(time)) or 0 end
 local DEMO_ME = "Mia Runner"
 local DEMO_FOUNDER, DEMO_FOUNDER_KEY = "Nia Quill", "nia quill"
 
+-- (finding 2) Wuber's own words for the staged screens: the same keys Wuber's Drive/Plan.lua reads, through the
+-- addon's W.L / W.Lf / W.Plural / W.Money, so a German client shows German (the tour judges it). Without W.Lf, W.L or
+-- W.Plural (an older Wuber), or on an English client: the plain English, formatted, byte for byte what the tour showed.
+local function say(W, key)
+	local ok, v = pcall(function() return W.L[key] end)
+	if ok and type(v) == "string" and v ~= "" then return v end
+	return key
+end
+local function sayf(W, key, ...)
+	if fn(W, "Lf") then
+		local ok, v = pcall(W.Lf, key, ...)
+		if ok and type(v) == "string" then return v end
+	end
+	local ok, v = pcall(string.format, key, ...)
+	return ok and v or key
+end
+local function sayn(W, n, one, many)
+	if fn(W, "Plural") then
+		local ok, v = pcall(W.Plural, n, one, many)
+		if ok and type(v) == "string" then return v end
+	end
+	local ok, v = pcall(string.format, n == 1 and one or many, n)
+	return ok and v or many
+end
+-- an amount as Wuber's W.Money shows it (english: what it gives on an English client)
+local function gold(W, copper, english)
+	if fn(W, "Money") then
+		local ok, v = pcall(W.Money, copper)
+		if ok and type(v) == "string" then return v end
+	end
+	return english
+end
+-- the summon plan's title and sub as Drive/Plan.lua builds them: "Summon <name>", "click: ..." and the shard count
+local function summonPlan(W, name, head, shards, extra)
+	local sub = say(W, head)
+	if shards then sub = sub .. "  -  " .. sayf(W, "%s shards", shards) end
+	local p = { type = "macro", color = "go", title = sayf(W, "Summon %s", name), sub = sub }
+	for k, v in pairs(extra or {}) do p[k] = v end
+	return p
+end
+
 -- a Wuber tooltip (T.Tip) shown as if the mouse were over the frame; hidden by L.PhotoReset
 local function tipOn(W, frame)
 	local T = W.Theme
@@ -604,7 +645,7 @@ local function console(W, opts)
 	stub(DR, "SkipTarget", function() if opts.open and cs[1] then return cs[1], "cast" end return nil end)
 	if opts.demand then bounty(W, nil, DEMAND) end
 	if opts.danger then stub(DR, "DangerLevel", function() return opts.danger, 40 end) end
-	plan(DR, opts.plan)
+	plan(DR, type(opts.plan) == "function" and opts.plan(W) or opts.plan)
 	if not openApp(W) then return "W.UI.Show is missing" end
 	closeOverlays(W)
 	closeSheets(W)
@@ -626,7 +667,7 @@ end
 
 local function openConsole(W, extra)
 	local o = { open = true, queue = demoQueue(),
-		plan = { type = "macro", color = "go", title = "Summon Dan", sub = "click: targets and casts  -  12 shards" } }
+		plan = function(W) return summonPlan(W, "Dan", "click: targets and casts", 12) end }
 	for k, v in pairs(extra or {}) do o[k] = v end
 	return console(W, o)
 end
@@ -658,7 +699,7 @@ local function earningsBase(W, mode)
 		if mode == "sparse" and L.PhotoSparseLog then alt = L.PhotoSparseLog(epoch()) end
 		tour.alt = alt
 	end
-	local r = console(W, { open = false, queue = {}, plan = { color = "off", title = "Closed", sub = "" } })
+	local r = console(W, { open = false, queue = {}, plan = function(W) return { color = "off", title = say(W, "Closed"), sub = "" } end })
 	if r ~= true then return r end
 	-- (round 13, I33) Wuber's own sums over the demo log (driverBase put it in place): the summary, the
 	-- bars, the heatmap and the best and missed hours all come from the same rides. A new driver: an
@@ -1379,16 +1420,16 @@ L.PHOTO_SCREENS = {
 		return openConsole(W)
 	end },
 	{ id = "button_summoning", side = "driver", unfold = true, title = "Big button: summoning", run = function(W)
-		return openConsole(W, { queue = summoningDan(W), plan = { color = "wait", title = "Summoning Dan", sub = "two clickers on the portal" } })
+		return openConsole(W, { queue = summoningDan(W), plan = function(W) return { color = "wait", title = sayf(W, "Summoning %s", "Dan"), sub = "two clickers on the portal" } end })
 	end },
 	{ id = "button_portal", side = "driver", unfold = true, title = "Big button: click the portal", run = function(W)
-		return openConsole(W, { queue = summoningDan(W, "vex ember"), plan = { type = "macro", color = "alert", title = "CLICK THE PORTAL", sub = "right-click the portal (Vex Ember is casting)" } })
+		return openConsole(W, { queue = summoningDan(W, "vex ember"), plan = function(W) return { type = "macro", color = "alert", title = say(W, "CLICK THE PORTAL"), sub = sayf(W, "right-click the portal (%s is casting)", "Vex Ember") } end })
 	end },
 	{ id = "button_waiting", side = "driver", unfold = true, title = "Big button: waiting for the fare", run = function(W)
-		return openConsole(W, { plan = { color = "wait", title = "Waiting for Eve's 50s", sub = "Eve is here · waiting for the trade" } })
+		return openConsole(W, { plan = function(W) return { color = "wait", title = sayf(W, "Waiting for %s's %s", "Eve", gold(W, 5000, "50s")), sub = "Eve is here · waiting for the trade" } end })
 	end },
 	{ id = "console_closed", side = "driver", unfold = true, title = "Driver console: closed", run = function(W)
-		return console(W, { open = false, queue = {}, plan = { color = "off", title = "Closed", sub = "tap Open to take riders" } })
+		return console(W, { open = false, queue = {}, plan = function(W) return { color = "off", title = say(W, "Closed"), sub = "tap Open to take riders" } end })
 	end },
 	{ id = "menu_chat", side = "driver", title = "Row menu for a rider from chat: Send \"Get Wuber\"", run = function(W)
 		local D = W.Driver
@@ -1433,8 +1474,7 @@ L.PHOTO_SCREENS = {
 			local q = demoQueue()
 			q[2] = { name = "Eve Night", key = "eve night", state = "joined", source = "wuber", wuberRide = PASS_RIDE,
 				wuberBuyer = W.myKey or "anita lift", at = now() - 30, price = 5000, paid = 0 }
-			return openConsole(W, { queue = q, plan = { type = "macro", color = "go", title = "Summon Eve",
-				sub = "click: targets and casts  -  12 shards" } })
+			return openConsole(W, { queue = q, plan = function(W) return summonPlan(W, "Eve", "click: targets and casts", 12) end })
 		end,
 		post = function(W)
 			local r = queueRow(W, "Eve Night")
@@ -1464,7 +1504,7 @@ L.PHOTO_SCREENS = {
 	-- (job 041) not a Warlock: the Drive tab's setup, a Warlock friend or your own Warlock (an alt) casts
 	{ id = "wizard_notlock", side = "driver", video = true, title = "Not a Warlock: the setup's first step, \"My own Warlock (multibox)\" picked",
 		run = function(W)
-			local r = console(W, { open = false, queue = {}, plan = { color = "off", title = "Closed", sub = "tap Open to take riders" } })
+			local r = console(W, { open = false, queue = {}, plan = function(W) return { color = "off", title = say(W, "Closed"), sub = "tap Open to take riders" } end })
 			if r ~= true then return r end
 			notLock(W)
 			return true
@@ -1472,7 +1512,7 @@ L.PHOTO_SCREENS = {
 		post = function(W) return wizardAt(W, 1, "multi") end },
 	{ id = "wizard_summoner", side = "driver", video = true, title = "Not a Warlock: \"Who summons?\", two Warlocks of the crew ticked in order",
 		run = function(W)
-			local r = console(W, { open = false, queue = {}, plan = { color = "off", title = "Closed", sub = "tap Open to take riders" } })
+			local r = console(W, { open = false, queue = {}, plan = function(W) return { color = "off", title = say(W, "Closed"), sub = "tap Open to take riders" } end })
 			if r ~= true then return r end
 			notLock(W)
 			return true
@@ -1487,8 +1527,7 @@ L.PHOTO_SCREENS = {
 	{ id = "raid", side = "driver", unfold = true, title = "Raid summons console", run = function(W)
 		local DR = W.Drive
 		local t0 = now()
-		local r = console(W, { open = true, queue = {}, plan = { type = "macro", color = "go", title = "Summon Dan",
-			sub = "click: calls the clickers, targets and casts" } })
+		local r = console(W, { open = true, queue = {}, plan = function(W) return summonPlan(W, "Dan", "click: calls the clickers, targets and casts") end })
 		if r ~= true then return r end
 		stub(DR, "Mode", function() return "raid" end)
 		stub(DR, "SetMode", function() return true end)
@@ -1532,7 +1571,7 @@ L.PHOTO_SCREENS = {
 	{ id = "shift", side = "driver", title = "End-of-shift card: the fair split", run = function(W)
 		local D = W.Driver
 		if not fn(D, "ShowSheet") then return "W.Driver.ShowSheet is missing" end
-		local r = console(W, { open = false, queue = {}, plan = { color = "off", title = "Closed", sub = "tap Open to take riders" } })
+		local r = console(W, { open = false, queue = {}, plan = function(W) return { color = "off", title = say(W, "Closed"), sub = "tap Open to take riders" } end })
 		if r ~= true then return r end
 		-- (round 13, I11/I33) the demo shift as Wuber sums it from the demo log, and its fair split
 		local DR = W.Drive
@@ -1546,12 +1585,12 @@ L.PHOTO_SCREENS = {
 		return true
 	end },
 	{ id = "messages", side = "driver", unfold = true, title = "Messages", run = function(W)
-		local r = console(W, { open = false, queue = {}, plan = { color = "off", title = "Closed", sub = "" } })
+		local r = console(W, { open = false, queue = {}, plan = function(W) return { color = "off", title = say(W, "Closed"), sub = "" } end })
 		if r ~= true then return r end
 		return driveScreen(W, "messages")
 	end },
 	{ id = "messages_edit", side = "driver", unfold = true, title = "Messages: the editor, a chip's tooltip", run = function(W)
-		local r = console(W, { open = false, queue = {}, plan = { color = "off", title = "Closed", sub = "" } })
+		local r = console(W, { open = false, queue = {}, plan = function(W) return { color = "off", title = say(W, "Closed"), sub = "" } end })
 		if r ~= true then return r end
 		r = driveScreen(W, "messages")
 		if r ~= true then return r end
@@ -1782,34 +1821,34 @@ L.PHOTO_GATED = {
 -- rows and its Pause / gauge / Close line. The words are Wuber's own (copied from Plan.lua, the demo
 -- names): the 20 Nov bug (a sub cut to one line, a shard gauge covered by the Resume pill) showed in
 -- exactly these, and no shot showed them. o: open (default true), paused, queue = "demo" | "none" |
--- "summoning", raid, cantpause (the "Warlocks pause" label), plan = { color, title, sub, type }.
+-- "summoning", raid, cantpause (the "Warlocks pause" label), plan = { color, title, sub, type } or a function(W) returning one (the words are Wuber's, read at the shot).
 L.PHOTO_FLOATS = {
-	{ "open", "Open, waiting for riders", { queue = "none", plan = { title = "Open - waiting for riders", sub = "50s to Undercity - whisper word: summon" } } },
-	{ "paused", "Paused (the 20 Nov bug: Resume pill and the gauge)", { paused = true, queue = "none", plan = { color = "wait", title = "Paused", sub = "nobody new is invited: tap Resume" } } },
-	{ "paused_queue", "Paused with a queue", { paused = true, plan = { color = "wait", title = "Paused - 3 waiting", sub = "nobody new is invited: tap Resume" } } },
-	{ "summon_sent", "Summon sent, waiting for them to accept", { queue = "summoning", plan = { color = "wait", title = "Summon sent to Dan", sub = "waiting for them to accept it" } } },
-	{ "invited", "Invited, waiting for them to join", { plan = { title = "Invited Dan", sub = "waiting for them to join the group" } } },
-	{ "arrived", "Arrived: waiting for the gold", { plan = { color = "wait", title = "Waiting for Eve's 50s", sub = "they open a trade with any of you and type the gold" } } },
-	{ "queued", "Queued: the invite goes out", { plan = { title = "Dan is in the queue", sub = "the invite goes out as soon as there is room" } } },
-	{ "queued_member", "Queued, a crew member's console", { plan = { title = "Dan is in the queue", sub = "the group leader invites" } } },
-	{ "summon", "Summon: click targets and casts", { plan = { type = "macro", color = "go", title = "Summon Dan", sub = "click: tells the price, targets and casts" } } },
-	{ "trade_accept", "Accept the trade", { plan = { type = "macro", color = "go", title = "Accept 50s from Eve", sub = "click: accepts the trade" } } },
-	{ "trade_accept_hand", "Accept by hand", { plan = { color = "go", title = "Accept 50s from Eve", sub = "click Trade in the trade window" } } },
-	{ "trade_waiting", "Waiting for them to accept the trade", { plan = { color = "wait", title = "Waiting for Eve to accept", sub = "50s is in the trade window" } } },
-	{ "trade_offer", "Trade: offers less than due", { plan = { color = "wait", title = "Eve offers 30s", sub = "50s is due - accept by hand if that is fine" } } },
-	{ "portal_click", "Click the portal", { queue = "summoning_vex", plan = { type = "macro", color = "alert", title = "CLICK THE PORTAL", sub = "right-click the portal (Vex Ember is casting)" } } },
-	{ "crew_summons", "The crew summons (click the portal here)", { plan = { color = "wait", title = "Vex Ember summons Dan", sub = "click the portal here when it opens" } } },
-	{ "crew_clicks", "Summoning: the crew clicks the portal", { queue = "summoning", plan = { color = "wait", title = "Summoning Dan", sub = "your crew clicks the portal" } } },
-	{ "no_shards", "No Soul Shards", { shards = 0, plan = { color = "wait", title = "No Soul Shards on this Warlock", sub = "summon Dan from another window" } } },
-	{ "lead", "Give lead", { plan = { type = "macro", color = "go", title = "Give lead to Vex Ember", sub = "click: makes Vex Ember the group leader, so riders get their invites" } } },
-	{ "cantpause", "Open, a crew helper: Warlocks pause", { cantpause = true, helper = true, plan = { title = "Open - waiting for riders", sub = "50s to Undercity - whisper word: summon" } } },
-	{ "combat", "Paused during combat", { plan = { paused = true, color = "off", title = "Paused during combat", sub = "the button works again after the fight" } } },
-	{ "closed", "Closed with riders still listed: tap Open", { open = false, plan = { color = "off", title = "Closed", sub = "tap Open in Wuber's Drive tab", below = "tap Open below" } } },
-	{ "raid_summon", "Raid: summon, clickers, shards", { raid = true, plan = { type = "macro", color = "go", title = "Summon Dan", sub = "click: calls the clickers, targets and casts  -  12 shards" } } },
-	{ "raid_paused", "Raid: paused", { raid = true, paused = true, plan = { color = "wait", title = "Paused - 3 waiting", sub = "nobody is summoned: tap Resume" } } },
-	{ "raid_wants", "Raid: raiders want a summon", { raid = true, plan = { color = "wait", title = "3 raiders want a summon", sub = "your summoners take them in turn" } } },
-	{ "raid_idle", "Raid: nobody waiting", { raid = true, queue = "none", plan = { title = "Raid summons - nobody waiting", sub = "raiders say 123 in raid chat to ask" } } },
-	{ "raid_stopped", "Raid: stopped (Start)", { raid = true, open = false, plan = { color = "off", title = "Raid summons stopped", sub = "tap Start in Wuber's Drive tab", below = "tap Start below" } } },
+	{ "open", "Open, waiting for riders", { queue = "none", plan = function(W) return { title = say(W, "Open - waiting for riders"), sub = sayf(W, "%s to %s - whisper word: %s", gold(W, 5000, "50s"), "Undercity", "summon") } end } },
+	{ "paused", "Paused (the 20 Nov bug: Resume pill and the gauge)", { paused = true, queue = "none", plan = function(W) return { color = "wait", title = say(W, "Paused"), sub = say(W, "nobody new is invited: tap Resume") } end } },
+	{ "paused_queue", "Paused with a queue", { paused = true, plan = function(W) return { color = "wait", title = sayf(W, "Paused - %s waiting", 3), sub = say(W, "nobody new is invited: tap Resume") } end } },
+	{ "summon_sent", "Summon sent, waiting for them to accept", { queue = "summoning", plan = function(W) return { color = "wait", title = sayf(W, "Summon sent to %s", "Dan"), sub = say(W, "waiting for them to accept it") } end } },
+	{ "invited", "Invited, waiting for them to join", { plan = function(W) return { title = sayf(W, "Invited %s", "Dan"), sub = say(W, "waiting for them to join the group") } end } },
+	{ "arrived", "Arrived: waiting for the gold", { plan = function(W) return { color = "wait", title = sayf(W, "Waiting for %s's %s", "Eve", gold(W, 5000, "50s")), sub = say(W, "they open a trade with any of you and type the gold") } end } },
+	{ "queued", "Queued: the invite goes out", { plan = function(W) return { title = sayf(W, "%s is in the queue", "Dan"), sub = say(W, "the invite goes out as soon as there is room") } end } },
+	{ "queued_member", "Queued, a crew member's console", { plan = function(W) return { title = sayf(W, "%s is in the queue", "Dan"), sub = say(W, "the group leader invites") } end } },
+	{ "summon", "Summon: click targets and casts", { plan = function(W) return summonPlan(W, "Dan", "click: tells the price, targets and casts") end } },
+	{ "trade_accept", "Accept the trade", { plan = function(W) return { type = "macro", color = "go", title = sayf(W, "Accept %s from %s", gold(W, 5000, "50s"), "Eve"), sub = say(W, "click: accepts the trade") } end } },
+	{ "trade_accept_hand", "Accept by hand", { plan = function(W) return { color = "go", title = sayf(W, "Accept %s from %s", gold(W, 5000, "50s"), "Eve"), sub = say(W, "click Trade in the trade window") } end } },
+	{ "trade_waiting", "Waiting for them to accept the trade", { plan = function(W) return { color = "wait", title = sayf(W, "Waiting for %s to accept", "Eve"), sub = sayf(W, "%s is in the trade window", gold(W, 5000, "50s")) } end } },
+	{ "trade_offer", "Trade: offers less than due", { plan = function(W) return { color = "wait", title = sayf(W, "%s offers %s", "Eve", gold(W, 3000, "30s")), sub = sayf(W, "%s is due - accept by hand if that is fine", gold(W, 5000, "50s")) } end } },
+	{ "portal_click", "Click the portal", { queue = "summoning_vex", plan = function(W) return { type = "macro", color = "alert", title = say(W, "CLICK THE PORTAL"), sub = sayf(W, "right-click the portal (%s is casting)", "Vex Ember") } end } },
+	{ "crew_summons", "The crew summons (click the portal here)", { plan = function(W) return { color = "wait", title = sayf(W, "%s summons %s", "Vex Ember", "Dan"), sub = say(W, "click the portal here when it opens") } end } },
+	{ "crew_clicks", "Summoning: the crew clicks the portal", { queue = "summoning", plan = function(W) return { color = "wait", title = sayf(W, "Summoning %s", "Dan"), sub = say(W, "your crew clicks the portal") } end } },
+	{ "no_shards", "No Soul Shards", { shards = 0, plan = function(W) return { color = "wait", title = say(W, "No Soul Shards on this Warlock"), sub = sayf(W, "summon %s from another window", "Dan") } end } },
+	{ "lead", "Give lead", { plan = function(W) return { type = "macro", color = "go", title = sayf(W, "Give lead to %s", "Vex Ember"), sub = sayf(W, "click: makes %s the group leader, so riders get their invites", "Vex Ember") } end } },
+	{ "cantpause", "Open, a crew helper: Warlocks pause", { cantpause = true, helper = true, plan = function(W) return { title = say(W, "Open - waiting for riders"), sub = sayf(W, "%s to %s - whisper word: %s", gold(W, 5000, "50s"), "Undercity", "summon") } end } },
+	{ "combat", "Paused during combat", { plan = function(W) return { paused = true, color = "off", title = say(W, "Paused during combat"), sub = say(W, "the button works again after the fight") } end } },
+	{ "closed", "Closed with riders still listed: tap Open", { open = false, plan = function(W) return { color = "off", title = say(W, "Closed"), sub = say(W, "tap Open in Wuber's Drive tab"), below = say(W, "tap Open below") } end } },
+	{ "raid_summon", "Raid: summon, clickers, shards", { raid = true, plan = function(W) return summonPlan(W, "Dan", "click: calls the clickers, targets and casts", 12) end } },
+	{ "raid_paused", "Raid: paused", { raid = true, paused = true, plan = function(W) return { color = "wait", title = sayf(W, "Paused - %s waiting", 3), sub = say(W, "nobody is summoned: tap Resume") } end } },
+	{ "raid_wants", "Raid: raiders want a summon", { raid = true, plan = function(W) return { color = "wait", title = sayn(W, 3, "%d raider wants a summon", "%d raiders want a summon"), sub = say(W, "your summoners take them in turn") } end } },
+	{ "raid_idle", "Raid: nobody waiting", { raid = true, queue = "none", plan = function(W) return { title = say(W, "Raid summons - nobody waiting"), sub = say(W, "raiders say 123 in raid chat to ask") } end } },
+	{ "raid_stopped", "Raid: stopped (Start)", { raid = true, open = false, plan = function(W) return { color = "off", title = say(W, "Raid summons stopped"), sub = say(W, "tap Start in Wuber's Drive tab"), below = say(W, "tap Start below") } end } },
 }
 
 local function floating(W, o)
@@ -1929,4 +1968,4 @@ L.PhotoShotKit = { once = once, mod = mod, refresh = refresh, driveRefresh = dri
 	closeOverlays = closeOverlays, openApp = openApp, rider = rider, shotStub = shotStub, demoDrivers = demoDrivers, homeBase = homeBase,
 	driverBase = driverBase, console = console, openConsole = openConsole, driveScreen = driveScreen, earningsBase = earningsBase,
 	scrollTo = scrollTo, panel = panel, settings = settings, notLock = notLock, wizardScreen = wizardScreen, wizardAt = wizardAt,
-	tipOff = tipOff }
+	tipOff = tipOff, say = say, sayf = sayf, sayn = sayn, gold = gold, summonPlan = summonPlan }

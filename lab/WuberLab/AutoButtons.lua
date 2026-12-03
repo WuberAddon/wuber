@@ -424,9 +424,16 @@ local function whereIs(want)
 		return sameWhere(want, got) or ("the window shows " .. whereText(got))
 	end
 end
-local function drawsText(plainText)
+-- (finding 29) plainText is the English; with fmt (a Wuber format key) and its argument the same sentence in the client's language
+-- is accepted too (W.Lf of the key), so a German screen is not failed for lacking English words
+local function drawsText(plainText, fmt, arg)
 	return function(W, ctx)
-		return ctx.texts:find(plainText, 1, true) and true or ("the window does not draw " .. plainText)
+		if ctx.texts:find(plainText, 1, true) then return true end
+		if fmt and P.sayf then
+			local own = P.sayf(W, fmt, arg)
+			if ctx.texts:find(own, 1, true) then return true end
+		end
+		return "the window does not draw " .. plainText
 	end
 end
 B.CLICK_LIST = {
@@ -436,7 +443,7 @@ B.CLICK_LIST = {
 		{ "Riding", expect = settingsSec("riding") }, { "Driving", expect = settingsSec("driving") },
 		{ "Map", expect = settingsSec("map") }, { "Sound and effects", expect = settingsSec("sound") } } },
 	{ screen = "earnings", labels = {
-		{ "30 days", expect = drawsText("last 30 days") } } },
+		{ "30 days", expect = drawsText("last 30 days", "Best hours, last %s days", 30) } } },
 }
 
 local function findButton(W, label)
@@ -447,7 +454,8 @@ local function findButton(W, label)
 		local ty = m(f, "GetObjectType")
 		if (ty == "Button" or ty == "CheckButton") and m(f, "IsVisible") == true then
 			local tx = textsOf(f)
-			if tx[1] == label then found = f return end
+			-- (finding 29) the label is the English key; the client shows W.L[key]
+			if tx[1] == label or (P.say and tx[1] == P.say(W, label)) then found = f return end
 		end
 		for _, c in ipairs(many(f, "GetChildren")) do walk(c, depth + 1) end
 	end
