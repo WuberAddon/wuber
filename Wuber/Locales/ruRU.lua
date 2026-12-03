@@ -374,7 +374,7 @@ L["Share after combat"] = "Поделитесь после боя"
 L["Not in combat."] = "Не в бою."
 
 -- UI/Window.lua
--- L["Warlocks who need people to click their portal. Offer to click for one."] = "Warlocks who need people to click their portal. Offer to click for one."
+L["Warlocks who need people to click their portal. Offer to click for one."] = "Чернокнижники, которым нужны люди, чтобы нажать на их портал. Предложите помощь одному из них."
 
 -- UI/Window.lua (not converted yet)
 L["Find a Warlock and book a summon."] = "Найдите чернокнижника и закажите призыв."
@@ -891,9 +891,9 @@ L["Shows this part of your month on the left."] = "Показывает эту �
 L["Your month"] = "Ваш месяц"
 
 -- UI/Settings/Rows.lua
--- L["A tab of Warlocks who need people to click their portal."] = "A tab of Warlocks who need people to click their portal."
--- L["Show the Clickers board"] = "Show the Clickers board"
--- L["Shows the Clickers tab: Warlocks who can't summon yet because they need people to click their portal. You can offer to click for one. They are not drivers you can book. Off: no tab, nothing is kept."] = "Shows the Clickers tab: Warlocks who can't summon yet because they need people to click their portal. You can offer to click for one. They are not drivers you can book. Off: no tab, nothing is kept."
+L["A tab of Warlocks who need people to click their portal."] = "Вкладка чернокнижников, которым нужны люди, чтобы нажать на их портал."
+L["Show the Clickers board"] = "Показывать доску помощников"
+L["Shows the Clickers tab: Warlocks who can't summon yet because they need people to click their portal. You can offer to click for one. They are not drivers you can book. Off: no tab, nothing is kept."] = "Показывает вкладку помощников: чернокнижники, которые пока не могут призывать, потому что им нужны люди, чтобы нажать на портал. Вы можете предложить помощь одному из них. Это не водители, которых можно заказать. Выкл.: вкладки нет, ничего не хранится."
 
 -- UI/Settings/Rows.lua (not converted yet)
 L["Wuber won't invite on an unclear whisper or for a place you don't summon to: those wait in your list. It never invites a blocked player."] = "Wuber не приглашает по неясному шёпоту или на место, куда вы не призываете: такие запросы ждут в вашем списке. Заблокированных игроков он не приглашает никогда."
@@ -2459,23 +2459,23 @@ L["Click within 10 seconds to unblock them (your crew too)."] = "Нажмите 
 L["Driving: closed"] = "Вождение: закрыто"
 
 -- UI/Clickers.lua
--- L["Clickers wanted"] = "Clickers wanted"
--- L["Warlocks who need people to click their summoning portal. Offer to click and they can invite you to their crew."] = "Warlocks who need people to click their summoning portal. Offer to click and they can invite you to their crew."
--- L["No Warlock is asking for clickers right now."] = "No Warlock is asking for clickers right now."
--- L["These Warlocks can't summon yet. To book a ride, use the Ride tab."] = "These Warlocks can't summon yet. To book a ride, use the Ride tab."
--- L["Offer to click"] = "Offer to click"
--- L["Offered"] = "Offered"
--- L["Offer sent. If they add you, accept the crew offer in your Wuber."] = "Offer sent. If they add you, accept the crew offer in your Wuber."
--- L["Ask for clickers"] = "Ask for clickers"
--- L["Players with the Clickers board see that you need clickers. Riders don't see you until your crew is complete."] = "Players with the Clickers board see that you need clickers. Riders don't see you until your crew is complete."
--- L["Offers to click"] = "Offers to click"
--- L["Add to crew"] = "Add to crew"
--- L["wants to click"] = "wants to click"
+L["Clickers wanted"] = "Нужны помощники"
+L["Warlocks who need people to click their summoning portal. Offer to click and they can invite you to their crew."] = "Чернокнижники, которым нужны люди, чтобы нажать на их портал призыва. Предложите помощь, и они смогут пригласить вас в свою команду."
+L["No Warlock is asking for clickers right now."] = "Ни один чернокнижник сейчас не ищет помощников."
+L["These Warlocks can't summon yet. To book a ride, use the Ride tab."] = "Эти чернокнижники пока не могут призывать. Чтобы заказать поездку, откройте вкладку «Поездка»."
+L["Offer to click"] = "Предложить помощь"
+L["Offered"] = "Предложено"
+L["Offer sent. If they add you, accept the crew offer in your Wuber."] = "Предложение отправлено. Если вас добавят, примите приглашение в команду в своём Wuber."
+L["Ask for clickers"] = "Позвать помощников"
+L["Players with the Clickers board see that you need clickers. Riders don't see you until your crew is complete."] = "Игроки с доской помощников видят, что вам нужны помощники. Пассажиры не видят вас, пока ваша команда не готова."
+L["Offers to click"] = "Предложения помощи"
+L["Add to crew"] = "В команду"
+L["wants to click"] = "хочет помочь"
 L["just now"] = "только что"
--- L["%d min ago"] = "%d min ago"
--- L["needs %d clicker"] = "needs %d clicker"
--- L["needs %d clickers"] = "needs %d clickers"
--- L["Sends them a crew offer. They tap Yes in their Wuber."] = "Sends them a crew offer. They tap Yes in their Wuber."
+L["%d min ago"] = "%d мин назад"
+L["needs %d clicker"] = "нужен %d помощник"
+L["needs %d clickers"] = "нужно %d помощников"
+L["Sends them a crew offer. They tap Yes in their Wuber."] = "Отправляет им приглашение в команду. Они нажимают «Да» в своём Wuber."
 
 -- FX/Nameplates.lua (not converted yet)
 L["Moo"] = "Moo"
@@ -2576,7 +2576,7 @@ L["Open or close Wuber"] = "Открыть или закрыть Wuber"
 L["BINDING_NAME_CLICK WuberDriveButton:LeftButton"] = "Клавиша большой кнопки"
 
 -- Plural: the form for 2-4, 22-24 ... (W.Plural)
--- L["plural few: needs %d clickers"] = "needs %d clickers"
+L["plural few: needs %d clickers"] = "нужно %d помощника"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" Casts the next summon."] = " Читает следующий призыв."

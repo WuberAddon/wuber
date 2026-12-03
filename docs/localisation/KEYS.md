@@ -1293,9 +1293,9 @@ word comes from the client instead.
 | asks for a mage's portal | Drive/Careful.lua:468 | pending, label |  |  | glossary: mage, portal |
 | no place named | Drive/Careful.lua:468 (+5) | pending, label |  |  |  |
 | unclear destination | Drive/Careful.lua:468 (+1) | pending, label |  |  |  |
-| lock taxi | Drive/Careful.lua:699 | pending, label |  |  |  |
-| locks taxi | Drive/Careful.lua:699 | pending, label |  |  |  |
-| warlock taxi | Drive/Careful.lua:699 | pending, label |  |  | glossary: warlock |
+| lock taxi | Drive/Careful.lua:708 | pending, label |  |  |  |
+| locks taxi | Drive/Careful.lua:708 | pending, label |  |  |  |
+| warlock taxi | Drive/Careful.lua:708 | pending, label |  |  | glossary: warlock |
 | no text | Drive/AutoReply.lua:235 (+1) | pending, label |  |  |  |
 | wuber tag | Drive/AutoReply.lua:237 | pending, label |  |  |  |
 | seller word | Drive/AutoReply.lua:256 (+1) | pending, label |  |  |  |
@@ -1343,10 +1343,10 @@ word comes from the client instead.
 | Also answer portal requests is off | Drive/AutoReply.lua:617 | pending, sentence |  |  | glossary: portal |
 | nowhere to remember the whisper | Drive/AutoReply.lua:665 | pending, sentence |  |  | glossary: whisper |
 | could not send | Drive/AutoReply.lua:673 (+1) | pending, label |  |  |  |
-| caster cashier castAt endAt arrivedAt paidAt joinedAt invitedAt greeted thanked reminded short shortTold walked priority gone busy  | Drive/Queue.lua:325 | pending, sentence |  |  |  |
-| Convert to raid | Drive/Queue.lua:842 | pending, label |  |  | glossary: raid |
-| left without paying | Drive/Queue.lua:1044 | pending, label |  |  |  |
-| astral recall | Drive/Queue.lua:1754 | pending, label |  |  |  |
+| caster cashier castAt endAt arrivedAt paidAt joinedAt invitedAt greeted thanked reminded short shortTold walked priority gone busy  | Drive/Queue.lua:326 | pending, sentence |  |  |  |
+| Convert to raid | Drive/Queue.lua:843 | pending, label |  |  | glossary: raid |
+| left without paying | Drive/Queue.lua:1045 | pending, label |  |  |  |
+| astral recall | Drive/Queue.lua:1757 | pending, label |  |  |  |
 | {service} - instant summons to {dest} for {price}! Whisper me "{keyword}" for an invite. | Drive/Chat.lua:45 | pending, sentence |  |  | glossary: summon, whisper |
 | {service}: summoning you to {dest} now - please accept the summon! The ride is {price}; just open trade with any of us when you land. | Drive/Chat.lua:46 | pending, sentence |  |  | glossary: ride, summon |
 | {service}: a summon to {dest} is {price}. Whisper me "{keyword}" and your invite is on its way. | Drive/Chat.lua:47 | pending, sentence |  |  | glossary: summon, whisper |
@@ -1440,17 +1440,17 @@ word comes from the client instead.
 | Raid summons stopped: the crew captain left the group. | Drive/Raid.lua:458 | pending, sentence |  |  | glossary: crew, group, raid, summon |
 | Raid summons paused: you need lead or assist. | Drive/Raid.lua:474 | pending, sentence |  |  | glossary: raid, summon |
 | Nobody runs raid summons in your group. | Drive/Raid.lua:594 | pending, sentence |  |  | glossary: group, raid, summon |
-| %d %s · %d wrong | Drive/Log.lua:564 | pending, format | d s d |  |  |
-| Fri | Drive/Log.lua:753 (+2) | pending, label |  |  |  |
-| Mon | Drive/Log.lua:753 (+2) | pending, label |  |  |  |
-| Sat | Drive/Log.lua:753 (+2) | pending, label |  |  |  |
-| Sun | Drive/Log.lua:753 (+2) | pending, label |  |  |  |
-| Thu | Drive/Log.lua:753 (+2) | pending, label |  |  |  |
-| Tue | Drive/Log.lua:753 (+2) | pending, label |  |  |  |
-| Wed | Drive/Log.lua:753 (+2) | pending, label |  |  |  |
-| last 7 days | Drive/Log.lua:931 | pending, label |  |  |  |
-| %s, this window: %d rides, %s in %.1f open hours%s; %d riders seen (%d for %s). | Drive/Log.lua:937 | pending, format | s d s f s d d s |  | glossary: ride, rider |
-| The heatmap (gold per open hour, by weekday and hour) is in the Drive tab: Earnings. | Drive/Log.lua:940 | pending, sentence |  |  |  |
+| %d %s · %d wrong | Drive/Log.lua:572 | pending, format | d s d |  |  |
+| Fri | Drive/Log.lua:761 (+2) | pending, label |  |  |  |
+| Mon | Drive/Log.lua:761 (+2) | pending, label |  |  |  |
+| Sat | Drive/Log.lua:761 (+2) | pending, label |  |  |  |
+| Sun | Drive/Log.lua:761 (+2) | pending, label |  |  |  |
+| Thu | Drive/Log.lua:761 (+2) | pending, label |  |  |  |
+| Tue | Drive/Log.lua:761 (+2) | pending, label |  |  |  |
+| Wed | Drive/Log.lua:761 (+2) | pending, label |  |  |  |
+| last 7 days | Drive/Log.lua:939 | pending, label |  |  |  |
+| %s, this window: %d rides, %s in %.1f open hours%s; %d riders seen (%d for %s). | Drive/Log.lua:945 | pending, format | s d s f s d d s |  | glossary: ride, rider |
+| The heatmap (gold per open hour, by weekday and hour) is in the Drive tab: Earnings. | Drive/Log.lua:948 | pending, sentence |  |  |  |
 | Answer | Drive/Cast.lua:69 (+1) | pending, label |  |  |  |
 | Price for | Drive/Cast.lua:69 | pending, label |  |  |  |
 | Refuse | Drive/Cast.lua:69 | pending, label |  |  |  |

@@ -374,7 +374,7 @@ L["Share after combat"] = "战斗后分享"
 L["Not in combat."] = "不在战斗中。"
 
 -- UI/Window.lua
--- L["Warlocks who need people to click their portal. Offer to click for one."] = "Warlocks who need people to click their portal. Offer to click for one."
+L["Warlocks who need people to click their portal. Offer to click for one."] = "需要人点击传送门的术士。可向其中一位提议点击。"
 
 -- UI/Window.lua (not converted yet)
 L["Find a Warlock and book a summon."] = "找一位术士，预订一次召唤。"
@@ -889,9 +889,9 @@ L["Shows this part of your month on the left."] = "在左侧显示你这个月�
 L["Your month"] = "你的这个月"
 
 -- UI/Settings/Rows.lua
--- L["A tab of Warlocks who need people to click their portal."] = "A tab of Warlocks who need people to click their portal."
--- L["Show the Clickers board"] = "Show the Clickers board"
--- L["Shows the Clickers tab: Warlocks who can't summon yet because they need people to click their portal. You can offer to click for one. They are not drivers you can book. Off: no tab, nothing is kept."] = "Shows the Clickers tab: Warlocks who can't summon yet because they need people to click their portal. You can offer to click for one. They are not drivers you can book. Off: no tab, nothing is kept."
+L["A tab of Warlocks who need people to click their portal."] = "需要人点击传送门的术士标签。"
+L["Show the Clickers board"] = "显示点击者看板"
+L["Shows the Clickers tab: Warlocks who can't summon yet because they need people to click their portal. You can offer to click for one. They are not drivers you can book. Off: no tab, nothing is kept."] = "显示点击者标签：因需要人点击传送门而暂时无法召唤的术士。你可以向其中一位提议点击。他们不是可预订的司机。关闭：没有标签，也不保存任何内容。"
 
 -- UI/Settings/Rows.lua (not converted yet)
 L["Wuber won't invite on an unclear whisper or for a place you don't summon to: those wait in your list. It never invites a blocked player."] = "Wuber不会根据含糊的密语，或你不召唤到的地点发出邀请：这些会留在你的列表中。它绝不会邀请被屏蔽的玩家。"
@@ -2443,23 +2443,23 @@ L["Click within 10 seconds to unblock them (your crew too)."] = "10秒内点击�
 L["Driving: closed"] = "驾驶：已关闭"
 
 -- UI/Clickers.lua
--- L["Clickers wanted"] = "Clickers wanted"
--- L["Warlocks who need people to click their summoning portal. Offer to click and they can invite you to their crew."] = "Warlocks who need people to click their summoning portal. Offer to click and they can invite you to their crew."
--- L["No Warlock is asking for clickers right now."] = "No Warlock is asking for clickers right now."
--- L["These Warlocks can't summon yet. To book a ride, use the Ride tab."] = "These Warlocks can't summon yet. To book a ride, use the Ride tab."
--- L["Offer to click"] = "Offer to click"
--- L["Offered"] = "Offered"
--- L["Offer sent. If they add you, accept the crew offer in your Wuber."] = "Offer sent. If they add you, accept the crew offer in your Wuber."
--- L["Ask for clickers"] = "Ask for clickers"
--- L["Players with the Clickers board see that you need clickers. Riders don't see you until your crew is complete."] = "Players with the Clickers board see that you need clickers. Riders don't see you until your crew is complete."
--- L["Offers to click"] = "Offers to click"
--- L["Add to crew"] = "Add to crew"
--- L["wants to click"] = "wants to click"
+L["Clickers wanted"] = "需要点击者"
+L["Warlocks who need people to click their summoning portal. Offer to click and they can invite you to their crew."] = "需要人点击召唤传送门的术士。提议点击后，他们可以邀请你加入车队。"
+L["No Warlock is asking for clickers right now."] = "目前没有术士在寻找点击者。"
+L["These Warlocks can't summon yet. To book a ride, use the Ride tab."] = "这些术士暂时无法召唤。要预订行程，请使用“行程”标签。"
+L["Offer to click"] = "提议点击"
+L["Offered"] = "已提议"
+L["Offer sent. If they add you, accept the crew offer in your Wuber."] = "提议已发送。如果对方添加你，请在你的Wuber中接受车队邀请。"
+L["Ask for clickers"] = "征集点击者"
+L["Players with the Clickers board see that you need clickers. Riders don't see you until your crew is complete."] = "拥有点击者看板的玩家能看到你需要点击者。在车队凑齐之前，乘客看不到你。"
+L["Offers to click"] = "点击提议"
+L["Add to crew"] = "加入车队"
+L["wants to click"] = "想要点击"
 L["just now"] = "刚刚"
--- L["%d min ago"] = "%d min ago"
--- L["needs %d clicker"] = "needs %d clicker"
--- L["needs %d clickers"] = "needs %d clickers"
--- L["Sends them a crew offer. They tap Yes in their Wuber."] = "Sends them a crew offer. They tap Yes in their Wuber."
+L["%d min ago"] = "%d分钟前"
+L["needs %d clicker"] = "需要%d名点击者"
+L["needs %d clickers"] = "需要%d名点击者"
+L["Sends them a crew offer. They tap Yes in their Wuber."] = "向对方发送车队邀请。对方在自己的Wuber中点击“是”。"
 
 -- FX/Nameplates.lua (not converted yet)
 L["Moo"] = "Moo"

@@ -374,7 +374,7 @@ L["Share after combat"] = "Partager après le combat"
 L["Not in combat."] = "Pas en combat."
 
 -- UI/Window.lua
--- L["Warlocks who need people to click their portal. Offer to click for one."] = "Warlocks who need people to click their portal. Offer to click for one."
+L["Warlocks who need people to click their portal. Offer to click for one."] = "Des démonistes qui cherchent des joueurs pour cliquer sur leur portail. Proposez-vous pour l'un d'eux."
 
 -- UI/Window.lua (not converted yet)
 L["Find a Warlock and book a summon."] = "Trouvez un démoniste et réservez une invocation."
@@ -889,9 +889,9 @@ L["Shows this part of your month on the left."] = "Affiche cette partie de votre
 L["Your month"] = "Votre mois"
 
 -- UI/Settings/Rows.lua
--- L["A tab of Warlocks who need people to click their portal."] = "A tab of Warlocks who need people to click their portal."
--- L["Show the Clickers board"] = "Show the Clickers board"
--- L["Shows the Clickers tab: Warlocks who can't summon yet because they need people to click their portal. You can offer to click for one. They are not drivers you can book. Off: no tab, nothing is kept."] = "Shows the Clickers tab: Warlocks who can't summon yet because they need people to click their portal. You can offer to click for one. They are not drivers you can book. Off: no tab, nothing is kept."
+L["A tab of Warlocks who need people to click their portal."] = "Un onglet de démonistes qui cherchent des joueurs pour cliquer sur leur portail."
+L["Show the Clickers board"] = "Afficher le tableau des cliqueurs"
+L["Shows the Clickers tab: Warlocks who can't summon yet because they need people to click their portal. You can offer to click for one. They are not drivers you can book. Off: no tab, nothing is kept."] = "Affiche l'onglet Cliqueurs : des démonistes qui ne peuvent pas encore invoquer faute de joueurs pour cliquer sur leur portail. Vous pouvez proposer de cliquer pour l'un d'eux. Ce ne sont pas des chauffeurs que vous pouvez réserver. Désactivé : pas d'onglet, rien n'est conservé."
 
 -- UI/Settings/Rows.lua (not converted yet)
 L["Wuber won't invite on an unclear whisper or for a place you don't summon to: those wait in your list. It never invites a blocked player."] = "Wuber n'invitera pas sur un chuchotement peu clair ni pour un lieu où vous n'invoquez pas : ils attendent dans votre liste. Il n'invite jamais un joueur bloqué."
@@ -2443,23 +2443,23 @@ L["Click within 10 seconds to unblock them (your crew too)."] = "Cliquez dans le
 L["Driving: closed"] = "Conduite : fermée"
 
 -- UI/Clickers.lua
--- L["Clickers wanted"] = "Clickers wanted"
--- L["Warlocks who need people to click their summoning portal. Offer to click and they can invite you to their crew."] = "Warlocks who need people to click their summoning portal. Offer to click and they can invite you to their crew."
--- L["No Warlock is asking for clickers right now."] = "No Warlock is asking for clickers right now."
--- L["These Warlocks can't summon yet. To book a ride, use the Ride tab."] = "These Warlocks can't summon yet. To book a ride, use the Ride tab."
--- L["Offer to click"] = "Offer to click"
--- L["Offered"] = "Offered"
--- L["Offer sent. If they add you, accept the crew offer in your Wuber."] = "Offer sent. If they add you, accept the crew offer in your Wuber."
--- L["Ask for clickers"] = "Ask for clickers"
--- L["Players with the Clickers board see that you need clickers. Riders don't see you until your crew is complete."] = "Players with the Clickers board see that you need clickers. Riders don't see you until your crew is complete."
--- L["Offers to click"] = "Offers to click"
--- L["Add to crew"] = "Add to crew"
--- L["wants to click"] = "wants to click"
+L["Clickers wanted"] = "Cliqueurs recherchés"
+L["Warlocks who need people to click their summoning portal. Offer to click and they can invite you to their crew."] = "Des démonistes qui cherchent des joueurs pour cliquer sur leur portail d'invocation. Proposez-vous et ils pourront vous inviter dans leur équipe."
+L["No Warlock is asking for clickers right now."] = "Aucun démoniste ne cherche de cliqueurs pour le moment."
+L["These Warlocks can't summon yet. To book a ride, use the Ride tab."] = "Ces démonistes ne peuvent pas encore invoquer. Pour réserver une course, utilisez l'onglet Course."
+L["Offer to click"] = "Proposer de cliquer"
+L["Offered"] = "Proposé"
+L["Offer sent. If they add you, accept the crew offer in your Wuber."] = "Proposition envoyée. S'ils vous ajoutent, acceptez l'offre d'équipe dans votre Wuber."
+L["Ask for clickers"] = "Chercher des cliqueurs"
+L["Players with the Clickers board see that you need clickers. Riders don't see you until your crew is complete."] = "Les joueurs qui ont le tableau des cliqueurs voient que vous avez besoin de cliqueurs. Les passagers ne vous voient pas tant que votre équipe n'est pas au complet."
+L["Offers to click"] = "Propositions de clic"
+L["Add to crew"] = "Ajouter à l'équipe"
+L["wants to click"] = "veut cliquer"
 L["just now"] = "à l'instant"
--- L["%d min ago"] = "%d min ago"
--- L["needs %d clicker"] = "needs %d clicker"
--- L["needs %d clickers"] = "needs %d clickers"
--- L["Sends them a crew offer. They tap Yes in their Wuber."] = "Sends them a crew offer. They tap Yes in their Wuber."
+L["%d min ago"] = "il y a %d min"
+L["needs %d clicker"] = "cherche %d cliqueur"
+L["needs %d clickers"] = "cherche %d cliqueurs"
+L["Sends them a crew offer. They tap Yes in their Wuber."] = "Leur envoie une offre d'équipe. Ils appuient sur Oui dans leur Wuber."
 
 -- FX/Nameplates.lua (not converted yet)
 L["Moo"] = "Moo"

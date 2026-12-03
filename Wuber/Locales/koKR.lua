@@ -374,7 +374,7 @@ L["Share after combat"] = "전투 후 공유"
 L["Not in combat."] = "전투 중에는 안 됩니다."
 
 -- UI/Window.lua
--- L["Warlocks who need people to click their portal. Offer to click for one."] = "Warlocks who need people to click their portal. Offer to click for one."
+L["Warlocks who need people to click their portal. Offer to click for one."] = "자신의 차원문을 클릭해 줄 사람이 필요한 흑마법사입니다. 한 명에게 클릭을 제안해 보세요."
 
 -- UI/Window.lua (not converted yet)
 L["Find a Warlock and book a summon."] = "흑마법사를 찾아 소환을 예약하세요."
@@ -889,9 +889,9 @@ L["Shows this part of your month on the left."] = "왼쪽에 이달의 이 부�
 L["Your month"] = "내 한 달"
 
 -- UI/Settings/Rows.lua
--- L["A tab of Warlocks who need people to click their portal."] = "A tab of Warlocks who need people to click their portal."
--- L["Show the Clickers board"] = "Show the Clickers board"
--- L["Shows the Clickers tab: Warlocks who can't summon yet because they need people to click their portal. You can offer to click for one. They are not drivers you can book. Off: no tab, nothing is kept."] = "Shows the Clickers tab: Warlocks who can't summon yet because they need people to click their portal. You can offer to click for one. They are not drivers you can book. Off: no tab, nothing is kept."
+L["A tab of Warlocks who need people to click their portal."] = "자신의 차원문을 클릭해 줄 사람이 필요한 흑마법사 탭입니다."
+L["Show the Clickers board"] = "클릭 도우미 게시판 표시"
+L["Shows the Clickers tab: Warlocks who can't summon yet because they need people to click their portal. You can offer to click for one. They are not drivers you can book. Off: no tab, nothing is kept."] = "클릭 도우미 탭을 표시합니다. 차원문을 클릭해 줄 사람이 필요해 아직 소환할 수 없는 흑마법사 목록입니다. 한 명에게 클릭을 제안할 수 있습니다. 예약할 수 있는 기사가 아닙니다. 끄면 탭이 없어지고 아무것도 저장되지 않습니다."
 
 -- UI/Settings/Rows.lua (not converted yet)
 L["Wuber won't invite on an unclear whisper or for a place you don't summon to: those wait in your list. It never invites a blocked player."] = "Wuber는 불분명한 귓속말이나 소환하지 않는 장소의 요청에는 초대하지 않고 목록에서 대기시킵니다. 차단한 플레이어는 절대 초대하지 않습니다."
@@ -2443,23 +2443,23 @@ L["Click within 10 seconds to unblock them (your crew too)."] = "10초 안에 �
 L["Driving: closed"] = "운행: 닫힘"
 
 -- UI/Clickers.lua
--- L["Clickers wanted"] = "Clickers wanted"
--- L["Warlocks who need people to click their summoning portal. Offer to click and they can invite you to their crew."] = "Warlocks who need people to click their summoning portal. Offer to click and they can invite you to their crew."
--- L["No Warlock is asking for clickers right now."] = "No Warlock is asking for clickers right now."
--- L["These Warlocks can't summon yet. To book a ride, use the Ride tab."] = "These Warlocks can't summon yet. To book a ride, use the Ride tab."
--- L["Offer to click"] = "Offer to click"
--- L["Offered"] = "Offered"
--- L["Offer sent. If they add you, accept the crew offer in your Wuber."] = "Offer sent. If they add you, accept the crew offer in your Wuber."
--- L["Ask for clickers"] = "Ask for clickers"
--- L["Players with the Clickers board see that you need clickers. Riders don't see you until your crew is complete."] = "Players with the Clickers board see that you need clickers. Riders don't see you until your crew is complete."
--- L["Offers to click"] = "Offers to click"
--- L["Add to crew"] = "Add to crew"
--- L["wants to click"] = "wants to click"
+L["Clickers wanted"] = "클릭 도우미 모집"
+L["Warlocks who need people to click their summoning portal. Offer to click and they can invite you to their crew."] = "소환 차원문을 클릭해 줄 사람이 필요한 흑마법사입니다. 클릭을 제안하면 크루에 초대받을 수 있습니다."
+L["No Warlock is asking for clickers right now."] = "지금 클릭 도우미를 찾는 흑마법사가 없습니다."
+L["These Warlocks can't summon yet. To book a ride, use the Ride tab."] = "이 흑마법사들은 아직 소환할 수 없습니다. 탑승을 예약하려면 탑승 탭을 이용하세요."
+L["Offer to click"] = "클릭 제안"
+L["Offered"] = "제안함"
+L["Offer sent. If they add you, accept the crew offer in your Wuber."] = "제안을 보냈습니다. 추가되면 내 Wuber에서 크루 제안을 수락하세요."
+L["Ask for clickers"] = "클릭 도우미 요청"
+L["Players with the Clickers board see that you need clickers. Riders don't see you until your crew is complete."] = "클릭 도우미 게시판을 보는 플레이어에게 도우미가 필요하다는 것이 보입니다. 크루가 다 모이기 전에는 승객에게 보이지 않습니다."
+L["Offers to click"] = "클릭 제안 목록"
+L["Add to crew"] = "크루에 추가"
+L["wants to click"] = "클릭하고 싶어 함"
 L["just now"] = "방금"
--- L["%d min ago"] = "%d min ago"
--- L["needs %d clicker"] = "needs %d clicker"
--- L["needs %d clickers"] = "needs %d clickers"
--- L["Sends them a crew offer. They tap Yes in their Wuber."] = "Sends them a crew offer. They tap Yes in their Wuber."
+L["%d min ago"] = "%d분 전"
+L["needs %d clicker"] = "클릭 도우미 %d명 필요"
+L["needs %d clickers"] = "클릭 도우미 %d명 필요"
+L["Sends them a crew offer. They tap Yes in their Wuber."] = "크루 제안을 보냅니다. 상대는 자신의 Wuber에서 예를 누릅니다."
 
 -- FX/Nameplates.lua (not converted yet)
 L["Moo"] = "Moo"
