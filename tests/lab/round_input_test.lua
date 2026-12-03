@@ -58,8 +58,8 @@ local function fidget(c, k, state)
 		x, y = 20 + r1 * 1880, 20 + r2 * 1040
 	end
 	local f = c:moveMouse(x, y)
-	if k % 3 == 0 and f then c:click(f, "LeftButton", true) state.clicks = state.clicks + 1 end
-	if k % 3 == 1 and f then c:click(f, "RightButton", true) end
+	if k % 3 == 0 and f then c:click(f, "LeftButton", true) state.clicks = state.clicks + 1 end -- direct-click: f is what Client:moveMouse hit-tested at the cursor
+	if k % 3 == 1 and f then c:click(f, "RightButton", true) end -- direct-click: f is what Client:moveMouse hit-tested at the cursor
 	if k % 4 == 0 then c:wheel(x, y, k % 8 == 0 and 1 or -1) end
 	if k % 5 == 0 then c:pressKey("W") end
 	if k % 7 == 0 then
