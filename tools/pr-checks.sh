@@ -13,7 +13,7 @@
 #     2. tools/quick-check.sh --since <merge base>: only the tests for the changed files, plus every test file the branch adds or edits
 #        (no whole suite). Add --suite (or --full-suite) to run the whole suite locally as before: rounds, releases, a transcript compare.
 #        --baseline and --record always mean --suite.
-#     2 (with --suite). the full suite (tools/suite-par.sh, --shards N, default 4, never more than 4); --baseline <file> compares the transcript with that file
+#     2 (with --suite). the full suite (tools/suite-par.sh, --shards N, default 4; more than 4 only in wide mode, below); --baseline <file> compares the transcript with that file
 #        (WUBER_BASELINE, --compare-transcript); --record <file> records this tree's transcript and copies it there
 #     3. AT THE SAME TIME as 2, the layout check (when anything under Wuber/ changed): --layout full (every shot and the route walks), quick (--quick), none, or
 #        auto (the default: full, but skipped when nothing under Wuber/ or the layout check's own files changed)
@@ -21,7 +21,13 @@
 #        the public list always, and --private <patterns file> (a list kept outside the repository) when given
 # Usage: bash tools/pr-checks.sh <repo or worktree> [--mode auto|fast|full] [--base REF] [--baseline FILE | --record FILE]
 #                                [--layout auto|full|quick|none] [--private FILE] [--shards N] [--no-suite]
-#                                [--suite | --full-suite] [--plan]
+#                                [--suite | --full-suite] [--wide] [--plan]
+# WIDE MODE (release proofs and other whole-suite runs that should finish fast): only the explicit --wide flag switches it on.
+#   --wide means the full gate with the whole suite at --shards N (default 16, at most 16). Wide mode needs the suite lock
+#   (WUBER_SUITE_LOCK set; refused with exit 2 without it, so nothing else heavy runs beside it), does not apply the game's
+#   2-shard limit (a release proof runs at its width also while the game runs), and prints "pr-checks: wide suite" lines with
+#   the start time and how long the suite took. Without --wide nothing changes, --suite --shards N included: default 4,
+#   never more than 4, and at most 2 shards while Wow.exe runs.
 # --plan prints what would run ("pr-checks: plan mode=... suite=none|changed-files|whole layout=...") and runs nothing.
 # --mode fast on a branch that needs the full gate is refused (exit 2). --baseline and --record always mean the full gate.
 # CPU (tools/cpu-friendly.sh): the run drops itself to below-normal priority at the start, so every process it starts is
@@ -35,24 +41,31 @@
 # Exit 0 when everything passed.
 if [ "$1" = "--help" ] || [ -z "$1" ]; then awk 'NR > 1 && /^#/ { print; next } NR > 1 { exit }' "$0"; exit 0; fi
 dir="$1"; shift
-baseline=""; record=""; layout="auto"; private=""; shards=4; suite=1; mode=auto; base=origin/main; wholesuite=0; plan=0
+baseline=""; record=""; layout="auto"; private=""; shards=4; suite=1; mode=auto; base=origin/main; wholesuite=0; plan=0; wide=0; shards_given=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --baseline) baseline="$2"; shift ;;
     --record) record="$2"; shift ;;
     --layout) layout="$2"; shift ;;
     --private) private="$2"; shift ;;
-    --shards) shards="$2"; shift ;;
+    --shards) shards="$2"; shards_given=1; shift ;;
     --mode) mode="$2"; shift ;;
     --base) base="$2"; shift ;;
     --no-suite) suite=0 ;;
     --suite|--full-suite) wholesuite=1 ;;
+    --wide) wide=1; wholesuite=1 ;;
     --plan) plan=1 ;;
     *) echo "pr-checks: unknown option $1"; exit 2 ;;
   esac
   shift
 done
 case "$mode" in auto|fast|full) ;; *) echo "pr-checks: --mode auto, fast or full, got $mode"; exit 2 ;; esac
+# wide mode: only --wide (default 16 shards, 1 to 16). Without --wide the shard count is left as before (friendly_shards caps it).
+if [ "$wide" = 1 ]; then
+  [ "$shards_given" = 0 ] && shards=16
+  if ! [[ "$shards" =~ ^[0-9]+$ ]] || [ "$shards" -lt 1 ]; then echo "pr-checks: --shards $shards is not a count from 1 to 16; using 16"; shards=16; fi
+  [ "$shards" -gt 16 ] && { echo "pr-checks: --shards $shards: at most 16; using 16"; shards=16; }
+fi
 LUA="${WUBER_LUA:-${LUA:-lua5.1}}"
 PY="${PYTHON:-python}"
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -100,6 +113,7 @@ for d in $(printf '%s\n' "$scope" | sed -n 's/^doc=//p'); do
   done
 done
 [ -n "$baseline$record" ] && { smode=full; sreason="a transcript run"; wholesuite=1; }
+[ "$wide" = 1 ] && [ "$smode" != full ] && { smode=full; sreason="a wide suite run"; }
 if [ "$mode" = fast ] && [ "$smode" != fast ]; then echo "pr-checks: REFUSED --mode fast: this branch needs the full gate ($sreason)"; exit 2; fi
 [ "$mode" = full ] && { smode=full; sreason="--mode full"; }
 light=0; [ "$smode" = full ] && [ "$wholesuite" = 0 ] && light=1
@@ -108,8 +122,11 @@ if [ "$plan" = 1 ]; then
   if [ "$smode" = fast ]; then ps=new-tests; elif [ "$light" = 1 ]; then ps=changed-files; else ps=whole; fi
   pl="$layout"
   if [ "$smode" = fast ]; then pl=none; elif [ "$layout" = auto ]; then if printf '%s\n' "$scope" | grep -q '^layout=skip'; then pl=none; else pl=full; fi; fi
-  echo "pr-checks: plan mode=$smode suite=$ps layout=$pl"
+  if [ "$wide" = 1 ]; then echo "pr-checks: plan mode=$smode suite=$ps layout=$pl wide=$shards"; else echo "pr-checks: plan mode=$smode suite=$ps layout=$pl"; fi
   exit 0
+fi
+if [ "$wide" = 1 ] && [ -z "$WUBER_SUITE_LOCK" ]; then
+  echo "pr-checks: REFUSED wide mode ($shards shards): set WUBER_SUITE_LOCK (the suite lock) so nothing else heavy runs beside it"; exit 2
 fi
 echo "pr-checks: $smode gate: $sreason"
 [ "$light" = 1 ] && echo "pr-checks: light full gate: check.lua, the changed-file tests and the layout check run here; the hosted full suite is the required check (--suite runs the whole suite locally)"
@@ -167,9 +184,15 @@ if [ "$suite" = 1 ] && [ "$light" = 0 ]; then
   flags=()
   if [ -n "$baseline" ]; then flags=(--compare-transcript); export WUBER_BASELINE="$baseline"; fi
   if [ -n "$record" ]; then flags=(--record-transcript); fi
-  shards=$(friendly_shards "$shards")
+  if [ "$wide" = 1 ]; then
+    wstart=$SECONDS
+    echo "pr-checks: wide suite: $shards shards under the suite lock, started $(date '+%Y-%m-%d %H:%M:%S')"
+  else
+    shards=$(friendly_shards "$shards")
+  fi
   WUBER_LUA="$LUA" bash tools/suite-par.sh . "$shards" "${flags[@]}" > "$out/pr-checks-suite.txt" 2>&1
   code=$?
+  [ "$wide" = 1 ] && echo "pr-checks: wide suite: finished $(date '+%Y-%m-%d %H:%M:%S'), took $(( (SECONDS - wstart) / 60 ))m $(( (SECONDS - wstart) % 60 ))s (exit $code)"
   counts=$(grep -E '[0-9]+ passed, [0-9]+ failed' "$out/pr-checks-suite.txt" | tail -n 1)
   p=$(echo "$counts" | sed -n 's/^\([0-9]*\) passed.*/\1/p'); f=$(echo "$counts" | sed -n 's/.* \([0-9]*\) failed.*/\1/p')
   st="${p:-?}/${f:-?}"

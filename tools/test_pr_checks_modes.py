@@ -96,6 +96,69 @@ class Modes(unittest.TestCase):
         self.commit("tests/ui/old_test.lua")
         self.assertIn("plan mode=full suite=changed-files", self.plan()[1])
 
+    def test_wide_flag_means_whole_suite_at_16(self):
+        self.reset()
+        self.commit("Wuber/Core/Base.lua")
+        code, out = self.plan("--wide")
+        self.assertEqual(code, 0, out)
+        self.assertIn("plan mode=full suite=whole layout=full wide=16", out)
+        self.assertIn("wide=8", self.plan("--wide", "--shards", "8")[1])
+
+    def test_wide_shard_count_is_kept_between_1_and_16(self):
+        self.reset()
+        self.commit("Wuber/Core/Base.lua")
+        self.assertIn("wide=16", self.plan("--wide", "--shards", "40")[1])
+
+    def test_only_the_wide_flag_means_wide(self):
+        self.reset()
+        self.commit("Wuber/Core/Base.lua")
+        for extra in ((), ("--shards", "8"), ("--suite",), ("--suite", "--shards", "4"), ("--suite", "--shards", "16"),
+                      ("--full-suite", "--shards", "12")):
+            code, out = self.plan(*extra)
+            self.assertEqual(code, 0, out)
+            self.assertNotIn("wide=", out)
+        self.assertIn("plan mode=full suite=whole layout=full\n", self.plan("--suite", "--shards", "16")[1])
+
+    def test_suite_with_16_shards_while_the_game_runs_still_uses_2(self):
+        self.reset()
+        self.commit("tools/x.sh")
+        fake = os.path.join(self.tmp, "fakelua.sh")
+        with open(fake, "w", newline="\n") as f:
+            f.write('#!/bin/bash\nif [ "$1" = tools/pr-scope.lua ]; then exec "%s" "$@"; fi\n'
+                    'echo "$*" >> "%s"\necho "5 passed, 0 failed, 0 pending, 0 skipped"\nexit 0\n'
+                    % (LUA.replace("\\", "/"), os.path.join(self.tmp, "calls.txt").replace("\\", "/")))
+        put(self.tmp, "tools/suite-par.sh", 'for i in $(seq 1 "$2"); do "$WUBER_LUA" tests/run.lua --shard "$i/$2"; done\n'
+            'echo "5 passed, 0 failed, 0 pending, 0 skipped"\n')
+        env = dict(os.environ, LUA=LUA, WUBER_LUA=fake.replace("\\", "/"), WUBER_WOW_RUNNING="1", WUBER_CORES="32")
+        env.pop("WUBER_SUITE_LOCK", None)
+        try:
+            r = subprocess.run(["bash", "tools/pr-checks.sh", ".", "--base", "main", "--suite", "--shards", "16", "--layout", "none"],
+                               cwd=self.tmp, capture_output=True, text=True, env=env)
+        finally:
+            os.remove(os.path.join(self.tmp, "tools", "suite-par.sh"))  # untracked in tools/, which reset() keeps
+        self.assertNotIn("REFUSED", r.stdout)
+        self.assertNotIn("wide suite", r.stdout)
+        self.assertIn("Wow.exe running: at most 2 shards", r.stdout)
+        with open(os.path.join(self.tmp, "calls.txt")) as f:
+            calls = f.read()
+        os.remove(os.path.join(self.tmp, "calls.txt"))
+        self.assertIn("--shard 2/2", calls)
+        self.assertNotIn("--shard 3/", calls)
+
+    def test_wide_on_a_tests_only_branch_is_the_full_gate(self):
+        self.reset()
+        self.commit("tests/ui/new_test.lua")
+        self.assertIn("plan mode=full suite=whole", self.plan("--wide")[1])
+
+    def test_wide_needs_the_suite_lock(self):
+        self.reset()
+        self.commit("Wuber/Core/Base.lua")
+        env = dict(os.environ, LUA=LUA)
+        env.pop("WUBER_SUITE_LOCK", None)
+        r = subprocess.run(["bash", "tools/pr-checks.sh", ".", "--base", "main", "--wide"], cwd=self.tmp, capture_output=True, text=True, env=env)
+        self.assertEqual(r.returncode, 2, r.stdout)
+        self.assertIn("REFUSED wide mode (16 shards): set WUBER_SUITE_LOCK", r.stdout)
+
 
 class Printed(unittest.TestCase):
     def test_script_prints_the_gate_lines_and_meaning(self):
