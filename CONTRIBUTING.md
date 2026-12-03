@@ -33,3 +33,6 @@ Run `tools/check.lua` after every change, a filtered `tests/run.lua` (or `bash t
 - No pushes to main, no force pushes, no tags or releases: those are the maintainer's.
 
 Read AGENTS.md and CODE-RULES.md for the code rules.
+
+## Translations
+Wuber's German, Spanish (Spain and Latin America), French, Korean, Brazilian Portuguese, Russian and Chinese (Simplified and Traditional) texts are machine translated: corrections from native speakers are very welcome, on GitHub or in a CurseForge comment. Each language is one plain file, `Wuber/Locales/<locale>.lua` (`deDE.lua` for German): find the line, change only the text on the right of the `=`, keep every `%s`, `%d`, colour code `|c...|r` and `\n` of the English, and open a pull request with that one file. The key on the left is the English and never changes. How the files work, every key with where it shows, and the shared words: [docs/localisation/README.md](docs/localisation/README.md), [KEYS.md](docs/localisation/KEYS.md), [GLOSSARY.md](docs/localisation/GLOSSARY.md). Run `lua5.1 tools/i18n/i18n.lua check <locale>` before you send it.

@@ -34,6 +34,12 @@ T.FONTS = {
 	bold = T.MEDIA .. "fonts\\Inter-Bold.ttf",
 }
 T.FONT = "Fonts\\ARIALN.TTF"
+-- (localisation) Inter is Latin-only: on a Russian, Korean or Chinese client the text takes the client's own font
+-- (W.Locale.font, Core/Locale.lua), and Inter stays off (T.poppins = false: measured by the game, as with Arial).
+if W.Locale and type(W.Locale.font) == "string" then
+	T.FONT = W.Locale.font
+	T.poppins = false
+end
 -- (design round 3) Seven text sizes and no others. A call site names one ("body"), never a number.
 -- small and price are older names for sub and title, kept for callers.
 T.SIZE = { hero = 40, display = 28, title = 22, heading = 17, body = 14, sub = 12, caption = 11, small = 12, price = 22 }
@@ -411,6 +417,8 @@ local function measureAt(text, px, weight)
 		local b = text:byte(i)
 		if b >= 32 and b <= 126 then
 			sum = sum + tbl[b - 31]
+		elseif b >= 0xE3 and b <= 0xED then
+			sum = sum + 1000 -- (localisation) a Chinese, Japanese or Korean character: a full square
 		elseif b >= 0xC0 then
 			sum = sum + ACCENT_W -- one character that isn't plain ASCII (its other bytes add nothing)
 		end

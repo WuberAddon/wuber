@@ -27,6 +27,12 @@ Third-party material included in this repository (the full list, with licences a
 
 The wordmark in brand/wuber-logo*.png is set in Poppins (see above).
 
+Polestar (localisation code in Wuber/Core/Locale.lua and tools/i18n/i18n.lua, and the layout of Wuber/Locales/)
+    Copyright (c) 2026 The Polestar authors. Licensed under the GNU General Public License, version 3.
+    Adapted and modified for Wuber; each such file's header says what was taken and what changed. The game-term rows of
+    docs/localisation/glossary.lua from flight path on come from Polestar's data/i18n/glossary. No Polestar art,
+    textures, fonts, guide text or names data is included. See docs/THIRD-PARTY.md.
+
 World of Warcraft, Blizzard Entertainment and related names are trademarks of Blizzard Entertainment, Inc. Wuber is a
 fan-made addon. It is not made, endorsed or supported by Blizzard. Wuber ships no Blizzard art or data files; it uses the
 game's own interface at run time.
