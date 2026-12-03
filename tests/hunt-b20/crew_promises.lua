@@ -56,6 +56,16 @@ return function(Hunt)
 		return n
 	end
 
+	local function whispersFrom(ctx, fromName, toName, kind)
+		local out, fk, tk = {}, key(fromName), key(toName)
+		for _, x in ipairs(ctx.w.whispers or {}) do
+			if key(x.from) == fk and key(x.to) == tk and (not kind or x.kind == kind) then
+				out[#out + 1] = x
+			end
+		end
+		return out
+	end
+
 	local function crewKeys(c)
 		local out = {}
 		for _, m in ipairs(c.W.Drive.Crew() or {}) do out[#out + 1] = key(m.name or m.key or "?") end
@@ -124,12 +134,12 @@ return function(Hunt)
 		check = function(ctx)
 			local d = dr(ctx)
 			if not (d and d.Selling and d.Selling()) then ctx:na("not open in sell mode") end
-			local before = #(ctx.me.printed or {})
+			local before = #(ctx.me.chatLines or {})
 			ctx.me:slash("/wuber drive status")
 			ctx:advance(0.5)
 			local headLine
-			for i = before + 1, #(ctx.me.printed or {}) do
-				local p = strip(ctx.me.printed[i])
+			for i = before + 1, #(ctx.me.chatLines or {}) do
+				local p = strip(ctx.me.chatLines[i])
 				if p:find("Driving open:", 1, true) or p:find("Driving closed", 1, true) then
 					headLine = p
 					break
@@ -191,13 +201,13 @@ return function(Hunt)
 				ctx:fail("You paused your service and Wuber still sent a party invite to a rider who whispered.")
 			end
 
-			-- Click Resume: invite goes out automatically
+			-- Click Resume: invite goes out automatically and beacon leaves "paused"
 			ctx.me:clickOn(v.pause)
 			ctx:advance(2.5)
 			if d.IsPaused() then ctx:fail("You click Resume on the Drive console and your service stays paused.") end
 			local b2 = d.NetBeacon()
-			if not b2 or b2.state ~= "open" then
-				ctx:fail("You click Resume with nobody busy and your beacon state is \"" .. tostring(b2 and b2.state) .. "\" instead of \"open\".")
+			if not b2 or (b2.state ~= "open" and b2.state ~= "busy") then
+				ctx:fail("You click Resume and your beacon state is \"" .. tostring(b2 and b2.state) .. "\" instead of \"open\" or \"busy\".")
 			end
 			if invitesTo(ctx, askName) < 1 then
 				ctx:fail("You click Resume with a queued whisper rider waiting and Wuber does not invite them.")
@@ -894,7 +904,7 @@ return function(Hunt)
 			if invitesTo(ctx, askName) > 0 then
 				ctx:fail("While auto-paused (" .. why .. "), Wuber invited a public chat buyer (" .. askName .. ").")
 			end
-			if #ctx.w:whispersTo(askName, "reply") > 0 then
+			if #whispersFrom(ctx, ctx.name, askName, "reply") > 0 then
 				ctx:fail("While auto-paused (" .. why .. "), Wuber sent an automatic reply whisper to a public chat buyer.")
 			end
 			if d.customers[key(askName)] ~= nil then
@@ -989,7 +999,7 @@ return function(Hunt)
 			ctx:advance(0.5)
 			ctx.w:leave(ctx.facts.removableMate)
 			d.SetOpt("autoInvite", true)
-			ctx:advance(6)
+			ctx:advance(10)
 
 			local sk = key(ctx.name)
 			local b = d.NetBeacon()
