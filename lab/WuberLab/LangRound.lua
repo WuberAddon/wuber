@@ -336,7 +336,22 @@ L.LANG_SCREENS = { "home_search", "console_open", "crew", "wizard_notlock", "mes
 -- (job 4579) the language run's screens, in walk order: the LNG screens plus every other screen whose words come from the
 -- language files and can run long (the keep list in lab/README.md "Language run"; a screen id here that the Lab does not know
 -- is left out, never an error)
-L.LANG_RUN = { "home", "home_search", "console_open", "crew", "wizard_notlock", "messages", "messages_edit", "a_lang_row" }
+L.LANG_RUN = {
+	"home", "home_search", "home_empty", "confirm", "portal", "pay", "done_paid", "trips", "wrapped",
+	"console_open", "button_waiting", "console_closed", "menu_chat", "note", "customers", "crew", "wizard_notlock",
+	"wizard_summoner", "pvp", "earnings", "earnings_empty", "shift", "messages", "messages_edit", "settings",
+	"settings_driving", "settings_bug", "settings_invite_warning", "help", "help_bug", "wuber_test", "bug_window",
+	"float_open", "float_trade_accept_hand", "float_crew_summons", "float_no_shards", "a_set_riding",
+	"a_set_driving", "a_set_map", "a_set_sound", "a_set_window", "a_minimap_tip", "a_home_long", "a_welcome",
+	"a_crew_justyou", "a_bird_card", "a_settings_adv", "a_coach_2", "tipcard", "confirm_usual_long",
+	"finding_grouped", "blocked_off", "blocked_full", "settings_check_long", "confirm_dial_zeppelin",
+	"console_join", "wizard_noanswer_long", "crew_noanswer_long", "home_busy_long", "home_search_long", "inflight",
+	"console_summon_long", "done_unpaid_mail", "customers_serve", "d4c_ride_pay", "sheet_home_online",
+	"gf_console_still", "sheet_gf_list", "whatsnew", "whatsnew_list", "settings_sending", "settings_undo_news",
+	"toast_long", "messages_line_greet", "messages_line_pay", "messages_line_next", "simple_home",
+	"simple_confirm", "simple_pay", "simple_settings", "simple_console_open", "rank_card", "settings_merged",
+	"settings_merged_big", "tip_long", "home_gf", "home_gf_empty_tall", "home_heard_few", "pay_part", "a_lang_row",
+}
 
 -- the language run's ids that exist (tour screens and Auto check screens), in L.LANG_RUN order
 function L.LangRunScreens()
