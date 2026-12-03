@@ -127,9 +127,7 @@ end
 local function drawStatus(v)
 	local s = v.status
 	D.PaintFuel(s.fuel)
-	-- (2.4.9) the automatic pause (crew not complete, away, in an instance, on a flight) is a pause too, as on the fuel
-	local paused = IsPaused() or dr("AutoPauseReason") ~= nil
-	local key = inCombat() and "combat" or (IsOpen() and (paused and "paused" or "open") or "closed")
+	local key = inCombat() and "combat" or (IsOpen() and ((IsPaused() or dr("AutoPauseReason") ~= nil) and "paused" or "open") or "closed") -- (2.4.9) the automatic pause counts as a pause, as on the fuel
 	local helper = D.Role() == "helper"
 	if helper and key == "closed" then key = "open" end
 	local raid = RaidMode()
