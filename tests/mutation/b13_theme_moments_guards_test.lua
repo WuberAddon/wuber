@@ -9,9 +9,9 @@ local function has(text, part) return type(text) == "string" and text:find(part,
 -- Wuber/Theme/Tokens.lua guards
 ---------------------------------------------------------------------------
 
--- guards Wuber/Theme/Tokens.lua:1112 (swap and->or: ThemeId reads W.db.theme when id is nil)
--- guards Wuber/Theme/Tokens.lua:1114 (cmp ==->~=: ThemeId accepts known theme id string)
--- guards Wuber/Theme/Tokens.lua:1115 (return -> nil: ThemeId falls back to DEFAULT_THEME on unknown id)
+-- guards Wuber/Theme/Tokens.lua:1120 (swap and->or: ThemeId reads W.db.theme when id is nil)
+-- guards Wuber/Theme/Tokens.lua:1122 (cmp ==->~=: ThemeId accepts known theme id string)
+-- guards Wuber/Theme/Tokens.lua:1123 (return -> nil: ThemeId falls back to DEFAULT_THEME on unknown id)
 test("mutation b13 theme ThemeId resolves saved, known, and unknown theme ids", function()
 	local w = T.newWorld()
 	local r = T.rider(w)
@@ -26,7 +26,7 @@ test("mutation b13 theme ThemeId resolves saved, known, and unknown theme ids", 
 	T.clean(w)
 end)
 
--- guards Wuber/Theme/Tokens.lua:1124 (cmp ==->~=: ApplyTheme skips repaint when already active unless forced)
+-- guards Wuber/Theme/Tokens.lua:1132 (cmp ==->~=: ApplyTheme skips repaint when already active unless forced)
 test("mutation b13 theme ApplyTheme skips unforced repeat, repaints on force, and updates glow aliases", function()
 	local w = T.newWorld()
 	local r = T.rider(w)
@@ -52,9 +52,9 @@ test("mutation b13 theme ApplyTheme skips unforced repeat, repaints on force, an
 	T.clean(w)
 end)
 
--- guards Wuber/Theme/Tokens.lua:1054 (cmp ==->~=: classic flag is true only for DEFAULT_THEME)
--- guards Wuber/Theme/Tokens.lua:1056 (drop statement: paintBackdrop calls showArt with classic flag)
--- guards Wuber/Theme/Tokens.lua:1105 (cmp ~=->==: RegisterBackdrop paints immediately when non-default theme is active)
+-- guards Wuber/Theme/Tokens.lua:1062 (cmp ==->~=: classic flag is true only for DEFAULT_THEME)
+-- guards Wuber/Theme/Tokens.lua:1064 (drop statement: paintBackdrop calls showArt with classic flag)
+-- guards Wuber/Theme/Tokens.lua:1113 (cmp ~=->==: RegisterBackdrop paints immediately when non-default theme is active)
 test("mutation b13 theme RegisterBackdrop paints non-default themes and toggles classic showArt", function()
 	local w = T.newWorld()
 	local r = T.rider(w)
