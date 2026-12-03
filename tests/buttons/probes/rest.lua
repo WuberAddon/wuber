@@ -20,7 +20,7 @@ return {
 	-- Window header, tab bar, and phone chrome controls (probed once on home)
 	{
 		id = "[circle] <Button> @Window.lua",
-		srcMatch = "Window%.lua:831",
+		srcMatch = "Window%.lua:833",
 		on = "home",
 		does = "Close button hides the Wuber window.",
 		before = function(ctx)
@@ -33,7 +33,7 @@ return {
 	},
 	{
 		id = "[circle] <Button> @Window.lua",
-		srcMatch = "Window%.lua:878",
+		srcMatch = "Window%.lua:880",
 		on = "home",
 		does = "Gear button opens the Settings panel.",
 		before = function(ctx)

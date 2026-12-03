@@ -174,7 +174,9 @@ local function noteRow(s, b)
 			return math.ceil(math.min(math.max(word, T.MeasureText(text, "body", "bold") * 0.55) * 1.12, T.TextWidth(l) * 1.12)) + 64
 		end
 		local wn, wg = 132, 180
-		if T.TextWidth(f.note.label) > wn - 64 or T.TextWidth(f.gift.label) > wg - 64 then
+		-- (only while Wuber shows another language: English words keep 132 | 180 and one line, whatever the game measures)
+		local lang = W.Locale and W.Locale.Active and W.Locale.Active()
+		if lang and (T.TextWidth(f.note.label) > wn - 64 or T.TextWidth(f.gift.label) > wg - 64) then
 			local nn, ng = need(f.note.label), need(f.gift.label)
 			wn = nn + (nn + ng <= 312 and math.floor((312 - nn - ng) / 2) or 0)
 			if nn + ng > 312 then wn = math.floor(312 * nn / (nn + ng)) end
@@ -187,8 +189,8 @@ local function noteRow(s, b)
 			T.Fit(f.note.label)
 			T.Fit(f.gift.label)
 		end
-		if T.TextWidth(f.note.label) > wn - 64 then D.WrapLines(f.note.label, 2) end
-		if T.TextWidth(f.gift.label) > wg - 64 then D.WrapLines(f.gift.label, 2) end
+		if lang and T.TextWidth(f.note.label) > wn - 64 then D.WrapLines(f.note.label, 2) end
+		if lang and T.TextWidth(f.gift.label) > wg - 64 then D.WrapLines(f.gift.label, 2) end
 	end
 	return f
 end
@@ -782,7 +784,8 @@ end
 local SUB_LINE, wrapLongWords = 13 -- one line of the 10 px sub text
 local function subLines(text)
 	-- (w4) Chinese, Japanese and Korean letters (20%), and any text of a client without Inter (12%), are wider than the font table says: less room
-	local room = (text:find("[\227-\237]") and (SUB_W - 4) * 0.8) or (T.poppins == false and (SUB_W - 4) * 0.88) or SUB_W - 4
+	-- (only while Wuber shows another language: a note typed in Chinese on an English client keeps the room it always had)
+	local room = (W.Locale and W.Locale.Active and W.Locale.Active() and text:find("[\227-\237]") and (SUB_W - 4) * 0.8) or (T.poppins == false and (SUB_W - 4) * 0.88) or SUB_W - 4
 	text = wrapLongWords(text, 10, "regular", room)
 	local ok, n = pcall(T.ParaLines, text, 10, "regular", room)
 	return ok and N(n) or 1, text

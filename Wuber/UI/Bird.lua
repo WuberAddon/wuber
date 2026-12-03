@@ -156,9 +156,9 @@ function Mod.Card() return card end
 function Mod.Layout(c)
 	local lw = N(call(c.never.label.GetStringWidth, c.never.label)) or 76
 	-- the font may not be loaded yet (a narrower stand-in measures about 60): never less than the real width, about 86 at 9pt
-	local lab = c.never.label
+	local fs = c.never.label
 	-- another language's longer word (the English one measures 93 and keeps its width): the measure of the real font plus a tenth
-	local meas = lab.wuberBase and lab.wuberText and N(call(T.MeasureText, lab.wuberText, lab.wuberBase, lab.wuberWeight)) or 0
+	local meas = fs.wuberBase and fs.wuberText and N(call(T.MeasureText, fs.wuberText, fs.wuberBase, fs.wuberWeight)) or 0
 	if meas > 94 then lw = math.max(lw, meas * 1.1) end
 	lw = math.max(LABEL_MIN, math.ceil(lw) + 2)
 	local pillW, left, pad, gapRow = 76, 34, 10, 10

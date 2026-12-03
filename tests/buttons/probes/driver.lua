@@ -54,13 +54,13 @@ return {
 			local ui = ctx.W.UI and ctx.W.UI.state
 			return ui and ui.win and not ui.win:IsShown(), "expected Wuber window to hide"
 		end },
-	{ id = "[circle] <Button> @Window.lua", srcMatch = "Window%.lua:831", on = "console_open",
+	{ id = "[circle] <Button> @Window.lua", srcMatch = "Window%.lua:833", on = "console_open",
 		does = "Closes the Wuber window via the header close button.",
 		check = function(ctx)
 			local ui = ctx.W.UI and ctx.W.UI.state
 			return ui and ui.win and not ui.win:IsShown(), "expected Wuber window to close"
 		end },
-	{ id = "[circle] <Button> @Window.lua", srcMatch = "Window%.lua:878", on = "console_open",
+	{ id = "[circle] <Button> @Window.lua", srcMatch = "Window%.lua:880", on = "console_open",
 		does = "Opens Settings from the header gear button.",
 		check = function(ctx)
 			return ctx.W.UI.SettingsShown() == true, "expected SettingsShown() == true"
@@ -169,7 +169,7 @@ return {
 			local sh = ctx.W.Driver.ui and ctx.W.Driver.ui.sheets and ctx.W.Driver.ui.sheets.note
 			return sh and sh.field and sh.field.edit:HasFocus() == true, "expected Note EditBox to have focus"
 		end },
-	{ id = "(no label) Customers.lua <EditBox> @Customers.lua", srcMatch = "Customers%.lua:507", on = "note",
+	{ id = "(no label) Customers.lua <EditBox> @Customers.lua", srcMatch = "Customers%.lua:532", on = "note",
 		does = "Focuses the Note EditBox directly.",
 		check = function(ctx)
 			local sh = ctx.W.Driver.ui and ctx.W.Driver.ui.sheets and ctx.W.Driver.ui.sheets.note
@@ -209,7 +209,7 @@ return {
 			local scr = ctx.W.UI.drive and ctx.W.UI.drive.screens and ctx.W.UI.drive.screens.customers
 			return scr and scr.search and scr.search.edit:HasFocus() == true, "expected Customers search EditBox to have focus"
 		end },
-	{ id = "(no label) Customers.lua <EditBox> @Customers.lua", srcMatch = "Customers%.lua:831", on = "customers",
+	{ id = "(no label) Customers.lua <EditBox> @Customers.lua", srcMatch = "Customers%.lua:861", on = "customers",
 		does = "Focuses the Customers search EditBox directly.",
 		check = function(ctx)
 			local scr = ctx.W.UI.drive and ctx.W.UI.drive.screens and ctx.W.UI.drive.screens.customers

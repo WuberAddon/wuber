@@ -121,7 +121,7 @@ test("locale k4 driver1: a place is shown by the client's name in German and sta
 	ok(chip, "a chip for the zone")
 	eq(chip.label:GetText(), german, "the chip shows the client's name")
 	eq(chip.place, zone.name, "the chip's place is the English name")
-	d:click(chip)
+	d:clickOn(chip)
 	eq(s.search:Text(), zone.name, "the search box holds the English name")
 	s.commit()
 	eq(W.Drive.char().dest, zone.name, "the saved place is the English name")

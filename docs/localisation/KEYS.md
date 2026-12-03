@@ -17,10 +17,10 @@ word comes from the client instead.
 
 | key | where | kind | places | max | notes |
 |---|---|---|---|---|---|
-| The game client is in English: Wuber shows English. | Core/Locale.lua:295 | sentence |  |  |  |
-| Language test on: Wuber shows %s (%s). /wuber language off goes back to English. | Core/Locale.lua:297 | format | s s |  |  |
-| Language test on: Wuber shows %s (%s) after a /reload. | Core/Locale.lua:299 | format | s s |  |  |
-| Wuber shows English: %s (%s) is not switched on yet. /wuber language on tries it. | Core/Locale.lua:301 | format | s s |  |  |
+| The game client is in English: Wuber shows English. | Core/Locale.lua:304 | sentence |  |  |  |
+| Language test on: Wuber shows %s (%s). /wuber language off goes back to English. | Core/Locale.lua:306 | format | s s |  |  |
+| Language test on: Wuber shows %s (%s) after a /reload. | Core/Locale.lua:308 | format | s s |  |  |
+| Wuber shows English: %s (%s) is not switched on yet. /wuber language on tries it. | Core/Locale.lua:310 | format | s s |  |  |
 | Bronze | Core/Stats.lua:161 (+1) | label |  |  |  |
 | Gold | Core/Stats.lua:161 (+1) | label |  |  |  |
 | Silver | Core/Stats.lua:161 (+1) | label |  |  |  |
@@ -318,12 +318,12 @@ word comes from the client instead.
 | Move | Theme/Anim.lua:209 | pending, label |  |  |  |
 | Pop | Theme/Anim.lua:282 (+2) | pending, label |  |  |  |
 | Push | Theme/Anim.lua:892 | pending, label |  |  |  |
-| Pioneer | Theme/Widgets.lua:1256 | label |  |  |  |
-| Pioneer: one of Wuber's first riders | Theme/Widgets.lua:1256 | sentence |  |  | glossary: rider |
-| Pioneer Driver | Theme/Widgets.lua:1257 | label |  |  | glossary: driver |
-| Pioneer Driver: one of Wuber's first drivers | Theme/Widgets.lua:1257 | sentence |  |  | glossary: driver |
-| Crown | Theme/Widgets.lua:1201 | pending, label |  |  |  |
-| Badge | Theme/Widgets.lua:1228 | pending, label |  |  |  |
+| Pioneer | Theme/Widgets.lua:1257 | label |  |  |  |
+| Pioneer: one of Wuber's first riders | Theme/Widgets.lua:1257 | sentence |  |  | glossary: rider |
+| Pioneer Driver | Theme/Widgets.lua:1258 | label |  |  | glossary: driver |
+| Pioneer Driver: one of Wuber's first drivers | Theme/Widgets.lua:1258 | sentence |  |  | glossary: driver |
+| Crown | Theme/Widgets.lua:1202 | pending, label |  |  |  |
+| Badge | Theme/Widgets.lua:1229 | pending, label |  |  |  |
 | Close | Theme/Forms.lua:462 (+13) | label |  |  |  |
 | Close this without changing anything else. | Theme/Forms.lua:462 | sentence |  |  |  |
 | under a minute | UI/Kit.lua:131 (+2) | label |  |  |  |
@@ -740,17 +740,17 @@ word comes from the client instead.
 | the driver | UI/Rider/Confirm.lua:845 | label |  |  | glossary: driver |
 | Waiting for %s to accept... | UI/Rider/Confirm.lua:846 | format | s |  |  |
 | You're in a group. Leave it so %s can invite you. | UI/Rider/Confirm.lua:851 | format | s |  | glossary: group |
-| %s ride with %s | UI/Rider/Confirm.lua:933 (+1) | format | s s |  | glossary: ride |
-| Your first ride with %s | UI/Rider/Confirm.lua:941 | format | s |  | glossary: ride |
-| The usual fare to %s (%s) | UI/Rider/Confirm.lua:955 | format | s s |  | glossary: fare |
-| %s under the usual %s to %s | UI/Rider/Confirm.lua:957 | format | s s s |  |  |
-| %s over the usual %s to %s | UI/Rider/Confirm.lua:959 | format | s s s |  |  |
-| Bring friends to click the portal | UI/Rider/Confirm.lua:963 | sentence |  |  | glossary: portal |
-| Their crew clicks the portal | UI/Rider/Confirm.lua:963 | sentence |  |  | glossary: crew, portal |
-| Counted from the trips Wuber keeps on this account. | UI/Rider/Confirm.lua:974 | sentence |  |  |  |
-| Rides with this driver | UI/Rider/Confirm.lua:974 | label |  |  | glossary: driver, ride |
-| About this driver | UI/Rider/Confirm.lua:985 (+1) | label |  |  | glossary: driver |
-| Your rides with this driver (the trips Wuber keeps) and their fare against other drivers to the same place. | UI/Rider/Confirm.lua:994 | sentence |  |  | glossary: driver, fare, ride |
+| %s ride with %s | UI/Rider/Confirm.lua:935 (+1) | format | s s |  | glossary: ride |
+| Your first ride with %s | UI/Rider/Confirm.lua:943 | format | s |  | glossary: ride |
+| The usual fare to %s (%s) | UI/Rider/Confirm.lua:957 | format | s s |  | glossary: fare |
+| %s under the usual %s to %s | UI/Rider/Confirm.lua:959 | format | s s s |  |  |
+| %s over the usual %s to %s | UI/Rider/Confirm.lua:961 | format | s s s |  |  |
+| Bring friends to click the portal | UI/Rider/Confirm.lua:965 | sentence |  |  | glossary: portal |
+| Their crew clicks the portal | UI/Rider/Confirm.lua:965 | sentence |  |  | glossary: crew, portal |
+| Counted from the trips Wuber keeps on this account. | UI/Rider/Confirm.lua:976 | sentence |  |  |  |
+| Rides with this driver | UI/Rider/Confirm.lua:976 | label |  |  | glossary: driver, ride |
+| About this driver | UI/Rider/Confirm.lua:987 (+1) | label |  |  | glossary: driver |
+| Your rides with this driver (the trips Wuber keeps) and their fare against other drivers to the same place. | UI/Rider/Confirm.lua:996 | sentence |  |  | glossary: driver, fare, ride |
 | Raincheck not taken: normal fare | UI/Rider/Pay.lua:85 | sentence |  |  | glossary: fare |
 | Raincheck covers %s · type %s | UI/Rider/Pay.lua:89 | format | s s |  |  |
 | %s isn't your driver or crew. Don't pay this trade: pay %s. | UI/Rider/Pay.lua:146 | format | s s |  | glossary: crew, driver |
@@ -798,81 +798,81 @@ word comes from the client instead.
 | Opening rift... %s/%s clickers tapped | UI/Rider/Ride.lua:187 | format | s s |  |  |
 | Summon sent - accept it! | UI/Rider/Ride.lua:189 | sentence |  |  | glossary: summon |
 | The rift closed - trying again | UI/Rider/Ride.lua:191 | sentence |  |  |  |
-| The summon, live | UI/Rider/Ride.lua:213 | label |  |  | glossary: summon |
-| Your driver's Wuber says how the summon is going: the caster, then each helper's click on the portal. | UI/Rider/Ride.lua:213 | sentence |  |  | glossary: driver, portal, summon |
-| Passphrase: %s | UI/Rider/Ride.lua:258 | format | s |  |  |
-| Riders ahead of you are summoned first. The time counts down as the driver works through the line. | UI/Rider/Ride.lua:592 | sentence |  |  | glossary: driver, rider |
-| Your place in line | UI/Rider/Ride.lua:592 | label |  |  |  |
-| Passphrase | UI/Rider/Ride.lua:631 | label |  |  |  |
-| Your driver sees the same words. | UI/Rider/Ride.lua:631 | sentence |  |  | glossary: driver |
-| Share | UI/Rider/Ride.lua:636 (+10) | label |  |  |  |
-| Join a group to share | UI/Rider/Ride.lua:643 (+2) | label |  |  | glossary: group |
-| Posts one line to your party. | UI/Rider/Ride.lua:645 (+2) | sentence |  |  | glossary: party |
-| Posts to your group: "%s" | UI/Rider/Ride.lua:645 (+2) | format | s |  | glossary: group |
-| Type in trade window | UI/Rider/Ride.lua:661 | label |  |  |  |
-| What to type | UI/Rider/Ride.lua:677 | label |  |  |  |
-| When the trade opens, type this much in the trade window's money box yourself and click Trade.  | UI/Rider/Ride.lua:677 | sentence |  |  |  |
-| The game only lets you put gold in a trade. | UI/Rider/Ride.lua:678 | sentence |  |  |  |
-| No tip | UI/Rider/Ride.lua:741 (+2) | label |  |  | glossary: tip |
-| Pay the fare only. You can always tip next time. | UI/Rider/Ride.lua:741 | sentence |  |  | glossary: fare, tip |
-| 10% tip | UI/Rider/Ride.lua:742 | label |  |  | glossary: tip |
-| Add 10% for your Warlock, rounded up to whole silver. Wuber remembers your choice. | UI/Rider/Ride.lua:742 | format | f |  | glossary: warlock |
-| 20% tip | UI/Rider/Ride.lua:743 | label |  |  | glossary: tip |
-| Add 20% for your Warlock, rounded up to whole silver. Wuber remembers your choice. | UI/Rider/Ride.lua:743 | format | f |  | glossary: warlock |
-| Custom tip | UI/Rider/Ride.lua:744 | label |  |  | glossary: tip |
-| Pick any tip from 0 to 100%, rounded up to whole silver. Wuber remembers your choice. | UI/Rider/Ride.lua:744 | sentence |  |  | glossary: tip |
-| Leave no tip. Wuber remembers your choice. | UI/Rider/Ride.lua:761 | sentence |  |  | glossary: tip |
-| %d%% tip | UI/Rider/Ride.lua:763 | format | d |  | glossary: tip |
-| Add %d%% for your Warlock, rounded up to whole silver. Wuber remembers your choice. | UI/Rider/Ride.lua:763 | format | d |  | glossary: warlock |
-| None | UI/Rider/Ride.lua:806 (+2) | label |  |  |  |
-| Cancel ride | UI/Rider/Ride.lua:821 (+1) | label |  |  | glossary: ride |
-| Stop this ride before the summon. You have already paid some or all of the fare. | UI/Rider/Ride.lua:830 | sentence |  |  | glossary: fare, ride, summon |
-| Stop this ride before the summon. Nothing to pay. | UI/Rider/Ride.lua:832 | sentence |  |  | glossary: ride, summon |
-| End ride | UI/Rider/Ride.lua:835 (+1) | label |  |  | glossary: ride |
-| Finish this ride without paying through Wuber, e.g. if you already paid or the driver waived it. | UI/Rider/Ride.lua:841 | sentence |  |  | glossary: driver, ride |
-| Accepts the summon: you're on your way. | UI/Rider/Ride.lua:844 | sentence |  |  | glossary: summon |
-| Joins the driver's group so they can summon you. | UI/Rider/Ride.lua:845 | sentence |  |  | glossary: driver, group, summon |
-| Puts the cursor in the trade's money box and tells you exactly what to type. The game only lets you put gold in a trade yourself. | UI/Rider/Ride.lua:846 | sentence |  |  |  |
-| Leave your group so the driver can invite you. | UI/Rider/Ride.lua:847 | sentence |  |  | glossary: driver, group |
-| Wuber follows each step for you. | UI/Rider/Ride.lua:848 | sentence |  |  |  |
-| Your driver will wait until you're out. | UI/Rider/Ride.lua:929 | sentence |  |  | glossary: driver |
-| Joining the group | UI/Rider/Ride.lua:932 | label |  |  | glossary: group |
-| Wuber accepted %s's invite for you. | UI/Rider/Ride.lua:932 | format | s |  |  |
-| Summoned by %s. | UI/Rider/Ride.lua:935 | format | s |  |  |
-| Wuber driver | UI/Rider/Ride.lua:959 (+1) | label |  |  | glossary: driver |
-| to %s | UI/Rider/Ride.lua:975 (+2) | format | s |  |  |
-| Nothing to pay | UI/Rider/Ride.lua:1006 | label |  |  |  |
-| %s fare | UI/Rider/Ride.lua:1008 | format | s |  | glossary: fare |
-| %s left of %s | UI/Rider/Ride.lua:1008 | format | s s |  |  |
-| %s tip | UI/Rider/Ride.lua:1009 | format | s |  | glossary: tip |
-| Accept summon | UI/Rider/Ride.lua:1042 | label |  |  | glossary: summon |
-| Accept invite | UI/Rider/Ride.lua:1047 | label |  |  |  |
-| Type %s, click Trade | UI/Rider/Ride.lua:1052 | format | s |  |  |
-| Joining %s's group... | UI/Rider/Ride.lua:1056 | format | s |  | glossary: group |
-| Waiting for the invite | UI/Rider/Ride.lua:1062 | label |  |  |  |
-| Waiting for the portal | UI/Rider/Ride.lua:1062 | label |  |  | glossary: portal |
-| Summon on its way | UI/Rider/Ride.lua:1063 | label |  |  | glossary: summon |
-| Waiting for %s to trade | UI/Rider/Ride.lua:1063 (+1) | format | s |  |  |
-| Check before accepting | UI/Rider/Ride.lua:1106 | label |  |  |  |
-| Summoner is in %s | UI/Rider/Ride.lua:1106 | format | s |  |  |
-| Not %s - check before accepting | UI/Rider/Ride.lua:1107 | format | s |  |  |
-| Nobody in this group seems to be in %s. | UI/Rider/Ride.lua:1108 | format | s |  | glossary: group |
-| Check before you accept | UI/Rider/Ride.lua:1109 | label |  |  |  |
-| Careful: your summoner is in %s, not %s. | UI/Rider/Ride.lua:1110 | format | s s |  |  |
-| Careful: nobody in this group seems to be in %s. | UI/Rider/Ride.lua:1111 | format | s |  | glossary: group |
-| The summon may take you somewhere else. Read where the game's summon window says before you accept. | UI/Rider/Ride.lua:1112 | sentence |  |  | glossary: summon |
-| Accepting is still up to you. | UI/Rider/Ride.lua:1123 | sentence |  |  |  |
-| Someone | UI/Rider/Ride.lua:1127 | label |  |  |  |
-| %s isn't your driver | UI/Rider/Ride.lua:1128 | format | s |  | glossary: driver |
-| Don't pay this trade: pay %s. | UI/Rider/Ride.lua:1129 | format | s |  |  |
-| Not your driver | UI/Rider/Ride.lua:1130 | label |  |  | glossary: driver |
-| %s isn't your driver or their crew. Cancel this trade and wait for %s. | UI/Rider/Ride.lua:1131 | format | s s |  | glossary: crew, driver |
-| about %d min | UI/Rider/Ride.lua:1342 | format | d |  |  |
-| any moment now | UI/Rider/Ride.lua:1342 | label |  |  |  |
-| Leave combat first | UI/Rider/Ride.lua:1388 (+4) | label |  |  |  |
-| Put the fare in the trade window and click Trade | UI/Rider/Ride.lua:1396 (+1) | sentence |  |  | glossary: fare |
-| Click Accept on the invite window | UI/Rider/Ride.lua:1406 (+1) | sentence |  |  |  |
-| Click Accept on the summon window | UI/Rider/Ride.lua:1424 (+1) | sentence |  |  | glossary: summon |
+| The summon, live | UI/Rider/Ride.lua:212 | label |  |  | glossary: summon |
+| Your driver's Wuber says how the summon is going: the caster, then each helper's click on the portal. | UI/Rider/Ride.lua:212 | sentence |  |  | glossary: driver, portal, summon |
+| Passphrase: %s | UI/Rider/Ride.lua:264 | format | s |  |  |
+| Riders ahead of you are summoned first. The time counts down as the driver works through the line. | UI/Rider/Ride.lua:598 | sentence |  |  | glossary: driver, rider |
+| Your place in line | UI/Rider/Ride.lua:598 | label |  |  |  |
+| Passphrase | UI/Rider/Ride.lua:637 | label |  |  |  |
+| Your driver sees the same words. | UI/Rider/Ride.lua:637 | sentence |  |  | glossary: driver |
+| Share | UI/Rider/Ride.lua:642 (+10) | label |  |  |  |
+| Join a group to share | UI/Rider/Ride.lua:649 (+2) | label |  |  | glossary: group |
+| Posts one line to your party. | UI/Rider/Ride.lua:651 (+2) | sentence |  |  | glossary: party |
+| Posts to your group: "%s" | UI/Rider/Ride.lua:651 (+2) | format | s |  | glossary: group |
+| Type in trade window | UI/Rider/Ride.lua:667 | label |  |  |  |
+| What to type | UI/Rider/Ride.lua:683 | label |  |  |  |
+| When the trade opens, type this much in the trade window's money box yourself and click Trade.  | UI/Rider/Ride.lua:683 | sentence |  |  |  |
+| The game only lets you put gold in a trade. | UI/Rider/Ride.lua:684 | sentence |  |  |  |
+| No tip | UI/Rider/Ride.lua:752 (+2) | label |  |  | glossary: tip |
+| Pay the fare only. You can always tip next time. | UI/Rider/Ride.lua:752 | sentence |  |  | glossary: fare, tip |
+| 10% tip | UI/Rider/Ride.lua:753 | label |  |  | glossary: tip |
+| Add 10% for your Warlock, rounded up to whole silver. Wuber remembers your choice. | UI/Rider/Ride.lua:753 | format | f |  | glossary: warlock |
+| 20% tip | UI/Rider/Ride.lua:754 | label |  |  | glossary: tip |
+| Add 20% for your Warlock, rounded up to whole silver. Wuber remembers your choice. | UI/Rider/Ride.lua:754 | format | f |  | glossary: warlock |
+| Custom tip | UI/Rider/Ride.lua:755 | label |  |  | glossary: tip |
+| Pick any tip from 0 to 100%, rounded up to whole silver. Wuber remembers your choice. | UI/Rider/Ride.lua:755 | sentence |  |  | glossary: tip |
+| Leave no tip. Wuber remembers your choice. | UI/Rider/Ride.lua:772 | sentence |  |  | glossary: tip |
+| %d%% tip | UI/Rider/Ride.lua:774 | format | d |  | glossary: tip |
+| Add %d%% for your Warlock, rounded up to whole silver. Wuber remembers your choice. | UI/Rider/Ride.lua:774 | format | d |  | glossary: warlock |
+| None | UI/Rider/Ride.lua:817 (+2) | label |  |  |  |
+| Cancel ride | UI/Rider/Ride.lua:832 (+1) | label |  |  | glossary: ride |
+| Stop this ride before the summon. You have already paid some or all of the fare. | UI/Rider/Ride.lua:841 | sentence |  |  | glossary: fare, ride, summon |
+| Stop this ride before the summon. Nothing to pay. | UI/Rider/Ride.lua:843 | sentence |  |  | glossary: ride, summon |
+| End ride | UI/Rider/Ride.lua:846 (+1) | label |  |  | glossary: ride |
+| Finish this ride without paying through Wuber, e.g. if you already paid or the driver waived it. | UI/Rider/Ride.lua:852 | sentence |  |  | glossary: driver, ride |
+| Accepts the summon: you're on your way. | UI/Rider/Ride.lua:855 | sentence |  |  | glossary: summon |
+| Joins the driver's group so they can summon you. | UI/Rider/Ride.lua:856 | sentence |  |  | glossary: driver, group, summon |
+| Puts the cursor in the trade's money box and tells you exactly what to type. The game only lets you put gold in a trade yourself. | UI/Rider/Ride.lua:857 | sentence |  |  |  |
+| Leave your group so the driver can invite you. | UI/Rider/Ride.lua:858 | sentence |  |  | glossary: driver, group |
+| Wuber follows each step for you. | UI/Rider/Ride.lua:859 | sentence |  |  |  |
+| Your driver will wait until you're out. | UI/Rider/Ride.lua:940 | sentence |  |  | glossary: driver |
+| Joining the group | UI/Rider/Ride.lua:943 | label |  |  | glossary: group |
+| Wuber accepted %s's invite for you. | UI/Rider/Ride.lua:943 | format | s |  |  |
+| Summoned by %s. | UI/Rider/Ride.lua:946 | format | s |  |  |
+| Wuber driver | UI/Rider/Ride.lua:970 (+1) | label |  |  | glossary: driver |
+| to %s | UI/Rider/Ride.lua:986 (+2) | format | s |  |  |
+| Nothing to pay | UI/Rider/Ride.lua:1017 | label |  |  |  |
+| %s fare | UI/Rider/Ride.lua:1019 | format | s |  | glossary: fare |
+| %s left of %s | UI/Rider/Ride.lua:1019 | format | s s |  |  |
+| %s tip | UI/Rider/Ride.lua:1020 | format | s |  | glossary: tip |
+| Accept summon | UI/Rider/Ride.lua:1053 | label |  |  | glossary: summon |
+| Accept invite | UI/Rider/Ride.lua:1058 | label |  |  |  |
+| Type %s, click Trade | UI/Rider/Ride.lua:1063 | format | s |  |  |
+| Joining %s's group... | UI/Rider/Ride.lua:1067 | format | s |  | glossary: group |
+| Waiting for the invite | UI/Rider/Ride.lua:1073 | label |  |  |  |
+| Waiting for the portal | UI/Rider/Ride.lua:1073 | label |  |  | glossary: portal |
+| Summon on its way | UI/Rider/Ride.lua:1074 | label |  |  | glossary: summon |
+| Waiting for %s to trade | UI/Rider/Ride.lua:1074 (+1) | format | s |  |  |
+| Check before accepting | UI/Rider/Ride.lua:1117 | label |  |  |  |
+| Summoner is in %s | UI/Rider/Ride.lua:1117 | format | s |  |  |
+| Not %s - check before accepting | UI/Rider/Ride.lua:1118 | format | s |  |  |
+| Nobody in this group seems to be in %s. | UI/Rider/Ride.lua:1119 | format | s |  | glossary: group |
+| Check before you accept | UI/Rider/Ride.lua:1120 | label |  |  |  |
+| Careful: your summoner is in %s, not %s. | UI/Rider/Ride.lua:1121 | format | s s |  |  |
+| Careful: nobody in this group seems to be in %s. | UI/Rider/Ride.lua:1122 | format | s |  | glossary: group |
+| The summon may take you somewhere else. Read where the game's summon window says before you accept. | UI/Rider/Ride.lua:1123 | sentence |  |  | glossary: summon |
+| Accepting is still up to you. | UI/Rider/Ride.lua:1134 | sentence |  |  |  |
+| Someone | UI/Rider/Ride.lua:1138 | label |  |  |  |
+| %s isn't your driver | UI/Rider/Ride.lua:1139 | format | s |  | glossary: driver |
+| Don't pay this trade: pay %s. | UI/Rider/Ride.lua:1140 | format | s |  |  |
+| Not your driver | UI/Rider/Ride.lua:1141 | label |  |  | glossary: driver |
+| %s isn't your driver or their crew. Cancel this trade and wait for %s. | UI/Rider/Ride.lua:1142 | format | s s |  | glossary: crew, driver |
+| about %d min | UI/Rider/Ride.lua:1353 | format | d |  |  |
+| any moment now | UI/Rider/Ride.lua:1353 | label |  |  |  |
+| Leave combat first | UI/Rider/Ride.lua:1399 (+4) | label |  |  |  |
+| Put the fare in the trade window and click Trade | UI/Rider/Ride.lua:1407 (+1) | sentence |  |  | glossary: fare |
+| Click Accept on the invite window | UI/Rider/Ride.lua:1417 (+1) | sentence |  |  |  |
+| Click Accept on the summon window | UI/Rider/Ride.lua:1435 (+1) | sentence |  |  | glossary: summon |
 | Ask for a raincheck | UI/Rider/Done.lua:58 (+1) | label |  |  |  |
 | Asked %s for a raincheck | UI/Rider/Done.lua:68 | format | s |  |  |
 | You paid and the summon didn't happen. Ask the driver for one summon later at no charge instead.  | UI/Rider/Done.lua:74 | sentence |  |  | glossary: driver, summon |
@@ -1431,18 +1431,18 @@ word comes from the client instead.
 | Ask or search settings | UI/Settings/Find.lua:312 | label |  |  |  |
 | Ask or search: how do I mute sounds? | UI/Settings/Find.lua:312 | sentence |  |  |  |
 | Search settings | UI/Settings/Find.lua:312 (+3) | label |  |  |  |
-| Clears the search. | UI/Settings/Find.lua:358 | sentence |  |  |  |
-| Click and type a word (sound, invite, map, price) to find a setting. Esc or the x clears it. | UI/Settings/Find.lua:368 (+1) | sentence |  |  |  |
-| Help: how Wuber finds drivers | UI/Settings/Find.lua:449 | sentence |  |  | glossary: driver |
-| Why you might see few or no drivers, and what helps. | UI/Settings/Find.lua:449 | sentence |  |  | glossary: driver |
-| Opens a short report to copy: your Wuber version, game build, window and the last errors. Other players' names become "player 1", "player 2" and nothing is sent. | UI/Settings/Find.lua:452 | sentence |  |  |  |
-| Report a bug | UI/Settings/Find.lua:452 (+5) | label |  |  |  |
-| Wuber %s · /wuber opens this app | UI/Settings/Find.lua:456 | format | s |  |  |
-| No settings match | UI/Settings/Find.lua:463 | label |  |  |  |
-| Try another word, like sound, invite or map. | UI/Settings/Find.lua:467 | sentence |  |  |  |
-| Clears the search and shows every section again. | UI/Settings/Find.lua:478 | sentence |  |  |  |
-| matches: %s | UI/Settings/Find.lua:585 (+1) | format | s |  |  |
-| %s · Advanced | UI/Settings/Find.lua:629 | format | s |  |  |
+| Clears the search. | UI/Settings/Find.lua:361 | sentence |  |  |  |
+| Click and type a word (sound, invite, map, price) to find a setting. Esc or the x clears it. | UI/Settings/Find.lua:371 (+1) | sentence |  |  |  |
+| Help: how Wuber finds drivers | UI/Settings/Find.lua:452 | sentence |  |  | glossary: driver |
+| Why you might see few or no drivers, and what helps. | UI/Settings/Find.lua:452 | sentence |  |  | glossary: driver |
+| Opens a short report to copy: your Wuber version, game build, window and the last errors. Other players' names become "player 1", "player 2" and nothing is sent. | UI/Settings/Find.lua:455 | sentence |  |  |  |
+| Report a bug | UI/Settings/Find.lua:455 (+5) | label |  |  |  |
+| Wuber %s · /wuber opens this app | UI/Settings/Find.lua:459 | format | s |  |  |
+| No settings match | UI/Settings/Find.lua:466 | label |  |  |  |
+| Try another word, like sound, invite or map. | UI/Settings/Find.lua:470 | sentence |  |  |  |
+| Clears the search and shows every section again. | UI/Settings/Find.lua:481 | sentence |  |  |  |
+| matches: %s | UI/Settings/Find.lua:588 (+1) | format | s |  |  |
+| %s · Advanced | UI/Settings/Find.lua:632 | format | s |  |  |
 | %dg / hour | UI/Settings/Pages.lua:32 (+2) | format | d |  |  |
 | the pages' frame, not a list | UI/Settings/Pages.lua:59 | sentence |  |  |  |
 | Wuber's settings are in Wuber's own window. | UI/Settings/Pages.lua:166 | sentence |  |  |  |
@@ -1790,13 +1790,14 @@ word comes from the client instead.
 | any of us | Drive/Chat.lua:328 (+2) | label |  |  |  |
 | pay to: me | Drive/Chat.lua:339 (+2) | context |  |  |  |
 | %s and %s | Drive/Chat.lua:358 | format | s s |  |  |
-| no such message | Drive/Chat.lua:448 | label |  |  |  |
-| not a text | Drive/Chat.lua:457 | label |  |  |  |
-| you left without paying last time | Drive/Chat.lua:466 (+1) | sentence |  |  |  |
-| it is %s letters long: whispers are %s at most | Drive/Chat.lua:469 | format | s s |  | glossary: whisper |
-| it is empty | Drive/Chat.lua:476 | label |  |  |  |
-| No whisper sent by the button showed up in your chat. From now on a whisper goes into the chat box and your Enter sends it. | Drive/Chat.lua:662 | sentence |  |  | glossary: whisper |
-| type this in chat: %s | Drive/Chat.lua:710 | format | s |  |  |
+| you are on our blocked list | Drive/Chat.lua:387 | sentence |  |  |  |
+| no such message | Drive/Chat.lua:449 | label |  |  |  |
+| not a text | Drive/Chat.lua:458 | label |  |  |  |
+| you left without paying last time | Drive/Chat.lua:467 (+1) | sentence |  |  |  |
+| it is %s letters long: whispers are %s at most | Drive/Chat.lua:470 | format | s s |  | glossary: whisper |
+| it is empty | Drive/Chat.lua:477 | label |  |  |  |
+| No whisper sent by the button showed up in your chat. From now on a whisper goes into the chat box and your Enter sends it. | Drive/Chat.lua:663 | sentence |  |  | glossary: whisper |
+| type this in chat: %s | Drive/Chat.lua:711 | format | s |  |  |
 | {service} - instant summons to {dest} for {price}! Whisper me "{keyword}" for an invite. | Drive/Chat.lua:46 | pending, sentence |  |  | glossary: summon, whisper |
 | {service}: summoning you to {dest} now - please accept the summon! The ride is {price}; just open trade with any of us when you land. | Drive/Chat.lua:47 | pending, sentence |  |  | glossary: ride, summon |
 | {service}: a summon to {dest} is {price}. Whisper me "{keyword}" and your invite is on its way. | Drive/Chat.lua:48 | pending, sentence |  |  | glossary: summon, whisper |
@@ -1821,7 +1822,7 @@ word comes from the client instead.
 | {service}: saw you need a summon to {dest} - it's {price}, paid to {payto} by trade. Accept the invite and we'll bring you right over! | Drive/Chat.lua:80 | pending, sentence |  |  | glossary: summon |
 | Thank you, {name}! {payto} got your {paid} - enjoy {dest}, {service} is here whenever you need a lift. | Drive/Chat.lua:81 | pending, sentence |  |  |  |
 | Thank you for the tip, {name}! {payto} got your {paid} - enjoy {dest}, {service} is here whenever you need a lift. | Drive/Chat.lua:82 | pending, sentence |  |  | glossary: tip |
-| Dan Rider | Drive/Chat.lua:465 (+1) | pending, label |  |  | glossary: rider |
+| Dan Rider | Drive/Chat.lua:466 (+1) | pending, label |  |  | glossary: rider |
 | %s paid you instead of %s: it counts. | Drive/Trade.lua:171 | format | s s |  |  |
 | %s paid %s: %s still due. | Drive/Trade.lua:175 | format | s s s |  |  |
 | %s paid %s. | Drive/Trade.lua:177 | format | s s |  |  |
@@ -1869,48 +1870,47 @@ word comes from the client instead.
 | clear request; you invite riders yourself | Drive/LineTest.lua:117 | sentence |  |  | glossary: rider |
 | Ask %s if they paid. | Drive/Ready.lua:113 | format | s |  |  |
 | %s left without paying %s. | Drive/Ready.lua:114 | format | s s |  |  |
-| you are on our blocked list | Drive/Ready.lua:127 | sentence |  |  |  |
-| %s asked again: blocked for not paying. | Drive/Ready.lua:143 | format | s |  |  |
-| Your old summoning addon is still on: it drives until you switch it off. | Drive/Ready.lua:162 | sentence |  |  |  |
-| Another addon drives for Wuber now. | Drive/Ready.lua:163 | sentence |  |  |  |
-| In %s's crew: you click the portal. | Drive/Ready.lua:166 | format | s |  | glossary: crew, portal |
-| Set up driving to run a summoning service with a Warlock friend. | Drive/Ready.lua:167 | sentence |  |  | glossary: warlock |
-| You lead the group: only the leader can invite riders. | Drive/Ready.lua:170 | sentence |  |  | glossary: group, rider |
-| Make %s leader | Drive/Ready.lua:171 | format | s |  |  |
-| Choose | Drive/Ready.lua:179 (+2) | label |  |  |  |
-| Choose who summons | Drive/Ready.lua:179 (+1) | label |  |  | glossary: summon |
-| %s (no Wuber) | Drive/Ready.lua:197 | format | s |  |  |
-| %s - not in your group | Drive/Ready.lua:201 | format | s |  | glossary: group |
-| Summoners: %s. | Drive/Ready.lua:204 | format | s |  |  |
-| Crew not set up yet: who summons with you? | Drive/Ready.lua:219 | sentence |  |  | glossary: crew, summon |
-| Set up my crew | Drive/Ready.lua:219 (+2) | label |  |  | glossary: crew |
-| Crew: all %s in your group. | Drive/Ready.lua:224 | format | s |  | glossary: crew, group |
-| Crew | Drive/Ready.lua:225 (+9) | label |  |  | the group of Warlocks and helpers a driver works with (noun); glossary: crew |
-| Crew: %s of %s in your group - invite them. | Drive/Ready.lua:225 | format | s s |  | glossary: crew, group |
-| Hearing Wuber from all of them. | Drive/Ready.lua:232 | sentence |  |  |  |
-| Heard Wuber from %s of %s: is it on there? | Drive/Ready.lua:233 | format | s s |  |  |
-| Knows the summoning spell. | Drive/Ready.lua:251 | sentence |  |  |  |
-| The summoning spell isn't known yet: a Warlock trainer teaches it at level 20. | Drive/Ready.lua:251 | sentence |  |  | glossary: level, warlock |
-| The Soul Shard count can't be read. | Drive/Ready.lua:255 | sentence |  |  | glossary: soul shard |
-| %d Soul Shard (one per summon). | Drive/Ready.lua:256 | plural | d |  | glossary: soul shard, summon |
-| %d Soul Shards (one per summon). | Drive/Ready.lua:256 | plural | d |  | glossary: soul shard, summon |
-| No Soul Shards: Drain Soul a mob as it dies to make one. | Drive/Ready.lua:257 | sentence |  |  | glossary: soul shard |
-| %s (off) | Drive/Ready.lua:267 | format | s |  |  |
-| %s - riders bring a friend | Drive/Ready.lua:268 | format | s |  | glossary: rider |
-| Stations: %s. | Drive/Ready.lua:271 | format | s |  | glossary: station |
-| Main caster: %s. The others click the portal. | Drive/Ready.lua:282 | format | s |  | glossary: portal |
-| %s %s: %s summons instead. | Drive/Ready.lua:284 | format | s s s |  | glossary: summon |
-| Nobody can summon now (%s %s). | Drive/Ready.lua:286 | format | s s |  | glossary: summon |
-| Me as caster | Drive/Ready.lua:289 | label |  |  |  |
-| Whoever clicks casts. | Drive/Ready.lua:289 | sentence |  |  |  |
-| You lead the group: this window invites riders. | Drive/Ready.lua:295 | sentence |  |  | glossary: group, rider |
-| Another window leads and invites; this one helps. | Drive/Ready.lua:296 | sentence |  |  |  |
-| Someone else | Drive/Ready.lua:299 | label |  |  |  |
-| %s leads the group: only the leader can invite. Ask %s to make you leader. | Drive/Ready.lua:300 | format | s s |  | glossary: group |
-| Whispers go out when you click the big button. | Drive/Ready.lua:305 (+1) | sentence |  |  | glossary: whisper |
-| Whispers go in the chat box: Enter sends each one. | Drive/Ready.lua:306 | sentence |  |  | glossary: whisper |
-| Whispers are off: riders are told nothing. | Drive/Ready.lua:307 | sentence |  |  | glossary: rider, whisper |
-| Another addon now drives for Wuber: your driving is closed. | Drive/Ready.lua:332 | sentence |  |  |  |
+| %s asked again: blocked for not paying. | Drive/Ready.lua:145 | format | s |  |  |
+| Your old summoning addon is still on: it drives until you switch it off. | Drive/Ready.lua:164 | sentence |  |  |  |
+| Another addon drives for Wuber now. | Drive/Ready.lua:165 | sentence |  |  |  |
+| In %s's crew: you click the portal. | Drive/Ready.lua:168 | format | s |  | glossary: crew, portal |
+| Set up driving to run a summoning service with a Warlock friend. | Drive/Ready.lua:169 | sentence |  |  | glossary: warlock |
+| You lead the group: only the leader can invite riders. | Drive/Ready.lua:172 | sentence |  |  | glossary: group, rider |
+| Make %s leader | Drive/Ready.lua:173 | format | s |  |  |
+| Choose | Drive/Ready.lua:181 (+2) | label |  |  |  |
+| Choose who summons | Drive/Ready.lua:181 (+1) | label |  |  | glossary: summon |
+| %s (no Wuber) | Drive/Ready.lua:199 | format | s |  |  |
+| %s - not in your group | Drive/Ready.lua:203 | format | s |  | glossary: group |
+| Summoners: %s. | Drive/Ready.lua:206 | format | s |  |  |
+| Crew not set up yet: who summons with you? | Drive/Ready.lua:221 | sentence |  |  | glossary: crew, summon |
+| Set up my crew | Drive/Ready.lua:221 (+2) | label |  |  | glossary: crew |
+| Crew: all %s in your group. | Drive/Ready.lua:226 | format | s |  | glossary: crew, group |
+| Crew | Drive/Ready.lua:227 (+9) | label |  |  | the group of Warlocks and helpers a driver works with (noun); glossary: crew |
+| Crew: %s of %s in your group - invite them. | Drive/Ready.lua:227 | format | s s |  | glossary: crew, group |
+| Hearing Wuber from all of them. | Drive/Ready.lua:234 | sentence |  |  |  |
+| Heard Wuber from %s of %s: is it on there? | Drive/Ready.lua:235 | format | s s |  |  |
+| Knows the summoning spell. | Drive/Ready.lua:253 | sentence |  |  |  |
+| The summoning spell isn't known yet: a Warlock trainer teaches it at level 20. | Drive/Ready.lua:253 | sentence |  |  | glossary: level, warlock |
+| The Soul Shard count can't be read. | Drive/Ready.lua:257 | sentence |  |  | glossary: soul shard |
+| %d Soul Shard (one per summon). | Drive/Ready.lua:258 | plural | d |  | glossary: soul shard, summon |
+| %d Soul Shards (one per summon). | Drive/Ready.lua:258 | plural | d |  | glossary: soul shard, summon |
+| No Soul Shards: Drain Soul a mob as it dies to make one. | Drive/Ready.lua:259 | sentence |  |  | glossary: soul shard |
+| %s (off) | Drive/Ready.lua:269 | format | s |  |  |
+| %s - riders bring a friend | Drive/Ready.lua:270 | format | s |  | glossary: rider |
+| Stations: %s. | Drive/Ready.lua:273 | format | s |  | glossary: station |
+| Main caster: %s. The others click the portal. | Drive/Ready.lua:284 | format | s |  | glossary: portal |
+| %s %s: %s summons instead. | Drive/Ready.lua:286 | format | s s s |  | glossary: summon |
+| Nobody can summon now (%s %s). | Drive/Ready.lua:288 | format | s s |  | glossary: summon |
+| Me as caster | Drive/Ready.lua:291 | label |  |  |  |
+| Whoever clicks casts. | Drive/Ready.lua:291 | sentence |  |  |  |
+| You lead the group: this window invites riders. | Drive/Ready.lua:297 | sentence |  |  | glossary: group, rider |
+| Another window leads and invites; this one helps. | Drive/Ready.lua:298 | sentence |  |  |  |
+| Someone else | Drive/Ready.lua:301 | label |  |  |  |
+| %s leads the group: only the leader can invite. Ask %s to make you leader. | Drive/Ready.lua:302 | format | s s |  | glossary: group |
+| Whispers go out when you click the big button. | Drive/Ready.lua:307 (+1) | sentence |  |  | glossary: whisper |
+| Whispers go in the chat box: Enter sends each one. | Drive/Ready.lua:308 | sentence |  |  | glossary: whisper |
+| Whispers are off: riders are told nothing. | Drive/Ready.lua:309 | sentence |  |  | glossary: rider, whisper |
+| Another addon now drives for Wuber: your driving is closed. | Drive/Ready.lua:334 | sentence |  |  |  |
 | Make or join a raid first. | Drive/Raid.lua:70 | sentence |  |  | glossary: raid |
 | You need lead or assist | Drive/Raid.lua:95 (+2) | label |  |  |  |
 | Raid summons stopped: you're back to selling summons. | Drive/Raid.lua:109 | sentence |  |  | glossary: raid, summon |
@@ -2608,10 +2608,10 @@ word comes from the client instead.
 | %d summon | UI/Driver/Console.lua:573 | plural | d |  | glossary: summon |
 | %d summons | UI/Driver/Console.lua:573 | plural | d |  | glossary: summon |
 | %d to %s | UI/Driver/Console.lua:577 | format | d s |  |  |
-| Open a few hours to find your best ones | UI/Driver/Console.lua:614 (+1) | sentence |  |  |  |
-| Top window: %02d:00–%02d:00 | UI/Driver/Console.lua:614 (+1) | format | d d |  |  |
-| Hide the driver window. | UI/Driver/Console.lua:779 | sentence |  |  | glossary: driver |
-| Wuber Drive | UI/Driver/Console.lua:782 | label |  |  |  |
+| Open a few hours to find your best ones | UI/Driver/Console.lua:621 (+1) | sentence |  |  |  |
+| Top window: %02d:00–%02d:00 | UI/Driver/Console.lua:621 (+1) | format | d d |  |  |
+| Hide the driver window. | UI/Driver/Console.lua:786 | sentence |  |  | glossary: driver |
+| Wuber Drive | UI/Driver/Console.lua:789 | label |  |  |  |
 | Back to your driver console. | UI/Driver/Screens.lua:160 | sentence |  |  | glossary: driver |
 | Just me | UI/Driver/Wizard.lua:38 (+1) | label |  |  |  |
 | You need two others in your group to click. | UI/Driver/Wizard.lua:39 | sentence |  |  | glossary: group |
@@ -2641,66 +2641,66 @@ word comes from the client instead.
 | Add anyway | UI/Driver/Wizard.lua:158 (+3) | label |  |  |  |
 | Ask again | UI/Driver/Wizard.lua:158 (+1) | label |  |  |  |
 | Remove | UI/Driver/Wizard.lua:158 (+2) | label |  |  |  |
-| A Warlock: summons and clicks the portal. | UI/Driver/Wizard.lua:180 | sentence |  |  | glossary: portal, summon, warlock |
-| Any other class: clicks the portal. | UI/Driver/Wizard.lua:180 | sentence |  |  | glossary: portal |
-| Type a name first | UI/Driver/Wizard.lua:214 | label |  |  |  |
-| That isn't a player's name. Type the name as the game shows it (each part 2 to 12 letters), with -Realm for another realm. | UI/Driver/Wizard.lua:216 (+1) | sentence |  |  |  |
-| Name or Name-Realm | UI/Driver/Wizard.lua:231 | label |  |  |  |
-| Add by name | UI/Driver/Wizard.lua:235 (+1) | label |  |  |  |
-| Sends a crew offer to this player. They tap Yes in their Wuber. Someone without Wuber can be added anyway as a helper. | UI/Driver/Wizard.lua:235 | sentence |  |  | glossary: crew |
-| A player who isn't in your group yet: type their name (with -Realm if they're on another realm). | UI/Driver/Wizard.lua:236 | sentence |  |  | glossary: group |
-| Crew offer sent to %s | UI/Driver/Wizard.lua:243 | format | s |  | glossary: crew |
-| Only your crew's captain can add people | UI/Driver/Wizard.lua:247 | sentence |  |  | glossary: crew |
-| Couldn't send the offer to %s | UI/Driver/Wizard.lua:249 | format | s |  |  |
-| Who summons with you? | UI/Driver/Wizard.lua:259 (+1) | sentence |  |  | glossary: summon |
-| You and two who click the portal. You can change this later. | UI/Driver/Wizard.lua:263 (+1) | sentence |  |  | glossary: portal |
-| Pick another one | UI/Driver/Wizard.lua:285 | label |  |  |  |
-| Who casts? | UI/Driver/Wizard.lua:301 | sentence |  |  |  |
-| One Warlock casts. Two more click the portal. | UI/Driver/Wizard.lua:303 | sentence |  |  | glossary: portal, warlock |
-| Pick your crew | UI/Driver/Wizard.lua:331 | label |  |  | glossary: crew |
-| Send offers | UI/Driver/Wizard.lua:348 (+2) | label |  |  |  |
-| Pick someone first, or add a name | UI/Driver/Wizard.lua:367 | sentence |  |  |  |
-| Each person you picked gets one card: "Join your summoning crew?" They tap Yes or No thanks. Nobody joins without their own click. | UI/Driver/Wizard.lua:371 | sentence |  |  | glossary: crew |
-| Your other characters in this group. Each window shows a card: tap Yes there once. | UI/Driver/Wizard.lua:403 | sentence |  |  | glossary: group |
-| People in your group now. Warlocks summon and click; anyone else clicks the portal. | UI/Driver/Wizard.lua:404 | sentence |  |  | glossary: group, portal, summon, warlock |
-| %s added as a helper (without Wuber) | UI/Driver/Wizard.lua:418 (+1) | format | s |  |  |
-| Crew is full (%d players) | UI/Driver/Wizard.lua:420 (+2) | format | d |  | glossary: crew |
-| Trusts them on this window only: they're never treated as a rider. They don't get the portal call. | UI/Driver/Wizard.lua:426 | sentence |  |  | glossary: portal, rider |
-| Nobody in your group yet. Invite your other characters, then they show here. | UI/Driver/Wizard.lua:435 | sentence |  |  | glossary: group |
-| Nobody in your group yet. Invite your friends, then they show here. Or add a name below. | UI/Driver/Wizard.lua:436 | sentence |  |  | glossary: group |
-| Send offers again | UI/Driver/Wizard.lua:445 | label |  |  |  |
-| caster toggle: Summons | UI/Driver/Wizard.lua:537 | context |  |  | glossary: summon |
-| On: you cast summons too (first in the list = the main caster). | UI/Driver/Wizard.lua:538 | sentence |  |  | glossary: summon |
-| On: this Warlock casts summons. The first in the list casts; when they can't (no shard, away), the next one does. | UI/Driver/Wizard.lua:539 | sentence |  |  | glossary: summon, warlock |
-| Earlier | UI/Driver/Wizard.lua:544 | label |  |  |  |
-| Move up the order: the first one casts first. | UI/Driver/Wizard.lua:544 | sentence |  |  |  |
-| Later | UI/Driver/Wizard.lua:548 (+2) | label |  |  |  |
-| Move down the order: casts only when the ones above can't. | UI/Driver/Wizard.lua:548 | sentence |  |  |  |
-| Warlock | UI/Driver/Wizard.lua:550 (+1) | label |  |  | glossary: warlock |
-| Who summons? | UI/Driver/Wizard.lua:557 | sentence |  |  | glossary: summon |
-| Tick the Warlocks who cast. The first one is the main caster; when they can't, the next one does. | UI/Driver/Wizard.lua:560 | sentence |  |  | glossary: warlock |
-| Whoever clicks first | UI/Driver/Wizard.lua:579 (+1) | label |  |  |  |
-| On: no main caster. Any ticked Warlock casts when they click their big button first. Click again for the order above. | UI/Driver/Wizard.lua:598 | sentence |  |  | glossary: warlock |
-| I have a second account to alert | UI/Driver/Wizard.lua:614 | sentence |  |  |  |
-| A character on another account that flashes and beeps when one of your windows needs a click. Set it in Settings. | UI/Driver/Wizard.lua:619 | sentence |  |  |  |
-| You (%s) | UI/Driver/Wizard.lua:664 (+1) | format | s |  |  |
-| casts %s | UI/Driver/Wizard.lua:666 | format | s |  |  |
-| casts second | UI/Driver/Wizard.lua:666 | label |  |  |  |
-| casts third | UI/Driver/Wizard.lua:666 | label |  |  |  |
-| main caster | UI/Driver/Wizard.lua:666 | label |  |  |  |
-| not heard lately | UI/Driver/Wizard.lua:669 (+1) | label |  |  |  |
-| Tick to summon | UI/Driver/Wizard.lua:671 | label |  |  | glossary: summon |
-| A Warlock with Wuber: their big button casts when it's their turn. | UI/Driver/Wizard.lua:683 | sentence |  |  | glossary: warlock |
-| A Warlock without Wuber: when it's their turn, your big button asks them in party chat to summon the rider. | UI/Driver/Wizard.lua:684 | sentence |  |  | glossary: party, rider, summon, warlock |
-| No Warlock in your crew yet. Go Back and add your Warlock friend (or your own Warlock), then tick them here. | UI/Driver/Wizard.lua:694 | sentence |  |  | glossary: crew, warlock |
-| Tick at least one Warlock: someone has to cast. | UI/Driver/Wizard.lua:695 | sentence |  |  | glossary: warlock |
-| %s Fix it on your console's Ready card. | UI/Driver/Wizard.lua:729 | format | s |  |  |
-| Skip for now | UI/Driver/Wizard.lua:768 (+1) | label |  |  |  |
-| The next step. | UI/Driver/Wizard.lua:772 (+1) | sentence |  |  |  |
-| Pick one of the three first | UI/Driver/Wizard.lua:815 | sentence |  |  |  |
-| You're set up. Press Open when you're ready. | UI/Driver/Wizard.lua:827 | sentence |  |  |  |
-| Finish the setup. Nobody is ticked to summon yet: your console will ask you to choose. | UI/Driver/Wizard.lua:833 | sentence |  |  | glossary: summon |
-| Finish the setup and go back to your console. Press Open there to take riders. | UI/Driver/Wizard.lua:834 | sentence |  |  | glossary: rider |
+| A Warlock: summons and clicks the portal. | UI/Driver/Wizard.lua:181 | sentence |  |  | glossary: portal, summon, warlock |
+| Any other class: clicks the portal. | UI/Driver/Wizard.lua:181 | sentence |  |  | glossary: portal |
+| Type a name first | UI/Driver/Wizard.lua:215 | label |  |  |  |
+| That isn't a player's name. Type the name as the game shows it (each part 2 to 12 letters), with -Realm for another realm. | UI/Driver/Wizard.lua:217 (+1) | sentence |  |  |  |
+| Name or Name-Realm | UI/Driver/Wizard.lua:228 | label |  |  |  |
+| Add by name | UI/Driver/Wizard.lua:243 (+1) | label |  |  |  |
+| Sends a crew offer to this player. They tap Yes in their Wuber. Someone without Wuber can be added anyway as a helper. | UI/Driver/Wizard.lua:243 | sentence |  |  | glossary: crew |
+| A player who isn't in your group yet: type their name (with -Realm if they're on another realm). | UI/Driver/Wizard.lua:244 | sentence |  |  | glossary: group |
+| Crew offer sent to %s | UI/Driver/Wizard.lua:251 | format | s |  | glossary: crew |
+| Only your crew's captain can add people | UI/Driver/Wizard.lua:255 | sentence |  |  | glossary: crew |
+| Couldn't send the offer to %s | UI/Driver/Wizard.lua:257 | format | s |  |  |
+| Who summons with you? | UI/Driver/Wizard.lua:267 (+1) | sentence |  |  | glossary: summon |
+| You and two who click the portal. You can change this later. | UI/Driver/Wizard.lua:271 (+1) | sentence |  |  | glossary: portal |
+| Pick another one | UI/Driver/Wizard.lua:293 | label |  |  |  |
+| Who casts? | UI/Driver/Wizard.lua:309 | sentence |  |  |  |
+| One Warlock casts. Two more click the portal. | UI/Driver/Wizard.lua:311 | sentence |  |  | glossary: portal, warlock |
+| Pick your crew | UI/Driver/Wizard.lua:339 | label |  |  | glossary: crew |
+| Send offers | UI/Driver/Wizard.lua:356 (+2) | label |  |  |  |
+| Pick someone first, or add a name | UI/Driver/Wizard.lua:375 | sentence |  |  |  |
+| Each person you picked gets one card: "Join your summoning crew?" They tap Yes or No thanks. Nobody joins without their own click. | UI/Driver/Wizard.lua:379 | sentence |  |  | glossary: crew |
+| Your other characters in this group. Each window shows a card: tap Yes there once. | UI/Driver/Wizard.lua:411 | sentence |  |  | glossary: group |
+| People in your group now. Warlocks summon and click; anyone else clicks the portal. | UI/Driver/Wizard.lua:412 | sentence |  |  | glossary: group, portal, summon, warlock |
+| %s added as a helper (without Wuber) | UI/Driver/Wizard.lua:426 (+1) | format | s |  |  |
+| Crew is full (%d players) | UI/Driver/Wizard.lua:428 (+2) | format | d |  | glossary: crew |
+| Trusts them on this window only: they're never treated as a rider. They don't get the portal call. | UI/Driver/Wizard.lua:434 | sentence |  |  | glossary: portal, rider |
+| Nobody in your group yet. Invite your other characters, then they show here. | UI/Driver/Wizard.lua:443 | sentence |  |  | glossary: group |
+| Nobody in your group yet. Invite your friends, then they show here. Or add a name below. | UI/Driver/Wizard.lua:444 | sentence |  |  | glossary: group |
+| Send offers again | UI/Driver/Wizard.lua:453 | label |  |  |  |
+| caster toggle: Summons | UI/Driver/Wizard.lua:545 | context |  |  | glossary: summon |
+| On: you cast summons too (first in the list = the main caster). | UI/Driver/Wizard.lua:546 | sentence |  |  | glossary: summon |
+| On: this Warlock casts summons. The first in the list casts; when they can't (no shard, away), the next one does. | UI/Driver/Wizard.lua:547 | sentence |  |  | glossary: summon, warlock |
+| Earlier | UI/Driver/Wizard.lua:552 | label |  |  |  |
+| Move up the order: the first one casts first. | UI/Driver/Wizard.lua:552 | sentence |  |  |  |
+| Later | UI/Driver/Wizard.lua:556 (+2) | label |  |  |  |
+| Move down the order: casts only when the ones above can't. | UI/Driver/Wizard.lua:556 | sentence |  |  |  |
+| Warlock | UI/Driver/Wizard.lua:558 (+1) | label |  |  | glossary: warlock |
+| Who summons? | UI/Driver/Wizard.lua:565 | sentence |  |  | glossary: summon |
+| Tick the Warlocks who cast. The first one is the main caster; when they can't, the next one does. | UI/Driver/Wizard.lua:568 | sentence |  |  | glossary: warlock |
+| Whoever clicks first | UI/Driver/Wizard.lua:587 (+1) | label |  |  |  |
+| On: no main caster. Any ticked Warlock casts when they click their big button first. Click again for the order above. | UI/Driver/Wizard.lua:606 | sentence |  |  | glossary: warlock |
+| I have a second account to alert | UI/Driver/Wizard.lua:622 | sentence |  |  |  |
+| A character on another account that flashes and beeps when one of your windows needs a click. Set it in Settings. | UI/Driver/Wizard.lua:627 | sentence |  |  |  |
+| You (%s) | UI/Driver/Wizard.lua:672 (+1) | format | s |  |  |
+| casts %s | UI/Driver/Wizard.lua:674 | format | s |  |  |
+| casts second | UI/Driver/Wizard.lua:674 | label |  |  |  |
+| casts third | UI/Driver/Wizard.lua:674 | label |  |  |  |
+| main caster | UI/Driver/Wizard.lua:674 | label |  |  |  |
+| not heard lately | UI/Driver/Wizard.lua:677 (+1) | label |  |  |  |
+| Tick to summon | UI/Driver/Wizard.lua:691 | label |  |  | glossary: summon |
+| A Warlock with Wuber: their big button casts when it's their turn. | UI/Driver/Wizard.lua:704 | sentence |  |  | glossary: warlock |
+| A Warlock without Wuber: when it's their turn, your big button asks them in party chat to summon the rider. | UI/Driver/Wizard.lua:705 | sentence |  |  | glossary: party, rider, summon, warlock |
+| No Warlock in your crew yet. Go Back and add your Warlock friend (or your own Warlock), then tick them here. | UI/Driver/Wizard.lua:715 | sentence |  |  | glossary: crew, warlock |
+| Tick at least one Warlock: someone has to cast. | UI/Driver/Wizard.lua:716 | sentence |  |  | glossary: warlock |
+| %s Fix it on your console's Ready card. | UI/Driver/Wizard.lua:750 | format | s |  |  |
+| Skip for now | UI/Driver/Wizard.lua:789 (+1) | label |  |  |  |
+| The next step. | UI/Driver/Wizard.lua:793 (+1) | sentence |  |  |  |
+| Pick one of the three first | UI/Driver/Wizard.lua:836 | sentence |  |  |  |
+| You're set up. Press Open when you're ready. | UI/Driver/Wizard.lua:848 | sentence |  |  |  |
+| Finish the setup. Nobody is ticked to summon yet: your console will ask you to choose. | UI/Driver/Wizard.lua:854 | sentence |  |  | glossary: summon |
+| Finish the setup and go back to your console. Press Open there to take riders. | UI/Driver/Wizard.lua:855 | sentence |  |  | glossary: rider |
 | No more riders for %s | UI/Driver/Crew.lua:71 | format | s |  | glossary: rider |
 | Summoning at %s again | UI/Driver/Crew.lua:71 | format | s |  |  |
 | Summon here | UI/Driver/Crew.lua:76 | label |  |  | glossary: summon |
@@ -2896,16 +2896,16 @@ word comes from the client instead.
 | an hour · above your %s target | UI/Driver/Earnings.lua:837 | format | s |  |  |
 | an hour · open for a while to see it | UI/Driver/Earnings.lua:838 | sentence |  |  |  |
 | an hour · target %s | UI/Driver/Earnings.lua:838 | format | s |  |  |
-| Try %s %s | UI/Driver/Earnings.lua:891 | format | s s |  |  |
-| Best hours, last 7 days | UI/Driver/Earnings.lua:1064 | label |  |  |  |
-| tap a square | UI/Driver/Earnings.lua:1069 (+1) | label |  |  |  |
-| Open for a few hours and your best times light up here. | UI/Driver/Earnings.lua:1151 | sentence |  |  |  |
-| Each square is one hour of one weekday: the stronger the violet, the more you earned per hour open. Outlined squares: riders asked while you were closed. Tap a square for its numbers. | UI/Driver/Earnings.lua:1153 | sentence |  |  | glossary: rider |
-| Peak hours | UI/Driver/Earnings.lua:1153 | label |  |  |  |
-| Tap a square for its numbers. | UI/Driver/Earnings.lua:1171 | sentence |  |  |  |
-| nothing yet | UI/Driver/Earnings.lua:1175 | label |  |  |  |
-| open %s | UI/Driver/Earnings.lua:1180 | format | s |  |  |
-| Best hours, last %s days | UI/Driver/Earnings.lua:1241 | format | s |  |  |
+| Try %s %s | UI/Driver/Earnings.lua:895 | format | s s |  |  |
+| Best hours, last 7 days | UI/Driver/Earnings.lua:1068 | label |  |  |  |
+| tap a square | UI/Driver/Earnings.lua:1073 (+1) | label |  |  |  |
+| Open for a few hours and your best times light up here. | UI/Driver/Earnings.lua:1155 | sentence |  |  |  |
+| Each square is one hour of one weekday: the stronger the violet, the more you earned per hour open. Outlined squares: riders asked while you were closed. Tap a square for its numbers. | UI/Driver/Earnings.lua:1157 | sentence |  |  | glossary: rider |
+| Peak hours | UI/Driver/Earnings.lua:1157 | label |  |  |  |
+| Tap a square for its numbers. | UI/Driver/Earnings.lua:1175 | sentence |  |  |  |
+| nothing yet | UI/Driver/Earnings.lua:1179 | label |  |  |  |
+| open %s | UI/Driver/Earnings.lua:1184 | format | s |  |  |
+| Best hours, last %s days | UI/Driver/Earnings.lua:1245 | format | s |  |  |
 | %d rider | UI/Driver/Demand.lua:99 (+1) | plural | d |  | glossary: rider |
 | %d riders | UI/Driver/Demand.lua:99 (+1) | plural | d |  | glossary: rider |
 | newest %s | UI/Driver/Demand.lua:103 | format | s |  |  |
@@ -3052,62 +3052,62 @@ word comes from the client instead.
 | Gifted | UI/Driver/Customers.lua:160 (+7) | label |  |  |  |
 | You gave them a ride as a gift on %s. The stamp stops you gifting them twice. | UI/Driver/Customers.lua:165 (+1) | format | s |  | glossary: ride |
 | Click when you give this rider a ride as a gift: it stamps today's date, so you never gift the same person twice. Your own accounts (marked on the Crew page) get the stamp too. | UI/Driver/Customers.lua:166 | sentence |  |  | glossary: crew, ride, rider |
-| For a rider who asked in chat, not through the app: whispers them how to get Wuber (edit it in Messages). Only when you click the big button, at most once a day per rider. | UI/Driver/Customers.lua:207 | sentence |  |  | glossary: rider, whisper |
-| "Get Wuber" whispers a rider who asked in chat how to get Wuber. It isn't offered to riders Wuber knows run it, more than once a day, or while whispers are off. | UI/Driver/Customers.lua:218 | sentence |  |  | glossary: rider, whisper |
-| Gifted %s | UI/Driver/Customers.lua:229 (+1) | format | s |  |  |
-| Edit note | UI/Driver/Customers.lua:232 | label |  |  |  |
-| %s stamped gifted %s | UI/Driver/Customers.lua:262 (+2) | format | s s |  |  |
-| today | UI/Driver/Customers.lua:262 (+4) | label |  |  |  |
-| %s was already gifted on %s | UI/Driver/Customers.lua:264 (+2) | format | s s |  |  |
-| Note: %s | UI/Driver/Customers.lua:281 (+1) | format | s |  |  |
-| Gifted on %s: you gave them a ride as a gift. | UI/Driver/Customers.lua:282 (+1) | format | s |  | glossary: ride |
-| "Get Wuber" goes with your next big-button click. | UI/Driver/Customers.lua:283 | sentence |  |  |  |
-| Notes go to %s once it marks this window too | UI/Driver/Customers.lua:334 | format | s |  |  |
-| Notes no longer go to %s | UI/Driver/Customers.lua:335 | format | s |  |  |
-| My own window | UI/Driver/Customers.lua:337 | label |  |  |  |
-| Share customer notes with this window. Only mark your own characters. | UI/Driver/Customers.lua:337 | sentence |  |  |  |
-| my window | UI/Driver/Customers.lua:339 (+2) | label |  |  |  |
-| No changes to save | UI/Driver/Customers.lua:431 | label |  |  |  |
-| Nothing to save: the note is empty | UI/Driver/Customers.lua:431 | sentence |  |  |  |
-| Remove note? | UI/Driver/Customers.lua:438 | sentence |  |  |  |
-| The box is empty: click again to remove the note for %s | UI/Driver/Customers.lua:443 | format | s |  |  |
-| Note removed for  | UI/Driver/Customers.lua:448 | label |  |  |  |
-| Note saved for  | UI/Driver/Customers.lua:448 | label |  |  |  |
-| Don't serve again until  | UI/Driver/Customers.lua:469 | label |  |  |  |
-| Don't serve again | UI/Driver/Customers.lua:470 | label |  |  |  |
-| For %d days Wuber will not invite this rider by itself or whisper them back; their request stays on your list for you to decide. Only you see this: they are never told and it is never sent to anyone. | UI/Driver/Customers.lua:471 | format | d |  | glossary: rider, whisper |
-| Wuber is not inviting or answering this rider by itself until then. Their request still shows on your list. Click to take it off. | UI/Driver/Customers.lua:472 | sentence |  |  | glossary: rider |
-| Don't serve again until %s | UI/Driver/Customers.lua:482 | format | s |  |  |
-| Click when you give this rider a ride as a gift: it stamps today's date, so you never gift the same person twice. | UI/Driver/Customers.lua:500 | sentence |  |  | glossary: ride, rider |
-| Anything you want to remember (200 letters) | UI/Driver/Customers.lua:531 (+1) | sentence |  |  |  |
-| One note per rider, 200 letters at most (accented letters count double). Only you and your own windows see it; the rider never does. | UI/Driver/Customers.lua:536 (+1) | sentence |  |  | glossary: rider |
-| Only you and your own windows see notes. Never the rider. | UI/Driver/Customers.lua:539 (+1) | sentence |  |  | glossary: rider |
-| Keeps the note. To remove one, empty the box and click Save twice. Your own accounts get it too, once each has marked the other on the Crew page. | UI/Driver/Customers.lua:542 (+1) | sentence |  |  | glossary: crew |
-| Your note | UI/Driver/Customers.lua:581 | label |  |  |  |
-| Your note · %s | UI/Driver/Customers.lua:581 | format | s |  |  |
-| Queued: your next big-button click whispers %s how to get Wuber. Click again to cancel. | UI/Driver/Customers.lua:636 | format | s |  | glossary: whisper |
-| Your next big-button click whispers %s how to get Wuber (edit it in Messages). At most once a day per rider. | UI/Driver/Customers.lua:638 | format | s |  | glossary: rider, whisper |
-| Pick a customer on the left: their note, rides and Gifted stamp show here. | UI/Driver/Customers.lua:654 | sentence |  |  | glossary: ride |
-| Customer | UI/Driver/Customers.lua:766 | label |  |  |  |
-| Click: the note and the Gifted stamp. | UI/Driver/Customers.lua:774 | sentence |  |  |  |
-| Click: their note on the right. | UI/Driver/Customers.lua:774 | sentence |  |  |  |
-| Scroll for %d more | UI/Driver/Customers.lua:817 | format | d |  |  |
-| no rides yet | UI/Driver/Customers.lua:839 | label |  |  | glossary: ride |
-| Search by name | UI/Driver/Customers.lua:858 | label |  |  |  |
-| Search | UI/Driver/Customers.lua:860 | label |  |  |  |
-| Type part of a name. | UI/Driver/Customers.lua:860 | sentence |  |  |  |
-| Nobody by that name. | UI/Driver/Customers.lua:908 | sentence |  |  |  |
-| Nobody yet. Riders who pay you show here, the latest first, with your notes and gifts. | UI/Driver/Customers.lua:908 | sentence |  |  | glossary: rider |
-| %d more: search by name | UI/Driver/Customers.lua:915 | format | d |  |  |
-| %d customer | UI/Driver/Customers.lua:918 | plural | d |  |  |
-| %d customers | UI/Driver/Customers.lua:918 | plural | d |  |  |
-| Invite to Wuber: only for a rider in your queue now. | UI/Driver/Customers.lua:962 | sentence |  |  | glossary: rider |
-| Invite to Wuber: this rider already has Wuber. | UI/Driver/Customers.lua:963 | sentence |  |  | glossary: rider |
-| Invite to Wuber: this rider is one of your crew. | UI/Driver/Customers.lua:964 | sentence |  |  | glossary: crew, rider |
-| Invite to Wuber: already sent today. | UI/Driver/Customers.lua:965 | sentence |  |  |  |
-| Invite to Wuber: not in raid mode. | UI/Driver/Customers.lua:966 | sentence |  |  | glossary: raid |
-| Invite to Wuber: whispers to customers are off. | UI/Driver/Customers.lua:967 | sentence |  |  | glossary: whisper |
-| Invite to Wuber: your whisper text is empty. | UI/Driver/Customers.lua:968 | sentence |  |  | glossary: whisper |
+| For a rider who asked in chat, not through the app: whispers them how to get Wuber (edit it in Messages). Only when you click the big button, at most once a day per rider. | UI/Driver/Customers.lua:209 | sentence |  |  | glossary: rider, whisper |
+| "Get Wuber" whispers a rider who asked in chat how to get Wuber. It isn't offered to riders Wuber knows run it, more than once a day, or while whispers are off. | UI/Driver/Customers.lua:220 | sentence |  |  | glossary: rider, whisper |
+| Gifted %s | UI/Driver/Customers.lua:231 (+1) | format | s |  |  |
+| Edit note | UI/Driver/Customers.lua:234 | label |  |  |  |
+| %s stamped gifted %s | UI/Driver/Customers.lua:264 (+2) | format | s s |  |  |
+| today | UI/Driver/Customers.lua:264 (+4) | label |  |  |  |
+| %s was already gifted on %s | UI/Driver/Customers.lua:266 (+2) | format | s s |  |  |
+| Note: %s | UI/Driver/Customers.lua:283 (+1) | format | s |  |  |
+| Gifted on %s: you gave them a ride as a gift. | UI/Driver/Customers.lua:284 (+1) | format | s |  | glossary: ride |
+| "Get Wuber" goes with your next big-button click. | UI/Driver/Customers.lua:285 | sentence |  |  |  |
+| Notes go to %s once it marks this window too | UI/Driver/Customers.lua:336 | format | s |  |  |
+| Notes no longer go to %s | UI/Driver/Customers.lua:337 | format | s |  |  |
+| My own window | UI/Driver/Customers.lua:339 | label |  |  |  |
+| Share customer notes with this window. Only mark your own characters. | UI/Driver/Customers.lua:339 | sentence |  |  |  |
+| my window | UI/Driver/Customers.lua:341 (+2) | label |  |  |  |
+| No changes to save | UI/Driver/Customers.lua:433 | label |  |  |  |
+| Nothing to save: the note is empty | UI/Driver/Customers.lua:433 | sentence |  |  |  |
+| Remove note? | UI/Driver/Customers.lua:440 | sentence |  |  |  |
+| The box is empty: click again to remove the note for %s | UI/Driver/Customers.lua:445 | format | s |  |  |
+| Note removed for  | UI/Driver/Customers.lua:450 | label |  |  |  |
+| Note saved for  | UI/Driver/Customers.lua:450 | label |  |  |  |
+| Don't serve again until  | UI/Driver/Customers.lua:471 | label |  |  |  |
+| Don't serve again | UI/Driver/Customers.lua:472 | label |  |  |  |
+| For %d days Wuber will not invite this rider by itself or whisper them back; their request stays on your list for you to decide. Only you see this: they are never told and it is never sent to anyone. | UI/Driver/Customers.lua:473 | format | d |  | glossary: rider, whisper |
+| Wuber is not inviting or answering this rider by itself until then. Their request still shows on your list. Click to take it off. | UI/Driver/Customers.lua:474 | sentence |  |  | glossary: rider |
+| Don't serve again until %s | UI/Driver/Customers.lua:484 | format | s |  |  |
+| Click when you give this rider a ride as a gift: it stamps today's date, so you never gift the same person twice. | UI/Driver/Customers.lua:502 | sentence |  |  | glossary: ride, rider |
+| Anything you want to remember (200 letters) | UI/Driver/Customers.lua:533 (+1) | sentence |  |  |  |
+| One note per rider, 200 letters at most (accented letters count double). Only you and your own windows see it; the rider never does. | UI/Driver/Customers.lua:538 (+1) | sentence |  |  | glossary: rider |
+| Only you and your own windows see notes. Never the rider. | UI/Driver/Customers.lua:541 (+1) | sentence |  |  | glossary: rider |
+| Keeps the note. To remove one, empty the box and click Save twice. Your own accounts get it too, once each has marked the other on the Crew page. | UI/Driver/Customers.lua:544 (+1) | sentence |  |  | glossary: crew |
+| Your note | UI/Driver/Customers.lua:583 | label |  |  |  |
+| Your note · %s | UI/Driver/Customers.lua:583 | format | s |  |  |
+| Queued: your next big-button click whispers %s how to get Wuber. Click again to cancel. | UI/Driver/Customers.lua:638 | format | s |  | glossary: whisper |
+| Your next big-button click whispers %s how to get Wuber (edit it in Messages). At most once a day per rider. | UI/Driver/Customers.lua:640 | format | s |  | glossary: rider, whisper |
+| Pick a customer on the left: their note, rides and Gifted stamp show here. | UI/Driver/Customers.lua:656 | sentence |  |  | glossary: ride |
+| Customer | UI/Driver/Customers.lua:768 | label |  |  |  |
+| Click: the note and the Gifted stamp. | UI/Driver/Customers.lua:776 | sentence |  |  |  |
+| Click: their note on the right. | UI/Driver/Customers.lua:776 | sentence |  |  |  |
+| Scroll for %d more | UI/Driver/Customers.lua:820 | format | d |  |  |
+| no rides yet | UI/Driver/Customers.lua:842 | label |  |  | glossary: ride |
+| Search by name | UI/Driver/Customers.lua:861 | label |  |  |  |
+| Search | UI/Driver/Customers.lua:863 | label |  |  |  |
+| Type part of a name. | UI/Driver/Customers.lua:863 | sentence |  |  |  |
+| Nobody by that name. | UI/Driver/Customers.lua:911 | sentence |  |  |  |
+| Nobody yet. Riders who pay you show here, the latest first, with your notes and gifts. | UI/Driver/Customers.lua:911 | sentence |  |  | glossary: rider |
+| %d more: search by name | UI/Driver/Customers.lua:918 | format | d |  |  |
+| %d customer | UI/Driver/Customers.lua:921 | plural | d |  |  |
+| %d customers | UI/Driver/Customers.lua:921 | plural | d |  |  |
+| Invite to Wuber: only for a rider in your queue now. | UI/Driver/Customers.lua:965 | sentence |  |  | glossary: rider |
+| Invite to Wuber: this rider already has Wuber. | UI/Driver/Customers.lua:966 | sentence |  |  | glossary: rider |
+| Invite to Wuber: this rider is one of your crew. | UI/Driver/Customers.lua:967 | sentence |  |  | glossary: crew, rider |
+| Invite to Wuber: already sent today. | UI/Driver/Customers.lua:968 | sentence |  |  |  |
+| Invite to Wuber: not in raid mode. | UI/Driver/Customers.lua:969 | sentence |  |  | glossary: raid |
+| Invite to Wuber: whispers to customers are off. | UI/Driver/Customers.lua:970 | sentence |  |  | glossary: whisper |
+| Invite to Wuber: your whisper text is empty. | UI/Driver/Customers.lua:971 | sentence |  |  | glossary: whisper |
 | A Warlock asks you to help with their summons. Yes or No thanks: nothing changes without your tap. | UI/Driver/Mini.lua:51 | sentence |  |  | glossary: summon, warlock |
 | Crew offer | UI/Driver/Mini.lua:51 | label |  |  | glossary: crew |
 | Wuber · crew offer | UI/Driver/Mini.lua:64 (+1) | label |  |  | glossary: crew |

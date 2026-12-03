@@ -140,10 +140,10 @@ test("locale k3 driver1: the gifted toasts and the serve pill are whole sentence
 	w:advance(3)
 	local until30 = a.env.time() + DR.BOOK.HOLD_DAYS * DAY
 	eq(s.serve.label:GetText(), "Don't serve again until " .. dayOf(until30), "English: the pill's label")
-	a:click(s.gift)
+	a:clickOn(s.gift)
 	local at = select(2, DR.SetGifted("Dan Rider"))
 	eq(toasts[#toasts], "Dan stamped gifted " .. (dayOf(at) or "today"), "English: the first gift toast")
-	a:click(s.gift)
+	a:clickOn(s.gift)
 	eq(toasts[#toasts], "Dan was already gifted on " .. (dayOf(at) or "today"), "English: the second gift toast")
 	-- German
 	W.Locale.Use("deDE", pack)
@@ -151,7 +151,7 @@ test("locale k3 driver1: the gifted toasts and the serve pill are whole sentence
 	w:advance(3)
 	s2.update()
 	eq(s2.serve.label:GetText(), MARK .. "Don't serve again until " .. dayOf(until30), "German: the pill's label, date filled in")
-	a:click(s2.gift)
+	a:clickOn(s2.gift)
 	eq(toasts[#toasts], MARK .. "Dan was already gifted on " .. (dayOf(at) or "today"), "German: the gift toast")
 	T.clean(w)
 end)

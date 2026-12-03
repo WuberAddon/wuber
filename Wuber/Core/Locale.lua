@@ -3,7 +3,7 @@
 --   missing key shows itself, so a client without a translation reads English. The translations are
 --   Wuber/Locales/<locale>.lua (one per language, listed in Wuber.toc before this file); each adds a function to
 --   W.LocalePacks, and this file runs the client's one at load, before any file that reads W.L at load.
--- API: W.L, W.LC, W.Lf, W.Format, W.Plural, W.LWords, W.Locale (Code, Client, LANGUAGES, CHOICES, ON, Wanted, Active,
+-- API: W.L, W.LC, W.Lf, W.Format, W.Plural, W.LWords, W.Locale (Code, Client, LANGUAGES, CHOICES, ON, Wanted, Active, Decimal,
 --   Saved, Command, fallbacks, PluralForm, Font, font, ScriptFont, Use, Packs, Building)
 -- Internals: L, packs, apply, fillWords, builders, rebuild, english, pluralRule, FONTS, fellBack
 -- Uses: (none)
@@ -146,6 +146,15 @@ local function pluralRule(loc, n)
 	return (n == 1) and "one" or "many"
 end
 function Locale.PluralForm(n, loc) return pluralRule(loc or shown, n) end
+
+-- W.Locale.Decimal(text): a number already formatted with a decimal point ("1.7") as the shown language writes it
+-- ("1,7" in German, French, Castilian Spanish, Brazilian Portuguese and Russian). For drawing only: never for what is
+-- parsed, saved or sent. English (and every language that writes a point) gets the same text back.
+local DECIMAL_COMMA = { deDE = true, frFR = true, esES = true, ptBR = true, ruRU = true }
+function Locale.Decimal(text)
+	if type(text) ~= "string" or not DECIMAL_COMMA[shown] then return text end
+	return (text:gsub("(%d)%.(%d)", "%1,%2"))
+end
 
 -- W.Plural(n, one, many [, ...]): the English singular and plural (each a key, each may hold %d or %s), filled
 -- in with n and the rest. Russian's middle form is the key "plural few: <many>"; a language with one form
