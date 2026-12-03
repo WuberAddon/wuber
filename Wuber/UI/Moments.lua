@@ -675,7 +675,7 @@ function UI.RankCard()
 		n = (type(W.RANKS) == "table" and type(W.RANKS[rung]) == "table" and N(W.RANKS[rung].at)) or 0
 	end
 	n = math.floor(n)
-	title = title or "New title" -- (drawn through W.L below)
+	title = title or "New title" -- not through W.L here: an English id, drawn through W.L below
 	rankCard = rankCard or buildRankCard()
 	ui.rankCard = rankCard -- (UI.MayOpen reads it: nothing else opens over the title card)
 	local f = rankCard
