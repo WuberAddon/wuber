@@ -145,13 +145,17 @@ case "$surface" in
   *) surface=0; [ -n "$wfiles" ] && surface=1; printf '%s\n' "$otherfiles" | grep -qE '^tests/(surface|harness|fixtures/surface)' && surface=1 ;;
 esac
 [ -f tests/surface-guard.lua ] || surface=0
+# a whole test part gets 600 s; WUBER_QUICK_PART_TIMEOUT raises it where the machine is slow and the change is large
+# (the hosted job: a pull request that touches the test machinery runs every part, twice)
+PART_TIMEOUT="${WUBER_QUICK_PART_TIMEOUT:-600}"
+case "$PART_TIMEOUT" in ''|*[!0-9]*) PART_TIMEOUT=600 ;; esac
 if [ -n "$parts" ]; then
   IFS=',' read -r -a _parts <<< "$parts"
   nchunks="$JOBS"
   [ "$surface" = 1 ] && [ "$nchunks" -gt 1 ] && nchunks=$((nchunks / 2))
   [ "${#_parts[@]}" -lt "$nchunks" ] && nchunks="${#_parts[@]}"
   if [ "$nchunks" -le 1 ]; then
-    cmds+=("timeout 600 \"$LUA\" tests/run.lua --files=$parts > $tmp/p.out 2>&1"); labels+=("test parts $parts")
+    cmds+=("timeout $PART_TIMEOUT \"$LUA\" tests/run.lua --files=$parts > $tmp/p.out 2>&1"); labels+=("test parts $parts")
   else
     declare -a _chunks
     for idx in "${!_parts[@]}"; do
@@ -160,7 +164,7 @@ if [ -n "$parts" ]; then
     done
     for c in "${!_chunks[@]}"; do
       k=$((c + 1))
-      cmds+=("timeout 600 \"$LUA\" tests/run.lua --files=${_chunks[$c]} > $tmp/p$k.out 2>&1"); labels+=("test parts ${_chunks[$c]}")
+      cmds+=("timeout $PART_TIMEOUT \"$LUA\" tests/run.lua --files=${_chunks[$c]} > $tmp/p$k.out 2>&1"); labels+=("test parts ${_chunks[$c]}")
     done
   fi
 fi
