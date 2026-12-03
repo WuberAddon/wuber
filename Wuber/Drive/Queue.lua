@@ -1382,6 +1382,11 @@ local function applyPaid(c, key, from, mine, a, b, c3, now)
 			DR.owing[c.key] = nil
 			DR.leftUnpaid[c.key] = nil
 			DR.recentLeft[c.key] = nil -- counted: a second PAID is no second ride
+			-- left owing and blocked for it, then paid: the reason is no longer true
+			local e = not byHand and c.paid >= price and DR.BlockEntry and DR.BlockEntry(c.key)
+			if e and DR.NONPAY_REASON and tostring(e.reason):find(DR.NONPAY_REASON, 1, true) and DR.Unblacklist then
+				DR.Unblacklist(c.key, not mine)
+			end
 		end
 		DR.Changed()
 		return

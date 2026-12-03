@@ -660,8 +660,16 @@ local function logIndex()
 				-- (playtest) tips come from the logged payments: gold paid minus the price (own payments only: a
 				-- crew line has no price), nothing new is saved
 				price, copper = tonumber(price), tonumber(copper)
-				local tip = (list == rides and price and price > 0 and copper) and math.max(0, copper - price) or nil
-				if tip then e.tipTotal = (e.tipTotal or 0) + tip end
+				local tip = nil
+				if list == rides and price and price > 0 and copper then
+					-- payments this close together are one ride (a tip may come in a second trade, a fare in two): its tip is
+					-- what all of them paid over the price
+					if not e.payAt or at - e.payAt > BOOK.ONE_RIDE then e.payGot, e.payTip = 0, 0 end
+					e.payAt, e.payGot = at, e.payGot + copper
+					local over = math.max(0, e.payGot - price)
+					e.tipTotal = (e.tipTotal or 0) + (over - e.payTip)
+					e.payTip, tip = over, over
+				end
 				if not e.last or at >= e.last then
 					e.lastTip, e.lastPrice = tip, tip and price or nil
 					e.last = at

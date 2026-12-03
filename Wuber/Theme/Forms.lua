@@ -2,10 +2,10 @@
 -- Purpose: driver-screen building blocks: T.Line, T.Field, T.EdgeFade, T.Scroll, T.Sheet, T.ListButton, T.Para,
 --   T.Tag, T.AlertCard, and the list row (design 2): T.RowGroup, group:Row, T.RowHeading. T.EdgeFade is the one look for every clipped list (soft top/bottom edges and a thin
 --   scroll bar shown while the list can scroll).
--- API: T.Line, T.Outline, Outline:SetColor, Outline:SetAlpha, Outline:SetShown, T.Field, T.EdgeFade, T.Scroll, T.Sheet, T.SheetCard, T.ListButton, T.ParaLines, T.Para, T.Tag, T.AlertCard,
+-- API: T.Line, T.Outline, Outline:SetColor, Outline:SetAlpha, Outline:SetShown, T.Field, T.EdgeFade, T.Scroll, T.Sheet, T.SheetCard, T.ListButton, T.ParaLines, T.ParaFit, T.Para, T.Tag, T.AlertCard,
 --   T.CutOneLine, T.WholeOnHover, T.RowGroup, Group:Row, Group:Layout, Group:LayoutNow, T.RowHeading, T.ROW, Row:SetTitle, Row:SetSub, Row:SetValue, Row:SetShown, Row:Wash, Row:Unwash
 --   T.WholeOnHover(fs, owner): hovering the owner (default: the nearest mouse-taking ancestor up to 3 up, else a hover-only frame over the label) shows the whole text of a one-line label that is cut at that moment, as the first words of the tip card, before the owner's own T.Tip words; T.Fit sets it on every label it finds cut.
--- Internals: wholeOwner, WHOLE_MAX_H, fadeTex, paintFade, measure, BAR, barTex, amounts, paintBar, ROW, rowRoom, rowLayout, rowTip, routed, dress, reduced, MOT, easeOut, easeIn, run, finish
+-- Internals: wholeOwner, WHOLE_MAX_H, fadeTex, paintFade, measure, BAR, barTex, amounts, paintBar, ROW, rowRoom, rowLayout, rowTip, routed, dress, reduced, FIT, MOT, easeOut, easeIn, run, finish
 -- Uses: (none)
 -- Later: UI.Window (UI.HeadAbove, run time: a sheet with opts.head lifts the header's buttons over its dim while it is up)
 -- Events: listens (none); fires (none)
@@ -781,8 +781,9 @@ function T.ListButton(parent, w, h, label, sub, glyph, colour)
 end
 
 -- T.Para(parent, size, colour, width, weight): size is a T.SIZE name; a wrapping paragraph whose height follows its text
--- (fs:SetPara(text) measures the lines, so nothing is cut off and nothing floats in a gap).
-local function paraLines(text, px, weight, room)
+-- (fs:SetPara(text) measures the lines, so nothing is cut off and nothing floats in a gap). The measure is a first guess:
+-- after the text is set, the game is asked whether it is cut and its answer decides the lines (T.ParaFit).
+local function paraLines(text, px, weight, room, slack)
 	local total = 0
 	for line in (tostring(text or "") .. "\n"):gmatch("([^\n]*)\n") do
 		local n, cur = 1, ""
@@ -790,13 +791,51 @@ local function paraLines(text, px, weight, room)
 			local try = cur == "" and word or (cur .. " " .. word)
 			-- (#265 #269 #270) 7% over the font table (was 4): the game draws small text about 6% wider than the font table (2.4.3 run 3);
 			-- a spare line costs a little height, a cut line loses words
-			if cur ~= "" and T.MeasureText(try, px, weight) * 1.07 > room then n, cur = n + 1, word else cur = try end
+			if cur ~= "" and T.MeasureText(try, px, weight) * (slack or 1.07) > room then n, cur = n + 1, word else cur = try end
 		end
 		total = total + n
 	end
 	return math.max(1, total)
 end
 T.ParaLines = paraLines
+
+-- T.ParaFit(fs, lines, heightOf) -> lines, height: the game's own answer decides a paragraph's lines (the cure behind #387).
+-- fs: a wrapping label with its width and its text already set; lines: Wuber's estimate (paraLines); heightOf(n): the
+-- label's height for n lines. The estimate is the first guess: when the game does not say "cut", that is all (one
+-- question). When it does, the game's own line count is taken; when its lines still do not fit (a font whose lines stand
+-- further apart), one more line at a time, a few times. Still cut after that: a word wider than the row, which no height
+-- cures, so back to the count the game gave (no empty lines for it). A client without the methods keeps the estimate.
+local FIT = { tall = 4000, grow = 4 }
+function T.ParaFit(fs, lines, heightOf)
+	local function hold(n)
+		Try(fs, "SetMaxLines", n + 1)
+		local h = heightOf(n)
+		fs:SetHeight(h)
+		return h
+	end
+	local hgt = hold(lines)
+	if Try(fs, "IsTruncated") ~= true then return lines, hgt end
+	local cap = math.max(FIT.grow, math.ceil(lines / 2))
+	Try(fs, "SetMaxLines", 0)
+	fs:SetHeight(FIT.tall)
+	local n = tonumber(Try(fs, "GetNumLines"))
+	local cut = true
+	if n and n > lines then
+		lines = math.floor(n)
+		hold(lines)
+		cut = Try(fs, "IsTruncated") == true
+	else
+		hold(lines)
+	end
+	local more = 0
+	while cut and more < cap do
+		more = more + 1
+		hold(lines + more)
+		cut = Try(fs, "IsTruncated") == true
+	end
+	if cut then more = 0 end
+	return lines + more, hold(lines + more)
+end
 
 function T.Para(parent, px, colour, width, weight)
 	local fs = T.Text(parent, px, colour or "muted", "LEFT", weight or "regular")
@@ -806,13 +845,14 @@ function T.Para(parent, px, colour, width, weight)
 	Try(fs, "SetJustifyV", "TOP")
 	fs.paraW = width
 	function fs.SetPara(self, text)
-		local lines = paraLines(text, px, weight or "regular", self.paraW)
-		Try(self, "SetMaxLines", lines + 1)
+		local lines = paraLines(text, px, weight or "regular", self.paraW, self.paraSlack)
 		-- one line: as it always was; each further line adds the label's own step (its drawn size and line spacing)
 		local step = T.DrawnSize(px) + (tonumber(Try(self, "GetSpacing")) or T.Spacing(px))
-		local hgt = math.ceil((T.SIZE[px] or tonumber(px) or T.SIZE.body) * 1.32 + 1) + 2 + (lines - 1) * step
-		self:SetHeight(hgt)
+		local one = math.ceil((T.SIZE[px] or tonumber(px) or T.SIZE.body) * 1.32 + 1) + 2
+		-- the text first, then the game is asked whether the estimated lines hold it (T.ParaFit)
 		self:SetText(text)
+		local hgt
+		lines, hgt = T.ParaFit(self, lines, function(n) return one + (n - 1) * step end)
 		self.paraLines, self.paraH = lines, hgt
 		return hgt
 	end
@@ -904,6 +944,7 @@ local function rowLayout(row)
 	local sh = 0
 	if hasSub then
 		row.sub.paraW = room
+		row.sub.paraSlack = row.opts and row.opts.subSlack -- (a long paragraph that wraps late: a row may ask for a wider margin than the 7%)
 		row.sub:SetWidth(room)
 		sh = row.sub:SetPara(row.subText) + ROW.between
 		row.sub:Show()

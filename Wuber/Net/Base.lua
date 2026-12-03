@@ -11,7 +11,7 @@
 -- Internals: CHANNEL_KINDS, ENDED, KINDS, NETK, NET_HANDLERS, RANK, REASONS, STAGES, STAGE_ALIAS, STATES,
 --   STATE_LIMIT, WHISPER_TOO, addFilters, address, call, clamp, clock, copy, fb,
 --   hasChannels, hideChannel, isOurChannel, localInt, myKey, netInt, now, pruneSeen,
---   rememberSeen, rideId, seenList, whisperedRecently, lateHandler, netHandler; hook slot
+--   rememberSeen, rideId, seenList, whisperedRecently, junkReply, lateHandler, netHandler; hook slot
 --   onJoined (set by Net.Beacons); accessor resetJoinTry
 -- Uses: (none)
 -- Later: Net.Portal, Net.Raincheck, Net.Bounty, Drive.Rank (their `heard`, for kinds G, V, W, L)
@@ -514,6 +514,35 @@ local function whisperedRecently(key)
 	return t ~= nil and now() - t <= NETK.NOT_FOUND_WINDOW
 end
 
+-- Whether one more reply to junk from this key may go out: at most 3 in any 10 s (6 for all keys together). A stranger's burst of
+-- requests we cannot honour, or acceptances for rides we never asked for, would otherwise fill the send
+-- queue with replies to them, ahead of the real ride whispers (a real rider's A, S or R).
+local junkAt = {}
+local junkAll = { at = -100, n = 0 } -- every sender together: at most 6 in any 10 s, so a gang of names cannot do it either
+local function junkReply(key)
+	if not key then return false end
+	local t = now()
+	if t - junkAll.at >= 10 then junkAll.at, junkAll.n = t, 0 end
+	if junkAll.n >= 6 then return false end
+	local j = junkAt[key]
+	if not j or t - j.at >= 10 then
+		if not j then
+			local n = 0
+			for k, v in pairs(junkAt) do
+				if t - v.at >= 10 then junkAt[k] = nil else n = n + 1 end
+			end
+			if n >= 200 then return false end
+		end
+		junkAt[key] = { at = t, n = 1 }
+		junkAll.n = junkAll.n + 1
+		return true
+	end
+	if j.n >= 3 then return false end
+	j.n = j.n + 1
+	junkAll.n = junkAll.n + 1
+	return true
+end
+
 -- Hides "No player named ..." when it is about a Wuber driver or anyone our addon whispered
 -- in the last 10 s (our addon whispers to someone offline would otherwise print it).
 function W.SystemFilter(_, _, text)
@@ -637,5 +666,6 @@ Mod.STAGES, Mod.STAGE_ALIAS, Mod.STATES, Mod.STATE_LIMIT, Mod.WHISPER_TOO, Mod.a
 Mod.address, Mod.call, Mod.clamp, Mod.clock, Mod.copy, Mod.fb = address, call, clamp, clock, copy, fb
 Mod.hasChannels, Mod.hideChannel, Mod.isOurChannel, Mod.localInt, Mod.myKey, Mod.netInt = hasChannels, hideChannel, isOurChannel, localInt, myKey, netInt
 Mod.now, Mod.pruneSeen, Mod.rememberSeen, Mod.rideId, Mod.seenList, Mod.whisperedRecently = now, pruneSeen, rememberSeen, rideId, seenList, whisperedRecently
+Mod.junkReply = junkReply
 function Mod.resetJoinTry() lastJoinTry = -100 end -- (Net.Discovery: the channel rejoin)
 Mod.netHandler = netHandler

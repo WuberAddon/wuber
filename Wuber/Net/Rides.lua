@@ -33,7 +33,7 @@ local TransportMod = W.Mod("Net.Transport")
 local ENDED, NETK, RANK, REASONS, STAGES = BaseMod.ENDED, BaseMod.NETK, BaseMod.RANK, BaseMod.REASONS, BaseMod.STAGES
 local STAGE_ALIAS, STATE_LIMIT, clamp, clock, fb = BaseMod.STAGE_ALIAS, BaseMod.STATE_LIMIT, BaseMod.clamp, BaseMod.clock, BaseMod.fb
 local localInt, myKey, netInt, now, rideId = BaseMod.localInt, BaseMod.myKey, BaseMod.netInt, BaseMod.now, BaseMod.rideId
-local whisperedRecently = BaseMod.whisperedRecently
+local whisperedRecently, junkReply = BaseMod.whisperedRecently, BaseMod.junkReply
 local CX = CommunityMod.CX
 local hideInvitePopup, money = TransportMod.hideInvitePopup, TransportMod.money
 local plain, str, num = W.Plain, W.Str, W.Num
@@ -70,7 +70,7 @@ local function persist(r)
 		W.db.ride = nil
 		return
 	end
-	local saved = { savedAt = clock() }
+	local saved = { savedAt = clock(), owner = myKey() } -- (the saved table is the account's: another character must not take the ride over)
 	for _, k in ipairs(SAVED) do saved[k] = r[k] end
 	W.db.ride = saved
 end
@@ -409,7 +409,7 @@ local function heardAccept(addr, key, f)
 		r = w
 	end
 	if not r then
-		W.SendTo(addr, "C", id) -- not a ride we are waiting for: let the driver drop it
+		if junkReply(key) then W.SendTo(addr, "C", id) end -- not a ride we are waiting for: let the driver drop it
 		return
 	end
 	local price = W.Int(f[2])
@@ -772,11 +772,14 @@ function W.PayFare()
 	end
 	local fare = clamp(localInt(r.price) or 0, 0, NETK.MAX_PRICE)
 	if fare <= 0 then return false, "This ride costs nothing, so there is nothing to pay." end
+	-- part of it may be paid already (a trade that took only some): what is left is what the purse must cover
+	local left = fare - (localInt(r.paidSoFar) or 0)
+	if left <= 0 then left = fare end
 	local m = money()
-	if m and m < fare then return false, "You need " .. W.Money(fare) .. "." end
+	if m and m < left then return false, "You need " .. W.Money(left) .. "." end
 	if W.InCombat() then return false, "Leave combat first." end
 	r.moneyBefore = r.moneyBefore or m
-	return true, W.FareSteps(fare)
+	return true, W.FareSteps(left)
 end
 
 -- Whether `key` may take this ride's fare (SPEC5 tradecheck; review 2.2 #1): the driver, the
@@ -984,6 +987,7 @@ end
 local function restoreRide()
 	local s = W.db and W.db.ride
 	if type(s) ~= "table" then return end
+	if s.owner ~= nil and s.owner ~= myKey() then return end -- another character of this account booked it: it stays theirs
 	local age = clock() - (num(s.savedAt) or 0)
 	local state = str(s.state)
 	local started = num(s.startedAt)

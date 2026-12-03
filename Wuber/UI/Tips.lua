@@ -374,7 +374,7 @@ function Mod.Spot(target, secs)
 	r:SetFrameLevel((tonumber(call(target.GetFrameLevel, target)) or 0) + 10)
 	r:SetAlpha(1)
 	r:Show()
-	r.ag:Play()
+	if not T.ReduceMotion() then r.ag:Play() end -- Reduce motion: the outline stands still, lit
 	st.ringTarget = target
 	st.spot = st.spot + 1
 	local token = st.spot

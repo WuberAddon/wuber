@@ -503,6 +503,14 @@ W.Listen("RAINCHECK", function(op, id)
 	UI.RaincheckOffer()
 end)
 
+-- a /reload or a login inside the offer's 30 minutes: the saved offer comes back once (the event above fired before)
+local offerLoginDone
+W.On("PLAYER_ENTERING_WORLD", function()
+	if offerLoginDone then return end
+	offerLoginDone = true
+	W.After(5, function() W.Safe("raincheckLogin", UI.RaincheckOffer) end)
+end)
+
 ---------------------------------------------------------------------------
 -- Driver ranks, part 3: the new-title card and guild brag pill
 ---------------------------------------------------------------------------
