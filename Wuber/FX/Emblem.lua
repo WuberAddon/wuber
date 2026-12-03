@@ -72,11 +72,11 @@ end
 
 -- The three looks (size and lift in px, spin in radians a second). the author picked 2, the Orb:
 -- it is the default; the others stay for "/wuber emblem 1|3".
-E.LOOKS = {
+E.LOOKS = W.LWords(function() return {
 	{ name = W.L["Ring"], desc = W.L["a small portal just above the name, quicker"], size = 44, lift = 4, spin = 0.9, alpha = 1, glow = 1.5 },
 	{ name = W.L["Orb"], desc = W.L["Wuber's portal, bigger and higher up"], size = 64, lift = 18, spin = 0.6, alpha = 1, glow = 1.7 },
 	{ name = W.L["Spark"], desc = W.L["a small faint portal, slow"], size = 32, lift = 2, spin = 0.4, alpha = 0.75, glow = 1.3 },
-}
+} end)
 local DEFAULT_LOOK = 2
 
 -- The art: the crown's grid (Media/fx, made by tools/emblem/make_emblem.py). One file per colour;

@@ -36,7 +36,7 @@ Mod.SHORT_LIST = SHORT_LIST
 Mod.freeOnly = false
 
 -- The words (drafts for the maintainer; every one is listed in the pull request).
-local WORDS = {
+local WORDS = W.LWords(function() return {
 	sortPrice = W.L["Sort: Price"],
 	sortReady = W.L["Sort: Ready now"],
 	free = W.L["Free only"],
@@ -51,7 +51,7 @@ local WORDS = {
 	showTipTitle = W.L["Show every driver"],
 	showTipBody = W.L["Turn Free only off."],
 	recentTipBody = W.L["Places where two or more drivers were seen in the last 48 hours. Tap one to be told when a driver to that place comes online."],
-}
+} end)
 Mod.WORDS = WORDS
 
 function Mod.hiddenText(n)

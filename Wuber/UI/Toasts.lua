@@ -323,7 +323,7 @@ function UI.ToastShowing() return #toasts > 0 end
 
 -- a toast grows taller to hold its whole text (never cut): a 2 line toast is TOAST_H, each line more adds TOAST_LINE
 local TOAST_LINE, TOAST_ROOM = 17, 251 -- the text's width: TOAST_W less the icon (13 + 30 + 12) and the right margin 14
-local UNDO = { w = 66, h = 28, right = 12, gap = 10, tip = W.L["Puts back what was just reset."] } -- (decisions N) the Undo button
+local UNDO = W.LWords(function() return { w = 66, h = 28, right = 12, gap = 10, tip = W.L["Puts back what was just reset."] } end) -- (decisions N) the Undo button
 local function toastHeight(t)
 	local fs = t.text
 	local need = W.Num(fs.GetUnboundedStringWidth and fs:GetUnboundedStringWidth()) or 0

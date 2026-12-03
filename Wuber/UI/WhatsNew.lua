@@ -36,38 +36,38 @@ local safeScript = KitMod.safeScript
 local T = W.Theme
 
 -- one to three short lines per version; a version with no entry shows no card. The title is the card's heading.
-Mod.NOTES = {
-	["2.4.3"] = {
-		title = W.L["What's new in Wuber 2.4"],
-		W.L["Auto mode is careful now: Wuber invites by itself when a whisper clearly asks for a ride (public chat buyers only if you switch that on). Anything a whisper leaves unclear waits in your list as a lead."],
-		W.L["Wuber can whisper back once to a clear public request for a summon to your place. Settings, Driving, \"Whisper back to public requests\" turns it off."],
-		W.L["The flight master's map shows price tags beside places an open driver summons to, and mid-flight Wuber may offer a faster summon."],
-	},
+Mod.NOTES = W.LWords(function(notes)
+notes["2.4.3"] = {
+	title = W.L["What's new in Wuber 2.4"],
+	W.L["Auto mode is careful now: Wuber invites by itself when a whisper clearly asks for a ride (public chat buyers only if you switch that on). Anything a whisper leaves unclear waits in your list as a lead."],
+	W.L["Wuber can whisper back once to a clear public request for a summon to your place. Settings, Driving, \"Whisper back to public requests\" turns it off."],
+	W.L["The flight master's map shows price tags beside places an open driver summons to, and mid-flight Wuber may offer a faster summon."],
 }
-Mod.NOTES["2.4.4"] = {
+notes["2.4.4"] = {
 	title = W.L["What's new in Wuber 2.4"],
 	W.L["Settings has a new Theme row: Classic, Daylight, Night or Fel. The window changes colour at once."],
 	W.L["If a driver removes you from the group at the summon box, the ride now ends with \"Removed from the group\". Map pulses are calmer."],
 	W.L["Drivers: Customers shows the last ride's tip, and you can type \"WTS\" in your own advert line."],
 }
-Mod.NOTES["2.4.7"] = {
+notes["2.4.7"] = {
 	title = W.L["What's new in Wuber 2.4"],
 	W.L["Drivers: Settings, Driving has \"Skip requests that offer less than my price\" and \"Lowest price I accept\". Wuber pauses driving when you are away, in an instance or on a flight. New: Regulars (a lower price for returning riders, off by default) and a Main window button on the small console."],
 	W.L["Riders: the driver list has a \"Sort: Price\" / \"Sort: Ready now\" chip, a \"Free only\" chip and drivers' notes."],
 	W.L["Exit the game completely and start it again once: this update adds new files."],
 }
-Mod.NOTES["2.4.8"] = {
+notes["2.4.8"] = {
 	title = W.L["What's new in Wuber 2.4"],
 	W.L["New arcane effects on the rider and driver screens. Settings, Sound, \"Effects\" turns them down (Light) or off."],
 	W.L["Drivers: you need 2 helpers in your group before you can open. Until then Open is greyed out and says what is missing."],
 	W.L["Exit the game completely and start it again once: this update adds new files."],
 }
-Mod.NOTES["2.4.9"] = {
+notes["2.4.9"] = {
 	title = W.L["What's new in Wuber 2.4"],
 	W.L["Drivers: a crew member who disconnects no longer counts as one of your 2 helpers, and the small console's Open is greyed out until your crew is in the group."],
 	W.L["Reduce motion now stops the arcane effects at once."],
 }
-Mod.NOTES["2.4.2"] = Mod.NOTES["2.4.3"] -- the same card for a 2.4.2 build (no new words; 2.4.3 only fixes and polishes)
+notes["2.4.2"] = notes["2.4.3"] -- the same card for a 2.4.2 build (no new words; 2.4.3 only fixes and polishes)
+end)
 
 local K = { W = 300, PAD = 16, TOP = 56, FOOT = 70, LINK = 30, TOP_Y = -120, GAP = 32, WATCH = 0.25, FIRST = 3, RETRY = 10, TRIES = 60, SLOW = 30, MINH = 120 }
 
@@ -127,7 +127,7 @@ local function blocked()
 end
 function Mod.Block() return blocked() end
 
-local WHY = {
+local WHY = W.LWords(function() return {
 	combat = W.L["What's new card: not in combat."],
 	cinematic = W.L["What's new card: not during a cinematic."],
 	login = W.L["What's new card: shows a few seconds after login."],
@@ -136,7 +136,7 @@ local WHY = {
 	toast = W.L["What's new card: waits for another message to close."],
 	summoning = W.L["What's new card: not while you are summoning."],
 	other = W.L["What's new card: waits for the card or guide on screen to close."],
-}
+} end)
 
 function Mod.Why()
 	if card and card:IsShown() then return nil end

@@ -374,13 +374,13 @@ end
 -- Screen: Sorry (declined, timed out, cancelled, failed)
 ---------------------------------------------------------------------------
 
-local REASON_TEXT = {
+local REASON_TEXT = W.LWords(function() return {
 	busy = W.L["They're busy with another ride."],
 	full = W.L["Their group is full right now."],
 	closed = W.L["They've just closed for now."],
 	blocked = W.L["They can't take your request."],
 	price = W.L["Their price has just changed."],
-}
+} end)
 
 -- The cheapest open or busy driver to the same place, not the one who said no.
 local function nextBest(rv)

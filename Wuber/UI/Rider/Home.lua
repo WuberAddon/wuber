@@ -279,7 +279,7 @@ end
 ---------------------------------------------------------------------------
 
 UI.BOUNTY_PICKS = { 5000, 7500, 10000 }
-UI.BOUNTY_NOTE = W.L["A bounty is a wish, not a payment. You still pay the driver's fare."]
+W.LWords(function() UI.BOUNTY_NOTE = W.L["A bounty is a wish, not a payment. You still pay the driver's fare."] end)
 local BOUNTY_TTL = 30 * 60
 
 -- the rider's active bounty: { place, copper, at, sends } or nil
@@ -1694,7 +1694,7 @@ function Mod.WhyUsual()
 	return W.Lf("Your usual: nobody is open at %s.", upl)
 end
 
-local BOUNTY_WHY = {
+local BOUNTY_WHY = W.LWords(function() return {
 	drive = W.L["Bounties (driving): off in Settings."],
 	served = W.L["Bounty offers: a driver already serves that place."],
 	online = W.L["Bounty offers: drivers are online right now."],
@@ -1704,7 +1704,7 @@ local BOUNTY_WHY = {
 	net = W.L["Bounty offers: Wuber can't reach its network."],
 	pinned = W.L["Bounty offers: you already have one pinned."],
 	own = W.L["Bounty offers: you are an open driver."],
-}
+} end)
 -- why UI.BountyPlace said no: an open driver serves it, or it is no town or city
 local function bountyMiss(place, all)
 	for _, d in ipairs(all) do

@@ -704,7 +704,7 @@ function UI.UpdateSettings()
 	end
 	if st.keyRow then
 		local k = S(btn().key)
-		st.keyRow.desc:SetText(k and W.Lf("On %s", k) or W.L["None set"])
+		st.keyRow.desc:SetText(k and W.Format(W.LC("key", "On %s"), k) or W.L["None set"])
 	end
 	sync8()
 	local ch = type(W.Char) == "function" and call(W.Char)

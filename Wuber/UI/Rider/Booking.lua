@@ -86,13 +86,14 @@ function Mod.Verdict(info, benefit)
 	local cost, fare = N(info.flightCost), N(info.fare) or 0
 	-- (round 13, I14) by boat or zeppelin: named so, never "Flying"
 	local viaCross = info.crossing and not ((cost or 0) > 0)
-	local noun = crossNoun(info.crossing)
+	-- (the crossing is "zeppelin" or "boat", nothing else: a whole sentence for each, so a language can put its own article on it)
+	local zep = info.crossing == "zeppelin"
 	if cost and cost <= 0 and fare > 0 and info.crossing then
 		if saved >= 60 then
-			if info.flyAbout then return W.Lf("The %s costs nothing, about %s slower", noun, duration(saved)) end
-			return W.Lf("The %s costs nothing, %s slower", noun, duration(saved))
+			if info.flyAbout then return zep and W.Lf("The zeppelin costs nothing, about %s slower", duration(saved)) or W.Lf("The boat costs nothing, about %s slower", duration(saved)) end
+			return zep and W.Lf("The zeppelin costs nothing, %s slower", duration(saved)) or W.Lf("The boat costs nothing, %s slower", duration(saved))
 		end
-		return W.Lf("The %s costs nothing", noun)
+		return zep and W.L["The zeppelin costs nothing"] or W.L["The boat costs nothing"]
 	end
 	if cost and fare > cost then
 		-- (round 9, S18) next to a time: the amount with the game's coin icon
@@ -100,10 +101,10 @@ function Mod.Verdict(info, benefit)
 		local m = money(fare - cost)
 		if viaCross then
 			if saved >= 60 then
-				if info.flyAbout then return W.Lf("The %s is %s cheaper, about %s slower", noun, m, duration(saved)) end
-				return W.Lf("The %s is %s cheaper, %s slower", noun, m, duration(saved))
+				if info.flyAbout then return zep and W.Lf("The zeppelin is %s cheaper, about %s slower", m, duration(saved)) or W.Lf("The boat is %s cheaper, about %s slower", m, duration(saved)) end
+				return zep and W.Lf("The zeppelin is %s cheaper, %s slower", m, duration(saved)) or W.Lf("The boat is %s cheaper, %s slower", m, duration(saved))
 			end
-			return W.Lf("The %s is %s cheaper", noun, m)
+			return zep and W.Lf("The zeppelin is %s cheaper", m) or W.Lf("The boat is %s cheaper", m)
 		end
 		if saved >= 60 then
 			if info.flyAbout then return W.Lf("Flying is %s cheaper, about %s slower", m, duration(saved)) end
@@ -111,7 +112,7 @@ function Mod.Verdict(info, benefit)
 		end
 		return W.Lf("Flying is %s cheaper", m)
 	end
-	if viaCross then return W.Lf("The %s wins", noun) end
+	if viaCross then return zep and W.L["The zeppelin wins"] or W.L["The boat wins"] end
 	return W.L["Flying wins"]
 end
 
@@ -218,7 +219,7 @@ function Mod.DialInfo(d, total, opts)
 	end
 	local info = {
 		dest = d.dest, flySecs = flySecs, flyAbout = flyAbout, flightCost = flyCost, fare = N(total) or N(d.price) or 0,
-		crossing = crossing, flyHead = crossing and ((flyCost or 0) > 0 and W.Lf("Fly + %s", crossNoun(crossing)) or (crossing == "zeppelin" and W.L["Zeppelin"] or W.L["Boat"])) or nil,
+		crossing = crossing, flyHead = crossing and ((flyCost or 0) > 0 and (crossing == "zeppelin" and W.L["Fly + zeppelin"] or W.L["Fly + boat"]) or (crossing == "zeppelin" and W.L["Zeppelin"] or W.L["Boat"])) or nil,
 		wait = wait, waitKnown = waitKnown,
 		timeSaved = flySecs and math.max(0, flySecs - (wait or ready)) or 0,
 		line = opts.line,
@@ -478,7 +479,7 @@ function Mod.RouteHeader(parent, w)
 	h:EnableMouse(true)
 	T.Tip(h, W.L["Your trip"], function()
 		local from, to = h.fromText or W.L["Here"], h.toText or "?"
-		if h.viaText then return W.Lf("%s to %s. Flying there takes a %s on the way.", from, to, crossNoun(h.viaText)) end
+		if h.viaText then return h.viaText == "zeppelin" and W.Lf("%s to %s. Flying there takes a zeppelin on the way.", from, to) or W.Lf("%s to %s. Flying there takes a boat on the way.", from, to) end
 		return W.Lf("%s to %s. From where you stand to where the driver summons you.", from, to)
 	end)
 	function h.SetMaxWidth(self, mw) self.maxW = mw end

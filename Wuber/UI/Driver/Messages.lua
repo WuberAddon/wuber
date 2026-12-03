@@ -34,7 +34,7 @@ local S, N = W.Str, W.Num
 -- Messages: the ten whispers, each editable with a live preview
 ---------------------------------------------------------------------------
 
-local MESSAGES = {
+local MESSAGES = W.LWords(function() return {
 	greet = { W.L["Greeting"], W.L["when you start their summon"] },
 	price = { W.L["Price"], W.L["when someone asks what it costs"], list = W.L["when someone asks"] },
 	offer = { W.L["Offer"], W.L["to a buyer in public chat, with the invite"], list = W.L["to a buyer in public chat"] },
@@ -56,20 +56,20 @@ local MESSAGES = {
 	getapp = { W.L["Get Wuber"], W.L["on your next big-button click after you tap Invite to Wuber on their row"] },
 	-- 2.4 (the decisions round): sent only by itself, with its switch on (Drive.AutoLines)
 	next = { W.L["You're next"], W.L["to the first rider waiting in your line"] },
-}
+} end)
 local MSG_ORDER = { "greet", "price", "offer", "next", "pay", "thanks", "tip", "short", "busy", "refuse", "oops", "advert", "where", "getapp", "callsum", "raidsum", "raidclick" }
 
 -- (the decisions round, the author's yes of 21 Nov 2026 22:28) the three messages that can go by themselves
 -- (Drive.AutoLines, DR.LINE_KINDS): each has its own switch in its editor, off until the driver turns it on.
 -- { the switch's label, the line under it, the tooltip's text }
-local AUTO_WORDS = {
+local AUTO_WORDS = W.LWords(function() return {
 	greet = { W.L["Send the greeting by itself"], W.L["Wuber whispers it to your rider without your click, when you start their summon."],
 		W.L["Only to a rider who asked you and is in your group. Skipped when it cannot go, like in combat. Off: your click sends it."] },
 	pay = { W.L["Send the pay reminder by itself"], W.L["Wuber whispers it to your rider without your click, 25 seconds after they land, once per ride."],
 		W.L["Only to a rider who asked you and is in your group. When it cannot go by itself, for example in combat, it waits for your click as before. Off: your click sends it."] },
 	next = { W.L["Send You're next by itself"], W.L["Wuber whispers it without your click to a rider without the app who is first in your line and has waited 10 seconds, once per ride."],
 		W.L["Only to a rider who whispered you and waits for room. Skipped when it cannot go, such as in combat. Off: never sent."] },
-}
+} end)
 
 -- the made-up rider every preview is written for
 -- (2.3.2, S5) what they paid depends on the message: the fare for Thanks, more for the tip, less only
@@ -167,7 +167,7 @@ local function fitView(s, on)
 	s.scroll:SetContentHeight(N(s.content:GetHeight()) or 1)
 end
 
-UI.ADVERT_TIP = W.L["Typing your own adverts in Trade? Put Wuber in them: other Wuber players' addons hear it and add you, so riders find you."]
+W.LWords(function() UI.ADVERT_TIP = W.L["Typing your own adverts in Trade? Put Wuber in them: other Wuber players' addons hear it and add you, so riders find you."] end)
 
 -- the editor on c, its parts at x pad, iw wide (folded: 10 and 340; in the side pane: 10 and 324)
 local function edFoot(e, on)
@@ -427,6 +427,7 @@ D.screens.messages = function(parent)
 		e.tip:ClearAllPoints()
 		if s.kind == "advert" then
 			e.tip:SetPoint("TOPLEFT", e.body, "TOPLEFT", pad + 4, -y)
+			e.tip:SetText(UI.ADVERT_TIP) -- read again here: the language can change after the editor was built
 			e.tip:Show()
 			y = y + 44
 		else

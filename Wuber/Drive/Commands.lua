@@ -83,7 +83,7 @@ end
 local function dest() return tostring(call("Dest") or "") end
 local function price() return tonumber(W.Char().price) or W.MIN_PRICE end
 
-local TOGGLES = {
+local TOGGLES = W.LWords(function() return {
 	kick = { key = "kickAfter", text = W.L["Removing riders after their ride"], shared = true },
 	autotrade = { key = "autoTrade", text = W.L["Opening the trade for a rider who landed"] },
 	public = { key = "watchPublic", text = W.L["Listing people who ask for a summon in public chat"] },
@@ -102,7 +102,7 @@ local TOGGLES = {
 	away = { key = "awayGuard", text = W.L["Pausing you when you are away"] },
 	wants = { key = "watchBounty", text = W.L["Showing what riders want"] },
 	sharenotes = { key = "shareNotes", text = W.L["Sharing notes with your own accounts"] },
-}
+} end)
 DR.COMMAND_TOGGLES = TOGGLES
 
 local C = {}

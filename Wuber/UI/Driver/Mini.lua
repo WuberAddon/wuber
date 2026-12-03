@@ -255,7 +255,7 @@ local function buildMini()
 	end)
 	T.Tip(f.close, function()
 		if K.RaidMode and K.RaidMode() then return dr("IsOpen") == true and W.L["Stop"] or W.L["Start"] end
-		return dr("IsOpen") == true and W.L["Close"] or W.L["Open"]
+		return dr("IsOpen") == true and W.L["Close"] or W.LC("button", "Open")
 	end, function()
 		if K.RaidMode and K.RaidMode() then return W.L["Stop or start raid summons. The full console is in Wuber's Drive tab."] end
 		-- (2.4.8) Open is disabled until the crew is in the group: the same line as the Drive screen's Open
@@ -372,7 +372,7 @@ function D.UpdateMini()
 	local open = dr("IsOpen") == true
 	local canPause = not D.CanPause or D.CanPause()
 	local pauseWord = canPause and (dr("IsPaused") == true and W.L["Resume"] or W.L["Pause"]) or W.L["Warlocks pause"]
-	local closeWord = raid and (open and W.L["Stop"] or W.L["Start"]) or (open and W.L["Close"] or W.L["Open"])
+	local closeWord = raid and (open and W.L["Stop"] or W.L["Start"]) or (open and W.L["Close"] or W.LC("button", "Open"))
 	-- laid out from measured geometry: 8 | pill | gap | gauge | gap | pill | 8, the gauge between the pills
 	if f.fuel and D.PaintFuel then call(D.PaintFuel, f.fuel) end -- (design 1 J) the words first: their width is the gauge's
 	-- (arcane fx) the pills and the console are laid out by the count's own room, never the crystal's: the crystal

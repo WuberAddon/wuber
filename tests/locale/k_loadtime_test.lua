@@ -10,6 +10,9 @@
 --      the Home list bar, the driver wizard and the Messages screen; one that loaded in English (the gate shut) and
 --      got German from the saved test switch shows German there. Two controls (no switch after load) prove the
 --      screens show these words at all.
+-- A read made while W.Locale.Building() is true (the function a file hands to W.LWords, run at load and again at each
+-- language change) is allowed: it is how load-time words are kept right. The recorder learns Building from the lines
+-- added to Core/Locale.lua below.
 -- The whole list goes to the file named by the environment variable WUBER_K_LOADTIME_OUT (tab separated: file:line
 -- of the read, the kind, the key, file:line of the top-level statement), for a report.
 -- Loaded by tests/run.lua (every folder of tests/ is found by name) with its helper table T.
@@ -40,6 +43,7 @@ local RECORDING_WRAPS = table.concat({
 	"",
 	"do",
 	"	local note = __K_LOADTIME_NOTE",
+	"	__K_LOADTIME_STATE.building = Locale.Building",
 	"	local LC, Lf, Plural = W.LC, W.Lf, W.Plural",
 	"	function W.LC(context, text)",
 	"		note('LC', tostring(context) .. ': ' .. tostring(text))",
@@ -62,8 +66,10 @@ local RECORDING_WRAPS = table.concat({
 -- -> note(kind, key), reads (the load-time ones: { at, kind, key, top }), count (every read, load time or not)
 local function recorder()
 	local reads, seen, count = {}, {}, { all = 0 }
+	local state = {} -- state.building: W.Locale.Building, set by the lines added to Core/Locale.lua
 	local function note(kind, key)
 		count.all = count.all + 1
+		if type(state.building) == "function" and state.building() then return end -- (a W.LWords build: allowed)
 		-- the reader is the first line of an addon file above the language code; the read is a load-time one when a
 		-- file's top level (its main chunk) is on the stack: the file itself, or a function it calls as it loads
 		local reader, top
@@ -85,19 +91,20 @@ local function recorder()
 		seen[id] = true
 		reads[#reads + 1] = { at = reader, kind = kind, key = tostring(key), top = top }
 	end
-	return note, reads, count
+	return note, reads, count, state
 end
 
 local function oneLine(s) return (s:gsub("\\", "\\\\"):gsub("\n", "\\n"):gsub("\t", "\\t"):gsub("\r", "\\r")) end
 
 test("locale k loadtime: no file looks a text up while it loads (a saved language choice could not change it)", function()
-	local note, reads, count = recorder()
+	local note, reads, count, state = recorder()
 	local w = T.newWorld()
 	local c = w:addClient("Lockale", { spot = "Orgrimmar", class = "WARLOCK", money = 100000, locale = "deDE", languageOn = true,
 		allowMissing = not T.HAVE_UI,
 		prepare = function(env, client)
 			env.GetLocale = function() return "deDE" end
 			rawset(env, "__K_LOADTIME_NOTE", note)
+			rawset(env, "__K_LOADTIME_STATE", state)
 			if type(client.before) == "table" then client.before.__K_LOADTIME_NOTE = true end -- (the test's, not Wuber's)
 		end,
 		rewrite = function(addon, file, text)
@@ -122,6 +129,13 @@ test("locale k loadtime: no file looks a text up while it loads (a saved languag
 	before = count.all
 	W.Plural(2, "%d ride", "%d rides")
 	ok(count.all > before, "a W.Plural read is seen")
+	-- a read made inside a W.LWords build is not a load-time read; one made right after is
+	before = count.all
+	local nowords = #reads
+	local inside
+	W.LWords(function() inside = W.L["Open"] return {} end)
+	eq(inside, MARK .. "Open", "a W.LWords build reads the pack")
+	eq(#reads, nowords, "a read made while W.Locale.Building() is true is allowed")
 	local n = #reads -- (the four reads above came from this test, not from a file's top level: not in the list)
 	T.clean(w)
 
@@ -304,4 +318,80 @@ end)
 
 test("locale k loadtime: control, the gate shut and nothing saved: list bar, wizard and Messages are English", function()
 	none(screens("enUS", nil), "a German client behind the gate")
+end)
+
+---------------------------------------------------------------------------
+-- 3. W.LWords
+---------------------------------------------------------------------------
+
+-- a client behind the gate, German pack in, the made-up German from Locales/deDE.lua
+local function wordsClient(name, opts)
+	opts = opts or {}
+	opts.spot, opts.class, opts.locale = "Orgrimmar", "MAGE", "deDE"
+	opts.allowMissing = not T.HAVE_UI
+	opts.prepare = function(env) env.GetLocale = function() return "deDE" end end
+	opts.rewrite = opts.rewrite or function(addon, file, text)
+		if addon == "Wuber" and file:gsub("\\", "/") == "Locales/deDE.lua" then return text .. packSource() end
+		return nil
+	end
+	return T.newWorld(), opts
+end
+
+test("locale k loadtime: W.LWords refills the same table when the language changes", function()
+	local w, opts = wordsClient()
+	local c = w:addClient("Lockale", opts)
+	local W = c.W
+	eq(W.Locale.Code(), "enUS", "the gate is shut")
+	-- (the pack was let go when the saved choice was read at ADDON_LOADED: hand one back, as gate_test.lua does)
+	W.Locale.Use("deDE", function(L) L["Open"] = MARK .. "Open" L["Sort: Price"] = MARK .. "Sort: Price" end)
+	W.Locale.Use("enUS")
+	local runs = 0
+	local WORDS = W.LWords(function() runs = runs + 1 return { title = W.L["Open"], nested = { W.L["Sort: Price"] } } end)
+	eq(runs, 1, "the build ran once now")
+	eq(WORDS.title, "Open", "English first")
+	local same = WORDS
+	W.Locale.Saved({ languageTest = true })
+	eq(runs, 2, "the build ran again for the language change")
+	eq(W.Locale.Code(), "deDE", "German")
+	ok(same == WORDS, "the same table")
+	eq(WORDS.title, MARK .. "Open", "a reader that kept the table sees German")
+	eq(WORDS.nested[1], MARK .. "Sort: Price", "a nested table is the new one")
+	W.Locale.Saved({})
+	eq(runs, 3, "and again going back")
+	eq(WORDS.title, "Open", "English again")
+	-- the fill-in-place form
+	local T2 = W.LWords(function(t) t.a = W.L["Open"] end)
+	eq(T2.a, "Open", "fill in place: English")
+	W.Locale.Use("deDE", function(L) L["Open"] = MARK .. "Open" end) -- (the going back let the pack go again)
+	W.Locale.Use("enUS")
+	W.Locale.Saved({ languageTest = true })
+	eq(T2.a, MARK .. "Open", "fill in place: German")
+	ok(not W.Locale.Building(), "not building afterwards")
+	T.clean(w)
+end)
+
+test("locale k loadtime: the Core/Base.lua fallback W.LWords works when Core/Locale.lua is missing", function()
+	local src = assert(T.readFile(T.dir .. "/../Wuber/Core/Base.lua"))
+	local block = src:match("\n(if not W%.L then.-\nend)\n")
+	ok(block, "Core/Base.lua has the fallback block")
+	local W = {}
+	assert(loadstring("local W = ...\n" .. block))(W)
+	ok(type(W.LWords) == "function", "the fallback has W.LWords")
+	local t = W.LWords(function() return { a = W.L["Open"], b = W.Lf("%s is on the way", "Bob") } end)
+	eq(t.a, "Open", "a returned table's words")
+	eq(t.b, "Bob is on the way", "a filled format key")
+	local u = W.LWords(function(x) x.a = W.L["Open"] end)
+	eq(u.a, "Open", "fill in place")
+	local v = W.LWords(function() end)
+	eq(next(v), nil, "a build that sets only a global gives an empty table")
+	-- and a whole client whose Core/Locale.lua is left out loads, English, no Lua error
+	local w = T.newWorld()
+	local c = w:addClient("Lockale", { spot = "Orgrimmar", class = "MAGE", allowMissing = true,
+		rewrite = function(addon, file, text)
+			if addon == "Wuber" and file:gsub("\\", "/") == "Core/Locale.lua" then return "" end
+			return nil
+		end })
+	T.settle(w)
+	eq(c.W.L["Open"], "Open", "words read their English keys")
+	T.clean(w)
 end)

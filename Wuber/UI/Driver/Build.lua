@@ -438,7 +438,7 @@ end
 local function buildControls(v)
 	local w = math.floor((SLOT_W - 16) / 3)
 	local y = -(STRIP_H + 10 + HERO_H + 12)
-	v.open = T.Pill(v, W.L["Open"], "primary", w, PILL_H)
+	v.open = T.Pill(v, W.LC("button", "Open"), "primary", w, PILL_H)
 	v.open:SetPoint("TOPLEFT", v.up, "TOPLEFT", PAD, y)
 	safeScript(v.open, "OnClick", function()
 		if inCombat() and not IsOpen() then toast(RaidMode() and W.L["Starting works after the fight"] or W.L["Opening works after the fight"], "warn") return end
@@ -452,7 +452,7 @@ local function buildControls(v)
 	end)
 	T.Tip(v.open, function()
 		if RaidMode() then return IsOpen() and W.L["Stop"] or W.L["Start"] end
-		return IsOpen() and W.L["Close"] or W.L["Open"]
+		return IsOpen() and W.L["Close"] or W.LC("button", "Open")
 	end, function()
 		if RaidMode() then
 			if IsOpen() then return W.L["Stop raid summons. Nobody new is queued; your Warlocks' buttons go quiet."] end
@@ -606,7 +606,7 @@ end
 
 -- Crew · Messages · Blocked (N) · Earnings · Customers (round 13, I20: Settings is the top bar's
 -- gear only)
-local LINKS = {
+local LINKS = W.LWords(function() return {
 	{ "crew", W.L["Crew"], W.L["Who summons and clicks with you. Add friends or your own other characters."], "summon" },
 	{ "messages", W.L["Messages"], W.L["What Wuber whispers to riders (greeting, price, thanks...). Change any of them."], "chat" },
 	-- (playtest) Simple mode: ONE row for the advert line (the rest of Messages stays Advanced); it opens Messages on the advert
@@ -615,7 +615,7 @@ local LINKS = {
 	{ "earnings", W.L["Earnings"], W.L["Rides, gold and which hours of the day pay best."], "coin" },
 	-- round 9 (Y3): everyone who rode with you, your notes and gifts (UI.Driver.Customers)
 	{ "customers", W.L["Customers"], W.L["Everyone who rode with you: your notes, gifts and their rides. Search by name."], "note" },
-}
+} end)
 
 -- (design round 2, item 11) "Your business": Crew, Messages, Blocked, Earnings, Customers as ONE grouped list
 -- (T.RowGroup) at the END of the console's scrolling page, after the riders. The console has no bar of its own at
@@ -793,7 +793,7 @@ end
 
 -- Closed and never set up: "Sell summons with Wuber" (a Warlock), "Run a summoning service"
 -- (any other class: a Warlock friend or your own Warlock casts)
-local WELCOME = {
+local WELCOME = W.LWords(function() return {
 	lock = {
 		title = W.L["Sell summons with Wuber"],
 		sub = W.L["Riders find you on the map and in chat. Wuber invites them, whispers and reads the trade: you press one big button."],
@@ -804,7 +804,7 @@ local WELCOME = {
 		sub = W.L["Any class can run it: a Warlock friend or your own Warlock casts, you invite riders, set the price and press one big button."],
 		points = { W.L["A Warlock friend or your own Warlock summons"], W.L["Riders pay the Warlock who summons them"], W.L["Raid summons at no charge for your own raid too"] },
 	},
-}
+} end)
 
 local function buildWelcome(root)
 	local v = CreateFrame("Frame", nil, root)

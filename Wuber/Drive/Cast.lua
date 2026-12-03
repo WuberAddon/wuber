@@ -68,13 +68,13 @@ local COLORS = {
 
 -- (localisation) the big button's words for a whisper it holds, shown to the driver only (Drive.Plan puts the
 -- rider's name after or between them): looked up by message kind, never saved, sent or compared
-local VERB = { thanks = W.L["Thank"], tip = W.L["Thank"], price = W.L["Answer"], offer = W.L["Price for"], refuse = W.L["Refuse"], pay = W.L["Remind"],
+local VERB = W.LWords(function() return { thanks = W.L["Thank"], tip = W.L["Thank"], price = W.L["Answer"], offer = W.L["Price for"], refuse = W.L["Refuse"], pay = W.L["Remind"],
 	short = W.L["Remind"], busy = W.L["Answer"], greet = W.L["Greet"], getapp = W.L["Wuber tip for"], moved = W.L["Say sorry to"], where = W.L["Ask"],
-	mailpay = W.L["Tell"] }
-local SAY = { thanks = W.L["thanks"], tip = W.L["thanks for the tip"], price = W.L["the price"], offer = W.L["the price"], refuse = W.L["why not"],
+	mailpay = W.L["Tell"] } end)
+local SAY = W.LWords(function() return { thanks = W.L["thanks"], tip = W.L["thanks for the tip"], price = W.L["the price"], offer = W.L["the price"], refuse = W.L["why not"],
 	pay = W.L["a reminder to pay"], short = W.L["the rest is due"], busy = W.L["they're in a group"], greet = W.L["the greeting"],
 	getapp = W.L["how to get Wuber"], moved = W.L["that you've moved"],
-	where = W.L["a question about where to go"], mailpay = W.L["how to pay by mail"] }
+	where = W.L["a question about where to go"], mailpay = W.L["how to pay by mail"] } end)
 
 local state = { docked = nil, sig = nil, due = false, flashing = false }
 B.state = state

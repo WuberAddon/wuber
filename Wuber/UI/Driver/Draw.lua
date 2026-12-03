@@ -46,11 +46,11 @@ end
 -- Drawing the console
 ---------------------------------------------------------------------------
 
-local STATUS = {
+local STATUS = W.LWords(function() return {
 	open = { W.L["Open"], "glow" }, paused = { W.L["Paused"], "amber" }, closed = { W.L["Closed"], "off" }, combat = { W.L["In combat"], "red" },
 	-- raid summons
 	ropen = { W.L["Running"], "glow" }, rpaused = { W.L["Paused"], "amber" }, rclosed = { W.L["Stopped"], "off" },
-}
+} end)
 
 -- raiders summoned "tonight": the last six hours (Drive_Log's raid count)
 function D.RaidTonight()
@@ -317,7 +317,7 @@ local function drawControls(v)
 		v.pick:SetStyle(n > 0 and "dark" or "violet")
 		return
 	end
-	v.open:SetLabel(open and W.L["Close"] or W.L["Open"])
+	v.open:SetLabel(open and W.L["Close"] or W.LC("button", "Open"))
 	-- (2.4.8) closed and the crew not in the group: Open shows disabled (its tip and a click say why)
 	v.open:SetActive(open or not (dr("IsCaptain") ~= false and dr("CrewShort") == true))
 	v.open:SetStyle(open and "dark" or "primary")

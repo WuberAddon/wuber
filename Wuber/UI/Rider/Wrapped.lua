@@ -137,7 +137,7 @@ end
 function Mod.Slides(r)
 	local slides = {}
 	local rides = N(r.rides) or 0
-	slides[#slides + 1] = { kicker = W.Lf("Your %s in Azeroth", S(r.name) or W.L["month"]), big = W.Plural(rides, "%s summon", "%s summons"),
+	slides[#slides + 1] = { kicker = S(r.name) and W.Lf("Your %s in Azeroth", S(r.name)) or W.L["Your month in Azeroth"], big = W.Plural(rides, "%s summon", "%s summons"),
 		lines = { W.Plural(N(r.places) or 0, "%s place", "%s places") .. (S(r.topPlace) and (" · " .. W.Lf("most of all %s", r.topPlace)) or "") } }
 	local saved = N(r.saved) or 0
 	local s2 = { kicker = W.L["Time saved"], big = saved >= 60 and (r.about and W.Lf("about %s", duration(saved)) or duration(saved)) or W.L["A few minutes"], lines = {} }
@@ -159,12 +159,12 @@ function Mod.Slides(r)
 	local dr = r.driver
 	if type(dr) == "table" and (N(dr.rides) or 0) > 0 then
 		local s5 = { kicker = W.L["Behind the portal"], big = dr.rides .. (dr.rides == 1 and W.L[" ride given"] or W.L[" rides given"]), lines = {} }
-		if (N(dr.gold) or 0) > 0 then s5.lines[1] = W.Lf("%s taken", money(dr.gold)) end
+		if (N(dr.gold) or 0) > 0 then s5.lines[1] = W.Format(W.LC("gold the driver took", "%s taken"), money(dr.gold)) end
 		if N(dr.bestHour) then s5.lines[#s5.lines + 1] = W.Lf("Best hour: %02d:00", dr.bestHour) end
 		if (N(dr.helpers) or 0) > 0 then s5.lines[#s5.lines + 1] = dr.helpers .. (dr.helpers == 1 and W.L[" helper thanked"] or W.L[" helpers thanked"]) end
 		slides[#slides + 1] = s5
 	end
-	local sum = { kicker = W.Lf("%s in short", S(r.name) or W.L["Month"]), big = W.L["That's a wrap"], lines = {}, summary = true }
+	local sum = { kicker = S(r.name) and W.Lf("%s in short", S(r.name)) or W.L["Month in short"], big = W.L["That's a wrap"], lines = {}, summary = true }
 	local nPlaces = N(r.places) or 0
 	sum.lines[#sum.lines + 1] = W.Plural(rides, "%s summon", "%s summons") .. " · " .. W.Plural(nPlaces, "%s place", "%s places")
 	if saved >= 60 then sum.lines[#sum.lines + 1] = r.about and W.Lf("About %s saved", duration(saved)) or W.Lf("%s saved", duration(saved)) end
@@ -411,8 +411,8 @@ syncSummary = function()
 	story.close:Hide()
 	coverTrips(true)
 	summary = summary or buildSummary(holder)
-	local name = story.recap and S(story.recap.name) or W.L["month"]
-	summary.head:SetText(W.Lf("Your %s in short", name))
+	local name = story.recap and S(story.recap.name)
+	summary.head:SetText(name and W.Lf("Your %s in short", name) or W.L["Your month in short"])
 	for i, row in ipairs(summary.rows) do
 		local e = story.slides[i]
 		if e then

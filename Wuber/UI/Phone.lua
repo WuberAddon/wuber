@@ -116,12 +116,12 @@ function UI.SignalBars()
 	return 2
 end
 
-local SIGNAL_TIP = {
+local SIGNAL_TIP = W.LWords(function() return {
 	[0] = W.L["Not on Wuber's network yet: it joins by itself in a moment."],
 	[2] = W.L["On Wuber's network. No drivers heard yet."],
 	[3] = W.L["On Wuber's network and hearing it. No drivers online right now."],
 	[4] = W.L["On Wuber's network with drivers online. Full bars."],
-}
+} end)
 
 local function gameClock()
 	local h, m = call(GetGameTime)
@@ -165,12 +165,12 @@ end
 -- when there's no room or in combat, its tip). Built left of the signal bars; (round 9, S16)
 -- UI.Window then docks it in the app header, a round button left of Settings (b:Dock), so it is
 -- plain to see folded and unfolded.
-local FOLD_TIP = {
+local FOLD_TIP = W.LWords(function() return {
 	small = W.L["Not enough room to unfold. Make the game window wider or Wuber smaller (Settings > Window size)."],
 	combat = W.L["After combat"],
 	-- at its default place the wide window would cover the chat box (UI.Fold)
 	chat = W.L["Kept narrow so it doesn't cover your chat box."],
-}
+} end)
 local function foldButton(bar, right)
 	local b = CreateFrame("Button", nil, bar)
 	b:SetSize(22, 18)

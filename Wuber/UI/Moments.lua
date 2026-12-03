@@ -737,11 +737,11 @@ function Mod.popCount() return #pops end
 
 -- (REC-01) /wuber why: the milestone / level-up card held back right now (UI.ShowNextPop's own
 -- rules, read only), or nil when none waits
-local POP_WHY = {
+local POP_WHY = W.LWords(function() return {
 	up = W.L["Milestone card: waits until the card on screen closes."],
 	combat = W.L["Milestone card: waits until combat ends."],
 	ride = W.L["Milestone card: waits until your ride ends."],
-}
+} end)
 function Mod.WhyMilestone()
 	if #pops == 0 then return nil end
 	if popFrame and popFrame:IsShown() then return POP_WHY.up end

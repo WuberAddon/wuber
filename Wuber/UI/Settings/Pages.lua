@@ -232,6 +232,8 @@ function Mod.paragraph(parent, y, text, px, colour, weight, room, x)
 	return Mod.placePara(e, y, room), e
 end
 
+-- (words kept in UI fields: refilled when the language changes)
+W.LWords(function()
 UI.HELP_TITLE = W.L["How Wuber finds drivers"]
 UI.HELP = {
 	{ icon = "pulse", title = "",
@@ -252,6 +254,7 @@ UI.HELP = {
 		text = W.L["Nobody there? Wait a minute. Tap Ping drivers. Tap Tell me."] },
 }
 UI.HELP_FOOTER = W.L["Nothing here is shared outside the game, and Wuber never sends anything in chat without your click, except the short auto-reply to riders who ask in public and the Messages lines you switch on (Settings can turn the auto-reply off)."]
+end)
 
 -- the credits: "Thanks to our first riders and drivers", the Pioneers' short names
 -- (W.PioneerNames: the shipped lists only); nil while both lists are empty
@@ -264,13 +267,13 @@ function Mod.creditsText()
 end
 
 -- the sections, top to bottom (Driving only while it shows): key, label, tip
-Mod.SECTIONS = {
+Mod.SECTIONS = W.LWords(function() return {
 	{ "riding", W.L["Riding"], W.L["Your time, invites, the flight master tip, hidden drivers."] },
 	{ "driving", W.L["Driving"], W.L["For Warlocks and crews: badge, adverts, invites, trades, the shift's split."] },
 	{ "map", W.L["Map"], W.L["Drivers on the world map, OpenMap, the minimap button."] },
 	{ "sound", W.L["Sound and effects"], W.L["Pings, chimes and the summon alert; portals, sparkles, crowns and badges over heads."] },
 	{ "window", W.L["This window"], W.L["Size, wide pages, position, tips, updates and Check my game."] },
-}
+} end)
 local SECTIONS = Mod.SECTIONS
 
 -- each shown section's range in the scroll content: { key, top, bottom }

@@ -234,7 +234,7 @@ end
 DR.PUBLIC_POPUP = "WUBER_AUTO_PUBLIC"
 -- (the channel names stay in the sentence: a translation names the client's own channels)
 function DR.PublicWarning() return W.L["Wuber reads public chat channels (Trade, LookingForGroup, Services, World, General) and invites players who seem to want your place. It can misread messages, so set your place and stations correctly first, and expect the odd wrong invite. Turn it on?"] end
-DR.PUBLIC_WARNING = DR.PublicWarning()
+W.LWords(function() DR.PUBLIC_WARNING = DR.PublicWarning() end) -- a string other files read at use: set again when the language changes
 
 -- (2.3.2, E1) The warning is the game's own popup, which opens at the top of the screen, over the
 -- phone's back arrow, title and search, in small text. OnShow centres it on the open phone,

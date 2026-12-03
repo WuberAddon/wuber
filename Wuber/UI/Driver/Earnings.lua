@@ -53,7 +53,7 @@ local SIDE_W = 324 -- what fits in it at x PAD (18 px padding, as the rider's pa
 -- Earnings: tiles, the 24-hour chart, best hours, try these
 ---------------------------------------------------------------------------
 
-local WDAY = { [0] = W.L["Sun"], W.L["Mon"], W.L["Tue"], W.L["Wed"], W.L["Thu"], W.L["Fri"], W.L["Sat"] }
+local WDAY = W.LWords(function() return { [0] = W.L["Sun"], W.L["Mon"], W.L["Tue"], W.L["Wed"], W.L["Thu"], W.L["Fri"], W.L["Sat"] } end)
 local function dayName(n)
 	n = N(n)
 	if not n then return "?" end
@@ -296,7 +296,7 @@ local function paintChart(s)
 	end
 end
 
-local RANGES = { today = { 1, W.L["Today"] }, week = { 7, W.L["7 days"] }, month = { 30, W.L["30 days"] } }
+local RANGES = W.LWords(function() return { today = { 1, W.L["Today"] }, week = { 7, W.L["7 days"] }, month = { 30, W.L["30 days"] } } end)
 
 local function since(range)
 	if range == "today" then
@@ -674,7 +674,7 @@ D.screens.earnings = function(parent)
 		local tot = s.tot or {}
 		local tips = N(tot.tips) or 0
 		local parts = {}
-		if tips > 0 then parts[#parts + 1] = W.Lf("%s tips", earned(tips)) end
+		if tips > 0 then parts[#parts + 1] = W.Format(W.LC("gratuity", "%s tips"), earned(tips)) end
 		parts[#parts + 1] = W.Plural(N(tot.asks) or 0, "%d rider asked", "%d riders asked")
 		return table.concat(parts, " · ")
 	end)
@@ -984,10 +984,9 @@ end)
 
 local HM_LEFT, HM_CELL, HM_GAP = 36, 15, 1
 -- the heatmap's tip: the original sentence with only the colour words changed (one local so it can be swapped)
-local HEAT_TIP = W.L["Each square is one hour of one weekday: the stronger the violet, the more you earned per hour open. Outlined squares: riders asked while you were closed. Tap a square for its numbers."]
 local PILL_PAD = 14 -- the tapped hour's words to its pill's ends
 local HM_ORDER = { 1, 2, 3, 4, 5, 6, 0 } -- Mon .. Sun (wday 0 = Sunday, as DR.WDAYS)
-local HM_DAYS = { [0] = W.L["Sun"], W.L["Mon"], W.L["Tue"], W.L["Wed"], W.L["Thu"], W.L["Fri"], W.L["Sat"] }
+local HM_DAYS = W.LWords(function() return { [0] = W.L["Sun"], W.L["Mon"], W.L["Tue"], W.L["Wed"], W.L["Thu"], W.L["Fri"], W.L["Sat"] } end)
 
 -- DR.Heatmap's answer as grid[wday][hour] = { copper, rides, open, asks }; also takes a flat
 -- list of slots ({ wday, hour, ... }, as DR.BestHours' slots). nil when there is none.
@@ -1135,7 +1134,7 @@ function D.BuildHeatmap(parent, w)
 	T.Lines(hm.empty.text, 2)
 	hm.empty.text:SetText(W.L["Open for a few hours and your best times light up here."])
 	hm:EnableMouse(true)
-	T.Tip(hm, W.L["Peak hours"], HEAT_TIP)
+	T.Tip(hm, W.L["Peak hours"], W.L["Each square is one hour of one weekday: the stronger the violet, the more you earned per hour open. Outlined squares: riders asked while you were closed. Tap a square for its numbers."])
 	hm.key = D.BuildRampKey(hm)
 	hm.key:SetPoint("BOTTOMRIGHT", hm, "BOTTOMRIGHT", -14, 12)
 	hm.baseH = gy + 18 + 28 + 14 + 18

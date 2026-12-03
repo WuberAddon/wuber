@@ -59,7 +59,7 @@ local UI = W.UI
 -- (44 = 60 less the 16 the picture moved down), so the headline is still 8 under the picture.
 local PORTAL = { max = 200, min = 104, top = 24, gap = 8, base = 44, foot = 6, first = 88 }
 local PORTAL_TURN = 8 -- seconds for one full turn (the approved preview)
-local STEPS = { W.L["Accepted"], W.L["Invite"], W.L["Portal"], W.L["Arrived"], W.L["Pay"] }
+local STEPS = W.LWords(function() return { W.L["Accepted"], W.L["Invite"], W.L["Portal"], W.L["Arrived"], W.L["Pay"] } end)
 local REACHED = { accepted = 1, invited = 2, ingroup = 2, summoning = 3, portal = 3, arrived = 4, paying = 5, done = 5 }
 local STEP_X0, STEP_GAP = 34, 73
 -- (design 3) with no second line under the live title (display, about 34 high) the steps row rises by this much, not more:
@@ -69,8 +69,9 @@ local NO_SUB_LIFT = 24
 -- shows Home with the tabs and leaves the ride alone (UI.Show("home")); the black pill opens this page again. left:
 -- where the level chip's room (live look) and the warning (pay look) start, 8 after it; the title (pay look) follows
 -- it by 12; row: what the chevron's row adds to the live look's dark bar (the route has the row under it).
-local BACK = { size = 36, x = 16, y = 10, gap = 8, title = 12, row = 36, tip = { W.L["Back"], W.L["Back to the list of drivers."] } }
+local BACK = { size = 36, x = 16, y = 10, gap = 8, title = 12, row = 36, tip = {} }
 BACK.left = BACK.x + BACK.size + BACK.gap
+W.LWords(function() BACK.tip[1], BACK.tip[2] = W.L["Back"], W.L["Back to the list of drivers."] end)
 -- (round 13, I16) the dark bar over the portal: the route and the level chip. (design 4, C) Two rows now: the back
 -- chevron, the level chip and the window's x, then the route with the whole width to itself; the page has the room
 -- (the tab bar is away while it shows), and neither the route nor the chip gives way to the chevron.

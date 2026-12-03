@@ -7,7 +7,7 @@
 -- Internals: layRow (design 3: the chips flow onto more lines and the row grows, r.grown / r.laidH; lists place
 --   the next row by its height), textW, paintGetApp (the "Invite to Wuber" pill on a chat rider's row, made
 --   on first use; a tap only queues or cancels the whisper, the big button's next click sends it),
---   SUMMON_FORMS, summonSays (2.4: the game's word on a rider's summon, DR.SummonSeen: "has the summon
+--   SUMMON (forms), summonSays (2.4: the game's word on a rider's summon, DR.SummonSeen: "has the summon
 --   window", "summon accepted", "declined: summon again?", or a shorter form where the row is narrow)
 -- Uses: UI.Driver.State
 -- Later: UI.Driver.Mini (UI.ShowDrive, when D.OpenMenu finds the Drive page hidden)
@@ -64,14 +64,17 @@ end
 -- longest first: the row shows the first that fits (as a lead's chat line does), never a cut one. (The study's
 -- "summon declined: summon again?" needs 214 px at the smallest size; the widest row has 217 for a three-letter
 -- name, so it would never show: the rider is the subject here, as in "has the summon window" and "landed".)
-local ACCEPTED = { W.L["summon accepted"], W.L["accepted"] }
-local DECLINED = { W.L["declined: summon again?"], W.L["summon declined"], W.L["declined"] }
-local SUMMON_FORMS = { [ACCEPTED[1]] = ACCEPTED, [DECLINED[1]] = DECLINED }
+-- (the forms are one words table: SUMMON_FORMS is keyed by the shown first form, so it is rebuilt with them; read at use)
+local SUMMON = W.LWords(function(t)
+	t.accepted = { W.L["summon accepted"], W.L["accepted"] }
+	t.declined = { W.L["declined: summon again?"], W.L["summon declined"], W.L["declined"] }
+	t.forms = { [t.accepted[1]] = t.accepted, [t.declined[1]] = t.declined }
+end)
 local function summonSays(c, t, right)
 	local seen, since = dr("SummonSeen", c)
 	if seen == "waiting" then return W.L["has the summon window"], right or secs(t - (N(since) or t)), "glow" end
-	if seen == "accepted" then return ACCEPTED[1], right or "", "glow" end
-	if seen == "declined" then return DECLINED[1], right or "", "red" end
+	if seen == "accepted" then return SUMMON.accepted[1], right or "", "glow" end
+	if seen == "declined" then return SUMMON.declined[1], right or "", "red" end
 	return nil
 end
 
@@ -113,7 +116,7 @@ function D.Describe(c, t)
 	return W.L["done"], (N(c.paid) or 0) > 0 and money(c.paid) or "", "muted"
 end
 
-local SOURCE_TEXT = { whisper = W.L["whisper"], public = W.L["in chat"], manual = W.L["added by you"], group = W.L["in your group"] }
+local SOURCE_TEXT = W.LWords(function() return { whisper = W.L["whisper"], public = W.L["in chat"], manual = W.L["added by you"], group = W.L["in your group"] } end)
 
 -- (2.3) The two words an app rider sees on their Found screen ("Violet Otter"), from
 -- the ride id (W.Passphrase, Net.Portal). Only for riders who booked through the app; nil
@@ -651,10 +654,10 @@ end
 
 -- the "Invite to Wuber" pill on the second line: offered (teal tint) or queued (violet,
 -- a tick, "Next click sends"); a tap toggles it. Made the first time a row offers it.
-local GETAPP_TIP = {
+local GETAPP_TIP = W.LWords(function() return {
 	ok = W.L["%s asked without the app. Tap: your next big-button click whispers them how to get Wuber (edit it in Messages). At most once a day per rider."],
 	queued = W.L["Queued: your next big-button click whispers %s how to get Wuber. Tap again to cancel."],
-}
+} end)
 
 local function getAppPill(r)
 	local b = CreateFrame("Button", nil, r)
@@ -759,7 +762,7 @@ function D.PaintRaidRow(r, row, t)
 	if D.PaintMarks then D.PaintMarks(r, nil) end -- round 9 (UI.Driver.Customers)
 	layRow(r)
 	-- (2.4) the game's word on the summon gives way to a shorter form where the row is too narrow (never cut)
-	local forms = SUMMON_FORMS[what]
+	local forms = SUMMON.forms[what]
 	for i = 2, forms and #forms or 0 do
 		if fits(r.what) then break end
 		r.what:SetText(" · " .. forms[i])
@@ -770,7 +773,7 @@ end
 -- A lead's line, longest first: the row shows the first that fits, so a chat line is
 -- the whole quote or a shorter form ("asked for Loch Modan"), never cut ('"Any summons to loch modan?" · in...').
 -- The whole line is in the row's tooltip.
-local SHORT_SRC = { public = W.L["asked in chat"], whisper = W.L["whispered you"], manual = W.L["added by you"], group = W.L["in your group"] }
+local SHORT_SRC = W.LWords(function() return { public = W.L["asked in chat"], whisper = W.L["whispered you"], manual = W.L["added by you"], group = W.L["in your group"] } end)
 local function leadForms(c, what, src)
 	local forms = {}
 	local function add(s) if s and s ~= "" then forms[#forms + 1] = s end end
@@ -878,7 +881,7 @@ function D.PaintRow(r, c, t)
 	r.name:SetText(name)
 	r.name:SetTextColor(T.RGB(colour == "off" and "muted" or "white"))
 	local src = SOURCE_TEXT[c.source or ""]
-	local forms = c.state == "lead" and leadForms(c, what, src) or SUMMON_FORMS[what] or { what } -- (2.4) the summon's forms
+	local forms = c.state == "lead" and leadForms(c, what, src) or SUMMON.forms[what] or { what } -- (2.4) the summon's forms
 	r.what:SetText(" · " .. forms[1])
 	roomRight(r)
 	r.right:SetText(right or "")

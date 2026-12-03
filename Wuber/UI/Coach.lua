@@ -34,7 +34,7 @@ local UI = W.UI
 -- skippable; done only on "Got it" or "Skip tips" (review #22), Settings > Replay tips again
 ---------------------------------------------------------------------------
 
-local COACH = {
+local COACH = W.LWords(function() return {
 	{ title = W.L["Where to?"], text = W.L["Type a place, like Undercity. Only drivers who match are listed."],
 		target = function() return screens.home and screens.home.search end },
 	{ title = W.L["Pick a driver"], text = W.L["Click a card to see the fare, then Request summon."],
@@ -48,7 +48,7 @@ local COACH = {
 		end },
 	{ title = W.L["Your trips and settings"], text = W.L["Trips keeps your rides. The cog has every option; hover for tips."],
 		target = function() return ui.gear end },
-}
+} end)
 UI.COACH = COACH
 
 local COACH_W, COACH_H = WIN_W - 24, 126
@@ -265,12 +265,12 @@ W.Listen("MAYOPEN_CLOSED", function(reason)
 end)
 
 -- the common rules' lines (UI.MayOpen's reasons)
-local GATE_WHY = {
+local GATE_WHY = W.LWords(function() return {
 	combat = W.L["First-open guide: not in combat."],
 	cinematic = W.L["First-open guide: not during a cinematic."],
 	login = W.L["First-open guide: shows a few seconds after login."],
 	other = W.L["First-open guide: waits for the card on screen to close."],
-}
+} end)
 
 -- /wuber why: nil while the guide shows, once it is done (Got it or Skip tips), or when no rule
 -- holds it back; else one line naming the first of maybeCoach's rules that does. Read-only.

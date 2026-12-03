@@ -235,11 +235,13 @@ local function tabWord(name)
 		or name == "Clickers" and W.L["Clickers"] or W.L[name]
 end
 
-local TAB_TIPS = {
+local TAB_TIPS = W.LWords(function() return {
 	["Ride"] = W.L["Find a Warlock and book a summon."],
 	["Trips"] = W.L["Your rides, your rider level and the milestones you've earned."],
 	["Drive"] = W.L["Sell summons: your driver console, crew, messages and earnings (Warlocks and their crews)."],
-}
+	-- (2.5.0) the Clickers tab's tip (UI.Clickers adds the tab at login)
+	Clickers = W.L["Warlocks who need people to click their portal. Offer to click for one."],
+} end)
 
 -- (design 2, C) The header zone and the tab bar: sizes in one table.
 local HEAD = { h = 56, bar = 56, btn = 32, gap = 8, edge = 16, foldW = 48, hitGap = 8, dragMin = 8, glyph = 22, level = 64, above = 700, splash = 70, row = 44, barTime = 0.28 }
@@ -1303,5 +1305,4 @@ W.Listen("DRIVE_BUTTON_STALE", function(on)
 	if on and win and type(win.Raise) == "function" then win:Raise() end
 end)
 
--- (2.5.0) the Clickers tab's tip (UI.Clickers adds the tab at login; set here, at the end, so no line above moves)
-TAB_TIPS.Clickers = W.L["Warlocks who need people to click their portal. Offer to click for one."]
+-- (2.5.0) the Clickers tab's tip is in TAB_TIPS above (it is rebuilt with the language)

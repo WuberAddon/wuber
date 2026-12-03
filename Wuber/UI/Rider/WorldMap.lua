@@ -63,7 +63,7 @@ local ACC = T.C.accent
 local WM = {
 	PANE_W = 360, PANE_H = 544,
 	SEG_W = 184, SEG_H = 28, SEG_Y = 14, SEG_X = 16,
-	BOX = { [1] = { name = W.L["Kalimdor"], left = true }, [0] = { name = W.L["Eastern Kingdoms"] } },
+	BOX = { [1] = { left = true }, [0] = {} }, -- the continents' names are set just under (W.LWords)
 	BOX_Y = 44, BOX_H = 470, LEGEND_Y = 516,
 	-- the area both crops share and the cut between them (none now: the crops touch); (round 26) the crop's margin past the
 	-- land (yards) and the boxes' margin inside the area (pane units)
@@ -89,6 +89,7 @@ local WM = {
 	BAND = { y = 246, half = 30, alpha = 0.6, v = 0.52, halfV = 0.045 },
 }
 Mod.WM = WM
+W.LWords(function() WM.BOX[1].name, WM.BOX[0].name = W.L["Kalimdor"], W.L["Eastern Kingdoms"] end)
 
 -- session caches: the art probe, each continent's projection, the static routes per side
 local CACHE = { maps = {}, last = nil, wired = false, pending = false }

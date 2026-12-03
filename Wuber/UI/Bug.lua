@@ -30,8 +30,10 @@ local UI = W.UI
 local Bug = {}
 UI.Bug = Bug
 
-local HOW = W.L["Copy this (Select all, Ctrl+C) and paste it in the comments on Wuber's CurseForge page. Nothing is sent; players' names are left out."]
-local HOW_OOPS = W.L["Copy this (Select all, Ctrl+C) and paste it in the comments on Wuber's CurseForge page. Nothing is sent; players' names are left out. It includes the chat lines you marked as wrong invites, with names removed."]
+local HOW = W.LWords(function() return {
+	how = W.L["Copy this (Select all, Ctrl+C) and paste it in the comments on Wuber's CurseForge page. Nothing is sent; players' names are left out."],
+	oops = W.L["Copy this (Select all, Ctrl+C) and paste it in the comments on Wuber's CurseForge page. Nothing is sent; players' names are left out. It includes the chat lines you marked as wrong invites, with names removed."],
+} end)
 local SIZE = { w = 420, h = 486, inner = 380 }
 
 ---------------------------------------------------------------------------
@@ -590,7 +592,7 @@ local function layout(f)
 	f:SetSheetHeight(math.max(300, h))
 	-- (r49) the words have no height of their own: they take what their lines need at the width they have, and the labels,
 	-- boxes and copy box hang from them, so a fold or an unfold under the sheet never leaves the words cut with "..."
-	f.how:SetText(f.hasOops and HOW_OOPS or HOW)
+	f.how:SetText(f.hasOops and HOW.oops or HOW.how)
 	f.noteLbl:ClearAllPoints()
 	f.noteLbl:SetPoint("TOPLEFT", f.how, "BOTTOMLEFT", 0, -12)
 	f.noteLbl:SetPoint("TOPRIGHT", f.how, "BOTTOMRIGHT", 0, -12)
@@ -685,7 +687,7 @@ local function frame()
 	f.how:SetPoint("TOPLEFT", host, "TOPLEFT", 16, -4)
 	f.how:SetPoint("TOPRIGHT", host, "TOPRIGHT", -16, -4)
 	Try(f.how, "SetWordWrap", true)
-	f.how:SetText(HOW)
+	f.how:SetText(HOW.how)
 	f.hasOops = false
 	f.noteLbl = label(host, W.L["What happened?"])
 	f.note = T.Field(host, SIZE.inner, 64, { multi = true, max = 500, size = "caption",

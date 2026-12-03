@@ -70,15 +70,15 @@ UI.settings = st -- the controls, for tests: st.controls[key]
 
 -- (quick wins) what Wuber won't do, one quiet line under each of two switches in Driving (the author's picks of 22 Nov;
 -- the words live in this one table)
-local NOTES = {
+local NOTES = W.LWords(function() return {
 	inviteNote = W.L["Wuber won't invite on an unclear whisper or for a place you don't summon to: those wait in your list. It never invites a blocked player."],
 	replyNote = W.L["Wuber won't whisper the same person twice in an hour, and never in combat, in a raid, in an instance or during a ride."],
-}
+} end)
 
 -- Search (round 9, G1): every row is listed in st.index as it is made (UI.Settings.Find matches
 -- its label, description and tooltip); KEYWORDS[label] adds hidden words a player might type.
 -- A row added later (another agent's setting) is searchable with no more work; its words go here.
-local KEYWORDS = {
+local KEYWORDS = W.LWords(function() return {
 	[W.L["My time is worth"]] = W.L["value gold hour price fare cost money worth"],
 	[W.L["Auto-accept my driver's invite"]] = W.L["invite group party join accept"],
 	[W.L["Leave the group after the ride"]] = W.L["group party leave quit"],
@@ -120,7 +120,7 @@ local KEYWORDS = {
 	[W.L["What Wuber sends"]] = W.L["privacy limits limit hidden messages message whispers sending sent spam rate how many often chat addon"], -- decisions N
 	[W.L["Login tips"]] = W.L["login tips hints help tip advice learn how tutorial coach replay"],
 	[W.L["Check my game"]] = W.L["test diagnose problems broken"],
-}
+} end)
 
 -- lists something in the search (rows do it themselves)
 local function index(frame, label, desc, tip)
@@ -321,9 +321,9 @@ end
 --   once an hour for each person; never in combat, a raid, an instance or during a ride: Drive.AutoReply
 --     (DR.REPLY_EVERY = 3600, DR.CanReply), the only chat line sent without a click until the Messages switches.
 -- (the 20 rewrites, W-13) the row shows the short line; the whole of what is sent is its tooltip
-local SENDING = { title = W.L["What Wuber sends"],
+local SENDING = W.LWords(function() return { title = W.L["What Wuber sends"],
 	text = W.L["Hidden messages: at most 12 at once, then 2 a second. One whisper back to a public request, once an hour for each person, never in combat. Every other line waits for your click, unless you switched it on in Messages."],
-	tip = W.L["Hidden messages go only to Wuber's own hidden channels, to your group and to your driver, your riders, your crew and your alert character, and to other Wuber players Wuber knows of or who write \"wuber\" in public chat (a hidden question whether they are driving, from login and before you use any feature, which shows them that you run Wuber and are online), and while you drive other Wuber players see your name, that you are online and driving, your price, place and map position, whether you are open, paused or busy, your faction and your Wuber version: at most 12 at once, then at most 2 a second. The only chat lines Wuber sends by itself are one whisper back to a public request (at most once an hour for each person; never in combat, in a raid, in an instance or during a ride) and the lines you switch on in Messages; every other line waits for your own click or key press."] }
+	tip = W.L["Hidden messages go only to Wuber's own hidden channels, to your group and to your driver, your riders, your crew and your alert character, and to other Wuber players Wuber knows of or who write \"wuber\" in public chat (a hidden question whether they are driving, from login and before you use any feature, which shows them that you run Wuber and are online), and while you drive other Wuber players see your name, that you are online and driving, your price, place and map position, whether you are open, paused or busy, your faction and your Wuber version: at most 12 at once, then at most 2 a second. The only chat lines Wuber sends by itself are one whisper back to a public request (at most once an hour for each person; never in combat, in a raid, in an instance or during a ride) and the lines you switch on in Messages; every other line waits for your own click or key press."] } end)
 local function sendingRow(parent, y)
 	local r
 	r, y = row(parent, y, SENDING.title, SENDING.text, SENDING.tip)
@@ -687,7 +687,7 @@ end
 -- "press a key" capture for the big button
 -- (driver list, build C) the driver's note, what riders see about a driver, and the rider's switch for notes.
 -- Every word here is a DRAFT for the maintainer (listed in the pull request); none is shortened to fit.
-local LISTWORDS = {
+local LISTWORDS = W.LWords(function() return {
 	noteName = W.L["Note for riders"],
 	noteDesc = W.L["A short line riders read on your row. Empty: none."],
 	noteTip = W.L["A short line (32 letters at most) that rides on your regular beacon, so riders read it on your row and on the Confirm card before they ask you. Empty: nothing is added. Letters, digits and simple punctuation only; no links, no gold selling. Changing it sends no extra message: the next regular beacon carries it."],
@@ -707,7 +707,7 @@ local LISTWORDS = {
 	showName = W.L["Show drivers' notes"],
 	showDesc = W.L["The short line a driver adds under their place."],
 	showTip = W.L["On: a driver's note shows on their row, in its tooltip and on the Confirm card. Off: no notes are shown. Hiding a driver hides their note too. Drivers set their own notes; Wuber can't check them."],
-}
+} end)
 
 local function driverNoteChar()
 	local ch = type(W.Char) == "function" and call(W.Char)

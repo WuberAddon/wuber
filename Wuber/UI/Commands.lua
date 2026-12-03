@@ -535,7 +535,7 @@ function W.SelfTest()
 		{ "AcceptGroup", has(AcceptGroup) },
 		{ "StaticPopup_FindVisible", has(StaticPopup_FindVisible) },
 	})
-	group(W.L["Summons"], {
+	group(W.LC("test heading", "Summons"), {
 		{ "ConfirmSummon", (type(C_SummonInfo) == "table" and has(C_SummonInfo.ConfirmSummon)) or has(ConfirmSummon) },
 	})
 	group(W.L["Money and where you are"], {
@@ -686,10 +686,12 @@ end
 -- WuberDriveButton, a real key press; the Set row in Settings (Drive/Button.lua, an override binding) is a second way
 -- to the same button: the override wins when both use one key, so one press is one click, and neither clears the other.
 BINDING_HEADER_WUBER = "Wuber"
-BINDING_NAME_WUBER_TOGGLE = W.L["Open or close Wuber"]
-if type(_G) == "table" then
-	_G["BINDING_NAME_CLICK WuberDriveButton:LeftButton"] = W.L["Key for the big button"]
-end
+W.LWords(function() -- (the game reads these two globals: set again when the language changes)
+	BINDING_NAME_WUBER_TOGGLE = W.L["Open or close Wuber"]
+	if type(_G) == "table" then
+		_G["BINDING_NAME_CLICK WuberDriveButton:LeftButton"] = W.L["Key for the big button"]
+	end
+end)
 -- the handler stays with the Gamepad UI too: Bindings.xml's "Open or close Wuber" key calls it (no SLASH_ name: no chat command)
 if type(SlashCmdList) == "table" then
 	SlashCmdList["WUBER"] = function(msg) W.Safe("/wuber", run, msg) end

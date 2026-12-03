@@ -436,11 +436,11 @@ function DR.TemplateSpam(text)
 	return why
 end
 
-local SPAM_WHY = {
+local SPAM_WHY = W.LWords(function() return {
 	word = W.L["it has a word Wuber doesn't allow (gold selling, links)"],
 	digits = W.L["it has a long number in it"],
 	link = W.L["it has a web address in it"],
-}
+} end)
 
 -- Changes one message; nil or "" puts the default back. Shared with the crew (TPL).
 -- Returns true, or false and why in plain words.

@@ -444,8 +444,7 @@ local function buildConfirm(body)
 			end
 			if free then
 				-- the crossing's word ("zeppelin" / "boat") is the booking's identity; translated only where shown
-				local cw = info.crossing == "zeppelin" and W.L["zeppelin"] or (info.crossing == "boat" and W.L["boat"] or info.crossing)
-				tips[1] = W.Lf("Saves about %s against the %s from where you stand (the wait for the summon taken off).", duration(sec), cw)
+				tips[1] = info.crossing == "zeppelin" and W.Lf("Saves about %s against the zeppelin from where you stand (the wait for the summon taken off).", duration(sec)) or W.Lf("Saves about %s against the boat from where you stand (the wait for the summon taken off).", duration(sec))
 			else
 				tips[1] = W.Lf("Saves about %s against flying from where you stand (getting to a flight master included, the wait for the summon taken off).", duration(sec))
 			end
@@ -496,8 +495,8 @@ local function buildConfirm(body)
 		s.map.routeDest = (not atDest) and d.dest or nil
 		card.service:SetText(d.service)
 		local crew = d.team >= 3 and W.L["Crew ready"] or W.Plural(3 - d.team, "Bring %d friend", "Bring %d friends")
-		local state = d.state == "open" and W.L["Open"] or (chipFor(d))
-		local who = d.summoner and W.Lf("%s summons", d.summoner) or (d.creator and W.L["Founder"] or nil)
+		local state = d.state == "open" and W.LC("driver state", "Open") or (chipFor(d))
+		local who = d.summoner and W.Format(W.LC("driver name", "%s summons"), d.summoner) or (d.creator and W.L["Founder"] or nil)
 		-- (FEAT-01 b) an open driver with nobody waiting who sends their average: "· usually about 45 sec" at the end
 		local usual = usualSummon(d)
 		card.driver:SetText(d.dest .. " · " .. crew .. " · " .. state .. (who and (" · " .. who) or "") .. (usual and (" · " .. W.Lf("usually %s", usual)) or ""))

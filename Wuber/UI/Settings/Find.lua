@@ -82,7 +82,7 @@ local SUMMARY = {
 	end,
 	sound = function(d)
 		local lvl = type(T.FxLevel) == "function" and S(T.FxLevel()) or "full"
-		local fx = lvl == "full" and W.L["full"] or lvl == "light" and W.L["light"] or lvl == "off" and W.L["off"] or lvl
+		local fx = lvl == "full" and W.L["full"] or lvl == "light" and W.L["light"] or lvl == "off" and W.LC("effects level", "off") or lvl
 		return W.Lf("Sound %s · effects %s · badges %s", onOff(d.sound ~= false), fx, onOff(d.plates ~= false))
 	end,
 	window = function(d)
@@ -91,7 +91,7 @@ local SUMMARY = {
 		local adv = type(W.Advanced) == "function" and W.Advanced() == true
 		if not adv then return W.Lf("Size %d%%", math.floor(s * 100 + 0.5)) end
 		local narrow = type(d.fold) == "table" and d.fold.narrow == true
-		return W.Lf("Size %d%% · wide pages %s", math.floor(s * 100 + 0.5), narrow and W.L["off"] or W.L["auto"])
+		return W.Lf("Size %d%% · wide pages %s", math.floor(s * 100 + 0.5), narrow and W.LC("wide pages", "off") or W.L["auto"])
 	end,
 	help = function() return W.L["Why you might see few drivers"] end,
 	bug = function() return W.L["A report to copy. Nothing is sent."] end,
@@ -309,7 +309,7 @@ local function item(f, i)
 end
 
 -- the placeholder: the longest of these that fits the box on one line (never cut, never wrapped)
-local HINTS = { W.L["Ask or search: how do I mute sounds?"], W.L["Ask or search settings"], W.L["Search settings"] }
+local HINTS = W.LWords(function() return { W.L["Ask or search: how do I mute sounds?"], W.L["Ask or search settings"], W.L["Search settings"] } end)
 Mod.HINTS = HINTS
 
 local function fitHint(box)

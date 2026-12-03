@@ -1045,7 +1045,7 @@ D.screens.shift = function(parent)
 	s.goldSub:SetWidth(320)
 	local tw = math.floor((320 - 8) / 2)
 	s.tiles = {}
-	for i, def in ipairs({ { W.L["Rides"], "white" }, { W.L["Tips"], "gold" }, { W.L["Best hour"], "glow" }, { W.L["Open"], "white" } }) do
+	for i, def in ipairs({ { W.L["Rides"], "white" }, { W.LC("gold received", "Tips"), "gold" }, { W.L["Best hour"], "glow" }, { W.LC("hours open", "Open"), "white" } }) do
 		local t = tile(b, tw, 66, def[1], def[2])
 		local col, row = (i - 1) % 2, math.floor((i - 1) / 2)
 		t:SetPoint("TOPLEFT", b, "TOPLEFT", 20 + col * (tw + 8), -(70 + row * 74))

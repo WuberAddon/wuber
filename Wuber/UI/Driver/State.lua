@@ -295,7 +295,7 @@ end
 ---------------------------------------------------------------------------
 
 -- why DR.SetOpen said no, in plain words
-D.OPEN_WHY = {
+D.OPEN_WHY = W.LWords(function() return {
 	summoner = W.L["Choose who summons first: a Warlock has to cast"],
 	lead = W.L["You need lead or assist in your raid"],
 	class = W.L["Set up driving first"],
@@ -303,7 +303,7 @@ D.OPEN_WHY = {
 	provider = W.L["Another addon drives for you right now"],
 	member = W.L["Your captain starts and stops the raid summons."],
 	crew = W.L["Open needs 2 others in your group to click the portal: invite them from Crew."], -- (2.4.8) DR.CREW_LINE
-}
+} end)
 
 -- The shift that ends when a seller closes (review #20): DR.ShiftSummary() taken just before
 -- the close, shown as a card (UI_Drive.lua's "shift" sheet) when there was a ride.
@@ -425,8 +425,8 @@ end
 -- macro buttons are UI.lua's WuberGoButton and WuberAdvertButton)
 ---------------------------------------------------------------------------
 
-local WHY_TEXT = { combat = W.L["Not in combat"], channel = W.L["Join Trade or General first"], text = W.L["Couldn't make the advert"],
-	crew = W.L["No adverts while your crew is not complete."] }
+local WHY_TEXT = W.LWords(function() return { combat = W.L["Not in combat"], channel = W.L["Join Trade or General first"], text = W.L["Couldn't make the advert"],
+	crew = W.L["No adverts while your crew is not complete."] } end)
 
 -- What a click would post now, or nil and why (see W.AdvertPlan). "crew": open but paused because the crew is not
 -- complete (nothing is advertised by itself then, so the Advertise pill is greyed too; the maintainer's decision, 2 Dec).

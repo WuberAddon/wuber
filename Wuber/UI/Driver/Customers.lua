@@ -107,13 +107,12 @@ local function getappWords(state)
 end
 
 -- why "Get Wuber" isn't offered (DR.GetAppState), as the menu line and its sub
-local APP_WHY = {
+local APP_WHY = W.LWords(function() return {
 	app = { W.L["Already uses Wuber"], W.L["No need to tell them about it"] },
 	crew = { W.L["Already uses Wuber"], W.L["One of your crew"] },
 	sent = { W.L["Sent \"Get Wuber\" today"], W.L["Once a day per rider: again tomorrow"] },
 	off = { W.L["\"Get Wuber\" is off"], W.L["Whispers are off, or its message is empty (Messages)"] },
-}
-local APP_WHY_TIP = W.L["\"Get Wuber\" whispers a rider who asked in chat how to get Wuber. It isn't offered to riders Wuber knows run it, more than once a day, or while whispers are off."]
+} end)
 
 -- the live queue customer of this name (its "Get Wuber" may be queued), else a plain one
 local function customerOf(name)
@@ -191,7 +190,7 @@ function D.CustomerMenu(s, list, item, c)
 		local why = APP_WHY[state]
 		if not s.items.getappwhy then
 			item("getappwhy", why[1], why[2], "portal", "muted")
-			T.Tip(s.items.getappwhy, W.L["Get Wuber"], APP_WHY_TIP)
+			T.Tip(s.items.getappwhy, W.L["Get Wuber"], W.L["\"Get Wuber\" whispers a rider who asked in chat how to get Wuber. It isn't offered to riders Wuber knows run it, more than once a day, or while whispers are off."])
 		end
 		local r = s.items.getappwhy
 		r.label:SetText(why[1])
@@ -292,8 +291,6 @@ end
 -- The Crew page: "My own account" on each member's card (who gets the notes)
 ---------------------------------------------------------------------------
 
-local OWN_TIP = W.L["Share customer notes with this window. Only mark your own characters."]
-
 -- (UI.Driver.Crew) m = the crew member on card r, or nil (the card shows something else)
 function D.CrewOwnMark(r, m)
 	-- (HUNT-66) nothing is sent while Settings "Share notes with my own accounts" is off: no offer then
@@ -311,7 +308,7 @@ function D.CrewOwnMark(r, m)
 			toast(on and W.Lf("Notes go to %s once it marks this window too", short(r.ownName))
 				or W.Lf("Notes no longer go to %s", short(r.ownName)), "info")
 		end)
-		T.Tip(r.own, W.L["My own window"], OWN_TIP)
+		T.Tip(r.own, W.L["My own window"], W.L["Share customer notes with this window. Only mark your own characters."])
 		r.ownLabel = T.Text(r, "caption", "muted", "CENTER", "medium")
 		r.ownLabel:SetText(W.L["my window"])
 		r.ownLabel:SetWidth(72)
@@ -424,8 +421,6 @@ local function saveNote(btn, name, text)
 	return clean == "" and "removed" or "saved"
 end
 
-local SAVE_TIP = W.L["Keeps the note. To remove one, empty the box and click Save twice. Your own accounts get it too, once each has marked the other on the Crew page."]
-
 -- (round 13, I27) the Gifted pill: "Gifted" or, stamped, a tick and "Gifted 17 Nov"; its tooltip says
 -- what the stamp means (a free ride given), so a new driver can read it
 local function giftLook(btn, at)
@@ -442,12 +437,12 @@ end
 
 -- (design 4, H) "Don't serve again until <date>": the driver's own hold on a rider who left owing (Drive.Book).
 -- The words, in one table so the author can swap them. The label shows the date it ends (when set) or would end.
-local SERVE = {
+local SERVE = W.LWords(function() return {
 	LABEL = W.L["Don't serve again until "],
 	TIP = W.L["Don't serve again"],
 	TIP_OFF = W.L["For %d days Wuber will not invite this rider by itself or whisper them back; their request stays on your list for you to decide. Only you see this: they are never told and it is never sent to anyone."],
 	TIP_ON = W.L["Wuber is not inviting or answering this rider by itself until then. Their request still shows on your list. Click to take it off."],
-}
+} end)
 
 -- shows or hides the pill: only in Advanced, only for a rider who left owing (or already has a hold, so it can come off)
 local function serveLook(btn, name)
@@ -456,7 +451,7 @@ local function serveLook(btn, name)
 	setShown(btn, show)
 	if not show then return false end
 	local t = held or ((type(time) == "function" and time() or 0) + DR.BOOK.HOLD_DAYS * 86400)
-	btn:SetLabel(SERVE.LABEL .. (dayText(t) or ""))
+	btn:SetLabel(W.Lf("Don't serve again until %s", dayText(t) or ""))
 	btn:SetStyle(held and "violet" or "dark")
 	T.RefreshTip(btn)
 	return true
@@ -516,7 +511,7 @@ D.screens.note = function(parent)
 	s.privacy:SetText(W.L["Only you and your own windows see notes. Never the rider."])
 	-- Save and Gifted share the note box's 320 (round 9 previews: two 156s from both card edges met)
 	s.save = T.MainButton(sh.card, W.L["Save"]) -- (Design 2) the one main button's place
-	T.Tip(s.save, W.L["Save"], SAVE_TIP)
+	T.Tip(s.save, W.L["Save"], W.L["Keeps the note. To remove one, empty the box and click Save twice. Your own accounts get it too, once each has marked the other on the Crew page."])
 	s.gift = T.Pill(s.frame.card, W.L["Gifted"], "dark", 150, 34)
 	s.gift:SetPoint("BOTTOMRIGHT", sh.card, "BOTTOMRIGHT", -T.MAIN.side, T.MAIN.foot + T.MAIN.h + 8)
 	T.Tip(s.gift, W.L["Gifted"], function() return giftTip(giftOf(s.name)) end)
@@ -544,7 +539,7 @@ D.screens.note = function(parent)
 	end)
 	safeScript(s.gift, "OnClick", function()
 		local okG, at = dr("SetGifted", s.name)
-		toast(short(s.name) .. (okG and W.L[" stamped gifted "] or W.L[" was already gifted on "]) .. (dayText(at) or "today"), "info")
+		toast(okG and W.Lf("%s stamped gifted %s", short(s.name), dayText(at) or W.L["today"]) or W.Lf("%s was already gifted on %s", short(s.name), dayText(at) or W.L["today"]), "info")
 		s.update()
 	end)
 	function s.update()
@@ -596,7 +591,7 @@ local function buildSide(p)
 	p.privacy:SetText(W.L["Only you and your own windows see notes. Never the rider."])
 	p.save = T.Pill(c, W.L["Save"], "dark", 156, 36)
 	p.save:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -230)
-	T.Tip(p.save, W.L["Save"], SAVE_TIP)
+	T.Tip(p.save, W.L["Save"], W.L["Keeps the note. To remove one, empty the box and click Save twice. Your own accounts get it too, once each has marked the other on the Crew page."])
 	p.gift = T.Pill(c, W.L["Gifted"], "dark", 156, 36)
 	p.gift:SetPoint("TOPLEFT", c, "TOPLEFT", PAD + SIDE_W - 156, -230)
 	T.Tip(p.gift, W.L["Gifted"], function() return giftTip(giftOf(p.name)) end)
@@ -642,7 +637,7 @@ local function buildSide(p)
 	safeScript(p.gift, "OnClick", function()
 		if not p.name then return end
 		local okG, at = dr("SetGifted", p.name)
-		toast(short(p.name) .. (okG and W.L[" stamped gifted "] or W.L[" was already gifted on "]) .. (dayText(at) or "today"), "info")
+		toast(okG and W.Lf("%s stamped gifted %s", short(p.name), dayText(at) or W.L["today"]) or W.Lf("%s was already gifted on %s", short(p.name), dayText(at) or W.L["today"]), "info")
 		D.Refresh(true)
 	end)
 	p.scroll:SetContentHeight(380)
@@ -931,7 +926,7 @@ Mod.factsText = factsText
 
 -- (REC-01) /wuber why: why the right pane's Invite to Wuber pill (paintSide) is not there, read only.
 -- nil when it shows, or when no rider is picked on the unfolded Customers pane.
-local INVITE_WHY = {
+local INVITE_WHY = W.LWords(function() return {
 	live = W.L["Invite to Wuber: only for a rider in your queue now."],
 	app = W.L["Invite to Wuber: this rider already has Wuber."],
 	crew = W.L["Invite to Wuber: this rider is one of your crew."],
@@ -939,7 +934,7 @@ local INVITE_WHY = {
 	raid = W.L["Invite to Wuber: not in raid mode."],
 	off = W.L["Invite to Wuber: whispers to customers are off."],
 	empty = W.L["Invite to Wuber: your whisper text is empty."],
-}
+} end)
 function Mod.WhyInvite()
 	local s = st.screens.customers
 	local name = s and isWide() and S(s.picked)

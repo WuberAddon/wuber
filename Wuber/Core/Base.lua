@@ -36,7 +36,7 @@ if not W.L then
 		local ok, text = pcall(string.format, n == 1 and one or many, n, ...)
 		return ok and text or tostring(many)
 	end
-	W.Words = function(build)
+	W.LWords = function(build)
 		local t = {}
 		local src = build(t)
 		if type(src) == "table" and src ~= t then

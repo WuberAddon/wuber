@@ -3,7 +3,7 @@
 --   missing key shows itself, so a client without a translation reads English. The translations are
 --   Wuber/Locales/<locale>.lua (one per language, listed in Wuber.toc before this file); each adds a function to
 --   W.LocalePacks, and this file runs the client's one at load, before any file that reads W.L at load.
--- API: W.L, W.LC, W.Lf, W.Format, W.Plural, W.Words, W.Locale (Code, Client, LANGUAGES, CHOICES, ON, Wanted, Active,
+-- API: W.L, W.LC, W.Lf, W.Format, W.Plural, W.LWords, W.Locale (Code, Client, LANGUAGES, CHOICES, ON, Wanted, Active,
 --   Saved, Command, fallbacks, PluralForm, Font, font, ScriptFont, Use, Packs, Building)
 -- Internals: L, packs, apply, fillWords, builders, rebuild, english, pluralRule, FONTS, fellBack
 -- Uses: (none)
@@ -173,11 +173,11 @@ W.LocalePacks = nil
 
 -- Words a file keeps in a table from the moment it loads (labels, tips, lists of choices). The language can still
 -- change after the files have loaded (the saved switches are read at ADDON_LOADED), so such a table is made
--- through W.Words: build runs now and again each time the language changes, and fills the SAME table, so every
+-- through W.LWords: build runs now and again each time the language changes, and fills the SAME table, so every
 -- file that kept a reference reads the new words. build returns a fresh table (its fields are copied in), or
 -- fills the table it is handed, or just sets what it must (a global the game reads).
---   local WORDS = W.Words(function() return { title = W.L["Settings"], hint = W.L["Hover over anything for help"] } end)
--- Outside W.Words no file looks a text up while it loads (tests/locale/k_loadtime_test.lua).
+--   local WORDS = W.LWords(function() return { title = W.L["Settings"], hint = W.L["Hover over anything for help"] } end)
+-- Outside W.LWords no file looks a text up while it loads (tests/locale/k_loadtime_test.lua).
 local builders, building = {}, false
 local function rebuild(fill)
 	building = true
@@ -185,7 +185,7 @@ local function rebuild(fill)
 	building = false
 	if not ok then error(err, 0) end
 end
-function W.Words(build)
+function W.LWords(build)
 	local t = {}
 	local function fill()
 		for k in pairs(t) do t[k] = nil end

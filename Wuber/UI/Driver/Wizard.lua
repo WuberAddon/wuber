@@ -34,7 +34,7 @@ local S, N = W.Str, W.Num
 -- The crew wizard: 1 Who summons with you? 2 Pick your crew 3 Caster and checks
 ---------------------------------------------------------------------------
 
-local CHOICES = {
+local CHOICES = W.LWords(function() return {
 	{ id = "solo", title = W.L["Just me"], glyph = "summon",
 		text = W.L["You need two others in your group to click."],
 		tip = W.L["You need two others in your group to click the portal before you can open."] },
@@ -44,10 +44,10 @@ local CHOICES = {
 	{ id = "multi", title = W.L["My other characters"], glyph = "star",
 		text = W.L["Each window says yes once."],
 		tip = W.L["You multibox. Your other windows summon and click; each says yes once."] },
-}
+} end)
 
 -- a runner who isn't a Warlock needs one to cast: step 1 says so
-local CHOICES_OTHER = {
+local CHOICES_OTHER = W.LWords(function() return {
 	{ id = "solo", title = W.L["Just me"], glyph = "summon", off = true,
 		tip = W.L["You need a Warlock to cast: pick one in the next step."] },
 	{ id = "friends", title = W.L["A Warlock friend"], glyph = "ride",
@@ -56,7 +56,7 @@ local CHOICES_OTHER = {
 	{ id = "multi", title = W.L["My other account"], glyph = "star",
 		text = W.L["Each window says yes once."],
 		tip = W.L["Your own Warlock in another window casts; each window says yes once."] },
-}
+} end)
 
 local function isWarlock() return K.IsWarlock and K.IsWarlock() == true end
 
@@ -64,7 +64,7 @@ local function classRole(class)
 	return S(class) == "WARLOCK" and "lock" or "helper"
 end
 
-local ROLE_TEXT = { lock = W.L["Summons and clicks"], helper = W.L["Clicks the portal"] }
+local ROLE_TEXT = W.LWords(function() return { lock = W.L["Summons and clicks"], helper = W.L["Clicks the portal"] } end)
 
 local function unitClass(unit)
 	if not unit then return nil end
@@ -512,7 +512,7 @@ local function summonerRow(parent, onTick, onMove)
 	r.sub:SetPoint("RIGHT", r, "RIGHT", -112, 0)
 	r.toggle = T.Toggle(r, false, function(on) onTick(r, on) end)
 	r.toggle:SetPoint("RIGHT", r, "RIGHT", -10, 0)
-	T.Tip(r.toggle, W.L["Summons"], function()
+	T.Tip(r.toggle, W.LC("caster toggle", "Summons"), function()
 		return (r.p and r.p.me) and W.L["On: you cast summons too (first in the list = the main caster)."]
 			or W.L["On: this Warlock casts summons. The first in the list casts; when they can't (no shard, away), the next one does."]
 	end)

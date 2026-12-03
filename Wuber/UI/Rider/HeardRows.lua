@@ -34,14 +34,14 @@ UI.HeardBlock = HB
 
 local MAX_ROWS = 8
 local DOT = " \194\183 "
-local WORDS = {
+local WORDS = W.LWords(function() return {
 	heading = W.L["Heard in chat"],
 	note = W.L["Not Wuber drivers. Wuber only read what they wrote in public chat and can't check it."],
 	button = W.L["Whisper"],
 	noPrice = W.L["no price given"],
 	whispered = W.L["Whispered. Watch your chat for the answer."],
 	combat = W.L["Not in combat."],
-}
+} end)
 HB.WORDS = WORDS
 
 local hoverKey = nil
