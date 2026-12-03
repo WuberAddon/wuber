@@ -77,8 +77,8 @@ test("mutation b11 bug: UTF-8 multi-byte characters count as one character each 
 	T.clean(w)
 end)
 
--- guards Wuber/Theme/Tokens.lua:1128 (local value -> nil: ApplyTheme mutates T.C colour tables in place for new themes)
--- guards Wuber/Theme/Tokens.lua:1163 (cmp ==->~=: SetTheme persists new theme id in W.db.theme)
+-- guards Wuber/Theme/Tokens.lua:1136 (local value -> nil: ApplyTheme mutates T.C colour tables in place for new themes)
+-- guards Wuber/Theme/Tokens.lua:1171 (cmp ==->~=: SetTheme persists new theme id in W.db.theme)
 test("mutation b11 themes: SetTheme updates T.C tables in place and persists new theme ids", function()
 	local w = T.newWorld()
 	local r = T.rider(w)
