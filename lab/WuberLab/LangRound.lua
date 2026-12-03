@@ -1,30 +1,29 @@
--- Wuber Lab (developer only, never ship): the language round by itself (2.5.0 languages, round L3).
--- The maintainer's round L2 asked 32 questions by hand in up to eight languages (is the list bar in the language, is a text
--- whole inside its button, is the zone name the client's own, the English switch and back). The game answers them itself here,
--- in the Auto check (local only, nothing sent, WuberDB put back by the tour's snapshot), each result carrying its hidden step id:
---   a_lang_home     rider     LNG-1 the list bar ("Sort: Price") is in the client's language and whole
---                             LNG-2 the "Tell me when ..." line is in the language and whole (not cut)
---                             LNG-3 W.PlaceLabel gives the client's own name of a zone (The Barrens -> Brachland)
---   a_lang_tabs     driver    LNG-4 the two Drive tabs ("Sell summons", "Raid summons") are whole with a gap between their words
---                             LNG-6 the hero card's Skip pill: its word whole and inside the pill, the pill inside the card
---   a_lang_crew     driver    LNG-12 "Run the setup again": whole and inside its button (wrapped is fine)
---                             LNG-13 the page title "Your crew" in the language
---   a_lang_wizard   driver    LNG-5 "Run the setup again" pressed (its own OnClick: D.ShowScreen("wizard"), local): the first card
---                             offers "Just me" in the language, whole
---   a_lang_messages driver    LNG-7 "Greeting" in the language, whole
---   a_lang_reset    driver    LNG-8 the editor's "Reset to default" whole and inside its button
---   a_lang_row      settings  LNG-9 This window's "Show Wuber in English" row: whole, inside its row (wrapped is fine)
--- Then, after a targeted Auto check that walked these screens on a client whose language Wuber shows (Locale.Offered), the
--- English switch and back (LNG-10, LNG-11): /wuber language off, a Reload, Wuber must show English (Locale.Code() == "enUS");
--- /wuber language on (or the player's own earlier choice), a Reload, Wuber must show the client's language again. The game blocks
--- ReloadUI() from addon code (2.4.4 run 1), so each Reload is one click on a big secure /reload button the Lab shows (made at
--- login, out of combat, like the Lab bar's own Reload). A screenshot of Wuber's home after each Reload. When both are done, the
--- full Photo tour starts by itself (hands off) for the screenshot reader.
--- Results: WuberLabDB.autoCheck (LNG-1..9, 12, 13, as every Auto check) and WuberLabDB.langRound
---   { v, locale, client, started, orig, phase = "english" | "back" | "done", steps = { ["LNG-10"] = "pass" | "look" },
---     details = { ["LNG-10"] = "..." }, shots = { { id, at } }, tour = true }
--- /lab lang: what the language round knows; /lab lang start: the targeted Auto check of these screens (the switch follows);
--- /lab lang stop: forget a switch half-way (the saved choice stays as it is; /wuber language on|off sets it).
+-- Wuber Lab (developer only, never ship): the Auto round (job 4575, the maintainer 3 Dec 21:50: "Do everything in one go, no
+-- duplicates, nothing that wastes my time"). ONE press runs the Auto check over every screen (the photo tour's own and the Auto
+-- check's extra ones) with every check, and takes the photo tour's screenshots in the same walk (each tour screen, folded and
+-- unfolded, once; an extra screen only when it needs a look, is new, or is a language screen), then on a client whose language
+-- Wuber shows the English switch and back, then says "Auto round finished". One report (WuberLabDB.autoCheck, round = true) and
+-- one set of screenshots (WuberLabDB.photoTour's shot list). The old Auto check (/lab auto) and Photo tour (/lab tour) still work.
+-- Dropped as duplicates: the separate Photo tour pass (it walked every tour screen a second time only to shoot it); the language
+-- questions are verdicts on the tour's own screens, not screens of their own (one new screen, a_lang_row, shows a row no tour
+-- screen shows).
+-- The language round's questions (round L2: 32 questions in up to eight languages), each a result with its hidden step id:
+--   home_search     LNG-1 the list bar ("Sort: Price") in the client's language and whole; LNG-2 the "Tell me when ..." line
+--                   in the language and whole; LNG-3 W.PlaceLabel gives the client's own name of a zone (The Barrens -> Brachland)
+--   console_open    LNG-4 the two Drive tabs whole with a gap between their words; LNG-6 the hero card's Skip pill: its word
+--                   whole and inside the pill, the pill inside the card
+--   crew            LNG-12 "Run the setup again" whole and inside its button (wrapped is fine); LNG-13 the title "Your crew"
+--   wizard_notlock  LNG-5 the setup's first step offers "Just me" in the language, whole
+--   messages        LNG-7 "Greeting" in the language, whole
+--   messages_edit   LNG-8 the editor's "Reset to default" whole and inside its button
+--   a_lang_row      LNG-9 Settings, This window: the "Show Wuber in English" row whole, inside its row (wrapped is fine)
+--   (after the walk) LNG-10 /wuber language off, a Reload: Wuber shows English; LNG-11 /wuber language on (or the player's own
+--                   earlier choice), a Reload: Wuber shows the client's language again. The game blocks ReloadUI() from addon
+--                   code (2.4.4 run 1), so each Reload is one click on a big secure /reload button (made at login, out of combat,
+--                   like the Lab bar's own Reload). A screenshot of Wuber's home after each. Their results join the same report.
+-- WuberLabDB.langRound { v, locale, client, started, orig, phase = "english" | "back" | "done", steps, details, shots } keeps the
+-- switch's state over the reloads. /lab round: the Auto round. /lab lang: what the switch knows; /lab lang stop: forget a switch
+-- half-way (the saved choice stays as it is; /wuber language on|off sets it).
 -- New file: needs a full game restart (a /reload does not find it).
 
 local _, L = ...
@@ -33,7 +32,6 @@ local K, P, X = L.PhotoKit, L.PhotoShotKit, L.AutoKit
 local str, num = L.str, L.num
 local fn = K.fn
 
-L.LANG_SCREENS = { "a_lang_home", "a_lang_tabs", "a_lang_crew", "a_lang_wizard", "a_lang_messages", "a_lang_reset", "a_lang_row" }
 L.LANG_IDS = { ENG = "LNG-10", BACK = "LNG-11" }
 
 local SCREENS = L.AUTO_SCREENS
@@ -45,13 +43,6 @@ end
 local function tourScreen(id)
 	for _, s in ipairs(L.PHOTO_SCREENS or {}) do if s.id == id then return s end end
 	return nil
-end
-local function runOf(id)
-	return function(W, view)
-		local s = tourScreen(id)
-		if not s then return "the tour has no screen " .. id end
-		return s.run(W, view)
-	end
 end
 local function callm(o, name, ...)
 	if type(o) ~= "table" or not fn(o, name) then return nil end
@@ -155,12 +146,10 @@ local function rowOf(levels)
 	end
 end
 
--- on an English client (or a language Wuber does not show) nothing here can be judged
+-- on an English client nothing here can be judged: no results at all (an Auto check on an English client is unchanged)
 local function englishClient(W, steps)
 	local code, client = locale(W)
-	if client == "enUS" or client == "enGB" then
-		return { { name = "the language round", status = "skip", detail = "an English client (" .. tostring(client) .. "): nothing to judge", steps = steps } }
-	end
+	if client == "enUS" or client == "enGB" then return {} end
 	if code == "enUS" then
 		return { { name = "the language round", status = "look", detail = ("client %s but Wuber shows English (the saved choice of English, or the language is off)"):format(tostring(client)), steps = steps } }
 	end
@@ -168,147 +157,152 @@ local function englishClient(W, steps)
 end
 
 ---------------------------------------------------------------------------
--- The screens
+-- The questions, as verdicts on the tour's own screens (and one screen of their own)
 ---------------------------------------------------------------------------
 
--- the rider's home looking for Undercity: the list bar, the "tell me" line, and the client's own zone names
-screen({ id = "a_lang_home", side = "rider", steps = { "LNG-1", "LNG-2", "LNG-3" }, unfold = true, title = "Language round: the rider's list bar, the tell-me line, a zone's name",
-	run = runOf("home_search"),
-	verify = function(W)
-		local e = englishClient(W, { "LNG-1", "LNG-2", "LNG-3" })
-		if e then return e end
-		local S = X.scan(W)
+-- a tour screen's verify gets these results too (after its own, if it has one); a skipped screen names the steps
+local function ask(id, steps, f)
+	local s = tourScreen(id)
+	if not s then return end
+	local old = s.verify
+	s.steps = s.steps or {}
+	for _, st in ipairs(steps) do s.steps[#s.steps + 1] = st end
+	s.verify = function(W, view, ...)
 		local out = {}
-		out[#out + 1] = (wholeText(W, S, "Sort: Price", "LNG-1", "the list bar"))
-		local tell
-		for _, key in ipairs({ "Tell me when a driver comes online", "Tell me when one opens", "Tell me" }) do
-			local r, t = wholeText(W, S, key, "LNG-2", "the tell-me line")
-			if t then tell = r break end
-			tell = tell or r
-		end
-		out[#out + 1] = tell
-		-- the client's own map names (W.PlaceLabel: C_Map.GetMapInfo of the zone's map), for up to four zones
-		local named, same = {}, {}
-		for _, p in ipairs(type(W.PLACES) == "table" and W.PLACES or {}) do
-			if #named + #same >= 4 then break end
-			if type(p) == "table" and p.kind == "zone" and p.mapID and fn(W, "PlaceLabel") then
-				local shown = W.PlaceLabel(p.name)
-				if type(shown) == "string" and shown ~= p.name then named[#named + 1] = p.name .. " = " .. shown
-				else same[#same + 1] = p.name end
+		if type(old) == "function" then
+			local okO, a, b = pcall(old, W, view, ...)
+			if okO and type(a) == "table" then
+				for _, r in ipairs(a) do out[#out + 1] = r end
+			elseif okO and a ~= nil then
+				out[#out + 1] = { name = "the screen's own check", status = a, detail = b }
 			end
 		end
-		out[#out + 1] = { name = "a zone's name", steps = { "LNG-3" }, status = (#named > 0 and #same == 0) and "pass" or "look",
-			detail = (#named > 0 and table.concat(named, "; ") or "no zone has a name of the client's own")
-				.. (#same > 0 and ("; still English: " .. table.concat(same, ", ")) or "") }
+		local okM, mine = pcall(f, W, view)
+		if not okM then
+			out[#out + 1] = { name = "the language check", status = "look", detail = "it broke: " .. tostring(mine):sub(1, 160), steps = steps }
+		elseif type(mine) == "table" then
+			for _, r in ipairs(mine) do out[#out + 1] = r end
+		end
 		return out
-	end })
+	end
+end
+
+-- the rider's home looking for Undercity: the list bar, the "tell me" line, and the client's own zone names
+ask("home_search", { "LNG-1", "LNG-2", "LNG-3" }, function(W)
+	local e = englishClient(W, { "LNG-1", "LNG-2", "LNG-3" })
+	if e then return e end
+	local S = X.scan(W)
+	local out = {}
+	out[#out + 1] = (wholeText(W, S, "Sort: Price", "LNG-1", "the list bar"))
+	local tell
+	for _, key in ipairs({ "Tell me when a driver comes online", "Tell me when one opens", "Tell me" }) do
+		local r, t = wholeText(W, S, key, "LNG-2", "the tell-me line")
+		if t then tell = r break end
+		tell = tell or r
+	end
+	out[#out + 1] = tell
+	-- the client's own map names (W.PlaceLabel: C_Map.GetMapInfo of the zone's map), for up to four zones
+	local named, same = {}, {}
+	for _, p in ipairs(type(W.PLACES) == "table" and W.PLACES or {}) do
+		if #named + #same >= 4 then break end
+		if type(p) == "table" and p.kind == "zone" and p.mapID and fn(W, "PlaceLabel") then
+			local shown = W.PlaceLabel(p.name)
+			if type(shown) == "string" and shown ~= p.name then named[#named + 1] = p.name .. " = " .. shown
+			else same[#same + 1] = p.name end
+		end
+	end
+	out[#out + 1] = { name = "a zone's name", steps = { "LNG-3" }, status = (#named > 0 and #same == 0) and "pass" or "look",
+		detail = (#named > 0 and table.concat(named, "; ") or "no zone has a name of the client's own")
+			.. (#same > 0 and ("; still English: " .. table.concat(same, ", ")) or "") }
+	return out
+end)
 
 -- the Drive console: the two tabs with a gap between their words, and the hero card's Skip pill
-screen({ id = "a_lang_tabs", side = "driver", steps = { "LNG-4", "LNG-6" }, unfold = true, title = "Language round: the Drive tabs and the Skip pill",
-	run = runOf("console_open"),
-	verify = function(W)
-		local e = englishClient(W, { "LNG-4", "LNG-6" })
-		if e then return e end
-		local S = X.scan(W)
-		local out = {}
-		local a, ta = wholeText(W, S, "Sell summons", "LNG-4", "the tab Sell summons")
-		local b, tb = wholeText(W, S, "Raid summons", "LNG-4", "the tab Raid summons")
-		out[#out + 1], out[#out + 1] = a, b
-		if ta and tb then
-			local ia, ib = inkOf(ta.obj), inkOf(tb.obj)
-			if ia and ib then
-				local left, right = ia, ib
-				if ib.l < ia.l then left, right = ib, ia end
-				local gap = right.l - left.r
-				out[#out + 1] = { name = "the gap between the tabs' words", steps = { "LNG-4" }, status = gap >= 6 and "pass" or "look",
-					detail = ("%.0f px between the two tabs' words (at least 6 wanted)"):format(gap) }
-			end
+ask("console_open", { "LNG-4", "LNG-6" }, function(W)
+	local e = englishClient(W, { "LNG-4", "LNG-6" })
+	if e then return e end
+	local S = X.scan(W)
+	local out = {}
+	local a, ta = wholeText(W, S, "Sell summons", "LNG-4", "the tab Sell summons")
+	local b, tb = wholeText(W, S, "Raid summons", "LNG-4", "the tab Raid summons")
+	out[#out + 1], out[#out + 1] = a, b
+	if ta and tb then
+		local ia, ib = inkOf(ta.obj), inkOf(tb.obj)
+		if ia and ib then
+			local left, right = ia, ib
+			if ib.l < ia.l then left, right = ib, ia end
+			local gap = right.l - left.r
+			out[#out + 1] = { name = "the gap between the tabs' words", steps = { "LNG-4" }, status = gap >= 6 and "pass" or "look",
+				detail = ("%.0f px between the two tabs' words (at least 6 wanted)"):format(gap) }
 		end
-		local s, ts = wholeText(W, S, "Skip", "LNG-6", "the Skip pill", parentOf)
-		out[#out + 1] = s
-		if ts then
-			local pill = parentOf(ts.obj)
-			local card = callm(pill, "GetParent")
-			local pr, cr = rect(pill), rect(card)
-			if pr and cr then
-				local ok = inside(pr, cr, 1)
-				out[#out + 1] = { name = "the Skip pill inside its card", steps = { "LNG-6" }, status = ok and "pass" or "look",
-					detail = ok and "the pill sits inside the card, clear of its edge" or ("the pill reaches or passes the card's edge (pill %.0f..%.0f, card %.0f..%.0f)"):format(pr.l, pr.r, cr.l, cr.r) }
-			end
+	end
+	local s, ts = wholeText(W, S, "Skip", "LNG-6", "the Skip pill", parentOf)
+	out[#out + 1] = s
+	if ts then
+		local pill = parentOf(ts.obj)
+		local card = callm(pill, "GetParent")
+		local pr, cr = rect(pill), rect(card)
+		if pr and cr then
+			local okIn = inside(pr, cr, 1)
+			out[#out + 1] = { name = "the Skip pill inside its card", steps = { "LNG-6" }, status = okIn and "pass" or "look",
+				detail = okIn and "the pill sits inside the card, clear of its edge" or ("the pill reaches or passes the card's edge (pill %.0f..%.0f, card %.0f..%.0f)"):format(pr.l, pr.r, cr.l, cr.r) }
 		end
-		return out
-	end })
+	end
+	return out
+end)
 
--- Crew: its title, and the "Run the setup again" button's words inside it (the page scrolled to its end, where the button is)
+-- Crew: its title, and the "Run the setup again" button's words inside it (the button is at the page's end: when it is
+-- scrolled out of sight the page is scrolled to its end for the look, then back to the top before the screenshot)
 local function crewScreen(W)
 	local d = type(W.UI) == "table" and type(W.UI.drive) == "table" and W.UI.drive
 	local s = d and type(d.screens) == "table" and d.screens.crew
 	return type(s) == "table" and s or nil
 end
-local function crewToEnd(W)
+local function crewScroll(W, bottom)
 	local s = crewScreen(W)
 	local sc = s and s.scroll
-	if type(sc) == "table" and fn(sc, "ScrollTo") then pcall(sc.ScrollTo, sc, num(sc.max) or 9999, true) end
-	return true
+	if type(sc) == "table" and fn(sc, "ScrollTo") then pcall(sc.ScrollTo, sc, bottom and (num(sc.max) or 9999) or 0, true) return true end
+	return false
 end
-screen({ id = "a_lang_crew", side = "driver", title = "Language round: Crew, Run the setup again", steps = { "LNG-12", "LNG-13" },
-	run = runOf("crew"), post = crewToEnd,
-	verify = function(W)
-		local e = englishClient(W, { "LNG-12", "LNG-13" })
-		if e then return e end
-		local S = X.scan(W)
-		return { (wholeText(W, S, "Run the setup again", "LNG-12", "Run the setup again", parentOf)),
-			(wholeText(W, S, "Your crew", "LNG-13", "the Crew title")) }
-	end })
-
--- Crew, then "Run the setup again" pressed (its own OnClick: the setup's first step, local only)
-local function pressSetup(W)
-	local s = crewScreen(W)
-	local pill = s and s.wizard
-	if type(pill) ~= "table" then
-		local t = found(W, X.scan(W), (words(W, "Run the setup again")))
-		pill = t and parentOf(t.obj)
+ask("crew", { "LNG-12", "LNG-13" }, function(W)
+	local e = englishClient(W, { "LNG-12", "LNG-13" })
+	if e then return e end
+	local S = X.scan(W)
+	local title = (wholeText(W, S, "Your crew", "LNG-13", "the Crew title"))
+	local again, t = wholeText(W, S, "Run the setup again", "LNG-12", "Run the setup again", parentOf)
+	if not t and crewScroll(W, true) then
+		again = (wholeText(W, X.scan(W), "Run the setup again", "LNG-12", "Run the setup again", parentOf))
+		crewScroll(W, false)
 	end
-	if type(pill) ~= "table" then return "no Run the setup again button" end
-	local okP, why = X.press(pill)
-	if not okP then return "Run the setup again: " .. tostring(why) end
-	return true
-end
-screen({ id = "a_lang_wizard", side = "driver", steps = { "LNG-5" }, title = "Language round: the setup's first card after Run the setup again",
-	run = runOf("crew"), post = pressSetup, wait = 0.6,
-	ready = function(W)
-		local w = P.wizardScreen and P.wizardScreen(W)
-		return w == nil or (num(callm(w, "GetEffectiveAlpha")) or 1) > 0.95
-	end,
-	verify = function(W)
-		local e = englishClient(W, { "LNG-5" })
-		if e then return e end
-		return { (wholeText(W, X.scan(W), "Just me", "LNG-5", "the first card's Just me")) }
-	end })
+	return { title, again }
+end)
 
-screen({ id = "a_lang_messages", side = "driver", steps = { "LNG-7" }, unfold = true, title = "Language round: Messages, Greeting",
-	run = runOf("messages"),
-	verify = function(W)
-		local e = englishClient(W, { "LNG-7" })
-		if e then return e end
-		return { (wholeText(W, X.scan(W), "Greeting", "LNG-7", "Greeting")) }
-	end })
+-- the setup's first step (the tour's own wizard shot): "Just me" in the language
+ask("wizard_notlock", { "LNG-5" }, function(W)
+	local e = englishClient(W, { "LNG-5" })
+	if e then return e end
+	return { (wholeText(W, X.scan(W), "Just me", "LNG-5", "the first step's Just me")) }
+end)
 
-screen({ id = "a_lang_reset", side = "driver", steps = { "LNG-8" }, unfold = true, title = "Language round: the Greeting editor, Reset to default",
-	run = runOf("messages_edit"),
-	verify = function(W)
-		local e = englishClient(W, { "LNG-8" })
-		if e then return e end
-		return { (wholeText(W, X.scan(W), "Reset to default", "LNG-8", "Reset to default", parentOf)) }
-	end })
+ask("messages", { "LNG-7" }, function(W)
+	local e = englishClient(W, { "LNG-7" })
+	if e then return e end
+	return { (wholeText(W, X.scan(W), "Greeting", "LNG-7", "Greeting")) }
+end)
 
--- Settings, This window: the "Show Wuber in English" row (only on a client whose language Wuber shows)
+ask("messages_edit", { "LNG-8" }, function(W)
+	local e = englishClient(W, { "LNG-8" })
+	if e then return e end
+	return { (wholeText(W, X.scan(W), "Reset to default", "LNG-8", "Reset to default", parentOf)) }
+end)
+
+-- Settings, This window: the "Show Wuber in English" row (only on a client whose language Wuber shows); no tour screen shows it
 local function rowControl(W)
 	local st = type(W.UI) == "table" and type(W.UI.settings) == "table" and W.UI.settings
 	local c = st and type(st.controls) == "table" and st.controls.showEnglish
 	return type(c) == "table" and c or nil
 end
-screen({ id = "a_lang_row", side = "settings", steps = { "LNG-9" }, unfold = true, wait = 0.15, maxWait = 0.5,
+screen({ id = "a_lang_row", side = "settings", unfold = true, wait = 0.15, maxWait = 0.5, lang = true, steps = { "LNG-9" },
 	title = "Language round: Settings, This window, Show Wuber in English",
 	run = function(W)
 		return P.settings(W, function(UI, Pn)
@@ -330,6 +324,8 @@ screen({ id = "a_lang_row", side = "settings", steps = { "LNG-9" }, unfold = tru
 		local holder = row and function() return row end or rowOf(1)
 		return { (wholeText(W, X.scan(W), "Show Wuber in English", "LNG-9", "the row Show Wuber in English", holder)) }
 	end })
+
+L.LANG_SCREENS = { "home_search", "console_open", "crew", "wizard_notlock", "messages", "messages_edit", "a_lang_row" }
 
 ---------------------------------------------------------------------------
 -- The English switch and back (two Reload clicks)
@@ -382,6 +378,11 @@ local function shot(lr, id)
 		if L.PhotoShoot then okS, _, at = L.PhotoShoot("lang " .. id) end
 		lr.shots = lr.shots or {}
 		lr.shots[#lr.shots + 1] = { id = id, at = at or epoch(), ok = okS and true or false }
+		local ac = db() and db().autoCheck
+		if okS and type(ac) == "table" then
+			ac.shots = ac.shots or {}
+			ac.shots[#ac.shots + 1] = { n = #ac.shots + 1, id = "language_" .. id, view = "-", at = at or epoch() }
+		end
 	end)
 end
 
@@ -389,27 +390,74 @@ local function mark(lr, step, status, detail)
 	lr.steps = lr.steps or {}
 	lr.details = lr.details or {}
 	lr.steps[step], lr.details[step] = status, detail
-	L.Log("auto", ("language round %s %s: %s"):format(step, status, detail))
+	L.Log("auto", ("Auto round %s %s: %s"):format(step, status, detail))
+	-- the same report: the Auto check's saved run gets the result and the step
+	local ac = db() and db().autoCheck
+	if type(ac) == "table" then
+		ac.steps = ac.steps or {}
+		ac.results = ac.results or {}
+		ac.counts = ac.counts or {}
+		ac.steps[step] = status
+		ac.results[#ac.results + 1] = { id = "language_switch", view = "-", kind = "verify", status = status, detail = detail, steps = step }
+		ac.counts[status] = (ac.counts[status] or 0) + 1
+	end
 end
 
--- after a targeted Auto check that walked the language screens: the switch to English (AutoCheck.lua calls this at its end)
+local function plural(n, one, many) return n .. " " .. (n == 1 and one or many) end
+local function finished(extra)
+	local ac = db() and db().autoCheck
+	local c = type(ac) == "table" and ac.counts or {}
+	if type(ac) == "table" then ac.roundEnded = epoch() end
+	local shots = type(ac) == "table" and type(ac.shots) == "table" and #ac.shots or 0
+	say(("Auto round finished: %d passed, %s%s; %s. Log out (that saves it), then tell Claude \"done\".")
+		:format(c.pass or 0, (c.look or 0) == 0 and "nothing needs a look" or plural(c.look, "needs a look", "need a look"),
+			extra or "", plural(shots, "screenshot", "screenshots")))
+end
+
+-- The Auto round: the whole Auto check walk with the photo tour's screenshots (AutoCheck.lua: opts.round), then the switch.
+-- opts.words (tests, /lab round <ids>): only those screens.
+function L.RoundStart(opts)
+	opts = opts or {}
+	if not L.AutoStart then return false, "no Auto check" end
+	if L.AutoRunning and L.AutoRunning() then say("the Auto round is running (a click anywhere stops it)") return false, "running" end
+	local d = db()
+	if d and type(d.langRound) == "table" and (d.langRound.phase == "english" or d.langRound.phase == "back") then
+		showButton(d.langRound.phase == "english" and "Reload (1 of 2): Wuber comes back in English" or "Reload (2 of 2): Wuber goes back to " .. tostring(d.langRound.client))
+		return false, "a Reload is waiting"
+	end
+	local words = type(opts.words) == "table" and #opts.words > 0 and opts.words or nil
+	local okA, why = L.AutoStart({ round = true, full = words == nil, words = words })
+	if okA then
+		local W = L.W()
+		local _, client, offered = locale(W)
+		say("Auto round: every check and every screenshot in one go" .. (offered and (", then two Reload clicks for the English switch (" .. tostring(client) .. ")") or "")
+			.. ". Leave the mouse and keys alone: a click anywhere stops it.")
+	end
+	return okA, why
+end
+
+-- the end of an Auto check walk (AutoCheck.lua calls this): a round goes on with the switch, or ends here. true: said it all.
 function L.AutoAfter(saved, reason)
-	if reason or type(saved) ~= "table" then return false end
-	local subset = str(saved.subset) or ""
-	if not subset:find("a_lang_", 1, true) then return false end
+	if type(saved) ~= "table" or not saved.round then return false end
+	if reason then
+		say("Auto round stopped (" .. tostring(reason) .. "). Press Auto round again when you can leave the game alone.")
+		return true
+	end
 	local d = db()
 	local W = L.W()
-	if not (d and W and type(W.Locale) == "table" and fn(W.Locale, "Command")) then return false end
 	local code, client, offered = locale(W)
-	if not offered then
-		d.langRound = { v = 1, locale = code, client = client, started = epoch(), phase = "done",
-			steps = { [L.LANG_IDS.ENG] = "skip", [L.LANG_IDS.BACK] = "skip" }, details = { [L.LANG_IDS.ENG] = "not a client whose language Wuber shows" } }
-		return false
+	if not (d and offered and W and type(W.Locale) == "table" and fn(W.Locale, "Command")) then
+		if d then d.langRound = { v = 1, locale = code, client = client, started = epoch(), phase = "done",
+			steps = { [L.LANG_IDS.ENG] = "skip", [L.LANG_IDS.BACK] = "skip" }, details = { [L.LANG_IDS.ENG] = "not a client whose language Wuber shows" } } end
+		finished("")
+		return true
 	end
 	local wdb = rawget(_G, "WuberDB")
 	d.langRound = { v = 1, locale = code, client = client, started = epoch(), orig = type(wdb) == "table" and wdb.showEnglish == true or false,
 		phase = "english", steps = {}, details = {}, shots = {} }
 	pcall(W.Locale.Command, "off")
+	local c = saved.counts or {}
+	say(("Auto round: the checks are done (%d passed, %d need a look). Two Reloads are left for the English switch."):format(c.pass or 0, c.look or 0))
 	showButton("Reload (1 of 2): Wuber comes back in English")
 	return true
 end
@@ -438,13 +486,8 @@ local function afterReload()
 		shot(lr, "back")
 		lr.phase = "done"
 		lr.ended = epoch()
-		say(("Language switch: English %s, back %s. The Photo tour starts in 10 seconds: leave the mouse and keys alone until chat says it is done, then log out.")
-			:format(tostring(lr.steps[L.LANG_IDS.ENG]), tostring(lr.steps[L.LANG_IDS.BACK])))
-		L.After(10, function()
-			if L.TourFull and not (L.Touring and L.Touring()) then
-				local okT, why = L.TourFull({})
-				lr.tour = okT and true or tostring(why)
-			end
+		L.After(2.5, function()
+			finished((", English switch %s, back %s"):format(tostring(lr.steps[L.LANG_IDS.ENG]), tostring(lr.steps[L.LANG_IDS.BACK])))
 		end)
 	end
 end
@@ -453,25 +496,23 @@ L.OnLogin(function()
 	makeButton()
 	L.After(6, function()
 		local okA, err = pcall(afterReload)
-		if not okA and L.Bug then L.Bug("language round", err) end
+		if not okA and L.Bug then L.Bug("Auto round", err) end
 	end)
 end)
 
 function L.LangSlash(rest)
 	local a = (str(rest) or ""):lower()
 	local d = db()
-	if a == "start" then
-		if not L.AutoStart then return say("Auto check isn't loaded") end
-		return L.AutoStart({ words = L.LANG_SCREENS, shotWords = L.LANG_SCREENS })
-	elseif a == "stop" then
+	if a == "start" then return L.RoundStart() end
+	if a == "stop" then
 		if d and type(d.langRound) == "table" then d.langRound.phase = "done" d.langRound.stopped = epoch() end
 		if reloadBtn and not (L.InCombat and L.InCombat()) then reloadBtn:Hide() end
-		return say("language round: stopped (the saved choice of English stays as it is)")
+		return say("language switch: stopped (the saved choice of English stays as it is)")
 	end
 	local W = L.W()
 	local code, client, offered = locale(W)
 	local lr = d and d.langRound
-	say(("language round: client %s, Wuber shows %s%s; switch %s%s"):format(tostring(client), tostring(code), offered and "" or " (no Show Wuber in English row here)",
+	say(("language switch: client %s, Wuber shows %s%s; %s%s"):format(tostring(client), tostring(code), offered and "" or " (no Show Wuber in English row here)",
 		type(lr) == "table" and tostring(lr.phase) or "not run",
 		type(lr) == "table" and type(lr.steps) == "table" and (" (English " .. tostring(lr.steps[L.LANG_IDS.ENG]) .. ", back " .. tostring(lr.steps[L.LANG_IDS.BACK]) .. ")") or ""))
 end

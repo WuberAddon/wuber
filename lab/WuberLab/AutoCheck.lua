@@ -974,6 +974,9 @@ end
 function hooks.wantShot(e)
 	if not run then return true end
 	if run.allShots then return true end
+	-- (job 4575) the Auto round takes the photo tour's pictures in this walk: every tour screen (each view once), and an extra
+	-- screen only when it is a language screen (or needs a look, or is new, as below)
+	if run.round and e.s and (not e.s.auto or e.s.lang) then return true end
 	if run.shotNamed and e.s and run.shotNamed[tostring(e.s.id):lower()] then return true end -- (job 2913) a screen the STEPS file names
 	if run.lookKeys and run.lookKeys[e.key] then return true end
 	local db = L.db
@@ -1060,7 +1063,8 @@ function hooks.done(reason, last)
 		stepsFile = r.stepsFile, reason = reason, planned = last and last.planned or 0, done = #r.screens, minutes = math.floor(secs / 6 + 0.5) / 10,
 		screen = r.screen, window = r.window, api = r.api, noTruncated = r.noTruncated, distinct = r.distinct, taintLog = r.taint,
 		counts = { pass = c.pass or 0, look = c.look or 0, skip = c.skip or 0, info = c.info or 0 },
-		screens = r.screens, results = r.results, steps = r.steps, shots = shots, subset = r.subset, targeted = r.targeted, planSecs = r.planSecs, watch = watched }
+		screens = r.screens, results = r.results, steps = r.steps, shots = shots, subset = r.subset, targeted = r.targeted, planSecs = r.planSecs, watch = watched,
+		round = r.round }
 	saved.speed = L.SpeedTake and L.SpeedTake() or nil -- (speed job 2749) the timing pass's rows (AutoSpeed.lua)
 	if db then db.autoCheck = saved end
 	L.lastAuto = saved
@@ -1070,12 +1074,11 @@ function hooks.done(reason, last)
 	if saved.counts.look > r.distinct and r.distinct > 0 then line = line .. " (" .. plural(r.distinct, "different thing", "different things") .. ")" end
 	if saved.counts.skip > 0 then line = line .. ", " .. saved.counts.skip .. " skipped" end
 	L.Log("auto", line .. (" in %.0f s, %d screenshots"):format(secs, last and last.shots or 0))
-	-- (language round L3) a targeted run of the language screens goes on by itself: the English switch and back (LangRound.lua)
+	-- (job 4575) the Auto round goes on by itself (the English switch and back) and says its own last line (LangRound.lua)
 	local okAfter, took = false, false
 	if L.AutoAfter then okAfter, took = pcall(L.AutoAfter, saved, reason) end
-	if okAfter and took then
-		say(line .. ".")
-	else
+	if not okAfter and L.Bug then L.Bug("Auto round", took) end
+	if not (okAfter and took) then
 		say(line .. ". " .. (reason and "Press Auto check again when you can leave the game alone." or "Now click Reload (that saves it), then do the Steps that are left."))
 	end
 	if L.RefreshPanel then pcall(L.RefreshPanel) end
@@ -1186,6 +1189,7 @@ function L.AutoStart(opts)
 	run = { results = {}, screens = {}, byKey = {}, toasts = {}, counts = {}, steps = {}, things = {}, distinct = 0, t0 = L.Now(),
 		taint = okT and str(taint) or nil,
 		allShots = opts.shots == true,
+		round = opts.round == true or nil, -- (job 4575) the Auto round: the photo tour's screenshots in the same walk (LangRound.lua)
 		started = math.floor(L.Epoch and L.Epoch() or 0), wuber = str(W.VERSION), subset = only and table.concat(words, " ") or nil,
 		targeted = (opts.words == nil or #opts.words == 0) and only ~= nil or nil, shotNamed = named,
 		stepsFile = type(steps) == "table" and str(steps.name) or nil,

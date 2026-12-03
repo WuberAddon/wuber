@@ -1,6 +1,7 @@
--- Lab, language round L3 (LangRound.lua): the round's questions answered by the game itself. A targeted Auto check of the
--- language screens gives each question (LNG-1..9, 12, 13) a verdict on a German client; then the English switch and back
--- runs over two reloads (LNG-10, LNG-11) and the Photo tour starts by itself. An English client: nothing to judge, no switch.
+-- Lab, the Auto round (LangRound.lua, job 4575): one press runs the Auto check walk with the photo tour's screenshots in it,
+-- answers the language round's questions on the tour's own screens (LNG-1..9, 12, 13) on a German client, then the English
+-- switch and back over two reloads (LNG-10, LNG-11) into the same report, and says "Auto round finished". An English client:
+-- no language answers, no switch, the same last line.
 local T = ...
 local H, test, eq, ok = T.H, T.test, T.eq, T.ok
 local newWorld, settle = T.newWorld, T.settle
@@ -45,13 +46,13 @@ local function runRound(c, w)
 	local L = c.ns.WuberLab
 	c.W.UI.Toggle(true)
 	w:advance(2)
-	L.LangSlash("start")
-	ok(L.AutoRunning(), "the language round's Auto check started")
+	L.RoundStart({ words = L.LANG_SCREENS })
+	ok(L.AutoRunning(), "the Auto round started")
 	for _ = 1, 3000 do
 		if not L.AutoRunning() then break end
 		w:advance(1)
 	end
-	ok(not L.AutoRunning(), "the Auto check ended")
+	ok(not L.AutoRunning(), "the Auto round's walk ended")
 	return L.lastAuto or {}
 end
 
@@ -69,7 +70,7 @@ test("lab language round: a German client answers every question, then switches 
 		if r.steps and r.steps:find("LNG", 1, true) and r.status ~= "pass" then seen[#seen + 1] = "[" .. tostring(r.id) .. " " .. tostring(r.view) .. " " .. tostring(r.status) .. ": " .. tostring(r.detail) .. "]" end
 	end
 	for _, id in ipairs(ASKED) do
-		ok(steps[id] ~= nil, "question " .. id .. " has an answer")
+		ok(steps[id] ~= nil, "question " .. id .. " has an answer (" .. table.concat(seen, " ") .. ")")
 		seen[#seen + 1] = id .. "=" .. tostring(steps[id])
 	end
 	-- the words are German on this client: these are answered by the translation alone (not by the fake's geometry)
@@ -77,6 +78,18 @@ test("lab language round: a German client answers every question, then switches 
 		eq(steps[id], "pass", id .. " (" .. table.concat(seen, " ") .. ")")
 	end
 	local L = c.ns.WuberLab
+	ok(last.round, "the report says it was an Auto round")
+	-- one set of screenshots: every walked tour screen once per view, no second pass
+	local seenShot, dup = {}, nil
+	for _, s in ipairs(last.shots or {}) do
+		local k = tostring(s.id) .. "+" .. tostring(s.view)
+		if seenShot[k] then dup = k end
+		seenShot[k] = true
+	end
+	ok(dup == nil, "no screen was shot twice: " .. tostring(dup))
+	for _, id in ipairs({ "home_search", "console_open", "crew", "messages", "a_lang_row" }) do
+		ok(seenShot[id .. "+folded"] or seenShot[id .. "+unfolded"], "the round shot " .. id)
+	end
 	local lr = L.db.langRound
 	ok(type(lr) == "table" and lr.phase == "english", "the English switch is under way")
 	eq(c.env.WuberDB.showEnglish, true, "Show Wuber in English is saved for the first reload")
@@ -99,20 +112,51 @@ test("lab language round: a German client answers every question, then switches 
 	eq(c.W.Locale.Code(), "deDE", "after the second reload Wuber shows German again")
 	eq(lr.steps["LNG-11"], "pass", "LNG-11: " .. tostring(lr.details and lr.details["LNG-11"]))
 	eq(lr.phase, "done", "the switch is done")
-	w:advance(12)
-	ok(L.Touring(), "the Photo tour started by itself")
-	L.TourStop("test")
+	w:advance(6)
+	ok(not L.Touring() and not L.AutoRunning(), "nothing else starts: the round is one run")
 	ok(#(lr.shots or {}) >= 2, "a screenshot after each reload: " .. #(lr.shots or {}))
+	local ac = L.db.autoCheck
+	eq(ac.steps["LNG-10"], "pass", "the switch's answers are in the same report (LNG-10)")
+	eq(ac.steps["LNG-11"], "pass", "the switch's answers are in the same report (LNG-11)")
+	ok(ac.roundEnded, "the report says when the round ended")
+	local said = false
+	for _, line in ipairs(c.chatLines or {}) do if tostring(line):find("Auto round finished", 1, true) then said = true end end
+	ok(said, "chat says Auto round finished")
 end)
 
-test("lab language round: an English client has nothing to judge and no switch", function()
+test("lab language round: an English client has no language answers and no switch, and the round ends at once", function()
 	local w = newWorld()
 	w:addClient("Mia Runner", { spot = "Undercity", class = "WARLOCK" })
 	local c = client(w, nil)
 	local last = runRound(c, w)
-	for _, id in ipairs(ASKED) do eq((last.steps or {})[id], "skip", id .. " is skipped on an English client") end
+	ok(last.round, "an Auto round")
+	for _, id in ipairs(ASKED) do ok((last.steps or {})[id] == nil, id .. " is not asked on an English client") end
 	local L = c.ns.WuberLab
 	ok(c.env.WuberDB.showEnglish == nil, "nothing was switched")
 	local b = L.LangReloadButton()
 	ok(not (b and b:IsShown()), "no Reload button")
+	local said = false
+	for _, line in ipairs(c.chatLines or {}) do if tostring(line):find("Auto round finished", 1, true) then said = true end end
+	ok(said, "chat says Auto round finished")
+end)
+
+-- guard: a plain Auto check (not a round) on an English client is as before: no language results, no switch, its own last line
+test("lab language round: a plain Auto check is not a round", function()
+	local w = newWorld()
+	w:addClient("Mia Runner", { spot = "Undercity", class = "WARLOCK" })
+	local c = client(w, nil)
+	local L = c.ns.WuberLab
+	c.W.UI.Toggle(true)
+	w:advance(2)
+	L.AutoStart({ words = { "home_search" } })
+	for _ = 1, 600 do
+		if not L.AutoRunning() then break end
+		w:advance(1)
+	end
+	local last = L.lastAuto or {}
+	ok(not last.round, "not a round")
+	ok(L.db.langRound == nil, "no switch")
+	local said = false
+	for _, line in ipairs(c.chatLines or {}) do if tostring(line):find("Auto check: ", 1, true) then said = true end end
+	ok(said, "the Auto check's own last line")
 end)

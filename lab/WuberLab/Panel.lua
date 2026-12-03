@@ -978,8 +978,19 @@ function L.Slash(msg)
 			end
 			L.AutoStart({ words = words, shots = shots, full = full })
 		end
+	elseif cmd == "round" or cmd == "autoround" then
+		-- (job 4575) /lab round [screen ids]: the Auto round (LangRound.lua): every check and every screenshot in one go
+		if not L.RoundStart then
+			L.Say("LangRound.lua isn't loaded: close the game fully and start it again")
+		elseif rest:lower() == "stop" then
+			if not L.AutoStop() then L.Say("no Auto round is running") end
+		else
+			local words = {}
+			for w in rest:lower():gmatch("[^%s,]+") do words[#words + 1] = w end
+			L.RoundStart({ words = words })
+		end
 	elseif cmd == "lang" or cmd == "language" then
-		-- (language round L3) /lab lang [start | stop]: LangRound.lua
+		-- (job 4575) /lab lang [start | stop]: the Auto round's English switch (LangRound.lua)
 		if L.LangSlash then L.LangSlash(rest) else L.Say("LangRound.lua isn't loaded: close the game fully and start it again") end
 	elseif cmd == "tour" or cmd == "photos" then
 		local a = rest:lower()
