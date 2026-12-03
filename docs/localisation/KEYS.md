@@ -1392,28 +1392,31 @@ word comes from the client instead.
 | asks for another place; waits for your click | Drive/LineTest.lua:94 | pending, sentence |  |  |  |
 | clear request; Invite public chat riders is off | Drive/LineTest.lua:99 | pending, sentence |  |  | glossary: rider |
 | clear request; you invite riders yourself | Drive/LineTest.lua:103 | pending, sentence |  |  | glossary: rider |
+| Your old summoning addon is still on: it drives until you switch it off. | Drive/Ready.lua:162 | sentence |  |  |  |
+| Another addon drives for Wuber now. | Drive/Ready.lua:163 | sentence |  |  |  |
+| Set up driving to run a summoning service with a Warlock friend. | Drive/Ready.lua:167 | sentence |  |  | glossary: warlock |
+| You lead the group: only the leader can invite riders. | Drive/Ready.lua:170 | sentence |  |  | glossary: group, rider |
+| Choose | Drive/Ready.lua:179 (+2) | label |  |  |  |
+| Choose who summons | Drive/Ready.lua:179 (+1) | label |  |  | glossary: summon |
 | Crew not set up yet: who summons with you? | Drive/Ready.lua:219 | sentence |  |  | glossary: crew, summon |
 | Set up my crew | Drive/Ready.lua:219 (+2) | label |  |  | glossary: crew |
+| Hearing Wuber from all of them. | Drive/Ready.lua:232 | sentence |  |  |  |
+| Crew | Drive/Ready.lua:239 (+7) | label |  |  | the group of Warlocks and helpers a driver works with (noun); glossary: crew |
+| Knows the summoning spell. | Drive/Ready.lua:251 | sentence |  |  |  |
+| The summoning spell isn't known yet: a Warlock trainer teaches it at level 20. | Drive/Ready.lua:251 | sentence |  |  | glossary: level, warlock |
+| The Soul Shard count can't be read. | Drive/Ready.lua:255 | sentence |  |  | glossary: soul shard |
+| No Soul Shards: Drain Soul a mob as it dies to make one. | Drive/Ready.lua:257 | sentence |  |  | glossary: soul shard |
+| Me as caster | Drive/Ready.lua:286 | label |  |  |  |
+| Whoever clicks casts. | Drive/Ready.lua:286 | sentence |  |  |  |
+| You lead the group: this window invites riders. | Drive/Ready.lua:292 | sentence |  |  | glossary: group, rider |
+| Another window leads and invites; this one helps. | Drive/Ready.lua:293 | sentence |  |  |  |
+| Whispers go out when you click the big button. | Drive/Ready.lua:302 (+1) | sentence |  |  | glossary: whisper |
+| Whispers go in the chat box: Enter sends each one. | Drive/Ready.lua:303 | sentence |  |  | glossary: whisper |
+| Whispers are off: riders are told nothing. | Drive/Ready.lua:304 | sentence |  |  | glossary: rider, whisper |
+| Another addon now drives for Wuber: your driving is closed. | Drive/Ready.lua:329 | sentence |  |  |  |
 | you are on our blocked list | Drive/Ready.lua:127 | pending, sentence |  |  |  |
-| Your old summoning addon is still on: it drives until you switch it off. | Drive/Ready.lua:162 | pending, sentence |  |  |  |
-| Another addon drives for Wuber now. | Drive/Ready.lua:163 | pending, sentence |  |  |  |
-| Set up driving to run a summoning service with a Warlock friend. | Drive/Ready.lua:167 | pending, sentence |  |  | glossary: warlock |
-| You lead the group: only the leader can invite riders. | Drive/Ready.lua:170 | pending, sentence |  |  | glossary: group, rider |
-| Hearing Wuber from all of them. | Drive/Ready.lua:232 | pending, sentence |  |  |  |
-| Knows the summoning spell. | Drive/Ready.lua:251 | pending, sentence |  |  |  |
-| The summoning spell isn't known yet: a Warlock trainer teaches it at level 20. | Drive/Ready.lua:251 | pending, sentence |  |  | glossary: level, warlock |
-| The Soul Shard count can't be read. | Drive/Ready.lua:255 | pending, sentence |  |  | glossary: soul shard |
-| No Soul Shards: Drain Soul a mob as it dies to make one. | Drive/Ready.lua:257 | pending, sentence |  |  | glossary: soul shard |
 |  - riders bring a friend | Drive/Ready.lua:266 | pending, label |  |  | glossary: rider |
-| Me as caster | Drive/Ready.lua:286 | pending, label |  |  |  |
-| Whoever clicks casts. | Drive/Ready.lua:286 | pending, sentence |  |  |  |
-| You lead the group: this window invites riders. | Drive/Ready.lua:292 | pending, sentence |  |  | glossary: group, rider |
-| Another window leads and invites; this one helps. | Drive/Ready.lua:293 | pending, sentence |  |  |  |
 | Someone else | Drive/Ready.lua:296 | pending, label |  |  |  |
-| Whispers go out when you click the big button. | Drive/Ready.lua:302 (+1) | pending, sentence |  |  | glossary: whisper |
-| Whispers go in the chat box: Enter sends each one. | Drive/Ready.lua:303 | pending, sentence |  |  | glossary: whisper |
-| Whispers are off: riders are told nothing. | Drive/Ready.lua:304 | pending, sentence |  |  | glossary: rider, whisper |
-| Another addon now drives for Wuber: your driving is closed. | Drive/Ready.lua:329 | pending, sentence |  |  |  |
 | Make or join a raid first. | Drive/Raid.lua:70 | sentence |  |  | glossary: raid |
 | You need lead or assist | Drive/Raid.lua:95 (+2) | label |  |  |  |
 | Raid summons stopped: you're back to selling summons. | Drive/Raid.lua:109 | sentence |  |  | glossary: raid, summon |
@@ -1710,7 +1713,6 @@ word comes from the client instead.
 | Ready to drive? | UI/Driver/Build.lua:527 (+1) | sentence |  |  |  |
 | Riders | UI/Driver/Build.lua:534 (+1) | label |  |  | glossary: rider |
 | Tip: hold a name (or tap its Options button) for more. | UI/Driver/Build.lua:555 | sentence |  |  | glossary: tip |
-| Crew | UI/Driver/Build.lua:568 (+6) | label |  |  | the group of Warlocks and helpers a driver works with (noun); glossary: crew |
 | A Warlock in your crew: summons and clicks. | UI/Driver/Build.lua:593 | sentence |  |  | glossary: crew, summon, warlock |
 | A helper in your crew: clicks the portal. | UI/Driver/Build.lua:593 | sentence |  |  | glossary: crew, portal |
 | Who summons and clicks with you. Add friends or your own other characters. | UI/Driver/Build.lua:610 | sentence |  |  | glossary: summon |
@@ -1760,8 +1762,6 @@ word comes from the client instead.
 | no Wuber | UI/Driver/Draw.lua:335 (+3) | label |  |  |  |
 | Ready to summon? | UI/Driver/Draw.lua:347 | sentence |  |  | glossary: summon |
 | Pick who summons: tap Warlocks | UI/Driver/Draw.lua:366 | sentence |  |  | glossary: summon, warlock |
-| Choose | UI/Driver/Draw.lua:369 (+1) | label |  |  |  |
-| Choose who summons | UI/Driver/Draw.lua:369 | label |  |  | glossary: summon |
 | Pick the Warlock (a friend or your own) who casts the summons. | UI/Driver/Draw.lua:369 | sentence |  |  | glossary: summon, warlock |
 | Your crew isn't set up yet | UI/Driver/Draw.lua:379 | sentence |  |  | glossary: crew |
 | Fix | UI/Driver/Draw.lua:398 (+2) | label |  |  |  |

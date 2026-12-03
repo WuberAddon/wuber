@@ -1,5 +1,5 @@
 -- Localisation of the driver's and the network's words (Wuber/Drive/*.lua, Wuber/Net/*.lua): with a German
--- language pack the driving commands, the big button's plan, the pay answers and the network status read the
+-- language pack the driving commands, the big button's plan, the Ready checklist, the pay answers and the network status read the
 -- German, and switching back to English gives the English byte for byte. Loaded by tests/run.lua (tests/locale
 -- is found by folder) with its helper table T.
 local T = ...
@@ -48,6 +48,131 @@ test("locale drive: the driving commands and the big button's plan read the lang
 	DR.Command("help")
 	eq(out[1], "Driving commands (everything is also in the Drive tab and Settings):", "back to English")
 	eq(DR.Plan().title, enTitle, "the English title again")
+	T.clean(w)
+end)
+
+-- The Ready checklist (Drive/Ready.lua, DR.Readiness): every sentence and fix label it shows through W.L. Each state
+-- below is forced through the DR functions the checklist reads, so a line that is plain English again (not through
+-- W.L) shows as English on the German client and fails here.
+local READY = {
+	{ name = "a Warlock runner whose old addon is on", lock = "rr", warlock = true, role = "driver", crew = true, short = true,
+		known = true, shards = false, leader = true, chat = "macro", keys = {
+			"Your old summoning addon is still on: it drives until you switch it off.", "Hearing Wuber from all of them.", "Crew",
+			"Knows the summoning spell.", "The Soul Shard count can't be read.", "Whoever clicks casts.", "Me as caster",
+			"You lead the group: this window invites riders.", "Whispers go out when you click the big button." } },
+	{ name = "a Warlock runner with no crew, another addon driving", lock = "provider", warlock = true, role = "driver",
+		known = false, shards = 0, leader = false, chat = "box", keys = {
+			"Another addon drives for Wuber now.", "Crew not set up yet: who summons with you?", "Set up my crew",
+			"The summoning spell isn't known yet: a Warlock trainer teaches it at level 20.",
+			"No Soul Shards: Drain Soul a mob as it dies to make one.", "Another window leads and invites; this one helps.",
+			"Whispers go in the chat box: Enter sends each one." } },
+	{ name = "a runner who is no Warlock", warlock = false, role = "driver", chat = "off", keys = {
+			"Choose who summons", "Choose", "Whispers are off: riders are told nothing." } },
+	{ name = "a helper who leads the group", warlock = false, role = "helper", keys = {
+			"Set up driving to run a summoning service with a Warlock friend.", "You lead the group: only the leader can invite riders." } },
+}
+
+-- the checklist's texts and fix labels in state s: { [text or label] = true }
+local function readiness(a, s)
+	local W, DR = a.W, a.W.Drive
+	local stubs = {
+		Lock = function() return s.lock end,
+		IsWarlock = function() return s.warlock end,
+		Role = function() return s.role end,
+		LeadTarget = function() return nil, "Bob" end,
+		Summoners = function() return {} end,
+		Mode = function() return "sell" end,
+		Crew = function() return s.crew and { {}, { key = "bea jones", app = true, here = true } } or { {} } end,
+		CrewOffline = function() return false end,
+		CrewShort = function() return s.short end,
+		Ritual = function() return "Ritual of Summoning", s.known, false end,
+		Shards = function() return s.shards or nil end,
+		Stations = function() return {} end,
+		CastOrder = function() return { "a", "b" } end,
+		MainCaster = function() return nil end,
+		CanInvite = function() return true end,
+		IsLeader = function() return s.leader end,
+		ChatMode = function() return s.chat end,
+	}
+	local kept = {}
+	for k, f in pairs(stubs) do kept[k] = DR[k] DR[k] = f end
+	local ch, opts = DR.char(), DR.opts()
+	local inGroup, captain, wizard, need, peer = W.InGroup, ch.captain, ch.wizard, opts.needShards, DR.peers["bea jones"]
+	W.InGroup = function() return true end
+	ch.captain, ch.wizard, opts.needShards = "", false, true
+	DR.peers["bea jones"] = { at = a.env.GetTime() }
+	local good, lines = pcall(DR.Readiness)
+	for k in pairs(stubs) do DR[k] = kept[k] end
+	W.InGroup, ch.captain, ch.wizard, opts.needShards, DR.peers["bea jones"] = inGroup, captain, wizard, need, peer
+	if not good then error(lines, 0) end
+	local seen = {}
+	for _, l in ipairs(lines) do
+		seen[tostring(l.text)] = true
+		if l.fix then seen[tostring(l.fix[1])] = true end
+	end
+	return seen
+end
+
+local function shown(seen)
+	local out = {}
+	for k in pairs(seen) do out[#out + 1] = k end
+	table.sort(out)
+	return table.concat(out, " | ")
+end
+
+test("locale drive: the Ready checklist's sentences and fix labels read the language pack, English unchanged", function()
+	local w = T.newWorld()
+	local a = T.driver(w, T.ANITA, { spot = "Undercity" })
+	w:advance(15)
+	local W = a.W
+	local all = {}
+	for _, s in ipairs(READY) do
+		local en = readiness(a, s)
+		for _, k in ipairs(s.keys) do
+			ok(en[k], s.name .. ": English '" .. k .. "' (" .. shown(en) .. ")")
+			all[#all + 1] = k
+		end
+	end
+	eq(#all, 21, "every text the checklist shows through W.L")
+	W.Locale.Use("deDE", pack(all))
+	for _, s in ipairs(READY) do
+		local de = readiness(a, s)
+		for _, k in ipairs(s.keys) do
+			ok(de["DE:" .. k], s.name .. ": German '" .. k .. "' through W.L (" .. shown(de) .. ")")
+			ok(not de[k], s.name .. ": '" .. k .. "' is not left in English")
+		end
+	end
+	W.Locale.Use("enUS")
+	local back = readiness(a, READY[1])
+	ok(back["Knows the summoning spell."] and back["Me as caster"], "back to English (" .. shown(back) .. ")")
+	T.clean(w)
+end)
+
+test("locale drive: the line that says another addon took over the driving reads the language pack", function()
+	local KEY = "Another addon now drives for Wuber: your driving is closed."
+	local w = T.newWorld()
+	local a = T.driver(w, T.ANITA, { spot = "Undercity" })
+	w:advance(15)
+	local W = a.W
+	local DR = W.Drive
+	local said = {}
+	local alert, role, send = DR.Alert, DR.Role, DR.SendConfig
+	DR.Alert = function(text) said[#said + 1] = tostring(text) end
+	DR.Role = function() return "driver" end
+	DR.SendConfig = function() end
+	local function handOff()
+		said = {}
+		DR.char().drive, DR.on, DR.providerTold = true, true, nil
+		W.Fire("PROVIDER", { name = "Other Driver" })
+		return table.concat(said, "|")
+	end
+	local en = handOff()
+	ok(en:find(KEY, 1, true) and not en:find("DE:", 1, true), "English: " .. en)
+	W.Locale.Use("deDE", pack({ KEY }))
+	local de = handOff()
+	ok(de:find("DE:" .. KEY, 1, true), "German, through W.L: " .. de)
+	W.Locale.Use("enUS")
+	DR.Alert, DR.Role, DR.SendConfig = alert, role, send
 	T.clean(w)
 end)
 

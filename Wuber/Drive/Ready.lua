@@ -159,15 +159,15 @@ function DR.Readiness()
 	local function add(ok, text, fix) out[#out + 1] = { ok = ok, text = text, fix = fix } end
 	local ch = DR.char()
 	local lock = DR.Lock()
-	if lock == "rr" then add(false, "Your old summoning addon is still on: it drives until you switch it off.") end
-	if lock == "provider" then add(false, "Another addon drives for Wuber now.") end
+	if lock == "rr" then add(false, W.L["Your old summoning addon is still on: it drives until you switch it off."]) end
+	if lock == "provider" then add(false, W.L["Another addon drives for Wuber now."]) end
 	local runner = DR.Role() == "driver" and ch.captain == ""
 	if not DR.IsWarlock() and not runner then
 		add(ch.captain ~= "", ch.captain ~= "" and ("In " .. W.Short(ch.captain) .. "'s crew: you click the portal.")
-			or "Set up driving to run a summoning service with a Warlock friend.")
+			or W.L["Set up driving to run a summoning service with a Warlock friend."])
 		local _, to = DR.LeadTarget()
 		if to then
-			add(false, "You lead the group: only the leader can invite riders.",
+			add(false, W.L["You lead the group: only the leader can invite riders."],
 				{ "Make " .. W.Short(to) .. " leader", function() DR.HandLead(true) end })
 		end
 		return out
@@ -176,7 +176,7 @@ function DR.Readiness()
 	-- who summons: a runner who is no Warlock must pick a Warlock
 	local chosen = DR.Summoners()
 	if runner and not DR.IsWarlock() and #chosen == 0 then
-		add(false, "Choose who summons", { "Choose", function()
+		add(false, W.L["Choose who summons"], { W.L["Choose"], function()
 			local UI = W.UI
 			if UI and UI.ShowDrive then UI.ShowDrive("wizard", 3) end
 		end })
@@ -229,14 +229,14 @@ function DR.Readiness()
 		local apps = 0
 		for i = 2, #crew do if crew[i].app and crew[i].here then apps = apps + 1 end end
 		if apps > 0 then
-			add(heard >= apps, heard >= apps and "Hearing Wuber from all of them."
+			add(heard >= apps, heard >= apps and W.L["Hearing Wuber from all of them."]
 				or ("Heard Wuber from " .. heard .. " of " .. apps .. ": is it on there?"))
 		end
 	end
 
 	-- (2.4.8) Open needs 2 others in the group to click the portal (sell mode, the runner)
 	if runner and DR.Mode() ~= "raid" and DR.CrewShort() then
-		add(false, DR.CREW_LINE, { "Crew", function()
+		add(false, DR.CREW_LINE, { W.L["Crew"], function()
 			local UI = W.UI
 			if UI and UI.ShowDrive then UI.ShowDrive("crew") end
 		end })
@@ -248,13 +248,13 @@ function DR.Readiness()
 	if summons then
 		local spell, known, early = DR.Ritual()
 		if known or not early then -- (early: the spellbook may not be loaded yet: say nothing)
-			add(known, known and "Knows the summoning spell." or "The summoning spell isn't known yet: a Warlock trainer teaches it at level 20.")
+			add(known, known and W.L["Knows the summoning spell."] or W.L["The summoning spell isn't known yet: a Warlock trainer teaches it at level 20."])
 		end
 		local shards = DR.Shards()
 		if o().needShards then
-			add(shards ~= nil and shards > 0, shards == nil and "The Soul Shard count can't be read."
+			add(shards ~= nil and shards > 0, shards == nil and W.L["The Soul Shard count can't be read."]
 				or (shards > 0 and (shards .. " Soul Shard" .. (shards == 1 and "" or "s") .. " (one per summon).")
-				or "No Soul Shards: Drain Soul a mob as it dies to make one."))
+				or W.L["No Soul Shards: Drain Soul a mob as it dies to make one."]))
 		end
 	end
 
@@ -283,14 +283,14 @@ function DR.Readiness()
 				add(false, "Nobody can summon now (" .. DR.WhoIs(main) .. " " .. tostring(why) .. ").")
 			end
 		else
-			add(nil, "Whoever clicks casts.", { "Me as caster", function() DR.SetCaster(W.myName or "") end })
+			add(nil, W.L["Whoever clicks casts."], { W.L["Me as caster"], function() DR.SetCaster(W.myName or "") end })
 		end
 	end
 
 	if W.InGroup() then
 		if DR.CanInvite() then
-			add(nil, DR.IsLeader() and "You lead the group: this window invites riders."
-				or "Another window leads and invites; this one helps.")
+			add(nil, DR.IsLeader() and W.L["You lead the group: this window invites riders."]
+				or W.L["Another window leads and invites; this one helps."])
 		elseif DR.Mode() ~= "raid" then -- raid summons never invite, so the lead does not matter
 			local lk, lname = DR.LeaderOf()
 			local who = lname and W.Short(lname) or "Someone else"
@@ -299,10 +299,10 @@ function DR.Readiness()
 	end
 	local mode = DR.ChatMode and DR.ChatMode() or o().whisperMode
 	local how = ({
-		macro = "Whispers go out when you click the big button.",
-		box = "Whispers go in the chat box: Enter sends each one.",
-		off = "Whispers are off: riders are told nothing.",
-	})[mode] or "Whispers go out when you click the big button."
+		macro = W.L["Whispers go out when you click the big button."],
+		box = W.L["Whispers go in the chat box: Enter sends each one."],
+		off = W.L["Whispers are off: riders are told nothing."],
+	})[mode] or W.L["Whispers go out when you click the big button."]
 	if mode == "off" then add(false, how) else add(nil, how) end
 	return out
 end
@@ -326,7 +326,7 @@ W.Listen("PROVIDER", function(provider)
 		W.Fire("SETTINGS", "drive")
 		if not DR.providerTold then
 			DR.providerTold = true
-			DR.Alert("Another addon now drives for Wuber: your driving is closed.", "info")
+			DR.Alert(W.L["Another addon now drives for Wuber: your driving is closed."], "info")
 		end
 		DR.Changed()
 	end
