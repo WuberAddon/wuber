@@ -374,6 +374,7 @@ local DEV = "2.3.2-dev"
 
 test("release rule: this build's W.VERSION is a.b.c or a.b.c-dev, the TOC says the same, and the gates read -dev as its number", function()
 	local w = T.newWorld()
+	w.asBuilt = true -- (the files' own version, also in a transcript run on a stamped tree)
 	local r = T.rider(w)
 	T.settle(w)
 	local W = r.W

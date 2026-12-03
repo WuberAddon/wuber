@@ -93,6 +93,7 @@ end)
 
 test("v24 whatsnew: a version with no entry shows no card; -dev counts as the release", function()
 	local w = T.newWorld()
+	w.asBuilt = true -- (the files' own version, also in a transcript run on a stamped tree)
 	local c, W, Mod = login(w, updated())
 	eq(W.VERSION, "2.4.9", "this branch's version")
 	eq(Mod.Version(), "2.4.9", "2.4.9 is 2.4.9")
