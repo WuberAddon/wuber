@@ -689,7 +689,7 @@ local function fillMilestones(top)
 		end
 	end
 	for i = n + 1, #tr.cells do tr.cells[i]:Hide() end
-	tr.mCount:SetText(n > 0 and ("(" .. got .. " of " .. n .. ")") or "")
+	tr.mCount:SetText(n > 0 and ("(" .. W.Lf("%s of %s", got, n) .. ")") or "")
 	local rows = math.ceil(n / cols)
 	tr.grid:SetHeight(math.max(1, rows * rowH))
 	tr.tray:SetHeight(50 + rows * rowH + 6)

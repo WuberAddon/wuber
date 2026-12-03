@@ -719,7 +719,7 @@ local function paint(b, plan, combat)
 	-- (round 9) docked in the Drive tab: the words for there (never "in Wuber's Drive tab")
 	local sub = subWords(plan) or ""
 	b.words = sub
-	b.sub:SetText(((combat and not plan.paused) and "|cffff8080in combat|r  " or "") .. sub)
+	b.sub:SetText(((combat and not plan.paused) and ("|cffff8080" .. W.L["in combat"] .. "|r  ") or "") .. sub)
 	local pulse = (plan.type ~= nil) or plan.color == "alert" or plan.lead ~= nil
 	local TH = W.Theme
 	if TH and TH.ReduceMotion and TH.ReduceMotion() then pulse = false end -- (#305) Reduce motion: the accent stays lit, it does not breathe
@@ -907,7 +907,7 @@ local function tooltip(self)
 	if plan.macrotext then
 		-- (round 13, I8) the macro as it runs, with what each /cast casts said plainly (whatever
 		-- name the macro was built with)
-		local shown = ("\n" .. tostring(plan.macrotext)):gsub("\n/cast[^\n]*", "\n/cast the summoning spell"):sub(2)
+		local shown = ("\n" .. tostring(plan.macrotext)):gsub("\n/cast[^\n]*", function() return "\n" .. W.L["/cast the summoning spell"] end):sub(2)
 		lines[#lines + 1] = " "
 		lines[#lines + 1] = shown
 	end

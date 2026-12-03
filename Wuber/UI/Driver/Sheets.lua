@@ -457,7 +457,7 @@ D.screens.raidpick = function(parent)
 			r.name:SetTextColor(T.RGB(D.ClassColour and D.ClassColour(p.class) or "glow"))
 			r.app:SetChip(p.app and "Wuber" or W.L["no Wuber"], p.app and "glow" or "off")
 			local bits = {}
-			if n then bits[#bits + 1] = n == 1 and W.L["summons first"] or (n == 2 and W.L["summons second"]) or (n == 3 and W.L["summons third"]) or W.Lf("summons %dth", n) end
+			if n then bits[#bits + 1] = n == 1 and W.L["summons first"] or (n == 2 and W.L["summons second"]) or (n == 3 and W.L["summons third"]) or W.Lf("summons %s", W.UI.Ordinal(n)) end
 			if waiting then bits[#bits + 1] = W.L["waiting for a yes"] elseif said == "no" then bits[#bits + 1] = W.L["said no"] end
 			local sh2 = N(p.shards)
 			bits[#bits + 1] = sh2 and W.Plural(sh2, "%d shard", "%d shards") or W.L["shards unknown"]
@@ -711,14 +711,14 @@ D.screens.retire = function(parent)
 		if inCombat() then toast(W.L["After the fight"], "warn") return end
 		if disableRR() then
 			-- (#230) ReloadUI from addon code is blocked in the real client (tainted): the player types it
-			card.text:SetText("Type /reload to finish")
+			card.text:SetText(W.L["Type /reload to finish"])
 			return
 		end
 		card.failed = true
-		card.text:SetText("Untick your old summoning addon in the AddOns list (Esc > AddOns), then type /reload.")
+		card.text:SetText(W.L["Untick your old summoning addon in the AddOns list (Esc > AddOns), then type /reload."])
 		card.text:SetTextColor(T.RGB("red"))
 	end)
-	T.Tip(card.go, W.L["Switch it off"], "Turns your old summoning addon off and asks you to type /reload to finish. Wuber then drives with everything it had.")
+	T.Tip(card.go, W.L["Switch it off"], W.L["Turns your old summoning addon off and asks you to type /reload to finish. Wuber then drives with everything it had."])
 	card.later = T.Pill(card, W.L["Later"], "ghost", 100, 30)
 	card.later:SetPoint("BOTTOM", card, "BOTTOM", 0, 10)
 	card.later.label:SetTextColor(T.RGB("muted"))
@@ -756,9 +756,9 @@ end
 
 local function hoursText(minutes)
 	minutes = N(minutes) or 0
-	if minutes < 60 then return math.floor(minutes + 0.5) .. " min" end
+	if minutes < 60 then return W.Lf("%d min", math.floor(minutes + 0.5)) end
 	local h = minutes / 60
-	return (h >= 10 and tostring(math.floor(h + 0.5)) or (("%.1f"):format(h):gsub("%.0$", ""))) .. " h"
+	return W.Lf("%s h", h >= 10 and tostring(math.floor(h + 0.5)) or (("%.1f"):format(h):gsub("%.0$", "")))
 end
 
 

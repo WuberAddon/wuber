@@ -568,8 +568,8 @@ end
 function DR.AutoRecordText()
 	local auto, wrong = DR.AutoRecord()
 	if auto <= 0 then return nil end
-	local noun = auto == 1 and "auto-invite" or "auto-invites"
-	return ("%d %s · %d wrong"):format(auto, noun, wrong)
+	-- (one whole key for each count form: "1 auto-invite · 0 wrong", "2 auto-invites · 1 wrong")
+	return W.Plural(auto, "%d auto-invite · %d wrong", "%d auto-invites · %d wrong", wrong)
 end
 
 ---------------------------------------------------------------------------

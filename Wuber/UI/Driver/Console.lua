@@ -561,9 +561,9 @@ function D.DrawConsoleSide(v)
 			local n = math.max(0, math.floor(N(info.n) or 0))
 			local countWords = W.Plural(n, "%d summon", "%d summons")
 			local nxt = info.rung and type(W.RANKS) == "table" and W.RANKS[info.rung + 1] or nil
-			local line = info.title .. " · " .. countWords
+			local line = W.L[info.title] .. " · " .. countWords -- (rank titles are English ids from W.RANKS: translated where drawn)
 			if nxt and info.nextAt then
-				line = line .. " · " .. W.Lf("%d to %s", N(info.toNext) or 0, nxt.title)
+				line = line .. " · " .. W.Lf("%d to %s", N(info.toNext) or 0, W.L[nxt.title])
 			end
 			local lineW = SIDE_W - 28 - RANK_EMBLEM_ROOM
 			local lines = 1

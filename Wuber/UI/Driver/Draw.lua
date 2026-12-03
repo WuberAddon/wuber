@@ -192,7 +192,7 @@ local function drawStatus(v)
 	end
 	-- 2+ stations: one price, each Warlock summons where they stand
 	local nst = #D.Stations()
-	v.fare.text:SetText(T.Code("gold") .. money(Price()) .. "|r to " .. (nst >= 2 and (nst .. " places") or Dest()))
+	v.fare.text:SetText(nst >= 2 and W.Plural(nst, "%2$s to %1$d place", "%2$s to %1$d places", T.Code("gold") .. money(Price()) .. "|r") or W.Lf("%s to %s", T.Code("gold") .. money(Price()) .. "|r", Dest()))
 	setShown(v.fare, not helper)
 	local rides, copper = D.Today()
 	s.gold:SetText(copper > 0 and money(copper) or "0g")
@@ -344,7 +344,7 @@ function D.ChipCount(m)
 	local sh = N(m.shards)
 	if m.role == "lock" and m.app == false then return W.L["no Wuber"], "muted" end
 	-- (design 1) a shard count is not a price: white, never gold (red at 0)
-	if m.role == "lock" and sh and sh >= 0 then return math.floor(sh) .. " shards", sh == 0 and "red" or "white" end
+	if m.role == "lock" and sh and sh >= 0 then return W.Lf("%d shards", math.floor(sh)), sh == 0 and "red" or "white" end
 	return "", "white"
 end
 
@@ -747,7 +747,7 @@ local function drawQueue(v, y, t)
 	if #list > n then
 		v.more:ClearAllPoints()
 		v.more:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -y)
-		v.more:SetText("+" .. (#list - n) .. " more")
+		v.more:SetText(W.Lf("+%d more", #list - n))
 		v.more:Show()
 		y = y + 20
 	else
@@ -1097,7 +1097,7 @@ local function drawProvider(v)
 			v.cards[i] = card
 		end
 		card.name:SetText(short(r.buyer))
-		card.info:SetText("to " .. (S(r.dest) or "?") .. "  ·  " .. money(r.price))
+		card.info:SetText(W.Lf("to %s", S(r.dest) or "?") .. "  ·  " .. money(r.price))
 		local st = S(r.stage) or S(r.state) or ""
 		card.state:SetText((st:gsub("^%l", string.upper)))
 		card:ClearAllPoints()

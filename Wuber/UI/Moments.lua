@@ -669,7 +669,7 @@ function UI.RankCard()
 		n = (type(W.RANKS) == "table" and type(W.RANKS[rung]) == "table" and N(W.RANKS[rung].at)) or 0
 	end
 	n = math.floor(n)
-	title = title or W.L["New title"]
+	title = title or "New title" -- (drawn through W.L below)
 	rankCard = rankCard or buildRankCard()
 	ui.rankCard = rankCard -- (UI.MayOpen reads it: nothing else opens over the title card)
 	local f = rankCard
@@ -677,7 +677,8 @@ function UI.RankCard()
 	f.prevSeen = N(r.cardSeen)
 	f.rankN = n
 	f.rankTitle = title
-	f.head:SetText(title)
+	-- (the rank title is an English id from W.RANKS, compared and posted in English: translated only where drawn)
+	f.head:SetText(W.L[title])
 	f.sub:SetText(W.Lf("%s verified summons", n))
 	r.cardSeen = rung
 	local Sh = UI.Share

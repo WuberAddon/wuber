@@ -88,7 +88,9 @@ DR.OPT_DEFAULTS = {
 -- as it was until the player changes one. Read them with DR.Opt(key); DR.SetOpt cleans them too.
 -- 2.3.0 round 9: showPass (riders see the ride passphrase; off by default, the author), shareNotes (customer
 -- notes go to this driver's own crew windows, Drive.Book)
-DR.OPT_LATE = { cutRule = "clicks", cutCaster = 40, watchBounty = true, showPass = false, shareNotes = true }
+-- (localisation) writeEnglish: on a translated client, Wuber's own whispers and group lines go out in English
+-- (Drive.Chat's DR.WritesEnglish; off by default, never shared with the crew)
+DR.OPT_LATE = { cutRule = "clicks", cutCaster = 40, watchBounty = true, showPass = false, shareNotes = true, writeEnglish = false }
 
 function DR.Opt(key)
 	local v = DR.opts()[key]

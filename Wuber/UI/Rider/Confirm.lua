@@ -726,7 +726,7 @@ local function tierChip(parent)
 			return
 		end
 		local name = type(W.TierName) == "function" and S(call(W.TierName, tier)) or T.TIER[tier].name
-		self:SetChip(name .. " rider", T.TIER[tier].colour)
+		self:SetChip(W.Lf("%s rider", name), T.TIER[tier].colour)
 		self:Show()
 	end
 	c:Hide()

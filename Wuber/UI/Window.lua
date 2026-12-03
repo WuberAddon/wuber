@@ -842,7 +842,7 @@ local function buildWindow()
 		end
 		UI.Toggle(false)
 	end)
-	T.Tip(close, W.L["Close"], "Hide Wuber. Your ride carries on; type /wuber to open it again.", "ANCHOR_BOTTOM")
+	T.Tip(close, W.L["Close"], W.L["Hide Wuber. Your ride carries on; type /wuber to open it again."], "ANCHOR_BOTTOM")
 	-- the tab bar: 56 high at the bottom of the screen, above the home strip; the sheet's flat colour, a line on top
 	-- (design 4, C) it lives in a strip of its own size that cuts it off: on its way out (a ride) it drops out of
 	-- sight there and never over the handset's foot

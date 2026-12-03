@@ -623,7 +623,7 @@ function DR.Plan()
 		for _, w in ipairs(pending) do
 			if add({ whisper(w.c, w.kind) }) then
 				marks[#marks + 1] = { kind = w.kind, c = w.c }
-				doing[#doing + 1] = (VERB[w.kind] or W.L["Tell"]) .. " " .. short(w.c.name)
+				doing[#doing + 1] = W.Lf("%s %s", VERB[w.kind] or W.L["Tell"], short(w.c.name)) -- ("Thank Ann": a language may put the name first)
 				says[#says + 1] = W.Lf("whispers %s %s", short(w.c.name), SAY[w.kind] or w.kind)
 				if w.kind == "thanks" or w.kind == "tip" then thanking[w.c.key] = true end
 			end

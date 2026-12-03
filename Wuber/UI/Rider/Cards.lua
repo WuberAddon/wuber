@@ -220,6 +220,8 @@ local function rankLook(c, rank)
 		c.rankTitle, c.rankTipBody = nil, nil
 		return
 	end
+	-- (the rank title is an English id from W.RANKS: translated only where drawn)
+	title = W.L[title]
 	local text = title .. " · " .. n
 	if not c.rankChip then
 		local chip = T.Badge(c, text, "muted")

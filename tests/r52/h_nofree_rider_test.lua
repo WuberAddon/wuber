@@ -11,9 +11,11 @@ end
 local function has(s, w) return s:find(w, 1, true) ~= nil end
 local ITEMS = {
 	{ "Wuber/UI/Moments.lua", "from this crew is free, up to", "from this crew costs nothing, up to the amount shown." },
-	{ "Wuber/UI/Moments.lua", '"One free summon"', '"One summon at no charge"' },
+	-- (localisation) the same words, now the start of whole-sentence keys (with the amount and the day in them)
+	{ "Wuber/UI/Moments.lua", '"One free summon"', 'W.L["One summon at no charge."]' },
+	{ "Wuber/UI/Moments.lua", '"One free summon', 'W.Lf("One summon at no charge, up to %s.", money(cover))' },
 	{ "Wuber/UI/Moments.lua", "Raincheck kept: one free summon from", "Raincheck kept: one summon at no charge from" },
-	{ "Wuber/UI/Rider/Booking.lua", '" is free"', '" costs nothing"' },
+	{ "Wuber/UI/Rider/Booking.lua", '" is free"', 'W.Lf("The %s costs nothing", noun)' },
 	{ "Wuber/UI/Rider/Confirm.lua", "is one free summon from this crew", "is one summon at no charge from this crew" },
 	{ "Wuber/UI/Rider/Done.lua", "for one free summon later instead.", "for one summon later at no charge instead." },
 	{ "Wuber/UI/Rider/Home.lua", "Your raid \194\183 free summons", "Your raid \194\183 summons at no charge" },
@@ -21,7 +23,7 @@ local ITEMS = {
 	{ "Wuber/UI/Rider/Home.lua", "accept when it pops. Free.", "accept when it pops. It costs nothing." },
 	{ "Wuber/UI/Rider/Ride.lua", 'or "Free")', 'or W.L["Nothing to pay"])' },
 	{ "Wuber/UI/Rider/Trips.lua", '"Free summons drivers gave you', '"Summons at no charge that drivers gave you' },
-	{ "Wuber/UI/Rider/Trips.lua", '": one free summon up to "', '": one summon at no charge, up to "' },
+	{ "Wuber/UI/Rider/Trips.lua", '": one free summon up to "', 'W.Lf("%s: one summon at no charge, up to %s", who, money(N(rc.cover) or 0))' },
 }
 test("r52 h: the rider screens say 'at no charge' or 'costs nothing', never free (F19-F32)", function()
 	for _, it in ipairs(ITEMS) do
@@ -31,7 +33,9 @@ test("r52 h: the rider screens say 'at no charge' or 'costs nothing', never free
 	end
 	local olds = { "is free, up to the amount", '"One free summon"', "Raincheck kept: one free summon", '" is free"',
 		"is one free summon from", "one free summon later instead", "raid \194\183 free summons", "runs free summons",
-		"pops. Free.", 'or "Free")', '"Free summons drivers', "one free summon up to" }
+		"pops. Free.", 'or "Free")', '"Free summons drivers', "one free summon up to",
+		-- (localisation) nor as a key: the same old words inside W.L / W.Lf
+		'"One free summon', '"The %s is free' }
 	local files = { "Moments", "Rider/Booking", "Rider/Confirm", "Rider/Done", "Rider/Home", "Rider/Ride", "Rider/Trips" }
 	for _, f in ipairs(files) do
 		local s = read("Wuber/UI/" .. f .. ".lua")

@@ -710,7 +710,7 @@ function DR.BellAlert(text)
 	placeCounter()
 	if W.Sound then W.Sound("alert") end
 	if type(FlashClientIcon) == "function" then pcall(FlashClientIcon) end
-	W.Print("|cfff9c53ealert|r: " .. text)
+	W.Print("|cfff9c53e" .. W.L["alert"] .. "|r: " .. text)
 	return true
 end
 

@@ -191,8 +191,8 @@ end
 function W.RiderLabel(tier, rides)
 	tier, rides = tonumber(tier) or 0, tonumber(rides)
 	local parts = {}
-	if tier >= 1 and tier <= 3 then parts[#parts + 1] = W.TierName(tier) .. " rider" end
-	if rides and rides > 0 then parts[#parts + 1] = rides .. (rides == 1 and " ride" or " rides") end
+	if tier >= 1 and tier <= 3 then parts[#parts + 1] = W.Lf("%s rider", W.TierName(tier)) end
+	if rides and rides > 0 then parts[#parts + 1] = W.Plural(rides, "%s ride", "%s rides") end
 	return table.concat(parts, " \194\183 ")
 end
 
@@ -243,7 +243,7 @@ function W.MilestoneInfo(id)
 	end
 	local n = type(id) == "string" and tonumber(id:match("^tier(%d)$"))
 	if n and W.TIERS[n] then
-		return { id = id, name = W.TIERS[n].name .. " rider", icon = "badge",
+		return { id = id, name = W.Lf("%s rider", W.TIERS[n].name), icon = "badge",
 			desc = W.Lf("Take %s rides.", W.TIERS[n].at) }
 	end
 	return nil

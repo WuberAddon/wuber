@@ -616,7 +616,7 @@ D.screens.blocked = function(parent)
 		end)
 		T.Tip(r.btn, W.L["Unblock"], W.L["They can ask you for summons again. Your crew is told too."])
 		r:EnableMouse(true)
-		T.Tip(r, function() return nameOf(r.entry and (r.entry.name or r.entry.key)) end, function() return W.Lf("Blocked: %s", S(r.entry and r.entry.reason) or W.L["no reason given"]) end)
+		T.Tip(r, function() return nameOf(r.entry and (r.entry.name or r.entry.key)) end, function() return W.Lf("Blocked: %s", W.L[S(r.entry and r.entry.reason)] or W.L["no reason given"]) end)
 		return r
 	end)
 	s.update = function()
@@ -638,7 +638,7 @@ D.screens.blocked = function(parent)
 				local ok, d = pcall(date, "%d %b", N(e.at))
 				when = ok and d or nil
 			end
-			r.why:SetText((S(e.reason) ~= "" and S(e.reason) or "blocked") .. (when and when ~= "" and (" · " .. when) or ""))
+			r.why:SetText((S(e.reason) ~= "" and W.L[S(e.reason)] or W.L["blocked"]) .. (when and when ~= "" and (" · " .. when) or ""))
 			local rowH = math.max(50, 27 + (r.why.paraH or 14) + 5)
 			r:SetHeight(rowH)
 			r:ClearAllPoints()

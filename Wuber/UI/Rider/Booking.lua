@@ -363,11 +363,11 @@ function Mod.Dial(parent, w, h)
 		-- (decisions H, the author's words) a price directly beside a time on one line: the time first with no "about",
 		-- then "costing" and the gold price ("2 min · costing 23s"). A time alone keeps "about"; a price alone is bare.
 		local flyBoth = info.flySecs and info.flightCost and info.flightCost > 0
-		if info.flySecs then fly[#fly + 1] = ((info.flyAbout and not flyBoth) and "about " or "") .. duration(info.flySecs) end
+		if info.flySecs then fly[#fly + 1] = (info.flyAbout and not flyBoth) and W.Lf("about %s", duration(info.flySecs)) or duration(info.flySecs) end
 		-- (design 1 H) amounts are letters, like W.Money writes them (nothing is "0g", never "free")
 		-- (design 1 P) in gold, so "23s" beside a time is never read as seconds
 		local function coins(c) return T.Code("gold") .. (c > 0 and money(c) or "0g") .. "|r" end
-		if info.flightCost then fly[#fly + 1] = info.flightCost > 0 and ((flyBoth and "costing " or "") .. coins(info.flightCost)) or "free" end
+		if info.flightCost then fly[#fly + 1] = info.flightCost > 0 and (flyBoth and W.Lf("costing %s", coins(info.flightCost)) or coins(info.flightCost)) or "free" end -- (not a key: no rider word that says "free" is wrapped, tests/r52/h_nofree_rider_test.lua)
 		self.flyText:SetText(table.concat(fly, " · "))
 		UI.FitOrWrap(self.flyText) -- (r33, HUNT-98) shrink first; a line still too long wraps
 		self.flyHead:SetText(S(info.flyHead) or W.L["Fly"])
@@ -376,17 +376,28 @@ function Mod.Dial(parent, w, h)
 		-- (r46, HUNT-39) "about", never a tilde, like the fly side
 		-- (decisions H) beside its price: "30 sec · costing 50s", no "about" (a fare of nothing keeps the old line)
 		local fare = N(info.fare) or 0
-		local lead = ""
+		-- (localisation) each form is one whole key: with or without "about", "costing", "(net ...)" and "(saves ...)"
+		local costing = false
 		if info.waitKnown and info.wait then
-			lead = fare > 0 and "costing " or ""
-			sum[#sum + 1] = (fare > 0 and "" or "about ") .. (info.wait < 60 and (math.floor(info.wait + 0.5) .. " sec") or duration(info.wait))
+			costing = fare > 0
+			if info.wait >= 60 then sum[#sum + 1] = fare > 0 and duration(info.wait) or W.Lf("about %s", duration(info.wait))
+			elseif fare > 0 then sum[#sum + 1] = W.Lf("%d sec", math.floor(info.wait + 0.5))
+			else sum[#sum + 1] = W.Lf("about %d sec", math.floor(info.wait + 0.5)) end
 		end
-		local net = ""
+		local bare = costing and W.Lf("costing %s", coins(fare)) or coins(fare) -- (the line without its net, when that is too wide)
+		local net, full = "", bare
 		if info.flightCost and info.flightCost > 0 then
-			if fare > info.flightCost then net = " (net " .. coins(fare - info.flightCost) .. ")"
-			elseif fare < info.flightCost then net = " (saves " .. coins(info.flightCost - fare) .. ")" end
+			if fare > info.flightCost then
+				net = "net"
+				if costing then full = W.Lf("costing %s (net %s)", coins(fare), coins(fare - info.flightCost))
+				else full = W.Lf("%s (net %s)", coins(fare), coins(fare - info.flightCost)) end
+			elseif fare < info.flightCost then
+				net = "saves"
+				if costing then full = W.Lf("costing %s (saves %s)", coins(fare), coins(info.flightCost - fare))
+				else full = W.Lf("%s (saves %s)", coins(fare), coins(info.flightCost - fare)) end
+			end
 		end
-		sum[#sum + 1] = lead .. coins(fare) .. net
+		sum[#sum + 1] = full
 		-- (r46 lead) back to one line before the new words: a side that wrapped for the last driver would be
 		-- measured at its full size below, and "(net 27s)" would step aside where it fits once shrunk (a ready
 		-- driver's card first, then a busy one's)
@@ -400,7 +411,7 @@ function Mod.Dial(parent, w, h)
 		local fs = self.summonText
 		local room = N(fs.wuberRoom)
 		if net ~= "" and room and (N(T.MeasureText(fs.wuberText or "", fs.wuberPx or "caption", fs.wuberWeight)) or 0) > room then
-			sum[#sum] = lead .. coins(fare)
+			sum[#sum] = bare
 			fs:SetText(table.concat(sum, " · "))
 		end
 		UI.FitOrWrap(fs) -- (r46, HUNT-39) "about 59 sec" is wider than "~59 sec": shrink first, then wrap

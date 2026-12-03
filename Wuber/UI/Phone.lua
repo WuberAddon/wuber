@@ -383,7 +383,7 @@ local function buildPhone(win)
 		end)
 	end
 	safeScript(home, "OnClick", function() UI.Toggle(false) end)
-	T.Tip(home, W.L["Close Wuber"], "Swipe home: hides the app. Your ride carries on; the minimap button or /wuber opens it again.", "ANCHOR_BOTTOM")
+	T.Tip(home, W.L["Close Wuber"], W.L["Swipe home: hides the app. Your ride carries on; the minimap button or /wuber opens it again."], "ANCHOR_BOTTOM")
 	ph.home = home
 
 	-- the bezel itself is a drag handle (left, right, bottom; the status bar covers the top)

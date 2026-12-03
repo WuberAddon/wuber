@@ -254,7 +254,7 @@ local function updateCue(v, R)
 		text, to = W.Lf("+%d more below", below), first
 		if items.nh then text = text .. " · " .. items.nhText end
 	elseif items.nh and items.nh > edge - reserve then
-		text, to = items.nhText .. " below", items.nh
+		text, to = W.Lf("%s below", items.nhText), items.nh
 	end
 	if not text or viewH <= 0 or D.PageOver(nil) then
 		b:Hide()
@@ -406,7 +406,7 @@ local function drawRaid(v, y, t)
 	if #q > n then
 		v.more:ClearAllPoints()
 		v.more:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -y)
-		v.more:SetText("+" .. (#q - n) .. " more")
+		v.more:SetText(W.Lf("+%d more", #q - n))
 		v.more:Show()
 		y = y + 20
 	else
@@ -467,7 +467,7 @@ local function drawRaid(v, y, t)
 			if #nh == 0 then
 				R.nhMore:SetText(nobodyAway())
 			elseif #nh > shown then
-				R.nhMore:SetText("+" .. (#nh - shown) .. " more")
+				R.nhMore:SetText(W.Lf("+%d more", #nh - shown))
 			else
 				R.nhMore:SetText("")
 			end

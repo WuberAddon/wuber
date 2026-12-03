@@ -58,7 +58,9 @@ local function dayName(n)
 	n = N(n)
 	if not n then return "?" end
 	local names = type(DR.WDAYS) == "table" and DR.WDAYS or WDAY
-	return S(names[n]) or WDAY[n % 7] or "?"
+	-- (DR.WDAYS keeps the English day names: translated here, where they are drawn; the keys are WDAY's literals)
+	local name = S(names[n])
+	return name and W.L[name] or WDAY[n % 7] or "?"
 end
 local ENOUGH = 30 -- open minutes a bar needs before it counts
 
@@ -81,9 +83,9 @@ end
 
 local function hoursText(minutes)
 	minutes = N(minutes) or 0
-	if minutes < 60 then return math.floor(minutes + 0.5) .. " min" end
+	if minutes < 60 then return W.Lf("%d min", math.floor(minutes + 0.5)) end
 	local h = minutes / 60
-	return (h >= 10 and tostring(math.floor(h + 0.5)) or (("%.1f"):format(h):gsub("%.0$", ""))) .. " h"
+	return W.Lf("%s h", h >= 10 and tostring(math.floor(h + 0.5)) or (("%.1f"):format(h):gsub("%.0$", "")))
 end
 
 local CHART_H, BAR_W, BAR_GAP = 96, 10, 3
@@ -763,7 +765,7 @@ D.screens.earnings = function(parent)
 		end
 		s.update()
 	end)
-	T.Tip(s.reset, W.L["Reset stats"], "Sets the counters of /wuber drive stats and of this session back to zero (click twice). The totals here come from the hour-by-hour log, which stays.")
+	T.Tip(s.reset, W.L["Reset stats"], W.L["Sets the counters of /wuber drive stats and of this session back to zero (click twice). The totals here come from the hour-by-hour log, which stays."])
 	local targetTip = W.L["The gold per open hour you aim for: the dotted line on the Earnings chart."]
 	local function getTarget() return N(opts().target) or 100000 end
 	local tr = T.Card(c, INNER, 94, { colour = "card", radius = 14, shadow = false })
@@ -778,7 +780,7 @@ D.screens.earnings = function(parent)
 	tr:EnableMouse(true)
 	T.Tip(tr, W.L["My target per hour"], targetTip)
 	-- (#264) the value's room is the widest value ("50g / hour") as the game draws it, about 6% over the font table, not a fixed 60
-	local targetLabelW = math.max(60, math.ceil((N(T.MeasureText("50g / hour", "sub", "bold")) or 56) * 1.08) + 4)
+	local targetLabelW = math.max(60, math.ceil((N(T.MeasureText(W.Lf("%dg / hour", 50), "sub", "bold")) or 56) * 1.08) + 4)
 	local sl = T.Slider(tr, INNER - 28, {
 		labelW = targetLabelW,
 		min = 10000, max = 500000, step = 10000, value = 100000, get = getTarget,

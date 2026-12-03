@@ -1096,7 +1096,7 @@ local function buildHome(body)
 		if ud then
 			u.key = ud.key
 			u.title:SetText(udest)
-			u.sub:SetText("with " .. ud.service .. (ud.state == "busy" and W.L[" · busy"] or ""))
+			u.sub:SetText(W.Lf("with %s", ud.service) .. (ud.state == "busy" and W.L[" · busy"] or ""))
 			u.price:SetText(money(ud.price))
 			u:ClearAllPoints()
 			u:SetPoint("TOPLEFT", content, "TOPLEFT", PAD, -s.listTop)

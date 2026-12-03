@@ -24,7 +24,7 @@ test("ui.driver.screens: contract (registered, no deps, public names and the hel
 		["W.Drive"] = "table", ["W.Driver"] = "table", ["D.screens"] = "table", ["UI.drive"] = "table",
 		["Mod.Char"] = "function", ["Mod.Pool"] = "function", ["Mod.Screen"] = "function", ["Mod.call"] = "function",
 		["Mod.dr"] = "function", ["Mod.inCombat"] = "function", ["Mod.money"] = "function", ["Mod.nameOf"] = "function",
-		["Mod.now"] = "function", ["Mod.opts"] = "function", ["Mod.para"] = "function", ["Mod.plural"] = "function",
+		["Mod.now"] = "function", ["Mod.opts"] = "function", ["Mod.para"] = "function",
 		["Mod.safeScript"] = "function", ["Mod.setShown"] = "function", ["Mod.short"] = "function", ["Mod.toast"] = "function",
 		["Mod.st"] = "table", ["Mod.INNER"] = "number", ["Mod.PAD"] = "number", ["Mod.WIDTH"] = "number",
 	})
@@ -50,11 +50,13 @@ end)
 -- guard: coverage, fable-2411 draft adopted in r52
 test("ui.driver.screens: plural and short, with the zero, one and custom-plural cases", function()
 	local w, r, W, Mod = rider()
-	eq(Mod.plural(1, "ride"), "1 ride", "one")
-	eq(Mod.plural(0, "ride"), "0 rides", "none is plural")
-	eq(Mod.plural(2, "shard"), "2 shards", "two")
-	eq(Mod.plural(3, "box", "boxes"), "3 boxes", "own plural")
-	eq(Mod.plural(1, "box", "boxes"), "1 box", "own plural, one")
+	-- (localisation) the same words, from W.Plural's two whole keys: no helper glues an English "s" any more
+	eq(Mod.plural, nil, "the gluing helper is gone")
+	eq(W.Plural(1, "%d ride", "%d rides"), "1 ride", "one")
+	eq(W.Plural(0, "%d ride", "%d rides"), "0 rides", "none is plural")
+	eq(W.Plural(2, "%d shard", "%d shards"), "2 shards", "two")
+	eq(W.Plural(3, "%d box", "%d boxes"), "3 boxes", "own plural")
+	eq(W.Plural(1, "%d box", "%d boxes"), "1 box", "own plural, one")
 	eq(Mod.short("Vex Shade"), "Vex", "the first name") -- Screens.lua short: W.Short
 	eq(Mod.short(nil), "?", "nil is a question mark, never an error")
 	eq(Mod.short(42), "?", "a number is not a name")

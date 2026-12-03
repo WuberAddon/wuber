@@ -233,7 +233,7 @@ local function Tooltip(pin)
 	-- the theme's Pioneer colour, as the badge and the app's map panel (UI.Rider.HomeMap)
 	if spec then add(spec.tip, spec.colour) end
 	local badge = BadgeInfo(d.badge)
-	if badge then add(badge.name .. " badge", "glow") end
+	if badge then add(W.Lf("%s badge", badge.name), "glow") end
 	local rank = W.Num(pin.rank ~= nil and pin.rank or d.rank)
 	if rank and rank >= 1 and type(W.RankOf) == "function" then
 		rank = math.floor(rank)

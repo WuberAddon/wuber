@@ -279,3 +279,48 @@ test("locale k lines: the greeting sent by itself goes out in German, in English
 	ok(en:find("; just open trade with any of us when you land.", 1, true), "the English greeting's end: " .. en)
 	eq(greeted(true, true), en, "a German client with the switch on sends the English client's bytes")
 end)
+
+-- the settings row of that switch (UI/Settings/Rows.lua): built only on a translated client
+local function openDriving(a, w)
+	a.W.UI.Toggle(true)
+	w:advance(3)
+	a.W.UI.OpenSettings("driving")
+	w:advance(1)
+	return a.W.UI.settings
+end
+
+test("locale k lines: Settings, Driving has the row Write to other players in English on a German client only, and it flips the language written", function()
+	local w = T.newWorld()
+	local a, DR = driver(w, true)
+	a.W.db.coach = true
+	a.W.L["Write to other players in English"] = "[de] Anderen Spielern auf Englisch schreiben"
+	local st = openDriving(a, w)
+	local t = st.controls["drive.writeEnglish"]
+	ok(t, "a German client has the row")
+	local row = t.row or t:GetParent()
+	eq(row.label:GetText(), "[de] Anderen Spielern auf Englisch schreiben", "the row's name, in German")
+	eq(t.on, false, "off by default")
+	eq(DR.Opt("writeEnglish"), false, "the default of the option")
+	eq(DR.Text("oops", DAN), "[de] Entschuldige Dan, die Einladung war mein Fehler!", "off: German")
+	ok(a:scrollIntoView(t), "the switch scrolls into view")
+	a:click(t)
+	w:advance(0.5)
+	eq(t.on, true, "on after a click")
+	eq(DR.opts().writeEnglish, true, "the option is saved on")
+	eq(DR.WritesEnglish(), true, "Wuber writes English now")
+	eq(DR.Text("oops", DAN), "Sorry Dan, that invite was my mistake. Have a good one!", "on: the English client's bytes")
+	a:click(t)
+	w:advance(0.5)
+	eq(DR.opts().writeEnglish, false, "off again after a second click")
+	eq(DR.Text("oops", DAN), "[de] Entschuldige Dan, die Einladung war mein Fehler!", "off again: German")
+	T.clean(w)
+
+	w = T.newWorld()
+	a, DR = driver(w, false)
+	a.W.db.coach = true
+	st = openDriving(a, w)
+	ok(st.controls["drive.autoReply"], "the English Driving page is built")
+	eq(st.controls["drive.writeEnglish"], nil, "an English client has no such row")
+	eq(DR.WritesEnglish(), true, "and writes English")
+	T.clean(w)
+end)

@@ -30,7 +30,7 @@ Mod.list = {
 	{ id = "trips_wrapped", driver = false, advanced = true, screen = "trips", target = "trips",
 		text = W.L["Trips keeps your ride history; Azeroth Wrapped sums up your month."] },
 	{ id = "check_game", driver = false, screen = "settings_check", target = "gear",
-		text = "Not sure it's working? Type /wuber test. Found a bug? /wuber bug." },
+		text = W.L["Not sure it's working? Type /wuber test. Found a bug? /wuber bug."] },
 	{ id = "drive_open", driver = true, screen = "drive", target = "go",
 		text = W.L["Press Open and riders come to you. The big button always says the next click."] },
 	{ id = "drive_setup", driver = true, screen = "drive_setup", target = "drive",

@@ -641,7 +641,7 @@ local function paintThree(w, c)
 		local n = pos[p.key]
 		r.name:SetText(p.me and W.Lf("You (%s)", short(p.name)) or short(p.name))
 		local bits = {}
-		if n == 1 then bits[#bits + 1] = W.L["main caster"] elseif n then bits[#bits + 1] = (n == 2 and W.L["casts second"]) or (n == 3 and W.L["casts third"]) or W.Lf("casts %dth", n) end
+		if n == 1 then bits[#bits + 1] = W.L["main caster"] elseif n then bits[#bits + 1] = (n == 2 and W.L["casts second"]) or (n == 3 and W.L["casts third"]) or W.Lf("casts %s", W.UI.Ordinal(n)) end
 		if not p.app then bits[#bits + 1] = W.L["no Wuber"] end
 		if N(p.shards) and p.app then bits[#bits + 1] = W.Plural(p.shards, "%d shard", "%d shards") end
 		if p.silent and p.app then bits[#bits + 1] = W.L["not heard lately"] end

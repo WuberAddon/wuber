@@ -136,7 +136,7 @@ local function tryNotice()
 		schedule(U.RETRY)
 		return false
 	end
-	t.tip = "A newer Wuber is out. Click to open Help at \"Where to get Wuber\", which shows the address and how to turn this note off (/wuber updates off)."
+	t.tip = W.L["A newer Wuber is out. Click to open Help at \"Where to get Wuber\", which shows the address and how to turn this note off (/wuber updates off)."]
 	shown = true
 	return true
 end
@@ -243,7 +243,7 @@ function Mod.Why()
 	local my, at, t = mine(), W.Num(s.at), wall()
 	if not (v and my and n > my) or not at or (t > 0 and t - at > U.FORGET) then return nil end
 	if shown then return W.Lf("Update notice: already shown this session (Wuber %s is out).", v) end
-	if not noticeOn() then return "Update notice: off (type /wuber updates on)." end
+	if not noticeOn() then return W.L["Update notice: off (type /wuber updates on)."] end
 	local why = busy()
 	if why == "combat" then return W.L["Update notice: not in combat."] end
 	if why == "toast" then return W.L["Update notice: waits for another message to close."] end

@@ -358,9 +358,10 @@ local function buildDone(body)
 		sp:ClearAllPoints()
 		sp:SetPoint("TOP", rate, "BOTTOM", 0, -14)
 		sp:Show()
-		local fl = adv and UI.FlightLine(rv, true, nil, true) or nil
-		-- the short form: "Flying: 23s · this summon really cost 37s" (round 9, S18: with coin icons, under a time)
-		if fl then s.flight:SetText((fl:gsub("^Flying here would cost ", W.L["Flying: "]))) end
+		-- the short form: "Flying: 23s · this summon really cost 37s" (round 9, S18: with coin icons, under a time);
+		-- UI.FlightLine's brief form, a whole key in every language
+		local fl = adv and UI.FlightLine(rv, true, nil, true, true) or nil
+		if fl then s.flight:SetText(fl) end
 		fitPill(fp)
 		fp:ClearAllPoints()
 		fp:SetPoint("TOP", sp, "BOTTOM", 0, -8)

@@ -824,7 +824,7 @@ local function keyRow(parent, y)
 	safeScript(set, "OnClick", function()
 		if inCombat() then UI.Toast(W.L["After the fight"], "warn") return end
 		st.capturing = true
-		set:SetLabel("Press...")
+		set:SetLabel(W.L["Press..."])
 		Try(cap, "EnableKeyboard", true)
 		Try(cap, "SetPropagateKeyboardInput", false)
 	end)
@@ -947,6 +947,8 @@ local function buildDriving(drive, dy)
 		W.L["Whispers once to a clear public request for your place. Once an hour per person; never in combat, a raid, an instance or a ride."])
 	st.notes = st.notes or {}
 	dy, st.notes.autoReply = noteUnder(st.controls["drive.autoReply"], dy, NOTES.replyNote) -- (quick wins)
+	-- (localisation) only on a translated client: an English client writes English anyway and has no such row
+	if W.Locale.Active() then dy = optToggle(drive, dy, "writeEnglish", W.L["Write to other players in English"], W.L["Whispers and group lines Wuber writes for you go out in English, for realms with players of many languages."], "") end
 	local function syncPortalRow()
 		local sw = st.controls and st.controls["drive.answerPortals"]
 		if not sw then return end

@@ -146,15 +146,17 @@ function UI.SummonWait(d)
 	return W.SUMMON_SECS or 30
 end
 
--- 1st, 2nd, 3rd, 4th, 11th, 22nd
+-- 1st, 2nd, 3rd, 4th, 11th, 22nd. The one place an ordinal is made: the English rule picks one of four keys, so a
+-- language writes its own ("%d." for all four in German).
 local function ordinal(n)
 	n = math.floor(N(n) or 0)
 	local tens, ones = n % 100, n % 10
-	local suffix = "th"
 	if tens < 11 or tens > 13 then
-		if ones == 1 then suffix = "st" elseif ones == 2 then suffix = "nd" elseif ones == 3 then suffix = "rd" end
+		if ones == 1 then return W.Lf("%dst", n) end
+		if ones == 2 then return W.Lf("%dnd", n) end
+		if ones == 3 then return W.Lf("%drd", n) end
 	end
-	return n .. suffix
+	return W.Lf("%dth", n)
 end
 UI.Ordinal = ordinal
 
@@ -380,7 +382,8 @@ do
 	-- a fresh quote) with price = what the rider would pay. done: past tense.
 	-- coins (round 9, S18): kept as a flag for the callers that sit next to times (the pay card, Done's pills);
 	-- design 1 H: the amounts are letters like everywhere ("23s", W.Money), not coin icons
-	function UI.FlightLine(rvOrDest, done, price, coins)
+	-- brief (with done): Done's pill, "Flying: 23s · this summon really cost 37s" (each form is its own whole key)
+	function UI.FlightLine(rvOrDest, done, price, coins, brief)
 		local cost, exact
 		if type(rvOrDest) == "table" then
 			cost, exact = UI.FlightQuote(rvOrDest)
@@ -398,14 +401,17 @@ do
 		-- (design 1 P) beside a time the amount is gold letters, so "23s" is never read as seconds
 		local function amt(c) return coins and (T.Code("gold") .. money(c) .. "|r") or money(c) end
 		if price > cost then
+			if done and brief then return W.Lf("Flying: %s · this summon really cost %s", amt(cost), amt(price - cost)), cost, exact end
 			if done then return W.Lf("Flying here would cost %s · this summon really cost %s", amt(cost), amt(price - cost)), cost, exact end
 			return W.Lf("Flying here costs %s · this summon really costs %s", amt(cost), amt(price - cost)), cost, exact
 		end
 		if price == cost then
+			if done and brief then return W.Lf("Flying: %s · the summon cost the same", amt(cost)), cost, exact end
 			if done then return W.Lf("Flying here would cost %s · the summon cost the same", amt(cost)), cost, exact end
 			return W.Lf("Flying here costs %s · the summon costs the same", amt(cost)), cost, exact
 		end
 		-- never a negative: the summon is the cheaper way
+		if done and brief then return W.Lf("Flying: %s · this summon saved you %s", amt(cost), amt(cost - price)), cost, exact end
 		if done then return W.Lf("Flying here would cost %s · this summon saved you %s", amt(cost), amt(cost - price)), cost, exact end
 		return W.Lf("Flying here costs %s · this summon saves you %s", amt(cost), amt(cost - price)), cost, exact
 	end

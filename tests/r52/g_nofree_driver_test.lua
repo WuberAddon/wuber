@@ -10,7 +10,7 @@ local function read(p)
 end
 
 local SWAPS = {
-	{ "Wuber/Drive/Commands.lua", "Raid summons: raiders who say 123 in raid chat are summoned, free.", "Raid summons: raiders who say 123 in raid chat are summoned at no charge.", 1 },
+	{ "Wuber/Drive/Commands.lua", "Raid summons: raiders who say 123 in raid chat are summoned, free.", "Raid summons: raiders who say 123 in raid chat are summoned at no charge.", 2 }, -- (localisation: two whole-sentence keys, with and without "Not yet: ...")
 	{ "Wuber/Net/Rides.lua", "This ride is free.", "This ride costs nothing, so there is nothing to pay.", 1 },
 	{ "Wuber/UI/Driver/Build.lua", "Free for your raid", "No charge for your raid", 1 },
 	{ "Wuber/UI/Driver/Build.lua", "one by one. Free, no adverts, no invites.", "one by one. No charge, no adverts, no invites.", 1 },
@@ -19,7 +19,9 @@ local SWAPS = {
 	{ "Wuber/UI/Driver/Customers.lua", "You gave them a free ride on", "You gave them a ride as a gift on", 2 },
 	{ "Wuber/UI/Driver/Customers.lua", "Click when you give this rider a free ride:", "Click when you give this rider a ride as a gift:", 2 },
 	{ "Wuber/UI/Driver/Customers.lua", ": you gave them a free ride.", ": you gave them a ride as a gift.", 2 },
-	{ "Wuber/UI/Driver/Draw.lua", "Free|r", "No charge|r", 1 },
+	-- (localisation) the same words, now a W.L key before the colour's end; neither old form may come back
+	{ "Wuber/UI/Driver/Draw.lua", "Free|r", 'W.L["No charge"] .. "|r"', 1 },
+	{ "Wuber/UI/Driver/Draw.lua", 'W.L["Free"]', 'W.L["No charge"] .. "|r"', 1 },
 	{ "Wuber/UI/Driver/Earnings.lua", "One free summon later, given instead", "One summon later at no charge, given instead", 1 },
 	{ "Wuber/UI/Driver/Mini.lua", "next raider. Free, for your own raid", "next raider. No charge, for your own raid", 1 },
 	{ "Wuber/UI/Driver/Mini.lua", "one free summon later. It counts", "one summon later at no charge. It counts", 1 },

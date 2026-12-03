@@ -13,8 +13,10 @@ local function has(p, s) return src(p):find(s, 1, true) ~= nil end
 
 test("words244 A1/A2: the public chat switch says riders, and its tooltip says it asks you once when you switch it on", function()
 	local s = "Wuber/UI/Settings/Rows.lua"
-	ok(has(s, '"drive.autoPublic", "Invite public chat riders"'), "label")
+	-- (localisation) the label is the same words, now a W.L key
+	ok(has(s, '"drive.autoPublic", W.L["Invite public chat riders"]'), "label")
 	ok(not has(s, '"drive.autoPublic", "Invite public chat buyers"'), "old label still there")
+	ok(not has(s, '"drive.autoPublic", W.L["Invite public chat buyers"]'), "old label still there, as a key")
 	ok(has(s, "On: invites riders in the public chat channels you read (see Chat channels) who name your place. Wuber can misread chat, so it asks you once when you switch this on. Off: click a name to invite."), "tooltip")
 end)
 
@@ -29,8 +31,12 @@ end)
 test("words244 A5/A6: Earnings day and total views say riders asked", function()
 	local s = src("Wuber/UI/Driver/Earnings.lua")
 	ok(not s:find('"buyer", "buyers") .. " asked"', 1, true), "old plural still there")
-	local _, n = s:gsub('"rider", "riders"%) %.%. " asked"', "")
-	ok(n == 2, "riders asked in day and total views: " .. n)
+	ok(not s:find('"%d buyer asked"', 1, true) and not s:find('"%d buyers asked"', 1, true), "old words still there, as a key")
+	-- (localisation) the same words, now W.Plural's two whole keys: once in the day view (d.asks), once in the total view (tot.asks)
+	ok(s:find('W.Plural(N(d.asks) or 0, "%d rider asked", "%d riders asked")', 1, true), "riders asked in the day view")
+	ok(s:find('W.Plural(N(tot.asks) or 0, "%d rider asked", "%d riders asked")', 1, true), "riders asked in the total view")
+	local _, n = s:gsub('"%%d rider asked", "%%d riders asked"%)', "")
+	ok(n >= 2, "riders asked in day and total views: " .. n)
 end)
 
 test("words244 A7: /wuber stats says riders seen", function()

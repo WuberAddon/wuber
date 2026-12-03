@@ -1922,7 +1922,7 @@ function DR.QueueTick(now)
 				DR.Remove(c, "timeout")
 				DR.inviteMisses = (DR.inviteMisses or 0) + 1
 				if DR.inviteMisses == 3 then
-					DR.Alert("Three invites in a row went unanswered. If those players never saw one, invite by hand (/invite Name): they still become riders.", "info")
+					DR.Alert(W.L["Three invites in a row went unanswered. If those players never saw one, invite by hand (/invite Name): they still become riders."], "info")
 				end
 			end
 		elseif state == "joined" or state == "summoning" or state == "waiting" then

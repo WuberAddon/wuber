@@ -46,7 +46,7 @@ D.STATE = {
 -- day): "30s" read as 30 silver next to "owes 50s"
 local function secs(n)
 	n = math.max(0, math.floor(n or 0))
-	if n >= 600 then return math.floor(n / 60) .. " min" end
+	if n >= 600 then return W.Lf("%d min", math.floor(n / 60)) end
 	return ("%d:%02d"):format(math.floor(n / 60), n % 60)
 end
 
@@ -64,8 +64,8 @@ end
 -- longest first: the row shows the first that fits (as a lead's chat line does), never a cut one. (The study's
 -- "summon declined: summon again?" needs 214 px at the smallest size; the widest row has 217 for a three-letter
 -- name, so it would never show: the rider is the subject here, as in "has the summon window" and "landed".)
-local ACCEPTED = { W.L["summon accepted"], "accepted" }
-local DECLINED = { W.L["declined: summon again?"], W.L["summon declined"], "declined" }
+local ACCEPTED = { W.L["summon accepted"], W.L["accepted"] }
+local DECLINED = { W.L["declined: summon again?"], W.L["summon declined"], W.L["declined"] }
 local SUMMON_FORMS = { [ACCEPTED[1]] = ACCEPTED, [DECLINED[1]] = DECLINED }
 local function summonSays(c, t, right)
 	local seen, since = dr("SummonSeen", c)
@@ -88,7 +88,7 @@ function D.Describe(c, t)
 	elseif s == "queued" then
 		return W.L["in the queue"], secs(t - (N(c.at) or t)), "muted"
 	elseif s == "invited" then
-		return "invited", secs(t - (N(c.invitedAt) or N(c.at) or t)), "muted"
+		return W.L["invited"], secs(t - (N(c.invitedAt) or N(c.at) or t)), "muted"
 	elseif s == "joined" then
 		local what, right, colour = summonSays(c, t)
 		if what then return what, right, colour end
@@ -106,14 +106,14 @@ function D.Describe(c, t)
 		local payee = D.PayeeName(c)
 		if c.payeeBlind and payee then return W.Lf("paid? ask %s", payee), W.Lf("owes %s", money(due(c))), "gold" end
 		if (N(c.paid) or 0) > 0 then return W.Lf("paid %s", money(c.paid)), W.Lf("owes %s", money(due(c))), "gold" end
-		return payee and W.Lf("landed · pays %s", payee) or "landed", W.Lf("owes %s", money(due(c))), "gold"
+		return payee and W.Lf("landed · pays %s", payee) or W.L["landed"], W.Lf("owes %s", money(due(c))), "gold"
 	elseif s == "paid" then
-		return c.gone and W.L["paid, left"] or "paid", (N(c.paid) or 0) > 0 and money(c.paid) or "", "glow"
+		return c.gone and W.L["paid, left"] or W.L["paid"], (N(c.paid) or 0) > 0 and money(c.paid) or "", "glow"
 	end
-	return "done", (N(c.paid) or 0) > 0 and money(c.paid) or "", "muted"
+	return W.L["done"], (N(c.paid) or 0) > 0 and money(c.paid) or "", "muted"
 end
 
-local SOURCE_TEXT = { whisper = "whisper", public = W.L["in chat"], manual = W.L["added by you"], group = W.L["in your group"] }
+local SOURCE_TEXT = { whisper = W.L["whisper"], public = W.L["in chat"], manual = W.L["added by you"], group = W.L["in your group"] }
 
 -- (2.3) The two words an app rider sees on their Found screen ("Violet Otter"), from
 -- the ride id (W.Passphrase, Net.Portal). Only for riders who booked through the app; nil
@@ -631,8 +631,7 @@ local function paintAgain(r, c)
 		return
 	end
 	local nth = before + 1
-	local suffix = (nth % 100 >= 11 and nth % 100 <= 13) and "th" or ({ "st", "nd", "rd" })[nth % 10] or "th"
-	r.again:SetChip(W.Lf("%s ride with you", nth .. suffix), "muted")
+	r.again:SetChip(W.Lf("%s ride with you", W.UI.Ordinal(nth)), "muted")
 	r.again:Show()
 end
 D.PaintAgain = paintAgain

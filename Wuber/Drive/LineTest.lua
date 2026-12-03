@@ -39,7 +39,15 @@ end
 -- The Careful gate's own reason, as one short plain phrase.
 local function why(reason)
 	if type(reason) ~= "string" or reason == "" then return W.L["not clear enough"] end
-	return reason
+	-- (Drive.Careful's reasons are English ids, matched in Drive.Queue: translated only here, where the tester
+	-- shows them; the keys are Careful's own literals)
+	local word = reason:match("^seller word: (.*)$")
+	if word then return W.Lf("seller word: %s", word) end
+	word = reason:match("^advert phrase: (.*)$")
+	if word then return W.Lf("advert phrase: %s", word) end
+	word = reason:match("^word not understood: (.*)$")
+	if word then return W.Lf("word not understood: %s", word) end
+	return W.L[reason]
 end
 
 -- What Auto mode would do with this chat line.

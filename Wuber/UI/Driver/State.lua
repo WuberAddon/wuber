@@ -9,7 +9,7 @@
 --   D.CrewShards
 -- Internals: Char, Crew, Dest, FOOT_H, HERO_H, IsOpen, IsPaused, IsWarlock, List, MAX_ROWS, N, PAD,
 --   PILL_H, Price, Provider, QROW_GAP, QROW_H, Queue, ROW_GAP, ROW_H, RaidMode, S, SLOT_H, SLOT_W,
---   STRIP_H, TOP_FIXED, advertOn, call, dr, inCombat, money, now, plural, safeScript, setShown, short,
+--   STRIP_H, TOP_FIXED, advertOn, call, dr, inCombat, money, now, safeScript, setShown, short,
 --   toast
 -- Uses: (none)
 -- Later: (none)
@@ -236,11 +236,9 @@ end
 -- (2.3) selling or raid summons: the console's page is "console" or "raid"
 W.Listen("DRIVE_MODE", function() W.Fire("PAGE") end)
 
-local function plural(n, one, many) return n == 1 and ("1 " .. one) or (n .. " " .. (many or (one .. "s"))) end
-
 D.kit.call, D.kit.dr, D.kit.now, D.kit.money, D.kit.short, D.kit.toast = call, dr, now, money, short, toast
 D.kit.Char, D.kit.IsWarlock, D.kit.Provider, D.kit.Price, D.kit.Dest = Char, IsWarlock, Provider, Price, Dest
-D.kit.safeScript, D.kit.plural, D.kit.inCombat = safeScript, plural, inCombat
+D.kit.safeScript, D.kit.inCombat = safeScript, inCombat
 D.kit.RaidMode, D.kit.List = RaidMode, List
 
 -- The stations: places where a crew summoner stands. 2+ = several stations.
@@ -583,7 +581,6 @@ Mod.dr = dr
 Mod.inCombat = inCombat
 Mod.money = money
 Mod.now = now
-Mod.plural = plural
 Mod.safeScript = safeScript
 Mod.setShown = setShown
 Mod.short = short

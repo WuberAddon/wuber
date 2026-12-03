@@ -584,7 +584,7 @@ function E.Command(text)
 	else
 		local s = E.Status()
 		say(s.on and W.Lf("Pioneer emblems: on, look %s. Art: %s.", lookLine(s.look), s.model) or W.Lf("Pioneer emblems: off, look %s. Art: %s.", lookLine(s.look), s.model))
-		say("/wuber emblem 1|2|3 picks the look; /wuber emblem preview [driver] shows it over your head; on|off; mine on|off.")
+		say(W.L["/wuber emblem 1|2|3 picks the look; /wuber emblem preview [driver] shows it over your head; on|off; mine on|off."])
 	end
 end
 

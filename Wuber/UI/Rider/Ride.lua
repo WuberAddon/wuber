@@ -957,7 +957,7 @@ local function buildFound(body)
 		end
 		card.avatar:SetVertexColor(T.RGB(creator and "goldDeep" or "accent"))
 		card.price:SetText(money(rv.price))
-		card.dest:SetText("to " .. rv.dest)
+		card.dest:SetText(W.Lf("to %s", rv.dest))
 		setShown(card, not paying)
 		-- progress
 		local reached = REACHED[rv.state] or 1
