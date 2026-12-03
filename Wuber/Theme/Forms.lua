@@ -782,7 +782,7 @@ end
 
 -- T.Para(parent, size, colour, width, weight): size is a T.SIZE name; a wrapping paragraph whose height follows its text
 -- (fs:SetPara(text) measures the lines, so nothing is cut off and nothing floats in a gap).
-local function paraLines(text, px, weight, room)
+local function paraLines(text, px, weight, room, slack)
 	local total = 0
 	for line in (tostring(text or "") .. "\n"):gmatch("([^\n]*)\n") do
 		local n, cur = 1, ""
@@ -790,7 +790,7 @@ local function paraLines(text, px, weight, room)
 			local try = cur == "" and word or (cur .. " " .. word)
 			-- (#265 #269 #270) 7% over the font table (was 4): the game draws small text about 6% wider than the font table (2.4.3 run 3);
 			-- a spare line costs a little height, a cut line loses words
-			if cur ~= "" and T.MeasureText(try, px, weight) * 1.07 > room then n, cur = n + 1, word else cur = try end
+			if cur ~= "" and T.MeasureText(try, px, weight) * (slack or 1.07) > room then n, cur = n + 1, word else cur = try end
 		end
 		total = total + n
 	end
@@ -806,7 +806,7 @@ function T.Para(parent, px, colour, width, weight)
 	Try(fs, "SetJustifyV", "TOP")
 	fs.paraW = width
 	function fs.SetPara(self, text)
-		local lines = paraLines(text, px, weight or "regular", self.paraW)
+		local lines = paraLines(text, px, weight or "regular", self.paraW, self.paraSlack)
 		Try(self, "SetMaxLines", lines + 1)
 		-- one line: as it always was; each further line adds the label's own step (its drawn size and line spacing)
 		local step = T.DrawnSize(px) + (tonumber(Try(self, "GetSpacing")) or T.Spacing(px))
@@ -904,6 +904,7 @@ local function rowLayout(row)
 	local sh = 0
 	if hasSub then
 		row.sub.paraW = room
+		row.sub.paraSlack = row.opts and row.opts.subSlack -- (a long paragraph that wraps late: a row may ask for a wider margin than the 7%)
 		row.sub:SetWidth(room)
 		sh = row.sub:SetPara(row.subText) + ROW.between
 		row.sub:Show()

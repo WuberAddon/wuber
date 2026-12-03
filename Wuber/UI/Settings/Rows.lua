@@ -776,7 +776,7 @@ local function buildNoteRows(drive, dy)
 	f:Sync()
 	-- the block that says plainly what riders see, above the starter list row
 	local sr
-	sr, y = row(drive, y + extra, LW.seenName, LW.seenText, LW.seenText)
+	sr, y = row(drive, y + extra, LW.seenName, LW.seenText, LW.seenText, nil, nil, { subSlack = 1.1 }) -- ~190 words: the wrap estimate runs one line short at 1366x768 and 1024x768
 	return y
 end
 
