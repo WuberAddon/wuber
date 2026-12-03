@@ -611,7 +611,8 @@ function W.OnLogin(fn) loginFns[#loginFns + 1] = fn end
 W.On("ADDON_LOADED", function(name)
 	if W.Plain(name) ~= ADDON then return end
 	W.InitDB()
-	-- the language gate's saved test switch (Core/Locale.lua): the game hands saved settings over only now
+	-- the saved choice of English and the language gate's saved test switch (Core/Locale.lua): the game hands saved
+	-- settings over only now
 	if type(W.Locale) == "table" and type(W.Locale.Saved) == "function" then W.Safe("locale", W.Locale.Saved, W.db) end
 end)
 

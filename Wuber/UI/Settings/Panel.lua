@@ -494,7 +494,9 @@ local function build(win)
 	end)
 	T.Tip(resetBtn, W.L["Reset"], W.L["Puts the window back at its usual place and size: the middle of the screen, or beside the chat box when the middle would cover it."])
 	st.controls.resetPos = resetBtn
-	y = RowsMod.themeRow(winSec, y) winSec.baseH = y + 6
+	y = RowsMod.themeRow(winSec, y)
+	y = RowsMod.languageRow(winSec, y) -- (2.5.0) "Show Wuber in English": no row on an English client
+	winSec.baseH = y + 6
 
 	-- This window: Advanced (Wide pages), then Check my game and its results card in a frame of their own,
 	-- so the check is the last row of the page in both modes, directly above the footer

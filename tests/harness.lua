@@ -6917,6 +6917,9 @@ function World:addClient(name, opts)
 		-- (localisation, Core/Locale.lua's language gate) opts.languageOn: this Wuber shows the client's language from
 		-- the first file on, as a language switched on for players does (W.Locale.ON); the game never sets it
 		if addon == "Wuber" and opts.languageOn then ns.languageOnForTests = true end
+		-- opts.languageOff = "deDE": that language is taken off the gate the way it is taken off for players, by
+		-- deleting its line from Locale.ON in Core/Locale.lua (a comment takes its place: the line numbers stay)
+		local languageOff = addon == "Wuber" and type(opts.languageOff) == "string" and opts.languageOff or nil
 		client.ns[addon] = ns
 		local savedName = addon == "Wuber" and "WuberDB" or (addon .. "DB")
 		if client.saved[addon] ~= nil then rawset(env, savedName, client.saved[addon]) end
@@ -6933,11 +6936,18 @@ function World:addClient(name, opts)
 			if file:match("%.lua$") then
 				if exists(path) then
 					local chunk, err
-					if client.rewrite then -- a test's changed source (tests/harness_draw.lua): never cached
+					local gateFile = languageOff ~= nil and file:gsub("\\", "/") == "Core/Locale.lua"
+					if client.rewrite or gateFile then -- a test's changed source (tests/harness_draw.lua): never cached
 						local fh = assert(io.open(path, "rb"))
 						local text = fh:read("*a")
 						fh:close()
-						chunk, err = loadstring(client.rewrite(addon, file, text) or text, "@" .. path)
+						text = client.rewrite and client.rewrite(addon, file, text) or text
+						if gateFile then
+							local n
+							text, n = text:gsub("\n\t" .. languageOff .. " = true,[^\n]*", "\n\t-- (" .. languageOff .. ": taken off by a test)", 1)
+							if n ~= 1 then error("languageOff: Locale.ON in Core/Locale.lua has no line of its own for " .. languageOff) end
+						end
+						chunk, err = loadstring(text, "@" .. path)
 					else
 						chunk, err = H.compiled(path)
 					end

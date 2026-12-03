@@ -27,11 +27,12 @@ local function packSource()
 	return packText
 end
 
--- a German client. gateOn: switched on for players from the first file on; otherwise the gate is shut while the files
--- load and the saved test switch (languageTest) turns German on at ADDON_LOADED
+-- a German client. gateOn: switched on for players from the first file on; otherwise German is taken off the gate
+-- (languageOff: English while the files load) and the saved test switch (languageTest) turns German on at ADDON_LOADED
 local function germanClient(w, gateOn)
 	local c = w:addClient(T.TESTCHAR, { spot = "Orgrimmar", class = "MAGE", money = 100000, locale = "deDE",
 		languageOn = gateOn or nil,
+		languageOff = (not gateOn) and "deDE" or nil,
 		saved = (not gateOn) and { Wuber = { languageTest = true } } or nil,
 		allowMissing = not T.HAVE_UI,
 		rewrite = function(addon, file, text)

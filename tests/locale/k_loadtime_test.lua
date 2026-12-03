@@ -1,14 +1,14 @@
 -- Load-time text (Core/Locale.lua): the language is picked while the files load (the gate, W.Locale.ON) and again at
--- ADDON_LOADED from what the player saved (W.Locale.Saved: the test switch, and a player's own choice of English).
--- A text looked up while a file LOADS (a table of labels at the top of a file) keeps the language of that moment, so
--- the saved choice cannot change it: such words stay English with the test switch on, and would stay German for a
--- player who asked for English. The rule these tests keep: no file reads W.L, W.LC, W.Lf or W.Plural while it loads;
+-- ADDON_LOADED from what the player saved (W.Locale.Saved: the test switch, and a player's own choice of English,
+-- WuberDB.showEnglish). A text looked up while a file LOADS (a table of labels at the top of a file) keeps the language
+-- of that moment, so the saved choice cannot change it: such words would stay English with the test switch on, and
+-- German for a player who asked for English. The rule these tests keep: no file reads W.L, W.LC, W.Lf or W.Plural while it loads;
 -- a table holds the English key and the text is looked up where it is drawn.
 --   1. the detector: a German client loads with every read recorded; the list of reads made from a file's top level
 --      (directly, or in a function the file calls as it loads) must be empty. It prints file:line and the key.
 --   2. the screens: a German client that loaded in German and then got English from W.Locale.Saved shows no German on
---      the Home list bar, the driver wizard and the Messages screen; one that loaded in English (the gate shut) and
---      got German from the saved test switch shows German there. Two controls (no switch after load) prove the
+--      the Home list bar, the driver wizard and the Messages screen; one that loaded in English (German taken off the
+--      gate) and got German from the saved test switch shows German there. Two controls (no switch after load) prove the
 --      screens show these words at all.
 -- A read made while W.Locale.Building() is true (the function a file hands to W.LWords, run at load and again at each
 -- language change) is allowed: it is how load-time words are kept right. The recorder learns Building from the lines
@@ -99,7 +99,7 @@ local function oneLine(s) return (s:gsub("\\", "\\\\"):gsub("\n", "\\n"):gsub("\
 test("locale k loadtime: no file looks a text up while it loads (a saved language choice could not change it)", function()
 	local note, reads, count, state = recorder()
 	local w = T.newWorld()
-	local c = w:addClient("Lockale", { spot = "Orgrimmar", class = "WARLOCK", money = 100000, locale = "deDE", languageOn = true,
+	local c = w:addClient("Lockale", { spot = "Orgrimmar", class = "WARLOCK", money = 100000, locale = "deDE",
 		allowMissing = not T.HAVE_UI,
 		prepare = function(env, client)
 			env.GetLocale = function() return "deDE" end
@@ -204,35 +204,18 @@ local function packSource()
 	return packText
 end
 
--- added to the end of Core/Locale.lua: the player's saved choice "show Wuber in English", read where the saved
--- test switch is read (W.Locale.Saved at ADDON_LOADED asks Locale.Wanted with the saved settings; while the files
--- load it is asked with nil and the language switched on for players, German, is used). When Wuber has that
--- setting, save it in the client's settings instead and drop this.
-local SAVED_ENGLISH = table.concat({
-	"",
-	"do",
-	"	local wanted = Locale.Wanted",
-	"	function Locale.Wanted(db)",
-	"		if db ~= nil then return 'enUS' end",
-	"		return wanted(db)",
-	"	end",
-	"end",
-	"",
-}, "\n")
-
--- A German client. atLoad: the language while the files load ("deDE": switched on for players; "enUS": the gate is
--- shut). saved: what W.Locale.Saved then picks ("enUS": the saved choice of English; "deDE": the saved test switch;
--- nil: nothing saved, the language of load time stays).
+-- A German client. atLoad: the language while the files load ("deDE": switched on for players; "enUS": German taken
+-- off the gate, the fake game's languageOff). saved: what W.Locale.Saved then picks ("enUS": the player's saved
+-- choice, Show Wuber in English; "deDE": the saved test switch; nil: nothing saved, the language of load time stays).
 local function germanClient(w, name, class, atLoad, saved)
 	local opts = { spot = "Orgrimmar", class = class, money = 100000, shards = 20, locale = "deDE", allowMissing = not T.HAVE_UI,
-		languageOn = (atLoad == "deDE") or nil,
-		saved = (saved == "deDE") and { Wuber = { languageTest = true } } or nil,
+		languageOff = (atLoad == "enUS") and "deDE" or nil,
+		saved = (saved == "deDE") and { Wuber = { languageTest = true } } or (saved == "enUS") and { Wuber = { showEnglish = true } } or nil,
 		prepare = function(env) env.GetLocale = function() return "deDE" end end,
 		rewrite = function(addon, file, text)
 			if addon ~= "Wuber" then return nil end
 			local f = file:gsub("\\", "/")
 			if f == "Locales/deDE.lua" then return text .. packSource() end
-			if f == "Core/Locale.lua" and saved == "enUS" then return text .. SAVED_ENGLISH end
 			return nil
 		end }
 	local c = w:addClient(name, opts)
@@ -301,7 +284,7 @@ end
 
 -- FAILS before the fix on (a) the Home list bar, (b) the driver wizard and (c) the Messages screen: their tables
 -- took German while the files loaded
-test("locale k loadtime: loaded in German, then English from the saved choice: list bar, wizard and Messages show no German", function()
+test("locale k loadtime: loaded in German, then English from the saved Show Wuber in English: list bar, wizard and Messages show no German", function()
 	none(screens("deDE", "enUS"), "German left after the saved choice of English")
 end)
 
@@ -316,18 +299,19 @@ test("locale k loadtime: control, German from the first file on: list bar, wizar
 	none(screens("deDE", nil), "a German client, switched on for players")
 end)
 
-test("locale k loadtime: control, the gate shut and nothing saved: list bar, wizard and Messages are English", function()
-	none(screens("enUS", nil), "a German client behind the gate")
+test("locale k loadtime: control, German off the gate and nothing saved: list bar, wizard and Messages are English", function()
+	none(screens("enUS", nil), "a German client whose language is off the gate")
 end)
 
 ---------------------------------------------------------------------------
 -- 3. W.LWords
 ---------------------------------------------------------------------------
 
--- a client behind the gate, German pack in, the made-up German from Locales/deDE.lua
+-- a client whose language is off the gate, German pack in, the made-up German from Locales/deDE.lua
 local function wordsClient(name, opts)
 	opts = opts or {}
 	opts.spot, opts.class, opts.locale = "Orgrimmar", "MAGE", "deDE"
+	opts.languageOff = "deDE"
 	opts.allowMissing = not T.HAVE_UI
 	opts.prepare = function(env) env.GetLocale = function() return "deDE" end end
 	opts.rewrite = opts.rewrite or function(addon, file, text)
@@ -341,7 +325,7 @@ test("locale k loadtime: W.LWords refills the same table when the language chang
 	local w, opts = wordsClient()
 	local c = w:addClient("Lockale", opts)
 	local W = c.W
-	eq(W.Locale.Code(), "enUS", "the gate is shut")
+	eq(W.Locale.Code(), "enUS", "the gate is shut for German")
 	-- (the pack was let go when the saved choice was read at ADDON_LOADED: hand one back, as gate_test.lua does)
 	W.Locale.Use("deDE", function(L) L["Open"] = MARK .. "Open" L["Sort: Price"] = MARK .. "Sort: Price" end)
 	W.Locale.Use("enUS")

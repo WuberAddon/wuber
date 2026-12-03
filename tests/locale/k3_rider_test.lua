@@ -29,7 +29,8 @@ local function packSource()
 	return table.concat(lines, "\n")
 end
 
--- opts: german = true (on from the first file), saved = true (English at load, the saved test switch turns German on)
+-- opts: german = true (on from the first file), saved = true (German taken off the gate: English at load, the saved
+-- test switch turns German on)
 local function client(w, opts)
 	opts = opts or {}
 	local o = { spot = "Orgrimmar", class = "MAGE", money = 100000, allowMissing = not T.HAVE_UI }
@@ -37,6 +38,7 @@ local function client(w, opts)
 		local extra = packSource()
 		o.locale = "deDE"
 		o.languageOn = opts.german or nil
+		o.languageOff = (not opts.german) and "deDE" or nil
 		o.saved = opts.saved and { Wuber = { languageTest = true } } or nil
 		o.prepare = function(env) env.GetLocale = function() return "deDE" end end
 		o.rewrite = function(addon, file, text)

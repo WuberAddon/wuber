@@ -30,10 +30,10 @@ local function packSource()
 	return packText
 end
 
--- A Warlock on a German client. The gate is shut while the files load (English); saved: the saved test switch is on,
+-- A Warlock on a German client. German is taken off the gate (languageOff: English while the files load); saved: the saved test switch is on,
 -- so German is picked at ADDON_LOADED, after every file has loaded.
 local function client(w, name, saved)
-	return w:addClient(name, { spot = "Orgrimmar", class = "WARLOCK", money = 100000, shards = 20, locale = "deDE",
+	return w:addClient(name, { spot = "Orgrimmar", class = "WARLOCK", money = 100000, shards = 20, locale = "deDE", languageOff = "deDE",
 		allowMissing = not T.HAVE_UI,
 		saved = saved and { Wuber = { languageTest = true } } or nil,
 		prepare = function(env) env.GetLocale = function() return "deDE" end end,
@@ -80,7 +80,7 @@ test("locale k3 driver2: a client that stays English shows the old English in th
 	local w = T.newWorld()
 	local c = client(w, "Lockale", false)
 	T.settle(w)
-	eq(c.W.Locale.Code(), "enUS", "the gate is shut")
+	eq(c.W.Locale.Code(), "enUS", "the gate is shut for German")
 	for _, e in ipairs(wordsList(c.W)) do eq(e[2](), e[3], e[1] .. ": English") end
 	T.clean(w)
 end)

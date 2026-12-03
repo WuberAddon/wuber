@@ -9,6 +9,12 @@ Languages: German (deDE), Spanish of Spain (esES), Latin American Spanish (esMX,
 line), French (frFR), Korean (koKR), Brazilian Portuguese (ptBR), Russian (ruRU), Simplified Chinese (zhCN),
 Traditional Chinese (zhTW). English clients (enUS, enGB) read the English. Another client (itIT) plays in English.
 
+All nine are switched on for players in `W.Locale.ON` (Core/Locale.lua), one line per language: deleting a line
+takes that one language off (its clients read English again, with no Settings row). A player who prefers English
+turns on "Show Wuber in English" in Settings (This window) or types `/wuber language off`, then reloads; it is saved
+as `WuberDB.showEnglish` and read at ADDON_LOADED. On a Russian, Korean or Chinese client that English is drawn in
+the client's own font, chosen while the files load, not in Inter.
+
 Every language is **machine translated, corrections welcome**: the translations were written by Claude (an AI)
 from KEYS.md and GLOSSARY.md, not yet read by a native speaker. A native speaker who corrects a file helps every
 player of that language: see "Translations" in CONTRIBUTING.md.
