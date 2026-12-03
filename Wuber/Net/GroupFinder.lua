@@ -35,7 +35,7 @@ local LISTED_KEEP = 600   -- seconds: a listed driver is forgotten after 10 minu
 GF.CATEGORY = nil
 
 -- Every player-facing word of this feature. ALL OF THESE ARE DRAFTS: none is approved wording (needs the maintainer).
-GF.DRAFT_WORDS = {
+GF.DRAFT_WORDS = W.LWords(function() return {
 	settingName = W.L["Group Finder (preview)"],                                        -- draft
 	settingHint = W.L["Find and be found through the game's Group Finder"],             -- draft
 	note = "Wuber summons to %s",                                                  -- draft: the short note the driver types by hand (%s = destination); must contain "Wuber" (handleResults)
@@ -52,7 +52,7 @@ GF.DRAFT_WORDS = {
 	nocategory = W.L["No Group Finder category found"],                                 -- draft: why the search button is off
 	nolfg = W.L["The Group Finder is not available"],                                   -- draft: why the search button is off
 	here = "here",                                                                 -- draft: the note's destination when the driver has none
-}
+} end)
 
 local pending, pendingToken = false, 0
 local listed = {}  -- listed[driverKey] = { zone, at }

@@ -17,7 +17,7 @@ local DrawMod = W.Mod("UI.Driver.Draw")
 local Crew, IsOpen, List, MAX_ROWS = StateMod.Crew, StateMod.IsOpen, StateMod.List, StateMod.MAX_ROWS
 local N, PAD, QROW_GAP, QROW_H = StateMod.N, StateMod.PAD, StateMod.QROW_GAP, StateMod.QROW_H
 local S, SLOT_W, call, dr = StateMod.S, StateMod.SLOT_W, StateMod.call, StateMod.dr
-local plural, safeScript, setShown, short = StateMod.plural, StateMod.safeScript, StateMod.setShown, StateMod.short
+local safeScript, setShown, short = StateMod.safeScript, StateMod.setShown, StateMod.short
 local toast = StateMod.toast
 local layChips = DrawMod.layChips
 local T = W.Theme
@@ -107,17 +107,18 @@ local function notHereRow(parent, w)
 		if not call(DR.RaidOn) then return end -- (AUD-173) dimmed until Start: nobody is queued, so no toast says so
 		local okAdd, why = call(DR.RaidAdd, name)
 		if okAdd == false then
-			toast(S(why) or ("Couldn't add " .. short(name)), "warn")
+			toast(S(why) or W.Lf("Couldn't add %s", short(name)), "warn")
 		else
-			toast(short(name) .. " is in the queue", "info")
+			toast(W.Lf("%s is in the queue", short(name)), "info")
 		end
 		D.Refresh(true)
 	end)
-	T.Tip(r.add, function() return "Queue " .. short(r.who) end,
+	T.Tip(r.add, function() return W.Lf("Queue %s", short(r.who)) end,
 		W.L["Adds them to the summon queue by hand. Only for someone who asked (in voice, say): nobody is queued who didn't ask."])
 	r:EnableMouse(true)
 	T.Tip(r, function() return S(r.who) or W.L["Raid member"] end, function()
-		return "In your raid but not where your summoners stand" .. (r.where and (" (in " .. r.where .. ")") or "") .. ". Tap + to queue them."
+		if r.where then return W.Lf("In your raid but not where your summoners stand (in %s). Tap + to queue them.", r.where) end
+		return W.L["In your raid but not where your summoners stand. Tap + to queue them."]
 	end)
 	return r
 end
@@ -250,10 +251,10 @@ local function updateCue(v, R)
 	if items.card and items.card > edge - CUE.GAP then
 		-- no pill over the card (see above)
 	elseif below > 0 then
-		text, to = "+" .. below .. " more below", first
+		text, to = W.Lf("+%d more below", below), first
 		if items.nh then text = text .. " · " .. items.nhText end
 	elseif items.nh and items.nh > edge - reserve then
-		text, to = items.nhText .. " below", items.nh
+		text, to = W.Lf("%s below", items.nhText), items.nh
 	end
 	if not text or viewH <= 0 or D.PageOver(nil) then
 		b:Hide()
@@ -385,7 +386,7 @@ local function drawRaid(v, y, t)
 	R.qHead:SetPoint("TOPLEFT", c, "TOPLEFT", PAD + 4, -y)
 	R.qHead:Show()
 	R.qCount:Show()
-	R.qCount:SetText(#q == 0 and "" or (plural(#q, "waiting", "waiting")))
+	R.qCount:SetText(#q == 0 and "" or (W.Plural(#q, "%d waiting", "%d waiting")))
 	y = y + 24
 	local n = math.min(#q, MAX_ROWS)
 	local cueRows = {}
@@ -405,7 +406,7 @@ local function drawRaid(v, y, t)
 	if #q > n then
 		v.more:ClearAllPoints()
 		v.more:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -y)
-		v.more:SetText("+" .. (#q - n) .. " more")
+		v.more:SetText(W.Lf("+%d more", #q - n))
 		v.more:Show()
 		y = y + 20
 	else
@@ -439,9 +440,9 @@ local function drawRaid(v, y, t)
 	if runner then
 		R.nhHead:ClearAllPoints()
 		R.nhHead:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -y)
-		R.nhHead.label:SetText("Not here (" .. #nh .. ")")
+		R.nhHead.label:SetText(W.Lf("Not here (%d)", #nh))
 		-- (round 30) no cue to an empty "Not here (0)": it would sit on the message above it
-		if #nh > 0 then R.cueItems.nh, R.cueItems.nhText = y + 28, "Not here (" .. #nh .. ")" end
+		if #nh > 0 then R.cueItems.nh, R.cueItems.nhText = y + 28, W.Lf("Not here (%d)", #nh) end
 		Try(R.nhHead.chev, "SetRotation", R.open and (math.pi / 2) or math.pi)
 		y = y + 34
 		if R.open then
@@ -466,7 +467,7 @@ local function drawRaid(v, y, t)
 			if #nh == 0 then
 				R.nhMore:SetText(nobodyAway())
 			elseif #nh > shown then
-				R.nhMore:SetText("+" .. (#nh - shown) .. " more")
+				R.nhMore:SetText(W.Lf("+%d more", #nh - shown))
 			else
 				R.nhMore:SetText("")
 			end
@@ -480,7 +481,7 @@ local function drawRaid(v, y, t)
 	for i = shown + 1, #R.nh do R.nh[i]:Hide() end
 	R.tonight:ClearAllPoints()
 	R.tonight:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -(y + 4))
-	R.tonight:SetText("Summoned tonight: " .. D.RaidTonight())
+	R.tonight:SetText(W.Lf("Summoned tonight: %s", D.RaidTonight()))
 	R.tonight:Show()
 	R.cueHolder:Show()
 	updateCue(v, R)
@@ -548,7 +549,7 @@ function D.DrawRaidSide(v, t)
 	local q = raidQueue()
 	p.qHead:ClearAllPoints()
 	p.qHead:SetPoint("TOPLEFT", c, "TOPLEFT", PAD + 4, -y)
-	p.qHead:SetText("Raiders (" .. #q .. ")")
+	p.qHead:SetText(W.Lf("Raiders (%d)", #q))
 	p.qCount:SetText(#q > 0 and W.L["click: summon next"] or "")
 	y = y + 26
 	for i = 1, math.max(#q, #p.rows) do
@@ -583,7 +584,7 @@ function D.DrawRaidSide(v, t)
 	if runner then
 		p.nhHead:ClearAllPoints()
 		p.nhHead:SetPoint("TOPLEFT", c, "TOPLEFT", PAD + 4, -y)
-		p.nhHead:SetText("Not here (" .. #nh .. ")")
+		p.nhHead:SetText(W.Lf("Not here (%d)", #nh))
 		y = y + 24
 		if #nh == 0 then
 			p.nhNone:ClearAllPoints()

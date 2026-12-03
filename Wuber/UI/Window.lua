@@ -228,18 +228,27 @@ local function notePage()
 	W.Fire("PAGE", key)
 end
 
-local TAB_TIPS = {
-	Ride = W.L["Find a Warlock and book a summon."],
-	Trips = W.L["Your rides, your rider level and the milestones you've earned."],
-	Drive = W.L["Sell summons: your driver console, crew, messages and earnings (Warlocks and their crews)."],
-}
+-- (the tab ids are written as string keys: each is also the key of the label drawn with W.L[name], see addTab)
+-- the drawn label of a tab id: each word is written out so the key is a literal; any other tab a file adds takes W.L[name]
+local function tabWord(name)
+	return name == "Ride" and W.L["Ride"] or name == "Trips" and W.L["Trips"] or name == "Drive" and W.L["Drive"]
+		or name == "Clickers" and W.L["Clickers"] or W.L[name]
+end
+
+local TAB_TIPS = W.LWords(function() return {
+	["Ride"] = W.L["Find a Warlock and book a summon."],
+	["Trips"] = W.L["Your rides, your rider level and the milestones you've earned."],
+	["Drive"] = W.L["Sell summons: your driver console, crew, messages and earnings (Warlocks and their crews)."],
+	-- (2.5.0) the Clickers tab's tip (UI.Clickers adds the tab at login)
+	Clickers = W.L["Warlocks who need people to click their portal. Offer to click for one."],
+} end)
 
 -- (design 2, C) The header zone and the tab bar: sizes in one table.
 local HEAD = { h = 56, bar = 56, btn = 32, gap = 8, edge = 16, foldW = 48, hitGap = 8, dragMin = 8, glyph = 22, level = 64, above = 700, splash = 70, row = 44, barTime = 0.28 }
 UI.HEAD_H = HEAD.h
 UI.TABBAR_H = HEAD.bar
 UI.HEAD_ROW = HEAD.row
-local TAB_GLYPH = { Ride = "ride", Trips = "clock", Drive = "wheel", Clickers = "portal" }
+local TAB_GLYPH = { ["Ride"] = "ride", ["Trips"] = "clock", ["Drive"] = "wheel", ["Clickers"] = "portal" }
 local pushed = {}
 
 local function headButtons()
@@ -442,7 +451,7 @@ local function tabButton(name)
 	b.glyph:SetPoint("TOP", b, "TOP", 0, -8)
 	b.label = T.Text(b, "caption", "offText", "CENTER", "medium")
 	b.label:SetPoint("BOTTOM", b, "BOTTOM", 0, 8)
-	b.label:SetText(W.L[name]) -- (the name stays the tab's English id; only the drawn label is in the client's language)
+	b.label:SetText(tabWord(name)) -- (the name stays the tab's English id; only the drawn label is in the client's language)
 	safeScript(b, "OnEnter", function(self) self.hover = true end)
 	safeScript(b, "OnLeave", function(self) self.hover = nil end)
 	-- the press look: the words and the glyph answer at once (T.Press plays the click)
@@ -454,7 +463,7 @@ local function tabButton(name)
 		if ui.settingsOpen and UI.CloseSettings then W.Safe("settings", UI.CloseSettings, true) end
 		W.Safe("tab", UI.SelectTab, self.tabName)
 	end)
-	T.Tip(b, W.L[name], TAB_TIPS[name] or ("Open the " .. name .. " tab."), "ANCHOR_TOP")
+	T.Tip(b, tabWord(name), TAB_TIPS[name] or W.Lf("Open the %s tab.", tabWord(name)), "ANCHOR_TOP")
 	setShown(b, tabShown(name))
 	return b
 end
@@ -835,7 +844,7 @@ local function buildWindow()
 		end
 		UI.Toggle(false)
 	end)
-	T.Tip(close, W.L["Close"], "Hide Wuber. Your ride carries on; type /wuber to open it again.", "ANCHOR_BOTTOM")
+	T.Tip(close, W.L["Close"], W.L["Hide Wuber. Your ride carries on; type /wuber to open it again."], "ANCHOR_BOTTOM")
 	-- the tab bar: 56 high at the bottom of the screen, above the home strip; the sheet's flat colour, a line on top
 	-- (design 4, C) it lives in a strip of its own size that cuts it off: on its way out (a ride) it drops out of
 	-- sight there and never over the handset's foot
@@ -1296,5 +1305,4 @@ W.Listen("DRIVE_BUTTON_STALE", function(on)
 	if on and win and type(win.Raise) == "function" then win:Raise() end
 end)
 
--- (2.5.0) the Clickers tab's tip (UI.Clickers adds the tab at login; set here, at the end, so no line above moves)
-TAB_TIPS.Clickers = W.L["Warlocks who need people to click their portal. Offer to click for one."]
+-- (2.5.0) the Clickers tab's tip is in TAB_TIPS above (it is rebuilt with the language)

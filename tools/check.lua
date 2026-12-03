@@ -49,7 +49,7 @@ local C = {}
 C.LIMITS = { localsWarn = 150, localsFail = 170, upvaluesWarn = 50, upvaluesFail = 60, sizeWarn = 1500, sizeFail = 2000 }
 
 -- generic load-time calls every module may make
-C.LOAD_OK = { ["W.Module"] = true, ["W.Mod"] = true, ["W.On"] = true, ["W.Listen"] = true, ["W.OnLogin"] = true }
+C.LOAD_OK = { ["W.Module"] = true, ["W.Mod"] = true, ["W.On"] = true, ["W.Listen"] = true, ["W.OnLogin"] = true, ["W.LWords"] = true }
 
 -- load-time calls that reach into another file today (REFACTOR-MAP fact 6), kept as they are:
 -- old file (its code wherever it lives now) -> the call made at its top level

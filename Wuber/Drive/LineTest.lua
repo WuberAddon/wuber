@@ -19,8 +19,14 @@ local Mod = W.Module("Drive.LineTest", { "Drive.Careful", "Drive.Service" })
 W.Drive = W.Drive or {}
 local DR = W.Drive
 
-local PAUSE_WORDS = { away = "you are away", instance = "you are in an instance", flight = "you are on a flight",
-	crew = "your crew is not complete" }
+-- (the pause word drawn in the reason: read in the client's language when it is shown)
+local function pauseWord(p)
+	if p == "away" then return W.L["you are away"] end
+	if p == "instance" then return W.L["you are in an instance"] end
+	if p == "flight" then return W.L["you are on a flight"] end
+	if p == "crew" then return W.L["your crew is not complete"] end
+	return p
+end
 
 local function money(copper)
 	return W.Money and W.Money(copper) or tostring(copper)
@@ -32,8 +38,16 @@ end
 
 -- The Careful gate's own reason, as one short plain phrase.
 local function why(reason)
-	if type(reason) ~= "string" or reason == "" then return "not clear enough" end
-	return reason
+	if type(reason) ~= "string" or reason == "" then return W.L["not clear enough"] end
+	-- (Drive.Careful's reasons are English ids, matched in Drive.Queue: translated only here, where the tester
+	-- shows them; the keys are Careful's own literals)
+	local word = reason:match("^seller word: (.*)$")
+	if word then return W.Lf("seller word: %s", word) end
+	word = reason:match("^advert phrase: (.*)$")
+	if word then return W.Lf("advert phrase: %s", word) end
+	word = reason:match("^word not understood: (.*)$")
+	if word then return W.Lf("word not understood: %s", word) end
+	return W.L[reason]
 end
 
 -- What Auto mode would do with this chat line.
@@ -43,16 +57,16 @@ end
 -- Nothing is sent or saved.
 function DR.WouldDo(text, source)
 	local isPublic = source ~= "whisper"
-	if type(text) ~= "string" or text:match("^%s*$") then return result("ignore", "nothing typed") end
+	if type(text) ~= "string" or text:match("^%s*$") then return result("ignore", W.L["nothing typed"]) end
 	if not (DR.on and DR.Role and DR.Role() == "driver" and DR.IsOpen and DR.IsOpen()) then
-		return result("ignore", "you are not online as a driver")
+		return result("ignore", W.L["you are not online as a driver"])
 	end
 	local opts = DR.opts and DR.opts() or {}
 	local pause = DR.AutoPauseReason and DR.AutoPauseReason() or nil
 	if isPublic then
-		if opts.watchPublic == false then return result("ignore", "you do not read public chat") end
-		if pause then return result("ignore", "paused: " .. (PAUSE_WORDS[pause] or pause)) end
-		if DR.HasGameLink and DR.HasGameLink(text) then return result("ignore", "a game link, not a request") end
+		if opts.watchPublic == false then return result("ignore", W.L["you do not read public chat"]) end
+		if pause then return result("ignore", W.Lf("paused: %s", pauseWord(pause))) end
+		if DR.HasGameLink and DR.HasGameLink(text) then return result("ignore", W.L["a game link, not a request"]) end
 	end
 	local verdict, reason
 	local priceRules = isPublic -- a whisper follows the price rules too, unless it is a Wuber rider's own request line
@@ -60,11 +74,11 @@ function DR.WouldDo(text, source)
 		verdict, reason = DR.Careful(text, "public")
 	else
 		local kind = DR.Classify(text)
-		if kind == "cancel" then return result("ignore", "a cancel; nothing is done by itself") end
-		if kind == "price" then return result("lead", "asks your price; waits for your click") end
-		if kind == "other" then return result("lead", "not a clear request; waits for your click") end
+		if kind == "cancel" then return result("ignore", W.L["a cancel; nothing is done by itself"]) end
+		if kind == "price" then return result("lead", W.L["asks your price; waits for your click"]) end
+		if kind == "other" then return result("lead", W.L["not a clear request; waits for your click"]) end
 		if DR.WuberLine(text) then
-			verdict, reason = "invite", "a Wuber rider's request"
+			verdict, reason = "invite", W.L["a Wuber rider's request"]
 		else
 			verdict, reason = DR.Careful(text, "whisper")
 			priceRules = not tostring(reason):find("^seller")
@@ -74,7 +88,7 @@ function DR.WouldDo(text, source)
 	-- (the public reader treats a portal request for one place we serve like a request)
 	if isPublic and verdict ~= "invite" and opts.answerPortals ~= false and opts.autoReply ~= false and DR.PortalAsk then
 		portal = DR.PortalAsk(text)
-		if portal then verdict, reason = "invite", "a portal request for " .. tostring(portal) end
+		if portal then verdict, reason = "invite", W.Lf("a portal request for %s", tostring(portal)) end
 	end
 	if verdict == "ignore" then return result("ignore", why(reason)) end
 	-- the price rules (public chat, and whispers that clearly ask)
@@ -82,25 +96,25 @@ function DR.WouldDo(text, source)
 	if priceRules and DR.OfferDeal then
 		local what, offered, mine = DR.OfferDeal(text, portal)
 		if what == "skip" then
-			return result("skip", "offers " .. money(offered) .. ", below " .. money(mine))
+			return result("skip", W.Lf("offers %s, below %s", money(offered), money(mine)))
 		elseif what == "deal" then
-			note = "at their price, " .. money(offered)
+			note = W.Lf("at their price, %s", money(offered))
 		end
 	end
 	if verdict == "invite" and not isPublic and DR.AskedFor and not (DR.MultiStation and DR.MultiStation()) then
 		-- (the real whisper reader: DR.Request holds a whisper naming only a place we don't serve as a lead)
 		local want = DR.AskedFor(text)
 		if want == "elsewhere" or want == "unclear" then
-			return result("lead", "asks for another place; waits for your click", note)
+			return result("lead", W.L["asks for another place; waits for your click"], note)
 		end
 	end
 	if verdict == "invite" then
 		if isPublic and not opts.autoPublic then
-			return result("lead", "clear request; Invite public chat riders is off", note)
+			return result("lead", W.L["clear request; Invite public chat riders is off"], note)
 		end
-		if pause then return result("lead", "clear request; waits while " .. (PAUSE_WORDS[pause] or pause), note) end
+		if pause then return result("lead", W.Lf("clear request; waits while %s", pauseWord(pause)), note) end
 		if not isPublic and not opts.autoInvite then
-			return result("lead", "clear request; you invite riders yourself", note)
+			return result("lead", W.L["clear request; you invite riders yourself"], note)
 		end
 		return result("invite", why(reason), note)
 	end

@@ -14,7 +14,7 @@ local Mod = W.Module("UI.Driver.Crew", { "UI.Driver.Screens", "UI.Driver.Wizard"
 local ScreensMod = W.Mod("UI.Driver.Screens")
 local WizardMod = W.Mod("UI.Driver.Wizard")
 local INNER, PAD, Pool, Screen = ScreensMod.INNER, ScreensMod.PAD, ScreensMod.Pool, ScreensMod.Screen
-local call, dr, nameOf, opts, para, plural = ScreensMod.call, ScreensMod.dr, ScreensMod.nameOf, ScreensMod.opts, ScreensMod.para, ScreensMod.plural
+local call, dr, nameOf, opts, para = ScreensMod.call, ScreensMod.dr, ScreensMod.nameOf, ScreensMod.opts, ScreensMod.para
 local safeScript, setShown, short, st = ScreensMod.safeScript, ScreensMod.setShown, ScreensMod.short, ScreensMod.st
 local toast = ScreensMod.toast
 local ROLE_TEXT, addByName, offer, paintPerson = WizardMod.ROLE_TEXT, WizardMod.addByName, WizardMod.offer, WizardMod.paintPerson
@@ -68,16 +68,16 @@ local function stationRow(parent)
 	r.toggle = T.Toggle(r, true, function(on)
 		if r.placeName then
 			dr("SetStation", r.placeName, on)
-			toast(on and W.Lf("Summoning at %s again", r.placeName) or W.Lf("No more riders for %s", r.placeName), "info")
+			toast(on and W.Lf("Summoning at %s again", W.PlaceLabel(r.placeName)) or W.Lf("No more riders for %s", W.PlaceLabel(r.placeName)), "info")
 			D.Refresh(true)
 		end
 	end)
 	r.toggle:SetPoint("RIGHT", r, "RIGHT", 0, 0)
 	T.Tip(r.toggle, W.L["Summon here"], function()
-		return W.Lf("On: riders who want %s are summoned there. Off: they're told the places you do summon to.", tostring(r.placeName))
+		return W.Lf("On: riders who want %s are summoned there. Off: they're told the places you do summon to.", tostring(W.PlaceLabel(r.placeName)))
 	end)
 	r:EnableMouse(true)
-	T.Tip(r, function() return r.placeName or W.L["Station"] end, function() return r.tipText end)
+	T.Tip(r, function() return W.PlaceLabel(r.placeName) or W.L["Station"] end, function() return r.tipText end)
 	return r
 end
 
@@ -86,7 +86,7 @@ local function whoText(st)
 	for _, k in ipairs(type(st.summoners) == "table" and st.summoners or {}) do names[#names + 1] = short(nameOf(k)) end
 	local helpers = type(st.helpers) == "table" and #st.helpers or 0
 	local t = #names > 0 and table.concat(names, ", ") or W.L["no summoner"]
-	if helpers > 0 then t = t .. " + " .. plural(helpers, "helper") end
+	if helpers > 0 then t = t .. " + " .. W.Plural(helpers, "%d helper", "%d helpers") end
 	return t
 end
 
@@ -122,10 +122,10 @@ end
 local function spaceOwn(r)
 	r:SetHeight(CARD_H + fitSub(r))
 	if not (r.own and r.ownLabel and r.own:IsShown()) then return end
-	local right = (r.btn and r.btn:IsShown()) and 110 or 20
+	local right = (r.btn and r.btn:IsShown()) and ((N(r.btn:GetWidth()) or 84) + 26) or 20 -- (w4) 110 for the usual 84 wide button
 	r.own:ClearAllPoints()
 	r.own:SetPoint("RIGHT", r, "RIGHT", -right, 8)
-	r.ownLabel:SetWidth(72) -- (design 3) "my account" measures 65 at the smallest size
+	r.ownLabel:SetWidth(r.ownW or 72) -- (design 3) "my account" measures 65 at the smallest size
 	r.ownLabel:ClearAllPoints()
 	r.ownLabel:SetPoint("TOP", r.own, "BOTTOM", 0, -4)
 end
@@ -157,7 +157,7 @@ local function drawStations(s, c, y, captain)
 		local ready = D.StationReady and D.StationReady(st)
 		local on = st.open ~= false
 		r.placeName = S(st.place)
-		r.place:SetText(S(st.place))
+		r.place:SetText(W.PlaceLabel(S(st.place))) -- (w4) the client's own name of a city or zone; r.placeName stays the English identity
 		r.place:SetTextColor(T.RGB(on and "white" or "muted"))
 		r.who:SetText(whoText(st) .. (on and (ready and W.L[" · ready"] or W.L[" · riders bring a friend"]) or W.L[" · off"]))
 		r.dot:SetVertexColor(T.RGB(not on and "off" or (ready and "glow" or "muted")))
@@ -241,7 +241,7 @@ D.screens.crew = function(parent)
 	local cr = splitCard(c, W.L["Casters' part"], W.L["with the By clicks rule"], casterTip, 94)
 	local csl = T.Slider(cr, INNER - 28, {
 		min = 0, max = 100, step = 5, value = 40, get = getCaster,
-		format = function(v) return math.floor(v + 0.5) .. "%" end,
+		format = function(v) return W.Lf("%d%%", math.floor(v + 0.5)) end,
 		onChange = function(v) setOpt("cutCaster", v) end,
 	})
 	csl.holder:SetPoint("TOPLEFT", cr, "TOPLEFT", 14, -44)
@@ -295,7 +295,7 @@ D.screens.crew = function(parent)
 					local offline = m.here ~= false and dr("CrewOffline", m.key) == true
 					if m.here == false then bits[#bits + 1] = W.L["not in your group"]
 					elseif offline then bits[#bits + 1] = W.L["offline"] end
-					if m.role == "lock" and N(m.shards) then bits[#bits + 1] = plural(m.shards, "shard") end
+					if m.role == "lock" and N(m.shards) then bits[#bits + 1] = W.Plural(m.shards, "%d shard", "%d shards") end
 					-- (round 13, I18) with news to give, the role words go (the icon and the tooltip say the role):
 					-- 'Summons and clicks · not in your ...' was cut
 					if #bits > 1 then table.remove(bits, 1) end
@@ -345,7 +345,8 @@ D.screens.crew = function(parent)
 					paintPerson(r, p, "add")
 					r:ClearAllPoints()
 					r:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -y)
-					y = y + 56
+					-- (w4) a row that grew for a wrapped line moves the next one down, only while Wuber shows another language: English rows step 56 as they always did
+					y = y + ((W.Locale and W.Locale.Active and W.Locale.Active()) and math.max(56, (N(r:GetHeight()) or 50) + 6) or 56)
 				end
 			else
 				s.head2:Hide()

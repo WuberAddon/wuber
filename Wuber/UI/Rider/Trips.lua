@@ -169,9 +169,9 @@ local function buildCell(parent, i)
 		local how = S(m.desc) or ""
 		if self.earned then
 			local when = day(self.earnedAt)
-			return (when and ("Earned on " .. when .. ". ") or W.L["Earned. "]) .. how
+			return (when and W.Lf("Earned on %s. ", when) or W.L["Earned. "]) .. how
 		end
-		return "How to earn: " .. how
+		return W.Lf("How to earn: %s", how)
 	end)
 	return c
 end
@@ -198,14 +198,14 @@ local function buildRow(parent)
 		r.stars[i] = st
 	end
 	r:EnableMouse(true)
-	T.Tip(r, function(self) return self.trip and ("To " .. (S(self.trip.dest) or "?")) end, function(self)
+	T.Tip(r, function(self) return self.trip and W.Lf("To %s", W.PlaceLabel(S(self.trip.dest) or "?")) end, function(self)
 		local t = self.trip
 		if not t then return nil end
-		local parts = { "With " .. (S(t.driver) or W.L["a driver"]) .. (day(t.at) and (" on " .. day(t.at)) or "") .. "." }
+		local parts = { day(t.at) and W.Lf("With %s on %s.", S(t.driver) or W.L["a driver"], day(t.at)) or W.Lf("With %s.", S(t.driver) or W.L["a driver"]) }
 		local saved = N(t.saved)
-		if saved and saved > 0 then parts[#parts + 1] = "Saved about " .. UI.Duration(saved) .. " of flying." end
+		if saved and saved > 0 then parts[#parts + 1] = W.Lf("Saved about %s of flying.", UI.Duration(saved)) end
 		local stars = N(t.stars)
-		parts[#parts + 1] = stars and ("You gave " .. stars .. (stars == 1 and " star." or " stars.")) or W.L["Not rated."]
+		parts[#parts + 1] = stars and W.Plural(stars, "You gave %s star.", "You gave %s stars.") or W.L["Not rated."]
 		return table.concat(parts, " ")
 	end)
 	return r
@@ -431,17 +431,17 @@ local function fillLevel(st)
 	from, nextAt = N(from) or 0, N(nextAt)
 	local look = T.TIER[tier] or T.TIER[0]
 	local name = type(W.TierName) == "function" and S(call(W.TierName, tier)) or look.name
-	lv.title:SetText(tier >= 1 and (name .. " Rider") or W.L["New rider"])
-	local rideText = rides .. (rides == 1 and " ride" or " rides")
+	lv.title:SetText(tier >= 1 and W.Lf("%s Rider", name) or W.L["New rider"])
+	local rideText = W.Plural(rides, "%s ride", "%s rides")
 	if nextAt then
 		local need = math.max(0, nextAt - rides)
 		local nextName = (T.TIER[tier + 1] and T.TIER[tier + 1].name) or W.L["the next level"]
 		if type(W.TierName) == "function" then nextName = S(call(W.TierName, tier + 1)) or nextName end
-		lv.sub:SetText(rideText .. " · " .. need .. " more to " .. nextName)
+		lv.sub:SetText(rideText .. " · " .. W.Lf("%s more to %s", need, nextName))
 		local span = math.max(1, nextAt - from)
 		lv.bar:SetValue((rides - from) / span, true)
 	else
-		lv.sub:SetText(rideText .. " · the top level. Legend.")
+		lv.sub:SetText(rideText .. " · " .. W.L["the top level. Legend."])
 		lv.bar:SetValue(1, true)
 	end
 	local colour = tier >= 1 and look.colour or "raised"
@@ -459,22 +459,23 @@ local function fillHero(st)
 	local h = tr.hero
 	-- "4g 12s saved vs flying · 12 rides across 5 places" (flight costs: exact only, else what
 	-- the time is worth, else just the rides)
-	local cap = st.rides > 0 and (st.rides .. (st.rides == 1 and " ride" or " rides") .. " across " .. st.places .. (st.places == 1 and " place" or " places"))
+	local cap = st.rides > 0 and W.Lf("%s across %s", W.Plural(st.rides, "%s ride", "%s rides"), W.Plural(st.places, "%s place", "%s places"))
 		or W.L["Your first ride starts the count"]
 	local flight
 	if UI.FlightSavedLine then flight = select(2, UI.FlightSavedLine()) end
-	local worth = st.savedValue > 0 and ("worth " .. roundMoney(st.savedValue) .. " of your time") or nil
+	local worth = st.savedValue > 0 and W.Lf("worth %s of your time", roundMoney(st.savedValue)) or nil
 	if flight then
-		cap = roundMoney(flight) .. " saved vs flying · " .. cap
+		cap = W.Lf("%s saved vs flying · %s", roundMoney(flight), cap)
 	elseif worth then
 		cap = cap .. " · " .. worth
 	end
 	h.cap:SetText(cap)
 	local into = st.saved % 3600
-	h.tip = "Flying you didn't have to do, added up over every ride (" .. math.ceil((3600 - into) / 60) .. " min to "
-		.. (math.floor(st.saved / 3600) + 1) .. "h)" .. (worth and (", " .. worth) or "")
-		.. (flight and (". What the flight masters would have charged for the same trips: " .. money(flight)) or "")
-		.. ". Your time's worth is in Settings."
+	local mToNext, hNext = math.ceil((3600 - into) / 60), math.floor(st.saved / 3600) + 1
+	if worth then h.tip = W.Lf("Flying you didn't have to do, added up over every ride (%s min to %sh), %s.", mToNext, hNext, worth)
+	else h.tip = W.Lf("Flying you didn't have to do, added up over every ride (%s min to %sh).", mToNext, hNext) end
+	if flight then h.tip = h.tip .. " " .. W.Lf("What the flight masters would have charged for the same trips: %s.", money(flight)) end
+	h.tip = h.tip .. " " .. W.L["Your time's worth is in Settings."]
 	-- count up when the tab opens (or the number grows); else just show it
 	if tr.fresh or (h.target and st.saved > h.target) then
 		h.from = tr.fresh and 0 or (h.shown or h.target or 0)
@@ -491,11 +492,11 @@ function UI.TripsHabits(raw)
 	raw = raw or (type(W.Stats) == "function" and call(W.Stats)) or {}
 	local out = {}
 	local streak = N(raw.streakDays) or 0
-	out[2] = streak >= 2 and (streak .. "-day ride streak · ride tomorrow to keep it") or nil
+	out[2] = streak >= 2 and W.Lf("%s-day ride streak · ride tomorrow to keep it", streak) or nil
 	local favN, fav = N(raw.favouriteCount) or 0, S(raw.favouriteDriver)
-	out[1] = (fav and favN >= 2) and ("Your go-to driver: " .. W.Short(fav) .. " · " .. favN .. " rides") or nil
+	out[1] = (fav and favN >= 2) and W.Lf("Your go-to driver: %s · %s rides", W.Short(fav), favN) or nil
 	local spent = N(raw.spent) or 0
-	out[3] = spent > 0 and ("Spent " .. money(spent) .. " on summons in all") or nil
+	out[3] = spent > 0 and W.Lf("Spent %s on summons in all", money(spent)) or nil
 	out[4] = UI.FlightSavedLine and UI.FlightSavedLine() or nil
 	return out
 end
@@ -506,11 +507,11 @@ function UI.TripsChips(raw)
 	raw = raw or (type(W.Stats) == "function" and call(W.Stats)) or {}
 	local out = {}
 	local favN, fav = N(raw.favouriteCount) or 0, S(raw.favouriteDriver)
-	out[1] = (fav and favN >= 2) and ("Go-to: " .. W.Short(fav) .. " (" .. favN .. ")") or nil
+	out[1] = (fav and favN >= 2) and W.Lf("Go-to: %s (%s)", W.Short(fav), favN) or nil
 	local streak = N(raw.streakDays) or 0
-	out[2] = streak >= 2 and (streak .. "-day streak") or nil
+	out[2] = streak >= 2 and W.Lf("%s-day streak", streak) or nil
 	local spent = N(raw.spent) or 0
-	out[3] = spent > 0 and ("Spent " .. money(spent)) or nil
+	out[3] = spent > 0 and W.Lf("Spent %s", money(spent)) or nil
 	return out
 end
 
@@ -603,7 +604,7 @@ local function fillRound8(top)
 	local list = UI.RaincheckList()
 	if #list > 0 then
 		local ch = tr.rain
-		ch.text:SetText("Rainchecks (" .. #list .. ")")
+		ch.text:SetText(W.Lf("Rainchecks (%s)", #list))
 		ch:SetSize(INNER, 44)
 		ch.text:SetWidth(INNER - 60)
 		ch:ClearAllPoints()
@@ -613,9 +614,9 @@ local function fillRound8(top)
 		for _, rc in ipairs(list) do
 			local who = S(rc.driver) and W.Short(S(rc.driver)) or S(rc.service) or W.L["a crew"]
 			local untilDay = UI.RaincheckDate and UI.RaincheckDate(rc.expires) or nil
-			tips[#tips + 1] = who .. ": one summon at no charge, up to " .. money(N(rc.cover) or 0) .. (untilDay and (", until " .. untilDay) or "")
+			tips[#tips + 1] = untilDay and W.Lf("%s: one summon at no charge, up to %s, until %s", who, money(N(rc.cover) or 0), untilDay) or W.Lf("%s: one summon at no charge, up to %s", who, money(N(rc.cover) or 0))
 		end
-		tr.rainTip = table.concat(tips, "\n") .. "\nUsed when you book that crew again (Confirm says so)."
+		tr.rainTip = table.concat(tips, "\n") .. "\n" .. W.L["Used when you book that crew again (Confirm says so)."]
 		top = top + 52
 	else
 		tr.rain:Hide()
@@ -688,7 +689,7 @@ local function fillMilestones(top)
 		end
 	end
 	for i = n + 1, #tr.cells do tr.cells[i]:Hide() end
-	tr.mCount:SetText(n > 0 and ("(" .. got .. " of " .. n .. ")") or "")
+	tr.mCount:SetText(n > 0 and ("(" .. W.Lf("%s of %s", got, n) .. ")") or "")
 	local rows = math.ceil(n / cols)
 	tr.grid:SetHeight(math.max(1, rows * rowH))
 	tr.tray:SetHeight(50 + rows * rowH + 6)
@@ -716,11 +717,11 @@ local function fillHistory(top)
 				tr.rows[shown] = r
 			end
 			r.trip = t
-			r.dest:SetText(S(t.dest) or W.L["Somewhere"])
+			r.dest:SetText(W.PlaceLabel(S(t.dest)) or W.L["Somewhere"])
 			local when = day(t.at)
 			local saved = N(t.saved)
-			local sub = "with " .. W.Short(S(t.driver) or W.L["a driver"]) .. (when and (" · " .. when) or "")
-			if saved and saved > 0 then sub = sub .. " · saved " .. UI.Duration(saved) end
+			local sub = W.Lf("with %s", W.Short(S(t.driver) or W.L["a driver"])) .. (when and (" · " .. when) or "")
+			if saved and saved > 0 then sub = sub .. " · " .. W.Lf("saved %s", UI.Duration(saved)) end
 			r.sub:SetText(sub)
 			r.price:SetText(money(N(t.price) or 0))
 			local stars = math.floor(N(t.stars) or 0)

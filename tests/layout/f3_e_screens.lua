@@ -62,10 +62,14 @@ function X.install(L, W)
 	end
 	-- a console row that shows the declined words (whole or a shorter form), or nil
 	local function declinedRow(w)
+		local W = w
 		local v = type(w.Driver.ui) == "table" and w.Driver.ui.console
 		for _, r in ipairs(type(v) == "table" and type(v.rows) == "table" and v.rows or {}) do
 			local t = r:IsShown() and r.what and r.what:GetText() or ""
-			if t:find("declined", 1, true) then return t end
+			-- (the client's own words: the three forms Drive rows draw for a declined summon)
+			for _, form in ipairs({ W.L["declined: summon again?"], W.L["summon declined"], W.L["declined"] }) do
+				if t:find(form, 1, true) then return t end
+			end
 		end
 		return nil
 	end

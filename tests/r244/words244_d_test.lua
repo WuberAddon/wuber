@@ -13,7 +13,8 @@ local function has(p, s) ok(src(p):find(s, 1, true) ~= nil, p .. " has: " .. s) 
 local function hasnt(p, s) ok(src(p):find(s, 1, true) == nil, p .. " still has: " .. s) end
 
 test("words244 d: the Settings row is called Login tips, tooltip unchanged", function()
-	has("Wuber/UI/Settings/Rows.lua", '"tips", "Login tips", "A short tip inside Wuber the next time you open it."')
+	-- (localisation) the same name and tooltip, now W.L keys
+	has("Wuber/UI/Settings/Rows.lua", '"tips", W.L["Login tips"], W.L["A short tip inside Wuber the next time you open it."]')
 end)
 
 test("words244 d: the tips-off line names Login tips (card and /wuber tips off)", function()

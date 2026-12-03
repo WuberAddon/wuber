@@ -74,6 +74,17 @@ local DR = W.Drive
 
 local D = W.Driver
 
+-- (w4) D.WrapLines(fs, n): the label may take n lines. T.Lines does it where Inter is the font; a client whose language has none
+-- (T.poppins false: Russian, Korean, Chinese) has T.Fit off, so the wrap is turned on here.
+function D.WrapLines(fs, n)
+	T.Lines(fs, n)
+	if T.poppins == false then
+		fs.wuberLines = n
+		Try(fs, "SetWordWrap", true)
+		fs.wuberWrapped = true
+	end
+end
+
 local ui -- the built tab (D.ui for tests)
 local refreshNow -- (below)
 
@@ -499,7 +510,7 @@ function D.DrawConsoleSide(v)
 		p.crewHead:SetPoint("TOPLEFT", c, "TOPLEFT", SIDE_PAD + 4, -y)
 		-- (round 13, I10) the team's total: the chips' own counts added up (UI.Driver.State)
 		local total = D.CrewShards and D.CrewShards(crew) or nil
-		p.shards:SetText(total and ("· " .. StateMod.plural(total, "shard")) or "")
+		p.shards:SetText(total and ("· " .. W.Plural(total, "%d shard", "%d shards")) or "")
 		y = y + 24
 		local _, turn = StateMod.dr("MayCast")
 		y = D.LaySideChips(p.chips, c, crew, y, turn) + 10
@@ -515,7 +526,7 @@ function D.DrawConsoleSide(v)
 		local rides, copper = D.Today()
 		local c0 = math.max(0, math.floor((N(copper) or 0) + 0.5))
 		p.today.gold:SetText(c0 > 0 and W.Money(c0) or "0g") -- in letters, gold; nothing taken is "0g", never "free"
-		p.today.head:SetText(W.Lf("Today's takings · %s", StateMod.plural(N(rides) or 0, "ride")))
+		p.today.head:SetText(W.Lf("Today's takings · %s", W.Plural(N(rides) or 0, "%d ride", "%d rides")))
 		-- (r46, FEAT-01) "Your summons: about 45 sec": DR.SummonAvg, worded as the Fly or summon card words a summon
 		-- (seconds under a minute, else UI.Duration); nothing before the third counted ride, and the card keeps 64
 		local total, cast, n = nil, nil, nil
@@ -561,9 +572,9 @@ function D.DrawConsoleSide(v)
 			local n = math.max(0, math.floor(N(info.n) or 0))
 			local countWords = W.Plural(n, "%d summon", "%d summons")
 			local nxt = info.rung and type(W.RANKS) == "table" and W.RANKS[info.rung + 1] or nil
-			local line = info.title .. " · " .. countWords
+			local line = W.L[info.title] .. " · " .. countWords -- (rank titles are English ids from W.RANKS: translated where drawn)
 			if nxt and info.nextAt then
-				line = line .. " · " .. W.Lf("%d to %s", N(info.toNext) or 0, nxt.title)
+				line = line .. " · " .. W.Lf("%d to %s", N(info.toNext) or 0, W.L[nxt.title])
 			end
 			local lineW = SIDE_W - 28 - RANK_EMBLEM_ROOM
 			local lines = 1
@@ -574,6 +585,15 @@ function D.DrawConsoleSide(v)
 			local textH = math.max(16, lines * 15)
 			local rankH = 12 + textH + 8 + 6 + 12
 			p.rank.text:SetText(line)
+			-- (w4) a line the smaller size still cuts wraps (the card is already as tall as the lines), only while Wuber shows another
+			-- language: an English line this long ("Chauffeur · 999 summons · 1 to Has The Knowledge") stays one smaller line, as it was
+			if lines > 1 and W.Locale and W.Locale.Active and W.Locale.Active() and T.TextWidth(p.rank.text) > lineW then
+				D.WrapLines(p.rank.text, lines)
+			elseif p.rank.text.wuberLines then -- (the language was switched off, or the line is short again: one line as built)
+				p.rank.text.wuberLines = nil
+				Try(p.rank.text, "SetWordWrap", false)
+				T.Fit(p.rank.text)
+			end
 			local curAt = info.rung and type(W.RANKS) == "table" and W.RANKS[info.rung] and N(W.RANKS[info.rung].at) or 0
 			local nextAt = N(info.nextAt)
 			local frac = (nextAt and nextAt > curAt) and ((n - curAt) / (nextAt - curAt)) or 1

@@ -322,7 +322,7 @@ local function showTip(tip, i, n)
 	if type(d) == "table" then d.tipsPending = nil end
 	st.current, st.last, st.closeAt = tip, tip, 0
 	st.shown = true
-	c.kicker:SetText(i and n and ("Tip " .. i .. " of " .. n) or "Tip")
+	c.kicker:SetText(i and n and W.Lf("Tip %s of %s", i, n) or W.LC("hint", "Tip"))
 	c.text:SetText(tip.text)
 	setButtons(c, true)
 	Mod.Layout(c)
@@ -409,12 +409,12 @@ end
 function Mod.NextTip()
 	local tip, i, n = pickNext()
 	if tip then return showTip(tip, i, n) end
-	return showLine("TIPS", DONE_LINE, L.STAY_DONE)
+	return showLine(W.L["TIPS"], W.L["That was the last tip. Type /wuber tips to see them again."], L.STAY_DONE) -- (DONE_LINE, drawn translated)
 end
 
 function Mod.Never()
 	Mod.SetOn(false)
-	return showLine(W.L["TIPS OFF"], OFF_LINE, L.STAY_OFF)
+	return showLine(W.L["TIPS OFF"], W.L["Tips are off. Turn Login tips back on in Settings > Riding, or type /wuber tips."], L.STAY_OFF) -- (OFF_LINE, drawn translated)
 end
 
 ---------------------------------------------------------------------------
@@ -568,9 +568,9 @@ function Mod.Why()
 	end
 	if #list > 0 and not left then return W.L["Login tip: you have seen every tip."] end
 	if not st.armed and st.reloaded and not st.shown then
-		return "Login tip: one shows when you log in, not again after a /reload. /wuber tips shows one now."
+		return W.L["Login tip: one shows when you log in, not again after a /reload. /wuber tips shows one now."]
 	end
-	if not st.armed then return "Login tip: already shown this login. /wuber tips shows it again." end
+	if not st.armed then return W.L["Login tip: already shown this login. /wuber tips shows it again."] end
 	if st.hold then return W.L["Login tip: shows the next time you open Wuber."] end
 	local okGate, gate = UI.MayOpen("tip")
 	if gate == "combat" then return W.L["Login tip: not in combat."] end

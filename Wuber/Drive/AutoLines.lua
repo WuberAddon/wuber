@@ -106,13 +106,13 @@ local function paced(key, kind, now)
 		local s = sent[i]
 		local age = math.max(0, now - s.at)
 		if age < 60 then minute = minute + 1 end
-		if age < L.gap then return "another line went by itself under " .. L.gap .. " seconds ago" end
+		if age < L.gap then return string.format("another line went by itself under %s seconds ago", L.gap) end
 		if s.key == key then
-			if age < L.person then return "another line went to them under " .. L.person .. " seconds ago" end
+			if age < L.person then return string.format("another line went to them under %s seconds ago", L.person) end
 			if s.kind == kind and age < L.same then return "the same line went to them under 10 minutes ago" end
 		end
 	end
-	if minute >= L.minute then return L.minute .. " lines went by themselves in the last minute" end
+	if minute >= L.minute then return string.format("%s lines went by themselves in the last minute", L.minute) end
 	return nil
 end
 
@@ -159,6 +159,9 @@ function DR.LineTakes(kind, c)
 end
 
 -- May the line `kind` go by itself to customer c now? true, or false and why (plain words, for tests).
+-- (localisation) The reasons here are read by tests and by nobody on screen: they stay English, not through W.L. The
+-- line itself (DR.Text) is in the language other players are written to (Drive.Chat, DR.WritesEnglish), and its
+-- length is counted in bytes on that line.
 function DR.CanLine(kind, c)
 	if not KIND[kind] then return false, "no such line" end
 	if not DR.LineOn(kind) then return false, "switched off" end
@@ -208,7 +211,7 @@ function DR.CanLine(kind, c)
 		if type(DR.AutoPauseReason) == "function" and DR.AutoPauseReason() then return false, "paused" end
 		if type(DR.IsLeader) ~= "function" or not DR.IsLeader() then return false, "not the group's leader" end
 		if firstInLine() ~= c then return false, "not first in your line" end
-		if W.Now() - (tonumber(c.at) or W.Now()) < DR.LINES.wait then return false, "in your line under " .. DR.LINES.wait .. " seconds" end
+		if W.Now() - (tonumber(c.at) or W.Now()) < DR.LINES.wait then return false, string.format("in your line under %s seconds", DR.LINES.wait) end
 		if told[c] == rideOf(c) then return false, "already told on this ride" end
 	elseif c.greeted then
 		return false, "already greeted"

@@ -272,6 +272,24 @@ local function pillText(h)
 	return "sub", "medium"
 end
 
+-- (wave 4) T.GrowPill(pill): a one-line pill whose label is still too wide after T.Fit's smallest size (a long word in
+-- another language) grows to hold it, from the width it was given (the minimum). Only while Wuber shows another language: an
+-- English pill keeps the width it was given, whatever the game measures. Not automatic: a caller calls it where the pill has room to grow (its neighbours sit clear of the new width).
+function T.GrowPill(b)
+	local h = tonumber((b:GetHeight())) or 0
+	local fs = b.label
+	if h >= 34 or type(fs) ~= "table" or not fs.wuberBase then return end
+	if not (W.Locale and W.Locale.Active and W.Locale.Active()) then return end
+	local text = fs.wuberText
+	if type(text) ~= "string" or text == "" then return end
+	local need = math.ceil(T.TextWidth(fs, text) * 1.08) + h
+	local have = tonumber((b:GetWidth())) or 0
+	if need > have + 1 then
+		b:SetWidth(need)
+		fs.wuberRoom = need - h
+	end
+end
+
 function T.Pill(parent, text, style, w, h, name, template)
 	w, h = w or 140, h or 44
 	local b = CreateFrame("Button", name, parent, template)
@@ -1235,10 +1253,10 @@ end
 -- gets no Pioneer badge. With the shipped (empty) lists nothing is ever made.
 ---------------------------------------------------------------------------
 
-T.PIONEER = {
+T.PIONEER = W.LWords(function() return {
 	rider = { tip = W.L["Pioneer: one of Wuber's first riders"], word = W.L["Pioneer"], colour = "glow" },
 	driver = { tip = W.L["Pioneer Driver: one of Wuber's first drivers"], word = W.L["Pioneer Driver"], colour = "teal" },
-}
+} end)
 
 -- "rider", "driver" or nil for a name or key: the Pioneer look to show (a founder: nil).
 function T.PioneerLook(nameOrKey)
@@ -1296,9 +1314,9 @@ function T.ShowPioneer(owner, field, kind, size, parent, mouse)
 end
 
 -- Rider levels: 1 Bronze, 2 Silver, 3 Gold.
-T.TIER = {
+T.TIER = W.LWords(function() return {
 	[0] = { name = W.L["New rider"], colour = "muted" },
 	{ name = W.L["Bronze"], colour = hex("D08A55"), from = 3 },
 	{ name = W.L["Silver"], colour = hex("C9CEDF"), from = 10 },
 	{ name = W.L["Gold"], colour = "gold", from = 25 },
-}
+} end)

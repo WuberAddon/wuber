@@ -30,7 +30,7 @@ local WIDTH = 360
 local MAX_ROWS = 20
 
 -- Every new player-facing line (proposals waiting for the maintainer's yes)
-local WORDS = {
+local WORDS = W.LWords(function() return {
 	title = L["Clickers wanted"],
 	intro = L["Warlocks who need people to click their summoning portal. Offer to click and they can invite you to their crew."],
 	empty = L["No Warlock is asking for clickers right now."],
@@ -43,7 +43,7 @@ local WORDS = {
 	offersHead = L["Offers to click"],
 	add = L["Add to crew"],
 	wantsTo = L["wants to click"],
-}
+} end)
 
 local UB = { WORDS = WORDS }
 UI.ClickersBoard = UB

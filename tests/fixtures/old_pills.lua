@@ -34,7 +34,7 @@ local function tabButton(name)
 	b.glyph:SetPoint("TOP", b, "TOP", 0, -8)
 	b.label = T.Text(b, "caption", "offText", "CENTER", "medium")
 	b.label:SetPoint("BOTTOM", b, "BOTTOM", 0, 8)
-	b.label:SetText(W.L[name]) -- (the name stays the tab's English id; only the drawn label is in the client's language)
+	b.label:SetText(tabWord(name)) -- (the name stays the tab's English id; only the drawn label is in the client's language)
 	safeScript(b, "OnEnter", function(self) self.hover = true end)
 	safeScript(b, "OnLeave", function(self) self.hover = nil end)
 	-- the press look: the words and the glyph answer at once (T.Press plays the click)
@@ -46,7 +46,7 @@ local function tabButton(name)
 		if ui.settingsOpen and UI.CloseSettings then W.Safe("settings", UI.CloseSettings, true) end
 		W.Safe("tab", UI.SelectTab, self.tabName)
 	end)
-	T.Tip(b, W.L[name], TAB_TIPS[name] or ("Open the " .. name .. " tab."), "ANCHOR_TOP")
+	T.Tip(b, tabWord(name), TAB_TIPS[name] or W.Lf("Open the %s tab.", tabWord(name)), "ANCHOR_TOP")
 	setShown(b, tabShown(name))
 	return b
 end
@@ -251,14 +251,14 @@ end]] },
 	{ commit = "441fcf8", file = "UI/Driver/Earnings.lua", hunk = "@@ -448,12 +488,14 @@",
 		why = "BRIEF19 F5: the Earnings period pills before their fix (no steady lit pills; s.update does not set the choice from the range)",
 		fixed = [[
-	}, "today", function(v) s.range = v s.update() end, 232, 26, { byLabel = true })
+	}, "today", function(v) s.range = v s.update() end, segW, 26, { byLabel = true })
 	s.seg:SetPoint("TOPLEFT", dash, "TOPLEFT", 12, -12)
 	if D.CalmSegmented then D.CalmSegmented(s.seg) end
 	steady(s.seg)
 	s.who = T.Segmented(dash, {
 		{ value = "me", label = W.L["Me"], tip = W.L["Rides this character's window was paid for."] },
 		{ value = "crew", label = W.L["Crew"], tip = W.L["Every ride your crew took, whoever was paid."] },
-	}, "me", function(v) s.scope = v s.update() end, 144, 30) -- (2.3.2, S4) 116 clipped "Crew" to "Cre..."
+	}, "me", function(v) s.scope = v s.update() end, whoW, 30) -- (2.3.2, S4) 116 clipped "Crew" to "Cre..."
 	s.who:SetPoint("TOPRIGHT", dash, "TOPRIGHT", -14, -54)
 	if D.CalmSegmented then D.CalmSegmented(s.who) end
 	steady(s.who)

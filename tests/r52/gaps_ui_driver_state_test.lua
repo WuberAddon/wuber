@@ -1,6 +1,6 @@
 -- Final home: tests/ui/driver/state_test.lua; add it to the per-module list in tests/run.lua.
 -- Pins:
---   the plain-words helpers: D.CrewShards, D.Fix, D.StationReady, D.AdvertWhy, D.OPEN_WHY, kit.plural
+--   the plain-words helpers: D.CrewShards, D.Fix, D.StationReady, D.AdvertWhy, D.OPEN_WHY; counts are W.Plural's (the "s"-gluing kit.plural is gone)
 --   which Drive view shows: welcome, console, another addon driving (D.Role, D.Mode); helpers never pause
 --   Close with riders still listed asks first (FAB-02): Cancel stays open, Yes closes; nobody listed closes at once
 --   the shift card's numbers (D.ShiftEnded) and the payee name hidden when it is me (D.PayeeName)
@@ -37,7 +37,7 @@ test("UI.Driver.State: contract (registered, deps, header, public names)", funct
 		["D.Mode"] = "function", ["D.ShiftEnded"] = "function", ["D.SetOnline"] = "function", ["D.CanPause"] = "function",
 		["D.SetPaused"] = "function", ["D.AdvertPlan"] = "function", ["D.AdvertWhy"] = "function", ["D.AdvertTarget"] = "function",
 		["D.AdvertClicked"] = "function", ["D.PaintAdvert"] = "function", ["D.CrewShards"] = "function",
-		["Mod.MAX_ROWS"] = "number", ["Mod.plural"] = "function", ["Mod.Price"] = "function",
+		["Mod.MAX_ROWS"] = "number", ["Mod.Price"] = "function",
 	})
 	eq(Mod.MAX_ROWS, 8) -- State.lua:65
 	eq(W.Driver.Wide("console") == true or W.Driver.Wide("console") == false, true, "Wide answers a boolean")
@@ -76,8 +76,10 @@ test("ui.driver.state: the plain-words helpers: crew shards, fixes, stations, ad
 	eq(D.AdvertWhy("text"), "Couldn't make the advert") eq(D.AdvertWhy(nil), "Couldn't post the advert")
 	eq(D.OPEN_WHY.summoner, "Choose who summons first: a Warlock has to cast")
 	eq(D.OPEN_WHY.rr, "Your old summoning addon is still on")
-	eq(Mod.plural(1, "ride"), "1 ride") eq(Mod.plural(2, "ride"), "2 rides") eq(Mod.plural(0, "rider"), "0 riders")
-	eq(Mod.plural(3, "person", "people"), "3 people")
+	-- (localisation) the same words, from W.Plural's two whole keys: no helper glues an English "s" any more
+	eq(Mod.plural, nil) eq(D.kit.plural, nil)
+	eq(W.Plural(1, "%d ride", "%d rides"), "1 ride") eq(W.Plural(2, "%d ride", "%d rides"), "2 rides") eq(W.Plural(0, "%d rider", "%d riders"), "0 riders")
+	eq(W.Plural(3, "%d person", "%d people"), "3 people")
 	T.clean(w)
 end)
 

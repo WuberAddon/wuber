@@ -21,7 +21,7 @@ local IsPaused, IsWarlock, MAX_ROWS, N = StateMod.IsPaused, StateMod.IsWarlock, 
 local PAD, PILL_H, QROW_H, RaidMode = StateMod.PAD, StateMod.PILL_H, StateMod.QROW_H, StateMod.RaidMode
 local S, SLOT_H, SLOT_W, STRIP_H = StateMod.S, StateMod.SLOT_H, StateMod.SLOT_W, StateMod.STRIP_H
 local TOP_FIXED, advertOn, call, dr = StateMod.TOP_FIXED, StateMod.advertOn, StateMod.call, StateMod.dr
-local inCombat, plural, safeScript, short = StateMod.inCombat, StateMod.plural, StateMod.safeScript, StateMod.short
+local inCombat, safeScript, short = StateMod.inCombat, StateMod.safeScript, StateMod.short
 local toast = StateMod.toast
 local textW = RowsMod.textW
 local T = W.Theme
@@ -185,7 +185,7 @@ local function layStatus(v)
 	-- (round 13, I18) when the fare would not fit at its own size, "today (16)" says only "(16)"
 	-- (its tooltip says Today): '50s to Orgrimmar' was cut at 'Orgrim...'
 	local rides = S(s.rides:GetText()) or ""
-	local short = rides:match("^today (%(%d+%))$")
+	local short = s.todayRides and rides == W.Lf("today (%s)", s.todayRides) and ("(" .. s.todayRides .. ")") or nil
 	-- (round 47, AUD-160) measure the take at 16 every tick: its size from the last tick must not decide room
 	if s.gold.wuberPx ~= T.SIZE.heading then pcall(T.SetFont, s.gold, "heading", "bold") end
 	local rw, gw = spare(s.rides), spare(s.gold)
@@ -357,7 +357,7 @@ local function buildSlot(v)
 	T.Tip(hero, W.L["The big button"], function()
 		local plan = DR.button and DR.button.plan or dr("Plan")
 		local say = type(plan) == "table" and S(plan.say)
-		return (say and (say .. "\n\n") or "") .. "Its words always say what your next click does: summon, accept the gold, thank. Bind a key to it in Settings."
+		return (say and (say .. "\n\n") or "") .. W.L["Its words always say what your next click does: summon, accept the gold, thank. Bind a key to it in Settings."]
 	end)
 	v.hero = hero
 
@@ -384,7 +384,7 @@ local function buildSlot(v)
 	T.Tip(slot, W.L["The big button"], function()
 		local plan = DR.button and DR.button.plan or dr("Plan")
 		local say = type(plan) == "table" and S(plan.say)
-		return (say and (say .. "\n\n") or "") .. "Its words always say what your next click does: summon, accept the gold, thank. Bind a key to it in Settings."
+		return (say and (say .. "\n\n") or "") .. W.L["Its words always say what your next click does: summon, accept the gold, thank. Bind a key to it in Settings."]
 	end)
 	v.slot = slot
 
@@ -412,14 +412,14 @@ local function buildSlot(v)
 		local c = call(DR.Skip, block)
 		if type(c) == "table" then
 			local now = key and type(list) == "table" and list[key] ~= nil
-			toast((block and now and not was) and (short(c.name) .. " is skipped and blocked") or (short(c.name) .. " is skipped"), "info")
+			toast((block and now and not was) and W.Lf("%s is skipped and blocked", short(c.name)) or W.Lf("%s is skipped", short(c.name)), "info")
 		end
 		D.Refresh()
 	end)
 	T.Tip(skip, W.L["Skip"], function()
 		local c = dr("SkipTarget")
 		local who = type(c) == "table" and short(c.name) or W.L["this rider"]
-		return "Skip " .. who .. ": off the list, nothing is said. Shift-click: skip and block."
+		return W.Lf("Skip %s: off the list, nothing is said. Shift-click: skip and block.", who)
 	end)
 	skip:Hide()
 	v.skip = skip
@@ -438,10 +438,10 @@ end
 local function buildControls(v)
 	local w = math.floor((SLOT_W - 16) / 3)
 	local y = -(STRIP_H + 10 + HERO_H + 12)
-	v.open = T.Pill(v, W.L["Open"], "primary", w, PILL_H)
+	v.open = T.Pill(v, W.LC("button", "Open"), "primary", w, PILL_H)
 	v.open:SetPoint("TOPLEFT", v.up, "TOPLEFT", PAD, y)
 	safeScript(v.open, "OnClick", function()
-		if inCombat() and not IsOpen() then toast((RaidMode() and "Starting" or "Opening") .. " works after the fight", "warn") return end
+		if inCombat() and not IsOpen() then toast(RaidMode() and W.L["Starting works after the fight"] or W.L["Opening works after the fight"], "warn") return end
 		if RaidMode() and not IsOpen() then
 			local can, why = dr("CanRunRaid")
 			if can == false then toast(S(why) or W.L["You need lead or assist"], "warn") return end
@@ -452,7 +452,7 @@ local function buildControls(v)
 	end)
 	T.Tip(v.open, function()
 		if RaidMode() then return IsOpen() and W.L["Stop"] or W.L["Start"] end
-		return IsOpen() and W.L["Close"] or W.L["Open"]
+		return IsOpen() and W.L["Close"] or W.LC("button", "Open")
 	end, function()
 		if RaidMode() then
 			if IsOpen() then return W.L["Stop raid summons. Nobody new is queued; your Warlocks' buttons go quiet."] end
@@ -462,7 +462,7 @@ local function buildControls(v)
 		-- (2.4.8) Open is disabled until the crew is in the group: the tip says why and what to do
 		if dr("IsCaptain") ~= false and dr("CrewShort") == true then return D.OPEN_WHY.crew end
 		local t = W.L["Start taking riders: Wuber shows you on riders' maps, answers whispers and invites people who ask."]
-		if advertOn() then t = t .. " This click also posts one advert line in public chat (Settings: Post an advert when I go online)." end
+		if advertOn() then t = t .. " " .. W.L["This click also posts one advert line in public chat (Settings: Post an advert when I go online)."] end
 		return t
 	end)
 	v.pause = T.Pill(v, W.L["Pause"], "dark", w, PILL_H)
@@ -502,10 +502,10 @@ local function buildControls(v)
 		-- paused for the crew: the pill is greyed, the tip says why
 		if why == "crew" then return D.AdvertWhy(why) end
 		local line = type(plan) == "table" and S(plan.text)
-		return "Posts one line in public chat, always starting [Wuber], so riders find you and get the addon."
+		return W.L["Posts one line in public chat, always starting [Wuber], so riders find you and get the addon."]
 			.. (line and ("\n\n" .. line) or "")
-			.. "\n\nTyping your own adverts in Trade? Put Wuber in them: other Wuber players' addons hear it and add you."
-			.. "\n\nAt most once every 15 minutes, never in combat, only when you click. Change the line in Messages."
+			.. "\n\n" .. W.L["Typing your own adverts in Trade? Put Wuber in them: other Wuber players' addons hear it and add you."]
+			.. "\n\n" .. W.L["At most once every 15 minutes, never in combat, only when you click. Change the line in Messages."]
 	end)
 end
 
@@ -591,22 +591,22 @@ local function crewChip(parent)
 	T.Tip(b, function(self) return S(self.m and self.m.name) or W.L["Crew"] end, function(self)
 		local m = self.m or {}
 		local t = m.role == "lock" and W.L["A Warlock in your crew: summons and clicks."] or W.L["A helper in your crew: clicks the portal."]
-		if m.role == "lock" and N(m.shards) and m.shards >= 0 then t = t .. " " .. plural(m.shards, "Soul Shard") .. "." end
-		if self.turn then t = t .. " Casts the next summon." end
-		if m.silent then t = t .. " Not heard from for a while (no Wuber running, or away)." end
-		if m.app == false then t = t .. " Doesn't have Wuber: never treated as a rider." end
+		if m.role == "lock" and N(m.shards) and m.shards >= 0 then t = t .. " " .. W.Plural(m.shards, "%d Soul Shard.", "%d Soul Shards.") end
+		if self.turn then t = t .. " " .. W.L["Casts the next summon."] end
+		if m.silent then t = t .. " " .. W.L["Not heard from for a while (no Wuber running, or away)."] end
+		if m.app == false then t = t .. " " .. W.L["Doesn't have Wuber: never treated as a rider."] end
 		-- (2.3) this shift's casts and clicks
 		local casts, clicks
 		if D.CutFor then casts, clicks = D.CutFor(m.key) end
-		if casts and D.CutWords then t = t .. "\nThis shift: " .. D.CutWords(casts, clicks) .. "." end
-		return t .. "\nClick: your crew."
+		if casts and D.CutWords then t = t .. "\n" .. W.Lf("This shift: %s.", D.CutWords(casts, clicks)) end
+		return t .. "\n" .. W.L["Click: your crew."]
 	end)
 	return b
 end
 
 -- Crew · Messages · Blocked (N) · Earnings · Customers (round 13, I20: Settings is the top bar's
 -- gear only)
-local LINKS = {
+local LINKS = W.LWords(function() return {
 	{ "crew", W.L["Crew"], W.L["Who summons and clicks with you. Add friends or your own other characters."], "summon" },
 	{ "messages", W.L["Messages"], W.L["What Wuber whispers to riders (greeting, price, thanks...). Change any of them."], "chat" },
 	-- (playtest) Simple mode: ONE row for the advert line (the rest of Messages stays Advanced); it opens Messages on the advert
@@ -615,7 +615,7 @@ local LINKS = {
 	{ "earnings", W.L["Earnings"], W.L["Rides, gold and which hours of the day pay best."], "coin" },
 	-- round 9 (Y3): everyone who rode with you, your notes and gifts (UI.Driver.Customers)
 	{ "customers", W.L["Customers"], W.L["Everyone who rode with you: your notes, gifts and their rides. Search by name."], "note" },
-}
+} end)
 
 -- (design round 2, item 11) "Your business": Crew, Messages, Blocked, Earnings, Customers as ONE grouped list
 -- (T.RowGroup) at the END of the console's scrolling page, after the riders. The console has no bar of its own at
@@ -793,7 +793,7 @@ end
 
 -- Closed and never set up: "Sell summons with Wuber" (a Warlock), "Run a summoning service"
 -- (any other class: a Warlock friend or your own Warlock casts)
-local WELCOME = {
+local WELCOME = W.LWords(function() return {
 	lock = {
 		title = W.L["Sell summons with Wuber"],
 		sub = W.L["Riders find you on the map and in chat. Wuber invites them, whispers and reads the trade: you press one big button."],
@@ -804,7 +804,7 @@ local WELCOME = {
 		sub = W.L["Any class can run it: a Warlock friend or your own Warlock casts, you invite riders, set the price and press one big button."],
 		points = { W.L["A Warlock friend or your own Warlock summons"], W.L["Riders pay the Warlock who summons them"], W.L["Raid summons at no charge for your own raid too"] },
 	},
-}
+} end)
 
 local function buildWelcome(root)
 	local v = CreateFrame("Frame", nil, root)

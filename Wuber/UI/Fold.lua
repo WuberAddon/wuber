@@ -284,7 +284,7 @@ end
 -- wide. There is no room for the word beside the glyph at 360, so it sits under the glyph (caption 11)
 -- inside the same button, a rounded rectangle (radius 14) 32 high; its width is that of the longer word, so it
 -- never jumps. Built once, on the first paint (UI.Phone builds the plain round button).
-local FOLD_WORDS = { wide = W.L["Wide"], narrow = W.L["Narrow"] }
+local FOLD_WORDS = W.LWords(function() return { wide = W.L["Wide"], narrow = W.L["Narrow"] } end)
 local function dress(b)
 	if b.word then return end
 	b.word = T.Text(b, "caption", "white", "CENTER", "regular")

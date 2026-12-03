@@ -305,7 +305,7 @@ function W.CommunityStatus()
 	if not W.CommunityAvailable() then return W.L["Community: not available in this game."] end
 	if not findClub() then return W.L["Community: not joined."] end
 	local idx = W.CommunityIndex()
-	if idx then return "Community: joined, channel " .. idx .. "." end
+	if idx then return W.Lf("Community: joined, channel %s.", idx) end
 	return W.L["Community: joined."]
 end
 

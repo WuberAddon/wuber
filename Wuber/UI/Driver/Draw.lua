@@ -23,7 +23,7 @@ local Price, Provider, QROW_GAP, QROW_H = StateMod.Price, StateMod.Provider, Sta
 local Queue, ROW_GAP, ROW_H, RaidMode = StateMod.Queue, StateMod.ROW_GAP, StateMod.ROW_H, StateMod.RaidMode
 local S, SLOT_W, TOP_FIXED, call = StateMod.S, StateMod.SLOT_W, StateMod.TOP_FIXED, StateMod.call
 local dr, inCombat, money, now = StateMod.dr, StateMod.inCombat, StateMod.money, StateMod.now
-local plural, safeScript, setShown, short = StateMod.plural, StateMod.safeScript, StateMod.setShown, StateMod.short
+local safeScript, setShown, short = StateMod.safeScript, StateMod.setShown, StateMod.short
 local crewChip, layStatus = BuildMod.crewChip, BuildMod.layStatus
 local T = W.Theme
 local A = T.Animate
@@ -46,11 +46,11 @@ end
 -- Drawing the console
 ---------------------------------------------------------------------------
 
-local STATUS = {
+local STATUS = W.LWords(function() return {
 	open = { W.L["Open"], "glow" }, paused = { W.L["Paused"], "amber" }, closed = { W.L["Closed"], "off" }, combat = { W.L["In combat"], "red" },
 	-- raid summons
 	ropen = { W.L["Running"], "glow" }, rpaused = { W.L["Paused"], "amber" }, rclosed = { W.L["Stopped"], "off" },
-}
+} end)
 
 -- raiders summoned "tonight": the last six hours (Drive_Log's raid count)
 function D.RaidTonight()
@@ -95,17 +95,25 @@ function D.FuelInfo()
 		local parts
 		n, parts = shardList(list)
 		if n then
-			tip = "Soul Shards: your summoners " .. n .. (#parts > 1 and (" (" .. table.concat(parts, ", ") .. ")") or "") .. "." .. each
+			if #parts > 1 then
+				tip = W.Lf("Soul Shards: your summoners %s (%s).", n, table.concat(parts, ", ")) .. each
+			else
+				tip = W.Lf("Soul Shards: your summoners %s.", n) .. each
+			end
 		end
 	else
 		local mine = N(dr("Shards"))
 		n = mine and mine >= 0 and math.floor(mine) or nil
 		local crewN, parts = shardList(crewLocks())
 		if n then
-			tip = "Soul Shards: you " .. n .. (crewN and (" · crew " .. crewN .. " (" .. table.concat(parts, ", ") .. ")") or "") .. "." .. each
+			if crewN then
+				tip = W.Lf("Soul Shards: you %s · crew %s (%s).", n, crewN, table.concat(parts, ", ")) .. each
+			else
+				tip = W.Lf("Soul Shards: you %s.", n) .. each
+			end
 		end
 	end
-	if not n then return nil, "off", "Soul Shards: not known yet." .. each, 0 end
+	if not n then return nil, "off", W.L["Soul Shards: not known yet."] .. each, 0 end
 	local colour = (n <= low and "red") or (n <= 2 * low and "amber") or "accent"
 	return n, colour, tip, math.min(1, n / 20)
 end
@@ -120,7 +128,7 @@ function D.PaintFuel(g)
 			and not inCombat())
 	end
 	-- (design 1 J) the count in words, white; red only when it warns; an unknown count shows nothing
-	g:SetShards(n and plural(n, "shard") or "", colour == "red" and "red" or "white")
+	g:SetShards(n and W.Plural(n, "%d shard", "%d shards") or "", colour == "red" and "red" or "white")
 	g.colour = n and colour or "off"
 end
 
@@ -169,25 +177,27 @@ local function drawStatus(v)
 	if s.wisps then setShown(s.wisps, wantWisps) end
 	local c = Char()
 	local cap = c and S(c.captain) or nil
-	s.word:SetText(helper and ((cap and cap ~= "" and short(cap) or "Your captain") .. "'s crew") or st[1])
+	s.word:SetText(helper and W.Lf("%s's crew", cap and cap ~= "" and short(cap) or W.L["Your captain"]) or st[1])
 	s.word:SetTextColor(T.RGB((key == "closed" or key == "rclosed") and "muted" or "white"))
 	-- (round 9) no "· " before the fare: the pill and its chevron set it apart (and the room is tight)
 	if raid then
 		if not helper then s.word:SetText(st[1]) end
-		v.fare.text:SetText(T.Code("glow") .. "No charge|r")
+		v.fare.text:SetText(T.Code("glow") .. W.L["No charge"] .. "|r")
 		setShown(v.fare, not helper)
 		s.gold:SetText(tostring(D.RaidTonight()))
 		s.rides:SetText(W.L["summoned tonight"])
+		s.todayRides = nil
 		layStatus(v)
 		return
 	end
 	-- 2+ stations: one price, each Warlock summons where they stand
 	local nst = #D.Stations()
-	v.fare.text:SetText(T.Code("gold") .. money(Price()) .. "|r to " .. (nst >= 2 and (nst .. " places") or Dest()))
+	v.fare.text:SetText(nst >= 2 and W.Plural(nst, "%2$s to %1$d place", "%2$s to %1$d places", T.Code("gold") .. money(Price()) .. "|r") or W.Lf("%s to %s", T.Code("gold") .. money(Price()) .. "|r", W.PlaceLabel(Dest())))
 	setShown(v.fare, not helper)
 	local rides, copper = D.Today()
 	s.gold:SetText(copper > 0 and money(copper) or "0g")
-	s.rides:SetText("today (" .. rides .. ")")
+	s.rides:SetText(W.Lf("today (%s)", rides))
+	s.todayRides = rides
 	layStatus(v)
 end
 
@@ -307,7 +317,7 @@ local function drawControls(v)
 		v.pick:SetStyle(n > 0 and "dark" or "violet")
 		return
 	end
-	v.open:SetLabel(open and W.L["Close"] or W.L["Open"])
+	v.open:SetLabel(open and W.L["Close"] or W.LC("button", "Open"))
 	-- (2.4.8) closed and the crew not in the group: Open shows disabled (its tip and a click say why)
 	v.open:SetActive(open or not (dr("IsCaptain") ~= false and dr("CrewShort") == true))
 	v.open:SetStyle(open and "dark" or "primary")
@@ -334,7 +344,7 @@ function D.ChipCount(m)
 	local sh = N(m.shards)
 	if m.role == "lock" and m.app == false then return W.L["no Wuber"], "muted" end
 	-- (design 1) a shard count is not a price: white, never gold (red at 0)
-	if m.role == "lock" and sh and sh >= 0 then return math.floor(sh) .. " shards", sh == 0 and "red" or "white" end
+	if m.role == "lock" and sh and sh >= 0 then return W.Lf("%d shards", math.floor(sh)), sh == 0 and "red" or "white" end
 	return "", "white"
 end
 
@@ -494,7 +504,7 @@ local function drawOwing(v, y)
 		end
 		row.key = e.key
 		row.title:SetText(short(e.name) .. " · " .. money(e.due or 0))
-		row.sub:SetText("left after the summon, unpaid · owes " .. money(e.due or 0))
+		row.sub:SetText(W.Lf("left after the summon, unpaid · owes %s", money(e.due or 0)))
 		row:ClearAllPoints()
 		row:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -ly)
 		row:Show()
@@ -523,12 +533,12 @@ local function drawDanger(v, y)
 		T.Tip(v.pvp, W.L["PvP nearby"], function(self)
 			local mins = self.ago and math.max(1, math.floor(self.ago / 60 + 0.5))
 			if self.level >= 2 then
-				return "Your crew fought enemy players" .. (mins and (" " .. mins .. " min ago") or " a few minutes ago")
-					.. ". Riders booking you see a warning that they may land in a fight. It clears after 5 quiet minutes."
-					.. " Wuber only sees enemy players whose nameplates show."
+				return (mins and W.Lf("Your crew fought enemy players %d min ago.", mins) or W.L["Your crew fought enemy players a few minutes ago."])
+					.. " " .. W.L["Riders booking you see a warning that they may land in a fight. It clears after 5 quiet minutes."]
+					.. " " .. W.L["Wuber only sees enemy players whose nameplates show."]
 			end
 			return W.L["An enemy player who can attack you showed near your summon spot."]
-				.. " Riders booking you see a warning. Wuber can't see players without nameplates, and never stops a booking for it."
+				.. " " .. W.L["Riders booking you see a warning. Wuber can't see players without nameplates, and never stops a booking for it."]
 		end)
 	end
 	v.pvp.level, v.pvp.ago = level, N(ago)
@@ -555,9 +565,9 @@ local function filterChip(parent)
 		if ui2 then ui2.stationFilter = self.place end
 		D.Refresh(true)
 	end)
-	T.Tip(b, function(self) return self.place or W.L["All places"] end, function(self)
+	T.Tip(b, function(self) return W.PlaceLabel(self.place) or W.L["All places"] end, function(self)
 		if not self.place then return W.L["Show the riders for every place your crew summons to."] end
-		return "Show only riders summoned at " .. self.place .. (self.ready and "." or " (not enough people there to click the portal yet).")
+		return self.ready and W.Lf("Show only riders summoned at %s.", W.PlaceLabel(self.place)) or W.Lf("Show only riders summoned at %s (not enough people there to click the portal yet).", W.PlaceLabel(self.place))
 	end)
 	return b
 end
@@ -572,7 +582,7 @@ local function drawFilter(v, y, stations)
 	local items = { { label = W.L["All"] } }
 	local seen = false
 	for _, st in ipairs(stations) do
-		items[#items + 1] = { label = W.Clean(S(st.place), 16), place = S(st.place), ready = D.StationReady(st), off = st.open == false }
+		items[#items + 1] = { label = W.Clean(W.PlaceLabel(S(st.place)), 16), place = S(st.place), ready = D.StationReady(st), off = st.open == false }
 		if S(st.place) == v.stationFilter then seen = true end
 	end
 	if not seen then v.stationFilter = nil end
@@ -625,7 +635,7 @@ local function drawQueue(v, y, t)
 		if x.state == "lead" then asking = asking + 1
 		elseif x.state ~= "paid" and x.state ~= "done" then waiting = waiting + 1 end
 	end
-	v.qcount:SetText(#all == 0 and "" or (waiting > 0 and (waiting .. " in progress") or (asking > 0 and plural(asking, "asking", "asking") or "")))
+	v.qcount:SetText(#all == 0 and "" or (waiting > 0 and W.Lf("%d in progress", waiting) or (asking > 0 and W.Plural(asking, "%d asking", "%d asking") or "")))
 	-- (arcane fx) the hourglass of stars after the count while a rider waits for their summon (queued, invited, in the
 	-- group): a plain click-through frame, still on Light / Off / Reduce motion; made on first use
 	local queued = false
@@ -661,7 +671,7 @@ local function drawQueue(v, y, t)
 		v.empty:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -y)
 		local open = IsOpen() or helper
 		if #all > 0 then
-			v.empty.text:SetText("Nobody at " .. tostring(v.stationFilter) .. " right now")
+			v.empty.text:SetText(W.Lf("Nobody at %s right now", W.PlaceLabel(tostring(v.stationFilter))))
 			v.empty.sub:SetText(W.L["Tap All to see every rider"])
 		elseif not open then
 			v.empty.text:SetText(W.L["You're closed"])
@@ -671,7 +681,7 @@ local function drawQueue(v, y, t)
 			v.empty.sub:SetText(W.L["No new invites until you resume"])
 		else
 			v.empty.text:SetText(W.L["Waiting for riders"])
-			v.empty.sub:SetText("Whisper word: " .. D.WhisperWord() .. " · or the Wuber app")
+			v.empty.sub:SetText(W.Lf("Whisper word: %s · or the Wuber app", D.WhisperWord()))
 		end
 		v.empty.icon:SetVertexColor(T.RGB(open and "glow" or "off"))
 		if open and not IsPaused() then
@@ -737,7 +747,7 @@ local function drawQueue(v, y, t)
 	if #list > n then
 		v.more:ClearAllPoints()
 		v.more:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -y)
-		v.more:SetText("+" .. (#list - n) .. " more")
+		v.more:SetText(W.Lf("+%d more", #list - n))
 		v.more:Show()
 		y = y + 20
 	else
@@ -803,10 +813,10 @@ local function drawCrew(v, y)
 	v.shards:ClearAllPoints()
 	v.shards:SetPoint("TOPRIGHT", c, "TOPRIGHT", -(PAD + 4), -y) -- (2.3.2, C8) it had no anchor and never showed
 	-- me first, then the crew
-	local me = { name = W.Me and W.Me() or "Me", key = W.myKey, role = IsWarlock() and "lock" or "helper", shards = dr("Shards"), app = true }
+	local me = { name = W.Me and W.Me() or W.L["Me"], key = W.myKey, role = IsWarlock() and "lock" or "helper", shards = dr("Shards"), app = true }
 	table.insert(crew, 1, me)
 	local total = D.CrewShards(crew) -- (round 13, I10) the chips' own counts added up
-	v.shards:SetText(total and (plural(total, "shard") .. " in the team") or "")
+	v.shards:SetText(total and W.Plural(total, "%d shard in the team", "%d shards in the team") or "")
 	v.shards:Show()
 	y = y + 24
 	return layChips(v.chips, c, crew, y, turn) + 8
@@ -840,7 +850,7 @@ local function drawCommunity(v, y)
 		h.text:SetText(W.L["Tip: join the Wuber community for more visibility"])
 		h:EnableMouse(true)
 		T.Tip(h, W.L["Wuber community"], W.L["The Wuber community's member list (Guild & Communities, J) helps riders on other realm copies find you. "]
-			.. "Ask the founder's team for an invitation. Wuber adds no channel and nothing shows in your chat.")
+			.. W.L["Ask the founder's team for an invitation. Wuber adds no channel and nothing shows in your chat."])
 		v.commHint = h
 	end
 	-- (AUD-182) the tip talks of the founder's team: off the founder ruleset it is hidden
@@ -953,7 +963,7 @@ local function drawBusiness(v, y)
 	local blocked = links.blocked
 	blocked.count = n
 	blocked.badge:SetText(n > 99 and "99" or tostring(n))
-	blocked:SetLabel(n > 0 and ("Blocked (" .. n .. ")") or "Blocked")
+	blocked:SetLabel(n > 0 and W.Lf("Blocked (%d)", n) or W.L["Blocked"])
 	local isAdv = adv()
 	local helper = D.Role() == "helper"
 	local inCrew = helper or (type(D.CrewCount) == "function" and (N(D.CrewCount()) or 0) >= 1)
@@ -1032,8 +1042,8 @@ local function drawProvider(v)
 		v.sub:SetText(W.L["Your old addon answers Wuber requests until you switch it off."])
 	else
 		local name = Provider() or W.L["another addon"]
-		v.title:SetText("Driving with " .. name)
-		v.sub:SetText(name .. " answers your Wuber requests. Use its window to drive.")
+		v.title:SetText(W.Lf("Driving with %s", name))
+		v.sub:SetText(W.Lf("%s answers your Wuber requests. Use its window to drive.", name))
 	end
 	local top = v.top
 	-- the retire card (the old addon, once its data is copied in): UI_Drive.lua
@@ -1087,7 +1097,7 @@ local function drawProvider(v)
 			v.cards[i] = card
 		end
 		card.name:SetText(short(r.buyer))
-		card.info:SetText("to " .. (S(r.dest) or "?") .. "  ·  " .. money(r.price))
+		card.info:SetText(W.Lf("to %s", W.PlaceLabel(S(r.dest)) or "?") .. "  ·  " .. money(r.price))
 		local st = S(r.stage) or S(r.state) or ""
 		card.state:SetText((st:gsub("^%l", string.upper)))
 		card:ClearAllPoints()

@@ -30,9 +30,10 @@ local UI = W.UI
 local Bug = {}
 UI.Bug = Bug
 
-local WHERE = W.L["Paste it in the comments on Wuber's CurseForge page."]
-local HOW = W.L["Copy this (Select all, Ctrl+C) and paste it in the comments on Wuber's CurseForge page. Nothing is sent; players' names are left out."]
-local HOW_OOPS = HOW .. " It includes the chat lines you marked as wrong invites, with names removed."
+local HOW = W.LWords(function() return {
+	how = W.L["Copy this (Select all, Ctrl+C) and paste it in the comments on Wuber's CurseForge page. Nothing is sent; players' names are left out."],
+	oops = W.L["Copy this (Select all, Ctrl+C) and paste it in the comments on Wuber's CurseForge page. Nothing is sent; players' names are left out. It includes the chat lines you marked as wrong invites, with names removed."],
+} end)
 local SIZE = { w = 420, h = 486, inner = 380 }
 
 ---------------------------------------------------------------------------
@@ -591,7 +592,7 @@ local function layout(f)
 	f:SetSheetHeight(math.max(300, h))
 	-- (r49) the words have no height of their own: they take what their lines need at the width they have, and the labels,
 	-- boxes and copy box hang from them, so a fold or an unfold under the sheet never leaves the words cut with "..."
-	f.how:SetText(f.hasOops and HOW_OOPS or HOW)
+	f.how:SetText(f.hasOops and HOW.oops or HOW.how)
 	f.noteLbl:ClearAllPoints()
 	f.noteLbl:SetPoint("TOPLEFT", f.how, "BOTTOMLEFT", 0, -12)
 	f.noteLbl:SetPoint("TOPRIGHT", f.how, "BOTTOMRIGHT", 0, -12)
@@ -686,7 +687,7 @@ local function frame()
 	f.how:SetPoint("TOPLEFT", host, "TOPLEFT", 16, -4)
 	f.how:SetPoint("TOPRIGHT", host, "TOPRIGHT", -16, -4)
 	Try(f.how, "SetWordWrap", true)
-	f.how:SetText(HOW)
+	f.how:SetText(HOW.how)
 	f.hasOops = false
 	f.noteLbl = label(host, W.L["What happened?"])
 	f.note = T.Field(host, SIZE.inner, 64, { multi = true, max = 500, size = "caption",
@@ -703,9 +704,9 @@ local function frame()
 	Try(f.copy.inner, "SetClipsChildren", true)
 	pcall(f.copy.edit.HookScript, f.copy.edit, "OnEditFocusGained", function(self) pcall(self.HighlightText, self) end)
 	pcall(f.copy.edit.HookScript, f.copy.edit, "OnMouseUp", function(self) pcall(self.HighlightText, self) end)
-	T.Tip(f.copy.edit, "Your report", "Click it to select it all, then press Ctrl+C to copy. " .. WHERE)
+	T.Tip(f.copy.edit, W.L["Your report"], W.L["Click it to select it all, then press Ctrl+C to copy. Paste it in the comments on Wuber's CurseForge page."])
 	f.select = f:MainButton(W.L["Select all"], function() selectAll(f) end,
-		"Selects the whole report. Then press Ctrl+C to copy it. " .. WHERE)
+		W.L["Selects the whole report. Then press Ctrl+C to copy it. Paste it in the comments on Wuber's CurseForge page."])
 	f.onClose = function() pcall(f.note.edit.ClearFocus, f.note.edit) pcall(f.copy.edit.ClearFocus, f.copy.edit) end
 	layout(f)
 	return f

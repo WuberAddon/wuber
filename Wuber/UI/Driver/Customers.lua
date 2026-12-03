@@ -35,7 +35,7 @@ local _, W = ...
 local Mod = W.Module("UI.Driver.Customers", { "UI.Driver.Screens" })
 local ScreensMod = W.Mod("UI.Driver.Screens")
 local INNER, PAD, Pool, Screen = ScreensMod.INNER, ScreensMod.PAD, ScreensMod.Pool, ScreensMod.Screen
-local dr, para, plural, safeScript = ScreensMod.dr, ScreensMod.para, ScreensMod.plural, ScreensMod.safeScript
+local dr, para, safeScript = ScreensMod.dr, ScreensMod.para, ScreensMod.safeScript
 local setShown, short, st, toast = ScreensMod.setShown, ScreensMod.short, ScreensMod.st, ScreensMod.toast
 local T = W.Theme
 local function wrapH(n, size) return n * T.DrawnSize(size) + (n - 1) * T.Spacing(size) end -- n wrapped lines, spacing between them
@@ -77,20 +77,20 @@ end
 local function factsText(name)
 	local f = dr("CustomerFacts", name)
 	if type(f) ~= "table" or (N(f.rides) or 0) < 1 then return W.L["No rides with you yet"] end
-	local parts = { plural(N(f.rides) or 0, "ride") .. " with you" }
+	local parts = { W.Plural(N(f.rides) or 0, "%d ride with you", "%d rides with you") }
 	local day = dayText(f.last)
-	if day then parts[#parts + 1] = "last " .. day end
-	if S(f.place) then parts[#parts + 1] = W.Clean(S(f.place), 24) end
+	if day then parts[#parts + 1] = W.Lf("last %s", day) end
+	if S(f.place) then parts[#parts + 1] = W.Clean(W.PlaceLabel(S(f.place)), 24) end
 	-- (playtest) the tip of the last ride and the total, worked out from the logged payments
 	local lastTip, lastPrice, total = N(f.lastTip), N(f.lastPrice), N(f.tipTotal)
 	if lastTip and lastPrice and lastPrice > 0 then
 		if lastTip > 0 then
-			parts[#parts + 1] = "tipped " .. W.Money(lastTip) .. " (" .. math.floor(lastTip * 100 / lastPrice + 0.5) .. "%)"
+			parts[#parts + 1] = W.Lf("tipped %s (%d%%)", W.Money(lastTip), math.floor(lastTip * 100 / lastPrice + 0.5))
 		else
 			parts[#parts + 1] = W.L["no tip"]
 		end
 	end
-	if total and total > 0 and (total ~= lastTip or (N(f.rides) or 0) > 1) then parts[#parts + 1] = W.Money(total) .. " tipped in all" end
+	if total and total > 0 and (total ~= lastTip or (N(f.rides) or 0) > 1) then parts[#parts + 1] = W.Lf("%s tipped in all", W.Money(total)) end
 	return table.concat(parts, " · ")
 end
 D.CustomerFacts = factsText
@@ -107,14 +107,12 @@ local function getappWords(state)
 end
 
 -- why "Get Wuber" isn't offered (DR.GetAppState), as the menu line and its sub
-local APP_WHY = {
+local APP_WHY = W.LWords(function() return {
 	app = { W.L["Already uses Wuber"], W.L["No need to tell them about it"] },
 	crew = { W.L["Already uses Wuber"], W.L["One of your crew"] },
 	sent = { W.L["Sent \"Get Wuber\" today"], W.L["Once a day per rider: again tomorrow"] },
 	off = { W.L["\"Get Wuber\" is off"], W.L["Whispers are off, or its message is empty (Messages)"] },
-}
-local APP_WHY_TIP = W.L["\"Get Wuber\" whispers a rider who asked in chat how to get Wuber. It isn't offered to"]
-	.. " riders Wuber knows run it, more than once a day, or while whispers are off."
+} end)
 
 -- the live queue customer of this name (its "Get Wuber" may be queued), else a plain one
 local function customerOf(name)
@@ -157,16 +155,43 @@ local function noteRow(s, b)
 	T.Tip(f.note, W.L["Note"], function()
 		local rec = entry(s.c and s.c.name)
 		return (rec and S(rec.note) and ("\"" .. rec.note .. "\"\n\n") or "")
-			.. "Your own note about this rider. Only you and your own windows see it; the rider never does."
+			.. W.L["Your own note about this rider. Only you and your own windows see it; the rider never does."]
 	end)
 	f.gift = T.ListButton(f, 180, 46, W.L["Gifted"], nil, "gift", "glow")
 	f.gift:SetPoint("RIGHT", f, "RIGHT", 0, 0)
 	safeScript(f.gift, "OnClick", function() s.pick("gifted") end)
 	T.Tip(f.gift, W.L["Gifted"], function()
 		local at = giftOf(s.c and s.c.name)
-		if at then return "You gave them a ride as a gift on " .. (dayText(at) or "?") .. ". The stamp stops you gifting them twice." end
+		if at then return W.Lf("You gave them a ride as a gift on %s. The stamp stops you gifting them twice.", dayText(at) or "?") end
 		return W.L["Click when you give this rider a ride as a gift: it stamps today's date, so you never gift the same person twice. Your own accounts (marked on the Crew page) get the stamp too."]
 	end)
+	-- (w4) words that need more than the buttons' room (another language: "Notiz bearbeiten", "Beschenkt 15 Nov") share the row's 312
+	-- by what they need, and take two lines where the words allow; the usual 132 | 180 stay when they hold the words
+	function f.fit()
+		local function need(l) -- the width two lines of this label need
+			local text, word = l.wuberText or "", 0
+			for w in text:gmatch("%S+") do word = math.max(word, T.MeasureText(w, "body", "bold")) end
+			return math.ceil(math.min(math.max(word, T.MeasureText(text, "body", "bold") * 0.55) * 1.12, T.TextWidth(l) * 1.12)) + 64
+		end
+		local wn, wg = 132, 180
+		-- (only while Wuber shows another language: English words keep 132 | 180 and one line, whatever the game measures)
+		local lang = W.Locale and W.Locale.Active and W.Locale.Active()
+		if lang and (T.TextWidth(f.note.label) > wn - 64 or T.TextWidth(f.gift.label) > wg - 64) then
+			local nn, ng = need(f.note.label), need(f.gift.label)
+			wn = nn + (nn + ng <= 312 and math.floor((312 - nn - ng) / 2) or 0)
+			if nn + ng > 312 then wn = math.floor(312 * nn / (nn + ng)) end
+			wg = 312 - wn
+		end
+		if f.sized or wn ~= 132 then
+			f.sized = wn ~= 132
+			f.note:SetWidth(wn)
+			f.gift:SetWidth(wg)
+			T.Fit(f.note.label)
+			T.Fit(f.gift.label)
+		end
+		if lang and T.TextWidth(f.note.label) > wn - 64 then D.WrapLines(f.note.label, 2) end
+		if lang and T.TextWidth(f.gift.label) > wg - 64 then D.WrapLines(f.gift.label, 2) end
+	end
 	return f
 end
 
@@ -181,8 +206,7 @@ function D.CustomerMenu(s, list, item, c)
 		if not s.items.getapp then
 			item("getapp", text, sub, "chat", "glow")
 			T.Tip(s.items.getapp, W.L["Get Wuber"], function()
-				return W.L["For a rider who asked in chat, not through the app: whispers them how to get Wuber ("]
-					.. "edit it in Messages). Only when you click the big button, at most once a day per rider."
+				return W.L["For a rider who asked in chat, not through the app: whispers them how to get Wuber (edit it in Messages). Only when you click the big button, at most once a day per rider."]
 			end)
 		end
 		s.items.getapp.label:SetText(text)
@@ -193,7 +217,7 @@ function D.CustomerMenu(s, list, item, c)
 		local why = APP_WHY[state]
 		if not s.items.getappwhy then
 			item("getappwhy", why[1], why[2], "portal", "muted")
-			T.Tip(s.items.getappwhy, W.L["Get Wuber"], APP_WHY_TIP)
+			T.Tip(s.items.getappwhy, W.L["Get Wuber"], W.L["\"Get Wuber\" whispers a rider who asked in chat how to get Wuber. It isn't offered to riders Wuber knows run it, more than once a day, or while whispers are off."])
 		end
 		local r = s.items.getappwhy
 		r.label:SetText(why[1])
@@ -204,10 +228,11 @@ function D.CustomerMenu(s, list, item, c)
 	if not s.items.custnote then s.items.custnote = noteRow(s, s.list or s.frame.body) end
 	local at = giftOf(c.name)
 	local row = s.items.custnote
-	row.gift.label:SetText(at and ("Gifted " .. (dayText(at) or "")) or "Gifted")
+	row.gift.label:SetText(at and W.Lf("Gifted %s", dayText(at) or "") or W.L["Gifted"])
 	row.gift.label:SetTextColor(T.RGB(at and "muted" or "white"))
 	local rec = entry(c.name)
 	row.note.label:SetText((rec and S(rec.note)) and W.L["Edit note"] or "Note...")
+	row.fit()
 	add[#add + 1] = "custnote"
 	local at2 = #list + 1
 	for i, id in ipairs(list) do
@@ -236,9 +261,9 @@ function D.CustomerPick(s, id)
 	elseif id == "gifted" then
 		local okG, at = dr("SetGifted", c and c.name)
 		if okG then
-			toast(short(c and c.name) .. " stamped gifted " .. (dayText(at) or "today"), "info")
+			toast(W.Lf("%s stamped gifted %s", short(c and c.name), dayText(at) or W.L["today"]), "info")
 		else
-			toast(short(c and c.name) .. " was already gifted on " .. (dayText(at) or "?"), "info")
+			toast(W.Lf("%s was already gifted on %s", short(c and c.name), dayText(at) or "?"), "info")
 		end
 		s.frame:Close()
 		D.Refresh(true)
@@ -255,8 +280,8 @@ end
 function D.CustomerTip(c, lines)
 	if type(c) ~= "table" or not S(c.name) then return end
 	local rec = entry(c.name)
-	if rec and S(rec.note) then lines[#lines + 1] = "Note: " .. W.Clean(rec.note, 200) end
-	if rec and N(rec.gift) then lines[#lines + 1] = "Gifted on " .. (dayText(rec.gift) or "?") .. ": you gave them a ride as a gift." end
+	if rec and S(rec.note) then lines[#lines + 1] = W.Lf("Note: %s", W.Clean(rec.note, 200)) end
+	if rec and N(rec.gift) then lines[#lines + 1] = W.Lf("Gifted on %s: you gave them a ride as a gift.", dayText(rec.gift) or "?") end
 	if dr("GetAppState", c) == "queued" then lines[#lines + 1] = W.L["\"Get Wuber\" goes with your next big-button click."] end
 	-- (payment by mail, Drive.Mail) "Mail seen: 5g from Dan, 21 Nov.": what lay in the mailbox, never "paid"
 	local mail = S(dr("MailNote", c.name))
@@ -294,8 +319,6 @@ end
 -- The Crew page: "My own account" on each member's card (who gets the notes)
 ---------------------------------------------------------------------------
 
-local OWN_TIP = W.L["Share customer notes with this window. Only mark your own characters."]
-
 -- (UI.Driver.Crew) m = the crew member on card r, or nil (the card shows something else)
 function D.CrewOwnMark(r, m)
 	-- (HUNT-66) nothing is sent while Settings "Share notes with my own accounts" is off: no offer then
@@ -310,19 +333,21 @@ function D.CrewOwnMark(r, m)
 				return
 			end
 			-- the other window sends and takes notes only once it has marked this one too
-			toast(on and ("Notes go to " .. short(r.ownName) .. " once it marks this window too")
-				or ("Notes no longer go to " .. short(r.ownName)), "info")
+			toast(on and W.Lf("Notes go to %s once it marks this window too", short(r.ownName))
+				or W.Lf("Notes no longer go to %s", short(r.ownName)), "info")
 		end)
-		T.Tip(r.own, W.L["My own window"], OWN_TIP)
+		T.Tip(r.own, W.L["My own window"], W.L["Share customer notes with this window. Only mark your own characters."])
 		r.ownLabel = T.Text(r, "caption", "muted", "CENTER", "medium")
 		r.ownLabel:SetText(W.L["my window"])
-		r.ownLabel:SetWidth(72)
+		-- (w4) wider when the words are (UI.Driver.Crew's spaceOwn keeps it)
+		r.ownW = T.MeasureText(W.L["my window"], "caption", "medium") * 1.12 > 72 and math.ceil(T.MeasureText(W.L["my window"], "caption", "medium") * 1.2) + 4 or 72
+		r.ownLabel:SetWidth(r.ownW)
 		r.ownLabel:SetPoint("TOP", r.own, "BOTTOM", 0, -1)
 	end
 	r.ownKey, r.ownName = show and m.key or nil, show and S(m.name) or nil
 	setShown(r.own, show)
 	setShown(r.ownLabel, show)
-	local right = (r.btn and r.btn:IsShown()) and 102 or 14
+	local right = (r.btn and r.btn:IsShown()) and ((N(r.btn:GetWidth()) or 84) + 18) or 14 -- (w4) 102 for the usual 84 wide button
 	r.own:ClearAllPoints()
 	r.own:SetPoint("RIGHT", r, "RIGHT", -right, 5)
 	if show then r.own:SetOn(dr("BookOwn", m.key) == true) end
@@ -417,7 +442,7 @@ local function saveNote(btn, name, text)
 		W.After(REMOVE_SECS, function()
 			if btn.savedToken == token then savedReset(btn) end
 		end)
-		toast("The box is empty: click again to remove the note for " .. short(name), "warn")
+		toast(W.Lf("The box is empty: click again to remove the note for %s", short(name)), "warn")
 		return "ask"
 	end
 	savedReset(btn)
@@ -426,12 +451,10 @@ local function saveNote(btn, name, text)
 	return clean == "" and "removed" or "saved"
 end
 
-local SAVE_TIP = W.L["Keeps the note. To remove one, empty the box and click Save twice. Your own accounts get it too, once each has marked the other on the Crew page."]
-
 -- (round 13, I27) the Gifted pill: "Gifted" or, stamped, a tick and "Gifted 17 Nov"; its tooltip says
 -- what the stamp means (a free ride given), so a new driver can read it
 local function giftLook(btn, at)
-	btn:SetLabel(at and ("Gifted " .. (dayText(at) or "")) or "Gifted")
+	btn:SetLabel(at and W.Lf("Gifted %s", dayText(at) or "") or W.L["Gifted"])
 	if at and not btn.gtick then btn.gtick = T.Icon(btn, "check", 12, "glow", "OVERLAY") end
 	if not btn.gtick then return end
 	setShown(btn.gtick, at ~= nil)
@@ -444,12 +467,12 @@ end
 
 -- (design 4, H) "Don't serve again until <date>": the driver's own hold on a rider who left owing (Drive.Book).
 -- The words, in one table so the author can swap them. The label shows the date it ends (when set) or would end.
-local SERVE = {
+local SERVE = W.LWords(function() return {
 	LABEL = W.L["Don't serve again until "],
 	TIP = W.L["Don't serve again"],
 	TIP_OFF = W.L["For %d days Wuber will not invite this rider by itself or whisper them back; their request stays on your list for you to decide. Only you see this: they are never told and it is never sent to anyone."],
 	TIP_ON = W.L["Wuber is not inviting or answering this rider by itself until then. Their request still shows on your list. Click to take it off."],
-}
+} end)
 
 -- shows or hides the pill: only in Advanced, only for a rider who left owing (or already has a hold, so it can come off)
 local function serveLook(btn, name)
@@ -458,7 +481,7 @@ local function serveLook(btn, name)
 	setShown(btn, show)
 	if not show then return false end
 	local t = held or ((type(time) == "function" and time() or 0) + DR.BOOK.HOLD_DAYS * 86400)
-	btn:SetLabel(SERVE.LABEL .. (dayText(t) or ""))
+	btn:SetLabel(W.Lf("Don't serve again until %s", dayText(t) or ""))
 	btn:SetStyle(held and "violet" or "dark")
 	T.RefreshTip(btn)
 	return true
@@ -475,7 +498,7 @@ local function serveTip(name)
 end
 
 local function giftTip(at)
-	if at then return "You gave them a ride as a gift on " .. (dayText(at) or "?") .. ". The stamp stops you gifting them twice." end
+	if at then return W.Lf("You gave them a ride as a gift on %s. The stamp stops you gifting them twice.", dayText(at) or "?") end
 	return W.L["Click when you give this rider a ride as a gift: it stamps today's date, so you never gift the same person twice."]
 end
 
@@ -518,7 +541,7 @@ D.screens.note = function(parent)
 	s.privacy:SetText(W.L["Only you and your own windows see notes. Never the rider."])
 	-- Save and Gifted share the note box's 320 (round 9 previews: two 156s from both card edges met)
 	s.save = T.MainButton(sh.card, W.L["Save"]) -- (Design 2) the one main button's place
-	T.Tip(s.save, W.L["Save"], SAVE_TIP)
+	T.Tip(s.save, W.L["Save"], W.L["Keeps the note. To remove one, empty the box and click Save twice. Your own accounts get it too, once each has marked the other on the Crew page."])
 	s.gift = T.Pill(s.frame.card, W.L["Gifted"], "dark", 150, 34)
 	s.gift:SetPoint("BOTTOMRIGHT", sh.card, "BOTTOMRIGHT", -T.MAIN.side, T.MAIN.foot + T.MAIN.h + 8)
 	T.Tip(s.gift, W.L["Gifted"], function() return giftTip(giftOf(s.name)) end)
@@ -546,7 +569,7 @@ D.screens.note = function(parent)
 	end)
 	safeScript(s.gift, "OnClick", function()
 		local okG, at = dr("SetGifted", s.name)
-		toast(short(s.name) .. (okG and W.L[" stamped gifted "] or W.L[" was already gifted on "]) .. (dayText(at) or "today"), "info")
+		toast(okG and W.Lf("%s stamped gifted %s", short(s.name), dayText(at) or W.L["today"]) or W.Lf("%s was already gifted on %s", short(s.name), dayText(at) or W.L["today"]), "info")
 		s.update()
 	end)
 	function s.update()
@@ -557,8 +580,9 @@ D.screens.note = function(parent)
 	s.enter = function(c)
 		s.name = S(type(c) == "table" and c.name or c) or "?"
 		local why = appWhy(s.name, true, c) -- why no "Get Wuber", in the header
-		sh:SetTitle(s.name, why and ("Your note · " .. why) or "Your note")
+		sh:SetTitle(s.name, why and W.Lf("Your note · %s", why) or W.L["Your note"])
 		s.facts:SetText(factsText(s.name))
+		if T.poppins == false then D.WrapLines(s.facts, 2) end -- (w4) no Inter: T.Lines does not wrap by itself
 		local rec = entry(s.name)
 		s.field:SetText(rec and S(rec.note) or "")
 		savedReset(s.save)
@@ -598,7 +622,7 @@ local function buildSide(p)
 	p.privacy:SetText(W.L["Only you and your own windows see notes. Never the rider."])
 	p.save = T.Pill(c, W.L["Save"], "dark", 156, 36)
 	p.save:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -230)
-	T.Tip(p.save, W.L["Save"], SAVE_TIP)
+	T.Tip(p.save, W.L["Save"], W.L["Keeps the note. To remove one, empty the box and click Save twice. Your own accounts get it too, once each has marked the other on the Crew page."])
 	p.gift = T.Pill(c, W.L["Gifted"], "dark", 156, 36)
 	p.gift:SetPoint("TOPLEFT", c, "TOPLEFT", PAD + SIDE_W - 156, -230)
 	T.Tip(p.gift, W.L["Gifted"], function() return giftTip(giftOf(p.name)) end)
@@ -611,9 +635,9 @@ local function buildSide(p)
 	p.invite:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -278)
 	T.Tip(p.invite, function() return p.inviteQueued and W.L["Next click sends"] or W.L["Invite to Wuber"] end, function()
 		if p.inviteQueued then
-			return "Queued: your next big-button click whispers " .. short(p.name) .. " how to get Wuber. Click again to cancel."
+			return W.Lf("Queued: your next big-button click whispers %s how to get Wuber. Click again to cancel.", short(p.name))
 		end
-		return "Your next big-button click whispers " .. short(p.name) .. " how to get Wuber (edit it in Messages). At most once a day per rider."
+		return W.Lf("Your next big-button click whispers %s how to get Wuber (edit it in Messages). At most once a day per rider.", short(p.name))
 	end)
 	safeScript(p.invite, "OnClick", function()
 		local lc = p.name and liveCustomer(p.name)
@@ -644,7 +668,7 @@ local function buildSide(p)
 	safeScript(p.gift, "OnClick", function()
 		if not p.name then return end
 		local okG, at = dr("SetGifted", p.name)
-		toast(short(p.name) .. (okG and W.L[" stamped gifted "] or W.L[" was already gifted on "]) .. (dayText(at) or "today"), "info")
+		toast(okG and W.Lf("%s stamped gifted %s", short(p.name), dayText(at) or W.L["today"]) or W.Lf("%s was already gifted on %s", short(p.name), dayText(at) or W.L["today"]), "info")
 		D.Refresh(true)
 	end)
 	p.scroll:SetContentHeight(380)
@@ -687,6 +711,7 @@ local function paintSide(p, name)
 	p.name = name
 	p.title:SetText(name)
 	p.facts:SetText(factsText(name))
+	if T.poppins == false then D.WrapLines(p.facts, 2) end -- (w4) no Inter: T.Lines does not wrap by itself
 	giftLook(p.gift, giftOf(name))
 end
 
@@ -743,8 +768,8 @@ local function custRow(parent)
 	T.Tip(r, function(self) return self.e and self.e.name or W.L["Customer"] end, function(self)
 		local e = self.e or {}
 		local lines = { factsText(e.name) }
-		if S(e.note) then lines[#lines + 1] = "Note: " .. e.note end
-		if N(e.gift) then lines[#lines + 1] = "Gifted on " .. (dayText(e.gift) or "?") .. ": you gave them a ride as a gift." end
+		if S(e.note) then lines[#lines + 1] = W.Lf("Note: %s", e.note) end
+		if N(e.gift) then lines[#lines + 1] = W.Lf("Gifted on %s: you gave them a ride as a gift.", dayText(e.gift) or "?") end
 		local why = appWhy(e.name)
 		if why then lines[#lines + 1] = why .. "." end
 		lines[#lines + 1] = " "
@@ -758,8 +783,11 @@ end
 -- lines and its row grows; it is never cut with "...".
 local SUB_LINE, wrapLongWords = 13 -- one line of the 10 px sub text
 local function subLines(text)
-	text = wrapLongWords(text, 10, "regular", SUB_W - 4)
-	local ok, n = pcall(T.ParaLines, text, 10, "regular", SUB_W - 4)
+	-- (w4) Chinese, Japanese and Korean letters (20%), and any text of a client without Inter (12%), are wider than the font table says: less room
+	-- (only while Wuber shows another language: a note typed in Chinese on an English client keeps the room it always had)
+	local room = (W.Locale and W.Locale.Active and W.Locale.Active() and text:find("[\227-\237]") and (SUB_W - 4) * 0.8) or (T.poppins == false and (SUB_W - 4) * 0.88) or SUB_W - 4
+	text = wrapLongWords(text, 10, "regular", room)
+	local ok, n = pcall(T.ParaLines, text, 10, "regular", room)
 	return ok and N(n) or 1, text
 end
 
@@ -789,7 +817,7 @@ local function scrollCue(s)
 	end
 	setShown(s.cue, below > 0)
 	if below < 1 then return end
-	local text = "Scroll for " .. below .. " more"
+	local text = W.Lf("Scroll for %d more", below)
 	if s.cue.label:GetText() ~= text then
 		s.cue.label:SetText(text)
 		local width = T.TextWidth(s.cue.label, text)
@@ -800,11 +828,11 @@ end
 local function paintCust(r, e)
 	r.e = e
 	r.name:SetText(e.name)
-	r.rides:SetText((N(e.rides) or 0) > 0 and plural(e.rides, "ride") or "")
+	r.rides:SetText((N(e.rides) or 0) > 0 and W.Plural(e.rides, "%d ride", "%d rides") or "")
 	local sub = {}
 	local day = dayText(e.last)
-	if day then sub[#sub + 1] = "last " .. day end
-	if S(e.place) then sub[#sub + 1] = W.Clean(S(e.place), 20) end
+	if day then sub[#sub + 1] = W.Lf("last %s", day) end
+	if S(e.place) then sub[#sub + 1] = W.Clean(W.PlaceLabel(S(e.place)), 20) end
 	local base = table.concat(sub, " · ")
 	-- the whole note (200 is the most a note can hold where it is typed, DR.SetNote; W.Clean still cleans one that
 	-- came from a crew mate's window before it is drawn)
@@ -887,10 +915,10 @@ D.screens.customers = function(parent)
 		if #list > n then
 			s.more:ClearAllPoints()
 			s.more:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -y)
-			s.more:SetText((#list - n) .. " more: search by name")
+			s.more:SetText(W.Lf("%d more: search by name", #list - n))
 			y = y + 20
 		end
-		s.right:SetText(#list > 0 and plural(#list, "customer") or "")
+		s.right:SetText(#list > 0 and W.Plural(#list, "%d customer", "%d customers") or "")
 		if cside then paintSide(cside, wide and s.picked or nil) end
 		s.scroll:SetContentHeight(y + 10)
 		s.contentH, s.rowsShown = y + 10, n
@@ -933,7 +961,7 @@ Mod.factsText = factsText
 
 -- (REC-01) /wuber why: why the right pane's Invite to Wuber pill (paintSide) is not there, read only.
 -- nil when it shows, or when no rider is picked on the unfolded Customers pane.
-local INVITE_WHY = {
+local INVITE_WHY = W.LWords(function() return {
 	live = W.L["Invite to Wuber: only for a rider in your queue now."],
 	app = W.L["Invite to Wuber: this rider already has Wuber."],
 	crew = W.L["Invite to Wuber: this rider is one of your crew."],
@@ -941,7 +969,7 @@ local INVITE_WHY = {
 	raid = W.L["Invite to Wuber: not in raid mode."],
 	off = W.L["Invite to Wuber: whispers to customers are off."],
 	empty = W.L["Invite to Wuber: your whisper text is empty."],
-}
+} end)
 function Mod.WhyInvite()
 	local s = st.screens.customers
 	local name = s and isWide() and S(s.picked)

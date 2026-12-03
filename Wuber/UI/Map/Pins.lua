@@ -226,46 +226,47 @@ local function Tooltip(pin)
 	local lines = {}
 	local function add(words, colour) lines[#lines + 1] = { words, colour } end
 	if service ~= name then add(name, "muted") end
-	if pin.creator then add("Wuber founder", "gold") end
+	if pin.creator then add(W.L["Wuber founder"], "gold") end
 	-- a Pioneer: the shipped list only (Theme.Widgets' T.PioneerLook; a founder: none)
 	local look = type(Th.PioneerLook) == "function" and Th.PioneerLook(pin.key) or nil
 	local spec = look and type(Th.PIONEER) == "table" and Th.PIONEER[look] or nil
 	-- the theme's Pioneer colour, as the badge and the app's map panel (UI.Rider.HomeMap)
 	if spec then add(spec.tip, spec.colour) end
 	local badge = BadgeInfo(d.badge)
-	if badge then add(badge.name .. " badge", "glow") end
+	if badge then add(W.Lf("%s badge", badge.name), "glow") end
 	local rank = W.Num(pin.rank ~= nil and pin.rank or d.rank)
 	if rank and rank >= 1 and type(W.RankOf) == "function" then
 		rank = math.floor(rank)
 		local _, title = W.RankOf(rank)
-		if title then add(title .. " · " .. rank, "white") end
+		-- (the rank title is an English id from W.RANKS: translated only where drawn)
+		if title then add(W.L[title] .. " · " .. rank, "white") end
 	end
-	if IsFav(pin.key) then add("One of your favourites", "glow") end
-	add("To " .. Text(d.dest, "?"), "white")
+	if IsFav(pin.key) then add(W.L["One of your favourites"], "glow") end
+	add(W.Lf("To %s", W.PlaceLabel(Text(d.dest, "?"))), "white")
 	add(W.Money(W.Num(d.price) or 0), "gold")
 	if d.state == "busy" then
-		add("Busy right now", "muted")
+		add(W.L["Busy right now"], "muted")
 	elseif d.state == "paused" then
-		add("Paused", "off")
+		add(W.L["Paused"], "off")
 	end
 	local team = W.Num(d.team) or 1
 	if team >= 3 then
-		add("No helpers needed", "muted")
+		add(W.L["No helpers needed"], "muted")
 	else
 		local n = 3 - math.max(1, math.floor(team))
-		add("Bring " .. n .. (n == 1 and " helper" or " helpers"), "muted")
+		add(W.Plural(n, "Bring %d helper", "Bring %d helpers"), "muted")
 	end
-	if W.Num(d.seats) == 0 then add("Group full", "muted") end
+	if W.Num(d.seats) == 0 then add(W.L["Group full"], "muted") end
 	local queue = W.Num(d.queue)
 	if queue and queue > 0 then
-		add(math.floor(queue) .. (queue == 1 and " rider waiting" or " riders waiting"), "muted")
+		add(W.Plural(math.floor(queue), "%d rider waiting", "%d riders waiting"), "muted")
 	end
 	if W.myKey and pin.key == W.myKey then
-		add("This is you", "muted")
+		add(W.L["This is you"], "muted")
 	elseif d.state == "paused" then
-		add("Can't take requests now", "muted")
+		add(W.L["Can't take requests now"], "muted")
 	else
-		add("Click to request", "glow")
+		add(W.L["Click to request"], "glow")
 	end
 	Th.TipShow(pin, service, lines, "ANCHOR_RIGHT")
 end

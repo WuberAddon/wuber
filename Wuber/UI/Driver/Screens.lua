@@ -3,7 +3,7 @@
 --   builders.
 -- API: W.Drive, W.Driver, D.screens, UI.drive
 -- Internals: Char, INNER, PAD, Pool, Screen, WIDTH, call, dr, inCombat, money, nameOf, now, opts, para,
---   plural, safeScript, setShown, short, st, toast
+--   safeScript, setShown, short, st, toast
 -- Uses: (none)
 -- Later: (none)
 -- Events: (none)
@@ -77,7 +77,6 @@ local function Char()
 	if ok and type(c) == "table" then return c end
 	return nil
 end
-local function plural(n, one, many) return n == 1 and ("1 " .. one) or (n .. " " .. (many or (one .. "s"))) end
 local function opts()
 	local o = dr("opts")
 	return type(o) == "table" and o or {}
@@ -259,7 +258,6 @@ Mod.nameOf = nameOf
 Mod.now = now
 Mod.opts = opts
 Mod.para = para
-Mod.plural = plural
 Mod.safeScript = safeScript
 Mod.setShown = setShown
 Mod.short = short

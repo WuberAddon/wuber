@@ -72,11 +72,11 @@ end
 
 -- The three looks (size and lift in px, spin in radians a second). the author picked 2, the Orb:
 -- it is the default; the others stay for "/wuber emblem 1|3".
-E.LOOKS = {
+E.LOOKS = W.LWords(function() return {
 	{ name = W.L["Ring"], desc = W.L["a small portal just above the name, quicker"], size = 44, lift = 4, spin = 0.9, alpha = 1, glow = 1.5 },
 	{ name = W.L["Orb"], desc = W.L["Wuber's portal, bigger and higher up"], size = 64, lift = 18, spin = 0.6, alpha = 1, glow = 1.7 },
 	{ name = W.L["Spark"], desc = W.L["a small faint portal, slow"], size = 32, lift = 2, spin = 0.4, alpha = 0.75, glow = 1.3 },
-}
+} end)
 local DEFAULT_LOOK = 2
 
 -- The art: the crown's grid (Media/fx, made by tools/emblem/make_emblem.py). One file per colour;
@@ -552,12 +552,12 @@ function E.Command(text)
 	local n = tonumber(a)
 	if n and E.LOOKS[n] then
 		E.SetLook(n)
-		say("Pioneer emblem look " .. lookLine(look()) .. ".")
+		say(W.Lf("Pioneer emblem look %s.", lookLine(look())))
 	elseif a == "preview" or a == "show" then
 		local on = b == "driver" or b == "rider" or not preview.on
 		E.Preview(on, b)
 		if on then
-			say("Preview on: " .. E.Status().model .. " (" .. preview.kind .. " colour, look " .. lookLine(look()) .. "). Only you see it; it ends in two minutes. /wuber emblem stop ends it now.")
+			say(W.Lf("Preview on: %s (%s colour, look %s). Only you see it; it ends in two minutes. /wuber emblem stop ends it now.", E.Status().model, preview.kind, lookLine(look())))
 		else
 			say(W.L["Preview off."])
 		end
@@ -579,12 +579,12 @@ function E.Command(text)
 			if W.SendBeacon then W.Safe("emblem beacon", W.SendBeacon) end -- others learn it now, not with the next beacon
 			say(b == "on" and W.L["Your Pioneer emblem shows again."] or W.L["Your Pioneer emblem is hidden, for you and for others with Wuber."])
 		else
-			say("Your Pioneer emblem: " .. (W.db.myEmblem == false and "hidden" or "showing") .. ". /wuber emblem mine on|off")
+			say(W.db.myEmblem == false and W.L["Your Pioneer emblem: hidden. /wuber emblem mine on|off"] or W.L["Your Pioneer emblem: showing. /wuber emblem mine on|off"])
 		end
 	else
 		local s = E.Status()
-		say("Pioneer emblems: " .. (s.on and "on" or "off") .. ", look " .. lookLine(s.look) .. ". Art: " .. s.model .. ".")
-		say("/wuber emblem 1|2|3 picks the look; /wuber emblem preview [driver] shows it over your head; on|off; mine on|off.")
+		say(s.on and W.Lf("Pioneer emblems: on, look %s. Art: %s.", lookLine(s.look), s.model) or W.Lf("Pioneer emblems: off, look %s. Art: %s.", lookLine(s.look), s.model))
+		say(W.L["/wuber emblem 1|2|3 picks the look; /wuber emblem preview [driver] shows it over your head; on|off; mine on|off."])
 	end
 end
 

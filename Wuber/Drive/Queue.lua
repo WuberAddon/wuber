@@ -483,8 +483,8 @@ function DR.Request(name, source, msg)
 	if named and source == "manual" then
 		c.askedFor = place
 		local now = servedNow()
-		DR.Alert(W.Short(c.name) .. " asked for " .. place .. (now and (", not " .. now[1]) or "")
-			.. ": on your list because you added them.", "info")
+		if now then DR.Alert(W.Lf("%s asked for %s, not %s: on your list because you added them.", W.Short(c.name), place, now[1]), "info")
+		else DR.Alert(W.Lf("%s asked for %s: on your list because you added them.", W.Short(c.name), place), "info") end
 	end
 	-- several stations: the rider goes where they asked to go
 	if DR.Route then
@@ -833,7 +833,7 @@ function DR.LeadFix()
 	local unit, name = DR.LeadTarget()
 	if not unit or not name then return nil end
 	local short = W.Short(name)
-	return { unit = unit, name = name, short = short, title = "Give lead to " .. short,
+	return { unit = unit, name = name, short = short, title = W.Lf("Give lead to %s", short),
 		run = function() return DR.HandLead(true) end }
 end
 
@@ -855,7 +855,7 @@ local function inviteOne(pick, now, converts)
 	DR.Send("ASK", pick.name, "invited", pick.station, pick.price)
 	if converts and not DR.raidHint then
 		DR.raidHint = true
-		DR.Alert("The game asks \"" .. raidQuestion() .. "\" - say yes so " .. W.Short(pick.name) .. " can join.", "info")
+		DR.Alert(W.Lf("The game asks \"%s\" - say yes so %s can join.", raidQuestion(), W.Short(pick.name)), "info")
 	end
 end
 
@@ -1167,7 +1167,7 @@ function DR.SyncRoster()
 					if c.wuberPrice then c.price = c.wuberPrice end
 					-- a lead who asked for another place, invited by hand: the driver's choice, said
 					if c.state == "lead" and c.askedFor then
-						DR.Alert(W.Short(c.name) .. " joined, but asked for " .. c.askedFor .. ".", "info")
+						DR.Alert(W.Lf("%s joined, but asked for %s.", W.Short(c.name), c.askedFor), "info")
 					end
 					DR.SetState(c, "joined")
 				end
@@ -1680,7 +1680,7 @@ function DR.Apply(kind, from, a, b, c3, d, e, f, g, h, i, j, k)
 		local here = not (c.station and DR.MultiStation and DR.MultiStation() and DR.MyStation)
 			or W.SamePlace(DR.MyStation() or "", c.station)
 		if (not mine or c.caster ~= myKey()) and open() and here and c.caster ~= myKey() then
-			DR.Alert("Click the summoning portal - " .. W.Short(c.name) .. " is on the way!", "portal")
+			DR.Alert(W.Lf("Click the summoning portal - %s is on the way!", W.Short(c.name)), "portal")
 		end
 	elseif kind == "END" then
 		-- (H24-12) a late END (the rider's state already moved on) is still counted, once per cast
@@ -1825,7 +1825,7 @@ local function followMe()
 		if k ~= myKey() then return false end
 	end
 	ch.dest = ""
-	DR.Alert("You left " .. d .. ": you summon to " .. here .. " now, where you stand.", "info")
+	DR.Alert(W.Lf("You left %s: you summon to %s now, where you stand.", d, here), "info")
 	if DR.SendConfig then DR.SendConfig() end
 	W.Fire("SETTINGS", "dest")
 	DR.Changed()
@@ -1922,7 +1922,7 @@ function DR.QueueTick(now)
 				DR.Remove(c, "timeout")
 				DR.inviteMisses = (DR.inviteMisses or 0) + 1
 				if DR.inviteMisses == 3 then
-					DR.Alert("Three invites in a row went unanswered. If those players never saw one, invite by hand (/invite Name): they still become riders.", "info")
+					DR.Alert(W.L["Three invites in a row went unanswered. If those players never saw one, invite by hand (/invite Name): they still become riders."], "info")
 				end
 			end
 		elseif state == "joined" or state == "summoning" or state == "waiting" then
@@ -1953,7 +1953,7 @@ function DR.QueueTick(now)
 				-- a rider waits 4 minutes and nobody summons: the driver is away
 				c.awayAt = now
 				if DR.SetPaused then DR.SetPaused(true) end
-				DR.Alert("Paused: " .. W.Short(c.name) .. " waited 4 minutes for a summon. Resume when you're back.", "away")
+				DR.Alert(W.Lf("Paused: %s waited 4 minutes for a summon. Resume when you're back.", W.Short(c.name)), "away")
 			end
 		elseif state == "paid" then
 			if c.gone and (c.thanked or age > 120) then DR.Remove(c, "done") end

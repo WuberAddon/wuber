@@ -110,7 +110,7 @@ local function toggleWatch(place)
 		W.db.watch[k] = on or nil
 		W.Fire("SETTINGS", "watch")
 	end
-	UI.Toast(on and ("We'll tell you when a driver to " .. place .. " comes online") or ("No more alerts for " .. place), on and "watch" or "info", nil, true) -- the answer to the rider's own click: never held behind a card
+	UI.Toast(on and W.Lf("We'll tell you when a driver to %s comes online", W.PlaceLabel(place)) or W.Lf("No more alerts for %s", W.PlaceLabel(place)), on and "watch" or "info", nil, true) -- the answer to the rider's own click: never held behind a card
 	UI.Refresh(true)
 	return on
 end
@@ -119,8 +119,8 @@ UI.ToggleWatch = toggleWatch
 local function bellTip(self)
 	local place = (type(self) == "table" and self.place) or (ui.filter and ui.filter.place)
 	if not place then return W.L["Search for a place first."] end
-	if isWatching(place) then return "You'll get a note when a driver to " .. place .. " comes online. Click to stop." end
-	return "Get a note the moment a driver to " .. place .. " comes online."
+	if isWatching(place) then return W.Lf("You'll get a note when a driver to %s comes online. Click to stop.", W.PlaceLabel(place)) end
+	return W.Lf("Get a note the moment a driver to %s comes online.", W.PlaceLabel(place))
 end
 
 -- (2.3.2, B6) whether the rider already stands in this place (no bounty or "usual" offer for it)
@@ -217,7 +217,7 @@ local function raidAction()
 		UI.Toast(W.L["You're off the summon list"], "info")
 	else
 		local ok, why = call(DRr.RaidAsk)
-		if ok == false then UI.Toast(S(why) or W.L["Couldn't ask right now"], "warn") else UI.Toast("Asked " .. W.Short(info.runner) .. "'s Warlocks for a summon", "found") end
+		if ok == false then UI.Toast(S(why) or W.L["Couldn't ask right now"], "warn") else UI.Toast(W.Lf("Asked %s's Warlocks for a summon", W.Short(info.runner)), "found") end
 	end
 	UI.Refresh(true)
 end
@@ -252,10 +252,10 @@ function UI.BuildRaidCard(content)
 	function u.Paint(self, info)
 		local who = W.Short(info.runner)
 		local sums = type(info.summoners) == "table" and info.summoners or {}
-		self.title:SetText(info.queued and (info.state == "summoning" and W.L["Your summon is coming"] or W.L["You're on the summon list"]) or ("Get summoned to " .. (S(info.place) or W.L["the raid"])))
+		self.title:SetText(info.queued and (info.state == "summoning" and W.L["Your summon is coming"] or W.L["You're on the summon list"]) or W.Lf("Get summoned to %s", S(info.place) or W.L["the raid"]))
 		local pos = N(info.position)
-		local sub = info.queued and (pos and (pos == 1 and W.L["You're next"] or ("You're " .. ordinal(pos) .. " in line")) or W.L["Accept when it pops"])
-			or (who .. " runs summons" .. (#sums > 0 and (" · " .. #sums .. (#sums == 1 and W.L[" Warlock"] or W.L[" Warlocks"])) or ""))
+		local sub = info.queued and (pos and (pos == 1 and W.L["You're next"] or W.Lf("You're %s in line", ordinal(pos))) or W.L["Accept when it pops"])
+			or (W.Lf("%s runs summons", who) .. (#sums > 0 and (" · " .. W.Plural(#sums, "%d Warlock", "%d Warlocks")) or ""))
 		self.sub:SetWidth(info.queued and (INNER - 168) or (INNER - 32))
 		self.sub:SetText(sub)
 		setShown(self.go, info.queued and true or false)
@@ -279,7 +279,7 @@ end
 ---------------------------------------------------------------------------
 
 UI.BOUNTY_PICKS = { 5000, 7500, 10000 }
-UI.BOUNTY_NOTE = W.L["A bounty is a wish, not a payment. You still pay the driver's fare."]
+W.LWords(function() UI.BOUNTY_NOTE = W.L["A bounty is a wish, not a payment. You still pay the driver's fare."] end)
 local BOUNTY_TTL = 30 * 60
 
 -- the rider's active bounty: { place, copper, at, sends } or nil
@@ -320,7 +320,7 @@ function UI.PinBounty(place, copper)
 	local ok, why = call(B.Pin, place, copper)
 	if ok then
 		ui.bountyPlace = place
-		UI.Toast("Bounty pinned: drivers see you want " .. place, "watch")
+		UI.Toast(W.Lf("Bounty pinned: drivers see you want %s", W.PlaceLabel(place)), "watch")
 	else
 		local WHY = { served = W.L["Someone summons there now: book them"], ride = W.L["Not during a ride"], place = W.L["Pick a town or city"] }
 		UI.Toast(WHY[S(why) or ""] or W.L["Couldn't pin a bounty right now"], "warn")
@@ -355,14 +355,14 @@ local function buildBounty(e)
 	-- spare shared evenly: "Custom" is cut in four equal parts at the maintainer's size
 	local need, sum = {}, 0
 	for i, label in ipairs(labels) do
-		need[i] = math.ceil((tonumber(T.MeasureText(label, "sub", "medium")) or 40) * 1.07) + 30 + 2
+		need[i] = math.ceil((tonumber(T.MeasureText(label == "Custom" and W.L["Custom"] or label, "sub", "medium")) or 40) * 1.07) + 30 + 2
 		sum = sum + need[i]
 	end
 	local spare = (INNER - 3 * 8 - sum) / #labels
 	local px = 0
 	for i, label in ipairs(labels) do
 		local PW = spare >= 0 and need[i] + spare or need[i] * (INNER - 3 * 8) / sum
-		local b = T.Pill(bb, label, "dark", PW, 30)
+		local b = T.Pill(bb, label == "Custom" and W.L["Custom"] or label, "dark", PW, 30) -- "Custom" is also the identity compared below
 		b:SetPoint("TOPLEFT", bb, "TOPLEFT", px, 0)
 		px = px + PW + 8
 		b.copper = UI.BOUNTY_PICKS[i]
@@ -381,7 +381,7 @@ local function buildBounty(e)
 			end
 			bb.Paint()
 		end)
-		T.Tip(b, label == "Custom" and W.L["Your own amount"] or ("Pledge " .. label), W.L["What you'd like to pay for a summon there. Drivers see it; nothing is paid now."])
+		T.Tip(b, label == "Custom" and W.L["Your own amount"] or W.Lf("Pledge %s", label), W.L["What you'd like to pay for a summon there. Drivers see it; nothing is paid now."])
 		bb.picks[i] = b
 	end
 	bb.custom = T.Field(bb, 120, 30, { max = 12, placeholder = "e.g. 60s", size = "caption", onCommit = function(text)
@@ -408,8 +408,7 @@ local function buildBounty(e)
 		end
 	end)
 	T.Tip(bb.pin, W.L["Pin a bounty"], function()
-		return "Drivers nearby see that you want " .. (bb.place or W.L["this place"]) .. " for about " .. money(bb.copper or 0)
-			.. " for 30 minutes. " .. UI.BOUNTY_NOTE
+		return W.Lf("Drivers nearby see that you want %s for about %s for 30 minutes. %s", W.PlaceLabel(bb.place) or W.L["this place"], money(bb.copper or 0), UI.BOUNTY_NOTE)
 	end)
 	bb.note = T.Text(bb, "caption", "muted", "LEFT", "regular")
 	bb.note:SetPoint("TOPLEFT", bb, "TOPLEFT", 0, -40)
@@ -436,7 +435,7 @@ local function buildBounty(e)
 		end
 		setShown(bb.pin, not pinned)
 		if not pinned then
-			bb.pin:SetLabel(bb.copper and ("Pin " .. money(bb.copper)) or W.L["Pin"])
+			bb.pin:SetLabel(bb.copper and W.Lf("Pin %s", money(bb.copper)) or W.L["Pin"])
 			bb.pin:SetActive(bb.copper ~= nil and bb.copper > 0)
 		end
 		-- the note sits under the amounts, or under the box for an amount of your own
@@ -454,8 +453,7 @@ local function buildBountyChip(content)
 	local c = T.RowGroup(content, INNER)
 	c:SetFrameLevel(content:GetFrameLevel() + 3)
 	local tipBody = function()
-		return W.L["Drivers see that you want this place. It ends when you book a ride, a driver starts serving it, you take it "]
-			.. "down, or after 30 minutes. " .. UI.BOUNTY_NOTE
+		return W.Lf("Drivers see that you want this place. It ends when you book a ride, a driver starts serving it, you take it down, or after 30 minutes. %s", UI.BOUNTY_NOTE)
 	end
 	c.row = c:Row({ icon = "coin", title = "", sub = "", right = "button", value = W.L["Take down"],
 		onClick = function() UI.CancelBounty() end, tip = { title = W.L["Your bounty"], body = tipBody } })
@@ -476,10 +474,20 @@ local function ownBeacon()
 	if type(b) ~= "table" or b.only then return nil end -- a private test beacon is not on the public network
 	return b
 end
-local OWN_STATE = { open = "open", busy = "busy", paused = "paused" }
-local function ownPlace(b) return S(b.destShown) or S(b.dest) or "somewhere" end
+-- the driver state as a word, and "You're <state> as a driver" (one whole text per state)
+local function ownWord(state)
+	if state == "busy" then return W.L["busy"] end
+	if state == "paused" then return W.L["paused"] end
+	return W.L["open"]
+end
+local function ownYoure(state)
+	if state == "busy" then return W.L["You're busy as a driver"] end
+	if state == "paused" then return W.L["You're paused as a driver"] end
+	return W.L["You're open as a driver"]
+end
+local function ownPlace(b) return S(b.destShown) or S(b.dest) or W.L["somewhere"] end
 local function ownSummary(b)
-	return ownPlace(b) .. " · " .. money(N(b.price) or 0) .. " · " .. (OWN_STATE[b.state] or "open")
+	return ownPlace(b) .. " · " .. money(N(b.price) or 0) .. " · " .. ownWord(b.state)
 end
 local function ownTip()
 	return W.L["Riders see you like this, in their list and on the maps. You can't book yourself. Click to open the Drive tab."]
@@ -559,7 +567,7 @@ local function lastSeenDriver()
 	local ago = stamp - last
 	if ago < 86400 then return W.Ago(ago) end
 	local days = math.floor(ago / 86400)
-	return days == 1 and "yesterday" or (days .. " days ago")
+	return days == 1 and W.L["yesterday"] or W.Lf("%d days ago", days)
 end
 
 -- The place the rider usually goes (W.Usual: most rides), for the empty Home's watch and bounty.
@@ -615,7 +623,7 @@ local function buildEmpty(parent)
 	T.Tip(f.watch, W.L["Tell me when a driver comes online"], function(self)
 		local place = (type(self) == "table" and self.place) or (ui.filter and ui.filter.place)
 		local body = bellTip(self)
-		return place and ("Tell me when one to " .. place .. " opens\n" .. body) or body
+		return place and W.Lf("Tell me when one to %s opens\n%s", W.PlaceLabel(place), body) or body
 	end)
 	f.watch:Hide()
 	-- (round 9, Y2) nobody online: a bounty for the rider's usual place (opens its bounty card)
@@ -632,9 +640,8 @@ local function buildEmpty(parent)
 		applySearch(self.place, true)
 	end)
 	T.Tip(f.bountyGo, W.L["Pin a bounty"], function(self)
-		local body = "Tell drivers you want " .. (self.place or W.L["a place"]) .. ": pick what you'd pay, and drivers nearby see it for "
-			.. "30 minutes. " .. UI.BOUNTY_NOTE
-		return self.place and ("Pin a bounty for " .. self.place .. "\n" .. body) or body
+		local body = W.Lf("Tell drivers you want %s: pick what you'd pay, and drivers nearby see it for 30 minutes. %s", W.PlaceLabel(self.place) or W.L["a place"], UI.BOUNTY_NOTE)
+		return self.place and W.Lf("Pin a bounty for %s\n%s", W.PlaceLabel(self.place), body) or body
 	end)
 	f.bountyGo:Hide()
 	safeScript(f.ping, "OnClick", function(self)
@@ -655,7 +662,7 @@ local function buildEmpty(parent)
 			UI.Toast(W.L["Can't reach the network right now"], "warn")
 		elseif tonumber(why) then
 			ui.pingAt = now() - (20 - tonumber(why))
-			UI.Toast("You can ping again in " .. why .. " s", "info")
+			UI.Toast(W.Lf("You can ping again in %s s", why), "info")
 		else
 			UI.Toast(W.L["Can't ping right now"], "warn")
 		end
@@ -698,8 +705,7 @@ local function buildEmpty(parent)
 	Try(mh.text, "SetMaxLines", 0)
 	mh.text:SetText(W.L["Get OpenMap to see drivers on your world map"])
 	mh:EnableMouse(true)
-	T.Tip(mh, "OpenMap", W.L["Install the free OpenMap addon (on CurseForge) to see drivers, prices and your route on its world map. "]
-		.. "Without it you still see them on the game's own world map, and every driver here.")
+	T.Tip(mh, "OpenMap", W.L["Install the free OpenMap addon (on CurseForge) to see drivers, prices and your route on its world map. Without it you still see them on the game's own world map, and every driver here."])
 	mh:Hide()
 	f.mapHint = mh
 	f:Hide()
@@ -750,7 +756,7 @@ function UI.FillPlaceChips(s, all)
 			end)
 			T.Tip(c, function(self) return self.place or W.L["All drivers"] end, function(self)
 				if not self.place then return W.L["Show every driver online."] end
-				return "Only drivers going to " .. self.place .. "."
+				return W.Lf("Only drivers going to %s.", W.PlaceLabel(self.place))
 			end)
 			row.list[i] = c
 		end
@@ -843,6 +849,13 @@ local function buildHome(body)
 	-- Off: the second button (bell). On: the chosen look (violet fill, ink words) and a tick instead of the bell,
 	-- so the state does not rest on colour alone.
 	s.bell = T.Pill(sheet, W.L["Tell me when one opens"], "dark", 214, 30)
+	-- (a longer sentence in another language: the pill is as wide as its words, up to the list's width; English keeps 214)
+	s.bell.wuberW = 214
+	if s.bell.label.wuberBase and type(T.MeasureText) == "function" then
+		local fs = s.bell.label
+		s.bell.wuberW = math.max(214, math.min(INNER, math.ceil((N(T.MeasureText(fs.wuberText or "", fs.wuberBase, fs.wuberWeight)) or 0) * 1.06) + 50))
+		if s.bell.wuberW > 214 then s.bell:SetWidth(s.bell.wuberW) end
+	end
 	s.bell.onFill = T.PillFill(s.bell, "accent", 30, "BACKGROUND", 1)
 	s.bell.onFill:SetShown(false)
 	s.bell.icon = T.Icon(s.bell, "bell", 14, "white", "OVERLAY")
@@ -853,7 +866,7 @@ local function buildHome(body)
 	s.bell.label:ClearAllPoints()
 	s.bell.label:SetPoint("LEFT", s.bell, "LEFT", 34, 0)
 	s.bell.label:SetPoint("RIGHT", s.bell, "RIGHT", -14, 0)
-	s.bell.label.wuberRoom = 214 - 48
+	s.bell.label.wuberRoom = s.bell.wuberW - 48
 	T.Fit(s.bell.label) -- the room is narrower than the pill fitted it to: fit again (the words stay whole)
 	function s.bell.SetOn(self, on)
 		self.watching = on and true or false
@@ -908,8 +921,7 @@ local function buildHome(body)
 		onClick = function()
 			if type(UI.OpenHelp) == "function" then UI.OpenHelp("home") end
 		end,
-		tip = { title = "OpenMap", body = W.L["Install the free OpenMap addon (on CurseForge) to see drivers, prices and your route on its world map. "]
-			.. "Without it you still see them on the game's own world map, and every driver here." } })
+		tip = { title = "OpenMap", body = W.L["Install the free OpenMap addon (on CurseForge) to see drivers, prices and your route on its world map. Without it you still see them on the game's own world map, and every driver here."] } })
 	hint.label = hint.title
 	hint.close = CreateFrame("Button", nil, hint)
 	hint.close:SetSize(22, 22)
@@ -986,13 +998,13 @@ local function buildHome(body)
 		local adv = W.Advanced()
 		s.hintOn = (not hasOM) and ui.openMapHintOn == true and not (W.db and W.db.openMapHint) -- (design 2) the last row of the list: UI.LayoutCards shows it
 		local f = ui.filter
-		s.header:SetText(f and f.place and ("Drivers to " .. f.place) or (f and W.L["Matching drivers"] or W.L["Drivers online"]))
+		s.header:SetText(f and f.place and W.Lf("Drivers to %s", W.PlaceLabel(f.place)) or (f and W.L["Matching drivers"] or W.L["Drivers online"]))
 		local open = 0
 		for _, d in ipairs(list) do
 			if d.state == "open" then open = open + 1 end
 		end
 		local showCount = adv and #list > 0
-		s.count:SetText(showCount and (open .. " open · " .. #list .. " online") or "")
+		s.count:SetText(showCount and W.Lf("%d open · %d online", open, #list) or "")
 		setShown(s.count, showCount)
 		-- the list bar: Free only leaves out the drivers who cannot take the rider now, the chosen order sorts the rest
 		local hiddenN = 0
@@ -1043,8 +1055,8 @@ local function buildHome(body)
 		-- can put the title or the picks under the card
 		s.emptyUnder = nil
 		if mine then
-			bc.row:SetTitle("Your bounty: " .. money(N(mine.copper) or 0) .. " for " .. mine.place)
-			bc.row:SetSub(minutesLeft(mine) .. " min")
+			bc.row:SetTitle(W.Lf("Your bounty: %s for %s", money(N(mine.copper) or 0), W.PlaceLabel(mine.place)))
+			bc.row:SetSub(W.Lf("%s min", minutesLeft(mine)))
 			bc:ClearAllPoints()
 			bc:SetPoint("TOPLEFT", content, "TOPLEFT", PAD, -s.listTop)
 			if not bc:IsShown() then A.FadeIn(bc, 0.2) end
@@ -1067,7 +1079,7 @@ local function buildHome(body)
 		local own = (not f) and ownBeacon() or nil
 		local oc = s.ownChip
 		if own and #list > 0 then
-			oc.text:SetText("You're " .. (OWN_STATE[own.state] or "open") .. " as a driver · " .. ownSummary(own))
+			oc.text:SetText(ownYoure(own.state) .. " · " .. ownSummary(own))
 			UI.FitOrWrap(oc.text) -- (r33, HUNT-100) shrink first; a line still too long wraps and the chip grows
 			local tall = oc.text.wuberWrapped == true
 			oc:SetHeight(tall and 44 or 28) -- (design 3) two lines at the sub size: 44, on the grid
@@ -1090,8 +1102,8 @@ local function buildHome(body)
 		end
 		if ud then
 			u.key = ud.key
-			u.title:SetText(udest)
-			u.sub:SetText("with " .. ud.service .. (ud.state == "busy" and W.L[" · busy"] or ""))
+			u.title:SetText(W.PlaceLabel(udest))
+			u.sub:SetText(W.Lf("with %s", ud.service) .. (ud.state == "busy" and W.L[" · busy"] or ""))
 			u.price:SetText(money(ud.price))
 			u:ClearAllPoints()
 			u:SetPoint("TOPLEFT", content, "TOPLEFT", PAD, -s.listTop)
@@ -1119,13 +1131,13 @@ local function buildHome(body)
 		if raidMain then
 			s.main:SetLabel(W.L["Request a summon"])
 		elseif ud then
-			s.main:SetLabel("Ride again · " .. udest .. " · " .. money(ud.price))
+			s.main:SetLabel(W.Lf("Ride again · %s · %s", W.PlaceLabel(udest), money(ud.price)))
 		end
 		clip:ClearAllPoints()
 		clip:SetPoint("TOPLEFT", sheet, "TOPLEFT", 0, -LIST_TOP)
 		clip:SetPoint("BOTTOMRIGHT", sheet, "BOTTOMRIGHT", 0, mainOn and (T.MAIN.foot + T.MAIN.h + 8) or 8)
 		if upl and not atHere(upl) and #list > 0 then
-			note:SetText("Your usual: " .. upl .. " - nobody's there right now")
+			note:SetText(W.Lf("Your usual: %s - nobody's there right now", W.PlaceLabel(upl)))
 			note:ClearAllPoints()
 			note:SetPoint("TOPLEFT", content, "TOPLEFT", PAD + 2, -s.listTop)
 			s.listTop = s.listTop + 24
@@ -1166,7 +1178,7 @@ local function buildHome(body)
 			end
 			e:SetPoint("BOTTOMRIGHT", clip, "BOTTOMRIGHT", 0, 0)
 			if f then
-				e.title:SetText(f.place and ("No drivers to " .. f.place .. " yet") or W.L["No drivers match that"])
+				e.title:SetText(f.place and W.Lf("No drivers to %s yet", W.PlaceLabel(f.place)) or W.L["No drivers match that"])
 			else
 				e.title:SetText(W.L["No drivers online"])
 			end
@@ -1208,7 +1220,7 @@ local function buildHome(body)
 			setShown(e.own, ownEmpty)
 			if ownEmpty then
 				e.own:SetLabel(ownSummary(own))
-				e.title:SetText("You're " .. (OWN_STATE[own.state] or "open") .. " as a driver")
+				e.title:SetText(ownYoure(own.state))
 			end
 			e.disc:ClearAllPoints()
 			e.disc:SetPoint("TOP", e, "TOP", 0, -24)
@@ -1218,7 +1230,7 @@ local function buildHome(body)
 				if e.pulse.running then e.pulse:Stop() end
 			elseif bplace then
 				e.title:SetPoint("TOP", e, "TOP", 0, -10)
-				e.title:SetText("Nobody summons to " .. bplace .. " right now")
+				e.title:SetText(W.Lf("Nobody summons to %s right now", W.PlaceLabel(bplace)))
 				if e.pulse.running then e.pulse:Stop() end
 				bb.Paint()
 			elseif plain then
@@ -1270,7 +1282,7 @@ local function buildHome(body)
 			local subHours = nil
 			if ownEmpty then
 				e.sub:SetText(own.state == "paused" and W.L["Riders see you as paused. Open up on the Drive tab to take riders."]
-					or ("Riders see you in " .. ownPlace(own) .. " for " .. money(N(own.price) or 0) .. ". No other drivers are online."))
+					or W.Lf("Riders see you in %s for %s. No other drivers are online.", W.PlaceLabel(ownPlace(own)), money(N(own.price) or 0)))
 			elseif bplace then
 				local mine2 = UI.BountyMine()
 				e.sub:SetText((mine2 and W.SamePlace and call(W.SamePlace, mine2.place, bplace)) and W.L["Your bounty is up: drivers see you want it."]
@@ -1284,14 +1296,14 @@ local function buildHome(body)
 				if not hours then last = lastSeenDriver() end
 				if hours then
 					subHours = hours
-					e.sub:SetText("Usually here " .. hours)
+					e.sub:SetText(W.Lf("Usually here %s", hours))
 				elseif last then
-					e.sub:SetText("Last driver seen " .. last .. ". Drivers appear here as soon as they open.")
+					e.sub:SetText(W.Lf("Last driver seen %s. Drivers appear here as soon as they open.", last))
 				else
-					e.sub:SetText("Drivers show up here the moment they go online. Fares from " .. money(N(W.MIN_PRICE) or 5000) .. ".")
+					e.sub:SetText(W.Lf("Drivers show up here the moment they go online. Fares from %s.", money(N(W.MIN_PRICE) or 5000)))
 				end
 			else
-				e.sub:SetText("Drivers show up here the moment they go online. Fares from " .. money(N(W.MIN_PRICE) or 5000) .. ".")
+				e.sub:SetText(W.Lf("Drivers show up here the moment they go online. Fares from %s.", money(N(W.MIN_PRICE) or 5000)))
 
 			end
 			-- the quiet OpenMap line under "Why?": only when it fits without touching a gap (12 under the heading, 12
@@ -1395,8 +1407,8 @@ local function buildHome(body)
 				end
 			end
 			if subHours then
-				e.subTipTitle = "Usually here " .. subHours
-				e.subTipBody = "You've mostly seen drivers around " .. subHours .. " (local time). They appear here as soon as they open."
+				e.subTipTitle = W.Lf("Usually here %s", subHours)
+				e.subTipBody = W.Lf("You've mostly seen drivers around %s (local time). They appear here as soon as they open.", subHours)
 				e.subHit:Show()
 			else
 				e.subTipTitle, e.subTipBody = nil, nil
@@ -1404,7 +1416,7 @@ local function buildHome(body)
 			end
 			local wait = ui.pingAt and math.ceil(20 - (now() - ui.pingAt)) or 0
 			if wait > 0 then
-				e.ping:SetLabel("Ping again in " .. wait .. " s")
+				e.ping:SetLabel(W.Lf("Ping again in %d s", wait))
 				e.ping:SetActive(false)
 			else
 				e.ping:SetLabel(W.L["Ping drivers"])
@@ -1674,22 +1686,22 @@ function Mod.WhyUsual()
 			end
 		end
 		local nm = S(d.name) or S(d.key)
-		if d.state == "paused" and nm then return "Your usual: " .. nm .. " is paused right now." end
-		if other and nm then return "Your usual: " .. nm .. " is not open at " .. upl .. " right now." end
+		if d.state == "paused" and nm then return W.Lf("Your usual: %s is paused right now.", nm) end
+		if other and nm then return W.Lf("Your usual: %s is not open at %s right now.", nm, upl) end
 	elseif not d and key then
 		local nm = S(type(u) == "table" and u.driver) or key
 		for _, o in ipairs(UI.Drivers()) do
 			local od = S(o.dest)
 			if o.state == "open" and o.key ~= myKey() and od
 				and (od == upl or (type(W.SamePlace) == "function" and call(W.SamePlace, od, upl) == true)) then
-				return "Your usual: " .. nm .. " is not open at " .. upl .. " right now."
+				return W.Lf("Your usual: %s is not open at %s right now.", nm, upl)
 			end
 		end
 	end
-	return "Your usual: nobody is open at " .. upl .. "."
+	return W.Lf("Your usual: nobody is open at %s.", upl)
 end
 
-local BOUNTY_WHY = {
+local BOUNTY_WHY = W.LWords(function() return {
 	drive = W.L["Bounties (driving): off in Settings."],
 	served = W.L["Bounty offers: a driver already serves that place."],
 	online = W.L["Bounty offers: drivers are online right now."],
@@ -1699,7 +1711,7 @@ local BOUNTY_WHY = {
 	net = W.L["Bounty offers: Wuber can't reach its network."],
 	pinned = W.L["Bounty offers: you already have one pinned."],
 	own = W.L["Bounty offers: you are an open driver."],
-}
+} end)
 -- why UI.BountyPlace said no: an open driver serves it, or it is no town or city
 local function bountyMiss(place, all)
 	for _, d in ipairs(all) do

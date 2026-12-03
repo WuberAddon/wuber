@@ -41,7 +41,7 @@ return {
 	},
 	{
 		id = "[circle] <Button> @Window.lua",
-		srcMatch = "Window%.lua:824",
+		srcMatch = "Window%.lua:833",
 		on = "home",
 		does = "Clicking the window close button hides the Wuber window.",
 		check = function(ctx)
@@ -50,7 +50,7 @@ return {
 	},
 	{
 		id = "[circle] <Button> @Window.lua",
-		srcMatch = "Window%.lua:871",
+		srcMatch = "Window%.lua:880",
 		on = "home",
 		does = "Clicking the settings gear button opens the Settings overlay.",
 		check = function(ctx)

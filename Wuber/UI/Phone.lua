@@ -116,12 +116,12 @@ function UI.SignalBars()
 	return 2
 end
 
-local SIGNAL_TIP = {
+local SIGNAL_TIP = W.LWords(function() return {
 	[0] = W.L["Not on Wuber's network yet: it joins by itself in a moment."],
 	[2] = W.L["On Wuber's network. No drivers heard yet."],
 	[3] = W.L["On Wuber's network and hearing it. No drivers online right now."],
 	[4] = W.L["On Wuber's network with drivers online. Full bars."],
-}
+} end)
 
 local function gameClock()
 	local h, m = call(GetGameTime)
@@ -165,12 +165,12 @@ end
 -- when there's no room or in combat, its tip). Built left of the signal bars; (round 9, S16)
 -- UI.Window then docks it in the app header, a round button left of Settings (b:Dock), so it is
 -- plain to see folded and unfolded.
-local FOLD_TIP = {
+local FOLD_TIP = W.LWords(function() return {
 	small = W.L["Not enough room to unfold. Make the game window wider or Wuber smaller (Settings > Window size)."],
 	combat = W.L["After combat"],
 	-- at its default place the wide window would cover the chat box (UI.Fold)
 	chat = W.L["Kept narrow so it doesn't cover your chat box."],
-}
+} end)
 local function foldButton(bar, right)
 	local b = CreateFrame("Button", nil, bar)
 	b:SetSize(22, 18)
@@ -331,7 +331,7 @@ local function buildPhone(win)
 	ph.signal.lit:SetPoint("BOTTOMLEFT", ph.signal, "BOTTOMLEFT", 0, 0)
 	ph.signal.lit:SetVertexColor(T.RGB("white"))
 	T.Tip(ph.signal, W.L["Network"], function()
-		return (SIGNAL_TIP[UI.SignalBars()] or SIGNAL_TIP[0]) .. "\nFew drivers? Tap to see how Wuber finds them"
+		return (SIGNAL_TIP[UI.SignalBars()] or SIGNAL_TIP[0]) .. "\n" .. W.L["Few drivers? Tap to see how Wuber finds them"]
 	end, "ANCHOR_BOTTOM")
 	safeScript(ph.signal, "OnMouseUp", function()
 		if type(UI.OpenHelp) == "function" then UI.OpenHelp("status") end
@@ -383,7 +383,7 @@ local function buildPhone(win)
 		end)
 	end
 	safeScript(home, "OnClick", function() UI.Toggle(false) end)
-	T.Tip(home, W.L["Close Wuber"], "Swipe home: hides the app. Your ride carries on; the minimap button or /wuber opens it again.", "ANCHOR_BOTTOM")
+	T.Tip(home, W.L["Close Wuber"], W.L["Swipe home: hides the app. Your ride carries on; the minimap button or /wuber opens it again."], "ANCHOR_BOTTOM")
 	ph.home = home
 
 	-- the bezel itself is a drag handle (left, right, bottom; the status bar covers the top)
@@ -424,12 +424,16 @@ function Mod.pillWords(rv)
 	local counted = tapped and need and need >= 1
 	if counted and tapped < need and (state == "Summoning" or state == "Portal open") then state = "Portal opening" end
 	if state == "Portal open" or state == "Portal opening" then
-		if counted then step = math.max(0, math.min(tapped, need)) .. " of " .. need end
+		if counted then step = W.Lf("%s of %s", math.max(0, math.min(tapped, need)), need) end
 	elseif state == "Arrived" then
 		local due = type(UI.PayTotal) == "function" and N(UI.PayTotal(rv)) or N(rv.price)
 		if due and due > 0 then step = W.Money(due) end
 	end
-	return state, step
+	-- (the state words above stay the English ids compared in this function; only the returned label is translated)
+	return state == "Finding a driver" and W.L["Finding a driver"] or state == "Accepted" and W.L["Accepted"]
+		or state == "Invited" and W.L["Invited"] or state == "Summoning" and W.L["Summoning"]
+		or state == "Portal open" and W.L["Portal open"] or state == "Portal opening" and W.L["Portal opening"]
+		or state == "Arrived" and W.L["Arrived"] or W.L[state], step
 end
 
 -- A click on the pill: the ride, from any tab and from Settings.

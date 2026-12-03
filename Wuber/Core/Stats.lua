@@ -158,7 +158,7 @@ function W.Stats()
 end
 
 -- Rider levels: Bronze from 3 rides, Silver from 10, Gold from 25.
-W.TIERS = { { name = W.L["Bronze"], at = 3 }, { name = W.L["Silver"], at = 10 }, { name = W.L["Gold"], at = 25 } }
+W.TIERS = W.LWords(function() return { { name = W.L["Bronze"], at = 3 }, { name = W.L["Silver"], at = 10 }, { name = W.L["Gold"], at = 25 } } end)
 
 -- The rider's level 0..3 (0: none yet), from `rides` or the lifetime total.
 function W.Tier(rides)
@@ -191,19 +191,19 @@ end
 function W.RiderLabel(tier, rides)
 	tier, rides = tonumber(tier) or 0, tonumber(rides)
 	local parts = {}
-	if tier >= 1 and tier <= 3 then parts[#parts + 1] = W.TierName(tier) .. " rider" end
-	if rides and rides > 0 then parts[#parts + 1] = rides .. (rides == 1 and " ride" or " rides") end
+	if tier >= 1 and tier <= 3 then parts[#parts + 1] = W.Lf("%s rider", W.TierName(tier)) end
+	if rides and rides > 0 then parts[#parts + 1] = W.Plural(rides, "%s ride", "%s rides") end
 	return table.concat(parts, " \194\183 ")
 end
 
 -- Driver ranks (from verified summons): rung 1..5, title, nextAt (nil on the top rung).
-W.RANKS = {
-	{ at = 0, title = "Learner" },
-	{ at = 10, title = "Cabbie" },
-	{ at = 50, title = "Black Cab" },
-	{ at = 250, title = "Chauffeur" },
-	{ at = 1000, title = "Has The Knowledge" },
-}
+W.RANKS = W.LWords(function() return {
+	{ at = 0, title = "Learner", label = W.L["Learner"] },
+	{ at = 10, title = "Cabbie", label = W.L["Cabbie"] },
+	{ at = 50, title = "Black Cab", label = W.L["Black Cab"] },
+	{ at = 250, title = "Chauffeur", label = W.L["Chauffeur"] },
+	{ at = 1000, title = "Has The Knowledge", label = W.L["Has The Knowledge"] },
+} end)
 
 function W.RankOf(count)
 	if type(count) ~= "number" or count ~= count or count < 0 then return nil end
@@ -219,7 +219,7 @@ end
 local function M(id, name, desc, icon, test)
 	return { id = id, name = name, desc = desc, icon = icon, test = test }
 end
-W.MILESTONES = {
+W.MILESTONES = W.LWords(function() return {
 	M("first", W.L["First Ride"], W.L["Take your first ride."], "ride", function(s) return s.rides >= 1 end),
 	M("rides5", W.L["5 Rides"], W.L["Take 5 rides."], "star", function(s) return s.rides >= 5 end),
 	M("rides10", W.L["10 Rides"], W.L["Take 10 rides."], "star", function(s) return s.rides >= 10 end),
@@ -234,7 +234,7 @@ W.MILESTONES = {
 	M("loyal", W.L["Loyal"], W.L["Take 5 rides with the same driver."], "check", function(s) return s.favouriteCount >= 5 end),
 	M("nightowl", W.L["Night Owl"], W.L["Take a ride between midnight and 5 am."], "circle", function(s) return s.nightOwl end),
 	M("weekend", W.L["Weekend Warrior"], W.L["Ride on a Saturday and the Sunday after it."], "summon", function(s) return s.weekend end),
-}
+} end)
 
 -- Name, how to earn and icon for any milestone id, including level-ups "tier1".."tier3".
 function W.MilestoneInfo(id)
@@ -243,8 +243,8 @@ function W.MilestoneInfo(id)
 	end
 	local n = type(id) == "string" and tonumber(id:match("^tier(%d)$"))
 	if n and W.TIERS[n] then
-		return { id = id, name = W.TIERS[n].name .. " rider", icon = "badge",
-			desc = "Take " .. W.TIERS[n].at .. " rides." }
+		return { id = id, name = W.Lf("%s rider", W.TIERS[n].name), icon = "badge",
+			desc = W.Lf("Take %s rides.", W.TIERS[n].at) }
 	end
 	return nil
 end

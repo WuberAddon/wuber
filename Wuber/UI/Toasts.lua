@@ -323,7 +323,7 @@ function UI.ToastShowing() return #toasts > 0 end
 
 -- a toast grows taller to hold its whole text (never cut): a 2 line toast is TOAST_H, each line more adds TOAST_LINE
 local TOAST_LINE, TOAST_ROOM = 17, 251 -- the text's width: TOAST_W less the icon (13 + 30 + 12) and the right margin 14
-local UNDO = { w = 66, h = 28, right = 12, gap = 10, tip = W.L["Puts back what was just reset."] } -- (decisions N) the Undo button
+local UNDO = W.LWords(function() return { w = 66, h = 28, right = 12, gap = 10, tip = W.L["Puts back what was just reset."] } end) -- (decisions N) the Undo button
 local function toastHeight(t)
 	local fs = t.text
 	local need = W.Num(fs.GetUnboundedStringWidth and fs:GetUnboundedStringWidth()) or 0
@@ -555,12 +555,15 @@ function UI.UndoToast(text, undo)
 	if not t.undo then
 		t.undo = T.Pill(t.card, W.L["Undo"], "dark", UNDO.w, UNDO.h) -- the second button kind: gold is only for a price and the one main button
 		t.undo:SetPoint("RIGHT", t.card, "RIGHT", -UNDO.right, 0)
+		T.GrowPill(t.undo)
 		safeScript(t.undo, "OnClick", function() runUndo(t) end)
 		T.Tip(t.undo, W.L["Undo"], UNDO.tip)
 	end
 	t.undo:Show()
-	t.text:SetPoint("RIGHT", t.card, "RIGHT", -UNDO.right - UNDO.w - UNDO.gap, 0)
-	t.room = TOAST_ROOM + 14 - UNDO.right - UNDO.w - UNDO.gap
+	-- (wave 4) the button grows for a long word in another language (T.Pill): the toast's text keeps clear of its real width
+	local uw = math.max(UNDO.w, tonumber((t.undo:GetWidth())) or 0)
+	t.text:SetPoint("RIGHT", t.card, "RIGHT", -UNDO.right - uw - UNDO.gap, 0)
+	t.room = TOAST_ROOM + 14 - UNDO.right - uw - UNDO.gap
 	t.undoFn, t.tip = undo, UNDO.tip
 	t.onClick = function() runUndo(t) end
 	toastWiden(t)

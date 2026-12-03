@@ -843,7 +843,7 @@ Mod.hex, Mod.MISSING, Mod.method = hex, MISSING, method
 T.C.well = hex("090913")
 T.DEFAULT_THEME = "classic"
 T.THEME_ORDER = { "classic", "daylight", "night", "fel", "ember", "contrast", "parchment", "ocean", "rose" }
-T.THEMES = {
+T.THEMES = W.LWords(function() return {
 	classic = {
 		id = "classic", name = W.L["Classic"], desc = W.L["Night-sky violet and gold."],
 		c = {
@@ -961,7 +961,7 @@ T.THEMES = {
 			shadow = hex("331528", 0.22),
 		},
 	},
-}
+} end)
 T.activeTheme = T.DEFAULT_THEME
 
 local rgbLast = { token = nil, alpha = nil, r = nil, g = nil, b = nil, a = nil }

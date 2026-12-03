@@ -70,57 +70,57 @@ UI.settings = st -- the controls, for tests: st.controls[key]
 
 -- (quick wins) what Wuber won't do, one quiet line under each of two switches in Driving (the author's picks of 22 Nov;
 -- the words live in this one table)
-local NOTES = {
-	inviteNote = "Wuber won't invite on an unclear whisper or for a place you don't summon to: those wait in your list. It never invites a blocked player.",
-	replyNote = "Wuber won't whisper the same person twice in an hour, and never in combat, in a raid, in an instance or during a ride.",
-}
+local NOTES = W.LWords(function() return {
+	inviteNote = W.L["Wuber won't invite on an unclear whisper or for a place you don't summon to: those wait in your list. It never invites a blocked player."],
+	replyNote = W.L["Wuber won't whisper the same person twice in an hour, and never in combat, in a raid, in an instance or during a ride."],
+} end)
 
 -- Search (round 9, G1): every row is listed in st.index as it is made (UI.Settings.Find matches
 -- its label, description and tooltip); KEYWORDS[label] adds hidden words a player might type.
 -- A row added later (another agent's setting) is searchable with no more work; its words go here.
-local KEYWORDS = {
-	["My time is worth"] = "value gold hour price fare cost money worth",
-	["Auto-accept my driver's invite"] = "invite group party join accept",
-	["Leave the group after the ride"] = "group party leave quit",
-	["Show sellers heard in chat (preview)"] = "heard chat sellers selling summon trade public warlock list whisper",
-	["Flight offers"] = "flight master tip flying flight path bird skip gryphon wyvern taxi",
-	["Hidden drivers"] = "hide hidden block ignore unhide show",
-	["Your badge"] = "icon crown emblem badge look",
-	["Post an advert when I go online"] = "advert advertise chat trade services online",
-	["List me in Wuber's starter list"] = "new riders starter list find",
-	["Note for riders"] = "note message line text say public riders list row",
-	["What riders see about you"] = "privacy private public see visible shown reveals who sees data information",
-	["Show drivers' notes"] = "note notes privacy hide drivers list rider",
-	["Invite riders who whisper me"] = "auto invite group party whisper app requests",
-	["Invite public chat riders"] = "auto invite trade lfg lookingforgroup public chat riders buyers",
-	["Also answer portal requests"] = "portal port teleport mage whisper public",
-	["Group size"] = "largest group one rider at a time raid group size party",
-	["Chat channels"] = "channels to watch advert channels advertise chat channels trade lfg lookingforgroup services general",
-	["Request words"] = "keywords whisper words",
-	["How whispers leave"] = "whisper send button chat",
-	["Riders who leave without paying"] = "block blocked tell why unpaid leavers leave paying",
-	["Key for the big button"] = "keybind hotkey binding key",
-	["Big button size"] = "scale size bigger smaller fit window",
-	["Lock the big button"] = "lock big button position move reset middle centre center place",
-	["Big button on screen"] = "show big button keep closed always waiting only in wuber",
-	["Alert character"] = "bell alert alt multibox account test forget crew",
-	["This is my alert window"] = "bell alert alt multibox account window crew own driver",
-	["Show ride passphrase"] = "password code word secret phrase", -- round 9 (D)
-	["Drivers on the world map"] = "pins map world openmap addon",
-	["Badges over heads"] = "crowns badges pioneer emblems nameplates plates crown badge heads names",
-	["Turn on friendly nameplates"] = "nameplates plates names",
-	["Minimap button"] = "minimap icon button",
-	["Effects"] = "animations portals sparkles motion calm graphics fx",
-	["Reduce motion"] = "animations slide sliding still calm fade accessibility", -- design 2
-	["Sounds"] = "sound volume audio noise chime ping alert mute quiet",
-	["Advanced mode"] = "simple advanced extra tools all settings",
-	["Theme"] = "theme colour color dark light daylight night classic fel ember warm contrast parchment paper ocean teal blue rose pink plum look appearance skin",
-	["Window size"] = "scale size bigger smaller zoom position move reset middle centre center",
-	["Wide pages"] = "fold unfold wide narrow two pane reset per page",
-	["What Wuber sends"] = "privacy limits limit hidden messages message whispers sending sent spam rate how many often chat addon", -- decisions N
-	["Login tips"] = "login tips hints help tip advice learn how tutorial coach replay",
-	["Check my game"] = "test diagnose problems broken",
-}
+local KEYWORDS = W.LWords(function() return {
+	[W.L["My time is worth"]] = W.L["value gold hour price fare cost money worth"],
+	[W.L["Auto-accept my driver's invite"]] = W.L["invite group party join accept"],
+	[W.L["Leave the group after the ride"]] = W.L["group party leave quit"],
+	[W.L["Show sellers heard in chat (preview)"]] = W.L["heard chat sellers selling summon trade public warlock list whisper"],
+	[W.L["Flight offers"]] = W.L["flight master tip flying flight path bird skip gryphon wyvern taxi"],
+	[W.L["Hidden drivers"]] = W.L["hide hidden block ignore unhide show"],
+	[W.L["Your badge"]] = W.L["icon crown emblem badge look"],
+	[W.L["Post an advert when I go online"]] = W.L["advert advertise chat trade services online"],
+	[W.L["List me in Wuber's starter list"]] = W.L["new riders starter list find"],
+	[W.L["Note for riders"]] = W.L["note message line text say public riders list row"],
+	[W.L["What riders see about you"]] = W.L["privacy private public see visible shown reveals who sees data information"],
+	[W.L["Show drivers' notes"]] = W.L["note notes privacy hide drivers list rider"],
+	[W.L["Invite riders who whisper me"]] = W.L["auto invite group party whisper app requests"],
+	[W.L["Invite public chat riders"]] = W.L["auto invite trade lfg lookingforgroup public chat riders buyers"],
+	[W.L["Also answer portal requests"]] = W.L["portal port teleport mage whisper public"],
+	[W.L["Group size"]] = W.L["largest group one rider at a time raid group size party"],
+	[W.L["Chat channels"]] = W.L["channels to watch advert channels advertise chat channels trade lfg lookingforgroup services general"],
+	[W.L["Request words"]] = W.L["keywords whisper words"],
+	[W.L["How whispers leave"]] = W.L["whisper send button chat"],
+	[W.L["Riders who leave without paying"]] = W.L["block blocked tell why unpaid leavers leave paying"],
+	[W.L["Key for the big button"]] = W.L["keybind hotkey binding key"],
+	[W.L["Big button size"]] = W.L["scale size bigger smaller fit window"],
+	[W.L["Lock the big button"]] = W.L["lock big button position move reset middle centre center place"],
+	[W.L["Big button on screen"]] = W.L["show big button keep closed always waiting only in wuber"],
+	[W.L["Alert character"]] = W.L["bell alert alt multibox account test forget crew"],
+	[W.L["This is my alert window"]] = W.L["bell alert alt multibox account window crew own driver"],
+	[W.L["Show ride passphrase"]] = W.L["password code word secret phrase"], -- round 9 (D)
+	[W.L["Drivers on the world map"]] = W.L["pins map world openmap addon"],
+	[W.L["Badges over heads"]] = W.L["crowns badges pioneer emblems nameplates plates crown badge heads names"],
+	[W.L["Turn on friendly nameplates"]] = W.L["nameplates plates names"],
+	[W.L["Minimap button"]] = W.L["minimap icon button"],
+	[W.L["Effects"]] = W.L["animations portals sparkles motion calm graphics fx"],
+	[W.L["Reduce motion"]] = W.L["animations slide sliding still calm fade accessibility"], -- design 2
+	[W.L["Sounds"]] = W.L["sound volume audio noise chime ping alert mute quiet"],
+	[W.L["Advanced mode"]] = W.L["simple advanced extra tools all settings"],
+	[W.L["Theme"]] = W.L["theme colour color dark light daylight night classic fel ember warm contrast parchment paper ocean teal blue rose pink plum look appearance skin"],
+	[W.L["Window size"]] = W.L["scale size bigger smaller zoom position move reset middle centre center"],
+	[W.L["Wide pages"]] = W.L["fold unfold wide narrow two pane reset per page"],
+	[W.L["What Wuber sends"]] = W.L["privacy limits limit hidden messages message whispers sending sent spam rate how many often chat addon"], -- decisions N
+	[W.L["Login tips"]] = W.L["login tips hints help tip advice learn how tutorial coach replay"],
+	[W.L["Check my game"]] = W.L["test diagnose problems broken"],
+} end)
 
 -- lists something in the search (rows do it themselves)
 local function index(frame, label, desc, tip)
@@ -130,15 +130,18 @@ end
 -- (design 2) Settings pages are groups of rows (T.RowGroup): one card per group, a divider between its rows, the
 -- control at the right. section() ends the group; the next row starts a new one. Rows that follow each other
 -- (the next one's y is where the last one ended) share a card.
-local PAGE_NAMES = { ["Riding"] = true, ["Map"] = true, ["This window"] = true }
+-- (the page names are compared as the page shows them: translated, with the English key as the text)
+local function isPageName(title) return title == W.L["Riding"] or title == W.L["Map"] or title == W.L["This window"] end
 
 -- the heading's words: the page's name is not said again ("Driving: most used" -> "Most used"); a heading
 -- that is only the page's name is not drawn
 local function headingText(title)
 	title = tostring(title or "")
 	local rest = title:match("^Driving: (.+)$")
+	-- (a translated heading keeps its "Driving: " shape: its first words and ": " are the page's name)
+	if not rest and W.Locale.Active() then rest = title:match("^[^:]+: (.+)$") end
 	if rest then return rest:sub(1, 1):upper() .. rest:sub(2) end
-	if PAGE_NAMES[title] then return nil end
+	if isPageName(title) then return nil end
 	return title
 end
 
@@ -227,7 +230,24 @@ local function noteUnder(ctl, y, text)
 	f:SetSize(INNER - 28, 14)
 	f.text = T.Para(f, "caption", "muted", INNER - 28, "regular")
 	f.text:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
-	f:SetHeight(f.text:SetPara(text))
+	local ph = f.text:SetPara(text)
+	-- (k4) a run with no spaces wider than the room (Chinese) breaks inside the word: its lines are counted as Help counts them
+	-- (a word that fits, always so in English, changes nothing)
+	local Pages = W.Mod("UI.Settings.Pages")
+	for word in tostring(text):gmatch("%S+") do
+		if (N(T.MeasureText(word, "caption", "regular")) or 0) * 1.07 > INNER - 28 then
+			local lines = Pages and Pages.linesFor and Pages.linesFor(f.text, text, "caption", INNER - 28) or 1
+			local had = f.text.paraLines or 1
+			if lines > had then
+				ph = ph + (lines - had) * (T.DrawnSize("caption") + T.Spacing("caption"))
+				f.text:SetHeight(ph)
+				Try(f.text, "SetMaxLines", lines + 1)
+				f.text.paraLines = lines
+			end
+			break
+		end
+	end
+	f:SetHeight(ph)
 	local before = N(r:GetHeight()) or 0
 	r.below = f
 	r.group:Layout()
@@ -257,6 +277,64 @@ local function fitExtraRows(g)
 	end
 end
 
+-- (k4) a pill's width: as it was unless its words, as the game draws them (about 7% over the font table) and the pill's
+-- own padding (half its height each side) need more, so a longer language is not cut. English keeps the old width.
+function Mod.pillW(text, w, h)
+	if type(T.MeasureText) ~= "function" then return w end
+	local px, weight = "sub", "medium"
+	if h >= 48 then px, weight = "heading", "bold" elseif h >= 36 then px, weight = "body", "medium" end
+	return math.max(w, math.ceil((N(T.MeasureText(text, px, weight)) or 0) * 1.07) + h)
+end
+
+-- (k4) T.Segmented options: the opts as given while every label fits (always so in English); else the segments are sized
+-- by their words, with the padding at each side eased until the words fit the width
+function Mod.segOpts(choices, width, height, opts)
+	if type(T.MeasureText) ~= "function" then return opts end
+	local ph = height - 4
+	local px, weight = "sub", "medium"
+	if ph >= 48 then px, weight = "heading", "bold" elseif ph >= 36 then px, weight = "body", "medium" end
+	local pad = (type(opts) == "table" and tonumber(opts.pad)) or (ph / 2)
+	local byLabel = type(opts) == "table" and opts.byLabel
+	local n, texts, over = #choices, 0, false
+	for _, ch in ipairs(choices) do
+		local tw = (N(T.MeasureText(ch.label, px, weight)) or 0) * 1.05
+		texts = texts + tw
+		if not byLabel and tw + pad * 2 + 2 > (width - 4) / n then over = true end
+	end
+	-- sized by words, the segments shrink to the width in proportion: English does so by 2.5%, which its labels take; much
+	-- more than that cuts them
+	if byLabel and (width - 4) / (texts + (pad * 2 + 2) * n) < 0.93 then over = true end
+	if not over then return opts end
+	local room = (width - 4 - texts) / n - 2
+	return { byLabel = true, pad = math.max(2, math.min(pad, math.floor(room / 2))) }
+end
+
+function Mod.segmented(parent, choices, value, onChange, width, height, opts)
+	return T.Segmented(parent, choices, value, onChange, width, height, Mod.segOpts(choices, width, height, opts))
+end
+
+-- (k4) the row's words need more lines beside the pill than they did beside the switch alone (a longer language): the
+-- row gives the pill's width out of its own room, so the words wrap and the row grows. Returns how much it grew
+-- (0 in English, where the words fit as they are).
+function Mod.widenRow(g, r, w)
+	if not (r.switch and r.textX and g.width and T.ParaLines) then return 0 end
+	local sw = N(r.switch:GetWidth()) or 44
+	local room = math.max(100, INNER - 16 - sw - 8 - w - 20)
+	local was = math.max(40, g.width - r.textX - (r.rightW + T.ROW.gap) - T.ROW.pad)
+	if room >= was then return 0 end
+	local more = T.ParaLines(r.titleText, T.ROW.title, "bold", room) > T.ParaLines(r.titleText, T.ROW.title, "bold", was)
+	if not more and (r.subText or "") ~= "" then
+		more = T.ParaLines(r.subText, T.ROW.sub, "regular", room) > T.ParaLines(r.subText, T.ROW.sub, "regular", was)
+	end
+	if not more then return 0 end
+	local before = N(r:GetHeight()) or 0
+	r.rightW = g.width - r.textX - T.ROW.pad - T.ROW.gap - room
+	g:Layout()
+	local grew = (N(r:GetHeight()) or before) - before
+	g.nextY = g.nextY + grew
+	return grew
+end
+
 local function attachSwitchButton(r, key, text, width, tipTitle, tipBody, onClick)
 	-- (#261) the pill is as wide as it was unless its words, as the game draws them (about 7% over the font table), need more: its label
 	-- stands 8 in from each end (a capsule's curve is under the words only past that), not 13, so the row beside it keeps its room
@@ -275,6 +353,7 @@ local function attachSwitchButton(r, key, text, width, tipTitle, tipBody, onClic
 	T.Tip(b, tipTitle, tipBody)
 	if key then st.controls[key] = b end
 	local g = r.group
+	local extra = 0
 	if g then
 		if not g.wuberExtraRows then
 			g.wuberExtraRows = {}
@@ -287,8 +366,9 @@ local function attachSwitchButton(r, key, text, width, tipTitle, tipBody, onClic
 		end
 		g.wuberExtraRows[#g.wuberExtraRows + 1] = { r = r, w = width }
 		fitExtraRows(g)
+		extra = Mod.widenRow(g, r, width)
 	end
-	return b
+	return b, extra
 end
 
 -- one small button at the row's right (fitted to its words unless a width is given)
@@ -305,7 +385,7 @@ end
 -- Undo is still up (a second click on Reset must not take it away).
 local function resetDone(n, undo, same)
 	if n > 0 and type(UI.UndoToast) == "function" then
-		return UI.UndoToast(n == 1 and "1 setting reset." or (n .. " settings reset."), undo)
+		return UI.UndoToast(W.Plural(n, "%d setting reset.", "%d settings reset."), undo)
 	end
 	if not (type(UI.UndoPending) == "function" and UI.UndoPending()) then UI.Toast(same, "info") end
 end
@@ -318,9 +398,9 @@ end
 --   once an hour for each person; never in combat, a raid, an instance or during a ride: Drive.AutoReply
 --     (DR.REPLY_EVERY = 3600, DR.CanReply), the only chat line sent without a click until the Messages switches.
 -- (the 20 rewrites, W-13) the row shows the short line; the whole of what is sent is its tooltip
-local SENDING = { title = "What Wuber sends",
-	text = "Hidden messages: at most 12 at once, then 2 a second. One whisper back to a public request, once an hour for each person, never in combat. Every other line waits for your click, unless you switched it on in Messages.",
-	tip = "Hidden messages go only to Wuber's own hidden channels, to your group and to your driver, your riders, your crew and your alert character, and to other Wuber players Wuber knows of or who write \"wuber\" in public chat (a hidden question whether they are driving, from login and before you use any feature, which shows them that you run Wuber and are online), and while you drive other Wuber players see your name, that you are online and driving, your price, place and map position, whether you are open, paused or busy, your faction and your Wuber version: at most 12 at once, then at most 2 a second. The only chat lines Wuber sends by itself are one whisper back to a public request (at most once an hour for each person; never in combat, in a raid, in an instance or during a ride) and the lines you switch on in Messages; every other line waits for your own click or key press." }
+local SENDING = W.LWords(function() return { title = W.L["What Wuber sends"],
+	text = W.L["Hidden messages: at most 12 at once, then 2 a second. One whisper back to a public request, once an hour for each person, never in combat. Every other line waits for your click, unless you switched it on in Messages."],
+	tip = W.L["Hidden messages go only to Wuber's own hidden channels, to your group and to your driver, your riders, your crew and your alert character, and to other Wuber players Wuber knows of or who write \"wuber\" in public chat (a hidden question whether they are driving, from login and before you use any feature, which shows them that you run Wuber and are online), and while you drive other Wuber players see your name, that you are online and driving, your price, place and map position, whether you are open, paused or busy, your faction and your Wuber version: at most 12 at once, then at most 2 a second. The only chat lines Wuber sends by itself are one whisper back to a public request (at most once an hour for each person; never in combat, in a raid, in an instance or during a ride) and the lines you switch on in Messages; every other line waits for your own click or key press."] } end)
 local function sendingRow(parent, y)
 	local r
 	r, y = row(parent, y, SENDING.title, SENDING.text, SENDING.tip)
@@ -395,7 +475,7 @@ end
 
 local function turnOnPlates()
 	if inCombat() then
-		UI.Toast("Leave combat first", "warn")
+		UI.Toast(W.L["Leave combat first"], "warn")
 		return
 	end
 	local plates = W.Plates
@@ -404,13 +484,13 @@ local function turnOnPlates()
 		if ok and res == true then
 			-- W.Plates already toasted the longer line with the Shift+V hint; a second toast would replace it
 		elseif ok and res ~= false then
-			UI.Toast("Friendly nameplates are on", "found")
+			UI.Toast(W.L["Friendly nameplates are on"], "found")
 		elseif S(why) or not ok then
-			UI.Toast(S(why) or "Couldn't turn them on. Try the game's Interface options.", "warn")
+			UI.Toast(S(why) or W.L["Couldn't turn them on. Try the game's Interface options."], "warn")
 		end
 		-- else: W.Plates already toasted its own failure line, which carries the Shift+V hint
 	else
-		UI.Toast("Turn on friendly nameplates in the game's Interface options", "info")
+		UI.Toast(W.L["Turn on friendly nameplates in the game's Interface options"], "info")
 	end
 	if type(UI.UpdateSettings) == "function" then UI.UpdateSettings() end
 end
@@ -441,7 +521,7 @@ local function runCheck()
 	local y = 44
 	local pass, fail = 0, 0
 	if type(list) ~= "table" then
-		res.head:SetText("The check isn't available in this version")
+		res.head:SetText(W.L["The check isn't available in this version"])
 		res.head:SetTextColor(T.RGB("red"))
 		res:SetHeight(60)
 	else
@@ -461,8 +541,8 @@ local function runCheck()
 					l.text:SetWidth(INNER - 52)
 					l:EnableMouse(true)
 					T.Tip(l, function(self) return self.name end, function(self)
-						if self.ok then return "Works in your game." end
-						return "Not working: " .. (self.detail or "unknown") .. ". Wuber carries on without it."
+						if self.ok then return W.L["Works in your game."] end
+						return W.Lf("Not working: %s. Wuber carries on without it.", self.detail or W.L["unknown"])
 					end)
 					res.lines[i] = l
 				end
@@ -490,7 +570,7 @@ local function runCheck()
 			end
 			local cm = type(DRm.comm) == "table" and DRm.comm or nil
 			if cm then
-				extra[#extra + 1] = { name = ("Crew messages: %d sent, %d refused, %d heard"):format(N(cm.sent) or 0, N(cm.failed) or 0, N(cm.heard) or 0),
+				extra[#extra + 1] = { name = W.Lf("Crew messages: %d sent, %d refused, %d heard", N(cm.sent) or 0, N(cm.failed) or 0, N(cm.heard) or 0),
 					ok = (N(cm.failed) or 0) == 0 }
 			end
 		end
@@ -508,7 +588,7 @@ local function runCheck()
 				l.text:SetPoint("LEFT", l, "LEFT", 22, 0)
 				l.text:SetWidth(INNER - 52)
 				l:EnableMouse(true)
-				T.Tip(l, function(self) return self.name end, function(self) return self.ok and "Fine." or "Needs a look: see your Drive tab." end)
+				T.Tip(l, function(self) return self.name end, function(self) return self.ok and W.L["Fine."] or W.L["Needs a look: see your Drive tab."] end)
 				res.lines[i] = l
 			end
 			l.name, l.ok = item.name, item.ok
@@ -529,16 +609,16 @@ local function runCheck()
 		if fail == 0 and badDrv + badOther > 0 then
 			local n = badDrv + badOther
 			if badOther == 0 then
-				res.head:SetText("All " .. pass .. " game checks passed. " .. n .. (n == 1 and " driver line needs" or " driver lines need") .. " a look: see your Drive tab.")
+				res.head:SetText(W.Plural(n, "All %2$d game checks passed. %1$d driver line needs a look: see your Drive tab.", "All %2$d game checks passed. %1$d driver lines need a look: see your Drive tab.", pass))
 			else
-				res.head:SetText("All " .. pass .. " game checks passed. " .. n .. (n == 1 and " line below needs" or " lines below need") .. " a look.")
+				res.head:SetText(W.Plural(n, "All %2$d game checks passed. %1$d line below needs a look.", "All %2$d game checks passed. %1$d lines below need a look.", pass))
 			end
 			res.head:SetTextColor(T.RGB("red"))
 		elseif fail == 0 then
-			res.head:SetText("All " .. pass .. " checks passed. Your game runs Wuber fully.")
+			res.head:SetText(W.Lf("All %d checks passed. Your game runs Wuber fully.", pass))
 			res.head:SetTextColor(T.RGB("glow"))
 		else
-			res.head:SetText(pass .. " passed, " .. fail .. " not working (Wuber works around them)")
+			res.head:SetText(W.Lf("%d passed, %d not working (Wuber works around them)", pass, fail))
 			res.head:SetTextColor(T.RGB("red"))
 		end
 		res:SetHeight(y + 12)
@@ -684,37 +764,27 @@ end
 -- "press a key" capture for the big button
 -- (driver list, build C) the driver's note, what riders see about a driver, and the rider's switch for notes.
 -- Every word here is a DRAFT for the maintainer (listed in the pull request); none is shortened to fit.
-local LISTWORDS = {
-	noteName = "Note for riders",
-	noteDesc = "A short line riders read on your row. Empty: none.",
-	noteTip = "A short line (32 letters at most) that rides on your regular beacon, so riders read it on your row and on the Confirm card before they ask you. "
-		.. "Empty: nothing is added. Letters, digits and simple punctuation only; no links, no gold selling. Changing it sends no extra message: the next regular beacon carries it.",
-	notePlaceholder = "No note",
-	noteSeen = "Every Wuber user on your realm and faction sees this while you are open.",
-	noteFull = "Not sent right now: your beacon is full",
-	noteNotSaved = "Not saved: ",
+local LISTWORDS = W.LWords(function() return {
+	noteName = W.L["Note for riders"],
+	noteDesc = W.L["A short line riders read on your row. Empty: none."],
+	noteTip = W.L["A short line (32 letters at most) that rides on your regular beacon, so riders read it on your row and on the Confirm card before they ask you. Empty: nothing is added. Letters, digits and simple punctuation only; no links, no gold selling. Changing it sends no extra message: the next regular beacon carries it."],
+	notePlaceholder = W.L["No note"],
+	noteSeen = W.L["Every Wuber user on your realm and faction sees this while you are open."],
+	noteFull = W.L["Not sent right now: your beacon is full"],
 	noteWhy = {
-		word = "it has a word Wuber doesn't allow (gold selling, links)",
-		digits = "it has a long number in it",
-		link = "it has a web address in it",
-		codes = "it has a colour code or a picture code in it",
-		none = "it has nothing Wuber can send (letters, digits and . , ! ? : ( ) ' - only)",
-		other = "the spam filter refused it",
+		word = W.L["it has a word Wuber doesn't allow (gold selling, links)"],
+		digits = W.L["it has a long number in it"],
+		link = W.L["it has a web address in it"],
+		codes = W.L["it has a colour code or a picture code in it"],
+		none = W.L["it has nothing Wuber can send (letters, digits and . , ! ? : ( ) ' - only)"],
+		other = W.L["the spam filter refused it"],
 	},
-	seenName = "What riders see about you",
-	seenText = "While you are open as a driver, every Wuber user on your realm and faction can see: your character's name and service name, that you are online, "
-		.. "the place you stand in and where on its map, your price, whether you are free, busy or paused, how many are waiting and whether your group is full, "
-		.. "who summons for you when that is another character, your PvP danger warning while there is one, your badge, "
-		.. "your average summon time and summon count, your note, and which Wuber version you use. While you are closed, your Wuber sends nothing about you. "
-		.. "Riders who heard you in the last 14 days remember your name and the place you were at, so they can ask you again. "
-		.. "Their Wuber also passes your name to other Wuber users so those can ask whether you are open (they see you only if you answer): "
-		.. "for 30 minutes after it last heard you and, unless you turn off \"List me in Wuber's starter list\", for 24 hours (a Wuber founder's for 30 days). "
-		.. "That switch also keeps the place (never your name) out of \"Seen in the last 48 hours\" on their screen.",
-	starterAdd = " Off also keeps you out of riders' \"Seen in the last 48 hours\" counts.",
-	showName = "Show drivers' notes",
-	showDesc = "The short line a driver adds under their place.",
-	showTip = "On: a driver's note shows on their row, in its tooltip and on the Confirm card. Off: no notes are shown. Hiding a driver hides their note too. Drivers set their own notes; Wuber can't check them.",
-}
+	seenName = W.L["What riders see about you"],
+	seenText = W.L["While you are open as a driver, every Wuber user on your realm and faction can see: your character's name and service name, that you are online, the place you stand in and where on its map, your price, whether you are free, busy or paused, how many are waiting and whether your group is full, who summons for you when that is another character, your PvP danger warning while there is one, your badge, your average summon time and summon count, your note, and which Wuber version you use. While you are closed, your Wuber sends nothing about you. Riders who heard you in the last 14 days remember your name and the place you were at, so they can ask you again. Their Wuber also passes your name to other Wuber users so those can ask whether you are open (they see you only if you answer): for 30 minutes after it last heard you and, unless you turn off \"List me in Wuber's starter list\", for 24 hours (a Wuber founder's for 30 days). That switch also keeps the place (never your name) out of \"Seen in the last 48 hours\" on their screen."],
+	showName = W.L["Show drivers' notes"],
+	showDesc = W.L["The short line a driver adds under their place."],
+	showTip = W.L["On: a driver's note shows on their row, in its tooltip and on the Confirm card. Off: no notes are shown. Hiding a driver hides their note too. Drivers set their own notes; Wuber can't check them."],
+} end)
 
 local function driverNoteChar()
 	local ch = type(W.Char) == "function" and call(W.Char)
@@ -750,7 +820,7 @@ local function buildNoteRows(drive, dy)
 	local w = INNER - 28
 	local pub = T.Para(r, "caption", "muted", w, "regular")
 	local stat = T.Para(r, "caption", "red", w, "regular")
-	local longest = LW.noteNotSaved .. LW.noteWhy.none
+	local longest = W.Lf("Not saved: %s", LW.noteWhy.none)
 	if #LW.noteFull > #longest then longest = LW.noteFull end
 	local pubH = pub:SetPara(LW.noteSeen)
 	local statH = stat:SetPara(longest)
@@ -767,7 +837,7 @@ local function buildNoteRows(drive, dy)
 		sync(self)
 		local txt = ""
 		if st.noteWhy then
-			txt = LW.noteNotSaved .. st.noteWhy
+			txt = W.Lf("Not saved: %s", st.noteWhy)
 		elseif DL.Full() then
 			txt = LW.noteFull
 		end
@@ -792,12 +862,12 @@ end
 
 local function keyRow(parent, y)
 	local r
-	local tip = "Press this key to click the big button, also with Wuber closed. Click Set, then press the key. Clear removes it."
+	local tip = W.L["Press this key to click the big button, also with Wuber closed. Click Set, then press the key. Clear removes it."]
 	-- (design 2) its two buttons sit under the words (a row has one control at its right)
-	r, y = row(parent, y, "Key for the big button", "None set", tip, 82)
-	local set = T.Pill(r, "Set", "dark", 84, 28) -- wide enough for "Press..."
+	r, y = row(parent, y, W.L["Key for the big button"], W.L["None set"], tip, 82)
+	local set = T.Pill(r, W.L["Set"], "dark", Mod.pillW(W.L["Set"], 84, 28), 28) -- wide enough for "Press..."
 	set:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 16, 12)
-	local clear = T.Pill(r, "Clear", "dark", 66, 28)
+	local clear = T.Pill(r, W.L["Clear"], "dark", Mod.pillW(W.L["Clear"], 66, 28), 28)
 	clear:SetPoint("LEFT", set, "RIGHT", 8, 0)
 	local cap = CreateFrame("Frame", nil, r)
 	cap:SetAllPoints(r)
@@ -807,7 +877,7 @@ local function keyRow(parent, y)
 		if not st.capturing then return end
 		st.capturing = nil
 		Try(cap, "EnableKeyboard", false)
-		set:SetLabel("Set")
+		set:SetLabel(W.L["Set"])
 	end
 	st.cancelCapture = cancelCapture
 	-- (#203) a press anywhere but on Set ends a capture the player walked away from: the keyboard goes back to the game
@@ -829,9 +899,9 @@ local function keyRow(parent, y)
 	end)
 	safeScript(cap, "OnHide", cancelCapture)
 	safeScript(set, "OnClick", function()
-		if inCombat() then UI.Toast("After the fight", "warn") return end
+		if inCombat() then UI.Toast(W.L["After the fight"], "warn") return end
 		st.capturing = true
-		set:SetLabel("Press...")
+		set:SetLabel(W.L["Press..."])
 		Try(cap, "EnableKeyboard", true)
 		Try(cap, "SetPropagateKeyboardInput", false)
 	end)
@@ -841,7 +911,7 @@ local function keyRow(parent, y)
 		if key == "LSHIFT" or key == "RSHIFT" or key == "LCTRL" or key == "RCTRL" or key == "LALT" or key == "RALT" then return end
 		st.capturing = nil
 		Try(cap, "EnableKeyboard", false)
-		set:SetLabel("Set")
+		set:SetLabel(W.L["Set"])
 		if key == "ESCAPE" then return end
 		local mods = ""
 		if call(IsAltKeyDown) == true then mods = mods .. "ALT-" end
@@ -849,7 +919,7 @@ local function keyRow(parent, y)
 		if call(IsShiftKeyDown) == true then mods = mods .. "SHIFT-" end
 		local d = DR()
 		if type(d.SetKey) == "function" then call(d.SetKey, mods .. key) else btn().key = mods .. key end
-		UI.Toast("The big button is on " .. mods .. key, "info")
+		UI.Toast(W.Lf("The big button is on %s", mods .. key), "info")
 		UI.UpdateSettings()
 	end)
 	-- the client turns keyboard input ON for a frame once OnKeyDown is set (and propagate is off), so the cover would eat every
@@ -862,19 +932,19 @@ local function keyRow(parent, y)
 		if type(d.SetKey) == "function" then call(d.SetKey, nil) else btn().key = nil end
 		UI.UpdateSettings()
 	end)
-	T.Tip(set, "Set a key", "Click, then press the key you want (Shift, Ctrl or Alt with it is fine). Esc cancels.")
-	T.Tip(clear, "Clear", "No key for the big button.")
+	T.Tip(set, W.L["Set a key"], W.L["Click, then press the key you want (Shift, Ctrl or Alt with it is fine). Esc cancels."])
+	T.Tip(clear, W.L["Clear"], W.L["No key for the big button."])
 	st.keyRow = r
 	st.controls["drive.key"] = set
 	return y
 end
 
 local function buildDriving(drive, dy)
-	dy = section(drive, dy, "Driving: inviting")
+	dy = section(drive, dy, W.L["Driving: inviting"])
 	-- (2.3.2) off by default; turning it on asks first (DR.SetAutoPublic's warning),
 	-- so the switch stays off until Yes, and Cancel leaves it off
-	dy = toggleRow(drive, dy, "drive.autoPublic", "Invite public chat riders", "Public chat channels you read, not whispers.",
-		"On: invites riders in the public chat channels you read (see Chat channels) who name your place. Wuber can misread chat, so it asks you once when you switch this on. Off: click a name to invite.",
+	dy = toggleRow(drive, dy, "drive.autoPublic", W.L["Invite public chat riders"], W.L["Public chat channels you read, not whispers."],
+		W.L["On: invites riders in the public chat channels you read (see Chat channels) who name your place. Wuber can misread chat, so it asks you once when you switch this on. Off: click a name to invite."],
 		function() return dopts().autoPublic == true end,
 		function(on, t)
 			local d = DR()
@@ -901,12 +971,11 @@ local function buildDriving(drive, dy)
 			local res = call(d.SetAutoPublic, true, settle)
 			if res == "asked" then watch(0) end
 			-- (review #6) no popup to ask with: say so, as /wuber drive market does
-			if res == nil then UI.Toast("Invite public chat riders: off (the warning can't be shown right now).", "warn") end
+			if res == nil then UI.Toast(W.L["Invite public chat riders: off (the warning can't be shown right now)."], "warn") end
 		end)
 	dy = buildNoteRows(drive, dy)
-	dy = toggleRow(drive, dy, "starter", "List me in Wuber's starter list", "So new riders can find you.",
-		"New Wuber users start with a short list of drivers to ask. On: you can be on it (only your name; riders still see you "
-		.. "only when you answer them yourself). Off: you are never put on it." .. LISTWORDS.starterAdd,
+	dy = toggleRow(drive, dy, "starter", W.L["List me in Wuber's starter list"], W.L["So new riders can find you."],
+		W.L["New Wuber users start with a short list of drivers to ask. On: you can be on it (only your name; riders still see you only when you answer them yourself). Off: you are never put on it. Off also keeps you out of riders' \"Seen in the last 48 hours\" counts."],
 		function()
 			local ch = type(W.Char) == "function" and call(W.Char)
 			return not (type(ch) == "table" and ch.starter == false)
@@ -923,8 +992,8 @@ local function buildDriving(drive, dy)
 		dy = toggleRow(drive, dy, "groupFinder", gw.settingName, gw.settingHint, gw.settingHint,
 			function() return db().groupFinder == true end, function(on) set("groupFinder", on and true or false) end)
 	end
-	dy = sliderRow(drive, dy, "drive.maxGroup", "Group size", "auto: 5, or 10 with a crew of 3+",
-		"One rider at a time; the next after the last pays. Size includes your crew. Over 5, the game asks once for a raid.",
+	dy = sliderRow(drive, dy, "drive.maxGroup", W.L["Group size"], W.L["auto: 5, or 10 with a crew of 3+"],
+		W.L["One rider at a time; the next after the last pays. Size includes your crew. Over 5, the game asks once for a raid."],
 		{ min = 1, max = 40, step = 1, value = 2, live = false, labelW = 90,
 			get = function()
 				local o = dopts()
@@ -935,9 +1004,9 @@ local function buildDriving(drive, dy)
 			end,
 			format = function(v)
 				v = math.floor((N(v) or 2) + 0.5)
-				if v <= 1 then return "One at a time" end
-				if v == 2 then return "Auto" end
-				return v .. " people"
+				if v <= 1 then return W.L["One at a time"] end
+				if v == 2 then return W.L["Auto"] end
+				return W.Lf("%d people", v)
 			end,
 			onChange = function(v)
 				v = math.floor((N(v) or 2) + 0.5)
@@ -951,10 +1020,12 @@ local function buildDriving(drive, dy)
 					setOpt("maxGroup", v)
 				end
 			end })
-	dy = optToggle(drive, dy, "autoReply", "Whisper back to public requests", "Advanced: one whisper, then they whisper you.",
-		"Whispers once to a clear public request for your place. Once an hour per person; never in combat, a raid, an instance or a ride.")
+	dy = optToggle(drive, dy, "autoReply", W.L["Whisper back to public requests"], W.L["Advanced: one whisper, then they whisper you."],
+		W.L["Whispers once to a clear public request for your place. Once an hour per person; never in combat, a raid, an instance or a ride."])
 	st.notes = st.notes or {}
 	dy, st.notes.autoReply = noteUnder(st.controls["drive.autoReply"], dy, NOTES.replyNote) -- (quick wins)
+	-- (localisation) only on a translated client: an English client writes English anyway and has no such row
+	if W.Locale.Active() then dy = optToggle(drive, dy, "writeEnglish", W.L["Write to other players in English"], W.L["Whispers and group lines Wuber writes for you go out in English, for realms with players of many languages."], "") end
 	local function syncPortalRow()
 		local sw = st.controls and st.controls["drive.answerPortals"]
 		if not sw then return end
@@ -966,8 +1037,8 @@ local function buildDriving(drive, dy)
 		local r = sw.row or sw:GetParent()
 		if r then Try(r, "SetAlpha", replyOn and 1 or 0.4) end
 	end
-	dy = toggleRow(drive, dy, "drive.answerPortals", "Also answer portal requests", "",
-		"Treats someone asking a mage for a portal to your place like any summon request: the same whisper and the same invite. Needs Whisper back to public requests.",
+	dy = toggleRow(drive, dy, "drive.answerPortals", W.L["Also answer portal requests"], "",
+		W.L["Treats someone asking a mage for a portal to your place like any summon request: the same whisper and the same invite. Needs Whisper back to public requests."],
 		function() return dopts().answerPortals ~= false end,
 		function(on)
 			if dopts().autoReply == false then return end
@@ -980,8 +1051,8 @@ local function buildDriving(drive, dy)
 			if key == "drive.autoReply" or key == "drive.answerPortals" then syncPortalRow() end
 		end)
 	end
-	dy = toggleRow(drive, dy, "drive.skipLowOffers", "Skip requests that offer less than my price", "",
-		"Wuber does not invite or whisper someone in public chat or in a whisper who offers less than your price, like 70s when you ask 1g. A request with no price still counts.",
+	dy = toggleRow(drive, dy, "drive.skipLowOffers", W.L["Skip requests that offer less than my price"], "",
+		W.L["Wuber does not invite or whisper someone in public chat or in a whisper who offers less than your price, like 70s when you ask 1g. A request with no price still counts."],
 		function() return dopts().skipLowOffers ~= false end,
 		function(on) setOpt("skipLowOffers", on) end)
 	-- (accept lower price) the lowest price taken from someone who names their own; only with the skip switch off
@@ -990,8 +1061,8 @@ local function buildDriving(drive, dy)
 		local v = type(ch) == "table" and tonumber(ch.lowestPrice) or nil
 		return (v and v > 0) and W.Money(v) or ""
 	end
-	dy = fieldRow(drive, dy, "drive.lowestPrice", "Lowest price I accept", "Empty: off.",
-		"Someone in public chat or in a whisper who offers less than your price, but at least this, gets the ride for what they offered, and the whisper back names their price. Less than this is skipped. Needs Skip requests that offer less than my price off. Empty: off.",
+	dy = fieldRow(drive, dy, "drive.lowestPrice", W.L["Lowest price I accept"], W.L["Empty: off."],
+		W.L["Someone in public chat or in a whisper who offers less than your price, but at least this, gets the ride for what they offered, and the whisper back names their price. Less than this is skipped. Needs Skip requests that offer less than my price off. Empty: off."],
 		lowGet, function(t)
 			t = S(t) or ""
 			if t:gsub("%s", "") == "" then
@@ -1039,22 +1110,22 @@ local function buildDriving(drive, dy)
 			if f and f.Sync then f:Sync() end
 		end
 	end
-	local REG_TIP = "Give a lower price to a rider who has already had enough rides from you. Set both numbers: how many rides they need (1 to 99) and how much off your price, in percent (1 to 50). Wuber counts the rides in your own earnings log, never goes under its lowest fare, and a lower price the rider typed and you accepted still wins. The rider gets no new line about it: the lower price simply appears in your normal price message. Empty: off."
-	dy = fieldRow(drive, dy, "drive.regularsAfter", "Regulars: rides needed", "Empty: off.", REG_TIP,
+	local REG_TIP = W.L["Give a lower price to a rider who has already had enough rides from you. Set both numbers: how many rides they need (1 to 99) and how much off your price, in percent (1 to 50). Wuber counts the rides in your own earnings log, never goes under its lowest fare, and a lower price the rider typed and you accepted still wins. The rider gets no new line about it: the lower price simply appears in your normal price message. Empty: off."]
+	dy = fieldRow(drive, dy, "drive.regularsAfter", W.L["Regulars: rides needed"], W.L["Empty: off."], REG_TIP,
 		regGet("after"), regPut("after"), { max = 2, placeholder = "5" })
-	dy = fieldRow(drive, dy, "drive.regularsOff", "Regulars: percent off", "Empty: off.", REG_TIP,
+	dy = fieldRow(drive, dy, "drive.regularsOff", W.L["Regulars: percent off"], W.L["Empty: off."], REG_TIP,
 		regGet("off"), regPut("off"), { max = 2, placeholder = "10" })
-	dy = toggleRow(drive, dy, "drive.autoPause", "Pause driving when I am away, in an instance or on a flight", "",
-		"While you are away (AFK), inside a dungeon, raid, battleground or arena, or on a flight path, Wuber does not invite or whisper riders for you. It carries on by itself when you are back. Whether you are online as a driver is not changed.",
+	dy = toggleRow(drive, dy, "drive.autoPause", W.L["Pause driving when I am away, in an instance or on a flight"], "",
+		W.L["While you are away (AFK), inside a dungeon, raid, battleground or arena, or on a flight path, Wuber does not invite or whisper riders for you. It carries on by itself when you are back. Whether you are online as a driver is not changed."],
 		function() return dopts().autoPause ~= false end,
 		function(on) setOpt("autoPause", on) end)
 	local cr
-	local watchTip = "The public channels Wuber reads for riders. Usually: services, trade, lookingforgroup, world, general."
-	local adTip = "Where your adverts go, in turn: the one posted to longest ago first. Usually services, trade, lookingforgroup."
-	cr, dy = row(drive, dy, "Chat channels", "", watchTip .. " " .. adTip, 164)
+	local watchTip = W.L["The public channels Wuber reads for riders. Usually: services, trade, lookingforgroup, world, general."]
+	local adTip = W.L["Where your adverts go, in turn: the one posted to longest ago first. Usually services, trade, lookingforgroup."]
+	cr, dy = row(drive, dy, W.L["Chat channels"], "", watchTip .. " " .. adTip, 164)
 	local lbl1 = T.Text(cr, "caption", "muted", "LEFT", "medium")
 	lbl1:SetWidth(INNER - 32)
-	lbl1:SetText("Read these")
+	lbl1:SetText(W.L["Read these"])
 	lbl1:SetPoint("BOTTOMLEFT", cr, "BOTTOMLEFT", 16, 102)
 	local wfGet = function() return listText(dopts().watchChannels) end
 	local wf = T.Field(cr, INNER - 16, 30, {
@@ -1065,13 +1136,13 @@ local function buildDriving(drive, dy)
 	wf.edit:ClearAllPoints()
 	wf.edit:SetPoint("TOPLEFT", wf, "TOPLEFT", 10, 0)
 	wf.edit:SetPoint("BOTTOMRIGHT", wf, "BOTTOMRIGHT", -10, 0)
-	T.Tip(wf.edit, "Read these", watchTip)
+	T.Tip(wf.edit, W.L["Read these"], watchTip)
 	wf.get = wfGet
 	st.controls["drive.watchChannels"] = wf
 	st.fields[#st.fields + 1] = wf
 	local lbl2 = T.Text(cr, "caption", "muted", "LEFT", "medium")
 	lbl2:SetWidth(INNER - 32)
-	lbl2:SetText("Advertise in these")
+	lbl2:SetText(W.L["Advertise in these"])
 	lbl2:SetPoint("BOTTOMLEFT", cr, "BOTTOMLEFT", 16, 46)
 	local afGet = function() return listText(dopts().adChannels) end
 	local af = T.Field(cr, INNER - 16, 30, {
@@ -1082,30 +1153,30 @@ local function buildDriving(drive, dy)
 	af.edit:ClearAllPoints()
 	af.edit:SetPoint("TOPLEFT", af, "TOPLEFT", 10, 0)
 	af.edit:SetPoint("BOTTOMRIGHT", af, "BOTTOMRIGHT", -10, 0)
-	T.Tip(af.edit, "Advertise in these", adTip)
+	T.Tip(af.edit, W.L["Advertise in these"], adTip)
 	af.get = afGet
 	st.controls["drive.adChannels"] = af
 	st.fields[#st.fields + 1] = af
-	dy = fieldRow(drive, dy, "drive.keywords", "Request words", "A whisper with one of these is a request.",
-		"Words that make a whisper a request, separated by spaces: summon summons summ sum inv invite ride taxi.",
+	dy = fieldRow(drive, dy, "drive.keywords", W.L["Request words"], W.L["A whisper with one of these is a request."],
+		W.L["Words that make a whisper a request, separated by spaces: summon summons summ sum inv invite ride taxi."],
 		function() return listText(dopts().keywords) end, function(t) setOpt("keywords", t) end)
 
-	dy = section(drive, dy + 4, "Driving: whispers and trades")
+	dy = section(drive, dy + 4, W.L["Driving: whispers and trades"])
 	local wr
-	wr, dy = row(drive, dy, "How whispers leave", "Button: your click sends them.",
-		"Button: each whisper goes out when you click the big button (the safe way). Chat box: Wuber types it, you press Enter. Off: riders are told nothing.", 84)
-	local seg = T.Segmented(wr, {
-		{ value = "auto", label = "Button", tip = "Your big-button click sends each whisper (falls back to the chat box if your whispers do not go through)." },
-		{ value = "box", label = "Chat box", tip = "Wuber puts each whisper in the chat box; Enter sends it." },
-		{ value = "off", label = "Off", tip = "No whispers at all." },
+	wr, dy = row(drive, dy, W.L["How whispers leave"], W.L["Button: your click sends them."],
+		W.L["Button: each whisper goes out when you click the big button (the safe way). Chat box: Wuber types it, you press Enter. Off: riders are told nothing."], 84)
+	local seg = Mod.segmented(wr, {
+		{ value = "auto", label = "Button", tip = W.L["Your big-button click sends each whisper (falls back to the chat box if your whispers do not go through)."] },
+		{ value = "box", label = W.L["Chat box"], tip = W.L["Wuber puts each whisper in the chat box; Enter sends it."] },
+		{ value = "off", label = W.L["Off"], tip = W.L["No whispers at all."] },
 	}, "auto", function(v) setOpt("whisperMode", v) end, INNER - 28, 30)
 	seg:SetPoint("BOTTOMLEFT", wr, "BOTTOMLEFT", 16, 12)
 	st.controls["drive.whisperMode"] = seg
-	dy = optToggle(drive, dy, "acceptUnder", "Count a smaller payment as paid", "Off: they're asked for the rest.",
-		"Off: the big button never accepts less than your price; the rider is asked for the rest. On: any payment counts.")
+	dy = optToggle(drive, dy, "acceptUnder", W.L["Count a smaller payment as paid"], W.L["Off: they're asked for the rest."],
+		W.L["Off: the big button never accepts less than your price; the rider is asked for the rest. On: any payment counts."])
 	-- a crew window follows its captain's setting here, like "Show ride passphrase": a click there changes nothing
-	dy = toggleRow(drive, dy, "drive.kickAfter", "Remove riders after the thanks", "Shared with your crew.",
-		"After the thank-you whisper the rider is removed from your group, freeing the seat. Your crew does the same.",
+	dy = toggleRow(drive, dy, "drive.kickAfter", W.L["Remove riders after the thanks"], W.L["Shared with your crew."],
+		W.L["After the thank-you whisper the rider is removed from your group, freeing the seat. Your crew does the same."],
 		function() return dopts().kickAfter == true end, function(on, t)
 			if crewWindow() then
 				if t then t:SetOn(dopts().kickAfter == true, true) end
@@ -1114,15 +1185,15 @@ local function buildDriving(drive, dy)
 			setOpt("kickAfter", on)
 		end)
 	local lr
-	local blkTip = "A rider who was summoned, landed and left the group owing gold is blocked by themselves (Undo for 10 seconds)."
-	local tellTip = "A blocked player who asks again gets one whisper saying why (at most once every ten minutes)."
+	local blkTip = W.L["A rider who was summoned, landed and left the group owing gold is blocked by themselves (Undo for 10 seconds)."]
+	local tellTip = W.L["A blocked player who asks again gets one whisper saying why (at most once every ten minutes)."]
 	local lo = dopts()
 	local lv0 = lo.autoBlock ~= true and "off" or (lo.tellBlocked == true and "tell" or "quiet")
-	lr, dy = row(drive, dy, "Riders who leave without paying", "You get a toast with Undo.", blkTip .. " " .. tellTip, 84)
-	local lseg = T.Segmented(lr, {
-		{ value = "tell", label = "Block and tell them", tip = blkTip .. " " .. tellTip },
-		{ value = "quiet", label = "Block quietly", tip = blkTip },
-		{ value = "off", label = "Do nothing", tip = "Nothing happens: the rider stays unblocked and you only get a toast." },
+	lr, dy = row(drive, dy, W.L["Riders who leave without paying"], W.L["You get a toast with Undo."], blkTip .. " " .. tellTip, 84)
+	local lseg = Mod.segmented(lr, {
+		{ value = "tell", label = W.L["Block and tell them"], tip = blkTip .. " " .. tellTip },
+		{ value = "quiet", label = W.L["Block quietly"], tip = blkTip },
+		{ value = "off", label = W.L["Do nothing"], tip = W.L["Nothing happens: the rider stays unblocked and you only get a toast."] },
 	}, lv0, function(v)
 		if v == "tell" then
 			setOpt("autoBlock", true)
@@ -1137,30 +1208,30 @@ local function buildDriving(drive, dy)
 	lseg:SetPoint("BOTTOMLEFT", lr, "BOTTOMLEFT", 6, 12)
 	st.controls["drive.leavers"] = lseg
 
-	dy = section(drive, dy + 4, "Driving: summoning")
-	dy = sliderRow(drive, dy, "drive.lowShards", "Warn me at this many shards", "0: never",
-		"A warning when your Soul Shards drop to this many, and each one lower.",
+	dy = section(drive, dy + 4, W.L["Driving: summoning"])
+	dy = sliderRow(drive, dy, "drive.lowShards", W.L["Warn me at this many shards"], W.L["0: never"],
+		W.L["A warning when your Soul Shards drop to this many, and each one lower."],
 		{ min = 0, max = 10, step = 1, value = 3, get = function() return N(dopts().lowShards) or 3 end,
-			format = function(v) return v == 0 and "never" or (math.floor(v) .. (math.floor(v) == 1 and " shard" or " shards")) end,
+			format = function(v) return v == 0 and W.L["never"] or W.Plural(math.floor(v), "%d shard", "%d shards") end,
 			onChange = function(v) setOpt("lowShards", v) end })
-	dy = fieldRow(drive, dy, "drive.ritual", "Summoning spell name", "Advanced: only if the button won't cast.",
-		"The summoning spell's name as your game shows it, if the button can't find it (another language). Empty: found by itself.",
-		function() return S(dopts().ritual) or "" end, function(t) setOpt("ritual", t) end, { placeholder = "Found by itself" })
+	dy = fieldRow(drive, dy, "drive.ritual", W.L["Summoning spell name"], W.L["Advanced: only if the button won't cast."],
+		W.L["The summoning spell's name as your game shows it, if the button can't find it (another language). Empty: found by itself."],
+		function() return S(dopts().ritual) or "" end, function(t) setOpt("ritual", t) end, { placeholder = W.L["Found by itself"] })
 
-	dy = section(drive, dy + 4, "Driving: adverts")
-	dy = sliderRow(drive, dy, "drive.adEvery", "Advert reminder", "0: never",
-		"The Advertise button turns violet and rings after this many minutes (15 at least). It never posts by itself.",
+	dy = section(drive, dy + 4, W.L["Driving: adverts"])
+	dy = sliderRow(drive, dy, "drive.adEvery", W.L["Advert reminder"], W.L["0: never"],
+		W.L["The Advertise button turns violet and rings after this many minutes (15 at least). It never posts by itself."],
 		{ min = 0, max = 60, step = 5, value = 15, labelW = 100, get = function() return N(dopts().adEvery) or 15 end,
-			format = function(v) return v == 0 and "never" or ("every " .. math.floor(math.max(15, v)) .. " min") end,
+			format = function(v) return v == 0 and W.L["never"] or W.Lf("every %d min", math.floor(math.max(15, v))) end,
 			onChange = function(v) if v > 0 and v < 15 then v = 15 end setOpt("adEvery", v) end })
 	-- (line tester) "What would this line do?": a dry run. DR.WouldDo only reads; the line and the source are kept for this
 	-- window only (st.lineTest), never saved, and nothing is sent.
-	local LT_LABEL = { invite = "Would invite", lead = "Would hold as a lead", skip = "Would skip", ignore = "Would ignore" }
-	local LT_TIP = "Type or paste a chat line and choose where it came from. Wuber says what Auto mode would do with it, and why: invite, hold as a lead, skip or ignore. It follows your own settings, your price, Lowest price I accept and the pause. Nothing is sent, nobody is invited and nothing is saved."
+	local LT_LABEL = { invite = W.L["Would invite"], lead = W.L["Would hold as a lead"], skip = W.L["Would skip"], ignore = W.L["Would ignore"] }
+	local LT_TIP = W.L["Type or paste a chat line and choose where it came from. Wuber says what Auto mode would do with it, and why: invite, hold as a lead, skip or ignore. It follows your own settings, your price, Lowest price I accept and the pause. Nothing is sent, nobody is invited and nothing is saved."]
 	st.lineTest = st.lineTest or { text = "", source = "public" }
 	local lt = st.lineTest
 	local lr
-	lr, dy = row(drive, dy, "What would this line do?", "Nothing is sent or saved.", LT_TIP, 178)
+	lr, dy = row(drive, dy, W.L["What would this line do?"], W.L["Nothing is sent or saved."], LT_TIP, 178)
 	local ltResult = T.Para(lr, "caption", "muted", INNER - 32, "regular")
 	ltResult:SetPoint("BOTTOMLEFT", lr, "BOTTOMLEFT", 16, 12)
 	local function ltShow()
@@ -1169,13 +1240,18 @@ local function buildDriving(drive, dy)
 		local shown = ""
 		local r = line:gsub("%s", "") ~= "" and type(d.WouldDo) == "function" and call(d.WouldDo, line, lt.source) or nil
 		if type(r) == "table" then
-			shown = (LT_LABEL[r.action] or "Would ignore") .. ": " .. tostring(r.reason or "") .. (r.note and (" (" .. tostring(r.note) .. ")") or "") .. "."
+			local what = LT_LABEL[r.action] or W.L["Would ignore"]
+			if r.note then
+				shown = W.Lf("%s: %s (%s).", what, tostring(r.reason or ""), tostring(r.note))
+			else
+				shown = W.Lf("%s: %s.", what, tostring(r.reason or ""))
+			end
 		end
 		st.lineTestShown = shown -- (for tests)
 		ltResult:SetPara(shown)
 	end
 	local ltField = T.Field(lr, INNER - 16, 30, {
-		max = 200, placeholder = "Paste a chat line", size = "caption",
+		max = 200, placeholder = W.L["Paste a chat line"], size = "caption",
 		get = function() return lt.text end,
 		onCommit = function(text) lt.text = S(text) or "" ltShow() end,
 	})
@@ -1183,13 +1259,13 @@ local function buildDriving(drive, dy)
 	ltField.edit:ClearAllPoints()
 	ltField.edit:SetPoint("TOPLEFT", ltField, "TOPLEFT", 10, 0)
 	ltField.edit:SetPoint("BOTTOMRIGHT", ltField, "BOTTOMRIGHT", -10, 0)
-	T.Tip(ltField.edit, "What would this line do?", LT_TIP)
+	T.Tip(ltField.edit, W.L["What would this line do?"], LT_TIP)
 	ltField.get = function() return lt.text end
 	st.controls["drive.lineTest"] = ltField
 	st.fields[#st.fields + 1] = ltField
 	local ltSeg = T.Segmented(lr, {
-		{ value = "public", label = "Public chat", tip = "The line was said in a public channel you read." },
-		{ value = "whisper", label = "Whisper", tip = "The line was whispered to you." },
+		{ value = "public", label = W.L["Public chat"], tip = W.L["The line was said in a public channel you read."] },
+		{ value = "whisper", label = W.L["Whisper"], tip = W.L["The line was whispered to you."] },
 	}, lt.source, function(v) lt.source = v == "whisper" and "whisper" or "public" ltShow() end, INNER - 28, 30)
 	ltSeg:SetPoint("BOTTOMLEFT", lr, "BOTTOMLEFT", 16, 86)
 	st.controls["drive.lineTestSource"] = ltSeg
@@ -1198,9 +1274,9 @@ end
 
 -- the big button and the alert character
 local function buildDriving2(drive, dy)
-	dy = section(drive, dy + 4, "Driving: the big button")
-	dy = sliderRow(drive, dy, "drive.scale", "Big button size", "Fit: sized for your window",
-		"Makes the floating big button bigger or smaller. Fit window sizes it for small screens.",
+	dy = section(drive, dy + 4, W.L["Driving: the big button"])
+	dy = sliderRow(drive, dy, "drive.scale", W.L["Big button size"], W.L["Fit: sized for your window"],
+		W.L["Makes the floating big button bigger or smaller. Fit window sizes it for small screens."],
 		{ min = 0.5, max = 3, step = 0.1, value = 1, live = false,
 			get = function() return N(call(DR().Scale)) or 1 end,
 			format = function(v) return math.floor(v * 100 + 0.5) .. "%" end,
@@ -1209,8 +1285,8 @@ local function buildDriving2(drive, dy)
 				if type(d.SetScale) == "function" then call(d.SetScale, v) else btn().scale, btn().sizeSet = v, true end
 				btnChanged()
 			end },
-		{ key = "drive.fit", label = "Fit", width = 52,
-			tip = "Sizes the big button for your game window by itself (good for small screens).",
+		{ key = "drive.fit", label = W.L["Fit"], width = 52,
+			tip = W.L["Sizes the big button for your game window by itself (good for small screens)."],
 			onClick = function()
 				local d = DR()
 				if type(d.SetScale) == "function" then call(d.SetScale, nil) else btn().sizeSet = false end
@@ -1218,12 +1294,12 @@ local function buildDriving2(drive, dy)
 				UI.UpdateSettings()
 			end })
 	local lockRow
-	dy, lockRow = toggleRow(drive, dy, "drive.locked", "Lock the big button", "No moving it by accident.",
-		"Locked: shift-drag doesn't move the floating big button.",
+	dy, lockRow = toggleRow(drive, dy, "drive.locked", W.L["Lock the big button"], W.L["No moving it by accident."],
+		W.L["Locked: shift-drag doesn't move the floating big button."],
 		function() return btn().locked == true end, function(on) btn().locked = on btnChanged() end)
-	attachSwitchButton(lockRow, "drive.resetPos", "Reset place", 90, "Reset place",
-		"Puts the floating big button back where it starts.", function()
-			if inCombat() then UI.Toast("After the fight", "warn") return end
+	local _, grew = attachSwitchButton(lockRow, "drive.resetPos", W.L["Reset place"], 90, W.L["Reset place"],
+		W.L["Puts the floating big button back where it starts."], function()
+			if inCombat() then UI.Toast(W.L["After the fight"], "warn") return end
 			local was = btn().pos -- (decisions N) kept only in the Undo
 			call(DR().ResetPosition)
 			resetDone(was ~= nil and 1 or 0, function()
@@ -1231,18 +1307,19 @@ local function buildDriving2(drive, dy)
 				local B = DR().Button
 				if type(B) == "table" then call(B.Place) end
 				btnChanged()
-			end, "The big button is back in place")
+			end, W.L["The big button is back in place"])
 		end)
+	dy = dy + grew -- (k4) the row grew when a longer language wrapped its words beside the pill (0 in English)
 	local orow
-	local showTip = "Shows the floating big button (with the mini list under it) while the Wuber window is closed."
-	local keepTip = "Keeps the big button on screen while you're closed and whether or not anyone is in your list."
+	local showTip = W.L["Shows the floating big button (with the mini list under it) while the Wuber window is closed."]
+	local keepTip = W.L["Keeps the big button on screen while you're closed and whether or not anyone is in your list."]
 	local b0 = btn()
 	local os0 = b0.shown == false and "wuber" or (b0.keepClosed == true and "always" or "waiting")
-	orow, dy = row(drive, dy, "Big button on screen", "", showTip .. " " .. keepTip, 84)
-	local oseg = T.Segmented(orow, {
-		{ value = "always", label = "Always", tip = showTip .. " " .. keepTip },
-		{ value = "waiting", label = "When riders wait", tip = showTip },
-		{ value = "wuber", label = "Only in Wuber", tip = "Hidden when Wuber is closed." },
+	orow, dy = row(drive, dy, W.L["Big button on screen"], "", showTip .. " " .. keepTip, 84)
+	local oseg = Mod.segmented(orow, {
+		{ value = "always", label = W.L["Always"], tip = showTip .. " " .. keepTip },
+		{ value = "waiting", label = W.L["When riders wait"], tip = showTip },
+		{ value = "wuber", label = W.L["Only in Wuber"], tip = W.L["Hidden when Wuber is closed."] },
 	}, os0, function(v)
 		local b = btn()
 		if v == "always" then
@@ -1259,11 +1336,11 @@ local function buildDriving2(drive, dy)
 	oseg:SetPoint("BOTTOMLEFT", orow, "BOTTOMLEFT", 8, 12)
 	st.controls["drive.onScreen"] = oseg
 
-	dy = section(drive, dy + 4, "Driving: more")
+	dy = section(drive, dy + 4, W.L["Driving: more"])
 	local bellY = dy
 	local bellField, bellRow
-	local BELL_TIP = "A character you have logged in on another account: it flashes, beeps and shows a banner when one of your windows needs a click. Empty: off."
-	dy, bellField, bellRow = fieldRow(drive, dy, "drive.bell", "Alert character", "A character on another account.",
+	local BELL_TIP = W.L["A character you have logged in on another account: it flashes, beeps and shows a banner when one of your windows needs a click. Empty: off."]
+	dy, bellField, bellRow = fieldRow(drive, dy, "drive.bell", W.L["Alert character"], W.L["A character on another account."],
 		BELL_TIP,
 		function()
 			local db = W.db and W.db.drive
@@ -1275,40 +1352,40 @@ local function buildDriving2(drive, dy)
 				if ok == false and why then UI.Toast(tostring(why), "warn") end
 			end
 			UI.UpdateSettings()
-		end, { placeholder = "Name-Realm (empty: off)", max = 40 })
+		end, { placeholder = W.L["Name-Realm (empty: off)"], max = 40 })
 	st.bellY = bellY
-	T.Tip(bellField.edit, "Alert character", function()
+	T.Tip(bellField.edit, W.L["Alert character"], function()
 		if soundInBgOff() then
-			return BELL_TIP .. "\nSound in Background is off in the game's sound settings, so the bell is silent while another window is in front"
+			return BELL_TIP .. "\n" .. W.L["Sound in Background is off in the game's sound settings, so the bell is silent while another window is in front"]
 		end
 		return BELL_TIP
 	end)
 	dy = dy + grow(bellRow, 36)
 	bellField:ClearAllPoints()
 	bellField:SetPoint("BOTTOMLEFT", bellRow, "BOTTOMLEFT", 8, 48)
-	local bellTest = T.Pill(bellRow, "Test", "dark", 64, 28)
+	local bellTest = T.Pill(bellRow, W.L["Test"], "dark", Mod.pillW(W.L["Test"], 64, 28), 28)
 	bellTest:SetPoint("BOTTOMLEFT", bellRow, "BOTTOMLEFT", 16, 12)
 	bellTest.fill:SetColor("raised")
 	bellTest:HookScript("OnLeave", function(self) self.fill:SetColor("raised") end)
 	safeScript(bellTest, "OnClick", function()
 		local ok, why = call(DR().BellTest)
 		if ok and why == "here" then return end -- this is the alert character: the banner is the answer
-		UI.Toast(ok and "Test sent" or (S(why) or "No alert character set"), ok and "info" or "warn")
+		UI.Toast(ok and W.L["Test sent"] or (S(why) or W.L["No alert character set"]), ok and "info" or "warn")
 	end)
-	T.Tip(bellTest, "Test", "Sends one test alert to your alert character: it should flash, beep and show a banner.")
+	T.Tip(bellTest, W.L["Test"], W.L["Sends one test alert to your alert character: it should flash, beep and show a banner."])
 	st.controls["drive.bellTest"] = bellTest
-	local bellForget = T.Pill(bellRow, "Forget", "dark", 74, 28)
+	local bellForget = T.Pill(bellRow, W.L["Forget"], "dark", Mod.pillW(W.L["Forget"], 74, 28), 28)
 	bellForget:SetPoint("LEFT", bellTest, "RIGHT", 8, 0)
 	bellForget.fill:SetColor("raised")
 	bellForget:HookScript("OnLeave", function(self) self.fill:SetColor("raised") end)
 	safeScript(bellForget, "OnClick", function()
 		call(DR().BellForget)
-		UI.Toast("Forgotten", "info")
+		UI.Toast(W.L["Forgotten"], "info")
 	end)
-	T.Tip(bellForget, "Forget", "On your alert character: forget which drivers it listens to (it learns again from the next hello).")
+	T.Tip(bellForget, W.L["Forget"], W.L["On your alert character: forget which drivers it listens to (it learns again from the next hello)."])
 	st.controls["drive.bellForget"] = bellForget
-	dy = toggleRow(drive, dy, "drive.alertWindow", "This is my alert window", "",
-		"On: this window takes the first crew hello only from your own driver, so nobody else can make your alert ring. Turn it on in the window you keep for alerts.",
+	dy = toggleRow(drive, dy, "drive.alertWindow", W.L["This is my alert window"], "",
+		W.L["On: this window takes the first crew hello only from your own driver, so nobody else can make your alert ring. Turn it on in the window you keep for alerts."],
 		function()
 			local d = DR()
 			if type(d.AlertWindow) == "function" then return call(d.AlertWindow) == true end
@@ -1351,14 +1428,15 @@ end
 
 local function buildRiding8(c, y)
 	local tipsRow
-	y, tipsRow = toggleRow(c, y, "tips", "Login tips", "A short tip inside Wuber the next time you open it.",
-		"On: a small tip card shows when you open Wuber after login, each tip once. Off: none. Type /wuber tips for one now.",
+	y, tipsRow = toggleRow(c, y, "tips", W.L["Login tips"], W.L["A short tip inside Wuber the next time you open it."],
+		W.L["On: a small tip card shows when you open Wuber after login, each tip once. Off: none. Type /wuber tips for one now."],
 		tipsOn, setTips)
-	attachSwitchButton(tipsRow, "coach", "Replay", 64, "Replay",
-		"Shows the first-open tips again, from the first: how to find a driver, how paying works and where to sell summons.",
+	local _, grew = attachSwitchButton(tipsRow, "coach", W.L["Replay"], 64, W.L["Replay"],
+		W.L["Shows the first-open tips again, from the first: how to find a driver, how paying works and where to sell summons."],
 		function() if UI.ReplayCoach then UI.ReplayCoach() end end)
-	y = toggleRow(c, y, "flightOffers", "Flight offers", "A summon that beats flying: beside the flight map, on it, and while you fly.",
-		"Shows a faster summon at a flight master's map, and once mid-flight. Never in combat or during a ride. Off: no cards.",
+	y = y + grew -- (k4) as above
+	y = toggleRow(c, y, "flightOffers", W.L["Flight offers"], W.L["A summon that beats flying: beside the flight map, on it, and while you fly."],
+		W.L["Shows a faster summon at a flight master's map, and once mid-flight. Never in combat or during a ride. Off: no cards."],
 		function()
 			local d = db()
 			return d.birdTip ~= false and d.flightOffers ~= false
@@ -1370,8 +1448,8 @@ local function buildRiding8(c, y)
 		end)
 	y = buildNotesSwitch(c, y)
 	-- (Heard in chat, off by default) sellers heard in public chat, listed for a few minutes: never drivers
-	y = toggleRow(c, y, "heardSellers", "Show sellers heard in chat (preview)", "List players who offer a summon in public chat. They are not Wuber drivers.",
-		"Lists players who offer a summon in public chat you can already see, even if they don't use Wuber. They are not Wuber drivers and Wuber can't check them. Nothing about them is saved or sent. A row lasts 5 minutes. Off: nothing is listed.",
+	y = toggleRow(c, y, "heardSellers", W.L["Show sellers heard in chat (preview)"], W.L["List players who offer a summon in public chat. They are not Wuber drivers."],
+		W.L["Lists players who offer a summon in public chat you can already see, even if they don't use Wuber. They are not Wuber drivers and Wuber can't check them. Nothing about them is saved or sent. A row lasts 5 minutes. Off: nothing is listed."],
 		function() return db().heardSellers == true end, function(on) set("heardSellers", on and true or false) end)
 	-- (2.5.0) the Clickers board (Net.Clickers, on by default): only when the feature is built
 	if not (type(W.Clickers) == "table" and W.Clickers.Built()) then return y end
@@ -1387,13 +1465,12 @@ end
 
 local function buildWindow8(rest, y)
 	local wr
-	wr, y = row(rest, y, "Wide pages", "Some pages open out to two panes.",
-		"Auto: pages that need room (the drivers, booking, trips, settings and the Drive screens) open wide when your game "
-		.. "window has room. Always narrow: Wuber stays phone-sized. The button at the top of the window opens or closes a page too.", 84)
-	local resetW = 80 -- (gauntlet #43) the label's room is the width less the height: 64 left 34, too little for "Reset" at a big window scale
-	local seg = T.Segmented(wr, {
-		{ value = "auto", label = "Auto", tip = "Open wide where it helps, when there is room." },
-		{ value = "narrow", label = "Always narrow", tip = "Always phone-sized." },
+	wr, y = row(rest, y, W.L["Wide pages"], W.L["Some pages open out to two panes."],
+		W.L["Auto: pages that need room (the drivers, booking, trips, settings and the Drive screens) open wide when your game window has room. Always narrow: Wuber stays phone-sized. The button at the top of the window opens or closes a page too."], 84)
+	local resetW = Mod.pillW(W.L["Reset"], 80, 30) -- (gauntlet #43) the label's room is the width less the height: 64 left 34, too little for "Reset" at a big window scale
+	local seg = Mod.segmented(wr, {
+		{ value = "auto", label = W.L["Auto"], tip = W.L["Open wide where it helps, when there is room."] },
+		{ value = "narrow", label = W.L["Always narrow"], tip = W.L["Always phone-sized."] },
 	}, foldDB().narrow and "narrow" or "auto", function(v)
 		if type(UI.WindowWide) == "function" then
 			call(UI.WindowWide, v == "auto")
@@ -1406,7 +1483,7 @@ local function buildWindow8(rest, y)
 	end, INNER - 28 - resetW - 8, 30, { byLabel = true }) -- (#266) segments sized by their words: "Always narrow" is the longer one
 	seg:SetPoint("BOTTOMLEFT", wr, "BOTTOMLEFT", 16, 12)
 	st.controls.foldWide = seg
-	local resetBtn = T.Pill(wr, "Reset", "dark", resetW, 30)
+	local resetBtn = T.Pill(wr, W.L["Reset"], "dark", resetW, 30)
 	resetBtn:SetPoint("LEFT", seg, "RIGHT", 8, 0)
 	resetBtn.fill:SetColor("raised")
 	resetBtn:HookScript("OnLeave", function(self) self.fill:SetColor("raised") end)
@@ -1425,19 +1502,19 @@ local function buildWindow8(rest, y)
 			if type(F) == "table" then call(F.Apply) end
 			if st.controls.foldWide and st.controls.foldWide.SetValue then st.controls.foldWide:SetValue(narrow and "narrow" or "auto", true) end
 			W.Fire("SETTINGS", "fold")
-		end, "Every page is back to Auto")
+		end, W.L["Every page is back to Auto"])
 	end)
-	T.Tip(resetBtn, "Reset", "Each page remembers whether you opened or closed it with the button at the top. This forgets them all: every page goes back to Auto.")
+	T.Tip(resetBtn, W.L["Reset"], W.L["Each page remembers whether you opened or closed it with the button at the top. This forgets them all: every page goes back to Auto."])
 	st.controls.foldReset = resetBtn
 	return y
 end
 
 local function buildDriving3(drive, dy)
 	-- (round 13, I26) riders and notes
-	dy = section(drive, dy + 4, "Driving: riders and notes")
+	dy = section(drive, dy + 4, W.L["Driving: riders and notes"])
 	-- round 9 (the author): the ride passphrase is off unless the driver turns it on
-	dy = toggleRow(drive, dy, "drive.showPass", "Show ride passphrase", "Two words you and the rider both see.",
-		"On: you and a Wuber rider see the same two words, so you know it's the right person. Your crew follows the captain.",
+	dy = toggleRow(drive, dy, "drive.showPass", W.L["Show ride passphrase"], W.L["Two words you and the rider both see."],
+		W.L["On: you and a Wuber rider see the same two words, so you know it's the right person. Your crew follows the captain."],
 		-- a crew window shows (and follows) its captain's setting; a click there changes nothing
 		function() return passOn() end, function(on, t)
 			if crewWindow() then
@@ -1450,7 +1527,7 @@ local function buildDriving3(drive, dy)
 	local cmd = T.Text(drive, "caption", "muted", "LEFT", "regular")
 	cmd:SetPoint("TOPLEFT", drive, "TOPLEFT", PAD + 4, -(dy + 10))
 	cmd:SetWidth(INNER - 8)
-	cmd:SetText("Typed commands: /wuber drive help")
+	cmd:SetText(W.L["Typed commands: /wuber drive help"])
 	return dy + 32
 end
 
@@ -1461,8 +1538,8 @@ end
 -- the footer under the window's section (UI.Settings.Panel's st.about)
 local function aboutText()
 	local v = newerVersion()
-	if v then return "Wuber " .. tostring(W.VERSION or "") .. " · Wuber " .. v .. " is out: see above.\n/wuber opens this app." end
-	return "Wuber " .. tostring(W.VERSION or "") .. " · summons on demand · no website, no server.\n/wuber opens this app."
+	if v then return W.Lf("Wuber %s · Wuber %s is out: see above.\n/wuber opens this app.", tostring(W.VERSION or ""), v) end
+	return W.Lf("Wuber %s · summons on demand · no website, no server.\n/wuber opens this app.", tostring(W.VERSION or ""))
 end
 
 local function syncUpdates()
@@ -1480,12 +1557,12 @@ local function sync8()
 	end
 	-- (round 9) a crew window's "Show ride passphrase" is greyed and says it follows the captain
 	local member = crewWindow()
-	for key, plain in pairs({ ["drive.showPass"] = "Two words you and the rider both see.", ["drive.kickAfter"] = "Shared with your crew." }) do
+	for key, plain in pairs({ ["drive.showPass"] = W.L["Two words you and the rider both see."], ["drive.kickAfter"] = W.L["Shared with your crew."] }) do
 		local sp = c[key]
 		if sp then
 			sp:SetAlpha(member and 0.4 or 1)
 			if sp.row and sp.row.desc then
-				sp.row.desc:SetText(member and "Follows your captain's setting." or plain)
+				sp.row.desc:SetText(member and W.L["Follows your captain's setting."] or plain)
 			end
 		end
 	end
@@ -1549,8 +1626,8 @@ local function themeRow(parent, y)
 	local gapT, btnH, rowGap = 6, 48, 6
 	local belowH = nRows * btnH + math.max(0, nRows - 1) * rowGap + 6
 	local tr
-	tr, y = row(parent, y, "Theme", "Look of the Wuber window.",
-		"Changes the colours of the Wuber window at once without /reload. Pre-baked bezel art, badges and the floating driver button keep their own look.", 54 + belowH)
+	tr, y = row(parent, y, W.L["Theme"], W.L["Look of the Wuber window."],
+		W.L["Changes the colours of the Wuber window at once without /reload. Pre-baked bezel art, badges and the floating driver button keep their own look."], 54 + belowH)
 	local themeCtl = { buttons = {}, byId = {}, value = T.ThemeId and T.ThemeId() or "classic" }
 	local btnW = math.floor((INNER - 28 - gapT * math.max(0, cols - 1)) / cols)
 	local function paintThemes()
@@ -1614,7 +1691,7 @@ local function themeRow(parent, y)
 				paintThemes()
 				if type(UI.UpdateSettings) == "function" then UI.UpdateSettings() end
 			end)
-			T.Tip(tb, th.name or tid, (th.desc or "") .. " Applies at once without /reload. Pre-baked bezel art, badges and the floating driver button keep their own look.")
+			T.Tip(tb, th.name or tid, W.Lf("%s Applies at once without /reload. Pre-baked bezel art, badges and the floating driver button keep their own look.", th.desc or ""))
 			themeCtl.buttons[#themeCtl.buttons + 1] = tb
 			themeCtl.byId[tid] = tb
 		end

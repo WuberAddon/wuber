@@ -137,38 +137,38 @@ end
 function Mod.Slides(r)
 	local slides = {}
 	local rides = N(r.rides) or 0
-	slides[#slides + 1] = { kicker = "Your " .. (S(r.name) or "month") .. " in Azeroth", big = rides .. (rides == 1 and " summon" or " summons"),
-		lines = { (N(r.places) or 0) .. ((N(r.places) or 0) == 1 and " place" or " places") .. (S(r.topPlace) and (" · most of all " .. r.topPlace) or "") } }
+	slides[#slides + 1] = { kicker = S(r.name) and W.Lf("Your %s in Azeroth", S(r.name)) or W.L["Your month in Azeroth"], big = W.Plural(rides, "%s summon", "%s summons"),
+		lines = { W.Plural(N(r.places) or 0, "%s place", "%s places") .. (S(r.topPlace) and (" · " .. W.Lf("most of all %s", r.topPlace)) or "") } }
 	local saved = N(r.saved) or 0
-	local s2 = { kicker = W.L["Time saved"], big = saved >= 60 and ((r.about and "about " or "") .. duration(saved)) or W.L["A few minutes"], lines = {} }
-	if (N(r.flightSaved) or 0) > 0 then s2.lines[#s2.lines + 1] = money(r.flightSaved) .. " of flights skipped" end
+	local s2 = { kicker = W.L["Time saved"], big = saved >= 60 and (r.about and W.Lf("about %s", duration(saved)) or duration(saved)) or W.L["A few minutes"], lines = {} }
+	if (N(r.flightSaved) or 0) > 0 then s2.lines[#s2.lines + 1] = W.Lf("%s of flights skipped", money(r.flightSaved)) end
 	s2.lines[#s2.lines + 1] = W.L["Flying you didn't have to do."]
 	slides[#slides + 1] = s2
 	local s3 = { kicker = W.L["Favourite driver"], big = S(r.topDriver) or W.L["Lots of drivers"], lines = {} }
-	if N(r.topDriverN) and r.topDriverN > 1 then s3.lines[#s3.lines + 1] = r.topDriverN .. " rides together" end
+	if N(r.topDriverN) and r.topDriverN > 1 then s3.lines[#s3.lines + 1] = W.Lf("%s rides together", r.topDriverN) end
 	local hop = r.longestHop
-	if type(hop) == "table" and S(hop.from) and S(hop.to) then s3.lines[#s3.lines + 1] = "Longest hop: " .. hop.from .. " to " .. hop.to end
+	if type(hop) == "table" and S(hop.from) and S(hop.to) then s3.lines[#s3.lines + 1] = W.Lf("Longest hop: %s to %s", hop.from, hop.to) end
 	slides[#slides + 1] = s3
 	local newN = type(r.newPlaces) == "table" and #r.newPlaces or 0
 	local s4 = { kicker = W.L["New this month"], big = newN .. (newN == 1 and W.L[" new place"] or W.L[" new places"]), lines = {} }
 	if newN > 0 then s4.lines[#s4.lines + 1] = table.concat(r.newPlaces, ", ", 1, math.min(3, newN)) .. (newN > 3 and W.L[" and more"] or "") end
-	if (N(r.streak) or 0) >= 2 then s4.lines[#s4.lines + 1] = r.streak .. " days in a row" end
+	if (N(r.streak) or 0) >= 2 then s4.lines[#s4.lines + 1] = W.Lf("%s days in a row", r.streak) end
 	local tier = N(r.tier) or 0
-	if tier >= 1 and type(W.TierName) == "function" then s4.lines[#s4.lines + 1] = S(call(W.TierName, tier)) .. " rider" end
+	if tier >= 1 and type(W.TierName) == "function" then s4.lines[#s4.lines + 1] = W.Lf("%s rider", S(call(W.TierName, tier))) end
 	slides[#slides + 1] = s4
 	local dr = r.driver
 	if type(dr) == "table" and (N(dr.rides) or 0) > 0 then
 		local s5 = { kicker = W.L["Behind the portal"], big = dr.rides .. (dr.rides == 1 and W.L[" ride given"] or W.L[" rides given"]), lines = {} }
-		if (N(dr.gold) or 0) > 0 then s5.lines[1] = money(dr.gold) .. " taken" end
+		if (N(dr.gold) or 0) > 0 then s5.lines[1] = W.Format(W.LC("gold the driver took", "%s taken"), money(dr.gold)) end
 		if N(dr.bestHour) then s5.lines[#s5.lines + 1] = W.Lf("Best hour: %02d:00", dr.bestHour) end
 		if (N(dr.helpers) or 0) > 0 then s5.lines[#s5.lines + 1] = dr.helpers .. (dr.helpers == 1 and W.L[" helper thanked"] or W.L[" helpers thanked"]) end
 		slides[#slides + 1] = s5
 	end
-	local sum = { kicker = (S(r.name) or W.L["Month"]) .. " in short", big = W.L["That's a wrap"], lines = {}, summary = true }
+	local sum = { kicker = S(r.name) and W.Lf("%s in short", S(r.name)) or W.L["Month in short"], big = W.L["That's a wrap"], lines = {}, summary = true }
 	local nPlaces = N(r.places) or 0
-	sum.lines[#sum.lines + 1] = rides .. (rides == 1 and " summon" or " summons") .. " · " .. nPlaces .. (nPlaces == 1 and " place" or " places")
-	if saved >= 60 then sum.lines[#sum.lines + 1] = (r.about and W.L["About "] or "") .. duration(saved) .. " saved" end
-	if S(r.topDriver) then sum.lines[#sum.lines + 1] = "Favourite driver: " .. r.topDriver end
+	sum.lines[#sum.lines + 1] = W.Plural(rides, "%s summon", "%s summons") .. " · " .. W.Plural(nPlaces, "%s place", "%s places")
+	if saved >= 60 then sum.lines[#sum.lines + 1] = r.about and W.Lf("About %s saved", duration(saved)) or W.Lf("%s saved", duration(saved)) end
+	if S(r.topDriver) then sum.lines[#sum.lines + 1] = W.Lf("Favourite driver: %s", r.topDriver) end
 	if r.capped then sum.lines[#sum.lines + 1] = W.L["From your last 100 rides"] end
 	slides[#slides + 1] = sum
 	return slides
@@ -203,7 +203,7 @@ function Mod.Card(parent)
 	T.Tip(c, W.L["Azeroth Wrapped"], W.L["Your month in summons: places, time saved, your favourite driver. Tap to play it."])
 	function c.SetMonth(self, y, m)
 		self.year, self.month = y, m
-		self.title:SetText("Your " .. W.Mod("Core.Wrapped").MonthName(m) .. " in Azeroth is ready")
+		self.title:SetText(W.Lf("Your %s in Azeroth is ready", W.Mod("Core.Wrapped").MonthName(m)))
 	end
 	c:Hide()
 	return c
@@ -297,7 +297,7 @@ local function buildStory(host)
 	safeScript(st.share, "OnClick", function()
 		UI.Toast(KitMod.inCombat() and W.L["Share after combat"] or W.L["Join a group to share"], "info")
 	end)
-	T.Tip(st.share, W.L["Share"], function() return st.shareLine and ("Posts to your group: \"" .. st.shareLine .. "\"") or W.L["Posts one line to your party."] end, "ANCHOR_TOP")
+	T.Tip(st.share, W.L["Share"], function() return st.shareLine and W.Lf("Posts to your group: \"%s\"", st.shareLine) or W.L["Posts one line to your party."] end, "ANCHOR_TOP")
 	st.share:Hide()
 	if UI.Share and type(UI.Share.Register) == "function" then
 		pcall(UI.Share.Register, st.share, function() return st:IsShown() and st.shareLine or nil end, { label = W.L["Share"], onShared = function()
@@ -411,8 +411,8 @@ syncSummary = function()
 	story.close:Hide()
 	coverTrips(true)
 	summary = summary or buildSummary(holder)
-	local name = story.recap and S(story.recap.name) or "month"
-	summary.head:SetText("Your " .. name .. " in short")
+	local name = story.recap and S(story.recap.name)
+	summary.head:SetText(name and W.Lf("Your %s in short", name) or W.L["Your month in short"])
 	for i, row in ipairs(summary.rows) do
 		local e = story.slides[i]
 		if e then

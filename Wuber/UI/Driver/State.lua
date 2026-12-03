@@ -9,7 +9,7 @@
 --   D.CrewShards
 -- Internals: Char, Crew, Dest, FOOT_H, HERO_H, IsOpen, IsPaused, IsWarlock, List, MAX_ROWS, N, PAD,
 --   PILL_H, Price, Provider, QROW_GAP, QROW_H, Queue, ROW_GAP, ROW_H, RaidMode, S, SLOT_H, SLOT_W,
---   STRIP_H, TOP_FIXED, advertOn, call, dr, inCombat, money, now, plural, safeScript, setShown, short,
+--   STRIP_H, TOP_FIXED, advertOn, call, dr, inCombat, money, now, safeScript, setShown, short,
 --   toast
 -- Uses: (none)
 -- Later: (none)
@@ -236,12 +236,28 @@ end
 -- (2.3) selling or raid summons: the console's page is "console" or "raid"
 W.Listen("DRIVE_MODE", function() W.Fire("PAGE") end)
 
-local function plural(n, one, many) return n == 1 and ("1 " .. one) or (n .. " " .. (many or (one .. "s"))) end
-
 D.kit.call, D.kit.dr, D.kit.now, D.kit.money, D.kit.short, D.kit.toast = call, dr, now, money, short, toast
 D.kit.Char, D.kit.IsWarlock, D.kit.Provider, D.kit.Price, D.kit.Dest = Char, IsWarlock, Provider, Price, Dest
-D.kit.safeScript, D.kit.plural, D.kit.inCombat = safeScript, plural, inCombat
+D.kit.safeScript, D.kit.inCombat = safeScript, inCombat
 D.kit.RaidMode, D.kit.List = RaidMode, List
+
+-- (w4) A translated word wider than its pill: the label takes a smaller inset and the pill grows to maxW at most. On an English
+-- client, or for a word that already fits, nothing moves (the English pill is exactly as it was).
+function D.RoomyPill(p, maxW, inset)
+	local loc = W.Locale
+	local fs = type(p) == "table" and p.label
+	if not (loc and loc.Active and loc.Active()) or not fs or not fs.wuberBase or T.poppins == false then return end
+	local w, h = N(p:GetWidth()) or 0, N(p:GetHeight()) or 0
+	local need = math.ceil(T.MeasureText(fs.wuberText or "", fs.wuberBase, fs.wuberWeight) * 1.06) + 1
+	if need <= w - h then return end
+	local nw = math.min(maxW or w, math.max(w, need + 2 * inset))
+	if nw ~= w then p:SetWidth(nw) end
+	fs:ClearAllPoints()
+	fs:SetPoint("LEFT", p, "LEFT", inset, 0)
+	fs:SetPoint("RIGHT", p, "RIGHT", -inset, 0)
+	fs.wuberRoom = nw - 2 * inset
+	T.Fit(fs)
+end
 
 -- The stations: places where a crew summoner stands. 2+ = several stations.
 function D.Stations()
@@ -297,7 +313,7 @@ end
 ---------------------------------------------------------------------------
 
 -- why DR.SetOpen said no, in plain words
-D.OPEN_WHY = {
+D.OPEN_WHY = W.LWords(function() return {
 	summoner = W.L["Choose who summons first: a Warlock has to cast"],
 	lead = W.L["You need lead or assist in your raid"],
 	class = W.L["Set up driving first"],
@@ -305,7 +321,7 @@ D.OPEN_WHY = {
 	provider = W.L["Another addon drives for you right now"],
 	member = W.L["Your captain starts and stops the raid summons."],
 	crew = W.L["Open needs 2 others in your group to click the portal: invite them from Crew."], -- (2.4.8) DR.CREW_LINE
-}
+} end)
 
 -- The shift that ends when a seller closes (review #20): DR.ShiftSummary() taken just before
 -- the close, shown as a card (UI_Drive.lua's "shift" sheet) when there was a ride.
@@ -330,7 +346,7 @@ function D.ShiftEnded(sum, cut)
 	local onDrive = W.UI and W.UI.IsShown and W.UI.IsShown() and W.UI.state and W.UI.state.tab == "Drive"
 	if onDrive and D.ShowSheet("shift") then return D.lastShift end
 	-- (round 13, I11) the crew's whole takings, as the card's headline
-	toast("Shift closed: " .. plural(rides, "ride") .. " · " .. money(D.lastShift.copper + D.lastShift.crewCopper) .. ". Click for your summary.", "found", function()
+	toast(W.Lf("Shift closed: %s · %s. Click for your summary.", W.Plural(rides, "%d ride", "%d rides"), money(D.lastShift.copper + D.lastShift.crewCopper)), "found", function()
 		if W.UI and W.UI.ShowDrive then W.UI.ShowDrive("console") end
 		D.ShowSheet("shift")
 	end)
@@ -355,7 +371,7 @@ local function askClose(n)
 	local dialogs, show = rawget(_G, "StaticPopupDialogs"), rawget(_G, "StaticPopup_Show")
 	if type(dialogs) ~= "table" or type(show) ~= "function" then return false end
 	dialogs[CLOSE_ASK] = {
-		text = n .. (n == 1 and " rider is" or " riders are") .. " still with you. Close anyway?",
+		text = W.Plural(n, "%d rider is still with you. Close anyway?", "%d riders are still with you. Close anyway?"),
 		button1 = W.L["Yes"], button2 = W.L["Cancel"],
 		OnAccept = function() W.Safe("close", setOnline, false) end,
 		OnCancel = function() end,
@@ -427,8 +443,8 @@ end
 -- macro buttons are UI.lua's WuberGoButton and WuberAdvertButton)
 ---------------------------------------------------------------------------
 
-local WHY_TEXT = { combat = W.L["Not in combat"], channel = W.L["Join Trade or General first"], text = W.L["Couldn't make the advert"],
-	crew = W.L["No adverts while your crew is not complete."] }
+local WHY_TEXT = W.LWords(function() return { combat = W.L["Not in combat"], channel = W.L["Join Trade or General first"], text = W.L["Couldn't make the advert"],
+	crew = W.L["No adverts while your crew is not complete."] } end)
 
 -- What a click would post now, or nil and why (see W.AdvertPlan). "crew": open but paused because the crew is not
 -- complete (nothing is advertised by itself then, so the Advertise pill is greyed too; the maintainer's decision, 2 Dec).
@@ -449,7 +465,7 @@ end
 function D.AdvertWhy(why, wait)
 	if why == "wait" then
 		local m = math.max(1, math.ceil((tonumber(wait) or 60) / 60))
-		return "You can advertise again in " .. m .. " min"
+		return W.Lf("You can advertise again in %d min", m)
 	end
 	if why == "spam" or why == "word" or why == "link" or why == "digits" or why == "letters" then
 		return W.L["Your advert line was refused by the spam check. Change it in Messages."]
@@ -502,11 +518,11 @@ function D.AdvertClicked(which, plan)
 		-- (AUD-131) a line that went out is always recorded (15-minute wait), open or refused
 		if plan and type(W.AdvertPosted) == "function" then
 			call(W.AdvertPosted, plan)
-			if IsOpen() then toast("You're open · advert posted in " .. channelLabel(plan), "info") end
+			if IsOpen() then toast(W.Lf("You're open · advert posted in %s", channelLabel(plan)), "info") end
 		end
 	elseif plan and type(W.AdvertPosted) == "function" then
 		call(W.AdvertPosted, plan)
-		toast("Advert posted in " .. channelLabel(plan), "info")
+		toast(W.Lf("Advert posted in %s", channelLabel(plan)), "info")
 	else
 		local _, why, wait = D.AdvertPlan()
 		toast(D.AdvertWhy(why, wait), "warn")
@@ -535,7 +551,7 @@ function D.PaintAdvert(v, online)
 	else
 		if why == "wait" then
 			local m = math.max(1, math.ceil((tonumber(wait) or 60) / 60))
-			b:SetLabel("Advert " .. m .. "m")
+			b:SetLabel(W.Lf("Advert %dm", m))
 		elseif why == "combat" then
 			b:SetLabel(W.L["In combat"])
 		elseif why == "channel" then
@@ -583,7 +599,6 @@ Mod.dr = dr
 Mod.inCombat = inCombat
 Mod.money = money
 Mod.now = now
-Mod.plural = plural
 Mod.safeScript = safeScript
 Mod.setShown = setShown
 Mod.short = short

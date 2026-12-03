@@ -64,7 +64,7 @@ jobs:
   quick-changed:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 60 # a pull request that touches the test machinery runs every test part here, twice (plain and guarded)
     permissions:
       contents: read
       pull-requests: read
@@ -85,6 +85,8 @@ jobs:
       - name: Install Lua 5.1
         run: sudo apt-get install -y --no-install-recommends lua5.1 || { sudo apt-get update && sudo apt-get install -y --no-install-recommends lua5.1; }
       - name: Quick check of the changed files
+        env:
+          WUBER_QUICK_PART_TIMEOUT: 2400 # seconds a whole test part may take on this runner (600 where it is not set)
         run: bash tools/quick-check.sh --since "origin/${{ github.base_ref }}"
   suite:
     runs-on: ubuntu-latest

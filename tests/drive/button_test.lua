@@ -185,6 +185,23 @@ local function evaluate(code)
 	end
 	mt.__sub = function() return 0 end
 	mt.__add = function() return 0 end
+	-- (localisation) W.Lf / W.Plural as on an English client: the key with its places filled in; a place whose value
+	-- is not known here reads as the long name (%s) or as 12 (%d), like the names and counts glued on before
+	local function say(fmt, ...)
+		local args, at = { ... }, 0
+		return (tostring(fmt):gsub("%%(%d*)%$?([%.%d]*)([sdif%%])", function(pos, _, kind)
+			if kind == "%" then return "%" end
+			local k = tonumber(pos)
+			if not k then at = at + 1 k = at end
+			local v = args[k]
+			if v == nil or v == stub then return kind == "s" and LONG_NAME or "12" end
+			return tostring(v)
+		end))
+	end
+	local function sayPlural(n, one, many, ...)
+		local count = type(n) == "number" and n or 12
+		return say(count == 1 and one or many, count, ...)
+	end
 	local made = 0
 	for _, truthy in ipairs({ true, false }) do
 		local rec = {}
@@ -198,7 +215,7 @@ local function evaluate(code)
 			count = function() return 12 end, due = function() return 1999900 end, now = function() return 0 end,
 			CALL_AGAIN = 30, n = 12,
 			-- the words go through W.L (localisation): the English key is the text, as on an English client
-			W = setmetatable({ L = setmetatable({}, { __index = function(_, k) return k end }) }, { __index = function() if truthy then return stub end return nil end }),
+			W = setmetatable({ L = setmetatable({}, { __index = function(_, k) return k end }), Lf = say, Plural = sayPlural }, { __index = function() if truthy then return stub end return nil end }),
 		}, { __index = function() if truthy then return stub end return nil end })
 		local fn = loadstring(code)
 		if fn then

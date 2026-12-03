@@ -47,7 +47,6 @@ local Share = {}
 UI.Share = Share
 
 local MAX_LINE = 240 -- "/ra " + 240 stays well under the macro's 255
-local AFTER_COMBAT = W.L["Share after combat"]
 local COMBAT_W = 124 -- a pill reading AFTER_COMBAT is at least this wide
 
 -- (HUNT-129) the pill is as wide as its words: their measured width, with the pill's own side padding (half its
@@ -58,7 +57,7 @@ local function combatWidth(p)
 	if not (T and T.MeasureText) then return COMBAT_W end
 	local size, weight = "sub", "medium"
 	if h >= 48 then size, weight = "heading", "bold" elseif h >= 36 then size = "body" end
-	local ok, m = pcall(T.MeasureText, AFTER_COMBAT, size, weight)
+	local ok, m = pcall(T.MeasureText, W.L["Share after combat"], size, weight)
 	m = ok and tonumber(m) or 0
 	return math.max(COMBAT_W, math.ceil(m * 1.06) + h + 2)
 end
@@ -122,7 +121,7 @@ function Share.Sync()
 		local st = state(e)
 		local show = st == "ok" or st == "combat"
 		setShown(p, show)
-		local words = st == "combat" and AFTER_COMBAT or e.label
+		local words = st == "combat" and W.L["Share after combat"] or e.label
 		if show and e.words ~= words then
 			e.words = words
 			-- HUNT-97: "Share after combat" is wider than the plain pill, so the pill widens for it and goes back

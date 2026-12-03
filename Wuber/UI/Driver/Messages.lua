@@ -16,7 +16,7 @@ local _, W = ...
 local Mod = W.Module("UI.Driver.Messages", { "UI.Driver.Screens" })
 local ScreensMod = W.Mod("UI.Driver.Screens")
 local INNER, PAD, Pool, Screen = ScreensMod.INNER, ScreensMod.PAD, ScreensMod.Pool, ScreensMod.Screen
-local dr, nameOf, para, plural = ScreensMod.dr, ScreensMod.nameOf, ScreensMod.para, ScreensMod.plural
+local dr, nameOf, para = ScreensMod.dr, ScreensMod.nameOf, ScreensMod.para
 local safeScript, setShown, st, toast = ScreensMod.safeScript, ScreensMod.setShown, ScreensMod.st, ScreensMod.toast
 local T = W.Theme
 local function wrapH(n, size) return n * T.DrawnSize(size) + (n - 1) * T.Spacing(size) end -- n wrapped lines, spacing between them
@@ -34,7 +34,7 @@ local S, N = W.Str, W.Num
 -- Messages: the ten whispers, each editable with a live preview
 ---------------------------------------------------------------------------
 
-local MESSAGES = {
+local MESSAGES = W.LWords(function() return {
 	greet = { W.L["Greeting"], W.L["when you start their summon"] },
 	price = { W.L["Price"], W.L["when someone asks what it costs"], list = W.L["when someone asks"] },
 	offer = { W.L["Offer"], W.L["to a buyer in public chat, with the invite"], list = W.L["to a buyer in public chat"] },
@@ -56,20 +56,20 @@ local MESSAGES = {
 	getapp = { W.L["Get Wuber"], W.L["on your next big-button click after you tap Invite to Wuber on their row"] },
 	-- 2.4 (the decisions round): sent only by itself, with its switch on (Drive.AutoLines)
 	next = { W.L["You're next"], W.L["to the first rider waiting in your line"] },
-}
+} end)
 local MSG_ORDER = { "greet", "price", "offer", "next", "pay", "thanks", "tip", "short", "busy", "refuse", "oops", "advert", "where", "getapp", "callsum", "raidsum", "raidclick" }
 
 -- (the decisions round, the author's yes of 21 Nov 2026 22:28) the three messages that can go by themselves
 -- (Drive.AutoLines, DR.LINE_KINDS): each has its own switch in its editor, off until the driver turns it on.
 -- { the switch's label, the line under it, the tooltip's text }
-local AUTO_WORDS = {
+local AUTO_WORDS = W.LWords(function() return {
 	greet = { W.L["Send the greeting by itself"], W.L["Wuber whispers it to your rider without your click, when you start their summon."],
 		W.L["Only to a rider who asked you and is in your group. Skipped when it cannot go, like in combat. Off: your click sends it."] },
 	pay = { W.L["Send the pay reminder by itself"], W.L["Wuber whispers it to your rider without your click, 25 seconds after they land, once per ride."],
 		W.L["Only to a rider who asked you and is in your group. When it cannot go by itself, for example in combat, it waits for your click as before. Off: your click sends it."] },
 	next = { W.L["Send You're next by itself"], W.L["Wuber whispers it without your click to a rider without the app who is first in your line and has waited 10 seconds, once per ride."],
 		W.L["Only to a rider who whispered you and waits for room. Skipped when it cannot go, such as in combat. Off: never sent."] },
-}
+} end)
 
 -- the made-up rider every preview is written for
 -- (2.3.2, S5) what they paid depends on the message: the fare for Thanks, more for the tip, less only
@@ -167,7 +167,7 @@ local function fitView(s, on)
 	s.scroll:SetContentHeight(N(s.content:GetHeight()) or 1)
 end
 
-UI.ADVERT_TIP = W.L["Typing your own adverts in Trade? Put Wuber in them: other Wuber players' addons hear it and add you, so riders find you."]
+W.LWords(function() UI.ADVERT_TIP = W.L["Typing your own adverts in Trade? Put Wuber in them: other Wuber players' addons hear it and add you, so riders find you."] end)
 
 -- the editor on c, its parts at x pad, iw wide (folded: 10 and 340; in the side pane: 10 and 324)
 local function edFoot(e, on)
@@ -256,7 +256,8 @@ local function buildEditor(s, c, pad, iw, host)
 		end)
 		T.Tip(b, text, function()
 			local ex = example(p)
-			return (TIPS[p] or p) .. (ex and (". For example: " .. ex) or "") .. ".\nTap to put it where the cursor is."
+			if ex then return W.Lf("%s. For example: %s.\nTap to put it where the cursor is.", TIPS[p] or p, ex) end
+			return W.Lf("%s.\nTap to put it where the cursor is.", TIPS[p] or p)
 		end)
 		e.chips[#e.chips + 1] = b
 	end
@@ -328,7 +329,7 @@ local function buildEditor(s, c, pad, iw, host)
 			end
 		else
 			-- (AUD-167) kept, so the preview reserves its height above Reset and Save
-			e.refused = { draft = e.field:Text(), text = "Not saved: " .. (S(why) or "refused") }
+			e.refused = { draft = e.field:Text(), text = W.Lf("Not saved: %s", S(why) or W.L["refused"]) }
 			s.preview()
 			-- the refusal sits at the foot of the editor: bring it into view, above Reset and Save
 			local sc = s.isWide() and mside.scroll or s.scroll
@@ -363,6 +364,11 @@ D.screens.messages = function(parent)
 		r.title:SetWidth(titleW)
 		T.Lines(r.title, 2)
 		r.title:SetText(m[1])
+		-- (w4) the game draws some words wider than the estimate (Cyrillic, Chinese): once cut, the game's own width decides
+		if listWhen ~= "" and W.Locale and W.Locale.Active and W.Locale.Active() and T.CutOneLine(r.title) then
+			titleW = math.min(INNER - 126, math.ceil(T.TextWidth(r.title) * 1.05) + 4)
+			r.title:SetWidth(titleW)
+		end
 		r.when = T.Text(r, "caption", "muted", "RIGHT", "regular")
 		r.when:SetPoint("TOPRIGHT", r, "TOPRIGHT", -12, -13)
 		local whenW = math.max(100, INNER - 38 - titleW)
@@ -384,7 +390,7 @@ D.screens.messages = function(parent)
 		T.Press(r, { fill = r.bg })
 		safeScript(r, "OnClick", function(self) s.edit(self.kind) end)
 		T.Tip(r, m[1], function()
-			return "Sent " .. m[2] .. ". Click to change it.\n\n" .. textOf(kind)
+			return W.Lf("Sent %s. Click to change it.\n\n%s", m[2], textOf(kind))
 		end)
 		s.rows[i] = r
 		y = y + h + 6
@@ -412,7 +418,7 @@ D.screens.messages = function(parent)
 		e.why:ClearAllPoints()
 		e.why:SetPoint("TOPLEFT", e.body, "TOPLEFT", pad + 4, -y)
 		if why then
-			e.why:SetText("The spam check would refuse this (" .. tostring(why) .. "). Change the words.")
+			e.why:SetText(W.Lf("The spam check would refuse this (%s). Change the words.", tostring(why)))
 			e.why:Show()
 			y = y + 36
 		elseif e.refused and e.refused.draft == draft then
@@ -426,6 +432,7 @@ D.screens.messages = function(parent)
 		e.tip:ClearAllPoints()
 		if s.kind == "advert" then
 			e.tip:SetPoint("TOPLEFT", e.body, "TOPLEFT", pad + 4, -y)
+			e.tip:SetText(UI.ADVERT_TIP) -- read again here: the language can change after the editor was built
 			e.tip:Show()
 			y = y + 44
 		else
@@ -436,8 +443,23 @@ D.screens.messages = function(parent)
 		if words then
 			local au = e.auto
 			au.label:SetText(words[1])
+			-- (w4) a switch title that is cut on one line (another language) takes two, and the line under it moves down
+			local autoRoom = iw - 86
+			if W.Locale and W.Locale.Active and W.Locale.Active() and (T.CutOneLine(au.label) or T.TextWidth(au.label) * 1.06 > autoRoom) then
+				-- the lines it needs (at most three), counted as the label is wide
+				local n = math.min(3, math.max(2, N(T.ParaLines(words[1], "sub", "bold", autoRoom, 1.12)) or 2))
+				D.WrapLines(au.label, n)
+				au.lines = n
+			end
+			local nLines = math.max(au.label.wuberWrapped and (au.lines or 2) or 1, au.lines and tonumber(Try(au.label, "GetNumLines")) or 1)
+			local more = nLines > 1 and (wrapH(math.min(nLines, 3), "sub") - wrapH(1, "sub")) or 0
+			if (au.noteMore or 0) ~= more then
+				au.noteMore = more
+				au.note:ClearAllPoints()
+				au.note:SetPoint("TOPLEFT", au, "TOPLEFT", 14, -(30 + more))
+			end
 			au.note:SetText(words[2])
-			local h = 30 + (au.note.paraH or 28) + 12
+			local h = 30 + more + (au.note.paraH or 28) + 12
 			au:SetHeight(h)
 			au:ClearAllPoints()
 			au:SetPoint("TOPLEFT", e.body, "TOPLEFT", pad, -y)
@@ -458,7 +480,13 @@ D.screens.messages = function(parent)
 		local m = MESSAGES[kind]
 		local wide = s.isWide()
 		local e = s.editor
-		e.when:SetText((wide and (m[1] .. " · sent ") or "Sent ") .. m[2] .. (kind == "advert" and ". Wuber adds [Wuber] in front." or "."))
+		local sent -- "Sent <when>." (the advert: and that Wuber puts its tag first); the tag itself is never translated
+		if kind == "advert" then
+			sent = wide and W.Lf("sent %s. Wuber adds %s in front.", m[2], "[Wuber]") or W.Lf("Sent %s. Wuber adds %s in front.", m[2], "[Wuber]")
+		else
+			sent = wide and W.Lf("sent %s.", m[2]) or W.Lf("Sent %s.", m[2])
+		end
+		e.when:SetText(wide and (m[1] .. " · " .. sent) or sent)
 		e.shift = math.max(0, (e.when.paraH or 0) - 18)
 		e.body:ClearAllPoints()
 		e.body:SetPoint("TOPLEFT", e, "TOPLEFT", 0, -e.shift)
@@ -599,27 +627,36 @@ D.screens.blocked = function(parent)
 		r.why:SetPoint("TOPLEFT", r, "TOPLEFT", 38, -27)
 		r.btn = T.Pill(r, W.L["Unblock"], "dark", 86, 28)
 		r.btn:SetPoint("RIGHT", r, "RIGHT", -10, 0)
+		-- (w4) a word the pill cuts at 86 even at the smallest size (another language): a wider pill, the name and the reason stop short of it
+		if T.MeasureText(W.L["Unblock"], "sub", "medium") * 1.15 > (tonumber(r.btn.label.wuberRoom) or math.huge) then
+			local ubW = math.ceil(math.max(T.TextWidth(r.btn.label), T.MeasureText(W.L["Unblock"], "sub", "medium")) * 1.12) + 28 + 4
+			r.btn:SetWidth(ubW)
+			r.btn:SetLabel(W.L["Unblock"])
+			r.name:SetPoint("RIGHT", r, "RIGHT", -(ubW + 18), 0)
+			r.why:SetWidth(INNER - 38 - (ubW + 18))
+			r.why.paraW = INNER - 38 - (ubW + 18)
+		end
 		r.btn.fill:SetColor("raised")
 		r.btn:HookScript("OnLeave", function(self) self.fill:SetColor("raised") end)
 		safeScript(r.btn, "OnClick", function()
 			if not r.entry then return end
 			dr("Unblacklist", r.entry.name or nameOf(r.entry.key))
-			toast(nameOf(r.entry.name or r.entry.key) .. " can ride with you again", "info")
+			toast(W.Lf("%s can ride with you again", nameOf(r.entry.name or r.entry.key)), "info")
 			D.Refresh(true)
 		end)
 		T.Tip(r.btn, W.L["Unblock"], W.L["They can ask you for summons again. Your crew is told too."])
 		r:EnableMouse(true)
-		T.Tip(r, function() return nameOf(r.entry and (r.entry.name or r.entry.key)) end, function() return "Blocked: " .. (S(r.entry and r.entry.reason) or "no reason given") end)
+		T.Tip(r, function() return nameOf(r.entry and (r.entry.name or r.entry.key)) end, function() return W.Lf("Blocked: %s", W.L[S(r.entry and r.entry.reason)] or W.L["no reason given"]) end)
 		return r
 	end)
 	s.update = function()
 		local list = dr("BlockedList")
 		list = type(list) == "table" and list or {}
-		s.right:SetText(#list > 0 and plural(#list, "player") or "")
+		s.right:SetText(#list > 0 and W.Plural(#list, "%d player", "%d players") or "")
 		local selfBlock = dr("Opt", "autoBlock")
-		s.emptyNote:SetText("Shift-right-click a rider to block them. " .. (selfBlock == false
-			and W.L["Riders who leave without paying are not blocked by themselves: that switch is off in Settings."]
-			or W.L["Riders who leave without paying are blocked by themselves."]))
+		s.emptyNote:SetText(selfBlock == false
+			and W.L["Shift-right-click a rider to block them. Riders who leave without paying are not blocked by themselves: that switch is off in Settings."]
+			or W.L["Shift-right-click a rider to block them. Riders who leave without paying are blocked by themselves."])
 		s.empty:SetHeight(math.max(120, 92 + (s.emptyNote.paraH or 30))) -- the card grows with the note, nothing cut
 		local y = 48
 		for i, e in ipairs(list) do
@@ -631,7 +668,7 @@ D.screens.blocked = function(parent)
 				local ok, d = pcall(date, "%d %b", N(e.at))
 				when = ok and d or nil
 			end
-			r.why:SetText((S(e.reason) ~= "" and S(e.reason) or "blocked") .. (when and when ~= "" and (" · " .. when) or ""))
+			r.why:SetText((S(e.reason) ~= "" and W.L[S(e.reason)] or W.L["blocked"]) .. (when and when ~= "" and (" · " .. when) or ""))
 			local rowH = math.max(50, 27 + (r.why.paraH or 14) + 5)
 			r:SetHeight(rowH)
 			r:ClearAllPoints()

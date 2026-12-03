@@ -16,7 +16,7 @@ local Mod = W.Module("UI.Driver.Wizard", { "UI.Driver.Screens" })
 local ScreensMod = W.Mod("UI.Driver.Screens")
 local Char, INNER, PAD, Pool = ScreensMod.Char, ScreensMod.INNER, ScreensMod.PAD, ScreensMod.Pool
 local Screen, call, dr, nameOf = ScreensMod.Screen, ScreensMod.call, ScreensMod.dr, ScreensMod.nameOf
-local para, plural, safeScript, setShown = ScreensMod.para, ScreensMod.plural, ScreensMod.safeScript, ScreensMod.setShown
+local para, safeScript, setShown = ScreensMod.para, ScreensMod.safeScript, ScreensMod.setShown
 local short, st, toast = ScreensMod.short, ScreensMod.st, ScreensMod.toast
 local T = W.Theme
 local A = T.Animate
@@ -34,7 +34,7 @@ local S, N = W.Str, W.Num
 -- The crew wizard: 1 Who summons with you? 2 Pick your crew 3 Caster and checks
 ---------------------------------------------------------------------------
 
-local CHOICES = {
+local CHOICES = W.LWords(function() return {
 	{ id = "solo", title = W.L["Just me"], glyph = "summon",
 		text = W.L["You need two others in your group to click."],
 		tip = W.L["You need two others in your group to click the portal before you can open."] },
@@ -44,10 +44,10 @@ local CHOICES = {
 	{ id = "multi", title = W.L["My other characters"], glyph = "star",
 		text = W.L["Each window says yes once."],
 		tip = W.L["You multibox. Your other windows summon and click; each says yes once."] },
-}
+} end)
 
 -- a runner who isn't a Warlock needs one to cast: step 1 says so
-local CHOICES_OTHER = {
+local CHOICES_OTHER = W.LWords(function() return {
 	{ id = "solo", title = W.L["Just me"], glyph = "summon", off = true,
 		tip = W.L["You need a Warlock to cast: pick one in the next step."] },
 	{ id = "friends", title = W.L["A Warlock friend"], glyph = "ride",
@@ -56,7 +56,7 @@ local CHOICES_OTHER = {
 	{ id = "multi", title = W.L["My other account"], glyph = "star",
 		text = W.L["Each window says yes once."],
 		tip = W.L["Your own Warlock in another window casts; each window says yes once."] },
-}
+} end)
 
 local function isWarlock() return K.IsWarlock and K.IsWarlock() == true end
 
@@ -64,7 +64,7 @@ local function classRole(class)
 	return S(class) == "WARLOCK" and "lock" or "helper"
 end
 
-local ROLE_TEXT = { lock = W.L["Summons and clicks"], helper = W.L["Clicks the portal"] }
+local ROLE_TEXT = W.LWords(function() return { lock = W.L["Summons and clicks"], helper = W.L["Clicks the portal"] } end)
 
 local function unitClass(unit)
 	if not unit then return nil end
@@ -95,17 +95,17 @@ local function offerState(key, name)
 	if type(crew) == "table" then
 		for _, m in ipairs(crew) do
 			if m.key == key and not m.me then
-				if m.app == false then return short(name) .. " doesn't have Wuber: added as a helper without it", "muted" end
-				return short(name) .. " joined", "glow"
+				if m.app == false then return W.Lf("%s doesn't have Wuber: added as a helper without it", short(name)), "muted" end
+				return W.Lf("%s joined", short(name)), "glow"
 			end
 		end
 	end
 	local o = type(DR.offers) == "table" and DR.offers[key] or nil
 	if type(o) ~= "table" then return nil end
-	if o.state == "no" then return short(name) .. " said no", "red" end
-	if o.state == "noapp" then return "No answer: " .. short(name) .. " may not have Wuber", "red", true end
-	if o.state == "yes" then return short(name) .. " joined", "glow" end
-	return "Waiting for " .. short(name) .. " to tap Yes", "muted"
+	if o.state == "no" then return W.Lf("%s said no", short(name)), "red" end
+	if o.state == "noapp" then return W.Lf("No answer: %s may not have Wuber", short(name)), "red", true end
+	if o.state == "yes" then return W.Lf("%s joined", short(name)), "glow" end
+	return W.Lf("Waiting for %s to tap Yes", short(name)), "muted"
 end
 
 -- a person row: name, role line or live offer state, a toggle (pick) or a button
@@ -151,13 +151,29 @@ local function paintPerson(r, p, mode, picks)
 	local btnShown = mode == "add" or mode == "member" or (mode == "pick" and live and anyway and true or false)
 	-- "Add anyway" is the longest label: its pill is wider so the words are whole (AUD-147, found by the layout scene)
 	local wide = btnShown and (anyway == true) and mode ~= "member"
-	r.btn:SetWidth(wide and 104 or 84)
-	local right = btnShown and (wide and -120 or -100) or -12
+	-- (w4) a word the pill cuts even at the smallest size (another language) gets a wider pill; the old widths stay otherwise
+	local btnW = wide and 104 or 84
+	r.btn:SetWidth(btnW)
+	if btnShown then
+		local word = mode == "member" and W.L["Remove"] or (anyway and W.L["Add anyway"] or (live and W.L["Ask again"] or W.L["Add"]))
+		r.btn:SetLabel(word)
+		if W.Locale and W.Locale.Active and W.Locale.Active() and T.TextWidth(r.btn.label) > (tonumber(r.btn.label.wuberRoom) or math.huge) then
+			btnW = math.ceil(math.max(T.TextWidth(r.btn.label), T.MeasureText(word, "sub", "medium")) * 1.12) + 28 + 4
+			r.btn:SetWidth(btnW)
+			r.btn:SetLabel(word)
+		end
+	end
+	local right = btnShown and -(btnW + 16) or -12
 	r.name:SetPoint("RIGHT", r, "RIGHT", btnShown and right or -100, 0)
 	r.sub:SetPoint("RIGHT", r, "RIGHT", right, 0)
 	r.sub.wuberRoom = INNER - 50 + right
 	r.sub:SetText(live or ROLE_TEXT[role])
 	UI.FitOrWrap(r.sub)
+	if r.sub.wuberLines and not r.sub.wuberWrapped and T.poppins == false then D.WrapLines(r.sub, r.sub.wuberLines) end
+	-- (w4) a line the two lines still cut (a wider button leaves it less room) takes the lines it needs, only while Wuber shows
+	-- another language: an English line never takes more than the two it always had
+	local need = (W.Locale and W.Locale.Active and W.Locale.Active() and r.sub.wuberWrapped) and math.min(4, N(T.ParaLines(r.sub.wuberText or "", "caption", "regular", N(r.sub.wuberRoom) or 1e4, 1)) or 2) or 1
+	if need > 2 then D.WrapLines(r.sub, need) end
 	-- a line that wraps to two (or more) is taller by the spacing: the row grows with it, never cuts it
 	local subLines = r.sub.wuberWrapped and math.max(2, N(r.sub.wuberLines) or 2) or 1
 	r:SetHeight(math.max(50, r.subTop + subLines * T.DrawnSize("caption") + (subLines - 1) * T.Spacing("caption") + 2))
@@ -205,9 +221,23 @@ local function addByName(parent, onAdd)
 		pcall(box.field.edit.ClearFocus, box.field.edit)
 		onAdd(name)
 	end
-	box.field = T.Field(box, INNER - 92, 34, { placeholder = W.L["Name or Name-Realm"], max = 48, onEnter = submit })
-	box.field:SetPoint("LEFT", box, "LEFT", 0, 0)
+	-- (English identity) the name box is made before the pill, as it always was (the order widgets are made in is part of what
+	-- a client holds); only while Wuber shows another language is the pill made first, so its word can be measured
+	local lang = W.Locale and W.Locale.Active and W.Locale.Active()
+	local function nameField(w)
+		box.field = T.Field(box, w, 34, { placeholder = W.L["Name or Name-Realm"], max = 48, onEnter = submit })
+		box.field:SetPoint("LEFT", box, "LEFT", 0, 0)
+	end
+	if not lang then nameField(INNER - 92) end
 	box.add = T.Pill(box, W.L["Add"], "dark", 84, 34)
+	-- (w4) a word the pill cuts even at the smallest size (another language) gets a wider pill, the name box the rest
+	local addW = 84
+	if lang and T.TextWidth(box.add.label) > (tonumber(box.add.label.wuberRoom) or math.huge) then
+		addW = math.ceil(math.max(T.TextWidth(box.add.label), T.MeasureText(W.L["Add"], "sub", "medium")) * 1.12) + 34 + 4
+		box.add:SetWidth(addW)
+		box.add:SetLabel(W.L["Add"])
+	end
+	if lang then nameField(INNER - 8 - addW) end
 	box.add:SetPoint("RIGHT", box, "RIGHT", 0, 0)
 	safeScript(box.add, "OnClick", submit)
 	T.Tip(box.add, W.L["Add by name"], W.L["Sends a crew offer to this player. They tap Yes in their Wuber. Someone without Wuber can be added anyway as a helper."])
@@ -218,13 +248,13 @@ end
 local function offer(name)
 	local ok, why = dr("OfferCrew", name)
 	if ok then
-		toast("Crew offer sent to " .. short(name), "info")
+		toast(W.Lf("Crew offer sent to %s", short(name)), "info")
 	elseif why == "badname" then
 		toast(W.L["That isn't a player's name. Type the name as the game shows it (each part 2 to 12 letters), with -Realm for another realm."], "warn")
 	elseif why == "member" then
 		toast(W.L["Only your crew's captain can add people"], "warn")
 	else
-		toast("Couldn't send the offer to " .. short(name), "warn")
+		toast(W.Lf("Couldn't send the offer to %s", short(name)), "warn")
 	end
 	D.Refresh(true)
 	return ok and true or false
@@ -393,9 +423,9 @@ local function paintTwo(w, c)
 			safeScript(r.btn, "OnClick", function()
 				if r.person then
 					if dr("AddPlainHelper", r.person.name, (r.person.role or classRole(r.person.class)) == "lock" and "lock" or nil) then
-						toast(short(r.person.name) .. " added as a helper (without Wuber)", "info")
+						toast(W.Lf("%s added as a helper (without Wuber)", short(r.person.name)), "info")
 					else
-						toast("Crew is full (" .. (tonumber(DR.CREW_MAX) or 8) .. " players)", "warn")
+						toast(W.Lf("Crew is full (%d players)", tonumber(W.Drive.CREW_MAX) or 8), "warn")
 					end
 					D.Refresh(true)
 					w.paint()
@@ -512,7 +542,7 @@ local function summonerRow(parent, onTick, onMove)
 	r.sub:SetPoint("RIGHT", r, "RIGHT", -112, 0)
 	r.toggle = T.Toggle(r, false, function(on) onTick(r, on) end)
 	r.toggle:SetPoint("RIGHT", r, "RIGHT", -10, 0)
-	T.Tip(r.toggle, W.L["Summons"], function()
+	T.Tip(r.toggle, W.LC("caster toggle", "Summons"), function()
 		return (r.p and r.p.me) and W.L["On: you cast summons too (first in the list = the main caster)."]
 			or W.L["On: this Warlock casts summons. The first in the list casts; when they can't (no shard, away), the next one does."]
 	end)
@@ -639,13 +669,32 @@ local function paintThree(w, c)
 		local r = w.summoners.get(i)
 		r.p = p
 		local n = pos[p.key]
-		r.name:SetText(p.me and ("You (" .. short(p.name) .. ")") or short(p.name))
+		r.name:SetText(p.me and W.Lf("You (%s)", short(p.name)) or short(p.name))
 		local bits = {}
-		if n == 1 then bits[#bits + 1] = W.L["main caster"] elseif n then bits[#bits + 1] = "casts " .. (({ "", "second", "third" })[n] or (n .. "th")) end
+		if n == 1 then bits[#bits + 1] = W.L["main caster"] elseif n then bits[#bits + 1] = (n == 2 and W.L["casts second"]) or (n == 3 and W.L["casts third"]) or W.Lf("casts %s", W.UI.Ordinal(n)) end
 		if not p.app then bits[#bits + 1] = W.L["no Wuber"] end
-		if N(p.shards) and p.app then bits[#bits + 1] = plural(p.shards, "shard") end
+		if N(p.shards) and p.app then bits[#bits + 1] = W.Plural(p.shards, "%d shard", "%d shards") end
 		if p.silent and p.app then bits[#bits + 1] = W.L["not heard lately"] end
+		-- (w4) one line while a smaller size holds the words, two only when it would still be cut: the row grows with it. Only while
+		-- Wuber shows another language: a long English line ("casts second · 12 shards · not heard lately") stays one line in a
+		-- row of 50, as it always was
+		local lang = W.Locale and W.Locale.Active and W.Locale.Active()
+		if lang then
+			r.subLang = true
+			r.sub.wuberRoom = INNER - 50 - 112
+		elseif r.subLang then -- (the language was switched off: the row as it was built)
+			r.subLang = nil
+			r.sub.wuberRoom, r.sub.wuberLines, r.sub.wuberWrapped = nil, nil, false
+			Try(r.sub, "SetWordWrap", false)
+			r:SetHeight(50)
+		end
 		r.sub:SetText(#bits > 0 and table.concat(bits, " · ") or W.L["Tick to summon"])
+		if lang then
+			UI.FitOrWrap(r.sub)
+			if r.sub.wuberLines and not r.sub.wuberWrapped and T.poppins == false then D.WrapLines(r.sub, r.sub.wuberLines) end
+			local subLines = r.sub.wuberWrapped and math.max(2, N(r.sub.wuberLines) or 2) or 1
+			r:SetHeight(math.max(50, 27 + subLines * T.DrawnSize("caption") + (subLines - 1) * T.Spacing("caption") + 2))
+		end
 		r.sub:SetTextColor(T.RGB(n and "glow" or "muted"))
 		r.num:SetText(n and tostring(n) or "")
 		setShown(r.icon, not n)
@@ -657,7 +706,7 @@ local function paintThree(w, c)
 		r:ClearAllPoints()
 		r:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -y)
 		r:Show()
-		y = y + 56
+		y = y + (lang and math.max(56, (N(r:GetHeight()) or 50) + 6) or 56)
 	end
 	w.summoners.hideFrom(#list)
 	if #list == 0 or (#w.order == 0 and not isWarlock()) then
@@ -698,7 +747,7 @@ local function paintThree(w, c)
 				row.icon:SetTexture(T.MEDIA .. (bad and "close" or (l.ok and "check" or "star")))
 				row.icon:SetVertexColor(T.RGB(bad and "red" or (l.ok and "glow" or "muted")))
 				row.text:SetText(l.text)
-				row.tipText = bad and (l.text .. " Fix it on your console's Ready card.") or l.text
+				row.tipText = bad and W.Lf("%s Fix it on your console's Ready card.", l.text) or l.text
 				row.text:SetTextColor(T.RGB(bad and "red" or "white"))
 				row:ClearAllPoints()
 				row:SetPoint("TOPLEFT", c, "TOPLEFT", PAD + 4, -y)

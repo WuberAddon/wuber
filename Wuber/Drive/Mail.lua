@@ -113,7 +113,7 @@ end
 function Mod.Line(copper, to)
 	copper, to = N(copper), S(to)
 	if not copper or copper < 1 or not to then return nil end
-	return "Send " .. W.Money(copper) .. " to " .. W.Clean(to, 40) .. " by mail, subject " .. MAIL.SUBJECT .. "."
+	return W.Lf("Send %s to %s by mail, subject %s.", W.Money(copper), W.Clean(to, 40), MAIL.SUBJECT)
 end
 DR.MailLine = Mod.Line
 
@@ -126,7 +126,7 @@ function Mod.RiderLine(r)
 	local due = (N(r.price) or 0) - (N(r.paidSoFar) or 0)
 	-- (r.payee is the whole name of who is paid; r.payto is only its first name, for the screens)
 	local line = Mod.Line(due, S(r.payee) or S(r.driver))
-	return line and ("Still owe the fare? " .. line) or nil
+	return line and (W.L["Still owe the fare?"] .. " " .. line) or nil
 end
 
 ---------------------------------------------------------------------------
@@ -180,7 +180,8 @@ function DR.MailNote(name)
 	local copper = seen and N(seen.copper) or 0
 	if copper < 1 then return nil end
 	local day = dayText(seen.at)
-	return "Mail seen: " .. W.Money(copper) .. " from " .. W.Short(S(rec.name) or name) .. (day and (", " .. day) or "") .. "."
+	if day then return W.Lf("Mail seen: %s from %s, %s.", W.Money(copper), W.Short(S(rec.name) or name), day) end
+	return W.Lf("Mail seen: %s from %s.", W.Money(copper), W.Short(S(rec.name) or name))
 end
 
 -- everyone who still owes: [key] = { name, due, rec (the record, if any) }: the records (left owing), the

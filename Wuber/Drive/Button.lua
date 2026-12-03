@@ -719,7 +719,7 @@ local function paint(b, plan, combat)
 	-- (round 9) docked in the Drive tab: the words for there (never "in Wuber's Drive tab")
 	local sub = subWords(plan) or ""
 	b.words = sub
-	b.sub:SetText(((combat and not plan.paused) and "|cffff8080in combat|r  " or "") .. sub)
+	b.sub:SetText(((combat and not plan.paused) and ("|cffff8080" .. W.L["in combat"] .. "|r  ") or "") .. sub)
 	local pulse = (plan.type ~= nil) or plan.color == "alert" or plan.lead ~= nil
 	local TH = W.Theme
 	if TH and TH.ReduceMotion and TH.ReduceMotion() then pulse = false end -- (#305) Reduce motion: the accent stays lit, it does not breathe
@@ -896,18 +896,18 @@ local function tooltip(self)
 	local plan = self.plan or {}
 	local lines = {}
 	if plan.say then
-		lines[#lines + 1] = { "A click " .. plan.say .. ".", "white" }
+		lines[#lines + 1] = { W.Lf("A click %s.", plan.say), "white" }
 	elseif plan.type == "click" then
 		lines[#lines + 1] = { W.L["A click presses Trade in the trade window."], "white" }
 	else
 		lines[#lines + 1] = { W.L["Nothing to click right now: the button says what comes next."], "white" }
 	end
 	local key = btnDB().key
-	lines[#lines + 1] = (key and ("Your key " .. key .. " clicks it too. ") or "") .. "Shift-drag moves it when it floats."
+	lines[#lines + 1] = (key and (W.Lf("Your key %s clicks it too.", key) .. " ") or "") .. W.L["Shift-drag moves it when it floats."]
 	if plan.macrotext then
 		-- (round 13, I8) the macro as it runs, with what each /cast casts said plainly (whatever
 		-- name the macro was built with)
-		local shown = ("\n" .. tostring(plan.macrotext)):gsub("\n/cast[^\n]*", "\n/cast the summoning spell"):sub(2)
+		local shown = ("\n" .. tostring(plan.macrotext)):gsub("\n/cast[^\n]*", function() return "\n" .. W.L["/cast the summoning spell"] end):sub(2)
 		lines[#lines + 1] = " "
 		lines[#lines + 1] = shown
 	end
@@ -1128,16 +1128,17 @@ function DR.Skip(block)
 	if mode() == "raid" then
 		-- a raider: off the raid queue (raids have no blocklist)
 		call("RaidDrop", c.name, "skip")
-		W.Print(c.name .. " is off the raid's summon list.")
+		W.Print(W.Lf("%s is off the raid's summon list.", c.name))
 		call("Changed")
 		return c
 	end
 	if block then
 		call("Blacklist", c.name, "skipped and blocked by hand")
-		W.Print(c.name .. " is skipped and blocked.")
+		W.Print(W.Lf("%s is skipped and blocked.", c.name))
 	else
 		call("Do", "DROP", c.name)
-		W.Print(c.name .. " is skipped" .. ((units()[c.key] and isLeader()) and ". They are still in the group: right-click their portrait to remove them." or "."))
+		if units()[c.key] and isLeader() then W.Print(W.Lf("%s is skipped. They are still in the group: right-click their portrait to remove them.", c.name))
+		else W.Print(W.Lf("%s is skipped.", c.name)) end
 	end
 	call("Changed")
 	return c

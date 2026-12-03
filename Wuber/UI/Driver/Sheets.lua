@@ -18,7 +18,7 @@ local ScreensMod = W.Mod("UI.Driver.Screens")
 local WizardMod = W.Mod("UI.Driver.Wizard")
 local Char, INNER, Pool, call = ScreensMod.Char, ScreensMod.INNER, ScreensMod.Pool, ScreensMod.call
 local dr, inCombat, money, nameOf = ScreensMod.dr, ScreensMod.inCombat, ScreensMod.money, ScreensMod.nameOf
-local para, plural, safeScript, setShown = ScreensMod.para, ScreensMod.plural, ScreensMod.safeScript, ScreensMod.setShown
+local para, safeScript, setShown = ScreensMod.para, ScreensMod.safeScript, ScreensMod.setShown
 local short, st, toast = ScreensMod.short, ScreensMod.st, ScreensMod.toast
 local indexOf, isWarlock, saveOrder = WizardMod.indexOf, WizardMod.isWarlock, WizardMod.saveOrder
 local T = W.Theme
@@ -48,11 +48,19 @@ D.screens.sheet = function(parent)
 	st.screens.sheet = s
 	local b = sh.body
 	local y = 4
-	local function rowLabel(text, yy)
+	local function rowLabel(text, yy, besideW)
 		local l = T.Text(b, "caption", "muted", "LEFT", "medium")
 		l:SetPoint("TOPLEFT", b, "TOPLEFT", 20, -yy)
 		l:SetWidth(200)
 		l:SetText(text)
+		-- (w4) a label that would run under the box beside it (another language) stops short of it and takes two lines
+		if besideW then
+			local free = (N(b:GetWidth()) or 360) - 40 - besideW - 6
+			if T.MeasureText(text, "caption", "medium") * 1.05 > free then
+				l:SetWidth(free)
+				D.WrapLines(l, 2)
+			end
+		end
 		return l
 	end
 	rowLabel(W.L["My price"], y + 9)
@@ -97,14 +105,14 @@ D.screens.sheet = function(parent)
 			for _, x in ipairs(s.hits) do x:Hide() end
 			s.check()
 		end)
-		T.Tip(h, function(self) return self.place end, W.L["Summon riders to this place."])
+		T.Tip(h, function(self) return W.PlaceLabel(self.place) end, W.L["Summon riders to this place."])
 		h:Hide()
 		s.hits[i] = h
 	end
-	s.alsoLabel = rowLabel(W.L["Also called"], 0)
+	s.alsoLabel = rowLabel(W.L["Also called"], 0, 190)
 	s.also = T.Field(b, 190, 30, { placeholder = W.L["uc, under city"], max = 60, onEnter = function() s.commit(true) end }) -- (#304)
 	T.Tip(s.also.edit, W.L["Also called"], W.L["Other words riders use for this place, separated by commas (uc, under city). Wuber spots them in chat."])
-	s.nameLabel = rowLabel(W.L["Name riders see"], 0)
+	s.nameLabel = rowLabel(W.L["Name riders see"], 0, 190)
 	s.service = T.Field(b, 190, 32, { max = 32, onChange = function() s.check() end, onEnter = function() s.commit(true) end,
 		placeholder = W.myName or W.L["Your name"] })
 	T.Tip(s.service.edit, W.L["Name riders see"], W.L["On your card, your map pin and in your whispers. Leave it empty to use your character's name."])
@@ -118,14 +126,15 @@ D.screens.sheet = function(parent)
 		local x, row = 20, 0
 		for i, h in ipairs(s.hits) do
 			local name = list and placeName(list[i])
-			local wd = name and math.min(320, math.floor(T.MeasureText(name, h.label.wuberBase or "caption", h.label.wuberWeight) + 36))
+			local shown = name and W.PlaceLabel(name) -- (w4) the client's own name of a city or zone; h.place stays the English identity
+			local wd = name and math.min(320, math.floor(T.MeasureText(shown, h.label.wuberBase or "caption", h.label.wuberWeight) + 36))
 			-- a name that does not fit the rest of the row wraps onto the next row (the sheet grows by it), never skipped
 			if name and x > 20 and x + wd > 340 then x = 20 row = row + 1 end
 			if name then
 				h.place = name
 				-- width first, so the label fits that room at its normal size; pills past the card's edge are not placed
 				h:SetWidth(wd)
-				h:SetLabel(name)
+				h:SetLabel(shown)
 				h.label.wuberRoom = wd - 26 -- (the label sits 13 in from each edge)
 				h:ClearAllPoints()
 				h:SetPoint("TOPLEFT", b, "TOPLEFT", x, -(s.yChoose + 38 + (s.capH or 0) + row * 32))
@@ -149,16 +158,16 @@ D.screens.sheet = function(parent)
 			s.priceNote:SetTextColor(T.RGB("red"))
 			okPrice = false
 		elseif copper < floor then
-			s.priceNote:SetText("Wuber's lowest fare is " .. money(floor) .. ": it'll be " .. money(floor))
+			s.priceNote:SetText(W.Lf("Wuber's lowest fare is %s: it'll be %s", money(floor), money(floor)))
 			s.priceNote:SetTextColor(T.RGB("muted"))
 		else
-			s.priceNote:SetText("Wuber's lowest fare is " .. money(floor))
+			s.priceNote:SetText(W.Lf("Wuber's lowest fare is %s", money(floor)))
 			s.priceNote:SetTextColor(T.RGB("muted"))
 		end
 		local name = s.service:Text()
 		local why = (adv() and name ~= "" and type(W.SpamReason) == "function") and call(W.SpamReason, name) or nil
 		if why then
-			s.why:SetText("That name looks like spam to the filter (" .. tostring(why) .. "). Try another.")
+			s.why:SetText(W.Lf("That name looks like spam to the filter (%s). Try another.", tostring(why)))
 			s.why:Show()
 		else
 			s.why:Hide()
@@ -183,12 +192,12 @@ D.screens.sheet = function(parent)
 		setShown(s.multiSub, multi)
 		if multi then
 			local names = {}
-			for _, st in ipairs(list) do names[#names + 1] = S(st.place) end
+			for _, st in ipairs(list) do names[#names + 1] = W.PlaceLabel(S(st.place)) end
 			s.multi:ClearAllPoints()
 			s.multi:SetPoint("TOPLEFT", b, "TOPLEFT", 20, -(yy - 34))
 			s.multiSub:ClearAllPoints()
 			s.multiSub:SetPoint("TOPLEFT", s.multi, "BOTTOMLEFT", 0, -4)
-			s.multiSub:SetText("Right now: " .. table.concat(names, " · "))
+			s.multiSub:SetText(W.Lf("Right now: %s", table.concat(names, " · ")))
 			yy = yy + 8
 		end
 		local isAdv = adv()
@@ -207,7 +216,7 @@ D.screens.sheet = function(parent)
 			yy = yy + 70 + s.capH + (s.hitRows or 0) * 32
 			if showAlso then
 				s.alsoLabel:ClearAllPoints()
-				s.alsoLabel:SetPoint("TOPLEFT", b, "TOPLEFT", 20, -(yy + 8))
+				s.alsoLabel:SetPoint("TOPLEFT", b, "TOPLEFT", 20, -(yy + 8 - (s.alsoLabel.wuberWrapped and 7 or 0)))
 				s.also:ClearAllPoints()
 				s.also:SetPoint("TOPRIGHT", b, "TOPRIGHT", -20, -yy)
 				yy = yy + 40
@@ -223,14 +232,14 @@ D.screens.sheet = function(parent)
 			s.hereText:SetPoint("TOPLEFT", b, "TOPLEFT", 20, -yy)
 			s.hereText:SetWidth(320)
 			local here = type(W.DestHere) == "function" and call(W.DestHere) or nil
-			s.hereText:SetText("Right now: " .. (placeName(here) or "where you are"))
+			s.hereText:SetText(W.Lf("Right now: %s", W.PlaceLabel(placeName(here)) or W.L["where you are"]))
 			if not choose and not multi then yy = yy + 30 end
 		end
 		setShown(s.nameLabel, isAdv)
 		setShown(s.service, isAdv)
 		if isAdv then
 			s.nameLabel:ClearAllPoints()
-			s.nameLabel:SetPoint("TOPLEFT", b, "TOPLEFT", 20, -(yy + 9))
+			s.nameLabel:SetPoint("TOPLEFT", b, "TOPLEFT", 20, -(yy + 9 - (s.nameLabel.wuberWrapped and 7 or 0)))
 			s.service:ClearAllPoints()
 			s.service:SetPoint("TOPRIGHT", b, "TOPRIGHT", -20, -yy)
 			yy = yy + 38
@@ -252,7 +261,7 @@ D.screens.sheet = function(parent)
 		local floor = W.MIN_PRICE or 5000
 		if copper < floor then
 			copper = floor
-			toast("Wuber's lowest fare is " .. money(floor) .. ": your price is " .. money(floor), "info")
+			toast(W.Lf("Wuber's lowest fare is %s: your price is %s", money(floor), money(floor)), "info")
 		end
 		if type(DR.SetPrice) == "function" then dr("SetPrice", math.floor(copper + 0.5)) else c.price = math.floor(copper + 0.5) end
 		-- with 2+ stations the place is where each Warlock stands: it isn't changed here
@@ -264,7 +273,7 @@ D.screens.sheet = function(parent)
 		local ok, why = true, nil
 		if type(DR.SetService) == "function" then ok, why = dr("SetService", s.service:Text()) else c.service = s.service:Text() end
 		if ok == false then
-			s.why:SetText("Name not saved: " .. (S(why) or "refused"))
+			s.why:SetText(W.Lf("Name not saved: %s", S(why) or W.L["refused"]))
 			s.why:Show()
 			return
 		end
@@ -397,7 +406,7 @@ D.screens.raidpick = function(parent)
 	local function crewFull()
 		local max = tonumber(DR.CREW_MAX) or 8
 		local c = dr("char")
-		if type(c) ~= "table" or type(c.crew) ~= "table" or #c.crew >= max then toast("Crew is full (" .. max .. " players)", "warn") end
+		if type(c) ~= "table" or type(c.crew) ~= "table" or #c.crew >= max then toast(W.Lf("Crew is full (%d players)", tonumber(W.Drive.CREW_MAX) or 8), "warn") end
 	end
 	local function onTick(r, on)
 		local p = r.p
@@ -412,17 +421,17 @@ D.screens.raidpick = function(parent)
 			elseif p.app then
 				local inCrew = dr("CrewEntry", p.key) -- (already crew: no card, he summons at once)
 				local okOffer = dr("OfferCrew", p.name, "raid")
-				if not inCrew or okOffer == false then toast(okOffer == false and ("Couldn't ask " .. short(p.name)) or ("Asked " .. short(p.name) .. " to summon"), okOffer == false and "warn" or "info") end
+				if not inCrew or okOffer == false then toast(okOffer == false and W.Lf("Couldn't ask %s", short(p.name)) or W.Lf("Asked %s to summon", short(p.name)), okOffer == false and "warn" or "info") end
 			elseif type(DR.AddPlainSummoner) == "function" then
 				-- nil: the crew is full, he is not added, so no "summons" toast (the switch flips back off)
 				if dr("AddPlainSummoner", p.name) then
-					toast(short(p.name) .. " summons (no Wuber: your button calls them in raid chat)", "info")
+					toast(W.Lf("%s summons (no Wuber: your button calls them in raid chat)", short(p.name)), "info")
 				else
 					crewFull()
 				end
 			else
 				if dr("AddPlainHelper", p.name, "L") then
-					toast(short(p.name) .. " summons (no Wuber: your button calls them in raid chat)", "info")
+					toast(W.Lf("%s summons (no Wuber: your button calls them in raid chat)", short(p.name)), "info")
 				else
 					crewFull()
 				end
@@ -453,14 +462,14 @@ D.screens.raidpick = function(parent)
 			local o = type(DR.offers) == "table" and DR.offers[p.key] or nil
 			local waiting = not n and ((type(o) == "table" and o.state == "waiting") or p.offer == "waiting")
 			local said = not n and ((type(o) == "table" and o.state) or p.offer)
-			r.name:SetText(p.me and ("You (" .. short(p.name) .. ")") or short(p.name))
+			r.name:SetText(p.me and W.Lf("You (%s)", short(p.name)) or short(p.name))
 			r.name:SetTextColor(T.RGB(D.ClassColour and D.ClassColour(p.class) or "glow"))
 			r.app:SetChip(p.app and "Wuber" or W.L["no Wuber"], p.app and "glow" or "off")
 			local bits = {}
-			if n then bits[#bits + 1] = n == 1 and W.L["summons first"] or ("summons " .. (({ "", "second", "third" })[n] or (n .. "th"))) end
+			if n then bits[#bits + 1] = n == 1 and W.L["summons first"] or (n == 2 and W.L["summons second"]) or (n == 3 and W.L["summons third"]) or W.Lf("summons %s", W.UI.Ordinal(n)) end
 			if waiting then bits[#bits + 1] = W.L["waiting for a yes"] elseif said == "no" then bits[#bits + 1] = W.L["said no"] end
 			local sh2 = N(p.shards)
-			bits[#bits + 1] = sh2 and plural(sh2, "shard") or W.L["shards unknown"]
+			bits[#bits + 1] = sh2 and W.Plural(sh2, "%d shard", "%d shards") or W.L["shards unknown"]
 			r.sub:SetText(table.concat(bits, " · "))
 			r.sub:SetTextColor(T.RGB((sh2 and sh2 == 0) and "red" or (n and "glow" or "muted")))
 			r.num:SetText(n and tostring(n) or "")
@@ -573,7 +582,7 @@ D.screens.menu = function(parent)
 		s.doBlock:Hide()
 		local y = 0
 		if s.blocking then
-			sh:SetTitle("Block " .. short(c.name) .. "?", W.L["They won't be served again"])
+			sh:SetTitle(W.Lf("Block %s?", short(c.name)), W.L["They won't be served again"])
 			s.reason:SetPoint("TOPLEFT", b, "TOPLEFT", 20, -y)
 			s.reason:Show()
 			s.doBlock:SetPoint("TOPLEFT", b, "TOPLEFT", 20, -(y + 46))
@@ -646,7 +655,7 @@ D.screens.menu = function(parent)
 		local look = T.PioneerLook(S(c and c.name))
 		local pioneer = look and T.PIONEER[look].word or nil
 		if s.raid then
-			sh:SetTitle(S(c and c.name) or W.L["Raider"], (pioneer and (pioneer .. " · ") or "") .. "Raid summon · no charge")
+			sh:SetTitle(S(c and c.name) or W.L["Raider"], (pioneer and (pioneer .. " · ") or "") .. W.L["Raid summon · no charge"])
 			s.layout()
 			if W.db then W.db.holdTip = true end
 			return
@@ -711,14 +720,14 @@ D.screens.retire = function(parent)
 		if inCombat() then toast(W.L["After the fight"], "warn") return end
 		if disableRR() then
 			-- (#230) ReloadUI from addon code is blocked in the real client (tainted): the player types it
-			card.text:SetText("Type /reload to finish")
+			card.text:SetText(W.L["Type /reload to finish"])
 			return
 		end
 		card.failed = true
-		card.text:SetText("Untick your old summoning addon in the AddOns list (Esc > AddOns), then type /reload.")
+		card.text:SetText(W.L["Untick your old summoning addon in the AddOns list (Esc > AddOns), then type /reload."])
 		card.text:SetTextColor(T.RGB("red"))
 	end)
-	T.Tip(card.go, W.L["Switch it off"], "Turns your old summoning addon off and asks you to type /reload to finish. Wuber then drives with everything it had.")
+	T.Tip(card.go, W.L["Switch it off"], W.L["Turns your old summoning addon off and asks you to type /reload to finish. Wuber then drives with everything it had."])
 	card.later = T.Pill(card, W.L["Later"], "ghost", 100, 30)
 	card.later:SetPoint("BOTTOM", card, "BOTTOM", 0, 10)
 	card.later.label:SetTextColor(T.RGB("muted"))
@@ -749,16 +758,16 @@ local function gph(copper)
 	copper = N(copper) or 0
 	if copper >= 10000 then
 		local g = copper / 10000
-		return (g >= 10 and tostring(math.floor(g + 0.5)) or (("%.1f"):format(g):gsub("%.0$", ""))) .. "g"
+		return W.Locale.Decimal(g >= 10 and tostring(math.floor(g + 0.5)) or (("%.1f"):format(g):gsub("%.0$", ""))) .. "g"
 	end
 	return money(copper)
 end
 
 local function hoursText(minutes)
 	minutes = N(minutes) or 0
-	if minutes < 60 then return math.floor(minutes + 0.5) .. " min" end
+	if minutes < 60 then return W.Lf("%d min", math.floor(minutes + 0.5)) end
 	local h = minutes / 60
-	return (h >= 10 and tostring(math.floor(h + 0.5)) or (("%.1f"):format(h):gsub("%.0$", ""))) .. " h"
+	return W.Lf("%s h", W.Locale.Decimal(h >= 10 and tostring(math.floor(h + 0.5)) or (("%.1f"):format(h):gsub("%.0$", ""))))
 end
 
 
@@ -829,7 +838,7 @@ local function buildSplit(s, b, sh)
 		local line = D.SplitText(D.lastShift and D.lastShift.cut)
 		return (call(W.InCombat) == true and W.L["Waits for the fight to end, then you can post the split in party chat (raid chat in a raid), once, on your click."]
 			or W.L["Posts the split in party chat (raid chat in a raid), once, on your click."])
-			.. (line and ("\n\n" .. line) or "") .. "\n\nNothing is paid by this: trade your helpers their share."
+			.. (line and ("\n\n" .. line) or "") .. "\n\n" .. W.L["Nothing is paid by this: trade your helpers their share."]
 	end)
 	-- the share overlay (UI.Share, the secure WuberShareButton) docks over the pill; once per card
 	local function textFn()
@@ -960,7 +969,7 @@ function D.PaintSplit(s, sh)
 	for i = n + 1, #p.lines do p.lines[i].name:Hide() p.lines[i].what:Hide() end
 	p.head:Show()
 	if p.headHit then p.headHit:Show() end
-	p.rule:SetText((#rows > n and ("+" .. (#rows - n) .. " more in Earnings. ") or "") .. D.CutRuleText(cut.rule, cut.pct, rows, true))
+	p.rule:SetText((#rows > n and W.Lf("+%d more in Earnings. ", #rows - n) or "") .. D.CutRuleText(cut.rule, cut.pct, rows, true))
 	p.rule:ClearAllPoints()
 	p.rule:SetPoint("TOPLEFT", b, "TOPLEFT", 20, -(y + 2))
 	p.rule:Show()
@@ -1045,7 +1054,7 @@ D.screens.shift = function(parent)
 	s.goldSub:SetWidth(320)
 	local tw = math.floor((320 - 8) / 2)
 	s.tiles = {}
-	for i, def in ipairs({ { W.L["Rides"], "white" }, { W.L["Tips"], "gold" }, { W.L["Best hour"], "glow" }, { W.L["Open"], "white" } }) do
+	for i, def in ipairs({ { W.L["Rides"], "white" }, { W.LC("gold received", "Tips"), "gold" }, { W.L["Best hour"], "glow" }, { W.LC("hours open", "Open"), "white" } }) do
 		local t = tile(b, tw, 66, def[1], def[2])
 		local col, row = (i - 1) % 2, math.floor((i - 1) / 2)
 		t:SetPoint("TOPLEFT", b, "TOPLEFT", 20 + col * (tw + 8), -(70 + row * 74))
@@ -1074,11 +1083,11 @@ D.screens.shift = function(parent)
 		-- which read as their share)
 		local whole = copper + crewC
 		s.gold:SetText(money(whole))
-		local rate = (open and open >= 600) and (" · " .. gph(whole / (open / 3600)) .. " an hour") or ""
+		local rate = (open and open >= 600) and (" · " .. W.Lf("%s an hour", gph(whole / (open / 3600)))) or ""
 		-- (review 13) with a crew the whole isn't all mine: "taken", beside "your crew took"
-		s.goldSub:SetText("this shift" .. rate)
+		s.goldSub:SetText(W.L["this shift"] .. rate)
 		s.tiles[1].value:SetText(tostring(rides + crewR))
-		s.tiles[1].sub:SetText(crewR > 0 and (rides .. " yours · " .. crewR .. " crew") or (rides == 1 and W.L["rider paid"] or W.L["riders paid"]))
+		s.tiles[1].sub:SetText(crewR > 0 and W.Lf("%s yours · %s crew", rides, crewR) or (rides == 1 and W.L["rider paid"] or W.L["riders paid"]))
 		s.tiles[2].value:SetText(tips > 0 and money(tips) or "-")
 		s.tiles[2].sub:SetText("")
 		local bh = N(sum.bestHour)

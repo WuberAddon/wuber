@@ -50,7 +50,7 @@ local function requestBlock(key)
 	return nil, d
 end
 
-local BLOCK_TEXT = {
+local BLOCK_TEXT = W.LWords(function() return {
 	gone = W.L["That driver has gone offline"],
 	self = W.L["That's you!"],
 	paused = W.L["That driver has paused for now"],
@@ -58,7 +58,7 @@ local BLOCK_TEXT = {
 	group = W.L["Leave your group first"],
 	offline = W.L["The network is unavailable"],
 	here = W.L["You're already there"],
-}
+} end)
 
 -- "/w Name-Surname text" checked: one line, a plain name, at most 255 bytes.
 local function checkMacro(macro)

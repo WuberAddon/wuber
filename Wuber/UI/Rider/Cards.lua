@@ -61,7 +61,7 @@ local function toggleFav(key, name)
 		W.Fire("SETTINGS", "favs")
 	end
 	local who = name and W.Short(name) or W.L["This driver"]
-	UI.Toast(on and (who .. " is a favourite. We'll tell you when they're online.") or (who .. " is no longer a favourite"), on and "fav" or "info")
+	UI.Toast(on and W.Lf("%s is a favourite. We'll tell you when they're online.", who) or W.Lf("%s is no longer a favourite", who), on and "fav" or "info")
 	UI.Refresh(true)
 	return on
 end
@@ -76,7 +76,7 @@ local function hideDriver(key, name)
 		W.db.hidden[key] = true
 		W.Fire("SETTINGS", "hidden")
 	end
-	UI.Toast((name and W.Short(name) or W.L["That driver"]) .. " is hidden. Show them again in Settings.", "info")
+	UI.Toast(W.Lf("%s is hidden. Show them again in Settings.", name and W.Short(name) or W.L["That driver"]), "info")
 	UI.Refresh(true)
 end
 UI.HideDriver = hideDriver
@@ -220,6 +220,8 @@ local function rankLook(c, rank)
 		c.rankTitle, c.rankTipBody = nil, nil
 		return
 	end
+	-- (the rank title is an English id from W.RANKS: translated only where drawn)
+	title = W.L[title]
 	local text = title .. " · " .. n
 	if not c.rankChip then
 		local chip = T.Badge(c, text, "muted")
@@ -230,8 +232,7 @@ local function rankLook(c, rank)
 		c.rankChip:SetBadge(text, "muted")
 	end
 	c.rankTitle = title
-	c.rankTipBody = (n == 1 and W.L["1 verified summon"] or (n .. " verified summons"))
-		.. ". A summon is verified when a rider who asked through Wuber arrives by it."
+	c.rankTipBody = W.Plural(n, "%d verified summon. A summon is verified when a rider who asked through Wuber arrives by it.", "%d verified summons. A summon is verified when a rider who asked through Wuber arrives by it.")
 	c.rankChip:Show()
 end
 
@@ -269,7 +270,7 @@ local function buildCard(parent)
 			return
 		end
 		if self.disabled then
-			UI.Toast((self.short or W.L["This driver"]) .. " has paused for now", "info")
+			UI.Toast(W.Lf("%s has paused for now", self.short or W.L["This driver"]), "info")
 			return
 		end
 		UI.Show("confirm", self.key)
@@ -281,18 +282,18 @@ local function buildCard(parent)
 	end, function(self)
 		local d = self.view
 		if not d then return nil end
-		local lines = d.name .. " summons you to " .. d.dest .. " for " .. money(d.price) .. "."
-		if d.summoner then lines = d.name .. " runs it; " .. d.summoner .. " (a Warlock) summons you to " .. d.dest .. " for " .. money(d.price) .. ". You pay " .. d.summoner .. "." end
+		local lines = W.Lf("%s summons you to %s for %s.", d.name, W.PlaceLabel(d.dest), money(d.price))
+		if d.summoner then lines = W.Lf("%s runs it; %s (a Warlock) summons you to %s for %s. You pay %s.", d.name, d.summoner, W.PlaceLabel(d.dest), money(d.price), d.summoner) end
 		-- (design 2) the crown after the name is gone: its words are here
-		if d.creator then lines = lines .. " A Wuber founder. Wuber was made by this driver's team." end
+		if d.creator then lines = lines .. W.L[" A Wuber founder. Wuber was made by this driver's team."] end
 		local look = T.PioneerLook(d.key) -- the shipped list only; a founder: none
 		if look then lines = lines .. " " .. T.PIONEER[look].tip .. "." end
 		local LB = W.Mod("UI.Rider.ListBar")
 		local noteOf = LB and LB.NoteOf
 		local note = noteOf and noteOf(d)
-		if note then lines = lines .. " Note: " .. note end
+		if note then lines = lines .. W.Lf(" Note: %s", note) end
 		if self.updated then lines = lines .. " " .. self.updated .. "." end
-		if self.disabled then return lines .. " Paused for now." end
+		if self.disabled then return lines .. W.L[" Paused for now."] end
 		return lines .. (W.Advanced() and W.L[" Click to book. Right-click to favourite or hide."] or W.L[" Click to book."])
 	end)
 	return c
@@ -471,8 +472,15 @@ function UI.DangerLine(level, secs, who)
 	level = N(level) or 0
 	if level < 1 then return nil end
 	if level >= 2 then
-		local ago = secs and (secs < 60 and W.L["just now"] or (W.UI.Duration(secs) .. " ago")) or "recently"
-		return W.L["Hot drop"], (who and (who .. "'s crew") or W.L["The crew"]) .. " fought enemy players " .. ago .. ". You may land in a fight."
+		local body
+		if who then
+			if not secs then body = W.Lf("%s's crew fought enemy players recently. You may land in a fight.", who)
+			elseif secs < 60 then body = W.Lf("%s's crew fought enemy players just now. You may land in a fight.", who)
+			else body = W.Lf("%s's crew fought enemy players %s ago. You may land in a fight.", who, W.UI.Duration(secs)) end
+		elseif not secs then body = W.L["The crew fought enemy players recently. You may land in a fight."]
+		elseif secs < 60 then body = W.L["The crew fought enemy players just now. You may land in a fight."]
+		else body = W.Lf("The crew fought enemy players %s ago. You may land in a fight.", W.UI.Duration(secs)) end
+		return W.L["Hot drop"], body
 	end
 	return W.L["Hot drop"], W.L["Enemy players were seen near the summon spot."]
 end
@@ -504,13 +512,13 @@ end
 local function helpersText(d)
 	if d.team >= 3 then return W.L["No helpers needed"] end
 	local n = 3 - d.team
-	return "Bring " .. n .. (n == 1 and " helper" or " helpers")
+	return W.Plural(n, "Bring %d helper", "Bring %d helpers")
 end
 
 local function chipFor(d)
-	if d.state == "open" then return W.L["Open"], "glow" end
+	if d.state == "open" then return W.LC("driver state", "Open"), "glow" end
 	if d.state == "busy" then
-		if d.queue and d.queue > 0 then return "Busy · " .. d.queue .. " waiting", "muted" end
+		if d.queue and d.queue > 0 then return W.Lf("Busy · %s waiting", d.queue), "muted" end
 		return W.L["Busy · about 2 min"], "muted"
 	end
 	return W.L["Paused"], "off"
@@ -524,12 +532,13 @@ local function usualSummon(d)
 	local avg = N(d.avgSummon)
 	if not avg or avg < 10 or avg > 900 then return nil end
 	local wait = UI.SummonWait(d)
-	return "about " .. (wait < 60 and (math.floor(wait + 0.5) .. " sec") or UI.Duration(wait))
+	if wait < 60 then return W.Lf("about %d sec", math.floor(wait + 0.5)) end
+	return W.Lf("about %s", UI.Duration(wait))
 end
 
 local function updatedText(d)
 	if not d.heard then return "" end
-	return "Updated " .. W.Ago(now() - d.heard)
+	return W.Lf("Updated %s", W.Ago(now() - d.heard))
 end
 
 -- (driver list) "heard 2 min ago" for a driver not heard for more than 130 s (more than one missed beacon: beacons
@@ -539,7 +548,7 @@ local function heardText(d)
 	if type(d) ~= "table" or not N(d.heard) then return nil end
 	local age = now() - d.heard
 	if age <= QUIET_AFTER then return nil end
-	return "heard " .. W.Ago(age)
+	return W.Lf("heard %s", W.Ago(age))
 end
 
 -- (design 2) Fills a driver row. The state words that sat beside the heart ("Busy · 3 waiting", "Group full",
@@ -553,7 +562,7 @@ local function fillCard(c, d, glow, hold)
 	if d.seats == 0 then state = (state and (state .. " · ") or "") .. W.L["Group full"] end
 	-- (FEAT-01 b) an open driver with nobody waiting who sends their average: "Usually about 45 sec"
 	local usual = not state and usualSummon(d)
-	if usual then state = "Usually " .. usual end
+	if usual then state = W.Lf("Usually %s", usual) end
 	c.stateText = state
 	-- "To Undercity · No helpers"; who casts, when it isn't the driver
 	-- (driver list) the driver's note follows the place (the row wraps and grows, nothing is cut); a driver not heard for
@@ -563,7 +572,7 @@ local function fillCard(c, d, glow, hold)
 	local note = noteOf and noteOf(d)
 	local quiet = heardText(d)
 	c.quiet = quiet ~= nil
-	c.subText = "To " .. d.dest .. (note and (" · " .. note) or "") .. " · " .. (d.summoner and ("Summoned by " .. d.summoner) or helpersText(d))
+	c.subText = W.Lf("To %s", W.PlaceLabel(d.dest)) .. (note and (" · " .. note) or "") .. " · " .. (d.summoner and W.Lf("Summoned by %s", d.summoner) or helpersText(d))
 		.. (state and (" · " .. state) or "") .. (quiet and (" · " .. quiet) or "")
 	-- (Group Finder) a driver the last search found listed there: the second line says where (it wraps, nothing is cut)
 	local GF = W.GroupFinder
@@ -683,13 +692,13 @@ local function buildSearch(sheet)
 			for _, d in ipairs(UI.Drivers()) do
 				if matches(d, f) then any = true break end
 			end
-			if not any then UI.Toast("No drivers to " .. f.place .. " right now", "info") end
+			if not any then UI.Toast(W.Lf("No drivers to %s right now", W.PlaceLabel(f.place)), "info") end
 		elseif f then
 			local any = false
 			for _, d in ipairs(UI.Drivers()) do
 				if matches(d, f) then any = true break end
 			end
-			if not any then UI.Toast("No place called " .. f.text, "warn") end
+			if not any then UI.Toast(W.Lf("No place called %s", f.text), "warn") end
 		end
 	end)
 	safeScript(e, "OnEscapePressed", function(self) self:ClearFocus() end)

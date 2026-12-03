@@ -14,7 +14,7 @@ local _, W = ...
 local Mod = W.Module("UI.TipTexts", { "UI.Coach" })
 
 -- Ids are saved in tipsSeen: never rename or reuse one. Order is the order they are shown in.
-Mod.list = {
+Mod.list = W.LWords(function() return {
 	{ id = "fly_or_summon", driver = false, screen = "home", target = "search",
 		text = W.L["Fly or summon? Wuber shows what flying costs and how long, before you book."] },
 	{ id = "world_view", driver = false, advanced = true, screen = "world", target = "world",
@@ -30,7 +30,7 @@ Mod.list = {
 	{ id = "trips_wrapped", driver = false, advanced = true, screen = "trips", target = "trips",
 		text = W.L["Trips keeps your ride history; Azeroth Wrapped sums up your month."] },
 	{ id = "check_game", driver = false, screen = "settings_check", target = "gear",
-		text = "Not sure it's working? Type /wuber test. Found a bug? /wuber bug." },
+		text = W.L["Not sure it's working? Type /wuber test. Found a bug? /wuber bug."] },
 	{ id = "drive_open", driver = true, screen = "drive", target = "go",
 		text = W.L["Press Open and riders come to you. The big button always says the next click."] },
 	{ id = "drive_setup", driver = true, screen = "drive_setup", target = "drive",
@@ -43,7 +43,7 @@ Mod.list = {
 		text = W.L["Customers remembers your regulars; add your own note to each."] },
 	{ id = "advert", driver = true, screen = "messages", target = "drive",
 		text = W.L["Put \"Wuber\" in your Trade adverts so riders find you faster."] },
-}
+} end)
 
 local function ui() return W.UI end
 local function try(f, ...)

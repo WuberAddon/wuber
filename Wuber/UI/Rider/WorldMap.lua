@@ -63,7 +63,7 @@ local ACC = T.C.accent
 local WM = {
 	PANE_W = 360, PANE_H = 544,
 	SEG_W = 184, SEG_H = 28, SEG_Y = 14, SEG_X = 16,
-	BOX = { [1] = { name = W.L["Kalimdor"], left = true }, [0] = { name = W.L["Eastern Kingdoms"] } },
+	BOX = { [1] = { left = true }, [0] = {} }, -- the continents' names are set just under (W.LWords)
 	BOX_Y = 44, BOX_H = 470, LEGEND_Y = 516,
 	-- the area both crops share and the cut between them (none now: the crops touch); (round 26) the crop's margin past the
 	-- land (yards) and the boxes' margin inside the area (pane units)
@@ -89,6 +89,7 @@ local WM = {
 	BAND = { y = 246, half = 30, alpha = 0.6, v = 0.52, halfV = 0.045 },
 }
 Mod.WM = WM
+W.LWords(function() WM.BOX[1].name, WM.BOX[0].name = W.L["Kalimdor"], W.L["Eastern Kingdoms"] end)
 
 -- session caches: the art probe, each continent's projection, the static routes per side
 local CACHE = { maps = {}, last = nil, wired = false, pending = false }
@@ -755,7 +756,7 @@ end
 local function waitLine(d)
 	local q = N(d.queue)
 	if q == 0 then return W.L["No queue"] end
-	if q then return q .. " in the queue" end
+	if q then return W.Lf("%s in the queue", q) end
 	return nil
 end
 
@@ -994,7 +995,7 @@ local function drawDrivers(wm)
 			local wl = waitLine(o)
 			lines[#lines + 1] = o.short .. " · " .. money(o.price) .. (o.state == "paused" and W.L[" · paused"] or o.state ~= "open" and W.L[" · busy"] or (wl and (" · " .. wl) or ""))
 		end
-		T.Tip(p, "To " .. d.dest, table.concat(lines, "\n") .. (open and ("\nClick to book " .. d.short .. ".") or "\nClick to see this driver."))
+		T.Tip(p, W.Lf("To %s", W.PlaceLabel(d.dest)), table.concat(lines, "\n") .. (open and ("\n" .. W.Lf("Click to book %s.", d.short)) or ("\n" .. W.L["Click to see this driver."])))
 		if d.creator then
 			if not p.crown then p.crown = T.Crown(p, 14, d.key) end
 			if p.crown then
@@ -1073,8 +1074,8 @@ local function drawOwn(wm)
 		T.Press(p)
 		wm.ownPin = p
 	end
-	T.Tip(p, W.L["You, as a driver"], "Riders see you in " .. (S(b.destShown) or S(b.dest) or W.L["your place"]) .. " for " .. money(N(b.price) or 0)
-		.. ". You can't book yourself. Click to open the Drive tab.")
+	T.Tip(p, W.L["You, as a driver"], W.Lf("Riders see you in %s for %s.", W.PlaceLabel(S(b.destShown) or S(b.dest)) or W.L["your place"], money(N(b.price) or 0))
+		.. " " .. W.L["You can't book yourself. Click to open the Drive tab."])
 	local ox = x - 12
 	p:ClearAllPoints()
 	p:SetPoint("CENTER", wm.view, "TOPLEFT", ox, -y)
@@ -1140,8 +1141,8 @@ local function drawBounties(wm)
 			c:SetPoint("CENTER", wm.view, "TOPLEFT", x + 9, -(y - 9))
 			wm.coinAt[W.NormPlace(pl and pl.name or e.place)] = { x + 9, y - 9 }
 			c.count:SetText(tostring(math.min(99, e.n)))
-			T.Tip(c, "Wanted: " .. e.place, ((e.mine and W.L["Your bounty. "] or "") .. ((not e.mine or e.others) and (((e.others or e.n) == 1 and W.L["1 rider wants to go here. "]) or ((e.others or e.n) .. " riders want to go here. ")) or ""))
-				.. "A bounty is a wish, not a payment.")
+			T.Tip(c, W.Lf("Wanted: %s", W.PlaceLabel(e.place)), ((e.mine and W.L["Your bounty. "] or "") .. ((not e.mine or e.others) and (((e.others or e.n) == 1 and W.L["1 rider wants to go here. "]) or W.Lf("%s riders want to go here. ", e.others or e.n)) or ""))
+				.. W.L["A bounty is a wish, not a payment."])
 			c:Show()
 		end
 	end

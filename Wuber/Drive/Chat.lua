@@ -5,7 +5,8 @@
 --   DR.ServiceName, DR.Guild, DR.Template, DR.PayeeKey, DR.KeyHasApp, DR.IsPlainSummoner,
 --   DR.PayeeBlind, DR.PayeeHasApp, DR.ShortOf, DR.PlacesText, DR.Text, DR.TemplateSpam, DR.SetTemplate,
 --   DR.ChatMode, DR.Speaks, DR.RunnerWindow, DR.ModeNow, DR.Pending, DR.MarkSent, DR.PumpChat,
---   DR.WatchEcho, DR.ResetChat, DR.ChatBox, DR.OpenBox
+--   DR.WatchEcho, DR.ResetChat, DR.ChatBox, DR.OpenBox, DR.WritesEnglish, DR.SaidLf (localisation: the language
+--   other players are written to, and a sentence in it)
 -- Internals: (none)
 -- Uses: (none)
 -- Later: (none) (Drive.Book's DR.GetAppOwed / DR.GetAppSent and Drive.Mail's DR.MailOwed / DR.MailSent are
@@ -124,6 +125,51 @@ end
 local function changed() call("Changed") end
 
 ---------------------------------------------------------------------------
+-- The language other players are written to (localisation)
+---------------------------------------------------------------------------
+
+-- Lines Wuber writes to OTHER players for the driver (the whispers to riders, the calls in the group, the whisper
+-- back) go out in the driver's client language, unless the driver's switch "Write to other players in English"
+-- (opts.writeEnglish, off until switched on; read every time a line is made) is on. An English client, and a client
+-- whose language is not shown (the language gate, W.Locale.Active), writes the English as before: byte for byte.
+-- Only Wuber's own wording is translated, when the line is made: a message the driver wrote and saved goes out as
+-- saved, and nothing translated is ever saved, so changing the language or the switch changes no saved data.
+-- The "[Wuber]" tag, the request word ("summon") and the advert line stay as they are in every language.
+local inEnglish = false -- true while a line is made again in English (its translation did not fit)
+
+function DR.WritesEnglish()
+	if inEnglish then return true end
+	local loc = W.Locale
+	if type(loc) ~= "table" or type(loc.Active) ~= "function" or not loc.Active() then return true end
+	return opts().writeEnglish == true
+end
+
+-- The words of a line written to other players: out().L["any of us"] is W.L's translation when the line goes out in
+-- the driver's language and the English itself when it goes out in English (W.L would give the client's language).
+local PLAIN = {
+	L = setmetatable({}, { __index = function(_, key) return key end }),
+	LC = function(_, text) return text end,
+}
+local function out()
+	if DR.WritesEnglish() then return PLAIN end
+	return W
+end
+
+-- A sentence written to other players, filled in: the translation of the format key when the line goes out in the
+-- driver's language, else the English. A translation that is missing, does not fit its places or is longer than a
+-- chat line holds (255 bytes: Cyrillic is 2 bytes a letter, Chinese and Korean 3) gives the English.
+-- Returns the line, and the English line (to compare what must stay, like the request word).
+function DR.SaidLf(key, ...)
+	local english = W.Format(key, ...)
+	if DR.WritesEnglish() then return english, english end
+	local own = rawget(W.L, key)
+	if type(own) ~= "string" or own == "" then return english, english end
+	local ok, text = pcall(W.Format, own, ...)
+	if not ok or type(text) ~= "string" or text == "" or #text > 255 then return english, english end
+	return text, english
+end
+
+---------------------------------------------------------------------------
 -- The text of a message
 ---------------------------------------------------------------------------
 
@@ -171,6 +217,29 @@ local function fill(template, vars)
 end
 
 local function money(c) return W.Money(c) end
+
+-- The {places} of a message, as a set.
+local function placesOf(text)
+	local set = {}
+	for k in text:gmatch("{(%a+)}") do set[k] = true end
+	return set
+end
+
+-- Wuber's own wording of a message in the language it is written to other players, or nil: when the line goes out in
+-- English, when the template is not Wuber's own wording (the driver's saved words go out as saved), for the advert
+-- line, and when the translation is missing or does not keep the English's {places}.
+local function spoken(kind, template)
+	if kind == "advert" or DR.WritesEnglish() then return nil end
+	if template ~= DR.TEMPLATES[kind] and template ~= DR.PAYTO_TEMPLATES[kind] then return nil end
+	-- (not a literal: the key is the default's English, written out in DR.TEMPLATES / DR.PAYTO_TEMPLATES above, which
+	-- stay the identity that is saved, compared and shared with the crew)
+	local own = W.L[template]
+	if type(own) ~= "string" or own == "" or own == template then return nil end
+	local a, b = placesOf(template), placesOf(own)
+	for k in pairs(a) do if not b[k] then return nil end end
+	for k in pairs(b) do if not a[k] then return nil end end
+	return own
+end
 
 -- The text a template kind uses now: the driver's own, else the default.
 function DR.Template(kind)
@@ -256,22 +325,22 @@ end
 
 -- {payto}: "me" when the speaker is paid, the payee's short name, or "any of us".
 local function payto(c, kind)
-	if type(c) ~= "table" then return "any of us", false end
+	if type(c) ~= "table" then return out().L["any of us"], false end
 	if str1(c.payto) then return c.payto, true end
 	local thanks = kind == "thanks" or kind == "tip"
 	local k
 	if thanks then k = thankedKey(c) else k = DR.PayeeKey(c) end
-	if not k then return "any of us", false end
+	if not k then return out().L["any of us"], false end
 	if k == W.myKey then
 		-- 2.0 crews keep "any of us"; a 2.1 service (summoners chosen) names the summoner, even
 		-- when the summoner speaks ("trade me", "Bea got your 50s")
 		local list = call("Summoners")
 		local chosen = type(list) == "table" and #list > 0
-		if not chosen then return "me", false end
-		if thanks then return DR.ShortOf(k) or "me", true end
-		return "me", true
+		if not chosen then return out().LC("pay to", "me"), false end
+		if thanks then return DR.ShortOf(k) or out().LC("pay to", "me"), true end
+		return out().LC("pay to", "me"), true
 	end
-	return DR.ShortOf(k) or "any of us", true
+	return DR.ShortOf(k) or out().L["any of us"], true
 end
 
 -- {places}: where this crew summons to ("Undercity and Orgrimmar").
@@ -286,14 +355,12 @@ function DR.PlacesText()
 		return str1(d) or ""
 	end
 	if #names == 1 then return names[1] end
-	return table.concat(names, ", ", 1, #names - 1) .. " and " .. names[#names]
+	return (DR.SaidLf("%s and %s", table.concat(names, ", ", 1, #names - 1), names[#names]))
 end
 
--- The filled-in text of one message. `c` is the customer (none for the advert), or for the
--- raid kinds { name, caster, summoner } (keys or names). A blocked player's refusal
--- (DR.refusals) carries name and reason. `draft` (optional): unsaved text to fill instead of
--- the template (the Messages editor's live preview).
-function DR.Text(kind, c, draft)
+-- The message filled in, not yet cut: Wuber's own wording in the driver's language comes back cleaned with true when
+-- it fits limit bytes, and as nil when it does not (DR.Text then makes the whole line in English).
+local function filled(kind, c, draft, limit)
 	local template = DR.Template(kind)
 	local to, other = payto(c, kind)
 	if other and DR.PAYTO_TEMPLATES[kind] and template == DR.TEMPLATES[kind] then template = DR.PAYTO_TEMPLATES[kind] end
@@ -308,7 +375,7 @@ function DR.Text(kind, c, draft)
 		if not str1(v) then return "" end
 		return DR.ShortOf(W.Key(v) or v) or W.Short(v)
 	end
-	local text = fill(template, {
+	local vars = {
 		service = DR.ServiceName(),
 		guild = guildName(),
 		dest = str1(c and c.movedTo) or (call("MultiStation") == true and str1(c and c.station)) or dest,
@@ -316,14 +383,41 @@ function DR.Text(kind, c, draft)
 		price = money(price),
 		keyword = DR.Keyword(),
 		name = c and c.name and W.Short(c.name) or "",
-		reason = c and c.reason or "",
+		-- (a blocked player without a saved reason, DR.Refuse: Wuber's own words, in the language this line is written in)
+		reason = c and ((c.noReason and out().L["you are on our blocked list"]) or c.reason) or "",
 		paid = money(paid),
 		due = money(math.max(0, price - paid)),
 		payto = to,
 		places = DR.PlacesText(),
 		summoner = who(c and c.summoner),
 		caster = who(c and c.caster) ~= "" and who(c and c.caster) or W.Short(W.Me()),
-	})
+	}
+	local own = spoken(kind, template)
+	if own then
+		-- measured as it is sent: in bytes, names and prices filled in
+		local line = W.Clean(fill(own, vars), 4000)
+		if #line <= limit then return line, true end
+		return nil
+	end
+	return fill(template, vars)
+end
+
+-- The filled-in text of one message. `c` is the customer (none for the advert), or for the
+-- raid kinds { name, caster, summoner } (keys or names). A blocked player's refusal
+-- (DR.refusals) carries name and reason. `draft` (optional): unsaved text to fill instead of
+-- the template (the Messages editor's live preview).
+function DR.Text(kind, c, draft)
+	local limit = kind == "advert" and DR.ADVERT_MAX or DR.TEXT_MAX
+	local text, own = filled(kind, c, draft, limit)
+	if own then return text end
+	if text == nil then
+		-- the translation is longer than a whisper holds: the whole line in English, as an English client writes it
+		inEnglish = true
+		local ok, english = pcall(filled, kind, c, draft, limit)
+		inEnglish = false
+		if not ok then error(english, 0) end
+		text = english
+	end
 	-- (HUNT-74) an unsaved draft keeps its real length (up to what a message can carry) so the editor's
 	-- counter shows it over the limit; Save refuses it. Saved wording is cut at DR.TEXT_MAX as before.
 	local max = kind == "advert" and DR.ADVERT_MAX or DR.TEXT_MAX
@@ -343,16 +437,16 @@ function DR.TemplateSpam(text)
 	return why
 end
 
-local SPAM_WHY = {
+local SPAM_WHY = W.LWords(function() return {
 	word = W.L["it has a word Wuber doesn't allow (gold selling, links)"],
 	digits = W.L["it has a long number in it"],
 	link = W.L["it has a web address in it"],
-}
+} end)
 
 -- Changes one message; nil or "" puts the default back. Shared with the crew (TPL).
 -- Returns true, or false and why in plain words.
 function DR.SetTemplate(kind, text)
-	if type(kind) ~= "string" or not DR.TEMPLATES[kind] then return false, "no such message" end
+	if type(kind) ~= "string" or not DR.TEMPLATES[kind] then return false, W.L["no such message"] end
 	local list = templates()
 	text = plain(text)
 	if text == nil or (type(text) == "string" and text:gsub("%s", "") == "") then
@@ -361,7 +455,7 @@ function DR.SetTemplate(kind, text)
 		changed()
 		return true
 	end
-	if type(text) ~= "string" then return false, "not a text" end
+	if type(text) ~= "string" then return false, W.L["not a text"] end
 	local clean = W.Clean(text, kind == "advert" and DR.ADVERT_MAX or 255)
 	-- whispers are cut at DR.TEXT_MAX (and the crew stores that much): a longer one is refused,
 	-- so what is saved is what riders read
@@ -370,10 +464,10 @@ function DR.SetTemplate(kind, text)
 		local price = tonumber(W.Char().price) or W.MIN_PRICE or 5000
 		local paid = kind == "tip" and math.floor(price * 1.2) or (kind == "short" and math.floor(price * 0.6)) or price
 		local okT, read = pcall(DR.Text, kind, { name = "Dan Rider", key = "dan rider", price = price, paid = paid,
-			state = "arrived", reason = "you left without paying last time", summoner = W.Me() }, clean)
+			state = "arrived", reason = W.L["you left without paying last time"], summoner = W.Me() }, clean)
 		local n = (okT and type(read) == "string") and #read or #clean
 		if n > DR.TEXT_MAX then
-			return false, "it is " .. n .. " letters long: whispers are " .. DR.TEXT_MAX .. " at most"
+			return false, W.Lf("it is %s letters long: whispers are %s at most", n, DR.TEXT_MAX)
 		end
 	end
 	local why = DR.TemplateSpam(clean)
@@ -614,7 +708,7 @@ end)
 function DR.ChatBox(text)
 	local open = (type(ChatFrameUtil) == "table" and ChatFrameUtil.OpenChat) or ChatFrame_OpenChat
 	if type(open) ~= "function" then
-		W.Print("type this in chat: " .. tostring(text))
+		W.Print(W.Lf("type this in chat: %s", tostring(text)))
 		return false
 	end
 	W.After(0, function() pcall(open, text, DEFAULT_CHAT_FRAME) end)

@@ -59,7 +59,7 @@ local UI = W.UI
 -- (44 = 60 less the 16 the picture moved down), so the headline is still 8 under the picture.
 local PORTAL = { max = 200, min = 104, top = 24, gap = 8, base = 44, foot = 6, first = 88 }
 local PORTAL_TURN = 8 -- seconds for one full turn (the approved preview)
-local STEPS = { W.L["Accepted"], W.L["Invite"], W.L["Portal"], W.L["Arrived"], W.L["Pay"] }
+local STEPS = W.LWords(function() return { W.L["Accepted"], W.L["Invite"], W.L["Portal"], W.L["Arrived"], W.L["Pay"] } end)
 local REACHED = { accepted = 1, invited = 2, ingroup = 2, summoning = 3, portal = 3, arrived = 4, paying = 5, done = 5 }
 local STEP_X0, STEP_GAP = 34, 73
 -- (design 3) with no second line under the live title (display, about 34 high) the steps row rises by this much, not more:
@@ -69,8 +69,9 @@ local NO_SUB_LIFT = 24
 -- shows Home with the tabs and leaves the ride alone (UI.Show("home")); the black pill opens this page again. left:
 -- where the level chip's room (live look) and the warning (pay look) start, 8 after it; the title (pay look) follows
 -- it by 12; row: what the chevron's row adds to the live look's dark bar (the route has the row under it).
-local BACK = { size = 36, x = 16, y = 10, gap = 8, title = 12, row = 36, tip = { W.L["Back"], W.L["Back to the list of drivers."] } }
+local BACK = { size = 36, x = 16, y = 10, gap = 8, title = 12, row = 36, tip = {} }
 BACK.left = BACK.x + BACK.size + BACK.gap
+W.LWords(function() BACK.tip[1], BACK.tip[2] = W.L["Back"], W.L["Back to the list of drivers."] end)
 -- (round 13, I16) the dark bar over the portal: the route and the level chip. (design 4, C) Two rows now: the back
 -- chevron, the level chip and the window's x, then the route with the whole width to itself; the page has the room
 -- (the tab bar is away while it shows), and neither the route nor the chip gives way to the chevron.
@@ -113,35 +114,35 @@ local function tradeOpen()
 end
 
 local function foundTexts(rv)
-	local who, dest, price = rv.short, rv.dest, money(UI.PayTotal(rv))
+	local who, dest, price = rv.short, W.PlaceLabel(rv.dest), money(UI.PayTotal(rv)) -- (dest is shown only: the label)
 	local payto = rv.payto or who
 	local st = rv.state
 	if rv.portalUp then
 		local blank = rv.raw and W.Plain(rv.raw.summonNoName) == true
-		local sub = blank and ((rv.summoner or who) .. " is summoning you to " .. dest) or ("Ready to teleport to " .. dest)
+		local sub = blank and W.Lf("%s is summoning you to %s", rv.summoner or who, dest) or W.Lf("Ready to teleport to %s", dest)
 		return W.L["The portal is up"], sub,
 			W.L["Accept the summon"], W.L["Click Accept summon below, or Accept on the game's summon window."]
 	elseif st == "accepted" then
 		local eta = rv.etaAt and math.max(0, math.ceil(rv.etaAt - now())) or rv.eta
-		local when = (eta and eta > 0) and ("in about " .. eta .. " s") or "shortly"
-		return who .. " accepted", "A group invite is on its way " .. when .. ".",
-			W.L["Keep this window handy"], "Accept the invite when it comes. You'll be summoned to " .. dest .. "."
+		local invite = (eta and eta > 0) and W.Lf("A group invite is on its way in about %s s.", eta) or W.L["A group invite is on its way shortly."]
+		return W.Lf("%s accepted", who), invite,
+			W.L["Keep this window handy"], W.Lf("Accept the invite when it comes. You'll be summoned to %s.", dest)
 	elseif st == "invited" then
-		return who .. " invited you", W.L["Join the group to be summoned."],
-			W.L["Accept the invite"], "Click Accept invite below to join " .. who .. "'s group."
+		return W.Lf("%s invited you", who), W.L["Join the group to be summoned."],
+			W.L["Accept the invite"], W.Lf("Click Accept invite below to join %s's group.", who)
 	elseif st == "ingroup" then
 		return W.L["You're in the group"], "",
 			W.L["Stay put"], W.L["Accept the portal when it pops up."]
 	elseif st == "summoning" then
-		return W.L["Your summon is under way"], "Your portal to " .. dest .. " is coming.",
+		return W.L["Your summon is under way"], W.Lf("Your portal to %s is coming.", dest),
 			W.L["Almost there"], W.L["When the summon window shows, accept it."]
 	elseif st == "arrived" then
-		return W.L["You've arrived"], "Welcome to " .. dest .. ".",
-			(rv.payto and ("Pay " .. payto .. " " .. price) or ("Trade " .. who .. " " .. price)),
-			payto .. " opens a trade. Put " .. price .. " in and accept."
+		return W.L["You've arrived"], W.Lf("Welcome to %s.", dest),
+			(rv.payto and W.Lf("Pay %s %s", payto, price) or W.Lf("Trade %s %s", who, price)),
+			W.Lf("%s opens a trade. Put %s in and accept.", payto, price)
 	elseif st == "paying" then
-		return W.L["Time to pay"], "Put " .. price .. " in the trade window" .. (rv.payto and (" for " .. payto) or "") .. ".",
-			(rv.payto and ("Pay " .. payto .. " " .. price) or ("Trade " .. who .. " " .. price)), "Put " .. price .. " in the trade window and click Trade."
+		return W.L["Time to pay"], (rv.payto and W.Lf("Put %s in the trade window for %s.", price, payto) or W.Lf("Put %s in the trade window.", price)),
+			(rv.payto and W.Lf("Pay %s %s", payto, price) or W.Lf("Trade %s %s", who, price)), W.Lf("Put %s in the trade window and click Trade.", price)
 	end
 	return W.L["On the way"], "", "", ""
 end
@@ -177,13 +178,13 @@ function UI.RitualText(rv)
 	local caster = S(g.caster) and W.Short(S(g.caster)) or rv.short
 	if phase == "q" then
 		local pos = N(rv.position)
-		return "In the queue" .. ((pos and pos >= 1) and (" · " .. ordinal(pos)) or ""), 0, need
+		return W.L["In the queue"] .. ((pos and pos >= 1) and (" · " .. ordinal(pos)) or ""), 0, need
 	elseif phase == "t" then
-		return caster .. " is getting ready", 0, need
+		return W.Lf("%s is getting ready", caster), 0, need
 	elseif phase == "c" then
 		return W.L["Opening rift..."], 0, need
 	elseif phase == "h" then
-		return "Opening rift... " .. tapped .. "/" .. need .. " clickers tapped", tapped, need
+		return W.Lf("Opening rift... %s/%s clickers tapped", tapped, need), tapped, need
 	elseif phase == "s" then
 		return W.L["Summon sent - accept it!"], need, need
 	elseif phase == "f" then
@@ -225,6 +226,13 @@ local function kitchenTick(s, rv)
 		if k:IsShown() then k:Hide() end
 		return false
 	end
+	-- a longer line in another language wraps, never cut; only while Wuber shows one: an English line with a wide caster name
+	-- ("Mmmmmmmmmmmm is getting ready") stays one smaller line in the 36 high card, as it always was
+	local lines = (W.Locale and W.Locale.Active and W.Locale.Active()) and 2 or nil
+	if k.text.wuberLines ~= lines then
+		k.text.wuberLines = lines
+		if not lines then Try(k.text, "SetWordWrap", false) end
+	end
 	k.text:SetText(text)
 	for i, pip in ipairs(k.pips) do
 		local lit = i <= (tapped or 0)
@@ -253,7 +261,7 @@ local function passTick(s, rv)
 	end
 	setShown(s.pass, words ~= nil)
 	setShown(s.passHit, words ~= nil)
-	if words then s.pass:SetText("Passphrase: " .. T.Code("white") .. words .. "|r") end
+	if words then s.pass:SetText(W.Lf("Passphrase: %s", T.Code("white") .. words .. "|r")) end
 	s.passWords = words
 end
 
@@ -547,7 +555,13 @@ local function buildFound(body)
 		n.dot:SetPoint("CENTER", n, "CENTER")
 		n.pulse = A.Pulse(n, { size = 34, colour = "magenta", alpha = 0.6, period = 1.6, rings = 2, start = false })
 		n.label = T.Text(prog, "caption", "muted", "CENTER", "medium")
-		n.label:SetPoint("TOP", n, "BOTTOM", 0, -12) -- (ING-09) the pulse ring reaches 9 under the node: the words start clear of it
+		-- (a longer word in another language: the first step's word moves right until it is inside the window; English stays put)
+		local dx = 0
+		if i == 1 and type(T.MeasureText) == "function" then
+			local half = math.ceil((N(T.MeasureText(name, "caption", "medium")) or 0) * 1.06 / 2)
+			if half > STEP_X0 - 3 then dx = half - (STEP_X0 - 3) end
+		end
+		n.label:SetPoint("TOP", n, "BOTTOM", dx, -12) -- (ING-09) the pulse ring reaches 9 under the node: the words start clear of it
 		n.label:SetText(name)
 		s.nodes[i] = n
 	end
@@ -622,13 +636,19 @@ local function buildFound(body)
 	s.passHit:EnableMouse(true)
 	T.Tip(s.passHit, W.L["Passphrase"], W.L["Your driver sees the same words."])
 	s.passHit:Hide()
-	s.share = T.Pill(head, W.L["Share"], "dark", 92, 30)
+	-- (a longer word in another language: as wide as its words, as the share pills are; English keeps 92)
+	local shareW = 92
+	if type(T.MeasureText) == "function" then
+		local okm, m = pcall(T.MeasureText, W.L["Share"], "sub", "medium")
+		if okm and tonumber(m) then shareW = math.max(shareW, math.ceil(tonumber(m) * 1.06) + 32) end
+	end
+	s.share = T.Pill(head, W.L["Share"], "dark", shareW, 30)
 	s.share:SetPoint("TOPRIGHT", f, "TOPRIGHT", -PAD, -((UI.HEAD_ROW or 44) + 4)) -- (design 2, C) under the window's buttons (the chip's corner)
 	safeScript(s.share, "OnClick", function()
 		-- only reached when the secure share button isn't over it (combat, not grouped)
 		UI.Toast(inCombat() and W.L["Share after combat"] or W.L["Join a group to share"], "info")
 	end)
-	T.Tip(s.share, W.L["Share"], function() return s.shareLine and ("Posts to your group: \"" .. s.shareLine .. "\"") or W.L["Posts one line to your party."] end)
+	T.Tip(s.share, W.L["Share"], function() return s.shareLine and W.Lf("Posts to your group: \"%s\"", s.shareLine) or W.L["Posts one line to your party."] end)
 	s.share:Hide()
 	if UI.Share and type(UI.Share.Register) == "function" then
 		pcall(UI.Share.Register, s.share, function() return W.Advanced() and s.shareLine or nil end, { label = W.L["Share"], onShared = function()
@@ -661,7 +681,7 @@ local function buildFound(body)
 	pc.flight:SetWidth(INNER - 24)
 	pc:EnableMouse(true)
 	T.Tip(pc, W.L["What to type"], W.L["When the trade opens, type this much in the trade window's money box yourself and click Trade. "]
-		.. "The game only lets you put gold in a trade.")
+		.. W.L["The game only lets you put gold in a trade."])
 	-- (round 20, B7) a stranger's trade: the card is dimmed under the warning. A separate shaded card
 	-- that is Shown/Hidden on every tick (a texture's alpha set at build did not take in the client)
 	pc.dim = T.Card(pc, INNER, 216, { colour = { 0.06, 0.05, 0.14, 0.7 }, radius = 20, shadow = false })
@@ -685,6 +705,12 @@ local function buildFound(body)
 		b:RegisterForClicks("LeftButtonUp")
 		function b.Paint(self, top, bottom, on)
 			self.on = on and true or false
+			-- "No tip" in a longer language wraps, never cut; only while Wuber shows one (a long English amount shrinks, as it always did)
+			local lines = (W.Locale and W.Locale.Active and W.Locale.Active()) and 2 or nil
+			if self.top.wuberLines ~= lines then
+				self.top.wuberLines = lines
+				if not lines then Try(self.top, "SetWordWrap", false) end
+			end
 			self.top:SetText(top or "")
 			self.bottom:SetText(bottom or "")
 			self.top:ClearAllPoints()
@@ -745,7 +771,7 @@ local function buildFound(body)
 		if pct == 0 then
 			T.Tip(b, W.L["No tip"], W.L["Leave no tip. Wuber remembers your choice."])
 		else
-			T.Tip(b, pct .. "% tip", "Add " .. pct .. "% for your Warlock, rounded up to whole silver. Wuber remembers your choice.")
+			T.Tip(b, W.Lf("%d%% tip", pct), W.Lf("Add %d%% for your Warlock, rounded up to whole silver. Wuber remembers your choice.", pct))
 		end -- (AU24-33)
 		safeScript(b, "OnClick", function(self)
 			s.picking = false
@@ -914,10 +940,10 @@ local function buildFound(body)
 			sub = W.L["Your driver will wait until you're out."]
 		end
 		if rv.state == "invited" and not invitePending(rv) then
-			headText, tipText = W.L["Joining the group"], "Wuber accepted " .. rv.short .. "'s invite for you."
+			headText, tipText = W.L["Joining the group"], W.Lf("Wuber accepted %s's invite for you.", rv.short)
 		end
 		-- the pay look has no driver card: the line under the title says who summoned you
-		if paying and rv.summoner then sub = sub .. " Summoned by " .. rv.summoner .. "." end
+		if paying and rv.summoner then sub = sub .. " " .. W.Lf("Summoned by %s.", rv.summoner) end
 		local trade = paying and tradeOpen()
 		local open = trade and (rv.price or 0) > 0
 		s.title:SetText(title)
@@ -941,7 +967,7 @@ local function buildFound(body)
 		s.tip.head:SetText(headText)
 		s.tip.body:SetText(tipText)
 		card.name:SetText(rv.driver)
-		card.service:SetText(rv.summoner and ("Summoned by " .. rv.summoner) or (rv.service or W.L["Wuber driver"]))
+		card.service:SetText(rv.summoner and W.Lf("Summoned by %s", rv.summoner) or (rv.service or W.L["Wuber driver"]))
 		s.tier:Update()
 		founderLook(hero, rv)
 		if not paying then fitHeader(s, rv) end
@@ -957,7 +983,7 @@ local function buildFound(body)
 		end
 		card.avatar:SetVertexColor(T.RGB(creator and "goldDeep" or "accent"))
 		card.price:SetText(money(rv.price))
-		card.dest:SetText("to " .. rv.dest)
+		card.dest:SetText(W.Lf("to %s", W.PlaceLabel(rv.dest)))
 		setShown(card, not paying)
 		-- progress
 		local reached = REACHED[rv.state] or 1
@@ -989,10 +1015,10 @@ local function buildFound(body)
 			local tipC = due > 0 and UI.TipFor(due) or 0
 			local paidC = (type(rv.raw) == "table" and tonumber(rv.raw.paidSoFar)) or 0 -- part already paid: say what is left
 			pc.big:SetText(total > 0 and money(total) or W.L["Nothing to pay"])
-			pc.sub:SetText((rcLine and rcCover) and (rcLine .. " · " .. ((rv.payto and rv.payto ~= rv.short) and ("Pay " .. rv.payto) or rv.driver))
-				or (((paidC > 0 and paidC < due) and (money(due - paidC) .. " left of " .. money(due)) or (money(rv.price or 0) .. " fare"))
-				.. (tipC > 0 and (" + " .. money(tipC) .. " tip") or "")
-				.. " · " .. ((rv.payto and rv.payto ~= rv.short) and ("Pay " .. rv.payto) or rv.driver)))
+			pc.sub:SetText((rcLine and rcCover) and (rcLine .. " · " .. ((rv.payto and rv.payto ~= rv.short) and W.Lf("Pay %s", rv.payto) or rv.driver))
+				or (((paidC > 0 and paidC < due) and W.Lf("%s left of %s", money(due - paidC), money(due)) or W.Lf("%s fare", money(rv.price or 0)))
+				.. (tipC > 0 and (" + " .. W.Lf("%s tip", money(tipC))) or "")
+				.. " · " .. ((rv.payto and rv.payto ~= rv.short) and W.Lf("Pay %s", rv.payto) or rv.driver)))
 			if UI.FitOrWrap then UI.FitOrWrap(pc.sub) end -- (REV-r30-1) the longest part-payment line: smaller, or two lines, never cut
 			pc.sub:SetPoint("TOP", pc, "TOP", 0, pc.sub.wuberWrapped and -96 or -102)
 			local want = s.tipTick(rv)
@@ -1034,19 +1060,19 @@ local function buildFound(body)
 			a:SetActive(true)
 			a.what = "invite"
 		elseif open and not stranger then
-			a:SetLabel("Type " .. money(UI.PayTotal(rv)) .. ", click Trade")
+			a:SetLabel(W.Lf("Type %s, click Trade", money(UI.PayTotal(rv))))
 			a:SetStyle("primary")
 			a:SetActive(false)
 		elseif rv.state == "invited" then
-			a:SetLabel("Joining " .. rv.short .. "'s group...")
+			a:SetLabel(W.Lf("Joining %s's group...", rv.short))
 			a:SetStyle("dark")
 			a:SetActive(false)
 			spin = true
 		else
 			local waiting = {
 				accepted = W.L["Waiting for the invite"], ingroup = W.L["Waiting for the portal"],
-				summoning = W.L["Summon on its way"], arrived = "Waiting for " .. payTo .. " to trade",
-				paying = "Waiting for " .. payTo .. " to trade", -- (round 13, I18: was cut at "open tra...")
+				summoning = W.L["Summon on its way"], arrived = W.Lf("Waiting for %s to trade", payTo),
+				paying = W.Lf("Waiting for %s to trade", payTo), -- (round 13, I18: was cut at "open tra...")
 			}
 			a:SetLabel(waiting[rv.state] or W.L["On the way"])
 			a:SetStyle("dark")
@@ -1088,13 +1114,13 @@ local function buildFound(body)
 		if mapOK == false then
 			-- the map check (review #26): a warning card, never a block
 			where = S(where)
-			head = where and ("Summoner is in " .. where) or W.L["Check before accepting"]
-			bodyText = where and ("Not " .. rv.dest .. " - check before accepting")
-				or ("Nobody in this group seems to be in " .. rv.dest .. ".")
+			head = where and W.Lf("Summoner is in %s", where) or W.L["Check before accepting"]
+			bodyText = where and W.Lf("Not %s - check before accepting", rv.dest)
+				or W.Lf("Nobody in this group seems to be in %s.", rv.dest)
 			s.alertTitle = W.L["Check before you accept"]
-			s.alertTip = (where and ("Careful: your summoner is in " .. where .. ", not " .. rv.dest .. ". ")
-				or ("Careful: nobody in this group seems to be in " .. rv.dest .. ". "))
-				.. "The summon may take you somewhere else. Read where the game's summon window says before you accept."
+			s.alertTip = (where and W.Lf("Careful: your summoner is in %s, not %s.", where, rv.dest)
+				or W.Lf("Careful: nobody in this group seems to be in %s.", rv.dest))
+				.. " " .. W.L["The summon may take you somewhere else. Read where the game's summon window says before you accept."]
 		elseif not stranger and rv.rank < RIDE_RANK.arrived then
 			-- PvP near the summon spot (5.6): the higher of the live tracker's level and the driver's
 			-- beacon (HUNT-33: the tracker only hears danger with the next phase message)
@@ -1105,15 +1131,15 @@ local function buildFound(body)
 			if dh then
 				head, bodyText = dh, db
 				s.alertTitle = W.L["PvP near the summon"]
-				s.alertTip = db .. " Accepting is still up to you."
+				s.alertTip = db .. " " .. W.L["Accepting is still up to you."]
 			end
 		end
 		if not head and stranger then
 			local who = W.Short(S(call(W.UnitName, "npc")) or W.L["Someone"])
-			head = who .. " isn't your driver"
-			bodyText = "Don't pay this trade: pay " .. (rv.payto or rv.short) .. "."
+			head = W.Lf("%s isn't your driver", who)
+			bodyText = W.Lf("Don't pay this trade: pay %s.", rv.payto or rv.short)
 			s.alertTitle = W.L["Not your driver"]
-			s.alertTip = who .. " isn't your driver or their crew. Cancel this trade and wait for " .. (rv.payto or rv.short) .. "."
+			s.alertTip = W.Lf("%s isn't your driver or their crew. Cancel this trade and wait for %s.", who, rv.payto or rv.short)
 		end
 		-- the pay card is dimmed while a stranger's trade is warned about (never offered as a way to pay)
 		setShown(s.pay.dim, stranger and head ~= nil and s.mode == "pay")
@@ -1321,10 +1347,10 @@ local function buildFound(body)
 			if s.qSig ~= sig then s.qSig, s.qAt = sig, now() end
 			left = eta - (now() - s.qAt)
 		end
-		local where = pos == 1 and W.L["You're next"] or ("You're " .. ordinal(pos) .. " in line")
+		local where = pos == 1 and W.L["You're next"] or W.Lf("You're %s in line", ordinal(pos))
 		if left then
 			left = math.max(0, math.floor(left + 0.5))
-			local when = left <= 0 and W.L["any moment now"] or (left < 60 and W.L["under a minute"] or ("about " .. math.ceil(left / 60) .. " min"))
+			local when = left <= 0 and W.L["any moment now"] or (left < 60 and W.L["under a minute"] or W.Lf("about %d min", math.ceil(left / 60)))
 			q.text:SetText(where .. " · " .. when)
 			q.clock:SetText(("%d:%02d"):format(math.floor(left / 60), left % 60))
 		else

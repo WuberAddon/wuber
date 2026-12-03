@@ -444,7 +444,7 @@ end
 W.On("CHAT_MSG_SYSTEM", function(text)
 	if not bellNotFound(text) then return end
 	if not awayAt or GetTime() - awayAt >= AWAY then
-		W.Print("alert character: " .. (bellName() or "?") .. " is not online - quiet for " .. AWAY .. " s.")
+		W.Print(W.Lf("alert character: %s is not online - quiet for %s s.", bellName() or "?", AWAY))
 	end
 	awayAt, helloAt, queue = GetTime(), nil, {}
 end)
@@ -465,7 +465,7 @@ local function ignore(sender, why)
 	stat.ignored = stat.ignored + 1
 	if why and not strangerHint[sender] then
 		strangerHint[sender] = true
-		W.Print("alert character: ignored " .. sender .. " (" .. why .. ").")
+		W.Print(W.Lf("alert character: ignored %s (%s).", sender, why))
 	end
 end
 
@@ -493,7 +493,7 @@ local function heardHello(key, sender, p)
 		local overlap = false
 		for _, k in ipairs(keys) do if known(k) then overlap = true end end
 		if not overlap then
-			ignore(sender, "not one of your crew - Settings > Driving > Alert character > Forget, then Test from a crew window, trusts a new crew")
+			ignore(sender, W.L["not one of your crew - Settings > Driving > Alert character > Forget, then Test from a crew window, trusts a new crew"])
 			return
 		end
 	end
@@ -510,7 +510,7 @@ local function heardHello(key, sender, p)
 	if #added > 0 then
 		local names = {}
 		for _, k in ipairs(b.team) do names[#names + 1] = (k:gsub("(%a)(%a*)", function(x, y) return x:upper() .. y end)) end
-		W.Print("alert character: this window flashes for " .. svc .. " (" .. table.concat(names, ", ") .. ").")
+		W.Print(W.Lf("alert character: this window flashes for %s (%s).", svc, table.concat(names, ", ")))
 	end
 end
 
@@ -698,7 +698,7 @@ function DR.BellAlert(text)
 	local f = buildBanner()
 	f.text:SetText(text)
 	fitBanner(f)
-	f.sub:SetText("Swap to " .. (b.lead ~= "" and b.lead or "your crew"))
+	f.sub:SetText(b.lead ~= "" and W.Lf("Swap to %s", b.lead) or W.L["Swap to your crew"])
 	f.lastText = text
 	f:SetAlpha(1)
 	f:Show()
@@ -710,7 +710,7 @@ function DR.BellAlert(text)
 	placeCounter()
 	if W.Sound then W.Sound("alert") end
 	if type(FlashClientIcon) == "function" then pcall(FlashClientIcon) end
-	W.Print("|cfff9c53ealert|r: " .. text)
+	W.Print("|cfff9c53e" .. W.L["alert"] .. "|r: " .. text)
 	return true
 end
 
@@ -744,7 +744,7 @@ function DR.BellSet(name)
 	local key = W.Key(name)
 	if not key then return false, W.L["no such name"] end
 	if key ~= myKey() and isCrewKey(key) then
-		return false, W.Short(name) .. " is in your crew - the alert character is a character on another account"
+		return false, W.Lf("%s is in your crew - the alert character is a character on another account", W.Short(name))
 	end
 	b.name = name
 	queue, helloAt, awayAt = {}, nil, nil
@@ -759,10 +759,10 @@ function DR.BellTest()
 	local name = bellName()
 	if not name then return false, W.L["no alert character set"] end
 	if W.Key(name) == myKey() then
-		DR.BellAlert("Test - the alert works")
+		DR.BellAlert(W.L["Test - the alert works"])
 		return true, "here"
 	end
-	if not canSend() then return false, "can't reach " .. name .. " right now (offline, or the game refused it)" end
+	if not canSend() then return false, W.Lf("can't reach %s right now (offline, or the game refused it)", name) end
 	sendHello()
 	DR.Ring("Test from " .. me() .. " - the alert works", true)
 	return true, "sent"

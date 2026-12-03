@@ -385,9 +385,9 @@ fillCard = function(d, left, dest)
 	local mins = math.max(1, math.floor(left / 60))
 	local wait = math.floor((N(UI.SummonWait and UI.SummonWait(d)) or 30) + 0.5)
 	local place = S(d.dest) or dest
-	card.line1:SetPara("About " .. mins .. " min left. A summon takes about " .. wait .. " sec.")
-	card.line2:SetPara("The summon is at " .. place .. ": check your world map to see it.")
-	card.book:SetLabel("Book · " .. money(d.price))
+	card.line1:SetPara(W.Lf("About %s min left. A summon takes about %s sec.", mins, wait))
+	card.line2:SetPara(W.Lf("The summon is at %s: check your world map to see it.", W.PlaceLabel(place)))
+	card.book:SetLabel(W.Lf("Book · %s", money(d.price)))
 	card.key = d.key
 	card.words = mins .. "|" .. wait .. "|" .. place .. "|" .. tostring(d.price) .. "|" .. tostring(d.key)
 end
