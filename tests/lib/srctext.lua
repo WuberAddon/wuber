@@ -4,7 +4,8 @@
 --   S.find(rel, text[, after]) -> n, line | nil, why: the one line of rel (repo-relative) that holds text (plain);
 --     with after, the first line holding text below the one line that holds after (for a statement written twice).
 --   S.line(...) -> n (errors where S.find says why); S.at(...) -> "rel:n"; S.src(...) -> the Lua pattern of the
---     fake game's widget source tag (lcSrc, "Window.lua:833"): "Window%.lua:833%f[%D]".
+--     fake game's widget source tag (lcSrc, "Window.lua:833"): "Window%.lua:833%f[%D]". S.src never throws (a probe
+--     file is read while the suite loads): a missing statement gives a pattern that matches no control and names why.
 --   S.pieces(src) -> the string literals and comments of Lua source, in order: { kind = "string"|"comment", text, line }.
 --   S.version() -> W.VERSION as Wuber/Core/Base.lua says it; S.release() -> its x.y.z part (no "-dev").
 local S = {}
@@ -56,8 +57,10 @@ end
 
 function S.at(rel, text, after) return rel .. ":" .. S.line(rel, text, after) end
 
+local function esc(s) return (s:gsub("[%^%$%(%)%%%.%[%]%*%+%-%?]", "%%%0")) end
 function S.src(rel, text, after)
-	local n = S.line(rel, text, after)
+	local n, why = S.find(rel, text, after)
+	if not n then return "%z" .. esc("srctext: " .. why) end
 	local base = rel:match("([^/]+)$"):gsub("[%^%$%(%)%%%.%[%]%*%+%-%?]", "%%%0")
 	return base .. ":" .. n .. "%f[%D]"
 end
