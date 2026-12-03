@@ -978,6 +978,9 @@ function L.Slash(msg)
 			end
 			L.AutoStart({ words = words, shots = shots, full = full })
 		end
+	elseif cmd == "lang" or cmd == "language" then
+		-- (language round L3) /lab lang [start | stop]: LangRound.lua
+		if L.LangSlash then L.LangSlash(rest) else L.Say("LangRound.lua isn't loaded: close the game fully and start it again") end
 	elseif cmd == "tour" or cmd == "photos" then
 		local a = rest:lower()
 		if a == "stop" or a == "off" then

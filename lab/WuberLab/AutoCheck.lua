@@ -1070,7 +1070,14 @@ function hooks.done(reason, last)
 	if saved.counts.look > r.distinct and r.distinct > 0 then line = line .. " (" .. plural(r.distinct, "different thing", "different things") .. ")" end
 	if saved.counts.skip > 0 then line = line .. ", " .. saved.counts.skip .. " skipped" end
 	L.Log("auto", line .. (" in %.0f s, %d screenshots"):format(secs, last and last.shots or 0))
-	say(line .. ". " .. (reason and "Press Auto check again when you can leave the game alone." or "Now click Reload (that saves it), then do the Steps that are left."))
+	-- (language round L3) a targeted run of the language screens goes on by itself: the English switch and back (LangRound.lua)
+	local okAfter, took = false, false
+	if L.AutoAfter then okAfter, took = pcall(L.AutoAfter, saved, reason) end
+	if okAfter and took then
+		say(line .. ".")
+	else
+		say(line .. ". " .. (reason and "Press Auto check again when you can leave the game alone." or "Now click Reload (that saves it), then do the Steps that are left."))
+	end
 	if L.RefreshPanel then pcall(L.RefreshPanel) end
 end
 
