@@ -100,8 +100,8 @@ local MUTANTS = {
 	{
 		id = "a_proof_words_share_notes",
 		file = "Drive/Commands.lua",
-		find = 'sharenotes = { key = "shareNotes", text = "Sharing notes with your own accounts" },',
-		repl = 'sharenotes = { key = "shareNotes", text = "Sharing notes broken" },',
+		find = 'sharenotes = { key = "shareNotes", text = W.L["Sharing notes with your own accounts"] },',
+		repl = 'sharenotes = { key = "shareNotes", text = W.L["Sharing notes broken"] },',
 	},
 	{
 		id = "a_proof_words_minimap_pause",

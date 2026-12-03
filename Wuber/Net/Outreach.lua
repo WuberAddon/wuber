@@ -457,13 +457,13 @@ end -- adverts
 function W.NetStatus()
 	local idx = W.ChannelIndex()
 	local n = W.net.byWhisper or 0
-	local by = n == 1 and "1 driver by whisper" or (n .. " drivers by whisper")
+	local by = n == 1 and W.L["1 driver by whisper"] or (n .. " drivers by whisper")
 	if idx then
 		if n > 0 then return "Network: channel joined, " .. by .. "." end
 		return "Network: joined (channel " .. idx .. ")."
 	end
 	if n > 0 then return "Network: channel not joined, " .. by .. "." end
-	return "Network: not joined. Requests still work by whisper."
+	return W.L["Network: not joined. Requests still work by whisper."]
 end
 
 -- For /wuber status, as many lines as before (old subcommands print nothing new): the
@@ -478,8 +478,8 @@ function W.NetStatusLines()
 			parts[#parts + 1] = "..."
 			break
 		end
-		parts[#parts + 1] = tostring(d.name) .. ": " .. (d.realm or "realm unknown") .. ", "
-			.. (d.via == "WHISPER" and "by whisper" or (d.viaComm and "in the community" or "on the channel"))
+		parts[#parts + 1] = tostring(d.name) .. ": " .. (d.realm or W.L["realm unknown"]) .. ", "
+			.. (d.via == "WHISPER" and W.L["by whisper"] or (d.viaComm and W.L["in the community"] or W.L["on the channel"]))
 	end
 	local drivers = "Drivers online: " .. #list .. (#parts > 0 and (" (" .. table.concat(parts, "; ") .. ")") or "") .. "."
 	local adverts = W.net.advertsHeard or 0

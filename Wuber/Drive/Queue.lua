@@ -840,7 +840,7 @@ end
 local function raidQuestion()
 	local q = rawget(_G, "CONVERT_TO_RAID")
 	if type(q) == "string" and q ~= "" then return q end
-	return "Convert to raid"
+	return W.L["Convert to raid"]
 end
 
 -- The invite itself (DR.PumpInvites, and DR.Invite's row click): marks them invited, tells the crew.
