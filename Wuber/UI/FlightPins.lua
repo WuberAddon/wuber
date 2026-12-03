@@ -575,13 +575,13 @@ end
 
 function Mod.Why()
 	if W.db and W.db.flightOffers == false then
-		return "Flight map prices: off in Settings (Riding, Flight offers)."
+		return W.L["Flight map prices: off in Settings (Riding, Flight offers)."]
 	end
 	local map = mapFrame()
 	if map then
 		if holder and holder:IsShown() and #active > 0 then return nil end
-		if not rectOf(map) or not anyNodePlaced() then return "Flight map prices: this flight map is not one Wuber knows." end
-		return "Flight map prices: no open driver summons to a place on this flight map."
+		if not rectOf(map) or not anyNodePlaced() then return W.L["Flight map prices: this flight map is not one Wuber knows."] end
+		return W.L["Flight map prices: no open driver summons to a place on this flight map."]
 	end
 	return nil
 end

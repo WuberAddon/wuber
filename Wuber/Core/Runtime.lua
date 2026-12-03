@@ -358,7 +358,7 @@ end
 -- "just now", "2 min ago"
 function W.Ago(seconds)
 	seconds = math.max(0, math.floor(seconds or 0))
-	if seconds < 45 then return "just now" end
+	if seconds < 45 then return W.L["just now"] end
 	local m = math.floor(seconds / 60 + 0.5)
 	if m < 60 then return m .. " min ago" end
 	return math.floor(m / 60 + 0.5) .. " h ago"
@@ -575,7 +575,7 @@ local function onBlocked(addon, func)
 	if cap and QUIET[cap] then return end
 	-- each message at most once per session, even after Try again (W.RetryBlocked clears
 	-- W.blocked, not this); a block the game doesn't name ("UNKNOWN()") in plain words
-	local text = func:find("UNKNOWN", 1, true) and "the game blocked one of Wuber's actions."
+	local text = func:find("UNKNOWN", 1, true) and W.L["the game blocked one of Wuber's actions."]
 		or ("the game blocked " .. func .. ".")
 	if saidBlocked[text] then return end
 	saidBlocked[text] = true

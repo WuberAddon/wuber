@@ -136,10 +136,10 @@ local function buildMinimap()
 				and type(DR.IsOpen) == "function" and call(DR.IsOpen) == true and UI.MayPause() then
 				local paused = call(DR.IsPaused) == true
 				call(DR.SetPaused, not paused)
-				UI.Toast(paused and "Resumed: inviting riders again" or "Paused: no new invites", "info")
+				UI.Toast(paused and W.L["Resumed: inviting riders again"] or W.L["Paused: no new invites"], "info")
 				return
 			end
-			if not UI.Show("drive") then UI.Toast("Driving isn't available here", "info") end
+			if not UI.Show("drive") then UI.Toast(W.L["Driving isn't available here"], "info") end
 		else
 			UI.Toggle(nil, self)
 		end
@@ -180,7 +180,7 @@ local function buildMinimap()
 		local drive = UI.DriveSummary and UI.DriveSummary()
 		if drive then lines[#lines + 1] = { drive, "white" } end
 		if call(W.Advanced) == false then
-			lines[#lines + 1] = "Left-click: open or close. Drag: move."
+			lines[#lines + 1] = W.L["Left-click: open or close. Drag: move."]
 		else
 			lines[#lines + 1] = "Left-click: open or close. Right-click: your driver console." .. (UI.MayPause() and type(W.Drive) == "table" and type(W.Drive.IsOpen) == "function" and call(W.Drive.IsOpen) == true and " Shift-right-click: pause or resume driving." or "") .. " Drag: move."
 		end

@@ -35,18 +35,18 @@ local UI = W.UI
 ---------------------------------------------------------------------------
 
 local COACH = {
-	{ title = "Where to?", text = "Type a place, like Undercity. Only drivers who match are listed.",
+	{ title = W.L["Where to?"], text = W.L["Type a place, like Undercity. Only drivers who match are listed."],
 		target = function() return screens.home and screens.home.search end },
-	{ title = "Pick a driver", text = "Click a card to see the fare, then Request summon.",
+	{ title = W.L["Pick a driver"], text = W.L["Click a card to see the fare, then Request summon."],
 		target = function() return screens.home and screens.home.header end },
-	{ title = "Pay when you land", text = "Nothing up front. After the summon, type the fare in your driver's trade and click Trade.",
+	{ title = W.L["Pay when you land"], text = W.L["Nothing up front. After the summon, type the fare in your driver's trade and click Trade."],
 		target = function() return screens.home and screens.home.clip end },
-	{ title = "Sell summons too", text = "Warlocks and their friends can sell summons from the Drive tab.",
+	{ title = W.L["Sell summons too"], text = W.L["Warlocks and their friends can sell summons from the Drive tab."],
 		target = function()
 			for _, tab in ipairs(ui.tabs) do if tab.name == "Drive" then return tab.button end end
 			return nil
 		end },
-	{ title = "Your trips and settings", text = "Trips keeps your rides. The cog has every option; hover for tips.",
+	{ title = W.L["Your trips and settings"], text = W.L["Trips keeps your rides. The cog has every option; hover for tips."],
 		target = function() return ui.gear end },
 }
 UI.COACH = COACH
@@ -78,9 +78,9 @@ local function buildCoach()
 	b.text:SetWidth(COACH_W - 32)
 	Try(b.text, "SetWordWrap", true)
 	Try(b.text, "SetMaxLines", 0)
-	b.next = T.Pill(host, "Next", "primary", 84, 28)
+	b.next = T.Pill(host, W.L["Next"], "primary", 84, 28)
 	b.next:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -12, 10)
-	b.skip = T.Pill(host, "Skip tips", "ghost", 90, 28)
+	b.skip = T.Pill(host, W.L["Skip tips"], "ghost", 90, 28)
 	b.skip:SetPoint("RIGHT", b.next, "LEFT", -4, 0)
 	b.skip.label:SetTextColor(T.RGB("muted"))
 	safeScript(b.next, "OnClick", function()
@@ -88,8 +88,8 @@ local function buildCoach()
 		if i > #COACH then UI.EndCoach() else UI.CoachStep(i) end
 	end)
 	safeScript(b.skip, "OnClick", function() UI.EndCoach() end)
-	T.Tip(b.next, "Next tip", "Show the next tip.")
-	T.Tip(b.skip, "Skip tips", "Hide these tips. Settings > Riding > Tips > Replay shows them again.")
+	T.Tip(b.next, W.L["Next tip"], W.L["Show the next tip."])
+	T.Tip(b.skip, W.L["Skip tips"], W.L["Hide these tips. Settings > Riding > Tips > Replay shows them again."])
 	-- the thin violet outline round the thing a tip is about (never takes the mouse; design 1: flat, no glow)
 	b.ring = CreateFrame("Frame", nil, ui.win)
 	b.ring:SetFrameStrata(ui.strata or "HIGH")
@@ -175,7 +175,7 @@ function UI.CoachStep(i)
 	b.step:SetText("Tip " .. pos .. " of " .. total)
 	b.title:SetText(tip.title)
 	b.text:SetText(tip.text)
-	b.next:SetLabel(pos == total and "Got it" or "Next")
+	b.next:SetLabel(pos == total and W.L["Got it"] or W.L["Next"])
 	local tl = T.ParaLines(tip.title, "body", "bold", COACH_W - 32)
 	local xl = T.ParaLines(tip.text, T.SIZE.sub, "regular", COACH_W - 32)
 	local texth = wrapH(xl, "sub") -- (design 3) n lines of the text's own size and spacing
@@ -266,24 +266,24 @@ end)
 
 -- the common rules' lines (UI.MayOpen's reasons)
 local GATE_WHY = {
-	combat = "First-open guide: not in combat.",
-	cinematic = "First-open guide: not during a cinematic.",
-	login = "First-open guide: shows a few seconds after login.",
-	other = "First-open guide: waits for the card on screen to close.",
+	combat = W.L["First-open guide: not in combat."],
+	cinematic = W.L["First-open guide: not during a cinematic."],
+	login = W.L["First-open guide: shows a few seconds after login."],
+	other = W.L["First-open guide: waits for the card on screen to close."],
 }
 
 -- /wuber why: nil while the guide shows, once it is done (Got it or Skip tips), or when no rule
 -- holds it back; else one line naming the first of maybeCoach's rules that does. Read-only.
 function Mod.Why()
 	if ui.coaching or not W.db or W.db.coach == true then return nil end
-	if ui.coachTried then return "First-open guide: stopped for this session. The Replay button on the Login tips row of Settings, Riding, starts it again." end
+	if ui.coachTried then return W.L["First-open guide: stopped for this session. The Replay button on the Login tips row of Settings, Riding, starts it again."] end
 	local win = ui.win
-	if not (win and win:IsShown()) then return "First-open guide: it shows when you open Wuber." end
+	if not (win and win:IsShown()) then return W.L["First-open guide: it shows when you open Wuber."] end
 	if ui.splashing or ui.settingsOpen or ui.tab ~= "Ride" or ui.screen ~= "home" then
-		return "First-open guide: it shows on the Ride tab's first screen."
+		return W.L["First-open guide: it shows on the Ride tab's first screen."]
 	end
-	if rideActive() then return "First-open guide: not during a ride." end
-	if tipUp() then return "First-open guide: waiting for the tip card to close." end
+	if rideActive() then return W.L["First-open guide: not during a ride."] end
+	if tipUp() then return W.L["First-open guide: waiting for the tip card to close."] end
 	local okGate, gate = UI.MayOpen("coach")
 	if not okGate then return GATE_WHY[gate] end
 	return nil

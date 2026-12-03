@@ -459,7 +459,7 @@ local function dress(card, close)
 	card.close = T.RoundButton(top, "close", 28, "card")
 	card.close:SetPoint("TOPRIGHT", card, "TOPRIGHT", -12, -12)
 	card.close:SetScript("OnClick", function() pcall(close) end)
-	T.Tip(card.close, "Close", "Close this without changing anything else.")
+	T.Tip(card.close, W.L["Close"], W.L["Close this without changing anything else."])
 	card.body = CreateFrame("Frame", nil, card)
 	card.topPad = 56
 	local function lay()
