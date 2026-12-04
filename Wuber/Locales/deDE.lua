@@ -3550,6 +3550,7 @@ L["Block..."] = "Sperren..."
 L["%d trip"] = "%d Fahrt"
 L["%d trips"] = "%d Fahrten"
 L["Searching..."] = "Suche läuft..."
+L["usual hours, 24-hour clock: %d-%d"] = "%d-%d Uhr"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (dort sind noch nicht genug Leute, um das Portal zu klicken)."

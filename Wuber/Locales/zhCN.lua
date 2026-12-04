@@ -3549,6 +3549,7 @@ L["BINDING_NAME_CLICK WuberDriveButton:LeftButton"] = "大按钮快捷键"
 -- L["%d trip"] = "%d trip"
 -- L["%d trips"] = "%d trips"
 -- L["Searching..."] = "Searching..."
+-- L["usual hours, 24-hour clock: %d-%d"] = "usual hours, 24-hour clock: %d-%d"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " （那里还没有足够的人来点击传送门）。"

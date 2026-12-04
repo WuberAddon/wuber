@@ -124,3 +124,28 @@ test("locale rounds t: the Group Finder's Searching... line is translated", func
 	eq(c.W.GroupFinder.DRAFT_WORDS.busy, "Searching...", "English as before")
 	T.clean(w)
 end)
+
+-- Home's "Usually here ..." hours after five evening rides at the given hour, on five days
+local function usualHours(loc, hour)
+	local w, c = client(loc, { class = "MAGE" })
+	local W = c.W
+	local base = c.env.time()
+	W.db.rides, W.db.seenDrivers = {}, nil
+	for back = 1, 5 do
+		local t = os.date("*t", base)
+		W.db.rides[back] = { at = os.time({ year = t.year, month = t.month, day = t.day - back, hour = hour, min = 30 }), dest = "Undercity" }
+	end
+	local text = W.Mod("UI.Rider.Home").usualHours()
+	T.clean(w)
+	return text
+end
+
+test("locale rounds t: Home's usual hours use the 24-hour form of the shown language; English keeps 7-8pm", function()
+	eq(usualHours("deDE", 19), "19-20 Uhr", "German")
+	eq(usualHours("frFR", 19), "19h-20h", "French")
+	eq(usualHours("ptBR", 19), "19h-20h", "Portuguese")
+	eq(usualHours("esES", 19), "19-20 h", "Spanish")
+	eq(usualHours("ruRU", 19), "19:00-20:00", "Russian")
+	eq(usualHours("deDE", 23), "23-0 Uhr", "German, past midnight")
+	eq(usualHours(nil, 19), "7-8pm", "English as before")
+end)
