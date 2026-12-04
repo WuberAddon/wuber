@@ -5,8 +5,9 @@ Only the maintainer tags, uploads and publishes. Nobody else pushes a tag or mak
 ## Before you start
 1. Every pull request for the release is merged. `main` is green locally: `lua5.1 tools/check.lua`, the whole suite (`WUBER_LUA=lua5.1 bash tools/suite-par.sh .`), `lua5.1 tools/layout-check.lua`, and the scrub check `python scrub-check.py . --patterns scrub-patterns.public.txt` with 0 hits.
    Also check that every closed bug issue has a test or a ledger line: the `--issues` run in `docs/KNOWN-BUGS.md` ("Closed bug issues") must say 0 problems.
+   Languages: the full layout run includes the languages pass (nine languages, the font models of `tests/lib/locale_fonts.lua`), and the suite includes the localisation tests (`tests/localisation/`, `lng_offline_test.lua` among them). Both must be green. No in-game language run is needed unless the offline language checks report a new font or script. Then run the Lab's Auto round on one client in one language (deDE or ruRU) and switch to English and back: only after a change of Wuber's fonts, the `Tokens.lua` font code or `Locale.Font`. Details: `tools/README.md`, "Languages: the offline checks".
 2. Regenerate the generated files once, after the last merge: `lua5.1 tools/map.lua --write` (ARCHITECTURE.md), then `lua5.1 tools/map.lua --check` must pass.
-3. Play-test the build in the real game (the checks cannot show everything; see tests/README.md, "What tests cannot prove").
+3. Play-test the build in the real game (the checks cannot show everything; see tests/README.md, "What tests cannot prove"). A language round is not part of it unless the offline language checks said so (see step 1).
 
 ## Issues: labels and closing fixed issues
 

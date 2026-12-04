@@ -10,7 +10,7 @@ from PIL import ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FONTS = os.path.join(HERE, "..", "..", "Wuber", "Media", "fonts")
-RANGES = [(32, 127), (160, 384), (0x2010, 0x2070), (0x2190, 0x21FF), (0x2600, 0x2800), (0x00D7, 0x00D8)]
+RANGES = [(32, 127), (160, 384), (0x0400, 0x0500), (0x2010, 0x2070), (0x2190, 0x21FF), (0x2600, 0x2800), (0x00D7, 0x00D8)]
 
 
 def one(path):
