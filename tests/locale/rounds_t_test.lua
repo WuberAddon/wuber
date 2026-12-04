@@ -56,3 +56,18 @@ test("locale rounds t: the earnings heat map's key says less and more in the sho
 	eq(f.more:GetText(), "more", "English: more")
 	T.clean(w)
 end)
+
+test("locale rounds t: the rider menu's Block... row is translated", function()
+	local want = { deDE = "Sperren...", frFR = "Bloquer...", esES = "Bloquear...", ptBR = "Bloquear...", ruRU = "Заблокировать..." }
+	for _, loc in ipairs({ "deDE", "frFR", "esES", "ptBR", "ruRU" }) do
+		local w, c = client(loc)
+		c.W.Driver.screens.menu(c.env.UIParent)
+		ok(#c:findText(want[loc], true, true) > 0, loc .. ": the menu has " .. want[loc])
+		eq(#c:findText("Block...", true, true), 0, loc .. ": no English Block...")
+		T.clean(w)
+	end
+	local w, c = client(nil)
+	c.W.Driver.screens.menu(c.env.UIParent)
+	ok(#c:findText("Block...", true, true) > 0, "English: Block... as before")
+	T.clean(w)
+end)
