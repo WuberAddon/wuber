@@ -28,8 +28,11 @@ function X.install(L, W)
 			ride.ritual = { phase = "w", tapped = 0, need = 2, at = t }
 			w.Fire("RIDE")
 			if type(w.UI.Refresh) == "function" then w.UI.Refresh(true) end
-			-- the scene checks itself: the line is up with the right words (a shot without it would prove nothing)
 			local s = type(w.UI.state) == "table" and type(w.UI.state.screens) == "table" and w.UI.state.screens.found
+			-- (the screen redraws on the next frame: drawn now, as the shot sees it)
+			if type(s) == "table" and type(s.update) == "function" then s.update() end
+			if type(s) == "table" and type(s.queueTick) == "function" then s.queueTick() end
+			-- the scene checks itself: the line is up with the right words (a shot without it would prove nothing)
 			local sub = type(s) == "table" and s.sub
 			local want = w.Lf("%s is relogging a clicker, so there is a short wait. Your summon starts when they're ready.", "Mia")
 			if not (sub and sub:IsShown()) then return "the ride screen shows no line under the title" end
