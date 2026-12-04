@@ -206,3 +206,33 @@ test("locale rounds t: a zone the German client names in English (Winterspring) 
 	eq(zoneLabel("frFR", "Berceau-de-l'Hiver"), "Berceau-de-l'Hiver", "French: the client's own name")
 	eq(zoneLabel(nil, "Winterspring"), "Winterspring", "English: the English name, the identity")
 end)
+
+-- the Settings home's one-line summaries, every switch on, effects light, advanced on
+local function summaries(loc)
+	local w, c = client(loc)
+	local W = c.W
+	W.db.autoAccept, W.db.advertOnline, W.db.mapPins, W.db.minimapHidden = true, true, true, false
+	W.db.sound, W.db.plates, W.db.fx = true, true, "light"
+	local adv = W.Advanced
+	W.Advanced = function() return true end
+	local Find = W.Mod("UI.Settings.Find")
+	local out = { riding = Find.summary("riding"), driving = Find.summary("driving"), map = Find.summary("map"), sound = Find.summary("sound") }
+	W.Advanced = adv
+	T.clean(w)
+	return out
+end
+
+test("locale rounds t: French settings summaries make on/off agree with each switch's name", function()
+	local fr = summaries("frFR")
+	ok(fr.riding:find("Acceptation auto activée", 1, true), "auto-accept: " .. fr.riding)
+	ok(fr.driving:find("annonce activée", 1, true), "advert: " .. fr.driving)
+	ok(fr.map:find("Repères de carte activés", 1, true) and fr.map:find("minicarte activée", 1, true), "map: " .. fr.map)
+	ok(fr.sound:find("effets légers", 1, true) and fr.sound:find("badges activés", 1, true) and fr.sound:find("Son activé ", 1, true), "sound: " .. fr.sound)
+	local de = summaries("deDE")
+	ok(not de.map:find(": on", 1, true) and not de.map:find("on", 1, true), "German keeps its own plain words: " .. de.map)
+	local en = summaries(nil)
+	eq(en.map, "Map pins on · minimap on", "English map as before")
+	eq(en.sound, "Sound on · effects light · badges on", "English sound as before")
+	ok(en.riding:find("^Auto%-accept on · "), "English riding as before: " .. en.riding)
+	ok(en.driving:find(" · advert on$"), "English driving as before: " .. en.driving)
+end)
