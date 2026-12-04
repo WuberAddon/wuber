@@ -149,3 +149,15 @@ test("locale rounds t: Home's usual hours use the 24-hour form of the shown lang
 	eq(usualHours("deDE", 23), "23-0 Uhr", "German, past midnight")
 	eq(usualHours(nil, 19), "7-8pm", "English as before")
 end)
+
+test("locale rounds t: German Home's last-driver line has no double full stop after 'vor 7 Std.'", function()
+	local key = "Last driver seen %s. Drivers appear here as soon as they open."
+	local w, c = client("deDE")
+	local line = c.W.Lf(key, c.W.Ago(7 * 3600))
+	ok(line:find("vor 7 Std.", 1, true), "the time ago: " .. line)
+	ok(not line:find("..", 1, true), "no double full stop: " .. line)
+	T.clean(w)
+	w, c = client(nil)
+	eq(c.W.Lf(key, c.W.Ago(7 * 3600)), "Last driver seen " .. c.W.Ago(7 * 3600) .. ". Drivers appear here as soon as they open.", "English as before")
+	T.clean(w)
+end)
