@@ -41,7 +41,7 @@ local PINS = {
 		rank = 2,
 		api = ":Hide",
 		ledgerCalls = 631,
-		wuberFirst = "Wuber/Theme/Tokens.lua", wuberText = "f:Hide()",
+		wuberFirst = "Wuber/Theme/Tokens.lua", wuberText = "f:Hide()", wuberAfter = "local function probeWidth()",
 		harness = "tests/harness.lua",
 		harnessToken = "function Region:Hide()",
 		blizzDoc = "Blizzard_APIDocumentationGenerated/SimpleFrameAPIDocumentation.lua:687",
