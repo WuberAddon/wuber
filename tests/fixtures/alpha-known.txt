@@ -1,11 +1,12 @@
 # (BRIEF24 F1) Wuber lines the alpha hold flags since the fake also holds a texture's own SetAlpha under an
 # Alpha animation (the game ignores it there). The round's brief said: report them, fix none this round.
 # tests/ui/alpha_test.lua and tests/lab_photo.lua skip these; any other line still fails them.
-# Remove a line here when its fix lands. A moved line (new line number) fails until listed or fixed.
-Wuber/FX/Effects.lua:554
-Wuber/FX/Effects.lua:571
-Wuber/FX/Effects.lua:590
-Wuber/Theme/Tokens.lua:969
-Wuber/UI/Driver/Build.lua:559
-Wuber/UI/Driver/Draw.lua:228
-Wuber/Theme/Tokens.lua:1057
+# Remove a line here when its fix lands. Each line is "<file> | <statement text>" (tests/lib/srctext.lua finds its
+# line number), so a line that only moves stays known; a changed statement fails until listed again or fixed.
+Wuber/FX/Effects.lua | book.glow:SetAlpha(a)
+Wuber/FX/Effects.lua | book.glint:SetAlpha(k)
+Wuber/FX/Effects.lua | m:SetAlpha(0.35 + 0.45 * (depth + 1) / 2)
+Wuber/Theme/Tokens.lua | for _, t in pairs(self.parts) do t:SetAlpha(a) end
+Wuber/UI/Driver/Build.lua | for i = 1, MAX_ROWS do
+Wuber/UI/Driver/Draw.lua | self.shine:SetAlpha(0.25 * math.sin(math.pi * p))
+Wuber/Theme/Tokens.lua | for _, t in ipairs(self.parts) do t:SetVertexColor(r, g, b, a) end

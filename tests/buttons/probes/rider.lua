@@ -1,5 +1,7 @@
 -- tests/buttons/probes/rider.lua: one probe row per control returned by Lib.controls on
 -- home, home_search, home_empty, home_bounty, confirm, worldmap, done_paid, done_unpaid, raincheck.
+-- (anchors) srcMatch names a control's source line by its statement text (tests/lib/srctext.lua), never a line number
+local S = dofile((debug.getinfo(1, "S").source:gsub("^@", ""):gsub("buttons[/\\]probes[/\\][%w_]+%.lua$", "")) .. "lib/srctext.lua")
 local function ok(cond, msg)
 	if not cond then error(msg or "probe assertion failed", 2) end
 end
@@ -41,7 +43,7 @@ return {
 	},
 	{
 		id = "[circle] <Button> @Window.lua",
-		srcMatch = "Window%.lua:833",
+		srcName = "Window.lua close", srcMatch = S.src("Wuber/UI/Window.lua", 'local close = T.RoundButton(top, "close"'),
 		on = "home",
 		does = "Clicking the window close button hides the Wuber window.",
 		check = function(ctx)
@@ -50,7 +52,7 @@ return {
 	},
 	{
 		id = "[circle] <Button> @Window.lua",
-		srcMatch = "Window%.lua:880",
+		srcName = "Window.lua gear", srcMatch = S.src("Wuber/UI/Window.lua", 'local gear = T.RoundButton(top, "gear"'),
 		on = "home",
 		does = "Clicking the settings gear button opens the Settings overlay.",
 		check = function(ctx)

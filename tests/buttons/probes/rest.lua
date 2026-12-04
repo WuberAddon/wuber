@@ -4,6 +4,8 @@
 -- Note: Lib.show("shift") returns false ("no shift in the demo log"), so shift
 -- produces no controls in the walk.
 
+-- (anchors) srcMatch names a control's source line by its statement text (tests/lib/srctext.lua), never a line number
+local S = dofile((debug.getinfo(1, "S").source:gsub("^@", ""):gsub("buttons[/\\]probes[/\\][%w_]+%.lua$", "")) .. "lib/srctext.lua")
 local function findControl(Lib, ctx, id, srcMatch)
 	for _, ctl in ipairs(Lib.controls(ctx)) do
 		if ctl.id == id and (not srcMatch or ctl.src:find(srcMatch)) then
@@ -20,7 +22,7 @@ return {
 	-- Window header, tab bar, and phone chrome controls (probed once on home)
 	{
 		id = "[circle] <Button> @Window.lua",
-		srcMatch = "Window%.lua:833",
+		srcName = "Window.lua close", srcMatch = S.src("Wuber/UI/Window.lua", 'local close = T.RoundButton(top, "close"'),
 		on = "home",
 		does = "Close button hides the Wuber window.",
 		before = function(ctx)
@@ -33,7 +35,7 @@ return {
 	},
 	{
 		id = "[circle] <Button> @Window.lua",
-		srcMatch = "Window%.lua:880",
+		srcName = "Window.lua gear", srcMatch = S.src("Wuber/UI/Window.lua", 'local gear = T.RoundButton(top, "gear"'),
 		on = "home",
 		does = "Gear button opens the Settings panel.",
 		before = function(ctx)
@@ -295,7 +297,7 @@ return {
 	-- Help and Help Bug screens (help, help_bug)
 	{
 		id = "[circle] <Button> @Panel.lua",
-		srcMatch = "Panel%.lua:866",
+		srcName = "Panel.lua Help back", srcMatch = S.src("Wuber/UI/Settings/Panel.lua", 'local back = T.RoundButton(p, "back", 32, "card")', "local function buildHelp(win)"),
 		on = "help",
 		does = "Help back button closes the Help panel.",
 		before = function(ctx)
@@ -308,7 +310,7 @@ return {
 	},
 	{
 		id = "[circle] <Button> @Panel.lua",
-		srcMatch = "Panel%.lua:115",
+		srcName = "Panel.lua Settings back", srcMatch = S.src("Wuber/UI/Settings/Panel.lua", 'local back = T.RoundButton(p, "back", 32, "card")', "st.builtKey = W.myKey"),
 		on = "help",
 		skip = "covered by help.panel (Settings back button underneath Help)",
 	},

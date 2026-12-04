@@ -601,14 +601,21 @@ H.alphaHeld = alphaHeld
 H.ALPHA_HOLD = os.getenv("WUBER_ALPHA_HOLD") or "anim"
 H.ALPHA_REPORT = os.getenv("WUBER_ALPHA_REPORT")
 H.alphaReported = {}
--- tests/fixtures/alpha-known.txt: held lines reported for the next round, skipped by the held-line checks
+-- tests/fixtures/alpha-known.txt: held lines reported for the next round, skipped by the held-line checks. A line
+-- is "<file> | <statement text>"; tests/lib/srctext.lua turns it into the "<file>:<n>" the checks report, so a line
+-- that only moves stays known (a statement no longer there is simply not known: its held line fails as before)
 H.alphaKnown = {}
 do
 	local f = io.open("tests/fixtures/alpha-known.txt", "r")
 	if f then
+		local SRC = dofile(here .. "/lib/srctext.lua")
 		for l in f:lines() do
 			l = l:gsub("%s+$", "")
-			if l ~= "" and not l:find("^#") then H.alphaKnown[l] = true end
+			if l ~= "" and not l:find("^#") then
+				local rel, text = l:match("^(%S+) | (.+)$")
+				local n = rel and SRC.find(rel, text)
+				if n then H.alphaKnown[rel .. ":" .. n] = true elseif not rel then H.alphaKnown[l] = true end
+			end
 		end
 		f:close()
 	end

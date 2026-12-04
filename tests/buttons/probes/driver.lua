@@ -1,6 +1,8 @@
 -- tests/buttons/probes/driver.lua: one probe row per control returned by Lib.controls on the 13 driver screens.
 -- Screens: console_open, console_closed, button_waiting, row_marks, note, customers, customers_queued,
 -- crew, raid, demand, pvp, wizard_notlock, wizard_summoner.
+-- (anchors) srcMatch names a control's source line by its statement text (tests/lib/srctext.lua), never a line number
+local S = dofile((debug.getinfo(1, "S").source:gsub("^@", ""):gsub("buttons[/\\]probes[/\\][%w_]+%.lua$", "")) .. "lib/srctext.lua")
 local function hasText(ctx, needle)
 	for _, t in ipairs(ctx.c:visibleTexts()) do
 		if tostring(t):find(needle, 1, true) then return true end
@@ -25,7 +27,7 @@ return {
 		skip = "secure button: WuberDriveButton runs a game macro or secure action, never clicked" },
 	{ id = "Open <Button> @Build.lua", on = "console_open",
 		skip = "covered by secure button WuberGoButton in this state, never clicked" },
-	{ id = "(no label) Build.lua <Frame> @Build.lua", srcMatch = "Build%.lua:364", on = "console_open",
+	{ id = "(no label) Build.lua <Frame> @Build.lua", srcName = "Build.lua slot", srcMatch = S.src("Wuber/UI/Driver/Build.lua", 'local slot = CreateFrame("Frame", nil, v)'), on = "console_open",
 		skip = "covered by secure button WuberDriveButton in this state, never clicked" },
 	{ id = "Closed <Frame> @Build.lua", on = "note",
 		skip = "covered by the Note sheet backdrop in this state" },
@@ -54,13 +56,13 @@ return {
 			local ui = ctx.W.UI and ctx.W.UI.state
 			return ui and ui.win and not ui.win:IsShown(), "expected Wuber window to hide"
 		end },
-	{ id = "[circle] <Button> @Window.lua", srcMatch = "Window%.lua:833", on = "console_open",
+	{ id = "[circle] <Button> @Window.lua", srcName = "Window.lua close", srcMatch = S.src("Wuber/UI/Window.lua", 'local close = T.RoundButton(top, "close"'), on = "console_open",
 		does = "Closes the Wuber window via the header close button.",
 		check = function(ctx)
 			local ui = ctx.W.UI and ctx.W.UI.state
 			return ui and ui.win and not ui.win:IsShown(), "expected Wuber window to close"
 		end },
-	{ id = "[circle] <Button> @Window.lua", srcMatch = "Window%.lua:880", on = "console_open",
+	{ id = "[circle] <Button> @Window.lua", srcName = "Window.lua gear", srcMatch = S.src("Wuber/UI/Window.lua", 'local gear = T.RoundButton(top, "gear"'), on = "console_open",
 		does = "Opens Settings from the header gear button.",
 		check = function(ctx)
 			return ctx.W.UI.SettingsShown() == true, "expected SettingsShown() == true"
@@ -117,7 +119,7 @@ return {
 			local sh = ctx.W.Driver.ui and ctx.W.Driver.ui.sheets and ctx.W.Driver.ui.sheets.sheet
 			return sh and sh.frame and sh.frame:IsShown() == true, "expected price/place sheet to be shown"
 		end },
-	{ id = "(no label) Build.lua <Frame> @Build.lua", srcMatch = "Build%.lua:151", on = "console_open",
+	{ id = "(no label) Build.lua <Frame> @Build.lua", srcName = "Build.lua today", srcMatch = S.src("Wuber/UI/Driver/Build.lua", 'local today = CreateFrame("Frame", nil, s)'), on = "console_open",
 		does = "Opens the Earnings screen when clicking today's takings.",
 		check = function(ctx)
 			local scr = ctx.W.UI.drive and ctx.W.UI.drive.screens and ctx.W.UI.drive.screens.earnings
@@ -169,7 +171,7 @@ return {
 			local sh = ctx.W.Driver.ui and ctx.W.Driver.ui.sheets and ctx.W.Driver.ui.sheets.note
 			return sh and sh.field and sh.field.edit:HasFocus() == true, "expected Note EditBox to have focus"
 		end },
-	{ id = "(no label) Customers.lua <EditBox> @Customers.lua", srcMatch = "Customers%.lua:534", on = "note",
+	{ id = "(no label) Customers.lua <EditBox> @Customers.lua", srcName = "Customers.lua note field", srcMatch = S.src("Wuber/UI/Driver/Customers.lua", "s.field = T.Field(b, 320, 92"), on = "note",
 		does = "Focuses the Note EditBox directly.",
 		check = function(ctx)
 			local sh = ctx.W.Driver.ui and ctx.W.Driver.ui.sheets and ctx.W.Driver.ui.sheets.note
@@ -209,7 +211,7 @@ return {
 			local scr = ctx.W.UI.drive and ctx.W.UI.drive.screens and ctx.W.UI.drive.screens.customers
 			return scr and scr.search and scr.search.edit:HasFocus() == true, "expected Customers search EditBox to have focus"
 		end },
-	{ id = "(no label) Customers.lua <EditBox> @Customers.lua", srcMatch = "Customers%.lua:863", on = "customers",
+	{ id = "(no label) Customers.lua <EditBox> @Customers.lua", srcName = "Customers.lua search", srcMatch = S.src("Wuber/UI/Driver/Customers.lua", "s.search = T.Field(c, INNER, 32"), on = "customers",
 		does = "Focuses the Customers search EditBox directly.",
 		check = function(ctx)
 			local scr = ctx.W.UI.drive and ctx.W.UI.drive.screens and ctx.W.UI.drive.screens.customers

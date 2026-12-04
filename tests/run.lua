@@ -731,15 +731,19 @@ test("module headers: every hook slot a header says another module sets is set t
 	eq(#bad, 0, "hook slots nothing sets: " .. list(bad))
 end)
 
--- Wuber never mentions the separate network test addon, not even in a comment
+-- Wuber never mentions the separate network test addon, not even in a comment: every string and every comment is
+-- read word by word; a name in the code (a local called lab) is no mention (tests/lib/srctext.lua pieces)
 test("Wuber never mentions the lab, not even in comments", function()
+	local SRC = dofile(dir .. "/lib/srctext.lua")
+	local function names(text) return SRC.hasWord(text, "lab") or SRC.hasWord(text, "wuberlab") end
+	-- the scanner works (a check that can't scan proves nothing): the comment and the string, not the code name
+	local seen = {}
+	for _, p in ipairs(SRC.pieces('local lab = labs -- see the Lab\nx = "WuberLab"')) do if names(p.text) then seen[#seen + 1] = p.kind end end
+	eq(table.concat(seen, ","), "comment,string", "the scanner reads comments and strings, not names")
 	local hits = {}
 	for _, file in ipairs((H.tocFiles("Wuber"))) do
-		local n = 0
-		for line in ((readFile(H.ADDONS.Wuber .. "/" .. file) or "") .. "\n"):gmatch("([^\n]*)\n") do
-			n = n + 1
-			local l = line:lower()
-			if l:find("%f[%a]lab%f[%A]") or l:find("%f[%a]wuberlab%f[%A]") then hits[#hits + 1] = file .. ":" .. n end
+		for _, p in ipairs(SRC.pieces(readFile(H.ADDONS.Wuber .. "/" .. file) or "")) do
+			if names(p.text) then hits[#hits + 1] = file .. ":" .. p.line end
 		end
 	end
 	eq(#hits, 0, "lines naming the lab: " .. list(hits))
