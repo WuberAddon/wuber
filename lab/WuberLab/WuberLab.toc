@@ -49,5 +49,6 @@ CallLog.lua
 SlideCheck.lua
 AutoLayout.lua
 AutoLayout2.lua
+LangRound.lua
 # Bindings.xml (the Huh key) is loaded by the game itself from this folder: it is not listed as a file here
 Panel.lua

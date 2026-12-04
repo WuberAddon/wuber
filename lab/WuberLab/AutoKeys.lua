@@ -109,7 +109,10 @@ local function swallowers(W)
 	return out
 end
 
+-- (job 4578) during the Auto check the tour's catcher covers the screen: a real press cannot land on the box, so where the real
+-- cursor rests must not turn the row into "skip" (cursor-independent; the fake game lists the frames under the catcher too)
 local function overBox(box)
+	if L.photo then return false end
 	local foci
 	if type(GetMouseFoci) == "function" then
 		local ok, list = pcall(GetMouseFoci)
@@ -147,7 +150,10 @@ local function pressElsewhere(W)
 			end
 		end
 	end
-	walk(up, 0)
+	L.photoOwnPress = true -- (job 4578) this press is ours: Photo.lua lets it reach Wuber while the real mouse's are held back
+	local okW, errW = pcall(walk, up, 0)
+	L.photoOwnPress = nil
+	if not okW then error(errW, 0) end
 	return hidden
 end
 
