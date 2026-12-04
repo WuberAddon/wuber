@@ -3,7 +3,7 @@
 --   UI.DoAction. (design 4, C) A back chevron at its top left (s.back) shows Home with the tabs; the ride carries on.
 -- API: UI.DoAction, UI.FlexText, UI.RitualText
 -- Internals: buildFound, invitePending, buildKitchen, kitchenTick, passTick, verAtLeast, founderLook,
---   fitHeader (Mod.fitHeader)
+--   fitHeader (Mod.fitHeader), Mod.crewWait (2.5.2: the summon waits for a clicker)
 -- Uses: UI.Kit, UI.Secure, UI.Rider.HomeMap, UI.Rider.Confirm, UI.Rider.Booking
 -- Later: UI.Share (the share pill's registration, at run time)
 -- Events: listens Listen RITUAL; fires (none)
@@ -202,7 +202,7 @@ function UI.RitualText(rv)
 	local phase = S(g.phase)
 	local tapped, need = math.max(0, math.min(9, N(g.tapped) or 0)), math.max(0, math.min(9, N(g.need) or 2))
 	local caster = S(g.caster) and W.Short(S(g.caster)) or rv.short
-	if phase == "q" then
+	if phase == "q" or phase == "w" then -- (2.5.2: w, the summon waits for a clicker; the line under the title says so)
 		local pos = N(rv.position)
 		return W.L["In the queue"] .. ((pos and pos >= 1) and (" · " .. ordinal(pos)) or ""), 0, need
 	elseif phase == "t" then
@@ -892,7 +892,9 @@ local function buildFound(body)
 	local function liveY(n, plain)
 		local live = s.mode == "live"
 		local lift = (not plain and live and not s.sub:IsShown()) and NO_SUB_LIFT or 0
-		return -(HEAD_H + n + (live and s.drop or 0)) + lift
+		-- (2.5.2) a second line that wraps (the crew wait line, s.subExtra): what is under it moves down by as much
+		local push = (not plain and live and s.sub:IsShown()) and (s.subExtra or 0) or 0
+		return -(HEAD_H + n + (live and s.drop or 0) + push) + lift
 	end
 
 	-- the two looks: "live" (on the way) or "pay" (arrived)
@@ -962,6 +964,8 @@ local function buildFound(body)
 		local paying = rv.state == "arrived" or rv.state == "paying"
 		s.layout(paying and "pay" or "live")
 		local title, sub, headText, tipText = foundTexts(rv)
+		-- (2.5.2) the summon waits while the driver logs in a clicker (G phase w): say why, with no time promised
+		if Mod.crewWait(rv) then sub = W.Lf("%s is relogging a clicker, so there is a short wait. Your summon starts when they're ready.", rv.short) end
 		if rv.raw and W.Plain(rv.raw.waitingOut) == true and rv.rank < RIDE_RANK.summoning then
 			sub = W.L["Your driver will wait until you're out."]
 		end
@@ -978,6 +982,10 @@ local function buildFound(body)
 		-- (fix round, ING-09/5) in the pay look the line under the title stops short of the map strip's rider dot (at the
 		-- middle) and wraps, rather than hiding the dot
 		s.sub:SetWidth(s.mode == "pay" and math.min(INNER, (INNER + 2 * PAD) / 2 - 32 - PAD) or INNER)
+		-- (2.5.2) the crew wait line wraps: what is under it moves down by what passes one line (21: the room above the step
+		-- nodes' rings) and the portal takes the rest of the room (stackBottom); every other line keeps its place
+		local wraps = s.mode == "live" and s.sub:IsShown() and Mod.crewWait(rv)
+		s.subExtra = wraps and math.max(0, math.ceil((N(s.sub:GetStringHeight()) or 0) - 21)) or 0
 		if paying then
 			-- (#30) the narrow line can wrap to three: the step bar moves down with it, the words stay whole
 			local subH = s.sub:IsShown() and (N(s.sub:GetStringHeight()) or 0) or 0
@@ -1271,7 +1279,7 @@ local function buildFound(body)
 		local both = q:IsShown()
 		if s.alertHead then seen(both and 312 or 270, s.alert, 72) end
 		seen(s.alertHead and (both and 394 or 350) or 350, s.pass, 16)
-		return low - lift
+		return low - lift + (s.sub:IsShown() and (s.subExtra or 0) or 0)
 	end
 
 	-- with the portal up the map strip is hidden altogether: its picture, shade, pins, route and you dot go clear
@@ -1374,6 +1382,7 @@ local function buildFound(body)
 			left = eta - (now() - s.qAt)
 		end
 		local where = pos == 1 and W.L["You're next"] or W.Lf("You're %s in line", ordinal(pos))
+		if left and Mod.crewWait(rv) then left = nil end -- (2.5.2) no countdown while the summon waits for a clicker
 		if left then
 			left = math.max(0, math.floor(left + 0.5))
 			local when = left <= 0 and W.L["any moment now"] or (left < 60 and W.L["under a minute"] or W.Lf("about %d min", math.ceil(left / 60)))
@@ -1471,6 +1480,13 @@ function UI.DoAction(what)
 		end
 	end
 	UI.Refresh(true)
+end
+
+-- (2.5.2) the driver's last G says the summon waits for a clicker to log in (phase w), before the summon starts
+-- (Drive.Kitchen sends w only while it is so). Here at the end, so the labels above keep their line numbers.
+function Mod.crewWait(rv)
+	local g = rv and rv.raw and rv.raw.ritual
+	return type(g) == "table" and g.phase == "w" and (N(rv.rank) or 0) < RIDE_RANK.summoning
 end
 
 -- the live tracker moved on (Net.Portal's G): redraw the Found screen

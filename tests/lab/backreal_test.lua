@@ -58,7 +58,7 @@ end)
 
 -- guard: tests a new Lab Auto check (BACK-REAL) that the base does not have; failing-first copies no lab/ files, so it skips on the base
 test("lab backreal: BACK-REAL says look when the header strip covers the arrow again (the hit rect fix undone)", function()
-	local find, repl = "top:SetHitRectInsets(inset, 0, 0, 0)", "top:SetHitRectInsets(0, 0, 0, 0)"
+	local find, repl = "top:SetHitRectInsets(inset, rinset, 0, 0)", "top:SetHitRectInsets(0, rinset, 0, 0)"
 	local hit = false
 	local function rewrite(addon, f, text)
 		if addon ~= "Wuber" or not f:gsub("\\", "/"):find("UI/Window.lua", 1, true) then return text end

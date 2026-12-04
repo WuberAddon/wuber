@@ -24,6 +24,7 @@
 --     UI.HeadPush(frame)   frame is a pushed page (a back chevron and a title in the header zone): while it is
 --                          visible the cog is hidden (chevron, title, x). UI.HeadPush() looks again -> is any up
 --     UI.HeadControl(frame) frame is a page control in the header zone (the Drive Sell / Raid switch): the drag strip leaves it free
+--                          (frame, "right"): a control at the right end (a pushed page's own x): the strip ends left of it
 --     UI.HeadHit()         sets where the drag strip's hit rect starts (right of the visible registered controls, and the back
 --                          chevrons, drawn inside the window and not cut off; always HEAD.dragMin short of the round buttons)
 --                          -> the inset; called by HeadPush, a control's show and hide, and when a page slide ends
@@ -345,6 +346,7 @@ end
 -- chevrons of the pushed pages count by themselves) plus HEAD.hitGap, and from the window's left edge when none shows.
 -- One place: called by HeadPush (a page came or went) and by a registered control's show, hide and move.
 local headControls = {}
+local headRight = {} -- (#288) registered controls the strip ends before (its hit rect is cut from the right)
 -- true when a clipping ancestor of frame cuts the point (x, y) off (the game does not draw or hit it there)
 local function cutOff(frame, x, y)
 	local p = frame.GetParent and frame:GetParent()
@@ -357,8 +359,9 @@ local function cutOff(frame, x, y)
 	end
 	return false
 end
-function UI.HeadControl(frame)
+function UI.HeadControl(frame, side)
 	if type(frame) ~= "table" or type(frame.IsVisible) ~= "function" then return end
+	if side == "right" then headRight[frame] = true end
 	for i = 1, #headControls do if headControls[i] == frame then return end end
 	headControls[#headControls + 1] = frame
 end
@@ -369,7 +372,7 @@ function UI.HeadHit()
 	for i = 1, #headControls do list[#list + 1] = headControls[i] end
 	backButtons(list)
 	local wl, wt, wr, wb = N(win:GetLeft()), N(win:GetTop()), N(win:GetRight()), N(win:GetBottom())
-	local inset = 0
+	local inset, rinset = 0, 0
 	for _, c in ipairs(list) do
 		if c.IsVisible and c:IsVisible() and wl and wt and wr and wb then
 			local l, r, t, b = N(c:GetLeft()), N(c:GetRight()), N(c:GetTop()), N(c:GetBottom())
@@ -379,7 +382,8 @@ function UI.HeadHit()
 				-- stands far right), not cut off by a clipping ancestor, and in the header zone (a switch that fell to a
 				-- row of its own is not)
 				if cx >= wl and cx <= wr and cy <= wt and cy >= wb and cy > wt - HEAD.h and not cutOff(c, cx, cy) then
-					inset = math.max(inset, r - wl + HEAD.hitGap)
+					if headRight[c] then rinset = math.max(rinset, wr - l + HEAD.hitGap)
+					else inset = math.max(inset, r - wl + HEAD.hitGap) end
 				end
 			end
 		end
@@ -387,9 +391,10 @@ function UI.HeadHit()
 	-- the strip keeps at least HEAD.dragMin to the left of the round buttons: it can always start a drag
 	local room = math.max(UI.HeadRoom(), UI.HeadRoom("side"))
 	inset = math.max(0, math.min(inset, (N(top:GetWidth()) or (wr - wl)) - room - HEAD.dragMin))
-	if top.wuberHitLeft ~= inset then
-		top.wuberHitLeft = inset
-		top:SetHitRectInsets(inset, 0, 0, 0)
+	rinset = math.max(0, math.min(rinset, (N(top:GetWidth()) or (wr - wl)) - inset - HEAD.dragMin))
+	if top.wuberHitLeft ~= inset or top.wuberHitRight ~= rinset then
+		top.wuberHitLeft, top.wuberHitRight = inset, rinset
+		top:SetHitRectInsets(inset, rinset, 0, 0)
 	end
 	return inset
 end

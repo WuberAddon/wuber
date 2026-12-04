@@ -2017,6 +2017,7 @@ L["Waiting for %s to come back online: driving goes on by itself."] = "等待 %s
 L["Keep driving with clickers offline"] = "点击者离线时继续营业"
 L["For power users: stay open and take riders while your clickers are logged out. Log them in when a rider is waiting; nothing is summoned until enough of them can click."] = "高级用户：点击者下线时也保持营业并接收乘客。有乘客等待时再让他们上线；在足够多的人能点击之前不会召唤任何人。"
 L["Clickers offline: log in %s to summon riders."] = "点击者离线：请登录%s以召唤乘客。"
+L["%s is relogging a clicker, so there is a short wait. Your summon starts when they're ready."] = "%s 正在重新登录一名点击者，所以需要稍等。准备好后就会开始召唤你。"
 L["is not a Warlock"] = "不是术士"
 L["does not know the summoning spell"] = "不会召唤法术"
 L["has no Soul Shards"] = "没有灵魂碎片"

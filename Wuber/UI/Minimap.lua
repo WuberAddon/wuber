@@ -1,10 +1,10 @@
 -- Module: UI.Minimap
 -- Purpose: The minimap button (UI.FlashMinimap, UI.RefreshMinimap, UI.MayPause).
 -- API: UI.MayPause, UI.FlashMinimap, UI.RefreshMinimap
--- Internals: buildMinimap, placeMinimap, refreshMinimap
+-- Internals: buildMinimap, placeMinimap, refreshMinimap, hookDriveButton
 -- Uses: UI.Kit
 -- Later: (none)
--- Events: listens On PLAYER_REGEN_ENABLED, Listen DRIVE, FOLD; fires (none)
+-- Events: listens On PLAYER_REGEN_ENABLED, Listen DRIVE, FOLD, the big button's place (DR.Button.onPlace); fires (none)
 -- Standalone: no
 -- Test: tests/ui/minimap_test.lua
 -- From: UI.lua 4962-5095 (Wuber 2.2.1)
@@ -90,9 +90,31 @@ local function placeMinimap(b)
 	local baseDeg = N(W.db and W.db.minimapAngle) or 215
 	local r = ((N(Minimap:GetWidth()) or 140) / 2) + 10
 	local deg = b.dragging and baseDeg or dodgeAngle(b, baseDeg, r)
+	-- (placed again on every big-button place, see hookDriveButton) the same spot and still on the minimap: nothing to move
+	local at = ("%.2f:%.2f"):format(deg, r)
+	local _, rel = b:GetPoint(1)
+	if b.wuberAt == at and rel == Minimap then return end
+	b.wuberAt = at
 	local angle = math.rad(deg)
 	b:ClearAllPoints()
 	b:SetPoint("CENTER", Minimap, "CENTER", math.cos(angle) * r, math.sin(angle) * r)
+end
+
+-- The icon lies above the floating big button (DIALOG over its MEDIUM): it looks for a clear place again each
+-- time the button is placed (DR.Button.onPlace, chained as Console.lua and Mini.lua do), not only on the DRIVE
+-- and FOLD events, so the button floating onto the icon's place (the window shut, a size of 2.2) is never left
+-- under the icon until the next event or the 0.6 s settle.
+local function hookDriveButton()
+	local DR = W.Drive
+	local B = type(DR) == "table" and DR.Button
+	if type(B) ~= "table" or B.wuberMinimapHook then return end
+	local before = B.onPlace
+	B.onPlace = function(...)
+		if type(before) == "function" then pcall(before, ...) end
+		local b = ui.minimap
+		if b and not b.dragging then W.Safe("minimap", placeMinimap, b) end
+	end
+	B.wuberMinimapHook = true
 end
 
 -- Whether this character may pause the crew (not a helper: review #17)
@@ -108,7 +130,8 @@ local function buildMinimap()
 	local b = CreateFrame("Button", "WuberMinimapButton", Minimap)
 	ui.minimap = b
 	b:SetSize(32, 32)
-	b:SetFrameStrata("MEDIUM")
+	-- above the window (HIGH): a window dragged over the minimap must not swallow the click that closes it
+	b:SetFrameStrata("DIALOG")
 	b:SetFrameLevel(8)
 	b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	b:RegisterForDrag("LeftButton")
@@ -194,6 +217,7 @@ local function buildMinimap()
 		self.hover:Hide()
 		T.TipHide(self)
 	end)
+	hookDriveButton()
 	placeMinimap(b)
 	if W.db and W.db.minimapHidden then b:Hide() end
 end
@@ -232,6 +256,7 @@ end
 local function refreshMinimap()
 	local b = ui.minimap
 	if not b then return end
+	hookDriveButton()
 	if not b.dragging then schedulePlace() end
 	local open = false
 	for _, d in ipairs(UI.Drivers()) do

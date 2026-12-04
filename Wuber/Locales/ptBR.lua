@@ -2025,6 +2025,7 @@ L["Waiting for %s to come back online: driving goes on by itself."] = "Esperando
 L["Keep driving with clickers offline"] = "Continuar dirigindo com os clicadores offline"
 L["For power users: stay open and take riders while your clickers are logged out. Log them in when a rider is waiting; nothing is summoned until enough of them can click."] = "Para usuários avançados: fique aberto e aceite passageiros enquanto seus clicadores estão deslogados. Entre com eles quando um passageiro estiver esperando; ninguém é invocado até que clicadores suficientes possam clicar."
 L["Clickers offline: log in %s to summon riders."] = "Clicadores offline: entre com %s para invocar passageiros."
+L["%s is relogging a clicker, so there is a short wait. Your summon starts when they're ready."] = "%s está reconectando um clicador, então há uma breve espera. Sua evocação começa assim que estiver tudo pronto."
 L["is not a Warlock"] = "não é Bruxo"
 L["does not know the summoning spell"] = "não conhece o feitiço de evocação"
 L["has no Soul Shards"] = "não tem Fragmentos de Alma"

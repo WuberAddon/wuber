@@ -255,6 +255,12 @@ local function buildStory(host)
 		st:HookScript("OnHide", function() pcall(UI.HeadPush) end)
 	end
 	st.close:SetFrameLevel((N(st:GetFrameLevel()) or 0) + 6)
+	-- (#288) the x lies in the header zone, under the window's drag strip: the strip ends left of it (UI.HeadHit)
+	if UI.HeadControl then
+		UI.HeadControl(st.close, "right")
+		st.close:HookScript("OnShow", function() pcall(UI.HeadHit) end)
+		st.close:HookScript("OnHide", function() pcall(UI.HeadHit) end)
+	end
 	safeScript(st.close, "OnClick", function() Mod.Close() end)
 	T.Tip(st.close, W.L["Close"], W.L["Back to your trips."])
 	-- the slide (moved by translation and alpha only)
