@@ -92,13 +92,6 @@ local EXPECTED_RED = {
 	["drive button title|Raid summons stopped|deDE"] = "305 / 304",
 	["drive button title|Waiting for %s to accept|deDE"] = "311 / 304",
 	["drive button title|Waiting for %s to accept|frFR"] = "321 / 304",
-	-- place: no Heard overlay, the Whisper pill cannot be scrolled wholly into the list (a scroll matter, not the pill's size)
-	["place|Heard|deDE"] = "no overlay: the Whisper pill's bottom 219.6 is under the list's clip 233.6 after scrolling",
-	["place|Heard|esES"] = "no overlay: the Whisper pill's bottom 219.6 is under the list's clip 233.6 after scrolling",
-	["place|Heard|esMX"] = "no overlay: the Whisper pill's bottom 219.6 is under the list's clip 233.6 after scrolling",
-	["place|Heard|frFR"] = "no overlay: the Whisper pill's bottom 219.6 is under the list's clip 233.6 after scrolling",
-	["place|Heard|koKR"] = "no overlay: the Whisper pill's bottom 219.6 is under the list's clip 233.6 after scrolling",
-	["place|Heard|ptBR"] = "no overlay: the Whisper pill's bottom 219.6 is under the list's clip 233.6 after scrolling",
 }
 
 ---------------------------------------------------------------------------
