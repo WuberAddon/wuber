@@ -49,6 +49,22 @@ screenshot file). `python tools\steps2lua.py --auto STEPS-x-SOLO.md` writes the 
 Auto check cannot do. Everything else: **AUTO-CHECK.md** (its last section, 22 Nov: seven more screens in `AutoSteps2.lua`, the Steps note keeps its ticks through a Reload, and `tools\steps2lua.py` now REFUSES a steps file that is long-winded, has two checks in a step or a bug code in its words). New files `AutoCheck.lua` and `AutoSteps.lua`: restart the
 game once. Offline test: `lua5.1 test/autocheck_test.lua [quick]` (Wuber's fake game, the 2.3.4 tree by default).
 
+## The language run (job 4579): the Auto round in a few minutes per language
+The maintainer runs the Auto round once per language, nine times. On a client whose language Wuber shows, the Lab bar's
+Auto round button (`/lab round`, or `/lab round lang` anywhere) is the LANGUAGE RUN: it walks only `L.LANG_RUN`
+(LangRound.lua: 90 of the 255 screens, each with its checks and screenshots), adds LNG-0 "Wuber loaded in this language
+without errors" (`L.LangLoadCheck`: Wuber, its language module and window are there, no Lua error naming Wuber's folder
+since the Lab loaded), answers LNG-1..9, 12, 13 on their screens, then the English switch and back (LNG-10, LNG-11) as
+before. Estimated walk about 3.5 minutes instead of about 10 (plus the two Reload clicks). The last chat line says
+"Language run finished ..., N min SS s" (`WuberLabDB.roundMode.took`); the report is `WuberLabDB.autoCheck` with
+`lang = true, mode = "lang"`, so lang-round-results.lua, the reader prompts and lang-summary.py read it unchanged.
+Kept: screens whose words come from the language files and can run long (home, search, booking, pay, Drive console and its
+pills, Crew and the setup, Earnings, Messages and the editor, Settings pages, Help, the bug window, the floating console,
+What's new, long-text and clipping screens, the simple layout, the language row). Skipped: button presses, key checks,
+the speed pass, combat/trade/passive checks, maps, demo names and numbers, screens that show the same words as a kept one.
+The whole round stays: `/lab round full` (or the Lab bar's More > Full Auto round); an English client's default is the whole
+round. The per-screen keep/skip table with timings is in the job report.
+
 ## What it does
 
 - **Logs everything** (always on while the addon is enabled) to `WuberLabDB`, one timeline per

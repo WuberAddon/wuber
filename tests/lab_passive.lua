@@ -626,7 +626,9 @@ test("lab passive: input during the countdown calls the tour off", function()
 	clean(w)
 end)
 
-test("lab passive: a real whisper during the auto tour stops it and still reaches Wuber", function()
+-- (job 4588, the maintainer: "DON'T MAKE IT STOP FOR WHISPERS") a whisper never stops a tour, passive or by hand; Wuber's own
+-- event frame still does not hear it while the tour holds its demo data (the drop list), the chat frames do as always
+test("lab passive: a real whisper during the auto tour never stops it", function()
 	local w = newWorld()
 	local c, L = idleClient(w)
 	cameraOn(c)
@@ -641,12 +643,12 @@ test("lab passive: a real whisper during the auto tour stops it and still reache
 	ok(untilTour(w, L), "the tour started")
 	w:advance(3)
 	c:fire("CHAT_MSG_WHISPER", "hi, are you about?", "Bob Stone")
-	ok(not L.Touring(), "the tour stopped")
-	eq(list(heard), "CHAT_MSG_WHISPER", "Wuber heard the whisper")
-	ok(tostring(L.lastTour and L.lastTour.reason):find("real player", 1, true), "why: " .. tostring(L.lastTour and L.lastTour.reason))
+	c:fire("CHAT_MSG_WHISPER_INFORM", "on my way", "Bob Stone")
+	c:fire("CHAT_MSG_ADDON", "OtherAddon", "x", "WHISPER", "Bob Stone")
+	ok(L.Touring(), "the tour goes on")
+	eq(#heard, 0, "Wuber's own frame did not hear it while the tour holds its data")
 	f:SetScript("OnEvent", orig)
-	-- (job 4578) a manual tour (/lab tour) stops for a real player's whisper too, and Wuber hears it (it used to be held back
-	-- and the tour went on); a click no longer stops a manual tour, so this is one of the stops that stay
+	-- a manual tour (/lab tour) goes on too
 	local c2w = newWorld()
 	local c2 = client(c2w, "Wuber Rocks")
 	settle(c2w)
@@ -655,8 +657,9 @@ test("lab passive: a real whisper during the auto tour stops it and still reache
 	ok(L2.TourStart(), "a manual tour")
 	c2w:advance(3)
 	c2:fire("CHAT_MSG_WHISPER", "hi", "Bob Stone")
-	ok(not L2.Touring(), "a manual tour stops for a real player's whisper")
-	eq(L2.lastTour and L2.lastTour.reason, "a whisper from a real player", "why")
+	c2:fire("CHAT_MSG_ADDON", "WUBER", "x", "WHISPER", "Bob Stone")
+	ok(L2.Touring(), "a manual tour goes on after a whisper")
+	L2.TourStop()
 	clean(c2w)
 	clean(w)
 end)

@@ -985,9 +985,14 @@ function L.Slash(msg)
 		elseif rest:lower() == "stop" then
 			if not L.AutoStop() then L.Say("no Auto round is running") end
 		else
-			local words = {}
-			for w in rest:lower():gmatch("[^%s,]+") do words[#words + 1] = w end
-			L.RoundStart({ words = words })
+			-- (job 4579) /lab round full: the whole round (release rounds); /lab round lang: the short language run; no word: the
+			-- language run on a client whose language Wuber shows, else the whole round
+			local words, mode = {}, nil
+			for w in rest:lower():gmatch("[^%s,]+") do
+				if #words == 0 and not mode and (w == "full" or w == "lang" or w == "language") then mode = w == "full" and "full" or "lang"
+				else words[#words + 1] = w end
+			end
+			L.RoundStart({ words = words, mode = mode })
 		end
 	elseif cmd == "lang" or cmd == "language" then
 		-- (job 4575) /lab lang [start | stop]: the Auto round's English switch (LangRound.lua)

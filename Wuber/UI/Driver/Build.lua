@@ -516,6 +516,36 @@ local function buildControls(v)
 			.. "\n\n" .. W.L["Typing your own adverts in Trade? Put Wuber in them: other Wuber players' addons hear it and add you."]
 			.. "\n\n" .. W.L["At most once every 15 minutes, never in combat, only when you click. Change the line in Messages."]
 	end)
+	-- (text fit) Open and Advertise carry the secure Go and Advert overlays, so their size is decided once, here, for every
+	-- word each can show, and kept (T.Reserve): in a fight the words change, never the place. In another language the three
+	-- pills share the row by those words: each gets what it needs and the rest is shared evenly; when the row is too narrow
+	-- for all three, the smaller needs are met first and the widest share what is left. English keeps three equal pills.
+	local words = {
+		{ v.open, { W.LC("button", "Open"), W.L["Close"], W.L["Start"], W.L["Stop"] } },
+		{ v.pause, { W.L["Pause"], W.L["Resume"] } },
+		{ v.advert, { W.L["Advertise"], W.L["Advertise!"], W.Lf("Advert %dm", 15), W.L["In combat"], W.L["No channel"] } },
+	}
+	if W.Locale and W.Locale.Active and W.Locale.Active() and type(T.FitWidth) == "function" then
+		local need, sum, total = {}, 0, 3 * w
+		for i, row in ipairs(words) do
+			local most = 0
+			for _, t in ipairs(row[2]) do most = math.max(most, tonumber((T.FitWidth(row[1].label, t))) or 0) end
+			need[i] = math.ceil(most) + PILL_H
+			sum = sum + need[i]
+		end
+		local order, left = { 1, 2, 3 }, total
+		table.sort(order, function(a, b) return need[a] < need[b] end)
+		for k, i in ipairs(order) do
+			local width = sum <= total and (need[i] + (total - sum) / 3) or math.min(need[i], left / (4 - k))
+			left = left - math.floor(width)
+			words[i][1]:SetWidth(math.floor(width))
+		end
+		v.pick:SetWidth(v.advert:GetWidth()) -- (raid summons: Warlocks stands in Advertise's place)
+	end
+	if type(T.Reserve) == "function" then
+		for _, row in ipairs(words) do T.Reserve(row[1], row[2]) end
+		T.Reserve(v.pick, { W.L["Warlocks"] })
+	end
 end
 
 -- the scrolling middle: Ready to drive, the queue, the crew strip, the community card
