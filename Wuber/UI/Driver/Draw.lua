@@ -295,7 +295,8 @@ local function drawControls(v)
 		v.up:SetPoint("TOPLEFT", v, "TOPLEFT", 0, -(hdr + head))
 		v.up:SetPoint("TOPRIGHT", v, "TOPRIGHT", 0, -(hdr + head))
 	end
-	local top = (helper and (TOP_FIXED - PILL_H - 12) or TOP_FIXED) + hdr + head
+	-- (text fit) v.rowExtra: the Drive row laid on two lines in another language (Build.lua buildControls); nil in English
+	local top = (helper and (TOP_FIXED - PILL_H - 12) or (TOP_FIXED + (v.rowExtra or 0))) + hdr + head
 	if v.scrollTop ~= top then
 		v.scrollTop = top
 		v.scroll:ClearAllPoints()

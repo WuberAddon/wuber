@@ -2,7 +2,7 @@
 -- sweep[locale]["<shot> | <the label's source line> | <kind>"] = why: a problem of the layout check's languages pass
 --   (tools/layout-check.lua, a full run or --languages-only: each language with its margin, 8% Latin, 15% the stand-in fonts).
 --   The source line is the problem's frame name without its words, a row's number as # ("Confirm.lua:247(Tokens.lua) headline").
--- slots[locale]["<file under Wuber/> | <key>"] = why: a kit call whose translation does not fit its typed box
+-- slots[locale]["<file under Wuber/> | <key>"] = why: a kit call whose translation does not fit its box at the kit's largest size
 --   (tests/locale/fit_slots_test.lua).
 -- A listed line is reported and does not fail while it still fails. The moment it passes it FAILS the gate:
 -- "now fits: take it off the list". So the list only shrinks: delete the line in the pull request that makes it fit.
@@ -386,7 +386,6 @@ return {
 			["raid/folded | Build.lua:145(Tokens.lua) rides | under"] = "under: partly under Build.lua:123 Button (20 x 16) ('призвано сегод�~')",
 			["raid/folded | Build.lua:148(Tokens.lua) gold | overlap"] = "overlap: overlaps Build.lua:50(Tokens.lua) num '12 осколков' (20 x 12) ('14')",
 			["raid/folded | Button.lua:922(Tokens.lua) sub | cut"] = "cut: cut short ('...') ('щелчок: зовёт п�~')",
-			["raid/folded | Rows.lua:361(Tokens.lua) label | cut"] = "cut: cut short ('...') ('Настройки')",
 			["raid/unfolded | Build.lua:145(Tokens.lua) rides | overlap"] = "overlap: overlaps Build.lua:50(Tokens.lua) num '12 осколков' (28 x 12) ('призвано сегод�~')",
 			["raid/unfolded | Build.lua:145(Tokens.lua) rides | under"] = "under: partly under Build.lua:123 Button (20 x 16) ('призвано сегод�~')",
 			["raid/unfolded | Build.lua:148(Tokens.lua) gold | overlap"] = "overlap: overlaps Build.lua:50(Tokens.lua) num '12 осколков' (20 x 12) ('14')",
@@ -1147,95 +1146,45 @@ return {
 	},
 	slots = {
 		deDE = {
-			["UI/Coach.lua | Skip tips"] = "'Tipps überspringen' needs 128, room 62 x 1 line(s)",
 			["UI/Driver/Build.lua | Sell summons"] = "'Beschwörungen verkaufen' needs 176, room 144 x 1 line(s)",
-			["UI/Driver/Demand.lua | Serve it"] = "'Bedienen' needs 61, room 58 x 1 line(s)",
-			["UI/Driver/Draw.lua | Block"] = "'Sperren' needs 52, room 50 x 1 line(s)",
-			["UI/Driver/Draw.lua | Dismiss"] = "'Verwerfen' needs 69, room 56 x 1 line(s)",
-			["UI/Driver/Draw.lua | Join"] = "'Beitreten' needs 59, room 40 x 1 line(s)",
 			["UI/Driver/Messages.lua | Unblock"] = "'Entsperren' needs 72, room 58 x 1 line(s)",
 			["UI/Driver/Wizard.lua | Add"] = "'Hinzufügen' needs 76, room 56 x 1 line(s)",
-			["UI/Driver/Wizard.lua | I have a second account to alert"] = "'Ich habe einen zweiten Account zum Alarmieren' needs 315, room 310 x 1 line(s)",
-			["UI/Moments.lua | Tell the guild"] = "'Der Gilde Bescheid sagen' needs 168, room 94 x 1 line(s)",
-			["UI/Rider/Confirm.lua | Leave group"] = "'Gruppe verlassen' needs 116, room 98 x 1 line(s)",
-			["UI/Rider/Home.lua | Cancel request"] = "'Anfrage abbrechen' needs 126, room 116 x 1 line(s)",
 			["UI/Rider/Home.lua | Tell me when one opens"] = "'Sag mir Bescheid, wenn einer öffnet' needs 237, room 184 x 1 line(s)",
 		},
 		frFR = {
-			["UI/Bird.lua | Book"] = "'Réserver' needs 59, room 54 x 1 line(s)",
-			["UI/Coach.lua | Skip tips"] = "'Passer les conseils' needs 125, room 62 x 1 line(s)",
-			["UI/Driver/Build.lua | Sell summons"] = "'Vendre des invocations' needs 154, room 144 x 1 line(s)",
-			["UI/Driver/Draw.lua | Block"] = "'Bloquer' needs 51, room 50 x 1 line(s)",
-			["UI/Driver/Draw.lua | Join"] = "'Rejoindre' needs 62, room 40 x 1 line(s)",
 			["UI/Driver/Messages.lua | Unblock"] = "'Débloquer' needs 68, room 58 x 1 line(s)",
-			["UI/Moments.lua | Tell the guild"] = "'Prévenir la guilde' needs 113, room 94 x 1 line(s)",
-			["UI/Rider/Confirm.lua | Leave group"] = "'Quitter le groupe' needs 110, room 98 x 1 line(s)",
-			["UI/Rider/Home.lua | Cancel request"] = "'Annuler la demande' needs 131, room 116 x 1 line(s)",
 		},
 		esES = {
-			["UI/Bird.lua | Book"] = "'Reservar' needs 58, room 54 x 1 line(s)",
 			["UI/Coach.lua | Next"] = "'Siguiente' needs 61, room 56 x 1 line(s)",
-			["UI/Coach.lua | Skip tips"] = "'Omitir consejos' needs 102, room 62 x 1 line(s)",
-			["UI/Driver/Build.lua | Raid summons"] = "'Invocaciones de banda' needs 151, room 144 x 1 line(s)",
-			["UI/Driver/Demand.lua | Serve it"] = "'Atenderlo' needs 64, room 58 x 1 line(s)",
 			["UI/Driver/Draw.lua | Block"] = "'Bloquear' needs 58, room 50 x 1 line(s)",
-			["UI/Driver/Draw.lua | Dismiss"] = "'Descartar' needs 64, room 56 x 1 line(s)",
-			["UI/Driver/Draw.lua | Join"] = "'Unirse' needs 42, room 40 x 1 line(s)",
 			["UI/Driver/Messages.lua | Unblock"] = "'Desbloquear' needs 83, room 58 x 1 line(s)",
-			["UI/Moments.lua | Tell the guild"] = "'Avisar a la hermandad' needs 145, room 94 x 1 line(s)",
 			["UI/Rider/Home.lua | Tell me when one opens"] = "'Avísame cuando haya uno abierto' needs 222, room 184 x 1 line(s)",
-			["UI/Rider/Ride.lua | Share"] = "'Compartir' needs 65, room 62 x 1 line(s)",
 		},
 		esMX = {
-			["UI/Bird.lua | Book"] = "'Reservar' needs 58, room 54 x 1 line(s)",
 			["UI/Coach.lua | Next"] = "'Siguiente' needs 61, room 56 x 1 line(s)",
-			["UI/Coach.lua | Skip tips"] = "'Omitir consejos' needs 102, room 62 x 1 line(s)",
-			["UI/Driver/Build.lua | Raid summons"] = "'Invocaciones de banda' needs 151, room 144 x 1 line(s)",
-			["UI/Driver/Demand.lua | Serve it"] = "'Atenderlo' needs 64, room 58 x 1 line(s)",
 			["UI/Driver/Draw.lua | Block"] = "'Bloquear' needs 58, room 50 x 1 line(s)",
-			["UI/Driver/Draw.lua | Dismiss"] = "'Descartar' needs 64, room 56 x 1 line(s)",
-			["UI/Driver/Draw.lua | Join"] = "'Unirse' needs 42, room 40 x 1 line(s)",
 			["UI/Driver/Messages.lua | Unblock"] = "'Desbloquear' needs 83, room 58 x 1 line(s)",
-			["UI/Moments.lua | Tell the guild"] = "'Avisar a la hermandad' needs 145, room 94 x 1 line(s)",
-			["UI/Rider/Home.lua | Cancel request"] = "'Cancelar solicitud' needs 117, room 116 x 1 line(s)",
 			["UI/Rider/Home.lua | Tell me when one opens"] = "'Avísame cuando haya uno abierto' needs 222, room 184 x 1 line(s)",
-			["UI/Rider/Ride.lua | Share"] = "'Compartir' needs 65, room 62 x 1 line(s)",
 		},
 		ptBR = {
-			["UI/Bird.lua | Book"] = "'Reservar' needs 58, room 54 x 1 line(s)",
-			["UI/Coach.lua | Skip tips"] = "'Pular dicas' needs 72, room 62 x 1 line(s)",
 			["UI/Driver/Draw.lua | Block"] = "'Bloquear' needs 58, room 50 x 1 line(s)",
-			["UI/Driver/Draw.lua | Dismiss"] = "'Dispensar' needs 66, room 56 x 1 line(s)",
 			["UI/Driver/Messages.lua | Unblock"] = "'Desbloquear' needs 83, room 58 x 1 line(s)",
 			["UI/Driver/Wizard.lua | Add"] = "'Adicionar' needs 62, room 56 x 1 line(s)",
-			["UI/Moments.lua | Tell the guild"] = "'Avisar a guilda' needs 96, room 94 x 1 line(s)",
 			["UI/Rider/Ride.lua | Share"] = "'Compartilhar' needs 85, room 62 x 1 line(s)",
 		},
 		ruRU = {
-			["UI/Coach.lua | Skip tips"] = "'Без подсказок' needs 83, room 62 x 1 line(s)",
-			["UI/Driver/Demand.lua | Serve it"] = "'Обслужить' needs 65, room 58 x 1 line(s)",
-			["UI/Driver/Draw.lua | Join"] = "'Вступить' needs 53, room 40 x 1 line(s)",
 			["UI/Driver/Messages.lua | Unblock"] = "'Разблокировать' needs 95, room 58 x 1 line(s)",
 			["UI/Driver/Wizard.lua | Add"] = "'Добавить' needs 56, room 50 x 2 line(s)",
-			["UI/Moments.lua | Tell the guild"] = "'Сказать гильдии' needs 97, room 94 x 1 line(s)",
 			["UI/Rider/Ride.lua | Share"] = "'Поделиться' needs 70, room 62 x 1 line(s)",
 		},
 		koKR = {
-			["UI/Coach.lua | Skip tips"] = "'안내 건너뛰기' needs 99, room 62 x 1 line(s)",
-			["UI/Driver/Demand.lua | Serve it"] = "'운행하기' needs 63, room 58 x 1 line(s)",
 			["UI/Driver/Messages.lua | Unblock"] = "'차단 해제' needs 68, room 58 x 1 line(s)",
-			["UI/Driver/Mini.lua | No thanks"] = "'괜찮아요' needs 77, room 72 x 2 line(s)",
-			["UI/Moments.lua | Tell the guild"] = "'길드에 알리기' needs 99, room 94 x 1 line(s)",
 		},
 		zhCN = {
-			["UI/Coach.lua | Skip tips"] = "'跳过提示' needs 63, room 62 x 1 line(s)",
 			["UI/Driver/Messages.lua | Unblock"] = "'取消屏蔽' needs 63, room 58 x 1 line(s)",
-			["UI/Driver/Sheets.lua | Post to party"] = "'发到小队频道' needs 115, room 112 x 2 line(s)",
 		},
 		zhTW = {
-			["UI/Coach.lua | Skip tips"] = "'略過提示' needs 63, room 62 x 1 line(s)",
 			["UI/Driver/Messages.lua | Unblock"] = "'解除封鎖' needs 63, room 58 x 1 line(s)",
-			["UI/Driver/Mini.lua | No thanks"] = "'不用了，謝謝' needs 115, room 72 x 2 line(s)",
 		},
 	},
 }
