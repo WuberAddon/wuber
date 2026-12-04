@@ -17,7 +17,7 @@ from fontTools.ttLib import TTFont
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..", "..")
 INTER = os.path.join(ROOT, "Wuber", "Media", "fonts")
-WIN = os.path.join(os.environ.get("WINDIR", "C:\\Windows"), "Fonts")
+WIN = os.path.join((os.environ.get("WINDIR") or os.path.join(os.sep, "Windows")), "Fonts")
 OUT = os.path.join(ROOT, "tests", "lib", "locale_font_data.lua")
 BIG = 2048
 

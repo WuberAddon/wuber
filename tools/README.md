@@ -44,6 +44,15 @@ One-line index of the helper scripts here (the full list with their flags is in 
 - `map.lua`: writes or checks `ARCHITECTURE.md` (maintainer or lead only, after the last merge).
 - `release-warm.py`: builds the changelog and player text drafts (`release/DRAFT-CHANGELOG-<version>.md`, `release/DRAFT-PLAYER-TEXT-<version>.md`) from the per-pull-request files in `release/changes/` and regenerates the map; `--out DIR` leaves the checkout alone, `--check` only checks the files (its test: `python tools/test_release_warm.py`).
 
+## Languages: the offline checks
+No in-game language run is needed unless the offline language checks report a new font or script.
+- Glyph coverage: `tests/localisation/glyph_coverage_test.lua` reads every string of every `Wuber/Locales/<loc>.lua` and checks that the font the client gives Wuber can draw it (no missing letter, no letter cut in two). The layout sweep has the same rule as the `tofu` kind.
+- Width and line models: `tests/lib/locale_fonts.lua` gives each language its font, its glyph set, its widths (full-width Han and Hangul, Cyrillic) and its line height. Inter is real; the game's own fonts are not on disk, so the others are Windows stand-ins or guesses, and the file says which.
+- Languages pass: a full `layout-check.lua` run also runs the nine languages (every shot on ruRU, deDE and zhCN; the screens of the Lab's language round on the other six). `--locales all|ruRU,zhCN` picks languages, `--no-languages` leaves the pass out.
+- `tests/localisation/lng_offline_test.lua`: the 13 questions of the Lab's language round (LNG-1 to LNG-13) answered in the fake game for all nine languages. A question that fails in the game and here is listed in `tests/localisation/lng_known_failures.lua`; it turns red when it starts to pass.
+- A new language or font: add its Wuber/Locales file, add the language to `tests/lib/locale_fonts.lua`, then run `python tools/fonts/locale-glyphs.py` (read its header first) to write the glyph data. Run the localisation tests and the languages pass.
+- Only if these report a new font or script (or a change of Wuber's fonts, `Tokens.lua` font code or `Locale.Font`) does one small Lab check make sense: one language, the Lab's Auto round, then English and back.
+
 ## suite-par.sh: lock, cache and shard count
 
 | Setting | Meaning |
