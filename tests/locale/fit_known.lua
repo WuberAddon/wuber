@@ -59,6 +59,10 @@ return {
 			["tip_whole/unfolded | Console.lua:336(Tokens.lua) count | cut"] = "cut: cut short ('...') ('12 Seelensplitter')",
 			["wizard_noanswer_long/folded | Wizard.lua:120(Tokens.lua) name | cut"] = "cut: cut short ('...') ('Wolfgangbert')",
 			["wizard_noanswer_long/folded | Wizard.lua:228(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('Name oder Name-Realm')",
+			-- (2.5.1) console_close_line and console_close_keep (tests/layout/clickers_offline_screens.lua) build on console_closed
+			-- and show the same console: its entry above, the same label
+			["console_close_line/unfolded | Console.lua:336(Tokens.lua) count | cut"] = "cut: cut short ('...') ('12 Seelensplitter')",
+			["console_close_keep/unfolded | Console.lua:336(Tokens.lua) count | cut"] = "cut: cut short ('...') ('12 Seelensplitter')",
 		},
 		frFR = {
 			["crew_noanswer_long/folded | Wizard.lua:120(Tokens.lua) name | cut"] = "cut: cut short ('...') ('Wolfgangbert')",
@@ -476,6 +480,29 @@ return {
 			["wrapped_summary/unfolded | Wrapped.lua:366(Tokens.lua) head | cut"] = "cut: cut short ('...') ('Ваш Октябрь в д�~')",
 			["wuber_test/folded | Rows.lua:541(Tokens.lua) text | cut"] = "cut: cut short ('...') ('Расстояния (сэк~')",
 			["wuber_test/folded | Rows.lua:590(Tokens.lua) text | cut"] = "cut: cut short ('...') ('Сообщения кома�~')",
+			-- (2.5.1) console_close_line and console_close_keep (tests/layout/clickers_offline_screens.lua) build on console_closed:
+			-- the same labels as console_closed (Build.lua:129), chat_float and confirm_avg59 (the big button's title), login_drive
+			-- (Build.lua:590 sub, here the open console's whisper-word line) and console_open / console_join (the big button's one-line
+			-- sub, here the 2.5.1 parked and relog wait lines; the button's sub is one line in every language and shows the whole on hover)
+			["console_close_line/folded | Build.lua:129(Tokens.lua) text | cut"] = "cut: cut short ('...') ('50s в Undercity')",
+			["console_close_line/unfolded | Build.lua:129(Tokens.lua) text | cut"] = "cut: cut short ('...') ('50s в Undercity')",
+			["console_close_keep/folded | Build.lua:129(Tokens.lua) text | cut"] = "cut: cut short ('...') ('50s в Undercity')",
+			["console_close_keep/unfolded | Build.lua:129(Tokens.lua) text | cut"] = "cut: cut short ('...') ('50s в Undercity')",
+			["console_close_line/folded | Build.lua:590(Tokens.lua) sub | cut"] = "cut: cut short ('...') ('Слово для шепот~')",
+			["console_close_line/unfolded | Build.lua:590(Tokens.lua) sub | cut"] = "cut: cut short ('...') ('Слово для шепот~')",
+			["console_close_keep/folded | Build.lua:590(Tokens.lua) sub | cut"] = "cut: cut short ('...') ('Слово для шепот~')",
+			["console_close_keep/unfolded | Build.lua:590(Tokens.lua) sub | cut"] = "cut: cut short ('...') ('Слово для шепот~')",
+			["console_close_line/folded | Button.lua:922(Tokens.lua) title | cut"] = "cut: cut short ('...') ('Открыто - ждём п~')",
+			["console_close_line/unfolded | Button.lua:922(Tokens.lua) title | cut"] = "cut: cut short ('...') ('Открыто - ждём п~')",
+			["console_close_keep/folded | Button.lua:922(Tokens.lua) title | cut"] = "cut: cut short ('...') ('Открыто - ждём п~')",
+			["console_close_keep/unfolded | Button.lua:922(Tokens.lua) title | cut"] = "cut: cut short ('...') ('Открыто - ждём п~')",
+			["console_close_line/folded | Button.lua:922(Tokens.lua) sub | cut"] = "cut: cut short ('...') ('Помощники не в сети: зайдите за Cal~')",
+			["console_close_line/unfolded | Button.lua:922(Tokens.lua) sub | cut"] = "cut: cut short ('...') ('Помощники не в сети: зайдите за Cal~')",
+			["console_close_keep/folded | Button.lua:922(Tokens.lua) sub | cut"] = "cut: cut short ('...') ('Ждём, когда Cal вернётся~')",
+			["console_close_keep/unfolded | Button.lua:922(Tokens.lua) sub | cut"] = "cut: cut short ('...') ('Ждём, когда Cal вернётся~')",
+			-- (2.5.1) whatsnew_list_251: the 2.5.1 card over the phone, as whatsnew_list (its entries above)
+			["whatsnew_list_251/folded | ListBar.lua:150(Tokens.lua) line | cut"] = "cut: cut short ('...') ('Водители сами з~')",
+			["whatsnew_list_251/unfolded | ListBar.lua:150(Tokens.lua) line | cut"] = "cut: cut short ('...') ('Водители сами з~')",
 		},
 		koKR = {
 			["console_open/folded | Build.lua:129(Tokens.lua) text | cut"] = "cut: cut short ('...') ('Undercity행 50s')",
@@ -773,10 +800,10 @@ return {
 			["gf_console_none/folded | Build.lua:129(Tokens.lua) text | cut"] = "cut: cut short ('...') ('50s前往Undercity')",
 			["gf_console_none/unfolded | Build.lua:129(Tokens.lua) text | cut"] = "cut: cut short ('...') ('50s前往Undercity')",
 			["gf_console_still/folded | Build.lua:129(Tokens.lua) text | cut"] = "cut: cut short ('...') ('50s前往Undercity')",
-			["gf_console_still/folded | Draw.lua:918(Tokens.lua) status | cut"] = "cut: cut short ('...') ('你已离线，但仍在队�~')",
+			["gf_console_still/folded | Draw.lua:945(Tokens.lua) status | cut"] = "cut: cut short ('...') ('你已离线，但仍在队�~')",
 			["gf_console_still/unfolded | Build.lua:129(Tokens.lua) text | cut"] = "cut: cut short ('...') ('50s前往Undercity')",
 			["gf_console_still/unfolded | Build.lua:669(Tokens.lua) FontString | clipped"] = "clipped: cut by its view Build.lua:555(Forms.lua) scroll (bottom by 13) ('你的生意')",
-			["gf_console_still/unfolded | Draw.lua:918(Tokens.lua) status | cut"] = "cut: cut short ('...') ('你已离线，但仍在队�~')",
+			["gf_console_still/unfolded | Draw.lua:945(Tokens.lua) status | cut"] = "cut: cut short ('...') ('你已离线，但仍在队�~')",
 			["help/folded | Pages.lua:260(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('Wuber是一个广播网络�~')",
 			["help/folded | Panel.lua:876(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('Wuber如何寻找司机')",
 			["help/unfolded | Pages.lua:260(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('这里的内容不会在游�~')",
@@ -1045,11 +1072,11 @@ return {
 			["whatsnew/unfolded | Cards.lua:254(Tokens.lua) title | under"] = "under: partly under Cards.lua:201(Widgets.lua) royal.chip '创始人' (21 x 17) ('Nia's Portals')",
 			["whatsnew/unfolded | WorldMap.lua:1378(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('卡利姆多')",
 			["whatsnew_list/folded | Cards.lua:254(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('50s')",
-			["whatsnew_list/folded | WhatsNew.lua:320(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('自动模式现在更谨慎�~')",
+			["whatsnew_list/folded | WhatsNew.lua:326(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('自动模式现在更谨慎�~')",
 			["whatsnew_list/unfolded | Cards.lua:201(Tokens.lua) label | overlap"] = "overlap: overlaps Cards.lua:254(Tokens.lua) title 'Nia's Portals' (13 x 13) ('创始人')",
 			["whatsnew_list/unfolded | Cards.lua:254(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('60s')",
 			["whatsnew_list/unfolded | Cards.lua:254(Tokens.lua) title | under"] = "under: partly under Cards.lua:201(Widgets.lua) royal.chip '创始人' (21 x 17) ('Nia's Portals')",
-			["whatsnew_list/unfolded | WhatsNew.lua:320(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('自动模式现在更谨慎�~')",
+			["whatsnew_list/unfolded | WhatsNew.lua:326(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('自动模式现在更谨慎�~')",
 			["whatsnew_list/unfolded | WorldMap.lua:1378(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('卡利姆多')",
 			["wizard_noanswer_long/folded | Screens.lua:214(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('现在你小队中的人。�~')",
 			["wizard_noanswer_long/folded | Wizard.lua:123(Tokens.lua) sub | cut"] = "cut: cut short ('...') ('无回应：Wolfgangbert可�~')",
@@ -1064,6 +1091,28 @@ return {
 			["wuber_test/folded | Panel.lua:516(Tokens.lua) head | cut"] = "cut: cut short ('...') ('全部14项检查已通过�~')",
 			["wuber_test/folded | Rows.lua:590(Tokens.lua) text | cut"] = "cut: cut short ('...') ('车队消息：已发送0条~')",
 			["help_bug/folded | Pages.lua:260(Tokens.lua) FontString | under"] = "group 4: under: partly under Panel.lua:976(Widgets.lua) Button '显示一条提示' (12 x 13) ('“行程”标签上的一�~'): the kit now holds the words of the button beside it, which its screen places from a typed number (a row that flows, 2.6.0)",
+			-- (2.5.1) console_close_line and console_close_keep (tests/layout/clickers_offline_screens.lua) build on console_closed:
+			-- the same label as console_closed (Build.lua:129); the big button's one-line sub as simple_console_open's (here the parked line);
+			-- the close-window caption is a wrapped label (D.WrapLines) whose Chinese has no spaces, which the test game wraps only at
+			-- spaces, as the What's new card's paragraph in whatsnew_list (WhatsNew.lua:326)
+			["console_close_line/folded | Build.lua:129(Tokens.lua) text | cut"] = "cut: cut short ('...') ('50s前往Undercity')",
+			["console_close_line/unfolded | Build.lua:129(Tokens.lua) text | cut"] = "cut: cut short ('...') ('50s前往Undercity')",
+			["console_close_keep/folded | Build.lua:129(Tokens.lua) text | cut"] = "cut: cut short ('...') ('50s前往Undercity')",
+			["console_close_keep/unfolded | Build.lua:129(Tokens.lua) text | cut"] = "cut: cut short ('...') ('50s前往Undercity')",
+			["console_close_line/folded | Button.lua:922(Tokens.lua) sub | cut"] = "cut: cut short ('...') ('点击者离线：请登录C~')",
+			["console_close_line/unfolded | Button.lua:922(Tokens.lua) sub | cut"] = "cut: cut short ('...') ('点击者离线：请登录C~')",
+			["console_close_line/folded | Draw.lua:718(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('你可以关闭此窗口。~')",
+			["console_close_line/unfolded | Draw.lua:718(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('你可以关闭此窗口。~')",
+			["console_close_keep/folded | Draw.lua:718(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('召唤时请保持此窗口~')",
+			["console_close_keep/unfolded | Draw.lua:718(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('召唤时请保持此窗口~')",
+			-- (2.5.1) whatsnew_list_251: the 2.5.1 card over the phone, the same labels as whatsnew_list (its entries above)
+			["whatsnew_list_251/folded | Cards.lua:254(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('50s')",
+			["whatsnew_list_251/folded | WhatsNew.lua:326(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('司机：点击者重新登~')",
+			["whatsnew_list_251/unfolded | WhatsNew.lua:326(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('司机：点击者重新登~')",
+			["whatsnew_list_251/unfolded | Cards.lua:201(Tokens.lua) label | overlap"] = "overlap: overlaps Cards.lua:254(Tokens.lua) title 'Nia's Portals' (13 x 13) ('创始人')",
+			["whatsnew_list_251/unfolded | Cards.lua:254(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('60s')",
+			["whatsnew_list_251/unfolded | Cards.lua:254(Tokens.lua) title | under"] = "under: partly under Cards.lua:201(Widgets.lua) royal.chip '创始人' (21 x 17) ('Nia's Portals')",
+			["whatsnew_list_251/unfolded | WorldMap.lua:1378(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('卡利姆多')",
 		},
 		zhTW = {
 			["console_open/folded | Build.lua:129(Tokens.lua) text | cut"] = "cut: cut short ('...') ('50s 前往 Undercity')",

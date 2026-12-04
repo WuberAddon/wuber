@@ -714,8 +714,9 @@ local function drawQueue(v, y, t)
 			return y + 64 + 14
 		end
 		if not v.closeTip then
-			-- made on first use (two lines at most, T.Fit), so a console that never shows it builds nothing more
-			v.closeTip = T.Lines(T.Text(c, "caption", "muted", "LEFT", "regular"), 2)
+			-- made on first use (two lines; D.WrapLines: also in the game's own font), so a console that never shows it builds nothing more
+			v.closeTip = T.Text(c, "caption", "muted", "LEFT", "regular")
+			D.WrapLines(v.closeTip, 2)
 			v.closeTip:SetWidth(SLOT_W)
 		end
 		v.closeTip:SetText(tip)

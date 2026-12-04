@@ -20,7 +20,7 @@ This is everything since Wuber 2.5.0 (the v2.5.0 tag), newest first. Nothing her
 - The new lines are machine translated in all nine languages; corrections are welcome (see "Translations" in CONTRIBUTING.md).
 
 ## Known limits
-- In the offline layout checks, two of the new lines are still cut short: in Russian the "Keep this window open to summon" caption under "Waiting for riders", and in Simplified Chinese the "Clickers offline: log in <names>" line on the big button. English and the other languages show them whole. How the new lines wrap on a real client has not been seen in every language.
+- In the offline layout checks, the big button's second line is still cut short for two of the new lines: in Russian the "Clickers offline: log in <names>" and "Waiting for <name> to come back online" lines, and in Simplified Chinese the "Clickers offline: log in <names>" line (that line of the big button is one line in every language, and other long lines are cut there too). The close-window caption under "Waiting for riders" now wraps in Russian, Korean and Chinese; in Simplified Chinese the offline check still reports it cut, because the test game wraps text only at spaces. How the new lines wrap on a real client has not been seen in every language.
 - A crew member still on Wuber 2.5.0 does not know "Keep driving with clickers offline" and will not hold: update every crew window to 2.5.1 before you turn it on.
 
 ## Maintainer notes (not for players; not copied to CurseForge)

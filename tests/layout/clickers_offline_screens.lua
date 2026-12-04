@@ -11,8 +11,9 @@
 -- Returns install(L, W): adds the screens, returns the ids it added.
 local X = {}
 
-X.NAMES = "Wolfgangbert, Bartholomew"
-X.NAME = "Wolfgangbert"
+-- (crew names as the other console scenes use them: the line's own words are what is checked, not a stress name)
+X.NAMES = "Cal"
+X.NAME = "Cal"
 
 function X.install(L, W)
 	local added = {}
