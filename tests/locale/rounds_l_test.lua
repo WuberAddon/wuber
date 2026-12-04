@@ -253,3 +253,43 @@ test("rounds l 6: the Home list starts under its heading when the heading wraps 
 	eq(es.wrapped, true, "Spanish: the heading wraps beside the count (" .. es.text .. " / " .. es.count .. ")")
 	ok(es.listStart >= es.headBottom + 4, "Spanish: the list (" .. es.listStart .. ") starts under the heading's second line (" .. es.headBottom .. ")")
 end)
+
+---------------------------------------------------------------------------
+-- 7. Help: a title that needs three lines beside the window's buttons gets them, and the cards start under it
+---------------------------------------------------------------------------
+local function helpProbe(loc)
+	local w = T.newWorld()
+	local r = client(w, T.TESTCHAR, "MAGE", loc, { screenW = 1920, screenH = 1080 })
+	local W = r.W
+	W.db.fold = { v = 1, pages = {}, narrow = true }
+	W.UI.Toggle(true)
+	w:advance(1)
+	ok(W.UI.OpenHelp("home"), "Help opens")
+	w:advance(1)
+	local help = W.Mod("UI.Settings.Rows").st.help
+	local title = help.title
+	local text = plain(title:GetText())
+	local room = title:GetRight() - title:GetLeft()
+	local need = W.Theme.ParaLines(text, "heading", "bold", room)
+	local lines = math.min(need, title.wuberMaxLines or 1)
+	local out = { text = text, need = need, max = title.wuberMaxLines, room = room,
+		titleTop = help.panel:GetTop() - title:GetTop(),
+		titleBottom = (help.panel:GetTop() - title:GetTop()) + lines * W.Theme.DrawnSize("heading") + (lines - 1) * W.Theme.Spacing("heading"),
+		clipTop = math.floor(help.panel:GetTop() - help.clip:GetTop() + 0.5) }
+	T.clean(w)
+	return out
+end
+
+test("rounds l 7: the folded Help title takes the lines it needs and the cards start under it", function()
+	local en = helpProbe(nil)
+	eq(en.text, "How Wuber finds drivers", "English: the title")
+	eq(en.max, 2, "English: two lines at most, as before")
+	eq(en.clipTop, 48, "English: the cards start at 48, as before")
+	for _, loc in ipairs({ "esES", "frFR" }) do
+		local p = helpProbe(loc)
+		ok(p.need > 2, loc .. ": the title needs more than two lines in its room (" .. p.text .. ", " .. p.need .. ")")
+		ok((p.max or 1) >= p.need, loc .. ": the title may take them (" .. tostring(p.max) .. ")")
+		ok(p.titleTop >= 4, loc .. ": the title starts inside the page (" .. p.titleTop .. ")")
+		ok(p.clipTop >= p.titleBottom + 4, loc .. ": the cards (" .. p.clipTop .. ") start under the title (" .. p.titleBottom .. ")")
+	end
+end)
