@@ -7,8 +7,8 @@
 #
 # Every job starts with the merge-check step (.github/actions/merge-check): it prints the tested commit and warns (never fails) when a pull request's merge commit is stale.
 # Which jobs run for which event (the required check is "all-checks"; do not rename it):
-#   pull_request (also Dependabot)     quick, quick-changed, suite x4, layout x3, layout-extra, all-checks
-#   push to main, workflow_dispatch,   quick, suite x4, layout x3, layout-extra, all-checks (waits for every job)
+#   pull_request (also Dependabot)     quick, quick-changed, suite x4, layout x3, layout-extra, layout-languages, all-checks
+#   push to main, workflow_dispatch,   quick, suite x4, layout x3, layout-extra, layout-languages, all-checks (waits for every job)
 #   nightly schedule (03:17 UTC)       (quick-changed is skipped: it only makes sense for a pull request)
 # Every pull request gets the FULL suite here: hosted runners are free for a public repository and pull requests run side by side,
 # so a branch that only adds tests can skip the local full suite (tools/pr-checks.sh picks its fast gate by itself).
@@ -20,6 +20,9 @@
 #                  the failing-test names of each shard are uploaded (11 jobs a run, so two runs fit the 20-job limit at once)
 #   layout (x3)    tools/layout-check.lua, one game window (3 sizes) each
 #   layout-extra   the Daylight pass and the route walks (under a minute)
+#   layout-languages  (text fit gate) the layout check's languages pass alone (--languages-only: nine languages at 1920x1080@1, each with its
+#                  margin, judged by tests/locale/fit_known.lua); on a pull request only when Wuber/Theme, Wuber/UI, Wuber/Locales or the
+#                  gate's own files changed (else the job passes at once and says so); always on main, by hand and nightly
 #   all-checks     merges the failing-test lists; it needs every job
 name: checks
 on:
@@ -167,8 +170,49 @@ jobs:
         run: lua5.1 tools/layout-check.lua --daylight-only
       - name: Layout check, route walks
         run: lua5.1 tools/layout-check.lua --routes-only
+  layout-languages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/merge-check
+      - name: Did the words or the screens change?
+        id: scope
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.base_ref }}
+        run: |
+          if [ "$EVENT" != pull_request ]; then echo "run=yes" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if git diff --name-only "origin/$BASE...HEAD" | grep -qE '^(Wuber/(Theme|UI|Locales)/|tools/layout-check\.lua$|tests/layout/(engine|type|allow_languages)\.lua$|tests/lib/locale_font|tests/locale/fit_)'; then
+            echo "run=yes" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=no" >> "$GITHUB_OUTPUT"
+            echo "nothing under Wuber/Theme, Wuber/UI or Wuber/Locales (nor the gate's own files) changed: the languages pass is skipped"
+          fi
+      - name: Install Lua 5.1
+        if: steps.scope.outputs.run == 'yes'
+        run: sudo apt-get install -y --no-install-recommends lua5.1 || { sudo apt-get update && sudo apt-get install -y --no-install-recommends lua5.1; }
+      - name: Layout check, the nine languages with their margin (the text fit gate)
+        if: steps.scope.outputs.run == 'yes'
+        run: |
+          set -o pipefail
+          mkdir -p tests/out
+          lua5.1 tools/layout-check.lua --languages-only --jobs 4 2>&1 | tee tests/out/layout-languages.log
+      - name: Failing language lines
+        if: always() && steps.scope.outputs.run == 'yes'
+        run: |
+          { grep -E ' \| ' tests/out/layout-languages.log | grep -v '\[known: ' || true; grep -E '^GAUNTLET|result [0-9]' tests/out/layout-languages.log | tail -n 2; } > tests/out/failed-layout-languages.txt
+          cat tests/out/failed-layout-languages.txt
+      - uses: actions/upload-artifact@v7
+        if: always() && steps.scope.outputs.run == 'yes'
+        with:
+          name: failed-layout-languages
+          path: tests/out/failed-layout-languages.txt
+          if-no-files-found: warn
   all-checks:
-    needs: [quick, quick-changed, suite, layout, layout-extra]
+    needs: [quick, quick-changed, suite, layout, layout-extra, layout-languages]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -185,7 +229,7 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           QUICK: ${{ needs.quick.result }} ${{ needs.quick-changed.result }} ${{ needs.layout-extra.result }}
-          FULL: ${{ needs.suite.result }} ${{ needs.layout.result }}
+          FULL: ${{ needs.suite.result }} ${{ needs.layout.result }} ${{ needs.layout-languages.result }}
         run: |
           if [ "$EVENT" = pull_request ]; then
             RESULTS="$QUICK $FULL"   # a pull request is judged on every job, the full suite and layout included

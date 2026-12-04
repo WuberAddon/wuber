@@ -21,6 +21,12 @@
 #        (WUBER_BASELINE, --compare-transcript); --record <file> records this tree's transcript and copies it there
 #     3. AT THE SAME TIME as 2, the layout check (when anything under Wuber/ changed): --layout full (every shot and the route walks), quick (--quick), none, or
 #        auto (the default: full, but skipped when nothing under Wuber/ or the layout check's own files changed)
+#        (text fit gate) Its "languages" pass (the nine languages at 1920x1080@1, each with its margin: 8% Latin, 15% the stand-in fonts,
+#        judged by the known list tests/locale/fit_known.lua; about 4 to 6 minutes more) runs only when Wuber/Theme, Wuber/UI or
+#        Wuber/Locales changed, or the gate's own files (tools/layout-check.lua, tests/layout/engine.lua, type.lua, allow_languages.lua,
+#        tests/lib/locale_font*.lua, tests/locale/fit_*); otherwise the layout check runs with --no-languages. When only the gate's own
+#        files changed and the English layout check is skipped, the pass runs alone (--languages-only). --plan prints a second line
+#        "pr-checks: plan languages=run|skip".
 #     4. the scrub check on what is COMMITTED (git archive HEAD, so tests/out and local files are not scanned):
 #        the public list always, and --private <patterns file> (a list kept outside the repository) when given
 # Usage: bash tools/pr-checks.sh <repo or worktree> [--mode auto|small|fast|full] [--base REF] [--baseline FILE | --record FILE]
@@ -129,11 +135,18 @@ if [ "$mode" = fast ] && [ "$smode" != fast ]; then echo "pr-checks: REFUSED --m
 [ "$mode" = full ] && { smode=full; sreason="--mode full"; }
 light=0; [ "$smode" = full ] && [ "$wholesuite" = 0 ] && light=1
 mbase=$(git merge-base "$base" HEAD 2>/dev/null) || mbase="$base"
+# (text fit gate) the languages pass of the layout check: only when the words or the screens can have changed (see the header)
+langs=skip
+if [ "$smode" = full ] && scope_in | cut -f2- | tr '\t' '\n' | tr -d '\r' | grep -qE '^(Wuber/(Theme|UI|Locales)/|tools/layout-check\.lua$|tests/layout/(engine|type|allow_languages)\.lua$|tests/lib/locale_font|tests/locale/fit_)'; then
+  langs=run
+fi
+[ "$layout" = none ] || [ "$layout" = quick ] && langs=skip
 if [ "$plan" = 1 ]; then
   if [ "$smode" = small ]; then ps=none; elif [ "$smode" = fast ]; then ps=new-tests; elif [ "$light" = 1 ]; then ps=changed-files; else ps=whole; fi
   pl="$layout"
-  if [ "$smode" = fast ] || [ "$smode" = small ]; then pl=none; elif [ "$layout" = auto ]; then if printf '%s\n' "$scope" | grep -q '^layout=skip'; then pl=none; else pl=full; fi; fi
+  if [ "$smode" = fast ] || [ "$smode" = small ]; then pl=none; elif [ "$layout" = auto ]; then if printf '%s\n' "$scope" | grep -q '^layout=skip'; then pl=none; [ "$langs" = run ] && pl=languages; else pl=full; fi; fi
   if [ "$wide" = 1 ]; then echo "pr-checks: plan mode=$smode suite=$ps layout=$pl wide=$shards"; else echo "pr-checks: plan mode=$smode suite=$ps layout=$pl"; fi
+  echo "pr-checks: plan languages=$langs"
   exit 0
 fi
 if [ "$wide" = 1 ] && [ -z "$WUBER_SUITE_LOCK" ]; then
@@ -177,7 +190,11 @@ if [ "$smode" = fast ]; then
   suite=0; layout=none
 fi
 if [ "$layout" = auto ]; then
-  if printf '%s\n' "$scope" | grep -q '^layout=skip'; then layout=none; lay=skip; else layout=full; fi
+  if printf '%s\n' "$scope" | grep -q '^layout=skip'; then
+    layout=none; lay=skip
+    # (text fit gate) only the gate's own files changed: the languages pass alone
+    [ "$langs" = run ] && layout=languages
+  else layout=full; fi
 fi
 # 3. the layout check, started first so it runs while the suite runs (after it while the game runs on a small PC)
 lpid=""
@@ -186,6 +203,8 @@ beside=1; friendly_beside || beside=0
 start_layout() {
   lflags=()
   [ "$layout" = quick ] && lflags=(--quick)
+  [ "$layout" = full ] && [ "$langs" != run ] && lflags=(--no-languages)
+  [ "$layout" = languages ] && lflags=(--languages-only)
   "$LUA" tools/layout-check.lua "${lflags[@]}" > "$out/pr-checks-layout.txt" 2>&1 &
   lpid=$!
 }
