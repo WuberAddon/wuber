@@ -5,6 +5,7 @@
 --   DR.AutoPauseReason, DR.AutoPauseLine, DR.AutoPauseCheck (driver auto pause),
 --   DR.CREW_NEED, DR.CREW_LINE, DR.CrewHere, DR.CrewShort, DR.CrewOffline (Open needs the crew, 2.4.8),
 --   DR.CrewWaitLine (2.5.1: a crew member relogging),
+--   DR.CrewParked, DR.CrewStops, DR.CrewHold, DR.CrewParkedLine (2.5.1: "Keep driving with clickers offline"),
 --   DR.SetOpen, DR.SetPaused, DR.SetPrice, DR.SetDest, DR.SetService, DR.SetCaster, DR.NameOf,
 --   DR.Summoners, DR.SetSummoners, DR.AddSummoner, DR.RemoveSummoner, DR.SetOpt, DR.CastOrder,
 --   DR.MainCaster, DR.CanCast, DR.MayCast, DR.NextCaster, DR.Payee, DR.PayeeHasApp, DR.WhoIs,
@@ -119,14 +120,46 @@ end
 -- driver stays paused for the crew (nobody can click for them), but the Drive screen says whom it waits for and that
 -- it goes on by itself (the queue timer looks every second), not "invite them". nil unless open and short with every
 -- missing clicker one of those offline members (one who left the group still gets DR.CREW_LINE).
-function DR.CrewWaitLine()
-	if not DR.IsOpen() or not DR.CrewShort() then return nil end
+local function offlineCrew()
 	local names = {}
 	for _, m in ipairs(DR.Crew()) do
 		if m.here and not m.me and DR.CrewOffline(m.key) then names[#names + 1] = W.Short(m.name) end
 	end
+	return names
+end
+
+function DR.CrewWaitLine()
+	if not DR.IsOpen() or not DR.CrewShort() then return nil end
+	local names = offlineCrew()
 	if #names == 0 or DR.CrewHere() + #names < DR.CREW_NEED then return nil end
 	return W.Lf("Waiting for %s to come back online: driving goes on by itself.", table.concat(names, ", "))
+end
+
+-- (2.5.1, power users) "Keep driving with clickers offline" (DR.Opt("clickersOffline"), off by default): a player
+-- with several Warlocks keeps the clickers logged out and logs them in when a rider is waiting. While it is on and
+-- every missing clicker is a crew member in the group who is offline, the crew rule does not stop the service
+-- (DR.CrewStops is false: open, listed as busy, riders taken), but DR.CrewHold keeps every summon back until enough of
+-- the crew can click. A clicker who left the group still stops it: logging in would not bring them to the portal.
+function DR.CrewParked()
+	if DR.Opt("clickersOffline") ~= true or not DR.CrewShort() then return false end
+	local n = #offlineCrew()
+	return n > 0 and DR.CrewHere() + n >= DR.CREW_NEED
+end
+
+-- The crew rule stops the service (no Open, not listed, paused): the crew is short and not parked as above.
+function DR.CrewStops()
+	return DR.CrewShort() and not DR.CrewParked()
+end
+
+-- No summon now: the setting is on and fewer than DR.CREW_NEED can click (the setting off: never; the 2.4.8 pause does it).
+function DR.CrewHold()
+	return DR.Opt("clickersOffline") == true and DR.CrewShort()
+end
+
+-- The Drive screen's line while parked, naming whom to log in; nil otherwise.
+function DR.CrewParkedLine()
+	if not DR.CrewParked() then return nil end
+	return W.Lf("Clickers offline: log in %s to summon riders.", table.concat(offlineCrew(), ", "))
 end
 
 -- Sell mode with fewer than DR.CREW_NEED of the crew in my group: Open is refused, and while open nothing is
@@ -141,7 +174,7 @@ local autoSeen = nil
 -- or "Pause driving when I am away, in an instance or on a flight" is off)
 function DR.AutoPauseReason()
 	if not DR.on then return nil end
-	if DR.CrewShort() then return "crew" end
+	if DR.CrewStops() then return "crew" end
 	if DR.opts().autoPause == false then return nil end
 	if type(UnitOnTaxi) == "function" then
 		local ok, v = pcall(UnitOnTaxi, "player")
@@ -165,8 +198,10 @@ end
 -- The reason changed (an event or the queue timer): screens redraw, and on the way back waiting riders go on
 function DR.AutoPauseCheck()
 	local why = DR.AutoPauseReason()
-	if why == autoSeen then return end
-	autoSeen = why
+	-- (2.5.1) parked with the clickers offline counts as a change too: the screens redraw when they log in or out
+	local seen = why or (DR.CrewParked() and "parked") or nil
+	if seen == autoSeen then return end
+	autoSeen = seen
 	W.Fire("SETTINGS", "paused")
 	DR.Changed()
 	if not why and DR.PumpInvites then DR.PumpInvites() end
@@ -198,7 +233,7 @@ function DR.SetOpen(on)
 	-- (2.4.8) the runner opens only with the crew in the group; a crew member follows the captain as before
 	if on and DR.IsCaptain() then
 		if DR.SyncRoster then DR.SyncRoster() end
-		if DR.CrewShort() then return false, "crew" end
+		if DR.CrewStops() then return false, "crew" end
 	end
 	local ch = DR.char()
 	if ch.price < (W.MIN_PRICE or 5000) then ch.price = W.MIN_PRICE or 5000 end
@@ -403,6 +438,7 @@ function DR.SetOpt(key, value)
 		if DR.PumpInvites then DR.PumpInvites() end
 	end
 	if key == "ritual" then DR.lastCd = nil end
+	if key == "clickersOffline" then DR.AutoPauseCheck() end -- (2.5.1) the crew pause lifts or comes back at once
 	W.Fire("SETTINGS", "drive." .. key)
 	DR.Changed()
 	return clean
@@ -712,7 +748,7 @@ end)
 function DR.AdvertDue()
 	local every = (tonumber(o().adEvery) or 0) * 60
 	if every <= 0 or not DR.Selling() or DR.IsPaused() or not DR.IsLeader() or DR.Role() ~= "driver" then return false end
-	if DR.CrewShort() then return false end -- (2.4.8) the crew is not complete: not listed anywhere
+	if DR.CrewStops() then return false end -- (2.4.8) the crew is not complete: not listed anywhere
 	if W.AdvertWait and W.AdvertWait() > 0 then return false end
 	local now = GetTime()
 	for _, t in ipairs(DR.AdTargets()) do

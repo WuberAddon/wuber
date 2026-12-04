@@ -472,6 +472,10 @@ function DR.CanReply(sender, isPortal, justRequested)
 	if DR.AutoPauseReason and DR.AutoPauseReason() then
 		return false, "paused (away or on a flight)"
 	end
+	-- (2.5.1) "Keep driving with clickers offline": the reply's words promise a summon right away, so none goes out
+	if DR.CrewParked and DR.CrewParked() then
+		return false, "clickers offline"
+	end
 	if not justRequested and DR.Busy and DR.Busy() then
 		return false, "a ride is in progress"
 	end

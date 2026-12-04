@@ -238,7 +238,7 @@ function DR.Readiness()
 
 	-- (2.4.8) Open needs 2 others in the group to click the portal (sell mode, the runner)
 	if runner and DR.Mode() ~= "raid" and DR.CrewShort() then
-		add(false, DR.CrewWaitLine() or DR.CREW_LINE, { W.L["Crew"], function()
+		add(false, DR.CrewParkedLine() or DR.CrewWaitLine() or DR.CREW_LINE, { W.L["Crew"], function()
 			local UI = W.UI
 			if UI and UI.ShowDrive then UI.ShowDrive("crew") end
 		end })

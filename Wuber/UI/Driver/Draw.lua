@@ -319,7 +319,7 @@ local function drawControls(v)
 	end
 	v.open:SetLabel(open and W.L["Close"] or W.LC("button", "Open"))
 	-- (2.4.8) closed and the crew not in the group: Open shows disabled (its tip and a click say why)
-	v.open:SetActive(open or not (dr("IsCaptain") ~= false and dr("CrewShort") == true))
+	v.open:SetActive(open or not (dr("IsCaptain") ~= false and dr("CrewStops") == true))
 	v.open:SetStyle(open and "dark" or "primary")
 	if open then v.open.label:SetTextColor(T.RGB("white")) end
 	v.pause:SetLabel(paused and W.L["Resume"] or W.L["Pause"])

@@ -105,6 +105,8 @@ local function idlePlan(plan)
 		local dest = call("Dest") or ""
 		plan.title = W.L["Open - waiting for riders"]
 		plan.sub = W.Lf("%s to %s - whisper word: %s", money(tonumber(W.Char().price) or W.MIN_PRICE), tostring(dest), DR.Keyword and DR.Keyword() or "summon")
+		-- (2.5.1) "Keep driving with clickers offline": whom to log in before a rider can be summoned
+		plan.sub = call("CrewParkedLine") or plan.sub
 	end
 	return plan
 end
@@ -214,6 +216,8 @@ local function castStep(plan, add, whisperOf, mode)
 	local up = (not plan.busyName) and DR.NextSummon(plan.station) or nil
 	plan.up = up
 	if not up then return end
+	-- (2.5.1) "Keep driving with clickers offline": no summon until enough of the crew can click the portal
+	if call("CrewHold") == true then plan.crewHold = true return end
 	if not W.IsWarlock() then
 		-- any class runs the service (2.1): a chosen Warlock casts, this button never does
 		local nc = str1(call("NextCaster", up.name))
@@ -316,7 +320,7 @@ local function summonerBusy(key, t)
 end
 
 local function callStep(plan, add, whisperOf, chatMode)
-	if not (DR.RunnerWindow and DR.RunnerWindow()) or plan.busyName then return end
+	if not (DR.RunnerWindow and DR.RunnerWindow()) or plan.busyName or call("CrewHold") == true then return end
 	local t, asked = now(), {}
 	for _, c in ipairs(sorted()) do
 		local unit = c.state == "joined" and units()[c.key]
@@ -514,6 +518,10 @@ local function title(plan)
 		plan.sub = plan.box and W.L["click, then press Enter to send it"] or "click"
 	elseif plan.tradeTitle then
 		plan.color, plan.title, plan.sub = "wait", plan.tradeTitle, plan.tradeSub
+	elseif plan.up and plan.crewHold then
+		plan.color = "wait"
+		plan.title = W.Lf("%s is in the group", short(plan.up.name))
+		plan.sub = call("CrewParkedLine") or call("CrewWaitLine") or DR.CREW_LINE
 	elseif plan.up and W.IsWarlock() and not plan.mayCast then
 		plan.color = "wait"
 		plan.title = W.Lf("%s summons %s", tostring(call("WhoIs", plan.turn) or W.L["Your crew"]), short(plan.up.name))
@@ -553,7 +561,7 @@ function DR.Plan()
 		-- floating with its console right under it: the pill is below
 		plan.below = raid and W.L["tap Start below"] or W.L["tap Open below"]
 		-- (2.4.8) Open is refused until the crew is in the group: say why and what to do
-		if not raid and call("IsCaptain") ~= false and call("CrewShort") == true then
+		if not raid and call("IsCaptain") ~= false and call("CrewStops") == true then
 			plan.sub, plan.here, plan.below = DR.CREW_LINE, DR.CREW_LINE, DR.CREW_LINE
 		end
 		return plan
