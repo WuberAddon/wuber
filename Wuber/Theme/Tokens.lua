@@ -632,6 +632,8 @@ function Box.fit(fs, box)
 		Box.size(box, "SetWidth", width)
 	end
 	fs.wuberBoxRoom = math.max(1, width - box.pad)
+	-- a label that keeps its own room (a pill's) follows the box; any other reads its anchors, as always
+	if fs.wuberRoom then fs.wuberRoom = fs.wuberBoxRoom end
 	local two = box.lines >= 2 and raw > fs.wuberBoxRoom
 	if two then fs.wuberLines = math.max(tonumber(fs.wuberLines) or 1, box.lines) end
 	if box.tall and not frozen and not Box.pinned(f, "TOP", "BOTTOM") then
@@ -649,6 +651,7 @@ function Box.grow(fs, box)
 		w = math.min(maxW, math.ceil(w * (1 + T.FIT.step)))
 		Box.size(box, "SetWidth", w)
 		fs.wuberBoxRoom = math.max(1, w - box.pad)
+		if fs.wuberRoom then fs.wuberRoom = fs.wuberBoxRoom end
 	end
 end
 -- step 5: a label still cut is one line in T.fitFails (text, label, need, room); a label that fits again leaves it
@@ -805,7 +808,7 @@ function T.Fit(fs)
 	end
 	local text = fs.wuberText or ""
 	local base, weight = fs.wuberBase, fs.wuberWeight
-	local room = live and fs.wuberBoxRoom or roomOf(fs)
+	local room = roomOf(fs)
 	local px, wrap = base, false
 	-- (2.4 fix round 3, stage A) a label allowed more lines (T.Lines, or SetMaxLines of 2 or more) wraps first,
 	-- at full size; it shrinks only when its lines still do not hold the text, and then only as far as they do
