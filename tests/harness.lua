@@ -608,7 +608,9 @@ H.alphaKnown = {}
 do
 	local f = io.open("tests/fixtures/alpha-known.txt", "r")
 	if f then
-		local SRC = dofile(here .. "/lib/srctext.lua")
+		-- (#455) next to this file, not the running script: tools/coverage-map.lua loads the harness with arg[0] in tools/
+		local self = (debug.getinfo(1, "S").source or ""):gsub("^@", ""):gsub("\\", "/")
+		local SRC = dofile((self:match("^(.*)/[^/]*$") or here) .. "/lib/srctext.lua")
 		for l in f:lines() do
 			l = l:gsub("%s+$", "")
 			if l ~= "" and not l:find("^#") then
@@ -7630,7 +7632,10 @@ end
 H.loadProbeFixture(here .. "/fixtures/probe")
 
 if os.getenv("WUBER_SURFACE") == "1" then -- (surface guard hook 3/3) opt-in
-	H.surface = dofile(here .. "/surface-guard.lua").new(H, here)
+	-- (#455) next to this file, as lib/srctext.lua above: tools/coverage-map.lua loads the harness with arg[0] in tools/
+	local self = (debug.getinfo(1, "S").source or ""):gsub("^@", ""):gsub("\\", "/")
+	local dir = self:match("^(.*)/[^/]*$") or here
+	H.surface = dofile(dir .. "/surface-guard.lua").new(H, dir)
 	H.surface.installClasses()
 end
 
