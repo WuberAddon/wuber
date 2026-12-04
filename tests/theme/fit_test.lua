@@ -168,3 +168,32 @@ test("Theme fit: English keeps every size it has today (bound, reserved or wrapp
 	eq(b:GetHeight(), 28, "a tall box in English: height as given")
 	T.clean(w)
 end)
+
+test("Theme fit: an unplaced bound pill on a German client stops asking to be fitted, and fits once placed and given its text", function()
+	local w, c = client("deDE")
+	local Th = c.W.Theme
+	local hst = host(c, 328)
+	local asks, After = 0, c.W.After
+	c.W.After = function(...) asks = asks + 1 return After(...) end
+	local p = Th.Pill(hst, "", "dark", 100, 26)
+	p:Hide()
+	p:SetLabel("Tipps überspringen")
+	for _ = 1, 120 do w:advance(0.05) end -- many frames, never placed
+	ok(asks <= 5, "at most a few re-fit timers while unplaced (not one a frame): " .. tostring(asks))
+	p:SetPoint("RIGHT", hst, "RIGHT", -12, 0)
+	p:SetLabel("Tipps überspringen")
+	w:advance(0.1)
+	ok(p:GetWidth() > 100, "placed and given its text, it fits as before: " .. tostring(p:GetWidth()))
+	ok(not cut(p.label), "whole")
+	-- placed long after it stopped asking, and only shown (no new text): it is fitted when shown
+	local q = Th.Pill(hst, "", "dark", 100, 26)
+	q:Hide()
+	q:SetLabel("Tipps überspringen")
+	for _ = 1, 40 do w:advance(0.05) end
+	q:SetPoint("LEFT", hst, "LEFT", 12, 0)
+	q:Show()
+	w:advance(0.1)
+	ok(q:GetWidth() > 100, "placed late then shown: fitted without a new SetText: " .. tostring(q:GetWidth()))
+	c.W.After = After
+	T.clean(w)
+end)
