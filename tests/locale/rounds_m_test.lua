@@ -186,3 +186,61 @@ test("locale rounds m: the hero card's Skip pill is as wide as its word and stay
 	end
 	eq(#bad, 0, "Skip:\n  " .. table.concat(bad, "\n  "))
 end)
+
+---------------------------------------------------------------------------
+-- 5. the setup's step dots: none under the window's x (an edge of one peeked out beside it, in every language)
+---------------------------------------------------------------------------
+
+local function overlaps(a, b)
+	return a and b and a.l < b.l + b.w and a.l + a.w > b.l and a.b < b.b + b.h and a.b + a.h > b.b
+end
+
+local function dotsProbe(loc, step, wide)
+	local w = T.newWorld()
+	local d = client(w, "Vexy", "MAGE", loc)
+	local W = d.W
+	W.db.coach = true
+	W.UI.Toggle(true)
+	w:advance(3)
+	W.UI.SelectTab("Drive")
+	w:advance(1)
+	d.wide = wide
+	W.db.fold = (not wide) and { v = 1, pages = {}, narrow = true } or nil
+	W.UI.Fold.Apply()
+	w:advance(1)
+	W.UI.ShowDrive("wizard", step == 3 and 3 or nil)
+	w:advance(2)
+	local wz = W.Driver.ui.subs.wizard
+	ok(wz and H.visible(wz.frame), "the setup shows")
+	local ui = W.Mod("UI.Kit").ui
+	local out = { hits = {}, dots = {} }
+	for i, dot in ipairs(wz.dots) do
+		local dr = H.rect(dot)
+		out.dots[i] = dr
+		for name, b in pairs({ x = ui.close, cog = ui.gear, fold = ui.phone and ui.phone.fold, back = wz.back }) do
+			if b and H.visible(b) and overlaps(dr, H.rect(b)) then out.hits[#out.hits + 1] = ("dot %d under the %s"):format(i, name) end
+		end
+		local tr = H.rect(wz.title)
+		if overlaps(dr, tr) and plain(wz.title:GetText()) ~= "" then
+			local need = W.Theme.MeasureText(wz.title:GetText(), wz.title.wuberPx or 17, wz.title.wuberWeight)
+			if tr.l + need > dr.l then out.hits[#out.hits + 1] = ("dot %d over the title"):format(i) end
+		end
+		local fr = H.rect(wz.frame)
+		if dr.l < fr.l or dr.l + dr.w > fr.l + fr.w then out.hits[#out.hits + 1] = ("dot %d outside the page"):format(i) end
+	end
+	T.clean(w)
+	return out
+end
+
+test("locale rounds m: the setup's step dots stay clear of the window's x and the title, folded and unfolded", function()
+	local bad = {}
+	for _, loc in ipairs({ false, "deDE", "ruRU", "frFR", "esES", "ptBR" }) do
+		for _, step in ipairs({ 1, 3 }) do
+			for _, wide in ipairs({ false, true }) do
+				local r = dotsProbe(loc or nil, step, wide)
+				for _, h in ipairs(r.hits) do bad[#bad + 1] = ("%s step %d %s: %s"):format(loc or "enUS", step, wide and "unfolded" or "folded", h) end
+			end
+		end
+	end
+	eq(#bad, 0, "dots:\n  " .. table.concat(bad, "\n  "))
+end)
