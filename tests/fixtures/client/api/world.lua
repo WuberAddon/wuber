@@ -71,7 +71,7 @@ return {
 	{
 		name = ":SetFlipBookFrameHeight",
 		calls = 1,
-		first = "Wuber/FX/Effects.lua:463",
+		first = "Wuber/FX/Effects.lua:458",
 		fake = "FlipBookAnimation:SetFlipBookFrameHeight(h) stores the frame height and returns nil",
 		evidence = "docs",
 		source = "tests/surface/apisurface.lua S.methods.SetFlipBookFrameHeight (aut=true)",
@@ -81,7 +81,7 @@ return {
 	{
 		name = ":SetFlipBookFrameWidth",
 		calls = 1,
-		first = "Wuber/FX/Effects.lua:462",
+		first = "Wuber/FX/Effects.lua:457",
 		fake = "FlipBookAnimation:SetFlipBookFrameWidth(w) stores the frame width and returns nil",
 		evidence = "docs",
 		source = "tests/surface/apisurface.lua S.methods.SetFlipBookFrameWidth (aut=true)",
@@ -518,7 +518,7 @@ return {
 	{
 		name = "GetGameTime",
 		calls = 1,
-		first = "Wuber/UI/Phone.lua:127",
+		first = "Wuber/UI/Phone.lua:227",
 		fake = "GetGameTime() returns hour, minute integers (19, 33 by default)",
 		evidence = "guess",
 		source = "tests/harness.lua clock model; S.globals.GetGameTime has no doc flag",

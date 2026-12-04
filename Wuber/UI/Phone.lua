@@ -100,7 +100,10 @@ end
 local function splashGroup(f)
 	local ag = f:CreateAnimationGroup()
 	T.Try(ag, "SetToFinalAlpha", true)
-	ag:SetScript("OnFinished", function() f:Hide() end)
+	ag:SetScript("OnFinished", function()
+		f:Hide()
+		if f.tex then f.tex:Hide() end -- (design round 1, B) no glow or shimmer picture stays shown in the window
+	end)
 	return ag
 end
 
@@ -116,6 +119,7 @@ local function buildShine(sp)
 	splashAlpha(glow.ag, 1, 0, 0, 0) -- held clear until it starts (A.FadeIn's way)
 	splashAlpha(glow.ag, 2, 0, GLOW_PEAK, GLOW_IN, GLOW_DELAY)
 	splashAlpha(glow.ag, 3, GLOW_PEAK, 0, GLOW_OUT)
+	glow.tex:Hide()
 	glow:Hide()
 	sp.glow = glow
 	local shine = CreateFrame("Frame", nil, sp.art)
@@ -135,6 +139,7 @@ local function buildShine(sp)
 	shine.move:SetDuration(SHINE_RUN)
 	shine.move:SetStartDelay(SHINE_DELAY)
 	splashAlpha(shine.ag, 3, 1, 0, SHINE_FADE)
+	shine.tex:Hide()
 	shine:Hide()
 	sp.shine = shine
 end
@@ -144,6 +149,7 @@ local function stopShine(sp)
 		if f then
 			T.Try(f.ag, "Stop")
 			f:Hide()
+			f.tex:Hide()
 		end
 	end
 end
@@ -180,6 +186,7 @@ local function startSplash()
 		sp.shine.move:SetOffset(reach, 0)
 		for _, f in ipairs({ sp.glow, sp.shine }) do
 			f:SetAlpha(1)
+			f.tex:Show()
 			f:Show()
 			f.ag:Play()
 		end

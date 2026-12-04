@@ -217,9 +217,9 @@ local CROSSFADE = { emptycue = true, boxes = true, under = true, windows = true,
 local function layoutCheck(ctx, force)
 		local c = ctx.me
 		if not (c and c.alive) then return end
-		-- the splash ("Summons, on demand") covers the whole window for 1.2 s after the phone opens (Phone.lua:169-100, ends by itself): the
+		-- the splash ("Summons, on demand") covers the whole window for 1.2 s after the phone opens (Phone.lua:175-100, ends by itself): the
 		-- page under it is not judged while it is up. It is still up while it fades out: EndSplash clears splashing at the START of the
-		-- 0.4 s fade (Phone.lua:152-82), and the fade hides the frame at its end (A.FadeOut), so "shown" covers the fade and no longer.
+		-- 0.4 s fade (Phone.lua:158-82), and the fade hides the frame at its end (A.FadeOut), so "shown" covers the fade and no longer.
 		local kitUI
 		pcall(function() kitUI = ctx:mod("UI.Kit").ui end)
 		if kitUI and (kitUI.splashing or (kitUI.splash and kitUI.splash:IsShown())) then return end
@@ -279,7 +279,7 @@ local function layoutCheck(ctx, force)
 		end
 		for key in pairs(seenFx) do if not live[key] then seenFx[key] = nil end end
 		-- (1) the clamp gap. The real game keeps a window with SetClampedToScreen(true) on the screen (Window.lua:415, the clamp rect
-		-- Phone.lua:327 keeps the whole handset on it); the fake game only stores the flag and never moves the frame, so a phone saved
+		-- Phone.lua:334 keeps the whole handset on it); the fake game only stores the flag and never moves the frame, so a phone saved
 		-- far off the screen (pos=offscreen) or an island 2 to 6 px over the top edge shows as "off screen" here and cannot in the game.
 		-- THIS IS A GAP IN THE FAKE GAME, NOT A PASS: only what lies inside a clamped frame is left out; anything else that is off the
 		-- screen is still reported.

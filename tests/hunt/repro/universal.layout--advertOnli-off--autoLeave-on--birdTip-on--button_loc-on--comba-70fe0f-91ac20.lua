@@ -114,7 +114,7 @@ os.exit(Hunt.repro({
 		{ args = { delta = -3, ord = 1 }, id = "scroll" },
 		{ args = { join = false, role = "rider" }, id = "party" },
 		{ args = { key = "Pause|Pause|Build.lua:419(Widgets.lua) pause", ord = 1 }, id = "click" },
-		{ args = { key = "|Close Wuber|Phone.lua:444 Button", ord = 1 }, id = "click" },
+		{ args = { key = "|Close Wuber|Phone.lua:451 Button", ord = 1 }, id = "click" },
 		{ args = { secs = 1 }, id = "wait" },
 		{
 			args = {
@@ -123,7 +123,7 @@ os.exit(Hunt.repro({
 			},
 			id = "click",
 		},
-		{ args = { key = "|Close Wuber|Phone.lua:444 Button", ord = 1 }, id = "click" },
+		{ args = { key = "|Close Wuber|Phone.lua:451 Button", ord = 1 }, id = "click" },
 		{ args = {}, id = "peer_request" },
 		{ args = { secs = 10 }, id = "wait" },
 		{ args = { secs = 1 }, id = "wait" },
@@ -342,7 +342,7 @@ os.exit(Hunt.repro({
 		{ args = { tab = "Drive" }, id = "tab" },
 		{ args = { secs = 10 }, id = "wait" },
 		{ args = {}, id = "peer_request" },
-		{ args = { key = "|Close Wuber|Phone.lua:444 Button", ord = 1 }, id = "click" },
+		{ args = { key = "|Close Wuber|Phone.lua:451 Button", ord = 1 }, id = "click" },
 		{ args = { secs = 1 }, id = "wait" },
 		{
 			args = { key = "D Dan  · is here (no ride)|Dan Miller|Rows.lua:376 rows.1", ord = 1 },
@@ -409,7 +409,7 @@ os.exit(Hunt.repro({
 		{ args = { secs = 1 }, id = "wait" },
 		{ args = { secs = 10 }, id = "wait" },
 		{ args = { secs = 1 }, id = "wait" },
-		{ args = { key = "|Close Wuber|Phone.lua:444 Button", ord = 1 }, id = "click" },
+		{ args = { key = "|Close Wuber|Phone.lua:451 Button", ord = 1 }, id = "click" },
 		{
 			args = {
 				key = "75s|Sam Tate · summon to Thunder Bluff · 30 sec · costing |cfff9c53e75s|r. Flying: about 3 min.|FlightPins.lua:229 Button",
@@ -419,7 +419,7 @@ os.exit(Hunt.repro({
 		},
 		{ args = { tab = "Trips" }, id = "tab" },
 		{ args = { secs = 1 }, id = "wait" },
-		{ args = { key = "|Close Wuber|Phone.lua:444 Button", ord = 1 }, id = "click" },
+		{ args = { key = "|Close Wuber|Phone.lua:451 Button", ord = 1 }, id = "click" },
 		{
 			args = {
 				key = "50s|Max Dunn · summon to Crossroads · 30 sec · costing |cfff9c53e50s|r|FlightPins.lua:229 Button",
@@ -498,7 +498,7 @@ os.exit(Hunt.repro({
 		{ args = { n = 20 }, id = "slash" },
 		{ args = { delta = 1, ord = 6 }, id = "scroll" },
 		{ args = { tab = "Trips" }, id = "tab" },
-		{ args = { key = "|Close Wuber|Phone.lua:444 Button", ord = 1 }, id = "click" },
+		{ args = { key = "|Close Wuber|Phone.lua:451 Button", ord = 1 }, id = "click" },
 		{
 			args = {
 				key = "75s|Sam Tate · summon to Thunder Bluff · 30 sec · costing |cfff9c53e75s|r|FlightPins.lua:229 Button",
@@ -544,7 +544,7 @@ os.exit(Hunt.repro({
 		{ args = { kind = "trade", role = "rider" }, id = "peer_invite" },
 		{ args = { tab = "Ride" }, id = "tab" },
 		{ args = { secs = 1 }, id = "wait" },
-		{ args = { key = "|Close Wuber|Phone.lua:444 Button", ord = 1 }, id = "click" },
+		{ args = { key = "|Close Wuber|Phone.lua:451 Button", ord = 1 }, id = "click" },
 		{
 			args = {
 				key = "Sam is a favourite. We'll tell you when they're online.|Wuber|Toasts.lua:346 Button",
@@ -579,7 +579,7 @@ os.exit(Hunt.repro({
 		{ args = { n = 11 }, id = "slash" },
 		{ args = { loading = true, spot = "Undercity" }, id = "zone" },
 		{ args = { scale = 1.5 }, id = "scale" },
-		{ args = { key = "Wide|Unfold|Phone.lua:268 Button", ord = 1 }, id = "click" },
+		{ args = { key = "Wide|Unfold|Phone.lua:275 Button", ord = 1 }, id = "click" },
 		{ args = { tab = "Drive" }, id = "tab" },
 		{ args = { kind = "summon", role = "rider" }, id = "peer_invite" },
 		{ args = {}, id = "peer_request" },

@@ -138,7 +138,7 @@ os.exit(Hunt.repro({
 			args = { key = "Show a tip|Show a tip|Panel.lua:833(Widgets.lua) Button", ord = 1 },
 			id = "click",
 		},
-		{ args = { key = "|Close Wuber|Phone.lua:425 Button", ord = 1 }, id = "click" },
+		{ args = { key = "|Close Wuber|Phone.lua:432 Button", ord = 1 }, id = "click" },
 		{ args = {}, id = "peer_request" },
 		{ args = { n = 12 }, id = "slash" },
 		{ args = {}, id = "new_day" },
