@@ -1041,7 +1041,14 @@ local function buildHome(body)
 		if s.header.wuberWrapped or drawnLines >= 2 then
 			-- the heading's second line is its drawn size and the line spacing: follow it, not a fixed 18
 			local lines = math.max(2, N(s.header.wuberLines) or 2, drawnLines)
-			s.listTop = s.listTop + math.max(18, (lines - 1) * (T.DrawnSize("heading") + T.Spacing("heading")))
+			local extra = math.max(18, (lines - 1) * (T.DrawnSize("heading") + T.Spacing("heading")))
+			if ud then
+				-- "Your usual" is on top and the view ends above the main button: the first line of the list takes 8 under the
+				-- heading's last line (not 15), or the list bar's hint line crosses the view's bottom edge by 7 (esES)
+				local headBottom = 110 + lines * T.DrawnSize("heading") + (lines - 1) * T.Spacing("heading")
+				extra = math.max(0, math.ceil(headBottom + 8 - (LIST_TOP + UI.LIST_PAD)))
+			end
+			s.listTop = s.listTop + extra
 		end
 		-- (design 1, K) the bell button has the first line of the list while a place is searched
 		if bellOn then
