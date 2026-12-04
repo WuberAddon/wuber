@@ -20,7 +20,8 @@ This is everything since Wuber 2.5.0 (the v2.5.0 tag), newest first. Nothing her
 - The new lines are machine translated in all nine languages; corrections are welcome (see "Translations" in CONTRIBUTING.md).
 
 ## Known limits
-- The new lines fit in the offline layout checks in all nine languages; how the two-line Drive tab caption wraps on a real client has not been seen in every language.
+- In the offline layout checks, two of the new lines are still cut short: in Russian the "Keep this window open to summon" caption under "Waiting for riders", and in Simplified Chinese the "Clickers offline: log in <names>" line on the big button. English and the other languages show them whole. How the new lines wrap on a real client has not been seen in every language.
+- A crew member still on Wuber 2.5.0 does not know "Keep driving with clickers offline" and will not hold: update every crew window to 2.5.1 before you turn it on.
 
 ## Maintainer notes (not for players; not copied to CurseForge)
 - Words that need the maintainer's yes: the What's new card for 2.5.1 (three new lines, machine translated into the nine languages).
