@@ -164,7 +164,8 @@ function Mod.Slides(r)
 		if (N(dr.helpers) or 0) > 0 then s5.lines[#s5.lines + 1] = dr.helpers .. (dr.helpers == 1 and W.L[" helper thanked"] or W.L[" helpers thanked"]) end
 		slides[#slides + 1] = s5
 	end
-	local sum = { kicker = S(r.name) and W.Lf("%s in short", S(r.name)) or W.L["Month in short"], big = W.L["That's a wrap"], lines = {}, summary = true }
+	-- (a heading starts with a capital: French and Spanish months are written lower case, "novembre en bref")
+	local sum = { kicker = S(r.name) and (W.Lf("%s in short", S(r.name)):gsub("^[a-z]", string.upper)) or W.L["Month in short"], big = W.L["That's a wrap"], lines = {}, summary = true }
 	local nPlaces = N(r.places) or 0
 	sum.lines[#sum.lines + 1] = W.Plural(rides, "%s summon", "%s summons") .. " · " .. W.Plural(nPlaces, "%s place", "%s places")
 	if saved >= 60 then sum.lines[#sum.lines + 1] = r.about and W.Lf("About %s saved", duration(saved)) or W.Lf("%s saved", duration(saved)) end
@@ -412,8 +413,32 @@ syncSummary = function()
 	coverTrips(true)
 	summary = summary or buildSummary(holder)
 	local name = story.recap and S(story.recap.name)
-	summary.head:SetText(name and W.Lf("Your %s in short", name) or W.L["Your month in short"])
+	local head = summary.head
+	local headText = name and W.Lf("Your %s in short", name) or W.L["Your month in short"]
+	-- (language rounds) a heading longer than the room left of the window's fold button ("Dein November kurz gefasst"
+	-- ran under "Schmal") ends before the button and wraps to a second line; the rows move down under it. English fits
+	-- and keeps its width and rows.
+	head.wuberLines = nil
+	Try(head, "SetWordWrap", false)
+	head:SetWidth(INNER - 44)
+	local rowsTop = ROW.top
+	local ui = KitMod.ui
+	local fold = ui and ui.phone and ui.phone.fold
+	local fl = fold and fold:IsShown() and N(fold:GetLeft())
+	local hl = N(head:GetLeft())
+	local room = fl and hl and math.floor(fl - 8 - hl)
+	if room and room > 40 and room < INNER - 44 and (N(T.MeasureText(headText, "heading", "bold")) or 0) * 1.06 > room then
+		head:SetWidth(room)
+		T.Lines(head, 2)
+	end
+	head:SetText(headText)
+	if head.wuberWrapped then
+		local px = head.wuberPx or "heading"
+		rowsTop = math.max(ROW.top, 22 + 2 * T.DrawnSize(px) + T.Spacing(px) + 6)
+	end
 	for i, row in ipairs(summary.rows) do
+		row:ClearAllPoints()
+		row:SetPoint("TOPLEFT", summary, "TOPLEFT", PAD, -(rowsTop + (i - 1) * (ROW.h + ROW.gap)))
 		local e = story.slides[i]
 		if e then
 			row.index = i

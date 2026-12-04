@@ -98,15 +98,16 @@ end
 
 -- the two-word key of the ramp: "less" [four steps] "more", caption size, muted; the steps are the squares' own
 -- colours. Returns the frame and its width; the caller places it.
-local KEY = { less = "less", more = "more", sw = 10, gap = 2, pad = 6 }
+local KEY = { sw = 10, gap = 2, pad = 6 }
 function D.BuildRampKey(parent)
 	local f = CreateFrame("Frame", nil, parent)
 	f.less = T.Text(f, "caption", "muted", "LEFT", "regular")
 	f.more = T.Text(f, "caption", "muted", "LEFT", "regular")
-	f.less:SetText(KEY.less)
-	f.more:SetText(KEY.more)
-	local lw = math.ceil(T.MeasureText(KEY.less, "caption", "regular") * 1.08) + 2
-	local mw = math.ceil(T.MeasureText(KEY.more, "caption", "regular") * 1.08) + 2
+	local less, more = W.LC("heat map key", "less"), W.LC("heat map key", "more")
+	f.less:SetText(less)
+	f.more:SetText(more)
+	local lw = math.ceil(T.MeasureText(less, "caption", "regular") * 1.08) + 2
+	local mw = math.ceil(T.MeasureText(more, "caption", "regular") * 1.08) + 2
 	f.less:SetWidth(lw)
 	f.more:SetWidth(mw)
 	f.less:SetPoint("LEFT", f, "LEFT", 0, 0)
