@@ -181,8 +181,9 @@ test("locale rounds m: the hero card's Skip pill is as wide as its word and stay
 		local r = skipProbe(loc)
 		local need = (loc == "ruRU") and r.gameW or r.need -- no Inter in Russian: the game's width
 		if r.w < need + 16 then bad[#bad + 1] = ("%s: '%s' needs %d, the pill is %d"):format(loc, r.text, need, r.w) end
-		if r.right < 12 then bad[#bad + 1] = loc .. ": the pill reaches past the card's right edge" end
-		if r.left < 12 then bad[#bad + 1] = loc .. ": the pill reaches past the card's left edge" end
+		-- (text fit) 12 in the game's units, give or take the float rounding of two edges taken apart (12 - 1e-11 is 12)
+		if r.right < 12 - 1e-6 then bad[#bad + 1] = loc .. ": the pill reaches past the card's right edge" end
+		if r.left < 12 - 1e-6 then bad[#bad + 1] = loc .. ": the pill reaches past the card's left edge" end
 	end
 	eq(#bad, 0, "Skip:\n  " .. table.concat(bad, "\n  "))
 end)

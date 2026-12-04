@@ -78,6 +78,13 @@ local function buildOffer()
 	f.never:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 16, 22)
 	f.never.text = T.Text(f.never, "caption", "muted", "LEFT", "regular")
 	f.never.text:SetPoint("LEFT", f.never, "LEFT", 0, 0)
+	-- (text fit) in another language the words end 6 before No thanks (they ran under it): its box wraps them to two lines or
+	-- shrinks them in that room, fitted again once the pills beside it have their size (a moment after they are made)
+	if (W.Locale and W.Locale.Active and W.Locale.Active()) then
+		f.never.text:SetPoint("RIGHT", f.no, "LEFT", -6, 0)
+		W.After(0, function() T.Fit(f.never.text) end)
+	end
+	T.Box(f.never.text, f.never, { min = 60, pad = 0, lines = 2, grow = false })
 	f.never.text:SetText(W.L["Hide them"])
 	local function answer(yes)
 		local who = f.from
