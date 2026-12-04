@@ -1791,6 +1791,8 @@ L["New Clickers tab: a Warlock whose crew is short can ask for clickers, and you
 L["Drivers: while a clicker relogs, Wuber says whom you are waiting for, and driving goes on by itself once they are back online."] = "Fahrer: Während sich ein Klicker neu einloggt, sagt Wuber, auf wen du wartest, und das Fahren geht von selbst weiter, sobald er wieder online ist."
 L["Drivers: you can close the Wuber window while you host. The big button stays on screen."] = "Fahrer: Du kannst das Wuber-Fenster schließen, während der Dienst läuft. Der große Knopf bleibt auf dem Bildschirm."
 L["For power users, off by default: in Advanced mode, Settings, Driving has \"Keep driving with clickers offline\"."] = "Für erfahrene Spieler, standardmäßig aus: Im erweiterten Modus hat Einstellungen, Fahren „Mit Klickern offline weiterfahren“."
+L["Clickers in a crew: Earnings now shows your own share of this shift, also with Advanced mode off."] = "Klicker in einer Crew: Einnahmen zeigt jetzt deinen eigenen Anteil dieser Schicht, auch ohne erweiterten Modus."
+L["Public chat: \"wtb tp\" now counts as a summon request, and \"wts tp\" as a summon seller."] = "Öffentlicher Chat: „wtb tp“ zählt jetzt als Bitte um eine Beschwörung und „wts tp“ als Anbieter einer Beschwörung."
 L["What's new card: not in combat."] = "Neuerungskarte: nicht im Kampf."
 L["What's new card: not during a cinematic."] = "Neuerungskarte: nicht während einer Zwischensequenz."
 L["What's new card: shows a few seconds after login."] = "Neuerungskarte: erscheint ein paar Sekunden nach dem Login."

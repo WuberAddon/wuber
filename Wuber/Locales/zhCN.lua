@@ -1790,6 +1790,8 @@ L["New Clickers tab: a Warlock whose crew is short can ask for clickers, and you
 L["Drivers: while a clicker relogs, Wuber says whom you are waiting for, and driving goes on by itself once they are back online."] = "司机：点击者重新登录时，Wuber会显示你在等谁，对方重新上线后会自动继续。"
 L["Drivers: you can close the Wuber window while you host. The big button stays on screen."] = "司机：营业时可以关闭Wuber窗口，大按钮会留在屏幕上。"
 L["For power users, off by default: in Advanced mode, Settings, Driving has \"Keep driving with clickers offline\"."] = "进阶玩家选项，默认关闭：高级模式下，设置、驾驶中有“点击者离线时继续营业”。"
+L["Clickers in a crew: Earnings now shows your own share of this shift, also with Advanced mode off."] = "车队的点击者：即使不开高级模式，收入页现在也会显示你本班次的分成。"
+L["Public chat: \"wtb tp\" now counts as a summon request, and \"wts tp\" as a summon seller."] = "公共频道：“wtb tp”现在算作召唤请求，“wts tp”算作召唤卖家。"
 L["What's new card: not in combat."] = "新内容卡片：战斗中不显示。"
 L["What's new card: not during a cinematic."] = "新内容卡片：过场动画中不显示。"
 L["What's new card: shows a few seconds after login."] = "新内容卡片：登录几秒后显示。"

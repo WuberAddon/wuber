@@ -158,6 +158,7 @@ drawn	Choose
 drawn	Classic
 drawn	Clear
 drawn	Clickers
+drawn	Clickers in a crew: Earnings now shows your own share of this shift, also with Advanced mode off.
 drawn	Clickers offline: log in %s to summon riders.
 drawn	Clicks the portal
 drawn	Close
@@ -336,6 +337,7 @@ drawn	Posts one line in public chat, always starting [Wuber], so riders find you
 drawn	Price
 drawn	Price and place
 drawn	Public chat channels you read, not whispers.
+drawn	Public chat: "wtb tp" now counts as a summon request, and "wts tp" as a summon seller.
 drawn	Put %s in the trade window for %s.
 drawn	Raid summons
 drawn	Raid summons - nobody waiting
