@@ -451,6 +451,14 @@ end
 -- (unfolded: c is the side pane's content, and the card is s.cutW, 324 wide)
 function D.PaintCut(s, c, y, crewView, shares)
 	local rows = (crewView and adv()) and (D.CutRows()) or {}
+	-- (#174) Simple: a crew member who isn't the captain still reads their own share; the whole split stays in Advanced
+	if crewView and shares and not adv() and dr("IsCaptain") == false then
+		local own = {}
+		for _, x in ipairs((D.CutRows())) do
+			if x.key == W.myKey then own[1] = x end
+		end
+		rows = own
+	end
 	local wide = s.side ~= nil and c == s.side.content
 	local key, w = wide and "cutW" or "cut", wide and SIDE_W or INNER
 	local other = s[wide and "cut" or "cutW"]
@@ -951,9 +959,10 @@ D.screens.earnings = function(parent)
 			s.try:Hide()
 			s.targetRow:Hide()
 			s.reset:Hide()
-			D.PaintCut(s, c, 0, false, true)
 			D.PaintIou(s, c, 0, since(s.range))
 			local y = 2 + (N(dash:GetHeight()) or 144) + 12
+			-- (#174) a clicker's own share this shift (nothing for the captain or outside a crew)
+			y = D.PaintCut(s, c, y, true, true)
 			if (s.strip or 0) ~= 0 then
 				s.strip = 0
 				s.scroll:ClearAllPoints()
