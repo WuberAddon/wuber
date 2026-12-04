@@ -281,12 +281,11 @@ function T.GrowPill(b)
 	local fs = b.label
 	if h >= 34 or type(fs) ~= "table" or not fs.wuberBase then return end
 	if not (W.Locale and W.Locale.Active and W.Locale.Active()) then return end
-	if fs.wuberBox then
-		fs.wuberBox.min, fs.wuberBox.keep = tonumber((b:GetWidth())) or fs.wuberBox.min, nil
-		T.Fit(fs)
-	else
-		T.Box(fs, b, { min = tonumber((b:GetWidth())) or 0, pad = h })
-	end
+	-- (the caller says the pill has room: it grows now, placed or not, whatever is placed off it)
+	local box = fs.wuberBox or T.Box(fs, b, { min = tonumber((b:GetWidth())) or 0, pad = h })
+	if not box then return end
+	box.min, box.keep, box.free = tonumber((b:GetWidth())) or box.min, nil, true
+	T.Fit(fs)
 end
 
 function T.Pill(parent, text, style, w, h, name, template)

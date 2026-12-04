@@ -27,6 +27,7 @@ test("Theme fit: a 90x28 pill with 'Tipps überspringen' grows and is whole in G
 	local Th = c.W.Theme
 	local p = Th.Pill(host(c, 328), "Tipps überspringen", "dark", 90, 28)
 	p:SetPoint("RIGHT", p:GetParent(), "RIGHT", -12, 0)
+	w:advance(0.1) -- (sized once it is placed)
 	ok(p:GetWidth() > 90, "German: the pill grew from 90: " .. tostring(p:GetWidth()))
 	ok(not cut(p.label), "German: the words are whole")
 	eq(p:GetHeight(), 28, "German: one line, the height it was given")
@@ -35,6 +36,7 @@ test("Theme fit: a 90x28 pill with 'Tipps überspringen' grows and is whole in G
 	local Th2 = c2.W.Theme
 	local q = Th2.Pill(host(c2, 328), "Skip tips", "dark", 90, 28)
 	q:SetPoint("RIGHT", q:GetParent(), "RIGHT", -12, 0)
+	w2:advance(0.1)
 	eq(q:GetWidth(), 90, "English: 90 as given")
 	local r = Th2.Pill(host(c2, 328), "Tipps überspringen", "dark", 90, 28)
 	eq(r:GetWidth(), 90, "English client, long words: still 90 (no growing in English)")
@@ -46,6 +48,7 @@ test("Theme fit: a 150x34 pill with 'Auf Standard zurücksetzen' in a 328 host i
 	local Th = c.W.Theme
 	local p = Th.Pill(host(c, 328), "Auf Standard zurücksetzen", "dark", 150, 34)
 	p:SetPoint("BOTTOM", p:GetParent(), "BOTTOM", 0, 12)
+	w:advance(0.1)
 	eq(lines(p.label), 1, "one line, width " .. tostring(p:GetWidth()))
 	ok(not cut(p.label), "whole")
 	ok(p:GetWidth() <= 328 - 2 * Th.FIT.side, "within the host less its side padding: " .. tostring(p:GetWidth()))
@@ -93,6 +96,7 @@ test("Theme fit: on a Russian client a pill of 34 high wraps where it never did"
 	eq(Th.poppins, false, "Russian: the client's own font")
 	local p = Th.Pill(host(c, 328), "Сбросить настройки по умолчанию", "dark", 150, 34)
 	p:SetPoint("CENTER", p:GetParent(), "CENTER", 0, 0)
+	w:advance(0.1)
 	eq(lines(p.label), 2, "two lines")
 	ok(not cut(p.label), "whole")
 	ok(p:GetWidth() >= 150 and p:GetWidth() <= 328 - 2 * Th.FIT.side, "between its minimum and its largest size: " .. tostring(p:GetWidth()))
@@ -114,6 +118,24 @@ test("Theme fit: a reserved pill takes the widest of its words once and keeps th
 		eq(p:GetHeight(), high, "same height with '" .. t .. "'")
 		ok(not cut(p.label), "'" .. t .. "' whole")
 	end
+	T.clean(w)
+end)
+
+test("Theme fit: a pill another one is placed off keeps its width, and a pill never grows past its parent's edge", function()
+	local w, c = client("deDE")
+	local Th = c.W.Theme
+	local hst = host(c, 328)
+	local a = Th.Pill(hst, "Tipps überspringen", "dark", 90, 28)
+	a:SetPoint("LEFT", hst, "LEFT", 16, 0)
+	local b = Th.Pill(hst, "Tipps überspringen", "dark", 90, 28)
+	b:SetPoint("LEFT", a, "RIGHT", 8, 0)
+	local edge = Th.Pill(hst, "Tipps überspringen jetzt sofort", "dark", 90, 28)
+	edge:SetPoint("RIGHT", hst, "RIGHT", -16, 30)
+	w:advance(0.1)
+	eq(a:GetWidth(), 90, "the first of a row keeps 90 (its neighbour is placed off it)")
+	ok(b:GetWidth() > 90, "the last of the row grows: " .. tostring(b:GetWidth()))
+	ok(b:GetRight() <= hst:GetRight() - Th.FIT.side + 0.5, "and stops at the host's edge less its padding")
+	ok(edge:GetLeft() >= hst:GetLeft() + Th.FIT.side - 0.5, "a right-anchored pill grows left, no further than the edge")
 	T.clean(w)
 end)
 
