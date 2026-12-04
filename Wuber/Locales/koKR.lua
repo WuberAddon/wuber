@@ -2015,6 +2015,7 @@ L["Waiting for %s to come back online: driving goes on by itself."] = "%s 님이
 L["Keep driving with clickers offline"] = "클릭 도우미가 오프라인이어도 계속 운행"
 L["For power users: stay open and take riders while your clickers are logged out. Log them in when a rider is waiting; nothing is summoned until enough of them can click."] = "고급 사용자용: 클릭 도우미가 로그아웃한 동안에도 운행을 열어 두고 승객을 받습니다. 승객이 기다리면 그들을 접속시키세요. 충분한 인원이 클릭할 수 있을 때까지 아무도 소환되지 않습니다."
 L["Clickers offline: log in %s to summon riders."] = "클릭 도우미 오프라인: 승객을 소환하려면 %s 캐릭터로 접속하세요."
+L["%s is relogging a clicker, so there is a short wait. Your summon starts when they're ready."] = "%s 님이 클릭 도우미를 다시 접속하는 중이라 잠시 기다려야 합니다. 준비되면 소환이 시작됩니다."
 L["is not a Warlock"] = "흑마법사가 아닙니다"
 L["does not know the summoning spell"] = "소환 주문을 모릅니다"
 L["has no Soul Shards"] = "영혼의 조각이 없습니다"

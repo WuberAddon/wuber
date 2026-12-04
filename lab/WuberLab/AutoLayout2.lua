@@ -1,6 +1,6 @@
 -- Wuber Lab (developer only, never ship): AutoLayout2.lua, the second half of the Auto check's rows for the layout check's
 -- screens (see AutoLayout.lua for what they are and how they differ from the layout check's copies): the scenes of
--- tests/layout/sheet_states.lua, gf_b1_screens.lua, f3_j_screens.lua, clickers_offline_screens.lua, dec_n_screens.lua, toast_fit_screens.lua, dec_r_screens.lua, rem_screens.lua, d4_d_screens.lua and gf_b2/gf_d_screens.lua,
+-- tests/layout/sheet_states.lua, gf_b1_screens.lua, f3_j_screens.lua, clickers_offline_screens.lua, rider_wait_screens.lua, dec_n_screens.lua, toast_fit_screens.lua, dec_r_screens.lua, rem_screens.lua, d4_d_screens.lua and gf_b2/gf_d_screens.lua,
 -- then pay_part (extra_screens.lua's; LAST on purpose: it leaves a ride under way, and a row after it that needs none, the tip
 -- card, would be skipped). lab/AUTO-COVERAGE.md has the table of ids.
 --
@@ -266,6 +266,44 @@ do
 				if b and type(b.hide) == "function" then pcall(b.hide) end
 			end })
 	end
+end
+
+---------------------------------------------------------------------------
+-- tests/layout/rider_wait_screens.lua: the 2.5.2 rider wait line (found_crew_wait)
+---------------------------------------------------------------------------
+
+do
+	-- the tour's tracker ride, now in the group and first in line, the summon held (G phase w): the line under the title
+	screen({ id = "found_crew_wait", side = "rider",
+		title = "Driver found, in the group: the summon waits while the driver relogs a clicker (2.5.2)",
+		need = gate("the 2.5.2 rider wait line (G phase w, the tour's tracker)", function(W)
+			local R = mod(W, "UI.Rider.Ride")
+			return type(R) == "table" and type(R.crewWait) == "function" and haveTour("tracker")
+		end),
+		run = function(w)
+			local r = runOf("tracker")(w)
+			if r ~= true then return r end
+			local ride = w.ride
+			if type(ride) ~= "table" then return "no demo ride" end
+			local t = type(GetTime) == "function" and GetTime() or 0
+			ride.state, ride.position, ride.eta, ride.etaAt = "ingroup", 1, 0, t
+			ride.ritual = { phase = "w", tapped = 0, need = 2, at = t }
+			w.Fire("RIDE")
+			refreshUI(w)
+			local s = type(w.UI.state) == "table" and type(w.UI.state.screens) == "table" and w.UI.state.screens.found
+			if type(s) == "table" and type(s.update) == "function" then s.update() end
+			if type(s) == "table" and type(s.queueTick) == "function" then s.queueTick() end
+			-- the row checks itself: the line is up with the right words
+			local sub = type(s) == "table" and s.sub
+			local want = w.Lf("%s is relogging a clicker, so there is a short wait. Your summon starts when they're ready.", "Mia")
+			if not (sub and sub:IsShown()) then return "the ride screen shows no line under the title" end
+			if sub:GetText() ~= want then return "the line under the title reads: " .. tostring(sub:GetText()) end
+			return true
+		end,
+		hide = function()
+			local b = tourScreen("tracker")
+			if b and type(b.hide) == "function" then pcall(b.hide) end
+		end })
 end
 
 ---------------------------------------------------------------------------
