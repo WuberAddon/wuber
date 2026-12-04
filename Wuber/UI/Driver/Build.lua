@@ -398,6 +398,12 @@ local function buildSlot(v)
 	skip.label = T.Text(skip, "sub", "white", "CENTER", "medium")
 	skip.label:SetPoint("CENTER", skip, "CENTER", 0, 0)
 	skip.label:SetText(W.L["Skip"])
+	-- (language rounds, LNG-6) the pill follows its word: "Überspringen" ran past the 58 px pill to the card's edge.
+	-- It grows to the left (its right edge stays 12 inside the card); "Skip" keeps the 58 px it always had.
+	do
+		local need = math.ceil(math.max(T.TextWidth(skip.label), T.MeasureText(W.L["Skip"], "sub", "medium")) * 1.12) + 20
+		if need > 58 then skip:SetWidth(need) end
+	end
 	safeScript(skip, "OnEnter", function(self) self.fill:SetColor("white", 0.2) end)
 	safeScript(skip, "OnLeave", function(self) self.fill:SetColor("white", 0.12) end)
 	T.Press(skip, { fill = skip.fill })
