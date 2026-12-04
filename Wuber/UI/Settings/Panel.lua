@@ -1468,37 +1468,6 @@ function Mod.foldLayout(unfolded, holder)
 end
 
 -- (E3b-06, H24-07) Help unfolded: no contents list; Help takes the whole unfolded pane and lays itself out again.
--- (language rounds) a title that needs more than two lines beside the window's buttons ("Cómo encuentra Wuber a los
--- conductores" was cut at "Cómo encuentra Wu...") takes the lines it needs from the top of the page, and the cards start
--- under it. English keeps two lines centred on the back arrow and the cards at WIDE.clipTop.
-function Mod.helpTitle(w)
-	local title, p, clip = help.title, help.panel, help.clip
-	if not (title and p and clip) then return end
-	local lang = W.Locale and W.Locale.Active and W.Locale.Active()
-	local room = w - (16 + 32 + 12) - ((help.titleRoom or 152) + 8)
-	local lines = lang and room > 40 and N(T.ParaLines(UI.HELP_TITLE or "", "heading", "bold", room)) or 1
-	local top = WIDE.clipTop
-	title:ClearAllPoints()
-	if lines > 2 then
-		lines = math.min(lines, 4)
-		Try(title, "SetMaxLines", lines)
-		title:SetPoint("TOPLEFT", help.back, "TOPRIGHT", 12, 4)
-		title:SetPoint("RIGHT", p, "TOPRIGHT", -(help.titleRoom + 8), -28)
-		top = math.max(top, 8 + lines * T.DrawnSize("heading") + (lines - 1) * T.Spacing("heading") + 6)
-	else
-		Try(title, "SetMaxLines", 2)
-		title:SetPoint("LEFT", help.back, "RIGHT", 12, 0)
-		title:SetPoint("RIGHT", p, "TOPRIGHT", -(help.titleRoom + 8), -28)
-	end
-	title:SetText(UI.HELP_TITLE)
-	help.titleLines = lines
-	if top ~= WIDE.clipTop then
-		clip:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -top)
-		if help.wide then clip:SetHeight(WIDE.paneH - top - WIDE.clipBottom) end
-	end
-	help.clipTop = top
-end
-
 function Mod.helpWide(on)
 	local p = help.panel
 	if not p then return end
@@ -1514,9 +1483,8 @@ function Mod.helpWide(on)
 	else
 		clip:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, WIDE.clipBottom)
 	end
-	Mod.helpTitle(w)
-	-- (H24-07) the whole pane: the page, its cards and words, the title's room, then the scroll range
-	Mod.helpLayout(w)
+	-- (H24-07) the title's lines (language rounds), the whole pane: the page, its cards and words, the title's room, the scroll range
+	PagesMod.helpTitle(w, WIDE) Mod.helpLayout(w)
 	help.scrollTarget = math.max(0, math.min(help.scrollMax or 0, help.scrollTarget or 0))
 	helpScrollMax()
 	help.scrollTarget = math.min(help.scrollTarget, help.scrollMax)
