@@ -382,7 +382,6 @@ return {
 			["raid/folded | Build.lua:145(Tokens.lua) rides | under"] = "under: partly under Build.lua:123 Button (20 x 16) ('призвано сегод�~')",
 			["raid/folded | Build.lua:148(Tokens.lua) gold | overlap"] = "overlap: overlaps Build.lua:50(Tokens.lua) num '12 осколков' (20 x 12) ('14')",
 			["raid/folded | Button.lua:922(Tokens.lua) sub | cut"] = "cut: cut short ('...') ('щелчок: зовёт п�~')",
-			["raid/folded | Rows.lua:361(Tokens.lua) label | cut"] = "cut: cut short ('...') ('Настройки')",
 			["raid/unfolded | Build.lua:145(Tokens.lua) rides | overlap"] = "overlap: overlaps Build.lua:50(Tokens.lua) num '12 осколков' (28 x 12) ('призвано сегод�~')",
 			["raid/unfolded | Build.lua:145(Tokens.lua) rides | under"] = "under: partly under Build.lua:123 Button (20 x 16) ('призвано сегод�~')",
 			["raid/unfolded | Build.lua:148(Tokens.lua) gold | overlap"] = "overlap: overlaps Build.lua:50(Tokens.lua) num '12 осколков' (20 x 12) ('14')",

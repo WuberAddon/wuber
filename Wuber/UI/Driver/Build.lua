@@ -443,6 +443,59 @@ function D.DelistOnOffline()
 	if not ok then W.Error("GroupFinder delist", err) end
 end
 
+-- (text fit) the pieces a pill's words may break between onto its second line: words (with their space), and each
+-- full-width character (Chinese, Korean) on its own
+local function rowPieces(text)
+	local out, cur, i = {}, "", 1
+	while i <= #text do
+		local c = text:byte(i)
+		local n = c >= 240 and 4 or (c >= 224 and 3 or (c >= 192 and 2 or 1))
+		local ch = text:sub(i, i + n - 1)
+		if n >= 3 then
+			if cur ~= "" then out[#out + 1] = cur end
+			out[#out + 1], cur = ch, ""
+		else
+			cur = cur .. ch
+			if ch == " " then out[#out + 1], cur = cur, "" end
+		end
+		i = i + n
+	end
+	if cur ~= "" then out[#out + 1] = cur end
+	return out
+end
+
+-- (text fit) every word each pill of the Drive row can show fits it at the width it was given: the game's width of the
+-- words in the label's full font, times 1.08, within the pill less its height, on one line or two (a tall pill)
+local function rowFits(v, words)
+	local raw = v:CreateFontString(nil, "OVERLAY")
+	raw:Hide()
+	pcall(raw.SetWordWrap, raw, false)
+	local fits = true
+	for _, row in ipairs(words) do
+		local pill, fs = row[1], row[1].label
+		pcall(T.SetFont, raw, fs.wuberBase, fs.wuberWeight or "medium")
+		local room = (tonumber((pill:GetWidth())) or 0) - (tonumber((pill:GetHeight())) or 0)
+		local lines = (tonumber((pill:GetHeight())) or 0) >= 34 and 2 or 1
+		local function wid(s)
+			raw:SetText((s:gsub("%s+$", "")))
+			return (tonumber((raw:GetStringWidth())) or 0) * 1.08
+		end
+		for _, t in ipairs(row[2]) do
+			t = tostring(t or "")
+			if wid(t) > room then
+				local used, line = 1, ""
+				for _, p in ipairs(rowPieces(t)) do
+					if wid(p) > room then used = lines + 1 break end
+					if line ~= "" and wid(line .. p) > room then used, line = used + 1, p else line = line .. p end
+				end
+				if used > lines then fits = false end
+			end
+		end
+	end
+	raw:SetText("")
+	return fits
+end
+
 -- Open / Close, Pause / Resume, Advertise
 local function buildControls(v)
 	local w = math.floor((SLOT_W - 16) / 3)
@@ -519,7 +572,10 @@ local function buildControls(v)
 	-- (text fit) Open and Advertise carry the secure Go and Advert overlays, so their size is decided once, here, for every
 	-- word each can show, and kept (T.Reserve): in a fight the words change, never the place. In another language the three
 	-- pills share the row by those words: each gets what it needs and the rest is shared evenly; when the row is too narrow
-	-- for all three, the smaller needs are met first and the widest share what is left. English keeps three equal pills.
+	-- for all three, the smaller needs are met first and the widest share what is left. If a word still does not fit its
+	-- pill then (the game's own width, the margin 1.08, two lines where a word breaks: rowFits), the row is laid on two
+	-- lines, decided here once: Open the whole width, then Pause and Advertise (or Warlocks) half each; the content below
+	-- moves down by one row (v.rowExtra, read by Draw). English keeps three equal pills in one row.
 	local words = {
 		{ v.open, { W.LC("button", "Open"), W.L["Close"], W.L["Start"], W.L["Stop"] } },
 		{ v.pause, { W.L["Pause"], W.L["Resume"] } },
@@ -540,6 +596,16 @@ local function buildControls(v)
 			left = left - math.floor(width)
 			words[i][1]:SetWidth(math.floor(width))
 		end
+		if not rowFits(v, words) then
+			local half = math.floor((SLOT_W - 8) / 2)
+			v.open:SetWidth(SLOT_W)
+			v.pause:ClearAllPoints()
+			v.pause:SetPoint("TOPLEFT", v.open, "BOTTOMLEFT", 0, -8)
+			v.pause:SetWidth(half)
+			v.advert:SetWidth(SLOT_W - 8 - half)
+			v.rowExtra = PILL_H + 8
+			v.up:SetHeight(TOP_FIXED + v.rowExtra)
+		end
 		v.pick:SetWidth(v.advert:GetWidth()) -- (raid summons: Warlocks stands in Advertise's place)
 	end
 	if type(T.Reserve) == "function" then
@@ -553,7 +619,7 @@ local function buildMiddle(v)
 	-- (round 9 previews) lift 12: the rows sit 3 levels up; Earnings, Messages, Crew... open over the
 	-- console at its level + 20, and a higher fade showed through them
 	local sc = T.Scroll(v, { lift = 12 })
-	sc:SetPoint("TOPLEFT", v, "TOPLEFT", 0, -TOP_FIXED)
+	sc:SetPoint("TOPLEFT", v, "TOPLEFT", 0, -(TOP_FIXED + (v.rowExtra or 0)))
 	sc:SetPoint("BOTTOMRIGHT", v, "BOTTOMRIGHT", 0, 0) -- (design 2) down to the body's bottom: no bar of its own
 	v.scroll = sc
 	local c = sc.content
