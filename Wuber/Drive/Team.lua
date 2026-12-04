@@ -298,7 +298,8 @@ function DR.StationsWire()
 end
 
 -- CFG: open (selling), price, maxGroup, kick, whisperMode, dest; 2.1: stations, mode, raid running;
--- round 9: field 12 "1" = riders see the ride passphrase (DR.PassWire; "" when off, so the CFG is as before)
+-- round 9: field 12 "1" = riders see the ride passphrase (DR.PassWire; "" when off, so the CFG is as before);
+-- 2.5.1: field 13 "1" = "Keep driving with clickers offline" (DR.ClickersOfflineWire; "" when off, as before)
 function DR.SendConfig()
 	local ch, o = DR.char(), DR.opts()
 	-- a helper who leads after the captain left answers with the crew's copy (DR.Selling/Mode/RaidOn follow the CFG)
@@ -306,7 +307,8 @@ function DR.SendConfig()
 	local raid = DR.Mode() == "raid"
 	DR.Send("CFG", selling and 1 or 0, ch.price, DR.MaxGroup(), o.kickAfter and 1 or 0, o.whisperMode, ch.dest or "",
 		DR.StationsWire(), raid and "raid" or "sell", DR.RaidOn() and 1 or 0,
-		o.raidsum == false and 0 or 1, o.raidclick == false and 0 or 1, DR.PassWire and DR.PassWire() or "")
+		o.raidsum == false and 0 or 1, o.raidclick == false and 0 or 1, DR.PassWire and DR.PassWire() or "",
+		DR.ClickersOfflineWire and DR.ClickersOfflineWire() or "")
 end
 
 -- SVC: service, keywords, caster or -; 2.1: the summoners in cast order (full names)
@@ -884,6 +886,8 @@ local function onAddon(prefix, text, ch, sender)
 	end
 	-- round 9: the captain's passphrase setting (CFG field 12) for this window (Drive.Net)
 	if kind == "CFG" and DR.PassHeard then DR.PassHeard(key, p[14]) end
+	-- 2.5.1: the captain's "Keep driving with clickers offline" (CFG field 13), so this window holds as the runner's does
+	if kind == "CFG" and DR.ClickersOfflineHeard then DR.ClickersOfflineHeard(key, p[15]) end
 	if DR.Apply then DR.Apply(kind, key, p[3], p[4], p[5], p[6], p[7], p[8], p[9], p[10], p[11], p[12], p[13]) end
 end
 

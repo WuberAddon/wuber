@@ -450,7 +450,7 @@ local WHY_TEXT = W.LWords(function() return { combat = W.L["Not in combat"], cha
 -- complete (nothing is advertised by itself then, so the Advertise pill is greyed too; the maintainer's decision, 2 Dec).
 function D.AdvertPlan()
 	if type(W.AdvertPlan) ~= "function" then return nil, "text" end
-	if IsOpen() and not RaidMode() and dr("IsCaptain") ~= false and dr("CrewShort") == true then return nil, "crew" end
+	if IsOpen() and not RaidMode() and dr("IsCaptain") ~= false and dr("CrewStops") == true then return nil, "crew" end
 	local opts
 	local own = S(dr("AdvertText"))
 	local nextAd = dr("NextAd")
@@ -495,7 +495,7 @@ function D.AdvertTarget(which)
 			if type(s) ~= "table" or #s == 0 then return nil end
 		end
 		-- (2.4.8) Open would be refused (the crew is not in the group): no advert either
-		if dr("CrewShort") == true then return nil end
+		if dr("CrewStops") == true then return nil end
 		if not D.AdvertPlan() then return nil end
 		return v.open
 	elseif which == "advert" then

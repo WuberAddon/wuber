@@ -82,6 +82,8 @@ local PROBES = {
 		get = function(W) local r = W.Char().regulars; return r and r.off and tostring(r.off) or "" end },
 	{ key = "drive.autoPause", sec = "driving", adv = true, kind = "toggle",
 		get = function(W) return W.Drive.opts().autoPause ~= false end },
+	{ key = "drive.clickersOffline", sec = "driving", adv = true, kind = "toggle",
+		get = function(W) return W.Drive.Opt("clickersOffline") == true end },
 	{ key = "drive.lineTest", sec = "driving", adv = true,
 		skip = "dry run: the typed line is kept for this window only and nothing is sent or saved" },
 	{ key = "drive.lineTestSource", sec = "driving", adv = true,

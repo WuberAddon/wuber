@@ -1,8 +1,8 @@
 # The text fit gate's coverage ratchet (tests/locale/fit_slots_test.lua): the number of keys of the language files that are not
 # drawn in the layout sweep, not in a slot and not only used by a self-sizing kind (tooltip, chat line, paragraph, row).
 # The test fails when the count rises. Lower it when it falls. "drawn" lines: the keys the English sweep drew (written by
-# WUBER_FIT_LABELS=<a layout-check --collect-labels file> lua5.1 tests/run.lua "text fit coverage"). 3439 keys in all.
-count	1825
+# WUBER_FIT_LABELS=<a layout-check --collect-labels file> lua5.1 tests/run.lua "text fit coverage"). 3449 keys in all.
+count	1818
 drawn	%d Warlock
 drawn	%d casts
 drawn	%d clicks
@@ -126,7 +126,9 @@ drawn	Animations
 drawn	Anything you want to remember (200 letters)
 drawn	Ask or search settings
 drawn	Ask or search: how do I mute sounds?
+drawn	At most once every 15 minutes, never in combat, only when you click. Change the line in Messages.
 drawn	Auto
+drawn	Auto mode is careful now: Wuber invites by itself when a whisper clearly asks for a ride (public chat buyers only if you switch that on). Anything a whisper leaves unclear waits in your list as a lead.
 drawn	Auto-accept %s · your time %dg an hour
 drawn	Auto-accept my driver's invite
 drawn	Badge: %s · advert %s
@@ -156,6 +158,7 @@ drawn	Choose
 drawn	Classic
 drawn	Clear
 drawn	Clickers
+drawn	Clickers offline: log in %s to summon riders.
 drawn	Clicks the portal
 drawn	Close
 drawn	Closed
@@ -176,6 +179,7 @@ drawn	Don't serve again until %s
 drawn	Don't show
 drawn	Don't show again
 drawn	Done
+drawn	Drivers can block riders who don't pay.
 drawn	Drivers can show a two-word passphrase, so you know you've got the right Warlock.
 drawn	Drivers on the world map
 drawn	Drivers online
@@ -183,6 +187,8 @@ drawn	Drivers set their own price and note. Wuber can't check them.
 drawn	Drivers to %s
 drawn	Drivers: %s
 drawn	Drivers: Wuber adds the [Wuber] tag to your advert for you. Other players' Wuber reads it.
+drawn	Drivers: while a clicker relogs, Wuber says whom you are waiting for, and driving goes on by itself once they are back online.
+drawn	Drivers: you can close the Wuber window while you host. The big button stays on screen.
 drawn	Driving
 drawn	Each ruleset is its own world. You only see your own.
 drawn	Each window says yes once.
@@ -202,6 +208,7 @@ drawn	Flight offers
 drawn	Fly
 drawn	Flying you didn't have to do.
 drawn	Fonts
+drawn	For power users, off by default: in Advanced mode, Settings, Driving has "Keep driving with clickers offline".
 drawn	Forget
 drawn	Founder (automatic)
 drawn	Founder (automatic): the crown shows on your card.
@@ -231,6 +238,7 @@ drawn	It reaches every Wuber on your realm.
 drawn	Just me
 drawn	Just you
 drawn	Kalimdor
+drawn	Keep this window open to summon. The big button is set to show only in Wuber.
 drawn	Key for the big button
 drawn	Leave group
 drawn	Leave it empty to use where you stand.
@@ -284,6 +292,7 @@ drawn	Nobody to wait for
 drawn	None set
 drawn	Not a rider (a helper)
 drawn	Not now
+drawn	Not paid, so no level progress.
 drawn	Note for riders
 drawn	Nothing here is shared outside the game, and Wuber never sends anything in chat without your click, except the short auto-reply to riders who ask in public and the Messages lines you switch on (Settings can turn the auto-reply off).
 drawn	Nothing is said
@@ -323,6 +332,7 @@ drawn	Pin a bounty so drivers see you want it:
 drawn	Ping drivers
 drawn	Players Wuber won't invite or summon. Your crew shares this list.
 drawn	Post an advert when I go online
+drawn	Posts one line in public chat, always starting [Wuber], so riders find you and get the addon.
 drawn	Price
 drawn	Price and place
 drawn	Public chat channels you read, not whispers.
@@ -424,6 +434,7 @@ drawn	That's a wrap
 drawn	The %s costs nothing, %s slower
 drawn	The %s costs nothing, about %s slower
 drawn	The Group Finder is not available
+drawn	The flight master's map shows price tags beside places an open driver summons to, and mid-flight Wuber may offer a faster summon.
 drawn	The portal is up
 drawn	The short line a driver adds under their place.
 drawn	The summon is at %s: check your world map to see it.
@@ -451,14 +462,17 @@ drawn	Try another word, like sound, invite or map.
 drawn	Two words you and the rider both see.
 drawn	Type %s, click Trade
 drawn	Typed commands: /wuber drive help
+drawn	Typing your own adverts in Trade? Put Wuber in them: other Wuber players' addons hear it and add you.
 drawn	Unblock
 drawn	Undo
 drawn	Usually %s
 drawn	Usually here %s
 drawn	Waiting for %s to accept
 drawn	Waiting for %s to accept...
+drawn	Waiting for %s to come back online: driving goes on by itself.
 drawn	Waiting for %s to trade
 drawn	Waiting for %s's %s
+drawn	Waiting for riders
 drawn	Waiting for the portal
 drawn	Warlocks
 drawn	Warlocks pause
@@ -471,10 +485,13 @@ drawn	What did you do, and what went wrong?
 drawn	What happened?
 drawn	What riders see about you
 drawn	What's new in Wuber 2.4
+drawn	What's new in Wuber 2.5
 drawn	When riders wait
 drawn	Where I stand
 drawn	Where to get Wuber
 drawn	While you are open as a driver, every Wuber user on your realm and faction can see: your character's name and service name, that you are online, the place you stand in and where on its map, your price, whether you are free, busy or paused, how many are waiting and whether your group is full, who summons for you when that is another character, your PvP danger warning while there is one, your badge, your average summon time and summon count, your note, and which Wuber version you use. While you are closed, your Wuber sends nothing about you. Riders who heard you in the last 14 days remember your name and the place you were at, so they can ask you again. Their Wuber also passes your name to other Wuber users so those can ask whether you are open (they see you only if you answer): for 30 minutes after it last heard you and, unless you turn off "List me in Wuber's starter list", for 24 hours (a Wuber founder's for 30 days). That switch also keeps the place (never your name) out of "Seen in the last 48 hours" on their screen.
+drawn	Whisper %s
+drawn	Whisper word: %s · or the Wuber app
 drawn	Whispers and Wuber app requests.
 drawn	Whispers are the backup, so a driver may show a few seconds late. A driver's price comes only from that driver's own character.
 drawn	Whoever clicks first
@@ -485,6 +502,7 @@ drawn	World
 drawn	World Walker
 drawn	World map: best with the free OpenMap addon.
 drawn	Wuber %s · summons on demand · no website, no server. /wuber opens this app.
+drawn	Wuber can whisper back once to a clear public request for a summon to your place. Settings, Driving, "Whisper back to public requests" turns it off.
 drawn	Wuber is a radio network. Drivers call out; every Wuber on your realm hears them.
 drawn	Wuber network
 drawn	Wuber summons to %s
@@ -496,6 +514,7 @@ drawn	Wuber's lowest fare is %s
 drawn	You
 drawn	You are not listed in the Group Finder
 drawn	You are offline but still listed in the Group Finder
+drawn	You can close this window. The big button stays on screen and keeps hosting.
 drawn	You invite and take the gold.
 drawn	You need %s.
 drawn	You need two others in your group to click the portal before you can open.

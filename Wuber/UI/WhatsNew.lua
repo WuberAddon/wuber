@@ -72,6 +72,12 @@ notes["2.5.0"] = {
 	W.L["New Clickers tab: a Warlock whose crew is short can ask for clickers, and you can offer to click."],
 	W.L["Exit the game completely and start it again once: this update adds new files."],
 }
+notes["2.5.1"] = {
+	title = W.L["What's new in Wuber 2.5"],
+	W.L["Drivers: while a clicker relogs, Wuber says whom you are waiting for, and driving goes on by itself once they are back online."],
+	W.L["Drivers: you can close the Wuber window while you host. The big button stays on screen."],
+	W.L["For power users, off by default: in Advanced mode, Settings, Driving has \"Keep driving with clickers offline\"."],
+}
 notes["2.4.2"] = notes["2.4.3"] -- the same card for a 2.4.2 build (no new words; 2.4.3 only fixes and polishes)
 end)
 
