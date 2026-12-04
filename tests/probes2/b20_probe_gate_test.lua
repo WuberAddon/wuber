@@ -8,6 +8,7 @@ local T = ...
 local H, test, ok, eq = T.H, T.test, T.ok, T.eq
 local S = H.state
 local Lib = assert(loadfile(T.dir .. "/buttons/lib.lua"))(T)
+local GF = dofile(T.dir .. "/lib/gatefix.lua") -- (tools/update-gates.sh b20-probes writes TODO.lua lines for tour controls)
 
 local function readAll(path)
 	local f = io.open(path, "rb")
@@ -445,7 +446,16 @@ test("probes2 b20 gate: every live tour control, post-2.4.5 dynamic button, and 
 		settingRows = settingRows,
 	}, cov)
 
-	ok(#res.missingButtons == 0, #res.missingButtons .. " unprobed button(s):\n  " .. table.concat(res.missingButtons, "\n  "))
+	-- a tour control may wait in tests/buttons/probes/TODO.lua (the updater writes that line); a dynamic button or a Settings row needs a real probe
+	for _, m in ipairs(res.missingButtons) do
+		local id, sid = m:match("^(.*) %(on ([%w_]+)%)$")
+		if id then GF.note("b20-probes", "todo-add", sid, id) else GF.note("b20-probes", "hand", m) end
+	end
+	for _, m in ipairs(res.missingSettingsControls) do GF.note("b20-probes", "hand", "Settings control " .. m) end
+	for _, m in ipairs(res.missingSettingsKeys) do GF.note("b20-probes", "hand", "Settings key " .. m) end
+	for _, m in ipairs(res.missingSettingsRows) do GF.note("b20-probes", "hand", "Settings row " .. m) end
+	ok(#res.missingButtons == 0, #res.missingButtons .. " unprobed button(s):\n  " .. table.concat(res.missingButtons, "\n  ")
+		.. (#res.missingButtons > 0 and GF.hint("b20-probes") or ""))
 	ok(#res.missingSettingsControls == 0, #res.missingSettingsControls .. " unprobed Settings screen control(s):\n  " .. table.concat(res.missingSettingsControls, "\n  "))
 	ok(#res.missingSettingsKeys == 0, #res.missingSettingsKeys .. " unprobed Settings control key(s):\n  " .. table.concat(res.missingSettingsKeys, "\n  "))
 	ok(#res.missingSettingsRows == 0, #res.missingSettingsRows .. " unprobed Settings row label(s):\n  " .. table.concat(res.missingSettingsRows, "\n  "))

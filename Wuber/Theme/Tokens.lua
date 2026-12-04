@@ -5,7 +5,7 @@
 --   T.Try, T.allText, T.RefreshTextUnder, T.RefreshOne, T.RefreshText, T.RefreshShown, T.layoutHold, T.HoldLayout,
 --   T.LayoutsHeld (speed: the refreshes lay each list card out once), T.textEpoch, T.FONT_WAIT, T.WatchFont,
 --   T.SetFont, T.LEADING, T.Spacing, T.WorldText, T.OwnFont, T.MeasureText, T.TextWidth,
---   T.Fit, T.Lines, T.Text, T.Tex, T.Icon, T.Circle, Slice:SetColor, Slice:SetShown, Slice:SetAlpha,
+--   T.FIT, T.fitFails, T.FitWidth, T.Box, T.Reserve, T.FitReport, T.Fit, T.Lines, T.Text, T.Tex, T.Icon, T.Circle, Slice:SetColor, Slice:SetShown, Slice:SetAlpha,
 --   T.NineSlice, T.Rounded, Pill3:SetColor, Pill3:SetHeight, Pill3:SetShown, T.PillFill, T.Card, T.CORNER
 -- Internals: hex, MISSING, method, drawn, Mod.FONT_W (the width table), Mod.ACCENT_W
 -- Uses: (none)
@@ -498,12 +498,283 @@ local function wraps(text, px, weight, room, lines)
 	return true
 end
 
+-- (text fit) THE FIT RULE, half one: a label may be bound to the box that has to hold it (T.Box). T.Fit then runs one
+-- ladder for it and stops at the first step that holds the words: 1 fits at full size (nothing changes); 2 the box grows
+-- between its min (the width the call site gave) and its max (given, else the parent's width less T.FIT.side each side),
+-- from its anchor; 3 at max the words wrap where two lines are allowed, and a tall box grows in height (onGrow is called
+-- on every change of size); 4 smaller sizes, as far as T.Fit always went; 5 still cut: a line in T.fitFails (T.FitReport). Needed width =
+-- the wider of the game's unwrapped answer (a hidden probe label in the label's own font) and the Inter table, times
+-- T.FIT.margin. Steps 2 and 3 only while Wuber shows another language (W.Locale.Active()): English is what it was. A
+-- locked box (T.Reserve), a protected one, one another frame is placed off (a row) and any box in combat is never resized.
+-- A box shrinks back only when its words change.
+T.FIT = { margin = 1.08, side = 16, steps = 4, step = 0.06, keep = 200 }
+T.fitFails = {}
+local Box = {}
+function Box.on() return W.Locale and W.Locale.Active and W.Locale.Active() and true or false end
+-- the game's width for text in fs's font (or in the font of size/weight), unwrapped, from one hidden label
+function Box.probe(fs, text, px, weight)
+	local p = Box.fs
+	if not p then
+		local ok, f = pcall(CreateFrame, "Frame", nil, UIParent)
+		if not ok or type(f) ~= "table" then return 0 end
+		f:Hide()
+		p = f:CreateFontString(nil, "OVERLAY")
+		Try(p, "SetWordWrap", false)
+		Box.fs = p
+	end
+	local path, size, flags
+	if fs then path, size, flags = Try(fs, "GetFont") end
+	if not path then
+		path, size = T.FONT, math.floor(drawn(px) * 1.12 + 0.5)
+		if T.poppins ~= false then path, size = T.FONTS[weight or "medium"] or T.FONTS.medium, drawn(px) end
+	end
+	pcall(method, p, "SetFont", path, size, flags or "")
+	pcall(method, p, "SetText", text)
+	local got = tonumber(Try(p, "GetStringWidth")) or 0
+	pcall(method, p, "SetText", "")
+	return got
+end
+-- T.FitWidth(fs, text[, size, weight]): the width the rule gives words (fs's own font and base size, or the size and weight given)
+function T.FitWidth(fs, text, size, weight)
+	text = tostring(text or "")
+	if text == "" then return 0 end
+	local px = fs and tonumber(fs.wuberPx) or fontSize(size)
+	weight = fs and fs.wuberWeight or weight or (type(size) == "string" and T.WEIGHT[size]) or "medium"
+	local game = Box.probe(fs, text, px, weight)
+	local base = fs and tonumber(fs.wuberBase) or px
+	return math.max(game * base / px, T.MeasureText(text, base, weight)) * T.FIT.margin
+end
+-- anchored on both its a and b sides (then that side follows its anchors, never a number)
+function Box.pinned(f, a, b)
+	local n = tonumber(Try(f, "GetNumPoints")) or 0
+	local hasA, hasB = false, false
+	for i = 1, n do
+		local p = Try(f, "GetPoint", i)
+		if type(p) == "string" then
+			if p:find(a, 1, true) then hasA = true end
+			if p:find(b, 1, true) then hasB = true end
+		end
+	end
+	return hasA and hasB
+end
+function Box.frozen(box)
+	local f = box.frame
+	if box.locked or (type(InCombatLockdown) == "function" and InCombatLockdown()) then return true end
+	return Try(f, "IsProtected") == true or (not box.free and Box.leans(f))
+end
+-- the largest width: given, else the parent's less its side padding; a kept box (grow = false, or sized later by its
+-- caller: that site's own number stands until its screen is moved to the rule) and a box with no parent width keep min
+function Box.max(box)
+	if box.keep then return box.min end
+	local f = box.frame
+	local parent = Try(f, "GetParent")
+	local pw = tonumber((Try(parent, "GetWidth"))) or 0
+	local most = box.max or (pw > 0 and pw - 2 * T.FIT.side) or box.min
+	-- (a frame grows from its anchor) never past the parent's edge, less its side padding, on the side it grows to
+	local fl, fr = tonumber((Try(f, "GetLeft"))), tonumber((Try(f, "GetRight")))
+	local pl, pr = tonumber((Try(parent, "GetLeft"))), tonumber((Try(parent, "GetRight")))
+	local p = Try(f, "GetPoint", 1)
+	if fl and fr and pl and pr and type(p) == "string" then
+		local toR, toL = (pr - T.FIT.side) - fr, fl - (pl + T.FIT.side)
+		local room = p:find("LEFT", 1, true) and toR or (p:find("RIGHT", 1, true) and toL or 2 * math.min(toR, toL))
+		most = math.min(most, fr - fl + math.max(0, room))
+	end
+	return math.max(box.min, most)
+end
+-- another frame or label of the same parent is placed off this one: growing would push it (a row: the 2.6.0 flow)
+function Box.leans(f)
+	local parent = Try(f, "GetParent")
+	if not parent then return false end
+	for _, how in ipairs({ "GetChildren", "GetRegions" }) do
+		-- (every one of them: T.Try hands back four values at most)
+		local list = type(parent[how]) == "function" and { pcall(parent[how], parent) } or { false }
+		for i = 2, list[1] and #list or 1 do
+			local o = list[i]
+			if o ~= f then
+				for i = 1, tonumber(Try(o, "GetNumPoints")) or 0 do
+					local _, rel = Try(o, "GetPoint", i)
+					if rel == f then return true end
+				end
+			end
+		end
+	end
+	return false
+end
+function Box.size(box, how, v)
+	local f = box.frame
+	local was = tonumber((Try(f, how == "SetWidth" and "GetWidth" or "GetHeight")))
+	if was and math.abs(was - v) < 0.5 then return end
+	box.sizing = true
+	pcall(method, f, how, v)
+	box.sizing = nil
+	if box.onGrow then pcall(box.onGrow, f, box) end
+end
+-- the room around the words: from the label's own left and right points on the frame (a site may move them), else box.pad
+function Box.pad(fs, box)
+	local l, r
+	for i = 1, tonumber(Try(fs, "GetNumPoints")) or 0 do
+		local p, rel, _, x = Try(fs, "GetPoint", i)
+		if rel == box.frame and type(p) == "string" then
+			if p:find("LEFT", 1, true) then l = tonumber(x) end
+			if p:find("RIGHT", 1, true) then r = tonumber(x) end
+		end
+	end
+	if l and r then box.pad = math.max(0, l - r) end
+	return box.pad
+end
+-- steps 2 and 3: the box takes the width its words need (min..max), then the lines and, if tall, the height
+function Box.fit(fs, box)
+	local f = box.frame
+	Box.pad(fs, box)
+	local text = fs.wuberText or ""
+	local need = T.FitWidth(fs, text)
+	-- not placed yet (a call site sets its points after it is made): sized once it is, a moment later
+	if not box.free and (tonumber(Try(f, "GetNumPoints")) or 0) == 0 then
+		if not fs.wuberBoxAsk then
+			fs.wuberBoxAsk = true
+			W.After(0, function()
+				fs.wuberBoxAsk = nil
+				T.Fit(fs)
+			end)
+		end
+		fs.wuberBoxRoom = math.max(1, (tonumber((Try(f, "GetWidth"))) or box.min) - box.pad)
+		return
+	end
+	local frozen = Box.frozen(box)
+	local width = tonumber((Try(f, "GetWidth"))) or box.min
+	local raw = need / T.FIT.margin
+	if not frozen and not Box.pinned(f, "LEFT", "RIGHT") then
+		-- step 1: words that fit the width they were given (by the game's measure and Inter's) keep it; else the margin
+		width = raw <= box.min - box.pad and box.min or math.max(box.min, math.min(math.ceil(need + box.pad), Box.max(box)))
+		Box.size(box, "SetWidth", width)
+	end
+	fs.wuberBoxRoom = math.max(1, width - box.pad)
+	-- a label that keeps its own room (a pill's) follows the box; any other reads its anchors, as always
+	if fs.wuberRoom then fs.wuberRoom = fs.wuberBoxRoom end
+	local two = box.lines >= 2 and raw > fs.wuberBoxRoom
+	if two then fs.wuberLines = math.max(tonumber(fs.wuberLines) or 1, box.lines) end
+	if box.tall and not frozen and not Box.pinned(f, "TOP", "BOTTOM") then
+		Box.size(box, "SetHeight", two and (box.minH + T.DrawnSize(fs.wuberBase) + T.Spacing(fs.wuberBase)) or box.minH)
+	end
+end
+-- the game still cuts the words: the box grows a step at a time (at most T.FIT.steps) before the words shrink
+function Box.grow(fs, box)
+	local f = box.frame
+	if Box.frozen(box) or Box.pinned(f, "LEFT", "RIGHT") then return end
+	local maxW = Box.max(box)
+	for _ = 1, T.FIT.steps do
+		local w = tonumber((Try(f, "GetWidth"))) or maxW
+		if w >= maxW or Try(fs, "IsTruncated") ~= true then return end
+		w = math.min(maxW, math.ceil(w * (1 + T.FIT.step)))
+		Box.size(box, "SetWidth", w)
+		fs.wuberBoxRoom = math.max(1, w - box.pad)
+		if fs.wuberRoom then fs.wuberRoom = fs.wuberBoxRoom end
+	end
+end
+-- step 5: a label still cut is one line in T.fitFails (text, label, need, room); a label that fits again leaves it
+function Box.check(fs)
+	local text = fs.wuberText or ""
+	local game = Try(fs, "IsTruncated")
+	local room = fs.wuberBoxRoom
+	local need = text ~= "" and T.FitWidth(fs, text) or 0
+	local bad = game == true
+	if game == nil and room then bad = need > room * ((fs.wuberWrapped and 2) or 1) end
+	local e, list = fs.wuberFail, T.fitFails
+	if bad then
+		if not e then
+			e = {}
+			fs.wuberFail = e
+			if #list < T.FIT.keep then list[#list + 1] = e end
+		end
+		e.text, e.label, e.need, e.room = text, fs, need, room
+	elseif e then
+		for i = #list, 1, -1 do if list[i] == e then table.remove(list, i) end end
+		fs.wuberFail = nil
+	end
+end
+-- T.FitReport() -> the labels the rule could not fit, as { text, label, need, room } (a copy of T.fitFails)
+function T.FitReport()
+	local out = {}
+	for i, e in ipairs(T.fitFails) do out[i] = e end
+	return out
+end
+-- T.Box(label, frame, { min = w, max = nil, pad = h, lines = 1 or 2, tall = bool, grow = false, onGrow = fn(frame, box) })
+-- -> box: binds a label to the frame that holds it (min: the frame's width now; pad: the room around the words, the
+-- frame's height now; grow = false: never wider than min). While another language is shown, a width a caller later
+-- gives the frame is kept as it is (min and max; the label is fitted at its next SetText, as always); T.GrowPill opens it again.
+function T.Box(fs, frame, opts)
+	if type(fs) ~= "table" or type(frame) ~= "table" then return nil end
+	opts = opts or {}
+	local box = fs.wuberBox or {}
+	box.frame = frame
+	box.min = tonumber(opts.min) or box.min or tonumber((Try(frame, "GetWidth"))) or 0
+	box.minH = box.minH or tonumber((Try(frame, "GetHeight"))) or 0
+	box.max = tonumber(opts.max)
+	box.pad = tonumber(opts.pad) or box.pad or box.minH
+	box.lines = tonumber(opts.lines) or box.lines or 1
+	box.tall = opts.tall and true or nil
+	box.onGrow = opts.onGrow
+	if opts.grow == false then box.keep = true end
+	fs.wuberBox = box
+	if not Box.on() then return box end
+	if not frame.wuberBoxWatch then
+		frame.wuberBoxWatch = true
+		for _, how in ipairs({ "SetWidth", "SetHeight", "SetSize" }) do
+			local raw = frame[how]
+			if type(raw) == "function" then
+				frame[how] = function(self, a, b, ...)
+					local r = raw(self, a, b, ...)
+					local bx = type(self.label) == "table" and self.label.wuberBox or box
+					if not bx.sizing then
+						if how ~= "SetHeight" and tonumber(a) then bx.min, bx.keep = tonumber(a), true end
+						if how == "SetHeight" and tonumber(a) then bx.minH = tonumber(a) end
+						if how == "SetSize" and tonumber(b) then bx.minH = tonumber(b) end
+					end
+					return r
+				end
+			end
+		end
+	end
+	T.Fit(fs)
+	return box
+end
+-- T.Reserve(pill, texts): sizes the pill's box once for the widest of every label it can show (at build, in the
+-- session's language), then locks it: no later SetLabel resizes it, in combat or out. English: the size it was given.
+function T.Reserve(b, texts)
+	local fs = type(b) == "table" and b.label
+	if type(fs) ~= "table" then return b end
+	local box = fs.wuberBox or T.Box(fs, b)
+	if not box or not Box.on() or type(texts) ~= "table" then
+		if box then box.locked = true end
+		return b
+	end
+	box.locked = nil
+	local wide, at = nil, -1
+	for _, t in ipairs(texts) do
+		local n = T.FitWidth(fs, t)
+		if n > at then wide, at = tostring(t), n end
+	end
+	local keep = fs.wuberText or ""
+	if wide then
+		fs.wuberText = nil
+		fs:SetText(wide)
+	end
+	box.locked = true
+	fs.wuberText = nil
+	fs:SetText(keep)
+	return b
+end
+
 -- (20 Nov hotfix) the game's own answer wins: our widths are estimates, and when the game still cuts the
 -- text ("Advertis...", "tap Res..."), wrap a two-line label and shrink until the game says it fits
-local function realFit(fs)
+local function realFit(fs, box)
 	if fs.wuberFitting or not fs.wuberBase or Try(fs, "IsTruncated") ~= true then return end
 	local weight = fs.wuberWeight
 	fs.wuberFitting = true
+	if box then
+		Box.grow(fs, box)
+		if Try(fs, "IsTruncated") ~= true then fs.wuberFitting = false return end
+	end
 	if (fs.wuberLines or 1) >= 2 then
 		Try(fs, "SetWordWrap", true)
 		fs.wuberWrapped = true
@@ -523,7 +794,12 @@ end
 -- (design round 3) The smaller size is the next one down the scale (a body label goes 14, 12, 11; a
 -- caption has nowhere to go: its frame must hold it), because T.SetFont and T.MeasureText snap alike.
 function T.Fit(fs)
-	if type(fs) ~= "table" or fs.wuberFitting or not fs.wuberBase or T.poppins == false then return end
+	if type(fs) ~= "table" or fs.wuberFitting or not fs.wuberBase then return end
+	-- (text fit) a label bound to its box (T.Box) runs the ladder while another language is shown, also in the client's
+	-- own font (Russian, Korean, Chinese: measured by the game); every other label is fitted as before
+	local box = fs.wuberBox
+	local live = box ~= nil and Box.on()
+	if T.poppins == false and not live then return end
 	-- a label its maker lets wrap already has room (more lines); leave its size alone
 	if fs.wuberWrapOn and not fs.wuberLines then
 		-- S12: drawn a notch up only when that adds no line (a wrapped label's layout keeps)
@@ -539,6 +815,12 @@ function T.Fit(fs)
 			fs.wuberFitting = false
 		end
 		return
+	end
+	if live then
+		fs.wuberFitting = true
+		local ok, err = pcall(Box.fit, fs, box)
+		fs.wuberFitting = false
+		if not ok then W.Error("fit", err) end
 	end
 	local text = fs.wuberText or ""
 	local base, weight = fs.wuberBase, fs.wuberWeight
@@ -570,7 +852,8 @@ function T.Fit(fs)
 	if fs.wuberLines or lines >= 2 then Try(fs, "SetWordWrap", wrap or lines >= 2) end
 	fs.wuberFitting = false
 	fs.wuberWrapped = wrap
-	realFit(fs)
+	realFit(fs, live and box or nil)
+	if live then pcall(Box.check, fs) end
 	-- (design round 4) still one line and cut: hovering it will show the whole text (T.WholeOnHover, Theme.Forms)
 	-- (the game's answer can come before the label is laid out, and a hook set now would not survive the widget's own
 	-- SetScript): so a label our measure finds too wide is looked at again a moment later, once it is laid out

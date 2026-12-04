@@ -626,7 +626,9 @@ test("lab passive: input during the countdown calls the tour off", function()
 	clean(w)
 end)
 
-test("lab passive: a real whisper during the auto tour stops it and still reaches Wuber", function()
+-- (job 4588, the maintainer: "DON'T MAKE IT STOP FOR WHISPERS") a whisper never stops a tour, passive or by hand; Wuber's own
+-- event frame still does not hear it while the tour holds its demo data (the drop list), the chat frames do as always
+test("lab passive: a real whisper during the auto tour never stops it", function()
 	local w = newWorld()
 	local c, L = idleClient(w)
 	cameraOn(c)
@@ -641,11 +643,12 @@ test("lab passive: a real whisper during the auto tour stops it and still reache
 	ok(untilTour(w, L), "the tour started")
 	w:advance(3)
 	c:fire("CHAT_MSG_WHISPER", "hi, are you about?", "Bob Stone")
-	ok(not L.Touring(), "the tour stopped")
-	eq(list(heard), "CHAT_MSG_WHISPER", "Wuber heard the whisper")
-	ok(tostring(L.lastTour and L.lastTour.reason):find("real player", 1, true), "why: " .. tostring(L.lastTour and L.lastTour.reason))
+	c:fire("CHAT_MSG_WHISPER_INFORM", "on my way", "Bob Stone")
+	c:fire("CHAT_MSG_ADDON", "OtherAddon", "x", "WHISPER", "Bob Stone")
+	ok(L.Touring(), "the tour goes on")
+	eq(#heard, 0, "Wuber's own frame did not hear it while the tour holds its data")
 	f:SetScript("OnEvent", orig)
-	-- a manual tour (/lab tour) still holds whispers back, as before
+	-- a manual tour (/lab tour) goes on too
 	local c2w = newWorld()
 	local c2 = client(c2w, "Wuber Rocks")
 	settle(c2w)
@@ -654,8 +657,9 @@ test("lab passive: a real whisper during the auto tour stops it and still reache
 	ok(L2.TourStart(), "a manual tour")
 	c2w:advance(3)
 	c2:fire("CHAT_MSG_WHISPER", "hi", "Bob Stone")
-	ok(L2.Touring(), "a manual tour goes on")
-	L2.TourStop("test")
+	c2:fire("CHAT_MSG_ADDON", "WUBER", "x", "WHISPER", "Bob Stone")
+	ok(L2.Touring(), "a manual tour goes on after a whisper")
+	L2.TourStop()
 	clean(c2w)
 	clean(w)
 end)
@@ -785,7 +789,7 @@ test("lab passive: no auto tour where the game wants a click per shot; a refused
 	clean(w2)
 end)
 
-test("lab passive: a real trade during the auto tour stops it first, then reaches Wuber; a manual tour holds it back", function()
+test("lab passive: a real trade during the auto tour stops it first, then reaches Wuber; a manual tour too (job 4578)", function()
 	local w = newWorld()
 	local c, L = idleClient(w)
 	cameraOn(c)
@@ -807,7 +811,8 @@ test("lab passive: a real trade during the auto tour stops it first, then reache
 	c:fire("TRADE_CLOSED")
 	f:SetScript("OnEvent", orig)
 	clean(w)
-	-- a manual tour (/lab tour): Wuber, holding demo data, doesn't hear the trade's events
+	-- (job 4578) a manual tour (/lab tour) stops for a real trade as well (it used to go on with Wuber deaf to the trade); Wuber
+	-- hears the trade only after the tour has put its own data back
 	local w2 = newWorld()
 	local c2 = client(w2, "Wuber Rocks")
 	settle(w2)
@@ -817,15 +822,17 @@ test("lab passive: a real trade during the auto tour stops it first, then reache
 	local f2 = c2.W.frame
 	local orig2 = f2:GetScript("OnEvent")
 	f2:SetScript("OnEvent", function(self, event, ...)
-		if event:find("^TRADE_") or event == "CANCEL_SUMMON" then heard2[#heard2 + 1] = event end
+		if event:find("^TRADE_") or event == "CANCEL_SUMMON" then heard2[#heard2 + 1] = event .. (L2.photo and " (during the tour)" or "") end
 		return orig2(self, event, ...)
 	end)
+	local before2 = dbText(c2)
 	ok(L2.TourStart(), "a manual tour")
 	w2:advance(3)
 	for _, ev in ipairs({ "TRADE_SHOW", "TRADE_MONEY_CHANGED", "TRADE_ACCEPT_UPDATE", "TRADE_CLOSED", "CANCEL_SUMMON" }) do c2:fire(ev) end
-	ok(L2.Touring(), "a manual tour goes on")
-	eq(list(heard2), "", "Wuber heard none of it")
-	L2.TourStop("test")
+	ok(not L2.Touring(), "a manual tour stops for a real trade")
+	eq(L2.lastTour and L2.lastTour.reason, "a trade", "why")
+	eq(list(heard2), "TRADE_SHOW; TRADE_MONEY_CHANGED; TRADE_ACCEPT_UPDATE; TRADE_CLOSED; CANCEL_SUMMON", "Wuber heard all of it, after the tour had put its data back")
+	eq(dbText(c2), before2, "WuberDB put back")
 	f2:SetScript("OnEvent", orig2)
 	clean(w2)
 end)

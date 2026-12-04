@@ -10,6 +10,9 @@
 #                  in QC_CACHE (optional).
 #   --list         print what would run (the selected test names and parts), run nothing
 #   --surface / --no-surface   the "surface" group (below) on / off; QC_SURFACE=0|1|auto does the same (auto = on when a Wuber/ Lua file changed)
+#   --all-gates    run the bookkeeping gates (tools/gates.lua) even when nothing they watch changed; QC_GATES=all does the same.
+#                  The default is QC_GATES=scoped on this PC and all on a hosted runner (GITHUB_ACTIONS=true): a gate whose watched
+#                  files did not change is left out of the selection here; the hosted suite, rounds and releases run every gate.
 #   --no-ratchet   skip the click-path ratchet (tools/click-ratchet.lua: a test file whose direct clicks rose, or a new one, fails; a second)
 #   --no-plain     run the selected tests only in the surface group (below), not plain as well; QC_PLAIN=0 does the same. For the
 #                  hosted quick-changed job only: its suite jobs run every test plain on the same commit, so the plain run there was
@@ -30,6 +33,7 @@
 # NOT the finish: the finish stage, the gauntlet, fresh-suite and every judged run stay the full suite and the full layout sweep.
 # It does not run map.lua --check (ARCHITECTURE.md may be stale in a round) and writes no transcript.
 dir=""; since="${QC_BASE:-}"; layout=0; build=0; list=0; surface="${QC_SURFACE:-auto}"; ratchet=1; plain="${QC_PLAIN:-1}"
+gates="${QC_GATES:-}"; [ -n "$gates" ] || { [ "${GITHUB_ACTIONS:-}" = true ] && gates=all || gates=scoped; }
 while [ $# -gt 0 ]; do
   case "$1" in
     --since) since="$2"; shift ;;
@@ -40,6 +44,7 @@ while [ $# -gt 0 ]; do
     --no-surface) surface=0 ;;
     --no-ratchet) ratchet=0 ;;
     --no-plain) plain=0 ;;
+    --all-gates) gates=all ;;
     *) dir="$1" ;;
   esac
   shift
@@ -78,6 +83,14 @@ nchanged=$(printf '%s\n' "$changed" | grep -c .)
 wfiles=$(printf '%s\n' "$changed" | grep -E '^Wuber/.*\.lua$')
 otherfiles=$(printf '%s\n' "$changed" | grep -E '^(tests/|Wuber/.*\.(toc|xml)$|Wuber/Media/)')
 
+# the bookkeeping gates nothing they watch changed (tools/gates.lua --skip): their test-name starts and test parts are left out
+gateskip=""; gateparts=""; gatenames=""
+if [ "$gates" != all ] && [ -f tools/gates.lua ]; then
+  gateskip=$("$LUA" tools/gates.lua --skip $changed 2>/dev/null)
+  gatenames=$(printf '%s\n' "$gateskip" | sed -n 's/^gate: //p' | paste -sd' ' -)
+  gateparts=$(printf '%s\n' "$gateskip" | sed -n 's/^part: //p')
+fi
+
 MAP=""
 for c in "${QC_MAP:-}" "tests/out/coverage-map.txt" "$CACHE/coverage-map.txt"; do
   [ -n "$c" ] && [ -f "$c" ] && { MAP="$c"; break; }
@@ -95,7 +108,8 @@ parts=""
 unmapped_files="$wfiles"
 if [ -n "$MAP" ]; then
   alw=(); for a in "${ALWAYS[@]}"; do alw+=("--always=$a"); done
-  sel=$("$LUA" tools/quick-select.lua --map="$MAP" --out="$tmp" --jobs=$((JOBS - 1)) --times=tests/fixtures/test-times.txt "${alw[@]}" $wfiles)
+  gsk=(); while IFS= read -r p; do [ -n "$p" ] && gsk+=("--skip-prefix=$p"); done < <(printf '%s\n' "$gateskip" | sed -n 's/^prefix: //p')
+  sel=$("$LUA" tools/quick-select.lua --map="$MAP" --out="$tmp" --jobs=$((JOBS - 1)) --times=tests/fixtures/test-times.txt "${alw[@]}" "${gsk[@]}" $wfiles)
   selnote=$(printf '%s\n' "$sel" | grep '^selected')
   unmapped_files=$(printf '%s\n' "$sel" | sed -n 's/^unmapped: //p')
   for f in $(printf '%s\n' "$sel" | sed -n 's/^nofilter: //p'); do notes+=("map has no test named like: $f"); done
@@ -142,6 +156,11 @@ for f in $wfiles; do
 done
 if [ -n "$foldertests" ]; then parts="$foldertests$parts"; fi
 parts=$(printf '%s' "$parts" | tr ',' '\n' | grep . | sort -u | paste -sd, -)
+# a gate test part nothing it watches changed: left to the hosted suite (tools/gates.lua)
+if [ -n "$gateparts" ] && [ -n "$parts" ]; then
+  parts=$(printf '%s' "$parts" | tr ',' '\n' | grep -vxF -f <(printf '%s\n' "$gateparts") | paste -sd, -)
+fi
+[ -n "$gatenames" ] && notes+=("gates not run here (nothing they watch changed; the hosted suite runs them): $gatenames")
 # the surface group: the same selected tests again with the guard on (a copy of each --names= / --files= command, its own .out)
 case "$surface" in
   0|off) surface=0 ;;

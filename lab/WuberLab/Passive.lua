@@ -606,6 +606,13 @@ end
 -- Input: anything the tester does (and anything a real player asks of this window)
 ---------------------------------------------------------------------------
 
+-- (job 4578) passive play's OWN tour is the one running now. PV.tourMine alone is not enough: a tour started by hand right
+-- after passive play's ended (before the clock noticed) would be stopped by a click. Only a tour Photo.lua marks passive counts.
+local function mineRunning()
+	if not (PV.tourMine and L.Touring and L.Touring()) then return false end
+	return not L.TourPassive or L.TourPassive()
+end
+
 local function input(why)
 	PV.lastInput = now()
 	if PV.countdown then
@@ -613,7 +620,7 @@ local function input(why)
 		L.Log("passive", "photo tour countdown stopped: " .. tostring(why))
 		if L.Say then L.Say("passive play: photo tour called off (" .. tostring(why) .. ")") end
 	end
-	if PV.tourMine and L.Touring and L.Touring() then L.TourStop("input: " .. tostring(why)) end
+	if mineRunning() then L.TourStop("input: " .. tostring(why)) end
 end
 L.PassiveInput = input
 
@@ -624,8 +631,9 @@ local INPUT = {
 	CINEMATIC_START = "a cinematic", LOADING_SCREEN_ENABLED = "a loading screen", PLAYER_CONTROL_LOST = "lost control",
 	MERCHANT_SHOW = "a vendor", GOSSIP_SHOW = "an NPC", MAIL_SHOW = "the mailbox", BANKFRAME_OPENED = "the bank",
 	AUCTION_HOUSE_SHOW = "the auction house", LOOT_OPENED = "loot", QUEST_DETAIL = "a quest",
-	PLAYER_INTERACTION_MANAGER_FRAME_SHOW = "an NPC window", CHAT_MSG_WHISPER_INFORM = "a whisper sent",
-	CHAT_MSG_BN_WHISPER_INFORM = "a whisper sent", CHAT_MSG_WHISPER = "a whisper", CHAT_MSG_BN_WHISPER = "a whisper",
+	PLAYER_INTERACTION_MANAGER_FRAME_SHOW = "an NPC window",
+	-- (job 4588) no whisper of any kind (sent or received, Battle.net too) calls off or stops a tour: the maintainer, "DON'T
+	-- MAKE IT STOP FOR WHISPERS"; they show in chat as normal and the run goes on
 	PARTY_INVITE_REQUEST = "an invite", CONFIRM_SUMMON = "a summon", TRADE_SHOW = "a trade",
 	PLAYER_REGEN_DISABLED = "combat",
 }
@@ -634,18 +642,14 @@ local OWN_CHAT = { "CHAT_MSG_SAY", "CHAT_MSG_YELL", "CHAT_MSG_PARTY", "CHAT_MSG_
 	"CHAT_MSG_RAID_LEADER", "CHAT_MSG_GUILD", "CHAT_MSG_CHANNEL", "CHAT_MSG_EMOTE" }
 
 -- (Photo.lua, while a passive tour runs) Wuber's event frame got one of the events the tour
--- holds back: a whisper, an addon whisper, an invite or a summon from a real player stops the
+-- holds back: an invite or a summon from a real player stops the (never a whisper of any kind: job 4588)
 -- tour, and Photo.lua passes the event on to Wuber.
 -- (review) A real trade (any of its events) or a summon being cancelled too: Wuber hears it only
 -- after the tour has put its own data back.
-local REAL = { CHAT_MSG_WHISPER = true, CHAT_MSG_WHISPER_INFORM = true, PARTY_INVITE_REQUEST = true, CONFIRM_SUMMON = true,
-	CANCEL_SUMMON = true, TRADE_SHOW = true, TRADE_UPDATE = true, TRADE_ACCEPT_UPDATE = true, TRADE_MONEY_CHANGED = true,
-	TRADE_PLAYER_ITEM_CHANGED = true, TRADE_TARGET_ITEM_CHANGED = true, TRADE_CLOSED = true, TRADE_REQUEST_CANCEL = true,
-	PLAYER_TRADE_MONEY = true }
+-- (job 4578) the list is Photo.lua's (L.PhotoIsReal): a tour started by hand stops for the same events
 local function realEvent(event, ...)
-	if not (PV.tourMine and L.Touring and L.Touring()) then return false end
-	local real = REAL[event]
-	if event == "CHAT_MSG_ADDON" then real = plain((select(3, ...))) == "WHISPER" end
+	if not mineRunning() then return false end
+	local real = L.PhotoIsReal and L.PhotoIsReal(event, ...)
 	if not real then return false end
 	L.TourStop("a real player: " .. tostring(event))
 	return true
@@ -795,7 +799,7 @@ local function tick()
 	if not isOn() then return end
 	cursor()
 	local t = now()
-	if PV.tourMine and not (L.Touring and L.Touring()) then tourEnded(t) end
+	if PV.tourMine and not mineRunning() then tourEnded(t) end
 	if L.InCombat() or L.photo then return end
 	PV.n = PV.n + 1
 	if PV.n % 2 == 0 and active() then
@@ -895,7 +899,7 @@ local function stop(why)
 	PV.countdown = nil
 	keyWatcher(false)
 	if L.FocusStop then L.FocusStop(why) end
-	if PV.tourMine and L.Touring and L.Touring() then L.TourStop(why or "passive play off") end
+	if mineRunning() then L.TourStop(why or "passive play off") end
 	if ticker and fn(ticker, "Cancel") then pcall(ticker.Cancel, ticker) end
 	ticker = nil
 	PV.open = {}

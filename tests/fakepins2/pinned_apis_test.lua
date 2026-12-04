@@ -148,7 +148,7 @@ local PINS = {
 }
 
 -- 1. :SetPoint (tests/harness.lua; Blizzard_APIDocumentationGenerated/SimpleScriptRegionResizingAPIDocumentation.lua:135;
---    Blizzard_SharedXMLBase/AnchorUtil.lua:47; Wuber/Theme/Tokens.lua:707)
+--    Blizzard_SharedXMLBase/AnchorUtil.lua:47; Wuber/Theme/Tokens.lua)
 test(PINS[1].test, function()
 	local w, c, env = bare()
 	local parent = env.CreateFrame("Frame", "WuberPin2Parent", env.UIParent)
@@ -230,7 +230,7 @@ test(PINS[1].test, function()
 end)
 
 -- 2. :Hide (tests/harness.lua; Blizzard_APIDocumentationGenerated/SimpleFrameAPIDocumentation.lua:687;
---    Blizzard_APIDocumentationGenerated/SimpleScriptRegionAPIDocumentation.lua:357; Wuber/Theme/Tokens.lua:298)
+--    Blizzard_APIDocumentationGenerated/SimpleScriptRegionAPIDocumentation.lua:357; Wuber/Theme/Tokens.lua)
 test(PINS[2].test, function()
 	local w, c, env = bare()
 	local parent = env.CreateFrame("Frame", nil, env.UIParent)
@@ -297,7 +297,7 @@ test(PINS[2].test, function()
 end)
 
 -- 3. :SetText (tests/harness.lua; Blizzard_APIDocumentationGenerated/SimpleFontStringAPIDocumentation.lua:664;
---    Blizzard_SharedXML/Shared/InputBox/InputBoxTemplates.lua:110; Wuber/Theme/Widgets.lua:311)
+--    Blizzard_SharedXML/Shared/InputBox/InputBoxTemplates.lua:110; Wuber/Theme/Widgets.lua)
 test(PINS[3].test, function()
 	local w, _, env = bare()
 	local f = env.CreateFrame("Frame", nil, env.UIParent)
@@ -354,7 +354,7 @@ test(PINS[3].test, function()
 end)
 
 -- 4. :ClearAllPoints (tests/harness.lua; Blizzard_APIDocumentationGenerated/SimpleScriptRegionResizingAPIDocumentation.lua:22;
---    Blizzard_SharedXML/RegionUtil.lua:101; Wuber/Theme/Anim.lua:727)
+--    Blizzard_SharedXML/RegionUtil.lua:101; Wuber/Theme/Anim.lua)
 test(PINS[4].test, function()
 	local w, c, env = bare()
 	local a = env.CreateFrame("Frame", nil, env.UIParent)
@@ -404,7 +404,7 @@ test(PINS[4].test, function()
 end)
 
 -- 5. :SetSize (tests/harness.lua; Blizzard_APIDocumentationGenerated/SimpleScriptRegionResizingAPIDocumentation.lua:163;
---    Blizzard_SharedXML/PixelUtil.lua:49; Wuber/Theme/Tokens.lua:652)
+--    Blizzard_SharedXML/PixelUtil.lua:49; Wuber/Theme/Tokens.lua)
 test(PINS[6].test, function()
 	local w, c, env = bare()
 	local f = env.CreateFrame("Frame", nil, env.UIParent)
@@ -461,7 +461,7 @@ test(PINS[6].test, function()
 end)
 
 -- 6. :SetWidth (tests/harness.lua; Blizzard_APIDocumentationGenerated/SimpleScriptRegionResizingAPIDocumentation.lua:175;
---    Blizzard_SharedXML/PixelUtil.lua:39; Wuber/Theme/Tokens.lua:780)
+--    Blizzard_SharedXML/PixelUtil.lua:39; Wuber/Theme/Tokens.lua)
 test(PINS[5].test, function()
 	local w = T.newWorld()
 	local r = T.rider(w, T.ANITA)
@@ -510,7 +510,7 @@ test(PINS[5].test, function()
 end)
 
 -- 7. :Show (tests/harness.lua; Blizzard_APIDocumentationGenerated/SimpleFrameAPIDocumentation.lua:1539;
---    Blizzard_APIDocumentationGenerated/SimpleScriptRegionAPIDocumentation.lua:751; Wuber/Theme/Tokens.lua:682)
+--    Blizzard_APIDocumentationGenerated/SimpleScriptRegionAPIDocumentation.lua:751; Wuber/Theme/Tokens.lua)
 test(PINS[7].test, function()
 	local w, c, env = bare()
 	local parent = env.CreateFrame("Frame", nil, env.UIParent)
@@ -568,7 +568,7 @@ test(PINS[7].test, function()
 end)
 
 -- 8. :IsShown (tests/harness.lua; Blizzard_APIDocumentationGenerated/SimpleFrameAPIDocumentation.lua:915;
---    Blizzard_APIDocumentationGenerated/SimpleScriptRegionAPIDocumentation.lua:568; Wuber/Core/Flights.lua:646)
+--    Blizzard_APIDocumentationGenerated/SimpleScriptRegionAPIDocumentation.lua:568; Wuber/Core/Flights.lua)
 test(PINS[8].test, function()
 	local w = T.newWorld()
 	local r = T.rider(w, T.ANITA)
@@ -620,7 +620,7 @@ test(PINS[8].test, function()
 end)
 
 -- 9. :SetVertexColor (tests/harness.lua; Blizzard_APIDocumentationGenerated/SimpleRegionAPIDocumentation.lua:191;
---    Blizzard_SharedXML/NineSlice.lua:323; Wuber/Theme/Tokens.lua:653)
+--    Blizzard_SharedXML/NineSlice.lua:323; Wuber/Theme/Tokens.lua)
 test(PINS[10].test, function()
 	local w, _, env = bare()
 	local f = env.CreateFrame("Frame", nil, env.UIParent)
@@ -671,7 +671,7 @@ test(PINS[10].test, function()
 end)
 
 -- 10. :SetHeight (tests/harness.lua; Blizzard_APIDocumentationGenerated/SimpleScriptRegionResizingAPIDocumentation.lua:124;
---     Blizzard_SharedXML/PixelUtil.lua:44; Wuber/Theme/Tokens.lua:814)
+--     Blizzard_SharedXML/PixelUtil.lua:44; Wuber/Theme/Tokens.lua)
 test(PINS[9].test, function()
 	local w, c, env = bare()
 	local f = env.CreateFrame("Frame", nil, env.UIParent)

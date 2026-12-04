@@ -406,7 +406,7 @@ test("lab photo: combat stops the tour at once and puts everything back", functi
 	ok(L.Touring() and #shots > 0, "under way")
 	w:enterCombat(c)
 	eq(L.Touring(), false, "stopped by combat")
-	eq(L.lastTour.reason, "combat", "the reason")
+	eq(L.lastTour.reason, "combat started", "the reason")
 	local n = #shots
 	w:advance(10)
 	eq(#shots, n, "no shot after the fight began")
@@ -420,7 +420,7 @@ test("lab photo: combat stops the tour at once and puts everything back", functi
 	clean(w)
 end)
 
-test("lab photo: refused during a ride or while open; a click anywhere stops it", function()
+test("lab photo: refused during a ride or while open; a click anywhere does not stop it (job 4578), /lab tour stop does", function()
 	local w = newWorld()
 	local c = photoClient(w, "Anita Lift", "WARLOCK")
 	local L, W = labOf(c), c.W
@@ -434,8 +434,10 @@ test("lab photo: refused during a ride or while open; a click anywhere stops it"
 	ok(L.TourStart(), "started")
 	w:advance(4)
 	c:clickOn(c.env.WuberLabPhotoCatcher)
-	eq(L.Touring(), false, "a click stopped it")
-	eq(L.lastTour.reason, "a click", "the reason")
+	eq(L.Touring(), true, "a click is swallowed: the tour goes on")
+	c:slash("/lab tour stop")
+	eq(L.Touring(), false, "/lab tour stop stopped it")
+	eq(L.lastTour.reason, "/lab tour stop", "the reason")
 	eq(dbText(c), before, "WuberDB put back")
 	clean(w)
 end)

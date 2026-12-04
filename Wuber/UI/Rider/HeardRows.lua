@@ -107,6 +107,12 @@ local function fillRow(row, r)
 		row:SetSub(W.Lf("Summon to %s", r.place) .. DOT .. price .. DOT .. ageText(now() - r.at))
 	end
 	if row.button then row.button:SetActive(not whispered) end
+	-- (text fit) the secure Heard overlay lies on this pill: its size is decided once, the first time its row is filled out
+	-- of a fight (laid out by then; at build the block has no width yet), for its word, and kept (T.Reserve)
+	if row.button and not row.heardReserved and not inCombat() and type(T.Reserve) == "function" then
+		row.heardReserved = true
+		T.Reserve(row.button, { WORDS.button })
+	end
 	local ask = "WTB summon to " .. r.place .. (r.price and (" for " .. W.Money(r.price)) or "")
 	row.heardTip.title = W.Lf("Whisper %s", r.name)
 	-- (the whisper itself, ask, is what gets sent: English, never translated)

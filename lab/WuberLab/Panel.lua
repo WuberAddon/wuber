@@ -967,7 +967,7 @@ function L.Slash(msg)
 		elseif a == "stop" or a == "off" then
 			if not L.AutoStop() then L.Say("no Auto check is running") end
 		elseif L.AutoRunning() then
-			L.Say("Auto check is running (/lab auto stop, or click anywhere)")
+			L.Say("Auto check is running (/lab auto stop stops it; clicks and keys are ignored)")
 		elseif L.Touring() then
 			L.Say("the photo tour is running (/lab tour stop)")
 		else
@@ -978,6 +978,25 @@ function L.Slash(msg)
 			end
 			L.AutoStart({ words = words, shots = shots, full = full })
 		end
+	elseif cmd == "round" or cmd == "autoround" then
+		-- (job 4575) /lab round [screen ids]: the Auto round (LangRound.lua): every check and every screenshot in one go
+		if not L.RoundStart then
+			L.Say("LangRound.lua isn't loaded: close the game fully and start it again")
+		elseif rest:lower() == "stop" then
+			if not L.AutoStop() then L.Say("no Auto round is running") end
+		else
+			-- (job 4579) /lab round full: the whole round (release rounds); /lab round lang: the short language run; no word: the
+			-- language run on a client whose language Wuber shows, else the whole round
+			local words, mode = {}, nil
+			for w in rest:lower():gmatch("[^%s,]+") do
+				if #words == 0 and not mode and (w == "full" or w == "lang" or w == "language") then mode = w == "full" and "full" or "lang"
+				else words[#words + 1] = w end
+			end
+			L.RoundStart({ words = words, mode = mode })
+		end
+	elseif cmd == "lang" or cmd == "language" then
+		-- (job 4575) /lab lang [start | stop]: the Auto round's English switch (LangRound.lua)
+		if L.LangSlash then L.LangSlash(rest) else L.Say("LangRound.lua isn't loaded: close the game fully and start it again") end
 	elseif cmd == "tour" or cmd == "photos" then
 		local a = rest:lower()
 		if a == "stop" or a == "off" then

@@ -131,10 +131,11 @@ test("locale k3 settings: sentences, plurals and the keys with two meanings are 
 	local r = germanClient(w, true)
 	local st, Rows, Find, Pages = openSettings(r, w)
 	-- Find: the section lines
-	eq(Find.summary("map"), "[de] Map pins [de] on · minimap [de] on", "Find: map line")
-	eq(Find.summary("driving"), "[de] Badge: [de] none · advert [de] on", "Find: driving line")
+	-- each switch has its own on/off key (W.LC("map pins", "on")), so a language can make the word agree with the switch's name
+	eq(Find.summary("map"), "[de] Map pins [de] map pins: on · minimap [de] minimap: on", "Find: map line")
+	eq(Find.summary("driving"), "[de] Badge: [de] none · advert [de] advert: on", "Find: driving line")
 	r.W.Theme.FxLevel = function() return "off" end
-	eq(Find.summary("sound"), "[de] Sound [de] on · effects [de] effects level: off · badges [de] on", "Find: the effects level 'off' has its own key")
+	eq(Find.summary("sound"), "[de] Sound [de] on · effects [de] effects level: off · badges [de] badges: on", "Find: the effects level 'off' has its own key")
 	r.W.Advanced = function() return true end
 	r.W.db.fold = { narrow = true }
 	ok(Find.summary("window"):find("^%[de%] Size %d+%% · wide pages %[de%] wide pages: off$"), "Find: wide pages 'off' has its own key (" .. Find.summary("window") .. ")")
