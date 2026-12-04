@@ -3552,6 +3552,8 @@ L["Readiness"] = "Prontidão"
 L["Bug"] = "Erro"
 L["Show"] = "Mostrar"
 L["BINDING_NAME_CLICK WuberDriveButton:LeftButton"] = "Tecla do botão grande"
+L["heat map key: less"] = "menos"
+L["heat map key: more"] = "mais"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (ainda não há gente suficiente lá para clicar no portal)."

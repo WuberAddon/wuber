@@ -3606,6 +3606,8 @@ L["plural few: %d riders"] = "%d пассажира"
 L["plural few: %d riders want %s"] = "%d пассажира хотят в %s"
 L["plural few: %d customers"] = "%d клиента"
 L["plural few: needs %d clickers"] = "нужно %d помощника"
+L["heat map key: less"] = "меньше"
+L["heat map key: more"] = "больше"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (там пока недостаточно людей, чтобы кликнуть по порталу)."

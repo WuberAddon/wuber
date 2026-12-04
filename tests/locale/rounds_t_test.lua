@@ -40,3 +40,19 @@ test("locale rounds t: a short date takes the shown language's month (Dez., déc
 	eq(c.W.Locale.ShortDate(DEC3), nil, "English: no translated date")
 	T.clean(w)
 end)
+
+test("locale rounds t: the earnings heat map's key says less and more in the shown language", function()
+	local want = { deDE = { "weniger", "mehr" }, frFR = { "moins", "plus" }, esES = { "menos", "más" }, ptBR = { "menos", "mais" }, ruRU = { "меньше", "больше" } }
+	for _, loc in ipairs({ "deDE", "frFR", "esES", "ptBR", "ruRU" }) do
+		local w, c = client(loc)
+		local f = c.W.Driver.BuildRampKey(c.env.UIParent)
+		eq(f.less:GetText(), want[loc][1], loc .. ": less")
+		eq(f.more:GetText(), want[loc][2], loc .. ": more")
+		T.clean(w)
+	end
+	local w, c = client(nil)
+	local f = c.W.Driver.BuildRampKey(c.env.UIParent)
+	eq(f.less:GetText(), "less", "English: less")
+	eq(f.more:GetText(), "more", "English: more")
+	T.clean(w)
+end)
