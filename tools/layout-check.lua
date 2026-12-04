@@ -58,6 +58,7 @@
 --             tests/locale/fit_known.lua (keyed by language, shot, the label's source line and kind): a listed problem is reported as known
 --             and does not fail; a listed line that no longer fails FAILS the run ("now fits: take it off the list"), so the list only shrinks.
 --             A listed line whose source line number moved still counts and prints "fit_known: line moved" with the key to write instead.
+--             "Now fits" is judged only on an unfiltered pass (not with --screen or --files: such a tour starts elsewhere and reaches other states).
 -- The last line of a full run: "GAUNTLET layout result=<pass|fail|error> shots= problems= known= covered= daylight= routes="
 -- --words prints a line for EVERY shot, over or not: "WORDS shot N budget M kind" (N = the most words at any size)
 -- --routes-only / --no-routes: only the route walks (tests/layout/routes.lua: real moves between pages, one page shown, head visible,
@@ -557,17 +558,10 @@ for _, r in ipairs(results) do
 	if langOf and done then ranLoc[langOf] = true end
 end
 -- (text fit gate) the known lines of a language that ran and were not seen: they pass now, and fail the run until taken off the list
+-- (only on an unfiltered pass: a --screen or --files tour starts at another screen and can reach other states, so a line not seen there
+-- proves nothing)
 local fitStale = {}
-if fitJ then
-	local wanted
-	if opt.screens then
-		wanted = function(shot)
-			for _, s in ipairs(opt.screens) do if shot:sub(1, #s) == s then return true end end
-			return false
-		end
-	end
-	fitStale = fitJ.stale(ranLoc, wanted)
-end
+if fitJ and not opt.screens and not opt.files then fitStale = fitJ.stale(ranLoc) end
 
 local function keys(t)
 	local out = {}
