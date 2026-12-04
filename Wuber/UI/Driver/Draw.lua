@@ -621,6 +621,15 @@ end
 -- unfolded, right under the buttons; the side pane has the crew, today's takings and the best hours
 -- (D.DrawConsoleSide), so each rider is still listed once
 
+-- (2.5.1) a hosting driver may close the window: the big button stays on screen (Drive.Button wanted()) and keeps
+-- hosting, unless "Big button on screen" is "Only in Wuber" (W.db.drive.button.shown == false): then the window is needed
+local function closeWords()
+	local db = W.db and W.db.drive
+	local b = type(db) == "table" and type(db.button) == "table" and db.button or {}
+	if b.shown == false then return W.L["Keep this window open to summon. The big button is set to show only in Wuber."] end
+	return W.L["You can close this window. The big button stays on screen and keeps hosting."]
+end
+
 local function drawQueue(v, y, t)
 	local c = v.scroll.content
 	local all = Queue()
@@ -699,9 +708,25 @@ local function drawQueue(v, y, t)
 			v.empty.spinOn = false
 		end
 		v.empty:Show()
-		return y + 64 + 14
+		local tip = not helper and #all == 0 and IsOpen() and not IsPaused() and closeWords() or nil
+		if not tip then
+			if v.closeTip then v.closeTip:Hide() end
+			return y + 64 + 14
+		end
+		if not v.closeTip then
+			-- made on first use (two lines at most, T.Fit), so a console that never shows it builds nothing more
+			v.closeTip = T.Lines(T.Text(c, "caption", "muted", "LEFT", "regular"), 2)
+			v.closeTip:SetWidth(SLOT_W)
+		end
+		v.closeTip:SetText(tip)
+		v.closeTip:ClearAllPoints()
+		v.closeTip:SetPoint("TOPLEFT", c, "TOPLEFT", PAD + 4, -(y + 64 + 6))
+		v.closeTip:Show()
+		local th = math.max(14, math.ceil(N(T.Try(v.closeTip, "GetStringHeight")) or 14))
+		return y + 64 + 6 + th + 14
 	end
 	v.empty:Hide()
+	if v.closeTip then v.closeTip:Hide() end
 	if v.empty.pulse.running then v.empty.pulse:Stop() end
 	-- the one-time coach tip: hold a name for options
 	local db = W.db
@@ -824,6 +849,7 @@ end
 
 local function hideSell(v)
 	for _, f in ipairs({ v.qhead, v.qcount, v.empty, v.coach, v.crewHead, v.shards }) do f:Hide() end
+	if v.closeTip then v.closeTip:Hide() end
 	if v.empty.pulse.running then v.empty.pulse:Stop() end
 	for _, b in ipairs(v.chips) do b:Hide() end
 	for _, b in ipairs(v.fchips or {}) do b:Hide() end
