@@ -47,20 +47,6 @@ local Share = {}
 UI.Share = Share
 
 local MAX_LINE = 240 -- "/ra " + 240 stays well under the macro's 255
-local COMBAT_W = 124 -- a pill reading AFTER_COMBAT is at least this wide
-
--- (HUNT-129) the pill is as wide as its words: their measured width, with the pill's own side padding (half its
--- height each side) and a little spare, never less than COMBAT_W
-local function combatWidth(p)
-	local T = W.Theme
-	local h = tonumber((p.GetHeight and p:GetHeight())) or 30
-	if not (T and T.MeasureText) then return COMBAT_W end
-	local size, weight = "sub", "medium"
-	if h >= 48 then size, weight = "heading", "bold" elseif h >= 36 then size = "body" end
-	local ok, m = pcall(T.MeasureText, W.L["Share after combat"], size, weight)
-	m = ok and tonumber(m) or 0
-	return math.max(COMBAT_W, math.ceil(m * 1.06) + h + 2)
-end
 
 local pills = {} -- in the order they were registered: { pill, textFn, label, onShared }
 local byPill = {}
@@ -121,14 +107,20 @@ function Share.Sync()
 		local st = state(e)
 		local show = st == "ok" or st == "combat"
 		setShown(p, show)
+		-- (text fit) the secure share overlay lies on this pill, so its size is decided once, at the first sync out of a fight
+		-- once its host has its width (at Register a screen may not be laid out yet), for the widest of its words ("Share
+		-- after combat" included), and kept (T.Reserve): in a fight the words change, never the size
+		local host = p.GetParent and p:GetParent()
+		if not e.reserved and not inCombat() and (tonumber((host and host.GetWidth and host:GetWidth())) or 0) > 0
+			and type(W.Theme) == "table" and type(W.Theme.Reserve) == "function" then
+			e.reserved = true
+			pcall(W.Theme.Reserve, p, { e.label, W.L["Share after combat"] })
+		end
 		local words = st == "combat" and W.L["Share after combat"] or e.label
 		if show and e.words ~= words then
 			e.words = words
-			-- HUNT-97: "Share after combat" is wider than the plain pill, so the pill widens for it and goes back
-			if type(p.SetWidth) == "function" and type(p.GetWidth) == "function" then
-				e.baseW = e.baseW or tonumber((p:GetWidth()))
-				if e.baseW then p:SetWidth(st == "combat" and math.max(e.baseW, combatWidth(p)) or e.baseW) end
-			end
+			-- (text fit) no resize here: the pill was reserved for these words above (a pill that changed size
+			-- in a fight would leave the secure overlay off it)
 			if type(p.SetLabel) == "function" then
 				p:SetLabel(words)
 			elseif p.label and type(p.label.SetText) == "function" then

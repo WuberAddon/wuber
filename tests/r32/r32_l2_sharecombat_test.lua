@@ -1,7 +1,9 @@
 local T = ...
--- Round 32 group L (wave 2), HUNT-97: the Share pill is wide enough for "Share after combat".
+-- Round 32 group L (wave 2), HUNT-97: the Share pill shows "Share after combat" in a fight.
+-- (text fit) It no longer widens for those words: the secure share overlay lies on the pill, so its size is decided once
+-- when it is registered (T.Reserve, UI.Share.Register) and holds through the fight.
 local test, eq, ok = T.test, T.eq, T.ok
-test("r32 l2: the Share pill widens for 'Share after combat' and goes back", function()
+test("r32 l2: the Share pill reads 'Share after combat' in a fight and keeps its size throughout", function()
 	local w = T.newWorld()
 	local r = T.rider(w)
 	w:addBot("Sly Fox", { spot = "Orgrimmar" })
@@ -18,9 +20,9 @@ test("r32 l2: the Share pill widens for 'Share after combat' and goes back", fun
 	w:enterCombat(r)
 	w:advance(1.2)
 	eq(pill.label:GetText(), "Share after combat", "its words")
-	ok(pill:GetWidth() >= 120, "wider in combat: " .. tostring(pill:GetWidth()))
+	eq(pill:GetWidth(), 92, "the same width in combat (the overlay stays on it)")
 	w:leaveCombat(r)
 	w:advance(1.5)
-	eq(pill:GetWidth(), 92, "back to plain width")
+	eq(pill:GetWidth(), 92, "the same width after")
 	T.clean(w)
 end)
