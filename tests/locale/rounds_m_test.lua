@@ -244,3 +244,61 @@ test("locale rounds m: the setup's step dots stay clear of the window's x and th
 	end
 	eq(#bad, 0, "dots:\n  " .. table.concat(bad, "\n  "))
 end)
+
+---------------------------------------------------------------------------
+-- 6. the first-open guide's card: Skip tips and Next / Got it hold their words (deDE "Tipps üb...", frFR "Passer le...",
+--    ruRU "Без подск...", esES "Omitir co...")
+---------------------------------------------------------------------------
+
+local function coachProbe(loc)
+	local w = T.newWorld()
+	local r = client(w, T.TESTCHAR, "MAGE", loc)
+	local W = r.W
+	W.UI.Toggle(true)
+	w:advance(2.5)
+	W.UI.ReplayCoach()
+	w:advance(1)
+	local b = W.UI.state.coach
+	ok(b and b:IsShown(), "the coach card is up")
+	local out = { pills = {} }
+	for i = 1, #W.UI.COACH do
+		W.UI.CoachStep(i)
+		w:advance(0.5)
+		if b:IsShown() then
+			for _, name in ipairs({ "skip", "next" }) do
+				local p = b[name]
+				local lab = p.label
+				-- Russian has no Inter: the game's width, which the fake reads by bytes (two a Cyrillic letter), so half of it
+				local need = (loc == "ruRU") and lab:GetStringWidth() / 2 or W.Theme.MeasureText(lab:GetText(), lab.wuberBase, lab.wuberWeight)
+				local pr, br = H.rect(p), H.rect(b)
+				out.pills[#out.pills + 1] = { tip = i, name = name, text = plain(lab:GetText()), w = p:GetWidth(), h = p:GetHeight(),
+					room = H.textRoom(lab) or 0, need = need, cut = H.truncation(lab), px = lab.wuberPx, base = lab.wuberBase,
+					inside = pr.l >= br.l and pr.l + pr.w <= br.l + br.w }
+			end
+			local sr, nr = H.rect(b.skip), H.rect(b.next)
+			if sr.l + sr.w > nr.l + 0.5 then out.pills[#out.pills + 1] = { tip = i, name = "skip", overlap = true, text = "", w = 0, h = 0, room = 1, need = 0 } end
+		end
+	end
+	T.clean(w)
+	return out
+end
+
+test("locale rounds m: the guide card's Skip tips and Next hold their words in six languages; English keeps 90 and 84 px", function()
+	for _, p in ipairs(coachProbe(nil).pills) do
+		eq(p.w, p.name == "skip" and 90 or 84, "English tip " .. p.tip .. ": the " .. p.name .. " pill's width, as before")
+		eq(p.h, 28, "English: the pill's height, as before")
+	end
+	local bad = {}
+	for _, loc in ipairs(LOCALES) do
+		for _, p in ipairs(coachProbe(loc).pills) do
+			local tag = ("%s tip %d %s"):format(loc, p.tip, p.name)
+			if p.overlap then bad[#bad + 1] = tag .. ": Skip tips runs under Next"
+			else
+				if p.cut and loc ~= "ruRU" then bad[#bad + 1] = tag .. ": '" .. p.text .. "' is cut" end
+				if p.need * 1.08 > p.room then bad[#bad + 1] = ("%s: '%s' needs %d, its pill leaves %d"):format(tag, p.text, p.need, p.room) end
+				if not p.inside then bad[#bad + 1] = tag .. ": the pill reaches past the card" end
+			end
+		end
+	end
+	eq(#bad, 0, "guide card:\n  " .. table.concat(bad, "\n  "))
+end)
