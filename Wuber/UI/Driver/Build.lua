@@ -815,7 +815,7 @@ local WELCOME = W.LWords(function() return {
 local function buildWelcome(root)
 	local v = CreateFrame("Frame", nil, root)
 	v:SetAllPoints(root)
-	v.art = T.Tex(v, "portal", "ARTWORK")
+	v.art = T.Tex(v, "badge", "ARTWORK") -- (2.6.0) the whole logo (its wordmark reads at 132 px), not the small portal
 	v.art:SetSize(132, 132)
 	v.art:SetPoint("TOP", v, "TOP", 0, -56)
 	v.title = T.Text(v, "title", "white", "CENTER", "bold")

@@ -785,7 +785,7 @@ local function buildFinding(body)
 	centre:SetFrameLevel(s.pulse.frame:GetFrameLevel() + 3)
 	local ring = T.Circle(centre, 84, "black", "BACKGROUND")
 	ring:SetPoint("CENTER", centre, "CENTER")
-	local art = T.Tex(centre, "portal", "ARTWORK")
+	local art = T.Tex(centre, "crest", "ARTWORK") -- (2.6.0) the logo's crest on the radar, not the small portal
 	art:SetSize(74, 74)
 	art:SetPoint("CENTER", centre, "CENTER")
 	s.centre = centre

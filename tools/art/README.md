@@ -35,8 +35,23 @@ the SHEETS table in Wuber/FX/Effects.lua, with a BOOKS entry using the same coun
 The ride screen's portal is a still picture that turns, not a flipbook. That is made by tools/art/still.py
 (written by another group).
 
+## The logo's crest (crest.py)
+
+The Ride done picture (62 px) and the Confirm radar (74 px) draw Media/crest.tga: a round cut of the brand logo
+(brand/Wuberlogo-square-512.png) round the gold shield and the portal, the wordmark left out (it does not read that
+small). The Driver Build welcome (132 px) draws the whole logo, Media/badge.tga.
+
+    python tools/art/crest.py brand/Wuberlogo-square-512.png 128 out/crest.tga [--box x:y:w]
+
+- --box is the square taken from the logo (default 100:26:312, picked from the previews). Alpha is a circle mask with a
+  2 px soft edge; the logo's dark sky inside the circle stays opaque (normal blend; not still.py, which would make dark
+  parts see-through).
+- It writes previews at 62, 74 and 132 px beside the TGA (out/crest-62.png ...): write it outside the addon, look, then
+  copy the TGA to Wuber/Media/crest.tga.
+
 ## Tests
 
     python -m unittest tools.art.test_flipbook
+    python -m unittest tools.art.test_crest
 
 It makes its own small test clip with ffmpeg. The Lua suite (tests/run.lua) does not run python tests, so run this by hand.
