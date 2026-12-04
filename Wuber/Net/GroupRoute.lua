@@ -97,14 +97,14 @@ local function sendOn(chan, route)
 		local names = DiscoveryMod.gossipNames(nil)
 		if names[1] and not names[1]:find(":", 1, true) then -- (a name with ":minutes" was seen, not heard just now)
 			while #names > 0 and #W.Encode("K", unpack(names)) > 250 do table.remove(names) end
-			if #names > 0 and TransportMod.sendRoute(chan, "K", unpack(names)) then
+			if #names > 0 and W.SendRoute(chan, "K", unpack(names)) then
 				kAt[route] = t
 				return true
 			end
 			return false
 		end
 	end
-	return TransportMod.sendRoute(chan, "Q", BeaconsMod.chanFlag())
+	return W.SendRoute(chan, "Q", BeaconsMod.chanFlag())
 end
 
 local function nextSlot()
@@ -117,13 +117,17 @@ function Mod.tick()
 	local t = now()
 	local dueGuild, dueGroup = t >= guildAt, t >= groupAt
 	if not (dueGuild or dueGroup) or not ready() then return end
-	if dueGuild and inGuild() and sendOn("GUILD", "GUILD") then guildAt = nextSlot() end
+	-- (a send the outbox refused, or the Lab's photo tour held, is not tried again every second: the slot is spent)
+	if dueGuild and inGuild() then
+		sendOn("GUILD", "GUILD")
+		guildAt = nextSlot()
+	end
 	if dueGroup then
 		local DR = W.Drive
 		local chan = type(DR) == "table" and type(DR.GroupChannel) == "function" and DR.GroupChannel() or nil
-		if chan and strangers() and sendOn(chan, "GROUP") then
+		if chan and strangers() then
+			if sendOn(chan, "GROUP") then lastGroupSend = t end
 			groupAt = nextSlot()
-			lastGroupSend = t
 		end
 	end
 end

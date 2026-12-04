@@ -4,7 +4,7 @@
 --   W.AcceptSummon...).
 -- API: W.FlushQueue, W.QueueLength, W.SendChannel, CX.send, W.SendTo, W.InGroupWith, W.Invite,
 --   W.LeaveGroup, W.AcceptInvite, W.AcceptSummon, W.IsWarlock,
---   NETK.{CANT_SEND_PROBE,MAX_LOW,FLY_QUEUED}, Mod.sendRoute (the guild and group route's Q or K)
+--   NETK.{CANT_SEND_PROBE,MAX_LOW,FLY_QUEUED}, W.SendRoute / Mod.sendRoute (the guild and group route's Q or K)
 -- Internals: COALESCE, ROUTE, transmitRoute, enqueue, hideInvitePopup, money, whisperKind, ASK / ask (the "can this player be whispered?"
 --   check before a hidden whisper; Mod.ASK holds its numbers, Mod.ask its state; counters W.net.notSent, W.net.askSilent)
 -- Uses: Net.Base, Net.Community
@@ -129,7 +129,7 @@ local function transmit(item)
 		W.net.failed = W.net.failed + 1
 		return true
 	end
-	if ROUTE[item.chan] then return transmitRoute(item) end
+	if item.route then return transmitRoute(item) end
 	local target = item.target
 	if item.target == CX.TARGET then
 		-- a copy for the community channel: its own failures, never the account's
@@ -332,15 +332,15 @@ NETK.MAX_LOW = 12 -- whisper-fallback messages (D, X, Q, K by whisper) waiting a
 NETK.FLY_QUEUED = 3 -- shared-flight-price messages waiting at most
 -- (#19) A beacon that tells a new state (open, busy, paused) goes with the fallback's: at one message a second the
 -- whispered Q and K to other drivers kept it waiting 10 s and more. Same budget, same queue; an unchanged state stays at 3.
-local function priority(chan, kind, urgent)
+local function priority(chan, kind, urgent, route)
 	if kind == "F" then return 4 end
-	if ROUTE[chan] then return 3 end -- the guild and group route waits with the channel
+	if route then return 3 end -- the guild and group route waits with the channel
 	if chan == "CHANNEL" then return (urgent and kind == "D") and 2 or 3 end
 	if WHISPER_TOO[kind] or kind == "K" then return 2 end
 	return 1
 end
 
-local function enqueue(chan, target, kind, text, coalesce, done, urgent)
+local function enqueue(chan, target, kind, text, coalesce, done, urgent, route)
 	local stale -- a waiting beacon that an urgent newer one replaces: it goes only once the new one is really queued
 	if coalesce then
 		for i, item in ipairs(queue) do
@@ -363,7 +363,7 @@ local function enqueue(chan, target, kind, text, coalesce, done, urgent)
 		end
 		W.net.probeAt = now() + NETK.CANT_SEND_PROBE
 	end
-	local prio = priority(chan, kind, urgent)
+	local prio = priority(chan, kind, urgent, route)
 	if prio == 4 then
 		local low = 0
 		for _, item in ipairs(queue) do if item.prio == 4 then low = low + 1 end end
@@ -404,7 +404,7 @@ local function enqueue(chan, target, kind, text, coalesce, done, urgent)
 			if other == stale then table.remove(queue, i) break end
 		end
 	end
-	local item = { chan = chan, target = target, kind = kind, text = text, coalesce = coalesce, prio = prio, done = done }
+	local item = { chan = chan, target = target, kind = kind, text = text, coalesce = coalesce, prio = prio, done = done, route = route }
 	local at = #queue + 1
 	-- ahead of every message of a lower priority still waiting
 	for i, other in ipairs(queue) do
@@ -447,8 +447,9 @@ function Mod.sendRoute(chan, kind, ...)
 	if not ROUTE[chan] or (kind ~= "Q" and kind ~= "K") or W.net.cantSend then return false end
 	local text = W.Encode(kind, ...)
 	if not text or #text > 250 then return false end
-	return enqueue(chan, nil, kind, text, "route:" .. chan .. ":" .. kind)
+	return enqueue(chan, nil, kind, text, "route:" .. chan .. ":" .. kind, nil, nil, true)
 end
+W.SendRoute = Mod.sendRoute -- (a W name, so the Lab's photo tour can hold it like the other senders)
 
 -- The same, as a copy on the community channel (see "The Wuber community"); false when it
 -- isn't usable. A queued copy is replaced by a newer one, as on WuberNet.
