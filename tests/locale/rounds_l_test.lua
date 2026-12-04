@@ -293,3 +293,41 @@ test("rounds l 7: the folded Help title takes the lines it needs and the cards s
 		ok(p.clipTop >= p.titleBottom + 4, loc .. ": the cards (" .. p.clipTop .. ") start under the title (" .. p.titleBottom .. ")")
 	end
 end)
+
+---------------------------------------------------------------------------
+-- 8. Check my game: the lines start under the result's head when it takes three lines
+---------------------------------------------------------------------------
+local function checkProbe(loc)
+	local w = T.newWorld()
+	local r = client(w, "Lockale", "WARLOCK", loc)
+	local W = r.W
+	W.UI.Toggle(true)
+	w:advance(3)
+	W.UI.OpenSettings()
+	w:advance(1)
+	-- a driver line that needs a look (the head then says "... see your Drive tab.")
+	W.Drive.Readiness = function() return { { text = "Soul shards", ok = false } } end
+	W.Drive.Role = function() return "driver" end
+	W.SelfTest = function() local t = {} for i = 1, 14 do t[i] = { name = "Check " .. i, ok = true } end return t end
+	W.Mod("UI.Settings.Rows").runCheck()
+	local res = W.UI.settings.results
+	local head = res.head
+	local text = plain(head:GetText())
+	local n = W.Theme.ParaLines(text, "caption", "bold", head:GetWidth())
+	local first = res.lines[1]
+	local out = { text = text, lines = n, headBottom = 14 + n * W.Theme.DrawnSize("caption") + (n - 1) * W.Theme.Spacing("caption"),
+		firstTop = -select(5, first:GetPoint(1)) }
+	T.clean(w)
+	return out
+end
+
+test("rounds l 8: Check my game's lines start under a head that takes three lines", function()
+	local en = checkProbe(nil)
+	ok(en.text:find("driver line needs a look", 1, true), "English: the head names the driver line (" .. en.text .. ")")
+	eq(en.firstTop, 44, "English: the first line at 44, as before")
+	for _, loc in ipairs({ "frFR", "esES" }) do
+		local p = checkProbe(loc)
+		ok(p.lines >= 3, loc .. ": the head takes three lines (" .. p.text .. ")")
+		ok(p.firstTop >= p.headBottom + 4, loc .. ": the first line (" .. p.firstTop .. ") starts under the head (" .. p.headBottom .. ")")
+	end
+end)
