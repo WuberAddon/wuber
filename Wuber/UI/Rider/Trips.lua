@@ -70,6 +70,8 @@ end
 local function day(at)
 	at = N(at)
 	if not at or type(date) ~= "function" then return nil end
+	local shownDate = W.Locale and W.Locale.ShortDate and W.Locale.ShortDate(at)
+	if shownDate then return shownDate end
 	local ok, text = pcall(date, "%d %b", at)
 	if ok and type(text) == "string" then return (text:gsub("^0", "")) end
 	return nil
@@ -87,6 +89,11 @@ local function hm(sec)
 	local m = math.floor((N(sec) or 0) / 60 + 0.5)
 	local h = math.floor(m / 60)
 	m = m - h * 60
+	-- (a client whose language Wuber shows writes its own hour and minute: "1 Std. 50 Min."; English as always)
+	if W.Locale.Active() then
+		if h > 0 then return W.Lf("%d h %d min", h, m) end
+		return W.Lf("%d min", m)
+	end
 	if h > 0 then return h .. "h " .. m .. "m" end
 	return m .. "m"
 end
@@ -774,7 +781,7 @@ local function fillHistory(top)
 		tr.rows[i].live = false
 		tr.rows[i]:Hide()
 	end
-	tr.hCount:SetText(shown > 0 and (shown .. (shown == 1 and " trip" or " trips")) or "")
+	tr.hCount:SetText(shown > 0 and W.Plural(shown, "%d trip", "%d trips") or "")
 	if shown == 0 then
 		tr.empty:ClearAllPoints()
 		tr.empty:SetPoint("TOP", tr.content, "TOP", 0, -top - 44)

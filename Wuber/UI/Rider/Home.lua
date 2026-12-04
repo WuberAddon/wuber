@@ -513,7 +513,7 @@ end
 -- (round 9, Y2) When drivers are usually around, from real times only: the rider's own rides
 -- (W.db.rides[].at) and the last time each driver was heard (W.db.seenDrivers[].at), one per day
 -- and hour, the last 60 days. (2.3.2, B5) Only with real evidence: at least 5 sightings on at least 3
--- different days, and half of them in one 3-hour stretch: "7-10pm" (the PC's own clock); else nil.
+-- different days, and half of them in one 3-hour stretch: "7-10pm" (the PC's own clock; "19-22 Uhr" in German); else nil.
 local function clockHour(h)
 	h = h % 24
 	local h12 = h % 12
@@ -549,6 +549,8 @@ local function usualHours()
 	local first, last = best, best + 2
 	while not byHour[first % 24] do first = first + 1 end
 	while not byHour[last % 24] do last = last - 1 end
+	-- (a client whose language Wuber shows reads the 24-hour clock in its own form: "19-22 Uhr", "19h-22h")
+	if W.Locale.Active() then return W.Format(W.LC("usual hours, 24-hour clock", "%d-%d"), first % 24, (last + 1) % 24) end
 	local a, sa = clockHour(first)
 	local b, sb = clockHour(last + 1)
 	return sa == sb and (a .. "-" .. b .. sb) or (a .. sa .. "-" .. b .. sb)

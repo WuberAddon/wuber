@@ -48,7 +48,14 @@ local ICONS = { riding = "ride", driving = "wheel", map = "pin", sound = "speake
 
 local function Panel() return W.Mod("UI.Settings.Panel") end
 
-local function onOff(v) return v and W.L["on"] or W.L["off"] end
+-- on or off for one switch. on and off (optional) are that switch's own words (W.LC("auto-accept", "on")), so a
+-- language can make them agree with the switch's name (French "activée", "activés"); where its file has none
+-- (the English comes back), the plain "on" / "off"
+local function onOff(v, on, off)
+	local own = v and on or off
+	if own and own ~= (v and "on" or "off") then return own end
+	return v and W.L["on"] or W.L["off"]
+end
 
 ---------------------------------------------------------------------------
 -- One line per section: what it is set to now
@@ -72,18 +79,20 @@ local SUMMARY = {
 	riding = function(d)
 		local adv = type(W.Advanced) == "function" and W.Advanced() == true
 		if not adv then
-			return W.Lf("Tips %s · flight offers %s", onOff(RowsMod.tipsOn()), onOff(d.birdTip ~= false and d.flightOffers ~= false))
+			return W.Lf("Tips %s · flight offers %s", onOff(RowsMod.tipsOn(), W.LC("tips", "on"), W.LC("tips", "off")),
+				onOff(d.birdTip ~= false and d.flightOffers ~= false, W.LC("flight offers", "on"), W.LC("flight offers", "off")))
 		end
-		return W.Lf("Auto-accept %s · your time %dg an hour", onOff(d.autoAccept ~= false), math.floor((N(d.timeValue) or 100000) / 10000 + 0.5))
+		return W.Lf("Auto-accept %s · your time %dg an hour", onOff(d.autoAccept ~= false, W.LC("auto-accept", "on"), W.LC("auto-accept", "off")), math.floor((N(d.timeValue) or 100000) / 10000 + 0.5))
 	end,
-	driving = function(d) return W.Lf("Badge: %s · advert %s", badgeName(), onOff(d.advertOnline ~= false)) end,
+	driving = function(d) return W.Lf("Badge: %s · advert %s", badgeName(), onOff(d.advertOnline ~= false, W.LC("advert", "on"), W.LC("advert", "off"))) end,
 	map = function(d)
-		return W.Lf("Map pins %s · minimap %s", onOff(d.mapPins ~= false), onOff(not d.minimapHidden))
+		return W.Lf("Map pins %s · minimap %s", onOff(d.mapPins ~= false, W.LC("map pins", "on"), W.LC("map pins", "off")),
+			onOff(not d.minimapHidden, W.LC("minimap", "on"), W.LC("minimap", "off")))
 	end,
 	sound = function(d)
 		local lvl = type(T.FxLevel) == "function" and S(T.FxLevel()) or "full"
 		local fx = lvl == "full" and W.L["full"] or lvl == "light" and W.L["light"] or lvl == "off" and W.LC("effects level", "off") or lvl
-		return W.Lf("Sound %s · effects %s · badges %s", onOff(d.sound ~= false), fx, onOff(d.plates ~= false))
+		return W.Lf("Sound %s · effects %s · badges %s", onOff(d.sound ~= false), fx, onOff(d.plates ~= false, W.LC("badges", "on"), W.LC("badges", "off")))
 	end,
 	window = function(d)
 		local win = UI.state and UI.state.win

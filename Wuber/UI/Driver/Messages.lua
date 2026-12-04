@@ -691,7 +691,7 @@ D.screens.blocked = function(parent)
 			local when = S(e.at)
 			if N(e.at) then
 				local ok, d = pcall(date, "%d %b", N(e.at))
-				when = ok and d or nil
+				when = W.Locale.ShortDate(N(e.at)) or (ok and d or nil)
 			end
 			r.why:SetText((S(e.reason) ~= "" and W.L[S(e.reason)] or W.L["blocked"]) .. (when and when ~= "" and (" · " .. when) or ""))
 			local rowH = math.max(50, 27 + (r.why.paraH or 14) + 5)
