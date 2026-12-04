@@ -12,7 +12,8 @@
 -- (slots[locale]["<file> | <key>"]); a listed slot that fits FAILS ("now fits: take it off the list").
 -- COVERAGE: the keys of the language files that are not drawn in the layout sweep (fit_coverage.txt's "drawn" lines),
 -- not in a slot and not only used by a self-sizing kind (a tooltip, a chat line, a paragraph, a row) are counted; the
--- count may only fall (fit_coverage.txt's "count" line).
+-- count may only fall (fit_coverage.txt's "count" line). A drawn paragraph joined from several keys by a blank line (the
+-- What's new card's lines) draws each of them.
 -- WUBER_FIT_SEED=<file>: also writes every failing slot as a fit_known.lua line there (to seed the list; read them first).
 -- Regenerate the drawn keys (after a sweep that shows new screens):
 --   lua5.1 tools/layout-check.lua --quick --collect-labels tests/out/fit-labels.lua
@@ -385,7 +386,14 @@ test("text fit coverage: keys neither drawn in the sweep, nor in a slot, nor sel
 		-- regenerate the drawn keys from a --collect-labels file, then write fit_coverage.txt with the new count
 		local rows = dofile(labels)
 		local texts = {}
-		for _, r in ipairs(rows) do texts[#texts + 1] = (tostring(r.text or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+		for _, r in ipairs(rows) do
+			local t = (tostring(r.text or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
+			texts[#texts + 1] = t
+			-- (2.5.1) a paragraph joined from several keys by a blank line (the What's new card's lines) draws each of them
+			if t:find("\n\n", 1, true) then
+				for part in (t .. "\n\n"):gmatch("(.-)\n\n") do if part ~= "" then texts[#texts + 1] = part end end
+			end
+		end
 		cov.drawn = {}
 		for k in pairs(keys) do
 			local pat = patternOf(k)
