@@ -65,3 +65,39 @@ test("rounds l 1: the Confirm sheet's first block starts under a headline wrappe
 		ok(p.blockTop >= p.bottom, loc .. ": the first block (" .. p.blockTop .. ") starts under the headline's second line (" .. p.bottom .. ")")
 	end
 end)
+
+---------------------------------------------------------------------------
+-- 2. the ride's step words keep a gap between them
+---------------------------------------------------------------------------
+local function stepsProbe(loc)
+	local w = T.newWorld()
+	local r = client(w, T.TESTCHAR, "MAGE", loc)
+	local W = r.W
+	W.ride = { id = "r6", driver = "Mia Runner", driverKey = "mia runner", dest = "Undercity", price = 5000, state = "accepted", at = r.env.GetTime() }
+	W.Fire("RIDE")
+	W.UI.Toggle(true)
+	w:advance(3)
+	local s = W.UI.state.screens.found
+	ok(s and s.nodes and #s.nodes == 5, "the five steps are built")
+	local out = {}
+	for i, n in ipairs(s.nodes) do
+		local nx = select(4, n:GetPoint(1))
+		local dx = select(4, n.label:GetPoint(1))
+		local wd = W.Theme.MeasureText(n.label:GetText(), "caption", "medium") * 1.06
+		out[i] = { dx = dx, l = nx + dx - wd / 2, r = nx + dx + wd / 2, text = plain(n.label:GetText()) }
+	end
+	T.clean(w)
+	return out
+end
+
+test("rounds l 2: the ride's step words keep a gap between them and stay inside the window", function()
+	local en = stepsProbe(nil)
+	for i, p in ipairs(en) do eq(p.dx, 0, "English: step " .. i .. " (" .. p.text .. ") sits under its node, as before") end
+	for _, loc in ipairs({ "deDE", "ruRU" }) do
+		local p = stepsProbe(loc)
+		ok(p[1].l >= 3, loc .. ": the first word is inside the window")
+		for i = 2, #p do
+			ok(p[i].l - p[i - 1].r >= 8, loc .. ": " .. p[i - 1].text .. " and " .. p[i].text .. " keep a gap (" .. (p[i].l - p[i - 1].r) .. ")")
+		end
+	end
+end)
