@@ -1,0 +1,579 @@
+# The text fit gate's coverage ratchet (tests/locale/fit_slots_test.lua): the number of keys of the language files that are not
+# drawn in the layout sweep, not in a slot and not only used by a self-sizing kind (tooltip, chat line, paragraph, row).
+# The test fails when the count rises. Lower it when it falls. "drawn" lines: the keys the English sweep drew (written by
+# WUBER_FIT_LABELS=<a layout-check --collect-labels file> lua5.1 tests/run.lua "text fit coverage"). 3439 keys in all.
+count	1825
+drawn	%d Warlock
+drawn	%d casts
+drawn	%d clicks
+drawn	%d customers
+drawn	%d driver
+drawn	%d drivers
+drawn	%d h
+drawn	%d helpers
+drawn	%d in progress
+drawn	%d min
+drawn	%d min ago
+drawn	%d more listings mention Wuber: open the Group Finder
+drawn	%d player
+drawn	%d raiders want a summon
+drawn	%d ride
+drawn	%d riders
+drawn	%d riders asked
+drawn	%d riders want %s
+drawn	%d rides
+drawn	%d sec
+drawn	%d settings reset.
+drawn	%d shards
+drawn	%d shards in the team
+drawn	%d summon
+drawn	%d summons
+drawn	%d to %s
+drawn	%d trips
+drawn	%d waiting
+drawn	%d%% tip
+drawn	%dg / hour
+drawn	%dnd
+drawn	%drd
+drawn	%dst
+drawn	%dth
+drawn	%s %s
+drawn	%s Rider
+drawn	%s across %s
+drawn	%s an hour
+drawn	%s and %s
+drawn	%s badge
+drawn	%s below
+drawn	%s faster
+drawn	%s h
+drawn	%s has a summon waiting
+drawn	%s in all
+drawn	%s in short
+drawn	%s in the queue
+drawn	%s is due - accept by hand if that is fine
+drawn	%s is in the queue
+drawn	%s is in the trade window
+drawn	%s isn't your driver
+drawn	%s joined
+drawn	%s left of %s
+drawn	%s min
+drawn	%s more to %s
+drawn	%s of %s
+drawn	%s offers %s
+drawn	%s offers a raincheck
+drawn	%s open
+drawn	%s place
+drawn	%s places
+drawn	%s ride
+drawn	%s rides
+drawn	%s rides together
+drawn	%s rides with %s
+drawn	%s saved
+drawn	%s sec
+drawn	%s shards
+drawn	%s summon
+drawn	%s summons
+drawn	%s summons %s
+drawn	%s tip
+drawn	%s tipped in all
+drawn	%s tips
+drawn	%s to %s
+drawn	%s to %s - whisper word: %s
+drawn	%s verified summons
+drawn	%s yours · %s crew
+drawn	%s, or %s
+drawn	%s. Tap to put it where the cursor is.
+drawn	%s. For example: %s. Tap to put it where the cursor is.
+drawn	%s: %s.
+drawn	+%d more below
+drawn	+%d more in Wuber's Drive tab
+drawn	10 Rides
+drawn	100 Rides
+drawn	25 Rides
+drawn	30 days
+drawn	5 Rides
+drawn	50 Rides
+drawn	7 days
+drawn	A Warlock friend
+drawn	A bounty is a wish, not a payment. You still pay the driver's fare.
+drawn	A character on another account.
+drawn	A few seconds after you've paid.
+drawn	A short hint on the Ride tab.
+drawn	A short line riders read on your row. Empty: none.
+drawn	A short tip inside Wuber the next time you open it.
+drawn	A summon that beats flying: beside the flight map, on it, and while you fly.
+drawn	A tab of Warlocks who need people to click their portal.
+drawn	A whisper with one of these is a request.
+drawn	About %s min left. A summon takes about %s sec.
+drawn	About %s saved
+drawn	Accept
+drawn	Accept %s from %s
+drawn	Accept summon
+drawn	Accept the driver's invite for you
+drawn	Accept the portal when it pops up.
+drawn	Add
+drawn	Add anyway
+drawn	Advanced mode
+drawn	Advertise
+drawn	Advertise in these
+drawn	Alert character
+drawn	All %d checks passed. Your game runs Wuber fully.
+drawn	Already in a group
+drawn	Also called
+drawn	Always
+drawn	Always narrow
+drawn	Animations
+drawn	Anything you want to remember (200 letters)
+drawn	Ask or search settings
+drawn	Ask or search: how do I mute sounds?
+drawn	Auto
+drawn	Auto-accept %s · your time %dg an hour
+drawn	Auto-accept my driver's invite
+drawn	Badge: %s · advert %s
+drawn	Best hour
+drawn	Best hours, last %s days
+drawn	Best hours, last 7 days
+drawn	Big button on screen
+drawn	Block...
+drawn	Blocked
+drawn	Blocked (%d)
+drawn	Book
+drawn	Book · %s
+drawn	Bring friends to click the portal
+drawn	Button: your click sends them.
+drawn	By clicks
+drawn	CLICK THE PORTAL
+drawn	Cabbie
+drawn	Cancel request
+drawn	Cancel ride
+drawn	Casters %d%%, clickers %d%%.
+drawn	Casters' part
+drawn	Chat box
+drawn	Chat channels
+drawn	Check
+drawn	Check my game
+drawn	Choose
+drawn	Classic
+drawn	Clear
+drawn	Clickers
+drawn	Clicks the portal
+drawn	Close
+drawn	Closed
+drawn	Contrast
+drawn	Copy this (Select all, Ctrl+C) and paste it in the comments on Wuber's CurseForge page. Nothing is sent; players' names are left out.
+drawn	Count a smaller payment as paid
+drawn	Crew
+drawn	Crew messages: %d sent, %d refused, %d heard
+drawn	Crowns over heads (nameplates)
+drawn	Custom
+drawn	Customers
+drawn	Dan Rider
+drawn	Day Saver
+drawn	Daylight
+drawn	Distances (time saved, map pins)
+drawn	Don't pay this trade: pay %s.
+drawn	Don't serve again until %s
+drawn	Don't show
+drawn	Don't show again
+drawn	Done
+drawn	Drivers can show a two-word passphrase, so you know you've got the right Warlock.
+drawn	Drivers on the world map
+drawn	Drivers online
+drawn	Drivers set their own price and note. Wuber can't check them.
+drawn	Drivers to %s
+drawn	Drivers: %s
+drawn	Drivers: Wuber adds the [Wuber] tag to your advert for you. Other players' Wuber reads it.
+drawn	Driving
+drawn	Each ruleset is its own world. You only see your own.
+drawn	Each window says yes once.
+drawn	Earnings
+drawn	Eastern Kingdoms
+drawn	Edit note
+drawn	Ember
+drawn	End ride
+drawn	Equal
+drawn	Every Wuber user on your realm and faction sees this while you are open.
+drawn	Every setting, and Wuber's extra tools.
+drawn	Explorer
+drawn	Favourite driver: %s
+drawn	Fel
+drawn	First Ride
+drawn	Flight offers
+drawn	Fly
+drawn	Flying you didn't have to do.
+drawn	Fonts
+drawn	Forget
+drawn	Founder (automatic)
+drawn	Founder (automatic): the crown shows on your card.
+drawn	Gifted
+drawn	Gifted %s
+drawn	Give lead to %s
+drawn	Globetrotter
+drawn	Go-to: %s (%s)
+drawn	Gold an hour, by time of day
+drawn	Got it
+drawn	Greeting
+drawn	Help: finding drivers
+drawn	Here
+drawn	Hidden messages: at most 12 at once, then 2 a second. One whisper back to a public request, once an hour for each person, never in combat. Every other line waits for your click, unless you switched it on in Messages.
+drawn	Hide Wuber. Your ride carries on; type /wuber to open it again.
+drawn	Hour Saver
+drawn	How Wuber finds drivers
+drawn	How the shift's gold is split
+drawn	How whispers leave
+drawn	I have a second account to alert
+drawn	Invite public chat riders
+drawn	Invite riders who whisper me
+drawn	Invite to Wuber
+drawn	Invited %s
+drawn	Invites and groups
+drawn	It reaches every Wuber on your realm.
+drawn	Just me
+drawn	Just you
+drawn	Kalimdor
+drawn	Key for the big button
+drawn	Leave group
+drawn	Leave it empty to use where you stand.
+drawn	Leave the group after the ride
+drawn	List me in the Group Finder
+drawn	List players who offer a summon in public chat. They are not Wuber drivers.
+drawn	Lock the big button
+drawn	Login tips
+drawn	Look of the Wuber window.
+drawn	Lowest price I accept
+drawn	Loyal
+drawn	Main window
+drawn	Make a report to copy. Nothing is sent.
+drawn	Map
+drawn	Map pins %s · minimap %s
+drawn	Mark as paid
+drawn	Me
+drawn	Messages
+drawn	Money and where you are
+drawn	More users, more drivers. Your list grows with every ride and favourite.
+drawn	My other account
+drawn	My price
+drawn	My target per hour
+drawn	My time is worth
+drawn	Name or Name-Realm
+drawn	Name riders see
+drawn	Name-Realm (empty: off)
+drawn	Narrow
+drawn	Network channel joined
+drawn	Never serve them again
+drawn	Never serve them again (shift-right-click)
+drawn	New title
+drawn	Next
+drawn	Next tip
+drawn	Nice
+drawn	Night
+drawn	Night Owl
+drawn	No Soul Shards on this Warlock
+drawn	No answer: %s may not have Wuber
+drawn	No charge
+drawn	No drivers online
+drawn	No moving it by accident.
+drawn	No note
+drawn	No place called %s
+drawn	No settings match
+drawn	No thanks
+drawn	No tip
+drawn	Nobody summons to %s right now
+drawn	Nobody there? Wait a minute. Tap Ping drivers. Tap Tell me.
+drawn	Nobody to wait for
+drawn	None set
+drawn	Not a rider (a helper)
+drawn	Not now
+drawn	Note for riders
+drawn	Nothing here is shared outside the game, and Wuber never sends anything in chat without your click, except the short auto-reply to riders who ask in public and the Messages lines you switch on (Settings can turn the auto-reply off).
+drawn	Nothing is said
+drawn	Nothing is said (right-click)
+drawn	Ocean
+drawn	Off
+drawn	Off: they're asked for the rest.
+drawn	Offer
+drawn	One Warlock casts. Two more click the portal.
+drawn	One line in public chat, by the same click.
+drawn	One summon at no charge, up to %s, until %s.
+drawn	One summon at no charge, up to %s.
+drawn	Only in Wuber
+drawn	Only the driver you booked; nobody else.
+drawn	Only you and your own windows see notes. Never the rider.
+drawn	Open
+drawn	Open - waiting for riders
+drawn	Open for a few hours and your best times light up here.
+drawn	Open the Group Finder, go to List yourself, choose the Custom category, pick a Playstyle, click the Note box and type the note below by hand, then List me.
+drawn	Opening rift... %s/%s clickers tapped
+drawn	Options
+drawn	Paid too little
+drawn	Parchment
+drawn	Passphrase: %s
+drawn	Pause
+drawn	Paused
+drawn	Paused - %s waiting
+drawn	Paused during combat
+drawn	Pay %s
+drawn	Pay %s %s
+drawn	Pay your helpers by trade.
+drawn	People in your group now. Warlocks summon and click; anyone else clicks the portal.
+drawn	Pictures
+drawn	Pin %s
+drawn	Pin a bounty
+drawn	Pin a bounty so drivers see you want it:
+drawn	Ping drivers
+drawn	Players Wuber won't invite or summon. Your crew shares this list.
+drawn	Post an advert when I go online
+drawn	Price
+drawn	Price and place
+drawn	Public chat channels you read, not whispers.
+drawn	Put %s in the trade window for %s.
+drawn	Raid summons
+drawn	Raid summons - nobody waiting
+drawn	Raid summons stopped
+drawn	Raincheck
+drawn	Read these
+drawn	Ready to teleport to %s
+drawn	Regulars: percent off
+drawn	Regulars: rides needed
+drawn	Remove
+drawn	Remove %s
+drawn	Remove my listing
+drawn	Remove riders after the thanks
+drawn	Removed from the group
+drawn	Replay
+drawn	Report a bug
+drawn	Request buttons
+drawn	Request summon · %s
+drawn	Request words
+drawn	Reset
+drawn	Reset place
+drawn	Reset stats
+drawn	Reset to default
+drawn	Resume
+drawn	Ride again · %s · %s
+drawn	Ride ended
+drawn	Riders who ask show up here
+drawn	Rides
+drawn	Riding
+drawn	Rose
+drawn	Running
+drawn	Save
+drawn	Search by name
+drawn	Search places (Undercity, Ratchet...)
+drawn	Search the Group Finder
+drawn	See what your game supports.
+drawn	See what's new
+drawn	Select all
+drawn	Sell summons
+drawn	Send "Get Wuber"
+drawn	Send You're next by itself
+drawn	Send offers
+drawn	Send the greeting by itself
+drawn	Send the pay reminder by itself
+drawn	Sent %s.
+drawn	Serve it
+drawn	Set
+drawn	Set up driving
+drawn	Share
+drawn	Shift complete
+drawn	Shift-right-click a rider to block them. Riders who leave without paying are not blocked by themselves: that switch is off in Settings.
+drawn	Show a tip
+drawn	Show drivers' notes
+drawn	Show me
+drawn	Show ride passphrase
+drawn	Show sellers heard in chat (preview)
+drawn	Show the Clickers board
+drawn	Shown on the end-of-shift card.
+drawn	Skip for now
+drawn	Skip requests that offer less than my price
+drawn	Some pages open out to two panes.
+drawn	Something not working?
+drawn	Sound %s · effects %s · badges %s
+drawn	Sound and effects
+drawn	Sounds
+drawn	Spent %s
+drawn	Start
+drawn	Stay put
+drawn	Stop
+drawn	Summon
+drawn	Summon %s
+drawn	Summon %s. Fly %s.
+drawn	Summon is %s faster
+drawn	Summon is about %s faster
+drawn	Summon next
+drawn	Summon on its way
+drawn	Summon sent to %s
+drawn	Summon to
+drawn	Summon to %s
+drawn	Summon wins by %s
+drawn	Summon wins by about %s
+drawn	Summoning %s
+drawn	Summons
+drawn	Take down
+drawn	Take off the list
+drawn	Tap a square for its numbers.
+drawn	Tell %s
+drawn	Tell me
+drawn	Tell me when one opens
+drawn	Tell the guild
+drawn	Test
+drawn	Thank you for riding with %s
+drawn	Thanks
+drawn	Thanks for the tip
+drawn	That's a wrap
+drawn	The %s costs nothing, %s slower
+drawn	The %s costs nothing, about %s slower
+drawn	The Group Finder is not available
+drawn	The portal is up
+drawn	The short line a driver adds under their place.
+drawn	The summon is at %s: check your world map to see it.
+drawn	The zeppelin costs nothing, %s slower
+drawn	The zeppelin costs nothing, about %s slower
+drawn	Their crew clicks the portal
+drawn	Their summon comes before the others
+drawn	Theme
+drawn	They came to click the portal: never billed
+drawn	They paid some other way (Ctrl-click)
+drawn	This is my alert window
+drawn	This window
+drawn	Tick the Warlocks who cast. The first one is the main caster; when they can't, the next one does.
+drawn	Time to pay
+drawn	Tips
+drawn	Tips %s · flight offers %s
+drawn	To %s
+drawn	To stop the note that says a newer Wuber is out, type /wuber updates off.
+drawn	Today
+drawn	Today's takings · %s
+drawn	Trade %s %s
+drawn	Trade %s after you arrive
+drawn	Try %s %s
+drawn	Try another word, like sound, invite or map.
+drawn	Two words you and the rider both see.
+drawn	Type %s, click Trade
+drawn	Typed commands: /wuber drive help
+drawn	Unblock
+drawn	Undo
+drawn	Usually %s
+drawn	Usually here %s
+drawn	Waiting for %s to accept
+drawn	Waiting for %s to accept...
+drawn	Waiting for %s to trade
+drawn	Waiting for %s's %s
+drawn	Waiting for the portal
+drawn	Warlocks
+drawn	Warlocks pause
+drawn	Warlocks who need people to click their portal. Offer to click for one.
+drawn	Weekend Warrior
+drawn	Welcome to %s.
+drawn	Welcome, please pay
+drawn	What Wuber sends
+drawn	What did you do, and what went wrong?
+drawn	What happened?
+drawn	What riders see about you
+drawn	What's new in Wuber 2.4
+drawn	When riders wait
+drawn	Where I stand
+drawn	Where to get Wuber
+drawn	While you are open as a driver, every Wuber user on your realm and faction can see: your character's name and service name, that you are online, the place you stand in and where on its map, your price, whether you are free, busy or paused, how many are waiting and whether your group is full, who summons for you when that is another character, your PvP danger warning while there is one, your badge, your average summon time and summon count, your note, and which Wuber version you use. While you are closed, your Wuber sends nothing about you. Riders who heard you in the last 14 days remember your name and the place you were at, so they can ask you again. Their Wuber also passes your name to other Wuber users so those can ask whether you are open (they see you only if you answer): for 30 minutes after it last heard you and, unless you turn off "List me in Wuber's starter list", for 24 hours (a Wuber founder's for 30 days). That switch also keeps the place (never your name) out of "Seen in the last 48 hours" on their screen.
+drawn	Whispers and Wuber app requests.
+drawn	Whispers are the backup, so a driver may show a few seconds late. A driver's price comes only from that driver's own character.
+drawn	Whoever clicks first
+drawn	Wide
+drawn	Wide pages
+drawn	Window size
+drawn	World
+drawn	World Walker
+drawn	World map: best with the free OpenMap addon.
+drawn	Wuber %s · summons on demand · no website, no server. /wuber opens this app.
+drawn	Wuber is a radio network. Drivers call out; every Wuber on your realm hears them.
+drawn	Wuber network
+drawn	Wuber summons to %s
+drawn	Wuber whispers it to your rider without your click, 25 seconds after they land, once per ride.
+drawn	Wuber whispers it to your rider without your click, when you start their summon.
+drawn	Wuber whispers it without your click to a rider without the app who is first in your line and has waited 10 seconds, once per ride.
+drawn	Wuber won't invite on an unclear whisper or for a place you don't summon to: those wait in your list. It never invites a blocked player.
+drawn	Wuber's lowest fare is %s
+drawn	You
+drawn	You are not listed in the Group Finder
+drawn	You are offline but still listed in the Group Finder
+drawn	You invite and take the gold.
+drawn	You need %s.
+drawn	You need two others in your group to click the portal before you can open.
+drawn	You saved %s of flying · saved to your trips
+drawn	You saved about %s of flying · saved to your trips
+drawn	You're closed
+drawn	You're in a group. Leave it so %s can invite you.
+drawn	You're in the group
+drawn	You're next
+drawn	You've arrived
+drawn	Your %s in Azeroth
+drawn	Your %s in short
+drawn	Your badge
+drawn	Your bounty is up: drivers see you want it.
+drawn	Your bounty: %s for %s
+drawn	Your crew
+drawn	Your crew. Warlocks cast and click; others click the portal. Each says yes once.
+drawn	Your next big-button click whispers how to get Wuber
+drawn	Your note
+drawn	Your portal to %s is coming.
+drawn	Your position on the map
+drawn	Your report
+drawn	Your ride · %s to %s
+drawn	Your summon is under way
+drawn	Your summons: %s
+drawn	Your whispers. Tap one to change it.
+drawn	Zeppelin
+drawn	a wish, not a payment
+drawn	about %d min
+drawn	about %s
+drawn	an hour · open for a while to see it
+drawn	an hour · target %s
+drawn	casts %s
+drawn	click Trade in the trade window
+drawn	click the portal here when it opens
+drawn	click: accepts the trade
+drawn	click: calls the clickers, targets and casts
+drawn	click: makes %s the group leader, so riders get their invites
+drawn	click: summon next
+drawn	click: tells the price, targets and casts
+drawn	for the Earnings chart
+drawn	for time saved
+drawn	last %s
+drawn	let go to apply
+drawn	matches: %s
+drawn	my window
+drawn	no clicks yet
+drawn	no second summon while it is up: it would waste a Soul Shard
+drawn	nobody is summoned: tap Resume
+drawn	nobody new is invited: tap Resume
+drawn	owes %s
+drawn	raiders say 123 in raid chat to ask
+drawn	right-click the portal (%s is casting)
+drawn	so far
+drawn	summon %s from another window
+drawn	summoned tonight
+drawn	tap Open below
+drawn	tap Start below
+drawn	tap a square
+drawn	target %s
+drawn	the button works again after the fight
+drawn	the group leader invites
+drawn	the invite goes out as soon as there is room
+drawn	they open a trade with any of you and type the gold
+drawn	to %s
+drawn	to a blocked player who asks
+drawn	to a buyer in public chat
+drawn	to the first rider waiting in your line
+drawn	uc, under city
+drawn	waiting for %s
+drawn	waiting for them to accept it
+drawn	waiting for them to join the group
+drawn	when someone asks
+drawn	when they can't be invited
+drawn	when they have paid
+drawn	when they land
+drawn	when you start their summon
+drawn	with %s
+drawn	with the By clicks rule
+drawn	your crew clicks the portal
+drawn	your summoners take them in turn

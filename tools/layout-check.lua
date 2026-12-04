@@ -30,6 +30,9 @@
 --   lua tools/layout-check.lua --locales all|ruRU,deDE   (language simulation) one run per language (1920x1080@1, every shot, folded and unfolded),
 --                                                 the fake game's font model of that language (tests/lib/locale_fonts.lua); with --screen only those shots
 --   lua tools/layout-check.lua --no-languages     a full run without its "languages" pass (see below)
+--   lua tools/layout-check.lua --languages-only   (text fit gate) only the "languages" pass of a full run: no English runs, no Daylight, no routes
+--                                                 (tools/pr-checks.sh runs it when Wuber/Theme, Wuber/UI or Wuber/Locales changed)
+--   --no-margin                                   the languages pass without its margin (below); --fit-known <file>|none another known list, or none
 --   lua tools/layout-check.lua --text-rule flat   the first draft's flat "+6% at 12 px and under" instead of the measured ratios (a proof only: it over-flags)
 --   lua tools/layout-check.lua --probe tests/fixtures/probe/<fixture>.lua   strings the probe measured in their box are cut or not as the game answered
 --                                                 (tests/lib/probe_learn.lua); the others stay on the metric and the run says "N of M current strings unmeasured"
@@ -50,6 +53,12 @@
 --             messages, messages_edit) on the other six, each with the language's own font model, glyph coverage and strings. Their problems print as
 --             "<locale>:<shot>" and are counted as languages= (a failing kind like the others, tofu included); allow.lua entries for them
 --             carry locale = "xxYY". Off with --no-languages; --locales all runs every shot on every language.
+--             (text fit gate) Each language runs with a margin: every text 8% wider on deDE frFR esES esMX ptBR (Inter, the real font) and 15%
+--             wider on ruRU koKR zhCN zhTW (stand-in fonts): FitKnown.STRETCH above. Its problems are judged by the known list
+--             tests/locale/fit_known.lua (keyed by language, shot, the label's source line and kind): a listed problem is reported as known
+--             and does not fail; a listed line that no longer fails FAILS the run ("now fits: take it off the list"), so the list only shrinks.
+--             A listed line whose source line number moved still counts and prints "fit_known: line moved" with the key to write instead.
+--             "Now fits" is judged only on an unfiltered pass (not with --screen or --files: such a tour starts elsewhere and reaches other states).
 -- The last line of a full run: "GAUNTLET layout result=<pass|fail|error> shots= problems= known= covered= daylight= routes="
 -- --words prints a line for EVERY shot, over or not: "WORDS shot N budget M kind" (N = the most words at any size)
 -- --routes-only / --no-routes: only the route walks (tests/layout/routes.lua: real moves between pages, one page shown, head visible,
@@ -60,6 +69,59 @@
 -- Exit: 0 clean, 1 layout failures (one line each: screen | scale | window | frame | problem), 2 could not run:
 -- a Lua error in the fake game, the checker threw, the tour did not finish or skipped a wanted screen (other than
 -- "doesn't unfold here"), no shot at all. Those are always printed (stderr); the last line is "result <exit>".
+-- (text fit gate) the languages pass judged against its known list, tests/locale/fit_known.lua. loadfile(this file)("--fit-lib")
+-- returns only this table (tests/locale/fit_gate_test.lua tests it). A key is "<shot> | <the label's source line> | <kind>", the source
+-- line being the problem's frame name without its words and with a row's number as # ("Confirm.lua:247(Tokens.lua) headline"); a
+-- problem named only by its words (kinds tofu and type) keeps them.
+local FitKnown = {}
+-- the margin of the languages pass: every text measured this many percent wider (the Latin languages draw in the real Inter, the others
+-- in stand-in fonts: tests/lib/locale_fonts.lua)
+FitKnown.STRETCH = { deDE = 8, frFR = 8, esES = 8, esMX = 8, ptBR = 8, ruRU = 15, koKR = 15, zhCN = 15, zhTW = 15 }
+FitKnown.NOW_FITS = "now fits: take it off the list"
+function FitKnown.where(what)
+	local w = tostring(what or ""):gsub('%s*".*$', ""):gsub("%.%d+", ".#")
+	-- (a problem named only by its words, as "tofu" and "type" are, keeps its words: it has no source line)
+	if w == "" then return tostring(what or "") end
+	return w
+end
+function FitKnown.key(shot, what, kind) return tostring(shot) .. " | " .. FitKnown.where(what) .. " | " .. tostring(kind) end
+local function looseKey(k) return (k:gsub(":%d+", ":#")) end
+-- J = FitKnown.judge(list), list = { [locale] = { [key] = why } } (fit_known.lua's sweep table):
+--   J.match(locale, shot, what, kind) -> why (the problem is known; marks its line seen) or nil; a second result is the key it has now
+--                                        when only the source line's number moved (the line still counts; its key should be updated)
+--   J.stale(ran, wanted)              -> { { locale, key, why } }: lines of a language that ran (ran[locale] true) never seen: they now pass.
+--                                        wanted(shot) (optional) limits it to the shots that ran (--screen)
+function FitKnown.judge(list)
+	local J, seen, loose = {}, {}, {}
+	for loc, keys in pairs(list or {}) do
+		loose[loc] = {}
+		for k in pairs(keys) do loose[loc][looseKey(k)] = k end
+	end
+	function J.match(loc, shot, what, kind)
+		local keys = list and list[loc]
+		if type(keys) ~= "table" then return nil end
+		local k = FitKnown.key(shot, what, kind)
+		if keys[k] then seen[loc .. "\1" .. k] = true return keys[k] end
+		local lk = loose[loc][looseKey(k)]
+		if lk then seen[loc .. "\1" .. lk] = true return keys[lk], k end
+		return nil
+	end
+	function J.stale(ran, wanted)
+		local out = {}
+		for loc, keys in pairs(list or {}) do
+			if ran[loc] then
+				for k, why in pairs(keys) do
+					if not seen[loc .. "\1" .. k] and (not wanted or wanted(k:match("^(.-) |") or k)) then out[#out + 1] = { locale = loc, key = k, why = why } end
+				end
+			end
+		end
+		table.sort(out, function(a, b) return a.locale .. a.key < b.locale .. b.key end)
+		return out
+	end
+	return J
+end
+if (...) == "--fit-lib" then return FitKnown end
+
 local SCRIPT = (arg and arg[0] or "tools/layout-check.lua"):gsub("\\", "/")
 -- the checkout: the folder above tools/ (run from the root, from tools/ itself, or by a full path)
 local root
@@ -151,6 +213,10 @@ do
 			end
 			if #opt.locales == 0 then die("--locales all|xxYY,xxYY") end
 		elseif a == "--no-languages" then opt.noLanguages = true
+		elseif a == "--languages-only" then opt.languagesOnly = true -- (text fit gate) only the languages pass
+		elseif a == "--no-margin" then opt.noMargin = true -- (text fit gate) the languages pass at the measured widths
+		elseif a == "--fit-known" then opt.fitKnown = args[i + 1] i = i + 1 -- (text fit gate) another known list, or "none"
+			if not opt.fitKnown then die("--fit-known <file>|none") end
 		elseif a == "--text-rule" then opt.textRule = args[i + 1] i = i + 1
 			if opt.textRule ~= "flat" and opt.textRule ~= "measured" then die("--text-rule flat|measured") end
 			if opt.textRule == "measured" then opt.textRule = nil end
@@ -343,14 +409,14 @@ end
 for _, c in ipairs(configs) do parseConfig(c) end
 -- (group C) the Daylight pass: one more run, unless a filter narrows the sweep (--screen, --files, --stretch) or it is off
 local DAYLIGHT_CFG = "1920x1080@1"
-if opt.daylightOnly then configs = {} end
-local runDaylight = opt.daylightOnly or (not opt.noDaylight and not opt.screens and not opt.stretch and not opt.locale and not opt.locales)
+if opt.daylightOnly or opt.languagesOnly then configs = {} end
+local runDaylight = opt.daylightOnly or (not opt.noDaylight and not opt.languagesOnly and not opt.screens and not opt.stretch and not opt.locale and not opt.locales)
 -- (language simulation) the languages pass: explicit (--locales) or part of a full run (no filter, not --quick)
 local langRuns, langFull = {}, opt.locales ~= nil
 if opt.locales then
 	for _, l in ipairs(opt.locales) do langRuns[#langRuns + 1] = l end
 	configs = {}
-elseif not (opt.noLanguages or opt.daylightOnly or opt.routesOnly or opt.screens or opt.files or opt.stretch or opt.locale or opt.quick or #opt.configs > 0) then
+elseif opt.languagesOnly or not (opt.noLanguages or opt.daylightOnly or opt.routesOnly or opt.screens or opt.files or opt.stretch or opt.locale or opt.quick or #opt.configs > 0) then
 	for _, l in ipairs(ALL_LOCALES) do langRuns[#langRuns + 1] = l end
 end
 
@@ -370,7 +436,8 @@ local function childCmd(cfg)
 	parts[#parts + 1] = "--lab" parts[#parts + 1] = q(opt.lab)
 	if opt.noScenes then parts[#parts + 1] = "--no-scenes" end
 	if opt.noTopmost then parts[#parts + 1] = "--no-topmost" end
-	if opt.stretch then parts[#parts + 1] = "--stretch" parts[#parts + 1] = tostring(opt.stretch) end
+	if opt.stretch then parts[#parts + 1] = "--stretch" parts[#parts + 1] = tostring(opt.stretch)
+	elseif langLoc and not opt.noMargin and FitKnown.STRETCH[langLoc] then parts[#parts + 1] = "--stretch" parts[#parts + 1] = tostring(FitKnown.STRETCH[langLoc]) end
 	if opt.locale or langLoc then parts[#parts + 1] = "--locale" parts[#parts + 1] = langLoc or opt.locale end
 	if opt.labelsOut then parts[#parts + 1] = "--collect-labels" parts[#parts + 1] = "1" end
 	if opt.textRule then parts[#parts + 1] = "--text-rule" parts[#parts + 1] = opt.textRule end
@@ -380,7 +447,7 @@ end
 
 -- (job 211, D) the route walks (tests/layout/routes.lua): on in a full run; --routes-only / --no-routes. routeBad = their problems.
 local routeBad, routeCouldNot = 0, false
-if not opt.noRoutes and not opt.daylightOnly and not opt.screens and not opt.files and not opt.locales then
+if not opt.noRoutes and not opt.daylightOnly and not opt.languagesOnly and not opt.screens and not opt.files and not opt.locales then
 	local Routes = dofile(root .. "/tests/layout/routes.lua")
 	local rc = Routes.main({ root = root, lua = LUA, script = SCRIPT, wuber = opt.wuber, lab = opt.lab })
 	routeBad = Routes.bad
@@ -389,6 +456,15 @@ if not opt.noRoutes and not opt.daylightOnly and not opt.screens and not opt.fil
 		os.exit(rc)
 	end
 	routeCouldNot = rc == 2
+end
+
+-- (text fit gate) the known list of the languages pass (tests/locale/fit_known.lua, or --fit-known <file>|none)
+local fitJ
+if #langRuns > 0 and opt.fitKnown ~= "none" then
+	local path = opt.fitKnown or (root .. "/tests/locale/fit_known.lua")
+	local okK, list = pcall(dofile, path)
+	if not okK or type(list) ~= "table" then die("the known list " .. path .. " did not load: " .. tostring(list)) end
+	fitJ = FitKnown.judge(list.sweep or {})
 end
 
 local results = {}
@@ -425,6 +501,7 @@ local labelRows = {} -- (job 2893) --collect-labels: every string a run drew wit
 local errors, broken, notes, failed, shots = {}, {}, {}, {}, 0
 local allowedN, knownN, knownSeen = 0, 0, {}
 local wordsOf, wordsOrder = {}, {}
+local ranLoc, fitMoved = {}, {} -- (text fit gate) the languages whose run finished; known lines whose source line number moved
 for _, r in ipairs(results) do
 	local langOf = r.cfg:match("^lang:(%a%a%u%u):")
 	local cfg = parseConfig((r.cfg:gsub("^daylight:", ""):gsub("^lang:%a%a%u%u:", "")))
@@ -435,6 +512,14 @@ for _, r in ipairs(results) do
 		if f[1] == "HIT" then
 			local shot, kind, key, what, detail, allowed, known = f[2], f[3], f[4], f[5], f[6], f[7], f[8] == "known"
 			if langOf then shot = langOf .. ":" .. shot end -- (language simulation) the language is part of the shot's name
+			-- (text fit gate) a problem on the known list is known: reported (--known), not failing
+			if langOf and fitJ and allowed == "" then
+				local why, now = fitJ.match(langOf, f[2], what, kind)
+				if why then
+					allowed, known = "fit_known: " .. why, true
+					if now then fitMoved[langOf .. " | " .. now] = true end
+				end
+			end
 			-- (a row or cell of a list is one problem: rows.3 and rows.4 merge)
 			local kk = key:gsub("%.%d+", ".#")
 			if known then
@@ -470,7 +555,13 @@ for _, r in ipairs(results) do
 		end
 	end
 	if not done and not gone then failed[#failed + 1] = r.cfg .. ": the run ended early: " .. r.text:sub(-600) end
+	if langOf and done then ranLoc[langOf] = true end
 end
+-- (text fit gate) the known lines of a language that ran and were not seen: they pass now, and fail the run until taken off the list
+-- (only on an unfiltered pass: a --screen or --files tour starts at another screen and can reach other states, so a line not seen there
+-- proves nothing)
+local fitStale = {}
+if fitJ and not opt.screens and not opt.files then fitStale = fitJ.stale(ranLoc) end
 
 local function keys(t)
 	local out = {}
@@ -538,6 +629,16 @@ for _, k in ipairs(order) do
 		m.allowed ~= "" and ("   [" .. (m.known and "known: " or "allowed: ") .. m.allowed .. "]") or ""))
 	if not printed[line] then printed[line] = true print(line) end
 end
+for _, s in ipairs(fitStale) do
+	bad = bad + 1
+	print(("%s:fit_known | %s | %s (tests/locale/fit_known.lua; it was: %s)"):format(s.locale, s.key, FitKnown.NOW_FITS, tostring(s.why)))
+end
+do
+	local moved = {}
+	for k in pairs(fitMoved) do moved[#moved + 1] = k end
+	table.sort(moved)
+	for _, k in ipairs(moved) do print("note: fit_known: line moved, the key is now: " .. k) end
+end
 if opt.words then
 	table.sort(wordsOrder)
 	for _, s in ipairs(wordsOrder) do
@@ -561,6 +662,8 @@ for _, k in ipairs(order) do
 		if m.shot:find("^%a%a%u%u:") then languagesN = languagesN + 1 end
 	end
 end
+languagesN = languagesN + #fitStale
+if #fitStale > 0 then kindCount["now-fits"] = #fitStale end
 do
 	local kinds = {}
 	for kd, n in pairs(kindCount) do kinds[#kinds + 1] = kd .. "=" .. n end
