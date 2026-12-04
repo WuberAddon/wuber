@@ -3548,6 +3548,7 @@ L["heat map key: more"] = "más"
 L["Block..."] = "Bloquear..."
 L["%d trip"] = "%d trayecto"
 L["%d trips"] = "%d trayectos"
+L["Searching..."] = "Buscando..."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (aún no hay suficiente gente allí para hacer clic en el portal)."

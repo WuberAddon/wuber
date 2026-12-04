@@ -112,3 +112,15 @@ test("locale rounds t: Trips' time saved writes hours and minutes in the shown l
 	eq(c.W.UI.TripsHM(42 * 60), "42m", "English: minutes as before")
 	T.clean(w)
 end)
+
+test("locale rounds t: the Group Finder's Searching... line is translated", function()
+	local want = { deDE = "Suche läuft...", frFR = "Recherche...", ruRU = "Поиск...", ptBR = "Buscando..." }
+	for _, loc in ipairs({ "deDE", "frFR", "ruRU", "ptBR" }) do
+		local w, c = client(loc)
+		eq(c.W.GroupFinder.DRAFT_WORDS.busy, want[loc], loc)
+		T.clean(w)
+	end
+	local w, c = client(nil)
+	eq(c.W.GroupFinder.DRAFT_WORDS.busy, "Searching...", "English as before")
+	T.clean(w)
+end)

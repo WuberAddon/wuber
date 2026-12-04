@@ -3548,6 +3548,7 @@ L["BINDING_NAME_CLICK WuberDriveButton:LeftButton"] = "大按鈕快捷鍵"
 -- L["Block..."] = "Block..."
 -- L["%d trip"] = "%d trip"
 -- L["%d trips"] = "%d trips"
+-- L["Searching..."] = "Searching..."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " （那裡的人還不夠點擊傳送門）。"
