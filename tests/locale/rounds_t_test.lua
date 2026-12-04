@@ -236,3 +236,21 @@ test("locale rounds t: French settings summaries make on/off agree with each swi
 	ok(en.riding:find("^Auto%-accept on · "), "English riding as before: " .. en.riding)
 	ok(en.driving:find(" · advert on$"), "English driving as before: " .. en.driving)
 end)
+
+-- the Wrapped story's last slide (the summary): its kicker, for November
+local function wrappedKicker(loc)
+	local w, c = client(loc, { class = "MAGE" })
+	local W = c.W
+	local slides = W.Mod("UI.Rider.Wrapped").Slides({ name = W.L["November"], rides = 3, places = 2, saved = 0 })
+	local kicker
+	for _, s in ipairs(slides) do if s.summary then kicker = s.kicker end end
+	T.clean(w)
+	return kicker
+end
+
+test("locale rounds t: the Wrapped summary heading starts with a capital (Novembre en bref)", function()
+	eq(wrappedKicker("frFR"), "Novembre en bref", "French")
+	eq(wrappedKicker("esES"), "Noviembre en resumen", "Spanish")
+	eq(wrappedKicker("deDE"), "November kurz gefasst", "German as before")
+	eq(wrappedKicker(nil), "November in short", "English as before")
+end)

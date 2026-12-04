@@ -164,7 +164,8 @@ function Mod.Slides(r)
 		if (N(dr.helpers) or 0) > 0 then s5.lines[#s5.lines + 1] = dr.helpers .. (dr.helpers == 1 and W.L[" helper thanked"] or W.L[" helpers thanked"]) end
 		slides[#slides + 1] = s5
 	end
-	local sum = { kicker = S(r.name) and W.Lf("%s in short", S(r.name)) or W.L["Month in short"], big = W.L["That's a wrap"], lines = {}, summary = true }
+	-- (a heading starts with a capital: French and Spanish months are written lower case, "novembre en bref")
+	local sum = { kicker = S(r.name) and (W.Lf("%s in short", S(r.name)):gsub("^[a-z]", string.upper)) or W.L["Month in short"], big = W.L["That's a wrap"], lines = {}, summary = true }
 	local nPlaces = N(r.places) or 0
 	sum.lines[#sum.lines + 1] = W.Plural(rides, "%s summon", "%s summons") .. " · " .. W.Plural(nPlaces, "%s place", "%s places")
 	if saved >= 60 then sum.lines[#sum.lines + 1] = r.about and W.Lf("About %s saved", duration(saved)) or W.Lf("%s saved", duration(saved)) end
