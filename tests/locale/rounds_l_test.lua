@@ -205,3 +205,51 @@ test("rounds l 4: the unfolded Wrapped list's heading stays clear of the fold bu
 	ok(de.right <= de.foldLeft - 4, "German: the heading (" .. de.text .. ", right " .. math.floor(de.right) .. ") ends before the fold button (" .. math.floor(de.foldLeft) .. ")")
 	ok(de.rowTop >= de.headBottom + 4, "German: the rows (" .. de.rowTop .. ") start under the heading (" .. de.headBottom .. ")")
 end)
+
+---------------------------------------------------------------------------
+-- 6. Home: a heading wrapped to two lines ("Conductores conectados") pushes the list down
+---------------------------------------------------------------------------
+local function homeProbe(loc)
+	local w = T.newWorld()
+	local r = client(w, T.TESTCHAR, "MAGE", loc, { screenW = 1920, screenH = 1080 })
+	local W = r.W
+	if W.SetAdvanced then W.SetAdvanced(true) end
+	W.drivers = W.drivers or {}
+	local names = { "Mia Runner", "Dan Porter", "Eve Gates", "Gus Wheel" }
+	for i, n in ipairs(names) do
+		local key = n .. "-Test"
+		W.drivers[key] = { name = n, key = key, dest = "Undercity", price = 5000, state = i < 4 and "open" or "busy", team = 3, service = n .. "'s Rides", heard = r.env.GetTime() }
+	end
+	W.UI.Toggle(true)
+	w:advance(1)
+	W.UI.Show("home")
+	w:advance(1)
+	W.UI.Refresh(true)
+	w:advance(1)
+	local s = W.Mod("UI.Kit").ui.screens.home
+	local h = s.header
+	local lines = h.wuberWrapped and 2 or 1
+	local px = h.wuberPx or 17
+	-- the top of the highest thing shown in the list (the list bar, a card), in the sheet's px
+	local first
+	for _, c in ipairs({ s.content:GetChildren() }) do
+		if c:IsShown() and c:GetTop() then
+			local y = s.sheet:GetTop() - c:GetTop()
+			if not first or y < first then first = y end
+		end
+	end
+	local out = { text = plain(h:GetText()), count = plain(s.count:GetText()), wrapped = h.wuberWrapped or false, listTop = s.listTop,
+		headBottom = 110 + lines * W.Theme.DrawnSize(px) + (lines - 1) * W.Theme.Spacing(px), listStart = first }
+	T.clean(w)
+	return out
+end
+
+test("rounds l 6: the Home list starts under its heading when the heading wraps to two lines", function()
+	local en = homeProbe(nil)
+	eq(en.text, "Drivers online", "English: the heading")
+	eq(en.wrapped, false, "English: one line")
+	ok(en.listStart >= en.headBottom, "English: the list starts under the heading")
+	local es = homeProbe("esES")
+	eq(es.wrapped, true, "Spanish: the heading wraps beside the count (" .. es.text .. " / " .. es.count .. ")")
+	ok(es.listStart >= es.headBottom + 4, "Spanish: the list (" .. es.listStart .. ") starts under the heading's second line (" .. es.headBottom .. ")")
+end)
