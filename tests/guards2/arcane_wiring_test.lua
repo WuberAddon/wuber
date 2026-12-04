@@ -18,7 +18,7 @@ local function findRankCard(c)
 	return nil
 end
 
--- guards Wuber/UI/Driver/Console.lua:34, Wuber/UI/Driver/Console.lua:60
+-- guards Wuber/UI/Driver/Console.lua:34, Wuber/UI/Driver/Console.lua:51
 test("guards2 b20 fx 1: Console rank card reserves RANK_EMBLEM_ROOM, shows founder crest, updates rung and hides on nil rung", function()
 	-- 1. Founder driver gets title_founder on unfolded console rank card
 	local wf = T.newWorld({ realm = T.H.FOUNDER_REALM })
@@ -63,7 +63,7 @@ test("guards2 b20 fx 1: Console rank card reserves RANK_EMBLEM_ROOM, shows found
 
 	curRung = nil
 	a.W.Driver.RefreshNow()
-	ok(not rank.emblem:IsShown() and not rank.ring:IsShown(), "nil rung hides rank card emblem and ring")
+	ok(not rank.emblem:IsShown() and rank.ring == nil, "nil rung hides rank card emblem (no ring since 2.6.0)")
 	T.clean(w)
 end)
 
@@ -168,10 +168,10 @@ test("guards2 b20 fx 3: RowArcane clears on raid rows, uses summon_loop on Light
 end)
 
 -- guards Wuber/UI/Rider/Confirm.lua:291, Wuber/UI/Rider/Confirm.lua:292, Wuber/UI/Rider/Confirm.lua:774,
--- Wuber/UI/Rider/Ride.lua:317, Wuber/UI/Rider/Ride.lua:318, Wuber/UI/Rider/Ride.lua:347, Wuber/UI/Rider/Ride.lua:364,
--- Wuber/UI/Rider/Ride.lua:373, Wuber/UI/Rider/Ride.lua:376, Wuber/UI/Rider/Ride.lua:379, Wuber/UI/Rider/Ride.lua:392,
--- Wuber/UI/Rider/Ride.lua:401, Wuber/UI/Rider/Ride.lua:412, Wuber/UI/Rider/Ride.lua:423
-test("guards2 b20 fx 4: Confirm shard/wisps and Ride circle, combat-gated rift, glass, key and tether moods", function()
+-- Wuber/UI/Rider/Ride.lua:317, Wuber/UI/Rider/Ride.lua:318, Wuber/UI/Rider/Ride.lua:344, Wuber/UI/Rider/Ride.lua:355,
+-- Wuber/UI/Rider/Ride.lua:364, Wuber/UI/Rider/Ride.lua:367, Wuber/UI/Rider/Ride.lua:370, Wuber/UI/Rider/Ride.lua:383,
+-- Wuber/UI/Rider/Ride.lua:392, Wuber/UI/Rider/Ride.lua:403, Wuber/UI/Rider/Ride.lua:414
+test("guards2 b20 fx 4: Confirm shard/wisps and Ride circle, combat-gated rift, glass and key (no tether since 2.6.0)", function()
 	local w = T.newWorld()
 	local d = T.driver(w, ANITA, { spot = "Undercity" })
 	local c = T.rider(w, TESTCHAR, { spot = "Orgrimmar", screenW = 1920, screenH = 1080 })
@@ -208,17 +208,15 @@ test("guards2 b20 fx 4: Confirm shard/wisps and Ride circle, combat-gated rift, 
 	ok(found.glass and found.glass:IsShown(), "ingroup: hourglass shown")
 	ok(not (found.circle and found.circle:IsShown()), "ingroup: summoning circle hidden")
 	ok(not (found.key and found.key:IsShown()), "ingroup: portal key hidden")
-	ok(found.tether and found.tether:IsShown(), "ingroup: tether shown")
-	eq(found.tether.mood, "gold", "ingroup: tether mood is gold")
+	eq(found.tether, nil, "ingroup: no tether (removed in 2.6.0)")
 
-	-- Summoning on Light mode: circle uses summon_loop, tether mood is pulse
+	-- Summoning on Light mode: circle uses summon_loop
 	setRide("r1", "summoning", "light")
 	ok(found.circle and found.circle:IsShown(), "summoning: circle shown")
 	eq(found.circle.name, "summon_loop", "summoning on Light uses summon_loop")
 	ok(not found.glass:IsShown(), "summoning: hourglass hidden")
-	eq(found.tether.mood, "pulse", "summoning: tether mood is pulse")
 
-	-- Portal in combat on Full: riftFor set, but dimensional_rift does NOT play in combat; key shown, tether mood arcane
+	-- Portal in combat on Full: riftFor set, but dimensional_rift does NOT play in combat; key shown
 	c.W.db.fx = "full"
 	c.W.FX.Refresh()
 	local origCombat = c.W.InCombat
@@ -228,12 +226,10 @@ test("guards2 b20 fx 4: Confirm shard/wisps and Ride circle, combat-gated rift, 
 	eq(found.W or c.W.FX.Stats().playing, pBefore, "portal in combat does not play dimensional_rift")
 	c.W.InCombat = origCombat
 	ok(found.key and found.key:IsShown(), "portal: portal_key shown")
-	eq(found.tether.mood, "arcane", "portal: tether mood is arcane")
 
-	-- Done state on found.update() hides tether, key and circle
+	-- Done state on found.update() hides key and circle
 	c.W.ride.state = "done"
 	found.update()
-	ok(not found.tether:IsShown(), "done: tether hidden")
 	ok(not found.key:IsShown(), "done: portal_key hidden")
 	ok(not found.circle:IsShown(), "done: circle hidden")
 

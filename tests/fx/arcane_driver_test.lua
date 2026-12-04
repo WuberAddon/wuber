@@ -1,6 +1,6 @@
 -- The arcane fx pack on the driver's screens: every book the driver side uses is registered and lies inside its
 -- sheet, and each driver-side effect (the summoning circle and the landing flourish on a rider's row, the title emblem
--- with its ring) stands still or is not drawn with effects off or Reduce motion on, and moves on Full.
+-- alone since 2.6.0) stands still or is not drawn with effects off or Reduce motion on, and moves on Full.
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
@@ -8,7 +8,7 @@ local test, eq, ok = T.test, T.eq, T.ok
 -- book -> sheet, as the driver side uses them
 local DRIVER_BOOKS = {
 	summon_build = "summon", summon_loop = "summon", dimensional_rift = "dimensional_rift", wisp_swarm = "wisp_swarm",
-	hourglass = "hourglass", soulshard = "soulshard", portal_key = "portal_key", constellation = "constellation",
+	hourglass = "hourglass", soulshard = "soulshard", portal_key = "portal_key",
 	title_learner = "title_emblems", title_cabbie = "title_emblems", title_black_cab = "title_emblems",
 	title_chauffeur = "title_emblems", title_knowledge = "title_emblems", title_founder = "title_emblems",
 }
@@ -79,7 +79,7 @@ test("fx.arcane driver: the row circle, the landing flourish and the title emble
 		local e0 = host.emblem and host.emblem.pos
 		w:advance(0.6)
 		eq(host.emblem and host.emblem.pos, e0, how .. ": the title emblem holds still")
-		ok(not (host.ring and host.ring.tex:IsShown()), how .. ": the constellation ring is not drawn")
+		eq(host.ring, nil, how .. ": no ring behind the emblem (removed in 2.6.0)")
 		eq(FX.Stats().live, 0, how .. ": nothing moves")
 		host:Hide()
 		r:Hide()

@@ -73,7 +73,7 @@ return function(Hunt)
 		id = "leads.c133_drive_open_tip_ring",
 		area = "Tips",
 		text = "The Show me ring for the tip \"Press Open and riders come to you\" sits on the Open button, not on the Drive tab.",
-		source = "Google lead C133: UI/TipTexts.lua:34-35,119 (target go = UI.Kit ui.go) vs UI/Kit.lua:62-67 / UI/Driver/Console.lua:466 (ui.go only on the Drive console's own table)",
+		source = "Google lead C133: UI/TipTexts.lua:34-35,119 (target go = UI.Kit ui.go) vs UI/Kit.lua:62-67 / UI/Driver/Console.lua:456 (ui.go only on the Drive console's own table)",
 		kind = "scenario",
 		needs = { role = "warlock", phone = "drive", combat = "no" },
 		check = function(ctx)
@@ -194,7 +194,7 @@ return function(Hunt)
 		id = "leads.c114_queue_under_safety_card",
 		area = "Ride",
 		text = "On the way, the queue line is not drawn at the same spot as the safety warning card.",
-		source = "Google lead C114: UI/Rider/Ride.lua:894 (the queue is never shown with the safety card) vs Ride.lua:832-834, 912-945 (queueTick ignores s.alert)",
+		source = "Google lead C114: UI/Rider/Ride.lua:867 (the queue is never shown with the safety card) vs Ride.lua:805-834, 912-945 (queueTick ignores s.alert)",
 		kind = "scenario",
 		needs = { role = "rider", ride = "invited", autoAccept = "off", combat = "no" },
 		check = function(ctx)
@@ -261,8 +261,8 @@ return function(Hunt)
 	Hunt.promise{
 		id = "leads.c112_leave_group_never_offered",
 		area = "Ride",
-		text = "While your ride waits for the driver's invite and you are in another group, the Ride screen tells you to leave that group. (job 146: the button is on the Ride screen, Ride.lua:794-798; the check opens it first.)",
-		source = "Google lead C112: UI/Rider/Ride.lua:774-780 and Confirm.lua:661 (read rv.grouped) vs Net/Rides.lua:45-51,207-219 (r.grouped is never set)",
+		text = "While your ride waits for the driver's invite and you are in another group, the Ride screen tells you to leave that group. (job 146: the button is on the Ride screen, Ride.lua:767-798; the check opens it first.)",
+		source = "Google lead C112: UI/Rider/Ride.lua:747-780 and Confirm.lua:661 (read rv.grouped) vs Net/Rides.lua:45-51,207-219 (r.grouped is never set)",
 		kind = "scenario",
 		needs = { role = "rider", ride = "requested", group = "solo", combat = "no" },
 		check = function(ctx)
@@ -326,7 +326,7 @@ return function(Hunt)
 		id = "leads.c135_world_tip_when_narrow",
 		area = "Tips",
 		text = "The tip about the World view only comes to players whose window can show it, and its Show me opens it.",
-		source = "Google lead C135: UI/TipTexts.lua:20-21,59-64 (Show me opens the World view) vs UI/Rider/WorldMap.lua:1245-1249 (never built while folded)",
+		source = "Google lead C135: UI/TipTexts.lua:20-21,59-64 (Show me opens the World view) vs UI/Rider/WorldMap.lua:1244-1249 (never built while folded)",
 		kind = "scenario",
 		needs = { role = "rider", ride = "none", fold = "narrow", phone = "closed", combat = "no" },
 		check = function(ctx)

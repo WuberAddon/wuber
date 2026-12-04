@@ -54,9 +54,9 @@ test("e3b-11c: hunt allow-list covers splash (F033) and finding radar corner (F0
 
 	eq(U.allowed("phone/folded", {
 		kind = "boxes",
-		key = "Bug.lua:426(Forms.lua) fill over Ride.lua:663(Widgets.lua) Button",
+		key = "Bug.lua:426(Forms.lua) fill over Ride.lua:636(Widgets.lua) Button",
 		what = "Bug.lua:426(Forms.lua) fill",
-		detail = "half over Ride.lua:663(Widgets.lua) Button",
+		detail = "half over Ride.lua:636(Widgets.lua) Button",
 	}), nil, "E3b-01 Bug sheet over Ride button must not be allowed")
 
 	eq(U.allowed("phone/folded", {

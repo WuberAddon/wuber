@@ -1,5 +1,5 @@
 -- The arcane fx on the rider's ride page lie clear of the page: the summoning circle, the rift, the hourglass, the
--- portal key and the step-bar tether are each wholly inside or wholly clear of every other box (no "half over" from the
+-- portal key (the step-bar tether left in 2.6.0) are each wholly inside or wholly clear of every other box (no "half over" from the
 -- layout checker), never over the dark header bar or the route chip on it, and the rift plays only when the portal
 -- opens while the page watches (not again on a page built at the portal, as after a /reload).
 -- Judged with the layout checker's own engine (tests/layout/engine.lua), at the hosted sweep's 1920x1080.
@@ -36,8 +36,8 @@ local function fxProblems(c)
 	return bad
 end
 
--- the pieces each state shows (the tether once the step bar has reached the second step)
-local WANT = { accepted = { "glass" }, ingroup = { "glass", "tether" }, summoning = { "circle", "tether" }, portal = { "circle", "key", "tether" } }
+-- the pieces each state shows (no tether since 2.6.0)
+local WANT = { accepted = { "glass" }, ingroup = { "glass" }, summoning = { "circle" }, portal = { "circle", "key" } }
 
 for _, state in ipairs({ "accepted", "ingroup", "summoning", "portal" }) do
 	test("fx.arcane ride page (" .. state .. "): no fx frame half over another box", function()

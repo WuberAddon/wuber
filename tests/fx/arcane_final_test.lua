@@ -1,5 +1,5 @@
 -- The arcane fx pack as the maintainer picked it: nine pieces, six from one pack and three from the
--- other. Fails if a chosen sheet or its generator is missing, if a sheet is not the exact file that was
+-- other; two of them (the arcane tether and the constellation ring) left the addon in 2.6.0 (D3), seven stay. Fails if a chosen sheet or its generator is missing, if a sheet is not the exact file that was
 -- picked (size and checksums), or if a sheet, generator or preview of a piece that was not picked is
 -- present. Loaded by tests/run.lua with its helper table T.
 local T = ...
@@ -13,12 +13,10 @@ local CHOSEN = {
 	{ "dimensional rift", "dimensional_rift.tga", "tools/fx/dimensional_rift_blend.py", "tools/fx_arcane_rift.gif", 1048594, 18973, 47749, 1382573410 },
 	{ "wisp swarm", "wisp_swarm.tga", "tools/fx/wisp_swarm_blend.py", "tools/fx_arcane_wisps.gif", 524306, 32378, 46, 1146409629 },
 	{ "title emblems (6 driver ranks)", "title_emblems.tga", "tools/fx/title_emblems_blend.py", "tools/fx_arcane_emblems.gif", 1048594, 61201, 38659, 435816182 },
-	{ "arcane tether", "arcane_tether.tga", "tools/fx/arcane_tether_blend.py", "tools/fx_arcane_tether.gif", 524306, 36764, 5257, 366864593 },
 	{ "hourglass of stars", "hourglass.tga", "tools/fx/hourglass_blend.py", "tools/fx_arcane_hourglass.gif", 524306, 9457, 30949, 698447830 },
 	{ "portal key (bonus piece)", "portal_key.tga", "tools/fx/portal_key_blend.py", "tools/fx_arcane_key.gif", 524306, 37251, 43521, 1782454021 },
 	{ "soul-shard crystal", "soulshard.tga", "tools/fx/soulshard_arcane_blend.py", "tools/fx_arcane_soulshard.gif", 524306, 26515, 64431, 1895290780 },
 	{ "summoning circle", "summon.tga", "tools/fx/summon_arcane_blend.py", "tools/fx_arcane_summon.gif", 2097170, 886, 2761, 190902894 },
-	{ "constellation ring", "constellation.tga", "tools/fx/constellation_arcane_blend.py", "tools/fx_arcane_constellation.gif", 262162, 36380, 36812, 1421791267 },
 }
 
 -- files of the versions that were not picked; none may be in the tree
@@ -50,8 +48,8 @@ local function exists(path)
 	return false
 end
 
-test("arcane fx final pack: all 9 chosen pieces are present as the exact picked sheets, with generator and preview", function()
-	eq(#CHOSEN, 9, "nine pieces listed")
+test("arcane fx final pack: all 7 chosen pieces still in the addon are present as the exact picked sheets, with generator and preview", function()
+	eq(#CHOSEN, 7, "seven pieces listed (the tether and the constellation ring left the addon in 2.6.0)")
 	for _, p in ipairs(CHOSEN) do
 		local name, sheet, gen, gif, size, a, b, h = p[1], p[2], p[3], p[4], p[5], p[6], p[7], p[8]
 		local raw = T.readFile(FX .. sheet)

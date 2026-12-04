@@ -16,7 +16,7 @@ cache lives in WUBER_FX_WORK (default: <temp>/fxr_arcane), never in the project.
 Sheets (cell sizes include the 2 px transparent gutter; frames row-major):
     summon.tga        1024x512  10x5 cells of 96: frames 0-23 build-up, 24-39 the 16-frame idle loop, ADD
     soulshard.tga      512x256  8x4 cells of 64, 32-frame seamless turn, BLEND
-    constellation.tga  512x128  8x2 cells of 64, 16-frame seamless loop, ADD
+    (constellation.tga was removed in 2.6.0; its pack step below stays as history)
 """
 import os
 import sys
@@ -165,7 +165,7 @@ def look(d, kind, gain=1.0):
 RENDERS = {
     "summon": ("summon_arcane_blend.py", (40, 552, 384), "f39.npy"),
     "soulshard": ("soulshard_arcane_blend.py", (32, 384, 512), "f31.png"),
-    "constellation": ("constellation_arcane_blend.py", (16, 384, 256), "f15.npy"),
+    # (2.6.0) the constellation ring left the addon; its render and pack code stay as history
 }
 ITEMS = list(RENDERS)
 

@@ -44,14 +44,14 @@ end)
 -- guard: coverage, fable-2411 draft adopted in r52
 test("fx.effects: Hash is a small stable number from a name or a number", function()
 	local w, r, FX = setup()
-	eq(FX.Hash(5), 5, "a small number is itself") -- Effects.lua:130
+	eq(FX.Hash(5), 5, "a small number is itself") -- Effects.lua:125
 	eq(FX.Hash(-5), 5, "the sign is dropped")
 	eq(FX.Hash(2.9), 2, "the fraction is dropped")
 	eq(FX.Hash(997), 0, "wraps at 997")
 	eq(FX.Hash(1000), 3, "1000 wraps to 3")
 	eq(FX.Hash(""), 0, "an empty name")
 	eq(FX.Hash(nil), 0, "no seed")
-	eq(FX.Hash("a"), 97, "one letter is its byte") -- Effects.lua:131-133
+	eq(FX.Hash("a"), 97, "one letter is its byte") -- Effects.lua:126-133
 	eq(FX.Hash("ab"), 114, "(97 * 31 + 98) mod 997")
 	eq(FX.Hash("Mia Runner"), FX.Hash("Mia Runner"), "stable")
 	for _, name in ipairs({ "Anita Lift", "Wuber TestCharacter-Kazzak", "A very long driver name that goes on and on and on", "x" }) do
@@ -67,7 +67,7 @@ test("fx.effects: Mode is full unless the saved setting says light or off", func
 	local W = r.W
 	for _, case in ipairs({ { "light", "light" }, { "off", "off" }, { "full", "full" }, { "junk", "full" }, { 42, "full" }, { true, "full" } }) do
 		W.db.fx = case[1]
-		eq(FX.Mode(), case[2], "fx = " .. tostring(case[1])) -- Effects.lua:137-141
+		eq(FX.Mode(), case[2], "fx = " .. tostring(case[1])) -- Effects.lua:132-141
 	end
 	W.db.fx = nil
 	eq(FX.Mode(), "full", "never set: full")
@@ -78,7 +78,7 @@ end)
 test("fx.effects: FrameCoords gives a cell's rectangle on its sheet", function()
 	local w, r, FX = setup()
 	local l, rr, t, b = FX.FrameCoords("crown", 0) -- 512 x 256 sheet, 64 cells, 8 columns
-	eq(l, 0, "crown 0: left") eq(rr, 0.125, "right") eq(t, 0, "top") eq(b, 0.25, "bottom") -- Effects.lua:151-156
+	eq(l, 0, "crown 0: left") eq(rr, 0.125, "right") eq(t, 0, "top") eq(b, 0.25, "bottom") -- Effects.lua:146-156
 	l, rr, t, b = FX.FrameCoords("crown", 9) -- column 1, row 1
 	eq(l, 0.125, "crown 9: left") eq(rr, 0.25, "right") eq(t, 0.25, "top") eq(b, 0.5, "bottom")
 	l, rr, t, b = FX.FrameCoords("portal_open", 3) -- 1024 x 512 sheet, 128 cells
@@ -117,14 +117,14 @@ end)
 -- guard: coverage, fable-2411 draft adopted in r52
 test("fx.effects: Play refuses bad names, bad types and Off, quietly", function()
 	local w, r, FX, UIP = setup("full")
-	eq(FX.Play(nil, UIP), nil, "no name") -- Effects.lua:1061
+	eq(FX.Play(nil, UIP), nil, "no name") -- Effects.lua:987
 	eq(FX.Play(42, UIP), nil, "a number")
-	eq(FX.Play("nonsense", UIP), nil, "an effect that does not exist") -- Effects.lua:1077
+	eq(FX.Play("nonsense", UIP), nil, "an effect that does not exist") -- Effects.lua:1003
 	local junk = FX.Play("portal_open", UIP, "junk")
-	ok(junk and junk:IsPlaying(), "a junk opts value is read as no options") -- Effects.lua:1063
+	ok(junk and junk:IsPlaying(), "a junk opts value is read as no options") -- Effects.lua:989
 	junk:Stop(true)
 	r.W.db.fx = "off"
-	eq(FX.Play("portal_open", UIP), nil, "Off: nothing plays") -- Effects.lua:1075
+	eq(FX.Play("portal_open", UIP), nil, "Off: nothing plays") -- Effects.lua:1001
 	eq(FX.Stats().playing, 0, "and nothing is running")
 	T.clean(w)
 end)
@@ -133,9 +133,9 @@ end)
 test("fx.effects: a gold summon plays the gold twin; a handle says if it plays and Stop(true) ends it", function()
 	local w, r, FX, UIP = setup("full")
 	local h = FX.Play("portal_open", UIP, { gold = true })
-	ok(h, "a handle") -- Effects.lua:1076
-	eq(h.name, "portal_open_gold", "the gold twin") -- Effects.lua:1056
-	ok(h:IsPlaying(), "playing") -- Effects.lua:1009
+	ok(h, "a handle") -- Effects.lua:1002
+	eq(h.name, "portal_open_gold", "the gold twin") -- Effects.lua:982
+	ok(h:IsPlaying(), "playing") -- Effects.lua:935
 	eq(FX.Stats().playing, 1, "one effect running")
 	h:Stop(true)
 	ok(not h:IsPlaying(), "stopped at once")
@@ -152,34 +152,34 @@ test("fx.effects: a one-shot effect finishes by itself, frees its slot and calls
 	local done = 0
 	local h = FX.Play("arrival", UIP, { onDone = function() done = done + 1 end })
 	ok(h and h:IsPlaying(), "playing")
-	w:advance(5) -- the effect lasts about 1.9 s (Effects.lua:659)
+	w:advance(5) -- the effect lasts about 1.9 s (Effects.lua:654)
 	ok(not h:IsPlaying(), "it ended on its own")
 	eq(FX.Stats().playing, 0, "no effect left running")
-	eq(done, 1, "onDone once") -- Effects.lua:992-995
+	eq(done, 1, "onDone once") -- Effects.lua:918-995
 	T.clean(w)
 end)
 
 -- guard: coverage, fable-2411 draft adopted in r52
 test("fx.effects: Fullscreen plays only in Full, never in a fight, and a new one replaces the running one", function()
 	local w, r, FX, UIP = setup("light")
-	eq(FX.Fullscreen("portal_open"), nil, "Light: no full-screen effects") -- Effects.lua:1099
+	eq(FX.Fullscreen("portal_open"), nil, "Light: no full-screen effects") -- Effects.lua:1025
 	r.W.db.fx = "off"
 	eq(FX.Fullscreen("portal_open"), nil, "Off: none")
 	r.W.db.fx = "full"
-	eq(FX.Fullscreen("nonsense"), nil, "no such effect") -- Effects.lua:1102
+	eq(FX.Fullscreen("nonsense"), nil, "no such effect") -- Effects.lua:1028
 	eq(FX.Fullscreen(nil), nil, "no name")
 	w:enterCombat(r)
 	w:advance(1)
-	eq(FX.Fullscreen("portal_open"), nil, "never in combat") -- Effects.lua:1099
+	eq(FX.Fullscreen("portal_open"), nil, "never in combat") -- Effects.lua:1025
 	w:leaveCombat(r)
 	w:advance(1)
 	local a = FX.Fullscreen("arrival")
 	ok(a and a:IsPlaying(), "out of combat it plays")
 	local b = FX.Fullscreen("coins")
 	ok(b and b:IsPlaying(), "the second plays")
-	ok(not a:IsPlaying(), "and the first was stopped to make room") -- Effects.lua:1111-1114
+	ok(not a:IsPlaying(), "and the first was stopped to make room") -- Effects.lua:1037-1114
 	FX.StopAll(true)
-	ok(not b:IsPlaying(), "StopAll ends the running one") -- Effects.lua:1124-1129
+	ok(not b:IsPlaying(), "StopAll ends the running one") -- Effects.lua:1050-1129
 	T.clean(w)
 end)
 
@@ -191,7 +191,7 @@ test("fx.effects: turning fx Off in Settings (Refresh) ends everything that play
 	ok(a and a:IsPlaying() and b and b:IsPlaying(), "both play")
 	r.W.db.fx = "off"
 	FX.Refresh()
-	ok(not a:IsPlaying() and not b:IsPlaying(), "both ended") -- Effects.lua:1133-1138
+	ok(not a:IsPlaying() and not b:IsPlaying(), "both ended") -- Effects.lua:1059-1138
 	eq(FX.Stats().playing, 0, "nothing running")
 	T.clean(w)
 end)
@@ -199,9 +199,9 @@ end)
 -- guard: coverage, fable-2411 draft adopted in r52
 test("fx.effects: Model is off unless the hidden setting is on, and a bad file id gives nothing", function()
 	local w, r, FX, UIP = setup()
-	eq(FX.Model(UIP, 64, 123), nil, "default: off") -- Effects.lua:1159
+	eq(FX.Model(UIP, 64, 123), nil, "default: off") -- Effects.lua:1085
 	r.W.db.fxModels = true
-	eq(FX.Model(UIP, 64, nil), nil, "no file id") -- Effects.lua:1160-1161
+	eq(FX.Model(UIP, 64, nil), nil, "no file id") -- Effects.lua:1086-1161
 	eq(FX.Model(UIP, 64, "junk"), nil, "a junk file id")
 	T.clean(w)
 end)

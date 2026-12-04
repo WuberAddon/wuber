@@ -4,7 +4,7 @@ local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 local ANITA, ANA, TESTCHAR = T.ANITA, T.ANA, T.TESTCHAR
 
--- guards Wuber/FX/Moments.lua:171, Wuber/FX/Effects.lua:312, Wuber/FX/Effects.lua:387, Wuber/FX/Effects.lua:389, Wuber/FX/Effects.lua:392
+-- guards Wuber/FX/Moments.lua:171, Wuber/FX/Effects.lua:307, Wuber/FX/Effects.lua:382, Wuber/FX/Effects.lua:384, Wuber/FX/Effects.lua:387
 test("guards2 b20 motion 1: SETTINGS reduceMotion refreshes live books, overlays hide on Light and Off, and Light keeps non-fullOnly moving", function()
 	local w = T.newWorld()
 	local r = T.rider(w, TESTCHAR, {})
@@ -53,7 +53,7 @@ test("guards2 b20 motion 1: SETTINGS reduceMotion refreshes live books, overlays
 	T.clean(w)
 end)
 
--- guards Wuber/FX/Effects.lua:116, Wuber/FX/Effects.lua:119, Wuber/FX/Effects.lua:121, Wuber/FX/Effects.lua:129, Wuber/FX/Effects.lua:134
+-- guards Wuber/FX/Effects.lua:111, Wuber/FX/Effects.lua:114, Wuber/FX/Effects.lua:116, Wuber/FX/Effects.lua:124, Wuber/FX/Effects.lua:129
 test("guards2 b20 motion 2: TitleFirst, TitleForRung clamping and founder override, SheetInfo and BookInfo", function()
 	local w = T.newWorld()
 	local r = T.rider(w, TESTCHAR, {})
@@ -85,8 +85,8 @@ test("guards2 b20 motion 2: TitleFirst, TitleForRung clamping and founder overri
 	T.clean(w)
 end)
 
--- guards Wuber/FX/Effects.lua:706, Wuber/FX/Effects.lua:721, Wuber/FX/Effects.lua:734, Wuber/FX/Effects.lua:739, Wuber/FX/Effects.lua:755, Wuber/FX/Effects.lua:756
-test("guards2 b20 motion 3: FX.Tether moods, length clamping, scrolling under Full vs ReduceMotion, and FX.Clip", function()
+-- guards Wuber/FX/Effects.lua:684, Wuber/FX/Effects.lua:685 (FX.Tether and its checks left with the tether in 2.6.0)
+test("guards2 b20 motion 3: FX.Clip", function()
 	local w = T.newWorld()
 	local r = T.rider(w, TESTCHAR, {})
 	w:advance(5)
@@ -104,30 +104,10 @@ test("guards2 b20 motion 3: FX.Tether moods, length clamping, scrolling under Fu
 	eq(clip:IsMouseEnabled(), false, "FX.Clip disables mouse")
 	eq(clip:DoesClipChildren(), true, "FX.Clip clips children")
 
-	local t = FX.Tether(parent, 5, 20, "unknown_mood")
-	eq(t.mood, "arcane", "unknown mood falls back to arcane")
-	eq(t.len, 20, "SetLength clamps short length up to height (20)")
-	t:SetLength(120)
-	eq(t.len, 120, "SetLength updates to 120")
-
-	w:advance(0.4)
-	local u1 = t.u or 0
-	ok(u1 > 0, "tether scrolls u on Full mode")
-
-	t:SetMood("not_a_mood")
-	eq(t.mood, "arcane", "SetMood ignores invalid mood")
-	t:SetMood("gold")
-	eq(t.mood, "gold", "SetMood switches to gold")
-
-	W.db.reduceMotion = true
-	W.Fire("SETTINGS", "reduceMotion")
-	local uHeld = t.u
-	w:advance(0.5)
-	eq(t.u, uHeld, "tether stops scrolling u when Reduce motion is on")
 	T.clean(w)
 end)
 
--- guards Wuber/FX/Effects.lua:773, Wuber/FX/Effects.lua:784, Wuber/FX/Effects.lua:806, Wuber/FX/Effects.lua:808
+-- guards Wuber/FX/Effects.lua:700, Wuber/FX/Effects.lua:710, Wuber/FX/Effects.lua:732, Wuber/FX/Effects.lua:734
 test("guards2 b20 motion 4: FX.TitleEmblem SetTitle switching/hiding and FX.MyTitle founder vs needDriven", function()
 	local w = T.newWorld({ realm = T.H.FOUNDER_REALM })
 	local fClient = T.driver(w, ANITA, { spot = "Undercity" })

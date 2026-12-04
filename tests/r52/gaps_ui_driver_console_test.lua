@@ -62,9 +62,9 @@ test("ui.driver.console: ShowScreen pushes a page over the console, 'console' po
 	W.Listen("PAGE", function() pages = pages + 1 end)
 	eq(D.ShowScreen("crew"), true, "the crew page opens")
 	eq(D.CurrentScreen(), "crew", "now on the crew page")
-	eq(D.Slot(), nil, "no slot while a page is over the console") -- Console.lua:203 (D.sub)
+	eq(D.Slot(), nil, "no slot while a page is over the console") -- Console.lua:193 (D.sub)
 	ok(pages >= 1, "PAGE fired so UI.Fold re-reads the page") -- Console.lua:45 pageChanged
-	eq(D.PageOver("crew"), false, "a page is not over itself") -- Console.lua:181
+	eq(D.PageOver("crew"), false, "a page is not over itself") -- Console.lua:171
 	eq(D.PageOver("earnings"), true, "but it is over every other page's list")
 	eq(D.PageOver(nil), true, "and over the console")
 	w:advance(1)
@@ -104,13 +104,13 @@ end)
 -- guard: coverage, fable-2411 draft adopted in r52
 test("ui.driver.console: an unknown screen is refused; a page or sheet whose maker fails is reported and leaves the console alone", function()
 	local w, a, W, D = open()
-	eq(D.ShowScreen("nope"), false, "no such page") -- Console.lua:107
+	eq(D.ShowScreen("nope"), false, "no such page") -- Console.lua:97
 	eq(D.CurrentScreen(), "console", "still on the console")
-	eq(D.ShowSheet("nope"), false, "no such sheet") -- Console.lua:144
-	eq(D.ShowScreen(nil), true, "no name means the console") -- Console.lua:91 (S(name) or "console")
+	eq(D.ShowSheet("nope"), false, "no such sheet") -- Console.lua:134
+	eq(D.ShowScreen(nil), true, "no name means the console") -- Console.lua:81 (S(name) or "console")
 	D.screens.zzbad = function() return {} end -- a table without a frame
 	eq(D.ShowScreen("zzbad"), false, "a maker that returns no frame is refused")
-	eq(W.lastError, "drive screen zzbad: no frame", "and reported by name") -- Console.lua:112
+	eq(W.lastError, "drive screen zzbad: no frame", "and reported by name") -- Console.lua:102
 	W.lastError = nil
 	eq(D.ui.subs.zzbad, nil, "nothing is kept of it")
 	eq(D.CurrentScreen(), "console", "the console stays")
@@ -120,7 +120,7 @@ test("ui.driver.console: an unknown screen is refused; a page or sheet whose mak
 	W.lastError = nil
 	D.screens.zzsheet = function() return {} end
 	eq(D.ShowSheet("zzsheet"), false, "a sheet maker with no frame is refused")
-	eq(W.lastError, "drive sheet zzsheet: no frame", "and reported by name") -- Console.lua:149
+	eq(W.lastError, "drive sheet zzsheet: no frame", "and reported by name") -- Console.lua:139
 	W.lastError = nil
 	eq(D.SheetOpen(), false, "no sheet is open")
 	D.screens.zzbad, D.screens.zzboom, D.screens.zzsheet = nil, nil, nil
@@ -132,7 +132,7 @@ test("ui.driver.console: opening the Messages page marks messages seen (the foot
 	local w, a, W, D = open()
 	W.db.msgSeen = nil
 	D.ShowScreen("messages")
-	eq(W.db.msgSeen, true, "msgSeen is saved") -- Console.lua:92
+	eq(W.db.msgSeen, true, "msgSeen is saved") -- Console.lua:82
 	D.ShowScreen("console") w:advance(1)
 	T.clean(w)
 end)
@@ -149,14 +149,14 @@ test("ui.driver.console: a sheet over the console: SheetOpen, no slot for the bi
 	eq(D.ShowSheet("shift"), true, "the shift card opens")
 	w:advance(1)
 	eq(D.SheetOpen(), true, "a sheet is open")
-	eq(D.Slot(), nil, "the big button leaves its slot while the sheet is over it") -- Console.lua:203,206 (D.Slot)
-	eq(D.PageOver("crew"), true, "an open sheet is over every page") -- Console.lua:181-185 (D.PageOver, D.SheetOpen)
+	eq(D.Slot(), nil, "the big button leaves its slot while the sheet is over it") -- Console.lua:193,206 (D.Slot)
+	eq(D.PageOver("crew"), true, "an open sheet is over every page") -- Console.lua:171-185 (D.PageOver, D.SheetOpen)
 	ok(pages >= 1, "PAGE fired on open")
 	local n = pages
 	D.ui.sheets.shift.frame:Close(true)
 	w:advance(1)
 	eq(D.SheetOpen(), false, "closed")
-	ok(pages > n, "PAGE fired on close (the sheet's onClose hook)") -- Console.lua:156-160
+	ok(pages > n, "PAGE fired on close (the sheet's onClose hook)") -- Console.lua:146-160
 	ok(D.Slot() ~= nil, "the slot is back")
 	T.clean(w)
 end)
@@ -165,7 +165,7 @@ end)
 test("ui.driver.console: ShowScreen('sheet') is ShowSheet; opening a second sheet closes the first (one at a time)", function()
 	local w, a, W, D = open()
 	D.lastShift = SHIFT
-	eq(D.ShowScreen("sheet"), true, "the price sheet opens through ShowScreen") -- Console.lua:93
+	eq(D.ShowScreen("sheet"), true, "the price sheet opens through ShowScreen") -- Console.lua:83
 	w:advance(1)
 	local price = D.ui.sheets.sheet
 	ok(price and price.frame.open, "the price sheet is open")
@@ -173,7 +173,7 @@ test("ui.driver.console: ShowScreen('sheet') is ShowSheet; opening a second shee
 	eq(D.ShowSheet("shift"), true, "the shift card")
 	w:advance(1)
 	ok(D.ui.sheets.shift.frame.open, "the shift card is open")
-	ok(not price.frame.open, "the price sheet was closed for it") -- Console.lua:164
+	ok(not price.frame.open, "the price sheet was closed for it") -- Console.lua:154
 	eq(D.SheetOpen(), true, "one sheet open")
 	D.ui.sheets.shift.frame:Close(true)
 	eq(D.SheetOpen(), false, "none open")
@@ -185,7 +185,7 @@ test("ui.driver.console: Refresh marks the console dirty; RefreshNow draws it an
 	local w, a, W, D = open()
 	local ui = D.ui
 	D.RefreshNow()
-	eq(ui.dirty, false, "RefreshNow clears dirty") -- Console.lua:603
+	eq(ui.dirty, false, "RefreshNow clears dirty") -- Console.lua:593
 	D.Refresh()
 	eq(ui.dirty, true, "Refresh marks it")
 	D.RefreshNow()
@@ -195,7 +195,7 @@ test("ui.driver.console: Refresh marks the console dirty; RefreshNow draws it an
 	local at0 = ui.at
 	D.Refresh()
 	w:advance(0.1)
-	eq(ui.dirty, true, "not yet: under a quarter second since the last draw") -- Console.lua:642 (0.25)
+	eq(ui.dirty, true, "not yet: under a quarter second since the last draw") -- Console.lua:632 (0.25)
 	w:advance(0.5)
 	eq(ui.dirty, false, "drawn within a quarter second")
 	ok(ui.at > at0, "the draw time moved")
@@ -225,7 +225,7 @@ test("ui.driver.console: in a fight SyncDock leaves the big button alone and a p
 	w:enterCombat(a)
 	D.dockSig = "marker"
 	D.SyncDock(true)
-	eq(D.dockSig, "marker", "in combat the dock is not touched (a fight freezes the secure button)") -- Console.lua:225 inCombat
+	eq(D.dockSig, "marker", "in combat the dock is not touched (a fight freezes the secure button)") -- Console.lua:215 inCombat
 	eq(D.ShowScreen("crew"), true, "a page opens in combat")
 	ok(ui.subs.crew.frame:IsShown(), "it is on screen at once, nothing travels") -- Console.lua header: in combat the swap is at once
 	eq(D.pageMoving, nil, "no travel in progress")

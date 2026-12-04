@@ -293,7 +293,7 @@ return function(Hunt)
 		id = "leads.c017_demand_follows_switch",
 		area = "Bounty",
 		text = "With Show what riders want switched off, what riders want is not listed or drawn. (job 146: the raw heard list W.Bounty.Demand() keeps the wish on purpose, CHANGELOG-2.3.4 line 251; what is listed is the Demand screen's List and what the World map draws.)",
-		source = "Google lead C017: Net/Bounty.lua:31,243 (header, heard) vs 279-304 (Demand never checks watchBounty) and UI/Rider/WorldMap.lua:981",
+		source = "Google lead C017: Net/Bounty.lua:31,243 (header, heard) vs 279-304 (Demand never checks watchBounty) and UI/Rider/WorldMap.lua:980",
 		kind = "scenario",
 		when = function(sit) return sit.role == "warlock" and sit.opt_watchBounty ~= "off" end, -- (with the switch off Bounty.heard drops the bounty on purpose)
 		check = function(ctx)

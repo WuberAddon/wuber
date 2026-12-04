@@ -1,8 +1,8 @@
 -- Reduce motion switched on while a screen is open stops every flipbook now (Settings > Sound > Reduce motion:
 -- "Nothing slides, grows, pulses or turns."). FX.Mode() reads "off" while it is on (#305), but the screens' flipbooks
--- only re-read the mode when Effects itself changed: the soul-shard crystal, the wisps, the rank card's title emblem and
--- its ring, the row's summoning circle and the ride page's hourglass and portal key kept turning, the wisps and the ring
--- stayed drawn, until the page was closed. Switching it off again lets them move again.
+-- only re-read the mode when Effects itself changed: the soul-shard crystal, the wisps, the rank card's title emblem,
+-- the row's summoning circle and the ride page's hourglass and portal key kept turning, the wisps stayed drawn, until
+-- the page was closed (the rank card's ring left the addon in 2.6.0). Switching it off again lets them move again.
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
@@ -16,7 +16,7 @@ local function shownBooks(c)
 end
 
 -- the names of the shown flipbooks whose picture changes over half a second (or that a native animation turns),
--- and of the light overlays (wisps, ring) still drawn
+-- and of the light overlays (the wisps) still drawn
 local function motion(w, c)
 	local before = {}
 	for _, b in ipairs(shownBooks(c)) do before[b] = { pos = b.pos, shown = b.shown } end
@@ -56,11 +56,11 @@ test("fx reduce motion live: the driver console's crystal, wisps and rank emblem
 	local moving, drawn = motion(w, a)
 	ok(moving:find("soulshard", 1, true) and moving:find("title_", 1, true) and moving:find("wisp_swarm", 1, true),
 		"setup: on Full the crystal, the wisps and the title emblem turn (" .. moving .. ")")
-	ok(drawn:find("constellation", 1, true), "setup: the rank card's ring is drawn on Full (" .. drawn .. ")")
+	ok(drawn:find("wisp_swarm", 1, true), "setup: the wisps are drawn on Full (" .. drawn .. ")")
 	setting(a, "reduceMotion", true)
 	moving, drawn = motion(w, a)
 	eq(moving, "", "with Reduce motion switched on nothing turns")
-	eq(drawn, "", "and the light overlays (wisps, ring) are not drawn")
+	eq(drawn, "", "and the light overlays (the wisps) are not drawn")
 	eq(W.FX.Stats().live, 0, "no flipbook left live")
 	D.RefreshNow()
 	moving = motion(w, a)
@@ -68,7 +68,7 @@ test("fx reduce motion live: the driver console's crystal, wisps and rank emblem
 	setting(a, "reduceMotion", false)
 	moving, drawn = motion(w, a)
 	ok(moving:find("soulshard", 1, true) and moving:find("title_", 1, true), "switched off again, they turn again (" .. moving .. ")")
-	ok(drawn:find("constellation", 1, true), "and the ring is drawn again (" .. drawn .. ")")
+	ok(drawn:find("wisp_swarm", 1, true), "and the wisps are drawn again (" .. drawn .. ")")
 	eq(#w.errors, 0, "no Lua error")
 	T.clean(w)
 end)
@@ -125,7 +125,7 @@ test("fx reduce motion live: after a reload with it on, switching it off lets th
 	moving, drawn = motion(w, b)
 	ok(moving:find("soulshard", 1, true) and moving:find("title_", 1, true) and moving:find("wisp_swarm", 1, true),
 		"switched off, the crystal, the wisps and the title emblem turn (" .. moving .. ")")
-	ok(drawn:find("constellation", 1, true) and drawn:find("wisp_swarm", 1, true), "and the ring and the wisps are drawn (" .. drawn .. ")")
+	ok(drawn:find("wisp_swarm", 1, true), "and the wisps are drawn (" .. drawn .. ")")
 	eq(#w.errors, 0, "no Lua error")
 	T.clean(w)
 end)

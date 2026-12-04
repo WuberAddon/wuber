@@ -489,7 +489,7 @@ return function(Hunt)
 		id = "b4setup.switcher_business_rows_and_back",
 		area = "DriverSetup",
 		text = "Clicking each 'Your business' row on the console opens its screen and clicking Back returns to the console.",
-		source = "Wuber/UI/Driver/Build.lua:589-594; Wuber/UI/Driver/Console.lua:89-138; Wuber/UI/Driver/Screens.lua:148-151",
+		source = "Wuber/UI/Driver/Build.lua:589-594; Wuber/UI/Driver/Console.lua:79-138; Wuber/UI/Driver/Screens.lua:148-151",
 		kind = "scenario",
 		needs = { role = "warlock" },
 		check = function(ctx)
