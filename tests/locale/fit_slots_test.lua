@@ -3,12 +3,16 @@
 -- T.MainButton(parent, W.L["..."]) (the window's width less the main button's sides) and T.Segmented's choices
 -- ({ label = W.L["..."] } with the width and height of the call; opts.byLabel: the words share the width). The width and
 -- height are read from the call: a number, or a name the file sets (local NAME = ..., XMod.INNER, T.MAIN.h). A call whose
--- box cannot be read that way is not a slot (the coverage count below has it). Before the kit's fit rule (the design's
--- group 1) the box is the typed width; the label's room is the pill's width less its height (T.Pill's side padding).
+-- box cannot be read that way is not a slot (the coverage count below has it). Each slot is measured at the box's LARGEST
+-- size by the kit's rule (T.Box/T.Fit in Theme/Tokens.lua; scanSource below says how it is read): a pill grows from its
+-- typed width up to its parent's width less T.FIT.side each side and never past the parent's edge on the side it grows to;
+-- a pill the kit never grows (reserved for a secure overlay, leaned on, pinned at both sides, sized later by its caller),
+-- a main button and a segment keep their typed width; the words may shrink to the kit's floor (80%, never under the drawn
+-- 9). The label's room is that width less the pill's height (T.Pill's side padding). English is not measured here.
 -- For each of the nine languages the translation (the client's own W.L, so a missing line is the English) is measured
 -- with the fake game's metrics (tools/preview/textlayout.lua, the font the kit gives that language and that size) and the
 -- languages pass's margin (8% Latin, 15% the stand-in fonts: tools/layout-check.lua FitKnown.STRETCH): one line, or two
--- where the pill is 34 high or more. A slot that does not fit is a failure, unless tests/locale/fit_known.lua lists it
+-- where the pill is 34 high or more, at the shrink floor at the least. A slot that does not fit is a failure, unless tests/locale/fit_known.lua lists it
 -- (slots[locale]["<file> | <key>"]); a listed slot that fits FAILS ("now fits: take it off the list").
 -- COVERAGE: the keys of the language files that are not drawn in the layout sweep (fit_coverage.txt's "drawn" lines),
 -- not in a slot and not only used by a self-sizing kind (a tooltip, a chat line, a paragraph, a row) are counted; the
@@ -141,60 +145,176 @@ local function pillText(h)
 	return "sub", "medium"
 end
 
--- every slot: { file, line, key, kind, w, h, size, weight, room, lines, share = { keys } (byLabel), english }
--- and the keys of calls that hold a literal key but whose box could not be read (unsized)
-local function scan(W)
-	local slots, unsized = {}, {}
+-- (the kit's largest size) the name a pill is kept in on its line: "v.open = T.Pill(" -> "v.open" (nil when none)
+local function pillVar(src, pos)
+	local before = src:sub(1, pos - 1):match("([^\n]*)$") or ""
+	return before:match("([%w_%.]+)%s*=%s*$")
+end
+local function esc(s) return (s:gsub("[%^%$%(%)%%%.%[%]%*%+%-%?]", "%%%0")) end
+-- every "<name>:SetPoint(...)" of a file: { who = name, a = { its argument texts } }
+local function setPoints(src)
+	local out = {}
+	for who, pos in src:gmatch("([%w_%.]+):SetPoint()%(") do
+		local a = callArgs(src, pos)
+		if a then out[#out + 1] = { who = who, a = a } end
+	end
+	return out
+end
+-- a pill the kit never grows, and why (nil: it grows up to its largest size, T.Box in Theme.Tokens):
+-- "reserved": T.Reserve'd, or registered with UI.Share (reserved there): a secure overlay lies on it; measured at its typed
+--   size (the reserved size is decided in the game and is never smaller); "secure": the Request and Cancel overlays' pills
+--   (scr.request, scr.cancel of a Ride screen: UI.Secure's overlayTarget); "sized": its caller sets its width later (the box
+--   keeps that number); "leaned": another frame is placed off it (a row: frozen); "pinned": anchored on its left and right.
+--   T.GrowPill(pill) frees a pill of the last three.
+local function fixedWhy(rel, src, var, pts)
+	if not var then return nil end
+	local v = "%f[%w_%.]" .. esc(var)
+	if src:find("T%.Reserve%(%s*" .. esc(var) .. "%s*[,%)]") or (src:find("T%.Reserve%(") and src:find("{%s*" .. esc(var) .. "%s*,%s*{")) then return "reserved" end
+	if src:find("Share%.Register%s*,%s*" .. esc(var) .. "%s*,") or src:find("Share%.Register%(%s*" .. esc(var) .. "%s*,") then return "reserved" end
+	if rel:find("^UI/Rider/") and (var == "s.request" or var == "s.cancel") then return "secure" end
+	local free = src:find("T%.GrowPill%(%s*" .. esc(var) .. "%s*%)") ~= nil
+	if free then return nil end
+	if src:find(v .. ":SetWidth%(") or src:find(v .. ":SetSize%(") then return "sized" end
+	local left, right = false, false
+	for _, p in ipairs(pts) do
+		if p.who == var then
+			local pt = trim(p.a[1] or "")
+			if pt:find("LEFT") then left = true end
+			if pt:find("RIGHT") then right = true end
+		elseif trim(p.a[2] or "") == var then
+			return "leaned"
+		end
+	end
+	if left and right then return "pinned" end
+	return nil
+end
+-- how far the pill's edge on its anchor's side stands from its parent's same edge, and that side ("LEFT"/"RIGHT"),
+-- followed through sibling pills of the file (widths: their typed widths); nil when it cannot be read
+local function edgeGap(var, parent, pts, widths, ev, depth)
+	if depth > 4 or not var then return nil end
+	for _, p in ipairs(pts) do
+		if p.who == var then
+			local pt = unquote(trim(p.a[1] or "")) or ""
+			local side = pt:find("RIGHT") and "RIGHT" or (pt:find("LEFT") and "LEFT") or nil
+			if not side or #p.a < 3 then return nil end
+			local rel, rp = trim(p.a[2] or ""), unquote(trim(p.a[3] or "")) or ""
+			local x = #p.a >= 4 and ev(p.a[4]) or 0
+			if not x then return nil end
+			local off = side == "RIGHT" and -x or x
+			if rel == parent and rp:find(side) then return off, side end
+			local other = side == "RIGHT" and "LEFT" or "RIGHT"
+			if widths[rel] and rp:find(other) then
+				local g, s2 = edgeGap(rel, parent, pts, widths, ev, depth + 1)
+				if g and s2 == side then return g + widths[rel] + off, side end
+			end
+			return nil
+		end
+	end
+	return nil
+end
+-- the width of a pill's parent: the file's own "<parent>:SetWidth(n)" or ":SetSize(n, ...)", else the window's pane
+local function parentWidth(src, parent, ev, winW)
+	if parent ~= "" then
+		for pos in src:gmatch("%f[%w_%.]" .. esc(parent) .. ":SetWidth()%(") do
+			local a = callArgs(src, pos)
+			local n = a and ev(a[1])
+			if n then return n end
+		end
+		for pos in src:gmatch("%f[%w_%.]" .. esc(parent) .. ":SetSize()%(") do
+			local a = callArgs(src, pos)
+			local n = a and ev(a[1])
+			if n then return n end
+		end
+	end
+	return winW
+end
+
+-- the slots of one file's source: { file, line, key, kind, w, h, pad, size, weight, room (typed), maxW (the kit's largest
+-- width), how (why it is that size), lines, share = { keys } (byLabel), total, totalMax, english }, and the keys of calls
+-- that hold a literal key but whose box could not be read (unsized). The largest size follows the kit (T.Box, Theme.Tokens):
+-- a pill grows from its typed width up to its parent's width less T.FIT.side each side, and never past the parent's edge
+-- on the side it grows to (its anchor's side, read through sibling pills of the file); a fixed pill (fixedWhy) keeps its
+-- typed width; a main button is anchored at both sides (it wraps, never grows); a segment never grows (grow = false); a
+-- byLabel set grows to hold its words, here up to its parent's inner width. Not read statically: a parent the file does
+-- not size (taken as the window's pane, WIN_W) and an anchor chain the file does not show (taken as the parent's inner width).
+local function scanSource(rel, src, W, slots, unsized)
 	local T = W.Theme
 	local KitMod = W.Mod("UI.Kit")
 	local winW = (type(KitMod) == "table" and tonumber(KitMod.WIN_W)) or 360
-	for _, rel in ipairs(wuberFiles()) do
-		if rel:find("^UI/") or rel:find("^Drive/") then
-			local src = readAll(root .. "/Wuber/" .. rel)
-			if src then
-				local ev = evaluator(src, W)
-				local function lineAt(p) local n = 1 for _ in src:sub(1, p):gmatch("\n") do n = n + 1 end return n end
-				local function add(key, english, kind, w, h, pos, extra)
-					local line = lineAt(pos)
-					-- (a box with no room of its own, as the square Cancel at the main button's height, is sized later: not a typed box)
-					if not (w and h) or w - h < 8 then unsized[key] = true return end
-					local size, weight = pillText(h)
-					local s = { file = rel, line = line, key = key, english = english, kind = kind, w = w, h = h, size = size, weight = weight,
-						room = w - h, lines = h >= 34 and 2 or 1 }
-					for k, v in pairs(extra or {}) do s[k] = v end
-					slots[#slots + 1] = s
-				end
-				for pos in src:gmatch("()T%.Pill%(") do
-					local a = callArgs(src, pos + 6)
-					local key, how, _, text = literalKey(a and a[2])
-					if key then add(key, how == "LC" and text or key, "pill", ev(a[4] or ""), ev(a[5] or ""), pos) end
-				end
-				for pos in src:gmatch("()T%.MainButton%(") do
-					local a = callArgs(src, pos + 12)
-					local key, how, _, text = literalKey(a and a[2])
-					if key then add(key, how == "LC" and text or key, "main", winW - 2 * T.MAIN.side, T.MAIN.h, pos, { size = "body", weight = "bold" }) end
-				end
-				for pos in src:gmatch("()T%.Segmented%(") do
-					local a = callArgs(src, pos + 11)
-					if a and a[2] then
-						local keys = {}
-						for q in a[2]:gmatch('label%s*=%s*W%.L%[%s*("[^"]*")%s*%]') do keys[#keys + 1] = unquote(q) end
-						local width, height = ev(a[5] or ""), ev(a[6] or "")
-						local byLabel = a[7] and a[7]:find("byLabel%s*=%s*true") ~= nil
-						if #keys > 0 then
-							if not (width and height) then
-								for _, k in ipairs(keys) do unsized[k] = true end
-							else
-								local ph = height - 4
-								for _, k in ipairs(keys) do
-									local bw = (width - 4) / #keys
-									add(k, k, byLabel and "segments" or "segment", bw, ph, pos, byLabel and { share = keys, total = width - 4 } or nil)
-								end
-							end
-						end
+	local side = (type(T.FIT) == "table" and tonumber(T.FIT.side)) or 16
+	local ev = evaluator(src, W)
+	local pts = setPoints(src)
+	local widths = {}
+	for pos in src:gmatch("()T%.Pill%(") do
+		local a = callArgs(src, pos + 6)
+		local var = pillVar(src, pos)
+		if a and var then widths[var] = ev(a[4] or "") end
+	end
+	local function lineAt(p) local n = 1 for _ in src:sub(1, p):gmatch("\n") do n = n + 1 end return n end
+	local function add(key, english, kind, w, h, pos, extra)
+		local line = lineAt(pos)
+		-- (a box with no room of its own, as the square Cancel at the main button's height, is sized later: not a typed box)
+		if not (w and h) or w - h < 8 then unsized[key] = true return end
+		local size, weight = pillText(h)
+		local s = { file = rel, line = line, key = key, english = english, kind = kind, w = w, h = h, pad = h, size = size, weight = weight,
+			room = w - h, maxW = w, how = "typed", lines = h >= 34 and 2 or 1 }
+		for k, v in pairs(extra or {}) do s[k] = v end
+		slots[#slots + 1] = s
+	end
+	for pos in src:gmatch("()T%.Pill%(") do
+		local a = callArgs(src, pos + 6)
+		local key, how, _, text = literalKey(a and a[2])
+		if key then
+			local w, h = ev(a[4] or ""), ev(a[5] or "")
+			local var = pillVar(src, pos)
+			local fixed = fixedWhy(rel, src, var, pts)
+			local extra = { var = var, how = fixed }
+			if w and not fixed then
+				local parent = trim(a[1] or "")
+				local pw = parentWidth(src, parent, ev, winW)
+				local most = pw - 2 * side
+				local gap = edgeGap(var, parent, pts, widths, ev, 0)
+				if gap then most = math.min(most, pw - gap - side) end
+				extra.maxW, extra.how = math.max(w, most), "grows"
+			end
+			add(key, how == "LC" and text or key, "pill", w, h, pos, extra)
+		end
+	end
+	for pos in src:gmatch("()T%.MainButton%(") do
+		local a = callArgs(src, pos + 12)
+		local key, how, _, text = literalKey(a and a[2])
+		if key then add(key, how == "LC" and text or key, "main", winW - 2 * T.MAIN.side, T.MAIN.h, pos, { size = "body", weight = "bold", how = "pinned" }) end
+	end
+	for pos in src:gmatch("()T%.Segmented%(") do
+		local a = callArgs(src, pos + 11)
+		if a and a[2] then
+			local keys = {}
+			for q in a[2]:gmatch('label%s*=%s*W%.L%[%s*("[^"]*")%s*%]') do keys[#keys + 1] = unquote(q) end
+			local width, height = ev(a[5] or ""), ev(a[6] or "")
+			local byLabel = a[7] and a[7]:find("byLabel%s*=%s*true") ~= nil
+			if #keys > 0 then
+				if not (width and height) then
+					for _, k in ipairs(keys) do unsized[k] = true end
+				else
+					local ph = height - 4
+					local inner = parentWidth(src, trim(a[1] or ""), ev, winW) - 2 * side
+					for _, k in ipairs(keys) do
+						local bw = (width - 4) / #keys
+						add(k, k, byLabel and "segments" or "segment", bw, ph, pos,
+							byLabel and { share = keys, total = width - 4, totalMax = math.max(width, inner) - 4, how = "grows" } or { how = "kept" })
 					end
 				end
 			end
+		end
+	end
+end
+
+local function scan(W)
+	local slots, unsized = {}, {}
+	for _, rel in ipairs(wuberFiles()) do
+		if rel:find("^UI/") or rel:find("^Drive/") then
+			local src = readAll(root .. "/Wuber/" .. rel)
+			if src then scanSource(rel, src, W, slots, unsized) end
 		end
 	end
 	return slots, unsized
@@ -218,34 +338,56 @@ local function words(W, s)
 	return W.L[s.key]
 end
 local fontCache = {}
-local function fontOf(loc, W, size, weight)
-	local k = loc .. size .. weight
+-- the font the kit gives a label of size/weight on that client: at its own size, or (low) at the kit's shrink floor
+-- (T.Fit: 80% of the size, never under the drawn 9; T.SetFont snaps it to the scale)
+local function fontOf(loc, W, size, weight, low)
+	local k = loc .. size .. weight .. (low and "low" or "")
 	if not fontCache[k] then
-		local fs = W.Theme.Text(client(loc).c.env.UIParent, size, "white", "CENTER", weight)
+		local T2 = W.Theme
+		local fs = T2.Text(client(loc).c.env.UIParent, size, "white", "CENTER", weight)
+		if low then
+			local base = tonumber(fs.wuberBase) or 12
+			local floor = fs.wuberMin or math.max(T2.DrawnSize(8) >= 9 and 8 or 9, math.floor(base * 0.8))
+			T2.SetFont(fs, floor, weight)
+		end
 		local path, px = fs:GetFont()
 		fontCache[k] = { path, px }
 	end
 	return fontCache[k][1], fontCache[k][2]
 end
 
--- does a slot's translation fit on this client? true, or false and what it needs
+-- does a slot's translation fit on this client at the kit's largest size of its box, at the shrink floor at the least?
+-- true, or false and what it needs
 local function fits(loc, W, s)
 	local path, px = fontOf(loc, W, s.size, s.weight)
+	local lowPath, lowPx = fontOf(loc, W, s.size, s.weight, true)
 	TL.STRETCH = 1 + (FitKnown.STRETCH[loc] or 0) / 100
 	local text = words(W, s)
 	local okF, why
 	if s.share then
-		local sum = 0
-		for _, k in ipairs(s.share) do sum = sum + TL.width(path, px, W.L[k]) + s.h + 2 end
-		okF = sum <= s.total + 0.5
-		why = ("the %d segments need %.0f of %.0f"):format(#s.share, sum, s.total)
+		local sum, low = 0, 0
+		for _, k in ipairs(s.share) do
+			sum = sum + TL.width(path, px, W.L[k]) + s.h + 2
+			low = low + TL.width(lowPath, lowPx, W.L[k]) + s.h + 2
+		end
+		local most = s.totalMax or s.total
+		okF = low <= most + 0.5
+		why = ("the %d segments need %.0f (%.0f at the smallest size) of %.0f at the largest"):format(#s.share, sum, low, most)
 	else
-		local lay = TL.layout(path, px, text, { width = s.room, wrap = s.lines > 1, maxLines = s.lines })
+		local room = (s.maxW or s.w) - (s.pad or s.h)
+		local lay = TL.layout(lowPath, lowPx, text, { width = room, wrap = s.lines > 1, maxLines = s.lines })
 		okF = not lay.truncated
-		why = ('"%s" needs %.0f, room %.0f x %d line(s)'):format(text, TL.width(path, px, text), s.room, s.lines)
+		why = ('"%s" needs %.0f (%.0f at the smallest size), room %.0f x %d line(s) at the largest (%s)'):format(text, TL.width(path, px, text),
+			TL.width(lowPath, lowPx, text), room, s.lines, s.how or "typed")
 	end
 	TL.STRETCH = 1
 	return okF, why
+end
+
+-- drop the clients and fonts made so far (a test that measures makes its own; a client lives for one test)
+local function forget()
+	for _, cl in pairs(clients) do if T.clean then pcall(T.clean, cl.w) end end
+	clients, fontCache = {}, {}
 end
 
 local function slotKey(s) return s.file .. " | " .. s.key end
@@ -273,6 +415,55 @@ test("text fit slots: the scan finds the kit's slots with their typed boxes (Ski
 	eq(reset and reset.w, 150, "Reset width") eq(reset and reset.lines, 2, "two lines at 34 high")
 	ok(by["UI/Rider/Confirm.lua | Request summon"] and by["UI/Rider/Confirm.lua | Request summon"].kind == "main", "Request summon is a main button slot")
 	ok(#sc.slots >= 60, "at least 60 slots, got " .. #sc.slots)
+end)
+
+test("text fit slots: a pill is measured at its largest size, not its typed width (the German words in the Coach's 90-wide Skip tips)", function()
+	local sc = slotsOnce()
+	local skip
+	for _, s in ipairs(sc.slots) do if slotKey(s) == "UI/Coach.lua | Skip tips" then skip = s end end
+	ok(skip, "the Coach's Skip tips pill is a slot")
+	if not skip then return end
+	local okF, why = fits("deDE", client("deDE").W, skip)
+	-- (a client lives for one test: the next test makes its own)
+	forget()
+	ok(okF, "deDE Skip tips fits the pill at its largest size: " .. tostring(why))
+end)
+
+test("text fit slots: the largest size, read from a source the way the kit sizes boxes: a free pill grows to its parent's edge, a leaned, reserved or pinned one keeps its typed width", function()
+	local src = "\n" .. table.concat({
+		'local host = CreateFrame("Frame", nil, UIParent)',
+		'host:SetSize(300, 100)',
+		'local a = T.Pill(host, W.L["Skip tips"], "ghost", 90, 28)',
+		'a:SetPoint("RIGHT", host, "RIGHT", -12, 0)',
+		'local b = T.Pill(host, W.L["Skip tips"], "ghost", 90, 28)',
+		'b:SetPoint("RIGHT", a, "LEFT", -4, 0)',
+		'local c = T.Pill(host, W.L["Skip tips"], "ghost", 90, 28)',
+		'T.Reserve(c, { W.L["Skip tips"] })',
+		'local d = T.Pill(host, W.L["Skip tips"], "ghost", 90, 28)',
+		'd:SetPoint("LEFT", host, "LEFT", 10, 0)',
+		'd:SetPoint("RIGHT", host, "RIGHT", -10, 0)',
+		'local e = T.Pill(host, W.L["Skip tips"], "ghost", 90, 28)',
+	}, "\n")
+	local slots, unsized = {}, {}
+	scanSource("UI/Synthetic.lua", src, client(nil).W, slots, unsized)
+	local by = {}
+	for _, s in ipairs(slots) do by[s.var] = s end
+	eq(#slots, 5, "five slots")
+	-- a: b is placed off it (a row: the kit never grows it); b grows left from a, up to the parent's left edge less 16
+	eq(by.a and by.a.how, "leaned", "a is leaned on") eq(by.a and by.a.maxW, 90, "a keeps 90")
+	eq(by.b and by.b.how, "grows", "b grows") eq(by.b and by.b.maxW, 300 - (12 + 90 + 4) - 16, "b: to the parent's left edge less 16")
+	eq(by.c and by.c.how, "reserved", "c is reserved (a secure overlay's pill)") eq(by.c and by.c.maxW, 90, "c keeps 90")
+	eq(by.d and by.d.how, "pinned", "d is anchored at both sides") eq(by.d and by.d.maxW, 90, "d keeps 90")
+	eq(by.e and by.e.maxW, 300 - 2 * 16, "e: the parent's inner width")
+	-- the German words (about 128 wide) do not fit 90 less 28, and fit b's 178 less 28
+	local W = client("deDE").W
+	local okA = fits("deDE", W, by.a)
+	local okB, whyB = fits("deDE", W, by.b)
+	local okC = fits("deDE", W, by.c)
+	forget()
+	ok(not okA, "a (typed 90) does not hold the German words")
+	ok(okB, "b (largest 178) holds them: " .. tostring(whyB))
+	ok(not okC, "c (reserved at its typed 90) is not grown")
 end)
 
 test("text fit slots: every slot fits in the nine languages with the margin, or is on the known list (and still fails)", function()
