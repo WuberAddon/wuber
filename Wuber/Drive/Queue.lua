@@ -7,8 +7,7 @@
 --   DR.ClickInvites (r30: whisper invites off, a queued rider's row click invites when the timer would),
 --   DR.SetPriority, DR.MarkPaid, DR.NotRider, DR.Market, DR.PublicLine, DR.Busy, DR.LeaderOf,
 --   DR.CanInvite, DR.LeadTarget, DR.HandLead, DR.LeadFix, DR.PumpInvites, DR.owing, DR.OWING_GRACE, DR.recentLeft, DR.LEFT_KEEP (riders who left in the last 120 s: a late PAID still counts),
---   DR.leftEarly, DR.LEFT_EARLY_KEEP, DR.LeftEarlyList, DR.BlockLeftEarly, DR.DismissLeftEarly (riders who left or declined
---   before the summon: a Block row for 30 minutes),
+--   DR.leftEarly, DR.LEFT_EARLY_KEEP (riders who left or declined before the summon: a Block row for 30 minutes),
 --   DR.DecidesNonPayer, DR.OwingTick, DR.SyncRoster, DR.LockPrice, DR.AppDeal, DR.OFFER_GAP, DR.offerRefused, DR.Apply, DR.QueueTick,
 --   DR.PLACE_SETTLE, DR.MOVED_TTL, DR.moved, DR.ServedPlaces, DR.PlaceOK, DR.PlaceStale, DR.PlaceSweep,
 --   DR.Travelling (a request's place; riders for a place the driver left), DR.AskedFor,
@@ -918,10 +917,8 @@ function DR.PumpInvites()
 	inviteOne(pick, now, converts)
 end
 
--- (left before the summon) riders who left the group or declined the invite after being invited and before
--- the summon, unpaid: [key] = { key, name, at, why }. Memory only. The console shows them with a Block button
--- for DR.LEFT_EARLY_KEEP seconds (cleared then, on Block or Dismiss, or when they ask again); nothing is ever
--- sent to them from here.
+-- (left before the summon) riders who left or declined the invite before the summon, unpaid: [key] = { key, name,
+-- at, why }, memory only; a Block row for DR.LEFT_EARLY_KEEP s (Drive.Ready DR.LeftEarlyList). Nothing is sent to them.
 DR.leftEarly = DR.leftEarly or {}
 DR.LEFT_EARLY_KEEP = 1800
 local EARLY = { invited = true, joined = true, summoning = true }
@@ -931,39 +928,6 @@ local function noteLeftEarly(c, why)
 	if (c.paid or 0) > 0 or c.prepaid or c.voucher or c.cameWith or c.helperOf then return end
 	if DR.BlockEntry and DR.BlockEntry(c.key) then return end
 	DR.leftEarly[c.key] = { key = c.key, name = c.name, at = GetTime(), why = why }
-end
-
-function DR.LeftEarlyList()
-	local out, now = {}, GetTime()
-	for k, e in pairs(DR.leftEarly) do
-		if now - (e.at or 0) > DR.LEFT_EARLY_KEEP then
-			DR.leftEarly[k] = nil
-		elseif not DR.customers[k] and not (DR.BlockEntry and DR.BlockEntry(k)) then
-			out[#out + 1] = e
-		end
-	end
-	table.sort(out, function(a, b)
-		if a.at ~= b.at then return a.at > b.at end
-		return (a.key or "") < (b.key or "")
-	end)
-	return out
-end
-
--- The driver's Block on that row: the same block as a rider row's (reason "blocked by hand"). Returns true when blocked.
-function DR.BlockLeftEarly(key)
-	local e = key and DR.leftEarly[key]
-	if not e then return false end
-	DR.leftEarly[key] = nil
-	local blocked = DR.Blacklist and DR.Blacklist(e.name, "blocked by hand")
-	DR.Changed()
-	return blocked ~= nil
-end
-
-function DR.DismissLeftEarly(key)
-	if not key or not DR.leftEarly[key] then return false end
-	DR.leftEarly[key] = nil
-	DR.Changed()
-	return true
 end
 
 local function toPattern(fmt)
