@@ -96,6 +96,19 @@ T.test("cpu-friendly: friendly_jobs keeps 8 without the game; while it runs at m
 	eq(fj("WUBER_WOW_RUNNING=1 WUBER_CORES=2", "8"), "1")
 end)
 
+-- guard: infra, failed before because quick-check always ran on 8 processes (a version bump took about 26 minutes)
+T.test("cpu-friendly: friendly_qc_jobs is 12 without the game when 20 GB or more are free, else 8", function()
+	local function qj(env)
+		return (sh('unset WUBER_WOW_RUNNING WUBER_WOW_EXE WUBER_CORES WUBER_FREE_GB; export ' .. env .. '; . "' .. ROOT .. '/tools/cpu-friendly.sh"; friendly_qc_jobs'):gsub("%s+$", ""))
+	end
+	eq(qj("WUBER_WOW_RUNNING=0 WUBER_FREE_GB=28"), "12")
+	eq(qj("WUBER_WOW_RUNNING=0 WUBER_FREE_GB=20"), "12")
+	eq(qj("WUBER_WOW_RUNNING=0 WUBER_FREE_GB=19"), "8")
+	eq(qj("WUBER_WOW_RUNNING=1 WUBER_FREE_GB=28"), "8")
+	local g = sh('unset WUBER_FREE_GB; . "' .. ROOT .. '/tools/cpu-friendly.sh"; friendly_free_gb'):gsub("%s+$", "")
+	ok(g:match("^%d+$"), "free memory reads as a whole number of GB: " .. g)
+end)
+
 -- pr-checks on a throwaway tree: a fake Lua that logs its arguments and passes, unless FAKE_LANG_FAIL is set for the languages pass
 local function tree()
 	local d = newdir("gate")
@@ -105,7 +118,7 @@ local function tree()
 	put(d .. "/tests/mutation/old_test.lua", "-- old\n")
 	put(d .. "/tests/locale/old_test.lua", "-- old\n")
 	put(d .. "/tests/run.lua", "local NOT_AUTO = { lib = true, ui = true,\n\tfixtures = true }\n")
-	put(d .. "/tools/quick-check.sh", '#!/bin/bash\necho "quick-check: PASS (1 tests)"\nexit 0\n')
+	put(d .. "/tools/quick-check.sh", '#!/bin/bash\necho "$QC_JOBS" > tests/out/qc-jobs.txt\necho "quick-check: PASS (1 tests)"\nexit 0\n')
 	put(d .. "/fakelua.sh", '#!/bin/bash\nif [ "$1" = tools/pr-scope.lua ]; then exec "' .. REAL_LUA .. '" "$@"; fi\necho "$*" >> "' .. d .. '/calls.txt"\n'
 		.. 'if [ -n "$FAKE_LANG_FAIL" ] && [[ "$*" == *--languages-only* ]]; then\n'
 		.. '  echo \'deDE:console_closed | x1 | 1920x1080 | Build.lua:129(Kit.lua) text "Fenster offen lassen" | cut: 12 px over\'\n'
@@ -119,7 +132,7 @@ local function tree()
 	return d
 end
 local function checks(d, env, args)
-	return sh('unset WUBER_SHARDS WUBER_SUITE_PARENT WUBER_SUITE_NESTED WUBER_CORES WUBER_SUITE_LOCK WUBER_SUITE_CACHE WUBER_SUITE_SLOTS WUBER_SUITE_FRESH WUBER_WOW_EXE FAKE_LANG_FAIL; cd "' .. d .. '" && export ' .. env .. ' && WUBER_LUA="' .. d .. '/fakelua.sh" PYTHON="' .. d .. '/fakepy.sh" bash tools/pr-checks.sh . --base base ' .. (args or "") .. '; echo "exit=$?"')
+	return sh('unset QC_JOBS WUBER_FREE_GB WUBER_SHARDS WUBER_SUITE_PARENT WUBER_SUITE_NESTED WUBER_CORES WUBER_SUITE_LOCK WUBER_SUITE_CACHE WUBER_SUITE_SLOTS WUBER_SUITE_FRESH WUBER_WOW_EXE FAKE_LANG_FAIL; cd "' .. d .. '" && export ' .. env .. ' && WUBER_LUA="' .. d .. '/fakelua.sh" PYTHON="' .. d .. '/fakepy.sh" bash tools/pr-checks.sh . --base base ' .. (args or "") .. '; echo "exit=$?"')
 end
 local function calls(d) return sh('cat "' .. d .. '/calls.txt" 2>/dev/null') end
 
@@ -138,6 +151,22 @@ T.test("pr-checks: a full gate that changes words runs the hosted languages comm
 	local c = calls(d)
 	ok(c:find("tools/layout-check.lua --languages-only --jobs 8", 1, true), c)
 	ok(c:find("tools/layout-check.lua --no-languages", 1, true), c)
+end)
+
+-- guard: infra, failed before because the light gate's quick-check always ran on 8 processes
+T.test("pr-checks: the light gate gives quick-check 12 processes without the game when memory allows, 8 otherwise", function()
+	local d = tree()
+	put(d .. "/Wuber/Core/Net.lua", "return 2\n")
+	commit(d, "code")
+	local function qcjobs(env)
+		local out = checks(d, env)
+		ok(out:find("=> PASS", 1, true), out)
+		return (sh('cat "' .. d .. '/tests/out/qc-jobs.txt"'):gsub("%s+$", ""))
+	end
+	eq(qcjobs("WUBER_WOW_RUNNING=0 WUBER_FREE_GB=28"), "12")
+	eq(qcjobs("WUBER_WOW_RUNNING=0 WUBER_FREE_GB=8"), "8")
+	eq(qcjobs("WUBER_WOW_RUNNING=1 WUBER_FREE_GB=28"), "8")
+	eq(qcjobs("WUBER_WOW_RUNNING=0 WUBER_FREE_GB=28 QC_JOBS=3"), "3")
 end)
 
 -- guard: infra, failed before because the languages pass took the default --jobs while the game ran

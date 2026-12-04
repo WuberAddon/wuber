@@ -16,6 +16,8 @@
 #     1. lua5.1 tools/check.lua (it runs the forbidden and taint checks)
 #     2. tools/quick-check.sh --since <merge base>: only the tests for the changed files, plus every test file the branch adds or edits
 #        (no whole suite). Add --suite (or --full-suite) to run the whole suite locally as before: rounds, releases, a transcript compare.
+#        It gets QC_JOBS=12 without the game when 20 GB or more are free (tools/cpu-friendly.sh friendly_qc_jobs), else 8; a QC_JOBS
+#        the caller sets wins. A version bump selects every test (quick-check.sh sizes its chunks so none outlives its time limit).
 #        --baseline and --record always mean --suite.
 #     2 (with --suite). the full suite (tools/suite-par.sh, --shards N, default 4; more than 4 only in wide mode, below); --baseline <file> compares the transcript with that file
 #        (WUBER_BASELINE, --compare-transcript); --record <file> records this tree's transcript and copies it there
@@ -90,6 +92,8 @@ else
   friendly_wow() { return 1; }
   friendly_shards() { local w="${1:-4}"; [ "$w" -gt 4 ] && w=4; echo "$w"; }
   friendly_beside() { return 0; }
+  friendly_jobs() { echo "${1:-8}"; }
+  friendly_qc_jobs() { echo 8; }
   friendly_note() { :; }
   friendly_lower() { :; }
 fi
@@ -230,7 +234,10 @@ start_layout() {
 # 2. the tests of the changed files only (the light full gate)
 if [ "$light" = 1 ]; then
   cpu_phase tests
-  if bash tools/quick-check.sh . --since "$mbase" > "$out/pr-checks-quick.txt" 2>&1; then st=quick; else st=quick-FAIL; fail=1; fi
+  # 12 processes without the game when memory allows (friendly_qc_jobs), else quick-check's 8; QC_JOBS set by the caller wins
+  qcj="${QC_JOBS:-$(friendly_qc_jobs 2>/dev/null || echo 8)}"
+  echo "pr-checks: changed-file tests: tools/quick-check.sh with QC_JOBS=$qcj"
+  if QC_JOBS="$qcj" bash tools/quick-check.sh . --since "$mbase" > "$out/pr-checks-quick.txt" 2>&1; then st=quick; else st=quick-FAIL; fail=1; fi
 fi
 # 2. the suite
 if [ "$suite" = 1 ] && [ "$light" = 0 ]; then
