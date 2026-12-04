@@ -107,6 +107,12 @@ local function fillRow(row, r)
 		row:SetSub(W.Lf("Summon to %s", r.place) .. DOT .. price .. DOT .. ageText(now() - r.at))
 	end
 	if row.button then row.button:SetActive(not whispered) end
+	-- (text fit) the secure Heard overlay lies on this pill: its size is decided once, the first time its row is filled out
+	-- of a fight (laid out by then; at build the block has no width yet), for its word, and kept (T.Reserve)
+	if row.button and not row.heardReserved and not inCombat() and type(T.Reserve) == "function" then
+		row.heardReserved = true
+		T.Reserve(row.button, { WORDS.button })
+	end
 	local ask = "WTB summon to " .. r.place .. (r.price and (" for " .. W.Money(r.price)) or "")
 	row.heardTip.title = W.Lf("Whisper %s", r.name)
 	-- (the whisper itself, ask, is what gets sent: English, never translated)
@@ -144,8 +150,8 @@ function HB.Layout(s)
 	return h
 end
 
--- The Whisper pill the secure overlay sits on, and its seller's key: the one under the pointer, else the first row's.
-function HB.Target()
+-- The row whose Whisper pill the secure overlay would sit on: the one under the pointer, else the first (nil: none).
+local function pickRow()
 	local s = ui.screens and ui.screens.home
 	local g = s and s.heardRows
 	if not (g and g:IsShown()) then return nil end
@@ -156,7 +162,12 @@ function HB.Target()
 			if row.heardKey == hoverKey then pick = row end
 		end
 	end
-	pick = pick or first
+	return pick or first, s
+end
+
+-- The Whisper pill the secure overlay sits on, and its seller's key: the one under the pointer, else the first row's.
+function HB.Target()
+	local pick, s = pickRow()
 	if not pick then return nil end
 	-- inside the list's clip (a row scrolled out of sight gets no overlay)
 	local clip = s.clip
@@ -174,6 +185,34 @@ function HB.Key()
 	return key
 end
 
+-- (text fit) Another language's longer words make the block taller (its note on more lines), so a wheel notch (64) can
+-- leave the Whisper pill cut by the list's edge: seen but with no overlay (HB.Target), a dead pill. Once the page has
+-- settled, the list then scrolls the little more that brings that pill wholly in (only a pill the edge cuts, never one
+-- out of sight). Only while Wuber shows another language (W.Locale.Active): English scrolls as it did. True: it scrolls.
+local function settlePill()
+	if not (W.Locale and W.Locale.Active and W.Locale.Active()) then return false end
+	local pick, s = pickRow()
+	local clip = s and s.clip
+	if not (pick and clip) then return false end
+	local top, bottom = N(clip:GetTop()), N(clip:GetBottom())
+	local c, b = N(pick.button:GetTop()), N(pick.button:GetBottom())
+	local scroll, target = N(ui.scroll), N(ui.scrollTarget)
+	if not (top and bottom and c and b and scroll and target) then return false end
+	-- where the pill stands once the scroll now under way has ended (the content moves up as the scroll grows)
+	c, b = c + (target - scroll), b + (target - scroll)
+	if c - b > top - bottom then return false end
+	local want = target
+	if b < bottom - 0.5 and c > bottom then
+		want = target + math.ceil(bottom - b)
+	elseif c > top + 0.5 and b < top then
+		want = target - math.ceil(c - top)
+	end
+	want = math.max(0, math.min(want, N(ui.scrollMax) or 0))
+	if want == target then return false end
+	ui.scrollTarget = want
+	return true
+end
+
 -- The list was scrolled: the secure overlay looks again once the page has settled (not for every wheel notch).
 local nudged = false
 function HB.Scrolled()
@@ -181,7 +220,9 @@ function HB.Scrolled()
 	nudged = true
 	W.After(0.4, function()
 		nudged = false
-		if type(UI.SyncSecure) == "function" then UI.SyncSecure() end
+		local function sync() if type(UI.SyncSecure) == "function" then UI.SyncSecure() end end
+		-- (text fit) a pill the edge cut: the list scrolls it in, and the overlay looks again once that has settled
+		if settlePill() then W.After(0.4, sync) else sync() end
 	end)
 end
 

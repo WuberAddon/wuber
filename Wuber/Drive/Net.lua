@@ -228,8 +228,10 @@ function DR.NetBeacon()
 	if not DR.NetDriver() then return nil end
 	-- (2.4.8) the crew is not complete: off the list; a ride already going on keeps a paused beacon (its rider
 	-- keeps the driver)
-	local crewShort = call("CrewShort") == true
+	local crewShort = call("CrewStops") == true
 	if crewShort and not rideGoing() then return nil end
+	-- (2.5.1) "Keep driving with clickers offline": listed, but busy (never open: nothing is summoned until they log in)
+	local parked = call("CrewParked") == true
 	-- a runner who is no Warlock and has nobody to summon is not open to riders
 	local chosen = call("Summoners")
 	if not W.IsWarlock() and (type(chosen) ~= "table" or #chosen == 0) then return nil end
@@ -238,7 +240,7 @@ function DR.NetBeacon()
 	-- the driver by itself (away, on a flight, in an instance): nobody is invited then, so riders see paused
 	if call("IsPaused") or call("CanInvite") == false or crewShort or call("AutoPauseReason") ~= nil then
 		state = "paused"
-	elseif call("Busy") then
+	elseif call("Busy") or parked then
 		state = "busy"
 	end
 	local maxGroup = tonumber(call("MaxGroup")) or tonumber(opts().maxGroup) or 5
@@ -534,7 +536,7 @@ local function onRequest(ride)
 		return
 	end
 	-- (driver auto pause) away, on a flight or in an instance: nobody is invited then, so no ride is taken
-	if not call("IsOpen") or call("IsPaused") or call("Lock") ~= nil or call("CrewShort") == true
+	if not call("IsOpen") or call("IsPaused") or call("Lock") ~= nil or call("CrewStops") == true
 		or call("AutoPauseReason") ~= nil then
 		decline(ride, buyer, "closed")
 		return

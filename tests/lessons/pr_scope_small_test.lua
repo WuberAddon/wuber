@@ -91,7 +91,7 @@ T.test("pr-checks small: a docs-only branch runs only the scrub check and prints
 	sh('cd "' .. d .. '" && git add -A && git -c user.name=t -c user.email=t@t commit -qm doc')
 	local out = checks(d, "")
 	ok(out:find("pr-checks: PASS (small change: scrub only)", 1, true), out)
-	ok(out:find("mode=small check=- suite=- transcript=- layout=- scrub=0/- => PASS", 1, true), out)
+	ok(out:find("mode=small check=- suite=- transcript=- layout=- languages=- scrub=0/- => PASS", 1, true), out)
 	ok(out:find("exit=0", 1, true), out)
 	eq(sh('cat "' .. d .. '/calls.txt" 2>/dev/null'), "")
 	ok(sh('cat "' .. d .. '/pycalls.txt"'):find("scrub%-check%.py"), "the scrub check ran")

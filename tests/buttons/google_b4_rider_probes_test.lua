@@ -38,7 +38,7 @@ local function findControl(ctx, row)
 end
 
 local function rowKey(row)
-	return row.srcMatch and (row.id .. " [" .. row.srcMatch .. "]") or row.id
+	return row.srcMatch and (row.id .. " [" .. (row.srcName or row.srcMatch) .. "]") or row.id
 end
 
 for _, row in ipairs(PROBES) do

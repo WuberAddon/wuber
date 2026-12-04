@@ -2,6 +2,7 @@
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
+local SRC = dofile(T.dir .. "/lib/srctext.lua") -- (anchors) the version from Wuber/Core/Base.lua, never a literal
 local ANITA, ANA, BEA, CAL, BOB, TESTCHAR = T.ANITA, T.ANA, T.BEA, T.CAL, T.BOB, T.TESTCHAR
 
 local function key(name)
@@ -9,12 +10,12 @@ local function key(name)
 end
 
 -- guards Wuber/Core/Base.lua:33, Wuber/UI/WhatsNew.lua:59, Wuber/UI/WhatsNew.lua:65, Wuber/UI/WhatsNew.lua:67, Wuber/UI/WhatsNew.lua:68
-test("guards2 b20 mixver 1: W.VERSION is 2.5.0 and WhatsNew carries 2.4.8 and 2.4.9 release notes", function()
+test("guards2 b20 mixver 1: W.VERSION is the files' own and WhatsNew carries 2.4.8 and 2.4.9 release notes", function()
 	local w = T.newWorld()
 	w.asBuilt = true -- (the files' own version, also in a transcript run on a stamped tree)
 	local r = T.rider(w, TESTCHAR, { saved = { Wuber = { whatsNewSeen = "2.4.7" } } })
 	w:advance(6)
-	eq(r.W.VERSION, "2.5.0", "shipped version is 2.5.0")
+	eq(r.W.VERSION, SRC.version(), "shipped version is the one Wuber/Core/Base.lua says")
 
 	local WN = r.W.Mod("UI.WhatsNew")
 	local n248 = WN and WN.NOTES and WN.NOTES["2.4.8"]

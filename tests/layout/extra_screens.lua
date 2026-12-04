@@ -921,6 +921,32 @@ function X.install(L, W)
 			end
 		end
 	end
+	-- (2.5.1) the Drive console's close-window line, the parked and the relog wait lines: scenes in their own file
+	do
+		local src = debug and debug.getinfo and debug.getinfo(1, "S").source or ""
+		local dir = src:match("^@(.*)[/\\]")
+		local ch = dir and loadfile(dir .. "/clickers_offline_screens.lua")
+		if ch then
+			local okx, J = pcall(ch)
+			if okx and type(J) == "table" and J.install then
+				local oki, ids = pcall(J.install, L, W)
+				if oki and type(ids) == "table" then for _, id in ipairs(ids) do added[#added + 1] = id end end
+			end
+		end
+	end
+	-- (2.5.2) the rider's wait line while the driver relogs a clicker: a scene in its own file
+	do
+		local src = debug and debug.getinfo and debug.getinfo(1, "S").source or ""
+		local dir = src:match("^@(.*)[/\\]")
+		local ch = dir and loadfile(dir .. "/rider_wait_screens.lua")
+		if ch then
+			local okx, J = pcall(ch)
+			if okx and type(J) == "table" and J.install then
+				local oki, ids = pcall(J.install, L, W)
+				if oki and type(ids) == "table" then for _, id in ipairs(ids) do added[#added + 1] = id end end
+			end
+		end
+	end
 	-- (decisions N) the "What Wuber sends" row and the Undo toast: scenes in their own file
 	do
 		local src = debug and debug.getinfo and debug.getinfo(1, "S").source or ""

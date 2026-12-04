@@ -90,7 +90,9 @@ DR.OPT_DEFAULTS = {
 -- notes go to this driver's own crew windows, Drive.Book)
 -- (localisation) writeEnglish: on a translated client, Wuber's own whispers and group lines go out in English
 -- (Drive.Chat's DR.WritesEnglish; off by default, never shared with the crew)
-DR.OPT_LATE = { cutRule = "clicks", cutCaster = 40, watchBounty = true, showPass = false, shareNotes = true, writeEnglish = false }
+-- (2.5.1) clickersOffline: "Keep driving with clickers offline" (Drive.Service's DR.CrewParked; off by default, power users)
+DR.OPT_LATE = { cutRule = "clicks", cutCaster = 40, watchBounty = true, showPass = false, shareNotes = true, writeEnglish = false,
+	clickersOffline = false }
 
 function DR.Opt(key)
 	local v = DR.opts()[key]
