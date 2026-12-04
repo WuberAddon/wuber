@@ -183,3 +183,26 @@ test("locale rounds t: a Russian settings heading keeps its first letter whole (
 	ok(#c:findText("^Inviting$", true) > 0, "English: the heading's first letter upper-cased as before")
 	T.clean(w)
 end)
+
+-- W.PlaceLabel on a client whose map names Winterspring with the given name (the German WoW Forever client: English)
+local function zoneLabel(loc, clientName)
+	local w, c = client(loc)
+	local maps = c.env.C_Map
+	local real = maps.GetMapInfo
+	maps.GetMapInfo = function(id)
+		if id == 1452 then return { mapID = 1452, name = clientName, mapType = 3, parentMapID = 1414, flags = 0 } end
+		return real(id)
+	end
+	local text = c.W.PlaceLabel("Winterspring")
+	maps.GetMapInfo = real
+	T.clean(w)
+	return text
+end
+
+test("locale rounds t: a zone the German client names in English (Winterspring) shows Wuber's German word", function()
+	eq(zoneLabel("deDE", "Winterspring"), "Winterquell", "German client answering in English")
+	eq(zoneLabel("deDE", "Winterquell"), "Winterquell", "German client answering in German")
+	eq(zoneLabel("ruRU", "Зимние Ключи"), "Зимние Ключи", "Russian: the client's own name")
+	eq(zoneLabel("frFR", "Berceau-de-l'Hiver"), "Berceau-de-l'Hiver", "French: the client's own name")
+	eq(zoneLabel(nil, "Winterspring"), "Winterspring", "English: the English name, the identity")
+end)

@@ -3550,6 +3550,7 @@ L["%d trip"] = "%d trayecto"
 L["%d trips"] = "%d trayectos"
 L["Searching..."] = "Buscando..."
 L["usual hours, 24-hour clock: %d-%d"] = "%d-%d h"
+L["zone: Winterspring"] = "Cuna del Invierno"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (aún no hay suficiente gente allí para hacer clic en el portal)."

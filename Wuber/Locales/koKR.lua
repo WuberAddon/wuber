@@ -3550,6 +3550,7 @@ L["BINDING_NAME_CLICK WuberDriveButton:LeftButton"] = "BINDING_NAME_CLICK WuberD
 -- L["%d trips"] = "%d trips"
 -- L["Searching..."] = "Searching..."
 -- L["usual hours, 24-hour clock: %d-%d"] = "usual hours, 24-hour clock: %d-%d"
+-- L["zone: Winterspring"] = "zone: Winterspring"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (그곳에 차원문을 클릭할 사람이 아직 부족합니다)."

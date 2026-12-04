@@ -3614,6 +3614,7 @@ L["%d trips"] = "%d поездок"
 L["plural few: %d trips"] = "%d поездки"
 L["Searching..."] = "Поиск..."
 L["usual hours, 24-hour clock: %d-%d"] = "%d:00-%d:00"
+L["zone: Winterspring"] = "Зимние Ключи"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (там пока недостаточно людей, чтобы кликнуть по порталу)."
