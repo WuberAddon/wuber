@@ -4,6 +4,7 @@
 -- API: W.Drive, DR.refusals, DR.adPosted, DR.IsOpen, DR.Selling, DR.Mode, DR.RaidOn, DR.IsPaused,
 --   DR.AutoPauseReason, DR.AutoPauseLine, DR.AutoPauseCheck (driver auto pause),
 --   DR.CREW_NEED, DR.CREW_LINE, DR.CrewHere, DR.CrewShort, DR.CrewOffline (Open needs the crew, 2.4.8),
+--   DR.CrewWaitLine (2.5.1: a crew member relogging),
 --   DR.SetOpen, DR.SetPaused, DR.SetPrice, DR.SetDest, DR.SetService, DR.SetCaster, DR.NameOf,
 --   DR.Summoners, DR.SetSummoners, DR.AddSummoner, DR.RemoveSummoner, DR.SetOpt, DR.CastOrder,
 --   DR.MainCaster, DR.CanCast, DR.MayCast, DR.NextCaster, DR.Payee, DR.PayeeHasApp, DR.WhoIs,
@@ -112,6 +113,20 @@ end
 function DR.CrewOffline(key)
 	local unit = key and DR.units[key]
 	return unit ~= nil and DR.Online(unit) == false
+end
+
+-- (2.5.1) A crew member who logs out to relog (or to move to another zone) stays in the group, offline. The open
+-- driver stays paused for the crew (nobody can click for them), but the Drive screen says whom it waits for and that
+-- it goes on by itself (the queue timer looks every second), not "invite them". nil unless open and short with every
+-- missing clicker one of those offline members (one who left the group still gets DR.CREW_LINE).
+function DR.CrewWaitLine()
+	if not DR.IsOpen() or not DR.CrewShort() then return nil end
+	local names = {}
+	for _, m in ipairs(DR.Crew()) do
+		if m.here and not m.me and DR.CrewOffline(m.key) then names[#names + 1] = W.Short(m.name) end
+	end
+	if #names == 0 or DR.CrewHere() + #names < DR.CREW_NEED then return nil end
+	return W.Lf("Waiting for %s to come back online: driving goes on by itself.", table.concat(names, ", "))
 end
 
 -- Sell mode with fewer than DR.CREW_NEED of the crew in my group: Open is refused, and while open nothing is
