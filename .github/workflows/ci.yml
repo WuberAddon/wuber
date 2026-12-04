@@ -1,4 +1,4 @@
-# Checks on every pull request and on pushes to main. Needs no secrets and starts no AI tool.
+# Checks on every pull request and on pushes to main and to the long 2.6.0 branch (claude/look-260). Needs no secrets and starts no AI tool.
 # Needs a real Lua 5.1 (LuaJIT is NOT a substitute: tests/README.md). Ubuntu's lua5.1 package is PUC-Rio 5.1.5
 # (installed in a few seconds; nothing to build or cache).
 # tools/contract-check.py is left out on purpose: it reads recordings that are not in this repository.
@@ -8,8 +8,8 @@
 # Every job starts with the merge-check step (.github/actions/merge-check): it prints the tested commit and warns (never fails) when a pull request's merge commit is stale.
 # Which jobs run for which event (the required check is "all-checks"; do not rename it):
 #   pull_request (also Dependabot)     quick, quick-changed, suite x4, layout x3, layout-extra, layout-languages, all-checks
-#   push to main, workflow_dispatch,   quick, suite x4, layout x3, layout-extra, layout-languages, all-checks (waits for every job)
-#   nightly schedule (03:17 UTC)       (quick-changed is skipped: it only makes sense for a pull request)
+#   push to main or claude/look-260,   quick, suite x4, layout x3, layout-extra, layout-languages, all-checks (waits for every job)
+#   workflow_dispatch, nightly         (quick-changed is skipped: it only makes sense for a pull request)
 # Every pull request gets the FULL suite here: hosted runners are free for a public repository and pull requests run side by side,
 # so a branch that only adds tests can skip the local full suite (tools/pr-checks.sh picks its fast gate by itself).
 #   quick          scrub check + its tests, public-text check of the release files and the PR text, check.lua (which also fails on forbidden calls)   (about 1 minute)
@@ -29,7 +29,7 @@ name: checks
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, claude/look-260]
   workflow_dispatch:
   schedule:
     - cron: "17 3 * * *"
