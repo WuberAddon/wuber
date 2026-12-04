@@ -49,7 +49,6 @@ local EXPECTED_RED = {
 	["share (Ride)|Share after combat|frFR"] = "164 / 62",
 	["share (Ride)|Share after combat|koKR"] = "80 / 62",
 	["share (Ride)|Share after combat|ptBR"] = "193 / 84",
-	["share (Ride)|Share after combat|ruRU"] = "124 / 76",
 	["share (Ride)|Share after combat|zhCN"] = "73 / 62",
 	["share (Ride)|Share after combat|zhTW"] = "73 / 62",
 	["share (Ride)|Share|esES"] = "65 / 65",
