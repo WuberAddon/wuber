@@ -248,6 +248,12 @@ local function fits(loc, W, s)
 	return okF, why
 end
 
+-- drop the clients and fonts made so far (a test that measures makes its own; a client lives for one test)
+local function forget()
+	for _, cl in pairs(clients) do if T.clean then pcall(T.clean, cl.w) end end
+	clients, fontCache = {}, {}
+end
+
 local function slotKey(s) return s.file .. " | " .. s.key end
 
 local scanned
@@ -273,6 +279,18 @@ test("text fit slots: the scan finds the kit's slots with their typed boxes (Ski
 	eq(reset and reset.w, 150, "Reset width") eq(reset and reset.lines, 2, "two lines at 34 high")
 	ok(by["UI/Rider/Confirm.lua | Request summon"] and by["UI/Rider/Confirm.lua | Request summon"].kind == "main", "Request summon is a main button slot")
 	ok(#sc.slots >= 60, "at least 60 slots, got " .. #sc.slots)
+end)
+
+test("text fit slots: a pill is measured at its largest size, not its typed width (the German words in the Coach's 90-wide Skip tips)", function()
+	local sc = slotsOnce()
+	local skip
+	for _, s in ipairs(sc.slots) do if slotKey(s) == "UI/Coach.lua | Skip tips" then skip = s end end
+	ok(skip, "the Coach's Skip tips pill is a slot")
+	if not skip then return end
+	local okF, why = fits("deDE", client("deDE").W, skip)
+	-- (a client lives for one test: the next test makes its own)
+	forget()
+	ok(okF, "deDE Skip tips fits the pill at its largest size: " .. tostring(why))
 end)
 
 test("text fit slots: every slot fits in the nine languages with the margin, or is on the known list (and still fails)", function()
