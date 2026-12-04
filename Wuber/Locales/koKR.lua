@@ -1790,6 +1790,8 @@ L["New Clickers tab: a Warlock whose crew is short can ask for clickers, and you
 L["Drivers: while a clicker relogs, Wuber says whom you are waiting for, and driving goes on by itself once they are back online."] = "기사: 클릭 도우미가 재접속하는 동안 Wuber가 누구를 기다리는지 알려 주고, 다시 접속하면 운행이 저절로 이어집니다."
 L["Drivers: you can close the Wuber window while you host. The big button stays on screen."] = "기사: 서비스 중에도 Wuber 창을 닫아도 됩니다. 큰 버튼은 화면에 남습니다."
 L["For power users, off by default: in Advanced mode, Settings, Driving has \"Keep driving with clickers offline\"."] = "숙련자용, 기본값은 꺼짐: 고급 모드의 설정 > 운행에 \"클릭 도우미가 오프라인이어도 계속 운행\"이 있습니다."
+L["Clickers in a crew: Earnings now shows your own share of this shift, also with Advanced mode off."] = "크루의 도우미: 이제 고급 모드가 꺼져 있어도 수입에서 이번 근무의 내 몫을 볼 수 있습니다."
+L["Public chat: \"wtb tp\" now counts as a summon request, and \"wts tp\" as a summon seller."] = "공개 채팅: 이제 \"wtb tp\"는 소환 요청으로, \"wts tp\"는 소환 판매자로 인식됩니다."
 L["What's new card: not in combat."] = "새 소식 카드: 전투 중에는 표시하지 않습니다."
 L["What's new card: not during a cinematic."] = "새 소식 카드: 영상 재생 중에는 표시하지 않습니다."
 L["What's new card: shows a few seconds after login."] = "새 소식 카드: 접속 몇 초 뒤에 표시됩니다."

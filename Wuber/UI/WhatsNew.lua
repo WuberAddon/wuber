@@ -78,6 +78,11 @@ notes["2.5.1"] = {
 	W.L["Drivers: you can close the Wuber window while you host. The big button stays on screen."],
 	W.L["For power users, off by default: in Advanced mode, Settings, Driving has \"Keep driving with clickers offline\"."],
 }
+notes["2.5.2"] = {
+	title = W.L["What's new in Wuber 2.5"],
+	W.L["Clickers in a crew: Earnings now shows your own share of this shift, also with Advanced mode off."],
+	W.L["Public chat: \"wtb tp\" now counts as a summon request, and \"wts tp\" as a summon seller."],
+}
 notes["2.4.2"] = notes["2.4.3"] -- the same card for a 2.4.2 build (no new words; 2.4.3 only fixes and polishes)
 end)
 
