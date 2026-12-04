@@ -108,7 +108,8 @@ local function buildMinimap()
 	local b = CreateFrame("Button", "WuberMinimapButton", Minimap)
 	ui.minimap = b
 	b:SetSize(32, 32)
-	b:SetFrameStrata("MEDIUM")
+	-- above the window (HIGH): a window dragged over the minimap must not swallow the click that closes it
+	b:SetFrameStrata("DIALOG")
 	b:SetFrameLevel(8)
 	b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	b:RegisterForDrag("LeftButton")
