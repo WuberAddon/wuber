@@ -272,21 +272,20 @@ local function pillText(h)
 	return "sub", "medium"
 end
 
--- (wave 4) T.GrowPill(pill): a one-line pill whose label is still too wide after T.Fit's smallest size (a long word in
--- another language) grows to hold it, from the width it was given (the minimum). Only while Wuber shows another language: an
--- English pill keeps the width it was given, whatever the game measures. Not automatic: a caller calls it where the pill has room to grow (its neighbours sit clear of the new width).
+-- (wave 4) T.GrowPill(pill): a one-line pill whose label is too wide (a long word in another language) grows to hold it, from
+-- the width it was given (the minimum). Only while Wuber shows another language: an English pill keeps the width it was given.
+-- (text fit) Now a call of the fit rule (T.Box, T.Fit in Theme.Tokens): every T.Pill is bound to its label already, so this
+-- only fits it again (and binds a pill made some other way).
 function T.GrowPill(b)
 	local h = tonumber((b:GetHeight())) or 0
 	local fs = b.label
 	if h >= 34 or type(fs) ~= "table" or not fs.wuberBase then return end
 	if not (W.Locale and W.Locale.Active and W.Locale.Active()) then return end
-	local text = fs.wuberText
-	if type(text) ~= "string" or text == "" then return end
-	local need = math.ceil(T.TextWidth(fs, text) * 1.08) + h
-	local have = tonumber((b:GetWidth())) or 0
-	if need > have + 1 then
-		b:SetWidth(need)
-		fs.wuberRoom = need - h
+	if fs.wuberBox then
+		fs.wuberBox.min, fs.wuberBox.keep = tonumber((b:GetWidth())) or fs.wuberBox.min, nil
+		T.Fit(fs)
+	else
+		T.Box(fs, b, { min = tonumber((b:GetWidth())) or 0, pad = h })
 	end
 end
 
@@ -308,6 +307,8 @@ function T.Pill(parent, text, style, w, h, name, template)
 	-- a long label wraps onto two lines in a tall pill, else it shrinks a little (T.Fit)
 	b.label.wuberRoom = w - h
 	if h >= 34 then b.label.wuberLines = 2 end
+	-- (text fit) the label is bound to the pill: in another language the pill grows from w, then wraps (34 high and up)
+	T.Box(b.label, b, { min = w, pad = h, lines = h >= 34 and 2 or 1 })
 	b.label:SetText(text or "")
 	-- remember a label colour a screen sets directly, so the next hover or press repaints with it
 	local rawSetColour = b.label.SetTextColor
@@ -373,6 +374,8 @@ function T.MainButton(parent, label, opts)
 	b:SetPoint("BOTTOMLEFT", parent, "BOTTOMLEFT", M.side, opts.foot or M.foot)
 	b:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -M.side, opts.foot or M.foot)
 	b:SetHeight(M.h)
+	-- (text fit) bound with its own width as the minimum; anchored at both sides, so it wraps rather than grows
+	T.Box(b.label, b, { min = tonumber((b:GetWidth())) or 0, pad = M.h, lines = 2 })
 	-- the words of the main button are bold on every screen, and stay bold through SetLabel and SetStyle
 	local function bold()
 		if b.label.wuberWeight ~= "bold" then T.SetFont(b.label, "body", "bold") end
@@ -1075,6 +1078,18 @@ function T.Segmented(parent, choices, value, onChange, width, height, opts)
 			need[i] = (tonumber(T.MeasureText(ch.label, pillText(ph))) or 0) * 1.05 + sidePad * 2 + 2
 			sum = sum + need[i]
 		end
+		-- (text fit) in another language each segment also asks the game's measure (T.FitWidth), and the set grows to hold them
+		if W.Locale and W.Locale.Active and W.Locale.Active() then
+			sum = 0
+			for i, ch in ipairs(choices) do
+				need[i] = math.max(need[i], (tonumber(T.FitWidth(nil, ch.label, pillText(ph))) or 0) + sidePad * 2 + 2)
+				sum = sum + need[i]
+			end
+			if sum > width - 4 then
+				width = math.ceil(sum + 4)
+				s:SetWidth(width)
+			end
+		end
 		local spare = (width - 4 - sum) / math.max(1, n)
 		for i = 1, n do widths[i] = spare >= 0 and need[i] + spare or need[i] * (width - 4) / sum end
 	end
@@ -1089,6 +1104,8 @@ function T.Segmented(parent, choices, value, onChange, width, height, opts)
 			b.label.wuberRoom = bw_i - sidePad * 2
 			b.label:SetText(ch.label or "")
 		end
+		-- (text fit) a segment never grows into its neighbour: its box is its own width (it wraps, shrinks or reports)
+		T.Box(b.label, b, { min = bw_i, grow = false, pad = sidePad * 2 })
 		b:SetPoint("LEFT", s, "LEFT", x, 0)
 		x = x + bw_i
 		b.value = ch.value
