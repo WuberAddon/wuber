@@ -47,9 +47,7 @@ end)
 
 -- the known findings: { locales, screens, a text of the report line }
 local KNOWN = {
-	{ "deDE", "console_open", 'label "Überspringen"', "pill: runs out of its own button", "the Skip pill (the Russian round's twin: the German round's Skip pill, Build.lua:392-398)" },
-	{ "ruRU", "messages", 'title "Приветствие"', "cut: cut short", "the Messages list row title has a 4 px box (T.TextWidth is 0 off Inter)" },
-	{ "ruRU", "settings_driving", "tofu: invalid UTF-8 at byte 1", "tofu: invalid UTF-8 at byte 1", "the first letter of a Settings heading is cut in two (Settings/Rows.lua:144)" },
+	{ "ruRU", "messages", 'when "первому пассаж', "cut: cut short", "the Messages list row's when-text is cut short (Messages.lua:391)" },
 	{ "zhCN", "earnings_heatmap", "tofu: U+2013", "tofu: U+2013", "an en dash is not in the model of ARKai_T (GB2312): a guess about the real font" },
 	{ "ruRU", "home", 'line "Водители сами з', "cut: cut short", "the tip line on Home is cut short (ListBar.lua:150)" },
 }

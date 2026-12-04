@@ -6,18 +6,14 @@
 local TITLE = "Messages list: the row title takes its width from T.TextWidth, which is 0 off Inter (Wuber/UI/Driver/Messages.lua: title box 4 px), so the title is cut to nothing"
 return {
 	known = {
-		["LNG-6"] = {
-			deDE = "the Skip pill is 58 px wide and \"\195\156berspringen\" is about 85 px: the word runs past its pill (Wuber/UI/Driver/Build.lua; the same as the game's deDE round)",
-		},
+		["LNG-3"] = { deDE = "the addon now shows the game's German name \"Winterquell\" for Winterspring, but the test data (tests/lib/locales/deDE.lua) still has \"Winterspring\", so the fake client's names disagree (the game's deDE round saw Winterquell)" },
 		["LNG-7"] = {
 			ruRU = TITLE .. " (the game's ruRU round saw the same)",
 			koKR = TITLE .. " (offline only: no Korean client has run in the game)",
 			zhCN = TITLE .. " (offline only: no Chinese client has run in the game)",
-			zhTW = TITLE .. " (offline only: no Chinese client has run in the game)",
 		},
 	},
 	gameOnly = {
-		["LNG-3"] = { deDE = "Winterspring did not change in the game's German names (\"Winterquell\" there); the test data (tests/lib/locales/deDE.lua) has \"Winterspring\", so the fake cannot show it" },
 		["LNG-8"] = {
 			deDE = "\"Auf Standard zur...\" cut on the folded Messages editor in the game; the fake lays it out whole on two lines (no cause in the code or the models)",
 			esES = "\"Restablecer valor...\" cut on the folded Messages editor in the game; the fake lays it out whole on two lines",
