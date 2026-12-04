@@ -55,7 +55,7 @@ U.HUNT_ALLOW = {
 	-- (2.4.2 merge) hunt's "Report a bug over the Ride page's button" allowance (job 097) is left out: it masks E3b-01, a real
 	-- regression the guard tests/v24/e3b11c_layout_allow_test.lua keeps failing
 	{ kind = "boxes", key = "^Confirm%.lua:648", detail = "half over Confirm%.lua:697", reason = "Finding your driver: the level chip lies at the corner of the radar's empty square holder (Confirm.lua:697); the rings are round and do not reach it" },
-	{ kind = "boxes", key = "^Phone%.lua:175", detail = "half over Confirm%.lua:697", reason = "Finding your driver: the fold button lies over the corner of the radar's empty square holder (Confirm.lua:697)" },
+	{ kind = "boxes", key = "^Phone%.lua:268", detail = "half over Confirm%.lua:697", reason = "Finding your driver: the fold button lies over the corner of the radar's empty square holder (Confirm.lua:697)" },
 	{ kind = "boxes", key = "^Window%.lua:672", detail = "half over Confirm%.lua:697", reason = "Finding your driver: the close button lies over the corner of the radar's empty square holder (Confirm.lua:697)" },
 	{ kind = "boxes", key = "^Window%.lua:710", detail = "half over Confirm%.lua:697", reason = "Finding your driver: the gear lies over the corner of the radar's empty square holder (Confirm.lua:697)" },
 	{ kind = "boxes", key = "^Window%.lua:672", detail = "half over Confirm%.lua:213", reason = "Confirm: the destination pin (Confirm.lua:213) is placed on the map strip by the route; the header's close button lies over the map strip" },

@@ -217,9 +217,9 @@ local CROSSFADE = { emptycue = true, boxes = true, under = true, windows = true,
 local function layoutCheck(ctx, force)
 		local c = ctx.me
 		if not (c and c.alive) then return end
-		-- the splash ("Summons, on demand") covers the whole window for 1.2 s after the phone opens (Phone.lua:88-100, ends by itself): the
+		-- the splash ("Summons, on demand") covers the whole window for 1.2 s after the phone opens (Phone.lua:169-100, ends by itself): the
 		-- page under it is not judged while it is up. It is still up while it fades out: EndSplash clears splashing at the START of the
-		-- 0.4 s fade (Phone.lua:72-82), and the fade hides the frame at its end (A.FadeOut), so "shown" covers the fade and no longer.
+		-- 0.4 s fade (Phone.lua:152-82), and the fade hides the frame at its end (A.FadeOut), so "shown" covers the fade and no longer.
 		local kitUI
 		pcall(function() kitUI = ctx:mod("UI.Kit").ui end)
 		if kitUI and (kitUI.splashing or (kitUI.splash and kitUI.splash:IsShown())) then return end
@@ -279,7 +279,7 @@ local function layoutCheck(ctx, force)
 		end
 		for key in pairs(seenFx) do if not live[key] then seenFx[key] = nil end end
 		-- (1) the clamp gap. The real game keeps a window with SetClampedToScreen(true) on the screen (Window.lua:415, the clamp rect
-		-- Phone.lua:234 keeps the whole handset on it); the fake game only stores the flag and never moves the frame, so a phone saved
+		-- Phone.lua:327 keeps the whole handset on it); the fake game only stores the flag and never moves the frame, so a phone saved
 		-- far off the screen (pos=offscreen) or an island 2 to 6 px over the top edge shows as "off screen" here and cannot in the game.
 		-- THIS IS A GAP IN THE FAKE GAME, NOT A PASS: only what lies inside a clamped frame is left out; anything else that is off the
 		-- screen is still reported.
@@ -831,7 +831,7 @@ P{ id = "universal.saved_roundtrip", kind = "always", text = "What Wuber saves s
 --   * the clock text (hh:mm, "19:33"): the phone's status bar clock changes with game time, a /reload takes none but the settle does
 --   * "TIP n OF m", the tip card text and its buttons (Next tip, Skip tips, Hide this tip): the tip tour re-offers after a reload on purpose
 --   * Wuber's signal bars and "Ping drivers" countdown numbers: they run live
---   * the splash caption "Summons, on demand" (Phone.lua:65): the splash plays only just after the phone opens
+--   * the splash caption "Summons, on demand" (Phone.lua:66): the splash plays only just after the phone opens
 --   * for a window that is not a rider's (crew, driver) or one whose driver is an old Wuber: the drivers list refills with the next
 --     beacon (every 60 s +- 10: Net/Base.lua BEACON_EVERY), so the check waits 75 s there instead of 15 (a rider's Q is answered at once)
 local function normText(t)
@@ -861,7 +861,7 @@ local function sees(ctx, skipBig)
 		-- (the bird card and toasts stay a few seconds by design, e.g. the bird card 6 s: gone after the 15 s the reload waits)
 		local nm = E.nameOf(t.obj)
 		if nm:find("^Bird%.lua:") or nm:find("^Toasts%.lua:") then n = nil end
-		-- (the splash caption "Summons, on demand" plays for the first moments after the phone opens (Phone.lua:65): over after the reload's wait)
+		-- (the splash caption "Summons, on demand" plays for the first moments after the phone opens (Phone.lua:66): over after the reload's wait)
 		if nm:find("^Phone%.lua:") and t.text == "Summons, on demand" then n = nil end
 		-- (every text of the tip card and the coach marks: the tip tour re-offers after a reload on purpose, as the header says for "TIP n OF m")
 		if nm:find("^Tips%.lua:") or nm:find("^Coach%.lua:") or nm:find("^WuberTipCard") then n = nil end

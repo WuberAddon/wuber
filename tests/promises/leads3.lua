@@ -135,7 +135,7 @@ return function(Hunt)
 		id = "leads.c136_toast_dodges_closed_phone",
 		area = "Toasts",
 		text = "With Wuber closed, a toast appears in its usual place at the top of the screen, not moved aside for a window that is not there.",
-		source = "Google lead C136: UI/Toasts.lua:243-251 (toasts only dodge the open window) vs UI/Phone.lua:228-233 (ui.phone is a child that stays shown when the window closes)",
+		source = "Google lead C136: UI/Toasts.lua:243-251 (toasts only dodge the open window) vs UI/Phone.lua:321-233 (ui.phone is a child that stays shown when the window closes)",
 		kind = "scenario",
 		needs = { phone = "closed", size = "1920x1080@1.5", combat = "no" },
 		check = function(ctx)

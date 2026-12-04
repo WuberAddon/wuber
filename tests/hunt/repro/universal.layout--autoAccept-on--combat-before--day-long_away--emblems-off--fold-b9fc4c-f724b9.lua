@@ -52,7 +52,7 @@ os.exit(Hunt.repro({
 	steps = {
 		{ args = {}, id = "escape" },
 		{ args = { key = "||WuberMinimapButton", ord = 1 }, id = "click" },
-		{ args = { key = "|Unfold|Phone.lua:173 Button", ord = 1 }, id = "click" },
+		{ args = { key = "|Unfold|Phone.lua:266 Button", ord = 1 }, id = "click" },
 		{ args = { scale = 0.80000000000000004 }, id = "scale" },
 		{ args = { secs = 1 }, id = "wait" },
 		{
@@ -190,7 +190,7 @@ os.exit(Hunt.repro({
 		{ args = { secs = 1 }, id = "wait" },
 		{ args = { scale = 2 }, id = "scale" },
 		{ args = { secs = 1 }, id = "wait" },
-		{ args = { key = "|Close Wuber|Phone.lua:332 Button", ord = 1 }, id = "click" },
+		{ args = { key = "|Close Wuber|Phone.lua:425 Button", ord = 1 }, id = "click" },
 		{ args = { secs = 10 }, id = "wait" },
 		{
 			args = { key = "Paused nobody new is invited: tap Resume|The big button|WuberDriveButton", ord = 1 },
