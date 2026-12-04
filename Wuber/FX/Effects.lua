@@ -1,7 +1,7 @@
 -- Module: FX.Effects
 -- Purpose: the effects engine: art tables, the shared driver frame, flipbooks, crowns and badges, layered
 --   screen effects, optional models (FX.Play, FX.Fullscreen, FX.Crown, FX.Badge...).
--- API: W.FX, FX.BADGE_IDS, FX.BadgeFirst, FX.TITLE_IDS, FX.TitleFirst, FX.TitleForRung, FX.TETHER_MOODS, FX.Tether,
+-- API: W.FX, FX.BADGE_IDS, FX.BadgeFirst, FX.TITLE_IDS, FX.TitleFirst, FX.TitleForRung,
 --   FX.TitleEmblem, FX.MyTitle, FX.Clip, FX.SheetInfo, FX.BookInfo, FX.Hash, FX.Mode, FX.FrameCoords, FX.TryNative, FX.Crown, FX.Badge,
 --   FX.Flipbook, FX.Has, Handle:Stop, Handle:IsPlaying, FX.Play, FX.Fullscreen, FX.StopAll, FX.Refresh,
 --   FX.Stats, FX.Model, FX.Goldify (the *_gold effects: portal_open_gold, portal_loop_gold, arrival_gold)
@@ -64,8 +64,8 @@ local SHEETS = {
 	portal_loop_gold = { file = "portal_loop_gold", w = 512, h = 512, cell = 128, cols = 4, blend = "ADD" },
 	arrival_gold = { file = "arrival_gold", w = 1024, h = 512, cell = 128, cols = 8, blend = "ADD" },
 	coins = { file = "parts", w = 512, h = 256, cell = 64, cols = 8, y0 = 192, blend = "BLEND" },
-	-- the arcane pack (tools/make_fx.py --arcane: rift, wisps, hourglass, title emblems, portal key, tether;
-	-- tools/fx_arcane.py --arcane2: summon, soulshard, constellation). Cell sizes include the 2 px gutter; lazy like the rest
+	-- the arcane pack (tools/make_fx.py --arcane: rift, wisps, hourglass, title emblems, portal key;
+	-- tools/fx_arcane.py --arcane2: summon, soulshard). Cell sizes include the 2 px gutter; lazy like the rest
 	summon = { file = "summon", w = 1024, h = 512, cell = 96, cols = 10, blend = "ADD" },
 	dimensional_rift = { file = "dimensional_rift", w = 512, h = 512, cell = 84, cols = 6, blend = "ADD" },
 	wisp_swarm = { file = "wisp_swarm", w = 512, h = 256, cell = 84, cols = 6, blend = "ADD" },
@@ -73,9 +73,6 @@ local SHEETS = {
 	title_emblems = { file = "title_emblems", w = 512, h = 512, cell = 64, cols = 8, blend = "BLEND" },
 	portal_key = { file = "portal_key", w = 512, h = 256, cell = 64, cols = 8, blend = "BLEND" },
 	soulshard = { file = "soulshard", w = 512, h = 256, cell = 64, cols = 8, blend = "BLEND" },
-	constellation = { file = "constellation", w = 512, h = 128, cell = 64, cols = 8, blend = "ADD" },
-	-- the tether is an atlas, not a grid: four 256x64 strips that repeat across (u), then eight 64x64 caps (FX.Tether)
-	arcane_tether = { file = "arcane_tether", w = 256, h = 512, cell = 256, cols = 1, blend = "ADD", wrapH = "REPEAT" },
 }
 
 -- Badge ids (W.BADGES, NET) -> their run of ten frames in badges.tga (row-major)
@@ -107,8 +104,6 @@ BOOKS.wisp_swarm = { sheet = "wisp_swarm", first = 0, count = 16, fps = 18, loop
 BOOKS.hourglass = { sheet = "hourglass", first = 0, count = 24, fps = 12, loop = true, fullOnly = true }
 BOOKS.portal_key = { sheet = "portal_key", first = 0, count = 24, fps = 16, loop = true, fullOnly = true }
 BOOKS.soulshard = { sheet = "soulshard", first = 0, count = 32, fps = 16, loop = true, fullOnly = true }
-BOOKS.constellation = { sheet = "constellation", first = 0, count = 16, fps = 16, loop = true, overlay = true }
-BOOKS.arcane_tether = { sheet = "arcane_tether", first = 0, count = 1, fps = 20, loop = true, fullOnly = true, tether = true }
 
 -- Driver titles (W.RANKS rung 1..5, then the founder's own) -> their run of ten frames in title_emblems.tga
 local TITLE_FIRST = { learner = 0, cabbie = 10, black_cab = 20, chauffeur = 30, knowledge = 40, founder = 50 }
@@ -193,7 +188,7 @@ end
 
 local function setTex(tex, file, blend, wrapH)
 	local path = MEDIA .. file
-	-- outside its edges a texture is clear: a turned sprite never shows a smeared border (the tether's strip repeats across)
+	-- outside its edges a texture is clear: a turned sprite never shows a smeared border (wrapH: a sheet that repeats across)
 	local ok = pcall(tex.SetTexture, tex, path, wrapH or "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
 	if not ok then pcall(tex.SetTexture, tex, path) end
 	if blend and tex.SetBlendMode then pcall(tex.SetBlendMode, tex, blend) end
@@ -320,7 +315,7 @@ applyFrame = function(book)
 		setTex(book.tex, sh.file, book.blend or sh.blend, sh.wrapH)
 		book.texSet = true
 	end
-	if book.nativeOn or def.tether then return end -- (the tether's extra sets its strip) -- the FlipBook animation turns the pages
+	if book.nativeOn then return end -- the FlipBook animation turns the pages
 	local idx = def.first + (floor(book.pos) % def.count)
 	if idx ~= book.shown then
 		book.shown = idx
@@ -682,72 +677,6 @@ function FX.Badge(parent, id, size)
 	return nil
 end
 
--- The arcane tether: a strip that repeats along len (its pattern scrolls on "full" only, on the shared driver: no
--- OnUpdate of its own) between a start and an end cap. mood: arcane | gold | storm | pulse. Click-through, no text.
-local TETHER = {
-	arcane = { sv0 = 0.000, sv1 = 0.125, cu = 0.00, cv0 = 0.500, cv1 = 0.625 },
-	gold = { sv0 = 0.125, sv1 = 0.250, cu = 0.50, cv0 = 0.500, cv1 = 0.625 },
-	storm = { sv0 = 0.250, sv1 = 0.375, cu = 0.00, cv0 = 0.625, cv1 = 0.750 },
-	pulse = { sv0 = 0.375, sv1 = 0.500, cu = 0.50, cv0 = 0.625, cv1 = 0.750 },
-}
-FX.TETHER_MOODS = { "arcane", "gold", "storm", "pulse" }
-local TETHER_SPEED = 1.2 -- repeats a second
-
-local function tetherExtra(book, t, steps)
-	if not book.texSet then return end -- lazy: the caps get the file when the strip does
-	if not book.capsSet then
-		setTex(book.capA, "arcane_tether", "ADD")
-		setTex(book.capB, "arcane_tether", "ADD")
-		book.capsSet = true
-	end
-	local m = TETHER[book.mood] or TETHER.arcane
-	book.capA:SetTexCoord(m.cu, m.cu + 0.25, m.cv0, m.cv1)
-	book.capB:SetTexCoord(m.cu + 0.25, m.cu + 0.5, m.cv0, m.cv1)
-	if steps and steps > 0 and wantsMotion(book) then
-		book.u = ((book.u or 0) + steps * STEP * TETHER_SPEED) % 1
-	end
-	local h = book.h or 20
-	local reps = max(1, (book.len or h) / (h * 4))
-	local u = book.u or 0
-	book.tex:SetTexCoord(u, u + reps, m.sv0, m.sv1)
-end
-
-function FX.Tether(parent, len, h, mood)
-	local ok, res = pcall(function()
-		h = W.Num(h) or 20
-		local book = newBook(parent, "arcane_tether", h, "tether")
-		if not book then return nil end
-		book.h = h
-		book.mood = TETHER[mood] and mood or "arcane"
-		book.tex:ClearAllPoints()
-		book.tex:SetPoint("LEFT", book, "LEFT", 0, 0)
-		book.tex:SetPoint("RIGHT", book, "RIGHT", 0, 0)
-		book.tex:SetHeight(h)
-		book.capA = book:CreateTexture(nil, "ARTWORK", nil, 1)
-		book.capA:SetSize(h, h)
-		book.capA:SetPoint("CENTER", book, "LEFT", 0, 0)
-		book.capB = book:CreateTexture(nil, "ARTWORK", nil, 1)
-		book.capB:SetSize(h, h)
-		book.capB:SetPoint("CENTER", book, "RIGHT", 0, 0)
-		book.extra = tetherExtra
-		book.SetLength = function(self, l)
-			self.len = max(self.h, W.Num(l) or self.h)
-			self:SetSize(self.len, self.h)
-			pcall(refreshBook, self)
-		end
-		book.SetMood = function(self, m)
-			if not TETHER[m] or self.mood == m then return end
-			self.mood = m
-			pcall(refreshBook, self)
-		end
-		book:SetLength(len)
-		return book
-	end)
-	if ok then return res end
-	W.Error("fx tether", res)
-	return nil
-end
-
 -- (arcane pack, driver side) A plain click-through host that cuts its children off at its edges (SetClipsChildren):
 -- an accent laid on a card goes inside it, so a sprite can never hang over the card's edge. No text, no mouse.
 function FX.Clip(parent)
@@ -757,9 +686,9 @@ function FX.Clip(parent)
 	return f
 end
 
--- (arcane pack, driver side) A title emblem with the constellation ring turning behind it, on a plain click-through
--- host with no text: host:SetTitle(id) shows the emblem for an FX.TITLE_IDS id (nil hides the host). The emblem turns
--- on Full only (the badge rule), the ring is drawn on Full only (an overlay). Nothing loads before it is seen.
+-- (arcane pack, driver side) A title emblem on a plain click-through host with no text: host:SetTitle(id) shows the
+-- emblem for an FX.TITLE_IDS id (nil hides the host). The emblem turns on Full only (the badge rule). ringSize only
+-- sizes the host (the star ring once drawn behind the emblem is gone since 2.6.0). Nothing loads before it is seen.
 function FX.TitleEmblem(parent, size, ringSize)
 	local ok, res = pcall(function()
 		size = W.Num(size) or 30
@@ -767,8 +696,6 @@ function FX.TitleEmblem(parent, size, ringSize)
 		local host = CreateFrame("Frame") host:SetParent(parent or UIParent)
 		host:SetSize(max(size, ringSize), max(size, ringSize))
 		call(host, "EnableMouse", false)
-		host.ring = FX.Flipbook(host, "constellation", ringSize)
-		if host.ring then host.ring:SetPoint("CENTER", host, "CENTER", 0, 0) end
 		host.SetTitle = function(self, id)
 			if not (id and TITLE_FIRST[id]) then
 				self:Hide()
@@ -778,7 +705,6 @@ function FX.TitleEmblem(parent, size, ringSize)
 				self.emblem = FX.Flipbook(self, "title_" .. id, size)
 				if self.emblem then
 					self.emblem:SetPoint("CENTER", self, "CENTER", 0, 0)
-					if self.ring then self.emblem:SetFrameLevel((W.Num(self.ring:GetFrameLevel()) or 1) + 1) end
 				end
 			elseif self.titleId ~= id then
 				self.emblem:SetBook("title_" .. id)

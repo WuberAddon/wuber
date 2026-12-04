@@ -1,8 +1,8 @@
--- Tests of the Arcane FX Pack part 1 TGA sheets (dimensional rift, wisp swarm, title emblems, arcane
--- tether, hourglass of stars, portal key; Round 2; art only, not wired into Lua UI).
+-- Tests of the Arcane FX Pack part 1 TGA sheets (dimensional rift, wisp swarm, title emblems, hourglass of stars,
+-- portal key; Round 2; art only, not wired into Lua UI). The arcane tether left the addon in 2.6.0.
 -- Proves: exact dimensions, power-of-two <= 1024, 32-bit uncompressed TGA with 8 alpha bits,
 -- total new texture budget < 7 MB, expected frame counts and content, strict 2 px transparent
--- gutters on every cell, C1 horizontal periodicity on all 4 arcane tether strips + 8 caps,
+-- gutters on every cell,
 -- numeric seamless loop continuity (last -> first step matches mean adjacent step),
 -- edge-dilated BLEND RGB (no black halo fringe), and byte-identity of all 15 existing FX TGAs.
 -- Loaded by tests/run.lua with its helper table T.
@@ -65,7 +65,6 @@ local FLIPBOOKS = {
 
 local ALL_NEW = {
 	{ file = "dimensional_rift.tga",    w = 512, h = 512 },
-	{ file = "arcane_tether.tga",       w = 256, h = 512 },
 	{ file = "wisp_swarm.tga",          w = 512, h = 256 },
 	{ file = "hourglass.tga",           w = 512, h = 256 },
 	{ file = "title_emblems.tga",       w = 512, h = 512 },
@@ -90,7 +89,7 @@ local EXISTING_BASELINE = {
 	["runes_gold.tga"]       = { size = 262162,  a = 23874, b = 2246,  djb = 1913466015 },
 }
 
-test("arcane fx: all 6 part-1 sheets exist, uncompressed 32-bit TGA, power-of-two <= 1024, total < 7 MB", function()
+test("arcane fx: all 5 part-1 sheets exist, uncompressed 32-bit TGA, power-of-two <= 1024, total < 7 MB", function()
 	local total = 0
 	for _, spec in ipairs(ALL_NEW) do
 		local g = tga(FXDIR .. "/" .. spec.file)
@@ -231,89 +230,7 @@ test("arcane fx: all looping flipbooks wrap seamlessly (last -> first delta matc
 	end
 end)
 
-test("arcane fx: arcane_tether.tga (256x512) has 4 C1-periodic mood strips + 8 matched caps with 2 px gutters", function()
-	local g = tga(FXDIR .. "/arcane_tether.tga")
-	ok(g, "arcane_tether.tga reads")
-	eq(g.w, 256, "tether width")
-	eq(g.h, 512, "tether height")
-
-	local function premult(x, y)
-		local r, gr, b, a = pixel(g, x, y)
-		return r * a / 255, gr * a / 255, b * a / 255, a
-	end
-
-	local variants = { "arcane", "gold", "storm", "pulse" }
-	for vi, vname in ipairs(variants) do
-		local y0 = (vi - 1) * 64
-		-- Strict 2 px transparent top/bottom gutter on each 256x64 strip
-		for _, gy in ipairs({ y0, y0 + 1, y0 + 62, y0 + 63 }) do
-			for x = 0, 255 do
-				local _, _, _, a = pixel(g, x, gy)
-				eq(a, 0, string.format("tether %s strip gutter clear at (%d,%d)", vname, x, gy))
-			end
-		end
-
-		-- Visibility & numeric C1 horizontal periodicity check across x=255 -> x=0
-		local stripLit, maxSeamStep, sumSeamStep, sumSeamKink = 0, 0, 0, 0
-		local maxIntStep, sumIntKink, intSamples = 0, 0, 0
-		for y = y0 + 2, y0 + 61 do
-			local r0, g0, b0, a0 = premult(0, y)
-			local r1, g1, b1 = premult(1, y)
-			local rp, gp, bp, ap = premult(255, y)
-			if a0 > 12 or ap > 12 then stripLit = stripLit + 1 end
-			local step = math.max(math.abs(r0 - rp), math.abs(g0 - gp), math.abs(b0 - bp))
-			if step > maxSeamStep then maxSeamStep = step end
-			sumSeamStep = sumSeamStep + step
-			local kink = math.max(
-				math.abs(r0 - 0.5 * (rp + r1)),
-				math.abs(g0 - 0.5 * (gp + g1)),
-				math.abs(b0 - 0.5 * (bp + b1))
-			)
-			sumSeamKink = sumSeamKink + kink
-			for x = 16, 240, 16 do
-				local ra, ga, ba = premult(x - 1, y)
-				local rb, gb, bb = premult(x, y)
-				local rc, gc, bc = premult(x + 1, y)
-				local istep = math.max(math.abs(rb - ra), math.abs(gb - ga), math.abs(bb - ba))
-				if istep > maxIntStep then maxIntStep = istep end
-				local ikink = math.max(
-					math.abs(rb - 0.5 * (ra + rc)),
-					math.abs(gb - 0.5 * (ga + gc)),
-					math.abs(bb - 0.5 * (ba + bc))
-				)
-				sumIntKink = sumIntKink + ikink
-				intSamples = intSamples + 1
-			end
-		end
-		local meanSeamStep = sumSeamStep / 60
-		local meanSeamKink = sumSeamKink / 60
-		local meanIntKink = sumIntKink / intSamples
-		ok(stripLit >= 6, string.format("tether %s strip visible at seam (%d rows)", vname, stripLit))
-		ok(meanSeamStep < 12.0, string.format("tether %s mean seam step %.2f < 12.0", vname, meanSeamStep))
-		ok(maxSeamStep <= maxIntStep + 8.0,
-			string.format("tether %s seam step %.2f <= interior max %.2f", vname, maxSeamStep, maxIntStep))
-		ok(meanSeamKink <= meanIntKink * 1.8 + 1.5,
-			string.format("tether %s seam kink %.2f <= interior kink %.2f", vname, meanSeamKink, meanIntKink))
-
-		-- Matching start & end caps (64x64 each)
-		local cy = 256 + math.floor((vi - 1) / 2) * 64
-		local cx0 = ((vi - 1) % 2) * 128
-		for ci, cname in ipairs({ "start", "end" }) do
-			local cx = cx0 + (ci - 1) * 64
-			local gOk, gx, gy, ga = checkCellGutter(g, cx, cy, 64, 64, 2)
-			ok(gOk, string.format("tether %s_%s cap gutter clear (%s,%s a=%s)",
-				vname, cname, tostring(gx), tostring(gy), tostring(ga)))
-			local lit = 0
-			for dy = 2, 61, 2 do
-				for dx = 2, 61, 2 do
-					local _, _, _, a = pixel(g, cx + dx, cy + dy)
-					if a > 12 then lit = lit + 1 end
-				end
-			end
-			ok(lit >= 12, string.format("tether %s_%s cap visible (%d lit samples)", vname, cname, lit))
-		end
-	end
-end)
+-- (2.6.0, N1) the arcane tether left the addon (tests/fx/look_removed_test.lua): its strip and cap checks went with it
 
 test("arcane fx: all 15 existing Wuber/Media/fx TGA sheets are byte-identical to baseline", function()
 	for name, want in pairs(EXISTING_BASELINE) do

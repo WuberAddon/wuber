@@ -287,8 +287,8 @@ end
 -- /wuber test: what this client supports, each call under pcall
 ---------------------------------------------------------------------------
 
-local MEDIA = { "icon", "arc", "back", "badge", "check", "circle", "close", "fade", "glow", "gradient",
-	"header", "mapbg", "minimap", "pill", "pin", "portal", "pulse", "radar", "ride", "ring", "rounded",
+local MEDIA = { "icon", "arc", "back", "badge", "check", "circle", "close", "crest", "fade", "glow", "gradient",
+	"header", "minimap", "pill", "pin", "portal", "pulse", "radar", "ride", "ring", "rounded",
 	"search", "shadow", "star", "star_outline", "summon", "wordmark" }
 
 -- The fonts to try: the game's two, and the ones W.Theme uses (if it is loaded).

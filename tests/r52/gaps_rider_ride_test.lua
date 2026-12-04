@@ -165,7 +165,7 @@ test("ui.rider.ride: DoAction refuses summon and pay in combat and says why", fu
 		r.W.UI.DoAction("pay")
 	end)
 	w:leaveCombat(r)
-	eq(called, 0, "no game call in combat") -- Ride.lua:1238, 1269
+	eq(called, 0, "no game call in combat") -- Ride.lua:1211, 1269
 	eq(#seen, 2, "two toasts")
 	eq(seen[1][1], "Leave combat first")
 	eq(seen[1][2], "warn")
@@ -192,9 +192,9 @@ test("ui.rider.ride: DoAction toasts the game's refusal, stays quiet when the ca
 		W.UI.DoAction(nil)
 	end)
 	eq(#seen, 2, "only the two refusals toast: " .. #seen)
-	eq(seen[1][1], "No summon waiting") -- Ride.lua:1273-1274
+	eq(seen[1][1], "No summon waiting") -- Ride.lua:1246-1274
 	eq(seen[1][2], "warn")
-	eq(seen[2][1], "Click Accept on the invite window", "no reason given: the fallback") -- Ride.lua:1256
+	eq(seen[2][1], "Click Accept on the invite window", "no reason given: the fallback") -- Ride.lua:1229
 	T.clean(w)
 end)
 
@@ -204,7 +204,7 @@ test("ui.rider.ride: Found screen, driver accepted: title, wait line, and the bu
 	eq(s.title:GetText(), "Mia accepted") -- Ride.lua:130
 	eq(s.sub:GetText(), "A group invite is on its way in about 45 s.")
 	eq(s.tip.head:GetText(), "Keep this window handy")
-	eq(s.action.label:GetText(), "Waiting for the invite") -- Ride.lua:912
+	eq(s.action.label:GetText(), "Waiting for the invite") -- Ride.lua:885
 	eq(s.action.what, nil, "nothing to click yet")
 	ok(s.cancel:IsShown(), "the rider can still cancel before the summon")
 	ok(not s.endRide:IsShown(), "End ride is for after arriving")
@@ -259,7 +259,7 @@ test("ui.rider.ride: Found screen, rider grouped with somebody else: the button 
 	r.W.UI.Toggle(true)
 	w:advance(3)
 	local s = r.W.UI.state.screens.found
-	eq(s.action.label:GetText(), "Leave your group first") -- Ride.lua:883-887
+	eq(s.action.label:GetText(), "Leave your group first") -- Ride.lua:856-887
 	eq(s.action.what, "leave")
 	T.clean(w)
 end)
@@ -272,7 +272,7 @@ test("ui.rider.ride: Found screen, arrived: the pay card shows the fare, a 20% t
 	w:advance(1)
 	eq(s.title:GetText(), "You've arrived")
 	ok(s.pay:IsShown(), "the pay card")
-	eq(s.pay.big:GetText(), W.Money(5000), "no tip: the fare") -- Ride.lua:856
+	eq(s.pay.big:GetText(), W.Money(5000), "no tip: the fare") -- Ride.lua:829
 	eq(s.action.label:GetText(), "Waiting for Mia to trade")
 	ok(s.endRide:IsShown(), "End ride")
 	ok(not s.cancel:IsShown(), "no Cancel after arriving (summon done)")
@@ -293,7 +293,7 @@ end)
 -- guard: coverage, fable-2411 draft adopted in r52
 test("ui.rider.ride: Found screen, a ride that costs nothing says Nothing to pay and offers no tip keys", function()
 	local w, r, s = found({ state = "arrived", price = 0, payee = MIA, payto = "Mia", summoner = MIA })
-	eq(s.pay.big:GetText(), "Nothing to pay") -- Ride.lua:856 (33-words F30, r52 H)
+	eq(s.pay.big:GetText(), "Nothing to pay") -- Ride.lua:829 (33-words F30, r52 H)
 	for i, b in ipairs(s.tipKeys) do ok(not b:IsShown(), "tip key " .. i .. " hidden") end
 	ok(s.endRide:IsShown(), "the rider can still end the ride")
 	T.clean(w)
@@ -306,7 +306,7 @@ test("ui.rider.ride: Found screen, the back chevron shows Home and leaves the ri
 	eq(ui.screen, "found", "control: on the Found screen")
 	s.back:GetScript("OnClick")(s.back) -- (a click through the harness lands on whatever frame is over it; the script is what the button runs)
 	w:advance(1)
-	eq(ui.screen, "home", "Back shows Home") -- Ride.lua:485, Window.lua:577 wantedScreen and 1084 UI.Show("home") set ui.peek
+	eq(ui.screen, "home", "Back shows Home") -- Ride.lua:458, Window.lua:577 wantedScreen and 1084 UI.Show("home") set ui.peek
 	eq(r.W.ride.state, "ingroup", "the ride carries on")
 	T.clean(w)
 end)
@@ -315,7 +315,7 @@ end)
 test("ui.rider.ride: Found screen, your place in line: 'You're next' and '2nd in line' with a countdown", function()
 	local w, r, s = found({ state = "accepted", position = 1, eta = 120 })
 	ok(s.queue:IsShown(), "queue line")
-	ok(s.queue.text:GetText():find("You're next", 1, true), "first: " .. s.queue.text:GetText()) -- Ride.lua:1189
+	ok(s.queue.text:GetText():find("You're next", 1, true), "first: " .. s.queue.text:GetText()) -- Ride.lua:1162
 	ok(s.queue.clock:GetText():find("^%d+:%d%d$"), "clock m:ss: " .. tostring(s.queue.clock:GetText()))
 	T.clean(w)
 	w, r, s = found({ state = "accepted", position = 2, eta = 120 })
@@ -364,7 +364,7 @@ test("ui.rider.ride: Found screen, the live summon tracker needs Advanced and fo
 	g.phase, g.tapped = "s", 2
 	r.W.Fire("RITUAL")
 	w:advance(1)
-	eq(s.kitchen.text:GetText(), "Summon sent - accept it!", "the tracker moved on") -- Ride.lua:1290 W.Listen("RITUAL")
+	eq(s.kitchen.text:GetText(), "Summon sent - accept it!", "the tracker moved on") -- Ride.lua:1263 W.Listen("RITUAL")
 	T.clean(w)
 	w, r, s = found({ state = "ingroup", ritual = { phase = "h", tapped = 1, need = 2 } }, { advanced = false })
 	ok(not s.kitchen:IsShown(), "no tracker in the plain look") -- Ride.lua:221

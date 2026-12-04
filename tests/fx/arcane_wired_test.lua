@@ -16,8 +16,6 @@ local GRIDS = {
 	title_emblems = { 512, 512, 64, 8, "BLEND" },   -- pack_arcane(te_frames, 512, 512, 8, 64)
 	portal_key = { 512, 256, 64, 8, "BLEND" },      -- pack_arcane(pk_frames, 512, 256, 8, 64)
 	soulshard = { 512, 256, 64, 8, "BLEND" },       -- fx_arcane.py: pack_grid(fr, 8, 4, 64)
-	constellation = { 512, 128, 64, 8, "ADD" },     -- pack_grid(..., 8, 2, 64)
-	arcane_tether = { 256, 512, 256, 1, "ADD" },    -- the strip/cap atlas (FX.Tether)
 }
 
 -- book -> sheet, first, count, fps (the wiring proposal)
@@ -25,7 +23,7 @@ local BOOKS = {
 	summon_build = { "summon", 0, 24, 20 }, summon_loop = { "summon", 24, 16, 16 },
 	dimensional_rift = { "dimensional_rift", 0, 32, 20 }, wisp_swarm = { "wisp_swarm", 0, 16, 18 },
 	hourglass = { "hourglass", 0, 24, 12 }, portal_key = { "portal_key", 0, 24, 16 },
-	soulshard = { "soulshard", 0, 32, 16 }, constellation = { "constellation", 0, 16, 16 },
+	soulshard = { "soulshard", 0, 32, 16 },
 	title_learner = { "title_emblems", 0, 10, 12 }, title_cabbie = { "title_emblems", 10, 10, 12 },
 	title_black_cab = { "title_emblems", 20, 10, 12 }, title_chauffeur = { "title_emblems", 30, 10, 12 },
 	title_knowledge = { "title_emblems", 40, 10, 12 }, title_founder = { "title_emblems", 50, 10, 12 },
@@ -74,7 +72,6 @@ end)
 local function makeAll(FX, parent)
 	local made = {}
 	for name in pairs(BOOKS) do made[#made + 1] = FX.Flipbook(parent, name, 32) end
-	made[#made + 1] = FX.Tether(parent, 120, 18, "gold")
 	return made
 end
 
@@ -89,7 +86,7 @@ test("fx.arcane wired: every new effect stands still with effects off or Reduce 
 		FX.Refresh()
 		eq(FX.Mode(), "off", how .. ": FX.Mode reads off")
 		local made = makeAll(FX, parent)
-		eq(#made, 15, how .. ": 14 books and the tether made")
+		eq(#made, 13, how .. ": 13 books made (the tether and the constellation ring left in 2.6.0)")
 		w:advance(1)
 		eq(FX.Stats().live, 0, how .. ": no flipbook moves")
 		for _, b in ipairs(made) do
@@ -105,7 +102,7 @@ test("fx.arcane wired: every new effect stands still with effects off or Reduce 
 	W.db.fx, W.db.reduceMotion = nil, false
 	FX.Refresh()
 	eq(FX.Mode(), "full", "full")
-	local made = { FX.Flipbook(parent, "hourglass", 32), FX.Flipbook(parent, "wisp_swarm", 32), FX.Tether(parent, 120, 18, "pulse") }
+	local made = { FX.Flipbook(parent, "hourglass", 32), FX.Flipbook(parent, "wisp_swarm", 32), FX.Flipbook(parent, "portal_key", 32) }
 	w:advance(0.5)
 	ok(made[1].pos > 0, "full: the hourglass turns")
 	ok(made[2].pos > 0, "full: the wisps move")

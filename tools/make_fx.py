@@ -993,7 +993,7 @@ ARCANE_TETHER_LABELS = {
 
 ARCANE_GENERATORS = [
     ("dimensional_rift", "dimensional_rift_blend.py", ("f31.png",), [448, 160]),
-    ("arcane_tether", "arcane_tether_blend.py", ("pulse_end.png",), [128, 160]),
+    # (2.6.0) the arcane tether left the addon: no job, no sheet (arcane_tether_sheet stays as history)
     ("wisp_swarm", "wisp_swarm_blend.py", ("f15.png",), [448, 160]),
     ("hourglass", "hourglass_blend.py", ("f23.png",), [448, 160]),
     ("title_emblems", "title_emblems_blend.py", ("founder", "f09.png"), [384, 128]),
@@ -1291,16 +1291,6 @@ def arcane_gifs(sheets):
     # 2. Dimensional rift: 32 frames + short pause
     rift_ims = render_cells("dimensional_rift", "ADD", 0, 32, 168)
     save_gif(rift_ims + [rift_ims[-1]] * 4, "fx_arcane_rift.gif", duration=55)
-    # 4. Arcane tether: all 4 moods scrolling seamlessly stacked
-    tether_sh = sheets["arcane_tether"][0]
-    t_ims = []
-    for i in range(16):
-        stack = Image.new("RGB", (440, 4 * 52 + 12), tuple(int(c * 255) for c in NIGHT))
-        for vi in range(4):
-            row_im = _stitch_tether_demo(tether_sh, repeats=2, scroll_px=i * 16, variant_idx=vi).resize((432, 48), Image.LANCZOS)
-            stack.paste(row_im, (4, 4 + vi * 52))
-        t_ims.append(stack)
-    save_gif(t_ims, "fx_arcane_tether.gif", duration=55)
     # 5. Wisp swarm: 16 frames x 2
     save_gif(render_cells("wisp_swarm", "ADD", 0, 16, 168) * 2, "fx_arcane_wisps.gif", duration=55)
     # 6. Hourglass of stars: 24 frames at 3x (192x192)
@@ -1348,9 +1338,6 @@ def make_arcane(argv):
                                   bloom_w=((0.012, 0.36), (0.032, 0.20)), sharp=0.42, contrast_gamma=1.20, sat_boost=1.12)
                  for i in range(32)]
     sheets["dimensional_rift"] = (pack_arcane(dr_frames, 512, 512, 6, 84), 6, 84)
-
-    # 4: Arcane tether (4 moods + 8 caps in 256x512, ADD)
-    sheets["arcane_tether"] = (arcane_tether_sheet(os.path.join(arcane_dir, "arcane_tether")), 1, 256)
 
     # 5: Wisp swarm (16f, ADD, 84px cell -> 80px content)
     ws_dir = os.path.join(arcane_dir, "wisp_swarm")

@@ -337,21 +337,12 @@ end
 --     then turns; Light and Off show its resting seal);
 --   the dimensional rift tearing open once over the portal when it opens (Full only, never in combat);
 --   the hourglass of stars left of the portal while the driver is on the way (accepted, invited, in the group);
---   the portal key right of the portal when the portal is ready to take;
---   the arcane tether along the step bar from the first step to the one reached: gold while on the way, pulse while
---     the summon is cast, arcane once the portal is open and after.
+--   the portal key right of the portal when the portal is ready to take.
 -- Each piece is wholly inside or wholly clear of every other box on the page: the circle, the rift, the hourglass and
 -- the key lie in click-through boxes that cut them off (FX.Clip) under the dark header bar and above the headline, the
--- hourglass and key just clear of the circle and the rift either side; the tether runs from the first step's dot's
--- left edge to the reached dot's right edge, so each dot it passes is whole inside it.
+-- hourglass and key just clear of the circle and the rift either side.
 local CIRCLE_STATES = { summoning = true, portal = true }
-local TETHER_PAD = 9 -- the tether reaches past each end dot's centre by half the dot (16) and one more: the dot lies whole inside it
 local WAIT_STATES = { accepted = true, invited = true, ingroup = true }
-local function arcaneMood(st)
-	if WAIT_STATES[st] then return "gold" end
-	if st == "summoning" then return "pulse" end
-	return "arcane"
-end
 -- the portal's fx box: from under the dark header bar to just above the headline, the page's width; cuts off what it holds
 local function arcaneBox(s, parent)
 	local FXm = W.FX
@@ -440,24 +431,6 @@ local function arcaneUpdate(s, rv)
 		s.key:ClearAllPoints()
 		s.key:SetPoint("LEFT", art, "RIGHT", side, 0)
 		setShown(s.key, wantKey)
-	end
-	-- the tether along the step bar (under the step dots)
-	local len = N(s.fillTarget) or 0
-	local wantTether = len >= 24 and st ~= "done"
-	if wantTether and not s.tether and type(FXm.Tether) == "function" then
-		local ok, t = pcall(FXm.Tether, s.prog, len + 2 * TETHER_PAD, 18, arcaneMood(st))
-		if ok and t then
-			s.tether = t
-			t:SetPoint("LEFT", s.prog, "TOPLEFT", STEP_X0 - TETHER_PAD, -8)
-			t:SetFrameLevel(N(s.prog:GetFrameLevel()) or 1)
-		end
-	end
-	if s.tether then
-		if wantTether then
-			s.tether:SetMood(arcaneMood(st))
-			s.tether:SetLength(len + 2 * TETHER_PAD)
-		end
-		setShown(s.tether, wantTether)
 	end
 end
 

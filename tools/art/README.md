@@ -67,6 +67,20 @@ byte-equal. Without --out it changes parts.tga in place.
 The ride screen's portal is a still picture that turns, not a flipbook. That is made by tools/art/still.py
 (written by another group).
 
+## The logo's crest (crest.py)
+
+The Ride done picture (62 px) and the Confirm radar (74 px) draw Media/crest.tga: a round cut of the brand logo
+(brand/Wuberlogo-square-512.png) round the gold shield and the portal, the wordmark left out (it does not read that
+small). The Driver Build welcome (132 px) draws the whole logo, Media/badge.tga.
+
+    python tools/art/crest.py brand/Wuberlogo-square-512.png 128 out/crest.tga [--box x:y:w]
+
+- --box is the square taken from the logo (default 100:26:312, picked from the previews). Alpha is a circle mask with a
+  2 px soft edge; the logo's dark sky inside the circle stays opaque (normal blend; not still.py, which would make dark
+  parts see-through).
+- It writes previews at 62, 74 and 132 px beside the TGA (out/crest-62.png ...): write it outside the addon, look, then
+  copy the TGA to Wuber/Media/crest.tga.
+
 ## Checks before art goes in (clipcheck.py, contact.py, budget.py)
 
     python tools/art/contact.py clip.mp4 contact.png                 # 16 tiles, one each half second: find --start, --end, the still time
@@ -92,6 +106,7 @@ and the Effects.lua parts of test_clipcheck without Lua 5.1. The Lua suite (test
 
     python -m unittest tools.art.test_flipbook
     python -m unittest tools.art.test_greenkey tools.art.test_flipbook_flags tools.art.test_badge_split tools.art.test_coin_paste
+    python -m unittest tools.art.test_crest
 
 test_flipbook makes its own small test clip with ffmpeg. The other four build synthetic pictures in a temp folder
 and need no ffmpeg. The Lua suite (tests/run.lua) does not run python tests, so run this by hand.

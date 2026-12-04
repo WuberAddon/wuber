@@ -44,7 +44,7 @@
 --       For a "continues by boat / zeppelin" arrow drawn at the cut. Pane coordinates as Project.
 -- Never drawn while folded (UI.Fold.IsUnfolded() false) or hidden; nothing redraws while hidden.
 -- Art: C_Map continent art (uiMapIDs found under Azeroth 947), else the legacy
--- WorldMap tiles, else Media/mapbg. Coordinates (3.3): C_Map's map corners, else the calibration
+-- WorldMap tiles, else a plain fill in the theme's panel colour. Coordinates (3.3): C_Map's map corners, else the calibration
 -- learned at flight masters (Core.FlightTimes, W.db.mapCal), else W.TAXI_BOUNDS (fallback art
 -- only). Routes (3.4): W.TAXI_PATHS for this side's legs, Line objects with Media/dash (the dash
 -- phase carried along each polyline), else pooled dash sprites; at most WM.BUDGET textures.
@@ -606,7 +606,6 @@ local function placeArt(wm)
 		box.clip:SetPoint("TOPLEFT", wm.view, "TOPLEFT", L.x, -L.y)
 		box.clip:SetSize(L.w, L.h)
 		local tint = L.focus and WM.TINT_FOCUS or (CACHE.focus ~= nil and WM.TINT_DIM or WM.TINT)
-		box.bg:SetVertexColor(tint[1] + 0.09, tint[2] + 0.08, tint[3] + 0.13)
 		box.bg:Show()
 		box.label:SetTextColor(T.RGB(L.focus and "accent" or "muted"))
 		local weight = L.focus and "bold" or "medium"
@@ -1348,9 +1347,10 @@ local function buildView(wm)
 		box.clip:SetSize(WM.AREA.w / 2, WM.BOX_H)
 		Try(box.clip, "SetClipsChildren", true)
 		box.clip.noEdgeFade = "map"
-		box.bg = T.Tex(box.clip, "mapbg", "BACKGROUND")
+		-- (2.6.0) a plain fill in the theme's panel colour under the game's map art (T.Line re-sets it on a theme
+		-- change), so the box's edges and a failed map load show the colour of the cards round it
+		box.bg = T.Line(box.clip, "panel", 1, "BACKGROUND")
 		box.bg:SetAllPoints(box.clip)
-		box.bg:SetVertexColor(0.55, 0.5, 0.75)
 		box.fade = {}
 		for i, side_ in ipairs({ "TOP", "BOTTOM" }) do
 			local f = T.Tex(box.clip, "fade", "ARTWORK", 2)

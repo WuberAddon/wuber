@@ -12,7 +12,7 @@ local U = dofile("tests/hunt/lib/universal_util.lua")
 local H, S = U.H, U.S
 
 -- THIS STANDS IN FOR THE GAME'S CLAMP. Wuber sets SetClampedToScreen(true) on WuberFrame (UI/Window.lua:415) with the handset's
--- clamp insets (UI/Phone.lua:234: bezel 8, status bar 26 + bezel on top, home strip 15 + bezel below), so the real client never
+-- clamp insets (UI/Phone.lua:334: bezel 8, status bar 26 + bezel on top, home strip 15 + bezel below), so the real client never
 -- leaves the window hanging off the screen after a scale or a fold. The fake game only stores the flag (tests/harness.lua:1692),
 -- so after every action the window is moved to the nearest place where the whole handset is on screen (top left wins when the
 -- handset is bigger than the screen, as in the game). Only the offsets of a single anchor are changed; nothing is saved.

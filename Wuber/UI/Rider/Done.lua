@@ -129,7 +129,7 @@ local function buildDone(body)
 	av:SetFrameLevel((N(rate:GetFrameLevel()) or 0) + 4)
 	av.ring = T.Circle(av, 68, "panel", "ARTWORK")
 	av.ring:SetPoint("CENTER", av, "CENTER")
-	av.art = T.Tex(av, "portal", "ARTWORK", 1)
+	av.art = T.Tex(av, "crest", "ARTWORK", 1) -- (2.6.0) the logo's crest (Media/crest.tga, tools/art/crest.py), not the small portal
 	av.art:SetSize(62, 62)
 	av.art:SetPoint("CENTER", av, "CENTER")
 	s.avatar = av

@@ -28,9 +28,9 @@ local BuildMod = W.Mod("UI.Driver.Build")
 local DrawMod = W.Mod("UI.Driver.Draw")
 local N, S, call, inCombat = StateMod.N, StateMod.S, StateMod.call, StateMod.inCombat
 
--- (arcane fx) the title emblem of the driver's rank at the rank card's right, a constellation ring turning behind it.
--- The founder's own character gets the founder's crest (W.IsCreator on the player). Both are plain click-through
--- frames with no text; the emblem turns on Full only, the ring is drawn on Full only (W.FX). Made on first use.
+-- (arcane fx) the title emblem of the driver's rank at the rank card's right, drawn alone (2.6.0: no ring behind it).
+-- The founder's own character gets the founder's crest (W.IsCreator on the player). A plain click-through frame with
+-- no text; the emblem turns on Full only (W.FX). Made on first use.
 local RANK_EMBLEM_ROOM = 40 -- the rank line and bar stop this much short, clear of the emblem
 local function rankEmblem(card, rung)
 	local FXm = W.FX
@@ -39,28 +39,18 @@ local function rankEmblem(card, rung)
 	local id = FXm.TitleForRung(rung, founder)
 	if not id then
 		if card.emblem then card.emblem:Hide() end
-		if card.ring then card.ring:Hide() end
 		return
-	end
-	if not card.ring then
-		local okR, ring = pcall(FXm.Flipbook, card, "constellation", 48)
-		if okR and ring then
-			ring:SetPoint("CENTER", card, "RIGHT", -30, 0) -- 6 inside the card's right and 3 inside its top and bottom
-			card.ring = ring
-		end
 	end
 	if not card.emblem then
 		local okE, emb = pcall(FXm.Flipbook, card, "title_" .. id, 30)
 		if okE and emb then
 			emb:SetPoint("CENTER", card, "RIGHT", -30, 0)
-			if card.ring then emb:SetFrameLevel((N(card.ring:GetFrameLevel()) or 1) + 1) end
 			card.emblem, card.emblemId = emb, id
 		end
 	elseif card.emblemId ~= id then
 		card.emblem:SetBook("title_" .. id)
 		card.emblemId = id
 	end
-	if card.ring then card.ring:Show() end
 	if card.emblem then card.emblem:Show() end
 end
 local now, safeScript, setShown = StateMod.now, StateMod.safeScript, StateMod.setShown

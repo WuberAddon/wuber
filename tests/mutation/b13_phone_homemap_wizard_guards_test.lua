@@ -9,8 +9,8 @@ local function has(text, part) return type(text) == "string" and text:find(part,
 -- Wuber/UI/Phone.lua guards
 ---------------------------------------------------------------------------
 
--- guards Wuber/UI/Phone.lua:425 (cmp ==->~=: pillWords uses Portal opening when tapped < need)
--- guards Wuber/UI/Phone.lua:430 (swap and->or: pillWords shows money on Arrived when due > 0)
+-- guards Wuber/UI/Phone.lua:525 (cmp ==->~=: pillWords uses Portal opening when tapped < need)
+-- guards Wuber/UI/Phone.lua:530 (swap and->or: pillWords shows money on Arrived when due > 0)
 test("mutation b13 phone pillWords formats portal opening, portal open, and arrived price", function()
 	local w = T.newWorld()
 	local r = T.rider(w)
@@ -36,8 +36,8 @@ test("mutation b13 phone pillWords formats portal opening, portal open, and arri
 	T.clean(w)
 end)
 
--- guards Wuber/UI/Phone.lua:441 (cmp ~=->==: openRide selects Ride tab)
--- guards Wuber/UI/Phone.lua:470 (swap or->and: pillClickShows allows click on non-Ride tab or Settings or peek)
+-- guards Wuber/UI/Phone.lua:541 (cmp ~=->==: openRide selects Ride tab)
+-- guards Wuber/UI/Phone.lua:570 (swap or->and: pillClickShows allows click on non-Ride tab or Settings or peek)
 test("mutation b13 phone openRide switches from Settings/Home to Ride tab and disables pill mouse", function()
 	local w = T.newWorld()
 	local r = T.rider(w)
@@ -65,10 +65,10 @@ test("mutation b13 phone openRide switches from Settings/Home to Ride tab and di
 	T.clean(w)
 end)
 
--- guards Wuber/UI/Phone.lua:548 (cmp <=->>: UpdateStatusBar hides signal.lit when bars == 0)
--- guards Wuber/UI/Phone.lua:553 (drop statement: UpdateStatusBar shows signal.lit when bars > 0)
--- guards Wuber/UI/Phone.lua:558 (drop statement: UpdateStatusBar shows island.live only during active ride)
--- guards Wuber/UI/Phone.lua:560 (swap and->or: UpdateStatusBar shows sheetEnd only on Ride home without settings)
+-- guards Wuber/UI/Phone.lua:648 (cmp <=->>: UpdateStatusBar hides signal.lit when bars == 0)
+-- guards Wuber/UI/Phone.lua:653 (drop statement: UpdateStatusBar shows signal.lit when bars > 0)
+-- guards Wuber/UI/Phone.lua:658 (drop statement: UpdateStatusBar shows island.live only during active ride)
+-- guards Wuber/UI/Phone.lua:660 (swap and->or: UpdateStatusBar shows sheetEnd only on Ride home without settings)
 test("mutation b13 phone UpdateStatusBar toggles signal bars, live dot, and sheetEnd", function()
 	local w = T.newWorld()
 	local r = T.rider(w)

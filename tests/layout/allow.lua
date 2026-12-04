@@ -20,7 +20,7 @@ local LIST = {
 	-- (job 211, the covered kind: a button covered at its centre by another frame that takes the mouse)
 	{ kind = "covered", key = "^WuberMinimapButton covered by", reason = "the phone window lies over the minimap button at a big window size (ordinary window layering, as the windows entry below: the button stays on the minimap's rim)" },
 	{ kind = "covered", screen = "^tipcard", reason = "the login tip is a sheet over Home's page (design round 2): the Home buttons under it are covered on purpose, the sheet takes the clicks" },
-	{ kind = "covered", key = "^WorldMap%.lua:713 Button covered by WorldMap%.lua:766 Button", reason = "World view: a pin's price tag lies on the pin's own button and takes its click (same target)" },
+	{ kind = "covered", key = "^WorldMap%.lua:712 Button covered by WorldMap%.lua:765 Button", reason = "World view: a pin's price tag lies on the pin's own button and takes its click (same target)" },
 	{ kind = "windows", key = " over Minimap$", reason = "a Wuber window over the minimap button is ordinary window layering (the button stays on the minimap's rim)" },
 	{ kind = "boxes", screen = "^finding_grouped", key = "^Booking%.lua:%d+ Frame", detail = "half over Confirm%.lua:%d+ Frame", reason = "Waiting for the driver: the route header sits at the radar's top left corner on purpose" },
 	{ kind = "boxes", screen = "^finding", key = "^Confirm%.lua:%d+%(Widgets%.lua%) Frame", detail = "half over Confirm%.lua:%d+ Frame", reason = "Waiting for the driver: the rider level chip sits at the top right corner of the radar's square holder on purpose (the rings are round and do not reach it); seen by the checker since design round 1 gave chips a solid fill" },

@@ -61,6 +61,7 @@ local function buildSplash(win)
 	sp.art:SetPoint("CENTER", sp, "CENTER", 0, 30)
 	local badge = T.Tex(sp.art, "badge", "ARTWORK")
 	badge:SetAllPoints(sp.art)
+	T.Try(sp.art, "SetClipsChildren", true) -- (2.6.0) the shimmer sweeps inside the logo's box only
 	sp.caption = T.Text(sp, "sub", "muted", "CENTER", "medium")
 	sp.caption:SetPoint("TOP", sp.art, "BOTTOM", 0, -22)
 	sp.caption:SetText(W.L["Summons, on demand"])
@@ -68,11 +69,97 @@ local function buildSplash(win)
 	return sp
 end
 
+-- (2.6.0, D7) the splash's glow and shimmer: alpha and movement only, never Scale (sp.art holds no text, and these
+-- two are frames of their own with one texture each). The glow: a second copy of the logo on ADD blend, its alpha
+-- 0 -> 0.35 -> 0 once; the shimmer: the soft tilted light streak (Media/shimmer, as the Driver hero's sweep) slides
+-- once left to right across the logo (sp.art clips it). Both end by 1.1 s, inside the 1.2 s splash. Not made at all
+-- under Reduce motion or effects Off.
+local GLOW_PEAK, GLOW_IN, GLOW_OUT, GLOW_DELAY = 0.35, 0.45, 0.45, 0.2
+local SHINE_W, SHINE_DELAY, SHINE_RUN, SHINE_FADE = 90, 0.35, 0.6, 0.15
+
+local function splashMotion()
+	if T.ReduceMotion and T.ReduceMotion() then return false end
+	local FXm = W.FX
+	if FXm and type(FXm.Mode) == "function" then
+		local okM, mode = pcall(FXm.Mode)
+		if okM and mode == "off" then return false end
+	end
+	return not (W.db and W.db.fx == "off")
+end
+
+local function splashAlpha(ag, order, from, to, duration, delay)
+	local a = ag:CreateAnimation("Alpha")
+	a:SetOrder(order)
+	a:SetDuration(duration)
+	if delay and delay > 0 then a:SetStartDelay(delay) end
+	a:SetFromAlpha(from)
+	a:SetToAlpha(to)
+	return a
+end
+
+local function splashGroup(f)
+	local ag = f:CreateAnimationGroup()
+	T.Try(ag, "SetToFinalAlpha", true)
+	ag:SetScript("OnFinished", function()
+		f:Hide()
+		if f.tex then f.tex:Hide() end -- (design round 1, B) no glow or shimmer picture stays shown in the window
+	end)
+	return ag
+end
+
+local function buildShine(sp)
+	if sp.glow then return end
+	local glow = CreateFrame("Frame", nil, sp.art)
+	glow:SetAllPoints(sp.art)
+	T.Try(glow, "EnableMouse", false)
+	glow.tex = T.Tex(glow, "badge", "ARTWORK", 2)
+	glow.tex:SetAllPoints(glow)
+	T.Try(glow.tex, "SetBlendMode", "ADD")
+	glow.ag = splashGroup(glow)
+	splashAlpha(glow.ag, 1, 0, 0, 0) -- held clear until it starts (A.FadeIn's way)
+	splashAlpha(glow.ag, 2, 0, GLOW_PEAK, GLOW_IN, GLOW_DELAY)
+	splashAlpha(glow.ag, 3, GLOW_PEAK, 0, GLOW_OUT)
+	glow.tex:Hide()
+	glow:Hide()
+	sp.glow = glow
+	local shine = CreateFrame("Frame", nil, sp.art)
+	shine:SetPoint("TOPRIGHT", sp.art, "TOPLEFT", 0, 0) -- starts just left of the logo, its full height
+	shine:SetPoint("BOTTOMRIGHT", sp.art, "BOTTOMLEFT", 0, 0)
+	shine:SetWidth(SHINE_W)
+	T.Try(shine, "EnableMouse", false)
+	shine.tex = T.Tex(shine, "shimmer", "OVERLAY")
+	shine.tex:SetAllPoints(shine)
+	T.Try(shine.tex, "SetBlendMode", "ADD")
+	shine.tex:SetVertexColor(1, 0.95, 0.85, 0.55)
+	shine.ag = splashGroup(shine)
+	splashAlpha(shine.ag, 1, 0, 0, 0)
+	splashAlpha(shine.ag, 2, 0, 1, SHINE_FADE, SHINE_DELAY)
+	shine.move = shine.ag:CreateAnimation("Translation")
+	shine.move:SetOrder(2)
+	shine.move:SetDuration(SHINE_RUN)
+	shine.move:SetStartDelay(SHINE_DELAY)
+	splashAlpha(shine.ag, 3, 1, 0, SHINE_FADE)
+	shine.tex:Hide()
+	shine:Hide()
+	sp.shine = shine
+end
+
+local function stopShine(sp)
+	for _, f in ipairs({ sp.glow, sp.shine }) do
+		if f then
+			T.Try(f.ag, "Stop")
+			f:Hide()
+			f.tex:Hide()
+		end
+	end
+end
+
 function UI.EndSplash()
 	local sp = ui.splash
 	if not (sp and ui.splashing) then return end
 	ui.splashing = false
 	ui.splashToken = (ui.splashToken or 0) + 1
+	stopShine(sp) -- a click mid-splash leaves nothing glowing
 	A.SlideOut(sp.art, 0, 0.3, nil, 40)
 	A.FadeOut(sp, 0.4, function()
 		ui.animUntil = 0
@@ -92,7 +179,20 @@ local function startSplash()
 	sp:SetAlpha(1)
 	sp:Show()
 	A.Pop(sp.art, 0.6)
-	A.FadeIn(sp.caption, 0.4, 0.3)
+	if splashMotion() then
+		A.Move(sp.caption, 0, -6, 0.4, 0.3) -- the caption slides up 6 px as it fades in (no Scale: it is text)
+		buildShine(sp)
+		local reach = (N(sp.art:GetWidth()) or 250) + SHINE_W -- from just left of the logo to just right of it
+		sp.shine.move:SetOffset(reach, 0)
+		for _, f in ipairs({ sp.glow, sp.shine }) do
+			f:SetAlpha(1)
+			f.tex:Show()
+			f:Show()
+			f.ag:Play()
+		end
+	else
+		A.FadeIn(sp.caption, 0.4, 0.3) -- Reduce motion / effects Off: the plain fade only
+	end
 	local token = (ui.splashToken or 0) + 1
 	ui.splashToken = token
 	W.After(1.2, function()

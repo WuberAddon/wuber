@@ -316,7 +316,7 @@ end)
 -- Wuber/FX/Effects.lua
 ---------------------------------------------------------------------------
 
--- guards Wuber/FX/Effects.lua:139 (cmp ==-> ~=: Mode returns off when db.fx is off)
+-- guards Wuber/FX/Effects.lua:134 (cmp ==-> ~=: Mode returns off when db.fx is off)
 test("mutation b16 effects Mode returns off when db.fx is off and light when light", function()
 	local w, c, W = makeRider()
 	W.db.fx = "off"
@@ -328,7 +328,7 @@ test("mutation b16 effects Mode returns off when db.fx is off and light when lig
 	T.clean(w)
 end)
 
--- guards Wuber/FX/Effects.lua:605 (negate if: Badge returns nil for unknown badge id)
+-- guards Wuber/FX/Effects.lua:600 (negate if: Badge returns nil for unknown badge id)
 test("mutation b16 effects Badge returns nil for unknown id and frame for known id", function()
 	local w, c, W = makeRider()
 	eq(W.FX.Badge(c.env.UIParent, "unknown_badge", 20), nil, "unknown badge returns nil")
@@ -337,7 +337,7 @@ test("mutation b16 effects Badge returns nil for unknown id and frame for known 
 	T.clean(w)
 end)
 
--- guards Wuber/FX/Effects.lua:756 (negate if: Goldify appends _gold only for portal effects when gold is true)
+-- guards Wuber/FX/Effects.lua:685 (negate if: Goldify appends _gold only for portal effects when gold is true)
 test("mutation b16 effects Goldify appends _gold only for portal effects when gold is true", function()
 	local w, c, W = makeRider()
 	eq(W.FX.Goldify("portal_open", true), "portal_open_gold", "portal_open goldifies")
@@ -347,7 +347,7 @@ test("mutation b16 effects Goldify appends _gold only for portal effects when go
 	T.clean(w)
 end)
 
--- guards Wuber/FX/Effects.lua:763 (cmp ~=-> ==: Has returns false for non-string and true for known effects)
+-- guards Wuber/FX/Effects.lua:692 (cmp ~=-> ==: Has returns false for non-string and true for known effects)
 test("mutation b16 effects Has returns false for non-string and unknown, true for known", function()
 	local w, c, W = makeRider()
 	eq(W.FX.Has(123), false, "number returns false")

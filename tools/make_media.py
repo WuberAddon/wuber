@@ -1066,7 +1066,6 @@ TEXTURES = [
     ("radar", radar),
     ("fade", fade),
     ("gradient", gradient),
-    ("mapbg", map_fallback),
     ("icon", icon),
     ("minimap", minimap),
     ("portal", portal),

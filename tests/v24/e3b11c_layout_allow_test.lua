@@ -32,8 +32,8 @@ test("e3b-11c: hunt allow-list covers splash (F033) and finding radar corner (F0
 
 	ok(U.allowed("confirm/folded", {
 		kind = "boxes",
-		key = "Phone.lua:175 Button over Confirm.lua:698 Frame",
-		what = "Phone.lua:175 Button",
+		key = "Phone.lua:275 Button over Confirm.lua:698 Frame",
+		what = "Phone.lua:275 Button",
 		detail = "half over Confirm.lua:698 Frame",
 	}) ~= nil, "finding fold button over radar corner is allowed")
 
@@ -54,15 +54,15 @@ test("e3b-11c: hunt allow-list covers splash (F033) and finding radar corner (F0
 
 	eq(U.allowed("phone/folded", {
 		kind = "boxes",
-		key = "Bug.lua:426(Forms.lua) fill over Ride.lua:663(Widgets.lua) Button",
+		key = "Bug.lua:426(Forms.lua) fill over Ride.lua:636(Widgets.lua) Button",
 		what = "Bug.lua:426(Forms.lua) fill",
-		detail = "half over Ride.lua:663(Widgets.lua) Button",
+		detail = "half over Ride.lua:636(Widgets.lua) Button",
 	}), nil, "E3b-01 Bug sheet over Ride button must not be allowed")
 
 	eq(U.allowed("phone/folded", {
 		kind = "chrome",
-		key = "Phone.lua:263 Frame",
-		what = "Phone.lua:263 Frame",
+		key = "Phone.lua:363 Frame",
+		what = "Phone.lua:363 Frame",
 		detail = "in the place of the header (32 x 32)",
 	}), nil, "non-splash Phone chrome must not be allowed")
 end)

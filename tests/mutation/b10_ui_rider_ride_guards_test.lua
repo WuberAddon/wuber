@@ -74,9 +74,9 @@ test("mutation b10 ui ride: FlexText formats saved duration, about qualifier, an
 	T.clean(w)
 end)
 
--- guards Wuber/UI/Rider/Ride.lua:1240 (if cond negated: DoAction pay blocks in combat)
--- guards Wuber/UI/Rider/Ride.lua:1245 (DoAction pay uses PayTotal and FareSteps)
--- guards Wuber/UI/Rider/Ride.lua:1271 (if cond negated: DoAction summon blocks in combat)
+-- guards Wuber/UI/Rider/Ride.lua:1213 (if cond negated: DoAction pay blocks in combat)
+-- guards Wuber/UI/Rider/Ride.lua:1218 (DoAction pay uses PayTotal and FareSteps)
+-- guards Wuber/UI/Rider/Ride.lua:1244 (if cond negated: DoAction summon blocks in combat)
 test("mutation b10 ui ride: DoAction blocks pay and summon in combat and formats pay toast", function()
 	local w, c, W, UI = setupRider()
 	local toasts = {}
