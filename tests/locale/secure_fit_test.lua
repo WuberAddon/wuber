@@ -40,6 +40,7 @@ local EXPECTED_RED = {
 	["go (Drive tab Open)|Start|frFR"] = "71 / 68 (two lines)",
 	-- the Ride screen's Share pill: reserved for "Share after combat", but the kit's measure (T.FitWidth) gives it 2-5 px
 	-- less than this test measures; English keeps its 92
+	["combat sync|share (Ride)|enUS"] = "92.0x30.0 -> 153.0x30.0 (English keeps its widen for these words: HUNT-97)",
 	["share (Ride)|Share after combat|deDE"] = "152 / 149",
 	["share (Ride)|Share after combat|enUS"] = "125 / 62",
 	["share (Ride)|Share after combat|esES"] = "170 / 166",
