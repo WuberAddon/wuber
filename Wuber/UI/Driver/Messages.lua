@@ -360,10 +360,19 @@ D.screens.messages = function(parent)
 		r.title = T.Text(r, "body", "white", "LEFT", "bold")
 		r.title:SetPoint("TOPLEFT", r, "TOPLEFT", 14, -12)
 		local tw = T.TextWidth(r.title, m[1])
+		if T.poppins == false then
+			-- (ruRU round, LNG-7) without Inter (Russian, Korean, Chinese) the width is the game's answer alone, and a
+			-- label with no words yet measures 0: the title was held to 4 px and drew as a lone dot. Words first.
+			r.title:SetText(m[1])
+			tw = T.TextWidth(r.title)
+		end
 		local titleW = listWhen == "" and (INNER - 28) or math.min(INNER - 126, math.ceil(tw * 1.05) + 4)
 		r.title:SetWidth(titleW)
 		T.Lines(r.title, 2)
 		r.title:SetText(m[1])
+		-- without Inter T.Lines does not wrap by itself: a title wider than its room takes its second line here
+		local twoLines = T.poppins == false and tw > titleW and D.WrapLines
+		if twoLines then D.WrapLines(r.title, 2) end
 		-- (w4) the game draws some words wider than the estimate (Cyrillic, Chinese): once cut, the game's own width decides
 		if listWhen ~= "" and W.Locale and W.Locale.Active and W.Locale.Active() and T.CutOneLine(r.title) then
 			titleW = math.min(INNER - 126, math.ceil(T.TextWidth(r.title) * 1.05) + 4)
@@ -376,7 +385,7 @@ D.screens.messages = function(parent)
 		T.Lines(r.when, 3)
 		r.when:SetText(listWhen)
 		setShown(r.when, listWhen ~= "")
-		local th = wrapH(math.max(1, T.ParaLines(m[1], "body", "bold", titleW)), "body")
+		local th = wrapH(math.max(twoLines and 2 or 1, T.ParaLines(m[1], "body", "bold", titleW)), "body")
 		local wh = 0
 		if listWhen ~= "" then
 			wh = wrapH(math.max(1, T.ParaLines(listWhen, "caption", "regular", whenW)), "caption")
