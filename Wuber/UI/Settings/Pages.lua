@@ -3,7 +3,7 @@
 --   small helpers split out of UI.Settings.Panel (a pure move, no change in what anything does).
 -- API: UI.HELP_TITLE, UI.HELP, UI.HELP_FOOTER (the text of the Help page)
 -- Internals: Mod.SECTIONS, Mod.sectionRanges, Mod.paragraph, Mod.placePara, Mod.creditsText, Mod.pagesOf, Mod.mayTravel, Mod.coverTab, Mod.pushedShown, Mod.coverSoon, Mod.panelMove, Mod.sectionMove,
---   Mod.timeFormat, Mod.scaleNow, Mod.badgeMotion, Mod.linesFor, Mod.optionsFrame, buildOptionsPage
+--   Mod.helpTitle, Mod.timeFormat, Mod.scaleNow, Mod.badgeMotion, Mod.linesFor, Mod.optionsFrame, buildOptionsPage
 -- Pages (design 2, N): st.pages is one frame the size of the window that cuts its children off; Settings, Help and
 --   a section are pushed into it (A.Push) and popped (A.PopPage). In combat the swap is at once (opts.secure).
 -- Options page: at login one plain frame "WuberOptionsPage" goes into the game's Options > AddOns list when the client
@@ -27,6 +27,38 @@ local T = W.Theme
 local A = T.Animate
 local Try = T.Try
 local UI = W.UI
+
+-- (language rounds) a title that needs more than two lines beside the window's buttons ("Cómo encuentra Wuber a los
+-- conductores" was cut at "Cómo encuentra Wu...") takes the lines it needs from the top of the page, and the cards start
+-- under it. English keeps two lines centred on the back arrow and the cards at WIDE.clipTop. WIDE: Panel's sizes.
+function Mod.helpTitle(w, WIDE)
+	local help = st.help
+	local title, p, clip = help and help.title, help and help.panel, help and help.clip
+	if not (title and p and clip) then return end
+	local lang = W.Locale and W.Locale.Active and W.Locale.Active()
+	local room = w - (16 + 32 + 12) - ((help.titleRoom or 152) + 8)
+	local lines = lang and room > 40 and N(T.ParaLines(UI.HELP_TITLE or "", "heading", "bold", room)) or 1
+	local top = WIDE.clipTop
+	title:ClearAllPoints()
+	if lines > 2 then
+		lines = math.min(lines, 4)
+		Try(title, "SetMaxLines", lines)
+		title:SetPoint("TOPLEFT", help.back, "TOPRIGHT", 12, 4)
+		title:SetPoint("RIGHT", p, "TOPRIGHT", -(help.titleRoom + 8), -28)
+		top = math.max(top, 8 + lines * T.DrawnSize("heading") + (lines - 1) * T.Spacing("heading") + 6)
+	else
+		Try(title, "SetMaxLines", 2)
+		title:SetPoint("LEFT", help.back, "RIGHT", 12, 0)
+		title:SetPoint("RIGHT", p, "TOPRIGHT", -(help.titleRoom + 8), -28)
+	end
+	title:SetText(UI.HELP_TITLE)
+	help.titleLines = lines
+	if top ~= WIDE.clipTop then
+		clip:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -top)
+		if help.wide then clip:SetHeight(WIDE.paneH - top - WIDE.clipBottom) end
+	end
+	help.clipTop = top
+end
 
 function Mod.timeFormat(copper)
 	return W.Lf("%dg / hour", math.floor(copper / 10000 + 0.5))

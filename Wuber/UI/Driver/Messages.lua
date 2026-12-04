@@ -299,6 +299,16 @@ local function buildEditor(s, c, pad, iw, host)
 	au:Hide()
 	e.auto = au
 	e.reset = T.Pill(host, W.L["Reset to default"], "ghost", 150, 34)
+	-- (language rounds, LNG-8) words wider than the pill's 116 px of room (German, Spanish) were left to wrap, and the folded
+	-- editor's game cut them on one line ("Auf Standard zur..."): the pill grows to hold them on one line, up to the editor's width
+	do
+		local lbl, words = e.reset.label, W.L["Reset to default"]
+		local need = T.MeasureText(words, lbl.wuberBase, lbl.wuberWeight)
+		if need * 1.08 > 150 - 34 then
+			e.reset:SetWidth(math.min(iw, math.ceil(need * 1.12) + 34 + 4))
+			e.reset:SetLabel(words)
+		end
+	end
 	e.reset:SetPoint("BOTTOM", host, "BOTTOM", 0, T.MAIN.foot + T.MAIN.h + 6) -- centred over the main button
 	e.reset:Hide()
 	e.reset.label:SetTextColor(T.RGB("muted"))
@@ -360,10 +370,19 @@ D.screens.messages = function(parent)
 		r.title = T.Text(r, "body", "white", "LEFT", "bold")
 		r.title:SetPoint("TOPLEFT", r, "TOPLEFT", 14, -12)
 		local tw = T.TextWidth(r.title, m[1])
+		if T.poppins == false then
+			-- (ruRU round, LNG-7) without Inter (Russian, Korean, Chinese) the width is the game's answer alone, and a
+			-- label with no words yet measures 0: the title was held to 4 px and drew as a lone dot. Words first.
+			r.title:SetText(m[1])
+			tw = T.TextWidth(r.title)
+		end
 		local titleW = listWhen == "" and (INNER - 28) or math.min(INNER - 126, math.ceil(tw * 1.05) + 4)
 		r.title:SetWidth(titleW)
 		T.Lines(r.title, 2)
 		r.title:SetText(m[1])
+		-- without Inter T.Lines does not wrap by itself: a title wider than its room takes its second line here
+		local twoLines = T.poppins == false and tw > titleW and D.WrapLines
+		if twoLines then D.WrapLines(r.title, 2) end
 		-- (w4) the game draws some words wider than the estimate (Cyrillic, Chinese): once cut, the game's own width decides
 		if listWhen ~= "" and W.Locale and W.Locale.Active and W.Locale.Active() and T.CutOneLine(r.title) then
 			titleW = math.min(INNER - 126, math.ceil(T.TextWidth(r.title) * 1.05) + 4)
@@ -376,7 +395,7 @@ D.screens.messages = function(parent)
 		T.Lines(r.when, 3)
 		r.when:SetText(listWhen)
 		setShown(r.when, listWhen ~= "")
-		local th = wrapH(math.max(1, T.ParaLines(m[1], "body", "bold", titleW)), "body")
+		local th = wrapH(math.max(twoLines and 2 or 1, T.ParaLines(m[1], "body", "bold", titleW)), "body")
 		local wh = 0
 		if listWhen ~= "" then
 			wh = wrapH(math.max(1, T.ParaLines(listWhen, "caption", "regular", whenW)), "caption")
@@ -514,6 +533,12 @@ D.screens.messages = function(parent)
 		else
 			fitView(s, false)
 			s.title:SetText(m[1])
+			-- (language rounds) the header holds 196 px beside the back chevron: a message name wider than that in
+			-- another language ("Boas-vindas, pague por f...") takes a second line there instead of being cut
+			if not s.title.wuberLines and W.Locale and W.Locale.Active and W.Locale.Active()
+				and math.max(T.TextWidth(s.title), T.MeasureText(m[1], "heading", "bold")) > (N(s.title:GetWidth()) or 196) then
+				D.WrapLines(s.title, 2)
+			end
 			for _, r in ipairs(s.rows) do r:Hide() end
 			s.intro:Hide()
 			s.scroll:ScrollTo(0, true)
@@ -666,7 +691,7 @@ D.screens.blocked = function(parent)
 			local when = S(e.at)
 			if N(e.at) then
 				local ok, d = pcall(date, "%d %b", N(e.at))
-				when = ok and d or nil
+				when = W.Locale.ShortDate(N(e.at)) or (ok and d or nil)
 			end
 			r.why:SetText((S(e.reason) ~= "" and W.L[S(e.reason)] or W.L["blocked"]) .. (when and when ~= "" and (" · " .. when) or ""))
 			local rowH = math.max(50, 27 + (r.why.paraH or 14) + 5)

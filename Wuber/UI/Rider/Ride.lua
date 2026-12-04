@@ -62,6 +62,32 @@ local PORTAL_TURN = 8 -- seconds for one full turn (the approved preview)
 local STEPS = W.LWords(function() return { W.L["Accepted"], W.L["Invite"], W.L["Portal"], W.L["Arrived"], W.L["Pay"] } end)
 local REACHED = { accepted = 1, invited = 2, ingroup = 2, summoning = 3, portal = 3, arrived = 4, paying = 5, done = 5 }
 local STEP_X0, STEP_GAP = 34, 73
+local STEP_LABEL_GAP = 10 -- the least room between two step words
+
+-- How far each step's word moves from under its node (0 for each in English): a word never leaves the window (3 from
+-- each side) and keeps STEP_LABEL_GAP from the next ("Angenommen" ran into "Einladen"); a left pass pushes words right,
+-- a right pass pulls them back from the right edge.
+function Mod.stepLabelOffsets(names)
+	local n = #names
+	local x, half, c = {}, {}, {}
+	for i, name in ipairs(names) do
+		x[i] = STEP_X0 + (i - 1) * STEP_GAP
+		local m = type(T.MeasureText) == "function" and N(T.MeasureText(name, "caption", "medium")) or 0
+		half[i] = math.ceil((m or 0) * 1.06 / 2)
+		c[i] = x[i]
+	end
+	for i = 1, n do
+		local low = i == 1 and (3 + half[i]) or (c[i - 1] + half[i - 1] + STEP_LABEL_GAP + half[i])
+		if c[i] < low then c[i] = low end
+	end
+	for i = n, 1, -1 do
+		local high = i == n and (WIN_W - 3 - half[i]) or (c[i + 1] - half[i + 1] - STEP_LABEL_GAP - half[i])
+		if c[i] > high then c[i] = high end
+	end
+	local dx = {}
+	for i = 1, n do dx[i] = c[i] - x[i] end
+	return dx
+end
 -- (design 3) with no second line under the live title (display, about 34 high) the steps row rises by this much, not more:
 -- it keeps 8 under the title's bottom (the title's top is HEAD_H + 78, the steps are HEAD_H + 144 with a line)
 local NO_SUB_LIFT = 24
@@ -547,6 +573,7 @@ local function buildFound(body)
 	s.fill:SetWidth(1)
 	s.fillCur, s.fillTarget = 0, 0
 	s.nodes = {}
+	local stepDx = Mod.stepLabelOffsets(STEPS)
 	for i, name in ipairs(STEPS) do
 		local n = CreateFrame("Frame", nil, prog)
 		n:SetSize(16, 16)
@@ -555,13 +582,9 @@ local function buildFound(body)
 		n.dot:SetPoint("CENTER", n, "CENTER")
 		n.pulse = A.Pulse(n, { size = 34, colour = "magenta", alpha = 0.6, period = 1.6, rings = 2, start = false })
 		n.label = T.Text(prog, "caption", "muted", "CENTER", "medium")
-		-- (a longer word in another language: the first step's word moves right until it is inside the window; English stays put)
-		local dx = 0
-		if i == 1 and type(T.MeasureText) == "function" then
-			local half = math.ceil((N(T.MeasureText(name, "caption", "medium")) or 0) * 1.06 / 2)
-			if half > STEP_X0 - 3 then dx = half - (STEP_X0 - 3) end
-		end
-		n.label:SetPoint("TOP", n, "BOTTOM", dx, -12) -- (ING-09) the pulse ring reaches 9 under the node: the words start clear of it
+		-- (a longer word in another language: the words move apart until each is inside the window and STEP_LABEL_GAP from
+		-- the next; English stays put)
+		n.label:SetPoint("TOP", n, "BOTTOM", stepDx[i] or 0, -12) -- (ING-09) the pulse ring reaches 9 under the node: the words start clear of it
 		n.label:SetText(name)
 		s.nodes[i] = n
 	end
