@@ -1,10 +1,10 @@
 -- Module: Net.Inbox
--- Purpose: Hearing messages: the CHAT_MSG_ADDON / CHAT_MSG_WHISPER dispatchers, channel
---   notices, club events, the 1 s net tick and Net start-up at login.
+-- Purpose: Hearing messages: the CHAT_MSG_ADDON / CHAT_MSG_WHISPER dispatchers (over GUILD, PARTY and RAID only a Q and a K
+--   are heard, W.db.groupShare), channel notices, club events, the 1 s net tick and Net start-up at login.
 -- API: W.NetTick
 -- Internals: (none)
 -- Uses: Net.Base, Net.Community, Net.Beacons, Net.Requests, Net.Rides, Net.Favourites, Net.Discovery
--- Later: Net.Bounty (tick), FX.Moments (markRestored), FX.Emblem (W.EmblemHeard: the Q ping's field 2)
+-- Later: Net.Bounty (tick), Net.GroupRoute (tick), FX.Moments (markRestored), FX.Emblem (W.EmblemHeard: the Q ping's field 2)
 -- Events: listens On CHAT_MSG_ADDON, On CHAT_MSG_WHISPER, On CHAT_MSG_CHANNEL_NOTICE, On
 --   CHAT_MSG_CHANNEL_NOTICE_USER (a password on the channel), On CHANNEL_UI_UPDATE, On (loop over several events), login; fires COMMUNITY, DRIVERS
 -- Standalone: no
@@ -57,6 +57,15 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 	end
 	local kind, proto, f = W.Decode(text)
 	if not kind then return end
+	if chan == "GUILD" or chan == "PARTY" or chan == "RAID" then
+		-- the guild and group route (Net.GroupRoute): only a Q (answered by whisper, the asker never pushed to) and a K
+		-- (names to ask, never shown). Everything else here is dropped: no D or X counted, no contact, no K back, no
+		-- channel mark, nothing printed. Old Wuber drops both, as it drops anything over these chats.
+		if (kind == "Q" or kind == "K") and db().groupShare ~= false then
+			if kind == "Q" then heardWhisperPing(addr, key, true) else heardGossip(key, f) end
+		end
+		return
+	end
 	if CHANNEL_KINDS[kind] then
 		-- D, X, Q: over the channel, or by whisper from that driver / rider itself
 		if chan ~= "CHANNEL" and not (chan == "WHISPER" and WHISPER_TOO[kind]) then return end
@@ -201,6 +210,8 @@ local function tick()
 	W.Safe("community invites", CX.tickInvites)
 	local bounty = W.Mod("Net.Bounty") -- (2.3.0: the rider's re-sends and expiry, the demand's TTL)
 	if bounty and bounty.tick then W.Safe("bounty", bounty.tick) end
+	local route = W.Mod("Net.GroupRoute") -- (the guild and group question, once a slot is due)
+	if route and route.tick then W.Safe("group route", route.tick) end
 	if ticks % 5 == 0 then W.Safe("drivers", W.ExpireDrivers) end
 	if comm.startAt and now() >= comm.startAt and (comm.checkedAt == nil or now() - comm.checkedAt >= 30) then
 		comm.checkedAt = now()

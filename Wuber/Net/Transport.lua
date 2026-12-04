@@ -4,8 +4,8 @@
 --   W.AcceptSummon...).
 -- API: W.FlushQueue, W.QueueLength, W.SendChannel, CX.send, W.SendTo, W.InGroupWith, W.Invite,
 --   W.LeaveGroup, W.AcceptInvite, W.AcceptSummon, W.IsWarlock,
---   NETK.{CANT_SEND_PROBE,MAX_LOW,FLY_QUEUED}
--- Internals: COALESCE, enqueue, hideInvitePopup, money, whisperKind, ASK / ask (the "can this player be whispered?"
+--   NETK.{CANT_SEND_PROBE,MAX_LOW,FLY_QUEUED}, Mod.sendRoute (the guild and group route's Q or K)
+-- Internals: COALESCE, ROUTE, transmitRoute, enqueue, hideInvitePopup, money, whisperKind, ASK / ask (the "can this player be whispered?"
 --   check before a hidden whisper; Mod.ASK holds its numbers, Mod.ask its state; counters W.net.notSent, W.net.askSilent)
 -- Uses: Net.Base, Net.Community
 -- Later: Drive.Queue (W.Drive.customers[key].guid, read at run time: the GUID of a whisper target)
@@ -93,6 +93,35 @@ local function noteHardFail()
 	end
 end
 
+-- The guild and group route (Net.GroupRoute): a Q or K on GUILD, PARTY or RAID. Its refusals (not in a guild, not in a
+-- group, a locked chat) are never the account's fault: nothing here counts towards W.net.cantSend or hardFails.
+local ROUTE = { GUILD = true, PARTY = true, RAID = true }
+local function transmitRoute(item)
+	local out = { pcall(C_ChatInfo.SendAddonMessage, W.PREFIX, item.text, item.chan) }
+	if not out[1] then
+		W.net.routeRefused = (W.net.routeRefused or 0) + 1
+		return true
+	end
+	local n = table.maxn(out)
+	local res = n >= 2 and plain(out[n]) or nil
+	if res == CHAT_LOCKED then
+		holdUntil = now() + 2 -- locked: keep it, count nothing, try again when the lock ends
+		return false
+	end
+	if type(res) == "number" and THROTTLED[res] then
+		item.tries = (item.tries or 0) + 1
+		if item.tries < 10 then return false end
+		W.net.routeRefused = (W.net.routeRefused or 0) + 1
+		return true
+	end
+	if res == nil or res == true or res == 0 then
+		W.net.sent = W.net.sent + 1
+	else
+		W.net.routeRefused = (W.net.routeRefused or 0) + 1
+	end
+	return true
+end
+
 -- true: done with (sent, or can never be sent); false: the game said "too fast", later
 local function transmit(item)
 	local CI = C_ChatInfo
@@ -100,6 +129,7 @@ local function transmit(item)
 		W.net.failed = W.net.failed + 1
 		return true
 	end
+	if ROUTE[item.chan] then return transmitRoute(item) end
 	local target = item.target
 	if item.target == CX.TARGET then
 		-- a copy for the community channel: its own failures, never the account's
@@ -304,6 +334,7 @@ NETK.FLY_QUEUED = 3 -- shared-flight-price messages waiting at most
 -- whispered Q and K to other drivers kept it waiting 10 s and more. Same budget, same queue; an unchanged state stays at 3.
 local function priority(chan, kind, urgent)
 	if kind == "F" then return 4 end
+	if ROUTE[chan] then return 3 end -- the guild and group route waits with the channel
 	if chan == "CHANNEL" then return (urgent and kind == "D") and 2 or 3 end
 	if WHISPER_TOO[kind] or kind == "K" then return 2 end
 	return 1
@@ -407,6 +438,16 @@ function W.SendChannel(kind, ...)
 		return queued
 	end
 	return enqueue("CHANNEL", nil, kind, W.Encode(kind, ...), coalesce)
+end
+
+-- The guild and group route's one send (Net.GroupRoute): a Q or K on GUILD, PARTY or RAID, at the channel's priority and
+-- in the same queue and budget; a waiting one of the same route and kind is replaced by the newer. Not while this account
+-- can't send (it never uses the probe). Returns whether it was queued.
+function Mod.sendRoute(chan, kind, ...)
+	if not ROUTE[chan] or (kind ~= "Q" and kind ~= "K") or W.net.cantSend then return false end
+	local text = W.Encode(kind, ...)
+	if not text or #text > 250 then return false end
+	return enqueue(chan, nil, kind, text, "route:" .. chan .. ":" .. kind)
 end
 
 -- The same, as a copy on the community channel (see "The Wuber community"); false when it

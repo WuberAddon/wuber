@@ -6,14 +6,16 @@ local test, eq, ok = T.test, T.eq, T.ok
 local ANITA, TESTCHAR, BOB, ANA, BEA, CAL = T.ANITA, T.TESTCHAR, T.BOB, T.ANA, T.BEA, T.CAL
 local ZED = "Zed Nobody"
 
-local function upto(w, t) if w.time < t then w:advance(t - w.time) end end
+-- (the game's clock does not start at 0: times are seconds since the world was made)
+local function world() local w = T.newWorld() w.t0 = w.time return w end
+local function upto(w, t) local target = (w.t0 or 0) + t if w.time < target then w:advance(target - w.time) end end
 local function inGuild(c, name) c.player.guild = name or "Wuber" end
 local function count(w, kind, from, chat) return #T.msgs(w, kind, from, chat) end
 local function keys(t) local n = 0 for _ in pairs(t) do n = n + 1 end return n end
 
 -- a real D line of a driver (a world of its own, so no rider in the test world ever heard it)
 local function sampleD()
-	local w = T.newWorld()
+	local w = world()
 	local d = T.driver(w, ANITA)
 	T.rider(w)
 	T.settle(w)
@@ -46,7 +48,7 @@ test("net.grouproute: contract; the setting is on by default; the route never ca
 end)
 
 test("net.grouproute: the harness delivers GUILD addon messages to the guild only, and refuses with NotInGuild", function()
-	local w = T.newWorld()
+	local w = world()
 	local a, b, c = T.rider(w), T.driver(w, ANITA), T.rider(w, ANA)
 	inGuild(a) inGuild(b)
 	T.settle(w)
@@ -60,7 +62,7 @@ test("net.grouproute: the harness delivers GUILD addon messages to the guild onl
 end)
 
 test("net.grouproute: the guild ask goes out through the outbox only: first about 60 s after login, then once per GROUP_EVERY", function()
-	local w = T.newWorld()
+	local w = world()
 	local r = T.rider(w)
 	inGuild(r)
 	T.settle(w)
@@ -84,7 +86,7 @@ end)
 
 test("net.grouproute: nothing when not in a guild, with the setting off, in combat or in an instance; refusals never count as can't send", function()
 	local function run(setup, secs)
-		local w = T.newWorld()
+		local w = world()
 		local r = T.rider(w)
 		inGuild(r)
 		setup(r, w)
@@ -127,7 +129,7 @@ end)
 
 test("net.grouproute: a D or X heard over GUILD, PARTY or RAID from anyone is never counted", function()
 	local D = sampleD()
-	local w = T.newWorld()
+	local w = world()
 	local r = T.rider(w)
 	inGuild(r)
 	T.settle(w)
@@ -152,7 +154,7 @@ end)
 
 test("net.grouproute: a K over GUILD only makes names unconfirmed; they are drivers after their own D, by whisper", function()
 	local D = sampleD()
-	local w = T.newWorld()
+	local w = world()
 	local r = T.rider(w)
 	inGuild(r)
 	w:addBot(ZED)
@@ -172,32 +174,46 @@ test("net.grouproute: a K over GUILD only makes names unconfirmed; they are driv
 end)
 
 test("net.grouproute: a driving client answers a guild Q by whisper with its own D; the asker is not on the push list", function()
-	local w = T.newWorld()
+	local w = world()
 	local d = T.driver(w, ANITA)
 	local r = T.rider(w)
+	w:addBot(BOB)
 	inGuild(d) inGuild(r)
 	T.settle(w)
 	T.goOnline(d)
-	upto(w, 58)
-	local function answersToRider()
+	local DW = d.W
+	local fb = DW.Mod("Net.Base").fb
+	local function answersTo(name)
 		local n = 0
 		for _, e in ipairs(T.msgs(w, "D", ANITA, "WHISPER")) do
-			if e.target:lower():find("testcharacter", 1, true) then n = n + 1 end
+			if e.target:lower():find(name:lower(), 1, true) then n = n + 1 end
 		end
 		return n
 	end
-	local before = answersToRider()
+	local before = answersTo(BOB)
+	w:inject(BOB, "Q~1~1", "GUILD", d)
+	w:advance(5)
+	ok(answersTo(BOB) > before, "Anita whispered her D to the asker")
+	eq(count(w, "D", ANITA, "GUILD") + count(w, "D", ANITA, "PARTY") + count(w, "D", ANITA, "RAID"), 0, "never a D over the route")
+	eq(fb.riders[DW.Key(BOB)], nil, "the asker is not on the push list")
+	-- the same ask again at once: the usual one-answer-per-rider-per-15-s cap holds
+	local once = answersTo(BOB)
+	w:inject(BOB, "Q~1~1", "GUILD", d)
+	w:advance(3)
+	eq(answersTo(BOB), once, "the reply cap applies")
+	-- a rider who heard her sends a K (the names), not a Q, and only once per 30 minutes
 	upto(w, 100)
-	eq(count(w, "Q", TESTCHAR, "GUILD"), 1, "the rider asked the guild")
-	ok(answersToRider() > before, "Anita whispered her D to the asker")
-	eq(count(w, "D", ANITA, "GUILD") + count(w, "D", ANITA, "PARTY"), 0, "never a D over the route")
-	ok(d.W.Mod("Net.Base").fb.riders[r.W.Key(TESTCHAR)] == nil, "the asker is not on the push list")
+	eq(count(w, "K", TESTCHAR, "GUILD"), 1, "the rider passes on the driver it heard")
+	eq(count(w, "Q", TESTCHAR, "GUILD"), 0, "not a Q this time")
 	ok(r.W.drivers[r.W.Key(ANITA)], "the rider lists her")
+	upto(w, 1000)
+	eq(count(w, "K", TESTCHAR, "GUILD"), 1, "no second K within 30 minutes")
+	ok(count(w, "Q", TESTCHAR, "GUILD") >= 1, "a Q goes in between")
 	T.clean(w)
 end)
 
 test("net.grouproute: nothing is printed to chat and nothing is posted by the route", function()
-	local w = T.newWorld()
+	local w = world()
 	local d = T.driver(w, ANITA)
 	local r = T.rider(w)
 	inGuild(d) inGuild(r)
@@ -215,7 +231,7 @@ test("net.grouproute: nothing is printed to chat and nothing is posted by the ro
 end)
 
 test("net.grouproute: group messages wait in the one outbox queue and one budget with the others; a newer one replaces a waiting one", function()
-	local w = T.newWorld()
+	local w = world()
 	local r = T.rider(w)
 	inGuild(r)
 	local names = { ANA, BEA, CAL, BOB, "Dee Four" }
@@ -244,7 +260,7 @@ test("net.grouproute: group messages wait in the one outbox queue and one budget
 end)
 
 test("net.grouproute: a client with the route off, and a round-one client without it, neither answer nor list anything", function()
-	local w = T.newWorld()
+	local w = world()
 	local d = T.driver(w, ANITA, { roundOne = true })
 	local r = T.rider(w)
 	w:addBot(ZED)
@@ -272,7 +288,7 @@ end)
 
 test("net.grouproute: PARTY or RAID: Team's own pick (DR.GroupChannel); skipped for crew and for own characters; soon after a roster change", function()
 	-- party
-	local w = T.newWorld()
+	local w = world()
 	local r = T.rider(w)
 	w:addBot(BOB)
 	T.settle(w)
@@ -291,7 +307,7 @@ test("net.grouproute: PARTY or RAID: Team's own pick (DR.GroupChannel); skipped 
 	eq(count(w, "Q", TESTCHAR, "PARTY"), 1, "not again soon")
 	T.clean(w)
 	-- raid
-	w = T.newWorld()
+	w = world()
 	r = T.rider(w)
 	local names = { TESTCHAR, BOB, ANA, BEA, CAL, "Dee Four" }
 	for i = 2, #names do w:addBot(names[i]) end
@@ -303,7 +319,7 @@ test("net.grouproute: PARTY or RAID: Team's own pick (DR.GroupChannel); skipped 
 	eq(count(w, "Q", TESTCHAR, "PARTY"), 0, "not the party")
 	T.clean(w)
 	-- only crew
-	w = T.newWorld()
+	w = world()
 	r = T.rider(w)
 	w:addBot(BOB)
 	T.settle(w)
@@ -314,7 +330,7 @@ test("net.grouproute: PARTY or RAID: Team's own pick (DR.GroupChannel); skipped 
 	eq(count(w, "Q", TESTCHAR, "PARTY"), 0, "a crew-only group: nothing (Team already shares)")
 	T.clean(w)
 	-- only my own characters
-	w = T.newWorld()
+	w = world()
 	r = T.rider(w)
 	w:addBot(BOB)
 	T.settle(w)

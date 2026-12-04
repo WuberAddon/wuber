@@ -51,7 +51,9 @@
 --
 -- Trust: D/X/Q count only from the channel (or by whisper from the sender itself),
 -- R/A/N/C/S/T/P/K only by whisper. A/N/S count only
--- from the driver of our ride; C/T only from that ride's buyer. Every field is cleaned on
+-- from the driver of our ride; C/T only from that ride's buyer. The guild and group route (Net.GroupRoute) is the one
+-- other way in: over GUILD, PARTY and RAID only a Q (answered by whisper) and a K (names to ask) are heard, never a D or X.
+-- Every field is cleaned on
 -- receipt; whispers go to the event's sender, never to a name inside a message.
 
 local _, W = ...
