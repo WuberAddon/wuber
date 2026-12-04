@@ -68,6 +68,9 @@ local CANNOT = {
 ---------------------------------------------------------------------------
 
 local E = assert(loadfile(root .. "/tests/layout/engine.lua"))(H)
+-- E.scan sees only widgets tagged with the addon that made them: tests/layout/run.lua installs the tagger when it loads, but this
+-- file must not depend on another test file having loaded first (it ran alone in a gate shard and found nothing on screen)
+E.tag({ Wuber = H.ADDONS.Wuber, WuberLab = H.ADDONS.WuberLab })
 local SCREENS = { "home_search", "console_open", "crew", "wizard_notlock", "messages", "messages_edit" }
 local SLOP = 1
 local SKIP_LANG = os.getenv("WUBER_LNG_ONLY") -- (debugging) one language
