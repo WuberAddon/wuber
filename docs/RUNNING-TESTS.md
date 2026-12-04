@@ -46,7 +46,7 @@ Wuber has a fake copy of the game's API (`tests/harness.lua`), so the addon is t
 
     bash tools/pr-checks.sh . --private <private patterns file>
 
-It looks at what the branch changed against `origin/main` and picks the gate. `--mode full` forces the full gate; `--mode fast` on a branch that needs the full gate is refused. The first line it prints says which gate and why; the last line is the summary (`pr-checks: mode=fast ... => PASS`).
+It looks at what the branch changed against `origin/main` and picks the gate. Changed code (a change under `Wuber/` too) gets the fast gate for changed code: check.lua, the changed-file tests and a short layout check on the changed screens; the whole suite runs once per release (`tools/release.sh`, `--wide`). `--mode full` forces the full gate. The first line it prints says which gate and why; the last line is the summary (`pr-checks: mode=fast ... => PASS`).
 
 It keeps the PC usable: it runs at most 4 shards, drops itself to below-normal priority (so every process it starts is below normal too), and while the game (`Wow.exe`) runs it uses at most 2 shards, never more than half the cores. It looks for the game at the start and again before each phase and prints a `pr-checks: cpu` line when that changes (`tools/cpu-friendly.sh`).
 

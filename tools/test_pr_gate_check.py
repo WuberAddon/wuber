@@ -47,19 +47,54 @@ class Line(unittest.TestCase):
 
 
 class Scope(unittest.TestCase):
-    def test_fast_line_with_addon_change_fails(self):
+    # the faster release workflow (the maintainer, 4 Dec 2026): the fast gate line is enough for a change under Wuber/;
+    # the whole suite runs once per release on the release commit
+    def test_fast_line_with_addon_change_passes(self):
         good, why = G.check(FAST, [], "someone", ADDON)
-        self.assertFalse(good)
-        self.assertIn("Wuber/", why)
+        self.assertTrue(good, why)
+        self.assertIn("Wuber/ changed", why)
 
-    def test_fast_line_with_addon_change_fails_even_beside_a_full_line_missing(self):
-        self.assertFalse(ok(FAST, ["Wuber/Core/Base.lua"]))
+    def test_fast_line_alone_passes_a_version_bump(self):
+        self.assertTrue(ok(FAST, ["Wuber/Core/Base.lua", "Wuber/Wuber.toc"]))
 
     def test_full_line_beside_fast_line_passes_addon_change(self):
         self.assertTrue(ok(FAST + "\n" + FULL, ADDON))
 
     def test_docs_only_with_fast_line_passes(self):
         self.assertTrue(ok(FAST, ["docs/notes.md", "AGENTS.md"]))
+
+
+class Release(unittest.TestCase):
+    RUNNING = "release-gate: running on 0123456789abcdef0123456789abcdef01234567 (the local wide suite, 16 shards)"
+
+    def test_release_branch_may_carry_the_running_line(self):
+        good, why = G.check(self.RUNNING, [], "someone", ADDON, head="release/2.5.3")
+        self.assertTrue(good, why)
+        self.assertIn("release", why)
+
+    def test_running_line_on_another_branch_fails(self):
+        self.assertFalse(G.check(self.RUNNING, [], "someone", ADDON, head="claude/x")[0])
+        self.assertFalse(G.check(self.RUNNING, [], "someone", ADDON, head="release/next")[0])
+        self.assertFalse(G.check(self.RUNNING, [], "someone", ADDON)[0])
+
+    def test_running_line_needs_a_commit_and_its_own_line(self):
+        self.assertFalse(G.check("release-gate: running on soon", [], "s", ADDON, head="release/2.5.3")[0])
+        self.assertFalse(G.check("see " + self.RUNNING, [], "s", ADDON, head="release/2.5.3")[0])
+
+    def test_release_branch_with_the_pass_line_is_judged_as_usual(self):
+        self.assertTrue(G.check(FULL + "\nrelease-gate: PASS on 0123456", [], "s", ADDON, head="release/2.5.3")[0])
+
+    def test_main_reads_the_head_branch_from_the_environment(self):
+        old = dict(os.environ)
+        try:
+            os.environ.update(PR_BODY=self.RUNNING, PR_LABELS="", PR_ACTOR="someone", GITHUB_HEAD_REF="release/2.5.3")
+            os.environ.pop("PR_HEAD", None)
+            self.assertEqual(G.main(["--files", "Wuber/Core/Base.lua"]), 0)
+            os.environ["GITHUB_HEAD_REF"] = "claude/x"
+            self.assertEqual(G.main(["--files", "Wuber/Core/Base.lua"]), 1)
+        finally:
+            os.environ.clear()
+            os.environ.update(old)
 
 
 class Small(unittest.TestCase):

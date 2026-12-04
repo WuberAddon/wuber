@@ -14,7 +14,7 @@
 
 The rules are in tools/release-text-rules.txt (kinds and format are explained at the top of that file). Exit 0: clean.
 Exit 1: a hit. Exit 2: bad usage. A hit prints "<where>:<line>: <kind>: <message>" and never the text that matched.
-Branch names must also look like <claude|author|google>/<lowercase words, digits, - . _>.
+Branch names must also look like <claude|author|google>/<lowercase words, digits, - . _>, or release/<x.y.z> (the one branch of a release).
 Hooks: tools/hooks/commit-msg and tools/hooks/pre-push call this; `git config core.hooksPath tools/hooks` turns them on.
 Python 3, standard library only.
 """
@@ -29,7 +29,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 DEFAULT_RULES = os.path.join(HERE, "release-text-rules.txt")
 RELEASE_GLOBS = ["release/*.md", "release/changes/*.md", "release/*.txt", "release/*.html", "docs/release-notes-*.md", "docs/curseforge-page.md"]
-BRANCH_OK = re.compile(r"^(claude|author|google)/[a-z0-9][a-z0-9._-]*$")
+BRANCH_OK = re.compile(r"^(?:(claude|author|google)/[a-z0-9][a-z0-9._-]*|release/\d+\.\d+\.\d+)$")
 # which kinds apply to which kind of text
 APPLIES = {
     "files": {"prose-size", "prose-hype", "prose-compare", "price", "names", "private"},
@@ -103,7 +103,7 @@ def scan_with_lists(where, text, kind_of_text, rules, allow, lists):
 def check_branch(name, rules, allow, lists):
     hits = scan_with_lists("branch " + name, name, "branch", rules, allow, lists)
     if not BRANCH_OK.match(name) and name not in ("main",):
-        hits.append(("branch " + name, 1, "branch", "a branch is named claude/<words>, author/<words> or google/<words>, lowercase"))
+        hits.append(("branch " + name, 1, "branch", "a branch is named claude/<words>, author/<words> or google/<words>, lowercase, or release/<x.y.z>"))
     return hits
 
 
