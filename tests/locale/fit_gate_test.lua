@@ -22,6 +22,7 @@ local NINE = { "deDE", "frFR", "esES", "esMX", "ptBR", "ruRU", "koKR", "zhCN", "
 test("text fit gate: a known line passes while it fails, fails as 'now fits' once it passes, and follows a moved source line", function()
 	eq(FitKnown.where('Confirm.lua:247(Tokens.lua) headline "Nach Undercity beschwören"'), "Confirm.lua:247(Tokens.lua) headline", "the words are not part of the key")
 	eq(FitKnown.where("Build.lua:633(Forms.lua) rows.5"), "Build.lua:633(Forms.lua) rows.#", "a row's number is not part of the key")
+	eq(FitKnown.where('"Best: 19:00-22:00"'), '"Best: 19:00-22:00"', "a problem named only by its words (tofu, type) keeps them")
 	local list = { deDE = {
 		["confirm/folded | Confirm.lua:247(Tokens.lua) headline | under"] = "the title runs under its card",
 		["trips/unfolded | Trips.lua:160(Tokens.lua) name | cut"] = "Weltenwanderer",
@@ -61,8 +62,10 @@ test("text fit gate: the known list is keyed by language, shot, source line and 
 		if not isLoc[loc] then bad[#bad + 1] = "sweep: not one of the nine: " .. tostring(loc) end
 		for k, why in pairs(keys) do
 			local shot, where, kind = tostring(k):match("^([%w_/]+) | (.-) | ([%a%-]+)$")
-			if not (shot and where:find("%.lua")) then bad[#bad + 1] = "sweep " .. loc .. ": not <shot> | <source line> | <kind>: " .. tostring(k) end
-			if where and where:find('"', 1, true) then bad[#bad + 1] = "sweep " .. loc .. ": words in the key: " .. k end
+			-- (a problem named only by its words, kinds tofu and type, keeps them: it has no source line)
+			local wordsOnly = where and where:sub(1, 1) == '"'
+			if not (shot and (where:find("%.lua") or wordsOnly)) then bad[#bad + 1] = "sweep " .. loc .. ": not <shot> | <source line> | <kind>: " .. tostring(k) end
+			if where and not wordsOnly and where:find('"', 1, true) then bad[#bad + 1] = "sweep " .. loc .. ": words in the key: " .. k end
 			if type(why) ~= "string" or why == "" then bad[#bad + 1] = "sweep " .. loc .. ": no reason: " .. tostring(k) end
 		end
 	end

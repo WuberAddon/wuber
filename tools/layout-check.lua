@@ -70,14 +70,18 @@
 -- "doesn't unfold here"), no shot at all. Those are always printed (stderr); the last line is "result <exit>".
 -- (text fit gate) the languages pass judged against its known list, tests/locale/fit_known.lua. loadfile(this file)("--fit-lib")
 -- returns only this table (tests/locale/fit_gate_test.lua tests it). A key is "<shot> | <the label's source line> | <kind>", the source
--- line being the problem's frame name without its words and with a row's number as # ("Confirm.lua:247(Tokens.lua) headline").
+-- line being the problem's frame name without its words and with a row's number as # ("Confirm.lua:247(Tokens.lua) headline"); a
+-- problem named only by its words (kinds tofu and type) keeps them.
 local FitKnown = {}
 -- the margin of the languages pass: every text measured this many percent wider (the Latin languages draw in the real Inter, the others
 -- in stand-in fonts: tests/lib/locale_fonts.lua)
 FitKnown.STRETCH = { deDE = 8, frFR = 8, esES = 8, esMX = 8, ptBR = 8, ruRU = 15, koKR = 15, zhCN = 15, zhTW = 15 }
 FitKnown.NOW_FITS = "now fits: take it off the list"
 function FitKnown.where(what)
-	return (tostring(what or ""):gsub('%s*".*$', ""):gsub("%.%d+", ".#"))
+	local w = tostring(what or ""):gsub('%s*".*$', ""):gsub("%.%d+", ".#")
+	-- (a problem named only by its words, as "tofu" and "type" are, keeps its words: it has no source line)
+	if w == "" then return tostring(what or "") end
+	return w
 end
 function FitKnown.key(shot, what, kind) return tostring(shot) .. " | " .. FitKnown.where(what) .. " | " .. tostring(kind) end
 local function looseKey(k) return (k:gsub(":%d+", ":#")) end
