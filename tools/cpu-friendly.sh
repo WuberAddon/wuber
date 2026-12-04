@@ -39,6 +39,18 @@ friendly_shards() {
   [ "$want" -gt "$cap" ] && want="$cap"
   echo "$want"
 }
+# friendly_jobs N: the --jobs count for a run that is not suite shards (the layout check's languages pass, 8 like the
+# hosted job's command): N as asked without the game; while the game runs at most 2, and never more than half the cores, at least 1.
+friendly_jobs() {
+  local want="${1:-8}" half
+  [[ "$want" =~ ^[0-9]+$ ]] && [ "$want" -ge 1 ] || want=8
+  if friendly_wow; then
+    half=$(( $(friendly_cores) / 2 )); [ "$half" -lt 1 ] && half=1
+    [ "$want" -gt 2 ] && want=2
+    [ "$want" -gt "$half" ] && want="$half"
+  fi
+  echo "$want"
+}
 friendly_beside() {
   friendly_wow || return 0
   [ "$(friendly_cores)" -ge 6 ]

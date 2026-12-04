@@ -21,8 +21,9 @@
 #   layout (x3)    tools/layout-check.lua, one game window (3 sizes) each
 #   layout-extra   the Daylight pass and the route walks (under a minute)
 #   layout-languages  (text fit gate) the layout check's languages pass alone (--languages-only: nine languages at 1920x1080@1, each with its
-#                  margin, judged by tests/locale/fit_known.lua); on a pull request only when Wuber/Theme, Wuber/UI, Wuber/Locales or the
-#                  gate's own files changed (else the job passes at once and says so); always on main, by hand and nightly
+#                  margin, judged by tests/locale/fit_known.lua); on a pull request only when tools/text-scope.sh says words players see
+#                  changed (Wuber/Theme, UI, Locales, player text in Drive, the gate's own files; else the job passes at once and says so);
+#                  always on main, by hand and nightly. tools/pr-checks.sh runs the same pass locally on the same list.
 #   all-checks     merges the failing-test lists; it needs every job
 name: checks
 on:
@@ -185,12 +186,14 @@ jobs:
           BASE: ${{ github.base_ref }}
         run: |
           if [ "$EVENT" != pull_request ]; then echo "run=yes" >> "$GITHUB_OUTPUT"; exit 0; fi
-          if git diff --name-only "origin/$BASE...HEAD" | grep -qE '^(Wuber/(Theme|UI|Locales)/|tools/layout-check\.lua$|tests/layout/(engine|type|allow_languages)\.lua$|tests/lib/locale_font|tests/locale/fit_)'; then
-            echo "run=yes" >> "$GITHUB_OUTPUT"
-          else
-            echo "run=no" >> "$GITHUB_OUTPUT"
-            echo "nothing under Wuber/Theme, Wuber/UI or Wuber/Locales (nor the gate's own files) changed: the languages pass is skipped"
-          fi
+          # tools/text-scope.sh: the one list tools/pr-checks.sh uses too (Locales, UI, Theme, player text in Drive, the gate's own files)
+          scope=$(bash tools/text-scope.sh "$(git merge-base "origin/$BASE" HEAD)")
+          echo "$scope"
+          case "$scope" in
+            "languages=run"*) echo "run=yes" >> "$GITHUB_OUTPUT" ;;
+            *) echo "run=no" >> "$GITHUB_OUTPUT"
+               echo "no words players see changed (tools/text-scope.sh): the languages pass is skipped" ;;
+          esac
       - name: Install Lua 5.1
         if: steps.scope.outputs.run == 'yes'
         run: sudo apt-get install -y --no-install-recommends lua5.1 || { sudo apt-get update && sudo apt-get install -y --no-install-recommends lua5.1; }

@@ -8,7 +8,7 @@
 #   --build-map    build the coverage map once (tools/coverage-map.lua, 8 shards, below-normal, hidden by the caller) and
 #                  cache it; a round does this once on its base. Cache: tests/out/coverage-map.txt here and a shared copy
 #                  in QC_CACHE (optional).
-#   --list         print what would run (the selected test names and parts), run nothing
+#   --list         print what would run (the selected test names and parts, "chunk <i>: <n> tests, about <s> s, limit <l> s"), run nothing
 #   --surface / --no-surface   the "surface" group (below) on / off; QC_SURFACE=0|1|auto does the same (auto = on when a Wuber/ Lua file changed)
 #   --all-gates    run the bookkeeping gates (tools/gates.lua) even when nothing they watch changed; QC_GATES=all does the same.
 #                  The default is QC_GATES=scoped on this PC and all on a hosted runner (GITHUB_ACTIONS=true): a gate whose watched
@@ -21,7 +21,11 @@
 #   through W.L["..."] that the branch writes as a plain string again fails (a merge that took an older copy of a file).
 # What runs (at most QC_JOBS = 8 processes at once; Lua 5.1 only, never LuaJIT: the maintainer has not approved a LuaJIT trial):
 #   1. tools/check.lua and the cheap whole-repo tests (TOC files, HAVE_UI, TOC order, headers, Media, metadata ...), as before;
-#   2. every test the coverage map says ran code of a changed Wuber/ file (tests/run.lua --names=<file>, in balanced chunks);
+#   2. every test the coverage map says ran code of a changed Wuber/ file (tests/run.lua --names=<file>, in balanced chunks of at most
+#      about QC_CHUNK_SECS (default 240) estimated seconds each, so a version bump (Core/Base.lua or the TOC: every test, about
+#      4,400 s) is about 20 chunks the queue spreads over QC_JOBS processes. Each chunk's time limit fits its own estimate:
+#      300 s + 4 x the estimate (a small chunk keeps the old 300 s; job 4696: one chunk of the whole selection hit 300 s and
+#      900 s with 0 failures, so a version-bump pull request could not finish the light gate);
 #   3. a changed Wuber file the map has never seen, a changed test file, the TOC / xml / Media: the file-name map of
 #      tools/tests-for.lua (whole test parts, run.lua --files=). No map at all: step 3 for every changed file.
 #   4. a change to tests/run.lua, tests/lib, the harness, fakes, fixtures, transcripts: it prints "FULL SUITE NEEDED" (never
@@ -101,6 +105,7 @@ ALWAYS=( "every TOC file exists and parses" "tests/lib/files.lua accounts for ev
   "every Media texture the Lua names exists" "every effect sheet FX.lua names exists" "TOC metadata: Author" )
 
 cmds=()      # one shell command per job
+chunklist=() # --list: each names chunk, its size, estimate and time limit
 labels=()
 notes=()
 selnote=""
@@ -109,14 +114,20 @@ unmapped_files="$wfiles"
 if [ -n "$MAP" ]; then
   alw=(); for a in "${ALWAYS[@]}"; do alw+=("--always=$a"); done
   gsk=(); while IFS= read -r p; do [ -n "$p" ] && gsk+=("--skip-prefix=$p"); done < <(printf '%s\n' "$gateskip" | sed -n 's/^prefix: //p')
-  sel=$("$LUA" tools/quick-select.lua --map="$MAP" --out="$tmp" --jobs=$((JOBS - 1)) --times=tests/fixtures/test-times.txt "${alw[@]}" "${gsk[@]}" $wfiles)
+  CHUNK_SECS="${QC_CHUNK_SECS:-240}"
+  case "$CHUNK_SECS" in ''|*[!0-9]*|0) CHUNK_SECS=240 ;; esac
+  sel=$("$LUA" tools/quick-select.lua --map="$MAP" --out="$tmp" --jobs=$((JOBS - 1)) --chunk-secs="$CHUNK_SECS" --max-chunks=64 --times=tests/fixtures/test-times.txt "${alw[@]}" "${gsk[@]}" $wfiles)
+  declare -A chunk_est=()
+  while read -r _ ci cs; do [ -n "$ci" ] && chunk_est[$ci]="$cs"; done < <(printf '%s\n' "$sel" | grep '^chunk: ')
   selnote=$(printf '%s\n' "$sel" | grep '^selected')
   unmapped_files=$(printf '%s\n' "$sel" | sed -n 's/^unmapped: //p')
   for f in $(printf '%s\n' "$sel" | sed -n 's/^nofilter: //p'); do notes+=("map has no test named like: $f"); done
   for nf in "$tmp"/names-*.txt; do
     [ -f "$nf" ] || continue
     i=$(basename "$nf" .txt); i=${i#names-}
-    cmds+=("timeout 300 \"$LUA\" tests/run.lua --names=$nf > $tmp/n$i.out 2>&1"); labels+=("tests chunk $i")
+    est="${chunk_est[$i]:-0}"; case "$est" in ''|*[!0-9]*) est=0 ;; esac
+    cmds+=("timeout $((300 + 4 * est)) \"$LUA\" tests/run.lua --names=$nf > $tmp/n$i.out 2>&1"); labels+=("tests chunk $i")
+    chunklist+=("chunk $i: $(grep -c . "$nf") tests, about $est s, limit $((300 + 4 * est)) s")
   done
 else
   notes+=("no coverage map: file-name map only (bash tools/quick-check.sh --build-map builds it)")
@@ -229,7 +240,7 @@ if [ "$ratchet" = 1 ] && [ -f tools/click-ratchet.lua ]; then cmds+=("\"$LUA\" t
 
 if [ "$list" = 1 ]; then
   echo "changed since $since: $nchanged files; map: ${MAP:-none}"; echo "$selnote"; for n in "${notes[@]}"; do echo "note: $n"; done
-  echo "parts: ${parts:-none}"; cat "$tmp"/names-*.txt 2>/dev/null; exit 0
+  echo "parts: ${parts:-none}"; for c in "${chunklist[@]}"; do echo "$c"; done; cat "$tmp"/names-*.txt 2>/dev/null; exit 0
 fi
 
 # run them, at most JOBS at once
