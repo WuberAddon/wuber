@@ -89,6 +89,11 @@ local function hm(sec)
 	local m = math.floor((N(sec) or 0) / 60 + 0.5)
 	local h = math.floor(m / 60)
 	m = m - h * 60
+	-- (a client whose language Wuber shows writes its own hour and minute: "1 Std. 50 Min."; English as always)
+	if W.Locale.Active() then
+		if h > 0 then return W.Lf("%d h %d min", h, m) end
+		return W.Lf("%d min", m)
+	end
 	if h > 0 then return h .. "h " .. m .. "m" end
 	return m .. "m"
 end

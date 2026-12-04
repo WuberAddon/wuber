@@ -98,3 +98,17 @@ test("locale rounds t: the Trips count says trips in the shown language, with it
 	eq(tripCount(nil, 11), "11 trips", "English as before")
 	eq(tripCount(nil, 1), "1 trip", "English, one, as before")
 end)
+
+test("locale rounds t: Trips' time saved writes hours and minutes in the shown language; English keeps 1h 50m", function()
+	local want = { deDE = "1 Std. 50 Min.", frFR = "1 h 50 min", ruRU = "1 ч 50 мин", esES = "1 h 50 min" }
+	for _, loc in ipairs({ "deDE", "frFR", "ruRU", "esES" }) do
+		local w, c = client(loc)
+		eq(c.W.UI.TripsHM(110 * 60), want[loc], loc .. ": 1 hour 50")
+		eq(c.W.UI.TripsHM(42 * 60), (loc == "deDE" and "42 Min.") or (loc == "ruRU" and "42 мин") or "42 min", loc .. ": 42 minutes")
+		T.clean(w)
+	end
+	local w, c = client(nil)
+	eq(c.W.UI.TripsHM(110 * 60), "1h 50m", "English: as before")
+	eq(c.W.UI.TripsHM(42 * 60), "42m", "English: minutes as before")
+	T.clean(w)
+end)
