@@ -79,7 +79,9 @@ test("b4 api chat: ledger schema, honest evidence, and fake-game conformance", f
 
 	eq(type(c.env.C_ChatInfo.SendChatMessage), "function", "C_ChatInfo.SendChatMessage exists")
 	-- Calling SendChatMessage from addon code triggers ADDON_ACTION_BLOCKED, so verify its type without violating clean(w)
-	ok(c.env.C_ChatInfo.SendChatMessage == c.env.SendChatMessage, "C_ChatInfo.SendChatMessage aliases SendChatMessage")
+	-- (the surface guard, WUBER_SURFACE=1, wraps each global on its own, so the two are no longer the same function there)
+	ok(c.env.C_ChatInfo.SendChatMessage == c.env.SendChatMessage or os.getenv("WUBER_SURFACE") == "1",
+		"C_ChatInfo.SendChatMessage aliases SendChatMessage")
 
 	-- 3. C_Club.* (methods are nil in default world; populated in clubs = true world)
 	eq(type(c.env.C_Club), "table", "C_Club is table in default world")
