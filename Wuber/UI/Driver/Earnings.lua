@@ -4,7 +4,7 @@
 --   UI.Driver.Sheets' since 2.3).
 -- API: D.TopWindow, D.screens.earnings, D.HeatGrid, D.BuildHeatmap, D.HeatInfo, D.PaintHeatmap,
 --   D.CutRows, D.CutFor, D.CutWords, D.CutRowWords, D.CutRuleText, D.RaincheckCounts, D.PaintCut,
---   D.PaintIou, D.FOLD.earnings
+--   D.PaintIou, D.FOLD.earnings, D.OwnCutRows
 -- Internals: figureSize (the per-hour number steps hero, display, title until it fits its 160 px room), steady (the lit part of a choice: shown or hidden, never an alpha change), moreCue
 --   ("Scroll for more" on narrow Earnings); hm.onResize (a heatmap card's owner re-lays out after a tap)
 -- Uses: UI.Driver.Screens
@@ -450,15 +450,7 @@ end
 -- (made the first time there is something to show); returns the y under it
 -- (unfolded: c is the side pane's content, and the card is s.cutW, 324 wide)
 function D.PaintCut(s, c, y, crewView, shares)
-	local rows = (crewView and adv()) and (D.CutRows()) or {}
-	-- (#174) Simple: a crew member who isn't the captain still reads their own share; the whole split stays in Advanced
-	if crewView and shares and not adv() and dr("IsCaptain") == false then
-		local own = {}
-		for _, x in ipairs((D.CutRows())) do
-			if x.key == W.myKey then own[1] = x end
-		end
-		rows = own
-	end
+	local rows = (crewView and adv()) and (D.CutRows()) or (crewView and shares and D.OwnCutRows()) or {} -- (#174) Simple: a clicker's own row
 	local wide = s.side ~= nil and c == s.side.content
 	local key, w = wide and "cutW" or "cut", wide and SIDE_W or INNER
 	local other = s[wide and "cut" or "cutW"]
@@ -961,8 +953,7 @@ D.screens.earnings = function(parent)
 			s.reset:Hide()
 			D.PaintIou(s, c, 0, since(s.range))
 			local y = 2 + (N(dash:GetHeight()) or 144) + 12
-			-- (#174) a clicker's own share this shift (nothing for the captain or outside a crew)
-			y = D.PaintCut(s, c, y, true, true)
+			y = D.PaintCut(s, c, y, true, true) -- (#174) a clicker's own share this shift (nothing for the captain)
 			if (s.strip or 0) ~= 0 then
 				s.strip = 0
 				s.scroll:ClearAllPoints()
@@ -1282,4 +1273,15 @@ function D.PaintHeatmap(hm, days, scope)
 	if hm.picked then D.HeatInfo(hm, hm.picked) else D.HeatInfo(hm, nil) end
 	hm.bestCell = bestCell
 	return grid ~= nil
+end
+
+-- (#174) Simple Earnings: a crew member who isn't the captain reads their own row of this shift's fair split
+-- (D.PaintCut); the whole split stays in Advanced, and the captain's Simple page draws none of it (the v24 rule).
+-- (kept at the end of the file: the layout check's known list names Earnings.lua lines)
+function D.OwnCutRows()
+	if adv() or dr("IsCaptain") ~= false then return {} end
+	for _, x in ipairs((D.CutRows())) do
+		if x.key == W.myKey then return { x } end
+	end
+	return {}
 end
