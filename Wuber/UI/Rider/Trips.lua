@@ -350,6 +350,16 @@ function UI.BuildTrips(body)
 	cue.fill = T.PillFill(cue, "panel", 22, "BACKGROUND", 0)
 	cue.label = T.Text(cue, "caption", "muted", "CENTER", "medium")
 	cue.label:SetPoint("CENTER", cue, "CENTER", 0, 0)
+	-- (text fit) in another language the cue's box sizes it to its words (at least 150, never wider than the page less its
+	-- sides) and the words span it less 14 a side; words still too long take two lines and the cue grows taller (its fill
+	-- follows). English: its words + 28, as always (below)
+	if (W.Locale and W.Locale.Active and W.Locale.Active()) then
+		cue.label:ClearAllPoints()
+		cue.label:SetPoint("LEFT", cue, "LEFT", 14, 0)
+		cue.label:SetPoint("RIGHT", cue, "RIGHT", -14, 0)
+	end
+	T.Box(cue.label, cue, { min = 150, pad = 28, lines = 2, tall = true,
+		onGrow = function(f) if f.fill and f.fill.SetHeight then f.fill:SetHeight(tonumber((f:GetHeight())) or 22) end end })
 	cue:Hide()
 	tr.cue = cue
 	-- the unfolded page
@@ -908,7 +918,7 @@ function Mod.trimCells()
 	if showCue then
 		local t = (tr.histTop and tr.histTop - y > clipH) and W.L["Scroll for your trips"] or W.L["Scroll for more"]
 		tr.cue.label:SetText(t)
-		tr.cue:SetWidth(math.floor((T.TextWidth(tr.cue.label, t) or 100) + 28))
+		if not (W.Locale and W.Locale.Active and W.Locale.Active()) then tr.cue:SetWidth(math.floor((T.TextWidth(tr.cue.label, t) or 100) + 28)) end
 		tr.cue:Show()
 	else
 		tr.cue:Hide()

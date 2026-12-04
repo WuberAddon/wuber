@@ -725,6 +725,9 @@ local function buildFound(body)
 		b.top:SetWidth(w - 8)
 		b.bottom = T.Text(b, "caption", "white", "CENTER", "regular")
 		b.bottom:SetWidth(w - 8)
+		-- (text fit) the keys stand side by side in a row of fixed width: the box never widens a key (grow = false); in another
+		-- language its words wrap ("No tip": two lines) or shrink, also in the client's own font (Russian, Korean, Chinese)
+		T.Box(b.top, b, { min = w, pad = 8, lines = 2, grow = false })
 		b:RegisterForClicks("LeftButtonUp")
 		function b.Paint(self, top, bottom, on)
 			self.on = on and true or false
