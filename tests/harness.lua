@@ -7632,7 +7632,10 @@ end
 H.loadProbeFixture(here .. "/fixtures/probe")
 
 if os.getenv("WUBER_SURFACE") == "1" then -- (surface guard hook 3/3) opt-in
-	H.surface = dofile(here .. "/surface-guard.lua").new(H, here)
+	-- (#455) next to this file, as lib/srctext.lua above: tools/coverage-map.lua loads the harness with arg[0] in tools/
+	local self = (debug.getinfo(1, "S").source or ""):gsub("^@", ""):gsub("\\", "/")
+	local dir = self:match("^(.*)/[^/]*$") or here
+	H.surface = dofile(dir .. "/surface-guard.lua").new(H, dir)
 	H.surface.installClasses()
 end
 
