@@ -4,6 +4,7 @@
 local T = ...
 local H = T.H
 local Lib = assert(loadfile(T.dir .. "/buttons/lib.lua"))(T)
+local GF = dofile(T.dir .. "/lib/gatefix.lua") -- (tools/update-gates.sh tour-probes rewrites the rows this gate reports)
 
 local function isSettingsControl(screen, id)
 	if not (screen:match("^settings") or screen:match("^simple_settings")) then
@@ -71,6 +72,7 @@ T.test("b4 button gate: every tour control has a probe row or TODO line and no p
 						local hasTodo = inTodo[s.id] and inTodo[s.id][ctl.id]
 						if not hasProbe and not hasTodo then
 							missing[#missing + 1] = ctl.id .. " (on " .. s.id .. ")"
+							GF.note("tour-probes", "todo-add", s.id, ctl.id)
 						end
 					end
 				end
@@ -83,6 +85,7 @@ T.test("b4 button gate: every tour control has a probe row or TODO line and no p
 		if not skippedScreens[row.on] then
 			if not (shownScreens[row.on] and seenOnScreen[row.on] and seenOnScreen[row.on][row.id]) then
 				gone[#gone + 1] = row.id .. " (on " .. row.on .. ", in " .. row.file .. "): control gone"
+				GF.note("tour-probes", "row-gone", row.file, row.on, row.id)
 			end
 		end
 	end
@@ -92,16 +95,17 @@ T.test("b4 button gate: every tour control has a probe row or TODO line and no p
 		if type(entry) == "table" and entry.id and entry.screen then
 			if probed[entry.screen] and probed[entry.screen][entry.id] then
 				nowProbed = nowProbed + 1
+				GF.note("tour-probes", "todo-drop", entry.screen, entry.id)
 			end
 		end
 	end
 	if nowProbed > 0 then
-		print(nowProbed .. " TODO lines are now probed, remove them")
+		print(nowProbed .. " TODO lines are now probed, remove them (bash tools/update-gates.sh tour-probes)")
 	end
 
 	table.sort(missing)
 	table.sort(gone)
-	T.ok(#missing == 0, #missing .. " control(s) with neither a probe row nor a TODO.lua line:\n  " .. table.concat(missing, "\n  "))
-	T.ok(#gone == 0, #gone .. " probe row(s) with control gone:\n  " .. table.concat(gone, "\n  "))
+	T.ok(#missing == 0, #missing .. " control(s) with neither a probe row nor a TODO.lua line:\n  " .. table.concat(missing, "\n  ") .. GF.hint("tour-probes"))
+	T.ok(#gone == 0, #gone .. " probe row(s) with control gone:\n  " .. table.concat(gone, "\n  ") .. GF.hint("tour-probes"))
 	T.eq(#ctx.w.errors, 0, "no Lua errors during b4 button gate walk")
 end)

@@ -10,6 +10,7 @@
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 local R = dofile("tools/click-ratchet.lua")
+local GF = dofile(T.dir .. "/lib/gatefix.lua") -- (tools/update-gates.sh click-ratchet lowers the store)
 
 local function slurp(p) local f = assert(io.open(p, "rb")) local s = f:read("*a") f:close() return s end
 
@@ -49,7 +50,8 @@ test("click ratchet: no test file has more direct clicks than tests/click-ratche
 	local stored, exists = R.load("tests/click-ratchet.txt")
 	ok(exists, "tests/click-ratchet.txt exists")
 	local problems = R.compare(R.scan("."), stored)
-	eq(#problems, 0, "the ratchet: " .. tostring(problems[1]) .. (#problems > 1 and (" (+" .. (#problems - 1) .. " more)") or ""))
+	eq(#problems, 0, "the ratchet: " .. tostring(problems[1]) .. (#problems > 1 and (" (+" .. (#problems - 1) .. " more)") or "")
+		.. (#problems > 0 and GF.hint("click-ratchet") or ""))
 end)
 
 -- (2) and (3) the proof on the old Window.lua ------------------------------------------------------------------------

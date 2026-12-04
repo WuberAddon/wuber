@@ -3,6 +3,7 @@
 -- and compares against tests/fixtures/client/guess-ratchet.txt so guesses can only go down.
 local T = ...
 local test, eq, ok = T.testOutside or T.test, T.eq, T.ok
+local GF = dofile(T.dir .. "/lib/gatefix.lua") -- (tools/update-gates.sh guess-ratchet rewrites the store)
 
 local ROOT = T.dir .. "/.."
 local API_DIR = ROOT .. "/tests/fixtures/client/api"
@@ -67,7 +68,7 @@ test("guess ratchet: each client API ledger family matches tests/fixtures/client
 	ok(stored ~= nil, tostring(err))
 	local actual = countGuesses(API_DIR)
 	local problems = checkRatchet(actual, stored)
-	eq(#problems, 0, table.concat(problems, "; "))
+	eq(#problems, 0, table.concat(problems, "; ") .. (#problems > 0 and GF.hint("guess-ratchet") or ""))
 end)
 
 test("guess ratchet: fails when a family has more 'guess' rows than the ratchet allows", function()

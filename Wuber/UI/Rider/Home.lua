@@ -513,7 +513,7 @@ end
 -- (round 9, Y2) When drivers are usually around, from real times only: the rider's own rides
 -- (W.db.rides[].at) and the last time each driver was heard (W.db.seenDrivers[].at), one per day
 -- and hour, the last 60 days. (2.3.2, B5) Only with real evidence: at least 5 sightings on at least 3
--- different days, and half of them in one 3-hour stretch: "7-10pm" (the PC's own clock); else nil.
+-- different days, and half of them in one 3-hour stretch: "7-10pm" (the PC's own clock; "19-22 Uhr" in German); else nil.
 local function clockHour(h)
 	h = h % 24
 	local h12 = h % 12
@@ -549,6 +549,8 @@ local function usualHours()
 	local first, last = best, best + 2
 	while not byHour[first % 24] do first = first + 1 end
 	while not byHour[last % 24] do last = last - 1 end
+	-- (a client whose language Wuber shows reads the 24-hour clock in its own form: "19-22 Uhr", "19h-22h")
+	if W.Locale.Active() then return W.Format(W.LC("usual hours, 24-hour clock", "%d-%d"), first % 24, (last + 1) % 24) end
 	local a, sa = clockHour(first)
 	local b, sb = clockHour(last + 1)
 	return sa == sb and (a .. "-" .. b .. sb) or (a .. sa .. "-" .. b .. sb)
@@ -1032,18 +1034,26 @@ local function buildHome(body)
 		local raid = UI.RaidHere()
 		local rc = s.raidCard
 		s.listTop = UI.LIST_PAD
+		-- a heading long enough to wrap takes a second line: what the list shows first stays clear of it (the bell, or with no
+		-- place searched the list bar and the cards: "Conductores conectados" beside the count lost its second line to them)
+		-- (#263) or the game's own answer: it draws the words about 6% wider than the font table and may wrap a heading the table keeps on one line
+		local drawnLines = N(Try(s.header, "GetNumLines")) or 1
+		if s.header.wuberWrapped or drawnLines >= 2 then
+			-- the heading's second line is its drawn size and the line spacing: follow it, not a fixed 18
+			local lines = math.max(2, N(s.header.wuberLines) or 2, drawnLines)
+			local extra = math.max(18, (lines - 1) * (T.DrawnSize("heading") + T.Spacing("heading")))
+			if ud then
+				-- "Your usual" is on top and the view ends above the main button: the first line of the list takes 8 under the
+				-- heading's last line (not 15), or the list bar's hint line crosses the view's bottom edge by 7 (esES)
+				local headBottom = 110 + lines * T.DrawnSize("heading") + (lines - 1) * T.Spacing("heading")
+				extra = math.max(0, math.ceil(headBottom + 8 - (LIST_TOP + UI.LIST_PAD)))
+			end
+			s.listTop = s.listTop + extra
+		end
 		-- (design 1, K) the bell button has the first line of the list while a place is searched
 		if bellOn then
 			s.bell:SetParent(content)
 			s.bell:ClearAllPoints()
-			-- a place long enough to wrap its heading takes a second line: the button stays clear of it
-			-- (#263) or the game's own answer: it draws the words about 6% wider than the font table and may wrap a heading the table keeps on one line
-			local drawnLines = N(Try(s.header, "GetNumLines")) or 1
-			if s.header.wuberWrapped or drawnLines >= 2 then
-				-- the heading's second line is its drawn size and the line spacing: follow it, not a fixed 18
-				local lines = math.max(2, N(s.header.wuberLines) or 2, drawnLines)
-				s.listTop = s.listTop + math.max(18, (lines - 1) * (T.DrawnSize("heading") + T.Spacing("heading")))
-			end
 			s.bell:SetPoint("TOPLEFT", content, "TOPLEFT", PAD, -s.listTop)
 			T.Fit(s.bell.label) -- laid out now: the game's own answer can shrink the words (they are never cut)
 			s.listTop = s.listTop + 38

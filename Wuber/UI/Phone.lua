@@ -238,11 +238,16 @@ local function buildPhone(win)
 	win:SetClampRectInsets(-BEZEL, BEZEL, STATUS_H + BEZEL, -(HOME_H + BEZEL))
 
 	-- under everything (the window's own textures): a soft drop shadow and a faint violet glow
+	-- (22 px out at the sides; the top corners come 6 px down and the bottom corners 6 px up, so
+	-- the shadow reaches 16 px above and 16 px below the handset: G62, no smudge at the bottom)
 	win.shadow = T.NineSlice(win, "shadow", 40, 31 / 64, "BACKGROUND", -8, 22, ph)
 	win.shadow:SetColor({ 0, 0, 0, 0.75 })
 	for _, t in pairs(win.shadow.parts) do
 		local p, rel, rp, x, y = t:GetPoint(1)
-		if p and rel == ph then t:SetPoint(p, rel, rp, x, (y or 0) - 6) end
+		if p and rel == ph then
+			local dy = (p:sub(1, 3) == "TOP") and -6 or 6
+			t:SetPoint(p, rel, rp, x, (y or 0) + dy)
+		end
 	end
 	win.aura = T.NineSlice(win, "edge", 44, 0.4, "BACKGROUND", -7, 14, ph)
 	win.aura:SetColor("accent", 0.22)

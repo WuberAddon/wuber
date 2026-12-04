@@ -555,7 +555,14 @@ local function buildConfirm(body)
 		end
 		card.headline:SetText(W.Lf("Summon to %s", W.PlaceLabel(d.dest)))
 		UI.FitOrWrap(card.headline) -- (r46, REV-r46-1) shrink first; a place still too long wraps to a second line, never cut
-		s.headExtra = card.headline.wuberWrapped and 14 or 0
+		-- (language rounds) by the second line's real height (its size plus the gap between lines): a fixed 14 left the
+		-- second line of "Nach Undercity beschwören" under the card below
+		if card.headline.wuberWrapped then
+			local px = card.headline.wuberPx or "title"
+			s.headExtra = math.max(14, T.DrawnSize(px) + T.Spacing(px))
+		else
+			s.headExtra = 0
+		end
 		card.price:SetText(money(d.price))
 		local total = (N(d.price) or 0) + UI.TipFor(N(d.price) or 0, UI.TipPct())
 		local line, tip = s.savings(d, total)

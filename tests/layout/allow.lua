@@ -1,12 +1,12 @@
 -- The layout checker's allow-list (tools/layout-check.lua).
 -- Each entry matches a problem by its kind (cut, overlap, under, boxes, windows, clipped, spill, offscreen, tooltip,
--- emptycue, words) and Lua patterns on the shot ("trips/unfolded"), the problem's key (the frames' names: the Wuber file
+-- emptycue, words, tofu, pill) and Lua patterns on the shot ("trips/unfolded"), the problem's key (the frames' names: the Wuber file
 -- and line that made them, e.g. "Earnings.lua:883(Tokens.lua) hours.1 clipped"), and its detail.
 --   reason = "...": meant to be so (an intended overlap). Shown only with --all.
 --   known = "...":  a real problem, reported to the lead and not fixed yet: printed as "known", but it does not fail the
 --                   check, so the gate stays usable. Delete the entry when the fix lands (the check then guards it).
 -- A string Wuber cuts on purpose says so itself (fs.wuberEllipsis) and needs no entry here.
-return {
+local LIST = {
 	-------------------------------------------------------------------------
 	-- intended
 	-------------------------------------------------------------------------
@@ -112,3 +112,10 @@ return {
 	{ kind = "words", screen = "^wrapped/", known = "66 words today, budget 40: waits for its rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^wrapped_summary/", known = "71 words today, budget 40: waits for its rewrite (the word rule, plan 3)" },
 }
+-- (language simulation) the known problems of the languages pass: tests/layout/allow_languages.lua, entries with locale = "xxYY"
+do
+	local here = (debug.getinfo(1, "S").source:gsub("^@", ""):gsub("\\", "/"):match("^(.*)/[^/]*$")) or "."
+	local chunk = loadfile(here .. "/allow_languages.lua")
+	for _, e in ipairs(chunk and chunk() or {}) do LIST[#LIST + 1] = e end
+end
+return LIST

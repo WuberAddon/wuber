@@ -58,6 +58,8 @@ local SUB_W = INNER - 80 -- the line under a customer's name (clear of the note 
 local function dayText(t)
 	t = N(t)
 	if not t or type(date) ~= "function" then return nil end
+	local shownDate = W.Locale and W.Locale.ShortDate and W.Locale.ShortDate(t)
+	if shownDate then return shownDate end
 	local ok, s = pcall(date, "%d %b", t)
 	if not ok or type(s) ~= "string" then return nil end
 	return (s:gsub("^0", ""))

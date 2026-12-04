@@ -5,7 +5,7 @@
 --   W.MyPosition, W.DestHere, W.SamePlace, W.ZoneHere, W.SPAM_WORDS, W.SpamReason, W.SentenceSpam,
 --   W.CleanService, W.PlaceLabel,
 --   W.ValidDest, W.WorldPos, W.PlaceWorld, W.CROSSINGS, W.SUMMON_SECS, W.TravelSaved, W.TimeValue
--- Internals: call, exact
+-- Internals: call, exact, ZONE_WORDS
 -- Uses: Core.Words (W.Words, the blocked-word lists)
 -- Later: (none)
 -- Events: listens (none); fires (none)
@@ -185,6 +185,10 @@ local shownByName = {}
 for _, p in ipairs(W.PLACES) do
 	if (p.kind == "city" or p.kind == "zone") and p.mapID and not shownByName[p.name] then shownByName[p.name] = p end
 end
+-- (language rounds) a zone a translated client still names in English (the German WoW Forever client gives back
+-- "Winterspring" for Winterquell): Wuber's own word for it, when the language file has one. Only used when the
+-- client's name is the English one unchanged, so a client that names it itself always wins.
+local ZONE_WORDS = W.LWords(function() return { Winterspring = W.LC("zone", "Winterspring") } end)
 function W.PlaceLabel(place)
 	local given = place
 	if type(place) == "table" then given = place.name end
@@ -194,7 +198,10 @@ function W.PlaceLabel(place)
 	local p = shownByName[given]
 	if not p or not (C_Map and C_Map.GetMapInfo) then return given end
 	local okc, info = pcall(C_Map.GetMapInfo, p.mapID)
-	if okc and type(info) == "table" and type(info.name) == "string" and info.name ~= "" then return info.name end
+	if okc and type(info) == "table" and type(info.name) == "string" and info.name ~= "" then
+		if info.name == given and ZONE_WORDS[given] and ZONE_WORDS[given] ~= given then return ZONE_WORDS[given] end
+		return info.name
+	end
 	return given
 end
 
