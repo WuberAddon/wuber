@@ -1011,6 +1011,24 @@ end
 
 local function plural(n, one, many) return n .. " " .. (n == 1 and one or many) end
 
+-- (text fit) the labels Wuber's text fit rule could not fit in this session's language (W.Theme.FitReport: { text, label,
+-- need, room }): the count, then the first few. A Wuber without the rule: "fit report: n/a".
+L.AUTO_FIT_LINES = 5
+function L.AutoFitLines(W)
+	local theme = type(W) == "table" and W.Theme
+	local report = type(theme) == "table" and theme.FitReport
+	if type(report) ~= "function" then return { "fit report: n/a" } end
+	local okR, list = pcall(report)
+	if not okR or type(list) ~= "table" then return { "fit report: n/a" } end
+	local out = { "fit report: " .. plural(#list, "label", "labels") .. " not fitted" }
+	for i = 1, math.min(#list, L.AUTO_FIT_LINES) do
+		local e = type(list[i]) == "table" and list[i] or {}
+		out[#out + 1] = ("  '%s' needs %d, room %d"):format((tostring(e.text or ""):gsub("\n", " ")), tonumber(e.need) or 0, tonumber(e.room) or 0)
+	end
+	if #list > L.AUTO_FIT_LINES then out[#out + 1] = "  ... and " .. (#list - L.AUTO_FIT_LINES) .. " more" end
+	return out
+end
+
 -- (job 2904) the WATCH list judged at the end of a run that ran to its end: one row each ("watch <id>")
 local function watchJudge(r, subset)
 	local walked = {}
@@ -1066,6 +1084,7 @@ function hooks.done(reason, last)
 		screens = r.screens, results = r.results, steps = r.steps, shots = shots, subset = r.subset, targeted = r.targeted, planSecs = r.planSecs, watch = watched,
 		round = r.round }
 	saved.speed = L.SpeedTake and L.SpeedTake() or nil -- (speed job 2749) the timing pass's rows (AutoSpeed.lua)
+	saved.fit = L.AutoFitLines(L.W and L.W()) -- (text fit) the labels the fit rule could not fit, printed after the summary
 	if db then db.autoCheck = saved end
 	L.lastAuto = saved
 	if L.GameFactsInstant then pcall(L.GameFactsInstant, "auto") end -- (job 129) Game facts: the instant checks, at the end of a run
@@ -1074,6 +1093,7 @@ function hooks.done(reason, last)
 	if saved.counts.look > r.distinct and r.distinct > 0 then line = line .. " (" .. plural(r.distinct, "different thing", "different things") .. ")" end
 	if saved.counts.skip > 0 then line = line .. ", " .. saved.counts.skip .. " skipped" end
 	L.Log("auto", line .. (" in %.0f s, %d screenshots"):format(secs, last and last.shots or 0))
+	for _, l in ipairs(saved.fit) do L.Log("auto", l) end
 	-- (job 4575) the Auto round goes on by itself (the English switch and back) and says its own last line (LangRound.lua)
 	local okAfter, took = false, false
 	if L.AutoAfter then okAfter, took = pcall(L.AutoAfter, saved, reason) end
