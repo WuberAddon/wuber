@@ -1136,7 +1136,6 @@ return {
 		},
 		zhTW = {
 			["UI/Driver/Messages.lua | Unblock"] = "'解除封鎖' needs 63, room 58 x 1 line(s)",
-			["UI/Driver/Mini.lua | No thanks"] = "'不用了，謝謝' needs 115, room 72 x 2 line(s)",
 		},
 	},
 }
