@@ -1082,7 +1082,7 @@ function hooks.done(reason, last)
 		screen = r.screen, window = r.window, api = r.api, noTruncated = r.noTruncated, distinct = r.distinct, taintLog = r.taint,
 		counts = { pass = c.pass or 0, look = c.look or 0, skip = c.skip or 0, info = c.info or 0 },
 		screens = r.screens, results = r.results, steps = r.steps, shots = shots, subset = r.subset, targeted = r.targeted, planSecs = r.planSecs, watch = watched,
-		round = r.round }
+		round = r.round, lang = r.lang }
 	saved.speed = L.SpeedTake and L.SpeedTake() or nil -- (speed job 2749) the timing pass's rows (AutoSpeed.lua)
 	saved.fit = L.AutoFitLines(L.W and L.W()) -- (text fit) the labels the fit rule could not fit, printed after the summary
 	if db then db.autoCheck = saved end
@@ -1181,7 +1181,7 @@ function L.AutoStart(opts)
 	-- (job 2913) A targeted check: with no words of its own, the run walks only the screens the Steps note names
 	-- (WuberLabBarSteps.auto, from "<!-- auto: home_bounty home -->" in STEPS-*.md). /lab auto all (opts.full) or a note
 	-- with no names: every screen, as before. Each named screen also gets its one screenshot.
-	local words, exact, named = opts.words, false, nil
+	local words, exact, named = opts.words, opts.exact == true, nil -- (job 4579) exact: whole ids mean only that screen
 	if type(words) ~= "table" or #words == 0 then
 		words = nil
 		if not opts.full and type(steps) == "table" and type(steps.auto) == "table" and #steps.auto > 0 then
@@ -1210,6 +1210,7 @@ function L.AutoStart(opts)
 		taint = okT and str(taint) or nil,
 		allShots = opts.shots == true,
 		round = opts.round == true or nil, -- (job 4575) the Auto round: the photo tour's screenshots in the same walk (LangRound.lua)
+		lang = opts.lang == true or nil, -- (job 4579) the language run: only the screens a language test needs (LangRound.lua)
 		started = math.floor(L.Epoch and L.Epoch() or 0), wuber = str(W.VERSION), subset = only and table.concat(words, " ") or nil,
 		targeted = (opts.words == nil or #opts.words == 0) and only ~= nil or nil, shotNamed = named,
 		stepsFile = type(steps) == "table" and str(steps.name) or nil,

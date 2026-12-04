@@ -46,7 +46,7 @@ local function runRound(c, w)
 	local L = c.ns.WuberLab
 	c.W.UI.Toggle(true)
 	w:advance(2)
-	L.RoundStart({ words = L.LANG_SCREENS })
+	L.RoundStart({ words = L.LANG_SCREENS, mode = "full" }) -- (job 4579) the whole round's way (the language run: lang_run_test.lua)
 	ok(L.AutoRunning(), "the Auto round started")
 	for _ = 1, 3000 do
 		if not L.AutoRunning() then break end
