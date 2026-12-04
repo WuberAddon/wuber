@@ -70,6 +70,8 @@ end
 local function day(at)
 	at = N(at)
 	if not at or type(date) ~= "function" then return nil end
+	local shownDate = W.Locale and W.Locale.ShortDate and W.Locale.ShortDate(at)
+	if shownDate then return shownDate end
 	local ok, text = pcall(date, "%d %b", at)
 	if ok and type(text) == "string" then return (text:gsub("^0", "")) end
 	return nil
