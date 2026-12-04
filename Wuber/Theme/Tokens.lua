@@ -585,8 +585,11 @@ end
 function Box.leans(f)
 	local parent = Try(f, "GetParent")
 	if not parent then return false end
-	for _, list in ipairs({ { Try(parent, "GetChildren") }, { Try(parent, "GetRegions") } }) do
-		for _, o in ipairs(list) do
+	for _, how in ipairs({ "GetChildren", "GetRegions" }) do
+		-- (every one of them: T.Try hands back four values at most)
+		local list = type(parent[how]) == "function" and { pcall(parent[how], parent) } or { false }
+		for i = 2, list[1] and #list or 1 do
+			local o = list[i]
 			if o ~= f then
 				for i = 1, tonumber(Try(o, "GetNumPoints")) or 0 do
 					local _, rel = Try(o, "GetPoint", i)
@@ -606,9 +609,23 @@ function Box.size(box, how, v)
 	box.sizing = nil
 	if box.onGrow then pcall(box.onGrow, f, box) end
 end
+-- the room around the words: from the label's own left and right points on the frame (a site may move them), else box.pad
+function Box.pad(fs, box)
+	local l, r
+	for i = 1, tonumber(Try(fs, "GetNumPoints")) or 0 do
+		local p, rel, _, x = Try(fs, "GetPoint", i)
+		if rel == box.frame and type(p) == "string" then
+			if p:find("LEFT", 1, true) then l = tonumber(x) end
+			if p:find("RIGHT", 1, true) then r = tonumber(x) end
+		end
+	end
+	if l and r then box.pad = math.max(0, l - r) end
+	return box.pad
+end
 -- steps 2 and 3: the box takes the width its words need (min..max), then the lines and, if tall, the height
 function Box.fit(fs, box)
 	local f = box.frame
+	Box.pad(fs, box)
 	local text = fs.wuberText or ""
 	local need = T.FitWidth(fs, text)
 	-- not placed yet (a call site sets its points after it is made): sized once it is, a moment later
