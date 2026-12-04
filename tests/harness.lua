@@ -608,7 +608,9 @@ H.alphaKnown = {}
 do
 	local f = io.open("tests/fixtures/alpha-known.txt", "r")
 	if f then
-		local SRC = dofile(here .. "/lib/srctext.lua")
+		-- (#455) next to this file, not the running script: tools/coverage-map.lua loads the harness with arg[0] in tools/
+		local self = (debug.getinfo(1, "S").source or ""):gsub("^@", ""):gsub("\\", "/")
+		local SRC = dofile((self:match("^(.*)/[^/]*$") or here) .. "/lib/srctext.lua")
 		for l in f:lines() do
 			l = l:gsub("%s+$", "")
 			if l ~= "" and not l:find("^#") then
