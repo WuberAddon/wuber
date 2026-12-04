@@ -101,3 +101,53 @@ test("rounds l 2: the ride's step words keep a gap between them and stay inside 
 		end
 	end
 end)
+
+---------------------------------------------------------------------------
+-- 3. Trips: a medal's name is never cut (it wraps, or the grid takes fewer columns)
+---------------------------------------------------------------------------
+local function medalsProbe(loc, narrow)
+	local w = T.newWorld()
+	local r = client(w, T.TESTCHAR, "MAGE", loc, { screenW = 1365, screenH = 768 })
+	local W = r.W
+	if W.SetAdvanced then W.SetAdvanced(true) end
+	W.db.fold = { v = 1, pages = {}, narrow = narrow }
+	W.UI.Toggle(true)
+	w:advance(1)
+	W.UI.SelectTab("Trips")
+	w:advance(1)
+	local tr = W.Mod("UI.Rider.Trips").view()
+	local out = { wide = tr.wide or false, cols = tr.cols, cells = {} }
+	for _, c in ipairs(tr.cells) do
+		if c.m then
+			local words = 0
+			for word in plain(c.name:GetText()):gmatch("%S+") do
+				words = math.max(words, W.Theme.MeasureText(word, "caption", "medium") * 1.06)
+			end
+			out.cells[#out.cells + 1] = { text = plain(c.name:GetText()), word = words, room = c.name:GetWidth(), x = select(4, c:GetPoint(1)), w = c:GetWidth() }
+		end
+	end
+	T.clean(w)
+	return out
+end
+
+test("rounds l 3: a milestone's name is never cut in another language, folded and unfolded; English keeps its grid", function()
+	for _, narrow in ipairs({ true, false }) do
+		local en = medalsProbe(nil, narrow)
+		local tag = narrow and "folded" or "unfolded"
+		eq(en.wide, not narrow, "English " .. tag .. ": the page")
+		eq(en.cols or (narrow and 4 or 3), narrow and 4 or 3, "English " .. tag .. ": the columns, as before")
+		for _, c in ipairs(en.cells) do
+			eq(c.w, 81, "English " .. tag .. ": a cell's width, as before (" .. c.text .. ")")
+			eq(c.room, 75, "English " .. tag .. ": a name's width, as before (" .. c.text .. ")")
+		end
+		for _, loc in ipairs({ "deDE", "esES", "ruRU" }) do
+			local p = medalsProbe(loc, narrow)
+			ok(#p.cells > 0, loc .. " " .. tag .. ": the medals show")
+			for i, c in ipairs(p.cells) do
+				ok(c.word <= c.room, loc .. " " .. tag .. ": the longest word of " .. c.text .. " (" .. math.floor(c.word) .. ") fits its name's width (" .. c.room .. ")")
+				local nx = p.cells[i + 1]
+				if nx and nx.x > c.x then ok(nx.x - c.x >= c.w, loc .. " " .. tag .. ": " .. c.text .. " and the next medal do not overlap") end
+			end
+		end
+	end
+end)
