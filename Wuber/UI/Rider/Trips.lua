@@ -70,6 +70,8 @@ end
 local function day(at)
 	at = N(at)
 	if not at or type(date) ~= "function" then return nil end
+	local shownDate = W.Locale and W.Locale.ShortDate and W.Locale.ShortDate(at)
+	if shownDate then return shownDate end
 	local ok, text = pcall(date, "%d %b", at)
 	if ok and type(text) == "string" then return (text:gsub("^0", "")) end
 	return nil
@@ -87,6 +89,11 @@ local function hm(sec)
 	local m = math.floor((N(sec) or 0) / 60 + 0.5)
 	local h = math.floor(m / 60)
 	m = m - h * 60
+	-- (a client whose language Wuber shows writes its own hour and minute: "1 Std. 50 Min."; English as always)
+	if W.Locale.Active() then
+		if h > 0 then return W.Lf("%d h %d min", h, m) end
+		return W.Lf("%d min", m)
+	end
 	if h > 0 then return h .. "h " .. m .. "m" end
 	return m .. "m"
 end
@@ -629,6 +636,24 @@ local function fillMilestones(top)
 	local host = tr.wide and tr.side.content or tr.content
 	local cols, pitch, rowH = COLS, CELL_W, CELL_H
 	if tr.wide then cols, pitch, rowH = WIDE.cols, WIDE.pitch, WIDE.rowH end
+	local list = type(W.MILESTONES) == "table" and W.MILESTONES or {}
+	-- (language rounds) in another language a medal's name takes its column's width and may wrap to two lines; a word
+	-- still wider than that ("Wochenendkrieger", "Путешественник") gives the grid one column fewer (never under two), so
+	-- no name is cut. English keeps its columns and widths.
+	local lang = W.Locale and W.Locale.Active and W.Locale.Active()
+	if lang then
+		local widest = 0
+		for _, m in ipairs(list) do
+			local name = type(m) == "table" and (S(m.name) or S(m.id)) or nil
+			for word in tostring(name or ""):gmatch("%S+") do
+				widest = math.max(widest, (N(T.MeasureText(word, "caption", "medium")) or 0) * 1.06)
+			end
+		end
+		local span = cols * pitch
+		while cols > 2 and widest > span / cols - 6 do cols = cols - 1 end
+		pitch = span / cols
+	end
+	tr.cols = cols
 	tr.tray:ClearAllPoints()
 	tr.tray:SetPoint("TOPLEFT", host, "TOPLEFT", PAD - 6, -top)
 	tr.mHead:ClearAllPoints()
@@ -637,7 +662,6 @@ local function fillMilestones(top)
 	tr.mCount:SetPoint("LEFT", tr.mHead, "RIGHT", 6, 0)
 	tr.grid:ClearAllPoints()
 	tr.grid:SetPoint("TOPLEFT", host, "TOPLEFT", 0, -(top + 50))
-	local list = type(W.MILESTONES) == "table" and W.MILESTONES or {}
 	local earnedMap = (W.db and type(W.db.milestones) == "table") and W.db.milestones or {}
 	local n, got = 0, 0
 	local fx = T.FxLevel()
@@ -656,6 +680,14 @@ local function fillMilestones(top)
 			cell.m, cell.earned, cell.earnedAt = m, earned, N(at)
 			cell:ClearAllPoints()
 			cell:SetPoint("TOPLEFT", tr.grid, "TOPLEFT", PAD + ((n - 1) % cols) * pitch, -math.floor((n - 1) / cols) * rowH)
+			if lang then
+				cell:SetWidth(pitch)
+				cell.name:SetWidth(pitch - 6)
+				if not cell.twoLines then
+					cell.twoLines = true
+					T.Lines(cell.name, 2)
+				end
+			end
 			cell.name:SetText(S(m.name) or m.id)
 			cell.icon:SetTexture(T.MEDIA .. UI.MilestoneIcon(m.id, m))
 			if earned then
@@ -749,7 +781,7 @@ local function fillHistory(top)
 		tr.rows[i].live = false
 		tr.rows[i]:Hide()
 	end
-	tr.hCount:SetText(shown > 0 and (shown .. (shown == 1 and " trip" or " trips")) or "")
+	tr.hCount:SetText(shown > 0 and W.Plural(shown, "%d trip", "%d trips") or "")
 	if shown == 0 then
 		tr.empty:ClearAllPoints()
 		tr.empty:SetPoint("TOP", tr.content, "TOP", 0, -top - 44)
@@ -817,7 +849,7 @@ function Mod.trimCells()
 		local room = clipH - (showCue and 30 or 0)
 		for _, cell in ipairs(tr.cells) do
 			if cell.m then
-				local row = math.floor((cell.index - 1) / COLS)
+				local row = math.floor((cell.index - 1) / (tr.cols or COLS))
 				local top = tr.gridTop + row * CELL_H - y
 				local whole = top >= -0.5 and top + CELL_H <= room + 0.5
 				-- (r50 H24-01) no exception for the first row: the cue never covers a shown medal. With no cue

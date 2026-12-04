@@ -1483,8 +1483,8 @@ function Mod.helpWide(on)
 	else
 		clip:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, WIDE.clipBottom)
 	end
-	-- (H24-07) the whole pane: the page, its cards and words, the title's room, then the scroll range
-	Mod.helpLayout(w)
+	-- (H24-07) the title's lines (language rounds), the whole pane: the page, its cards and words, the title's room, the scroll range
+	PagesMod.helpTitle(w, WIDE) Mod.helpLayout(w)
 	help.scrollTarget = math.max(0, math.min(help.scrollMax or 0, help.scrollTarget or 0))
 	helpScrollMax()
 	help.scrollTarget = math.min(help.scrollTarget, help.scrollMax)

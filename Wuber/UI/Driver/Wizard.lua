@@ -857,6 +857,17 @@ D.screens.wizard = function(parent)
 		return W.L["The next step."]
 	end)
 	function w.paint()
+		-- (language rounds) the step dots stand left of the header's round buttons: at 16 from the right they lay under
+		-- the window's x, which only a dot's edge peeked out of (folded the buttons are over this page; unfolded, 0)
+		local headRoom = type(W.UI.HeadRoom) == "function" and N(W.UI.HeadRoom()) or 0
+		local dotsX = headRoom > 0 and -(headRoom + 4) or -16
+		if w.dotsX ~= dotsX then
+			w.dotsX = dotsX
+			for i = 1, 3 do
+				w.dots[i]:ClearAllPoints()
+				w.dots[i]:SetPoint("RIGHT", w.frame, "TOPRIGHT", dotsX - (3 - i) * 14, -24)
+			end
+		end
 		for i = 1, 3 do
 			setShown(w.pages[i], i == w.step or (w.leaving ~= nil and w.pages[i] == w.leaving))
 			w.dots[i]:SetVertexColor(T.RGB(i == w.step and "glow" or (i < w.step and "muted" or "line")))
