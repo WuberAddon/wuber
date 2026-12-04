@@ -5,7 +5,7 @@
 -- Internals: (none)
 -- Uses: (none)
 -- Later: (none)
--- Events: listens Listen DRIVE_RITUAL, Listen DRIVE_STATE; fires (none). Also sends the joining app
+-- Events: listens Listen DRIVE_RITUAL, Listen DRIVE_STATE, Listen SETTINGS; fires (none). Also sends the joining app
 --   rider's ST (DR.SendState: ride id, flag v) to the crew windows, once per ride (2.3.0 riders only)
 -- Standalone: no
 -- Test: tests/drive/kitchen_test.lua
@@ -18,6 +18,9 @@
 --   t  greeted / targeted        c  casting (the caster's name)
 --   h  a helper clicked (tapped = unique helpers, the heuristic ones too)
 --   s  summoned                  f  the rift closed (trying again)
+--   w  (2.5.2) in the group, the summon held: "Keep driving with clickers offline" is on and a clicker is offline
+--      in the group (DR.CrewParked). Sent in place of q while it lasts, and q again when it ends (Drive.Service's
+--      DR.AutoPauseCheck fires SETTINGS "paused" on each change); the rider's screen says why there is a wait.
 -- G (Net.Portal's W.SendRitual: rideId, buyer, phase, tapped, need, caster, danger) goes on a change
 -- only, at least 1.5 s apart per ride (s and f at once; a held change goes out when the gap ends,
 -- the latest state only), at most 15 per ride.
@@ -101,7 +104,7 @@ function DR.KitchenSend(c, phase, data)
 		tapped = (phase == "h" or phase == "c" or phase == "s") and helpers(c) or 0,
 		need = DR.CLICKERS, caster = W.Short(nameOf(data.caster or c.caster)) or "", danger = math.max(0, math.min(2, level)),
 	}
-	if phase == "q" or phase == "t" then args.caster = "" end
+	if phase == "q" or phase == "t" or phase == "w" then args.caster = "" end
 	args.caster = W.Clean(args.caster, 24)
 	args.sig = table.concat({ args.phase, args.tapped, args.caster, args.danger }, "|")
 	local r = rides[c.wuberRide]
@@ -129,6 +132,9 @@ function DR.KitchenSend(c, phase, data)
 	return "held"
 end
 
+-- (2.5.2) q, or w while the summon waits for a clicker to log in
+local function waitPhase() return call("CrewParked") == true and "w" or "q" end
+
 W.Listen("DRIVE_RITUAL", function(name, phase, data)
 	if type(data) ~= "table" then return end
 	local c = DR.customers and data.key and DR.customers[data.key]
@@ -153,6 +159,20 @@ W.Listen("DRIVE_STATE", function(c, was)
 			c.stTold = c.wuberRide
 			call("SendState", c)
 		end
-		DR.KitchenSend(c, "q")
+		DR.KitchenSend(c, waitPhase())
+	end
+end)
+
+-- (2.5.2) the clickers went offline or came back (or the setting changed): every app rider in the group waiting for
+-- the summon hears w while it lasts, and q once it ends (only a rider who was told w; the latest held phase counts)
+W.Listen("SETTINGS", function(key)
+	if key ~= "paused" or type(DR.customers) ~= "table" then return end
+	local want = waitPhase()
+	for _, c in pairs(DR.customers) do
+		if type(c) == "table" and c.state == "joined" and c.wuberRide then
+			local r = rides[c.wuberRide]
+			local last = r and ((r.held and r.held.phase) or (type(r.sig) == "string" and r.sig:match("^(%a)")))
+			if want == "w" or last == "w" then DR.KitchenSend(c, want) end
+		end
 	end
 end)

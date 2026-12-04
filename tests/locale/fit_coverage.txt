@@ -53,6 +53,7 @@ drawn	%s in the queue
 drawn	%s is due - accept by hand if that is fine
 drawn	%s is in the queue
 drawn	%s is in the trade window
+drawn	%s is relogging a clicker, so there is a short wait. Your summon starts when they're ready.
 drawn	%s isn't your driver
 drawn	%s joined
 drawn	%s left of %s

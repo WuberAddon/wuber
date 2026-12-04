@@ -2,7 +2,7 @@
 -- Purpose: The Driver-found screen (accepted to paying: steps, invite, portal, arrived, pay) and
 --   UI.DoAction. (design 4, C) A back chevron at its top left (s.back) shows Home with the tabs; the ride carries on.
 -- API: UI.DoAction, UI.FlexText, UI.RitualText
--- Internals: buildFound, invitePending, buildKitchen, kitchenTick, passTick, verAtLeast, founderLook,
+-- Internals: buildFound, invitePending, crewWait, buildKitchen, kitchenTick, passTick, verAtLeast, founderLook,
 --   fitHeader (Mod.fitHeader)
 -- Uses: UI.Kit, UI.Secure, UI.Rider.HomeMap, UI.Rider.Confirm, UI.Rider.Booking
 -- Later: UI.Share (the share pill's registration, at run time)
@@ -124,6 +124,12 @@ local function fitHeader(s, rv)
 end
 Mod.fitHeader = fitHeader
 
+-- (2.5.2) the driver's last G says the summon waits for a clicker to log in (phase w), before the summon starts
+local function crewWait(rv)
+	local g = rv and rv.raw and rv.raw.ritual
+	return type(g) == "table" and g.phase == "w" and (N(rv.rank) or 0) < RIDE_RANK.summoning
+end
+
 -- A group invite is waiting in the game's invite box (and Wuber didn't accept it for you).
 local function invitePending(rv)
 	if rv and rv.raw and W.Plain(rv.raw.autoAccepted) == true and inGroup() then return false end
@@ -202,7 +208,7 @@ function UI.RitualText(rv)
 	local phase = S(g.phase)
 	local tapped, need = math.max(0, math.min(9, N(g.tapped) or 0)), math.max(0, math.min(9, N(g.need) or 2))
 	local caster = S(g.caster) and W.Short(S(g.caster)) or rv.short
-	if phase == "q" then
+	if phase == "q" or phase == "w" then -- (2.5.2: w, the summon waits for a clicker; the line under the title says so)
 		local pos = N(rv.position)
 		return W.L["In the queue"] .. ((pos and pos >= 1) and (" · " .. ordinal(pos)) or ""), 0, need
 	elseif phase == "t" then
@@ -962,6 +968,8 @@ local function buildFound(body)
 		local paying = rv.state == "arrived" or rv.state == "paying"
 		s.layout(paying and "pay" or "live")
 		local title, sub, headText, tipText = foundTexts(rv)
+		-- (2.5.2) the driver holds the summon while they log in a clicker (G phase w, only while it is so): say why, no time
+		if crewWait(rv) then sub = W.Lf("%s is relogging a clicker, so there is a short wait. Your summon starts when they're ready.", rv.short) end
 		if rv.raw and W.Plain(rv.raw.waitingOut) == true and rv.rank < RIDE_RANK.summoning then
 			sub = W.L["Your driver will wait until you're out."]
 		end
@@ -1374,6 +1382,7 @@ local function buildFound(body)
 			left = eta - (now() - s.qAt)
 		end
 		local where = pos == 1 and W.L["You're next"] or W.Lf("You're %s in line", ordinal(pos))
+		if left and crewWait(rv) then left = nil end -- (2.5.2) no countdown while the summon waits for a clicker
 		if left then
 			left = math.max(0, math.floor(left + 0.5))
 			local when = left <= 0 and W.L["any moment now"] or (left < 60 and W.L["under a minute"] or W.Lf("about %d min", math.ceil(left / 60)))

@@ -12,7 +12,7 @@
 -- From: new in Wuber 2.3.0
 --
 -- Kind G (whisper, driver -> rider):
---   G~1~<rideId>~<phase q|t|c|h|s|f>~<tapped 0-9>~<need 0-9>~<caster <=24>~<danger 0-2>  (<= 45 bytes)
+--   G~1~<rideId>~<phase q|t|c|h|s|f|w>~<tapped 0-9>~<need 0-9>~<caster <=24>~<danger 0-2>  (<= 45 bytes)
 -- The network driver's window (Drive.Kitchen) calls W.SendRitual on each change. It goes only to
 -- a rider whose R said 2.3.0 or later (field 6, kept by Net.Requests), on change only, at least
 -- 1.5 s apart per ride (a newer one waits and replaces the older; "s" and "f" go at once), at
@@ -33,7 +33,9 @@ local netInt, now, rideId = BaseMod.netInt, BaseMod.now, BaseMod.rideId
 local verByRide = RequestsMod.verByRide
 local str = W.Str
 
-local PHASES = { q = true, t = true, c = true, h = true, s = true, f = true }
+-- (2.5.2) w: in the group, the summon held while the driver logs in a clicker (Drive.Kitchen); a rider of 2.5.1 or
+-- earlier drops it as an unknown phase and keeps its q
+local PHASES = { q = true, t = true, c = true, h = true, s = true, f = true, w = true }
 local PK = { GAP = 1.5, MAX_SENT = 15, MAX_HEARD = 40, KEEP = 40, MIN_VER = "2.3.0" }
 
 -- The G caster's key. Drive.Kitchen sends a short name (W.Short: "Anita"): a name without a
@@ -78,7 +80,8 @@ local function sendNow(id, s, args)
 end
 
 -- The driver tells an app rider how the summon is going (kind G). phase: q in the queue, t
--- greeted / targeted, c casting, h a clicker tapped, s summon sent, f the summon failed.
+-- greeted / targeted, c casting, h a clicker tapped, s summon sent, f the summon failed, w (2.5.2) the summon waits
+-- for a clicker to log in.
 -- tapped / need: clickers so far / needed (0-9); caster: who casts (a name, <= 24 bytes);
 -- danger: the PvP level 0-2. Returns true when sent (or waiting for its 1.5 s), false when not
 -- for this rider (no 2.3.0 R from them), unchanged, over the cap or bad.
