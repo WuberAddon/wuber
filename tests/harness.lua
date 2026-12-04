@@ -1324,7 +1324,9 @@ for _, n in ipairs({ "GameFontNormal", "GameFontHighlight", "GameFontNormalSmall
 	FONT_OBJECTS[n] = { path = "Fonts\\FRIZQT__.TTF", size = (n:find("Small") and 10) or (n:find("Large") and 16) or (n:find("Huge") and 20) or 12, flags = "" }
 end
 local GAME_FONTS = { ["Fonts\\ARIALN.TTF"] = true, ["Fonts\\FRIZQT__.TTF"] = true, ["Fonts\\MORPHEUS.TTF"] = true,
-	["Fonts\\SKURRI.TTF"] = true, ["Fonts\\FRIZQT___CYR.TTF"] = true, ["Fonts\\2002.TTF"] = true }
+	["Fonts\\SKURRI.TTF"] = true, ["Fonts\\FRIZQT___CYR.TTF"] = true, ["Fonts\\2002.TTF"] = true,
+	-- (language simulation) the Chinese clients' own files (tests/lib/locale_fonts.lua; bLEI00D is a GUESS for zhTW)
+	["Fonts\\ARKAI_T.TTF"] = true, ["Fonts\\BLEI00D.TTF"] = true }
 
 local function checkFontArgs(self, method, path, size, flags)
 	if type(path) ~= "string" then argerr(self, method, "Usage: SetFont(path, height [, flags])") end
@@ -1490,7 +1492,7 @@ end
 local function textHeight(self)
 	local f = S[self].font
 	if H.textMetrics then
-		if S[self].measuring then return ((f and f.size) or 12) * H.textMetrics.LINE end
+		if S[self].measuring then return ((f and f.size) or 12) * H.textMetrics.LINE * (H.textMetrics.lineMul and H.textMetrics.lineMul(f and f.path) or 1) end
 		return metricLayout(self).height
 	end
 	return ((f and f.size) or 12) * 1.2
@@ -5886,7 +5888,12 @@ function World:addClient(name, opts)
 		DRUID = color(1, 0.49, 0.04), ROGUE = color(1, 0.96, 0.41), HUNTER = color(0.67, 0.83, 0.45) }
 	env.NORMAL_FONT_COLOR = color(1, 0.82, 0)
 	env.HIGHLIGHT_FONT_COLOR = color(1, 1, 1)
+	-- (language simulation, tests/lib/locale_fonts.lua) the Korean and Chinese clients' STANDARD_TEXT_FONT is their own font file
 	env.STANDARD_TEXT_FONT = "Fonts\\FRIZQT__.TTF"
+	if opts and (opts.locale == "koKR" or opts.locale == "zhCN" or opts.locale == "zhTW") then
+		H.localeFonts = H.localeFonts or dofile(H.root .. "/tests/lib/locale_fonts.lua")
+		env.STANDARD_TEXT_FONT = H.localeFonts.locale[opts.locale].standard
+	end
 	for n, fo in pairs(FONT_OBJECTS) do env[n] = fo end
 
 	-- Lua extras of the game

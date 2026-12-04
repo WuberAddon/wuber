@@ -9,7 +9,10 @@
 -- Used by the fake game in preview mode (tests/harness.lua H.textMetrics) and by dump.lua.
 local here = (debug.getinfo(1, "S").source:gsub("^@", ""):gsub("\\", "/"):match("^(.*)/[^/]*$")) or "."
 local FONTS = dofile(here .. "/fontmetrics.lua")
+-- the language fonts (tests/lib/locale_fonts.lua): the CJK faces' widths and every face's line height and glyph coverage
+local LF = dofile(here .. "/../../tests/lib/locale_fonts.lua")
 local TL = {}
+TL.LF = LF
 
 TL.EM = 1.0      -- the font's em per 1.0 of SetFont size (calibrated against the 19 Nov shots)
 TL.LINE = 1.0    -- the line step per 1.0 of size (plus SetSpacing, which goes BETWEEN lines: n lines are n x size + (n - 1) x spacing tall)
@@ -18,13 +21,26 @@ TL.DEFAULT_FONT = "frizqt__.ttf" -- GameFontNormal and friends
 TL.STRETCH = 1   -- every glyph advance times this (tools/layout-check.lua --stretch N: 1.3 = all text 30% wider; 1 changes nothing)
 TL.LOADING = 0.05 -- seconds a font and size, first asked for, measure as Arial Narrow (the game loading it)
 
+local modelOf = {} -- the CJK faces (2002.TTF, ARKai_T.ttf, bLEI00D.ttf): { adv, fallback, full } from the stand-in
 local function fontOf(path)
 	local name = type(path) == "string" and path:gsub("\\", "/"):match("([^/]+)$") or TL.DEFAULT_FONT
 	name = name:lower()
 	if not name:find("%.") then name = name .. ".ttf" end
-	return FONTS[name] or FONTS[TL.DEFAULT_FONT] or FONTS["inter-regular.ttf"], name
+	if modelOf[name] == nil then modelOf[name] = LF.widthModel(name) or false end
+	return modelOf[name] or FONTS[name] or FONTS[TL.DEFAULT_FONT] or FONTS["inter-regular.ttf"], name
 end
 TL.fontOf = fontOf
+-- the line step of a font relative to Inter's (CJK fonts are taller: tests/lib/locale_fonts.lua)
+function TL.lineMul(path) return LF.lineMul(path) end
+
+-- the advance of a code point in a font (per 1.0 of size): the font's own, else a full-width character takes the face's full
+-- width (1 em when the face has none: a Latin font asked for Han draws its box, about that wide), else the width of "n"
+local function base(m, cp)
+	local a = m.adv[cp]
+	if a then return a end
+	if cp >= 0x1100 and LF.wide(cp) then return m.full or 1.0 end
+	return m.fallback
+end
 
 -- the text the game draws: colour codes gone, |T..|t (inline textures) kept as one marker each
 local function plain(text)
@@ -64,10 +80,16 @@ TL.RATIOS = { { 11, 1.060 }, { 14, 1.040 }, { 22, 1.042 } }
 -- flat factor over-flags (tests/r55/probe_labels_test.lua, layout-check --text-rule flat). Off in every normal run.
 TL.FLAT = nil
 TL.RAW = nil -- true: the font's own advances, no ratio (tools/rec/probe-labels.lua records them next to what the game measured)
-function TL.ratio(size)
+-- (language simulation) Fonts\ARIALN.TTF, the font of the Russian client's Wuber text, measured by the Lab's ruler probe on a game
+-- client (English strings, 53 single-line ones at size 13, game GetStringWidth over this file's raw advances): median 1.024. Only
+-- size 13 was measured; other sizes take that one (as the Inter table does beyond its measured sizes). Korean and Chinese fonts
+-- have no game measurement: they use the Inter table above (a GUESS).
+TL.FONT_RATIOS = { ["arialn.ttf"] = { { 13, 1.024 } } }
+for name, rows in pairs(TL.FONT_RATIOS) do if FONTS[name] then FONTS[name].ratios = rows end end
+function TL.ratio(size, rows)
 	if TL.RAW then return 1 end
 	if TL.FLAT then return size <= 12 and 1.06 or 1 end
-	local R = TL.RATIOS
+	local R = rows or TL.RATIOS
 	if size <= R[1][1] then return R[1][2] end
 	for i = 2, #R do
 		if size <= R[i][1] then
@@ -79,13 +101,13 @@ function TL.ratio(size)
 end
 local snapScale = nil -- set per call (the string's effective scale)
 local function adv(m, cp, size)
-	local small = TL.ratio(size)
-	local a = (m.adv[cp] or m.fallback) * size * TL.EM * TL.STRETCH * small
+	local small = TL.ratio(size, m.ratios)
+	local a = base(m, cp) * size * TL.EM * TL.STRETCH * small
 	if TL.PX and TL.SNAP and snapScale then
 		local k = TL.PX * snapScale
 		local P = size * TL.EM * k
 		if TL.SIZE_SNAP == "round" then P = math.floor(P + 0.5) end
-		local px = (m.adv[cp] or m.fallback) * P
+		local px = base(m, cp) * P
 		if TL.SNAP == "ceil" then px = math.ceil(px - 1e-6) elseif TL.SNAP == "floor" then px = math.floor(px + 1e-6) else px = math.floor(px + 0.5) end
 		a = (px + TL.TRACK) / k * TL.STRETCH * small
 	end
@@ -164,7 +186,7 @@ function TL.layout(path, size, text, opts)
 	local m = fontOf(path)
 	size = tonumber(size) or 12
 	local spacing = tonumber(opts.spacing) or 0
-	local lineH = size * TL.LINE + spacing -- the step from one line to the next
+	local lineH = size * TL.LINE * TL.lineMul(path) + spacing -- the step from one line to the next
 	local W = opts.width
 	local wrap = opts.wrap ~= false
 	local lines, truncated = {}, false
