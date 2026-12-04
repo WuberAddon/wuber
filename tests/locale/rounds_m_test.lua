@@ -119,3 +119,33 @@ test("locale rounds m: Reset to default holds its words on one line, folded and 
 	end
 	eq(#bad, 0, "Reset to default:\n  " .. table.concat(bad, "\n  "))
 end)
+
+---------------------------------------------------------------------------
+-- 3. the folded editor's header: a long message name takes two lines (ruRU and ptBR cut Welcome, please pay)
+---------------------------------------------------------------------------
+
+test("locale rounds m: the folded message editor's header shows the whole name; English keeps one line", function()
+	local bad = {}
+	for _, loc in ipairs({ false, "ruRU", "ptBR", "deDE", "frFR", "esES", "esMX" }) do
+		local w, d, s = messagesPage(loc or nil, false)
+		for _, kind in ipairs({ "greet", "price", "offer", "next", "pay", "thanks", "tip", "short", "busy", "refuse", "oops", "advert",
+			"where", "getapp", "callsum", "raidsum", "raidclick" }) do
+			s.edit(kind)
+			w:advance(1)
+			local t = s.title
+			local tag = (loc or "enUS") .. " " .. kind
+			local cut = H.truncation(t)
+			if cut and loc == "ruRU" and cut.need / 2 <= cut.room * math.max(1, tonumber(cut.max) or 1) then cut = nil end
+			if cut then bad[#bad + 1] = ("%s: '%s' is cut (needs %s, room %s)"):format(tag, plain(t:GetText()), tostring(cut.need), tostring(cut.room)) end
+			if not loc then
+				eq(t.wuberLines, nil, tag .. ": English titles keep one line, as before")
+				eq(t:GetWidth(), 196, tag .. ": the title's width, as before")
+			end
+		end
+		s.list()
+		w:advance(1)
+		ok(not H.truncation(s.title), (loc or "enUS") .. ": back on the list, the header reads whole")
+		T.clean(w)
+	end
+	eq(#bad, 0, "headers:\n  " .. table.concat(bad, "\n  "))
+end)

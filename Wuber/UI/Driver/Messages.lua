@@ -533,6 +533,12 @@ D.screens.messages = function(parent)
 		else
 			fitView(s, false)
 			s.title:SetText(m[1])
+			-- (language rounds) the header holds 196 px beside the back chevron: a message name wider than that in
+			-- another language ("Boas-vindas, pague por f...") takes a second line there instead of being cut
+			if not s.title.wuberLines and W.Locale and W.Locale.Active and W.Locale.Active()
+				and math.max(T.TextWidth(s.title), T.MeasureText(m[1], "heading", "bold")) > (N(s.title:GetWidth()) or 196) then
+				D.WrapLines(s.title, 2)
+			end
 			for _, r in ipairs(s.rows) do r:Hide() end
 			s.intro:Hide()
 			s.scroll:ScrollTo(0, true)
