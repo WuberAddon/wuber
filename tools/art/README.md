@@ -30,6 +30,38 @@ Python 3 with Pillow and numpy; ffmpeg and ffprobe on PATH.
 The tool writes nothing into the addon. A sheet would be copied to Wuber/Media/fx/ and the printed line pasted into
 the SHEETS table in Wuber/FX/Effects.lua, with a BOOKS entry using the same count. A new media file needs a full game restart.
 
+### Clips on green (--green-key, --crop)
+
+- --green-key is for clips on #00FF00: alpha from the colour distance to pure green (soft over a small band), green
+  spill pulled down to max(r, b) on the edges, dark parts stay solid. Use blend "BLEND" in the game. Not with --black-alpha.
+  With --square fit the bars are green, so they key clear.
+- --crop x:y:w:h cuts that box out of every source frame first, before the square crop or fit (one badge out of a
+  clip of six, say; badge_split.py stills prints the box for each badge).
+
+## Green stills (greenkey.py)
+
+    python tools/art/greenkey.py in.png 64 out.tga
+
+The same key as --green-key, for one picture. Not square: padded with green to a square first (nothing is cut off).
+
+## The six badges (badge_split.py)
+
+    python tools/art/badge_split.py stills badges.png outdir        # badge_bolt.tga ... badge_skull.tga, 64 px
+    python tools/art/badge_split.py sheet bolt.tga star.tga flame.tga moon.tga crystal.tga skull.tga --out badges.tga
+
+- stills finds the six badges left to right on green (in the order bolt, star, flame, moon, crystal, skull), squares
+  each with a margin, keys it and resizes it. It prints each box and the --crop to use for that badge's clip frames.
+- sheet takes six 10-frame flipbook sheets (flipbook.py --frames 10 --cell 64 --green-key) and puts them at frames
+  0, 10, 20, 30, 40, 50 of a 512 x 512 sheet of 64 px cells, 8 columns: BADGE_FIRST in Wuber/FX/Effects.lua.
+
+## The coin (coin_paste.py)
+
+    python tools/art/flipbook.py coin.mp4 --green-key --frames 8 --cell 64 --cols 8 --out coin.tga
+    python tools/art/coin_paste.py coin.tga parts.tga --out new_parts.tga
+
+Writes the 512 x 64 strip into rows 192-255 of parts.tga (SHEETS.coins y0 = 192). The header and rows 0-191 stay
+byte-equal. Without --out it changes parts.tga in place.
+
 ## Still picture portal (still.py)
 
 The ride screen's portal is a still picture that turns, not a flipbook. That is made by tools/art/still.py
@@ -52,6 +84,8 @@ small). The Driver Build welcome (132 px) draws the whole logo, Media/badge.tga.
 ## Tests
 
     python -m unittest tools.art.test_flipbook
+    python -m unittest tools.art.test_greenkey tools.art.test_flipbook_flags tools.art.test_badge_split tools.art.test_coin_paste
     python -m unittest tools.art.test_crest
 
-It makes its own small test clip with ffmpeg. The Lua suite (tests/run.lua) does not run python tests, so run this by hand.
+test_flipbook makes its own small test clip with ffmpeg. The other four build synthetic pictures in a temp folder
+and need no ffmpeg. The Lua suite (tests/run.lua) does not run python tests, so run this by hand.
