@@ -71,3 +71,30 @@ test("locale rounds t: the rider menu's Block... row is translated", function()
 	ok(#c:findText("Block...", true, true) > 0, "English: Block... as before")
 	T.clean(w)
 end)
+
+-- the Trips tab with n paid rides; -> the count over the list
+local function tripCount(loc, n)
+	local w, c = client(loc, { class = "MAGE" })
+	local W = c.W
+	W.db.rides = {}
+	for i = 1, n do W.db.rides[i] = { at = 1700000000 + i * 100, driver = "Anita Lift", dest = "Orgrimmar", price = 50000 } end
+	W.UI.Toggle(true)
+	w:advance(1)
+	W.UI.SelectTab("Trips")
+	w:advance(1)
+	W.UI.UpdateTrips()
+	local text = W.UI.trips.hCount:GetText()
+	T.clean(w)
+	return text
+end
+
+test("locale rounds t: the Trips count says trips in the shown language, with its plural", function()
+	eq(tripCount("deDE", 11), "11 Fahrten", "German")
+	eq(tripCount("deDE", 1), "1 Fahrt", "German, one")
+	eq(tripCount("frFR", 11), "11 trajets", "French")
+	eq(tripCount("ruRU", 11), "11 поездок", "Russian, many")
+	eq(tripCount("ruRU", 3), "3 поездки", "Russian, few")
+	eq(tripCount("ptBR", 2), "2 viagens", "Portuguese")
+	eq(tripCount(nil, 11), "11 trips", "English as before")
+	eq(tripCount(nil, 1), "1 trip", "English, one, as before")
+end)

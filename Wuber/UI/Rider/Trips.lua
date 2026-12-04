@@ -751,7 +751,7 @@ local function fillHistory(top)
 		tr.rows[i].live = false
 		tr.rows[i]:Hide()
 	end
-	tr.hCount:SetText(shown > 0 and (shown .. (shown == 1 and " trip" or " trips")) or "")
+	tr.hCount:SetText(shown > 0 and W.Plural(shown, "%d trip", "%d trips") or "")
 	if shown == 0 then
 		tr.empty:ClearAllPoints()
 		tr.empty:SetPoint("TOP", tr.content, "TOP", 0, -top - 44)

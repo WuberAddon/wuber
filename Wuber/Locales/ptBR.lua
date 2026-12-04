@@ -3555,6 +3555,8 @@ L["BINDING_NAME_CLICK WuberDriveButton:LeftButton"] = "Tecla do botão grande"
 L["heat map key: less"] = "menos"
 L["heat map key: more"] = "mais"
 L["Block..."] = "Bloquear..."
+L["%d trip"] = "%d viagem"
+L["%d trips"] = "%d viagens"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (ainda não há gente suficiente lá para clicar no portal)."
