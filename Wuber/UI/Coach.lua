@@ -86,12 +86,12 @@ local function buildCoach()
 	-- (language rounds) a pill whose words need more than its room (German "Tipps überspringen", Spanish "Omitir consejos")
 	-- was cut to "Tipps üb...": it grows to hold the longest words it shows; English keeps its 90 and 84 px
 	local function fitPill(p, words, w0, h0, most)
-		local lab, need = p.label, 0
+		local lbl, need = p.label, 0
 		for _, t in ipairs(words) do
-			local m = T.MeasureText(t, lab.wuberBase or "sub", lab.wuberWeight)
+			local m = T.MeasureText(t, lbl.wuberBase or "sub", lbl.wuberWeight)
 			if T.poppins == false then -- no Inter (Russian, Korean, Chinese): the game's own width
-				lab:SetText(t)
-				m = math.max(m, N(T.TextWidth(lab)) or 0)
+				lbl:SetText(t)
+				m = math.max(m, N(T.TextWidth(lbl)) or 0)
 			end
 			need = math.max(need, m)
 		end

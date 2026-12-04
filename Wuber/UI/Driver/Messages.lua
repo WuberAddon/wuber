@@ -302,8 +302,8 @@ local function buildEditor(s, c, pad, iw, host)
 	-- (language rounds, LNG-8) words wider than the pill's 116 px of room (German, Spanish) were left to wrap, and the folded
 	-- editor's game cut them on one line ("Auf Standard zur..."): the pill grows to hold them on one line, up to the editor's width
 	do
-		local lab, words = e.reset.label, W.L["Reset to default"]
-		local need = T.MeasureText(words, lab.wuberBase, lab.wuberWeight)
+		local lbl, words = e.reset.label, W.L["Reset to default"]
+		local need = T.MeasureText(words, lbl.wuberBase, lbl.wuberWeight)
 		if need * 1.08 > 150 - 34 then
 			e.reset:SetWidth(math.min(iw, math.ceil(need * 1.12) + 34 + 4))
 			e.reset:SetLabel(words)
