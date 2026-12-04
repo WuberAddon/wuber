@@ -1,12 +1,18 @@
 -- tools/quick-select.lua: the tests a quick check runs for a list of changed files (job 2690).
 --
 --   lua5.1 tools/quick-select.lua --map=<coverage-map.txt> --out=<dir> [--jobs=N] [--times=<test-times.txt>]
---          [--always=<substring>]... [--skip-prefix=<name start>]... <changed Wuber/ file>...   (from the repo root)
+--          [--chunk-secs=S] [--max-chunks=M] [--always=<substring>]... [--skip-prefix=<name start>]... <changed Wuber/ file>...
+--          (from the repo root)
 --
 -- Reads the coverage map (tools/coverage-map.lua: test name TAB the Wuber/ files it ran code of) and writes
 -- <dir>/names-1.txt .. names-K.txt (K <= N): the exact names of every test that ran code of a changed file, plus
 -- every test whose name holds an --always substring (the cheap whole-repo checks), split into K balanced chunks
 -- by the time tests/fixtures/test-times.txt gives each (0.5 s when unknown); tests/run.lua --names=<file> runs one.
+-- --chunk-secs=S: no chunk is planned longer than about S seconds: K grows to total / S (at most --max-chunks, default 64), so a
+-- change every test runs (the version in Core/Base.lua or the TOC: about 5,800 tests, about 4,400 s) is many chunks the caller's
+-- queue spreads over its processes, not N huge ones that each outlive the caller's time limit (job 4696: one chunk of the whole
+-- selection hit 300 s, then 900 s, with 0 failures). Each chunk's own estimate prints as "chunk: <i> <seconds>", so the caller can
+-- give every chunk a time limit that fits it.
 -- Prints: "selected N tests (M by --always) for F mapped files, K chunks, about S s" and, when a changed file has
 -- no map entry (nothing ever called its code), "unmapped: <file> ..." so the caller falls back to the name-based
 -- list (tools/tests-for.lua). --skip-prefix drops every chosen test whose name starts with that text (any case): the bookkeeping
@@ -14,12 +20,15 @@
 -- runs the file-name fallback). Lua 5.1.
 
 local mapPath, out, jobs, timesPath, always, files, layoutScope, skipPrefix = nil, nil, 4, nil, {}, {}, false, {}
+local chunkSecs, maxChunks = nil, 64
 for _, a in ipairs(arg or {}) do
 	if a == "--layout-scope" then layoutScope = true
 	elseif a:match("^%-%-map=") then mapPath = a:sub(7)
 	elseif a:match("^%-%-out=") then out = a:sub(7)
 	elseif a:match("^%-%-jobs=") then jobs = tonumber(a:sub(8)) or jobs
 	elseif a:match("^%-%-times=") then timesPath = a:sub(9)
+	elseif a:match("^%-%-chunk%-secs=") then chunkSecs = tonumber(a:sub(14))
+	elseif a:match("^%-%-max%-chunks=") then maxChunks = tonumber(a:sub(14)) or maxChunks
 	elseif a:match("^%-%-always=") then always[#always + 1] = a:sub(10):lower()
 	elseif a:match("^%-%-skip%-prefix=") then skipPrefix[#skipPrefix + 1] = a:sub(15):lower()
 	else files[#files + 1] = (a:gsub("\\", "/")) end
@@ -104,7 +113,9 @@ local items = {}
 for _, n in ipairs(order) do local t = times[n] or 0.5 items[#items + 1] = { n = n, t = t } total = total + t end
 table.sort(items, function(a, b) if a.t ~= b.t then return a.t > b.t end return a.n < b.n end)
 local k = math.max(1, math.min(jobs, math.ceil(total / 3)))
-if #items == 0 then k = 0 end
+-- --chunk-secs: enough chunks that none is planned longer than about that (a whole-suite selection becomes many queued chunks)
+if chunkSecs and chunkSecs > 0 then k = math.max(k, math.min(maxChunks, math.ceil(total / chunkSecs))) end
+k = math.min(k, #items)
 local chunks = {}
 for i = 1, k do chunks[i] = { t = 0, n = {} } end
 for _, it in ipairs(items) do
@@ -118,6 +129,7 @@ for i = 1, k do
 	f:write(table.concat(chunks[i].n, "\n"), "\n")
 	f:close()
 end
+for i = 1, k do print(("chunk: %d %d"):format(i, math.ceil(chunks[i].t))) end
 print(("selected %d tests (%d by --always) for %d mapped files, %d chunks, about %.0f s"):format(#order, byAlways, mapped, k, (function() local m = 0 for i = 1, k do m = math.max(m, chunks[i].t) end return m end)())
 	.. (skippedGate > 0 and (", " .. skippedGate .. " gate tests left to the hosted suite") or ""))
 if #unmapped > 0 then print("unmapped: " .. table.concat(unmapped, " ")) end
