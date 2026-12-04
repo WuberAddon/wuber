@@ -701,7 +701,7 @@ end
 -- T.Box(label, frame, { min = w, max = nil, pad = h, lines = 1 or 2, tall = bool, grow = false, onGrow = fn(frame, box) })
 -- -> box: binds a label to the frame that holds it (min: the frame's width now; pad: the room around the words, the
 -- frame's height now; grow = false: never wider than min). While another language is shown, a width a caller later
--- gives the frame is kept as it is (min and max); T.GrowPill opens it again.
+-- gives the frame is kept as it is (min and max; the label is fitted at its next SetText, as always); T.GrowPill opens it again.
 function T.Box(fs, frame, opts)
 	if type(fs) ~= "table" or type(frame) ~= "table" then return nil end
 	opts = opts or {}
@@ -729,7 +729,6 @@ function T.Box(fs, frame, opts)
 						if how ~= "SetHeight" and tonumber(a) then bx.min, bx.keep = tonumber(a), true end
 						if how == "SetHeight" and tonumber(a) then bx.minH = tonumber(a) end
 						if how == "SetSize" and tonumber(b) then bx.minH = tonumber(b) end
-						if type(self.label) == "table" then T.Fit(self.label) end
 					end
 					return r
 				end
