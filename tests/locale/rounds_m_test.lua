@@ -149,3 +149,40 @@ test("locale rounds m: the folded message editor's header shows the whole name; 
 	end
 	eq(#bad, 0, "headers:\n  " .. table.concat(bad, "\n  "))
 end)
+
+---------------------------------------------------------------------------
+-- 4. the hero card's Skip pill holds its word (deDE "Überspringen" ran past the pill to the card's edge)
+---------------------------------------------------------------------------
+
+local function skipProbe(loc)
+	local w = T.newWorld()
+	local d = client(w, "Lockale", "WARLOCK", loc)
+	local W = d.W
+	T.openDrive(d)
+	w:advance(1)
+	local v = W.Driver.ui.console
+	ok(v and v.skip and v.hero, "the console's hero card and its Skip pill")
+	local sk, lab = v.skip, v.skip.label
+	local need = W.Theme.MeasureText(lab:GetText(), lab.wuberBase, lab.wuberWeight)
+	local out = { text = plain(lab:GetText()), w = sk:GetWidth(), h = sk:GetHeight(), need = need, gameW = lab:GetStringWidth(),
+		right = (v.hero:GetRight() or 0) - (sk:GetRight() or 0), left = (sk:GetLeft() or 0) - (v.hero:GetLeft() or 0) }
+	T.clean(w)
+	return out
+end
+
+test("locale rounds m: the hero card's Skip pill is as wide as its word and stays inside the card; English keeps 58 px", function()
+	local en = skipProbe(nil)
+	eq(en.text, "Skip", "English: the word")
+	eq(en.w, 58, "English: the pill's width, as before")
+	eq(en.h, 26, "English: the pill's height, as before")
+	eq(en.right, 12, "English: 12 inside the card's right edge, as before")
+	local bad = {}
+	for _, loc in ipairs(LOCALES) do
+		local r = skipProbe(loc)
+		local need = (loc == "ruRU") and r.gameW or r.need -- no Inter in Russian: the game's width
+		if r.w < need + 16 then bad[#bad + 1] = ("%s: '%s' needs %d, the pill is %d"):format(loc, r.text, need, r.w) end
+		if r.right < 12 then bad[#bad + 1] = loc .. ": the pill reaches past the card's right edge" end
+		if r.left < 12 then bad[#bad + 1] = loc .. ": the pill reaches past the card's left edge" end
+	end
+	eq(#bad, 0, "Skip:\n  " .. table.concat(bad, "\n  "))
+end)
