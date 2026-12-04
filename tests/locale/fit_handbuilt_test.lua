@@ -254,16 +254,11 @@ end }
 
 -- Red today for a reason outside these controls, by language and control: the test passes while each still fails and FAILS
 -- once it fits ("now fits: take it off the list"), so the list only shrinks.
--- The crew offer's bottom row holds Hide them, No thanks and Yes on a 330 wide card. No thanks is a kit pill whose own box widens
--- it to the left for its words (121 to 151 px), and the row has no room left for Hide them (9 to 52 px): its words end before
--- No thanks (they ran under it) and are cut, with a line in the fit report. The fix is that row's layout, not this control.
 -- frFR tip key 1: "Sans pourboire" at the kit's smallest step (11 px) in the key's 60 px room breaks "pourboire" in two and takes
 -- three lines where the key holds two. The same before this change (French ran the kit's fit already); the layout check's pay
 -- shots draw it whole. The four keys fill their row, so a wider key is that row's layout.
 local EXPECTED_RED = {
 	["frFR tip key 1"] = true,
-	["deDE Hide them"] = true, ["frFR Hide them"] = true, ["esES Hide them"] = true, ["esMX Hide them"] = true,
-	["ptBR Hide them"] = true, ["ruRU Hide them"] = true, ["koKR Hide them"] = true, ["zhCN Hide them"] = true,
 }
 local NOW_FITS = "now fits: take it off the list (EXPECTED_RED)"
 
@@ -326,4 +321,57 @@ test("fit handbuilt: in the nine other languages Skip, Skip tips, the tip keys, 
 	eq(#bad, 0, #bad .. " hand-built buttons do not hold their words:\n  " .. table.concat(bad, "\n  "))
 end)
 
+-- the crew offer's Hide them, in each of the nine other languages: its words lie wholly inside the button's click area (f.never,
+-- so a click on any of them hides the player) and end before No thanks; they are not cut. (The words: the label's left, the width
+-- and height the game lays them out in.)
+local function hideThem(loc)
+	local w = T.newWorld()
+	local d = client(w, "Lockale", "WARLOCK", loc)
+	local W = d.W
+	w:advance(2)
+	W.UI.CrewOffer("Bob Stone", "Bob's Rides")
+	w:advance(0.5)
+	local f
+	for _, ch in ipairs({ d.env.UIParent:GetChildren() }) do
+		if ch.yes and ch.no and ch.never then f = ch end
+	end
+	local out
+	if f and H.visible(f) then
+		local lab = f.never.text
+		local br, lr, nor = H.rect(f.never), H.rect(lab), H.rect(f.no)
+		local e = H.effScale(lab)
+		local ww, wh = (tonumber(lab:GetStringWidth()) or 0) * e, (tonumber(lab:GetStringHeight()) or 0) * e
+		local cy = lr and (lr.b + lr.h / 2)
+		out = { text = plain(lab:GetText()), b = br, no = nor, lines = lab.wuberLines }
+		if lr then out.words = { l = lr.l, r = lr.l + ww, b = cy - wh / 2, t = cy + wh / 2 } end
+		local okT, isT = pcall(lab.IsTruncated, lab)
+		out.cut = okT and isT and not rawget(lab, "wuberEllipsis")
+	end
+	T.clean(w)
+	return out
+end
 
+test("fit handbuilt: in the nine other languages the Hide them words lie inside its click area and end before No thanks", function()
+	local bad = {}
+	for _, loc in ipairs(NINE) do
+		local undo = sweepText(loc)
+		local okR, o = pcall(hideThem, loc)
+		undo()
+		if not okR then
+			bad[#bad + 1] = loc .. ": the probe failed: " .. tostring(o)
+		elseif not (o and o.words and o.b and o.no) then
+			bad[#bad + 1] = loc .. ": the crew offer did not show"
+		else
+			local wd, b, no = o.words, o.b, o.no
+			local tag = ("%s '%s' (words %.0f..%.0f x %.0f..%.0f, button %.0f..%.0f x %.0f..%.0f, No thanks from %.0f)"):format(loc, o.text,
+				wd.l, wd.r, wd.b, wd.t, b.l, b.l + b.w, b.b, b.b + b.h, no.l)
+			if wd.l < b.l - 0.5 or wd.r > b.l + b.w + 0.5 or wd.b < b.b - 0.5 or wd.t > b.b + b.h + 0.5 then
+				bad[#bad + 1] = tag .. ": the words reach outside the click area"
+			end
+			if wd.r > no.l + 0.5 then bad[#bad + 1] = tag .. ": the words run under No thanks" end
+			if b.l + b.w > no.l + 0.5 then bad[#bad + 1] = tag .. ": the click area runs under No thanks" end
+			if o.cut then bad[#bad + 1] = tag .. ": cut" end
+		end
+	end
+	eq(#bad, 0, #bad .. " languages:\n  " .. table.concat(bad, "\n  "))
+end)
