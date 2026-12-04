@@ -81,3 +81,41 @@ test("locale rounds m: every Messages row shows its whole title, folded and unfo
 	end
 	eq(#bad, 0, "titles:\n  " .. table.concat(bad, "\n  "))
 end)
+
+---------------------------------------------------------------------------
+-- 2. the editor's Reset to default: whole on its button, folded and unfolded (deDE, esES, esMX were cut folded)
+---------------------------------------------------------------------------
+
+local function resetProbe(loc, wide)
+	local w, d, s = messagesPage(loc, wide)
+	s.edit("greet")
+	w:advance(1)
+	local b = s.editor.reset
+	local lab = b.label
+	local out = { text = plain(lab:GetText()), cut = H.truncation(lab), cutGame = H.truncation(lab, true), w = b:GetWidth(), h = b:GetHeight(),
+		px = lab.wuberPx, base = lab.wuberBase, wrapped = lab.wuberWrapped or false, shown = H.visible(b), room = H.textRoom(lab),
+		need = d.W.Theme.MeasureText(lab:GetText(), lab.wuberBase, lab.wuberWeight) }
+	T.clean(w)
+	return out
+end
+
+test("locale rounds m: Reset to default holds its words on one line, folded and unfolded; English keeps its 150 px pill", function()
+	local bad = {}
+	for _, loc in ipairs({ false, "deDE", "esES", "esMX", "frFR", "ptBR", "ruRU" }) do
+		for _, wide in ipairs({ false, true }) do
+			local r = resetProbe(loc or nil, wide)
+			local tag = ("%s %s"):format(loc or "enUS", wide and "unfolded" or "folded")
+			if not r.shown then bad[#bad + 1] = tag .. ": the button is not shown" end
+			if r.cut or r.cutGame then bad[#bad + 1] = tag .. ": '" .. r.text .. "' is cut" end
+			-- one line with room to spare: the game drew the folded label wider than measured and cut it
+			if r.need * 1.08 > (r.room or 0) then bad[#bad + 1] = ("%s: '%s' needs %d, its pill leaves %d"):format(tag, r.text, r.need, r.room or 0) end
+			if r.px ~= r.base then bad[#bad + 1] = tag .. ": shrunk to " .. tostring(r.px) end
+			if r.w > (wide and 324 or 340) then bad[#bad + 1] = tag .. ": wider than the editor (" .. r.w .. ")" end
+			if not loc then
+				eq(r.w, 150, tag .. ": the pill's width, as before")
+				eq(r.h, 34, tag .. ": the pill's height, as before")
+			end
+		end
+	end
+	eq(#bad, 0, "Reset to default:\n  " .. table.concat(bad, "\n  "))
+end)
