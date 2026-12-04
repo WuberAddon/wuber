@@ -22,7 +22,7 @@ A small update for drivers who run a crew of clickers.
 
 ### Added
 
-* **For power users, off by default: "Keep driving with clickers offline" (drivers).** Settings, Driving, shown in Advanced mode. If you keep your clickers logged out but still in your group, Wuber stays open and takes riders; riders see you as busy, and nothing is summoned until enough of your clickers can click. The Drive screen says whom to log in, and it all goes on by itself once they are online. With the setting off, nothing changes.
+* **For power users, off by default: "Keep driving with clickers offline" (drivers).** Settings, Driving, shown in Advanced mode. If you keep your clickers logged out but still in your group, Wuber stays open and takes riders; riders see you as busy, and nothing is summoned until enough of your clickers can click. The Drive screen says whom to log in, and it all goes on by itself once they are online. Your crew's own Wuber windows hold the same way; a crew member still on 2.5.0 will not, so update every crew window first. With the setting off, nothing changes.
 
 ### Translations
 

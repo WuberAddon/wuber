@@ -6,12 +6,13 @@
 --   DR.CREW_NEED, DR.CREW_LINE, DR.CrewHere, DR.CrewShort, DR.CrewOffline (Open needs the crew, 2.4.8),
 --   DR.CrewWaitLine (2.5.1: a crew member relogging),
 --   DR.CrewParked, DR.CrewStops, DR.CrewHold, DR.CrewParkedLine (2.5.1: "Keep driving with clickers offline"),
+--   DR.ClickersOfflineWire, DR.ClickersOfflineHeard (2.5.1: a crew window follows its captain's setting),
 --   DR.SetOpen, DR.SetPaused, DR.SetPrice, DR.SetDest, DR.SetService, DR.SetCaster, DR.NameOf,
 --   DR.Summoners, DR.SetSummoners, DR.AddSummoner, DR.RemoveSummoner, DR.SetOpt, DR.CastOrder,
 --   DR.MainCaster, DR.CanCast, DR.MayCast, DR.NextCaster, DR.Payee, DR.PayeeHasApp, DR.WhoIs,
 --   DR.TeamShards, DR.ShardsChanged, DR.AdTargets, DR.NextAd, DR.MarkAdvert, DR.AdvertDue,
 --   DR.AdvertText, DR.CheckAdvert
--- Internals: myKey, o, AUTO_LINES, autoSeen
+-- Internals: myKey, o, AUTO_LINES, autoSeen, parkFrom, clickersOffline
 -- Uses: (none)
 -- Later: (none)
 -- Events: listens On BAG_UPDATE_DELAYED, On PLAYER_FLAGS_CHANGED, On PLAYER_ENTERING_WORLD, Listen ADVERT; fires DRIVE_CREW, SETTINGS
@@ -140,8 +141,32 @@ end
 -- every missing clicker is a crew member in the group who is offline, the crew rule does not stop the service
 -- (DR.CrewStops is false: open, listed as busy, riders taken), but DR.CrewHold keeps every summon back until enough of
 -- the crew can click. A clicker who left the group still stops it: logging in would not bring them to the portal.
+-- The setting as this window obeys it: the runner's own; a crew window follows its captain's (CFG field 13, heard
+-- from the captain only, kept in memory), so a crew Warlock's own window holds exactly as the runner's does. A crew
+-- window of 2.5.0 does not hear it and does not hold. Off: "" on the wire, so the CFG is as before byte for byte.
+local parkFrom = {} -- [captain key] = true: that captain's CFG said "keep driving with clickers offline"
+local function clickersOffline()
+	if DR.IsCaptain() then return DR.Opt("clickersOffline") == true end
+	local cap = DR.CaptainKey()
+	return cap ~= nil and parkFrom[cap] == true
+end
+
+function DR.ClickersOfflineWire() return clickersOffline() and "1" or "" end
+
+-- A CFG's field 13 from a crew window (Drive.Team): counts only from my captain.
+function DR.ClickersOfflineHeard(key, v)
+	local cap = DR.CaptainKey()
+	if not key or key ~= cap or key == W.myKey then return end
+	local on = v == "1"
+	if (parkFrom[key] == true) == on then return end
+	parkFrom[key] = on or nil
+	W.Fire("SETTINGS", "drive.clickersOffline")
+	if DR.on then DR.AutoPauseCheck() end
+	DR.Changed()
+end
+
 function DR.CrewParked()
-	if DR.Opt("clickersOffline") ~= true or not DR.CrewShort() then return false end
+	if not clickersOffline() or not DR.CrewShort() then return false end
 	local n = #offlineCrew()
 	return n > 0 and DR.CrewHere() + n >= DR.CREW_NEED
 end
@@ -153,7 +178,7 @@ end
 
 -- No summon now: the setting is on and fewer than DR.CREW_NEED can click (the setting off: never; the 2.4.8 pause does it).
 function DR.CrewHold()
-	return DR.Opt("clickersOffline") == true and DR.CrewShort()
+	return clickersOffline() and DR.CrewShort()
 end
 
 -- The Drive screen's line while parked, naming whom to log in; nil otherwise.
@@ -425,7 +450,8 @@ function DR.RemoveSummoner(name)
 	return true
 end
 
-local SHARED_CFG = { kickAfter = true, whisperMode = true, maxGroup = true, raidsum = true, raidclick = true, showPass = true }
+local SHARED_CFG = { kickAfter = true, whisperMode = true, maxGroup = true, raidsum = true, raidclick = true, showPass = true,
+	clickersOffline = true }
 
 -- One habit (W.db.drive.opts[key]), cleaned; the shared ones go to the crew.
 function DR.SetOpt(key, value)
