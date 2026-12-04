@@ -370,25 +370,17 @@ L.PHOTO_DROP = DROP
 -- (job 4578) the real mouse's presses, held back from Wuber while a hand-started tour runs
 local MOUSE = { GLOBAL_MOUSE_DOWN = true, GLOBAL_MOUSE_UP = true }
 
--- Of the held-back events, the ones a real player sends (or the player's own whisper and trade): a tour stops for them.
+-- Of the held-back events, the ones a real player sends (or the player's own trade): a tour stops for them.
+-- (job 4588, the maintainer: "DON'T MAKE IT STOP FOR WHISPERS") no whisper of any kind is on this list: not a whisper, not one
+-- you sent, not an addon whisper (any prefix, Wuber's or the Lab's own or another addon's: a capital city is full of them).
+-- They stay held back from Wuber's own event frame while a tour runs (DROP above: Wuber's demo data is never touched); the
+-- game's chat frames are never told anything, so whispers show in chat as normal and the run goes on.
 -- -> why, in words, or nil
-local REAL = { CHAT_MSG_WHISPER = "a whisper from a real player", CHAT_MSG_WHISPER_INFORM = "a whisper you sent",
-	PARTY_INVITE_REQUEST = "an invite from a real player", CONFIRM_SUMMON = "a summon from a real player", CANCEL_SUMMON = "a summon",
+local REAL = { PARTY_INVITE_REQUEST = "an invite from a real player", CONFIRM_SUMMON = "a summon from a real player", CANCEL_SUMMON = "a summon",
 	TRADE_SHOW = "a trade", TRADE_UPDATE = "a trade", TRADE_ACCEPT_UPDATE = "a trade", TRADE_MONEY_CHANGED = "a trade",
 	TRADE_PLAYER_ITEM_CHANGED = "a trade", TRADE_TARGET_ITEM_CHANGED = "a trade", TRADE_CLOSED = "a trade", TRADE_REQUEST_CANCEL = "a trade",
 	PLAYER_TRADE_MONEY = "a trade" }
--- (job 4587) the Lab's own addon messages between the run's windows (WLAB, and its game-fact probes' WLAB.../WuberLab...
--- prefixes) are never a real player: a four-window run's "SIM~hi" from another window stopped a hand-started tour at shot 16
-local function labPrefix(prefix)
-	prefix = L.plain(prefix)
-	if type(prefix) ~= "string" then return false end
-	return prefix == (L.PLAN_PREFIX or "WLAB") or prefix:sub(1, 4) == "WLAB" or prefix:sub(1, 8) == "WuberLab"
-end
-function L.PhotoIsReal(event, ...)
-	if event == "CHAT_MSG_ADDON" then
-		if labPrefix((...)) then return nil end
-		return L.plain((select(3, ...))) == "WHISPER" and "an addon whisper from a real player" or nil
-	end
+function L.PhotoIsReal(event)
 	return REAL[event]
 end
 local finish
@@ -421,7 +413,7 @@ local function quiet(W)
 				-- Wuber's menus and ends its splash); the Auto check's own press (AutoKeys.lua) still does
 				if L.photo and MOUSE[event] and tour and not tour.passive and not L.photoOwnPress then return end
 				if L.photo and DROP[event] then
-					-- a real player wants this window - a whisper, an addon whisper, an invite, a summon, a trade:
+					-- a real player wants this window - an invite, a summon, a trade (never a whisper: job 4588):
 					-- the tour stops (Wuber is put back) and Wuber hears it. Passive play's tour asks Passive.lua
 					-- (L.PhotoRealEvent); a hand-started tour asks the same question here (job 4578: it went on and
 					-- Wuber never heard the event)
