@@ -35,8 +35,25 @@ the SHEETS table in Wuber/FX/Effects.lua, with a BOOKS entry using the same coun
 The ride screen's portal is a still picture that turns, not a flipbook. That is made by tools/art/still.py
 (written by another group).
 
+## Checks before art goes in (clipcheck.py, contact.py, budget.py)
+
+    python tools/art/contact.py clip.mp4 contact.png                 # 16 tiles, one each half second: find --start, --end, the still time
+    python tools/art/clipcheck.py sheet.tga --kind oneshot --book arrival
+    python tools/art/clipcheck.py sheet.tga --kind loop --frames 16 --cell 64 --cols 8
+    python tools/art/clipcheck.py Wuber/Media/portal_still.tga --kind still --corners --preview-dir scratch
+    python tools/art/budget.py                                         # zip of Wuber/ at HEAD; fails over 16 MB
+
+- clipcheck.py, every file: uncompressed 32-bit TGA, 8 alpha bits, power-of-two sides (at most 2048), size = w x h x 4 + 18.
+- --book reads the BOOKS entry and its SHEETS entry from Wuber/FX/Effects.lua with Lua 5.1 (lua5.1 on PATH or WUBER_LUA):
+  the sheet size must match the file, and --frames, --cell, --cols (when given) must match the book.
+- oneshot: the last frame's mean alpha is under 4. loop: the seam ratio is under 1.5, read from flipbook.py's .json beside the
+  sheet (or --report), else worked out from the sheet. still: 16 and 40 px previews; for a file inside Wuber/ they go to the
+  temp folder (or --preview-dir), never into the addon. --corners: the d4 portal rule (corners alpha 0, middle over 200).
+- Exit 0 all pass, 1 a check failed, 2 bad use. budget.py: 1 MB = 1,048,576 bytes; commit first, it measures a commit.
+
 ## Tests
 
-    python -m unittest tools.art.test_flipbook
+    python -m unittest tools.art.test_flipbook tools.art.test_clipcheck tools.art.test_contact tools.art.test_budget
 
-It makes its own small test clip with ffmpeg. The Lua suite (tests/run.lua) does not run python tests, so run this by hand.
+test_flipbook makes its own small test clip with ffmpeg; test_contact skips when ffmpeg is missing, test_budget without git,
+and the Effects.lua parts of test_clipcheck without Lua 5.1. The Lua suite (tests/run.lua) does not run python tests, so run these by hand.
