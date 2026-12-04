@@ -105,7 +105,8 @@ function Heard.Line(text, sender, guid, chanName, chanBase)
 	text = str(text)
 	if not text or #text > NETK.HEARD_LINE_MAX then return nil end
 	local low = text:lower()
-	if not (low:find("sum", 1, true) or low:find("taxi", 1, true)) then return nil end
+	-- (#337) "tp" as a whole word reads like "summon" ("WTS tp to Undercity"), never inside "http" or "setup"
+	if not (low:find("sum", 1, true) or low:find("taxi", 1, true) or (" " .. low:gsub("[^%a%d']+", " ") .. " "):find(" tp ", 1, true)) then return nil end
 	if low:find("[wuber]", 1, true) then return nil end
 	local DR = W.Drive
 	if not (type(DR) == "table" and type(DR.SellerLine) == "function") then return nil end
