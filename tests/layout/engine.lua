@@ -606,6 +606,25 @@ function E.check(c, opts)
 			local s2, n2 = worst(spill(t.ink, t.clip))
 			if s2 then add(out, "clipped", textName(t), ("cut by its view %s (%s by %.0f)"):format(E.nameOf(t.clip.frame), SIDE[s2], n2), name .. " clipped") end
 		end
+		-- (language simulation) runs out of its own button: a label with no room of its own (one anchor, so it never wraps, shrinks or
+		-- cuts) wider than the button that holds it, even where the button's fill is see-through (the deDE Skip pill: "Überspringen" 82 px
+		-- on a 58 px button; the "spill" rule below only knows solid cards)
+		do
+			local owner = S[fs].parent
+			local okB, ty = pcall(function() return owner and owner.GetObjectType and owner:GetObjectType() end)
+			local pts = S[fs].points or {}
+			-- only a label placed by ONE centre anchor on its button (as the Skip pill's): a label hung beside or outside a button on purpose is not
+			local centred = #pts == 1 and pts[1].point == "CENTER" and (pts[1].rel == nil or pts[1].rel == owner)
+			if okB and ty == "Button" and owner ~= fs and centred then
+				local br = H.rect(owner)
+				if br and br.w > 0 then
+					local s5, n5 = worst(spill(t.ink, box(br)))
+					if s5 and (s5 == "l" or s5 == "r") then
+						add(out, "pill", textName(t), ("runs out of its own button %s (%s by %.0f)"):format(E.nameOf(owner), SIDE[s5], n5), name .. " pill")
+					end
+				end
+			end
+		end
 		-- runs out of what it is drawn on: partly over a card, pill or window of its own (beneath it or its
 		-- ancestor), and on none that holds it whole
 		local best, bw, held = nil, 0, false

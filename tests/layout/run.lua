@@ -12,6 +12,7 @@ local Run = {}
 local ALLOW = dofile(root .. "/tests/layout/allow.lua")
 local WORDS = dofile(root .. "/tests/layout/words.lua")
 local TYPE = dofile(root .. "/tests/layout/type.lua")
+local TOFU = dofile(root .. "/tests/layout/tofu.lua")
 
 local TL = dofile(root .. "/tools/preview/textlayout.lua")
 -- (speed) the same words are measured again and again while the tour lays its screens out: remember each answer
@@ -88,7 +89,9 @@ Run.wanted = wanted
 
 local function allowed(shot, h)
 	for _, a in ipairs(ALLOW) do
-		if (not a.kind or a.kind == h.kind) and (not a.screen or shot:find(a.screen)) and (not a.key or h.key:find(a.key))
+		-- (language simulation) locale = "ruRU" (or a list "ruRU,deDE"): the entry is for that client language only; none: every run
+		if (not a.locale or (Run.locale and (", " .. a.locale:gsub("[,%s]+", ", ") .. ","):find(", " .. Run.locale .. ",", 1, true)))
+			and (not a.kind or a.kind == h.kind) and (not a.screen or shot:find(a.screen)) and (not a.key or h.key:find(a.key))
 			and (not a.what or h.what:find(a.what)) and (not a.detail or h.detail:find(a.detail)) then
 			if a.known then return a.known, true end
 			return a.reason or "allowed"
@@ -216,7 +219,31 @@ local function tour(cfg, res, sel)
 		if not ok then res.broken[#res.broken + 1] = "the checker threw: " .. tostring(hits) hits = {} nwords = nil end
 		byShot[n] = hits
 		wordsOf[n] = nwords
+		-- (debugging) WUBER_LAYOUT_DUMP="<lua pattern>|<file>": append the box, ink and font of every shown text matching the pattern
+		local dumpEnv = os.getenv("WUBER_LAYOUT_DUMP")
+		if dumpEnv and ok then
+			local pat, path = dumpEnv:match("^(.*)|(.-)$")
+			local fh = pat and io.open(path, "a")
+			if fh then
+				local okS, sc = pcall(E.scan, c)
+				for _, t in ipairs(okS and sc.texts or {}) do
+					if t.text:find(pat) then
+						local s = H.state[t.obj]
+						local o = H.state[t.obj].parent
+						local pr = o and H.rect(o)
+						fh:write(("n=%d %s | %q | rect %.0fx%.0f ink %.0fx%.0f | font %s %s | owner %s %s\n"):format(n, tostring(Run.locale), t.text, t.rect.r - t.rect.l, t.rect.t - t.rect.b,
+							t.ink.r - t.ink.l, t.ink.t - t.ink.b, tostring(s.font and s.font.path), tostring(s.font and s.font.size), tostring(o and H.state[o].otype),
+							pr and ("%.0fx%.0f"):format(pr.w, pr.h) or "-"))
+					end
+				end
+				fh:close()
+			end
+		end
 		typeOf[n] = ok and TYPE.judge(fonts, TYPE.allowed(c)) or nil
+		if ok then -- (language simulation) the tofu kind: a text its font cannot draw
+			typeOf[n] = typeOf[n] or {}
+			for _, h in ipairs(TOFU.judge(fonts, root)) do typeOf[n][#typeOf[n] + 1] = h end
+		end
 		c.env.C_Timer.After(0.2, function() c:fire("SCREENSHOT_SUCCEEDED") end)
 	end
 	c:slash("/lab")
@@ -313,6 +340,7 @@ function Run.config(cfg, opts)
 	-- (job 2893) --text-rule flat: the first draft's flat 6%; --probe <fixture>: what a probe run measured decides "cut" for the strings it measured
 	-- (tests/lib/probe_learn.lua); opts.collect(fs, t, name): called for every shown text (tools/rec/probe-labels.lua)
 	TL.FLAT = opts.textRule == "flat" or nil
+	if Run.locale then TL.LF.installCaseModel() end -- (language simulation) a letter cut in two and upper-cased breaks, as the real client's
 	Run.collectFn = opts.collect
 	if opts.labels then -- every drawn string with a box: res.labels[key] = { text, font, size, box, maxLines, wrap, effs = { eff = true } }
 		res.labels = {}
@@ -360,6 +388,7 @@ function Run.config(cfg, opts)
 		H.measuredCut = nil
 	end
 	TL.FLAT, Run.collectFn = nil, nil
+	TL.LF.removeCaseModel()
 	return res
 end
 

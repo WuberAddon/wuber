@@ -27,6 +27,9 @@
 --                                                 the problems listed by screen, a count per screen, a total (tools only; the
 --                                                 normal run is unchanged without the flag)
 --   lua tools/layout-check.lua --locale deDE       (localisation) the same sweep on a client in that language (its Wuber/Locales file)
+--   lua tools/layout-check.lua --locales all|ruRU,deDE   (language simulation) one run per language (1920x1080@1, every shot, folded and unfolded),
+--                                                 the fake game's font model of that language (tests/lib/locale_fonts.lua); with --screen only those shots
+--   lua tools/layout-check.lua --no-languages     a full run without its "languages" pass (see below)
 --   lua tools/layout-check.lua --text-rule flat   the first draft's flat "+6% at 12 px and under" instead of the measured ratios (a proof only: it over-flags)
 --   lua tools/layout-check.lua --probe tests/fixtures/probe/<fixture>.lua   strings the probe measured in their box are cut or not as the game answered
 --                                                 (tests/lib/probe_learn.lua); the others stay on the metric and the run says "N of M current strings unmeasured"
@@ -42,6 +45,11 @@
 --   daylight  (tests/layout/daylight.lua) one extra run, 1920x1080 at 1, with the fake Daylight UI pack (tests/lib/fakes_daylight.lua)
 --             over the flight map and the in-flight card; its shots are "daylight/..." and its problems are counted as daylight=
 --   --no-topmost, --no-daylight, --daylight-only (just that run)
+--   languages (language simulation): a full run also runs the nine languages (deDE frFR esES esMX ptBR ruRU koKR zhCN zhTW) at 1920x1080@1: every
+--             shot on ruRU, deDE and zhCN, and the screens the Lab's language round covers (home_search, console_open, crew, wizard_notlock,
+--             messages, messages_edit) on the other six, each with the language's own font model, glyph coverage and strings. Their problems print as
+--             "<locale>:<shot>" and are counted as languages= (a failing kind like the others, tofu included); allow.lua entries for them
+--             carry locale = "xxYY". Off with --no-languages; --locales all runs every shot on every language.
 -- The last line of a full run: "GAUNTLET layout result=<pass|fail|error> shots= problems= known= covered= daylight= routes="
 -- --words prints a line for EVERY shot, over or not: "WORDS shot N budget M kind" (N = the most words at any size)
 -- --routes-only / --no-routes: only the route walks (tests/layout/routes.lua: real moves between pages, one page shown, head visible,
@@ -82,6 +90,11 @@ local function main()
 -- game windows (pixels) and the game's own UI scale there (UIParent's effective scale: the author's game drew
 -- 2.0 pixels per unit at 2662x2089 on 19 Nov; 1.0 = the plain case); Wuber's own sizes: the phone's window
 -- size (W.db.scale, Wuber caps it at 2 and at what fits) and the big button's (DR.SetScale, up to 2.2)
+-- (language simulation) the languages pass of a full run
+local ALL_LOCALES = { "deDE", "frFR", "esES", "esMX", "ptBR", "ruRU", "koKR", "zhCN", "zhTW" }
+local FULL_LOCALES = { ruRU = true, deDE = true, zhCN = true } -- every shot; the others only the screens of the Lab's language round
+local LANG_SCREENS = "home_search,console_open,crew,wizard_notlock,messages,messages_edit"
+local LANG_CFG = "1920x1080@1"
 local WINDOWS = { { 2662, 2089, 0.7353 }, { 1920, 1080, 1.0 }, { 3840, 2160, 1.0 } }
 local SCALES = { 1, 1.5, 2.2 }
 local QUICK = { "2662x2089@1", "1920x1080@2.2" }
@@ -125,6 +138,19 @@ do
 			if not opt.stretch or opt.stretch <= 0 then die("--stretch N (percent wider, e.g. 15 or 30)") end
 		elseif a == "--locale" then opt.locale = args[i + 1] i = i + 1 -- (localisation) the client's language, e.g. deDE
 			if not (opt.locale or ""):match("^%a%a%u%u$") then die("--locale xxYY (deDE, ruRU, zhCN ...)") end
+		elseif a == "--locales" then -- (language simulation) --locales all | deDE,ruRU
+			opt.locales = {}
+			local v = args[i + 1] or ""
+			i = i + 1
+			if v == "all" then for _, l in ipairs(ALL_LOCALES) do opt.locales[#opt.locales + 1] = l end
+			else
+				for l in v:gmatch("[^,%s]+") do
+					if not l:match("^%a%a%u%u$") then die("--locales all|xxYY,xxYY (deDE, ruRU, zhCN ...)") end
+					opt.locales[#opt.locales + 1] = l
+				end
+			end
+			if #opt.locales == 0 then die("--locales all|xxYY,xxYY") end
+		elseif a == "--no-languages" then opt.noLanguages = true
 		elseif a == "--text-rule" then opt.textRule = args[i + 1] i = i + 1
 			if opt.textRule ~= "flat" and opt.textRule ~= "measured" then die("--text-rule flat|measured") end
 			if opt.textRule == "measured" then opt.textRule = nil end
@@ -318,7 +344,15 @@ for _, c in ipairs(configs) do parseConfig(c) end
 -- (group C) the Daylight pass: one more run, unless a filter narrows the sweep (--screen, --files, --stretch) or it is off
 local DAYLIGHT_CFG = "1920x1080@1"
 if opt.daylightOnly then configs = {} end
-local runDaylight = opt.daylightOnly or (not opt.noDaylight and not opt.screens and not opt.stretch and not opt.locale)
+local runDaylight = opt.daylightOnly or (not opt.noDaylight and not opt.screens and not opt.stretch and not opt.locale and not opt.locales)
+-- (language simulation) the languages pass: explicit (--locales) or part of a full run (no filter, not --quick)
+local langRuns, langFull = {}, opt.locales ~= nil
+if opt.locales then
+	for _, l in ipairs(opt.locales) do langRuns[#langRuns + 1] = l end
+	configs = {}
+elseif not (opt.noLanguages or opt.daylightOnly or opt.routesOnly or opt.screens or opt.files or opt.stretch or opt.locale or opt.quick or #opt.configs > 0) then
+	for _, l in ipairs(ALL_LOCALES) do langRuns[#langRuns + 1] = l end
+end
 
 local t0 = os.time()
 local clock0 = os.clock()
@@ -326,15 +360,18 @@ local function q(s) s = tostring(s):gsub("\\", "/") if s:find("[%s\"]") then ret
 local function childCmd(cfg)
 	local isDay = cfg:sub(1, 9) == "daylight:"
 	if isDay then cfg = cfg:sub(10) end
+	local langLoc = cfg:match("^lang:(%a%a%u%u):")
+	if langLoc then cfg = cfg:gsub("^lang:%a%a%u%u:", "") end
 	local parts = { q(LUA), q(SCRIPT), "--child", cfg }
 	if isDay then parts[#parts + 1] = "--daylight-child" end
-	if opt.screens then parts[#parts + 1] = "--screen" parts[#parts + 1] = q(table.concat(opt.screens, ",")) end
+	if opt.screens then parts[#parts + 1] = "--screen" parts[#parts + 1] = q(table.concat(opt.screens, ","))
+	elseif langLoc and not langFull and not FULL_LOCALES[langLoc] then parts[#parts + 1] = "--screen" parts[#parts + 1] = q(LANG_SCREENS) end
 	if opt.wuber then parts[#parts + 1] = "--wuber" parts[#parts + 1] = q(opt.wuber) end
 	parts[#parts + 1] = "--lab" parts[#parts + 1] = q(opt.lab)
 	if opt.noScenes then parts[#parts + 1] = "--no-scenes" end
 	if opt.noTopmost then parts[#parts + 1] = "--no-topmost" end
 	if opt.stretch then parts[#parts + 1] = "--stretch" parts[#parts + 1] = tostring(opt.stretch) end
-	if opt.locale then parts[#parts + 1] = "--locale" parts[#parts + 1] = opt.locale end
+	if opt.locale or langLoc then parts[#parts + 1] = "--locale" parts[#parts + 1] = langLoc or opt.locale end
 	if opt.labelsOut then parts[#parts + 1] = "--collect-labels" parts[#parts + 1] = "1" end
 	if opt.textRule then parts[#parts + 1] = "--text-rule" parts[#parts + 1] = opt.textRule end
 	if opt.probe then parts[#parts + 1] = "--probe" parts[#parts + 1] = q(opt.probe) end
@@ -343,7 +380,7 @@ end
 
 -- (job 211, D) the route walks (tests/layout/routes.lua): on in a full run; --routes-only / --no-routes. routeBad = their problems.
 local routeBad, routeCouldNot = 0, false
-if not opt.noRoutes and not opt.daylightOnly and not opt.screens and not opt.files then
+if not opt.noRoutes and not opt.daylightOnly and not opt.screens and not opt.files and not opt.locales then
 	local Routes = dofile(root .. "/tests/layout/routes.lua")
 	local rc = Routes.main({ root = root, lua = LUA, script = SCRIPT, wuber = opt.wuber, lab = opt.lab })
 	routeBad = Routes.bad
@@ -359,6 +396,7 @@ local results = {}
 local pending = {}
 for i, c in ipairs(configs) do pending[i] = c end
 if runDaylight then pending[#pending + 1] = "daylight:" .. DAYLIGHT_CFG end
+for _, l in ipairs(langRuns) do pending[#pending + 1] = "lang:" .. l .. ":" .. LANG_CFG end
 local jobs = opt.jobs or math.min(#pending, 4)
 local running = {}
 local function startNext()
@@ -388,13 +426,15 @@ local errors, broken, notes, failed, shots = {}, {}, {}, {}, 0
 local allowedN, knownN, knownSeen = 0, 0, {}
 local wordsOf, wordsOrder = {}, {}
 for _, r in ipairs(results) do
-	local cfg = parseConfig((r.cfg:gsub("^daylight:", "")))
+	local langOf = r.cfg:match("^lang:(%a%a%u%u):")
+	local cfg = parseConfig((r.cfg:gsub("^daylight:", ""):gsub("^lang:%a%a%u%u:", "")))
 	local done, gone = false, false
 	for line in r.text:gmatch("[^\r\n]+") do
 		local f = {}
 		for x in (line .. "\t"):gmatch("([^\t]*)\t") do f[#f + 1] = x end
 		if f[1] == "HIT" then
 			local shot, kind, key, what, detail, allowed, known = f[2], f[3], f[4], f[5], f[6], f[7], f[8] == "known"
+			if langOf then shot = langOf .. ":" .. shot end -- (language simulation) the language is part of the shot's name
 			-- (a row or cell of a list is one problem: rows.3 and rows.4 merge)
 			local kk = key:gsub("%.%d+", ".#")
 			if known then
@@ -511,13 +551,14 @@ for _, e in ipairs(errors) do io.stderr:write("layout-check: Lua error in the fa
 for _, b in ipairs(broken) do io.stderr:write("layout-check: broken run: " .. b .. "\n") end
 local secs = os.time() - t0
 -- (group C) the problems per kind (the ones that fail, not the allowed or known): covered, and daylight = the Daylight run's
-local kindCount, coveredN, daylightN = {}, 0, 0
+local kindCount, coveredN, daylightN, languagesN = {}, 0, 0, 0
 for _, k in ipairs(order) do
 	local m = merged[k]
 	if m.allowed == "" then
 		kindCount[m.kind] = (kindCount[m.kind] or 0) + 1
 		if m.kind == "covered" then coveredN = coveredN + 1 end
 		if m.shot:find("^daylight/") then daylightN = daylightN + 1 end
+		if m.shot:find("^%a%a%u%u:") then languagesN = languagesN + 1 end
 	end
 end
 do
@@ -527,7 +568,7 @@ do
 	io.stderr:write("layout-check: problems per kind: " .. (#kinds > 0 and table.concat(kinds, " ") or "none") .. "\n")
 end
 io.stderr:write(("layout-check: %d runs (%s), %d shots, %d problems, %d known (reported, not failing: --known), %d allowed, %d Lua errors in the fake game, %d broken, %d s%s\n")
-	:format(#configs, table.concat(configs, " "), shots, bad, knownN, allowedN, #errors, #broken, secs, opt.screens and (", screens " .. table.concat(opt.screens, ",")) or ""))
+	:format(#configs + #langRuns, table.concat(configs, " ") .. (#langRuns > 0 and ((#configs > 0 and " " or "") .. "languages: " .. table.concat(langRuns, ",")) or ""), shots, bad, knownN, allowedN, #errors, #broken, secs, opt.screens and (", screens " .. table.concat(opt.screens, ",")) or ""))
 for _, f in ipairs(failed) do io.stderr:write("layout-check: could not run " .. f .. "\n") end
 if shots == 0 and #failed == 0 then
 	io.stderr:write("layout-check: no shot was taken (--screen " .. table.concat(opt.screens or {}, ",") .. " matches none? --list shows the ids)\n")
@@ -537,8 +578,8 @@ local code = (routeCouldNot or #failed > 0 or #errors > 0 or #broken > 0 or shot
 io.stderr:write(("layout-check: result %d (%s)\n"):format(code, code == 0 and "clean" or code == 1 and "layout failures" or "could not run"))
 -- the gauntlet line, last (stdout and stderr both, so either capture ends on it)
 do
-	local line = ("GAUNTLET layout result=%s shots=%d problems=%d known=%d covered=%d daylight=%d routes=%d"):format(
-		code == 0 and "pass" or code == 1 and "fail" or "error", shots, bad, knownN, coveredN, daylightN, routeBad)
+	local line = ("GAUNTLET layout result=%s shots=%d problems=%d known=%d covered=%d daylight=%d routes=%d languages=%d"):format(
+		code == 0 and "pass" or code == 1 and "fail" or "error", shots, bad, knownN, coveredN, daylightN, routeBad, languagesN)
 	io.stdout:write(line .. "\n") io.stdout:flush()
 	io.stderr:write(line .. "\n")
 end
