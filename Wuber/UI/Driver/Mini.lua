@@ -43,6 +43,28 @@ local OFFER_W, OFFER_H, OFFER_TOP = 330, 168, -120
 -- taller (the buttons hang from the bottom, so they move down), the text then clear of the buttons
 local OFFER_TEXT_ROOM = 46 -- the body's height that fits above the buttons in 168 (three lines, 49, touch them by 3)
 
+-- (text fit, another language only) the bottom row: No thanks keeps the width its words took; Hide them spans the room from the
+-- card's left side to 6 before No thanks, and when its words need more room than that, Yes (whose words are short in every
+-- language) gives up width down to what its own words need. The words are then fitted in that room (two lines allowed).
+local function offerRow(f)
+	if not (W.Locale and W.Locale.Active and W.Locale.Active()) then return end
+	local yesW, noW = tonumber((f.yes:GetWidth())) or 124, tonumber((f.no:GetWidth())) or 108
+	local fixed = 16 + 6 + 8 + 16 -- the card's two sides, the gap before No thanks and the one before Yes
+	local need = math.ceil(T.FitWidth(f.never.text, W.L["Hide them"])) + 4
+	local short = need - (OFFER_W - fixed - noW - yesW)
+	if short > 0 then
+		local least = math.ceil(T.FitWidth(f.yes.label, W.L["Yes"])) + 36
+		local w = math.max(least, yesW - short)
+		if w < yesW then
+			f.yes:SetWidth(w)
+			f.yes:SetLabel(W.L["Yes"])
+			yesW = w
+		end
+	end
+	f.never:SetWidth(math.max(1, OFFER_W - fixed - noW - yesW))
+	T.Fit(f.never.text)
+end
+
 local function buildOffer()
 	local f = CreateFrame("Frame", "WuberCrewOffer", UIParent)
 	f:SetSize(OFFER_W, OFFER_H)
@@ -75,17 +97,22 @@ local function buildOffer()
 	f.no:HookScript("OnLeave", function(self) self.fill:SetColor("raised") end)
 	f.never = CreateFrame("Button", nil, host)
 	f.never:SetSize(60, 20)
-	f.never:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 16, 22)
+	local other = W.Locale and W.Locale.Active and W.Locale.Active()
+	if other then
+		-- (text fit) in another language the button is as tall as the pills (two lines fit) and as wide as the room from its
+		-- left to 6 before No thanks (offerRow), so the click area holds every word
+		f.never:SetHeight(36)
+		f.never:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 16, 14)
+	else
+		f.never:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 16, 22)
+	end
 	f.never.text = T.Text(f.never, "caption", "muted", "LEFT", "regular")
 	f.never.text:SetPoint("LEFT", f.never, "LEFT", 0, 0)
-	-- (text fit) in another language the words end 6 before No thanks (they ran under it): its box wraps them to two lines or
-	-- shrinks them in that room, fitted again once the pills beside it have their size (a moment after they are made)
-	if (W.Locale and W.Locale.Active and W.Locale.Active()) then
-		f.never.text:SetPoint("RIGHT", f.no, "LEFT", -6, 0)
-		W.After(0, function() T.Fit(f.never.text) end)
-	end
+	if other then f.never.text:SetPoint("RIGHT", f.never, "RIGHT", 0, 0) end
 	T.Box(f.never.text, f.never, { min = 60, pad = 0, lines = 2, grow = false })
 	f.never.text:SetText(W.L["Hide them"])
+	-- (sized again once the pills beside it have their size, a moment after they are made, and at each offer)
+	if other then W.After(0, function() offerRow(f) end) end
 	local function answer(yes)
 		local who = f.from
 		f.from = nil
@@ -177,6 +204,7 @@ function UI.CrewOffer(fromName, service, resume)
 			f.text:SetText(W.Lf("You'll get a call to click the portal and %s's invites are accepted for you.", who))
 		end
 	end
+	offerRow(f)
 	local h = OFFER_H + ((f.text.paraH or 0) > 49 and (f.text.paraH - OFFER_TEXT_ROOM) or 0)
 	f:SetHeight(h)
 	f.card:SetHeight(h)
