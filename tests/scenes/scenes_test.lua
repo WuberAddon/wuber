@@ -156,10 +156,20 @@ for _, id in ipairs(ORDER) do
 end
 
 -- guard: infra (memory at login: frozen figure + 3 %)
+-- One reading can come out far off (memory earlier tests left reachable is let go during that login, or a table grows
+-- to its next size inside it), so the login is read five times and the middle figure is judged; the figure is unchanged.
 test("scenes: the login stays inside its memory budget", function()
-	local r = result("login")
+	local readings = {}
+	for i = 1, 5 do
+		local ctx = {}
+		local _, _, run = SCENES.login(ctx)
+		run()
+		readings[i] = ctx.kb
+	end
+	table.sort(readings)
+	local r = { kb = readings[3] }
 	local m = BUDGETS.memory
-	if os.getenv("WUBER_SCENES_PRINT") then print(("login KB %.0f"):format(r.kb)) end
+	if os.getenv("WUBER_SCENES_PRINT") then print(("login KB %.0f (readings %.0f %.0f %.0f %.0f %.0f)"):format(r.kb, readings[1], readings[2], readings[3], readings[4], readings[5])) end
 	ok(r.kb <= SC.memoryLimit(m.login_kb), ("login holds %.0f KB, frozen %d KB + 3 %% = %.0f KB (frozen at %s)"):format(r.kb, m.login_kb, SC.memoryLimit(m.login_kb), m.frozen_at))
 end)
 
