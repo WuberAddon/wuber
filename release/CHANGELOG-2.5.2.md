@@ -20,6 +20,7 @@ This is everything since Wuber 2.5.1 (the v2.5.1 tag), newest first. Nothing her
 
 ## Known limits
 - The button changes for other languages were measured with the test game's font sizes; they have not been seen on a real client in every language.
+- In the offline layout check, the first line of the 2.5.2 What's new card is reported cut in Simplified Chinese, because the test game wraps text only at spaces (the 2.5.1 card's line is reported the same way). How it wraps on a real Chinese client has not been seen.
 
 ## Maintainer notes (not for players; not copied to CurseForge)
 - Words that need the maintainer's yes: the What's new card for 2.5.2 (two new lines, machine translated into the nine languages).
