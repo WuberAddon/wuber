@@ -1324,9 +1324,7 @@ for _, n in ipairs({ "GameFontNormal", "GameFontHighlight", "GameFontNormalSmall
 	FONT_OBJECTS[n] = { path = "Fonts\\FRIZQT__.TTF", size = (n:find("Small") and 10) or (n:find("Large") and 16) or (n:find("Huge") and 20) or 12, flags = "" }
 end
 local GAME_FONTS = { ["Fonts\\ARIALN.TTF"] = true, ["Fonts\\FRIZQT__.TTF"] = true, ["Fonts\\MORPHEUS.TTF"] = true,
-	["Fonts\\SKURRI.TTF"] = true, ["Fonts\\FRIZQT___CYR.TTF"] = true, ["Fonts\\2002.TTF"] = true,
-	-- (language simulation) the Chinese clients' own files (tests/lib/locale_fonts.lua; bLEI00D is a GUESS for zhTW)
-	["Fonts\\ARKAI_T.TTF"] = true, ["Fonts\\BLEI00D.TTF"] = true }
+	["Fonts\\SKURRI.TTF"] = true, ["Fonts\\FRIZQT___CYR.TTF"] = true, ["Fonts\\2002.TTF"] = true, ["Fonts\\ARKAI_T.TTF"] = true, ["Fonts\\BLEI00D.TTF"] = true } -- ARKAI_T/BLEI00D: the Chinese clients' own files (language simulation, tests/lib/locale_fonts.lua; BLEI00D is a GUESS for zhTW); kept on this line so the harness line citations below stay valid
 
 local function checkFontArgs(self, method, path, size, flags)
 	if type(path) ~= "string" then argerr(self, method, "Usage: SetFont(path, height [, flags])") end
