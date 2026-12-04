@@ -628,6 +628,8 @@ local TOPIC = {
 	-- (20 Nov hotfix, the author) riders who ask for a "portal" (or misspell it) take a summon just as well
 	portal = true, portals = true, poral = true, porals = true, protal = true, portl = true, port = true, ports = true,
 	tele = true, teleport = true,
+	-- (#337, the maintainer 4 Dec 2026) "tp" is read exactly like "summon": "wtb tp to uc" asks for a summon to Undercity
+	tp = true,
 }
 local WANT = {
 	wtb = true, lf = true, lfs = true, lfg = true, looking = true, need = true, needs = true, needing = true,

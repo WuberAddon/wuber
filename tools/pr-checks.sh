@@ -21,12 +21,15 @@
 #        (WUBER_BASELINE, --compare-transcript); --record <file> records this tree's transcript and copies it there
 #     3. AT THE SAME TIME as 2, the layout check (when anything under Wuber/ changed): --layout full (every shot and the route walks), quick (--quick), none, or
 #        auto (the default: full, but skipped when nothing under Wuber/ or the layout check's own files changed)
-#        (text fit gate) Its "languages" pass (the nine languages at 1920x1080@1, each with its margin: 8% Latin, 15% the stand-in fonts,
-#        judged by the known list tests/locale/fit_known.lua; about 4 to 6 minutes more) runs only when Wuber/Theme, Wuber/UI or
-#        Wuber/Locales changed, or the gate's own files (tools/layout-check.lua, tests/layout/engine.lua, type.lua, allow_languages.lua,
-#        tests/lib/locale_font*.lua, tests/locale/fit_*); otherwise the layout check runs with --no-languages. When only the gate's own
-#        files changed and the English layout check is skipped, the pass runs alone (--languages-only). --plan prints a second line
-#        "pr-checks: plan languages=run|skip".
+#        (always with --no-languages: the languages pass is its own step, LANGUAGES below)
+#     LANGUAGES (text fit gate), in the FAST and the FULL gate alike: when the branch adds or changes words players see
+#        (tools/text-scope.sh decides, the same script the hosted layout-languages job asks: Wuber/Locales, Wuber/UI, Wuber/Theme,
+#        player text in a Wuber/Drive file, or the gate's own files), the hosted job's own command runs here too:
+#        lua5.1 tools/layout-check.lua --languages-only --jobs 8 (the nine languages at 1920x1080@1, each with its margin, judged by
+#        tests/locale/fit_known.lua; a few minutes). While Wow.exe runs, --jobs drops to 2 (friendly_jobs) and the pass waits for the
+#        other phases instead of running beside them. A failure prints one line a problem, "pr-checks: languages FAIL: <scene> |
+#        <label> | <kind>" (at most 12; the rest are in tests/out/pr-checks-languages.txt). Skipped only for a small change and with
+#        --layout none (it says so). --plan prints a second line "pr-checks: plan languages=run|skip".
 #     4. the scrub check on what is COMMITTED (git archive HEAD, so tests/out and local files are not scanned):
 #        the public list always, and --private <patterns file> (a list kept outside the repository) when given
 # Usage: bash tools/pr-checks.sh <repo or worktree> [--mode auto|small|fast|full] [--base REF] [--baseline FILE | --record FILE]
@@ -45,7 +48,7 @@
 # (never more than half the cores) and the fast gate's runs at most 2 at a time; it prints a "pr-checks: cpu" line when that changes.
 # Lua 5.1: lua5.1 on the PATH, or LUA / WUBER_LUA. Python: python, or PYTHON.
 # Every step's full output goes to tests/out/pr-checks-<step>.txt; the LAST line printed is the summary:
-#   pr-checks: mode=<small|fast|full> check=<ok|FAIL> suite=<passed>/<failed>[x3] transcript=<same|DIFF|recorded|-> layout=<problems|skip|-> scrub=<0|HITS>/<0|HITS|-> => PASS|FAIL
+#   pr-checks: mode=<small|fast|full> check=<ok|FAIL> suite=<passed>/<failed>[x3] transcript=<same|DIFF|recorded|-> layout=<problems|skip|-> languages=<problems|skip|-> scrub=<0|HITS>/<0|HITS|-> => PASS|FAIL
 # On PASS it also prints, before the summary, a line of its own: "pr-checks: PASS (small change: scrub only)", "pr-checks: PASS (fast gate)"
 # or "pr-checks: PASS (full gate)" (the line
 # tools/pr-gate-check.py looks for in the pull request description) and, for the light full gate, what it means.
@@ -135,18 +138,22 @@ if [ "$mode" = fast ] && [ "$smode" != fast ]; then echo "pr-checks: REFUSED --m
 [ "$mode" = full ] && { smode=full; sreason="--mode full"; }
 light=0; [ "$smode" = full ] && [ "$wholesuite" = 0 ] && light=1
 mbase=$(git merge-base "$base" HEAD 2>/dev/null) || mbase="$base"
-# (text fit gate) the languages pass of the layout check: only when the words or the screens can have changed (see the header)
-langs=skip
-if [ "$smode" = full ] && scope_in | cut -f2- | tr '\t' '\n' | tr -d '\r' | grep -qE '^(Wuber/(Theme|UI|Locales)/|tools/layout-check\.lua$|tests/layout/(engine|type|allow_languages)\.lua$|tests/lib/locale_font|tests/locale/fit_)'; then
-  langs=run
+# (text fit gate) the languages pass of the layout check: in the fast and the full gate, when words players see can have changed
+# (tools/text-scope.sh, the list the hosted layout-languages job uses too)
+langs=skip; langwhy=""
+if [ "$smode" = full ] || [ "$smode" = fast ]; then
+  if [ -f tools/text-scope.sh ]; then
+    ts=$(bash tools/text-scope.sh "$mbase" | tr -d '\r')
+    case "$ts" in "languages=run"*) langs=run; langwhy="${ts#languages=run }" ;; esac
+  fi
 fi
-[ "$layout" = none ] || [ "$layout" = quick ] && langs=skip
+[ "$langs" = run ] && [ "$layout" = none ] && { langs=skip; langwhy="--layout none"; }
 if [ "$plan" = 1 ]; then
   if [ "$smode" = small ]; then ps=none; elif [ "$smode" = fast ]; then ps=new-tests; elif [ "$light" = 1 ]; then ps=changed-files; else ps=whole; fi
   pl="$layout"
-  if [ "$smode" = fast ] || [ "$smode" = small ]; then pl=none; elif [ "$layout" = auto ]; then if printf '%s\n' "$scope" | grep -q '^layout=skip'; then pl=none; [ "$langs" = run ] && pl=languages; else pl=full; fi; fi
+  if [ "$smode" = fast ] || [ "$smode" = small ]; then pl=none; elif [ "$layout" = auto ]; then if printf '%s\n' "$scope" | grep -q '^layout=skip'; then pl=none; else pl=full; fi; fi
   if [ "$wide" = 1 ]; then echo "pr-checks: plan mode=$smode suite=$ps layout=$pl wide=$shards"; else echo "pr-checks: plan mode=$smode suite=$ps layout=$pl"; fi
-  echo "pr-checks: plan languages=$langs"
+  echo "pr-checks: plan languages=$langs${langwhy:+ ($langwhy)}"
   exit 0
 fi
 if [ "$wide" = 1 ] && [ -z "$WUBER_SUITE_LOCK" ]; then
@@ -154,7 +161,18 @@ if [ "$wide" = 1 ] && [ -z "$WUBER_SUITE_LOCK" ]; then
 fi
 echo "pr-checks: $smode gate: $sreason"
 [ "$light" = 1 ] && echo "pr-checks: light full gate: check.lua, the changed-file tests and the layout check run here; the hosted full suite is the required check (--suite runs the whole suite locally)"
-st="-"; tr="-"; lay="-"
+st="-"; tr="-"; lay="-"; lng="-"
+[ -n "$langwhy" ] && [ "$langs" = skip ] && echo "pr-checks: languages pass skipped ($langwhy) although words players see may have changed"
+# (text fit gate) the languages pass: the hosted layout-languages job's command, --jobs lowered while the game runs
+gpid=""
+start_languages() {
+  local ljobs; ljobs=$(friendly_jobs 8)
+  echo "pr-checks: languages pass ($langwhy): $LUA tools/layout-check.lua --languages-only --jobs $ljobs"
+  "$LUA" tools/layout-check.lua --languages-only --jobs "$ljobs" > "$out/pr-checks-languages.txt" 2>&1 &
+  gpid=$!
+}
+# without the game it runs beside everything else from the start; while the game runs, after the other phases (below)
+[ "$langs" = run ] && ! friendly_wow && start_languages
 if [ "$smode" = small ]; then
   # a small change: nothing but the scrub check below
   chk="-"; suite=0; layout=none
@@ -170,12 +188,15 @@ if [ "$smode" = fast ]; then
   plist=$(printf '%s\n' "$parts" | grep . | sort -u | paste -sd, -)
   if [ -n "$plist" ]; then
     cpu_phase tests
+    # (wait on these pids only: a bare wait would also reap the languages pass running beside them and lose its exit code)
+    fpids=()
     for i in 1 2 3; do
       # while the game runs, the third run waits for the first two
-      [ "$i" = 3 ] && friendly_wow && wait
+      [ "$i" = 3 ] && friendly_wow && wait "${fpids[@]}"
       timeout 900 "$LUA" tests/run.lua --files="$plist" > "$out/pr-checks-fast-$i.txt" 2>&1 &
+      fpids+=($!)
     done
-    wait
+    wait "${fpids[@]}"
     tp=0; tf=0
     for i in 1 2 3; do
       c=$(grep -E '^[0-9]+ passed, [0-9]+ failed' "$out/pr-checks-fast-$i.txt" | tail -n 1)
@@ -192,8 +213,6 @@ fi
 if [ "$layout" = auto ]; then
   if printf '%s\n' "$scope" | grep -q '^layout=skip'; then
     layout=none; lay=skip
-    # (text fit gate) only the gate's own files changed: the languages pass alone
-    [ "$langs" = run ] && layout=languages
   else layout=full; fi
 fi
 # 3. the layout check, started first so it runs while the suite runs (after it while the game runs on a small PC)
@@ -203,8 +222,7 @@ beside=1; friendly_beside || beside=0
 start_layout() {
   lflags=()
   [ "$layout" = quick ] && lflags=(--quick)
-  [ "$layout" = full ] && [ "$langs" != run ] && lflags=(--no-languages)
-  [ "$layout" = languages ] && lflags=(--languages-only)
+  [ "$layout" = full ] && lflags=(--no-languages)
   "$LUA" tools/layout-check.lua "${lflags[@]}" > "$out/pr-checks-layout.txt" 2>&1 &
   lpid=$!
 }
@@ -245,6 +263,29 @@ if [ -n "$lpid" ]; then
   lay="${lay:-?}"
   [ "$lcode" != 0 ] && { fail=1; lay="$lay(exit $lcode)"; }
 fi
+# LANGUAGES: started now when the game kept it from running beside the rest; its problems, one line each, scene and label
+if [ "$langs" = run ]; then
+  [ -z "$gpid" ] && { cpu_phase languages; start_languages; }
+  wait "$gpid"
+  gcode=$?
+  lng=$(grep -oE 'problems=[0-9]+' "$out/pr-checks-languages.txt" | tail -n 1 | cut -d= -f2)
+  lng="${lng:-?}"
+  if [ "$gcode" != 0 ] || [ "$lng" != 0 ]; then
+    fail=1
+    [ "$gcode" != 0 ] && lng="$lng(exit $gcode)"
+    probs=$(grep -E ' \| ' "$out/pr-checks-languages.txt" | grep -vE '\[(known|allowed): ' | grep -v '^note: ')
+    nprobs=$(printf '%s\n' "$probs" | grep -c .)
+    printf '%s\n' "$probs" | grep . | head -n 12 | awk -F ' [|] ' '{
+      if (NF >= 5) { k = $5; sub(/:.*/, "", k); printf "pr-checks: languages FAIL: %s | %s | %s\n", $1, $4, k }
+      else printf "pr-checks: languages FAIL: %s\n", substr($0, 1, 200) }'
+    [ "$nprobs" -gt 12 ] && echo "pr-checks: languages FAIL: ... and $((nprobs - 12)) more"
+    if [ "$nprobs" = 0 ]; then
+      echo "pr-checks: languages FAIL: exit $gcode and no problem line (a Lua error or a broken shot?); its last lines:"
+      tail -n 4 "$out/pr-checks-languages.txt" | sed 's/^/pr-checks:   /'
+    fi
+    echo "pr-checks: languages: scene | label | kind above; the whole output is $out/pr-checks-languages.txt (the hosted layout-languages job runs the same command)"
+  fi
+fi
 # 4. the scrub check on the committed tree
 cpu_phase scrub
 tmp="$out/pr-checks-archive"
@@ -265,5 +306,5 @@ elif [ "$fail" = 0 ]; then
   echo "pr-checks: PASS ($smode gate)"
   [ "$light" = 1 ] && echo "pr-checks: the full gate here means the cheap local checks plus the changed-file tests passed; the hosted full suite is the required check"
 fi
-echo "pr-checks: mode=$smode check=$chk suite=$st transcript=$tr layout=$lay scrub=$pub/$prv => $verdict"
+echo "pr-checks: mode=$smode check=$chk suite=$st transcript=$tr layout=$lay languages=$lng scrub=$pub/$prv => $verdict"
 exit $fail

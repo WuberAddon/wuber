@@ -92,11 +92,14 @@ end
 
 -- Until a size is chosen, a small game window gets a bigger button: the game shrinks
 -- everything with the window, so a window half as tall as a 4K screen draws it at ~1.7.
+-- Not on game windows 1280 px wide or less (several windows on one screen): there it stays 1.0.
 function DR.AutoScale()
 	if type(GetPhysicalScreenSize) ~= "function" then return 1 end
-	local ok, _, h = pcall(GetPhysicalScreenSize)
+	local ok, w, h = pcall(GetPhysicalScreenSize)
+	w = ok and num(w) or nil
 	h = ok and num(h) or nil
 	if not h or h <= 0 then return 1 end
+	if w and w > 0 and w <= 1280 then return 1 end
 	return math.max(1, math.min(2.2, math.floor(1800 / h * 10 + 0.5) / 10))
 end
 

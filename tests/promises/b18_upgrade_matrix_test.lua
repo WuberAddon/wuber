@@ -615,34 +615,44 @@ test("b18_upgrade_matrix: (f) login memory budget is not changed by old data", f
 		settle(w)
 		return w, c
 	end
-	local function measureLoginKB(saved)
+	local function readLoginKB(saved)
+		local before = fullCollect()
+		local w = loginOnce(saved)
+		local after = fullCollect()
+		clean(w)
+		return after - before
+	end
+	-- The fresh baseline is measured in the same round as each old shape, right before it, so whatever the process
+	-- holds at that moment (earlier tests, shard, runner) is in both figures and drops out of the difference.
+	-- Five rounds; the middle difference is kept.
+	local function measureDeltaKB(saved)
+		do local w0 = loginOnce(nil) clean(w0) end
 		do local w0 = loginOnce(saved) clean(w0) end
-		local readings = {}
+		local deltas, fresh, old = {}, {}, {}
 		for i = 1, 5 do
-			local before = fullCollect()
-			local w = loginOnce(saved)
-			local after = fullCollect()
-			clean(w)
-			readings[i] = after - before
+			fresh[i] = readLoginKB(nil)
+			old[i] = readLoginKB(saved)
+			deltas[i] = old[i] - fresh[i]
 		end
 		if os.getenv("WUBER_B18_PRINT") then
 			local s = {}
-			for i, kb in ipairs(readings) do s[i] = ("%.1f"):format(kb) end
-			print("b18 readings " .. table.concat(s, " "))
+			for i = 1, 5 do s[i] = ("%.1f/%.1f"):format(fresh[i], old[i]) end
+			print("b18 fresh/old readings " .. table.concat(s, " "))
 		end
-		table.sort(readings)
-		return readings[3]
+		table.sort(deltas)
+		table.sort(fresh)
+		table.sort(old)
+		return deltas[3], fresh[3], old[3]
 	end
 
-	local freshKB = measureLoginKB(nil)
-	local v1KB = measureLoginKB({ Wuber = shapeV1Early() })
-	local v2KB = measureLoginKB({ Wuber = shapeV2PrePaid() })
-	local v23KB = measureLoginKB({ Wuber = shapeV23Pre24() })
-	if os.getenv("WUBER_B18_PRINT") then print(("b18 login KB fresh=%.1f v1=%.1f v2=%.1f v23=%.1f"):format(freshKB, v1KB, v2KB, v23KB)) end
+	local v1D, v1F, v1KB = measureDeltaKB({ Wuber = shapeV1Early() })
+	local v2D, v2F, v2KB = measureDeltaKB({ Wuber = shapeV2PrePaid() })
+	local v23D, v23F, v23KB = measureDeltaKB({ Wuber = shapeV23Pre24() })
+	if os.getenv("WUBER_B18_PRINT") then print(("b18 login delta KB v1=%.1f v2=%.1f v23=%.1f"):format(v1D, v2D, v23D)) end
 
 	-- Old realistic SavedVariables must not add more than 512 KB over a fresh login
 	local budgetKB = 512
-	ok(v1KB - freshKB <= budgetKB, ("v1_early login delta %.1f KB > %d KB (fresh=%.1f, v1=%.1f)"):format(v1KB - freshKB, budgetKB, freshKB, v1KB))
-	ok(v2KB - freshKB <= budgetKB, ("v2_prepaid login delta %.1f KB > %d KB (fresh=%.1f, v2=%.1f)"):format(v2KB - freshKB, budgetKB, freshKB, v2KB))
-	ok(v23KB - freshKB <= budgetKB, ("v23_pre24 login delta %.1f KB > %d KB (fresh=%.1f, v23=%.1f)"):format(v23KB - freshKB, budgetKB, freshKB, v23KB))
+	ok(v1D <= budgetKB, ("v1_early login delta %.1f KB > %d KB (fresh=%.1f, v1=%.1f)"):format(v1D, budgetKB, v1F, v1KB))
+	ok(v2D <= budgetKB, ("v2_prepaid login delta %.1f KB > %d KB (fresh=%.1f, v2=%.1f)"):format(v2D, budgetKB, v2F, v2KB))
+	ok(v23D <= budgetKB, ("v23_pre24 login delta %.1f KB > %d KB (fresh=%.1f, v23=%.1f)"):format(v23D, budgetKB, v23F, v23KB))
 end)

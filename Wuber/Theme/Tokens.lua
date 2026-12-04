@@ -507,7 +507,7 @@ end
 -- T.FIT.margin. Steps 2 and 3 only while Wuber shows another language (W.Locale.Active()): English is what it was. A
 -- locked box (T.Reserve), a protected one, one another frame is placed off (a row) and any box in combat is never resized.
 -- A box shrinks back only when its words change.
-T.FIT = { margin = 1.08, side = 16, steps = 4, step = 0.06, keep = 200 }
+T.FIT = { margin = 1.08, side = 16, steps = 4, step = 0.06, keep = 200, asks = 3 }
 T.fitFails = {}
 local Box = {}
 function Box.on() return W.Locale and W.Locale.Active and W.Locale.Active() and true or false end
@@ -630,7 +630,16 @@ function Box.fit(fs, box)
 	local need = T.FitWidth(fs, text)
 	-- not placed yet (a call site sets its points after it is made): sized once it is, a moment later
 	if not box.free and (tonumber(Try(f, "GetNumPoints")) or 0) == 0 then
-		if not fs.wuberBoxAsk then
+		-- (a few asks only: a frame never placed must not ask every frame; it is fitted when shown, or at its next SetText)
+		fs.wuberBoxAsks = (fs.wuberBoxAsks or 0) + 1
+		if fs.wuberBoxAsks > T.FIT.asks and not fs.wuberBoxShow then
+			fs.wuberBoxShow = true
+			pcall(f.HookScript, f, "OnShow", function()
+				fs.wuberBoxAsks = nil
+				T.Fit(fs)
+			end)
+		end
+		if not fs.wuberBoxAsk and fs.wuberBoxAsks <= T.FIT.asks then
 			fs.wuberBoxAsk = true
 			W.After(0, function()
 				fs.wuberBoxAsk = nil
@@ -640,6 +649,7 @@ function Box.fit(fs, box)
 		fs.wuberBoxRoom = math.max(1, (tonumber((Try(f, "GetWidth"))) or box.min) - box.pad)
 		return
 	end
+	fs.wuberBoxAsks = nil
 	local frozen = Box.frozen(box)
 	local width = tonumber((Try(f, "GetWidth"))) or box.min
 	local raw = need / T.FIT.margin

@@ -47,6 +47,12 @@ local function put(path, text)
 	if path:match("%.sh$") then sh('chmod +x "' .. path .. '"') end
 end
 
+-- A pid that was used and is now gone: a fixed number such as 999999 can belong to a live process on Linux, where
+-- pid_max reaches 4194304 (the hosted runners), and then the "dead pid" case sees a live holder.
+local function deadPid()
+	return sh('true &\np=$!\nwait $p 2>/dev/null\nwhile kill -0 $p 2>/dev/null; do sleep 0.1; done\necho $p'):match("(%d+)")
+end
+
 -- a throwaway git tree with a Wuber/ file and a fake Lua that "passes"
 local function tree(name)
 	local d = base() .. "/wuber-l26-" .. name .. "-" .. os.time() .. "-" .. math.floor(os.clock() * 1000000) .. "-" .. tostring({}):gsub("%W", "") .. "-" .. seq
@@ -159,7 +165,7 @@ test("l26: a stale lock (dead pid, or older than 60 minutes) is taken over with 
 	local d = tree("stale")
 	local lk = d .. "/locks"
 	sh('mkdir -p "' .. lk .. '"')
-	put(lk .. "/held", "999999 " .. os.time() .. "\n")
+	put(lk .. "/held", deadPid() .. " " .. os.time() .. "\n")
 	local a = run(d, 'WUBER_SUITE_LOCK="' .. lk .. '"', "1")
 	ok(a:find("taking over a stale suite lock", 1, true) and a:find("shard 1/1", 1, true), a)
 	local pid = holder()
@@ -251,9 +257,10 @@ test("l26: a dead pid's slot is taken over, a live one is not", function()
 	local lk = d .. "/locks"
 	sh('mkdir -p "' .. lk .. '"')
 	holders(lk, 2)
-	put(lk .. "/held.999999", "999999 " .. os.time() .. "\n")
+	local dead = deadPid()
+	put(lk .. "/held." .. dead, dead .. " " .. os.time() .. "\n")
 	local out = run(d, 'WUBER_SUITE_LOCK="' .. lk .. '" WUBER_SUITE_WAIT_MAX=20', "1")
-	ok(out:find("taking over a stale suite lock (pid 999999", 1, true) and out:find("shard 1/1", 1, true) and not out:find("waiting for suite lock", 1, true), out)
+	ok(out:find("taking over a stale suite lock (pid " .. dead, 1, true) and out:find("shard 1/1", 1, true) and not out:find("waiting for suite lock", 1, true), out)
 	eq(sh('ls "' .. lk .. '" | grep -c "^held\\.[0-9]"'):match("%d+"), "2", "the two live holders keep their files")
 	eq(sh('ls "' .. lk .. '" | grep -c "^held\\.stale"'):match("%d+"), "0", "the moved-aside file is not named held.*")
 	eq(sh('ls "' .. lk .. '" | grep -c "^stale\\.[0-9]"'):match("%d+"), "1", "the moved-aside file is kept as stale.*")

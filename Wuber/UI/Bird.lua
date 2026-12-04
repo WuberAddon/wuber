@@ -130,6 +130,9 @@ local function buildCard()
 	c.never:RegisterForClicks("LeftButtonUp")
 	c.never.label = T.Text(c.never, "caption", "muted", "RIGHT", "regular")
 	c.never.label:SetPoint("RIGHT", c.never, "RIGHT", 0, 0)
+	-- (text fit) Mod.Layout sizes this one from the kit's measure of its words (and puts it on its own row when the bottom
+	-- row is full): its box only checks the fit (grow = false), and shrinks the words when they still do not fit
+	T.Box(c.never.label, c.never, { min = 76, pad = 0, grow = false })
 	c.never.label:SetText(W.L["Don't show again"])
 	T.Press(c.never)
 	safeScript(c.never, "OnClick", function()
@@ -157,11 +160,20 @@ function Mod.Layout(c)
 	local lw = N(call(c.never.label.GetStringWidth, c.never.label)) or 76
 	-- the font may not be loaded yet (a narrower stand-in measures about 60): never less than the real width, about 86 at 9pt
 	local fs = c.never.label
-	-- another language's longer word (the English one measures 93 and keeps its width): the measure of the real font plus a tenth
-	local meas = fs.wuberBase and fs.wuberText and N(call(T.MeasureText, fs.wuberText, fs.wuberBase, fs.wuberWeight)) or 0
-	if meas > 94 then lw = math.max(lw, meas * 1.1) end
+	-- (text fit) another language: the kit's measure of the words (the game's and Inter's, with the fit margin), so the label's
+	-- box (above) has the room it needs before it fits them; English keeps the width its words measure, as always
+	if fs.wuberBox and W.Locale and W.Locale.Active and W.Locale.Active() then
+		lw = math.max(lw, N(call(T.FitWidth, fs, fs.wuberText or "")) or 0)
+	end
 	lw = math.max(LABEL_MIN, math.ceil(lw) + 2)
+	-- (text fit) Book's width: in another language its box widens it for a longer word, so the row counts the width the
+	-- kit gives it (its word's measure plus its height), even before Book has been fitted; English: 76, as always
 	local pillW, left, pad, gapRow = 76, 34, 10, 10
+	if fs.wuberBox and W.Locale and W.Locale.Active and W.Locale.Active() then
+		local ol = c.open.label
+		local need = ol and N(call(T.FitWidth, ol, ol.wuberText or "")) or 0
+		pillW = math.max(pillW, N(call(c.open.GetWidth, c.open)) or 0, math.ceil(need + (N(call(c.open.GetHeight, c.open)) or 22)))
+	end
 	local w, h, stacked = math.max(W_, left + pillW + gapRow + lw + pad), H_, false
 	if w > MAXW then
 		stacked = true

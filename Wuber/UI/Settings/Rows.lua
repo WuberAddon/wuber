@@ -1140,6 +1140,11 @@ local function buildDriving(drive, dy)
 		W.L["While you are away (AFK), inside a dungeon, raid, battleground or arena, or on a flight path, Wuber does not invite or whisper riders for you. It carries on by itself when you are back. Whether you are online as a driver is not changed."],
 		function() return dopts().autoPause ~= false end,
 		function(on) setOpt("autoPause", on) end)
+	-- (2.5.1) power users with several Warlocks: off by default (Drive.Service's DR.CrewParked)
+	dy = toggleRow(drive, dy, "drive.clickersOffline", W.L["Keep driving with clickers offline"], "",
+		W.L["For power users: stay open and take riders while your clickers are logged out. Log them in when a rider is waiting; nothing is summoned until enough of them can click."],
+		function() return dopts().clickersOffline == true end,
+		function(on) setOpt("clickersOffline", on) end)
 	local cr
 	local watchTip = W.L["The public channels Wuber reads for riders. Usually: services, trade, lookingforgroup, world, general."]
 	local adTip = W.L["Where your adverts go, in turn: the one posted to longest ago first. Usually services, trade, lookingforgroup."]

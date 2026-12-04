@@ -1,6 +1,6 @@
 -- Wuber Lab (developer only, never ship): AutoLayout2.lua, the second half of the Auto check's rows for the layout check's
 -- screens (see AutoLayout.lua for what they are and how they differ from the layout check's copies): the scenes of
--- tests/layout/sheet_states.lua, gf_b1_screens.lua, f3_j_screens.lua, dec_n_screens.lua, toast_fit_screens.lua, dec_r_screens.lua, rem_screens.lua, d4_d_screens.lua and gf_b2/gf_d_screens.lua,
+-- tests/layout/sheet_states.lua, gf_b1_screens.lua, f3_j_screens.lua, clickers_offline_screens.lua, rider_wait_screens.lua, dec_n_screens.lua, toast_fit_screens.lua, dec_r_screens.lua, rem_screens.lua, d4_d_screens.lua and gf_b2/gf_d_screens.lua,
 -- then pay_part (extra_screens.lua's; LAST on purpose: it leaves a ride under way, and a row after it that needs none, the tip
 -- card, would be skipped). lab/AUTO-COVERAGE.md has the table of ids.
 --
@@ -188,6 +188,148 @@ do
 				restoreStage(W)
 			end })
 	end
+	-- (2.5.1) the card for 2.5.1 opened: its three lines
+	screen({ id = "whatsnew_list_251", side = "rider", unfold = true,
+		title = "What's new card for 2.5.1 opened by [See what's new], over the phone",
+		need = gate("What's new card for 2.5.1 (UI.WhatsNew.NOTES)", function(W)
+			local M = mod(W, "UI.WhatsNew")
+			return haveNews(W) and type(M.NOTES) == "table" and M.NOTES["2.5.1"] ~= nil
+		end),
+		run = function(w)
+			local M = mod(w, "UI.WhatsNew")
+			w.db.coach = true
+			local Coach = mod(w, "UI.Coach")
+			if Coach and type(Coach.stopCoachForNow) == "function" then Coach.stopCoachForNow() end
+			w.UI.Show("home")
+			local F = w.UI.Fold
+			if type(F) == "table" and type(F.Apply) == "function" then pcall(F.Apply, true) end
+			undo(function(W) pcall(M.Hide) restoreStage(W) end)
+			clearStage(w)
+			if not M.Show("2.5.1", true) then return "the What's new card did not show" end
+			return true
+		end,
+		hide = function()
+			local W = L.W()
+			local M = mod(W, "UI.WhatsNew")
+			if M then pcall(M.Hide) end
+			restoreStage(W)
+		end })
+	-- (2.5.2) the card for 2.5.2 opened: its two lines
+	screen({ id = "whatsnew_list_252", side = "rider", unfold = true,
+		title = "What's new card for 2.5.2 opened by [See what's new], over the phone",
+		need = gate("What's new card for 2.5.2 (UI.WhatsNew.NOTES)", function(W)
+			local M = mod(W, "UI.WhatsNew")
+			return haveNews(W) and type(M.NOTES) == "table" and M.NOTES["2.5.2"] ~= nil
+		end),
+		run = function(w)
+			local M = mod(w, "UI.WhatsNew")
+			w.db.coach = true
+			local Coach = mod(w, "UI.Coach")
+			if Coach and type(Coach.stopCoachForNow) == "function" then Coach.stopCoachForNow() end
+			w.UI.Show("home")
+			local F = w.UI.Fold
+			if type(F) == "table" and type(F.Apply) == "function" then pcall(F.Apply, true) end
+			undo(function(W) pcall(M.Hide) restoreStage(W) end)
+			clearStage(w)
+			if not M.Show("2.5.2", true) then return "the What's new card did not show" end
+			return true
+		end,
+		hide = function()
+			local W = L.W()
+			local M = mod(W, "UI.WhatsNew")
+			if M then pcall(M.Hide) end
+			restoreStage(W)
+		end })
+end
+
+---------------------------------------------------------------------------
+-- tests/layout/clickers_offline_screens.lua: the 2.5.1 Drive console lines (console_close_keep, console_close_line)
+---------------------------------------------------------------------------
+
+do
+	local NAMES, NAME = "Wolfgangbert, Bartholomew", "Wolfgangbert"
+	local function haveLines(W)
+		local DR, D = W.Drive, W.Driver
+		return type(DR) == "table" and type(D) == "table" and type(DR.CrewParkedLine) == "function"
+	end
+	-- the console open, not paused, nobody waiting; the big button's line; keep: "Big button on screen: Only in Wuber"
+	local function dress(w, sub, keep)
+		local dr = w.Drive
+		if shotStub(dr, "IsOpen", function() return true end) == false then return "no shot stub (L.PhotoKit)" end
+		shotStub(dr, "IsPaused", function() return false end)
+		shotStub(dr, "Plan", function() return { marks = {}, color = "wait", title = w.L["Open - waiting for riders"], sub = sub } end)
+		local db = w.db and w.db.drive
+		if keep then
+			if not (type(db) == "table" and type(db.button) == "table") then return "no saved big button settings" end
+			shotStub(db.button, "shown", false)
+		end
+		if type(dr.Button) == "table" and type(dr.Button.Refresh) == "function" then dr.Button.Refresh() end
+		refreshUI(w)
+		-- the row checks itself: the close line is up with the right words
+		local v = type(w.Driver.ui) == "table" and w.Driver.ui.console
+		local tip = type(v) == "table" and v.closeTip
+		if not (tip and tip:IsShown()) then return "the console shows no close-window line" end
+		local want = keep and w.L["Keep this window open to summon. The big button is set to show only in Wuber."]
+			or w.L["You can close this window. The big button stays on screen and keeps hosting."]
+		if tip:GetText() ~= want then return "the close-window line reads: " .. tostring(tip:GetText()) end
+		return true
+	end
+	-- (the layout check adds the second first, so the two end up in this order after console_closed)
+	for _, s in ipairs({
+		{ "console_close_keep", true, "Driver console: open, nobody waiting, the big button only in Wuber (keep this window open); a clicker relogs" },
+		{ "console_close_line", false, "Driver console: open, nobody waiting (you can close this window); clickers offline, whom to log in" } }) do
+		screen({ id = s[1], side = "driver", unfold = true, title = s[3],
+			need = gate("the 2.5.1 Drive lines (Drive.CrewParkedLine, the tour's console_closed)", function(W) return haveLines(W) and haveTour("console_closed") end),
+			run = function(w)
+				local r = runOf("console_closed")(w)
+				if r ~= true then return r end
+				local sub = s[2] and w.Lf("Waiting for %s to come back online: driving goes on by itself.", NAME)
+					or w.Lf("Clickers offline: log in %s to summon riders.", NAMES)
+				return dress(w, sub, s[2])
+			end,
+			hide = function()
+				local b = tourScreen("console_closed")
+				if b and type(b.hide) == "function" then pcall(b.hide) end
+			end })
+	end
+end
+
+---------------------------------------------------------------------------
+-- tests/layout/rider_wait_screens.lua: the 2.5.2 rider wait line (found_crew_wait)
+---------------------------------------------------------------------------
+
+do
+	-- the tour's tracker ride, now in the group and first in line, the summon held (G phase w): the line under the title
+	screen({ id = "found_crew_wait", side = "rider",
+		title = "Driver found, in the group: the summon waits while the driver relogs a clicker (2.5.2)",
+		need = gate("the 2.5.2 rider wait line (G phase w, the tour's tracker)", function(W)
+			local R = mod(W, "UI.Rider.Ride")
+			return type(R) == "table" and type(R.crewWait) == "function" and haveTour("tracker")
+		end),
+		run = function(w)
+			local r = runOf("tracker")(w)
+			if r ~= true then return r end
+			local ride = w.ride
+			if type(ride) ~= "table" then return "no demo ride" end
+			local t = type(GetTime) == "function" and GetTime() or 0
+			ride.state, ride.position, ride.eta, ride.etaAt = "ingroup", 1, 0, t
+			ride.ritual = { phase = "w", tapped = 0, need = 2, at = t }
+			w.Fire("RIDE")
+			refreshUI(w)
+			local s = type(w.UI.state) == "table" and type(w.UI.state.screens) == "table" and w.UI.state.screens.found
+			if type(s) == "table" and type(s.update) == "function" then s.update() end
+			if type(s) == "table" and type(s.queueTick) == "function" then s.queueTick() end
+			-- the row checks itself: the line is up with the right words
+			local sub = type(s) == "table" and s.sub
+			local want = w.Lf("%s is relogging a clicker, so there is a short wait. Your summon starts when they're ready.", "Mia")
+			if not (sub and sub:IsShown()) then return "the ride screen shows no line under the title" end
+			if sub:GetText() ~= want then return "the line under the title reads: " .. tostring(sub:GetText()) end
+			return true
+		end,
+		hide = function()
+			local b = tourScreen("tracker")
+			if b and type(b.hide) == "function" then pcall(b.hide) end
+		end })
 end
 
 ---------------------------------------------------------------------------

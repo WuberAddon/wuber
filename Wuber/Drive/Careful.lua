@@ -654,7 +654,8 @@ local NOT_SELLER = { lfm = true, lfg = true, lf = true, lfs = true, wtb = true, 
 -- A seller marker that cannot be read as the asker's own words ("ready", "open", "whisper" alone are not enough).
 local STRONG_SELL = { wts = true, sell = true, sells = true, sellin = true, offering = true, offer = true,
 	offers = true, available = true, avail = true, cheapest = true }
-local SHORT_SUMMON = { sum = true, summ = true, sums = true, summs = true }
+-- (#337) "tp" sells a summon too: "wts tp uc" is a seller like "wts summon uc"
+local SHORT_SUMMON = { sum = true, summ = true, sums = true, summs = true, tp = true }
 
 -- The one place a line names (its entry in the place table), counted over the whole line whatever word stands
 -- before it, or nil for none or for two or more different places.

@@ -3,6 +3,7 @@
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
+local SRC = dofile(T.dir .. "/lib/srctext.lua") -- (anchors) the version from Wuber/Core/Base.lua, never a literal
 
 local function setupClient(opts)
 	local w = T.newWorld()
@@ -23,7 +24,7 @@ end
 
 -- guards Wuber/UI/WhatsNew.lua:79 (cmp ~=->==: already seen version does not re-queue on login)
 test("mutation b17 whatsnew seen version is not queued again on login", function()
-	local w, c, W = setupClient({ saved = { Wuber = { coach = true, newsSeen = "2.5.0" } } })
+	local w, c, W = setupClient({ saved = { Wuber = { coach = true, newsSeen = SRC.release() } } })
 	local Mod = W.Mod("UI.WhatsNew")
 	eq(Mod.Pending(), nil, "already seen version is not pending")
 	T.clean(w)

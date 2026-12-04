@@ -29,7 +29,8 @@ GATE = [r"^tools/pr-checks\.sh$", r"^tools/quick-check\.", r"^tools/ci-shard\.sh
         r"^tools/pr-gate-check\.py$", r"^tools/arch-guard\.lua$", r"^tools/unwrap-check\.py$", r"^tools/click-ratchet\.lua$",
         r"^tools/quick-select\.lua$", r"^tools/tests-for\.lua$", r"^tools/coverage-map\.lua$", r"^tools/map\.lua$", r"^tools/layout-check\.lua$",
         r"^tools/contract-check\.py$", r"^tools/release-text-check\.py$", r"^tools/[^/]*\.txt$", r"^tools/i18n/", r"^tools/preview/",
-        r"^tools/hooks/", r"^tools/test_pr_", r"^tools/scrub", r"^tools/make-baseline\.sh$", r"^tools/gates\.lua$", r"^tools/update-gates\."]
+        r"^tools/hooks/", r"^tools/test_pr_", r"^tools/scrub", r"^tools/make-baseline\.sh$", r"^tools/gates\.lua$", r"^tools/update-gates\.",
+        r"^tools/text-scope\.sh$"]
 RULES = {"AGENTS.md", "CLAUDE.md", "GEMINI.md", "CONTRIBUTING.md"}
 CODE = {"lua", "py", "sh", "js", "ps1", "cmd", "bat", "toc", "xml"}
 TEST = re.compile(r"^tests/([A-Za-z0-9_]+)/[A-Za-z0-9_]+_test\.lua$")

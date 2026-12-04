@@ -138,6 +138,11 @@ To run only the ported rows: `/lab auto <id> <id> ...` (an id or its start), or 
 | sheet_home_online | AutoLayout2.lua | folded+unfolded |
 | whatsnew | AutoLayout2.lua | folded+unfolded |
 | whatsnew_list | AutoLayout2.lua | folded+unfolded |
+| whatsnew_list_251 | AutoLayout2.lua | folded+unfolded |
+| whatsnew_list_252 | AutoLayout2.lua | folded+unfolded |
+| console_close_keep | AutoLayout2.lua | folded+unfolded |
+| console_close_line | AutoLayout2.lua | folded+unfolded |
+| found_crew_wait | AutoLayout2.lua | folded |
 | settings_sending | AutoLayout2.lua | folded+unfolded |
 | settings_undo | AutoLayout2.lua | folded+unfolded |
 | settings_undo_news | AutoLayout2.lua | folded+unfolded |

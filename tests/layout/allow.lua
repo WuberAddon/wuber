@@ -22,6 +22,7 @@ local LIST = {
 	{ kind = "covered", screen = "^tipcard", reason = "the login tip is a sheet over Home's page (design round 2): the Home buttons under it are covered on purpose, the sheet takes the clicks" },
 	{ kind = "covered", key = "^WorldMap%.lua:712 Button covered by WorldMap%.lua:765 Button", reason = "World view: a pin's price tag lies on the pin's own button and takes its click (same target)" },
 	{ kind = "windows", key = " over Minimap$", reason = "a Wuber window over the minimap button is ordinary window layering (the button stays on the minimap's rim)" },
+	{ kind = "windows", key = "^Minimap over WuberFrame$", reason = "the minimap button sits above the Wuber window on purpose, so a window dragged over the minimap never takes the left-click that closes it (small game windows)" },
 	{ kind = "boxes", screen = "^finding_grouped", key = "^Booking%.lua:%d+ Frame", detail = "half over Confirm%.lua:%d+ Frame", reason = "Waiting for the driver: the route header sits at the radar's top left corner on purpose" },
 	{ kind = "boxes", screen = "^finding", key = "^Confirm%.lua:%d+%(Widgets%.lua%) Frame", detail = "half over Confirm%.lua:%d+ Frame", reason = "Waiting for the driver: the rider level chip sits at the top right corner of the radar's square holder on purpose (the rings are round and do not reach it); seen by the checker since design round 1 gave chips a solid fill" },
 	{ kind = "clipped", screen = "^help", detail = "view Panel%.lua:%d+", reason = "Help is one long scrolled page, like Settings: a paragraph at its bottom edge is cut as in any scrolled list (design round 1 moved the text to the card margin, so a paragraph now crosses the edge at the page's top)" },
@@ -110,6 +111,12 @@ local LIST = {
 	{ kind = "words", screen = "^whatsnew/", known = "101 words today, budget 12: waits for its rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^whatsnew_list/unfolded", known = "177 words today, budget 150 (Reading): in a whole sweep the unfolded phone's own words stand behind the list card (the card itself is three lines); on its own (--screen whatsnew_list) the shot is clean. Test configuration, not the card's text" },
 	{ kind = "words", screen = "^wrapped/", known = "66 words today, budget 40: waits for its rewrite (the word rule, plan 3)" },
+	-- (2.5.1) tests/layout/clickers_offline_screens.lua and the 2.5.1 What's new card (tests/layout/f3_j_screens.lua)
+	{ kind = "words", screen = "^console_close_%a+/folded", reason = "the folded Drive console open with nobody waiting: the empty card, the close-window caption (2.5.1) and the big button's two lines, 75 to 80 words against 70; the console is a working page (console_open is over its budget too) and waits for its rewrite with it (the word rule, plan 3)" },
+	{ kind = "words", screen = "^whatsnew_list_251/unfolded", reason = "as whatsnew_list/unfolded: in a whole sweep the unfolded phone's own words stand behind the list card (the card itself is three lines). Test configuration, not the card's text" },
+	{ kind = "clipped", screen = "^console_close_%a+/unfolded", key = "^Build%.lua:%d+%(Tokens%.lua%) ", detail = "view Build%.lua:%d+%(Forms%.lua%) scroll %(bottom", reason = "the Drive console's page scrolls in the wide view too: with the close-window caption (2.5.1) under the empty card the page is a little longer than its view, and the view's bottom edge crosses the next heading (Messages) as on the folded console; whole once scrolled" },
+	-- (2.5.2) the 2.5.2 What's new card (tests/layout/f3_j_screens.lua)
+	{ kind = "words", screen = "^whatsnew_list_252/unfolded", reason = "as whatsnew_list/unfolded: in a whole sweep the unfolded phone's own words stand behind the list card (the card itself is two lines). Test configuration, not the card's text" },
 	{ kind = "words", screen = "^wrapped_summary/", known = "71 words today, budget 40: waits for its rewrite (the word rule, plan 3)" },
 }
 -- (language simulation) the known problems of the languages pass: tests/layout/allow_languages.lua, entries with locale = "xxYY"

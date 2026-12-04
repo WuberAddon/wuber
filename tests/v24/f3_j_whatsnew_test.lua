@@ -3,6 +3,11 @@
 -- another card; only the player's own close counts as seen; "2.4.7-dev" counts as 2.4.7.
 local T = ...
 local H, test, eq, ok = T.H, T.test, T.eq, T.ok
+-- (anchors) the version is read from Wuber/Core/Base.lua (tests/lib/srctext.lua), so a release edits no test here
+local SRC = dofile(T.dir .. "/lib/srctext.lua")
+local VER = SRC.release() -- "x.y.z", the number newsSeen saves
+local NEXT = VER:gsub("(%d+)$", function(p) return tostring(tonumber(p) + 1) end) -- a newer one
+local TITLE = "What's new in Wuber " .. VER:match("^(%d+%.%d+)")
 
 local function login(w, saved)
 	local c = T.rider(w, T.TESTCHAR, { saved = saved })
@@ -25,7 +30,7 @@ test("v24 whatsnew: an updated player gets the card a few seconds after login, a
 	w:advance(5)
 	local card = up(Mod)
 	ok(card, "the card shows after a few seconds")
-	eq(card.title:GetText(), "What's new in Wuber 2.5", "the title")
+	eq(card.title:GetText(), TITLE, "the title")
 	eq(card:GetParent(), c.env.UIParent, "a card of its own, not inside the phone")
 	eq(W.db.newsSeen, "2.3.4", "showing is not seeing")
 	-- (the 20 rewrites, W-20) the pop-up is a title and two buttons; [See what's new] opens the lines, [Got it] closes
@@ -40,12 +45,12 @@ test("v24 whatsnew: an updated player gets the card a few seconds after login, a
 	card.got:Click()
 	w:advance(1)
 	ok(not up(Mod), "closed")
-	eq(W.db.newsSeen, "2.5.0", "the account has seen 2.4.4")
+	eq(W.db.newsSeen, VER, "the account has seen this version")
 	local saved = w:logout(c)
 	local _, W2, Mod2 = login(w, saved)
 	w:advance(30)
 	ok(not up(Mod2), "not again on the next login")
-	eq(W2.db.newsSeen, "2.5.0", "still saved")
+	eq(W2.db.newsSeen, VER, "still saved")
 	T.clean(w)
 end)
 
@@ -57,7 +62,7 @@ test("v24 whatsnew: the close cross counts as seen too, and a player from before
 	ok(card, "no newsSeen but the guide is done: an update")
 	card.close:Click()
 	w:advance(1)
-	eq(W.db.newsSeen, "2.5.0", "saved")
+	eq(W.db.newsSeen, VER, "saved")
 	T.clean(w)
 end)
 
@@ -66,7 +71,7 @@ test("v24 whatsnew: a fresh install never sees it (the version is saved quietly)
 	local _, W, Mod = login(w, { Wuber = {} })
 	w:advance(30)
 	ok(not up(Mod), "no card on a fresh install")
-	eq(W.db.newsSeen, "2.5.0", "the current version is saved")
+	eq(W.db.newsSeen, VER, "the current version is saved")
 	eq(Mod.Pending(), nil, "nothing pending")
 	T.clean(w)
 end)
@@ -81,7 +86,7 @@ test("v24 whatsnew: a driver who never rode and never did the guide is an update
 end)
 
 test("v24 whatsnew: the same or a newer version already seen shows nothing", function()
-	for _, seen in ipairs({ "2.5.0", "2.5.1" }) do
+	for _, seen in ipairs({ VER, NEXT }) do
 		local w = T.newWorld()
 		local _, W, Mod = login(w, { Wuber = { coach = true, newsSeen = seen } })
 		w:advance(30)
@@ -95,13 +100,13 @@ test("v24 whatsnew: a version with no entry shows no card; -dev counts as the re
 	local w = T.newWorld()
 	w.asBuilt = true -- (the files' own version, also in a transcript run on a stamped tree)
 	local c, W, Mod = login(w, updated())
-	eq(W.VERSION, "2.5.0", "this branch's version")
-	eq(Mod.Version(), "2.5.0", "2.5.0 is 2.5.0")
-	W.VERSION = "2.5.0-dev"
-	eq(Mod.Version(), "2.5.0", "2.5.0-dev is 2.5.0")
+	eq(W.VERSION, SRC.version(), "this branch's version")
+	eq(Mod.Version(), VER, "x.y.z is x.y.z")
+	W.VERSION = VER .. "-dev"
+	eq(Mod.Version(), VER, "x.y.z-dev is x.y.z")
 	W.VERSION = "2.4"
 	eq(Mod.Version(), nil, "not a version")
-	W.VERSION = "2.5.0"
+	W.VERSION = SRC.version()
 	w:advance(5)
 	Mod.Card():Hide()
 	T.clean(w)
@@ -241,15 +246,15 @@ test("v24 whatsnew: [Not now] closes the pop-up as seen, and a card shown again 
 	card.got:Click()
 	w:advance(1)
 	ok(not up(Mod), "closed from the list")
-	eq(W.db.newsSeen, "2.5.0", "seen")
+	eq(W.db.newsSeen, VER, "seen")
 	W.db.newsSeen = "2.3.4"
-	ok(Mod.Show("2.5.0"), "shown again")
+	ok(Mod.Show(VER), "shown again")
 	w:advance(1)
 	eq(card.got.label:GetText(), "See what's new", "a pop-up again, with its two buttons")
 	ok(H.visible(card.notNow), "Not now is back")
 	card.notNow:Click()
 	w:advance(1)
 	ok(not up(Mod), "Not now closes the card")
-	eq(W.db.newsSeen, "2.5.0", "and counts as seen, as Got it does")
+	eq(W.db.newsSeen, VER, "and counts as seen, as Got it does")
 	T.clean(w)
 end)

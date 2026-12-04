@@ -9,48 +9,29 @@ local function read(p)
 	return s
 end
 local function has(s, w) return s:find(w, 1, true) ~= nil end
+-- (anchors) the words are read from the files' string literals (tests/lib/srctext.lua), not as exact code: a rider
+-- screen's player text is what counts, so reformatted code fails nothing, and a word in a comment is no player text.
+-- { file, the old words (no string may hold them), the new words (a string holds them), wrap = a W.L/W.Lf string }
 local ITEMS = {
 	{ "Wuber/UI/Moments.lua", "from this crew is free, up to", "from this crew costs nothing, up to the amount shown." },
 	-- (localisation) the same words, now the start of whole-sentence keys (with the amount and the day in them)
-	{ "Wuber/UI/Moments.lua", '"One free summon"', 'W.L["One summon at no charge."]' },
-	{ "Wuber/UI/Moments.lua", '"One free summon', 'W.Lf("One summon at no charge, up to %s.", money(cover))' },
+	{ "Wuber/UI/Moments.lua", "One free summon", "One summon at no charge.", wrap = true },
+	{ "Wuber/UI/Moments.lua", "One free summon", "One summon at no charge, up to %s.", wrap = true },
 	{ "Wuber/UI/Moments.lua", "Raincheck kept: one free summon from", "Raincheck kept: one summon at no charge from" },
 	-- (localisation) one whole sentence per vehicle (no noun spliced in), still "costs nothing"
-	{ "Wuber/UI/Rider/Booking.lua", '" is free"', 'W.L["The boat costs nothing"]' },
-	{ "Wuber/UI/Rider/Booking.lua", '" is free"', 'W.L["The zeppelin costs nothing"]' },
-	{ "Wuber/UI/Rider/Booking.lua", '" is free"', 'W.Lf("The zeppelin costs nothing, %s slower", duration(saved))' },
+	{ "Wuber/UI/Rider/Booking.lua", " is free", "The boat costs nothing", wrap = true },
+	{ "Wuber/UI/Rider/Booking.lua", " is free", "The zeppelin costs nothing", wrap = true },
+	{ "Wuber/UI/Rider/Booking.lua", " is free", "The zeppelin costs nothing, %s slower", wrap = true },
 	{ "Wuber/UI/Rider/Confirm.lua", "is one free summon from this crew", "is one summon at no charge from this crew" },
 	{ "Wuber/UI/Rider/Done.lua", "for one free summon later instead.", "for one summon later at no charge instead." },
 	{ "Wuber/UI/Rider/Home.lua", "Your raid \194\183 free summons", "Your raid \194\183 summons at no charge" },
 	{ "Wuber/UI/Rider/Home.lua", "runs free summons for the raid", "runs summons at no charge for the raid" },
 	{ "Wuber/UI/Rider/Home.lua", "accept when it pops. Free.", "accept when it pops. It costs nothing." },
-	{ "Wuber/UI/Rider/Ride.lua", 'or "Free")', 'or W.L["Nothing to pay"])' },
-	{ "Wuber/UI/Rider/Trips.lua", '"Free summons drivers gave you', '"Summons at no charge that drivers gave you' },
-	{ "Wuber/UI/Rider/Trips.lua", '": one free summon up to "', 'W.Lf("%s: one summon at no charge, up to %s", who, money(N(rc.cover) or 0))' },
+	{ "Wuber/UI/Rider/Ride.lua", "Free", "Nothing to pay", wrap = true, oldWhole = true },
+	{ "Wuber/UI/Rider/Trips.lua", "Free summons drivers gave you", "Summons at no charge that drivers gave you" },
+	{ "Wuber/UI/Rider/Trips.lua", "one free summon up to", "%s: one summon at no charge, up to %s", wrap = true },
 }
-test("r52 h: the rider screens say 'at no charge' or 'costs nothing', never free (F19-F32)", function()
-	for _, it in ipairs(ITEMS) do
-		local s = read(it[1])
-		ok(#s > 0, "can read " .. it[1])
-		ok(has(s, it[3]), it[1] .. " has the new words: " .. it[3])
-	end
-	local olds = { "is free, up to the amount", '"One free summon"', "Raincheck kept: one free summon", '" is free"',
-		"is one free summon from", "one free summon later instead", "raid \194\183 free summons", "runs free summons",
-		"pops. Free.", 'or "Free")', '"Free summons drivers', "one free summon up to",
-		-- (localisation) nor as a key: the same old words inside W.L / W.Lf
-		'"One free summon', '"The %s is free' }
-	local files = { "Moments", "Rider/Booking", "Rider/Confirm", "Rider/Done", "Rider/Home", "Rider/Ride", "Rider/Trips" }
-	for _, f in ipairs(files) do
-		local s = read("Wuber/UI/" .. f .. ".lua")
-		for _, o in ipairs(olds) do ok(not has(s, o), f .. " no longer says " .. o) end
-	end
-end)
-
--- r52 H (localisation): the same decision for the words the rider screens send through the language layer, and for the
--- nine translations (a translation meaning "free" is as wrong as the English word). Two uses stay: the OpenMap addon
--- really is a free download (not a ride or a summon), and the "Free only" chip means drivers who are open now.
-local RIDER_FILES = { "Moments" }
-for _, f in ipairs({ "Rider/Booking", "Rider/Cards", "Rider/Confirm", "Rider/Done", "Rider/HeardRows", "Rider/Home", "Rider/HomeMap", "Rider/ListBar", "Rider/Pay", "Rider/Ride", "Rider/SeaRoute", "Rider/Trips", "Rider/WorldMap", "Rider/Wrapped" }) do RIDER_FILES[#RIDER_FILES + 1] = f end
+local SRC = dofile(T.dir .. "/lib/srctext.lua")
 local OPENERS = { "W.L[", "W.Lf(", "W.LC(", "W.Plural(" }
 
 -- every string literal that stands right after W.L[ / W.Lf( / W.LC( / W.Plural( in s
@@ -79,6 +60,44 @@ local function wrapped(s)
 	end
 	return out
 end
+
+local function strings(s)
+	local out = {}
+	for _, p in ipairs(SRC.pieces(s)) do if p.kind == "string" then out[#out + 1] = p.text end end
+	return out
+end
+local function anyHas(list, w, whole)
+	for _, str in ipairs(list) do
+		if (whole and str == w) or (not whole and has(str, w)) then return true end
+	end
+	return false
+end
+test("r52 h: the rider screens say 'at no charge' or 'costs nothing', never free (F19-F32)", function()
+	for _, it in ipairs(ITEMS) do
+		local s = read(it[1])
+		ok(#s > 0, "can read " .. it[1])
+		ok(anyHas(it.wrap and wrapped(s) or strings(s), it[3]), it[1] .. " has the new words" .. (it.wrap and " (in W.L/W.Lf)" or "") .. ": " .. it[3])
+	end
+	-- the old words, in any string of the file (and, for the localisation, as a key)
+	local olds = { "is free, up to the amount", "One free summon", "Raincheck kept: one free summon", " is free",
+		"is one free summon from", "one free summon later instead", "raid \194\183 free summons", "runs free summons",
+		"pops. Free.", "Free summons drivers", "one free summon up to", "The %s is free" }
+	local files = { "Moments", "Rider/Booking", "Rider/Confirm", "Rider/Done", "Rider/Home", "Rider/Ride", "Rider/Trips" }
+	for _, f in ipairs(files) do
+		local strs = strings(read("Wuber/UI/" .. f .. ".lua"))
+		for _, o in ipairs(olds) do ok(not anyHas(strs, o), f .. " no longer says " .. o) end
+		ok(not anyHas(strs, "Free", true), f .. ' no longer says "Free"')
+	end
+	-- the reader works: a string is read, a comment is not
+	local probe = strings('x = "One free summon" -- One summon at no charge.')
+	ok(#probe == 1 and anyHas(probe, "One free summon") and not anyHas(probe, "One summon at no charge."), "the string reader")
+end)
+
+-- r52 H (localisation): the same decision for the words the rider screens send through the language layer, and for the
+-- nine translations (a translation meaning "free" is as wrong as the English word). Two uses stay: the OpenMap addon
+-- really is a free download (not a ride or a summon), and the "Free only" chip means drivers who are open now.
+local RIDER_FILES = { "Moments" }
+for _, f in ipairs({ "Rider/Booking", "Rider/Cards", "Rider/Confirm", "Rider/Done", "Rider/HeardRows", "Rider/Home", "Rider/HomeMap", "Rider/ListBar", "Rider/Pay", "Rider/Ride", "Rider/SeaRoute", "Rider/Trips", "Rider/WorldMap", "Rider/Wrapped" }) do RIDER_FILES[#RIDER_FILES + 1] = f end
 local function sayingFree(str) return str:find("%f[%a][Ff]ree%f[%A]") ~= nil end
 local function allowedFree(str) return str:find("OpenMap", 1, true) ~= nil or str:find("Free only", 1, true) ~= nil end
 

@@ -689,6 +689,13 @@ local function buildEmpty(parent)
 	f.why:RegisterForClicks("LeftButtonUp")
 	f.why.label = T.Text(f.why, "sub", "glow", "CENTER", "medium")
 	f.why.label:SetPoint("CENTER", f.why, "CENTER", 0, 0)
+	-- (text fit) in another language the words span the button less 10 a side, held by its box (220 at least)
+	if (W.Locale and W.Locale.Active and W.Locale.Active()) then
+		f.why.label:ClearAllPoints()
+		f.why.label:SetPoint("LEFT", f.why, "LEFT", 10, 0)
+		f.why.label:SetPoint("RIGHT", f.why, "RIGHT", -10, 0)
+	end
+	T.Box(f.why.label, f.why, { min = 220, pad = 20 })
 	f.why.label:SetText(W.L["Why?"])
 	f.why:SetPoint("TOP", f.sub, "BOTTOM", 0, -14)
 	T.Press(f.why)

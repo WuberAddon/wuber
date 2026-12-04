@@ -397,13 +397,16 @@ local function buildSlot(v)
 	skip.fill:SetColor("white", 0.12)
 	skip.label = T.Text(skip, "sub", "white", "CENTER", "medium")
 	skip.label:SetPoint("CENTER", skip, "CENTER", 0, 0)
-	skip.label:SetText(W.L["Skip"])
-	-- (language rounds, LNG-6) the pill follows its word: "Überspringen" ran past the 58 px pill to the card's edge.
-	-- It grows to the left (its right edge stays 12 inside the card); "Skip" keeps the 58 px it always had.
-	do
-		local need = math.ceil(math.max(T.TextWidth(skip.label), T.MeasureText(W.L["Skip"], "sub", "medium")) * 1.12) + 20
-		if need > 58 then skip:SetWidth(need) end
+	-- (text fit) the pill follows its word ("Überspringen" ran past the 58 px pill to the card's edge): its box grows it to
+	-- the left (its right edge stays 12 inside the card), never past the card; "Skip" keeps the 58 px it always had.
+	-- In another language the word spans the pill less 10 a side, so the kit can shrink it when the card is full.
+	if (W.Locale and W.Locale.Active and W.Locale.Active()) then
+		skip.label:ClearAllPoints()
+		skip.label:SetPoint("LEFT", skip, "LEFT", 10, 0)
+		skip.label:SetPoint("RIGHT", skip, "RIGHT", -10, 0)
 	end
+	T.Box(skip.label, skip, { min = 58, pad = 20 })
+	skip.label:SetText(W.L["Skip"])
 	safeScript(skip, "OnEnter", function(self) self.fill:SetColor("white", 0.2) end)
 	safeScript(skip, "OnLeave", function(self) self.fill:SetColor("white", 0.12) end)
 	T.Press(skip, { fill = skip.fill })
@@ -440,6 +443,59 @@ function D.DelistOnOffline()
 	if not ok then W.Error("GroupFinder delist", err) end
 end
 
+-- (text fit) the pieces a pill's words may break between onto its second line: words (with their space), and each
+-- full-width character (Chinese, Korean) on its own
+local function rowPieces(text)
+	local out, cur, i = {}, "", 1
+	while i <= #text do
+		local c = text:byte(i)
+		local n = c >= 240 and 4 or (c >= 224 and 3 or (c >= 192 and 2 or 1))
+		local ch = text:sub(i, i + n - 1)
+		if n >= 3 then
+			if cur ~= "" then out[#out + 1] = cur end
+			out[#out + 1], cur = ch, ""
+		else
+			cur = cur .. ch
+			if ch == " " then out[#out + 1], cur = cur, "" end
+		end
+		i = i + n
+	end
+	if cur ~= "" then out[#out + 1] = cur end
+	return out
+end
+
+-- (text fit) every word each pill of the Drive row can show fits it at the width it was given: the game's width of the
+-- words in the label's full font, times 1.08, within the pill less its height, on one line or two (a tall pill)
+local function rowFits(v, words)
+	local raw = v:CreateFontString(nil, "OVERLAY")
+	raw:Hide()
+	pcall(raw.SetWordWrap, raw, false)
+	local fits = true
+	for _, row in ipairs(words) do
+		local pill, fs = row[1], row[1].label
+		pcall(T.SetFont, raw, fs.wuberBase, fs.wuberWeight or "medium")
+		local room = (tonumber((pill:GetWidth())) or 0) - (tonumber((pill:GetHeight())) or 0)
+		local lines = (tonumber((pill:GetHeight())) or 0) >= 34 and 2 or 1
+		local function wid(s)
+			raw:SetText((s:gsub("%s+$", "")))
+			return (tonumber((raw:GetStringWidth())) or 0) * 1.08
+		end
+		for _, t in ipairs(row[2]) do
+			t = tostring(t or "")
+			if wid(t) > room then
+				local used, line = 1, ""
+				for _, p in ipairs(rowPieces(t)) do
+					if wid(p) > room then used = lines + 1 break end
+					if line ~= "" and wid(line .. p) > room then used, line = used + 1, p else line = line .. p end
+				end
+				if used > lines then fits = false end
+			end
+		end
+	end
+	raw:SetText("")
+	return fits
+end
+
 -- Open / Close, Pause / Resume, Advertise
 local function buildControls(v)
 	local w = math.floor((SLOT_W - 16) / 3)
@@ -466,7 +522,7 @@ local function buildControls(v)
 		end
 		if IsOpen() then return W.L["Stop taking riders. If riders are still with you, Wuber asks first. You vanish from the map."] end
 		-- (2.4.8) Open is disabled until the crew is in the group: the tip says why and what to do
-		if dr("IsCaptain") ~= false and dr("CrewShort") == true then return D.OPEN_WHY.crew end
+		if dr("IsCaptain") ~= false and dr("CrewStops") == true then return D.OPEN_WHY.crew end
 		local t = W.L["Start taking riders: Wuber shows you on riders' maps, answers whispers and invites people who ask."]
 		if advertOn() then t = t .. " " .. W.L["This click also posts one advert line in public chat (Settings: Post an advert when I go online)."] end
 		return t
@@ -513,6 +569,49 @@ local function buildControls(v)
 			.. "\n\n" .. W.L["Typing your own adverts in Trade? Put Wuber in them: other Wuber players' addons hear it and add you."]
 			.. "\n\n" .. W.L["At most once every 15 minutes, never in combat, only when you click. Change the line in Messages."]
 	end)
+	-- (text fit) Open and Advertise carry the secure Go and Advert overlays, so their size is decided once, here, for every
+	-- word each can show, and kept (T.Reserve): in a fight the words change, never the place. In another language the three
+	-- pills share the row by those words: each gets what it needs and the rest is shared evenly; when the row is too narrow
+	-- for all three, the smaller needs are met first and the widest share what is left. If a word still does not fit its
+	-- pill then (the game's own width, the margin 1.08, two lines where a word breaks: rowFits), the row is laid on two
+	-- lines, decided here once: Open the whole width, then Pause and Advertise (or Warlocks) half each; the content below
+	-- moves down by one row (v.rowExtra, read by Draw). English keeps three equal pills in one row.
+	local words = {
+		{ v.open, { W.LC("button", "Open"), W.L["Close"], W.L["Start"], W.L["Stop"] } },
+		{ v.pause, { W.L["Pause"], W.L["Resume"] } },
+		{ v.advert, { W.L["Advertise"], W.L["Advertise!"], W.Lf("Advert %dm", 15), W.L["In combat"], W.L["No channel"] } },
+	}
+	if W.Locale and W.Locale.Active and W.Locale.Active() and type(T.FitWidth) == "function" then
+		local need, sum, total = {}, 0, 3 * w
+		for i, row in ipairs(words) do
+			local most = 0
+			for _, t in ipairs(row[2]) do most = math.max(most, tonumber((T.FitWidth(row[1].label, t))) or 0) end
+			need[i] = math.ceil(most) + PILL_H
+			sum = sum + need[i]
+		end
+		local order, left = { 1, 2, 3 }, total
+		table.sort(order, function(a, b) return need[a] < need[b] end)
+		for k, i in ipairs(order) do
+			local width = sum <= total and (need[i] + (total - sum) / 3) or math.min(need[i], left / (4 - k))
+			left = left - math.floor(width)
+			words[i][1]:SetWidth(math.floor(width))
+		end
+		if not rowFits(v, words) then
+			local half = math.floor((SLOT_W - 8) / 2)
+			v.open:SetWidth(SLOT_W)
+			v.pause:ClearAllPoints()
+			v.pause:SetPoint("TOPLEFT", v.open, "BOTTOMLEFT", 0, -8)
+			v.pause:SetWidth(half)
+			v.advert:SetWidth(SLOT_W - 8 - half)
+			v.rowExtra = PILL_H + 8
+			v.up:SetHeight(TOP_FIXED + v.rowExtra)
+		end
+		v.pick:SetWidth(v.advert:GetWidth()) -- (raid summons: Warlocks stands in Advertise's place)
+	end
+	if type(T.Reserve) == "function" then
+		for _, row in ipairs(words) do T.Reserve(row[1], row[2]) end
+		T.Reserve(v.pick, { W.L["Warlocks"] })
+	end
 end
 
 -- the scrolling middle: Ready to drive, the queue, the crew strip, the community card
@@ -520,7 +619,7 @@ local function buildMiddle(v)
 	-- (round 9 previews) lift 12: the rows sit 3 levels up; Earnings, Messages, Crew... open over the
 	-- console at its level + 20, and a higher fade showed through them
 	local sc = T.Scroll(v, { lift = 12 })
-	sc:SetPoint("TOPLEFT", v, "TOPLEFT", 0, -TOP_FIXED)
+	sc:SetPoint("TOPLEFT", v, "TOPLEFT", 0, -(TOP_FIXED + (v.rowExtra or 0)))
 	sc:SetPoint("BOTTOMRIGHT", v, "BOTTOMRIGHT", 0, 0) -- (design 2) down to the body's bottom: no bar of its own
 	v.scroll = sc
 	local c = sc.content

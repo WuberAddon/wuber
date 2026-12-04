@@ -13,6 +13,7 @@ local META = {
 		{ key = "drive.regularsAfter", label = "Regulars: rides needed", sec = "driving", adv = true },
 		{ key = "drive.regularsOff", label = "Regulars: percent off", sec = "driving", adv = true },
 		{ key = "drive.autoPause", label = "Pause driving when I am away, in an instance or on a flight", sec = "driving", adv = true },
+		{ key = "drive.clickersOffline", label = "Keep driving with clickers offline", sec = "driving", adv = true }, -- (2.5.1) off by default
 		{ key = "drive.lineTest", label = "What would this line do?", sec = "driving", adv = true },
 		{ key = "drive.lineTestSource", label = "What would this line do?", sec = "driving", adv = true },
 		{ key = "drive.answerPortals", label = "Also answer portal requests", sec = "driving", adv = true },
@@ -368,6 +369,35 @@ test("probes2 b20 Settings Driving: drive.autoPause toggles AFK/flight automatic
 
 	c.env.UnitIsAFK = origAFK
 	c:fire("PLAYER_FLAGS_CHANGED", "player")
+	eq(#w.errors, ctx.errors0, "no Lua errors")
+end)
+
+---------------------------------------------------------------------------
+-- 5b. Driving (Advanced): drive.clickersOffline (2.5.1, power users, off by default)
+---------------------------------------------------------------------------
+
+test("probes2 b20 Settings Driving: drive.clickersOffline is off by default and a click turns it on and off", function()
+	local ctx = Lib.newWorld()
+	local w, c, W = ctx.w, ctx.c, ctx.W
+	local st = openSection(ctx, "driving", true)
+	local ctl = st.controls["drive.clickersOffline"]
+	ok(ctl ~= nil, "Keep driving with clickers offline: its switch")
+	if not ctl then return end
+	c:scrollIntoView(ctl)
+	w:advance(0.2)
+	assertTopmost(c, ctl, "Keep driving with clickers offline switch")
+	eq(ctl.on, false, "drive.clickersOffline starts off")
+	eq(W.Drive.Opt("clickersOffline"), false, "the setting starts off")
+
+	c:clickOn(ctl)
+	w:advance(0.5)
+	eq(ctl.on, true, "drive.clickersOffline toggled on")
+	eq(W.Drive.Opt("clickersOffline"), true, "the click turned the setting on")
+
+	c:clickOn(ctl)
+	w:advance(0.5)
+	eq(ctl.on, false, "drive.clickersOffline toggled back off")
+	eq(W.Drive.Opt("clickersOffline"), false, "a second click turned it off")
 	eq(#w.errors, ctx.errors0, "no Lua errors")
 end)
 

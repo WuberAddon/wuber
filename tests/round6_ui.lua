@@ -12,6 +12,7 @@ local function G(s) return "|cfff9c53e" .. s .. "|r" end -- (design 1 P) an amou
 local H, test, eq, ok, list = T.H, T.test, T.eq, T.ok, T.list
 local newWorld, clean = T.newWorld, T.clean
 local S = H.state
+local SRC = dofile(T.dir .. "/lib/srctext.lua") -- (anchors) strings and comments of a source file
 
 local MIA, BEA, DAN, GUS, SLY = "Mia Runner", "Bea Jones", "Dan Rider", "Gus Hill", "Sly Fox"
 
@@ -727,7 +728,12 @@ test("r6 ui: rrmentions - the retire card says 'Your old summoning addon is stil
 	end
 	for _, f in ipairs(files) do
 		local t = T.readFile(H.ADDONS.Wuber .. "/" .. f) or ""
-		ok(not t:lower():find("ritual rides", 1, true), f .. " names it")
+		-- (anchors) only the strings a player could see: the words "Ritual Rides" in a comment or a code name are no mention
+		local at = {}
+		for _, p in ipairs(SRC.pieces(t)) do
+			if p.kind == "string" and SRC.hasWord(p.text, "ritual rides") then at[#at + 1] = p.line end
+		end
+		ok(#at == 0, f .. " names it (lines " .. table.concat(at, ", ") .. ")")
 		for s in t:gmatch('"([^"\n]*)"') do
 			ok(not s:lower():find("ritualrides", 1, true) or s == "RitualRides", f .. ": " .. s)
 		end

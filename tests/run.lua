@@ -731,15 +731,19 @@ test("module headers: every hook slot a header says another module sets is set t
 	eq(#bad, 0, "hook slots nothing sets: " .. list(bad))
 end)
 
--- Wuber never mentions the separate network test addon, not even in a comment
+-- Wuber never mentions the separate network test addon, not even in a comment: every string and every comment is
+-- read word by word; a name in the code (a local called lab) is no mention (tests/lib/srctext.lua pieces)
 test("Wuber never mentions the lab, not even in comments", function()
+	local SRC = dofile(dir .. "/lib/srctext.lua")
+	local function names(text) return SRC.hasWord(text, "lab") or SRC.hasWord(text, "wuberlab") end
+	-- the scanner works (a check that can't scan proves nothing): the comment and the string, not the code name
+	local seen = {}
+	for _, p in ipairs(SRC.pieces('local lab = labs -- see the Lab\nx = "WuberLab"')) do if names(p.text) then seen[#seen + 1] = p.kind end end
+	eq(table.concat(seen, ","), "comment,string", "the scanner reads comments and strings, not names")
 	local hits = {}
 	for _, file in ipairs((H.tocFiles("Wuber"))) do
-		local n = 0
-		for line in ((readFile(H.ADDONS.Wuber .. "/" .. file) or "") .. "\n"):gmatch("([^\n]*)\n") do
-			n = n + 1
-			local l = line:lower()
-			if l:find("%f[%a]lab%f[%A]") or l:find("%f[%a]wuberlab%f[%A]") then hits[#hits + 1] = file .. ":" .. n end
+		for _, p in ipairs(SRC.pieces(readFile(H.ADDONS.Wuber .. "/" .. file) or "")) do
+			if names(p.text) then hits[#hits + 1] = file .. ":" .. p.line end
 		end
 	end
 	eq(#hits, 0, "lines naming the lab: " .. list(hits))
@@ -2204,7 +2208,7 @@ for _, part in ipairs({ "core/registry_test", "core/base_test",
 	"ui/rider/worldmap_test", "ui/rider/booking_test", "ui/fold_test", "ui/share_test", "ui/rider/wrapped_test", "ui/rider/trips_test", "ui/bird_test", "ui/commands_test",
 	"ui/bug_test", "ui/window_test", "ui/alpha_test",
 	"ui/settings/find_test", "ui/settings/pages_test", "ui/settings/panel_test", "ui/settings/rows_test", "ui/phone_test", "ui/phone_shadow_test", "ui/moments_test", "ui/driver/messages_test",
-	"drive/danger_test", "drive/plan_test", "drive/kitchen_test", "drive/cut_test", "drive/raincheck_test", "drive/earnings_try_test", "drive/book_test", "drive/raid_test", "drive/queue_test", "drive/public_mine_test",
+	"drive/danger_test", "drive/plan_test", "drive/kitchen_test", "drive/cut_test", "drive/raincheck_test", "drive/earnings_try_test", "drive/book_test", "drive/raid_test", "drive/queue_test", "drive/fix337_tp_as_summon_test", "drive/public_mine_test",
 	"ui/driver/demand_test", "ui/driver/customers_test", "ui/driver/draw_test", "ui/driver/build_test", "ui/driver/rows_test", "ui/driver/sheets_test", "ui/accessibility_esc_test", "ui/accessibility_enter_test", "ui/driver/raid_test", "ui/driver/mini_test", "ui/driver/mini_main_button_test", "ui/driver/earnings_test", "fx/gold_test", "fx/emblem_test", "fx/badge_test", "fx/arcane_test", "fx/arcane_pack_test", "fx/arcane_final_test", "fx/arcane_wired_test", "fx/arcane_driver_test", "fx/emblem_rank_card_only_test", "fx/arcane_ride_layout_test",
 	"theme/tokens_test", "theme/widgets_test", "theme/noglow_test", "theme/segmented_test", "harness_draw", "theme/forms_test", "theme/fit_test", "ui/lists_test", "drive/button_test",
 	"drive/button_seen_test", "drive/blocked_toast_test", "ui/chatclear_test", "ui/crewoffer_clear_test", "run1_h_removal",
