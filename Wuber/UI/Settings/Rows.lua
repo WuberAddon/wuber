@@ -141,7 +141,9 @@ local function headingText(title)
 	local rest = title:match("^Driving: (.+)$")
 	-- (a translated heading keeps its "Driving: " shape: its first words and ": " are the page's name)
 	if not rest and W.Locale.Active() then rest = title:match("^[^:]+: (.+)$") end
-	if rest then return rest:sub(1, 1):upper() .. rest:sub(2) end
+	-- (only an ASCII first letter is upper-cased: a byte of a UTF-8 letter on its own is drawn as a box, and
+	-- "приглашения" stays as its translation wrote it)
+	if rest then return (rest:gsub("^[a-z]", string.upper)) end
 	if isPageName(title) then return nil end
 	return title
 end

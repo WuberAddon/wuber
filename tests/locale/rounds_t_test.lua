@@ -161,3 +161,25 @@ test("locale rounds t: German Home's last-driver line has no double full stop af
 	eq(c.W.Lf(key, c.W.Ago(7 * 3600)), "Last driver seen " .. c.W.Ago(7 * 3600) .. ". Drivers appear here as soon as they open.", "English as before")
 	T.clean(w)
 end)
+
+test("locale rounds t: a Russian settings heading keeps its first letter whole (no byte-wise upper-casing)", function()
+	local w, c = client("ruRU")
+	-- the game's upper() on one byte of a two-byte Cyrillic letter: the letter is broken (drawn as a box); whole
+	-- UTF-8 text is upper-cased as the game does
+	local upper = string.upper
+	string.upper = function(s) if #s == 1 and s:byte() >= 128 then return "?" end return upper(s) end
+	local okRun, err = pcall(function()
+		c.W.UI.OpenSettings("driving")
+		w:advance(1)
+	end)
+	string.upper = upper
+	ok(okRun, tostring(err))
+	ok(#c:findText("^приглашения$", true) > 0, "the heading is the whole word")
+	eq(#c:findText("?\191\209\128", true, true), 0, "no broken first letter")
+	T.clean(w)
+	w, c = client(nil)
+	c.W.UI.OpenSettings("driving")
+	w:advance(1)
+	ok(#c:findText("^Inviting$", true) > 0, "English: the heading's first letter upper-cased as before")
+	T.clean(w)
+end)
