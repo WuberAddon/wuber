@@ -4,6 +4,7 @@
 local T = ...
 local H = T.H
 local test, ok = T.test, T.ok
+local GF = dofile(T.dir .. "/lib/gatefix.lua") -- (tools/update-gates.sh api-ledger rewrites the rows this gate reports)
 
 local KW = {}
 for w in ("and break do else elseif end false for function if in local nil not or repeat return then true until while"):gmatch("%a+") do
@@ -292,17 +293,17 @@ test("b4 api gate: every called client API has a unique ledger row and no row is
 
 	local missing, stale = {}, {}
 	for name in pairs(called) do
-		if not inLedgers[name] then missing[#missing + 1] = name end
+		if not inLedgers[name] then missing[#missing + 1] = name GF.note("api-ledger", "row-add", name) end
 	end
 	for name, file in pairs(inLedgers) do
-		if not called[name] then stale[#stale + 1] = name .. " (" .. file .. ")" end
+		if not called[name] then stale[#stale + 1] = name .. " (" .. file .. ")" GF.note("api-ledger", "row-gone", file, name) end
 	end
 
 	table.sort(dupes)
 	table.sort(missing)
 	table.sort(stale)
 
-	ok(#missing == 0, #missing .. " called API(s) with no row in tests/fixtures/client/api/*.lua:\n  " .. table.concat(missing, "\n  "))
-	ok(#dupes == 0, #dupes .. " API(s) present in two family files:\n  " .. table.concat(dupes, "\n  "))
-	ok(#stale == 0, #stale .. " ledger row(s) no longer called by Wuber:\n  " .. table.concat(stale, "\n  "))
+	ok(#missing == 0, #missing .. " called API(s) with no row in tests/fixtures/client/api/*.lua:\n  " .. table.concat(missing, "\n  ") .. GF.hint("api-ledger"))
+	ok(#dupes == 0, #dupes .. " API(s) present in two family files (keep one by hand):\n  " .. table.concat(dupes, "\n  "))
+	ok(#stale == 0, #stale .. " ledger row(s) no longer called by Wuber:\n  " .. table.concat(stale, "\n  ") .. GF.hint("api-ledger"))
 end)

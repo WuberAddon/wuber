@@ -1,7 +1,7 @@
 -- tools/quick-select.lua: the tests a quick check runs for a list of changed files (job 2690).
 --
 --   lua5.1 tools/quick-select.lua --map=<coverage-map.txt> --out=<dir> [--jobs=N] [--times=<test-times.txt>]
---          [--always=<substring>]... <changed Wuber/ file>...                (from the repo root)
+--          [--always=<substring>]... [--skip-prefix=<name start>]... <changed Wuber/ file>...   (from the repo root)
 --
 -- Reads the coverage map (tools/coverage-map.lua: test name TAB the Wuber/ files it ran code of) and writes
 -- <dir>/names-1.txt .. names-K.txt (K <= N): the exact names of every test that ran code of a changed file, plus
@@ -9,9 +9,11 @@
 -- by the time tests/fixtures/test-times.txt gives each (0.5 s when unknown); tests/run.lua --names=<file> runs one.
 -- Prints: "selected N tests (M by --always) for F mapped files, K chunks, about S s" and, when a changed file has
 -- no map entry (nothing ever called its code), "unmapped: <file> ..." so the caller falls back to the name-based
--- list (tools/tests-for.lua). Exit 0; exit 4: no map (the caller runs the file-name fallback). Lua 5.1.
+-- list (tools/tests-for.lua). --skip-prefix drops every chosen test whose name starts with that text (any case): the bookkeeping
+-- gates nothing they watch changed (tools/gates.lua --skip; the hosted suite still runs them). Exit 0; exit 4: no map (the caller
+-- runs the file-name fallback). Lua 5.1.
 
-local mapPath, out, jobs, timesPath, always, files, layoutScope = nil, nil, 4, nil, {}, {}, false
+local mapPath, out, jobs, timesPath, always, files, layoutScope, skipPrefix = nil, nil, 4, nil, {}, {}, false, {}
 for _, a in ipairs(arg or {}) do
 	if a == "--layout-scope" then layoutScope = true
 	elseif a:match("^%-%-map=") then mapPath = a:sub(7)
@@ -19,6 +21,7 @@ for _, a in ipairs(arg or {}) do
 	elseif a:match("^%-%-jobs=") then jobs = tonumber(a:sub(8)) or jobs
 	elseif a:match("^%-%-times=") then timesPath = a:sub(9)
 	elseif a:match("^%-%-always=") then always[#always + 1] = a:sub(10):lower()
+	elseif a:match("^%-%-skip%-prefix=") then skipPrefix[#skipPrefix + 1] = a:sub(15):lower()
 	else files[#files + 1] = (a:gsub("\\", "/")) end
 end
 local function slurp(p) local f = io.open(p, "rb") if not f then return nil end local s = f:read("*a") f:close() return s end
@@ -60,8 +63,17 @@ for line in (timesPath and slurp(timesPath) or ""):gmatch("[^\r\n]+") do
 	if t then times[n] = tonumber(t) end
 end
 
-local chosen, order, mapped, unmapped, byAlways = {}, {}, 0, {}, 0
-local function add(n) if not chosen[n] then chosen[n] = true order[#order + 1] = n return true end end
+local chosen, order, mapped, unmapped, byAlways, skippedGate = {}, {}, 0, {}, 0, 0
+local function gateSkipped(n)
+	local l = n:lower()
+	for _, p in ipairs(skipPrefix) do if l:sub(1, #p) == p then return true end end
+	return false
+end
+local function add(n)
+	if chosen[n] then return end
+	if gateSkipped(n) then chosen[n] = true skippedGate = skippedGate + 1 return end
+	chosen[n] = true order[#order + 1] = n return true
+end
 for _, f in ipairs(files) do
 	local rel = f:match("[Ww]uber/(.*)$")
 	if rel and rel:match("%.lua$") then
@@ -106,5 +118,6 @@ for i = 1, k do
 	f:write(table.concat(chunks[i].n, "\n"), "\n")
 	f:close()
 end
-print(("selected %d tests (%d by --always) for %d mapped files, %d chunks, about %.0f s"):format(#order, byAlways, mapped, k, (function() local m = 0 for i = 1, k do m = math.max(m, chunks[i].t) end return m end)()))
+print(("selected %d tests (%d by --always) for %d mapped files, %d chunks, about %.0f s"):format(#order, byAlways, mapped, k, (function() local m = 0 for i = 1, k do m = math.max(m, chunks[i].t) end return m end)())
+	.. (skippedGate > 0 and (", " .. skippedGate .. " gate tests left to the hosted suite") or ""))
 if #unmapped > 0 then print("unmapped: " .. table.concat(unmapped, " ")) end
