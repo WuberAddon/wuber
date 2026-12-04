@@ -142,13 +142,21 @@ end
 -- (DR.CrewStops is false: open, listed as busy, riders taken), but DR.CrewHold keeps every summon back until enough of
 -- the crew can click. A clicker who left the group still stops it: logging in would not bring them to the portal.
 -- The setting as this window obeys it: the runner's own; a crew window follows its captain's (CFG field 13, heard
--- from the captain only, kept in memory), so a crew Warlock's own window holds exactly as the runner's does. A crew
--- window of 2.5.0 does not hear it and does not hold. Off: "" on the wire, so the CFG is as before byte for byte.
-local parkFrom = {} -- [captain key] = true: that captain's CFG said "keep driving with clickers offline"
+-- from the captain only), so a crew Warlock's own window holds exactly as the runner's does. A crew window of 2.5.0
+-- does not hear it and does not hold. Off: "" on the wire, so the CFG is as before byte for byte.
+-- What a crew window heard is kept in this character's saved data, per captain (DR.char().clickersOfflineFrom), so
+-- after a /reload or a login the window holds from its first moment, not only once the captain's CFG comes in. The key
+-- is written only when a captain's setting was heard on, and taken away when it is heard off: a crew window that never
+-- heard it on writes nothing, and its saved data stays as in 2.5.0.
+local function parkFrom() -- [captain key] = true: that captain's CFG said "keep driving with clickers offline"
+	local ch = DR.char()
+	return type(ch.clickersOfflineFrom) == "table" and ch.clickersOfflineFrom or nil
+end
 local function clickersOffline()
 	if DR.IsCaptain() then return DR.Opt("clickersOffline") == true end
 	local cap = DR.CaptainKey()
-	return cap ~= nil and parkFrom[cap] == true
+	local from = cap ~= nil and parkFrom()
+	return from and from[cap] == true or false
 end
 
 function DR.ClickersOfflineWire() return clickersOffline() and "1" or "" end
@@ -158,8 +166,16 @@ function DR.ClickersOfflineHeard(key, v)
 	local cap = DR.CaptainKey()
 	if not key or key ~= cap or key == W.myKey then return end
 	local on = v == "1"
-	if (parkFrom[key] == true) == on then return end
-	parkFrom[key] = on or nil
+	local from = parkFrom()
+	if (from ~= nil and from[key] == true) == on then return end
+	local ch = DR.char()
+	if on then
+		ch.clickersOfflineFrom = from or {}
+		ch.clickersOfflineFrom[key] = true
+	else
+		from[key] = nil
+		if next(from) == nil then ch.clickersOfflineFrom = nil end
+	end
 	W.Fire("SETTINGS", "drive.clickersOffline")
 	if DR.on then DR.AutoPauseCheck() end
 	DR.Changed()

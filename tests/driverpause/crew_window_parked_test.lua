@@ -6,6 +6,10 @@
 -- the cast), test 1 failed on its words (the crew window said "Ana summons ... click the portal here when it opens"
 -- while Ana's said whom to log in). Test 5 is the guard: with the setting off, the crew config is the 2.5.0 one byte for
 -- byte and nothing on the crew window changes.
+-- Tests 6-8 (round 2): a crew window that reloads must hold from its first moment, not only once the captain's CFG comes
+-- in (about 1 s later; longer in the real client). The captain's setting is kept in the crew character's saved data, per
+-- captain, only once it was heard on. Test 6 failed before (the reloaded window armed the cast at t = 0); tests 7 and 8
+-- guard the setting off (nothing saved, nothing held, as in 2.5.0) and the captain turning it off after the reload.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 local ANA, BEA, CAL = "Ana Smith", "Bea Jones", "Cal Brown"
@@ -110,6 +114,74 @@ test("crew window parked 5: setting off: the crew config is as before and the cr
 	w:advance(2)
 	eq(b.W.Drive.CrewHold(), false, "off again: the crew window follows")
 	eq(b.W.Drive.Opt("clickersOffline"), false, "the crew window's own setting is not changed")
+	eq(b.W.Drive.char().clickersOfflineFrom, nil, "on then off: nothing is left in the crew character's saved data")
+	eq(#w.errors, 0, "no Lua errors")
+	T.clean(w)
+end)
+
+-- the crew window reloads (the harness's reload does not keep the crew-rule switch: put it back, as at creation)
+local function reload(w, b)
+	local b2 = w:reload(b)
+	b2.crewRule = true
+	return b2
+end
+local function heard(c) return c.W.Drive.char().clickersOfflineFrom end
+
+test("crew window parked 6: the crew window reloads with the setting on: it holds from its first moment", function()
+	local w, a, b, g = setup("WARLOCK", { caster = BEA })
+	local _, pb = ride(w, a, b, g, true)
+	ok(not cast(pb), "before the reload the crew window holds")
+	eq(type(heard(b)), "table", "the captain's setting is in the crew character's saved data")
+	eq(heard(b)[key(ANA)], true, "kept for that captain")
+	local b2 = reload(w, b)
+	for _, step in ipairs({ 0, 0.05, 0.1, 1, 5 }) do
+		if step > 0 then w:advance(step) end
+		local p = b2.W.Drive.Plan()
+		ok(not cast(p), "after the reload (+" .. step .. " s) the crew window arms no summon: " .. tostring(p.macrotext))
+		eq(b2.W.Drive.CrewHold(), true, "after the reload (+" .. step .. " s) the crew window holds")
+	end
+	eq(b2.W.Drive.Plan().sub, PARKED, "the reloaded crew window names whom to log in")
+	ok(not cast(a.W.Drive.Plan()), "the runner's window still arms no summon")
+	-- Cal back online: the reloaded window goes on by itself
+	w:player(CAL).online = true
+	w:rosterChanged(g)
+	w:advance(3)
+	eq(b2.W.Drive.CrewHold(), false, "back online: the reloaded crew window no longer holds")
+	eq(#w.errors, 0, "no Lua errors")
+	T.clean(w)
+end)
+
+test("crew window parked 7: setting off (never heard on): a reload saves nothing and holds nothing, as in 2.5.0 (guard)", function()
+	local w, a, b, g = setup("WARLOCK", { caster = BEA })
+	ride(w, a, b, g, false)
+	eq(heard(b), nil, "nothing new in the crew character's saved data")
+	local b2 = reload(w, b)
+	eq(heard(b2), nil, "nothing new after the reload either")
+	eq(b2.W.Drive.CrewHold(), false, "after the reload (+0 s) the crew window does not hold by the setting")
+	eq(b2.W.Drive.CrewParked(), false, "nor is it parked")
+	w:advance(3)
+	eq(b2.W.Drive.CrewHold(), false, "after the reload (+3 s) the crew window does not hold by the setting")
+	eq(a.W.Drive.AutoPauseReason(), "crew", "the runner pauses for the crew as in 2.5.0")
+	eq(heard(b2), nil, "still nothing saved once the captain's CFG came in")
+	eq(#w.errors, 0, "no Lua errors")
+	T.clean(w)
+end)
+
+test("crew window parked 8: the captain turns the setting off after a crew reload: the hold ends once heard, and the saved key goes", function()
+	local w, a, b, g = setup("WARLOCK", { caster = BEA })
+	ride(w, a, b, g, true)
+	local b2 = reload(w, b)
+	eq(b2.W.Drive.CrewHold(), true, "after the reload the crew window holds (the saved setting)")
+	w:advance(3)
+	eq(b2.W.Drive.CrewHold(), true, "and still holds once the captain's CFG came in")
+	a.W.Drive.SetOpt("clickersOffline", false)
+	w:advance(2)
+	eq(b2.W.Drive.CrewHold(), false, "off heard: the crew window no longer holds")
+	eq(heard(b2), nil, "off heard: the saved key is gone (the saved data as in 2.5.0)")
+	local b3 = reload(w, b2)
+	eq(b3.W.Drive.CrewHold(), false, "a second reload does not bring the hold back")
+	w:advance(3)
+	eq(b3.W.Drive.CrewHold(), false, "nor does the captain's CFG")
 	eq(#w.errors, 0, "no Lua errors")
 	T.clean(w)
 end)
