@@ -83,6 +83,24 @@ local function buildCoach()
 	b.skip = T.Pill(host, W.L["Skip tips"], "ghost", 90, 28)
 	b.skip:SetPoint("RIGHT", b.next, "LEFT", -4, 0)
 	b.skip.label:SetTextColor(T.RGB("muted"))
+	-- (language rounds) a pill whose words need more than its room (German "Tipps überspringen", Spanish "Omitir consejos")
+	-- was cut to "Tipps üb...": it grows to hold the longest words it shows; English keeps its 90 and 84 px
+	local function fitPill(p, words, w0, h0, most)
+		local lbl, need = p.label, 0
+		for _, t in ipairs(words) do
+			local m = T.MeasureText(t, lbl.wuberBase or "sub", lbl.wuberWeight)
+			if T.poppins == false then -- no Inter (Russian, Korean, Chinese): the game's own width
+				lbl:SetText(t)
+				m = math.max(m, N(T.TextWidth(lbl)) or 0)
+			end
+			need = math.max(need, m)
+		end
+		if need * 1.08 > w0 - h0 then p:SetWidth(math.min(most, math.ceil(need * 1.12) + h0 + 4)) end
+		p:SetLabel(words[1])
+	end
+	fitPill(b.next, { W.L["Next"], W.L["Got it"] }, 84, 28, 120)
+	-- Skip tips takes at most what Next leaves on the card's bottom row (12 in from each edge, 4 between them)
+	fitPill(b.skip, { W.L["Skip tips"] }, 90, 28, COACH_W - 24 - 4 - (N(b.next:GetWidth()) or 84))
 	safeScript(b.next, "OnClick", function()
 		local i = (ui.coachStep or 1) + 1
 		if i > #COACH then UI.EndCoach() else UI.CoachStep(i) end

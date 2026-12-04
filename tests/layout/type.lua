@@ -19,7 +19,11 @@ function Type.allowed(c)
 	-- (localisation) a Russian, Korean or Chinese client draws Wuber in its own font (Core/Locale.lua W.Locale.font),
 	-- the theme's one file then: Inter has no Cyrillic, Hangul or Han
 	local lf = type(W.Locale) == "table" and W.Locale.font
-	if type(lf) == "string" then out.files[lf:gsub("/", "\\"):lower()] = true end
+	if type(lf) == "string" then
+		out.files[lf:gsub("/", "\\"):lower()] = true
+		-- (language simulation) a client font is drawn 12% larger than Inter's size (Theme/Tokens.lua setFile: the seven sizes x 1.12, rounded)
+		for _, px in ipairs(type(T.SCALE) == "table" and T.SCALE or { 11, 12, 14, 17, 22, 28, 40 }) do out.sizes[math.floor(px * 1.12 + 0.5)] = true end
+	end
 	return out
 end
 

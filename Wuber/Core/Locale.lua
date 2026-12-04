@@ -4,8 +4,8 @@
 --   Wuber/Locales/<locale>.lua (one per language, listed in Wuber.toc before this file); each adds a function to
 --   W.LocalePacks, and this file runs the client's one at load, before any file that reads W.L at load.
 -- API: W.L, W.LC, W.Lf, W.Format, W.Plural, W.LWords, W.Locale (Code, Client, LANGUAGES, CHOICES, ON, Offered, Wanted,
---   Active, Decimal, Saved, Command, fallbacks, PluralForm, Font, font, ScriptFont, Use, Packs, Building)
--- Internals: L, packs, apply, fillWords, builders, rebuild, english, pluralRule, FONTS, fellBack
+--   Active, Decimal, ShortDate, Saved, Command, fallbacks, PluralForm, Font, font, ScriptFont, Use, Packs, Building)
+-- Internals: L, packs, SHORT_MONTHS, apply, fillWords, builders, rebuild, english, pluralRule, FONTS, fellBack
 -- Uses: (none)
 -- Later: (none)
 -- Events: (none)
@@ -231,6 +231,22 @@ function W.LWords(build)
 	return t
 end
 function Locale.Building() return building end
+
+-- W.Locale.ShortDate(at): a day and a short month as the shown language writes them ("3. Dez.", "3 déc.", "3 дек"),
+-- or nil on a client that shows English, so the caller keeps its own date("%d %b") and English reads exactly as
+-- before. For drawing only: never for what is saved, sent or compared.
+local SHORT_MONTHS = W.LWords(function() return {
+	W.LC("short month", "Jan"), W.LC("short month", "Feb"), W.LC("short month", "Mar"), W.LC("short month", "Apr"),
+	W.LC("short month", "May"), W.LC("short month", "Jun"), W.LC("short month", "Jul"), W.LC("short month", "Aug"),
+	W.LC("short month", "Sep"), W.LC("short month", "Oct"), W.LC("short month", "Nov"), W.LC("short month", "Dec"),
+} end)
+function Locale.ShortDate(at)
+	if shown == "enUS" or type(date) ~= "function" then return nil end
+	local ok, t = pcall(date, "*t", at)
+	if not ok or type(t) ~= "table" or not SHORT_MONTHS[tonumber(t.month) or 0] or not tonumber(t.day) then return nil end
+	local okF, text = pcall(W.Format, W.LC("short date", "%d %s"), tonumber(t.day), SHORT_MONTHS[tonumber(t.month)])
+	return okF and text or nil
+end
 
 local function fillWords(loc)
 	for k in pairs(L) do L[k] = nil end

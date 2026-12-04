@@ -772,6 +772,7 @@ function T.ListButton(parent, w, h, label, sub, glyph, colour)
 	end
 	b.label:SetPoint("RIGHT", b, "RIGHT", -14, 0)
 	b.sub:SetPoint("RIGHT", b, "RIGHT", -14, 0)
+	T.Box(b.label, b, { min = w, grow = false, pad = x + 14 }) -- (text fit) bound to the row it names (its list sizes it)
 	b.label:SetText(label or "")
 	b.sub:SetText(sub or "")
 	b:SetScript("OnEnter", function(self) self.bg:SetColor("hover") end)
@@ -1120,6 +1121,12 @@ function Group:Row(opts)
 		local bw = tonumber(opts.buttonW) or math.max(56, math.ceil(T.MeasureText(words, "body", "bold")) + 28)
 		row.button = T.Pill(row, words, "dark", bw, ROW.button)
 		row.button.row = row
+		-- (text fit) the button grows from bw in another language; the row's words then get the room that is left
+		T.Box(row.button.label, row.button, { min = bw, pad = ROW.button, onGrow = function(b)
+			local was = row.rightW
+			row.rightW = math.max(bw, tonumber((b:GetWidth())) or bw)
+			if was ~= row.rightW and type(row.group) == "table" and row.group.Layout then row.group:Layout() end
+		end })
 		if opts.onClick then
 			row.button:SetScript("OnClick", function(b)
 				if b.inactive then return end
@@ -1127,7 +1134,7 @@ function Group:Row(opts)
 				if not ok then W.Error("row", err) end
 			end)
 		end
-		row.rightFrame, row.rightW = row.button, bw
+		row.rightFrame, row.rightW = row.button, math.max(bw, tonumber((row.button:GetWidth())) or bw)
 	elseif kind == "chevron" or kind == "value" or kind == "price" then
 		local holder = CreateFrame("Frame", nil, row)
 		holder:SetSize(12, 20)

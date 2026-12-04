@@ -264,7 +264,10 @@ local function sameWhere(want, got)
 end
 
 -- the game's own answer when the cursor is over the arrow now: the top frame at the cursor (GetMouseFoci), or nil
+-- (job 4578) parked while the tour's catcher covers the screen (every Auto check): the game would only name the catcher,
+-- and where the real cursor happens to rest must not change a row. The verdict never read it (B.topAt walks the frames).
 local function fociAt(f)
+	if L.photo then return nil end
 	if m(f, "IsMouseOver") ~= true then return nil end
 	local get = rawget(_G, "GetMouseFoci")
 	local list = type(get) == "function" and select(2, pcall(get)) or nil

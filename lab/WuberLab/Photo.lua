@@ -367,6 +367,29 @@ local DROP = { CHAT_MSG_ADDON = true, CHAT_MSG_WHISPER = true, CHAT_MSG_CHANNEL 
 	TRADE_PLAYER_ITEM_CHANGED = true, TRADE_TARGET_ITEM_CHANGED = true, TRADE_CLOSED = true, TRADE_REQUEST_CANCEL = true,
 	PLAYER_TRADE_MONEY = true }
 L.PHOTO_DROP = DROP
+-- (job 4578) the real mouse's presses, held back from Wuber while a hand-started tour runs
+local MOUSE = { GLOBAL_MOUSE_DOWN = true, GLOBAL_MOUSE_UP = true }
+
+-- Of the held-back events, the ones a real player sends (or the player's own trade): a tour stops for them.
+-- (job 4588, the maintainer: "DON'T MAKE IT STOP FOR WHISPERS") no whisper of any kind is on this list: not a whisper, not one
+-- you sent, not an addon whisper (any prefix, Wuber's or the Lab's own or another addon's: a capital city is full of them).
+-- They stay held back from Wuber's own event frame while a tour runs (DROP above: Wuber's demo data is never touched); the
+-- game's chat frames are never told anything, so whispers show in chat as normal and the run goes on.
+-- -> why, in words, or nil
+local REAL = { PARTY_INVITE_REQUEST = "an invite from a real player", CONFIRM_SUMMON = "a summon from a real player", CANCEL_SUMMON = "a summon",
+	TRADE_SHOW = "a trade", TRADE_UPDATE = "a trade", TRADE_ACCEPT_UPDATE = "a trade", TRADE_MONEY_CHANGED = "a trade",
+	TRADE_PLAYER_ITEM_CHANGED = "a trade", TRADE_TARGET_ITEM_CHANGED = "a trade", TRADE_CLOSED = "a trade", TRADE_REQUEST_CANCEL = "a trade",
+	PLAYER_TRADE_MONEY = "a trade" }
+function L.PhotoIsReal(event)
+	return REAL[event]
+end
+local finish
+local function ownReal(event, ...)
+	local why = L.PhotoIsReal(event, ...)
+	if not why then return false end
+	finish(why)
+	return true
+end
 
 local function quiet(W)
 	local DR = W.Drive
@@ -386,10 +409,16 @@ local function quiet(W)
 		if type(orig) == "function" then
 			tour.frameScript = orig
 			f:SetScript("OnEvent", function(self, event, ...)
+				-- (job 4578) a hand-started tour: the real mouse's presses never reach Wuber (a press anywhere closes
+				-- Wuber's menus and ends its splash); the Auto check's own press (AutoKeys.lua) still does
+				if L.photo and MOUSE[event] and tour and not tour.passive and not L.photoOwnPress then return end
 				if L.photo and DROP[event] then
-					-- (passive play, Passive.lua) a real player wants this window - a whisper, an addon
-					-- whisper, an invite, a summon: the tour stops (Wuber is put back) and Wuber hears it
+					-- a real player wants this window - an invite, a summon, a trade (never a whisper: job 4588):
+					-- the tour stops (Wuber is put back) and Wuber hears it. Passive play's tour asks Passive.lua
+					-- (L.PhotoRealEvent); a hand-started tour asks the same question here (job 4578: it went on and
+					-- Wuber never heard the event)
 					local real = L.PhotoRealEvent
+					if tour and not tour.passive then real = ownReal end
 					if not (real and real(event, ...) == true and not L.photo) then return end
 				end
 				return orig(self, event, ...)
@@ -617,17 +646,65 @@ end
 -- The tour
 ---------------------------------------------------------------------------
 
-local catcher -- an invisible full-screen frame: nothing under it can be clicked; a click stops the tour
+-- An invisible full-screen frame: nothing under it can be clicked, hovered or scrolled.
+-- (job 4578) A tour started by hand (the Lab bar, the panel, /lab tour, /lab auto, the Auto round): a click, the mouse wheel,
+-- a moving mouse or a key never stops it and never reaches Wuber; the click is swallowed (one log line a tour) and Escape is
+-- kept from closing Wuber's window. Only passive play's own tour stops on a click, as before (Passive.lua stops it on any input).
+local catcher
+local function ignored(what)
+	if not tour then return end
+	tour.ignored = tour.ignored or {}
+	if tour.ignored[what] then return end
+	tour.ignored[what] = true
+	L.Log("photo", what .. " during the tour: ignored (/lab tour stop or /lab auto stop stops it)")
+end
+-- Escape only: the keyboard frame passes every other key on (moving, chat, /lab ... stop all still work). Propagation is never
+-- touched in combat (protected on some clients; the tour has ended by then anyway).
+local function onKey(self, key)
+	if L.InCombat() then return end
+	local esc = key == "ESCAPE" and tour ~= nil and not tour.passive
+	pcall(self.SetPropagateKeyboardInput, self, not esc)
+	if esc then ignored("Escape") end
+end
+-- the keyboard part on (a hand-started tour) or off. A frame that might hold keys back is never left on: if the game does not
+-- confirm that keys are passed on, the keyboard stays off (Escape then works as usual).
+local function catcherKeys(f, on)
+	if not on then
+		if f.keysOn then
+			pcall(f.SetPropagateKeyboardInput, f, true)
+			pcall(f.EnableKeyboard, f, false)
+			f.keysOn = nil
+		end
+		return
+	end
+	if L.InCombat() or not (fn(f, "EnableKeyboard") and fn(f, "SetPropagateKeyboardInput") and fn(f, "GetPropagateKeyboardInput")) then return end
+	local okP = pcall(f.SetPropagateKeyboardInput, f, true)
+	local okG, prop = pcall(f.GetPropagateKeyboardInput, f)
+	if not (okP and okG and L.plain(prop) == true) then return end
+	if pcall(f.EnableKeyboard, f, true) then f.keysOn = true end
+end
 local function buildCatcher()
 	if catcher then return catcher end
 	local f = CreateFrame("Frame", "WuberLabPhotoCatcher", UIParent)
 	f:SetAllPoints(UIParent)
-	-- (above Wuber's secure overlays, FULLSCREEN_DIALOG: a click meant to stop the tour never
-	-- reaches a share or summon button over a demo screen; under the Snap button)
+	-- (above Wuber's secure overlays, FULLSCREEN_DIALOG: a stray click never reaches a share or summon
+	-- button over a demo screen; under the Snap button)
 	pcall(f.SetFrameStrata, f, "TOOLTIP")
 	pcall(f.SetFrameLevel, f, 1)
 	f:EnableMouse(true)
-	f:SetScript("OnMouseDown", function() L.TourStop("a click") end)
+	f:SetScript("OnMouseDown", function()
+		if tour and tour.passive then return L.TourStop("a click") end
+		ignored("a click")
+	end)
+	-- the wheel would scroll a list under the shot (and change what a check reads)
+	if fn(f, "EnableMouseWheel") then
+		pcall(f.EnableMouseWheel, f, true)
+		f:SetScript("OnMouseWheel", function()
+			if tour and tour.passive then return L.TourStop("the mouse wheel") end
+			ignored("the mouse wheel")
+		end)
+	end
+	if fn(f, "EnableKeyboard") then f:SetScript("OnKeyDown", onKey) end
 	f:Hide()
 	catcher = f
 	return f
@@ -670,7 +747,7 @@ function L.TourCan()
 	return true
 end
 
-local finish
+-- (finish: declared above, before the event wrapper that calls it)
 
 -- The shot list (the contract labreport.js reads): a timeline line and WuberLabDB.photoTour.
 local function record(e, n, at)
@@ -693,7 +770,7 @@ local function settle(myGen, W, e, go)
 	local last
 	local function poll()
 		if not tour or tour.gen ~= myGen then return end
-		if L.InCombat() then return finish("combat") end
+		if L.InCombat() then return finish("combat started") end
 		local okCalm, isCalm, why = pcall(calm, W, e.view)
 		if not okCalm then isCalm, why = true, nil end
 		-- (job 041) a shot of the game's own maps with Wuber's window shut: its window is not in the shot
@@ -714,15 +791,31 @@ local function settle(myGen, W, e, go)
 	L.After(num(s.wait) or L.PHOTO_WAIT, poll)
 end
 
+L.PHOTO_MOD_WAIT = L.PHOTO_MOD_WAIT or 5
+-- Shift, Ctrl or Alt held down now (a value the game hides counts as not held)
+local function modDown()
+	local f = rawget(_G, "IsModifierKeyDown")
+	if type(f) ~= "function" then return false end
+	local ok, v = pcall(f)
+	return ok and L.plain(v) == true
+end
+
 -- The next shot: set it up (folded or unfolded), wait until it has settled, shoot, on to the next.
 local function step(myGen, i)
 	if not tour or tour.gen ~= myGen then return end
-	if L.InCombat() then return finish("combat") end
+	if L.InCombat() then return finish("combat started") end
 	local W = W_()
 	local plan = tour.plan
 	local e = plan[i]
 	if not e then return finish(nil) end
 	if not W then return finish("Wuber went away") end
+	-- (job 4578) a hand-started tour does not set up a screen while Shift, Ctrl or Alt is held (Wuber reads them on a click: a
+	-- shift-click does something else): it waits for the key to come up, at most L.PHOTO_MOD_WAIT s, and never stops for it
+	if not tour.passive and modDown() then
+		e.modSince = e.modSince or now()
+		if now() - e.modSince < L.PHOTO_MOD_WAIT then return L.After(0.2, function() step(myGen, i) end) end
+		if not e.modNoted then e.modNoted = true L.Log("photo", "a modifier key held for " .. L.PHOTO_MOD_WAIT .. " s: going on with " .. tostring(e.key)) end
+	end
 	local s = e.s
 	local function skip(why)
 		tour.failed[s.id] = true
@@ -879,7 +972,10 @@ finish = function(reason)
 	gen = gen + 1
 	t.gen = -1
 	if clicker then clicker.go = nil clicker:Hide() end
-	if catcher then catcher:Hide() end
+	if catcher then
+		catcherKeys(catcher, false)
+		catcher:Hide()
+	end
 	L.PhotoChatOn() -- (job 042) never left out of sight
 	-- Wuber's overlays and screens closed while the demo is still in place
 	if W then
@@ -938,7 +1034,10 @@ finish = function(reason)
 	showLab(t.lab)
 	tour = nil
 	local pt = L.db and L.db.photoTour
-	if type(pt) == "table" then pt.ended = math.floor(L.Epoch and L.Epoch() or 0) end
+	if type(pt) == "table" then
+		pt.ended = math.floor(L.Epoch and L.Epoch() or 0)
+		pt.stopped = reason -- (job 4578) why it stopped (nil: it ran to its end), for the report
+	end
 	local msg = ("photo tour %s: %d screenshot%s taken (%d planned%s%s)"):format(reason and ("stopped (" .. reason .. ")") or "done",
 		t.shots, t.shots == 1 and "" or "s", #t.plan, #t.skipped > 0 and (", skipped: " .. table.concat(t.skipped, ", ")) or "",
 		#t.missed > 0 and (", no shot: " .. table.concat(t.missed, ", ")) or "")
@@ -1048,7 +1147,7 @@ function L.TourFull(opts)
 end
 
 -- (job 105c) opts.auto: the Auto check's hooks { audit(W, e, settled, why), shot(e, n, at), skipped(e, why), done(reason, lastTour) }
--- and opts.screens: its screen list. The tour is the same (nothing sent, nothing saved, a click stops it).
+-- and opts.screens: its screen list. The tour is the same (nothing sent, nothing saved, clicks and keys ignored: job 4578).
 -- Starts the photo tour. opts.subset: a label for a partial tour (saved with the shot list). opts.click: a click per shot (where the game refuses Screenshot()
 -- from a timer; learned by itself the first time it is refused). opts.only: a list of screen ids.
 -- opts.passive: passive play's own tour (never a click per shot: a refused shot ends it).
@@ -1137,10 +1236,15 @@ function L.TourStart(opts)
 		finish("could not quiet Wuber")
 		return false, "could not quiet Wuber"
 	end
-	buildCatcher():Show()
+	local cf = buildCatcher()
+	cf:Show()
+	catcherKeys(cf, not tour.passive)
 	local secs = L.PhotoEstimate(#plan)
-	say(("%s: %d shots, about %d min %02d s. Hands off (a click anywhere stops it)%s.%s"):format(tour.auto and "Auto check" or "photo tour", #plan,
-		math.floor(secs / 60), secs % 60, tour.click and "; click Snap (top right) for each shot" or "",
+	-- (job 4578) a hand-started tour ignores the mouse and keys; passive play's own still stops on them
+	local hands = tour.passive and "a click anywhere stops it"
+		or ("clicks, keys and the mouse are ignored; /lab " .. (tour.auto and "auto" or "tour") .. " stop stops it")
+	say(("%s: %d shots, about %d min %02d s. Hands off (%s)%s.%s"):format(tour.auto and "Auto check" or "photo tour", #plan,
+		math.floor(secs / 60), secs % 60, hands, tour.click and "; click Snap (top right) for each shot" or "",
 		#leftOut > 0 and (" Left out " .. table.concat(leftOut, "; ") .. ".") or ""))
 	local myGen = gen
 	L.After(0.3, function() step(myGen, 1) end)
@@ -1153,10 +1257,14 @@ function L.TourStop(reason)
 end
 
 function L.Touring() return tour ~= nil end
+-- (job 4578) passive play's own tour is running (Passive.lua stops only that one on input)
+function L.TourPassive() return tour ~= nil and tour.passive == true end
 
 -- The tour never outlives a fight, a logout or a reload (WuberDB is put back before it is saved).
-L.On("PLAYER_REGEN_DISABLED", function() if tour then finish("combat") end end)
+L.On("PLAYER_REGEN_DISABLED", function() if tour then finish("combat started") end end)
 L.On("PLAYER_LOGOUT", function() if tour then finish("logout") end end)
+-- (job 4578) a loading screen (a portal, a boat, a zone line) stops any tour: the screens under it would not be Wuber's
+L.On("LOADING_SCREEN_ENABLED", function() if tour then finish("a loading screen") end end)
 -- (a tour stopped by a fight puts the window back where it was once the fight is over)
 L.On("PLAYER_REGEN_ENABLED", function()
 	if L.photoPlace and not tour then

@@ -532,7 +532,7 @@ D.screens.menu = function(parent)
 	item("helper", W.L["Not a rider (a helper)"], W.L["They came to click the portal: never billed"], "star", "glow")
 	item("oops", W.L["Oops, wrong invite"], W.L["Says sorry and removes them"], "close", "glow")
 	item("drop", W.L["Take off the list"], W.L["Nothing is said (right-click)"], "close", "muted")
-	item("block", "Block...", W.L["Never serve them again (shift-right-click)"], "lock", "red")
+	item("block", W.L["Block..."], W.L["Never serve them again (shift-right-click)"], "lock", "red")
 	-- raid summons: no money, no blocks
 	item("top", W.L["Move to top"], W.L["Summoned next, before the others (click)"], "summon", "glow")
 	item("rdrop", W.L["Take off the list"], W.L["Nothing is said (right-click)"], "close", "muted")
