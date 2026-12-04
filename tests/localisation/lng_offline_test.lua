@@ -21,6 +21,8 @@ local T = ...
 local H, test, eq, ok = T.H, T.test, T.eq, T.ok
 local S = H.state
 local root = H.root
+-- the Lab's folder, as tests/lab.lua registers it (this file must not depend on which test file ran before it)
+H.ADDONS.WuberLab = H.ADDONS.WuberLab or os.getenv("WUBER_LAB_DIR") or (root .. "/lab/WuberLab")
 local LF = dofile(root .. "/tests/lib/locale_fonts.lua")
 
 local LOCALES = { "deDE", "frFR", "esES", "esMX", "ptBR", "ruRU", "koKR", "zhCN", "zhTW" }
