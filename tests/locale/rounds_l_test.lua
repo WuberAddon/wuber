@@ -151,3 +151,57 @@ test("rounds l 3: a milestone's name is never cut in another language, folded an
 		end
 	end
 end)
+
+---------------------------------------------------------------------------
+-- 4. Wrapped, unfolded: the month list's heading stays clear of the fold button
+---------------------------------------------------------------------------
+local function summaryProbe(loc)
+	local w = T.newWorld()
+	local r = client(w, T.TESTCHAR, "MAGE", loc, { screenW = 1920, screenH = 1080 })
+	local W, env = r.W, r.env
+	local realDate = env.date
+	env.date = function(fmt, t)
+		if fmt == "*t" and t == nil then return { year = 2026, month = 12, day = 3, hour = 12, min = 0, sec = 0, wday = 5 } end
+		return realDate(fmt, t)
+	end
+	local nov = os.time({ year = 2026, month = 11, day = 10, hour = 12, min = 0, sec = 0 })
+	W.db.rides = {}
+	for i = 1, 6 do W.db.rides[i] = { at = nov + i * 3600, dest = "Ratchet", driver = "Mia Runner", driverKey = "mia runner", price = 5000, saved = 600 } end
+	W.RebuildTotals()
+	r.wide = true
+	W.db.fold = nil
+	W.UI.Toggle(true)
+	w:advance(1)
+	W.UI.Fold.Apply()
+	w:advance(1)
+	W.UI.SelectTab("Trips")
+	w:advance(1)
+	local WR = W.Mod("UI.Rider.Wrapped")
+	ok(WR.Open(2026, 11), "the story opens")
+	w:advance(1)
+	local sum = WR.Summary()
+	ok(sum and sum:IsShown(), "the month list shows unfolded")
+	local fold = W.Mod("UI.Kit").ui.phone.fold
+	ok(fold and fold:IsShown(), "the fold button shows")
+	local head = sum.head
+	local text = plain(head:GetText())
+	local px = head.wuberPx or 17
+	local right = head.wuberWrapped and head:GetRight() or (head:GetLeft() + W.Theme.MeasureText(text, px, "bold") * 1.06)
+	local lines = head.wuberWrapped and 2 or 1
+	local out = { text = text, width = head:GetWidth(), right = right, foldLeft = fold:GetLeft(), wrapped = head.wuberWrapped or false,
+		headBottom = 22 + lines * W.Theme.DrawnSize(px) + (lines - 1) * W.Theme.Spacing(px), rowTop = -select(5, sum.rows[1]:GetPoint(1)) }
+	T.clean(w)
+	return out
+end
+
+test("rounds l 4: the unfolded Wrapped list's heading stays clear of the fold button and its rows start under it", function()
+	local en = summaryProbe(nil)
+	eq(en.text, "Your November in short", "English: the heading")
+	eq(en.width, 324 - 44, "English: its width, as before")
+	eq(en.wrapped, false, "English: one line")
+	eq(en.rowTop, 60, "English: the rows start at 60, as before")
+	ok(en.right <= en.foldLeft - 4, "English: clear of the fold button")
+	local de = summaryProbe("deDE")
+	ok(de.right <= de.foldLeft - 4, "German: the heading (" .. de.text .. ", right " .. math.floor(de.right) .. ") ends before the fold button (" .. math.floor(de.foldLeft) .. ")")
+	ok(de.rowTop >= de.headBottom + 4, "German: the rows (" .. de.rowTop .. ") start under the heading (" .. de.headBottom .. ")")
+end)

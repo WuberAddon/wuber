@@ -412,8 +412,32 @@ syncSummary = function()
 	coverTrips(true)
 	summary = summary or buildSummary(holder)
 	local name = story.recap and S(story.recap.name)
-	summary.head:SetText(name and W.Lf("Your %s in short", name) or W.L["Your month in short"])
+	local head = summary.head
+	local headText = name and W.Lf("Your %s in short", name) or W.L["Your month in short"]
+	-- (language rounds) a heading longer than the room left of the window's fold button ("Dein November kurz gefasst"
+	-- ran under "Schmal") ends before the button and wraps to a second line; the rows move down under it. English fits
+	-- and keeps its width and rows.
+	head.wuberLines = nil
+	Try(head, "SetWordWrap", false)
+	head:SetWidth(INNER - 44)
+	local rowsTop = ROW.top
+	local ui = KitMod.ui
+	local fold = ui and ui.phone and ui.phone.fold
+	local fl = fold and fold:IsShown() and N(fold:GetLeft())
+	local hl = N(head:GetLeft())
+	local room = fl and hl and math.floor(fl - 8 - hl)
+	if room and room > 40 and room < INNER - 44 and (N(T.MeasureText(headText, "heading", "bold")) or 0) * 1.06 > room then
+		head:SetWidth(room)
+		T.Lines(head, 2)
+	end
+	head:SetText(headText)
+	if head.wuberWrapped then
+		local px = head.wuberPx or "heading"
+		rowsTop = math.max(ROW.top, 22 + 2 * T.DrawnSize(px) + T.Spacing(px) + 6)
+	end
 	for i, row in ipairs(summary.rows) do
+		row:ClearAllPoints()
+		row:SetPoint("TOPLEFT", summary, "TOPLEFT", PAD, -(rowsTop + (i - 1) * (ROW.h + ROW.gap)))
 		local e = story.slides[i]
 		if e then
 			row.index = i
