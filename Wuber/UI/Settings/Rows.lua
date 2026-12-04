@@ -550,6 +550,7 @@ local function runCheck()
 				l.name, l.ok, l.detail = S(item.name) or "?", ok, S(item.detail)
 				l:ClearAllPoints()
 				l:SetPoint("TOPLEFT", res, "TOPLEFT", 14, -y)
+				l.wuberY = y
 				l.icon:SetTexture(T.MEDIA .. (ok and "check" or "close"))
 				l.icon:SetVertexColor(T.RGB(ok and "glow" or "red"))
 				l.text:SetText(l.name .. ((not ok and l.detail) and ("  ·  " .. l.detail) or ""))
@@ -595,6 +596,7 @@ local function runCheck()
 			l.name, l.ok = item.name, item.ok
 			l:ClearAllPoints()
 			l:SetPoint("TOPLEFT", res, "TOPLEFT", 14, -y)
+			l.wuberY = y
 			l.icon:SetTexture(T.MEDIA .. (item.ok and "check" or "close"))
 			l.icon:SetVertexColor(T.RGB(item.ok and "glow" or "red"))
 			l.text:SetText(item.name)
@@ -621,6 +623,22 @@ local function runCheck()
 		else
 			res.head:SetText(W.Lf("%d passed, %d not working (Wuber works around them)", pass, fail))
 			res.head:SetTextColor(T.RGB("red"))
+		end
+		-- (language rounds) the lines start under the head's real lines: a head of three lines ("... voir l'onglet
+		-- Conduire.") ran into the first line at 44. English heads take two lines at most and keep 44.
+		local lang = W.Locale and W.Locale.Active and W.Locale.Active()
+		if lang then
+			local n = N(T.ParaLines(tostring(res.head.wuberText or res.head:GetText() or ""), "caption", "bold", INNER - 28)) or 1
+			local shift = math.max(0, 14 + n * T.DrawnSize("caption") + (n - 1) * T.Spacing("caption") + 5 - 44)
+			if shift > 0 then
+				for _, l in ipairs(res.lines) do
+					if l:IsShown() and l.wuberY then
+						l:ClearAllPoints()
+						l:SetPoint("TOPLEFT", res, "TOPLEFT", 14, -(l.wuberY + shift))
+					end
+				end
+				y = y + shift
+			end
 		end
 		res:SetHeight(y + 12)
 	end

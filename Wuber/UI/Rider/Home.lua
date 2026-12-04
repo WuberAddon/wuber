@@ -1032,18 +1032,19 @@ local function buildHome(body)
 		local raid = UI.RaidHere()
 		local rc = s.raidCard
 		s.listTop = UI.LIST_PAD
+		-- a heading long enough to wrap takes a second line: what the list shows first stays clear of it (the bell, or with no
+		-- place searched the list bar and the cards: "Conductores conectados" beside the count lost its second line to them)
+		-- (#263) or the game's own answer: it draws the words about 6% wider than the font table and may wrap a heading the table keeps on one line
+		local drawnLines = N(Try(s.header, "GetNumLines")) or 1
+		if s.header.wuberWrapped or drawnLines >= 2 then
+			-- the heading's second line is its drawn size and the line spacing: follow it, not a fixed 18
+			local lines = math.max(2, N(s.header.wuberLines) or 2, drawnLines)
+			s.listTop = s.listTop + math.max(18, (lines - 1) * (T.DrawnSize("heading") + T.Spacing("heading")))
+		end
 		-- (design 1, K) the bell button has the first line of the list while a place is searched
 		if bellOn then
 			s.bell:SetParent(content)
 			s.bell:ClearAllPoints()
-			-- a place long enough to wrap its heading takes a second line: the button stays clear of it
-			-- (#263) or the game's own answer: it draws the words about 6% wider than the font table and may wrap a heading the table keeps on one line
-			local drawnLines = N(Try(s.header, "GetNumLines")) or 1
-			if s.header.wuberWrapped or drawnLines >= 2 then
-				-- the heading's second line is its drawn size and the line spacing: follow it, not a fixed 18
-				local lines = math.max(2, N(s.header.wuberLines) or 2, drawnLines)
-				s.listTop = s.listTop + math.max(18, (lines - 1) * (T.DrawnSize("heading") + T.Spacing("heading")))
-			end
 			s.bell:SetPoint("TOPLEFT", content, "TOPLEFT", PAD, -s.listTop)
 			T.Fit(s.bell.label) -- laid out now: the game's own answer can shrink the words (they are never cut)
 			s.listTop = s.listTop + 38
