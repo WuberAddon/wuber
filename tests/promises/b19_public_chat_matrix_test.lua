@@ -105,12 +105,17 @@ local GROUPS = {
 		{ "LF summon to org |cffffffff|Hitem:2589::::::::::|h[Linen Cloth]|h|r", "ignore", "game link" },
 	},
 	["a line that is not a buyer is ignored and not counted"] = {
-		{ "LF MAGE", "ignore", "not a buyer" }, { "LF port", "ignore", "not a buyer" }, { "LF tp", "ignore", "not a buyer" },
+		{ "LF MAGE", "ignore", "not a buyer" }, { "LF port", "ignore", "not a buyer" },
 		{ "LF dungeon", "ignore", "not a buyer" }, { "LFG RFC", "ignore", "not a buyer" }, { "LF tank", "ignore", "not a buyer" },
 		{ "anyone in org?", "ignore", "not a buyer" }, { "going to org", "ignore", "not a buyer" },
 		{ "in org now", "ignore", "not a buyer" }, { "org", "ignore", "not a buyer" }, { "uc", "ignore", "not a buyer" },
 		{ "Orgrimmar", "ignore", "not a buyer" }, { "anyone to org?", "ignore", "not a buyer" },
 		{ "Port Orgrimmar", "ignore", "no asking word" },
+	},
+	-- (#337, the maintainer 4 Dec 2026) "tp" reads like "summon"; with no place it is a mage's portal ask, not counted
+	["a tp ask reads like a summon ask"] = {
+		{ "LF tp", "ignore", MAGE }, { "LF tp to uc", "ignore", ELSE }, { "wtb tp to uc", "ignore", ELSE },
+		{ "LF tp to org", "lead" },
 	},
 }
 
@@ -159,7 +164,5 @@ for _, name in ipairs(names) do
 	end)
 end
 
--- Left out of the matrix on purpose, reported as issue #337: a "tp" ask is read by the portal reader
--- (a rider for my place) but not by the request rule, so it is never counted as demand. By the rule,
--- "LF tp to uc" is ignored as "another place" and counted, and "LF tp to org" is a rider and counted;
--- today the first says "not a buyer" and neither is counted ("LF port to uc" is counted).
+-- Issue #337 (fixed): a "tp" ask is read like a "summon" ask, so "LF tp to uc" is ignored as "another place"
+-- and counted, and "LF tp to org" is a rider and counted (the group "a tp ask reads like a summon ask").
