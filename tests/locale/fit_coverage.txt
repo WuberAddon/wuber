@@ -1,7 +1,7 @@
 # The text fit gate's coverage ratchet (tests/locale/fit_slots_test.lua): the number of keys of the language files that are not
 # drawn in the layout sweep, not in a slot and not only used by a self-sizing kind (tooltip, chat line, paragraph, row).
 # The test fails when the count rises. Lower it when it falls. "drawn" lines: the keys the English sweep drew (written by
-# WUBER_FIT_LABELS=<a layout-check --collect-labels file> lua5.1 tests/run.lua "text fit coverage"). 3449 keys in all.
+# WUBER_FIT_LABELS=<a layout-check --collect-labels file> lua5.1 tests/run.lua "text fit coverage"). 3455 keys in all.
 count	1815
 drawn	%d Warlock
 drawn	%d casts
@@ -139,6 +139,7 @@ drawn	Best hour
 drawn	Best hours, last %s days
 drawn	Best hours, last 7 days
 drawn	Big button on screen
+drawn	Block
 drawn	Block...
 drawn	Blocked
 drawn	Blocked (%d)
@@ -178,6 +179,7 @@ drawn	Customers
 drawn	Dan Rider
 drawn	Day Saver
 drawn	Daylight
+drawn	Dismiss
 drawn	Distances (time saved, map pins)
 drawn	Don't pay this trade: pay %s.
 drawn	Don't serve again until %s
@@ -251,6 +253,7 @@ drawn	Key for the big button
 drawn	Leave group
 drawn	Leave it empty to use where you stand.
 drawn	Leave the group after the ride
+drawn	Left before the summon
 drawn	List me in the Group Finder
 drawn	List players who offer a summon in public chat. They are not Wuber drivers.
 drawn	Lock the big button
@@ -570,9 +573,11 @@ drawn	click: calls the clickers, targets and casts
 drawn	click: makes %s the group leader, so riders get their invites
 drawn	click: summon next
 drawn	click: tells the price, targets and casts
+drawn	declined the invite before the summon
 drawn	for the Earnings chart
 drawn	for time saved
 drawn	last %s
+drawn	left the group before the summon
 drawn	let go to apply
 drawn	matches: %s
 drawn	my window

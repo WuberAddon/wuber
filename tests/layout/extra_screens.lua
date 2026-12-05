@@ -973,6 +973,19 @@ function X.install(L, W)
 			end
 		end
 	end
+	-- the Drive console's "Left before the summon" card (Block a rider who left before the summon): a scene in its own file
+	do
+		local src = debug and debug.getinfo and debug.getinfo(1, "S").source or ""
+		local dir = src:match("^@(.*)[/\\]")
+		local ch = dir and loadfile(dir .. "/left_early_screens.lua")
+		if ch then
+			local okx, J = pcall(ch)
+			if okx and type(J) == "table" and J.install then
+				local oki, ids = pcall(J.install, L, W)
+				if oki and type(ids) == "table" then for _, id in ipairs(ids) do added[#added + 1] = id end end
+			end
+		end
+	end
 	-- (the toast fit fix) a long toast, a long word, a stack of toasts: the scenes' own file
 	do
 		local src = debug and debug.getinfo and debug.getinfo(1, "S").source or ""
