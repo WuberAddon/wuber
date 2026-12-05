@@ -1124,6 +1124,7 @@ local function buildHome(body)
 		else
 			rc:Hide()
 		end
+		if type(W.Eats) == "table" and type(W.Eats.HomeSlot) == "function" then local eh, ec = W.Eats.HomeSlot(content, INNER, PAD, s.listTop) s.listTop = s.listTop + (tonumber(eh) or 0) if ec then s.emptyUnder = ec end end -- (2.6.0) the Wuber Eats card
 		if ud then
 			u.key = ud.key
 			u.title:SetText(W.PlaceLabel(udest))
