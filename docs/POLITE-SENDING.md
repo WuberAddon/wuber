@@ -80,6 +80,22 @@ The "wuber" Q above is also shared between a player's own windows (crew, captain
 | A periodic D goes to the community this many seconds after the last copy. | `CX.EVERY` | 80 | `Wuber/Net/Community.lua` |
 | A rider's Q copy to the community goes at most this often (seconds). | `CX.Q_GAP` | 60 | `Wuber/Net/Community.lua` |
 
+## Clickers wanted and Clickers available (kind H)
+
+| Limit | Constant | Value | Where |
+|---|---|---|---|
+| A Warlock's ask for clickers, or a player's "I can click", lasts this many seconds. | `CL.LIFE` | 1800 | `Wuber/Net/Clickers.lua` |
+| Each is sent again every this many seconds ... | `CL.EVERY` | 300 | `Wuber/Net/Clickers.lua` |
+| ... at most this many times (only into an empty send queue, so a D is never delayed). | `CL.SENDS` | 6 | `Wuber/Net/Clickers.lua` |
+| Never more than one H (ask, available or an end) per this many seconds. | `CL.GAP` | 60 | `Wuber/Net/Clickers.lua` |
+| An end message (E or W) waits at most this many seconds for an empty queue. | `CL.END_TRY` | 60 | `Wuber/Net/Clickers.lua` |
+| A place name in an ask or an "I can click" is at most this many bytes. | `CL.PLACE` | 32 | `Wuber/Net/Clickers.lua` |
+| One offer to click per Warlock per this many seconds (both sides). | `CL.OFFER_GAP` | 60 | `Wuber/Net/Clickers.lua` |
+| A Warlock keeps at most this many offers. | `CL.MAX_OFFERS` | 10 | `Wuber/Net/Clickers.lua` |
+| Each board (Warlocks asking, clickers available) keeps at most this many rows. | `CL.MAX_ROWS` | 20 | `Wuber/Net/Clickers.lua` |
+| A row goes this many seconds after its sender's last message. | `CL.ROW_KEEP` | 360 | `Wuber/Net/Clickers.lua` |
+| One message per sender is counted per this many seconds. | `CL.SENDER_GAP` | 60 | `Wuber/Net/Clickers.lua` |
+
 ## Everything that leaves the addon (the shared send budget)
 
 | Limit | Constant | Value | Where |
@@ -91,4 +107,4 @@ The "wuber" Q above is also shared between a player's own windows (crew, captain
 | At most this many whisper-fallback messages (D, X, Q, K) wait. | `NETK.MAX_LOW` | 12 | `Wuber/Net/Transport.lua` |
 | After "can't send", probe again no sooner than this many seconds. | `NETK.CANT_SEND_PROBE` | 300 | `Wuber/Net/Transport.lua` |
 
-Other limits are not listed because the code already states them next to the number: for example the 250-byte addon message rule in AGENTS.md. The tables hold 56 limits.
+Other limits are not listed because the code already states them next to the number: for example the 250-byte addon message rule in AGENTS.md. The tables hold 67 limits.

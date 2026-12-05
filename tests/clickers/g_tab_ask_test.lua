@@ -41,6 +41,7 @@ local function setup(opts)
 	local saved
 	if opts.captain then saved = { Wuber = { chars = { [key(ANA)] = { captain = opts.captain, wizard = true, crew = {} } } } } end
 	local a = w:addClient(ANA, { spot = SPOT, class = "WARLOCK", saved = saved })
+	a.crewRule = true -- (the 2.4.8 crew rule, as in the game)
 	local d = w:addClient(DAN, { spot = "Orgrimmar", class = "MAGE" })
 	if opts.captain then w:addBot(opts.captain, { spot = SPOT, class = "WARLOCK" }) end
 	T.settle(w)
