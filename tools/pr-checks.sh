@@ -25,7 +25,7 @@
 #     2. tools/quick-check.sh --since <merge base>: only the tests for the changed files, plus every test file the branch adds or edits
 #        (no whole suite). Add --suite (or --full-suite) to run the whole suite locally as before: rounds, releases, a transcript compare.
 #        --baseline and --record always mean --suite.
-#     2 (with --suite). the full suite (tools/suite-par.sh, --shards N, default 4; more than 4 only in wide mode, below); --baseline <file> compares the transcript with that file
+#     2 (with --suite). the full suite (tools/suite-par.sh, --shards N, default 8 when the PC is free; more than 8 only in wide mode, below); --baseline <file> compares the transcript with that file
 #        (WUBER_BASELINE, --compare-transcript); --record <file> records this tree's transcript and copies it there
 #     3. AT THE SAME TIME as 2, the layout check (when anything under Wuber/ changed): --layout full (every shot and the route walks), quick (--quick), none, or
 #        auto (the default: full, but skipped when nothing under Wuber/ or the layout check's own files changed)
@@ -47,13 +47,13 @@
 #   --wide means the full gate with the whole suite at --shards N (default 16, at most 16). Wide mode needs the suite lock
 #   (WUBER_SUITE_LOCK set; refused with exit 2 without it, so nothing else heavy runs beside it), does not apply the game's
 #   2-shard limit (a release proof runs at its width also while the game runs), and prints "pr-checks: wide suite" lines with
-#   the start time and how long the suite took. Without --wide nothing changes, --suite --shards N included: default 4,
-#   never more than 4, and at most 2 shards while Wow.exe runs.
+#   the start time and how long the suite took. Without --wide, --suite --shards N included: default 8 and never more than 8
+#   when the PC is free, at most 4 while another full suite holds or waits for the suite lock, at most 2 shards while Wow.exe runs.
 # --plan prints what would run ("pr-checks: plan mode=... suite=none|changed-files|whole layout=...") and runs nothing.
 # --mode fast on a branch with changed code runs the fast gate for changed code (above). --baseline and --record always mean the full gate.
 # CPU (tools/cpu-friendly.sh): the run drops itself to below-normal priority at the start, so every process it starts is
 # below normal too, and looks for the game (Wow.exe) at the start and before each phase: while it runs, at most 2 shards
-# (never more than half the cores) and the fast gate's runs at most 2 at a time; it prints a "pr-checks: cpu" line when that changes.
+# (never more than half the cores; without the game 8, or 4 while another suite holds the suite lock) and the fast gate's runs at most 2 at a time; it prints a "pr-checks: cpu" line when that changes.
 # Lua 5.1: lua5.1 on the PATH, or LUA / WUBER_LUA. Python: python, or PYTHON.
 # Every step's full output goes to tests/out/pr-checks-<step>.txt; the LAST line printed is the summary:
 #   pr-checks: mode=<small|fast|full> check=<ok|FAIL> suite=<passed>/<failed>[x3] transcript=<same|DIFF|recorded|-> layout=<problems|skip|-> languages=<problems|skip|-> scrub=<0|HITS>/<0|HITS|-> => PASS|FAIL
@@ -63,7 +63,7 @@
 # Exit 0 when everything passed.
 if [ "$1" = "--help" ] || [ -z "$1" ]; then awk 'NR > 1 && /^#/ { print; next } NR > 1 { exit }' "$0"; exit 0; fi
 dir="$1"; shift
-baseline=""; record=""; layout="auto"; private=""; shards=4; suite=1; mode=auto; base=origin/main; wholesuite=0; plan=0; wide=0; shards_given=0
+baseline=""; record=""; layout="auto"; private=""; shards=8; suite=1; mode=auto; base=origin/main; wholesuite=0; plan=0; wide=0; shards_given=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --baseline) baseline="$2"; shift ;;
