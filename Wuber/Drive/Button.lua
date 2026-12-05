@@ -128,6 +128,9 @@ local function fitTitle(b)
 			pcall(T.SetFont, t, min, t.wuberWeight)
 		else
 			t.wuberLines = nil
+			-- (2.6.0) one line: no word wrap left on from a two-line title before, or the game wraps a title our
+			-- estimate fits (and IsTruncated never says it is too wide), above the lifted words (layoutWords)
+			pcall(t.SetWordWrap, t, false)
 			pcall(T.SetFont, t, base, t.wuberWeight)
 		end
 		pcall(T.Fit, t)
