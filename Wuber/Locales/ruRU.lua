@@ -3643,11 +3643,24 @@ L["Wuber Eats is off (Settings)"] = "Wuber Eats выключен (Настрой
 L["Wuber Eats is unavailable on this client"] = "Wuber Eats недоступен в этом клиенте"
 L["Wuber Eats is unavailable on this client (it hit an error)"] = "Wuber Eats недоступен в этом клиенте (произошла ошибка)"
 
+-- Eats/Items.lua
+L["Conjured food"] = "Сотворённая еда"
+L["Conjured water"] = "Сотворённая вода"
+L["Ready now"] = "Уже готово"
+
 -- UI/Eats/Card.lua
 L["Details"] = "Подробности"
 L["The game didn't answer an addon message check."] = "Игра не ответила на проверку сообщений аддона."
 L["The game didn't answer an item check."] = "Игра не ответила на проверку предмета."
 L["The game didn't answer a class check."] = "Игра не ответила на проверку класса."
+
+-- UI/Eats/Console.lua
+L["Sign up as a Mage courier"] = "Записаться курьером-магом"
+L["Delivering: on"] = "Доставка: вкл."
+L["Delivering: off"] = "Доставка: выкл."
+L["Water ready"] = "Вода готова"
+L["Food ready"] = "Еда готова"
+L["Fee per order"] = "Плата за заказ"
 
 -- Plural: the form for 2-4, 22-24 ... (W.Plural)
 L["plural few: %s rides"] = "%s поездки"

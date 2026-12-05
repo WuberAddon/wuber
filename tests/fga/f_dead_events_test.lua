@@ -48,6 +48,7 @@ local DOCUMENTED = {
 	DISPLAY_SIZE_CHANGED = "VideoDocumentation.lua:137",
 	ENCOUNTER_END = "EncounterInfoDocumentation.lua:40",
 	ENCOUNTER_START = "EncounterInfoDocumentation.lua:55",
+	GET_ITEM_INFO_RECEIVED = "ItemDocumentation.lua:1815",
 	GLOBAL_MOUSE_DOWN = "SystemDocumentation.lua:66",
 	GLOBAL_MOUSE_UP = "SystemDocumentation.lua:76",
 	GROUP_JOINED = "PartyInfoDocumentation.lua:658",

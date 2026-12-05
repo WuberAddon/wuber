@@ -3630,11 +3630,24 @@ L["Wuber Eats is off (Settings)"] = "Wuber Eats está desactivado (Ajustes)"
 L["Wuber Eats is unavailable on this client"] = "Wuber Eats no está disponible en este cliente"
 L["Wuber Eats is unavailable on this client (it hit an error)"] = "Wuber Eats no está disponible en este cliente (ha tenido un error)"
 
+-- Eats/Items.lua
+L["Conjured food"] = "Comida conjurada"
+L["Conjured water"] = "Agua conjurada"
+L["Ready now"] = "Listo ya"
+
 -- UI/Eats/Card.lua
 L["Details"] = "Detalles"
 L["The game didn't answer an addon message check."] = "El juego no respondió a una comprobación de mensajes de addon."
 L["The game didn't answer an item check."] = "El juego no respondió a una comprobación de objetos."
 L["The game didn't answer a class check."] = "El juego no respondió a una comprobación de clase."
+
+-- UI/Eats/Console.lua
+L["Sign up as a Mage courier"] = "Apuntarse como repartidor mago"
+L["Delivering: on"] = "Repartiendo: sí"
+L["Delivering: off"] = "Repartiendo: no"
+L["Water ready"] = "Agua lista"
+L["Food ready"] = "Comida lista"
+L["Fee per order"] = "Tarifa por pedido"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (aún no hay suficiente gente allí para hacer clic en el portal)."

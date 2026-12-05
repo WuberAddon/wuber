@@ -1,16 +1,224 @@
 -- Module: Eats.Mage
--- Purpose: Wuber Eats (2.6.0). The Mage's side: signing up to deliver, stock, the beacon. Empty for now: laid down with the other Eats files so the
---   one full game restart comes with the first Eats release; it is filled by a later change.
--- API: (none yet)
--- Internals: (none)
--- Uses: Eats.Core, Eats.Switch
--- Later: (none)
--- Events: (none)
+-- Purpose: The Mage's side of Wuber Eats (2.6.0) and the beacon both ways: sign-up (Mages only, by UnitClass), Delivering
+--   on/off (off by default, never saved: off after every login; nothing is ever posted when it goes on), the courier
+--   beacon E while Delivering is on (stock, fee in copper, zone map id, title rank 0-6), the fee (one per order, 50s by
+--   default), and on the buyer's side the Mages heard (Eats.Couriers), dropped like drivers some time after their last
+--   beacon. A Mage is never a driver: nothing here touches W.drivers, the driver map or a driver count.
+-- API: Eats.DEFAULT_FEE, Eats.IsMage, Eats.SignedUp, Eats.SignUp, Eats.Delivering, Eats.SetDelivering, Eats.Fee,
+--   Eats.SetFee, Eats.Couriers
+-- Internals: delivering, nextAt, couriers, courierCount, char, myMap, rank, beacon, sendBeacon, tick, heardBeacon, prune,
+--   stop
+-- Uses: Eats.Core, Eats.Switch, Eats.Items, Eats.Net
+-- Later: Eats.Titles (Eats.TitleRank, looked up guarded), UI.Eats.Console, UI.Eats.Shop (the list on screen)
+-- Events: listens login, Listen EATS; fires EATS ("mage": sign-up or fee changed, "delivering", "couriers")
 -- Standalone: no
--- Test: tests/eats/switch_test.lua
+-- Test: tests/eats/mage_test.lua
 -- From: new in Wuber 2.6.0
 --
+-- Saved (this character, W.Char()): eatsCourier (signed up) and eatsFee (copper, only when not the default). Nothing else:
+-- not Delivering, not the stock, never a position (the beacon carries the zone's map id only).
 local _, W = ...
 local Eats = W.Mod("Eats.Core")
-local Mod = W.Module("Eats.Mage", { "Eats.Core", "Eats.Switch" })
+local Mod = W.Module("Eats.Mage", { "Eats.Core", "Eats.Switch", "Eats.Items", "Eats.Net" })
 if not Eats.ENABLED then return end
+local EATS = Eats.EATS
+
+Eats.DEFAULT_FEE = 5000 -- 50s (the maintainer's Q8: one fee per order)
+
+local delivering = false -- Delivering: on (session only)
+local nextAt = nil       -- GetTime() the next beacon is due
+local couriers, courierCount = {}, 0 -- buyer: senderKey -> { key, name, addr, map, water, food, fee, rank, at }
+
+local function clock() return W.Num(GetTime and GetTime()) or 0 end
+
+local function char()
+	local ok, c = pcall(W.Char)
+	return ok and type(c) == "table" and c or nil
+end
+
+-- this character is a Mage (UnitClass's class file; a missing or secret answer is no)
+function Eats.IsMage()
+	if type(UnitClass) ~= "function" then return false end
+	local ok, _, cls = pcall(UnitClass, "player")
+	return ok and W.Plain(cls) == "MAGE"
+end
+
+function Eats.SignedUp()
+	local c = char()
+	return Eats.IsMage() and c ~= nil and c.eatsCourier == true
+end
+
+-- Eats.SignUp() -> true, or false and why: "off" (Eats is not on), "class" (not a Mage), "combat"
+function Eats.SignUp()
+	if not Eats.IsOn() then return false, "off" end
+	if not Eats.IsMage() then return false, "class" end
+	if W.InCombat() then return false, "combat" end
+	local c = char()
+	if not c then return false, "off" end
+	if c.eatsCourier ~= true then
+		c.eatsCourier = true
+		W.Fire("EATS", "mage")
+	end
+	return true
+end
+
+-- the fee for one order, in copper (50s unless the Mage changed it)
+function Eats.Fee()
+	local c = char()
+	local f = c and tonumber(W.Plain(c.eatsFee))
+	if f and f >= 1 and f <= EATS.MAX_FEE then return math.floor(f) end
+	return Eats.DEFAULT_FEE
+end
+
+-- Eats.SetFee(copper) -> true, or false for no fee, a negative one or one over the limit
+function Eats.SetFee(copper)
+	copper = tonumber(copper)
+	if not copper or copper < 1 or copper > EATS.MAX_FEE then return false end
+	local c = char()
+	if not c then return false end
+	copper = math.floor(copper)
+	c.eatsFee = copper ~= Eats.DEFAULT_FEE and copper or nil
+	W.Fire("EATS", "mage")
+	return true
+end
+
+function Eats.Delivering() return delivering end
+
+-- the zone's map id (nil when the game does not say)
+local function myMap()
+	local ok, m = pcall(W.MyPosition)
+	m = ok and W.Plain(m) or nil
+	return type(m) == "number" and m or nil
+end
+
+-- the title rank 0-6 (Eats.Titles, when it is there; else 0)
+local function rank()
+	local fn = Eats.TitleRank
+	if type(fn) ~= "function" then return 0 end
+	local ok, r = pcall(fn)
+	r = ok and tonumber(W.Plain(r)) or nil
+	if not r then return 0 end
+	return math.max(0, math.min(6, math.floor(r)))
+end
+
+local function beacon(on)
+	return { on = on, faction = W.Faction(), water = Eats.StockField("water"), food = Eats.StockField("food"),
+		fee = Eats.Fee(), map = myMap() or 0, rank = rank() }
+end
+
+local function sendBeacon(on)
+	local t = beacon(on)
+	if t.faction ~= "H" and t.faction ~= "A" then return false end
+	return Eats.SendBeacon(t)
+end
+
+-- once a second: the beacon when it is due (off the network it is tried again next second)
+local function tick()
+	if not delivering then return end
+	if not (Eats.IsOn() and Eats.SignedUp()) then
+		delivering, nextAt = false, nil
+		W.Fire("EATS", "delivering")
+		return
+	end
+	local t = clock()
+	if nextAt and t < nextAt then return end
+	if sendBeacon(true) then
+		-- (on time: the next one a whole period after this one was due, so the rhythm does not drift by the tick)
+		if nextAt and t - nextAt < EATS.BEACON_EVERY then nextAt = nextAt + EATS.BEACON_EVERY else nextAt = t + EATS.BEACON_EVERY end
+	end
+end
+Mod.tick = tick
+
+-- Delivering ends (a click, Eats switched off): no more beacons; the "on 0" beacon tells the buyers at once
+local function stop()
+	if not delivering then return end
+	delivering, nextAt = false, nil
+	sendBeacon(false)
+	W.Fire("EATS", "delivering")
+end
+
+-- Eats.SetDelivering(on) -> true, or false and why: "off" (Eats is not on), "class", "signup" (not signed up), "combat".
+-- Going off always works.
+function Eats.SetDelivering(on)
+	if not on then
+		stop()
+		return true
+	end
+	if delivering then return true end
+	if not Eats.IsOn() then return false, "off" end
+	if not Eats.IsMage() then return false, "class" end
+	if not Eats.SignedUp() then return false, "signup" end
+	if W.InCombat() then return false, "combat" end
+	delivering, nextAt = true, nil
+	tick()
+	W.Fire("EATS", "delivering")
+	return true
+end
+
+-- buyer: drop couriers whose last beacon is older than EATS.COURIER_TTL
+local function prune()
+	local t = clock()
+	for k, c in pairs(couriers) do
+		if t - c.at > EATS.COURIER_TTL then
+			couriers[k] = nil
+			courierCount = courierCount - 1
+		end
+	end
+end
+
+-- buyer: a beacon heard (Eats.Net checked it; sender as the game reported it)
+local function heardBeacon(b, sender)
+	local key = sender and sender.key
+	if not key or key == W.Key(W.Me()) then return end
+	local fac = W.Faction()
+	if fac ~= "" and b.faction ~= fac then return end
+	if not b.on then
+		if couriers[key] then
+			couriers[key] = nil
+			courierCount = courierCount - 1
+			W.Fire("EATS", "couriers")
+		end
+		return
+	end
+	if not couriers[key] then
+		prune()
+		if courierCount >= EATS.MAX_COURIERS then return end
+		courierCount = courierCount + 1
+	end
+	couriers[key] = { key = key, name = sender.name, addr = sender.addr, map = b.map, water = b.water, food = b.food,
+		fee = b.fee, rank = b.rank, at = clock() }
+	W.Fire("EATS", "couriers")
+end
+Eats.On("E", heardBeacon)
+
+-- Eats.Couriers() -> the Mages heard, newest first: { { key, name, map, sameZone, water, food (count or "r"), fee, rank,
+-- age } }. Empty while Eats is not on. (Positions are never in a beacon: sameZone is the rough distance there is.)
+function Eats.Couriers()
+	if not Eats.IsOn() then return {} end
+	prune()
+	local out, t, here = {}, clock(), myMap()
+	for _, c in pairs(couriers) do
+		out[#out + 1] = { key = c.key, name = c.name, map = c.map, sameZone = c.map ~= nil and c.map == here,
+			water = c.water, food = c.food, fee = c.fee, rank = c.rank, age = math.max(0, t - c.at) }
+	end
+	table.sort(out, function(a, b)
+		if a.age ~= b.age then return a.age < b.age end
+		return a.key < b.key
+	end)
+	return out
+end
+
+W.Listen("EATS", function(what)
+	if what ~= "off" then return end
+	-- (Eats is off now: Eats.Safe may refuse to run once the error budget is spent, so this is W.Safe)
+	W.Safe("eats off", function()
+		couriers, courierCount = {}, 0
+		if delivering then
+			delivering, nextAt = false, nil
+			if not Eats.broken then sendBeacon(false) end
+			W.Fire("EATS", "delivering")
+		end
+	end)
+end)
+
+W.OnLogin(function() W.Every(1, function() Eats.Safe("beacon", tick) end) end)
