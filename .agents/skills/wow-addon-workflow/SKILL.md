@@ -68,5 +68,8 @@ Keep the whole round short: about 20 to 45 minutes, not hours.
 - The maintainer uploads the zip to CurseForge and makes the GitHub release. Contributors and tools never publish, upload or push to main.
 - CurseForge page HTML is a whitelist (div/section/img/iframe, limited inline styles); images go in the project's Media tab.
 
+### Everything public is for players only (the maintainer, 5 Dec 2026 06:20: "everything we post on discord must be customer facing, they shouldnt see stuff like that")
+Every Discord post or edit (bot, webhook, release feed, pinned and welcome posts), GitHub release notes, the website and store page text is read by players. It must never contain: instructions meant for the maintainer ("Paste everything below the line", "Keep it in step with ..."), file names or paths, job, PR or commit numbers, branch names, gate or check lines, "Maintainer notes", internal tool or model names, or text cut off mid-list ("Fixed ..."). Before anything goes out, read the exact final text as a player who has never seen the repository would; if a line would puzzle them, cut it. Release texts keep the player part separate from the maintainer's notes, and only the player part is published (2.5.3's GitHub release and Discord post went out with the CurseForge paste header and a cut-off list). Automated posts get a test that fails on such text. If a bad post still goes out: edit it in place at once (no second post, no ping) and tell the maintainer.
+
 ## 7. Other addons
 For another WoW Forever addon with no tests, write its promises from its README and changelog first, then test those in a fake game like this one. Copy and adapt the harness and the check scripts; do not reinvent them.

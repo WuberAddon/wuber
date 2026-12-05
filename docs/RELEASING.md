@@ -63,7 +63,7 @@ The zip holds the folder `Wuber/` only. These stay in the repository and never g
 
 ## Publish
 1. Upload the zip and the changelog to CurseForge (maintainer only), and paste `release/curseforge-page.html` if the page changed.
-2. Create the GitHub release from the tag with the same zip and changelog.
+2. Create the GitHub release from the tag with the same zip and changelog. Only the player part of the release text is published: see "Everything public is for players only" in `AGENTS.md`.
 3. Check the CurseForge page links to this repository and that the download installs.
 
 ## Placeholders to fill before publishing
