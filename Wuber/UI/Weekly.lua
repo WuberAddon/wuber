@@ -6,8 +6,9 @@
 --   the pop-up off; the button still works.
 -- API: Mod.Lines, Mod.Due, Mod.Show, Mod.Hide, Mod.Card, Mod.Shown, Mod.Block, Mod.Note, Mod.Button, Mod.KEEP
 --   Lines(week, rank) -> the card's lines (headings and rows; only what Wuber can back). Due() -> the time inside the week
---   whose card is due now, or nil (an empty week is marked seen quietly). Show(which) shows the card: "last" (the week
---   before this one) or "this" (this week so far); true when it shows. Block() -> the first rule that holds the pop-up back.
+--   whose card is due now, or nil (an empty week is marked seen quietly). Show(which[, demo]) shows the card: "last" (the
+--   week before this one) or "this" (this week so far); demo = { week, rank } gives the numbers instead (the layout sweep's
+--   scene); true when it shows. Block() -> the first rule that holds the pop-up back.
 --   Note() records this character's verified summon count for this week (the per-week bucket). Button(parent) -> the
 --   Show my week button (UI.Rider.Trips places it).
 -- Internals: rankFor, bucket, prune, buildCard, layout, place, close, try, schedule
@@ -294,9 +295,10 @@ end
 
 -- Show("last" | "this"): the card for the week before this one, or for this week so far (no rules checked: the button
 -- and the tests use it); true when it shows
-function Mod.Show(which)
+function Mod.Show(which, demo)
 	which = which == "last" and "last" or "this"
-	local wk, rank = weekFor(which)
+	local wk, rank
+	if type(demo) == "table" then wk, rank = demo.week, demo.rank else wk, rank = weekFor(which) end
 	if not wk then return false end
 	local c = buildCard()
 	st.which = which

@@ -653,13 +653,17 @@ local function fillRound8(top)
 	else
 		tr.rain:Hide()
 	end
-	if tr.week then
-		tr.week:ClearAllPoints()
-		tr.week:SetPoint("TOPLEFT", tr.content, "TOPLEFT", PAD, -top)
-		tr.week:Show()
-		top = top + 52
-	end
 	return top
+end
+
+-- (2.6.0) the Show my week button (UI.Weekly), a row of its own under the medals and above the trip history (the page
+-- above it keeps its place). Returns the next free y.
+local function placeWeek(top)
+	if not tr.week then return top end
+	tr.week:ClearAllPoints()
+	tr.week:SetPoint("TOPLEFT", tr.content, "TOPLEFT", PAD, -top)
+	tr.week:Show()
+	return top + 52
 end
 
 local function fillMilestones(top)
@@ -967,7 +971,7 @@ function UI.UpdateTrips()
 			tr.side.scrollMax = 0
 			tr.side.scrollTarget = 0
 		end
-		tr.histTop = top + (tr.wide and 10 or 0)
+		tr.histTop = placeWeek(top + (tr.wide and 10 or 0))
 		height = fillHistory(tr.histTop)
 	elseif tr.wide then
 		tr.tray:Show()
@@ -983,13 +987,13 @@ function UI.UpdateTrips()
 		sd.clip:SetHeight(math.max(10, room))
 		sd.scrollMax = math.max(0, sideH - WIDE.top - room)
 		sd.scrollTarget = math.max(0, math.min(sd.scrollMax, sd.scrollTarget or 0))
-		height = fillHistory(top + 10)
+		height = fillHistory(placeWeek(top + 10))
 	else
 		tr.tray:Show()
 		tr.grid:Show()
 		local gridH = fillMilestones(top)
 		tr.gridTop = top + 50
-		tr.histTop = top + 50 + gridH + 6 + 20
+		tr.histTop = placeWeek(top + 50 + gridH + 6 + 20)
 		height = fillHistory(tr.histTop)
 	end
 	tr.content:SetHeight(height)

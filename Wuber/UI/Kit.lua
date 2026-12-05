@@ -671,7 +671,8 @@ function UI.MayOpen(what)
 	if skip.other then return true end
 	local mine = GATE.rank[what] or (#GATE.order + 1)
 	for _, name in ipairs(GATE.order) do
-		if name ~= what and GATE.rank[name] <= mine and GATE.up[name]() then return false, "other", name end
+		local up = GATE.up[name] -- (2.6.0) a name with no "is it up" answer (the toast: the weekly card asks UI.ToastShowing itself) is skipped
+		if name ~= what and GATE.rank[name] <= mine and up and up() then return false, "other", name end
 	end
 	return true
 end
