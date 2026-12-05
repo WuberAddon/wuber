@@ -145,3 +145,33 @@ test("Theme flow: a filling part takes the rest of its line; align RIGHT ends ea
 	eq(math.floor(y:GetWidth() + 0.5), 242, "the filler takes 300 - 50 - 8")
 	T.clean(w)
 end)
+
+-- the Drive console's status strip in Russian (the client's own font): the fare, the take and its ride count are whole
+local function stripIn(locale, spot, today)
+	local w = T.newWorld()
+	w:setLocale(locale)
+	local c = w:addClient("Flowlock", { spot = spot, class = "WARLOCK", money = 100000, locale = locale, languageOn = true,
+		allowMissing = not T.HAVE_UI })
+	T.settle(w)
+	local W = c.W
+	W.Drive.Shards = function() return 10 end
+	W.Drive.Today = function() return today[1], today[2] end
+	W.Driver.Today = W.Drive.Today
+	T.openDrive(c)
+	W.UI.ShowDrive("console")
+	w:advance(3)
+	return w, W, W.Driver.ui.console
+end
+local function whole(fs)
+	return ("%q w=%s sw=%s px=%s base=%s cut=%s"):format(tostring(fs:GetText()), tostring(fs:GetWidth()), tostring(fs:GetStringWidth()),
+		tostring(fs.wuberPx), tostring(fs.wuberBase), tostring(fs:IsTruncated()))
+end
+
+test("Theme flow: the Drive strip in Russian: the fare, the take and the ride count are whole (measured as the game draws them)", function()
+	local w, W, v = stripIn("ruRU", "Orgrimmar", { 7, 35000 })
+	local s = v.status
+	ok(not v.fare.text:IsTruncated(), "the fare is whole: " .. whole(v.fare.text))
+	ok(not s.gold:IsTruncated(), "the take is whole: " .. whole(s.gold))
+	ok(not s.rides:IsTruncated(), "the ride count is whole: " .. whole(s.rides))
+	T.clean(w)
+end)

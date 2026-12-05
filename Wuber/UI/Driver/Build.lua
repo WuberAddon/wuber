@@ -191,7 +191,8 @@ local function layStatus(v)
 	local function spare(fs)
 		if foreign and fs.wuberBase then
 			local ok, n = pcall(T.FitWidth, fs, fs.wuberText or S(fs:GetText()) or "")
-			if ok and tonumber(n) and tonumber(n) > 0 then return math.ceil(tonumber(n)) + 1 end
+			-- (the client's own font is measured by a stand-in offline and drawn by the game: a short count like "(7)" gets 4 spare)
+			if ok and tonumber(n) and tonumber(n) > 0 then return math.ceil(tonumber(n)) + (T.poppins == false and 4 or 1) end
 		end
 		return math.ceil(textW(fs) * 1.06) + 1
 	end
@@ -208,7 +209,7 @@ local function layStatus(v)
 		local px = (type(size) == "number" and size) or (size and T.SIZE[size]) or fs.wuberBase
 		if game then
 			local ok, n = pcall(T.FitWidth, fs, text)
-			if ok and tonumber(n) then return tonumber(n) * px / fs.wuberBase end
+			if ok and tonumber(n) then return tonumber(n) * px / fs.wuberBase + (T.poppins == false and 4 or 0) end
 		end
 		return T.MeasureText(text, px, fs.wuberWeight) * 1.06
 	end
@@ -272,6 +273,11 @@ local function layStatus(v)
 			local right = table.concat(words, " ", cut + 1)
 			local wid = math.max(left ~= "" and need(left, "caption") or 0, need(right, "caption"))
 			if not best or wid < best then best = wid end
+		end
+		-- (text fit) Chinese, Japanese and Korean break between any two letters, not only at spaces: two lines hold a little
+		-- over half the words
+		if #words <= 1 and plain:find("[\227-\237]") then
+			best = math.min(best or math.huge, need(plain, "caption") * 0.55)
 		end
 		twoNeed = math.ceil(best or 0) + 1 + 21
 		fw = math.min(fw, math.max(60, room))
