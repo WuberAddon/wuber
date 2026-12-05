@@ -5,6 +5,7 @@
 -- measures them. No new screen: the shots' runs are wrapped here (installed by tests/layout/extra_screens.lua), so the lab
 -- need not change and the probe gate sees the same screens (the line is not a control: a tip only). The demo summary is a
 -- shot stub (L.PhotoKit), which L.PhotoReset puts back before the next screen. Each scene checks itself: no line, no shot.
+-- Without a tour's shot stubs (the button suite's world) the shots stay exactly as the lab makes them.
 -- Returns install(L, W): wraps the shots, returns the ids it added (none).
 local X = {}
 
@@ -35,7 +36,8 @@ function X.install(L, W)
 				if r ~= true then return r end
 				local bz = w.BusyZones
 				if type(bz) ~= "table" then return r end
-				if shotStub(bz, "Summary", function() return demo end) == false then return "no shot stub (L.PhotoKit)" end
+				-- (outside a photo tour, as in the button suite's world, there is no shot stub: the shot stays as the lab made it)
+				if shotStub(bz, "Summary", function() return demo end) == false then return r end
 				local d = w.Driver
 				if type(d.RefreshNow) == "function" then d.RefreshNow() elseif type(d.Refresh) == "function" then d.Refresh(true) end
 				local v = type(d.ui) == "table" and d.ui.console
