@@ -234,6 +234,8 @@ local function drawStatus(sh, o, y)
 	local h = sh.holder
 	y = put(h, sh.status, Eats.StatusText(o) or "", y)
 	y = put(h, sh.what, Eats.RowsText(o.rows), y)
+	-- (UI.Eats.Handover) the hand-over strip under the status: "Type 50s", I got it, the stars
+	if type(Eats.DrawStrip) == "function" then y = Eats.DrawStrip(h, o, y) or y end
 	local live = o.state == "waiting" or o.state == "accepted"
 	y = put(h, sh.cancel, live, y)
 	y = put(h, sh.back, (not live), y)
@@ -245,6 +247,7 @@ function Eats.ShopDraw(card, holder, inner)
 	local sh = card.shop or buildShop(card, holder, inner)
 	local st = sh.st
 	hideAll(sh)
+	if type(Eats.DrawStrip) == "function" then Eats.DrawStrip(holder, nil) end -- (UI.Eats.Handover: hidden unless the status draws it)
 	local y = 0
 	local o = Eats.MyOrder()
 	if o and (o.state == "waiting" or o.state == "accepted" or o.id ~= st.dismissed) then
