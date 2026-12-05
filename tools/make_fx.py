@@ -23,6 +23,8 @@ Two kinds of art:
 Sheets (all power of two, at most 1024 x 1024; cell size includes the gutter):
     crown.tga        512x256   8x4 cells of 64, 32 frames, BLEND (a 72 degree turn: seamless)
     badges.tga       512x512   8x8 cells of 64, 6 badges x 10 frames (row-major), BLEND
+                     (2.6.0: the shipped badges.tga and title_emblems.tga are the flat phone art
+                     drawn by tools/make_media.py; running this writes the old 3D ones over them)
     portal_open.tga 1024x512   8x4 cells of 128, 32 frames, ADD (1.6 s at 20 fps)
     portal_loop.tga  512x512   4x4 cells of 128, 16 frames, ADD (seamless loop)
     arrival.tga     1024x512   8x4 cells of 128, 32 frames, ADD

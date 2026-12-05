@@ -25,12 +25,11 @@
 -- sees, also shows there and with emblems off (a forbidden plate is still skipped). One holder per visible Pioneer, pooled, at
 -- most 6. No text anywhere in a holder (the portal sprite, a ring texture and a glow); no Scale animation.
 --
--- The art: Wuber's own summoning portal, rendered in Blender like the founder's
--- crown (tools/emblem/: portal_blend.py, make_emblem.py): an open swirling vortex with a bright core,
--- a gold rune ring turning the other way, gold sparks and a soft glow, 32 frames of 128 px in a
--- 1024x512 atlas per colour (ATLAS: Media/fx/emblem.tga violet for riders, emblem_teal.tga for
--- Pioneer Drivers), the crown's grid. The 32 frames are one seamless loop (the six-fold ring's
--- 60-degree turn, the swirl's 120); the holder steps them with SetTexCoord at the look's spin (radians a second), held still
+-- The art (2.6.0, the flat phone look; tools/make_media.py): a clean disc, violet for riders and teal
+-- for Pioneer Drivers, with a white ring edge, a thin light edge on top and the portal swirl stroke,
+-- 32 frames of 128 px in a 1024x512 atlas per colour (ATLAS: Media/fx/emblem.tga violet for riders,
+-- emblem_teal.tga for Pioneer Drivers), the crown's grid. The 32 frames are one seamless loop: the
+-- swirl's whole turn (the disc stays still); the holder steps them with SetTexCoord at the look's spin (radians a second), held still
 -- when effects are off (FX.Mode, as the crown). Only if the atlas won't load is Wuber's flat ring.tga
 -- turned instead. The look (LOOKS 1-3: size, height, speed; default 2, the Orb, the author's pick) is
 -- picked with "/wuber emblem 1|2|3"; "/wuber emblem preview" shows the emblem over your own head
@@ -79,14 +78,14 @@ E.LOOKS = W.LWords(function() return {
 } end)
 local DEFAULT_LOOK = 2
 
--- The art: the crown's grid (Media/fx, made by tools/emblem/make_emblem.py). One file per colour;
--- frames run row by row; the 32 frames are one loop: a 60-degree turn of the portal's six-fold ring (turn).
+-- The art: the crown's grid (Media/fx, made by tools/make_media.py). One file per colour; frames run row
+-- by row; the 32 frames are one loop: the swirl's whole turn (turn, radians).
 E.ATLAS = {
 	rider = MEDIA .. "fx\\emblem", driver = MEDIA .. "fx\\emblem_teal",
-	w = 1024, h = 512, cell = 128, cols = 8, frames = 32, turn = math.pi / 3,
+	w = 1024, h = 512, cell = 128, cols = 8, frames = 32, turn = 2 * math.pi,
 }
 local A = E.ATLAS
-local HALO_ALPHA = 0.5  -- the art carries its own bloom: the glow behind is a soft lift only
+local HALO_ALPHA = 0.5  -- the glow behind the disc is a soft lift only
 
 -- Left, right, top, bottom of frame i (0-based, wraps) in the atlas (FX.Effects' frameCoords).
 function E.FrameCoords(i)

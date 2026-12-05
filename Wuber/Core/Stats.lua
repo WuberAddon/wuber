@@ -215,25 +215,26 @@ function W.RankOf(count)
 	return rung, W.RANKS[rung].title, nxt and nxt.at or nil
 end
 
--- Milestones: id, name, desc (how to earn it), icon (a Media file name), test(stats).
+-- Milestones: id, name, desc (how to earn it), icon (a Media file name: its white glyph, drawn on the round
+-- tile of its family, UI.MilestoneTile), test(stats).
 local function M(id, name, desc, icon, test)
 	return { id = id, name = name, desc = desc, icon = icon, test = test }
 end
 W.MILESTONES = W.LWords(function() return {
-	M("first", W.L["First Ride"], W.L["Take your first ride."], "ride", function(s) return s.rides >= 1 end),
-	M("rides5", W.L["5 Rides"], W.L["Take 5 rides."], "star", function(s) return s.rides >= 5 end),
-	M("rides10", W.L["10 Rides"], W.L["Take 10 rides."], "star", function(s) return s.rides >= 10 end),
-	M("rides25", W.L["25 Rides"], W.L["Take 25 rides."], "star", function(s) return s.rides >= 25 end),
-	M("rides50", W.L["50 Rides"], W.L["Take 50 rides."], "star", function(s) return s.rides >= 50 end),
-	M("rides100", W.L["100 Rides"], W.L["Take 100 rides."], "star", function(s) return s.rides >= 100 end),
-	M("explorer", W.L["Explorer"], W.L["Ride to 5 different places."], "pin", function(s) return s.places >= 5 end),
-	M("globetrotter", W.L["Globetrotter"], W.L["Ride to 10 different places."], "pin", function(s) return s.places >= 10 end),
-	M("worldwalker", W.L["World Walker"], W.L["Ride to 20 different places."], "pin", function(s) return s.places >= 20 end),
-	M("hoursaver", W.L["Hour Saver"], W.L["Save an hour of flying in total."], "radar", function(s) return s.saved >= 3600 end),
-	M("daysaver", W.L["Day Saver"], W.L["Save a whole day of flying in total."], "radar", function(s) return s.saved >= 86400 end),
-	M("loyal", W.L["Loyal"], W.L["Take 5 rides with the same driver."], "check", function(s) return s.favouriteCount >= 5 end),
-	M("nightowl", W.L["Night Owl"], W.L["Take a ride between midnight and 5 am."], "circle", function(s) return s.nightOwl end),
-	M("weekend", W.L["Weekend Warrior"], W.L["Ride on a Saturday and the Sunday after it."], "summon", function(s) return s.weekend end),
+	M("first", W.L["First Ride"], W.L["Take your first ride."], "ms_car", function(s) return s.rides >= 1 end),
+	M("rides5", W.L["5 Rides"], W.L["Take 5 rides."], "ms_5", function(s) return s.rides >= 5 end),
+	M("rides10", W.L["10 Rides"], W.L["Take 10 rides."], "ms_10", function(s) return s.rides >= 10 end),
+	M("rides25", W.L["25 Rides"], W.L["Take 25 rides."], "ms_25", function(s) return s.rides >= 25 end),
+	M("rides50", W.L["50 Rides"], W.L["Take 50 rides."], "ms_50", function(s) return s.rides >= 50 end),
+	M("rides100", W.L["100 Rides"], W.L["Take 100 rides."], "ms_100", function(s) return s.rides >= 100 end),
+	M("explorer", W.L["Explorer"], W.L["Ride to 5 different places."], "ms_pin", function(s) return s.places >= 5 end),
+	M("globetrotter", W.L["Globetrotter"], W.L["Ride to 10 different places."], "ms_pin", function(s) return s.places >= 10 end),
+	M("worldwalker", W.L["World Walker"], W.L["Ride to 20 different places."], "ms_pin", function(s) return s.places >= 20 end),
+	M("hoursaver", W.L["Hour Saver"], W.L["Save an hour of flying in total."], "ms_hourglass", function(s) return s.saved >= 3600 end),
+	M("daysaver", W.L["Day Saver"], W.L["Save a whole day of flying in total."], "ms_clock", function(s) return s.saved >= 86400 end),
+	M("loyal", W.L["Loyal"], W.L["Take 5 rides with the same driver."], "ms_heart", function(s) return s.favouriteCount >= 5 end),
+	M("nightowl", W.L["Night Owl"], W.L["Take a ride between midnight and 5 am."], "ms_moon", function(s) return s.nightOwl end),
+	M("weekend", W.L["Weekend Warrior"], W.L["Ride on a Saturday and the Sunday after it."], "ms_calendar", function(s) return s.weekend end),
 } end)
 
 -- Name, how to earn and icon for any milestone id, including level-ups "tier1".."tier3".
@@ -243,7 +244,7 @@ function W.MilestoneInfo(id)
 	end
 	local n = type(id) == "string" and tonumber(id:match("^tier(%d)$"))
 	if n and W.TIERS[n] then
-		return { id = id, name = W.Lf("%s rider", W.TIERS[n].name), icon = "badge",
+		return { id = id, name = W.Lf("%s rider", W.TIERS[n].name), icon = ({ "tier_bronze", "tier_silver", "tier_gold" })[n] or "badge",
 			desc = W.Lf("Take %s rides.", W.TIERS[n].at) }
 	end
 	return nil
