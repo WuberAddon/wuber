@@ -1,6 +1,6 @@
 -- Wuber Lab (developer only, never ship): AutoLayout2.lua, the second half of the Auto check's rows for the layout check's
 -- screens (see AutoLayout.lua for what they are and how they differ from the layout check's copies): the scenes of
--- tests/layout/sheet_states.lua, gf_b1_screens.lua, f3_j_screens.lua, clickers_offline_screens.lua, rider_wait_screens.lua, clickers_tab_screens.lua, dec_n_screens.lua, left_early_screens.lua, toast_fit_screens.lua, dec_r_screens.lua, rem_screens.lua, d4_d_screens.lua and gf_b2/gf_d_screens.lua,
+-- tests/layout/sheet_states.lua, gf_b1_screens.lua, f3_j_screens.lua, weekly_screens.lua, eats_screens.lua, clickers_offline_screens.lua, rider_wait_screens.lua, clickers_tab_screens.lua, dec_n_screens.lua, left_early_screens.lua, toast_fit_screens.lua, dec_r_screens.lua, rem_screens.lua, d4_d_screens.lua and gf_b2/gf_d_screens.lua,
 -- then pay_part (extra_screens.lua's; LAST on purpose: it leaves a ride under way, and a row after it that needs none, the tip
 -- card, would be skipped). lab/AUTO-COVERAGE.md has the table of ids.
 --
@@ -381,6 +381,121 @@ do
 				if M then pcall(M.Hide) end
 				restoreStage(W)
 			end })
+	end
+end
+
+---------------------------------------------------------------------------
+-- tests/layout/eats_screens.lua: the Wuber Eats card alone at Ride home's width (2.6.0: eats_card_one, eats_card_list,
+-- eats_card_sheet, eats_card_status); the Mages heard, the card's state and the order are shot stubs, the window shut and
+-- the driver's big button held away, as the weekly recap rows do. Nothing is sent: no row presses Order.
+---------------------------------------------------------------------------
+
+do
+	local MAGES = {
+		{ key = "mia-demo", name = "Miarosalind", map = 1423, sameZone = true, water = 20, food = "r", fee = 1500, rank = 12, age = 2 },
+		{ key = "tal-demo", name = "Talvenorith", map = 1453, sameZone = false, water = "r", food = 8, fee = 25000, rank = 3, age = 9 },
+	}
+	local shownWas, holder, shown
+	local function bigButtonDB(w)
+		local Cast = mod(w, "Drive.Cast")
+		return Cast and type(Cast.btnDB) == "function" and Cast.btnDB() or nil
+	end
+	local function clearStage(w)
+		w.db.coach = true
+		local Coach = mod(w, "UI.Coach")
+		if Coach and type(Coach.stopCoachForNow) == "function" then Coach.stopCoachForNow() end
+		if type(w.UI.Toggle) == "function" then pcall(w.UI.Toggle, false) end
+		for _, name in ipairs({ "UI.WhatsNew", "UI.InFlight", "UI.Weekly" }) do
+			local M = mod(w, name)
+			if M and type(M.Hide) == "function" then pcall(M.Hide) end
+		end
+		local b = bigButtonDB(w)
+		if type(b) == "table" then
+			if shownWas == nil then shownWas = (b.shown == nil) and "nil" or b.shown end
+			b.shown = false
+		end
+		local DR, D = w.Drive, w.Driver
+		if type(DR) == "table" and type(DR.Button) == "table" and type(DR.Button.Refresh) == "function" then pcall(DR.Button.Refresh) end
+		if type(D) == "table" then
+			if type(D.SyncMini) == "function" then pcall(D.SyncMini) end
+			if type(D.UpdateMini) == "function" then pcall(D.UpdateMini) end
+		end
+		local btn = type(DR) == "table" and DR.button
+		if type(btn) == "table" and type(btn.Hide) == "function" and not (type(btn.IsProtected) == "function" and btn:IsProtected()) then pcall(btn.Hide, btn) end
+	end
+	-- the card closed and put away, the big button's saved choice given back
+	local function putAway(w)
+		local card = shown
+		shown = nil
+		if type(card) == "table" then
+			card.isOpen, card.mageOpen, card.note = false, false, nil
+			local sh = card.shop
+			if type(sh) == "table" and type(sh.st) == "table" then
+				sh.st.mode, sh.st.mage, sh.st.water, sh.st.food, sh.st.note, sh.st.dismissed = "list", nil, 0, 0, nil, nil
+			end
+		end
+		if holder then pcall(holder.Hide, holder) end
+		if shownWas ~= nil and type(w) == "table" then
+			local b = bigButtonDB(w)
+			if type(b) == "table" then
+				if shownWas == "nil" then b.shown = nil else b.shown = shownWas end
+			end
+			shownWas = nil
+		end
+	end
+	local function haveEats(W)
+		local E = type(W) == "table" and W.Eats
+		return type(E) == "table" and type(E.HomeCard) == "function" and type(E.ShopDraw) == "function"
+	end
+	for _, v in ipairs({
+		{ "eats_card_one", "Wuber Eats card: one Mage delivering", { mages = 1 } },
+		{ "eats_card_list", "Wuber Eats card opened: two Mages, the picked Mage stopped delivering", { mages = 2, open = true } },
+		{ "eats_card_sheet", "Wuber Eats order sheet: water and food, the cap and the promise",
+			{ mages = 2, open = true, mage = MAGES[1].key, water = 4, food = 2 } },
+		{ "eats_card_status", "Wuber Eats card with an accepted order: the status, what was ordered, Cancel",
+			{ mages = 1, order = { id = "demo1", state = "accepted", mageName = MAGES[1].name, mage = MAGES[1].key,
+				rows = { { item = "w", stacks = 4 }, { item = "f", stacks = 2 } }, fee = 1500, at = 0 } } },
+	}) do
+		local o = v[3]
+		screen({ id = v[1], side = "rider", title = v[2],
+			need = gate("Wuber Eats card (UI.Eats.Card)", haveEats),
+			run = function(w)
+				local Eats = w.Eats
+				undo(function(W) putAway(W) end)
+				clearStage(w)
+				local mages = {}
+				for i = 1, o.mages do mages[i] = MAGES[i] end
+				if shotStub(Eats, "CardState", function() return "on" end) == false then return "no shot stub (L.PhotoKit)" end
+				shotStub(w.db, "eatsCard", true)
+				shotStub(w.db, "eatsOff", false)
+				shotStub(Eats, "IsOn", function() return true end)
+				shotStub(Eats, "Couriers", function() return mages end)
+				shotStub(Eats, "IsMage", function() return false end)
+				shotStub(Eats, "SilentText", function() return nil end)
+				shotStub(Eats, "MyOrder", function() return o.order end)
+				if not holder then
+					holder = CreateFrame("Frame", nil, UIParent)
+					holder:SetSize(10, 10)
+					holder:SetPoint("TOP", UIParent, "TOP", 0, -80)
+				end
+				holder:Show()
+				local Kit = mod(w, "UI.Kit")
+				local card = Eats.HomeCard(holder, Kit and tonumber(Kit.INNER) or 320)
+				if not (card and card:IsShown()) then return "the Wuber Eats card did not show" end
+				shown = card
+				card:ClearAllPoints()
+				card:SetPoint("TOP", holder, "TOP", 0, 0)
+				if o.open then
+					card.open(true)
+					local st = card.shop and card.shop.st
+					if not st then return "the card did not open the buyer's screens" end
+					st.mode, st.mage = "sheet", o.mage or "gone-demo" -- a Mage not heard any more: the list with its line
+					st.water, st.food = o.water or 0, o.food or 0
+					Eats.RefreshCard()
+				end
+				return true
+			end,
+			hide = function() putAway(L.W()) end })
 	end
 end
 

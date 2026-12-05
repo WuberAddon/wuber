@@ -2,9 +2,9 @@
 -- Purpose: Queue rows: what a row says (D.Describe, D.RowTip), what its clicks do (D.RowAction,
 --   D.RowClick, D.OpenMenu, raid rows), D.Row / D.PaintRow.
 -- API: D.STATE, D.Describe, D.RowTip, D.RowAction, D.RowClick, D.OpenMenu, D.RaidAction,
---   D.RaidRowClick, D.DescribeRaid, D.RaidTip, D.Row, D.LayRow, D.RideCount, D.PaintAgain,
+--   D.RaidRowClick, D.DescribeRaid, D.RaidTip, D.Row, D.FlatRow, D.LayRow, D.RideCount, D.PaintAgain,
 --   D.PaintRaidRow, D.PaintRow, D.RowArcane, D.Passphrase, D.RaincheckRide, D.GiveRaincheck, D.ToggleGetApp
--- Internals: layRow (design 3: the chips flow onto more lines and the row grows, r.grown / r.laidH; lists place
+-- Internals: paintOwes (look 2.6: "owes 50s" as a gold-tinted tag after the state words, console rows only), layRow (design 3: the chips flow onto more lines and the row grows, r.grown / r.laidH; lists place
 --   the next row by its height), textW, paintGetApp (the "Invite to Wuber" pill on a chat rider's row, made
 --   on first use; a tap only queues or cancels the whisper, the big button's next click sends it),
 --   SUMMON (forms), summonSays (2.4: the game's word on a rider's summon, DR.SummonSeen: "has the summon
@@ -421,9 +421,13 @@ function D.Row(parent, w)
 		end
 	end
 	r.holdTick = holdTick
-	safeScript(r, "OnEnter", function(self) self.bg:SetColor("hover") end)
+	safeScript(r, "OnEnter", function(self)
+		self.bg:SetColor("hover")
+		if self.flat then self.bg:SetShown(true) end
+	end)
 	safeScript(r, "OnLeave", function(self)
 		self.bg:SetColor("card")
+		if self.flat then self.bg:SetShown(false) end
 		holdStop(self)
 	end)
 	safeScript(r, "OnMouseDown", function(self, button)
@@ -456,6 +460,17 @@ function D.Row(parent, w)
 	-- (2.3) the app rider's passphrase, "· Violet Otter", made the first time one shows
 	r:Hide()
 	return r
+end
+
+-- (look 2.6) A row that sits in its list's own card (the console's queue, UI.Driver.Draw): no card of its own at
+-- rest, only the hover fill under the mouse (the press still paints that fill). D.FlatRow(r, false): its own card
+-- again (the raid list reuses the console's rows).
+function D.FlatRow(r, flat)
+	flat = flat ~= false
+	if (r.flat == true) == flat then return end
+	r.flat = flat or nil
+	r.bg:SetColor(flat and "hover" or (r.wuberOver and "hover" or "card"))
+	r.bg:SetShown(not flat or r.wuberOver == true)
 end
 
 -- room for the right-hand text before it is set, so T.Fit measures it at its base size, not
@@ -507,9 +522,23 @@ local function layRow(r)
 	local nw = math.min(textW(r.name), math.floor(room * 0.6))
 	r.name:SetWidth(math.max(20, nw))
 	r.what:SetWidth(math.max(20, room - nw))
+	-- (look 2.6) the "owes" tag (paintOwes): right after the state words on the name's line when it fits there whole,
+	-- clear of the Options button; else first in the chip flow under them. Never cut.
+	local owes = r.owes ~= nil and r.owes:IsShown()
+	local owesIn, owesX = false, 0
+	if owes then
+		local tw = N(r.owes:GetWidth()) or 60
+		local ww = math.ceil(need * 1.07)
+		local nameBox = math.max(20, nw)
+		if not stacked and nameBox + ww + 6 + tw <= room then
+			owesIn, owesX = true, x0 + nameBox + ww + 6
+			r.what:SetWidth(math.max(20, ww))
+		end
+	end
+	local owesFlow = owes and not owesIn and r.owes or false
 	local invite = r.getapp ~= nil and r.getapp:IsShown()
 	local pass = r.pass ~= nil and r.pass:IsShown()
-	local chips = invite or r.again:IsShown() or r.station:IsShown() or pass
+	local chips = invite or r.again:IsShown() or r.station:IsShown() or pass or owesFlow ~= false
 	-- the chip lines first (their count is the row's height): line 1 is the row's second line
 	local line, x = 1, x0
 	local full = wdt - 8
@@ -517,7 +546,7 @@ local function layRow(r)
 	local places
 	local function flow(limit) -- limit: where the first chip line ends
 		line, x, places = 1, x0, {}
-		for _, chip in ipairs({ r.station, r.again, r.getapp or false }) do
+		for _, chip in ipairs({ owesFlow, r.station, r.again, r.getapp or false }) do
 			if chip and chip:IsShown() then
 				local cw = N(chip:GetWidth()) or 60
 				if x + cw > limit and (x > x0 or limit < full) then
@@ -577,6 +606,7 @@ local function layRow(r)
 	put(r.name, "LEFT", x0, two and 9 or 0)
 	r.what:ClearAllPoints()
 	r.what:SetPoint("LEFT", r.name, "RIGHT", 0, 0)
+	if owesIn then put(r.owes, "LEFT", owesX, two and 9 or 0) end
 	for _, p in ipairs(places) do put(p[1], "LEFT", p[2], -11 - lift - (p[3] - 1) * CHIP_LINE) end
 	if pass then
 		put(r.pass, "LEFT", passX, -11 - lift - (passLine - 1) * CHIP_LINE)
@@ -584,6 +614,22 @@ local function layRow(r)
 	end
 end
 D.LayRow = layRow
+
+-- (look 2.6) "owes 50s" (D.Describe's right-hand words for a rider who landed and has not paid) as a small tag with a
+-- low gold fill and gold words, at the state words' size, made on first use: only on a row in the console's queue
+-- card (D.FlatRow); the floating mini console keeps the words at the row's right end. nil hides it.
+local function paintOwes(r, words)
+	if not words then
+		if r.owes then r.owes:Hide() end
+		return
+	end
+	if not r.owes then
+		r.owes = T.Tag(r, words, { fill = "gold", text = "gold", size = "sub", weight = "medium", h = 18, pad = 7 })
+		r.owes.fill:SetColor("gold", 0.18)
+	end
+	r.owes:SetTag(words)
+	r.owes:Show()
+end
 
 -- the station chip (2+ stations only)
 local function paintStation(r, place)
@@ -743,6 +789,7 @@ end
 
 function D.PaintRaidRow(r, row, t)
 	r.c, r.raidRow = row, true
+	paintOwes(r, nil)
 	paintAgain(r, nil)
 	paintGetApp(r, nil)
 	if D.RowArcane then D.RowArcane(r, nil) end -- (arcane fx) a raid row has no summoning circle
@@ -884,6 +931,9 @@ function D.PaintRow(r, c, t)
 	local forms = c.state == "lead" and leadForms(c, what, src) or SUMMON.forms[what] or { what } -- (2.4) the summon's forms
 	r.what:SetText(" · " .. forms[1])
 	roomRight(r)
+	local owes = r.flat and c.state == "arrived" and rc == "gold" and S(right) ~= nil and right ~= "" -- (look 2.6) the tag
+	paintOwes(r, owes and right or nil)
+	if owes then right = "" end -- the Options button keeps the right end
 	r.right:SetText(right or "")
 	r.right:SetTextColor(T.RGB(rc == "white" and "muted" or (rc or "muted")))
 	paintDisc(r, name, (c.state == "joined") and "accent" or colour)

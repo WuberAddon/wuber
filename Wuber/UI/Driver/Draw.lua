@@ -1,8 +1,10 @@
 -- Module: UI.Driver.Draw
 -- Purpose: Drawing the console each refresh: status, slot, controls, ready list, filter, queue, crew
---   chips, community strip, the "Your business" list at the page's end, drawConsole/drawProvider.
+--   names line ("You · Mia · Vex", "Taking turns") and chips, community strip, the "Your business" list at the page's end, drawConsole/drawProvider.
 -- API: D.RaidTonight, D.HERO_LOOK, D.SlotWords, D.FuelInfo, D.PaintFuel, D.ChipCount, D.WhisperWord
--- Internals: drawConsole, drawLeftEarly, drawFilter, drawProvider, layChips, slotWords, crewLocks, drawDanger, drawBusiness
+-- (2.6.0 look) the queue's card, the Group Finder card and the provider's request cards are flat (T.FlatCard with
+--   UI.Driver.Build's FLAT: see-through on the window's art, a 1 px "line" edge); the gold-edged cards keep their look.
+-- Internals: drawConsole, drawLeftEarly, drawFilter, drawNames/takingTurns (the Crew names line and its turn rule), queueCard/layCards (the queue's one card and its dividers), drawProvider, layChips, slotWords, crewLocks, drawDanger, drawBusiness
 -- Uses: UI.Driver.State, UI.Driver.Build
 -- Later: UI.Driver.Console (D.Refresh), UI.Driver.Raid (drawRaid, hideRaid), UI.Driver.Demand (drawLine, hideLine, List, D.DemandCard,
 --   drawBusy, hideBusy)
@@ -25,7 +27,7 @@ local Queue, ROW_GAP, ROW_H, RaidMode = StateMod.Queue, StateMod.ROW_GAP, StateM
 local S, SLOT_W, TOP_FIXED, call = StateMod.S, StateMod.SLOT_W, StateMod.TOP_FIXED, StateMod.call
 local dr, inCombat, money, now = StateMod.dr, StateMod.inCombat, StateMod.money, StateMod.now
 local safeScript, setShown, short = StateMod.safeScript, StateMod.setShown, StateMod.short
-local crewChip, layStatus = BuildMod.crewChip, BuildMod.layStatus
+local crewChip, layStatus, FLAT = BuildMod.crewChip, BuildMod.layStatus, BuildMod.FLAT
 local T = W.Theme
 local A = T.Animate
 
@@ -632,6 +634,60 @@ local function closeWords()
 	return W.L["You can close this window. The big button stays on screen and keeps hosting."]
 end
 
+-- (look 2.6) The queue's rows sit in one card (v.qcards[1], made in Build), with a 1 px "line" divider between
+-- two rows and no gap. A row that jumps below the list's bottom (drawQueue) starts a new card: more are made here.
+local function queueCard(v, k)
+	local card = v.qcards[k]
+	if not card then
+		card = CreateFrame("Frame", nil, v.scroll.content)
+		card.bg = T.Rounded(card, "card", 14, "BACKGROUND", 0)
+		T.FlatCard(card, card.bg, FLAT)
+		card.lines = {}
+		v.qcards[k] = card
+	end
+	return card
+end
+
+-- (look 2.6) A line that would straddle the bottom of the page's view starts below it instead (the fade says there is
+-- more, a scroll brings it in whole), as a rider row does (drawQueue): y where it starts, h its height.
+local function belowEdge(v, y, h)
+	local view = N(v.scroll:GetHeight()) or 0
+	if view > 0 and y < view - 0.5 and y + h > view + 0.5 then return view end
+	return y
+end
+
+local function hideCards(v, from)
+	for k = from, #v.qcards do v.qcards[k]:Hide() end
+end
+
+-- segs: { { top, bottom, rows = { row, ... } }, ... } in content units; one card round each, dividers between its rows
+local function layCards(v, segs)
+	local c = v.scroll.content
+	for k, sg in ipairs(segs) do
+		local card = queueCard(v, k)
+		local lvl = N(sg.rows[1]:GetFrameLevel()) or 1
+		card:SetFrameLevel(math.max(0, lvl - 1)) -- under the rows (they take the mouse; the card does not)
+		card:ClearAllPoints()
+		card:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -sg.top)
+		card:SetSize(SLOT_W, math.max(1, sg.bottom - sg.top))
+		for j = 2, #sg.rows do
+			local ln = card.lines[j - 1]
+			if not ln then
+				ln = T.Line(card, "line", nil, "ARTWORK")
+				card.lines[j - 1] = ln
+			end
+			ln:ClearAllPoints()
+			ln:SetPoint("TOPLEFT", sg.rows[j], "TOPLEFT", 12, 0)
+			ln:SetPoint("TOPRIGHT", sg.rows[j], "TOPRIGHT", -12, 0)
+			ln:SetHeight(1)
+			ln:Show()
+		end
+		for j = #sg.rows, #card.lines do card.lines[j]:Hide() end
+		card:Show()
+	end
+	hideCards(v, #segs + 1)
+end
+
 local function drawQueue(v, y, t)
 	local c = v.scroll.content
 	local all = Queue()
@@ -676,6 +732,7 @@ local function drawQueue(v, y, t)
 	end
 	if #list == 0 then
 		for _, r in ipairs(v.rows) do r:Hide() r.c = nil end
+		hideCards(v, 1)
 		v.more:Hide()
 		v.coach:Hide()
 		v.empty:ClearAllPoints()
@@ -752,26 +809,37 @@ local function drawQueue(v, y, t)
 		row:SetHeight(QROW_H)
 		v.rows[i] = row
 	end
+	local segs, seg = {}, nil
 	for i = 1, math.max(MAX_ROWS, #v.rows) do
 		local r = v.rows[i]
 		if i <= n then
+			D.FlatRow(r) -- (look 2.6) the card below is the rows' fill
 			D.PaintRow(r, list[i], t)
-			-- (2.3.2, S6; r19 tour 43: or the PvP warning) with the demand line above, a row that would straddle the bottom of the list (cut in
-			-- half by the tab bar) starts below it instead: the fade says there is more, a scroll brings it in
+			-- (2.3.2, S6; r19 tour 43) a row that would straddle the bottom of the list (cut in half by the tab bar) starts below it
+			-- instead: the fade says there is more, a scroll brings it in. (look 2.6) Always now, not only under the demand line or
+			-- the PvP warning: the rows touch in one card, so a cut row cut the card, and a sheet over the console lay over half a row.
 			local view = N(v.scroll:GetHeight()) or 0
-			local card = (v.demand and v.demand:IsShown()) or (v.pvp and v.pvp:IsShown())
 			local rh = N(r:GetHeight()) or QROW_H -- (design 3) a row with a third line of chips is taller
-			if i > 1 and card and view > 0 and y < view - 2 and y + rh > view - 2 then
+			if i > 1 and view > 0 and y < view - 2 and y + rh > view - 2 then
 				y = view
+				seg = nil -- (look 2.6) a new card from here
 			end
 			r:ClearAllPoints()
 			r:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -y)
-			y = y + rh + QROW_GAP
+			if not seg then
+				seg = { top = y, rows = {} }
+				segs[#segs + 1] = seg
+			end
+			seg.rows[#seg.rows + 1] = r
+			y = y + rh -- (look 2.6) rows touch: a divider, not a gap, between them
+			seg.bottom = y
 		else
 			r:Hide()
 			r.c = nil
 		end
 	end
+	layCards(v, segs)
+	if n > 0 then y = y + QROW_GAP end -- the gap under the card, as under the last row before
 	if #list > n then
 		v.more:ClearAllPoints()
 		v.more:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -y)
@@ -822,6 +890,82 @@ local function layChips(pool, parent, list, y, turn)
 	return rowY + 36
 end
 
+-- (look 2.6) Whether the crew's summoners take turns, for the "Taking turns" words on the Crew names line. The rule
+-- (Drive.Service): with a main caster (DR.MainCaster: me, a named Warlock or the first ticked summoner) the next
+-- summon goes down DR.CastOrder to the first summoner who can cast (DR.MayCast names that turn, the star on the
+-- chips), so two or more summoners in that order (at my station when there are several) take turns. "Whoever clicks"
+-- (no main caster) has no turn, and one summoner alone has nobody to take turns with.
+local function takingTurns()
+	if not dr("MainCaster") then return false end
+	local _, turn = dr("MayCast")
+	if turn == nil then return false end
+	local place = dr("MultiStation") and dr("MyStation") or nil
+	local order = dr("CastOrder", place)
+	return type(order) == "table" and #order >= 2
+end
+
+-- (look 2.6) One line under the Crew heading: the crew's names, me first ("You · Mia · Vex"), and "Taking turns" at
+-- its right when takingTurns(). The names wrap (never cut); when they do not fit beside "Taking turns" it moves
+-- under them. Made on first use. Returns the y under the line.
+local function drawNames(v, crew, y)
+	local c = v.scroll.content
+	if not v.crewNames then
+		v.crewNames = T.Text(c, "caption", "muted", "LEFT", "regular")
+		D.WrapLines(v.crewNames, 4)
+		local b = CreateFrame("Frame", nil, c)
+		b:SetHeight(16)
+		b.label = T.Text(b, "caption", "glow", "RIGHT", "medium")
+		b.label:SetPoint("RIGHT", b, "RIGHT", 0, 0)
+		b.label:SetText(W.L["Taking turns"])
+		b:EnableMouse(true)
+		T.Tip(b, W.L["Taking turns"], W.L["Your summoners cast one after another: the star on a chip shows whose turn is next."])
+		v.crewTurns = b
+	end
+	local names = {}
+	for _, m in ipairs(crew) do names[#names + 1] = m.key == W.myKey and W.L["You"] or short(m.name) end
+	local text = table.concat(names, " · ")
+	local fs, b = v.crewNames, v.crewTurns
+	local full = SLOT_W - 8
+	local turns = takingTurns()
+	local tw = turns and (math.ceil(T.TextWidth(b.label, W.L["Taking turns"]) * 1.07) + 2) or 0
+	if turns then
+		b:SetWidth(tw)
+		b.label:SetWidth(tw)
+	end
+	fs:SetWidth(full)
+	fs:SetText(text)
+	local need = math.ceil(T.TextWidth(fs, text) * 1.07)
+	local beside = turns and need <= full - tw - 12
+	if beside then fs:SetWidth(full - tw - 12) end
+	local h = math.max(14, math.ceil(N(T.Try(fs, "GetStringHeight")) or 14))
+	-- never cut by the view's bottom edge: a line that would straddle it starts below it (belowEdge)
+	y = belowEdge(v, y, h)
+	fs:ClearAllPoints()
+	fs:SetPoint("TOPLEFT", c, "TOPLEFT", PAD + 4, -y)
+	fs:Show()
+	if turns then
+		b:ClearAllPoints()
+		b:SetPoint("TOPRIGHT", c, "TOPRIGHT", -(PAD + 4), -(beside and y or (y + h + 2)))
+		b:Show()
+		if not beside then
+			local y2 = belowEdge(v, y + h + 2, 16) -- (under the names: the same rule for its own line)
+			b:ClearAllPoints()
+			b:SetPoint("TOPRIGHT", c, "TOPRIGHT", -(PAD + 4), -y2)
+			h = y2 + 16 - y
+		end
+	else
+		b:Hide()
+	end
+	return y + h + 6
+end
+
+local function hideNames(v)
+	if v.crewNames then
+		v.crewNames:Hide()
+		v.crewTurns:Hide()
+	end
+end
+
 local function drawCrew(v, y)
 	local c = v.scroll.content
 	local crew = {}
@@ -832,6 +976,7 @@ local function drawCrew(v, y)
 	if #crew == 0 then
 		v.crewHead:Hide()
 		v.shards:Hide()
+		hideNames(v)
 		for _, b in ipairs(v.chips) do b:Hide() end
 		return y
 	end
@@ -846,12 +991,14 @@ local function drawCrew(v, y)
 	local total = D.CrewShards(crew) -- (round 13, I10) the chips' own counts added up
 	v.shards:SetText(total and W.Plural(total, "%d shard in the team", "%d shards in the team") or "")
 	v.shards:Show()
-	y = y + 24
+	y = drawNames(v, crew, y + 24)
 	return layChips(v.chips, c, crew, y, turn) + 8
 end
 
 local function hideSell(v)
 	for _, f in ipairs({ v.qhead, v.qcount, v.empty, v.coach, v.crewHead, v.shards }) do f:Hide() end
+	hideCards(v, 1)
+	hideNames(v)
 	if v.closeTip then v.closeTip:Hide() end
 	if v.empty.pulse.running then v.empty.pulse:Stop() end
 	for _, b in ipairs(v.chips) do b:Hide() end
@@ -945,6 +1092,7 @@ local function drawGroupFinder(v, y)
 	if not card then
 		local w = SLOT_W - 2 * GF_PAD
 		card = T.Card(v.scroll.content, SLOT_W, 100, { colour = "card", radius = 14, shadow = false })
+		T.FlatCard(card, card.bg, FLAT)
 		card.status = T.Para(card, "body", "white", w, "medium")
 		card.status:SetPoint("TOPLEFT", card, "TOPLEFT", GF_PAD, -GF_PAD)
 		card.list = T.Pill(card, WD.listButton, "dark", w, GF_PILL_H)
@@ -984,7 +1132,7 @@ end
 
 -- (design round 2, item 11) "Your business" at the end of the page, after the riders: the quiet heading, then the
 -- one card of rows (built by UI.Driver.Build). "Blocked (2)" in the row's words; a helper has no Messages or Blocked.
-local BUSINESS = { above = 16, head = 13, foot = 12 }
+local BUSINESS = { above = 16, head = 13, foot = 12, least = 8 } -- least: the smallest space above the heading (drawBusiness)
 local function drawBusiness(v, y)
 	local g, links = v.business, v.links
 	local n = 0
@@ -1015,6 +1163,18 @@ local function drawBusiness(v, y)
 	-- the page scrolls: what comes next simply follows, and the view's bottom edge may cut a row (the fade says more)
 	local lead = BUSINESS.head + (N(v.businessHead.gap) or 8)
 	local top = y + BUSINESS.above
+	-- (look 2.6) the heading itself is never cut by the view's bottom edge (its rows may be, as before). It hangs from the
+	-- list's top: its bottom at top + head, its own height above that (taller in some fonts). One that would straddle the
+	-- edge is pulled up first, the space above it shrunk down to BUSINESS.least, so it sits whole inside the view; only when
+	-- that is not enough does it start below the edge (belowEdge).
+	local hh = math.max(BUSINESS.head, math.ceil(N(T.Try(v.businessHead, "GetStringHeight")) or 0), math.ceil(N(T.Try(v.businessHead, "GetHeight")) or 0))
+	local hTop = top + BUSINESS.head - hh
+	local moved = belowEdge(v, hTop, hh)
+	if moved ~= hTop then
+		local view = N(v.scroll:GetHeight()) or 0
+		local need = hTop + hh - view + 1
+		if need <= BUSINESS.above - BUSINESS.least then top = top - need else top = top + (moved - hTop) end
+	end
 	y = top + lead
 	g:ClearAllPoints()
 	g:SetPoint("TOPLEFT", v.scroll.content, "TOPLEFT", PAD, -y)
@@ -1130,6 +1290,7 @@ local function drawConsole(v)
 		if wide then
 			v.crewHead:Hide()
 			v.shards:Hide()
+			hideNames(v)
 			for _, b in ipairs(v.chips) do b:Hide() end
 			if D.DrawConsoleSide then call(D.DrawConsoleSide, v, t) end
 		else
@@ -1191,6 +1352,7 @@ local function drawProvider(v)
 			card = CreateFrame("Frame", nil, v)
 			card:SetSize(SLOT_W, ROW_H)
 			card.bg = T.Rounded(card, "card", 12, "BACKGROUND", 0)
+			T.FlatCard(card, card.bg, FLAT)
 			card.name = T.Text(card, "body", "white", "LEFT", "bold")
 			card.name:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -7)
 			card.name:SetWidth(200)
