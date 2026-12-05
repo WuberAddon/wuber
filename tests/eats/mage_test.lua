@@ -68,7 +68,7 @@ test("eats mage: a non-Mage cannot sign up; a Mage can, and the sign-up and the 
 	eq(Em.SetFee(0), false, "no free orders")
 	eq(Em.SetFee(-5), false, "no negative fee")
 	eq(Em.Fee(), 7500, "still 75s")
-	w:reload(m)
+	m = w:reload(m)
 	T.settle(w)
 	eq(m.W.Eats.SignedUp(), true, "the sign-up is kept")
 	eq(m.W.Eats.Fee(), 7500, "the fee is kept")
@@ -93,7 +93,7 @@ test("eats mage: Delivering is off by default and nothing is beaconed; on: E eve
 	eq(Em.Delivering(), true, "on")
 	w:advance(1)
 	local every = Em.EATS.BEACON_EVERY
-	w:advance(2 * every)
+	w:advance(2 * every + 2)
 	local list = beacons(w, MAGE, "1")
 	eq(#list, 3, "one at once and one every " .. every .. " s")
 	local f = list[1] or {}

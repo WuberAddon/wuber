@@ -99,6 +99,8 @@ test("eats stock: nothing about stock is saved", function()
 	local w, m = one()
 	local Eats = m.W.Eats
 	if not (type(Eats) == "table" and type(Eats.SetReady) == "function") then ok(false, "Eats.SetReady is there") return end
+	local before = {}
+	for _, k in ipairs(E.keys(m.W.db)) do before[k] = true end
 	Eats.SignUp()
 	Eats.SetReady("water", true)
 	Eats.SetDelivering(true)
@@ -107,7 +109,7 @@ test("eats stock: nothing about stock is saved", function()
 	Eats.ItemName(5350)
 	w:advance(65)
 	for _, k in ipairs(E.keys(m.W.db)) do
-		local low = k:lower()
+		local low = before[k] and "" or k:lower() -- (only keys the Eats actions added)
 		ok(not (low:find("stock", 1, true) or low:find("ready", 1, true) or low:find("bag", 1, true)
 			or low:find("water", 1, true) or low:find("food", 1, true) or low:find("deliver", 1, true)), "saved key " .. k)
 	end

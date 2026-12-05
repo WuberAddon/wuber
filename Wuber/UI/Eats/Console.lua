@@ -1,16 +1,200 @@
 -- Module: UI.Eats.Console
--- Purpose: Wuber Eats (2.6.0). The Mage console screen. Empty for now: laid down with the other Eats files so the
---   one full game restart comes with the first Eats release; it is filled by a later change.
--- API: (none yet)
--- Internals: (none)
--- Uses: Eats.Core, Eats.Switch
--- Later: (none)
--- Events: (none)
+-- Purpose: The Mage console of Wuber Eats (2.6.0): sign-up, Delivering on/off, the stock rows (counts from the bags, or
+--   the Water ready / Food ready toggles when no conjured id was found, design U1), the fee box, and five empty, named
+--   holder frames later screens fill (console.offer, console.handover, console.track, console.advert, console.title).
+--   Fit rule from the start: every label is a T.Para line (wraps, the console grows) or a full-width T.Pill (T.Box bound);
+--   no typed width on a translated label. Every button refuses in combat ("After combat").
+-- API: Eats.Console, Eats.RefreshConsole, Eats.CONSOLE_WORDS
+-- Internals: WORDS, PAD, GAP, HOLDERS, consoles, build, line, place, stockLine, refuse, click, commitFee, draw, redraw
+-- Uses: Eats.Core, Eats.Switch, Eats.Items, Eats.Net, Eats.Mage
+-- Later: UI.Eats.Shop (opens the console for a Mage), Eats.Order / Handover / Track / Advert / Titles (fill the holders)
+-- Events: listens Listen EATS, Listen SETTINGS, PLAYER_REGEN_ENABLED; fires (none)
 -- Standalone: no
--- Test: tests/eats/switch_test.lua
+-- Test: tests/eats/mage_test.lua
 -- From: new in Wuber 2.6.0
 --
 local _, W = ...
 local Eats = W.Mod("Eats.Core")
-local Mod = W.Module("UI.Eats.Console", { "Eats.Core", "Eats.Switch" })
+local Mod = W.Module("UI.Eats.Console", { "Eats.Core", "Eats.Switch", "Eats.Items", "Eats.Net", "Eats.Mage" })
 if not Eats.ENABLED then return end
+local T = W.Theme
+
+local PAD, GAP = 14, 8
+local HOLDERS = { "offer", "handover", "track", "advert", "title" }
+
+local WORDS = W.LWords(function() return {
+	signup = W.L["Sign up as a Mage courier"], -- drawn on a full-width T.Pill (T.Box: grows, then wraps)
+	on = W.L["Delivering: on"], -- drawn on a full-width T.Pill (T.Box: grows, then wraps)
+	off = W.L["Delivering: off"], -- drawn on a full-width T.Pill (T.Box: grows, then wraps)
+	water = W.L["Water ready"], -- drawn on a full-width T.Pill (T.Box: grows, then wraps)
+	food = W.L["Food ready"], -- drawn on a full-width T.Pill (T.Box: grows, then wraps)
+	fee = W.L["Fee per order"], -- drawn by a T.Para line (wraps; the console grows)
+	combat = W.L["After combat"], -- drawn by a T.Para line (wraps; the console grows)
+	unavailable = W.L["Wuber Eats is unavailable on this client"], -- drawn by a T.Para line (wraps; the console grows)
+	off2 = W.L["Wuber Eats is off (Settings)"], -- drawn by a T.Para line (wraps; the console grows)
+} end)
+Eats.CONSOLE_WORDS = WORDS
+
+local consoles = {} -- every console made (one per holder), redrawn on EATS and SETTINGS
+
+-- a click in combat: refused, the console says so until combat ends
+local function refuse(con)
+	if not W.InCombat() then return false end
+	con.combat = true
+	Eats.RefreshConsole()
+	return true
+end
+
+local function click(con, what)
+	if refuse(con) then return end
+	if what == "signup" then
+		Eats.SignUp()
+	elseif what == "deliver" then
+		Eats.SetDelivering(not Eats.Delivering())
+	elseif what == "water" or what == "food" then
+		Eats.SetReady(what, not Eats.Ready(what))
+	end
+	Eats.RefreshConsole()
+end
+
+local function commitFee(con, text)
+	if refuse(con) then return end
+	local copper = W.ParseMoney(text)
+	if copper then Eats.SetFee(copper) end
+	Eats.RefreshConsole()
+end
+
+local function pill(con, inner, text, what)
+	local b = T.Pill(con, text, "dark", inner, 40)
+	b:SetScript("OnClick", function() Eats.Safe("console " .. what, click, con, what) end)
+	b:Hide()
+	return b
+end
+
+local function build(holder, width)
+	local con = T.Card(holder, width, 60, { colour = "card" })
+	local inner = width - 2 * PAD
+	con.width = width
+	con.status = T.Para(con, "sub", "muted", inner)
+	con.signup = pill(con, inner, WORDS.signup, "signup")
+	con.deliver = pill(con, inner, WORDS.off, "deliver")
+	con.waterLine = T.Para(con, "body", "white", inner)
+	con.waterReady = pill(con, inner, WORDS.water, "water")
+	con.foodLine = T.Para(con, "body", "white", inner)
+	con.foodReady = pill(con, inner, WORDS.food, "food")
+	con.feeLabel = T.Para(con, "sub", "muted", inner, "medium")
+	con.fee = T.Field(con, 160, 32, { max = 16, get = function() return W.Money(Eats.Fee()) end,
+		onCommit = function(text) Eats.Safe("fee", commitFee, con, text) end })
+	con.fee:Hide()
+	-- the holders later screens fill (empty and hidden until then)
+	for _, name in ipairs(HOLDERS) do
+		local f = CreateFrame("Frame", nil, con)
+		f:SetSize(inner, 1)
+		f:Hide()
+		con[name] = f
+	end
+	con:Hide()
+	return con
+end
+
+-- one T.Para line under the last: shown with its text, or hidden; returns the y below it
+local function line(con, fs, text, y)
+	if not text or text == "" then
+		fs:Hide()
+		return y
+	end
+	fs:ClearAllPoints()
+	fs:SetPoint("TOPLEFT", con, "TOPLEFT", PAD, -y)
+	fs:SetPoint("TOPRIGHT", con, "TOPRIGHT", -PAD, -y) -- (both sides: the line wraps inside the console)
+	local h = fs:SetPara(text)
+	fs:Show()
+	return y + h + GAP
+end
+
+-- a frame (pill, field, holder) under the last, or hidden; returns the y below it
+local function place(con, f, shown, y)
+	if not shown then
+		f:Hide()
+		return y
+	end
+	f:ClearAllPoints()
+	f:SetPoint("TOPLEFT", con, "TOPLEFT", PAD, -y)
+	f:Show()
+	return y + (tonumber((f:GetHeight())) or 0) + GAP
+end
+
+-- the words of a stock row: the item's name (the game's, or "Conjured water" / "Conjured food") and the count or "Ready now"
+local function stockLine(s, kind)
+	local id = Eats.ITEMS[kind][1]
+	for _, r in ipairs(s.rows) do if r.kind == kind then id = r.id end end
+	local amount = Eats.StockText(kind)
+	local name = Eats.ItemName(id) or ""
+	if amount == "" then return name end
+	return name .. "  " .. amount
+end
+
+local function draw(con)
+	local y = PAD
+	local on = Eats.IsOn()
+	local signed = on and Eats.SignedUp()
+	local s = signed and Eats.Stock() or nil
+	if not on then
+		local state, why = Eats.State()
+		y = line(con, con.status, state == "off" and WORDS.off2 or (why == "error" and Eats.CARD_WORDS and Eats.CARD_WORDS.broken) or WORDS.unavailable, y)
+	else
+		y = line(con, con.status, con.combat and WORDS.combat or nil, y)
+	end
+	y = place(con, con.signup, on and not signed, y)
+	if signed then
+		con.deliver:SetLabel(Eats.Delivering() and WORDS.on or WORDS.off)
+		con.deliver:SetStyle(Eats.Delivering() and "violet" or "dark")
+	end
+	y = place(con, con.deliver, signed, y)
+	y = line(con, con.waterLine, signed and stockLine(s, "water") or nil, y)
+	if signed then con.waterReady:SetStyle(Eats.Ready("water") and "violet" or "dark") end
+	y = place(con, con.waterReady, signed and s.byHand, y)
+	y = line(con, con.foodLine, signed and stockLine(s, "food") or nil, y)
+	if signed then con.foodReady:SetStyle(Eats.Ready("food") and "violet" or "dark") end
+	y = place(con, con.foodReady, signed and s.byHand, y)
+	y = line(con, con.feeLabel, signed and WORDS.fee or nil, y)
+	if signed and type(con.fee.Sync) == "function" then con.fee:Sync() end
+	y = place(con, con.fee, signed, y)
+	-- (the holders keep their place under the fee; a later screen shows and sizes them)
+	for _, name in ipairs(HOLDERS) do
+		local f = con[name]
+		if f:IsShown() then y = place(con, f, true, y) end
+	end
+	con:SetHeight(math.max(y - GAP + PAD, 2 * PAD))
+	con:Show()
+end
+
+local function redraw(con)
+	if Eats.broken then W.Safe("eats console", draw, con) else Eats.Safe("console", draw, con) end
+end
+
+-- Eats.Console(holder, width) -> the console for that holder (made once), drawn for the state now; the caller places it
+function Eats.Console(holder, width)
+	if type(holder) ~= "table" then return nil end
+	local con = holder.wuberEatsConsole
+	if not con then
+		con = build(holder, tonumber(width) or 340)
+		holder.wuberEatsConsole = con
+		consoles[#consoles + 1] = con
+	end
+	redraw(con)
+	return con
+end
+
+function Eats.RefreshConsole()
+	for _, con in ipairs(consoles) do redraw(con) end
+end
+
+W.Listen("EATS", function() Eats.RefreshConsole() end)
+W.Listen("SETTINGS", function() Eats.RefreshConsole() end)
+W.On("PLAYER_REGEN_ENABLED", function()
+	local any = false
+	for _, con in ipairs(consoles) do
+		if con.combat then con.combat, any = nil, true end
+	end
+	if any then Eats.RefreshConsole() end
+end)
