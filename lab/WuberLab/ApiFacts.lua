@@ -951,6 +951,11 @@ local CHECKS = {
 		run = function() return fnPresence("GetTradePlayerItemInfo", gfn("GetTradePlayerItemInfo")) end,
 	},
 	{
+		id = "trade_item: place item in trade slot and read GetTradePlayerItemLink",
+		title = "GetTradePlayerItemLink",
+		run = function() return fnPresence("GetTradePlayerItemLink", gfn("GetTradePlayerItemLink")) end,
+	},
+	{
 		id = "zone_text: check GetZoneText() across zones",
 		title = "GetZoneText",
 		run = function()
