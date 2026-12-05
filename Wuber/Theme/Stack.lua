@@ -26,19 +26,24 @@ local function lineStep(px) return T.DrawnSize(px) + T.Spacing(px) end
 local function isText(r) return type(r) == "table" and (r.wuberBase ~= nil or type(r.GetNumLines) == "function") end
 
 -- T.TextHeight(fs[, lines]): the drawn height of a label at lines lines (default: the lines it has now, the larger of the
--- game's answer and what T.Fit wrapped it to). A paragraph (T.Para) keeps its own measured height and adds its step a line.
+-- game's answer and what T.Fit wrapped it to). A paragraph (T.Para) keeps its own measured height; on one line it is T.Para's
+-- one-line height, so T.LineExtra of a paragraph is all it measured beyond its first line.
 function T.TextHeight(fs, lines)
 	if type(fs) ~= "table" then return 0 end
 	local px = fs.wuberPx or fs.wuberBase or "body"
 	local paraN, paraH = tonumber(fs.paraLines), tonumber(fs.paraH)
 	if not lines then
-		if paraN and paraH then return paraH end
+		if paraH then return paraH end -- a paragraph's own measured height (T.Para, or a screen's paragraph that sets only paraH)
 		local n = tonumber(Try(fs, "GetNumLines")) or 1
 		if fs.wuberWrapped then n = math.max(n, tonumber(fs.wuberLines) or 2) end
 		lines = math.max(1, n)
 	end
 	lines = math.max(1, math.floor(tonumber(lines) or 1))
-	if paraN and paraH then return paraH + (lines - paraN) * lineStep(px) end
+	if paraH then
+		if paraN and lines >= paraN then return paraH + (lines - paraN) * lineStep(px) end
+		-- fewer lines than it has: T.Para's own one-line height and step (its measured height may hold more than the steps)
+		return math.ceil((tonumber(fs.wuberBase) or T.SIZE.body) * 1.32 + 1) + 2 + (lines - 1) * lineStep(px)
+	end
 	return T.DrawnSize(px) + (lines - 1) * lineStep(px)
 end
 

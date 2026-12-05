@@ -135,6 +135,12 @@ test("f5 stack 5: English on one line: T.LineExtra is 0 and T.TextHeight is the 
 	local para = Th.Para(holder, "caption", "muted", 280)
 	para:SetPara("One short line")
 	eq(Th.LineExtra(para), 0, "a paragraph on one line: no extra")
+	-- a paragraph on more lines: all it measured beyond T.Para's one line (the Messages editor's line moved the box down by
+	-- its height less 18, the caption's one line; the box must still clear it)
+	local narrow = Th.Para(holder, "caption", "muted", 120)
+	narrow:SetPara("Sent in public chat when you click Advertise, and again every few minutes while you stay open")
+	ok((narrow.paraLines or 1) >= 2, "the long paragraph wraps")
+	eq(Th.LineExtra(narrow), narrow.paraH - 18, "its extra: its measured height less the caption's one line (18)")
 	eq(#w.errors, 0, "no Lua errors")
 	T.clean(w)
 end)
