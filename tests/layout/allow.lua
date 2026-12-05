@@ -20,7 +20,7 @@ local LIST = {
 	-- (job 211, the covered kind: a button covered at its centre by another frame that takes the mouse)
 	{ kind = "covered", key = "^WuberMinimapButton covered by", reason = "the phone window lies over the minimap button at a big window size (ordinary window layering, as the windows entry below: the button stays on the minimap's rim)" },
 	{ kind = "covered", screen = "^tipcard", reason = "the login tip is a sheet over Home's page (design round 2): the Home buttons under it are covered on purpose, the sheet takes the clicks" },
-	{ kind = "covered", key = "^WorldMap%.lua:714 Button covered by WorldMap%.lua:767 Button", reason = "World view: a pin's price tag lies on the pin's own button and takes its click (same target)" },
+	{ kind = "covered", key = "^WorldMap%.lua:717 Button covered by WorldMap%.lua:770 Button", reason = "World view: a pin's price tag lies on the pin's own button and takes its click (same target)" },
 	{ kind = "windows", key = " over Minimap$", reason = "a Wuber window over the minimap button is ordinary window layering (the button stays on the minimap's rim)" },
 	{ kind = "windows", key = "^Minimap over WuberFrame$", reason = "the minimap button sits above the Wuber window on purpose, so a window dragged over the minimap never takes the left-click that closes it (small game windows)" },
 	{ kind = "boxes", screen = "^finding_grouped", key = "^Booking%.lua:%d+ Frame", detail = "half over Confirm%.lua:%d+ Frame", reason = "Waiting for the driver: the route header sits at the radar's top left corner on purpose" },
