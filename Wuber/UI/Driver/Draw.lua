@@ -2,7 +2,7 @@
 -- Purpose: Drawing the console each refresh: status, slot, controls, ready list, filter, queue, crew
 --   chips, community strip, the "Your business" list at the page's end, drawConsole/drawProvider.
 -- API: D.RaidTonight, D.HERO_LOOK, D.SlotWords, D.FuelInfo, D.PaintFuel, D.ChipCount, D.WhisperWord
--- Internals: drawConsole, drawFilter, drawProvider, layChips, slotWords, crewLocks, drawDanger, drawBusiness
+-- Internals: drawConsole, drawFilter, queueCard/layCards (the queue's one card and its dividers), drawProvider, layChips, slotWords, crewLocks, drawDanger, drawBusiness
 -- Uses: UI.Driver.State, UI.Driver.Build
 -- Later: UI.Driver.Console (D.Refresh), UI.Driver.Raid (drawRaid, hideRaid), UI.Driver.Demand (drawLine, hideLine, List, D.DemandCard,
 --   drawBusy, hideBusy)
@@ -632,6 +632,59 @@ local function closeWords()
 	return W.L["You can close this window. The big button stays on screen and keeps hosting."]
 end
 
+-- (look 2.6) The queue's rows sit in one card (v.qcards[1], made in Build), with a 1 px "line" divider between
+-- two rows and no gap. A row that jumps below the list's bottom (drawQueue) starts a new card: more are made here.
+local function queueCard(v, k)
+	local card = v.qcards[k]
+	if not card then
+		card = CreateFrame("Frame", nil, v.scroll.content)
+		card.bg = T.Rounded(card, "card", 14, "BACKGROUND", 0)
+		card.lines = {}
+		v.qcards[k] = card
+	end
+	return card
+end
+
+-- (look 2.6) A line that would straddle the bottom of the page's view starts below it instead (the fade says there is
+-- more, a scroll brings it in whole), as a rider row does (drawQueue): y where it starts, h its height.
+local function belowEdge(v, y, h)
+	local view = N(v.scroll:GetHeight()) or 0
+	if view > 0 and y < view - 0.5 and y + h > view + 0.5 then return view end
+	return y
+end
+
+local function hideCards(v, from)
+	for k = from, #v.qcards do v.qcards[k]:Hide() end
+end
+
+-- segs: { { top, bottom, rows = { row, ... } }, ... } in content units; one card round each, dividers between its rows
+local function layCards(v, segs)
+	local c = v.scroll.content
+	for k, sg in ipairs(segs) do
+		local card = queueCard(v, k)
+		local lvl = N(sg.rows[1]:GetFrameLevel()) or 1
+		card:SetFrameLevel(math.max(0, lvl - 1)) -- under the rows (they take the mouse; the card does not)
+		card:ClearAllPoints()
+		card:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -sg.top)
+		card:SetSize(SLOT_W, math.max(1, sg.bottom - sg.top))
+		for j = 2, #sg.rows do
+			local ln = card.lines[j - 1]
+			if not ln then
+				ln = T.Line(card, "line", nil, "ARTWORK")
+				card.lines[j - 1] = ln
+			end
+			ln:ClearAllPoints()
+			ln:SetPoint("TOPLEFT", sg.rows[j], "TOPLEFT", 12, 0)
+			ln:SetPoint("TOPRIGHT", sg.rows[j], "TOPRIGHT", -12, 0)
+			ln:SetHeight(1)
+			ln:Show()
+		end
+		for j = #sg.rows, #card.lines do card.lines[j]:Hide() end
+		card:Show()
+	end
+	hideCards(v, #segs + 1)
+end
+
 local function drawQueue(v, y, t)
 	local c = v.scroll.content
 	local all = Queue()
@@ -676,6 +729,7 @@ local function drawQueue(v, y, t)
 	end
 	if #list == 0 then
 		for _, r in ipairs(v.rows) do r:Hide() r.c = nil end
+		hideCards(v, 1)
 		v.more:Hide()
 		v.coach:Hide()
 		v.empty:ClearAllPoints()
@@ -752,26 +806,37 @@ local function drawQueue(v, y, t)
 		row:SetHeight(QROW_H)
 		v.rows[i] = row
 	end
+	local segs, seg = {}, nil
 	for i = 1, math.max(MAX_ROWS, #v.rows) do
 		local r = v.rows[i]
 		if i <= n then
+			D.FlatRow(r) -- (look 2.6) the card below is the rows' fill
 			D.PaintRow(r, list[i], t)
-			-- (2.3.2, S6; r19 tour 43: or the PvP warning) with the demand line above, a row that would straddle the bottom of the list (cut in
-			-- half by the tab bar) starts below it instead: the fade says there is more, a scroll brings it in
+			-- (2.3.2, S6; r19 tour 43) a row that would straddle the bottom of the list (cut in half by the tab bar) starts below it
+			-- instead: the fade says there is more, a scroll brings it in. (look 2.6) Always now, not only under the demand line or
+			-- the PvP warning: the rows touch in one card, so a cut row cut the card, and a sheet over the console lay over half a row.
 			local view = N(v.scroll:GetHeight()) or 0
-			local card = (v.demand and v.demand:IsShown()) or (v.pvp and v.pvp:IsShown())
 			local rh = N(r:GetHeight()) or QROW_H -- (design 3) a row with a third line of chips is taller
-			if i > 1 and card and view > 0 and y < view - 2 and y + rh > view - 2 then
+			if i > 1 and view > 0 and y < view - 2 and y + rh > view - 2 then
 				y = view
+				seg = nil -- (look 2.6) a new card from here
 			end
 			r:ClearAllPoints()
 			r:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -y)
-			y = y + rh + QROW_GAP
+			if not seg then
+				seg = { top = y, rows = {} }
+				segs[#segs + 1] = seg
+			end
+			seg.rows[#seg.rows + 1] = r
+			y = y + rh -- (look 2.6) rows touch: a divider, not a gap, between them
+			seg.bottom = y
 		else
 			r:Hide()
 			r.c = nil
 		end
 	end
+	layCards(v, segs)
+	if n > 0 then y = y + QROW_GAP end -- the gap under the card, as under the last row before
 	if #list > n then
 		v.more:ClearAllPoints()
 		v.more:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -y)
@@ -852,6 +917,7 @@ end
 
 local function hideSell(v)
 	for _, f in ipairs({ v.qhead, v.qcount, v.empty, v.coach, v.crewHead, v.shards }) do f:Hide() end
+	hideCards(v, 1)
 	if v.closeTip then v.closeTip:Hide() end
 	if v.empty.pulse.running then v.empty.pulse:Stop() end
 	for _, b in ipairs(v.chips) do b:Hide() end
@@ -984,7 +1050,7 @@ end
 
 -- (design round 2, item 11) "Your business" at the end of the page, after the riders: the quiet heading, then the
 -- one card of rows (built by UI.Driver.Build). "Blocked (2)" in the row's words; a helper has no Messages or Blocked.
-local BUSINESS = { above = 16, head = 13, foot = 12 }
+local BUSINESS = { above = 16, head = 13, foot = 12, least = 8 } -- least: the smallest space above the heading (drawBusiness)
 local function drawBusiness(v, y)
 	local g, links = v.business, v.links
 	local n = 0
@@ -1015,6 +1081,18 @@ local function drawBusiness(v, y)
 	-- the page scrolls: what comes next simply follows, and the view's bottom edge may cut a row (the fade says more)
 	local lead = BUSINESS.head + (N(v.businessHead.gap) or 8)
 	local top = y + BUSINESS.above
+	-- (look 2.6) the heading itself is never cut by the view's bottom edge (its rows may be, as before). It hangs from the
+	-- list's top: its bottom at top + head, its own height above that (taller in some fonts). One that would straddle the
+	-- edge is pulled up first, the space above it shrunk down to BUSINESS.least, so it sits whole inside the view; only when
+	-- that is not enough does it start below the edge (belowEdge).
+	local hh = math.max(BUSINESS.head, math.ceil(N(T.Try(v.businessHead, "GetStringHeight")) or 0), math.ceil(N(T.Try(v.businessHead, "GetHeight")) or 0))
+	local hTop = top + BUSINESS.head - hh
+	local moved = belowEdge(v, hTop, hh)
+	if moved ~= hTop then
+		local view = N(v.scroll:GetHeight()) or 0
+		local need = hTop + hh - view + 1
+		if need <= BUSINESS.above - BUSINESS.least then top = top - need else top = top + (moved - hTop) end
+	end
 	y = top + lead
 	g:ClearAllPoints()
 	g:SetPoint("TOPLEFT", v.scroll.content, "TOPLEFT", PAD, -y)

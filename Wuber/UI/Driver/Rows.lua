@@ -2,7 +2,7 @@
 -- Purpose: Queue rows: what a row says (D.Describe, D.RowTip), what its clicks do (D.RowAction,
 --   D.RowClick, D.OpenMenu, raid rows), D.Row / D.PaintRow.
 -- API: D.STATE, D.Describe, D.RowTip, D.RowAction, D.RowClick, D.OpenMenu, D.RaidAction,
---   D.RaidRowClick, D.DescribeRaid, D.RaidTip, D.Row, D.LayRow, D.RideCount, D.PaintAgain,
+--   D.RaidRowClick, D.DescribeRaid, D.RaidTip, D.Row, D.FlatRow, D.LayRow, D.RideCount, D.PaintAgain,
 --   D.PaintRaidRow, D.PaintRow, D.RowArcane, D.Passphrase, D.RaincheckRide, D.GiveRaincheck, D.ToggleGetApp
 -- Internals: layRow (design 3: the chips flow onto more lines and the row grows, r.grown / r.laidH; lists place
 --   the next row by its height), textW, paintGetApp (the "Invite to Wuber" pill on a chat rider's row, made
@@ -421,9 +421,13 @@ function D.Row(parent, w)
 		end
 	end
 	r.holdTick = holdTick
-	safeScript(r, "OnEnter", function(self) self.bg:SetColor("hover") end)
+	safeScript(r, "OnEnter", function(self)
+		self.bg:SetColor("hover")
+		if self.flat then self.bg:SetShown(true) end
+	end)
 	safeScript(r, "OnLeave", function(self)
 		self.bg:SetColor("card")
+		if self.flat then self.bg:SetShown(false) end
 		holdStop(self)
 	end)
 	safeScript(r, "OnMouseDown", function(self, button)
@@ -456,6 +460,17 @@ function D.Row(parent, w)
 	-- (2.3) the app rider's passphrase, "· Violet Otter", made the first time one shows
 	r:Hide()
 	return r
+end
+
+-- (look 2.6) A row that sits in its list's own card (the console's queue, UI.Driver.Draw): no card of its own at
+-- rest, only the hover fill under the mouse (the press still paints that fill). D.FlatRow(r, false): its own card
+-- again (the raid list reuses the console's rows).
+function D.FlatRow(r, flat)
+	flat = flat ~= false
+	if (r.flat == true) == flat then return end
+	r.flat = flat or nil
+	r.bg:SetColor(flat and "hover" or (r.wuberOver and "hover" or "card"))
+	r.bg:SetShown(not flat or r.wuberOver == true)
 end
 
 -- room for the right-hand text before it is set, so T.Fit measures it at its base size, not

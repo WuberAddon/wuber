@@ -393,6 +393,7 @@ local function drawRaid(v, y, t)
 	for i = 1, math.max(MAX_ROWS, #v.rows) do
 		local r = v.rows[i]
 		if i <= n then
+			D.FlatRow(r, false) -- (look 2.6) the console's queue drew it in its card; here it is its own card
 			D.PaintRaidRow(r, q[i], t)
 			r:ClearAllPoints()
 			r:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -y)

@@ -1,5 +1,5 @@
 -- Module: UI.Driver.Build
--- Purpose: Building the console: status strip, the big-button slot, controls, middle list, crew chips,
+-- Purpose: Building the console: status strip, the big-button slot, controls, middle list (the queue's card, v.qcards), crew chips,
 --   the "Your business" list (v.business, v.links: the five pages as rows at the end of the page), mode bar,
 --   welcome and provider views.
 -- API: D.SetMode, D.CalmSegmented, D.FuelGauge, D.PlaceModeBar
@@ -660,6 +660,12 @@ local function buildMiddle(v)
 	v.coach:SetText(W.L["Tip: hold a name (or tap its Options button) for more."])
 	v.coach:SetWidth(SLOT_W)
 	v.coach:Hide()
+	-- (look 2.6) the one card the queue's rows sit in (UI.Driver.Draw sizes it to the rows each draw), made
+	-- before the rows so it lies under them; more cards are made on first use when a row jumps the list's bottom
+	v.qcards = { CreateFrame("Frame", nil, c) }
+	v.qcards[1].bg = T.Rounded(v.qcards[1], "card", 14, "BACKGROUND", 0)
+	v.qcards[1].lines = {}
+	v.qcards[1]:Hide()
 	v.rows = {}
 	for i = 1, MAX_ROWS do
 		v.rows[i] = D.Row(c, SLOT_W)
