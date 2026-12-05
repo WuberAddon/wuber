@@ -58,7 +58,11 @@ def inline(s):
     return re.sub(r"\[([^\]]+)\]\(([^)\s]+)\)", link, s)
 
 
-def markdown(md, shift=1):
+def markdown(md, shift=1, top=None):
+    """top: the HTML level the shallowest heading in md becomes (the shift follows from it)."""
+    if top is not None:
+        levels = [len(m) for m in re.findall(r"^(#{1,6})\s", md, flags=re.M)]
+        shift = top - min(levels) if levels else 0
     out, para, items = [], [], []
 
     def flush():
@@ -161,9 +165,9 @@ def release_notes():
                 md = md.split("\n---\n", 1)[1]
             md = re.sub(r"^#\s+Wuber\s+" + re.escape(v) + r"\s*$", "", md, flags=re.M)
             md = re.sub(r"^#\s+.*$", "", md, count=1, flags=re.M) if md.lstrip().startswith("# ") else md
-            out.append((v, markdown(tidy(md), shift=1), src))
+            out.append((v, markdown(tidy(md), top=3), src))
         elif gh.get(v, "").strip():
-            out.append((v, markdown(tidy(gh[v]), shift=1), "GitHub Release v" + v))
+            out.append((v, markdown(tidy(gh[v]), top=3), "GitHub Release v" + v))
         else:
             out.append((v, "", ""))
     return out
