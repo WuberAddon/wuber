@@ -222,6 +222,15 @@ local function fallback(how)
 	eq(b.W.Eats.TrackLine(id), "Position not shared by the game here", how .. ": the line")
 	eq(b.W.Eats.Distance(id), nil, how .. ": no distance")
 	eq((b.W.Eats.Order(id) or {}).state, "accepted", how .. ": the order still works")
+	if how == "error" then
+		-- (the raise the test made is also met by Wuber code outside Eats, which logs it under "UI": not an Eats error)
+		b:probeFail("C_Map.GetPlayerMapPosition", nil)
+		ok(not tostring(b.W.lastError or ""):find("^eats"), "no Eats error: " .. tostring(b.W.lastError))
+		if tostring(b.W.lastError or ""):find("probeFail", 1, true) then b.W.lastError = nil end
+		local keep = {}
+		for _, e in ipairs(w.errors) do if not tostring(e):find("probeFail", 1, true) then keep[#keep + 1] = e end end
+		w.errors = keep
+	end
 	T.clean(w)
 end
 test("eats track: a nil position gives the fallback line, the order still works", function() fallback("nil") end)
