@@ -192,7 +192,7 @@ class Git(unittest.TestCase):
         r = self.d
         self.git("init", "-q", "-b", "main")
         self.git("config", "user.name", "Test")
-        self.git("config", "user.email", "test@example.invalid")
+        self.git("config", "user.email", "merge-driver-test")
         self.git("config", "core.autocrlf", "false")
         os.makedirs(os.path.join(r, "tests", "locale"))  # no tools/merge-drivers here either: setup.py's copy runs
         with open(os.path.join(r, ".gitattributes"), "w", newline="\n") as f:
