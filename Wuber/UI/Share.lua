@@ -50,7 +50,8 @@ local MAX_LINE = 240 -- "/ra " + 240 stays well under the macro's 255
 
 -- (text fit, 2.6.0) a share pill is sized where it is built, for its label and "Share after combat" (T.Reserve, in
 -- every language), and locked there: Sync below only changes its words, never its size, in a fight or out of one
--- (the secure share overlay lies on it). The old widen for "Share after combat" (HUNT-97, HUNT-129) is gone with it.
+-- (the secure share overlay lies on it). The old widen for "Share after combat" (HUNT-97, HUNT-129) is gone with it; a
+-- pill built in a fight is sized at the fight's end instead (T.ReservePending).
 
 local pills = {} -- in the order they were registered: { pill, textFn, label, onShared }
 local byPill = {}
@@ -106,6 +107,8 @@ end
 
 -- Shows, hides and words every registered pill (the window's refresh runs it).
 function Share.Sync()
+	-- a pill built in a fight is sized at the first sync out of it (T.Reserve keeps it till then)
+	if not inCombat() and W.Theme and type(W.Theme.ReservePending) == "function" then W.Theme.ReservePending() end
 	for _, e in ipairs(pills) do
 		local p = e.pill
 		local st = state(e)

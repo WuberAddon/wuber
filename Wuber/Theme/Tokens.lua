@@ -5,12 +5,12 @@
 --   T.Try, T.allText, T.RefreshTextUnder, T.RefreshOne, T.RefreshText, T.RefreshShown, T.layoutHold, T.HoldLayout,
 --   T.LayoutsHeld (speed: the refreshes lay each list card out once), T.textEpoch, T.FONT_WAIT, T.WatchFont,
 --   T.SetFont, T.LEADING, T.Spacing, T.WorldText, T.OwnFont, T.MeasureText, T.TextWidth,
---   T.FIT, T.fitFails, T.FitWidth, T.Box, T.Reserve, T.FitReport, T.Fit, T.Lines, T.Text, T.Tex, T.Icon, T.Circle, Slice:SetColor, Slice:SetShown, Slice:SetAlpha,
+--   T.FIT, T.fitFails, T.FitWidth, T.Box, T.Reserve, T.ReservePending, T.FitReport, T.Fit, T.Lines, T.Text, T.Tex, T.Icon, T.Circle, Slice:SetColor, Slice:SetShown, Slice:SetAlpha,
 --   T.NineSlice, T.Rounded, Pill3:SetColor, Pill3:SetHeight, Pill3:SetShown, T.PillFill, T.Card, T.CORNER
 -- Internals: hex, MISSING, method, drawn, Mod.FONT_W (the width table), Mod.ACCENT_W
 -- Uses: (none)
 -- Later: (none)
--- Events: listens login; fires FONT_READY
+-- Events: listens login, On PLAYER_REGEN_ENABLED; fires FONT_READY
 -- Standalone: no
 -- Test: tests/theme/tokens_test.lua
 -- From: Theme.lua 1-504 (Wuber 2.2.1)
@@ -754,14 +754,34 @@ end
 -- its host has a width; a width the call site set, or a row placed off it, stands), with T.FIT.reserve to spare: a locked box never gets the game's
 -- own second look (realFit's grow), so it keeps a little room for the game drawing a word wider than measured. A tall
 -- pill (two lines) grows only for words that do not wrap onto its two lines.
+-- A call in a fight (or on a protected pill) sizes nothing then: the pill is held at its build width and kept, with
+-- its words, in Box.pending; at the fight's end (PLAYER_REGEN_ENABLED, or the next out-of-fight call of
+-- T.ReservePending) it is sized once, as it would have been out of the fight. Never resized in a fight.
 T.FIT.reserve = 1.03
+Box.pending = setmetatable({}, { __mode = "k" }) -- pill -> its words, waiting for the fight's end
+function T.ReservePending()
+	if next(Box.pending) == nil then return end
+	if type(InCombatLockdown) == "function" and InCombatLockdown() then return end
+	local list = Box.pending
+	Box.pending = setmetatable({}, { __mode = "k" })
+	for b, texts in pairs(list) do
+		-- (the label may have been shrunk in the fight: it is measured at its own size, as at an out-of-fight build)
+		local fs = type(b) == "table" and b.label
+		if type(fs) == "table" and fs.wuberBase and fs.wuberPx ~= fs.wuberBase then pcall(T.SetFont, fs, fs.wuberBase, fs.wuberWeight) end
+		pcall(T.Reserve, b, texts)
+	end
+end
+if type(W.On) == "function" then W.On("PLAYER_REGEN_ENABLED", function() T.ReservePending() end) end
 function T.Reserve(b, texts)
 	local fs = type(b) == "table" and b.label
 	if type(fs) ~= "table" then return b end
 	local box = fs.wuberBox or T.Box(fs, b)
 	if not box then return b end
 	local fight = type(InCombatLockdown) == "function" and InCombatLockdown()
-	if type(texts) == "table" and not fight and Try(b, "IsProtected") ~= true then
+	if type(texts) == "table" and (fight or Try(b, "IsProtected") == true) then
+		Box.pending[b] = texts
+	elseif type(texts) == "table" then
+		Box.pending[b] = nil
 		box.locked = nil
 		Box.pad(fs, box)
 		local width = tonumber((Try(b, "GetWidth"))) or box.min
