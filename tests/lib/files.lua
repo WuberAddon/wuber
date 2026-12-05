@@ -48,6 +48,8 @@ F.NEW = {
 
 -- files the restructure (and later rounds) add that hold no old file's code
 F.ADDED = { "Core/Registry.lua",
+	-- 2.6.0: Wuber Eats (loads last; most files are empty until later changes fill them)
+	"Eats/Core.lua", "Eats/Switch.lua", "Eats/Probe.lua", "Eats/Items.lua", "Eats/Net.lua", "Eats/Mage.lua", "Eats/Order.lua", "Eats/Handover.lua", "Eats/Track.lua", "Eats/Titles.lua", "Eats/Advert.lua", "UI/Eats/Card.lua", "UI/Eats/Console.lua", "UI/Eats/Shop.lua", "UI/Eats/Handover.lua", "UI/Eats/Tracker.lua",
 	-- 2.5.0: localisation (Polestar's approach): the language files and the lookup
 	"Locales/deDE.lua", "Locales/esES.lua", "Locales/esMX.lua", "Locales/frFR.lua", "Locales/koKR.lua", "Locales/ptBR.lua", "Locales/ruRU.lua", "Locales/zhCN.lua", "Locales/zhTW.lua",
 	"Core/Locale.lua",
@@ -55,6 +57,8 @@ F.ADDED = { "Core/Registry.lua",
 	"Core/FlightPaths.lua", "Core/FlightTimes.lua", "Core/Wrapped.lua", "Net/Portal.lua", "Net/Raincheck.lua",
 	"Net/Bounty.lua", "Drive/Danger.lua", "Drive/Kitchen.lua", "Drive/Cut.lua", "Drive/Raincheck.lua", "UI/Fold.lua",
 	"UI/Share.lua", "UI/Rider/WorldMap.lua", "UI/Rider/Booking.lua", "UI/Rider/Wrapped.lua", "UI/Bird.lua",
+	-- 2.6.0: the Trophy shelf
+	"UI/Rider/Shelf.lua",
 	"UI/Driver/Demand.lua",
 	-- round 9 (fix round, agent D): the customer book
 	"Drive/Book.lua", "UI/Driver/Customers.lua",
@@ -85,7 +89,9 @@ F.ADDED = { "Core/Registry.lua",
 	-- 2.5.0: Clickers wanted (the board and the Crew page's ask)
 	"Net/Clickers.lua", "UI/Clickers.lua",
 	-- local trust notes (step 1): the store, and two files that later steps fill
-	"Net/Notes.lua", "Drive/Trust.lua", "UI/Notes.lua" }
+	"Net/Notes.lua", "Drive/Trust.lua", "UI/Notes.lua",
+	-- 2.6.0: the busy-zone hint for drivers (riders heard asking, per zone)
+	"Net/BusyZones.lua" }
 
 local H -- set by F.init (the harness: H.tocFiles, H.ADDONS, H.exists)
 

@@ -780,7 +780,7 @@ test("milestones: the list, earned once, MILESTONE fired once; a tier-up on the 
 	trips(r.W, { { ANITA, "Ratchet", 5000, 0 } })
 	check()
 	eq(fired(r, "MILESTONE", t0), 1, "First Ride: one MILESTONE")
-	eq(count(r.W.db.milestones), 1, "stored")
+	eq(count(r.W.db.milestones), 2, "stored: First Ride and (2.6.0) First Town, Ratchet being a town")
 	check()
 	eq(fired(r, "MILESTONE", t0), 1, "not again")
 	-- rides 2..9 (5 Rides and Bronze on the way), then the 10th: Silver and 10 Rides together
@@ -1579,6 +1579,14 @@ local function showSettingsRow(c, label)
 		c.W.UI.OpenSettings(r.key)
 		c.world:advance(0.5)
 		if seen() then return end
+	end
+	-- a row lower in a section than the panel is tall (Riding's last rows): open its section, then the wheel, as a player does
+	for _, r in ipairs(P.sectionRanges()) do
+		c.W.UI.OpenSettings(r.key)
+		c.world:advance(0.5)
+		for _, h in ipairs(c:findText(label)) do
+			if c:scrollIntoView(h) and c:onScreen(h) then return end
+		end
 	end
 end
 
