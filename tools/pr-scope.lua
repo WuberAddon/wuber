@@ -55,7 +55,7 @@ local GATE = {
 	"^tools/quick%-select%.lua$", "^tools/tests%-for%.lua$", "^tools/coverage%-map%.lua$", "^tools/map%.lua$", "^tools/layout%-check%.lua$",
 	"^tools/contract%-check%.py$", "^tools/release%-text%-check%.py$", "^tools/[^/]*%.txt$", "^tools/i18n/", "^tools/preview/",
 	"^tools/hooks/", "^tools/test_pr_", "^tools/scrub", "^tools/make%-baseline%.sh$", "^tools/gates%.lua$", "^tools/update%-gates%.",
-	"^tools/text%-scope%.sh$",
+	"^tools/text%-scope%.sh$", "^tools/release%.sh$", "^tools/release%.ps1$",
 }
 local RULES = { ["AGENTS.md"] = true, ["CLAUDE.md"] = true, ["GEMINI.md"] = true, ["CONTRIBUTING.md"] = true }
 local CODE = { lua = true, py = true, sh = true, js = true, ps1 = true, cmd = true, bat = true, toc = true, xml = true }
