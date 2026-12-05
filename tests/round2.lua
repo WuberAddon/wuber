@@ -1580,6 +1580,14 @@ local function showSettingsRow(c, label)
 		c.world:advance(0.5)
 		if seen() then return end
 	end
+	-- a row lower in a section than the panel is tall (Riding's last rows): open its section, then the wheel, as a player does
+	for _, r in ipairs(P.sectionRanges()) do
+		c.W.UI.OpenSettings(r.key)
+		c.world:advance(0.5)
+		for _, h in ipairs(c:findText(label)) do
+			if c:scrollIntoView(h) and c:onScreen(h) then return end
+		end
+	end
 end
 
 -- the control on the row of a label in Settings (the nearest button / slider at its height)
