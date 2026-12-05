@@ -80,6 +80,9 @@ test("b4 api chat: ledger schema, honest evidence, and fake-game conformance", f
 	eq(type(c.env.C_ChatInfo.SendChatMessage), "function", "C_ChatInfo.SendChatMessage exists")
 	-- Calling SendChatMessage from addon code triggers ADDON_ACTION_BLOCKED, so verify its type without violating clean(w)
 	-- (WUBER_SURFACE=1: tests/surface-guard.lua wraps each name in its own checker, so compare the fake game's own functions)
+	if T.H and T.H.surface then
+		eq(type(c.env.SendChatMessage), "function", "SendChatMessage exists (surface guard on)")
+	end
 	local function unwrapped(f)
 		for orig, byName in pairs(c.surfaceWrap or {}) do
 			for _, wrapper in pairs(byName) do if wrapper == f then return orig end end
