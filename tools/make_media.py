@@ -137,6 +137,14 @@ def rounded():
     return finish(m, 64, 64)
 
 
+def rounded_edge():
+    """64x64, corner radius 16: the outline of rounded() only, one texel wide (2.6.0 flat cards: a 1 px edge that
+    stays a ring on a see-through card; the same 9-slice corners as rounded())."""
+    m = canvas(64, 64)
+    ImageDraw.Draw(m).rounded_rectangle([0, 0, S(64) - 1, S(64) - 1], radius=S(16), outline=255, width=S(1))
+    return finish(m, 64, 64)
+
+
 def pill():
     """64x32 with fully round ends: a 3-slice source (caps 0..0.25 and 0.75..1)."""
     m = canvas(64, 32)
@@ -1610,6 +1618,7 @@ def emblem_preview(path):
 
 TEXTURES = [
     ("rounded", rounded),
+    ("rounded_edge", rounded_edge),  # 2.6.0: the flat cards' 1 px edge
     ("pill", pill),
     ("shadow", shadow),
     ("circle", circle),

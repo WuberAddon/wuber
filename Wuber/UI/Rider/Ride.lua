@@ -1,9 +1,10 @@
 -- Module: UI.Rider.Ride
 -- Purpose: The Driver-found screen (accepted to paying: steps, invite, portal, arrived, pay) and
 --   UI.DoAction. (design 4, C) A back chevron at its top left (s.back) shows Home with the tabs; the ride carries on.
+--   (2.6.0 look) When you pay, the status bar sits in the pay card right under the tip row and the card fits it.
 -- API: UI.DoAction, UI.FlexText, UI.RitualText
 -- Internals: buildFound, invitePending, buildKitchen, kitchenTick, passTick, verAtLeast, founderLook,
---   fitHeader (Mod.fitHeader), Mod.crewWait (2.5.2: the summon waits for a clicker)
+--   fitHeader (Mod.fitHeader), Mod.crewWait (2.5.2: the summon waits for a clicker), s.payRows (the pay card's rows)
 -- Uses: UI.Kit, UI.Secure, UI.Rider.HomeMap, UI.Rider.Confirm, UI.Rider.Booking
 -- Later: UI.Share (the share pill's registration, at run time)
 -- Events: listens Listen RITUAL; fires (none)
@@ -330,6 +331,9 @@ end
 --     WINDOW, the exact silver big and gold, the fare and tip, the tip buttons (No tip, 10%,
 --     20%, Custom: the stops 0 to 100%), what flying would have cost; then a status pill with a
 --     spinner until the trade opens. A stranger's trade puts the amber card over the title.
+--     (2.6.0 look) what flying would have cost sits under the fare line, and the status pill (s.action) sits in the
+--     card 10 under the tip row, the card ending 14 under it (s.payRows), End ride just under the card: no empty
+--     room between the tips and the status.
 -- (arcane fx) the arcane pack on the Driver-found screen. Everything is made the first time it is wanted (no sheet is
 -- loaded before), click-through, and on frames of its own with no text (W.FX keeps Light / Off / Reduce motion still,
 -- and the rift never plays in combat or on Light):
@@ -685,6 +689,11 @@ local function buildFound(body)
 
 	-- the tip buttons: a rounded key with one or two lines, violet when chosen
 	local KEY_W, KEY_H, KEY_GAP = (INNER - 28 - 3 * 8) / 4, 52, 8
+	-- (2.6.0 look) the card's rows stack from the line under the amount: what flying would have cost, the band, the tip
+	-- keys (or the Custom stops), then the status bar (s.action) 10 under them, the card ending 14 under the bar. band: the
+	-- band's place at the least; flightGap: the gap over the flying line; keys: band to keys; status: rows to the bar; side: the
+	-- keys' and the bar's inset; foot: under the bar; pick: the Custom stops' height and how far over the keys they start
+	s.payRows = { band = 126, flightGap = 6, keys = 10, status = 10, side = 14, foot = 14, pick = 84, pickUp = 6, tipY = 136 }
 	local function tipKey(parent, w, h)
 		local b = CreateFrame("Button", nil, parent)
 		b:SetSize(w, h)
@@ -794,7 +803,7 @@ local function buildFound(body)
 				b.top:SetWidth(kw - 8)
 				b.bottom:SetWidth(kw - 8)
 				b:ClearAllPoints()
-				b:SetPoint("TOPLEFT", pc, "TOPLEFT", 14 + (i - 1) * (kw + KEY_GAP), -136)
+				b:SetPoint("TOPLEFT", pc, "TOPLEFT", 14 + (i - 1) * (kw + KEY_GAP), -s.payRows.tipY)
 			end
 			if b.pct then
 				local t = UI.TipFor(price, b.pct)
@@ -811,12 +820,17 @@ local function buildFound(body)
 		for _, b in ipairs(s.pick.keys) do
 			b:Paint(b.pct == 0 and W.L["None"] or (b.pct .. "%"), nil, b.pct == pct)
 		end
+		s.pick:ClearAllPoints()
+		s.pick:SetPoint("TOPLEFT", pc, "TOPLEFT", 10, -(s.payRows.tipY - s.payRows.pickUp))
+		s.pick:SetPoint("TOPRIGHT", pc, "TOPRIGHT", -10, -(s.payRows.tipY - s.payRows.pickUp))
 		setShown(s.pick, want and showCustom and s.picking)
 		return want
 	end
 
 	-- one line over the button: kept for the tooltip of the map check (the card says it now)
 	s.action = T.MainButton(f, "") -- (Design 2) the one main button's place
+	-- (its level over the page's own: the page is raised after it is built, so the live look goes back to that lift)
+	s.actionLift = (N(s.action:GetFrameLevel()) or 0) - (N(f:GetFrameLevel()) or 0)
 	safeScript(s.action, "OnClick", function(self)
 		if self.inactive or not self.what then return end
 		UI.DoAction(self.what)
@@ -904,6 +918,22 @@ local function buildFound(body)
 		end
 		setShown(s.route, live)
 		setShown(s.bar, live)
+		-- (2.6.0 look) the status bar: at the window's foot on the way; in the pay card, under the tip row, when you pay
+		-- (placed by s.update), over the card and under its dimming; End ride just under the card
+		s.action:ClearAllPoints()
+		s.endRide:ClearAllPoints()
+		if live then
+			s.action:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", T.MAIN.side, T.MAIN.foot)
+			s.action:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -T.MAIN.side, T.MAIN.foot)
+			s.action:SetFrameLevel((N(f:GetFrameLevel()) or 0) + s.actionLift)
+			s.endRide:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", PAD, T.MAIN.foot + T.MAIN.h + 8)
+		else
+			s.action:SetPoint("TOPLEFT", s.pay, "TOPLEFT", s.payRows.side, -s.payRows.tipY)
+			s.action:SetPoint("TOPRIGHT", s.pay, "TOPRIGHT", -s.payRows.side, -s.payRows.tipY)
+			s.action:SetFrameLevel((N(s.pay:GetFrameLevel()) or 0) + 4)
+			s.endRide:SetPoint("TOPLEFT", s.pay, "BOTTOMLEFT", 0, -8)
+		end
+		s.action:SetHeight(T.MAIN.h)
 		s.tier:ClearAllPoints()
 		-- (design 2, C) live: in the bar's upper row, left of the window's buttons; else under them, beside the second line
 		if live then
@@ -1023,16 +1053,33 @@ local function buildFound(body)
 				.. (tipC > 0 and (" + " .. W.Lf("%s tip", money(tipC))) or "")
 				.. " · " .. ((rv.payto and rv.payto ~= rv.short) and W.Lf("Pay %s", rv.payto) or rv.driver)))
 			if UI.FitOrWrap then UI.FitOrWrap(pc.sub) end -- (REV-r30-1) the longest part-payment line: smaller, or two lines, never cut
-			pc.sub:SetPoint("TOP", pc, "TOP", 0, pc.sub.wuberWrapped and -96 or -102)
-			local want = s.tipTick(rv)
+			local subTop = pc.sub.wuberWrapped and 96 or 102
+			pc.sub:SetPoint("TOP", pc, "TOP", 0, -subTop)
 			local fl = (not (rv.raw and (rv.raw.paid or rv.raw.unpaid))) and UI.FlightLine(rv, nil, nil, true) or nil -- (round 9, S18: coin icons)
 			if fl then
 				pc.flight:SetText(fl)
 				if UI.FitOrWrap then UI.FitOrWrap(pc.flight) end -- (HUNT-138) a long line wraps, never ends in dots
 			end
 			setShown(pc.flight, fl ~= nil)
-			-- the Custom stops reach 214 px down the card: never past its edge
-			pc:SetHeight(math.max(fl and (pc.flight.wuberWrapped and 238 or 222) or (want and 202 or 132), (want and s.picking) and 222 or 0))
+			-- (2.6.0 look) the rows from the line under the amount down; the status bar right under the keys, the card ends under it
+			local R = s.payRows
+			local y = subTop + (N(pc.sub:GetStringHeight()) or 16)
+			if fl then
+				pc.flight:ClearAllPoints()
+				pc.flight:SetPoint("TOP", pc, "TOP", 0, -(y + R.flightGap))
+				y = y + R.flightGap + (N(pc.flight:GetStringHeight()) or 14)
+			end
+			local bandY = math.max(R.band, math.floor(y + 9 + 0.5))
+			pc.band:SetPoint("TOPLEFT", pc, "TOPLEFT", 1, -bandY)
+			pc.band:SetPoint("TOPRIGHT", pc, "TOPRIGHT", -1, -bandY)
+			R.tipY = bandY + R.keys
+			local want = s.tipTick(rv)
+			local rows = want and (R.tipY + (s.picking and (R.pick - R.pickUp) or KEY_H)) or bandY
+			local a = s.action
+			a:ClearAllPoints()
+			a:SetPoint("TOPLEFT", pc, "TOPLEFT", R.side, -(rows + R.status))
+			a:SetPoint("TOPRIGHT", pc, "TOPRIGHT", -R.side, -(rows + R.status))
+			pc:SetHeight(rows + R.status + T.MAIN.h + R.foot)
 			if not pc:IsShown() then A.SlideUp(pc, 18, 0.3) end
 		else
 			s.picking = false
@@ -1088,7 +1135,7 @@ local function buildFound(body)
 		if spin then
 			-- the label in white on the dark pill, the spinner just left of its words
 			a.label:SetTextColor(T.RGB("white"))
-			local w = math.min(INNER - 80, T.TextWidth(a.label))
+			local w = math.min((N(a:GetWidth()) or (INNER + 4)) - 84, T.TextWidth(a.label))
 			s.spin:ClearAllPoints()
 			s.spin:SetPoint("CENTER", a, "CENTER", 12 - w / 2 - 17, 0)
 			if not s.spin:IsShown() then
