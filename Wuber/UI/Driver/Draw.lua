@@ -1050,10 +1050,12 @@ local function drawConsole(v)
 				DemandMod.hideLine(v)
 			end
 		end
+		-- (2.6.0) the busy-zone hint: riders heard asking in the last 10 minutes, folded or unfolded; above an empty
+		-- queue, under a queue with riders in it (above them it pushed a rider's row out of sight)
+		local busyFirst = #Queue() == 0
+		if busyFirst and DemandMod.drawBusy then y = DemandMod.drawBusy(v, y) end
 		y = drawQueue(v, y, t)
-		-- (2.6.0) the busy-zone hint: riders heard asking in the last 10 minutes, folded or unfolded; under the
-		-- queue so it never pushes a rider's row out of sight
-		if DemandMod.drawBusy then y = DemandMod.drawBusy(v, y) end
+		if not busyFirst and DemandMod.drawBusy then y = DemandMod.drawBusy(v, y) end
 		if wide then
 			v.crewHead:Hide()
 			v.shards:Hide()
