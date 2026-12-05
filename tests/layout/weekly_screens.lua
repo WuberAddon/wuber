@@ -1,7 +1,9 @@
 -- Layout scenes for the weekly recap card (UI.Weekly, 2.6.0). Installed by tests/layout/extra_screens.lua at its end
 -- (X.install calls this file's install), so it works alone (--screen weekly) and inside a whole sweep.
---   weekly       the pop-up for last week with every line a rider and a driver can have (demo numbers, never saved)
+--   weekly       the pop-up for last week with every line a rider and a driver can have (demo numbers, never saved), as it
+--                comes at login: the Wuber window closed
 --   weekly_empty the Show my week card for a week with nothing in it yet
+-- The tour's reset between screens (L.PhotoReset) is wrapped once so the card never stays up into the next screen.
 -- Returns install(L, W): adds the screens, returns the ids it added.
 local X = {}
 
@@ -11,21 +13,31 @@ local DEMO = {
 	rank = { label = "Cabbie", n = 41, nextAt = 50, nextLabel = "Black Cab", gained = 9 },
 }
 
+-- the card alone, as at login: the Wuber window, the What's new card and the mid-flight card put away first
 local function stage(w)
 	w.db.coach = true
 	local okc, Coach = pcall(w.Mod, "UI.Coach") -- the first-open marks may be up already: stop them (as the tip card's scene does)
 	if okc and type(Coach) == "table" and type(Coach.stopCoachForNow) == "function" then Coach.stopCoachForNow() end
-	w.UI.Show("home")
-	local F = w.UI.Fold
-	if type(F) == "table" and type(F.Apply) == "function" then pcall(F.Apply, true) end
-	local okf, IF = pcall(w.Mod, "UI.InFlight")
-	if okf and type(IF) == "table" and type(IF.Hide) == "function" then pcall(IF.Hide) end
+	if type(w.UI.Toggle) == "function" then pcall(w.UI.Toggle, false) end
+	for _, name in ipairs({ "UI.WhatsNew", "UI.InFlight" }) do
+		local okm, M = pcall(w.Mod, name)
+		if okm and type(M) == "table" and type(M.Hide) == "function" then pcall(M.Hide) end
+	end
 end
 
 function X.install(L, W)
 	local added = {}
 	local ok, M = pcall(W.Mod, "UI.Weekly")
 	if not (ok and type(M) == "table" and type(M.Show) == "function") then return added end
+	if not L.weeklyResetWrapped then
+		L.weeklyResetWrapped = true
+		local reset = L.PhotoReset
+		L.PhotoReset = function(w, ...)
+			if reset then pcall(reset, w, ...) end
+			local okw, MW = pcall(function() return w.Mod("UI.Weekly") end)
+			if okw and type(MW) == "table" and type(MW.Hide) == "function" then pcall(MW.Hide) end
+		end
+	end
 	-- the demo's words in the game's language (the scene shows what a player of that language reads)
 	local function demo()
 		local d = { week = {}, rank = {} }
@@ -41,7 +53,7 @@ function X.install(L, W)
 		d.week.medals = medals
 		return d
 	end
-	L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = { id = "weekly", side = "rider", unfold = true,
+	L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = { id = "weekly", side = "rider",
 		title = "Weekly recap card: last week, every rider and driver line, beside the phone",
 		run = function(w)
 			stage(w)
@@ -50,7 +62,7 @@ function X.install(L, W)
 		end,
 		hide = function() M.Hide() end }
 	added[#added + 1] = "weekly"
-	L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = { id = "weekly_empty", side = "rider", unfold = true,
+	L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = { id = "weekly_empty", side = "rider",
 		title = "Weekly recap card from Show my week, nothing yet this week",
 		run = function(w)
 			stage(w)

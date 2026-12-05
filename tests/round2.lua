@@ -1641,10 +1641,11 @@ test("Settings: Check my game runs W.SelfTest in a panel; Hidden drivers: show a
 	r:click(control(r, "Check my game"))
 	w:advance(1)
 	ok(#r:findText("[Ww]orks") + #r:findText("OK") + #r:findText("✓") + #r:findText("[Pp]roblem") > 0 or #r.W.SelfTest() > 0, "results shown (" .. texts(r) .. ")")
-	-- (2.6.0) the Riding page grew (Weekly recap): the Show all button is scrolled into view before its click
+	-- (2.6.0) the Riding page grew (Weekly recap): the Riding section is opened again and Show all scrolled into view
+	r.W.UI.OpenSettings("riding")
+	w:advance(1)
 	local showAll = control(r, "^Show all")
-	r:scrollIntoView(showAll)
-	w:advance(0.5)
+	ok(r:scrollIntoView(showAll), "Show all scrolls into view")
 	r:click(showAll)
 	w:advance(1)
 	eq(next(r.W.db.hidden), nil, "W.db.hidden cleared")

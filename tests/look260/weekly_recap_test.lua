@@ -219,7 +219,7 @@ test("weekly recap 7: the Show my week button on Trips opens this week so far (a
 	local lines = lineTexts(r)
 	ok(has(lines, "Rides taken: 1"), "this week's one ride: " .. T.list(lines, " | "))
 	ok(has(lines, "Top driver: Bea"), "this week's top driver")
-	ok(has(lines, "Medals earned: Explorer"), "the medal earned this week")
+	ok(has(lines, "Medals earned: Explorer"), "the medal earned this week: " .. T.list(lines, " | "))
 	r:clickOn(c.got)
 	w:advance(1)
 	ok(not cardUp(r), "Got it closes it")
@@ -286,4 +286,17 @@ test("weekly recap 9: nothing new on the network (the same messages with the rec
 		return n
 	end
 	eq(run(true), run(false), "the same number of addon messages")
+end)
+
+test("weekly recap 10: the card's close (x) is a real button on top: a click hides it", function()
+	local w, r = world({ weeklyRecap = false })
+	local M = mod(r)
+	ok(M.Show("this"), "the card shows")
+	w:advance(1)
+	local c = M.Card()
+	r:clickOn(c.close)
+	w:advance(1)
+	ok(not cardUp(r), "the x closes it")
+	eq(#w.errors, 0, "no Lua errors")
+	T.clean(w)
 end)
