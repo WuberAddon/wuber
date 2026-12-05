@@ -1,0 +1,187 @@
+-- Wuber Eats E4, the hand-over by hand and the delivery proof (Wuber/Eats/Handover.lua, Wuber/UI/Eats/Handover.lua), two
+-- windows with the trade events in the "real" order: the by-hand lines on both sides (the Mage: "Right-click %s's
+-- portrait, then Trade."; the buyer: "Type %s" with the fee; Wuber never touches the money box), the ticks for the rows
+-- the trade window can read, the delivery proof (the trade with the order's other party closed AND the bag count
+-- changed), the buyer's "I got it" when nothing can be read, MarkDelivered once per order id, and the refused trade
+-- (design U8: "The game refused the trade" with Try again / Cancel, the Mage's only).
+-- Loaded by tests/run.lua with its helper table T; lua tests/run.lua "eats handover"
+local T = ...
+local test, eq, ok, H = T.test, T.eq, T.ok, T.H
+local E = dofile(T.dir .. "/eats/lib.lua")(T)
+local MAGE, BUYER = T.ANA, T.BEA
+
+local function have(c, name)
+	local Eats = c.W.Eats
+	local there = type(Eats) == "table" and type(Eats[name]) == "function"
+	ok(there, "Eats." .. name .. " is there")
+	return there
+end
+
+test("eats handover: contract (registered, deps, header, public names)", function()
+	local W, w = T.contract("Eats.Handover", "tests/eats/handover_test.lua", {
+		["W.Eats.ByHandText"] = "function", ["W.Eats.TradeTicks"] = "function", ["W.Eats.GotIt"] = "function",
+		["W.Eats.Refused"] = "function", ["W.Eats.ClearRefused"] = "function", ["W.Eats.TradeOpenable"] = "function",
+		["W.Eats.Tally"] = "function", ["W.Eats.PROVEN_BUILDS"] = "table",
+	})
+	T.clean(w)
+end)
+
+test("eats handover: the by-hand lines on both sides (Mage: right-click the portrait; buyer: type the fee)", function()
+	local w, m, b, id = E.accepted()
+	if not (id and have(m, "ByHandText")) then T.clean(w) return end
+	local Em, Eb = m.W.Eats, b.W.Eats
+	eq(Em.ByHandText(Em.Order(id)), m.W.Lf("Right-click %s's portrait, then Trade.", BUYER), "the Mage's line")
+	eq(Eb.ByHandText(Eb.Order(id)), b.W.Lf("Type %s", b.W.Money(5000)), "the buyer's line: the fee to type")
+	if T.HAVE_UI then
+		local con = E.console(m)
+		ok(con and con.handover and H.visible(con.handover), "the hand-over shows on the Mage's console")
+		ok(con and E.says(con.handover, m.W.Lf("Right-click %s's portrait, then Trade.", BUYER)), "the Mage's line on the console")
+		local card = E.card(b, 320)
+		ok(card and E.says(card, b.W.Lf("Type %s", b.W.Money(5000))), "the buyer's card says what to type")
+		ok(card and E.says(card, b.W.L["I got it"]), "and has I got it")
+	end
+	eq(#w.errors, 0, "no error")
+	T.clean(w)
+end)
+
+test("eats handover: ticks for the rows the trade window can read; nothing readable = no ticks, no error", function()
+	local w, m, b, id = E.accepted()
+	if not (id and have(m, "TradeTicks")) then T.clean(w) return end
+	local Em = m.W.Eats
+	w:openTrade(m, b)
+	w:advance(0.2)
+	eq(table.concat((function() local o = {} for i, v in ipairs(Em.TradeTicks(id) or {}) do o[i] = tostring(v) end return o end)(), ","), "false,false", "nothing in the trade yet")
+	w:tradeItem(m, 1, 5350, 20)
+	w:advance(0.1)
+	local t = Em.TradeTicks(id) or {}
+	eq(t[1], false, "one water stack of two: not ticked")
+	w:tradeItem(m, 2, 5350, 20)
+	w:advance(0.1)
+	t = Em.TradeTicks(id) or {}
+	eq(t[1], true, "two water stacks: the water row ticked")
+	eq(t[2], false, "no food yet")
+	w:tradeItem(m, 3, 5349, 20)
+	w:advance(0.1)
+	t = Em.TradeTicks(id) or {}
+	eq(t[2], true, "the food row ticked")
+	m:probeFail("GetTradePlayerItemInfo", "error")
+	w:advance(0.1)
+	eq(Em.TradeTicks(id), nil, "the read fails: no ticks")
+	m:probeFail("GetTradePlayerItemInfo", nil)
+	w:tradeCancel(m)
+	w:advance(1)
+	eq(Em.TradeTicks(id), nil, "the window closed: no ticks")
+	eq(#w.errors, 0, "no error")
+	T.clean(w)
+end)
+
+test("eats handover: delivery proof = the trade with the order's other party closed and the bags changed", function()
+	local w, m, b, id = E.accepted()
+	if not (id and have(m, "GotIt")) then T.clean(w) return end
+	local Em, Eb = m.W.Eats, b.W.Eats
+	E.trade(w, m, b)
+	eq((Eb.Order(id) or {}).state, "delivered", "delivered on the buyer's side")
+	eq((Em.Order(id) or {}).state, "delivered", "delivered on the Mage's side")
+	local n, how = E.firedFor(b, "delivered", id)
+	eq(n, 1, "EATS delivered once on the buyer's side")
+	eq(how, "trade", "by the trade")
+	n, how = E.firedFor(m, "delivered", id)
+	eq(n, 1, "EATS delivered once on the Mage's side")
+	eq(#E.sent(w, BUYER, "g"), 1, "the buyer's client tells the Mage (g) once")
+	-- a second trade pair after the delivery counts nothing more
+	E.trade(w, m, b, { { 5350, 20 } })
+	eq((E.firedFor(b, "delivered", id)), 1, "still once on the buyer's side")
+	eq((E.firedFor(m, "delivered", id)), 1, "still once on the Mage's side")
+	eq(#w.errors, 0, "no error")
+	T.clean(w)
+end)
+
+test("eats handover: no proof without a bag change, nor with someone else", function()
+	local w, m, b, id = E.accepted()
+	if not (id and have(m, "GotIt")) then T.clean(w) return end
+	local Em, Eb = m.W.Eats, b.W.Eats
+	-- a trade with nothing in it: closed, but the bags did not change
+	E.trade(w, m, b, {})
+	eq((Eb.Order(id) or {}).state, "accepted", "the buyer's order is still open")
+	eq((Em.Order(id) or {}).state, "accepted", "the Mage's too")
+	-- the buyer trades with a stranger: not the order's Mage
+	local s = E.mage(w, "Sela Stranger")
+	T.settle(w)
+	s:setBag(5350, 40)
+	E.trade(w, s, b, { { 5350, 20 } })
+	eq((Eb.Order(id) or {}).state, "accepted", "a trade with someone else proves nothing")
+	eq((E.firedFor(b, "delivered", id)), 0, "nothing counted")
+	eq(#w.errors, 0, "no error")
+	T.clean(w)
+end)
+
+test("eats handover: nothing readable -> the buyer taps I got it; the Mage hears it", function()
+	local w, m, b, id = E.accepted()
+	if not (id and have(b, "GotIt")) then T.clean(w) return end
+	local Em, Eb = m.W.Eats, b.W.Eats
+	b:secret("GetItemCount")
+	m:secret("GetItemCount")
+	E.trade(w, m, b)
+	eq((Eb.Order(id) or {}).state, "accepted", "the machine counts nothing it could not read")
+	eq((E.firedFor(b, "delivered", id)), 0, "no delivery by the machine")
+	eq(Em.GotIt(id), false, "the Mage has no I got it")
+	eq(Eb.GotIt(id), true, "the buyer taps I got it")
+	w:advance(1)
+	local n, how = E.firedFor(b, "delivered", id)
+	eq(n, 1, "delivered once on the buyer's side")
+	eq(how, "buyer", "by the buyer")
+	n, how = E.firedFor(m, "delivered", id)
+	eq(n, 1, "the Mage's order is delivered too")
+	eq(how, "buyer", "by the buyer's word")
+	eq(Eb.GotIt(id), false, "only once")
+	eq(#E.sent(w, BUYER, "g"), 1, "one g")
+	eq(#w.errors, 0, "no error")
+	T.clean(w)
+end)
+
+test("eats handover: an I got it from someone else is ignored", function()
+	local w, m, b, id = E.accepted()
+	if not (id and have(m, "GotIt")) then T.clean(w) return end
+	local s = T.rider(w, "Sela Stranger", { class = "WARRIOR" })
+	T.settle(w)
+	s.W.Eats.Send(MAGE, "g", { id = id })
+	w:advance(1)
+	eq((m.W.Eats.Order(id) or {}).state, "accepted", "only the order's buyer can say it arrived")
+	T.clean(w)
+end)
+
+test("eats handover: the game refused the trade -> Try again / Cancel on the Mage's console", function()
+	local w, m, b, id = E.accepted()
+	if not (id and have(m, "Refused")) then T.clean(w) return end
+	local Em, Eb = m.W.Eats, b.W.Eats
+	local L = m.W.L
+	m.env.ERR_TRADE_TARGET_BAG_FULL = m.env.ERR_TRADE_TARGET_BAG_FULL or "Trade failed, target doesn't have enough inventory space."
+	w:openTrade(m, b)
+	w:advance(0.2)
+	m:fire("UI_ERROR_MESSAGE", 0, m.env.ERR_TRADE_TARGET_BAG_FULL)
+	w:advance(0.1)
+	eq(Em.Refused(id), true, "the refusal is noted")
+	eq(Eb.Refused(id), false, "the buyer has no refused sheet")
+	m:fire("UI_ERROR_MESSAGE", 0, "Something else went wrong.")
+	if T.HAVE_UI then
+		local con = E.console(m)
+		ok(con and E.says(con.handover, L["The game refused the trade"]), "the line")
+		ok(con and E.says(con.handover, L["Try again"]), "Try again")
+		ok(con and E.says(con.handover, L["Cancel"]), "Cancel")
+	end
+	Em.ClearRefused(id)
+	eq(Em.Refused(id), false, "Try again clears it")
+	m:fire("UI_ERROR_MESSAGE", 0, m.env.ERR_TRADE_TARGET_BAG_FULL)
+	w:advance(0.1)
+	eq(Em.Refused(id), true, "refused again")
+	if T.HAVE_UI then
+		local con = E.console(m)
+		local h = con and con.handover and con.handover.wuberHandover
+		ok(h and h.cancel and H.visible(h.cancel), "the Cancel button shows")
+		if h and h.cancel then m:click(h.cancel) end
+		w:advance(1)
+		eq((Eb.Order(id) or {}).state, "mcancel", "Cancel ends the order")
+	end
+	eq(#w.errors, 0, "no error")
+	T.clean(w)
+end)
