@@ -220,7 +220,8 @@ def jsonld(meta, cfg, url):
             "operatingSystem": "Windows, macOS (World of Warcraft: Forever)",
             "softwareVersion": cfg["version"], "url": base, "downloadUrl": cfg["curseforge"],
             "license": "https://www.gnu.org/licenses/gpl-3.0.html", "image": base + cfg["og_image"],
-            "description": cfg["description"], "codeRepository": cfg["github"], "inLanguage": "en-GB"})
+            "description": cfg["description"], "codeRepository": cfg["github"], "inLanguage": "en-GB",
+            "sameAs": [cfg["curseforge"], cfg["github"], cfg["youtube"]]})
     crumbs = meta.get("crumbs")
     if crumbs is not None:
         items = [{"@type": "ListItem", "position": 1, "name": "Home", "item": base}]
@@ -281,7 +282,7 @@ def render(meta, cfg, tpl, root=None):
         "canonical": url, "og_image": base + cfg["og_image"], "og_type": meta.get("og_type", "website"),
         "theme_color": cfg["theme_color"], "jsonld": jsonld(meta, cfg, url),
         "crumbs": breadcrumbs_html(meta, root), "version": cfg["version"], "curseforge": cfg["curseforge"],
-        "discord": cfg["discord"], "github": cfg["github"], "year": str(date.today().year),
+        "discord": cfg["discord"], "github": cfg["github"], "live": cfg["live"], "year": str(date.today().year),
         "robots": meta.get("robots", "index,follow"), "body_class": meta.get("body_class", "page"),
         "other_stores": "".join('<a class="btn btn-ghost" href="%s" rel="noopener">%s</a>' % (html.escape(s["url"]), html.escape(s["name"]))
                                 for s in cfg.get("other_stores", [])),
@@ -437,7 +438,7 @@ def main(argv):
         "  <url><loc>%s</loc><lastmod>%s</lastmod><priority>%s</priority></url>" % (html.escape(u), d, pr) for u, d, pr in sitemap))
     write(os.path.join(out, "robots.txt"), "User-agent: *\nAllow: /\n\nSitemap: %ssitemap.xml\n" % base)
     llms = fill(read(os.path.join(SITE, "templates", "llms.txt")), {"base": base, "version": cfg["version"], "curseforge": cfg["curseforge"],
-                                                                      "discord": cfg["discord"], "github": cfg["github"]})
+                                                                      "discord": cfg["discord"], "github": cfg["github"], "live": cfg["live"]})
     write(os.path.join(out, "llms.txt"), llms)
     write(os.path.join(out, ".nojekyll"), "")
     print("build-site: %d pages, version %s, base %s -> %s" % (len(sitemap) + 1, cfg["version"], base, out))
