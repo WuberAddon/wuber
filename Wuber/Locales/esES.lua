@@ -1796,6 +1796,8 @@ L["Drivers: you can close the Wuber window while you host. The big button stays 
 L["For power users, off by default: in Advanced mode, Settings, Driving has \"Keep driving with clickers offline\"."] = "Para usuarios avanzados, desactivado por defecto: en el modo avanzado, Ajustes, Conducir tiene \"Seguir conduciendo con los clickers desconectados\"."
 L["Clickers in a crew: Earnings now shows your own share of this shift, also with Advanced mode off."] = "Quienes hacen clic en un equipo: Ganancias ahora muestra tu parte de este turno, también sin el modo avanzado."
 L["Public chat: \"wtb tp\" now counts as a summon request, and \"wts tp\" as a summon seller."] = "Chat público: «wtb tp» ahora cuenta como una petición de invocación, y «wts tp» como alguien que vende invocaciones."
+L["Clickers tab: Warlocks can press \"I need clickers\", and anyone can press \"I can click\" so Warlocks who need clickers see them."] = "Pestaña Clics: los brujos pueden pulsar «Necesito quien haga clic», y cualquiera puede pulsar «Puedo hacer clic» para que lo vean los brujos que lo necesitan."
+L["Wuber now asks your guild and group, in hidden messages, which drivers they know. Settings, Riding, \"Share drivers with my guild and group\" turns it off."] = "Wuber ahora pregunta a tu hermandad y a tu grupo, con mensajes ocultos, qué conductores conocen. Ajustes, Viajar, «Compartir conductores con mi hermandad y grupo» lo desactiva."
 L["What's new card: not in combat."] = "Tarjeta de novedades: no en combate."
 L["What's new card: not during a cinematic."] = "Tarjeta de novedades: no durante una escena."
 L["What's new card: shows a few seconds after login."] = "Tarjeta de novedades: aparece unos segundos después de iniciar sesión."

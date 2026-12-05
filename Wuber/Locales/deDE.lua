@@ -1797,6 +1797,8 @@ L["Drivers: you can close the Wuber window while you host. The big button stays 
 L["For power users, off by default: in Advanced mode, Settings, Driving has \"Keep driving with clickers offline\"."] = "Für erfahrene Spieler, standardmäßig aus: Im erweiterten Modus hat Einstellungen, Fahren „Mit Klickern offline weiterfahren“."
 L["Clickers in a crew: Earnings now shows your own share of this shift, also with Advanced mode off."] = "Klicker in einer Crew: Einnahmen zeigt jetzt deinen eigenen Anteil dieser Schicht, auch ohne erweiterten Modus."
 L["Public chat: \"wtb tp\" now counts as a summon request, and \"wts tp\" as a summon seller."] = "Öffentlicher Chat: „wtb tp“ zählt jetzt als Bitte um eine Beschwörung und „wts tp“ als Anbieter einer Beschwörung."
+L["Clickers tab: Warlocks can press \"I need clickers\", and anyone can press \"I can click\" so Warlocks who need clickers see them."] = "Klicker-Reiter: Hexenmeister können „Ich brauche Klicker“ drücken, und jeder kann „Ich kann klicken“ drücken, damit Hexenmeister, die Klicker brauchen, ihn sehen."
+L["Wuber now asks your guild and group, in hidden messages, which drivers they know. Settings, Riding, \"Share drivers with my guild and group\" turns it off."] = "Wuber fragt jetzt deine Gilde und Gruppe in versteckten Nachrichten, welche Fahrer sie kennen. Einstellungen, Mitfahren, „Fahrer mit meiner Gilde und Gruppe teilen“ schaltet es aus."
 L["What's new card: not in combat."] = "Neuerungskarte: nicht im Kampf."
 L["What's new card: not during a cinematic."] = "Neuerungskarte: nicht während einer Zwischensequenz."
 L["What's new card: shows a few seconds after login."] = "Neuerungskarte: erscheint ein paar Sekunden nach dem Login."

@@ -2,7 +2,7 @@
 # drawn in the layout sweep, not in a slot and not only used by a self-sizing kind (tooltip, chat line, paragraph, row).
 # The test fails when the count rises. Lower it when it falls. "drawn" lines: the keys the English sweep drew (written by
 # WUBER_FIT_LABELS=<a layout-check --collect-labels file> lua5.1 tests/run.lua "text fit coverage"). 3455 keys in all.
-count	1815
+count	1814
 drawn	%d Warlock
 drawn	%d casts
 drawn	%d clicks
@@ -165,6 +165,7 @@ drawn	Clickers
 drawn	Clickers available
 drawn	Clickers in a crew: Earnings now shows your own share of this shift, also with Advanced mode off.
 drawn	Clickers offline: log in %s to summon riders.
+drawn	Clickers tab: Warlocks can press "I need clickers", and anyone can press "I can click" so Warlocks who need clickers see them.
 drawn	Clicks the portal
 drawn	Close
 drawn	Closed
@@ -207,6 +208,7 @@ drawn	End ride
 drawn	Equal
 drawn	Every Wuber user on your realm and faction sees this while you are open.
 drawn	Every setting, and Wuber's extra tools.
+drawn	Exit the game completely and start it again once: this update adds new files.
 drawn	Explorer
 drawn	Favourite driver: %s
 drawn	Fel
@@ -521,6 +523,7 @@ drawn	Wuber %s · summons on demand · no website, no server. /wuber opens this 
 drawn	Wuber can whisper back once to a clear public request for a summon to your place. Settings, Driving, "Whisper back to public requests" turns it off.
 drawn	Wuber is a radio network. Drivers call out; every Wuber on your realm hears them.
 drawn	Wuber network
+drawn	Wuber now asks your guild and group, in hidden messages, which drivers they know. Settings, Riding, "Share drivers with my guild and group" turns it off.
 drawn	Wuber summons to %s
 drawn	Wuber whispers it to your rider without your click, 25 seconds after they land, once per ride.
 drawn	Wuber whispers it to your rider without your click, when you start their summon.

@@ -1798,6 +1798,8 @@ L["Drivers: you can close the Wuber window while you host. The big button stays 
 L["For power users, off by default: in Advanced mode, Settings, Driving has \"Keep driving with clickers offline\"."] = "Для опытных игроков, по умолчанию выкл.: в расширенном режиме в «Настройки, Вождение» есть «Продолжать работу, когда помощники не в сети»."
 L["Clickers in a crew: Earnings now shows your own share of this shift, also with Advanced mode off."] = "Кликерам в команде: «Заработок» теперь показывает вашу долю за эту смену и без расширенного режима."
 L["Public chat: \"wtb tp\" now counts as a summon request, and \"wts tp\" as a summon seller."] = "Общий чат: «wtb tp» теперь считается просьбой о призыве, а «wts tp» — продавцом призыва."
+L["Clickers tab: Warlocks can press \"I need clickers\", and anyone can press \"I can click\" so Warlocks who need clickers see them."] = "Вкладка «Кликеры»: чернокнижники могут нажать «Мне нужны помощники», а любой игрок — «Я могу кликать», чтобы его видели чернокнижники, которым нужны помощники."
+L["Wuber now asks your guild and group, in hidden messages, which drivers they know. Settings, Riding, \"Share drivers with my guild and group\" turns it off."] = "Теперь Wuber скрытыми сообщениями спрашивает вашу гильдию и группу, каких водителей они знают. Выключается в «Настройки, Поездки, Делиться водителями с гильдией и группой»."
 L["What's new card: not in combat."] = "Карточка «Что нового»: не в бою."
 L["What's new card: not during a cinematic."] = "Карточка «Что нового»: не во время ролика."
 L["What's new card: shows a few seconds after login."] = "Карточка «Что нового»: появляется через несколько секунд после входа."
