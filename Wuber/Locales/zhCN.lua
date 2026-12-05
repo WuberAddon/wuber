@@ -3227,6 +3227,11 @@ L["Places nobody summons to right now"] = "现在没人召唤到的地点"
 L["Wanted nearby"] = "附近的悬赏"
 L["a wish, not a payment"] = "是心愿，不是付款"
 L["Riders pinned bounties for these places: nobody summons there right now. They still pay your fare; Wuber never moves gold."] = "乘客为这些地点发布了悬赏：现在没有人召唤到那里。他们仍会支付你的车费；Wuber从不转移金币。"
+L["%d rider looking for a ride"] = "%d位乘客在找行程"
+L["%d riders looking for a ride"] = "%d位乘客在找行程"
+L["%d of them to %s"] = "其中%d位去%s"
+L["Riders looking"] = "找车的乘客"
+L["Wuber players who asked for a driver in the last 10 minutes, each counted once. Wuber does not know where riders stand: a zone shows only when a rider asked you for a summon to a place in it."] = "过去10分钟内寻找司机的Wuber玩家，每人只计一次。Wuber不知道乘客站在哪里：只有当乘客请你召唤到某个地点时，才会显示该地点所在的地区。"
 
 -- UI/Driver/Sheets.lua
 L["My price"] = "我的价格"

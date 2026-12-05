@@ -3227,6 +3227,11 @@ L["Places nobody summons to right now"] = "Lugares a los que nadie invoca ahora"
 L["Wanted nearby"] = "Buscado cerca"
 L["a wish, not a payment"] = "un deseo, no un pago"
 L["Riders pinned bounties for these places: nobody summons there right now. They still pay your fare; Wuber never moves gold."] = "Los pasajeros fijaron recompensas para estos lugares: nadie invoca allí ahora. Siguen pagando tu tarifa; Wuber nunca mueve oro."
+L["%d rider looking for a ride"] = "%d pasajero busca viaje"
+L["%d riders looking for a ride"] = "%d pasajeros buscan viaje"
+L["%d of them to %s"] = "%d de ellos a %s"
+L["Riders looking"] = "Pasajeros buscando"
+L["Wuber players who asked for a driver in the last 10 minutes, each counted once. Wuber does not know where riders stand: a zone shows only when a rider asked you for a summon to a place in it."] = "Jugadores de Wuber que pidieron un conductor en los últimos 10 minutos, cada uno contado una vez. Wuber no sabe dónde están los pasajeros: una zona solo aparece cuando un pasajero te pidió una invocación a un lugar de ella."
 
 -- UI/Driver/Sheets.lua
 L["My price"] = "Mi precio"

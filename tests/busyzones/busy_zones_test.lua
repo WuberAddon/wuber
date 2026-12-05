@@ -1,0 +1,220 @@
+-- tests/busyzones/busy_zones_test.lua: the busy-zone hint for drivers (2.6.0): Net.BusyZones (the riders heard asking
+-- for a driver in the last 10 minutes, each counted once, grouped by the zone of the place their request named) and the
+-- Drive page's line (UI.Driver.Demand's drawBusy), with a probe of the line's tooltip. Nothing new is sent.
+local T = ...
+local test, eq, ok = T.test, T.eq, T.ok
+local ANITA, TESTCHAR, BOB, ANA, BEA, CAL = T.ANITA, T.TESTCHAR, T.BOB, T.ANA, T.BEA, T.CAL
+
+test("busyzones: contract (registered, deps, header, public names); idle with nobody heard", function()
+	local W, w, r, Mod = T.contract("Net.BusyZones", "tests/busyzones/busy_zones_test.lua", {
+		["W.BusyZones"] = "table", ["W.BusyZones.Heard"] = "function", ["W.BusyZones.Summary"] = "function",
+		["W.BusyZones.ZoneOf"] = "function", ["W.BusyZones.Clear"] = "function", ["W.BusyZones.WINDOW"] = "number",
+		["W.BusyZones.MAX"] = "number", ["Mod.rows"] = "function",
+	})
+	ok(Mod, "W.Mod(\"Net.BusyZones\")")
+	eq(W.BusyZones.WINDOW, 600, "an ask counts for 10 minutes")
+	eq(W.BusyZones.Summary(), nil, "nobody asked: nothing")
+	T.clean(w)
+end)
+
+test("busyzones: zones come only from a known place: a city is its own zone, a town the zone it stands in", function()
+	local w = T.newWorld()
+	local r = T.rider(w)
+	local BZ = r.W.BusyZones
+	eq(BZ.ZoneOf("Orgrimmar"), "Orgrimmar", "a city")
+	eq(BZ.ZoneOf("org"), "Orgrimmar", "a city's other name")
+	eq(BZ.ZoneOf("Ratchet"), "The Barrens", "a town: its zone")
+	eq(BZ.ZoneOf("Gadgetzan"), "Tanaris", "a town: its zone")
+	eq(BZ.ZoneOf("Free gold here"), nil, "free text: no zone")
+	eq(BZ.ZoneOf(""), nil, "empty: no zone")
+	eq(BZ.ZoneOf(nil), nil, "none: no zone")
+	T.clean(w)
+end)
+
+-- a driver in Undercity with riders asking it: Q by whisper and over the channel, R by whisper
+local function driverHearing()
+	local w = T.newWorld()
+	local d = T.driver(w, ANITA, { spot = "Undercity" })
+	T.settle(w)
+	return w, d, d.W
+end
+
+test("busyzones: Q and R heard: each rider counted once, grouped by the zone the R named, a Q names none", function()
+	local w, d, W = driverHearing()
+	local BZ = W.BusyZones
+	BZ.Clear()
+	local sent = #w.addonLog
+	w:inject(BOB, "Q~1", "CHANNEL")
+	w:inject(ANA, "Q~1", "WHISPER", d)
+	w:inject(ANA, "R~1~anarid~Orgrimmar~5000", "WHISPER", d)
+	w:inject(BEA, "R~1~bearid~Orgrimmar~5000", "WHISPER", d)
+	w:inject(BEA, "Q~1", "WHISPER", d) -- a later Q keeps the zone her R named
+	w:inject(CAL, "R~1~calrid~Ratchet~5000", "WHISPER", d)
+	w:inject(CAL, "R~1~calrid~Ratchet~5000", "WHISPER", d) -- the same rider again: still one
+	local s = BZ.Summary()
+	ok(s, "riders heard")
+	eq(s.riders, 4, "Bob, Ana, Bea and Cal: each once")
+	eq(#s.zones, 2, "two zones")
+	eq(s.zones[1].zone, "Orgrimmar", "the most riders first") eq(s.zones[1].riders, 2, "Ana and Bea")
+	eq(s.zones[2].zone, "The Barrens", "Ratchet's zone") eq(s.zones[2].riders, 1, "Cal")
+	-- the driver's own answers to those asks are the old ones (D, N...); BusyZones itself sends nothing
+	local before = #w.addonLog
+	BZ.Summary()
+	BZ.Heard("dan plain", "Orgrimmar")
+	BZ.Summary()
+	eq(#w.addonLog, before, "reading and recording send nothing")
+	ok(#w.addonLog >= sent, "(the log only grows)")
+	eq(#w.errors, 0, "no Lua errors: " .. table.concat(w.errors, "; "))
+	T.clean(w)
+end)
+
+test("busyzones: an ask counts for 10 minutes after the rider's last one", function()
+	local w, d, W = driverHearing()
+	local BZ = W.BusyZones
+	BZ.Clear()
+	w:inject(BOB, "Q~1", "CHANNEL")
+	w:advance(300)
+	w:inject(ANA, "R~1~anarid~Orgrimmar~5000", "WHISPER", d)
+	eq(BZ.Summary().riders, 2, "both within 10 minutes")
+	w:advance(301)
+	local s = BZ.Summary()
+	eq(s.riders, 1, "Bob's Q is over 10 minutes old")
+	eq(s.zones[1].zone, "Orgrimmar", "Ana's stays")
+	w:inject(ANA, "Q~1", "WHISPER", d) -- asks again: her 10 minutes start again, her zone too old soon
+	w:advance(400)
+	s = BZ.Summary()
+	eq(s.riders, 1, "Ana asked again")
+	eq(#s.zones, 0, "her R is over 10 minutes old: no zone is claimed for her any more")
+	w:advance(201)
+	eq(BZ.Summary(), nil, "nobody in the last 10 minutes: hidden")
+	T.clean(w)
+end)
+
+test("busyzones: known drivers, hidden and blocked players and my own crew are not counted; my own echo neither", function()
+	local w, d, W = driverHearing()
+	local BZ = W.BusyZones
+	BZ.Clear()
+	eq(BZ.Heard(W.myKey or "anita lift", "Orgrimmar"), false, "my own key")
+	w:inject(BOB, "Q~1", "CHANNEL")
+	w:inject(ANA, "Q~1", "CHANNEL")
+	w:inject(BEA, "Q~1", "CHANNEL")
+	w:inject(CAL, "Q~1", "CHANNEL")
+	eq(BZ.Summary().riders, 4, "four heard")
+	W.drivers["bob stone"] = W.drivers["bob stone"] or { state = "open", name = BOB }
+	W.db.hidden = W.db.hidden or {}
+	W.db.hidden["bea jones"] = true
+	W.db.drive.blocklist = W.db.drive.blocklist or {}
+	W.db.drive.blocklist["cal brown"] = { reason = "test" }
+	eq(BZ.Summary().riders, 1, "a driver, a hidden and a blocked player left out")
+	W.Char().captain = "Ana Smith"
+	eq(BZ.Summary(), nil, "my own crew left out: nobody")
+	W.Char().captain = ""
+	T.clean(w)
+end)
+
+test("busyzones: at most MAX riders are kept (the oldest go first)", function()
+	local w = T.newWorld()
+	local r = T.rider(w)
+	local BZ = r.W.BusyZones
+	BZ.Clear()
+	for i = 1, BZ.MAX + 5 do
+		BZ.Heard("rider" .. i .. " test")
+		w:advance(1)
+	end
+	local n = 0
+	for _ in pairs(r.W.Mod("Net.BusyZones").rows()) do n = n + 1 end
+	eq(n, BZ.MAX, "the cap")
+	ok(r.W.Mod("Net.BusyZones").rows()["rider1 test"] == nil, "the oldest went")
+	ok(r.W.Mod("Net.BusyZones").rows()["rider" .. (BZ.MAX + 5) .. " test"] ~= nil, "the newest stays")
+	T.clean(w)
+end)
+
+-- the Drive page: a selling driver with the console open
+local function console(o)
+	o = o or {}
+	local w = T.newWorld()
+	local a = T.driver(w, ANITA, { spot = "Undercity" })
+	w:advance(15)
+	local W, DR = a.W, a.W.Drive
+	DR.IsOpen = function() return true end
+	DR.Sorted = function() return {} end
+	W.BusyZones.Clear()
+	if not o.wide and W.UI.WindowWide then W.UI.WindowWide(false) end
+	T.openDrive(a)
+	W.UI.ShowDrive("console")
+	w:advance(2)
+	W.Driver.RefreshNow()
+	return w, a, W, DR
+end
+
+test("busyzones: the Drive page line: hidden with nobody, then the riders and the busiest zone; a tap-free tip says what it knows", function()
+	local w, a, W = console()
+	local D = W.Driver
+	local v = D.ui.console
+	ok(not (v.busy and v.busy:IsShown()), "nobody asked: no line")
+	W.BusyZones.Heard("bob stone")
+	D.RefreshNow()
+	ok(v.busy and T.H.visible(v.busy), "the line shows")
+	eq(v.busy.text.wuberText, "1 rider looking for a ride", "one rider")
+	ok(not v.busy.zone:IsShown(), "no zone known: no second part")
+	W.BusyZones.Heard("ana smith", "Orgrimmar")
+	W.BusyZones.Heard("bea jones", "org")
+	W.BusyZones.Heard("cal brown", "Ratchet")
+	D.RefreshNow()
+	eq(v.busy.text.wuberText, "4 riders looking for a ride", "the riders")
+	ok(T.H.visible(v.busy.zone), "the busiest zone shows")
+	eq(v.busy.zone.wuberText, "2 of them to Orgrimmar", "the busiest zone")
+	ok(v.busy.zone:GetTop() <= v.busy.text:GetBottom(), "under the count")
+	ok(v.busy:GetBottom() <= v.busy.zone:GetBottom(), "inside the line's frame")
+	ok(v.busy:GetBottom() > v.empty:GetTop(), "above the riders")
+	-- the probe: pointing at the line shows its tip, which says where the zone comes from
+	local S = T.H.state
+	S[v.busy].scripts.OnEnter(v.busy)
+	local card = a.env.WuberTip
+	ok(card and card:IsShown() and W.Theme.TipOwner() == v.busy, "its tip card shows")
+	eq(card.title.words, "Riders looking", "the tip's title")
+	ok(tostring(card.lines[1].words):find("does not know where riders stand", 1, true), "the tip is honest: " .. tostring(card.lines[1].words))
+	S[v.busy].scripts.OnLeave(v.busy)
+	-- 10 minutes later: gone
+	w:advance(601)
+	D.RefreshNow()
+	ok(not v.busy:IsShown(), "gone after 10 minutes")
+	eq(#w.errors, 0, "no Lua errors: " .. table.concat(w.errors, "; "))
+	T.clean(w)
+end)
+
+test("busyzones: the line on the unfolded console too; never for a helper or in raid summons", function()
+	local w, a, W = console({ wide = true })
+	local D = W.Driver
+	if W.UI.WindowWide then W.UI.WindowWide(true) end
+	W.BusyZones.Heard("ana smith", "Orgrimmar")
+	D.RefreshNow()
+	local v = D.ui.console
+	ok(v.busy and T.H.visible(v.busy), "the line shows unfolded")
+	eq(v.busy.text.wuberText, "1 rider looking for a ride", "its words")
+	eq(v.busy.zone.wuberText, "1 of them to Orgrimmar", "its zone")
+	W.Drive.Role = function() return "helper" end
+	D.RefreshNow()
+	ok(not (v.busy:IsShown() and T.H.visible(v.busy)), "a helper: no line")
+	W.Drive.Role = function() return "driver" end
+	W.Drive.Mode = function() return "raid" end
+	D.RefreshNow()
+	ok(not (v.busy:IsShown() and T.H.visible(v.busy)), "raid summons: no line")
+	eq(#w.errors, 0, "no Lua errors: " .. table.concat(w.errors, "; "))
+	T.clean(w)
+end)
+
+test("busyzones: the line's words are translated in every language file (and Russian's few form)", function()
+	local keys = { "%d rider looking for a ride", "%d riders looking for a ride", "%d of them to %s", "Riders looking",
+		"Wuber players who asked for a driver in the last 10 minutes, each counted once. Wuber does not know where riders stand: a zone shows only when a rider asked you for a summon to a place in it." }
+	for _, loc in ipairs({ "deDE", "esES", "esMX", "frFR", "koKR", "ptBR", "ruRU", "zhCN", "zhTW" }) do
+		local src = T.readFile(T.dir .. "/../Wuber/Locales/" .. loc .. ".lua")
+		ok(src, loc)
+		for _, k in ipairs(keys) do
+			local line = "\nL[" .. string.format("%q", k) .. "] = "
+			ok(src:find(line, 1, true), loc .. " translates " .. k)
+		end
+	end
+	local ru = T.readFile(T.dir .. "/../Wuber/Locales/ruRU.lua")
+	ok(ru:find('\nL["plural few: %d riders looking for a ride"] = ', 1, true), "ruRU: the form for 2-4")
+end)

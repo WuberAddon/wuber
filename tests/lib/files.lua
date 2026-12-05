@@ -89,7 +89,9 @@ F.ADDED = { "Core/Registry.lua",
 	-- 2.5.0: Clickers wanted (the board and the Crew page's ask)
 	"Net/Clickers.lua", "UI/Clickers.lua",
 	-- local trust notes (step 1): the store, and two files that later steps fill
-	"Net/Notes.lua", "Drive/Trust.lua", "UI/Notes.lua" }
+	"Net/Notes.lua", "Drive/Trust.lua", "UI/Notes.lua",
+	-- 2.6.0: the busy-zone hint for drivers (riders heard asking, per zone)
+	"Net/BusyZones.lua" }
 
 local H -- set by F.init (the harness: H.tocFiles, H.ADDONS, H.exists)
 
