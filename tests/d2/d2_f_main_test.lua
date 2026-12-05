@@ -82,7 +82,11 @@ test("d2 f: the ride screen's action is the one main button, in the same place",
 	oneMain("ride (invite)", r.env.WuberFrame, scr.frame, scr.action)
 	withRide(r, w, "arrived", { arrived = true })
 	UI.Show("found") w:advance(2)
-	oneMain("ride (pay)", r.env.WuberFrame, scr.frame, scr.action)
+	-- (2.6.0 look) the pay look's status pill sits in the pay card under the tip row, not at the page's foot
+	local pa, pp = scr.action, scr.pay
+	ok(pa:IsVisible() and pp:IsVisible() and pa:GetLeft() >= pp:GetLeft() - 0.5 and pa:GetRight() <= pp:GetRight() + 0.5
+		and pa:GetBottom() >= pp:GetBottom() - 0.5 and pa:GetTop() <= pp:GetTop() + 0.5, "ride (pay): the status pill is in the pay card")
+	ok(near(pa:GetHeight(), 46), "ride (pay): 46 high (" .. tostring(pa:GetHeight()) .. ")")
 end)
 
 test("d2 f: Done and Try another driver are the one main button, in the same place", function()

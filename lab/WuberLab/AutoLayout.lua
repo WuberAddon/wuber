@@ -1043,7 +1043,12 @@ do
 		if not w.UI.TabsHidden() then return "the tab bar is not hidden on the ride page" end
 		if settled and ui.tabbar:IsShown() and (ui.tabbar:GetAlpha() or 1) > 0.01 and ui.barP ~= 1 then return "the tab bar still shows" end
 		if not (s.back and s.back:IsVisible()) then return "the ride page has no back chevron" end
-		if settled then
+		-- (2.6.0 look) the pay look's status bar sits in the pay card under the tip row, not at the foot
+		if settled and s.mode == "pay" then
+			if not (s.pay:IsVisible() and s.action:GetBottom() >= s.pay:GetBottom() and s.action:GetTop() <= s.pay:GetTop()) then
+				return "the status bar is not in the pay card"
+			end
+		elseif settled then
 			local foot = s.action:GetBottom() - ui.win:GetBottom()
 			if math.abs(foot - w.Theme.MAIN.foot) > 1 then return "the main button is not at the phone's foot: " .. tostring(foot) end
 		end
