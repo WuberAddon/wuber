@@ -91,6 +91,28 @@ def markdown(md, shift=1):
     return "\n".join(out)
 
 
+PLAYER_ONLY = re.compile(r"behind the scenes|for testers", re.I)
+
+
+def tidy(md):
+    """Release notes as players read them: no "Behind the scenes" or "For testers" sections, no issue numbers,
+    no lists of source files."""
+    out, skip = [], 0
+    for line in md.splitlines():
+        m = re.match(r"^(#{1,6})\s+(.*)$", line)
+        if m:
+            lvl = len(m.group(1))
+            if skip and lvl > skip:
+                continue
+            skip = lvl if PLAYER_ONLY.search(m.group(2)) else 0
+        if skip:
+            continue
+        line = re.sub(r"\s*\((?:#\d+[,\s]*)+\)", "", line)            # (#277), (#393, #416)
+        line = re.sub(r"\s*\([^()]*\.(?:lua|md|py|xml)\b[^()]*\)", "", line)  # (`Wuber/Net/Notes.lua`, ...)
+        out.append(line)
+    return "\n".join(out)
+
+
 def vkey(v):
     return tuple(int(x) for x in v.split("."))
 
@@ -139,9 +161,9 @@ def release_notes():
                 md = md.split("\n---\n", 1)[1]
             md = re.sub(r"^#\s+Wuber\s+" + re.escape(v) + r"\s*$", "", md, flags=re.M)
             md = re.sub(r"^#\s+.*$", "", md, count=1, flags=re.M) if md.lstrip().startswith("# ") else md
-            out.append((v, markdown(md, shift=1), src))
+            out.append((v, markdown(tidy(md), shift=1), src))
         elif gh.get(v, "").strip():
-            out.append((v, markdown(gh[v], shift=1), "GitHub Release v" + v))
+            out.append((v, markdown(tidy(gh[v]), shift=1), "GitHub Release v" + v))
         else:
             out.append((v, "", ""))
     return out
@@ -269,20 +291,22 @@ def render(meta, cfg, tpl, root=None):
 def changelog_page(cfg):
     rows = []
     toc = []
-    for v, h, src in release_notes():
+    notes = release_notes()
+    oldest = notes[-1][0] if notes else cfg["version"]
+    for v, h, src in notes:
         anchor = "v" + v.replace(".", "-")
         toc.append('<a href="#%s">%s</a>' % (anchor, v))
         if not h:
             h = '<p>The notes for this version are on <a href="%s/releases/tag/v%s" rel="noopener">its GitHub Release</a>.</p>' % (cfg["github"], v)
         rows.append('<section class="release reveal" id="%s"><h2>Wuber %s%s</h2>%s</section>' % (
             anchor, v, ' <span class="chip">current</span>' if v == cfg["version"] else "", h))
-    body = ("<!--meta {}-->" + '<header class="page-head"><div class="wrap narrow">{{crumbs}}<h1>Wuber changelog</h1>'
+    body = ("<!--meta {}-->" + '<header class="page-head"><div class="wrap narrow">{{crumbs}}<p class="eyebrow">Changelog · every release</p><h1>Wuber changelog</h1>'
             '<p class="lede">Every released version of Wuber, newest first, in the words of its release notes. '
             'Built from the notes in the source repository each time the site is published.</p>'
             '<nav class="toc-row" aria-label="Versions">%s</nav></div></header>'
             '<div class="wrap narrow prose changelog">%s{{install}}</div>') % (" ".join(toc), "".join(rows))
     meta = {"path": "changelog/", "title": "Wuber changelog: every release of the WoW Forever summon addon",
-            "description": "What changed in each Wuber release, from %s back to the first public version: new features, fixes and the notes for upgrading." % cfg["version"],
+            "description": "What changed in each Wuber release, from %s back to %s: new features, fixes and the notes for upgrading." % (cfg["version"], oldest),
             "crumb": "Changelog", "crumbs": [], "schema": [], "src": "docs", "modified": str(date.today())}
     meta["body"] = body[len("<!--meta {}-->"):]
     return meta
@@ -340,6 +364,9 @@ def check(out, cfg):
             problems.append("%s: %d <h1> (want 1)" % (rel, s.h1))
         if not s.title.strip() or not s.desc.strip():
             problems.append("%s: no title or meta description" % rel)
+        elif len(html.unescape(s.title)) > 70 or len(html.unescape(s.desc)) > 160:  # search results cut them short
+            problems.append("%s: title %d characters (max 70), description %d (max 160)"
+                            % (rel, len(html.unescape(s.title)), len(html.unescape(s.desc))))
         titles.setdefault(s.title, []).append(rel)
         descs.setdefault(s.desc, []).append(rel)
         for img in s.imgs:
