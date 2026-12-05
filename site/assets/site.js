@@ -18,31 +18,34 @@
 
   // hero magic: embers, motes drawn into the portal and a pointer trail; nothing of it runs when motion is reduced
   (function () {
-  var hero = d.querySelector(".hero"), crest = hero && hero.querySelector(".crest");
-  if (!hero || !crest || still || !window.requestAnimationFrame) return;
-    var cv = d.createElement("canvas"), g = cv.getContext("2d");
+  var hero = d.querySelector(".hero"), stage = hero && hero.querySelector(".stage");
+  if (!hero || !stage || still || !window.requestAnimationFrame) return;
+    var cv = d.createElement("canvas"), g = cv.getContext("2d"), mc = d.createElement("canvas"), mg = mc.getContext("2d");
     cv.className = "fx"; cv.setAttribute("aria-hidden", "true"); hero.insertBefore(cv, hero.firstChild);
-    var COL = ["205,125,245", "136,63,218", "164,232,92"], ps = [], W = 0, H = 0, R = 1, px = 0, py = 0;
+    // the motes spiral into the swirl on their own canvas, between the swirl and the crest
+    mc.className = "motes"; stage.insertBefore(mc, stage.querySelector(".crest"));
+    var COL = ["205,125,245", "136,63,218", "164,232,92"], ps = [], W = 0, H = 0, R = 1, S = 0, M = 0;
     var on = false, seen = true, raf = 0, last = 0, trail = 0, lx = -99, ly = -99, small = false;
     var size = function () {
       W = hero.clientWidth; H = hero.clientHeight; small = W < 640;
       R = Math.min(window.devicePixelRatio || 1, small ? 1.5 : 2);
       cv.width = W * R; cv.height = H * R; g.setTransform(R, 0, 0, R, 0, 0);
-      var a = crest.getBoundingClientRect(), b = hero.getBoundingClientRect();
-      px = a.left - b.left + a.width / 2; py = a.top - b.top + a.height / 2;
+      S = stage.clientWidth; M = S * 1.3;
+      mc.width = M * R; mc.height = M * R; mg.setTransform(R, 0, 0, R, 0, 0);
     };
     var rnd = function (a, b) { return a + Math.random() * (b - a); };
     var add = function (k, x, y) {
       if (ps.length >= 60) return;
       var p = { k: k, t: 0, c: COL[Math.random() < .3 ? 2 : Math.random() < .5 ? 0 : 1] };
       if (k === 0) { p.x = rnd(0, W); p.y = y; p.v = rnd(10, 28); p.r = rnd(.8, 2.2); p.w = rnd(0, 6); p.a = rnd(.25, .55); }
-      else if (k === 1) { p.d = rnd(90, 190); p.o = rnd(0, 6.3); p.v = rnd(18, 34); p.r = rnd(.9, 1.8); p.a = .7; p.c = COL[0]; }
+      else if (k === 1) { p.d = rnd(.4, .55) * S; p.o = rnd(0, 6.3); p.v = rnd(.08, .14) * S; p.r = rnd(1.6, 3); p.a = .9; p.c = Math.random() < .33 ? COL[2] : "214,184,255"; }
       else { p.x = x; p.y = y; p.vx = rnd(-30, 30); p.vy = rnd(-30, 20); p.r = rnd(1, 2.2); p.a = .8; p.c = Math.random() < .25 ? COL[2] : COL[0]; trail++; }
       ps.push(p);
     };
-    var dot = function (x, y, r, c, a) {
-      g.fillStyle = "rgba(" + c + "," + a * .22 + ")"; g.beginPath(); g.arc(x, y, r * 3, 0, 6.3); g.fill();
-      g.fillStyle = "rgba(" + c + "," + a + ")"; g.beginPath(); g.arc(x, y, r, 0, 6.3); g.fill();
+    var dot = function (x, y, r, c, a, h) {
+      h = h || g;
+      h.fillStyle = "rgba(" + c + "," + a * .22 + ")"; h.beginPath(); h.arc(x, y, r * 3, 0, 6.3); h.fill();
+      h.fillStyle = "rgba(" + c + "," + a + ")"; h.beginPath(); h.arc(x, y, r, 0, 6.3); h.fill();
     };
     var frame = function (t) {
       raf = 0; if (!on) return;
@@ -52,15 +55,16 @@
       if (ne < (small ? 16 : 28) && Math.random() < .3) add(0, 0, H + 6);
       if (nm < (small ? 6 : 10) && Math.random() < .2) add(1);
       g.clearRect(0, 0, W, H); g.globalCompositeOperation = "lighter";
+      mg.clearRect(0, 0, M, M); mg.globalCompositeOperation = "lighter";
       for (i = ps.length - 1; i >= 0; i--) {
         p = ps[i]; p.t += dt;
         if (p.k === 0) {
           p.y -= p.v * dt; f = Math.min(1, p.t, p.y / (H * .5));
           if (p.y < 0) f = -1; else dot(p.x + Math.sin(p.t + p.w) * 8, p.y, p.r, p.c, p.a * f);
         } else if (p.k === 1) {
-          p.d -= p.v * dt; p.o += dt * 60 / (p.d + 30);
-          f = Math.min(1, p.t, (p.d - 14) / 40);
-          if (p.d < 14) f = -1; else dot(px + Math.cos(p.o) * p.d, py + Math.sin(p.o) * p.d, p.r, p.c, p.a * f);
+          p.d -= p.v * dt; p.o -= dt * 60 / (p.d + 30);
+          f = Math.min(1, p.t * 2, (p.d - S * .05) / (S * .1));
+          if (p.d < S * .05) f = -1; else dot(M / 2 + Math.cos(p.o) * p.d, M / 2 + Math.sin(p.o) * p.d, p.r * (.4 + p.d / S), p.c, p.a * f, mg);
         } else {
           p.x += p.vx * dt; p.y += p.vy * dt; f = 1 - p.t / .6;
           if (f <= 0) { f = -1; trail--; } else dot(p.x, p.y, p.r * f, p.c, p.a * f);
@@ -83,7 +87,7 @@
     if ("IntersectionObserver" in window) new IntersectionObserver(function (es) { seen = es[0].isIntersecting; run(); }).observe(hero);
     d.addEventListener("visibilitychange", run);
     var mq = window.matchMedia("(prefers-reduced-motion: reduce)");
-    if (mq.addEventListener) mq.addEventListener("change", function () { cv.hidden = mq.matches; ps = []; run(); });
+    if (mq.addEventListener) mq.addEventListener("change", function () { cv.hidden = mc.hidden = mq.matches; ps = []; run(); });
     if (window.matchMedia("(pointer: fine)").matches) {
       hero.addEventListener("pointermove", function (e) {
         if (e.pointerType === "touch" || !on || trail >= 16) return;
