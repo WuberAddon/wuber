@@ -3519,6 +3519,13 @@ function World:sendAddon(client, prefix, text, chatType, target)
 			self.addonLog[#self.addonLog + 1] = entry
 			return H.SEND_RESULT.NotInGroup
 		end
+	elseif chatType == "GUILD" then
+		-- no guild: the game answers NotInGuild (10), as it does for a group send with no group
+		if not p.guild or p.guild == "" then
+			entry.result = H.SEND_RESULT.NotInGuild
+			self.addonLog[#self.addonLog + 1] = entry
+			return H.SEND_RESULT.NotInGuild
+		end
 	end
 	local kind = prefix == "WUBER" and text:match("^([^~]*)") or nil
 	if client.chatLock then
@@ -3610,6 +3617,20 @@ function World:sendAddon(client, prefix, text, chatType, target)
 				if c.prefixes[prefix] then c:fire("CHAT_MSG_ADDON", prefix, text, chatType, c:secretArg("sender", from), "", 0, 0, "", 0) end
 			end)
 		end, client, "addon group")
+	elseif chatType == "GUILD" then
+		-- every online client whose player has the same guild (the sender's own echo too, as the game does)
+		local guild = p.guild
+		self:after(self.latency, function()
+			local keys = {}
+			for k in pairs(w.players) do keys[#keys + 1] = k end
+			table.sort(keys) -- (a fixed order: the same run every time)
+			for _, k in ipairs(keys) do
+				local q = w.players[k]
+				if q.guild == guild and q.client and q.client.alive and q.client.prefixes[prefix] then
+					q.client:fire("CHAT_MSG_ADDON", prefix, text, "GUILD", q.client:secretArg("sender", from), "", 0, 0, "", 0)
+				end
+			end
+		end, client, "addon guild")
 	end
 	return 0
 end

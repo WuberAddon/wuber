@@ -15,6 +15,8 @@ local PROBES = {
 		get = function(W) return W.db.showDriverNotes ~= false end },
 	{ key = "heardSellers", sec = "riding", adv = false, kind = "toggle",
 		get = function(W) return W.db.heardSellers == true end },
+	{ key = "groupShare", sec = "riding", adv = false, kind = "toggle",
+		get = function(W) return W.db.groupShare ~= false end },
 	{ key = "clickersBoard", sec = "riding", adv = false, kind = "toggle",
 		get = function(W) return W.db.clickersBoard ~= false end },
 	{ key = "flightOffers", sec = "riding", adv = false, kind = "toggle",
