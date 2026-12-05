@@ -119,7 +119,7 @@ class Release(unittest.TestCase):
         self.wt = w = os.path.join(t, "work")
         os.makedirs(w)
         git(w, "init", "-q", "-b", "main")
-        for rel in ("tools/release.sh", "tools/release-text-check.py", "tools/release-text-rules.txt", "scrub-check.py"):
+        for rel in ("tools/release.sh", "tools/release-body.py", "tools/release-text-check.py", "tools/release-text-rules.txt", "scrub-check.py"):
             os.makedirs(os.path.dirname(os.path.join(w, rel)) or w, exist_ok=True)
             shutil.copy(os.path.join(ROOT, rel), os.path.join(w, rel))
         put(os.path.join(w, "Wuber/Wuber.toc"), "## Interface: 16001\n## Version: 2.5.2\n")
@@ -132,7 +132,9 @@ class Release(unittest.TestCase):
         git(w, "fetch", "-q", "origin")
         git(w, "switch", "-q", "-c", "release/" + VER)
         put(os.path.join(w, "release/CHANGELOG-%s.md" % VER), "# Wuber %s\n\n- The driver list keeps its place.\n" % VER)
-        put(os.path.join(w, "docs/release-notes-%s.md" % VER), "The driver list keeps its place.\n")
+        put(os.path.join(w, "docs/release-notes-%s.md" % VER),
+            "# Release notes %s (CurseForge changelog box)\n\nPaste everything below the line into the CurseForge changelog box.\n\n---\n\n"
+            "# Wuber %s\n\nThe driver list keeps its place.\n" % (VER, VER))
         git(w, "add", "-A")
         git(w, "commit", "-qm", "Notes for the release")
         put(os.path.join(t, "fakegh.py"), FAKE_GH)
@@ -182,8 +184,10 @@ class Release(unittest.TestCase):
         self.assertFalse(any(l.startswith("pr merge") for l in st["log"]), "prepare never merges")
         self.assertEqual(read(os.path.join(self.out, "Wuber-%s.zip.ref" % VER)).strip(), head, "the zip is built from that commit")
         self.assertTrue(read(os.path.join(self.out, "Wuber-%s.zip.sha256" % VER)).split()[0])
-        for f in ("CHANGELOG-%s.md" % VER, "curseforge-changelog-%s.md" % VER):
+        for f in ("CHANGELOG-%s.md" % VER, "curseforge-changelog-%s.md" % VER, "github-release-%s.md" % VER):
             self.assertTrue(os.path.isfile(os.path.join(self.out, f)), f)
+        body = read(os.path.join(self.out, "github-release-%s.md" % VER))
+        self.assertEqual(body, "# Wuber %s\n\nThe driver list keeps its place.\n" % VER, "the GitHub release body is only the player part")
         tested = read(os.path.join(self.out, "TESTED.txt"))
         self.assertIn("commit=" + head, tested)
         self.assertIn("release: READY " + VER, out)

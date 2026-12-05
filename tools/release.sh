@@ -23,7 +23,8 @@
 #      ends, with its result: the CI-outage rule of docs/RELEASING.md then decides.
 #   5. both green: the pull request text gets "pr-checks: PASS (full gate)" and "release-gate: PASS on <commit>", then LAST, from that exact
 #      commit: the zip (tools/make_release_zip.py --version <x.y.z> --smoke <commit>), its sha256, the release notes and the CurseForge
-#      texts (git show <commit>:<file>), checked by tools/release-text-check.py, in the out folder (default ../wuber-release/<x.y.z>,
+#      texts (git show <commit>:<file>), the GitHub release body github-release-<x.y.z>.md (tools/release-body.py: only the part of
+#      docs/release-notes-<x.y.z>.md after its first "---" line, never the CurseForge paste instructions), checked by tools/release-text-check.py, in the out folder (default ../wuber-release/<x.y.z>,
 #      outside the repository), with TESTED.txt (commit, tree, pull request, gate lines, time).
 #   It never pushes a second commit after the checks start, and never merges, tags, uploads or releases.
 #
@@ -37,7 +38,8 @@
 #   4. tags v<x.y.z> on that merged main commit (an annotated tag) and pushes the tag.
 #   5. builds the zip FROM THE TAG (so from main: never ship a zip built from a commit that is not on main), with its sha256, in
 #      <out>/ship/, and checks that every file in it is byte for byte the file in the tested zip.
-#   Uploading to CurseForge and the GitHub release stay the maintainer's.
+#   Uploading to CurseForge and the GitHub release stay the maintainer's; the release body is <out>/github-release-<x.y.z>.md
+#   (gh release create v<x.y.z> <zip> --notes-file <out>/github-release-<x.y.z>.md), never docs/release-notes-<x.y.z>.md itself.
 #
 # --plan prints the steps with the names filled in and runs nothing. --private FILE: the private scrub list for the gate and the text
 # check (default WUBER_PRIVATE_PATTERNS). The suite lock: WUBER_SUITE_LOCK, else a shared folder in the system temp folder.
@@ -80,7 +82,7 @@ if [ "$plan" = 1 ]; then
     say "plan 2 bump: ## Version $ver in Wuber/*.toc and W.VERSION in Wuber/Core/Base.lua, commit 'Release $ver: set the version' (the release commit)"
     say "plan 3 push $branch once to $remote; open or update the one release pull request into main"
     say "plan 4 at the same time on that commit: the hosted checks (gh pr checks --watch) and the local gate: $gate_line"
-    say "plan 5 both green: from that commit the zip (make_release_zip.py --version $ver --smoke), sha256, release notes, CurseForge texts in $out"
+    say "plan 5 both green: from that commit the zip (make_release_zip.py --version $ver --smoke), sha256, release notes, CurseForge texts, github-release-$ver.md (tools/release-body.py) in $out"
     say "plan never: a second push, a merge, a tag, an upload or a release"
   else
     say "plan ship $ver (out: $out)"
@@ -208,7 +210,8 @@ if [ "$ship" = 0 ]; then
   sha256 "$zip" > "$zip.sha256"
   git show "$sha:release/CHANGELOG-$ver.md" > "$out/CHANGELOG-$ver.md"
   git show "$sha:docs/release-notes-$ver.md" > "$out/curseforge-changelog-$ver.md"
-  texts=("$out/CHANGELOG-$ver.md" "$out/curseforge-changelog-$ver.md")
+  "$PY" tools/release-body.py --file "$out/curseforge-changelog-$ver.md" --out "$out/github-release-$ver.md" || die "tools/release-body.py could not make the GitHub release body from docs/release-notes-$ver.md"
+  texts=("$out/CHANGELOG-$ver.md" "$out/curseforge-changelog-$ver.md" "$out/github-release-$ver.md")
   for f in docs/curseforge-page.md release/curseforge-page.html; do
     if git cat-file -e "$sha:$f" 2>/dev/null; then git show "$sha:$f" > "$out/$(basename "$f")"; texts+=("$out/$(basename "$f")"); fi
   done
@@ -259,5 +262,5 @@ fb = {i.filename: b.read(i) for i in b.infolist()}
 sys.exit(0 if fa == fb else 1)
 EOF
 fi
-say "SHIPPED $ver: v$ver is on main at $merged; the zip from main is $zip ($(cut -d' ' -f1 "$zip.sha256")). The upload to CurseForge and the GitHub release are the maintainer's"
+say "SHIPPED $ver: v$ver is on main at $merged; the zip from main is $zip ($(cut -d' ' -f1 "$zip.sha256")). The upload to CurseForge and the GitHub release are the maintainer's (release body: $out/github-release-$ver.md, never docs/release-notes-$ver.md)"
 exit 0
