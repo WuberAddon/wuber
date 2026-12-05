@@ -249,7 +249,7 @@ local HEAD = { h = 56, bar = 56, btn = 32, gap = 8, edge = 16, foldW = 48, hitGa
 UI.HEAD_H = HEAD.h
 UI.TABBAR_H = HEAD.bar
 UI.HEAD_ROW = HEAD.row
-local TAB_GLYPH = { ["Ride"] = "ride", ["Trips"] = "clock", ["Drive"] = "wheel", ["Clickers"] = "portal" }
+local TAB_GLYPH = { ["Ride"] = "ride", ["Trips"] = "clock", ["Drive"] = "wheel", ["Clickers"] = "click" }
 local pushed = {}
 
 local function headButtons()

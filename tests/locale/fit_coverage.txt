@@ -119,6 +119,7 @@ drawn	Accept the driver's invite for you
 drawn	Accept the portal when it pops up.
 drawn	Add
 drawn	Add anyway
+drawn	Add to crew
 drawn	Advanced mode
 drawn	Advertise
 drawn	Advertise in these
@@ -130,6 +131,7 @@ drawn	Always
 drawn	Always narrow
 drawn	Animations
 drawn	Anything you want to remember (200 letters)
+drawn	Ask for clickers
 drawn	Ask or search settings
 drawn	Ask or search: how do I mute sounds?
 drawn	At most once every 15 minutes, never in combat, only when you click. Change the line in Messages.
@@ -142,6 +144,7 @@ drawn	Best hour
 drawn	Best hours, last %s days
 drawn	Best hours, last 7 days
 drawn	Big button on screen
+drawn	Block
 drawn	Block...
 drawn	Blocked
 drawn	Blocked (%d)
@@ -164,8 +167,10 @@ drawn	Choose
 drawn	Classic
 drawn	Clear
 drawn	Clickers
+drawn	Clickers available
 drawn	Clickers in a crew: Earnings now shows your own share of this shift, also with Advanced mode off.
 drawn	Clickers offline: log in %s to summon riders.
+drawn	Clickers tab: Warlocks can press "I need clickers", and anyone can press "I can click" so Warlocks who need clickers see them.
 drawn	Clicks the portal
 drawn	Close
 drawn	Closed
@@ -180,6 +185,7 @@ drawn	Customers
 drawn	Dan Rider
 drawn	Day Saver
 drawn	Daylight
+drawn	Dismiss
 drawn	Distances (time saved, map pins)
 drawn	Don't pay this trade: pay %s.
 drawn	Don't serve again until %s
@@ -207,6 +213,7 @@ drawn	End ride
 drawn	Equal
 drawn	Every Wuber user on your realm and faction sees this while you are open.
 drawn	Every setting, and Wuber's extra tools.
+drawn	Exit the game completely and start it again once: this update adds new files.
 drawn	Explorer
 drawn	Favourite driver: %s
 drawn	Favourite drivers online
@@ -228,6 +235,7 @@ drawn	Go-to: %s (%s)
 drawn	Gold an hour, by time of day
 drawn	Got it
 drawn	Greeting
+drawn	Happy to click for Warlocks?
 drawn	Help: finding drivers
 drawn	Here
 drawn	Hidden messages: at most 12 at once, then 2 a second. One whisper back to a public request, once an hour for each person, never in combat. Every other line waits for your click, unless you switched it on in Messages.
@@ -236,7 +244,9 @@ drawn	Hour Saver
 drawn	How Wuber finds drivers
 drawn	How the shift's gold is split
 drawn	How whispers leave
+drawn	I can click
 drawn	I have a second account to alert
+drawn	I need clickers
 drawn	Invite public chat riders
 drawn	Invite riders who whisper me
 drawn	Invite to Wuber
@@ -251,6 +261,7 @@ drawn	Key for the big button
 drawn	Leave group
 drawn	Leave it empty to use where you stand.
 drawn	Leave the group after the ride
+drawn	Left before the summon
 drawn	List me in the Group Finder
 drawn	List players who offer a summon in public chat. They are not Wuber drivers.
 drawn	Lock the big button
@@ -275,6 +286,7 @@ drawn	Name or Name-Realm
 drawn	Name riders see
 drawn	Name-Realm (empty: off)
 drawn	Narrow
+drawn	Need clickers yourself?
 drawn	Network channel joined
 drawn	Never serve them again
 drawn	Never serve them again (shift-right-click)
@@ -285,6 +297,7 @@ drawn	Nice
 drawn	Night
 drawn	Night Owl
 drawn	No Soul Shards on this Warlock
+drawn	No Warlock is asking for clickers right now. Warlocks: press I need clickers above.
 drawn	No answer: %s may not have Wuber
 drawn	No charge
 drawn	No drivers online
@@ -342,6 +355,7 @@ drawn	Ping drivers
 drawn	Players Wuber won't invite or summon. Your crew shares this list.
 drawn	Post an advert when I go online
 drawn	Posts one line in public chat, always starting [Wuber], so riders find you and get the addon.
+drawn	Press I can click and Warlocks who need clickers see you and your zone for 30 minutes.
 drawn	Price
 drawn	Price and place
 drawn	Public chat channels you read, not whispers.
@@ -490,6 +504,7 @@ drawn	Waiting for riders
 drawn	Waiting for the portal
 drawn	Warlocks
 drawn	Warlocks pause
+drawn	Warlocks who need clickers see you and your zone. If one adds you, accept the crew offer in your Wuber.
 drawn	Warlocks who need people to click their portal. Offer to click for one.
 drawn	Weekend Warrior
 drawn	Weekly recap
@@ -521,6 +536,7 @@ drawn	Wuber Eats: on/off
 drawn	Wuber can whisper back once to a clear public request for a summon to your place. Settings, Driving, "Whisper back to public requests" turns it off.
 drawn	Wuber is a radio network. Drivers call out; every Wuber on your realm hears them.
 drawn	Wuber network
+drawn	Wuber now asks your guild and group, in hidden messages, which drivers they know. Settings, Riding, "Share drivers with my guild and group" turns it off.
 drawn	Wuber summons to %s
 drawn	Wuber whispers it to your rider without your click, 25 seconds after they land, once per ride.
 drawn	Wuber whispers it to your rider without your click, when you start their summon.
@@ -536,7 +552,9 @@ drawn	You need %s.
 drawn	You need two others in your group to click the portal before you can open.
 drawn	You saved %s of flying · saved to your trips
 drawn	You saved about %s of flying · saved to your trips
+drawn	You show on other players' Clickers tab. Riders see you once 2 clickers are in your group.
 drawn	You're closed
+drawn	You're in a crew: your captain asks for clickers.
 drawn	You're in a group. Leave it so %s can invite you.
 drawn	You're in the group
 drawn	You're next
@@ -572,9 +590,11 @@ drawn	click: calls the clickers, targets and casts
 drawn	click: makes %s the group leader, so riders get their invites
 drawn	click: summon next
 drawn	click: tells the price, targets and casts
+drawn	declined the invite before the summon
 drawn	for the Earnings chart
 drawn	for time saved
 drawn	last %s
+drawn	left the group before the summon
 drawn	let go to apply
 drawn	matches: %s
 drawn	my window

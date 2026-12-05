@@ -24,12 +24,12 @@ Roles are named, not tools: lead, builder, test runner, reviewer. See ROLES.md. 
 - **CI:** Run the gate in "Testing gate" below before opening a pull request. The hosted checks run the full suite and the layout check on every pull request. If main goes red, fix it first, before anything else is merged.
 
 ### Testing gate (the same rule as AGENTS.md)
-- Run `bash tools/pr-checks.sh . --shards 4` in your worktree. It picks the fast or the full gate itself and says which on its first line.
-- A pull request that only adds new test files uses the fast gate: open it at once, the hosted checks run the full suite.
-- A pull request that changes `Wuber/` needs the full gate to PASS.
-- Never pass `--mode`. Run one full gate at a time.
-- Paste the gate line and the PASS line into the pull request description, as a line of its own: `pr-checks: PASS (fast gate)` or `pr-checks: PASS (full gate)`.
-- The hosted check `tools/pr-gate-check.py` fails a pull request with no such line, or with the fast line when `Wuber/` changed. A pull request of docs or release text only can carry the label `no-gate`; Dependabot is skipped.
+- Run `bash tools/pr-checks.sh .` in your worktree. It picks the gate itself and says which on its first line.
+- Every ordinary pull request, a change under `Wuber/` too, needs the fast gate to PASS: check.lua, the tests of the changed files, a short layout check on the changed screens, the languages pass when words changed, scrub.
+- The full gate (the whole suite, `WUBER_SUITE_LOCK=<lock folder> bash tools/pr-checks.sh . --wide`, 16 shards) runs once per release on the release commit (`tools/release.sh`) and in rounds; never per pull request, never `--shards 4` for a release.
+- Never pass `--mode`. Only whole-suite runs are one at a time.
+- Paste the PASS line into the pull request description, as a line of its own: `pr-checks: PASS (fast gate)`, `pr-checks: PASS (full gate)` or `pr-checks: PASS (small change: scrub only)`.
+- The hosted check `tools/pr-gate-check.py` fails a pull request with no such line. A release pull request (`release/<x.y.z>`) may carry `release-gate: running on <commit>` while its wide gate runs. A pull request of docs or release text only can carry the label `no-gate`; Dependabot is skipped.
 - The description is read when the check runs: after editing it, re-run the failed check.
 
 ## 2. Addon hard rules
@@ -64,8 +64,12 @@ Keep the whole round short: about 20 to 45 minutes, not hours.
 ## 6. Versions and release (the maintainer's)
 - Internal builds use a "-dev" version when the addon announces versions to others; the real number is set only in the build that goes to players. Never reuse a released number.
 - A release needs: the whole suite green, check.lua with 0 failures, the map regenerated, a changelog that covers everything since the last version players got, a security read of the diff, and a test of that exact build in game.
-- The maintainer builds the zip (`tools/make_release_zip.py`, which stamps the version and refuses to build if a personal name is found), uploads it to CurseForge, and makes any tag or GitHub release. Contributors and tools never publish, upload, tag or push to main.
+- One branch per release, `release/<x.y.z>`; its fixes go on it with the fast gate only. `bash tools/release.sh <x.y.z>` then sets the version first, pushes once, runs the hosted checks and the local wide gate on that same commit, waits for both and builds the zip (`tools/make_release_zip.py`, which stamps the version and refuses personal names), sha256, release notes and CurseForge texts last from that commit; it never merges, tags or releases. After the maintainer's yes, `bash tools/release.sh <x.y.z> --ship` merges (a merge commit), checks the merged main tree is the tested tree, tags it and builds the zip from main (`docs/RELEASING.md`).
+- The maintainer uploads the zip to CurseForge and makes the GitHub release. Contributors and tools never publish, upload or push to main.
 - CurseForge page HTML is a whitelist (div/section/img/iframe, limited inline styles); images go in the project's Media tab.
+
+### Everything public is for players only (the maintainer, 5 Dec 2026 06:20: "everything we post on discord must be customer facing, they shouldnt see stuff like that")
+Every Discord post or edit (bot, webhook, release feed, pinned and welcome posts), GitHub release notes, the website and store page text is read by players. It must never contain: instructions meant for the maintainer ("Paste everything below the line", "Keep it in step with ..."), file names or paths, job, PR or commit numbers, branch names, gate or check lines, "Maintainer notes", internal tool or model names, or text cut off mid-list ("Fixed ..."). Before anything goes out, read the exact final text as a player who has never seen the repository would; if a line would puzzle them, cut it. Release texts keep the player part separate from the maintainer's notes, and only the player part is published (2.5.3's GitHub release and Discord post went out with the CurseForge paste header and a cut-off list). Automated posts get a test that fails on such text. If a bad post still goes out: edit it in place at once (no second post, no ping) and tell the maintainer.
 
 ## 7. Other addons
 For another WoW Forever addon with no tests, write its promises from its README and changelog first, then test those in a fake game like this one. Copy and adapt the harness and the check scripts; do not reinvent them.

@@ -1,0 +1,48 @@
+<!--meta {"crumbs":[["Guides","guides/"]],"schema":["article"],"og_type":"article","path":"guides/summon-macros/","title":"Warlock summon macro and trade-chat advert builder, vs Wuber","description":"Copy a summon macro and a trade-chat advert in one click, then see how \"123\" whisper queues and summon addons compare with Wuber's ride-style queue.","h1":"Summon macros, \"123\" queues and Wuber","crumb":"Summon macros vs Wuber"}-->
+<header class="page-head"><div class="wrap narrow">{{crumbs}}<p class="eyebrow">Guide · Drivers · Tool</p><h1>Summon macros, "123" queues and Wuber</h1><p class="lede">Build your advert, whisper reply and summon macro below, then copy them. After that, a look at what macros and queue addons do and where Wuber is different.</p></div></header>
+<div class="wrap narrow prose">
+<section class="tool" id="builder" aria-labelledby="bark-h">
+  <h2 id="bark-h" style="margin-top:0">Advert and summon macro builder</h2>
+  <div id="bark">
+    <div class="tool-grid">
+      <label>Summon to<input name="place" value="Orgrimmar" autocomplete="off"></label>
+      <label>Price<input name="price" value="50s" autocomplete="off"></label>
+      <label>Whisper word<input name="word" value="summon" autocomplete="off"></label>
+    </div>
+    <p style="margin:18px 0 4px"><strong>Trade-chat advert</strong></p>
+    <div class="out-line"><output id="bark-ad">WTS summons to Orgrimmar, 50s. Whisper me "summon orgrimmar". Pay after you land. [Wuber]</output><button class="copy" type="button" data-copy-from="bark-ad">Copy</button></div>
+    <p style="margin:14px 0 4px"><strong>Whisper reply</strong></p>
+    <div class="out-line"><output id="bark-reply">Hi, summon to Orgrimmar is 50s. Accept my invite, then click the portal when it pops up. Pay in the trade window after you land.</output><button class="copy" type="button" data-copy-from="bark-reply">Copy</button></div>
+    <p style="margin:14px 0 4px"><strong>Summon macro</strong> (target the rider first)</p>
+    <div class="out-line"><pre id="bark-macro">/cast Ritual of Summoning
+/p Summoning %t to Orgrimmar. Clickers, please click the portal.</pre><button class="copy" type="button" data-copy-from="bark-macro">Copy</button></div>
+  </div>
+  <p class="muted" style="margin:14px 0 0;font-size:.9rem">The game posts chat only when you press a key or click, so each of these still needs your click. "Wuber" in the advert helps riders with Wuber find you.</p>
+</section>
+
+<h2 id="manual">Doing it by hand</h2>
+<p>The classic summon shift is three windows of busywork. You post an advert, watch whispers, type <code>/invite</code> for each buyer, target them, cast, ask your clickers to click, open the trade, check the gold and remove them from the group. A macro saves the typing for one step. It can't watch chat, keep a queue or remember who has paid.</p>
+<p>The macro above does two things on one key: casts Ritual of Summoning on your target and tells the party who's coming. <code>%t</code> is replaced with your target's name.</p>
+
+<h2 id="queues">"123" queues and summon addons</h2>
+<p>Raid groups often run a queue: type "123" in raid chat or whisper a keyword, and an addon lists you for the next summon. Several summon addons on CurseForge work this way. Here's what their pages describe, next to Wuber.</p>
+<div class="table-wrap table-wide"><table>
+<thead><tr><th>Addon</th><th>How people get in the queue</th><th>Several Warlocks</th><th>A window for riders</th></tr></thead>
+<tbody>
+<tr><td>SteaSummon</td><td>Raid members, worked through one button in priority order</td><td>Not described</td><td>None we found</td></tr>
+<tr><td>Rituall</td><td>Whispers such as 123, summon, sum or port</td><td>Shared queue, with claims to stop double summons</td><td>None we found</td></tr>
+<tr><td>The Lazy Summoner</td><td>Whisper a keyword</td><td>Not described</td><td>None we found</td></tr>
+<tr><td><strong>Wuber</strong></td><td>Riders book from their own Ride screen, or whisper; public asks become leads</td><td>Crews and raid summons with the Warlocks you pick</td><td>Yes: a list of open drivers with place, price and title</td></tr>
+</tbody></table></div>
+<p class="muted" style="font-size:.9rem">From each addon's CurseForge page on 5 December 2026. If we've got one wrong, tell us on <a href="{{discord}}" rel="noopener">Discord</a> and we'll fix it.</p>
+
+<h2 id="difference">Where Wuber is different</h2>
+<ul>
+<li><strong>It has a rider side.</strong> Queue addons wait for people to type a keyword. With Wuber, riders who don't know your name can see you're open, where you summon to and what you charge, and book you.</li>
+<li><strong>One button walks the whole ride.</strong> The big button says what its next click does: invite, greet, summon, thank, remove. It never casts on a rider who already has a summon waiting.</li>
+<li><strong>Auto mode is careful.</strong> It invites by itself only when a whisper clearly asks for a ride. A line that sounds like a seller's advert never invites anyone, and "Oops, wrong invite" on a row sorts out a mistake.</li>
+<li><strong>It keeps the books.</strong> The pay card and the trade strip name the same amount, part payments and change are counted, and Earnings shows gold per open hour. Wuber never puts gold in a trade.</li>
+</ul>
+<p>Want to see what Auto mode would do with a line? Settings, Driving has "What would this line do?" (Advanced). Paste a chat line and it says "Would invite", "Would hold as a lead", "Would skip" or "Would ignore", without sending anything.</p>
+{{install}}
+</div>

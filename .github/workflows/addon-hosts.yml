@@ -1,0 +1,124 @@
+# Uploads each published GitHub release's own zip to the addon sites: CurseForge, Wago Addons and WoWInterface (tools/upload-hosts.py).
+# SWITCHED OFF until the maintainer sets a site up: a site whose token secret (or project id) is missing is skipped with one line, so
+# with no secrets this workflow uploads nothing and still passes. Turning a site on = adding its secret; turning it off = deleting it.
+#   secrets      CF_API_KEY (CurseForge), WAGO_API_TOKEN (Wago Addons), WOWI_API_TOKEN (WoWInterface)
+#   project ids  "## X-Curse-Project-ID", "## X-Wago-ID", "## X-WoWI-ID" in Wuber/Wuber.toc (read from the zip), else the repository
+#                variables CURSE_PROJECT_ID, WAGO_PROJECT_ID, WOWI_ADDON_ID
+#   variable     RELEASE_JSON=on also attaches release.json to the GitHub release (WowUp reads it to match the zip to WoW Forever)
+# What is sent: the release asset Wuber-<x.y.z>.zip byte for byte (built by tools/release.sh from the tag; never rebuilt here), and as
+# changelog docs/release-notes-<x.y.z>.md from the tag (below its "---" line: the CurseForge changelog text), else the release's own text.
+# A pre-release goes to CurseForge and Wago as beta and is not sent to WoWInterface (no beta channel there).
+# Runs on: a release being published (only the maintainer publishes), and by hand (Actions > addon-hosts > Run workflow) for one tag,
+# a DRY RUN by default (every check and version look-up, nothing sent). It never runs on a pull request, so no fork reaches the tokens.
+name: addon-hosts
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag, e.g. v2.5.3"
+        required: true
+      dry_run:
+        description: "Dry run: check everything and show what would be sent, upload nothing"
+        type: boolean
+        default: true
+      hosts:
+        description: "Sites (comma list of curseforge, wago, wowi)"
+        default: "curseforge,wago,wowi"
+permissions:
+  contents: read
+concurrency:
+  group: addon-hosts-${{ github.event.release.tag_name || inputs.tag }}
+  cancel-in-progress: false
+env:
+  TAG: ${{ github.event.release.tag_name || inputs.tag }}
+  DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+  HOSTS: ${{ inputs.hosts || 'curseforge,wago,wowi' }}
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: The uploader's own tests (no network)
+        run: python3 tools/test_upload_hosts.py
+      - name: Is any site set up?
+        id: setup
+        env:
+          HAS_CF: ${{ secrets.CF_API_KEY != '' }}
+          HAS_WAGO: ${{ secrets.WAGO_API_TOKEN != '' }}
+          HAS_WOWI: ${{ secrets.WOWI_API_TOKEN != '' }}
+        run: |
+          echo "token set: CurseForge=$HAS_CF Wago=$HAS_WAGO WoWInterface=$HAS_WOWI; dry run: $DRY_RUN"
+          if [ "$HAS_CF$HAS_WAGO$HAS_WOWI" = falsefalsefalse ] && [ "$DRY_RUN" != true ]; then
+            echo "no site is set up (no token secret): nothing to upload" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "go=no" >> "$GITHUB_OUTPUT"
+          else
+            echo "go=yes" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Fetch the release's zip and changelog
+        if: steps.setup.outputs.go == 'yes'
+        id: fetch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "the tag must look like v1.2.3 (got '$TAG')"; exit 1; }
+          ver="${TAG#v}"
+          dir="$RUNNER_TEMP/release"; mkdir -p "$dir"
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isPrerelease,isDraft,body > "$dir/release.json"
+          [ "$(jq -r .isDraft "$dir/release.json")" = false ] || { echo "$TAG is still a draft"; exit 1; }
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "Wuber-$ver.zip" --dir "$dir" || { echo "the release $TAG has no asset Wuber-$ver.zip"; exit 1; }
+          if git cat-file -e "$TAG:docs/release-notes-$ver.md" 2>/dev/null; then
+            git show "$TAG:docs/release-notes-$ver.md" > "$dir/changelog.md"; echo "changelog: docs/release-notes-$ver.md at $TAG"
+          else
+            jq -r .body "$dir/release.json" > "$dir/changelog.md"; echo "changelog: the text of the GitHub release $TAG"
+          fi
+          sha256sum "$dir/Wuber-$ver.zip"
+          {
+            echo "version=$ver"; echo "zip=$dir/Wuber-$ver.zip"; echo "changelog=$dir/changelog.md"
+            echo "beta=$(jq -r .isPrerelease "$dir/release.json")"
+          } >> "$GITHUB_OUTPUT"
+      - name: Upload to each site that is set up
+        if: steps.setup.outputs.go == 'yes'
+        env:
+          CF_API_KEY: ${{ secrets.CF_API_KEY }}
+          WAGO_API_TOKEN: ${{ secrets.WAGO_API_TOKEN }}
+          WOWI_API_TOKEN: ${{ secrets.WOWI_API_TOKEN }}
+          CURSE_PROJECT_ID: ${{ vars.CURSE_PROJECT_ID }}
+          WAGO_PROJECT_ID: ${{ vars.WAGO_PROJECT_ID }}
+          WOWI_ADDON_ID: ${{ vars.WOWI_ADDON_ID }}
+          VERSION: ${{ steps.fetch.outputs.version }}
+          ZIP: ${{ steps.fetch.outputs.zip }}
+          CHANGELOG: ${{ steps.fetch.outputs.changelog }}
+          BETA: ${{ steps.fetch.outputs.beta }}
+        run: |
+          set -o pipefail
+          args=(--zip "$ZIP" --version "$VERSION" --changelog "$CHANGELOG" --hosts "$HOSTS")
+          [ "$BETA" = true ] && args+=(--beta)
+          [ "$DRY_RUN" = true ] && args+=(--dry-run)
+          python3 tools/upload-hosts.py "${args[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
+  release-json:
+    # Off unless the repository variable RELEASE_JSON is "on". Needs write access to the release, so it is a job of its own.
+    needs: upload
+    if: vars.RELEASE_JSON == 'on' && github.event_name == 'release'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Attach release.json (which zip is for which game flavour) to the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "bad tag '$TAG'"; exit 1; }
+          ver="${TAG#v}"; dir="$RUNNER_TEMP/release"; mkdir -p "$dir"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "Wuber-$ver.zip" --dir "$dir"
+          python3 tools/upload-hosts.py --zip "$dir/Wuber-$ver.zip" --version "$ver" --release-json "$dir/release.json"
+          gh release upload "$TAG" "$dir/release.json" --repo "$GITHUB_REPOSITORY" --clobber

@@ -55,7 +55,7 @@ F.ADDED = { "Core/Registry.lua",
 	"Core/Locale.lua",
 	-- round 8 (Wuber 2.3.0): new modules, no old file's code
 	"Core/FlightPaths.lua", "Core/FlightTimes.lua", "Core/Wrapped.lua", "Net/Portal.lua", "Net/Raincheck.lua",
-	"Net/Bounty.lua", "Drive/Danger.lua", "Drive/Kitchen.lua", "Drive/Cut.lua", "Drive/Raincheck.lua", "UI/Fold.lua",
+	"Net/Bounty.lua", "Net/GroupRoute.lua", "Drive/Danger.lua", "Drive/Kitchen.lua", "Drive/Cut.lua", "Drive/Raincheck.lua", "UI/Fold.lua",
 	"UI/Share.lua", "UI/Rider/WorldMap.lua", "UI/Rider/Booking.lua", "UI/Rider/Wrapped.lua", "UI/Bird.lua",
 	-- 2.6.0: the Trophy shelf
 	"UI/Rider/Shelf.lua",
