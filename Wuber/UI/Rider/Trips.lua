@@ -665,6 +665,7 @@ local function placeWeek(top, host)
 	tr.week:ClearAllPoints()
 	tr.week:SetPoint("TOPLEFT", host or tr.content, "TOPLEFT", PAD, -top)
 	tr.week:Show()
+	tr.weekTop = (host == nil or host == tr.content) and top or nil -- in the page's own scroll (the cue may reach it)
 	return top + 52
 end
 
@@ -914,11 +915,18 @@ function Mod.trimCells()
 	tr.mCount:SetShown(adv and not mCut)
 	tr.hHead:SetShown(not hCut)
 	tr.hCount:SetShown(not hCut)
+	-- (2.6.0) Show my week, in the page's own scroll: like a heading, left out whole when the cue's band touches it
+	local wCut = false
+	if tr.week and tr.weekTop and not tr.wide then
+		wCut = showCue and tr.weekTop < hi and tr.weekTop + 44 > lo
+		tr.week:SetShown(not wCut)
+	end
 	-- (only what lies in the view: a heading still below it is not what the cue sits under)
 	local function seen(bottom)
 		if bottom <= clipH - 30 then lowest = math.max(lowest or 0, bottom) end
 	end
 	if tr.histTop and not hCut then seen(tr.histTop + 26 - y) end
+	if tr.week and tr.weekTop and not tr.wide and not wCut then seen(tr.weekTop + 44 - y) end
 	-- (r50 H24-01 with r3e) the first medal row can be out whole at the top of the page: the cue then sits
 	-- under the Medals heading, not under a blank band where the row was
 	if not tr.wide and tr.gridTop and adv and not mCut then seen(tr.gridTop - 6 - y) end

@@ -219,7 +219,7 @@ end
 local function layout(c)
 	local texth = c.expanded and (tonumber(c.text.paraH) or N(c.text:GetHeight()) or 0) or 0
 	local foot = c.expanded and K.FOOT or (K.FOOT + K.LINK) -- the pop-up has the link "Not now" under its button
-	local h = math.max(K.MINH, K.TOP + texth + (c.expanded and 8 or 0) + foot)
+	local h = math.max(K.MINH, K.TOP + (c.titleExtra or 0) + texth + (c.expanded and 8 or 0) + foot)
 	c:SetSize(K.W, h)
 	c.sheet:SetSize(K.W, h)
 	c.sheet:ClearAllPoints()
@@ -283,6 +283,19 @@ local function buildCard()
 end
 function Mod.Card() return card or buildCard() end
 
+-- the title on one line when it fits, else on two (a long language: never cut); the body starts that much lower
+local function fitTitle(c, t)
+	c.sheet:SetTitle(t)
+	local room = K.W - 16 - 56 -- the sheet's title: 16 from the left, 56 clear of the close button
+	local wide = (N(T.TextWidth(c.title, t)) or 0) > room - 1
+	pcall(c.title.SetWordWrap, c.title, wide)
+	pcall(c.title.SetMaxLines, c.title, wide and 2 or 1)
+	if wide and not c.titleLine then c.titleLine = math.ceil(N(c.title:GetStringHeight()) or 0) end
+	c.titleExtra = wide and ((c.titleLine and c.titleLine > 0 and c.titleLine or 20) + 2) or 0
+	c.sheet.card.topPad = 56 + c.titleExtra
+	if c.sheet.card.layFoot then c.sheet.card.layFoot() end
+end
+
 -- the card as the pop-up (title, [See my week], [Not now]) or opened (the lines, [Got it])
 local function setMode(c, expanded)
 	c.expanded = expanded and true or false
@@ -331,9 +344,10 @@ function Mod.Show(which, demo, expanded)
 	local c = buildCard()
 	st.which = which
 	c.which = which
-	c.sheet:SetTitle(which == "last" and W.L["Your week on Wuber"] or W.L["This week so far"])
+	fitTitle(c, which == "last" and W.L["Your week on Wuber"] or W.L["This week so far"])
 	c.lines = Mod.Lines(wk, rank)
-	c.text:SetPara(words(c.lines))
+	c.words = words(c.lines)
+	c.text:SetPara(c.words)
 	setMode(c, which == "this" or expanded == true)
 	if not place(c) then
 		hideNow()

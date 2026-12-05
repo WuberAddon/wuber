@@ -87,6 +87,10 @@ G.rider3 = {
 	{ id = "See what's new <Button> @WhatsNew.lua", action = "click", on = "whatsnew", expect = "changed" },
 	{ id = "Not now <Button> @WhatsNew.lua", action = "click", on = "whatsnew", expect = "changed" },
 	{ id = "Got it <Button> @WhatsNew.lua", action = "click", on = "whatsnew_list", expect = "changed" },
+	{ id = "[circle] <Button> @Weekly.lua", action = "click", on = "weekly", expect = "changed" },
+	{ id = "See my week <Button> @Weekly.lua", action = "click", on = "weekly", expect = "changed" },
+	{ id = "Not now <Button> @Weekly.lua", action = "click", on = "weekly", expect = "changed" },
+	{ id = "Got it <Button> @Weekly.lua", action = "click", on = "weekly_list", expect = "changed" },
 	{ id = "(no label) Secure.lua <Button> @Secure.lua", skip = "protected (secure) button: a click runs a secure action or macro in the game, so it is never clicked here" },
 	{ id = "Sell summons <Button> @Build.lua", action = "click", on = "gf_console_none", expect = "same", why = "the console is closed: the click is taken and nothing shows differently" },
 	{ id = "Raid summons <Button> @Build.lua", action = "click", on = "gf_console_none", expect = "changed" },
@@ -492,6 +496,7 @@ G.settings3 = {
 	{ id = "Not now <Button> @WhatsNew.lua", action = "click", on = "settings_undo_news", expect = "changed" },
 }
 G.simple = {
+	{ id = "Show my week <Button> @Weekly.lua", action = "click", on = "simple_trips", expect = "changed", why = "opens the weekly recap card for this week so far" },
 	{ id = "[signal] <Frame> @Phone.lua", elsewhere = "rider1", why = "the same header, tab bar or minimap control on every screen: clicked on rider1's home" },
 	{ id = "(no label) Phone.lua <Button> @Phone.lua", elsewhere = "rider1", why = "the same header, tab bar or minimap control on every screen: clicked on rider1's home" },
 	{ id = "[circle] <Button> @Window.lua", elsewhere = "rider1", why = "the same header, tab bar or minimap control on every screen: clicked on rider1's home" },
