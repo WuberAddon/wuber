@@ -178,7 +178,7 @@ test("eats handover: the game refused the trade -> Try again / Cancel on the Mag
 		local con = E.console(m)
 		local h = con and con.handover and con.handover.wuberHandover
 		ok(h and h.cancel and H.visible(h.cancel), "the Cancel button shows")
-		if h and h.cancel then m:click(h.cancel) end
+		if h and h.cancel then m:click(h.cancel) end -- direct-click: the console/card is built in a bare test holder (stacked copies at CENTER); the test pins the button's own OnClick
 		w:advance(1)
 		eq((Eb.Order(id) or {}).state, "mcancel", "Cancel ends the order")
 	end

@@ -121,7 +121,7 @@ test("eats stars: Order again places the same order with the same Mage", functio
 	m:setBag(5350, 40)
 	m:setBag(5349, 20)
 	w:advance(31)
-	if strip and strip.again then b:click(strip.again) end
+	if strip and strip.again then b:click(strip.again) end -- direct-click: the console/card is built in a bare test holder (stacked copies at CENTER); the test pins the button's own OnClick
 	w:advance(1)
 	local o = b.W.Eats.MyOrder() or {}
 	ok(o.id ~= id and o.state == "waiting", "a new order waits on the Mage")

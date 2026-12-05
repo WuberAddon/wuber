@@ -83,7 +83,7 @@ test("eats open trade: on a proven build the button shows, lights for the buyer,
 	ok(h and h.open and H.visible(h.open), "Open trade shows")
 	eq(h and h.lit, false, "not lit: no target")
 	-- a click with no target (or someone else) opens nothing
-	if h and h.open then m:click(h.open) end
+	if h and h.open then m:click(h.open) end -- direct-click: the console/card is built in a bare test holder (stacked copies at CENTER); the test pins the button's own OnClick
 	eq(s.n, 0, "no target: nothing called")
 	m.player.target = b.player
 	m:fire("PLAYER_TARGET_CHANGED")
@@ -92,7 +92,7 @@ test("eats open trade: on a proven build the button shows, lights for the buyer,
 	eq(h and h.lit, true, "lit: the order's buyer is the target")
 	w:advance(20)
 	eq(s.n, 0, "never from a timer or event")
-	if h and h.open then m:click(h.open) end
+	if h and h.open then m:click(h.open) end -- direct-click: the console/card is built in a bare test holder (stacked copies at CENTER); the test pins the button's own OnClick
 	eq(s.n, 1, "InitiateTrade once, from the click")
 	eq(s.clicks, 1, "inside the hardware click")
 	eq(s.unit, "target", "on the target")
@@ -134,7 +134,7 @@ test("eats open trade: a block hides the button again; in combat 'After combat'"
 	local s = spy(w, m)
 	w:enterCombat(m)
 	local h, con = handover(m)
-	if h and h.open then m:click(h.open) end
+	if h and h.open then m:click(h.open) end -- direct-click: the console/card is built in a bare test holder (stacked copies at CENTER); the test pins the button's own OnClick
 	eq(s.n, 0, "nothing called in combat")
 	ok(con and E.says(con.handover, W.L["After combat"]), "After combat (on the console that was clicked)")
 	w:leaveCombat(m)
@@ -142,7 +142,7 @@ test("eats open trade: a block hides the button again; in combat 'After combat'"
 	-- the game blocks it: hidden from then on
 	m.env.InitiateTrade = function() m:fire("ADDON_ACTION_BLOCKED", "Wuber", "InitiateTrade()") end
 	h = handover(m)
-	if h and h.open then m:click(h.open) end
+	if h and h.open then m:click(h.open) end -- direct-click: the console/card is built in a bare test holder (stacked copies at CENTER); the test pins the button's own OnClick
 	eq(W.IsBlocked("trade-open"), true, "blocked on this build")
 	eq(Em.TradeOpenable(), false, "not openable any more")
 	h = handover(m)
