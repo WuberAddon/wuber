@@ -1,7 +1,9 @@
 -- Module: UI.Map.Pins
--- Purpose: Map pin widgets: tooltip, placing, levels, pulse, aura ring, crown/badge, creator sparkle, Paint.
+-- Purpose: Map pin widgets: tooltip, placing, levels, pulse, aura ring, crown/badge, creator sparkle, the portal
+--   mark's turn, Paint.
 -- API: (none)
--- Internals: AURA, Aura, CanvasMetrics, NewPin, Paint, Place, SetLevels, StopCreator, StopPulse, Tooltip
+-- Internals: AURA, Aura, CanvasMetrics, NewPin, PORTAL_TURN, Paint, Place, PortalSpin, SetLevels, StopCreator,
+--   StopPortalSpin, StopPulse, Tooltip
 -- Uses: UI.Map.Base
 -- Later: (none)
 -- Events: listens Listen SETTINGS; fires (none)
@@ -348,6 +350,30 @@ W.Listen("SETTINGS", function(what)
 	for pin in pairs(ringing) do StopPulse(pin) end
 end)
 
+-- (2.6.0, the maintainer: "All of them 4s") the portal mark on every driver's pin turns ANTICLOCKWISE, one turn every
+-- PORTAL_TURN s, as Ride's portal does (A.Spin's angle and sense; Ride keeps its 8 s). All of them turn through ONE
+-- shared driver (A.SpinSet) made under the map's canvas, so the closed map stops it and 40 pins cost one OnUpdate.
+-- A pin joins when it is painted and leaves when it is hidden or released; Reduce motion or effects off: upright.
+-- The summon glyph (the fallback when Media/portal is missing) never turns.
+local PORTAL_TURN = 4
+local portalSpin
+local function PortalSpin()
+	if not portalSpin then
+		local A = W.Theme and W.Theme.Animate
+		if not (type(A) == "table" and type(A.SpinSet) == "function") then return nil end
+		portalSpin = A.SpinSet(PORTAL_TURN, false, { fxOff = true })
+	end
+	return portalSpin
+end
+local function StartPortalSpin(pin)
+	if not pin.portal then return end
+	local s = PortalSpin()
+	if s then s:Add(pin.glyph, pin:GetParent()) end
+end
+local function StopPortalSpin(pin)
+	if portalSpin and pin.glyph then portalSpin:Remove(pin.glyph) end
+end
+
 local function NewPin(parent)
 	local pin = NewFrame("Button", parent)
 	pin:SetSize(PIN, PIN)
@@ -356,6 +382,7 @@ local function NewPin(parent)
 	pin:SetScript("OnHide", function(self)
 		W.Safe("map pin", function()
 			if self.auraRing then self.auraRing:Hide() end
+			StopPortalSpin(self) -- hidden (or the map closed): it stops turning
 		end)
 	end)
 
@@ -737,6 +764,7 @@ local function Paint(pin, d, chosen, glow, creator)
 		StopCreator(pin)
 	end
 	ShowBadge(pin, d)
+	StartPortalSpin(pin)
 	if IsFav(d.key) then pin.heart:Show() else pin.heart:Hide() end
 	if chosen then
 		pin.halo:Show()
@@ -755,9 +783,12 @@ Mod.AURA = AURA
 Mod.Aura = Aura
 Mod.CanvasMetrics = CanvasMetrics
 Mod.NewPin = NewPin
+Mod.PORTAL_TURN = PORTAL_TURN
 Mod.Paint = Paint
+Mod.PortalSpin = PortalSpin -- (for tests: the shared set the portal marks turn in, nil until a pin is painted)
 Mod.Place = Place
 Mod.SetLevels = SetLevels
 Mod.StopCreator = StopCreator
+Mod.StopPortalSpin = StopPortalSpin
 Mod.StopPulse = StopPulse
 Mod.Tooltip = Tooltip -- (BRIEF15, for tests: the pin's tooltip without placing it)

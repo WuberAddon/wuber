@@ -1627,9 +1627,9 @@ FX_PINK = ("#9A86FF", "#5B47E6")
 FX_GREEN = ("#5BD98E", "#22A35A")
 FX_GOLD = ("#FFE07A", "#E2A416")
 FX_GOLDRIM = ("#F5C842", "#B9800C")
-# the preview's portal spiral (100 grid). The preview turned it anticlockwise with its arms trailing; the
-# maintainer asked for a clockwise turn, so the mark is drawn mirrored (x -> 100 - x): its arms trail a
-# clockwise turn. portal.tga is a still (nothing spins it), so the sense is in the drawing.
+# the preview's portal spiral (100 grid), as drawn in the approved preview: its arms trail an anticlockwise turn,
+# and the map pins turn it anticlockwise, one turn every 4 s (Wuber/UI/Map/Pins.lua; the maintainer, 5 Dec ~17:20,
+# after the animated previews: the mark really spins, the preview's way, not the mirrored drawing of #517).
 FX_SPIRAL = "M50 50 m0 -4 a4 4 0 1 1 -4 4 a8 8 0 0 1 8 -8 a12 12 0 0 1 12 12 a16 16 0 0 1 -16 16 a20 20 0 0 1 -20 -20 a24 24 0 0 1 24 -24"
 FX_STAR = "M50 26 L56 44 L74 50 L56 56 L50 74 L44 56 L26 50 L44 44 Z"
 FX_MS_STAR = "M75 52 L81.5 67 L97.5 68.5 L85.5 79 L89 95 L75 86.5 L61 95 L64.5 79 L52.5 68.5 L68.5 67 Z"
@@ -1847,20 +1847,19 @@ def _stroke(P, m, d_or_pts, width, colour="#ffffff", alpha=1.0, upto=None, joins
     P.over(_stroke_cov(P, _xy(m, pts), width * _scale_of(m), joins=joins), _rgb(colour), alpha)
 
 
-def _spiral_pts(mirror=False):
-    pts = svg_subpaths(FX_SPIRAL)[0][0]
-    return [(100 - x, y) for x, y in pts] if mirror else pts
+def _spiral_pts():
+    return svg_subpaths(FX_SPIRAL)[0][0]
 
 
 def portal_mark(px=256, stroke=9.0):
     """Media/portal.tga: the violet disc (r 46 of 100, #A974F5 -> #6A35D9), its white rim (r 44, 2 wide, 0.9 as
     the preview's CSS draws it) and the white two-turn spiral (round caps, the preview's 32 px weight so it still
-    reads at 18-20 px), mirrored so it reads as turning clockwise."""
+    reads at 18-20 px), the preview's own (not mirrored): it trails the anticlockwise turn the map pins give it."""
     P = Paint(px)
     m = _sc(px * SS / 100.0)
     _fill_circle(P, m, 50, 50, 46, FX_VIOLET)
     _ring(P, m, 50, 50, 44, 2.0, alpha=0.9)
-    _stroke(P, m, _spiral_pts(mirror=True), stroke)
+    _stroke(P, m, _spiral_pts(), stroke)
     return P.image()
 
 
@@ -1989,17 +1988,20 @@ def _oneshot(frame, frames, cols, rows, cell=128):
 
 
 def arrival_sheet():
-    """Media/fx/arrival.tga: 1024x512, 8x4 cells of 128, 32 frames (BOOKS.arrival, 20 fps), for ADD."""
+    """Media/fx/arrival.tga: 1024x512, 8x4 cells of 128, 32 frames (BOOKS.arrival, 20 fps), straight alpha on clear
+    ground for BLEND (flat art: ADD would wash it white over bright ground)."""
     return _oneshot(arrival_frame, 32, 8, 4)
 
 
 def milestone_sheet():
-    """Media/fx/milestone.tga: 512x512, 4x4 cells of 128, 16 frames (BOOKS.milestone, 20 fps), for ADD."""
+    """Media/fx/milestone.tga: 512x512, 4x4 cells of 128, 16 frames (BOOKS.milestone, 20 fps), straight alpha on
+    clear ground for BLEND."""
     return _oneshot(milestone_frame, 16, 4, 4)
 
 
 def paid_sheet():
-    """Media/fx/paid.tga (new): 512x512, 4x4 cells of 128, 16 frames (BOOKS.paid, 20 fps), for ADD."""
+    """Media/fx/paid.tga (new): 512x512, 4x4 cells of 128, 16 frames (BOOKS.paid, 20 fps), straight alpha on clear
+    ground for BLEND."""
     return _oneshot(paid_frame, 16, 4, 4)
 
 
@@ -2046,15 +2048,6 @@ FLATFX_TEXTURES = [("fx/arrival", arrival_sheet), ("fx/milestone", milestone_she
                    ("fx/parts", parts_with_coin)]
 
 
-def _add_over(ground, img):
-    """img (straight RGBA, an ADD sheet's frame) added onto ground as the game's ADD blend does: rgb * a + ground."""
-    import numpy as np
-    g = np.asarray(ground.convert("RGB"), dtype=np.float64)
-    a = np.asarray(img, dtype=np.float64)
-    out = g + a[..., :3] * (a[..., 3:4] / 255.0)
-    return Image.fromarray(np.clip(np.round(out), 0, 255).astype(np.uint8), "RGB")
-
-
 def _cells(path, cell, cols, idx, y0=0):
     sheet = Image.open(path)
     sheet.load()
@@ -2065,7 +2058,7 @@ def _cells(path, cell, cols, idx, y0=0):
 def flatfx_preview(path):
     """A PNG of every flat effect at its in-game sizes, read back from the written files: the portal mark at 64,
     32, 20 and 18 px; frames of the arrival (and gold) at 260 px, the milestone at 220 and the paid flash at 130
-    (the effects' sizes in Effects.lua, ADD on the night card and on a mid world colour); the coin's 8 frames at
+    (the effects' sizes in Effects.lua, BLEND on the night card and on a world colour); the coin's 8 frames at
     48 and 22 px (the shower's and the paid burst's coins)."""
     inter = os.path.join(OUT, "fonts", "Inter-Regular.ttf")
     font = ImageFont.truetype(inter, 16)
@@ -2073,13 +2066,13 @@ def flatfx_preview(path):
     fx = os.path.join(OUT, "fx")
     grounds = [(0x17, 0x14, 0x2B), (0x6B, 0x74, 0x5A)]
     rows = [
-        ("Arrival (fx/arrival, ADD, 260 px): frames 2, 4, 6, 9, 13, 18, 24", 260,
+        ("Arrival (fx/arrival, BLEND, 260 px): frames 2, 4, 6, 9, 13, 18, 24", 260,
          _cells(os.path.join(fx, "arrival.tga"), 128, 8, [2, 4, 6, 9, 13, 18, 24]), True),
-        ("Arrival, founder gold (fx/arrival_gold, ADD, 260 px)", 260,
+        ("Arrival, founder gold (fx/arrival_gold, BLEND, 260 px)", 260,
          _cells(os.path.join(fx, "arrival_gold.tga"), 128, 8, [2, 4, 6, 9, 13, 18, 24]), True),
-        ("Milestone pop (fx/milestone, ADD, 220 px): frames 1-7, 10, 13", 220,
+        ("Milestone pop (fx/milestone, BLEND, 220 px): frames 1-7, 10, 13", 220,
          _cells(os.path.join(fx, "milestone.tga"), 128, 4, [1, 2, 3, 4, 5, 7, 10, 13]), True),
-        ("Paid flash (fx/paid, new, ADD, 130 px): frames 1-11, 13", 130,
+        ("Paid flash (fx/paid, new, BLEND, 130 px): frames 1-11, 13", 130,
          _cells(os.path.join(fx, "paid.tga"), 128, 4, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13]), True),
         ("Coin (fx/parts rows 192-255): its 8 frames at 48 px, then at 22 px", 48,
          _cells(os.path.join(fx, "parts.tga"), 64, 8, range(8), 192), False),
@@ -2092,10 +2085,10 @@ def flatfx_preview(path):
     blocks = []
     y = pad + 40
     for ground in grounds:
-        blocks.append(("Portal mark (Media/portal.tga, a still: the spiral reads as a clockwise turn) at 64, 32, 20, 18 px",
+        blocks.append(("Portal mark (Media/portal.tga; the map pins turn it anticlockwise, 4 s a turn) at 64, 32, 20, 18 px",
                        ground, y, 64 + 46))
         y += 64 + 46
-        for title, size, items, add in rows:
+        for title, size, items, single in rows:
             h = size + 46 + (30 if title.startswith("Coin") else 0)
             blocks.append((title, ground, y, h))
             y += h
@@ -2115,23 +2108,19 @@ def flatfx_preview(path):
             small = _game_size(portal_img, s)
             out.paste(small, (x, y + 32 + (64 - s) // 2), small)
             x += s + gap * 2
-        for title, size, items, add in rows:
+        for title, size, items, single in rows:
             _, _, y, h = blocks[bi]
             bi += 1
             d.rectangle([0, y, W_, y + h - 4], fill=ground)
             d.text((pad, y + 6), title, font=font, fill=(217, 210, 245))
             x = pad
-            sizes = (size, 22) if not add else (size,)
+            sizes = (size,) if single else (size, 22)
             yy = y + 32
             for s in sizes:
                 x = pad
                 for img in items:
                     big = img.resize((s, s), Image.BILINEAR) if s > img.size[0] else _game_size(img, s)
-                    if add:
-                        box = (x, yy, x + s, yy + s)
-                        out.paste(_add_over(out.crop(box), big), box[:2])
-                    else:
-                        out.paste(big, (x, yy), big)
+                    out.paste(big, (x, yy), big)  # BLEND: straight alpha over the ground
                     x += s + gap
                 yy += s + 8
     out.save(path)

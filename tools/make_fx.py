@@ -31,9 +31,10 @@ Sheets (all power of two, at most 1024 x 1024; cell size includes the gutter):
     milestone.tga    512x512   4x4 cells of 128, 16 frames, ADD
     parts.tga        512x256   sprite atlas (see PARTS below), ADD white sprites + BLEND coins
                      (2.6.0: the shipped arrival.tga, milestone.tga, the coin rows 192-255 of parts.tga and
-                     the new paid.tga are the flat effects drawn by tools/make_media.py; running this
-                     without --gold writes the old ones over them. --gold alone is safe: it recolours the
-                     arrival on disk into arrival_gold.tga)
+                     the new paid.tga are the flat effects drawn by tools/make_media.py, straight alpha for
+                     BLEND; running this without --gold or --arcane would write the old ones over them, so it
+                     refuses (exit 2) unless --overwrite-flat is given. --gold alone is safe: it recolours the
+                     arrival on disk into arrival_gold.tga, keeping its alpha)
     runes.tga, rays.tga 256x256 each, ADD white (they turn in game)
 """
 import glob
@@ -893,6 +894,10 @@ def light_sheet(frames_E, cols, rows, cell, ss):
 GOLD_RAMP = [(0.0, DEEPGOLD), (0.55, GOLD), (1.0, np.array([0xFF, 0xD8, 0x66]) / 255)]
 GOLD_SHEETS = [("portal_open", "portal_open_gold"), ("portal_loop", "portal_loop_gold"),
                ("arrival", "arrival_gold"), ("runes", "runes_gold")]
+# 2.6.0: the flat sheets tools/make_media.py draws (straight alpha on clear ground, drawn with BLEND in game)
+FLAT_SHEETS = ["arrival.tga", "milestone.tga", "paid.tga", "parts.tga (coin rows 192-255)", "badges.tga",
+               "title_emblems.tga"]
+BLEND_GOLD = {"arrival_gold"}  # gold twins of BLEND sheets: dark is a colour there, not "no light"
 
 
 def read_tga_rgba(path):
@@ -901,10 +906,11 @@ def read_tga_rgba(path):
     return np.asarray(im.convert("RGBA"), dtype=np.float64) / 255.0
 
 
-def gold_recolour(rgba):
+def gold_recolour(rgba, blend=False):
     """Desaturate (luminance), then map luminance onto the gold ramp. Alpha is untouched, so the
     sheet keeps its frames, gutters and soft edges; near-black stays dark so the ADD blend adds
-    nothing where the violet one added nothing."""
+    nothing where the violet one added nothing. blend (a BLEND sheet, straight alpha): no darkening,
+    the darker rims stay deep gold, and clear pixels stay clear."""
     rgb, a = rgba[..., :3], rgba[..., 3]
     lum = np.clip(rgb @ np.array([0.2126, 0.7152, 0.0722]), 0, 1)
     # the violet art is dim in its body and white-hot in its eye: stretch so the body reads gold
@@ -914,7 +920,8 @@ def gold_recolour(rgba):
         m = (t >= t0) & (t <= t1)
         f = ((t - t0) / (t1 - t0))[..., None]
         out = np.where(m[..., None], c0 + (c1 - c0) * f, out)
-    out = out * np.clip(lum / 0.1, 0, 1)[..., None]
+    if not blend:
+        out = out * np.clip(lum / 0.1, 0, 1)[..., None]
     return np.dstack([out, a])
 
 
@@ -924,7 +931,7 @@ def make_gold():
     total = 0
     for src, dst in GOLD_SHEETS:
         sp, dp = os.path.join(OUT, src + ".tga"), os.path.join(OUT, dst + ".tga")
-        img = to_image(gold_recolour(read_tga_rgba(sp)))
+        img = to_image(gold_recolour(read_tga_rgba(sp), blend=dst in BLEND_GOLD))
         assert img.size == Image.open(sp).size, dst
         write_tga(img, dp)
         check_tga(dp)
@@ -947,7 +954,10 @@ def gold_preview():
             fr = []
             for i in idx:
                 c = sheet[(i // ncols) * 128:(i // ncols + 1) * 128, (i % ncols) * 128:(i % ncols + 1) * 128]
-                lit = np.clip(night + c[..., :3] * c[..., 3:4], 0, 1)  # ADD: colour x alpha
+                if name.startswith("arrival"):  # 2.6.0: BLEND, straight alpha over the night
+                    lit = np.clip(c[..., :3] * c[..., 3:4] + night * (1 - c[..., 3:4]), 0, 1)
+                else:
+                    lit = np.clip(night + c[..., :3] * c[..., 3:4], 0, 1)  # ADD: colour x alpha
                 fr.append(lit)
             rows.append((name, np.hstack(fr)))
     W_, H_ = 6 * 128, len(rows) * (128 + 18) + 10
@@ -1387,6 +1397,17 @@ def make_arcane(argv):
         print("gif:", g, "%.1f KB" % (os.path.getsize(g) / 1024.0))
 
 
+def refuse_flat():
+    """2.6.0: a full run draws the old arrival, milestone, coin and badges over the shipped flat ones. Refuse."""
+    if "--overwrite-flat" in sys.argv:
+        return
+    print("make_fx.py: refusing to run without --gold or --arcane: it would write the old effects over the flat")
+    print("2.6.0 sheets tools/make_media.py draws (" + ", ".join(FLAT_SHEETS) + ").")
+    print("Use: python tools/make_fx.py --gold (the gold twin), or tools/make_media.py for the flat sheets;")
+    print("add --overwrite-flat only to bring the old art back on purpose.")
+    sys.exit(2)
+
+
 def main():
     arcane2 = [a for a in sys.argv if a.startswith("--arcane2")]
     if arcane2:
@@ -1401,6 +1422,7 @@ def main():
     if "--arcane" in sys.argv:
         make_arcane(sys.argv[1:])
         return
+    refuse_flat()
     rerender = "--rerender" in sys.argv
     if rerender or not os.path.exists(os.path.join(WORK, "crown", "f31.png")):
         blender("crown_blend.py", os.path.join(WORK, "crown"), 32, 240, 40)

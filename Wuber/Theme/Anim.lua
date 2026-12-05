@@ -3,7 +3,7 @@
 --   tokens, Reduce motion, timed glides and pages that slide (A.Push, A.PopPage).
 -- API: T.Animate, T.HasText, A.Stop, A.FadeIn, A.FadeOut, A.Move, A.SlideUp, A.SlideIn, A.SlideOut, A.Pop,
 --   A.ZoomIn, A.ZoomOut, A.Tap, Pulse:Stop, Pulse:Start, Pulse:SetColor, Pulse:SetShown, A.Pulse, Spin:Start,
---   Spin:Stop, A.Spin, A.Stagger, T.Tween, T.MOTION, T.ReduceMotion, T.Glide, T.GlideStop, A.Push, A.PopPage,
+--   Spin:Stop, A.Spin, A.SpinSet, A.Stagger, T.Tween, T.MOTION, T.ReduceMotion, T.Glide, T.GlideStop, A.Push, A.PopPage,
 --   A.StopPage
 -- Internals: (none)
 -- Uses: Theme.Tokens
@@ -487,6 +487,10 @@ end
 -- second handle cannot make it faster: the turn time is always the period. Hidden frames do not tick.
 local Spin = {}
 Spin.__index = Spin
+-- the angle of a turn of period s at this moment (sign 1: anticlockwise, -1: clockwise), from the clock
+local function spinAngle(period, sign)
+	return sign * ((GetTime() % period) / period) * 2 * math.pi
+end
 function Spin:Start()
 	if still() then -- (#305) Reduce motion: it stands still, upright
 		if self.driver then self.driver:Hide() end
@@ -517,8 +521,7 @@ function A.Spin(region, period, clockwise)
 		local d = CreateFrame("Frame", nil, parent)
 		d:SetScript("OnUpdate", function()
 			local ok = pcall(function()
-				local turn = (GetTime() % s.period) / s.period
-				Try(region, "SetRotation", s.sign * turn * 2 * math.pi)
+				Try(region, "SetRotation", spinAngle(s.period, s.sign))
 			end)
 			if not ok then d:Hide() end
 		end)
@@ -526,6 +529,75 @@ function A.Spin(region, period, clockwise)
 	end
 	region.wuberSpin = s
 	s:Start()
+	return s
+end
+
+-- SpinSet(period = 1, clockwise = true, opts): many textures turning together, as A.Spin turns one (the same angle
+-- from the clock, the same sense), through ONE driver frame however many the set holds (2.6.0: the map pins'
+-- portal marks). set:Add(region, host) turns region (host: the frame the driver is made under on the first Add; a
+-- hidden host, e.g. the closed world map, stops the turn); set:Remove(region) stands it upright and drops it;
+-- set:Count(). The driver shows only while the set holds a region and motion is allowed: Reduce motion (and, with
+-- opts.fxOff, effects "off", as Ride's portal) stands every member upright; the turn comes back when it goes off.
+local SpinSet = {}
+SpinSet.__index = SpinSet
+local spinSets = setmetatable({}, { __mode = "k" })
+function SpinSet:Still()
+	if still() then return true end
+	return self.fxOff and T.FxLevel and T.FxLevel() == "off" or false
+end
+function SpinSet:Refresh()
+	local d = self.driver
+	if self.n > 0 and not self:Still() then
+		if d and not d:IsShown() then d:Show() end
+		return
+	end
+	if d then d:Hide() end
+	for r in pairs(self.members) do Try(r, "SetRotation", 0) end
+end
+function SpinSet:Tick()
+	if self:Still() then return self:Refresh() end -- switched on while turning: upright now
+	local a = spinAngle(self.period, self.sign)
+	for r in pairs(self.members) do Try(r, "SetRotation", a) end
+end
+function SpinSet:Add(region, host)
+	if not region then return end
+	if not self.members[region] then
+		self.members[region] = true
+		self.n = self.n + 1
+	end
+	if not self.driver then
+		host = host or Try(region, "GetParent")
+		if not host then return end
+		local d = CreateFrame("Frame") -- made bare, then parented (as the map's own frames are)
+		d:SetParent(host)
+		d:Hide()
+		d.wuberSpinSet = true
+		d:SetScript("OnUpdate", function()
+			if not pcall(self.Tick, self) then d:Hide() end
+		end)
+		self.driver = d
+	end
+	self:Refresh()
+end
+function SpinSet:Remove(region)
+	if not (region and self.members[region]) then return end
+	self.members[region] = nil
+	self.n = self.n - 1
+	Try(region, "SetRotation", 0)
+	if self.n <= 0 then
+		self.n = 0
+		if self.driver then self.driver:Hide() end
+	end
+end
+function SpinSet:Count() return self.n end
+function SpinSet:Has(region) return self.members[region] == true end
+
+function A.SpinSet(period, clockwise, opts)
+	period = period or 1
+	if period <= 0 then period = 1 end
+	local s = setmetatable({ period = period, sign = (clockwise == false) and 1 or -1, members = {}, n = 0,
+		fxOff = type(opts) == "table" and opts.fxOff == true }, SpinSet)
+	spinSets[s] = true
 	return s
 end
 
@@ -610,6 +682,9 @@ end
 -- (#305) switched on while pulses and spins run: they stop now, not at their next start
 if type(W.Listen) == "function" then
 	W.Listen("SETTINGS", function(key)
+		if key == "reduceMotion" or key == "fx" or key == nil then
+			for s in pairs(spinSets) do pcall(s.Refresh, s) end -- (2.6.0) spin sets stand still or turn again
+		end
 		if key ~= "reduceMotion" or not still() then return end
 		for h in pairs(living) do
 			if type(h.Stop) == "function" then pcall(h.Stop, h) end

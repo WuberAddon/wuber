@@ -57,13 +57,13 @@ local SHEETS = {
 	badges = { file = "badges", w = 512, h = 512, cell = 64, cols = 8, blend = "BLEND" },
 	portal_open = { file = "portal_open", w = 1024, h = 512, cell = 128, cols = 8, blend = "ADD" },
 	portal_loop = { file = "portal_loop", w = 512, h = 512, cell = 128, cols = 4, blend = "ADD" },
-	arrival = { file = "arrival", w = 1024, h = 512, cell = 128, cols = 8, blend = "ADD" },
-	milestone = { file = "milestone", w = 512, h = 512, cell = 128, cols = 4, blend = "ADD" },
-	paid = { file = "paid", w = 512, h = 512, cell = 128, cols = 4, blend = "ADD" }, -- 2.6.0: the flat paid flash (tools/make_media.py)
+	arrival = { file = "arrival", w = 1024, h = 512, cell = 128, cols = 8, blend = "BLEND" }, -- 2.6.0: flat art, real alpha
+	milestone = { file = "milestone", w = 512, h = 512, cell = 128, cols = 4, blend = "BLEND" },
+	paid = { file = "paid", w = 512, h = 512, cell = 128, cols = 4, blend = "BLEND" }, -- 2.6.0: the flat paid flash (tools/make_media.py)
 	-- founder gold: the same grids, recoloured offline (tools/make_fx.py --gold); lazy like the rest
 	portal_open_gold = { file = "portal_open_gold", w = 1024, h = 512, cell = 128, cols = 8, blend = "ADD" },
 	portal_loop_gold = { file = "portal_loop_gold", w = 512, h = 512, cell = 128, cols = 4, blend = "ADD" },
-	arrival_gold = { file = "arrival_gold", w = 1024, h = 512, cell = 128, cols = 8, blend = "ADD" },
+	arrival_gold = { file = "arrival_gold", w = 1024, h = 512, cell = 128, cols = 8, blend = "BLEND" },
 	coins = { file = "parts", w = 512, h = 256, cell = 64, cols = 8, y0 = 192, blend = "BLEND" },
 	-- the arcane pack (tools/make_fx.py --arcane: rift, wisps, hourglass, title emblems, portal key;
 	-- tools/fx_arcane.py --arcane2: summon, soulshard). Cell sizes include the 2 px gutter; lazy like the rest

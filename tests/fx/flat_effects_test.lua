@@ -4,7 +4,9 @@
 -- one-shots end dark; the frames show the flat pieces (violet disc, gold twin, white star, green tile, gold coin);
 -- rows 0-191 of parts.tga are unchanged; the coin shower has 12 bigger coins and no rays; EFFECTS.paid plays
 -- the paid book; arrival, milestone and paid are their flat book alone, timed to it; the portal mark's spiral
--- winds the way a clockwise turn reads.
+-- is the approved preview's (it trails an anticlockwise turn: the map pins turn it that way); arrival, its gold
+-- twin, milestone and paid are drawn with BLEND on clear ground (real alpha), so they stay flat over bright
+-- ground; tools/make_fx.py refuses to write the old sheets over them.
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
@@ -103,7 +105,7 @@ test("flat fx: the paid flash is wired (SHEETS.paid, BOOKS.paid, the book in EFF
 	local sh, b = sheets().paid, books().paid
 	ok(sh, "SHEETS.paid")
 	if sh then
-		eq(sh.file, "paid") eq(sh.w, 512) eq(sh.h, 512) eq(sh.cell, 128) eq(sh.cols, 4) eq(sh.blend, "ADD")
+		eq(sh.file, "paid") eq(sh.w, 512) eq(sh.h, 512) eq(sh.cell, 128) eq(sh.cols, 4) eq(sh.blend, "BLEND")
 	end
 	ok(b, "BOOKS.paid")
 	if b then eq(b.sheet, "paid") eq(b.first, 0) eq(b.count, 16) eq(b.fps, 20) end
@@ -185,7 +187,7 @@ test("flat fx: the coin frames in parts.tga are a flat gold coin turning by widt
 	eq(H, 582467749, "parts rows 0-191 djb")
 end)
 
-test("flat fx: the portal mark is the violet disc whose white spiral winds for a clockwise turn", function()
+test("flat fx: the portal mark is the violet disc with the approved preview's white spiral (it trails an anticlockwise turn)", function()
 	local g = tga(MEDIA .. "/portal.tga")
 	ok(g and g.w == 256 and g.h == 256 and g.full, "portal.tga 256x256, whole")
 	if not g then return end
@@ -194,11 +196,11 @@ test("flat fx: the portal mark is the violet disc whose white spiral winds for a
 		eq(a, 0, "corner clear")
 	end
 	local k = 256 / 100
-	-- the outer arm: the preview's spiral passes (37, 33) of its 100 grid; mirrored for a clockwise turn it passes (63, 33)
-	local r, gr, b, a = pixel(g, math.floor(63 * k), math.floor(33 * k))
-	ok(a > 240 and r > 235 and gr > 235 and b > 235, string.format("white arm at (63,33) (%d,%d,%d,%d)", r, gr, b, a))
-	r, gr, b, a = pixel(g, math.floor(37 * k), math.floor(33 * k))
-	ok(a > 240 and b > r and r > gr, string.format("violet disc at (37,33), no arm there (%d,%d,%d,%d)", r, gr, b, a))
+	-- the outer arm: the preview's spiral (not mirrored) passes (37, 33) of its 100 grid; the mirror would pass (63, 33)
+	local r, gr, b, a = pixel(g, math.floor(37 * k), math.floor(33 * k))
+	ok(a > 240 and r > 235 and gr > 235 and b > 235, string.format("white arm at (37,33) (%d,%d,%d,%d)", r, gr, b, a))
+	r, gr, b, a = pixel(g, math.floor(63 * k), math.floor(33 * k))
+	ok(a > 240 and b > r and r > gr, string.format("violet disc at (63,33), no arm there (%d,%d,%d,%d)", r, gr, b, a))
 end)
 
 test("flat fx: arrival, milestone and paid are the flat book alone (no glow, ring, flare, rays, runes or particle layers), timed to the book", function()
@@ -218,4 +220,76 @@ test("flat fx: arrival, milestone and paid are the flat book alone (no glow, rin
 	end
 	-- the founder's gold arrival is built from EFFECTS.arrival, so it is flat too
 	ok(SRC:find("EFFECTS.arrival_gold = goldOf(EFFECTS.arrival)", 1, true), "arrival_gold follows arrival")
+end)
+
+-- BLEND over a ground colour (straight alpha), and ADD as the game draws it, for one pixel
+local function over(r, gr, b, a, ground, mode)
+	local k = a / 255
+	if mode == "ADD" then
+		return math.min(255, ground[1] + r * k), math.min(255, ground[2] + gr * k), math.min(255, ground[3] + b * k)
+	end
+	return r * k + ground[1] * (1 - k), gr * k + ground[2] * (1 - k), b * k + ground[3] * (1 - k)
+end
+local SNOW = { 235, 235, 240 } -- a bright ground (snow, a lit wall)
+
+test("flat fx: arrival, arrival_gold, milestone and paid draw with BLEND on clear ground (real alpha)", function()
+	local S, B = sheets(), books()
+	for _, name in ipairs({ "arrival", "arrival_gold", "milestone", "paid" }) do
+		local sh, b = S[name], B[name] or B[name:gsub("_gold$", "")]
+		ok(sh, name .. " sheet")
+		if sh then
+			eq(sh.blend, "BLEND", name .. " is drawn with BLEND, like the badges and coins")
+			local g = load(sh)
+			if g and b then
+				local clearCorners, soft, solid = true, 0, 0
+				for i = b.first, b.first + b.count - 1 do
+					for _, c in ipairs({ { 0.02, 0.02 }, { 0.97, 0.02 }, { 0.02, 0.97 }, { 0.97, 0.97 } }) do
+						local _, _, _, a = cellPixel(g, sh, i, c[1], c[2])
+						if a ~= 0 then clearCorners = false end
+					end
+					for fy = 0.1, 0.9, 0.05 do
+						local _, _, _, a = cellPixel(g, sh, i, 0.5, fy)
+						if a > 0 and a < 255 then soft = soft + 1 end
+						if a > 180 then solid = solid + 1 end
+					end
+				end
+				ok(clearCorners, name .. ": every frame's corners are clear (alpha 0), not painted black")
+				ok(soft > 0, name .. ": soft edges (alpha between 0 and 255)")
+				ok(solid > 0, name .. ": solid art (alpha over 180)")
+			end
+		end
+	end
+end)
+
+test("flat fx: over a bright ground the flat art keeps its colour (BLEND), where ADD washes it white", function()
+	local S = sheets()
+	local function at(name, i, fx, fy)
+		local g = load(S[name])
+		return cellPixel(g, S[name], i, fx, fy)
+	end
+	-- the violet disc of the arrival
+	local r, gr, b, a = at("arrival", 3, 0.5, 0.36)
+	local R, G, Bc = over(r, gr, b, a, SNOW, "BLEND")
+	ok(Bc - G > 60 and R - G > 20, string.format("arrival disc over snow stays violet (%d,%d,%d)", R, G, Bc))
+	local AR, AG, AB = over(r, gr, b, a, SNOW, "ADD")
+	ok(math.min(AR, AG, AB) > 230, string.format("control: ADD would wash it white (%d,%d,%d)", AR, AG, AB))
+	-- the founder's gold disc
+	r, gr, b, a = at("arrival_gold", 3, 0.5, 0.36)
+	R, G, Bc = over(r, gr, b, a, SNOW, "BLEND")
+	ok(R - Bc > 60, string.format("gold disc over snow stays gold (%d,%d,%d)", R, G, Bc))
+	-- the green tile of the paid flash
+	r, gr, b, a = at("paid", 2, 0.42, 0.42)
+	R, G, Bc = over(r, gr, b, a, SNOW, "BLEND")
+	ok(G - R > 40 and G - Bc > 40, string.format("paid tile over snow stays green (%d,%d,%d)", R, G, Bc))
+end)
+
+test("flat fx: tools/make_fx.py refuses to write the old sheets over the flat ones (only --gold, --arcane may run)", function()
+	local py = T.readFile(T.dir .. "/../tools/make_fx.py") or ""
+	local main = py:match("\ndef main%(%):(.-)\nif __name__") or ""
+	ok(main ~= "", "control: main() found")
+	local guard = main:find("refuse_flat", 1, true)
+	local crown = main:find('print("crown"', 1, true)
+	ok(guard and crown and guard < crown, "main() calls the guard before it draws anything")
+	ok(py:find("def refuse_flat", 1, true) and py:find("sys.exit(2)", 1, true), "the guard exits 2 with a message")
+	ok(py:find("FLAT_SHEETS", 1, true), "the guard names the flat sheets it protects")
 end)
