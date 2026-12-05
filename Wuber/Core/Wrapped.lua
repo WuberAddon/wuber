@@ -1,8 +1,9 @@
 -- Module: Core.Wrapped
 -- Purpose: Azeroth Wrapped, the monthly recap's numbers (pure): rides, places, time and flights
 --   saved, favourite driver, longest hop, new places, streak, tier, and the driver's month.
--- API: Core.Wrapped.Month, Core.Wrapped.Range, Core.Wrapped.MonthName, Core.Wrapped.Key
--- Internals: monthRange, tripsIn, driverMonth
+-- API: Core.Wrapped.Month, Core.Wrapped.Range, Core.Wrapped.MonthName, Core.Wrapped.Key,
+--   Core.Wrapped.Week, Core.Wrapped.WeekRange, Core.Wrapped.WeekKey
+-- Internals: monthRange, weekRange, tripsIn, driverMonth
 -- Uses: (none)
 -- Later: (none)
 -- Events: listens (none); fires (none)
@@ -17,7 +18,12 @@
 --     flight prices only), about (true when any time saved was worked out, not timed), spent, longestHop =
 --     { from, to, yards } | nil, newPlaces (list; empty for the oldest month of a full 100-trip list, whose earlier visits are gone), streak (days in a row), tier (0, shown as nothing, when the full 100 kept cannot prove the level at the month's end), capped (the
 --     trip list holds only the last 100 and this month may have more), driver = { rides, gold,
---     bestHour, helpers } | nil } or nil without saved data. Month boundaries in local time.
+--     bestHour, helpers, riders } | nil } or nil without saved data. Month boundaries in local time.
+--   (2.6.0, the weekly recap) WrappedMod.Week(at) -> the week holding `at` (Monday 00:00 to the next Monday 00:00,
+--     local time): { key ("2026-11-30", its Monday), from, to, rides, saved (seconds), about, topDriver, topDriverN,
+--     medals (names of the medals earned that week, oldest first), summons (payments the earnings log took),
+--     riders (different riders among them), empty (true: no ride, medal or summon) } or nil without saved data.
+--     WeekRange(at) -> that week's first second and the next week's; WeekKey(at) -> its key.
 -- Reads W.db.rides (the rider's trips, newest last) and W.db.drive.log (the driver's lines
 -- "time,copper,name,dest,how,price" and, from 2.3.0, log.cut shift entries). Stores nothing.
 
@@ -105,13 +111,16 @@ local function driverMonth(a, b)
 	local d = W.db and W.db.drive
 	local l = type(d) == "table" and d.log or nil
 	if type(l) ~= "table" or type(l.rides) ~= "table" then return nil end
-	local rides, gold, byHour = 0, 0, {}
+	local rides, gold, byHour, riders, seenRider = 0, 0, {}, 0, {}
 	for _, line in ipairs(l.rides) do
-		local at, copper = tostring(line):match("^(%d+),(%d+)")
+		local at, copper, who = tostring(line):match("^(%d+),(%d+),([^,]*)")
 		at, copper = num(at), num(copper)
 		if at and at >= a and at < b then
 			rides = rides + 1
 			gold = gold + (copper or 0)
+			-- (2.6.0) the riders served: different names among the payments (a line without one counts as nobody new)
+			local rk = who and who ~= "" and (W.Key and W.Key(who) or who:lower()) or nil
+			if rk and not seenRider[rk] then seenRider[rk] = true riders = riders + 1 end
 			local hour = 0
 			if type(date) == "function" then
 				local ok, h = pcall(date, "%H", at)
@@ -133,7 +142,7 @@ local function driverMonth(a, b)
 		end
 	end
 	local bestHour = top(byHour)
-	return { rides = rides, gold = gold, bestHour = bestHour, helpers = helpers }
+	return { rides = rides, gold = gold, bestHour = bestHour, helpers = helpers, riders = riders }
 end
 
 -- One month's recap (see the header).
@@ -221,5 +230,78 @@ function Mod.Month(year, month)
 	local first = all[1]
 	out.capped = #all >= 100 and type(first) == "table" and (num(first.at) or 0) > a or false
 	out.driver = driverMonth(a, b)
+	return out
+end
+
+---------------------------------------------------------------------------
+-- (2.6.0) The weekly recap's numbers: a week runs from Monday 00:00 to the next Monday 00:00, local time
+---------------------------------------------------------------------------
+
+-- Local-time bounds of the week holding `at`: its Monday's first second, the next Monday's (both from the calendar, so a
+-- clock change inside the week moves nothing)
+local function weekRange(at)
+	at = num(at)
+	if not at or type(date) ~= "function" or type(time) ~= "function" then return nil end
+	local ok, t = pcall(date, "*t", at)
+	if not ok or type(t) ~= "table" or not num(t.year) then return nil end
+	local back = ((num(t.wday) or 2) + 5) % 7 -- Monday 0 .. Sunday 6
+	local ok1, a = pcall(time, { year = t.year, month = t.month, day = t.day - back, hour = 0, min = 0, sec = 0 })
+	local ok2, b = pcall(time, { year = t.year, month = t.month, day = t.day - back + 7, hour = 0, min = 0, sec = 0 })
+	if not (ok1 and ok2 and num(a) and num(b)) then return nil end
+	return a, b
+end
+Mod.WeekRange = weekRange
+
+-- "2026-11-30": the date of the week's Monday
+function Mod.WeekKey(at)
+	local a = weekRange(at)
+	if not a then return nil end
+	local ok, k = pcall(date, "%Y-%m-%d", a)
+	return ok and type(k) == "string" and k or nil
+end
+
+-- One week's recap (see the header). Reads only what Wuber already keeps: the trips, the medals' earn times and the
+-- earnings log.
+function Mod.Week(at)
+	if type(W.db) ~= "table" then return nil end
+	local a, b = weekRange(at)
+	if not a then return nil end
+	local list = tripsIn(type(W.db.rides) == "table" and W.db.rides or {}, a, b)
+	local out = { key = Mod.WeekKey(a), from = a, to = b, rides = #list, saved = 0, about = false, medals = {}, summons = 0, riders = 0 }
+	local driverN, driverName = {}, {}
+	for _, t in ipairs(list) do
+		local saved = num(t.saved) or 0
+		if saved > 0 then
+			out.saved = out.saved + saved
+			if t.savedHow ~= "own" and t.savedHow ~= "shared" then out.about = true end
+		end
+		local dk = t.driverKey or (t.driver and W.Key and W.Key(t.driver))
+		if dk then
+			driverN[dk] = (driverN[dk] or 0) + 1
+			driverName[dk] = t.driver or driverName[dk]
+		end
+	end
+	local td, tn = top(driverN)
+	out.topDriver = td and driverName[td] and (W.Short and W.Short(driverName[td]) or driverName[td]) or nil
+	out.topDriverN = tn
+	-- the medals earned that week (W.db.milestones[id] = when), oldest first; an id Wuber no longer knows is left out
+	local got = {}
+	if type(W.db.milestones) == "table" then
+		for id, stamp in pairs(W.db.milestones) do
+			stamp = num(stamp)
+			if stamp and stamp >= a and stamp < b then got[#got + 1] = { id = id, at = stamp } end
+		end
+	end
+	table.sort(got, function(x, y)
+		if x.at ~= y.at then return x.at < y.at end
+		return tostring(x.id) < tostring(y.id)
+	end)
+	for _, g in ipairs(got) do
+		local info = type(W.MilestoneInfo) == "function" and W.MilestoneInfo(g.id) or nil
+		if type(info) == "table" and type(info.name) == "string" then out.medals[#out.medals + 1] = info.name end
+	end
+	local dr = driverMonth(a, b)
+	if dr then out.summons, out.riders = dr.rides, dr.riders end
+	out.empty = out.rides == 0 and #out.medals == 0 and out.summons == 0
 	return out
 end

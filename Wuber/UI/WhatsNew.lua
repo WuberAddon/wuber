@@ -213,7 +213,7 @@ local function frameRect(f)
 end
 
 -- Wuber's own top-level windows that can be up with the card; it keeps K.GAP clear of every one that shows
-local WINDOWS = { "WuberFrame", "WuberDriveButton", "WuberDriveMini", "WuberInFlight" }
+local WINDOWS = { "WuberFrame", "WuberDriveButton", "WuberDriveMini", "WuberInFlight", "WuberWeeklyCard" } -- (2.6.0) and the weekly recap card (UI.Weekly)
 
 local function shownRects()
 	local rects = {}

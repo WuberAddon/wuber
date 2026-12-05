@@ -588,10 +588,10 @@ Mod.REQUEST_TIMEOUT = REQUEST_TIMEOUT
 -- the What's new card last. A name not listed waits for all of them.
 local GATE = {
 	LOGIN = 2, -- seconds after login before anything opens by itself (a thing with a longer delay keeps its own)
-	order = { "bird", "inflight", "splash", "bug", "wrapped", "tip", "coach", "crew", "raincheck", "milestone", "rank", "news", "toast" },
+	order = { "bird", "inflight", "splash", "bug", "wrapped", "tip", "coach", "crew", "raincheck", "milestone", "rank", "news", "toast", "weekly" },
 	-- (bug and wrapped never open by themselves; they only must not be covered, so every self-opening thing but the two journeys waits for them)
 	rank = { bird = 1, inflight = 2, splash = 3, bug = 3, wrapped = 3, pay = 3, tip = 4, coach = 4, crew = 5, raincheck = 5,
-		milestone = 6, rank = 4, news = 7, toast = 8 },
+		milestone = 6, rank = 4, news = 7, toast = 8, weekly = 9 },
 	-- the rules a thing does not ask: Skip the bird lives on the flight map and the mid-flight offer sends the player to the world map; the
 	-- pay window asks only for combat, a cinematic and the map (money is owed); a toast has no login wait; a raincheck offer (the answer to the rider's own ask) asks for combat, a cinematic and the map only; a ride toast ("toastnow", the
 	-- player must act at once) waits for a cinematic only
@@ -627,6 +627,7 @@ GATE.up = {
 	coach = function() return ui.coaching and true or false end,
 	milestone = function() return frameUp(ui.pop) end,
 	news = function() return namedUp("WuberNewsCard") end,
+	weekly = function() return namedUp("WuberWeeklyCard") end, -- (2.6.0) the weekly recap card (UI.Weekly): last, it waits for everything and nothing waits for it
 	-- (frames asked by name or by what a module says it shows: asking a module for its card could build it; IsVisible, because the
 	-- offer and the report sit inside the window)
 	rank = function() return visibleUp(ui.rankCard) end,

@@ -6,7 +6,8 @@
 --   milestone row, the "Scroll for your trips" cue, tr.cue), Mod.fit (the scroll range from the view's laid-out
 --   height, again when it changes)
 -- Uses: (none: Core via W)
--- Later: UI.Rider.Wrapped (the Wrapped card, chip and story, through W.Mod at run time), UI.Fold
+-- Later: UI.Rider.Wrapped (the Wrapped card, chip and story, through W.Mod at run time), UI.Weekly (the Show my week
+--   button, 2.6.0, through W.Mod at run time), UI.Fold
 --   (Register: the unfolded "trips" page)
 -- Events: listens Listen MILESTONE, Listen RAINCHECK, Listen SETTINGS; fires (none)
 -- Standalone: no
@@ -317,6 +318,12 @@ function UI.BuildTrips(body)
 	tr.rain = buildChip(c, "ride", "glow")
 	T.Tip(tr.rain, W.L["Rainchecks"], function() return tr.rainTip or W.L["Summons at no charge that drivers gave you after a paid ride failed."] end)
 	tr.rain:Hide()
+	-- (2.6.0) the weekly recap: Show my week opens this week so far (UI.Weekly), under the rainchecks, for everyone
+	local WK = W.Mod("UI.Weekly")
+	if type(WK) == "table" and type(WK.Button) == "function" then
+		tr.week = WK.Button(c, INNER)
+		tr.week:Hide()
+	end
 
 	safeScript(body, "OnShow", function()
 		tr.fresh = true
@@ -645,6 +652,12 @@ local function fillRound8(top)
 		top = top + 52
 	else
 		tr.rain:Hide()
+	end
+	if tr.week then
+		tr.week:ClearAllPoints()
+		tr.week:SetPoint("TOPLEFT", tr.content, "TOPLEFT", PAD, -top)
+		tr.week:Show()
+		top = top + 52
 	end
 	return top
 end
