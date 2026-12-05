@@ -427,7 +427,8 @@ function D.UpdateMini()
 		-- (text fit, rows that flow) each word as the game draws it, with the kit's margin (T.FitWidth): in the client's own
 		-- font (Russian, Korean, Chinese) the Latin font table said too little and 'Продолжить' was cut
 		local function need(word)
-			local n = type(T.FitWidth) == "function" and N((T.FitWidth(words1, word))) or nil
+			local foreign = (W.Locale and W.Locale.Active and W.Locale.Active()) or T.poppins == false
+			local n = foreign and type(T.FitWidth) == "function" and N((T.FitWidth(words1, word))) or nil
 			return math.ceil(n or N(T.MeasureText(word, size, weight)) or 0) + PILL_H + 2
 		end
 		local pw, cw = need(pauseWord), need(closeWord)

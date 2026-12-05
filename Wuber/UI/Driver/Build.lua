@@ -185,14 +185,23 @@ local function layStatus(v)
 	local ww = math.ceil(textW(s.word) * 1.06) + 1
 	s.word:SetWidth(ww)
 	ww = ww + (s.pioneerShift or 0) -- a Pioneer's badge before the dot takes room too
-	local function spare(fs) return math.ceil(textW(fs) * 1.06) + 1 end
+	-- (text fit, rows that flow) in another language, or the client's own font, every part of the strip is measured as the
+	-- game draws it, with the kit's margin (T.FitWidth); English keeps its widths as they were
+	local foreign = ((W.Locale and W.Locale.Active and W.Locale.Active()) or T.poppins == false) and type(T.FitWidth) == "function"
+	local function spare(fs)
+		if foreign and fs.wuberBase then
+			local ok, n = pcall(T.FitWidth, fs, fs.wuberText or S(fs:GetText()) or "")
+			if ok and tonumber(n) and tonumber(n) > 0 then return math.ceil(tonumber(n)) + 1 end
+		end
+		return math.ceil(textW(fs) * 1.06) + 1
+	end
 	-- (round 9) measured at the size asked for (a fitted label is smaller), plus 5 left, 16 for the
 	-- chevron and a spare 3; then the words fit the room by size (T.Fit), never "..."
 	local fs = v.fare.text
 	-- (text fit, rows that flow) the fare's words measured as the game draws them, with the kit's margin (T.FitWidth): the
 	-- same ladder then runs in every language, also in the client's own font (Russian, Korean, Chinese), where the Latin
 	-- font table said nothing true and the ladder was skipped ('50s в Undercity' was cut). size: a T.SIZE name or number.
-	local game = type(T.FitWidth) == "function" and fs.wuberBase ~= nil
+	local game = foreign and fs.wuberBase ~= nil
 	local canFit = fs.wuberBase ~= nil and (game or T.poppins ~= false)
 	local function need(text, size)
 		text = text or ""
@@ -241,6 +250,7 @@ local function layStatus(v)
 		pcall(T.SetFont, fs, "caption", fs.wuberWeight)
 		fs.wuberLines = 2
 		fs:SetHeight(STRIP_H)
+		if T.poppins == false then pcall(fs.SetWordWrap, fs, true) end -- (the kit's fit does not run in the client's own font)
 		fw = math.ceil(need(fs.wuberText, "caption")) + 24
 	elseif not two and fs.wuberLines then
 		fs.wuberLines = nil
