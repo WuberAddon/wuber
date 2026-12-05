@@ -105,6 +105,10 @@ G.rider3 = {
 	{ id = "Raid summons stopped <Frame> @Build.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 	{ id = "List me in the Group Finder <Frame> @Sheets.lua", action = "click", on = "sheet_gf_list", expect = "changed" },
 	{ id = "[circle] <Button> @Sheets.lua", action = "click", on = "sheet_gf_list", expect = "changed" },
+	-- (2.6.0) the Trophy shelf: its button on the Milestones card opens it; on the Wrapped screens the story is drawn over the open shelf
+	{ id = "[circle] <Button> @Trips.lua", action = "click", on = "trips", expect = "changed" },
+	{ id = "Trophy shelf <Frame> @Shelf.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
+	{ id = "[circle] <Button> @Shelf.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 }
 G.rider4 = {
 	{ id = "(no label) Secure.lua <Button> @Secure.lua", skip = "protected (secure) button: a click runs a secure action or macro in the game, so it is never clicked here" },
