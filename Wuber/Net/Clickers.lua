@@ -129,12 +129,13 @@ end
 function Clickers.Asking() return ask ~= nil end
 
 -- Why this player may not say "I can click" now, or nil: "off" (the feature), "asking" (asking for clickers),
--- "crew" (in someone's crew), "group" (in a group with a Warlock).
+-- "driving" (open as a driver), "crew" (in someone's crew), "group" (in a group with a Warlock).
 local function availState()
 	if not BUILD_ON then return "off" end
 	if ask then return "asking" end
 	local DR = driver()
 	if not DR then return nil end
+	if call(DR, "IsOpen") == true then return "driving" end
 	local ch = call(DR, "char")
 	if type(ch) == "table" and type(ch.captain) == "string" and ch.captain ~= "" then return "crew" end
 	local roster = call(DR, "Roster")

@@ -138,6 +138,18 @@ function UB.Update()
 		y = UB.DrawAvail(b, cl, y)
 		y = UB.DrawCan(b, cl, y)
 	end
+	-- (2.5.3) a Warlock asking sees their own ask, its offers and the clickers available: the board of other Warlocks
+	-- asking is not for them then (the tab stays within its word budget)
+	local own = b.needState == "asking"
+	setShown(b.intro, not own)
+	if own then
+		for _, row in ipairs(b.rows) do setShown(row, false) end
+		setShown(b.group, false)
+		setShown(b.empty, false)
+		setShown(b.note, false)
+		b.scroll:SetContentHeight(y + 4)
+		return
+	end
 	b.intro:ClearAllPoints()
 	b.intro:SetPoint("TOPLEFT", c, "TOPLEFT", 20, -y)
 	y = y + math.max(14, tonumber(b.intro:GetStringHeight()) or 14) + 12
@@ -163,16 +175,19 @@ function UB.Update()
 		setShown(b.group, true)
 		setShown(b.empty, false)
 		y = y + h + 12
+		-- (2.5.3) the note speaks of the rows: only under them
+		b.note:ClearAllPoints()
+		b.note:SetPoint("TOPLEFT", c, "TOPLEFT", 20, -y)
+		setShown(b.note, true)
+		y = y + math.max(14, tonumber(b.note:GetStringHeight()) or 14) + 16
 	else
 		setShown(b.group, false)
 		b.empty:ClearAllPoints()
 		b.empty:SetPoint("TOPLEFT", c, "TOPLEFT", 20, -y)
 		setShown(b.empty, true)
-		y = y + 30
+		setShown(b.note, false)
+		y = y + math.max(14, tonumber(b.empty:GetStringHeight()) or 14) + 16
 	end
-	b.note:ClearAllPoints()
-	b.note:SetPoint("TOPLEFT", c, "TOPLEFT", 20, -y)
-	y = y + math.max(14, tonumber(b.note:GetStringHeight()) or 14) + 16
 	b.scroll:SetContentHeight(y)
 end
 
@@ -409,6 +424,7 @@ function UB.DrawAvail(b, cl, y)
 		local c = b.scroll.content
 		a = { rows = {} }
 		a.head = T.Text(c, "caption", "glow", "LEFT", "bold")
+		a.head:SetWidth(CARD_W - 8)
 		a.head:SetText(WORDS.availHead)
 		a.group = T.RowGroup(c, CARD_W)
 		b.avail = a

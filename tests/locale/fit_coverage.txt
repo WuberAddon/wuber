@@ -2,7 +2,7 @@
 # drawn in the layout sweep, not in a slot and not only used by a self-sizing kind (tooltip, chat line, paragraph, row).
 # The test fails when the count rises. Lower it when it falls. "drawn" lines: the keys the English sweep drew (written by
 # WUBER_FIT_LABELS=<a layout-check --collect-labels file> lua5.1 tests/run.lua "text fit coverage"). 3449 keys in all.
-count	1818
+count	1814
 drawn	%d Warlock
 drawn	%d casts
 drawn	%d clicks
@@ -114,6 +114,7 @@ drawn	Accept the driver's invite for you
 drawn	Accept the portal when it pops up.
 drawn	Add
 drawn	Add anyway
+drawn	Add to crew
 drawn	Advanced mode
 drawn	Advertise
 drawn	Advertise in these
@@ -125,6 +126,7 @@ drawn	Always
 drawn	Always narrow
 drawn	Animations
 drawn	Anything you want to remember (200 letters)
+drawn	Ask for clickers
 drawn	Ask or search settings
 drawn	Ask or search: how do I mute sounds?
 drawn	At most once every 15 minutes, never in combat, only when you click. Change the line in Messages.
@@ -159,6 +161,7 @@ drawn	Choose
 drawn	Classic
 drawn	Clear
 drawn	Clickers
+drawn	Clickers available
 drawn	Clickers in a crew: Earnings now shows your own share of this shift, also with Advanced mode off.
 drawn	Clickers offline: log in %s to summon riders.
 drawn	Clicks the portal
@@ -222,6 +225,7 @@ drawn	Go-to: %s (%s)
 drawn	Gold an hour, by time of day
 drawn	Got it
 drawn	Greeting
+drawn	Happy to click for Warlocks?
 drawn	Help: finding drivers
 drawn	Here
 drawn	Hidden messages: at most 12 at once, then 2 a second. One whisper back to a public request, once an hour for each person, never in combat. Every other line waits for your click, unless you switched it on in Messages.
@@ -230,7 +234,9 @@ drawn	Hour Saver
 drawn	How Wuber finds drivers
 drawn	How the shift's gold is split
 drawn	How whispers leave
+drawn	I can click
 drawn	I have a second account to alert
+drawn	I need clickers
 drawn	Invite public chat riders
 drawn	Invite riders who whisper me
 drawn	Invite to Wuber
@@ -269,6 +275,7 @@ drawn	Name or Name-Realm
 drawn	Name riders see
 drawn	Name-Realm (empty: off)
 drawn	Narrow
+drawn	Need clickers yourself?
 drawn	Network channel joined
 drawn	Never serve them again
 drawn	Never serve them again (shift-right-click)
@@ -279,6 +286,7 @@ drawn	Nice
 drawn	Night
 drawn	Night Owl
 drawn	No Soul Shards on this Warlock
+drawn	No Warlock is asking for clickers right now. Warlocks: press I need clickers above.
 drawn	No answer: %s may not have Wuber
 drawn	No charge
 drawn	No drivers online
@@ -335,6 +343,7 @@ drawn	Ping drivers
 drawn	Players Wuber won't invite or summon. Your crew shares this list.
 drawn	Post an advert when I go online
 drawn	Posts one line in public chat, always starting [Wuber], so riders find you and get the addon.
+drawn	Press I can click and Warlocks who need clickers see you and your zone for 30 minutes.
 drawn	Price
 drawn	Price and place
 drawn	Public chat channels you read, not whispers.
@@ -479,7 +488,9 @@ drawn	Waiting for riders
 drawn	Waiting for the portal
 drawn	Warlocks
 drawn	Warlocks pause
+drawn	Warlocks who need clickers see you and your zone. If one adds you, accept the crew offer in your Wuber.
 drawn	Warlocks who need people to click their portal. Offer to click for one.
+drawn	Warlocks who need people to click their summoning portal. Offer to click and they can invite you to their crew.
 drawn	Weekend Warrior
 drawn	Welcome to %s.
 drawn	Welcome, please pay
@@ -523,7 +534,9 @@ drawn	You need %s.
 drawn	You need two others in your group to click the portal before you can open.
 drawn	You saved %s of flying · saved to your trips
 drawn	You saved about %s of flying · saved to your trips
+drawn	You show on other players' Clickers tab. Riders see you once 2 clickers are in your group.
 drawn	You're closed
+drawn	You're in a crew: your captain asks for clickers.
 drawn	You're in a group. Leave it so %s can invite you.
 drawn	You're in the group
 drawn	You're next
