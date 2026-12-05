@@ -96,7 +96,7 @@ test("Theme flow: a T.Flow frame wraps its parts to a second line and tells its 
 	eq(h, 44, "two lines of 20 and the gap of 4")
 	eq(heights[#heights], 44, "the parent is told the height")
 	local a, b3 = H.rect(parts[1]), H.rect(parts[3])
-	ok(b3.t ~= a.t, "the third part is on the second line")
+	ok(math.abs(b3.b - (a.b - 24)) < 0.5, "the third part is on the second line, 24 under the first (20 and the gap)")
 	parts[3]:Hide()
 	h, lines = fl:Layout()
 	eq(lines, 1, "with the third hidden: one line")

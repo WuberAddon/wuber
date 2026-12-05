@@ -424,8 +424,13 @@ function D.UpdateMini()
 	if open then
 		local words1 = f.pause.label
 		local size, weight = words1.wuberBase or "sub", words1.wuberWeight
-		local pw = math.ceil(N(T.MeasureText(pauseWord, size, weight)) or 0) + PILL_H + 2
-		local cw = math.ceil(N(T.MeasureText(closeWord, size, weight)) or 0) + PILL_H + 2
+		-- (text fit, rows that flow) each word as the game draws it, with the kit's margin (T.FitWidth): in the client's own
+		-- font (Russian, Korean, Chinese) the Latin font table said too little and 'Продолжить' was cut
+		local function need(word)
+			local n = type(T.FitWidth) == "function" and N((T.FitWidth(words1, word))) or nil
+			return math.ceil(n or N(T.MeasureText(word, size, weight)) or 0) + PILL_H + 2
+		end
+		local pw, cw = need(pauseWord), need(closeWord)
 		if math.max(pw, cw) > pauseW then
 			local need = 16 + 2 * gap + gw + pw + cw
 			if need > wdt then
