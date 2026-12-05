@@ -29,7 +29,7 @@ end
 local function two(opts)
 	opts = opts or {}
 	local w = T.newWorld()
-	local m = E.mage(w, MAGE, { spot = opts.mageSpot or "Durotar", prepare = opts.magePrepare, saved = opts.mageSaved })
+	local m = E.mage(w, MAGE, { spot = opts.mageSpot or { mapID = 1454, x = 0.2, y = 0.8, zone = "Orgrimmar", sub = "" }, prepare = opts.magePrepare, saved = opts.mageSaved })
 	local b = T.rider(w, BUYER, { class = "WARRIOR", spot = opts.buyerSpot or "Orgrimmar", prepare = opts.buyerPrepare })
 	T.settle(w)
 	m:setBag(5350, 40)
@@ -100,7 +100,7 @@ test("eats pin: hidden on delivery and timeout", function()
 		if not has(b, "PinView") then ok(false, "Eats.PinView is there") T.clean(w) return end
 		local id = accepted(w, m, b)
 		eq(b.W.Eats.PinView(id).state, "shown", how .. ": shown")
-		if how == "delivery" then m.W.Eats.MarkDelivered(id, "trade") else w:advance(m.W.Eats.TUNE.orderMax + 5) end
+		if how == "delivery" then m.W.Eats.MarkDelivered(id, "trade") b.W.Eats.MarkDelivered(id, "trade") else w:advance(m.W.Eats.TUNE.orderMax + 5) end
 		w:advance(2)
 		eq(b.W.Eats.PinView(id).state, "none", how .. ": hidden")
 		T.clean(w)

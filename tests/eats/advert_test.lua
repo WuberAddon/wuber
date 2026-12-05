@@ -30,7 +30,7 @@ end
 local function two(opts)
 	opts = opts or {}
 	local w = T.newWorld()
-	local m = E.mage(w, MAGE, { spot = opts.mageSpot or "Durotar", prepare = opts.magePrepare, saved = opts.mageSaved })
+	local m = E.mage(w, MAGE, { spot = opts.mageSpot or { mapID = 1454, x = 0.2, y = 0.8, zone = "Orgrimmar", sub = "" }, prepare = opts.magePrepare, saved = opts.mageSaved })
 	local b = T.rider(w, BUYER, { class = "WARRIOR", spot = opts.buyerSpot or "Orgrimmar", prepare = opts.buyerPrepare })
 	T.settle(w)
 	m:setBag(5350, 40)
@@ -222,7 +222,7 @@ test("eats advert: a heard Eats line counts no driver advert and starts no menti
 	w:advance(60)
 	local q = 0
 	for _, e in ipairs(T.msgs(w, "Q", BUYER)) do
-		if H.key(e.target or "") == H.key("Zed Frost") then q = q + 1 end
+		if type(e.target) == "string" and H.key(e.target) == H.key("Zed Frost") then q = q + 1 end
 	end
 	eq(q, 0, "no hidden mention Q to the Eats seller (2.5.x clients still send one)")
 	T.clean(w)

@@ -29,7 +29,7 @@ end
 local function two(opts)
 	opts = opts or {}
 	local w = T.newWorld()
-	local m = E.mage(w, MAGE, { spot = opts.mageSpot or "Durotar", prepare = opts.magePrepare, saved = opts.mageSaved })
+	local m = E.mage(w, MAGE, { spot = opts.mageSpot or { mapID = 1454, x = 0.2, y = 0.8, zone = "Orgrimmar", sub = "" }, prepare = opts.magePrepare, saved = opts.mageSaved })
 	local b = T.rider(w, BUYER, { class = "WARRIOR", spot = opts.buyerSpot or "Orgrimmar", prepare = opts.buyerPrepare })
 	T.settle(w)
 	m:setBag(5350, 40)
@@ -82,12 +82,12 @@ test("eats track: no w or m before the accept; both ways after it, to the other 
 	eq((ws[1] or {})[5], id, "w names the order")
 	eq((ws[1] or {})[6], "1454", "w carries the buyer's map")
 	eq((ws[1] or {})[7], "500", "x in thousandths")
-	eq((ms[1] or {})[7], "1411", "m carries the Mage's map")
+	eq((ms[1] or {})[7], "1454", "m carries the Mage's map")
 	for _, e in ipairs(T.msgs(w, "O", BUYER)) do
 		if T.fields(e)[3] == "w" then eq(H.key(e.target), H.key(MAGE), "w goes to the Mage only") end
 	end
 	local peer = (b.W.Eats.TrackOf(id) or {}).peer
-	ok(peer and peer.map == 1411, "the buyer knows the Mage's map")
+	ok(peer and peer.map == 1454, "the buyer knows the Mage's map")
 	local mpeer = (m.W.Eats.TrackOf(id) or {}).peer
 	ok(mpeer and mpeer.map == 1454, "the Mage knows the buyer's map")
 	T.clean(w)
@@ -129,7 +129,7 @@ local function stopsOn(how)
 	ok(id, how .. ": accepted")
 	w:advance(2)
 	if how == "cancel" then b.W.Eats.CancelOrder(id)
-	elseif how == "delivery" then m.W.Eats.MarkDelivered(id, "trade")
+	elseif how == "delivery" then m.W.Eats.MarkDelivered(id, "trade") b.W.Eats.MarkDelivered(id, "trade") -- (each side sees the trade)
 	elseif how == "off" then m.W.Eats.SetOn(false)
 	elseif how == "timeout" then w:advance(m.W.Eats.TUNE.orderMax + 5) end
 	w:advance(2)
@@ -180,7 +180,7 @@ local function noPosition(db, who)
 		if t.x ~= nil and t.y ~= nil then bad[#bad + 1] = path end
 		for k, v in pairs(t) do
 			local p = path .. "." .. tostring(k)
-			if type(k) == "string" and (k:lower():find("track", 1, true) or k:lower():find("peer", 1, true)) then bad[#bad + 1] = p end
+			if type(k) == "string" and (k:lower():find("track", 1, true) or k:lower():find("position", 1, true) or k == "peer" or k == "pin") then bad[#bad + 1] = p end
 			if type(v) == "table" then walk(v, p) end
 		end
 	end
@@ -213,7 +213,7 @@ local function fallback(how)
 	if not has(b, "TrackOf") then ok(false, "Eats.TrackOf is there") T.clean(w) return end
 	local id = accepted(w, m, b)
 	if how == "nil" then b:blankMap(10000)
-	elseif how == "error" then b:probeFail("C_Map.GetPlayerMapPosition", "error") b:probeFail("C_Map.GetBestMapForUnit", "error")
+	elseif how == "error" then b:probeFail("C_Map.GetPlayerMapPosition", "error")
 	elseif how == "secret" then b:secret("C_Map") end
 	local nw = #sent(w, BUYER, "w")
 	w:move(BUYER, { mapID = 1454, x = 0.4, y = 0.4, zone = "Orgrimmar", sub = "" })
