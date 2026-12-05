@@ -254,7 +254,8 @@ local function place()
 	local tr = UI.trips
 	local host = type(tr) == "table" and tr.body or nil
 	if not (sheet and host) then return end
-	local h = (N(host:GetHeight()) or 500) - 8
+	-- (the tab's body reaches up under the window's buttons: the card's title row and x stay below them)
+	local h = (N(host:GetHeight()) or 500) - (N(UI.HEAD_ROW) or 44) - 4
 	sheet:SetSheetHeight(math.max(240, h))
 end
 
@@ -265,6 +266,8 @@ local function build()
 	if sheet and sheet.host == host then return sheet end
 	sheet = T.Sheet(host, 480, W.L["Trophy shelf"])
 	sheet.host = host
+	-- leaving the Trips tab (or closing the window) puts the shelf away at once: never an open sheet nobody can see
+	host:HookScript("OnHide", function() if sheet and sheet.open then sheet:Close(true) end end)
 	sheet.scroll = T.Scroll(sheet.body, { colour = "panel" })
 	sheet.scroll:SetPoint("TOPLEFT", sheet.body, "TOPLEFT", 0, -4)
 	sheet.scroll:SetPoint("BOTTOMRIGHT", sheet.body, "BOTTOMRIGHT", 0, 8)
