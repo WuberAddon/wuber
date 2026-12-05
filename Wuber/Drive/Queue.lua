@@ -7,6 +7,7 @@
 --   DR.ClickInvites (r30: whisper invites off, a queued rider's row click invites when the timer would),
 --   DR.SetPriority, DR.MarkPaid, DR.NotRider, DR.Market, DR.PublicLine, DR.Busy, DR.LeaderOf,
 --   DR.CanInvite, DR.LeadTarget, DR.HandLead, DR.LeadFix, DR.PumpInvites, DR.owing, DR.OWING_GRACE, DR.recentLeft, DR.LEFT_KEEP (riders who left in the last 120 s: a late PAID still counts),
+--   DR.leftEarly, DR.LEFT_EARLY_KEEP (riders who left or declined before the summon: a Block row for 30 minutes),
 --   DR.DecidesNonPayer, DR.OwingTick, DR.SyncRoster, DR.LockPrice, DR.AppDeal, DR.OFFER_GAP, DR.offerRefused, DR.Apply, DR.QueueTick,
 --   DR.PLACE_SETTLE, DR.MOVED_TTL, DR.moved, DR.ServedPlaces, DR.PlaceOK, DR.PlaceStale, DR.PlaceSweep,
 --   DR.Travelling (a request's place; riders for a place the driver left), DR.AskedFor,
@@ -196,6 +197,7 @@ local function create(name, state, source)
 	}
 	c.price = rideFare(c)
 	DR.customers[k] = c
+	if DR.leftEarly then DR.leftEarly[k] = nil end -- (left before the summon) back as a rider: the old row goes
 	W.Fire("DRIVE_STATE", c, nil)
 	DR.Changed()
 	return c
@@ -915,6 +917,19 @@ function DR.PumpInvites()
 	inviteOne(pick, now, converts)
 end
 
+-- (left before the summon) riders who left or declined the invite before the summon, unpaid: [key] = { key, name,
+-- at, why }, memory only; a Block row for DR.LEFT_EARLY_KEEP s (Drive.Ready DR.LeftEarlyList). Nothing is sent to them.
+DR.leftEarly = DR.leftEarly or {}
+DR.LEFT_EARLY_KEEP = 1800
+local EARLY = { invited = true, joined = true, summoning = true }
+
+local function noteLeftEarly(c, why)
+	if type(c) ~= "table" or not c.key or not EARLY[c.state] then return end
+	if (c.paid or 0) > 0 or c.prepaid or c.voucher or c.cameWith or c.helperOf then return end
+	if DR.BlockEntry and DR.BlockEntry(c.key) then return end
+	DR.leftEarly[c.key] = { key = c.key, name = c.name, at = GetTime(), why = why }
+end
+
 local function toPattern(fmt)
 	if type(fmt) ~= "string" or fmt == "" then return nil end
 	local p = fmt:gsub("[%^%$%(%)%.%[%]%*%+%-%?]", "%%%0")
@@ -958,6 +973,7 @@ W.On("CHAT_MSG_SYSTEM", function(text)
 					-- the crew's other windows hear it, or they keep him invited and Busy for the invite timeout
 					if wasInvited and W.InGroup() then DR.Send("DROP", c.name) end
 				else
+					if s.what == "declined" and c.state == "invited" then noteLeftEarly(c, "declined") end
 					DR.Remove(c, s.what)
 				end
 			end
@@ -1022,6 +1038,8 @@ local function left(c)
 				end
 			end
 		end
+		-- (left before the summon) kept a while so the driver can still block them
+		if not selfLeft and not DR.owing[c.key] and not DR.leftUnpaid[c.key] then noteLeftEarly(c, "left") end
 		DR.Remove(c, "left")
 		DR.OwingTick(now)
 	end
@@ -1903,6 +1921,12 @@ function DR.QueueTick(now)
 	local opts = o()
 	for key, at in pairs(DR.offerRefused) do
 		if now - at >= DR.OFFER_GAP then DR.offerRefused[key] = nil end
+	end
+	for key, e in pairs(DR.leftEarly) do
+		if now - (e.at or 0) > DR.LEFT_EARLY_KEEP then
+			DR.leftEarly[key] = nil
+			DR.Changed()
+		end
 	end
 	if DR.AutoPauseCheck then DR.AutoPauseCheck() end -- (driver auto pause) a flight has no event of its own at landing
 	DR.PlaceSweep()

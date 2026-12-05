@@ -1,11 +1,16 @@
 -- Module: UI.Clickers
 -- Purpose: "Clickers wanted" (2.5.0) on screen: the Clickers tab (Warlocks asking for clickers, an "Offer to click"
 --   button each) and, on the Warlock's Crew page while the crew is short, the "Ask for clickers" switch and the offers
---   heard. Its own tab and rows only: nothing on Ride, Trips, the driver list or the map.
--- API: UI.ClickersBoard (Build, Update, WORDS), D.ClickersCrew
--- Internals: WORDS, ageText, needText, board, buildBoard, updateBoard, crewCard, offerRow, drawCrew
+--   heard. (2.5.3) On the tab: a Warlock's "Need clickers yourself?" card (one click opens, paused for the crew, and
+--   asks; then the same switch and offers), the "Clickers available" list for a Warlock whose crew is short ("Add to
+--   crew": the usual crew offer) and anyone's "I can click" card. Its own tab and rows only: nothing on Ride, Trips,
+--   the driver list or the map.
+-- API: UI.ClickersBoard (Build, Update, Board, WORDS), D.ClickersCrew
+-- Internals: WORDS, ageText, needText, board, buildBoard, crewCard, offerRow, layoutAsk, needState, onNeed, drawNeed,
+--   onAdd, drawAvail, canCard, drawCan
 -- Uses: UI.Kit, UI.Driver.Screens, UI.Driver.Wizard
--- Later: Net.Clickers (W.Clickers at run time), UI.Driver.Crew (calls D.ClickersCrew)
+-- Later: Net.Clickers (W.Clickers at run time), UI.Driver.Crew (calls D.ClickersCrew), UI.Driver.State (D.SetOnline,
+--   D.OPEN_WHY at run time), Drive.Service (DR.IsOpen, DR.Mode, DR.SetMode at run time)
 -- Events: listens Listen CLICKERS, Listen SETTINGS; fires (none)
 -- Standalone: no
 -- Test: tests/clickers/e_tabs_test.lua
@@ -28,12 +33,13 @@ local L = W.L
 local DOT = " \194\183 "
 local WIDTH = 360
 local MAX_ROWS = 20
+local CARD_W = WIDTH - 32 -- (2.5.3) the tab's cards, as wide as its row group
 
 -- Every new player-facing line (proposals waiting for the maintainer's yes)
 local WORDS = W.LWords(function() return {
 	title = L["Clickers wanted"],
 	intro = L["Warlocks who need people to click their summoning portal. Offer to click and they can invite you to their crew."],
-	empty = L["No Warlock is asking for clickers right now."],
+	empty = L["No Warlock is asking for clickers right now. Warlocks: press I need clickers above."],
 	note = L["These Warlocks can't summon yet. To book a ride, use the Ride tab."],
 	offer = L["Offer to click"],
 	offered = L["Offered"],
@@ -43,6 +49,16 @@ local WORDS = W.LWords(function() return {
 	offersHead = L["Offers to click"],
 	add = L["Add to crew"],
 	wantsTo = L["wants to click"],
+	-- (2.5.3) the tab's cards
+	needTitle = L["Need clickers yourself?"],
+	needBtn = L["I need clickers"],
+	needLine = L["You show on other players' Clickers tab. Riders see you once 2 clickers are in your group."],
+	needCrew = L["You're in a crew: your captain asks for clickers."],
+	availHead = L["Clickers available"],
+	canTitle = L["Happy to click for Warlocks?"],
+	canBtn = L["I can click"],
+	canOff = L["Press I can click and Warlocks who need clickers see you and your zone for 30 minutes."],
+	canOn = L["Warlocks who need clickers see you and your zone. If one adds you, accept the crew offer in your Wuber."],
 } end)
 
 local UB = { WORDS = WORDS }
@@ -58,6 +74,13 @@ end
 
 local function needText(n)
 	return W.Plural(n, "needs %d clicker", "needs %d clickers")
+end
+
+-- (2.5.3) a wrapped line; Chinese is written without spaces, so there it may also break between characters (as T.Para)
+local function wrapText(fs)
+	fs:SetWordWrap(true)
+	local code = W.Locale and W.Locale.Code and W.Locale.Code()
+	if (code == "zhCN" or code == "zhTW") and type(fs.SetNonSpaceWrap) == "function" then fs:SetNonSpaceWrap(true) end
 end
 
 ---------------------------------------------------------------------------
@@ -84,21 +107,16 @@ local function buildBoard(body)
 	b.scroll:SetPoint("TOPLEFT", body, "TOPLEFT", 0, -56)
 	b.scroll:SetPoint("BOTTOMRIGHT", body, "BOTTOMRIGHT", 0, 0)
 	local c = b.scroll.content
-	b.intro = T.Text(c, "caption", "muted", "LEFT", "regular")
+	-- (2.5.3) paragraphs (T.Para: Chinese may break between characters), placed by UB.Update
+	b.intro = T.Para(c, "caption", "muted", WIDTH - 40)
 	b.intro:SetPoint("TOPLEFT", c, "TOPLEFT", 20, -4)
-	b.intro:SetWidth(WIDTH - 40)
-	b.intro:SetWordWrap(true)
-	b.intro:SetText(WORDS.intro)
+	b.intro:SetPara(WORDS.intro)
 	b.group = T.RowGroup(c, WIDTH - 32)
 	b.rows = {} -- (made as they are needed: nothing is built at login)
-	b.empty = T.Text(c, "body", "muted", "LEFT", "regular")
-	b.empty:SetWidth(WIDTH - 40)
-	b.empty:SetWordWrap(true)
-	b.empty:SetText(WORDS.empty)
-	b.note = T.Text(c, "caption", "muted", "LEFT", "regular")
-	b.note:SetWidth(WIDTH - 40)
-	b.note:SetWordWrap(true)
-	b.note:SetText(WORDS.note)
+	b.empty = T.Para(c, "body", "muted", WIDTH - 40)
+	b.empty:SetPara(WORDS.empty)
+	b.note = T.Para(c, "caption", "muted", WIDTH - 40)
+	b.note:SetPara(WORDS.note)
 	return b
 end
 
@@ -116,7 +134,30 @@ function UB.Update()
 	local cl = CL()
 	local list = cl and cl.List() or {}
 	local c = b.scroll.content
-	local y = 4 + math.max(14, tonumber(b.intro:GetStringHeight()) or 14) + 12
+	local y = 4
+	if cl then
+		y = UB.DrawNeed(b, cl, y)
+		y = UB.DrawAvail(b, cl, y)
+		y = UB.DrawCan(b, cl, y)
+	end
+	-- (2.5.3) a Warlock asking sees their own ask, its offers and the clickers available: the board of other Warlocks
+	-- asking is not for them then (the tab stays within its word budget)
+	local own = b.needState == "asking"
+	-- (the intro and the note speak of the rows: only with rows; an empty board says so in one line)
+	setShown(b.intro, not own and #list > 0)
+	if own then
+		for _, row in ipairs(b.rows) do setShown(row, false) end
+		setShown(b.group, false)
+		setShown(b.empty, false)
+		setShown(b.note, false)
+		b.scroll:SetContentHeight(y + 4)
+		return
+	end
+	if #list > 0 then
+		b.intro:ClearAllPoints()
+		b.intro:SetPoint("TOPLEFT", c, "TOPLEFT", 20, -y)
+		y = y + math.max(14, tonumber(b.intro.paraH) or 14) + 12
+	end
 	for i = 1, math.min(MAX_ROWS, math.max(#list, #b.rows)) do
 		local r = list[i]
 		local row = b.rows[i] or newRow(b)
@@ -139,16 +180,19 @@ function UB.Update()
 		setShown(b.group, true)
 		setShown(b.empty, false)
 		y = y + h + 12
+		-- (2.5.3) the note speaks of the rows: only under them
+		b.note:ClearAllPoints()
+		b.note:SetPoint("TOPLEFT", c, "TOPLEFT", 20, -y)
+		setShown(b.note, true)
+		y = y + math.max(14, tonumber(b.note.paraH) or 14) + 16
 	else
 		setShown(b.group, false)
 		b.empty:ClearAllPoints()
 		b.empty:SetPoint("TOPLEFT", c, "TOPLEFT", 20, -y)
 		setShown(b.empty, true)
-		y = y + 30
+		setShown(b.note, false)
+		y = y + math.max(14, tonumber(b.empty.paraH) or 14) + 16
 	end
-	b.note:ClearAllPoints()
-	b.note:SetPoint("TOPLEFT", c, "TOPLEFT", 20, -y)
-	y = y + math.max(14, tonumber(b.note:GetStringHeight()) or 14) + 16
 	b.scroll:SetContentHeight(y)
 end
 
@@ -166,13 +210,14 @@ UB.Board = function() return board end
 -- The Crew page: "Ask for clickers" and the offers (D.ClickersCrew, called by UI.Driver.Crew)
 ---------------------------------------------------------------------------
 
-local function offerRow(parent)
+local function offerRow(parent, width)
 	local r = CreateFrame("Frame", nil, parent)
-	r:SetSize(INNER - 28, 34)
+	r:SetSize(width - 28, 40)
 	r.name = T.Text(r, "body", "white", "LEFT", "bold")
 	r.name:SetPoint("LEFT", r, "LEFT", 0, 0)
-	r.name:SetWidth(INNER - 28 - 130)
-	r.btn = T.Pill(r, WORDS.add, "dark", 120, 28)
+	r.name:SetWidth(width - 28 - 152)
+	wrapText(r.name) -- (two lines: "<name> wants to click" in the longer languages)
+	r.btn = T.Pill(r, WORDS.add, "dark", 144, 28)
 	r.btn:SetPoint("RIGHT", r, "RIGHT", 0, 0)
 	r.btn:SetScript("OnClick", function()
 		local o = r.offer
@@ -182,26 +227,30 @@ local function offerRow(parent)
 			if cl then cl.DropOffer(o.key) end
 		end
 		if D.Refresh then D.Refresh(true) end
+		UB.Update()
 	end)
 	T.Tip(r.btn, WORDS.add, L["Sends them a crew offer. They tap Yes in their Wuber."])
 	return r
 end
 
-local function crewCard(c)
-	local card = T.Card(c, INNER, 80, { colour = "card", radius = 14, shadow = false })
+-- The "Ask for clickers" card: the Crew page's (width INNER, the 2.5.0 words) or the Clickers tab's (width CARD_W, its
+-- own line under the switch).
+local function crewCard(c, width, desc)
+	width = width or INNER
+	local card = T.Card(c, width, 80, { colour = "card", radius = 14, shadow = false })
+	card.width = width
 	card.title = T.Text(card, "body", "white", "LEFT", "bold")
 	card.title:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -12)
-	card.title:SetWidth(INNER - 28 - 56)
+	card.title:SetWidth(width - 28 - 56)
 	card.title:SetText(WORDS.askTitle)
-	card.desc = T.Text(card, "caption", "muted", "LEFT", "regular")
+	card.desc = T.Para(card, "caption", "muted", width - 28 - 56)
 	card.desc:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -32)
-	card.desc:SetWidth(INNER - 28 - 56)
-	card.desc:SetWordWrap(true)
-	card.desc:SetText(WORDS.askDesc)
+	card.desc:SetPara(desc or WORDS.askDesc)
 	card.toggle = T.Toggle(card, false, function(on)
 		local cl = CL()
 		if cl then cl.Ask(on) end
 		if D.Refresh then D.Refresh(true) end
+		UB.Update()
 	end)
 	card.toggle:SetPoint("TOPRIGHT", card, "TOPRIGHT", -14, -12)
 	T.Tip(card.toggle, WORDS.askTitle, WORDS.askDesc)
@@ -209,6 +258,35 @@ local function crewCard(c)
 	card.head:SetText(WORDS.offersHead)
 	card.rows = {}
 	return card
+end
+
+-- Lays out an "Ask for clickers" card (the switch, its line, the offers heard); returns its height.
+local function layoutAsk(card, cl)
+	local asking = cl.Asking()
+	if card.toggle.on ~= asking then card.toggle:SetOn(asking) end
+	local h = 32 + math.max(14, tonumber(card.desc.paraH) or 28) + 12
+	local offers = asking and cl.Offers() or {}
+	if #offers > 0 then
+		card.head:ClearAllPoints()
+		card.head:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -h)
+		card.head:Show()
+		h = h + 20
+	else
+		card.head:Hide()
+	end
+	for i, o in ipairs(offers) do
+		local r = card.rows[i] or offerRow(card, card.width)
+		card.rows[i] = r
+		r.offer = o
+		r.name:SetText(o.name .. "  " .. WORDS.wantsTo)
+		r:ClearAllPoints()
+		r:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -h)
+		r:Show()
+		h = h + 44
+	end
+	for i = #offers + 1, #card.rows do card.rows[i]:Hide() end
+	card:SetHeight(h + 4)
+	return h + 4
 end
 
 -- Draws the card at y on the Crew page's content c; returns the y under it (y itself when nothing shows).
@@ -221,34 +299,232 @@ function D.ClickersCrew(s, c, y, captain)
 	end
 	local card = s.clickersCard or crewCard(c)
 	s.clickersCard = card
-	local asking = cl.Asking()
-	if card.toggle.on ~= asking then card.toggle:SetOn(asking) end
-	local h = 32 + math.max(14, tonumber(card.desc:GetStringHeight()) or 28) + 12
-	local offers = asking and cl.Offers() or {}
-	if #offers > 0 then
-		card.head:ClearAllPoints()
-		card.head:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -h)
-		card.head:Show()
-		h = h + 20
-	else
-		card.head:Hide()
-	end
-	for i, o in ipairs(offers) do
-		local r = card.rows[i] or offerRow(card)
-		card.rows[i] = r
-		r.offer = o
-		r.name:SetText(o.name .. "  " .. WORDS.wantsTo)
-		r:ClearAllPoints()
-		r:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -h)
-		r:Show()
-		h = h + 38
-	end
-	for i = #offers + 1, #card.rows do card.rows[i]:Hide() end
-	card:SetHeight(h + 4)
+	local h = layoutAsk(card, cl)
 	card:ClearAllPoints()
 	card:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -y)
 	card:Show()
-	return y + h + 4 + 12
+	return y + h + 12
+end
+
+---------------------------------------------------------------------------
+-- (2.5.3) The Clickers tab's cards: "Need clickers yourself?" (Warlocks), "Clickers available" (a Warlock whose crew is
+-- short) and "I can click" (anyone). Built the first time they show; plain addon clicks (no protected action).
+---------------------------------------------------------------------------
+
+local function DRV()
+	local DR = W.Drive
+	return type(DR) == "table" and DR or nil
+end
+
+local function drCall(DR, name, ...)
+	local fn = DR and DR[name]
+	if type(fn) ~= "function" then return nil end
+	local ok, v = pcall(fn, ...)
+	if ok then return v end
+	return nil
+end
+
+-- What the Warlock's card shows: "asking" (the switch and offers), "button" (I need clickers), "why" and the plain
+-- reason (in someone's crew, an old summoning addon drives), or nil (not a Warlock, or no need: the crew is complete, a
+-- ride is going on).
+local function needState(cl)
+	local DR = DRV()
+	if not (DR and drCall(DR, "IsWarlock") == true) then return nil end
+	if cl.Asking() then return "asking" end
+	local lock = drCall(DR, "Lock")
+	if lock then return "why", D.OPEN_WHY and D.OPEN_WHY[lock] or nil end
+	if drCall(DR, "IsCaptain") == false then return "why", WORDS.needCrew end
+	local ok, why = cl.CanAsk()
+	if ok or why == "off" then return "button" end
+	return nil
+end
+
+-- "I need clickers" (a click): sell mode, open by the Drive tab's own path (paused while the crew is short) and ask.
+local function onNeed()
+	local cl, DR = CL(), DRV()
+	if not (cl and DR) then return end
+	if drCall(DR, "Mode") ~= "sell" then drCall(DR, "SetMode", "sell") end
+	if drCall(DR, "IsOpen") ~= true and D.SetOnline then D.SetOnline(true, true) end
+	cl.Ask(true)
+	if D.Refresh then D.Refresh(true) end
+	UB.Update()
+end
+
+local function needCard(c)
+	local card = crewCard(c, CARD_W, WORDS.needLine)
+	wrapText(card.title)
+	card.ask = T.Pill(card, WORDS.needBtn, "primary", CARD_W - 28, 32)
+	card.ask:SetScript("OnClick", onNeed)
+	card.why = T.Para(card, "caption", "muted", CARD_W - 28)
+	return card
+end
+
+function UB.DrawNeed(b, cl, y)
+	local state, why = needState(cl)
+	b.needState = state
+	if not state then
+		if b.need then b.need:Hide() end
+		return y
+	end
+	local card = b.need or needCard(b.scroll.content)
+	b.need = card
+	local h
+	if state == "asking" then
+		card.title:SetWidth(CARD_W - 28 - 56)
+		card.title:SetText(WORDS.askTitle)
+		card.desc:Show()
+		card.toggle:Show()
+		card.ask:Hide()
+		card.why:Hide()
+		h = layoutAsk(card, cl)
+	else
+		card.title:SetWidth(CARD_W - 28) -- (no switch beside it)
+		card.title:SetText(WORDS.needTitle)
+		card.desc:Hide()
+		card.toggle:Hide()
+		card.head:Hide()
+		for _, r in ipairs(card.rows) do r:Hide() end
+		h = 12 + math.max(16, tonumber(card.title:GetStringHeight()) or 16) + 10
+		setShown(card.ask, state == "button")
+		setShown(card.why, state == "why")
+		if state == "button" then
+			card.ask:ClearAllPoints()
+			card.ask:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -h)
+			h = h + 32 + 12
+		else
+			local wh = card.why:SetPara(why or "")
+			card.why:ClearAllPoints()
+			card.why:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -h)
+			h = h + math.max(14, tonumber(wh) or 14) + 12
+		end
+		card:SetHeight(h)
+	end
+	card:ClearAllPoints()
+	card:SetPoint("TOPLEFT", b.scroll.content, "TOPLEFT", 16, -y)
+	card:Show()
+	return y + h + 12
+end
+
+-- "Add to crew" on a clicker available (a click): the usual crew offer (they tap Yes in their Wuber).
+local added = {} -- key -> GetTime() of our crew offer from this list (the row says Offered for a minute)
+
+local function onAdd(row)
+	local r = row.avail
+	if not r then return end
+	if WizardMod.offer(r.name) then added[r.key] = GetTime() end
+	UB.Update()
+end
+
+function UB.DrawAvail(b, cl, y)
+	local list = cl.AvailList()
+	local a = b.avail
+	if #list == 0 then
+		if a then
+			a.head:Hide()
+			a.group:Hide()
+		end
+		return y
+	end
+	if not a then
+		local c = b.scroll.content
+		a = { rows = {} }
+		a.head = T.Text(c, "caption", "glow", "LEFT", "bold")
+		a.head:SetWidth(CARD_W - 8)
+		a.head:SetText(WORDS.availHead)
+		a.group = T.RowGroup(c, CARD_W)
+		b.avail = a
+	end
+	local c = b.scroll.content
+	a.head:ClearAllPoints()
+	a.head:SetPoint("TOPLEFT", c, "TOPLEFT", 20, -y)
+	a.head:Show()
+	y = y + 20
+	local t = GetTime()
+	for i = 1, math.min(MAX_ROWS, math.max(#list, #a.rows)) do
+		local r = list[i]
+		local row = a.rows[i]
+		if not row then
+			row = a.group:Row({ title = "", sub = "", right = "button", value = WORDS.add, tip = false, onClick = onAdd })
+			a.rows[i] = row
+		end
+		row.off = r == nil
+		row.avail = r
+		if r then
+			local sent = added[r.key] ~= nil and t - added[r.key] < 60
+			row:SetTitle(r.name)
+			row:SetSub(r.place .. DOT .. ageText(r.age))
+			if row.button then
+				row.button:SetLabel(sent and WORDS.offered or WORDS.add)
+				row.button:SetActive(not sent)
+			end
+		end
+		setShown(row, r ~= nil)
+	end
+	a.group:ClearAllPoints()
+	a.group:SetPoint("TOPLEFT", c, "TOPLEFT", 16, -y)
+	local h = a.group:LayoutNow()
+	a.group:Show()
+	return y + h + 12
+end
+
+-- "I can click" (anyone not in a crew, not grouped with a Warlock and not asking for clickers)
+local function canCard(c)
+	local card = T.Card(c, CARD_W, 80, { colour = "card", radius = 14, shadow = false })
+	card.title = T.Text(card, "body", "white", "LEFT", "bold")
+	card.title:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -12)
+	card.title:SetWidth(CARD_W - 28 - 56)
+	wrapText(card.title)
+	card.desc = T.Para(card, "caption", "muted", CARD_W - 28)
+	card.btn = T.Pill(card, WORDS.canBtn, "dark", CARD_W - 28, 32)
+	card.btn:SetScript("OnClick", function()
+		local cl = CL()
+		if cl then cl.Available(true) end
+		UB.Update()
+	end)
+	card.toggle = T.Toggle(card, true, function(on)
+		local cl = CL()
+		if cl then cl.Available(on) end
+		UB.Update()
+	end)
+	card.toggle:SetPoint("TOPRIGHT", card, "TOPRIGHT", -14, -12)
+	T.Tip(card.toggle, WORDS.canBtn, WORDS.canOn)
+	return card
+end
+
+function UB.DrawCan(b, cl, y)
+	local on = cl.IsAvailable()
+	-- (a Warlock who needs clickers sees the Need card instead)
+	local needs = b.needState == "button" or b.needState == "asking"
+	if (not on and not cl.CanAvail()) or (needs and not on) then
+		if b.can then b.can:Hide() end
+		return y
+	end
+	local card = b.can or canCard(b.scroll.content)
+	b.can = card
+	card.title:SetWidth(on and (CARD_W - 28 - 56) or (CARD_W - 28)) -- (the switch beside it only when on)
+	card.title:SetText(on and WORDS.canBtn or WORDS.canTitle)
+	local dw = on and (CARD_W - 28 - 56) or (CARD_W - 28)
+	card.desc.paraW = dw
+	card.desc:SetWidth(dw)
+	local dh = card.desc:SetPara(on and WORDS.canOn or WORDS.canOff)
+	local h = 12 + math.max(16, tonumber(card.title:GetStringHeight()) or 16) + 6
+	card.desc:ClearAllPoints()
+	card.desc:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -h)
+	h = h + math.max(14, tonumber(dh) or 14) + 10
+	setShown(card.toggle, on)
+	if card.toggle.on ~= on then card.toggle:SetOn(on) end
+	setShown(card.btn, not on)
+	if not on then
+		card.btn:ClearAllPoints()
+		card.btn:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -h)
+		h = h + 32 + 10
+	end
+	h = h + 2
+	card:SetHeight(h)
+	card:ClearAllPoints()
+	card:SetPoint("TOPLEFT", b.scroll.content, "TOPLEFT", 16, -y)
+	card:Show()
+	return y + h + 12
 end
 
 ---------------------------------------------------------------------------
@@ -261,7 +537,7 @@ local function wire()
 	if UI.AddTab then UI.AddTab("Clickers", UB.Build) end
 	W.Listen("CLICKERS", function(what)
 		if board and board.body:IsVisible() then UB.Update() end
-		if what ~= "board" and D.Refresh then D.Refresh(true) end
+		if what ~= "board" and what ~= "avail" and D.Refresh then D.Refresh(true) end
 	end)
 	W.Listen("SETTINGS", function(key)
 		if key == "clickersBoard" and board then UB.Update() end
