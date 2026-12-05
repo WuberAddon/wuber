@@ -1,6 +1,6 @@
 # The Wuber website
 
-The source of https://wuberaddon.github.io/wuber/, published by `.github/workflows/pages.yml` with GitHub Pages
+The source of https://wuber.io/, published by `.github/workflows/pages.yml` with GitHub Pages
 (Settings, Pages, Source: GitHub Actions). Nothing here goes into the addon: the release zip takes only `Wuber/`
 (`tools/make_release_zip.py` refuses any other path).
 
@@ -9,8 +9,8 @@ The source of https://wuberaddon.github.io/wuber/, published by `.github/workflo
     python tools/build-site.py --check          # builds into _site/ and checks every link
     python tools/build-site.py --out <folder>   # somewhere else
 
-Python 3.8+, standard library only. To look at it the way GitHub serves it (under /wuber/), build into
-`<folder>/wuber` and run `python -m http.server --directory <folder>`, then open http://localhost:8000/wuber/.
+Python 3.8+, standard library only. To look at it the way it is served (from the root of https://wuber.io/), run
+`python -m http.server --directory _site` and open http://localhost:8000/.
 
 ## What is where
 
