@@ -7,6 +7,7 @@ local META = {
 		{ key = "heardSellers", label = "Show sellers heard in chat (preview)", sec = "riding", adv = false },
 		{ key = "clickersBoard", label = "Show the Clickers board", sec = "riding", adv = false }, -- (2.5.0) on by default
 		{ key = "eatsOff", label = "Wuber Eats: on/off", sec = "riding", adv = false }, -- (2.6.0) on by default
+		{ key = "favOnline", label = "Favourite drivers online", sec = "riding", adv = false }, -- (2.6.0) on by default
 		{ key = "driverNote", label = "Note for riders", sec = "driving", adv = true },
 		{ key = "_info:seen", label = "What riders see about you", sec = "driving", adv = true, infoOnly = true },
 		{ key = "drive.skipLowOffers", label = "Skip requests that offer less than my price", sec = "driving", adv = true },
@@ -399,6 +400,36 @@ test("probes2 b20 Settings Driving: drive.clickersOffline is off by default and 
 	w:advance(0.5)
 	eq(ctl.on, false, "drive.clickersOffline toggled back off")
 	eq(W.Drive.Opt("clickersOffline"), false, "a second click turned it off")
+	eq(#w.errors, ctx.errors0, "no Lua errors")
+end)
+
+---------------------------------------------------------------------------
+-- 5c. Riding (Simple): favOnline (2.6.0, the favourite driver online toast, on by default)
+---------------------------------------------------------------------------
+
+test("probes2 b20 Settings Riding: favOnline is on by default and a click turns it off and on", function()
+	local ctx = Lib.newWorld()
+	local w, c, W = ctx.w, ctx.c, ctx.W
+	W.db.coach = true
+	local st = openSection(ctx, "riding", false)
+	local ctl = st.controls.favOnline
+	ok(ctl ~= nil, "Favourite drivers online: its switch")
+	if not ctl then return end
+	c:scrollIntoView(ctl)
+	w:advance(0.2)
+	assertTopmost(c, ctl, "Favourite drivers online switch")
+	eq(ctl.on, true, "favOnline starts on")
+	ok(W.db.favOnline ~= false, "the setting starts on")
+
+	c:clickOn(ctl)
+	w:advance(0.5)
+	eq(ctl.on, false, "favOnline toggled off")
+	eq(W.db.favOnline, false, "the click turned the setting off (saved)")
+
+	c:clickOn(ctl)
+	w:advance(0.5)
+	eq(ctl.on, true, "favOnline toggled back on")
+	eq(W.db.favOnline, true, "a second click turned it on")
 	eq(#w.errors, ctx.errors0, "no Lua errors")
 end)
 

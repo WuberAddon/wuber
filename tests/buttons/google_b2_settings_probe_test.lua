@@ -21,6 +21,9 @@ local PROBES = {
 		get = function(W) return W.db.eatsOff ~= true end },
 	{ key = "flightOffers", sec = "riding", adv = false, kind = "toggle",
 		get = function(W) return W.db.birdTip ~= false and W.db.flightOffers ~= false end },
+	-- (2.6.0) the favourite driver online toast
+	{ key = "favOnline", sec = "riding", adv = false, kind = "toggle",
+		get = function(W) return W.db.favOnline ~= false end },
 	{ key = "coach", sec = "riding", adv = false,
 		skip = "action button: starts coach tip replay, no saved setting" },
 	{ key = "hidden", sec = "riding", adv = false,

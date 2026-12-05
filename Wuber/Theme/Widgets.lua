@@ -1329,10 +1329,10 @@ function T.ShowPioneer(owner, field, kind, size, parent, mouse)
 	return b
 end
 
--- Rider levels: 1 Bronze, 2 Silver, 3 Gold.
+-- Rider levels: 1 Bronze, 2 Silver, 3 Gold. medal: the level's own medal in Media (2.6.0, the flat phone look).
 T.TIER = W.LWords(function() return {
 	[0] = { name = W.L["New rider"], colour = "muted" },
-	{ name = W.L["Bronze"], colour = hex("D08A55"), from = 3 },
-	{ name = W.L["Silver"], colour = hex("C9CEDF"), from = 10 },
-	{ name = W.L["Gold"], colour = "gold", from = 25 },
+	{ name = W.L["Bronze"], colour = hex("D08A55"), from = 3, medal = "tier_bronze" },
+	{ name = W.L["Silver"], colour = hex("C9CEDF"), from = 10, medal = "tier_silver" },
+	{ name = W.L["Gold"], colour = "gold", from = 25, medal = "tier_gold" },
 } end)

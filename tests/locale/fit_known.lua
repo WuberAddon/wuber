@@ -479,7 +479,6 @@ return {
 			["wrapped/unfolded | Wrapped.lua:372(Tokens.lua) head | cut"] = "cut: cut short ('...') ('Ваш Октябрь в д�~')",
 			["wrapped_summary/unfolded | Wrapped.lua:372(Tokens.lua) head | cut"] = "cut: cut short ('...') ('Ваш Октябрь в д�~')",
 			["wuber_test/folded | Rows.lua:541(Tokens.lua) text | cut"] = "cut: cut short ('...') ('Расстояния (сэк~')",
-			["wuber_test/folded | Rows.lua:590(Tokens.lua) text | cut"] = "cut: cut short ('...') ('Сообщения кома�~')",
 			-- (2.5.1) console_close_line and console_close_keep (tests/layout/clickers_offline_screens.lua) build on console_closed:
 			-- the same labels as console_closed (Build.lua:129), chat_float and confirm_avg59 (the big button's title), login_drive
 			-- (Build.lua:590 sub, here the open console's whisper-word line) and console_open / console_join (the big button's one-line

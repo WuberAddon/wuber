@@ -74,10 +74,10 @@ local ALL_NEW = {
 local EXISTING_BASELINE = {
 	["arrival.tga"]          = { size = 2097170, a = 13905, b = 63591, djb = 1433672742 },
 	["arrival_gold.tga"]     = { size = 2097170, a = 17950, b = 35815, djb = 1518214873 },
-	["badges.tga"]           = { size = 1048594, a = 55046, b = 7694,  djb = 1943158402 },
+	["badges.tga"]           = { size = 1048594, a = 1071,  b = 46430, djb = 1319177670 }, -- 2.6.0: the flat phone tiles (tools/make_media.py)
 	["crown.tga"]            = { size = 524306,  a = 9909,  b = 31235, djb = 1642202544 },
-	["emblem.tga"]           = { size = 2097170, a = 57625, b = 2410,  djb = 445294990  },
-	["emblem_teal.tga"]      = { size = 2097170, a = 45212, b = 42566, djb = 1381984777 },
+	["emblem.tga"]           = { size = 2097170, a = 64852, b = 3370,  djb = 1823739836 }, -- 2.6.0: the flat phone disc
+	["emblem_teal.tga"]      = { size = 2097170, a = 40834, b = 34308, djb = 1345913607 }, -- (tools/make_media.py)
 	["milestone.tga"]        = { size = 1048594, a = 32011, b = 56134, djb = 757177317  },
 	["parts.tga"]            = { size = 524306,  a = 48610, b = 12793, djb = 321249488  },
 	["portal_loop.tga"]      = { size = 1048594, a = 7863,  b = 43121, djb = 11986725   },

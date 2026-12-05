@@ -84,6 +84,7 @@ local KEYWORDS = W.LWords(function() return {
 	[W.L["Leave the group after the ride"]] = W.L["group party leave quit"],
 	[W.L["Show sellers heard in chat (preview)"]] = W.L["heard chat sellers selling summon trade public warlock list whisper"],
 	[W.L["Flight offers"]] = W.L["flight master tip flying flight path bird skip gryphon wyvern taxi"],
+	[W.L["Favourite drivers online"]] = W.L["favourite favorite favourites heart online driving starts note toast alert notify ride"], -- 2.6.0
 	[W.L["Hidden drivers"]] = W.L["hide hidden block ignore unhide show"],
 	[W.L["Your badge"]] = W.L["icon crown emblem badge look"],
 	[W.L["Post an advert when I go online"]] = W.L["advert advertise chat trade services online"],
@@ -1472,6 +1473,10 @@ local function buildRiding8(c, y)
 			set("birdTip", on)
 			set("flightOffers", on)
 		end)
+	-- (2.6.0) a favourite starts driving: one quiet toast with a Ride button (Net.Favourites, on by default)
+	y = toggleRow(c, y, "favOnline", W.L["Favourite drivers online"], W.L["A note with a Ride button when a favourite starts driving."],
+		W.L["Shows a small note with a Ride button when a driver you gave a heart starts driving. At most once per driver every 2 hours, never in combat or in an instance. Off: no note."],
+		function() return db().favOnline ~= false end, function(on) set("favOnline", on and true or false) end)
 	y = buildNotesSwitch(c, y)
 	-- (Heard in chat, off by default) sellers heard in public chat, listed for a few minutes: never drivers
 	y = toggleRow(c, y, "heardSellers", W.L["Show sellers heard in chat (preview)"], W.L["List players who offer a summon in public chat. They are not Wuber drivers."],

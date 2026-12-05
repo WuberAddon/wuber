@@ -52,14 +52,14 @@ test("breakit Net.Favourites: a favourite driver is not also announced as a watc
 end)
 
 -- gap cmp:42:34:2, written by an automated writer
-test("breakit Net.Favourites: a favourite toast is shown again exactly ten minutes after the last one", function()
+test("breakit Net.Favourites: a favourite toast is shown again exactly two hours after the last one", function()
   local w = T.newWorld()
   local d = T.driver(w, T.ANITA)
   local r = T.rider(w, T.TESTCHAR)
   T.settle(w)
   local now = r.env.time()
   r.env.time = function() return now end
-  r.W.db.toastAt["fav:anita lift"] = now - 600
+  r.W.db.toastAt["fav:anita lift"] = now - 7200 -- (2.6.0) once per driver every 2 hours
   r.W.ToggleFav(T.ANITA)
   T.goOnline(d)
   w:advance(5)
