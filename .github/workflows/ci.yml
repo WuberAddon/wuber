@@ -59,6 +59,8 @@ jobs:
         run: python3 tools/test_release_text_check.py
       - name: Discord post and release body builders' own tests
         run: python3 tools/test_discord_release_message.py
+      - name: Discord info post updater's own tests
+        run: python3 tools/test_discord_info_update.py
       - name: Public text of the pull request
         if: github.event_name == 'pull_request'
         env:
