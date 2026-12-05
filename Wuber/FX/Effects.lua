@@ -59,6 +59,7 @@ local SHEETS = {
 	portal_loop = { file = "portal_loop", w = 512, h = 512, cell = 128, cols = 4, blend = "ADD" },
 	arrival = { file = "arrival", w = 1024, h = 512, cell = 128, cols = 8, blend = "ADD" },
 	milestone = { file = "milestone", w = 512, h = 512, cell = 128, cols = 4, blend = "ADD" },
+	paid = { file = "paid", w = 512, h = 512, cell = 128, cols = 4, blend = "ADD" }, -- 2.6.0: the flat paid flash (tools/make_media.py)
 	-- founder gold: the same grids, recoloured offline (tools/make_fx.py --gold); lazy like the rest
 	portal_open_gold = { file = "portal_open_gold", w = 1024, h = 512, cell = 128, cols = 8, blend = "ADD" },
 	portal_loop_gold = { file = "portal_loop_gold", w = 512, h = 512, cell = 128, cols = 4, blend = "ADD" },
@@ -86,6 +87,7 @@ local BOOKS = {
 	portal_loop = { sheet = "portal_loop", first = 0, count = 16, fps = 20, loop = true },
 	arrival = { sheet = "arrival", first = 0, count = 32, fps = 20 },
 	milestone = { sheet = "milestone", first = 0, count = 16, fps = 20 },
+	paid = { sheet = "paid", first = 0, count = 16, fps = 20 },
 	portal_open_gold = { sheet = "portal_open_gold", first = 0, count = 32, fps = 20 },
 	portal_loop_gold = { sheet = "portal_loop_gold", first = 0, count = 16, fps = 20, loop = true },
 	arrival_gold = { sheet = "arrival_gold", first = 0, count = 32, fps = 20 },
@@ -824,6 +826,7 @@ EFFECTS.paid = {
 	size = 130, dur = 1.0,
 	layers = {
 		{ kind = "sprite", part = "glow", w = 0.9, col = C.gold, a = 0.7, t0 = 0, t1 = 0.8, fin = 0.04, fout = 0.6, s0 = 0.4, s1 = 1.1, sdur = 0.4 },
+		{ kind = "book", book = "paid", w = 1.0, t0 = 0 }, -- 2.6.0: the green tile, its tick, the ring and three coins (0.8 s)
 		{ kind = "sprite", part = "ring", w = 1.0, col = C.gold, a = 0.9, t0 = 0, t1 = 0.6, fin = 0.02, fout = 0.4, s0 = 0.2, s1 = 1.3, sdur = 0.55 },
 		{ kind = "sprite", part = "flare", w = 1.6, h = 0.3, col = C.white, a = 0.8, t0 = 0, t1 = 0.4, fin = 0.02, fout = 0.3, s0 = 0.5, s1 = 1.2, sdur = 0.35 },
 		{ kind = "burst", part = "spark", n = 14, at = 0.02, life = { 0.45, 0.8 }, speed = { 0.7, 1.3 }, drag = 3, grav = 0.1,
@@ -837,9 +840,9 @@ EFFECTS.coins = {
 	size = 360, dur = 2.6,
 	layers = {
 		{ kind = "sprite", part = "glow", w = 1.2, col = C.gold, a = 0.35, t0 = 0, t1 = 2.6, fin = 0.2, fout = 1.2 },
-		{ kind = "sprite", part = "rays", w = 1.1, col = C.gold, a = 0.4, t0 = 0, t1 = 2.2, fin = 0.15, fout = 1.2, spin = 15 },
-		{ kind = "burst", part = "coin", n = 30, at = 0.0, spawn = 1.2, life = { 1.3, 1.7 }, speed = { 0, 0.08 }, drag = 0, grav = -1.3,
-			line = 0.9, r0y = 0.55, size = { 0.075, 0.11 }, a = 1 },
+		-- 2.6.0: 12 bigger flat coins (were 30 small ones) and no ray layer
+		{ kind = "burst", part = "coin", n = 12, at = 0.0, spawn = 1.2, life = { 1.3, 1.7 }, speed = { 0, 0.08 }, drag = 0, grav = -1.3,
+			line = 0.9, r0y = 0.55, size = { 0.13, 0.17 }, a = 1 },
 		{ kind = "burst", part = "twinkle", n = 14, at = 0.1, spawn = 1.4, life = { 0.5, 0.9 }, speed = { 0, 0.05 }, drag = 0, grav = -0.2,
 			line = 0.9, r0y = 0.3, cols = { C.white, C.gold }, size = { 0.04, 0.07 }, a = 1, twinkle = true },
 	},

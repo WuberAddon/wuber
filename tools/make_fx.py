@@ -30,6 +30,10 @@ Sheets (all power of two, at most 1024 x 1024; cell size includes the gutter):
     arrival.tga     1024x512   8x4 cells of 128, 32 frames, ADD
     milestone.tga    512x512   4x4 cells of 128, 16 frames, ADD
     parts.tga        512x256   sprite atlas (see PARTS below), ADD white sprites + BLEND coins
+                     (2.6.0: the shipped arrival.tga, milestone.tga, the coin rows 192-255 of parts.tga and
+                     the new paid.tga are the flat effects drawn by tools/make_media.py; running this
+                     without --gold writes the old ones over them. --gold alone is safe: it recolours the
+                     arrival on disk into arrival_gold.tga)
     runes.tga, rays.tga 256x256 each, ADD white (they turn in game)
 """
 import glob
