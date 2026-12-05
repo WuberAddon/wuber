@@ -98,6 +98,8 @@ The "wuber" Q above is also shared between a player's own windows (crew, captain
 
 Every Eats message is under 80 bytes and goes through the shared send budget below; order messages go by addon whisper only, to one player.
 
+Two more limits of the order flow (Wuber/Eats/Order.lua, in Eats.TUNE): a client answers a message about an order it no longer knows (a /reload forgets orders) with one cancel per order id, at most 20 such answers in a session (answeredMax); and an accepted order ends by itself after 30 minutes (orderMax), with one cancel to the other side.
+
 ## Everything that leaves the addon (the shared send budget)
 
 | Limit | Constant | Value | Where |
