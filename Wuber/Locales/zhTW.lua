@@ -3427,6 +3427,9 @@ L["Add to crew"] = "加入車隊"
 L["wants to click"] = "想要點擊"
 L["needs %d clicker"] = "需要 %d 名點擊者"
 L["needs %d clickers"] = "需要 %d 名點擊者"
+L["suggested split: equal shares"] = "建議分帳：平均分配"
+L["suggested split: clickers share %d%%"] = "建議分帳：點擊者共分 %d%%"
+L["Wuber: suggested share for %s so far: %s"] = "Wuber：%s 目前的建議分帳：%s"
 L["Sends them a crew offer. They tap Yes in their Wuber."] = "向對方送出車隊邀請。對方在自己的 Wuber 中點擊「是」。"
 
 -- FX/Nameplates.lua

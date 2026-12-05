@@ -3440,6 +3440,9 @@ L["Add to crew"] = "В команду"
 L["wants to click"] = "хочет помочь"
 L["needs %d clicker"] = "нужен %d помощник"
 L["needs %d clickers"] = "нужно %d помощников"
+L["suggested split: equal shares"] = "предложенный раздел: поровну"
+L["suggested split: clickers share %d%%"] = "предложенный раздел: помощникам %d%%"
+L["Wuber: suggested share for %s so far: %s"] = "Wuber: предложенная доля для %s пока: %s"
 L["Sends them a crew offer. They tap Yes in their Wuber."] = "Отправляет им приглашение в команду. Они нажимают «Да» в своём Wuber."
 
 -- FX/Nameplates.lua

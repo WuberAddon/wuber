@@ -3427,6 +3427,9 @@ L["Add to crew"] = "크루에 추가"
 L["wants to click"] = "클릭하고 싶어 함"
 L["needs %d clicker"] = "클릭 도우미 %d명 필요"
 L["needs %d clickers"] = "클릭 도우미 %d명 필요"
+L["suggested split: equal shares"] = "추천 분배: 균등 분배"
+L["suggested split: clickers share %d%%"] = "추천 분배: 클릭 도우미 몫 %d%%"
+L["Wuber: suggested share for %s so far: %s"] = "Wuber: 지금까지 %s의 추천 몫: %s"
 L["Sends them a crew offer. They tap Yes in their Wuber."] = "크루 제안을 보냅니다. 상대는 자신의 Wuber에서 예를 누릅니다."
 
 -- FX/Nameplates.lua

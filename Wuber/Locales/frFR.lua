@@ -3427,6 +3427,9 @@ L["Add to crew"] = "Ajouter à l'équipe"
 L["wants to click"] = "veut cliquer"
 L["needs %d clicker"] = "cherche %d cliqueur"
 L["needs %d clickers"] = "cherche %d cliqueurs"
+L["suggested split: equal shares"] = "partage suggéré : parts égales"
+L["suggested split: clickers share %d%%"] = "partage suggéré : les cliqueurs se partagent %d %%"
+L["Wuber: suggested share for %s so far: %s"] = "Wuber : part suggérée pour %s jusqu'ici : %s"
 L["Sends them a crew offer. They tap Yes in their Wuber."] = "Leur envoie une offre d'équipe. Ils appuient sur Oui dans leur Wuber."
 
 -- FX/Nameplates.lua
