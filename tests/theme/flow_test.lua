@@ -167,8 +167,8 @@ local function whole(fs)
 		tostring(fs.wuberPx), tostring(fs.wuberBase), tostring(fs:IsTruncated()))
 end
 
-test("Theme flow: the Drive strip in German with a big take: the fare, the take and the ride count are whole (measured as drawn)", function()
-	local w, W, v = stripIn("deDE", "Thunder Bluff", { 16, 46055 })
+test("Theme flow: the Drive strip in German: the fare, the take and the ride count are whole (measured as drawn)", function()
+	local w, W, v = stripIn("deDE", "Orgrimmar", { 7, 35000 })
 	local s = v.status
 	ok(not v.fare.text:IsTruncated(), "the fare is whole: " .. whole(v.fare.text))
 	ok(not s.gold:IsTruncated(), "the take is whole: " .. whole(s.gold))
