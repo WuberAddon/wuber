@@ -16,8 +16,7 @@ Writes:
 The loop is seamless (see portal_blend.py): frame 32 would be frame 0. FX.Emblem steps the frames.
 
 (2.6.0) No longer the shipped art: tools/make_media.py draws emblem.tga and emblem_teal.tga as the flat
-phone disc (whose 32 frames are a whole turn: FX.Emblem ATLAS.turn = 2 pi). Running this writes the old
-painted portal over them, with the wrong turn.
+phone disc (whose 32 frames are the swirl's whole turn). Running this writes the old painted portal over them.
 """
 import math
 import os

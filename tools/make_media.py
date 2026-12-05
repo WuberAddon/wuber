@@ -1514,7 +1514,7 @@ def phone_orb(kind, rot=0.0, px=128):
 
 def orb_atlas(kind):
     """Media/fx/emblem.tga (riders, violet) or emblem_teal.tga (drivers): 1024x512, 8x4 cells of 128,
-    32 frames: the swirl's whole turn (FX.Emblem ATLAS.turn = 2 pi), the disc and its light edge still."""
+    32 frames: the swirl's whole turn (one seamless loop; see FX.Emblem ATLAS), the disc and its light edge still."""
     return _sheet([phone_orb(kind, i * 360.0 / 32) for i in range(32)], 8, 4, 128)
 
 

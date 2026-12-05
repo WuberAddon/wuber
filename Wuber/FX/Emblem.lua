@@ -79,10 +79,12 @@ E.LOOKS = W.LWords(function() return {
 local DEFAULT_LOOK = 2
 
 -- The art: the crown's grid (Media/fx, made by tools/make_media.py). One file per colour; frames run row
--- by row; the 32 frames are one loop: the swirl's whole turn (turn, radians).
+-- by row; the 32 frames are one loop, stepped about 18 a second at the Orb's spin: turn is the spin (radians)
+-- one loop counts as. The swirl has no symmetry, so the loop draws its whole turn (it turns six times the
+-- look's spin, as the painted portal's swirl turned twice it); math.pi here would halve it, at 6 steps a second.
 E.ATLAS = {
 	rider = MEDIA .. "fx\\emblem", driver = MEDIA .. "fx\\emblem_teal",
-	w = 1024, h = 512, cell = 128, cols = 8, frames = 32, turn = 2 * math.pi,
+	w = 1024, h = 512, cell = 128, cols = 8, frames = 32, turn = math.pi / 3,
 }
 local A = E.ATLAS
 local HALO_ALPHA = 0.5  -- the glow behind the disc is a soft lift only
