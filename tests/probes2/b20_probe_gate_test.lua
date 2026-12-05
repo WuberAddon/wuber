@@ -449,9 +449,7 @@ for part = 1, B20_TOUR_PARTS do
 		local cov = loadCoverage()
 		local ctx = Lib.newWorld()
 		local tourControls = {}
-		local all = Lib.screens(ctx)
-		for i = math.floor((part - 1) * #all / B20_TOUR_PARTS) + 1, math.floor(part * #all / B20_TOUR_PARTS) do
-			local s = all[i]
+		for _, s in ipairs((Lib.part(ctx, part, B20_TOUR_PARTS))) do
 			if Lib.show(ctx, s) then
 				local seen = {}
 				for _, ctl in ipairs(Lib.controls(ctx)) do

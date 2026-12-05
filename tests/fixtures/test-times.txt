@@ -1302,7 +1302,11 @@
 0.307	lab emblem: in test mode every emblem check is skipped (only the tester can see it)
 36.029	lab photo: the tour shoots every screen, folded and unfolded (720 wide), nothing sent, WuberDB byte-identical, the shot list logged
 2.546	lab photo: two shots never share a clock second (the game names the file by the second: a second shot would overwrite the first)
-56.087	lab photo: each shot on its own builds without errors and puts WuberDB back exactly
+3.888	lab photo: each shot on its own builds without errors and puts WuberDB back exactly (part 1 of 5)
+8.367	lab photo: each shot on its own builds without errors and puts WuberDB back exactly (part 2 of 5)
+15.656	lab photo: each shot on its own builds without errors and puts WuberDB back exactly (part 3 of 5)
+5.548	lab photo: each shot on its own builds without errors and puts WuberDB back exactly (part 4 of 5)
+4.770	lab photo: each shot on its own builds without errors and puts WuberDB back exactly (part 5 of 5)
 35.752	lab photo: a rider's window (not a Warlock) tours every screen too
 1.043	lab photo: a small screen shoots only the folded pages and says why the unfolded ones are skipped
 1.053	lab photo: combat stops the tour at once and puts everything back
@@ -2088,7 +2092,10 @@
 2.871	v24 gauntlet: no never-invite or unclear line is invited from public chat, even with Invite public chat buyers on
 3.894	v24 gauntlet: lines marked invite are invited when whispered (recall)
 0.554	v24 gauntlet: the author's own examples are never invited
-60.139	v24 gauntlet: a reply whisper goes only to lines marked invite (a driver who serves every place)
+18.652	v24 gauntlet: a reply whisper goes only to lines marked invite (a driver who serves every place): the lines marked invite, and the reply recall
+13.189	v24 gauntlet: a reply whisper goes only to lines marked invite (a driver who serves every place): no reply to the other lines, part 1 of 3
+13.506	v24 gauntlet: a reply whisper goes only to lines marked invite (a driver who serves every place): no reply to the other lines, part 2 of 3
+13.640	v24 gauntlet: a reply whisper goes only to lines marked invite (a driver who serves every place): no reply to the other lines, part 3 of 3
 30.706	v24 gauntlet: a driver in Orgrimmar replies only to lines that ask for Orgrimmar
 29.119	v24 gauntlet: a driver in Undercity replies only to lines that ask for Undercity
 28.929	v24 gauntlet: a driver in Thunder Bluff replies only to lines that ask for Thunder Bluff
@@ -4972,3 +4979,28 @@
 1.139	old driver addon: a queued Wuber rider is told their place (P through WuberAPI.Queue)
 1.003	old driver addon: a price under 50s never goes out under 50s
 1.119	old driver addon: with a provider, a whispered Q is answered by the leader's window only
+3.009	b4 button gate: every tour control has a probe row or TODO line and no probe row is stale (part 1 of 5)
+3.191	b4 button gate: every tour control has a probe row or TODO line and no probe row is stale (part 2 of 5)
+28.443	b4 button gate: every tour control has a probe row or TODO line and no probe row is stale (part 3 of 5)
+4.240	b4 button gate: every tour control has a probe row or TODO line and no probe row is stale (part 4 of 5)
+6.266	b4 button gate: every tour control has a probe row or TODO line and no probe row is stale (part 5 of 5)
+3.380	probes2 b20 gate: every live tour control has a probe (tour part 1 of 4)
+17.440	probes2 b20 gate: every live tour control has a probe (tour part 2 of 4)
+7.050	probes2 b20 gate: every live tour control has a probe (tour part 3 of 4)
+6.058	probes2 b20 gate: every live tour control has a probe (tour part 4 of 4)
+0.810	probes2 b20 gate: every Settings row and control has a probe
+1.977	probes2 b20 gate: every post-2.4.5 dynamic button has a probe
+5.685	fit handbuilt: in the nine other languages Skip, Skip tips, the tip keys, the trips cue, Why?, Don't show again and Hide them show their whole words: deDE
+5.701	fit handbuilt: in the nine other languages Skip, Skip tips, the tip keys, the trips cue, Why?, Don't show again and Hide them show their whole words: frFR
+5.163	fit handbuilt: in the nine other languages Skip, Skip tips, the tip keys, the trips cue, Why?, Don't show again and Hide them show their whole words: esES
+5.038	fit handbuilt: in the nine other languages Skip, Skip tips, the tip keys, the trips cue, Why?, Don't show again and Hide them show their whole words: esMX
+6.247	fit handbuilt: in the nine other languages Skip, Skip tips, the tip keys, the trips cue, Why?, Don't show again and Hide them show their whole words: ptBR
+5.342	fit handbuilt: in the nine other languages Skip, Skip tips, the tip keys, the trips cue, Why?, Don't show again and Hide them show their whole words: ruRU
+5.833	fit handbuilt: in the nine other languages Skip, Skip tips, the tip keys, the trips cue, Why?, Don't show again and Hide them show their whole words: koKR
+6.520	fit handbuilt: in the nine other languages Skip, Skip tips, the tip keys, the trips cue, Why?, Don't show again and Hide them show their whole words: zhCN
+5.794	fit handbuilt: in the nine other languages Skip, Skip tips, the tip keys, the trips cue, Why?, Don't show again and Hide them show their whole words: zhTW
+8.984	lab auto coverage: a real Auto check over the ported rows ends, shoots every one in its views, with no Lua error and no error string (part 1 of 4)
+9.876	lab auto coverage: a real Auto check over the ported rows ends, shoots every one in its views, with no Lua error and no error string (part 2 of 4)
+9.586	lab auto coverage: a real Auto check over the ported rows ends, shoots every one in its views, with no Lua error and no error string (part 3 of 4)
+18.532	lab auto coverage: a real Auto check over the ported rows ends, shoots every one in its views, with no Lua error and no error string (part 4 of 4)
+81.397	lab language run: /lab round full on a German client walks the whole round (more screens, not lang)

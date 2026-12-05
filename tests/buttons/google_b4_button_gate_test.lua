@@ -64,13 +64,12 @@ T.test("b4 button gate: every tour control has a probe row or TODO line and no p
 	local shownScreens, skippedScreens, seenOnScreen = {}, {}, {}
 	local missing = {}
 
-	local all, mine, tourIds = Lib.screens(ctx), {}, {}
-	for i, s in ipairs(all) do
-		tourIds[s.id] = true
-		if i > math.floor((part - 1) * #all / B4_PARTS) and i <= math.floor(part * #all / B4_PARTS) then mine[s.id] = true end
-	end
-	for _, s in ipairs(all) do
-		if mine[s.id] then
+	local list, all = Lib.part(ctx, part, B4_PARTS)
+	local mine, tourIds = {}, {}
+	for _, s in ipairs(all) do tourIds[s.id] = true end
+	for _, s in ipairs(list) do mine[s.id] = true end
+	for _, s in ipairs(list) do
+		do
 		local okShow = Lib.show(ctx, s)
 		if not okShow then
 			skippedScreens[s.id] = true
