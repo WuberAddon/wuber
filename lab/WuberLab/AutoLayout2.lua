@@ -243,6 +243,96 @@ do
 end
 
 ---------------------------------------------------------------------------
+-- tests/layout/weekly_screens.lua: the weekly recap card (2.6.0: weekly, weekly_list, weekly_empty), folded only, demo
+-- numbers that are never saved; the Wuber window shut and the driver's big button held away, as the What's new rows do
+---------------------------------------------------------------------------
+
+do
+	local DEMO = {
+		week = { rides = 12, saved = 5400, about = true, topDriver = "Mia", topDriverN = 5, summons = 23, riders = 17 },
+		rank = { label = "Cabbie", n = 41, nextAt = 50, nextLabel = "Black Cab", gained = 9 },
+	}
+	local shownWas
+	local function bigButtonDB(w)
+		local Cast = mod(w, "Drive.Cast")
+		return Cast and type(Cast.btnDB) == "function" and Cast.btnDB() or nil
+	end
+	local function clearStage(w)
+		w.db.coach = true
+		local Coach = mod(w, "UI.Coach")
+		if Coach and type(Coach.stopCoachForNow) == "function" then Coach.stopCoachForNow() end
+		if type(w.UI.Toggle) == "function" then pcall(w.UI.Toggle, false) end
+		for _, name in ipairs({ "UI.WhatsNew", "UI.InFlight" }) do
+			local M = mod(w, name)
+			if M and type(M.Hide) == "function" then pcall(M.Hide) end
+		end
+		local b = bigButtonDB(w)
+		if type(b) == "table" then
+			if shownWas == nil then shownWas = (b.shown == nil) and "nil" or b.shown end
+			b.shown = false
+		end
+		local DR, D = w.Drive, w.Driver
+		if type(DR) == "table" and type(DR.Button) == "table" and type(DR.Button.Refresh) == "function" then pcall(DR.Button.Refresh) end
+		if type(D) == "table" then
+			if type(D.SyncMini) == "function" then pcall(D.SyncMini) end
+			if type(D.UpdateMini) == "function" then pcall(D.UpdateMini) end
+		end
+		local btn = type(DR) == "table" and DR.button
+		if type(btn) == "table" and type(btn.Hide) == "function" and not (type(btn.IsProtected) == "function" and btn:IsProtected()) then pcall(btn.Hide, btn) end
+	end
+	local function restoreStage(w)
+		if shownWas == nil then return end
+		local b = bigButtonDB(w)
+		if type(b) == "table" then
+			if shownWas == "nil" then b.shown = nil else b.shown = shownWas end
+		end
+		shownWas = nil
+	end
+	-- the demo's words in the game's language, as the layout check's scenes
+	local function demo(w)
+		local d = { week = {}, rank = {} }
+		for k, v in pairs(DEMO.week) do d.week[k] = v end
+		for k, v in pairs(DEMO.rank) do d.rank[k] = v end
+		local ranks = type(w.RANKS) == "table" and w.RANKS or {}
+		if ranks[2] and ranks[3] then d.rank.label, d.rank.nextLabel = ranks[2].label, ranks[3].label end
+		local medals = {}
+		for _, id in ipairs({ "rides5", "explorer", "weekend" }) do
+			local info = type(w.MilestoneInfo) == "function" and w.MilestoneInfo(id) or nil
+			medals[#medals + 1] = info and info.name or id
+		end
+		d.week.medals = medals
+		return d
+	end
+	local function haveWeekly(W)
+		local M = mod(W, "UI.Weekly")
+		return M and type(M.Show) == "function" and type(M.Hide) == "function"
+	end
+	for _, v in ipairs({
+		{ "weekly", "Weekly recap pop-up at login: its title, See my week, Not now", function(M, w) return M.Show("last", demo(w)) end },
+		{ "weekly_list", "Weekly recap opened by See my week: last week, every rider and driver line", function(M, w) return M.Show("last", demo(w), true) end },
+		{ "weekly_empty", "Weekly recap card from Show my week, nothing yet this week", function(M)
+			return M.Show("this", { week = { rides = 0, saved = 0, medals = {}, summons = 0, riders = 0, empty = true } })
+		end },
+	}) do
+		screen({ id = v[1], side = "rider", title = v[2],
+			need = gate("Weekly recap card (UI.Weekly)", haveWeekly),
+			run = function(w)
+				local M = mod(w, "UI.Weekly")
+				undo(function(W) pcall(M.Hide) restoreStage(W) end)
+				clearStage(w)
+				if not v[3](M, w) then return "the weekly recap card did not show" end
+				return true
+			end,
+			hide = function()
+				local W = L.W()
+				local M = mod(W, "UI.Weekly")
+				if M then pcall(M.Hide) end
+				restoreStage(W)
+			end })
+	end
+end
+
+---------------------------------------------------------------------------
 -- tests/layout/clickers_offline_screens.lua: the 2.5.1 Drive console lines (console_close_keep, console_close_line)
 ---------------------------------------------------------------------------
 

@@ -1371,6 +1371,8 @@ MS_GLYPHS = {
     "car": (PG["car"], ""), "pin": (PG["pin"], ""), "heart": (PG["heart"], ""), "moon": (PG["moon"], ""),
     "hourglass": ("", PS["hourglass"]), "clock": ("", PS["clock"]), "calendar": ("", PS["calendar"]),
     "5": "5", "10": "10", "25": "25", "50": "50", "100": "100",
+    # 2.6.0: the ride streaks (the badges' flame) and the Clicker medals (the emblem's portal swirl)
+    "flame": (PG["flame"], ""), "portal": ("", PS["portal"]),
 }
 
 BADGE_SIDE = 56   # of a 64 px cell: the tile (the old 3D badges filled about 50)

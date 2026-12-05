@@ -130,6 +130,7 @@ Top-level app shell, handset frame, fold/unfold layout, toasts, secure rider but
 - `Wuber/UI/InFlight.lua` (`UI.InFlight`): mid-flight summon offer card `WuberInFlight` (`Mod.Check`, `Refresh`, `Show`/`Hide`, `Why`).
 - `Wuber/UI/Tips.lua` (`UI.Tips`): login tip sheet `WuberTipCard` (`Mod.ShowNow`, `Next`, `IsOn`, `SetOn`, `Why`).
 - `Wuber/UI/WhatsNew.lua` (`UI.WhatsNew`): per-version "What's new" card (`Mod.NOTES`, `Show`, `Expand`, `PlaceBeside`, `Why`).
+- `Wuber/UI/Weekly.lua` (`UI.Weekly`): the weekly recap card on the first login of a week and the Trips tab's Show my week button (`Show`, `Due`, `Lines`, `Note`, `Button`).
 - `Wuber/UI/Bug.lua` (`UI.Bug`): `/wuber bug` anonymised bug-report sheet (`UI.Bug.Open`, `Close`, `Report`).
 - `Wuber/UI/Commands.lua` (`UI.Commands`): `/wuber` and `/ride` slash commands (`W.SlashCommand`), keybinding labels, `/wuber why`, and `W.SelfTest`.
 
@@ -180,6 +181,7 @@ Rider-facing screens: Home, Confirm/Booking, Ride progress, Payment/Tips, Done/S
 - `Wuber/UI/Rider/Ride.lua` (`UI.Rider.Ride`): Driver-found / live ride screen (`UI.DoAction`, `UI.FlexText`, `UI.RitualText`) from accepted through paying.
 - `Wuber/UI/Rider/Done.lua` (`UI.Rider.Done`): Done and Sorry screens, unpaid mail instructions, and raincheck askability (`UI.RaincheckAskable`).
 - `Wuber/UI/Rider/Trips.lua` (`UI.Rider.Trips`): Trips tab (`UI.BuildTrips`, `UI.UpdateTrips`, `UI.TripsHM`, `UI.RaincheckList`): time saved, level, milestones, and history.
+- `Wuber/UI/Rider/Shelf.lua` (`UI.Rider.Shelf`): the Trophy shelf sheet over the Trips tab (`UI.OpenShelf`, `UI.CloseShelf`, `UI.ShelfShown`, `UI.ShelfGroups`): every milestone, driver title and rider level, earned in colour, the rest grey with a how-to line.
 - `Wuber/UI/Rider/Wrapped.lua` (`UI.Rider.Wrapped`): Azeroth Wrapped card, 5-slide story, share pill, and 6-month chip on the Trips tab (`Mod.Due`, `Open`, `Slides`).
 
 ## `Wuber/UI/Settings/`

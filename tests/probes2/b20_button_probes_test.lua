@@ -28,6 +28,19 @@ local META = {
 		{ id = "Regulars: rides needed <Button> @Find.lua", file = "Find.lua", screen = "settings_search" },
 		{ id = "What Wuber sends <Button> @Find.lua", file = "Find.lua", screen = "settings_search" },
 		{ id = "(long text) <Button> @Find.lua", file = "Find.lua", screen = "settings_search" },
+		-- (2.6.0) the Trips tab's Show my week button (UI.Weekly); its topmost click probe is tests/look260/weekly_recap_test.lua 7
+		{ id = "Show my week <Button> @Weekly.lua", file = "Weekly.lua", screen = "trips" },
+		{ id = "Show my week <Button> @Weekly.lua", file = "Weekly.lua", screen = "simple_trips" },
+		{ id = "Show my week <Button> @Weekly.lua", file = "Weekly.lua", screen = "trips_cue" },
+		{ id = "Show my week <Button> @Weekly.lua", file = "Weekly.lua", screen = "trips_empty" },
+		-- (2.6.0) the weekly recap card's See my week, Not now, Got it and close (tests/look260/weekly_recap_test.lua 2, 10 and 11 click them)
+		{ id = "See my week <Button> @Weekly.lua", file = "Weekly.lua", screen = "weekly" },
+		{ id = "Not now <Button> @Weekly.lua", file = "Weekly.lua", screen = "weekly" },
+		{ id = "[circle] <Button> @Weekly.lua", file = "Weekly.lua", screen = "weekly" },
+		{ id = "Got it <Button> @Weekly.lua", file = "Weekly.lua", screen = "weekly_list" },
+		{ id = "[circle] <Button> @Weekly.lua", file = "Weekly.lua", screen = "weekly_list" },
+		{ id = "Got it <Button> @Weekly.lua", file = "Weekly.lua", screen = "weekly_empty" },
+		{ id = "[circle] <Button> @Weekly.lua", file = "Weekly.lua", screen = "weekly_empty" },
 	},
 }
 
@@ -121,7 +134,7 @@ end
 -- 1. UI/Rider/ListBar.lua: Sort chip, Free only chip, Show button, Recent places
 ---------------------------------------------------------------------------
 
-test("probes2 b20 ListBar: Sort chip toggles Price and Ready now via topmost click and reorders rows", function()
+test("probes2 b20 ListBar: Sort chip goes Price, Ready now, Best via topmost click and reorders rows", function()
 	local ctx = Lib.newWorld()
 	local w, c, W = ctx.w, ctx.c, ctx.W
 	injectBeacon(w, "Paused Cheap", { price = 5000, state = "paused" })
@@ -146,7 +159,12 @@ test("probes2 b20 ListBar: Sort chip toggles Price and Ready now via topmost cli
 	assertTopmost(c, sortBtn, "Sort: Ready now chip")
 	c:clickOn(sortBtn)
 	w:advance(0.6)
-	ok(hasText(c, "Sort: Price"), "second click returned label to Sort: Price")
+	ok(hasText(c, "Sort: Best"), "(2.6.0) second click goes on to Sort: Best")
+	eq(W.db.ui and W.db.ui.driverSort, "best", "saved driverSort = best")
+	assertTopmost(c, sortBtn, "Sort: Best chip")
+	c:clickOn(sortBtn)
+	w:advance(0.6)
+	ok(hasText(c, "Sort: Price"), "third click returned label to Sort: Price")
 	eq(W.db.ui and W.db.ui.driverSort, nil, "cleared driverSort back to default price")
 	eq(rowOrder(W), "open cheap,open dear,busy long,busy short,paused cheap", "Price order restored")
 	eq(#w.errors, ctx.errors0, "no Lua errors")

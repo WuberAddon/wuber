@@ -119,6 +119,8 @@ test("driver list B: the Sort chip switches Price and Ready now, reorders and is
 	eq(order(r), "open cheap,open dear,busy short,busy long,paused cheap", "open first, then busy by the shortest queue, then paused")
 	r:clickText("Sort: Ready now")
 	w:advance(1)
+	r:clickText("Sort: Best") -- (2.6.0) Ready now goes on to Best, then back to Price
+	w:advance(1)
 	eq(order(r), price, "back to Price")
 	r:clickText("Sort: Price")
 	w:advance(1)

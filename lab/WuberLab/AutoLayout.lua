@@ -136,7 +136,6 @@ MANUAL.login_paused = "The layout check starts a new game window whose font arri
 MANUAL.login_drive = "The layout check opens the window on the Drive tab while the font is still loading and looks again when it arrives (25 s after login). "
 	.. "The Auto check runs in a game that has been up for a while, so the loading moment cannot be made again; a_font and a_ruler (see login_paused) only see the finished font. "
 	.. "Stays a hand step: log in fresh, open Wuber on the Drive tab at once, and watch the page until the font arrives."
-
 L.AutoLayoutKit = { NO_UNFOLD = NO_UNFOLD, screen = screen, tourScreen = tourScreen, runOf = runOf, hookOf = hookOf, hookIf = hookIf, timing = timing,
 	haveMods = haveMods, haveTour = haveTour, gate = gate, undo = undo, realOf = realOf }
 

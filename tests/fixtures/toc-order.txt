@@ -73,6 +73,7 @@ UI\Share.lua
 UI\Minimap.lua
 UI\Rider\Trips.lua
 UI\Rider\Wrapped.lua
+UI\Rider\Shelf.lua
 UI\Settings\Rows.lua
 UI\Settings\Find.lua
 UI\Settings\Pages.lua
@@ -83,6 +84,7 @@ UI\FlightPins.lua
 UI\InFlight.lua
 UI\Tips.lua
 UI\WhatsNew.lua
+UI\Weekly.lua
 UI\Map\Base.lua
 UI\Map\Pins.lua
 UI\Map\Route.lua

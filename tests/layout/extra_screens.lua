@@ -921,6 +921,19 @@ function X.install(L, W)
 			end
 		end
 	end
+	-- (2.6.0) the weekly recap card's scenes live in their own file
+	do
+		local src = debug and debug.getinfo and debug.getinfo(1, "S").source or ""
+		local dir = src:match("^@(.*)[/\\]")
+		local ch = dir and loadfile(dir .. "/weekly_screens.lua")
+		if ch then
+			local okx, J = pcall(ch)
+			if okx and type(J) == "table" and J.install then
+				local oki, ids = pcall(J.install, L, W)
+				if oki and type(ids) == "table" then for _, id in ipairs(ids) do added[#added + 1] = id end end
+			end
+		end
+	end
 	-- (2.5.1) the Drive console's close-window line, the parked and the relog wait lines: scenes in their own file
 	do
 		local src = debug and debug.getinfo and debug.getinfo(1, "S").source or ""
@@ -1083,6 +1096,20 @@ function X.install(L, W)
 		local src = debug and debug.getinfo and debug.getinfo(1, "S").source or ""
 		local dir = src:match("^@(.*)[/\\]")
 		local ch = dir and loadfile(dir .. "/heard_screens.lua")
+		if ch then
+			local okx, R = pcall(ch)
+			if okx and type(R) == "table" and R.install then
+				local oki, ids = pcall(R.install, L, W)
+				if oki and type(ids) == "table" then for _, id in ipairs(ids) do added[#added + 1] = id end end
+			end
+		end
+	end
+	-- (2.6.0 taxi ideas) the Best chip, the Clickers row's suggested split and the price sheet's market line: their own file,
+	-- only with WUBER_LAYOUT_TAXI260=1 (like the driver list scenes above, out of the standing sweep)
+	do
+		local src = debug and debug.getinfo and debug.getinfo(1, "S").source or ""
+		local dir = src:match("^@(.*)[/\\]")
+		local ch = dir and os.getenv("WUBER_LAYOUT_TAXI260") == "1" and loadfile(dir .. "/taxi260_screens.lua")
 		if ch then
 			local okx, R = pcall(ch)
 			if okx and type(R) == "table" and R.install then

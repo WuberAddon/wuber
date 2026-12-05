@@ -268,7 +268,7 @@ function DR.NetBeacon()
 		queue = math.min(40, count("queued")), summoner = summoner, only = only,
 		danger = level > 0 and level or nil, dangerSecs = level > 0 and math.floor(tonumber(secs) or 0) or nil,
 		showPass = W.PassphraseOn() or nil, -- round 9: D field 19
-		avgSummon = (call("SummonAvg")), -- FEAT-01: D field 21, the mean summon of 3+ whole rides (nil: not sent)
+		avgSummon = (call("SummonAvg")), -- FEAT-01: D field 21, the usual (2.6.0: median) summon of 3+ whole rides (nil: not sent)
 		rank = rank >= 1 and math.floor(rank) or nil, -- 2.4: D field 22, verified summons (nil when 0)
 	}
 end

@@ -57,6 +57,8 @@ F.ADDED = { "Core/Registry.lua",
 	"Core/FlightPaths.lua", "Core/FlightTimes.lua", "Core/Wrapped.lua", "Net/Portal.lua", "Net/Raincheck.lua",
 	"Net/Bounty.lua", "Drive/Danger.lua", "Drive/Kitchen.lua", "Drive/Cut.lua", "Drive/Raincheck.lua", "UI/Fold.lua",
 	"UI/Share.lua", "UI/Rider/WorldMap.lua", "UI/Rider/Booking.lua", "UI/Rider/Wrapped.lua", "UI/Bird.lua",
+	-- 2.6.0: the Trophy shelf
+	"UI/Rider/Shelf.lua",
 	"UI/Driver/Demand.lua",
 	-- round 9 (fix round, agent D): the customer book
 	"Drive/Book.lua", "UI/Driver/Customers.lua",
@@ -88,6 +90,8 @@ F.ADDED = { "Core/Registry.lua",
 	"Net/Clickers.lua", "UI/Clickers.lua",
 	-- local trust notes (step 1): the store, and two files that later steps fill
 	"Net/Notes.lua", "Drive/Trust.lua", "UI/Notes.lua",
+	-- 2.6.0: the weekly recap card
+	"UI/Weekly.lua",
 	-- 2.6.0: the busy-zone hint for drivers (riders heard asking, per zone)
 	"Net/BusyZones.lua" }
 
