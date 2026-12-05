@@ -139,7 +139,7 @@ test("Theme fit: a pill another one is placed off keeps its width, and a pill ne
 	T.clean(w)
 end)
 
-test("Theme fit: English keeps every size it has today (bound, reserved or wrapped)", function()
+test("Theme fit: English keeps every size it has today (bound or wrapped); a reserved pill is sized in English too", function()
 	local w, c = client(nil)
 	local Th = c.W.Theme
 	local hst = host(c, 200)
@@ -160,7 +160,12 @@ test("Theme fit: English keeps every size it has today (bound, reserved or wrapp
 	end
 	local r = Th.Pill(hst, "Advertise", "dark", 90, 28)
 	Th.Reserve(r, { "Advertise", "Share after combat, please wait", "No channel" })
-	eq(r:GetWidth(), 90, "reserved in English: as given")
+	-- (2.6.0) a click-protected overlay lies on a reserved pill: sized for its widest word in English too, then locked
+	local wide = r:GetWidth()
+	ok(wide > 90, "reserved in English: wider for its widest word, " .. wide)
+	ok(wide <= 200 - 2 * Th.FIT.side, "reserved in English: no wider than its host allows, " .. wide)
+	r:SetLabel("Advertise")
+	eq(r:GetWidth(), wide, "reserved in English: locked")
 	local b = Th.Pill(hst, "Tips", "dark", 90, 28)
 	Th.Box(b.label, b, { min = 90, max = 130, pad = 28, lines = 2, tall = true })
 	b:SetLabel("Tipps für Fahrer jetzt überspringen")

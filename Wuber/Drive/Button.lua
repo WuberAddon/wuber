@@ -89,7 +89,8 @@ layoutWords = function(b)
 	local sl = subLines(b, spx)
 	if sl >= 3 then
 		local h = num(b:GetHeight()) or HEIGHT
-		local tl = t.wuberWrapped and 2 or 1
+		-- (a title allowed two lines keeps word wrap on: the game may wrap it where the estimate saw one line)
+		local tl = (t.wuberWrapped or (t.wuberLines or 1) >= 2) and 2 or 1
 		local th = tl * T.DrawnSize(tpx) + (tl - 1) * T.Spacing(tpx)
 		local total = th + 8 + sl * T.DrawnSize(spx) + (sl - 1) * T.Spacing(spx)
 		local top = math.min(h / 2 - 4, total / 2 + 1.5) -- (1.5 up: the accent takes the bottom 3)
