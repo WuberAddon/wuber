@@ -10,7 +10,7 @@
 -- (2.6.0, E5) console.advert holds the "Advertise deliveries" pill (the secure overlay WuberEatsAdvertButton lies over it
 -- and posts only on the Mage's own click; the pill says why it is muted: "Advert %dm", "In combat", "No channel");
 -- console.title holds the Mage's title (a label: wraps) with its tip "Counted by the Mage's own Wuber."; console.track
--- is filled by UI.Eats.Tracker (Eats.DrawTrack).
+-- is filled by Eats.DrawTrack, which lives in UI/Eats/Tracker.lua.
 -- Uses: Eats.Core, Eats.Switch, Eats.Items, Eats.Net, Eats.Mage
 -- Later: UI.Eats.Card (the console inside the Ride home card for a Mage), UI.Eats.Shop (Eats.DrawOffers fills
 --   console.offer), Eats.Handover / Track / Advert / Titles (fill the other holders)
