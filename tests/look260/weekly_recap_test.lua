@@ -29,7 +29,9 @@ local function saved(extra)
 			{ at = at(2026, 11, 16, 9), dest = "Moonglade", driver = "Bea Jones", driverKey = "bea jones", price = 9000, saved = 300, savedHow = "own" },
 		},
 		-- (the Bronze level was reached on the 3rd: saved, so the first load's backfill adds nothing this week)
-		milestones = { first = at(2026, 11, 3), tier1 = at(2026, 11, 3), rides5 = at(2026, 11, 12), explorer = at(2026, 11, 16, 9) },
+		-- (2.6.0, the trophy shelf) the places medals the early rides earned (Ratchet a town, Undercity a capital), saved too
+		milestones = { first = at(2026, 11, 3), tier1 = at(2026, 11, 3), rides5 = at(2026, 11, 12), explorer = at(2026, 11, 16, 9),
+			town = at(2026, 11, 3), city = at(2026, 11, 3) },
 		tierSeen = 1,
 	}
 	for k, v in pairs(extra or {}) do db[k] = v end
