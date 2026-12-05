@@ -1,6 +1,6 @@
 -- tools/cpu-friendly.sh and its use in tools/pr-checks.sh: a pre-PR run stays light while the game runs (the PC felt
--- sluggish during a full run, so the maintainer did not start the game). Never more than 4 shards; while Wow.exe runs at
--- most 2 and never more than half the cores; the run drops itself to below-normal priority, so what it starts inherits that.
+-- sluggish during a full run, so the maintainer did not start the game). On a free PC 8 shards (never more than the cores),
+-- 4 while another full suite holds the suite lock; while Wow.exe runs at most 2 and never more than half the cores; the run drops itself to below-normal priority, so what it starts inherits that.
 -- The unit cases source the helper with WUBER_WOW_RUNNING / WUBER_CORES set; the last ones run pr-checks.sh on a throwaway
 -- git tree with a fake Lua, so no real suite starts.
 local T = ...
@@ -23,19 +23,40 @@ end
 local ROOT = sh("pwd"):gsub("%s+$", "")
 local REAL_LUA = (os.getenv("WUBER_LUA") ~= "" and os.getenv("WUBER_LUA")) or (arg and arg[-1]) or "lua5.1"
 local function friendly(env, call)
-	return (sh('unset WUBER_WOW_RUNNING WUBER_WOW_EXE WUBER_CORES; ' .. env .. ' . "' .. ROOT .. '/tools/cpu-friendly.sh"; ' .. call):gsub("%s+$", ""))
+	return (sh('unset WUBER_WOW_RUNNING WUBER_WOW_EXE WUBER_CORES WUBER_SUITE_BUSY WUBER_SUITE_LOCK; ' .. env .. ' . "' .. ROOT .. '/tools/cpu-friendly.sh"; ' .. call):gsub("%s+$", ""))
 end
 
 -- guard: infra, failed before because tools/cpu-friendly.sh did not exist and pr-checks.sh defaulted to 16 shards
-T.test("cpu-friendly: never more than 4 shards; while the game runs at most 2, and at most half the cores", function()
-	eq(friendly("export WUBER_WOW_RUNNING=0 WUBER_CORES=32;", "friendly_shards 16"), "4")
-	eq(friendly("export WUBER_WOW_RUNNING=0 WUBER_CORES=32;", "friendly_shards 3"), "3")
-	eq(friendly("export WUBER_WOW_RUNNING=0 WUBER_CORES=32;", "friendly_shards"), "4")
+-- guard: infra, failed before because a free PC was held to 4 shards (a full suite took 28 minutes instead of 17 at 8)
+T.test("cpu-friendly: 8 shards on a free PC, 4 beside another suite; while the game runs at most 2, and at most half the cores", function()
+	eq(friendly("export WUBER_WOW_RUNNING=0 WUBER_SUITE_BUSY=0 WUBER_CORES=32;", "friendly_shards 16"), "8")
+	eq(friendly("export WUBER_WOW_RUNNING=0 WUBER_SUITE_BUSY=0 WUBER_CORES=32;", "friendly_shards 3"), "3")
+	eq(friendly("export WUBER_WOW_RUNNING=0 WUBER_SUITE_BUSY=0 WUBER_CORES=32;", "friendly_shards"), "8")
+	eq(friendly("export WUBER_WOW_RUNNING=0 WUBER_SUITE_BUSY=0 WUBER_CORES=6;", "friendly_shards 8"), "6")
+	eq(friendly("export WUBER_WOW_RUNNING=0 WUBER_SUITE_BUSY=1 WUBER_CORES=32;", "friendly_shards 16"), "4")
+	eq(friendly("export WUBER_WOW_RUNNING=0 WUBER_SUITE_BUSY=1 WUBER_CORES=32;", "friendly_shards"), "4")
+	eq(friendly("export WUBER_WOW_RUNNING=1 WUBER_SUITE_BUSY=0 WUBER_CORES=32;", "friendly_shards"), "2")
 	eq(friendly("export WUBER_WOW_RUNNING=1 WUBER_CORES=32;", "friendly_shards 16"), "2")
 	eq(friendly("export WUBER_WOW_RUNNING=1 WUBER_CORES=32;", "friendly_shards 1"), "1")
 	eq(friendly("export WUBER_WOW_RUNNING=1 WUBER_CORES=3;", "friendly_shards 4"), "1")
 	eq(friendly("export WUBER_WOW_RUNNING=1 WUBER_CORES=2;", "friendly_shards 4"), "1")
 	eq(friendly("export WUBER_WOW_RUNNING=1 WUBER_CORES=4;", "friendly_shards 4"), "2")
+end)
+
+-- guard: infra, failed before because cpu-friendly.sh did not look at the suite lock
+T.test("cpu-friendly: another suite holding or waiting for the suite lock means busy; an empty lock folder or a dead holder does not", function()
+	local lock = tmpbase() .. "/wuber-prcpu-lock-" .. os.time() .. "-" .. tostring({}):gsub("%W", "")
+	sh('mkdir -p "' .. lock .. '"')
+	local env = "export WUBER_WOW_RUNNING=0 WUBER_CORES=32 WUBER_SUITE_LOCK=" .. lock .. ";"
+	eq(friendly(env, "friendly_busy && echo busy || echo free; friendly_shards"), "free\n8")
+	-- a dead pid: the bash that wrote it has ended
+	sh('bash -c \'echo "$$ 0" > "' .. lock .. '/held.dead"\'')
+	eq(friendly(env, "friendly_busy && echo busy || echo free"), "free")
+	-- a live holder (a short sleep, ended by its own pid) and a live waiter
+	eq(friendly(env, 'sleep 30 & p=$!; echo "$p 0" > "' .. lock .. '/held.$p"; friendly_busy && echo busy || echo free; friendly_shards; friendly_note x; kill $p'),
+		"busy\n4\npr-checks: cpu (x): game not running, another suite holds the suite lock: at most 4 shards, below-normal priority")
+	eq(friendly(env, 'sleep 30 & p=$!; echo "$p 0" > "' .. lock .. '/wait.$p"; friendly_busy && echo busy || echo free; kill $p'), "busy")
+	eq(friendly(env .. " export WUBER_SUITE_BUSY=0;", 'sleep 30 & p=$!; echo "$p 0" > "' .. lock .. '/held.$p"; friendly_busy && echo busy || echo free; kill $p'), "free")
 end)
 
 -- guard: infra, failed before because tools/cpu-friendly.sh did not exist
@@ -82,7 +103,7 @@ local function tree()
 	return d
 end
 local function checks(d, env, args)
-	return sh('unset WUBER_SHARDS WUBER_SUITE_PARENT WUBER_SUITE_NESTED WUBER_CORES WUBER_SUITE_LOCK WUBER_SUITE_CACHE WUBER_SUITE_SLOTS WUBER_SUITE_FRESH WUBER_WOW_EXE; cd "' .. d .. '" && export ' .. env .. ' && WUBER_LUA="' .. d .. '/fakelua.sh" PYTHON="' .. d .. '/fakepy.sh" bash tools/pr-checks.sh . --base base ' .. args .. '; echo "exit=$?"')
+	return sh('unset WUBER_SUITE_BUSY WUBER_SHARDS WUBER_SUITE_PARENT WUBER_SUITE_NESTED WUBER_CORES WUBER_SUITE_LOCK WUBER_SUITE_CACHE WUBER_SUITE_SLOTS WUBER_SUITE_FRESH WUBER_WOW_EXE; cd "' .. d .. '" && export ' .. env .. ' && WUBER_LUA="' .. d .. '/fakelua.sh" PYTHON="' .. d .. '/fakepy.sh" bash tools/pr-checks.sh . --base base ' .. args .. '; echo "exit=$?"')
 end
 local function shardsOf(calls)
 	local seen = {}
@@ -106,16 +127,26 @@ T.test("pr-checks: while the game runs a full gate uses 2 shards even when 16 ar
 	ok(calls:find("--join 2", 1, true), calls)
 end)
 
--- guard: infra, failed before because pr-checks.sh defaulted to 16 shards
-T.test("pr-checks: without the game a full gate uses at most 4 shards, the default too", function()
+-- guard: infra, failed before because pr-checks.sh defaulted to 16 shards, then held a free PC to 4
+T.test("pr-checks: without the game a full gate uses 8 shards on a free PC, at most 8, and 4 beside another suite", function()
 	local d = tree()
 	-- a changed existing test needs the full gate (a tools/ script that is not gate machinery is a small change since 3 Dec)
 	put(d .. "/tests/mutation/old_test.lua", "-- changed\n")
 	sh('cd "' .. d .. '" && git add -A && git -c user.name=t -c user.email=t@t commit -qm tools')
 	local out = checks(d, "WUBER_WOW_RUNNING=0 WUBER_CORES=32", "--suite")
-	ok(out:find("game not running: at most 4 shards", 1, true), out)
+	ok(out:find("game not running: at most 8 shards", 1, true), out)
 	ok(out:find("=> PASS", 1, true), out)
 	local calls = sh('cat "' .. d .. '/calls.txt"')
+	eq(shardsOf(calls), "1/8,2/8,3/8,4/8,5/8,6/8,7/8,8/8", calls)
+	sh('mv "' .. d .. '/calls.txt" "' .. d .. '/calls-1.txt"')
+	out = checks(d, "WUBER_WOW_RUNNING=0 WUBER_SUITE_FRESH=1 WUBER_CORES=32", "--suite --shards 16")
+	ok(out:find("=> PASS", 1, true), out)
+	calls = sh('cat "' .. d .. '/calls.txt"')
+	ok(calls:find("--join 8", 1, true), calls)
+	sh('mv "' .. d .. '/calls.txt" "' .. d .. '/calls-2.txt"')
+	out = checks(d, "WUBER_WOW_RUNNING=0 WUBER_SUITE_FRESH=1 WUBER_SUITE_BUSY=1 WUBER_CORES=32", "--suite")
+	ok(out:find("another suite holds the suite lock: at most 4 shards", 1, true), out)
+	calls = sh('cat "' .. d .. '/calls.txt"')
 	eq(shardsOf(calls), "1/4,2/4,3/4,4/4", calls)
 end)
 
