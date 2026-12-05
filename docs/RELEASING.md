@@ -62,9 +62,11 @@ The zip holds the folder `Wuber/` only. These stay in the repository and never g
 - Large logo art in `brand/` and test copies of textures under `tests/`
 
 ## Publish
-1. Upload the zip and the changelog to CurseForge (maintainer only), and paste `release/curseforge-page.html` if the page changed.
-2. Create the GitHub release from the tag with the same zip and changelog.
-3. Check the CurseForge page links to this repository and that the download installs.
+1. Create the GitHub release from the tag with the zip `Wuber-<x.y.z>.zip` and the changelog (maintainer only).
+2. The addon sites: publishing the GitHub release starts the workflow `addon-hosts` (`.github/workflows/addon-hosts.yml`, `tools/upload-hosts.py`). It sends that same zip, byte for byte, with `docs/release-notes-<x.y.z>.md` as the changelog, to every site that is set up: CurseForge (secret `CF_API_KEY`), Wago Addons (`WAGO_API_TOKEN`) and WoWInterface (`WOWI_API_TOKEN`), each with its project id (`## X-Curse-Project-ID`, `## X-Wago-ID`, `## X-WoWI-ID` in `Wuber/Wuber.toc`, or the repository variables `CURSE_PROJECT_ID`, `WAGO_PROJECT_ID`, `WOWI_ADDON_ID`). A site with no secret is skipped, so with no secrets the workflow sends nothing. Check the run's summary (Actions, `addon-hosts`): one line per site, "uploaded" or "skipped". A site that is not set up yet: upload the zip and the changelog there by hand, as before.
+   A dry run for any release: Actions, `addon-hosts`, "Run workflow", the tag, "Dry run" ticked: every check and version look-up, nothing sent. Unticked, it uploads that release to the sites chosen in "Sites" (for example only `wago` after setting Wago up), so never untick it for a site that already has the release.
+3. Paste `release/curseforge-page.html` on CurseForge if the page changed (the page text is not uploaded by the workflow).
+4. Check the CurseForge page links to this repository and that the download installs.
 
 ## Placeholders to fill before publishing
 - `docs/curseforge-page.md`, the block marked SOURCE-LINK-PLACEHOLDER: replace it with the link to the new public repository (source code and bug reports) once the maintainer has made it. The old repository is private, so no link to it goes on the page. Do not publish the page while the marked line is still there.
