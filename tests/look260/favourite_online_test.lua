@@ -19,8 +19,8 @@ local function setup(opts)
 	local d = T.driver(w, T.ANITA)
 	local r = T.rider(w, T.TESTCHAR)
 	T.settle(w)
-	r.fired = 0
-	r.W.Listen("FAV_ONLINE", function() r.fired = r.fired + 1 end)
+	r.favToasts = 0
+	r.W.Listen("FAV_ONLINE", function() r.favToasts = r.favToasts + 1 end)
 	if opts.fav ~= false then r.W.ToggleFav(T.ANITA) end
 	return w, d, r
 end
@@ -52,7 +52,7 @@ test("favourite online 1: one quiet toast with the driver's name and a Ride butt
 	local w, d, r = setup()
 	local before = #r.sounds
 	opens(w, d)
-	eq(r.fired, 1, "one FAV_ONLINE")
+	eq(r.favToasts, 1, "one FAV_ONLINE")
 	local txt, ride = toast(r)
 	ok(txt ~= nil, "the toast names the driver: " .. T.list(r:visibleTexts(), " | "))
 	ok(ride ~= nil, "the toast has a Ride button")
@@ -72,18 +72,18 @@ end)
 test("favourite online 2: at most once per driver every 2 hours, kept over a /reload", function()
 	local w, d, r = setup()
 	opens(w, d)
-	eq(r.fired, 1, "the first toast")
+	eq(r.favToasts, 1, "the first toast")
 	ok(type(r.W.db.toastAt["fav:" .. KEY]) == "number", "saved in W.db.toastAt (a /reload keeps it)")
 	closes(w, d)
 	opens(w, d)
-	eq(r.fired, 1, "not again a minute later")
+	eq(r.favToasts, 1, "not again a minute later")
 	closes(w, d, 600)
 	opens(w, d)
-	eq(r.fired, 1, "not again after 10 minutes either")
+	eq(r.favToasts, 1, "not again after 10 minutes either")
 	closes(w, d)
 	r.W.db.toastAt["fav:" .. KEY] = r.W.db.toastAt["fav:" .. KEY] - 7200 -- two hours on
 	opens(w, d)
-	eq(r.fired, 2, "again after 2 hours")
+	eq(r.favToasts, 2, "again after 2 hours")
 	T.clean(w)
 end)
 
@@ -91,14 +91,14 @@ test("favourite online 3: never inside an instance (dropped, not held, nothing s
 	local w, d, r = setup()
 	r.player.instance = "party"
 	opens(w, d)
-	eq(r.fired, 0, "no toast in a dungeon")
+	eq(r.favToasts, 0, "no toast in a dungeon")
 	eq(r.W.db.toastAt["fav:" .. KEY], nil, "nothing stamped: the next time she opens can still say so")
 	r.player.instance = nil
 	w:advance(10)
-	eq(r.fired, 0, "not held for later: she was already driving")
+	eq(r.favToasts, 0, "not held for later: she was already driving")
 	closes(w, d)
 	opens(w, d)
-	eq(r.fired, 1, "out of the instance, the next time she opens")
+	eq(r.favToasts, 1, "out of the instance, the next time she opens")
 	T.clean(w)
 end)
 
@@ -106,10 +106,10 @@ test("favourite online 4: never in combat: held until the fight ends (guard)", f
 	local w, d, r = setup()
 	w:enterCombat(r)
 	opens(w, d)
-	eq(r.fired, 0, "none in combat")
+	eq(r.favToasts, 0, "none in combat")
 	w:leaveCombat(r)
 	w:advance(2)
-	eq(r.fired, 1, "after the fight")
+	eq(r.favToasts, 1, "after the fight")
 	T.clean(w)
 end)
 
@@ -166,7 +166,7 @@ test("favourite online 6: setting off: no favourite toast; a watched place still
 	r.W.Listen("WATCH_HIT", function() hits = hits + 1 end)
 	opens(w, d)
 	w:advance(8)
-	eq(r.fired, 0, "no FAV_ONLINE")
+	eq(r.favToasts, 0, "no FAV_ONLINE")
 	eq(r:findText("Anita is online")[1], nil, "no favourite toast")
 	eq(hits, 1, "the watched place's own toast is not this setting's")
 	T.clean(w)
