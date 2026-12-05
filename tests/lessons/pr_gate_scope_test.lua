@@ -113,11 +113,12 @@ T.test("pr-checks: --mode fast on a branch that only adds a test file runs the f
 	ok(not calls:find("--shard", 1, true), calls)
 end)
 
-T.test("pr-checks: --mode fast on a branch that changes addon code is refused before any check runs", function()
+-- the faster release workflow (the maintainer, 4 Dec 2026): changed code takes the fast gate for changed code, never a refusal
+T.test("pr-checks: --mode fast on a branch that changes addon code plans the fast gate for changed code: changed-file tests, changed screens", function()
 	local d = tree()
 	put(d .. "/Wuber/a.lua", "return 2\n")
-	local out = checks(d, "--mode fast")
-	ok(out:find("REFUSED --mode fast", 1, true), out)
-	ok(out:find("Wuber/a.lua", 1, true), out)
-	ok(out:find("exit=2", 1, true), out)
+	local out = checks(d, "--mode fast --plan")
+	ok(not out:find("REFUSED", 1, true), out)
+	ok(out:find("plan mode=fast suite=changed-files layout=changed", 1, true), out)
+	ok(out:find("exit=0", 1, true), out)
 end)
