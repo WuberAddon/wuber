@@ -13,7 +13,37 @@ local DEMO = {
 	rank = { label = "Cabbie", n = 41, nextAt = 50, nextLabel = "Black Cab", gained = 9 },
 }
 
--- the card alone, as at login: the Wuber window, the What's new card and the mid-flight card put away first
+-- in a whole sweep the scenes before these (the floating button's, the mid-flight card's) leave their windows up: the driver's
+-- big button is held away (its saved "shown" choice, given back by restoreStage) and its mini list shut, as the What's new
+-- card's scenes do (tests/layout/f3_j_screens.lua)
+local shownWas, stageGame
+local function holdButton(w)
+	stageGame = w
+	local okc, Cast = pcall(w.Mod, "Drive.Cast")
+	local b = okc and type(Cast) == "table" and type(Cast.btnDB) == "function" and Cast.btnDB() or nil
+	if type(b) == "table" then
+		if shownWas == nil then shownWas = (b.shown == nil) and "nil" or b.shown end
+		b.shown = false
+	end
+	local DR, D = w.Drive, w.Driver
+	if type(DR) == "table" and type(DR.Button) == "table" and type(DR.Button.Refresh) == "function" then pcall(DR.Button.Refresh) end
+	if type(D) == "table" then
+		if type(D.SyncMini) == "function" then pcall(D.SyncMini) end
+		if type(D.UpdateMini) == "function" then pcall(D.UpdateMini) end
+	end
+	local btn = type(DR) == "table" and DR.button
+	if type(btn) == "table" and type(btn.Hide) == "function" then pcall(btn.Hide, btn) end
+end
+local function restoreStage()
+	local w = stageGame
+	if shownWas == nil or not w then return end
+	local okc, Cast = pcall(w.Mod, "Drive.Cast")
+	local b = okc and type(Cast) == "table" and type(Cast.btnDB) == "function" and Cast.btnDB() or nil
+	if type(b) == "table" then if shownWas == "nil" then b.shown = nil else b.shown = shownWas end end
+	shownWas = nil
+end
+
+-- the card alone, as at login: the Wuber window, the What's new card, the mid-flight card and the big button put away first
 local function stage(w)
 	w.db.coach = true
 	local okc, Coach = pcall(w.Mod, "UI.Coach") -- the first-open marks may be up already: stop them (as the tip card's scene does)
@@ -23,6 +53,7 @@ local function stage(w)
 		local okm, M = pcall(w.Mod, name)
 		if okm and type(M) == "table" and type(M.Hide) == "function" then pcall(M.Hide) end
 	end
+	holdButton(w)
 end
 
 function X.install(L, W)
@@ -60,7 +91,7 @@ function X.install(L, W)
 			if not M.Show("last", demo()) then return "the weekly recap card did not show" end
 			return true
 		end,
-		hide = function() M.Hide() end }
+		hide = function() M.Hide() restoreStage() end }
 	added[#added + 1] = "weekly"
 	L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = { id = "weekly_list", side = "rider",
 		title = "Weekly recap opened by See my week: last week, every rider and driver line",
@@ -69,7 +100,7 @@ function X.install(L, W)
 			if not M.Show("last", demo(), true) then return "the weekly recap card did not show" end
 			return true
 		end,
-		hide = function() M.Hide() end }
+		hide = function() M.Hide() restoreStage() end }
 	added[#added + 1] = "weekly_list"
 	L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = { id = "weekly_empty", side = "rider",
 		title = "Weekly recap card from Show my week, nothing yet this week",
@@ -80,7 +111,7 @@ function X.install(L, W)
 			end
 			return true
 		end,
-		hide = function() M.Hide() end }
+		hide = function() M.Hide() restoreStage() end }
 	added[#added + 1] = "weekly_empty"
 	return added
 end

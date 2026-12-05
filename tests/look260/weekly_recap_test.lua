@@ -28,7 +28,9 @@ local function saved(extra)
 			{ at = at(2026, 11, 15, 23, 30), dest = "Gadgetzan", driver = "Mia Runner", driverKey = "mia runner", price = 6000, saved = 1200 },
 			{ at = at(2026, 11, 16, 9), dest = "Moonglade", driver = "Bea Jones", driverKey = "bea jones", price = 9000, saved = 300, savedHow = "own" },
 		},
-		milestones = { first = at(2026, 11, 3), rides5 = at(2026, 11, 12), explorer = at(2026, 11, 16, 9) },
+		-- (the Bronze level was reached on the 3rd: saved, so the first load's backfill adds nothing this week)
+		milestones = { first = at(2026, 11, 3), tier1 = at(2026, 11, 3), rides5 = at(2026, 11, 12), explorer = at(2026, 11, 16, 9) },
+		tierSeen = 1,
 	}
 	for k, v in pairs(extra or {}) do db[k] = v end
 	return { Wuber = db }

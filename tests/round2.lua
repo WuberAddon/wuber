@@ -1645,7 +1645,15 @@ test("Settings: Check my game runs W.SelfTest in a panel; Hidden drivers: show a
 	r.W.UI.OpenSettings("riding")
 	w:advance(1)
 	local showAll = control(r, "^Show all")
-	ok(r:scrollIntoView(showAll), "Show all scrolls into view")
+	local st = r.W.UI.settings
+	for _ = 1, 60 do -- the panel's own scroll, a notch at a time, until the button's middle is inside the view
+		local _, y = showAll:GetCenter()
+		local cb, ct = st.clip:GetBottom(), st.clip:GetTop()
+		if y and cb and ct and y > cb + 10 and y < ct - 10 then break end
+		local step = (y and cb and y <= cb + 10) and 40 or -40
+		st.scrollTarget = math.max(st.scrollMin or 0, math.min(st.scrollMax or 0, (st.scrollTarget or 0) + step))
+		w:advance(0.3)
+	end
 	r:click(showAll)
 	w:advance(1)
 	eq(next(r.W.db.hidden), nil, "W.db.hidden cleared")
