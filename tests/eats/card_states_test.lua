@@ -48,9 +48,14 @@ local function checkCard(c, card, what)
 	for _, key in ipairs({ "title", "reason", "detailsLabel", "details" }) do
 		local fs = card[key]
 		if fs and H.visible(fs) and E.text(fs) ~= "" then
+			-- cut: the layout check's own rule (tests/layout/engine.lua, as tests/locale/fit_handbuilt_test.lua reads it): the game says
+			-- the string is cut short (and Wuber did not cut it on purpose), or it was laid out before its font loaded
 			local okT, isT = pcall(fs.IsTruncated, fs)
 			local tr = H.truncation(fs)
-			ok(not (okT and isT) and not tr, what .. " " .. key .. " is cut: " .. E.text(fs))
+			local cut = (tr and tr.stale) or (okT and isT and not rawget(fs, "wuberEllipsis"))
+			ok(not cut, what .. " " .. key .. " is cut: " .. E.text(fs) .. " [" .. (tr and tr.stale and "stale " or "")
+				.. "lines " .. tostring(fs.paraLines) .. ", height " .. tostring(fs:GetHeight()) .. ", game lines " .. tostring(fs:GetNumLines())
+				.. ", room " .. tostring(H.textRoom(fs)) .. ", truncated " .. tostring(isT) .. "]")
 			local r = H.rect(fs)
 			ok(r and cr and r.l >= cr.l - 0.5 and r.l + r.w <= cr.l + cr.w + 0.5, what .. " " .. key .. " stays inside the card's sides")
 			ok(r and cr and r.b >= cr.b - 0.5, what .. " " .. key .. " stays above the card's bottom")

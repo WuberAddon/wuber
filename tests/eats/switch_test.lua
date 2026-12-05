@@ -10,12 +10,14 @@ local E = dofile(T.dir .. "/eats/lib.lua")(T)
 
 -- what a client registered while it loaded: W.On / W.OnLogin / W.Listen / W.NetKind calls from the Eats files (a spy put
 -- in front of the first Eats file), the events of every frame, the frames' names
+-- (only while the Eats files load: ADDON_LOADED sets done, so later calls of other modules are not counted)
 local SPY = "do local _, W = ... ; local t = { on = {}, login = 0, listen = {}, kinds = {} } ; W.eatsSpy = t ; " ..
 	"local on, login, listen, nk = W.On, W.OnLogin, W.Listen, W.NetKind ; " ..
-	"W.On = function(e, ...) t.on[#t.on + 1] = e return on(e, ...) end ; " ..
-	"W.OnLogin = function(...) t.login = t.login + 1 return login(...) end ; " ..
-	"W.Listen = function(n, ...) t.listen[#t.listen + 1] = n return listen(n, ...) end ; " ..
-	"W.NetKind = function(k, ...) t.kinds[#t.kinds + 1] = k return nk(k, ...) end end\n"
+	"W.On = function(e, ...) if not t.done then t.on[#t.on + 1] = e end return on(e, ...) end ; " ..
+	"W.OnLogin = function(...) if not t.done then t.login = t.login + 1 end return login(...) end ; " ..
+	"W.Listen = function(n, ...) if not t.done then t.listen[#t.listen + 1] = n end return listen(n, ...) end ; " ..
+	"W.NetKind = function(k, ...) if not t.done then t.kinds[#t.kinds + 1] = k end return nk(k, ...) end ; " ..
+	"on(\"ADDON_LOADED\", function() t.done = true end) end\n" -- (every file has loaded; Wuber's frame has the event already)
 
 local function events(c)
 	local set = {}
@@ -45,8 +47,9 @@ local function load(how)
 		if addon ~= "Wuber" or not E.isEats(file) then return text end
 		seen.files = seen.files + 1
 		if how == "none" then return "" end
-		if file == E.FILES[1] then text = SPY .. text end
-		if how == "off" and file == "Eats\\Switch.lua" then
+		local f = (file:gsub("/", "\\")) -- (as the TOC spells it)
+		if f == E.FILES[1] then text = SPY .. text end
+		if how == "off" and f == "Eats\\Switch.lua" then
 			local n
 			text, n = text:gsub("\nEats%.ENABLED = true", "\nEats.ENABLED = false", 1)
 			seen.switch = seen.switch + n
@@ -140,6 +143,8 @@ test("eats switch: the Settings row Wuber Eats: on/off flips the saved switch an
 	if type(Rows.eatsRow) ~= "function" then return end
 	local holder = c.env.CreateFrame("Frame", nil, c.env.UIParent)
 	holder:SetSize(400, 400)
+	local st = c.W.UI.settings
+	st.controls = st.controls or {} -- (the panel makes it when Settings first opens; the row alone here)
 	local y = Rows.eatsRow(holder, 0)
 	ok(y > 0, "the row takes room")
 	local sw = c.W.UI.settings.controls.eatsOff

@@ -29,7 +29,12 @@ return function(T)
 		local holder = c.env.CreateFrame("Frame", nil, c.env.UIParent)
 		holder:SetSize((width or 320) + 20, 600)
 		holder:SetPoint("CENTER")
-		return W.Eats.HomeCard(holder, width or 320)
+		local card = W.Eats.HomeCard(holder, width or 320)
+		if card then -- (the caller places the card, as Ride home will)
+			card:ClearAllPoints()
+			card:SetPoint("TOPLEFT", holder, "TOPLEFT", 10, -10)
+		end
+		return card
 	end
 
 	-- the words of a font string ("" when none), colour codes taken out
