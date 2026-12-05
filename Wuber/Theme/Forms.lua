@@ -1,9 +1,10 @@
 -- Module: Theme.Forms
 -- Purpose: driver-screen building blocks: T.Line, T.Field, T.EdgeFade, T.Scroll, T.Sheet, T.ListButton, T.Para,
---   T.Tag, T.AlertCard, and the list row (design 2): T.RowGroup, group:Row, T.RowHeading. T.EdgeFade is the one look for every clipped list (soft top/bottom edges and a thin
+--   T.Tag, T.AlertCard, and the list row (design 2): T.RowGroup, group:Row, T.RowHeading. (2.6.0 look) T.FlatCard: the one
+--   flat-card look (the fill in the colour of the surface under it, a 1 px "line" edge). T.EdgeFade is the one look for every clipped list (soft top/bottom edges and a thin
 --   scroll bar shown while the list can scroll).
 -- API: T.Line, T.Outline, Outline:SetColor, Outline:SetAlpha, Outline:SetShown, T.Field, T.EdgeFade, T.Scroll, T.Sheet, T.SheetCard, T.ListButton, T.ParaLines, T.ParaFit, T.Para, T.Tag, T.AlertCard,
---   T.CutOneLine, T.WholeOnHover, T.RowGroup, Group:Row, Group:Layout, Group:LayoutNow, T.RowHeading, T.ROW, Row:SetTitle, Row:SetSub, Row:SetValue, Row:SetShown, Row:Wash, Row:Unwash
+--   T.CutOneLine, T.WholeOnHover, T.RowGroup, T.FlatCard, Group:Row, Group:Layout, Group:LayoutNow, T.RowHeading, T.ROW, Row:SetTitle, Row:SetSub, Row:SetValue, Row:SetShown, Row:Wash, Row:Unwash
 --   T.WholeOnHover(fs, owner): hovering the owner (default: the nearest mouse-taking ancestor up to 3 up, else a hover-only frame over the label) shows the whole text of a one-line label that is cut at that moment, as the first words of the tip card, before the owner's own T.Tip words; T.Fit sets it on every label it finds cut.
 -- Internals: wholeOwner, WHOLE_MAX_H, fadeTex, paintFade, measure, BAR, barTex, amounts, paintBar, ROW, rowRoom, rowLayout, rowTip, routed, dress, reduced, FIT, MOT, easeOut, easeIn, run, finish
 -- Uses: (none)
@@ -1220,6 +1221,31 @@ function T.RowGroup(parent, width, opts)
 	group.width, group.rows, group.height = width, {}, 0
 	group.bg = T.Rounded(group, opts.colour or "card", T.CORNER.radius, "BACKGROUND", 0)
 	return group
+end
+
+-- (2.6.0 look) T.FlatCard(frame, fill, opts): the one flat-card look (Ride's driver list, the Drive console). The fill
+-- (a T.Rounded slice, default frame.bg) takes the colour of the surface the card sits on: opts.surface (a token,
+-- "panel") at opts.alpha (nil: the token's own; 0: see-through, for a card on the window's art, which no one token
+-- matches). The card gets a 1 px edge in the "line" token (frame.edge: a T.Rounded laid on Media/rounded_edge, the
+-- outline of the rounded corner only, at the card's own edge, one sublevel OVER the fill: a filled shape under the
+-- fill would show through a see-through card as a solid panel); opts.edge = false keeps an edge of the card's own instead. frame.flatColour and
+-- frame.flatAlpha are the rest colour a hover's OnLeave goes back to. Tokens only (every theme recolours it); no blur,
+-- no shadow, no gradient. Returns frame.
+function T.FlatCard(frame, fill, opts)
+	opts = opts or {}
+	fill = fill or frame.bg
+	local surface = opts.surface or "panel"
+	frame.flatColour, frame.flatAlpha = surface, opts.alpha
+	if type(fill) == "table" and type(fill.SetColor) == "function" then fill:SetColor(surface, opts.alpha) end
+	if opts.edge ~= false and not frame.edge then
+		local layer, sub = "BACKGROUND", 0
+		local m = type(fill) == "table" and type(fill.parts) == "table" and fill.parts.M
+		if m and m.GetDrawLayer then layer, sub = m:GetDrawLayer() end
+		local e = T.Rounded(frame, "line", T.CORNER.radius, layer or "BACKGROUND", math.min(7, (tonumber(sub) or 0) + 1))
+		for _, t in pairs(e.parts) do t:SetTexture(T.MEDIA .. "rounded_edge") end
+		frame.edge = e
+	end
+	return frame
 end
 
 function T.RowHeading(parent, text, group)

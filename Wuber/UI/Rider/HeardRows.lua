@@ -13,7 +13,7 @@
 --
 -- The block is one T.RowGroup (like the Group Finder's): a heading row ("Heard in chat" and the line that says they are not
 -- Wuber drivers), then at most W.NETK.HEARD_MAX rows from a pool. A row says the place, the price (or "no price given") and
--- how long ago the line was heard. UI.HeardBlock.Layout(s) returns the card's height (0: nothing shows: switch off or no seller).
+-- how long ago the line was heard. (2.6.0 look) The card is flat (T.FlatCard: the sheet's colour, a 1 px line edge). UI.HeardBlock.Layout(s) returns the card's height (0: nothing shows: switch off or no seller).
 -- The Whisper pill under the pointer (else the first one) is the secure overlay's target (UI.HeardBlock.Target).
 -- After the click the row says "Whispered. Watch your chat for the answer."; that is all Wuber does: it never follows the ride.
 local _, W = ...
@@ -72,7 +72,7 @@ end
 
 local function buildBlock(s)
 	local content = s.content
-	local g = T.RowGroup(content, INNER)
+	local g = T.FlatCard(T.RowGroup(content, INNER)) -- (2.6.0 look) flat on Home's sheet, a 1 px line edge
 	g:SetFrameLevel(content:GetFrameLevel() + 3)
 	g:Hide()
 	s.heardRows = g

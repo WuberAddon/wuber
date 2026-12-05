@@ -460,6 +460,7 @@ drawn	Summons
 drawn	Take a stack off
 drawn	Take down
 drawn	Take off the list
+drawn	Taking turns
 drawn	Tap a square for its numbers.
 drawn	Tell %s
 drawn	Tell me
