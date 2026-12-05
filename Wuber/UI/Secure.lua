@@ -1,6 +1,8 @@
 -- Module: UI.Secure
 -- Purpose: The secure Request/Cancel macro buttons, the advert/go overlays and the share overlay
---   (WuberShareButton): macros, overlay placement, UI.SyncSecure, combat lock handling.
+--   (WuberShareButton): macros, overlay placement, UI.SyncSecure, combat lock handling. (2.6.0) A third advert overlay,
+--   WuberEatsAdvertButton (which = "eats"), over the Mage's "Advertise deliveries" pill (W.Eats, guarded: made only when
+--   Wuber Eats is built in, never shown in combat; the line is set only in the click itself from Eats.AdvertPlan).
 -- API: UI.SyncSecure
 -- Internals: BLOCK_TEXT, buildSecure, combatRequest, doCancel, hideOverlays, requestBlock, requestMacro, settleLater
 --   (an overlay whose pill moved looks again every 0.1 s for half a second, so it follows a rising sheet)
@@ -138,6 +140,15 @@ local function overlayTarget(which)
 		local Sh = UI.Share
 		return Sh and call(Sh.Target) or nil
 	end
+	if which == "eats" then
+		-- (2.6.0) the Mage's "Advertise deliveries" pill (Wuber Eats' console), wherever it is drawn
+		if win and win:IsShown() and (ui.moving or ui.splashing or ui.settingsOpen or ui.closing or now() < ui.animUntil) then
+			return nil
+		end
+		local Ea = W.Eats
+		if type(Ea) ~= "table" or type(Ea.AdvertTarget) ~= "function" then return nil end
+		return call(Ea.AdvertTarget)
+	end
 	if not (win and win:IsShown()) or ui.moving or ui.splashing or ui.settingsOpen or ui.closing then return nil end
 	if now() < ui.animUntil then return nil end
 	if which == "heard" then
@@ -270,6 +281,7 @@ function UI.SyncSecure()
 	if secure.cancel then placeOverlay(secure.cancel, overlayTarget("cancel")) end
 	if secure.go then placeOverlay(secure.go, overlayTarget("go")) end
 	if secure.advert then placeOverlay(secure.advert, overlayTarget("advert")) end
+	if secure.eats then placeOverlay(secure.eats, overlayTarget("eats")) end
 	if secure.share then placeOverlay(secure.share, overlayTarget("share")) end
 	if secure.heard then placeOverlay(secure.heard, overlayTarget("heard")) end
 	-- the big driver button docks over its slot on the Drive tab, else floats (Driver.lua)
@@ -378,13 +390,18 @@ local function buildSecure()
 	end)
 	-- the Drive tab: GO ONLINE that also posts the advert, and the Advertise pill. The line is
 	-- only set here, in the click itself, when Driver.lua's plan allows it (out of combat,
-	-- not within 15 min of the last, a public channel joined).
+	-- not within 15 min of the last, a public channel joined). (2.6.0) which = "eats": the Mage's
+	-- advert, planned by Wuber Eats (W.Eats.AdvertPlan / AdvertClicked) the same way.
+	local function planner(which)
+		if which == "eats" then return W.Eats end
+		return W.Driver
+	end
 	local function advertButton(name, which)
 		return makeSecure(name, function(self, _, down)
 			self.armed = nil
 			if down or inCombat() then return end
 			self:SetAttribute("macrotext", "")
-			local Dr = W.Driver
+			local Dr = planner(which)
 			if type(Dr) ~= "table" or type(Dr.AdvertPlan) ~= "function" then return end
 			if overlayTarget(which) == nil then return end
 			local plan = call(Dr.AdvertPlan, which)
@@ -398,7 +415,7 @@ local function buildSecure()
 			self.armed = plan
 		end, function(self, armed)
 			if armed == nil and inCombat() and not overPill(self) then return end
-			local Dr = W.Driver
+			local Dr = planner(which)
 			if type(Dr) == "table" and type(Dr.AdvertClicked) == "function" then
 				call(Dr.AdvertClicked, which, type(armed) == "table" and armed or nil)
 			end
@@ -407,6 +424,8 @@ local function buildSecure()
 	end
 	secure.go = advertButton("WuberGoButton", "go")
 	secure.advert = advertButton("WuberAdvertButton", "advert")
+	-- (2.6.0) the Mage's Eats advert: only when Wuber Eats is built in (its code switch, Eats/Switch.lua)
+	if type(W.Eats) == "table" then secure.eats = advertButton("WuberEatsAdvertButton", "eats") end
 	-- the share pills: "/p <line>", "/ra <line>", or "/g <line>" (guild pills),
 	-- set only in the click itself by UI.Share from the pill under it, emptied after; never in combat
 	secure.share = makeSecure("WuberShareButton", function(self, _, down)

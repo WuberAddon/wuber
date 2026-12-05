@@ -23,8 +23,10 @@
 --   a accept   id
 --   d decline  id, why (b busy, n no answer, f full, s out of stock, d declined)
 --   x cancel   id, why (c cancelled, o Eats switched off, t timed out, r cannot reach, h handed over)
---   w buyer's position     id, map id, x, y (thousandths, 0-1000)
---   m Mage's stage + position  id, stage (a accepted, r on the road, n near, h here), map id, x, y (all three empty: none)
+--   w buyer's position     id, map id, x, y (thousandths, 0-1000), cap (1 on the last one the per-order limit allows,
+--                          else left off: the other side keeps that position without the "stopped arriving" line)
+--   m Mage's stage + position  id, stage (a accepted, r on the road, n near, h here), map id, x, y (all three empty: none),
+--                          cap (as on w)
 --   t rating   id, stars 1-5, tag id (0-99, empty: none)
 --   g the buyer's "I got it"   id
 -- An unknown sub-letter, a protocol other than e1 or a malformed field: dropped silently. Extra fields at the end are
@@ -63,8 +65,8 @@ local SUBS = {
 	a = { "id" },
 	d = { "id", "why" },
 	x = { "id", "why" },
-	w = { "id", "map", "x", "y" },
-	m = { "id", "stage", "map", "x", "y" },
+	w = { "id", "map", "x", "y", "cap" },
+	m = { "id", "stage", "map", "x", "y", "cap" },
 	t = { "id", "stars", "tag" },
 	g = { "id" },
 }
@@ -126,6 +128,7 @@ local READ = {
 	stage = function(v) if STAGES[v] then return v, true end return nil, false end,
 	stars = function(v) local n = int(v, 1, 5) return n, n ~= nil end,
 	tag = function(v) if v == "" then return nil, true end local n = int(v, 0, 99) return n, n ~= nil end,
+	cap = function(v) if v == "" then return nil, true end if v == "1" then return 1, true end return nil, false end,
 }
 READ.y = READ.x
 
@@ -159,7 +162,7 @@ local function fieldsOf(sub, t)
 		elseif type(v) == "number" then v = string.format("%d", math.floor(v + 0.5))
 		elseif v == nil then v = ""
 		else v = tostring(v) end
-		out[#out + 1] = v
+		if not (name == "cap" and v == "") then out[#out + 1] = v end -- (an empty cap, always last, is left off the wire)
 	end
 	if not Eats.Decode(out) then return nil end
 	return out

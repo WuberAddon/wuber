@@ -107,8 +107,10 @@ end
 
 local function rowLabel(c)
 	local where = c.sameZone and WORDS.here or OrderMod.zoneName(c.map) or "?"
-	return tostring(c.name) .. " \194\183 " .. where .. " \194\183 " .. W.Lf("Rank %d", tonumber(c.rank) or 0)
-		.. " \194\183 " .. W.Money(c.fee or 0) -- (the rank is a number until the titles come)
+	-- (E5) the Mage's title in this client's language (Eats.Titles, guarded); the rank number until it is there
+	local title = type(Eats.TitleName) == "function" and Eats.TitleName(tonumber(c.rank) or 0) or nil
+	return tostring(c.name) .. " \194\183 " .. where .. " \194\183 " .. (title or W.Lf("Rank %d", tonumber(c.rank) or 0))
+		.. " \194\183 " .. W.Money(c.fee or 0)
 end
 
 ---------------------------------------------------------------------------
@@ -116,7 +118,7 @@ end
 ---------------------------------------------------------------------------
 
 local function buildShop(card, holder, inner)
-	local sh = { holder = holder, st = { mode = "list", water = 0, food = 0 }, rows = {} }
+	local sh = { holder = holder, inner = inner, st = { mode = "list", water = 0, food = 0 }, rows = {} }
 	local st = sh.st
 	local function redraw() if type(Eats.RefreshCard) == "function" then Eats.RefreshCard() end end
 	local function act(fn)
@@ -234,6 +236,8 @@ local function drawStatus(sh, o, y)
 	local h = sh.holder
 	y = put(h, sh.status, Eats.StatusText(o) or "", y)
 	y = put(h, sh.what, Eats.RowsText(o.rows), y)
+	-- (E5) the map with the Mage pin on an accepted order (UI.Eats.Tracker, guarded)
+	if type(Eats.TrackerDraw) == "function" then y = Eats.TrackerDraw(h, sh.inner, y) end
 	local live = o.state == "waiting" or o.state == "accepted"
 	y = put(h, sh.cancel, live, y)
 	y = put(h, sh.back, (not live), y)
