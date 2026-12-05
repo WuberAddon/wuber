@@ -163,6 +163,14 @@ do
 	mt.__eq = forbidden
 end
 H.SECRET = SECRET
+
+-- (Wuber Eats, design section 1; every id UNVERIFIED in the real game) the conjured water and food the fake knows, by item id
+H.CONJURED = {
+	[5350] = "Conjured Water", [2288] = "Conjured Fresh Water", [2136] = "Conjured Purified Water", [3772] = "Conjured Spring Water",
+	[8077] = "Conjured Mineral Water", [8078] = "Conjured Sparkling Water", [8079] = "Conjured Crystal Water",
+	[5349] = "Conjured Muffin", [1113] = "Conjured Bread", [1114] = "Conjured Rye", [1487] = "Conjured Pumpernickel",
+	[8075] = "Conjured Sourdough", [8076] = "Conjured Sweet Roll", [22895] = "Conjured Cinnamon Roll",
+}
 -- (#233) tests/fixtures/secret-api.lua, read where the file's folder is known (H.SECRET_API, H.SECRET_METHODS)
 H.SECRET_METHODS = {}
 
@@ -1778,7 +1786,9 @@ for _, e in ipairs({ "ADDON_LOADED", "PLAYER_LOGIN", "PLAYER_LOGOUT", "PLAYER_EN
 	"ENCOUNTER_START", "ENCOUNTER_END",
 	-- (fga f) documented for this client and asked for by Wuber or likely to be: a mouse press anywhere, the trade window re-read,
 	-- an invite taken back, a summon changing
-	"GLOBAL_MOUSE_DOWN", "GLOBAL_MOUSE_UP", "TRADE_UPDATE", "TRADE_UPDATE_WARNINGS", "PARTY_INVITE_CANCEL", "INCOMING_SUMMON_CHANGED" }) do
+	"GLOBAL_MOUSE_DOWN", "GLOBAL_MOUSE_UP", "TRADE_UPDATE", "TRADE_UPDATE_WARNINGS", "PARTY_INVITE_CANCEL", "INCOMING_SUMMON_CHANGED",
+	-- (Wuber Eats) an item's name arrives after GetItemInfo first answered nil (U1 of the Eats design)
+	"GET_ITEM_INFO_RECEIVED" }) do
 	H.KNOWN_EVENTS[e] = true
 end
 
@@ -4941,6 +4951,58 @@ function Client:unsecret()
 	self.secrets = {}
 end
 
+-- (Wuber Eats) the player's fake bag: n of item id (0 or nil empties it). BAG_UPDATE then BAG_UPDATE_DELAYED, as the game
+-- sends after a bag change.
+function Client:setBag(id, n)
+	local p = self.player
+	p.bag = p.bag or {}
+	p.bag[id] = (n and n > 0) and n or nil
+	self:fire("BAG_UPDATE", 0)
+	self:fire("BAG_UPDATE_DELAYED")
+end
+
+-- (Wuber Eats, U12) one call of the Eats login probe made to fail on this client: name is "GetItemInfo", "GetItemCount",
+-- "C_Map.GetBestMapForUnit", "C_Map.GetPlayerMapPosition", "C_ChatInfo.SendAddonMessage", "GetTradePlayerItemInfo",
+-- "CheckInteractDistance" or "UnitClass"; how is "missing" (the function is not there), "nil" (it answers nothing),
+-- "error" (it raises) or "secret" (it answers secret values). how nil puts the real function back. The item calls change
+-- in C_Item and as globals alike.
+H.PROBE_CALLS = { "GetItemInfo", "GetItemCount", "C_Map.GetBestMapForUnit", "C_Map.GetPlayerMapPosition",
+	"C_ChatInfo.SendAddonMessage", "GetTradePlayerItemInfo", "CheckInteractDistance", "UnitClass" }
+function Client:probeFail(name, how)
+	local env, api = self.env, self.api or self.env
+	-- where the call lives: a namespace (C_Map ...: a proxy table, written through, so plain reads and writes); a global
+	-- in the client's API table and, when a layer (the localised client) wrote its own, in the addons' globals too
+	local places = {}
+	local ns, fname = name:match("^([%w_]+)%.([%w_]+)$")
+	if ns then
+		if type(env[ns]) ~= "table" then error("probeFail: no table for " .. name, 2) end
+		places[1] = { env[ns], fname, false }
+	else
+		places[1] = { api, name, true }
+		if rawget(env, name) ~= nil or (self.probeOrig and self.probeOrig[name .. "#env"]) then places[2] = { env, name, true, "env" } end
+		if (name == "GetItemInfo" or name == "GetItemCount") and type(env.C_Item) == "table" then places[#places + 1] = { env.C_Item, name, false, "C_Item" } end
+	end
+	self.probeOrig = self.probeOrig or {}
+	for _, pl in ipairs(places) do
+		local tbl, key, raw = pl[1], pl[2], pl[3]
+		local id = name .. "#" .. (pl[4] or "api")
+		if self.probeOrig[id] == nil then
+			local v
+			if raw then v = rawget(tbl, key) else v = tbl[key] end
+			self.probeOrig[id] = { v = v }
+		end
+		local orig = self.probeOrig[id].v
+		local fn
+		if how == nil then fn = orig
+		elseif how == "missing" then fn = nil
+		elseif how == "nil" then fn = function() return nil end
+		elseif how == "error" then fn = function() error("probeFail: " .. name .. " raised (test)", 2) end
+		elseif how == "secret" then fn = function() return SECRET, SECRET, SECRET end
+		else error("probeFail: unknown how " .. tostring(how), 2) end
+		if raw then rawset(tbl, key, fn) else tbl[key] = fn end
+	end
+end
+
 -- the addon (by file) that is running code now: for ADDON_ACTION_BLOCKED
 function Client:callerAddon()
 	for level = 2, 40 do
@@ -6167,11 +6229,35 @@ function World:addClient(name, opts)
 
 	-- (client:secret("GetItemCount"): the count is secret, as other addons guard for on this client: FAKE-GAME-HINTS part 2,
 	-- SummonCircle Core/Game.lua:1-3, 21-24)
+	-- (Wuber Eats) any other id counts from the player's fake bag (p.bag[id], set by Client:setBag)
 	env.C_Item = { GetItemCount = function(id)
 		if client.secrets.GetItemCount then return SECRET end
-		return id == 6265 and p.shards or 0
+		if id == 6265 then return p.shards end
+		return type(p.bag) == "table" and p.bag[id] or 0
 	end }
 	env.GetItemCount = env.C_Item.GetItemCount
+	-- (Wuber Eats, U1) GetItemInfo knows the conjured food and water (H.CONJURED): the first ask answers nil, as for an item
+	-- the client has not cached, and GET_ITEM_INFO_RECEIVED (id, true) follows 0.2 s later; from then on the name. Any other
+	-- id answers nil and no event.
+	client.itemCached, client.itemAsked = {}, {}
+	env.C_Item.GetItemInfo = function(id)
+		id = tonumber(id)
+		local name = id and H.CONJURED[id]
+		if not name then return nil end
+		if not client.itemCached[id] then
+			if not client.itemAsked[id] then
+				client.itemAsked[id] = true
+				w:after(0.2, function()
+					client.itemCached[id] = true
+					client:fire("GET_ITEM_INFO_RECEIVED", id, true)
+				end, client, "item info")
+			end
+			return nil
+		end
+		-- name, link, quality, itemLevel, minLevel, type, subType, stackCount, equipLoc, texture, sellPrice
+		return name, "|cffffffff|Hitem:" .. id .. "::::::::60:::::|h[" .. name .. "]|h|r", 1, 1, 1, "Consumable", "Food & Drink", 20, "", 132794, 0
+	end
+	env.GetItemInfo = env.C_Item.GetItemInfo
 	env.C_Spell = {
 		GetSpellInfo = function(spell)
 			if client.bookBlankUntil and w.time < client.bookBlankUntil then return nil end
