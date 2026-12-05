@@ -222,7 +222,7 @@ details.faq>div{padding:0 18px 6px;color:#d6d3e4}
 .js .reveal.in{transform:none;transition:transform .18s var(--ease)}
 /* phones */
 @media (max-width:900px){
-  .duo,.dispatch,.dispatch-row,.grid-2,.plan,.rows,.prose .split{grid-template-columns:1fr}
+  .duo,.dispatch,.dispatch-row,.dispatch-row .dispatch,.grid-2,.plan,.rows,.prose .split{grid-template-columns:1fr}
   .grid-3{grid-template-columns:1fr}
   .hero-copy{padding-top:36px}
   .phone-row{gap:20px}
