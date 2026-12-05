@@ -39,5 +39,9 @@ repository has no notes for a released version.
 
 The screens in `assets/img` are Wuber's own window with the addon's demo data, drawn from the code on main
 (2.5.2) by the offline preview renderer, cropped to the window. They carry no game art and no real player's name.
+`tools/site-images.py --screens <renderer output folder>` rebuilds the phone pictures (both sizes) from the renderer's
+screens: it keys out the renderer's checkerboard and shadow and makes everything outside the phone's rounded outline
+fully transparent, so the page's own shadow and the portal glow show round the phone. `tools/site-images.py --check`
+fails on any visible pixel outside a phone (needs Pillow, numpy and scipy).
 Replace them with English in-game shots from a photo tour when there are some. The crest (`logo-*`, `og-1200x630.png`,
 `portal-*`) comes from `brand/Wuberlogo-square-512.png` and `brand/Wuberlogo-wide-1280.jpg`.
