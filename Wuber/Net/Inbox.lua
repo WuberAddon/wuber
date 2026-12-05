@@ -186,11 +186,11 @@ end)
 
 W.On("CHANNEL_UI_UPDATE", function()
 	if W.loggedIn then W.CheckChannel(false) end
+	if comm.state == "member" and comm.startAt and now() >= comm.startAt then W.CommunityCheck() end
 end)
 -- (Trade comes in on entering a city: keep ours after it)
 W.On("ZONE_CHANGED_NEW_AREA", function()
 	if W.loggedIn then W.CheckChannel(false) end
-	if comm.state == "member" and comm.startAt and now() >= comm.startAt then W.CommunityCheck() end
 end)
 
 -- The community's own events (each skipped by a client that doesn't know it).

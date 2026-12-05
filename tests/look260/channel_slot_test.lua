@@ -145,3 +145,21 @@ test("look260 channel slot: with no swap on the client, nothing is moved or left
 	ok(r.W.OnNetwork(), "on the network")
 	T.clean(w)
 end)
+
+-- The zone handler was put in for the channel number only: the community check stays on CHANNEL_UI_UPDATE, as before.
+test("look260 channel slot: CHANNEL_UI_UPDATE still runs the community check for a member past the start time; a new zone does not", function()
+	local w = T.newWorld()
+	local r = T.rider(w, T.TESTCHAR)
+	w:advance(30)
+	local comm, n = r.W.community, 0
+	r.W.CommunityCheck = function() n = n + 1 end
+	comm.state, comm.startAt = "member", r.W.Mod("Net.Base").now() - 1
+	r:fire("CHANNEL_UI_UPDATE")
+	eq(n, 1, "CHANNEL_UI_UPDATE ran the community check")
+	r:fire("ZONE_CHANGED_NEW_AREA")
+	eq(n, 1, "ZONE_CHANGED_NEW_AREA did not")
+	comm.startAt = r.W.Mod("Net.Base").now() + 100
+	r:fire("CHANNEL_UI_UPDATE")
+	eq(n, 1, "not before the start time")
+	T.clean(w)
+end)
