@@ -1,0 +1,83 @@
+# Posts each newly published release to the Wuber Discord, so players hear about it without checking GitHub.
+# Needs the repository secret DISCORD_RELEASES_WEBHOOK (a Discord webhook URL). The URL is never printed:
+# it is only read from the environment by curl, and the message goes from a JSON file, not the command line.
+# allowed_mentions.parse is empty, so a release note can never ping @everyone, @here, a role or a user.
+# To test by hand: Actions > discord-release > Run workflow, with the tag of an existing release (it posts for real).
+# Uses no third-party action (gh, python3 and curl are on the runner), so there is nothing to pin.
+name: discord-release
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag of an existing release to post (for a test)"
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: discord-release-${{ github.event.release.tag_name || inputs.tag }}
+  cancel-in-progress: false
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Build the message from the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          set -euo pipefail
+          gh release view "$TAG" --repo "$REPO" --json name,tagName,body,url > release.json
+          python3 - <<'PY'
+          import json, re
+          rel = json.load(open("release.json", encoding="utf-8"))
+          name = (rel.get("name") or rel.get("tagName") or "").strip()
+          url = rel["url"]
+          body = (rel.get("body") or "").replace("\r\n", "\n")
+          body = re.sub(r"<!--.*?-->", "", body, flags=re.S)          # hidden comments
+          out = []
+          for line in body.split("\n"):
+              m = re.match(r"^\s{0,3}#{1,6}\s+(.*?)\s*#*\s*$", line)
+              if m:                                                    # a heading becomes a plain line
+                  line = m.group(1)
+              elif re.match(r"^\s{0,3}([-*_])(\s*\1){2,}\s*$", line):  # horizontal rule
+                  line = ""
+              out.append(line.rstrip())
+          text = re.sub(r"\n{3,}", "\n\n", "\n".join(out)).strip()
+          first, _, rest = text.partition("\n")
+          if first.strip() == name:                                    # notes that repeat the title
+              text = rest.strip()
+          LIMIT = 1500
+          if len(text) > LIMIT:
+              cut = text.rfind("\n", 0, LIMIT)
+              if cut < LIMIT // 2:
+                  cut = text.rfind(" ", 0, LIMIT)
+              if cut < LIMIT // 2:
+                  cut = LIMIT
+              text = text[:cut].rstrip() + "\n…"
+          parts = ["**" + name + "**"]
+          if text:
+              parts.append(text)
+          parts.append("Full notes and download: <" + url + ">")
+          content = "\n\n".join(parts)[:2000]                        # Discord's limit
+          json.dump({"content": content, "allowed_mentions": {"parse": []}},
+                    open("message.json", "w", encoding="utf-8"), ensure_ascii=False)
+          print("Message: %d characters for %s" % (len(content), name))
+          PY
+      - name: Post to Discord
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_RELEASES_WEBHOOK }}
+        run: |
+          set -euo pipefail
+          if [ -z "$WEBHOOK" ]; then
+            echo "::error::The secret DISCORD_RELEASES_WEBHOOK is not set; nothing was posted."
+            exit 1
+          fi
+          curl --fail-with-body --silent --show-error --retry 3 --retry-all-errors \
+            -H "Content-Type: application/json" \
+            --data @message.json \
+            -o response.txt -w "Discord answered HTTP %{http_code}\n" \
+            "$WEBHOOK"
