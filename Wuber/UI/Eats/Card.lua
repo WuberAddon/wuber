@@ -18,21 +18,20 @@ local Eats = W.Mod("Eats.Core")
 local Mod = W.Module("UI.Eats.Card", { "Eats.Core", "Eats.Switch", "Eats.Probe" })
 if not Eats.ENABLED then return end
 local T = W.Theme
-local L = W.L
 
 local PAD, GAP = 14, 6
 
 local WORDS = W.LWords(function() return {
-	unavailable = L["Wuber Eats is unavailable on this client"],
-	broken = L["Wuber Eats is unavailable on this client (it hit an error)"],
-	off = L["Wuber Eats is off (Settings)"],
-	details = L["Details"],
+	unavailable = W.L["Wuber Eats is unavailable on this client"], -- drawn by a T.Para line (wraps; the card grows)
+	broken = W.L["Wuber Eats is unavailable on this client (it hit an error)"], -- drawn by a T.Para line (wraps; the card grows)
+	off = W.L["Wuber Eats is off (Settings)"], -- drawn by a T.Para line (wraps; the card grows)
+	details = W.L["Details"], -- drawn by a T.Para line (wraps; the card grows)
 } end)
 -- the plain reason for each core probe item (Eats.probe.reason)
 local REASON = W.LWords(function() return {
-	addon = L["The game didn't answer an addon message check."],
-	item = L["The game didn't answer an item check."],
-	class = L["The game didn't answer a class check."],
+	addon = W.L["The game didn't answer an addon message check."], -- drawn by a T.Para line (wraps; the card grows)
+	item = W.L["The game didn't answer an item check."], -- drawn by a T.Para line (wraps; the card grows)
+	class = W.L["The game didn't answer a class check."], -- drawn by a T.Para line (wraps; the card grows)
 } end)
 Eats.CARD_WORDS = WORDS
 
