@@ -63,6 +63,8 @@ return {
 			-- and show the same console: its entry above, the same label
 			["console_close_line/unfolded | Console.lua:336(Tokens.lua) count | cut"] = "cut: cut short ('...') ('12 Seelensplitter')",
 			["console_close_keep/unfolded | Console.lua:336(Tokens.lua) count | cut"] = "cut: cut short ('...') ('12 Seelensplitter')",
+			-- the Drive console's "Left before the summon" card (tests/layout/left_early_screens.lua) builds on console_closed: the same count
+			["console_left_early/unfolded | Console.lua:336(Tokens.lua) count | cut"] = "cut: cut short ('...') ('12 Seelensplitter')",
 		},
 		frFR = {
 			["crew_noanswer_long/folded | Wizard.lua:120(Tokens.lua) name | cut"] = "cut: cut short ('...') ('Wolfgangbert')",
@@ -499,6 +501,9 @@ return {
 			["console_close_line/unfolded | Button.lua:922(Tokens.lua) sub | cut"] = "cut: cut short ('...') ('Помощники не в сети: зайдите за Cal~')",
 			["console_close_keep/folded | Button.lua:922(Tokens.lua) sub | cut"] = "cut: cut short ('...') ('Ждём, когда Cal вернётся~')",
 			["console_close_keep/unfolded | Button.lua:922(Tokens.lua) sub | cut"] = "cut: cut short ('...') ('Ждём, когда Cal вернётся~')",
+			-- the Drive console's "Left before the summon" card (tests/layout/left_early_screens.lua) builds on console_closed: the same label (Build.lua:129)
+			["console_left_early/folded | Build.lua:129(Tokens.lua) text | cut"] = "cut: cut short ('...') ('50s в Undercity')",
+			["console_left_early/unfolded | Build.lua:129(Tokens.lua) text | cut"] = "cut: cut short ('...') ('50s в Undercity')",
 			-- (2.5.1) whatsnew_list_251: the 2.5.1 card over the phone, as whatsnew_list (its entries above)
 			["whatsnew_list_251/folded | ListBar.lua:150(Tokens.lua) line | cut"] = "cut: cut short ('...') ('Водители сами з~')",
 			["whatsnew_list_251/unfolded | ListBar.lua:150(Tokens.lua) line | cut"] = "cut: cut short ('...') ('Водители сами з~')",
@@ -1112,6 +1117,9 @@ return {
 			["console_close_line/unfolded | Draw.lua:718(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('你可以关闭此窗口。~')",
 			["console_close_keep/folded | Draw.lua:718(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('召唤时请保持此窗口~')",
 			["console_close_keep/unfolded | Draw.lua:718(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('召唤时请保持此窗口~')",
+			-- the Drive console's "Left before the summon" card (tests/layout/left_early_screens.lua) builds on console_closed: the same label (Build.lua:129)
+			["console_left_early/folded | Build.lua:129(Tokens.lua) text | cut"] = "cut: cut short ('...') ('50s前往Undercity')",
+			["console_left_early/unfolded | Build.lua:129(Tokens.lua) text | cut"] = "cut: cut short ('...') ('50s前往Undercity')",
 			-- (2.5.1) whatsnew_list_251: the 2.5.1 card over the phone, the same labels as whatsnew_list (its entries above)
 			["whatsnew_list_251/folded | Cards.lua:254(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('50s')",
 			["whatsnew_list_251/folded | WhatsNew.lua:331(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('司机：点击者重新登~')",

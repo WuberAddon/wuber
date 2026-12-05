@@ -456,73 +456,6 @@ local function drawReady(v, y)
 end
 
 local OWING_ROW_H = 66
--- (left before the summon) Riders who left the group or declined the invite before the summon: a row with
--- Block (the same block as a rider row's, Drive.Queue DR.BlockLeftEarly) and Dismiss, for 30 minutes.
--- Nothing is sent to the rider.
-local function drawLeftEarly(v, y)
-	local list = dr("LeftEarlyList")
-	if type(list) ~= "table" or #list == 0 then
-		if v.leftEarly then v.leftEarly:Hide() end
-		return y
-	end
-	local card = v.leftEarly
-	if not card then
-		card = T.Card(v.scroll.content, SLOT_W, 80, { colour = "card", radius = 14, border = "gold" })
-		card.title = T.Text(card, "sub", "gold", "LEFT", "bold")
-		card.title:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -12)
-		card.title:SetWidth(SLOT_W - 28)
-		card.title:SetText(W.L["Left before the summon"])
-		card.rows = {}
-		v.leftEarly = card
-	end
-	local ly = 36
-	for i, e in ipairs(list) do
-		local row = card.rows[i]
-		if not row then
-			row = CreateFrame("Frame", nil, card)
-			row:SetSize(SLOT_W - 28, OWING_ROW_H)
-			row.title = T.Text(row, "body", "white", "LEFT", "bold")
-			row.title:SetPoint("TOPLEFT", row, "TOPLEFT", 0, -2)
-			row.title:SetWidth(SLOT_W - 28)
-			row.sub = T.Text(row, "caption", "gold", "LEFT", "medium")
-			row.sub:SetPoint("TOPLEFT", row, "TOPLEFT", 0, -20)
-			row.sub:SetWidth(SLOT_W - 28)
-			row.block = T.Pill(row, W.L["Block"], "danger", 76, 26)
-			row.block:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 0, 2)
-			safeScript(row.block, "OnClick", function(self)
-				local p = self:GetParent()
-				if p and p.key and dr("BlockLeftEarly", p.key) == true then
-					StateMod.toast(W.Lf("%s won't be served again. Undo it in Blocked.", short(p.name)), "info")
-				end
-				D.Refresh()
-			end)
-			T.Tip(row.block, W.L["Block"], W.L["Won't be served again. Undo it in Blocked."])
-			row.dismiss = T.Pill(row, W.L["Dismiss"], "ghost", 82, 26)
-			row.dismiss:SetPoint("LEFT", row.block, "RIGHT", 8, 0)
-			safeScript(row.dismiss, "OnClick", function(self)
-				local p = self:GetParent()
-				if p and p.key then dr("DismissLeftEarly", p.key) end
-				D.Refresh()
-			end)
-			T.Tip(row.dismiss, W.L["Dismiss"], W.L["Hide this card without blocking."])
-			card.rows[i] = row
-		end
-		row.key, row.name = e.key, e.name
-		row.title:SetText(short(e.name))
-		row.sub:SetText(e.why == "declined" and W.L["declined the invite before the summon"] or W.L["left the group before the summon"])
-		row:ClearAllPoints()
-		row:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -ly)
-		row:Show()
-		ly = ly + OWING_ROW_H + 6
-	end
-	for i = #list + 1, #card.rows do card.rows[i]:Hide() end
-	card:SetHeight(ly + 6)
-	card:ClearAllPoints()
-	card:SetPoint("TOPLEFT", v.scroll.content, "TOPLEFT", PAD, -y)
-	card:Show()
-	return y + ly + 6 + 12
-end
-
 -- Draft card for riders who left within 30s after the summon cast finished without paying (unaccepted).
 local function drawOwing(v, y)
 	local list = dr("LeftUnpaidList")
@@ -1084,6 +1017,79 @@ local function drawBusiness(v, y)
 	g:ClearAllPoints()
 	g:SetPoint("TOPLEFT", v.scroll.content, "TOPLEFT", PAD, -y)
 	return y + (N(g.height) or 0)
+end
+
+-- (left before the summon) Riders who left the group or declined the invite before the summon: a row with
+-- Block (the same block as a rider row's, Drive.Queue DR.BlockLeftEarly) and Dismiss, for 30 minutes.
+-- Nothing is sent to the rider.
+local function pillW(text, min)
+	local lw = N(T.MeasureText(S(text) or "", "sub", "medium")) or 0
+	return math.max(min, math.ceil(lw * 1.15) + 26 + 4)
+end
+
+local function drawLeftEarly(v, y)
+	local list = dr("LeftEarlyList")
+	if type(list) ~= "table" or #list == 0 then
+		if v.leftEarly then v.leftEarly:Hide() end
+		return y
+	end
+	local card = v.leftEarly
+	if not card then
+		card = T.Card(v.scroll.content, SLOT_W, 80, { colour = "card", radius = 14, border = "gold" })
+		card.title = T.Text(card, "sub", "gold", "LEFT", "bold")
+		card.title:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -12)
+		card.title:SetWidth(SLOT_W - 28)
+		card.title:SetText(W.L["Left before the summon"])
+		card.rows = {}
+		v.leftEarly = card
+	end
+	local ly = 36
+	for i, e in ipairs(list) do
+		local row = card.rows[i]
+		if not row then
+			row = CreateFrame("Frame", nil, card)
+			row:SetSize(SLOT_W - 28, OWING_ROW_H)
+			row.title = T.Text(row, "body", "white", "LEFT", "bold")
+			row.title:SetPoint("TOPLEFT", row, "TOPLEFT", 0, -2)
+			row.title:SetWidth(SLOT_W - 28)
+			row.sub = T.Text(row, "caption", "gold", "LEFT", "medium")
+			row.sub:SetPoint("TOPLEFT", row, "TOPLEFT", 0, -20)
+			row.sub:SetWidth(SLOT_W - 28)
+			-- (the two pills lean on each other, so the kit never grows them: each is as wide as its words need)
+			row.block = T.Pill(row, W.L["Block"], "danger", pillW(W.L["Block"], 76), 26)
+			row.block:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 0, 2)
+			safeScript(row.block, "OnClick", function(self)
+				local p = self:GetParent()
+				if p and p.key and dr("BlockLeftEarly", p.key) == true then
+					StateMod.toast(W.Lf("%s won't be served again. Undo it in Blocked.", short(p.name)), "info")
+				end
+				D.Refresh()
+			end)
+			T.Tip(row.block, W.L["Block"], W.L["Won't be served again. Undo it in Blocked."])
+			row.dismiss = T.Pill(row, W.L["Dismiss"], "ghost", pillW(W.L["Dismiss"], 82), 26)
+			row.dismiss:SetPoint("LEFT", row.block, "RIGHT", 8, 0)
+			safeScript(row.dismiss, "OnClick", function(self)
+				local p = self:GetParent()
+				if p and p.key then dr("DismissLeftEarly", p.key) end
+				D.Refresh()
+			end)
+			T.Tip(row.dismiss, W.L["Dismiss"], W.L["Hide this card without blocking."])
+			card.rows[i] = row
+		end
+		row.key, row.name = e.key, e.name
+		row.title:SetText(short(e.name))
+		row.sub:SetText(e.why == "declined" and W.L["declined the invite before the summon"] or W.L["left the group before the summon"])
+		row:ClearAllPoints()
+		row:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -ly)
+		row:Show()
+		ly = ly + OWING_ROW_H + 6
+	end
+	for i = #list + 1, #card.rows do card.rows[i]:Hide() end
+	card:SetHeight(ly + 6)
+	card:ClearAllPoints()
+	card:SetPoint("TOPLEFT", v.scroll.content, "TOPLEFT", PAD, -y)
+	card:Show()
+	return y + ly + 6 + 12
 end
 
 local function drawConsole(v)
