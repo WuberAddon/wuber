@@ -84,6 +84,7 @@ UI\Share.lua
 UI\Minimap.lua
 UI\Rider\Trips.lua
 UI\Rider\Wrapped.lua
+UI\Rider\Shelf.lua
 UI\Settings\Rows.lua
 UI\Settings\Find.lua
 UI\Settings\Pages.lua
