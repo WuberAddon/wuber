@@ -233,7 +233,10 @@ end
 local function place(c)
 	local w, h = layout(c)
 	local WN = W.Mod("UI.WhatsNew")
-	if type(WN) == "table" and type(WN.PlaceBeside) == "function" then return WN.PlaceBeside(c, w, h) end
+	if type(WN) == "table" and type(WN.PlaceBeside) == "function" and WN.PlaceBeside(c, w, h) then return true end
+	-- no free room beside Wuber's windows (a small screen, the window open in the middle): the pop-up waits for room, but the
+	-- card the player asked for (Show my week) shows anyway, at the top centre, above the window
+	if c.which ~= "this" and type(WN) == "table" and type(WN.PlaceBeside) == "function" then return false end
 	c:ClearAllPoints()
 	c:SetPoint("TOP", UIParent, "TOP", 0, -120)
 	return true

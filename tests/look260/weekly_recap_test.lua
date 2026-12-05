@@ -105,9 +105,13 @@ test("weekly recap 2: the first login of the week shows last week's card; closin
 	eq(c.expanded, false, "the pop-up, not yet opened")
 	eq(r:findText("Rides taken: 2")[1], nil, "the lines wait for See my week")
 	ok(r:findText("See my week")[1] ~= nil, "its button says See my week")
+	local left0, top0 = c:GetLeft(), c:GetTop()
 	r:clickOn(c.got)
 	w:advance(1)
 	eq(c.expanded, true, "See my week opened it")
+	-- placed again while up: it stays where it was (it never dodges itself), its top where it was
+	eq(math.floor((c:GetLeft() or 0) + 0.5), math.floor((left0 or 0) + 0.5), "See my week keeps the card where it was")
+	eq(math.floor((c:GetTop() or 0) + 0.5), math.floor((top0 or 0) + 0.5), "its top stays")
 	local lines = lineTexts(r)
 	ok(has(lines, "As a rider"), "the rider block: " .. T.list(lines, " | "))
 	ok(has(lines, "Rides taken: 2"), "rides taken last week")
@@ -325,6 +329,31 @@ test("weekly recap 11: the pop-up's Not now is a real button: a click closes it,
 	w:advance(1)
 	ok(not cardUp(r), "Not now closes it")
 	eq(r.W.db.weekly.seen, THIS, "seen for this week")
+	eq(#w.errors, 0, "no Lua errors")
+	T.clean(w)
+end)
+
+test("weekly recap 12: no free room beside Wuber's windows: the pop-up waits, Show my week still opens the card", function()
+	local w, r = world({ weeklyRecap = false })
+	local WN = r.W.Mod("UI.WhatsNew")
+	local keep = WN.PlaceBeside
+	WN.PlaceBeside = function() return false end -- a small screen with the window open in the middle: no room on either side
+	local M = mod(r)
+	eq(M.Show("last"), false, "the pop-up waits for room")
+	ok(not cardUp(r), "nothing shows")
+	r.W.UI.Toggle(true)
+	w:advance(3)
+	r.W.UI.SelectTab("Trips")
+	w:advance(1)
+	local tr = r.W.UI.trips
+	tr.scrollTarget = tr.scrollMax or 0
+	w:advance(1)
+	r:scrollIntoView(tr.week)
+	w:advance(0.3)
+	r:clickOn(tr.week)
+	w:advance(1)
+	WN.PlaceBeside = keep
+	ok(cardUp(r), "a real click on Show my week opens the card anyway")
 	eq(#w.errors, 0, "no Lua errors")
 	T.clean(w)
 end)

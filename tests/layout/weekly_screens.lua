@@ -49,11 +49,32 @@ local function stage(w)
 	local okc, Coach = pcall(w.Mod, "UI.Coach") -- the first-open marks may be up already: stop them (as the tip card's scene does)
 	if okc and type(Coach) == "table" and type(Coach.stopCoachForNow) == "function" then Coach.stopCoachForNow() end
 	if type(w.UI.Toggle) == "function" then pcall(w.UI.Toggle, false) end
+	-- the window may still be zooming shut (an unfolded scene before this one): gone at once, so the card stands alone
+	local win = type(w.UI.state) == "table" and w.UI.state.win
+	if type(win) == "table" and win.IsShown and win:IsShown() then pcall(win.Hide, win) end
 	for _, name in ipairs({ "UI.WhatsNew", "UI.InFlight" }) do
 		local okm, M = pcall(w.Mod, name)
 		if okm and type(M) == "table" and type(M.Hide) == "function" then pcall(M.Hide) end
 	end
 	holdButton(w)
+end
+
+-- what stands where the card would go, for a failure message: UIParent's size and every one of Wuber's windows that is up
+local function inTheWay(w)
+	local okg, G = pcall(getfenv, w.Mod) -- the client's own globals (the fake game runs each client in its own environment)
+	if not (okg and type(G) == "table") then G = _G end
+	local okd, text = pcall(function()
+	local UIP = rawget(G, "UIParent") or G.UIParent
+	local out = { ("screen %.0fx%.0f"):format(UIP:GetWidth() or 0, UIP:GetHeight() or 0) }
+	for _, name in ipairs({ "WuberFrame", "WuberDriveButton", "WuberDriveMini", "WuberInFlight", "WuberWeeklyCard" }) do
+		local f = rawget(G, name)
+		if type(f) == "table" and f.IsShown and f:IsShown() then
+			out[#out + 1] = ("%s %.0f-%.0f x %.0f-%.0f"):format(name, f:GetLeft() or -1, f:GetRight() or -1, f:GetBottom() or -1, f:GetTop() or -1)
+		end
+	end
+	return " (" .. table.concat(out, "; ") .. ")"
+	end)
+	return okd and text or ""
 end
 
 function X.install(L, W)
@@ -88,7 +109,7 @@ function X.install(L, W)
 		title = "Weekly recap pop-up at login: its title, See my week, Not now",
 		run = function(w)
 			stage(w)
-			if not M.Show("last", demo()) then return "the weekly recap card did not show" end
+			if not M.Show("last", demo()) then return "the weekly recap card did not show" .. inTheWay(w) end
 			return true
 		end,
 		hide = function() M.Hide() restoreStage() end }
@@ -97,7 +118,7 @@ function X.install(L, W)
 		title = "Weekly recap opened by See my week: last week, every rider and driver line",
 		run = function(w)
 			stage(w)
-			if not M.Show("last", demo(), true) then return "the weekly recap card did not show" end
+			if not M.Show("last", demo(), true) then return "the weekly recap card did not show" .. inTheWay(w) end
 			return true
 		end,
 		hide = function() M.Hide() restoreStage() end }
@@ -107,7 +128,7 @@ function X.install(L, W)
 		run = function(w)
 			stage(w)
 			if not M.Show("this", { week = { rides = 0, saved = 0, medals = {}, summons = 0, riders = 0, empty = true } }) then
-				return "the weekly recap card did not show"
+				return "the weekly recap card did not show" .. inTheWay(w)
 			end
 			return true
 		end,

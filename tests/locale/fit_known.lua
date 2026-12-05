@@ -1130,8 +1130,8 @@ return {
 			["whatsnew_list_252/unfolded | WorldMap.lua:1378(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('卡利姆多')",
 			-- (2.6.0) the weekly recap card's lines (tests/layout/weekly_screens.lua, folded only): the same paragraph as the What's new
 			-- card's (T.Para, the game wraps Chinese between characters), cut in the test game, which wraps only at spaces
-			["weekly_list/folded | Weekly.lua:270(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('作为乘客 乘坐次数：~')",
-			["weekly_empty/folded | Weekly.lua:270(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('本周还没有记录。你�~')",
+			["weekly_list/folded | Weekly.lua:273(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('作为乘客 乘坐次数：~')",
+			["weekly_empty/folded | Weekly.lua:273(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('本周还没有记录。你�~')",
 		},
 		zhTW = {
 			["console_open/folded | Build.lua:129(Tokens.lua) text | cut"] = "cut: cut short ('...') ('50s 前往 Undercity')",
