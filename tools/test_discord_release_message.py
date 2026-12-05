@@ -138,5 +138,91 @@ class Body(unittest.TestCase):
         self.assertEqual(subprocess.run(py + ["0.0.1"], capture_output=True).returncode, 1)
 
 
+# The v2.5.2 and v2.5.3 release bodies as published (gh release view vX --json body), cut to the parts that matter here.
+BODY_252 = """# Wuber 2.5.2
+
+This is everything since Wuber 2.5.1 (the v2.5.1 tag), newest first. These changes have passed the automatic tests in the test game; they have not all been tried in the real game yet.
+
+**Upgrading from 2.5.1: a `/reload` is enough.** This update adds no new addon files.
+
+## For drivers
+- **Clickers see their own share without Advanced mode.** A crew member who clicks the portal now sees their own share. (#174)
+
+## For everyone
+- **A public "tp" ask now counts like "summon".** "wtb tp to uc" is a buyer. (#337)
+
+## Already in 2.5.1, missing from its notes
+- **A crew window keeps holding across a /reload.** This shipped in the 2.5.1 download.
+
+## Translations
+- Machine translated; corrections are welcome (see "Translations" in CONTRIBUTING.md).
+
+## Known limits
+- The button changes were measured with the test game's font sizes.
+- In the offline layout check, the first line of the 2.5.2 What's new card is reported cut in Simplified Chinese, because the test game wraps text only at spaces.
+- None of these changes has been tried in the real game yet.
+"""
+
+BODY_253 = """# Wuber 2.5.3
+
+A Clickers tab that works both ways, drivers shared quietly with your guild and group.
+
+### Important
+
+* **Exit the game completely and start it again once.** This update adds new addon files, so `/reload` is not enough.
+
+### New
+
+* **"I need clickers" and "I can click" (everyone):** a Warlock short of clickers presses "I need clickers".
+
+### Fixed
+
+* **Block a rider who left before the summon (drivers):** stays on a card for 30 minutes.
+
+### Behind the scenes
+
+* The layout check now runs on every PR; see tools/pr-checks.sh and commit abc1234.
+
+## Maintainer notes
+
+- Tag v2.5.3 from the release branch after the gate.
+
+### Notes for the maintainer
+
+- Keep it in step with docs/release-notes-2.5.3.md.
+"""
+
+INTERNAL_WORDS = ["test game", "layout check", "offline", "Known limits", "Behind the scenes", "Maintainer",
+                  "maintainer", "Already in", "v2.5.1", "v2.5.3", " tag", "#174", "#337", "PR", "commit",
+                  "pr-checks", ".md", ".sh", "tools/", "gate"]
+
+
+class PlayersOnly(unittest.TestCase):
+    def check(self, body, ver):
+        text = D.build("Wuber " + ver, url(ver), body)
+        words = text.rsplit("\n\nDownload and full notes:", 1)[0]   # the link itself names the tag
+        for word in INTERNAL_WORDS:
+            self.assertNotIn(word, words, "%r in the %s post:\n%s" % (word, ver, text))
+        return text
+
+    def test_2_5_2_body(self):
+        text = self.check(BODY_252, "2.5.2")
+        self.assertIn("Clickers see their own share without Advanced mode", text)
+        self.assertIn('A public "tp" ask now counts like "summon"', text)
+        self.assertIn("/reload", text)
+
+    def test_2_5_3_body(self):
+        text = self.check(BODY_253, "2.5.3")
+        self.assertIn("I need clickers", text)
+        self.assertIn("Block a rider who left before the summon", text)
+        self.assertIn("Exit the game completely", text)
+
+    def test_internal_headings_and_lines(self):
+        self.assertTrue(D.INTERNAL_HEADINGS.match("already in 2.5.1, missing from its notes"))
+        self.assertFalse(D.INTERNAL_HEADINGS.match("for drivers"))
+        self.assertTrue(D.is_internal("Passed in the test game."))
+        self.assertFalse(D.is_internal("**Fixed a thing.** (#12)"))
+
+
 if __name__ == "__main__":
     unittest.main()
