@@ -1,6 +1,6 @@
 -- Wuber Lab (developer only, never ship): AutoLayout2.lua, the second half of the Auto check's rows for the layout check's
 -- screens (see AutoLayout.lua for what they are and how they differ from the layout check's copies): the scenes of
--- tests/layout/sheet_states.lua, gf_b1_screens.lua, f3_j_screens.lua, clickers_offline_screens.lua, rider_wait_screens.lua, dec_n_screens.lua, toast_fit_screens.lua, dec_r_screens.lua, rem_screens.lua, d4_d_screens.lua and gf_b2/gf_d_screens.lua,
+-- tests/layout/sheet_states.lua, gf_b1_screens.lua, f3_j_screens.lua, clickers_offline_screens.lua, rider_wait_screens.lua, dec_n_screens.lua, left_early_screens.lua, toast_fit_screens.lua, dec_r_screens.lua, rem_screens.lua, d4_d_screens.lua and gf_b2/gf_d_screens.lua,
 -- then pay_part (extra_screens.lua's; LAST on purpose: it leaves a ride under way, and a row after it that needs none, the tip
 -- card, would be skipped). lab/AUTO-COVERAGE.md has the table of ids.
 --
@@ -438,6 +438,41 @@ do
 			dropToast()
 			local M = newsOf(L.W())
 			if M then pcall(M.Hide) end
+		end })
+end
+
+---------------------------------------------------------------------------
+-- tests/layout/left_early_screens.lua: the Drive console's "Left before the summon" card (console_left_early)
+---------------------------------------------------------------------------
+
+do
+	screen({ id = "console_left_early", side = "driver", unfold = true,
+		title = "Driver console: open, nobody waiting; one rider left the group and one declined the invite before the summon",
+		need = gate("the Left before the summon card (Drive.Ready DR.LeftEarlyList, the tour's console_closed)", function(W)
+			return type(W.Drive) == "table" and type(W.Drive.LeftEarlyList) == "function" and haveTour("console_closed")
+		end),
+		run = function(w)
+			local r = runOf("console_closed")(w)
+			if r ~= true then return r end
+			local dr = w.Drive
+			local list = {
+				{ key = "cal rider", name = "Cal Rider", at = 0, why = "left" },
+				{ key = "dan moss", name = "Dan Moss", at = 0, why = "declined" },
+			}
+			if shotStub(dr, "LeftEarlyList", function() return list end) == false then return "no shot stub (L.PhotoKit)" end
+			shotStub(dr, "IsOpen", function() return true end)
+			shotStub(dr, "IsPaused", function() return false end)
+			refreshUI(w)
+			-- the row checks itself: the card is up with its title
+			local v = type(w.Driver.ui) == "table" and w.Driver.ui.console
+			local card = type(v) == "table" and v.leftEarly
+			if not (card and card:IsShown()) then return "the console shows no Left before the summon card" end
+			if card.title:GetText() ~= w.L["Left before the summon"] then return "the card title reads: " .. tostring(card.title:GetText()) end
+			return true
+		end,
+		hide = function()
+			local b = tourScreen("console_closed")
+			if b and type(b.hide) == "function" then pcall(b.hide) end
 		end })
 end
 
