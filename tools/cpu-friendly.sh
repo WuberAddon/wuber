@@ -4,7 +4,7 @@
 #   It never raises a priority (a process already at idle or below normal is left as it is).
 # - friendly_wow: 0 when the game (Wow.exe, or WUBER_WOW_EXE) is running. Checked at the start and again before each phase.
 #   WUBER_WOW_RUNNING=1 or 0 overrides the check (the tests use it).
-# - friendly_shards N: the shard count to use (default 8) when the PC is free: at most 8 and never more than the cores; at most 4
+# - friendly_shards N: the shard count a --suite run uses (default 8) when the PC is free: at most 8 and never more than the cores; at most 4
 #   while another full suite holds or waits for the suite lock (friendly_busy); while the game runs at most 2, and never more than
 #   half the cores (so the run stays under about half the CPU), at least 1. Wide mode (--wide, 16 shards) does not come here.
 # - friendly_busy: 0 when another full suite holds or waits for WUBER_SUITE_LOCK (suite_others in tools/suite-guard.sh).
