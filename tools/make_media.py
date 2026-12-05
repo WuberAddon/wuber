@@ -1042,6 +1042,21 @@ def phone_glyph():
     return finish(m, 64, 64)
 
 
+def click_glyph():
+    """64x64 mouse pointer with three short click lines at its tip (the Clickers tab): drawn on
+    the 24 grid with the same 2-unit stroke as the steering wheel, so the tab glyphs match."""
+    m = canvas(64, 64)
+    d = ImageDraw.Draw(m)
+    tx, ty = 8.4, 8.4  # the pointer's tip
+    head = [(tx, ty), (tx + 12.8, ty + 4.8), (tx + 6.8, ty + 6.8), (tx + 4.8, ty + 12.8)]
+    line24(d, head + [head[0]])
+    line24(d, [(tx + 6.8, ty + 6.8), (21.2, 21.2)])  # the tail
+    line24(d, [(tx, ty - 3.4), (tx, 2.6)])  # up
+    line24(d, [(tx - 3.4, ty), (2.6, ty)])  # left
+    line24(d, [(tx - 2.6, ty - 2.6), (tx - 4.3, ty - 4.3)])  # between them
+    return finish(m, 64, 64)
+
+
 def chevron_glyph():
     """64x64 chevron pointing right (design round 1)."""
     m = canvas(64, 64)
@@ -1110,6 +1125,7 @@ TEXTURES = [
     ("speaker", speaker_glyph),
     ("phone_glyph", phone_glyph),
     ("chevron", chevron_glyph),
+    ("click", click_glyph),  # the Clickers tab
 ]
 
 
