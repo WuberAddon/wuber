@@ -748,28 +748,40 @@ function T.Box(fs, frame, opts)
 	T.Fit(fs)
 	return box
 end
--- T.Reserve(pill, texts): sizes the pill's box once for the widest of every label it can show (at build, in the
--- session's language), then locks it: no later SetLabel resizes it, in combat or out. English: the size it was given.
+-- T.Reserve(pill, texts): sizes the pill's box once for the widest of every label it can show (at build, out of a
+-- fight, in the session's language, English too: a click-protected overlay lies on these pills), then locks it: no
+-- later SetLabel resizes it, in combat or out. It grows from its anchor up to the box's largest width (Box.max, once
+-- its host has a width; a width the call site set, or a row placed off it, stands), with T.FIT.reserve to spare: a locked box never gets the game's
+-- own second look (realFit's grow), so it keeps a little room for the game drawing a word wider than measured.
+T.FIT.reserve = 1.03
 function T.Reserve(b, texts)
 	local fs = type(b) == "table" and b.label
 	if type(fs) ~= "table" then return b end
 	local box = fs.wuberBox or T.Box(fs, b)
-	if not box or not Box.on() or type(texts) ~= "table" then
-		if box then box.locked = true end
-		return b
-	end
-	box.locked = nil
-	local wide, at = nil, -1
-	for _, t in ipairs(texts) do
-		local n = T.FitWidth(fs, t)
-		if n > at then wide, at = tostring(t), n end
-	end
-	local keep = fs.wuberText or ""
-	if wide then
-		fs.wuberText = nil
-		fs:SetText(wide)
+	if not box then return b end
+	local fight = type(InCombatLockdown) == "function" and InCombatLockdown()
+	if type(texts) == "table" and not fight and Try(b, "IsProtected") ~= true then
+		box.locked = nil
+		Box.pad(fs, box)
+		local need = 0
+		for _, t in ipairs(texts) do need = math.max(need, tonumber((T.FitWidth(fs, t))) or 0) end
+		local width = tonumber((Try(b, "GetWidth"))) or box.min
+		local want = math.ceil(need * T.FIT.reserve + box.pad)
+		if want > width and not Box.pinned(b, "LEFT", "RIGHT") and (box.free or not Box.leans(b)) then
+			-- (a host not laid out yet has no width: the words decide, unless the site set the width itself)
+			local pw = tonumber((Try(Try(b, "GetParent"), "GetWidth"))) or 0
+			local most = pw > 0 and Box.max(box) or (box.keep and box.min) or box.max or want
+			local to = math.min(want, most)
+			if to > width then
+				Box.size(box, "SetWidth", to)
+				box.min, width = to, to
+			end
+		end
+		fs.wuberBoxRoom = math.max(1, width - box.pad)
+		if fs.wuberRoom then fs.wuberRoom = fs.wuberBoxRoom end
 	end
 	box.locked = true
+	local keep = fs.wuberText or ""
 	fs.wuberText = nil
 	fs:SetText(keep)
 	return b
