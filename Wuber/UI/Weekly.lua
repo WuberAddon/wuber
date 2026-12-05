@@ -1,14 +1,16 @@
 -- Module: UI.Weekly
--- Purpose: the weekly recap card (2.6.0): once a week, on the first login after Monday 00:00 (local time), a card with the
---   week before: for riders the rides taken, time saved, top driver and medals earned; for drivers the summons done, riders
+-- Purpose: the weekly recap card (2.6.0): once a week, on the first login after Monday 00:00 (local time), a pop-up (its
+--   title, [See my week], [Not now]; the What's new card's two steps) that opens to the week before: for riders the rides taken, time saved, top driver and medals earned; for drivers the summons done, riders
 --   served and title progress. Never in combat, in an instance, on a ride, on a flight or while summoning. The Trips tab's
 --   Show my week button opens the same card for this week so far. Settings, Riding, "Weekly recap" (on by default) turns
 --   the pop-up off; the button still works.
--- API: Mod.Lines, Mod.Due, Mod.Show, Mod.Hide, Mod.Card, Mod.Shown, Mod.Block, Mod.Note, Mod.Button, Mod.KEEP
+-- API: Mod.Lines, Mod.Due, Mod.Show, Mod.Expand, Mod.Hide, Mod.Card, Mod.Shown, Mod.Block, Mod.Note, Mod.Button, Mod.KEEP
 --   Lines(week, rank) -> the card's lines (headings and rows; only what Wuber can back). Due() -> the time inside the week
---   whose card is due now, or nil (an empty week is marked seen quietly). Show(which[, demo]) shows the card: "last" (the
---   week before this one) or "this" (this week so far); demo = { week, rank } gives the numbers instead (the layout sweep's
---   scene); true when it shows. Block() -> the first rule that holds the pop-up back.
+--   whose card is due now, or nil (an empty week is marked seen quietly). Show(which[, demo[, expanded]]) shows the card:
+--   "last" (the week before this one: the pop-up, unless expanded) or "this" (this week so far, opened at once: the
+--   player asked); demo = { week, rank } gives the numbers instead (the layout sweep's scenes); true when it shows.
+--   Expand(): [See my week] opens the pop-up to the lines and one button, [Got it]. [Not now], [Got it] and the x all count
+--   as seen. Block() -> the first rule that holds the pop-up back.
 --   Note() records this character's verified summon count for this week (the per-week bucket). Button(parent) -> the
 --   Show my week button (UI.Rider.Trips places it).
 -- Internals: rankFor, bucket, prune, buildCard, layout, place, close, try, schedule
@@ -33,7 +35,7 @@ local safeScript = KitMod.safeScript
 local T = W.Theme
 local N, S = W.Num, W.Str
 
-local K = { W = 300, PAD = 16, TOP = 56, FOOT = 70, MINH = 120, FIRST = 4, RETRY = 10, SLOW = 30, TRIES = 60, WATCH = 1 }
+local K = { W = 300, PAD = 16, TOP = 56, FOOT = 70, LINK = 30, MINH = 120, FIRST = 4, RETRY = 10, SLOW = 30, TRIES = 60 }
 Mod.KEEP = 8
 
 local st = { pending = nil, which = nil, tries = 0, waiting = false }
@@ -215,8 +217,9 @@ end
 ---------------------------------------------------------------------------
 
 local function layout(c)
-	local texth = tonumber(c.text.paraH) or N(c.text:GetHeight()) or 0
-	local h = math.max(K.MINH, K.TOP + texth + 8 + K.FOOT)
+	local texth = c.expanded and (tonumber(c.text.paraH) or N(c.text:GetHeight()) or 0) or 0
+	local foot = c.expanded and K.FOOT or (K.FOOT + K.LINK) -- the pop-up has the link "Not now" under its button
+	local h = math.max(K.MINH, K.TOP + texth + (c.expanded and 8 or 0) + foot)
 	c:SetSize(K.W, h)
 	c.sheet:SetSize(K.W, h)
 	c.sheet:ClearAllPoints()
@@ -265,7 +268,11 @@ local function buildCard()
 	c.sheet = sc
 	c.title, c.close = sc.title, sc.close
 	c.text = T.Para(sc.body, "sub", "white", K.W - 2 * K.PAD)
-	c.got = sc:MainButton(W.L["Got it"], close, W.L["Hide this card."])
+	-- the pop-up is a title and two buttons: [See my week] opens the lines, [Not now] closes it as seen; opened, the one button is
+	-- [Got it]. c.got is the main button in both.
+	c.got = sc:MainButton(W.L["See my week"], function() Mod.Expand() end, W.L["Show your rides, summons and medals of last week."])
+	c.notNow = sc:Link(W.L["Not now"], close, W.L["Hide this card until next week."])
+	c.linkSlot = sc.card.linkBtn
 	T.Press(c.close)
 	safeScript(c.close, "OnClick", close)
 	T.Tip(c.close, W.L["Close"], W.L["Hide this card."])
@@ -275,6 +282,27 @@ local function buildCard()
 	return c
 end
 function Mod.Card() return card or buildCard() end
+
+-- the card as the pop-up (title, [See my week], [Not now]) or opened (the lines, [Got it])
+local function setMode(c, expanded)
+	c.expanded = expanded and true or false
+	if c.expanded then
+		c.text:Show()
+		c.got:SetLabel(W.L["Got it"])
+		safeScript(c.got, "OnClick", close)
+		T.Tip(c.got, W.L["Got it"], W.L["Hide this card."])
+		if c.linkSlot then c.linkSlot:Hide() end
+		c.sheet.card.linkBtn = nil
+	else
+		c.text:Hide()
+		c.got:SetLabel(W.L["See my week"])
+		safeScript(c.got, "OnClick", function() Mod.Expand() end)
+		T.Tip(c.got, W.L["See my week"], W.L["Show your rides, summons and medals of last week."])
+		c.sheet.card.linkBtn = c.linkSlot
+		if c.linkSlot then c.linkSlot:Show() end
+	end
+	if c.sheet.card.layFoot then c.sheet.card.layFoot() end
+end
 function Mod.Shown() return card ~= nil and card:IsShown() == true end
 
 -- the lines as the card's words: each heading starts a block, its rows under it, a blank line between blocks
@@ -295,7 +323,7 @@ end
 
 -- Show("last" | "this"): the card for the week before this one, or for this week so far (no rules checked: the button
 -- and the tests use it); true when it shows
-function Mod.Show(which, demo)
+function Mod.Show(which, demo, expanded)
 	which = which == "last" and "last" or "this"
 	local wk, rank
 	if type(demo) == "table" then wk, rank = demo.week, demo.rank else wk, rank = weekFor(which) end
@@ -306,7 +334,7 @@ function Mod.Show(which, demo)
 	c.sheet:SetTitle(which == "last" and W.L["Your week on Wuber"] or W.L["This week so far"])
 	c.lines = Mod.Lines(wk, rank)
 	c.text:SetPara(words(c.lines))
-	c.text:Show()
+	setMode(c, which == "this" or expanded == true)
 	if not place(c) then
 		hideNow()
 		return false
@@ -315,6 +343,14 @@ function Mod.Show(which, demo)
 		c.sheet:Open()
 		c:Show()
 	end
+	return true
+end
+
+-- [See my week]: the same card, now with the lines and one button, [Got it]
+function Mod.Expand()
+	if not (card and card:IsShown()) or card.expanded then return false end
+	setMode(card, true)
+	place(card)
 	return true
 end
 

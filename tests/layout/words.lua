@@ -17,6 +17,11 @@ Words.TABLE = {
 	{ "Card",    "^tipcard",      12, 12 },
 	{ "Reading", "^whatsnew_list", 150, 150 }, -- the list the pop-up's [See what's new] opens: a page you chose to read (the 20 rewrites, W-20)
 	{ "Card",    "^whatsnew",     12, 12 },
+	-- (2.6.0) the weekly recap: opened (by [See my week] or the Trips tab's Show my week) it is a page you chose to read; the
+	-- pop-up that opens by itself is a card (its title, [See my week], [Not now]), as the What's new card's
+	{ "Reading", "^weekly_list",  150, 150 },
+	{ "Reading", "^weekly_empty", 150, 150 },
+	{ "Card",    "^weekly",       12, 12 },
 	{ "Card",    "^bird",         12, 12 },
 	{ "Card",    "^inflight",     12, 12 },
 	{ "Card",    "^rank_card",    12, 12 },

@@ -33,9 +33,12 @@ local META = {
 		{ id = "Show my week <Button> @Weekly.lua", file = "Weekly.lua", screen = "simple_trips" },
 		{ id = "Show my week <Button> @Weekly.lua", file = "Weekly.lua", screen = "trips_cue" },
 		{ id = "Show my week <Button> @Weekly.lua", file = "Weekly.lua", screen = "trips_empty" },
-		-- (2.6.0) the weekly recap card's Got it and close (tests/look260/weekly_recap_test.lua 2 and 10 click them)
-		{ id = "Got it <Button> @Weekly.lua", file = "Weekly.lua", screen = "weekly" },
+		-- (2.6.0) the weekly recap card's See my week, Not now, Got it and close (tests/look260/weekly_recap_test.lua 2, 10 and 11 click them)
+		{ id = "See my week <Button> @Weekly.lua", file = "Weekly.lua", screen = "weekly" },
+		{ id = "Not now <Button> @Weekly.lua", file = "Weekly.lua", screen = "weekly" },
 		{ id = "[circle] <Button> @Weekly.lua", file = "Weekly.lua", screen = "weekly" },
+		{ id = "Got it <Button> @Weekly.lua", file = "Weekly.lua", screen = "weekly_list" },
+		{ id = "[circle] <Button> @Weekly.lua", file = "Weekly.lua", screen = "weekly_list" },
 		{ id = "Got it <Button> @Weekly.lua", file = "Weekly.lua", screen = "weekly_empty" },
 		{ id = "[circle] <Button> @Weekly.lua", file = "Weekly.lua", screen = "weekly_empty" },
 	},

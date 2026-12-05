@@ -1,7 +1,7 @@
 -- Layout scenes for the weekly recap card (UI.Weekly, 2.6.0). Installed by tests/layout/extra_screens.lua at its end
 -- (X.install calls this file's install), so it works alone (--screen weekly) and inside a whole sweep.
---   weekly       the pop-up for last week with every line a rider and a driver can have (demo numbers, never saved), as it
---                comes at login: the Wuber window closed
+--   weekly       the pop-up as it comes at login (its title, [See my week], [Not now]): the Wuber window closed
+--   weekly_list  the pop-up opened by [See my week]: every line a rider and a driver can have (demo numbers, never saved)
 --   weekly_empty the Show my week card for a week with nothing in it yet
 -- The tour's reset between screens (L.PhotoReset) is wrapped once so the card never stays up into the next screen.
 -- Returns install(L, W): adds the screens, returns the ids it added.
@@ -54,7 +54,7 @@ function X.install(L, W)
 		return d
 	end
 	L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = { id = "weekly", side = "rider",
-		title = "Weekly recap card: last week, every rider and driver line, beside the phone",
+		title = "Weekly recap pop-up at login: its title, See my week, Not now",
 		run = function(w)
 			stage(w)
 			if not M.Show("last", demo()) then return "the weekly recap card did not show" end
@@ -62,6 +62,15 @@ function X.install(L, W)
 		end,
 		hide = function() M.Hide() end }
 	added[#added + 1] = "weekly"
+	L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = { id = "weekly_list", side = "rider",
+		title = "Weekly recap opened by See my week: last week, every rider and driver line",
+		run = function(w)
+			stage(w)
+			if not M.Show("last", demo(), true) then return "the weekly recap card did not show" end
+			return true
+		end,
+		hide = function() M.Hide() end }
+	added[#added + 1] = "weekly_list"
 	L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = { id = "weekly_empty", side = "rider",
 		title = "Weekly recap card from Show my week, nothing yet this week",
 		run = function(w)
