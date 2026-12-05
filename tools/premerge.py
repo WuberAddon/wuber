@@ -149,7 +149,13 @@ def regen_known(wt, jobs, tmp):
         raise Stop(2, "the languages pass fails on the merged tree and names no entry to take off or rekey: a real layout problem (%s)"
                    % os.path.join(tmp, "languages-1.txt"))
     merge_driver.write(path, new)
-    say("fit_known.lua: %d entries taken off (now fit), %d rekeyed (line moved); checking again" % (off, rekeyed))
+    say("fit_known.lua: %d entries taken off (now fit), %d rekeyed (line moved)" % (off, rekeyed))
+    # the pass's only problems were the entries that now fit, all taken off: no second pass needed
+    m_all = re.search(r"([0-9]+) problems,", report)
+    m_fit = re.search(r"problems per kind: now-fits=([0-9]+)$", report, re.M)
+    if m_all and m_fit and int(m_all.group(1)) == int(m_fit.group(1)) == off:
+        return True
+    say("fit_known.lua: other problems were reported too; checking again")
     rc, _ = languages_pass(wt, jobs, os.path.join(tmp, "languages-2.txt"))
     if rc != 0:
         raise Stop(2, "the languages pass still fails after the fit_known update (%s)" % os.path.join(tmp, "languages-2.txt"))
@@ -218,6 +224,8 @@ def main(argv):
     ap.add_argument("--no-push", action="store_true")
     ap.add_argument("--jobs", type=int, default=8)
     ap.add_argument("--check", action="store_true")
+    ap.add_argument("--ours-rev", help="replay: merge into this commit instead of origin/<head> (implies --no-push)")
+    ap.add_argument("--theirs-rev", help="replay: merge this commit instead of origin/<base>")
     a = ap.parse_args(argv[1:])
     if not a.pr and not (a.head and a.base):
         ap.error("give a PR number, or --head and --base")
@@ -231,9 +239,14 @@ def main(argv):
     if head in ("main", "master") or base == head:
         raise Stop(1, "bad branches: head %s, base %s" % (head, base))
     driver_setup.configure(repo)
-    git(repo, "fetch", "--quiet", "origin", "+refs/heads/%s:refs/remotes/origin/%s" % (head, head),
-        "+refs/heads/%s:refs/remotes/origin/%s" % (base, base))
-    ours, theirs = "origin/" + head, "origin/" + base
+    if a.ours_rev or a.theirs_rev:
+        if not (a.ours_rev and a.theirs_rev):
+            raise Stop(1, "--ours-rev and --theirs-rev go together")
+        ours, theirs, a.no_push = a.ours_rev, a.theirs_rev, True
+    else:
+        git(repo, "fetch", "--quiet", "origin", "+refs/heads/%s:refs/remotes/origin/%s" % (head, head),
+            "+refs/heads/%s:refs/remotes/origin/%s" % (base, base))
+        ours, theirs = "origin/" + head, "origin/" + base
     if a.check:
         rc, out = run(["git", "merge-tree", "--write-tree", "--name-only", "--no-messages", ours, theirs], repo, check=False)
         if rc == 0:

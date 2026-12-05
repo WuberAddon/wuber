@@ -111,9 +111,16 @@ class Recorded(unittest.TestCase):
         merged = D.merge_fit_known(c["base"], c["ours"], c["theirs"])
         self.assertEqual(merged, c["driver"], "the driver's output is the file the languages pass was recorded on")
         fixed, off, rekeyed = D.apply_languages_report(merged, c["languages.txt"])
-        self.assertGreater(rekeyed, 0)
-        self.assertEqual(known_entries(fixed), known_entries(c["hand"]),
-                         "the same entries and reasons as the hand fix after two fix jobs (union, languages pass, a zhTW entry taken off)")
+        # the pass on the merged tree found 2 entries that now fit (taken off) and 115 whose source line only moved
+        # (rekeyed: the gate counts a moved line, the fix job rekeyed 17 of them by hand and left 98 stale)
+        self.assertEqual((off, rekeyed), (2, 115))
+
+        def loose(entries):
+            return {(loc, D.loose(k), why) for loc, k, why in entries}
+        self.assertEqual(loose(known_entries(fixed)), loose(known_entries(c["hand"])),
+                         "the same entries and reasons as the hand fix of two fix jobs (union, languages pass, a zhTW entry taken off), "
+                         "line numbers aside")
+        self.assertEqual(len(known_entries(fixed)), len(known_entries(c["hand"])))
         # the file stays loadable Lua of the same shape
         self.assertTrue(fixed.rstrip().endswith("}"))
 
