@@ -134,7 +134,11 @@ local function buildDone(body)
 	av.art:SetPoint("CENTER", av, "CENTER")
 	s.avatar = av
 	rate.q = T.Text(rate, "title", "white", "CENTER", "bold")
-	rate.q:SetPoint("TOP", rate, "TOP", 0, -42)
+	-- (2.6.0, text fit F5; plan 3.1) the question hangs 8 under the crest's real bottom edge, not at a typed -42 from the card's
+	-- top that assumed the 68 px art (T.Stack anchored to the picture's edge)
+	s.rateStack = T.Stack(av, { edge = "BOTTOM", point = "TOP", top = 8 })
+	s.rateStack:Add(rate.q)
+	s.rateStack:Layout()
 	rate.q:SetWidth(INNER - 30)
 	Try(rate.q, "SetWordWrap", true)
 	Try(rate.q, "SetMaxLines", 2)
