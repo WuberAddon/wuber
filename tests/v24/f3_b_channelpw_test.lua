@@ -96,9 +96,9 @@ test("v24 f3b: no SetChannelPassword on this client leaves things alone and does
 	T.clean(w)
 end)
 
--- Channel slot (section 9): a swap exchanges two channels, so Wuber only ever swaps its own channel with the game
--- channel right after it (tests/look260/channel_slot_test.lua). The fake game's swap of two game channels, which
--- Wuber leaves alone:
+-- Channel slot (section 9): a swap exchanges two channels, so Wuber only ever swaps its own channel with the channel
+-- right after it, of any kind, while a game channel sits after ours (tests/look260/channel_slot_test.lua). The fake
+-- game's swap of two game channels, which Wuber leaves alone:
 test("v24 f3b: the fake game's channel swap exchanges two slots", function()
 	local w = T.newWorld()
 	local r = T.rider(w, T.TESTCHAR, { spot = "Ratchet" })

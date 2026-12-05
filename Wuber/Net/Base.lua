@@ -648,10 +648,11 @@ end
 
 -- When one of the game's channels has a number above ours, moves ours up one place at a time
 -- (C_ChatInfo.SwapChatChannelsByChannelIndex with the next channel up) until it is past them:
--- the game's channels each go back one place, in their own order, to where they would be
--- without us. Never moves a channel that is not the game's past ours, nor ours past a channel
--- of the player's that sits after the game's. Without the swap nothing is done: leaving and
--- joining again would take the same lowest free number.
+-- every channel it passes (the game's, and any of the player's sitting between ours and the
+-- last of the game's) goes back one place, in its own order, to where it would be without us.
+-- Never moves ours past a channel of the player's that sits after the last of the game's.
+-- Without the swap nothing is done: leaving and joining again would take the same lowest free
+-- number.
 local slotSwaps, moving = 0, false
 local function keepAfterGame()
 	if moving then return end
