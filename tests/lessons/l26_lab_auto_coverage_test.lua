@@ -56,13 +56,47 @@ local function dbText(c)
 	return table.concat(out)
 end
 -- everything this window sent into the world so far (addon messages, whispers, chat lines, invites)
-local function sentBy(w, name)
+-- where each sent-log stands now, so a failure can name what was sent after it
+local SENT_LOGS = { "addonLog", "whispers", "chatPosts", "invites" }
+local function sentMarks(w)
+	local m = {}
+	for _, k in ipairs(SENT_LOGS) do m[k] = #(w[k] or {}) end
+	return m
+end
+-- Wuber's own guild and group ping (Net.GroupRoute: a Q or K on GUILD, PARTY or RAID, every few minutes with a random
+-- jitter) sent in the tick the check ended in: the tour holds W.SendRoute while it runs, so such a ping went out after
+-- the senders were put back, not from the check (where it lands depends on the C library's rand: Linux CI vs Windows)
+local function routePingAfter(k, e, endAt)
+	return k == "addonLog" and endAt and (e.at or 0) >= endAt
+		and (e.chatType == "GUILD" or e.chatType == "PARTY" or e.chatType == "RAID")
+		and type(e.text) == "string" and (e.text:find("^Q~") or e.text:find("^K~")) and true or false
+end
+local function sentDuring(w, name, marks, endAt)
 	local n = 0
-	for _, e in ipairs(w.addonLog or {}) do if e.from == name then n = n + 1 end end
-	for _, e in ipairs(w.whispers or {}) do if e.from == name then n = n + 1 end end
-	for _, e in ipairs(w.chatPosts or {}) do if e.from == name then n = n + 1 end end
-	for _, e in ipairs(w.invites or {}) do if e.from == name then n = n + 1 end end
+	for _, k in ipairs(SENT_LOGS) do
+		local log = w[k] or {}
+		for i = (marks[k] or 0) + 1, #log do
+			local e = log[i]
+			if e.from == name and not routePingAfter(k, e, endAt) then n = n + 1 end
+		end
+	end
 	return n
+end
+local function sentList(w, name, marks, endAt)
+	local out = {}
+	for _, k in ipairs(SENT_LOGS) do
+		local log = w[k] or {}
+		for i = (marks[k] or 0) + 1, #log do
+			local e = log[i]
+			if e.from == name and not routePingAfter(k, e, endAt) then
+				local bits = {}
+				for f, v in pairs(e) do if type(v) ~= "table" and type(v) ~= "function" then bits[#bits + 1] = f .. "=" .. tostring(v):sub(1, 80) end end
+				table.sort(bits)
+				out[#out + 1] = k .. "{" .. table.concat(bits, ", ") .. "}"
+			end
+		end
+	end
+	return #out == 0 and "none" or table.concat(out, " | ")
 end
 
 local function client(w, name)
@@ -226,13 +260,16 @@ for part = 1, AUTO_PARTS do
 			if type(lg) == "table" then for _, k in ipairs({ "seen", "open", "rivals", "wreq", "wdec" }) do if type(lg[k]) == "table" then lg[k] = {} end end end
 		end
 		noClock()
-		local before, sent, drivers, ride, db = dbText(c), sentBy(w, "Anita Lift"), W.drivers, W.ride, W.db
+		local before, drivers, ride, db = dbText(c), W.drivers, W.ride, W.db
+		local sentAt = sentMarks(w)
 		local sendTo, invite, toast, drivePlan = W.SendTo, W.Invite, W.UI.Toast, W.Drive.Plan
 		local started, why = L.AutoStart({ words = ids })
 		ok(started, "the Auto check started: " .. tostring(why))
 		if not started then return end
+		local endAt
 		for _ = 1, 3000 do
 			if not L.AutoRunning() then break end
+			endAt = w.time
 			w:advance(1)
 		end
 		ok(not L.AutoRunning(), "the Auto check reached its end")
@@ -278,7 +315,7 @@ for part = 1, AUTO_PARTS do
 		end
 		eq(#problems, 0, #problems .. " problems: " .. list(problems, " | "))
 		-- nothing sent, nothing saved, every stub put back
-		eq(sentBy(w, "Anita Lift") - sent, 0, "messages, whispers, chat lines or invites sent during the Auto check")
+		eq(sentDuring(w, "Anita Lift", sentAt, endAt), 0, "messages, whispers, chat lines or invites sent during the Auto check: " .. sentList(w, "Anita Lift", sentAt, endAt))
 		noClock()
 		eq(dbText(c), before, "WuberDB after the Auto check")
 		ok(W.drivers == drivers and W.ride == ride and W.db == db, "W.drivers, W.ride and W.db are the same tables as before")
