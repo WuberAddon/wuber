@@ -2,7 +2,7 @@
 -- Purpose: Favourites, watched destinations, hidden drivers, "your usual", and the FAV_ONLINE /
 --   WATCH_HIT toasts (sets Net.Beacons.noteOnline).
 -- API: W.WatchKey, W.IsFav, W.ToggleFav, W.IsWatched, W.ToggleWatch, W.HideDriver,
---   W.ShowAllDrivers, W.Usual, NETK.{TOAST_GAP}
+--   W.ShowAllDrivers, W.Usual, NETK.{TOAST_GAP, FAV_GAP}
 -- Internals: db
 -- Uses: Net.Base
 -- Later: (none)
@@ -23,6 +23,10 @@
 -- never in combat (held until it ends), a WATCH_HIT 6 s after a FAV_ONLINE (one toast at a
 -- time), and each driver (per destination, for watch) at most once per 10 min, kept in
 -- W.db.toastAt with time() so a /reload doesn't repeat them.
+-- (2.6.0) FAV_ONLINE: at most once per driver every 2 hours (NETK.FAV_GAP), never inside an
+-- instance (dropped there, not held: nothing is stamped), and only while Settings > Riding >
+-- "Favourite drivers online" is on (W.db.favOnline ~= false, on by default). Built only from
+-- the beacons Wuber already hears: nothing new is sent.
 
 local _, W = ...
 local Mod = W.Module("Net.Favourites", { "Net.Base" })
@@ -32,14 +36,20 @@ local NETK, clock, now = BaseMod.NETK, BaseMod.clock, BaseMod.now
 local num = W.Num
 
 NETK.TOAST_GAP = 600
+NETK.FAV_GAP = 7200 -- (2.6.0) a favourite online: at most once per driver every 2 hours
 local pendingFav, pendingWatch = {}, {}
 local toastTimer, toastCombat = false, false
 
 local function db() return W.db or W.InitDB() end
 
-local function recent(what)
+local function recent(what, gap)
 	local t = num(db().toastAt[what])
-	return t ~= nil and clock() - t < NETK.TOAST_GAP and clock() >= t
+	return t ~= nil and clock() - t < (gap or NETK.TOAST_GAP) and clock() >= t
+end
+
+-- (2.6.0) whether a favourite online toast may show now: the setting is on and the player is not in an instance
+local function favToastsOn(d0)
+	return d0.favOnline ~= false and not W.InInstance()
 end
 
 local function byPrice(a, b)
@@ -70,9 +80,10 @@ local function flushToasts()
 		if type(t) ~= "number" or stamp - t > 86400 or t > stamp + 60 then d0.toastAt[what] = nil end
 	end
 	local favs, seen = {}, {}
+	local favOn = favToastsOn(d0)
 	for key in pairs(pendingFav) do
 		local d = W.drivers[key]
-		if d and d.state == "open" and W.IsFav(key) and not W.IsHidden(key) and not recent("fav:" .. key) then
+		if favOn and d and d.state == "open" and W.IsFav(key) and not W.IsHidden(key) and not recent("fav:" .. key, NETK.FAV_GAP) then
 			favs[#favs + 1] = d
 			seen[key] = true
 			d0.toastAt["fav:" .. key] = stamp
@@ -119,7 +130,7 @@ BeaconsMod.noteOnline = function(d, was)
 	local d0 = db()
 	local queued = false
 	local wasOnline = was and was.listed and was.state ~= "paused"
-	if not wasOnline and d0.favs[d.key] then
+	if not wasOnline and d0.favs[d.key] and d0.favOnline ~= false then
 		pendingFav[d.key] = true
 		queued = true
 	end
