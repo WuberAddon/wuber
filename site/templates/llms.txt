@@ -9,6 +9,7 @@ Current version: {{version}}. Licence: GPL-3.0-only. Made by fans; not affiliate
 - Install guide: {{base}}download/
 - Source code: {{github}}
 - Discord: {{discord}}
+- Live stream (YouTube): {{live}}
 
 ## Commands
 - `/wuber` or `/ride`: open or close Wuber

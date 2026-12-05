@@ -16,7 +16,7 @@ Python 3.8+, standard library only. To look at it the way GitHub serves it (unde
 
 | Path | What |
 |---|---|
-| `site.json` | The base URL (change `base_url` to move the site to its own domain; every canonical, sitemap and social link follows), the CurseForge, Discord and GitHub links, the theme colour. `other_stores` is the slot for Wago or WowUp: add `{"name": "Wago", "url": "..."}` once Wuber is really listed there and the install card shows a button for it. |
+| `site.json` | The base URL (change `base_url` to move the site to its own domain; every canonical, sitemap and social link follows), the CurseForge, Discord, GitHub and YouTube (channel and live stream) links, the theme colour. `other_stores` is the slot for Wago or WowUp: add `{"name": "Wago", "url": "..."}` once Wuber is really listed there and the install card shows a button for it. |
 | `templates/base.html` | The page frame: head, meta and social tags, header, footer. |
 | `templates/install.html` | The install card at the end of every guide (`{{install}}` in a page). |
 | `templates/llms.txt` | The summary for AI search tools, written to `/llms.txt`. |
