@@ -4754,6 +4754,54 @@ end
 
 local function other(t, p) return t.a == p and t.b or t.a end
 
+-- (Wuber Eats E4) p drags an item into trade slot (1-6): t.items[p.name][slot] = { id, count } (id nil empties the slot).
+-- p sees TRADE_PLAYER_ITEM_CHANGED (slot), the other side TRADE_TARGET_ITEM_CHANGED (slot). GetTradePlayerItemInfo /
+-- GetTradeTargetItemInfo / GetTradePlayerItemLink read them (names from H.CONJURED). A completed trade moves them between
+-- the two bags (moveTradeItems); a cancelled one moves nothing.
+function World:tradeItem(p, slot, id, count)
+	p = p.player or p
+	local t = p.trade
+	if not t then return false end
+	t.items = t.items or {}
+	t.items[p.name] = t.items[p.name] or {}
+	t.items[p.name][slot] = id and { id = id, count = count or 1 } or nil
+	local o = other(t, p)
+	if p.client and p.client.alive then p.client:fire("TRADE_PLAYER_ITEM_CHANGED", slot) end
+	if o.client and o.client.alive then o.client:fire("TRADE_TARGET_ITEM_CHANGED", slot) end
+	return true
+end
+
+-- the items of a completed trade change bags at once (GetItemCount reads the new counts); BAG_UPDATE and
+-- BAG_UPDATE_DELAYED come 0.3 s later, with the money. Nothing happens for a trade without items (the older tests).
+local function moveTradeItems(self, t)
+	if type(t.items) ~= "table" then return end
+	local moved = false
+	for _, giver in ipairs({ t.a, t.b }) do
+		local taker = other(t, giver)
+		for _, it in pairs(t.items[giver.name] or {}) do
+			giver.bag, taker.bag = giver.bag or {}, taker.bag or {}
+			local n = math.min(giver.bag[it.id] or 0, it.count)
+			if n > 0 then
+				local left = (giver.bag[it.id] or 0) - n
+				giver.bag[it.id] = left > 0 and left or nil
+				taker.bag[it.id] = (taker.bag[it.id] or 0) + n
+				moved = true
+			end
+		end
+	end
+	if not moved then return end
+	for _, x in ipairs({ t.a, t.b }) do
+		local c = x.client
+		if c and c.alive then
+			self:after(0.3, function()
+				if not c.alive then return end
+				c:fire("BAG_UPDATE", 0)
+				c:fire("BAG_UPDATE_DELAYED")
+			end, c, "trade items")
+		end
+	end
+end
+
 function World:tradeMoney(p, copper)
 	p = p.player or p
 	local t = p.trade
@@ -4785,6 +4833,7 @@ local function tradeAcceptRecorded(self, t, p, o)
 	local gain = { [p] = t.money[o.name] - t.money[p.name], [o] = t.money[p.name] - t.money[o.name] }
 	p.trade, o.trade = nil, nil
 	self.trades = self.trades + 1
+	moveTradeItems(self, t)
 	for _, x in ipairs({ p, o }) do
 		local c = x.client
 		if c and c.alive then
@@ -4822,6 +4871,7 @@ function World:tradeAccept(p)
 	o.money = o.money + t.money[p.name] - t.money[o.name]
 	p.trade, o.trade = nil, nil
 	self.trades = self.trades + 1
+	moveTradeItems(self, t)
 	if real then
 		-- "real": the window closes, then "Trade complete.", then the purse a moment later;
 		-- "closeMoneyLine": the window closes, the purse changes, the line comes last
@@ -6679,8 +6729,29 @@ function World:addClient(name, opts)
 			client:fire("ADDON_ACTION_FORBIDDEN", client:callerAddon(), "UNKNOWN()") -- (REC trade.forbidden.func, 7 of 7)
 		end,
 	}
-	env.GetTradePlayerItemInfo = function() return nil end
-	env.GetTradeTargetItemInfo = function() return nil end
+	-- (Wuber Eats E4) the items World:tradeItem put in the window: name, texture, count, quality, isUsable, enchantment
+	local function tradeSlot(of, slot)
+		local t = p.trade
+		local who = t and (of == "player" and p or other(t, p))
+		local it = who and t.items and t.items[who.name] and t.items[who.name][tonumber(slot) or 0]
+		if not it then return nil end
+		return it, H.CONJURED[it.id] or ("item " .. it.id)
+	end
+	env.GetTradePlayerItemInfo = function(slot)
+		local it, name = tradeSlot("player", slot)
+		if not it then return nil end
+		return name, 132794, it.count, 1, true, nil
+	end
+	env.GetTradeTargetItemInfo = function(slot)
+		local it, name = tradeSlot("target", slot)
+		if not it then return nil end
+		return name, 132794, it.count, 1, true, nil
+	end
+	env.GetTradePlayerItemLink = function(slot)
+		local it, name = tradeSlot("player", slot)
+		if not it then return nil end
+		return "|cffffffff|Hitem:" .. it.id .. "::::::::60:::::|h[" .. name .. "]|h|r"
+	end
 	env.InitiateTrade = function(unit)
 		local u = client:unit(unit)
 		w.tradeOpens = (w.tradeOpens or 0) + 1
