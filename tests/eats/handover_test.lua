@@ -1,8 +1,8 @@
 -- Wuber Eats E4, the hand-over by hand and the delivery proof (Wuber/Eats/Handover.lua, Wuber/UI/Eats/Handover.lua), two
 -- windows with the trade events in the "real" order: the by-hand lines on both sides (the Mage: "Right-click %s's
 -- portrait, then Trade."; the buyer: "Type %s" with the fee; Wuber never touches the money box), the ticks for the rows
--- the trade window can read, the delivery proof (the trade with the order's other party closed AND the bag count
--- changed), the buyer's "I got it" when nothing can be read, MarkDelivered once per order id, and the refused trade
+-- the trade window can read, the delivery proof (the trade with the order's other party completed by the game's own
+-- line with goods in it, or closed with the bag count changed), the buyer's "I got it" when nothing can be read, MarkDelivered once per order id, and the refused trade
 -- (design U8: "The game refused the trade" with Try again / Cancel, the Mage's only).
 -- Loaded by tests/run.lua with its helper table T; lua tests/run.lua "eats handover"
 local T = ...
@@ -96,6 +96,42 @@ test("eats handover: delivery proof = the trade with the order's other party clo
 	T.clean(w)
 end)
 
+test("eats handover: a completed trade with unknown item ids delivers", function()
+	local w, m, b, id = E.accepted()
+	if not (id and have(m, "GotIt")) then T.clean(w) return end
+	local Em, Eb = m.W.Eats, b.W.Eats
+	-- the stacks carry an id outside Eats.ITEMS (a wrong id, or "Ready now" by hand): the bag count reads 0 before and
+	-- after on both sides, so only the game's own "trade complete" proves the hand-over
+	m:setBag(99999, 40)
+	E.trade(w, m, b, { { 99999, 20 }, { 99999, 20 } })
+	eq((Eb.Order(id) or {}).state, "delivered", "delivered on the buyer's side")
+	eq((Em.Order(id) or {}).state, "delivered", "delivered on the Mage's side")
+	local n, how = E.firedFor(b, "delivered", id)
+	eq(n, 1, "EATS delivered once on the buyer's side")
+	eq(how, "trade", "by the trade")
+	eq((E.firedFor(m, "delivered", id)), 1, "EATS delivered once on the Mage's side")
+	eq(Em.Tally().verified, 1, "the Mage's verified tally counts it")
+	eq(#E.sent(w, BUYER, "g"), 1, "the buyer's client tells the Mage (g) once")
+	eq(#w.errors, 0, "no error")
+	T.clean(w)
+end)
+
+test("eats handover: a cancelled trade with goods in it proves nothing", function()
+	local w, m, b, id = E.accepted()
+	if not (id and have(m, "GotIt")) then T.clean(w) return end
+	local Em, Eb = m.W.Eats, b.W.Eats
+	w:openTrade(m, b)
+	w:advance(0.2)
+	w:tradeItem(m, 1, 5350, 20)
+	w:advance(0.2)
+	w:tradeCancel(b)
+	w:advance(6)
+	eq((Eb.Order(id) or {}).state, "accepted", "the buyer's order is still open")
+	eq((Em.Order(id) or {}).state, "accepted", "the Mage's too")
+	eq(#w.errors, 0, "no error")
+	T.clean(w)
+end)
+
 test("eats handover: no proof without a bag change, nor with someone else", function()
 	local w, m, b, id = E.accepted()
 	if not (id and have(m, "GotIt")) then T.clean(w) return end
@@ -121,6 +157,8 @@ test("eats handover: nothing readable -> the buyer taps I got it; the Mage hears
 	local Em, Eb = m.W.Eats, b.W.Eats
 	b:secret("GetItemCount")
 	m:secret("GetItemCount")
+	-- nor the game's "trade complete" line (an unknown client text)
+	m.env.ERR_TRADE_COMPLETE, b.env.ERR_TRADE_COMPLETE = nil, nil
 	E.trade(w, m, b)
 	eq((Eb.Order(id) or {}).state, "accepted", "the machine counts nothing it could not read")
 	eq((E.firedFor(b, "delivered", id)), 0, "no delivery by the machine")
@@ -182,6 +220,32 @@ test("eats handover: the game refused the trade -> Try again / Cancel on the Mag
 		w:advance(1)
 		eq((Eb.Order(id) or {}).state, "mcancel", "Cancel ends the order")
 	end
+	eq(#w.errors, 0, "no error")
+	T.clean(w)
+end)
+
+test("eats handover: a refused trade with someone else is not marked on the Mage's order", function()
+	local w, m, b, id = E.accepted()
+	if not (id and have(m, "Refused")) then T.clean(w) return end
+	local Em = m.W.Eats
+	m.env.ERR_TRADE_TARGET_BAG_FULL = m.env.ERR_TRADE_TARGET_BAG_FULL or "Trade failed, target doesn't have enough inventory space."
+	local s = T.rider(w, "Sela Stranger", { class = "WARRIOR" })
+	T.settle(w)
+	w:openTrade(m, s)
+	w:advance(0.2)
+	m:fire("UI_ERROR_MESSAGE", 0, m.env.ERR_TRADE_TARGET_BAG_FULL)
+	w:advance(0.1)
+	eq(Em.Refused(id), false, "the refusal belongs to the trade with the stranger")
+	w:tradeCancel(m)
+	w:advance(1)
+	-- no window, the target is the stranger: still not this order
+	m.player.target = s.player
+	m:fire("UI_ERROR_MESSAGE", 0, m.env.ERR_TRADE_TARGET_BAG_FULL)
+	eq(Em.Refused(id), false, "the stranger as the target: not this order")
+	-- no window, the target is the order's buyer: this order
+	m.player.target = b.player
+	m:fire("UI_ERROR_MESSAGE", 0, m.env.ERR_TRADE_TARGET_BAG_FULL)
+	eq(Em.Refused(id), true, "the buyer as the target: this order")
 	eq(#w.errors, 0, "no error")
 	T.clean(w)
 end)

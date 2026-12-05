@@ -448,6 +448,9 @@ local function block(cap, func)
 	local db = W.db or W.InitDB()
 	local build = W.Build()
 	if type(db.blockedBuild[build]) ~= "table" then db.blockedBuild[build] = {} end
+	-- a block (also one that arrives just after W.Try returned) never leaves the build proven for cap
+	local proven = type(db.provenBuild) == "table" and db.provenBuild[build]
+	if type(proven) == "table" then proven[cap] = nil end
 	if db.blockedBuild[build][cap] then return end
 	db.blockedBuild[build][cap] = true
 	W.Fire("BLOCKED", cap, func)

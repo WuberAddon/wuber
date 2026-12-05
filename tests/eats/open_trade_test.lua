@@ -1,7 +1,7 @@
 -- Wuber Eats E4, Open trade on proven builds only (design U5, U6; Wuber/Core/Runtime.lua W.Try / W.IsProven,
 -- Wuber/UI/Eats/Handover.lua): on a build where InitiateTrade has not been proven the button is never shown and
 -- InitiateTrade is never called on any path (also not from a timer); W.Try records a call that returned with no block
--- (WuberDB.provenBuild[build][cap]) and never a blocked one; on a proven build the button shows, lights for the order's
+-- (WuberDB.provenBuild[build][cap]) and never a blocked one (a late block clears it); on a proven build the button shows, lights for the order's
 -- buyer as the target ("Get close first" while the range is not plainly known), and calls InitiateTrade only inside its
 -- own click; a block hides it again; in combat it says "After combat".
 -- Loaded by tests/run.lua with its helper table T; lua tests/run.lua "eats open trade"
@@ -47,6 +47,23 @@ test("eats open trade: W.Try records a call that returned with no block; never a
 	eq(W.IsProven("e4-error"), false, "an error proves nothing")
 	W.RetryBlocked()
 	eq(W.IsProven("e4-cap"), true, "Retry blocked actions keeps what was proven")
+	T.clean(w)
+end)
+
+test("eats open trade: a block that arrives just after W.Try returned never leaves the build proven", function()
+	local w = T.newWorld()
+	local r = T.rider(w, MAGE)
+	T.settle(w)
+	local W = r.W
+	if type(W.IsProven) ~= "function" then ok(false, "W.IsProven is there") T.clean(w) return end
+	eq((W.Try("e4-late", function() return 1 end)), true, "the call returned with no block")
+	eq(W.IsProven("e4-late"), true, "proven for the moment")
+	-- the game names the block a moment later, outside the guard (within 0.5 s)
+	r:fire("ADDON_ACTION_BLOCKED", "Wuber", "UNKNOWN()")
+	eq(W.IsBlocked("e4-late"), true, "the late block is noted")
+	W.RetryBlocked()
+	eq(W.IsBlocked("e4-late"), false, "Retry blocked actions forgets the block")
+	eq(W.IsProven("e4-late"), false, "and the build is not proven: the late block cleared it")
 	T.clean(w)
 end)
 

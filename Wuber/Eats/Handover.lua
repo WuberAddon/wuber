@@ -2,9 +2,11 @@
 -- Purpose: Wuber Eats (2.6.0): the hand-over of an accepted order, by hand. The Mage right-clicks the buyer's portrait and
 --   opens the trade; the buyer types the fee (Wuber never touches the money box: SetTradeMoney is forbidden in this
 --   client); both press Trade. While the window is open the rows the trade can read are ticked off (Eats.TradeTicks). The
---   delivery proof (design U7): a trade with the order's other party (the name the game gives for "NPC") that closed AND
---   a change of the conjured count in the bags (GetItemCount before / after: up for the buyer, down for the Mage); else
---   the buyer taps "I got it" (Eats.GotIt, the g message). Only then Eats.MarkDelivered(id, "trade" | "buyer"), once per
+--   delivery proof (design U7): a trade with the order's other party (the name the game gives for "NPC") that the game
+--   itself says completed (TRADE_CLOSED and its own ERR_TRADE_COMPLETE line through UI_INFO_MESSAGE) with something
+--   from the Mage in it (a window the client read as empty proves nothing), or that closed with a change of the conjured
+--   count in the bags (GetItemCount before / after: up for the buyer, down for the Mage; the extra check, works with
+--   unknown item ids only through the first proof); else the buyer taps "I got it" (Eats.GotIt, the g message). Only then Eats.MarkDelivered(id, "trade" | "buyer"), once per
 --   order id; nothing readable means nothing counted, and the order still ends cleanly (its own timer). The game refusing
 --   the trade (design U8) is noted for the Mage (Eats.Refused: "The game refused the trade", Try again / Cancel). The
 --   stars after a delivery: the rating t goes only after this client saw the delivery (Eats.Rate). Open trade on proven
@@ -14,11 +16,13 @@
 -- API: Eats.PROVEN_BUILDS, Eats.TradeOpenable, Eats.ByHandText, Eats.TradeTicks, Eats.GotIt, Eats.Refused,
 --   Eats.ClearRefused, Eats.Seen, Eats.Rate, Eats.Rated, Eats.Tally, Eats.TAGS
 -- Internals: REFUSALS, watch, seen, rated, refused, verified, pending, clock, tally, bump, mine, conjured, partner,
---   orderWith, onShow, check, onClosed, onBags, onError, proveBuyer, proveMage, heardG, heardT, slotKind
+--   orderWith, onShow, goods, onGoods, prove, onInfo, check, onClosed, onBags, onError, refusedOrder, proveBuyer,
+--   proveMage, heardG, heardT, slotKind
 -- Uses: Eats.Core, Eats.Switch, Eats.Items, Eats.Net, Eats.Order
 -- Later: UI.Eats.Handover (the Mage's hand-over on the console, the buyer's strip and the stars), Eats.Titles (reads
 --   Eats.Tally().verified)
--- Events: listens TRADE_SHOW, TRADE_CLOSED, TRADE_PLAYER_ITEM_CHANGED, BAG_UPDATE_DELAYED, UI_ERROR_MESSAGE, Listen
+-- Events: listens TRADE_SHOW, TRADE_CLOSED, TRADE_PLAYER_ITEM_CHANGED, TRADE_TARGET_ITEM_CHANGED, TRADE_ACCEPT_UPDATE,
+--   BAG_UPDATE_DELAYED, UI_INFO_MESSAGE, UI_ERROR_MESSAGE, Listen
 --   EATS; fires EATS ("trade": the trade window, its ticks or a refusal changed; "tally")
 -- Standalone: no
 -- Test: tests/eats/handover_test.lua
@@ -29,7 +33,7 @@ local Eats = W.Mod("Eats.Core")
 local Mod = W.Module("Eats.Handover", { "Eats.Core", "Eats.Switch", "Eats.Items", "Eats.Net", "Eats.Order" })
 if not Eats.ENABLED then return end
 
-Eats.TUNE.proofWait = 5 -- seconds after the trade closed in which a bag change still counts as the delivery
+Eats.TUNE.proofWait = 5 -- seconds after the trade closed in which the game's "trade complete" line or a bag change counts
 
 -- client builds where InitiateTrade from an addon is known to work (design U6): empty in 2.6.0. A build also counts
 -- once W.Try saw the call return with no block (W.IsProven("trade-open")).
@@ -43,7 +47,9 @@ local REFUSALS = { "ERR_TRADE_BAG_FULL", "ERR_TRADE_TARGET_BAG_FULL", "ERR_TRADE
 	"ERR_TRADE_TARGET_MAX_COUNT_EXCEEDED", "ERR_TRADE_BOUND_ITEM", "ERR_TRADE_QUEST_ITEM", "ERR_TRADE_TEMP_ENCHANT_BOUND",
 	"ERR_TRADE_NOT_ON_TAPLIST", "ERR_TRADE_WRONG_REALM", "ERR_TRADE_TARGET_DEAD" }
 
-local watch = nil    -- the trade window with an order's other party: { id, role, before, closedAt } (session only)
+local watch = nil    -- the trade window with an order's other party: { id, role, before, goods, complete, closedAt }
+                     -- (goods: the Mage's side of the window last read as holding something (true), empty (false) or
+                     -- not readable (nil); session only)
 local seen = {}      -- id -> "trade" | "buyer": this client saw the delivery (session only)
 local rated = {}     -- id -> stars given (the buyer) or heard (the Mage), once per order (session only)
 local refused = {}   -- id -> true: the game refused the trade (the Mage's side, session only)
@@ -137,6 +143,28 @@ local function onShow()
 	W.Fire("EATS", "trade")
 end
 
+-- the Mage's side of the open trade window (the Mage reads its own slots, the buyer the other party's): true when an
+-- item is in it, false when every slot reads plainly empty, nil when it cannot be read
+local function goods(role)
+	local f = W.Plain(rawget(_G, role == "mage" and "GetTradePlayerItemInfo" or "GetTradeTargetItemInfo"))
+	if type(f) ~= "function" then return nil end
+	for slot = 1, 6 do
+		local ok, name = pcall(f, slot)
+		if not ok then return nil end
+		if name ~= nil then
+			name = W.Plain(name)
+			if name == nil then return nil end
+			return true
+		end
+	end
+	return false
+end
+
+local function onGoods()
+	local wt = watch
+	if wt and not wt.closedAt then wt.goods = goods(wt.role) end
+end
+
 -- the buyer saw it arrive: delivered on this side, and the Mage is told (g)
 local function proveBuyer(id, how)
 	local o = Eats.Order(id)
@@ -160,7 +188,29 @@ local function proveMage(id)
 	end
 end
 
--- after the window closed: the conjured count moved the right way = the delivery
+-- the trade is proven on this side (once: the watch ends here)
+local function prove(wt)
+	if watch ~= wt then return end
+	watch = nil
+	if wt.role == "buyer" then proveBuyer(wt.id, "trade") else proveMage(wt.id) end
+end
+
+-- the game's own "trade complete" line (UI_INFO_MESSAGE): with the order's other party and something from the Mage in
+-- the window, that is the delivery on both sides (it comes just after TRADE_CLOSED; an older order sends it first)
+local function onInfo(a, b)
+	local wt = watch
+	if not wt then return end
+	local msg = W.Plain(b)
+	if msg == nil and type(a) == "string" then msg = W.Plain(a) end
+	local done = W.Plain(rawget(_G, "ERR_TRADE_COMPLETE"))
+	if type(msg) ~= "string" or type(done) ~= "string" or done == "" or msg ~= done then return end
+	if wt.closedAt and clock() - wt.closedAt > Eats.TUNE.proofWait then return end
+	if wt.goods == false then return end
+	wt.complete = true
+	if wt.closedAt then prove(wt) end
+end
+
+-- after the window closed: the conjured count moved the right way = the delivery (the extra check)
 local function check()
 	local wt = watch
 	if not (wt and wt.closedAt) then return end
@@ -171,13 +221,7 @@ local function check()
 	local now = conjured()
 	if not (now and wt.before) then return end
 	local was, is = wt.before.water + wt.before.food, now.water + now.food
-	if wt.role == "buyer" and is > was then
-		watch = nil
-		proveBuyer(wt.id, "trade")
-	elseif wt.role == "mage" and is < was then
-		watch = nil
-		proveMage(wt.id)
-	end
+	if (wt.role == "buyer" and is > was) or (wt.role == "mage" and is < was) then prove(wt) end
 end
 
 local function onClosed()
@@ -185,6 +229,11 @@ local function onClosed()
 	if not wt then return end
 	if not wt.closedAt then
 		wt.closedAt = clock()
+		if wt.complete then
+			prove(wt)
+			W.Fire("EATS", "trade")
+			return
+		end
 		W.After(0.5, function() Eats.Safe("trade-proof", check) end)
 		W.After(Eats.TUNE.proofWait, function() Eats.Safe("trade-proof", check) end)
 		W.After(Eats.TUNE.proofWait + 0.5, function() Eats.Safe("trade-proof", check) end)
@@ -302,7 +351,25 @@ local function heardT(msg, sender)
 	end
 end
 
--- the game refused a trade while the Mage has an accepted order (design U8): noted for that order
+-- the Mage's accepted order a refused trade was about: the open (or just closed) window with that order's buyer, else
+-- the order whose buyer is the target (a trade the game refused before a window opened); never another order
+local function refusedOrder()
+	local wt = watch
+	if wt then return wt.role == "mage" and wt.id or nil end
+	local f = W.Plain(rawget(_G, "UnitName"))
+	if type(f) ~= "function" then return nil end
+	local ok, name, realm = pcall(f, "target")
+	name, realm = ok and W.Plain(name) or nil, ok and W.Plain(realm) or nil
+	if type(name) ~= "string" or name == "" then return nil end
+	if type(realm) == "string" and realm ~= "" then name = name .. "-" .. realm end
+	local key = W.Key(name)
+	for _, o in ipairs(Eats.Offers()) do
+		if o.state == "accepted" and o.buyer == key then return o.id end
+	end
+	return nil
+end
+
+-- the game refused a trade while the Mage has an accepted order (design U8): noted for the order of that trade
 local function onError(_, msg)
 	msg = W.Plain(msg)
 	if type(msg) ~= "string" or msg == "" then return end
@@ -312,12 +379,7 @@ local function onError(_, msg)
 		if type(s) == "string" and s == msg then hit = true break end
 	end
 	if not hit then return end
-	local id = watch and watch.role == "mage" and watch.id or nil
-	if not id then
-		for _, o in ipairs(Eats.Offers()) do
-			if o.state == "accepted" then id = o.id break end
-		end
-	end
+	local id = refusedOrder()
 	if not id then return end
 	refused[id] = true
 	W.Fire("EATS", "trade")
@@ -330,7 +392,13 @@ local function on(event, fn)
 end
 on("TRADE_SHOW", onShow)
 on("TRADE_CLOSED", onClosed)
-on("TRADE_PLAYER_ITEM_CHANGED", function() if watch and watch.role == "mage" then W.Fire("EATS", "trade") end end)
+on("TRADE_PLAYER_ITEM_CHANGED", function()
+	onGoods()
+	if watch and watch.role == "mage" then W.Fire("EATS", "trade") end
+end)
+on("TRADE_TARGET_ITEM_CHANGED", onGoods)
+on("TRADE_ACCEPT_UPDATE", onGoods)
+on("UI_INFO_MESSAGE", onInfo)
 on("BAG_UPDATE_DELAYED", check)
 on("UI_ERROR_MESSAGE", onError)
 Eats.On("g", heardG)
