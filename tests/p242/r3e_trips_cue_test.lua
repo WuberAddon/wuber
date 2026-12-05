@@ -22,10 +22,12 @@ local function sweep(n, step)
 	local tr = M.view()
 	local wheel = tr.clip:GetScript("OnMouseWheel")
 	local sawCue = false
-	local seenMedal = {} -- (2.6.0) each medal shown whole at some point of the way down (the page may be longer than its
-	-- medals: Show my week sits under them, so at the end the first row can lie above the view)
+	-- (2.6.0) with 22 medals the grid is taller than the view: each medal must be shown whole at some scroll (the page
+	-- may also be longer than its medals: Show my week sits under them, so at the end the first row can lie above the view)
+	local seen = {}
+	local function note() for _, c in ipairs(tr.cells) do if c.m and c:IsShown() then seen[c.index] = true end end end
+	note()
 	for s = 1, 30 do
-		for _, c in ipairs(tr.cells) do if c.m and c:IsShown() then seenMedal[c.index] = true end end
 		local y = tr.scroll
 		local clipH = tr.clipH + (tr.cueClipped and 30 or 0)
 		if tr.cue:IsShown() then
@@ -50,13 +52,14 @@ local function sweep(n, step)
 		end
 		wheel(tr.clip, -1)
 		w:advance(step)
+		note()
 	end
 	w:advance(3)
+	note()
 	assert(sawCue, "control: the cue showed on the way")
 	assert(tr.scroll >= tr.scrollMax - 0.5, "scrolled to the end")
 	assert(not tr.cue:IsShown(), "no cue at the end")
-	for _, c in ipairs(tr.cells) do if c.m and c:IsShown() then seenMedal[c.index] = true end end
-	for _, c in ipairs(tr.cells) do if c.m and n == 0 then assert(seenMedal[c.index], "medal " .. c.index .. " can scroll into view") end end
+	for _, c in ipairs(tr.cells) do if c.m and n == 0 then assert(seen[c.index], "medal " .. c.index .. " can scroll into view") end end
 	T.clean(w)
 end
 

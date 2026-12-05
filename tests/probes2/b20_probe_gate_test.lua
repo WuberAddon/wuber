@@ -123,6 +123,7 @@ local function loadCoverage()
 		["Show drivers' notes"] = { "showDriverNotes" },
 		["Show sellers heard in chat (preview)"] = { "heardSellers" },
 		["Show the Clickers board"] = { "clickersBoard" }, -- (2.5.0) Clickers wanted
+		["Wuber Eats: on/off"] = { "eatsOff" }, -- (2.6.0) Wuber Eats' saved switch
 		["Hidden drivers"] = { "hidden" },
 		["Auto-accept my driver's invite"] = { "autoAccept" },
 		["Leave the group after the ride"] = { "autoLeave" },

@@ -20,7 +20,6 @@ local NEVER_FIRED = {
 	ZONE_CHANGED_INDOORS = "the fake's moves fire ZONE_CHANGED and ZONE_CHANGED_NEW_AREA only; it has no indoor/outdoor state",
 	TRADE_PLAYER_ITEM_CHANGED = "the fake's trade puts no item on the player's own side",
 	TRADE_UPDATE = "not seen in the one recorded trade (fga f notes); the fake's trade helpers do not fire it",
-	BAG_UPDATE_DELAYED = "the fake has no bags that change (soul shards are a counter, not bag slots)",
 	UI_ERROR_MESSAGE = "no fake action fails with a red error line (a cast out of range, a full group)",
 	DISPLAY_SIZE_CHANGED = "the fake's screen size is fixed when a client is made",
 	UI_SCALE_CHANGED = "the fake's UI scale is fixed when a client is made",

@@ -4,7 +4,7 @@
 --   section() starts a new group under a quiet heading that does not say the page's name again.
 -- API: UI.settings
 -- Internals: LISTWORDS, buildNoteRows, buildNotesSwitch, INNER, KEYWORDS, N, PAD, S, TOP_H, WIN_W, btn, index, buildDriving, keyRow, optToggle, tipsOn, setTips, buildDriving2, buildDriving3, buildRiding8,
---   buildWindow8, languageRow, sync8, buttonRow, call, db, dopts, hiddenCount, inCombat, isWarlock, row, runCheck,
+--   buildWindow8, languageRow, eatsRow, sync8, buttonRow, call, db, dopts, hiddenCount, inCombat, isWarlock, row, runCheck,
 --   safeScript, section, headingText, groupAt, grow, set, st, toggleRow, friendlyPlatesOn, turnOnPlates, newerVersion, aboutText,
 --   syncUpdates (round 11); (decisions N) resetDone ("3 settings reset." with Undo for 10 s), SENDING and sendingRow (the
 --   one quiet row that states what Wuber sends, and how much; its numbers are the code's: see SENDING);
@@ -1487,11 +1487,21 @@ local function buildRiding8(c, y)
 	y = toggleRow(c, y, "heardSellers", W.L["Show sellers heard in chat (preview)"], W.L["List players who offer a summon in public chat. They are not Wuber drivers."],
 		W.L["Lists players who offer a summon in public chat you can already see, even if they don't use Wuber. They are not Wuber drivers and Wuber can't check them. Nothing about them is saved or sent. A row lasts 5 minutes. Off: nothing is listed."],
 		function() return db().heardSellers == true end, function(on) set("heardSellers", on and true or false) end)
+	y = Mod.eatsRow(c, y)
 	-- (2.5.0) the Clickers board (Net.Clickers, on by default): only when the feature is built
 	if not (type(W.Clickers) == "table" and W.Clickers.Built()) then return y end
 	return toggleRow(c, y, "clickersBoard", W.L["Show the Clickers board"], W.L["A tab of Warlocks who need people to click their portal."],
 		W.L["Shows the Clickers tab: Warlocks who can't summon yet because they need people to click their portal. You can offer to click for one. They are not drivers you can book. Off: no tab, nothing is kept."],
 		function() return db().clickersBoard ~= false end, function(on) set("clickersBoard", on and true or false) end)
+end
+
+-- (2.6.0) "Wuber Eats: on/off": Wuber Eats' saved switch (WuberDB.eatsOff, at once, no reload), only when Eats is built
+-- (its code switch on: W.Eats is there). The switch goes through W.Eats.SetOn, which tells the Eats modules (EATS).
+function Mod.eatsRow(parent, y)
+	local Eats = W.Eats
+	if not (type(Eats) == "table" and type(Eats.SetOn) == "function") then return y end
+	return toggleRow(parent, y, "eatsOff", W.L["Wuber Eats: on/off"], nil, "",
+		function() return db().eatsOff ~= true end, function(on) call(Eats.SetOn, on and true or false) end)
 end
 
 -- (2.5.0, the languages) "Show Wuber in English": only on a client whose language Wuber shows to players, so an

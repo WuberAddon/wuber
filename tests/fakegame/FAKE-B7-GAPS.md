@@ -12,7 +12,6 @@ The list is pinned in `fake_b7_213_events_numbers_test.lua` (NEVER_FIRED); a hel
 - ZONE_CHANGED_INDOORS: the fake has no indoor/outdoor state; its moves fire ZONE_CHANGED and ZONE_CHANGED_NEW_AREA only.
 - TRADE_PLAYER_ITEM_CHANGED: the fake's trade has no item on the player's own side.
 - TRADE_UPDATE: the fake's trade helpers do not fire it, and the one recorded real trade had none, so when to fire it is not known.
-- BAG_UPDATE_DELAYED: the fake has no bags whose contents change (soul shards are a counter).
 - UI_ERROR_MESSAGE: no fake action fails with the game's red error line.
 - DISPLAY_SIZE_CHANGED: the fake's screen size is fixed when a client is made; no helper resizes it.
 - UI_SCALE_CHANGED: the fake's UI scale is fixed when a client is made; no helper changes it.

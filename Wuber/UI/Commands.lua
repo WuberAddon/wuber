@@ -19,6 +19,7 @@
 -- "/wuber tips" turns the login tips on and shows one now (already on: the last tip again); "/wuber tips off" turns them off (also Settings > Riding > Tips).
 -- "/wuber advanced" switches Advanced mode on or off (W.SetAdvanced; also the switch at the top of Settings).
 -- "/wuber updates [on|off]" turns the newer-version note on or off (WuberDB.updateNotes); alone, says which it is.
+-- "/wuber eats off" / "/wuber eats on" switches Wuber Eats off or on at once (WuberDB.eatsOff; also Settings > Riding).
 -- "/wuber why" lists what is hidden right now (the tip card, Skip the bird, ...) and the first rule that hides each, one line each.
 --
 -- Older words still work, quietly, and are not advertised anywhere:
@@ -613,6 +614,8 @@ local function run(msg)
 		W.Safe("emblem", W.Emblem.Command, rest)
 	elseif cmd == "language" and type(W.Locale) == "table" and type(W.Locale.Command) == "function" then
 		W.Safe("language", W.Locale.Command, rest)
+	elseif cmd == "eats" and type(W.Eats) == "table" and type(W.Eats.Command) == "function" then
+		W.Safe("eats", W.Eats.Command, rest) -- (2.6.0) /wuber eats on | off: Wuber Eats' saved switch (Eats/Switch.lua)
 	else
 		help() -- "help", "settings", "options" or anything else: the Settings screen
 	end

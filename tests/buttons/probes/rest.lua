@@ -19,6 +19,20 @@ local function isShown(f)
 end
 
 return {
+	-- (2.6.0) the Trophy shelf's button on the Milestones card of Trips (the Wrapped screens draw over the same page: TODO.lua)
+	{
+		id = "[circle] <Button> @Trips.lua",
+		srcName = "Trips.lua trophy shelf", srcMatch = S.src("Wuber/UI/Rider/Trips.lua", 'tr.shelfBtn = T.RoundButton(tr.tray, "trophy"'),
+		on = "trips",
+		does = "The trophy button on the Milestones card opens the Trophy shelf.",
+		before = function(ctx)
+			return { open = ctx.W.UI.ShelfShown() }
+		end,
+		check = function(ctx, before)
+			assert(before.open == false, "the shelf should be closed before the click")
+			assert(ctx.W.UI.ShelfShown() == true, "the trophy button did not open the Trophy shelf")
+		end,
+	},
 	-- Window header, tab bar, and phone chrome controls (probed once on home)
 	{
 		id = "[circle] <Button> @Window.lua",

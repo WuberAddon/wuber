@@ -57,6 +57,7 @@ Peer-to-peer addon messaging, discovery beacons, ride state protocol, community 
 - `Wuber/Net/Notes.lua` (`Net.Notes`): the player's own private notes on other players (`W.Notes.Get`, `AddFact`, `SetText`, `Remove`, `All`, `Clear`) and the facts written from the rider's own rides; saved in `W.db.notes`, never sent.
 - `Wuber/Net/GroupFinder.lua` (`Net.GroupFinder`): optional Group Finder integration (`W.GroupFinder`) for rider searches and driver listing status.
 - `Wuber/Net/Clickers.lua` (`Net.Clickers`): "Clickers wanted" (`W.Clickers`): a short-crewed Warlock's ask (kind `H`), the board of asks heard, offers to click; never a driver; one build switch turns it off.
+- `Wuber/Net/BusyZones.lua` (`Net.BusyZones`): the busy-zone hint for drivers (`W.BusyZones`): the riders heard asking for a driver in the last 10 minutes, each counted once, grouped by zone; read by the Drive page's busy line.
 
 ## `Wuber/Theme/`
 
@@ -180,6 +181,7 @@ Rider-facing screens: Home, Confirm/Booking, Ride progress, Payment/Tips, Done/S
 - `Wuber/UI/Rider/Ride.lua` (`UI.Rider.Ride`): Driver-found / live ride screen (`UI.DoAction`, `UI.FlexText`, `UI.RitualText`) from accepted through paying.
 - `Wuber/UI/Rider/Done.lua` (`UI.Rider.Done`): Done and Sorry screens, unpaid mail instructions, and raincheck askability (`UI.RaincheckAskable`).
 - `Wuber/UI/Rider/Trips.lua` (`UI.Rider.Trips`): Trips tab (`UI.BuildTrips`, `UI.UpdateTrips`, `UI.TripsHM`, `UI.RaincheckList`): time saved, level, milestones, and history.
+- `Wuber/UI/Rider/Shelf.lua` (`UI.Rider.Shelf`): the Trophy shelf sheet over the Trips tab (`UI.OpenShelf`, `UI.CloseShelf`, `UI.ShelfShown`, `UI.ShelfGroups`): every milestone, driver title and rider level, earned in colour, the rest grey with a how-to line.
 - `Wuber/UI/Rider/Wrapped.lua` (`UI.Rider.Wrapped`): Azeroth Wrapped card, 5-slide story, share pill, and 6-month chip on the Trips tab (`Mod.Due`, `Open`, `Slides`).
 
 ## `Wuber/UI/Settings/`
@@ -191,6 +193,32 @@ Settings panel, search, page navigation, and option rows/toggles/sliders. Read `
 - `Wuber/UI/Settings/Pages.lua` (`UI.Settings.Pages`): pushed Settings/Help/section page container, Help text (`UI.HELP_TITLE`, `UI.HELP`), and Blizzard AddOns options page builder.
 - `Wuber/UI/Settings/Panel.lua` (`UI.Settings.Panel`): Settings panel build/layout/update (`UI.BuildSettings`, `UI.OpenSettings`, `UI.CloseSettings`, `UI.LayoutSettings`) and `WuberOptionsPage`.
 - `Wuber/UI/Notes.lua` (`UI.Notes`): the screens of the player's private notes (empty module so far; a later step fills it).
+
+## `Wuber/Eats/`
+
+Wuber Eats (2.6.0, Mages deliver conjured food and water): the fail-safe core, its two off switches and the login probe; the other files are empty modules a later step fills. Read `Wuber/Eats/Core.lua` and `Wuber/Eats/Switch.lua` first. Covered by `tests/eats/`. Easy to get wrong: with the code switch (`Eats.ENABLED`) off Eats registers nothing at all, and every Eats handler runs under `Eats.Safe` (the error budget).
+
+- `Wuber/Eats/Core.lua` (`Eats.Core`): Wuber Eats (2.6.0, Mages deliver conjured food and water), the fail-safe core: the Eats table (published as W.Eats only when the code switch in Eats/Switch.lua is on), the error budget (Eats.Safe), the state for this session (Eats.State, Eats.IsOn, Eats.CardState), the tunables in one table and the protocol letter.
+- `Wuber/Eats/Switch.lua` (`Eats.Switch`): The two off switches of Wuber Eats. The code switch: Eats.ENABLED, the first code line below; false and Eats registers nothing (no event, no net kind, no card, no secure overlay, no saved key): one changed line and a small release turn Eats off. The saved switch: WuberDB.eatsOff (Settings "Wuber Eats: on/off", /wuber eats off | on), at once with no reload; EATS "off" / "on" tells the other Eats modules (cancel orders politely, stop beacons and positions, hide the advert overlay).
+- `Wuber/Eats/Probe.lua` (`Eats.Probe`): The Wuber Eats login probe (the Eats design, "Answer 1" B): at PLAYER_LOGIN + Eats.TUNE.probeDelay seconds it checks type() of each call Eats needs and pcalls the read-only ones once, every answer through W.Plain (a secret or missing value counts as missing). A core call failing (addon messages, GetItemCount, UnitClass) makes Eats unavailable on this client; a non-core one sets its fallback flag false for the later Eats modules. Kept for the session only (Eats.probe), never saved. No protected call, nothing sent.
+- `Wuber/Eats/Items.lua` (`Eats.Items`): The Mage's conjured food and water: item ids, names (with the GET_ITEM_INFO_RECEIVED retry) and bag counts. (empty module so far; a later step fills it).
+- `Wuber/Eats/Net.lua` (`Eats.Net`): The Eats messages (protocol e1) through the one throttled outbox: order, accept, decline, cancel, positions. (empty module so far; a later step fills it).
+- `Wuber/Eats/Mage.lua` (`Eats.Mage`): The Mage's side: signing up to deliver, stock, the beacon. (empty module so far; a later step fills it).
+- `Wuber/Eats/Order.lua` (`Eats.Order`): One order end to end, both sides: request, accept, on the way, hand-over, done or cancelled. (empty module so far; a later step fills it).
+- `Wuber/Eats/Handover.lua` (`Eats.Handover`): Handing an order over to another Mage when the first cannot reach the buyer. (empty module so far; a later step fills it).
+- `Wuber/Eats/Track.lua` (`Eats.Track`): The Mage's position for the order's buyer: only after the accept, at most every 15 s, never saved. (empty module so far; a later step fills it).
+- `Wuber/Eats/Titles.lua` (`Eats.Titles`): The Mage's lowly delivery titles and their promotion toasts. (empty module so far; a later step fills it).
+- `Wuber/Eats/Advert.lua` (`Eats.Advert`): The Mage's chat advert: only on the Mage's own click on the secure advert overlay. (empty module so far; a later step fills it).
+
+## `Wuber/UI/Eats/`
+
+The Wuber Eats screens. Only the Ride home card draws anything so far. Covered by `tests/eats/card_states_test.lua`.
+
+- `Wuber/UI/Eats/Card.lua` (`UI.Eats.Card`): The Wuber Eats card on Ride home, its three states that do not take orders (the Eats design, "Answer 1" A and B): unavailable (greyed: "Wuber Eats is unavailable on this client" or "... (it hit an error)", one plain reason, a Details line with the login probe's answers), off ("Wuber Eats is off (Settings)") and hidden (the card setting WuberDB.eatsCard = false: no card). The working card ("on") is added later; until then "on" draws nothing. Every line wraps (T.Para) and the card grows to hold it: no typed width on a translated label.
+- `Wuber/UI/Eats/Console.lua` (`UI.Eats.Console`): The Mage console screen. (empty module so far; a later step fills it).
+- `Wuber/UI/Eats/Shop.lua` (`UI.Eats.Shop`): The buyer's order screen (the menu of a Mage's food and water). (empty module so far; a later step fills it).
+- `Wuber/UI/Eats/Handover.lua` (`UI.Eats.Handover`): The hand-over and can't-reach sheets. (empty module so far; a later step fills it).
+- `Wuber/UI/Eats/Tracker.lua` (`UI.Eats.Tracker`): The buyer's tracker: the Mage on the map and the honest estimate line. (empty module so far; a later step fills it).
 
 ## `Wuber/Media/`
 

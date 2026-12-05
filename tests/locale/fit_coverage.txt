@@ -1,8 +1,8 @@
 # The text fit gate's coverage ratchet (tests/locale/fit_slots_test.lua): the number of keys of the language files that are not
 # drawn in the layout sweep, not in a slot and not only used by a self-sizing kind (tooltip, chat line, paragraph, row).
 # The test fails when the count rises. Lower it when it falls. "drawn" lines: the keys the English sweep drew (written by
-# WUBER_FIT_LABELS=<a layout-check --collect-labels file> lua5.1 tests/run.lua "text fit coverage"). 3481 keys in all.
-count	1825
+# WUBER_FIT_LABELS=<a layout-check --collect-labels file> lua5.1 tests/run.lua "text fit coverage"). 3525 keys in all.
+count	1842
 drawn	%d Warlock
 drawn	%d casts
 drawn	%d clicks
@@ -15,11 +15,14 @@ drawn	%d in progress
 drawn	%d min
 drawn	%d min ago
 drawn	%d more listings mention Wuber: open the Group Finder
+drawn	%d of them to %s
 drawn	%d player
 drawn	%d raiders want a summon
 drawn	%d ride
+drawn	%d rider looking for a ride
 drawn	%d riders
 drawn	%d riders asked
+drawn	%d riders looking for a ride
 drawn	%d riders want %s
 drawn	%d rides
 drawn	%d sec
@@ -457,6 +460,7 @@ drawn	They paid some other way (Ctrl-click)
 drawn	This is my alert window
 drawn	This week so far
 drawn	This window
+drawn	Three in a Row
 drawn	Tick the Warlocks who cast. The first one is the main caster; when they can't, the next one does.
 drawn	Time to pay
 drawn	Tips
@@ -513,6 +517,7 @@ drawn	World
 drawn	World Walker
 drawn	World map: best with the free OpenMap addon.
 drawn	Wuber %s · summons on demand · no website, no server. /wuber opens this app.
+drawn	Wuber Eats: on/off
 drawn	Wuber can whisper back once to a clear public request for a summon to your place. Settings, Driving, "Whisper back to public requests" turns it off.
 drawn	Wuber is a radio network. Drivers call out; every Wuber on your realm hears them.
 drawn	Wuber network
