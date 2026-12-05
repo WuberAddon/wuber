@@ -573,11 +573,13 @@ L["Clear the search and show every driver."] = "Очистить поиск и �
 -- UI/Rider/ListBar.lua
 L["Sort: Price"] = "Сортировка: цена"
 L["Sort: Ready now"] = "Сортировка: готовы сейчас"
+L["Sort: Best"] = "Сортировка: лучшие"
 L["Free only"] = "Только свободные"
 L["Drivers set their own price and note. Wuber can't check them."] = "Водители сами задают цену и заметку. Wuber не может их проверить."
 L["Seen in the last 48 hours:"] = "Замечены за последние 48 часов:"
 L["Sort the list"] = "Сортировка списка"
 L["Price: open drivers first, then busy, then paused; the cheapest first within each. Ready now: the same, but among busy drivers the shortest queue comes first."] = "Цена: сначала свободные водители, затем занятые, затем на паузе; внутри каждой группы сначала дешевые. Готовы сейчас: то же, но среди занятых водителей первыми идут те, у кого очередь короче."
+L["Best: ready now first, then a complete crew, a shorter queue, a quicker usual summon, a lower price and more confirmed summons."] = "Лучшие: сначала готовые сейчас, затем с полной командой, с короткой очередью, с быстрым обычным призывом, с низкой ценой и с большим числом подтверждённых призывов."
 L["Show only drivers who are open, with nobody waiting and room in their group. Wuber does not keep this switch for next time."] = "Показывать только свободных водителей, у которых никто не ждет и есть место в группе. Wuber не запоминает этот переключатель."
 L["Listings are not checked"] = "Объявления не проверяются"
 L["Each driver sets their own price and note. Wuber shows what they send and cannot check it. You pay in the trade window, after the summon."] = "Каждый водитель сам задает цену и заметку. Wuber показывает то, что они присылают, и не может это проверить. Вы платите в окне обмена после призыва."
@@ -856,6 +858,7 @@ L["Your rides with this driver (the trips Wuber keeps) and their fare against ot
 -- UI/Rider/Pay.lua
 L["Raincheck not taken: normal fare"] = "Купон не использован: обычный тариф"
 L["Raincheck covers %s · type %s"] = "Купон покрывает %s · введите %s"
+L["Check the gold: you typed %s, but %s is due."] = "Проверьте золото: вы ввели %s, а к оплате %s."
 L["%s isn't your driver or crew. Don't pay this trade: pay %s."] = "%s не ваш водитель и не из команды. Не платите по этому обмену: платите %s."
 L["Wuber: %s"] = "Wuber: %s"
 L["Pay %s"] = "Заплатить %s"

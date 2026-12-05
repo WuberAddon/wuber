@@ -2,11 +2,13 @@
 -- Purpose: Tips (UI.TIP_STOPS, UI.SetTipPct, UI.TipFor, UI.PayTotal) and the how-to-pay strip under the
 --   trade window (UI.TradePartnerOK).
 -- API: UI.TIP_STOPS, UI.TIP_QUICK, UI.SetTipPct, UI.TipPct, UI.TipFor, UI.PayTotal, UI.TradePartnerOK,
---   UI.RaincheckCover, UI.RaincheckLine, UI.OpenForPay
--- Internals: tradePayWanted, showTradePay, openForPay (the app opens on the ride's pay screen)
+--   UI.RaincheckCover, UI.RaincheckLine, UI.OpenForPay, UI.OVERPAY_TIMES, UI.OverpayLine
+-- Internals: tradePayWanted, showTradePay, typedGold, drawOverpay (the red line under the strip), openForPay (the app
+--   opens on the ride's pay screen)
 -- Uses: UI.Kit
 -- Later: (none)
--- Events: listens On TRADE_SHOW, Listen RIDE (shows the strip while a trade is open), On TRADE_CLOSED; fires (none)
+-- Events: listens On TRADE_SHOW, Listen RIDE (shows the strip while a trade is open), On PLAYER_TRADE_MONEY (the red
+--   line follows the gold typed), On TRADE_CLOSED; fires (none)
 --   (UI.Moments calls UI.OpenForPay("arrived") from its RIDE toast)
 -- Standalone: no
 -- Test: tests/ui/rider/pay_test.lua
@@ -38,6 +40,7 @@ UI.TIP_STOPS = { 0, 10, 15, 20, 25, 30, 40, 50, 75, 100 }
 UI.TIP_QUICK = { 0, 10, 20 }
 
 local showTradePay -- defined below; a tip picked under an open trade redraws the strip
+local drawOverpay -- defined below (the red overpay line)
 
 function UI.SetTipPct(pct)
 	pct = N(pct) or 0
@@ -111,6 +114,26 @@ end
 ---------------------------------------------------------------------------
 
 local tradePay
+
+-- (2.6.0) The overpay line: gold typed in the trade that is OVERPAY_TIMES (3) times what is due (the fare plus the
+-- tip, UI.PayTotal) or more gets a red line under the strip ("50g typed for a 50s fare"). Only words: it never
+-- blocks the trade, changes the gold or presses anything.
+UI.OVERPAY_TIMES = 3
+
+-- The red line for typed copper against a ride view, or nil (nothing due, or under 3 times it).
+function UI.OverpayLine(rv, typed)
+	local due = UI.PayTotal(rv)
+	typed = N(typed) or 0
+	if due <= 0 or typed < due * UI.OVERPAY_TIMES then return nil end
+	return W.Lf("Check the gold: you typed %s, but %s is due.", W.Money(typed), W.Money(due))
+end
+
+-- The gold this player has typed into the open trade (read only), copper.
+local function typedGold()
+	if type(GetPlayerTradeMoney) ~= "function" then return 0 end
+	return N(call(GetPlayerTradeMoney)) or 0
+end
+
 local function tradePayWanted()
 	local rv = rideView()
 	if not rv or not (rv.state == "arrived" or rv.state == "paying") then return nil end
@@ -185,6 +208,42 @@ function showTradePay()
 		tradePay.flight:Show()
 	elseif tradePay.flight then
 		tradePay.flight:Hide()
+	end
+	drawOverpay(rv)
+end
+
+-- The red overpay line right under the strip (the flight line moves under it while it shows).
+function drawOverpay(rv)
+	if not (tradePay and tradePay:IsShown()) then return end
+	local line = rv and UI.OverpayLine(rv, typedGold()) or nil
+	local ob = tradePay.overpay
+	if line then
+		if not ob then
+			ob = CreateFrame("Frame", nil, tradePay)
+			ob:SetSize(330, 24)
+			ob:SetPoint("TOP", tradePay, "BOTTOM", 0, -4)
+			ob.bg = T.Rounded(ob, { 0.07, 0.07, 0.13, 0.92 }, 12, "BACKGROUND", 0)
+			ob.text = T.Text(ob, "caption", "red", "CENTER", "medium")
+			ob.text:SetPoint("CENTER", ob, "CENTER", 0, 0)
+			ob.text:SetWidth(318)
+			Try(ob.text, "SetWordWrap", true)
+			tradePay.overpay = ob
+		end
+		ob.text:SetText(line)
+		local h = math.ceil(N(call(ob.text.GetStringHeight, ob.text)) or 0)
+		ob:SetHeight(math.max(24, h + 10))
+		ob:Show()
+	elseif ob then
+		ob:Hide()
+	end
+	local fb = tradePay.flight
+	if fb then
+		fb:ClearAllPoints()
+		if ob and ob:IsShown() then
+			fb:SetPoint("TOP", ob, "BOTTOM", 0, -4)
+		else
+			fb:SetPoint("TOP", tradePay, "BOTTOM", 0, -4)
+		end
 	end
 end
 
@@ -265,6 +324,10 @@ end)
 -- (AU24-08) the arrival can be noticed after the 0.15 s look above: show the strip when the ride changes with a trade open
 W.Listen("RIDE", function()
 	if tradeOpen() then W.Safe("trade pay", showTradePay) end
+end)
+-- (2.6.0) the rider types the gold: the red overpay line follows it (only the line: no toast, no reopen)
+W.On("PLAYER_TRADE_MONEY", function()
+	if tradeOpen() and tradePay and tradePay:IsShown() then W.Safe("trade overpay", drawOverpay, tradePayWanted()) end
 end)
 W.On("TRADE_CLOSED", function()
 	if tradePay then tradePay:Hide() end

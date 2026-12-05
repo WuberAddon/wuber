@@ -1,10 +1,12 @@
 -- Module: Net.DriverList
 -- Purpose: the data side of the rider's driver list: the driver's note (D field 23, opt-in), the rider's
---   sorted and filtered roster (price, ready now, free only) and the per-place counts of drivers seen in
+--   sorted and filtered roster (price, ready now, best, free only), the open drivers' prices for the driver's price
+--   sheet (PriceRange, 2.6.0) and the per-place counts of drivers seen in
 --   the last 48 hours (from this PC's own seenDrivers; nothing is sent or asked for).
 -- API: W.DriverList, W.DriverList.NOTE_MAX, W.DriverList.CleanNote, W.DriverList.Note, W.DriverList.NoteWire,
---   W.DriverList.Full, W.DriverList.Heard, W.DriverList.Sorted, W.DriverList.FreeOnly, W.DriverList.RecentPlaces
--- Internals: readyRank, noteOf; hook slots set on Net.Beacons: noteWire (our note for beaconArgs), noteHeard
+--   W.DriverList.Full, W.DriverList.Heard, W.DriverList.Sorted, W.DriverList.FreeOnly, W.DriverList.RecentPlaces,
+--   W.DriverList.PriceRange
+-- Internals: readyRank, crewFull, bestBefore, noteOf; hook slots set on Net.Beacons: noteWire (our note for beaconArgs), noteHeard
 --   (field 23 of a heard D)
 -- Uses: Net.Base, Net.Beacons
 -- Later: UI.Rider.ListBar (Build B), Settings (Build C)
@@ -107,8 +109,41 @@ local function readyRank(d)
 	return 2
 end
 
--- The drivers in the order asked: "price" (W.DriversSorted as it is) or "ready" (open, then busy by
--- queue, then paused; price, founder, name, key break ties). filter: nil, a function(d) -> boolean, or
+-- The crew in the driver's group is complete (D field 8 "team" is 3: the Warlock and two clickers), so the rider
+-- brings nobody to click.
+local function crewFull(d)
+	return (tonumber(d.team) or 1) >= 3
+end
+
+-- "Best" (2.6.0): ready now (open, then busy, then paused), a complete crew, the shorter queue, the shorter usual
+-- summon (D field 21; none known goes after every known one), the lower price, more confirmed summons (D field 22),
+-- then the founder, name and key as everywhere. Only fields the rider's client already heard and cleaned.
+local function bestBefore(a, b)
+	local ra, rb = readyRank(a), readyRank(b)
+	if ra ~= rb then return ra < rb end
+	local fa, fb = crewFull(a), crewFull(b)
+	if fa ~= fb then return fa end
+	local qa, qb = a.queue or 0, b.queue or 0
+	if qa ~= qb then return qa < qb end
+	local ua, ub = tonumber(a.avgSummon), tonumber(b.avgSummon)
+	if ua ~= ub then
+		if not ua then return false end
+		if not ub then return true end
+		return ua < ub
+	end
+	local pa, pb = a.price or 0, b.price or 0
+	if pa ~= pb then return pa < pb end
+	local va, vb = tonumber(a.rank) or 0, tonumber(b.rank) or 0
+	if va ~= vb then return va > vb end
+	local ca, cb = a.creator == true, b.creator == true
+	if ca ~= cb then return ca end
+	local na, nb = tostring(a.name):lower(), tostring(b.name):lower()
+	if na ~= nb then return na < nb end
+	return tostring(a.key) < tostring(b.key)
+end
+
+-- The drivers in the order asked: "price" (W.DriversSorted as it is), "ready" (open, then busy by
+-- queue, then paused; price, founder, name, key break ties) or "best" (bestBefore above). filter: nil, a function(d) -> boolean, or
 -- { free = true, match = function(d) }. Returns a new list of the driver tables (read only).
 function DL.Sorted(order, filter)
 	local list = W.DriversSorted()
@@ -145,6 +180,8 @@ function DL.Sorted(order, filter)
 			if na ~= nb then return na < nb end
 			return tostring(a.key) < tostring(b.key)
 		end)
+	elseif order == "best" then
+		table.sort(list, bestBefore)
 	end
 	return list
 end

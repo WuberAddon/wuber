@@ -574,11 +574,13 @@ L["Clear the search and show every driver."] = "Die Suche leeren und alle Fahrer
 -- UI/Rider/ListBar.lua
 L["Sort: Price"] = "Sortierung: Preis"
 L["Sort: Ready now"] = "Sortierung: Sofort bereit"
+L["Sort: Best"] = "Sortierung: Beste"
 L["Free only"] = "Nur verfügbare"
 L["Drivers set their own price and note. Wuber can't check them."] = "Fahrer legen Preis und Notiz selbst fest. Wuber kann sie nicht prüfen."
 L["Seen in the last 48 hours:"] = "In den letzten 48 Stunden gesehen:"
 L["Sort the list"] = "Liste sortieren"
 L["Price: open drivers first, then busy, then paused; the cheapest first within each. Ready now: the same, but among busy drivers the shortest queue comes first."] = "Preis: offene Fahrer zuerst, dann beschäftigte, dann pausierte; jeweils der günstigste zuerst. Sofort bereit: genauso, aber unter den beschäftigten Fahrern kommt die kürzeste Warteschlange zuerst."
+L["Best: ready now first, then a complete crew, a shorter queue, a quicker usual summon, a lower price and more confirmed summons."] = "Beste: zuerst sofort bereit, dann eine vollständige Crew, eine kürzere Warteschlange, eine schnellere übliche Beschwörung, ein niedrigerer Preis und mehr bestätigte Beschwörungen."
 L["Show only drivers who are open, with nobody waiting and room in their group. Wuber does not keep this switch for next time."] = "Zeigt nur Fahrer, die offen sind, bei denen niemand wartet und die Platz in ihrer Gruppe haben. Wuber merkt sich diesen Schalter nicht für das nächste Mal."
 L["Listings are not checked"] = "Einträge werden nicht geprüft"
 L["Each driver sets their own price and note. Wuber shows what they send and cannot check it. You pay in the trade window, after the summon."] = "Jeder Fahrer legt Preis und Notiz selbst fest. Wuber zeigt, was gesendet wird, und kann es nicht prüfen. Du zahlst im Handelsfenster, nach der Beschwörung."
@@ -857,6 +859,7 @@ L["Your rides with this driver (the trips Wuber keeps) and their fare against ot
 -- UI/Rider/Pay.lua
 L["Raincheck not taken: normal fare"] = "Gutschein nicht genutzt: normaler Fahrpreis"
 L["Raincheck covers %s · type %s"] = "Gutschein deckt %s · gib %s ein"
+L["Check the gold: you typed %s, but %s is due."] = "Prüf das Gold: Du hast %s eingegeben, fällig sind aber %s."
 L["%s isn't your driver or crew. Don't pay this trade: pay %s."] = "%s ist nicht dein Fahrer oder seine Crew. Bezahle diesen Handel nicht: Zahle an %s."
 L["Wuber: %s"] = "Wuber: %s"
 L["Pay %s"] = "Zahle an %s"

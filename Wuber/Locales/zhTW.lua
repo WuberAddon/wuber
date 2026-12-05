@@ -573,11 +573,13 @@ L["Clear the search and show every driver."] = "清除搜尋並顯示所有司�
 -- UI/Rider/ListBar.lua
 L["Sort: Price"] = "排序：價格"
 L["Sort: Ready now"] = "排序：可立即出發"
+L["Sort: Best"] = "排序：最佳"
 L["Free only"] = "僅限可用"
 L["Drivers set their own price and note. Wuber can't check them."] = "司機自訂價格與備註。Wuber 無法查核。"
 L["Seen in the last 48 hours:"] = "過去 48 小時內出現："
 L["Sort the list"] = "排序清單"
 L["Price: open drivers first, then busy, then paused; the cheapest first within each. Ready now: the same, but among busy drivers the shortest queue comes first."] = "價格：先開放、再忙碌、最後暫停的司機；各組內由最便宜排起。可立即出發：同上，但忙碌的司機中排隊最短者優先。"
+L["Best: ready now first, then a complete crew, a shorter queue, a quicker usual summon, a lower price and more confirmed summons."] = "最佳：先列可立即出發的司機，接著依序是車隊齊全、排隊較短、平時召喚較快、價格較低、確認召喚較多的。"
 L["Show only drivers who are open, with nobody waiting and room in their group. Wuber does not keep this switch for next time."] = "只顯示開放中、無人等候且小隊仍有空位的司機。Wuber 不會保留此開關到下次。"
 L["Listings are not checked"] = "刊登內容未經查核"
 L["Each driver sets their own price and note. Wuber shows what they send and cannot check it. You pay in the trade window, after the summon."] = "每位司機自訂價格與備註。Wuber 只顯示他們送出的內容，無法查核。你在召喚後的交易視窗中付款。"
@@ -856,6 +858,7 @@ L["Your rides with this driver (the trips Wuber keeps) and their fare against ot
 -- UI/Rider/Pay.lua
 L["Raincheck not taken: normal fare"] = "未使用補償券：一般車資"
 L["Raincheck covers %s · type %s"] = "補償券涵蓋 %s · 輸入 %s"
+L["Check the gold: you typed %s, but %s is due."] = "請核對金幣：你輸入了%s，但應付%s。"
 L["%s isn't your driver or crew. Don't pay this trade: pay %s."] = "%s 不是你的司機或車隊成員。請勿支付這筆交易：請付給 %s。"
 L["Wuber: %s"] = "Wuber：%s"
 L["Pay %s"] = "支付 %s"

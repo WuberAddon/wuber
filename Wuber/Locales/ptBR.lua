@@ -577,11 +577,13 @@ L["Clear the search and show every driver."] = "Limpa a busca e mostra todos os 
 -- UI/Rider/ListBar.lua
 L["Sort: Price"] = "Ordem: Preço"
 L["Sort: Ready now"] = "Ordem: Pronto agora"
+L["Sort: Best"] = "Ordem: Melhores"
 L["Free only"] = "Só disponíveis"
 L["Drivers set their own price and note. Wuber can't check them."] = "Os motoristas definem seu próprio preço e nota. O Wuber não pode verificá-los."
 L["Seen in the last 48 hours:"] = "Vistos nas últimas 48 horas:"
 L["Sort the list"] = "Ordenar a lista"
 L["Price: open drivers first, then busy, then paused; the cheapest first within each. Ready now: the same, but among busy drivers the shortest queue comes first."] = "Preço: motoristas abertos primeiro, depois ocupados, depois em pausa; o mais barato primeiro em cada grupo. Pronto agora: igual, mas entre os ocupados vem primeiro a menor fila."
+L["Best: ready now first, then a complete crew, a shorter queue, a quicker usual summon, a lower price and more confirmed summons."] = "Melhores: primeiro os prontos agora, depois equipe completa, fila menor, evocação habitual mais rápida, preço menor e mais evocações confirmadas."
 L["Show only drivers who are open, with nobody waiting and room in their group. Wuber does not keep this switch for next time."] = "Mostra só motoristas abertos, sem ninguém esperando e com vaga no grupo. O Wuber não guarda esta opção para a próxima vez."
 L["Listings are not checked"] = "As listagens não são verificadas"
 L["Each driver sets their own price and note. Wuber shows what they send and cannot check it. You pay in the trade window, after the summon."] = "Cada motorista define seu próprio preço e nota. O Wuber mostra o que eles enviam e não pode verificar. Você paga na janela de negociação, depois da evocação."
@@ -860,6 +862,7 @@ L["Your rides with this driver (the trips Wuber keeps) and their fare against ot
 -- UI/Rider/Pay.lua
 L["Raincheck not taken: normal fare"] = "Vale não usado: tarifa normal"
 L["Raincheck covers %s · type %s"] = "O vale cobre %s · digite %s"
+L["Check the gold: you typed %s, but %s is due."] = "Confira o ouro: você digitou %s, mas o devido é %s."
 L["%s isn't your driver or crew. Don't pay this trade: pay %s."] = "%s não é seu motorista nem da equipe. Não pague esta negociação: pague %s."
 L["Wuber: %s"] = "Wuber: %s"
 L["Pay %s"] = "Pagar %s"
