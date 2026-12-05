@@ -74,8 +74,16 @@ local function subLines(b, px)
 end
 layoutWords = function(b)
 	local T, t, s = W.Theme, b.title, b.sub
-	if not (T and T.DrawnSize and T.Spacing and T.MeasureText and t and s) then return end
-	if type(InCombatLockdown) == "function" and InCombatLockdown() then return end
+	if not (T and T.DrawnSize and T.Spacing and T.MeasureText and T.Lines and t and s) then return end
+	-- in a fight the words stay where they are; a sub laid in the two-line place gets two lines (the "in combat" in
+	-- front can make a third, which would run into the accent): it shrinks a little instead
+	local fight = type(InCombatLockdown) == "function" and InCombatLockdown()
+	local lines = (fight and (b.wordsAt or 2) == 2) and 2 or 3
+	if s.wuberLines ~= lines then
+		pcall(s.SetMaxLines, s, lines)
+		pcall(T.Lines, s, lines)
+	end
+	if fight then return end
 	local tpx, spx = t.wuberPx or t.wuberBase, s.wuberPx or s.wuberBase
 	local ty, sy = 2, -6
 	local sl = subLines(b, spx)

@@ -752,7 +752,8 @@ end
 -- fight, in the session's language, English too: a click-protected overlay lies on these pills), then locks it: no
 -- later SetLabel resizes it, in combat or out. It grows from its anchor up to the box's largest width (Box.max, once
 -- its host has a width; a width the call site set, or a row placed off it, stands), with T.FIT.reserve to spare: a locked box never gets the game's
--- own second look (realFit's grow), so it keeps a little room for the game drawing a word wider than measured.
+-- own second look (realFit's grow), so it keeps a little room for the game drawing a word wider than measured. A tall
+-- pill (two lines) grows only for words that do not wrap onto its two lines.
 T.FIT.reserve = 1.03
 function T.Reserve(b, texts)
 	local fs = type(b) == "table" and b.label
@@ -763,9 +764,16 @@ function T.Reserve(b, texts)
 	if type(texts) == "table" and not fight and Try(b, "IsProtected") ~= true then
 		box.locked = nil
 		Box.pad(fs, box)
-		local need = 0
-		for _, t in ipairs(texts) do need = math.max(need, tonumber((T.FitWidth(fs, t))) or 0) end
 		local width = tonumber((Try(b, "GetWidth"))) or box.min
+		-- a tall pill (two lines) keeps its width for words that wrap onto its lines, with the same spare
+		local wrapRoom = (width - box.pad) / (T.FIT.margin * T.FIT.reserve)
+		local need = 0
+		for _, t in ipairs(texts) do
+			t = tostring(t or "")
+			if not (box.lines >= 2 and fs.wuberBase and wraps(t, fs.wuberBase, fs.wuberWeight, wrapRoom, box.lines)) then
+				need = math.max(need, tonumber((T.FitWidth(fs, t))) or 0)
+			end
+		end
 		local want = math.ceil(need * T.FIT.reserve + box.pad)
 		if want > width and not Box.pinned(b, "LEFT", "RIGHT") and (box.free or not Box.leans(b)) then
 			-- (a host not laid out yet has no width: the words decide, unless the site set the width itself)
