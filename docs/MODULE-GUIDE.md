@@ -130,6 +130,7 @@ Top-level app shell, handset frame, fold/unfold layout, toasts, secure rider but
 - `Wuber/UI/InFlight.lua` (`UI.InFlight`): mid-flight summon offer card `WuberInFlight` (`Mod.Check`, `Refresh`, `Show`/`Hide`, `Why`).
 - `Wuber/UI/Tips.lua` (`UI.Tips`): login tip sheet `WuberTipCard` (`Mod.ShowNow`, `Next`, `IsOn`, `SetOn`, `Why`).
 - `Wuber/UI/WhatsNew.lua` (`UI.WhatsNew`): per-version "What's new" card (`Mod.NOTES`, `Show`, `Expand`, `PlaceBeside`, `Why`).
+- `Wuber/UI/Weekly.lua` (`UI.Weekly`): the weekly recap card on the first login of a week and the Trips tab's Show my week button (`Show`, `Due`, `Lines`, `Note`, `Button`).
 - `Wuber/UI/Bug.lua` (`UI.Bug`): `/wuber bug` anonymised bug-report sheet (`UI.Bug.Open`, `Close`, `Report`).
 - `Wuber/UI/Commands.lua` (`UI.Commands`): `/wuber` and `/ride` slash commands (`W.SlashCommand`), keybinding labels, `/wuber why`, and `W.SelfTest`.
 

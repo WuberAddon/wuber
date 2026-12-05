@@ -28,6 +28,19 @@ local META = {
 		{ id = "Regulars: rides needed <Button> @Find.lua", file = "Find.lua", screen = "settings_search" },
 		{ id = "What Wuber sends <Button> @Find.lua", file = "Find.lua", screen = "settings_search" },
 		{ id = "(long text) <Button> @Find.lua", file = "Find.lua", screen = "settings_search" },
+		-- (2.6.0) the Trips tab's Show my week button (UI.Weekly); its topmost click probe is tests/look260/weekly_recap_test.lua 7
+		{ id = "Show my week <Button> @Weekly.lua", file = "Weekly.lua", screen = "trips" },
+		{ id = "Show my week <Button> @Weekly.lua", file = "Weekly.lua", screen = "simple_trips" },
+		{ id = "Show my week <Button> @Weekly.lua", file = "Weekly.lua", screen = "trips_cue" },
+		{ id = "Show my week <Button> @Weekly.lua", file = "Weekly.lua", screen = "trips_empty" },
+		-- (2.6.0) the weekly recap card's See my week, Not now, Got it and close (tests/look260/weekly_recap_test.lua 2, 10 and 11 click them)
+		{ id = "See my week <Button> @Weekly.lua", file = "Weekly.lua", screen = "weekly" },
+		{ id = "Not now <Button> @Weekly.lua", file = "Weekly.lua", screen = "weekly" },
+		{ id = "[circle] <Button> @Weekly.lua", file = "Weekly.lua", screen = "weekly" },
+		{ id = "Got it <Button> @Weekly.lua", file = "Weekly.lua", screen = "weekly_list" },
+		{ id = "[circle] <Button> @Weekly.lua", file = "Weekly.lua", screen = "weekly_list" },
+		{ id = "Got it <Button> @Weekly.lua", file = "Weekly.lua", screen = "weekly_empty" },
+		{ id = "[circle] <Button> @Weekly.lua", file = "Weekly.lua", screen = "weekly_empty" },
 	},
 }
 

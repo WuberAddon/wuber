@@ -1796,4 +1796,15 @@ return {
 	{ id = "[circle] <Button> @Minimap.lua", screen = "home_heard_empty" },
 	{ id = "[circle] <Button> @Window.lua", screen = "home_heard_empty" },
 	{ id = "[signal] <Frame> @Phone.lua", screen = "home_heard_empty" },
+	{ id = "[circle] <Button> @Minimap.lua", screen = "weekly" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Minimap.lua", screen = "weekly_empty" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Minimap.lua", screen = "weekly_list" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Weekly.lua", screen = "weekly" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "See my week <Button> @Weekly.lua", screen = "weekly" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Not now <Button> @Weekly.lua", screen = "weekly" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Weekly.lua", screen = "weekly_list" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Got it <Button> @Weekly.lua", screen = "weekly_list" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Weekly.lua", screen = "weekly_empty" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Got it <Button> @Weekly.lua", screen = "weekly_empty" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Show my week <Button> @Weekly.lua", screen = "simple_trips" }, -- added by tools/update-gates.sh: probe it, then remove this line
 }

@@ -24,6 +24,9 @@ local PROBES = {
 	-- (2.6.0) the favourite driver online toast
 	{ key = "favOnline", sec = "riding", adv = false, kind = "toggle",
 		get = function(W) return W.db.favOnline ~= false end },
+	-- (2.6.0) the weekly recap pop-up (tests/look260/weekly_recap_test.lua clicks it too)
+	{ key = "weeklyRecap", sec = "riding", adv = false, kind = "toggle",
+		get = function(W) return W.db.weeklyRecap ~= false end },
 	{ key = "coach", sec = "riding", adv = false,
 		skip = "action button: starts coach tip replay, no saved setting" },
 	{ key = "hidden", sec = "riding", adv = false,

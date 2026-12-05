@@ -6,7 +6,8 @@
 --   milestone row, the "Scroll for your trips" cue, tr.cue), Mod.fit (the scroll range from the view's laid-out
 --   height, again when it changes)
 -- Uses: (none: Core via W)
--- Later: UI.Rider.Wrapped (the Wrapped card, chip and story, through W.Mod at run time), UI.Fold
+-- Later: UI.Rider.Wrapped (the Wrapped card, chip and story, through W.Mod at run time), UI.Weekly (the Show my week
+--   button, 2.6.0, through W.Mod at run time), UI.Fold
 --   (Register: the unfolded "trips" page)
 -- Events: listens Listen MILESTONE, Listen RAINCHECK, Listen SETTINGS; fires (none)
 -- Standalone: no
@@ -322,6 +323,12 @@ function UI.BuildTrips(body)
 	tr.rain = buildChip(c, "ride", "glow")
 	T.Tip(tr.rain, W.L["Rainchecks"], function() return tr.rainTip or W.L["Summons at no charge that drivers gave you after a paid ride failed."] end)
 	tr.rain:Hide()
+	-- (2.6.0) the weekly recap: Show my week opens this week so far (UI.Weekly), under the rainchecks, for everyone
+	local WK = W.Mod("UI.Weekly")
+	if type(WK) == "table" and type(WK.Button) == "function" then
+		tr.week = WK.Button(c, INNER)
+		tr.week:Hide()
+	end
 
 	safeScript(body, "OnShow", function()
 		tr.fresh = true
@@ -417,6 +424,7 @@ function Mod.foldLayout(unfolded, holder)
 	for _, f in ipairs({ tr.tray, tr.grid }) do
 		f:SetParent(host)
 	end
+	if tr.week then tr.week:SetParent(host) end -- (2.6.0) Show my week goes with the medals
 	tr.grid:SetFrameLevel((N(tr.tray:GetFrameLevel()) or 0) + 2)
 	if tr.wrapCard then tr.wrapCard:SetParent(tr.wide and holder or tr.content) end
 	UI.UpdateTrips()
@@ -652,6 +660,18 @@ local function fillRound8(top)
 		tr.rain:Hide()
 	end
 	return top
+end
+
+-- (2.6.0) the Show my week button (UI.Weekly), a row of its own: folded under the medals and above the trip history (the
+-- page above it keeps its place); unfolded in the side pane, under the medals (host: the frame it stands in, its parent
+-- by Mod.foldLayout). Returns the next free y.
+local function placeWeek(top, host)
+	if not tr.week then return top end
+	tr.week:ClearAllPoints()
+	tr.week:SetPoint("TOPLEFT", host or tr.content, "TOPLEFT", PAD, -top)
+	tr.week:Show()
+	tr.weekTop = (host == nil or host == tr.content) and top or nil -- in the page's own scroll (the cue may reach it)
+	return top + 52
 end
 
 local function fillMilestones(top)
@@ -901,11 +921,18 @@ function Mod.trimCells()
 	if tr.shelfBtn then tr.shelfBtn:SetShown(adv and not mCut) end
 	tr.hHead:SetShown(not hCut)
 	tr.hCount:SetShown(not hCut)
+	-- (2.6.0) Show my week, in the page's own scroll: like a heading, left out whole when the cue's band touches it
+	local wCut = false
+	if tr.week and tr.weekTop and not tr.wide then
+		wCut = showCue and tr.weekTop < hi and tr.weekTop + 44 > lo
+		tr.week:SetShown(not wCut)
+	end
 	-- (only what lies in the view: a heading still below it is not what the cue sits under)
 	local function seen(bottom)
 		if bottom <= clipH - 30 then lowest = math.max(lowest or 0, bottom) end
 	end
 	if tr.histTop and not hCut then seen(tr.histTop + 26 - y) end
+	if tr.week and tr.weekTop and not tr.wide and not wCut then seen(tr.weekTop + 44 - y) end
 	-- (r50 H24-01 with r3e) the first medal row can be out whole at the top of the page: the cue then sits
 	-- under the Medals heading, not under a blank band where the row was
 	if not tr.wide and tr.gridTop and adv and not mCut then seen(tr.gridTop - 6 - y) end
@@ -956,11 +983,15 @@ function UI.UpdateTrips()
 		tr.mCount:Hide()
 		tr.gridTop = nil
 		if tr.wide and tr.side then
-			tr.side.content:SetHeight(10)
+			-- unfolded: the button alone in the side pane
+			local sy = placeWeek(WIDE.top, tr.side.content)
+			tr.side.content:SetHeight(tr.week and (sy + WIDE.top) or 10)
 			tr.side.scrollMax = 0
 			tr.side.scrollTarget = 0
+			tr.histTop = top + 10
+		else
+			tr.histTop = placeWeek(top)
 		end
-		tr.histTop = top + (tr.wide and 10 or 0)
 		height = fillHistory(tr.histTop)
 	elseif tr.wide then
 		tr.tray:Show()
@@ -968,7 +999,7 @@ function UI.UpdateTrips()
 		-- unfolded: the milestones scroll on their own in the side pane
 		local gridH = fillMilestones(WIDE.top)
 		local sd = tr.side
-		local sideH = WIDE.top + 50 + gridH + 6 + WIDE.top
+		local sideH = placeWeek(WIDE.top + 50 + gridH + 6, sd.content) + WIDE.top
 		sd.content:SetHeight(sideH)
 		local room = (N(sd.holder:GetHeight()) or 544) - (UI.HEAD_ROW or 44) - ((tr.wrapCard and tr.wrapCard:IsShown()) and (WIDE.wrapH + PAD + 8) or 0)
 		-- the card keeps a margin above the pane's bottom edge (it scrolls when it is longer)
@@ -982,7 +1013,7 @@ function UI.UpdateTrips()
 		tr.grid:Show()
 		local gridH = fillMilestones(top)
 		tr.gridTop = top + 50
-		tr.histTop = top + 50 + gridH + 6 + 20
+		tr.histTop = placeWeek(top + 50 + gridH + 6 + 20)
 		height = fillHistory(tr.histTop)
 	end
 	tr.content:SetHeight(height)

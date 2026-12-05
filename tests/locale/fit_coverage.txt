@@ -1,8 +1,8 @@
 # The text fit gate's coverage ratchet (tests/locale/fit_slots_test.lua): the number of keys of the language files that are not
 # drawn in the layout sweep, not in a slot and not only used by a self-sizing kind (tooltip, chat line, paragraph, row).
 # The test fails when the count rises. Lower it when it falls. "drawn" lines: the keys the English sweep drew (written by
-# WUBER_FIT_LABELS=<a layout-check --collect-labels file> lua5.1 tests/run.lua "text fit coverage"). 3493 keys in all.
-count	1838
+# WUBER_FIT_LABELS=<a layout-check --collect-labels file> lua5.1 tests/run.lua "text fit coverage"). 3525 keys in all.
+count	1844
 drawn	%d Warlock
 drawn	%d casts
 drawn	%d clicks
@@ -100,6 +100,7 @@ drawn	50 Rides
 drawn	7 days
 drawn	A Warlock friend
 drawn	A bounty is a wish, not a payment. You still pay the driver's fare.
+drawn	A card with your last week, on your first login each Monday.
 drawn	A character on another account.
 drawn	A few seconds after you've paid.
 drawn	A note with a Ride button when a favourite starts driving.
@@ -304,6 +305,7 @@ drawn	Note for riders
 drawn	Nothing here is shared outside the game, and Wuber never sends anything in chat without your click, except the short auto-reply to riders who ask in public and the Messages lines you switch on (Settings can turn the auto-reply off).
 drawn	Nothing is said
 drawn	Nothing is said (right-click)
+drawn	Nothing yet this week. Your rides, summons and medals show up here.
 drawn	Ocean
 drawn	Off
 drawn	Off: they're asked for the rest.
@@ -379,6 +381,7 @@ drawn	Save
 drawn	Search by name
 drawn	Search places (Undercity, Ratchet...)
 drawn	Search the Group Finder
+drawn	See my week
 drawn	See what your game supports.
 drawn	See what's new
 drawn	Select all
@@ -398,6 +401,7 @@ drawn	Shift-right-click a rider to block them. Riders who leave without paying a
 drawn	Show a tip
 drawn	Show drivers' notes
 drawn	Show me
+drawn	Show my week
 drawn	Show ride passphrase
 drawn	Show sellers heard in chat (preview)
 drawn	Show the Clickers board
@@ -454,6 +458,7 @@ drawn	Theme
 drawn	They came to click the portal: never billed
 drawn	They paid some other way (Ctrl-click)
 drawn	This is my alert window
+drawn	This week so far
 drawn	This window
 drawn	Three in a Row
 drawn	Tick the Warlocks who cast. The first one is the main caster; when they can't, the next one does.
@@ -487,6 +492,7 @@ drawn	Warlocks
 drawn	Warlocks pause
 drawn	Warlocks who need people to click their portal. Offer to click for one.
 drawn	Weekend Warrior
+drawn	Weekly recap
 drawn	Welcome to %s.
 drawn	Welcome, please pay
 drawn	What Wuber sends
@@ -550,6 +556,7 @@ drawn	Your report
 drawn	Your ride · %s to %s
 drawn	Your summon is under way
 drawn	Your summons: %s
+drawn	Your week on Wuber
 drawn	Your whispers. Tap one to change it.
 drawn	Zeppelin
 drawn	a wish, not a payment

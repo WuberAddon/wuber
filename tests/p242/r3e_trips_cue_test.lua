@@ -22,7 +22,8 @@ local function sweep(n, step)
 	local tr = M.view()
 	local wheel = tr.clip:GetScript("OnMouseWheel")
 	local sawCue = false
-	-- (2.6.0) with 22 medals the grid is taller than the view: each medal must be shown whole at some scroll
+	-- (2.6.0) with 22 medals the grid is taller than the view: each medal must be shown whole at some scroll (the page
+	-- may also be longer than its medals: Show my week sits under them, so at the end the first row can lie above the view)
 	local seen = {}
 	local function note() for _, c in ipairs(tr.cells) do if c.m and c:IsShown() then seen[c.index] = true end end end
 	note()
