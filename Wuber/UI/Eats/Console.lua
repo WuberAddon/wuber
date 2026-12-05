@@ -7,7 +7,8 @@
 -- API: Eats.Console, Eats.RefreshConsole, Eats.CONSOLE_WORDS
 -- Internals: WORDS, PAD, GAP, HOLDERS, consoles, build, line, place, stockLine, refuse, click, commitFee, draw, redraw
 -- Uses: Eats.Core, Eats.Switch, Eats.Items, Eats.Net, Eats.Mage
--- Later: UI.Eats.Shop (opens the console for a Mage), Eats.Order / Handover / Track / Advert / Titles (fill the holders)
+-- Later: UI.Eats.Card (the console inside the Ride home card for a Mage), UI.Eats.Shop (Eats.DrawOffers fills
+--   console.offer), Eats.Handover / Track / Advert / Titles (fill the other holders)
 -- Events: listens Listen EATS, Listen SETTINGS, PLAYER_REGEN_ENABLED; fires (none)
 -- Standalone: no
 -- Test: tests/eats/mage_test.lua
@@ -159,6 +160,8 @@ local function draw(con)
 	y = line(con, con.feeLabel, signed and WORDS.fee or nil, y)
 	if signed and type(con.fee.Sync) == "function" then con.fee:Sync() end
 	y = place(con, con.fee, signed, y)
+	-- (UI.Eats.Shop) the Mage's offers fill console.offer: shown and sized there, hidden when there are none
+	if type(Eats.DrawOffers) == "function" then Eats.DrawOffers(con.offer, con.width - 2 * PAD) end
 	-- (the holders keep their place under the fee; a later screen shows and sizes them)
 	for _, name in ipairs(HOLDERS) do
 		local f = con[name]

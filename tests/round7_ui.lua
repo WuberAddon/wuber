@@ -165,7 +165,8 @@ test("r7 ui: pay (04 v1) - the pay card holds its words and buttons; the status 
 	for _, b in ipairs(s.tipKeys) do ok(inside(R(b), pc), "tip button inside the card") end
 	ok(apart(R(s.pay.flight), R(s.tipKeys[1])), "the flight line clear of the buttons")
 	ok(has(r, "Flying here costs " .. G("23" .. SI) .. " · this summon really costs " .. G("37" .. SI), true), "exact flight line: " .. texts(r))
-	ok(apart(pc, R(s.action)) and pc.b >= R(s.action).b + R(s.action).h - 0.5, "the status pill under the card")
+	-- (2.6.0 look) the status pill sits in the card, under the tip buttons
+	ok(inside(R(s.action), pc) and R(s.tipKeys[1]).b >= R(s.action).b + R(s.action).h - 0.5, "the status pill in the card, under the tip buttons")
 	ok(has(r, "Waiting for Bea to trade", true), "waiting for the payee: " .. texts(r))
 	ok(has(r, "Pay Bea", true) and has(r, "Summoned by Bea", true), "who to pay, who summoned: " .. texts(r))
 	ok(apart(R(s.sub), R(s.prog)), "the line under the title clear of the steps")

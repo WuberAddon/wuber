@@ -3,7 +3,8 @@
 --   UI.LayoutCards, per-frame home animation.
 -- (Design 2, items 9 and 10) The drivers are ROWS of one card (s.rows, a T.RowGroup; ui.cards[key] is the driver's
 -- row); the OpenMap line is that card's last row (s.mapHint, with its x). "Your usual" is one flat card without a
--- button. Home has ONE main button (T.MainButton, 12 above the page's bottom), one of: s.main "Ride again · <place> ·
+-- button, with a 1 px accent edge (u.edge) and a pin before its caption (u.pin). (2.6.0 look) The list's cards are flat
+-- (T.FlatCard): filled in the sheet's own "panel" colour with a 1 px "line" edge; "Your usual" is flat too and keeps its accent edge. Home has ONE main button (T.MainButton, 12 above the page's bottom), one of: s.main "Ride again · <place> ·
 -- <price>" while "Your usual" shows (the list's clip then ends above it); s.empty.ping "Ping drivers" on the empty
 -- screen; s.empty.bounty.pin "Pin <price>" while a bounty is being set. Drivers listed and no usual: none. Your
 -- bounty is a plain row (s.bountyChip: coin, "Your bounty: 50s for Gadgetzan", the minutes left, "Take down" as a link).
@@ -165,7 +166,9 @@ local function usualGo(u)
 end
 
 -- (design 2) one flat card: the grey caption, the place, "with <driver>", the price in gold. No button inside it:
--- "Ride again" is Home's main button; the whole card still opens the booking.
+-- "Ride again" is Home's main button; the whole card still opens the booking. (2.6.0 look) A 1 px accent edge (u.edge,
+-- an outline one sublevel under the fill, as the raid card's) that hover and press leave alone, and a small accent pin
+-- (u.pin) before the "Your usual" caption, which moves right to make room.
 local USUAL_H = 80
 local function buildUsual(content)
 	local u = CreateFrame("Button", nil, content)
@@ -175,9 +178,13 @@ local function buildUsual(content)
 	u.under = u
 	u.glow = noGlow() -- (design 1) one flat card colour: no gold halo, no violet gradient
 	u.bg = T.Rounded(u, "card", 16, "BACKGROUND", 0)
+	u.edge = T.Rounded(u, "accent", 17, "BACKGROUND", -1, 1)
+	T.FlatCard(u, u.bg, { edge = false }) -- (2.6.0 look) flat on the sheet ("panel"); the accent edge above is its edge
 	u.kicker = T.Text(u, "caption", "muted", "LEFT", "bold")
-	u.kicker:SetPoint("TOPLEFT", u, "TOPLEFT", 16, -13)
+	u.kicker:SetPoint("TOPLEFT", u, "TOPLEFT", 16 + 14 + 4, -13)
 	u.kicker:SetText(W.L["Your usual"])
+	u.pin = T.Icon(u, "pin", 14, "accent", "OVERLAY")
+	u.pin:SetPoint("RIGHT", u.kicker, "LEFT", -4, 0)
 	u.title = T.Text(u, "heading", "white", "LEFT", "bold")
 	u.title:SetPoint("TOPLEFT", u, "TOPLEFT", 16, -30)
 	u.title:SetWidth(200)
@@ -188,7 +195,7 @@ local function buildUsual(content)
 	u.price:SetPoint("RIGHT", u, "RIGHT", -16, 0)
 	u:RegisterForClicks("LeftButtonUp")
 	safeScript(u, "OnEnter", function(self) self.bg:SetColor("hover") end)
-	safeScript(u, "OnLeave", function(self) self.bg:SetColor("card") end)
+	safeScript(u, "OnLeave", function(self) self.bg:SetColor(self.flatColour, self.flatAlpha) end)
 	T.Press(u, { fill = u.bg })
 	safeScript(u, "OnClick", usualGo)
 	T.Tip(u, W.L["Your usual"], function(self)
@@ -450,7 +457,7 @@ end
 -- (design 2) Your bounty, at the top of the list: a plain row of a card of its own: coin, "Your bounty: 50s for
 -- Gadgetzan", the minutes left under it, and "Take down" as a link (c.close; no x). c.text is the row's title.
 local function buildBountyChip(content)
-	local c = T.RowGroup(content, INNER)
+	local c = T.FlatCard(T.RowGroup(content, INNER)) -- (2.6.0 look) flat on the sheet, a line edge
 	c:SetFrameLevel(content:GetFrameLevel() + 3)
 	local tipBody = function()
 		return W.Lf("Drivers see that you want this place. It ends when you book a ride, a driver starts serving it, you take it down, or after 30 minutes. %s", UI.BOUNTY_NOTE)
@@ -921,7 +928,7 @@ local function buildHome(body)
 	s.empty.bounty = buildBounty(s.empty)
 
 	-- (design 2, item 10) the drivers: rows of ONE card (UI.LayoutCards fills and orders them)
-	s.rows = T.RowGroup(content, INNER)
+	s.rows = T.FlatCard(T.RowGroup(content, INNER)) -- (2.6.0 look) flat on the sheet ("panel"), a 1 px line edge
 	s.rows:SetFrameLevel(content:GetFrameLevel() + 3)
 	s.rows:Hide()
 	-- without OpenMap: a line until its x is clicked (W.db.openMapHint); Settings has the OpenMap row for later.
@@ -1118,6 +1125,7 @@ local function buildHome(body)
 		else
 			rc:Hide()
 		end
+		if type(W.Eats) == "table" and type(W.Eats.HomeSlot) == "function" then local eh, ec = W.Eats.HomeSlot(content, INNER, PAD, s.listTop) s.listTop = s.listTop + (tonumber(eh) or 0) if ec then s.emptyUnder = ec end end -- (2.6.0) the Wuber Eats card
 		if ud then
 			u.key = ud.key
 			u.title:SetText(W.PlaceLabel(udest))
@@ -1487,7 +1495,7 @@ local function buildGroupFinder(s)
 	if s.gfRows or not s.content then return end
 	local gfw = W.GroupFinder and W.GroupFinder.DRAFT_WORDS or {}
 	local content = s.content
-	s.gfRows = T.RowGroup(content, INNER)
+	s.gfRows = T.FlatCard(T.RowGroup(content, INNER))
 	s.gfRows:SetFrameLevel(content:GetFrameLevel() + 3)
 	s.gfRows:Hide()
 	s.gfSearch = s.gfRows:Row({ icon = "signal", title = gfw.searchButton or "", tip = false,
@@ -1548,7 +1556,7 @@ end
 function UI.LayoutCards(s, list)
 	local group = s.rows
 	if not group then
-		group = T.RowGroup(s.content, INNER)
+		group = T.FlatCard(T.RowGroup(s.content, INNER))
 		s.rows = group
 	end
 	local want = {}
