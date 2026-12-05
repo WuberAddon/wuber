@@ -225,6 +225,21 @@ details.faq>div{padding:0 18px 6px;color:#d6d3e4}
 .js .reveal{transform:translateY(8px)}
 .js .reveal.in{transform:none;transition:transform .18s var(--ease)}
 /* phones */
+/* hero portal: the crest over a slowly turning summoning ring; the ring stands still when motion is reduced */
+.hero-copy,.phones{position:relative;z-index:1}
+.fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.crest{position:relative;width:140px;height:140px;margin:0 auto 16px}
+.crest img{position:relative;width:100%;height:100%;-webkit-mask:radial-gradient(closest-side,#000 78%,transparent);mask:radial-gradient(closest-side,#000 78%,transparent)}
+.portal{position:absolute;left:-45%;top:-45%;width:190%;height:190%;border-radius:50%;pointer-events:none;background:radial-gradient(closest-side,rgba(205,125,245,.3),rgba(136,63,218,.14) 58%,transparent);animation:portal-glow 4.5s ease-in-out infinite alternate}
+.portal::before,.portal::after{content:"";position:absolute;border-radius:50%}
+.portal::before{inset:7%;background:repeating-conic-gradient(rgba(205,125,245,.5) 0 5deg,rgba(91,42,158,.3) 13deg,transparent 21deg 30deg);-webkit-mask:radial-gradient(closest-side,transparent 50%,#000 60%,#000 74%,transparent 94%);mask:radial-gradient(closest-side,transparent 50%,#000 60%,#000 74%,transparent 94%);animation:portal-turn 40s linear infinite}
+.portal::after{inset:17%;border:1.5px dashed rgba(205,125,245,.42);animation:portal-turn 70s linear infinite reverse}
+.hero.rest .portal,.hero.rest .portal::before,.hero.rest .portal::after{animation-play-state:paused}
+@keyframes portal-turn{to{transform:rotate(1turn)}}
+@keyframes portal-glow{from{opacity:.72}to{opacity:1}}
+/* Download and Discord: a portal ripple opens round the button on hover and focus */
+a.btn[href*="curseforge"]:hover,a.btn[href*="curseforge"]:focus-visible,a.btn[href*="discord"]:hover,a.btn[href*="discord"]:focus-visible{animation:btn-portal .7s var(--ease)}
+@keyframes btn-portal{0%{box-shadow:0 0 0 0 rgba(205,125,245,.75),0 0 0 0 rgba(136,63,218,0)}55%{box-shadow:0 0 0 5px rgba(136,63,218,.4),0 0 20px 4px rgba(205,125,245,.35)}100%{box-shadow:0 0 0 11px rgba(136,63,218,0),0 0 26px 6px rgba(164,232,92,0)}}
 @media (max-width:900px){
   .duo,.dispatch,.dispatch-row,.dispatch-row .dispatch,.grid-2,.plan,.rows,.prose .split{grid-template-columns:1fr}
   .grid-3{grid-template-columns:1fr}
@@ -244,6 +259,7 @@ details.faq>div{padding:0 18px 6px;color:#d6d3e4}
   .phones{margin-top:32px;padding-bottom:36px}
   .phone-row{grid-template-columns:min(270px,70vw)}
   .phone-row .wide-only{display:none}
+  .crest{width:112px;height:112px}
   .install-actions .btn,.install-actions .cmd{flex:1 1 100%}
   .nav a{display:inline-flex;align-items:center;min-height:44px}
   .seg button,.copy,.tool input,.tool select{min-height:44px}
