@@ -1,0 +1,551 @@
+{
+ "note": "Copies of the Wuber Discord info posts after the 2.5.3 update (components and text only; ids replaced, no tokens). Used by tools/test_discord_info_update.py.",
+ "bot_id": "900",
+ "channels": [
+  {
+   "id": "100",
+   "name": "📍 Start here",
+   "type": 4,
+   "messages": []
+  },
+  {
+   "id": "101",
+   "name": "🔮 Wuber",
+   "type": 4,
+   "messages": []
+  },
+  {
+   "id": "102",
+   "name": "🌀 Summons",
+   "type": 4,
+   "messages": []
+  },
+  {
+   "id": "103",
+   "name": "☕ Community",
+   "type": 4,
+   "messages": []
+  },
+  {
+   "id": "104",
+   "name": "🛠️ Staff",
+   "type": 4,
+   "messages": []
+  },
+  {
+   "id": "105",
+   "name": "👋・welcome",
+   "type": 0,
+   "messages": [
+    {
+     "id": "500",
+     "channel_id": "105",
+     "author": {
+      "id": "900",
+      "bot": true
+     },
+     "flags": 32768,
+     "content": "",
+     "components": [
+      {
+       "type": 17,
+       "id": 1,
+       "accent_color": 16368958,
+       "components": [
+        {
+         "type": 12,
+         "id": 2,
+         "items": [
+          {
+           "media": {
+            "url": "https://cdn.example.invalid/wuber-wide.jpg"
+           },
+           "description": null,
+           "spoiler": false
+          }
+         ]
+        },
+        {
+         "type": 10,
+         "id": 3,
+         "content": "# Where to, guv? <:wuber_cab:1578578151079149618>\n**Wuber** is a World of Warcraft addon for WoW Forever that treats a Warlock summon like a ride. Open it and you see which Warlocks are driving right now, where they summon to and what they charge. Pick one, request, accept the portal, pay in the trade window. Job done.\n\nWarlocks drive from the **Drive** tab: one big button that always says what the next click does, a queue, and a ledger for the gold. Clickers <:wuber_portal:1578578179059224686> keep the portals open, and we love them for it: press **I can click** on the **Clickers** tab and Warlocks who need you will find you."
+        },
+        {
+         "type": 14,
+         "id": 4,
+         "spacing": 1,
+         "divider": true
+        },
+        {
+         "type": 10,
+         "id": 5,
+         "content": "## <:wuber_logo:1578578172138758217> Get it\nSearch for **Wuber** in the CurseForge app, or use the button below. In game, type `/wuber` (or `/ride`) or click the minimap button. Guides, the FAQ and the changelog are on the website."
+        },
+        {
+         "type": 14,
+         "id": 6,
+         "spacing": 1,
+         "divider": true
+        },
+        {
+         "type": 10,
+         "id": 7,
+         "content": "## <:wuber_pin:1578578176160829470> Find your way round\n<#1578573569817051146> the short version: be decent, gold only\n<#1578578224600846336> what everyone asks first\n<#1578578226396008469> and <#1578578227624939582> one page each\n<#1578573593816727562> stuck, or found a bug? One post per problem\n<#1578573595385266348> what Wuber should do next\n<#1578573575919632486> need a summon right now\n<#1578573592298262718> new releases first\n<#1578573571138256987> what's planned next"
+        },
+        {
+         "type": 14,
+         "id": 8,
+         "spacing": 1,
+         "divider": true
+        },
+        {
+         "type": 10,
+         "id": 9,
+         "content": "## <:wuber_knowledge:1578578167172702393> Ranks worth chasing\n**Drivers** earn a title from summons riders confirm: <:wuber_learner:1578578169684828311> Learner, <:wuber_cabbie:1578578153285353624> Cabbie at 10, <:wuber_blackcab:1578578145529954446> Black Cab at 50, <:wuber_chauffeur:1578578156338548798> Chauffeur at 250 and <:wuber_knowledge:1578578167172702393> **Has The Knowledge** at 1,000.\n**Riders** level up too: <:wuber_bronze:1578578149590044834> Bronze at 3 rides, <:wuber_silver:1578578182674587728> Silver at 10, <:wuber_gold:1578578165071093842> Gold at 25, plus milestones like Explorer, Night Owl and Weekend Warrior.\n-# Pick your roles (drive, ride, click, faction, region) in **Channels & Roles** at the top of the channel list."
+        },
+        {
+         "type": 1,
+         "id": 10,
+         "components": [
+          {
+           "type": 2,
+           "id": 11,
+           "style": 5,
+           "label": "Get Wuber on CurseForge",
+           "emoji": {
+            "id": "1578578172138758217",
+            "name": "wuber_logo"
+           },
+           "url": "https://www.curseforge.com/wow/addons/wuber"
+          },
+          {
+           "type": 2,
+           "id": 12,
+           "style": 5,
+           "label": "Invite a mate",
+           "emoji": {
+            "id": "1578578188282634341",
+            "name": "wuber_taxi"
+           },
+           "url": "https://discord.gg/FH6d3977nS"
+          },
+          {
+           "type": 2,
+           "id": 13,
+           "style": 5,
+           "label": "Website",
+           "emoji": {
+            "id": "1578578176160829470",
+            "name": "wuber_pin"
+           },
+           "url": "https://wuberaddon.github.io/wuber/"
+          }
+         ]
+        }
+       ],
+       "spoiler": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "106",
+   "name": "📜・rules",
+   "type": 0,
+   "messages": [
+    {
+     "id": "501",
+     "channel_id": "106",
+     "author": {
+      "id": "900",
+      "bot": true
+     },
+     "flags": 32768,
+     "content": "",
+     "components": [
+      {
+       "type": 17,
+       "id": 1,
+       "accent_color": 8929242,
+       "components": [
+        {
+         "type": 10,
+         "id": 2,
+         "content": "# <:wuber_logo:1578578172138758217> Rules\n-# Short, because you've got summons to catch.\n**1. Be decent.** No harassment, hate speech or slurs. Argue with the idea, not the person.\n**2. Right channel, right topic.** Anything else goes in <#1578573582605226235>.\n**3. Gold only, in game.** Summons are paid in gold between players. No real-money trading, account selling or boosting adverts.\n**4. Price first, pay after.** Agree the price before the summon and pay once you've arrived. Wuber never touches your gold.\n**5. No scams.** Paid and didn't get your summon? Report it to a Moderator with screenshots, and don't name and shame in public channels.\n**6. Bug reports that help.** In <#1578573593816727562>: your Wuber version, what you did, what happened, and a screenshot if you can. `/wuber bug` makes a report you can paste.\n**7. No spam or self-promotion,** and no invites to other servers, without asking a Moderator first.\n**8. Discord's Terms and Blizzard's rules apply** here like everywhere else."
+        },
+        {
+         "type": 14,
+         "id": 3,
+         "spacing": 1,
+         "divider": true
+        },
+        {
+         "type": 10,
+         "id": 4,
+         "content": "Moderators can remove anything that breaks these, and remove anyone who keeps at it. Not sure about something? Ask a Moderator in <#1578569450037448726>."
+        }
+       ],
+       "spoiler": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "107",
+   "name": "📣・announcements",
+   "type": 5,
+   "messages": [
+    {
+     "id": "502",
+     "channel_id": "107",
+     "author": {
+      "id": "901",
+      "bot": true
+     },
+     "flags": 0,
+     "content": "**Wuber 2.5.3 is out** 🚕\nA Clickers tab that works both ways, drivers shared with your guild and group, and a way to block a rider who left before the summon.\n\n⚠️ **Exit the game and start it again once** for this update. `/reload` is not enough.\n\n**New**\n• **I need clickers / I can click:** a Warlock short of clickers asks with one click, and anyone can offer to click for 30 minutes.\n• **Drivers shared with your guild and group:** find drivers you never share a channel with. Turn it off in Settings, Riding.\n\n**Fixed**\n• A rider who left before the summon can now be blocked.\n• A second account grouped with its own Warlock sees it again.\n\n**Changed**\n• The Clickers tab has a plain white icon.\n\nDownload and full notes: <https://github.com/WuberAddon/wuber/releases/tag/v2.5.3>",
+     "components": [],
+     "webhook_id": "901"
+    },
+    {
+     "id": "503",
+     "channel_id": "107",
+     "author": {
+      "id": "900",
+      "bot": true
+     },
+     "flags": 32768,
+     "content": "",
+     "components": [
+      {
+       "type": 17,
+       "id": 1,
+       "accent_color": 16368958,
+       "components": [
+        {
+         "type": 10,
+         "id": 2,
+         "content": "## <:wuber_taxi:1578578188282634341> The Wuber Discord is open. Meter's running.\nThis is the rank for help, ideas and finding a summon, and new releases land here first.\n- New? Start in <#1578573568147726409>, then pick your roles in **Channels & Roles**.\n- Something broken? <#1578573593816727562>, one post per problem.\n- Need a ride right now? <#1578573575919632486>.\n\nThe current version is **Wuber 2.5.3**. Search for Wuber in the CurseForge app, or: https://www.curseforge.com/wow/addons/wuber\n-# Press Follow on this channel to get Wuber releases in your own server."
+        }
+       ],
+       "spoiler": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "108",
+   "name": "🗺️・roadmap",
+   "type": 0,
+   "messages": [
+    {
+     "id": "504",
+     "channel_id": "108",
+     "author": {
+      "id": "900",
+      "bot": true
+     },
+     "flags": 32768,
+     "content": "",
+     "components": [
+      {
+       "type": 17,
+       "id": 1,
+       "accent_color": 8929242,
+       "components": [
+        {
+         "type": 10,
+         "id": 2,
+         "content": "# <:wuber_portal:1578578179059224686> Roadmap\n## Out now: 2.5.3\n- **I need clickers** and **I can click:** the Clickers tab works both ways, with a plain new icon\n- drivers shared quietly through your guild and group (you can turn it off in Settings, Riding)\n- block a rider who left before the summon\n- a second account sees its own Warlock again"
+        },
+        {
+         "type": 14,
+         "id": 3,
+         "spacing": 1,
+         "divider": true
+        },
+        {
+         "type": 10,
+         "id": 4,
+         "content": "## Planned for 2.6.0\n- a crisp new look for every medal <:wuber_learner:1578578169684828311><:wuber_cabbie:1578578153285353624><:wuber_blackcab:1578578145529954446><:wuber_chauffeur:1578578156338548798><:wuber_knowledge:1578578167172702393>, and a trophy shelf to show them off\n- new milestones to earn\n- a heads-up when a favourite driver comes online\n- a weekly recap of your rides\n- a busy-zone hint\n- a **Best** sort for the driver list, and a warning before you pay more than usual\n- clickers see the suggested split of the gold\n- a price hint for drivers\n- 🍞 **Wuber Eats:** Mages bring food and water to you, wherever you're standing"
+        },
+        {
+         "type": 14,
+         "id": 5,
+         "spacing": 1,
+         "divider": true
+        },
+        {
+         "type": 10,
+         "id": 6,
+         "content": "-# Planned, not promised: plans can change, and there are no dates yet. New releases go out in <#1578573592298262718> first. Got an idea? Post it in <#1578573595385266348>. What's already out: [the changelog](https://wuberaddon.github.io/wuber/changelog/)."
+        }
+       ],
+       "spoiler": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "109",
+   "name": "❓・faq",
+   "type": 0,
+   "messages": [
+    {
+     "id": "505",
+     "channel_id": "109",
+     "author": {
+      "id": "900",
+      "bot": true
+     },
+     "flags": 32768,
+     "content": "",
+     "components": [
+      {
+       "type": 17,
+       "id": 1,
+       "accent_color": 8929242,
+       "components": [
+        {
+         "type": 10,
+         "id": 2,
+         "content": "# ❓ FAQ\n### <:wuber_taxi:1578578188282634341> I can't see any drivers\nDrivers only show while they're open, and only to players on the same realm and faction. WoW Forever also splits each server into hidden realms that custom chat channels can't cross, so Wuber also asks the drivers it already knows by hidden addon whisper. It also asks your guild and group. Most drivers turn up; now and then one is missing or late.\n**What helps:** keep the Wuber window open (that's when it asks round), switch off **Free only** if it's on, and use **Tell me when one opens**. Settings has **Help: how Wuber finds drivers** and **Check my game** (or type `/wuber test`)."
+        },
+        {
+         "type": 10,
+         "id": 3,
+         "content": "### <:wuber_portal_driver:1578578180854251632> My second account can't see my own Warlock\nFixed in 2.5.3: a second account kept in a group with its own Warlock lists that Warlock again. Update both accounts, then exit the game and start it again once. Each account also has to have heard your Warlock once."
+        },
+        {
+         "type": 10,
+         "id": 4,
+         "content": "### <:wuber_cab:1578578151079149618> How do I become a driver?\nYou don't have to be a Warlock: a Warlock summons, and that can be your own in another window or a friend's. Open the **Drive** tab, press **Set up driving**, type your price (`50s`, `1g`, `1g 50s`), choose where you summon to and press **Open**. You need 2 others in your group who can click the portal; short of them, press **I need clickers** on the **Clickers** tab. The whole walk-through is in <#1578578227624939582>."
+        },
+        {
+         "type": 10,
+         "id": 5,
+         "content": "### <:wuber_portal:1578578179059224686> How does clicking work?\nA summoning portal needs two other players to click it. On the **Clickers** tab, a Warlock who is short presses **I need clickers**, and anyone happy to help presses **I can click**: for 30 minutes, Warlocks who need clickers see you and your zone and can add you to their crew. **Offer to click** answers a Warlock who is asking. Both sides need 2.5.3. You'll find them in <#1578573578805186571> too."
+        },
+        {
+         "type": 10,
+         "id": 6,
+         "content": "### 🛡️ Is Wuber safe?\nThe game won't let an addon cast, trade or chat on its own, so every summon, invite and trade is your own click. The one exception is a driver's single whisper back to a public request, and that can be switched off. Wuber never puts gold in a trade and never accepts one for you. It's plain Lua under GPL-3.0, so anyone can read every line in the download."
+        },
+        {
+         "type": 10,
+         "id": 7,
+         "content": "### 📡 What does Wuber send?\n- At login it joins its own hidden channel and asks the Wuber drivers it knows whether they're driving.\n- While **you drive**, Wuber users on your realm and faction see your name, price, place and map position, whether you're free, busy or paused, your note and your Wuber version. While you're closed it sends nothing about you.\n- About every 10 minutes, one hidden message asks your guild, and your group when strangers are in it, which drivers they know. To stop it, turn off **Share drivers with my guild and group** (Settings, Riding).\n- A ride request goes only to the driver you asked.\n- Public chat only ever gets the adverts you post yourself, plus a driver's one whisper back.\n- **Report a bug** sends nothing: you copy it and paste it into <#1578573593816727562>.\nSettings, **What Wuber sends**, has the full list."
+        },
+        {
+         "type": 10,
+         "id": 8,
+         "content": "### 💰 How do I pay?\nIn the trade window, in gold. Wuber shows the amount; you type it in and accept the trade yourself. Agree the price first, pay once you've arrived.\n### 🌍 Is it in my language?\nWuber follows your game client: German, French, Spanish (Spain and Latin America), Brazilian Portuguese, Russian, Korean, and Simplified and Traditional Chinese, as well as English. The translations are machine-made, so corrections are welcome. Prefer English? Turn on **Show Wuber in English** in Settings.\n### 🔄 Wuber says to restart the game after an update\nSome updates add new files the game only loads when it starts. Exit the game completely and start it again once; `/reload` isn't enough. 2.5.3 is one of these.\n-# More answers and guides: [the Wuber website](https://wuberaddon.github.io/wuber/faq/)."
+        }
+       ],
+       "spoiler": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "110",
+   "name": "🧳・how-to-ride",
+   "type": 0,
+   "messages": [
+    {
+     "id": "506",
+     "channel_id": "110",
+     "author": {
+      "id": "900",
+      "bot": true
+     },
+     "flags": 32768,
+     "content": "",
+     "components": [
+      {
+       "type": 17,
+       "id": 1,
+       "accent_color": 13467125,
+       "components": [
+        {
+         "type": 10,
+         "id": 2,
+         "content": "# <:wuber_taxi:1578578188282634341> How to ride\n**1. Install** Wuber from CurseForge, start the game and tick it on the AddOns list.\n**2. Open it:** type `/wuber` or `/ride`, or click the minimap button.\n**3. Pick a driver** on the **Ride** tab. Each card shows the driver, where they summon to and their price. Nobody open? Press **Tell me when one opens**.\n**4. Press Request summon** on the confirm page.\n**5. Follow the black pill** at the top: Finding a driver, Accepted, Invited, Summoning (stay put), Portal open (accept it), Arrived.\n**6. Pay** in the trade window. Wuber shows the amount; you type it in and accept."
+        },
+        {
+         "type": 14,
+         "id": 3,
+         "spacing": 1,
+         "divider": true
+        },
+        {
+         "type": 10,
+         "id": 4,
+         "content": "**Handy to know**\n- At a flight master, the map shows a price tag by every place an open driver summons to. Click one to book.\n- **Trips** keeps your paid rides: <:wuber_bronze:1578578149590044834> Bronze at 3, <:wuber_silver:1578578182674587728> Silver at 10, <:wuber_gold:1578578165071093842> Gold at 25, plus milestones like Explorer, Night Owl and Weekend Warrior.\n- Heart a driver you like. Five rides with the same one earns **Loyal**.\n- Wuber asks your guild and group, in hidden messages, which drivers they know, so you find more drivers. Turn it off in Settings, Riding, **Share drivers with my guild and group**.\n- After an update that adds new files, like 2.5.3, exit the game and start it again once.\n-# Stuck? Try <#1578578224600846336> first, then <#1578573593816727562>. Guides: [the Wuber website](https://wuberaddon.github.io/wuber/guides/get-a-summon/)."
+        }
+       ],
+       "spoiler": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "111",
+   "name": "🚗・how-to-drive",
+   "type": 0,
+   "messages": [
+    {
+     "id": "507",
+     "channel_id": "111",
+     "author": {
+      "id": "900",
+      "bot": true
+     },
+     "flags": 32768,
+     "content": "",
+     "components": [
+      {
+       "type": 17,
+       "id": 1,
+       "accent_color": 4183750,
+       "components": [
+        {
+         "type": 10,
+         "id": 2,
+         "content": "# <:wuber_cab:1578578151079149618> How to drive\nYou don't need to be a Warlock: a Warlock summons, and that can be your own in another window or a friend's.\n**1.** Open the **Drive** tab and press **Set up driving**.\n**2. My price:** type `50s`, `1g` or `1g 50s`. (`/wuber price 50s` works too.)\n**3. Summon to:** **Where I stand**, or **Choose** a place that stays the same wherever you are.\n**4. Your crew:** 2 others in your group who can click the portal. Short? Press **I need clickers** on the **Clickers** tab: driving opens, paused until 2 clickers are in your group, and players who pressed **I can click** show under **Clickers available**.\n**5. Press Open.** Riders book in Wuber or whisper you.\n**6. Press the big button.** It always says what the next click does: invite, say hi, summon, say thanks, remove from group.\n**7. Take the fare** in the trade window. Only completed trades count."
+        },
+        {
+         "type": 14,
+         "id": 3,
+         "spacing": 1,
+         "divider": true
+        },
+        {
+         "type": 10,
+         "id": 4,
+         "content": "**Good to know**\n- Auto mode is careful: it only invites by itself when a whisper clearly asks for a ride. Anything it isn't sure about waits as a lead you click.\n- Away, in an instance or on a flight? Wuber pauses you, and carries on when you're back.\n- Put \"Wuber\" in your trade chat adverts: Wuber watches chat for it.\n- A rider who leaves the group or declines the invite before the summon stays on a **Left before the summon** card for 30 minutes: **Block** them or **Dismiss** the card.\n- **Note for riders** (32 letters at most) shows on your row, and every Wuber user on your realm and faction sees it.\n- Titles come from summons riders confirm: <:wuber_learner:1578578169684828311> Learner, <:wuber_cabbie:1578578153285353624> Cabbie at 10, <:wuber_blackcab:1578578145529954446> Black Cab at 50, <:wuber_chauffeur:1578578156338548798> Chauffeur at 250, <:wuber_knowledge:1578578167172702393> Has The Knowledge at 1,000. One per rider per day; crew rides don't count.\n-# Driving tonight? Say so in <#1578573577513607349>. More tips: [the drivers' guide](https://wuberaddon.github.io/wuber/guides/sell-summons/)."
+        }
+       ],
+       "spoiler": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "112",
+   "name": "🆘・help",
+   "type": 15,
+   "messages": []
+  },
+  {
+   "id": "113",
+   "name": "💡・ideas",
+   "type": 15,
+   "messages": []
+  },
+  {
+   "id": "114",
+   "name": "📸・screenshots",
+   "type": 0,
+   "messages": []
+  },
+  {
+   "id": "115",
+   "name": "🙋・looking-for-a-summon",
+   "type": 0,
+   "messages": []
+  },
+  {
+   "id": "116",
+   "name": "🚕・drivers-on-duty",
+   "type": 0,
+   "messages": []
+  },
+  {
+   "id": "117",
+   "name": "🌀・clickers-wanted",
+   "type": 0,
+   "messages": []
+  },
+  {
+   "id": "118",
+   "name": "💬・general",
+   "type": 0,
+   "messages": [
+    {
+     "id": "508",
+     "channel_id": "118",
+     "author": {
+      "id": "900",
+      "bot": true
+     },
+     "flags": 32768,
+     "content": "",
+     "components": [
+      {
+       "type": 17,
+       "id": 1,
+       "accent_color": 16368958,
+       "components": [
+        {
+         "type": 10,
+         "id": 2,
+         "content": "## <:wuber_logo:1578578172138758217> New here? Start here\n**1. Channels & Roles** (top of the channel list): tell us whether you drive, ride or click, plus your faction and region. That decides which channels you see.\n**2.** <#1578573568147726409> says what Wuber is, and <#1578578224600846336> answers the usual questions.\n**3. Forums:** <#1578573593816727562> for problems (one post each) and <#1578573595385266348> for wishes. Have a quick search first: someone may have asked already.\n**4.** Need a ride now? <#1578573575919632486>. Driving? <#1578573577513607349>.\n**5.** Guides, the FAQ and the changelog: [the Wuber website](https://wuberaddon.github.io/wuber/).\n-# Meter's running. Enjoy the ride."
+        }
+       ],
+       "spoiler": false
+      }
+     ]
+    },
+    {
+     "id": "509",
+     "channel_id": "118",
+     "author": {
+      "id": "900",
+      "bot": true
+     },
+     "flags": 0,
+     "content": "",
+     "components": []
+    }
+   ]
+  },
+  {
+   "id": "119",
+   "name": "🎲・off-topic",
+   "type": 0,
+   "messages": []
+  },
+  {
+   "id": "120",
+   "name": "🚕 Taxi rank",
+   "type": 2,
+   "messages": []
+  },
+  {
+   "id": "121",
+   "name": "💤 AFK",
+   "type": 2,
+   "messages": []
+  },
+  {
+   "id": "122",
+   "name": "🔒・mod-chat",
+   "type": 0,
+   "messages": []
+  },
+  {
+   "id": "123",
+   "name": "📋・mod-log",
+   "type": 0,
+   "messages": []
+  }
+ ]
+}

@@ -9,6 +9,7 @@ Current version: {{version}}. Licence: GPL-3.0-only. Made by fans; not affiliate
 - Install guide: {{base}}download/
 - Source code: {{github}}
 - Discord: {{discord}}
+- Live stream (YouTube): {{live}}
 
 ## Commands
 - `/wuber` or `/ride`: open or close Wuber
@@ -23,7 +24,9 @@ Current version: {{version}}. Licence: GPL-3.0-only. Made by fans; not affiliate
 ## What it does
 - Riders: a list of open Warlock drivers with place, price, title and usual summon time; Wuber accepts the driver's group invite for you and follows the ride (Finding a driver, Accepted, Invited, Summoning, Portal open, Arrived); you pay in the trade window yourself.
 - Drivers: price and place, Open/Close, Auto mode that invites only whispers that clearly ask for a ride, one big button (invite, greet, summon, thank, remove), gold per open hour and a Best hours grid. A summon needs two other group members to click the portal, so a driver needs 2 helpers in the group to open.
-- Clickers board (since 2.5.0): Warlocks who need clickers ask; other players offer to click.
+- Clickers tab: Warlocks press "I need clickers" (driving opens, paused until 2 clickers are in the group); anyone can press "I can click" for 30 minutes so Warlocks who need clickers see them and their zone and can add them to their crew (both since 2.5.3).
+- Drivers shared with your guild and group: hidden messages ask your guild and group which Wuber drivers they know; Settings, Riding, "Share drivers with my guild and group" turns it off (since 2.5.3).
+- Drivers can block a rider who left the group or declined the invite before the summon, from the "Left before the summon" card (since 2.5.3).
 - Raid summons: summons for your own raid at no charge.
 - Driver titles from rider-confirmed summons: Learner, Cabbie (10), Black Cab (50), Chauffeur (250), Has The Knowledge (1000).
 - Nine languages (machine translated).
@@ -31,7 +34,7 @@ Current version: {{version}}. Licence: GPL-3.0-only. Made by fans; not affiliate
 ## Guides
 - How to get a summon in WoW Forever: {{base}}guides/get-a-summon/
 - Sell summons for gold as a Warlock (with a gold calculator): {{base}}guides/sell-summons/
-- Clicking the summoning portal, the Clickers board and raid summons: {{base}}guides/clickers/
+- Clicking the summoning portal, the Clickers tab and raid summons: {{base}}guides/clickers/
 - Summon macros and "123" queues compared with Wuber (with an advert builder): {{base}}guides/summon-macros/
 - Running your own summoning crew on several accounts: {{base}}guides/multibox-summoning/
 - Avoiding summon scams: {{base}}guides/summon-scams/

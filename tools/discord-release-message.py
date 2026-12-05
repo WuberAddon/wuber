@@ -18,6 +18,22 @@ import sys
 
 LIMIT = 1900          # Discord allows 2000 characters; keep a margin
 SKIP = {"translations"}   # sections not worth a Discord line
+# Sections meant for testers or the maintainer, never for players (matched on the lower-case heading).
+INTERNAL_HEADINGS = re.compile(
+    r"^(known (limits|issues)|behind the scenes|maintainer notes?|notes for the maintainer|for the maintainer"
+    r"|already in\b.*|for testers|testing|internal\b.*|checks?|gate)$")
+# A line naming the test game, a tag, a PR, a commit, a file path or a check is not for players.
+PR_REF = re.compile(r"\s*\((?:#\d+(?:,\s*)?)+\)")
+INTERNAL_LINE = re.compile(
+    r"test game|\btags?\b|\bv\d+\.\d+(\.\d+)?\b|#\d+|\bPRs?\b|pull request|\bcommits?\b|\b[0-9a-f]{7,40}\b"
+    r"|\b[\w.-]+\.(lua|md|py|toc|json|ya?ml|sh|ps1|txt|xml)\b|[A-Za-z]:\\|\b[\w.-]+/[\w.-]+/"
+    r"|\b(layout|offline|scrub|gate|quick|hosted|automatic) (check|test)s?\b|\bpr-checks\b|\bCI\b|\bbranch\b",
+    re.I)
+
+
+def is_internal(text):
+    """True for a line meant for testers or the maintainer (after dropping trailing "(#123)" references)."""
+    return bool(INTERNAL_LINE.search(PR_REF.sub("", text)))
 HEADING = re.compile(r"^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$")
 RULE = re.compile(r"^\s{0,3}([-*_])(\s*\1){2,}\s*$")
 BULLET = re.compile(r"^\s{0,3}[-*+]\s+(.*)$")
@@ -82,6 +98,7 @@ def parse(body, name):
             else:
                 cur[1].append(line.strip())
     para = []
+    summary = [s for s in summary if not (s and is_internal(s))]
     for s in summary:
         if not s:
             if para:
@@ -111,6 +128,11 @@ def build(name, url, body):
     important = ""
     rest = []
     for title, items in sections:
+        if INTERNAL_HEADINGS.match(title.strip().lower()):
+            continue
+        items = [PR_REF.sub("", i) for i in items if not is_internal(i)]
+        if not items:
+            continue
         if title.lower() == "important":
             if not important:
                 important = items[0]
