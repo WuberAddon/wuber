@@ -4,7 +4,8 @@
 --   d4c_ride_tabs   the ride page with the portal up (the tour's own "portal" shot): the tab bar is away, the main button
 --                   stands at the phone's foot, the back chevron is at the top left. The scene fails if the bar still
 --                   shows or the button did not come down (a shot of the old layout would prove nothing).
---   d4c_ride_pay    the same for the pay look (the tour's "pay" shot): the chevron, then the title
+--   d4c_ride_pay    the same for the pay look (the tour's "pay" shot): the chevron, then the title (2.6.0 look: its status
+--                   bar sits in the pay card under the tip row, not at the foot)
 --   d4c_ride_stranger  the pay look with the warning card beside the chevron (the tour's "stranger" shot)
 --   d4c_home_ride   Home during that ride, after Back: the tab bar is there, the black pill is alive
 -- The look at Home (ui.peek) is put away again by a wrapper of L.PhotoReset, which the tour calls before every screen.
@@ -42,6 +43,13 @@ function X.install(L, W)
 		if early then return true end
 		if ui.tabbar:IsShown() and (ui.tabbar:GetAlpha() or 1) > 0.01 and ui.barP ~= 1 then return "the tab bar still shows" end
 		if not (s.back and s.back:IsVisible()) then return "the ride page has no back chevron" end
+		-- (2.6.0 look) the pay look's status bar sits in the pay card under the tip row, not at the foot
+		if s.mode == "pay" then
+			if not (s.pay:IsVisible() and s.action:GetBottom() >= s.pay:GetBottom() and s.action:GetTop() <= s.pay:GetTop()) then
+				return "the status bar is not in the pay card"
+			end
+			return true
+		end
 		local foot = s.action:GetBottom() - ui.win:GetBottom()
 		if math.abs(foot - w.Theme.MAIN.foot) > 1 then return "the main button is not at the phone's foot: " .. tostring(foot) end
 		return true

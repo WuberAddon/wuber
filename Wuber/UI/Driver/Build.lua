@@ -1,9 +1,10 @@
 -- Module: UI.Driver.Build
--- Purpose: Building the console: status strip, the big-button slot, controls, middle list, crew chips,
+-- Purpose: Building the console: status strip, the big-button slot, controls, middle list (the queue's card, v.qcards), crew chips,
+--   (2.6.0 look) its cards flat (FLAT, T.FlatCard: see-through on the window's art, a 1 px "line" edge; Mod.FLAT for UI.Driver.Draw),
 --   the "Your business" list (v.business, v.links: the five pages as rows at the end of the page), mode bar,
 --   welcome and provider views.
 -- API: D.SetMode, D.CalmSegmented, D.FuelGauge, D.PlaceModeBar
--- Internals: buildConsole, buildProvider, buildWelcome, crewChip, layStatus, paintWelcome
+-- Internals: buildConsole, buildProvider, buildWelcome, crewChip, layStatus, paintWelcome, FLAT
 -- Uses: UI.Driver.State, UI.Driver.Rows
 -- Later: UI.Driver.Console (D.Refresh, when the header's buttons change beside the switch)
 -- Events: (none)
@@ -38,6 +39,13 @@ local CRYSTAL_GAP = 5 -- (arcane fx) clear space between the shard count and its
 ---------------------------------------------------------------------------
 -- Building the console
 ---------------------------------------------------------------------------
+
+-- (2.6.0 look) the console's flat cards (T.FlatCard). The scroll content lies straight on the window's own art (UI.Window's
+-- winbg on Classic; on the other themes a black-to-nightTop gradient, T.RegisterBackdrop), which no one token matches: a
+-- token fill would show as a lighter or darker panel somewhere on that gradient. So the fill is see-through (alpha 0):
+-- the card is exactly the surface behind it, and its 1 px "line" edge draws it. (The red, gold and goldDeep bordered
+-- alert cards keep their own look.)
+local FLAT = { surface = "panel", alpha = 0 }
 
 -- (2.3; design 1 J) The fuel gauge: the Soul Shard count in words, "12 shards" ("1 shard"),
 -- white (red when it warns), no picture. D.PaintFuel sets its words; g:SetShards(text, colour) fits its width
@@ -643,6 +651,7 @@ local function buildMiddle(v)
 	v.empty = CreateFrame("Frame", nil, c)
 	v.empty:SetSize(SLOT_W, 64)
 	v.empty.bg = T.Rounded(v.empty, "card", 14, "BACKGROUND", 0)
+	T.FlatCard(v.empty, v.empty.bg, FLAT)
 	v.empty.pulse = A.Pulse(v.empty, { size = 44, colour = "accent", alpha = 0.35, period = 3, rings = 1, start = false }) -- (playtest) one soft ring every 3 s
 	v.empty.pulse.frame:ClearAllPoints()
 	v.empty.pulse.frame:SetPoint("CENTER", v.empty, "LEFT", 32, 0)
@@ -660,6 +669,13 @@ local function buildMiddle(v)
 	v.coach:SetText(W.L["Tip: hold a name (or tap its Options button) for more."])
 	v.coach:SetWidth(SLOT_W)
 	v.coach:Hide()
+	-- (look 2.6) the one card the queue's rows sit in (UI.Driver.Draw sizes it to the rows each draw), made
+	-- before the rows so it lies under them; more cards are made on first use when a row jumps the list's bottom
+	v.qcards = { CreateFrame("Frame", nil, c) }
+	v.qcards[1].bg = T.Rounded(v.qcards[1], "card", 14, "BACKGROUND", 0)
+	T.FlatCard(v.qcards[1], v.qcards[1].bg, FLAT)
+	v.qcards[1].lines = {}
+	v.qcards[1]:Hide()
 	v.rows = {}
 	for i = 1, MAX_ROWS do
 		v.rows[i] = D.Row(c, SLOT_W)
@@ -729,7 +745,7 @@ local LINKS = W.LWords(function() return {
 -- "Blocked (2)": the count is in the row's words (UI.Driver.Draw), so .dot and .badge stay hidden.
 local function buildBusiness(v)
 	local c = v.scroll.content
-	local g = T.RowGroup(c, SLOT_W)
+	local g = T.FlatCard(T.RowGroup(c, SLOT_W), nil, FLAT)
 	g:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -40)
 	v.business = g
 	v.businessHead = T.RowHeading(c, W.L["Your business"], g)
@@ -1006,5 +1022,6 @@ Mod.buildConsole = buildConsole
 Mod.buildProvider = buildProvider
 Mod.buildWelcome = buildWelcome
 Mod.crewChip = crewChip
+Mod.FLAT = FLAT
 Mod.layStatus = layStatus
 Mod.paintWelcome = paintWelcome
