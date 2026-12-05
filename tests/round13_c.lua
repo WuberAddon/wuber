@@ -267,7 +267,8 @@ test("r13 c: I12 - a milestone whose rule holds shows earned (Hour Saver with 1h
 	local hs = cellNamed(tr, "hoursaver")
 	ok(hs, "the Hour Saver cell")
 	ok(hs.earned, "Hour Saver earned at 1h 50m")
-	ok(not H.visible(hs.lock), "no padlock")
+	ok(not (hs.lock and H.visible(hs.lock)), "no padlock")
+	ok(tostring(T.S[hs.disc] and T.S[hs.disc].texture):find("ms_tile_time", 1, true), "(2.6.0) its time-saved tile, not the grey one")
 	ok(cellNamed(tr, "rides10").earned and not cellNamed(tr, "rides25").earned, "10 Rides earned, 25 not")
 	-- (review) recorded by the recorder, so W.db.milestones is the one source: it stays earned when
 	-- the rule stops holding (a streak that ends)
