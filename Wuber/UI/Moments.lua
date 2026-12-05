@@ -2,7 +2,7 @@
 -- Purpose: Ride toasts and minimap flash on RIDE (on arrival with a fare due it asks UI.OpenForPay,
 --   from UI.Rider.Pay, to open the app on the pay screen), the milestone / level-up pop card (UI.Celebrate,
 --   UI.ShowNextPop), favourite/watch online toasts.
--- API: UI.MilestoneIcon, UI.MilestoneInfo, UI.ShowNextPop, UI.Celebrate, UI.RaincheckOffer, UI.RaincheckDate, UI.RankCard
+-- API: UI.MilestoneIcon, UI.MilestoneTile, UI.MilestoneInfo, UI.ShowNextPop, UI.Celebrate, UI.RaincheckOffer, UI.RaincheckDate, UI.RankCard
 -- Internals: onRide, buildOffer, buildOfferCard, wireOffer, rankHeld, wireRank, buildRankCard
 -- Uses: UI.Kit, UI.Rider.Ride
 -- Later: UI.Share, UI.WhatsNew (PlaceBeside), UI.Tips (NoteTabAsked)
@@ -86,24 +86,40 @@ end
 -- ride), favourite and watch toasts. FX.lua plays the ride's own screen effects.
 ---------------------------------------------------------------------------
 
-local POP_ICON = {
-	first = "ride", hoursaver = "clock", daysaver = "clock", loyal = "heart", nightowl = "star",
-	weekend = "summon", explorer = "pin", globetrotter = "pin", worldwalker = "pin",
+-- (2.6.0, the flat phone look) a milestone is a round tile in its family's colour (Media/ms_tile_<family>;
+-- ms_tile_lock, grey, until it is earned) under ONE white glyph the tile's size (Media/ms_<glyph>: the icon
+-- W.MILESTONES gives it); a rider level is its own metal medal (Media/tier_bronze, _silver, _gold), drawn whole.
+local MS_FAMILY = {
+	first = "ride", rides5 = "ride", rides10 = "ride", rides25 = "ride", rides50 = "ride", rides100 = "ride",
+	explorer = "place", globetrotter = "place", worldwalker = "place", hoursaver = "time", daysaver = "time",
+	loyal = "extra", weekend = "extra", nightowl = "night",
 }
+local TIER_MEDAL = { "tier_bronze", "tier_silver", "tier_gold" }
 local MEDIA_OK = {
 	ride = true, star = true, pin = true, clock = true, heart = true, summon = true, check = true,
 	trophy = true, coin = true, bell = true, circle = true, radar = true,
+	ms_car = true, ms_pin = true, ms_heart = true, ms_moon = true, ms_hourglass = true, ms_clock = true,
+	ms_calendar = true, ms_5 = true, ms_10 = true, ms_25 = true, ms_50 = true, ms_100 = true,
 }
 
--- The Media glyph for a milestone id (levels: the trophy).
+-- The Media glyph for a milestone id (a level: its whole medal).
 function UI.MilestoneIcon(id, m)
 	id = S(id) or ""
-	if id:match("^tier%d") then return "trophy" end
-	if id:match("^rides%d") then return "trophy" end
-	if POP_ICON[id] then return POP_ICON[id] end
+	local level = tonumber(id:match("^tier(%d)$"))
+	if level then return TIER_MEDAL[level] or "trophy" end
+	if type(m) ~= "table" then m = UI.MilestoneInfo(id) end
 	local icon = type(m) == "table" and S(m.icon)
 	if icon and MEDIA_OK[icon] then return icon end
 	return "star"
+end
+
+-- The round tile under a milestone's glyph: its family's colour once earned, grey before; nil for a level
+-- (its medal is the whole picture).
+function UI.MilestoneTile(id, earned)
+	id = S(id) or ""
+	if id:match("^tier%d") then return nil end
+	if not earned then return "ms_tile_lock" end
+	return "ms_tile_" .. (MS_FAMILY[id] or "ride")
 end
 
 function UI.MilestoneInfo(id)
@@ -142,13 +158,11 @@ local function buildPop()
 	f.halo:SetSize(130, 130)
 	f.halo:SetPoint("CENTER", f.disc, "CENTER")
 	f.halo:SetVertexColor(T.RGB("gold", 0.45))
-	f.circle = T.Circle(f.disc, 64, "accent", "ARTWORK")
-	f.circle:SetPoint("CENTER", f.disc, "CENTER")
-	f.ring = T.Tex(f.disc, "ring", "ARTWORK", 1)
-	f.ring:SetSize(68, 68)
-	f.ring:SetPoint("CENTER", f.disc, "CENTER")
-	f.ring:SetVertexColor(T.RGB("gold"))
-	f.icon = T.Icon(f.disc, "trophy", 34, "ink", "OVERLAY")
+	-- (2.6.0, the flat phone look) the milestone's round tile, or a level's whole medal, and one white glyph
+	-- the tile's size (UI.MilestoneTile, UI.MilestoneIcon); no ring
+	f.tile = T.Icon(f.disc, "ms_tile_ride", 64, "white", "ARTWORK")
+	f.tile:SetPoint("CENTER", f.disc, "CENTER")
+	f.icon = T.Icon(f.disc, "ms_car", 64, "white", "OVERLAY")
 	f.icon:SetPoint("CENTER", f.disc, "CENTER")
 	f.kicker = T.Text(host, "caption", "muted", "LEFT", "bold")
 	f.kicker:SetPoint("TOPLEFT", f, "TOPLEFT", 100, -20)
@@ -212,8 +226,13 @@ function UI.ShowNextPop()
 	f.kicker:SetText(p.kicker)
 	f.title:SetText(p.title)
 	f.sub:SetText(p.sub or "")
-	f.icon:SetTexture(T.MEDIA .. p.icon)
-	f.circle:SetVertexColor(T.RGB(p.colour or "accent"))
+	f.tile:SetTexture(T.MEDIA .. (p.tile or "ms_tile_ride"))
+	if p.icon then
+		f.icon:SetTexture(T.MEDIA .. p.icon)
+		f.icon:Show()
+	else
+		f.icon:Hide()
+	end
 	f.data = p
 	A.Pop(f, 0.45)
 	A.Pop(f.disc, 0.5, 0.12)
@@ -249,7 +268,8 @@ function UI.Celebrate(mainId, ids)
 	mainId = S(mainId)
 	if not mainId then return end
 	local m = UI.MilestoneInfo(mainId) or { name = mainId }
-	local p = { icon = UI.MilestoneIcon(mainId, m) }
+	local p = { icon = UI.MilestoneIcon(mainId, m), tile = UI.MilestoneTile(mainId, true) }
+	if not p.tile then p.tile, p.icon = p.icon, nil end -- a level: its medal is the whole picture
 	local level = tonumber(mainId:match("^tier(%d)$"))
 	local others = 0
 	if type(ids) == "table" then

@@ -155,15 +155,12 @@ local function buildCell(parent, i)
 	local col, row = (i - 1) % COLS, math.floor((i - 1) / COLS)
 	c:SetPoint("TOPLEFT", parent, "TOPLEFT", PAD + col * CELL_W, -row * CELL_H)
 	c.halo = noGlow() -- (design 1) an earned milestone has no glow; the ring and disc say it
-	c.disc = T.Circle(c, 48, "card", "ARTWORK")
+	-- (2.6.0, the flat phone look) a round tile in the milestone family's colour, grey until earned
+	-- (UI.MilestoneTile), and its one white glyph, the tile's size (UI.MilestoneIcon); no ring, no lock
+	c.disc = T.Icon(c, "ms_tile_lock", 48, "white", "ARTWORK")
 	c.disc:SetPoint("CENTER", c, "TOP", 0, -30)
-	c.ring = T.Tex(c, "ring", "ARTWORK", 1)
-	c.ring:SetSize(50, 50)
-	c.ring:SetPoint("CENTER", c.disc, "CENTER")
-	c.icon = T.Icon(c, "star", 24, "white", "OVERLAY")
+	c.icon = T.Icon(c, "ms_car", 48, "white", "OVERLAY")
 	c.icon:SetPoint("CENTER", c.disc, "CENTER")
-	c.lock = T.Icon(c, "lock", 14, "muted", "OVERLAY")
-	c.lock:SetPoint("CENTER", c.disc, "BOTTOMRIGHT", -6, 6)
 	c.name = T.Text(c, "caption", "white", "CENTER", "medium")
 	c.name:SetPoint("TOP", c, "TOP", 0, -60)
 	c.name:SetWidth(CELL_W - 6)
@@ -259,6 +256,11 @@ function UI.BuildTrips(body)
 	lv.ring:SetVertexColor(1, 1, 1, 0.7)
 	lv.icon = T.Icon(lv.medal, "trophy", 34, "ink", "OVERLAY")
 	lv.icon:SetPoint("CENTER", lv.medal, "CENTER")
+	-- (2.6.0, the flat phone look) a level's own metal medal (T.TIER[n].medal: Media/tier_bronze, _silver,
+	-- _gold) instead of the tinted disc, ring and trophy; a new rider keeps the plain disc
+	lv.tier = T.Icon(lv.medal, "tier_bronze", 70, "white", "OVERLAY")
+	lv.tier:SetPoint("CENTER", lv.medal, "CENTER")
+	lv.tier:Hide()
 	lv.title = T.Text(lv, "title", "white", "LEFT", "bold")
 	lv.title:SetPoint("TOPLEFT", lv, "TOPLEFT", 106, -24)
 	lv.title:SetWidth(INNER - 124)
@@ -466,6 +468,12 @@ local function fillLevel(st)
 	lv.icon:SetVertexColor(T.RGB(tier >= 1 and "ink" or "muted"))
 	lv.halo:SetVertexColor(T.RGB(colour, 0.5))
 	lv.halo:SetShown(tier >= 1) -- hidden below the first level, never an alpha change
+	local medal = tier >= 1 and S(look.medal) or nil
+	if medal then lv.tier:SetTexture(T.MEDIA .. medal) end
+	lv.tier:SetShown(medal ~= nil)
+	lv.disc:SetShown(not medal)
+	lv.ring:SetShown(not medal)
+	lv.icon:SetShown(not medal)
 	lv.bar:SetColor("accent")
 	-- my own Pioneer badge on the medal (the shipped list only; a founder: none)
 	local pb = T.ShowPioneer(lv, "pioneer", T.PioneerLook(W.myKey), 22, lv.medal, true)
@@ -699,17 +707,14 @@ local function fillMilestones(top)
 				end
 			end
 			cell.name:SetText(S(m.name) or m.id)
+			cell.disc:SetTexture(T.MEDIA .. (UI.MilestoneTile(m.id, earned) or "ms_tile_ride"))
 			cell.icon:SetTexture(T.MEDIA .. UI.MilestoneIcon(m.id, m))
+			cell:SetAlpha(1)
 			if earned then
 				got = got + 1
-				cell.disc:SetVertexColor(T.RGB("accent"))
-				cell.ring:SetVertexColor(T.RGB("glow"))
-				cell.icon:SetVertexColor(T.RGB("ink"))
 				cell.halo:SetVertexColor(T.RGB("magenta", 0.45))
 				cell.halo:Show()
-				cell.lock:Hide()
 				cell.name:SetTextColor(T.RGB("white"))
-				cell:SetAlpha(1)
 				-- one burst for a milestone earned since you last looked
 				if not first and not tr.seen[m.id] and tr.body:IsVisible() then
 					A.Pop(cell, 0.4)
@@ -719,13 +724,8 @@ local function fillMilestones(top)
 				end
 				tr.seen[m.id] = true
 			else
-				cell.disc:SetVertexColor(T.RGB("card"))
-				cell.ring:SetVertexColor(T.RGB("line"))
-				cell.icon:SetVertexColor(T.RGB("off"))
 				cell.halo:Hide()
-				cell.lock:Show()
 				cell.name:SetTextColor(T.RGB("muted"))
-				cell:SetAlpha(0.6)
 			end
 			cell:Show()
 		end

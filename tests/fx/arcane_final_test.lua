@@ -12,7 +12,8 @@ local FX = ROOT .. "Wuber/Media/fx/"
 local CHOSEN = {
 	{ "dimensional rift", "dimensional_rift.tga", "tools/fx/dimensional_rift_blend.py", "tools/fx_arcane_rift.gif", 1048594, 18973, 47749, 1382573410 },
 	{ "wisp swarm", "wisp_swarm.tga", "tools/fx/wisp_swarm_blend.py", "tools/fx_arcane_wisps.gif", 524306, 32378, 46, 1146409629 },
-	{ "title emblems (6 driver ranks)", "title_emblems.tga", "tools/fx/title_emblems_blend.py", "tools/fx_arcane_emblems.gif", 1048594, 61201, 38659, 435816182 },
+	-- (2.6.0) the title emblems are the flat phone medals now, drawn by tools/make_media.py
+	{ "title emblems (6 driver ranks)", "title_emblems.tga", "tools/make_media.py", "tools/fx_arcane_emblems.gif", 1048594, 63700, 31310, 473671769 },
 	{ "hourglass of stars", "hourglass.tga", "tools/fx/hourglass_blend.py", "tools/fx_arcane_hourglass.gif", 524306, 9457, 30949, 698447830 },
 	{ "portal key (bonus piece)", "portal_key.tga", "tools/fx/portal_key_blend.py", "tools/fx_arcane_key.gif", 524306, 37251, 43521, 1782454021 },
 	{ "soul-shard crystal", "soulshard.tga", "tools/fx/soulshard_arcane_blend.py", "tools/fx_arcane_soulshard.gif", 524306, 26515, 64431, 1895290780 },

@@ -1,5 +1,7 @@
 """Wuber Arcane FX Pack - Item 7 (Round 2): Title Emblems (BLEND, 6 x 10 = 60 frames).
 
+(2.6.0) No longer the shipped art: tools/make_media.py draws title_emblems.tga as flat phone medals.
+
 Six distinctive, double-sided jewelled 3D heraldic title emblems rendered in Cycles GPU,
 escalating unmistakably in material richness, silhouette complexity, and prestige from
 Tier 1 to Tier 6 (all razor-sharp at 60x60 game-cell resolution):
