@@ -11,6 +11,7 @@ Thumbs.db
 node_modules/
 .wuber-status.txt
 lab/out/
+_site/
 
 # private scrub list: never committed
 .scrub-patterns.private.txt

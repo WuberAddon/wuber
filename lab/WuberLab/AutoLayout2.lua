@@ -1,6 +1,6 @@
 -- Wuber Lab (developer only, never ship): AutoLayout2.lua, the second half of the Auto check's rows for the layout check's
 -- screens (see AutoLayout.lua for what they are and how they differ from the layout check's copies): the scenes of
--- tests/layout/sheet_states.lua, gf_b1_screens.lua, f3_j_screens.lua, clickers_offline_screens.lua, rider_wait_screens.lua, dec_n_screens.lua, toast_fit_screens.lua, dec_r_screens.lua, rem_screens.lua, d4_d_screens.lua and gf_b2/gf_d_screens.lua,
+-- tests/layout/sheet_states.lua, gf_b1_screens.lua, f3_j_screens.lua, clickers_offline_screens.lua, rider_wait_screens.lua, clickers_tab_screens.lua, dec_n_screens.lua, toast_fit_screens.lua, dec_r_screens.lua, rem_screens.lua, d4_d_screens.lua and gf_b2/gf_d_screens.lua,
 -- then pay_part (extra_screens.lua's; LAST on purpose: it leaves a ride under way, and a row after it that needs none, the tip
 -- card, would be skipped). lab/AUTO-COVERAGE.md has the table of ids.
 --
@@ -330,6 +330,71 @@ do
 			local b = tourScreen("tracker")
 			if b and type(b.hide) == "function" then pcall(b.hide) end
 		end })
+end
+
+---------------------------------------------------------------------------
+-- tests/layout/clickers_tab_screens.lua: the 2.5.3 Clickers tab cards (clickers_tab_need, _asking, _crew, _can, _can_on)
+---------------------------------------------------------------------------
+
+do
+	local function const(v) return function() return v end end
+	local AVAIL = { { key = "mia", name = "Mia", place = "Orgrimmar", mapID = 1454, age = 40, here = true },
+		{ key = "dan", name = "Dan", place = "Thunder Bluff", mapID = 1456, age = 200, here = false } }
+	-- s: { warlock, captain, asking, avail, canOn }: the tab's answers are the row's own stubs, nothing is clicked or sent
+	local function dress(w, s)
+		local cl, dr = w.Clickers, w.Drive
+		if shotStub(cl, "Asking", const(s.asking == true)) == false then return "no shot stub (L.PhotoKit)" end
+		shotStub(cl, "CanAsk", const(s.warlock and s.captain ~= false and not s.asking))
+		shotStub(cl, "List", const({}))
+		shotStub(cl, "Offers", const(s.asking and { { key = "dan", name = "Dan", age = 30 } } or {}))
+		shotStub(cl, "AvailList", const(s.avail and AVAIL or {}))
+		shotStub(cl, "IsAvailable", const(s.canOn == true))
+		shotStub(cl, "CanAvail", const(not s.warlock))
+		shotStub(dr, "IsWarlock", const(s.warlock == true))
+		shotStub(dr, "IsCaptain", const(s.captain ~= false))
+		shotStub(dr, "Lock", const(nil))
+		if w.UI.SelectTab("Clickers") == false then return "no Clickers tab" end
+		w.UI.ClickersBoard.Update()
+		local b = w.UI.ClickersBoard.Board()
+		if type(b) ~= "table" then return "the Clickers tab built no board" end
+		-- the row checks itself: the card it is about shows
+		if s.warlock then
+			if not (b.need and b.need:IsShown()) then return "no Need clickers card" end
+			if s.asking and not b.need.toggle:IsShown() then return "asking: no switch" end
+			if s.captain == false and not b.need.why:IsShown() then return "in a crew: no reason line" end
+			if s.captain ~= false and not s.asking and not b.need.ask:IsShown() then return "no I need clickers button" end
+		elseif not (b.can and b.can:IsShown()) then
+			return "no I can click card"
+		end
+		if s.avail and not (b.avail and b.avail.group:IsShown()) then return "no Clickers available list" end
+		return true
+	end
+	for _, sc in ipairs({
+		{ "clickers_tab_need", "driver", "Clickers tab: a Warlock whose crew is short (I need clickers), two clickers available, the empty board",
+			{ warlock = true, avail = true } },
+		{ "clickers_tab_asking", "driver", "Clickers tab: the Warlock asking (the switch on, the line, an offer to click), one clicker available",
+			{ warlock = true, asking = true, avail = true } },
+		{ "clickers_tab_crew", "driver", "Clickers tab: a Warlock in someone's crew sees the plain reason, no button",
+			{ warlock = true, captain = false } },
+		{ "clickers_tab_can", "rider", "Clickers tab: a player who is no Warlock: Happy to click for Warlocks? and I can click",
+			{ warlock = false } },
+		{ "clickers_tab_can_on", "rider", "Clickers tab: the same player listed as a clicker (the switch on)",
+			{ warlock = false, canOn = true } } }) do
+		screen({ id = sc[1], side = sc[2], title = sc[3],
+			need = gate("the 2.5.3 Clickers tab cards (UI.ClickersBoard.Board, the tour's trips)", function(W)
+				return type(W.UI) == "table" and type(W.UI.ClickersBoard) == "table" and type(W.UI.ClickersBoard.Board) == "function"
+					and type(W.Clickers) == "table" and type(W.Clickers.AvailList) == "function" and haveTour("trips")
+			end),
+			run = function(w)
+				local r = runOf("trips")(w)
+				if r ~= true then return r end
+				return dress(w, sc[4])
+			end,
+			hide = function()
+				local b = tourScreen("trips")
+				if b and type(b.hide) == "function" then pcall(b.hide) end
+			end })
+	end
 end
 
 ---------------------------------------------------------------------------

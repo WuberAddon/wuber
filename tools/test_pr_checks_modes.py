@@ -59,12 +59,24 @@ class Modes(unittest.TestCase):
         git(self.tmp, "add", "-A")
         git(self.tmp, "commit", "-qm", "c")
 
-    def test_addon_change_is_full_mode_with_changed_file_tests_only(self):
+    def test_addon_change_is_the_fast_gate_with_changed_file_tests_and_changed_screens(self):
         self.reset()
         self.commit("Wuber/Core/Base.lua")
         code, out = self.plan()
         self.assertEqual(code, 0, out)
-        self.assertIn("plan mode=full suite=changed-files", out)
+        self.assertIn("plan mode=fast suite=changed-files layout=changed", out)
+
+    def test_mode_full_keeps_the_light_full_gate_with_the_whole_layout_check(self):
+        self.reset()
+        self.commit("Wuber/Core/Base.lua")
+        self.assertIn("plan mode=full suite=changed-files layout=full", self.plan("--mode", "full")[1])
+
+    def test_mode_fast_on_changed_code_is_the_fast_gate_not_refused(self):
+        self.reset()
+        self.commit("Wuber/Core/Base.lua")
+        code, out = self.plan("--mode", "fast")
+        self.assertEqual(code, 0, out)
+        self.assertIn("plan mode=fast suite=changed-files", out)
 
     def test_suite_flag_restores_the_whole_suite(self):
         self.reset()
@@ -110,12 +122,13 @@ class Modes(unittest.TestCase):
     def test_layout_runs_when_wuber_changed(self):
         self.reset()
         self.commit("Wuber/Core/Base.lua")
-        self.assertIn("layout=full", self.plan()[1])
+        self.assertIn("layout=changed", self.plan()[1])
+        self.assertIn("layout=full", self.plan("--suite")[1])
 
-    def test_edited_test_is_full_mode_light(self):
+    def test_edited_test_is_the_fast_gate_for_changed_code(self):
         self.reset()
         self.commit("tests/ui/old_test.lua")
-        self.assertIn("plan mode=full suite=changed-files", self.plan()[1])
+        self.assertIn("plan mode=fast suite=changed-files", self.plan()[1])
 
     def test_wide_flag_means_whole_suite_at_16(self):
         self.reset()
@@ -185,7 +198,7 @@ class Printed(unittest.TestCase):
     def test_script_prints_the_gate_lines_and_meaning(self):
         with open(SH, encoding="utf-8") as fh:
             src = fh.read()
-        self.assertIn('echo "pr-checks: PASS ($smode gate)"', src)
+        self.assertIn('echo "pr-checks: PASS ($gate gate)"', src)
         self.assertIn('echo "pr-checks: PASS (small change: scrub only)"', src)
         self.assertIn("hosted full suite is the required check", src)
         self.assertIn("--full-suite", src)
@@ -198,6 +211,7 @@ class Printed(unittest.TestCase):
         meaning = "pr-checks: the full gate here means the cheap local checks plus the changed-file tests passed"
         self.assertTrue(g.check("pr-checks: PASS (full gate)\n" + meaning, [], "a", ["Wuber/a.lua"])[0])
         self.assertTrue(g.check("pr-checks: PASS (fast gate)", [], "a", ["tests/ui/a_test.lua"])[0])
+        self.assertTrue(g.check("pr-checks: PASS (fast gate)", [], "a", ["Wuber/a.lua"])[0])
         self.assertFalse(g.check(meaning, [], "a", ["Wuber/a.lua"])[0])
 
 
