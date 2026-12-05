@@ -62,6 +62,6 @@ test("driver list D: the Sort chip tip describes the order Home shows for Price 
 	eq(shown(), "open dear,busy cheap,busy q1,busy q3", "Ready now: open first, then busy by the shortest queue")
 	LB.SetOrder("price")
 	eq(LB.WORDS.sortTipBody, "Price: open drivers first, then busy, then paused; the cheapest first within each. Ready now: the same, but among busy drivers the shortest queue comes first."
-		.. " Best: ready now first, then a complete crew, a shorter queue, a quicker usual summon, a lower price and more confirmed summons.", "the tip words ((2.6.0) Best added)")
+		.. " Best: drivers who can summon you now come first, then the quickest and cheapest.", "the tip words ((2.6.0) Best added)")
 	T.clean(w)
 end)

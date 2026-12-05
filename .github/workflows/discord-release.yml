@@ -1,0 +1,66 @@
+# Posts each newly published release to the Wuber Discord, so players hear about it without checking GitHub.
+# Needs the repository secret DISCORD_RELEASES_WEBHOOK (a Discord webhook URL). The URL is never printed:
+# it is only read from the environment by curl, and the message goes from a JSON file, not the command line.
+# allowed_mentions.parse is empty, so a release note can never ping @everyone, @here, a role or a user.
+# To test by hand: Actions > discord-release > Run workflow, with the tag of an existing release (it posts for real).
+# The message is built by tools/discord-release-message.py (tested by tools/test_discord_release_message.py), taken from the default
+# branch, so a re-run for an older tag uses today's builder. Only GitHub's own checkout action is used (gh, python3 and curl are on the runner).
+# After the post, for a published release, the job "info" runs discord-info.yml: the welcome version line and the roadmap's "Out now"
+# section update themselves. It runs only after the post has been sent or has failed, so it can never hold the post up.
+name: discord-release
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag of an existing release to post (for a test)"
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: discord-release-${{ github.event.release.tag_name || inputs.tag }}
+  cancel-in-progress: false
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: tools/discord-release-message.py
+          sparse-checkout-cone-mode: false
+      - name: Build the message from the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          set -euo pipefail
+          gh release view "$TAG" --repo "$REPO" --json name,tagName,body,url > release.json
+          python3 tools/discord-release-message.py release.json message.json
+      - name: Post to Discord
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_RELEASES_WEBHOOK }}
+        run: |
+          set -euo pipefail
+          if [ -z "$WEBHOOK" ]; then
+            echo "::error::The secret DISCORD_RELEASES_WEBHOOK is not set; nothing was posted."
+            exit 1
+          fi
+          curl --fail-with-body --silent --show-error --retry 3 --retry-all-errors \
+            -H "Content-Type: application/json" \
+            --data @message.json \
+            -o response.txt -w "Discord answered HTTP %{http_code}\n" \
+            "$WEBHOOK"
+  info:
+    needs: post
+    if: ${{ !cancelled() && github.event_name == 'release' }}
+    uses: ./.github/workflows/discord-info.yml
+    with:
+      tag: ${{ github.event.release.tag_name }}
+      dry_run: false
+    secrets:
+      DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}

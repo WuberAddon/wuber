@@ -4,7 +4,7 @@
 --   DR.CommBacklog, DR.Send, DR.Whisper, DR.Do, DR.Hello, DR.SyncStates, DR.StationsWire,
 --   DR.SendConfig, DR.SendService, DR.SendBlocklist, DR.SendCrew, DR.CrewList, DR.SyncAnswerer,
 --   DR.SyncOut, DR.SyncNow, DR.OfferCrew, DR.AnswerOffer, DR.RemoveCrew, DR.LeaveCrew, DR.OnTeamAddon,
---   DR.OfferTick, DR.StartTeam, DR.SendState, DR.SendBulk, DR.KeepOwnConfig, DR.RestoreOwnConfig (a crew member's
+--   DR.GroupChannel, DR.OfferTick, DR.StartTeam, DR.SendState, DR.SendBulk, DR.KeepOwnConfig, DR.RestoreOwnConfig (a crew member's
 --   own price, typed place, largest group, kick and whisper mode: kept aside in W.Char().crewOwn while the captain's
 --   CFG rules, put back once on every way out of the crew)
 -- Internals: (none)
@@ -72,6 +72,7 @@ local function groupChannel()
 	if W.InGroup() then return "PARTY" end
 	return nil
 end
+DR.GroupChannel = groupChannel -- (Net.GroupRoute asks Team's own pick: RAID in a raid, else PARTY, else nil)
 
 -- true when dealt with (sent or not sendable), false to try again later
 local function transmit(item)

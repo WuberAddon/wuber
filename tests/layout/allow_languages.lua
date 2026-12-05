@@ -10,4 +10,6 @@ return {
 		known = "zhCN, only in a tour started at home (--screen home): a usual-route label runs under its tag; the full languages pass does not reach that state" },
 	{ locale = "zhCN,zhTW", kind = "spill", what = "^FlightPins%.lua:%d+%(Tokens%.lua%) FontString \".*\"$", detail = "^runs out of FlightPins%.lua:%d+%(Tokens%.lua%) bg",
 		known = "zhCN, zhTW: the flight price runs out of its pin on home in a tour started at home (--screen home); the full pass has it on other shots (tests/locale/fit_known.lua)" },
+	{ locale = "ruRU", kind = "clipped", screen = "^console_left_early/folded", what = "^Draw%.lua:%d+%(Tokens%.lua%) label ", detail = "^cut by its view Build%.lua:%d+%(Forms%.lua%) scroll %(bottom",
+		reason = "ruRU folded: the Drive console's page scrolls; with the Left before the summon card (two riders, tests/layout/left_early_screens.lua) above the empty card the view's bottom edge crosses the second row's Block and Dismiss pills; whole once scrolled" },
 }

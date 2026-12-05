@@ -45,6 +45,7 @@ local function console(o)
 	DR.Shards = function() return 12 end
 	local cs = o.queue or {}
 	DR.Sorted = function() return cs end
+	DR.LeftEarlyList = function() return {} end -- (the stubbed riders are not in the group: none of them left before the summon)
 	DR.customers = {}
 	for _, c in ipairs(cs) do DR.customers[c.key] = c end
 	local open = o.open ~= false

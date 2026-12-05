@@ -1,7 +1,8 @@
 -- Module: Drive.Ready
 -- Purpose: Guild, blocklist, ready-to-drive checks (DR.Readiness), provider hand-off, the once-a-second
 --   DR.Tick.
--- API: DR.NONPAY_REASON, DR.BlockEntry, DR.Blacklist, DR.Unblacklist, DR.BlockedList, DR.NonPayer,
+-- API: DR.NONPAY_REASON, DR.BlockEntry, DR.Blacklist, DR.Unblacklist, DR.BlockedList, DR.LeftEarlyList,
+--   DR.BlockLeftEarly, DR.DismissLeftEarly (a rider who left before the summon: the Block row), DR.NonPayer,
 --   DR.Refuse, DR.BlockedAskToast, DR.Readiness, DR.Ready, DR.Tick
 -- Internals: (none)
 -- Uses: Drive.Service
@@ -97,6 +98,41 @@ function DR.BlockedList()
 	end
 	table.sort(out, function(a, b) return a.key < b.key end)
 	return out
+end
+
+-- (left before the summon) Drive.Queue's DR.leftEarly: riders who left the group or declined the invite before the
+-- summon, newest first; over DR.LEFT_EARLY_KEEP s old, back on the list or blocked: not listed.
+function DR.LeftEarlyList()
+	local out, now = {}, GetTime()
+	for k, e in pairs(DR.leftEarly) do
+		if now - (e.at or 0) > DR.LEFT_EARLY_KEEP then
+			DR.leftEarly[k] = nil
+		elseif not DR.customers[k] and not (DR.BlockEntry and DR.BlockEntry(k)) then
+			out[#out + 1] = e
+		end
+	end
+	table.sort(out, function(a, b)
+		if a.at ~= b.at then return a.at > b.at end
+		return (a.key or "") < (b.key or "")
+	end)
+	return out
+end
+
+-- The driver's Block on that row: the same block as a rider row's (reason "blocked by hand"). Returns true when blocked.
+function DR.BlockLeftEarly(key)
+	local e = key and DR.leftEarly[key]
+	if not e then return false end
+	DR.leftEarly[key] = nil
+	local blocked = DR.Blacklist and DR.Blacklist(e.name, "blocked by hand")
+	DR.Changed()
+	return blocked ~= nil
+end
+
+function DR.DismissLeftEarly(key)
+	if not key or not DR.leftEarly[key] then return false end
+	DR.leftEarly[key] = nil
+	DR.Changed()
+	return true
 end
 
 -- A rider who was summoned and left with money owed. Never blocked when the payee has no

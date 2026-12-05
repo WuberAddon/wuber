@@ -1,0 +1,49 @@
+<!--meta {"path":"download/","title":"Download and install Wuber for WoW Forever","description":"Install Wuber from CurseForge or by hand into Interface\\AddOns for WoW Forever, then restart the game and type /wuber. Every step, plus how to update.","crumb":"Install","crumbs":[],"schema":["software"],"priority":"0.9"}-->
+<header class="page-head"><div class="wrap narrow">{{crumbs}}<p class="eyebrow">Install · Version {{version}}</p><h1>Download and install Wuber</h1><p class="lede">Wuber is for World of Warcraft: Forever (client 1.60.1). Install it with the CurseForge app or by hand. Either way takes a couple of minutes.</p></div></header>
+<div class="wrap narrow prose">
+{{install}}
+<h2 id="curseforge">With the CurseForge app</h2>
+<ol>
+<li>Open <a href="{{curseforge}}" rel="noopener">Wuber on CurseForge</a> and press Install, or search for Wuber in the CurseForge app under World of Warcraft.</li>
+<li>If the app manages more than one copy of the game, pick your WoW Forever installation.</li>
+<li>Exit the game completely if it's running, then start it again.</li>
+<li>On the character screen, open AddOns and check that Wuber is ticked.</li>
+<li>In game, type <code>/wuber</code> or <code>/ride</code>, or click the minimap button.</li>
+</ol>
+
+<h2 id="manual">By hand</h2>
+<ol>
+<li>Download the latest file from <a href="{{curseforge}}" rel="noopener">CurseForge</a>.</li>
+<li>Unzip it so that the folder <code>Wuber</code> sits directly in your game's <code>World of Warcraft\_forever_\Interface\AddOns</code> folder, with <code>Wuber.toc</code> inside it.</li>
+<li>Exit the game completely and start it again, tick Wuber on the AddOns list and type <code>/wuber</code>.</li>
+</ol>
+<div class="callout"><p>A folder inside a folder (<code>AddOns\Wuber\Wuber</code>) is the most common reason an addon doesn't show up. Move the inner one up a level.</p></div>
+
+<h2 id="first-run">The first time</h2>
+<p>A short first-open guide shows the main screens. Wuber starts in Simple mode: riders see the map, the drivers and one main button; drivers see the big button and their queue. Everything else is one switch away in Settings, "Advanced mode", or with <code>/wuber advanced</code>.</p>
+<p>Not sure it's working? Settings has "Check my game", or type <code>/wuber test</code>.</p>
+
+<h2 id="update">Updating</h2>
+<p>Replace the <code>Wuber</code> folder with the new one, or let the CurseForge app do it. If the update adds new files, exit the game completely and start it again; a <code>/reload</code> doesn't find new files. The <a href="{{root}}changelog/">changelog</a> says which updates need the restart. Wuber also tells you once when a newer version is out (<code>/wuber updates off</code> turns that note off).</p>
+
+<h2 id="commands">Commands</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Type</th><th>What it does</th><th></th></tr></thead>
+<tbody>
+<tr><td><code>/wuber</code> or <code>/ride</code></td><td>Opens or closes Wuber</td><td><button class="copy" type="button" data-copy="/wuber">Copy</button></td></tr>
+<tr><td><code>/wuber advanced</code></td><td>Switches Advanced mode on or off</td><td><button class="copy" type="button" data-copy="/wuber advanced">Copy</button></td></tr>
+<tr><td><code>/wuber price 50s</code></td><td>Shows or sets your price as a driver</td><td><button class="copy" type="button" data-copy="/wuber price 50s">Copy</button></td></tr>
+<tr><td><code>/wuber test</code></td><td>Runs Check my game</td><td><button class="copy" type="button" data-copy="/wuber test">Copy</button></td></tr>
+<tr><td><code>/wuber why</code></td><td>Says what Wuber is hiding right now and why</td><td><button class="copy" type="button" data-copy="/wuber why">Copy</button></td></tr>
+<tr><td><code>/wuber tips</code></td><td>Brings back a login tip</td><td><button class="copy" type="button" data-copy="/wuber tips">Copy</button></td></tr>
+<tr><td><code>/wuber minimap</code></td><td>Shows or hides the minimap button</td><td><button class="copy" type="button" data-copy="/wuber minimap">Copy</button></td></tr>
+<tr><td><code>/wuber emblem off</code></td><td>Hides the badges over heads (<code>on</code> shows them)</td><td><button class="copy" type="button" data-copy="/wuber emblem off">Copy</button></td></tr>
+<tr><td><code>/wuber updates off</code></td><td>Turns the "newer version" note off (<code>on</code> turns it back on)</td><td><button class="copy" type="button" data-copy="/wuber updates off">Copy</button></td></tr>
+<tr><td><code>/wuber language off</code></td><td>Shows Wuber in English after a <code>/reload</code> (<code>on</code> goes back)</td><td><button class="copy" type="button" data-copy="/wuber language off">Copy</button></td></tr>
+<tr><td><code>/wuber bug</code></td><td>Opens Report a bug</td><td><button class="copy" type="button" data-copy="/wuber bug">Copy</button></td></tr>
+</tbody></table></div>
+<p>Wuber also has a page in Options, AddOns ("Open Wuber settings") and two entries in Key Bindings under "Wuber": open or close Wuber, and a key for the big button.</p>
+
+<h2 id="works-with">Works with OpenMap</h2>
+<p>If you use the <a href="https://www.curseforge.com/wow/addons/openmap" rel="noopener">OpenMap</a> addon, every open driver shows up as a pin on its world map with their price. Wuber doesn't need it; without it you still see drivers in Wuber and on the game's own world map.</p>
+</div>
