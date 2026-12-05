@@ -1,8 +1,8 @@
 -- Module: UI.Driver.Draw
 -- Purpose: Drawing the console each refresh: status, slot, controls, ready list, filter, queue, crew
---   chips, community strip, the "Your business" list at the page's end, drawConsole/drawProvider.
+--   names line ("You · Mia · Vex", "Taking turns") and chips, community strip, the "Your business" list at the page's end, drawConsole/drawProvider.
 -- API: D.RaidTonight, D.HERO_LOOK, D.SlotWords, D.FuelInfo, D.PaintFuel, D.ChipCount, D.WhisperWord
--- Internals: drawConsole, drawFilter, queueCard/layCards (the queue's one card and its dividers), drawProvider, layChips, slotWords, crewLocks, drawDanger, drawBusiness
+-- Internals: drawConsole, drawFilter, drawNames/takingTurns (the Crew names line and its turn rule), queueCard/layCards (the queue's one card and its dividers), drawProvider, layChips, slotWords, crewLocks, drawDanger, drawBusiness
 -- Uses: UI.Driver.State, UI.Driver.Build
 -- Later: UI.Driver.Console (D.Refresh), UI.Driver.Raid (drawRaid, hideRaid), UI.Driver.Demand (drawLine, hideLine, List, D.DemandCard,
 --   drawBusy, hideBusy)
@@ -887,6 +887,82 @@ local function layChips(pool, parent, list, y, turn)
 	return rowY + 36
 end
 
+-- (look 2.6) Whether the crew's summoners take turns, for the "Taking turns" words on the Crew names line. The rule
+-- (Drive.Service): with a main caster (DR.MainCaster: me, a named Warlock or the first ticked summoner) the next
+-- summon goes down DR.CastOrder to the first summoner who can cast (DR.MayCast names that turn, the star on the
+-- chips), so two or more summoners in that order (at my station when there are several) take turns. "Whoever clicks"
+-- (no main caster) has no turn, and one summoner alone has nobody to take turns with.
+local function takingTurns()
+	if not dr("MainCaster") then return false end
+	local _, turn = dr("MayCast")
+	if turn == nil then return false end
+	local place = dr("MultiStation") and dr("MyStation") or nil
+	local order = dr("CastOrder", place)
+	return type(order) == "table" and #order >= 2
+end
+
+-- (look 2.6) One line under the Crew heading: the crew's names, me first ("You · Mia · Vex"), and "Taking turns" at
+-- its right when takingTurns(). The names wrap (never cut); when they do not fit beside "Taking turns" it moves
+-- under them. Made on first use. Returns the y under the line.
+local function drawNames(v, crew, y)
+	local c = v.scroll.content
+	if not v.crewNames then
+		v.crewNames = T.Text(c, "caption", "muted", "LEFT", "regular")
+		D.WrapLines(v.crewNames, 4)
+		local b = CreateFrame("Frame", nil, c)
+		b:SetHeight(16)
+		b.label = T.Text(b, "caption", "glow", "RIGHT", "medium")
+		b.label:SetPoint("RIGHT", b, "RIGHT", 0, 0)
+		b.label:SetText(W.L["Taking turns"])
+		b:EnableMouse(true)
+		T.Tip(b, W.L["Taking turns"], W.L["Your summoners cast one after another: the star on a chip shows whose turn is next."])
+		v.crewTurns = b
+	end
+	local names = {}
+	for _, m in ipairs(crew) do names[#names + 1] = m.key == W.myKey and W.L["You"] or short(m.name) end
+	local text = table.concat(names, " · ")
+	local fs, b = v.crewNames, v.crewTurns
+	local full = SLOT_W - 8
+	local turns = takingTurns()
+	local tw = turns and (math.ceil(T.TextWidth(b.label, W.L["Taking turns"]) * 1.07) + 2) or 0
+	if turns then
+		b:SetWidth(tw)
+		b.label:SetWidth(tw)
+	end
+	fs:SetWidth(full)
+	fs:SetText(text)
+	local need = math.ceil(T.TextWidth(fs, text) * 1.07)
+	local beside = turns and need <= full - tw - 12
+	if beside then fs:SetWidth(full - tw - 12) end
+	local h = math.max(14, math.ceil(N(T.Try(fs, "GetStringHeight")) or 14))
+	-- never cut by the view's bottom edge: a line that would straddle it starts below it (belowEdge)
+	y = belowEdge(v, y, h)
+	fs:ClearAllPoints()
+	fs:SetPoint("TOPLEFT", c, "TOPLEFT", PAD + 4, -y)
+	fs:Show()
+	if turns then
+		b:ClearAllPoints()
+		b:SetPoint("TOPRIGHT", c, "TOPRIGHT", -(PAD + 4), -(beside and y or (y + h + 2)))
+		b:Show()
+		if not beside then
+			local y2 = belowEdge(v, y + h + 2, 16) -- (under the names: the same rule for its own line)
+			b:ClearAllPoints()
+			b:SetPoint("TOPRIGHT", c, "TOPRIGHT", -(PAD + 4), -y2)
+			h = y2 + 16 - y
+		end
+	else
+		b:Hide()
+	end
+	return y + h + 6
+end
+
+local function hideNames(v)
+	if v.crewNames then
+		v.crewNames:Hide()
+		v.crewTurns:Hide()
+	end
+end
+
 local function drawCrew(v, y)
 	local c = v.scroll.content
 	local crew = {}
@@ -897,6 +973,7 @@ local function drawCrew(v, y)
 	if #crew == 0 then
 		v.crewHead:Hide()
 		v.shards:Hide()
+		hideNames(v)
 		for _, b in ipairs(v.chips) do b:Hide() end
 		return y
 	end
@@ -911,13 +988,14 @@ local function drawCrew(v, y)
 	local total = D.CrewShards(crew) -- (round 13, I10) the chips' own counts added up
 	v.shards:SetText(total and W.Plural(total, "%d shard in the team", "%d shards in the team") or "")
 	v.shards:Show()
-	y = y + 24
+	y = drawNames(v, crew, y + 24)
 	return layChips(v.chips, c, crew, y, turn) + 8
 end
 
 local function hideSell(v)
 	for _, f in ipairs({ v.qhead, v.qcount, v.empty, v.coach, v.crewHead, v.shards }) do f:Hide() end
 	hideCards(v, 1)
+	hideNames(v)
 	if v.closeTip then v.closeTip:Hide() end
 	if v.empty.pulse.running then v.empty.pulse:Stop() end
 	for _, b in ipairs(v.chips) do b:Hide() end
@@ -1134,6 +1212,7 @@ local function drawConsole(v)
 		if wide then
 			v.crewHead:Hide()
 			v.shards:Hide()
+			hideNames(v)
 			for _, b in ipairs(v.chips) do b:Hide() end
 			if D.DrawConsoleSide then call(D.DrawConsoleSide, v, t) end
 		else
