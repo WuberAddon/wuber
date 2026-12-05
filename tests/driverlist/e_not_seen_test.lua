@@ -51,3 +51,19 @@ for _, c in ipairs({
 		T.clean(w)
 	end)
 end
+
+-- A grouped rider who HAS an accepted ride with the Warlock gets no answer to a whispered Q (the ride check stays).
+test("driver not seen: a grouped rider with an accepted ride gets no answer (other layer)", function()
+	local w, d, r = scene(true, true)
+	ok(d.W.DriverBeacon() ~= nil, "the Warlock is open (beaconing)")
+	local rkey = d.W.Key(TESTCHAR)
+	d.W.incoming[#d.W.incoming + 1] = { id = "ns1", buyer = TESTCHAR, buyerKey = rkey, state = "accepted", at = d.W.Now() }
+	w:advance(170)
+	ok(not listed(r), "control: the channel D has expired on the other layer")
+	r.W.UI.Show()
+	w:advance(10)
+	ok(not listed(r), "no whispered answer to a rider with an accepted ride")
+	w:advance(200)
+	ok(not listed(r), "and no pushes either")
+	T.clean(w)
+end)
