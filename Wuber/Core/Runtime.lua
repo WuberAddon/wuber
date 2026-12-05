@@ -456,9 +456,9 @@ local function block(cap, func)
 	W.Fire("BLOCKED", cap, func)
 end
 
--- the capabilities whose clean W.Try is remembered (WuberDB.provenBuild): only the ones something asks W.IsProven about
--- (W.IsProven adds its cap), so an everyday chat line, whisper or invite changes no saved setting
-local PROVES = { ["trade-open"] = true }
+-- the everyday capabilities whose clean W.Try is not remembered in WuberDB.provenBuild: nothing asks W.IsProven about
+-- them, and a chat line, whisper, invite or summon accept must change no saved setting
+local NOT_PROVEN = { accept = true, bell = true, chat = true, comm = true, invite = true, leave = true, promote = true }
 
 -- Runs fn(...) under the name `cap`. Returns true and fn's first result, or false (refused
 -- before, refused now, or an error).
@@ -477,7 +477,7 @@ function W.Try(cap, fn, ...)
 	if not ok then return false end
 	-- (Wuber Eats, design U6) a call that returned with no block is proven on this build: W.IsProven(cap)
 	local db = W.db
-	if PROVES[cap] and type(db) == "table" then
+	if not NOT_PROVEN[cap] and type(db) == "table" then
 		local build = W.Build()
 		if type(db.provenBuild) ~= "table" then db.provenBuild = {} end
 		if type(db.provenBuild[build]) ~= "table" then db.provenBuild[build] = {} end
@@ -489,7 +489,6 @@ end
 -- Whether a W.Try of `cap` returned with no block on this build (WuberDB.provenBuild[build][cap]; any path). Kept by
 -- W.RetryBlocked: a refusal later on the same build still wins (W.IsBlocked is asked first by the callers).
 function W.IsProven(cap)
-	if cap ~= nil then PROVES[cap] = true end
 	local db = W.db
 	local p = db and type(db.provenBuild) == "table" and db.provenBuild[W.Build()]
 	return type(p) == "table" and p[cap] == true
