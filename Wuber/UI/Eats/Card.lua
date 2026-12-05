@@ -9,7 +9,7 @@
 --   line (design U2, with Details), or the player is a Mage. Every line wraps (T.Para) and the card grows to hold it:
 --   no typed width on a translated label. Ride home places it through Eats.HomeSlot (one guarded line).
 -- API: Eats.HomeCard, Eats.HomeSlot, Eats.RefreshCard, Eats.CARD_WORDS
--- Internals: WORDS, REASON, PAD, GAP, cards, build, line, detailsText, draw, drawOn, redraw, relayout, slot
+-- Internals: WORDS, REASON, PAD, GAP, cards, buildOn, build, line, detailsText, draw, drawOn, redraw, relayout, slot
 -- Uses: Eats.Core, Eats.Switch, Eats.Probe
 -- Later: UI.Rider.Home (Eats.HomeSlot through W.Eats, guarded), UI.Eats.Shop (Eats.ShopDraw), UI.Eats.Console
 --   (Eats.Console), Eats.Order (Eats.MyOrder, Eats.Silent), Eats.Mage (Eats.Couriers, Eats.IsMage): all looked up at
@@ -56,14 +56,11 @@ local function detailsText(why)
 	return table.concat(parts, " \194\183 ")
 end
 
-local function build(holder, width)
-	local card = T.Card(holder, width, 60, { colour = "card" })
-	local inner = width - 2 * PAD
-	card.width = width
-	card.title = T.Para(card, "body", "white", inner, "medium")
-	card.reason = T.Para(card, "sub", "muted", inner)
-	card.detailsLabel = T.Para(card, "caption", "muted", inner, "medium")
-	card.details = T.Para(card, "caption", "muted", inner)
+-- the working card's own parts (the tap over the title, "Deliver as a Mage", the holders the buyer's screens and the
+-- console fill, the note line): made the first time the working card shows, not at login (most logins never show it)
+local function buildOn(card)
+	if card.tap then return end
+	local inner = card.inner
 	-- the working card: a tap on the title opens the buyer's screens; the holders UI.Eats.Shop and the console fill
 	card.tap = CreateFrame("Button", nil, card)
 	card.tap:RegisterForClicks("LeftButtonUp")
@@ -87,6 +84,16 @@ local function build(holder, width)
 	card.conHolder:SetSize(inner, 1)
 	card.conHolder:Hide()
 	card.noteLine = T.Para(card, "sub", "muted", inner)
+end
+
+local function build(holder, width)
+	local card = T.Card(holder, width, 60, { colour = "card" })
+	local inner = width - 2 * PAD
+	card.width = width
+	card.title = T.Para(card, "body", "white", inner, "medium")
+	card.reason = T.Para(card, "sub", "muted", inner)
+	card.detailsLabel = T.Para(card, "caption", "muted", inner, "medium")
+	card.details = T.Para(card, "caption", "muted", inner)
 	card.inner = inner
 	-- (tests and the tap) open or close the buyer's screens
 	card.open = function(on)
@@ -125,7 +132,9 @@ local function place(card, f, h, y)
 end
 
 local function hideOn(card)
-	for _, k in ipairs({ "tap", "mageBtn", "shopHolder", "conHolder", "noteLine" }) do card[k]:Hide() end
+	for _, k in ipairs({ "tap", "mageBtn", "shopHolder", "conHolder", "noteLine" }) do
+		if card[k] then card[k]:Hide() end
+	end
 end
 
 -- the working card (Eats on): nothing to do = no card
@@ -144,6 +153,7 @@ local function drawOn(card)
 		card:Hide()
 		return
 	end
+	buildOn(card)
 	local y = PAD
 	local top = y
 	y = line(card, card.title, WORDS.title, y)
