@@ -42,7 +42,8 @@ local function reloadKeep(w, c, locale)
 end
 
 -- the language run (job 4579): walk L.LangRunScreens() to the end; returns the saved run and the fake-game seconds it took
-local function walk(c, w, opts, limit)
+-- (stopWhen: a test may end the walk early once what it checks is already shown; it is then stopped as a capped walk is)
+local function walk(c, w, opts, limit, stopWhen)
 	local L = c.ns.WuberLab
 	c.W.UI.Toggle(true)
 	w:advance(2)
@@ -51,6 +52,7 @@ local function walk(c, w, opts, limit)
 	local secs = 0
 	for _ = 1, limit or 3000 do
 		if not L.AutoRunning() then break end
+		if stopWhen and stopWhen() then break end
 		w:advance(1)
 		secs = secs + 1
 	end
@@ -130,8 +132,25 @@ test("lab language run: /lab round full on a German client walks the whole round
 	local nLang = #L.LangRunScreens()
 	local t0 = os.clock()
 	-- the whole walk is about 660 fake s (~100 s real here): capped at 400 fake s to keep the test near a minute; a capped walk is
-	-- stopped (its report is saved with the reason) and must already have walked more screens than the language run has
-	local last, secs, ended = walk(c, w, { mode = "full" }, 400)
+	-- stopped (its report is saved with the reason) and must already have walked more screens than the language run has.
+	-- (speed) It also stops as soon as it has looked at more distinct screens than the language run has: the checks below are
+	-- the same, the walk is only as long as it needs to be to show them (the Auto check's audit hook counts the screens).
+	local looked, nLooked = {}, 0
+	local tourStart = L.TourStart
+	L.TourStart = function(o)
+		if type(o) == "table" and type(o.auto) == "table" and type(o.auto.audit) == "function" then
+			local audit = o.auto.audit
+			o.auto = setmetatable({ audit = function(W, e, ...)
+				local r = { audit(W, e, ...) }
+				local id = type(e) == "table" and type(e.s) == "table" and e.s.id
+				if id and not looked[id] then looked[id] = true nLooked = nLooked + 1 end
+				return unpack(r)
+			end }, { __index = o.auto })
+		end
+		return tourStart(o)
+	end
+	local last, secs, ended = walk(c, w, { mode = "full" }, 400, function() return nLooked > nLang end)
+	L.TourStart = tourStart
 	if not ended then
 		L.AutoStop("test cap")
 		w:advance(3)
