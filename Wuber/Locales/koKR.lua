@@ -1558,6 +1558,7 @@ L["Lists players who offer a summon in public chat you can already see, even if 
 L["A tab of Warlocks who need people to click their portal."] = "자신의 차원문을 클릭해 줄 사람이 필요한 흑마법사 탭입니다."
 L["Show the Clickers board"] = "클릭 도우미 게시판 표시"
 L["Shows the Clickers tab: Warlocks who can't summon yet because they need people to click their portal. You can offer to click for one. They are not drivers you can book. Off: no tab, nothing is kept."] = "클릭 도우미 탭을 표시합니다. 차원문을 클릭해 줄 사람이 필요해 아직 소환할 수 없는 흑마법사 목록입니다. 한 명에게 클릭을 제안할 수 있습니다. 예약할 수 있는 기사가 아닙니다. 끄면 탭이 없어지고 아무것도 저장되지 않습니다."
+L["Wuber Eats: on/off"] = "Wuber Eats: 켬/끔"
 L["Wuber's own text in English instead of your game's language; a change takes effect after a /reload."] = "Wuber의 글을 게임 언어 대신 영어로 표시합니다. 변경 사항은 /reload 후에 적용됩니다."
 L["Some pages open out to two panes."] = "일부 페이지는 두 창으로 펼쳐집니다."
 L["Auto: pages that need room (the drivers, booking, trips, settings and the Drive screens) open wide when your game window has room. Always narrow: Wuber stays phone-sized. The button at the top of the window opens or closes a page too."] = "자동: 공간이 필요한 페이지(기사, 예약, 이동 기록, 설정, 운행 화면)는 게임 창에 여유가 있으면 넓게 열립니다. 항상 좁게: Wuber는 휴대폰 크기를 유지합니다. 창 위쪽의 버튼으로도 페이지를 열고 닫을 수 있습니다."
@@ -3610,6 +3611,17 @@ L["Readiness"] = "준비 상태"
 L["Bug"] = "버그"
 L["Show"] = "보기"
 L["BINDING_NAME_CLICK WuberDriveButton:LeftButton"] = "BINDING_NAME_CLICK WuberDriveButton:LeftButton"
+
+-- Eats/Switch.lua
+L["Wuber Eats is off (Settings)"] = "Wuber Eats가 꺼져 있습니다 (설정)"
+L["Wuber Eats is unavailable on this client"] = "이 클라이언트에서는 Wuber Eats를 사용할 수 없습니다"
+L["Wuber Eats is unavailable on this client (it hit an error)"] = "이 클라이언트에서는 Wuber Eats를 사용할 수 없습니다 (오류 발생)"
+
+-- UI/Eats/Card.lua
+L["Details"] = "자세히"
+L["The game didn't answer an addon message check."] = "게임이 애드온 메시지 확인에 응답하지 않았습니다."
+L["The game didn't answer an item check."] = "게임이 아이템 확인에 응답하지 않았습니다."
+L["The game didn't answer a class check."] = "게임이 직업 확인에 응답하지 않았습니다."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (그곳에 차원문을 클릭할 사람이 아직 부족합니다)."

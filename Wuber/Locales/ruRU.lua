@@ -1560,6 +1560,7 @@ L["Lists players who offer a summon in public chat you can already see, even if 
 L["A tab of Warlocks who need people to click their portal."] = "Вкладка чернокнижников, которым нужны люди, чтобы нажать на их портал."
 L["Show the Clickers board"] = "Показывать доску помощников"
 L["Shows the Clickers tab: Warlocks who can't summon yet because they need people to click their portal. You can offer to click for one. They are not drivers you can book. Off: no tab, nothing is kept."] = "Показывает вкладку помощников: чернокнижники, которые пока не могут призывать, потому что им нужны люди, чтобы нажать на портал. Вы можете предложить помощь одному из них. Это не водители, которых можно заказать. Выкл.: вкладки нет, ничего не хранится."
+L["Wuber Eats: on/off"] = "Wuber Eats: вкл./выкл."
 L["Wuber's own text in English instead of your game's language; a change takes effect after a /reload."] = "Тексты Wuber на английском вместо языка вашей игры; изменение вступает в силу после /reload."
 L["Some pages open out to two panes."] = "Некоторые страницы открываются в две панели."
 L["Auto: pages that need room (the drivers, booking, trips, settings and the Drive screens) open wide when your game window has room. Always narrow: Wuber stays phone-sized. The button at the top of the window opens or closes a page too."] = "Авто: страницы, которым нужно место (водители, бронирование, поездки, настройки и экраны «Вождение»), открываются широко, когда в окне игры есть место. Всегда узко: Wuber остаётся размером с телефон. Кнопка вверху окна тоже открывает или закрывает страницу."
@@ -3623,6 +3624,17 @@ L["Readiness"] = "Готовность"
 L["Bug"] = "Ошибка"
 L["Show"] = "Показать"
 L["BINDING_NAME_CLICK WuberDriveButton:LeftButton"] = "Клавиша большой кнопки"
+
+-- Eats/Switch.lua
+L["Wuber Eats is off (Settings)"] = "Wuber Eats выключен (Настройки)"
+L["Wuber Eats is unavailable on this client"] = "Wuber Eats недоступен в этом клиенте"
+L["Wuber Eats is unavailable on this client (it hit an error)"] = "Wuber Eats недоступен в этом клиенте (произошла ошибка)"
+
+-- UI/Eats/Card.lua
+L["Details"] = "Подробности"
+L["The game didn't answer an addon message check."] = "Игра не ответила на проверку сообщений аддона."
+L["The game didn't answer an item check."] = "Игра не ответила на проверку предмета."
+L["The game didn't answer a class check."] = "Игра не ответила на проверку класса."
 
 -- Plural: the form for 2-4, 22-24 ... (W.Plural)
 L["plural few: %s rides"] = "%s поездки"

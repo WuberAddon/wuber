@@ -6,6 +6,7 @@ local META = {
 		{ key = "showDriverNotes", label = "Show drivers' notes", sec = "riding", adv = false },
 		{ key = "heardSellers", label = "Show sellers heard in chat (preview)", sec = "riding", adv = false },
 		{ key = "clickersBoard", label = "Show the Clickers board", sec = "riding", adv = false }, -- (2.5.0) on by default
+		{ key = "eatsOff", label = "Wuber Eats: on/off", sec = "riding", adv = false }, -- (2.6.0) on by default
 		{ key = "favOnline", label = "Favourite drivers online", sec = "riding", adv = false }, -- (2.6.0) on by default
 		{ key = "driverNote", label = "Note for riders", sec = "driving", adv = true },
 		{ key = "_info:seen", label = "What riders see about you", sec = "driving", adv = true, infoOnly = true },

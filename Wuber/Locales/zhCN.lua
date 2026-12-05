@@ -1558,6 +1558,7 @@ L["Lists players who offer a summon in public chat you can already see, even if 
 L["A tab of Warlocks who need people to click their portal."] = "需要人点击传送门的术士标签。"
 L["Show the Clickers board"] = "显示点击者看板"
 L["Shows the Clickers tab: Warlocks who can't summon yet because they need people to click their portal. You can offer to click for one. They are not drivers you can book. Off: no tab, nothing is kept."] = "显示点击者标签：因需要人点击传送门而暂时无法召唤的术士。你可以向其中一位提议点击。他们不是可预订的司机。关闭：没有标签，也不保存任何内容。"
+L["Wuber Eats: on/off"] = "Wuber Eats：开/关"
 L["Wuber's own text in English instead of your game's language; a change takes effect after a /reload."] = "Wuber 自己的文字显示为英文，而不是你的游戏语言；更改在 /reload 后生效。"
 L["Some pages open out to two panes."] = "有些页面会展开为两栏。"
 L["Auto: pages that need room (the drivers, booking, trips, settings and the Drive screens) open wide when your game window has room. Always narrow: Wuber stays phone-sized. The button at the top of the window opens or closes a page too."] = "自动：需要空间的页面（司机、预订、行程记录、设置和“驾驶”界面）在游戏窗口有空间时会展开为宽页面。始终窄幅：Wuber保持手机大小。窗口顶部的按钮也可以展开或收起页面。"
@@ -3610,6 +3611,17 @@ L["Readiness"] = "就绪情况"
 L["Bug"] = "Bug"
 L["Show"] = "Show"
 L["BINDING_NAME_CLICK WuberDriveButton:LeftButton"] = "大按钮快捷键"
+
+-- Eats/Switch.lua
+L["Wuber Eats is off (Settings)"] = "Wuber Eats 已关闭（设置）"
+L["Wuber Eats is unavailable on this client"] = "Wuber Eats 在此客户端上不可用"
+L["Wuber Eats is unavailable on this client (it hit an error)"] = "Wuber Eats 在此客户端上不可用 （出现错误）"
+
+-- UI/Eats/Card.lua
+L["Details"] = "详情"
+L["The game didn't answer an addon message check."] = "游戏没有响应插件消息检查。"
+L["The game didn't answer an item check."] = "游戏没有响应物品检查。"
+L["The game didn't answer a class check."] = "游戏没有响应职业检查。"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " （那里还没有足够的人来点击传送门）。"

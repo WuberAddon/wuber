@@ -1558,6 +1558,7 @@ L["Lists players who offer a summon in public chat you can already see, even if 
 L["A tab of Warlocks who need people to click their portal."] = "Un onglet de démonistes qui cherchent des joueurs pour cliquer sur leur portail."
 L["Show the Clickers board"] = "Afficher le tableau des cliqueurs"
 L["Shows the Clickers tab: Warlocks who can't summon yet because they need people to click their portal. You can offer to click for one. They are not drivers you can book. Off: no tab, nothing is kept."] = "Affiche l'onglet Cliqueurs : des démonistes qui ne peuvent pas encore invoquer faute de joueurs pour cliquer sur leur portail. Vous pouvez proposer de cliquer pour l'un d'eux. Ce ne sont pas des chauffeurs que vous pouvez réserver. Désactivé : pas d'onglet, rien n'est conservé."
+L["Wuber Eats: on/off"] = "Wuber Eats : activé/désactivé"
 L["Wuber's own text in English instead of your game's language; a change takes effect after a /reload."] = "Les textes de Wuber en anglais au lieu de la langue de votre jeu ; un changement prend effet après un /reload."
 L["Some pages open out to two panes."] = "Certaines pages s'ouvrent en deux volets."
 L["Auto: pages that need room (the drivers, booking, trips, settings and the Drive screens) open wide when your game window has room. Always narrow: Wuber stays phone-sized. The button at the top of the window opens or closes a page too."] = "Auto : les pages qui ont besoin de place (les chauffeurs, la réservation, les trajets, les paramètres et les écrans Conduire) s'ouvrent en large quand la fenêtre de votre jeu a assez de place. Toujours étroit : Wuber garde la taille d'un téléphone. Le bouton en haut de la fenêtre ouvre ou ferme aussi une page."
@@ -3610,6 +3611,17 @@ L["Readiness"] = "Préparation"
 L["Bug"] = "Bug"
 L["Show"] = "Afficher"
 L["BINDING_NAME_CLICK WuberDriveButton:LeftButton"] = "BINDING_NAME_CLICK WuberDriveButton:LeftButton"
+
+-- Eats/Switch.lua
+L["Wuber Eats is off (Settings)"] = "Wuber Eats est désactivé (Paramètres)"
+L["Wuber Eats is unavailable on this client"] = "Wuber Eats n'est pas disponible sur ce client"
+L["Wuber Eats is unavailable on this client (it hit an error)"] = "Wuber Eats n'est pas disponible sur ce client (une erreur s'est produite)"
+
+-- UI/Eats/Card.lua
+L["Details"] = "Détails"
+L["The game didn't answer an addon message check."] = "Le jeu n'a pas répondu à une vérification des messages d'addon."
+L["The game didn't answer an item check."] = "Le jeu n'a pas répondu à une vérification d'objet."
+L["The game didn't answer a class check."] = "Le jeu n'a pas répondu à une vérification de classe."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (pas encore assez de monde là-bas pour cliquer sur le portail)."
