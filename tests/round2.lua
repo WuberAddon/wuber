@@ -780,7 +780,7 @@ test("milestones: the list, earned once, MILESTONE fired once; a tier-up on the 
 	trips(r.W, { { ANITA, "Ratchet", 5000, 0 } })
 	check()
 	eq(fired(r, "MILESTONE", t0), 1, "First Ride: one MILESTONE")
-	eq(count(r.W.db.milestones), 1, "stored")
+	eq(count(r.W.db.milestones), 2, "stored: First Ride and (2.6.0) First Town, Ratchet being a town")
 	check()
 	eq(fired(r, "MILESTONE", t0), 1, "not again")
 	-- rides 2..9 (5 Rides and Bronze on the way), then the 10th: Silver and 10 Rides together

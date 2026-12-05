@@ -180,6 +180,7 @@ Rider-facing screens: Home, Confirm/Booking, Ride progress, Payment/Tips, Done/S
 - `Wuber/UI/Rider/Ride.lua` (`UI.Rider.Ride`): Driver-found / live ride screen (`UI.DoAction`, `UI.FlexText`, `UI.RitualText`) from accepted through paying.
 - `Wuber/UI/Rider/Done.lua` (`UI.Rider.Done`): Done and Sorry screens, unpaid mail instructions, and raincheck askability (`UI.RaincheckAskable`).
 - `Wuber/UI/Rider/Trips.lua` (`UI.Rider.Trips`): Trips tab (`UI.BuildTrips`, `UI.UpdateTrips`, `UI.TripsHM`, `UI.RaincheckList`): time saved, level, milestones, and history.
+- `Wuber/UI/Rider/Shelf.lua` (`UI.Rider.Shelf`): the Trophy shelf sheet over the Trips tab (`UI.OpenShelf`, `UI.CloseShelf`, `UI.ShelfShown`, `UI.ShelfGroups`): every milestone, driver title and rider level, earned in colour, the rest grey with a how-to line.
 - `Wuber/UI/Rider/Wrapped.lua` (`UI.Rider.Wrapped`): Azeroth Wrapped card, 5-slide story, share pill, and 6-month chip on the Trips tab (`Mod.Due`, `Open`, `Slides`).
 
 ## `Wuber/UI/Settings/`

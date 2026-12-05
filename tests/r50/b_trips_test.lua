@@ -22,7 +22,7 @@ local function trips(n, narrow, wrap)
 	W.RebuildTotals()
 	W.UI.Toggle(true) w:advance(1)
 	W.UI.SelectTab("Trips") w:advance(1)
-	return w, W.Mod("UI.Rider.Trips")
+	return w, W.Mod("UI.Rider.Trips"), W
 end
 
 local function covers(a, b)
@@ -73,11 +73,12 @@ end)
 
 -- guard: passes on the base too; unfolded window keeps all its medals (no clip, no cue over them)
 test("r50 b H24-01: the unfolded page shows every medal", function()
-	local w, M = trips(11, false)
+	local w, M, W = trips(11, false)
 	local tr = M.view()
 	local n = 0
 	for _, c in ipairs(tr.cells) do if c.m and c:IsShown() then n = n + 1 end end
-	eq(n, 14, "all medals show")
+	ok(#W.MILESTONES >= 22, "the 2.6.0 milestones are listed")
+	eq(n, #W.MILESTONES, "all medals show")
 	T.clean(w)
 end)
 

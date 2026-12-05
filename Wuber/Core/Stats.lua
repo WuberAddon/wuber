@@ -1,7 +1,8 @@
 -- Module: Core.Stats
 -- Purpose: trips, lifetime totals, W.Stats, rider tiers and milestones (data only).
 -- API: W.DayInfo, W.PlaceKey, W.RebuildTotals, W.AddTrip, W.Stats, W.TIERS, W.Tier, W.TierName,
---   W.TierProgress, W.RiderLabel, W.RANKS, W.RankOf, W.MILESTONES, W.MilestoneInfo, W.CheckMilestones
+--   W.TierProgress, W.RiderLabel, W.RANKS, W.RankOf, W.MILESTONES, W.MilestoneInfo, W.CheckMilestones,
+--   W.PlaceFamily, W.AddClick, W.CLICK_VIA_DAYS
 -- Internals: (none)
 -- Uses: (none)
 -- Later: (none)
@@ -20,7 +21,9 @@ local Mod = W.Module("Core.Stats", {})
 -- milestones survive the cap:
 --   { rides, spent, saved, savedValue, places = { [placeKey] = true }, placeCount,
 --     drivers = { [driverKey] = { name, n } }, firstAt, lastAt, lastDay, streak,
---     nightOwl, weekend, satDay }
+--     nightOwl, weekend, satDay, bestStreak (2.6.0: the longest run of days in a row) }
+-- (2.6.0) W.db.clicker = { n = portal clicks counted, via = { [warlockKey] = time() } }: made on the first offer
+-- through the Clickers board (Net.Clickers); a missing table reads as 0 clicks.
 
 -- A local calendar day number, the hour and the weekday (1 Sunday .. 7 Saturday) of a
 -- time() value. Without date(): UTC days, no hour or weekday.
@@ -103,7 +106,48 @@ local function countTrip(t, trip)
 			t.streak = 1
 			t.lastDay = day
 		end
+		-- (2.6.0) the longest run so far, for the streak milestones (the current one may have ended)
+		if (t.streak or 0) > (t.bestStreak or 0) then t.bestStreak = t.streak end
 	end
+end
+
+-- (2.6.0) A place's family: "city", "town" or "dungeon" (W.PLACES kind), or nil (a whole zone, or a place
+-- Wuber does not know). Read from the place table only: no client call.
+function W.PlaceFamily(dest)
+	if not W.ExactPlace then return nil end
+	local ok, p = pcall(W.ExactPlace, tostring(dest or ""))
+	local kind = ok and type(p) == "table" and p.kind or nil
+	if kind == "city" or kind == "town" or kind == "dungeon" then return kind end
+	return nil
+end
+
+-- (2.6.0) Saved totals from before 2.6.0 load unchanged: what the new milestones need is read from them, never
+-- written back. The families of the places ridden to (from totals.places, every place ever, kept past the 100
+-- trips), worked out again only when the count of places changes.
+local famMemo = { count = -1, places = nil, fams = {} }
+local function familiesOf(t)
+	if famMemo.places == t.places and famMemo.count == t.placeCount then return famMemo.fams end
+	local fams = {}
+	for key in pairs(t.places) do
+		local fam = W.PlaceFamily(key)
+		if fam then fams[fam] = true end
+	end
+	famMemo.places, famMemo.count, famMemo.fams = t.places, t.placeCount, fams
+	return fams
+end
+
+-- The longest run of days in a row the saved trips show (the last 100), for totals saved before 2.6.0 kept no
+-- bestStreak. Worked out again only when the trip list changes.
+local runMemo = { n = -1, last = nil, best = 0 }
+local function bestFromTrips()
+	local list = W.db and W.db.rides
+	if type(list) ~= "table" then return 0 end
+	local lastTrip = list[#list]
+	if runMemo.n == #list and runMemo.last == lastTrip then return runMemo.best end
+	local scratch = { rides = 0, spent = 0, saved = 0, savedValue = 0, places = {}, placeCount = 0, drivers = {} }
+	for _, trip in ipairs(list) do pcall(countTrip, scratch, trip) end
+	runMemo.n, runMemo.last, runMemo.best = #list, lastTrip, scratch.bestStreak or 0
+	return runMemo.best
 end
 
 -- Builds W.db.totals again from the saved trips (first load after the update).
@@ -148,13 +192,36 @@ function W.Stats()
 		local today = ok and dayInfo(nowT)
 		if today and today - t.lastDay <= 1 then streak = t.streak or 0 end
 	end
+	local best = math.max(tonumber(t.bestStreak) or 0, tonumber(t.streak) or 0)
+	if not t.bestStreak then best = math.max(best, bestFromTrips()) end
+	local clicker = W.db and W.db.clicker
+	local fams = familiesOf(t)
 	return {
 		rides = t.rides, places = t.placeCount, spent = t.spent, saved = t.saved,
 		savedValue = t.savedValue, favouriteDriver = fav and fav.name or nil, favouriteKey = favKey,
 		favouriteCount = fav and fav.n or 0, firstAt = t.firstAt, lastAt = t.lastAt,
 		streakDays = streak, nightOwl = t.nightOwl == true, weekend = t.weekend == true,
 		flightSaved = t.flightSaved or 0, flightRides = t.flightRides or 0, flightAbout = false,
+		-- (2.6.0) the longest run of days in a row, the place families ridden to, portal clicks for Warlocks found on
+		-- the Clickers board
+		bestStreak = best, city = fams.city == true, town = fams.town == true, dungeon = fams.dungeon == true,
+		clicks = type(clicker) == "table" and math.max(0, math.floor(tonumber(clicker.n) or 0)) or 0,
 	}
+end
+
+-- (2.6.0) How long an offer on the Clickers board counts: a click on that Warlock's portal within these days is
+-- one of the board's clicks.
+W.CLICK_VIA_DAYS = 7
+
+-- (2.6.0) One portal click this character really made (its own HELP during a summon: Drive.Queue's DRIVE_RITUAL
+-- "h" with this character as the helper) for a Warlock it offered to click for through the Clickers board. Counts
+-- it and records any milestone it earns. Net.Clickers calls it; nothing else does.
+function W.AddClick()
+	local db = W.db or W.InitDB()
+	if type(db.clicker) ~= "table" then db.clicker = { n = 0, via = {} } end
+	db.clicker.n = math.max(0, math.floor(tonumber(db.clicker.n) or 0)) + 1
+	if W.CheckMilestones then W.Safe("milestones", W.CheckMilestones) end
+	return db.clicker.n
 end
 
 -- Rider levels: Bronze from 3 rides, Silver from 10, Gold from 25.
@@ -216,25 +283,36 @@ function W.RankOf(count)
 end
 
 -- Milestones: id, name, desc (how to earn it), icon (a Media file name: its white glyph, drawn on the round
--- tile of its family, UI.MilestoneTile), test(stats).
-local function M(id, name, desc, icon, test)
-	return { id = id, name = name, desc = desc, icon = icon, test = test }
+-- tile of its family, UI.MilestoneTile), test(stats), group (2.6.0, the Trophy shelf's: "rides", "places", "time"
+-- or "extras").
+local function M(id, name, desc, icon, test, group)
+	return { id = id, name = name, desc = desc, icon = icon, test = test, group = group }
 end
 W.MILESTONES = W.LWords(function() return {
-	M("first", W.L["First Ride"], W.L["Take your first ride."], "ms_car", function(s) return s.rides >= 1 end),
-	M("rides5", W.L["5 Rides"], W.L["Take 5 rides."], "ms_5", function(s) return s.rides >= 5 end),
-	M("rides10", W.L["10 Rides"], W.L["Take 10 rides."], "ms_10", function(s) return s.rides >= 10 end),
-	M("rides25", W.L["25 Rides"], W.L["Take 25 rides."], "ms_25", function(s) return s.rides >= 25 end),
-	M("rides50", W.L["50 Rides"], W.L["Take 50 rides."], "ms_50", function(s) return s.rides >= 50 end),
-	M("rides100", W.L["100 Rides"], W.L["Take 100 rides."], "ms_100", function(s) return s.rides >= 100 end),
-	M("explorer", W.L["Explorer"], W.L["Ride to 5 different places."], "ms_pin", function(s) return s.places >= 5 end),
-	M("globetrotter", W.L["Globetrotter"], W.L["Ride to 10 different places."], "ms_pin", function(s) return s.places >= 10 end),
-	M("worldwalker", W.L["World Walker"], W.L["Ride to 20 different places."], "ms_pin", function(s) return s.places >= 20 end),
-	M("hoursaver", W.L["Hour Saver"], W.L["Save an hour of flying in total."], "ms_hourglass", function(s) return s.saved >= 3600 end),
-	M("daysaver", W.L["Day Saver"], W.L["Save a whole day of flying in total."], "ms_clock", function(s) return s.saved >= 86400 end),
-	M("loyal", W.L["Loyal"], W.L["Take 5 rides with the same driver."], "ms_heart", function(s) return s.favouriteCount >= 5 end),
-	M("nightowl", W.L["Night Owl"], W.L["Take a ride between midnight and 5 am."], "ms_moon", function(s) return s.nightOwl end),
-	M("weekend", W.L["Weekend Warrior"], W.L["Ride on a Saturday and the Sunday after it."], "ms_calendar", function(s) return s.weekend end),
+	M("first", W.L["First Ride"], W.L["Take your first ride."], "ms_car", function(s) return s.rides >= 1 end, "rides"),
+	M("rides5", W.L["5 Rides"], W.L["Take 5 rides."], "ms_5", function(s) return s.rides >= 5 end, "rides"),
+	M("rides10", W.L["10 Rides"], W.L["Take 10 rides."], "ms_10", function(s) return s.rides >= 10 end, "rides"),
+	M("rides25", W.L["25 Rides"], W.L["Take 25 rides."], "ms_25", function(s) return s.rides >= 25 end, "rides"),
+	M("rides50", W.L["50 Rides"], W.L["Take 50 rides."], "ms_50", function(s) return s.rides >= 50 end, "rides"),
+	M("rides100", W.L["100 Rides"], W.L["Take 100 rides."], "ms_100", function(s) return s.rides >= 100 end, "rides"),
+	M("explorer", W.L["Explorer"], W.L["Ride to 5 different places."], "ms_pin", function(s) return s.places >= 5 end, "places"),
+	M("globetrotter", W.L["Globetrotter"], W.L["Ride to 10 different places."], "ms_pin", function(s) return s.places >= 10 end, "places"),
+	M("worldwalker", W.L["World Walker"], W.L["Ride to 20 different places."], "ms_pin", function(s) return s.places >= 20 end, "places"),
+	M("hoursaver", W.L["Hour Saver"], W.L["Save an hour of flying in total."], "ms_hourglass", function(s) return s.saved >= 3600 end, "time"),
+	M("daysaver", W.L["Day Saver"], W.L["Save a whole day of flying in total."], "ms_clock", function(s) return s.saved >= 86400 end, "time"),
+	M("loyal", W.L["Loyal"], W.L["Take 5 rides with the same driver."], "ms_heart", function(s) return s.favouriteCount >= 5 end, "extras"),
+	M("nightowl", W.L["Night Owl"], W.L["Take a ride between midnight and 5 am."], "ms_moon", function(s) return s.nightOwl end, "extras"),
+	M("weekend", W.L["Weekend Warrior"], W.L["Ride on a Saturday and the Sunday after it."], "ms_calendar", function(s) return s.weekend end, "extras"),
+	-- (2.6.0) ride streaks (local days, the longest run so far), the first ride to each family of place, and portal
+	-- clicks for Warlocks found on the Clickers board (W.AddClick)
+	M("streak3", W.L["Three in a Row"], W.L["Ride on 3 days in a row."], "ms_flame", function(s) return (s.bestStreak or 0) >= 3 end, "extras"),
+	M("streak7", W.L["Week Streak"], W.L["Ride on 7 days in a row."], "ms_flame", function(s) return (s.bestStreak or 0) >= 7 end, "extras"),
+	M("city", W.L["First City"], W.L["Take your first ride to a capital city."], "ms_pin", function(s) return s.city == true end, "places"),
+	M("town", W.L["First Town"], W.L["Take your first ride to a town."], "ms_pin", function(s) return s.town == true end, "places"),
+	M("dungeon", W.L["First Dungeon"], W.L["Take your first ride to a dungeon or raid."], "ms_pin", function(s) return s.dungeon == true end, "places"),
+	M("click1", W.L["First Click"], W.L["Click the portal for a Warlock you found on the Clickers board."], "ms_portal", function(s) return (s.clicks or 0) >= 1 end, "extras"),
+	M("click10", W.L["10 Clicks"], W.L["Click 10 portals for Warlocks you found on the Clickers board."], "ms_portal", function(s) return (s.clicks or 0) >= 10 end, "extras"),
+	M("click50", W.L["50 Clicks"], W.L["Click 50 portals for Warlocks you found on the Clickers board."], "ms_portal", function(s) return (s.clicks or 0) >= 50 end, "extras"),
 } end)
 
 -- Name, how to earn and icon for any milestone id, including level-ups "tier1".."tier3".

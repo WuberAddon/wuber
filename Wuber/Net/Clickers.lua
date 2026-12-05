@@ -2,12 +2,12 @@
 -- Purpose: "Clickers wanted" (2.5.0): a Warlock whose crew is short asks for clickers (kind H over the channel); players
 --   see those Warlocks on their own board (the Clickers tab) and can offer to click (kind H by whisper). Never a
 --   driver: nothing here writes W.drivers, the rider's list, the map, a count or a ride record.
--- API: W.Clickers (Built, BoardOn, CanAsk, Ask, Asking, List, Offer, Offered, Offers, DropOffer, LIMITS)
+-- API: W.Clickers (Built, BoardOn, CanAsk, Ask, Asking, List, Offer, Offered, Offers, DropOffer, Via, LIMITS)
 -- Internals: CL, BUILD_ON, ask, rows, rowCount, lastHeard, offers, offerHeard, offeredAt, lastSendAt, endPending,
 --   driver, askState, place, sendAsk, sendEnd, finish, trySend, ignored, pruneRows, heard, tick
 -- Uses: Net.Base, Net.Transport
 -- Later: Drive.Service, Drive.Queue, Drive.Net (DR.CrewShort, DR.CrewHere, DR.Busy, DR.NetBeacon at run time)
--- Events: listens (none); fires CLICKERS
+-- Events: listens SETTINGS, DRIVE_RITUAL (2.6.0, the Clicker medals); fires CLICKERS
 -- Standalone: no
 -- Test: tests/clickers/a_core_test.lua
 -- From: new in Wuber 2.5.0
@@ -29,6 +29,10 @@
 -- blocked senders are dropped; nothing is kept while the board is off (setting clickersBoard, on unless false).
 -- Offer: W.Clickers.Offer(key) from a click: one whisper, at most one a minute per Warlock. The Warlock keeps at most
 -- 10 offers while asking; adding one to the crew is the Warlock's own click on the Crew page (the usual crew offer).
+-- (2.6.0) The Clicker medals: an offer that went out is remembered for W.CLICK_VIA_DAYS (W.db.clicker.via, at most
+-- 20 Warlocks, saved so a /reload keeps it). A portal click counts (W.AddClick) only when this character really
+-- clicked: its own HELP during a summon (Drive.Queue's DRIVE_RITUAL "h" with this character as the helper, once per
+-- summon), in the crew of a Warlock it offered to: the caster or the captain. Nothing is sent for it.
 
 local _, W = ...
 local Mod = W.Module("Net.Clickers", { "Net.Base", "Net.Transport" })
@@ -309,6 +313,7 @@ function Clickers.Offer(key)
 	if fac ~= "H" and fac ~= "A" then return false, "send" end
 	if W.SendTo(r.addr, "H", "O", fac) ~= true then return false, "send" end
 	offeredAt[key] = now()
+	Mod.rememberVia(key)
 	W.Fire("CLICKERS", "board")
 	return true
 end
@@ -329,6 +334,73 @@ function Clickers.DropOffer(key)
 		end
 	end
 	return false
+end
+
+---------------------------------------------------------------------------
+-- (2.6.0) The Clicker medals: the Warlocks this character offered to click for, and its real portal clicks for them
+---------------------------------------------------------------------------
+
+local VIA_MAX = 20
+
+local function stamp()
+	if type(time) ~= "function" then return nil end
+	local ok, v = pcall(time)
+	return ok and type(v) == "number" and v or nil
+end
+
+-- W.db.clicker.via (made on the first offer), its out-of-date entries dropped
+local function viaList(make)
+	local db = W.db
+	if type(db) ~= "table" then return nil end
+	if type(db.clicker) ~= "table" then
+		if not make then return nil end
+		db.clicker = { n = 0, via = {} }
+	end
+	if type(db.clicker.via) ~= "table" then
+		if not make then return nil end
+		db.clicker.via = {}
+	end
+	return db.clicker.via
+end
+
+function Mod.rememberVia(key)
+	local t = stamp()
+	local via = key and t and viaList(true)
+	if not via then return end
+	via[key] = t
+	local keep = (tonumber(W.CLICK_VIA_DAYS) or 7) * 86400
+	local n, oldKey, oldAt = 0, nil, nil
+	for k, at in pairs(via) do
+		if type(at) ~= "number" or t - at > keep then
+			via[k] = nil
+		else
+			n = n + 1
+			if not oldAt or at < oldAt then oldKey, oldAt = k, at end
+		end
+	end
+	if n > VIA_MAX and oldKey then via[oldKey] = nil end
+end
+
+-- Whether this character offered to click for that Warlock through the board within W.CLICK_VIA_DAYS.
+function Clickers.Via(key)
+	local via = key and viaList(false)
+	local at = via and via[key]
+	local t = stamp()
+	if type(at) ~= "number" or not t then return false end
+	return t - at <= (tonumber(W.CLICK_VIA_DAYS) or 7) * 86400
+end
+
+-- DRIVE_RITUAL "h": a helper's click during a rider's summon. Only this character's own click, for a crew whose
+-- caster or captain it offered to through the board.
+function Mod.clicked(_, phase, data)
+	if phase ~= "h" or type(data) ~= "table" then return false end
+	local me = myKey()
+	if not me or data.helper ~= me or data.caster == me then return false end
+	local DR = driver()
+	local captain = call(DR, "CaptainKey")
+	if not (Clickers.Via(data.caster) or Clickers.Via(captain)) then return false end
+	if type(W.AddClick) == "function" then W.Safe("clicker medal", W.AddClick) end
+	return true
 end
 
 ---------------------------------------------------------------------------
@@ -357,6 +429,7 @@ if BUILD_ON then
 		W.NetKind("H", { channel = true, whisperToo = true }, function(...) return Mod.heard(...) end)
 		W.Every(1, function() Mod.tick() end)
 	end)
+	W.Listen("DRIVE_RITUAL", function(...) Mod.clicked(...) end)
 	W.Listen("SETTINGS", function(key)
 		if key == "clickersBoard" and not Clickers.BoardOn() and rowCount > 0 then
 			rows, rowCount = {}, 0
