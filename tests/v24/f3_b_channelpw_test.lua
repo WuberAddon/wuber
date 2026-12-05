@@ -96,18 +96,18 @@ test("v24 f3b: no SetChannelPassword on this client leaves things alone and does
 	T.clean(w)
 end)
 
--- Channel slot (section 9) is LEFT OPEN: a swap exchanges two channels, so the player's own top channel would take
--- the hidden channel's low number and their /N would change. The fake game states that, so nobody builds it blind.
-test("v24 f3b: the fake game's channel swap exchanges two slots (why the slot move is not built)", function()
+-- Channel slot (section 9): a swap exchanges two channels, so Wuber only ever swaps its own channel with the channel
+-- right after it, of any kind, while a game channel sits after ours (tests/look260/channel_slot_test.lua). The fake
+-- game's swap of two game channels, which Wuber leaves alone:
+test("v24 f3b: the fake game's channel swap exchanges two slots", function()
 	local w = T.newWorld()
 	local r = T.rider(w, T.TESTCHAR, { spot = "Ratchet" })
 	T.settle(w)
-	local own = w:channelOf(r.player, 1)
-	ok(own, "setup: a channel at /1")
-	local top = r.player.channels[#r.player.channels]
-	local nameTop, nameOne, topIndex = top.name, own.name, top.index
-	r.env.C_ChatInfo.SwapChatChannelsByChannelIndex(1, top.index)
-	eq(w:channelOf(r.player, 1).name, nameTop, "the top channel took /1")
-	eq(w:channelOf(r.player, topIndex).name, nameOne, "and /1's channel moved up")
+	local one, two = w:channelOf(r.player, 1), w:channelOf(r.player, 2)
+	ok(one and two, "setup: channels at /1 and /2")
+	local nameOne, nameTwo = one.name, two.name
+	r.env.C_ChatInfo.SwapChatChannelsByChannelIndex(1, 2)
+	eq(w:channelOf(r.player, 1).name, nameTwo, "/2's channel took /1")
+	eq(w:channelOf(r.player, 2).name, nameOne, "and /1's channel moved to /2")
 	T.clean(w)
 end)
