@@ -1,7 +1,7 @@
 # The text fit gate's coverage ratchet (tests/locale/fit_slots_test.lua): the number of keys of the language files that are not
 # drawn in the layout sweep, not in a slot and not only used by a self-sizing kind (tooltip, chat line, paragraph, row).
 # The test fails when the count rises. Lower it when it falls. "drawn" lines: the keys the English sweep drew (written by
-# WUBER_FIT_LABELS=<a layout-check --collect-labels file> lua5.1 tests/run.lua "text fit coverage"). 3525 keys in all.
+# WUBER_FIT_LABELS=<a layout-check --collect-labels file> lua5.1 tests/run.lua "text fit coverage"). 3528 keys in all.
 count	1840
 drawn	%d Warlock
 drawn	%d casts
@@ -103,6 +103,7 @@ drawn	A bounty is a wish, not a payment. You still pay the driver's fare.
 drawn	A card with your last week, on your first login each Monday.
 drawn	A character on another account.
 drawn	A few seconds after you've paid.
+drawn	A new flat look for every badge, title and medal, and a Trophy shelf on Trips that shows how to earn the ones you don't have yet.
 drawn	A note with a Ride button when a favourite starts driving.
 drawn	A short hint on the Ride tab.
 drawn	A short line riders read on your row. Empty: none.
@@ -387,6 +388,7 @@ drawn	Resume
 drawn	Ride again · %s · %s
 drawn	Ride ended
 drawn	Riders who ask show up here
+drawn	Riders: "Sort: Best" in the driver list, a note when a favourite driver starts driving, and a card with your week. Drivers see how many riders are looking for a ride.
 drawn	Rides
 drawn	Riding
 drawn	Rose
@@ -516,6 +518,7 @@ drawn	What happened?
 drawn	What riders see about you
 drawn	What's new in Wuber 2.4
 drawn	What's new in Wuber 2.5
+drawn	What's new in Wuber 2.6
 drawn	When riders wait
 drawn	Where I stand
 drawn	Where to get Wuber
