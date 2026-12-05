@@ -38,6 +38,7 @@ Words.TABLE = {
 		{ "Reading", "^help",         150, 190 }, -- unfolded 190 (job 2889: the footer also names the Messages lines you switch on; wraps, never cut); was 156: issue #5, the Help footer now carries the approved auto-reply exception ("...without your click, except the short auto-reply to riders who ask in public (Settings can turn it off).")
 	{ "Reading", "^bug_window",   150, 150 },
 	{ "Reading", "^sheet_",       150, 150 }, -- (job 2525, E) the bug sheet over a page: the sheet is what is read
+	{ "Reading", "^clickers_",    150, 150 }, -- (2.6.0) the Clickers tab: a list of asks you chose to open and read (each row: place, need, age, suggested split)
 	{ "Reading", "^wuber_test",   150, 150 },
 	-- Working: everything else
 	{ "Working", nil,             70, 120 },

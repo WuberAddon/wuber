@@ -6,7 +6,7 @@
 -- API: W.DriverList, W.DriverList.NOTE_MAX, W.DriverList.CleanNote, W.DriverList.Note, W.DriverList.NoteWire,
 --   W.DriverList.Full, W.DriverList.Heard, W.DriverList.Sorted, W.DriverList.FreeOnly, W.DriverList.RecentPlaces,
 --   W.DriverList.PriceRange
--- Internals: readyRank, crewFull, bestBefore, noteOf; hook slots set on Net.Beacons: noteWire (our note for beaconArgs), noteHeard
+-- Internals: readyRank, crewFull, bestBefore, noteOf, mine; hook slots set on Net.Beacons: noteWire (our note for beaconArgs), noteHeard
 --   (field 23 of a heard D)
 -- Uses: Net.Base, Net.Beacons
 -- Later: UI.Rider.ListBar (Build B), Settings (Build C)
@@ -184,6 +184,35 @@ function DL.Sorted(order, filter)
 		table.sort(list, bestBefore)
 	end
 	return list
+end
+
+-- Whether key is this character or (driving) one of its own crew: left out of the price hint.
+local function mine(key)
+	if key == W.myKey then return true end
+	local DR = W.Drive
+	if type(DR) == "table" and type(DR.IsCrewKey) == "function" then
+		local okCrew, crew = pcall(DR.IsCrewKey, key)
+		if okCrew and crew == true then return true end
+	end
+	return false
+end
+
+-- (2.6.0) What open drivers ask now, for the driver's price sheet: lowest, middle (the median; with an even count
+-- the mean of the two middle prices, to whole silver), highest and how many, or nil when no other open driver is
+-- heard. From W.drivers as heard (open drivers only, hidden drivers are not in it; this character and its crew left
+-- out). Nothing is sent or asked for: a hint only, the driver's price stays the driver's own.
+function DL.PriceRange()
+	local prices = {}
+	for key, d in pairs(W.drivers or {}) do
+		local p = type(d) == "table" and d.state == "open" and tonumber(d.price) or nil
+		if p and p > 0 and not mine(key) then prices[#prices + 1] = p end
+	end
+	local n = #prices
+	if n == 0 then return nil end
+	table.sort(prices)
+	local mid = (n % 2 == 1) and prices[(n + 1) / 2] or (prices[n / 2] + prices[n / 2 + 1]) / 2
+	mid = math.floor(mid / 100 + 0.5) * 100
+	return prices[1], mid, prices[n], n
 end
 
 -- Up to 3 { place, count }: places where 2 or more different drivers were heard in the last 48 hours,

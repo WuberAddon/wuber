@@ -3,7 +3,8 @@
 -- API: W.Drive, DR.Log, DR.LogRide, DR.LogTeamRide, DR.LogRaid, DR.RaidCount, DR.LogAsk, DR.LogNet,
 --   DR.LogRivals, DR.Rivals, DR.LogTick, DR.ResetStats, DR.RestoreStats, DR.Stats, DR.LogSince, DR.LogTotals, DR.Hours,
 --   DR.BestHours, DR.TryHours, DR.WDAYS, DR.Heatmap, DR.RideCount, DR.ShiftCheck, DR.ShiftSummary,
---   DR.LogReport, DR.LogPrune, DR.SummonAvg (FEAT-01: the mean summon time of the last 20 whole rides),
+--   DR.LogReport, DR.LogPrune, DR.SummonAvg (FEAT-01: the usual summon time of the last 20 whole rides; 2.6.0: the
+--   median, so one slow ride does not move it),
 --   DR.CountAuto, DR.CountWrong, DR.AutoRecord, DR.AutoRecordText,
 --   DR.CountRide (a full fare from a rider who left the group a moment ago: Drive.Queue's applyPaid)
 -- Internals: (none)
@@ -511,22 +512,32 @@ W.Listen("DRIVE_STATE", function(c, was)
 	end
 end)
 
--- The mean of the kept rides (the last 20), whole seconds: total (request to arrival), cast (cast
--- start to arrival), count; total and cast are nil until there are 3. Never a made-up number.
+-- The middle value of a list of numbers (sorted in place); with an even count the mean of the two middle ones.
+local function median(list)
+	table.sort(list)
+	local n = #list
+	if n % 2 == 1 then return list[(n + 1) / 2] end
+	return (list[n / 2] + list[n / 2 + 1]) / 2
+end
+
+-- The usual summon of the kept rides (the last 20), whole seconds: total (request to arrival), cast (cast start to
+-- arrival), count; total and cast are nil until there are 3. (2.6.0) The median of each, not the mean: one slow
+-- ride no longer drags "Usually about 45 sec" up. The name and D field 21 stay as they were. Never a made-up number.
 function DR.SummonAvg()
 	local d = driveDB()
 	local list = (d and type(d.summons) == "table") and d.summons or {}
-	local n, sumT, sumC = 0, 0, 0
+	local totals, casts = {}, {}
 	for i = math.max(1, #list - SUMMON.KEEP + 1), #list do
 		local s = list[i]
 		local t = type(s) == "table" and tonumber(s.total) or nil
 		local k = type(s) == "table" and tonumber(s.cast) or nil
 		if t and k and t >= 1 and t <= SUMMON.MAX and k >= 0 and k <= t then
-			n, sumT, sumC = n + 1, sumT + t, sumC + k
+			totals[#totals + 1], casts[#casts + 1] = t, k
 		end
 	end
+	local n = #totals
 	if n < SUMMON.MIN then return nil, nil, n end
-	return math.floor(sumT / n + 0.5), math.floor(sumC / n + 0.5), n
+	return math.floor(median(totals) + 0.5), math.floor(median(casts) + 0.5), n
 end
 
 ---------------------------------------------------------------------------
