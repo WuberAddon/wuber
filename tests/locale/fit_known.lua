@@ -1148,8 +1148,6 @@ return {
 			["whatsnew_list_253/unfolded | WorldMap.lua:1378(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('卡利姆多')",
 		},
 		zhTW = {
-			-- a Your business row cut by the page's bottom edge (its rows may be; the heading never is), as deDE's console_closed
-			["console_open/unfolded | Build.lua:754(Tokens.lua) title | clipped"] = "clipped: cut by its view Build.lua:629(Forms.lua) scroll (bottom by 3) ('收入')",
 			["console_open/folded | Build.lua:137(Tokens.lua) text | cut"] = "cut: cut short ('...') ('50s 前往 Undercity')",
 			["console_open/unfolded | Build.lua:137(Tokens.lua) text | cut"] = "cut: cut short ('...') ('50s 前往 Undercity')",
 			["crew/folded | Screens.lua:214(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('你的車隊。術士施法�~')",
