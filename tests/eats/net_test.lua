@@ -24,8 +24,8 @@ local LONGEST = {
 	a = { id = "AbCdEf" },
 	d = { id = "AbCdEf", why = "b" },
 	x = { id = "AbCdEf", why = "o" },
-	w = { id = "AbCdEf", map = 99999, x = 1000, y = 1000 },
-	m = { id = "AbCdEf", stage = "h", map = 99999, x = 1000, y = 1000 },
+	w = { id = "AbCdEf", map = 99999, x = 1000, y = 1000, cap = 1 },
+	m = { id = "AbCdEf", stage = "h", map = 99999, x = 1000, y = 1000, cap = 1 },
 	t = { id = "AbCdEf", stars = 5, tag = 99 },
 	g = { id = "AbCdEf" },
 }

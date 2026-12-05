@@ -122,6 +122,64 @@ test("eats track: 15 s apart while moving, nothing new while standing still, at 
 	T.clean(w)
 end)
 
+-- a spot on Orgrimmar's map (1454), the buyer's own map in two()
+local function orgrimmar(x, y) return { mapID = 1454, x = x, y = y, zone = "Orgrimmar", sub = "" } end
+
+test("eats track: the 40th m is marked cap; a 12-minute trip never shows the stopped-arriving line", function()
+	local w, m, b = two()
+	if not has(b, "PinView") then ok(false, "Eats.PinView is there") T.clean(w) return end
+	local id = accepted(w, m, b)
+	ok(id, "accepted")
+	local stale = b.W.Eats.TRACK_WORDS.stale
+	local bad, y = nil, 0.3
+	-- 12 minutes of moving (the cap of 40 at 15 s is reached at about 10), then 3 more minutes past the last m
+	for s = 1, 12 * 60 do
+		y = y + 0.0005
+		w:move(MAGE, orgrimmar(0.2, y))
+		w:advance(1)
+		local v = b.W.Eats.PinView(id)
+		if not bad and (v.state == "hidden" or v.line == stale) then bad = s end
+	end
+	local ms = sent(w, MAGE, "m")
+	eq(#ms, 40, "40 m per order, the cap stays")
+	eq((ms[40] or {})[10], "1", "the 40th m carries the cap flag")
+	local marked = 0
+	for i = 1, 39 do if ms[i] and ms[i][10] ~= nil and ms[i][10] ~= "" then marked = marked + 1 end end
+	eq(marked, 0, "no earlier m carries the cap flag")
+	for s = 1, 4 * 60 do
+		w:advance(1)
+		local v = b.W.Eats.PinView(id)
+		if not bad and (v.state == "hidden" or v.line == stale) then bad = 12 * 60 + s end
+	end
+	eq(bad, nil, "no stopped-arriving line on a long trip (first at second " .. tostring(bad) .. ")")
+	local v = b.W.Eats.PinView(id)
+	eq(v.state, "faded", "the last known position stays, faded")
+	ok(type(v.line) == "string" and v.line:find("^Last seen ") ~= nil, "the existing Last seen line: " .. tostring(v.line))
+	eq(#sent(w, MAGE, "m"), 40, "still 40 m after the cap")
+	T.clean(w)
+end)
+
+test("eats track: a real drop (no cap flag) still warns after 3 min", function()
+	local w, m, b = two()
+	if not has(b, "PinView") then ok(false, "Eats.PinView is there") T.clean(w) return end
+	local id = accepted(w, m, b)
+	ok(id, "accepted")
+	local y = 0.3
+	for _ = 1, 5 * 60 do
+		y = y + 0.0005
+		w:move(MAGE, orgrimmar(0.2, y))
+		w:advance(1)
+	end
+	ok(#sent(w, MAGE, "m") < 40, "the cap is not reached")
+	-- the Mage's messages stop (it stands still and says nothing more)
+	m.W.Eats.TUNE.trackRepeat = 100000
+	w:advance(b.W.Eats.EATS.PIN_HIDE + 20)
+	local v = b.W.Eats.PinView(id)
+	eq(v.state, "hidden", "hidden after 3 min without a position")
+	eq(v.line, "Your Mage's position stopped arriving.", "the warning shows")
+	T.clean(w)
+end)
+
 local function stopsOn(how)
 	local w, m, b = two()
 	if not has(b, "TrackOf") then ok(false, "Eats.TrackOf is there") T.clean(w) return end

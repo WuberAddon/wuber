@@ -2,7 +2,9 @@
 -- Purpose: Wuber Eats (2.6.0): the positions of an accepted order, both ways. After EATS "accepted" (E3) each side sends
 --   its own W.MyPosition() (map id, x and y in thousandths) to the order's other party only: the buyer w, the Mage m
 --   (stage + position), at most every EATS.POSITION_EVERY while it changes (an unchanged one is said again at most every
---   Eats.TUNE.trackRepeat, so the other side knows it is fresh), at most EATS.POSITIONS_PER_ORDER per order. It stops at
+--   Eats.TUNE.trackRepeat, so the other side knows it is fresh), at most EATS.POSITIONS_PER_ORDER per order; the last one
+--   the limit allows carries cap = 1, and the other side then keeps it, faded with "Last seen %s ago", never the
+--   "stopped arriving" line (a long trip is not a lost Mage). It stops at
 --   once on "ended" (cancel, delivery, timeout) and EATS "off". A w or m counts only from the order's other party (the
 --   sender the game reported). Never saved: everything lives in memory for the order. A nil, failing or secret position
 --   sends nothing and shows "Position not shared by the game here" (design U3); the order still works. Read here for the
@@ -124,11 +126,12 @@ local function sendNow(t)
 	local key = map and (map .. ":" .. tx .. ":" .. ty) or "none"
 	if key == t.lastKey and (key == "none" or (t.lastAt and now - t.lastAt < Eats.TUNE.trackRepeat)) then return end
 	local sent
+	local cap = t.sent + 1 >= EATS.POSITIONS_PER_ORDER and 1 or nil -- (the last one allowed says so)
 	if t.role == "buyer" then
 		if not map then return end -- (no position: the buyer sends nothing; the Mage finds the buyer by name and zone)
-		sent = Eats.Send(t.other, "w", { id = t.id, map = map, x = tx, y = ty })
+		sent = Eats.Send(t.other, "w", { id = t.id, map = map, x = tx, y = ty, cap = cap })
 	else
-		sent = Eats.Send(t.other, "m", { id = t.id, stage = stageFor(t, map, x, y), map = map, x = tx, y = ty })
+		sent = Eats.Send(t.other, "m", { id = t.id, stage = stageFor(t, map, x, y), map = map, x = tx, y = ty, cap = cap })
 	end
 	if sent then
 		t.sent, t.lastAt, t.lastKey = t.sent + 1, now, key
@@ -136,10 +139,10 @@ local function sendNow(t)
 end
 
 -- what arrived from the other party (buyer: the Mage's m; Mage: the buyer's w); the joke facts are kept for the buyer
-local function heard(t, map, x, y, stage)
+local function heard(t, map, x, y, stage, cap)
 	local now = clock()
 	local prev = t.peer
-	local p = { map = map, x = x and x / 1000 or nil, y = y and y / 1000 or nil, at = now, stage = stage }
+	local p = { map = map, x = x and x / 1000 or nil, y = y and y / 1000 or nil, at = now, stage = stage, cap = cap == 1 }
 	p.key = map and (map .. ":" .. tostring(x) .. ":" .. tostring(y)) or "none"
 	t.heardN = (t.heardN or 0) + 1
 	if t.role == "buyer" and p.map then
@@ -176,14 +179,14 @@ local function start(id)
 	tracks[id] = t
 	local e = early[id]
 	early[id] = nil
-	if e and e.key == t.otherKey then heard(t, e.map, e.x, e.y, e.stage) end
+	if e and e.key == t.otherKey then heard(t, e.map, e.x, e.y, e.stage, e.cap) end
 	sendNow(t)
 end
 
 local function heardW(msg, sender)
 	local t = tracks[msg.id]
 	if not (t and t.role == "mage" and sender.key == t.otherKey) then return end
-	heard(t, msg.map, msg.x, msg.y, nil)
+	heard(t, msg.map, msg.x, msg.y, nil, msg.cap)
 end
 
 local function heardM(msg, sender)
@@ -192,25 +195,26 @@ local function heardM(msg, sender)
 		-- (an m may come just before this client saw the accept: kept, one per order, for the order's own Mage only)
 		local o = Eats.Order(msg.id)
 		if o and o.role == "buyer" and o.state == "waiting" and o.mage == sender.key then
-			early[msg.id] = { key = sender.key, map = msg.map, x = msg.x, y = msg.y, stage = msg.stage }
+			early[msg.id] = { key = sender.key, map = msg.map, x = msg.x, y = msg.y, stage = msg.stage, cap = msg.cap }
 		end
 		return
 	end
 	if not (t.role == "buyer" and sender.key == t.otherKey) then return end
-	heard(t, msg.map, msg.x, msg.y, msg.stage)
+	heard(t, msg.map, msg.x, msg.y, msg.stage, msg.cap)
 end
 Eats.On("w", heardW)
 Eats.On("m", heardM)
 Mod.heardW, Mod.heardM = heardW, heardM
 
 -- Eats.TrackOf(id) -> a copy of what this client knows for an accepted order, or nil (none, or ended):
--- { role, sent, heard, peer = { map, x, y (0..1), age, stage } or nil, noPos (this client's position is not readable) }
+-- { role, sent, heard, peer = { map, x, y (0..1), age, stage, cap (the last one the limit allows) } or nil,
+--   noPos (this client's position is not readable) }
 function Eats.TrackOf(id)
 	local t = tracks[W.Plain(id) or ""]
 	if not t then return nil end
 	local p = t.peer
 	return { role = t.role, sent = t.sent, heard = t.heardN or 0, noPos = t.noPos == true,
-		peer = p and { map = p.map, x = p.x, y = p.y, age = math.max(0, clock() - p.at), stage = p.stage } or nil }
+		peer = p and { map = p.map, x = p.x, y = p.y, age = math.max(0, clock() - p.at), stage = p.stage, cap = p.cap } or nil }
 end
 
 -- Eats.TrackLine(id) -> "Position not shared by the game here" while this client's own position is not readable, else nil
@@ -247,8 +251,8 @@ end
 
 -- Eats.PinView(id) -> how the other party's pin shows now: { state, alpha, x, y (on this client's map), map, line }.
 -- state: "wait" (the order waits for the Mage), "none" (no order, or no position), "shown", "faded" (half alpha,
--- "Last seen %s ago"), "hidden" ("Your Mage's position stopped arriving."), "zone" (on a map the panel cannot place:
--- "Your Mage is in %s"). The lines are the buyer's; the Mage's console reads the state and the place only.
+-- "Last seen %s ago"), "hidden" ("Your Mage's position stopped arriving."; never after a cap position: that one stays
+-- faded), "zone" (on a map the panel cannot place: "Your Mage is in %s"). The lines are the buyer's; the Mage's console reads the state and the place only.
 function Eats.PinView(id)
 	id = W.Plain(id) or ""
 	local t = tracks[id]
@@ -261,7 +265,7 @@ function Eats.PinView(id)
 	if not p then return { state = "wait" } end
 	local buyer = t.role == "buyer"
 	local age = clock() - p.at
-	if age > EATS.PIN_HIDE then return { state = "hidden", line = buyer and WORDS.stale or nil } end
+	if age > EATS.PIN_HIDE and not p.cap then return { state = "hidden", line = buyer and WORDS.stale or nil } end
 	if not p.map then return { state = "none", line = buyer and WORDS.boat or nil } end
 	local mine = myPos()
 	local x, y = onMyMap(p.map, p.x, p.y, mine)
