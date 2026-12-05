@@ -5,6 +5,8 @@
 # To test by hand: Actions > discord-release > Run workflow, with the tag of an existing release (it posts for real).
 # The message is built by tools/discord-release-message.py (tested by tools/test_discord_release_message.py), taken from the default
 # branch, so a re-run for an older tag uses today's builder. Only GitHub's own checkout action is used (gh, python3 and curl are on the runner).
+# After the post, for a published release, the job "info" runs discord-info.yml: the welcome version line and the roadmap's "Out now"
+# section update themselves. It runs only after the post has been sent or has failed, so it can never hold the post up.
 name: discord-release
 on:
   release:
@@ -53,3 +55,12 @@ jobs:
             --data @message.json \
             -o response.txt -w "Discord answered HTTP %{http_code}\n" \
             "$WEBHOOK"
+  info:
+    needs: post
+    if: ${{ !cancelled() && github.event_name == 'release' }}
+    uses: ./.github/workflows/discord-info.yml
+    with:
+      tag: ${{ github.event.release.tag_name }}
+      dry_run: false
+    secrets:
+      DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
