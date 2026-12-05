@@ -81,6 +81,18 @@ local function assertTopmost(c, region, label)
 	return taker
 end
 
+-- After scrollIntoView the row's centre is inside the scroll area, but it can stop under the window's top strip (the
+-- header the window is dragged by). Then the player turns the wheel one notch more, back up (as Panel's OnMouseWheel: 70).
+local function clearOfTop(c, w, st, region)
+	for _ = 1, 4 do
+		local r = H.rect(region)
+		local taker = r and c:frameAt(r.l + r.w / 2, r.b + r.h / 2)
+		if taker == region or Lib.isUnder(taker, region) then return end
+		st.scrollTarget = math.max(st.scrollMin or 0, math.min(st.scrollMax or 0, (st.scrollTarget or 0) - 70))
+		w:advance(0.3)
+	end
+end
+
 local function openSection(ctx, sec, adv)
 	local W = ctx.W
 	if adv ~= nil then W.SetAdvanced(adv and true or false) end
@@ -566,6 +578,7 @@ test("probes2 b20 Settings Actions: Simple and Advanced action buttons and unfol
 	W.UI.MayOpen = function() return true end
 	c:scrollIntoView(coachBtn)
 	w:advance(0.2)
+	clearOfTop(c, w, st, coachBtn) -- (2.6.0 with 2.5.3: the Riding page is two rows longer)
 	assertTopmost(c, coachBtn, "Login tips Replay button")
 	c:clickOn(coachBtn)
 	w:advance(0.5)

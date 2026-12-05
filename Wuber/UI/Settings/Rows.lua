@@ -83,6 +83,7 @@ local KEYWORDS = W.LWords(function() return {
 	[W.L["Auto-accept my driver's invite"]] = W.L["invite group party join accept"],
 	[W.L["Leave the group after the ride"]] = W.L["group party leave quit"],
 	[W.L["Show sellers heard in chat (preview)"]] = W.L["heard chat sellers selling summon trade public warlock list whisper"],
+	[W.L["Share drivers with my guild and group"]] = W.L["share guild group party raid drivers hidden messages ask friends"], -- (a Row's search words: never drawn)
 	[W.L["Flight offers"]] = W.L["flight master tip flying flight path bird skip gryphon wyvern taxi"],
 	[W.L["Favourite drivers online"]] = W.L["favourite favorite favourites heart online driving starts note toast alert notify ride"], -- 2.6.0
 	[W.L["Weekly recap"]] = W.L["week weekly recap summary monday card stats rides summons medals title"], -- 2.6.0
@@ -1488,6 +1489,10 @@ local function buildRiding8(c, y)
 		W.L["Lists players who offer a summon in public chat you can already see, even if they don't use Wuber. They are not Wuber drivers and Wuber can't check them. Nothing about them is saved or sent. A row lasts 5 minutes. Off: nothing is listed."],
 		function() return db().heardSellers == true end, function(on) set("heardSellers", on and true or false) end)
 	y = Mod.eatsRow(c, y)
+	-- (2.6.0, Net.GroupRoute, on by default) the hidden question to the guild and group
+	y = toggleRow(c, y, "groupShare", W.L["Share drivers with my guild and group"], W.L["Hidden messages ask your guild and group which Wuber drivers they know. Nothing shows in chat."],
+		W.L["Wuber sends your guild, and your group when strangers are in it, one small hidden message about every 10 minutes: a question about which Wuber drivers they know, or the names of drivers you heard yourself. Drivers who hear the question answer you by whisper. Names you hear this way show only once each driver answers. Nothing shows in chat, and nothing is sent in combat or in an instance. Off: nothing is sent or answered this way."], -- (the Row's Tip: the tooltip sizes itself)
+		function() return db().groupShare ~= false end, function(on) set("groupShare", on and true or false) end)
 	-- (2.5.0) the Clickers board (Net.Clickers, on by default): only when the feature is built
 	if not (type(W.Clickers) == "table" and W.Clickers.Built()) then return y end
 	return toggleRow(c, y, "clickersBoard", W.L["Show the Clickers board"], W.L["A tab of Warlocks who need people to click their portal."],

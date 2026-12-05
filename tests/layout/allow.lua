@@ -115,8 +115,12 @@ local LIST = {
 	{ kind = "words", screen = "^console_close_%a+/folded", reason = "the folded Drive console open with nobody waiting: the empty card, the close-window caption (2.5.1) and the big button's two lines, 75 to 80 words against 70; the console is a working page (console_open is over its budget too) and waits for its rewrite with it (the word rule, plan 3)" },
 	{ kind = "words", screen = "^whatsnew_list_251/unfolded", reason = "as whatsnew_list/unfolded: in a whole sweep the unfolded phone's own words stand behind the list card (the card itself is three lines). Test configuration, not the card's text" },
 	{ kind = "clipped", screen = "^console_close_%a+/unfolded", key = "^Build%.lua:%d+%(Tokens%.lua%) ", detail = "view Build%.lua:%d+%(Forms%.lua%) scroll %(bottom", reason = "the Drive console's page scrolls in the wide view too: with the close-window caption (2.5.1) under the empty card the page is a little longer than its view, and the view's bottom edge crosses the next heading (Messages) as on the folded console; whole once scrolled" },
+	-- the Drive console's "Left before the summon" card (tests/layout/left_early_screens.lua)
+	{ kind = "clipped", screen = "^console_left_early/unfolded", key = "^Build%.lua:%d+%(Tokens%.lua%) ", detail = "view Build%.lua:%d+%(Forms%.lua%) scroll %(bottom", reason = "the Drive console's page scrolls in the wide view too: with the Left before the summon card (two riders) above the empty card the page is longer than its view, and the view's bottom edge crosses the Waiting for riders heading, as console_close_* do; whole once scrolled" },
 	-- (2.5.2) the 2.5.2 What's new card (tests/layout/f3_j_screens.lua)
 	{ kind = "words", screen = "^whatsnew_list_252/unfolded", reason = "as whatsnew_list/unfolded: in a whole sweep the unfolded phone's own words stand behind the list card (the card itself is two lines). Test configuration, not the card's text" },
+	-- (2.5.3) the 2.5.3 What's new card (tests/layout/f3_j_screens.lua)
+	{ kind = "words", screen = "^whatsnew_list_253/unfolded", reason = "as whatsnew_list/unfolded: in a whole sweep the unfolded phone's own words stand behind the list card (the card itself is three lines). Test configuration, not the card's text" },
 	{ kind = "words", screen = "^wrapped_summary/", known = "71 words today, budget 40: waits for its rewrite (the word rule, plan 3)" },
 }
 -- (language simulation) the known problems of the languages pass: tests/layout/allow_languages.lua, entries with locale = "xxYY"

@@ -10,7 +10,15 @@
 #     1. lua5.1 tools/check.lua   2. the click ratchet   3. the new test files (and the test files that name a changed Markdown
 #     file) 3 times, in 3 processes at once   4. the scrub check. No full suite and no layout check here: the hosted checks run the
 #     full suite on every pull request, and a branch like that cannot change another test's result except through shared state.
-#   FULL gate, for anything else (addon code, tools, a changed or deleted test, test machinery). From 28 Nov 2026 the LIGHT full gate
+#   FAST gate for changed code (the maintainer, 4 Dec 2026: the faster release workflow), the DEFAULT for anything else (addon code,
+#   tools, a changed or deleted test, test machinery): 1. check.lua  2. tools/quick-check.sh --since <merge base> (the tests for the
+#   changed files plus every test file the branch adds or edits)  3. a SHORT layout check on the changed screens only (layout-check.lua
+#   --no-languages --quick --files <the changed Wuber/ files>: 2 game windows, only the shots those files draw)  4. the languages pass when
+#   words players see changed  5. scrub. Seconds to a few minutes. It prints "pr-checks: PASS (fast gate)", the line every ordinary pull
+#   request carries. The whole suite runs ONCE per release, on the release commit (tools/release.sh: --wide, 16 shards, beside the hosted
+#   checks); the hosted full suite on every pull request stays the required check.
+#   FULL gate: --mode full (the light full gate below, with the whole layout check), --suite / --full-suite, --wide, --baseline, --record.
+#   From 28 Nov 2026 the LIGHT full gate
 #   is the default: the hosted checks run the whole suite (4 shards) on every pull request and are required to merge, so the local
 #   "(full gate)" means: the cheap local checks plus the tests of the changed files passed; the hosted full suite is the required check.
 #     1. lua5.1 tools/check.lua (it runs the forbidden and taint checks)
@@ -42,7 +50,7 @@
 #   the start time and how long the suite took. Without --wide nothing changes, --suite --shards N included: default 4,
 #   never more than 4, and at most 2 shards while Wow.exe runs.
 # --plan prints what would run ("pr-checks: plan mode=... suite=none|changed-files|whole layout=...") and runs nothing.
-# --mode fast on a branch that needs the full gate is refused (exit 2). --baseline and --record always mean the full gate.
+# --mode fast on a branch with changed code runs the fast gate for changed code (above). --baseline and --record always mean the full gate.
 # CPU (tools/cpu-friendly.sh): the run drops itself to below-normal priority at the start, so every process it starts is
 # below normal too, and looks for the game (Wow.exe) at the start and before each phase: while it runs, at most 2 shards
 # (never more than half the cores) and the fast gate's runs at most 2 at a time; it prints a "pr-checks: cpu" line when that changes.
@@ -134,9 +142,11 @@ fi
 done
 [ -n "$baseline$record" ] && { smode=full; sreason="a transcript run"; wholesuite=1; }
 [ "$wide" = 1 ] && [ "$smode" != full ] && { smode=full; sreason="a wide suite run"; }
-if [ "$mode" = fast ] && [ "$smode" != fast ]; then echo "pr-checks: REFUSED --mode fast: this branch needs the full gate ($sreason)"; exit 2; fi
 [ "$mode" = full ] && { smode=full; sreason="--mode full"; }
 light=0; [ "$smode" = full ] && [ "$wholesuite" = 0 ] && light=1
+# the gate's name: the light gate is the FAST gate for changed code unless --mode full asked for the full one (the maintainer, 4 Dec 2026);
+# it then runs the layout check on the changed screens only (layout=changed)
+gate="$smode"; [ "$light" = 1 ] && [ "$mode" != full ] && gate=fast
 mbase=$(git merge-base "$base" HEAD 2>/dev/null) || mbase="$base"
 # (text fit gate) the languages pass of the layout check: in the fast and the full gate, when words players see can have changed
 # (tools/text-scope.sh, the list the hosted layout-languages job uses too)
@@ -151,16 +161,20 @@ fi
 if [ "$plan" = 1 ]; then
   if [ "$smode" = small ]; then ps=none; elif [ "$smode" = fast ]; then ps=new-tests; elif [ "$light" = 1 ]; then ps=changed-files; else ps=whole; fi
   pl="$layout"
-  if [ "$smode" = fast ] || [ "$smode" = small ]; then pl=none; elif [ "$layout" = auto ]; then if printf '%s\n' "$scope" | grep -q '^layout=skip'; then pl=none; else pl=full; fi; fi
-  if [ "$wide" = 1 ]; then echo "pr-checks: plan mode=$smode suite=$ps layout=$pl wide=$shards"; else echo "pr-checks: plan mode=$smode suite=$ps layout=$pl"; fi
+  if [ "$smode" = fast ] || [ "$smode" = small ]; then pl=none; elif [ "$layout" = auto ]; then if printf '%s\n' "$scope" | grep -q '^layout=skip'; then pl=none; elif [ "$gate" = fast ]; then pl=changed; else pl=full; fi; fi
+  if [ "$wide" = 1 ]; then echo "pr-checks: plan mode=$gate suite=$ps layout=$pl wide=$shards"; else echo "pr-checks: plan mode=$gate suite=$ps layout=$pl"; fi
   echo "pr-checks: plan languages=$langs${langwhy:+ ($langwhy)}"
   exit 0
 fi
 if [ "$wide" = 1 ] && [ -z "$WUBER_SUITE_LOCK" ]; then
   echo "pr-checks: REFUSED wide mode ($shards shards): set WUBER_SUITE_LOCK (the suite lock) so nothing else heavy runs beside it"; exit 2
 fi
-echo "pr-checks: $smode gate: $sreason"
-[ "$light" = 1 ] && echo "pr-checks: light full gate: check.lua, the changed-file tests and the layout check run here; the hosted full suite is the required check (--suite runs the whole suite locally)"
+echo "pr-checks: $gate gate: $sreason"
+if [ "$light" = 1 ] && [ "$gate" = fast ]; then
+  echo "pr-checks: fast gate for changed code: check.lua, the changed-file tests and a short layout check on the changed screens run here; the whole suite runs once per release on the release commit (tools/release.sh) and the hosted full suite is the required check"
+elif [ "$light" = 1 ]; then
+  echo "pr-checks: light full gate: check.lua, the changed-file tests and the layout check run here; the hosted full suite is the required check (--suite runs the whole suite locally)"
+fi
 st="-"; tr="-"; lay="-"; lng="-"
 [ -n "$langwhy" ] && [ "$langs" = skip ] && echo "pr-checks: languages pass skipped ($langwhy) although words players see may have changed"
 # (text fit gate) the languages pass: the hosted layout-languages job's command, --jobs lowered while the game runs
@@ -213,6 +227,7 @@ fi
 if [ "$layout" = auto ]; then
   if printf '%s\n' "$scope" | grep -q '^layout=skip'; then
     layout=none; lay=skip
+  elif [ "$gate" = fast ]; then layout=changed
   else layout=full; fi
 fi
 # 3. the layout check, started first so it runs while the suite runs (after it while the game runs on a small PC)
@@ -223,6 +238,12 @@ start_layout() {
   lflags=()
   [ "$layout" = quick ] && lflags=(--quick)
   [ "$layout" = full ] && lflags=(--no-languages)
+  if [ "$layout" = changed ]; then
+    # the fast gate: 2 game windows, only the shots the changed Wuber/ files draw (all shots when only the layout check's own files changed)
+    lflags=(--no-languages --quick)
+    mapfile -t lfiles < <({ git diff --name-only --diff-filter=AMR "$mbase" -- Wuber/; git ls-files --others --exclude-standard -- Wuber/; } 2>/dev/null | sort -u | grep .)
+    [ "${#lfiles[@]}" -gt 0 ] && lflags+=(--files "${lfiles[@]}")
+  fi
   "$LUA" tools/layout-check.lua "${lflags[@]}" > "$out/pr-checks-layout.txt" 2>&1 &
   lpid=$!
 }
@@ -303,8 +324,9 @@ verdict=PASS; [ "$fail" = 1 ] && verdict=FAIL
 if [ "$fail" = 0 ] && [ "$smode" = small ]; then
   echo "pr-checks: PASS (small change: scrub only)"
 elif [ "$fail" = 0 ]; then
-  echo "pr-checks: PASS ($smode gate)"
-  [ "$light" = 1 ] && echo "pr-checks: the full gate here means the cheap local checks plus the changed-file tests passed; the hosted full suite is the required check"
+  echo "pr-checks: PASS ($gate gate)"
+  [ "$light" = 1 ] && [ "$gate" = fast ] && echo "pr-checks: the fast gate here means the cheap local checks, the changed-file tests and the layout check of the changed screens passed; the hosted full suite is the required check"
+  [ "$light" = 1 ] && [ "$gate" = full ] && echo "pr-checks: the full gate here means the cheap local checks plus the changed-file tests passed; the hosted full suite is the required check"
 fi
-echo "pr-checks: mode=$smode check=$chk suite=$st transcript=$tr layout=$lay languages=$lng scrub=$pub/$prv => $verdict"
+echo "pr-checks: mode=$gate check=$chk suite=$st transcript=$tr layout=$lay languages=$lng scrub=$pub/$prv => $verdict"
 exit $fail

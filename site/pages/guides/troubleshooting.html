@@ -1,0 +1,54 @@
+<!--meta {"crumbs":[["Guides","guides/"]],"schema":["article","faq"],"og_type":"article","path":"guides/troubleshooting/","title":"Wuber not working? No drivers, second account, not loading","description":"Fixes for Wuber on WoW Forever: no drivers in the list, a second account that can't see your Warlock, an addon that won't load, and how to report a bug.","h1":"Troubleshooting Wuber","crumb":"Troubleshooting"}-->
+<header class="page-head"><div class="wrap narrow">{{crumbs}}<p class="eyebrow">Guide · Help</p><h1>Troubleshooting Wuber</h1><p class="lede">The three problems people ask about most, in the order to check them. If none of this helps, the last section says how to report it.</p></div></header>
+<div class="wrap narrow prose">
+<nav class="toc" aria-label="On this page"><p>On this page</p><ol>
+<li><a href="#no-drivers">"I can't see any drivers"</a></li>
+<li><a href="#second-account">"My second account can't see my Warlock"</a></li>
+<li><a href="#not-loading">"The addon doesn't load"</a></li>
+<li><a href="#other">Other things that look wrong</a></li>
+<li><a href="#report">Reporting a bug</a></li>
+</ol></nav>
+
+<h2 id="no-drivers">"I can't see any drivers"</h2>
+<ol>
+<li><strong>Nobody may be open.</strong> The list shows only Warlocks running Wuber who are open right now, on your realm and faction. When nobody is, Wuber says so, and offers to tell you when one opens.</li>
+<li><strong>Check the chips.</strong> "Free only" hides drivers who are busy or paused, and a grey line under the list says how many are hidden.</li>
+<li><strong>Give it a minute after logging in.</strong> When you log in, Wuber asks the drivers it knows about whether they're driving. Answers take a moment.</li>
+<li><strong>Ask your guild and group.</strong> With "Share drivers with my guild and group" on (Settings, Riding; on by default), Wuber asks your guild and group in hidden messages which drivers they know. A driver found this way shows once they answer you. It needs 2.5.3 or newer on both sides.</li>
+<li><strong>The realm split.</strong> WoW Forever quietly splits each realm into a few hidden parts, and custom chat channels don't reach across them (<a href="https://us.forums.blizzard.com/en/wow/t/wow-forever-custom-chat-channels-not-working-crossrealm-not-game-mode/2370263" rel="noopener">reported on Blizzard's forums</a>). Wuber works around it: it also sends its updates as hidden addon whispers, which do cross the split, drivers pass on the names of other drivers they've heard, and it picks up "Wuber" adverts in public chat. Most drivers still show up, but now and then one is missing or turns up late.</li>
+</ol>
+<p>Players selling summons in chat without Wuber are never in the driver list. If you want to see them, turn on "Show sellers heard in chat (preview)" in Settings, Riding. They show in a separate "Heard in chat" block, and Wuber can't check them.</p>
+
+<h2 id="second-account">"My second account can't see my Warlock"</h2>
+<ol>
+<li><strong>Is the Warlock open?</strong> A driver appears in the list only while open, and Open needs two helpers in the group. Riders don't count as helpers. A Warlock that's still setting up, or paused because a clicker logged out, won't show as open.</li>
+<li><strong>Is the driver paused?</strong> With "Pause driving when I am away, in an instance or on a flight" on (the default), a driver who is AFK, in an instance or on a flight path shows as paused.</li>
+<li><strong>Same realm and faction?</strong> Riders see drivers on their own realm and faction.</li>
+<li><strong>Same version?</strong> Update Wuber on every account. Some features need the same version on both sides.</li>
+<li><strong>Run the check.</strong> Type <code>/wuber test</code>, or press "Check my game" in Settings, on both accounts.</li>
+</ol>
+<p>Running both accounts as a crew? See <a href="{{root}}guides/multibox-summoning/">multibox summoning</a>.</p>
+
+<h2 id="not-loading">"The addon doesn't load"</h2>
+<ol>
+<li><strong>Check the folder.</strong> The folder named <code>Wuber</code> must sit directly in <code>Interface\AddOns</code>, with <code>Wuber.toc</code> inside it. A folder inside a folder (<code>AddOns\Wuber\Wuber</code>) or a renamed folder won't load.</li>
+<li><strong>Restart the game, fully.</strong> After an install or an update that adds files, exit the game completely and start it again. A <code>/reload</code> doesn't find new files; if you only reloaded, Wuber says "Restart the game to finish updating Wuber."</li>
+<li><strong>Tick it.</strong> On the character screen, open AddOns and make sure Wuber is ticked.</li>
+<li><strong>Gamepad UI.</strong> With the game's Gamepad UI on, Wuber leaves out its <code>/wuber</code> command so the game doesn't blame it. Open Wuber with the minimap button or the key in Key Bindings, "Wuber" section.</li>
+<li><strong>Still nothing?</strong> Type <code>/wuber test</code> if the command works, or turn other addons off to see if one of them is in the way.</li>
+</ol>
+
+<h2 id="other">Other things that look wrong</h2>
+<ul>
+<li><strong>A card didn't open.</strong> Tips and offer cards never show in combat, in a cinematic or in the first seconds after login, and only one at a time. Type <code>/wuber why</code> to see what is hidden and why.</li>
+<li><strong>Wuber is in the wrong language.</strong> Wuber follows your game client's language. Turn on "Show Wuber in English" in Settings, or type <code>/wuber language off</code> and <code>/reload</code>.</li>
+<li><strong>Too much movement.</strong> Settings, Sound, "Effects" sets Full, Light or Off, and "Reduce motion" keeps everything still.</li>
+<li><strong>Escape didn't close the window.</strong> Escape closes the top sheet first; press it again to close the window.</li>
+</ul>
+
+<h2 id="report">Reporting a bug</h2>
+<p>Type <code>/wuber bug</code>. Report a bug hides names, and nothing is sent: select the report, copy it with Ctrl+C and paste it on <a href="{{discord}}" rel="noopener">Discord</a>, in the comments on <a href="{{curseforge}}" rel="noopener">CurseForge</a> or as an issue on <a href="{{github}}/issues" rel="noopener">GitHub</a>.</p>
+<details class="faq"><summary>Why does Wuber show no drivers?</summary><div><p>Usually nobody running Wuber is open on your realm and faction right now. Also check the Free only chip, wait a minute after logging in, and remember that WoW Forever's hidden realm split can delay a driver showing up.</p></div></details>
+<details class="faq"><summary>Why doesn't /reload finish an update?</summary><div><p>The game finds new addon files only when it starts. After an update that adds files, exit the game completely and start it again.</p></div></details>
+{{install}}
+</div>

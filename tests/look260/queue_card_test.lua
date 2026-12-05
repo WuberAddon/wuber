@@ -26,6 +26,9 @@ local function console(queue, crew)
 	DR.customers = {}
 	for _, c in ipairs(cs) do DR.customers[c.key] = c end
 	DR.IsOpen = function() return true end
+	-- (2.5.3, left before the summon) the stubbed riders are in no real group, so the roster sync files the "joined" one as
+	-- left before the summon while DR.Sorted above still lists him; the game never shows a rider in both, so that card stays empty
+	DR.LeftEarlyList = function() return {} end
 	if crew then
 		DR.Crew = function()
 			local out = { { name = T.ANITA, key = W.myKey, role = "lock", app = true, here = true, shards = 12, me = true } }
