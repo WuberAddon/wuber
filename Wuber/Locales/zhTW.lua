@@ -3408,7 +3408,7 @@ L["Sorted"] = "Sorted"
 -- UI/Clickers.lua
 L["Clickers wanted"] = "需要點擊者"
 L["Warlocks who need people to click their summoning portal. Offer to click and they can invite you to their crew."] = "需要人點擊召喚傳送門的術士。提議點擊後，他們可以邀請你加入車隊。"
-L["No Warlock is asking for clickers right now. Warlocks: press I need clickers above."] = "目前沒有術士在尋找點擊者。術士：請按上方的「我需要點擊者」。"
+L["No Warlock is asking for clickers right now. Warlocks: press I need clickers above."] = "目前沒有術士在尋找點擊者。 術士： 請按上方的「我需要點擊者」。"
 L["These Warlocks can't summon yet. To book a ride, use the Ride tab."] = "這些術士暫時無法召喚。要預約行程，請使用「行程」分頁。"
 L["Offer to click"] = "提議點擊"
 L["Offered"] = "已提議"
@@ -3424,13 +3424,13 @@ L["Sends them a crew offer. They tap Yes in their Wuber."] = "向對方送出車
 -- (2.5.3) the Clickers tab's cards
 L["Need clickers yourself?"] = "你自己需要點擊者嗎？"
 L["I need clickers"] = "我需要點擊者"
-L["You show on other players' Clickers tab. Riders see you once 2 clickers are in your group."] = "你會顯示在其他玩家的點擊者分頁上。你的隊伍裡有 2 名點擊者後，乘客就看得到你。"
-L["You're in a crew: your captain asks for clickers."] = "你在一個車隊中：由你的隊長徵求點擊者。"
+L["You show on other players' Clickers tab. Riders see you once 2 clickers are in your group."] = "其他玩家的點擊者分頁上， 會顯示你。 你的隊伍裡有 2 名點擊者後， 乘客就看得到你。"
+L["You're in a crew: your captain asks for clickers."] = "你在一個車隊中： 由你的隊長徵求點擊者。"
 L["Clickers available"] = "可用的點擊者"
 L["Happy to click for Warlocks?"] = "願意幫術士點擊嗎？"
 L["I can click"] = "我可以點擊"
-L["Press I can click and Warlocks who need clickers see you and your zone for 30 minutes."] = "按下「我可以點擊」後，需要點擊者的術士在 30 分鐘內看得到你和你所在的區域。"
-L["Warlocks who need clickers see you and your zone. If one adds you, accept the crew offer in your Wuber."] = "需要點擊者的術士看得到你和你所在的區域。如果有人加入你，請在你的 Wuber 中接受車隊邀請。"
+L["Press I can click and Warlocks who need clickers see you and your zone for 30 minutes."] = "按下「我可以點擊」後， 30 分鐘內， 需要點擊者的術士看得到你和你所在的區域。"
+L["Warlocks who need clickers see you and your zone. If one adds you, accept the crew offer in your Wuber."] = "需要點擊者的術士， 看得到你和你所在的區域。 如果有人加入你， 請在你的 Wuber 中接受車隊邀請。"
 
 -- FX/Nameplates.lua
 L["Your founder's crown. It shows on your card, pin and over your head by itself; it can't be picked or given to anyone else."] = "你的創始人皇冠。它會自動顯示在你的卡片、標記與頭上；不能選擇，也不能給任何其他人。"

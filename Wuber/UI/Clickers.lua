@@ -76,6 +76,13 @@ local function needText(n)
 	return W.Plural(n, "needs %d clicker", "needs %d clickers")
 end
 
+-- (2.5.3) a wrapped line; Chinese is written without spaces, so there it may also break between characters (as T.Para)
+local function wrapText(fs)
+	fs:SetWordWrap(true)
+	local code = W.Locale and W.Locale.Code and W.Locale.Code()
+	if (code == "zhCN" or code == "zhTW") and type(fs.SetNonSpaceWrap) == "function" then fs:SetNonSpaceWrap(true) end
+end
+
 ---------------------------------------------------------------------------
 -- The Clickers tab
 ---------------------------------------------------------------------------
@@ -100,21 +107,16 @@ local function buildBoard(body)
 	b.scroll:SetPoint("TOPLEFT", body, "TOPLEFT", 0, -56)
 	b.scroll:SetPoint("BOTTOMRIGHT", body, "BOTTOMRIGHT", 0, 0)
 	local c = b.scroll.content
-	b.intro = T.Text(c, "caption", "muted", "LEFT", "regular")
-	b.intro:SetPoint("TOPLEFT", c, "TOPLEFT", 20, -4) -- (placed again by UB.Update, under the cards)
-	b.intro:SetWidth(WIDTH - 40)
-	b.intro:SetWordWrap(true)
-	b.intro:SetText(WORDS.intro)
+	-- (2.5.3) paragraphs (T.Para: Chinese may break between characters), placed by UB.Update
+	b.intro = T.Para(c, "caption", "muted", WIDTH - 40)
+	b.intro:SetPoint("TOPLEFT", c, "TOPLEFT", 20, -4)
+	b.intro:SetPara(WORDS.intro)
 	b.group = T.RowGroup(c, WIDTH - 32)
 	b.rows = {} -- (made as they are needed: nothing is built at login)
-	b.empty = T.Text(c, "body", "muted", "LEFT", "regular")
-	b.empty:SetWidth(WIDTH - 40)
-	b.empty:SetWordWrap(true)
-	b.empty:SetText(WORDS.empty)
-	b.note = T.Text(c, "caption", "muted", "LEFT", "regular")
-	b.note:SetWidth(WIDTH - 40)
-	b.note:SetWordWrap(true)
-	b.note:SetText(WORDS.note)
+	b.empty = T.Para(c, "body", "muted", WIDTH - 40)
+	b.empty:SetPara(WORDS.empty)
+	b.note = T.Para(c, "caption", "muted", WIDTH - 40)
+	b.note:SetPara(WORDS.note)
 	return b
 end
 
@@ -141,7 +143,8 @@ function UB.Update()
 	-- (2.5.3) a Warlock asking sees their own ask, its offers and the clickers available: the board of other Warlocks
 	-- asking is not for them then (the tab stays within its word budget)
 	local own = b.needState == "asking"
-	setShown(b.intro, not own)
+	-- (the intro and the note speak of the rows: only with rows; an empty board says so in one line)
+	setShown(b.intro, not own and #list > 0)
 	if own then
 		for _, row in ipairs(b.rows) do setShown(row, false) end
 		setShown(b.group, false)
@@ -150,9 +153,11 @@ function UB.Update()
 		b.scroll:SetContentHeight(y + 4)
 		return
 	end
-	b.intro:ClearAllPoints()
-	b.intro:SetPoint("TOPLEFT", c, "TOPLEFT", 20, -y)
-	y = y + math.max(14, tonumber(b.intro:GetStringHeight()) or 14) + 12
+	if #list > 0 then
+		b.intro:ClearAllPoints()
+		b.intro:SetPoint("TOPLEFT", c, "TOPLEFT", 20, -y)
+		y = y + math.max(14, tonumber(b.intro.paraH) or 14) + 12
+	end
 	for i = 1, math.min(MAX_ROWS, math.max(#list, #b.rows)) do
 		local r = list[i]
 		local row = b.rows[i] or newRow(b)
@@ -179,14 +184,14 @@ function UB.Update()
 		b.note:ClearAllPoints()
 		b.note:SetPoint("TOPLEFT", c, "TOPLEFT", 20, -y)
 		setShown(b.note, true)
-		y = y + math.max(14, tonumber(b.note:GetStringHeight()) or 14) + 16
+		y = y + math.max(14, tonumber(b.note.paraH) or 14) + 16
 	else
 		setShown(b.group, false)
 		b.empty:ClearAllPoints()
 		b.empty:SetPoint("TOPLEFT", c, "TOPLEFT", 20, -y)
 		setShown(b.empty, true)
 		setShown(b.note, false)
-		y = y + math.max(14, tonumber(b.empty:GetStringHeight()) or 14) + 16
+		y = y + math.max(14, tonumber(b.empty.paraH) or 14) + 16
 	end
 	b.scroll:SetContentHeight(y)
 end
@@ -207,11 +212,12 @@ UB.Board = function() return board end
 
 local function offerRow(parent, width)
 	local r = CreateFrame("Frame", nil, parent)
-	r:SetSize(width - 28, 34)
+	r:SetSize(width - 28, 40)
 	r.name = T.Text(r, "body", "white", "LEFT", "bold")
 	r.name:SetPoint("LEFT", r, "LEFT", 0, 0)
-	r.name:SetWidth(width - 28 - 130)
-	r.btn = T.Pill(r, WORDS.add, "dark", 120, 28)
+	r.name:SetWidth(width - 28 - 152)
+	wrapText(r.name) -- (two lines: "<name> wants to click" in the longer languages)
+	r.btn = T.Pill(r, WORDS.add, "dark", 144, 28)
 	r.btn:SetPoint("RIGHT", r, "RIGHT", 0, 0)
 	r.btn:SetScript("OnClick", function()
 		local o = r.offer
@@ -237,11 +243,9 @@ local function crewCard(c, width, desc)
 	card.title:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -12)
 	card.title:SetWidth(width - 28 - 56)
 	card.title:SetText(WORDS.askTitle)
-	card.desc = T.Text(card, "caption", "muted", "LEFT", "regular")
+	card.desc = T.Para(card, "caption", "muted", width - 28 - 56)
 	card.desc:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -32)
-	card.desc:SetWidth(width - 28 - 56)
-	card.desc:SetWordWrap(true)
-	card.desc:SetText(desc or WORDS.askDesc)
+	card.desc:SetPara(desc or WORDS.askDesc)
 	card.toggle = T.Toggle(card, false, function(on)
 		local cl = CL()
 		if cl then cl.Ask(on) end
@@ -260,7 +264,7 @@ end
 local function layoutAsk(card, cl)
 	local asking = cl.Asking()
 	if card.toggle.on ~= asking then card.toggle:SetOn(asking) end
-	local h = 32 + math.max(14, tonumber(card.desc:GetStringHeight()) or 28) + 12
+	local h = 32 + math.max(14, tonumber(card.desc.paraH) or 28) + 12
 	local offers = asking and cl.Offers() or {}
 	if #offers > 0 then
 		card.head:ClearAllPoints()
@@ -278,7 +282,7 @@ local function layoutAsk(card, cl)
 		r:ClearAllPoints()
 		r:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -h)
 		r:Show()
-		h = h + 38
+		h = h + 44
 	end
 	for i = #offers + 1, #card.rows do card.rows[i]:Hide() end
 	card:SetHeight(h + 4)
@@ -348,11 +352,10 @@ end
 
 local function needCard(c)
 	local card = crewCard(c, CARD_W, WORDS.needLine)
+	wrapText(card.title)
 	card.ask = T.Pill(card, WORDS.needBtn, "primary", CARD_W - 28, 32)
 	card.ask:SetScript("OnClick", onNeed)
-	card.why = T.Text(card, "caption", "muted", "LEFT", "regular")
-	card.why:SetWidth(CARD_W - 28)
-	card.why:SetWordWrap(true)
+	card.why = T.Para(card, "caption", "muted", CARD_W - 28)
 	return card
 end
 
@@ -367,6 +370,7 @@ function UB.DrawNeed(b, cl, y)
 	b.need = card
 	local h
 	if state == "asking" then
+		card.title:SetWidth(CARD_W - 28 - 56)
 		card.title:SetText(WORDS.askTitle)
 		card.desc:Show()
 		card.toggle:Show()
@@ -374,6 +378,7 @@ function UB.DrawNeed(b, cl, y)
 		card.why:Hide()
 		h = layoutAsk(card, cl)
 	else
+		card.title:SetWidth(CARD_W - 28) -- (no switch beside it)
 		card.title:SetText(WORDS.needTitle)
 		card.desc:Hide()
 		card.toggle:Hide()
@@ -387,10 +392,10 @@ function UB.DrawNeed(b, cl, y)
 			card.ask:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -h)
 			h = h + 32 + 12
 		else
-			card.why:SetText(why or "")
+			local wh = card.why:SetPara(why or "")
 			card.why:ClearAllPoints()
 			card.why:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -h)
-			h = h + math.max(14, tonumber(card.why:GetStringHeight()) or 14) + 12
+			h = h + math.max(14, tonumber(wh) or 14) + 12
 		end
 		card:SetHeight(h)
 	end
@@ -468,9 +473,8 @@ local function canCard(c)
 	card.title = T.Text(card, "body", "white", "LEFT", "bold")
 	card.title:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -12)
 	card.title:SetWidth(CARD_W - 28 - 56)
-	card.desc = T.Text(card, "caption", "muted", "LEFT", "regular")
-	card.desc:SetWidth(CARD_W - 28)
-	card.desc:SetWordWrap(true)
+	wrapText(card.title)
+	card.desc = T.Para(card, "caption", "muted", CARD_W - 28)
 	card.btn = T.Pill(card, WORDS.canBtn, "dark", CARD_W - 28, 32)
 	card.btn:SetScript("OnClick", function()
 		local cl = CL()
@@ -497,13 +501,16 @@ function UB.DrawCan(b, cl, y)
 	end
 	local card = b.can or canCard(b.scroll.content)
 	b.can = card
+	card.title:SetWidth(on and (CARD_W - 28 - 56) or (CARD_W - 28)) -- (the switch beside it only when on)
 	card.title:SetText(on and WORDS.canBtn or WORDS.canTitle)
-	card.desc:SetText(on and WORDS.canOn or WORDS.canOff)
-	card.desc:SetWidth(on and (CARD_W - 28 - 56) or (CARD_W - 28))
+	local dw = on and (CARD_W - 28 - 56) or (CARD_W - 28)
+	card.desc.paraW = dw
+	card.desc:SetWidth(dw)
+	local dh = card.desc:SetPara(on and WORDS.canOn or WORDS.canOff)
 	local h = 12 + math.max(16, tonumber(card.title:GetStringHeight()) or 16) + 6
 	card.desc:ClearAllPoints()
 	card.desc:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -h)
-	h = h + math.max(14, tonumber(card.desc:GetStringHeight()) or 14) + 10
+	h = h + math.max(14, tonumber(dh) or 14) + 10
 	setShown(card.toggle, on)
 	if card.toggle.on ~= on then card.toggle:SetOn(on) end
 	setShown(card.btn, not on)

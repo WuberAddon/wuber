@@ -73,7 +73,7 @@ function X.install(L, W)
 			{ warlock = false, canOn = true } },
 	}
 	for i, sc in ipairs(scenes) do
-		table.insert(L.PHOTO_SCREENS, at + i, { id = sc[1], side = sc[2], unfold = true, title = sc[3],
+		table.insert(L.PHOTO_SCREENS, at + i, { id = sc[1], side = sc[2], title = sc[3],
 			run = function(w)
 				local r = base.run(w)
 				if r ~= true then return r end
