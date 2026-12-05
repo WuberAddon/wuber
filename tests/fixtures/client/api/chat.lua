@@ -144,6 +144,16 @@ return {
 		game = "chat.fcf_current_frame",
 	},
 	{
+		name = "C_ChatInfo.SwapChatChannelsByChannelIndex",
+		calls = 1,
+		first = "Wuber/Net/Base.lua:659",
+		fake = "swaps the numbers of the two joined channels at the given indexes and fires CHANNEL_UI_UPDATE; does nothing when either is missing; returns nil",
+		evidence = "borrowed",
+		source = "tests/surface/apisurface.lua (C_ChatInfo.SwapChatChannelsByChannelIndex: aut=true, on this client's interface source); another addon calls it to move its channel (FAKE-GAME-HINTS 19: Lego_ChannelTransport.lua:1051, 1712-1714); never called by us in game",
+		build = nil,
+		game = "chat.swap_channels",
+	},
+	{
 		name = "GetChannelList",
 		calls = 3,
 		first = "Wuber/Drive/Service.lua:528",
