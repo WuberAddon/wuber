@@ -878,4 +878,14 @@ return {
 		build = nil,
 		offline = "epoch timestamp arithmetic",
 	},
+	{
+		name = "GetTradePlayerItemLink",
+		calls = 1,
+		first = "Wuber/Eats/Handover.lua:250",
+		fake = "GetTradePlayerItemLink(slot) returns the item link in the player's own trade slot, or nil when the slot is empty",
+		evidence = "guess",
+		source = "tests/harness.lua trade model (beside GetTradePlayerItemInfo); in apisurface.lua only via S.called.g",
+		build = nil,
+		game = "trade_item: place item in trade slot and read GetTradePlayerItemLink",
+	},
 }
