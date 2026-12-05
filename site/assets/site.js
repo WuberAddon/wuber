@@ -1,11 +1,11 @@
-/* Wuber website: reveals, copy buttons, the portal pause, the dispatch preview and the two tools. No libraries. */
+/* Wuber website: reveals, copy buttons, the dispatch preview and the two tools. No libraries. */
 (function () {
   "use strict";
   var d = document, root = d.documentElement;
   var still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   window.WUBER_READY = true;
 
-  // short reveals; everything is visible without this script
+  // short reveals (a slide, never hidden); everything is visible without this script
   var reveals = [].slice.call(d.querySelectorAll(".reveal, .pop"));
   if ("IntersectionObserver" in window && !still) {
     var io = new IntersectionObserver(function (es) {
@@ -14,12 +14,6 @@
     reveals.forEach(function (el) { io.observe(el); });
   } else {
     reveals.forEach(function (el) { el.classList.add("in"); });
-  }
-
-  // the portal turns only while it is on screen
-  var hero = d.querySelector(".hero");
-  if (hero && "IntersectionObserver" in window) {
-    new IntersectionObserver(function (es) { hero.classList.toggle("paused", !es[0].isIntersecting); }).observe(hero);
   }
 
   // copy buttons
