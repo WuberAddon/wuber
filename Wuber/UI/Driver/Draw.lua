@@ -2,6 +2,8 @@
 -- Purpose: Drawing the console each refresh: status, slot, controls, ready list, filter, queue, crew
 --   names line ("You · Mia · Vex", "Taking turns") and chips, community strip, the "Your business" list at the page's end, drawConsole/drawProvider.
 -- API: D.RaidTonight, D.HERO_LOOK, D.SlotWords, D.FuelInfo, D.PaintFuel, D.ChipCount, D.WhisperWord
+-- (2.6.0 look) the queue's card, the Group Finder card and the provider's request cards are flat (T.FlatCard with
+--   UI.Driver.Build's FLAT: see-through on the window's art, a 1 px "line" edge); the gold-edged cards keep their look.
 -- Internals: drawConsole, drawFilter, drawNames/takingTurns (the Crew names line and its turn rule), queueCard/layCards (the queue's one card and its dividers), drawProvider, layChips, slotWords, crewLocks, drawDanger, drawBusiness
 -- Uses: UI.Driver.State, UI.Driver.Build
 -- Later: UI.Driver.Console (D.Refresh), UI.Driver.Raid (drawRaid, hideRaid), UI.Driver.Demand (drawLine, hideLine, List, D.DemandCard,
@@ -25,7 +27,7 @@ local Queue, ROW_GAP, ROW_H, RaidMode = StateMod.Queue, StateMod.ROW_GAP, StateM
 local S, SLOT_W, TOP_FIXED, call = StateMod.S, StateMod.SLOT_W, StateMod.TOP_FIXED, StateMod.call
 local dr, inCombat, money, now = StateMod.dr, StateMod.inCombat, StateMod.money, StateMod.now
 local safeScript, setShown, short = StateMod.safeScript, StateMod.setShown, StateMod.short
-local crewChip, layStatus = BuildMod.crewChip, BuildMod.layStatus
+local crewChip, layStatus, FLAT = BuildMod.crewChip, BuildMod.layStatus, BuildMod.FLAT
 local T = W.Theme
 local A = T.Animate
 
@@ -639,6 +641,7 @@ local function queueCard(v, k)
 	if not card then
 		card = CreateFrame("Frame", nil, v.scroll.content)
 		card.bg = T.Rounded(card, "card", 14, "BACKGROUND", 0)
+		T.FlatCard(card, card.bg, FLAT)
 		card.lines = {}
 		v.qcards[k] = card
 	end
@@ -1089,6 +1092,7 @@ local function drawGroupFinder(v, y)
 	if not card then
 		local w = SLOT_W - 2 * GF_PAD
 		card = T.Card(v.scroll.content, SLOT_W, 100, { colour = "card", radius = 14, shadow = false })
+		T.FlatCard(card, card.bg, FLAT)
 		card.status = T.Para(card, "body", "white", w, "medium")
 		card.status:SetPoint("TOPLEFT", card, "TOPLEFT", GF_PAD, -GF_PAD)
 		card.list = T.Pill(card, WD.listButton, "dark", w, GF_PILL_H)
@@ -1274,6 +1278,7 @@ local function drawProvider(v)
 			card = CreateFrame("Frame", nil, v)
 			card:SetSize(SLOT_W, ROW_H)
 			card.bg = T.Rounded(card, "card", 12, "BACKGROUND", 0)
+			T.FlatCard(card, card.bg, FLAT)
 			card.name = T.Text(card, "body", "white", "LEFT", "bold")
 			card.name:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -7)
 			card.name:SetWidth(200)

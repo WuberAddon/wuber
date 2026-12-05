@@ -8,7 +8,7 @@
 --   (c.heart) and a chevron (c.chevron); the price and the heart stand on the name's line when the name leaves room. A name whose longest word is too wide for the price's column: the price and the heart go under the words (c.priceBox). No crown, badge or Pioneer emblem after the name: their words are in the
 --   row's tooltip. (2.6.0 look) A driver with a verified rank has their title medal (c.medal, FX.TitleEmblem, 18 px,
 --   the founder's crest for a founder) right after the name, before the Founder and rank badges (the grey rank chip
---   c.rankChip stays); cardMarks counts its width on the name's line. buildCard(group) makes the row in that group (a plain frame: in a one-row card of its own);
+--   c.rankChip stays); cardMarks counts its width on the name's line. buildCard(group) makes the row in that group (a plain frame: in a one-row card of its own, flat: T.FlatCard);
 --   fillCard(c, d, glow, hold) lays the group out again unless hold is true (the caller then calls group:Layout()).
 -- API: UI.IsFav, UI.ToggleFav, UI.HideDriver, UI.HeartButton, UI.DangerOf, UI.DangerLine
 -- Internals: applySearch, buildCard, buildSearch, chipFor, fillCard, heartButton, isFav, matches, medalLook,
@@ -263,7 +263,7 @@ end
 local function buildCard(parent)
 	local group = parent
 	if type(parent) ~= "table" or type(parent.Row) ~= "function" then
-		group = T.RowGroup(parent, INNER)
+		group = T.FlatCard(T.RowGroup(parent, INNER)) -- (2.6.0 look) flat on the sheet, a 1 px line edge
 		group:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
 		group:SetFrameLevel(parent:GetFrameLevel() + 3)
 	end

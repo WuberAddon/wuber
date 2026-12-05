@@ -100,7 +100,7 @@ test("usual edge 3: the edge stays on while the mouse is over the card and after
 	eq(u.bg.colour, "hover", "the fill takes the hover colour")
 	edgeOn(c, u, "hovered")
 	c:moveMouse(1, 1)
-	eq(u.bg.colour, "card", "the fill is back to the card colour")
+	eq(u.bg.colour, "panel", "the fill is back to its flat rest colour (the sheet's panel, flat cards)")
 	edgeOn(c, u, "after leaving")
 	T.clean(w)
 end)
