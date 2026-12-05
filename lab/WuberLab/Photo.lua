@@ -344,7 +344,7 @@ L.PhotoRestore = restore
 local function sink() return false end
 
 -- dropped while the tour runs
-local W_SINKS = { "SendChannel", "SendTo", "SendBeacon", "Ping", "Invite", "AcceptInvite", "AcceptSummon", "LeaveGroup",
+local W_SINKS = { "SendChannel", "SendTo", "SendRoute", "SendBeacon", "Ping", "Invite", "AcceptInvite", "AcceptSummon", "LeaveGroup",
 	"PayFare", "CheckRide", "CheckArrival", "AutoLeave", "RequestRide", "CancelRide", "Rate", "EndRide", "AddTrip",
 	"CheckMilestones", "CommunityInvite", "CommunityAccept", "CommunityCheck", "CheckChannel", "SetDriving", "RiderBooked" }
 local DR_SINKS = { "Send", "Whisper", "Ring", "BellAlert", "Tick", "QueueTick", "RaidTick", "OwingTick", "OfferTick", "PumpInvites",

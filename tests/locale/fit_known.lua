@@ -480,7 +480,6 @@ return {
 			["wrapped/unfolded | Wrapped.lua:366(Tokens.lua) head | cut"] = "cut: cut short ('...') ('Ваш Октябрь в д�~')",
 			["wrapped_summary/unfolded | Wrapped.lua:366(Tokens.lua) head | cut"] = "cut: cut short ('...') ('Ваш Октябрь в д�~')",
 			["wuber_test/folded | Rows.lua:541(Tokens.lua) text | cut"] = "cut: cut short ('...') ('Расстояния (сэк~')",
-			["wuber_test/folded | Rows.lua:590(Tokens.lua) text | cut"] = "cut: cut short ('...') ('Сообщения кома�~')",
 			-- (2.5.1) console_close_line and console_close_keep (tests/layout/clickers_offline_screens.lua) build on console_closed:
 			-- the same labels as console_closed (Build.lua:129), chat_float and confirm_avg59 (the big button's title), login_drive
 			-- (Build.lua:590 sub, here the open console's whisper-word line) and console_open / console_join (the big button's one-line
@@ -967,7 +966,6 @@ return {
 			["row_marks/unfolded | Build.lua:129(Tokens.lua) text | cut"] = "cut: cut short ('...') ('50s前往Undercity')",
 			["row_marks/unfolded | Button.lua:922(Tokens.lua) sub | cut"] = "cut: cut short ('...') ('点击：选中目标并施�~')",
 			["settings/folded | Find.lua:270(Tokens.lua) title | cut"] = "cut: cut short ('...') ('自动接受我的司机的�~')",
-			["settings/unfolded | Rows.lua:207(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('时间价值')",
 			["settings/unfolded | Rows.lua:207(Tokens.lua) label | cut"] = "cut: cut short ('...') ('显示聊天中听到的卖�~')",
 			["settings/unfolded | Rows.lua:207(Tokens.lua) sub | cut"] = "cut: cut short ('...') ('下次打开Wuber时显示�~')",
 			["settings_check_long/folded | Find.lua:270(Tokens.lua) title | cut"] = "cut: cut short ('...') ('自动接受我的司机的�~')",

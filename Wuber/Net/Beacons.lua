@@ -647,9 +647,10 @@ W.RiderBooked = booked
 -- apart instead of dropped; one answer per rider per Q (a pending one is not doubled); none
 -- to a rider who has booked, checked again when it goes.)
 local pushPending = {} -- [key] = true: a staggered push to this rider is still to go (tickPush)
-local function heardWhisperPing(addr, key)
+-- (noPush: a Q heard over the guild or group route: answered the same way, but the asker is never put on the push list)
+local function heardWhisperPing(addr, key, noPush)
 	local t = now()
-	fb.riders[key] = { key = key, addr = addr, at = t }
+	if not noPush then fb.riders[key] = { key = key, addr = addr, at = t } end
 	if not beaconFor(key) or booked(key) then return end
 	if fb.replyPending[key] or pushPending[key] then return end
 	local last = fb.replyAt[key]

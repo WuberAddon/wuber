@@ -1,0 +1,4 @@
+For: everyone
+Changelog: Wuber now asks your guild and your group, in hidden messages, which Wuber drivers they know, so riders and drivers who never share a channel find each other more easily. It sends one small message about every 10 minutes to the guild, and to a group with strangers in it; drivers answer by whisper, and a name you hear this way shows only once that driver answers. Nothing shows in chat, nothing is sent in combat or in an instance, and a new setting, "Share drivers with my guild and group", turns it off. This adds a file, so restart the game once.
+Player text: "Share drivers with my guild and group" (Settings, Riding; on until you turn it off), its line "Hidden messages ask your guild and group which Wuber drivers they know. Nothing shows in chat." and its tooltip (new lines, all nine languages, machine translated). Restart the game once.
+Restart: yes

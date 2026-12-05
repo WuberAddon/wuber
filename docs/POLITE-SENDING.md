@@ -80,6 +80,19 @@ The "wuber" Q above is also shared between a player's own windows (crew, captain
 | A periodic D goes to the community this many seconds after the last copy. | `CX.EVERY` | 80 | `Wuber/Net/Community.lua` |
 | A rider's Q copy to the community goes at most this often (seconds). | `CX.Q_GAP` | 60 | `Wuber/Net/Community.lua` |
 
+## Guild and group (the hidden question to your guild and group; one message per route, in the shared send budget)
+
+| Limit | Constant | Value | Where |
+|---|---|---|---|
+| The first guild or group ask goes out this many seconds after login (plus up to 30). | `NETK.GROUP_FIRST` | 60 | `Wuber/Net/GroupRoute.lua` |
+| Then one ask per route goes out every this many seconds ... | `NETK.GROUP_EVERY` | 600 | `Wuber/Net/GroupRoute.lua` |
+| ... plus up to this many seconds of jitter. | `NETK.GROUP_JITTER` | 60 | `Wuber/Net/GroupRoute.lua` |
+| A K (driver names) goes on the same route at most once per this many seconds; a Q goes in between. | `NETK.GROUP_K_EVERY` | 1800 | `Wuber/Net/GroupRoute.lua` |
+| A roster change with a stranger in the group brings the next group ask to this many seconds from now ... | `NETK.GROUP_SOON` | 10 | `Wuber/Net/GroupRoute.lua` |
+| ... at most once per this many seconds. | `NETK.GROUP_SOON_GAP` | 120 | `Wuber/Net/GroupRoute.lua` |
+
+Nothing goes out in combat or in an instance, with "Share drivers with my guild and group" off, or to a group of only your crew or your own characters. A driver who hears the ask answers by whisper under the answer limits above.
+
 ## Clickers wanted and Clickers available (kind H)
 
 | Limit | Constant | Value | Where |
@@ -107,4 +120,4 @@ The "wuber" Q above is also shared between a player's own windows (crew, captain
 | At most this many whisper-fallback messages (D, X, Q, K) wait. | `NETK.MAX_LOW` | 12 | `Wuber/Net/Transport.lua` |
 | After "can't send", probe again no sooner than this many seconds. | `NETK.CANT_SEND_PROBE` | 300 | `Wuber/Net/Transport.lua` |
 
-Other limits are not listed because the code already states them next to the number: for example the 250-byte addon message rule in AGENTS.md. The tables hold 67 limits.
+Other limits are not listed because the code already states them next to the number: for example the 250-byte addon message rule in AGENTS.md. The tables hold 73 limits.

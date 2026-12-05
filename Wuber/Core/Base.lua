@@ -395,6 +395,7 @@ W.DEFAULTS = {
 	tipsSeen = {},          -- the login tips already shown: tipsSeen[id] = true
 	reduceMotion = false,   -- "Reduce motion": pages and sheets fade in place, nothing travels (T.ReduceMotion)
 	advanced = nil,         -- Simple or Advanced (W.Advanced): W.InitDB makes it false the first time; never filled from here
+	groupShare = true,      -- "Share drivers with my guild and group" (Net.GroupRoute): on, a hidden Q or K asks the guild and group about drivers; off, none sent or answered
 	heardSellers = false,   -- the "Heard in chat" block (Net.Heard): off by default; on, sellers heard in public chat are listed for a few minutes (never as drivers)
 	groupFinder = false,    -- the Group Finder preview (draft, Net.GroupFinder): off by default; on, Wuber may search and delist from clicks
 	simpleNote = nil,       -- true while a player whose saved data is older than Simple mode has not been told yet

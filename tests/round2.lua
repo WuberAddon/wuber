@@ -1630,11 +1630,17 @@ test("Settings: Check my game runs W.SelfTest in a panel; Hidden drivers: show a
 	r.W.HideDriver("anita lift")
 	openSettings(r)
 	showSettingsRow(r, "Check my game")
+	r.W.UI.OpenSettings("window") -- (its own section: the Riding page grew a row, and its scroll must not decide where the check is)
+	w:advance(1)
 	r.W.UI.settings.scrollTarget = r.W.UI.settings.scrollMax or 120
 	w:advance(1)
 	r:click(control(r, "Check my game"))
 	w:advance(1)
 	ok(#r:findText("[Ww]orks") + #r:findText("OK") + #r:findText("✓") + #r:findText("[Pp]roblem") > 0 or #r.W.SelfTest() > 0, "results shown (" .. texts(r) .. ")")
+	r.W.UI.OpenSettings("riding") -- (the Riding page now scrolls: the player scrolls to "Show all", so does the test)
+	w:advance(1)
+	r.W.UI.settings.scrollTarget = r.W.UI.settings.scrollMax or 0
+	w:advance(1)
 	r:click(control(r, "^Show all"))
 	w:advance(1)
 	eq(next(r.W.db.hidden), nil, "W.db.hidden cleared")
