@@ -462,7 +462,7 @@ function Eats.RowsText(rows)
 	for _, r in ipairs(rows or {}) do
 		local id = r.item
 		if id == "w" then id = Eats.ITEMS.water[1] elseif id == "f" then id = Eats.ITEMS.food[1] end
-		local name = (r.item == "w" and W.L["Conjured water"]) or (r.item == "f" and W.L["Conjured food"]) or Eats.ItemName(id) or "?"
+		local name = (r.item == "w" and W.L["Conjured water"]) or (r.item == "f" and W.L["Conjured food"]) or Eats.ItemName(id) or "?" -- drawn in the status's and the offer's T.Para what line (wraps)
 		parts[#parts + 1] = name .. " \195\151 " .. tostring(r.stacks)
 	end
 	return table.concat(parts, ", ")

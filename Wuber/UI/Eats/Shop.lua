@@ -202,7 +202,7 @@ local function drawList(sh, y)
 end
 
 local function kindLine(kind, n)
-	local name = kind == "water" and W.L["Conjured water"] or W.L["Conjured food"]
+	local name = kind == "water" and W.L["Conjured water"] or W.L["Conjured food"] -- drawn in the sheet's T.Para stack line (wraps; the card grows)
 	return name .. " \195\151 " .. tostring(n)
 end
 
@@ -212,7 +212,7 @@ local function drawSheet(sh, y)
 	for _, x in ipairs(Eats.Couriers()) do if x.key == st.mage then c = x end end
 	if not c then
 		st.mode = "list"
-		st.note = W.L["That Mage isn't delivering any more"]
+		st.note = W.L["That Mage isn't delivering any more"] -- drawn by the shop's T.Para note line (wraps)
 		return drawList(sh, y)
 	end
 	local h = sh.holder
