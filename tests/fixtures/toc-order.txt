@@ -47,6 +47,7 @@ Theme\Tokens.lua
 Theme\Anim.lua
 Theme\Widgets.lua
 Theme\Forms.lua
+Theme\Flow.lua
 FX\Effects.lua
 FX\Moments.lua
 UI\Kit.lua

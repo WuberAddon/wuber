@@ -19,7 +19,7 @@ F.NEW = {
 	Net = { "Net/Base.lua", "Net/Update.lua", "Net/Community.lua", "Net/Transport.lua", "Net/Beacons.lua", "Net/DriverList.lua", "Net/Requests.lua",
 		"Net/Rides.lua", "Net/Favourites.lua", "Net/Discovery.lua", "Net/Outreach.lua", "Net/Heard.lua", "Net/Flights.lua",
 		"Net/Inbox.lua", "Net/Provider.lua" },
-	Theme = { "Theme/Tokens.lua", "Theme/Anim.lua", "Theme/Widgets.lua", "Theme/Forms.lua" },
+	Theme = { "Theme/Tokens.lua", "Theme/Anim.lua", "Theme/Widgets.lua", "Theme/Forms.lua", "Theme/Flow.lua" },
 	FX = { "FX/Effects.lua", "FX/Moments.lua" },
 	UI = { "UI/Kit.lua", "UI/Toasts.lua", "UI/Secure.lua", "UI/Window.lua", "UI/Rider/HomeMap.lua",
 		"UI/Rider/Cards.lua", "UI/Rider/ListBar.lua", "UI/Rider/HeardRows.lua", "UI/Rider/Home.lua", "UI/Rider/Confirm.lua", "UI/Rider/Pay.lua", "UI/Rider/Ride.lua",
