@@ -7,7 +7,7 @@
 --   rideId -> { key, ver } from R field 6, or W.RestoreIncoming's ver after a /reload), acceptArgs,
 --   noteVersion, cleanVer
 -- Uses: Net.Base, Net.Beacons
--- Later: (none)
+-- Later: Net.BusyZones (W.BusyZones.Heard: an R's place, run time)
 -- Events: listens (none); fires RATING, REQUESTS
 -- Standalone: no
 -- R's fields (read in heardRequest): rideId, dest, price, tier, rides, version, raincheck id, and (offers in the
@@ -166,6 +166,8 @@ end
 local function heardRequest(addr, name, key, f, byChat)
 	local id = rideId(f[1])
 	if not id then return end
+	-- 2.6.0: a rider asking (Net.BusyZones: the place the R names, never where the rider stands)
+	if W.BusyZones then W.Safe("busy zones", W.BusyZones.Heard, key, f[2]) end
 	if not byChat and lastR then lastR[key] = now() end
 	if not byChat and W.HeardVersion then W.Safe("version", W.HeardVersion, key, f[6]) end -- round 11 (Net.Update)
 	-- the same request again (the rider resends after 8 s): answer A again if accepted
