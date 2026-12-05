@@ -1,0 +1,70 @@
+# Keeps the Wuber Discord's info posts in step with the latest release: the "current version" line in the bot's own posts and the
+# roadmap's "Out now" section (tools/discord-info-update.py, tested by tools/test_discord_info_update.py). It edits the bot's own
+# posts in place: never a new post, never a ping, never anyone else's message, and only on the Wuber server.
+# Runs after the release post (discord-release.yml calls it for every published release). To try it by hand: Actions > discord-info >
+# Run workflow, with the tag of an existing release; "dry_run" is on by default, which only prints the before and after text.
+# Needs the repository secret DISCORD_BOT_TOKEN. The token is only read from the environment by the script and never printed.
+name: discord-info
+on:
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+      dry_run:
+        type: boolean
+        default: false
+    secrets:
+      DISCORD_BOT_TOKEN:
+        required: false
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag of an existing release"
+        required: true
+        type: string
+      dry_run:
+        description: "Only show the before and after text (send nothing)"
+        type: boolean
+        default: true
+permissions:
+  contents: read
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: discord-info
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: |
+            tools/discord-info-update.py
+            tools/discord-release-message.py
+          sparse-checkout-cone-mode: false
+      - name: Read the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          gh release view "$TAG" --repo "$REPO" --json name,tagName,body,url,isDraft,isPrerelease > release.json
+      - name: Update the info posts
+        env:
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+          DRY_RUN: ${{ inputs.dry_run && '1' || '0' }}
+        run: |
+          set -euo pipefail
+          if [ -z "$DISCORD_BOT_TOKEN" ]; then
+            echo "::error::The secret DISCORD_BOT_TOKEN is not set; nothing was changed."
+            exit 1
+          fi
+          if [ "$DRY_RUN" = "1" ]; then
+            python3 tools/discord-info-update.py release.json --dry-run
+          else
+            python3 tools/discord-info-update.py release.json
+          fi

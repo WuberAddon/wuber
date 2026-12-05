@@ -4,7 +4,7 @@
 -- API: W.NameFromKey, W.CommunitySeeds, W.KnownDrivers, W.IsKeptKnown, W.Contacts, W.WhisperRound,
 --   W.AmFounder, W.PruneDirectory, W.DirectoryNames, W.TickAnnounce,
 --   NETK.{CHANNEL_FRESH,ROUND_MAX,ROUND_STEP,OPEN_EVERY,CLOSED_EVERY,Q_GAP,Q_CAP,OFFLINE_FOR,OFFLINE_FOUNDER,KNOWN_MAX,PEERS_MAX,GOSSIP_NAMES,GOSSIP_FRESH,GOSSIP_PEER_GAP,GOSSIP_CAP,GOSSIP_LIVE_MIN,GOSSIP_SEEN,UNCONFIRMED_MAX,UNCONFIRMED_FOUNDER,UNCONFIRMED_TRIES,ADVERT_FRESH,MENTION_GAP,MENTION_CAP,MENTION_STEP,MENTION_QUEUE,MENTION_QUIET,DIRECTORY_KEEP,DIRECTORY_MAX,ANNOUNCE_EVERY,ANNOUNCE_MAX}
--- Internals: capLeft, goodName, heardGossip, maybeGossip, rememberPeer, round, sendMentionQ, tickWhisper
+-- Internals: capLeft, goodName, gossipNames, heardGossip, maybeGossip, rememberPeer, round, sendMentionQ, tickWhisper
 -- Uses: Net.Base, Net.Community, Net.Transport, Net.Beacons, Net.Favourites
 -- Later: FX.Emblem (W.EmblemFlag: the whispered Q's field 2)
 -- Events: listens (none); fires (none); sets Net.Beacons.noteDirectory
@@ -790,4 +790,5 @@ end
 -- for the Net modules that load after this one (REFACTOR-MAP section 2)
 Mod.capLeft, Mod.goodName, Mod.heardGossip, Mod.maybeGossip, Mod.rememberPeer, Mod.round = capLeft, goodName, heardGossip, maybeGossip, rememberPeer, round
 Mod.sendMentionQ = sendMentionQ
+Mod.gossipNames = gossipNames -- (Net.GroupRoute: the names of its K)
 Mod.tickWhisper = tickWhisper

@@ -83,6 +83,12 @@ notes["2.5.2"] = {
 	W.L["Clickers in a crew: Earnings now shows your own share of this shift, also with Advanced mode off."],
 	W.L["Public chat: \"wtb tp\" now counts as a summon request, and \"wts tp\" as a summon seller."],
 }
+notes["2.5.3"] = {
+	title = W.L["What's new in Wuber 2.5"],
+	W.L["Clickers tab: Warlocks can press \"I need clickers\", and anyone can press \"I can click\" so Warlocks who need clickers see them."],
+	W.L["Wuber now asks your guild and group, in hidden messages, which drivers they know. Settings, Riding, \"Share drivers with my guild and group\" turns it off."],
+	W.L["Exit the game completely and start it again once: this update adds new files."],
+}
 notes["2.4.2"] = notes["2.4.3"] -- the same card for a 2.4.2 build (no new words; 2.4.3 only fixes and polishes)
 end)
 

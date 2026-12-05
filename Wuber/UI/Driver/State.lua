@@ -381,16 +381,17 @@ local function askClose(n)
 	return ok and dlg ~= nil
 end
 
-function D.SetOnline(on)
+-- (2.5.3) waitCrew: open with a short crew, paused for it (only the Clickers tab's "I need clickers" click)
+function D.SetOnline(on, waitCrew)
 	on = on and true or false
 	if not on and IsOpen() and not RaidMode() and D.Role() == "driver" then
 		local n = ridersListed()
 		if n > 0 and askClose(n) then return false end
 	end
-	return setOnline(on)
+	return setOnline(on, waitCrew)
 end
 
-function setOnline(on)
+function setOnline(on, waitCrew)
 	on = on and true or false
 	local c = Char()
 	if not c then return false end
@@ -398,7 +399,7 @@ function setOnline(on)
 	local shiftEnds = not on and IsOpen() and not RaidMode() and D.Role() == "driver"
 	local cut = shiftEnds and cutNow() or nil
 	if type(DR.SetOpen) == "function" then
-		local ok, why = call(DR.SetOpen, on)
+		local ok, why = call(DR.SetOpen, on, on and waitCrew or nil)
 		if on and not ok then
 			if why then toast(D.OPEN_WHY[why] or tostring(why), "warn") end
 			return false

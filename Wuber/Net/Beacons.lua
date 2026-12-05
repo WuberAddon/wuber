@@ -627,18 +627,30 @@ local function recentRiders()
 	return list
 end
 
--- Whether a rider has booked already (no answers to riders who have a ride):
--- they asked us for a ride (R), their ride with us ended paid/done, or they are in our group.
-local function booked(key)
+-- Whether a rider has a ride with us: they asked us for a ride (R) or their ride with us ended
+-- paid/done in the last 10 min (fb.booked), or we accepted their request.
+local function hasRide(key)
 	local at = fb.booked[key]
 	if at and now() - at < NETK.BOOKED_FOR then return true end
 	fb.booked[key] = nil
 	for _, r in ipairs(W.incoming) do
 		if r.buyerKey == key and r.state == "accepted" then return true end
 	end
-	return W.InGroupWith(key)
+	return false
+end
+
+-- Whether a rider has booked already: a ride with us, or they are in our group.
+local function booked(key)
+	return hasRide(key) or W.InGroupWith(key)
 end
 W.RiderBooked = booked
+
+-- Whether a rider who whispered us a Q gets no answer and no pushes. Not the group check: a rider
+-- with a ride under way never sends a Q (W.WhisperRound), so a group member who asks is not riding
+-- with us (a player's own second account, grouped on another layer) and is answered like any rider.
+local function askerBooked(key)
+	return hasRide(key)
+end
 
 -- Q by whisper: a rider who can't hear the channel asks us. Answered with our D by whisper
 -- after a moment (0.3-1.5 s), at most once per rider per 15 s and ten in any 15 s; not at
@@ -647,10 +659,11 @@ W.RiderBooked = booked
 -- apart instead of dropped; one answer per rider per Q (a pending one is not doubled); none
 -- to a rider who has booked, checked again when it goes.)
 local pushPending = {} -- [key] = true: a staggered push to this rider is still to go (tickPush)
-local function heardWhisperPing(addr, key)
+-- (noPush: a Q heard over the guild or group route: answered the same way, but the asker is never put on the push list)
+local function heardWhisperPing(addr, key, noPush)
 	local t = now()
-	fb.riders[key] = { key = key, addr = addr, at = t }
-	if not beaconFor(key) or booked(key) then return end
+	if not noPush then fb.riders[key] = { key = key, addr = addr, at = t } end
+	if not beaconFor(key) or askerBooked(key) then return end
 	if fb.replyPending[key] or pushPending[key] then return end
 	local last = fb.replyAt[key]
 	if last and t - last < NETK.REPLY_QUIET then return end
@@ -668,7 +681,7 @@ local function heardWhisperPing(addr, key)
 	fb.replyPending[key] = true
 	W.After(delay, function()
 		fb.replyPending[key] = nil
-		if booked(key) then return end
+		if askerBooked(key) then return end
 		whisperBeacon(addr, beaconFor(key))
 	end)
 end
@@ -686,7 +699,7 @@ local PUSH_NOW, PUSH_RETRY, PUSH_TRIES = 4, 5, 3
 local function pushOne(r, tries)
 	local b, sent = beaconFor(nil), nil
 	if b then
-		if booked(r.key) then return end
+		if askerBooked(r.key) then return end
 		sent = whisperBeacon(r.addr, b)
 		if sent then fb.replyAt[r.key] = now() end -- just told: a Q from them now needs no answer
 	else
@@ -734,7 +747,7 @@ local function tickPush(b)
 	local list = {}
 	for _, r in ipairs(recentRiders()) do
 		-- (not to a rider who booked, nor one whose answer or push is about to go: one D, not two)
-		if not booked(r.key) and not fb.replyPending[r.key] and not pushPending[r.key] then list[#list + 1] = r end
+		if not askerBooked(r.key) and not fb.replyPending[r.key] and not pushPending[r.key] then list[#list + 1] = r end
 	end
 	pushAll(list)
 end

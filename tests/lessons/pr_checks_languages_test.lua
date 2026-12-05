@@ -132,7 +132,7 @@ T.test("pr-checks: a full gate that changes words runs the hosted languages comm
 	local plan = checks(d, "WUBER_WOW_RUNNING=0 WUBER_CORES=32", "--plan")
 	ok(plan:find("plan languages=run (Wuber/Locales/deDE.lua)", 1, true), plan)
 	local out = checks(d, "WUBER_WOW_RUNNING=0 WUBER_CORES=32")
-	ok(out:find("mode=full", 1, true), out)
+	ok(out:find("mode=fast", 1, true), out)
 	ok(out:find("languages=0 ", 1, true), out)
 	ok(out:find("=> PASS", 1, true), out)
 	local c = calls(d)

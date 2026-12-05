@@ -82,7 +82,7 @@ test("clickers tabs: on by default the Clickers tab shows; off in Settings the b
 	local body = on.W.UI.GetTab("Clickers")
 	ok(body and body:IsVisible(), "its body shows")
 	local texts = H.drawnTextSet and H.drawnTextSet(on) or {}
-	ok(texts["No Warlock is asking for clickers right now."], "the empty board says so")
+	ok(texts["No Warlock is asking for clickers right now. Warlocks: press I need clickers above."], "the empty board says so")
 	T.clean(w)
 end)
 

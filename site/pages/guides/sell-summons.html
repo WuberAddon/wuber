@@ -1,0 +1,52 @@
+<!--meta {"crumbs":[["Guides","guides/"]],"schema":["article"],"og_type":"article","path":"guides/sell-summons/","title":"Warlock summon gold calculator: make gold selling summons","description":"Work out what selling Warlock summons pays per hour with a calculator you fill in, then learn the pricing, crew and timing habits that keep riders coming.","h1":"Make gold selling summons as a Warlock","crumb":"Sell summons for gold"}-->
+<header class="page-head"><div class="wrap narrow">{{crumbs}}<p class="eyebrow">Guide · Drivers</p><h1>Make gold selling summons as a Warlock</h1><p class="lede">Start with the calculator: put in your own price and pace. Then the habits that keep a summoning shift busy, and what Wuber does for you along the way.</p></div></header>
+<div class="wrap narrow prose">
+<section class="tool" id="calc" aria-labelledby="calc-h">
+  <h2 id="calc-h" style="margin-top:0">Summon gold calculator</h2>
+  <p class="muted">Fill in your own numbers. The results are estimates, not promises.</p>
+  <div class="tool-grid">
+    <label>Price per summon, gold<input name="gold" type="number" min="0" step="1" value="0" inputmode="numeric"></label>
+    <label>Price per summon, silver<input name="silver" type="number" min="0" max="99" step="1" value="50" inputmode="numeric"></label>
+    <label>Summons per hour<input name="per" type="number" min="0" step="1" value="10" inputmode="numeric"></label>
+    <label>Hours open<input name="hours" type="number" min="0" step="0.5" value="2" inputmode="decimal"></label>
+    <label>Clickers' share, %<input name="share" type="number" min="0" max="100" step="1" value="0" inputmode="numeric"></label>
+    <label>Tips on top, %<input name="tips" type="number" min="0" max="100" step="1" value="0" inputmode="numeric"></label>
+  </div>
+  <dl class="readout">
+    <div><dt>Gold per hour</dt><dd data-o="hour">about 5g 0s</dd></div>
+    <div><dt>Your part per hour</dt><dd data-o="mine">about 5g 0s</dd></div>
+    <div><dt>Your part this shift</dt><dd data-o="shift">about 10g 0s</dd></div>
+    <div><dt>Soul Shards needed</dt><dd data-o="shards">20</dd></div>
+  </dl>
+  <p class="muted" style="margin:14px 0 0;font-size:.9rem">Each summon uses one Soul Shard. Use your own pace for summons per hour: Wuber's Earnings page shows your real gold per open hour once you've driven a while.</p>
+</section>
+
+<h2 id="price">Pick a price you can defend</h2>
+<p>Look at what other drivers charge for the same place before you set yours. In Wuber, the Ride screen lists every open driver's price, so riders compare at a glance. Being a bit cheaper wins the first rides; being quick and reliable wins the regulars.</p>
+<p>Set the price on the Drive tab ("My price") or from chat with <code>/wuber price 50s</code>. Amounts like <code>1g</code> and <code>1g 50s</code> work too.</p>
+<p>Two settings under Settings, Driving help with hagglers. "Skip requests that offer less than my price" (on by default) ignores public asks and whispers that name a lower price. If you'd rather take some of those rides, turn it off and set "Lowest price I accept".</p>
+
+<h2 id="crew">You need two clickers</h2>
+<p>Ritual of Summoning needs two other group members to click the portal, so a Wuber driver needs two helpers in the group before Open works. Friends, guildmates or your own extra game windows all count. See <a href="{{root}}guides/clickers/">clicking the portal</a> and <a href="{{root}}guides/multibox-summoning/">running your own crew</a>.</p>
+<p>If friends click for you, agree how to split the gold up front. Wuber's end-of-shift card shows a split by clicks or an equal split, and since 2.5.2 each clicker sees their own share on Earnings.</p>
+
+<h2 id="where">Where to stand and when</h2>
+<p>Summon to where riders want to be. Capital cities and the places raids and dungeon groups gather are the usual picks, and you can either summon to "Where I stand" or fix a place by name.</p>
+<p>Let your own numbers decide the hours. Earnings shows gold per open hour for today, 7 days and 30 days, and a Best hours grid of when your rides came in. Under the rider list, "Seen in the last 48 hours" names places where two or more drivers were open.</p>
+<figure><img class="shot" src="{{root}}assets/img/earnings-360.webp" srcset="{{root}}assets/img/earnings-360.webp 360w, {{root}}assets/img/earnings-720.webp 720w" sizes="(max-width: 640px) 70vw, 260px" width="260" height="444" alt="Wuber's Earnings page with the best-hours grid and the fair split for the shift" loading="lazy" decoding="async"><figcaption>Earnings: your best hours and the shift's split.</figcaption></figure>
+
+<h2 id="advertise">Get riders to find you</h2>
+<ul>
+<li><strong>Open in Wuber.</strong> Riders running Wuber see you in their list while you're open.</li>
+<li><strong>Advertise with one click.</strong> The Advertise button posts your advert to trade chat, with your click, as the game requires. Put "Wuber" in a hand-written advert too: Wuber watches chat for it.</li>
+<li><strong>Answer public asks.</strong> With "Whisper back to public requests" on, Wuber whispers someone once when they clearly ask in public chat for a summon to your place. It waits at least an hour before whispering the same person again and never whispers in combat, in a raid, in an instance or during a ride.</li>
+<li><strong>Leave a note.</strong> "Note for riders" (up to 32 letters) shows after your place, such as a line about free rides for guildies.</li>
+</ul>
+<p>Need an advert or a summon macro? The <a href="{{root}}guides/summon-macros/#builder">advert builder</a> writes one with copy buttons.</p>
+
+<h2 id="shift">Running the shift</h2>
+<p>The big button always says what its next click will do: invite, greet, summon, thank or remove from the group. Auto mode invites by itself only when a whisper clearly asks for a ride. Anything it isn't sure about waits in your list as a lead you can click.</p>
+<p>Wuber pauses you while you're away, in an instance or on a flight, and carries on when you're back. "Regulars" can take a percentage off for riders who've had a set number of rides from you.</p>
+<p id="left-early">A rider who joins or is invited, then leaves the group or declines the invite before the summon, stays on a "Left before the summon" card on the Drive tab for 30 minutes. Press Block if you don't want to serve them again (you can undo it under Blocked), or Dismiss to hide the card. Nothing is sent to the rider.</p>
+{{install}}
+</div>
