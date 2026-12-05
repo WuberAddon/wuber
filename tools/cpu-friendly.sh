@@ -4,8 +4,11 @@
 #   It never raises a priority (a process already at idle or below normal is left as it is).
 # - friendly_wow: 0 when the game (Wow.exe, or WUBER_WOW_EXE) is running. Checked at the start and again before each phase.
 #   WUBER_WOW_RUNNING=1 or 0 overrides the check (the tests use it).
-# - friendly_shards N: the shard count to use: never more than 4; while the game runs at most 2, and never more than
-#   half the cores (so the run stays under about half the CPU), at least 1.
+# - friendly_shards N: the shard count a --suite run uses (default 8) when the PC is free: at most 8 and never more than the cores; at most 4
+#   while another full suite holds or waits for the suite lock (friendly_busy); while the game runs at most 2, and never more than
+#   half the cores (so the run stays under about half the CPU), at least 1. Wide mode (--wide, 16 shards) does not come here.
+# - friendly_busy: 0 when another full suite holds or waits for WUBER_SUITE_LOCK (suite_others in tools/suite-guard.sh).
+#   WUBER_SUITE_BUSY=1 or 0 overrides the check (the tests use it).
 # - friendly_beside: 0 when the layout check may run beside the suite (always, unless the game runs on a PC with
 #   fewer than 6 cores: then it runs after the suite, so at most half the cores are busy).
 # Cores: WUBER_CORES, else nproc, else NUMBER_OF_PROCESSORS, else 4.
@@ -29,12 +32,26 @@ friendly_wow() {
   command -v pgrep >/dev/null 2>&1 && pgrep -xi "$exe" >/dev/null 2>&1 && return 0
   return 1
 }
+friendly_busy() {
+  case "${WUBER_SUITE_BUSY:-}" in 1) return 0 ;; 0) return 1 ;; esac
+  [ -n "$WUBER_SUITE_LOCK" ] || return 1
+  if ! declare -F suite_others >/dev/null; then
+    local g; g="$(dirname "${BASH_SOURCE[0]}")/suite-guard.sh"
+    [ -f "$g" ] || return 1
+    . "$g"
+  fi
+  [ "$(suite_others)" -gt 0 ]
+}
 friendly_shards() {
-  local want="${1:-4}" cap=4 half
-  [[ "$want" =~ ^[0-9]+$ ]] && [ "$want" -ge 1 ] || want=4
+  local want="${1:-8}" cap=8 half cores
+  [[ "$want" =~ ^[0-9]+$ ]] && [ "$want" -ge 1 ] || want=8
+  cores=$(friendly_cores)
   if friendly_wow; then
-    half=$(( $(friendly_cores) / 2 )); [ "$half" -lt 1 ] && half=1
+    half=$(( cores / 2 )); [ "$half" -lt 1 ] && half=1
     cap=2; [ "$half" -lt "$cap" ] && cap="$half"
+  else
+    friendly_busy && cap=4
+    [ "$cores" -lt "$cap" ] && cap="$cores"
   fi
   [ "$want" -gt "$cap" ] && want="$cap"
   echo "$want"
@@ -59,7 +76,8 @@ friendly_beside() {
 friendly_note() {
   local phase="$1"
   if friendly_wow; then echo "pr-checks: cpu ($phase): Wow.exe running: at most $(friendly_shards 4) shards, below-normal priority"
-  else echo "pr-checks: cpu ($phase): game not running: at most 4 shards, below-normal priority"; fi
+  elif friendly_busy; then echo "pr-checks: cpu ($phase): game not running, another suite holds the suite lock: at most $(friendly_shards 8) shards, below-normal priority"
+  else echo "pr-checks: cpu ($phase): game not running: at most $(friendly_shards 8) shards, below-normal priority"; fi
 }
 friendly_lower() {
   local here="${1:-$(dirname "${BASH_SOURCE[0]}")}" wp=""
