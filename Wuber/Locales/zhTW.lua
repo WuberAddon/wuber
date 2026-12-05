@@ -376,6 +376,7 @@ L["Wuber summons to %s"] = "Wuber 召喚前往 %s"
 -- Net/Clickers.lua (not converted yet)
 L["Mode"] = "模式"
 L["Busy"] = "忙碌"
+-- L["Roster"] = "Roster"
 -- L["Opt"] = "Opt"
 
 -- Theme/Tokens.lua
@@ -598,8 +599,8 @@ L["Free only"] = "僅限可用"
 L["Drivers set their own price and note. Wuber can't check them."] = "司機自訂價格與備註。Wuber 無法查核。"
 L["Seen in the last 48 hours:"] = "過去 48 小時內出現："
 L["Sort the list"] = "排序清單"
-L["Price: open drivers first, then busy, then paused; the cheapest first within each. Ready now: the same, but among busy drivers the shortest queue comes first."] = "價格：先開放、再忙碌、最後暫停的司機；各組內由最便宜排起。可立即出發：同上，但忙碌的司機中排隊最短者優先。"
 L["Best: drivers who can summon you now come first, then the quickest and cheapest."] = "最佳：先列現在就能召喚你的司機，接著是最快、最便宜的。"
+L["Price: open drivers first, then busy, then paused; the cheapest first within each. Ready now: the same, but among busy drivers the shortest queue comes first."] = "價格：先開放、再忙碌、最後暫停的司機；各組內由最便宜排起。可立即出發：同上，但忙碌的司機中排隊最短者優先。"
 L["Show only drivers who are open, with nobody waiting and room in their group. Wuber does not keep this switch for next time."] = "只顯示開放中、無人等候且小隊仍有空位的司機。Wuber 不會保留此開關到下次。"
 L["Listings are not checked"] = "刊登內容未經查核"
 L["Each driver sets their own price and note. Wuber shows what they send and cannot check it. You pay in the trade window, after the summon."] = "每位司機自訂價格與備註。Wuber 只顯示他們送出的內容，無法查核。你在召喚後的交易視窗中付款。"
@@ -1310,11 +1311,9 @@ L["invite group party join accept"] = "邀請 小隊 隊伍 加入 接受 invite
 L["Leave the group after the ride"] = "行程後離開小隊"
 L["group party leave quit"] = "小隊 隊伍 離開 退出"
 L["Show sellers heard in chat (preview)"] = "顯示聊天中聽到的賣家（預覽）"
-L["Share drivers with my guild and group"] = "與我的公會和隊伍分享司機"
-L["Hidden messages ask your guild and group which Wuber drivers they know. Nothing shows in chat."] = "隱藏訊息會詢問你的公會和隊伍認識哪些Wuber司機。聊天中不會顯示任何內容。"
-L["Wuber sends your guild, and your group when strangers are in it, one small hidden message about every 10 minutes: a question about which Wuber drivers they know, or the names of drivers you heard yourself. Drivers who hear the question answer you by whisper. Names you hear this way show only once each driver answers. Nothing shows in chat, and nothing is sent in combat or in an instance. Off: nothing is sent or answered this way."] = "Wuber 大約每10分鐘向你的公會發送一則隱藏的小訊息；隊伍中有陌生人時也會向隊伍發送：詢問他們認識哪些Wuber司機，或告知你親耳聽到的司機名字。聽到詢問的司機會透過密語回覆你。以這種方式聽到的名字，只有在對應司機回覆後才會顯示。聊天中不會顯示任何內容，戰鬥中和副本裡不會發送任何訊息。關閉：不會以這種方式發送或回覆任何訊息。"
-L["share guild group party raid drivers hidden messages ask friends"] = "分享 公會 隊伍 團隊 司機 隱藏 訊息 詢問 朋友"
 L["heard chat sellers selling summon trade public warlock list whisper"] = "聽到 聊天 賣家 販售 召喚 交易 公開 術士 名單 密語"
+L["Share drivers with my guild and group"] = "與我的公會和隊伍分享司機"
+L["share guild group party raid drivers hidden messages ask friends"] = "分享 公會 隊伍 團隊 司機 隱藏 訊息 詢問 朋友"
 L["Flight offers"] = "飛行優惠"
 L["flight master tip flying flight path bird skip gryphon wyvern taxi"] = "飛行管理員 提示 飛行 飛行路線 鳥 略過 獅鷲 雙足飛龍 飛龍 計程車"
 L["Favourite drivers online"] = "最愛的司機上線"
@@ -1566,6 +1565,8 @@ L["A card with your last week, on your first login each Monday."] = "每週一�
 L["On your first login after Monday 00:00, shows a card with your last week: rides, time saved, top driver and medals, and for drivers summons, riders served and title progress. Never in combat or in an instance. Nothing is sent. Off: no card; Show my week on the Trips tab still works."] = "星期一 00:00 之後首次登入時，顯示一張你上週的卡片：旅程、節省的時間、最常搭乘的司機和獎章；司機還有召喚、服務的乘客和頭銜進度。戰鬥中或副本內絕不顯示。不會傳送任何內容。關閉：沒有卡片；「旅程」分頁中的「查看我的一週」仍然可用。"
 L["List players who offer a summon in public chat. They are not Wuber drivers."] = "列出在公開聊天提供召喚的玩家。他們不是 Wuber 司機。"
 L["Lists players who offer a summon in public chat you can already see, even if they don't use Wuber. They are not Wuber drivers and Wuber can't check them. Nothing about them is saved or sent. A row lasts 5 minutes. Off: nothing is listed."] = "列出在你已看得到的公開聊天中提供召喚的玩家，即使他們不使用 Wuber。他們不是 Wuber 司機，Wuber 無法查核。不會儲存或送出關於他們的任何資料。每列保留 5 分鐘。關閉：不列出任何人。"
+L["Hidden messages ask your guild and group which Wuber drivers they know. Nothing shows in chat."] = "隱藏訊息會詢問你的公會和隊伍認識哪些Wuber司機。聊天中不會顯示任何內容。"
+L["Wuber sends your guild, and your group when strangers are in it, one small hidden message about every 10 minutes: a question about which Wuber drivers they know, or the names of drivers you heard yourself. Drivers who hear the question answer you by whisper. Names you hear this way show only once each driver answers. Nothing shows in chat, and nothing is sent in combat or in an instance. Off: nothing is sent or answered this way."] = "Wuber 大約每10分鐘向你的公會發送一則隱藏的小訊息；隊伍中有陌生人時也會向隊伍發送：詢問他們認識哪些Wuber司機，或告知你親耳聽到的司機名字。聽到詢問的司機會透過密語回覆你。以這種方式聽到的名字，只有在對應司機回覆後才會顯示。聊天中不會顯示任何內容，戰鬥中和副本裡不會發送任何訊息。關閉：不會以這種方式發送或回覆任何訊息。"
 L["A tab of Warlocks who need people to click their portal."] = "需要人點擊傳送門的術士分頁。"
 L["Show the Clickers board"] = "顯示點擊者看板"
 L["Shows the Clickers tab: Warlocks who can't summon yet because they need people to click their portal. You can offer to click for one. They are not drivers you can book. Off: no tab, nothing is kept."] = "顯示點擊者分頁：因需要人點擊傳送門而暫時無法召喚的術士。你可以向其中一位提議點擊。他們不是可預約的司機。關閉：沒有分頁，也不保存任何內容。"
@@ -2190,6 +2191,9 @@ L["Whispers go in the chat box: Enter sends each one."] = "密語放在聊天框
 L["Whispers are off: riders are told nothing."] = "密語已關閉：不通知乘客。"
 L["Another addon now drives for Wuber: your driving is closed."] = "另一個插件現在替 Wuber 駕駛：你的駕駛已關閉。"
 
+-- Drive/Ready.lua (not converted yet)
+L["blocked by hand"] = "手動封鎖"
+
 -- Drive/Raid.lua
 L["Make or join a raid first."] = "請先建立或加入團隊。"
 L["You need lead or assist"] = "你需要隊長或助理權限"
@@ -2612,7 +2616,6 @@ L["stations Orgrimmar off"] = "stations Orgrimmar off"
 L["summoners Bea Jones, Cal Brown"] = "summoners Bea Jones, Cal Brown"
 L["summoners clear"] = "summoners clear"
 L["add <name>"] = "add <名稱>"
-L["blocked by hand"] = "手動封鎖"
 
 -- UI/Driver/State.lua
 L["Choose who summons first: a Warlock has to cast"] = "請先選擇誰召喚：必須由術士施法"
@@ -2832,9 +2835,6 @@ L["Won't be served again. Undo it in Blocked."] = "不會再服務。可在「�
 L["Dismiss"] = "忽略"
 L["Hide this card without blocking."] = "隱藏此卡片而不封鎖。"
 L["left after the summon, unpaid · owes %s"] = "召喚後離開，未付款 · 欠 %s"
-L["Left before the summon"] = "召喚前離開"
-L["left the group before the summon"] = "召喚前離開了小隊"
-L["declined the invite before the summon"] = "召喚前拒絕了邀請"
 L["PvP nearby"] = "附近有 PvP"
 L["Your crew fought enemy players %d min ago."] = "你的車隊在 %d 分鐘前與敵方玩家交戰。"
 L["Your crew fought enemy players a few minutes ago."] = "你的車隊在幾分鐘前與敵方玩家交戰。"
@@ -2873,6 +2873,9 @@ L["The community's member list helps riders on other realm copies find you (Guil
 L["Its member list helps riders find you across realms."] = "其成員名單能幫助乘客跨伺服器找到你。"
 L["Open Guild & Communities (J) to accept"] = "開啟公會與社群（J）來接受"
 L["Blocked (%d)"] = "已封鎖（%d）"
+L["Left before the summon"] = "召喚前離開"
+L["declined the invite before the summon"] = "召喚前拒絕了邀請"
+L["left the group before the summon"] = "召喚前離開了小隊"
 L["Your old addon is driving"] = "你的舊插件正在駕駛"
 L["Your old addon answers Wuber requests until you switch it off."] = "你的舊插件會回應 Wuber 請求，直到你把它關閉。"
 L["Driving with %s"] = "使用 %s 駕駛"
@@ -3519,13 +3522,6 @@ L["Players with the Clickers board see that you need clickers. Riders don't see 
 L["Offers to click"] = "點擊提議"
 L["Add to crew"] = "加入車隊"
 L["wants to click"] = "想要點擊"
-L["needs %d clicker"] = "需要 %d 名點擊者"
-L["needs %d clickers"] = "需要 %d 名點擊者"
-L["suggested split: equal shares"] = "建議分帳：平均分配"
-L["suggested split: clickers share %d%%"] = "建議分帳：點擊者共分 %d%%"
-L["Sends them a crew offer. They tap Yes in their Wuber."] = "向對方送出車隊邀請。對方在自己的 Wuber 中點擊「是」。"
-L["Wuber: suggested share for %s so far: %s"] = "Wuber：%s 目前的建議分帳：%s"
--- (2.5.3) the Clickers tab's cards
 L["Need clickers yourself?"] = "你自己需要點擊者嗎？"
 L["I need clickers"] = "我需要點擊者"
 L["You show on other players' Clickers tab. Riders see you once 2 clickers are in your group."] = "其他玩家的點擊者分頁上， 會顯示你。 你的隊伍裡有 2 名點擊者後， 乘客就看得到你。"
@@ -3535,6 +3531,15 @@ L["Happy to click for Warlocks?"] = "願意幫術士點擊嗎？"
 L["I can click"] = "我可以點擊"
 L["Press I can click and Warlocks who need clickers see you and your zone for 30 minutes."] = "按下「我可以點擊」後， 30 分鐘內， 需要點擊者的術士看得到你和你所在的區域。"
 L["Warlocks who need clickers see you and your zone. If one adds you, accept the crew offer in your Wuber."] = "需要點擊者的術士， 看得到你和你所在的區域。 如果有人加入你， 請在你的 Wuber 中接受車隊邀請。"
+L["needs %d clicker"] = "需要 %d 名點擊者"
+L["needs %d clickers"] = "需要 %d 名點擊者"
+L["suggested split: equal shares"] = "建議分帳：平均分配"
+L["suggested split: clickers share %d%%"] = "建議分帳：點擊者共分 %d%%"
+L["Sends them a crew offer. They tap Yes in their Wuber."] = "向對方送出車隊邀請。對方在自己的 Wuber 中點擊「是」。"
+L["Wuber: suggested share for %s so far: %s"] = "Wuber：%s 目前的建議分帳：%s"
+
+-- UI/Clickers.lua (not converted yet)
+-- L["Lock"] = "Lock"
 
 -- FX/Nameplates.lua
 L["Your founder's crown. It shows on your card, pin and over your head by itself; it can't be picked or given to anyone else."] = "你的創始人皇冠。它會自動顯示在你的卡片、標記與頭上；不能選擇，也不能給任何其他人。"
@@ -3704,6 +3709,10 @@ L["%s is out of stock"] = "%s 沒有存貨了"
 L["%s in %s"] = "%s（%s）"
 L["Fee: %s"] = "費用：%s"
 
+-- Eats/Handover.lua
+L["Right-click %s's portrait, then Trade."] = "右鍵點擊%s的頭像，然後選擇交易。"
+L["Type %s"] = "輸入 %s"
+
 -- UI/Eats/Card.lua
 L["Details"] = "詳細資料"
 L["Thirsty? A Mage can bring it."] = "渴了嗎？法師可以給你送來。"
@@ -3738,6 +3747,16 @@ L["Too many orders. Try again in a few minutes."] = "訂單太多。請幾分鐘
 L["The game didn't say which zone you're in"] = "遊戲沒有告知你所在的區域"
 L["That Mage isn't delivering any more"] = "那位法師已不再外送"
 L["Rank %d"] = "等級 %d"
+
+-- UI/Eats/Handover.lua
+L["Open trade"] = "開啟交易"
+L["Get close first"] = "請先靠近"
+L["The game refused the trade"] = "遊戲拒絕了這次交易"
+L["I got it"] = "我收到了"
+L["Rate your delivery"] = "為這次外送評分"
+L["Order again"] = "再次下單"
+L["Quick delivery"] = "送得快"
+L["Friendly Mage"] = "友善的法師"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " （那裡的人還不夠點擊傳送門）。"

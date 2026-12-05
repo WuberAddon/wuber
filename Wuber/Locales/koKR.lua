@@ -376,6 +376,7 @@ L["Wuber summons to %s"] = "Wuber 소환: %s"
 -- Net/Clickers.lua (not converted yet)
 L["Mode"] = "모드"
 L["Busy"] = "바쁨"
+-- L["Roster"] = "Roster"
 -- L["Opt"] = "Opt"
 
 -- Theme/Tokens.lua
@@ -598,8 +599,8 @@ L["Free only"] = "가능한 기사만"
 L["Drivers set their own price and note. Wuber can't check them."] = "기사가 가격과 메모를 직접 정합니다. Wuber는 확인할 수 없습니다."
 L["Seen in the last 48 hours:"] = "최근 48시간 내에 목격된 곳:"
 L["Sort the list"] = "목록 정렬"
-L["Price: open drivers first, then busy, then paused; the cheapest first within each. Ready now: the same, but among busy drivers the shortest queue comes first."] = "가격: 예약 가능한 기사가 먼저, 다음은 바쁜 기사, 그다음은 쉬는 기사 순이며 각각 가장 저렴한 기사가 먼저입니다. 바로 가능: 같은 순서이지만 바쁜 기사 중에서는 대기열이 가장 짧은 기사가 먼저입니다."
 L["Best: drivers who can summon you now come first, then the quickest and cheapest."] = "추천: 지금 바로 소환해 줄 수 있는 기사가 먼저이고, 그다음은 가장 빠르고 저렴한 기사 순입니다."
+L["Price: open drivers first, then busy, then paused; the cheapest first within each. Ready now: the same, but among busy drivers the shortest queue comes first."] = "가격: 예약 가능한 기사가 먼저, 다음은 바쁜 기사, 그다음은 쉬는 기사 순이며 각각 가장 저렴한 기사가 먼저입니다. 바로 가능: 같은 순서이지만 바쁜 기사 중에서는 대기열이 가장 짧은 기사가 먼저입니다."
 L["Show only drivers who are open, with nobody waiting and room in their group. Wuber does not keep this switch for next time."] = "예약 가능하고 대기자가 없으며 파티에 자리가 있는 기사만 표시합니다. 이 설정은 다음에 유지되지 않습니다."
 L["Listings are not checked"] = "등록 정보는 확인되지 않습니다"
 L["Each driver sets their own price and note. Wuber shows what they send and cannot check it. You pay in the trade window, after the summon."] = "각 기사가 가격과 메모를 직접 정하며, Wuber는 받은 내용을 그대로 보여 줄 뿐 확인할 수 없습니다. 소환이 끝난 뒤 거래창에서 지불합니다."
@@ -1310,11 +1311,9 @@ L["invite group party join accept"] = "초대 파티 합류 수락 invite"
 L["Leave the group after the ride"] = "탑승 후 파티 나가기"
 L["group party leave quit"] = "파티 나가기 탈퇴 group"
 L["Show sellers heard in chat (preview)"] = "채팅에서 확인된 판매자 표시 (미리보기)"
-L["Share drivers with my guild and group"] = "내 길드와 파티에 기사 공유"
-L["Hidden messages ask your guild and group which Wuber drivers they know. Nothing shows in chat."] = "숨겨진 메시지로 길드와 파티에 아는 Wuber 기사가 누구인지 묻습니다. 채팅에는 아무것도 표시되지 않습니다."
-L["Wuber sends your guild, and your group when strangers are in it, one small hidden message about every 10 minutes: a question about which Wuber drivers they know, or the names of drivers you heard yourself. Drivers who hear the question answer you by whisper. Names you hear this way show only once each driver answers. Nothing shows in chat, and nothing is sent in combat or in an instance. Off: nothing is sent or answered this way."] = "Wuber는 길드에, 그리고 낯선 사람이 있는 파티에 약 10분마다 작은 숨겨진 메시지를 하나 보냅니다. 아는 Wuber 기사가 누구인지 묻는 질문이거나, 직접 들은 기사의 이름입니다. 질문을 들은 기사는 귓속말로 답합니다. 이렇게 들은 이름은 해당 기사가 답한 뒤에야 표시됩니다. 채팅에는 아무것도 표시되지 않으며, 전투 중이나 던전 안에서는 아무것도 보내지 않습니다. 끔: 이 방법으로는 아무것도 보내거나 답하지 않습니다."
-L["share guild group party raid drivers hidden messages ask friends"] = "공유 길드 파티 공격대 기사 숨겨진 메시지 묻기 친구 share guild group drivers"
 L["heard chat sellers selling summon trade public warlock list whisper"] = "채팅 판매자 판매 소환 거래 공개 흑마법사 목록 귓속말"
+L["Share drivers with my guild and group"] = "내 길드와 파티에 기사 공유"
+L["share guild group party raid drivers hidden messages ask friends"] = "공유 길드 파티 공격대 기사 숨겨진 메시지 묻기 친구 share guild group drivers"
 L["Flight offers"] = "비행 제안"
 L["flight master tip flying flight path bird skip gryphon wyvern taxi"] = "비행 조련사 팁 비행 경로 건너뛰기 그리핀 와이번 택시 flight"
 L["Favourite drivers online"] = "즐겨찾는 기사 접속"
@@ -1566,6 +1565,8 @@ L["A card with your last week, on your first login each Monday."] = "매주 월�
 L["On your first login after Monday 00:00, shows a card with your last week: rides, time saved, top driver and medals, and for drivers summons, riders served and title progress. Never in combat or in an instance. Nothing is sent. Off: no card; Show my week on the Trips tab still works."] = "월요일 00:00 이후 첫 접속 때 지난주를 담은 카드를 보여 줍니다: 탑승, 절약한 시간, 가장 많이 탄 기사와 메달, 기사라면 소환, 태운 승객과 칭호 진행도. 전투 중이나 인스턴스 안에서는 절대 표시하지 않습니다. 아무것도 전송하지 않습니다. 끄면: 카드 없음, 이동 기록 탭의 이번 주 보기는 계속 작동합니다."
 L["List players who offer a summon in public chat. They are not Wuber drivers."] = "공개 대화에서 소환을 제안하는 플레이어를 목록에 표시합니다. Wuber 기사가 아닙니다."
 L["Lists players who offer a summon in public chat you can already see, even if they don't use Wuber. They are not Wuber drivers and Wuber can't check them. Nothing about them is saved or sent. A row lasts 5 minutes. Off: nothing is listed."] = "이미 볼 수 있는 공개 대화에서 소환을 제안하는 플레이어를 Wuber를 쓰지 않아도 목록에 표시합니다. Wuber 기사가 아니며 Wuber가 확인할 수 없습니다. 이들에 대한 정보는 저장하거나 보내지 않습니다. 줄은 5분간 유지됩니다. 끔: 아무것도 표시하지 않습니다."
+L["Hidden messages ask your guild and group which Wuber drivers they know. Nothing shows in chat."] = "숨겨진 메시지로 길드와 파티에 아는 Wuber 기사가 누구인지 묻습니다. 채팅에는 아무것도 표시되지 않습니다."
+L["Wuber sends your guild, and your group when strangers are in it, one small hidden message about every 10 minutes: a question about which Wuber drivers they know, or the names of drivers you heard yourself. Drivers who hear the question answer you by whisper. Names you hear this way show only once each driver answers. Nothing shows in chat, and nothing is sent in combat or in an instance. Off: nothing is sent or answered this way."] = "Wuber는 길드에, 그리고 낯선 사람이 있는 파티에 약 10분마다 작은 숨겨진 메시지를 하나 보냅니다. 아는 Wuber 기사가 누구인지 묻는 질문이거나, 직접 들은 기사의 이름입니다. 질문을 들은 기사는 귓속말로 답합니다. 이렇게 들은 이름은 해당 기사가 답한 뒤에야 표시됩니다. 채팅에는 아무것도 표시되지 않으며, 전투 중이나 던전 안에서는 아무것도 보내지 않습니다. 끔: 이 방법으로는 아무것도 보내거나 답하지 않습니다."
 L["A tab of Warlocks who need people to click their portal."] = "자신의 차원문을 클릭해 줄 사람이 필요한 흑마법사 탭입니다."
 L["Show the Clickers board"] = "클릭 도우미 게시판 표시"
 L["Shows the Clickers tab: Warlocks who can't summon yet because they need people to click their portal. You can offer to click for one. They are not drivers you can book. Off: no tab, nothing is kept."] = "클릭 도우미 탭을 표시합니다. 차원문을 클릭해 줄 사람이 필요해 아직 소환할 수 없는 흑마법사 목록입니다. 한 명에게 클릭을 제안할 수 있습니다. 예약할 수 있는 기사가 아닙니다. 끄면 탭이 없어지고 아무것도 저장되지 않습니다."
@@ -2190,6 +2191,9 @@ L["Whispers go in the chat box: Enter sends each one."] = "귓속말은 대화�
 L["Whispers are off: riders are told nothing."] = "귓속말 끔: 승객에게 아무것도 알리지 않습니다."
 L["Another addon now drives for Wuber: your driving is closed."] = "이제 다른 애드온이 Wuber 운행을 맡습니다: 내 운행은 닫혔습니다."
 
+-- Drive/Ready.lua (not converted yet)
+L["blocked by hand"] = "직접 차단함"
+
 -- Drive/Raid.lua
 L["Make or join a raid first."] = "먼저 공격대를 만들거나 들어가세요."
 L["You need lead or assist"] = "리더 또는 보조 권한이 필요합니다"
@@ -2612,7 +2616,6 @@ L["stations Orgrimmar off"] = "stations Orgrimmar off"
 L["summoners Bea Jones, Cal Brown"] = "summoners Bea Jones, Cal Brown"
 L["summoners clear"] = "summoners clear"
 L["add <name>"] = "add <name>"
-L["blocked by hand"] = "직접 차단함"
 
 -- UI/Driver/State.lua
 L["Choose who summons first: a Warlock has to cast"] = "먼저 소환할 사람을 고르세요: 흑마법사가 시전해야 합니다"
@@ -2832,9 +2835,6 @@ L["Won't be served again. Undo it in Blocked."] = "다시는 서비스하지 않
 L["Dismiss"] = "닫기"
 L["Hide this card without blocking."] = "차단하지 않고 이 카드를 숨깁니다."
 L["left after the summon, unpaid · owes %s"] = "소환 후 이탈, 미지불 · 미지불 %s"
-L["Left before the summon"] = "소환 전에 떠남"
-L["left the group before the summon"] = "소환 전에 파티를 나감"
-L["declined the invite before the summon"] = "소환 전에 초대를 거절함"
 L["PvP nearby"] = "근처 PvP"
 L["Your crew fought enemy players %d min ago."] = "내 크루가 %d분 전에 적 플레이어와 교전했습니다."
 L["Your crew fought enemy players a few minutes ago."] = "내 크루가 몇 분 전에 적 플레이어와 교전했습니다."
@@ -2873,6 +2873,9 @@ L["The community's member list helps riders on other realm copies find you (Guil
 L["Its member list helps riders find you across realms."] = "회원 목록은 승객이 서버를 넘어 나를 찾는 데 도움이 됩니다."
 L["Open Guild & Communities (J) to accept"] = "수락하려면 길드 및 커뮤니티(J)를 여세요"
 L["Blocked (%d)"] = "차단됨 (%d)"
+L["Left before the summon"] = "소환 전에 떠남"
+L["declined the invite before the summon"] = "소환 전에 초대를 거절함"
+L["left the group before the summon"] = "소환 전에 파티를 나감"
 L["Your old addon is driving"] = "이전 애드온이 운행 중입니다"
 L["Your old addon answers Wuber requests until you switch it off."] = "이전 애드온이 끌 때까지 Wuber 요청에 답합니다."
 L["Driving with %s"] = "%s와 함께 운행"
@@ -3519,13 +3522,6 @@ L["Players with the Clickers board see that you need clickers. Riders don't see 
 L["Offers to click"] = "클릭 제안 목록"
 L["Add to crew"] = "크루에 추가"
 L["wants to click"] = "클릭하고 싶어 함"
-L["needs %d clicker"] = "클릭 도우미 %d명 필요"
-L["needs %d clickers"] = "클릭 도우미 %d명 필요"
-L["suggested split: equal shares"] = "추천 분배: 균등 분배"
-L["suggested split: clickers share %d%%"] = "추천 분배: 클릭 도우미 몫 %d%%"
-L["Sends them a crew offer. They tap Yes in their Wuber."] = "크루 제안을 보냅니다. 상대는 자신의 Wuber에서 예를 누릅니다."
-L["Wuber: suggested share for %s so far: %s"] = "Wuber: 지금까지 %s의 추천 몫: %s"
--- (2.5.3) the Clickers tab's cards
 L["Need clickers yourself?"] = "직접 클릭 도우미가 필요한가요?"
 L["I need clickers"] = "도우미가 필요해요"
 L["You show on other players' Clickers tab. Riders see you once 2 clickers are in your group."] = "다른 플레이어의 도우미 탭에 표시됩니다. 파티에 클릭 도우미가 2명 모이면 승객에게 보입니다."
@@ -3535,6 +3531,15 @@ L["Happy to click for Warlocks?"] = "흑마법사를 위해 클릭해 줄 수 �
 L["I can click"] = "클릭할 수 있어요"
 L["Press I can click and Warlocks who need clickers see you and your zone for 30 minutes."] = "클릭할 수 있어요를 누르면 도우미가 필요한 흑마법사에게 30분 동안 나와 내 지역이 보입니다."
 L["Warlocks who need clickers see you and your zone. If one adds you, accept the crew offer in your Wuber."] = "도우미가 필요한 흑마법사에게 나와 내 지역이 보입니다. 누군가 추가하면 내 Wuber에서 크루 제안을 수락하세요."
+L["needs %d clicker"] = "클릭 도우미 %d명 필요"
+L["needs %d clickers"] = "클릭 도우미 %d명 필요"
+L["suggested split: equal shares"] = "추천 분배: 균등 분배"
+L["suggested split: clickers share %d%%"] = "추천 분배: 클릭 도우미 몫 %d%%"
+L["Sends them a crew offer. They tap Yes in their Wuber."] = "크루 제안을 보냅니다. 상대는 자신의 Wuber에서 예를 누릅니다."
+L["Wuber: suggested share for %s so far: %s"] = "Wuber: 지금까지 %s의 추천 몫: %s"
+
+-- UI/Clickers.lua (not converted yet)
+-- L["Lock"] = "Lock"
 
 -- FX/Nameplates.lua
 L["Your founder's crown. It shows on your card, pin and over your head by itself; it can't be picked or given to anyone else."] = "내 창립자 왕관입니다. 카드, 핀, 머리 위에 저절로 표시되며, 고르거나 다른 사람에게 줄 수 없습니다."
@@ -3704,6 +3709,10 @@ L["%s is out of stock"] = "%s 님의 재고가 없습니다"
 L["%s in %s"] = "%s (%s)"
 L["Fee: %s"] = "요금: %s"
 
+-- Eats/Handover.lua
+L["Right-click %s's portrait, then Trade."] = "%s의 초상화를 오른쪽 클릭한 뒤 거래를 누르세요."
+L["Type %s"] = "%s 입력하세요"
+
 -- UI/Eats/Card.lua
 L["Details"] = "자세히"
 L["Thirsty? A Mage can bring it."] = "목마르세요? 마법사가 가져다줄 수 있어요."
@@ -3738,6 +3747,16 @@ L["Too many orders. Try again in a few minutes."] = "주문이 너무 많습니�
 L["The game didn't say which zone you're in"] = "게임이 현재 지역을 알려 주지 않았습니다"
 L["That Mage isn't delivering any more"] = "그 마법사는 더 이상 배달하지 않습니다"
 L["Rank %d"] = "등급 %d"
+
+-- UI/Eats/Handover.lua
+L["Open trade"] = "거래 열기"
+L["Get close first"] = "먼저 가까이 가세요"
+L["The game refused the trade"] = "게임이 거래를 거부했습니다"
+L["I got it"] = "받았어요"
+L["Rate your delivery"] = "배달을 평가하세요"
+L["Order again"] = "다시 주문"
+L["Quick delivery"] = "빠른 배달"
+L["Friendly Mage"] = "친절한 마법사"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (그곳에 차원문을 클릭할 사람이 아직 부족합니다)."
