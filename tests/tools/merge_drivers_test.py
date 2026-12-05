@@ -141,7 +141,8 @@ class Recorded(unittest.TestCase):
         extra = set(dh) - set(dg)
         self.assertEqual(len(extra), 3, sorted(extra))
         self.assertFalse(extra & (set(do) | set(dt)))
-        self.assertLessEqual(cg, min(co, ct), "the ratchet is never raised by a merge")
+        _, cb, _ = D.parse_coverage(c["base"])
+        self.assertLessEqual(cg, cb + max(co - cb, 0) + max(ct - cb, 0), "never above what the two sides allowed together")
         self.assertLessEqual(ch, cg, "the hand regeneration only lowered it further (tools/premerge.py lowers it the same way)")
 
 
@@ -161,10 +162,14 @@ class Rules(unittest.TestCase):
         with self.assertRaises(D.Unsure):
             D.merge_fit_known(self.BASE_KNOWN, self.BASE_KNOWN + "x = 1\n", self.BASE_KNOWN)
 
-    def test_coverage_both_lowered_takes_the_lower(self):
+    def test_coverage_count(self):
         b = "# h\ncount\t10\ndrawn\ta\n"
-        self.assertIn("count\t7\n", D.merge_fit_coverage(b, b.replace("10", "8"), b.replace("10", "7")))
+        self.assertIn("count\t7\n", D.merge_fit_coverage(b, b.replace("10", "8"), b.replace("10", "7")), "both lowered: the lower")
         self.assertIn("count\t12\n", D.merge_fit_coverage(b, b, b.replace("10", "12")), "one side's own change is kept as it is")
+        # both raised (each for its own new keys): the base plus both rises, as the hand fix of the weekly recap branch
+        # did on 5 Dec (base 1836, sides 1842 and 1838, merged tree 1844 uncovered)
+        self.assertEqual(D.merged_count(1836, 1842, 1838), 1844)
+        self.assertEqual(D.merged_count(10, 12, 9), 11, "a rise and a fall")
 
     def test_times_bad_line_is_unsure(self):
         with self.assertRaises(D.Unsure):

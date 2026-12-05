@@ -15,7 +15,8 @@ Kinds:
                 either side added stays, an entry either side took off goes (the list only shrinks: taking an entry off
                 means it was fixed). The comment header merges like text; a header conflict is not resolved.
   fit-coverage  tests/locale/fit_coverage.txt: "drawn" lines three-way (sorted, byte order, as the test writes them);
-                the "count" ratchet takes the changed side, and the LOWER of the two when both changed (never raised).
+                the "count" ratchet: the base plus each side's own rise, the larger fall once (both lowered: the
+                lower); never above what the two sides allowed together.
                 tools/premerge.py then recomputes the file with its own tool when it can.
   fit-known-fixup <fit_known.lua> <report>   (not a git driver; tools/premerge.py) apply a languages pass's report on
                 the merged tree: entries that now fit are taken off, entries whose source line moved are rekeyed.
@@ -280,6 +281,14 @@ def parse_coverage(text):
     return header, count, drawn
 
 
+def merged_count(cb, co, ct):
+    """The ratchet after a merge: the base plus each side's own rise (each was allowed in its own pull request, for
+    keys it added); a fall counts once, the larger one. Never above what the two sides allowed together, so a merge
+    adds no allowance of its own; tools/premerge.py then lowers it to what the merged tree really has."""
+    do, dt = co - cb, ct - cb
+    return cb + max(do, 0) + max(dt, 0) + min(do, dt, 0)
+
+
 def merge_fit_coverage(base, ours, theirs):
     hb, cb, db = parse_coverage(base)
     ho, co, do = parse_coverage(ours)
@@ -288,12 +297,7 @@ def merge_fit_coverage(base, ours, theirs):
     if header is None:
         # only the "<n> keys in all" total differs: it is rewritten by the next regeneration; take theirs
         header = "\n".join(ht) + "\n"
-    if co == cb:
-        count = ct
-    elif ct == cb:
-        count = co
-    else:
-        count = min(co, ct)
+    count = merged_count(cb, co, ct)
     sb, so, st = set(db), set(do), set(dt)
     keep = three_way_keys(sb, so, st)
     drawn = sorted((k for k in so | st if keep(k)), key=lambda s: s.encode("utf-8"))

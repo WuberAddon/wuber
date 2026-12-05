@@ -21,7 +21,8 @@ tests/locale/fit_coverage.txt: .gitattributes and tools/merge-drivers/README.md)
                         and must pass
        fit_coverage.txt the coverage test ("text fit coverage"); when it passes and says the count fell, the count is
                         lowered; when it fails, the drawn keys are recollected (layout-check --quick --collect-labels) and
-                        the count recomputed, which may never rise above what the merge gave: else NEEDS A PERSON
+                        the count recomputed, which may never rise above what the driver allowed (the two sides'
+                        allowances together): else NEEDS A PERSON
        test-times.txt   nothing (a plan; the next full refresh rewrites it)
      and commits the result as its own commit on top of the merge
   6. checks: no conflict markers in the driver files; lua5.1 tests/run.lua "text fit" when a fit file was merged;
@@ -194,7 +195,7 @@ def regen_coverage(wt, tmp):
     now = read_count(path)
     if now is None or now > merged:
         merge_driver.write(path, keep)
-        raise Stop(2, "the merged tree leaves %s keys uncovered, more than the %d either side allowed: show the new keys on a shot or in a slot"
+        raise Stop(2, "the merged tree leaves %s keys uncovered, more than the %d the two sides allowed together: show the new keys on a shot or in a slot"
                    % (now, merged))
     say("fit_coverage.txt: recollected, count %d -> %d" % (merged, now))
     return True
