@@ -1139,8 +1139,6 @@ return {
 			["whatsnew_list_252/unfolded | Cards.lua:254(Tokens.lua) title | under"] = "under: partly under Cards.lua:201(Widgets.lua) royal.chip '创始人' (21 x 17) ('Nia's Portals')",
 			["whatsnew_list_252/unfolded | WorldMap.lua:1378(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('卡利姆多')",
 			-- (2.5.3) whatsnew_list_253: the 2.5.3 card over the phone, the same labels as whatsnew_list_252 (its entries above)
-			["whatsnew_list_253/folded | ListBar.lua:150(Tokens.lua) line | cut"] = "cut: cut short ('...') ('Водители сами з~')",
-			["whatsnew_list_253/unfolded | ListBar.lua:150(Tokens.lua) line | cut"] = "cut: cut short ('...') ('Водители сами з~')",
 			["whatsnew_list_253/folded | Cards.lua:254(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('50s')",
 			["whatsnew_list_253/folded | WhatsNew.lua:337(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('车队的点击者：即使~')",
 			["whatsnew_list_253/unfolded | WhatsNew.lua:337(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('车队的点击者：即使~')",
