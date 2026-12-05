@@ -240,7 +240,7 @@ details.faq>div{padding:0 18px 6px;color:#d6d3e4}
   .top-row{gap:10px;height:58px}
   .top .brand span{display:none}
   .nav a{padding:8px 7px;font-size:.9rem}
-  .top-cta,.nav-wide{display:none}
+  .top-cta,.top .nav-wide{display:none}
   .phones{margin-top:32px;padding-bottom:36px}
   .phone-row{grid-template-columns:min(270px,70vw)}
   .phone-row .wide-only{display:none}
