@@ -334,32 +334,39 @@ test("lab photo: two shots never share a clock second (the game names the file b
 	clean(w)
 end)
 
-test("lab photo: each shot on its own builds without errors and puts WuberDB back exactly", function()
-	local w = newWorld()
-	local c = photoClient(w, "Anita Lift", "WARLOCK")
-	local L = labOf(c)
-	local shots = cameraOn(c)
-	c.W.Drive.Active = function() return false end -- (no minute of the driving log ticks between two tours)
-	local errs = #w.errors
-	for _, s in ipairs(L.PHOTO_SCREENS) do
-		local n = #shots
-		local before = dbText(c)
-		local result = runTour(c, w, { only = { s.id } })
-		if REMOVED_ROWS[s.id] then
-			-- (2.4) its row is gone: the tour skips it (folded and unfolded) and takes no shot
-			eq(list(result.skipped), s.id .. "; " .. s.id .. "+unfolded", s.id .. " alone: skipped")
-			eq(#shots - n, 0, s.id .. " alone: no shot")
-		else
-		eq(#result.skipped, 0, s.id .. " alone: skipped " .. list(result.skipped))
-		eq(#shots - n, (s.only and 0 or 1) + ((s.unfold or s.only) and 1 or 0), s.id .. " alone: shots")
+-- (speed) the screens in PHOTO_PARTS parts, each in a world of its own, so the shard plan can spread them; together the parts
+-- take every screen of L.PHOTO_SCREENS alone, with the same checks the single test made
+local PHOTO_PARTS = 5
+for part = 1, PHOTO_PARTS do
+	test("lab photo: each shot on its own builds without errors and puts WuberDB back exactly (part " .. part .. " of " .. PHOTO_PARTS .. ")", function()
+		local w = newWorld()
+		local c = photoClient(w, "Anita Lift", "WARLOCK")
+		local L = labOf(c)
+		local shots = cameraOn(c)
+		c.W.Drive.Active = function() return false end -- (no minute of the driving log ticks between two tours)
+		local errs = #w.errors
+		local all = L.PHOTO_SCREENS
+		for i = math.floor((part - 1) * #all / PHOTO_PARTS) + 1, math.floor(part * #all / PHOTO_PARTS) do
+			local s = all[i]
+			local n = #shots
+			local before = dbText(c)
+			local result = runTour(c, w, { only = { s.id } })
+			if REMOVED_ROWS[s.id] then
+				-- (2.4) its row is gone: the tour skips it (folded and unfolded) and takes no shot
+				eq(list(result.skipped), s.id .. "; " .. s.id .. "+unfolded", s.id .. " alone: skipped")
+				eq(#shots - n, 0, s.id .. " alone: no shot")
+			else
+			eq(#result.skipped, 0, s.id .. " alone: skipped " .. list(result.skipped))
+			eq(#shots - n, (s.only and 0 or 1) + ((s.unfold or s.only) and 1 or 0), s.id .. " alone: shots")
+			end
+			eq(dbText(c), before, s.id .. " alone: WuberDB put back")
+			eq(#w.errors, errs, s.id .. " alone: errors " .. list(w.errors, " / "))
+			errs = #w.errors
+			w:advance(1)
 		end
-		eq(dbText(c), before, s.id .. " alone: WuberDB put back")
-		eq(#w.errors, errs, s.id .. " alone: errors " .. list(w.errors, " / "))
-		errs = #w.errors
-		w:advance(1)
-	end
-	clean(w)
-end)
+		clean(w)
+	end)
+end
 
 test("lab photo: a rider's window (not a Warlock) tours every screen too", function()
 	local w = newWorld()
