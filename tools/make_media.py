@@ -6,6 +6,8 @@ the addon tints them with SetVertexColor; a few (the icons, the map backdrops) c
 own colours. Everything is drawn 8x larger and scaled down, so the edges are smooth.
 
     python3 tools/make_media.py          # writes Wuber/Media/*.tga and checks each one
+    python3 tools/make_media.py --emblem-preview tools/emblems_phone_preview.png
+                                         # the flat phone emblems at their in-game sizes (a picture for people)
 """
 import math
 import os
