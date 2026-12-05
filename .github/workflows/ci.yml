@@ -72,6 +72,8 @@ jobs:
         run: lua5.1 tools/check.lua
       - name: Gate-line checker's own tests
         run: python3 tools/test_pr_gate_check.py
+      - name: Merge drivers' own tests (tools/merge-drivers, tools/premerge.py)
+        run: python3 tests/tools/merge_drivers_test.py
   quick-changed:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
