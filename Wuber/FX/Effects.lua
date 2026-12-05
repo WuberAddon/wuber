@@ -792,47 +792,28 @@ EFFECTS.portal_loop = {
 	},
 }
 
+-- 2.6.0: the flat arrival is its book alone (the sheet holds the disc, ring, rays and dots of the approved preview);
+-- 32 frames at 20 fps = 1.6 s. The gold twin (arrival_gold, below) is built from this, so it is flat too.
 EFFECTS.arrival = {
-	size = 260, dur = 1.9,
+	size = 260, dur = 1.6,
 	layers = {
-		{ kind = "sprite", part = "runes", w = 1.12, col = C.bright, a = 0.8, t0 = 0, t1 = 0.4, fout = 0.35, s0 = 1, s1 = 0.3, sdur = 0.4, spin = -120 },
 		{ kind = "book", book = "arrival", w = 1.0, t0 = 0 },
-		{ kind = "sprite", part = "glow", w = 1.0, col = C.gold, a = 0.8, t0 = 0.3, t1 = 1.1, fin = 0.05, fout = 0.7, s0 = 0.3, s1 = 1.4, sdur = 0.5 },
-		{ kind = "sprite", part = "ring", w = 1.0, col = C.gold, a = 0.9, t0 = 0.32, t1 = 1.05, fin = 0.03, fout = 0.6, s0 = 0.15, s1 = 1.9, sdur = 0.75 },
-		{ kind = "sprite", part = "rays", w = 1.3, col = C.gold, a = 0.6, t0 = 0.3, t1 = 1.3, fin = 0.05, fout = 0.8, s0 = 0.6, s1 = 1.3, sdur = 1.0, spin = 25 },
-		{ kind = "sprite", part = "flare", w = 2.0, h = 0.35, col = C.white, a = 0.9, t0 = 0.3, t1 = 0.75, fin = 0.03, fout = 0.4, s0 = 0.5, s1 = 1.3, sdur = 0.45 },
-		{ kind = "burst", part = "mote", n = 30, at = 0.33, life = { 0.9, 1.5 }, speed = { 0.5, 1.4 }, drag = 2.2, grav = 0.35,
-			cols = { C.gold, C.gold, C.bright, C.magenta }, size = { 0.03, 0.06 }, a = 0.9 },
-		{ kind = "burst", part = "twinkle", n = 10, at = 0.36, life = { 0.8, 1.3 }, speed = { 0.4, 1.0 }, drag = 2.5, grav = 0.15,
-			cols = { C.white, C.gold }, size = { 0.06, 0.1 }, a = 1, twinkle = true },
 	},
 }
 
+-- 2.6.0: the flat milestone pop is its book alone (star, ring, rays and confetti are in the sheet); 16 frames = 0.8 s.
 EFFECTS.milestone = {
-	size = 220, dur = 2.0,
+	size = 220, dur = 0.8,
 	layers = {
-		{ kind = "sprite", part = "rays", w = 1.3, col = C.gold, a = 0.55, t0 = 0.05, t1 = 2.0, fin = 0.2, fout = 0.8, s0 = 0.7, s1 = 1.05, sdur = 1.5, spin = 12 },
-		{ kind = "sprite", part = "glow", w = 0.9, col = C.gold, a = 0.6, t0 = 0, t1 = 2.0, fin = 0.08, fout = 1.0, pulse = 0.15 },
 		{ kind = "book", book = "milestone", w = 1.0, t0 = 0 },
-		{ kind = "sprite", part = "ring", w = 1.0, col = C.bright, a = 0.7, t0 = 0.15, t1 = 0.95, fin = 0.03, fout = 0.5, s0 = 0.2, s1 = 1.5, sdur = 0.8 },
-		{ kind = "burst", part = "star", n = 12, at = 0.05, life = { 1.0, 1.6 }, speed = { 0.45, 0.9 }, drag = 2.0, grav = -0.05,
-			cols = { C.gold, C.white }, size = { 0.08, 0.13 }, a = 1, twinkle = true },
-		{ kind = "burst", part = "spark", n = 18, at = 0.08, life = { 0.6, 1.1 }, speed = { 0.6, 1.3 }, drag = 2.6, grav = 0.1,
-			cols = { C.gold, C.bright, C.magenta }, size = { 0.025, 0.045 }, a = 1 },
 	},
 }
 
+-- 2.6.0: the flat paid flash is its book alone (the green tile, its tick, the ring and three coins); 16 frames = 0.8 s.
 EFFECTS.paid = {
-	size = 130, dur = 1.0,
+	size = 130, dur = 0.8,
 	layers = {
-		{ kind = "sprite", part = "glow", w = 0.9, col = C.gold, a = 0.7, t0 = 0, t1 = 0.8, fin = 0.04, fout = 0.6, s0 = 0.4, s1 = 1.1, sdur = 0.4 },
-		{ kind = "book", book = "paid", w = 1.0, t0 = 0 }, -- 2.6.0: the green tile, its tick, the ring and three coins (0.8 s)
-		{ kind = "sprite", part = "ring", w = 1.0, col = C.gold, a = 0.9, t0 = 0, t1 = 0.6, fin = 0.02, fout = 0.4, s0 = 0.2, s1 = 1.3, sdur = 0.55 },
-		{ kind = "sprite", part = "flare", w = 1.6, h = 0.3, col = C.white, a = 0.8, t0 = 0, t1 = 0.4, fin = 0.02, fout = 0.3, s0 = 0.5, s1 = 1.2, sdur = 0.35 },
-		{ kind = "burst", part = "spark", n = 14, at = 0.02, life = { 0.45, 0.8 }, speed = { 0.7, 1.3 }, drag = 3, grav = 0.1,
-			cols = { C.gold, C.gold, C.bright }, size = { 0.04, 0.07 }, a = 1 },
-		{ kind = "burst", part = "coin", n = 5, at = 0.02, life = { 0.7, 0.9 }, speed = { 0.4, 0.8 }, drag = 1.2, grav = -1.4,
-			spread = 120, dir = 90, size = { 0.14, 0.18 }, a = 1 },
+		{ kind = "book", book = "paid", w = 1.0, t0 = 0 },
 	},
 }
 

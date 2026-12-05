@@ -3,7 +3,8 @@
 -- Every SHEETS entry in Wuber/FX/Effects.lua has its file with the stated size and a grid its books fit in; the
 -- one-shots end dark; the frames show the flat pieces (violet disc, gold twin, white star, green tile, gold coin);
 -- rows 0-191 of parts.tga are unchanged; the coin shower has 12 bigger coins and no rays; EFFECTS.paid plays
--- the paid book; the portal mark's spiral winds the way a clockwise turn reads.
+-- the paid book; arrival, milestone and paid are their flat book alone, timed to it; the portal mark's spiral
+-- winds the way a clockwise turn reads.
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
@@ -198,4 +199,23 @@ test("flat fx: the portal mark is the violet disc whose white spiral winds for a
 	ok(a > 240 and r > 235 and gr > 235 and b > 235, string.format("white arm at (63,33) (%d,%d,%d,%d)", r, gr, b, a))
 	r, gr, b, a = pixel(g, math.floor(37 * k), math.floor(33 * k))
 	ok(a > 240 and b > r and r > gr, string.format("violet disc at (37,33), no arm there (%d,%d,%d,%d)", r, gr, b, a))
+end)
+
+test("flat fx: arrival, milestone and paid are the flat book alone (no glow, ring, flare, rays, runes or particle layers), timed to the book", function()
+	local B = books()
+	for _, name in ipairs({ "arrival", "milestone", "paid" }) do
+		local body = effect(name)
+		ok(body ~= "", "EFFECTS." .. name .. " found")
+		ok(body:find('kind = "book", book = "' .. name .. '"', 1, true), name .. " plays its flat book")
+		for _, part in ipairs({ "glow", "ring", "flare", "rays", "runes", "mote", "spark", "star", "twinkle", "coin" }) do
+			ok(not body:find('part = "' .. part .. '"', 1, true), name .. ": no " .. part .. " layer")
+		end
+		ok(not body:find('kind = "sprite"', 1, true), name .. ": no sprite layer")
+		ok(not body:find('kind = "burst"', 1, true), name .. ": no burst layer")
+		local dur, b = tonumber(body:match("dur = ([%d%.]+)")), B[name]
+		ok(dur and b and math.abs(dur - b.count / b.fps) < 0.001,
+			name .. " lasts as long as its book (" .. tostring(dur) .. " s vs " .. tostring(b and b.count / b.fps) .. " s)")
+	end
+	-- the founder's gold arrival is built from EFFECTS.arrival, so it is flat too
+	ok(SRC:find("EFFECTS.arrival_gold = goldOf(EFFECTS.arrival)", 1, true), "arrival_gold follows arrival")
 end)
