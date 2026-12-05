@@ -13,6 +13,7 @@ screen size). The renderer draws Wuber's phone over a grey checkerboard with a d
 
     python tools/site-images.py --screens <renderer output folder> [--out site/assets/img] [--only ride-list]
     python tools/site-images.py --check [--out site/assets/img]   # corners: alpha 0 outside, 255 inside
+    python tools/site-images.py --portal [--out site/assets/img]  # the hero portal from Wuber/Media/portal_still.tga
 
 Needs Pillow, numpy and scipy. Nothing here goes into the addon.
 """
@@ -206,6 +207,26 @@ def check_image(path):
     return problems
 
 
+PORTAL_SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Wuber", "Media", "portal_still.tga")
+PORTAL_WIDTHS = (256, 512)
+
+
+def write_portal(out, src=PORTAL_SRC):
+    """The home hero's portal: the addon's Ride-screen portal picture as portal-256.webp and portal-512.webp (alpha kept).
+
+    The site turns it as the addon does (one turn every 8 seconds, anticlockwise), so it is only resized here."""
+    from PIL import Image
+    im = Image.open(src).convert("RGBA")
+    paths = []
+    for w in PORTAL_WIDTHS:
+        small = im if im.size[0] == w else im.resize((w, w), Image.LANCZOS)
+        p = os.path.join(out, "portal-%d.webp" % w)
+        small.save(p, "WEBP", quality=80, method=6, alpha_quality=70)
+        paths.append(p)
+        print("portal-%d.webp %d bytes" % (w, os.path.getsize(p)))
+    return paths
+
+
 def check(out):
     """Check every phone picture in out. Returns a list of problems."""
     problems = []
@@ -225,8 +246,12 @@ def main(argv=None):
     ap.add_argument("--out", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "site", "assets", "img"))
     ap.add_argument("--only", action="append", help="one picture name (repeatable)")
     ap.add_argument("--check", action="store_true", help="only check the corners of the pictures in --out")
+    ap.add_argument("--portal", action="store_true", help="only make the hero portal from Wuber/Media/portal_still.tga")
     args = ap.parse_args(argv)
     out = os.path.normpath(args.out)
+    if args.portal:
+        write_portal(out)
+        return 0
     if not args.check:
         if not args.screens:
             ap.error("--screens is needed to build the pictures")
