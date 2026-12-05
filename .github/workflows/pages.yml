@@ -1,0 +1,62 @@
+# Builds the Wuber website (site/) and publishes it on GitHub Pages (Settings > Pages > Source: GitHub Actions).
+# tools/build-site.py fills in the changelog from the release notes and, for a released version with no notes in the
+# repository, its GitHub Release text; it also writes sitemap.xml, robots.txt, llms.txt and the 404 page, and --check fails
+# the build on a broken internal link, a missing anchor, a page without one <h1>, a repeated title or an image without alt text and size.
+# Pull requests that touch the site only build and check it; pushes to main, a published release and a manual run also deploy.
+# Needs no secrets beyond the workflow's own token, starts no AI tool and never touches the addon zip.
+name: pages
+on:
+  push:
+    branches: [main]
+    paths:
+      - "site/**"
+      - "tools/build-site.py"
+      - "docs/release-notes-*.md"
+      - "release/CHANGELOG-*.md"
+      - "Wuber/Wuber.toc"
+      - ".github/workflows/pages.yml"
+  pull_request:
+    paths:
+      - "site/**"
+      - "tools/build-site.py"
+      - ".github/workflows/pages.yml"
+  release:
+    types: [published]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pages-${{ github.event_name == 'pull_request' && github.ref || 'deploy' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0   # the tags say which versions were released
+      - name: Build and check the site
+        run: python3 tools/build-site.py --out _site --check
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Upload the site
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+  deploy:
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

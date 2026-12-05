@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}}</title>
+<meta name="description" content="{{description}}">
+<meta name="robots" content="{{robots}}">
+<link rel="canonical" href="{{canonical}}">
+<meta name="theme-color" content="{{theme_color}}">
+<meta name="color-scheme" content="dark">
+<meta property="og:type" content="{{og_type}}">
+<meta property="og:site_name" content="Wuber">
+<meta property="og:title" content="{{title}}">
+<meta property="og:description" content="{{description}}">
+<meta property="og:url" content="{{canonical}}">
+<meta property="og:image" content="{{og_image}}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The Wuber Summons crest: a purple portal in a gold shield">
+<meta property="og:locale" content="en_GB">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{{title}}">
+<meta name="twitter:description" content="{{description}}">
+<meta name="twitter:image" content="{{og_image}}">
+<link rel="icon" type="image/png" sizes="32x32" href="{{root}}assets/favicon-32.png">
+<link rel="apple-touch-icon" href="{{root}}assets/img/apple-touch-icon.png">
+<link rel="preload" href="{{root}}assets/fonts/inter-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="{{root}}assets/fonts/inter-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="{{root}}assets/site.css">
+<script>document.documentElement.classList.add("js");setTimeout(function(){if(!window.WUBER_READY){document.documentElement.classList.remove("js")}},2500)</script>
+{{jsonld}}
+</head>
+<body class="{{body_class}}">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="{{root}}" aria-label="Wuber home">
+      <img src="{{root}}assets/img/logo-96.webp" width="40" height="40" alt="">
+      <span>Wuber</span>
+    </a>
+    <nav class="nav" aria-label="Main">
+      <a href="{{root}}guides/">Guides</a>
+      <a href="{{root}}download/">Install</a>
+      <a href="{{root}}faq/">FAQ</a>
+      <a class="nav-wide" href="{{root}}changelog/">Changelog</a>
+      <a href="{{discord}}" rel="noopener">Discord</a>
+    </nav>
+    <a class="btn btn-gold btn-sm top-cta" href="{{curseforge}}" rel="noopener">Get Wuber</a>
+  </div>
+</header>
+<main id="main">
+{{content}}
+</main>
+<footer class="foot">
+  <div class="wrap foot-grid">
+    <div>
+      <a class="brand" href="{{root}}"><img src="{{root}}assets/img/logo-96.webp" width="32" height="32" alt="" loading="lazy"><span>Wuber</span></a>
+      <p class="muted">A World of Warcraft: Forever addon that books a Warlock summon like a ride. Version {{version}}.</p>
+    </div>
+    <nav aria-label="Guides">
+      <h2 class="foot-h">Guides</h2>
+      <a href="{{root}}guides/get-a-summon/">Get a summon</a>
+      <a href="{{root}}guides/sell-summons/">Sell summons for gold</a>
+      <a href="{{root}}guides/clickers/">Clicking the portal</a>
+      <a href="{{root}}guides/summon-macros/">Summon macros vs Wuber</a>
+      <a href="{{root}}guides/troubleshooting/">Troubleshooting</a>
+    </nav>
+    <nav aria-label="Wuber">
+      <h2 class="foot-h">Wuber</h2>
+      <a href="{{curseforge}}" rel="noopener">CurseForge</a>
+      <a href="{{discord}}" rel="noopener">Discord</a>
+      <a href="{{github}}" rel="noopener">Source code on GitHub</a>
+      <a href="{{root}}changelog/">Changelog</a>
+      <a href="{{root}}privacy/">Privacy</a>
+    </nav>
+  </div>
+  <div class="wrap legal">
+    <p>World of Warcraft is a trademark of Blizzard Entertainment. Wuber is a fan-made addon, not affiliated with Blizzard.</p>
+    <p>Wuber is open source under the GPL-3.0 licence. Text by the Wuber maintainers.</p>
+  </div>
+</footer>
+<script src="{{root}}assets/site.js" defer></script>
+</body>
+</html>

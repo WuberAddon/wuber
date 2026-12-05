@@ -1,0 +1,423 @@
+#!/usr/bin/env python3
+"""Builds the Wuber website (site/) into a folder of static files for GitHub Pages.
+
+  python tools/build-site.py [--out _site] [--check] [--base-url URL]
+
+Reads site/site.json (the base URL and the links: change "base_url" there to move the site to its own domain),
+site/templates/base.html, site/pages/**/*.html (each page starts with a <!--meta {...}--> JSON block) and copies
+site/assets/. It fills in, at build time:
+  * the Changelog page, from the release notes in the repository (docs/release-notes-<version>.md, else
+    release/CHANGELOG-<version>.md) and, for a released version with no notes in the repository, the GitHub
+    Release text (only when GITHUB_TOKEN and GITHUB_REPOSITORY are set, as in the Pages workflow). Only versions
+    with a v<version> git tag are listed when the checkout has tags.
+  * sitemap.xml, robots.txt, llms.txt and the 404 page.
+--check then reads every built page and fails (exit 1) on an internal link or asset that does not exist,
+a missing #anchor, a page without exactly one <h1>, a title or meta description used twice, or an <img>
+without alt text, width and height.
+Standard library only (Python 3.8+). Writes nothing outside --out.
+"""
+import html
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import urllib.request
+from datetime import date
+from html.parser import HTMLParser
+from urllib.parse import urlparse
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SITE = os.path.join(ROOT, "site")
+
+
+def read(path):
+    with open(path, encoding="utf-8") as f:
+        return f.read()
+
+
+def write(path, text):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write(text)
+
+
+# ---------- a small Markdown reader for the release notes (headings, lists, bold, code, links, paragraphs) ----------
+def inline(s):
+    s = html.escape(s, quote=False)
+    s = re.sub(r"\x60([^\x60]+)\x60", r"<code>\1</code>", s)
+    s = re.sub(r"\*\*([^*]+)\*\*", r"<strong>\1</strong>", s)
+    s = re.sub(r"(?<![\w*])\*([^*\s][^*]*)\*(?![\w*])", r"<em>\1</em>", s)
+
+    def link(m):
+        url = html.unescape(m.group(2))
+        if not re.match(r"^https?://", url):
+            return m.group(1)  # repository-relative links mean nothing on the website
+        return '<a href="%s" rel="noopener">%s</a>' % (html.escape(url), m.group(1))
+    return re.sub(r"\[([^\]]+)\]\(([^)\s]+)\)", link, s)
+
+
+def markdown(md, shift=1):
+    out, para, items = [], [], []
+
+    def flush():
+        if para:
+            out.append("<p>%s</p>" % inline(" ".join(para)))
+            para.clear()
+        if items:
+            out.append("<ul>%s</ul>" % "".join("<li>%s</li>" % inline(i) for i in items))
+            items.clear()
+    for raw in md.splitlines():
+        line = raw.rstrip()
+        m = re.match(r"^(#{1,6})\s+(.*)$", line)
+        if m:
+            flush()
+            lvl = min(6, len(m.group(1)) + shift)
+            out.append("<h%d>%s</h%d>" % (lvl, inline(m.group(2)), lvl))
+        elif re.match(r"^\s*[*-]\s+", line):
+            if para:
+                flush()
+            items.append(re.sub(r"^\s*[*-]\s+", "", line))
+        elif not line.strip() or line.strip() == "---":
+            flush()
+        elif items and raw.startswith((" ", "\t")):
+            items[-1] += " " + line.strip()
+        else:
+            if items:
+                flush()
+            para.append(line.strip())
+    flush()
+    return "\n".join(out)
+
+
+def vkey(v):
+    return tuple(int(x) for x in v.split("."))
+
+
+def git(*args):
+    try:
+        return subprocess.run(["git", "-C", ROOT] + list(args), capture_output=True, text=True, timeout=30).stdout
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def github_releases():
+    token, repo = os.environ.get("GITHUB_TOKEN"), os.environ.get("GITHUB_REPOSITORY")
+    if not token or not repo:
+        return {}
+    req = urllib.request.Request("https://api.github.com/repos/%s/releases?per_page=100" % repo,
+                                 headers={"Authorization": "Bearer " + token, "Accept": "application/vnd.github+json"})
+    try:
+        with urllib.request.urlopen(req, timeout=20) as r:
+            data = json.load(r)
+    except Exception as e:  # the changelog still builds from the repository's notes
+        print("build-site: GitHub Releases not read (%s); using the repository's notes only" % e)
+        return {}
+    return {re.sub(r"^v", "", x.get("tag_name", "")): (x.get("body") or "") for x in data if not x.get("draft")}
+
+
+def release_notes():
+    """[(version, html, source)] newest first."""
+    notes = {}
+    for f in os.listdir(os.path.join(ROOT, "release")):
+        m = re.match(r"^CHANGELOG-(\d+\.\d+\.\d+)\.md$", f)
+        if m:
+            notes[m.group(1)] = ("release/" + f, read(os.path.join(ROOT, "release", f)))
+    for f in os.listdir(os.path.join(ROOT, "docs")):
+        m = re.match(r"^release-notes-(\d+\.\d+\.\d+)\.md$", f)
+        if m:  # the player-facing text wins over the developer changelog
+            notes[m.group(1)] = ("docs/" + f, read(os.path.join(ROOT, "docs", f)))
+    tags = {t.strip()[1:] for t in git("tag", "-l", "v*").split() if re.match(r"^v\d+\.\d+\.\d+$", t.strip())}
+    gh = github_releases()
+    versions = sorted(tags | set(gh) if tags else set(notes), key=vkey, reverse=True)
+    out = []
+    for v in versions:
+        if v in notes:
+            src, md = notes[v]
+            if "\n---\n" in md:  # drop the "paste this into CurseForge" preface
+                md = md.split("\n---\n", 1)[1]
+            md = re.sub(r"^#\s+Wuber\s+" + re.escape(v) + r"\s*$", "", md, flags=re.M)
+            md = re.sub(r"^#\s+.*$", "", md, count=1, flags=re.M) if md.lstrip().startswith("# ") else md
+            out.append((v, markdown(md, shift=1), src))
+        elif gh.get(v, "").strip():
+            out.append((v, markdown(gh[v], shift=1), "GitHub Release v" + v))
+        else:
+            out.append((v, "", ""))
+    return out
+
+
+# ---------- pages ----------
+META = re.compile(r"^\s*<!--meta\s*(\{.*?\})\s*-->\s*", re.S)
+
+
+def load_pages():
+    pages = []
+    pd = os.path.join(SITE, "pages")
+    for dirpath, _, files in os.walk(pd):
+        for f in sorted(files):
+            if f.endswith(".html"):
+                src = os.path.join(dirpath, f)
+                text = read(src)
+                m = META.match(text)
+                if not m:
+                    sys.exit("build-site: %s has no <!--meta {...}--> block" % src)
+                meta = json.loads(m.group(1))
+                meta["body"] = text[m.end():]
+                meta["src"] = os.path.relpath(src, ROOT).replace(os.sep, "/")
+                pages.append(meta)
+    return pages
+
+
+def rel_root(path):
+    depth = path.strip("/").count("/") + 1 if path.strip("/") else 0
+    return "../" * depth if depth else "./"
+
+
+def faq_items(body):
+    items = []
+    for m in re.finditer(r'<details class="faq"[^>]*>\s*<summary>(.*?)</summary>(.*?)</details>', body, re.S):
+        q = re.sub(r"<[^>]+>", "", m.group(1)).strip()
+        a = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", m.group(2))).strip()
+        items.append({"@type": "Question", "name": html.unescape(q),
+                      "acceptedAnswer": {"@type": "Answer", "text": html.unescape(a)}})
+    return items
+
+
+def jsonld(meta, cfg, url):
+    base = cfg["base_url"]
+    blocks = []
+    if "software" in meta.get("schema", []):
+        blocks.append({
+            "@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Wuber",
+            "applicationCategory": "GameApplication", "applicationSubCategory": "World of Warcraft addon",
+            "operatingSystem": "Windows, macOS (World of Warcraft: Forever)",
+            "softwareVersion": cfg["version"], "url": base, "downloadUrl": cfg["curseforge"],
+            "license": "https://www.gnu.org/licenses/gpl-3.0.html", "image": base + cfg["og_image"],
+            "description": cfg["description"], "codeRepository": cfg["github"], "inLanguage": "en-GB"})
+    crumbs = meta.get("crumbs")
+    if crumbs is not None:
+        items = [{"@type": "ListItem", "position": 1, "name": "Home", "item": base}]
+        for i, (name, path) in enumerate(crumbs, start=2):
+            items.append({"@type": "ListItem", "position": i, "name": name, "item": base + path})
+        items.append({"@type": "ListItem", "position": len(items) + 1, "name": meta["crumb"], "item": url})
+        blocks.append({"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": items})
+    if "faq" in meta.get("schema", []):
+        qs = faq_items(meta["body"])
+        if qs:
+            blocks.append({"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": qs})
+    if "article" in meta.get("schema", []):
+        blocks.append({"@context": "https://schema.org", "@type": "Article", "headline": meta["h1"],
+                       "description": meta["description"], "inLanguage": "en-GB", "mainEntityOfPage": url,
+                       "image": base + cfg["og_image"], "dateModified": meta.get("modified", str(date.today())),
+                       "author": {"@type": "Organization", "name": "The Wuber maintainers", "url": base},
+                       "publisher": {"@type": "Organization", "name": "Wuber", "url": base,
+                                     "logo": {"@type": "ImageObject", "url": base + "assets/img/logo-512.webp"}}})
+    return "\n".join('<script type="application/ld+json">%s</script>' % json.dumps(b, ensure_ascii=False, separators=(",", ":"))
+                     for b in blocks)
+
+
+def breadcrumbs_html(meta, root):
+    crumbs = meta.get("crumbs")
+    if crumbs is None:
+        return ""
+    parts = ['<a href="%s">Home</a>' % root]
+    for name, path in crumbs:
+        parts.append('<a href="%s%s">%s</a>' % (root, path, html.escape(name)))
+    parts.append('<span aria-current="page">%s</span>' % html.escape(meta["crumb"]))
+    return '<nav class="crumbs" aria-label="Breadcrumb">%s</nav>' % '<span class="sep" aria-hidden="true">/</span>'.join(parts)
+
+
+def fill(tpl, values):
+    def rep(m):
+        k = m.group(1)
+        if k not in values:
+            sys.exit("build-site: unknown placeholder {{%s}}" % k)
+        return values[k]
+    return re.sub(r"\{\{(\w+)\}\}", rep, tpl)
+
+
+def last_modified(src):
+    d = git("log", "-1", "--format=%cs", "--", src).strip()
+    return d or str(date.today())
+
+
+def render(meta, cfg, tpl, root=None):
+    base = cfg["base_url"]
+    path = meta["path"]
+    url = base + path
+    if root is None:
+        root = rel_root(path)
+    meta.setdefault("modified", last_modified(meta["src"]))
+    body = meta["body"]
+    values = {
+        "root": root, "title": html.escape(meta["title"]), "description": html.escape(meta["description"]),
+        "canonical": url, "og_image": base + cfg["og_image"], "og_type": meta.get("og_type", "website"),
+        "theme_color": cfg["theme_color"], "jsonld": jsonld(meta, cfg, url),
+        "crumbs": breadcrumbs_html(meta, root), "version": cfg["version"], "curseforge": cfg["curseforge"],
+        "discord": cfg["discord"], "github": cfg["github"], "year": str(date.today().year),
+        "robots": meta.get("robots", "index,follow"), "body_class": meta.get("body_class", "page"),
+        "other_stores": "".join('<a class="btn btn-ghost" href="%s" rel="noopener">%s</a>' % (html.escape(s["url"]), html.escape(s["name"]))
+                                for s in cfg.get("other_stores", [])),
+        "modified": meta["modified"],
+    }
+    body = fill(body, dict(values, install=fill(read(os.path.join(SITE, "templates", "install.html")), values)))
+    values["content"] = body
+    return fill(tpl, values)
+
+
+def changelog_page(cfg):
+    rows = []
+    toc = []
+    for v, h, src in release_notes():
+        anchor = "v" + v.replace(".", "-")
+        toc.append('<a href="#%s">%s</a>' % (anchor, v))
+        if not h:
+            h = '<p>The notes for this version are on <a href="%s/releases/tag/v%s" rel="noopener">its GitHub Release</a>.</p>' % (cfg["github"], v)
+        rows.append('<section class="release reveal" id="%s"><h2>Wuber %s%s</h2>%s</section>' % (
+            anchor, v, ' <span class="chip">current</span>' if v == cfg["version"] else "", h))
+    body = ("<!--meta {}-->" + '<header class="page-head"><div class="wrap narrow">{{crumbs}}<h1>Wuber changelog</h1>'
+            '<p class="lede">Every released version of Wuber, newest first, in the words of its release notes. '
+            'Built from the notes in the source repository each time the site is published.</p>'
+            '<nav class="toc-row" aria-label="Versions">%s</nav></div></header>'
+            '<div class="wrap narrow prose changelog">%s{{install}}</div>') % (" ".join(toc), "".join(rows))
+    meta = {"path": "changelog/", "title": "Wuber changelog: every release of the WoW Forever summon addon",
+            "description": "What changed in each Wuber release, from %s back to the first public version: new features, fixes and the notes for upgrading." % cfg["version"],
+            "crumb": "Changelog", "crumbs": [], "schema": [], "src": "docs", "modified": str(date.today())}
+    meta["body"] = body[len("<!--meta {}-->"):]
+    return meta
+
+
+# ---------- checks ----------
+class Scan(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.links, self.ids, self.h1, self.imgs, self.title, self.desc, self._t = [], set(), 0, [], "", "", False
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if "id" in a:
+            self.ids.add(a["id"])
+        if tag == "a" and "href" in a:
+            self.links.append(a["href"])
+        if tag in ("link", "script", "img", "source") and (a.get("href") or a.get("src")):
+            if not (tag == "link" and a.get("rel") in ("canonical", "alternate")):
+                self.links.append(a.get("href") or a.get("src"))
+        if tag in ("img", "source") and a.get("srcset"):
+            self.links += [p.strip().split(" ")[0] for p in a["srcset"].split(",")]
+        if tag == "img":
+            self.imgs.append(a)
+        if tag == "h1":
+            self.h1 += 1
+        if tag == "title":
+            self._t = True
+        if tag == "meta" and a.get("name") == "description":
+            self.desc = a.get("content", "")
+
+    def handle_endtag(self, tag):
+        if tag == "title":
+            self._t = False
+
+    def handle_data(self, data):
+        if self._t:
+            self.title += data
+
+
+def check(out, cfg):
+    problems, scans = [], {}
+    base_path = urlparse(cfg["base_url"]).path
+    for dirpath, _, files in os.walk(out):
+        for f in files:
+            if f.endswith(".html"):
+                p = os.path.join(dirpath, f)
+                s = Scan()
+                s.feed(read(p))
+                scans[p] = s
+    titles, descs = {}, {}
+    for p, s in scans.items():
+        rel = os.path.relpath(p, out)
+        if s.h1 != 1:
+            problems.append("%s: %d <h1> (want 1)" % (rel, s.h1))
+        if not s.title.strip() or not s.desc.strip():
+            problems.append("%s: no title or meta description" % rel)
+        titles.setdefault(s.title, []).append(rel)
+        descs.setdefault(s.desc, []).append(rel)
+        for img in s.imgs:
+            if "alt" not in img or not img.get("width") or not img.get("height"):
+                problems.append("%s: <img src=%s> needs alt, width and height" % (rel, img.get("src")))
+        for href in s.links:
+            u = urlparse(href)
+            if u.scheme in ("http", "https", "mailto") or href.startswith("data:") or href.startswith("//"):
+                continue
+            path, frag = u.path, u.fragment
+            if path.startswith("/"):
+                if not path.startswith(base_path):
+                    problems.append("%s: %s leaves the site's base path %s" % (rel, href, base_path))
+                    continue
+                target = os.path.join(out, path[len(base_path):])
+            elif path:
+                target = os.path.normpath(os.path.join(os.path.dirname(p), path))
+            else:
+                target = p
+            if os.path.isdir(target):
+                target = os.path.join(target, "index.html")
+            if not os.path.exists(target):
+                problems.append("%s: broken link %s" % (rel, href))
+                continue
+            if frag and target.endswith(".html"):
+                t = scans.get(os.path.normpath(target))
+                if t is not None and frag not in t.ids:
+                    problems.append("%s: no #%s in %s" % (rel, frag, os.path.relpath(target, out)))
+    for what, seen in (("title", titles), ("description", descs)):
+        for k, v in seen.items():
+            if len(v) > 1 and "404.html" not in v:
+                problems.append("the same %s on %s" % (what, ", ".join(v)))
+    return problems, len(scans)
+
+
+def main(argv):
+    out = os.path.join(ROOT, "_site")
+    do_check = "--check" in argv
+    cfg = json.loads(read(os.path.join(SITE, "site.json")))
+    if "--out" in argv:
+        out = os.path.abspath(argv[argv.index("--out") + 1])
+    if "--base-url" in argv:
+        cfg["base_url"] = argv[argv.index("--base-url") + 1]
+    if not cfg["base_url"].endswith("/"):
+        cfg["base_url"] += "/"
+    m = re.search(r"^## Version:\s*(\S+)", read(os.path.join(ROOT, "Wuber", "Wuber.toc")), re.M)
+    cfg["version"] = m.group(1) if m else "?"
+    if os.path.isdir(out):
+        shutil.rmtree(out)
+    shutil.copytree(os.path.join(SITE, "assets"), os.path.join(out, "assets"))
+    tpl = read(os.path.join(SITE, "templates", "base.html"))
+    pages = load_pages() + [changelog_page(cfg)]
+    base = cfg["base_url"]
+    base_path = urlparse(base).path
+    sitemap = []
+    for meta in pages:
+        if meta["path"] == "404.html":
+            write(os.path.join(out, "404.html"), render(meta, cfg, tpl, root=base_path))
+            continue
+        write(os.path.join(out, meta["path"], "index.html"), render(meta, cfg, tpl))
+        sitemap.append((base + meta["path"], meta["modified"], meta.get("priority", "0.6")))
+    sitemap.sort(key=lambda x: (x[0] != base, x[0]))
+    write(os.path.join(out, "sitemap.xml"), '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n%s\n</urlset>\n' % "\n".join(
+        "  <url><loc>%s</loc><lastmod>%s</lastmod><priority>%s</priority></url>" % (html.escape(u), d, pr) for u, d, pr in sitemap))
+    write(os.path.join(out, "robots.txt"), "User-agent: *\nAllow: /\n\nSitemap: %ssitemap.xml\n" % base)
+    llms = fill(read(os.path.join(SITE, "templates", "llms.txt")), {"base": base, "version": cfg["version"], "curseforge": cfg["curseforge"],
+                                                                      "discord": cfg["discord"], "github": cfg["github"]})
+    write(os.path.join(out, "llms.txt"), llms)
+    write(os.path.join(out, ".nojekyll"), "")
+    print("build-site: %d pages, version %s, base %s -> %s" % (len(sitemap) + 1, cfg["version"], base, out))
+    if do_check:
+        problems, n = check(out, cfg)
+        for p in problems:
+            print("  " + p)
+        print("build-site check: %d pages, %d problems" % (n, len(problems)))
+        return 1 if problems else 0
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

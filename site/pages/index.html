@@ -1,0 +1,180 @@
+<!--meta {"path":"","title":"Wuber: the Warlock summon addon for WoW Forever","description":"Book a Warlock summon like a ride in WoW Forever. See which Warlocks are open, where they summon to and their price, then request with a click.","schema":["software"],"priority":"1.0","body_class":"home"}-->
+<section class="hero">
+  <div class="wrap hero-grid">
+    <div class="hero-copy">
+      <span class="lamp"><i aria-hidden="true"></i>For hire</span>
+      <h1>Warlock summons, <em>booked like a ride</em></h1>
+      <p class="lede">Wuber is an addon for World of Warcraft: Forever. Riders see which Warlocks are open, where they summon to and what they charge, and request one with a click. Warlocks get a queue and one big button that does the next step.</p>
+      <div class="cta-row">
+        <a class="btn btn-gold" href="{{curseforge}}" rel="noopener">Download on CurseForge</a>
+        <a class="btn btn-ghost" href="#how">How it works</a>
+      </div>
+      <ul class="facts">
+        <li>Version {{version}}</li>
+        <li>For WoW Forever 1.60.1</li>
+        <li>Open source, GPL-3.0</li>
+        <li>Nine languages</li>
+      </ul>
+    </div>
+    <div class="hero-visual">
+      <div class="portal" aria-hidden="true"><img src="{{root}}assets/img/portal-400.webp" width="400" height="400" alt=""><span class="ring"></span></div>
+      <span class="mote" aria-hidden="true"></span><span class="mote" aria-hidden="true"></span><span class="mote" aria-hidden="true"></span><span class="mote" aria-hidden="true"></span><span class="mote" aria-hidden="true"></span>
+      <figure>
+        <img class="shot" src="{{root}}assets/img/ride-list-360.webp" srcset="{{root}}assets/img/ride-list-360.webp 360w, {{root}}assets/img/ride-list-720.webp 720w" sizes="(max-width: 640px) 70vw, 330px" width="330" height="571" alt="Wuber's Ride screen: open drivers with their place and price, and a Ride again button" fetchpriority="high">
+        <figcaption class="caption">Wuber's own window, with demo drivers.</figcaption>
+      </figure>
+      <img class="shot shot-2" src="{{root}}assets/img/ride-tracker-360.webp" srcset="{{root}}assets/img/ride-tracker-360.webp 360w, {{root}}assets/img/ride-tracker-720.webp 720w" sizes="(max-width: 640px) 70vw, 250px" width="250" height="433" alt="Wuber's ride screen while a summon is under way, with one of two clickers done" loading="lazy" decoding="async">
+    </div>
+  </div>
+</section>
+
+<section class="band" id="why">
+  <div class="wrap grid-2">
+    <div class="reveal">
+      <p class="eyebrow">The problem</p>
+      <h2>Meeting stones in WoW Forever don't summon</h2>
+      <p>Blizzard left summoning off the meeting stones in WoW Forever, so the fast way to a dungeon, a raid or a city is a Warlock's portal. Finding one means watching trade chat, whispering three people and hoping one answers.</p>
+      <p>Wuber puts the open Warlocks in one list, with where they summon to and what they charge. You pick one, and the addon follows the ride until you land.</p>
+      <p><a href="{{root}}guides/get-a-summon/">How to get a summon in WoW Forever</a></p>
+    </div>
+    <div class="card reveal">
+      <span class="tag">Fair play</span>
+      <h3>It never clicks for you</h3>
+      <p>The game doesn't let addons cast, chat or trade on their own, so every cast, invite and trade is your own click. Wuber lines up the next step. It never puts gold in a trade and never accepts one for you.</p>
+      <p style="margin-top:12px">The one line it sends by itself is an optional whisper to someone in public chat who clearly asks for a summon to a driver's place. Drivers can turn it off.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band band-alt" id="dispatch-preview">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <p class="eyebrow">Live dispatch preview</p>
+      <h2>Watch a summon run from both sides</h2>
+      <p>A simulation of what Wuber shows. Pick a seat and press the button. The names and times are made up; the steps are the addon's real ones.</p>
+    </div>
+    <div class="dispatch" id="dispatch">
+      <div>
+        <div class="seg" role="group" aria-label="Choose a view">
+          <button type="button" data-mode="rider" aria-pressed="true">Rider</button>
+          <button type="button" data-mode="driver" aria-pressed="false">Driver</button>
+          <button type="button" data-mode="clicker" aria-pressed="false">Clicker</button>
+        </div>
+        <ol class="feed" aria-live="polite"><li class="done"><span class="dot" aria-hidden="true"></span><span class="t">Request sent<span class="d">Your request goes to Mia's Rides only.</span></span><span class="clock">0:00</span></li><li class="done"><span class="dot" aria-hidden="true"></span><span class="t">Accepted<span class="d">Wuber accepts Mia's group invite for you.</span></span><span class="clock">0:04</span></li><li class="done"><span class="dot" aria-hidden="true"></span><span class="t">Invited<span class="d">You are in Mia's group. Stay put.</span></span><span class="clock">0:07</span></li><li class="done"><span class="dot" aria-hidden="true"></span><span class="t">Summoning<span class="d">Mia casts. Her two clickers click the portal.</span></span><span class="clock">0:12</span></li><li class="done"><span class="dot" aria-hidden="true"></span><span class="t">Portal open<span class="d">Accept the portal when it pops up.</span></span><span class="clock">0:20</span></li><li class="done"><span class="dot" aria-hidden="true"></span><span class="t">Arrived<span class="d">Pay 50s in the trade window. You type the gold, not Wuber.</span></span><span class="clock">0:24</span></li></ol>
+      </div>
+      <div>
+        <div class="meter">
+          <div class="meter-h"><span data-m="head">Rider view · simulated</span><span>Wuber</span></div>
+          <dl>
+            <dt>Status</dt><dd class="status" data-m="status">Arrived</dd>
+            <dt>Fare</dt><dd class="big" data-m="fare">50s</dd>
+            <dt>To</dt><dd data-m="place">Orgrimmar</dd>
+            <dt>Clicks</dt><dd data-m="clicks">2 of 2</dd>
+            <dt>Mia's summons</dt><dd data-m="count">10</dd>
+            <dt>Mia's title</dt><dd data-m="title">Cabbie</dd>
+          </dl>
+          <p class="meter-foot">A summon counts toward a driver's title when the rider's own Wuber reports the arrival. Cabbie starts at 10.</p>
+        </div>
+        <div class="dispatch-actions"><button class="btn btn-gold" type="button" data-go>Request summon</button></div>
+        <p class="note-sim">Simulated. In the game every step waits for real players.</p>
+      </div>
+    </div>
+    <script type="application/json" id="dispatch-data">{"rider":{"head":"Rider view · simulated","go":"Request summon","idle":"Ready to request","fare":"50s","place":"Orgrimmar","clicks0":0,"count0":9,"count1":10,"steps":[{"t":"Request sent","d":"Your request goes to Mia's Rides only.","c":"0:00","m":"Finding a driver","k":0},{"t":"Accepted","d":"Wuber accepts Mia's group invite for you.","c":"0:04","m":"Accepted","k":0},{"t":"Invited","d":"You are in Mia's group. Stay put.","c":"0:07","m":"Invited","k":0},{"t":"Summoning","d":"Mia casts. Her two clickers click the portal.","c":"0:12","m":"Summoning","k":1},{"t":"Portal open","d":"Accept the portal when it pops up.","c":"0:20","m":"Portal open","k":2},{"t":"Arrived","d":"Pay 50s in the trade window. You type the gold, not Wuber.","c":"0:24","m":"Arrived","k":2}]},"driver":{"head":"Driver view · simulated","go":"Open my shift","idle":"Closed","fare":"50s","place":"Orgrimmar","clicks0":0,"count0":9,"count1":10,"steps":[{"t":"Open","d":"Two helpers are in your group, so Open lights up.","c":"0:00","m":"Open","k":0},{"t":"Whisper: \"summon to orgrimmar pls\"","d":"Auto mode invites: the whisper clearly asks for a ride to your place.","c":"0:31","m":"Invited","k":0},{"t":"Big button: Summon Dan","d":"One click targets Dan and casts. Every cast is your click.","c":"0:40","m":"Summoning","k":0},{"t":"Clickers click","d":"Vex and Nyla click the portal: 2 of 2.","c":"0:46","m":"Portal open","k":2},{"t":"Dan lands","d":"The trade opens for the fare. You accept it yourself.","c":"0:52","m":"Waiting for the fare","k":2},{"t":"Paid 50s","d":"Dan's Wuber reports the arrival, so the summon counts.","c":"0:58","m":"Paid","k":2}]},"clicker":{"head":"Clicker view · simulated","go":"Offer to click","idle":"Browsing the Clickers tab","fare":"50s","place":"Orgrimmar","clicks0":0,"count0":9,"count1":10,"steps":[{"t":"Clickers tab","d":"Mia needs 2 clickers in Orgrimmar.","c":"0:00","m":"Mia is asking","k":0},{"t":"Offer to click","d":"One message to Mia, at most one a minute.","c":"0:03","m":"Offer sent","k":0},{"t":"Crew offer","d":"Mia adds you to her crew. You get the usual crew offer.","c":"0:20","m":"In Mia's crew","k":0},{"t":"Click the portal","d":"Right-click Mia's portal each time she casts.","c":"1:05","m":"Portal open","k":2},{"t":"Your share","d":"Earnings shows your share of the shift's gold.","c":"1:12","m":"Shift running","k":2}]}}</script>
+  </div>
+</section>
+
+<section class="band" id="how">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <p class="eyebrow">How it works</p>
+      <h2>Three steps on each side of the portal</h2>
+    </div>
+    <div class="duo">
+      <div class="reveal">
+        <h3>For riders</h3>
+        <ol class="steps">
+          <li><h3>Pick a driver</h3><p>Type <code>/wuber</code> or click the minimap button. Each open Warlock shows their place, price and title, and once their summons are timed, how long they usually take.</p></li>
+          <li><h3>Request and stay put</h3><p>Wuber accepts the driver's group invite for you and follows the ride at the top of the window: Accepted, Invited, Summoning, Portal open.</p></li>
+          <li><h3>Land, then pay</h3><p>Accept the portal. The pay card shows what you owe; you type the gold into the trade window and accept it yourself.</p></li>
+        </ol>
+        <div class="duo-shots"><img class="shot" src="{{root}}assets/img/confirm-360.webp" srcset="{{root}}assets/img/confirm-360.webp 360w, {{root}}assets/img/confirm-720.webp 720w" sizes="(max-width: 640px) 70vw, 360px" width="360" height="619" alt="Wuber's Confirm screen: the driver, the price and a Request summon button" loading="lazy" decoding="async"><img class="shot" src="{{root}}assets/img/pay-360.webp" srcset="{{root}}assets/img/pay-360.webp 360w, {{root}}assets/img/pay-720.webp 720w" sizes="(max-width: 640px) 70vw, 360px" width="360" height="623" alt="Wuber's pay card after landing: the fare and tip buttons, with the trade still to do" loading="lazy" decoding="async"></div>
+      </div>
+      <div class="reveal">
+        <h3>For drivers</h3>
+        <ol class="steps">
+          <li><h3>Set your price and place</h3><p>Type a price such as <code>50s</code> or <code>1g</code>, then choose "Where I stand" or a place by name.</p></li>
+          <li><h3>Bring two clickers, then open</h3><p>The summoning portal needs two other players to click it, so Open waits until two helpers are in your group.</p></li>
+          <li><h3>Press the big button</h3><p>Each click does the next step: invite, greet, summon, thank, remove from the group. Auto mode only invites whispers that clearly ask for a ride.</p></li>
+        </ol>
+        <div class="duo-shots"><img class="shot" src="{{root}}assets/img/drive-big-button-360.webp" srcset="{{root}}assets/img/drive-big-button-360.webp 360w, {{root}}assets/img/drive-big-button-720.webp 720w" sizes="(max-width: 640px) 70vw, 360px" width="360" height="617" alt="Wuber's Drive tab: the big Summon Dan button and the queue of riders" loading="lazy" decoding="async"><img class="shot" src="{{root}}assets/img/earnings-360.webp" srcset="{{root}}assets/img/earnings-360.webp 360w, {{root}}assets/img/earnings-720.webp 720w" sizes="(max-width: 640px) 70vw, 360px" width="360" height="616" alt="Wuber's Earnings page: gold per open hour and the best-hours grid" loading="lazy" decoding="async"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band band-alt" id="features">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <p class="eyebrow">In the box</p>
+      <h2>What Wuber does for each seat</h2>
+    </div>
+    <div class="grid-3">
+      <a class="card reveal" href="{{root}}guides/clickers/"><span class="tag">Since 2.5.0</span><h3>The Clickers board</h3><p>Warlocks who are short of clickers ask, and anyone with Wuber can offer to click from the Clickers tab.</p><span class="go">Clicking the portal</span></a>
+      <a class="card reveal" href="{{root}}guides/clickers/#raid-summons"><span class="tag">Groups</span><h3>Raid summons</h3><p>Summon your own raid at no charge, with the Warlocks you pick. Raiders ask from the same Ride screen.</p><span class="go">Summon a raid</span></a>
+      <a class="card reveal" href="{{root}}guides/sell-summons/"><span class="tag">Drivers</span><h3>Gold per open hour</h3><p>Earnings shows what you made per hour you were open, a Best hours grid and your usual summon time.</p><span class="go">Sell summons for gold</span></a>
+      <a class="card reveal" href="{{root}}guides/get-a-summon/"><span class="tag">Riders</span><h3>Summon or fly?</h3><p>Wuber shows how long the flight would take, and the flight master's map gets a price tag by every place an open driver summons to.</p><span class="go">Get a summon</span></a>
+      <a class="card reveal" href="{{root}}guides/summon-scams/"><span class="tag">Trust</span><h3>Pay after you land</h3><p>The pay card names the fare, and if a stranger opens a trade with you, it dims and warns you.</p><span class="go">Avoid summon scams</span></a>
+      <a class="card reveal" href="{{root}}guides/multibox-summoning/"><span class="tag">Crews</span><h3>Your own crew</h3><p>Run a crew with Warlock friends, or with several game windows of your own, inside Blizzard's rules.</p><span class="go">Multibox summoning</span></a>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="titles">
+  <div class="wrap grid-2">
+    <div class="reveal">
+      <p class="eyebrow">The Knowledge</p>
+      <h2>From Learner to Has The Knowledge</h2>
+      <p>Drivers earn a title from summons that riders confirm: Learner, Cabbie at 10, Black Cab at 50, Chauffeur at 250 and Has The Knowledge at 1,000. Riders see it on the driver's row.</p>
+      <p>Riders level up too: Bronze from 3 rides, Silver from 10, Gold from 25.</p>
+      <p><a href="{{root}}guides/driver-titles/">Titles, rider levels and milestones</a></p>
+    </div>
+    <div>
+      <div class="medals pop"><div class="medal"><svg viewBox="0 0 104 104" role="img" aria-label="Learner medal"><defs><linearGradient id="m1r" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd9d6"/><stop offset=".5" stop-color="#ff6b63"/><stop offset="1" stop-color="#a8231c"/></linearGradient><linearGradient id="m1f" x1="0" y1="0" x2=".4" y2="1"><stop offset="0" stop-color="#ff5a52"/><stop offset="1" stop-color="#c0161c"/></linearGradient></defs><circle cx="52" cy="52" r="52" fill="url(#m1r)"/><circle cx="52" cy="52" r="41" fill="url(#m1f)"/><path d="M19 46a33 33 0 0 1 66 0" fill="none" stroke="rgba(255,255,255,.28)" stroke-width="2"/><g transform="translate(30 30) scale(1.8333)"><path d="M4.5 4.5h15v15h-15z M9.3 7.5v9h6.2v-2.3h-3.7V7.5z" fill="#fff" fill-rule="evenodd"/></g></svg><b>Learner</b><span>0 summons</span></div><div class="medal"><svg viewBox="0 0 104 104" role="img" aria-label="Cabbie medal"><defs><linearGradient id="m2r" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3c4"/><stop offset=".5" stop-color="#f9c53e"/><stop offset="1" stop-color="#c98a0b"/></linearGradient><linearGradient id="m2f" x1="0" y1="0" x2=".4" y2="1"><stop offset="0" stop-color="#ffd25a"/><stop offset="1" stop-color="#e39a12"/></linearGradient></defs><circle cx="52" cy="52" r="52" fill="url(#m2r)"/><circle cx="52" cy="52" r="41" fill="url(#m2f)"/><path d="M19 46a33 33 0 0 1 66 0" fill="none" stroke="rgba(255,255,255,.28)" stroke-width="2"/><g transform="translate(30 30) scale(1.8333)"><path d="M7.5 4.5h9a1 1 0 0 1 1 .8l1.6 8.2H4.9l1.6-8.2a1 1 0 0 1 1-.8z M9.6 7.2v4h1.6v-4z M12.8 7.2v4h1.6v-4z M4 15h4v2.2H4z M12 15h4v2.2h-4z M8 17.2h4v2.3H8z M16 17.2h4v2.3h-4z" fill="#fff" fill-rule="evenodd"/></g></svg><b>Cabbie</b><span>10 summons</span></div><div class="medal"><svg viewBox="0 0 104 104" role="img" aria-label="Black Cab medal"><defs><linearGradient id="m3r" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e3e1ea"/><stop offset=".5" stop-color="#9a97a8"/><stop offset="1" stop-color="#4e4b5c"/></linearGradient><linearGradient id="m3f" x1="0" y1="0" x2=".4" y2="1"><stop offset="0" stop-color="#3a3747"/><stop offset="1" stop-color="#14121c"/></linearGradient></defs><circle cx="52" cy="52" r="52" fill="url(#m3r)"/><circle cx="52" cy="52" r="41" fill="url(#m3f)"/><path d="M19 46a33 33 0 0 1 66 0" fill="none" stroke="rgba(255,255,255,.28)" stroke-width="2"/><g transform="translate(30 30) scale(1.8333)"><path d="M5 11l1.6-4.1A2 2 0 0 1 8.5 5.5h7a2 2 0 0 1 1.9 1.4L19 11a2 2 0 0 1 1 1.7V17a1 1 0 0 1-1 1h-1.3v1.4a1.1 1.1 0 0 1-2.2 0V18h-7v1.4a1.1 1.1 0 0 1-2.2 0V18H5a1 1 0 0 1-1-1v-4.3A2 2 0 0 1 5 11z M7.2 11h9.6l-1.1-3.1a.9.9 0 0 0-.8-.6H9.1a.9.9 0 0 0-.8.6z M7.6 13a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6z M16.4 13a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6z" fill="#fff" fill-rule="evenodd"/></g></svg><b>Black Cab</b><span>50 summons</span></div><div class="medal"><svg viewBox="0 0 104 104" role="img" aria-label="Chauffeur medal"><defs><linearGradient id="m4r" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ecdcff"/><stop offset=".5" stop-color="#b48cff"/><stop offset="1" stop-color="#6c3cc9"/></linearGradient><linearGradient id="m4f" x1="0" y1="0" x2=".4" y2="1"><stop offset="0" stop-color="#8a55e6"/><stop offset="1" stop-color="#4a1fa3"/></linearGradient></defs><circle cx="52" cy="52" r="52" fill="url(#m4r)"/><circle cx="52" cy="52" r="41" fill="url(#m4f)"/><path d="M19 46a33 33 0 0 1 66 0" fill="none" stroke="rgba(255,255,255,.28)" stroke-width="2"/><g transform="translate(30 30) scale(1.8333)"><path d="M3.5 9.2C3.5 6.6 8 4.8 13 4.8s8.5 1.6 8.5 3.6L19.2 12H5.8z M5.8 12.8h13.4v3H5.8z M11.2 13.1a1.2 1.2 0 1 0 2.4 0v2.4a1.2 1.2 0 1 0-2.4 0z M5.8 16.4h7.6l-3.2 3c-2.6.4-5.6-.6-6.6-2.2z" fill="#fff" fill-rule="evenodd"/></g></svg><b>Chauffeur</b><span>250 summons</span></div><div class="medal"><svg viewBox="0 0 104 104" role="img" aria-label="Has The Knowledge medal"><defs><linearGradient id="m5r" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff6d6"/><stop offset=".5" stop-color="#f9c53e"/><stop offset="1" stop-color="#a86d00"/></linearGradient><linearGradient id="m5f" x1="0" y1="0" x2=".4" y2="1"><stop offset="0" stop-color="#e9b73a"/><stop offset="1" stop-color="#9a6200"/></linearGradient></defs><circle cx="52" cy="52" r="52" fill="url(#m5r)"/><circle cx="52" cy="52" r="41" fill="url(#m5f)"/><path d="M19 46a33 33 0 0 1 66 0" fill="none" stroke="rgba(255,255,255,.28)" stroke-width="2"/><g transform="translate(30 30) scale(1.8333)"><path d="M3 6.5l6-2.5 6 2.5 6-2.5v13.5l-6 2.5-6-2.5-6 2.5z M9 4v13.5 M15 6.5V20" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g></svg><b>Has The Knowledge</b><span>1,000 summons</span></div></div>
+      <p class="caption">The flat medals are planned for 2.6.0. Today the rank card shows the current emblem.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band band-alt" id="roadmap">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <p class="eyebrow">Coming in 2.6.0</p>
+      <h2>What's planned next</h2>
+      <p>Planned, not released. Plans can change; the <a href="{{root}}changelog/">changelog</a> says what shipped.</p>
+    </div>
+    <div class="grid-2">
+      <div class="card soon reveal"><span class="chip">Planned</span><h3 style="margin-top:12px">A new look</h3><p>Flat badges and medals in the style of the window's own icons, the proper Wuber crest in more places, and three busy decorations removed.</p></div>
+      <div class="card soon reveal"><span class="chip">Planned</span><h3 style="margin-top:12px">Wuber Eats</h3><p>Mages bring food and water to you. The Mage always travels to the buyer; you never go to them.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="guides">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <p class="eyebrow">Guides</p>
+      <h2>Answers for riders and Warlocks</h2>
+    </div>
+    <div class="grid-3">
+      <a class="card reveal" href="{{root}}guides/get-a-summon/"><h3>How to get a summon in WoW Forever</h3><p>Without meeting stones: where to ask, what to pay and what to do when the portal pops up.</p></a>
+      <a class="card reveal" href="{{root}}guides/sell-summons/"><h3>Make gold selling summons</h3><p>Pricing, crews and busy hours, with a calculator you fill in yourself.</p></a>
+      <a class="card reveal" href="{{root}}guides/summon-macros/"><h3>Summon macros vs Wuber</h3><p>"123" queues, auto-invite macros and an advert builder with copy buttons.</p></a>
+      <a class="card reveal" href="{{root}}guides/clickers/"><h3>Clicking the summoning portal</h3><p>Why a Warlock needs two helpers, and how to find them or be one.</p></a>
+      <a class="card reveal" href="{{root}}guides/summon-scams/"><h3>Avoid summon scams</h3><p>Pay after you land, and what Wuber shows when a trade looks wrong.</p></a>
+      <a class="card reveal" href="{{root}}guides/troubleshooting/"><h3>Troubleshooting</h3><p>No drivers in the list, a second account that can't see your Warlock, an addon that won't load.</p></a>
+    </div>
+  </div>
+</section>
+
+<div class="wrap">{{install}}</div>
+<div style="height:40px"></div>
