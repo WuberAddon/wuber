@@ -76,7 +76,7 @@ function Eats.ItemName(id)
 		end
 		pending[id] = true
 	end
-	return kind == "water" and W.L["Conjured water"] or W.L["Conjured food"]
+	return kind == "water" and W.L["Conjured water"] or W.L["Conjured food"] -- drawn by the console's T.Para stock line (wraps; the console grows)
 end
 
 -- Eats.Stock() -> { water = n, food = n, rows = { { id, kind, count }, ... } (ids in the bags, water first, lowest rank
@@ -114,7 +114,7 @@ function Eats.Ready(kind) return ready[kind] == true end
 -- the menu's words for one kind: the count from the bags ("40"), or by hand "Ready now" / "" (never a count)
 function Eats.StockText(kind)
 	local s = Eats.Stock()
-	if s.byHand then return ready[kind] and W.L["Ready now"] or "" end
+	if s.byHand then return ready[kind] and W.L["Ready now"] or "" end -- drawn by the console's T.Para stock line (wraps; the console grows)
 	return tostring(s[kind] or 0)
 end
 
