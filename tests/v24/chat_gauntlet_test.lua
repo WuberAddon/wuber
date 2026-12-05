@@ -530,8 +530,14 @@ local function formatWrongReply(wrong)
 	return table.concat(out, "\n")
 end
 
-test("v24 gauntlet: a reply whisper goes only to lines marked invite (a driver who serves every place)", function()
-	local data = loadFixture()
+-- (speed) the reply-whisper gauntlet in parts the shard plan can spread, each with drivers of its own: the lines marked invite
+-- (with the reply recall, which needs all of them), then the other lines in REPLY_PARTS parts. A line's check is the one the
+-- single test made: no reply to a line not marked invite, at most one reply, and every reply in the right words.
+local REPLY_PARTS = 3
+
+-- send the lines pick(i, item) keeps to a driver in Orgrimmar who serves every place (or, failing that, the ones with no reply
+-- to one in Stormwind too); returns the wrong replies, the reply count per line (-1: not sent) and why a marked line got none
+local function replyRun(data, pick)
 	local w, a, DR, faction = openReplyDriver("Orgrimmar")
 	local genName = makeNameGen()
 	local sendWhisper = makeWhisperSender(w, a, DR, faction, genName)
@@ -563,13 +569,15 @@ test("v24 gauntlet: a reply whisper goes only to lines marked invite (a driver w
 		end
 	end
 	for i, item in ipairs(data.lines) do
-		local replies = replayable(item) and sendReply(item.text) or {}
-		replyCount[i] = replayable(item) and #replies or -1
-		if #replies > 0 then
-			checkReplies(i, item, replies)
-		elseif item.label == "invite" and not NON_PUBLIC_CHAT[item.channel] then
-			local _, why = DR.Careful(item.text, "public")
-			whyByIdx[i] = tostring(why)
+		if pick(i, item) then
+			local replies = replayable(item) and sendReply(item.text) or {}
+			replyCount[i] = replayable(item) and #replies or -1
+			if #replies > 0 then
+				checkReplies(i, item, replies)
+			elseif item.label == "invite" and not NON_PUBLIC_CHAT[item.channel] then
+				local _, why = DR.Careful(item.text, "public")
+				whyByIdx[i] = tostring(why)
+			end
 		end
 	end
 	T.clean(w)
@@ -587,12 +595,23 @@ test("v24 gauntlet: a reply whisper goes only to lines marked invite (a driver w
 		end
 		T.clean(w2)
 	end
-	local total = 0
-	local replied = 0
+	return wrong, replyCount, whyByIdx
+end
+
+local function wrongLines(wrong)
 	local reportLines = {}
 	for _, e in ipairs(wrong) do
 		reportLines[#reportLines + 1] = string.format("WRONG reply #%d [%s, %s] %s: %s", e.n, e.lbl, e.writer, e.what, e.text)
 	end
+	return reportLines
+end
+
+test("v24 gauntlet: a reply whisper goes only to lines marked invite (a driver who serves every place): the lines marked invite, and the reply recall", function()
+	local data = loadFixture()
+	local wrong, replyCount, whyByIdx = replyRun(data, function(_, item) return item.label == "invite" end)
+	local total = 0
+	local replied = 0
+	local reportLines = wrongLines(wrong)
 	for i, item in ipairs(data.lines) do
 		if item.label == "invite" and not NON_PUBLIC_CHAT[item.channel] then
 			total = total + 1
@@ -607,7 +626,7 @@ test("v24 gauntlet: a reply whisper goes only to lines marked invite (a driver w
 	local recall = total > 0 and (replied * 100 / total) or 0
 	local recallRounded = math.floor(recall * 10 + 0.5) / 10
 	reportLines[#reportLines + 1] = string.format(
-		"reply recall %.1f%% (%d/%d); wrong replies %d; lines %d",
+		"reply recall %.1f%% (%d/%d); wrong replies to lines marked invite %d; lines %d",
 		recallRounded, replied, total, #wrong, #data.lines
 	)
 	writeReport(reportLines)
@@ -618,6 +637,20 @@ test("v24 gauntlet: a reply whisper goes only to lines marked invite (a driver w
 		string.format("reply recall %.1f%% (%d/%d), floor %.1f%%", recallRounded, replied, total, REPLY_RECALL_FLOOR)
 	)
 end)
+
+for part = 1, REPLY_PARTS do
+	test("v24 gauntlet: a reply whisper goes only to lines marked invite (a driver who serves every place): no reply to the other lines, part " .. part .. " of " .. REPLY_PARTS, function()
+		local data = loadFixture()
+		-- the lines not marked invite, in fixture order, split in REPLY_PARTS runs of about the same length
+		local others = {}
+		for i, item in ipairs(data.lines) do if item.label ~= "invite" then others[#others + 1] = i end end
+		local mine = {}
+		for k = math.floor((part - 1) * #others / REPLY_PARTS) + 1, math.floor(part * #others / REPLY_PARTS) do mine[others[k]] = true end
+		local wrong = replyRun(data, function(i) return mine[i] == true end)
+		writeReport(wrongLines(wrong))
+		eq(#wrong, 0, #wrong == 0 and "no wrong reply whispers" or formatWrongReply(wrong))
+	end)
+end
 
 -- whether the text names a place by the test's own word list
 local function mentions(text, words)

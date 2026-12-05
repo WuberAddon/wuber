@@ -421,33 +421,11 @@ local function scanDynamicPost245Controls()
 	return out
 end
 
-test("probes2 b20 gate: every live tour control, post-2.4.5 dynamic button, and Settings row/control has a probe", function()
-	local cov = loadCoverage()
-	local ctx = Lib.newWorld()
-
-	local tourControls = {}
-	for _, s in ipairs(Lib.screens(ctx)) do
-		if Lib.show(ctx, s) then
-			local seen = {}
-			for _, ctl in ipairs(Lib.controls(ctx)) do
-				if not seen[ctl.id] then
-					seen[ctl.id] = true
-					tourControls[#tourControls + 1] = { screen = s.id, id = ctl.id }
-				end
-			end
-		end
-	end
-
-	local settingKeys, settingRows = scanLiveSettings(ctx)
-	local dynamicControls = scanDynamicPost245Controls()
-
-	local res = evaluateCoverage({
-		tourControls = tourControls,
-		dynamicControls = dynamicControls,
-		settingKeys = settingKeys,
-		settingRows = settingRows,
-	}, cov)
-
+-- (speed) the gate in parts the shard plan can spread: the tour's screens in B20_TOUR_PARTS parts (each walked in a world of
+-- its own), the Settings scan, and the post-2.4.5 dynamic buttons. Each part is judged by evaluateCoverage with the same
+-- checks; together they cover what the single test scanned.
+local function judge(scan, cov, ctx)
+	local res = evaluateCoverage(scan, cov)
 	-- a tour control may wait in tests/buttons/probes/TODO.lua (the updater writes that line); a dynamic button or a Settings row needs a real probe
 	for _, m in ipairs(res.missingButtons) do
 		local id, sid = m:match("^(.*) %(on ([%w_]+)%)$")
@@ -462,7 +440,40 @@ test("probes2 b20 gate: every live tour control, post-2.4.5 dynamic button, and 
 	ok(#res.missingSettingsKeys == 0, #res.missingSettingsKeys .. " unprobed Settings control key(s):\n  " .. table.concat(res.missingSettingsKeys, "\n  "))
 	ok(#res.missingSettingsRows == 0, #res.missingSettingsRows .. " unprobed Settings row label(s):\n  " .. table.concat(res.missingSettingsRows, "\n  "))
 	eq(res.ok, true, "overall probe coverage gate passed")
-	eq(#ctx.w.errors, ctx.errors0, "no Lua errors during gate walk")
+	if ctx then eq(#ctx.w.errors, ctx.errors0, "no Lua errors during gate walk") end
+end
+
+local B20_TOUR_PARTS = 4
+for part = 1, B20_TOUR_PARTS do
+	test("probes2 b20 gate: every live tour control has a probe (tour part " .. part .. " of " .. B20_TOUR_PARTS .. ")", function()
+		local cov = loadCoverage()
+		local ctx = Lib.newWorld()
+		local tourControls = {}
+		for _, s in ipairs((Lib.part(ctx, part, B20_TOUR_PARTS))) do
+			if Lib.show(ctx, s) then
+				local seen = {}
+				for _, ctl in ipairs(Lib.controls(ctx)) do
+					if not seen[ctl.id] then
+						seen[ctl.id] = true
+						tourControls[#tourControls + 1] = { screen = s.id, id = ctl.id }
+					end
+				end
+			end
+		end
+		judge({ tourControls = tourControls }, cov, ctx)
+	end)
+end
+
+test("probes2 b20 gate: every Settings row and control has a probe", function()
+	local cov = loadCoverage()
+	local ctx = Lib.newWorld()
+	local settingKeys, settingRows = scanLiveSettings(ctx)
+	judge({ settingKeys = settingKeys, settingRows = settingRows }, cov, ctx)
+end)
+
+test("probes2 b20 gate: every post-2.4.5 dynamic button has a probe", function()
+	local cov = loadCoverage()
+	judge({ dynamicControls = scanDynamicPost245Controls() }, cov, nil)
 end)
 
 test("probes2 b20 gate self-check: synthetic unprobed button and Settings row cause the gate helper to fail", function()

@@ -1415,7 +1415,11 @@
 0.153	lab emblem: in test mode every emblem check is skipped (only the tester can see it)
 28.382	lab photo: the tour shoots every screen, folded and unfolded (720 wide), nothing sent, WuberDB byte-identical, the shot list logged
 1.759	lab photo: two shots never share a clock second (the game names the file by the second: a second shot would overwrite the first)
-62.915	lab photo: each shot on its own builds without errors and puts WuberDB back exactly
+4.361	lab photo: each shot on its own builds without errors and puts WuberDB back exactly (part 1 of 5)
+9.386	lab photo: each shot on its own builds without errors and puts WuberDB back exactly (part 2 of 5)
+17.562	lab photo: each shot on its own builds without errors and puts WuberDB back exactly (part 3 of 5)
+6.223	lab photo: each shot on its own builds without errors and puts WuberDB back exactly (part 4 of 5)
+5.351	lab photo: each shot on its own builds without errors and puts WuberDB back exactly (part 5 of 5)
 28.031	lab photo: a rider's window (not a Warlock) tours every screen too
 0.677	lab photo: a small screen shoots only the folded pages and says why the unfolded ones are skipped
 0.871	lab photo: combat stops the tour at once and puts everything back
@@ -1910,7 +1914,11 @@
 2.289	settings probe: theme (saved, shown, reload, restore)
 2.489	settings probe: foldWide (saved, shown, reload, restore)
 2.115	settings probe gate: every built setting control has a probe row and every probe row has its control
-68.258	b4 button gate: every tour control has a probe row or TODO line and no probe row is stale
+3.006	b4 button gate: every tour control has a probe row or TODO line and no probe row is stale (part 1 of 5)
+3.187	b4 button gate: every tour control has a probe row or TODO line and no probe row is stale (part 2 of 5)
+28.410	b4 button gate: every tour control has a probe row or TODO line and no probe row is stale (part 3 of 5)
+4.235	b4 button gate: every tour control has a probe row or TODO line and no probe row is stale (part 4 of 5)
+6.259	b4 button gate: every tour control has a probe row or TODO line and no probe row is stale (part 5 of 5)
 1.347	b4 probe: [signal] <Frame> @Phone.lua (console_open)
 1.275	b4 probe: Wide <Button> @Phone.lua (console_open)
 1.425	b4 probe: (no label) Phone.lua <Button> @Phone.lua (console_open)
@@ -3255,7 +3263,7 @@
 58.859	lab language run: deDE picks the language run, walks only its screens, answers LNG-0..13 over two reloads
 50.532	lab language run: zhCN picks the language run, walks only its screens, answers LNG-0..13 over two reloads
 54.864	lab language run: koKR picks the language run, walks only its screens, answers LNG-0..13 over two reloads
-89.029	lab language run: /lab round full on a German client walks the whole round (more screens, not lang)
+81.379	lab language run: /lab round full on a German client walks the whole round (more screens, not lang)
 1.158	lab language run: an English client's default is the full round
 0.420	lab language run: /lab round full and /lab round lang pass the mode
 0.426	lab language run: LNG-0 needs a look after a Lua error in Wuber's folder
@@ -3352,7 +3360,10 @@
 0.067	l25 F tests-for --coverage: a file pinned by tests/fixtures/old_pills.lua lists the harness draw part by fixture
 0.865	lab auto coverage: every screen the layout check knows has an Auto check row, or a reason in L.AUTO_MANUAL
 1.158	lab auto coverage: each ported row has the layout screen's side, title and views, in the layout check's order, pay_part last
-51.482	lab auto coverage: a real Auto check over the ported rows ends, shoots every one in its views, with no Lua error and no error string
+8.971	lab auto coverage: a real Auto check over the ported rows ends, shoots every one in its views, with no Lua error and no error string (part 1 of 4)
+9.862	lab auto coverage: a real Auto check over the ported rows ends, shoots every one in its views, with no Lua error and no error string (part 2 of 4)
+9.573	lab auto coverage: a real Auto check over the ported rows ends, shoots every one in its views, with no Lua error and no error string (part 3 of 4)
+18.506	lab auto coverage: a real Auto check over the ported rows ends, shoots every one in its views, with no Lua error and no error string (part 4 of 4)
 6.850	l26: a pass is cached, the same code again says so and exits 0, --force and changed code run again
 2.800	l26: a failing run is never cached
 3.180	l26: WUBER_SUITE_CACHE chooses the cache folder
@@ -3463,7 +3474,15 @@
 0.002	text fit gate: a label held by two anchors, or hung beside its button, is not a pill problem; a word inside is not either
 0.328	text fit gate: kind type is quiet for the font W.Locale.font gives the language, and fires for another file or size
 4.617	fit handbuilt: English keeps every hand-built button's width and shows its words whole
-53.857	fit handbuilt: in the nine other languages Skip, Skip tips, the tip keys, the trips cue, Why?, Don't show again and Hide them show their whole words
+5.709	fit handbuilt: in the nine other languages Skip, Skip tips, the tip keys, the trips cue, Why?, Don't show again and Hide them show their whole words: deDE
+5.725	fit handbuilt: in the nine other languages Skip, Skip tips, the tip keys, the trips cue, Why?, Don't show again and Hide them show their whole words: frFR
+5.184	fit handbuilt: in the nine other languages Skip, Skip tips, the tip keys, the trips cue, Why?, Don't show again and Hide them show their whole words: esES
+5.059	fit handbuilt: in the nine other languages Skip, Skip tips, the tip keys, the trips cue, Why?, Don't show again and Hide them show their whole words: esMX
+6.273	fit handbuilt: in the nine other languages Skip, Skip tips, the tip keys, the trips cue, Why?, Don't show again and Hide them show their whole words: ptBR
+5.364	fit handbuilt: in the nine other languages Skip, Skip tips, the tip keys, the trips cue, Why?, Don't show again and Hide them show their whole words: ruRU
+5.857	fit handbuilt: in the nine other languages Skip, Skip tips, the tip keys, the trips cue, Why?, Don't show again and Hide them show their whole words: koKR
+6.547	fit handbuilt: in the nine other languages Skip, Skip tips, the tip keys, the trips cue, Why?, Don't show again and Hide them show their whole words: zhCN
+5.818	fit handbuilt: in the nine other languages Skip, Skip tips, the tip keys, the trips cue, Why?, Don't show again and Hide them show their whole words: zhTW
 2.204	fit handbuilt: in the nine other languages the Hide them words lie inside its click area and end before No thanks
 1.986	text fit slots: the scan finds the kit's slots with their typed boxes (Skip tips 90x28, Reset to default 150x34, a main button)
 2.218	text fit slots: a pill is measured at its largest size, not its typed width (the German words in the Coach's 90-wide Skip tips)
@@ -5429,7 +5448,12 @@
 1.363	probes2 b20 Driver Build: Open and Advertise pills grey out and toast when crew is incomplete
 1.101	probes2 b20 Driver Draw: Left after the summon owing card Block and Dismiss buttons
 1.533	probes2 b20 Settings Find: search results for post-2.4.5 settings open target sections on click
-65.704	probes2 b20 gate: every live tour control, post-2.4.5 dynamic button, and Settings row/control has a probe
+3.386	probes2 b20 gate: every live tour control has a probe (tour part 1 of 4)
+17.472	probes2 b20 gate: every live tour control has a probe (tour part 2 of 4)
+7.063	probes2 b20 gate: every live tour control has a probe (tour part 3 of 4)
+6.069	probes2 b20 gate: every live tour control has a probe (tour part 4 of 4)
+0.811	probes2 b20 gate: every Settings row and control has a probe
+1.981	probes2 b20 gate: every post-2.4.5 dynamic button has a probe
 1.317	probes2 b20 gate self-check: synthetic unprobed button and Settings row cause the gate helper to fail
 1.385	probes2 b20 Settings Riding: showDriverNotes switch hides and restores driver notes on Home and Confirm
 1.318	probes2 b20 Settings Riding: heardSellers switch shows and clears Heard in chat block on Home
@@ -7138,7 +7162,10 @@
 1.125	v24 gauntlet: no never-invite or unclear line is invited from public chat, even with Invite public chat riders on
 1.563	v24 gauntlet: lines marked invite are invited when whispered (recall)
 0.584	v24 gauntlet: the author's own examples are never invited
-59.190	v24 gauntlet: a reply whisper goes only to lines marked invite (a driver who serves every place)
+18.358	v24 gauntlet: a reply whisper goes only to lines marked invite (a driver who serves every place): the lines marked invite, and the reply recall
+12.981	v24 gauntlet: a reply whisper goes only to lines marked invite (a driver who serves every place): no reply to the other lines, part 1 of 3
+13.293	v24 gauntlet: a reply whisper goes only to lines marked invite (a driver who serves every place): no reply to the other lines, part 2 of 3
+13.425	v24 gauntlet: a reply whisper goes only to lines marked invite (a driver who serves every place): no reply to the other lines, part 3 of 3
 32.306	v24 gauntlet: a driver in Orgrimmar replies only to lines that ask for Orgrimmar
 30.133	v24 gauntlet: a driver in Undercity replies only to lines that ask for Undercity
 29.143	v24 gauntlet: a driver in Thunder Bluff replies only to lines that ask for Thunder Bluff

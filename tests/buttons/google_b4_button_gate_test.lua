@@ -35,13 +35,21 @@ local function loadProbes(probesDir)
 	return probed, rows
 end
 
-T.test("b4 button gate: every tour control has a probe row or TODO line and no probe row is stale", function()
+-- (speed) the tour's screens in B4_PARTS parts, each walked in a world of its own, so the shard plan can spread them. Together
+-- the parts make every check the single walk made: each screen's controls against the probe rows and TODO.lua, and each probe
+-- row against the controls of its own screen (part 1 also takes the rows whose screen is not in the tour at all, the TODO.lua
+-- pointer and the "now probed" note).
+local B4_PARTS = 5
+for part = 1, B4_PARTS do
+T.test("b4 button gate: every tour control has a probe row or TODO line and no probe row is stale (part " .. part .. " of " .. B4_PARTS .. ")", function()
 	local probesDir = T.dir .. "/buttons/probes"
 	local todo = assert(loadfile(probesDir .. "/TODO.lua"))()
-	T.ok(type(todo.settingsGate) == "string" and todo.settingsGate ~= "", "TODO.lua points to settingsGate")
-	local sg = io.open(T.dir .. "/../" .. todo.settingsGate, "r")
-	T.ok(sg ~= nil, "settingsGate exists: " .. tostring(todo.settingsGate))
-	if sg then sg:close() end
+	if part == 1 then
+		T.ok(type(todo.settingsGate) == "string" and todo.settingsGate ~= "", "TODO.lua points to settingsGate")
+		local sg = io.open(T.dir .. "/../" .. todo.settingsGate, "r")
+		T.ok(sg ~= nil, "settingsGate exists: " .. tostring(todo.settingsGate))
+		if sg then sg:close() end
+	end
 
 	local inTodo = {}
 	for _, entry in ipairs(todo) do
@@ -56,7 +64,12 @@ T.test("b4 button gate: every tour control has a probe row or TODO line and no p
 	local shownScreens, skippedScreens, seenOnScreen = {}, {}, {}
 	local missing = {}
 
-	for _, s in ipairs(Lib.screens(ctx)) do
+	local list, all = Lib.part(ctx, part, B4_PARTS)
+	local mine, tourIds = {}, {}
+	for _, s in ipairs(all) do tourIds[s.id] = true end
+	for _, s in ipairs(list) do mine[s.id] = true end
+	for _, s in ipairs(list) do
+		do
 		local okShow = Lib.show(ctx, s)
 		if not okShow then
 			skippedScreens[s.id] = true
@@ -78,18 +91,23 @@ T.test("b4 button gate: every tour control has a probe row or TODO line and no p
 				end
 			end
 		end
+		end
 	end
 
 	local gone = {}
 	for _, row in ipairs(probeRows) do
+		-- this part's screens; a row whose screen the tour does not have is gone (part 1 says so)
+		if mine[row.on] or (part == 1 and not tourIds[row.on]) then
 		if not skippedScreens[row.on] then
 			if not (shownScreens[row.on] and seenOnScreen[row.on] and seenOnScreen[row.on][row.id]) then
 				gone[#gone + 1] = row.id .. " (on " .. row.on .. ", in " .. row.file .. "): control gone"
 				GF.note("tour-probes", "row-gone", row.file, row.on, row.id)
 			end
 		end
+		end
 	end
 
+	if part == 1 then
 	local nowProbed = 0
 	for _, entry in ipairs(todo) do
 		if type(entry) == "table" and entry.id and entry.screen then
@@ -102,6 +120,7 @@ T.test("b4 button gate: every tour control has a probe row or TODO line and no p
 	if nowProbed > 0 then
 		print(nowProbed .. " TODO lines are now probed, remove them (bash tools/update-gates.sh tour-probes)")
 	end
+	end
 
 	table.sort(missing)
 	table.sort(gone)
@@ -109,3 +128,4 @@ T.test("b4 button gate: every tour control has a probe row or TODO line and no p
 	T.ok(#gone == 0, #gone .. " probe row(s) with control gone:\n  " .. table.concat(gone, "\n  ") .. GF.hint("tour-probes"))
 	T.eq(#ctx.w.errors, 0, "no Lua errors during b4 button gate walk")
 end)
+end
