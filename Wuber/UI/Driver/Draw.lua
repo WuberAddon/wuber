@@ -4,7 +4,8 @@
 -- API: D.RaidTonight, D.HERO_LOOK, D.SlotWords, D.FuelInfo, D.PaintFuel, D.ChipCount, D.WhisperWord
 -- Internals: drawConsole, drawFilter, drawProvider, layChips, slotWords, crewLocks, drawDanger, drawBusiness
 -- Uses: UI.Driver.State, UI.Driver.Build
--- Later: UI.Driver.Console (D.Refresh), UI.Driver.Raid (drawRaid, hideRaid), UI.Driver.Demand (drawLine, hideLine, List, D.DemandCard)
+-- Later: UI.Driver.Console (D.Refresh), UI.Driver.Raid (drawRaid, hideRaid), UI.Driver.Demand (drawLine, hideLine, List, D.DemandCard,
+--   drawBusy, hideBusy)
 -- Events: listens Listen SETTINGS; fires -
 -- Standalone: no
 -- Test: tests/ui/driver/draw_test.lua
@@ -859,6 +860,7 @@ local function hideSell(v)
 	if v.commHint then v.commHint:Hide() end
 	if v.pvp then v.pvp:Hide() end
 	if DemandMod.hideLine then DemandMod.hideLine(v) end
+	if DemandMod.hideBusy then DemandMod.hideBusy(v) end
 	if v.wanted then v.wanted:Hide() end
 	D.multiStation = false
 end
@@ -1048,6 +1050,8 @@ local function drawConsole(v)
 				DemandMod.hideLine(v)
 			end
 		end
+		-- (2.6.0) the busy-zone hint: riders heard asking in the last 10 minutes, folded or unfolded
+		if DemandMod.drawBusy then y = DemandMod.drawBusy(v, y) end
 		y = drawQueue(v, y, t)
 		if wide then
 			v.crewHead:Hide()

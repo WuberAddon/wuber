@@ -4,7 +4,8 @@
 -- API: W.NetTick
 -- Internals: (none)
 -- Uses: Net.Base, Net.Community, Net.Beacons, Net.Requests, Net.Rides, Net.Favourites, Net.Discovery
--- Later: Net.Bounty (tick), FX.Moments (markRestored), FX.Emblem (W.EmblemHeard: the Q ping's field 2)
+-- Later: Net.Bounty (tick), FX.Moments (markRestored), FX.Emblem (W.EmblemHeard: the Q ping's field 2),
+--   Net.BusyZones (W.BusyZones.Heard: a Q from a rider)
 -- Events: listens On CHAT_MSG_ADDON, On CHAT_MSG_WHISPER, On CHAT_MSG_CHANNEL_NOTICE, On
 --   CHAT_MSG_CHANNEL_NOTICE_USER (a password on the channel), On CHANNEL_UI_UPDATE, On (loop over several events), login; fires COMMUNITY, DRIVERS
 -- Standalone: no
@@ -85,6 +86,8 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 	elseif kind == "Q" then
 		-- 2.3.2: field 2 "0" hides a listed Pioneer's emblem (FX.Emblem; it can never give one)
 		if W.EmblemHeard then W.Safe("emblem", W.EmblemHeard, key, f[2]) end
+		-- 2.6.0: a rider asking for a driver (Net.BusyZones: the Drive page's busy-zone line; a Q names no place)
+		if W.BusyZones then W.Safe("busy zones", W.BusyZones.Heard, key) end
 		if chan == "CHANNEL" then
 			heardPing(viaComm)
 		else

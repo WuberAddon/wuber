@@ -3200,6 +3200,11 @@ L["Places nobody summons to right now"] = "지금 아무도 소환하지 않는 
 L["Wanted nearby"] = "근처 수배"
 L["a wish, not a payment"] = "바람일 뿐 지불이 아님"
 L["Riders pinned bounties for these places: nobody summons there right now. They still pay your fare; Wuber never moves gold."] = "승객이 이 장소들에 현상금을 걸었습니다: 지금은 그곳으로 소환하는 사람이 없습니다. 승객은 여전히 내 요금을 내며, Wuber는 골드를 옮기지 않습니다."
+L["%d rider looking for a ride"] = "탑승을 찾는 승객 %d명"
+L["%d riders looking for a ride"] = "탑승을 찾는 승객 %d명"
+L["%d of them to %s"] = "그중 %2$s행 %1$d명"
+L["Riders looking"] = "탑승을 찾는 승객"
+L["Wuber players who asked for a driver in the last 10 minutes, each counted once. Wuber does not know where riders stand: a zone shows only when a rider asked you for a summon to a place in it."] = "지난 10분 동안 기사를 찾은 Wuber 플레이어이며, 한 명당 한 번만 셉니다. Wuber는 승객이 어디에 있는지 모릅니다: 승객이 그 지역의 장소로 소환을 요청했을 때만 지역이 표시됩니다."
 
 -- UI/Driver/Sheets.lua
 L["My price"] = "내 가격"
