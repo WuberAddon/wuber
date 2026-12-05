@@ -261,7 +261,9 @@ end)
 -- Open (GO ONLINE) or close; in raid mode Start / Stop raid summons. Returns ok, why ("rr",
 -- "provider", "class", "summoner": a non-Warlock runner with nobody to cast, "lead": raid
 -- summons without lead or assist, "crew": fewer than 3 of the crew in the group, DR.CREW_LINE).
-function DR.SetOpen(on)
+-- (2.5.3) waitCrew: the Clickers tab's "I need clickers" click opens a short crew too; it is paused for the crew
+-- (DR.AutoPauseReason "crew": not listed, nothing invited or whispered) until 2 clickers are in the group.
+function DR.SetOpen(on, waitCrew)
 	on = on and true or false
 	if on then
 		local lock = DR.Lock()
@@ -274,7 +276,7 @@ function DR.SetOpen(on)
 	-- (2.4.8) the runner opens only with the crew in the group; a crew member follows the captain as before
 	if on and DR.IsCaptain() then
 		if DR.SyncRoster then DR.SyncRoster() end
-		if DR.CrewStops() then return false, "crew" end
+		if DR.CrewStops() and not waitCrew then return false, "crew" end
 	end
 	local ch = DR.char()
 	if ch.price < (W.MIN_PRICE or 5000) then ch.price = W.MIN_PRICE or 5000 end
