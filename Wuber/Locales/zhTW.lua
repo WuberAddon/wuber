@@ -3706,7 +3706,7 @@ L["Fee per order"] = "每單費用"
 -- UI/Eats/Shop.lua
 L["No Mages are delivering right now"] = "現在沒有法師在外送"
 L["In your zone"] = "在你的區域"
-L["Your Mage comes to you. Your spot is shared with them until the order ends."] = "你的法師會來找你。訂單結束前，你的位置會分享給對方。"
+L["Your Mage comes to you. Your spot is shared with them until the order ends."] = "你的法師會來找你。 訂單結束前， 你的位置會分享給對方。"
 L["Up to 6 stacks (one trade)"] = "最多 6 組（一次交易）"
 L["Add a stack"] = "加一組"
 L["Take a stack off"] = "減一組"

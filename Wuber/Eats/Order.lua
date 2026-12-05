@@ -11,7 +11,7 @@
 --   Eats.MarkDelivered, Eats.Silent, Eats.SilentText, Eats.StatusText, Eats.OfferText, Eats.RowsText, Eats.Reserved,
 --   Eats.CantReachChoices, Eats.BUYER_WORDS, Eats.ORDER_WORDS
 -- Internals: WORDS, BUYER_KEYS, LIVE, orders, sent, silent, silentN, lastCancelAt, answered, newId, clock, copy, live,
---   isLive, finish, myZone, zoneName, polite, answerUnknown, needStacks, haveStock, heardO, heardA, heardD, heardX,
+--   isLive, prune, finish, myZone, zoneName, polite, answerUnknown, needStacks, haveStock, heardO, heardA, heardD, heardX,
 --   heardOther, timeoutAnswer, timeoutOrder, eatsOff
 -- Uses: Eats.Core, Eats.Switch, Eats.Items, Eats.Net, Eats.Mage
 -- Later: UI.Eats.Shop (the buyer's list, sheet and status; the Mage's offers), Eats.Handover (MarkDelivered),
@@ -44,6 +44,7 @@ local EATS = Eats.EATS
 Eats.TUNE.orderMax = 1800  -- an accepted order ends by itself after this many seconds ("The order ran out of time")
 Eats.TUNE.stackSize = 20   -- conjured food and water stack to 20 (design section 1)
 Eats.TUNE.answeredMax = 20 -- unknown order ids answered with a cancel, at most this many remembered
+Eats.TUNE.forget = 600     -- an ended order is forgotten this many seconds after it ended
 
 -- every line the buyer can see about an order (the never-move rule: tests/eats/never_move_test.lua reads BUYER_KEYS)
 local WORDS = W.LWords(function() return {
@@ -87,6 +88,15 @@ local answered, answeredN = {}, 0 -- unknown ids already answered with a cancel
 
 local function clock() return W.Num(GetTime and GetTime()) or 0 end
 local function isLive(o) return o ~= nil and LIVE[o.state] == true end
+
+-- ended orders are forgotten after Eats.TUNE.forget seconds (memory only; the buyer's latest one stays for the status)
+local function prune()
+	local t, latest = W.Num(GetTime and GetTime()) or 0, nil
+	for _, o in pairs(orders) do if o.role == "buyer" and (not latest or o.at > latest.at) then latest = o end end
+	for id, o in pairs(orders) do
+		if not LIVE[o.state] and o ~= latest and t - (o.endedAt or o.at) > Eats.TUNE.forget then orders[id] = nil end
+	end
+end
 
 -- six random letters and digits (the wire's order id)
 local function newId()
@@ -254,6 +264,7 @@ function Eats.PlaceOrder(mageKey, rows)
 	if #sent >= EATS.ORDERS_PER_10MIN then return nil, "limit" end
 	local map = myZone()
 	if not map then return nil, "zone" end
+	prune()
 	local id = newId()
 	if not id or not Eats.Send(c.name, "o", { id = id, map = map, rows = clean }) then return nil, "send" end
 	sent[#sent + 1] = t
@@ -357,6 +368,7 @@ end
 local function heardO(msg, sender)
 	if not (Eats.SignedUp() and sender.key) then return end -- (not a courier: silence, never an answer)
 	if orders[msg.id] then return end
+	prune()
 	if not Eats.Delivering() then Eats.Send(sender.name, "d", { id = msg.id, why = "b" }) return end
 	local waiting = 0
 	for _, o in pairs(orders) do

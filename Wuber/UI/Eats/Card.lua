@@ -72,12 +72,14 @@ local function build(holder, width)
 		Eats.RefreshCard()
 	end) end)
 	card.tap:Hide()
+	T.Tip(card.tap, WORDS.title)
 	card.mageBtn = T.Pill(card, WORDS.mage, "dark", inner, 36)
 	card.mageBtn:SetScript("OnClick", function() Eats.Safe("card-mage", function()
 		if W.InCombat() then card.note = WORDS.combat else card.note, card.mageOpen = nil, not card.mageOpen end
 		Eats.RefreshCard()
 	end) end)
 	card.mageBtn:Hide()
+	T.Tip(card.mageBtn, WORDS.mage)
 	card.shopHolder = CreateFrame("Frame", nil, card)
 	card.shopHolder:SetSize(inner, 1)
 	card.shopHolder:Hide()
@@ -135,7 +137,8 @@ local function drawOn(card)
 	end
 	local order = type(Eats.MyOrder) == "function" and Eats.MyOrder() or nil
 	local silentText = type(Eats.SilentText) == "function" and Eats.SilentText() or nil
-	local isMage = type(Eats.IsMage) == "function" and Eats.IsMage()
+	-- (a Mage sees "Deliver as a Mage" once signed up, or while carrying conjured food or water: not every Mage's Ride home)
+	local isMage = type(Eats.IsMage) == "function" and Eats.IsMage() and (Eats.SignedUp() or not Eats.Stock().byHand)
 	if n == 0 and not order and not silentText and not isMage and not card.isOpen then
 		hideOn(card)
 		card:Hide()

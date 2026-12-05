@@ -64,6 +64,7 @@ end
 local function pill(parent, inner, text, style, fn)
 	local b = T.Pill(parent, text, style or "dark", inner, 36)
 	b:SetScript("OnClick", function() Eats.Safe("shop-click", fn) end)
+	if text ~= "" then T.Tip(b, text) end
 	b:Hide()
 	return b
 end
@@ -191,6 +192,7 @@ local function drawList(sh, y)
 		if c then
 			sh.shownMages[i] = c
 			r:SetLabel(rowLabel(c))
+			T.Tip(r, rowLabel(c))
 			y = put(sh.holder, r, true, y)
 		else
 			r:Hide()
