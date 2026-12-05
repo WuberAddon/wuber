@@ -1641,20 +1641,17 @@ test("Settings: Check my game runs W.SelfTest in a panel; Hidden drivers: show a
 	r:click(control(r, "Check my game"))
 	w:advance(1)
 	ok(#r:findText("[Ww]orks") + #r:findText("OK") + #r:findText("✓") + #r:findText("[Pp]roblem") > 0 or #r.W.SelfTest() > 0, "results shown (" .. texts(r) .. ")")
-	-- (2.6.0) the Riding page grew (Weekly recap): the Riding section is opened again and Show all scrolled into view
-	r.W.UI.OpenSettings("riding")
-	w:advance(1)
-	local showAll = control(r, "^Show all")
-	local st = r.W.UI.settings
-	for _ = 1, 60 do -- the panel's own scroll, a notch at a time, until the button's middle is inside the view
-		local _, y = showAll:GetCenter()
-		local cb, ct = st.clip:GetBottom(), st.clip:GetTop()
-		if y and cb and ct and y > cb + 10 and y < ct - 10 then break end
-		local step = (y and cb and y <= cb + 10) and 40 or -40
-		st.scrollTarget = math.max(st.scrollMin or 0, math.min(st.scrollMax or 0, (st.scrollTarget or 0) + step))
-		w:advance(0.3)
+	-- (2.6.0) the Riding page is one row longer (Weekly recap): its last row, Hidden drivers, is no longer brought into view by
+	-- opening the sections in turn. It is reached the way Settings search does (Panel.openResult: its section, scrolled to it).
+	do
+		local Find, P = r.W.Mod("UI.Settings.Find"), r.W.Mod("UI.Settings.Panel")
+		local hit
+		for _, m in ipairs(Find.match("Hidden drivers")) do if m.label == "Hidden drivers" then hit = m end end
+		ok(hit ~= nil, "search finds Hidden drivers")
+		if hit then P.openResult(hit) end
+		w:advance(1)
 	end
-	r:click(showAll)
+	r:click(control(r, "^Show all"))
 	w:advance(1)
 	eq(next(r.W.db.hidden), nil, "W.db.hidden cleared")
 	clean(w)
