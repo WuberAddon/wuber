@@ -9,7 +9,11 @@ PR_ACTOR (who opened or updated it). The description must have a line of its own
     pr-checks: PASS (fast gate)     or     pr-checks: PASS (full gate)
 (the first and last words of the summary line of tools/pr-checks.sh), or, for a small change (the maintainer, 3 Dec 2026):
     pr-checks: PASS (small change: scrub only)
-A change under Wuber/ needs the full gate line. The small line is checked against the changed files themselves: small() below is
+Since the faster release workflow (the maintainer, 4 Dec 2026) the fast gate line is enough for every ordinary pull request, a change under
+Wuber/ too: the whole suite runs once per release on the release commit (tools/release.sh), and the hosted full suite stays required.
+A release pull request (head branch release/<x.y.z>, read from GITHUB_HEAD_REF or PR_HEAD) may instead carry the line tools/release.sh
+writes while its local wide gate runs beside the hosted checks on the same commit:
+    release-gate: running on <commit>      (and, once it passed, "pr-checks: PASS (full gate)") The small line is checked against the changed files themselves: small() below is
 the same rule as P.small in tools/pr-scope.lua (tools/test_pr_gate_check.py compares the two), so a pull request whose files are
 not all small but whose text only says "small change" fails. With --base the scope reads git diff --name-status (new test files
 count as new); with --files every file counts as changed, so a test file there is never small.
@@ -21,6 +25,8 @@ import re
 import subprocess
 import sys
 
+RELEASE_BRANCH = re.compile(r"^release/\d+\.\d+\.\d+$")
+RELEASE_LINE = re.compile(r"^[ \t]*release-gate: (?:running|PASS) on [0-9a-f]{7,40}\b.*$", re.M)
 LINE = re.compile(r"^[ \t]*pr-checks: PASS \((?:(fast|full) gate|(small) change: scrub only)\)[ \t]*$", re.M)
 
 # the same lists as tools/pr-scope.lua (GATE, RULES, CODE); keep them in step
@@ -30,7 +36,7 @@ GATE = [r"^tools/pr-checks\.sh$", r"^tools/quick-check\.", r"^tools/ci-shard\.sh
         r"^tools/quick-select\.lua$", r"^tools/tests-for\.lua$", r"^tools/coverage-map\.lua$", r"^tools/map\.lua$", r"^tools/layout-check\.lua$",
         r"^tools/contract-check\.py$", r"^tools/release-text-check\.py$", r"^tools/[^/]*\.txt$", r"^tools/i18n/", r"^tools/preview/",
         r"^tools/hooks/", r"^tools/test_pr_", r"^tools/scrub", r"^tools/make-baseline\.sh$", r"^tools/gates\.lua$", r"^tools/update-gates\.",
-        r"^tools/text-scope\.sh$"]
+        r"^tools/text-scope\.sh$", r"^tools/release\.(sh|ps1)$"]
 RULES = {"AGENTS.md", "CLAUDE.md", "GEMINI.md", "CONTRIBUTING.md"}
 CODE = {"lua", "py", "sh", "js", "ps1", "cmd", "bat", "toc", "xml"}
 TEST = re.compile(r"^tests/([A-Za-z0-9_]+)/[A-Za-z0-9_]+_test\.lua$")
@@ -108,13 +114,17 @@ SKIP_ACTORS = {"dependabot[bot]", "dependabot-preview[bot]"}
 SKIP_LABEL = "no-gate"
 
 
-def check(body, labels, actor, files, changes=None, folders=(), not_auto=()):
-    """Returns (ok, message). changes: [(status, path)] for the small-change scope (default: every file counted as changed)."""
+def check(body, labels, actor, files, changes=None, folders=(), not_auto=(), head=""):
+    """Returns (ok, message). changes: [(status, path)] for the small-change scope (default: every file counted as changed).
+    head: the pull request's head branch (a release/<x.y.z> branch may carry the release-gate line instead)."""
     if (actor or "").lower() in SKIP_ACTORS:
         return True, "skipped: opened by Dependabot"
     if SKIP_LABEL in [l.strip() for l in labels]:
         return True, 'skipped: labelled "%s"' % SKIP_LABEL
-    gates = set(a or b for a, b in LINE.findall((body or "").replace("\r\n", "\n").replace("\r", "\n")))
+    text = (body or "").replace("\r\n", "\n").replace("\r", "\n")
+    gates = set(a or b for a, b in LINE.findall(text))
+    if not gates and RELEASE_BRANCH.match(head or "") and RELEASE_LINE.search(text):
+        return True, "ok: release pull request; its local wide gate runs on the same commit (tools/release.sh)"
     if not gates:
         return False, ('the description has no line "pr-checks: PASS (small change: scrub only)", "pr-checks: PASS (fast gate)" or '
                        '"pr-checks: PASS (full gate)". '
@@ -126,9 +136,7 @@ def check(body, labels, actor, files, changes=None, folders=(), not_auto=()):
                            "Run bash tools/pr-checks.sh <worktree> and paste the gate line it prints." % why)
         return True, "ok: small change (scrub only); every changed file is small"
     touches_addon = any(f.replace("\\", "/").startswith("Wuber/") for f in files)
-    if touches_addon and "full" not in gates:
-        return False, ("this change touches Wuber/ but the description only has the fast gate line. "
-                       'Run the full gate and paste "pr-checks: PASS (full gate)".')
+    # the fast gate line is enough for a change under Wuber/ too (the maintainer, 4 Dec 2026): the full gate runs once per release
     return True, "ok: " + " + ".join(sorted(gates - {"small"})) + " gate" + (", Wuber/ changed" if touches_addon else "")
 
 
@@ -156,7 +164,8 @@ def main(argv):
             return 2
         files = [p for _, p in changes]
     labels = [l for l in os.environ.get("PR_LABELS", "").split(",") if l.strip()]
-    good, why = check(os.environ.get("PR_BODY", ""), labels, os.environ.get("PR_ACTOR", ""), files, changes, folders, not_auto)
+    head = os.environ.get("PR_HEAD") or os.environ.get("GITHUB_HEAD_REF") or ""
+    good, why = check(os.environ.get("PR_BODY", ""), labels, os.environ.get("PR_ACTOR", ""), files, changes, folders, not_auto, head)
     print(("pr-gate-check: " if good else "pr-gate-check: FAIL: ") + why)
     return 0 if good else 1
 
