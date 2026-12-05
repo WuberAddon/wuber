@@ -80,6 +80,24 @@ The "wuber" Q above is also shared between a player's own windows (crew, captain
 | A periodic D goes to the community this many seconds after the last copy. | `CX.EVERY` | 80 | `Wuber/Net/Community.lua` |
 | A rider's Q copy to the community goes at most this often (seconds). | `CX.Q_GAP` | 60 | `Wuber/Net/Community.lua` |
 
+## Wuber Eats (what a Mage and a buyer send each other)
+
+| Limit | Constant | Value | Where |
+|---|---|---|---|
+| While Delivering is on, a Mage's courier beacon goes out every this many seconds (never while it is off; nothing is posted to public chat when it goes on). | `EATS.BEACON_EVERY` | 60 | `Wuber/Eats/Net.lua` |
+| A Mage has this many seconds to answer an order; no answer counts as busy and nothing is resent. | `EATS.ANSWER_WAIT` | 45 | `Wuber/Eats/Net.lua` |
+| After a cancel, a buyer waits this many seconds before the next order. | `EATS.CANCEL_WAIT` | 30 | `Wuber/Eats/Net.lua` |
+| A buyer sends at most this many orders in any 10 minutes. | `EATS.ORDERS_PER_10MIN` | 4 | `Wuber/Eats/Net.lua` |
+| At most this many orders wait on one Mage. | `EATS.WAITING_PER_MAGE` | 3 | `Wuber/Eats/Net.lua` |
+| A buyer has at most this many live orders. | `EATS.LIVE_ORDERS_PER_BUYER` | 1 | `Wuber/Eats/Net.lua` |
+| Only after the accept, and only to the order's other party, a position goes at most once per this many seconds (never saved; it stops at once on cancel, delivery or timeout). | `EATS.POSITION_EVERY` | 15 | `Wuber/Eats/Net.lua` |
+| At most this many positions per order, each way. | `EATS.POSITIONS_PER_ORDER` | 40 | `Wuber/Eats/Net.lua` |
+| The Mage pin fades after this many seconds without a position ... | `EATS.PIN_FADE` | 45 | `Wuber/Eats/Net.lua` |
+| ... and is hidden after this many. | `EATS.PIN_HIDE` | 180 | `Wuber/Eats/Net.lua` |
+| After orders to this many different Mages with no answer, a buyer is told orders are not getting through (nothing is resent in a loop). | `EATS.SILENT_MAGES` | 3 | `Wuber/Eats/Net.lua` |
+
+Every Eats message is under 80 bytes and goes through the shared send budget below; order messages go by addon whisper only, to one player.
+
 ## Everything that leaves the addon (the shared send budget)
 
 | Limit | Constant | Value | Where |
@@ -91,4 +109,4 @@ The "wuber" Q above is also shared between a player's own windows (crew, captain
 | At most this many whisper-fallback messages (D, X, Q, K) wait. | `NETK.MAX_LOW` | 12 | `Wuber/Net/Transport.lua` |
 | After "can't send", probe again no sooner than this many seconds. | `NETK.CANT_SEND_PROBE` | 300 | `Wuber/Net/Transport.lua` |
 
-Other limits are not listed because the code already states them next to the number: for example the 250-byte addon message rule in AGENTS.md. The tables hold 56 limits.
+Other limits are not listed because the code already states them next to the number: for example the 250-byte addon message rule in AGENTS.md. The tables hold 67 limits.
