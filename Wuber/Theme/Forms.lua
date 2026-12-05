@@ -1238,12 +1238,22 @@ function T.FlatCard(frame, fill, opts)
 	frame.flatColour, frame.flatAlpha = surface, opts.alpha
 	if type(fill) == "table" and type(fill.SetColor) == "function" then fill:SetColor(surface, opts.alpha) end
 	if opts.edge ~= false and not frame.edge then
-		local layer, sub = "BACKGROUND", 0
-		local m = type(fill) == "table" and type(fill.parts) == "table" and fill.parts.M
-		if m and m.GetDrawLayer then layer, sub = m:GetDrawLayer() end
-		local e = T.Rounded(frame, "line", T.CORNER.radius, layer or "BACKGROUND", math.min(7, (tonumber(sub) or 0) + 1))
-		for _, t in pairs(e.parts) do t:SetTexture(T.MEDIA .. "rounded_edge") end
-		frame.edge = e
+		local function makeEdge()
+			if frame.edge then return end
+			local layer, sub = "BACKGROUND", 0
+			local m = type(fill) == "table" and type(fill.parts) == "table" and fill.parts.M
+			if m and m.GetDrawLayer then layer, sub = m:GetDrawLayer() end
+			local e = T.Rounded(frame, "line", T.CORNER.radius, layer or "BACKGROUND", math.min(7, (tonumber(sub) or 0) + 1))
+			for _, t in pairs(e.parts) do t:SetTexture(T.MEDIA .. "rounded_edge") end
+			frame.edge = e
+		end
+		-- (login memory) a card nobody has seen yet gets its edge the first time it shows: the cards built at login
+		-- under a closed window (the Drive console's, the driver rows') do not hold nine textures each until then
+		if Try(frame, "IsVisible") == true or type(frame.HookScript) ~= "function" then
+			makeEdge()
+		else
+			frame:HookScript("OnShow", makeEdge)
+		end
 	end
 	return frame
 end
