@@ -57,6 +57,7 @@ Peer-to-peer addon messaging, discovery beacons, ride state protocol, community 
 - `Wuber/Net/Notes.lua` (`Net.Notes`): the player's own private notes on other players (`W.Notes.Get`, `AddFact`, `SetText`, `Remove`, `All`, `Clear`) and the facts written from the rider's own rides; saved in `W.db.notes`, never sent.
 - `Wuber/Net/GroupFinder.lua` (`Net.GroupFinder`): optional Group Finder integration (`W.GroupFinder`) for rider searches and driver listing status.
 - `Wuber/Net/Clickers.lua` (`Net.Clickers`): "Clickers wanted" (`W.Clickers`): a short-crewed Warlock's ask (kind `H`), the board of asks heard, offers to click; never a driver; one build switch turns it off.
+- `Wuber/Net/BusyZones.lua` (`Net.BusyZones`): the busy-zone hint for drivers (`W.BusyZones`): the riders heard asking for a driver in the last 10 minutes, each counted once, grouped by zone; read by the Drive page's busy line.
 
 ## `Wuber/Theme/`
 
