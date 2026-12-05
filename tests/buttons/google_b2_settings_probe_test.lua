@@ -17,6 +17,8 @@ local PROBES = {
 		get = function(W) return W.db.heardSellers == true end },
 	{ key = "clickersBoard", sec = "riding", adv = false, kind = "toggle",
 		get = function(W) return W.db.clickersBoard ~= false end },
+	{ key = "eatsOff", sec = "riding", adv = false, kind = "toggle", -- (2.6.0) Wuber Eats: on/off, on by default
+		get = function(W) return W.db.eatsOff ~= true end },
 	{ key = "flightOffers", sec = "riding", adv = false, kind = "toggle",
 		get = function(W) return W.db.birdTip ~= false and W.db.flightOffers ~= false end },
 	{ key = "coach", sec = "riding", adv = false,

@@ -963,7 +963,6 @@ return {
 			["row_marks/unfolded | Build.lua:129(Tokens.lua) text | cut"] = "cut: cut short ('...') ('50s前往Undercity')",
 			["row_marks/unfolded | Button.lua:925(Tokens.lua) sub | cut"] = "cut: cut short ('...') ('点击：选中目标并施�~')",
 			["settings/folded | Find.lua:270(Tokens.lua) title | cut"] = "cut: cut short ('...') ('自动接受我的司机的�~')",
-			["settings/unfolded | Rows.lua:207(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('时间价值')",
 			["settings/unfolded | Rows.lua:207(Tokens.lua) label | cut"] = "cut: cut short ('...') ('显示聊天中听到的卖�~')",
 			["settings/unfolded | Rows.lua:207(Tokens.lua) sub | cut"] = "cut: cut short ('...') ('下次打开Wuber时显示�~')",
 			["settings_check_long/folded | Find.lua:270(Tokens.lua) title | cut"] = "cut: cut short ('...') ('自动接受我的司机的�~')",
