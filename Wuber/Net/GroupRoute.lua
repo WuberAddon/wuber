@@ -117,7 +117,7 @@ function Mod.tick()
 	local t = now()
 	local dueGuild, dueGroup = t >= guildAt, t >= groupAt
 	if not (dueGuild or dueGroup) or not ready() then return end
-	-- (a send the outbox refused, or the Lab's photo tour held, is not tried again every second: the slot is spent)
+	-- (a send the outbox refused, or the test addon's photo tour held, is not tried again every second: the slot is spent)
 	if dueGuild and inGuild() then
 		sendOn("GUILD", "GUILD")
 		guildAt = nextSlot()

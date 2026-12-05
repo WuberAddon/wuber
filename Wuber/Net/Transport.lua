@@ -449,7 +449,7 @@ function Mod.sendRoute(chan, kind, ...)
 	if not text or #text > 250 then return false end
 	return enqueue(chan, nil, kind, text, "route:" .. chan .. ":" .. kind, nil, nil, true)
 end
-W.SendRoute = Mod.sendRoute -- (a W name, so the Lab's photo tour can hold it like the other senders)
+W.SendRoute = Mod.sendRoute -- (a W name, so the test addon's photo tour can hold it like the other senders)
 
 -- The same, as a copy on the community channel (see "The Wuber community"); false when it
 -- isn't usable. A queued copy is replaced by a newer one, as on WuberNet.
