@@ -3591,11 +3591,24 @@ L["Wuber Eats is off (Settings)"] = "Wuber Eats가 꺼져 있습니다 (설정)"
 L["Wuber Eats is unavailable on this client"] = "이 클라이언트에서는 Wuber Eats를 사용할 수 없습니다"
 L["Wuber Eats is unavailable on this client (it hit an error)"] = "이 클라이언트에서는 Wuber Eats를 사용할 수 없습니다 (오류 발생)"
 
+-- Eats/Items.lua
+L["Conjured food"] = "창조된 음식"
+L["Conjured water"] = "창조된 물"
+L["Ready now"] = "지금 준비됨"
+
 -- UI/Eats/Card.lua
 L["Details"] = "자세히"
 L["The game didn't answer an addon message check."] = "게임이 애드온 메시지 확인에 응답하지 않았습니다."
 L["The game didn't answer an item check."] = "게임이 아이템 확인에 응답하지 않았습니다."
 L["The game didn't answer a class check."] = "게임이 직업 확인에 응답하지 않았습니다."
+
+-- UI/Eats/Console.lua
+L["Sign up as a Mage courier"] = "마법사 배달원으로 등록"
+L["Delivering: on"] = "배달: 켜짐"
+L["Delivering: off"] = "배달: 꺼짐"
+L["Water ready"] = "물 준비됨"
+L["Food ready"] = "음식 준비됨"
+L["Fee per order"] = "주문당 수수료"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (그곳에 차원문을 클릭할 사람이 아직 부족합니다)."

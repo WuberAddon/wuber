@@ -3591,11 +3591,24 @@ L["Wuber Eats is off (Settings)"] = "Wuber Eats 已關閉（設定）"
 L["Wuber Eats is unavailable on this client"] = "Wuber Eats 在此用戶端上無法使用"
 L["Wuber Eats is unavailable on this client (it hit an error)"] = "Wuber Eats 在此用戶端上無法使用 （發生錯誤）"
 
+-- Eats/Items.lua
+L["Conjured food"] = "魔法食物"
+L["Conjured water"] = "魔法水"
+L["Ready now"] = "現在就有"
+
 -- UI/Eats/Card.lua
 L["Details"] = "詳細資料"
 L["The game didn't answer an addon message check."] = "遊戲沒有回應插件訊息檢查。"
 L["The game didn't answer an item check."] = "遊戲沒有回應物品檢查。"
 L["The game didn't answer a class check."] = "遊戲沒有回應職業檢查。"
+
+-- UI/Eats/Console.lua
+L["Sign up as a Mage courier"] = "註冊成為法師外送員"
+L["Delivering: on"] = "外送：開"
+L["Delivering: off"] = "外送：關"
+L["Water ready"] = "水已備妥"
+L["Food ready"] = "食物已備妥"
+L["Fee per order"] = "每單費用"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " （那裡的人還不夠點擊傳送門）。"
