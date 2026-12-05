@@ -17,8 +17,9 @@
   }
 
   // hero magic: embers, motes drawn into the portal and a pointer trail; nothing of it runs when motion is reduced
+  (function () {
   var hero = d.querySelector(".hero"), crest = hero && hero.querySelector(".crest");
-  if (hero && crest && !still && window.requestAnimationFrame) {
+  if (!hero || !crest || still || !window.requestAnimationFrame) return;
     var cv = d.createElement("canvas"), g = cv.getContext("2d");
     cv.className = "fx"; cv.setAttribute("aria-hidden", "true"); hero.insertBefore(cv, hero.firstChild);
     var COL = ["205,125,245", "136,63,218", "164,232,92"], ps = [], W = 0, H = 0, R = 1, px = 0, py = 0;
@@ -92,7 +93,7 @@
       });
     }
     run();
-  }
+  })();
 
   // copy buttons
   function copy(text, btn) {
