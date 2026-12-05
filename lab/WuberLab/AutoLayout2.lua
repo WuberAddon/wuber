@@ -240,6 +240,32 @@ do
 			if M then pcall(M.Hide) end
 			restoreStage(W)
 		end })
+	-- (2.5.3) the card for 2.5.3 opened: its three lines
+	screen({ id = "whatsnew_list_253", side = "rider", unfold = true,
+		title = "What's new card for 2.5.3 opened by [See what's new], over the phone",
+		need = gate("What's new card for 2.5.3 (UI.WhatsNew.NOTES)", function(W)
+			local M = mod(W, "UI.WhatsNew")
+			return haveNews(W) and type(M.NOTES) == "table" and M.NOTES["2.5.3"] ~= nil
+		end),
+		run = function(w)
+			local M = mod(w, "UI.WhatsNew")
+			w.db.coach = true
+			local Coach = mod(w, "UI.Coach")
+			if Coach and type(Coach.stopCoachForNow) == "function" then Coach.stopCoachForNow() end
+			w.UI.Show("home")
+			local F = w.UI.Fold
+			if type(F) == "table" and type(F.Apply) == "function" then pcall(F.Apply, true) end
+			undo(function(W) pcall(M.Hide) restoreStage(W) end)
+			clearStage(w)
+			if not M.Show("2.5.3", true) then return "the What's new card did not show" end
+			return true
+		end,
+		hide = function()
+			local W = L.W()
+			local M = mod(W, "UI.WhatsNew")
+			if M then pcall(M.Hide) end
+			restoreStage(W)
+		end })
 end
 
 ---------------------------------------------------------------------------

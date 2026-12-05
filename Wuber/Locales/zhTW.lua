@@ -1796,6 +1796,8 @@ L["Drivers: you can close the Wuber window while you host. The big button stays 
 L["For power users, off by default: in Advanced mode, Settings, Driving has \"Keep driving with clickers offline\"."] = "進階玩家選項，預設關閉：在進階模式中，「設定 > 駕駛」有「點擊者離線時繼續營業」。"
 L["Clickers in a crew: Earnings now shows your own share of this shift, also with Advanced mode off."] = "車隊的點擊者：即使不開進階模式，收入頁現在也會顯示你本班次的分成。"
 L["Public chat: \"wtb tp\" now counts as a summon request, and \"wts tp\" as a summon seller."] = "公共頻道：「wtb tp」現在算作召喚請求，「wts tp」算作召喚賣家。"
+L["Clickers tab: Warlocks can press \"I need clickers\", and anyone can press \"I can click\" so Warlocks who need clickers see them."] = "「點擊者」分頁：術士可以按「我需要點擊者」，任何人都可以按「我可以點擊」，讓需要點擊者的術士看到你。"
+L["Wuber now asks your guild and group, in hidden messages, which drivers they know. Settings, Riding, \"Share drivers with my guild and group\" turns it off."] = "Wuber 現在會用隱藏訊息詢問你的公會和隊伍認識哪些司機。「設定 > 乘車 > 『與我的公會和隊伍分享司機』」可關閉。"
 L["What's new card: not in combat."] = "新功能卡片：戰鬥中不顯示。"
 L["What's new card: not during a cinematic."] = "新功能卡片：過場動畫中不顯示。"
 L["What's new card: shows a few seconds after login."] = "新功能卡片：登入幾秒後顯示。"

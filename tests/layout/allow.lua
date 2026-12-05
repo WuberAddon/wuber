@@ -119,6 +119,8 @@ local LIST = {
 	{ kind = "clipped", screen = "^console_left_early/unfolded", key = "^Build%.lua:%d+%(Tokens%.lua%) ", detail = "view Build%.lua:%d+%(Forms%.lua%) scroll %(bottom", reason = "the Drive console's page scrolls in the wide view too: with the Left before the summon card (two riders) above the empty card the page is longer than its view, and the view's bottom edge crosses the Waiting for riders heading, as console_close_* do; whole once scrolled" },
 	-- (2.5.2) the 2.5.2 What's new card (tests/layout/f3_j_screens.lua)
 	{ kind = "words", screen = "^whatsnew_list_252/unfolded", reason = "as whatsnew_list/unfolded: in a whole sweep the unfolded phone's own words stand behind the list card (the card itself is two lines). Test configuration, not the card's text" },
+	-- (2.5.3) the 2.5.3 What's new card (tests/layout/f3_j_screens.lua)
+	{ kind = "words", screen = "^whatsnew_list_253/unfolded", reason = "as whatsnew_list/unfolded: in a whole sweep the unfolded phone's own words stand behind the list card (the card itself is three lines). Test configuration, not the card's text" },
 	{ kind = "words", screen = "^wrapped_summary/", known = "71 words today, budget 40: waits for its rewrite (the word rule, plan 3)" },
 }
 -- (language simulation) the known problems of the languages pass: tests/layout/allow_languages.lua, entries with locale = "xxYY"

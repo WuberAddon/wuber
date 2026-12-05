@@ -509,6 +509,9 @@ return {
 			-- (2.5.2) whatsnew_list_252: the 2.5.2 card over the phone, as whatsnew_list (its entries above)
 			["whatsnew_list_252/folded | ListBar.lua:150(Tokens.lua) line | cut"] = "cut: cut short ('...') ('Водители сами з~')",
 			["whatsnew_list_252/unfolded | ListBar.lua:150(Tokens.lua) line | cut"] = "cut: cut short ('...') ('Водители сами з~')",
+			-- (2.5.3) whatsnew_list_253: the 2.5.3 card over the phone, as whatsnew_list (its entries above)
+			["whatsnew_list_253/folded | ListBar.lua:150(Tokens.lua) line | cut"] = "cut: cut short ('...') ('Водители сами з~')",
+			["whatsnew_list_253/unfolded | ListBar.lua:150(Tokens.lua) line | cut"] = "cut: cut short ('...') ('Водители сами з~')",
 		},
 		koKR = {
 			["console_open/folded | Build.lua:129(Tokens.lua) text | cut"] = "cut: cut short ('...') ('Undercity행 50s')",
@@ -1082,11 +1085,11 @@ return {
 			["whatsnew/unfolded | Cards.lua:254(Tokens.lua) title | under"] = "under: partly under Cards.lua:201(Widgets.lua) royal.chip '创始人' (21 x 17) ('Nia's Portals')",
 			["whatsnew/unfolded | WorldMap.lua:1378(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('卡利姆多')",
 			["whatsnew_list/folded | Cards.lua:254(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('50s')",
-			["whatsnew_list/folded | WhatsNew.lua:331(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('自动模式现在更谨慎�~')",
+			["whatsnew_list/folded | WhatsNew.lua:337(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('自动模式现在更谨慎�~')",
 			["whatsnew_list/unfolded | Cards.lua:201(Tokens.lua) label | overlap"] = "overlap: overlaps Cards.lua:254(Tokens.lua) title 'Nia's Portals' (13 x 13) ('创始人')",
 			["whatsnew_list/unfolded | Cards.lua:254(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('60s')",
 			["whatsnew_list/unfolded | Cards.lua:254(Tokens.lua) title | under"] = "under: partly under Cards.lua:201(Widgets.lua) royal.chip '创始人' (21 x 17) ('Nia's Portals')",
-			["whatsnew_list/unfolded | WhatsNew.lua:331(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('自动模式现在更谨慎�~')",
+			["whatsnew_list/unfolded | WhatsNew.lua:337(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('自动模式现在更谨慎�~')",
 			["whatsnew_list/unfolded | WorldMap.lua:1378(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('卡利姆多')",
 			["wizard_noanswer_long/folded | Screens.lua:214(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('现在你小队中的人。�~')",
 			["wizard_noanswer_long/folded | Wizard.lua:123(Tokens.lua) sub | cut"] = "cut: cut short ('...') ('无回应：Wolfgangbert可�~')",
@@ -1120,8 +1123,8 @@ return {
 			["console_left_early/unfolded | Build.lua:129(Tokens.lua) text | cut"] = "cut: cut short ('...') ('50s前往Undercity')",
 			-- (2.5.1) whatsnew_list_251: the 2.5.1 card over the phone, the same labels as whatsnew_list (its entries above)
 			["whatsnew_list_251/folded | Cards.lua:254(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('50s')",
-			["whatsnew_list_251/folded | WhatsNew.lua:331(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('司机：点击者重新登~')",
-			["whatsnew_list_251/unfolded | WhatsNew.lua:331(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('司机：点击者重新登~')",
+			["whatsnew_list_251/folded | WhatsNew.lua:337(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('司机：点击者重新登~')",
+			["whatsnew_list_251/unfolded | WhatsNew.lua:337(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('司机：点击者重新登~')",
 			["whatsnew_list_251/unfolded | Cards.lua:201(Tokens.lua) label | overlap"] = "overlap: overlaps Cards.lua:254(Tokens.lua) title 'Nia's Portals' (13 x 13) ('创始人')",
 			["whatsnew_list_251/unfolded | Cards.lua:254(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('60s')",
 			["whatsnew_list_251/unfolded | Cards.lua:254(Tokens.lua) title | under"] = "under: partly under Cards.lua:201(Widgets.lua) royal.chip '创始人' (21 x 17) ('Nia's Portals')",
@@ -1129,12 +1132,20 @@ return {
 			-- (2.5.2) whatsnew_list_252: the 2.5.2 card over the phone, the same labels as whatsnew_list (its entries above); the
 			-- card's first line is cut in the test game, which wraps only at spaces (as the 2.5.1 card's line)
 			["whatsnew_list_252/folded | Cards.lua:254(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('50s')",
-			["whatsnew_list_252/folded | WhatsNew.lua:331(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('车队的点击者：即使~')",
-			["whatsnew_list_252/unfolded | WhatsNew.lua:331(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('车队的点击者：即使~')",
+			["whatsnew_list_252/folded | WhatsNew.lua:337(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('车队的点击者：即使~')",
+			["whatsnew_list_252/unfolded | WhatsNew.lua:337(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('车队的点击者：即使~')",
 			["whatsnew_list_252/unfolded | Cards.lua:201(Tokens.lua) label | overlap"] = "overlap: overlaps Cards.lua:254(Tokens.lua) title 'Nia's Portals' (13 x 13) ('创始人')",
 			["whatsnew_list_252/unfolded | Cards.lua:254(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('60s')",
 			["whatsnew_list_252/unfolded | Cards.lua:254(Tokens.lua) title | under"] = "under: partly under Cards.lua:201(Widgets.lua) royal.chip '创始人' (21 x 17) ('Nia's Portals')",
 			["whatsnew_list_252/unfolded | WorldMap.lua:1378(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('卡利姆多')",
+			-- (2.5.3) whatsnew_list_253: the 2.5.3 card over the phone, the same labels as whatsnew_list_252 (its entries above)
+			["whatsnew_list_253/folded | Cards.lua:254(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('50s')",
+			["whatsnew_list_253/folded | WhatsNew.lua:337(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('车队的点击者：即使~')",
+			["whatsnew_list_253/unfolded | WhatsNew.lua:337(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('车队的点击者：即使~')",
+			["whatsnew_list_253/unfolded | Cards.lua:201(Tokens.lua) label | overlap"] = "overlap: overlaps Cards.lua:254(Tokens.lua) title 'Nia's Portals' (13 x 13) ('创始人')",
+			["whatsnew_list_253/unfolded | Cards.lua:254(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('60s')",
+			["whatsnew_list_253/unfolded | Cards.lua:254(Tokens.lua) title | under"] = "under: partly under Cards.lua:201(Widgets.lua) royal.chip '创始人' (21 x 17) ('Nia's Portals')",
+			["whatsnew_list_253/unfolded | WorldMap.lua:1378(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('卡利姆多')",
 		},
 		zhTW = {
 			["console_open/folded | Build.lua:129(Tokens.lua) text | cut"] = "cut: cut short ('...') ('50s 前往 Undercity')",

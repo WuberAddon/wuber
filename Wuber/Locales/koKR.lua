@@ -1796,6 +1796,8 @@ L["Drivers: you can close the Wuber window while you host. The big button stays 
 L["For power users, off by default: in Advanced mode, Settings, Driving has \"Keep driving with clickers offline\"."] = "숙련자용, 기본값은 꺼짐: 고급 모드의 설정 > 운행에 \"클릭 도우미가 오프라인이어도 계속 운행\"이 있습니다."
 L["Clickers in a crew: Earnings now shows your own share of this shift, also with Advanced mode off."] = "크루의 도우미: 이제 고급 모드가 꺼져 있어도 수입에서 이번 근무의 내 몫을 볼 수 있습니다."
 L["Public chat: \"wtb tp\" now counts as a summon request, and \"wts tp\" as a summon seller."] = "공개 채팅: 이제 \"wtb tp\"는 소환 요청으로, \"wts tp\"는 소환 판매자로 인식됩니다."
+L["Clickers tab: Warlocks can press \"I need clickers\", and anyone can press \"I can click\" so Warlocks who need clickers see them."] = "도우미 탭: 흑마법사는 \"도우미가 필요해요\"를 누를 수 있고, 누구나 \"클릭할 수 있어요\"를 눌러 도우미가 필요한 흑마법사에게 보일 수 있습니다."
+L["Wuber now asks your guild and group, in hidden messages, which drivers they know. Settings, Riding, \"Share drivers with my guild and group\" turns it off."] = "이제 Wuber가 숨겨진 메시지로 길드와 파티에 아는 기사를 묻습니다. 설정 > 탑승의 \"내 길드와 파티에 기사 공유\"로 끌 수 있습니다."
 L["What's new card: not in combat."] = "새 소식 카드: 전투 중에는 표시하지 않습니다."
 L["What's new card: not during a cinematic."] = "새 소식 카드: 영상 재생 중에는 표시하지 않습니다."
 L["What's new card: shows a few seconds after login."] = "새 소식 카드: 접속 몇 초 뒤에 표시됩니다."
