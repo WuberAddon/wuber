@@ -227,6 +227,8 @@ local function buildDone(body)
 	-- the arrival share (5.12): once per ride, in a group, never in combat
 	s.share = T.Pill(f, W.L["Share"], "dark", INNER, 40)
 	s.share:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", PAD, T.MAIN.foot + T.MAIN.h + 8)
+	-- (text fit) the secure share overlay lies on it: sized once for both its words and locked (T.Reserve)
+	if type(T.Reserve) == "function" then T.Reserve(s.share, { W.L["Share"], W.L["Share after combat"] }) end
 	safeScript(s.share, "OnClick", function()
 		UI.Toast(inCombat() and W.L["Share after combat"] or W.L["Join a group to share"], "info")
 	end)

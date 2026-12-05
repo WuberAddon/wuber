@@ -59,12 +59,17 @@ local function shiftCard()
 end
 
 -- guard: break-it, Sheets.lua:768 the OnSizeChanged hook that narrows Nice when the pill widens: UI.Share widens the pill by itself in a fight, with no repaint of the card
-test("h24 bk c: Nice gives way the moment the share pill widens, before the card repaints", function()
+-- (2.6.0, text fit) the pill is sized where it is built (T.Reserve) and holds that size in a fight: "Share after combat"
+-- wraps onto its second line, and Nice keeps clear of it
+test("h24 bk c: in a fight the share pill keeps its size, holds its words and clears Nice", function()
 	local w, a, W, s = shiftCard()
 	local p = s.split.post
+	local before = p:GetWidth()
 	w:enterCombat(a)
 	W.UI.Share.Sync()
-	ok(p:GetWidth() > 156, "the pill widened to " .. tostring(p:GetWidth()))
+	eq(p:GetWidth(), before, "the pill's width in a fight")
+	eq(p.label:GetText(), W.L["Share after combat"], "its words")
+	ok(not p.label:IsTruncated(), "the words are not cut")
 	ok(p:GetRight() <= s.done:GetLeft() - 2, "pill right " .. tostring(p:GetRight()) .. " clears Nice left " .. tostring(s.done:GetLeft()))
 	T.clean(w)
 end)
