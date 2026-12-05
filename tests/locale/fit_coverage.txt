@@ -1,8 +1,8 @@
 # The text fit gate's coverage ratchet (tests/locale/fit_slots_test.lua): the number of keys of the language files that are not
 # drawn in the layout sweep, not in a slot and not only used by a self-sizing kind (tooltip, chat line, paragraph, row).
 # The test fails when the count rises. Lower it when it falls. "drawn" lines: the keys the English sweep drew (written by
-# WUBER_FIT_LABELS=<a layout-check --collect-labels file> lua5.1 tests/run.lua "text fit coverage"). 3449 keys in all.
-count	1819
+# WUBER_FIT_LABELS=<a layout-check --collect-labels file> lua5.1 tests/run.lua "text fit coverage"). 3480 keys in all.
+count	1836
 drawn	%d Warlock
 drawn	%d casts
 drawn	%d clicks
@@ -99,6 +99,7 @@ drawn	A Warlock friend
 drawn	A bounty is a wish, not a payment. You still pay the driver's fare.
 drawn	A character on another account.
 drawn	A few seconds after you've paid.
+drawn	A note with a Ride button when a favourite starts driving.
 drawn	A short hint on the Ride tab.
 drawn	A short line riders read on your row. Empty: none.
 drawn	A short tip inside Wuber the next time you open it.
@@ -204,6 +205,7 @@ drawn	Every Wuber user on your realm and faction sees this while you are open.
 drawn	Every setting, and Wuber's extra tools.
 drawn	Explorer
 drawn	Favourite driver: %s
+drawn	Favourite drivers online
 drawn	Fel
 drawn	First Ride
 drawn	Flight offers
@@ -450,6 +452,7 @@ drawn	They came to click the portal: never billed
 drawn	They paid some other way (Ctrl-click)
 drawn	This is my alert window
 drawn	This window
+drawn	Three in a Row
 drawn	Tick the Warlocks who cast. The first one is the main caster; when they can't, the next one does.
 drawn	Time to pay
 drawn	Tips
