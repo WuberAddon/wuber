@@ -1,12 +1,16 @@
 -- Module: UI.Clickers
 -- Purpose: "Clickers wanted" (2.5.0) on screen: the Clickers tab (Warlocks asking for clickers, an "Offer to click"
 --   button each) and, on the Warlock's Crew page while the crew is short, the "Ask for clickers" switch and the offers
---   heard. Its own tab and rows only: nothing on Ride, Trips, the driver list or the map.
--- API: UI.ClickersBoard (Build, Update, WORDS), D.ClickersCrew
--- Internals: WORDS, ageText, needText, board, buildBoard, updateBoard, crewCard, offerRow, drawCrew
+--   heard. Its own tab and rows only: nothing on Ride, Trips, the driver list or the map. (2.6.0) A board row says the
+--   Warlock's suggested split, and a trade with a crew member shows that member's suggested share so far (Drive.Cut,
+--   read only) under the trade window.
+-- API: UI.ClickersBoard (Build, Update, WORDS, SplitText, ShareLine), D.ClickersCrew
+-- Internals: WORDS, ageText, needText, board, buildBoard, updateBoard, crewCard, offerRow, drawCrew, shareBand,
+--   shareLine, showShare, wireShare
 -- Uses: UI.Kit, UI.Driver.Screens, UI.Driver.Wizard
 -- Later: Net.Clickers (W.Clickers at run time), UI.Driver.Crew (calls D.ClickersCrew)
--- Events: listens Listen CLICKERS, Listen SETTINGS; fires (none)
+-- Events: listens Listen CLICKERS, Listen SETTINGS, On TRADE_SHOW, Listen DRIVE_CUT, On TRADE_CLOSED (the crew share
+--   line; all only when built); fires (none)
 -- Standalone: no
 -- Test: tests/clickers/e_tabs_test.lua
 -- From: new in Wuber 2.5.0
@@ -58,6 +62,16 @@ end
 
 local function needText(n)
 	return W.Plural(n, "needs %d clicker", "needs %d clickers")
+end
+
+-- (2.6.0) The Warlock's suggested split as the board says it, or nil (none heard: a 2.5.x Warlock). Never a promise:
+-- Wuber cannot make anyone pay.
+function UB.SplitText(sp)
+	if type(sp) ~= "table" then return nil end
+	if sp.rule == "equal" then return L["suggested split: equal shares"] end
+	local caster = tonumber(sp.caster)
+	if not caster then return nil end
+	return W.Lf("suggested split: clickers share %d%%", math.max(0, math.min(100, 100 - math.floor(caster))))
 end
 
 ---------------------------------------------------------------------------
@@ -124,7 +138,8 @@ function UB.Update()
 		if r then
 			row.clickKey = r.key
 			row:SetTitle(r.name)
-			row:SetSub(r.place .. DOT .. needText(r.need) .. DOT .. ageText(r.age))
+			local split = UB.SplitText(r.split)
+			row:SetSub(r.place .. DOT .. needText(r.need) .. DOT .. ageText(r.age) .. (split and (DOT .. split) or ""))
 			if row.button then
 				row.button:SetLabel(r.offered and WORDS.offered or WORDS.offer)
 				row.button:SetActive(not r.offered)
@@ -252,6 +267,86 @@ function D.ClickersCrew(s, c, y, captain)
 end
 
 ---------------------------------------------------------------------------
+-- (2.6.0) A trade with a crew member during a shift: in the captain's window, a band under the game's trade window with
+-- that member's suggested share so far (Drive.Cut, read only; redrawn when the tallies change). Only the captain: the
+-- split rule is the captain's setting (a member's own window may hold another one). Only words: Wuber never puts gold in
+-- a trade. Nothing shows for anyone outside the crew, with no share, in a raid, or while this player has a ride to pay
+-- (the rider's pay strip hangs in the same place). Wired with the rest of the feature (the build switch turns it off).
+---------------------------------------------------------------------------
+
+local shareBand
+
+local PAY_STATES = { arrived = true, paying = true }
+
+local function shareLine()
+	local DR = W.Drive
+	if type(DR) ~= "table" or type(DR.Cut) ~= "function" or type(DR.IsCrewKey) ~= "function" then return nil end
+	if type(DR.IsCaptain) ~= "function" or DR.IsCaptain() ~= true then return nil end
+	if type(DR.Mode) == "function" and DR.Mode() == "raid" then return nil end
+	local ride = W.ride
+	if type(ride) == "table" and PAY_STATES[ride.state] and not ride.paid then return nil end
+	local name = W.Str(W.UnitName and W.UnitName("NPC"))
+	local partner = name and W.Key(name)
+	if not partner or partner == W.myKey or not DR.IsCrewKey(partner) then return nil end
+	local rows = DR.Cut()
+	if type(rows) ~= "table" then return nil end
+	for _, r in ipairs(rows) do
+		if r.key == partner and (tonumber(r.share) or 0) > 0 then
+			return W.Lf("Wuber: suggested share for %s so far: %s", W.Short(name), W.Money(r.share))
+		end
+	end
+	return nil
+end
+
+-- The band's words for the open trade, or nil (any error inside: nil).
+function UB.ShareLine()
+	local okLine, line = pcall(shareLine)
+	if okLine and type(line) == "string" then return line end
+	return nil
+end
+
+local function showShare()
+	local tf = TradeFrame
+	if type(tf) ~= "table" or type(tf.IsShown) ~= "function" or W.Plain(tf:IsShown()) ~= true then return end
+	local line = UB.ShareLine()
+	if not line then
+		if shareBand then shareBand:Hide() end
+		return
+	end
+	if not shareBand then
+		-- a dark band (it sits over the game world), gold words: the look of the rider's flight line
+		local b = CreateFrame("Frame", nil, tf)
+		b:SetSize(330, 24)
+		b:SetPoint("TOP", tf, "BOTTOM", 0, -8)
+		b:SetFrameStrata("DIALOG")
+		b.bg = T.Rounded(b, { 0.07, 0.07, 0.13, 0.92 }, 12, "BACKGROUND", 0)
+		b.text = T.Text(b, "caption", "gold", "CENTER", "medium")
+		b.text:SetPoint("CENTER", b, "CENTER", 0, 0)
+		b.text:SetWidth(318)
+		T.Try(b.text, "SetWordWrap", true)
+		shareBand = b
+	end
+	shareBand.text:SetText(line)
+	local h = math.ceil(tonumber(T.Try(shareBand.text, "GetStringHeight")) or 0)
+	shareBand:SetHeight(math.max(24, h + 10))
+	shareBand:Show()
+end
+UB.ShareBand = function() return shareBand end
+
+local function wireShare()
+	W.On("TRADE_SHOW", function()
+		W.After(0.15, function() W.Safe("crew share", showShare) end)
+	end)
+	-- the tallies changed (a payment came in) while the trade is open: the "so far" follows
+	W.Listen("DRIVE_CUT", function()
+		if shareBand and shareBand:IsShown() then W.Safe("crew share", showShare) end
+	end)
+	W.On("TRADE_CLOSED", function()
+		if shareBand then shareBand:Hide() end
+	end)
+end
+
+---------------------------------------------------------------------------
 -- Wiring (only when built)
 ---------------------------------------------------------------------------
 
@@ -259,6 +354,7 @@ local function wire()
 	local cl = CL()
 	if not (cl and cl.Built()) then return end
 	if UI.AddTab then UI.AddTab("Clickers", UB.Build) end
+	wireShare()
 	W.Listen("CLICKERS", function(what)
 		if board and board.body:IsVisible() then UB.Update() end
 		if what ~= "board" and D.Refresh then D.Refresh(true) end

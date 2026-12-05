@@ -72,7 +72,8 @@ test("r46 q: the line follows the card's refresh", function()
 	W.db.drive.summons[3] = { total = 100, cast = 30 }
 	W.Driver.RefreshNow()
 	w:advance(1)
-	ok(has(a, "Your summons: about 62 sec") or has(a, "Your summons: about 1 min"), "shows after the third ride")
+	-- (2.6.0) the usual time is the median of 40, 45 and 100 (45), no longer their mean (62)
+	ok(has(a, "Your summons: about 45 sec"), "shows after the third ride")
 	eq(today(a):GetHeight(), 80)
 	W.db.drive.summons[3] = nil
 	W.Driver.RefreshNow()
