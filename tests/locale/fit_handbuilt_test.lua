@@ -300,10 +300,11 @@ test("fit handbuilt: English keeps every hand-built button's width and shows its
 	eq(#bad, 0, "English:\n  " .. table.concat(bad, "\n  "))
 end)
 
-test("fit handbuilt: in the nine other languages Skip, Skip tips, the tip keys, the trips cue, Why?, Don't show again and Hide them show their whole words", function()
-	local bad, missing, red = {}, {}, {}
-	for _, p in ipairs(PROBES) do
-		for _, loc in ipairs(NINE) do
+-- one test per language (the shard plan spreads them; together they run every probe in all nine, as the single test did)
+for _, loc in ipairs(NINE) do
+	test("fit handbuilt: in the nine other languages Skip, Skip tips, the tip keys, the trips cue, Why?, Don't show again and Hide them show their whole words: " .. loc, function()
+		local bad, missing, red = {}, {}, {}
+		for _, p in ipairs(PROBES) do
 			local undo = sweepText(loc)
 			local okR, list = pcall(p.run, loc)
 			undo()
@@ -311,15 +312,17 @@ test("fit handbuilt: in the nine other languages Skip, Skip tips, the tip keys, 
 			if okR and #list == 0 then missing[#missing + 1] = loc .. " " .. p.name end
 			for _, b in ipairs(problems(loc, list, red)) do bad[#bad + 1] = b end
 		end
-	end
-	for k in pairs(EXPECTED_RED) do
-		if red[k] == false then bad[#bad + 1] = k .. ": " .. NOW_FITS end
-		if red[k] == nil then missing[#missing + 1] = k .. " (on EXPECTED_RED)" end
-	end
-	table.sort(bad)
-	eq(#missing, 0, "controls that did not show:\n  " .. table.concat(missing, "\n  "))
-	eq(#bad, 0, #bad .. " hand-built buttons do not hold their words:\n  " .. table.concat(bad, "\n  "))
-end)
+		for k in pairs(EXPECTED_RED) do
+			if k:sub(1, #loc + 1) == loc .. " " then
+				if red[k] == false then bad[#bad + 1] = k .. ": " .. NOW_FITS end
+				if red[k] == nil then missing[#missing + 1] = k .. " (on EXPECTED_RED)" end
+			end
+		end
+		table.sort(bad)
+		eq(#missing, 0, "controls that did not show:\n  " .. table.concat(missing, "\n  "))
+		eq(#bad, 0, #bad .. " hand-built buttons do not hold their words:\n  " .. table.concat(bad, "\n  "))
+	end)
+end
 
 -- the crew offer's Hide them, in each of the nine other languages: its words lie wholly inside the button's click area (f.never,
 -- so a click on any of them hides the player) and end before No thanks; they are not cut. (The words: the label's left, the width
