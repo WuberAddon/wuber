@@ -264,7 +264,9 @@ for o in "$tmp"/n*.out "$tmp"/f*.out "$tmp"/p*.out; do
   p=$(sed -n 's/^\([0-9]*\) passed, \([0-9]*\) failed.*/\1 \2/p' "$o" | tail -1)
   np=${p% *}; nf=${p#* }
   ntests=$((ntests + ${np:-0}))
-  if [ -z "$p" ] || [ "${nf:-1}" != 0 ] || [ "${np:-0}" = 0 ]; then
+  # (a part whose only selected test is pending, e.g. "0 passed, 0 failed, 1 pending", ran fine: not a failure)
+  npend=$(sed -n 's/^[0-9]* passed, [0-9]* failed, \([0-9]*\) pending.*/\1/p' "$o" | tail -1)
+  if [ -z "$p" ] || [ "${nf:-1}" != 0 ] || { [ "${np:-0}" = 0 ] && [ "${npend:-0}" = 0 ]; }; then
     b=$(basename "$o" .out); case "$b" in n*) b="tests chunk ${b#n}";; f*) b="whole-repo test ${b#f}";; p*) b="test parts ${b#p}";; esac; bad+=("$b"); echo "--- $o"; grep -v "^PASS" "$o" | head -15
   fi
 done
