@@ -829,7 +829,7 @@ local function toastKeyFor(W, k)
 	for what, t in pairs(W.db.toastAt) do if tostring(what):find(k, 1, true) then return what, t end end
 end
 
-test("favourites: \"Anita is online\" once per 10 minutes (W.db.toastAt), not in combat", function()
+test("favourites: \"Anita is online\" once per 2 hours (W.db.toastAt), not in combat", function()
 	local w = newWorld()
 	local d = driver(w)
 	local r = rider(w)
@@ -854,13 +854,19 @@ test("favourites: \"Anita is online\" once per 10 minutes (W.db.toastAt), not in
 	eq(fired(r, "FAV_ONLINE", t0), 1, "not again within 10 minutes")
 	d.W.Driver.SetOnline(false)
 	w:advance(600)
+	goOnline(d)
+	w:advance(TOAST_WAIT)
+	eq(fired(r, "FAV_ONLINE", t0), 1, "(2.6.0) not again after 10 minutes either: once per driver every 2 hours")
+	d.W.Driver.SetOnline(false)
+	w:advance(60)
+	r.W.db.toastAt[what] = r.W.db.toastAt[what] - 7200 -- two hours on
 	w:enterCombat(r)
 	goOnline(d)
 	w:advance(TOAST_WAIT)
 	eq(fired(r, "FAV_ONLINE", t0), 1, "none in combat")
 	w:leaveCombat(r)
 	w:advance(TOAST_WAIT)
-	eq(fired(r, "FAV_ONLINE", t0), 2, "after 10 minutes, out of combat (held until combat ends)")
+	eq(fired(r, "FAV_ONLINE", t0), 2, "after 2 hours, out of combat (held until combat ends)")
 	clean(w)
 end)
 

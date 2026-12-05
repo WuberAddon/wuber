@@ -328,7 +328,13 @@ local function onlineToast(kind, driver, count)
 			text = W.Lf("A driver to %s is online · %s %s", W.PlaceLabel(d.dest), d.short, money(d.price))
 		end
 	end
-	UI.Toast(text, kind, function() UI.Show("confirm", d.key) end)
+	local function open() UI.Show("confirm", d.key) end
+	if kind == "fav" then
+		-- (2.6.0) a favourite started driving: one quiet toast with a Ride button that opens the driver to book
+		UI.Toast(text, "favonline", open, nil, { label = W.L["Ride"], tip = W.L["Click to see this driver and book a ride."], fn = open })
+		return
+	end
+	UI.Toast(text, kind, open)
 end
 -- The rider's bounty ended because a driver serves the place now (Net.Bounty: BOUNTY("mine", nil,
 -- "served", driverName)): one toast, whichever of this and WATCH_HIT comes first.
