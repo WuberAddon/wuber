@@ -37,8 +37,14 @@ E.ART_RIM = {
 E.ART = {
 	"[/\\]Media[/\\]portal", "[/\\]Media[/\\]ms_portal", "[/\\]Media[/\\]crest", "[/\\]Media[/\\]badge", "[/\\]Media[/\\]fx[/\\]",
 }
+-- not pictures: the burst effects' own sprites (FX/Effects.lua: parts.tga's glow, ring, sparks and coins, and the turning
+-- rays and runes) play for a second or two over whatever is on screen (a paid ride's coin shower over the milestone pop)
+E.ART_NOT = { "[/\\]fx[/\\]parts", "[/\\]fx[/\\]rays", "[/\\]fx[/\\]runes" }
 function E.isArt(path)
 	path = tostring(path or "")
+	for _, pat in ipairs(E.ART_NOT) do
+		if path:find(pat) then return false end
+	end
 	for _, pat in ipairs(E.ART) do
 		if path:find(pat) then return true end
 	end

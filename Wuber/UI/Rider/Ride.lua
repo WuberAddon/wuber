@@ -73,11 +73,17 @@ function Mod.stepLabelOffsets(names, labels)
 	local widths, centres = {}, {}
 	for i, name in ipairs(names) do
 		centres[i] = STEP_X0 + (i - 1) * STEP_GAP
-		local m = labels and labels[i] and T.FlowNeed(labels[i]) or nil
+		local m = labels and labels[i] and type(T.FlowNeed) == "function" and T.FlowNeed(labels[i]) or nil
 		if not m or m <= 0 then
 			m = (type(T.MeasureText) == "function" and N(T.MeasureText(name, "caption", "medium")) or 0) * 1.06
 		end
 		widths[i] = m
+	end
+	-- (a /reload after the update, Theme/Flow.lua not loaded yet: the words stay under their nodes until the restart)
+	if type(T.FlowSpread) ~= "function" then
+		local dx = {}
+		for i = 1, #names do dx[i] = 0 end
+		return dx, true
 	end
 	return T.FlowSpread(widths, centres, { gap = STEP_LABEL_GAP, edge = 3, lo = 0, hi = WIN_W })
 end

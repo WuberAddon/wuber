@@ -615,7 +615,7 @@ local function buildControls(v)
 		{ v.pause, { W.L["Pause"], W.L["Resume"] } },
 		{ v.advert, { W.L["Advertise"], W.L["Advertise!"], W.Lf("Advert %dm", 15), W.L["In combat"], W.L["No channel"] } },
 	}
-	if W.Locale and W.Locale.Active and W.Locale.Active() and type(T.FitWidth) == "function" then
+	if W.Locale and W.Locale.Active and W.Locale.Active() and type(T.FitWidth) == "function" and type(T.FlowShare) == "function" then
 		local need, total = {}, 3 * w
 		for i, row in ipairs(words) do
 			local most = 0

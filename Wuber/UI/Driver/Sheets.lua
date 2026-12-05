@@ -65,7 +65,9 @@ D.screens.sheet = function(parent)
 	local function besideBox(l, box)
 		local bw = type(box) == "table" and N(box:GetWidth()) or N(box) or 0
 		local free = (N(b:GetWidth()) or 360) - 40 - bw - 6
-		if T.FlowNeed(l) > free then
+		local need = type(T.FlowNeed) == "function" and T.FlowNeed(l)
+			or T.MeasureText(l:GetText() or "", "caption", "medium") * 1.05 -- (Theme/Flow.lua not loaded after a /reload)
+		if need > free then
 			l:SetWidth(free)
 			D.WrapLines(l, 2)
 		end

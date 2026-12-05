@@ -615,7 +615,10 @@ local function placeArt(wm)
 		-- edge in line with it; no room under it: above it; none there either (the box fills the area): inside its top edge
 		-- (#259; text fit, rows that flow) the name's own width as the game draws it, with the kit's margin (T.FlowNeed: the
 		-- game's measure, so a Korean or Chinese name is measured in the client's font, not the Latin font table)
-		local lw = math.min(math.ceil(N(T.FlowNeed(box.label)) or 80) + 2, math.max(20, L.w - 12))
+		-- (Theme/Flow.lua not loaded after a /reload: the font table with its 8% as before)
+		local need = type(T.FlowNeed) == "function" and N(T.FlowNeed(box.label))
+			or (N(T.MeasureText(WM.BOX[cont].name, WM.LABEL_SIZE, weight)) or 80) * 1.08
+		local lw = math.min(math.ceil(need or 80) + 2, math.max(20, L.w - 12))
 		local lh = T.DrawnSize(WM.LABEL_SIZE) + 2
 		local ly = L.y + L.h + 2
 		if ly + lh > WM.LEGEND_Y - 2 then
@@ -1420,10 +1423,21 @@ local function buildView(wm)
 		local fs = T.Text(v, "sub", "muted", "LEFT", "regular")
 		fs:SetText(it[3])
 		words[i] = fs
-		widths[i] = it[4] + 4 + math.ceil(N(T.FlowNeed(fs)) or (#it[3] * 7))
+		local tw = type(T.FlowNeed) == "function" and N(T.FlowNeed(fs)) or N(T.MeasureText(it[3], "sub", "regular"))
+		widths[i] = it[4] + 4 + math.ceil(tw or (#it[3] * 7))
 	end
 	local LEFT, room = 12, WM.PANE_W - 24
-	local places, lines = T.FlowPlan(widths, room, { gap = 14 })
+	local places, lines
+	if type(T.FlowPlan) == "function" then
+		places, lines = T.FlowPlan(widths, room, { gap = 14 })
+	else -- (Theme/Flow.lua not loaded after a /reload: one row, as before)
+		places, lines = {}, 1
+		local px = 0
+		for i, w in ipairs(widths) do
+			places[i] = { x = px, line = 1, w = w }
+			px = px + w + 14
+		end
+	end
 	local rowY = lines > 1 and { WM.LEGEND_Y + 2, WM.LEGEND_Y + 17 } or { WM.LEGEND_Y + 8 }
 	for i, it in ipairs(items) do
 		local x, y = LEFT + places[i].x, rowY[places[i].line] or rowY[#rowY]
