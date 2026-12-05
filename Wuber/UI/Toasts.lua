@@ -4,6 +4,8 @@
 --   UI.HudBoxes and UI.ClearOfHud: the shown action bars, micro menu, bags, status bars and party frames
 --   (the game's and Daylight UI's), and a spot clear of them and the chat, with room to breathe.
 -- API: UI.ToastPlace, UI.Toast, UI.ToastShowing, UI.UndoToast, UI.UndoPending, UI.ChatBox, UI.ClearOfChat, UI.HudBoxes, UI.ClearOfHud
+--   (2.6.0) UI.Toast's fifth argument, button = { label, tip, fn }: a button of its own at the toast's right (the
+--   favourite online toast's "Ride").
 --   (decisions N) UI.UndoToast(text, undo): a toast with an Undo button that stays 10 s; what was reset is kept only
 --   in the undo function, which is dropped when the toast goes.
 -- Internals: (none)
@@ -221,6 +223,8 @@ local TOAST_KIND = {
 	request = { colour = "glow", glyph = "summon", sound = "found" },
 	info = { colour = "accent", glyph = "ride" },
 	fav = { colour = "magenta", glyph = "heart", sound = "found", stay = 6 },
+	-- (2.6.0) a favourite driver started driving (UI.Moments): quiet (no sound), 10 s, so there is time to click its Ride button
+	favonline = { colour = "magenta", glyph = "heart", stay = 10 },
 	watch = { colour = "glow", glyph = "bell", sound = "found", stay = 6 },
 	warn = { colour = "red", text = "!" },
 	error = { colour = "red", text = "!" },
@@ -461,22 +465,51 @@ end
 -- a fight, a cinematic, the world map and any other card of ours; a ride or driver alert toast, which the player must act on at once,
 -- waits for a cinematic only. A held toast is not dropped: "fav" and "watch" come back by themselves (UI.WhenMayOpen, kept until
 -- the card closes, one per text); "update" returns nil, which Net.Update reads as "try again later". A held one returns nil.
-local BACKGROUND = { fav = true, watch = true, update = true }
+-- button (optional): { label, tip, fn }, a button at the toast's right (see showAction).
+local BACKGROUND = { fav = true, favonline = true, watch = true, update = true }
 local showToast
 
-function UI.Toast(text, kind, onClick, direct)
+-- (2.6.0) a toast's own button at its right, the same kind as Undo's (the favourite online toast's "Ride"). A click on it
+-- takes the toast away and runs button.fn; a click on the rest of the toast still runs its onClick.
+local ACTION = { w = 66, h = 28, right = 12, gap = 10 }
+local function showAction(t, button)
+	if not t.action then
+		t.action = T.Pill(t.card, button.label, "dark", ACTION.w, ACTION.h) -- the second button kind, like Undo
+		t.action:SetPoint("RIGHT", t.card, "RIGHT", -ACTION.right, 0)
+		safeScript(t.action, "OnClick", function(self)
+			local fn = self.fn
+			self.fn = nil
+			for _, x in ipairs(toasts) do
+				if x == t then removeToast(t, true) break end
+			end
+			if fn then fn() end
+		end)
+	else
+		t.action:SetLabel(button.label)
+	end
+	T.Tip(t.action, button.label, S(button.tip))
+	t.action.fn = type(button.fn) == "function" and button.fn or nil
+	t.action:Show()
+	T.GrowPill(t.action)
+	-- the toast's text keeps clear of the button's real width (it grows for a long word in another language)
+	local aw = math.max(ACTION.w, tonumber((t.action:GetWidth())) or 0)
+	t.text:SetPoint("RIGHT", t.card, "RIGHT", -ACTION.right - aw - ACTION.gap, 0)
+	t.room = TOAST_ROOM + 14 - ACTION.right - aw - ACTION.gap
+end
+
+function UI.Toast(text, kind, onClick, direct, button)
 	text = S(text)
 	if not text then return nil end
 	local what = (BACKGROUND[kind or ""] and not direct) and "toast" or "toastnow"
-	if UI.MayOpen(what) then return showToast(text, kind, onClick) end
+	if UI.MayOpen(what) then return showToast(text, kind, onClick, button) end
 	if kind ~= "update" then
-		UI.WhenMayOpen(what, function() showToast(text, kind, onClick) end,
+		UI.WhenMayOpen(what, function() showToast(text, kind, onClick, button) end,
 			{ key = "toast:" .. text, every = 1, max = what ~= "toast" and 600 or nil })
 	end
 	return nil
 end
 
-function showToast(text, kind, onClick)
+function showToast(text, kind, onClick, button)
 	local spec = TOAST_KIND[kind or "info"] or TOAST_KIND.info
 	local t0 = now()
 	for _, x in ipairs(toasts) do
@@ -502,7 +535,13 @@ function showToast(text, kind, onClick)
 		t.undo:Hide()
 		t.text:SetPoint("RIGHT", t.card, "RIGHT", -14, 0)
 	end
+	if t.action then -- (2.6.0) a toast that had its own button: a plain one again
+		t.action:Hide()
+		t.action.fn = nil
+		t.text:SetPoint("RIGHT", t.card, "RIGHT", -14, 0)
+	end
 	t.text:SetText(text)
+	if type(button) == "table" and S(button.label) then showAction(t, button) end
 	toastWiden(t)
 	t.h = toastHeight(t)
 	t:SetHeight(t.h)

@@ -94,7 +94,7 @@
 0.180	W.Tier: Bronze from 3 rides, Silver from 10, Gold from 25
 0.203	milestones: the list, earned once, MILESTONE fired once; a tier-up on the same ride is one event
 0.524	milestones: first load with old trips backfills silently (no MILESTONE, no pop)
-1.309	favourites: "Anita is online" once per 10 minutes (W.db.toastAt), not in combat
+1.309	favourites: "Anita is online" once per 2 hours (W.db.toastAt), not in combat
 1.247	favourites: three online at login make one merged toast ("3 favourites online")
 0.576	favourites: only open drivers of our faction
 0.618	watch: "tell me when a driver to X comes online" (W.db.watch) -> WATCH_HIT once
@@ -3787,7 +3787,7 @@
 0.479	breakit Net.Favourites: a favourite coming online shows its toast
 0.540	breakit Net.Favourites: a favourite toast held during combat appears after combat ends
 0.599	breakit Net.Favourites: a favourite driver is not also announced as a watched destination
-0.564	breakit Net.Favourites: a favourite toast is shown again exactly ten minutes after the last one
+0.564	breakit Net.Favourites: a favourite toast is shown again exactly two hours after the last one
 0.318	breakit Net.Favourites: a favourite driver's online toast shows up about four seconds after she opens
 0.262	breakit Net.Favourites: favourite online toast picks the free driver before a one-copper driver
 0.297	breakit Net.Flights: a shared maximum price is kept for the route
