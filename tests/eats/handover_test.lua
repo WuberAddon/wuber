@@ -158,7 +158,7 @@ test("eats handover: nothing readable -> the buyer taps I got it; the Mage hears
 	b:secret("GetItemCount")
 	m:secret("GetItemCount")
 	-- nor the game's "trade complete" line (an unknown client text)
-	m.env.ERR_TRADE_COMPLETE, b.env.ERR_TRADE_COMPLETE = nil, nil
+	m.env.ERR_TRADE_COMPLETE, b.env.ERR_TRADE_COMPLETE = "(another text)", "(another text)"
 	E.trade(w, m, b)
 	eq((Eb.Order(id) or {}).state, "accepted", "the machine counts nothing it could not read")
 	eq((E.firedFor(b, "delivered", id)), 0, "no delivery by the machine")

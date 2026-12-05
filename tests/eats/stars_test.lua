@@ -33,8 +33,9 @@ test("eats stars: no rating before the delivery", function()
 		local card = E.card(b, 320)
 		ok(card and not E.says(card, b.W.L["Rate your delivery"]), "no star prompt yet")
 	end
-	-- a trade that proves nothing (the counts are secret) still allows no rating
+	-- a trade that proves nothing (the counts are secret, the game's "trade complete" line unknown) allows no rating
 	b:secret("GetItemCount")
+	b.env.ERR_TRADE_COMPLETE = "(another text)"
 	E.trade(w, m, b)
 	eq(Eb.Rate(id, 5), false, "no rating: this client saw no delivery")
 	eq(#E.sent(w, BUYER, "t"), 0, "still no t")
