@@ -3,7 +3,7 @@
 --   UI.LayoutCards, per-frame home animation.
 -- (Design 2, items 9 and 10) The drivers are ROWS of one card (s.rows, a T.RowGroup; ui.cards[key] is the driver's
 -- row); the OpenMap line is that card's last row (s.mapHint, with its x). "Your usual" is one flat card without a
--- button. Home has ONE main button (T.MainButton, 12 above the page's bottom), one of: s.main "Ride again · <place> ·
+-- button, with a 1 px accent edge (u.edge) and a pin before its caption (u.pin). Home has ONE main button (T.MainButton, 12 above the page's bottom), one of: s.main "Ride again · <place> ·
 -- <price>" while "Your usual" shows (the list's clip then ends above it); s.empty.ping "Ping drivers" on the empty
 -- screen; s.empty.bounty.pin "Pin <price>" while a bounty is being set. Drivers listed and no usual: none. Your
 -- bounty is a plain row (s.bountyChip: coin, "Your bounty: 50s for Gadgetzan", the minutes left, "Take down" as a link).
@@ -165,7 +165,9 @@ local function usualGo(u)
 end
 
 -- (design 2) one flat card: the grey caption, the place, "with <driver>", the price in gold. No button inside it:
--- "Ride again" is Home's main button; the whole card still opens the booking.
+-- "Ride again" is Home's main button; the whole card still opens the booking. (2.6.0 look) A 1 px accent edge (u.edge,
+-- an outline one sublevel under the fill, as the raid card's) that hover and press leave alone, and a small accent pin
+-- (u.pin) before the "Your usual" caption, which moves right to make room.
 local USUAL_H = 80
 local function buildUsual(content)
 	local u = CreateFrame("Button", nil, content)
@@ -175,9 +177,12 @@ local function buildUsual(content)
 	u.under = u
 	u.glow = noGlow() -- (design 1) one flat card colour: no gold halo, no violet gradient
 	u.bg = T.Rounded(u, "card", 16, "BACKGROUND", 0)
+	u.edge = T.Rounded(u, "accent", 17, "BACKGROUND", -1, 1)
 	u.kicker = T.Text(u, "caption", "muted", "LEFT", "bold")
-	u.kicker:SetPoint("TOPLEFT", u, "TOPLEFT", 16, -13)
+	u.kicker:SetPoint("TOPLEFT", u, "TOPLEFT", 16 + 14 + 4, -13)
 	u.kicker:SetText(W.L["Your usual"])
+	u.pin = T.Icon(u, "pin", 14, "accent", "OVERLAY")
+	u.pin:SetPoint("RIGHT", u.kicker, "LEFT", -4, 0)
 	u.title = T.Text(u, "heading", "white", "LEFT", "bold")
 	u.title:SetPoint("TOPLEFT", u, "TOPLEFT", 16, -30)
 	u.title:SetWidth(200)
