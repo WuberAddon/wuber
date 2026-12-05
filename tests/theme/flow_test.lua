@@ -146,7 +146,7 @@ test("Theme flow: a filling part takes the rest of its line; align RIGHT ends ea
 	T.clean(w)
 end)
 
--- the Drive console's status strip in Russian (the client's own font): the fare, the take and its ride count are whole
+-- the Drive console's status strip in German: the fare, the take and its ride count are whole
 local function stripIn(locale, spot, today)
 	local w = T.newWorld()
 	w:setLocale(locale)
@@ -167,8 +167,8 @@ local function whole(fs)
 		tostring(fs.wuberPx), tostring(fs.wuberBase), tostring(fs:IsTruncated()))
 end
 
-test("Theme flow: the Drive strip in Russian: the fare, the take and the ride count are whole (measured as the game draws them)", function()
-	local w, W, v = stripIn("ruRU", "Orgrimmar", { 7, 35000 })
+test("Theme flow: the Drive strip in German with a big take: the fare, the take and the ride count are whole (measured as drawn)", function()
+	local w, W, v = stripIn("deDE", "Thunder Bluff", { 16, 46055 })
 	local s = v.status
 	ok(not v.fare.text:IsTruncated(), "the fare is whole: " .. whole(v.fare.text))
 	ok(not s.gold:IsTruncated(), "the take is whole: " .. whole(s.gold))
