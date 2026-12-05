@@ -1,7 +1,7 @@
 -- Module: UI.Driver.Demand
 -- Purpose: what riders want (bounties) on the driver's console: the "3 riders want Gadgetzan" line
 --   (folded, above the riders), the "Wanted nearby" card (unfolded, on the left) and its sheet with "Serve it";
---   (2.6.0) the busy-zone hint, "5 riders looking for a ride · 3 of them to Orgrimmar" (Net.BusyZones).
+--   (2.6.0) the busy-zone hint, "5 riders looking for a ride" and under it "3 of them to Orgrimmar" (Net.BusyZones).
 -- API: D.screens.demand, D.DemandCard
 -- Internals: List, Range, Here, drawLine, hideLine, serve, Busy, busyText, drawBusy, hideBusy
 -- Uses: UI.Driver.Screens
@@ -297,7 +297,7 @@ function D.DemandCard(parent, w)
 end
 
 ---------------------------------------------------------------------------
--- (2.6.0) The busy-zone hint: one quiet line above the riders, folded or unfolded, from the riders Wuber heard
+-- (2.6.0) The busy-zone hint: a quiet line above the riders (and the busiest zone under it), folded or unfolded, from the riders Wuber heard
 -- asking for a driver in the last 10 minutes (Net.BusyZones: each rider once). A zone shows only when a rider's own
 -- request named a place in it: an ask never says where the rider stands, so none is guessed. Hidden when nobody
 -- asked, for a helper and in raid summons. Nothing is sent.
@@ -313,13 +313,15 @@ local function Busy()
 	return s
 end
 
+-- the line's two parts: "4 riders looking for a ride" and, when a request named a zone, "2 of them to Orgrimmar" (nil otherwise)
 local function busyText(s)
 	local text = W.Plural(s.riders, "%d rider looking for a ride", "%d riders looking for a ride")
 	local top = type(s.zones) == "table" and s.zones[1] or nil
+	local zone = nil
 	if type(top) == "table" and S(top.zone) and N(top.riders) then
-		text = text .. " · " .. W.Lf("%d of them to %s", top.riders, W.PlaceLabel(top.zone))
+		zone = W.Lf("%d of them to %s", top.riders, W.PlaceLabel(top.zone))
 	end
-	return text
+	return text, zone
 end
 
 local function drawBusy(v, y)
@@ -336,12 +338,25 @@ local function drawBusy(v, y)
 		D.WrapLines(b.text, 2) -- (a long translation wraps to a second line, never cut)
 		b.text:SetWidth(INNER - 8)
 		b.text:SetPoint("TOPLEFT", b, "TOPLEFT", 4, -2)
+		-- the busiest zone under it (two short parts: each fits whole in every language)
+		b.zone = T.Text(b, "caption", "muted", "LEFT", "regular")
+		D.WrapLines(b.zone, 2)
+		b.zone:SetWidth(INNER - 8)
+		b.zone:SetPoint("TOPLEFT", b.text, "BOTTOMLEFT", 0, -2)
 		b:EnableMouse(true)
 		T.Tip(b, W.L["Riders looking"], W.L["Wuber players who asked for a driver in the last 10 minutes, each counted once. Wuber does not know where riders stand: a zone shows only when a rider asked you for a summon to a place in it."])
 		v.busy = b
 	end
-	b.text:SetText(busyText(s))
+	local text, zone = busyText(s)
+	b.text:SetText(text)
 	local th = math.max(14, math.ceil(N(T.Try(b.text, "GetStringHeight")) or 14))
+	if zone then
+		b.zone:SetText(zone)
+		b.zone:Show()
+		th = th + 2 + math.max(14, math.ceil(N(T.Try(b.zone, "GetStringHeight")) or 14))
+	else
+		b.zone:Hide()
+	end
 	b:SetHeight(th + 4)
 	b:ClearAllPoints()
 	b:SetPoint("TOPLEFT", v.scroll.content, "TOPLEFT", PAD, -y)

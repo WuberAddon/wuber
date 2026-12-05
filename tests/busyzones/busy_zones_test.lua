@@ -155,12 +155,17 @@ test("busyzones: the Drive page line: hidden with nobody, then the riders and th
 	W.BusyZones.Heard("bob stone")
 	D.RefreshNow()
 	ok(v.busy and T.H.visible(v.busy), "the line shows")
-	eq(v.busy.text.wuberText, "1 rider looking for a ride", "one rider, no zone known")
+	eq(v.busy.text.wuberText, "1 rider looking for a ride", "one rider")
+	ok(not v.busy.zone:IsShown(), "no zone known: no second part")
 	W.BusyZones.Heard("ana smith", "Orgrimmar")
 	W.BusyZones.Heard("bea jones", "org")
 	W.BusyZones.Heard("cal brown", "Ratchet")
 	D.RefreshNow()
-	eq(v.busy.text.wuberText, "4 riders looking for a ride · 2 of them to Orgrimmar", "the riders and the busiest zone")
+	eq(v.busy.text.wuberText, "4 riders looking for a ride", "the riders")
+	ok(T.H.visible(v.busy.zone), "the busiest zone shows")
+	eq(v.busy.zone.wuberText, "2 of them to Orgrimmar", "the busiest zone")
+	ok(v.busy.zone:GetTop() <= v.busy.text:GetBottom(), "under the count")
+	ok(v.busy:GetBottom() <= v.busy.zone:GetBottom(), "inside the line's frame")
 	ok(v.busy:GetBottom() > v.empty:GetTop(), "above the riders")
 	-- the probe: pointing at the line shows its tip, which says where the zone comes from
 	local S = T.H.state
@@ -186,7 +191,8 @@ test("busyzones: the line on the unfolded console too; never for a helper or in 
 	D.RefreshNow()
 	local v = D.ui.console
 	ok(v.busy and T.H.visible(v.busy), "the line shows unfolded")
-	eq(v.busy.text.wuberText, "1 rider looking for a ride · 1 of them to Orgrimmar", "its words")
+	eq(v.busy.text.wuberText, "1 rider looking for a ride", "its words")
+	eq(v.busy.zone.wuberText, "1 of them to Orgrimmar", "its zone")
 	W.Drive.Role = function() return "helper" end
 	D.RefreshNow()
 	ok(not (v.busy:IsShown() and T.H.visible(v.busy)), "a helper: no line")

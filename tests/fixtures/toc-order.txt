@@ -41,6 +41,7 @@ Net\Bounty.lua
 Net\Provider.lua
 Net\GroupFinder.lua
 Net\Clickers.lua
+Net\BusyZones.lua
 Theme\Tokens.lua
 Theme\Anim.lua
 Theme\Widgets.lua
