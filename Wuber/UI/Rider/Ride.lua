@@ -65,7 +65,7 @@ local REACHED = { accepted = 1, invited = 2, ingroup = 2, summoning = 3, portal 
 local STEP_X0, STEP_GAP = 34, 73
 local STEP_LABEL_GAP = 10 -- the least room between two step words
 
--- How far each step's word moves from under its node (0 for each in English): a word never leaves the window (3 from
+-- How far each step's word moves from under its node (0 for words that fit): a word never leaves the window (3 from
 -- each side) and keeps STEP_LABEL_GAP from the next ("Angenommen" ran into "Einladen"): T.FlowSpread places them from each
 -- other's edges. Each word is measured as the game draws it (T.FlowNeed of its label, labels[i]; else the font table), so
 -- Russian, Korean and Chinese move too. fits = false: the words together are wider than the window (they take two lines).
@@ -226,6 +226,7 @@ local function buildKitchen(f)
 	k.text = T.Text(k, "sub", "white", "LEFT", "bold")
 	k.text:SetPoint("LEFT", k.icon, "RIGHT", 9, 0)
 	k.text:SetWidth(INNER - 100)
+	T.Lines(k.text, 2)
 	k.pips = {}
 	for i = 1, 2 do
 		local pip = T.Circle(k, 12, "glow", "ARTWORK")
@@ -251,13 +252,7 @@ local function kitchenTick(s, rv)
 		if k:IsShown() then k:Hide() end
 		return false
 	end
-	-- a longer line in another language wraps, never cut; only while Wuber shows one: an English line with a wide caster name
-	-- ("Mmmmmmmmmmmm is getting ready") stays one smaller line in the 36 high card, as it always was
-	local lines = (W.Locale and W.Locale.Active and W.Locale.Active()) and 2 or nil
-	if k.text.wuberLines ~= lines then
-		k.text.wuberLines = lines
-		if not lines then Try(k.text, "SetWordWrap", false) end
-	end
+	-- a longer line wraps, never cut (two lines allowed: T.Lines at build)
 	k.text:SetText(text)
 	for i, pip in ipairs(k.pips) do
 		local lit = i <= (tapped or 0)
@@ -496,7 +491,6 @@ local function buildFound(body)
 	s.hero = hero
 
 	s.title = T.Text(head, "title", "white", "LEFT", "bold")
-	s.title.wuberSpare = 1.06 -- (round 13, I18) fitted with spare ('Your summon is under way' was cut)
 	s.title:SetWidth(INNER - 100)
 	s.sub = T.Text(head, "body", "muted", "LEFT", "regular")
 	s.sub:SetWidth(INNER)
@@ -560,7 +554,7 @@ local function buildFound(body)
 		s.nodes[i] = n
 	end
 	-- (text fit, rows that flow) a longer word in another language: the words move apart until each is inside the window and
-	-- STEP_LABEL_GAP from the next (English stays put); when even that cannot hold them, each word takes two lines in its own
+	-- STEP_LABEL_GAP from the next (words that fit stay put); when even that cannot hold them, each word takes two lines in its own
 	-- step's room
 	local labels = {}
 	for i, n in ipairs(s.nodes) do labels[i] = n.label end
@@ -675,6 +669,7 @@ local function buildFound(body)
 	pc.sub = T.Text(pc, "sub", "muted", "CENTER", "regular")
 	pc.sub:SetPoint("TOP", pc, "TOP", 0, -102)
 	pc.sub:SetWidth(INNER - 28)
+	T.FitOrWrap(pc.sub) -- (REV-r30-1) the longest part-payment line: smaller, or two lines, never cut
 	pc.band = pc:CreateTexture(nil, "BACKGROUND", nil, 2)
 	pc.band:SetColorTexture(T.RGB("black", 0.18))
 	pc.band:SetPoint("TOPLEFT", pc, "TOPLEFT", 1, -126)
@@ -683,6 +678,7 @@ local function buildFound(body)
 	pc.flight = T.Text(pc, "caption", "muted", "CENTER", "regular")
 	pc.flight:SetPoint("TOP", pc, "TOP", 0, -198)
 	pc.flight:SetWidth(INNER - 24)
+	T.FitOrWrap(pc.flight) -- (HUNT-138) a long line wraps, never ends in dots
 	pc:EnableMouse(true)
 	T.Tip(pc, W.L["What to type"], W.L["When the trade opens, type this much in the trade window's money box yourself and click Trade. "]
 		.. W.L["The game only lets you put gold in a trade."])
@@ -714,15 +710,10 @@ local function buildFound(body)
 		-- (text fit) the keys stand side by side in a row of fixed width: the box never widens a key (grow = false); in another
 		-- language its words wrap ("No tip": two lines) or shrink, also in the client's own font (Russian, Korean, Chinese)
 		T.Box(b.top, b, { min = w, pad = 8, lines = 2, grow = false })
+		T.Lines(b.top, 2) -- "No tip" in a longer language wraps, never cut
 		b:RegisterForClicks("LeftButtonUp")
 		function b.Paint(self, top, bottom, on)
 			self.on = on and true or false
-			-- "No tip" in a longer language wraps, never cut; only while Wuber shows one (a long English amount shrinks, as it always did)
-			local lines = (W.Locale and W.Locale.Active and W.Locale.Active()) and 2 or nil
-			if self.top.wuberLines ~= lines then
-				self.top.wuberLines = lines
-				if not lines then Try(self.top, "SetWordWrap", false) end
-			end
 			self.top:SetText(top or "")
 			self.bottom:SetText(bottom or "")
 			self.top:ClearAllPoints()
@@ -1060,13 +1051,11 @@ local function buildFound(body)
 				or (((paidC > 0 and paidC < due) and W.Lf("%s left of %s", money(due - paidC), money(due)) or W.Lf("%s fare", money(rv.price or 0)))
 				.. (tipC > 0 and (" + " .. W.Lf("%s tip", money(tipC))) or "")
 				.. " · " .. ((rv.payto and rv.payto ~= rv.short) and W.Lf("Pay %s", rv.payto) or rv.driver)))
-			if UI.FitOrWrap then UI.FitOrWrap(pc.sub) end -- (REV-r30-1) the longest part-payment line: smaller, or two lines, never cut
 			local subTop = pc.sub.wuberWrapped and 96 or 102
 			pc.sub:SetPoint("TOP", pc, "TOP", 0, -subTop)
 			local fl = (not (rv.raw and (rv.raw.paid or rv.raw.unpaid))) and UI.FlightLine(rv, nil, nil, true) or nil -- (round 9, S18: coin icons)
 			if fl then
 				pc.flight:SetText(fl)
-				if UI.FitOrWrap then UI.FitOrWrap(pc.flight) end -- (HUNT-138) a long line wraps, never ends in dots
 			end
 			setShown(pc.flight, fl ~= nil)
 			-- (2.6.0 look) the rows from the line under the amount down; the status bar right under the keys, the card ends under it

@@ -424,8 +424,8 @@ syncSummary = function()
 	local head = summary.head
 	local headText = name and W.Lf("Your %s in short", name) or W.L["Your month in short"]
 	-- (language rounds) a heading longer than the room left of the window's fold button ("Dein November kurz gefasst"
-	-- ran under "Schmal") ends before the button and wraps to a second line; the rows move down under it. English fits
-	-- and keeps its width and rows.
+	-- ran under "Schmal") ends before the button and wraps to a second line; the rows move down under it. A heading
+	-- that fits keeps its width and rows.
 	head.wuberLines = nil
 	Try(head, "SetWordWrap", false)
 	head:SetWidth(INNER - 44)

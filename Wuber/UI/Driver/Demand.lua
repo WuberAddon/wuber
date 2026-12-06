@@ -263,8 +263,8 @@ function D.DemandCard(parent, w)
 	card.sub:SetPoint("TOPRIGHT", card, "TOPRIGHT", -4, -2)
 	card.sub:SetWidth(w - 130)
 	card.sub:SetText(W.L["a wish, not a payment"])
-	-- (w4) a translated heading wider than its half of the line: the wish takes what is left (English keeps w - 130)
-	if W.Locale and W.Locale.Active and W.Locale.Active() and T.poppins ~= false and card.head.wuberBase then
+	-- (w4) a heading wider than its half of the line: the wish takes what is left (else w - 130)
+	if T.poppins ~= false and card.head.wuberBase then
 		local hw = math.ceil(T.MeasureText(card.head.wuberText or "", card.head.wuberBase, card.head.wuberWeight) * 1.06) + 1
 		card.sub:SetWidth(math.max(60, math.min(w - 130, w - 8 - hw - 6)))
 	end

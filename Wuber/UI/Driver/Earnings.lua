@@ -218,9 +218,9 @@ local function buildChart(s, ch, top)
 	ch.key:SetPoint("TOPRIGHT", ch, "TOPRIGHT", -14, -(ch.base + 21))
 	ch.legend:SetWidth(INNER - 28 - ch.key.keyW - 8)
 	ch.legend:SetText(W.L["Gold an hour, by time of day"])
-	-- (w4) a legend that is cut on one line (another language) takes a second line, and the card is that much taller
+	-- (w4) a legend that is cut on one line takes a second line, and the card is that much taller
 	local more = 0
-	if W.Locale and W.Locale.Active and W.Locale.Active() and T.CutOneLine(ch.legend) then
+	if T.CutOneLine(ch.legend) then
 		D.WrapLines(ch.legend, 2)
 		more = T.DrawnSize("caption") + T.Spacing("caption")
 	end
@@ -1070,7 +1070,7 @@ function D.BuildHeatmap(parent, w)
 	hm.sub = T.Text(hm, "caption", "muted", "RIGHT", "regular")
 	hm.sub:SetPoint("TOPRIGHT", hm, "TOPRIGHT", -14, -16)
 	hm.sub:SetWidth(84)
-	-- (w4) a hint wider than its 84 (another language) takes two lines, a little higher, clear of the squares
+	-- (w4) a hint wider than its 84 takes two lines, a little higher, clear of the squares
 	if T.MeasureText(W.L["tap a square"], "caption", "regular") * 1.06 > 84 then
 		hm.sub:SetPoint("TOPRIGHT", hm, "TOPRIGHT", -14, -10)
 		D.WrapLines(hm.sub, 2)

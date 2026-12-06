@@ -12,13 +12,13 @@
 -- For each of the nine languages the translation (the client's own W.L, so a missing line is the English) is measured
 -- with the fake game's metrics (tools/preview/textlayout.lua, the font the kit gives that language and that size) and the
 -- languages pass's margin (8% Latin, 15% the stand-in fonts: tools/layout-check.lua FitKnown.STRETCH): one line, or two
--- where the pill is 34 high or more, at the shrink floor at the least. A slot that does not fit is a failure, unless tests/locale/fit_known.lua lists it
--- (slots[locale]["<file> | <key>"]); a listed slot that fits FAILS ("now fits: take it off the list").
+-- where the pill is 34 high or more, at the shrink floor at the least. A slot that does not fit is a failure (2.6.0: there is no
+-- known list; the fix is the layout, never shorter words).
 -- COVERAGE: the keys of the language files that are not drawn in the layout sweep (fit_coverage.txt's "drawn" lines),
 -- not in a slot and not only used by a self-sizing kind (a tooltip, a chat line, a paragraph, a row) are counted; the
 -- count may only fall (fit_coverage.txt's "count" line). A drawn paragraph joined from several keys by a blank line (the
 -- What's new card's lines) draws each of them.
--- WUBER_FIT_SEED=<file>: also writes every failing slot as a fit_known.lua line there (to seed the list; read them first).
+-- WUBER_FIT_SEED=<file>: also writes every failing slot as a line there (a work list for whoever fixes them).
 -- Regenerate the drawn keys (after a sweep that shows new screens):
 --   lua5.1 tools/layout-check.lua --quick --collect-labels tests/out/fit-labels.lua
 --   WUBER_FIT_LABELS=tests/out/fit-labels.lua lua5.1 tests/run.lua "text fit coverage"   (writes fit_coverage.txt)
@@ -27,7 +27,6 @@ local H, test, eq, ok = T.H, T.test, T.eq, T.ok
 local root = H.root
 
 local FitKnown = assert(loadfile(root .. "/tools/layout-check.lua"))("--fit-lib")
-local KNOWN = dofile(root .. "/tests/locale/fit_known.lua")
 local NINE = { "deDE", "frFR", "esES", "esMX", "ptBR", "ruRU", "koKR", "zhCN", "zhTW" }
 local COVERAGE = root .. "/tests/locale/fit_coverage.txt"
 
@@ -467,12 +466,9 @@ test("text fit slots: the largest size, read from a source the way the kit sizes
 	ok(not okC, "c (reserved at its typed 90) is not grown")
 end)
 
-test("text fit slots: every slot fits in the nine languages with the margin, or is on the known list (and still fails)", function()
+test("text fit slots: every slot fits in the nine languages with the margin", function()
 	local sc = slotsOnce()
 	local bad, seed = {}, {}
-	local known = KNOWN.slots or {}
-	local present = {}
-	for _, s in ipairs(sc.slots) do present[slotKey(s)] = true end
 	for _, loc in ipairs(NINE) do
 		local W = client(loc).W
 		local failing = {}
@@ -483,14 +479,9 @@ test("text fit slots: every slot fits in the nine languages with the margin, or 
 				if not failing[k] then failing[k] = why end
 			end
 		end
-		local list = known[loc] or {}
 		for k, why in pairs(failing) do
 			seed[#seed + 1] = ("\t\t[%q] = %q,"):format(k, loc .. ": " .. why)
-			if not list[k] then bad[#bad + 1] = loc .. " | " .. k .. " | does not fit: " .. why end
-		end
-		for k in pairs(list) do
-			if not present[k] then bad[#bad + 1] = loc .. " | " .. k .. " | on the known list but no such slot (moved or renamed: fix the key)"
-			elseif not failing[k] then bad[#bad + 1] = loc .. " | " .. k .. " | " .. FitKnown.NOW_FITS .. " (tests/locale/fit_known.lua slots)" end
+			bad[#bad + 1] = loc .. " | " .. k .. " | does not fit: " .. why
 		end
 	end
 	local seedFile = os.getenv("WUBER_FIT_SEED")

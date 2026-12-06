@@ -185,13 +185,12 @@ local function layStatus(v)
 	local ww = math.ceil(textW(s.word) * 1.06) + 1
 	s.word:SetWidth(ww)
 	ww = ww + (s.pioneerShift or 0) -- a Pioneer's badge before the dot takes room too
-	-- (text fit, rows that flow) in another language in Inter (German, French, Spanish, Portuguese) every part of the strip is
-	-- measured as the game draws it, with the kit's margin (T.FitWidth); English keeps its widths as they were. The client's
-	-- own font (Russian, Korean, Chinese) keeps the strip as it was: its line is too tall for the fare's two lines, and its room
-	-- is only settled once the strip may grow a row of its own (text fit group 6)
-	local foreign = W.Locale and W.Locale.Active and W.Locale.Active() and T.poppins ~= false and type(T.FitWidth) == "function"
+	-- (text fit, rows that flow) in Inter, in every language, every part of the strip is measured as the game draws it,
+	-- with the kit's margin (T.FitWidth). The client's own font (Russian, Korean, Chinese) keeps the strip as it was: its
+	-- line is too tall for the fare's two lines, and its room is only settled once the strip may grow a row of its own
+	local inter = T.poppins ~= false and type(T.FitWidth) == "function"
 	local function spare(fs)
-		if foreign and fs.wuberBase then
+		if inter and fs.wuberBase then
 			local ok, n = pcall(T.FitWidth, fs, fs.wuberText or S(fs:GetText()) or "")
 			if ok and tonumber(n) and tonumber(n) > 0 then return math.ceil(tonumber(n)) + 1 end
 		end
@@ -200,10 +199,9 @@ local function layStatus(v)
 	-- (round 9) measured at the size asked for (a fitted label is smaller), plus 5 left, 16 for the
 	-- chevron and a spare 3; then the words fit the room by size (T.Fit), never "..."
 	local fs = v.fare.text
-	-- (text fit, rows that flow) in another language in Inter the fare's words are measured as the game draws them, with the
-	-- kit's margin (T.FitWidth); else by the font table as before, with the old 6% spare where it had one (spare). size: a
-	-- T.SIZE name or number.
-	local game = foreign and fs.wuberBase ~= nil
+	-- (text fit, rows that flow) in Inter the fare's words are measured as the game draws them, with the kit's margin
+	-- (T.FitWidth); else by the font table as before, with the old 6% spare (spare). size: a T.SIZE name or number.
+	local game = inter and fs.wuberBase ~= nil
 	local canFit = fs.wuberBase ~= nil and (game or T.poppins ~= false)
 	local function need(text, size)
 		text = text or ""
@@ -311,7 +309,6 @@ local function layStatus(v)
 	if two and twoNeed > fareW then fareW = math.min(room, twoNeed) end
 	v.fare:SetWidth(fareW)
 	fs.wuberRoom = fareW - 21 -- (the room before the strip is laid out)
-	fs.wuberSpare = 1.06 -- (round 13, I18) fitted with spare: 'Orgrimmar' drew wider and was cut at 'Orgrim...'
 	T.Fit(fs)
 end
 
@@ -412,7 +409,6 @@ local function buildSlot(v)
 	slot.sub:SetTextColor(T.RGB("white", 0.82))
 	slot.sub:SetPoint("TOPLEFT", slot, "LEFT", 20, -6)
 	slot.sub:SetPoint("TOPRIGHT", slot, "RIGHT", -16, -6)
-	slot.sub.wuberSpare = 1.06 -- (round 13, I18) fitted with spare: the game draws it a touch wider
 	T.Lines(slot.sub, 2)
 	slot:EnableMouse(true)
 	T.Tip(slot, W.L["The big button"], function()
@@ -433,12 +429,10 @@ local function buildSlot(v)
 	skip.label:SetPoint("CENTER", skip, "CENTER", 0, 0)
 	-- (text fit) the pill follows its word ("Überspringen" ran past the 58 px pill to the card's edge): its box grows it to
 	-- the left (its right edge stays 12 inside the card), never past the card; "Skip" keeps the 58 px it always had.
-	-- In another language the word spans the pill less 10 a side, so the kit can shrink it when the card is full.
-	if (W.Locale and W.Locale.Active and W.Locale.Active()) then
-		skip.label:ClearAllPoints()
-		skip.label:SetPoint("LEFT", skip, "LEFT", 10, 0)
-		skip.label:SetPoint("RIGHT", skip, "RIGHT", -10, 0)
-	end
+	-- The word spans the pill less 10 a side, so the kit can shrink it when the card is full.
+	skip.label:ClearAllPoints()
+	skip.label:SetPoint("LEFT", skip, "LEFT", 10, 0)
+	skip.label:SetPoint("RIGHT", skip, "RIGHT", -10, 0)
 	T.Box(skip.label, skip, { min = 58, pad = 20 })
 	skip.label:SetText(W.L["Skip"])
 	safeScript(skip, "OnEnter", function(self) self.fill:SetColor("white", 0.2) end)
@@ -604,7 +598,7 @@ local function buildControls(v)
 			.. "\n\n" .. W.L["At most once every 15 minutes, never in combat, only when you click. Change the line in Messages."]
 	end)
 	-- (text fit) Open and Advertise carry the secure Go and Advert overlays, so their size is decided once, here, for every
-	-- word each can show, and kept (T.Reserve): in a fight the words change, never the place. In another language the three
+	-- word each can show, and kept (T.Reserve): in a fight the words change, never the place. The three
 	-- pills share the row by those words: each gets what it needs and the rest is shared evenly; when the row is too narrow
 	-- for all three, the smaller needs are met first and the widest share what is left. If a word still does not fit its
 	-- pill then (the game's own width, the margin 1.08, two lines where a word breaks: rowFits), the row is laid on two

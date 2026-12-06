@@ -298,7 +298,7 @@ local function drawControls(v)
 		v.up:SetPoint("TOPLEFT", v, "TOPLEFT", 0, -(hdr + head))
 		v.up:SetPoint("TOPRIGHT", v, "TOPRIGHT", 0, -(hdr + head))
 	end
-	-- (text fit) v.rowExtra: the Drive row laid on two lines in another language (Build.lua buildControls); nil in English
+	-- (text fit) v.rowExtra: the Drive row laid on two lines when its words do not fit one (Build.lua buildControls); nil else
 	local top = (helper and (TOP_FIXED - PILL_H - 12) or (TOP_FIXED + (v.rowExtra or 0))) + hdr + head
 	if v.scrollTop ~= top then
 		v.scrollTop = top
@@ -431,22 +431,19 @@ local function drawReady(v, y)
 		line:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -ly)
 		local fix = D.Fix(l.fix)
 		-- (round 9) a line with no Fix button gets its room for the words
-		-- (2.4 fix round, HUNT-134) the Fix pill is as wide as its label needs (never under 104): "Set up my crew" was cut
+		-- (2.4 fix round, HUNT-134) the Fix pill is as wide as its label needs (never under 104, the kit's box): "Set up my
+		-- crew" was cut. The words first, then the line's room off the pill's width.
 		local fixW = 104
-		if fix then
-			local lw = T.MeasureText(S(fix.label) or W.L["Fix"], "sub", "medium")
-			fixW = math.max(104, math.ceil(lw * 1.06) + 26 + 4)
-		end
-		line.fix:SetWidth(fixW)
-		line.text:SetPoint("RIGHT", line, "RIGHT", fix and -(fixW + 8) or -4, 0)
-		T.Fit(line.text)
 		line.fix.fixData = fix
 		if fix then
 			line.fix:SetLabel(fix.label)
+			fixW = N(line.fix:GetWidth()) or 104
 			line.fix:Show()
 		else
 			line.fix:Hide()
 		end
+		line.text:SetPoint("RIGHT", line, "RIGHT", fix and -(fixW + 8) or -4, 0)
+		T.Fit(line.text)
 		line:Show()
 		ly = ly + 32
 	end

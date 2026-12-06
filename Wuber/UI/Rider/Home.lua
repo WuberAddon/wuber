@@ -509,6 +509,7 @@ local function buildOwnChip(content)
 	c.text = T.Text(c, "sub", "white", "LEFT", "medium")
 	c.text:SetPoint("LEFT", c, "LEFT", 32, 0)
 	c.text:SetWidth(INNER - 48)
+	T.FitOrWrap(c.text) -- (r33, HUNT-100) shrink first; a line still too long wraps and the chip grows
 	c:RegisterForClicks("LeftButtonUp")
 	T.Press(c, { fill = c.fill })
 	safeScript(c, "OnClick", goDrive)
@@ -696,12 +697,10 @@ local function buildEmpty(parent)
 	f.why:RegisterForClicks("LeftButtonUp")
 	f.why.label = T.Text(f.why, "sub", "glow", "CENTER", "medium")
 	f.why.label:SetPoint("CENTER", f.why, "CENTER", 0, 0)
-	-- (text fit) in another language the words span the button less 10 a side, held by its box (220 at least)
-	if (W.Locale and W.Locale.Active and W.Locale.Active()) then
-		f.why.label:ClearAllPoints()
-		f.why.label:SetPoint("LEFT", f.why, "LEFT", 10, 0)
-		f.why.label:SetPoint("RIGHT", f.why, "RIGHT", -10, 0)
-	end
+	-- (text fit) the words span the button less 10 a side, held by its box (220 at least)
+	f.why.label:ClearAllPoints()
+	f.why.label:SetPoint("LEFT", f.why, "LEFT", 10, 0)
+	f.why.label:SetPoint("RIGHT", f.why, "RIGHT", -10, 0)
 	T.Box(f.why.label, f.why, { min = 220, pad = 20 })
 	f.why.label:SetText(W.L["Why?"])
 	f.why:SetPoint("TOP", f.sub, "BOTTOM", 0, -14)
@@ -858,6 +857,7 @@ local function buildHome(body)
 	s.chips.list = {}
 	s.header = T.Text(sheet, "heading", "white", "LEFT", "bold")
 	s.header:SetPoint("TOPLEFT", sheet, "TOPLEFT", PAD, -110)
+	T.FitOrWrap(s.header)
 	s.count = T.Text(sheet, "sub", "muted", "RIGHT", "regular")
 	s.count:SetPoint("TOPRIGHT", sheet, "TOPRIGHT", -PAD, -114)
 	-- the bell next to the count while a place is searched
@@ -865,13 +865,7 @@ local function buildHome(body)
 	-- Off: the second button (bell). On: the chosen look (violet fill, ink words) and a tick instead of the bell,
 	-- so the state does not rest on colour alone.
 	s.bell = T.Pill(sheet, W.L["Tell me when one opens"], "dark", 214, 30)
-	-- (a longer sentence in another language: the pill is as wide as its words, up to the list's width; English keeps 214)
-	s.bell.wuberW = 214
-	if s.bell.label.wuberBase and type(T.MeasureText) == "function" then
-		local fs = s.bell.label
-		s.bell.wuberW = math.max(214, math.min(INNER, math.ceil((N(T.MeasureText(fs.wuberText or "", fs.wuberBase, fs.wuberWeight)) or 0) * 1.06) + 50))
-		if s.bell.wuberW > 214 then s.bell:SetWidth(s.bell.wuberW) end
-	end
+	-- (a longer sentence: the pill's box makes it as wide as its words, up to the list's width, from 214)
 	s.bell.onFill = T.PillFill(s.bell, "accent", 30, "BACKGROUND", 1)
 	s.bell.onFill:SetShown(false)
 	s.bell.icon = T.Icon(s.bell, "bell", 14, "white", "OVERLAY")
@@ -882,8 +876,7 @@ local function buildHome(body)
 	s.bell.label:ClearAllPoints()
 	s.bell.label:SetPoint("LEFT", s.bell, "LEFT", 34, 0)
 	s.bell.label:SetPoint("RIGHT", s.bell, "RIGHT", -14, 0)
-	s.bell.label.wuberRoom = s.bell.wuberW - 48
-	T.Fit(s.bell.label) -- the room is narrower than the pill fitted it to: fit again (the words stay whole)
+	T.Fit(s.bell.label) -- the words now sit 34 in and 14 from the right: the box fits again with that room
 	function s.bell.SetOn(self, on)
 		self.watching = on and true or false
 		self.onFill:SetShown(self.watching)
@@ -1038,7 +1031,6 @@ local function buildHome(body)
 		-- still too long wraps, so "Drivers to Feathermoon Stronghold" never draws over "0 open · 1 online"
 		local countW = showCount and (N(T.TextWidth(s.count)) or 0) or 0
 		s.header:SetWidth(math.max(120, INNER - countW - 8))
-		UI.FitOrWrap(s.header)
 		UI.FillPlaceChips(s, all)
 		-- "Your usual" first, when that driver is online and no search is on
 		local ud, udest = nil, nil
@@ -1109,7 +1101,6 @@ local function buildHome(body)
 		local oc = s.ownChip
 		if own and #list > 0 then
 			oc.text:SetText(ownYoure(own.state) .. " · " .. ownSummary(own))
-			UI.FitOrWrap(oc.text) -- (r33, HUNT-100) shrink first; a line still too long wraps and the chip grows
 			local tall = oc.text.wuberWrapped == true
 			oc:SetHeight(tall and 44 or 28) -- (design 3) two lines at the sub size: 44, on the grid
 			oc.fill:SetHeight(tall and 44 or 28)

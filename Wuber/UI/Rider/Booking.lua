@@ -262,8 +262,8 @@ local function layoutDial(dial)
 	for _, k in ipairs({ "flyHead", "flyText" }) do dial[k]:SetWidth(side) end
 	for _, k in ipairs({ "sumHead", "summonText" }) do dial[k]:SetWidth(side) end
 	-- (r46, HUNT-39) a new width shrinks the words again but drops a wrap: wrap the side lines again
-	UI.FitOrWrap(dial.flyText)
-	UI.FitOrWrap(dial.summonText)
+	T.FitOrWrap(dial.flyText)
+	T.FitOrWrap(dial.summonText)
 	-- (r33, HUNT-98) a side line too long for its side wraps onto a second line (never cut with "..."); the
 	-- unfolded dial's heads then start a line higher so the second line stays clear of the verdict
 	local lift = (wide and (dial.flyText.wuberWrapped or dial.summonText.wuberWrapped)) and 12 or 0
@@ -350,7 +350,7 @@ function Mod.Dial(parent, w, h)
 		baseSize(self, ww, hh + (self.extra or 0))
 		self.verdict:SetWidth(ww - 16)
 		self.line:SetWidth(ww - 16)
-		UI.FitOrWrap(self.line)
+		T.FitOrWrap(self.line)
 		layoutDial(self)
 		refit(self)
 	end
@@ -370,7 +370,7 @@ function Mod.Dial(parent, w, h)
 		local function coins(c) return T.Code("gold") .. (c > 0 and money(c) or "0g") .. "|r" end
 		if info.flightCost then fly[#fly + 1] = info.flightCost > 0 and (flyBoth and W.Lf("costing %s", coins(info.flightCost)) or coins(info.flightCost)) or "free" end -- (not a key: no rider word that says "free" is wrapped, tests/r52/h_nofree_rider_test.lua)
 		self.flyText:SetText(table.concat(fly, " · "))
-		UI.FitOrWrap(self.flyText) -- (r33, HUNT-98) shrink first; a line still too long wraps
+		T.FitOrWrap(self.flyText) -- (r33, HUNT-98) shrink first; a line still too long wraps
 		self.flyHead:SetText(S(info.flyHead) or W.L["Fly"])
 		local sum = {}
 		-- (26b) a summon under a minute says its seconds ("about 30 sec", not "about under a minute": that is wider than a side)
@@ -415,12 +415,12 @@ function Mod.Dial(parent, w, h)
 			sum[#sum] = bare
 			fs:SetText(table.concat(sum, " · "))
 		end
-		UI.FitOrWrap(fs) -- (r46, HUNT-39) "about 59 sec" is wider than "~59 sec": shrink first, then wrap
+		T.FitOrWrap(fs) -- (r46, HUNT-39) "about 59 sec" is wider than "~59 sec": shrink first, then wrap
 		local p, benefit = Mod.Score(info)
 		self.benefit = benefit
 		self.verdict:SetText(Mod.Verdict(info, benefit))
 		self.line:SetText(S(info.line) or "")
-		UI.FitOrWrap(self.line) -- (HUNT-139) shrink first, then wrap onto a second line (refit counts it in dial.extra)
+		T.FitOrWrap(self.line) -- (HUNT-139) shrink first, then wrap onto a second line (refit counts it in dial.extra)
 		setShown(self.line, S(info.line) ~= nil)
 		self.baseH = self.baseH or ((N(self:GetHeight()) or 88) - (self.extra or 0))
 		refit(self)
@@ -550,7 +550,7 @@ function Mod.RouteHeader(parent, w)
 		self.to:ClearAllPoints()
 		self.to:SetPoint("LEFT", self.arrow, "RIGHT", 6, 0)
 		self.to:SetText(to)
-		UI.FitOrWrap(self.to) -- shrink first; a name still too long for what the tag leaves wraps
+		T.FitOrWrap(self.to) -- shrink first; a name still too long for what the tag leaves wraps
 		local used = 14 + (N(self.from:GetWidth()) or 0) + 6 + 12 + 6 + toW + 2 + 14
 		if drop then
 			self.via:ClearAllPoints()

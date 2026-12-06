@@ -94,16 +94,14 @@ end
 -- label clears the bottom edge, and the pair sits 8 px further left so the label clears Remove.
 local CARD_H, CARD_STEP = 60, 66
 local EXTRA_H = 12 -- a news line too long for one row wraps to a second line and the card grows by this
-local SUB_SPARE = 1.06 -- as Customers.lua CrewOwnMark's wuberSpare
 local function fitSub(r)
 	local extra = 0
 	local room = N(r.sub:GetWidth()) or 0
 	-- (a row not laid out yet answers 0: the room paintPerson gave the line)
 	if room <= 0 then room = N(r.sub.wuberRoom) or 0 end
 	local text = r.sub.wuberText or ""
-	-- (the game draws some words a touch wider than measured: the room keeps the same 6% spare the "my window"
-	-- switch path gives it, which a card has not when Share notes is off; and the game's own width counts too)
-	local need = math.max(T.MeasureText(text, "caption", "regular") * SUB_SPARE, N(r.sub:GetStringWidth()) or 0)
+	-- (the game's own width counts too: it draws some words a touch wider than measured)
+	local need = math.max(T.MeasureText(text, "caption", "regular"), N(r.sub:GetStringWidth()) or 0)
 	local long = room > 0 and need > room
 	r.sub:SetWordWrap(long and true or false)
 	if long then
@@ -345,8 +343,8 @@ D.screens.crew = function(parent)
 					paintPerson(r, p, "add")
 					r:ClearAllPoints()
 					r:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -y)
-					-- (w4) a row that grew for a wrapped line moves the next one down, only while Wuber shows another language: English rows step 56 as they always did
-					y = y + ((W.Locale and W.Locale.Active and W.Locale.Active()) and math.max(56, (N(r:GetHeight()) or 50) + 6) or 56)
+					-- (w4) a row that grew for a wrapped line moves the next one down; a row of one line steps 56 as it always did
+					y = y + math.max(56, (N(r:GetHeight()) or 50) + 6)
 				end
 			else
 				s.head2:Hide()

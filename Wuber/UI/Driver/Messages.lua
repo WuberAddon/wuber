@@ -299,16 +299,8 @@ local function buildEditor(s, c, pad, iw, host)
 	au:Hide()
 	e.auto = au
 	e.reset = T.Pill(host, W.L["Reset to default"], "ghost", 150, 34)
-	-- (language rounds, LNG-8) words wider than the pill's 116 px of room (German, Spanish) were left to wrap, and the folded
-	-- editor's game cut them on one line ("Auf Standard zur..."): the pill grows to hold them on one line, up to the editor's width
-	do
-		local lbl, words = e.reset.label, W.L["Reset to default"]
-		local need = T.MeasureText(words, lbl.wuberBase, lbl.wuberWeight)
-		if need * 1.08 > 150 - 34 then
-			e.reset:SetWidth(math.min(iw, math.ceil(need * 1.12) + 34 + 4))
-			e.reset:SetLabel(words)
-		end
-	end
+	-- (language rounds, LNG-8) words wider than the pill's 116 px of room (German, Spanish): the kit's box grows the pill to
+	-- hold them on one line before it wraps them ("Auf Standard zur..." was cut)
 	e.reset:SetPoint("BOTTOM", host, "BOTTOM", 0, T.MAIN.foot + T.MAIN.h + 6) -- centred over the main button
 	e.reset:Hide()
 	e.reset.label:SetTextColor(T.RGB("muted"))
@@ -384,7 +376,7 @@ D.screens.messages = function(parent)
 		local twoLines = T.poppins == false and tw > titleW and D.WrapLines
 		if twoLines then D.WrapLines(r.title, 2) end
 		-- (w4) the game draws some words wider than the estimate (Cyrillic, Chinese): once cut, the game's own width decides
-		if listWhen ~= "" and W.Locale and W.Locale.Active and W.Locale.Active() and T.CutOneLine(r.title) then
+		if listWhen ~= "" and T.CutOneLine(r.title) then
 			titleW = math.min(INNER - 126, math.ceil(T.TextWidth(r.title) * 1.05) + 4)
 			r.title:SetWidth(titleW)
 		end
@@ -462,9 +454,9 @@ D.screens.messages = function(parent)
 		if words then
 			local au = e.auto
 			au.label:SetText(words[1])
-			-- (w4) a switch title that is cut on one line (another language) takes two, and the line under it moves down
+			-- (w4) a switch title that is cut on one line takes two, and the line under it moves down
 			local autoRoom = iw - 86
-			if W.Locale and W.Locale.Active and W.Locale.Active() and (T.CutOneLine(au.label) or T.TextWidth(au.label) * 1.06 > autoRoom) then
+			if (T.CutOneLine(au.label) or T.TextWidth(au.label) * 1.06 > autoRoom) then
 				-- the lines it needs (at most three), counted as the label is wide
 				local n = math.min(3, math.max(2, N(T.ParaLines(words[1], "sub", "bold", autoRoom, 1.12)) or 2))
 				D.WrapLines(au.label, n)
@@ -537,9 +529,9 @@ D.screens.messages = function(parent)
 		else
 			fitView(s, false)
 			s.title:SetText(m[1])
-			-- (language rounds) the header holds 196 px beside the back chevron: a message name wider than that in
-			-- another language ("Boas-vindas, pague por f...") takes a second line there instead of being cut
-			if not s.title.wuberLines and W.Locale and W.Locale.Active and W.Locale.Active()
+			-- (language rounds) the header holds 196 px beside the back chevron: a message name wider than that
+			-- ("Boas-vindas, pague por f...") takes a second line there instead of being cut
+			if not s.title.wuberLines
 				and math.max(T.TextWidth(s.title), T.MeasureText(m[1], "heading", "bold")) > (N(s.title:GetWidth()) or 196) then
 				D.WrapLines(s.title, 2)
 			end
@@ -656,11 +648,9 @@ D.screens.blocked = function(parent)
 		r.why:SetPoint("TOPLEFT", r, "TOPLEFT", 38, -27)
 		r.btn = T.Pill(r, W.L["Unblock"], "dark", 86, 28)
 		r.btn:SetPoint("RIGHT", r, "RIGHT", -10, 0)
-		-- (w4) a word the pill cuts at 86 even at the smallest size (another language): a wider pill, the name and the reason stop short of it
-		if T.MeasureText(W.L["Unblock"], "sub", "medium") * 1.15 > (tonumber(r.btn.label.wuberRoom) or math.huge) then
-			local ubW = math.ceil(math.max(T.TextWidth(r.btn.label), T.MeasureText(W.L["Unblock"], "sub", "medium")) * 1.12) + 28 + 4
-			r.btn:SetWidth(ubW)
-			r.btn:SetLabel(W.L["Unblock"])
+		-- (w4) a word the pill cuts at 86 even at the smallest size: the kit's box grows the pill, the name and the reason stop short of it
+		local ubW = N(r.btn:GetWidth()) or 86
+		if ubW > 86 then
 			r.name:SetPoint("RIGHT", r, "RIGHT", -(ubW + 18), 0)
 			r.why:SetWidth(INNER - 38 - (ubW + 18))
 			r.why.paraW = INNER - 38 - (ubW + 18)

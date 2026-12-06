@@ -5,7 +5,7 @@
 --   the bird card's "Don't show again" (UI/Bird.lua) and the crew offer's "Hide them" (UI/Driver/Mini.lua).
 -- In each of the nine other languages every one of them shows its whole words: the label is not cut (the fake game's
 -- per-language fonts), a label hung on one point lies inside its button, and the button stays on its card. English keeps
--- the size each one always had (the box sizes nothing while English is shown).
+-- the size each one always had: the same rule runs in English (2.6.0), and the English words fit the typed width.
 -- Loaded by tests/run.lua with its helper table T; lua tests/run.lua "fit handbuilt"
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
@@ -282,7 +282,7 @@ local function problems(loc, list, red)
 	return bad
 end
 
-test("fit handbuilt: English keeps every hand-built button's width and shows its words whole", function()
+test("fit handbuilt: English keeps every hand-built button's width (its words fit it) and shows its words whole", function()
 	local bad = {}
 	for _, p in ipairs(PROBES) do
 		local undo = sweepText(nil)

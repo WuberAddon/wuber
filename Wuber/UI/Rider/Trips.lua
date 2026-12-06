@@ -372,14 +372,11 @@ function UI.BuildTrips(body)
 	cue.fill = T.PillFill(cue, "panel", 22, "BACKGROUND", 0)
 	cue.label = T.Text(cue, "caption", "muted", "CENTER", "medium")
 	cue.label:SetPoint("CENTER", cue, "CENTER", 0, 0)
-	-- (text fit) in another language the cue's box sizes it to its words (at least 150, never wider than the page less its
-	-- sides) and the words span it less 14 a side; words still too long take two lines and the cue grows taller (its fill
-	-- follows). English: its words + 28, as always (below)
-	if (W.Locale and W.Locale.Active and W.Locale.Active()) then
-		cue.label:ClearAllPoints()
-		cue.label:SetPoint("LEFT", cue, "LEFT", 14, 0)
-		cue.label:SetPoint("RIGHT", cue, "RIGHT", -14, 0)
-	end
+	-- (text fit) the cue's box sizes it to its words (at least 150, never wider than the page less its sides) and the words
+	-- span it less 14 a side; words still too long take two lines and the cue grows taller (its fill follows)
+	cue.label:ClearAllPoints()
+	cue.label:SetPoint("LEFT", cue, "LEFT", 14, 0)
+	cue.label:SetPoint("RIGHT", cue, "RIGHT", -14, 0)
 	T.Box(cue.label, cue, { min = 150, pad = 28, lines = 2, tall = true,
 		onGrow = function(f) if f.fill and f.fill.SetHeight then f.fill:SetHeight(tonumber((f:GetHeight())) or 22) end end })
 	cue:Hide()
@@ -688,22 +685,18 @@ local function fillMilestones(top)
 	local cols, pitch, rowH = COLS, CELL_W, CELL_H
 	if tr.wide then cols, pitch, rowH = WIDE.cols, WIDE.pitch, WIDE.rowH end
 	local list = type(W.MILESTONES) == "table" and W.MILESTONES or {}
-	-- (language rounds) in another language a medal's name takes its column's width and may wrap to two lines; a word
-	-- still wider than that ("Wochenendkrieger", "Путешественник") gives the grid one column fewer (never under two), so
-	-- no name is cut. English keeps its columns and widths.
-	local lang = W.Locale and W.Locale.Active and W.Locale.Active()
-	if lang then
-		local widest = 0
-		for _, m in ipairs(list) do
-			local name = type(m) == "table" and (S(m.name) or S(m.id)) or nil
-			for word in tostring(name or ""):gmatch("%S+") do
-				widest = math.max(widest, (N(T.MeasureText(word, "caption", "medium")) or 0) * 1.06)
-			end
+	-- (language rounds) a medal's name takes its column's width and may wrap to two lines; a word still wider than that
+	-- ("Wochenendkrieger", "Путешественник") gives the grid one column fewer (never under two), so no name is cut
+	local widest = 0
+	for _, m in ipairs(list) do
+		local name = type(m) == "table" and (S(m.name) or S(m.id)) or nil
+		for word in tostring(name or ""):gmatch("%S+") do
+			widest = math.max(widest, (N(T.MeasureText(word, "caption", "medium")) or 0) * 1.06)
 		end
-		local span = cols * pitch
-		while cols > 2 and widest > span / cols - 6 do cols = cols - 1 end
-		pitch = span / cols
 	end
+	local span = cols * pitch
+	while cols > 2 and widest > span / cols - 6 do cols = cols - 1 end
+	pitch = span / cols
 	tr.cols = cols
 	tr.tray:ClearAllPoints()
 	tr.tray:SetPoint("TOPLEFT", host, "TOPLEFT", PAD - 6, -top)
@@ -731,13 +724,11 @@ local function fillMilestones(top)
 			cell.m, cell.earned, cell.earnedAt = m, earned, N(at)
 			cell:ClearAllPoints()
 			cell:SetPoint("TOPLEFT", tr.grid, "TOPLEFT", PAD + ((n - 1) % cols) * pitch, -math.floor((n - 1) / cols) * rowH)
-			if lang then
-				cell:SetWidth(pitch)
-				cell.name:SetWidth(pitch - 6)
-				if not cell.twoLines then
-					cell.twoLines = true
-					T.Lines(cell.name, 2)
-				end
+			cell:SetWidth(pitch)
+			cell.name:SetWidth(pitch - 6)
+			if not cell.twoLines then
+				cell.twoLines = true
+				T.Lines(cell.name, 2)
 			end
 			cell.name:SetText(S(m.name) or m.id)
 			cell.disc:SetTexture(T.MEDIA .. (UI.MilestoneTile(m.id, earned) or "ms_tile_ride"))
@@ -959,7 +950,6 @@ function Mod.trimCells()
 	if showCue then
 		local t = (tr.histTop and tr.histTop - y > clipH) and W.L["Scroll for your trips"] or W.L["Scroll for more"]
 		tr.cue.label:SetText(t)
-		if not (W.Locale and W.Locale.Active and W.Locale.Active()) then tr.cue:SetWidth(math.floor((T.TextWidth(tr.cue.label, t) or 100) + 28)) end
 		tr.cue:Show()
 	else
 		tr.cue:Hide()

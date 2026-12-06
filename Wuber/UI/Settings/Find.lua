@@ -327,22 +327,19 @@ local function fitHint(box)
 	local w = N(box:GetWidth()) or INNER
 	local room = w - 66 - 4 -- the typing room (32 left, 34 right) and a little spare
 	local pick = HINTS[#HINTS]
-	local lang = W.Locale and W.Locale.Active and W.Locale.Active()
 	for _, text in ipairs(HINTS) do
 		hint:SetText(text)
 		-- (k4) at the font's own size and the game's 7% over its font table (a text already made smaller to fit does not count)
 		local base = type(T.MeasureText) == "function" and hint.wuberBase and (N(T.MeasureText(text, hint.wuberBase, hint.wuberWeight)) or 0) or 0
-		-- (only while Wuber shows another language; English picks by the rule it always had)
-		if lang and math.max(T.TextWidth(hint, text), base) * 1.07 <= room then pick = text break end
-		if not lang and T.TextWidth(hint, text) <= room then pick = text break end
+		if math.max(T.TextWidth(hint, text), base) * 1.07 <= room then pick = text break end
 	end
-	-- none fits: the last one stays whole, a size smaller (T.Fit, with the same 7% spare) rather than cut; English picks one that fits
-	if lang and pick == HINTS[#HINTS] and not (hint.wuberBase and (N(T.MeasureText(pick, hint.wuberBase, hint.wuberWeight)) or 0) * 1.07 <= room) then
-		hint.wuberRoom, hint.wuberSpare = room, 1.07
-		T.Lines(hint, 2) -- the box is tall enough for a second line; English never gets here
+	-- none fits: the last one stays whole, a size smaller (T.Fit) or on two lines rather than cut
+	if pick == HINTS[#HINTS] and not (hint.wuberBase and (N(T.MeasureText(pick, hint.wuberBase, hint.wuberWeight)) or 0) * 1.07 <= room) then
+		hint.wuberRoom = room
+		T.Lines(hint, 2) -- the box is tall enough for a second line
 		Try(hint, "SetWordWrap", true)
 	else
-		hint.wuberRoom, hint.wuberSpare = nil, nil
+		hint.wuberRoom = nil
 		if hint.wuberLines then hint.wuberLines = nil Try(hint, "SetWordWrap", false) end
 	end
 	hint:SetText(pick)

@@ -30,16 +30,15 @@ local UI = W.UI
 
 -- (language rounds) a title that needs more than two lines beside the window's buttons ("Cómo encuentra Wuber a los
 -- conductores" was cut at "Cómo encuentra Wu...") takes the lines it needs from the top of the page, and the cards start
--- under it. English keeps two lines centred on the back arrow and the cards at WIDE.clipTop. WIDE: Panel's sizes.
+-- under it. Two lines or fewer stay centred on the back arrow and the cards at WIDE.clipTop. WIDE: Panel's sizes.
 function Mod.helpTitle(w, WIDE)
 	local help = st.help
 	local title, p, clip = help and help.title, help and help.panel, help and help.clip
 	if not (title and p and clip) then return end
-	local lang = W.Locale and W.Locale.Active and W.Locale.Active()
 	local room = w - (16 + 32 + 12) - ((help.titleRoom or 152) + 8)
 	-- (2.6.0, text fit F5) counted with the languages' margin (the game draws them wider than the table), so a title the
 	-- game puts on three lines is never held to two and cut
-	local lines = lang and room > 40 and N(T.ParaLines(UI.HELP_TITLE or "", "heading", "bold", room, 1.12)) or 1
+	local lines = room > 40 and N(T.ParaLines(UI.HELP_TITLE or "", "heading", "bold", room, 1.12)) or 1
 	local top = WIDE.clipTop
 	title:ClearAllPoints()
 	if lines > 2 then
@@ -185,7 +184,7 @@ function Mod.linesFor(fs, text, px, room)
 			cur = try
 		end
 		-- (k4) a run with no spaces (Chinese) wider than the room breaks inside the word: a line for each room it fills
-		-- (a word that fits, always so in English, adds nothing)
+		-- (a word that fits adds nothing)
 		local ww = room > 0 and width(cur) or 0
 		if ww > room then n, cur = n + math.ceil(ww / room) - 1, "" end
 	end

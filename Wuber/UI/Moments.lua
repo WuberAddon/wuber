@@ -602,13 +602,8 @@ local function wireRank(f)
 	Try(f.sub, "SetWordWrap", true)
 	Try(f.sub, "SetMaxLines", 2)
 	-- the brag pill: the same dark pill every share pill is (T.Pill), never a colour of its own
-	-- (a longer word in another language: as wide as its words, as the share pills are; English keeps 124)
-	local pw = 124
-	if type(T.MeasureText) == "function" then
-		local okm, m = pcall(T.MeasureText, W.L["Tell the guild"], "sub", "medium")
-		if okm and tonumber(m) then pw = math.max(pw, math.ceil(tonumber(m) * 1.06) + 32) end
-	end
-	local p = T.Pill(body, W.L["Tell the guild"], "dark", pw, 30)
+	-- (124 at least; the kit's box grows it for longer words, as the share pills are)
+	local p = T.Pill(body, W.L["Tell the guild"], "dark", 124, 30)
 	p:SetPoint("TOPLEFT", f.sub, "BOTTOMLEFT", 0, -14)
 	T.Tip(p, W.L["Tell the guild"], W.L["Posts one line in guild chat, on this click: your new title and your verified summons. Party or raid chat when you have no guild. Once for each title."])
 	p:Hide()

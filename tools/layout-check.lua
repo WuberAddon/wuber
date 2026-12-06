@@ -32,7 +32,8 @@
 --   lua tools/layout-check.lua --no-languages     a full run without its "languages" pass (see below)
 --   lua tools/layout-check.lua --languages-only   (text fit gate) only the "languages" pass of a full run: no English runs, no Daylight, no routes
 --                                                 (tools/pr-checks.sh runs it when Wuber/Theme, Wuber/UI or Wuber/Locales changed)
---   --no-margin                                   the languages pass without its margin (below); --fit-known <file>|none another known list, or none
+--   --no-margin                                   the languages pass without its margin (below); --fit-known <file>: judge it against a list of known
+--                                                 problems (a person's work list, never the gate's: the gate has none since 2.6.0)
 --   lua tools/layout-check.lua --text-rule flat   the first draft's flat "+6% at 12 px and under" instead of the measured ratios (a proof only: it over-flags)
 --   lua tools/layout-check.lua --probe tests/fixtures/probe/<fixture>.lua   strings the probe measured in their box are cut or not as the game answered
 --                                                 (tests/lib/probe_learn.lua); the others stay on the metric and the run says "N of M current strings unmeasured"
@@ -54,10 +55,10 @@
 --             "<locale>:<shot>" and are counted as languages= (a failing kind like the others, tofu included); allow.lua entries for them
 --             carry locale = "xxYY". Off with --no-languages; --locales all runs every shot on every language.
 --             (text fit gate) Each language runs with a margin: every text 8% wider on deDE frFR esES esMX ptBR (Inter, the real font) and 15%
---             wider on ruRU koKR zhCN zhTW (stand-in fonts): FitKnown.STRETCH above. Its problems are judged by the known list
---             tests/locale/fit_known.lua (keyed by language, shot, the label's source line and kind): a listed problem is reported as known
---             and does not fail; a listed line that no longer fails FAILS the run ("now fits: take it off the list"), so the list only shrinks.
---             A listed line whose source line number moved still counts and prints "fit_known: line moved" with the key to write instead.
+--             wider on ruRU koKR zhCN zhTW (stand-in fonts): FitKnown.STRETCH above. Every problem fails it: the text fit known list was
+--             emptied and deleted in 2.6.0 (text fit group 6). --fit-known <file> judges a run against a list (keyed by language, shot, the
+--             label's source line and kind: a listed problem is reported as known; a listed line that no longer fails FAILS the run, "now
+--             fits: take it off the list"; a listed line whose source line number moved still counts and prints the key to write instead).
 --             "Now fits" is judged only on an unfiltered pass (not with --screen or --files: such a tour starts elsewhere and reaches other states).
 -- The last line of a full run: "GAUNTLET layout result=<pass|fail|error> shots= problems= known= covered= daylight= routes="
 -- --words prints a line for EVERY shot, over or not: "WORDS shot N budget M kind" (N = the most words at any size)
@@ -69,7 +70,7 @@
 -- Exit: 0 clean, 1 layout failures (one line each: screen | scale | window | frame | problem), 2 could not run:
 -- a Lua error in the fake game, the checker threw, the tour did not finish or skipped a wanted screen (other than
 -- "doesn't unfold here"), no shot at all. Those are always printed (stderr); the last line is "result <exit>".
--- (text fit gate) the languages pass judged against its known list, tests/locale/fit_known.lua. loadfile(this file)("--fit-lib")
+-- (text fit gate) the languages pass, judged against a known list only when --fit-known names one. loadfile(this file)("--fit-lib")
 -- returns only this table (tests/locale/fit_gate_test.lua tests it). A key is "<shot> | <the label's source line> | <kind>", the source
 -- line being the problem's frame name without its words and with a row's number as # ("Confirm.lua:247(Tokens.lua) headline"); a
 -- problem named only by its words (kinds tofu and type) keeps them.
@@ -86,7 +87,7 @@ function FitKnown.where(what)
 end
 function FitKnown.key(shot, what, kind) return tostring(shot) .. " | " .. FitKnown.where(what) .. " | " .. tostring(kind) end
 local function looseKey(k) return (k:gsub(":%d+", ":#")) end
--- J = FitKnown.judge(list), list = { [locale] = { [key] = why } } (fit_known.lua's sweep table):
+-- J = FitKnown.judge(list), list = { [locale] = { [key] = why } } (a --fit-known file's sweep table):
 --   J.match(locale, shot, what, kind) -> why (the problem is known; marks its line seen) or nil; a second result is the key it has now
 --                                        when only the source line's number moved (the line still counts; its key should be updated)
 --   J.stale(ran, wanted)              -> { { locale, key, why } }: lines of a language that ran (ran[locale] true) never seen: they now pass.
@@ -215,7 +216,7 @@ do
 		elseif a == "--no-languages" then opt.noLanguages = true
 		elseif a == "--languages-only" then opt.languagesOnly = true -- (text fit gate) only the languages pass
 		elseif a == "--no-margin" then opt.noMargin = true -- (text fit gate) the languages pass at the measured widths
-		elseif a == "--fit-known" then opt.fitKnown = args[i + 1] i = i + 1 -- (text fit gate) another known list, or "none"
+		elseif a == "--fit-known" then opt.fitKnown = args[i + 1] i = i + 1 -- (text fit gate) a known list to judge against ("none": none)
 			if not opt.fitKnown then die("--fit-known <file>|none") end
 		elseif a == "--text-rule" then opt.textRule = args[i + 1] i = i + 1
 			if opt.textRule ~= "flat" and opt.textRule ~= "measured" then die("--text-rule flat|measured") end
@@ -458,10 +459,10 @@ if not opt.noRoutes and not opt.daylightOnly and not opt.languagesOnly and not o
 	routeCouldNot = rc == 2
 end
 
--- (text fit gate) the known list of the languages pass (tests/locale/fit_known.lua, or --fit-known <file>|none)
+-- (text fit gate) a known list for the languages pass, only when --fit-known names one (the gate has none)
 local fitJ
-if #langRuns > 0 and opt.fitKnown ~= "none" then
-	local path = opt.fitKnown or (root .. "/tests/locale/fit_known.lua")
+if #langRuns > 0 and opt.fitKnown and opt.fitKnown ~= "none" then
+	local path = opt.fitKnown
 	local okK, list = pcall(dofile, path)
 	if not okK or type(list) ~= "table" then die("the known list " .. path .. " did not load: " .. tostring(list)) end
 	fitJ = FitKnown.judge(list.sweep or {})
@@ -631,7 +632,7 @@ for _, k in ipairs(order) do
 end
 for _, s in ipairs(fitStale) do
 	bad = bad + 1
-	print(("%s:fit_known | %s | %s (tests/locale/fit_known.lua; it was: %s)"):format(s.locale, s.key, FitKnown.NOW_FITS, tostring(s.why)))
+	print(("%s:fit_known | %s | %s (%s; it was: %s)"):format(s.locale, s.key, FitKnown.NOW_FITS, tostring(opt.fitKnown), tostring(s.why)))
 end
 do
 	local moved = {}

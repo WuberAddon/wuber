@@ -575,11 +575,10 @@ function D.DrawConsoleSide(v)
 			local textH = math.max(16, lines * 15)
 			local rankH = 12 + textH + 8 + 6 + 12
 			p.rank.text:SetText(line)
-			-- (w4) a line the smaller size still cuts wraps (the card is already as tall as the lines), only while Wuber shows another
-			-- language: an English line this long ("Chauffeur · 999 summons · 1 to Has The Knowledge") stays one smaller line, as it was
-			if lines > 1 and W.Locale and W.Locale.Active and W.Locale.Active() and T.TextWidth(p.rank.text) > lineW then
+			-- (w4) a line the smaller size still cuts wraps (the card is already as tall as the lines)
+			if lines > 1 and T.TextWidth(p.rank.text) > lineW then
 				D.WrapLines(p.rank.text, lines)
-			elseif p.rank.text.wuberLines then -- (the language was switched off, or the line is short again: one line as built)
+			elseif p.rank.text.wuberLines then -- (the line is short again: one line as built)
 				p.rank.text.wuberLines = nil
 				Try(p.rank.text, "SetWordWrap", false)
 				T.Fit(p.rank.text)

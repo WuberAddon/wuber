@@ -439,17 +439,9 @@ function T.TextWidth(fs, text)
 	return math.max(got, T.MeasureText(text, fs.wuberPx, fs.wuberWeight))
 end
 
--- the width a label has: its anchors' (two or more points), else the width it was given; a label
--- with fs.wuberSpare = k (round 13, I18) is fitted into room / k (the game draws some words a touch
--- wider than measured: 'Orgrimmar' was cut at 'Orgrim...')
-local roomAt
+-- the width a label has: its anchors' (two or more points), else the width it was given (2.6.0: no per-label spare; a
+-- word the game draws wider than measured is fixed by the game's own answer, realFit below)
 local function roomOf(fs)
-	local r = roomAt(fs)
-	local k = tonumber(fs.wuberSpare)
-	if r and k and k > 0 then return r / k end
-	return r
-end
-roomAt = function(fs)
 	local n = tonumber(Try(fs, "GetNumPoints")) or 0
 	if n >= 2 then
 		local hasL, hasR = false, false
@@ -504,13 +496,12 @@ end
 -- from its anchor; 3 at max the words wrap where two lines are allowed, and a tall box grows in height (onGrow is called
 -- on every change of size); 4 smaller sizes, as far as T.Fit always went; 5 still cut: a line in T.fitFails (T.FitReport). Needed width =
 -- the wider of the game's unwrapped answer (a hidden probe label in the label's own font) and the Inter table, times
--- T.FIT.margin. Steps 2 and 3 only while Wuber shows another language (W.Locale.Active()): English is what it was. A
+-- T.FIT.margin. Every language runs the same ladder, English too (2.6.0, text fit group 6). A
 -- locked box (T.Reserve), a protected one, one another frame is placed off (a row) and any box in combat is never resized.
 -- A box shrinks back only when its words change.
 T.FIT = { margin = 1.08, side = 16, steps = 4, step = 0.06, keep = 200, asks = 3 }
 T.fitFails = {}
 local Box = {}
-function Box.on() return W.Locale and W.Locale.Active and W.Locale.Active() and true or false end
 -- the game's width for text in fs's font (or in the font of size/weight), unwrapped, from one hidden label
 function Box.probe(fs, text, px, weight)
 	local p = Box.fs
@@ -710,8 +701,8 @@ function T.FitReport()
 end
 -- T.Box(label, frame, { min = w, max = nil, pad = h, lines = 1 or 2, tall = bool, grow = false, onGrow = fn(frame, box) })
 -- -> box: binds a label to the frame that holds it (min: the frame's width now; pad: the room around the words, the
--- frame's height now; grow = false: never wider than min). While another language is shown, a width a caller later
--- gives the frame is kept as it is (min and max; the label is fitted at its next SetText, as always); T.GrowPill opens it again.
+-- frame's height now; grow = false: never wider than min). A width a caller later gives the frame is kept as it is (min
+-- and max; the label is fitted at its next SetText, as always); T.GrowPill opens it again.
 function T.Box(fs, frame, opts)
 	if type(fs) ~= "table" or type(frame) ~= "table" then return nil end
 	opts = opts or {}
@@ -726,7 +717,6 @@ function T.Box(fs, frame, opts)
 	box.onGrow = opts.onGrow
 	if opts.grow == false then box.keep = true end
 	fs.wuberBox = box
-	if not Box.on() then return box end
 	if not frame.wuberBoxWatch then
 		frame.wuberBoxWatch = true
 		for _, how in ipairs({ "SetWidth", "SetHeight", "SetSize" }) do
@@ -825,7 +815,8 @@ local function realFit(fs, box)
 		Box.grow(fs, box)
 		if Try(fs, "IsTruncated") ~= true then fs.wuberFitting = false return end
 	end
-	if (fs.wuberLines or 1) >= 2 then
+	local two = (fs.wuberLines or 1) >= 2
+	if two and not fs.wuberShrinkFirst then
 		Try(fs, "SetWordWrap", true)
 		fs.wuberWrapped = true
 	end
@@ -834,6 +825,17 @@ local function realFit(fs, box)
 	while px > low and Try(fs, "IsTruncated") == true do
 		px = px - 1
 		pcall(T.SetFont, fs, px, weight)
+	end
+	-- (T.FitOrWrap) one line at the smallest size still cut: two lines, from full size again
+	if two and fs.wuberShrinkFirst and not fs.wuberWrapped and Try(fs, "IsTruncated") == true then
+		pcall(T.SetFont, fs, fs.wuberBase, weight)
+		Try(fs, "SetWordWrap", true)
+		fs.wuberWrapped = true
+		px = fs.wuberBase
+		while px > low and Try(fs, "IsTruncated") == true do
+			px = px - 1
+			pcall(T.SetFont, fs, px, weight)
+		end
 	end
 	fs.wuberFitting = false
 end
@@ -845,10 +847,10 @@ end
 -- caption has nowhere to go: its frame must hold it), because T.SetFont and T.MeasureText snap alike.
 function T.Fit(fs)
 	if type(fs) ~= "table" or fs.wuberFitting or not fs.wuberBase then return end
-	-- (text fit) a label bound to its box (T.Box) runs the ladder while another language is shown, also in the client's
-	-- own font (Russian, Korean, Chinese: measured by the game); every other label is fitted as before
+	-- (text fit) a label bound to its box (T.Box) runs the ladder in every language, also in the client's own font
+	-- (Russian, Korean, Chinese: measured by the game); every other label is fitted as before
 	local box = fs.wuberBox
-	local live = box ~= nil and Box.on()
+	local live = box ~= nil
 	if T.poppins == false and not live then return end
 	-- a label its maker lets wrap already has room (more lines); leave its size alone
 	if fs.wuberWrapOn and not fs.wuberLines then
@@ -879,13 +881,22 @@ function T.Fit(fs)
 	-- (2.4 fix round 3, stage A) a label allowed more lines (T.Lines, or SetMaxLines of 2 or more) wraps first,
 	-- at full size; it shrinks only when its lines still do not hold the text, and then only as far as they do
 	local lines = fs.wuberLines or ((tonumber(fs.wuberMaxLines) or 0) >= 2 and fs.wuberMaxLines) or 1
+	local shrinkFirst = fs.wuberShrinkFirst and lines >= 2
 	if room and text ~= "" and T.MeasureText(text, base, weight) > room then
-		if lines >= 2 and wraps(text, base, weight, room, lines) then
+		if lines >= 2 and not shrinkFirst and wraps(text, base, weight, room, lines) then
 			wrap = true
 		else
 			-- never drawn below 9 (S12 draws small sizes a notch up, so the floor is asked for in drawn px)
 			local low = fs.wuberMin or math.max(drawn(8) >= 9 and 8 or 9, math.floor(base * 0.8))
-			if lines >= 2 then
+			if shrinkFirst then
+				-- (T.FitOrWrap) one line at a smaller size first; still too long at the smallest: two lines from full size
+				while px > low and T.MeasureText(text, px, weight) > room do px = px - 1 end
+				if T.MeasureText(text, px, weight) > room then
+					px = base
+					while px > low and not wraps(text, px, weight, room, lines) do px = px - 1 end
+					wrap = true
+				end
+			elseif lines >= 2 then
 				while px > low and not wraps(text, px, weight, room, lines) do px = px - 1 end
 				wrap = T.MeasureText(text, px, weight) > room
 			else
@@ -899,7 +910,7 @@ function T.Fit(fs)
 	if px ~= fs.wuberPx or wasFlat then pcall(T.SetFont, fs, px, weight) end
 	-- (20 Nov hotfix) a label allowed two lines keeps word wrap on even when our estimate says one line
 	-- fits: the game draws some strings wider than the estimate, and with wrap off it cut them ("tap Res...")
-	if fs.wuberLines or lines >= 2 then Try(fs, "SetWordWrap", wrap or lines >= 2) end
+	if fs.wuberLines or lines >= 2 then Try(fs, "SetWordWrap", wrap or (lines >= 2 and not shrinkFirst)) end
 	fs.wuberFitting = false
 	fs.wuberWrapped = wrap
 	realFit(fs, live and box or nil)
@@ -922,6 +933,15 @@ function T.Lines(fs, n)
 	fs.wuberLines = n
 	T.Fit(fs)
 	return fs
+end
+
+-- FitOrWrap(fs): one line while a slightly smaller size holds the words; two lines only when they would still be cut.
+-- Set once on the label: every later SetText (and SetWidth) is fitted the same way; fs.wuberWrapped says which it took.
+-- (2.6.0, text fit group 6: was UI.FitOrWrap, which each caller ran again after every SetText)
+function T.FitOrWrap(fs)
+	if type(fs) ~= "table" or not fs.wuberBase then return fs end
+	fs.wuberShrinkFirst = true
+	return T.Lines(fs, 2)
 end
 
 -- A font string: size is a name from T.SIZE ("heading", "body", "caption", ...); a number is snapped to the scale;
