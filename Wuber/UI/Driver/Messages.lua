@@ -506,7 +506,11 @@ D.screens.messages = function(parent)
 			sent = wide and W.Lf("sent %s.", m[2]) or W.Lf("Sent %s.", m[2])
 		end
 		e.when:SetText(wide and (m[1] .. " · " .. sent) or sent)
-		e.shift = math.max(0, (e.when.paraH or 0) - 18)
+		if T.LineExtra then
+			e.shift = T.LineExtra(e.when) -- (2.6.0, text fit F5) by the header's real lines, not its height less a typed 18
+		else -- (a /reload with an older file list has no Theme/Stack.lua: the old measure)
+			e.shift = math.max(0, (tonumber(e.when.paraH) or 0) - 18)
+		end
 		e.body:ClearAllPoints()
 		e.body:SetPoint("TOPLEFT", e, "TOPLEFT", 0, -e.shift)
 		e.body:SetPoint("BOTTOMRIGHT", e, "BOTTOMRIGHT", 0, 0)

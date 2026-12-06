@@ -163,7 +163,15 @@ local function buildCell(parent, i)
 	c.icon = T.Icon(c, "ms_car", 48, "white", "OVERLAY")
 	c.icon:SetPoint("CENTER", c.disc, "CENTER")
 	c.name = T.Text(c, "caption", "white", "CENTER", "medium")
-	c.name:SetPoint("TOP", c, "TOP", 0, -60)
+	-- (2.6.0, text fit F5; plan 3.1) the name hangs 6 under the tile's real bottom edge, not at a typed -60 from the cell's top
+	-- (a /reload with an older file list has no Theme/Stack.lua: the same 6 under the tile, held by hand)
+	if T.Stack then
+		c.stack = T.Stack(c.disc, { edge = "BOTTOM", point = "TOP", top = 6 })
+		c.stack:Add(c.name)
+		c.stack:Layout()
+	else
+		c.name:SetPoint("TOP", c.disc, "BOTTOM", 0, -6)
+	end
 	c.name:SetWidth(CELL_W - 6)
 	Try(c.name, "SetWordWrap", true)
 	Try(c.name, "SetMaxLines", 2)

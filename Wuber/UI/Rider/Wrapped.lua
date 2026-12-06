@@ -440,10 +440,12 @@ syncSummary = function()
 		T.Lines(head, 2)
 	end
 	head:SetText(headText)
-	if head.wuberWrapped then
-		local px = head.wuberPx or "heading"
-		rowsTop = math.max(ROW.top, 22 + 2 * T.DrawnSize(px) + T.Spacing(px) + 6)
-	end
+	-- (2.6.0, text fit F5) the rows start under the head's real bottom (its lines at its drawn size), however many it takes
+	-- (a /reload with an older file list has no Theme/Stack.lua: two lines when it wrapped, by hand)
+	local px = head.wuberPx or "heading"
+	local headH = T.TextHeight and T.TextHeight(head)
+		or (head.wuberWrapped and (2 * T.DrawnSize(px) + T.Spacing(px)) or 0)
+	rowsTop = math.max(ROW.top, math.ceil(22 + headH + 6))
 	for i, row in ipairs(summary.rows) do
 		row:ClearAllPoints()
 		row:SetPoint("TOPLEFT", summary, "TOPLEFT", PAD, -(rowsTop + (i - 1) * (ROW.h + ROW.gap)))

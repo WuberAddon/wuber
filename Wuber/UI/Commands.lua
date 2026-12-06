@@ -647,6 +647,8 @@ function W.MissingParts()
 	if type(W.Words) ~= "table" then out[#out + 1] = "Core_Words" end -- Core/Words.lua (2.4.2): the spam check reads it
 	-- Theme/Flow.lua (2.6.0): rows that flow; the screens fall back to their old widths without it
 	if type(W.Theme) ~= "table" or type(W.Theme.FlowPlan) ~= "function" then out[#out + 1] = "Theme_Flow" end
+	-- Theme/Stack.lua (2.6.0): titles by their real heights; the screens fall back to their old offsets without it
+	if type(W.Theme) ~= "table" or type(W.Theme.Stack) ~= "function" then out[#out + 1] = "Theme_Stack" end
 	for _, p in ipairs(MOD_PARTS) do
 		local ok, mod = pcall(W.Mod, p[1])
 		if not ok or type(mod) ~= "table" or type(mod[p[2]]) ~= "function" then out[#out + 1] = p[1]:gsub("%.", "_") end

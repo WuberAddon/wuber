@@ -90,6 +90,8 @@ F.ADDED = { "Core/Registry.lua",
 	"Net/Clickers.lua", "UI/Clickers.lua",
 	-- local trust notes (step 1): the store, and two files that later steps fill
 	"Net/Notes.lua", "Drive/Trust.lua", "UI/Notes.lua",
+	-- 2.6.0: the text fit kit's stacks (T.Stack: a title's real height moves what is under it)
+	"Theme/Stack.lua",
 	-- 2.6.0: the weekly recap card
 	"UI/Weekly.lua",
 	-- 2.6.0: the busy-zone hint for drivers (riders heard asking, per zone)

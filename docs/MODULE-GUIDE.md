@@ -69,6 +69,7 @@ Visual tokens, fonts, animation helpers, and reusable widgets (pills, toggles, s
 - `Wuber/Theme/Widgets.lua` (`Theme.Widgets`): pills (`T.Pill`, `T.MainButton`), chips, badges, round buttons, tooltips (`T.Tip`), toggles, sliders, segmented controls, bars, glows, crowns, and tier colours.
 - `Wuber/Theme/Forms.lua` (`Theme.Forms`): driver-screen and list building blocks (`T.Line`, `T.Field`, `T.EdgeFade`, `T.Scroll`, `T.Sheet`, `T.SheetCard`, `T.Para`, `T.AlertCard`, `T.WholeOnHover`, `T.RowGroup`, `T.RowHeading`).
 - `Wuber/Theme/Flow.lua` (`Theme.Flow`): rows that flow (text fit): parts placed from each other's edges, a second line or a shared width when a row is too narrow (`T.Flow`, `T.FlowPlan`, `T.FlowShare`, `T.FlowSpread`, `T.FlowNeed`).
+- `Wuber/Theme/Stack.lua` (`Theme.Stack`): titles laid out by their real heights: `T.TextHeight` (a label's drawn lines), `T.LineExtra` (how much taller than one line it is), and `T.Stack` (a column hung from a parent's top or a picture's bottom edge, with `Stack:Add`, `Stack:Layout`, `Stack:Bottom`).
 
 ## `Wuber/FX/`
 

@@ -37,7 +37,9 @@ function Mod.helpTitle(w, WIDE)
 	if not (title and p and clip) then return end
 	local lang = W.Locale and W.Locale.Active and W.Locale.Active()
 	local room = w - (16 + 32 + 12) - ((help.titleRoom or 152) + 8)
-	local lines = lang and room > 40 and N(T.ParaLines(UI.HELP_TITLE or "", "heading", "bold", room)) or 1
+	-- (2.6.0, text fit F5) counted with the languages' margin (the game draws them wider than the table), so a title the
+	-- game puts on three lines is never held to two and cut
+	local lines = lang and room > 40 and N(T.ParaLines(UI.HELP_TITLE or "", "heading", "bold", room, 1.12)) or 1
 	local top = WIDE.clipTop
 	title:ClearAllPoints()
 	if lines > 2 then
@@ -45,13 +47,20 @@ function Mod.helpTitle(w, WIDE)
 		Try(title, "SetMaxLines", lines)
 		title:SetPoint("TOPLEFT", help.back, "TOPRIGHT", 12, 4)
 		title:SetPoint("RIGHT", p, "TOPRIGHT", -(help.titleRoom + 8), -28)
-		top = math.max(top, 8 + lines * T.DrawnSize("heading") + (lines - 1) * T.Spacing("heading") + 6)
 	else
 		Try(title, "SetMaxLines", 2)
 		title:SetPoint("LEFT", help.back, "RIGHT", 12, 0)
 		title:SetPoint("RIGHT", p, "TOPRIGHT", -(help.titleRoom + 8), -28)
 	end
 	title:SetText(UI.HELP_TITLE)
+	-- (2.6.0, text fit F5) the cards start under the title's REAL bottom (T.TextHeight: its lines at its drawn size), never
+	-- under a height that assumed one line: from the top 4 above the back arrow, or centred on the arrow 28 down
+	local shown = math.max(lines, N(Try(title, "GetNumLines")) or 1)
+	-- (a /reload with an older file list has no Theme/Stack.lua: the title's lines at its drawn size, by hand)
+	local titleH = T.TextHeight and T.TextHeight(title, shown)
+		or (shown * T.DrawnSize("heading") + (shown - 1) * T.Spacing("heading"))
+	local bottom = lines > 2 and (8 + titleH + 6) or (28 + titleH / 2)
+	top = math.max(top, math.ceil(bottom))
 	help.titleLines = lines
 	if top ~= WIDE.clipTop then
 		clip:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -top)
