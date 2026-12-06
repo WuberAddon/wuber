@@ -141,9 +141,11 @@ test("f6 english 5: tools/check.lua's text fit ratchets hold today's counts and 
 	eq(h2 + t2, 0, "comments count nothing")
 end)
 
--- (review of the pull request) the fare's own row under the strip (Build.lua layStatus, fareRow) is decided once per layout pass and
--- goes back only with a band of room to spare: at the width where it moves and a pixel each side, in English and German, a pass
--- returns, moves the row at most once, and a second pass leaves the row where the first put it.
+-- (review of the pull request) the fare's own row under the strip (Build.lua layStatus) is planned once a paint from the words'
+-- widths alone (planStatus; tests/look260/f6_status_plan_test.lua has the plan's own tests): at the width where it moves and a
+-- pixel each side, in English and German, a pass returns, moves the row at most once, and a second pass leaves the row where
+-- the first put it. A fresh strip here is one with no plan from a paint before (v.statusPlan).
+local function ownRow(v) return v.statusPlan ~= nil and v.statusPlan.fareRow == true end
 local function statusClient(locale)
 	local w = T.newWorld()
 	local opts = { spot = "Ratchet", class = "WARLOCK", shards = 20 }
@@ -175,10 +177,10 @@ for _, locale in ipairs({ false, "deDE" }) do
 			fuel.w = fuelW
 			moves = 0
 			local done, err = pcall(layStatus, v)
-			local first, firstMoves = v.fareOwnRow and true or false, moves
+			local first, firstMoves = ownRow(v), moves
 			moves = 0
 			local done2, err2 = pcall(layStatus, v)
-			return done and done2, tostring(err or err2 or ""), first, v.fareOwnRow and true or false, firstMoves, moves
+			return done and done2, tostring(err or err2 or ""), first, ownRow(v), firstMoves, moves
 		end
 		local function check(fuelW, where)
 			local done, err, first, second, m1, m2 = look(fuelW)
@@ -191,7 +193,7 @@ for _, locale in ipairs({ false, "deDE" }) do
 		-- the width at which a fresh strip first sends the fare to its own row
 		local boundary
 		for width = 0, 320 do
-			v.fareOwnRow, v.stripExtra = nil, 0
+			v.statusPlan = nil
 			local done, _, first = look(width)
 			if done and first then boundary = width break end
 		end
@@ -199,21 +201,18 @@ for _, locale in ipairs({ false, "deDE" }) do
 		if boundary then
 			-- a pixel each side, from a fresh strip and walking along (up, down, up) without resetting it
 			for _, width in ipairs({ boundary - 1, boundary, boundary + 1 }) do
-				v.fareOwnRow, v.stripExtra = nil, 0
+				v.statusPlan = nil
 				check(width, name .. " fresh")
 			end
-			local rows = {}
+			-- the row is a matter of the width alone: walking back and forth, each width has the row it had fresh
+			local want = { [boundary - 1] = false, [boundary] = true, [boundary + 1] = true }
 			for _, width in ipairs({ boundary - 1, boundary, boundary + 1, boundary, boundary - 1, boundary, boundary + 1 }) do
-				rows[#rows + 1] = check(width, name .. " walking") and 1 or 0
+				eq(check(width, name .. " walking"), want[width], name .. " walking, fuel " .. width .. ": the row a fresh strip has at this width, whichever way it was reached")
 			end
-			-- the walk over a pixel either way moves the row at most once each way, then it holds
-			local flips = 0
-			for i = 2, #rows do if rows[i] ~= rows[i - 1] then flips = flips + 1 end end
-			ok(flips <= 2, name .. ": a pixel either side of the boundary flips the row " .. flips .. " times: " .. table.concat(rows, ","))
 			-- a sweep over every width, up and then down, never changes the row more than once each way
-			v.fareOwnRow, v.stripExtra = nil, 0
+			v.statusPlan = nil
 			local function sweep(from, to, step)
-				local last, changes = v.fareOwnRow and true or false, 0
+				local last, changes = ownRow(v), 0
 				for width = from, to, step do
 					local row = check(width, name .. " sweep")
 					if row ~= last then changes = changes + 1 last = row end
