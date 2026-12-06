@@ -435,8 +435,6 @@ return {
 			["simple_trips/folded | Trips.lua:265(Tokens.lua) title | cut"] = "cut: cut short ('...') ('Пассажир: Сереб~')",
 			["stranger/folded | Ride.lua:689(Tokens.lua) dim | boxes"] = "boxes: half over Ride.lua:523 Frame 'Принято' (324 x 6)",
 			["simple_done/folded | Done.lua:209(Tokens.lua) text | cut"] = "cut: cut short ('...') ('Вы сэкономили о~')",
-			["simple_trips/folded | Trips.lua:196(Tokens.lua) sub | cut"] = "cut: cut short ('...') ('с Mia · 25 окт · сэ�~')",
-			["simple_trips/folded | Trips.lua:268(Tokens.lua) title | cut"] = "cut: cut short ('...') ('Пассажир: Сереб~')",
 			["tip_chip/unfolded | Messages.lua:391(Tokens.lua) when | cut"] = "cut: cut short ('...') ('первому пассаж�~')",
 			["tip_edge/folded | Build.lua:137(Tokens.lua) text | cut"] = "cut: cut short ('...') ('50s в Feathermoon Stronghol~')",
 			["tip_edge/folded | Button.lua:925(Tokens.lua) sub | cut"] = "cut: cut short ('...') ('щелчок: берёт в ~')",
@@ -484,8 +482,6 @@ return {
 			-- the Drive console's "Left before the summon" card (tests/layout/left_early_screens.lua) builds on console_closed: the same label (Build.lua:129)
 			-- (2.5.1) whatsnew_list_251: the 2.5.1 card over the phone, as whatsnew_list (its entries above)
 			["worldmap/unfolded | ListBar.lua:160(Tokens.lua) line | cut"] = "cut: cut short ('...') ('Водители сами з~')",
-			["trips/folded | Trips.lua:268(Tokens.lua) title | cut"] = "cut: cut short ('...') ('Пассажир: Сереб~')",
-			["trips/unfolded | Trips.lua:268(Tokens.lua) title | cut"] = "cut: cut short ('...') ('Пассажир: Сереб~')",
 			["worldmap_sea/unfolded | Button.lua:925(Tokens.lua) sub | cut"] = "cut: cut short ('...') ('50s в Undercity - слов�~')",
 			-- (2.5.2) whatsnew_list_252: the 2.5.2 card over the phone, as whatsnew_list (its entries above)
 			["worldmap_sea/unfolded | Button.lua:925(Tokens.lua) title | cut"] = "cut: cut short ('...') ('Открыто - ждём п~')",
@@ -1001,7 +997,6 @@ return {
 			["simple_ride/folded | Ride.lua:585(Tokens.lua) dest | cut"] = "cut: cut short ('...') ('前往Undercity')",
 			["simple_settings_driving/folded | Rows.lua:210(Tokens.lua) sub | cut"] = "cut: cut short ('...') ('同一次点击在公共聊�~')",
 			["simple_settings_driving/folded | Rows.lua:237(Tokens.lua) text | cut"] = "cut: cut short ('...') ('Wuber不会根据含糊的�~')",
-			["simple_trips/folded | Trips.lua:270(Tokens.lua) sub | cut"] = "cut: cut short ('...') ('11次行程 · 还需14次�~')",
 			["stranger/folded | Ride.lua:618(Tokens.lua) body | cut"] = "cut: cut short ('...') ('不要支付这次交易：�~')",
 			["simple_trips/folded | Trips.lua:273(Tokens.lua) sub | cut"] = "cut: cut short ('...') ('11次行程 · 还需14次�~')",
 			["tip_chip/folded | Screens.lua:214(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('Anita Lift：正在把你召~')",
@@ -1041,8 +1036,6 @@ return {
 			["tracker/folded | Ride.lua:220(Tokens.lua) text | cut"] = "cut: cut short ('...') ('正在打开裂隙……1/2�~')",
 			["tracker/folded | Ride.lua:492(Tokens.lua) FontString | overlap"] = "overlap: overlaps Ride.lua:499(Tokens.lua) FontString '通往Undercity的传送门�~' (300 x 2) ('你的召唤正在进行')",
 			["tracker/folded | Ride.lua:585(Tokens.lua) dest | cut"] = "cut: cut short ('...') ('前往Undercity')",
-			["trips/folded | Trips.lua:270(Tokens.lua) sub | cut"] = "cut: cut short ('...') ('11次行程 · 还需14次�~')",
-			["trips/unfolded | Trips.lua:270(Tokens.lua) sub | cut"] = "cut: cut short ('...') ('11次行程 · 还需14次�~')",
 			["whatsnew/folded | Cards.lua:276(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('50s')",
 			["whatsnew/unfolded | Cards.lua:204(Tokens.lua) label | overlap"] = "overlap: overlaps Cards.lua:254(Tokens.lua) title 'Nia's Portals' (13 x 13) ('创始人')",
 			["whatsnew/unfolded | Cards.lua:276(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('60s')",
