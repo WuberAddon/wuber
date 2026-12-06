@@ -80,13 +80,33 @@ test("guards2 b20 wrap 1: Crew page wraps member news with shareNotes off, colou
 	eq(r1.sub:CanWordWrap(), true, "member news line wraps onto a second line")
 	ok(r1:GetHeight() > 60, "member card grew past 60 px to fit wrapped news line (" .. tostring(r1:GetHeight()) .. ")")
 
-	-- (2.6.0, text fit group 6: no typed spare any more; the kit's margin and the game's own answer decide)
-	local room = r1.sub:GetWidth()
+	-- (2.6.0, text fit group 6: no typed 1.06 spare any more; the one fit rule: the line wraps when the wider of the kit's
+	-- measure and the game's own answer is more than the room, and it is never cut)
+	-- (the room is read again after the page is drawn: the line's width is the one the update gives it)
+	local function room() return r1.sub:GetWidth() end
 	local origSW = r1.sub.GetStringWidth
 	local origMT = a.W.Theme.MeasureText
+	-- the measure is wider than the room (game says 0): the words wrap onto a second line, are not cut, the card holds them
 	r1.sub.GetStringWidth = function() return 0 end
+	a.W.Theme.MeasureText = function() return room() * 1.2 end
+	scr.update()
+	eq(r1.sub:CanWordWrap(), true, "a measure wider than the room wraps the news line even when GetStringWidth is 0")
+	ok(r1:GetHeight() > 60, "the card grew past 60 px to hold the second line (" .. tostring(r1:GetHeight()) .. ")")
+	-- (the fake game counts what is drawn through the same measure, so the stub is taken off before asking whether it is cut)
+	a.W.Theme.MeasureText = origMT
+	ok(r1.sub:IsTruncated() ~= true, "the wrapped news line is not cut")
 
-	-- (the game's own answer decides: a stubbed width does not, so no stub is asserted here any more)
+	-- the kit's measure says it fits (50% of room) but the game's own answer says a one-line label is cut (a client font that runs
+	-- wider than measured; the game's own answer, IsTruncated, decides in the one fit rule): the label takes word wrap and is not cut
+	local origIT = r1.sub.IsTruncated
+	a.W.Theme.MeasureText = function() return room() * 0.5 end
+	r1.sub.GetStringWidth = function() return room() + 6 end
+	r1.sub.IsTruncated = function(self) return origIT(self) or self:CanWordWrap() ~= true end
+	scr.update()
+	r1.sub.IsTruncated = origIT
+	eq(r1.sub:CanWordWrap(), true, "the game saying a one-line news line is cut makes it wrap, even when the measure is 50% of room")
+	ok(r1.sub:IsTruncated() ~= true, "the news line is not cut once it wraps")
+	ok(r1:GetHeight() >= 60, "the card holds the line (" .. tostring(r1:GetHeight()) .. ")")
 	r1.sub.GetStringWidth = origSW
 	a.W.Theme.MeasureText = origMT
 	T.clean(w)
