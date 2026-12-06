@@ -300,6 +300,8 @@ local function buildStory(host)
 	-- the share pill on the summary (UI.Share's secure button posts it on your click)
 	st.share = T.Pill(st, W.L["Share"], "primary", INNER, 46)
 	st.share:SetPoint("BOTTOMLEFT", st, "BOTTOMLEFT", PAD, PAD)
+	-- (text fit) the secure share overlay lies on it: sized once for both its words and locked (T.Reserve)
+	if type(T.Reserve) == "function" then T.Reserve(st.share, { W.L["Share"], W.L["Share after combat"] }) end
 	st.share:SetFrameLevel((N(st:GetFrameLevel()) or 0) + 6)
 	safeScript(st.share, "OnClick", function()
 		UI.Toast(KitMod.inCombat() and W.L["Share after combat"] or W.L["Join a group to share"], "info")

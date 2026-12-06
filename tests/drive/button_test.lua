@@ -373,14 +373,18 @@ test("Drive.Button BRIEF18: the Drive tab's pills never cut their words ('Advert
 		if p and #bad < 12 then bad[#bad + 1] = p end
 	end
 	eq(#bad, 0, "the font arrived: nothing in the window is cut:\n  " .. table.concat(bad, "\n  "))
-	-- steady: every word each of the three pills can take, drawn on whole pixels at three screens
+	-- steady: every word each of the three pills can take, drawn on whole pixels at three screens (2.6.0: each pill is
+	-- as wide as its own words, Build.lua buildControls, so each is checked with its own; Warlocks stands in Advertise's place)
 	local was = H.TEXT_PIXELS
-	local words = { "Open", "Close", "Start", "Stop", "Pause", "Resume", "Advertise", "Advertise!", "Advert 15m",
-		"In combat", "No channel", "Warlocks" }
+	local own = {
+		[v.open] = { "Open", "Close", "Start", "Stop" },
+		[v.pause] = { "Pause", "Resume" },
+		[v.advert] = { "Advertise", "Advertise!", "Advert 15m", "In combat", "No channel", "Warlocks" },
+	}
 	for _, px in ipairs({ 0.6, 0.75, 1, 1.5 }) do
 		H.TEXT_PIXELS = { px = px, snap = "round", track = 0 }
 		for _, pill in ipairs({ v.open, v.pause, v.advert }) do
-			for _, word in ipairs(words) do
+			for _, word in ipairs(own[pill]) do
 				pill:SetLabel(word)
 				local p = cut(pill.label, ("pill '%s' at %.2f px/unit"):format(word, px), 2)
 				if p and #bad < 12 then bad[#bad + 1] = p end
