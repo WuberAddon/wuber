@@ -1,0 +1,10 @@
+## Interface: 16001
+## Title: Wuber Lab Bar (developer only - never ship)
+## Notes: A small bar of buttons for testing sessions: start/end a session, Huh, snap, the usage trail, reload. Needs Wuber Lab.
+## Author: Wuber
+## Version: 1.0.0
+## Dependencies: WuberLab
+## SavedVariablesPerCharacter: WuberLabBarDB
+
+StepsData.lua
+Bar.lua
