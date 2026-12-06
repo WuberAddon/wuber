@@ -117,6 +117,13 @@ local WIDE_TOP = 62 -- unfolded: the sheet's top, under the back + route header 
 local function stackCard(s, blocks)
 	local card = s.card
 	local hx = s.headExtra or 0 -- (r46, REV-r46-1) the headline wrapped to two lines: everything under it moves down
+	-- (text fit) the first block (the dial sits 4 higher) starts under the headline's and the fare's real bottoms: the
+	-- client's own font (Chinese, Russian) draws them taller than the typed 58 allows for; English keeps 58
+	local function low(fs, top)
+		if not (fs and fs:IsShown() and (fs.wuberText or "") ~= "") then return 0 end
+		return top + math.ceil(N(fs:GetStringHeight()) or 0)
+	end
+	hx = math.max(hx, math.max(low(card.headline, 28), low(card.price, 24)) + 6 - 58)
 	local need = 58 + hx
 	for _, b in ipairs(blocks) do need = need + b.h + GAP end
 	local bottom = 54 + PAD + 8

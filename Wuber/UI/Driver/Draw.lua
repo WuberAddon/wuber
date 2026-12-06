@@ -292,14 +292,16 @@ local function drawControls(v)
 	if bar then hdr = D.PlaceModeBar(v) and 2 or 36 elseif runs then hdr = 2 end
 	-- (design 2, C) the status strip is full width: it starts under the window's buttons (UI.HEAD_ROW)
 	local head = N(W.UI.HEAD_ROW) or 44
-	if v.hdr ~= hdr then
-		v.hdr = hdr
+	-- (text fit group 6) v.stripExtra: the fare's own row under the status strip (Build.lua layStatus); 0 else
+	local extra = N(v.stripExtra) or 0
+	if v.hdr ~= hdr or v.upExtra ~= extra then
+		v.hdr, v.upExtra = hdr, extra
 		v.up:ClearAllPoints()
-		v.up:SetPoint("TOPLEFT", v, "TOPLEFT", 0, -(hdr + head))
-		v.up:SetPoint("TOPRIGHT", v, "TOPRIGHT", 0, -(hdr + head))
+		v.up:SetPoint("TOPLEFT", v, "TOPLEFT", 0, -(hdr + head + extra))
+		v.up:SetPoint("TOPRIGHT", v, "TOPRIGHT", 0, -(hdr + head + extra))
 	end
 	-- (text fit) v.rowExtra: the Drive row laid on two lines when its words do not fit one (Build.lua buildControls); nil else
-	local top = (helper and (TOP_FIXED - PILL_H - 12) or (TOP_FIXED + (v.rowExtra or 0))) + hdr + head
+	local top = (helper and (TOP_FIXED - PILL_H - 12) or (TOP_FIXED + (v.rowExtra or 0))) + hdr + head + extra
 	if v.scrollTop ~= top then
 		v.scrollTop = top
 		v.scroll:ClearAllPoints()

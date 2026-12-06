@@ -353,14 +353,24 @@ function D.RaidTip(row)
 end
 
 -- (design 1 J) the row menu button says "Options" (a small raised (card2) pill, white words), not three dots.
--- OPT_W is its width; the row keeps OPT_W + 12 free at its right end (layRow).
-local OPT_W = 60
+-- optW() is its width; the row keeps optW() + 12 free at its right end (layRow).
+-- (text fit) as wide as its word needs, the game's own measure with the kit's margin (T.FitWidth, in every language and
+-- font), 60 at least; measured once, when the first row is made (the language does not change in a session)
+local OPT_MIN = 60
+local optWidth
+local function optW()
+	if not optWidth then
+		local need = type(T.FitWidth) == "function" and N((T.FitWidth(nil, W.L["Options"], "caption", "medium"))) or 0
+		optWidth = math.max(OPT_MIN, math.ceil((need or 0) + 8))
+	end
+	return optWidth
+end
 local OPT_H, OPT_LOW = 22, 20 -- its height; OPT_LOW in a 44-high row with a chip under its column (layRow)
 local function optionsLook(b)
 	b.fill = T.Rounded(b, "raised", 11, "BACKGROUND", 0) -- "raised" is card2 once group C sets the values
 	b.label = T.Text(b, "caption", "white", "CENTER", "medium")
 	b.label:SetPoint("CENTER", b, "CENTER", 0, 0)
-	b.label:SetWidth(OPT_W - 4)
+	b.label:SetWidth(optW() - 4)
 	b.label:SetText(W.L["Options"])
 end
 
@@ -395,10 +405,10 @@ function D.Row(parent, w)
 	-- sub under body. At body the words box (242 at the usual console width) lost " · in your group"
 	r.what = T.Text(r, "sub", "muted", "LEFT", "regular")
 	r.right = T.Text(r, "body", "white", "RIGHT", "bold")
-	r.right:SetPoint("RIGHT", r, "RIGHT", -(OPT_W + 10), 0)
+	r.right:SetPoint("RIGHT", r, "RIGHT", -(optW() + 10), 0)
 	r.right:SetWidth(68)
 	r.more = CreateFrame("Button", nil, r)
-	r.more:SetSize(OPT_W, OPT_H)
+	r.more:SetSize(optW(), OPT_H)
 	r.more:SetPoint("RIGHT", r, "RIGHT", -6, 0)
 	r.more:RegisterForClicks("LeftButtonUp")
 	optionsLook(r.more)
@@ -513,11 +523,11 @@ local function layRow(r)
 	local gapRaw = rwRaw > 0 and rwRaw + 10 or 0
 	-- (the same measure as fits() below, T.TextWidth: with a narrower one the words were judged to fit beside the
 	-- button, then failed the stricter check and stepped down to a shorter form)
-	local beside = wdt - x0 - (OPT_W + 12) - gapRaw
+	local beside = wdt - x0 - (optW() + 12) - gapRaw
 	local nameBeside = math.min(RowsTextW(r.name), math.floor(beside * 0.6))
 	local need = N(T.TextWidth(r.what)) or textW(r.what)
 	local stacked = need > math.max(20, beside - nameBeside) + 1
-	local reserve = stacked and 10 or (OPT_W + 12)
+	local reserve = stacked and 10 or (optW() + 12)
 	local room = wdt - x0 - reserve - gap
 	local nw = math.min(textW(r.name), math.floor(room * 0.6))
 	r.name:SetWidth(math.max(20, nw))
@@ -542,7 +552,7 @@ local function layRow(r)
 	-- the chip lines first (their count is the row's height): line 1 is the row's second line
 	local line, x = 1, x0
 	local full = wdt - 8
-	local column = wdt - 6 - OPT_W - 8 -- where the Options button's column starts, less a gap of 8
+	local column = wdt - 6 - optW() - 8 -- where the Options button's column starts, less a gap of 8
 	local places
 	local function flow(limit) -- limit: where the first chip line ends
 		line, x, places = 1, x0, {}
@@ -577,7 +587,7 @@ local function layRow(r)
 	local passX, passLine, passW
 	if pass then
 		local pw = textW(r.pass)
-		local plimit = line == 1 and (wdt - (OPT_W + 12)) or full
+		local plimit = line == 1 and (wdt - (optW() + 12)) or full
 		if x + pw > plimit and (x > x0 or plimit < full) then
 			line, x, plimit = line + 1, x0, full
 		end
@@ -602,7 +612,7 @@ local function layRow(r)
 	put(r.more, "RIGHT", -6, stacked and -11 or (chips and 9 + 2 * lift + low or 0))
 	local two = chips or stacked
 	-- (HUNT-119) with a chip line under, the right text rides the name's line, clear of the pill
-	put(r.right, "RIGHT", -(stacked and 8 or (OPT_W + 10)), two and 9 or 0)
+	put(r.right, "RIGHT", -(stacked and 8 or (optW() + 10)), two and 9 or 0)
 	put(r.name, "LEFT", x0, two and 9 or 0)
 	r.what:ClearAllPoints()
 	r.what:SetPoint("LEFT", r.name, "RIGHT", 0, 0)

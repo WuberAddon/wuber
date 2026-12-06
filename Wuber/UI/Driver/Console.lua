@@ -354,6 +354,10 @@ function D.PaintSideChip(b, m, turn)
 	b.name:SetText(m.key == W.myKey and W.L["You"] or W.Short(S(m.name) or "?"))
 	b.name:SetTextColor(T.RGB(silent and "off" or "white"))
 	local words, colour = D.ChipCount(m) -- (round 9) the folded chips' words
+	-- (text fit group 6) the count is as wide as its words (the game's measure, 100 at least) and the name takes the rest
+	local cw = math.max(100, math.ceil(N((T.FitWidth(b.count, S(words) or ""))) or 0) + 2)
+	b.count:SetWidth(math.min(cw, CHIP_W - 30 - 10 - 60))
+	b.name:SetWidth(CHIP_W - 30 - 10 - math.min(cw, CHIP_W - 30 - 10 - 60))
 	b.count:SetText(words)
 	b.count:SetTextColor(T.RGB(colour))
 	local casts, clicks

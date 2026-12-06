@@ -275,8 +275,18 @@ local function layoutDial(dial)
 	dial.sumHead:SetPoint("TOPRIGHT", dial, "TOPRIGHT", 0, wide and -(dial.top + dial.r - 24 - lift) or -4)
 	dial.summonText:ClearAllPoints()
 	dial.summonText:SetPoint("TOPRIGHT", dial.sumHead, "BOTTOMRIGHT", 0, -3)
+	-- (text fit) the verdict starts under the side lines' real bottoms when they come lower than the arc (a side that
+	-- wrapped, or the client's own taller font): it moves down by dial.drop and the dial grows by it (refit's extra)
+	local function tall(fs) return math.max(N(T.TextHeight(fs)) or 0, N(Try(fs, "GetStringHeight")) or 0) end
+	local headY = wide and (dial.top + dial.r - 24 - lift) or 4
+	local sides = 0
+	for _, pair in ipairs({ { dial.flyHead, dial.flyText }, { dial.sumHead, dial.summonText } }) do
+		if (pair[2].wuberText or "") ~= "" then sides = math.max(sides, headY + tall(pair[1]) + 3 + tall(pair[2])) end
+	end
+	local arcY = dial.top + dial.r + 9
+	dial.drop = math.max(0, math.ceil(sides + 2 - arcY))
 	dial.verdict:ClearAllPoints()
-	dial.verdict:SetPoint("TOP", dial, "TOP", 0, -(dial.top + dial.r + 9)) -- (r30) 9 = the knob's radius at the arc's lowest point, so it never covers the verdict
+	dial.verdict:SetPoint("TOP", dial, "TOP", 0, -(arcY + dial.drop)) -- (r30) 9 = the knob's radius at the arc's lowest point, so it never covers the verdict
 	dial.line:ClearAllPoints()
 	-- (2.4 fix round, HUNT-133) the short dial's line sits right under the verdict, never a unit into it: at a large
 	-- Wuber scale that unit is two pixels of one text on the other (the line still ends inside the 62)
@@ -332,7 +342,7 @@ function Mod.Dial(parent, w, h)
 		local fs = self.verdict
 		-- (design 3) the second line is one more line of the verdict's own size: drawn size plus its line spacing
 		local px = N(fs.wuberPx) or T.SIZE.body
-		local e = fs.wuberWrapped and (T.DrawnSize(px) + T.Spacing(px)) or 0
+		local e = (fs.wuberWrapped and (T.DrawnSize(px) + T.Spacing(px)) or 0) + (self.drop or 0)
 		-- (2.4 fix round, HUNT-139) the small line under it wraps too, never cut with "...": one more line of its size
 		local ln = self.line
 		if ln and ln.wuberWrapped and S(ln.wuberText) then
@@ -423,6 +433,7 @@ function Mod.Dial(parent, w, h)
 		T.FitOrWrap(self.line) -- (HUNT-139) shrink first, then wrap onto a second line (refit counts it in dial.extra)
 		setShown(self.line, S(info.line) ~= nil)
 		self.baseH = self.baseH or ((N(self:GetHeight()) or 88) - (self.extra or 0))
+		layoutDial(self) -- (the side lines' new heights: dial.drop, which refit counts)
 		refit(self)
 		layoutDial(self) -- (r33) the side lines may have wrapped
 		local was = self.p
@@ -502,12 +513,15 @@ function Mod.RouteHeader(parent, w)
 		end
 		-- the origin always keeps room for its longest word (a word cannot wrap); the destination gives that back
 		local longest, longestTo = 0, 0
-		for word in from:gmatch("%S+") do longest = math.max(longest, T.MeasureText(word, "sub", "medium")) end
-		for word in to:gmatch("%S+") do longestTo = math.max(longestTo, T.MeasureText(word, "caption", "bold")) end
+		-- (widths from the game's own font, the larger of it and Inter's table: in Chinese, Korean and Russian the
+		-- client's font draws "Undercity" wider than the table says)
+		local function wide(t, size, weight) return (N(T.FitWidth(nil, t, size, weight)) or 0) / T.FIT.margin end
+		for word in from:gmatch("%S+") do longest = math.max(longest, wide(word, "sub", "medium")) end
+		for word in to:gmatch("%S+") do longestTo = math.max(longestTo, wide(word, "caption", "bold")) end
 		local toW, room
 		local function share(tagW)
 			-- the destination gives way to the tag: origin minimum, arrow and padding stay
-			toW = math.min(T.MeasureText(to, "body", "bold"), maxW - 120, math.max(30, maxW - 96 - tagW))
+			toW = math.min(wide(to, "body", "bold"), maxW - 120, math.max(30, maxW - 96 - tagW))
 			room = maxW - 14 - 14 - 12 - 16 - toW - tagW
 			if room < longest + 2 and toW > 30 then
 				local give = math.min(longest + 2 - room, toW - 30)
@@ -524,13 +538,13 @@ function Mod.RouteHeader(parent, w)
 		room = math.max(30, room)
 		local shown = from
 		local lines = 1
-		if T.MeasureText(shown, "sub", "medium") > room then lines = T.ParaLines(shown, "sub", "medium", room) end
+		if wide(shown, "sub", "medium") > room then lines = T.ParaLines(shown, "sub", "medium", room) end
 		self.from:SetWordWrap(lines > 1)
 		if lines > 1 then
 			self.from:SetWidth(room)
 			self.from:SetHeight(math.max(lines * ORIGIN_LINE, wrapH(lines, "sub")))
 		else
-			self.from:SetWidth(math.max(30, math.min(room, T.MeasureText(shown, "sub", "medium") + 2)))
+			self.from:SetWidth(math.max(30, math.min(room, wide(shown, "sub", "medium") + 2)))
 			self.from:SetHeight(PILL_H)
 		end
 		local rowH = math.max(PILL_H, math.max(lines * ORIGIN_LINE, wrapH(lines, "sub")) + 4)

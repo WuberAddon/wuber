@@ -177,6 +177,22 @@ local function buildStatus(v)
 	v.status = s
 end
 
+-- (text fit group 6) the fare in a row of its own under the strip (on), or back in it: the strip stays where it is and the
+-- console under it (v.up, the scroll) moves down by the row, v.stripExtra (Draw.lua drawControls places them)
+local FARE_ROW = 30 -- the fare pill (26) and a gap of 4
+local function fareRow(v, on)
+	local s = v.status
+	v.fareOwnRow = on or nil
+	v.stripExtra = on and FARE_ROW or 0
+	local y = -2 + v.stripExtra
+	s:ClearAllPoints()
+	s:SetPoint("TOPLEFT", v.up, "TOPLEFT", PAD, y)
+	s:SetPoint("TOPRIGHT", v.up, "TOPRIGHT", -PAD, y)
+	v.fare:ClearAllPoints()
+	if on then v.fare:SetPoint("TOPLEFT", s, "BOTTOMLEFT", 0, -2) else v.fare:SetPoint("LEFT", s.fuel, "RIGHT", 2, 0) end
+	if type(D.Refresh) == "function" then W.After(0, function() D.Refresh(true) end) end
+end
+
 -- The strip's widths follow its words: the word, the take on the right, the fare between.
 local function layStatus(v)
 	local s = v.status
@@ -185,10 +201,9 @@ local function layStatus(v)
 	local ww = math.ceil(textW(s.word) * 1.06) + 1
 	s.word:SetWidth(ww)
 	ww = ww + (s.pioneerShift or 0) -- a Pioneer's badge before the dot takes room too
-	-- (text fit, rows that flow) in Inter, in every language, every part of the strip is measured as the game draws it,
-	-- with the kit's margin (T.FitWidth). The client's own font (Russian, Korean, Chinese) keeps the strip as it was: its
-	-- line is too tall for the fare's two lines, and its room is only settled once the strip may grow a row of its own
-	local inter = T.poppins ~= false and type(T.FitWidth) == "function"
+	-- (text fit, rows that flow) in every language and font every part of the strip is measured as the game draws it, with
+	-- the kit's margin (T.FitWidth: the game's own measure, also in the client's font for Russian, Korean and Chinese)
+	local inter = type(T.FitWidth) == "function"
 	local function spare(fs)
 		if inter and fs.wuberBase then
 			local ok, n = pcall(T.FitWidth, fs, fs.wuberText or S(fs:GetText()) or "")
@@ -202,7 +217,7 @@ local function layStatus(v)
 	-- (text fit, rows that flow) in Inter the fare's words are measured as the game draws them, with the kit's margin
 	-- (T.FitWidth); else by the font table as before, with the old 6% spare (spare). size: a T.SIZE name or number.
 	local game = inter and fs.wuberBase ~= nil
-	local canFit = fs.wuberBase ~= nil and (game or T.poppins ~= false)
+	local canFit = fs.wuberBase ~= nil
 	local function need(text, size)
 		text = text or ""
 		local px = (type(size) == "number" and size) or (size and T.SIZE[size]) or fs.wuberBase
@@ -222,7 +237,8 @@ local function layStatus(v)
 	if s.gold.wuberPx ~= T.SIZE.heading then pcall(T.SetFont, s.gold, "heading", "bold") end
 	local rw, gw = spare(s.rides), spare(s.gold)
 	-- (round 47, AUD-161) a hidden fare pill (a crew helper's strip) needs no room: no short word, no smaller take
-	local fareOn = v.fare:IsShown()
+	-- (text fit group 6) nor does a fare in a row of its own under the strip (v.fareOwnRow, below)
+	local fareOn = v.fare:IsShown() and not v.fareOwnRow
 	if fareOn and short and SLOT_W - 22 - ww - (fuelW + 8) - (rw + gw + 6) < fw * 1.06 then
 		s.rides:SetText(short)
 		rw = spare(s.rides)
@@ -264,14 +280,20 @@ local function layStatus(v)
 	local twoNeed = 0
 	if two then
 		local plain = (fs.wuberText or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
-		local words = {}
-		for word in plain:gmatch("%S+") do words[#words + 1] = word end
-		local best = nil
-		for cut = 0, math.max(0, #words - 1) do
-			local left = table.concat(words, " ", 1, cut)
-			local right = table.concat(words, " ", cut + 1)
-			local wid = math.max(left ~= "" and need(left, "caption") or 0, need(right, "caption"))
-			if not best or wid < best then best = wid end
+		-- the places a line may break: a space, and either side of a Chinese, Japanese or Korean character (no spaces there)
+		local chars = {}
+		for ch in plain:gmatch("[%z\1-\127\194-\244][\128-\191]*") do chars[#chars + 1] = ch end
+		local function wide(ch) return ch and ch:find("^[\227-\237]") ~= nil end
+		local best = need(plain, "caption")
+		for i = 1, #chars - 1 do
+			if chars[i] == " " or wide(chars[i]) or wide(chars[i + 1]) then
+				local left = table.concat(chars, "", 1, i):gsub("%s+$", "")
+				local right = table.concat(chars, "", i + 1):gsub("^%s+", "")
+				if left ~= "" and right ~= "" then
+					local wid = math.max(need(left, "caption"), need(right, "caption"))
+					if wid < best then best = wid end
+				end
+			end
 		end
 		twoNeed = math.ceil((best or 0) * spareK) + 1 + 21
 		fw = math.min(fw, math.max(60, room))
@@ -302,6 +324,63 @@ local function layStatus(v)
 	if fareOn and room < fmin and s.fuel and type(s.fuel.YieldCrystal) == "function" and s.fuel:YieldCrystal() then
 		return layStatus(v)
 	end
+	-- (text fit group 6) still too long for its room on two lines at the smallest size ("50s nach Feathermoon Stronghold" beside
+	-- a German shard count): the fare takes a row of its own under the strip, and back once row one holds it at its own size.
+	-- Never in a fight: the rows under the strip, the big button's slot with them, move by that row.
+	if not inCombat() then
+		if fareOn and two and twoNeed > room then
+			fareRow(v, true)
+			return layStatus(v)
+		elseif v.fareOwnRow and v.fare:IsShown() and room >= fw * 1.06 then
+			fareRow(v, false)
+			return layStatus(v)
+		end
+	end
+	if v.fareOwnRow then
+		-- row one holds the word, the shards and the take: the take gives way as it does for the fare (the crystal first,
+		-- "(16)" for "today (16)", a smaller take, then the take on two lines)
+		local base = SLOT_W - 22 - ww - (fuelW + 8)
+		if base < rw + gw + 6 and s.fuel and type(s.fuel.YieldCrystal) == "function" and s.fuel:YieldCrystal() then
+			return layStatus(v)
+		end
+		if short and base < rw + gw + 6 then
+			s.rides:SetText(short)
+			rw = spare(s.rides)
+		end
+		local step = 1
+		while base < rw + gw + 6 and step < #GOLD_STEPS do
+			step = step + 1
+			pcall(T.SetFont, s.gold, GOLD_STEPS[step], "bold")
+			gw = spare(s.gold)
+		end
+		local stackIt = base < rw + gw + 6
+		if stackIt then
+			if s.rides.wuberPx ~= T.SIZE.caption then pcall(T.SetFont, s.rides, "caption", "regular") end
+			rw = spare(s.rides)
+			if not s.stacked then
+				s.stacked = true
+				s.gold:ClearAllPoints()
+				s.gold:SetPoint("TOPRIGHT", s, "TOPRIGHT", -2, -3)
+				s.rides:ClearAllPoints()
+				s.rides:SetPoint("BOTTOMRIGHT", s, "BOTTOMRIGHT", -2, 3)
+			end
+		end
+		s.rides:SetWidth(rw)
+		s.gold:SetWidth(gw)
+		v.today:SetWidth(stackIt and (math.max(rw, gw) + 4) or (rw + gw + 10))
+		-- one line at its own size, as wide as its words, the strip's width at most
+		if fs.wuberLines then
+			fs.wuberLines = nil
+			fs.wuberMin = T.SIZE.caption
+			pcall(T.SetFont, fs, "body", fs.wuberWeight)
+			pcall(fs.SetWordWrap, fs, false)
+		end
+		local ownW = math.min(SLOT_W, math.ceil(need(fs.wuberText)) + 24)
+		v.fare:SetWidth(ownW)
+		fs.wuberRoom = ownW - 21
+		T.Fit(fs)
+		return
+	end
 	s.rides:SetWidth(rw)
 	s.gold:SetWidth(gw)
 	v.today:SetWidth(stack and (math.max(rw, gw) + 4) or (rw + gw + 10))
@@ -310,6 +389,12 @@ local function layStatus(v)
 	v.fare:SetWidth(fareW)
 	fs.wuberRoom = fareW - 21 -- (the room before the strip is laid out)
 	T.Fit(fs)
+	-- (text fit group 6) the game's own answer: still cut at its smallest size (a client font drawn larger than measured, a
+	-- word that will not break): its own row, out of a fight
+	if fareOn and not inCombat() and Try(fs, "IsTruncated") == true then
+		fareRow(v, true)
+		return layStatus(v)
+	end
 end
 
 -- The hero card's fill (the author's pick "06 v2"): a filled portal-violet card, bright at the top

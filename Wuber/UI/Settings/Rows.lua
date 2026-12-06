@@ -210,6 +210,7 @@ local function row(parent, y, label, desc, tip, height, textW, more)
 	local r = g:Row(o)
 	r.label, r.desc = r.title, r.value or r.sub
 	g:Layout()
+	if r.sub and r.sub:IsShown() and io then io.stderr:write(table.concat({"DBGX", W.Locale.Code(), r.subText, r.sub.paraLines, r.sub.paraH, tostring(r.sub:IsTruncated()), r.sub:GetNumLines(), r.sub:GetWidth(), r.sub:GetHeight(), r.sub:GetStringHeight(), r.sub:GetStringWidth()}, " ") .. "\n") end
 	local h = N(r:GetHeight()) or 44
 	g.nextY = y + h
 	st.rows[#st.rows + 1] = r
