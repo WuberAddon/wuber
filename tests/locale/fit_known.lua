@@ -63,9 +63,6 @@ return {
 			["blocked_full/folded | Screens.lua:234(Tokens.lua) why | under"] = "under: partly under Messages.lua:649(Widgets.lua) btn \"Разблокиро~\" (38 x 19) ('you left without paying last~')",
 			["blocked_full/folded | Messages.lua:649(Tokens.lua) label | overlap"] = "overlap: overlaps Screens.lua:234(Tokens.lua) why \"you left without paying last~\" (18 x 12) ('Разблокировать')",
 			["inflight/folded | Home.lua:404(Tokens.lua) label | clipped"] = "clipped: cut by its view Home.lua:895 Frame (bottom by 8) ('Закрепить 50s')",
-			-- (2.6.0) whatsnew_list_260: the 2.6.0 card over the phone, as whatsnew_list (its entries above)
-			["whatsnew_list_260/folded | ListBar.lua:150(Tokens.lua) line | cut"] = "cut: cut short ('...') ('Водители сами з~')",
-			["whatsnew_list_260/unfolded | ListBar.lua:150(Tokens.lua) line | cut"] = "cut: cut short ('...') ('Водители сами з~')",
 		},
 		koKR = {
 			["console_open/unfolded | Earnings.lua:1072(Tokens.lua) sub | cut"] = "cut: cut short ('...') ('칸을 누르세요')",
@@ -124,14 +121,6 @@ return {
 			["home_busy_long/folded | Cards.lua:276(Tokens.lua) sub | overlap"] = "overlap: overlaps Home.lua:858(Tokens.lua) FontString \"在线司机\" (36 x 3) ('前往Thunder Bluff · 由Ba~')",
 			["inflight/folded | Home.lua:605(Tokens.lua) title | overlap"] = "overlap: overlaps Home.lua:858(Tokens.lua) FontString \"前往Feathermoon Stronghold~\" (172 x 18) ('目前没有人召唤到Feat~')",
 			["inflight/unfolded | Home.lua:605(Tokens.lua) title | overlap"] = "overlap: overlaps Home.lua:858(Tokens.lua) FontString \"前往Feathermoon Stronghold~\" (172 x 18) ('目前没有人召唤到Feat~')",
-			-- (2.6.0) whatsnew_list_260: the 2.6.0 card over the phone, the same labels as whatsnew_list_253 (its entries above)
-			["whatsnew_list_260/folded | Cards.lua:254(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('50s')",
-			["whatsnew_list_260/folded | WhatsNew.lua:337(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('车队的点击者：即使~')",
-			["whatsnew_list_260/unfolded | WhatsNew.lua:337(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('车队的点击者：即使~')",
-			["whatsnew_list_260/unfolded | Cards.lua:201(Tokens.lua) label | overlap"] = "overlap: overlaps Cards.lua:254(Tokens.lua) title 'Nia's Portals' (13 x 13) ('创始人')",
-			["whatsnew_list_260/unfolded | Cards.lua:254(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('60s')",
-			["whatsnew_list_260/unfolded | Cards.lua:254(Tokens.lua) title | under"] = "under: partly under Cards.lua:201(Widgets.lua) royal.chip '创始人' (21 x 17) ('Nia's Portals')",
-			["whatsnew_list_260/unfolded | WorldMap.lua:1378(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('卡利姆多')",
 		},
 		zhTW = {
 			["crew_noanswer_long/folded | Wizard.lua:123(Tokens.lua) sub | cut"] = "cut: cut short ('...') ('你的小隊中需要另外�~')",
