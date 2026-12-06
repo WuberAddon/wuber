@@ -846,6 +846,13 @@ local function paintCust(r, e)
 	local mail = S(e.mail)
 	if mail then text = text .. " · " .. mail end
 	local lines, wrapped = subLines(text)
+	-- (text fit, rows that flow) in another language, or the client's own font, the game's measure has the last word: words
+	-- wider than the room as the game draws them take one line more and the row grows ('上次：17 Nov · Orgrimmar' was cut)
+	if type(T.FitWidth) == "function" and ((W.Locale and W.Locale.Active and W.Locale.Active()) or T.poppins == false)
+		and not wrapped:find("\n", 1, true) then
+		local need = N((T.FitWidth(r.sub, wrapped))) or 0
+		lines = math.max(lines, math.ceil(need / (SUB_W - 4)))
+	end
 	r.sub:SetWordWrap(lines > 1)
 	local subH = math.max(lines * SUB_LINE, wrapH(lines, "caption")) -- the spacing counted
 	r.sub:SetText(wrapped)

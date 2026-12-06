@@ -59,19 +59,25 @@ D.screens.sheet = function(parent)
 	st.screens.sheet = s
 	local b = sh.body
 	local y = 4
+	-- (w4; text fit, rows that flow) a row's label and the box beside it: a label that would run under the box (another
+	-- language) stops short of it and takes two lines. The box is a width or the frame itself, read now (a segmented
+	-- control is as wide as its words); the label is measured as the game draws it (T.FlowNeed)
+	local function besideBox(l, box)
+		local bw = type(box) == "table" and N(box:GetWidth()) or N(box) or 0
+		local free = (N(b:GetWidth()) or 360) - 40 - bw - 6
+		local need = type(T.FlowNeed) == "function" and T.FlowNeed(l)
+			or T.MeasureText(l:GetText() or "", "caption", "medium") * 1.05 -- (Theme/Flow.lua not loaded after a /reload)
+		if need > free then
+			l:SetWidth(free)
+			D.WrapLines(l, 2)
+		end
+	end
 	local function rowLabel(text, yy, besideW)
 		local l = T.Text(b, "caption", "muted", "LEFT", "medium")
 		l:SetPoint("TOPLEFT", b, "TOPLEFT", 20, -yy)
 		l:SetWidth(200)
 		l:SetText(text)
-		-- (w4) a label that would run under the box beside it (another language) stops short of it and takes two lines
-		if besideW then
-			local free = (N(b:GetWidth()) or 360) - 40 - besideW - 6
-			if T.MeasureText(text, "caption", "medium") * 1.05 > free then
-				l:SetWidth(free)
-				D.WrapLines(l, 2)
-			end
-		end
+		if besideW then besideBox(l, besideW) end
 		return l
 	end
 	rowLabel(W.L["My price"], y + 9)
@@ -102,6 +108,7 @@ D.screens.sheet = function(parent)
 	end, 220, 28, { byLabel = true }) -- (#262) each segment as wide as its words, the spare shared: "Where I stand" is the longer one
 	D.CalmSegmented(s.where)
 	s.where:SetPoint("TOPRIGHT", b, "TOPRIGHT", -20, -y)
+	besideBox(s.toLabel, s.where)
 	y = y + 38
 	s.yChoose = y
 	s.search = T.Field(b, 320, 32, { placeholder = W.L["Search places (Undercity, Ratchet...)"], max = 40,
