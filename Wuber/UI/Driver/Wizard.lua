@@ -160,7 +160,7 @@ local function paintPerson(r, p, mode, picks)
 		r.btn:SetLabel(word)
 		btnW = N(r.btn:GetWidth()) or btnW
 	end
-	-- (text fit group 6) a button wider than "Add" ("Add anyway" in French, Spanish...) takes a line of its own under the
+	-- (text fit group 6) a button wider than the word Add (its longer forms in French, Spanish...) takes a line of its own under the
 	-- words, at the right: the name and its line keep the row's width
 	local under = btnShown and btnW > 104
 	r.btn:ClearAllPoints()

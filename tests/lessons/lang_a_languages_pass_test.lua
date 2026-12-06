@@ -47,9 +47,7 @@ end)
 
 -- the known findings: { locales, screens, a text of the report line }
 local KNOWN = {
-	{ "ruRU", "messages", 'when "первому пассаж', "cut: cut short", "the Messages list row's when-text is cut short (Messages.lua:391)" },
 	{ "zhCN", "earnings_heatmap", "tofu: U+2013", "tofu: U+2013", "an en dash is not in the model of ARKai_T (GB2312): a guess about the real font" },
-	{ "ruRU", "home", 'line "Водители сами з', "cut: cut short", "the tip line on Home is cut short (ListBar.lua:150)" },
 }
 
 local function runCheck(locales, screens)
