@@ -209,6 +209,26 @@ local function label(parent, y, text, colour)
 	return y + 20, h
 end
 
+-- (text fit group 6) a paragraph the game says is cut (a client font's lines run wider and taller than counted) takes a line
+-- more at a time, three at most, as tall as the game's own height for them
+local function growCut(self, t, n, px, plainSet)
+	local more = 0
+	while more < 3 and Try(self, "IsTruncated") == true do
+		more = more + 1
+		local step = math.max(T.DrawnSize(px) + T.Spacing(px), math.ceil((T.SIZE[px] or tonumber(px) or T.SIZE.body) * 1.6))
+		Try(self, "SetMaxLines", n + 1 + more)
+		self.paraH = self.paraH + step
+		self:SetHeight(self.paraH)
+		plainSet(self, t)
+		local h = tonumber(Try(self, "GetStringHeight")) or 0
+		if h + 2 > self.paraH then
+			self.paraH = math.ceil(h) + 2
+			self:SetHeight(self.paraH)
+			plainSet(self, t)
+		end
+	end
+end
+
 -- a paragraph that wraps; its height follows the text it is given (nothing cut off)
 local function para(parent, px, colour, width)
 	local fs = T.Para(parent, px, colour or "muted", width)
@@ -221,7 +241,17 @@ local function para(parent, px, colour, width)
 		local one = math.ceil((T.SIZE[px] or tonumber(px) or T.SIZE.body) * 1.32 + 1) + 2
 		self.paraH = math.max(one + (n - 1) * (T.DrawnSize(px) + T.Spacing(px)), wrapH(n, px))
 		self:SetHeight(self.paraH)
+		self.wuberParaText = t
 		plainSet(self, t)
+		-- (text fit group 6) the game's own answer: a client font (Russian, Korean, Chinese) can draw wider than the count
+		-- above; while it says the words are cut, the paragraph takes a line more (a few at most)
+		-- the game's own height for its lines (a client font's line is taller than Inter's): a line more each time, three at most
+		growCut(self, t, n, px, plainSet)
+		-- the game answers a new font and size with Arial Narrow's widths for a moment (it is loading it): asked again then
+		if type(W.After) == "function" then
+			W.After(0.1, function() if self.wuberParaText == t then growCut(self, t, n, px, plainSet) end end)
+		end
+
 	end
 	return fs
 end

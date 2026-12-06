@@ -876,6 +876,8 @@ local function buildFound(body)
 		local lift = (not plain and live and not s.sub:IsShown()) and NO_SUB_LIFT or 0
 		-- (2.5.2) a second line that wraps (the crew wait line, s.subExtra): what is under it moves down by as much
 		local push = (not plain and live and s.sub:IsShown()) and (s.subExtra or 0) or 0
+		-- (text fit) a title the client's font draws taller (s.titleDrop): its second line and all under it move down by as much
+		if live and n >= 110 then push = push + (s.titleDrop or 0) end
 		return -(HEAD_H + n + (live and s.drop or 0) + push) + lift
 	end
 
@@ -984,13 +986,32 @@ local function buildFound(body)
 		-- nodes' rings) and the portal takes the rest of the room (stackBottom); every other line keeps its place
 		local wraps = s.mode == "live" and s.sub:IsShown() and Mod.crewWait(rv)
 		s.subExtra = wraps and math.max(0, math.ceil((N(s.sub:GetStringHeight()) or 0) - 21)) or 0
+		-- (text fit) the client's own font (Chinese, Korean, Russian) draws the big title taller than the typed 32 between the
+		-- two lines allows: the second line starts under the title's real bottom and what is under it moves down as much
+		-- (Inter keeps the typed places)
+		s.titleDrop = 0
+		if s.mode == "live" and T.poppins == false and s.sub:IsShown() then
+			s.titleDrop = math.max(0, math.ceil(78 + (N(s.title:GetStringHeight()) or 0) + 2 - 110))
+			-- (and its own line, taller than the 21 above the step nodes' rings, pushes them down as a wrapped line does)
+			s.subExtra = math.max(s.subExtra, math.ceil((N(s.sub:GetStringHeight()) or 0) - 21))
+		end
 		if paying then
 			-- (#30) the narrow line can wrap to three: the step bar moves down with it, the words stay whole
 			local subH = s.sub:IsShown() and (N(s.sub:GetStringHeight()) or 0) or 0
+			local progY = math.max(102, 54 + subH + 6)
 			prog:ClearAllPoints()
-			prog:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -math.max(102, 54 + subH + 6))
+			prog:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -progY)
+			-- (text fit) the pay card starts under the step bar's real bottom (a line that wrapped to three, Russian), never over it
+			s.pay:ClearAllPoints()
+			s.pay:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -math.max(160, progY + (N(prog:GetHeight()) or 50) + 4))
 		end
 		if not paying then
+			-- (text fit) the client's own font (Chinese, Korean, Russian) draws the big title taller than the typed 32 between the
+			-- two lines allows: the second line starts under the title's real bottom (Inter keeps the typed places)
+			if (s.titleDrop or 0) > 0 then
+				s.sub:ClearAllPoints()
+				s.sub:SetPoint("TOP", f, "TOP", 0, liveY(110, true))
+			end
 			prog:ClearAllPoints()
 			prog:SetPoint("TOPLEFT", f, "TOPLEFT", 0, liveY(144))
 			card:ClearAllPoints()
@@ -1015,6 +1036,9 @@ local function buildFound(body)
 		end
 		card.avatar:SetVertexColor(T.RGB(creator and "goldDeep" or "accent"))
 		card.price:SetText(money(rv.price))
+		-- (text fit) the place takes the room the driver's line leaves beside it (its typed 90 at the least), as the game draws both
+		local serviceW = math.min(160, math.ceil(N(card.service:GetStringWidth()) or 160))
+		card.dest:SetWidth(math.max(90, INNER - 16 - 70 - 8 - serviceW))
 		card.dest:SetText(W.Lf("to %s", W.PlaceLabel(rv.dest)))
 		setShown(card, not paying)
 		-- progress
@@ -1292,7 +1316,7 @@ local function buildFound(body)
 		local both = q:IsShown()
 		if s.alertHead then seen(both and 312 or 270, s.alert, 72) end
 		seen(s.alertHead and (both and 394 or 350) or 350, s.pass, 16)
-		return low - lift + (s.sub:IsShown() and (s.subExtra or 0) or 0)
+		return low - lift + (s.sub:IsShown() and (s.subExtra or 0) or 0) + (s.titleDrop or 0)
 	end
 
 	-- with the portal up the map strip is hidden altogether: its picture, shade, pins, route and you dot go clear

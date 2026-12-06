@@ -529,7 +529,9 @@ local function layRow(r)
 	local stacked = need > math.max(20, beside - nameBeside) + 1
 	local reserve = stacked and 10 or (optW() + 12)
 	local room = wdt - x0 - reserve - gap
-	local nw = math.min(textW(r.name), math.floor(room * 0.6))
+	-- (text fit group 6) the name as the game draws it (T.FitWidth: also in the client's font), never less than before
+	local nameW = math.max(textW(r.name), math.ceil(N((T.FitWidth(r.name))) or 0))
+	local nw = math.min(nameW, math.floor(room * 0.6))
 	r.name:SetWidth(math.max(20, nw))
 	r.what:SetWidth(math.max(20, room - nw))
 	-- (look 2.6) the "owes" tag (paintOwes): right after the state words on the name's line when it fits there whole,
