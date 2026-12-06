@@ -480,16 +480,6 @@ local CHECKS = {
 		end,
 	},
 	{
-		id = "apifacts3.world.get_trade_player_item_link",
-		name = "GetTradePlayerItemLink",
-		source = "world.lua",
-		readOnly = true,
-		run = function()
-			local s = firstShape(gfn("GetTradePlayerItemLink"), 1)
-			return "GetTradePlayerItemLink=" .. s, { value = s }
-		end,
-	},
-	{
 		id = "apifacts3.world.get_zone_text",
 		name = "GetZoneText",
 		source = "world.lua",
