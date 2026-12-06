@@ -185,12 +185,11 @@ function HB.Key()
 	return key
 end
 
--- (text fit) Another language's longer words make the block taller (its note on more lines), so a wheel notch (64) can
+-- (text fit) Longer words make the block taller (its note on more lines), so a wheel notch (64) can
 -- leave the Whisper pill cut by the list's edge: seen but with no overlay (HB.Target), a dead pill. Once the page has
 -- settled, the list then scrolls the little more that brings that pill wholly in (only a pill the edge cuts, never one
--- out of sight). Only while Wuber shows another language (W.Locale.Active): English scrolls as it did. True: it scrolls.
+-- out of sight). True: it scrolls.
 local function settlePill()
-	if not (W.Locale and W.Locale.Active and W.Locale.Active()) then return false end
 	local pick, s = pickRow()
 	local clip = s and s.clip
 	if not (pick and clip) then return false end

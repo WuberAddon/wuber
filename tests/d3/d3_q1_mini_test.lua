@@ -60,18 +60,16 @@ test("d3 q1 mini: at the tour's float size the console is exactly as wide as the
 		local tag = c.pause .. " / " .. c.gauge .. " / Close"
 		ok(m and m:IsShown() and m.pause:IsShown(), "the console: " .. tag)
 		eq(m.pause.label:GetText(), c.pause, "the left pill")
-		eq(m.fuel.num.wuberText, c.gauge, "the shard words")
+		-- (2.6.0) the gauge is the number and the soul shard picture; the words are its tooltip
+		eq(m.fuel.num.wuberText, tostring(c.shards), "the shard number")
 		eq(m.close.label:GetText(), "Close", "the right pill")
 		ok(math.abs(m:GetWidth() - WIDTH) < 0.01, "as wide as the button, " .. tag .. ": " .. tostring(m:GetWidth()))
 		ok(math.abs(m:GetLeft() - DR.button:GetLeft()) < 0.01 and math.abs(m:GetRight() - DR.button:GetRight()) < 0.01,
 			"its sides on the button's sides, " .. tag .. ": " .. tostring(m:GetLeft()) .. " to " .. tostring(m:GetRight())
 				.. ", button " .. tostring(DR.button:GetLeft()) .. " to " .. tostring(DR.button:GetRight()))
 		whole(a, m, tag)
-		if c.can then
-			ok(math.abs(m.pause:GetWidth() - m.close:GetWidth()) <= 0.5, "both labels fit equal pills, so the pills stay equal: " .. tag)
-		else
-			ok(m.pause:GetWidth() > m.close:GetWidth(), "the long label has the wider pill: " .. tag)
-		end
+		-- (2.6.0) the gauge is the number and the picture, so even "Warlocks pause" fits an equal pill at the button's width
+		ok(math.abs(m.pause:GetWidth() - m.close:GetWidth()) <= 0.5, "both labels fit equal pills, so the pills stay equal: " .. tag)
 	end
 	T.clean(w)
 end)
@@ -83,6 +81,7 @@ test("d3 q1 mini: a console that must be wider than the button grows evenly on b
 	local grown = m:GetWidth() - 240
 	ok(grown > 0, "wider than a 240 button: " .. tostring(m:GetWidth()))
 	whole(a, m, "Warlocks pause at 240")
+	ok(m.pause:GetWidth() > m.close:GetWidth(), "the long label has the wider pill when the console has to grow: Warlocks pause at 240")
 	local bl, br = DR.button:GetLeft(), DR.button:GetRight()
 	ok(math.abs((bl - m:GetLeft()) - (m:GetRight() - br)) < 0.01,
 		"the same on each side: " .. tostring(bl - m:GetLeft()) .. " left, " .. tostring(m:GetRight() - br) .. " right")

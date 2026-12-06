@@ -1,0 +1,6 @@
+# The text fit ratchets (tools/check.lua check 12), counted in Wuber's TOC files outside Theme/. Each may only fall:
+# check.lua fails when a count rises, and when it falls until the new number is written here.
+# handbuilt: CreateFrame("Button" with translated words in its next 15 lines (the kit's T.Box does not size it)
+# typedwidths: a T.Text label given a typed :SetWidth(<number>) within 6 lines of a :SetText with translated words
+handbuilt 23
+typedwidths 6

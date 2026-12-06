@@ -20,7 +20,7 @@ local LIST = {
 	-- (job 211, the covered kind: a button covered at its centre by another frame that takes the mouse)
 	{ kind = "covered", key = "^WuberMinimapButton covered by", reason = "the phone window lies over the minimap button at a big window size (ordinary window layering, as the windows entry below: the button stays on the minimap's rim)" },
 	{ kind = "covered", screen = "^tipcard", reason = "the login tip is a sheet over Home's page (design round 2): the Home buttons under it are covered on purpose, the sheet takes the clicks" },
-	{ kind = "covered", key = "^WorldMap%.lua:712 Button covered by WorldMap%.lua:765 Button", reason = "World view: a pin's price tag lies on the pin's own button and takes its click (same target)" },
+	{ kind = "covered", key = "^WorldMap%.lua:717 Button covered by WorldMap%.lua:770 Button", reason = "World view: a pin's price tag lies on the pin's own button and takes its click (same target)" },
 	{ kind = "windows", key = " over Minimap$", reason = "a Wuber window over the minimap button is ordinary window layering (the button stays on the minimap's rim)" },
 	{ kind = "windows", key = "^Minimap over WuberFrame$", reason = "the minimap button sits above the Wuber window on purpose, so a window dragged over the minimap never takes the left-click that closes it (small game windows)" },
 	{ kind = "boxes", screen = "^finding_grouped", key = "^Booking%.lua:%d+ Frame", detail = "half over Confirm%.lua:%d+ Frame", reason = "Waiting for the driver: the route header sits at the radar's top left corner on purpose" },
@@ -124,6 +124,15 @@ local LIST = {
 	-- (2.6.0) the 2.6.0 What's new card (tests/layout/f3_j_screens.lua)
 	{ kind = "words", screen = "^whatsnew_list_260/unfolded", reason = "as whatsnew_list/unfolded: in a whole sweep the unfolded phone's own words stand behind the list card (the card itself is three lines). Test configuration, not the card's text" },
 	{ kind = "words", screen = "^wrapped_summary/", known = "71 words today, budget 40: waits for its rewrite (the word rule, plan 3)" },
+	-- (text fit group 4) pictures as obstacles (tests/layout/engine.lua E.ART): the overlaps found when the rule came in
+	{ kind = "art", key = "^Screens%.lua:%d+.- over portal", known = "note: the art rule (plan 3.1, text fit group 4) found this text over a picture on the code of 5 Dec 2026; the screen that draws it moves the words clear of the picture and removes this entry" },
+	{ kind = "art", key = "^Screens%.lua:%d+.- over hourglass", known = "note: the art rule (plan 3.1, text fit group 4) found this text over a picture on the code of 5 Dec 2026; the screen that draws it moves the words clear of the picture and removes this entry" },
+	{ kind = "art", key = "^Tips%.lua:%d+.- over badge_", known = "tip card: the art rule (plan 3.1, text fit group 4) found this text over a picture on the code of 5 Dec 2026; the screen that draws it moves the words clear of the picture and removes this entry" },
+	{ kind = "art", key = "^Sheets%.lua:%d+.- over wisp_swarm", known = "sheet head: the art rule (plan 3.1, text fit group 4) found this text over a picture on the code of 5 Dec 2026; the screen that draws it moves the words clear of the picture and removes this entry" },
+	{ kind = "art", key = "^Sheets%.lua:%d+.- over hourglass", known = "row menu: the art rule (plan 3.1, text fit group 4) found this text over a picture on the code of 5 Dec 2026; the screen that draws it moves the words clear of the picture and removes this entry" },
+	{ kind = "art", key = "^Bug%.lua:%d+.- over soulshard", known = "bug report: the art rule (plan 3.1, text fit group 4) found this text over a picture on the code of 5 Dec 2026; the screen that draws it moves the words clear of the picture and removes this entry" },
+	{ kind = "art", key = "^Bug%.lua:%d+.- over crest", known = "bug report done: the art rule (plan 3.1, text fit group 4) found this text over a picture on the code of 5 Dec 2026; the screen that draws it moves the words clear of the picture and removes this entry" },
+	{ kind = "art", key = "^Bug%.lua:%d+.- over portal", known = "bug report: the art rule (plan 3.1, text fit group 4) found this text over a picture on the code of 5 Dec 2026; the screen that draws it moves the words clear of the picture and removes this entry" },
 }
 -- (language simulation) the known problems of the languages pass: tests/layout/allow_languages.lua, entries with locale = "xxYY"
 do

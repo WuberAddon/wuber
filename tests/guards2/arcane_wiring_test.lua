@@ -181,11 +181,13 @@ test("guards2 b20 fx 4: Confirm shard/wisps and Ride circle, combat-gated rift, 
 	c.W.db.fx, c.W.db.reduceMotion = "full", false
 	c.W.FX.Refresh()
 
-	-- Open Confirm screen: soulshard replaces glyph on driver card; Finding screen builds wisp_swarm behind centre
+	-- Open Confirm screen: the still soul shard picture replaces the glyph on the driver card; Finding screen builds wisp_swarm behind centre
 	T.openConfirm(c, key(ANITA))
 	w:advance(1)
 	local conf = c.W.UI.state.screens.confirm
-	ok(conf and conf.card and conf.card.shard ~= nil, "Confirm card has soulshard flipbook")
+	ok(conf and conf.card and conf.card.shard ~= nil, "Confirm card has the soul shard picture")
+	eq(conf.card.shard:GetObjectType(), "Texture", "the Confirm card's shard is a plain texture, not a flipbook")
+	ok(rawget(conf.card.shard, "wuberFX") == nil, "and nothing turns it")
 	ok(not conf.card.glyph:IsShown(), "Confirm card hides static summon glyph when shard is present")
 	local finding = c.W.UI.state.screens.finding
 	ok(finding and finding.wisps ~= nil, "Finding screen has wisp_swarm flipbook")

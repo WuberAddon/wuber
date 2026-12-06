@@ -311,7 +311,8 @@ walk = function(S, f, parent, clip)
 	if mouse and rect and type(m(f, "GetScript", "OnEnter")) == "function" then S.hovers[#S.hovers + 1] = info end
 	-- a clipped list (T.EdgeFade: its soft edges and thin scroll bar), a list that scrolls (T.Scroll)
 	local fd = f.edgeFade
-	if type(fd) == "table" and type(fd.holder) == "table" then S.fades[#S.fades + 1] = { fd = fd, info = info } end
+	-- (a fade is counted once, on the frame it clips: a snap list also keeps it on its outer frame)
+	if type(fd) == "table" and type(fd.holder) == "table" and (fd.view == nil or fd.view == f) then S.fades[#S.fades + 1] = { fd = fd, info = info } end
 	if type(f.ScrollTo) == "function" and type(f.content) == "table" and num(f.max) then S.scrolls[#S.scrolls + 1] = info end
 
 	local childClip = clip

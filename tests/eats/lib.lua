@@ -80,5 +80,83 @@ return function(T)
 		return took
 	end
 
+	-- (E4) a Mage (40 water, 20 food, delivering) and a buyer (a Warrior) with one accepted order of 2 water + 1 food
+	-- stacks; opts.world: the options of the world (tradeOrder = "real" by default). Returns w, m, b, id.
+	function E.accepted(opts)
+		opts = opts or {}
+		local w = T.newWorld(opts.world or { tradeOrder = "real" })
+		local m = E.mage(w, opts.mage or T.ANA)
+		local b = T.rider(w, opts.buyer or T.BEA, { class = "WARRIOR" })
+		T.settle(w)
+		m:setBag(5350, 40)
+		m:setBag(5349, 20)
+		local Em, Eb = m.W.Eats, b.W.Eats
+		if not (type(Em) == "table" and type(Em.SignUp) == "function") then return w, m, b, nil end
+		Em.SignUp()
+		Em.SetDelivering(true)
+		w:advance(3)
+		local id = Eb.PlaceOrder(b.W.Key(m.player.name), opts.rows or { { item = "w", stacks = 2 }, { item = "f", stacks = 1 } })
+		w:advance(1)
+		Em.AcceptOrder(id)
+		w:advance(1)
+		return w, m, b, id
+	end
+
+	-- (E4) the Mage hands the order over in the game's trade window: the trade opens, the Mage drags stacks
+	-- (list of { id, count }, default 2 water + 1 food), both press Trade; then time for the bags to settle
+	function E.trade(w, m, b, stacks)
+		w:openTrade(m, b)
+		w:advance(0.2)
+		for i, s in ipairs(stacks or { { 5350, 20 }, { 5350, 20 }, { 5349, 20 } }) do w:tradeItem(m, i, s[1], s[2]) end
+		w:advance(0.2)
+		w:tradeAccept(b)
+		w:tradeAccept(m)
+		w:advance(2)
+	end
+
+	-- (E4) how often EATS <what> <id> fired on a client, and the last call's third value (how / why)
+	function E.firedFor(c, what, id)
+		local n, last = 0, nil
+		for _, f in ipairs(c.fired) do
+			if f.name == "EATS" and f.args[1] == what and f.args[2] == id then n, last = n + 1, f.args[3] end
+		end
+		return n, last
+	end
+
+	-- (E4) the O messages of one sub-letter a player sent (field lists: f[3] the sub-letter, f[5] the order id)
+	function E.sent(w, from, sub)
+		local out = {}
+		for _, e in ipairs(T.msgs(w, "O", from)) do
+			local f = T.fields(e)
+			if f[3] == sub then out[#out + 1] = f end
+		end
+		return out
+	end
+
+	-- (E4) the visible words of a frame and its children (colour codes taken out)
+	function E.words(f, out)
+		out = out or {}
+		if type(f) ~= "table" or type(f.GetRegions) ~= "function" then return out end
+		if type(f.IsVisible) == "function" and not f:IsVisible() then return out end
+		for _, r in ipairs({ f:GetRegions() }) do
+			if type(r.GetText) == "function" and T.H.visible(r) then out[#out + 1] = E.text(r) end
+		end
+		for _, kid in ipairs({ f:GetChildren() }) do E.words(kid, out) end
+		return out
+	end
+	function E.says(f, text)
+		for _, s in ipairs(E.words(f)) do if s == text then return true end end
+		return false
+	end
+
+	-- (E4) the Mage's console in a plain holder
+	function E.console(c, width)
+		local holder = c.env.CreateFrame("Frame", nil, c.env.UIParent)
+		holder:SetSize((width or 340) + 20, 1200)
+		holder:SetPoint("CENTER")
+		local Eats = c.W.Eats
+		return type(Eats.Console) == "function" and Eats.Console(holder, width or 340) or nil
+	end
+
 	return E
 end

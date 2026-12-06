@@ -163,7 +163,15 @@ local function buildCell(parent, i)
 	c.icon = T.Icon(c, "ms_car", 48, "white", "OVERLAY")
 	c.icon:SetPoint("CENTER", c.disc, "CENTER")
 	c.name = T.Text(c, "caption", "white", "CENTER", "medium")
-	c.name:SetPoint("TOP", c, "TOP", 0, -60)
+	-- (2.6.0, text fit F5; plan 3.1) the name hangs 6 under the tile's real bottom edge, not at a typed -60 from the cell's top
+	-- (a /reload with an older file list has no Theme/Stack.lua: the same 6 under the tile, held by hand)
+	if T.Stack then
+		c.stack = T.Stack(c.disc, { edge = "BOTTOM", point = "TOP", top = 6 })
+		c.stack:Add(c.name)
+		c.stack:Layout()
+	else
+		c.name:SetPoint("TOP", c.disc, "BOTTOM", 0, -6)
+	end
 	c.name:SetWidth(CELL_W - 6)
 	Try(c.name, "SetWordWrap", true)
 	Try(c.name, "SetMaxLines", 2)
@@ -265,6 +273,7 @@ function UI.BuildTrips(body)
 	lv.title = T.Text(lv, "title", "white", "LEFT", "bold")
 	lv.title:SetPoint("TOPLEFT", lv, "TOPLEFT", 106, -24)
 	lv.title:SetWidth(INNER - 124)
+	T.FitOrWrap(lv.title) -- (text fit) a step smaller first; a name still too long takes two lines (placed by the level's paint)
 	lv.bar = T.Bar(lv, INNER - 126, 8, "accent")
 	lv.bar:SetPoint("TOPLEFT", lv, "TOPLEFT", 106, -54)
 	lv.sub = T.Text(lv, "sub", "muted", "LEFT", "regular")
@@ -364,14 +373,11 @@ function UI.BuildTrips(body)
 	cue.fill = T.PillFill(cue, "panel", 22, "BACKGROUND", 0)
 	cue.label = T.Text(cue, "caption", "muted", "CENTER", "medium")
 	cue.label:SetPoint("CENTER", cue, "CENTER", 0, 0)
-	-- (text fit) in another language the cue's box sizes it to its words (at least 150, never wider than the page less its
-	-- sides) and the words span it less 14 a side; words still too long take two lines and the cue grows taller (its fill
-	-- follows). English: its words + 28, as always (below)
-	if (W.Locale and W.Locale.Active and W.Locale.Active()) then
-		cue.label:ClearAllPoints()
-		cue.label:SetPoint("LEFT", cue, "LEFT", 14, 0)
-		cue.label:SetPoint("RIGHT", cue, "RIGHT", -14, 0)
-	end
+	-- (text fit) the cue's box sizes it to its words (at least 150, never wider than the page less its sides) and the words
+	-- span it less 14 a side; words still too long take two lines and the cue grows taller (its fill follows)
+	cue.label:ClearAllPoints()
+	cue.label:SetPoint("LEFT", cue, "LEFT", 14, 0)
+	cue.label:SetPoint("RIGHT", cue, "RIGHT", -14, 0)
 	T.Box(cue.label, cue, { min = 150, pad = 28, lines = 2, tall = true,
 		onGrow = function(f) if f.fill and f.fill.SetHeight then f.fill:SetHeight(tonumber((f:GetHeight())) or 22) end end })
 	cue:Hide()
@@ -464,6 +470,17 @@ local function fillLevel(st)
 	local look = T.TIER[tier] or T.TIER[0]
 	local name = type(W.TierName) == "function" and S(call(W.TierName, tier)) or look.name
 	lv.title:SetText(tier >= 1 and W.Lf("%s Rider", name) or W.L["New rider"])
+	-- (text fit) a title on two lines starts higher, and the bar and the line under it follow its real bottom (one line: the
+	-- places as always)
+	local two = lv.title.wuberWrapped == true
+	local titleY = two and 12 or 24
+	local barY = two and math.max(54, math.ceil(titleY + math.max(N(T.TextHeight and T.TextHeight(lv.title)) or 0, N(lv.title:GetStringHeight()) or 0) + 4)) or 54
+	lv.title:ClearAllPoints()
+	lv.title:SetPoint("TOPLEFT", lv, "TOPLEFT", 106, -titleY)
+	lv.bar:ClearAllPoints()
+	lv.bar:SetPoint("TOPLEFT", lv, "TOPLEFT", 106, -barY)
+	lv.sub:ClearAllPoints()
+	lv.sub:SetPoint("TOPLEFT", lv, "TOPLEFT", 106, -(barY + 16))
 	local rideText = W.Plural(rides, "%s ride", "%s rides")
 	if nextAt then
 		local need = math.max(0, nextAt - rides)
@@ -680,22 +697,18 @@ local function fillMilestones(top)
 	local cols, pitch, rowH = COLS, CELL_W, CELL_H
 	if tr.wide then cols, pitch, rowH = WIDE.cols, WIDE.pitch, WIDE.rowH end
 	local list = type(W.MILESTONES) == "table" and W.MILESTONES or {}
-	-- (language rounds) in another language a medal's name takes its column's width and may wrap to two lines; a word
-	-- still wider than that ("Wochenendkrieger", "Путешественник") gives the grid one column fewer (never under two), so
-	-- no name is cut. English keeps its columns and widths.
-	local lang = W.Locale and W.Locale.Active and W.Locale.Active()
-	if lang then
-		local widest = 0
-		for _, m in ipairs(list) do
-			local name = type(m) == "table" and (S(m.name) or S(m.id)) or nil
-			for word in tostring(name or ""):gmatch("%S+") do
-				widest = math.max(widest, (N(T.MeasureText(word, "caption", "medium")) or 0) * 1.06)
-			end
+	-- (language rounds) a medal's name takes its column's width and may wrap to two lines; a word still wider than that
+	-- ("Wochenendkrieger", "Путешественник") gives the grid one column fewer (never under two), so no name is cut
+	local widest = 0
+	for _, m in ipairs(list) do
+		local name = type(m) == "table" and (S(m.name) or S(m.id)) or nil
+		for word in tostring(name or ""):gmatch("%S+") do
+			widest = math.max(widest, (N(T.MeasureText(word, "caption", "medium")) or 0) * 1.06)
 		end
-		local span = cols * pitch
-		while cols > 2 and widest > span / cols - 6 do cols = cols - 1 end
-		pitch = span / cols
 	end
+	local span = cols * pitch
+	while cols > 2 and widest > span / cols - 6 do cols = cols - 1 end
+	pitch = span / cols
 	tr.cols = cols
 	tr.tray:ClearAllPoints()
 	tr.tray:SetPoint("TOPLEFT", host, "TOPLEFT", PAD - 6, -top)
@@ -723,13 +736,11 @@ local function fillMilestones(top)
 			cell.m, cell.earned, cell.earnedAt = m, earned, N(at)
 			cell:ClearAllPoints()
 			cell:SetPoint("TOPLEFT", tr.grid, "TOPLEFT", PAD + ((n - 1) % cols) * pitch, -math.floor((n - 1) / cols) * rowH)
-			if lang then
-				cell:SetWidth(pitch)
-				cell.name:SetWidth(pitch - 6)
-				if not cell.twoLines then
-					cell.twoLines = true
-					T.Lines(cell.name, 2)
-				end
+			cell:SetWidth(pitch)
+			cell.name:SetWidth(pitch - 6)
+			if not cell.twoLines then
+				cell.twoLines = true
+				T.Lines(cell.name, 2)
 			end
 			cell.name:SetText(S(m.name) or m.id)
 			cell.disc:SetTexture(T.MEDIA .. (UI.MilestoneTile(m.id, earned) or "ms_tile_ride"))
@@ -951,7 +962,6 @@ function Mod.trimCells()
 	if showCue then
 		local t = (tr.histTop and tr.histTop - y > clipH) and W.L["Scroll for your trips"] or W.L["Scroll for more"]
 		tr.cue.label:SetText(t)
-		if not (W.Locale and W.Locale.Active and W.Locale.Active()) then tr.cue:SetWidth(math.floor((T.TextWidth(tr.cue.label, t) or 100) + 28)) end
 		tr.cue:Show()
 	else
 		tr.cue:Hide()

@@ -71,21 +71,24 @@ test("r8 driver: fuel - the gauge's number and colour at 25 / 6 / 3 / unknown (l
 	DR.opts().lowShards = 3
 	local g = D.ui.console.status.fuel
 	ok(g and H.visible(g), "the gauge shows in the status strip")
-	-- (design 1 J) the count in words, no battery; an unknown count shows nothing
-	local want = { { 25, "25 shards", "accent" }, { 6, "6 shards", "amber" }, { 3, "3 shards", "red" }, { nil, "", "off" } }
+	-- (design 1 J, 2.6.0) the number and the soul shard picture, no word and no battery; the words are the tooltip's title and the
+	-- strip's text only when there is no picture; an unknown count shows nothing
+	local want = { { 25, "25", "25 shards", "accent" }, { 6, "6", "6 shards", "amber" }, { 3, "3", "3 shards", "red" }, { nil, "", "", "off" } }
 	for _, x in ipairs(want) do
 		DR.Shards = function() return x[1] end
 		D.RefreshNow()
 		local n, colour = D.FuelInfo()
 		eq(n, x[1], "the number for " .. tostring(x[1]))
-		eq(colour, x[3], "the colour for " .. tostring(x[1]))
+		eq(colour, x[4], "the colour for " .. tostring(x[1]))
 		eq(g.num.wuberText, x[2], "the number on the gauge")
-		eq(g.colour, x[3], "the gauge painted " .. x[3])
+		eq(g.shardText, x[3], "the words the gauge keeps for its tooltip")
+		eq(g.crystal ~= nil and g.crystal:IsShown() or false, x[1] ~= nil, "the picture shows with a known count only")
+		eq(g.colour, x[4], "the gauge painted " .. x[4])
 	end
-	-- its words are the gauge (the frame is as wide as they are; nothing scaled)
+	-- the number and its picture are the gauge (the frame is as wide as they are; nothing scaled)
 	DR.Shards = function() return 25 end
 	D.RefreshNow()
-	ok(g:GetWidth() > 34, "wide enough for the words: " .. g:GetWidth())
+	ok(g:GetWidth() > 34, "wide enough for the number and its picture: " .. g:GetWidth())
 	eq(g:GetHeight(), 16, "16 high")
 	eq(g.num.wuberPx, 11, "the number is 11 pt")
 	clean(w)
@@ -123,7 +126,8 @@ test("r8 driver: fuel - a runner who isn't a Warlock, and raid summons, show the
 	eq(colour, "accent", "violet")
 	ok(tip:find("your summoners 13", 1, true), tip)
 	D.RefreshNow()
-	eq(D.ui.console.status.fuel.num.wuberText, "13 shards", "on the raid console's gauge")
+	eq(D.ui.console.status.fuel.num.wuberText, "13", "on the raid console's gauge")
+	eq(D.ui.console.status.fuel.shardText, "13 shards", "with its words for the tooltip")
 	-- a runner who isn't a Warlock: the crew's Warlocks
 	DR.Mode = function() return "sell" end
 	W.IsWarlock = function() return false end
@@ -147,12 +151,14 @@ test("r8 driver: fuel - the floating mini console has a small gauge (words, 12 h
 	D.UpdateMini()
 	local mini = W.UI.drive.mini
 	ok(mini and mini.fuel, "the mini console and its gauge")
-	ok(mini.fuel:GetWidth() > 24, "as wide as its words")
+	ok(mini.fuel:GetWidth() > 24, "as wide as its number and picture")
 	-- (design 3: the smallest text is 11, and the gauge is 16 high to hold it; the test keeps its name)
 	eq(mini.fuel:GetHeight(), 16, "16 high")
 	eq(mini.fuel.num.wuberPx, 11, "11 pt")
-	ok(mini.fuel.num:GetStringHeight() <= mini.fuel:GetHeight() + 0.01, "the words are no taller than the gauge")
-	eq(mini.fuel.num.wuberText, "5 shards", "the count in words")
+	ok(mini.fuel.num:GetStringHeight() <= mini.fuel:GetHeight() + 0.01, "the number is no taller than the gauge")
+	eq(mini.fuel.num.wuberText, "5", "the count as a number")
+	ok(mini.fuel.crystal and mini.fuel.crystal:IsShown(), "and the soul shard picture after it")
+	eq(mini.fuel.shardText, "5 shards", "the count in words for its tooltip")
 	eq(mini.fuel.colour, "amber", "5 <= 2 x 3: amber")
 	clean(w)
 end)
@@ -750,7 +756,8 @@ test("r8 driver e2e: fuel - Ana's gauge is her own shards; its tip names Bea's a
 	local D = ana.W.Driver
 	local g = D.ui.console.status.fuel
 	ok(g and H.visible(g), "the gauge shows")
-	eq(g.num.wuberText, "12 shards", "Ana's own 12")
+	eq(g.num.wuberText, "12", "Ana's own 12")
+	eq(g.shardText, "12 shards", "Ana's own 12, in words for the tooltip")
 	local tip = tipOf(ana, g)
 	ok(tip:find("Bea", 1, true) and tip:find("9", 1, true), "Bea's 9 in the tip: " .. tip)
 	ok(tip:find("Cal", 1, true) and tip:find("2", 1, true), "Cal's 2 in the tip: " .. tip)

@@ -3348,6 +3348,36 @@ function World:sameCopy(a, b, cname)
 	return (a.channelCopy or "") == (b.channelCopy or "")
 end
 
+-- One of the game's own channels comes in later (Trade on entering a city, everything again after a
+-- disconnect): it takes the number it wants when free, else the lowest free one, and the list fires
+-- CHANNEL_UI_UPDATE. Returns the number it got.
+function World:gameChannelArrives(client, name, want)
+	local p = client.player
+	local used = {}
+	for _, c in ipairs(p.channels) do
+		if c.name:lower() == name:lower() then return c.index end
+		used[c.index] = true
+	end
+	local index = want
+	if not index or used[index] then index = 1 while used[index] do index = index + 1 end end
+	p.channels[#p.channels + 1] = { index = index, name = name }
+	table.sort(p.channels, function(a, b) return a.index < b.index end)
+	client:fire("CHANNEL_UI_UPDATE")
+	return index
+end
+
+-- Every channel goes (a disconnect or a bad loading screen), the game's own too; they come back by
+-- gameChannelArrives.
+function World:dropAllChannels(client)
+	local p = client.player
+	for _, c in ipairs(p.channels) do
+		local ch = self.channels[c.name:lower()]
+		if ch then ch.members[client] = nil end
+	end
+	p.channels = {}
+	client:fire("CHANNEL_UI_UPDATE")
+end
+
 -- A loading screen: custom channels may be lost
 function World:dropChannels(client)
 	local p = client.player
@@ -3965,7 +3995,7 @@ function World:runMacro(client, text)
 		elseif cmd == "/target" or cmd == "/tar" then
 			local unit = rest:match("^%[@(%w+)%]$")
 			local p = unit and client:unit(unit) or self:player((rest:gsub("%-", " ")))
-			if p then client.player.target = p end
+			if p then client:setTarget(p) end
 		elseif cmd == "/cast" then
 			self:cast(client, rest)
 		elseif cmd == "/uninvite" or cmd == "/kick" then
@@ -4596,7 +4626,8 @@ function World:botCast(lockName, targetName)
 	assert(p, "no such player " .. tostring(lockName))
 	if p.class == "WARLOCK" and p.knowsRitual == nil then p.knowsRitual = true end
 	p.shards = p.shards or 10
-	p.target = targetName and self:player(targetName) or p.target
+	local t = targetName and self:player(targetName) or p.target
+	if p.client then p.client:setTarget(t) else p.target = t end
 	return self:castBy(p, self.ritualName, p.client)
 end
 
@@ -4754,6 +4785,54 @@ end
 
 local function other(t, p) return t.a == p and t.b or t.a end
 
+-- (Wuber Eats E4) p drags an item into trade slot (1-6): t.items[p.name][slot] = { id, count } (id nil empties the slot).
+-- p sees TRADE_PLAYER_ITEM_CHANGED (slot), the other side TRADE_TARGET_ITEM_CHANGED (slot). GetTradePlayerItemInfo /
+-- GetTradeTargetItemInfo / GetTradePlayerItemLink read them (names from H.CONJURED). A completed trade moves them between
+-- the two bags (moveTradeItems); a cancelled one moves nothing.
+function World:tradeItem(p, slot, id, count)
+	p = p.player or p
+	local t = p.trade
+	if not t then return false end
+	t.items = t.items or {}
+	t.items[p.name] = t.items[p.name] or {}
+	t.items[p.name][slot] = id and { id = id, count = count or 1 } or nil
+	local o = other(t, p)
+	if p.client and p.client.alive then p.client:fire("TRADE_PLAYER_ITEM_CHANGED", slot) end
+	if o.client and o.client.alive then o.client:fire("TRADE_TARGET_ITEM_CHANGED", slot) end
+	return true
+end
+
+-- the items of a completed trade change bags at once (GetItemCount reads the new counts); BAG_UPDATE and
+-- BAG_UPDATE_DELAYED come 0.3 s later, with the money. Nothing happens for a trade without items (the older tests).
+local function moveTradeItems(self, t)
+	if type(t.items) ~= "table" then return end
+	local moved = false
+	for _, giver in ipairs({ t.a, t.b }) do
+		local taker = other(t, giver)
+		for _, it in pairs(t.items[giver.name] or {}) do
+			giver.bag, taker.bag = giver.bag or {}, taker.bag or {}
+			local n = math.min(giver.bag[it.id] or 0, it.count)
+			if n > 0 then
+				local left = (giver.bag[it.id] or 0) - n
+				giver.bag[it.id] = left > 0 and left or nil
+				taker.bag[it.id] = (taker.bag[it.id] or 0) + n
+				moved = true
+			end
+		end
+	end
+	if not moved then return end
+	for _, x in ipairs({ t.a, t.b }) do
+		local c = x.client
+		if c and c.alive then
+			self:after(0.3, function()
+				if not c.alive then return end
+				c:fire("BAG_UPDATE", 0)
+				c:fire("BAG_UPDATE_DELAYED")
+			end, c, "trade items")
+		end
+	end
+end
+
 function World:tradeMoney(p, copper)
 	p = p.player or p
 	local t = p.trade
@@ -4785,6 +4864,7 @@ local function tradeAcceptRecorded(self, t, p, o)
 	local gain = { [p] = t.money[o.name] - t.money[p.name], [o] = t.money[p.name] - t.money[o.name] }
 	p.trade, o.trade = nil, nil
 	self.trades = self.trades + 1
+	moveTradeItems(self, t)
 	for _, x in ipairs({ p, o }) do
 		local c = x.client
 		if c and c.alive then
@@ -4822,6 +4902,7 @@ function World:tradeAccept(p)
 	o.money = o.money + t.money[p.name] - t.money[o.name]
 	p.trade, o.trade = nil, nil
 	self.trades = self.trades + 1
+	moveTradeItems(self, t)
 	if real then
 		-- "real": the window closes, then "Trade complete.", then the purse a moment later;
 		-- "closeMoneyLine": the window closes, the purse changes, the line comes last
@@ -5035,6 +5116,15 @@ function Client:callerAddon()
 		end
 	end
 	return "Wuber"
+end
+
+-- The player's target changes (a /target line, a click on a unit): the client gets PLAYER_TARGET_CHANGED (no payload;
+-- UnitDocumentation.lua:3976 in the client's API dump, build 71037), only when the target is a different player or none.
+function Client:setTarget(t)
+	local p = self.player
+	if p.target == t then return end
+	p.target = t
+	self:fire("PLAYER_TARGET_CHANGED")
 end
 
 -- the player a unit token (or a group member's name) stands for on this client
@@ -6679,8 +6769,29 @@ function World:addClient(name, opts)
 			client:fire("ADDON_ACTION_FORBIDDEN", client:callerAddon(), "UNKNOWN()") -- (REC trade.forbidden.func, 7 of 7)
 		end,
 	}
-	env.GetTradePlayerItemInfo = function() return nil end
-	env.GetTradeTargetItemInfo = function() return nil end
+	-- (Wuber Eats E4) the items World:tradeItem put in the window: name, texture, count, quality, isUsable, enchantment
+	local function tradeSlot(of, slot)
+		local t = p.trade
+		local who = t and (of == "player" and p or other(t, p))
+		local it = who and t.items and t.items[who.name] and t.items[who.name][tonumber(slot) or 0]
+		if not it then return nil end
+		return it, H.CONJURED[it.id] or ("item " .. it.id)
+	end
+	env.GetTradePlayerItemInfo = function(slot)
+		local it, name = tradeSlot("player", slot)
+		if not it then return nil end
+		return name, 132794, it.count, 1, true, nil
+	end
+	env.GetTradeTargetItemInfo = function(slot)
+		local it, name = tradeSlot("target", slot)
+		if not it then return nil end
+		return name, 132794, it.count, 1, true, nil
+	end
+	env.GetTradePlayerItemLink = function(slot)
+		local it, name = tradeSlot("player", slot)
+		if not it then return nil end
+		return "|cffffffff|Hitem:" .. it.id .. "::::::::60:::::|h[" .. name .. "]|h|r"
+	end
 	env.InitiateTrade = function(unit)
 		local u = client:unit(unit)
 		w.tradeOpens = (w.tradeOpens or 0) + 1
@@ -7157,10 +7268,15 @@ function World:addClient(name, opts)
 		-- (REC login.channels.fresh, login.pew.fresh) about 3 s later, in one frame: the game's channels
 		-- (CHANNEL_UI_UPDATE), then ZONE_CHANGED_NEW_AREA (32 of 34 logins in that order)
 		self:after(self.loginDelay, function()
+			-- a game channel whose number is taken (an addon joined its channel first) takes the lowest free
+			-- number, as the game does: a player saw General and Trade "slide down to /2 and /3" (5 Dec 2026)
 			local used = {}
 			for _, c in ipairs(p.channels) do used[c.index] = true end
 			for _, c in ipairs(gameChannels) do
-				if not used[c.index] then p.channels[#p.channels + 1] = { index = c.index, name = c.name, base = c.base, zoneID = c.zoneID } end
+				local index = c.index
+				if used[index] then index = 1 while used[index] do index = index + 1 end end
+				used[index] = true
+				p.channels[#p.channels + 1] = { index = index, name = c.name, base = c.base, zoneID = c.zoneID }
 			end
 			table.sort(p.channels, function(a, b) return a.index < b.index end)
 			if #gameChannels > 0 then client:fire("CHANNEL_UI_UPDATE") end

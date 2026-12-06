@@ -125,7 +125,45 @@ local function owns(f) local sc = S[f].scripts or {} return sc.OnClick or sc.OnM
 
 -- the clickable things drawn now: Wuber's Button / CheckButton / EditBox and frames with OnClick / OnMouseUp / OnMouseDown,
 -- shown, drawn (alpha), centre on the screen and not cut off by a clipping ancestor. { f, id, cx, cy, src }
+local controlsHere
 function Lib.controls(ctx)
+	local list = controlsHere(ctx)
+	-- (whole rows) a list that rests on whole rows shows only the rows that fit: the controls further down are reached by scrolling it a
+	-- row at a time, as a player does. Each control of such a list remembers its list and the offset it shows at (ctl.list, ctl.page);
+	-- judgeTaker and click put the list there first. The list is left where it was.
+	local have = {}
+	for _, ctl in ipairs(list) do have[ctl.f] = true end
+	for _, f in ipairs(ctx.c.frames) do
+		if S[f].kind == "frame" and rawget(f, "Stops") and f:IsVisible() then
+			local stops = f:Stops()
+			if stops and #stops > 1 then
+				local home = f.offset
+				for _, ctl in ipairs(list) do if isUnder(ctl.f, f.content) then ctl.list, ctl.page = f, home end end
+				for _, y in ipairs(stops) do
+					if math.abs(y - home) > 0.5 then
+						f:ScrollTo(y, true)
+						for _, ctl in ipairs(controlsHere(ctx)) do
+							if not have[ctl.f] and isUnder(ctl.f, f.content) then
+								have[ctl.f] = true
+								ctl.list, ctl.page = f, y
+								list[#list + 1] = ctl
+							end
+						end
+					end
+				end
+				f:ScrollTo(home, true)
+			end
+		end
+	end
+	return list
+end
+-- put a control's list at the offset the control was found at
+local function atPage(ctl)
+	if ctl.list then ctl.list:ScrollTo(ctl.page or 0, true) end
+end
+Lib.atPage = atPage
+
+function controlsHere(ctx)
 	local c = ctx.c
 	local list, seen, perSite = {}, {}, {}
 	for i, f in ipairs(c.frames) do
@@ -163,6 +201,7 @@ end
 -- who took the click at the control's centre: ok only when it is the control or something inside it. Every control here takes the
 -- mouse itself, so an ANCESTOR taking the click (even one with a click handler of its own) is a lost click.
 function Lib.judgeTaker(ctx, ctl)
+	atPage(ctl)
 	local t = ctx.c:frameAt(ctl.cx, ctl.cy)
 	if t == ctl.f or (t and isUnder(t, ctl.f)) then return true, t end
 	return false, t
@@ -205,6 +244,7 @@ end
 
 -- one real click on the control (never a protected one: the walk skips those). Records what the fake saw sent.
 function Lib.click(ctx, ctl)
+	atPage(ctl)
 	local w, c = ctx.w, ctx.c
 	local before = { sig = Lib.signature(ctx), viol = #w.errors + #(w.violations or {}), sent = sentCounts(w) }
 	local t = c:clickOn(ctl.f)

@@ -19,7 +19,7 @@ F.NEW = {
 	Net = { "Net/Base.lua", "Net/Update.lua", "Net/Community.lua", "Net/Transport.lua", "Net/Beacons.lua", "Net/DriverList.lua", "Net/Requests.lua",
 		"Net/Rides.lua", "Net/Favourites.lua", "Net/Discovery.lua", "Net/Outreach.lua", "Net/Heard.lua", "Net/Flights.lua",
 		"Net/Inbox.lua", "Net/Provider.lua" },
-	Theme = { "Theme/Tokens.lua", "Theme/Anim.lua", "Theme/Widgets.lua", "Theme/Forms.lua" },
+	Theme = { "Theme/Tokens.lua", "Theme/Anim.lua", "Theme/Widgets.lua", "Theme/Forms.lua", "Theme/Flow.lua" },
 	FX = { "FX/Effects.lua", "FX/Moments.lua" },
 	UI = { "UI/Kit.lua", "UI/Toasts.lua", "UI/Secure.lua", "UI/Window.lua", "UI/Rider/HomeMap.lua",
 		"UI/Rider/Cards.lua", "UI/Rider/ListBar.lua", "UI/Rider/HeardRows.lua", "UI/Rider/Home.lua", "UI/Rider/Confirm.lua", "UI/Rider/Pay.lua", "UI/Rider/Ride.lua",
@@ -90,6 +90,8 @@ F.ADDED = { "Core/Registry.lua",
 	"Net/Clickers.lua", "UI/Clickers.lua",
 	-- local trust notes (step 1): the store, and two files that later steps fill
 	"Net/Notes.lua", "Drive/Trust.lua", "UI/Notes.lua",
+	-- 2.6.0: the text fit kit's stacks (T.Stack: a title's real height moves what is under it)
+	"Theme/Stack.lua",
 	-- 2.6.0: the weekly recap card
 	"UI/Weekly.lua",
 	-- 2.6.0: the busy-zone hint for drivers (riders heard asking, per zone)

@@ -8,6 +8,8 @@ own colours. Everything is drawn 8x larger and scaled down, so the edges are smo
     python3 tools/make_media.py          # writes Wuber/Media/*.tga and checks each one
     python3 tools/make_media.py --emblem-preview tools/emblems_phone_preview.png
                                          # the flat phone emblems at their in-game sizes (a picture for people)
+    python3 tools/make_media.py --flatfx-preview tools/flat_effects_preview.png
+                                         # the flat effects (portal mark, arrival, milestone, paid, coin), likewise
 """
 import math
 import os
@@ -1616,6 +1618,589 @@ def emblem_preview(path):
     return path
 
 
+# ---------------------------------------------------------------------------
+# 2.6.0 flat effects (the maintainer's approved preview of 5 Dec 2026): the portal mark, the arrival burst
+# (and, through tools/make_fx.py --gold, its gold twin), the milestone pop, the coin strip in parts.tga and the
+# paid flash. Shapes, colours, gradient stops and timings are the preview's own SVG and CSS keyframes; each
+# sheet plays the preview's whole loop over its frames (frame i at i / (frames - 1) of the loop).
+#     python tools/make_media.py portal fx/arrival fx/milestone fx/paid fx/parts
+#     python tools/make_fx.py --gold                      # then the gold twin of the new arrival
+#     python tools/make_media.py --flatfx-preview tools/flat_effects_preview.png
+# ---------------------------------------------------------------------------
+
+FX_UNIT = 0.70  # px of a 128 cell per unit of the preview's 150 grid: the furthest flying bit (about 85 units
+                # out) stays inside the cell
+FX_VIOLET = ("#A974F5", "#6A35D9")
+FX_PINK = ("#9A86FF", "#5B47E6")
+FX_GREEN = ("#5BD98E", "#22A35A")
+FX_GOLD = ("#FFE07A", "#E2A416")
+FX_GOLDRIM = ("#F5C842", "#B9800C")
+# the preview's portal spiral (100 grid), as drawn in the approved preview: its arms trail an anticlockwise turn,
+# and the map pins turn it anticlockwise, one turn every 4 s (Wuber/UI/Map/Pins.lua; the maintainer, 5 Dec ~17:20,
+# after the animated previews: the mark really spins, the preview's way, not the mirrored drawing of #517).
+FX_SPIRAL = "M50 50 m0 -4 a4 4 0 1 1 -4 4 a8 8 0 0 1 8 -8 a12 12 0 0 1 12 12 a16 16 0 0 1 -16 16 a20 20 0 0 1 -20 -20 a24 24 0 0 1 24 -24"
+FX_STAR = "M50 26 L56 44 L74 50 L56 56 L50 74 L44 56 L26 50 L44 44 Z"
+FX_MS_STAR = "M75 52 L81.5 67 L97.5 68.5 L85.5 79 L89 95 L75 86.5 L61 95 L64.5 79 L52.5 68.5 L68.5 67 Z"
+
+
+def _mat(a=1.0, b=0.0, c=0.0, d=1.0, e=0.0, f=0.0):
+    """SVG matrix(a, b, c, d, e, f) as 3x3."""
+    import numpy as np
+    return np.array([[a, c, e], [b, d, f], [0.0, 0.0, 1.0]])
+
+
+def _tr(x, y):
+    return _mat(e=x, f=y)
+
+
+def _sc(sx, sy=None):
+    return _mat(a=sx, d=sx if sy is None else sy)
+
+
+def _rot(deg):
+    r = math.radians(deg)
+    return _mat(math.cos(r), math.sin(r), -math.sin(r), math.cos(r))
+
+
+def _about(cx, cy, m):
+    return _tr(cx, cy) @ m @ _tr(-cx, -cy)
+
+
+def _xy(m, pts):
+    return [(m[0, 0] * x + m[0, 1] * y + m[0, 2], m[1, 0] * x + m[1, 1] * y + m[1, 2]) for x, y in pts]
+
+
+def _scale_of(m):
+    return math.sqrt(abs(m[0, 0] * m[1, 1] - m[0, 1] * m[1, 0]))
+
+
+def _circle_pts(cx, cy, r, n=240):
+    return [(cx + r * math.cos(2 * math.pi * i / n), cy + r * math.sin(2 * math.pi * i / n)) for i in range(n)]
+
+
+def _rrect_pts(x, y, w, h, rx, n=24):
+    rx = min(rx, w / 2.0, h / 2.0)
+    pts = []
+    for cx, cy, a0 in ((x + w - rx, y + rx, -90), (x + w - rx, y + h - rx, 0), (x + rx, y + h - rx, 90), (x + rx, y + rx, 180)):
+        for i in range(n + 1):
+            a = math.radians(a0 + 90.0 * i / n)
+            pts.append((cx + rx * math.cos(a), cy + rx * math.sin(a)))
+    return pts
+
+
+def _poly_cov(P, pts):
+    m = Image.new("L", (P.size, P.size), 0)
+    if len(pts) >= 3:
+        ImageDraw.Draw(m).polygon(pts, fill=255)
+    return _cov(m)
+
+
+def _stroke_cov(P, pts, w, closed=False, joins=False):
+    """A polyline (canvas px) stroked w px wide, round caps (and round joins at every vertex if joins)."""
+    m = Image.new("L", (P.size, P.size), 0)
+    if len(pts) < 2 or w <= 0:
+        return _cov(m)
+    if closed:
+        pts = list(pts) + [pts[0], pts[1]]
+    d = ImageDraw.Draw(m)
+    d.line(pts, fill=255, width=max(1, int(round(w))), joint="curve")
+    for qx, qy in (pts if joins else (pts[0], pts[-1])):
+        d.ellipse([qx - w / 2.0, qy - w / 2.0, qx + w / 2.0, qy + w / 2.0], fill=255)
+    return _cov(m)
+
+
+def _cut(pts, length):
+    """The first length (same units as pts) of a polyline."""
+    if length <= 0:
+        return []
+    out, left = [pts[0]], length
+    for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+        seg = math.hypot(x1 - x0, y1 - y0)
+        if seg >= left:
+            f = left / seg if seg else 0
+            out.append((x0 + (x1 - x0) * f, y0 + (y1 - y0) * f))
+            return out
+        out.append((x1, y1))
+        left -= seg
+    return out
+
+
+_GRID = {}
+
+
+def _vgrad(P, m, box, stops):
+    """objectBoundingBox linearGradient x1=0 y1=0 x2=0 y2=1 of a shape whose local bbox is box = (x0, y0, w, h),
+    drawn through m (local -> canvas px): (size, size, 3) floats."""
+    import numpy as np
+    if P.size not in _GRID:
+        ys, xs = np.mgrid[0:P.size, 0:P.size].astype(np.float64)
+        _GRID[P.size] = (xs + 0.5, ys + 0.5)
+    xs, ys = _GRID[P.size]
+    inv = np.linalg.inv(m)
+    ly = inv[1, 0] * xs + inv[1, 1] * ys + inv[1, 2]
+    t = np.clip((ly - box[1]) / box[3], 0, 1)[..., None]
+    c0, c1 = _rgb(stops[0]), _rgb(stops[1])
+    return c0 * (1 - t) + c1 * t
+
+
+def _merge(P, Q, alpha):
+    """Q (a group drawn on its own) over P at the group's opacity, as SVG does."""
+    a = Q.a * alpha
+    P.rgb = Q.rgb * alpha + P.rgb * (1 - a)[..., None]
+    P.a = a + P.a * (1 - a)
+
+
+def _bezier(x1, y1, x2, y2):
+    """A CSS cubic-bezier timing function."""
+    def f(x):
+        if x <= 0 or x >= 1:
+            return min(1.0, max(0.0, x))
+        lo, hi = 0.0, 1.0
+        for _ in range(50):
+            t = (lo + hi) / 2
+            bx = 3 * (1 - t) ** 2 * t * x1 + 3 * (1 - t) * t * t * x2 + t ** 3
+            if bx < x:
+                lo = t
+            else:
+                hi = t
+        t = (lo + hi) / 2
+        return 3 * (1 - t) ** 2 * t * y1 + 3 * (1 - t) * t * t * y2 + t ** 3
+    return f
+
+
+EASE_OUT = _bezier(0.0, 0.0, 0.58, 1.0)
+MS_EASE = _bezier(0.2, 0.8, 0.3, 1.0)
+
+
+def _linear(x):
+    return x
+
+
+def _kf(keys, prop, base, t, ease):
+    """CSS keyframes: keys = [(offsets, {prop: value})]; a property missing from 0% or 100% runs from or to
+    its own value (base), and keyframes without it are skipped, as browsers do. Values: numbers or tuples."""
+    pts = sorted((o, v[prop]) for offs, v in keys for o in offs if prop in v)
+    if not pts or pts[0][0] > 0:
+        pts.insert(0, (0.0, base))
+    if pts[-1][0] < 1:
+        pts.append((1.0, base))
+    for (o0, v0), (o1, v1) in zip(pts, pts[1:]):
+        if o0 <= t <= o1:
+            f = ease((t - o0) / (o1 - o0)) if o1 > o0 else 1.0
+            if isinstance(v0, tuple):
+                return tuple(a + (b - a) * f for a, b in zip(v0, v1))
+            return v0 + (v1 - v0) * f
+    return pts[-1][1]
+
+
+def _anim(keys, t, ease, base):
+    """Every property of keys at t (base: the element's own values; a keyframe that sets the transform sets
+    all of tx, ty, s, rot, missing ones meaning none)."""
+    return {p: _kf(keys, p, b, t, ease) for p, b in base.items()}
+
+
+TRANSFORM0 = {"tx": 0.0, "ty": 0.0, "s": 1.0, "rot": 0.0, "op": 1.0}
+
+
+def _tf(**kw):
+    out = {"tx": 0.0, "ty": 0.0, "ty2": 0.0, "s": 1.0, "rot": 0.0}
+    out.update(kw)
+    return out
+
+
+# the preview's @keyframes (percent / 100)
+ARR_RING = [((0, .15), {"r": 30.0, "op": 0.0, "sw": 6.0}), ((.18,), {"op": 1.0}), ((.55,), {"r": 76.0, "op": 0.0, "sw": 1.0}), ((1,), {"op": 0.0})]
+ARR_DISC = [((0,), _tf(s=0.0)), ((.12,), _tf(s=1.15)), ((.20,), _tf()), ((.70,), _tf()), ((.85, 1), dict(_tf(s=0.0), op=0.0))]
+ARR_RAY = [((0, .16), dict(_tf(s=0.2), op=0.0)), ((.20,), {"op": 1.0}), ((.50,), dict(_tf(tx=1.0, ty=1.0), op=0.0)), ((1,), {"op": 0.0})]
+ARR_CHECK = [((0, .30), {"off": 40.0, "op": 0.0}), ((.32,), {"op": 1.0}), ((.48, .70), {"off": 0.0, "op": 1.0}), ((.85, 1), {"op": 0.0})]
+ARR_SWIRL = [((0, .30), {"op": 1.0}), ((.36, 1), {"op": 0.0})]
+MS_TILE = [((0,), _tf(s=0.0, rot=-12.0)), ((.14,), _tf(s=1.18, rot=4.0)), ((.24,), _tf()), ((.80,), _tf()), ((.92, 1), dict(_tf(s=0.0), op=0.0))]
+MS_BIT = [((0, .14), dict(_tf(), op=0.0)), ((.18,), {"op": 1.0}), ((.55,), dict(_tf(tx=1.0, ty=1.0, rot=1.0), op=0.0)), ((1,), {"op": 0.0})]
+PD_TILE = [((0,), _tf(s=0.0)), ((.14,), _tf(s=1.15)), ((.24,), _tf()), ((.75,), _tf()), ((.90, 1), dict(_tf(s=0.0), op=0.0))]
+PD_COIN = [((0, .12), dict(_tf(s=0.3), op=0.0)), ((.18,), {"op": 1.0}), ((.50,), dict(_tf(tx=1.0, ty=1.0), op=1.0)),
+           ((.62, 1), dict(_tf(tx=1.0, ty=1.0, ty2=1.0, s=0.8), op=0.0))]
+
+
+def _flight(keys, t, ease, dx, dy, drot=0.0, extra_dy=0.0):
+    """A flying bit's keyframes, whose translate (and rotate) end values are the element's own CSS variables:
+    the tables hold 1.0 where the variable goes."""
+    v = _anim(keys, t, ease, dict(TRANSFORM0, ty2=0.0))
+    return v["tx"] * dx, v["ty"] * dy + v["ty2"] * extra_dy, v["s"], v["rot"] * drot, v["op"]
+
+
+def _fx_view(cell=128, unit=FX_UNIT, centre=75.0):
+    """The preview's grid (centre at 75) -> canvas px of a supersampled cell."""
+    return _tr(cell * SS / 2.0, cell * SS / 2.0) @ _sc(unit * SS) @ _tr(-centre, -centre)
+
+
+def _fill_circle(P, m, cx, cy, r, colour, alpha=1.0):
+    cov = _poly_cov(P, _xy(m, _circle_pts(cx, cy, r)))
+    rgb = _vgrad(P, m, (cx - r, cy - r, 2 * r, 2 * r), colour) if isinstance(colour, tuple) else _rgb(colour)
+    P.over(cov, rgb, alpha)
+
+
+def _ring(P, m, cx, cy, r, sw, colour="#ffffff", alpha=1.0):
+    import numpy as np
+    outer = _poly_cov(P, _xy(m, _circle_pts(cx, cy, r + sw / 2.0)))
+    inner = _poly_cov(P, _xy(m, _circle_pts(cx, cy, r - sw / 2.0))) if r - sw / 2.0 > 0 else 0
+    P.over(np.clip(outer - inner, 0, 1), _rgb(colour), alpha)
+
+
+def _stroke(P, m, d_or_pts, width, colour="#ffffff", alpha=1.0, upto=None, joins=False):
+    pts = d_or_pts if isinstance(d_or_pts, list) else svg_subpaths(d_or_pts)[0][0]
+    if upto is not None:
+        pts = _cut(pts, upto)
+    if len(pts) < 2:
+        return
+    P.over(_stroke_cov(P, _xy(m, pts), width * _scale_of(m), joins=joins), _rgb(colour), alpha)
+
+
+def _spiral_pts():
+    return svg_subpaths(FX_SPIRAL)[0][0]
+
+
+def portal_mark(px=256, stroke=9.0):
+    """Media/portal.tga: the violet disc (r 46 of 100, #A974F5 -> #6A35D9), its white rim (r 44, 2 wide, 0.9 as
+    the preview's CSS draws it) and the white two-turn spiral (round caps, the preview's 32 px weight so it still
+    reads at 18-20 px), the preview's own (not mirrored): it trails the anticlockwise turn the map pins give it."""
+    P = Paint(px)
+    m = _sc(px * SS / 100.0)
+    _fill_circle(P, m, 50, 50, 46, FX_VIOLET)
+    _ring(P, m, 50, 50, 44, 2.0, alpha=0.9)
+    _stroke(P, m, _spiral_pts(), stroke)
+    return P.image()
+
+
+def _burst_ring(P, m, t, ease=EASE_OUT):
+    v = _anim(ARR_RING, t, ease, {"r": 30.0, "op": 1.0, "sw": 1.0})
+    if v["op"] > 0.002:
+        _ring(P, m, 75, 75, v["r"], v["sw"], alpha=v["op"])
+
+
+def _rect_bit(P, m, x, y, w, h, rx, colour, tx, ty, s, rot, op):
+    cx, cy = x + w / 2.0, y + h / 2.0
+    mm = m @ _tr(cx + tx, cy + ty) @ _rot(rot) @ _sc(s) @ _tr(-cx, -cy)
+    P.over(_poly_cov(P, _xy(mm, _rrect_pts(x, y, w, h, rx))), _rgb(colour), op)
+
+
+def _dot_bit(P, m, cx, cy, r, colour, tx, ty, s, op):
+    P.over(_poly_cov(P, _xy(m, _circle_pts(cx + tx, cy + ty, r * s, 96))), _rgb(colour), op)
+
+
+ARR_RAYS = [  # rect x, y, w, h, colour, --x, --y
+    (72, 18, 6, 16, "#F9C53E", 0, -26), (72, 116, 6, 16, "#CD7DF5", 0, 26),
+    (18, 72, 16, 6, "#CD7DF5", -26, 0), (116, 72, 16, 6, "#F9C53E", 26, 0)]
+ARR_DOTS = [(36, 36, "#ffffff", -18, -18), (114, 36, "#F9C53E", 18, -18), (36, 114, "#F9C53E", -18, 18), (114, 114, "#ffffff", 18, 18)]
+
+
+def arrival_frame(t, cell=128):
+    """One frame of the arrival at t (0..1 of the preview's 2.4 s loop): the white ring burst, four rounded rays
+    and four dots flying out, the violet disc popping in (overshoot) with its rim, the swirl, then the white tick
+    drawing itself, and all closing."""
+    P = Paint(cell)
+    m = _fx_view(cell)
+    _burst_ring(P, m, t)
+    for x, y, w, h, col, dx, dy in ARR_RAYS:
+        tx, ty, s, _, op = _flight(ARR_RAY, t, EASE_OUT, dx, dy)
+        if op > 0.002:
+            _rect_bit(P, m, x, y, w, h, 3, col, tx, ty, s, 0, op)
+    for cx, cy, col, dx, dy in ARR_DOTS:
+        tx, ty, s, _, op = _flight(ARR_RAY, t, EASE_OUT, dx, dy)
+        if op > 0.002:
+            _dot_bit(P, m, cx, cy, 4, col, tx, ty, s, op)
+    d = _anim(ARR_DISC, t, EASE_OUT, TRANSFORM0)
+    if d["s"] > 0.002 and d["op"] > 0.002:
+        Q = Paint(cell)
+        md = m @ _about(75, 75, _sc(d["s"]))
+        _fill_circle(Q, md, 75, 75, 34, FX_VIOLET)
+        _ring(Q, md, 75, 75, 32.5, 1.5, alpha=0.9)
+        sw = _anim(ARR_SWIRL, t, _linear, {"op": 1.0})["op"]
+        if sw > 0.002:
+            _stroke(Q, md @ _tr(37.5, 37.5) @ _sc(0.75), _spiral_pts(), 8.0, alpha=sw)
+        ck = _anim(ARR_CHECK, t, EASE_OUT, {"off": 0.0, "op": 1.0})
+        if ck["op"] > 0.002:
+            _stroke(Q, md, "M61 76 L71 86 L90 65", 7.0, alpha=ck["op"], upto=40.0 - ck["off"], joins=True)
+        _merge(P, Q, d["op"])
+    return P.image()
+
+
+MS_BITS = [  # kind, x/cx, y/cy, colour, --x, --y, --r
+    ("rect", 70, 30, "#F9C53E", -6, -30, 120), ("rect", 112, 56, "#EC4F9A", 28, -14, 200),
+    ("dot", 114, 102, "#2BC7B4", 26, 20, 0), ("rect", 68, 114, "#A974F5", 4, 30, 160),
+    ("dot", 34, 96, "#F9C53E", -28, 16, 0), ("rect", 28, 52, "#2BC7B4", -26, -18, 240)]
+
+
+def milestone_frame(t, cell=128):
+    """One frame of the milestone pop at t (0..1 of the preview's 2.6 s loop): the round tile (#9A86FF ->
+    #5B47E6, white star) springs in with a tilt, a white ring bursts, six flat confetti bits fly out."""
+    P = Paint(cell)
+    m = _fx_view(cell)
+    _burst_ring(P, m, t)
+    for kind, x, y, col, dx, dy, dr in MS_BITS:
+        tx, ty, s, rot, op = _flight(MS_BIT, t, EASE_OUT, dx, dy, dr)
+        if op <= 0.002:
+            continue
+        if kind == "rect":
+            _rect_bit(P, m, x, y, 10, 5, 2.5, col, tx, ty, s, rot, op)
+        else:
+            _dot_bit(P, m, x, y, 4, col, tx, ty, s, op)
+    v = _anim(MS_TILE, t, MS_EASE, TRANSFORM0)
+    if v["s"] > 0.002 and v["op"] > 0.002:
+        Q = Paint(cell)
+        mt = m @ _about(75, 75, _rot(v["rot"]) @ _sc(v["s"]))
+        _fill_circle(Q, mt, 75, 75, 34, FX_PINK)
+        star = svg_subpaths(FX_MS_STAR)[0][0]
+        Q.over(_poly_cov(Q, _xy(mt, star)), WHITE_F)
+        Q.over(_stroke_cov(Q, _xy(mt, star), 3.0 * _scale_of(mt), closed=True, joins=True), WHITE_F)
+        _merge(P, Q, v["op"])
+    return P.image()
+
+
+def _coin(P, m):
+    """The preview's coin (100 grid, centre 50): gold rim (r 46), gold face (r 38), white four-point star
+    (0.92), the light top edge (an arc, white 0.35, 3 wide)."""
+    _fill_circle(P, m, 50, 50, 46, FX_GOLDRIM)
+    _fill_circle(P, m, 50, 50, 38, FX_GOLD)
+    P.over(_poly_cov(P, _xy(m, svg_subpaths(FX_STAR)[0][0])), WHITE_F, 0.92)
+    _stroke(P, m, "M14 40 a38 38 0 0 1 72 0", 3.0, alpha=0.35)
+
+
+PD_COINS = [(-40, -36), (0, -52), (40, -36)]
+
+
+def paid_frame(t, cell=128):
+    """One frame of the paid flash at t (0..1 of the preview's 2.4 s loop): the white ring pulse, three flat
+    coins popping up and dropping away behind the green tile (#5BD98E -> #22A35A) with its white tick."""
+    P = Paint(cell)
+    m = _fx_view(cell)
+    _burst_ring(P, m, t)
+    for dx, dy in PD_COINS:
+        tx, ty, s, _, op = _flight(PD_COIN, t, EASE_OUT, dx, dy, extra_dy=18.0)
+        if op <= 0.002:
+            continue
+        Q = Paint(cell)
+        _coin(Q, m @ _tr(75 + tx, 75 + ty) @ _sc(s) @ _tr(-75, -75) @ _tr(64, 64) @ _sc(0.22))
+        _merge(P, Q, op)
+    v = _anim(PD_TILE, t, EASE_OUT, TRANSFORM0)
+    if v["s"] > 0.002 and v["op"] > 0.002:
+        Q = Paint(cell)
+        mt = m @ _about(75, 75, _sc(v["s"]))
+        Q.over(_poly_cov(Q, _xy(mt, _rrect_pts(45, 45, 60, 60, 16))), _vgrad(Q, mt, (45, 45, 60, 60), FX_GREEN))
+        _stroke(Q, mt, "M60 76 L70 86 L91 64", 8.0, joins=True)
+        _merge(P, Q, v["op"])
+    return P.image()
+
+
+def _oneshot(frame, frames, cols, rows, cell=128):
+    return _sheet([frame(i / float(frames - 1), cell) for i in range(frames)], cols, rows, cell)
+
+
+def arrival_sheet():
+    """Media/fx/arrival.tga: 1024x512, 8x4 cells of 128, 32 frames (BOOKS.arrival, 20 fps), straight alpha on clear
+    ground for BLEND (flat art: ADD would wash it white over bright ground)."""
+    return _oneshot(arrival_frame, 32, 8, 4)
+
+
+def milestone_sheet():
+    """Media/fx/milestone.tga: 512x512, 4x4 cells of 128, 16 frames (BOOKS.milestone, 20 fps), straight alpha on
+    clear ground for BLEND."""
+    return _oneshot(milestone_frame, 16, 4, 4)
+
+
+def paid_sheet():
+    """Media/fx/paid.tga (new): 512x512, 4x4 cells of 128, 16 frames (BOOKS.paid, 20 fps), straight alpha on clear
+    ground for BLEND."""
+    return _oneshot(paid_frame, 16, 4, 4)
+
+
+COIN_WIDTHS = [1.0, 0.54, 0.08, 0.54, 1.0, 0.54, 0.08, 0.54]  # the preview's flip: scaleX 1 -> .08 -> 1, linear
+
+
+def coin_frames(px=64, r=30.0):
+    """The coin's 8 frames (64 px, the coin r px): the flat coin narrowed by width (COIN_WIDTHS) about its centre."""
+    import numpy as np
+    P = Paint(px)
+    _coin(P, _tr(px * SS / 2.0, px * SS / 2.0) @ _sc(r * SS / 46.0) @ _tr(-50, -50))
+    size = P.size
+    xs = np.arange(size) + 0.5
+    out = []
+    for w in COIN_WIDTHS:
+        Q = Paint(px)
+        src = (xs - size / 2.0) / w + size / 2.0 - 0.5
+        i0 = np.floor(src).astype(int)
+        f = src - i0
+        ok_ = (i0 >= 0) & (i0 < size - 1)
+        i0c = np.clip(i0, 0, size - 2)
+        Q.a = np.where(ok_, P.a[:, i0c] * (1 - f) + P.a[:, i0c + 1] * f, 0)
+        Q.rgb = np.where(ok_[None, :, None], P.rgb[:, i0c] * (1 - f)[None, :, None] + P.rgb[:, i0c + 1] * f[None, :, None], 0)
+        out.append(Q.image())
+    return out
+
+
+def parts_with_coin():
+    """Media/fx/parts.tga with the flat coin in rows 192-255 (8 frames of 64, SHEETS.coins); rows 0-191 (glow,
+    ring, flare, star, spark, mote, streak, twinkle) are copied byte for byte from the sheet on disk."""
+    path = os.path.join(OUT, "fx", "parts.tga")
+    sheet = Image.open(path)
+    sheet.load()
+    sheet = sheet.convert("RGBA")
+    assert sheet.size == (512, 256), sheet.size
+    strip = Image.new("RGBA", (512, 64), (0, 0, 0, 0))
+    for i, img in enumerate(coin_frames()):
+        strip.paste(img, (i * 64, 0))
+    sheet.paste(strip, (0, 192))
+    return sheet
+
+
+FLATFX_TEXTURES = [("fx/arrival", arrival_sheet), ("fx/milestone", milestone_sheet), ("fx/paid", paid_sheet),
+                   ("fx/parts", parts_with_coin)]
+
+
+def _cells(path, cell, cols, idx, y0=0):
+    sheet = Image.open(path)
+    sheet.load()
+    sheet = sheet.convert("RGBA")
+    return [sheet.crop(((i % cols) * cell, y0 + (i // cols) * cell, (i % cols + 1) * cell, y0 + (i // cols + 1) * cell)) for i in idx]
+
+
+def flatfx_preview(path):
+    """A PNG of every flat effect at its in-game sizes, read back from the written files: the portal mark at 64,
+    32, 20 and 18 px; frames of the arrival (and gold) at 260 px, the milestone at 220 and the paid flash at 130
+    (the effects' sizes in Effects.lua, BLEND on the night card and on a world colour); the coin's 8 frames at
+    48 and 22 px (the shower's and the paid burst's coins)."""
+    inter = os.path.join(OUT, "fonts", "Inter-Regular.ttf")
+    font = ImageFont.truetype(inter, 16)
+    head = ImageFont.truetype(INTER_BOLD, 22)
+    fx = os.path.join(OUT, "fx")
+    grounds = [(0x17, 0x14, 0x2B), (0x6B, 0x74, 0x5A)]
+    rows = [
+        ("Arrival (fx/arrival, BLEND, 260 px): frames 2, 4, 6, 9, 13, 18, 24", 260,
+         _cells(os.path.join(fx, "arrival.tga"), 128, 8, [2, 4, 6, 9, 13, 18, 24]), True),
+        ("Arrival, founder gold (fx/arrival_gold, BLEND, 260 px)", 260,
+         _cells(os.path.join(fx, "arrival_gold.tga"), 128, 8, [2, 4, 6, 9, 13, 18, 24]), True),
+        ("Milestone pop (fx/milestone, BLEND, 220 px): frames 1-7, 10, 13", 220,
+         _cells(os.path.join(fx, "milestone.tga"), 128, 4, [1, 2, 3, 4, 5, 7, 10, 13]), True),
+        ("Paid flash (fx/paid, new, BLEND, 130 px): frames 1-11, 13", 130,
+         _cells(os.path.join(fx, "paid.tga"), 128, 4, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13]), True),
+        ("Coin (fx/parts rows 192-255): its 8 frames at 48 px, then at 22 px", 48,
+         _cells(os.path.join(fx, "parts.tga"), 64, 8, range(8), 192), False),
+    ]
+    portal_img = Image.open(os.path.join(OUT, "portal.tga"))
+    portal_img.load()
+    portal_img = portal_img.convert("RGBA")
+    pad, gap = 24, 12
+    W_ = max(pad * 2 + len(items) * (size + gap) for _, size, items, _ in rows) + 40
+    blocks = []
+    y = pad + 40
+    for ground in grounds:
+        blocks.append(("Portal mark (Media/portal.tga; the map pins turn it anticlockwise, 4 s a turn) at 64, 32, 20, 18 px",
+                       ground, y, 64 + 46))
+        y += 64 + 46
+        for title, size, items, single in rows:
+            h = size + 46 + (30 if title.startswith("Coin") else 0)
+            blocks.append((title, ground, y, h))
+            y += h
+    H_ = y + pad
+    out = Image.new("RGB", (W_, H_), (0x0E, 0x0C, 0x1D))
+    d = ImageDraw.Draw(out)
+    d.text((pad, pad), "Wuber 2.6.0 flat effects, at their in-game sizes (top: the night card; below: a world colour)",
+           font=head, fill=(242, 238, 255))
+    bi = 0
+    for ground in grounds:
+        title, _, y, h = blocks[bi]
+        bi += 1
+        d.rectangle([0, y, W_, y + h - 4], fill=ground)
+        d.text((pad, y + 6), title, font=font, fill=(217, 210, 245))
+        x = pad
+        for s in (64, 32, 20, 18):
+            small = _game_size(portal_img, s)
+            out.paste(small, (x, y + 32 + (64 - s) // 2), small)
+            x += s + gap * 2
+        for title, size, items, single in rows:
+            _, _, y, h = blocks[bi]
+            bi += 1
+            d.rectangle([0, y, W_, y + h - 4], fill=ground)
+            d.text((pad, y + 6), title, font=font, fill=(217, 210, 245))
+            x = pad
+            sizes = (size,) if single else (size, 22)
+            yy = y + 32
+            for s in sizes:
+                x = pad
+                for img in items:
+                    big = img.resize((s, s), Image.BILINEAR) if s > img.size[0] else _game_size(img, s)
+                    out.paste(big, (x, yy), big)  # BLEND: straight alpha over the ground
+                    x += s + gap
+                yy += s + 8
+    out.save(path)
+    return path
+
+
+# ---------------------------------------------------------------------------
+# The soul shard (2.6.0): Media/soulshard.tga, the maintainer's design C, a still picture in colour
+# ---------------------------------------------------------------------------
+
+SHARD_BOX = 16  # the design's own box: 16 x 16 units, x to the right, y down (already flipped)
+SHARD_OUTLINE = [(7, 1), (3, 4), (4, 10), (9, 15), (13, 12), (12, 6)]
+SHARD_FACETS = [  # painted in this order
+    ([(7, 1), (12, 6), (8, 8)], "ff86f1"),
+    ([(7, 1), (3, 4), (4, 10), (8, 8)], "d62fc4"),
+    ([(12, 6), (13, 12), (9, 15), (8, 8)], "6e0f6a"),
+    ([(8, 8), (4, 10), (9, 15)], "a3189a"),
+]
+
+
+def soulshard(px=64):
+    """Media/soulshard.tga: the soul shard, design C (a glow, the outline, four facets, a highlight), drawn from the
+    16-unit design at px/16 pixels a unit (supersampled), transparent outside. Colour art, not a tintable white glyph."""
+    ss = 8
+    n = px * ss
+    u = n / float(SHARD_BOX)
+    def pt(p):
+        return (p[0] * u, p[1] * u)
+    def layer():
+        return Image.new("RGBA", (n, n), (0, 0, 0, 0))
+    out = layer()
+    # 1. glow: a circle at (8, 8), radius 8, #ff4fe6 at 55% in the middle, easing to 0% at the edge of the box.
+    # r is measured exactly (0 in the middle, 1 at radius 8 units): Image.radial_gradient reaches only ~181/255 at
+    # the inscribed circle, so the old ramp stopped at ~16% there and the disc mask cut it into a hard-edged disc.
+    # The alpha holds full strength out to r = 0.45 (behind the crystal) and then falls with a smoothstep, so it
+    # reaches 0 with no step and no kink: a haze, not a disc. Straight alpha; the RGB stays #ff4fe6 throughout.
+    import numpy as np
+    yy, xx = np.mgrid[0:n, 0:n]
+    r = np.hypot(xx + 0.5 - n / 2.0, yy + 0.5 - n / 2.0) / (n / 2.0)
+    t = np.clip((r - 0.45) / 0.55, 0.0, 1.0)
+    glow_a = Image.fromarray(np.round(255 * 0.55 * (1 - t * t * (3 - 2 * t))).astype(np.uint8), "L")
+    glow = Image.new("RGBA", (n, n), hexrgb("ff4fe6") + (0,))
+    glow.putalpha(glow_a)
+    out = Image.alpha_composite(out, glow)
+    # 2. outline: the polygon, no fill, #1a0418, 1.2 wide, round joins
+    ol = layer()
+    d = ImageDraw.Draw(ol)
+    pts = [pt(p) for p in SHARD_OUTLINE]
+    w = 1.2 * u
+    ink = hexrgb("1a0418") + (255,)
+    d.line(pts + [pts[0]], fill=ink, width=int(round(w)))
+    for x, y in pts:  # the round joins
+        d.ellipse([x - w / 2, y - w / 2, x + w / 2, y + w / 2], fill=ink)
+    out = Image.alpha_composite(out, ol)
+    # 3. facets
+    for poly, colour in SHARD_FACETS:
+        fl = layer()
+        ImageDraw.Draw(fl).polygon([pt(p) for p in poly], fill=hexrgb(colour) + (255,))
+        out = Image.alpha_composite(out, fl)
+    # 4. highlight: (7.4, 2.6) to (10, 5.6), #ffe6fb, 1 wide, round caps
+    hl = layer()
+    d = ImageDraw.Draw(hl)
+    a, b = pt((7.4, 2.6)), pt((10, 5.6))
+    w = 1.0 * u
+    white = hexrgb("ffe6fb") + (255,)
+    d.line([a, b], fill=white, width=int(round(w)))
+    for x, y in (a, b):
+        d.ellipse([x - w / 2, y - w / 2, x + w / 2, y + w / 2], fill=white)
+    out = Image.alpha_composite(out, hl)
+    return bleed(out.reduce(ss))
+
+
 TEXTURES = [
     ("rounded", rounded),
     ("rounded_edge", rounded_edge),  # 2.6.0: the flat cards' 1 px edge
@@ -1636,7 +2221,7 @@ TEXTURES = [
     ("gradient", gradient),
     ("icon", icon),
     ("minimap", minimap),
-    ("portal", portal),
+    ("portal", portal_mark),  # 2.6.0: the flat portal mark (portal() is the old art)
     ("badge", badge),
     ("header", header),
     ("wordmark", wordmark),
@@ -1678,7 +2263,8 @@ TEXTURES = [
     ("phone_glyph", phone_glyph),
     ("chevron", chevron_glyph),
     ("click", click_glyph),  # the Clickers tab
-] + PHONE_TEXTURES  # 2.6.0: the flat phone emblems
+    ("soulshard", soulshard),  # 2.6.0: the soul shard picture, design C (still; the turning sheet is Media/fx/soulshard)
+] + PHONE_TEXTURES + FLATFX_TEXTURES  # 2.6.0: the flat phone emblems and the flat effects
 
 
 def fonts():
@@ -1712,6 +2298,9 @@ def main():
     os.makedirs(OUT, exist_ok=True)
     if sys.argv[1:2] == ["--emblem-preview"]:
         print(emblem_preview(sys.argv[2]))
+        return 0
+    if sys.argv[1:2] == ["--flatfx-preview"]:
+        print(flatfx_preview(sys.argv[2]))
         return 0
     only = set(sys.argv[1:])
     if not only:

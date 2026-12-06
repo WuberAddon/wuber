@@ -100,9 +100,9 @@ test("locale k4 coreui: T.GrowPill widens a pill for a long word in German, an E
 	T.clean(w)
 end)
 
--- (k5) the count by characters is only for a client that shows a language: on an English client a text typed in Chinese is
--- counted as it always was (one word, one line), so no paragraph there changes its height
-test("locale k4 coreui: a Chinese paragraph is counted in lines by its characters where a language is shown, as before in English", function()
+-- (2.6.0, text fit group 6) one rule for every client: a text typed in Chinese is counted in lines by its characters, on an
+-- English client too (the English-client exception is gone)
+test("locale k4 coreui: a Chinese paragraph is counted in lines by its characters on every client", function()
 	local chinese = string.rep("复制这些内容", 12)
 	local w, c = statusWith("zhCN")
 	local T1 = c.W.Theme
@@ -111,7 +111,7 @@ test("locale k4 coreui: a Chinese paragraph is counted in lines by its character
 	T.clean(w)
 	local w2, c2 = statusWith(nil)
 	local T2 = c2.W.Theme
-	eq(T2.ParaLines(chinese, "sub", "regular", 120), 1, "English client: the same text is one line, as before")
+	eq(T2.ParaLines(chinese, "sub", "regular", 120), T1.ParaLines(chinese, "sub", "regular", 120), "English client: the same text counts the same lines")
 	eq(T2.ParaLines("a short line", "sub", "regular", 300), 1, "English one line")
 	T.clean(w2)
 end)

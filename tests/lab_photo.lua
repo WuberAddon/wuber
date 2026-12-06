@@ -916,8 +916,8 @@ test("lab photo: B5 - the floating button shots match their titles (who casts, s
 	local function has2(id, s) return by[id] and by[id]:find(s, 1, true) ~= nil end
 	ok(has2("float_portal_click", "summoning (Vex)") and not has2("float_portal_click", "(you)"), "the portal click: Dan's row is Vex's cast, not yours")
 	ok(has2("button_portal", "Vex Ember is casting"), "the big button names who casts")
-	ok(has2("float_no_shards", "| 0 shards |") and not has2("float_no_shards", "| 12 shards |"), "no shards: the gauge says 0: " .. tostring(by.float_no_shards):sub(-120))
-	ok(has2("float_cantpause", "Warlocks pause") and has2("float_cantpause", "| 23 shards |") and not has2("float_cantpause", "| 12 shards |"),
+	ok(has2("float_no_shards", "Main window | 0 |") and not has2("float_no_shards", "Main window | 12 |"), "no shards: the gauge says 0: " .. tostring(by.float_no_shards):sub(-120))
+	ok(has2("float_cantpause", "Warlocks pause") and has2("float_cantpause", "Main window | 23 |") and not has2("float_cantpause", "Main window | 12 |"),
 		"a crew helper: the Warlocks' shards (23), not shards of its own")
 	ok(not has2("float_raid_idle", "Dan") and not has2("float_raid_idle", "Eve") and not has2("float_raid_idle", "Gus"), "raid idle: nobody listed")
 	ok(has2("float_closed", "tap Open below") and not has2("float_closed", "Pause"), "closed: tap Open below, no Pause")

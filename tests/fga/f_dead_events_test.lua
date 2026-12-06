@@ -74,6 +74,7 @@ local DOCUMENTED = {
 	PLAYER_MONEY = "CurrencyInfoDocumentation.lua:637",
 	PLAYER_REGEN_DISABLED = "UnitDocumentation.lua:3887",
 	PLAYER_REGEN_ENABLED = "UnitDocumentation.lua:3893",
+	PLAYER_TARGET_CHANGED = "UnitDocumentation.lua:3976",
 	PLAYER_TRADE_MONEY = "TradeInfoDocumentation.lua:61",
 	SPELLS_CHANGED = "SpellBookDocumentation.lua:968",
 	TAXIMAP_CLOSED = "TaxiMapDocumentation.lua:70",

@@ -248,7 +248,7 @@ function LIB.classify(file, s)
 	for _, c in ipairs(CODE_CALLS) do
 		if s.before:find(c .. "%s*%(?%s*$") then return "english" end
 	end
-	if t:find("[Wuber]", 1, true) then return "english" end
+	if t:find("[Wuber]", 1, true) or t:find("[Wuber Eats]", 1, true) then return "english" end -- (the advert tags: sent in English)
 	if GAME_FILES[file] or GAME_TEXTS[t] then return "game" end
 	if s.before:find("%.%.%s*$") or (s.after or ""):find("^%s*%.%.") then return "concat" end
 	if t:find("%%[%-%+ #0]*%d*%.?%d*[sdif]") then return "format" end

@@ -54,7 +54,10 @@ test("locale k driverA: words built from pieces read the client's language, plac
 	T.openDrive(d)
 	D.Refresh(true)
 	w:advance(1)
-	ok(shows(d, "[de] 10 shards"), "Draw: the shard count on the strip (" .. seen(d) .. ")")
+	-- (2.6.0) the strip says the number and shows the soul shard picture; the translated count words are the gauge's tooltip
+	local fuel = D.ui.console.status.fuel
+	ok(shows(d, "10") and not shows(d, "[de] 10 shards"), "Draw: the shard count on the strip is the number alone (" .. seen(d) .. ")")
+	eq(fuel.wuberTip.title(fuel), "[de] 10 shards", "Draw: the translated count words are the gauge's tooltip title")
 	ok(shows(d, "[de] Whisper word: summon · or the Wuber app"), "Draw: the waiting line (" .. seen(d) .. ")")
 	ok(shows(d, "[de] Blocked"), "Draw: the Blocked link (" .. seen(d) .. ")")
 	T.clean(w)
@@ -79,7 +82,9 @@ test("locale k driverA: the same words on an English client are the old English,
 	T.openDrive(d)
 	D.Refresh(true)
 	w:advance(1)
-	ok(shows(d, "10 shards"), "Draw: the shard count (" .. seen(d) .. ")")
+	local fuel = D.ui.console.status.fuel
+	ok(shows(d, "10") and not shows(d, "10 shards"), "Draw: the shard count is the number alone (" .. seen(d) .. ")")
+	eq(fuel.wuberTip.title(fuel), "10 shards", "Draw: the count words are the gauge's tooltip title, the old English")
 	ok(shows(d, "Whisper word: summon · or the Wuber app"), "Draw: the waiting line (" .. seen(d) .. ")")
 	ok(shows(d, "(0)"), "Build: the take's short count (" .. seen(d) .. ")")
 	T.clean(w)

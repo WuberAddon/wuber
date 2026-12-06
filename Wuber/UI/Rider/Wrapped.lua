@@ -300,6 +300,8 @@ local function buildStory(host)
 	-- the share pill on the summary (UI.Share's secure button posts it on your click)
 	st.share = T.Pill(st, W.L["Share"], "primary", INNER, 46)
 	st.share:SetPoint("BOTTOMLEFT", st, "BOTTOMLEFT", PAD, PAD)
+	-- (text fit) the secure share overlay lies on it: sized once for both its words and locked (T.Reserve)
+	if type(T.Reserve) == "function" then T.Reserve(st.share, { W.L["Share"], W.L["Share after combat"] }) end
 	st.share:SetFrameLevel((N(st:GetFrameLevel()) or 0) + 6)
 	safeScript(st.share, "OnClick", function()
 		UI.Toast(KitMod.inCombat() and W.L["Share after combat"] or W.L["Join a group to share"], "info")
@@ -422,8 +424,8 @@ syncSummary = function()
 	local head = summary.head
 	local headText = name and W.Lf("Your %s in short", name) or W.L["Your month in short"]
 	-- (language rounds) a heading longer than the room left of the window's fold button ("Dein November kurz gefasst"
-	-- ran under "Schmal") ends before the button and wraps to a second line; the rows move down under it. English fits
-	-- and keeps its width and rows.
+	-- ran under "Schmal") ends before the button and wraps to a second line; the rows move down under it. A heading
+	-- that fits keeps its width and rows.
 	head.wuberLines = nil
 	Try(head, "SetWordWrap", false)
 	head:SetWidth(INNER - 44)
@@ -438,10 +440,12 @@ syncSummary = function()
 		T.Lines(head, 2)
 	end
 	head:SetText(headText)
-	if head.wuberWrapped then
-		local px = head.wuberPx or "heading"
-		rowsTop = math.max(ROW.top, 22 + 2 * T.DrawnSize(px) + T.Spacing(px) + 6)
-	end
+	-- (2.6.0, text fit F5) the rows start under the head's real bottom (its lines at its drawn size), however many it takes
+	-- (a /reload with an older file list has no Theme/Stack.lua: two lines when it wrapped, by hand)
+	local px = head.wuberPx or "heading"
+	local headH = T.TextHeight and T.TextHeight(head)
+		or (head.wuberWrapped and (2 * T.DrawnSize(px) + T.Spacing(px)) or 0)
+	rowsTop = math.max(ROW.top, math.ceil(22 + headH + 6))
 	for i, row in ipairs(summary.rows) do
 		row:ClearAllPoints()
 		row:SetPoint("TOPLEFT", summary, "TOPLEFT", PAD, -(rowsTop + (i - 1) * (ROW.h + ROW.gap)))

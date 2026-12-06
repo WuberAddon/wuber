@@ -354,6 +354,10 @@ function D.PaintSideChip(b, m, turn)
 	b.name:SetText(m.key == W.myKey and W.L["You"] or W.Short(S(m.name) or "?"))
 	b.name:SetTextColor(T.RGB(silent and "off" or "white"))
 	local words, colour = D.ChipCount(m) -- (round 9) the folded chips' words
+	-- (text fit group 6) the count is as wide as its words (the game's measure, 100 at least) and the name takes the rest
+	local cw = math.max(100, math.ceil(N((T.FitWidth(b.count, S(words) or ""))) or 0) + 2)
+	b.count:SetWidth(math.min(cw, CHIP_W - 30 - 10 - 60))
+	b.name:SetWidth(CHIP_W - 30 - 10 - math.min(cw, CHIP_W - 30 - 10 - 60))
 	b.count:SetText(words)
 	b.count:SetTextColor(T.RGB(colour))
 	local casts, clicks
@@ -575,11 +579,10 @@ function D.DrawConsoleSide(v)
 			local textH = math.max(16, lines * 15)
 			local rankH = 12 + textH + 8 + 6 + 12
 			p.rank.text:SetText(line)
-			-- (w4) a line the smaller size still cuts wraps (the card is already as tall as the lines), only while Wuber shows another
-			-- language: an English line this long ("Chauffeur · 999 summons · 1 to Has The Knowledge") stays one smaller line, as it was
-			if lines > 1 and W.Locale and W.Locale.Active and W.Locale.Active() and T.TextWidth(p.rank.text) > lineW then
+			-- (w4) a line the smaller size still cuts wraps (the card is already as tall as the lines)
+			if lines > 1 and T.TextWidth(p.rank.text) > lineW then
 				D.WrapLines(p.rank.text, lines)
-			elseif p.rank.text.wuberLines then -- (the language was switched off, or the line is short again: one line as built)
+			elseif p.rank.text.wuberLines then -- (the line is short again: one line as built)
 				p.rank.text.wuberLines = nil
 				Try(p.rank.text, "SetWordWrap", false)
 				T.Fit(p.rank.text)
