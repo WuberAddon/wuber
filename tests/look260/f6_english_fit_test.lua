@@ -140,3 +140,92 @@ test("f6 english 5: tools/check.lua's text fit ratchets hold today's counts and 
 	local h2, t2 = C.scanFitRatchet('-- CreateFrame("Button") W.L["x"]\n-- note:SetWidth(120) note:SetText(W.L["y"])')
 	eq(h2 + t2, 0, "comments count nothing")
 end)
+
+-- (review of the pull request) the fare's own row under the strip (Build.lua layStatus, fareRow) is decided once per layout pass and
+-- goes back only with a band of room to spare: at the width where it moves and a pixel each side, in English and German, a pass
+-- returns, moves the row at most once, and a second pass leaves the row where the first put it.
+local function statusClient(locale)
+	local w = T.newWorld()
+	local opts = { spot = "Ratchet", class = "WARLOCK", shards = 20 }
+	if locale then opts.locale, opts.languageOn = locale, true end
+	local c = w:addClient("Anita", opts)
+	T.openDrive(c)
+	c.W.UI.ShowDrive("console")
+	w:advance(2)
+	return w, c, c.W.Driver.ui.console
+end
+
+for _, locale in ipairs({ false, "deDE" }) do
+	local name = locale or "enUS"
+	test("f6 english 6: the strip's fare row is decided once a pass and does not flip at the boundary width or a pixel each side (" .. name .. ")", function()
+		local w, c, v = statusClient(locale)
+		local W = c.W
+		local layStatus = W.Mod("UI.Driver.Build").layStatus
+		eq(type(layStatus), "function", "Build.layStatus is shared")
+		ok(v and v.status and v.status.fuel and v.fare and v.fare.text, "the strip, its shard count and its fare are built")
+		if type(layStatus) ~= "function" or not (v and v.status and v.status.fuel and v.fare) then T.clean(w) return end
+		local fuel, fare = v.status.fuel, v.fare
+		-- no refresh between looks: the fare's words are the long ones set here, the room is the shard count's width (1 px a step)
+		local place = "Feathermoon Stronghold"
+		fare.text:SetText(W.Lf("%s to %s", "50s", place))
+		local moves = 0
+		local orig = fare.ClearAllPoints
+		fare.ClearAllPoints = function(self, ...) moves = moves + 1 return orig(self, ...) end
+		local function look(fuelW)
+			fuel.w = fuelW
+			moves = 0
+			local done, err = pcall(layStatus, v)
+			local first, firstMoves = v.fareOwnRow and true or false, moves
+			moves = 0
+			local done2, err2 = pcall(layStatus, v)
+			return done and done2, tostring(err or err2 or ""), first, v.fareOwnRow and true or false, firstMoves, moves
+		end
+		local function check(fuelW, where)
+			local done, err, first, second, m1, m2 = look(fuelW)
+			ok(done, where .. " fuel " .. fuelW .. ": the layout returned (" .. err .. ")")
+			eq(second, first, where .. " fuel " .. fuelW .. ": the fare row after the second pass is the one after the first")
+			ok(m1 <= 1, where .. " fuel " .. fuelW .. ": the first pass placed the fare " .. m1 .. " times")
+			ok(m2 <= 1, where .. " fuel " .. fuelW .. ": the second pass placed the fare " .. m2 .. " times")
+			return first
+		end
+		-- the width at which a fresh strip first sends the fare to its own row
+		local boundary
+		for width = 0, 320 do
+			v.fareOwnRow, v.stripExtra = nil, 0
+			local done, _, first = look(width)
+			if done and first then boundary = width break end
+		end
+		ok(boundary ~= nil, name .. ": setup: the long fare needs a row of its own at some shard width")
+		if boundary then
+			-- a pixel each side, from a fresh strip and walking along (up, down, up) without resetting it
+			for _, width in ipairs({ boundary - 1, boundary, boundary + 1 }) do
+				v.fareOwnRow, v.stripExtra = nil, 0
+				check(width, name .. " fresh")
+			end
+			local rows = {}
+			for _, width in ipairs({ boundary - 1, boundary, boundary + 1, boundary, boundary - 1, boundary, boundary + 1 }) do
+				rows[#rows + 1] = check(width, name .. " walking") and 1 or 0
+			end
+			-- the walk over a pixel either way moves the row at most once each way, then it holds
+			local flips = 0
+			for i = 2, #rows do if rows[i] ~= rows[i - 1] then flips = flips + 1 end end
+			ok(flips <= 2, name .. ": a pixel either side of the boundary flips the row " .. flips .. " times: " .. table.concat(rows, ","))
+			-- a sweep over every width, up and then down, never changes the row more than once each way
+			v.fareOwnRow, v.stripExtra = nil, 0
+			local function sweep(from, to, step)
+				local last, changes = v.fareOwnRow and true or false, 0
+				for width = from, to, step do
+					local row = check(width, name .. " sweep")
+					if row ~= last then changes = changes + 1 last = row end
+				end
+				return changes
+			end
+			local up = sweep(0, boundary + 40, 1)
+			local down = sweep(boundary + 40, 0, -1)
+			ok(up <= 1, name .. ": widening the row's load changed the fare row " .. up .. " times")
+			ok(down <= 1, name .. ": narrowing it changed the fare row " .. down .. " times")
+		end
+		fare.ClearAllPoints = orig
+		T.clean(w)
+	end)
+end

@@ -203,7 +203,10 @@ local function fareRow(v, on)
 end
 
 -- The strip's widths follow its words: the word, the take on the right, the fare between.
-local function layStatus(v)
+-- again: 1 on the look after the crystal gave room back, 2 on the look after the fare moved row. The crystal yields only on the
+-- first look and the fare moves row only before the last one, so a layout pass ends after three looks at most, whatever the widths are.
+local FARE_BACK = 12 -- the fare leaves its own row only with this much room over its width (so a pixel either way cannot flip it)
+local function layStatus(v, again)
 	local s = v.status
 	local fuelW = s.fuel and N(s.fuel.w) or 34 -- (design 1 J) the shard words' width
 	-- (round 13, I18) the word with a little spare: the game draws it a touch wider than measured
@@ -330,27 +333,28 @@ local function layStatus(v)
 		s.gold:SetPoint("RIGHT", s.rides, "LEFT", -3, 0)
 	end
 	-- (arcane fx) the fare would still be cut short at its smallest size: the shard crystal gives its room back first
-	if fareOn and room < fmin and s.fuel and type(s.fuel.YieldCrystal) == "function" and s.fuel:YieldCrystal() then
-		return layStatus(v)
+	if not again and fareOn and room < fmin and s.fuel and type(s.fuel.YieldCrystal) == "function" and s.fuel:YieldCrystal() then
+		return layStatus(v, 1)
 	end
 	-- (text fit group 6) still too long for its room on two lines at the smallest size ("50s nach Feathermoon Stronghold" beside
 	-- a German shard count): the fare takes a row of its own under the strip, and back once row one holds it at its own size.
-	-- Never in a fight: the rows under the strip, the big button's slot with them, move by that row.
-	if not inCombat() then
+	-- Never in a fight: the rows under the strip, the big button's slot with them, move by that row. The row is decided once per
+	-- pass (the look after it, again = 2, never moves it), and it goes back only with FARE_BACK to spare: a band, not one edge.
+	if (again or 0) < 2 and not inCombat() then
 		if fareOn and two and twoNeed > room then
 			fareRow(v, true)
-			return layStatus(v)
-		elseif v.fareOwnRow and v.fare:IsShown() and room >= fw * 1.06 then
+			return layStatus(v, 2)
+		elseif v.fareOwnRow and v.fare:IsShown() and room >= math.ceil(fw * 1.06) + FARE_BACK then
 			fareRow(v, false)
-			return layStatus(v)
+			return layStatus(v, 2)
 		end
 	end
 	if v.fareOwnRow then
 		-- row one holds the word, the shards and the take: the take gives way as it does for the fare (the crystal first,
 		-- "(16)" for "today (16)", a smaller take, then the take on two lines)
 		local base = SLOT_W - 22 - ww - (fuelW + 8)
-		if base < rw + gw + 6 and s.fuel and type(s.fuel.YieldCrystal) == "function" and s.fuel:YieldCrystal() then
-			return layStatus(v)
+		if not again and base < rw + gw + 6 and s.fuel and type(s.fuel.YieldCrystal) == "function" and s.fuel:YieldCrystal() then
+			return layStatus(v, 1)
 		end
 		if short and base < rw + gw + 6 then
 			s.rides:SetText(short)
@@ -400,9 +404,9 @@ local function layStatus(v)
 	T.Fit(fs)
 	-- (text fit group 6) the game's own answer: still cut at its smallest size (a client font drawn larger than measured, a
 	-- word that will not break): its own row, out of a fight
-	if fareOn and not inCombat() and T.poppins == false and (fs.wuberText or ""):find("[\128-\255]") and Try(fs, "IsTruncated") == true then
+	if (again or 0) < 2 and fareOn and not inCombat() and T.poppins == false and (fs.wuberText or ""):find("[\128-\255]") and Try(fs, "IsTruncated") == true then
 		fareRow(v, true)
-		return layStatus(v)
+		return layStatus(v, 2)
 	end
 end
 
