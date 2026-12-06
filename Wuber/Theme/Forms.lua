@@ -394,20 +394,182 @@ function T.EdgeFade(view, opts)
 	return fd
 end
 
+-- (look 2.6, whole rows) What a list's rows are, for T.Scroll's snapping: the content's shown children and words, each as
+-- { top, bottom } in content units from the content's top. A frame that holds rows of its own (T.RowGroup: snapRows) gives
+-- its shown rows instead of itself; a frame that spans two or more rows stacked inside it (the card behind a list's rows) is only
+-- their backdrop and gives nothing; rows that overlap are one (the words and the count on one line).
+local function collectRows(c, view)
+	local ct = tonumber(Try(c, "GetTop"))
+	if not ct then return nil end
+	local atoms = {}
+	-- a row's extent is its own box and the words in it that spill out of it (a label that wraps to a second line under its
+	-- card's edge): a row is whole only when all its words are. A FontString's ink: its own box, and the lines that spill out of it (words drawn in the middle of a box that holds two lines)
+	local function ink(r)
+		local rt, rb = tonumber(Try(r, "GetTop")), tonumber(Try(r, "GetBottom"))
+		if not (rt and rb) then return nil end
+		local sh = tonumber(Try(r, "GetStringHeight"))
+		if sh and sh > rt - rb + 0.5 then
+			local pad = (sh - (rt - rb)) / 2
+			rt, rb = rt + pad, rb - pad
+		end
+		return rt, rb
+	end
+	local function reach(fr, depth, t, b)
+		local okK, kids = pcall(function() return { fr:GetChildren() } end)
+		for _, k in ipairs(okK and kids or {}) do
+			if Try(k, "IsShown") == true and depth < 5 then t, b = reach(k, depth + 1, t, b) end
+		end
+		local okR, regs = pcall(function() return { fr:GetRegions() } end)
+		for _, r in ipairs(okR and regs or {}) do
+			if Try(r, "GetObjectType") == "FontString" and Try(r, "IsShown") == true and tostring(Try(r, "GetText") or "") ~= "" then
+				local rt, rb = ink(r)
+				if rt then t, b = math.max(t, rt), math.min(b, rb) end
+			end
+		end
+		return t, b
+	end
+	local add
+	-- a card of two or more rows stacked in it (the riders who left, the ones who owe): its own rows are the rows
+	local function stacked(fr)
+		local okK, kids = pcall(function() return { fr:GetChildren() } end)
+		local spans = {}
+		for _, k in ipairs(okK and kids or {}) do
+			if Try(k, "IsShown") == true then
+				local kt, kb = tonumber(Try(k, "GetTop")), tonumber(Try(k, "GetBottom"))
+				if kt and kb and kt - kb >= 20 then spans[#spans + 1] = { kt, kb } end
+			end
+		end
+		table.sort(spans, function(a, b) return a[1] > b[1] end)
+		local n, floor = 0, nil
+		for _, sp in ipairs(spans) do
+			if not floor or sp[1] <= floor + 0.5 then n = n + 1 floor = sp[2] end
+		end
+		return n >= 2
+	end
+	-- a frame taller than the whole view (a card of several rows in a short window) cannot be whole in it: its own rows and words
+	-- are the rows then; so are a stacked card's when it is more than half the view (it would leave the view half empty
+	-- when it did not fit under what is above it)
+	local function addInside(fr, depth)
+		local okK, kids = pcall(function() return { fr:GetChildren() } end)
+		for _, k in ipairs(okK and kids or {}) do
+			if Try(k, "IsShown") == true then add(k, depth + 1) end
+		end
+		local okR, regs = pcall(function() return { fr:GetRegions() } end)
+		for _, r in ipairs(okR and regs or {}) do
+			if Try(r, "GetObjectType") == "FontString" and Try(r, "IsShown") == true and tostring(Try(r, "GetText") or "") ~= "" then add(r, depth + 1) end
+		end
+	end
+	function add(fr, depth)
+		depth = depth or 0
+		local t, b = tonumber(Try(fr, "GetTop")), tonumber(Try(fr, "GetBottom"))
+		if not (t and b and t - b > 1) then return end
+		if Try(fr, "GetObjectType") == "FontString" then
+			local rt, rb = ink(fr)
+			if rt then t, b = math.max(t, rt), math.min(b, rb) end
+		elseif (view or 0) > 1 and depth < 3 and (t - b > view + 0.5 or (t - b > view * 0.5 and stacked(fr))) then
+			addInside(fr, depth)
+			return
+		else
+			t, b = reach(fr, 0, t, b)
+		end
+		atoms[#atoms + 1] = { top = ct - t, bottom = ct - b }
+	end
+	local okC, kids = pcall(function() return { c:GetChildren() } end)
+	for _, f in ipairs(okC and kids or {}) do
+		if Try(f, "IsShown") == true then
+			if f.snapRows and type(f.rows) == "table" then
+				for _, row in ipairs(f.rows) do
+					if Try(row, "IsShown") == true then add(row) end
+				end
+			else
+				add(f)
+			end
+		end
+	end
+	local okR, regs = pcall(function() return { c:GetRegions() } end)
+	for _, r in ipairs(okR and regs or {}) do
+		if Try(r, "GetObjectType") == "FontString" and Try(r, "IsShown") == true and tostring(Try(r, "GetText") or "") ~= "" then add(r) end
+	end
+	local keep = {}
+	for i, a in ipairs(atoms) do
+		local inside = {}
+		for j, b in ipairs(atoms) do
+			if i ~= j and b.top >= a.top - 0.5 and b.bottom <= a.bottom + 0.5 then inside[#inside + 1] = b end
+		end
+		local backdrop = false
+		for _, b in ipairs(inside) do
+			for _, d in ipairs(inside) do
+				if b.bottom <= d.top + 0.5 and b ~= d then backdrop = true end
+			end
+		end
+		if not backdrop then keep[#keep + 1] = a end
+	end
+	return keep
+end
+
+-- sorted by top, overlapping ones joined
+local function joinRows(list)
+	local rows = {}
+	for _, r in ipairs(list or {}) do rows[#rows + 1] = { top = r.top, bottom = r.bottom } end
+	table.sort(rows, function(a, b) return a.top < b.top end)
+	local out = {}
+	for _, r in ipairs(rows) do
+		local last = out[#out]
+		if last and r.top < last.bottom - 0.5 then
+			last.bottom = math.max(last.bottom, r.bottom)
+		else
+			out[#out + 1] = r
+		end
+	end
+	return out
+end
+
 -- T.Scroll(parent, opts): a clipped area that scrolls its content with the mouse wheel (smoothly),
 -- with T.EdgeFade's soft edges (opts: EdgeFade's colour, size and lift).
 -- s.content (put things on it), s:SetContentHeight(h), s:ScrollTo(y, instant), s.offset, s.edgeFade.
+-- opts.snap = true (look 2.6, whole rows): a list that never shows a row cut at its bottom or its top edge. The view's clip
+-- (s.clip, inside s, which keeps its whole height) ends on the bottom of the last row that fits whole from the top
+-- (the few pixels left stay empty), the page rests at the top of a row, the wheel moves a row at a time, and the last row
+-- is always reachable. s:SetRows(list) gives the rows ({ top, bottom } from the content's top); s:Snap() reads them from
+-- the content (collectRows; a frame taller than the whole view, or a card of stacked rows over half of it, gives its own rows
+-- instead); SetRows(nil) is a plain list again.
+-- A row that is still taller than the view is cut, as it must be.
+-- Only the clip's own bottom edge moves (nothing is anchored to it, no frame moves or resizes), so it is as safe in a fight as out of it.
+local SNAP_MARGIN = 12 -- a row that starts this close to the page's top is whole at offset 0
 function T.Scroll(parent, opts)
 	local s = CreateFrame("Frame", nil, parent)
 	Try(s, "SetClipsChildren", true)
 	s:EnableMouseWheel(true)
-	local c = CreateFrame("Frame", nil, s)
+	local snapOn = opts and opts.snap and true or false
+	local clip = s
+	if snapOn then
+		clip = CreateFrame("Frame", nil, s)
+		clip:SetPoint("TOPLEFT", s, "TOPLEFT", 0, 0)
+		clip:SetPoint("BOTTOMRIGHT", s, "BOTTOMRIGHT", 0, 0)
+		Try(clip, "SetFrameLevel", tonumber(Try(s, "GetFrameLevel")) or 1)
+		Try(clip, "SetClipsChildren", true)
+		s.clip = clip
+	end
+	local c = CreateFrame("Frame", nil, clip)
 	c:SetPoint("TOPLEFT", s, "TOPLEFT", 0, 0)
 	c:SetPoint("RIGHT", s, "RIGHT", 0, 0)
 	c:SetHeight(10)
 	s.content = c
 	s.offset, s.target, s.max = 0, 0, 0
-	local fd = T.EdgeFade(s, { colour = opts and opts.colour, size = opts and opts.size, lift = opts and opts.lift, content = c })
+	local fd = T.EdgeFade(clip, { colour = opts and opts.colour, size = opts and opts.size, lift = opts and opts.lift, content = c,
+		source = snapOn and function() return s.offset, s.max end or nil })
+	s.edgeFade = fd -- (a snap list: the fade is also on s.clip, the frame that clips)
+	local rows, stops, maxStop, spare, fullSeen
+	local function fullH() return tonumber(Try(s, "GetHeight")) or 0 end
+	-- the clip's bottom edge: spare px above the view's own bottom (0: the whole view)
+	local function setSpare(n)
+		n = (n and n > 0.5) and n or 0
+		if n == spare then return end
+		spare = n
+		clip:ClearAllPoints()
+		clip:SetPoint("TOPLEFT", s, "TOPLEFT", 0, 0)
+		clip:SetPoint("BOTTOMRIGHT", s, "BOTTOMRIGHT", 0, n)
+	end
 	local function place(y)
 		s.offset = y
 		c:ClearAllPoints()
@@ -415,23 +577,129 @@ function T.Scroll(parent, opts)
 		c:SetPoint("RIGHT", s, "RIGHT", 0, 0)
 		pcall(fd.Update, fd)
 	end
+	-- the stops: where the page may rest (the top of a row; 0 for the first), and the last one worth reaching (from there the
+	-- last row is whole)
+	local function build(full)
+		stops = { 0 }
+		for _, r in ipairs(rows) do
+			if r.top > SNAP_MARGIN and r.top > stops[#stops] + 0.5 then stops[#stops + 1] = r.top end
+		end
+		local last = rows[#rows].bottom
+		local at = #stops
+		for i = 1, #stops do
+			if last - stops[i] <= full + 0.5 then at = i break end
+		end
+		maxStop = at
+		s.max = stops[at]
+	end
+	local function stopIndex(y)
+		local at = 1
+		for i = 1, maxStop do
+			if stops[i] <= y + 0.5 then at = i end
+		end
+		return at
+	end
+	-- the height of the whole rows that fit from the stop y; nil: no whole row fits (the first is taller than the view)
+	local function heightAt(y, full)
+		local h
+		for _, r in ipairs(rows) do
+			if r.top >= y - 0.5 then
+				if r.bottom - y <= full + 0.5 then h = r.bottom - y else break end
+			end
+		end
+		return h
+	end
+	local function fitView(y)
+		local full = fullH()
+		local h = heightAt(y, full)
+		setSpare(h and (full - h) or 0)
+	end
+	function s.Resnap(self)
+		if not (snapOn and rows and #rows > 0) then return end
+		local full = fullH()
+		if full <= 1 then return end
+		fullSeen = full
+		build(full)
+		local old = self.target
+		local y = stops[stopIndex(old)]
+		self.target = y
+		if math.abs(self.offset - old) < 0.5 then place(y) end
+		fitView(y)
+		pcall(fd.Update, fd)
+	end
+	function s.SetRows(self, list)
+		if not snapOn then return end
+		local was = rows ~= nil
+		rows = list and #list > 0 and joinRows(list) or nil
+		if rows then
+			self:Resnap()
+		elseif was then
+			stops, maxStop, fullSeen = nil, nil, nil
+			setSpare(0)
+			local view = fullH()
+			self.max = math.max(0, (tonumber(Try(c, "GetHeight")) or 0) - view)
+			if self.target > self.max then self:ScrollTo(self.max, true) end
+			pcall(fd.Update, fd)
+		end
+	end
+	-- the rows the list rests on now (a copy; nil with none)
+	function s.Rows(self)
+		if not rows then return nil end
+		local out = {}
+		for i, r in ipairs(rows) do out[i] = { top = r.top, bottom = r.bottom } end
+		return out
+	end
+	-- the offsets the page can rest at, top to last (nil: not resting on rows)
+	function s.Stops(self)
+		if not (rows and stops) then return nil end
+		local out = {}
+		for i = 1, maxStop do out[i] = stops[i] end
+		return out
+	end
+	function s.Snap(self)
+		local list = snapOn and collectRows(c, fullH())
+		self:SetRows(list)
+	end
 	function s.SetContentHeight(self, h)
 		h = math.max(1, tonumber(h) or 1)
 		c:SetHeight(h)
-		local view = tonumber(Try(self, "GetHeight")) or h
+		local view = fullH()
+		if view <= 0 then view = tonumber(Try(self, "GetHeight")) or h end
+		if rows then
+			self:Resnap()
+			return
+		end
 		self.max = math.max(0, h - view)
 		if self.target > self.max then self:ScrollTo(self.max, true) end
 		pcall(fd.Update, fd)
 	end
 	function s.ScrollTo(self, y, instant)
 		y = math.max(0, math.min(self.max or 0, tonumber(y) or 0))
+		if rows and stops then
+			-- the page rests at the top of a row: going down to the next one at or below y (so what was asked for shows), going up to
+			-- the one at or above it
+			local at = stopIndex(y)
+			if y > (self.target or 0) + 0.5 and stops[at] < y - 0.5 and at < maxStop then at = at + 1 end
+			y = stops[at]
+			fitView(y)
+		end
 		self.target = y
 		if instant then place(y) end
 	end
 	s:SetScript("OnMouseWheel", function(self, delta)
-		self:ScrollTo(self.target - (tonumber(delta) or 0) * 60)
+		local d = tonumber(delta) or 0
+		if rows and stops then
+			-- a row at a time: the next stop down, the one before up
+			if d ~= 0 then
+				local at = math.max(1, math.min(maxStop, stopIndex(self.target) + (d < 0 and 1 or -1)))
+				self:ScrollTo(stops[at])
+			end
+			return
+		end
+		self:ScrollTo(self.target - d * 60)
 	end)
 	s:SetScript("OnUpdate", function(self, elapsed)
+		if rows and fullH() ~= fullSeen then self:Resnap() end
 		if self.offset == self.target then return end
 		local k = math.min(1, (tonumber(elapsed) or 0) * 14)
 		local y = self.offset + (self.target - self.offset) * k
@@ -1218,6 +1486,7 @@ function T.RowGroup(parent, width, opts)
 	group:SetSize(width, 1)
 	for k, v in pairs(Group) do group[k] = v end
 	group.width, group.rows, group.height = width, {}, 0
+	group.snapRows = true -- (whole rows) a scroll list takes this card's rows as its rows, not the card
 	group.bg = T.Rounded(group, opts.colour or "card", T.CORNER.radius, "BACKGROUND", 0)
 	return group
 end

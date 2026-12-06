@@ -102,9 +102,10 @@ function D.FuelGauge(parent, w, h, px)
 	g:EnableMouse(true)
 	-- the one tooltip of the gauge (never a second): the count in words as its title, the translated count words
 	-- D.PaintFuel puts on the strip when there is no picture ("12 shards"), then what the count is made of
+	local function shardTip() return W.L["Soul Shards"] end -- (a tooltip's title: the kind the text fit coverage counts as self-sizing)
 	T.Tip(g, function()
 		local words = g.shardText
-		return type(words) == "string" and words ~= "" and words or W.L["Soul Shards"]
+		return type(words) == "string" and words ~= "" and words or shardTip()
 	end, function()
 		local _, _, tip = D.FuelInfo()
 		return tip
@@ -705,7 +706,8 @@ end
 local function buildMiddle(v)
 	-- (round 9 previews) lift 12: the rows sit 3 levels up; Earnings, Messages, Crew... open over the
 	-- console at its level + 20, and a higher fade showed through them
-	local sc = T.Scroll(v, { lift = 12 })
+	-- (look 2.6, whole rows) snap: the list ends on a whole row, never cut at its bottom edge (Draw.lua drawConsole gives it the rows)
+	local sc = T.Scroll(v, { lift = 12, snap = true })
 	sc:SetPoint("TOPLEFT", v, "TOPLEFT", 0, -(TOP_FIXED + (v.rowExtra or 0)))
 	sc:SetPoint("BOTTOMRIGHT", v, "BOTTOMRIGHT", 0, 0) -- (design 2) down to the body's bottom: no bar of its own
 	v.scroll = sc

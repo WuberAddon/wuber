@@ -151,6 +151,25 @@ return {
 			local scr = ctx.W.UI.drive and ctx.W.UI.drive.screens and ctx.W.UI.drive.screens.messages
 			return scr and scr.frame and scr.frame:IsShown() == true, "expected Messages screen to be shown"
 		end },
+	-- (whole rows) the rest of "Your business": below the console's first whole rows, reached by scrolling the list (tests/buttons/lib.lua)
+	{ id = "Blocked <Button> @Build.lua", on = "console_open",
+		does = "Opens the Blocked screen from the driver console.",
+		check = function(ctx)
+			local scr = ctx.W.UI.drive and ctx.W.UI.drive.screens and ctx.W.UI.drive.screens.blocked
+			return scr and scr.frame and scr.frame:IsShown() == true, "expected Blocked screen to be shown"
+		end },
+	{ id = "Earnings <Button> @Build.lua", on = "console_open",
+		does = "Opens the Earnings screen from the driver console.",
+		check = function(ctx)
+			local scr = ctx.W.UI.drive and ctx.W.UI.drive.screens and ctx.W.UI.drive.screens.earnings
+			return scr and scr.frame and scr.frame:IsShown() == true, "expected Earnings screen to be shown"
+		end },
+	{ id = "Customers <Button> @Build.lua", on = "console_open",
+		does = "Opens the Customers screen from the driver console.",
+		check = function(ctx)
+			local scr = ctx.W.UI.drive and ctx.W.UI.drive.screens and ctx.W.UI.drive.screens.customers
+			return scr and scr.frame and scr.frame:IsShown() == true, "expected Customers screen to be shown"
+		end },
 
 	-- Note sheet (probed on note)
 	{ id = "? <Frame> @Customers.lua", on = "note",

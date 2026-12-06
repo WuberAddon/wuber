@@ -1300,6 +1300,8 @@ local function drawConsole(v)
 	end
 	y = drawBusiness(v, y)
 	v.scroll:SetContentHeight(y + BUSINESS.foot)
+	-- (look 2.6, whole rows) the page ends on a whole row and rests at the top of one (the raid page too: its cue reads the clip's height)
+	v.scroll:Snap()
 end
 
 local function drawProvider(v)

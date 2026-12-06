@@ -97,8 +97,14 @@ test("ui.driver.raid: S6 folded: raiders below the edge show '+N more below'; a 
 	local bad = dofile(T.dir .. "/lib/listfade.lua")(H)(a, "raid folded")
 	eq(#bad, 0, "no hard-cut rows, no cut labels: " .. table.concat(bad, "; "))
 	-- tap it until every raider is in view
+	-- (whole rows) a tap brings the next hidden raider up to a row's top, so one can lie in view and still be under the pill's strip:
+	-- tap until none is below the edge and none is faded under the pill
+	local function allDrawn()
+		for i = 1, 6 do if v.rows[i]:GetAlpha() ~= 1 then return false end end
+		return rowsBelow(v, 6) == 0
+	end
 	for _ = 1, 8 do
-		if rowsBelow(v, 6) == 0 then break end
+		if allDrawn() then break end
 		a:clickOn(R.cue)
 		w:advance(1)
 	end
