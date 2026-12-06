@@ -12,7 +12,7 @@ local VALID_EVIDENCE = {
 
 test("b4 api world: ledger schema, honest evidence, and fake-game conformance", function()
 	local rows = assert(dofile(LEDGER_PATH))
-	ok(type(rows) == "table" and #rows == 88, "ledger has 88 rows")
+	ok(type(rows) == "table" and #rows == 89, "ledger has 89 rows")
 
 	local seen = {}
 	for i, row in ipairs(rows) do
