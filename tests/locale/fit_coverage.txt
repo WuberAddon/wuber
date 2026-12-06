@@ -1,8 +1,8 @@
 # The text fit gate's coverage ratchet (tests/locale/fit_slots_test.lua): the number of keys of the language files that are not
 # drawn in the layout sweep, not in a slot and not only used by a self-sizing kind (tooltip, chat line, paragraph, row).
 # The test fails when the count rises. Lower it when it falls. "drawn" lines: the keys the English sweep drew (written by
-# WUBER_FIT_LABELS=<a layout-check --collect-labels file> lua5.1 tests/run.lua "text fit coverage"). 3592 keys in all.
-count	1836
+# WUBER_FIT_LABELS=<a layout-check --collect-labels file> lua5.1 tests/run.lua "text fit coverage"). 3634 keys in all.
+count	1831
 drawn	%d Mage delivering
 drawn	%d Mages delivering
 drawn	%d Warlock
@@ -108,6 +108,7 @@ drawn	A bounty is a wish, not a payment. You still pay the driver's fare.
 drawn	A card with your last week, on your first login each Monday.
 drawn	A character on another account.
 drawn	A few seconds after you've paid.
+drawn	A new flat look for every badge, title and medal, and a Trophy shelf on Trips that shows how to earn the ones you don't have yet.
 drawn	A note with a Ride button when a favourite starts driving.
 drawn	A short hint on the Ride tab.
 drawn	A short line riders read on your row. Empty: none.
@@ -403,8 +404,11 @@ drawn	Riding
 drawn	Rose
 drawn	Running
 drawn	Save
+drawn	Scroll for more
+drawn	Scroll for your trips
 drawn	Search by name
 drawn	Search places (Undercity, Ratchet...)
+drawn	Search settings
 drawn	Search the Group Finder
 drawn	See my week
 drawn	See what your game supports.
@@ -432,6 +436,7 @@ drawn	Show ride passphrase
 drawn	Show sellers heard in chat (preview)
 drawn	Show the Clickers board
 drawn	Shown on the end-of-shift card.
+drawn	Skip
 drawn	Skip for now
 drawn	Skip requests that offer less than my price
 drawn	Some pages open out to two panes.
@@ -504,6 +509,7 @@ drawn	Trade %s after you arrive
 drawn	Try %s %s
 drawn	Try another word, like sound, invite or map.
 drawn	Two words you and the rider both see.
+drawn	Type %s
 drawn	Type %s, click Trade
 drawn	Typed commands: /wuber drive help
 drawn	Typing your own adverts in Trade? Put Wuber in them: other Wuber players' addons hear it and add you.
@@ -533,6 +539,7 @@ drawn	What happened?
 drawn	What riders see about you
 drawn	What's new in Wuber 2.4
 drawn	What's new in Wuber 2.5
+drawn	What's new in Wuber 2.6
 drawn	When riders wait
 drawn	Where I stand
 drawn	Where to get Wuber
@@ -542,6 +549,7 @@ drawn	Whisper word: %s · or the Wuber app
 drawn	Whispers and Wuber app requests.
 drawn	Whispers are the backup, so a driver may show a few seconds late. A driver's price comes only from that driver's own character.
 drawn	Whoever clicks first
+drawn	Why?
 drawn	Wide
 drawn	Wide pages
 drawn	Window size
@@ -549,6 +557,7 @@ drawn	World
 drawn	World Walker
 drawn	World map: best with the free OpenMap addon.
 drawn	Wuber %s · summons on demand · no website, no server. /wuber opens this app.
+drawn	Wuber Eats: Mages can deliver conjured water and food to other Wuber players for a small fee.
 drawn	Wuber Eats: on/off
 drawn	Wuber can whisper back once to a clear public request for a summon to your place. Settings, Driving, "Whisper back to public requests" turns it off.
 drawn	Wuber is a radio network. Drivers call out; every Wuber on your realm hears them.

@@ -89,6 +89,12 @@ notes["2.5.3"] = {
 	W.L["Wuber now asks your guild and group, in hidden messages, which drivers they know. Settings, Riding, \"Share drivers with my guild and group\" turns it off."],
 	W.L["Exit the game completely and start it again once: this update adds new files."],
 }
+notes["2.6.0"] = {
+	title = W.L["What's new in Wuber 2.6"],
+	W.L["A new flat look for every badge, title and medal, and a Trophy shelf on Trips that shows how to earn the ones you don't have yet."],
+	W.L["Wuber Eats: Mages can deliver conjured water and food to other Wuber players for a small fee."],
+	W.L["Exit the game completely and start it again once: this update adds new files."],
+}
 notes["2.4.2"] = notes["2.4.3"] -- the same card for a 2.4.2 build (no new words; 2.4.3 only fixes and polishes)
 end)
 

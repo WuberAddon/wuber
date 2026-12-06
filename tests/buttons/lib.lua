@@ -64,6 +64,26 @@ function Lib.screens(ctx)
 	return out
 end
 
+-- (speed) a gate walks the tour in parts, each in a world of its own (the shard plan spreads them). Some screens leave state
+-- behind that the later screens of one whole walk are seen in: finding_grouped (tests/layout/extra_screens.lua) stubs W.InGroup
+-- and W.InGroupWith and does not put them back, and with the screens after it the driver console's buttons stay hidden. A part
+-- that starts after such a screen first puts up that screen and every one after it up to its own (not checked), so each screen
+-- is checked in the state the whole walk gives it. (Found when the b4 and b20 gates were split, 5 Dec 2026: their parts were
+-- otherwise checked from a fresh world. The leak itself is left as it is: the photo tour walks the same way.)
+Lib.CARRY = { finding_grouped = true }
+
+-- part k of n of the tour's screens (in tour order, about the same number each), after the replay above;
+-- returns that part's screens and the whole list
+function Lib.part(ctx, k, n)
+	local all, mine = Lib.screens(ctx), {}
+	local lo, hi = math.floor((k - 1) * #all / n) + 1, math.floor(k * #all / n)
+	local from
+	for i = 1, lo - 1 do if Lib.CARRY[all[i].id] then from = from or i end end
+	if from then for i = from, lo - 1 do Lib.show(ctx, all[i]) end end
+	for i = lo, hi do mine[#mine + 1] = all[i] end
+	return mine, all
+end
+
 -- put the screen up the way the tour does; false (and why) when this screen can't be shown here
 function Lib.show(ctx, s, view)
 	local L, W, w = ctx.L, ctx.W, ctx.w

@@ -56,13 +56,47 @@ local function dbText(c)
 	return table.concat(out)
 end
 -- everything this window sent into the world so far (addon messages, whispers, chat lines, invites)
-local function sentBy(w, name)
+-- where each sent-log stands now, so a failure can name what was sent after it
+local SENT_LOGS = { "addonLog", "whispers", "chatPosts", "invites" }
+local function sentMarks(w)
+	local m = {}
+	for _, k in ipairs(SENT_LOGS) do m[k] = #(w[k] or {}) end
+	return m
+end
+-- Wuber's own guild and group ping (Net.GroupRoute: a Q or K on GUILD, PARTY or RAID, every few minutes with a random
+-- jitter) sent in the tick the check ended in: the tour holds W.SendRoute while it runs, so such a ping went out after
+-- the senders were put back, not from the check (where it lands depends on the C library's rand: Linux CI vs Windows)
+local function routePingAfter(k, e, endAt)
+	return k == "addonLog" and endAt and (e.at or 0) >= endAt
+		and (e.chatType == "GUILD" or e.chatType == "PARTY" or e.chatType == "RAID")
+		and type(e.text) == "string" and (e.text:find("^Q~") or e.text:find("^K~")) and true or false
+end
+local function sentDuring(w, name, marks, endAt)
 	local n = 0
-	for _, e in ipairs(w.addonLog or {}) do if e.from == name then n = n + 1 end end
-	for _, e in ipairs(w.whispers or {}) do if e.from == name then n = n + 1 end end
-	for _, e in ipairs(w.chatPosts or {}) do if e.from == name then n = n + 1 end end
-	for _, e in ipairs(w.invites or {}) do if e.from == name then n = n + 1 end end
+	for _, k in ipairs(SENT_LOGS) do
+		local log = w[k] or {}
+		for i = (marks[k] or 0) + 1, #log do
+			local e = log[i]
+			if e.from == name and not routePingAfter(k, e, endAt) then n = n + 1 end
+		end
+	end
 	return n
+end
+local function sentList(w, name, marks, endAt)
+	local out = {}
+	for _, k in ipairs(SENT_LOGS) do
+		local log = w[k] or {}
+		for i = (marks[k] or 0) + 1, #log do
+			local e = log[i]
+			if e.from == name and not routePingAfter(k, e, endAt) then
+				local bits = {}
+				for f, v in pairs(e) do if type(v) ~= "table" and type(v) ~= "function" then bits[#bits + 1] = f .. "=" .. tostring(v):sub(1, 80) end end
+				table.sort(bits)
+				out[#out + 1] = k .. "{" .. table.concat(bits, ", ") .. "}"
+			end
+		end
+	end
+	return #out == 0 and "none" or table.concat(out, " | ")
 end
 
 local function client(w, name)
@@ -183,96 +217,109 @@ test("lab auto coverage: each ported row has the layout screen's side, title and
 end)
 
 -- a real Auto check over the ported rows, in the fake game, at one window size
-test("lab auto coverage: a real Auto check over the ported rows ends, shoots every one in its views, with no Lua error and no error string", function()
-	local K = layoutKnown()
-	local w = newWorld()
-	w:addClient("Mia Runner", { spot = "Undercity", class = "WARLOCK" })
-	local c = client(w)
-	local L, W = c.ns.WuberLab, c.W
-	local rows = {}
-	for _, s in ipairs(L.AutoScreens()) do rows[s.id] = s end
-	local ids = {}
-	for _, id in ipairs(K.extras) do if rows[id] then ids[#ids + 1] = id end end
-	ok(#ids > 0, "no ported rows to run")
-	if #ids == 0 then return end
-	-- a Warlock in a guild (the New title card's Tell the guild pill shows only then), and the game's Screenshot() as lab_photo does
-	c.env.IsInGuild = function() return true end
-	c.env.Screenshot = function() c.env.C_Timer.After(0.2, function() c:fire("SCREENSHOT_SUCCEEDED") end) end
-	-- every ported row's need must say yes here: a typo'd module name must not leave a row out for good
-	local notMet = {}
-	for _, id in ipairs(ids) do
-		local s = rows[id]
-		if type(s.need) == "function" then
-			local okN, r = pcall(s.need, W)
-			if not okN or r ~= true then notMet[#notMet + 1] = id .. ": " .. tostring(r) end
+-- (speed) the ported rows in AUTO_PARTS parts, each its own Auto check in a world of its own, so the shard plan can spread them;
+-- together the parts run every ported row with the checks the single run made
+local AUTO_PARTS = 4
+for part = 1, AUTO_PARTS do
+	test("lab auto coverage: a real Auto check over the ported rows ends, shoots every one in its views, with no Lua error and no error string (part " .. part .. " of " .. AUTO_PARTS .. ")", function()
+		local K = layoutKnown()
+		local w = newWorld()
+		w:addClient("Mia Runner", { spot = "Undercity", class = "WARLOCK" })
+		local c = client(w)
+		local L, W = c.ns.WuberLab, c.W
+		local rows = {}
+		for _, s in ipairs(L.AutoScreens()) do rows[s.id] = s end
+		local ids = {}
+		for _, id in ipairs(K.extras) do if rows[id] then ids[#ids + 1] = id end end
+		ok(#ids > 0, "no ported rows to run")
+		if #ids == 0 then return end
+		-- this part's rows (the Auto check runs only them; a shot of another ported row is still no surprise: want below has all)
+		local allIds = ids
+		ids = {}
+		for i = math.floor((part - 1) * #allIds / AUTO_PARTS) + 1, math.floor(part * #allIds / AUTO_PARTS) do ids[#ids + 1] = allIds[i] end
+		if #ids == 0 then return end
+		-- a Warlock in a guild (the New title card's Tell the guild pill shows only then), and the game's Screenshot() as lab_photo does
+		c.env.IsInGuild = function() return true end
+		c.env.Screenshot = function() c.env.C_Timer.After(0.2, function() c:fire("SCREENSHOT_SUCCEEDED") end) end
+		-- every ported row's need must say yes here: a typo'd module name must not leave a row out for good
+		local notMet = {}
+		for _, id in ipairs(ids) do
+			local s = rows[id]
+			if type(s.need) == "function" then
+				local okN, r = pcall(s.need, W)
+				if not okN or r ~= true then notMet[#notMet + 1] = id .. ": " .. tostring(r) end
+			end
 		end
-	end
-	eq(#notMet, 0, #notMet .. " ported rows whose need is not met in the fake game: " .. list(notMet, " | "))
-	W.UI.Toggle(true)
-	w:advance(2)
-	-- the Drive log's per-hour counters (seen, open, rivals ...) are filled by the one-minute tick while the check runs: the longer
-	-- the check, the more a minute tick adds. They are time, not something a screen saved: left out of the compare.
-	local function noClock()
-		local lg = W.db.drive and W.db.drive.log
-		if type(lg) == "table" then for _, k in ipairs({ "seen", "open", "rivals", "wreq", "wdec" }) do if type(lg[k]) == "table" then lg[k] = {} end end end
-	end
-	noClock()
-	local before, sent, drivers, ride, db = dbText(c), sentBy(w, "Anita Lift"), W.drivers, W.ride, W.db
-	local sendTo, invite, toast, drivePlan = W.SendTo, W.Invite, W.UI.Toast, W.Drive.Plan
-	local started, why = L.AutoStart({ words = ids })
-	ok(started, "the Auto check started: " .. tostring(why))
-	if not started then return end
-	for _ = 1, 3000 do
-		if not L.AutoRunning() then break end
-		w:advance(1)
-	end
-	ok(not L.AutoRunning(), "the Auto check reached its end")
-	local last = L.lastAuto
-	ok(type(last) == "table", "the Auto check saved its result")
-	if type(last) ~= "table" then return end
-	eq(last.reason, nil, "the Auto check ended by itself (not stopped)")
-	local shot = {}
-	for _, s in ipairs(last.shots or {}) do shot[s.id .. "|" .. s.view] = true end
-	local skipped, problems = {}, {}
-	for _, r in ipairs(last.results or {}) do
-		local d = tostring(r.detail or "")
-		if r.kind == "screen" and r.status == "skip" then skipped[r.id .. "|" .. r.view] = d end
-		if d:find("^error") or d:find("the check itself broke", 1, true) then problems[#problems + 1] = r.id .. " " .. r.view .. " " .. r.kind .. ": " .. d:sub(1, 160) end
-	end
-	local want = {}
-	for _, id in ipairs(ids) do want[id] = true end
-	for _, id in ipairs(ids) do
-		local s, lay = rows[id], K.row[id]
-		for _, view in ipairs({ "folded", "unfolded" }) do
-			local planned = (view == "folded" and s.only ~= "unfolded") or (view == "unfolded" and (s.unfold or s.only == "unfolded"))
-			local key = id .. "|" .. view
-			if planned and not shot[key] then
-				-- a row may skip only for a reason it declares (s.declares: a list of the words that reason says)
-				local d = skipped[key]
-				if not d then
-					local okN, needWhy = false, nil
-					if type(s.need) == "function" then okN, needWhy = pcall(s.need, W) end
-					d = okN and type(needWhy) == "string" and needWhy or nil
-				end
-				local declared = false
-				for _, words in ipairs(type(s.declares) == "table" and s.declares or {}) do
-					if d and words ~= "" and d:find(words, 1, true) then declared = true end
-				end
-				if not declared then
-					problems[#problems + 1] = id .. " " .. view .. ": no shot" .. (d and (" (skipped: " .. d:sub(1, 160) .. ")") or " and no skip")
+		eq(#notMet, 0, #notMet .. " ported rows whose need is not met in the fake game: " .. list(notMet, " | "))
+		W.UI.Toggle(true)
+		w:advance(2)
+		-- the Drive log's per-hour counters (seen, open, rivals ...) are filled by the one-minute tick while the check runs: the longer
+		-- the check, the more a minute tick adds. They are time, not something a screen saved: left out of the compare.
+		local function noClock()
+			local lg = W.db.drive and W.db.drive.log
+			if type(lg) == "table" then for _, k in ipairs({ "seen", "open", "rivals", "wreq", "wdec" }) do if type(lg[k]) == "table" then lg[k] = {} end end end
+		end
+		noClock()
+		local before, drivers, ride, db = dbText(c), W.drivers, W.ride, W.db
+		local sentAt = sentMarks(w)
+		local sendTo, invite, toast, drivePlan = W.SendTo, W.Invite, W.UI.Toast, W.Drive.Plan
+		local started, why = L.AutoStart({ words = ids })
+		ok(started, "the Auto check started: " .. tostring(why))
+		if not started then return end
+		local endAt
+		for _ = 1, 3000 do
+			if not L.AutoRunning() then break end
+			endAt = w.time
+			w:advance(1)
+		end
+		ok(not L.AutoRunning(), "the Auto check reached its end")
+		local last = L.lastAuto
+		ok(type(last) == "table", "the Auto check saved its result")
+		if type(last) ~= "table" then return end
+		eq(last.reason, nil, "the Auto check ended by itself (not stopped)")
+		local shot = {}
+		for _, s in ipairs(last.shots or {}) do shot[s.id .. "|" .. s.view] = true end
+		local skipped, problems = {}, {}
+		for _, r in ipairs(last.results or {}) do
+			local d = tostring(r.detail or "")
+			if r.kind == "screen" and r.status == "skip" then skipped[r.id .. "|" .. r.view] = d end
+			if d:find("^error") or d:find("the check itself broke", 1, true) then problems[#problems + 1] = r.id .. " " .. r.view .. " " .. r.kind .. ": " .. d:sub(1, 160) end
+		end
+		local want = {}
+		for _, id in ipairs(allIds) do want[id] = true end
+		for _, id in ipairs(ids) do
+			local s, lay = rows[id], K.row[id]
+			for _, view in ipairs({ "folded", "unfolded" }) do
+				local planned = (view == "folded" and s.only ~= "unfolded") or (view == "unfolded" and (s.unfold or s.only == "unfolded"))
+				local key = id .. "|" .. view
+				if planned and not shot[key] then
+					-- a row may skip only for a reason it declares (s.declares: a list of the words that reason says)
+					local d = skipped[key]
+					if not d then
+						local okN, needWhy = false, nil
+						if type(s.need) == "function" then okN, needWhy = pcall(s.need, W) end
+						d = okN and type(needWhy) == "string" and needWhy or nil
+					end
+					local declared = false
+					for _, words in ipairs(type(s.declares) == "table" and s.declares or {}) do
+						if d and words ~= "" and d:find(words, 1, true) then declared = true end
+					end
+					if not declared then
+						problems[#problems + 1] = id .. " " .. view .. ": no shot" .. (d and (" (skipped: " .. d:sub(1, 160) .. ")") or " and no skip")
+					end
 				end
 			end
 		end
-	end
-	for _, s in ipairs(last.shots or {}) do
-		if not want[s.id] then problems[#problems + 1] = s.id .. " " .. s.view .. ": shot but not asked for (a word matched more than the ported ids)" end
-	end
-	eq(#problems, 0, #problems .. " problems: " .. list(problems, " | "))
-	-- nothing sent, nothing saved, every stub put back
-	eq(sentBy(w, "Anita Lift") - sent, 0, "messages, whispers, chat lines or invites sent during the Auto check")
-	noClock()
-	eq(dbText(c), before, "WuberDB after the Auto check")
-	ok(W.drivers == drivers and W.ride == ride and W.db == db, "W.drivers, W.ride and W.db are the same tables as before")
-	ok(W.SendTo == sendTo and W.Invite == invite and W.UI.Toast == toast and W.Drive.Plan == drivePlan, "the stubbed functions are back")
-	clean(w)
-end)
+		for _, s in ipairs(last.shots or {}) do
+			if not want[s.id] then problems[#problems + 1] = s.id .. " " .. s.view .. ": shot but not asked for (a word matched more than the ported ids)" end
+		end
+		eq(#problems, 0, #problems .. " problems: " .. list(problems, " | "))
+		-- nothing sent, nothing saved, every stub put back
+		eq(sentDuring(w, "Anita Lift", sentAt, endAt), 0, "messages, whispers, chat lines or invites sent during the Auto check: " .. sentList(w, "Anita Lift", sentAt, endAt))
+		noClock()
+		eq(dbText(c), before, "WuberDB after the Auto check")
+		ok(W.drivers == drivers and W.ride == ride and W.db == db, "W.drivers, W.ride and W.db are the same tables as before")
+		ok(W.SendTo == sendTo and W.Invite == invite and W.UI.Toast == toast and W.Drive.Plan == drivePlan, "the stubbed functions are back")
+		clean(w)
+	end)
+end
