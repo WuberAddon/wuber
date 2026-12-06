@@ -10,11 +10,12 @@
 --   NETK.{DRIVER_TTL,RIDE_TIMEOUT,QUEUE_SILENCE,RESEND_AFTER,BEACON_EVERY,BEACON_JITTER,BEACON_GAP,Q_QUIET,PING_GAP,ACCEPT_WINDOW,BURST,RATE,MAX_QUEUE,MAX_BYTES,MAX_INCOMING,INCOMING_MAX_AGE,RESTORE_MAX_AGE,MAX_PRICE,NOT_FOUND_WINDOW,SEEN_MAX,SEEN_KEEP}
 -- Internals: CHANNEL_KINDS, ENDED, KINDS, NETK, NET_HANDLERS, RANK, REASONS, STAGES, STAGE_ALIAS, STATES,
 --   STATE_LIMIT, WHISPER_TOO, addFilters, address, call, clamp, clock, copy, fb,
---   hasChannels, hideChannel, isOurChannel, localInt, myKey, netInt, now, pruneSeen,
+--   joinReady, hideChannel, isOurChannel, localInt, myKey, netInt, now, pruneSeen,
 --   rememberSeen, rideId, seenList, whisperedRecently, junkReply, lateHandler, netHandler; hook slot
 --   onJoined (set by Net.Beacons); accessor resetJoinTry
 -- Uses: (none)
--- Later: Net.Portal, Net.Raincheck, Net.Bounty, Drive.Rank (their `heard`, for kinds G, V, W, L)
+-- Later: Net.Portal, Net.Raincheck, Net.Bounty, Drive.Rank (their `heard`, for kinds G, V, W, L), Net.Outreach
+--   (W.ChannelBase: the game's channel names in every language)
 -- Events: listens (none); fires NETWORK
 -- Standalone: no
 -- Test: tests/net/base_test.lua
@@ -605,14 +606,91 @@ function Mod.channelPassword(refused)
 	end
 end
 
+-- The channel's number. A custom channel takes the lowest free number, and the game's own
+-- channels come in late: nothing at all for a few seconds after a fresh login (REC
+-- login.channels.fresh), Trade only on entering a city, everything again after a
+-- disconnect. A player saw Wuber take /1 and push General and Trade to /2 and /3 (5 Dec 2026),
+-- so we join only once one of the game's channels is in (or after a minute without any), and
+-- when one of them still ends up above ours we move ours past it.
+local GAME_CHANNELS = { general = true, trade = true, services = true, lookingforgroup = true,
+	localdefense = true, worlddefense = true, guildrecruitment = true }
+local JOIN_FALLBACK = 60 -- s with no game channel at all before we join anyway
+local SLOT_SWAPS = 40    -- swaps a session at most (another addon could keep moving channels)
+
+-- The joined channels but ours, by number: { index, game } (game: one of the game's own).
+local function otherChannels()
+	local out = {}
+	if type(GetChannelList) ~= "function" then return out end
+	local res = { pcall(GetChannelList) }
+	if not res[1] then return out end
+	for i = 2, #res, 3 do
+		local id, name = num(res[i]), str(res[i + 1])
+		if id and id > 0 and name and not isOurChannel(name) then
+			local base = type(W.ChannelBase) == "function" and W.ChannelBase(name) or name:lower():match("^(%a+)")
+			out[#out + 1] = { index = id, game = GAME_CHANNELS[base or ""] == true }
+		end
+	end
+	return out
+end
+
+-- Whether a join may go now: one of the game's own channels is in (so they keep their numbers),
+-- or none has come for a minute (the player may have left them all). No channel list: yes.
+local waitSince
+local function joinReady()
+	if type(GetChannelList) ~= "function" then return true end
+	for _, c in ipairs(otherChannels()) do
+		if c.game then waitSince = nil return true end
+	end
+	local t = now()
+	waitSince = waitSince or t
+	return t - waitSince >= JOIN_FALLBACK
+end
+
+-- When one of the game's channels has a number above ours, moves ours up one place at a time
+-- (C_ChatInfo.SwapChatChannelsByChannelIndex with the next channel up) until it is past them:
+-- every channel it passes (the game's, and any of the player's sitting between ours and the
+-- last of the game's) goes back one place, in its own order, to where it would be without us.
+-- Never moves ours past a channel of the player's that sits after the last of the game's.
+-- Without the swap nothing is done: leaving and joining again would take the same lowest free
+-- number.
+local slotSwaps, moving = 0, false
+local function keepAfterGame()
+	if moving then return end
+	local CI = C_ChatInfo
+	local swap = type(CI) == "table" and CI.SwapChatChannelsByChannelIndex
+	if type(swap) ~= "function" or slotSwaps >= SLOT_SWAPS then return end
+	if type(W.InCombat) == "function" and W.InCombat() then return end -- (the next update or the 10 s check)
+	local ours = W.ChannelIndex()
+	if not ours or ours <= 0 then return end
+	moving = true
+	for _ = 1, 10 do
+		local lastGame, nextUp
+		for _, c in ipairs(otherChannels()) do
+			if c.index > ours then
+				if c.game and (not lastGame or c.index > lastGame) then lastGame = c.index end
+				if not nextUp or c.index < nextUp then nextUp = c.index end
+			end
+		end
+		if not lastGame or slotSwaps >= SLOT_SWAPS then break end
+		slotSwaps = slotSwaps + 1
+		pcall(swap, ours, nextUp)
+		local moved = W.ChannelIndex()
+		if moved ~= nextUp then break end -- not done yet: look again at the game's next update
+		ours = moved
+	end
+	moving = false
+end
+
 -- Looks at the channel: hides it, notices joining or losing it (fires "NETWORK" with
--- true/false), and with tryJoin joins it when not in it (at most every 10 s). Returns
--- whether we are in it.
+-- true/false), keeps it after the game's channels, and with tryJoin joins it when not in it
+-- (at most every 10 s, and only once the game's channels are in). Returns whether we are in it.
 function W.CheckChannel(tryJoin)
 	if W.OnNetwork() then
 		hideChannel()
+		keepAfterGame()
 		if not wasOn then
 			wasOn = true
+			waitSince = nil
 			W.net.joined = true
 			W.net.locked = nil
 			fb.joinedAt, fb.echoAt = now(), nil
@@ -629,7 +707,7 @@ function W.CheckChannel(tryJoin)
 	end
 	-- after two failed joins (10 channels already?) ask only once a minute: a refused join
 	-- may print a line in chat each time
-	if tryJoin and now() - lastJoinTry >= (((W.net.joinFails or 0) >= 2) and 60 or 10) then
+	if tryJoin and joinReady() and now() - lastJoinTry >= (((W.net.joinFails or 0) >= 2) and 60 or 10) then
 		lastJoinTry = now()
 		local join = (type(JoinTemporaryChannel) == "function" and JoinTemporaryChannel)
 			or (type(JoinChannelByName) == "function" and JoinChannelByName) or nil
@@ -654,19 +732,11 @@ function W.CheckChannel(tryJoin)
 	return false
 end
 
--- Whether the game has put us in any channel yet (General, Trade...): we join after them
--- so they keep /1 and /2.
-local function hasChannels()
-	if type(GetChannelList) ~= "function" then return false end
-	local ok, first = pcall(GetChannelList)
-	return ok and plain(first) ~= nil
-end
-
 -- for the Net modules that load after this one (REFACTOR-MAP section 2)
 Mod.CHANNEL_KINDS, Mod.ENDED, Mod.KINDS, Mod.NETK, Mod.RANK, Mod.REASONS = CHANNEL_KINDS, ENDED, KINDS, NETK, RANK, REASONS
 Mod.STAGES, Mod.STAGE_ALIAS, Mod.STATES, Mod.STATE_LIMIT, Mod.WHISPER_TOO, Mod.addFilters = STAGES, STAGE_ALIAS, STATES, STATE_LIMIT, WHISPER_TOO, addFilters
 Mod.address, Mod.call, Mod.clamp, Mod.clock, Mod.copy, Mod.fb = address, call, clamp, clock, copy, fb
-Mod.hasChannels, Mod.hideChannel, Mod.isOurChannel, Mod.localInt, Mod.myKey, Mod.netInt = hasChannels, hideChannel, isOurChannel, localInt, myKey, netInt
+Mod.joinReady, Mod.hideChannel, Mod.isOurChannel, Mod.localInt, Mod.myKey, Mod.netInt = joinReady, hideChannel, isOurChannel, localInt, myKey, netInt
 Mod.now, Mod.pruneSeen, Mod.rememberSeen, Mod.rideId, Mod.seenList, Mod.whisperedRecently = now, pruneSeen, rememberSeen, rideId, seenList, whisperedRecently
 Mod.junkReply = junkReply
 function Mod.resetJoinTry() lastJoinTry = -100 end -- (Net.Discovery: the channel rejoin)

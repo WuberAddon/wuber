@@ -3348,6 +3348,36 @@ function World:sameCopy(a, b, cname)
 	return (a.channelCopy or "") == (b.channelCopy or "")
 end
 
+-- One of the game's own channels comes in later (Trade on entering a city, everything again after a
+-- disconnect): it takes the number it wants when free, else the lowest free one, and the list fires
+-- CHANNEL_UI_UPDATE. Returns the number it got.
+function World:gameChannelArrives(client, name, want)
+	local p = client.player
+	local used = {}
+	for _, c in ipairs(p.channels) do
+		if c.name:lower() == name:lower() then return c.index end
+		used[c.index] = true
+	end
+	local index = want
+	if not index or used[index] then index = 1 while used[index] do index = index + 1 end end
+	p.channels[#p.channels + 1] = { index = index, name = name }
+	table.sort(p.channels, function(a, b) return a.index < b.index end)
+	client:fire("CHANNEL_UI_UPDATE")
+	return index
+end
+
+-- Every channel goes (a disconnect or a bad loading screen), the game's own too; they come back by
+-- gameChannelArrives.
+function World:dropAllChannels(client)
+	local p = client.player
+	for _, c in ipairs(p.channels) do
+		local ch = self.channels[c.name:lower()]
+		if ch then ch.members[client] = nil end
+	end
+	p.channels = {}
+	client:fire("CHANNEL_UI_UPDATE")
+end
+
 -- A loading screen: custom channels may be lost
 function World:dropChannels(client)
 	local p = client.player
@@ -7157,10 +7187,15 @@ function World:addClient(name, opts)
 		-- (REC login.channels.fresh, login.pew.fresh) about 3 s later, in one frame: the game's channels
 		-- (CHANNEL_UI_UPDATE), then ZONE_CHANGED_NEW_AREA (32 of 34 logins in that order)
 		self:after(self.loginDelay, function()
+			-- a game channel whose number is taken (an addon joined its channel first) takes the lowest free
+			-- number, as the game does: a player saw General and Trade "slide down to /2 and /3" (5 Dec 2026)
 			local used = {}
 			for _, c in ipairs(p.channels) do used[c.index] = true end
 			for _, c in ipairs(gameChannels) do
-				if not used[c.index] then p.channels[#p.channels + 1] = { index = c.index, name = c.name, base = c.base, zoneID = c.zoneID } end
+				local index = c.index
+				if used[index] then index = 1 while used[index] do index = index + 1 end end
+				used[index] = true
+				p.channels[#p.channels + 1] = { index = index, name = c.name, base = c.base, zoneID = c.zoneID }
 			end
 			table.sort(p.channels, function(a, b) return a.index < b.index end)
 			if #gameChannels > 0 then client:fire("CHANNEL_UI_UPDATE") end
