@@ -56,7 +56,10 @@ function Mod.helpTitle(w, WIDE)
 	-- (2.6.0, text fit F5) the cards start under the title's REAL bottom (T.TextHeight: its lines at its drawn size), never
 	-- under a height that assumed one line: from the top 4 above the back arrow, or centred on the arrow 28 down
 	local shown = math.max(lines, N(Try(title, "GetNumLines")) or 1)
-	local bottom = lines > 2 and (8 + T.TextHeight(title, shown) + 6) or (28 + T.TextHeight(title, shown) / 2)
+	-- (a /reload with an older file list has no Theme/Stack.lua: the title's lines at its drawn size, by hand)
+	local titleH = T.TextHeight and T.TextHeight(title, shown)
+		or (shown * T.DrawnSize("heading") + (shown - 1) * T.Spacing("heading"))
+	local bottom = lines > 2 and (8 + titleH + 6) or (28 + titleH / 2)
 	top = math.max(top, math.ceil(bottom))
 	help.titleLines = lines
 	if top ~= WIDE.clipTop then

@@ -82,14 +82,14 @@ end
 
 -- stack:Add(region, o) -> region. o: gap (above it, 0), x (its own left offset), h (a number or function(region): its height),
 -- line (a label's room on one line, for a label whose box is taller than its words: it grows by its extra lines only).
-function Stack:Add(region, o)
+function Stack.Add(self, region, o)
 	o = o or {}
 	self.items[#self.items + 1] = { region = region, gap = tonumber(o.gap) or 0, x = o.x, h = o.h, line = o.line }
 	return region
 end
 
 -- stack:Layout() -> the distance from the edge to the last shown item's bottom. A hidden item takes no room.
-function Stack:Layout()
+function Stack.Layout(self)
 	local y = self.top
 	local first = true
 	for _, item in ipairs(self.items) do
@@ -111,6 +111,6 @@ function Stack:Layout()
 	return self.bottom
 end
 
-function Stack:Bottom() return self.bottom end
+function Stack.Bottom(self) return self.bottom end
 
 Mod.Stack = Stack

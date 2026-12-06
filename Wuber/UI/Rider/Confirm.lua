@@ -559,7 +559,12 @@ local function buildConfirm(body)
 		-- second line of "Nach Undercity beschwören" under the card below
 		-- (2.6.0, text fit F5) by its real lines at its drawn size (T.LineExtra), with no typed floor: what lies below starts at the
 		-- headline's real bottom
-		s.headExtra = math.ceil(T.LineExtra(card.headline))
+		if T.LineExtra then
+			s.headExtra = math.ceil(T.LineExtra(card.headline))
+		else -- (a /reload with an older file list has no Theme/Stack.lua: one line's step when it wrapped)
+			local px = card.headline.wuberPx or "title"
+			s.headExtra = card.headline.wuberWrapped and math.ceil(T.DrawnSize(px) + T.Spacing(px)) or 0
+		end
 		card.price:SetText(money(d.price))
 		local total = (N(d.price) or 0) + UI.TipFor(N(d.price) or 0, UI.TipPct())
 		local line, tip = s.savings(d, total)
