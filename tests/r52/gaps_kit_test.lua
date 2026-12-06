@@ -20,7 +20,7 @@ test("ui.kit: contract (registered, deps, header, public names) and the window n
 		["UI.DEFAULT_SCALE"] = "number", ["UI.PHONE"] = "table", ["UI.LIST_PAD"] = "number", ["UI.state"] = "table",
 		["UI.Duration"] = "function", ["UI.SummonWait"] = "function", ["UI.Ordinal"] = "function", ["UI.FillSaved"] = "function",
 		["UI.Prominence"] = "function", ["UI.Drivers"] = "function", ["UI.Driver"] = "function", ["UI.Ride"] = "function",
-		["UI.HabitLine"] = "function", ["UI.FitOrWrap"] = "function", ["UI.MayOpen"] = "function",
+		["UI.HabitLine"] = "function", ["UI.MayOpen"] = "function",
 	})
 	eq(W.UI.DEFAULT_SCALE, 1.15, "the default scale") -- Kit.lua:54
 	eq(W.UI.LIST_PAD, 14, "the list's inset")

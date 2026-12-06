@@ -78,29 +78,20 @@ local function buildCoach()
 	b.text:SetWidth(COACH_W - 32)
 	Try(b.text, "SetWordWrap", true)
 	Try(b.text, "SetMaxLines", 0)
-	b.next = T.Pill(host, W.L["Next"], "primary", 84, 28)
+	-- (text fit) as wide as the longer of its two words needs (the game's measure, the client's font too), 84 at least
+	local nextW = 84
+	for _, word in ipairs({ W.L["Next"], W.L["Got it"] }) do
+		nextW = math.max(nextW, math.min(120, math.ceil(N((T.FitWidth(nil, word, "sub", "medium"))) or 0) + 28))
+	end
+	b.next = T.Pill(host, W.L["Next"], "primary", nextW, 28)
 	b.next:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -12, 10)
 	b.skip = T.Pill(host, W.L["Skip tips"], "ghost", 90, 28)
 	b.skip:SetPoint("RIGHT", b.next, "LEFT", -4, 0)
 	b.skip.label:SetTextColor(T.RGB("muted"))
-	-- (language rounds) a pill whose words need more than its room (Spanish "Siguiente") was cut: Next grows to hold the
-	-- longest words it shows (84 px at least)
-	local function fitPill(p, words, w0, h0, most)
-		local lbl, need = p.label, 0
-		for _, t in ipairs(words) do
-			local m = T.MeasureText(t, lbl.wuberBase or "sub", lbl.wuberWeight)
-			if T.poppins == false then -- no Inter (Russian, Korean, Chinese): the game's own width
-				lbl:SetText(t)
-				m = math.max(m, N(T.TextWidth(lbl)) or 0)
-			end
-			need = math.max(need, m)
-		end
-		if need * 1.08 > w0 - h0 then p:SetWidth(math.min(most, math.ceil(need * 1.12) + h0 + 4)) end
-		p:SetLabel(words[1])
-	end
-	fitPill(b.next, { W.L["Next"], W.L["Got it"] }, 84, 28, 120)
-	-- (text fit group 6) and the box keeps it whole whenever the label changes (Next / Got it), the Skip tips pill beside it follows
+	-- (text fit) Next grows to hold the longest words it shows (Spanish "Siguiente", German "Verstanden"), 84 px at least: its box
+	-- keeps it whole whenever the label changes (Next / Got it), and the Skip tips pill beside it follows its edge
 	T.Box(b.next.label, b.next, { min = 84, max = 120, pad = 28, flow = true })
+	T.Reserve(b.next, { W.L["Next"], W.L["Got it"] })
 	-- (text fit) Skip tips ("Tipps überspringen" was cut to "Tipps üb..."): its box grows it to the left, at most to what
 	-- Next leaves on the card's bottom row (12 in from each edge, 4 between them); 90 px at least
 	T.Box(b.skip.label, b.skip, { min = 90, pad = 28, max = COACH_W - 24 - 4 - (N(b.next:GetWidth()) or 84) })

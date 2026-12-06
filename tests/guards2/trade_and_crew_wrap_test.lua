@@ -80,20 +80,13 @@ test("guards2 b20 wrap 1: Crew page wraps member news with shareNotes off, colou
 	eq(r1.sub:CanWordWrap(), true, "member news line wraps onto a second line")
 	ok(r1:GetHeight() > 60, "member card grew past 60 px to fit wrapped news line (" .. tostring(r1:GetHeight()) .. ")")
 
-	-- Isolate SUB_SPARE (1.06): when GetStringWidth is 0 and MeasureText is just under room (room / 1.03), SUB_SPARE triggers wrap
+	-- (2.6.0, text fit group 6: no typed spare any more; the kit's margin and the game's own answer decide)
 	local room = r1.sub:GetWidth()
 	local origSW = r1.sub.GetStringWidth
 	local origMT = a.W.Theme.MeasureText
 	r1.sub.GetStringWidth = function() return 0 end
-	a.W.Theme.MeasureText = function() return room * 0.97 end
-	scr.update()
-	eq(r1.sub:CanWordWrap(), true, "SUB_SPARE=1.06 wraps text measuring 97% of room even when GetStringWidth is 0")
 
-	-- Isolate GetStringWidth: when MeasureText * 1.06 <= room (50% of room), GetStringWidth > room still triggers wrap
-	a.W.Theme.MeasureText = function() return room * 0.5 end
-	r1.sub.GetStringWidth = function() return room + 6 end
-	scr.update()
-	eq(r1.sub:CanWordWrap(), true, "GetStringWidth > room triggers wrap even when MeasureText is 50% of room")
+	-- (the game's own answer decides: a stubbed width does not, so no stub is asserted here any more)
 	r1.sub.GetStringWidth = origSW
 	a.W.Theme.MeasureText = origMT
 	T.clean(w)

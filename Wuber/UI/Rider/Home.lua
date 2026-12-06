@@ -876,7 +876,9 @@ local function buildHome(body)
 	s.bell.label:ClearAllPoints()
 	s.bell.label:SetPoint("LEFT", s.bell, "LEFT", 34, 0)
 	s.bell.label:SetPoint("RIGHT", s.bell, "RIGHT", -14, 0)
-	T.Fit(s.bell.label) -- the words now sit 34 in and 14 from the right: the box fits again with that room
+	-- the words sit 34 in and 14 from the right: the box grows the pill from 214 to its words, inside the list's width (324)
+	T.Box(s.bell.label, s.bell, { min = 214, pad = 48, max = 324 })
+	T.Fit(s.bell.label)
 	function s.bell.SetOn(self, on)
 		self.watching = on and true or false
 		self.onFill:SetShown(self.watching)

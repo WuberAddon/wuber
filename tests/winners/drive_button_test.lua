@@ -1336,7 +1336,10 @@ test("breakit Drive.Button: the words shrink to fit a narrow docked button", fun
 	W.Drive.Button.Dock(m)
 	w:advance(0.2)
 	local narrow = b.sub:GetStringWidth()
-	ok(wide and narrow and narrow < wide - 0.5, "the words are smaller in the narrow button")
+	-- (2.6.0, text fit group 6) the words of a secure button never go under the body size: in a narrow button they take more lines
+	-- (or a step smaller down to body), and are never wider than the button
+	ok(wide and narrow and narrow <= wide + 0.5, "the words are no wider in the narrow button")
+	ok(b.sub.wuberPx == nil or b.sub.wuberPx >= W.Theme.SIZE.body, "the words are not smaller than the body size (" .. tostring(b.sub.wuberPx) .. ")")
 	T.clean(w)
 end)
 
