@@ -273,6 +273,7 @@ function UI.BuildTrips(body)
 	lv.title = T.Text(lv, "title", "white", "LEFT", "bold")
 	lv.title:SetPoint("TOPLEFT", lv, "TOPLEFT", 106, -24)
 	lv.title:SetWidth(INNER - 124)
+	T.FitOrWrap(lv.title) -- (text fit) a step smaller first; a name still too long takes two lines (placed by the level's paint)
 	lv.bar = T.Bar(lv, INNER - 126, 8, "accent")
 	lv.bar:SetPoint("TOPLEFT", lv, "TOPLEFT", 106, -54)
 	lv.sub = T.Text(lv, "sub", "muted", "LEFT", "regular")
@@ -469,6 +470,17 @@ local function fillLevel(st)
 	local look = T.TIER[tier] or T.TIER[0]
 	local name = type(W.TierName) == "function" and S(call(W.TierName, tier)) or look.name
 	lv.title:SetText(tier >= 1 and W.Lf("%s Rider", name) or W.L["New rider"])
+	-- (text fit) a title on two lines starts higher, and the bar and the line under it follow its real bottom (one line: the
+	-- places as always)
+	local two = lv.title.wuberWrapped == true
+	local titleY = two and 12 or 24
+	local barY = two and math.max(54, math.ceil(titleY + math.max(N(T.TextHeight and T.TextHeight(lv.title)) or 0, N(lv.title:GetStringHeight()) or 0) + 4)) or 54
+	lv.title:ClearAllPoints()
+	lv.title:SetPoint("TOPLEFT", lv, "TOPLEFT", 106, -titleY)
+	lv.bar:ClearAllPoints()
+	lv.bar:SetPoint("TOPLEFT", lv, "TOPLEFT", 106, -barY)
+	lv.sub:ClearAllPoints()
+	lv.sub:SetPoint("TOPLEFT", lv, "TOPLEFT", 106, -(barY + 16))
 	local rideText = W.Plural(rides, "%s ride", "%s rides")
 	if nextAt then
 		local need = math.max(0, nextAt - rides)

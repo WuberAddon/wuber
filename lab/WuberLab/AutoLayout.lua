@@ -533,7 +533,8 @@ screen({ id = "confirm_dial_zeppelin", side = "rider", unfold = true,
 		local fs = dial.verdict
 		local said = fs.wuberText or ""
 		if not said:find("costs nothing, about", 1, true) then return "the verdict is: " .. said end
-		if ((dial.extra or 0) > 0) ~= (fs.wuberWrapped == true) then
+		-- (text fit) dial.drop: the verdict moved under the side lines, room that is not a verdict line
+				if ((dial.extra or 0) - (dial.drop or 0) > 0) ~= (fs.wuberWrapped == true) then
 			return "the verdict at " .. tostring(fs.wuberPx) .. " px has room for the wrong number of lines (extra "
 				.. tostring(dial.extra) .. "): " .. said
 		end

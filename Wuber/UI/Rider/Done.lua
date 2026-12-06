@@ -258,7 +258,10 @@ local function buildDone(body)
 	-- before them. Centred while it fits; a longer one moves left; one longer than the room goes on a second line,
 	-- every word kept (the row is 40 high and the portal starts 20 under it: two lines of 18 fit).
 	function s.centreTop()
-		local need = T.MeasureText(S(s.title.wuberText) or "", "heading", "bold")
+		-- (text fit) the game's own width of the words (the larger of it and Inter's table: a Chinese or Russian client's font
+		-- draws them wider than the table says, and the line was cut)
+		local need = T.FitWidth and ((N(T.FitWidth(s.title, S(s.title.wuberText) or "")) or 0) / T.FIT.margin)
+			or T.MeasureText(S(s.title.wuberText) or "", "heading", "bold")
 		-- (folded: at least the cog and the x; the cog is still hidden when this runs on the way in from the pay screen)
 		local room = UI.HeadRoom and N(UI.HeadRoom()) or 0
 		if room > 0 then room = math.max(room, N(UI.HeadRoom("plain")) or 0) end
@@ -267,8 +270,18 @@ local function buildDone(body)
 		local tw = math.min(right - 56, math.ceil(need * 1.06) + 2)
 		s.title:SetWidth(tw)
 		-- the row grows with the words: n lines of the heading size plus their spacing (40 for one)
-		local n = math.max(1, T.ParaLines(S(s.title.wuberText) or "", "heading", "bold", tw))
+		local n = math.max(1, T.ParaLines(S(s.title.wuberText) or "", "heading", "bold", tw), N(Try(s.title, "GetNumLines")) or 1)
 		top:SetHeight(math.max(40, n * T.DrawnSize("heading") + (n - 1) * T.Spacing("heading")))
+		-- (text fit) a title the client's font draws taller (two lines in Chinese, Russian, Korean) keeps clear of the crest on
+		-- the card's top edge: the card moves down by what the words' real bottom passes it (English: never)
+		local rowH = N(top:GetHeight()) or 40
+		local realH = math.max(N(Try(s.title, "GetStringHeight")) or 0, n * T.DrawnSize("heading") + (n - 1) * T.Spacing("heading"))
+		local base = s.rateY or 112
+		local drop = math.max(0, math.ceil(18 + rowH / 2 + realH / 2 + 4 - (base - (av:IsShown() and 34 or 0))))
+		if drop > 0 then
+			rate:ClearAllPoints()
+			rate:SetPoint("TOP", f, "TOP", 0, -(base + drop))
+		end
 		local left = math.max(0, math.min((INNER - (w + 56)) / 2, right - (w + 56)))
 		badge:ClearAllPoints()
 		badge:SetPoint("LEFT", top, "LEFT", left, 0)
@@ -337,6 +350,7 @@ local function buildDone(body)
 			rate:SetHeight(math.max(96, (s.unpaidText.paraH or 60) + 48))
 			rate:ClearAllPoints()
 			rate:SetPoint("TOP", f, "TOP", 0, -88)
+			s.rateY = 88
 			s.habit:Hide()
 			sp:Hide()
 			fp:Hide()
@@ -346,6 +360,7 @@ local function buildDone(body)
 		rate:SetHeight(198)
 		rate:ClearAllPoints()
 		rate:SetPoint("TOP", f, "TOP", 0, -112)
+		s.rateY = 112
 		-- what was really paid (the tip included) when the trade said so, else the fare
 		local paid = rv.raw and N(rv.raw.paid)
 		paid = (paid and paid > 0) and paid or rv.price

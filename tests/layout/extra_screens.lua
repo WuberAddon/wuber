@@ -467,7 +467,8 @@ function X.install(L, W)
 				local want = W.Lf("The zeppelin costs nothing, about %s slower", "\1")
 				local pre, post = want:match("^(.-)\1(.*)$")
 				if not (pre and said:sub(1, #pre) == pre and (post == "" or said:sub(-#post) == post)) then return "the verdict is: " .. said end
-				if ((dial.extra or 0) > 0) ~= (fs.wuberWrapped == true) then
+				-- (text fit) dial.drop: the verdict moved under the side lines, room that is not a verdict line
+				if ((dial.extra or 0) - (dial.drop or 0) > 0) ~= (fs.wuberWrapped == true) then
 					return "the verdict at " .. tostring(fs.wuberPx) .. " px has room for the wrong number of lines (extra "
 						.. tostring(dial.extra) .. "): " .. said
 				end
