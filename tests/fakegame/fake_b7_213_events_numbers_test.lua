@@ -18,7 +18,6 @@ local DYNAMIC = { "CAN_LOCAL_WHISPER_TARGET_RESPONSE", "CLUB_ADDED", "CLUB_REMOV
 -- Known to the fake, asked for by Wuber, fired by no helper of the fake (only by a test's own c:fire). Each line: why.
 local NEVER_FIRED = {
 	ZONE_CHANGED_INDOORS = "the fake's moves fire ZONE_CHANGED and ZONE_CHANGED_NEW_AREA only; it has no indoor/outdoor state",
-	TRADE_PLAYER_ITEM_CHANGED = "the fake's trade puts no item on the player's own side",
 	TRADE_UPDATE = "not seen in the one recorded trade (fga f notes); the fake's trade helpers do not fire it",
 	UI_ERROR_MESSAGE = "no fake action fails with a red error line (a cast out of range, a full group)",
 	DISPLAY_SIZE_CHANGED = "the fake's screen size is fixed when a client is made",

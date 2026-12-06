@@ -31,6 +31,26 @@ local K = E.K
 E.ART_RIM = {
 	{ pat = "[/\\]fx[/\\]portal_loop", side = 4 / 128 },
 }
+-- (2.6.0 look, plan 3.1; text fit group 4) the art is an obstacle for text too: no words are drawn over a picture (art
+-- never carries words, text anchors to it by its edges). The pictures by their files: the portal (portal, portal_still,
+-- ms_portal, the fx portal sheets), the crest, the badges, and every flipbook host (a sheet under Media/fx). Kind "art".
+E.ART = {
+	"[/\\]Media[/\\]portal", "[/\\]Media[/\\]ms_portal", "[/\\]Media[/\\]crest", "[/\\]Media[/\\]badge", "[/\\]Media[/\\]fx[/\\]",
+}
+-- not pictures: a one-shot burst (FX/Effects.lua) plays for a second or two over whatever is on screen and is gone: its
+-- sprites (parts.tga's glow, ring, sparks and coins, the turning rays and runes) and the milestone burst's sheet (the
+-- 2 s celebration on the milestone pop's disc, under the pop's own words). The portal sheets stay pictures.
+E.ART_NOT = { "[/\\]fx[/\\]parts", "[/\\]fx[/\\]rays", "[/\\]fx[/\\]runes", "[/\\]fx[/\\]milestone" }
+function E.isArt(path)
+	path = tostring(path or "")
+	for _, pat in ipairs(E.ART_NOT) do
+		if path:find(pat) then return false end
+	end
+	for _, pat in ipairs(E.ART) do
+		if path:find(pat) then return true end
+	end
+	return false
+end
 
 ---------------------------------------------------------------------------
 -- Who made a widget
@@ -249,7 +269,7 @@ function E.scan(c)
 	local order = {}
 	for i, o in ipairs(c.widgets) do order[o] = i end
 	local up = c.env.UIParent
-	local out = { texts = {}, boxes = {}, controls = {}, screen = box(H.rect(up)), up = up }
+	local out = { texts = {}, boxes = {}, controls = {}, art = {}, screen = box(H.rect(up)), up = up }
 	local boxed = {}
 	for _, obj in ipairs(c.widgets) do
 		local s = S[obj]
@@ -271,6 +291,19 @@ function E.scan(c)
 								end
 							end
 						elseif ot == "Texture" then
+							-- a picture (E.ART): an obstacle for every text but its own frame's, wherever it is drawn
+							if E.isArt(s.texture) then
+								local ar = box(r)
+								for _, rim in ipairs(E.ART_RIM) do
+									if tostring(s.texture):find(rim.pat) then
+										local dw, dh = (ar.r - ar.l) * rim.side, (ar.t - ar.b) * rim.side
+										ar = { l = ar.l + dw, b = ar.b + dh, r = ar.r - dw, t = ar.t - dh }
+										break
+									end
+								end
+								out.art[#out.art + 1] = { obj = obj, frame = s.parent, rect = ar, root = rootOf(obj, up), clip = clipOf(obj),
+									path = tostring(s.texture) }
+							end
 							-- a frame filled by its own solid textures (one, or a 3-slice) is a box
 							local f = s.parent
 							if f and (s.texture or s.color) and a * texAlpha(s) >= K.SOLID then
@@ -566,6 +599,20 @@ function E.check(c, opts)
 				else
 					add(out, "under", textName(t), ("partly under %s (%.0f x %.0f)"):format(boxName(cv.box), cv.w, cv.h),
 						E.nameOf(t.obj) .. " under " .. E.nameOf(cv.box.frame))
+				end
+			end
+		end
+	end
+	-- (plan 3.1) a text over a picture (E.ART): the art is an obstacle, whatever is drawn above (a text in the picture's own
+	-- frame, or a frame inside it, is the picture's: a flipbook host with a caption of its own is not this)
+	for _, t in ipairs(shown) do
+		for _, a in ipairs(sc.art) do
+			local av = clipTo(a.rect, a.clip)
+			if av and a.root == t.root and not (a.frame and isAncestor(a.frame, t.obj)) then
+				local w, h = inter(t.vis, av)
+				if w > K.UNDER and h > K.UNDER then
+					local file = a.path:match("([^/\\]+)$") or a.path
+					add(out, "art", textName(t), ("over the picture %s (%.0f x %.0f)"):format(file, w, h), E.nameOf(t.obj) .. " over " .. file)
 				end
 			end
 		end

@@ -160,6 +160,8 @@ local function draw(con)
 	y = line(con, con.feeLabel, signed and WORDS.fee or nil, y)
 	if signed and type(con.fee.Sync) == "function" then con.fee:Sync() end
 	y = place(con, con.fee, signed, y)
+	-- (UI.Eats.Handover) the hand-over of an accepted order fills console.handover: shown and sized there, else hidden
+	if type(Eats.DrawHandover) == "function" then Eats.DrawHandover(con.handover, con.width - 2 * PAD) end
 	-- (UI.Eats.Shop) the Mage's offers fill console.offer: shown and sized there, hidden when there are none
 	if type(Eats.DrawOffers) == "function" then Eats.DrawOffers(con.offer, con.width - 2 * PAD) end
 	-- (the holders keep their place under the fee; a later screen shows and sizes them)
