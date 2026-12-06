@@ -440,10 +440,8 @@ syncSummary = function()
 		T.Lines(head, 2)
 	end
 	head:SetText(headText)
-	if head.wuberWrapped then
-		local px = head.wuberPx or "heading"
-		rowsTop = math.max(ROW.top, 22 + 2 * T.DrawnSize(px) + T.Spacing(px) + 6)
-	end
+	-- (2.6.0, text fit F5) the rows start under the head's real bottom (its lines at its drawn size), however many it takes
+	rowsTop = math.max(ROW.top, math.ceil(22 + T.TextHeight(head) + 6))
 	for i, row in ipairs(summary.rows) do
 		row:ClearAllPoints()
 		row:SetPoint("TOPLEFT", summary, "TOPLEFT", PAD, -(rowsTop + (i - 1) * (ROW.h + ROW.gap)))
