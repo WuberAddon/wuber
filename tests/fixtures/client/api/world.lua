@@ -888,4 +888,14 @@ return {
 		build = nil,
 		game = "trade_item: place item in trade slot and read GetTradePlayerItemLink",
 	},
+	{
+		name = "GetNumGuildMembers",
+		calls = 2,
+		first = "Wuber/Eats/Titles.lua:114",
+		fake = "not modelled: tests/harness.lua has no GetNumGuildMembers, so Titles.lua's type() check skips guild titles offline (tests/eats/titles_test.lua stubs it with 2, 2)",
+		evidence = "borrowed",
+		source = "two WoW Forever addons call GetNumGuildMembers(): ForeverPlusPlus 1.8.0 Lib/Players.lua:327 and Lib/Units.lua:155 (first return as the roster size) and ForeverLayerHop 0.2.1 ForeverLayerHop_Visual.lua:667 (second return as the online count); not in tests/harness.lua",
+		build = nil,
+		game = "guild_titles: in a guild, read GetNumGuildMembers (total, online) against the guild roster",
+	},
 }
