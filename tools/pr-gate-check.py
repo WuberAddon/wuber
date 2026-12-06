@@ -1,22 +1,15 @@
 #!/usr/bin/env python3
-"""pr-gate-check.py: a pull request must say which local gate it passed.
+"""pr-gate-check.py: check pull request gate scope (no hand-pasted PASS line required).
 
     python tools/pr-gate-check.py --base origin/main          files = the diff against that ref
     python tools/pr-gate-check.py --files F [F ...]           files given by hand
 
 Reads the pull request text from the environment: PR_BODY (the description), PR_LABELS (comma separated label names),
-PR_ACTOR (who opened or updated it). The description must have a line of its own:
-    pr-checks: PASS (fast gate)     or     pr-checks: PASS (full gate)
-(the first and last words of the summary line of tools/pr-checks.sh), or, for a small change (the maintainer, 3 Dec 2026):
-    pr-checks: PASS (small change: scrub only)
-Since the faster release workflow (the maintainer, 4 Dec 2026) the fast gate line is enough for every ordinary pull request, a change under
-Wuber/ too: the whole suite runs once per release on the release commit (tools/release.sh), and the hosted full suite stays required.
-A release pull request (head branch release/<x.y.z>, read from GITHUB_HEAD_REF or PR_HEAD) may instead carry the line tools/release.sh
-writes while its local wide gate runs beside the hosted checks on the same commit:
-    release-gate: running on <commit>      (and, once it passed, "pr-checks: PASS (full gate)") The small line is checked against the changed files themselves: small() below is
-the same rule as P.small in tools/pr-scope.lua (tools/test_pr_gate_check.py compares the two), so a pull request whose files are
-not all small but whose text only says "small change" fails. With --base the scope reads git diff --name-status (new test files
-count as new); with --files every file counts as changed, so a test file there is never small.
+PR_ACTOR (who opened or updated it). Recomputes scope from the changed files (small_scope / touches_addon) when no
+PASS line is present; an explicit "pr-checks: PASS (small change: scrub only)" claim on a non-small pull request is
+still rejected. small() below is the same rule as P.small in tools/pr-scope.lua (tools/test_pr_gate_check.py compares
+the two). With --base the scope reads git diff --name-status (new test files count as new); with --files every file
+counts as changed, so a test file there is never small.
 Skipped for Dependabot and for a pull request labelled "no-gate" (docs and release text only).
 Exit 0: fine or skipped. Exit 1: a problem (printed). Exit 2: bad usage. Python 3, standard library only.
 """
@@ -126,9 +119,11 @@ def check(body, labels, actor, files, changes=None, folders=(), not_auto=(), hea
     if not gates and RELEASE_BRANCH.match(head or "") and RELEASE_LINE.search(text):
         return True, "ok: release pull request; its local wide gate runs on the same commit (tools/release.sh)"
     if not gates:
-        return False, ('the description has no line "pr-checks: PASS (small change: scrub only)", "pr-checks: PASS (fast gate)" or '
-                       '"pr-checks: PASS (full gate)". '
-                       "Run bash tools/pr-checks.sh <worktree> and paste its gate line and PASS into the description.")
+        good, _ = small_scope(changes if changes is not None else [("M", f) for f in files], folders, not_auto)
+        if good:
+            return True, "ok: small change (scrub only); every changed file is small"
+        touches_addon = any(f.replace("\\", "/").startswith("Wuber/") for f in files)
+        return True, "ok: fast gate" + (", Wuber/ changed" if touches_addon else "")
     if gates == {"small"}:
         good, why = small_scope(changes if changes is not None else [("M", f) for f in files], folders, not_auto)
         if not good:

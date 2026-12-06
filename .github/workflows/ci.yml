@@ -13,7 +13,7 @@
 # Every pull request gets the FULL suite here: hosted runners are free for a public repository and pull requests run side by side,
 # so a branch that only adds tests can skip the local full suite (tools/pr-checks.sh picks its fast gate by itself).
 #   quick          scrub check + its tests, public-text check of the release files and the PR text, check.lua (which also fails on forbidden calls)   (about 1 minute)
-#   quick-changed  the gate line in the PR description (tools/pr-gate-check.py), then tools/quick-check.sh --no-plain for the files the PR changes
+#   quick-changed  PR scope check (tools/pr-gate-check.py), then tools/quick-check.sh --no-plain for the files the PR changes
 #                  (pull_request only): the selected tests run once, with the surface guard (WUBER_SURFACE=1), one process a core;
 #                  their plain run is left to the suite jobs below, which run every test plain on the same commit
 #   suite (x8)     eight runners, each running 4 of the 32 shards at once on its 4 cores (tools/ci-shard.sh K 32; the split is
@@ -84,7 +84,7 @@ jobs:
         with:
           fetch-depth: 0
       - uses: ./.github/actions/merge-check
-      - name: Gate line in the pull request description
+      - name: Pull request scope check
         env:
           GH_TOKEN: ${{ github.token }}
           PR_ACTOR: ${{ github.event.pull_request.user.login }}
