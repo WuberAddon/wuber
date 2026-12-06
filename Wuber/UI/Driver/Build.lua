@@ -185,11 +185,37 @@ local function layStatus(v)
 	local ww = math.ceil(textW(s.word) * 1.06) + 1
 	s.word:SetWidth(ww)
 	ww = ww + (s.pioneerShift or 0) -- a Pioneer's badge before the dot takes room too
-	local function spare(fs) return math.ceil(textW(fs) * 1.06) + 1 end
+	-- (text fit, rows that flow) in another language in Inter (German, French, Spanish, Portuguese) every part of the strip is
+	-- measured as the game draws it, with the kit's margin (T.FitWidth); English keeps its widths as they were. The client's
+	-- own font (Russian, Korean, Chinese) keeps the strip as it was: its line is too tall for the fare's two lines, and its room
+	-- is only settled once the strip may grow a row of its own (text fit group 6)
+	local foreign = W.Locale and W.Locale.Active and W.Locale.Active() and T.poppins ~= false and type(T.FitWidth) == "function"
+	local function spare(fs)
+		if foreign and fs.wuberBase then
+			local ok, n = pcall(T.FitWidth, fs, fs.wuberText or S(fs:GetText()) or "")
+			if ok and tonumber(n) and tonumber(n) > 0 then return math.ceil(tonumber(n)) + 1 end
+		end
+		return math.ceil(textW(fs) * 1.06) + 1
+	end
 	-- (round 9) measured at the size asked for (a fitted label is smaller), plus 5 left, 16 for the
 	-- chevron and a spare 3; then the words fit the room by size (T.Fit), never "..."
 	local fs = v.fare.text
-	local fw = ((T.poppins ~= false and fs.wuberBase) and math.ceil(T.MeasureText(fs.wuberText or "", fs.wuberBase, fs.wuberWeight)) or textW(fs)) + 24
+	-- (text fit, rows that flow) in another language in Inter the fare's words are measured as the game draws them, with the
+	-- kit's margin (T.FitWidth); else by the font table as before, with the old 6% spare where it had one (spare). size: a
+	-- T.SIZE name or number.
+	local game = foreign and fs.wuberBase ~= nil
+	local canFit = fs.wuberBase ~= nil and (game or T.poppins ~= false)
+	local function need(text, size)
+		text = text or ""
+		local px = (type(size) == "number" and size) or (size and T.SIZE[size]) or fs.wuberBase
+		if game then
+			local ok, n = pcall(T.FitWidth, fs, text)
+			if ok and tonumber(n) then return tonumber(n) * px / fs.wuberBase end
+		end
+		return T.MeasureText(text, px, fs.wuberWeight)
+	end
+	local spareK = game and 1 or 1.06
+	local fw = (canFit and math.ceil(need(fs.wuberText)) or textW(fs)) + 24
 	-- (round 13, I18) when the fare would not fit at its own size, "today (16)" says only "(16)"
 	-- (its tooltip says Today): '50s to Orgrimmar' was cut at 'Orgrim...'
 	local rides = S(s.rides:GetText()) or ""
@@ -206,9 +232,9 @@ local function layStatus(v)
 	local room = SLOT_W - 22 - ww - (fuelW + 8) - (rw + gw + 6)
 	-- (round 30) a badge and a full day's take (or a long price) left the fare less than its smallest size
 	-- needs: "50s to Thunder B...". Then the take gives up size first (down to 11), never its words.
-	local fmin = math.ceil(T.MeasureText(fs.wuberText or "", fs.wuberMin or fs.wuberBase or "body", fs.wuberWeight) * 1.06) + 24
+	local fmin = math.ceil(need(fs.wuberText, fs.wuberMin or fs.wuberBase or "body") * spareK) + 24
 	local gpxStep = 1 -- the take steps down the scale: heading, body, sub, caption
-	if fareOn and (fs.wuberBase and T.poppins ~= false) and room < fmin then
+	if fareOn and canFit and room < fmin then
 		while gpxStep < #GOLD_STEPS and room < fmin do
 			gpxStep = gpxStep + 1
 			pcall(T.SetFont, s.gold, GOLD_STEPS[gpxStep], "bold")
@@ -221,19 +247,19 @@ local function layStatus(v)
 		room = SLOT_W - 22 - ww - (fuelW + 8) - (rw + gw + 6)
 	end
 	-- still short of its smallest size: the fare takes two lines at that size (the strip is tall enough)
-	local two = fareOn and (fs.wuberBase and T.poppins ~= false) and room < fmin
+	local two = fareOn and canFit and room < fmin
 	if two and not fs.wuberLines then
 		fs.wuberMin = nil
 		pcall(T.SetFont, fs, "caption", fs.wuberWeight)
 		fs.wuberLines = 2
 		fs:SetHeight(STRIP_H)
-		fw = math.ceil(T.MeasureText(fs.wuberText or "", "caption", fs.wuberWeight)) + 24
+		fw = math.ceil(need(fs.wuberText, "caption")) + 24
 	elseif not two and fs.wuberLines then
 		fs.wuberLines = nil
 		fs.wuberMin = T.SIZE.caption
 		pcall(T.SetFont, fs, "body", fs.wuberWeight)
 		pcall(fs.SetWordWrap, fs, false)
-		fw = math.ceil(T.MeasureText(fs.wuberText or "", fs.wuberBase, fs.wuberWeight)) + 24
+		fw = math.ceil(need(fs.wuberText)) + 24
 	end
 	-- (2.4 fix round, HUNT-130) two lines must still hold the longest line: in a fight the pill had less room than
 	-- "Booty Bay" needs at the smallest size, and the game cut it. The pill grows to the best split's width instead.
@@ -246,10 +272,10 @@ local function layStatus(v)
 		for cut = 0, math.max(0, #words - 1) do
 			local left = table.concat(words, " ", 1, cut)
 			local right = table.concat(words, " ", cut + 1)
-			local wid = math.max(left ~= "" and T.MeasureText(left, "caption", fs.wuberWeight) or 0, T.MeasureText(right, "caption", fs.wuberWeight))
+			local wid = math.max(left ~= "" and need(left, "caption") or 0, need(right, "caption"))
 			if not best or wid < best then best = wid end
 		end
-		twoNeed = math.ceil((best or 0) * 1.06) + 1 + 21
+		twoNeed = math.ceil((best or 0) * spareK) + 1 + 21
 		fw = math.min(fw, math.max(60, room))
 	end
 	local stack = two and twoNeed > room
@@ -589,21 +615,16 @@ local function buildControls(v)
 		{ v.pause, { W.L["Pause"], W.L["Resume"] } },
 		{ v.advert, { W.L["Advertise"], W.L["Advertise!"], W.Lf("Advert %dm", 15), W.L["In combat"], W.L["No channel"] } },
 	}
-	if type(T.FitWidth) == "function" then
-		local need, sum, total = {}, 0, 3 * w
+	if type(T.FitWidth) == "function" and type(T.FlowShare) == "function" then
+		local need, total = {}, 3 * w
 		for i, row in ipairs(words) do
 			local most = 0
 			for _, t in ipairs(row[2]) do most = math.max(most, tonumber((T.FitWidth(row[1].label, t))) or 0) end
 			need[i] = math.ceil(most) + PILL_H
-			sum = sum + need[i]
 		end
-		local order, left = { 1, 2, 3 }, total
-		table.sort(order, function(a, b) return need[a] < need[b] end)
-		for k, i in ipairs(order) do
-			local width = sum <= total and (need[i] + (total - sum) / 3) or math.min(need[i], left / (4 - k))
-			left = left - math.floor(width)
-			words[i][1]:SetWidth(math.floor(width))
-		end
+		-- (rows that flow) T.FlowShare: each its need and the rest evenly; too narrow, the small needs first
+		local widths = T.FlowShare(need, total)
+		for i = 1, 3 do words[i][1]:SetWidth(widths[i]) end
 		if not rowFits(v, words) then
 			local half = math.floor((SLOT_W - 8) / 2)
 			v.open:SetWidth(SLOT_W)
