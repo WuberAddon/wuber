@@ -98,10 +98,10 @@ test("f6 english 3: no per-site cure is left in Wuber/: no wuberSpare, no UI.Fit
 	eq(#bad, 0, table.concat(bad, "\n  "))
 end)
 
-test("f6 english 4: the text fit known list only shrinks: 95 lines at most, its header says so, and its lines are 2.6.1 work", function()
+test("f6 english 4: the text fit known list only shrinks: 93 lines at most, its header says so, and its lines are 2.6.1 work", function()
 	-- (2.6.0) the list held 1101 lines before text fit group 6; this is the most it may ever hold again. Never raise it: a fix that
 	-- empties lines lowers it in the same pull request.
-	local MOST = 95
+	local MOST = 93
 	local K = dofile(H.root .. "/tests/locale/fit_known.lua")
 	local n = 0
 	for _, part in ipairs({ "sweep", "slots" }) do

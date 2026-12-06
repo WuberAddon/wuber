@@ -63,8 +63,6 @@ return {
 			["blocked_full/folded | Screens.lua:234(Tokens.lua) why | under"] = "under: partly under Messages.lua:649(Widgets.lua) btn \"Разблокиро~\" (38 x 19) ('you left without paying last~')",
 			["blocked_full/folded | Messages.lua:649(Tokens.lua) label | overlap"] = "overlap: overlaps Screens.lua:234(Tokens.lua) why \"you left without paying last~\" (18 x 12) ('Разблокировать')",
 			["inflight/folded | Home.lua:404(Tokens.lua) label | clipped"] = "clipped: cut by its view Home.lua:895 Frame (bottom by 8) ('Закрепить 50s')",
-			["gf_console_still/unfolded | Build.lua:771(Tokens.lua) text | clipped"] = "clipped: cut by its view Build.lua:738(Forms.lua) scroll (bottom by 15) ('Вы закрыты')",
-			["simple_menu/folded | Rows.lua:389 Button | covered"] = "covered: button covered at its centre by Sheets.lua:549(Forms.lua) card ('')",
 		},
 		koKR = {
 			["console_open/unfolded | Earnings.lua:1072(Tokens.lua) sub | cut"] = "cut: cut short ('...') ('칸을 누르세요')",

@@ -2135,6 +2135,72 @@ def flatfx_preview(path):
     return path
 
 
+# ---------------------------------------------------------------------------
+# The soul shard (2.6.0): Media/soulshard.tga, the maintainer's design C, a still picture in colour
+# ---------------------------------------------------------------------------
+
+SHARD_BOX = 16  # the design's own box: 16 x 16 units, x to the right, y down (already flipped)
+SHARD_OUTLINE = [(7, 1), (3, 4), (4, 10), (9, 15), (13, 12), (12, 6)]
+SHARD_FACETS = [  # painted in this order
+    ([(7, 1), (12, 6), (8, 8)], "ff86f1"),
+    ([(7, 1), (3, 4), (4, 10), (8, 8)], "d62fc4"),
+    ([(12, 6), (13, 12), (9, 15), (8, 8)], "6e0f6a"),
+    ([(8, 8), (4, 10), (9, 15)], "a3189a"),
+]
+
+
+def soulshard(px=64):
+    """Media/soulshard.tga: the soul shard, design C (a glow, the outline, four facets, a highlight), drawn from the
+    16-unit design at px/16 pixels a unit (supersampled), transparent outside. Colour art, not a tintable white glyph."""
+    ss = 8
+    n = px * ss
+    u = n / float(SHARD_BOX)
+    def pt(p):
+        return (p[0] * u, p[1] * u)
+    def layer():
+        return Image.new("RGBA", (n, n), (0, 0, 0, 0))
+    out = layer()
+    # 1. glow: a circle at (8, 8), radius 8, #ff4fe6 at 55% in the middle, easing to 0% at the edge of the box.
+    # r is measured exactly (0 in the middle, 1 at radius 8 units): Image.radial_gradient reaches only ~181/255 at
+    # the inscribed circle, so the old ramp stopped at ~16% there and the disc mask cut it into a hard-edged disc.
+    # The alpha holds full strength out to r = 0.45 (behind the crystal) and then falls with a smoothstep, so it
+    # reaches 0 with no step and no kink: a haze, not a disc. Straight alpha; the RGB stays #ff4fe6 throughout.
+    import numpy as np
+    yy, xx = np.mgrid[0:n, 0:n]
+    r = np.hypot(xx + 0.5 - n / 2.0, yy + 0.5 - n / 2.0) / (n / 2.0)
+    t = np.clip((r - 0.45) / 0.55, 0.0, 1.0)
+    glow_a = Image.fromarray(np.round(255 * 0.55 * (1 - t * t * (3 - 2 * t))).astype(np.uint8), "L")
+    glow = Image.new("RGBA", (n, n), hexrgb("ff4fe6") + (0,))
+    glow.putalpha(glow_a)
+    out = Image.alpha_composite(out, glow)
+    # 2. outline: the polygon, no fill, #1a0418, 1.2 wide, round joins
+    ol = layer()
+    d = ImageDraw.Draw(ol)
+    pts = [pt(p) for p in SHARD_OUTLINE]
+    w = 1.2 * u
+    ink = hexrgb("1a0418") + (255,)
+    d.line(pts + [pts[0]], fill=ink, width=int(round(w)))
+    for x, y in pts:  # the round joins
+        d.ellipse([x - w / 2, y - w / 2, x + w / 2, y + w / 2], fill=ink)
+    out = Image.alpha_composite(out, ol)
+    # 3. facets
+    for poly, colour in SHARD_FACETS:
+        fl = layer()
+        ImageDraw.Draw(fl).polygon([pt(p) for p in poly], fill=hexrgb(colour) + (255,))
+        out = Image.alpha_composite(out, fl)
+    # 4. highlight: (7.4, 2.6) to (10, 5.6), #ffe6fb, 1 wide, round caps
+    hl = layer()
+    d = ImageDraw.Draw(hl)
+    a, b = pt((7.4, 2.6)), pt((10, 5.6))
+    w = 1.0 * u
+    white = hexrgb("ffe6fb") + (255,)
+    d.line([a, b], fill=white, width=int(round(w)))
+    for x, y in (a, b):
+        d.ellipse([x - w / 2, y - w / 2, x + w / 2, y + w / 2], fill=white)
+    out = Image.alpha_composite(out, hl)
+    return bleed(out.reduce(ss))
+
+
 TEXTURES = [
     ("rounded", rounded),
     ("rounded_edge", rounded_edge),  # 2.6.0: the flat cards' 1 px edge
@@ -2197,6 +2263,7 @@ TEXTURES = [
     ("phone_glyph", phone_glyph),
     ("chevron", chevron_glyph),
     ("click", click_glyph),  # the Clickers tab
+    ("soulshard", soulshard),  # 2.6.0: the soul shard picture, design C (still; the turning sheet is Media/fx/soulshard)
 ] + PHONE_TEXTURES + FLATFX_TEXTURES  # 2.6.0: the flat phone emblems and the flat effects
 
 

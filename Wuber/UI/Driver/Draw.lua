@@ -124,14 +124,12 @@ end
 function D.PaintFuel(g)
 	if type(g) ~= "table" or not g.num then return end
 	local n, colour = D.FuelInfo()
-	-- (arcane fx) the soul-shard crystal beside the count while a Warlock is open and not paused, out of combat.
-	-- (2.4.9) the automatic pause (crew not complete, away, in an instance, on a flight) is a pause too
-	if type(g.SetCrystal) == "function" then
-		g:SetCrystal(n ~= nil and IsWarlock() and IsOpen() and not IsPaused() and dr("AutoPauseReason") == nil
-			and not inCombat())
-	end
-	-- (design 1 J) the count in words, white; red only when it warns; an unknown count shows nothing
-	g:SetShards(n and W.Plural(n, "%d shard", "%d shards") or "", colour == "red" and "red" or "white")
+	-- (2.6.0) the soul shard picture is the count's label, in every state (open, paused, fighting, any role) and at every
+	-- effects setting: the number and the picture, no word "shards" in the strip. The words ("12 shards") are the gauge's
+	-- tooltip, and the strip's text when the picture cannot be made. An unknown count shows nothing.
+	if type(g.SetCrystal) == "function" then g:SetCrystal(n ~= nil) end
+	-- the count white; red only when it warns
+	g:SetShards(n and W.Plural(n, "%d shard", "%d shards") or "", colour == "red" and "red" or "white", n and tostring(n) or nil)
 	g.colour = n and colour or "off"
 end
 

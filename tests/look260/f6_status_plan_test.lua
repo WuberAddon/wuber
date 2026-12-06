@@ -18,25 +18,25 @@ local function planner()
 	return w, c.W.Mod("UI.Driver.Build").planStatus
 end
 
--- typed widths: the shard count 36 wide, 60 with its crystal (o.crystal == false: no crystal), "today (16)" 70 and "(16)" 30 (24 at the
+-- typed widths: the shard count 60 wide with its picture (the picture is its label: it never gives way), "today (16)" 70 and "(16)" 30 (24 at the
 -- smallest size), the take 60, 50, 44 and 40 down the sizes, the fare 150 at its own size (159 with the first rung's spare),
 -- 120 at its smallest and 90 on two lines
 local function widths(room, o)
 	o = o or {}
-	local m = { strip = 340, wordW = 50, room = room, fuel = o.crystal == false and 36 or 60, crystal = o.crystal == false and 0 or 24,
+	local m = { strip = 340, wordW = 50, room = room, fuel = 60,
 		rides = { full = 70, short = 30, small = 24 }, gold = { 60, 50, 44, 40 } }
 	if o.noShort then m.rides.short, m.rides.small = nil, 56 end
 	if o.fare ~= false then m.fare = { w = 150, own = 159, min = 120, two = 90, cut = o.cut } end
 	return m
 end
--- a plan in a line: crystal, the take's words, its size, the fare's lines, the take on two lines, the fare's own row
+-- a plan in a line: the take's words, its size, the fare's lines, the take on two lines, the fare's own row
 local function line(p)
-	return table.concat({ p.crystal and "crystal" or "bare", p.rides, tostring(p.gold), tostring(p.fareLines or "-"),
+	return table.concat({ p.rides, tostring(p.gold), tostring(p.fareLines or "-"),
 		p.stacked and "stacked" or "flat", p.fareRow and "row" or "strip" }, " ")
 end
 -- the room the plan leaves the fare in row one
 local function fareRoom(m, p)
-	return m.room - (m.fuel + 8) + (p.crystal and 0 or m.crystal) - p.take
+	return m.room - (m.fuel + 8) - p.take
 end
 
 test("f6 status plan 1: the ladder: at each boundary width the strip gives way by one rung, and a pixel more keeps the rung before", function()
@@ -45,17 +45,13 @@ test("f6 status plan 1: the ladder: at each boundary width the strip gives way b
 	if type(plan) ~= "function" then T.clean(w) return end
 	-- { the least room for the rung, the rung }: by the widths above
 	local rungs = {
-		{ 363, "crystal full 1 1 flat strip" },  -- nothing gives way
-		{ 284, "crystal short 1 1 flat strip" }, -- "(16)" for "today (16)"
-		{ 274, "crystal short 2 1 flat strip" }, -- the take a size smaller
-		{ 268, "crystal short 3 1 flat strip" },
-		{ 264, "crystal short 4 1 flat strip" },
-		{ 260, "bare short 1 1 flat strip" },    -- the crystal gone, the take its own size again
-		{ 250, "bare short 2 1 flat strip" },
-		{ 244, "bare short 3 1 flat strip" },
-		{ 240, "bare short 4 1 flat strip" },
-		{ 210, "bare short 4 2 flat strip" },    -- the fare on two lines
-		{ 177, "bare short 4 2 stacked strip" }, -- the take on two lines too
+		{ 363, "full 1 1 flat strip" },  -- nothing gives way
+		{ 284, "short 1 1 flat strip" }, -- "(16)" for "today (16)"
+		{ 274, "short 2 1 flat strip" }, -- the take a size smaller
+		{ 268, "short 3 1 flat strip" },
+		{ 264, "short 4 1 flat strip" },
+		{ 234, "short 4 2 flat strip" }, -- the fare on two lines (the shard picture keeps its room at every rung)
+		{ 201, "short 4 2 stacked strip" }, -- the take on two lines too
 	}
 	for i, r in ipairs(rungs) do
 		local m = widths(r[1])
@@ -64,11 +60,11 @@ test("f6 status plan 1: the ladder: at each boundary width the strip gives way b
 		ok(p.fareW <= fareRoom(m, p), "room " .. r[1] .. ": the fare (" .. tostring(p.fareW) .. ") is no wider than the room the take leaves (" .. fareRoom(m, p) .. ")")
 		ok(p.fareW >= (p.fareLines == 2 and m.fare.two or m.fare.min), "room " .. r[1] .. ": the fare has the room its lines need: " .. tostring(p.fareW))
 		local below = plan(widths(r[1] - 1), nil, false)
-		eq(line(below), rungs[i + 1] and rungs[i + 1][2] or "crystal short 1 1 flat row", "room " .. (r[1] - 1) .. ": a pixel less is the next rung")
+		eq(line(below), rungs[i + 1] and rungs[i + 1][2] or "short 1 1 flat row", "room " .. (r[1] - 1) .. ": a pixel less is the next rung")
 	end
 	-- no rung holds it: its own row, one line at its own size, and row one keeps only what it must give (the take's "(16)")
-	local p = plan(widths(176), nil, false)
-	eq(p.fareRow, true, "room 176: no rung holds the fare: its own row")
+	local p = plan(widths(200), nil, false)
+	eq(p.fareRow, true, "room 200: no rung holds the fare: its own row")
 	eq(p.fareLines, 1, "in its own row: one line")
 	eq(p.fareW, 150, "in its own row: as wide as its words")
 	T.clean(w)
@@ -77,8 +73,8 @@ end)
 test("f6 status plan 2: the fare's row follows the widths alone: the same plan whatever the last paint had and however often it is asked, one edge", function()
 	local w, plan = planner()
 	if type(plan) ~= "function" then eq(type(plan), "function", "Build.planStatus is shared") T.clean(w) return end
-	for _, o in ipairs({ {}, { crystal = false }, { noShort = true }, { crystal = false, noShort = true } }) do
-		local what = (o.crystal == false and "no crystal" or "crystal") .. (o.noShort and ", no short form" or "")
+	for _, o in ipairs({ {}, { noShort = true } }) do
+		local what = o.noShort and "no short form" or "short form"
 		local edge
 		for room = 0, 420 do
 			local m = widths(room, o)
@@ -96,12 +92,6 @@ test("f6 status plan 2: the fare's row follows the widths alone: the same plan w
 			if edge then eq(fresh.fareRow, false, what .. ", room " .. room .. ": wider than the edge (" .. edge .. "), in the strip") end
 		end
 		ok(edge ~= nil and edge > 0, what .. ": the fare has its own row under " .. tostring(edge) .. " and the strip from there")
-		-- crystal or not, the edge is the same: the crystal gives way long before the row does
-		if o.crystal == false then
-			local with = { noShort = o.noShort }
-			eq(plan(widths(edge, with), nil, false).fareRow, false, what .. ": with the crystal the edge is the same (in the strip at " .. edge .. ")")
-			eq(plan(widths(edge - 1, with), nil, false).fareRow, true, what .. ": with the crystal the edge is the same (its row at " .. (edge - 1) .. ")")
-		end
 	end
 	T.clean(w)
 end)
@@ -125,13 +115,13 @@ test("f6 status plan 3: a fight moves nothing, a hidden fare has no row, and wor
 	end
 	-- a hidden fare asks nothing of row one: the take keeps its words and its size at every width
 	for room = 0, 420, 7 do
-		eq(line(plan(widths(room, { fare = false }), nil, false)), "crystal full 1 - flat strip", "a hidden fare, room " .. room .. ": nothing gives way")
+		eq(line(plan(widths(room, { fare = false }), nil, false)), "full 1 - flat strip", "a hidden fare, room " .. room .. ": nothing gives way")
 	end
 	-- with the fare in its own row, row one gives way only as far as its own parts need, by the same ladder
-	eq(line(plan(widths(300, { cut = true }), nil, false)), "crystal full 1 1 flat row", "its own row, room for all of row one: nothing gives way")
-	eq(line(plan(widths(204, { cut = true }), nil, false)), "crystal full 1 1 flat row", "its own row, the least room for all of row one")
-	eq(line(plan(widths(203, { cut = true }), nil, false)), "crystal short 1 1 flat row", "its own row, a pixel short: '(16)' first")
-	eq(line(plan(widths(86, { cut = true }), nil, false)), "bare short 4 1 stacked row", "its own row, very narrow: the last rung")
+	eq(line(plan(widths(300, { cut = true }), nil, false)), "full 1 1 flat row", "its own row, room for all of row one: nothing gives way")
+	eq(line(plan(widths(204, { cut = true }), nil, false)), "full 1 1 flat row", "its own row, the least room for all of row one")
+	eq(line(plan(widths(203, { cut = true }), nil, false)), "short 1 1 flat row", "its own row, a pixel short: '(16)' first")
+	eq(line(plan(widths(86, { cut = true }), nil, false)), "short 4 1 stacked row", "its own row, very narrow: the last rung")
 	T.clean(w)
 end)
 

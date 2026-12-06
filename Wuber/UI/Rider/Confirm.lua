@@ -288,16 +288,14 @@ local function buildConfirm(body)
 	card.avatar:SetPoint("LEFT", row, "LEFT", 14, 0)
 	card.glyph = T.Icon(row, "summon", 24, "ink", "OVERLAY")
 	card.glyph:SetPoint("CENTER", card.avatar, "CENTER")
-	-- (arcane fx) the soul-shard crystal turning on the driver's disc in place of the summon glyph (W.FX: still on
-	-- Light / Off / Reduce motion; a plain click-through frame on the card, nowhere near the secure Request button)
-	if W.FX and type(W.FX.Flipbook) == "function" then
-		local okS, shard = pcall(W.FX.Flipbook, row, "soulshard", 40)
-		if okS and shard then
-			shard:SetPoint("CENTER", card.avatar, "CENTER", 0, 0)
-			shard:SetFrameLevel((N(row:GetFrameLevel()) or 1) + 1)
-			card.shard = shard
-			card.glyph:Hide()
-		end
+	-- (2.6.0) the soul shard picture (Media/soulshard, still at every effects setting) on the driver's disc in place of the
+	-- summon glyph: a plain texture on the card, nowhere near the secure Request button. No texture: the glyph stays.
+	local okS, shard = pcall(T.Tex, row, "soulshard", "OVERLAY", 1)
+	if okS and shard then
+		pcall(shard.SetSize, shard, 40, 40)
+		pcall(shard.SetPoint, shard, "CENTER", card.avatar, "CENTER", 0, 0)
+		card.shard = shard
+		card.glyph:Hide()
 	end
 	-- (decisions H) "Favourite" is written with the heart, under it (beside it, it took a fifth of the grey line's
 	-- room and ordinary lines wrapped). (decisions X4) The pair sits so the WORD, wider than the heart, keeps the

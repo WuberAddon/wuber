@@ -47,10 +47,12 @@ local CRYSTAL_GAP = 5 -- (arcane fx) clear space between the shard count and its
 -- alert cards keep their own look.)
 local FLAT = { surface = "panel", alpha = 0 }
 
--- (2.3; design 1 J) The fuel gauge: the Soul Shard count in words, "12 shards" ("1 shard"),
--- white (red when it warns), no picture. D.PaintFuel sets its words; g:SetShards(text, colour) fits its width
--- to them (g.w is that width), so a row's layout reads the real room. w, h and px are the first size and
--- the type size, a T.SIZE name (the mini console passes "caption" too: nothing is smaller).
+-- (2.3; design 1 J, 2.6.0) The fuel gauge: the Soul Shard count and the soul shard picture (Media/soulshard, the
+-- maintainer's design C, still at every effects setting): "12" and the shard, white (red when it warns). The picture is
+-- the label, so no word "shards" stands in the strip; the tooltip has the words ("12 shards", "1 shard"), and so do
+-- the strip's words when the picture cannot be made. D.PaintFuel sets them; g:SetShards(words, colour, count) fits the
+-- gauge's width to what it shows (g.w is that width), so a row's layout reads the real room. w, h and px are the first
+-- size and the type size, a T.SIZE name (the mini console passes "caption" too: nothing is smaller).
 function D.FuelGauge(parent, w, h, px)
 	local g = CreateFrame("Frame", nil, parent)
 	g:SetSize(w, h)
@@ -60,50 +62,50 @@ function D.FuelGauge(parent, w, h, px)
 	g.num:SetWidth(w)
 	g.num:SetText("")
 	g.ch = h
-	function g:SetShards(text, colour)
-		self.shardText, self.shardColour = text, colour
-		self.num:SetWidth(200) -- room first, so the words are fitted at their own size
+	-- g:SetShards(words, colour, count): words is the count in words ("12 shards"), count its number ("12"). With the
+	-- picture on (g:SetCrystal) the gauge shows the number and the picture after it; with no picture, or no number to go
+	-- with the words, it shows the words, so a bare number is never what stands there. No words: nothing (an unknown count).
+	function g:SetShards(words, colour, count)
+		self.shardText, self.shardColour, self.shardCount = words, colour, count
+		local picture = self.crystalOn == true and words ~= "" and count ~= nil
+		local text = picture and tostring(count) or words
+		self.num:SetWidth(200) -- room first, so the text is fitted at its own size
 		self.num:SetText(text)
 		self.num:SetTextColor(T.RGB(colour))
 		local tw = text == "" and 1 or math.ceil(textW(self.num) * 1.06) + 2
-		-- (arcane fx) the soul-shard crystal right after the count, inside the gauge: the gauge grows by its room
-		-- (a gap, the crystal, a spare 3), so every layout that reads g.w keeps it clear of the next thing
-		self.textW = tw -- the count's own room, without the crystal (the mini console lays its pills out by it)
-		if self.crystalOn and text ~= "" then tw = tw + CRYSTAL_GAP + self.ch + 3 end
+		self.textW = tw -- the number's (or the words') own room, without the picture
+		-- the picture right after the number, inside the gauge: the gauge grows by its room (a gap, the picture, a spare 3),
+		-- so every layout that reads g.w keeps it clear of the next thing
+		if picture then tw = tw + CRYSTAL_GAP + self.ch + 3 end
 		self.w = tw
+		self.picShown = picture
+		if self.crystal then self.crystal:SetShown(picture) end
 		self.num:SetWidth(text == "" and 1 or math.ceil(textW(self.num) * 1.06) + 2)
 		self:SetWidth(tw)
 	end
-	-- (arcane fx) g:SetCrystal(on): the turning soul shard beside the count, made on first use (no sheet before it is
-	-- seen), in a click-through box that clips it to the gauge (FX.Clip): it can never hang over any edge. Call it
-	-- before SetShards, which makes the room. W.FX keeps it still on Light / Off / Reduce motion.
+	-- g:SetCrystal(on): the soul shard picture as the gauge's label, a plain texture made on first use. It does not need
+	-- W.FX and never turns. If it cannot be made (no texture), the gauge keeps its words. Call it before SetShards, which
+	-- makes the room.
 	function g:SetCrystal(on)
 		on = on == true
-		if on and not self.crystal and W.FX and type(W.FX.Flipbook) == "function" and type(W.FX.Clip) == "function" then
-			local box = W.FX.Clip(self)
-			box:SetPoint("RIGHT", self, "RIGHT", -3, 0)
-			box:SetSize(self.ch, self.ch)
-			local okS, shard = pcall(W.FX.Flipbook, box, "soulshard", self.ch)
-			if okS and shard then
-				shard:SetPoint("CENTER", box, "CENTER", 0, 0)
-				self.crystal, self.crystalBox = shard, box
-			else
-				box:Hide()
+		if on and not self.crystal then
+			local okT, tex = pcall(T.Tex, self, "soulshard", "OVERLAY")
+			if okT and tex then
+				pcall(tex.SetSize, tex, self.ch, self.ch)
+				pcall(tex.SetPoint, tex, "RIGHT", self, "RIGHT", -3, 0)
+				self.crystal = tex
 			end
 		end
-		if self.crystalBox then self.crystalBox:SetShown(on) end
 		self.crystalOn = on and self.crystal ~= nil
-	end
-	-- (arcane fx) g:YieldCrystal(): the crystal is decoration: when the strip is short of room it hides and the gauge
-	-- gives its room back (true when it did). The next paint asks again.
-	function g:YieldCrystal()
-		if not self.crystalOn then return false end
-		self:SetCrystal(false)
-		self:SetShards(self.shardText or "", self.shardColour or "white")
-		return true
+		if self.crystal and not self.crystalOn then self.crystal:Hide() end
 	end
 	g:EnableMouse(true)
-	T.Tip(g, W.L["Soul Shards"], function()
+	-- the one tooltip of the gauge (never a second): the count in words as its title, the translated count words
+	-- D.PaintFuel puts on the strip when there is no picture ("12 shards"), then what the count is made of
+	T.Tip(g, function()
+		local words = g.shardText
+		return type(words) == "string" and words ~= "" and words or W.L["Soul Shards"]
+	end, function()
 		local _, _, tip = D.FuelInfo()
 		return tip
 	end)
@@ -182,8 +184,8 @@ end
 --   planStatus(m, was, combat)  numbers in, the layout out; nothing is measured or moved
 --   placeStatus(v, m, plan)     sets what the plan says, whatever stood there before
 -- The ladder: what row one gives up, in this order, to keep the fare whole beside it. Nothing; "(16)" for "today (16)" (its
--- tooltip says Today) with the fare by size down to its smallest; the take a size smaller, three times; the shard crystal
--- (decoration) gone and all of that once more; the fare on two lines at its smallest size; the take on two lines beside it.
+-- tooltip says Today) with the fare by size down to its smallest; the take a size smaller, three times; the fare on two lines
+-- at its smallest size; the take on two lines beside it. (The soul shard picture is the shard count's label: it never gives way.)
 -- The first rung with room for the fare is the layout.
 -- The fare's row is one rule: the fare has a row of its own under the strip exactly when no rung holds it. A fight never
 -- moves it (the rows under the strip, the big button's slot with them, move by that row): it keeps the row of the last paint
@@ -214,7 +216,7 @@ end
 -- statusMeasures(v) -> m: the widths as the game draws them, with the kit's margin (T.FitWidth: the game's own measure, in the
 -- client's font too for Russian, Korean and Chinese).
 --   m.room   the strip less the dot and the word
---   m.fuel   the shard count as it stands; m.crystal: what its crystal takes of that
+--   m.fuel   the shard count as it stands, with its picture
 --   m.rides  full; short ("(16)", nil when the words have no short form); small (the form in use at the smallest size, for
 --            the take on two lines)
 --   m.gold   the take at each of GOLD_STEPS
@@ -229,7 +231,6 @@ local function statusMeasures(v)
 	local m = { strip = SLOT_W, wordW = math.ceil(textW(s.word) * 1.06) + 1 }
 	m.room = SLOT_W - 22 - m.wordW - (s.pioneerShift or 0) -- (a Pioneer's badge before the dot takes room too)
 	m.fuel = s.fuel and N(s.fuel.w) or 34 -- (design 1 J) the shard words' width
-	m.crystal = s.fuel and s.fuel.crystalOn and math.max(0, m.fuel - (N(s.fuel.textW) or m.fuel)) or 0
 	-- (round 13, I18) "today (16)" may say only "(16)"; both forms come from the day's count (s.todayRides, Draw.lua), so the
 	-- form shown last paint decides nothing
 	local n = s.todayRides
@@ -253,23 +254,21 @@ local function statusMeasures(v)
 end
 
 -- planStatus(m, was, combat) -> plan. was: the plan of the last paint (only its fareRow is read, and only in a fight).
--- plan: fareRow (the fare has the row under the strip), crystal (it keeps its room), rides ("full" or "short"), gold (an index
+-- plan: fareRow (the fare has the row under the strip), rides ("full" or "short"), gold (an index
 -- of GOLD_STEPS), stacked (the take on two lines), ridesW, goldW, take (the take's room), and for a shown fare fareLines, fareW.
 local function planStatus(m, was, combat)
 	local fare, rides, gold = m.fare, m.rides, m.gold
 	local form = rides.short and "short" or "full"
 	local rungs = {}
-	local function rung(crystal, ridesForm, step, need, stacked)
+	local function rung(ridesForm, step, need, stacked)
 		local take = stacked and (math.max(rides.small, gold[step]) + 3) or (rides[ridesForm] + gold[step] + 6)
-		rungs[#rungs + 1] = { crystal = crystal, rides = ridesForm, gold = step, need = need, stacked = stacked == true, take = take,
-			room = m.room - (m.fuel + 8) + (crystal and 0 or m.crystal) - take }
+		rungs[#rungs + 1] = { rides = ridesForm, gold = step, need = need, stacked = stacked == true, take = take,
+			room = m.room - (m.fuel + 8) - take }
 	end
-	for _, crystal in ipairs(m.crystal > 0 and { true, false } or { false }) do
-		rung(crystal, "full", 1, "own")
-		for step = 1, #gold do rung(crystal, form, step, "min") end
-	end
-	rung(false, form, #gold, "two")
-	rung(false, form, #gold, "two", true)
+	rung("full", 1, "own")
+	for step = 1, #gold do rung(form, step, "min") end
+	rung(form, #gold, "two")
+	rung(form, #gold, "two", true)
 	-- the first rung with room for the fare beside the take (inRow), or for row one's own parts alone
 	local function first(inRow)
 		for i, r in ipairs(rungs) do
@@ -289,7 +288,7 @@ local function planStatus(m, was, combat)
 	else
 		r = rungs[fits or #rungs] -- (in a fight no rung may hold it: the last one, squeezed, until the fight ends)
 	end
-	local plan = { fareRow = row, crystal = r.crystal, rides = r.rides, gold = r.gold, stacked = r.stacked, take = r.take,
+	local plan = { fareRow = row, rides = r.rides, gold = r.gold, stacked = r.stacked, take = r.take,
 		ridesW = r.stacked and rides.small or rides[r.rides], goldW = gold[r.gold] }
 	if fare and row then
 		-- one line at its own size, as wide as its words, the strip's width at most
@@ -311,8 +310,6 @@ local function placeStatus(v, m, plan)
 		if label.wuberBase ~= T.SIZE[name] or label.wuberPx ~= T.SIZE[name] then pcall(T.SetFont, label, name, weight) end
 	end
 	s.word:SetWidth(m.wordW)
-	-- (arcane fx) the crystal is decoration: it gives its room back (the next paint asks again, D.PaintFuel)
-	if not plan.crystal and m.crystal > 0 then s.fuel:YieldCrystal() end
 	local rides = plan.rides == "short" and m.ridesShort or m.ridesFull
 	if (s.rides.wuberText or S(s.rides:GetText()) or "") ~= rides then s.rides:SetText(rides) end
 	size(s.gold, GOLD_STEPS[plan.gold], "bold")
