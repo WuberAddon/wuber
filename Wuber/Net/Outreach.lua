@@ -415,6 +415,8 @@ local function heardChatLine(text, sender, chanName, chanBase)
 	text = str(text)
 	if not text then return nil end
 	local low = text:lower()
+	-- (Wuber Eats, 2.6.0) a Mage's food line ("[Wuber Eats] ..."): never a driver advert and no hidden mention Q
+	if low:find("[wuber eats]", 1, true) then return nil end
 	if not low:find("[wuber]", 1, true) then
 		if low:find("wuber", 1, true) then mentionHeard(sender, chanName, chanBase) end
 		return nil

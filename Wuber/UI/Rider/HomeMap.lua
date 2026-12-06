@@ -2,7 +2,11 @@
 -- Purpose: Home's map panel: map art, player spot, driver pins on the strip, UI.RouteOnMap, updateMap (also
 --   used by Confirm and Found); Dock/Undock move a panel into an unfolded side pane and back (2.3.0).
 -- API: UI.RouteOnMap
--- Internals: buildMapPanel, updateMap, Dock, Undock, ownPin, clearOf
+-- Internals: buildMapPanel, updateMap, Dock, Undock, ownPin, clearOf, NewPanel, UpdatePanel
+-- (2.6.0) Mod.NewPanel(parent, opts) and Mod.UpdatePanel(m): the same map panel as a plain strip for other screens (Wuber
+-- Eats' tracker): opts.w, opts.h; no zone pill, network chip or ride pill; UpdatePanel draws it for the player's own spot
+-- with no driver pins and returns m.layout = { mapID, ox, up, cw, ch, px, py } (nil without map art), which updateMap
+-- now keeps on every panel, so a caller can place its own pins on m.canvas. The ride screens are unchanged.
 -- (2.3.2) Your own pin ("You", a tap opens the Drive tab) on Home's map while you are open as a driver; a
 -- panel's m.avoid = { l, r, t, b } (Confirm's back button) keeps the portal pin and driver pins clear of it;
 -- (round 37) m.avoid may be a list of such boxes, an entry a function giving its box now (Confirm's route header).
@@ -515,7 +519,9 @@ local function updateMap(m, list)
 		end
 		ownPin(m, mapID, cw, ch)
 		UI.RouteOnMap(m, mapID, px, py, ox, up, cw, ch)
+		m.layout = { mapID = mapID, ox = ox, up = up, cw = cw, ch = ch, px = px, py = py }
 	else
+		m.layout = nil
 		if m.ownPin then m.ownPin:Hide() end
 		m.hero:Show()
 		m.canvas:Hide()
@@ -623,7 +629,34 @@ local function Undock(m)
 	return m
 end
 
+-- (2.6.0) a map strip for another screen (Wuber Eats' tracker): w x h, the player centred in it; no zone pill, network
+-- chip or ride pill (those belong to Home); m.noPulse when opts.still (the you dot stands still)
+local function NewPanel(parent, opts)
+	opts = type(opts) == "table" and opts or {}
+	local w, h = N(opts.w) or WIN_W, N(opts.h) or 160
+	local m = buildMapPanel(parent, h, h)
+	m.strip = true
+	m.mapW = w
+	m:SetSize(w, h)
+	m.canvas:SetSize(w, h)
+	cropHero(m)
+	m.zone:Hide()
+	m.net:Hide()
+	m.ride:Hide()
+	m.ride = nil
+	m.noPulse = opts.still and true or nil
+	return m
+end
+
+-- (2.6.0) draws a NewPanel strip for the player's own spot (no driver pins); returns m.layout or nil
+local function UpdatePanel(m)
+	if type(m) ~= "table" or not m.canvas then return nil end
+	updateMap(m, {})
+	return m.layout
+end
+
 -- internals other modules use (bound at load by later modules, or called late)
+Mod.NewPanel, Mod.UpdatePanel = NewPanel, UpdatePanel
 Mod.buildMapPanel = buildMapPanel
 Mod.updateMap = updateMap
 Mod.Dock, Mod.Undock = Dock, Undock
