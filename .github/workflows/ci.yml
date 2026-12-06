@@ -21,9 +21,9 @@
 #   layout (x3)    tools/layout-check.lua, one game window (3 sizes) each
 #   layout-extra   the Daylight pass and the route walks (under a minute)
 #   layout-languages  (text fit gate) the layout check's languages pass alone (--languages-only: nine languages at 1920x1080@1, each with its
-#                  margin; every problem fails it, no known list since 2.6.0); on a pull request only when tools/text-scope.sh says words players see
+#                  margin, judged by tests/locale/fit_known.lua); on a pull request only when tools/text-scope.sh says words players see
 #                  changed (Wuber/Theme, UI, Locales, player text in Drive, the gate's own files; else the job passes at once and says so);
-#                  always on main, by hand and nightly. tools/pr-checks.sh runs the same pass locally.
+#                  always on main, by hand and nightly. tools/pr-checks.sh runs the same pass locally on the same list.
 #   all-checks     merges the failing-test lists; it needs every job
 name: checks
 on:

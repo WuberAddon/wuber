@@ -78,7 +78,7 @@ T.test("text-scope: words players see need the languages pass; a Drive change wi
 	reset(d)
 	put(d .. "/tests/mutation/old_test.lua", '-- changed\nlocal s = "some words here"\n')
 	eq(scope(d), "languages=skip", "a test is not player text")
-	for _, p in ipairs({ "Wuber/UI/Driver/Draw.lua", "Wuber/Theme/Tokens.lua", "tools/layout-check.lua", "tests/locale/fit_gate_test.lua", "tests/layout/engine.lua" }) do
+	for _, p in ipairs({ "Wuber/UI/Driver/Draw.lua", "Wuber/Theme/Tokens.lua", "tools/layout-check.lua", "tests/locale/fit_known.lua", "tests/layout/engine.lua" }) do
 		reset(d)
 		put(d .. "/" .. p, "-- x\n")
 		ok(scope(d):find("^languages=run " .. p:gsub("%p", "%%%0")), p .. ": " .. scope(d))

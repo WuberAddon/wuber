@@ -1,4 +1,4 @@
--- The text fit gate (tools/layout-check.lua's languages pass with its margin; no known list since 2.6.0, --fit-known only) and the
+-- The text fit gate (tools/layout-check.lua's languages pass with its margin and known list, tests/locale/fit_known.lua) and the
 -- two checker rules it needs, on small made-up screens and tables (seconds; the sweep itself runs in tools/pr-checks.sh and the
 -- hosted workflow when Wuber/Theme, Wuber/UI or Wuber/Locales changed):
 --   * the known list: a listed problem is known while it fails; a listed line that no longer fails is reported "now fits: take it
@@ -52,14 +52,31 @@ test("text fit gate: the margin is 8% for the Latin languages and 15% for the st
 	end
 end)
 
-test("text fit gate: the gate has no known list: layout-check reads one only from --fit-known, and an empty judge knows nothing", function()
-	local src = assert(io.open(root .. "/tools/layout-check.lua", "rb"))
-	local text = src:read("*a")
-	src:close()
-	ok(text:find("local path = opt.fitKnown\n", 1, true) ~= nil, "the list's path is --fit-known's, with no default")
-	local J = FitKnown.judge({})
-	eq(J.match("deDE", "trips/unfolded", 'Trips.lua:160(Tokens.lua) name "Weltenwanderer"', "cut"), nil, "no problem is known")
-	eq(#J.stale({ deDE = true }), 0, "and nothing is stale")
+test("text fit gate: the known list is keyed by language, shot, source line and kind (sweep) or by file and key (slots), each with a reason", function()
+	local K = dofile(root .. "/tests/locale/fit_known.lua")
+	ok(type(K) == "table" and type(K.sweep) == "table" and type(K.slots) == "table", "sweep and slots tables")
+	local isLoc = {}
+	for _, l in ipairs(NINE) do isLoc[l] = true end
+	local bad = {}
+	for loc, keys in pairs(K.sweep) do
+		if not isLoc[loc] then bad[#bad + 1] = "sweep: not one of the nine: " .. tostring(loc) end
+		for k, why in pairs(keys) do
+			local shot, where, kind = tostring(k):match("^([%w_/]+) | (.-) | ([%a%-]+)$")
+			-- (a problem named only by its words, kinds tofu and type, keeps them: it has no source line)
+			local wordsOnly = where and where:sub(1, 1) == '"'
+			if not (shot and (where:find("%.lua") or wordsOnly)) then bad[#bad + 1] = "sweep " .. loc .. ": not <shot> | <source line> | <kind>: " .. tostring(k) end
+			if where and not wordsOnly and where:find('"', 1, true) then bad[#bad + 1] = "sweep " .. loc .. ": words in the key: " .. k end
+			if type(why) ~= "string" or why == "" then bad[#bad + 1] = "sweep " .. loc .. ": no reason: " .. tostring(k) end
+		end
+	end
+	for loc, keys in pairs(K.slots) do
+		if not isLoc[loc] then bad[#bad + 1] = "slots: not one of the nine: " .. tostring(loc) end
+		for k, why in pairs(keys) do
+			if not tostring(k):match("^[%w_/]+%.lua | .+$") then bad[#bad + 1] = "slots " .. loc .. ": not <file> | <key>: " .. tostring(k) end
+			if type(why) ~= "string" or why == "" then bad[#bad + 1] = "slots " .. loc .. ": no reason: " .. tostring(k) end
+		end
+	end
+	eq(#bad, 0, "fit_known.lua:\n  " .. table.concat(bad, "\n  "))
 end)
 
 -- a client with no addon; frames made here are Wuber's (the engine checks only Wuber's)

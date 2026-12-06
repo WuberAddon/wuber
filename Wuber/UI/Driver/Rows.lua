@@ -961,6 +961,9 @@ function D.PaintRow(r, c, t)
 		if fits(r.what) then break end
 		r.what:SetText(" · " .. forms[i])
 	end
+	-- (text fit group 6) the shortest form still does not fit beside the Options button (its width follows its word): lay the row
+	-- out again for that form, which sends the button to the row's second line when the words need the room (layRow)
+	if not fits(r.what) then layRow(r) end
 	rowArcane(r, c)
 	r:Show()
 end

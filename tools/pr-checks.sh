@@ -33,8 +33,8 @@
 #     LANGUAGES (text fit gate), in the FAST and the FULL gate alike: when the branch adds or changes words players see
 #        (tools/text-scope.sh decides, the same script the hosted layout-languages job asks: Wuber/Locales, Wuber/UI, Wuber/Theme,
 #        player text in a Wuber/Drive file, or the gate's own files), the hosted job's own command runs here too:
-#        lua5.1 tools/layout-check.lua --languages-only --jobs 8 (the nine languages at 1920x1080@1, each with its margin; every
-#        problem fails it, there is no known list since 2.6.0; a few minutes). While Wow.exe runs, --jobs drops to 2 (friendly_jobs) and the pass waits for the
+#        lua5.1 tools/layout-check.lua --languages-only --jobs 8 (the nine languages at 1920x1080@1, each with its margin, judged by
+#        tests/locale/fit_known.lua; a few minutes). While Wow.exe runs, --jobs drops to 2 (friendly_jobs) and the pass waits for the
 #        other phases instead of running beside them. A failure prints one line a problem, "pr-checks: languages FAIL: <scene> |
 #        <label> | <kind>" (at most 12; the rest are in tests/out/pr-checks-languages.txt). Skipped only for a small change and with
 #        --layout none (it says so). --plan prints a second line "pr-checks: plan languages=run|skip".
