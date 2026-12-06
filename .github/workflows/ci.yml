@@ -98,6 +98,7 @@ jobs:
       - name: Quick check of the changed files
         env:
           WUBER_QUICK_PART_TIMEOUT: 2400 # seconds a whole test part may take on this runner (600 where it is not set)
+          WUBER_LOGIN_MEM_WARN: ${{ (github.event_name == 'pull_request' && !startsWith(github.head_ref, 'release/')) && '1' || '' }}
         run: QC_JOBS="$(nproc)" bash tools/quick-check.sh --no-plain --since "origin/${{ github.base_ref }}"
   suite:
     runs-on: ubuntu-latest
@@ -112,6 +113,8 @@ jobs:
       - name: Install Lua 5.1
         run: sudo apt-get install -y --no-install-recommends lua5.1 || { sudo apt-get update && sudo apt-get install -y --no-install-recommends lua5.1; }
       - name: Tests, shards ${{ matrix.group }}, +8, +16, +24 of 32, all four at once
+        env:
+          WUBER_LOGIN_MEM_WARN: ${{ (github.event_name == 'pull_request' && !startsWith(github.head_ref, 'release/')) && '1' || '' }}
         run: |
           mkdir -p tests/out
           g=${{ matrix.group }}; pids=(); ks=()

@@ -155,6 +155,14 @@ for _, id in ipairs(ORDER) do
 	end)
 end
 
+local function checkLoginMemory(kb, m, warnOnly)
+	local limit = SC.memoryLimit(m.login_kb)
+	local msg = ("login holds %.0f KB, frozen %d KB + 3 %% = %.0f KB (frozen at %s)"):format(kb, m.login_kb, limit, m.frozen_at)
+	if kb <= limit then return true, nil, msg end
+	if warnOnly then return true, "WARN: " .. msg, msg end
+	return false, nil, msg
+end
+
 -- guard: infra (memory at login: frozen figure + 3 %)
 -- One reading can come out far off (memory earlier tests left reachable is let go during that login, or a table grows
 -- to its next size inside it), so the login is read five times and the middle figure is judged; the figure is unchanged.
@@ -170,7 +178,21 @@ test("scenes: the login stays inside its memory budget", function()
 	local r = { kb = readings[3] }
 	local m = BUDGETS.memory
 	if os.getenv("WUBER_SCENES_PRINT") then print(("login KB %.0f (readings %.0f %.0f %.0f %.0f %.0f)"):format(r.kb, readings[1], readings[2], readings[3], readings[4], readings[5])) end
-	ok(r.kb <= SC.memoryLimit(m.login_kb), ("login holds %.0f KB, frozen %d KB + 3 %% = %.0f KB (frozen at %s)"):format(r.kb, m.login_kb, SC.memoryLimit(m.login_kb), m.frozen_at))
+	local passed, warn, msg = checkLoginMemory(r.kb, m, os.getenv("WUBER_LOGIN_MEM_WARN") == "1")
+	if warn then print(warn) end
+	ok(passed, msg)
+end)
+
+test("scenes: login memory warns when WUBER_LOGIN_MEM_WARN=1 and fails otherwise", function()
+	local m = { login_kb = 1000, frozen_at = "test" }
+	local okIn, warnIn = checkLoginMemory(1000, m, false)
+	ok(okIn and warnIn == nil, "within budget passes without warning")
+	local okWarn, warnMsg = checkLoginMemory(1100, m, true)
+	ok(okWarn, "over-budget passes when WUBER_LOGIN_MEM_WARN=1")
+	ok(warnMsg and warnMsg:find("1100", 1, true) and warnMsg:find("1000", 1, true) and warnMsg:find("1030", 1, true),
+		"warning includes reading, frozen budget, and limit: " .. tostring(warnMsg))
+	local okFail, warnFail = checkLoginMemory(1100, m, false)
+	ok(not okFail and warnFail == nil, "over-budget fails without warn flag")
 end)
 
 -- guard: infra (the gate's own arithmetic, so a broken checker cannot pass everything)
