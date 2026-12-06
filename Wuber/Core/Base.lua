@@ -52,7 +52,7 @@ Wuber = W -- the one global (also read by tests and by /dump)
 -- Internal builds say "a.b.c-dev" (PLAN-2.3.2 release rule): the update notice's strict a.b.c
 -- parse ignores it, every version gate (W.VerAtLeast) reads it as a.b.c. Only the CurseForge build
 -- says the plain number.
-W.VERSION = "2.5.3"
+W.VERSION = "2.6.0"
 W.PREFIX = "WUBER"      -- addon message prefix (registered at login)
 W.CHANNEL = "WuberNet"  -- the hidden chat channel the network runs on
 W.PROTO = 1             -- protocol version carried in every message
@@ -379,6 +379,8 @@ W.DEFAULTS = {
 	watch = {},             -- "tell me when a driver to X comes online": watch[destKey] = true
 	hidden = {},            -- hidden drivers: hidden[driverKey] = true (W.HideDriver)
 	milestones = {},        -- earned milestones: milestones[id] = time() (W.CheckMilestones)
+	milestonesFor = nil,    -- (2.6.0) "2.6.0" once the milestones old trips earned were marked silently (W.InitDB)
+	clicker = nil,          -- (2.6.0) { n = portal clicks, via = { [warlockKey] = time() } }: the Clicker medals (W.AddClick)
 	toastAt = {},           -- toast rate limits: toastAt[what] = time() of the last one
 	coach = false,          -- true once the first-open coach marks were seen or skipped
 	autoAccept = true,      -- accept the booked driver's group invite for you (W.Try "accept")
@@ -488,6 +490,13 @@ function W.InitDB()
 		-- totals from an older version counted unpaid rides; every trip is still saved (fewer than 100), so count again
 		if db.totalsOld == nil then db.totalsOld = db.totals end -- kept so the owner can restore the old counts in one line
 		W.RebuildTotals()
+	end
+	-- (2.6.0) the first load with the streak, place and clicker milestones: the ones old trips already earned are
+	-- marked once, silently (no card, no toast, no sound), so an update never brings a flood of celebrations; a
+	-- milestone earned after this is celebrated as usual. Nothing else in the saved data changes.
+	if db.milestonesFor ~= "2.6.0" then
+		db.milestonesFor = "2.6.0"
+		if W.CheckMilestones then W.CheckMilestones(true) end
 	end
 	return db
 end

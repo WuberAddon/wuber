@@ -43,6 +43,13 @@
 -- 11 tooltip   Wuber's tips are drawn on its own card (the frame WuberTip: T.Tip, T.TipShow in Theme/Widgets.lua): no
 --              file names GameTooltip outside a comment, except the files of C.TIP_ALLOW (each that many times at
 --              most, a reason beside it)
+-- 12 text fit  two ratchets of the text fit rule (2.6.0, group 6), counted in the TOC's files outside Wuber/Theme/ and
+--              held in tools/fit-ratchet.txt; each may only fall (a count above its line FAILS; below it FAILS too, with
+--              the number to write, so the line follows every fall):
+--              handbuilt    a CreateFrame("Button" with translated words (W.L[, W.Lf(, W.LC(, W.Plural() in its next 15
+--                           lines: a button the kit's T.Box does not size (use T.Pill, or T.Box on its label)
+--              typedwidths  a label made by T.Text given a typed number as its width (:SetWidth(<number>)) within 6 lines
+--                           of a :SetText with translated words: the words should decide (T.Box, T.Lines, T.FitOrWrap)
 
 local C = {}
 
@@ -934,6 +941,86 @@ function C.check(opts)
 end
 
 ---------------------------------------------------------------------------
+-- 12 text fit ratchets
+---------------------------------------------------------------------------
+
+C.FIT_RATCHET = "tools/fit-ratchet.txt"
+local TRANSLATED = { "W%.L%[", "W%.Lf%(", "W%.LC%(", "W%.Plural%(" }
+local function translated(s)
+	for _, p in ipairs(TRANSLATED) do if s:find(p) then return true end end
+	return false
+end
+-- one file's counts (src: its text): handbuilt, typedwidths; and the lines that counted
+function C.scanFitRatchet(src)
+	-- (every line, blank ones too, so a count's line number is the file's)
+	local ls = {}
+	for l in (code(src) .. "\n"):gmatch("([^\n]*)\n") do ls[#ls + 1] = l end
+	local hand, typed, where = 0, 0, {}
+	-- the names a T.Text (or Th.Text, Theme.Text) label was given in this file
+	local labels = {}
+	for _, l in ipairs(ls) do
+		for name in l:gmatch("([%w_%.]+)%s*=%s*[%w_]*%.Text%(") do labels[(name:gsub("^local%s+", ""))] = true end
+	end
+	for i, l in ipairs(ls) do
+		if l:find('CreateFrame%(%s*"Button"') then
+			local near = table.concat(ls, "\n", i, math.min(#ls, i + 15))
+			if translated(near) then hand = hand + 1 where[#where + 1] = "handbuilt " .. i end
+		end
+		local recv = l:match("([%w_%.]+):SetWidth%(%s*%d+%s*%)") or l:match("([%w_%.]+):SetSize%(%s*%d+%s*,")
+		if recv and labels[recv] then
+			local hit = false
+			for j = math.max(1, i - 6), math.min(#ls, i + 6) do
+				local s = ls[j]
+				local at = s:find(recv .. ":SetText(", 1, true)
+				if at and translated(s:sub(at)) then hit = true break end
+			end
+			if hit then typed = typed + 1 where[#where + 1] = "typedwidths " .. i end
+		end
+	end
+	return hand, typed, where
+end
+-- the counts over the TOC's files outside Wuber/Theme/: { handbuilt = n, typedwidths = n }, and where (file:line kind)
+function C.fitRatchetCounts(root, read)
+	read = read or readAll
+	local out, where = { handbuilt = 0, typedwidths = 0 }, {}
+	for _, p in ipairs(C.tocFiles(root) or {}) do
+		if p:find("%.lua$") and not p:find("^Theme/") and not p:find("^Locales/") then
+			local src = read(root .. "/Wuber/" .. p)
+			if src then
+				local h, t, w = C.scanFitRatchet(src)
+				out.handbuilt, out.typedwidths = out.handbuilt + h, out.typedwidths + t
+				for _, x in ipairs(w) do where[#where + 1] = p .. ":" .. x end
+			end
+		end
+	end
+	return out, where
+end
+function C.readFitRatchet(root)
+	local text = readAll(root .. "/" .. C.FIT_RATCHET)
+	if not text then return nil end
+	local t = {}
+	for _, l in ipairs(lines(text)) do
+		local k, n = l:match("^(%a+)%s+(%d+)%s*$")
+		if k then t[k] = tonumber(n) end
+	end
+	return t
+end
+-- FAIL lines: a count above its line (a new hand-built button or typed width), or below it (write the new number)
+function C.checkFitRatchet(root)
+	local held = C.readFitRatchet(root)
+	if not held then return { "FAIL " .. C.FIT_RATCHET .. ":0 missing (text fit ratchets, check 12)" } end
+	local now = C.fitRatchetCounts(root)
+	local fails = {}
+	for _, k in ipairs({ "handbuilt", "typedwidths" }) do
+		local h, n = held[k], now[k]
+		if not h then fails[#fails + 1] = ("FAIL %s:0 no line \"%s <n>\""):format(C.FIT_RATCHET, k)
+		elseif n > h then fails[#fails + 1] = ("FAIL %s:0 %s rose to %d (held %d): let the words decide (T.Pill, T.Box, T.Lines, T.FitOrWrap)"):format(C.FIT_RATCHET, k, n, h)
+		elseif n < h then fails[#fails + 1] = ("FAIL %s:0 %s fell to %d: write \"%s %d\" (it may only fall)"):format(C.FIT_RATCHET, k, n, k, n) end
+	end
+	return fails
+end
+
+---------------------------------------------------------------------------
 -- Baselines and the command line
 ---------------------------------------------------------------------------
 
@@ -968,6 +1055,9 @@ function C.run(root, extra)
 	local labFails, labFiles = C.scanLab(forbidden)
 	for _, l in ipairs(labFails) do res.fails[#res.fails + 1] = l end
 	res.info.labFiles = labFiles
+	if not extra.noFitRatchet then
+		for _, l in ipairs(C.checkFitRatchet(root)) do res.fails[#res.fails + 1] = l end
+	end
 	return res
 end
 

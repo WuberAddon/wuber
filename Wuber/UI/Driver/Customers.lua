@@ -167,7 +167,7 @@ local function noteRow(s, b)
 		if at then return W.Lf("You gave them a ride as a gift on %s. The stamp stops you gifting them twice.", dayText(at) or "?") end
 		return W.L["Click when you give this rider a ride as a gift: it stamps today's date, so you never gift the same person twice. Your own accounts (marked on the Crew page) get the stamp too."]
 	end)
-	-- (w4) words that need more than the buttons' room (another language: "Notiz bearbeiten", "Beschenkt 15 Nov") share the row's 312
+	-- (w4) words that need more than the buttons' room (as in German: "Notiz bearbeiten", "Beschenkt 15 Nov") share the row's 312
 	-- by what they need, and take two lines where the words allow; the usual 132 | 180 stay when they hold the words
 	function f.fit()
 		local function need(l) -- the width two lines of this label need
@@ -176,9 +176,7 @@ local function noteRow(s, b)
 			return math.ceil(math.min(math.max(word, T.MeasureText(text, "body", "bold") * 0.55) * 1.12, T.TextWidth(l) * 1.12)) + 64
 		end
 		local wn, wg = 132, 180
-		-- (only while Wuber shows another language: English words keep 132 | 180 and one line, whatever the game measures)
-		local lang = W.Locale and W.Locale.Active and W.Locale.Active()
-		if lang and (T.TextWidth(f.note.label) > wn - 64 or T.TextWidth(f.gift.label) > wg - 64) then
+		if T.TextWidth(f.note.label) > wn - 64 or T.TextWidth(f.gift.label) > wg - 64 then
 			local nn, ng = need(f.note.label), need(f.gift.label)
 			wn = nn + (nn + ng <= 312 and math.floor((312 - nn - ng) / 2) or 0)
 			if nn + ng > 312 then wn = math.floor(312 * nn / (nn + ng)) end
@@ -191,8 +189,8 @@ local function noteRow(s, b)
 			T.Fit(f.note.label)
 			T.Fit(f.gift.label)
 		end
-		if lang and T.TextWidth(f.note.label) > wn - 64 then D.WrapLines(f.note.label, 2) end
-		if lang and T.TextWidth(f.gift.label) > wg - 64 then D.WrapLines(f.gift.label, 2) end
+		if T.TextWidth(f.note.label) > wn - 64 then D.WrapLines(f.note.label, 2) end
+		if T.TextWidth(f.gift.label) > wg - 64 then D.WrapLines(f.gift.label, 2) end
 	end
 	return f
 end
@@ -361,7 +359,6 @@ function D.CrewOwnMark(r, m)
 	local rw = tonumber((r:GetWidth())) or 0
 	r.name.wuberRoom = rw > 0 and (rw - 50 - (show and (right + 52) or 100)) or nil
 	r.sub.wuberRoom = rw > 0 and (rw - 50 - (show and (right + 52) or 12)) or nil
-	r.sub.wuberSpare = 1.06
 	T.Fit(r.name)
 	T.Fit(r.sub)
 end
@@ -786,8 +783,7 @@ end
 local SUB_LINE, wrapLongWords = 13 -- one line of the 10 px sub text
 local function subLines(text)
 	-- (w4) Chinese, Japanese and Korean letters (20%), and any text of a client without Inter (12%), are wider than the font table says: less room
-	-- (only while Wuber shows another language: a note typed in Chinese on an English client keeps the room it always had)
-	local room = (W.Locale and W.Locale.Active and W.Locale.Active() and text:find("[\227-\237]") and (SUB_W - 4) * 0.8) or (T.poppins == false and (SUB_W - 4) * 0.88) or SUB_W - 4
+	local room = (text:find("[\227-\237]") and (SUB_W - 4) * 0.8) or (T.poppins == false and (SUB_W - 4) * 0.88) or SUB_W - 4
 	text = wrapLongWords(text, 10, "regular", room)
 	local ok, n = pcall(T.ParaLines, text, 10, "regular", room)
 	return ok and N(n) or 1, text
@@ -846,6 +842,12 @@ local function paintCust(r, e)
 	local mail = S(e.mail)
 	if mail then text = text .. " · " .. mail end
 	local lines, wrapped = subLines(text)
+	-- (text fit, rows that flow) the game's measure has the last word: words wider than the room as the game draws them
+	-- take one line more and the row grows ('上次：17 Nov · Orgrimmar' was cut)
+	if type(T.FitWidth) == "function" and not wrapped:find("\n", 1, true) then
+		local need = N((T.FitWidth(r.sub, wrapped))) or 0
+		lines = math.max(lines, math.ceil(need / (SUB_W - 4)))
+	end
 	r.sub:SetWordWrap(lines > 1)
 	local subH = math.max(lines * SUB_LINE, wrapH(lines, "caption")) -- the spacing counted
 	r.sub:SetText(wrapped)

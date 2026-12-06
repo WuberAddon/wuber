@@ -3,7 +3,7 @@
 --   ride views (UI.Drivers, UI.Driver, UI.Ride, UI.Prominence), flight-cost lines, UI.HabitLine,
 --   group/network checks.
 -- API: W.UI, UI.DEFAULT_SCALE, UI.PHONE, UI.LIST_PAD, UI.state, UI.Duration, UI.SummonWait, UI.Ordinal, UI.FillSaved,
---   UI.Prominence, UI.Drivers, UI.Driver, UI.Ride, UI.HabitLine, UI.FitOrWrap, UI.MayOpen
+--   UI.Prominence, UI.Drivers, UI.Driver, UI.Ride, UI.HabitLine, UI.MayOpen
 --   MayOpen(what): the one "may I open now?" answer for everything that opens by itself. what: "bird", "inflight",
 --   "tip", "coach", "milestone" or "news". Returns true, or false and the first common rule that says no: "combat",
 --   "cinematic" (a cinematic or movie plays), "login" (the first 2 s after login), "other" (with the name of the
@@ -445,18 +445,6 @@ do
 	end
 end
 
--- One line while a slightly smaller size fits the text (T.Fit); two lines only when it would still be cut.
--- Call it right after the label's SetText; it reads fs.wuberWrapped afterwards.
-function UI.FitOrWrap(fs)
-	if type(fs) ~= "table" or not fs.wuberBase then return end
-	fs.wuberLines = nil
-	Try(fs, "SetWordWrap", false) -- back to one line: T.Text's wrapper runs T.Fit, which shrinks as far as it may
-	fs.wuberWrapped = false
-	local room = N(fs.wuberRoom)
-	local wide = room and (N(T.MeasureText(fs.wuberText or "", fs.wuberPx or fs.wuberBase, fs.wuberWeight)) or 0) > room
-	if wide or Try(fs, "IsTruncated") == true then T.Lines(fs, 2) end
-end
-
 -- The rider's habits in one line (review #19, Done and Trips): "4-day ride streak · 5 rides
 -- with Anita · 3g 20s in all". driverKey: only name the favourite when it is this ride's driver
 -- (nil: always). nil when there is nothing worth saying yet.
@@ -588,10 +576,10 @@ Mod.REQUEST_TIMEOUT = REQUEST_TIMEOUT
 -- the What's new card last. A name not listed waits for all of them.
 local GATE = {
 	LOGIN = 2, -- seconds after login before anything opens by itself (a thing with a longer delay keeps its own)
-	order = { "bird", "inflight", "splash", "bug", "wrapped", "tip", "coach", "crew", "raincheck", "milestone", "rank", "news", "toast" },
+	order = { "bird", "inflight", "splash", "bug", "wrapped", "tip", "coach", "crew", "raincheck", "milestone", "rank", "news", "toast", "weekly" },
 	-- (bug and wrapped never open by themselves; they only must not be covered, so every self-opening thing but the two journeys waits for them)
 	rank = { bird = 1, inflight = 2, splash = 3, bug = 3, wrapped = 3, pay = 3, tip = 4, coach = 4, crew = 5, raincheck = 5,
-		milestone = 6, rank = 4, news = 7, toast = 8 },
+		milestone = 6, rank = 4, news = 7, toast = 8, weekly = 9 },
 	-- the rules a thing does not ask: Skip the bird lives on the flight map and the mid-flight offer sends the player to the world map; the
 	-- pay window asks only for combat, a cinematic and the map (money is owed); a toast has no login wait; a raincheck offer (the answer to the rider's own ask) asks for combat, a cinematic and the map only; a ride toast ("toastnow", the
 	-- player must act at once) waits for a cinematic only
@@ -627,6 +615,7 @@ GATE.up = {
 	coach = function() return ui.coaching and true or false end,
 	milestone = function() return frameUp(ui.pop) end,
 	news = function() return namedUp("WuberNewsCard") end,
+	weekly = function() return namedUp("WuberWeeklyCard") end, -- (2.6.0) the weekly recap card (UI.Weekly): last, it waits for everything and nothing waits for it
 	-- (frames asked by name or by what a module says it shows: asking a module for its card could build it; IsVisible, because the
 	-- offer and the report sit inside the window)
 	rank = function() return visibleUp(ui.rankCard) end,
@@ -670,7 +659,8 @@ function UI.MayOpen(what)
 	if skip.other then return true end
 	local mine = GATE.rank[what] or (#GATE.order + 1)
 	for _, name in ipairs(GATE.order) do
-		if name ~= what and GATE.rank[name] <= mine and GATE.up[name]() then return false, "other", name end
+		local up = GATE.up[name] -- (2.6.0) a name with no "is it up" answer (the toast: the weekly card asks UI.ToastShowing itself) is skipped
+		if name ~= what and GATE.rank[name] <= mine and up and up() then return false, "other", name end
 	end
 	return true
 end

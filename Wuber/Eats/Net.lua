@@ -1,0 +1,270 @@
+-- Module: Eats.Net
+-- Purpose: The whole Wuber Eats wire protocol, once (2.6.0): two message kinds through W.NetKind, the encoder and decoder
+--   of every Eats message, the handlers later Eats modules register per sub-letter (Eats.On), and every Eats limit in one
+--   table (EATS). All sending goes through Net.Transport's one throttled outbox (W.SendTo, W.SendChannel): no new path.
+-- API: Eats.EATS, Eats.On, Eats.Send, Eats.SendBeacon, Eats.Encode, Eats.Decode, Eats.EncodeBeacon, Eats.DecodeBeacon,
+--   Eats.SUBS
+-- Internals: EATS, SUBS, READ, WRITE, WHY, STAGES, handlers, int, idOk, rowsIn, rowsOut, fieldsOf, beaconFields,
+--   dispatch, heardO, heardE
+-- Uses: Eats.Core, Eats.Switch, Eats.Items
+-- Later: Eats.Mage (E), Eats.Order (o a d x), Eats.Handover (t g), Eats.Track (w m): each registers through Eats.On
+-- Events: listens login; fires (none)
+-- Standalone: no
+-- Test: tests/eats/net_test.lua
+-- From: new in Wuber 2.6.0
+--
+-- Kind E, the courier beacon (a channel kind; may also come by whisper, and then counts only for its sender):
+--   E~<proto>~e1~<on 1|0>~<faction H|A>~<water>~<food>~<fee copper>~<zone map id>~<title rank 0-6>     (< 40 bytes)
+--   water / food: a count from the bags (0-999), or "r" (ready, set by hand: no conjured id found, design U1).
+--   on 0: the Mage stopped Delivering (the buyer drops the row at once).
+-- Kind O, order traffic (whisper only; refused over the channel by Net.Inbox):
+--   O~<proto>~<sub>~e1~<fields>                                                                          (< 80 bytes)
+--   o order    id, zone map id, rows ("5350x2,1113x1": item id or w/f when no id is known, x stacks; 6 stacks at most)
+--   a accept   id
+--   d decline  id, why (b busy, n no answer, f full, s out of stock, d declined)
+--   x cancel   id, why (c cancelled, o Eats switched off, t timed out, r cannot reach, h handed over)
+--   w buyer's position     id, map id, x, y (thousandths, 0-1000), cap (1 on the last one the per-order limit allows,
+--                          else left off: the other side keeps that position without the "stopped arriving" line)
+--   m Mage's stage + position  id, stage (a accepted, r on the road, n near, h here), map id, x, y (all three empty: none),
+--                          cap (as on w)
+--   t rating   id, stars 1-5, tag id (0-99, empty: none)
+--   g the buyer's "I got it"   id
+-- An unknown sub-letter, a protocol other than e1 or a malformed field: dropped silently. Extra fields at the end are
+-- ignored (a later version may add some). A handler gets (msg, sender): sender = { key, name, addr } as the game reported
+-- it; no Eats message carries a player name. Nothing is heard or sent while Eats.IsOn() is false.
+local _, W = ...
+local Eats = W.Mod("Eats.Core")
+local Mod = W.Module("Eats.Net", { "Eats.Core", "Eats.Switch", "Eats.Items" })
+if not Eats.ENABLED then return end
+
+-- every Eats limit (later Eats jobs only read them); docs/POLITE-SENDING.md lists each one (tests/polestar/p19)
+local EATS = {
+	BEACON_EVERY = 60,          -- the courier beacon goes out every this many seconds while Delivering is on (as NETK.BEACON_EVERY)
+	ANSWER_WAIT = 45,           -- a Mage has this long to answer an order; no answer counts as busy
+	CANCEL_WAIT = 30,           -- after a cancel the buyer waits this long before the next order
+	ORDERS_PER_10MIN = 4,       -- a buyer sends at most this many orders in any 10 minutes
+	WAITING_PER_MAGE = 3,       -- at most this many orders wait on one Mage
+	LIVE_ORDERS_PER_BUYER = 1,  -- a buyer has at most this many live orders
+	POSITION_EVERY = 15,        -- after the accept, a position goes to the order's other party at most once per this many seconds
+	POSITIONS_PER_ORDER = 40,   -- at most this many positions per order, each way
+	PIN_FADE = 45,              -- the Mage pin fades after this many seconds without a position
+	PIN_HIDE = 180,             -- and is hidden after this many
+	SILENT_MAGES = 3,           -- orders to this many different Mages with no answer: "Orders aren't getting through"
+	COURIER_TTL = 150,          -- a courier is dropped this long after its last beacon (as NETK.DRIVER_TTL)
+	MAX_COURIERS = 50,          -- couriers a buyer's client keeps
+	MAX_BYTES = 80,             -- every Eats message is under this many bytes
+	MAX_STACKS = 6,             -- an order holds at most this many stacks (a trade's six slots)
+	MAX_COUNT = 999,            -- a stock count on the beacon is at most this
+	MAX_FEE = 99999999,         -- a fee is at most this many copper (as NETK.MAX_PRICE)
+}
+Eats.EATS, Mod.EATS = EATS, EATS
+
+-- the fields of each sub-letter, in order
+local SUBS = {
+	o = { "id", "map", "rows" },
+	a = { "id" },
+	d = { "id", "why" },
+	x = { "id", "why" },
+	w = { "id", "map", "x", "y", "cap" },
+	m = { "id", "stage", "map", "x", "y", "cap" },
+	t = { "id", "stars", "tag" },
+	g = { "id" },
+}
+Eats.SUBS = SUBS
+local WHY = { d = { b = true, n = true, f = true, s = true, d = true }, x = { c = true, o = true, t = true, r = true, h = true } }
+local STAGES = { a = true, r = true, n = true, h = true }
+
+-- a whole number lo..hi from a plain field, else nil
+local function int(v, lo, hi)
+	v = W.Plain(v)
+	if type(v) ~= "string" or not v:match("^%d+$") or #v > 9 then return nil end
+	local n = tonumber(v)
+	if not n or n < lo or n > hi then return nil end
+	return n
+end
+
+local function idOk(v)
+	v = W.Plain(v)
+	return type(v) == "string" and v:match("^%w%w%w%w%w%w$") ~= nil
+end
+
+-- "5350x2,1113x1" -> { { item = 5350, stacks = 2 }, ... } (6 stacks in all at most), else nil
+local function rowsIn(s)
+	s = W.Plain(s)
+	if type(s) ~= "string" or s == "" then return nil end
+	local rows, total = {}, 0
+	for part in (s .. ","):gmatch("([^,]*),") do
+		local item, n = part:match("^(%w+)x(%d)$")
+		if not item then return nil end
+		n = tonumber(n)
+		if item ~= "w" and item ~= "f" then
+			item = int(item, 1, 999999)
+			if not (item and Eats.IsConjured(item)) then return nil end
+		end
+		total = total + n
+		if n < 1 or total > EATS.MAX_STACKS then return nil end
+		rows[#rows + 1] = { item = item, stacks = n }
+	end
+	return rows
+end
+
+local function rowsOut(rows)
+	if type(rows) ~= "table" then return "" end
+	local parts = {}
+	for _, r in ipairs(rows) do
+		if type(r) ~= "table" then return "" end
+		parts[#parts + 1] = tostring(r.item) .. "x" .. tostring(r.stacks)
+	end
+	return table.concat(parts, ",")
+end
+
+-- one field read from the wire: value, or nil and false when malformed (opt: an empty field reads as nil)
+local READ = {
+	id = function(v) if idOk(v) then return v, true end return nil, false end,
+	map = function(v, sub) if sub == "m" and v == "" then return nil, true end local n = int(v, 1, 99999) return n, n ~= nil end,
+	x = function(v, sub) if sub == "m" and v == "" then return nil, true end local n = int(v, 0, 1000) return n, n ~= nil end,
+	rows = function(v) local r = rowsIn(v) return r, r ~= nil end,
+	why = function(v, sub) if WHY[sub][v] then return v, true end return nil, false end,
+	stage = function(v) if STAGES[v] then return v, true end return nil, false end,
+	stars = function(v) local n = int(v, 1, 5) return n, n ~= nil end,
+	tag = function(v) if v == "" then return nil, true end local n = int(v, 0, 99) return n, n ~= nil end,
+	cap = function(v) if v == "" then return nil, true end if v == "1" then return 1, true end return nil, false end,
+}
+READ.y = READ.x
+
+-- Eats.Decode(fields) -> { sub = ..., <fields> } or nil. fields: what W.Decode gave for an O message (field 1 the sub-letter).
+function Eats.Decode(f)
+	if type(f) ~= "table" then return nil end
+	local sub = W.Plain(f[1])
+	local spec = type(sub) == "string" and SUBS[sub]
+	if not spec or W.Plain(f[2]) ~= Eats.PROTO then return nil end
+	local msg = { sub = sub }
+	for i, name in ipairs(spec) do
+		local raw = W.Plain(f[i + 2])
+		if type(raw) ~= "string" then raw = "" end
+		local v, good = READ[name](raw, sub)
+		if not good then return nil end
+		msg[name] = v
+	end
+	-- (m) a position is all three fields or none
+	if sub == "m" and not ((msg.map and msg.x and msg.y) or not (msg.map or msg.x or msg.y)) then return nil end
+	return msg
+end
+
+-- the fields of a message as strings (sub-letter, protocol, then each field), or nil when it would not decode
+local function fieldsOf(sub, t)
+	local spec = SUBS[sub]
+	if not spec or type(t) ~= "table" then return nil end
+	local out = { sub, Eats.PROTO }
+	for _, name in ipairs(spec) do
+		local v = t[name]
+		if name == "rows" then v = rowsOut(v)
+		elseif type(v) == "number" then v = string.format("%d", math.floor(v + 0.5))
+		elseif v == nil then v = ""
+		else v = tostring(v) end
+		if not (name == "cap" and v == "") then out[#out + 1] = v end -- (an empty cap, always last, is left off the wire)
+	end
+	if not Eats.Decode(out) then return nil end
+	return out
+end
+
+-- Eats.Encode(sub, t) -> the O message as it goes on the wire (under EATS.MAX_BYTES), or nil for a bad message
+function Eats.Encode(sub, t)
+	local out = fieldsOf(sub, t)
+	if not out then return nil end
+	local text = W.Encode("O", unpack(out))
+	if #text >= EATS.MAX_BYTES then return nil end
+	return text
+end
+
+-- Eats.Send(target, sub, t) -> true when the O message was handed to the outbox (by addon whisper, to target only)
+function Eats.Send(target, sub, t)
+	if not Eats.IsOn() then return false end
+	local out = fieldsOf(sub, t)
+	if not out or #W.Encode("O", unpack(out)) >= EATS.MAX_BYTES then return false end
+	return W.SendTo(target, "O", unpack(out)) == true
+end
+
+local function stockOut(v)
+	if v == "r" then return "r" end
+	return string.format("%d", math.max(0, math.min(EATS.MAX_COUNT, math.floor(tonumber(v) or 0))))
+end
+
+local function beaconFields(t)
+	if type(t) ~= "table" then return nil end
+	local out = { Eats.PROTO, t.on and "1" or "0", tostring(t.faction or ""), stockOut(t.water), stockOut(t.food),
+		string.format("%d", math.floor(tonumber(t.fee) or 0)), string.format("%d", math.floor(tonumber(t.map) or 0)),
+		string.format("%d", math.floor(tonumber(t.rank) or 0)) }
+	if not Eats.DecodeBeacon(out) then return nil end
+	return out
+end
+
+local function stockIn(v)
+	if v == "r" then return "r" end
+	return int(v, 0, EATS.MAX_COUNT)
+end
+
+-- Eats.DecodeBeacon(fields) -> { on, faction, water, food, fee, map (nil when unknown), rank } or nil
+function Eats.DecodeBeacon(f)
+	if type(f) ~= "table" or W.Plain(f[1]) ~= Eats.PROTO then return nil end
+	local on, fac = W.Plain(f[2]), W.Plain(f[3])
+	if on ~= "1" and on ~= "0" then return nil end
+	if fac ~= "H" and fac ~= "A" then return nil end
+	local water, food = stockIn(W.Plain(f[4])), stockIn(W.Plain(f[5]))
+	local fee, map, rank = int(f[6], 1, EATS.MAX_FEE), int(f[7], 0, 99999), int(f[8], 0, 6)
+	if not (water and food and fee and map and rank) then return nil end
+	return { on = on == "1", faction = fac, water = water, food = food, fee = fee, map = map > 0 and map or nil, rank = rank }
+end
+
+-- Eats.EncodeBeacon(t) -> the E message as it goes on the wire, or nil
+function Eats.EncodeBeacon(t)
+	local out = beaconFields(t)
+	if not out then return nil end
+	return W.Encode("E", unpack(out))
+end
+
+-- Eats.SendBeacon(t[, target]) -> true when an E went to the outbox: over the hidden channel, or by addon whisper to
+-- target. Only while Eats is on; the "on 0" beacon (Delivering ended) may still go while Eats is switching off.
+function Eats.SendBeacon(t, target)
+	if not (Eats.IsOn() or (type(t) == "table" and not t.on and Eats.Built() and not Eats.broken)) then return false end
+	local out = beaconFields(t)
+	if not out then return false end
+	if target then return W.SendTo(target, "E", unpack(out)) == true end
+	return W.SendChannel("E", unpack(out)) == true
+end
+
+-- handlers per sub-letter ("E" for the beacon); a later module adds its own, none replaces another
+local handlers = {}
+function Eats.On(sub, fn)
+	if not (SUBS[sub] or sub == "E") or type(fn) ~= "function" then return false end
+	handlers[sub] = handlers[sub] or {}
+	handlers[sub][#handlers[sub] + 1] = fn
+	return true
+end
+
+local function dispatch(sub, msg, sender)
+	for _, fn in ipairs(handlers[sub] or {}) do Eats.Safe("net " .. sub, fn, msg, sender) end
+end
+
+-- (Net.Inbox, after its trust checks: O only by whisper, E over the channel or by whisper from its sender)
+local function heardO(addr, name, key, f, chan)
+	if chan ~= "WHISPER" or not Eats.IsOn() then return end
+	local msg = Eats.Decode(f)
+	if not msg then return end
+	dispatch(msg.sub, msg, { key = key, name = name, addr = addr })
+end
+
+local function heardE(addr, name, key, f, chan)
+	if not Eats.IsOn() then return end
+	local b = Eats.DecodeBeacon(f)
+	if not b then return end
+	b.chan = chan
+	dispatch("E", b, { key = key, name = name, addr = addr })
+end
+Mod.heardO, Mod.heardE = heardO, heardE
+
+-- (at login, as Net.Clickers: an E or O heard before login is dropped)
+W.OnLogin(function()
+	W.NetKind("E", { channel = true, whisperToo = true }, function(...) Eats.Safe("heardE", heardE, ...) end)
+	W.NetKind("O", {}, function(...) Eats.Safe("heardO", heardO, ...) end)
+end)

@@ -71,7 +71,7 @@ return {
 	{
 		name = ":SetFlipBookFrameHeight",
 		calls = 1,
-		first = "Wuber/FX/Effects.lua:463",
+		first = "Wuber/FX/Effects.lua:458",
 		fake = "FlipBookAnimation:SetFlipBookFrameHeight(h) stores the frame height and returns nil",
 		evidence = "docs",
 		source = "tests/surface/apisurface.lua S.methods.SetFlipBookFrameHeight (aut=true)",
@@ -81,7 +81,7 @@ return {
 	{
 		name = ":SetFlipBookFrameWidth",
 		calls = 1,
-		first = "Wuber/FX/Effects.lua:462",
+		first = "Wuber/FX/Effects.lua:457",
 		fake = "FlipBookAnimation:SetFlipBookFrameWidth(w) stores the frame width and returns nil",
 		evidence = "docs",
 		source = "tests/surface/apisurface.lua S.methods.SetFlipBookFrameWidth (aut=true)",
@@ -518,7 +518,7 @@ return {
 	{
 		name = "GetGameTime",
 		calls = 1,
-		first = "Wuber/UI/Phone.lua:127",
+		first = "Wuber/UI/Phone.lua:227",
 		fake = "GetGameTime() returns hour, minute integers (19, 33 by default)",
 		evidence = "guess",
 		source = "tests/harness.lua clock model; S.globals.GetGameTime has no doc flag",
@@ -877,5 +877,25 @@ return {
 		source = "the maintainer's field notes, section 8.6 (time() is the real clock); in apisurface.lua via S.called.g",
 		build = nil,
 		offline = "epoch timestamp arithmetic",
+	},
+	{
+		name = "GetTradePlayerItemLink",
+		calls = 1,
+		first = "Wuber/Eats/Handover.lua:250",
+		fake = "GetTradePlayerItemLink(slot) returns the item link in the player's own trade slot, or nil when the slot is empty",
+		evidence = "borrowed",
+		source = "two WoW Forever addons call GetTradePlayerItemLink(slot): ButtonsForever 1.0.4 ButtonsForever.lua:421 (nil for an empty own slot) and ImprovedForever 0.20.0 ImprovedForever_Journal/JournalPeople.lua:399; fake in tests/harness.lua trade model (beside GetTradePlayerItemInfo)",
+		build = nil,
+		game = "trade_item: place item in trade slot and read GetTradePlayerItemLink",
+	},
+	{
+		name = "GetNumGuildMembers",
+		calls = 2,
+		first = "Wuber/Eats/Titles.lua:114",
+		fake = "not modelled: tests/harness.lua has no GetNumGuildMembers, so Titles.lua's type() check skips guild titles offline (tests/eats/titles_test.lua stubs it with 2, 2)",
+		evidence = "borrowed",
+		source = "two WoW Forever addons call GetNumGuildMembers(): ForeverPlusPlus 1.8.0 Lib/Players.lua:327 and Lib/Units.lua:155 (first return as the roster size) and ForeverLayerHop 0.2.1 ForeverLayerHop_Visual.lua:667 (second return as the online count); not in tests/harness.lua",
+		build = nil,
+		game = "guild_titles: in a guild, read GetNumGuildMembers (total, online) against the guild roster",
 	},
 }

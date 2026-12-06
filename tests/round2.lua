@@ -780,7 +780,7 @@ test("milestones: the list, earned once, MILESTONE fired once; a tier-up on the 
 	trips(r.W, { { ANITA, "Ratchet", 5000, 0 } })
 	check()
 	eq(fired(r, "MILESTONE", t0), 1, "First Ride: one MILESTONE")
-	eq(count(r.W.db.milestones), 1, "stored")
+	eq(count(r.W.db.milestones), 2, "stored: First Ride and (2.6.0) First Town, Ratchet being a town")
 	check()
 	eq(fired(r, "MILESTONE", t0), 1, "not again")
 	-- rides 2..9 (5 Rides and Bronze on the way), then the 10th: Silver and 10 Rides together
@@ -829,7 +829,7 @@ local function toastKeyFor(W, k)
 	for what, t in pairs(W.db.toastAt) do if tostring(what):find(k, 1, true) then return what, t end end
 end
 
-test("favourites: \"Anita is online\" once per 10 minutes (W.db.toastAt), not in combat", function()
+test("favourites: \"Anita is online\" once per 2 hours (W.db.toastAt), not in combat", function()
 	local w = newWorld()
 	local d = driver(w)
 	local r = rider(w)
@@ -854,13 +854,19 @@ test("favourites: \"Anita is online\" once per 10 minutes (W.db.toastAt), not in
 	eq(fired(r, "FAV_ONLINE", t0), 1, "not again within 10 minutes")
 	d.W.Driver.SetOnline(false)
 	w:advance(600)
+	goOnline(d)
+	w:advance(TOAST_WAIT)
+	eq(fired(r, "FAV_ONLINE", t0), 1, "(2.6.0) not again after 10 minutes either: once per driver every 2 hours")
+	d.W.Driver.SetOnline(false)
+	w:advance(60)
+	r.W.db.toastAt[what] = r.W.db.toastAt[what] - 7200 -- two hours on
 	w:enterCombat(r)
 	goOnline(d)
 	w:advance(TOAST_WAIT)
 	eq(fired(r, "FAV_ONLINE", t0), 1, "none in combat")
 	w:leaveCombat(r)
 	w:advance(TOAST_WAIT)
-	eq(fired(r, "FAV_ONLINE", t0), 2, "after 10 minutes, out of combat (held until combat ends)")
+	eq(fired(r, "FAV_ONLINE", t0), 2, "after 2 hours, out of combat (held until combat ends)")
 	clean(w)
 end)
 
@@ -1574,6 +1580,14 @@ local function showSettingsRow(c, label)
 		c.world:advance(0.5)
 		if seen() then return end
 	end
+	-- a row lower in a section than the panel is tall (Riding's last rows): open its section, then the wheel, as a player does
+	for _, r in ipairs(P.sectionRanges()) do
+		c.W.UI.OpenSettings(r.key)
+		c.world:advance(0.5)
+		for _, h in ipairs(c:findText(label)) do
+			if c:scrollIntoView(h) and c:onScreen(h) then return end
+		end
+	end
 end
 
 -- the control on the row of a label in Settings (the nearest button / slider at its height)
@@ -1637,10 +1651,16 @@ test("Settings: Check my game runs W.SelfTest in a panel; Hidden drivers: show a
 	r:click(control(r, "Check my game"))
 	w:advance(1)
 	ok(#r:findText("[Ww]orks") + #r:findText("OK") + #r:findText("✓") + #r:findText("[Pp]roblem") > 0 or #r.W.SelfTest() > 0, "results shown (" .. texts(r) .. ")")
-	r.W.UI.OpenSettings("riding") -- (the Riding page now scrolls: the player scrolls to "Show all", so does the test)
-	w:advance(1)
-	r.W.UI.settings.scrollTarget = r.W.UI.settings.scrollMax or 0
-	w:advance(1)
+	-- (2.6.0) the Riding page is one row longer (Weekly recap): its last row, Hidden drivers, is no longer brought into view by
+	-- opening the sections in turn. It is reached the way Settings search does (Panel.openResult: its section, scrolled to it).
+	do
+		local Find, P = r.W.Mod("UI.Settings.Find"), r.W.Mod("UI.Settings.Panel")
+		local hit
+		for _, m in ipairs(Find.match("Hidden drivers")) do if m.label == "Hidden drivers" then hit = m end end
+		ok(hit ~= nil, "search finds Hidden drivers")
+		if hit then P.openResult(hit) end
+		w:advance(1)
+	end
 	r:click(control(r, "^Show all"))
 	w:advance(1)
 	eq(next(r.W.db.hidden), nil, "W.db.hidden cleared")

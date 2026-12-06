@@ -1336,7 +1336,10 @@ test("breakit Drive.Button: the words shrink to fit a narrow docked button", fun
 	W.Drive.Button.Dock(m)
 	w:advance(0.2)
 	local narrow = b.sub:GetStringWidth()
-	ok(wide and narrow and narrow < wide - 0.5, "the words are smaller in the narrow button")
+	-- (2.6.0, text fit group 6) the words of a secure button never go under the body size: in a narrow button they take more lines
+	-- (or a step smaller down to body), and are never wider than the button
+	ok(wide and narrow and narrow <= wide + 0.5, "the words are no wider in the narrow button")
+	ok(b.sub.wuberPx == nil or b.sub.wuberPx >= W.Theme.SIZE.body, "the words are not smaller than the body size (" .. tostring(b.sub.wuberPx) .. ")")
 	T.clean(w)
 end)
 
@@ -2932,7 +2935,7 @@ test("breakit Drive.Button: the title shrinks to fit when the button moves off i
 end)
 
 -- gap not:51:5:1, written by an automated writer
-test("breakit Drive.Button: the long words under the title shrink to fit the floating button", function()
+test("breakit Drive.Button: the long words under the title fit the floating button", function()
 	local w = T.newWorld()
 	local d = T.driver(w, T.ANITA)
 	T.settle(w)
@@ -2953,7 +2956,10 @@ test("breakit Drive.Button: the long words under the title shrink to fit the flo
 	local after = select(2, b.sub:GetFont())
 	eq(b.sub:GetText(), longSub, "the words under the title still say what they said")
 	ok(type(before) == "number" and type(after) == "number", "both sizes are numbers")
-	ok(after < before, "the words under the title shrink for the narrow floating button (docked " .. before .. ", floating " .. after .. ")")
+	-- (2.6.0) a third line comes before a smaller size (Button.lua layoutWords): the words fit either way, never cut
+	ok(after <= before, "never larger floating (docked " .. before .. ", floating " .. after .. ")")
+	ok(after < before or (b.sub.wuberLines or 1) >= 3, "the words under the title shrink or take a third line")
+	ok(not b.sub:IsTruncated(), "the words under the title fit the floating button (docked " .. before .. ", floating " .. after .. ")")
 	T.clean(w)
 end)
 

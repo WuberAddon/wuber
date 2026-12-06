@@ -2,9 +2,9 @@
 -- Purpose: Queue rows: what a row says (D.Describe, D.RowTip), what its clicks do (D.RowAction,
 --   D.RowClick, D.OpenMenu, raid rows), D.Row / D.PaintRow.
 -- API: D.STATE, D.Describe, D.RowTip, D.RowAction, D.RowClick, D.OpenMenu, D.RaidAction,
---   D.RaidRowClick, D.DescribeRaid, D.RaidTip, D.Row, D.LayRow, D.RideCount, D.PaintAgain,
+--   D.RaidRowClick, D.DescribeRaid, D.RaidTip, D.Row, D.FlatRow, D.LayRow, D.RideCount, D.PaintAgain,
 --   D.PaintRaidRow, D.PaintRow, D.RowArcane, D.Passphrase, D.RaincheckRide, D.GiveRaincheck, D.ToggleGetApp
--- Internals: layRow (design 3: the chips flow onto more lines and the row grows, r.grown / r.laidH; lists place
+-- Internals: paintOwes (look 2.6: "owes 50s" as a gold-tinted tag after the state words, console rows only), layRow (design 3: the chips flow onto more lines and the row grows, r.grown / r.laidH; lists place
 --   the next row by its height), textW, paintGetApp (the "Invite to Wuber" pill on a chat rider's row, made
 --   on first use; a tap only queues or cancels the whisper, the big button's next click sends it),
 --   SUMMON (forms), summonSays (2.4: the game's word on a rider's summon, DR.SummonSeen: "has the summon
@@ -353,14 +353,24 @@ function D.RaidTip(row)
 end
 
 -- (design 1 J) the row menu button says "Options" (a small raised (card2) pill, white words), not three dots.
--- OPT_W is its width; the row keeps OPT_W + 12 free at its right end (layRow).
-local OPT_W = 60
+-- optW() is its width; the row keeps optW() + 12 free at its right end (layRow).
+-- (text fit) as wide as its word needs, the game's own measure with the kit's margin (T.FitWidth, in every language and
+-- font), 60 at least; measured once, when the first row is made (the language does not change in a session)
+local OPT_MIN = 60
+local optWidth
+local function optW()
+	if not optWidth then
+		local need = type(T.FitWidth) == "function" and N((T.FitWidth(nil, W.L["Options"], "caption", "medium"))) or 0
+		optWidth = math.max(OPT_MIN, math.ceil((need or 0) + 8))
+	end
+	return optWidth
+end
 local OPT_H, OPT_LOW = 22, 20 -- its height; OPT_LOW in a 44-high row with a chip under its column (layRow)
 local function optionsLook(b)
 	b.fill = T.Rounded(b, "raised", 11, "BACKGROUND", 0) -- "raised" is card2 once group C sets the values
 	b.label = T.Text(b, "caption", "white", "CENTER", "medium")
 	b.label:SetPoint("CENTER", b, "CENTER", 0, 0)
-	b.label:SetWidth(OPT_W - 4)
+	b.label:SetWidth(optW() - 4)
 	b.label:SetText(W.L["Options"])
 end
 
@@ -395,10 +405,10 @@ function D.Row(parent, w)
 	-- sub under body. At body the words box (242 at the usual console width) lost " · in your group"
 	r.what = T.Text(r, "sub", "muted", "LEFT", "regular")
 	r.right = T.Text(r, "body", "white", "RIGHT", "bold")
-	r.right:SetPoint("RIGHT", r, "RIGHT", -(OPT_W + 10), 0)
+	r.right:SetPoint("RIGHT", r, "RIGHT", -(optW() + 10), 0)
 	r.right:SetWidth(68)
 	r.more = CreateFrame("Button", nil, r)
-	r.more:SetSize(OPT_W, OPT_H)
+	r.more:SetSize(optW(), OPT_H)
 	r.more:SetPoint("RIGHT", r, "RIGHT", -6, 0)
 	r.more:RegisterForClicks("LeftButtonUp")
 	optionsLook(r.more)
@@ -421,9 +431,13 @@ function D.Row(parent, w)
 		end
 	end
 	r.holdTick = holdTick
-	safeScript(r, "OnEnter", function(self) self.bg:SetColor("hover") end)
+	safeScript(r, "OnEnter", function(self)
+		self.bg:SetColor("hover")
+		if self.flat then self.bg:SetShown(true) end
+	end)
 	safeScript(r, "OnLeave", function(self)
 		self.bg:SetColor("card")
+		if self.flat then self.bg:SetShown(false) end
 		holdStop(self)
 	end)
 	safeScript(r, "OnMouseDown", function(self, button)
@@ -456,6 +470,17 @@ function D.Row(parent, w)
 	-- (2.3) the app rider's passphrase, "· Violet Otter", made the first time one shows
 	r:Hide()
 	return r
+end
+
+-- (look 2.6) A row that sits in its list's own card (the console's queue, UI.Driver.Draw): no card of its own at
+-- rest, only the hover fill under the mouse (the press still paints that fill). D.FlatRow(r, false): its own card
+-- again (the raid list reuses the console's rows).
+function D.FlatRow(r, flat)
+	flat = flat ~= false
+	if (r.flat == true) == flat then return end
+	r.flat = flat or nil
+	r.bg:SetColor(flat and "hover" or (r.wuberOver and "hover" or "card"))
+	r.bg:SetShown(not flat or r.wuberOver == true)
 end
 
 -- room for the right-hand text before it is set, so T.Fit measures it at its base size, not
@@ -498,26 +523,42 @@ local function layRow(r)
 	local gapRaw = rwRaw > 0 and rwRaw + 10 or 0
 	-- (the same measure as fits() below, T.TextWidth: with a narrower one the words were judged to fit beside the
 	-- button, then failed the stricter check and stepped down to a shorter form)
-	local beside = wdt - x0 - (OPT_W + 12) - gapRaw
+	local beside = wdt - x0 - (optW() + 12) - gapRaw
 	local nameBeside = math.min(RowsTextW(r.name), math.floor(beside * 0.6))
 	local need = N(T.TextWidth(r.what)) or textW(r.what)
 	local stacked = need > math.max(20, beside - nameBeside) + 1
-	local reserve = stacked and 10 or (OPT_W + 12)
+	local reserve = stacked and 10 or (optW() + 12)
 	local room = wdt - x0 - reserve - gap
-	local nw = math.min(textW(r.name), math.floor(room * 0.6))
+	-- (text fit group 6) the name as the game draws it (T.FitWidth: also in the client's font), never less than before
+	local nameW = math.max(textW(r.name), math.ceil(N((T.FitWidth(r.name))) or 0))
+	local nw = math.min(nameW, math.floor(room * 0.6))
 	r.name:SetWidth(math.max(20, nw))
 	r.what:SetWidth(math.max(20, room - nw))
+	-- (look 2.6) the "owes" tag (paintOwes): right after the state words on the name's line when it fits there whole,
+	-- clear of the Options button; else first in the chip flow under them. Never cut.
+	local owes = r.owes ~= nil and r.owes:IsShown()
+	local owesIn, owesX = false, 0
+	if owes then
+		local tw = N(r.owes:GetWidth()) or 60
+		local ww = math.ceil(need * 1.07)
+		local nameBox = math.max(20, nw)
+		if not stacked and nameBox + ww + 6 + tw <= room then
+			owesIn, owesX = true, x0 + nameBox + ww + 6
+			r.what:SetWidth(math.max(20, ww))
+		end
+	end
+	local owesFlow = owes and not owesIn and r.owes or false
 	local invite = r.getapp ~= nil and r.getapp:IsShown()
 	local pass = r.pass ~= nil and r.pass:IsShown()
-	local chips = invite or r.again:IsShown() or r.station:IsShown() or pass
+	local chips = invite or r.again:IsShown() or r.station:IsShown() or pass or owesFlow ~= false
 	-- the chip lines first (their count is the row's height): line 1 is the row's second line
 	local line, x = 1, x0
 	local full = wdt - 8
-	local column = wdt - 6 - OPT_W - 8 -- where the Options button's column starts, less a gap of 8
+	local column = wdt - 6 - optW() - 8 -- where the Options button's column starts, less a gap of 8
 	local places
 	local function flow(limit) -- limit: where the first chip line ends
 		line, x, places = 1, x0, {}
-		for _, chip in ipairs({ r.station, r.again, r.getapp or false }) do
+		for _, chip in ipairs({ owesFlow, r.station, r.again, r.getapp or false }) do
 			if chip and chip:IsShown() then
 				local cw = N(chip:GetWidth()) or 60
 				if x + cw > limit and (x > x0 or limit < full) then
@@ -548,7 +589,7 @@ local function layRow(r)
 	local passX, passLine, passW
 	if pass then
 		local pw = textW(r.pass)
-		local plimit = line == 1 and (wdt - (OPT_W + 12)) or full
+		local plimit = line == 1 and (wdt - (optW() + 12)) or full
 		if x + pw > plimit and (x > x0 or plimit < full) then
 			line, x, plimit = line + 1, x0, full
 		end
@@ -573,10 +614,11 @@ local function layRow(r)
 	put(r.more, "RIGHT", -6, stacked and -11 or (chips and 9 + 2 * lift + low or 0))
 	local two = chips or stacked
 	-- (HUNT-119) with a chip line under, the right text rides the name's line, clear of the pill
-	put(r.right, "RIGHT", -(stacked and 8 or (OPT_W + 10)), two and 9 or 0)
+	put(r.right, "RIGHT", -(stacked and 8 or (optW() + 10)), two and 9 or 0)
 	put(r.name, "LEFT", x0, two and 9 or 0)
 	r.what:ClearAllPoints()
 	r.what:SetPoint("LEFT", r.name, "RIGHT", 0, 0)
+	if owesIn then put(r.owes, "LEFT", owesX, two and 9 or 0) end
 	for _, p in ipairs(places) do put(p[1], "LEFT", p[2], -11 - lift - (p[3] - 1) * CHIP_LINE) end
 	if pass then
 		put(r.pass, "LEFT", passX, -11 - lift - (passLine - 1) * CHIP_LINE)
@@ -584,6 +626,22 @@ local function layRow(r)
 	end
 end
 D.LayRow = layRow
+
+-- (look 2.6) "owes 50s" (D.Describe's right-hand words for a rider who landed and has not paid) as a small tag with a
+-- low gold fill and gold words, at the state words' size, made on first use: only on a row in the console's queue
+-- card (D.FlatRow); the floating mini console keeps the words at the row's right end. nil hides it.
+local function paintOwes(r, words)
+	if not words then
+		if r.owes then r.owes:Hide() end
+		return
+	end
+	if not r.owes then
+		r.owes = T.Tag(r, words, { fill = "gold", text = "gold", size = "sub", weight = "medium", h = 18, pad = 7 })
+		r.owes.fill:SetColor("gold", 0.18)
+	end
+	r.owes:SetTag(words)
+	r.owes:Show()
+end
 
 -- the station chip (2+ stations only)
 local function paintStation(r, place)
@@ -743,6 +801,7 @@ end
 
 function D.PaintRaidRow(r, row, t)
 	r.c, r.raidRow = row, true
+	paintOwes(r, nil)
 	paintAgain(r, nil)
 	paintGetApp(r, nil)
 	if D.RowArcane then D.RowArcane(r, nil) end -- (arcane fx) a raid row has no summoning circle
@@ -884,6 +943,9 @@ function D.PaintRow(r, c, t)
 	local forms = c.state == "lead" and leadForms(c, what, src) or SUMMON.forms[what] or { what } -- (2.4) the summon's forms
 	r.what:SetText(" · " .. forms[1])
 	roomRight(r)
+	local owes = r.flat and c.state == "arrived" and rc == "gold" and S(right) ~= nil and right ~= "" -- (look 2.6) the tag
+	paintOwes(r, owes and right or nil)
+	if owes then right = "" end -- the Options button keeps the right end
 	r.right:SetText(right or "")
 	r.right:SetTextColor(T.RGB(rc == "white" and "muted" or (rc or "muted")))
 	paintDisc(r, name, (c.state == "joined") and "accent" or colour)
@@ -899,6 +961,9 @@ function D.PaintRow(r, c, t)
 		if fits(r.what) then break end
 		r.what:SetText(" · " .. forms[i])
 	end
+	-- (text fit group 6) the shortest form still does not fit beside the Options button (its width follows its word): lay the row
+	-- out again for that form, which sends the button to the row's second line when the words need the room (layRow)
+	if not fits(r.what) then layRow(r) end
 	rowArcane(r, c)
 	r:Show()
 end

@@ -21,18 +21,35 @@ return function(Hunt)
 		while top and top ~= f do top = top:GetParent() end
 		return top == f
 	end
+	-- one turn of the mouse wheel down the console, as a player scrolls to a row under the fold; false at the end
+	local function wheelDown(ctx)
+		local s = ctx.W.Driver.ui and ctx.W.Driver.ui.console and ctx.W.Driver.ui.console.scroll
+		if not (s and (tonumber(s.target) or 0) < (tonumber(s.max) or 0)) then return false end
+		pcall(Hunt.H.runScript, s, "OnMouseWheel", -1)
+		ctx:advance(0.5)
+		return true
+	end
+	local function inSight(ctx, r) return r and r.more and r.more:IsVisible() and reach(ctx, r.more) end
 	-- the menu of the customer's row (or of the first row whose customer passes want), opened by its "..."
+	-- (a row under the console's fold is scrolled to first)
 	local function open(ctx, want)
 		local name = ctx.facts.riderName
 		if want then
 			name = nil
-			for _, r in ipairs(ctx.W.Driver.ui.console.rows or {}) do
-				if r:IsVisible() and r.c and want(r.c) and r.more and reach(ctx, r.more) then name = r.c.name break end
+			for _ = 1, 12 do
+				for _, r in ipairs(ctx.W.Driver.ui.console.rows or {}) do
+					if r:IsVisible() and r.c and want(r.c) and inSight(ctx, r) then name = r.c.name break end
+				end
+				if name or not wheelDown(ctx) then break end
 			end
 			if not name then ctx:na("no such row on the console") end
 		end
 		local r = row(ctx, name)
-		if not (r and r.more and r.more:IsVisible() and reach(ctx, r.more)) then ctx:na("no row with a ... in sight for " .. tostring(name)) end
+		for _ = 1, 12 do
+			if inSight(ctx, r) or not wheelDown(ctx) then break end
+			r = row(ctx, name)
+		end
+		if not inSight(ctx, r) then ctx:na("no row with a ... in sight for " .. tostring(name)) end
 		ctx.me:clickOn(r.more)
 		ctx:advance(0.5)
 		local s = ctx.W.Driver.ui.sheets.menu

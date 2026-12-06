@@ -6,10 +6,15 @@ the addon tints them with SetVertexColor; a few (the icons, the map backdrops) c
 own colours. Everything is drawn 8x larger and scaled down, so the edges are smooth.
 
     python3 tools/make_media.py          # writes Wuber/Media/*.tga and checks each one
+    python3 tools/make_media.py --emblem-preview tools/emblems_phone_preview.png
+                                         # the flat phone emblems at their in-game sizes (a picture for people)
+    python3 tools/make_media.py --flatfx-preview tools/flat_effects_preview.png
+                                         # the flat effects (portal mark, arrival, milestone, paid, coin), likewise
 """
 import math
 import os
 import random
+import re
 import struct
 import sys
 
@@ -131,6 +136,14 @@ def rounded():
     """64x64, corner radius 16: a 9-slice source (corners 0..0.25 and 0.75..1)."""
     m = canvas(64, 64)
     ImageDraw.Draw(m).rounded_rectangle([0, 0, S(64) - 1, S(64) - 1], radius=S(16), fill=255)
+    return finish(m, 64, 64)
+
+
+def rounded_edge():
+    """64x64, corner radius 16: the outline of rounded() only, one texel wide (2.6.0 flat cards: a 1 px edge that
+    stays a ring on a see-through card; the same 9-slice corners as rounded())."""
+    m = canvas(64, 64)
+    ImageDraw.Draw(m).rounded_rectangle([0, 0, S(64) - 1, S(64) - 1], radius=S(16), outline=255, width=S(1))
     return finish(m, 64, 64)
 
 
@@ -1064,8 +1077,1133 @@ def chevron_glyph():
     return finish(m, 64, 64)
 
 
+
+# ---------------------------------------------------------------------------
+# The flat "phone" emblems (2.6.0, the maintainer's approved mock-up): a flat shape with one soft
+# diagonal gradient, a thin light edge along the top and ONE white glyph. No gems, wings, sparkles,
+# painted metal or text. The glyphs are the mock-up's own SVG paths on a 24 grid (fills: even-odd;
+# strokes: round caps and joins). Sizes in the builders are the mock-up's CSS px, scaled to each
+# texture; everything is drawn SS times larger and box-filtered down (premultiplied), then bled.
+# ---------------------------------------------------------------------------
+
+_SVG_TOKEN = re.compile(r"[MmLlHhVvCcSsAaZz]|[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?")
+
+
+def _arc_points(x1, y1, rx, ry, phi, large, sweep, x2, y2):
+    """An SVG arc in endpoint form, as the points after (x1, y1) (SVG 1.1 appendix F.6.5)."""
+    if rx == 0 or ry == 0 or (x1 == x2 and y1 == y2):
+        return [(x2, y2)]
+    rx, ry = abs(rx), abs(ry)
+    p = math.radians(phi)
+    cp, sp = math.cos(p), math.sin(p)
+    dx, dy = (x1 - x2) / 2.0, (y1 - y2) / 2.0
+    x1p, y1p = cp * dx + sp * dy, -sp * dx + cp * dy
+    lam = (x1p * x1p) / (rx * rx) + (y1p * y1p) / (ry * ry)
+    if lam > 1:
+        rx, ry = rx * math.sqrt(lam), ry * math.sqrt(lam)
+    num = rx * rx * ry * ry - rx * rx * y1p * y1p - ry * ry * x1p * x1p
+    den = rx * rx * y1p * y1p + ry * ry * x1p * x1p
+    co = math.sqrt(max(0.0, num / den)) if den else 0.0
+    if large == sweep:
+        co = -co
+    cxp, cyp = co * rx * y1p / ry, -co * ry * x1p / rx
+    cx = cp * cxp - sp * cyp + (x1 + x2) / 2.0
+    cy = sp * cxp + cp * cyp + (y1 + y2) / 2.0
+    ux, uy = (x1p - cxp) / rx, (y1p - cyp) / ry
+    vx, vy = (-x1p - cxp) / rx, (-y1p - cyp) / ry
+    t1 = math.atan2(uy, ux)
+    dt = math.atan2(ux * vy - uy * vx, ux * vx + uy * vy)
+    if not sweep and dt > 0:
+        dt -= 2 * math.pi
+    elif sweep and dt < 0:
+        dt += 2 * math.pi
+    steps = max(4, int(abs(dt) / (2 * math.pi) * 96) + 1)
+    out = []
+    for i in range(1, steps + 1):
+        t = t1 + dt * i / steps
+        ex, ey = rx * math.cos(t), ry * math.sin(t)
+        out.append((cp * ex - sp * ey + cx, sp * ex + cp * ey + cy))
+    out[-1] = (x2, y2)
+    return out
+
+
+def svg_subpaths(d):
+    """An SVG path (M L H V C S A Z, absolute and relative) as [(points, closed)] on its own grid."""
+    toks = _SVG_TOKEN.findall(d or "")
+    subs, pts = [], []
+    x = y = sx = sy = 0.0
+    cmd, i = None, 0
+    c2 = None  # the last cubic's second control point (S reflects it)
+
+    def num():
+        nonlocal i
+        i += 1
+        return float(toks[i - 1])
+
+    def flush(closed):
+        nonlocal pts
+        if len(pts) > 1:
+            subs.append((pts, closed))
+        pts = []
+
+    while i < len(toks):
+        if toks[i].isalpha():
+            cmd = toks[i]
+            i += 1
+            if cmd in "Zz":
+                flush(True)
+                x, y = sx, sy
+                continue
+        rel, c = cmd.islower(), cmd.upper()
+        ox, oy = (x, y) if rel else (0.0, 0.0)
+        if c == "M":
+            flush(False)
+            x, y = num() + ox, num() + oy
+            sx, sy = x, y
+            pts = [(x, y)]
+            cmd = "l" if rel else "L"  # pairs after a moveto are linetos
+            continue
+        if not pts:
+            pts = [(x, y)]
+        last_c2, c2 = c2, None
+        if c == "L":
+            x, y = num() + ox, num() + oy
+            pts.append((x, y))
+        elif c == "H":
+            x = num() + ox
+            pts.append((x, y))
+        elif c == "V":
+            y = num() + oy
+            pts.append((x, y))
+        elif c in "CS":
+            if c == "C":
+                x1, y1 = num() + ox, num() + oy
+            else:
+                x1, y1 = (2 * x - last_c2[0], 2 * y - last_c2[1]) if last_c2 else (x, y)
+            x2, y2 = num() + ox, num() + oy
+            ex, ey = num() + ox, num() + oy
+            c2 = (x2, y2)
+            for k in range(1, 25):
+                u = k / 24.0
+                v = 1 - u
+                pts.append((v * v * v * x + 3 * v * v * u * x1 + 3 * v * u * u * x2 + u * u * u * ex,
+                            v * v * v * y + 3 * v * v * u * y1 + 3 * v * u * u * y2 + u * u * u * ey))
+            x, y = ex, ey
+        elif c == "A":
+            rx, ry, phi = num(), num(), num()
+            large, sweep = num() != 0, num() != 0
+            ex, ey = num() + ox, num() + oy
+            pts.extend(_arc_points(x, y, rx, ry, phi, large, sweep, ex, ey))
+            x, y = ex, ey
+        else:
+            raise ValueError("svg command %r is not supported" % cmd)
+    flush(False)
+    return subs
+
+
+def _place(pts, box, rot):
+    """24-grid points into canvas px: box = (x0, y0, side); rot: degrees about the grid's centre."""
+    x0, y0, side = box
+    k = side / 24.0
+    ca, sa = math.cos(math.radians(rot)), math.sin(math.radians(rot))
+    out = []
+    for px, py in pts:
+        if rot:
+            px, py = px - 12, py - 12
+            px, py = 12 + px * ca - py * sa, 12 + px * sa + py * ca
+        out.append((x0 + px * k, y0 + py * k))
+    return out
+
+
+def glyph_mask(size, fill_d="", stroke_d="", box=None, stroke=2.0, rot=0.0):
+    """The white glyph as an L mask of size x size (canvas px): fill_d even-odd filled, stroke_d
+    stroked stroke grid units wide with round caps and joins, the 24 grid laid on box."""
+    import numpy as np
+    acc = np.zeros((size, size), dtype=bool)
+    for pts, _ in svg_subpaths(fill_d):
+        if len(pts) < 3:
+            continue
+        m = Image.new("L", (size, size), 0)
+        ImageDraw.Draw(m).polygon(_place(pts, box, rot), fill=255)
+        acc ^= np.asarray(m) > 127
+    out = Image.fromarray((acc * 255).astype(np.uint8), "L")
+    if stroke_d:
+        d = ImageDraw.Draw(out)
+        w = stroke * box[2] / 24.0
+        for pts, closed in svg_subpaths(stroke_d):
+            p = _place(pts, box, rot)
+            if closed:
+                p = p + [p[0], p[1]]
+            d.line(p, fill=255, width=max(1, int(round(w))), joint="curve")
+            for qx, qy in (p[0], p[-1]):
+                d.ellipse([qx - w / 2.0, qy - w / 2.0, qx + w / 2.0, qy + w / 2.0], fill=255)
+    return out
+
+
+INTER_BOLD = os.path.join(OUT, "fonts", "Inter-Bold.ttf")
+
+
+def number_mask(size, text, cx, cy, font_px):
+    """White Inter Bold digits centred on (cx, cy) (cap height centred), the mock-up's -0.02em tracking."""
+    font = ImageFont.truetype(INTER_BOLD, max(1, int(round(font_px))))
+    track = -0.02 * font_px
+    widths = [font.getlength(ch) for ch in text]
+    total = sum(widths) + track * (len(text) - 1)
+    cap = -font.getbbox("0", anchor="ls")[1]
+    m = Image.new("L", (size, size), 0)
+    d = ImageDraw.Draw(m)
+    x = cx - total / 2.0
+    for ch, w in zip(text, widths):
+        d.text((x, cy + cap / 2.0), ch, font=font, fill=255, anchor="ls")
+        x += w + track
+    return m
+
+
+def _cov(img):
+    import numpy as np
+    return np.asarray(img, dtype=np.float64) / 255.0
+
+
+def _rgb(h):
+    import numpy as np
+    return np.array(hexrgb(h.lstrip("#")), dtype=np.float64) / 255.0
+
+
+def css_gradient(size, box, deg, stops):
+    """CSS linear-gradient(deg, stops) laid over box = (x0, y0, w, h) on a size x size canvas:
+    (size, size, 3) floats 0..1 (outside the box: its end colours). stops: [(t, "#rrggbb")]."""
+    import numpy as np
+    x0, y0, w, h = box
+    a = math.radians(deg)
+    dx, dy = math.sin(a), -math.cos(a)
+    span = abs(w * dx) + abs(h * dy)
+    ys, xs = np.mgrid[0:size, 0:size].astype(np.float64)
+    t = np.clip(((xs + 0.5 - x0 - w / 2.0) * dx + (ys + 0.5 - y0 - h / 2.0) * dy) / span + 0.5, 0, 1)
+    out = np.zeros((size, size, 3))
+    cols = [(s, _rgb(c)) for s, c in stops]
+    out[:] = cols[0][1]
+    for (s0, c0), (s1, c1) in zip(cols, cols[1:]):
+        f = np.clip((t - s0) / max(1e-9, s1 - s0), 0, 1)[..., None]
+        out = np.where((t >= s0)[..., None], c0 * (1 - f) + c1 * f, out)
+    return out
+
+
+def _shift(m, dy):
+    """m moved dy px down (up when negative), clear where it moved from."""
+    import numpy as np
+    out = np.zeros_like(m)
+    if dy > 0:
+        out[dy:] = m[:-dy]
+    elif dy < 0:
+        out[:dy] = m[-dy:]
+    else:
+        out[:] = m
+    return out
+
+
+class Paint:
+    """A premultiplied float canvas, SS x the texture size; .image() box-filters it down."""
+
+    def __init__(self, px):
+        import numpy as np
+        self.px, self.size = px, px * SS
+        self.rgb = np.zeros((self.size, self.size, 3))
+        self.a = np.zeros((self.size, self.size))
+
+    def over(self, cov, rgb, alpha=1.0):
+        a = cov * alpha
+        self.rgb = rgb * a[..., None] + self.rgb * (1 - a)[..., None]
+        self.a = a + self.a * (1 - a)
+
+    def image(self, white=False):
+        """Straight RGBA at the texture size. white: RGB is white everywhere (a tintable glyph);
+        else clear pixels take the nearest colour (bleed), so filtering never pulls in a fringe."""
+        import numpy as np
+        px = self.px
+        a = self.a.reshape(px, SS, px, SS).mean(axis=(1, 3))
+        c = self.rgb.reshape(px, SS, px, SS, 3).mean(axis=(1, 3))
+        rgb = np.where(a[..., None] > 1e-6, c / np.maximum(a, 1e-6)[..., None], 0)
+        if white:
+            rgb[:] = 1.0
+        arr = np.dstack([np.clip(rgb, 0, 1) * 255, a * 255])
+        img = Image.fromarray(np.clip(np.round(arr), 0, 255).astype(np.uint8), "RGBA")
+        return img if white else bleed(img)
+
+
+WHITE_F = (1.0, 1.0, 1.0)
+BLACK_F = (0.0, 0.0, 0.0)
+
+# The mock-up's glyphs (24 grid). G: filled, even-odd; S: stroked.
+PG = {
+    "bolt": "M13.5 2L4.5 13.5h6.2L9.8 22l9.2-12h-6.3z",
+    "star": "M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5-4.7-4.6 6.5-.9z",
+    "flame": "M12 2.2c.8 3.4 5.6 5.7 5.6 11.2a5.6 5.6 0 0 1-11.2 0c0-2.6 1.2-4.4 2.6-5.6.1 2 .9 3.2 2 3.7-.5-3.2.2-6.4 1-9.3z",
+    "moon": "M20.5 14.6A8.6 8.6 0 1 1 9.4 3.5a7 7 0 0 0 11.1 11.1z",
+    "crystal": "M7 3h10l4.5 6L12 21.5 2.5 9z M8.2 9h7.6L12 17z",
+    "skull": "M12 2.5a8 8 0 0 0-8 8c0 2.6 1.2 4.4 3 5.5v3a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-3c1.8-1.1 3-2.9 3-5.5a8 8 0 0 0-8-8z M8.8 9.2a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6z M15.2 9.2a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6z M11 14.5h2l-1 2z",
+    "car": "M5 11l1.6-4.1A2 2 0 0 1 8.5 5.5h7a2 2 0 0 1 1.9 1.4L19 11a2 2 0 0 1 1 1.7V17a1 1 0 0 1-1 1h-1.3v1.4a1.1 1.1 0 0 1-2.2 0V18h-7v1.4a1.1 1.1 0 0 1-2.2 0V18H5a1 1 0 0 1-1-1v-4.3A2 2 0 0 1 5 11z M7.2 11h9.6l-1.1-3.1a.9.9 0 0 0-.8-.6H9.1a.9.9 0 0 0-.8.6z M7.6 13a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6z M16.4 13a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6z",
+    "pin": "M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7z M12 6.3a2.7 2.7 0 1 0 0 5.4 2.7 2.7 0 0 0 0-5.4z",
+    "heart": "M12 20.5s-7.5-4.6-7.5-10.4A4.2 4.2 0 0 1 12 7.4a4.2 4.2 0 0 1 7.5 2.7c0 5.8-7.5 10.4-7.5 10.4z",
+    # the driver titles (rungs 1-5, then the founder's crest)
+    "learner": "M4.5 4.5h15v15h-15z M9.3 7.5v9h6.2v-2.3h-3.7V7.5z",
+    "cabbie": "M7.5 4.5h9a1 1 0 0 1 1 .8l1.6 8.2H4.9l1.6-8.2a1 1 0 0 1 1-.8z M9.6 7.2v4h1.6v-4z M12.8 7.2v4h1.6v-4z M4 15h4v2.2H4z M12 15h4v2.2h-4z M8 17.2h4v2.3H8z M16 17.2h4v2.3h-4z",
+    "chauffeur": "M3.5 9.2C3.5 6.6 8 4.8 13 4.8s8.5 1.6 8.5 3.6L19.2 12H5.8z M5.8 12.8h13.4v3H5.8z M11.2 13.1a1.2 1.2 0 1 0 2.4 0v2.4a1.2 1.2 0 1 0-2.4 0z M5.8 16.4h7.6l-3.2 3c-2.6.4-5.6-.6-6.6-2.2z",
+    "founder": "M4 18h16v2.2H4z M4.2 16.2L3 7.5l5.2 3.7L12 5l3.8 6.2L21 7.5l-1.2 8.7z",
+}
+PS = {
+    "hourglass": "M7 3h10 M7 21h10 M8 3c0 5 8 5 8 9s-8 4-8 9 M16 3c0 5-8 5-8 9s8 4 8 9",
+    "calendar": "M5.5 5h13a1.5 1.5 0 0 1 1.5 1.5v12a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5v-12A1.5 1.5 0 0 1 5.5 5z M4 10h16 M8.5 3v4 M15.5 3v4 M9 14.5l2 2 4-4",
+    "clock": "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M12 7v5l3.5 2",
+    "knowledge": "M3 6.5l6-2.5 6 2.5 6-2.5v13.5l-6 2.5-6-2.5-6 2.5z M9 4v13.5 M15 6.5V20",
+    "portal": "M12 12.6a.9.9 0 1 1 .9-.9 2.6 2.6 0 0 1-2.6 2.6 4.4 4.4 0 0 1-4.4-4.4A6.2 6.2 0 0 1 12.1 3.7a8 8 0 0 1 8 8 9.4 9.4 0 0 1-2 5.8",
+    "chevron1": "M7 14.5l5-4 5 4",
+    "chevron2": "M7 11l5-4 5 4 M7 16.5l5-4 5 4",
+    "chevron3": "M7 8.5l5-4 5 4 M7 13l5-4 5 4 M7 17.5l5-4 5 4",
+}
+
+PHONE_BADGES = {  # W.BADGES id -> tile colours (top-left, bottom-right)
+    "bolt": ("#4fb3ff", "#2364e0"), "star": ("#c58cff", "#7a3ce0"), "flame": ("#ffae4a", "#f2552c"),
+    "moon": ("#8f8cff", "#3f34c9"), "crystal": ("#ff8ad8", "#d0339c"), "skull": ("#7ee08a", "#249c4a"),
+}
+PHONE_TITLES = {  # FX.TITLE_IDS -> ring (3 stops), face (2 stops), glyph
+    "learner": (("#ffd9d6", "#ff6b63", "#a8231c"), ("#ff5a52", "#c0161c"), "learner", ""),
+    "cabbie": (("#fff3c4", "#f9c53e", "#c98a0b"), ("#ffd25a", "#e39a12"), "cabbie", ""),
+    "black_cab": (("#e3e1ea", "#9a97a8", "#4e4b5c"), ("#3a3747", "#14121c"), "car", ""),
+    "chauffeur": (("#ecdcff", "#b48cff", "#6c3cc9"), ("#8a55e6", "#4a1fa3"), "chauffeur", ""),
+    "knowledge": (("#fff6d6", "#f9c53e", "#a86d00"), ("#e9b73a", "#9a6200"), "", "knowledge"),
+    "founder": (("#ffe9a8", "#cd7df5", "#5b2bb5"), ("#7b3fe0", "#2b1470"), "founder", ""),
+}
+PHONE_TIERS = {  # rider levels: ring, face, chevrons
+    "bronze": (("#ffd9b8", "#d08a52", "#7e4a22"), ("#c47a42", "#7a4219"), "chevron1"),
+    "silver": (("#ffffff", "#c9cbd6", "#7c7f8f"), ("#aeb2c2", "#646879"), "chevron2"),
+    "gold": (("#fff6d0", "#f9c53e", "#a86d00"), ("#f0b92e", "#a46a00"), "chevron3"),
+}
+PHONE_ORBS = {"rider": ("#b07cff", "#5b2bc0"), "driver": ("#4fe0c8", "#0f8a83")}
+MS_TILES = {  # milestone families; lock: not earned yet
+    "ride": ("#8f7bff", "#4c35d6"), "place": ("#3fd6c6", "#11867c"), "time": ("#ffb35c", "#e0651d"),
+    "extra": ("#ff7eb6", "#c8327a"), "night": ("#5a6bd8", "#1d245f"), "lock": ("#4a4562", "#2b2740"),
+}
+# milestone glyphs: (fill, stroke) or a number
+MS_GLYPHS = {
+    "car": (PG["car"], ""), "pin": (PG["pin"], ""), "heart": (PG["heart"], ""), "moon": (PG["moon"], ""),
+    "hourglass": ("", PS["hourglass"]), "clock": ("", PS["clock"]), "calendar": ("", PS["calendar"]),
+    "5": "5", "10": "10", "25": "25", "50": "50", "100": "100",
+    # 2.6.0: the ride streaks (the badges' flame) and the Clicker medals (the emblem's portal swirl)
+    "flame": (PG["flame"], ""), "portal": ("", PS["portal"]),
+}
+
+BADGE_SIDE = 56   # of a 64 px cell: the tile (the old 3D badges filled about 50)
+MEDAL_SIDE = 56   # of a 64 px cell: the title medal's ring (the old emblems about 42)
+
+
+def paint_tile(P, side, colours, shape="square", hl=1.5 / 84.0, hl_alpha=0.45):
+    """A flat tile centred on P: rounded square (radius 26%) or circle, a 160-degree gradient, the light top edge."""
+    size = P.size
+    sd = side * SS
+    x0 = (size - sd) / 2.0
+    m = Image.new("L", (size, size), 0)
+    d = ImageDraw.Draw(m)
+    if shape == "circle":
+        d.ellipse([x0, x0, x0 + sd, x0 + sd], fill=255)
+    else:
+        d.rounded_rectangle([x0, x0, x0 + sd, x0 + sd], radius=sd * 22 / 84.0, fill=255)
+    cov = _cov(m)
+    P.over(cov, css_gradient(size, (x0, x0, sd, sd), 160, [(0, colours[0]), (1, colours[1])]))
+    P.over(cov * (1 - _shift(cov, max(1, int(round(hl * sd))))), WHITE_F, hl_alpha)
+    return x0, sd
+
+
+def paint_glyph(P, centre_side, frac, fill_d="", stroke_d="", stroke=2.0, rot=0.0):
+    gs = frac * centre_side * SS
+    g0 = (P.size - gs) / 2.0
+    P.over(_cov(glyph_mask(P.size, fill_d, stroke_d, (g0, g0, gs), stroke, rot)), WHITE_F)
+
+
+# Small sizes (job check: nothing muddy at 14 px): the glyphs are a little bigger and bolder than the
+# mock-up's (medal glyph 50/104 not 44, face 84 not 82; chevrons 2.8 wide not 2.4; the swirl 56/96 and
+# 2.6 wide not 50 and 2.2; badge glyph 50/84 not 46), so they still read at chat size.
+MEDAL_FACE, MEDAL_GLYPH, BADGE_GLYPH = 84 / 104.0, 50 / 104.0, 50 / 84.0
+ORB_GLYPH, ORB_STROKE, CHEVRON_STROKE = 56 / 96.0, 2.6, 2.8
+
+
+def paint_medal(P, side, ring, face, fill_d="", stroke_d="", stroke=2.0, face_hl=0.35):
+    """The round medal: a metal ring (150-degree, three stops), a flat face (MEDAL_FACE) with a light
+    top edge and a soft shade inside its bottom edge, one white glyph (MEDAL_GLYPH)."""
+    size = P.size
+    sd = side * SS
+    u = sd / 104.0
+    x0 = (size - sd) / 2.0
+    m = Image.new("L", (size, size), 0)
+    ImageDraw.Draw(m).ellipse([x0, x0, x0 + sd, x0 + sd], fill=255)
+    P.over(_cov(m), css_gradient(size, (x0, x0, sd, sd), 150, [(0, ring[0]), (0.5, ring[1]), (1, ring[2])]))
+    fd = MEDAL_FACE * sd
+    f0 = (size - fd) / 2.0
+    m = Image.new("L", (size, size), 0)
+    ImageDraw.Draw(m).ellipse([f0, f0, f0 + fd, f0 + fd], fill=255)
+    cov = _cov(m)
+    P.over(cov, css_gradient(size, (f0, f0, fd, fd), 160, [(0, face[0]), (1, face[1])]))
+    P.over(cov * (1 - _shift(cov, max(1, int(round(2 * u))))), WHITE_F, face_hl)
+    shade = Image.fromarray(((1 - _shift(cov, -int(round(3 * u)))) * 255).astype("uint8"), "L")
+    shade = _cov(shade.filter(ImageFilter.GaussianBlur(3 * u)))
+    P.over(cov * shade, BLACK_F, 0.25)
+    paint_glyph(P, side, MEDAL_GLYPH, fill_d, stroke_d, stroke)
+
+
+def phone_badge(bid, px=64):
+    """A driver badge (W.BADGES id): the app-icon tile, its glyph (BADGE_GLYPH of the tile)."""
+    P = Paint(px)
+    paint_tile(P, BADGE_SIDE * px / 64.0, PHONE_BADGES[bid])
+    paint_glyph(P, BADGE_SIDE * px / 64.0, BADGE_GLYPH, PG[bid])
+    return P.image()
+
+
+def phone_title(tid, px=64):
+    ring, face, fill_key, stroke_key = PHONE_TITLES[tid]
+    P = Paint(px)
+    paint_medal(P, MEDAL_SIDE * px / 64.0, ring, face, PG.get(fill_key, ""), PS.get(stroke_key, ""), 2.2)
+    return P.image()
+
+
+def phone_tier(tier, px=128):
+    """A rider level's medal (Media/tier_bronze, _silver, _gold): the metal medal, 1-3 chevrons."""
+    ring, face, chev = PHONE_TIERS[tier]
+    P = Paint(px)
+    paint_medal(P, px - 4, ring, face, "", PS[chev], stroke=CHEVRON_STROKE, face_hl=0.4)
+    return P.image()
+
+
+def ms_tile(family, px=64):
+    """A milestone's round tile (Media/ms_tile_<family>; the white glyph is its own texture on top)."""
+    P = Paint(px)
+    paint_tile(P, px - 2, MS_TILES[family], "circle", 1.5 / 76.0, 0.4)
+    return P.image()
+
+
+def ms_glyph(key, px=64):
+    """A milestone's white glyph (Media/ms_<key>), laid out for a tile the size of the texture:
+    a picture fills 38/76 of it, a number is Inter Bold at 26/76."""
+    P = Paint(px)
+    side = px - 2
+    g = MS_GLYPHS[key]
+    if isinstance(g, str):
+        P.over(_cov(number_mask(P.size, g, P.size / 2.0, P.size / 2.0, 26 / 76.0 * side * SS)), WHITE_F)
+    else:
+        paint_glyph(P, side, 38 / 76.0, g[0], g[1])
+    return P.image(white=True)
+
+
+def _sheet(cells, cols, rows, cell):
+    """Cells (RGBA images of cell px, transparent edges) row by row into one sheet."""
+    sheet = Image.new("RGBA", (cols * cell, rows * cell), (0, 0, 0, 0))
+    for i, img in enumerate(cells):
+        sheet.paste(img, ((i % cols) * cell, (i // cols) * cell))
+    return bleed(sheet)
+
+
+def badge_sheet():
+    """Media/fx/badges.tga: 512x512, 8x8 cells of 64, ten frames per badge (FX.BadgeFirst order:
+    bolt, star, flame, moon, crystal, skull). The tiles are flat: the ten frames are the same."""
+    cells = []
+    for bid in ("bolt", "star", "flame", "moon", "crystal", "skull"):
+        cells += [phone_badge(bid)] * 10
+    return _sheet(cells, 8, 8, 64)
+
+
+def title_sheet():
+    """Media/fx/title_emblems.tga: 512x512, 8x8 cells of 64 (2 px clear gutter), ten frames per
+    title (FX.TitleFirst order). Flat medals: the ten frames are the same."""
+    cells = []
+    for tid in ("learner", "cabbie", "black_cab", "chauffeur", "knowledge", "founder"):
+        cells += [phone_title(tid)] * 10
+    return _sheet(cells, 8, 8, 64)
+
+
+def phone_orb(kind, rot=0.0, px=128):
+    """The over-head emblem (the Orb): a clean disc (96) with a white ring edge (3 outside) and the
+    portal swirl stroke (ORB_GLYPH, ORB_STROKE wide), turned rot degrees."""
+    P = Paint(px)
+    size = P.size
+    u = (px * 100 / 128.0) / 102.0 * SS   # the ring's outer edge: 100 px of the 128 cell
+    dd = 96 * u
+    x0 = (size - dd) / 2.0
+    m = Image.new("L", (size, size), 0)
+    ImageDraw.Draw(m).ellipse([x0 - 3 * u, x0 - 3 * u, x0 + dd + 3 * u, x0 + dd + 3 * u], fill=255)
+    P.over(_cov(m), WHITE_F, 0.9)
+    m = Image.new("L", (size, size), 0)
+    ImageDraw.Draw(m).ellipse([x0, x0, x0 + dd, x0 + dd], fill=255)
+    cov = _cov(m)
+    a, b = PHONE_ORBS[kind]
+    P.over(cov, css_gradient(size, (x0, x0, dd, dd), 160, [(0, a), (1, b)]))
+    P.over(cov * (1 - _shift(cov, max(1, int(round(2 * u))))), WHITE_F, 0.45)
+    gs = ORB_GLYPH * dd
+    g0 = (size - gs) / 2.0
+    P.over(_cov(glyph_mask(size, "", PS["portal"], (g0, g0, gs), ORB_STROKE, rot)), WHITE_F)
+    return P.image()
+
+
+def orb_atlas(kind):
+    """Media/fx/emblem.tga (riders, violet) or emblem_teal.tga (drivers): 1024x512, 8x4 cells of 128,
+    32 frames: the swirl's whole turn (one seamless loop; see FX.Emblem ATLAS), the disc and its light edge still."""
+    return _sheet([phone_orb(kind, i * 360.0 / 32) for i in range(32)], 8, 4, 128)
+
+
+PHONE_TEXTURES = (
+    [("badge_" + b, (lambda b=b: phone_badge(b))) for b in PHONE_BADGES]
+    + [("fx/badges", badge_sheet), ("fx/title_emblems", title_sheet),
+       ("fx/emblem", lambda: orb_atlas("rider")), ("fx/emblem_teal", lambda: orb_atlas("driver"))]
+    + [("tier_" + t, (lambda t=t: phone_tier(t))) for t in PHONE_TIERS]
+    + [("ms_tile_" + f, (lambda f=f: ms_tile(f))) for f in MS_TILES]
+    + [("ms_" + k, (lambda k=k: ms_glyph(k))) for k in MS_GLYPHS]
+)
+
+
+def _game_size(img, px):
+    """img drawn at px on screen, roughly as the game does it: halve (mipmaps) while it can, then bilinear."""
+    while img.size[0] // 2 >= px:
+        img = img.reduce(2)
+    return img.resize((px, px), Image.BILINEAR)
+
+
+def emblem_preview(path):
+    """A PNG of every phone emblem at its in-game sizes (large, nameplate 26, list rows 20, chat 14),
+    on the phone's dark card and on a mid world colour."""
+    inter = os.path.join(OUT, "fonts", "Inter-Regular.ttf")
+    font = ImageFont.truetype(inter, 15)
+    head = ImageFont.truetype(INTER_BOLD, 20)
+    sizes = [64, 26, 20, 14]
+    rows = []
+    rows.append(("Driver badges (Media/badge_<id>, fx/badges)", [phone_badge(b) for b in PHONE_BADGES]))
+    rows.append(("Driver titles (fx/title_emblems)", [phone_title(t) for t in PHONE_TITLES]))
+    rows.append(("Rider levels (Media/tier_bronze, _silver, _gold)", [phone_tier(t) for t in PHONE_TIERS]))
+    rows.append(("Over-head emblem (fx/emblem, fx/emblem_teal; frames 0 and 8)",
+                 [phone_orb("rider"), phone_orb("rider", 90), phone_orb("driver"), phone_orb("driver", 90)]))
+    fam = {"car": "ride", "5": "ride", "10": "ride", "25": "ride", "50": "ride", "100": "ride", "pin": "place",
+           "hourglass": "time", "clock": "time", "heart": "extra", "calendar": "extra", "moon": "night"}
+    tiles = {f: ms_tile(f) for f in MS_TILES}
+    earned, locked = [], []
+    for k in MS_GLYPHS:
+        g = ms_glyph(k)
+        earned.append(Image.alpha_composite(tiles[fam[k]], g))
+        locked.append(Image.alpha_composite(tiles["lock"], g))
+    rows.append(("Milestones, earned (Media/ms_tile_<family> + ms_<glyph>)", earned))
+    rows.append(("Milestones, not earned yet (ms_tile_lock)", locked))
+    grounds = [(0x17, 0x14, 0x2B), (0x6B, 0x74, 0x5A)]
+    pad, gap = 24, 10
+    widths = [len(items) * (s + gap) for _, items in rows for s in sizes]
+    col_w = [max(len(items) for _, items in rows) * (s + gap) + 30 for s in sizes]
+    W_ = pad * 2 + sum(col_w)
+    row_h = 64 + 44
+    H_ = pad * 2 + 40 + len(rows) * row_h * len(grounds)
+    out = Image.new("RGBA", (W_, H_), (0x0E, 0x0C, 0x1D, 255))
+    d = ImageDraw.Draw(out)
+    x = pad
+    for s, cw in zip(sizes, col_w):
+        d.text((x, pad), "large (64)" if s == 64 else "%d px" % s, font=head, fill=(242, 238, 255))
+        x += cw
+    y = pad + 40
+    for gi, ground in enumerate(grounds):
+        for title, items in rows:
+            d.rectangle([0, y, W_, y + row_h - 4], fill=ground + (255,))
+            d.text((pad, y + 6), title + ("" if gi == 0 else "  (on a world colour)"), font=font, fill=(217, 210, 245))
+            x = pad
+            for s, cw in zip(sizes, col_w):
+                xx = x
+                for img in items:
+                    small = _game_size(img, s)
+                    out.alpha_composite(small, (xx, y + 30 + (64 - s) // 2))
+                    xx += s + gap
+                x += cw
+            y += row_h
+    out.convert("RGB").save(path)
+    return path
+
+
+# ---------------------------------------------------------------------------
+# 2.6.0 flat effects (the maintainer's approved preview of 5 Dec 2026): the portal mark, the arrival burst
+# (and, through tools/make_fx.py --gold, its gold twin), the milestone pop, the coin strip in parts.tga and the
+# paid flash. Shapes, colours, gradient stops and timings are the preview's own SVG and CSS keyframes; each
+# sheet plays the preview's whole loop over its frames (frame i at i / (frames - 1) of the loop).
+#     python tools/make_media.py portal fx/arrival fx/milestone fx/paid fx/parts
+#     python tools/make_fx.py --gold                      # then the gold twin of the new arrival
+#     python tools/make_media.py --flatfx-preview tools/flat_effects_preview.png
+# ---------------------------------------------------------------------------
+
+FX_UNIT = 0.70  # px of a 128 cell per unit of the preview's 150 grid: the furthest flying bit (about 85 units
+                # out) stays inside the cell
+FX_VIOLET = ("#A974F5", "#6A35D9")
+FX_PINK = ("#9A86FF", "#5B47E6")
+FX_GREEN = ("#5BD98E", "#22A35A")
+FX_GOLD = ("#FFE07A", "#E2A416")
+FX_GOLDRIM = ("#F5C842", "#B9800C")
+# the preview's portal spiral (100 grid), as drawn in the approved preview: its arms trail an anticlockwise turn,
+# and the map pins turn it anticlockwise, one turn every 4 s (Wuber/UI/Map/Pins.lua; the maintainer, 5 Dec ~17:20,
+# after the animated previews: the mark really spins, the preview's way, not the mirrored drawing of #517).
+FX_SPIRAL = "M50 50 m0 -4 a4 4 0 1 1 -4 4 a8 8 0 0 1 8 -8 a12 12 0 0 1 12 12 a16 16 0 0 1 -16 16 a20 20 0 0 1 -20 -20 a24 24 0 0 1 24 -24"
+FX_STAR = "M50 26 L56 44 L74 50 L56 56 L50 74 L44 56 L26 50 L44 44 Z"
+FX_MS_STAR = "M75 52 L81.5 67 L97.5 68.5 L85.5 79 L89 95 L75 86.5 L61 95 L64.5 79 L52.5 68.5 L68.5 67 Z"
+
+
+def _mat(a=1.0, b=0.0, c=0.0, d=1.0, e=0.0, f=0.0):
+    """SVG matrix(a, b, c, d, e, f) as 3x3."""
+    import numpy as np
+    return np.array([[a, c, e], [b, d, f], [0.0, 0.0, 1.0]])
+
+
+def _tr(x, y):
+    return _mat(e=x, f=y)
+
+
+def _sc(sx, sy=None):
+    return _mat(a=sx, d=sx if sy is None else sy)
+
+
+def _rot(deg):
+    r = math.radians(deg)
+    return _mat(math.cos(r), math.sin(r), -math.sin(r), math.cos(r))
+
+
+def _about(cx, cy, m):
+    return _tr(cx, cy) @ m @ _tr(-cx, -cy)
+
+
+def _xy(m, pts):
+    return [(m[0, 0] * x + m[0, 1] * y + m[0, 2], m[1, 0] * x + m[1, 1] * y + m[1, 2]) for x, y in pts]
+
+
+def _scale_of(m):
+    return math.sqrt(abs(m[0, 0] * m[1, 1] - m[0, 1] * m[1, 0]))
+
+
+def _circle_pts(cx, cy, r, n=240):
+    return [(cx + r * math.cos(2 * math.pi * i / n), cy + r * math.sin(2 * math.pi * i / n)) for i in range(n)]
+
+
+def _rrect_pts(x, y, w, h, rx, n=24):
+    rx = min(rx, w / 2.0, h / 2.0)
+    pts = []
+    for cx, cy, a0 in ((x + w - rx, y + rx, -90), (x + w - rx, y + h - rx, 0), (x + rx, y + h - rx, 90), (x + rx, y + rx, 180)):
+        for i in range(n + 1):
+            a = math.radians(a0 + 90.0 * i / n)
+            pts.append((cx + rx * math.cos(a), cy + rx * math.sin(a)))
+    return pts
+
+
+def _poly_cov(P, pts):
+    m = Image.new("L", (P.size, P.size), 0)
+    if len(pts) >= 3:
+        ImageDraw.Draw(m).polygon(pts, fill=255)
+    return _cov(m)
+
+
+def _stroke_cov(P, pts, w, closed=False, joins=False):
+    """A polyline (canvas px) stroked w px wide, round caps (and round joins at every vertex if joins)."""
+    m = Image.new("L", (P.size, P.size), 0)
+    if len(pts) < 2 or w <= 0:
+        return _cov(m)
+    if closed:
+        pts = list(pts) + [pts[0], pts[1]]
+    d = ImageDraw.Draw(m)
+    d.line(pts, fill=255, width=max(1, int(round(w))), joint="curve")
+    for qx, qy in (pts if joins else (pts[0], pts[-1])):
+        d.ellipse([qx - w / 2.0, qy - w / 2.0, qx + w / 2.0, qy + w / 2.0], fill=255)
+    return _cov(m)
+
+
+def _cut(pts, length):
+    """The first length (same units as pts) of a polyline."""
+    if length <= 0:
+        return []
+    out, left = [pts[0]], length
+    for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+        seg = math.hypot(x1 - x0, y1 - y0)
+        if seg >= left:
+            f = left / seg if seg else 0
+            out.append((x0 + (x1 - x0) * f, y0 + (y1 - y0) * f))
+            return out
+        out.append((x1, y1))
+        left -= seg
+    return out
+
+
+_GRID = {}
+
+
+def _vgrad(P, m, box, stops):
+    """objectBoundingBox linearGradient x1=0 y1=0 x2=0 y2=1 of a shape whose local bbox is box = (x0, y0, w, h),
+    drawn through m (local -> canvas px): (size, size, 3) floats."""
+    import numpy as np
+    if P.size not in _GRID:
+        ys, xs = np.mgrid[0:P.size, 0:P.size].astype(np.float64)
+        _GRID[P.size] = (xs + 0.5, ys + 0.5)
+    xs, ys = _GRID[P.size]
+    inv = np.linalg.inv(m)
+    ly = inv[1, 0] * xs + inv[1, 1] * ys + inv[1, 2]
+    t = np.clip((ly - box[1]) / box[3], 0, 1)[..., None]
+    c0, c1 = _rgb(stops[0]), _rgb(stops[1])
+    return c0 * (1 - t) + c1 * t
+
+
+def _merge(P, Q, alpha):
+    """Q (a group drawn on its own) over P at the group's opacity, as SVG does."""
+    a = Q.a * alpha
+    P.rgb = Q.rgb * alpha + P.rgb * (1 - a)[..., None]
+    P.a = a + P.a * (1 - a)
+
+
+def _bezier(x1, y1, x2, y2):
+    """A CSS cubic-bezier timing function."""
+    def f(x):
+        if x <= 0 or x >= 1:
+            return min(1.0, max(0.0, x))
+        lo, hi = 0.0, 1.0
+        for _ in range(50):
+            t = (lo + hi) / 2
+            bx = 3 * (1 - t) ** 2 * t * x1 + 3 * (1 - t) * t * t * x2 + t ** 3
+            if bx < x:
+                lo = t
+            else:
+                hi = t
+        t = (lo + hi) / 2
+        return 3 * (1 - t) ** 2 * t * y1 + 3 * (1 - t) * t * t * y2 + t ** 3
+    return f
+
+
+EASE_OUT = _bezier(0.0, 0.0, 0.58, 1.0)
+MS_EASE = _bezier(0.2, 0.8, 0.3, 1.0)
+
+
+def _linear(x):
+    return x
+
+
+def _kf(keys, prop, base, t, ease):
+    """CSS keyframes: keys = [(offsets, {prop: value})]; a property missing from 0% or 100% runs from or to
+    its own value (base), and keyframes without it are skipped, as browsers do. Values: numbers or tuples."""
+    pts = sorted((o, v[prop]) for offs, v in keys for o in offs if prop in v)
+    if not pts or pts[0][0] > 0:
+        pts.insert(0, (0.0, base))
+    if pts[-1][0] < 1:
+        pts.append((1.0, base))
+    for (o0, v0), (o1, v1) in zip(pts, pts[1:]):
+        if o0 <= t <= o1:
+            f = ease((t - o0) / (o1 - o0)) if o1 > o0 else 1.0
+            if isinstance(v0, tuple):
+                return tuple(a + (b - a) * f for a, b in zip(v0, v1))
+            return v0 + (v1 - v0) * f
+    return pts[-1][1]
+
+
+def _anim(keys, t, ease, base):
+    """Every property of keys at t (base: the element's own values; a keyframe that sets the transform sets
+    all of tx, ty, s, rot, missing ones meaning none)."""
+    return {p: _kf(keys, p, b, t, ease) for p, b in base.items()}
+
+
+TRANSFORM0 = {"tx": 0.0, "ty": 0.0, "s": 1.0, "rot": 0.0, "op": 1.0}
+
+
+def _tf(**kw):
+    out = {"tx": 0.0, "ty": 0.0, "ty2": 0.0, "s": 1.0, "rot": 0.0}
+    out.update(kw)
+    return out
+
+
+# the preview's @keyframes (percent / 100)
+ARR_RING = [((0, .15), {"r": 30.0, "op": 0.0, "sw": 6.0}), ((.18,), {"op": 1.0}), ((.55,), {"r": 76.0, "op": 0.0, "sw": 1.0}), ((1,), {"op": 0.0})]
+ARR_DISC = [((0,), _tf(s=0.0)), ((.12,), _tf(s=1.15)), ((.20,), _tf()), ((.70,), _tf()), ((.85, 1), dict(_tf(s=0.0), op=0.0))]
+ARR_RAY = [((0, .16), dict(_tf(s=0.2), op=0.0)), ((.20,), {"op": 1.0}), ((.50,), dict(_tf(tx=1.0, ty=1.0), op=0.0)), ((1,), {"op": 0.0})]
+ARR_CHECK = [((0, .30), {"off": 40.0, "op": 0.0}), ((.32,), {"op": 1.0}), ((.48, .70), {"off": 0.0, "op": 1.0}), ((.85, 1), {"op": 0.0})]
+ARR_SWIRL = [((0, .30), {"op": 1.0}), ((.36, 1), {"op": 0.0})]
+MS_TILE = [((0,), _tf(s=0.0, rot=-12.0)), ((.14,), _tf(s=1.18, rot=4.0)), ((.24,), _tf()), ((.80,), _tf()), ((.92, 1), dict(_tf(s=0.0), op=0.0))]
+MS_BIT = [((0, .14), dict(_tf(), op=0.0)), ((.18,), {"op": 1.0}), ((.55,), dict(_tf(tx=1.0, ty=1.0, rot=1.0), op=0.0)), ((1,), {"op": 0.0})]
+PD_TILE = [((0,), _tf(s=0.0)), ((.14,), _tf(s=1.15)), ((.24,), _tf()), ((.75,), _tf()), ((.90, 1), dict(_tf(s=0.0), op=0.0))]
+PD_COIN = [((0, .12), dict(_tf(s=0.3), op=0.0)), ((.18,), {"op": 1.0}), ((.50,), dict(_tf(tx=1.0, ty=1.0), op=1.0)),
+           ((.62, 1), dict(_tf(tx=1.0, ty=1.0, ty2=1.0, s=0.8), op=0.0))]
+
+
+def _flight(keys, t, ease, dx, dy, drot=0.0, extra_dy=0.0):
+    """A flying bit's keyframes, whose translate (and rotate) end values are the element's own CSS variables:
+    the tables hold 1.0 where the variable goes."""
+    v = _anim(keys, t, ease, dict(TRANSFORM0, ty2=0.0))
+    return v["tx"] * dx, v["ty"] * dy + v["ty2"] * extra_dy, v["s"], v["rot"] * drot, v["op"]
+
+
+def _fx_view(cell=128, unit=FX_UNIT, centre=75.0):
+    """The preview's grid (centre at 75) -> canvas px of a supersampled cell."""
+    return _tr(cell * SS / 2.0, cell * SS / 2.0) @ _sc(unit * SS) @ _tr(-centre, -centre)
+
+
+def _fill_circle(P, m, cx, cy, r, colour, alpha=1.0):
+    cov = _poly_cov(P, _xy(m, _circle_pts(cx, cy, r)))
+    rgb = _vgrad(P, m, (cx - r, cy - r, 2 * r, 2 * r), colour) if isinstance(colour, tuple) else _rgb(colour)
+    P.over(cov, rgb, alpha)
+
+
+def _ring(P, m, cx, cy, r, sw, colour="#ffffff", alpha=1.0):
+    import numpy as np
+    outer = _poly_cov(P, _xy(m, _circle_pts(cx, cy, r + sw / 2.0)))
+    inner = _poly_cov(P, _xy(m, _circle_pts(cx, cy, r - sw / 2.0))) if r - sw / 2.0 > 0 else 0
+    P.over(np.clip(outer - inner, 0, 1), _rgb(colour), alpha)
+
+
+def _stroke(P, m, d_or_pts, width, colour="#ffffff", alpha=1.0, upto=None, joins=False):
+    pts = d_or_pts if isinstance(d_or_pts, list) else svg_subpaths(d_or_pts)[0][0]
+    if upto is not None:
+        pts = _cut(pts, upto)
+    if len(pts) < 2:
+        return
+    P.over(_stroke_cov(P, _xy(m, pts), width * _scale_of(m), joins=joins), _rgb(colour), alpha)
+
+
+def _spiral_pts():
+    return svg_subpaths(FX_SPIRAL)[0][0]
+
+
+def portal_mark(px=256, stroke=9.0):
+    """Media/portal.tga: the violet disc (r 46 of 100, #A974F5 -> #6A35D9), its white rim (r 44, 2 wide, 0.9 as
+    the preview's CSS draws it) and the white two-turn spiral (round caps, the preview's 32 px weight so it still
+    reads at 18-20 px), the preview's own (not mirrored): it trails the anticlockwise turn the map pins give it."""
+    P = Paint(px)
+    m = _sc(px * SS / 100.0)
+    _fill_circle(P, m, 50, 50, 46, FX_VIOLET)
+    _ring(P, m, 50, 50, 44, 2.0, alpha=0.9)
+    _stroke(P, m, _spiral_pts(), stroke)
+    return P.image()
+
+
+def _burst_ring(P, m, t, ease=EASE_OUT):
+    v = _anim(ARR_RING, t, ease, {"r": 30.0, "op": 1.0, "sw": 1.0})
+    if v["op"] > 0.002:
+        _ring(P, m, 75, 75, v["r"], v["sw"], alpha=v["op"])
+
+
+def _rect_bit(P, m, x, y, w, h, rx, colour, tx, ty, s, rot, op):
+    cx, cy = x + w / 2.0, y + h / 2.0
+    mm = m @ _tr(cx + tx, cy + ty) @ _rot(rot) @ _sc(s) @ _tr(-cx, -cy)
+    P.over(_poly_cov(P, _xy(mm, _rrect_pts(x, y, w, h, rx))), _rgb(colour), op)
+
+
+def _dot_bit(P, m, cx, cy, r, colour, tx, ty, s, op):
+    P.over(_poly_cov(P, _xy(m, _circle_pts(cx + tx, cy + ty, r * s, 96))), _rgb(colour), op)
+
+
+ARR_RAYS = [  # rect x, y, w, h, colour, --x, --y
+    (72, 18, 6, 16, "#F9C53E", 0, -26), (72, 116, 6, 16, "#CD7DF5", 0, 26),
+    (18, 72, 16, 6, "#CD7DF5", -26, 0), (116, 72, 16, 6, "#F9C53E", 26, 0)]
+ARR_DOTS = [(36, 36, "#ffffff", -18, -18), (114, 36, "#F9C53E", 18, -18), (36, 114, "#F9C53E", -18, 18), (114, 114, "#ffffff", 18, 18)]
+
+
+def arrival_frame(t, cell=128):
+    """One frame of the arrival at t (0..1 of the preview's 2.4 s loop): the white ring burst, four rounded rays
+    and four dots flying out, the violet disc popping in (overshoot) with its rim, the swirl, then the white tick
+    drawing itself, and all closing."""
+    P = Paint(cell)
+    m = _fx_view(cell)
+    _burst_ring(P, m, t)
+    for x, y, w, h, col, dx, dy in ARR_RAYS:
+        tx, ty, s, _, op = _flight(ARR_RAY, t, EASE_OUT, dx, dy)
+        if op > 0.002:
+            _rect_bit(P, m, x, y, w, h, 3, col, tx, ty, s, 0, op)
+    for cx, cy, col, dx, dy in ARR_DOTS:
+        tx, ty, s, _, op = _flight(ARR_RAY, t, EASE_OUT, dx, dy)
+        if op > 0.002:
+            _dot_bit(P, m, cx, cy, 4, col, tx, ty, s, op)
+    d = _anim(ARR_DISC, t, EASE_OUT, TRANSFORM0)
+    if d["s"] > 0.002 and d["op"] > 0.002:
+        Q = Paint(cell)
+        md = m @ _about(75, 75, _sc(d["s"]))
+        _fill_circle(Q, md, 75, 75, 34, FX_VIOLET)
+        _ring(Q, md, 75, 75, 32.5, 1.5, alpha=0.9)
+        sw = _anim(ARR_SWIRL, t, _linear, {"op": 1.0})["op"]
+        if sw > 0.002:
+            _stroke(Q, md @ _tr(37.5, 37.5) @ _sc(0.75), _spiral_pts(), 8.0, alpha=sw)
+        ck = _anim(ARR_CHECK, t, EASE_OUT, {"off": 0.0, "op": 1.0})
+        if ck["op"] > 0.002:
+            _stroke(Q, md, "M61 76 L71 86 L90 65", 7.0, alpha=ck["op"], upto=40.0 - ck["off"], joins=True)
+        _merge(P, Q, d["op"])
+    return P.image()
+
+
+MS_BITS = [  # kind, x/cx, y/cy, colour, --x, --y, --r
+    ("rect", 70, 30, "#F9C53E", -6, -30, 120), ("rect", 112, 56, "#EC4F9A", 28, -14, 200),
+    ("dot", 114, 102, "#2BC7B4", 26, 20, 0), ("rect", 68, 114, "#A974F5", 4, 30, 160),
+    ("dot", 34, 96, "#F9C53E", -28, 16, 0), ("rect", 28, 52, "#2BC7B4", -26, -18, 240)]
+
+
+def milestone_frame(t, cell=128):
+    """One frame of the milestone pop at t (0..1 of the preview's 2.6 s loop): the round tile (#9A86FF ->
+    #5B47E6, white star) springs in with a tilt, a white ring bursts, six flat confetti bits fly out."""
+    P = Paint(cell)
+    m = _fx_view(cell)
+    _burst_ring(P, m, t)
+    for kind, x, y, col, dx, dy, dr in MS_BITS:
+        tx, ty, s, rot, op = _flight(MS_BIT, t, EASE_OUT, dx, dy, dr)
+        if op <= 0.002:
+            continue
+        if kind == "rect":
+            _rect_bit(P, m, x, y, 10, 5, 2.5, col, tx, ty, s, rot, op)
+        else:
+            _dot_bit(P, m, x, y, 4, col, tx, ty, s, op)
+    v = _anim(MS_TILE, t, MS_EASE, TRANSFORM0)
+    if v["s"] > 0.002 and v["op"] > 0.002:
+        Q = Paint(cell)
+        mt = m @ _about(75, 75, _rot(v["rot"]) @ _sc(v["s"]))
+        _fill_circle(Q, mt, 75, 75, 34, FX_PINK)
+        star = svg_subpaths(FX_MS_STAR)[0][0]
+        Q.over(_poly_cov(Q, _xy(mt, star)), WHITE_F)
+        Q.over(_stroke_cov(Q, _xy(mt, star), 3.0 * _scale_of(mt), closed=True, joins=True), WHITE_F)
+        _merge(P, Q, v["op"])
+    return P.image()
+
+
+def _coin(P, m):
+    """The preview's coin (100 grid, centre 50): gold rim (r 46), gold face (r 38), white four-point star
+    (0.92), the light top edge (an arc, white 0.35, 3 wide)."""
+    _fill_circle(P, m, 50, 50, 46, FX_GOLDRIM)
+    _fill_circle(P, m, 50, 50, 38, FX_GOLD)
+    P.over(_poly_cov(P, _xy(m, svg_subpaths(FX_STAR)[0][0])), WHITE_F, 0.92)
+    _stroke(P, m, "M14 40 a38 38 0 0 1 72 0", 3.0, alpha=0.35)
+
+
+PD_COINS = [(-40, -36), (0, -52), (40, -36)]
+
+
+def paid_frame(t, cell=128):
+    """One frame of the paid flash at t (0..1 of the preview's 2.4 s loop): the white ring pulse, three flat
+    coins popping up and dropping away behind the green tile (#5BD98E -> #22A35A) with its white tick."""
+    P = Paint(cell)
+    m = _fx_view(cell)
+    _burst_ring(P, m, t)
+    for dx, dy in PD_COINS:
+        tx, ty, s, _, op = _flight(PD_COIN, t, EASE_OUT, dx, dy, extra_dy=18.0)
+        if op <= 0.002:
+            continue
+        Q = Paint(cell)
+        _coin(Q, m @ _tr(75 + tx, 75 + ty) @ _sc(s) @ _tr(-75, -75) @ _tr(64, 64) @ _sc(0.22))
+        _merge(P, Q, op)
+    v = _anim(PD_TILE, t, EASE_OUT, TRANSFORM0)
+    if v["s"] > 0.002 and v["op"] > 0.002:
+        Q = Paint(cell)
+        mt = m @ _about(75, 75, _sc(v["s"]))
+        Q.over(_poly_cov(Q, _xy(mt, _rrect_pts(45, 45, 60, 60, 16))), _vgrad(Q, mt, (45, 45, 60, 60), FX_GREEN))
+        _stroke(Q, mt, "M60 76 L70 86 L91 64", 8.0, joins=True)
+        _merge(P, Q, v["op"])
+    return P.image()
+
+
+def _oneshot(frame, frames, cols, rows, cell=128):
+    return _sheet([frame(i / float(frames - 1), cell) for i in range(frames)], cols, rows, cell)
+
+
+def arrival_sheet():
+    """Media/fx/arrival.tga: 1024x512, 8x4 cells of 128, 32 frames (BOOKS.arrival, 20 fps), straight alpha on clear
+    ground for BLEND (flat art: ADD would wash it white over bright ground)."""
+    return _oneshot(arrival_frame, 32, 8, 4)
+
+
+def milestone_sheet():
+    """Media/fx/milestone.tga: 512x512, 4x4 cells of 128, 16 frames (BOOKS.milestone, 20 fps), straight alpha on
+    clear ground for BLEND."""
+    return _oneshot(milestone_frame, 16, 4, 4)
+
+
+def paid_sheet():
+    """Media/fx/paid.tga (new): 512x512, 4x4 cells of 128, 16 frames (BOOKS.paid, 20 fps), straight alpha on clear
+    ground for BLEND."""
+    return _oneshot(paid_frame, 16, 4, 4)
+
+
+COIN_WIDTHS = [1.0, 0.54, 0.08, 0.54, 1.0, 0.54, 0.08, 0.54]  # the preview's flip: scaleX 1 -> .08 -> 1, linear
+
+
+def coin_frames(px=64, r=30.0):
+    """The coin's 8 frames (64 px, the coin r px): the flat coin narrowed by width (COIN_WIDTHS) about its centre."""
+    import numpy as np
+    P = Paint(px)
+    _coin(P, _tr(px * SS / 2.0, px * SS / 2.0) @ _sc(r * SS / 46.0) @ _tr(-50, -50))
+    size = P.size
+    xs = np.arange(size) + 0.5
+    out = []
+    for w in COIN_WIDTHS:
+        Q = Paint(px)
+        src = (xs - size / 2.0) / w + size / 2.0 - 0.5
+        i0 = np.floor(src).astype(int)
+        f = src - i0
+        ok_ = (i0 >= 0) & (i0 < size - 1)
+        i0c = np.clip(i0, 0, size - 2)
+        Q.a = np.where(ok_, P.a[:, i0c] * (1 - f) + P.a[:, i0c + 1] * f, 0)
+        Q.rgb = np.where(ok_[None, :, None], P.rgb[:, i0c] * (1 - f)[None, :, None] + P.rgb[:, i0c + 1] * f[None, :, None], 0)
+        out.append(Q.image())
+    return out
+
+
+def parts_with_coin():
+    """Media/fx/parts.tga with the flat coin in rows 192-255 (8 frames of 64, SHEETS.coins); rows 0-191 (glow,
+    ring, flare, star, spark, mote, streak, twinkle) are copied byte for byte from the sheet on disk."""
+    path = os.path.join(OUT, "fx", "parts.tga")
+    sheet = Image.open(path)
+    sheet.load()
+    sheet = sheet.convert("RGBA")
+    assert sheet.size == (512, 256), sheet.size
+    strip = Image.new("RGBA", (512, 64), (0, 0, 0, 0))
+    for i, img in enumerate(coin_frames()):
+        strip.paste(img, (i * 64, 0))
+    sheet.paste(strip, (0, 192))
+    return sheet
+
+
+FLATFX_TEXTURES = [("fx/arrival", arrival_sheet), ("fx/milestone", milestone_sheet), ("fx/paid", paid_sheet),
+                   ("fx/parts", parts_with_coin)]
+
+
+def _cells(path, cell, cols, idx, y0=0):
+    sheet = Image.open(path)
+    sheet.load()
+    sheet = sheet.convert("RGBA")
+    return [sheet.crop(((i % cols) * cell, y0 + (i // cols) * cell, (i % cols + 1) * cell, y0 + (i // cols + 1) * cell)) for i in idx]
+
+
+def flatfx_preview(path):
+    """A PNG of every flat effect at its in-game sizes, read back from the written files: the portal mark at 64,
+    32, 20 and 18 px; frames of the arrival (and gold) at 260 px, the milestone at 220 and the paid flash at 130
+    (the effects' sizes in Effects.lua, BLEND on the night card and on a world colour); the coin's 8 frames at
+    48 and 22 px (the shower's and the paid burst's coins)."""
+    inter = os.path.join(OUT, "fonts", "Inter-Regular.ttf")
+    font = ImageFont.truetype(inter, 16)
+    head = ImageFont.truetype(INTER_BOLD, 22)
+    fx = os.path.join(OUT, "fx")
+    grounds = [(0x17, 0x14, 0x2B), (0x6B, 0x74, 0x5A)]
+    rows = [
+        ("Arrival (fx/arrival, BLEND, 260 px): frames 2, 4, 6, 9, 13, 18, 24", 260,
+         _cells(os.path.join(fx, "arrival.tga"), 128, 8, [2, 4, 6, 9, 13, 18, 24]), True),
+        ("Arrival, founder gold (fx/arrival_gold, BLEND, 260 px)", 260,
+         _cells(os.path.join(fx, "arrival_gold.tga"), 128, 8, [2, 4, 6, 9, 13, 18, 24]), True),
+        ("Milestone pop (fx/milestone, BLEND, 220 px): frames 1-7, 10, 13", 220,
+         _cells(os.path.join(fx, "milestone.tga"), 128, 4, [1, 2, 3, 4, 5, 7, 10, 13]), True),
+        ("Paid flash (fx/paid, new, BLEND, 130 px): frames 1-11, 13", 130,
+         _cells(os.path.join(fx, "paid.tga"), 128, 4, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13]), True),
+        ("Coin (fx/parts rows 192-255): its 8 frames at 48 px, then at 22 px", 48,
+         _cells(os.path.join(fx, "parts.tga"), 64, 8, range(8), 192), False),
+    ]
+    portal_img = Image.open(os.path.join(OUT, "portal.tga"))
+    portal_img.load()
+    portal_img = portal_img.convert("RGBA")
+    pad, gap = 24, 12
+    W_ = max(pad * 2 + len(items) * (size + gap) for _, size, items, _ in rows) + 40
+    blocks = []
+    y = pad + 40
+    for ground in grounds:
+        blocks.append(("Portal mark (Media/portal.tga; the map pins turn it anticlockwise, 4 s a turn) at 64, 32, 20, 18 px",
+                       ground, y, 64 + 46))
+        y += 64 + 46
+        for title, size, items, single in rows:
+            h = size + 46 + (30 if title.startswith("Coin") else 0)
+            blocks.append((title, ground, y, h))
+            y += h
+    H_ = y + pad
+    out = Image.new("RGB", (W_, H_), (0x0E, 0x0C, 0x1D))
+    d = ImageDraw.Draw(out)
+    d.text((pad, pad), "Wuber 2.6.0 flat effects, at their in-game sizes (top: the night card; below: a world colour)",
+           font=head, fill=(242, 238, 255))
+    bi = 0
+    for ground in grounds:
+        title, _, y, h = blocks[bi]
+        bi += 1
+        d.rectangle([0, y, W_, y + h - 4], fill=ground)
+        d.text((pad, y + 6), title, font=font, fill=(217, 210, 245))
+        x = pad
+        for s in (64, 32, 20, 18):
+            small = _game_size(portal_img, s)
+            out.paste(small, (x, y + 32 + (64 - s) // 2), small)
+            x += s + gap * 2
+        for title, size, items, single in rows:
+            _, _, y, h = blocks[bi]
+            bi += 1
+            d.rectangle([0, y, W_, y + h - 4], fill=ground)
+            d.text((pad, y + 6), title, font=font, fill=(217, 210, 245))
+            x = pad
+            sizes = (size,) if single else (size, 22)
+            yy = y + 32
+            for s in sizes:
+                x = pad
+                for img in items:
+                    big = img.resize((s, s), Image.BILINEAR) if s > img.size[0] else _game_size(img, s)
+                    out.paste(big, (x, yy), big)  # BLEND: straight alpha over the ground
+                    x += s + gap
+                yy += s + 8
+    out.save(path)
+    return path
+
+
+# ---------------------------------------------------------------------------
+# The soul shard (2.6.0): Media/soulshard.tga, the maintainer's design C, a still picture in colour
+# ---------------------------------------------------------------------------
+
+SHARD_BOX = 16  # the design's own box: 16 x 16 units, x to the right, y down (already flipped)
+SHARD_OUTLINE = [(7, 1), (3, 4), (4, 10), (9, 15), (13, 12), (12, 6)]
+SHARD_FACETS = [  # painted in this order
+    ([(7, 1), (12, 6), (8, 8)], "ff86f1"),
+    ([(7, 1), (3, 4), (4, 10), (8, 8)], "d62fc4"),
+    ([(12, 6), (13, 12), (9, 15), (8, 8)], "6e0f6a"),
+    ([(8, 8), (4, 10), (9, 15)], "a3189a"),
+]
+
+
+def soulshard(px=64):
+    """Media/soulshard.tga: the soul shard, design C (a glow, the outline, four facets, a highlight), drawn from the
+    16-unit design at px/16 pixels a unit (supersampled), transparent outside. Colour art, not a tintable white glyph."""
+    ss = 8
+    n = px * ss
+    u = n / float(SHARD_BOX)
+    def pt(p):
+        return (p[0] * u, p[1] * u)
+    def layer():
+        return Image.new("RGBA", (n, n), (0, 0, 0, 0))
+    out = layer()
+    # 1. glow: a circle at (8, 8), radius 8, #ff4fe6 at 55% in the middle, easing to 0% at the edge of the box.
+    # r is measured exactly (0 in the middle, 1 at radius 8 units): Image.radial_gradient reaches only ~181/255 at
+    # the inscribed circle, so the old ramp stopped at ~16% there and the disc mask cut it into a hard-edged disc.
+    # The alpha holds full strength out to r = 0.45 (behind the crystal) and then falls with a smoothstep, so it
+    # reaches 0 with no step and no kink: a haze, not a disc. Straight alpha; the RGB stays #ff4fe6 throughout.
+    import numpy as np
+    yy, xx = np.mgrid[0:n, 0:n]
+    r = np.hypot(xx + 0.5 - n / 2.0, yy + 0.5 - n / 2.0) / (n / 2.0)
+    t = np.clip((r - 0.45) / 0.55, 0.0, 1.0)
+    glow_a = Image.fromarray(np.round(255 * 0.55 * (1 - t * t * (3 - 2 * t))).astype(np.uint8), "L")
+    glow = Image.new("RGBA", (n, n), hexrgb("ff4fe6") + (0,))
+    glow.putalpha(glow_a)
+    out = Image.alpha_composite(out, glow)
+    # 2. outline: the polygon, no fill, #1a0418, 1.2 wide, round joins
+    ol = layer()
+    d = ImageDraw.Draw(ol)
+    pts = [pt(p) for p in SHARD_OUTLINE]
+    w = 1.2 * u
+    ink = hexrgb("1a0418") + (255,)
+    d.line(pts + [pts[0]], fill=ink, width=int(round(w)))
+    for x, y in pts:  # the round joins
+        d.ellipse([x - w / 2, y - w / 2, x + w / 2, y + w / 2], fill=ink)
+    out = Image.alpha_composite(out, ol)
+    # 3. facets
+    for poly, colour in SHARD_FACETS:
+        fl = layer()
+        ImageDraw.Draw(fl).polygon([pt(p) for p in poly], fill=hexrgb(colour) + (255,))
+        out = Image.alpha_composite(out, fl)
+    # 4. highlight: (7.4, 2.6) to (10, 5.6), #ffe6fb, 1 wide, round caps
+    hl = layer()
+    d = ImageDraw.Draw(hl)
+    a, b = pt((7.4, 2.6)), pt((10, 5.6))
+    w = 1.0 * u
+    white = hexrgb("ffe6fb") + (255,)
+    d.line([a, b], fill=white, width=int(round(w)))
+    for x, y in (a, b):
+        d.ellipse([x - w / 2, y - w / 2, x + w / 2, y + w / 2], fill=white)
+    out = Image.alpha_composite(out, hl)
+    return bleed(out.reduce(ss))
+
+
 TEXTURES = [
     ("rounded", rounded),
+    ("rounded_edge", rounded_edge),  # 2.6.0: the flat cards' 1 px edge
     ("pill", pill),
     ("shadow", shadow),
     ("circle", circle),
@@ -1081,10 +2219,9 @@ TEXTURES = [
     ("radar", radar),
     ("fade", fade),
     ("gradient", gradient),
-    ("mapbg", map_fallback),
     ("icon", icon),
     ("minimap", minimap),
-    ("portal", portal),
+    ("portal", portal_mark),  # 2.6.0: the flat portal mark (portal() is the old art)
     ("badge", badge),
     ("header", header),
     ("wordmark", wordmark),
@@ -1126,7 +2263,8 @@ TEXTURES = [
     ("phone_glyph", phone_glyph),
     ("chevron", chevron_glyph),
     ("click", click_glyph),  # the Clickers tab
-]
+    ("soulshard", soulshard),  # 2.6.0: the soul shard picture, design C (still; the turning sheet is Media/fx/soulshard)
+] + PHONE_TEXTURES + FLATFX_TEXTURES  # 2.6.0: the flat phone emblems and the flat effects
 
 
 def fonts():
@@ -1158,6 +2296,12 @@ def fonts():
 def main():
     """python3 tools/make_media.py [name ...]: every texture (and the fonts), or only those named."""
     os.makedirs(OUT, exist_ok=True)
+    if sys.argv[1:2] == ["--emblem-preview"]:
+        print(emblem_preview(sys.argv[2]))
+        return 0
+    if sys.argv[1:2] == ["--flatfx-preview"]:
+        print(flatfx_preview(sys.argv[2]))
+        return 0
     only = set(sys.argv[1:])
     if not only:
         print("fonts:", ", ".join(fonts()) or "none")
@@ -1166,6 +2310,7 @@ def main():
         if only and name not in only:
             continue
         img = fn().convert("RGBA")
+        os.makedirs(os.path.dirname(os.path.join(OUT, name + ".tga")), exist_ok=True)
         write_tga(img, os.path.join(OUT, name + ".tga"))
         report.append(check(name, img))
     print("\n".join(report))

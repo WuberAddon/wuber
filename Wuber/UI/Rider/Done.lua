@@ -129,12 +129,21 @@ local function buildDone(body)
 	av:SetFrameLevel((N(rate:GetFrameLevel()) or 0) + 4)
 	av.ring = T.Circle(av, 68, "panel", "ARTWORK")
 	av.ring:SetPoint("CENTER", av, "CENTER")
-	av.art = T.Tex(av, "portal", "ARTWORK", 1)
+	av.art = T.Tex(av, "crest", "ARTWORK", 1) -- (2.6.0) the logo's crest (Media/crest.tga, tools/art/crest.py), not the small portal
 	av.art:SetSize(62, 62)
 	av.art:SetPoint("CENTER", av, "CENTER")
 	s.avatar = av
 	rate.q = T.Text(rate, "title", "white", "CENTER", "bold")
-	rate.q:SetPoint("TOP", rate, "TOP", 0, -42)
+	-- (2.6.0, text fit F5; plan 3.1) the question hangs 8 under the crest's real bottom edge, not at a typed -42 from the card's
+	-- top that assumed the 68 px art (T.Stack anchored to the picture's edge)
+	-- (a /reload with an older file list has no Theme/Stack.lua: the same 8 under the crest, held by hand)
+	if T.Stack then
+		s.rateStack = T.Stack(av, { edge = "BOTTOM", point = "TOP", top = 8 })
+		s.rateStack:Add(rate.q)
+		s.rateStack:Layout()
+	else
+		rate.q:SetPoint("TOP", av, "BOTTOM", 0, -8)
+	end
 	rate.q:SetWidth(INNER - 30)
 	Try(rate.q, "SetWordWrap", true)
 	Try(rate.q, "SetMaxLines", 2)
@@ -227,6 +236,8 @@ local function buildDone(body)
 	-- the arrival share (5.12): once per ride, in a group, never in combat
 	s.share = T.Pill(f, W.L["Share"], "dark", INNER, 40)
 	s.share:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", PAD, T.MAIN.foot + T.MAIN.h + 8)
+	-- (text fit) the secure share overlay lies on it: sized once for both its words and locked (T.Reserve)
+	if type(T.Reserve) == "function" then T.Reserve(s.share, { W.L["Share"], W.L["Share after combat"] }) end
 	safeScript(s.share, "OnClick", function()
 		UI.Toast(inCombat() and W.L["Share after combat"] or W.L["Join a group to share"], "info")
 	end)
@@ -247,7 +258,10 @@ local function buildDone(body)
 	-- before them. Centred while it fits; a longer one moves left; one longer than the room goes on a second line,
 	-- every word kept (the row is 40 high and the portal starts 20 under it: two lines of 18 fit).
 	function s.centreTop()
-		local need = T.MeasureText(S(s.title.wuberText) or "", "heading", "bold")
+		-- (text fit) the game's own width of the words (the larger of it and Inter's table: a Chinese or Russian client's font
+		-- draws them wider than the table says, and the line was cut)
+		local need = T.FitWidth and ((N(T.FitWidth(s.title, S(s.title.wuberText) or "")) or 0) / T.FIT.margin)
+			or T.MeasureText(S(s.title.wuberText) or "", "heading", "bold")
 		-- (folded: at least the cog and the x; the cog is still hidden when this runs on the way in from the pay screen)
 		local room = UI.HeadRoom and N(UI.HeadRoom()) or 0
 		if room > 0 then room = math.max(room, N(UI.HeadRoom("plain")) or 0) end
@@ -256,8 +270,18 @@ local function buildDone(body)
 		local tw = math.min(right - 56, math.ceil(need * 1.06) + 2)
 		s.title:SetWidth(tw)
 		-- the row grows with the words: n lines of the heading size plus their spacing (40 for one)
-		local n = math.max(1, T.ParaLines(S(s.title.wuberText) or "", "heading", "bold", tw))
+		local n = math.max(1, T.ParaLines(S(s.title.wuberText) or "", "heading", "bold", tw), N(Try(s.title, "GetNumLines")) or 1)
 		top:SetHeight(math.max(40, n * T.DrawnSize("heading") + (n - 1) * T.Spacing("heading")))
+		-- (text fit) a title the client's font draws taller (two lines in Chinese, Russian, Korean) keeps clear of the crest on
+		-- the card's top edge: the card moves down by what the words' real bottom passes it (English: never)
+		local rowH = N(top:GetHeight()) or 40
+		local realH = math.max(N(Try(s.title, "GetStringHeight")) or 0, n * T.DrawnSize("heading") + (n - 1) * T.Spacing("heading"))
+		local base = s.rateY or 112
+		local drop = math.max(0, math.ceil(18 + rowH / 2 + realH / 2 + 4 - (base - (av:IsShown() and 34 or 0))))
+		if drop > 0 then
+			rate:ClearAllPoints()
+			rate:SetPoint("TOP", f, "TOP", 0, -(base + drop))
+		end
 		local left = math.max(0, math.min((INNER - (w + 56)) / 2, right - (w + 56)))
 		badge:ClearAllPoints()
 		badge:SetPoint("LEFT", top, "LEFT", left, 0)
@@ -326,6 +350,7 @@ local function buildDone(body)
 			rate:SetHeight(math.max(96, (s.unpaidText.paraH or 60) + 48))
 			rate:ClearAllPoints()
 			rate:SetPoint("TOP", f, "TOP", 0, -88)
+			s.rateY = 88
 			s.habit:Hide()
 			sp:Hide()
 			fp:Hide()
@@ -335,6 +360,7 @@ local function buildDone(body)
 		rate:SetHeight(198)
 		rate:ClearAllPoints()
 		rate:SetPoint("TOP", f, "TOP", 0, -112)
+		s.rateY = 112
 		-- what was really paid (the tip included) when the trade said so, else the fare
 		local paid = rv.raw and N(rv.raw.paid)
 		paid = (paid and paid > 0) and paid or rv.price

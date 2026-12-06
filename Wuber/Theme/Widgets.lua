@@ -273,14 +273,13 @@ local function pillText(h)
 end
 
 -- (wave 4) T.GrowPill(pill): a one-line pill whose label is too wide (a long word in another language) grows to hold it, from
--- the width it was given (the minimum). Only while Wuber shows another language: an English pill keeps the width it was given.
+-- the width it was given (the minimum), in every language (2.6.0: English too).
 -- (text fit) Now a call of the fit rule (T.Box, T.Fit in Theme.Tokens): every T.Pill is bound to its label already, so this
 -- only fits it again (and binds a pill made some other way).
 function T.GrowPill(b)
 	local h = tonumber((b:GetHeight())) or 0
 	local fs = b.label
 	if h >= 34 or type(fs) ~= "table" or not fs.wuberBase then return end
-	if not (W.Locale and W.Locale.Active and W.Locale.Active()) then return end
 	-- (the caller says the pill has room: it grows now, placed or not, whatever is placed off it)
 	local box = fs.wuberBox or T.Box(fs, b, { min = tonumber((b:GetWidth())) or 0, pad = h })
 	if not box then return end
@@ -1077,8 +1076,8 @@ function T.Segmented(parent, choices, value, onChange, width, height, opts)
 			need[i] = (tonumber(T.MeasureText(ch.label, pillText(ph))) or 0) * 1.05 + sidePad * 2 + 2
 			sum = sum + need[i]
 		end
-		-- (text fit) in another language each segment also asks the game's measure (T.FitWidth), and the set grows to hold them
-		if W.Locale and W.Locale.Active and W.Locale.Active() then
+		-- (text fit) each segment also asks the game's measure (T.FitWidth), and the set grows to hold them (every language)
+		do
 			sum = 0
 			for i, ch in ipairs(choices) do
 				need[i] = math.max(need[i], (tonumber(T.FitWidth(nil, ch.label, pillText(ph))) or 0) + sidePad * 2 + 2)
@@ -1329,10 +1328,10 @@ function T.ShowPioneer(owner, field, kind, size, parent, mouse)
 	return b
 end
 
--- Rider levels: 1 Bronze, 2 Silver, 3 Gold.
+-- Rider levels: 1 Bronze, 2 Silver, 3 Gold. medal: the level's own medal in Media (2.6.0, the flat phone look).
 T.TIER = W.LWords(function() return {
 	[0] = { name = W.L["New rider"], colour = "muted" },
-	{ name = W.L["Bronze"], colour = hex("D08A55"), from = 3 },
-	{ name = W.L["Silver"], colour = hex("C9CEDF"), from = 10 },
-	{ name = W.L["Gold"], colour = "gold", from = 25 },
+	{ name = W.L["Bronze"], colour = hex("D08A55"), from = 3, medal = "tier_bronze" },
+	{ name = W.L["Silver"], colour = hex("C9CEDF"), from = 10, medal = "tier_silver" },
+	{ name = W.L["Gold"], colour = "gold", from = 25, medal = "tier_gold" },
 } end)

@@ -44,7 +44,7 @@
 --       For a "continues by boat / zeppelin" arrow drawn at the cut. Pane coordinates as Project.
 -- Never drawn while folded (UI.Fold.IsUnfolded() false) or hidden; nothing redraws while hidden.
 -- Art: C_Map continent art (uiMapIDs found under Azeroth 947), else the legacy
--- WorldMap tiles, else Media/mapbg. Coordinates (3.3): C_Map's map corners, else the calibration
+-- WorldMap tiles, else a plain fill in the theme's panel colour. Coordinates (3.3): C_Map's map corners, else the calibration
 -- learned at flight masters (Core.FlightTimes, W.db.mapCal), else W.TAXI_BOUNDS (fallback art
 -- only). Routes (3.4): W.TAXI_PATHS for this side's legs, Line objects with Media/dash (the dash
 -- phase carried along each polyline), else pooled dash sprites; at most WM.BUDGET textures.
@@ -606,7 +606,6 @@ local function placeArt(wm)
 		box.clip:SetPoint("TOPLEFT", wm.view, "TOPLEFT", L.x, -L.y)
 		box.clip:SetSize(L.w, L.h)
 		local tint = L.focus and WM.TINT_FOCUS or (CACHE.focus ~= nil and WM.TINT_DIM or WM.TINT)
-		box.bg:SetVertexColor(tint[1] + 0.09, tint[2] + 0.08, tint[3] + 0.13)
 		box.bg:Show()
 		box.label:SetTextColor(T.RGB(L.focus and "accent" or "muted"))
 		local weight = L.focus and "bold" or "medium"
@@ -614,7 +613,12 @@ local function placeArt(wm)
 		box.label:SetText(WM.BOX[cont].name)
 		-- (design round 4) just under the box (the route's arrow and its words are at the box's top, the routes inside it), left
 		-- edge in line with it; no room under it: above it; none there either (the box fills the area): inside its top edge
-		local lw = math.min(math.ceil((N(T.MeasureText(WM.BOX[cont].name, WM.LABEL_SIZE, weight)) or 80) * 1.08) + 2, math.max(20, L.w - 12)) -- (#259) 8% over the font table: the game draws the small name wider
+		-- (#259; text fit, rows that flow) the name's own width as the game draws it, with the kit's margin (T.FlowNeed: the
+		-- game's measure, so a Korean or Chinese name is measured in the client's font, not the Latin font table)
+		-- (Theme/Flow.lua not loaded after a /reload: the font table with its 8% as before)
+		local need = type(T.FlowNeed) == "function" and N(T.FlowNeed(box.label))
+			or (N(T.MeasureText(WM.BOX[cont].name, WM.LABEL_SIZE, weight)) or 80) * 1.08
+		local lw = math.min(math.ceil(need or 80) + 2, math.max(20, L.w - 12))
 		local lh = T.DrawnSize(WM.LABEL_SIZE) + 2
 		local ly = L.y + L.h + 2
 		if ly + lh > WM.LEGEND_Y - 2 then
@@ -1348,9 +1352,10 @@ local function buildView(wm)
 		box.clip:SetSize(WM.AREA.w / 2, WM.BOX_H)
 		Try(box.clip, "SetClipsChildren", true)
 		box.clip.noEdgeFade = "map"
-		box.bg = T.Tex(box.clip, "mapbg", "BACKGROUND")
+		-- (2.6.0) a plain fill in the theme's panel colour under the game's map art (T.Line re-sets it on a theme
+		-- change), so the box's edges and a failed map load show the colour of the cards round it
+		box.bg = T.Line(box.clip, "panel", 1, "BACKGROUND")
 		box.bg:SetAllPoints(box.clip)
-		box.bg:SetVertexColor(0.55, 0.5, 0.75)
 		box.fade = {}
 		for i, side_ in ipairs({ "TOP", "BOTTOM" }) do
 			local f = T.Tex(box.clip, "fade", "ARTWORK", 2)
@@ -1403,25 +1408,50 @@ local function buildView(wm)
 	wm.me:Hide()
 	-- legend: -- flight  .. boat (or zeppelin)  * driver  $ bounty
 	-- (round 13, I21) the Horde's dashed crossings are mostly zeppelins: the legend says so
-	local x = 12
+	-- (text fit, rows that flow) each swatch and its word is one part of a row (T.FlowPlan): the parts are placed from each
+	-- other's edges, the words measured as the game draws them; a row too long for the pane (a longer language) goes on to
+	-- a second line under the first, both inside the pane's foot
 	wm.legend = {}
 	local crossWord = side() == "H" and W.L["Boat or zeppelin"] or W.L["Boat"]
 	-- (design round 4) the two line swatches are the lines as drawn: the same violet, strength and dashes (a flight's
 	-- long and faint, a crossing's short and strong)
 	wm.swatch = {}
-	for _, it in ipairs({ { "dash", WM.FLIGHT, W.L["Flight"], 20, 2, WM.PERIOD, "flight" }, { "dash", WM.BOAT, crossWord, 20, 2, WM.BOAT_PERIOD, "boat" },
-		{ "pin", ACC, W.L["Driver"], 10, 10 }, { "coin", WM.SILVER, W.L["Bounty"], 10, 10 } }) do
+	local items = { { "dash", WM.FLIGHT, W.L["Flight"], 20, 2, WM.PERIOD, "flight" }, { "dash", WM.BOAT, crossWord, 20, 2, WM.BOAT_PERIOD, "boat" },
+		{ "pin", ACC, W.L["Driver"], 10, 10 }, { "coin", WM.SILVER, W.L["Bounty"], 10, 10 } }
+	local words, widths = {}, {}
+	for i, it in ipairs(items) do
+		local fs = T.Text(v, "sub", "muted", "LEFT", "regular")
+		fs:SetText(it[3])
+		words[i] = fs
+		local tw = type(T.FlowNeed) == "function" and N(T.FlowNeed(fs)) or N(T.MeasureText(it[3], "sub", "regular"))
+		widths[i] = it[4] + 4 + math.ceil(tw or (#it[3] * 7))
+	end
+	local LEFT, room = 12, WM.PANE_W - 24
+	local places, lines
+	if type(T.FlowPlan) == "function" then
+		places, lines = T.FlowPlan(widths, room, { gap = 14 })
+	else -- (Theme/Flow.lua not loaded after a /reload: one row, as before)
+		places, lines = {}, 1
+		local px = 0
+		for i, w in ipairs(widths) do
+			places[i] = { x = px, line = 1, w = w }
+			px = px + w + 14
+		end
+	end
+	local rowY = lines > 1 and { WM.LEGEND_Y + 2, WM.LEGEND_Y + 17 } or { WM.LEGEND_Y + 8 }
+	for i, it in ipairs(items) do
+		local x, y = LEFT + places[i].x, rowY[places[i].line] or rowY[#rowY]
 		local t
 		if it[6] and wm.hasLines then
 			-- a Line, as the routes are (the dash pattern repeats along it)
 			t = v:CreateLine(nil, "ARTWORK")
-			t:SetStartPoint("TOPLEFT", v, x, -(WM.LEGEND_Y + 8))
-			t:SetEndPoint("TOPLEFT", v, x + it[4], -(WM.LEGEND_Y + 8))
+			t:SetStartPoint("TOPLEFT", v, x, -y)
+			t:SetEndPoint("TOPLEFT", v, x + it[4], -y)
 			Try(t, "SetThickness", WM.THICK)
 		else
 			t = T.Tex(v, it[1], "ARTWORK")
 			t:SetSize(it[4], it[5])
-			t:SetPoint("LEFT", v, "TOPLEFT", x, -(WM.LEGEND_Y + 8))
+			t:SetPoint("LEFT", v, "TOPLEFT", x, -y)
 		end
 		t:SetVertexColor(it[2][1], it[2][2], it[2][3], 1)
 		if it[6] then
@@ -1431,12 +1461,9 @@ local function buildView(wm)
 			t.wuberLen = it[4]
 			wm.swatch[it[7]] = t
 		end
-		local fs = T.Text(v, "sub", "muted", "LEFT", "regular")
-		fs:SetPoint("LEFT", v, "TOPLEFT", x + it[4] + 4, -(WM.LEGEND_Y + 8))
-		fs:SetText(it[3])
+		local fs = words[i]
+		fs:SetPoint("LEFT", v, "TOPLEFT", x + it[4] + 4, -y)
 		wm.legend[#wm.legend + 1] = fs
-		local tw = N(T.MeasureText(it[3], "sub", "regular")) or (#it[3] * 7)
-		x = x + it[4] + 4 + math.ceil(tw) + 14
 	end
 	wm.built = true
 end

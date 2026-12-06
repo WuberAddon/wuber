@@ -12,7 +12,7 @@ These are notes from building Wuber for WoW Forever (interface 16001), shared in
 
 The facts and rules here are in our own words. We have not copied any other addon's code.
 
-Contents: 1. Lua and loading. 2. Frames, text and animation. 3. Secure actions, combat and taint. 4. Chat, whispers and addon messages. 5. Forbidden API. 6. Saved variables and reloads. 7. Maps and positions. 8. Screenshots and what an addon can observe of itself. 9. Anything else. 10. API that differs from old Classic guides. 11. Checking a fake game against the real client. 12. Seen in a group-finder addon's code and the game's UI code, not yet proven in game. 13. Seen in other Forever addons' code, not yet proven in game.
+Contents: 1. Lua and loading. 2. Frames, text and animation. 3. Secure actions, combat and taint. 4. Chat, whispers and addon messages. 5. Forbidden API. 6. Saved variables and reloads. 7. Maps and positions. 8. Screenshots and what an addon can observe of itself. 9. Anything else. 10. API that differs from old Classic guides. 11. Checking a fake game against the real client. 12. Seen in a group-finder addon's code and the game's UI code, not yet proven in game. 13. Seen in other Forever addons' code, not yet proven in game. 14. Reported by another addon author, not proven on our side: layers and /who.
 
 ---
 
@@ -218,10 +218,10 @@ Contents: 1. Lua and loading. 2. Frames, text and animation. 3. Secure actions, 
 - Guard: the fake game echoes channel messages to the sender.
 
 **4.5 Joining a custom channel takes care.**
-- Rule: join with `JoinTemporaryChannel` (or `JoinChannelByName`) only after `GetChannelList()` shows a channel or about 10 s have passed, so General and Trade keep /1 and /2. `GetChannelName` returns 0 until joined. A loading screen can drop the channel: check every 30 s. A player has at most 10 channels. Hide it from the chat windows.
+- Rule: join with `JoinTemporaryChannel` (or `JoinChannelByName`) only after `GetChannelList()` shows one of the game's own channels by name (General, Trade and the rest, in every language), or after a minute with none, so General and Trade keep /1 and /2; the 10 s fallback let a player's slow login give Wuber /1 (5 Dec 2026). `GetChannelName` returns 0 until joined. A loading screen can drop the channel: check every 30 s. A player has at most 10 channels. Hide it from the chat windows.
 - Break it: the addon cannot hear anyone; the player's channel numbers shift. A login check that runs before the join says the network failed: re-check about 60 s after login.
-- Found: proven 17 Nov; an in-game test on 18 Nov.
-- Guard: the fake game (join delay, 10 channels, dropped channels after a loading screen).
+- Found: proven 17 Nov; an in-game test on 18 Nov. Proven: a fresh login has no channel at all until about 3 s after the loading screen, and a channel joined then takes the next free number. Guessed (5 Dec 2026, from one player's report and other addons' code): a game channel whose number is taken takes the lowest free one, Trade comes in later on entering a city, and `C_ChatInfo.SwapChatChannelsByChannelIndex` (on this client's interface, used by another addon) moves Wuber's channel back after them; never measured by us.
+- Guard: the fake game (join delay, 10 channels, dropped channels after a loading screen, game channels taking the lowest free number); tests/look260/channel_slot_test.lua.
 
 **4.6 One custom channel reaches every layer and internal realm copy.** (Contradicted for live realms by 13.1.)
 - Rule: a channel beacon is heard across the realm's hidden copies; whispers are only a backup.
@@ -654,3 +654,18 @@ Read on 24 Nov 2026 in the public code of 15 popular WoW Forever addons. Every e
 - `SendChatMessage` refuses SAY and YELL outside instances, except from a secure macro click.
 - Missing on Forever: the global `LeaveParty` (use `C_PartyInfo.LeaveParty`), `MuteSoundFile`, `SetDesaturation`, `C_Seasons`.
 - Trial accounts cannot send addon whispers. This matches a note in Wuber's own `Wuber/Net/Transport.lua`.
+
+## 14. Reported by another addon author, not proven on our side: layers and /who
+
+Added 5 Dec 2026. Another Forever addon author shared notes on two things Wuber does not use yet. Every entry here is **reported by another addon author, not proven on our side**. It is written in our own words, and none of that addon's code or text is used. Each entry ends with the open questions and what the Lab's probes (the Game facts panel's "Layer check" and "Who probe", `lab/WuberLab/GameFacts6.lua`) will settle.
+
+**14.1 UnitPhaseReason may tell a party member on another layer from one on yours.**
+- Reported: calling `UnitPhaseReason` on a party member returns a number when that member is on another layer of the same zone, and nil when you share a layer, so an addon can ask a rider to wait a moment before the summon instead of casting a portal the rider cannot see. This matches 13.5 and the call named in 12.7.
+- Open questions: does Forever return a value at all for a party member, or nil every time? Which number (the `Enum.PhaseReason` name) means "another layer"? Does the answer change by itself when one account moves across a layer, and how fast? What does it return for a member in another zone, or offline? Can the value be secret?
+- What the probe settles: "Layer check" reads the call on every group member at the press, on each layer, zone and roster event, and every 15 seconds for 5 minutes. Each reading has the time, the value or the error, the member's zone and whether it is ours, and whether the game can see the member. A two-account test across a layer and back answers all of the questions above except the secret one, which it answers only if it happens.
+
+**14.2 /who (SendWho) as a way to find drivers.**
+- Reported: `C_FriendList.SendWho` works only from a click, not from a timer; the server refuses a second search within about 2 seconds; a search gives at most 50 rows; and the filter can be given as a table (class, race, map) as well as written into the search text. Reports differ on whether the table filter is honoured or ignored (13.6 says a table works and a zone written as text misses most rows).
+- Also reported as a risk: the game's own Who window can open by itself when the results come, which would get in a player's way.
+- Open questions: is a call from a C_Timer blocked on Forever, and how does the block show (an error, a blocked-action event, nothing)? Is the class filter honoured as text, as a table, or both? How many rows come back (`C_FriendList.GetNumWhoResults`: shown and total)? Is a second call within 2 seconds refused, and silently? Does the Who window open by itself?
+- What the probe settles: "Who probe" is pressed three times. Step 1 puts the class and a level range into the search text, then makes the same call once from a timer 6 seconds later (never retried). Step 2 gives the level as text and the class as a table. Step 3 makes two calls in one click with different level ranges, and the rows that come back show which call was answered. After each call it logs the result or error, every results event, the row counts, the classes, levels and number of zones in the rows (never a name or a guild), any blocked-action event or error text, and whether the Who window opened. It never opens the Who window itself and sends nothing to any player.

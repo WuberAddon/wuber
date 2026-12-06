@@ -19,6 +19,7 @@
 -- "/wuber tips" turns the login tips on and shows one now (already on: the last tip again); "/wuber tips off" turns them off (also Settings > Riding > Tips).
 -- "/wuber advanced" switches Advanced mode on or off (W.SetAdvanced; also the switch at the top of Settings).
 -- "/wuber updates [on|off]" turns the newer-version note on or off (WuberDB.updateNotes); alone, says which it is.
+-- "/wuber eats off" / "/wuber eats on" switches Wuber Eats off or on at once (WuberDB.eatsOff; also Settings > Riding).
 -- "/wuber why" lists what is hidden right now (the tip card, Skip the bird, ...) and the first rule that hides each, one line each.
 --
 -- Older words still work, quietly, and are not advertised anywhere:
@@ -287,8 +288,8 @@ end
 -- /wuber test: what this client supports, each call under pcall
 ---------------------------------------------------------------------------
 
-local MEDIA = { "icon", "arc", "back", "badge", "check", "circle", "close", "fade", "glow", "gradient",
-	"header", "mapbg", "minimap", "pill", "pin", "portal", "pulse", "radar", "ride", "ring", "rounded",
+local MEDIA = { "icon", "arc", "back", "badge", "check", "circle", "close", "crest", "fade", "glow", "gradient",
+	"header", "minimap", "pill", "pin", "portal", "pulse", "radar", "ride", "ring", "rounded",
 	"search", "shadow", "star", "star_outline", "summon", "wordmark" }
 
 -- The fonts to try: the game's two, and the ones W.Theme uses (if it is loaded).
@@ -613,6 +614,8 @@ local function run(msg)
 		W.Safe("emblem", W.Emblem.Command, rest)
 	elseif cmd == "language" and type(W.Locale) == "table" and type(W.Locale.Command) == "function" then
 		W.Safe("language", W.Locale.Command, rest)
+	elseif cmd == "eats" and type(W.Eats) == "table" and type(W.Eats.Command) == "function" then
+		W.Safe("eats", W.Eats.Command, rest) -- (2.6.0) /wuber eats on | off: Wuber Eats' saved switch (Eats/Switch.lua)
 	else
 		help() -- "help", "settings", "options" or anything else: the Settings screen
 	end
@@ -642,6 +645,10 @@ function W.MissingParts()
 		if type(W.UI) ~= "table" or type(W.UI[name]) ~= "table" then out[#out + 1] = "UI_" .. name end
 	end
 	if type(W.Words) ~= "table" then out[#out + 1] = "Core_Words" end -- Core/Words.lua (2.4.2): the spam check reads it
+	-- Theme/Flow.lua (2.6.0): rows that flow; the screens fall back to their old widths without it
+	if type(W.Theme) ~= "table" or type(W.Theme.FlowPlan) ~= "function" then out[#out + 1] = "Theme_Flow" end
+	-- Theme/Stack.lua (2.6.0): titles by their real heights; the screens fall back to their old offsets without it
+	if type(W.Theme) ~= "table" or type(W.Theme.Stack) ~= "function" then out[#out + 1] = "Theme_Stack" end
 	for _, p in ipairs(MOD_PARTS) do
 		local ok, mod = pcall(W.Mod, p[1])
 		if not ok or type(mod) ~= "table" or type(mod[p[2]]) ~= "function" then out[#out + 1] = p[1]:gsub("%.", "_") end

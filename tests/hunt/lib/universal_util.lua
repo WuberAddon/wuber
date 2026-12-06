@@ -55,14 +55,14 @@ U.HUNT_ALLOW = {
 	-- (2.4.2 merge) hunt's "Report a bug over the Ride page's button" allowance (job 097) is left out: it masks E3b-01, a real
 	-- regression the guard tests/v24/e3b11c_layout_allow_test.lua keeps failing
 	{ kind = "boxes", key = "^Confirm%.lua:648", detail = "half over Confirm%.lua:697", reason = "Finding your driver: the level chip lies at the corner of the radar's empty square holder (Confirm.lua:697); the rings are round and do not reach it" },
-	{ kind = "boxes", key = "^Phone%.lua:175", detail = "half over Confirm%.lua:697", reason = "Finding your driver: the fold button lies over the corner of the radar's empty square holder (Confirm.lua:697)" },
+	{ kind = "boxes", key = "^Phone%.lua:275", detail = "half over Confirm%.lua:697", reason = "Finding your driver: the fold button lies over the corner of the radar's empty square holder (Confirm.lua:697)" },
 	{ kind = "boxes", key = "^Window%.lua:672", detail = "half over Confirm%.lua:697", reason = "Finding your driver: the close button lies over the corner of the radar's empty square holder (Confirm.lua:697)" },
 	{ kind = "boxes", key = "^Window%.lua:710", detail = "half over Confirm%.lua:697", reason = "Finding your driver: the gear lies over the corner of the radar's empty square holder (Confirm.lua:697)" },
 	{ kind = "boxes", key = "^Window%.lua:672", detail = "half over Confirm%.lua:213", reason = "Confirm: the destination pin (Confirm.lua:213) is placed on the map strip by the route; the header's close button lies over the map strip" },
 	{ kind = "chrome", key = "^Confirm%.lua:213", detail = "in the place of the header button Window%.lua:672", reason = "Confirm: the destination pin (Confirm.lua:213) is placed on the map strip by the route; the header's close button lies over the map strip (same pin as the boxes entry; the chrome rule sees it as a piece of the map)" },
 	{ kind = "boxes", key = "^HomeMap%.lua:172", detail = "half over Confirm%.lua:213", reason = "Confirm: the destination pin (Confirm.lua:213) is placed on the map strip by the route; the map's own button lies over the map strip" },
-	{ kind = "under", key = "^SeaRoute%.lua:%d+", detail = "WorldMap%.lua:1341", reason = "World map layers: the sea route's label lies under the 'you are here' dot on the pin layer where the route passes the rider" },
-	{ kind = "under", key = "^WorldMap%.lua:1321", detail = "WorldMap%.lua:1059", reason = "World map layers: a continent's name lies under the 'You' tag on the pin layer" },
+	{ kind = "under", key = "^SeaRoute%.lua:%d+", detail = "WorldMap%.lua:1340", reason = "World map layers: the sea route's label lies under the 'you are here' dot on the pin layer where the route passes the rider" },
+	{ kind = "under", key = "^WorldMap%.lua:1320", detail = "WorldMap%.lua:1058", reason = "World map layers: a continent's name lies under the 'You' tag on the pin layer" },
 	{ kind = "straddle", key = "^Trips%.lua:342.- straddles Wrapped%.lua:183", reason = "Trips: the 'Scroll for your trips' cue floats over the bottom edge on purpose (Trips.lua:329-338, mouse off)" },
 	{ kind = "boxes", key = "^Trips%.lua:335", detail = "half over Wrapped%.lua:183", reason = "Trips: the 'Scroll for your trips' cue floats over the bottom edge on purpose (Trips.lua:329-338, mouse off)" },
 	{ kind = "boxes", key = "^Trips%.lua:335", detail = "half over Trips%.lua:286", reason = "Trips: the 'Scroll for your trips' cue floats over the tray at the bottom edge on purpose (Trips.lua:329-338, mouse off)" },

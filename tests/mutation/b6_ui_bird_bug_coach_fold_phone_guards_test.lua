@@ -239,8 +239,8 @@ end)
 -- Wuber/UI/Phone.lua
 ---------------------------------------------------------------------------
 
--- guards Wuber/UI/Phone.lua:113 (cmp >-><=: SignalBars returns 4 with zero drivers)
--- guards Wuber/UI/Phone.lua:115 (cmp >-><=: SignalBars returns 3 with zero heard)
+-- guards Wuber/UI/Phone.lua:213 (cmp >-><=: SignalBars returns 4 with zero drivers)
+-- guards Wuber/UI/Phone.lua:215 (cmp >-><=: SignalBars returns 3 with zero heard)
 test("mutation b6 ui: SignalBars distinguishes 2, 3, and 4 bars by heard count and drivers", function()
 	local w, c = setupClient()
 	c.W.UI.Drivers = function() return {} end
@@ -256,7 +256,7 @@ test("mutation b6 ui: SignalBars distinguishes 2, 3, and 4 bars by heard count a
 	T.clean(w)
 end)
 
--- guards Wuber/UI/Phone.lua:73 (swap and->or: EndSplash runs again when already not splashing)
+-- guards Wuber/UI/Phone.lua:159 (swap and->or: EndSplash runs again when already not splashing)
 test("mutation b6 ui: EndSplash clears splashing state and is a no-op when already ended", function()
 	local w, c = setupClient()
 	c.W.UI.Toggle(true)
@@ -270,7 +270,7 @@ test("mutation b6 ui: EndSplash clears splashing state and is a no-op when alrea
 	T.clean(w)
 end)
 
--- guards Wuber/UI/Phone.lua:203 (swap and->or: fold button stays opaque when disabled with why)
+-- guards Wuber/UI/Phone.lua:303 (swap and->or: fold button stays opaque when disabled with why)
 test("mutation b6 ui: fold button dims alpha when Paint receives a why reason", function()
 	local w, c = setupClient()
 	c.W.UI.Toggle(true)

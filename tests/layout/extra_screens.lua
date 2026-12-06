@@ -467,7 +467,8 @@ function X.install(L, W)
 				local want = W.Lf("The zeppelin costs nothing, about %s slower", "\1")
 				local pre, post = want:match("^(.-)\1(.*)$")
 				if not (pre and said:sub(1, #pre) == pre and (post == "" or said:sub(-#post) == post)) then return "the verdict is: " .. said end
-				if ((dial.extra or 0) > 0) ~= (fs.wuberWrapped == true) then
+				-- (text fit) dial.drop: the verdict moved under the side lines, room that is not a verdict line
+				if ((dial.extra or 0) - (dial.drop or 0) > 0) ~= (fs.wuberWrapped == true) then
 					return "the verdict at " .. tostring(fs.wuberPx) .. " px has room for the wrong number of lines (extra "
 						.. tostring(dial.extra) .. "): " .. said
 				end
@@ -544,6 +545,9 @@ function X.install(L, W)
 					if not (r.btn and r.btn:IsShown()) then return "no Add anyway button on the row" end
 					-- whole, inside the row and clear of the button (the frame edges, in screen units)
 					local sb, rb, sr, bl = r.sub:GetBottom(), r:GetBottom(), r.sub:GetRight(), r.btn:GetLeft()
+					-- (a button on a line of its own, under the words, is clear of the line whatever its left edge)
+					local bt = r.btn:GetTop()
+					if bt and sb and bt <= sb + 0.5 then bl = nil end
 					-- a client in another language: a longer line is a layout finding of that screen (not a broken run): said
 					-- on stderr, the shot is still taken for the sweep's own checks
 					if w.L["No answer: %s may not have Wuber"] ~= "No answer: %s may not have Wuber" then
@@ -921,6 +925,32 @@ function X.install(L, W)
 			end
 		end
 	end
+	-- (2.6.0) the weekly recap card's scenes live in their own file
+	do
+		local src = debug and debug.getinfo and debug.getinfo(1, "S").source or ""
+		local dir = src:match("^@(.*)[/\\]")
+		local ch = dir and loadfile(dir .. "/weekly_screens.lua")
+		if ch then
+			local okx, J = pcall(ch)
+			if okx and type(J) == "table" and J.install then
+				local oki, ids = pcall(J.install, L, W)
+				if oki and type(ids) == "table" then for _, id in ipairs(ids) do added[#added + 1] = id end end
+			end
+		end
+	end
+	-- (2.6.0) the Wuber Eats card's scenes live in their own file
+	do
+		local src = debug and debug.getinfo and debug.getinfo(1, "S").source or ""
+		local dir = src:match("^@(.*)[/\\]")
+		local ch = dir and loadfile(dir .. "/eats_screens.lua")
+		if ch then
+			local okx, J = pcall(ch)
+			if okx and type(J) == "table" and J.install then
+				local oki, ids = pcall(J.install, L, W)
+				if oki and type(ids) == "table" then for _, id in ipairs(ids) do added[#added + 1] = id end end
+			end
+		end
+	end
 	-- (2.5.1) the Drive console's close-window line, the parked and the relog wait lines: scenes in their own file
 	do
 		local src = debug and debug.getinfo and debug.getinfo(1, "S").source or ""
@@ -1078,11 +1108,51 @@ function X.install(L, W)
 			end
 		end
 	end
+	-- (2.6.0) the busy-zone hint on the lab's "demand" and "pvp" shots: tests/layout/busy_zones_screens.lua (wraps them, adds none)
+	do
+		local src = debug and debug.getinfo and debug.getinfo(1, "S").source or ""
+		local dir = src:match("^@(.*)[/\\]")
+		local ch = dir and loadfile(dir .. "/busy_zones_screens.lua")
+		if ch then
+			local okx, R = pcall(ch)
+			if okx and type(R) == "table" and R.install then
+				local oki, ids = pcall(R.install, L, W)
+				if oki and type(ids) == "table" then for _, id in ipairs(ids) do added[#added + 1] = id end end
+			end
+		end
+	end
+	-- (2.6.0 look) "Taking turns" on the console's Crew names line, on the lab's "console_closed" shot: tests/layout/crew_turns_screens.lua
+	do
+		local src = debug and debug.getinfo and debug.getinfo(1, "S").source or ""
+		local dir = src:match("^@(.*)[/\\]")
+		local ch = dir and loadfile(dir .. "/crew_turns_screens.lua")
+		if ch then
+			local okx, R = pcall(ch)
+			if okx and type(R) == "table" and R.install then
+				local oki, ids = pcall(R.install, L, W)
+				if oki and type(ids) == "table" then for _, id in ipairs(ids) do added[#added + 1] = id end end
+			end
+		end
+	end
 	-- (Heard in chat) the block under the drivers and above the empty state: the scenes' own file
 	do
 		local src = debug and debug.getinfo and debug.getinfo(1, "S").source or ""
 		local dir = src:match("^@(.*)[/\\]")
 		local ch = dir and loadfile(dir .. "/heard_screens.lua")
+		if ch then
+			local okx, R = pcall(ch)
+			if okx and type(R) == "table" and R.install then
+				local oki, ids = pcall(R.install, L, W)
+				if oki and type(ids) == "table" then for _, id in ipairs(ids) do added[#added + 1] = id end end
+			end
+		end
+	end
+	-- (2.6.0 taxi ideas) the Best chip, the Clickers row's suggested split and the price sheet's market line: their own file,
+	-- only with WUBER_LAYOUT_TAXI260=1 (like the driver list scenes above, out of the standing sweep)
+	do
+		local src = debug and debug.getinfo and debug.getinfo(1, "S").source or ""
+		local dir = src:match("^@(.*)[/\\]")
+		local ch = dir and os.getenv("WUBER_LAYOUT_TAXI260") == "1" and loadfile(dir .. "/taxi260_screens.lua")
 		if ch then
 			local okx, R = pcall(ch)
 			if okx and type(R) == "table" and R.install then

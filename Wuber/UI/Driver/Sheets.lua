@@ -1,8 +1,8 @@
 -- Module: UI.Driver.Sheets
--- Purpose: Price and place sheet, raid "pick summoners", the row menu, the retire card, the
---   end-of-shift card (its fair split and "Post to party").
+-- Purpose: Price and place sheet (with what open drivers ask now, 2.6.0), raid "pick summoners", the row menu, the
+--   retire card, the end-of-shift card (its fair split and "Post to party").
 -- API: D.screens.sheet, D.screens.raidpick, D.screens.menu, D.screens.retire, D.screens.shift,
---   D.SplitText, D.PaintSplit
+--   D.SplitText, D.PaintSplit, D.MarketText
 -- Internals: (none)
 -- Uses: UI.Driver.Screens, UI.Driver.Wizard
 -- Later: (none)
@@ -42,25 +42,42 @@ local function placeName(p)
 	return S(p)
 end
 
+-- (2.6.0) The price hint under "My price": what the open drivers heard now ask (W.DriverList.PriceRange: lowest, middle,
+-- highest), or nil when none is heard. Words only: nothing is sent and the price is never changed for the driver.
+function D.MarketText()
+	local DL = W.DriverList
+	if type(DL) ~= "table" or type(DL.PriceRange) ~= "function" then return nil end
+	local lo, mid, hi, n = DL.PriceRange()
+	if not lo then return nil end
+	if n == 1 then return W.Lf("One open driver asks %s now", money(lo)) end
+	return W.Lf("Open drivers now: lowest %s, middle %s, highest %s", money(lo), money(mid), money(hi))
+end
+
 D.screens.sheet = function(parent)
 	local sh = T.Sheet(parent, 412, W.L["Price and place"])
 	local s = { frame = sh }
 	st.screens.sheet = s
 	local b = sh.body
 	local y = 4
+	-- (w4; text fit, rows that flow) a row's label and the box beside it: a label that would run under the box (another
+	-- language) stops short of it and takes two lines. The box is a width or the frame itself, read now (a segmented
+	-- control is as wide as its words); the label is measured as the game draws it (T.FlowNeed)
+	local function besideBox(l, box)
+		local bw = type(box) == "table" and N(box:GetWidth()) or N(box) or 0
+		local free = (N(b:GetWidth()) or 360) - 40 - bw - 6
+		local need = type(T.FlowNeed) == "function" and T.FlowNeed(l)
+			or T.MeasureText(l:GetText() or "", "caption", "medium") * 1.05 -- (Theme/Flow.lua not loaded after a /reload)
+		if need > free then
+			l:SetWidth(free)
+			D.WrapLines(l, 2)
+		end
+	end
 	local function rowLabel(text, yy, besideW)
 		local l = T.Text(b, "caption", "muted", "LEFT", "medium")
 		l:SetPoint("TOPLEFT", b, "TOPLEFT", 20, -yy)
 		l:SetWidth(200)
 		l:SetText(text)
-		-- (w4) a label that would run under the box beside it (another language) stops short of it and takes two lines
-		if besideW then
-			local free = (N(b:GetWidth()) or 360) - 40 - besideW - 6
-			if T.MeasureText(text, "caption", "medium") * 1.05 > free then
-				l:SetWidth(free)
-				D.WrapLines(l, 2)
-			end
-		end
+		if besideW then besideBox(l, besideW) end
 		return l
 	end
 	rowLabel(W.L["My price"], y + 9)
@@ -71,7 +88,16 @@ D.screens.sheet = function(parent)
 	s.priceNote = T.Text(b, "caption", "muted", "RIGHT", "regular")
 	s.priceNote:SetPoint("TOPRIGHT", b, "TOPRIGHT", -22, -(y + 36))
 	s.priceNote:SetWidth(300)
+	-- (2.6.0) what open drivers ask now (D.MarketText): its room is only taken while it has words (s.layout moves the rows
+	-- under it down by its height), so with nobody heard the sheet is as tall as before; the widest sums and the longer
+	-- languages wrap to a second line, never cut
+	s.market = T.Text(b, "caption", "muted", "RIGHT", "regular")
+	s.market:SetPoint("TOPRIGHT", b, "TOPRIGHT", -22, -(y + 54))
+	s.market:SetWidth(328)
+	T.Try(s.market, "SetWordWrap", true)
+	T.Try(s.market, "SetMaxLines", 2)
 	y = y + 56
+	s.yTo = y
 	s.toLabel = rowLabel(W.L["Summon to"], y + 7)
 	s.where = T.Segmented(b, {
 		{ value = "here", label = W.L["Where I stand"], tip = W.L["Riders are summoned to the place you're standing in (it follows you)."] },
@@ -82,6 +108,7 @@ D.screens.sheet = function(parent)
 	end, 220, 28, { byLabel = true }) -- (#262) each segment as wide as its words, the spare shared: "Where I stand" is the longer one
 	D.CalmSegmented(s.where)
 	s.where:SetPoint("TOPRIGHT", b, "TOPRIGHT", -20, -y)
+	besideBox(s.toLabel, s.where)
 	y = y + 38
 	s.yChoose = y
 	s.search = T.Field(b, 320, 32, { placeholder = W.L["Search places (Undercity, Ratchet...)"], max = 40,
@@ -137,7 +164,7 @@ D.screens.sheet = function(parent)
 				h:SetLabel(shown)
 				h.label.wuberRoom = wd - 26 -- (the label sits 13 in from each edge)
 				h:ClearAllPoints()
-				h:SetPoint("TOPLEFT", b, "TOPLEFT", x, -(s.yChoose + 38 + (s.capH or 0) + row * 32))
+				h:SetPoint("TOPLEFT", b, "TOPLEFT", x, -(s.yChoose + (s.mk or 0) + 38 + (s.capH or 0) + row * 32))
 				x = x + wd + 6
 				h:Show()
 			else
@@ -182,7 +209,18 @@ D.screens.sheet = function(parent)
 	s.multiSub = T.Text(b, "caption", "muted", "LEFT", "regular")
 	s.multiSub:SetWidth(320)
 	function s.layout()
-		local yy = s.yChoose
+		-- (2.6.0) the price hint's room: none while it is empty, else its lines (one 18, two about 34)
+		local mk = 0
+		if (s.market:GetText() or "") ~= "" then
+			mk = math.max(18, math.ceil(N(call(s.market.GetStringHeight, s.market), 14)) + 4)
+		end
+		s.mk = mk
+		setShown(s.market, mk > 0)
+		s.toLabel:ClearAllPoints()
+		s.toLabel:SetPoint("TOPLEFT", b, "TOPLEFT", 20, -(s.yTo + 7 + mk))
+		s.where:ClearAllPoints()
+		s.where:SetPoint("TOPRIGHT", b, "TOPRIGHT", -20, -(s.yTo + mk))
+		local yy = s.yChoose + mk
 		local list = D.Stations and D.Stations() or {}
 		local multi = #list >= 2
 		s.isMulti = multi
@@ -296,6 +334,7 @@ D.screens.sheet = function(parent)
 		s.search:SetText(s.dest or "")
 		s.also:SetText((want and want ~= "" and not W.SamePlace(want, S(c.dest) or "")) and "" or (S(c.destWords) or ""))
 		s.service:SetText(S(c.service) or "")
+		s.market:SetText(D.MarketText() or "")
 		for _, h in ipairs(s.hits) do h:Hide() end
 		s.hitRows = 0
 		s.layout()
@@ -829,6 +868,8 @@ local function buildSplit(s, b, sh)
 			end
 		end)
 	end
+	-- (text fit) the secure share overlay lies on it: sized once for both its words and locked (T.Reserve)
+	if type(T.Reserve) == "function" then T.Reserve(p.post, { W.L["Post to party"], W.L["Share after combat"] }) end
 	safeScript(p.post, "OnClick", function()
 		-- reached only when the secure share button isn't over it: say why
 		if call(W.InCombat) == true then toast(W.L["Share after combat"], "warn") return end

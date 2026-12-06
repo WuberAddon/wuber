@@ -373,14 +373,18 @@ test("Drive.Button BRIEF18: the Drive tab's pills never cut their words ('Advert
 		if p and #bad < 12 then bad[#bad + 1] = p end
 	end
 	eq(#bad, 0, "the font arrived: nothing in the window is cut:\n  " .. table.concat(bad, "\n  "))
-	-- steady: every word each of the three pills can take, drawn on whole pixels at three screens
+	-- steady: every word each of the three pills can take, drawn on whole pixels at three screens (2.6.0: each pill is
+	-- as wide as its own words, Build.lua buildControls, so each is checked with its own; Warlocks stands in Advertise's place)
 	local was = H.TEXT_PIXELS
-	local words = { "Open", "Close", "Start", "Stop", "Pause", "Resume", "Advertise", "Advertise!", "Advert 15m",
-		"In combat", "No channel", "Warlocks" }
+	local own = {
+		[v.open] = { "Open", "Close", "Start", "Stop" },
+		[v.pause] = { "Pause", "Resume" },
+		[v.advert] = { "Advertise", "Advertise!", "Advert 15m", "In combat", "No channel", "Warlocks" },
+	}
 	for _, px in ipairs({ 0.6, 0.75, 1, 1.5 }) do
 		H.TEXT_PIXELS = { px = px, snap = "round", track = 0 }
 		for _, pill in ipairs({ v.open, v.pause, v.advert }) do
-			for _, word in ipairs(words) do
+			for _, word in ipairs(own[pill]) do
 				pill:SetLabel(word)
 				local p = cut(pill.label, ("pill '%s' at %.2f px/unit"):format(word, px), 2)
 				if p and #bad < 12 then bad[#bad + 1] = p end
@@ -561,4 +565,45 @@ test("Drive.Button BRIEF22 L3: at sizes 1.5 and 2.2 the floating button and its 
 			T.clean(w)
 		end
 	end
+end)
+
+-- (text fit group 6, review of the pull request) the big button's words had a 6% spare typed in (wuberSpare 1.06); the kit's margin
+-- and the game's own IsTruncated answer replaced it. In English at body size, every plan state's title and sub is whole on the
+-- floating button at the two sizes the author checks (1920x1080 and 2662x2089 game windows) at button size 1 and 2.2.
+test("Drive.Button F6: without the typed spare every plan state's words stay whole on the floating button at 1920x1080 and 2662x2089, size 1 and 2.2", function()
+	local texts, bad = planTexts()
+	eq(#bad, 0, "every title/sub assignment in Drive/Plan.lua can be filled in by this test: " .. table.concat(bad, ", "))
+	local was = H.TEXT_PIXELS
+	H.TEXT_PIXELS = { px = 0.75, snap = "round", track = 0 }
+	local problems = {}
+	for _, size in ipairs(L_SIZES) do
+		local w, d, W = sizedDriver(size)
+		local DR = W.Drive
+		W.Driver.SetOnline(true)
+		w:advance(2)
+		local b = d.env.WuberDriveButton
+		for _, scale in ipairs({ 1, 2.2 }) do
+			sized(W, scale)
+			DR.Button.Dock(nil)
+			DR.Button.Place()
+			w:advance(1)
+			local where = ("%dx%d size %s"):format(size[3], size[4], tostring(scale))
+			ok(DR.Button.Floating(), where .. ": the button floats")
+			local real = DR.Plan
+			local n = math.max(#texts.title, #texts.sub)
+			for i = 1, n do
+				DR.Plan = function()
+					return { marks = {}, color = "go", title = texts.title[i] or texts.title[1], sub = texts.sub[i] or texts.sub[1], doing = {}, says = {}, lines = 0, paused = false }
+				end
+				DR.Button.Refresh()
+				for _, p in ipairs({ cut(b.title, where .. " title", 1), cut(b.sub, where .. " sub", 2) }) do
+					if #problems < 12 then problems[#problems + 1] = p end
+				end
+			end
+			DR.Plan = real
+		end
+		T.clean(w)
+	end
+	H.TEXT_PIXELS = was
+	eq(#problems, 0, "no words cut:\n  " .. table.concat(problems, "\n  "))
 end)

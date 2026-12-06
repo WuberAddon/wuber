@@ -108,7 +108,7 @@ return function(Hunt)
 		id = "leads.c075_light_has_fullscreen",
 		area = "Effects",
 		text = "With Effects set to Light there are no full-screen effects (Settings says: Light: no full-screen effects, still badges).",
-		source = "Google lead C058/C075: Settings/Panel.lua:371,374 vs FX/Effects.lua:1098-1119 (FX.Fullscreen plays in light mode)",
+		source = "Google lead C058/C075: Settings/Panel.lua:371,374 vs FX/Effects.lua:1024-1119 (FX.Fullscreen plays in light mode)",
 		kind = "scenario",
 		needs = { fx = "light", combat = "no" },
 		check = function(ctx)

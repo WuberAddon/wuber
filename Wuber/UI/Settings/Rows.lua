@@ -4,7 +4,7 @@
 --   section() starts a new group under a quiet heading that does not say the page's name again.
 -- API: UI.settings
 -- Internals: LISTWORDS, buildNoteRows, buildNotesSwitch, INNER, KEYWORDS, N, PAD, S, TOP_H, WIN_W, btn, index, buildDriving, keyRow, optToggle, tipsOn, setTips, buildDriving2, buildDriving3, buildRiding8,
---   buildWindow8, languageRow, sync8, buttonRow, call, db, dopts, hiddenCount, inCombat, isWarlock, row, runCheck,
+--   buildWindow8, languageRow, eatsRow, sync8, buttonRow, call, db, dopts, hiddenCount, inCombat, isWarlock, row, runCheck,
 --   safeScript, section, headingText, groupAt, grow, set, st, toggleRow, friendlyPlatesOn, turnOnPlates, newerVersion, aboutText,
 --   syncUpdates (round 11); (decisions N) resetDone ("3 settings reset." with Undo for 10 s), SENDING and sendingRow (the
 --   one quiet row that states what Wuber sends, and how much; its numbers are the code's: see SENDING);
@@ -85,6 +85,8 @@ local KEYWORDS = W.LWords(function() return {
 	[W.L["Show sellers heard in chat (preview)"]] = W.L["heard chat sellers selling summon trade public warlock list whisper"],
 	[W.L["Share drivers with my guild and group"]] = W.L["share guild group party raid drivers hidden messages ask friends"], -- (a Row's search words: never drawn)
 	[W.L["Flight offers"]] = W.L["flight master tip flying flight path bird skip gryphon wyvern taxi"],
+	[W.L["Favourite drivers online"]] = W.L["favourite favorite favourites heart online driving starts note toast alert notify ride"], -- 2.6.0
+	[W.L["Weekly recap"]] = W.L["week weekly recap summary monday card stats rides summons medals title"], -- 2.6.0
 	[W.L["Hidden drivers"]] = W.L["hide hidden block ignore unhide show"],
 	[W.L["Your badge"]] = W.L["icon crown emblem badge look"],
 	[W.L["Post an advert when I go online"]] = W.L["advert advertise chat trade services online"],
@@ -236,7 +238,7 @@ local function noteUnder(ctl, y, text)
 	f.text:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
 	local ph = f.text:SetPara(text)
 	-- (k4) a run with no spaces wider than the room (Chinese) breaks inside the word: its lines are counted as Help counts them
-	-- (a word that fits, always so in English, changes nothing)
+	-- (a word that fits changes nothing)
 	local Pages = W.Mod("UI.Settings.Pages")
 	for word in tostring(text):gmatch("%S+") do
 		if (N(T.MeasureText(word, "caption", "regular")) or 0) * 1.07 > INNER - 28 then
@@ -282,7 +284,7 @@ local function fitExtraRows(g)
 end
 
 -- (k4) a pill's width: as it was unless its words, as the game draws them (about 7% over the font table) and the pill's
--- own padding (half its height each side) need more, so a longer language is not cut. English keeps the old width.
+-- own padding (half its height each side) need more, so longer words are not cut; never under w.
 function Mod.pillW(text, w, h)
 	if type(T.MeasureText) ~= "function" then return w end
 	local px, weight = "sub", "medium"
@@ -290,7 +292,7 @@ function Mod.pillW(text, w, h)
 	return math.max(w, math.ceil((N(T.MeasureText(text, px, weight)) or 0) * 1.07) + h)
 end
 
--- (k4) T.Segmented options: the opts as given while every label fits (always so in English); else the segments are sized
+-- (k4) T.Segmented options: the opts as given while every label fits; else the segments are sized
 -- by their words, with the padding at each side eased until the words fit the width
 function Mod.segOpts(choices, width, height, opts)
 	if type(T.MeasureText) ~= "function" then return opts end
@@ -305,8 +307,8 @@ function Mod.segOpts(choices, width, height, opts)
 		texts = texts + tw
 		if not byLabel and tw + pad * 2 + 2 > (width - 4) / n then over = true end
 	end
-	-- sized by words, the segments shrink to the width in proportion: English does so by 2.5%, which its labels take; much
-	-- more than that cuts them
+	-- sized by words, the segments shrink to the width in proportion: a little (2.5%) the labels take; much more than
+	-- that cuts them
 	if byLabel and (width - 4) / (texts + (pad * 2 + 2) * n) < 0.93 then over = true end
 	if not over then return opts end
 	local room = (width - 4 - texts) / n - 2
@@ -317,9 +319,9 @@ function Mod.segmented(parent, choices, value, onChange, width, height, opts)
 	return T.Segmented(parent, choices, value, onChange, width, height, Mod.segOpts(choices, width, height, opts))
 end
 
--- (k4) the row's words need more lines beside the pill than they did beside the switch alone (a longer language): the
+-- (k4) the row's words need more lines beside the pill than they did beside the switch alone (longer words): the
 -- row gives the pill's width out of its own room, so the words wrap and the row grows. Returns how much it grew
--- (0 in English, where the words fit as they are).
+-- (0 where the words fit as they are).
 function Mod.widenRow(g, r, w)
 	if not (r.switch and r.textX and g.width and T.ParaLines) then return 0 end
 	local sw = N(r.switch:GetWidth()) or 44
@@ -628,9 +630,8 @@ local function runCheck()
 			res.head:SetTextColor(T.RGB("red"))
 		end
 		-- (language rounds) the lines start under the head's real lines: a head of three lines ("... voir l'onglet
-		-- Conduire.") ran into the first line at 44. English heads take two lines at most and keep 44.
-		local lang = W.Locale and W.Locale.Active and W.Locale.Active()
-		if lang then
+		-- Conduire.") ran into the first line at 44. A head of two lines at most keeps 44.
+		do
 			local n = N(T.ParaLines(tostring(res.head.wuberText or res.head:GetText() or ""), "caption", "bold", INNER - 28)) or 1
 			local shift = math.max(0, 14 + n * T.DrawnSize("caption") + (n - 1) * T.Spacing("caption") + 5 - 44)
 			if shift > 0 then
@@ -1336,7 +1337,7 @@ local function buildDriving2(drive, dy)
 				btnChanged()
 			end, W.L["The big button is back in place"])
 		end)
-	dy = dy + grew -- (k4) the row grew when a longer language wrapped its words beside the pill (0 in English)
+	dy = dy + grew -- (k4) the row grew when longer words wrapped beside the pill (else 0)
 	local orow
 	local showTip = W.L["Shows the floating big button (with the mini list under it) while the Wuber window is closed."]
 	local keepTip = W.L["Keeps the big button on screen while you're closed and whether or not anyone is in your list."]
@@ -1473,11 +1474,20 @@ local function buildRiding8(c, y)
 			set("birdTip", on)
 			set("flightOffers", on)
 		end)
+	-- (2.6.0) a favourite starts driving: one quiet toast with a Ride button (Net.Favourites, on by default)
+	y = toggleRow(c, y, "favOnline", W.L["Favourite drivers online"], W.L["A note with a Ride button when a favourite starts driving."],
+		W.L["Shows a small note with a Ride button when a driver you gave a heart starts driving. At most once per driver every 2 hours, never in combat or in an instance. Off: no note."],
+		function() return db().favOnline ~= false end, function(on) set("favOnline", on and true or false) end)
+	-- (2.6.0) the weekly recap card on the first login of each week (UI.Weekly, on by default)
+	y = toggleRow(c, y, "weeklyRecap", W.L["Weekly recap"], W.L["A card with your last week, on your first login each Monday."],
+		W.L["On your first login after Monday 00:00, shows a card with your last week: rides, time saved, top driver and medals, and for drivers summons, riders served and title progress. Never in combat or in an instance. Nothing is sent. Off: no card; Show my week on the Trips tab still works."],
+		function() return db().weeklyRecap ~= false end, function(on) set("weeklyRecap", on and true or false) end)
 	y = buildNotesSwitch(c, y)
 	-- (Heard in chat, off by default) sellers heard in public chat, listed for a few minutes: never drivers
 	y = toggleRow(c, y, "heardSellers", W.L["Show sellers heard in chat (preview)"], W.L["List players who offer a summon in public chat. They are not Wuber drivers."],
 		W.L["Lists players who offer a summon in public chat you can already see, even if they don't use Wuber. They are not Wuber drivers and Wuber can't check them. Nothing about them is saved or sent. A row lasts 5 minutes. Off: nothing is listed."],
 		function() return db().heardSellers == true end, function(on) set("heardSellers", on and true or false) end)
+	y = Mod.eatsRow(c, y)
 	-- (2.6.0, Net.GroupRoute, on by default) the hidden question to the guild and group
 	y = toggleRow(c, y, "groupShare", W.L["Share drivers with my guild and group"], W.L["Hidden messages ask your guild and group which Wuber drivers they know. Nothing shows in chat."],
 		W.L["Wuber sends your guild, and your group when strangers are in it, one small hidden message about every 10 minutes: a question about which Wuber drivers they know, or the names of drivers you heard yourself. Drivers who hear the question answer you by whisper. Names you hear this way show only once each driver answers. Nothing shows in chat, and nothing is sent in combat or in an instance. Off: nothing is sent or answered this way."], -- (the Row's Tip: the tooltip sizes itself)
@@ -1487,6 +1497,15 @@ local function buildRiding8(c, y)
 	return toggleRow(c, y, "clickersBoard", W.L["Show the Clickers board"], W.L["A tab of Warlocks who need people to click their portal."],
 		W.L["Shows the Clickers tab: Warlocks who can't summon yet because they need people to click their portal. You can offer to click for one. They are not drivers you can book. Off: no tab, nothing is kept."],
 		function() return db().clickersBoard ~= false end, function(on) set("clickersBoard", on and true or false) end)
+end
+
+-- (2.6.0) "Wuber Eats: on/off": Wuber Eats' saved switch (WuberDB.eatsOff, at once, no reload), only when Eats is built
+-- (its code switch on: W.Eats is there). The switch goes through W.Eats.SetOn, which tells the Eats modules (EATS).
+function Mod.eatsRow(parent, y)
+	local Eats = W.Eats
+	if not (type(Eats) == "table" and type(Eats.SetOn) == "function") then return y end
+	return toggleRow(parent, y, "eatsOff", W.L["Wuber Eats: on/off"], nil, "",
+		function() return db().eatsOff ~= true end, function(on) call(Eats.SetOn, on and true or false) end)
 end
 
 -- (2.5.0, the languages) "Show Wuber in English": only on a client whose language Wuber shows to players, so an

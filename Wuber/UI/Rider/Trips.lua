@@ -6,7 +6,8 @@
 --   milestone row, the "Scroll for your trips" cue, tr.cue), Mod.fit (the scroll range from the view's laid-out
 --   height, again when it changes)
 -- Uses: (none: Core via W)
--- Later: UI.Rider.Wrapped (the Wrapped card, chip and story, through W.Mod at run time), UI.Fold
+-- Later: UI.Rider.Wrapped (the Wrapped card, chip and story, through W.Mod at run time), UI.Weekly (the Show my week
+--   button, 2.6.0, through W.Mod at run time), UI.Fold
 --   (Register: the unfolded "trips" page)
 -- Events: listens Listen MILESTONE, Listen RAINCHECK, Listen SETTINGS; fires (none)
 -- Standalone: no
@@ -155,17 +156,22 @@ local function buildCell(parent, i)
 	local col, row = (i - 1) % COLS, math.floor((i - 1) / COLS)
 	c:SetPoint("TOPLEFT", parent, "TOPLEFT", PAD + col * CELL_W, -row * CELL_H)
 	c.halo = noGlow() -- (design 1) an earned milestone has no glow; the ring and disc say it
-	c.disc = T.Circle(c, 48, "card", "ARTWORK")
+	-- (2.6.0, the flat phone look) a round tile in the milestone family's colour, grey until earned
+	-- (UI.MilestoneTile), and its one white glyph, the tile's size (UI.MilestoneIcon); no ring, no lock
+	c.disc = T.Icon(c, "ms_tile_lock", 48, "white", "ARTWORK")
 	c.disc:SetPoint("CENTER", c, "TOP", 0, -30)
-	c.ring = T.Tex(c, "ring", "ARTWORK", 1)
-	c.ring:SetSize(50, 50)
-	c.ring:SetPoint("CENTER", c.disc, "CENTER")
-	c.icon = T.Icon(c, "star", 24, "white", "OVERLAY")
+	c.icon = T.Icon(c, "ms_car", 48, "white", "OVERLAY")
 	c.icon:SetPoint("CENTER", c.disc, "CENTER")
-	c.lock = T.Icon(c, "lock", 14, "muted", "OVERLAY")
-	c.lock:SetPoint("CENTER", c.disc, "BOTTOMRIGHT", -6, 6)
 	c.name = T.Text(c, "caption", "white", "CENTER", "medium")
-	c.name:SetPoint("TOP", c, "TOP", 0, -60)
+	-- (2.6.0, text fit F5; plan 3.1) the name hangs 6 under the tile's real bottom edge, not at a typed -60 from the cell's top
+	-- (a /reload with an older file list has no Theme/Stack.lua: the same 6 under the tile, held by hand)
+	if T.Stack then
+		c.stack = T.Stack(c.disc, { edge = "BOTTOM", point = "TOP", top = 6 })
+		c.stack:Add(c.name)
+		c.stack:Layout()
+	else
+		c.name:SetPoint("TOP", c.disc, "BOTTOM", 0, -6)
+	end
 	c.name:SetWidth(CELL_W - 6)
 	Try(c.name, "SetWordWrap", true)
 	Try(c.name, "SetMaxLines", 2)
@@ -259,9 +265,15 @@ function UI.BuildTrips(body)
 	lv.ring:SetVertexColor(1, 1, 1, 0.7)
 	lv.icon = T.Icon(lv.medal, "trophy", 34, "ink", "OVERLAY")
 	lv.icon:SetPoint("CENTER", lv.medal, "CENTER")
+	-- (2.6.0, the flat phone look) a level's own metal medal (T.TIER[n].medal: Media/tier_bronze, _silver,
+	-- _gold) instead of the tinted disc, ring and trophy; a new rider keeps the plain disc
+	lv.tier = T.Icon(lv.medal, "tier_bronze", 70, "white", "OVERLAY")
+	lv.tier:SetPoint("CENTER", lv.medal, "CENTER")
+	lv.tier:Hide()
 	lv.title = T.Text(lv, "title", "white", "LEFT", "bold")
 	lv.title:SetPoint("TOPLEFT", lv, "TOPLEFT", 106, -24)
 	lv.title:SetWidth(INNER - 124)
+	T.FitOrWrap(lv.title) -- (text fit) a step smaller first; a name still too long takes two lines (placed by the level's paint)
 	lv.bar = T.Bar(lv, INNER - 126, 8, "accent")
 	lv.bar:SetPoint("TOPLEFT", lv, "TOPLEFT", 106, -54)
 	lv.sub = T.Text(lv, "sub", "muted", "LEFT", "regular")
@@ -291,6 +303,11 @@ function UI.BuildTrips(body)
 	tr.mHead = T.Text(tr.tray, "heading", "white", "LEFT", "bold")
 	tr.mHead:SetText(W.L["Milestones"])
 	tr.mCount = T.Text(tr.tray, "heading", "muted", "LEFT", "regular")
+	-- (2.6.0) the Trophy shelf (UI.Rider.Shelf): every medal, title and level, and how to earn the rest
+	tr.shelfBtn = T.RoundButton(tr.tray, "trophy", 28, "card")
+	tr.shelfBtn:SetPoint("TOPRIGHT", tr.tray, "TOPRIGHT", -12, -11)
+	tr.shelfBtn:SetScript("OnClick", function() if type(UI.OpenShelf) == "function" then call(UI.OpenShelf) end end)
+	T.Tip(tr.shelfBtn, W.L["Trophy shelf"], W.L["Every medal, title and level in one place, and how to earn the ones you don't have yet."])
 	tr.grid = CreateFrame("Frame", nil, c)
 	tr.grid:SetSize(WIN_W, CELL_H)
 	tr.grid:SetFrameLevel((tonumber(tr.tray:GetFrameLevel()) or 0) + 2)
@@ -315,6 +332,12 @@ function UI.BuildTrips(body)
 	tr.rain = buildChip(c, "ride", "glow")
 	T.Tip(tr.rain, W.L["Rainchecks"], function() return tr.rainTip or W.L["Summons at no charge that drivers gave you after a paid ride failed."] end)
 	tr.rain:Hide()
+	-- (2.6.0) the weekly recap: Show my week opens this week so far (UI.Weekly), under the rainchecks, for everyone
+	local WK = W.Mod("UI.Weekly")
+	if type(WK) == "table" and type(WK.Button) == "function" then
+		tr.week = WK.Button(c, INNER)
+		tr.week:Hide()
+	end
 
 	safeScript(body, "OnShow", function()
 		tr.fresh = true
@@ -350,14 +373,11 @@ function UI.BuildTrips(body)
 	cue.fill = T.PillFill(cue, "panel", 22, "BACKGROUND", 0)
 	cue.label = T.Text(cue, "caption", "muted", "CENTER", "medium")
 	cue.label:SetPoint("CENTER", cue, "CENTER", 0, 0)
-	-- (text fit) in another language the cue's box sizes it to its words (at least 150, never wider than the page less its
-	-- sides) and the words span it less 14 a side; words still too long take two lines and the cue grows taller (its fill
-	-- follows). English: its words + 28, as always (below)
-	if (W.Locale and W.Locale.Active and W.Locale.Active()) then
-		cue.label:ClearAllPoints()
-		cue.label:SetPoint("LEFT", cue, "LEFT", 14, 0)
-		cue.label:SetPoint("RIGHT", cue, "RIGHT", -14, 0)
-	end
+	-- (text fit) the cue's box sizes it to its words (at least 150, never wider than the page less its sides) and the words
+	-- span it less 14 a side; words still too long take two lines and the cue grows taller (its fill follows)
+	cue.label:ClearAllPoints()
+	cue.label:SetPoint("LEFT", cue, "LEFT", 14, 0)
+	cue.label:SetPoint("RIGHT", cue, "RIGHT", -14, 0)
 	T.Box(cue.label, cue, { min = 150, pad = 28, lines = 2, tall = true,
 		onGrow = function(f) if f.fill and f.fill.SetHeight then f.fill:SetHeight(tonumber((f:GetHeight())) or 22) end end })
 	cue:Hide()
@@ -410,6 +430,7 @@ function Mod.foldLayout(unfolded, holder)
 	for _, f in ipairs({ tr.tray, tr.grid }) do
 		f:SetParent(host)
 	end
+	if tr.week then tr.week:SetParent(host) end -- (2.6.0) Show my week goes with the medals
 	tr.grid:SetFrameLevel((N(tr.tray:GetFrameLevel()) or 0) + 2)
 	if tr.wrapCard then tr.wrapCard:SetParent(tr.wide and holder or tr.content) end
 	UI.UpdateTrips()
@@ -449,6 +470,17 @@ local function fillLevel(st)
 	local look = T.TIER[tier] or T.TIER[0]
 	local name = type(W.TierName) == "function" and S(call(W.TierName, tier)) or look.name
 	lv.title:SetText(tier >= 1 and W.Lf("%s Rider", name) or W.L["New rider"])
+	-- (text fit) a title on two lines starts higher, and the bar and the line under it follow its real bottom (one line: the
+	-- places as always)
+	local two = lv.title.wuberWrapped == true
+	local titleY = two and 12 or 24
+	local barY = two and math.max(54, math.ceil(titleY + math.max(N(T.TextHeight and T.TextHeight(lv.title)) or 0, N(lv.title:GetStringHeight()) or 0) + 4)) or 54
+	lv.title:ClearAllPoints()
+	lv.title:SetPoint("TOPLEFT", lv, "TOPLEFT", 106, -titleY)
+	lv.bar:ClearAllPoints()
+	lv.bar:SetPoint("TOPLEFT", lv, "TOPLEFT", 106, -barY)
+	lv.sub:ClearAllPoints()
+	lv.sub:SetPoint("TOPLEFT", lv, "TOPLEFT", 106, -(barY + 16))
 	local rideText = W.Plural(rides, "%s ride", "%s rides")
 	if nextAt then
 		local need = math.max(0, nextAt - rides)
@@ -466,6 +498,12 @@ local function fillLevel(st)
 	lv.icon:SetVertexColor(T.RGB(tier >= 1 and "ink" or "muted"))
 	lv.halo:SetVertexColor(T.RGB(colour, 0.5))
 	lv.halo:SetShown(tier >= 1) -- hidden below the first level, never an alpha change
+	local medal = tier >= 1 and S(look.medal) or nil
+	if medal then lv.tier:SetTexture(T.MEDIA .. medal) end
+	lv.tier:SetShown(medal ~= nil)
+	lv.disc:SetShown(not medal)
+	lv.ring:SetShown(not medal)
+	lv.icon:SetShown(not medal)
 	lv.bar:SetColor("accent")
 	-- my own Pioneer badge on the medal (the shipped list only; a founder: none)
 	local pb = T.ShowPioneer(lv, "pioneer", T.PioneerLook(W.myKey), 22, lv.medal, true)
@@ -641,28 +679,36 @@ local function fillRound8(top)
 	return top
 end
 
+-- (2.6.0) the Show my week button (UI.Weekly), a row of its own: folded under the medals and above the trip history (the
+-- page above it keeps its place); unfolded in the side pane, under the medals (host: the frame it stands in, its parent
+-- by Mod.foldLayout). Returns the next free y.
+local function placeWeek(top, host)
+	if not tr.week then return top end
+	tr.week:ClearAllPoints()
+	tr.week:SetPoint("TOPLEFT", host or tr.content, "TOPLEFT", PAD, -top)
+	tr.week:Show()
+	tr.weekTop = (host == nil or host == tr.content) and top or nil -- in the page's own scroll (the cue may reach it)
+	return top + 52
+end
+
 local function fillMilestones(top)
 	-- folded: in the one column; unfolded: in the side pane's scroll, 3 to a row
 	local host = tr.wide and tr.side.content or tr.content
 	local cols, pitch, rowH = COLS, CELL_W, CELL_H
 	if tr.wide then cols, pitch, rowH = WIDE.cols, WIDE.pitch, WIDE.rowH end
 	local list = type(W.MILESTONES) == "table" and W.MILESTONES or {}
-	-- (language rounds) in another language a medal's name takes its column's width and may wrap to two lines; a word
-	-- still wider than that ("Wochenendkrieger", "Путешественник") gives the grid one column fewer (never under two), so
-	-- no name is cut. English keeps its columns and widths.
-	local lang = W.Locale and W.Locale.Active and W.Locale.Active()
-	if lang then
-		local widest = 0
-		for _, m in ipairs(list) do
-			local name = type(m) == "table" and (S(m.name) or S(m.id)) or nil
-			for word in tostring(name or ""):gmatch("%S+") do
-				widest = math.max(widest, (N(T.MeasureText(word, "caption", "medium")) or 0) * 1.06)
-			end
+	-- (language rounds) a medal's name takes its column's width and may wrap to two lines; a word still wider than that
+	-- ("Wochenendkrieger", "Путешественник") gives the grid one column fewer (never under two), so no name is cut
+	local widest = 0
+	for _, m in ipairs(list) do
+		local name = type(m) == "table" and (S(m.name) or S(m.id)) or nil
+		for word in tostring(name or ""):gmatch("%S+") do
+			widest = math.max(widest, (N(T.MeasureText(word, "caption", "medium")) or 0) * 1.06)
 		end
-		local span = cols * pitch
-		while cols > 2 and widest > span / cols - 6 do cols = cols - 1 end
-		pitch = span / cols
 	end
+	local span = cols * pitch
+	while cols > 2 and widest > span / cols - 6 do cols = cols - 1 end
+	pitch = span / cols
 	tr.cols = cols
 	tr.tray:ClearAllPoints()
 	tr.tray:SetPoint("TOPLEFT", host, "TOPLEFT", PAD - 6, -top)
@@ -690,26 +736,21 @@ local function fillMilestones(top)
 			cell.m, cell.earned, cell.earnedAt = m, earned, N(at)
 			cell:ClearAllPoints()
 			cell:SetPoint("TOPLEFT", tr.grid, "TOPLEFT", PAD + ((n - 1) % cols) * pitch, -math.floor((n - 1) / cols) * rowH)
-			if lang then
-				cell:SetWidth(pitch)
-				cell.name:SetWidth(pitch - 6)
-				if not cell.twoLines then
-					cell.twoLines = true
-					T.Lines(cell.name, 2)
-				end
+			cell:SetWidth(pitch)
+			cell.name:SetWidth(pitch - 6)
+			if not cell.twoLines then
+				cell.twoLines = true
+				T.Lines(cell.name, 2)
 			end
 			cell.name:SetText(S(m.name) or m.id)
+			cell.disc:SetTexture(T.MEDIA .. (UI.MilestoneTile(m.id, earned) or "ms_tile_ride"))
 			cell.icon:SetTexture(T.MEDIA .. UI.MilestoneIcon(m.id, m))
+			cell:SetAlpha(1)
 			if earned then
 				got = got + 1
-				cell.disc:SetVertexColor(T.RGB("accent"))
-				cell.ring:SetVertexColor(T.RGB("glow"))
-				cell.icon:SetVertexColor(T.RGB("ink"))
 				cell.halo:SetVertexColor(T.RGB("magenta", 0.45))
 				cell.halo:Show()
-				cell.lock:Hide()
 				cell.name:SetTextColor(T.RGB("white"))
-				cell:SetAlpha(1)
 				-- one burst for a milestone earned since you last looked
 				if not first and not tr.seen[m.id] and tr.body:IsVisible() then
 					A.Pop(cell, 0.4)
@@ -719,13 +760,8 @@ local function fillMilestones(top)
 				end
 				tr.seen[m.id] = true
 			else
-				cell.disc:SetVertexColor(T.RGB("card"))
-				cell.ring:SetVertexColor(T.RGB("line"))
-				cell.icon:SetVertexColor(T.RGB("off"))
 				cell.halo:Hide()
-				cell.lock:Show()
 				cell.name:SetTextColor(T.RGB("muted"))
-				cell:SetAlpha(0.6)
 			end
 			cell:Show()
 		end
@@ -893,13 +929,21 @@ function Mod.trimCells()
 	if emptyCard then mCut = true end
 	tr.mHead:SetShown(adv and not mCut)
 	tr.mCount:SetShown(adv and not mCut)
+	if tr.shelfBtn then tr.shelfBtn:SetShown(adv and not mCut) end
 	tr.hHead:SetShown(not hCut)
 	tr.hCount:SetShown(not hCut)
+	-- (2.6.0) Show my week, in the page's own scroll: like a heading, left out whole when the cue's band touches it
+	local wCut = false
+	if tr.week and tr.weekTop and not tr.wide then
+		wCut = showCue and tr.weekTop < hi and tr.weekTop + 44 > lo
+		tr.week:SetShown(not wCut)
+	end
 	-- (only what lies in the view: a heading still below it is not what the cue sits under)
 	local function seen(bottom)
 		if bottom <= clipH - 30 then lowest = math.max(lowest or 0, bottom) end
 	end
 	if tr.histTop and not hCut then seen(tr.histTop + 26 - y) end
+	if tr.week and tr.weekTop and not tr.wide and not wCut then seen(tr.weekTop + 44 - y) end
 	-- (r50 H24-01 with r3e) the first medal row can be out whole at the top of the page: the cue then sits
 	-- under the Medals heading, not under a blank band where the row was
 	if not tr.wide and tr.gridTop and adv and not mCut then seen(tr.gridTop - 6 - y) end
@@ -918,7 +962,6 @@ function Mod.trimCells()
 	if showCue then
 		local t = (tr.histTop and tr.histTop - y > clipH) and W.L["Scroll for your trips"] or W.L["Scroll for more"]
 		tr.cue.label:SetText(t)
-		if not (W.Locale and W.Locale.Active and W.Locale.Active()) then tr.cue:SetWidth(math.floor((T.TextWidth(tr.cue.label, t) or 100) + 28)) end
 		tr.cue:Show()
 	else
 		tr.cue:Hide()
@@ -950,11 +993,15 @@ function UI.UpdateTrips()
 		tr.mCount:Hide()
 		tr.gridTop = nil
 		if tr.wide and tr.side then
-			tr.side.content:SetHeight(10)
+			-- unfolded: the button alone in the side pane
+			local sy = placeWeek(WIDE.top, tr.side.content)
+			tr.side.content:SetHeight(tr.week and (sy + WIDE.top) or 10)
 			tr.side.scrollMax = 0
 			tr.side.scrollTarget = 0
+			tr.histTop = top + 10
+		else
+			tr.histTop = placeWeek(top)
 		end
-		tr.histTop = top + (tr.wide and 10 or 0)
 		height = fillHistory(tr.histTop)
 	elseif tr.wide then
 		tr.tray:Show()
@@ -962,7 +1009,7 @@ function UI.UpdateTrips()
 		-- unfolded: the milestones scroll on their own in the side pane
 		local gridH = fillMilestones(WIDE.top)
 		local sd = tr.side
-		local sideH = WIDE.top + 50 + gridH + 6 + WIDE.top
+		local sideH = placeWeek(WIDE.top + 50 + gridH + 6, sd.content) + WIDE.top
 		sd.content:SetHeight(sideH)
 		local room = (N(sd.holder:GetHeight()) or 544) - (UI.HEAD_ROW or 44) - ((tr.wrapCard and tr.wrapCard:IsShown()) and (WIDE.wrapH + PAD + 8) or 0)
 		-- the card keeps a margin above the pane's bottom edge (it scrolls when it is longer)
@@ -976,7 +1023,7 @@ function UI.UpdateTrips()
 		tr.grid:Show()
 		local gridH = fillMilestones(top)
 		tr.gridTop = top + 50
-		tr.histTop = top + 50 + gridH + 6 + 20
+		tr.histTop = placeWeek(top + 50 + gridH + 6 + 20)
 		height = fillHistory(tr.histTop)
 	end
 	tr.content:SetHeight(height)

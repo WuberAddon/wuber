@@ -6,6 +6,8 @@ local META = {
 		{ key = "showDriverNotes", label = "Show drivers' notes", sec = "riding", adv = false },
 		{ key = "heardSellers", label = "Show sellers heard in chat (preview)", sec = "riding", adv = false },
 		{ key = "clickersBoard", label = "Show the Clickers board", sec = "riding", adv = false }, -- (2.5.0) on by default
+		{ key = "eatsOff", label = "Wuber Eats: on/off", sec = "riding", adv = false }, -- (2.6.0) on by default
+		{ key = "favOnline", label = "Favourite drivers online", sec = "riding", adv = false }, -- (2.6.0) on by default
 		{ key = "driverNote", label = "Note for riders", sec = "driving", adv = true },
 		{ key = "_info:seen", label = "What riders see about you", sec = "driving", adv = true, infoOnly = true },
 		{ key = "drive.skipLowOffers", label = "Skip requests that offer less than my price", sec = "driving", adv = true },
@@ -77,6 +79,18 @@ local function assertTopmost(c, region, label)
 	ok(taker == region or Lib.isUnder(taker, region),
 		label .. ": topmost frame at centre is " .. Lib.describe(taker) .. ", expected " .. Lib.describe(region))
 	return taker
+end
+
+-- After scrollIntoView the row's centre is inside the scroll area, but it can stop under the window's top strip (the
+-- header the window is dragged by). Then the player turns the wheel one notch more, back up (as Panel's OnMouseWheel: 70).
+local function clearOfTop(c, w, st, region)
+	for _ = 1, 4 do
+		local r = H.rect(region)
+		local taker = r and c:frameAt(r.l + r.w / 2, r.b + r.h / 2)
+		if taker == region or Lib.isUnder(taker, region) then return end
+		st.scrollTarget = math.max(st.scrollMin or 0, math.min(st.scrollMax or 0, (st.scrollTarget or 0) - 70))
+		w:advance(0.3)
+	end
 end
 
 local function openSection(ctx, sec, adv)
@@ -402,6 +416,36 @@ test("probes2 b20 Settings Driving: drive.clickersOffline is off by default and 
 end)
 
 ---------------------------------------------------------------------------
+-- 5c. Riding (Simple): favOnline (2.6.0, the favourite driver online toast, on by default)
+---------------------------------------------------------------------------
+
+test("probes2 b20 Settings Riding: favOnline is on by default and a click turns it off and on", function()
+	local ctx = Lib.newWorld()
+	local w, c, W = ctx.w, ctx.c, ctx.W
+	W.db.coach = true
+	local st = openSection(ctx, "riding", false)
+	local ctl = st.controls.favOnline
+	ok(ctl ~= nil, "Favourite drivers online: its switch")
+	if not ctl then return end
+	c:scrollIntoView(ctl)
+	w:advance(0.2)
+	assertTopmost(c, ctl, "Favourite drivers online switch")
+	eq(ctl.on, true, "favOnline starts on")
+	ok(W.db.favOnline ~= false, "the setting starts on")
+
+	c:clickOn(ctl)
+	w:advance(0.5)
+	eq(ctl.on, false, "favOnline toggled off")
+	eq(W.db.favOnline, false, "the click turned the setting off (saved)")
+
+	c:clickOn(ctl)
+	w:advance(0.5)
+	eq(ctl.on, true, "favOnline toggled back on")
+	eq(W.db.favOnline, true, "a second click turned it on")
+	eq(#w.errors, ctx.errors0, "no Lua errors")
+end)
+
+---------------------------------------------------------------------------
 -- 6. Driving (Advanced): drive.lineTest + drive.lineTestSource
 ---------------------------------------------------------------------------
 
@@ -534,6 +578,7 @@ test("probes2 b20 Settings Actions: Simple and Advanced action buttons and unfol
 	W.UI.MayOpen = function() return true end
 	c:scrollIntoView(coachBtn)
 	w:advance(0.2)
+	clearOfTop(c, w, st, coachBtn) -- (2.6.0 with 2.5.3: the Riding page is two rows longer)
 	assertTopmost(c, coachBtn, "Login tips Replay button")
 	c:clickOn(coachBtn)
 	w:advance(0.5)

@@ -8486,3 +8486,234 @@
 0.139	zip smoke: no Wuber.toc at all fails with one problem
 0.214	zip smoke: the repository's own Wuber/ passes the file checks (what a built zip is made of)
 0.141	zip smoke live: the unpacked zip loads in the fake game, logs in, and says the release version
+1.309	favourites: "Anita is online" once per 2 hours (W.db.toastAt), not in combat
+2.554	drive: public chat for another place or none makes a lead, never an invite; a click invites
+0.640	drive: a line naming two places without saying which is listed, not invited
+0.677	scenario 14: migration and lock: RR 1.4.1 drives and the engine waits; the retire card switches it off and reloads
+0.674	ui.settings.rows: BRIEF19 R4 Invite public chat buyers: off by default, says not whispers, asks before it turns on
+0.835	r9 c: C2 the shift card opens with Post to party beside Nice and the share button docked over it at once
+0.732	r24 a: Invite public chat buyers after Cancel shows off, knob at the left
+0.637	r24 a: Invite public chat buyers after Yes shows on
+0.674	r24 a: Invite public chat buyers when the popup closes without an answer shows the real value
+56.087	lab photo: each shot on its own builds without errors and puts WuberDB back exactly
+0.822	lab photo: refused during a ride or while open; a click anywhere stops it
+1.601	lab passive: a real whisper during the auto tour stops it and still reaches Wuber
+1.875	lab passive: a real trade during the auto tour stops it first, then reaches Wuber; a manual tour holds it back
+0.762	r34 j2: a Warlock with no crew still sees the Riders sentence
+0.347	v24 autoreply: Invite public chat buyers on: invited as today, no whisper
+2.871	v24 gauntlet: no never-invite or unclear line is invited from public chat, even with Invite public chat buyers on
+60.139	v24 gauntlet: a reply whisper goes only to lines marked invite (a driver who serves every place)
+0.267	v24 qw c whispercheck: the default fake game has no such call, and the whisper goes at once as before
+0.832	v24 diet b: Riding shows Tips with Replay button and no Login tips; This window has no Replay tips
+0.636	v24 diet b: Search finds Group size, Chat channels and Tips from old terms
+0.760	v24 simple driver: 6 the row chips '3rd ride with you' and 'Invite to Wuber' are not drawn in Simple
+0.796	dec c: AUD-226 a full crew of 8 and one more Warlock ticked: the toast says 'Crew is full (8)' and he is not added
+1.071	dec j: the known list is what Wuber's map does today: 19 frame lines and 5 click lines, none stale, and a line off the list fails
+0.335	d3 f2: the Crew 'my account' words have room for their 65 px
+0.920	breakit Core.Base: a listed driver with an unknown realm still starts a Pioneer beacon
+1.007	breakit Core.Base: a listed driver on another realm still starts a Pioneer beacon when the realm is unknown
+0.322	breakit Core.Flights: a first flight time is saved for a new route
+0.323	breakit Core.Flights: a newly recorded flight time is kept in the saved flight list
+0.704	breakit Core.Places: a partial place typed in Where to? still names the place in the empty state
+0.649	breakit Core.Places: a three-letter start of a place typed in Where to? still names the place
+0.736	breakit Core.Places: typing r offers Ratchet first
+0.824	breakit Core.Places: typing ra offers Ratchet before places that only contain ra
+0.841	breakit Core.Places: typing a offers Auberdine first
+0.346	breakit Core.Places: a town at the driver's spot is offered, not a later duplicate
+0.296	breakit Core.Places: two towns at one spot keep the first one offered
+0.438	breakit Core.Places: a driver's online beacon keeps the map name
+0.313	breakit Core.Places: a driver's online beacon shows a real zone
+0.675	breakit Core.Places: the confirm card shows the map-name destination
+0.847	breakit Core.Places: the rider reads the map name on the driver's offer
+0.768	breakit Core.Places: typing 'the org' offers Orgrimmar
+0.341	breakit Core.Places: a driver in Orgrimmar advertises the proper place name
+0.331	breakit Core.Places: a driver in Orgrimmar advertises Orgrimmar, not an unknown map name
+0.354	breakit Core.Places: a driver's online beacon names the current zone
+0.348	breakit Core.Places: a driver's online beacon is not Unknown
+0.719	breakit Core.Places: a rider sees a driver headed to the map's own name
+0.829	breakit Core.Places: a driver offering a map-name destination is shown to the rider
+0.279	breakit Core.Runtime: a fare above the highest allowed amount is refused
+0.295	breakit Core.Runtime: a refused long message is counted as long as the cut leaves it
+0.310	breakit Core.Runtime: a refused long message never counts a half letter
+0.323	breakit Core.Runtime: a fare of exactly one hundred thousand gold is refused
+0.529	breakit Drive.Bell: the hello still names a crew member the captain also names
+0.542	breakit Drive.Bell: a crew hello listing seven names is ignored, so no flash line appears and nothing is learned
+0.573	breakit Drive.Bell: a crew hello that does not name its own sender is ignored, so no flash line appears
+0.306	breakit Drive.Bell: a new player can choose an alert character
+0.251	breakit Drive.Bell: choosing an alert character works on a fresh save
+0.538	breakit Drive.Bell: every crew member fits in the hello the alert character hears
+0.297	breakit Drive.Bell: the chosen alert character is remembered
+0.260	breakit Drive.Bell: the alert character setting is stored
+0.286	breakit Drive.Button: the big button's tooltip shows the plan's own title
+0.349	breakit Drive.Button: a click plan's tooltip says it presses Trade
+0.734	breakit Drive.Button: a floating button overlapping the open phone is moved clear
+0.678	breakit Drive.Button: a floating button tucked under the open phone is moved clear
+0.317	breakit Drive.Button: a kept-closed button appears as soon as the drive shuts with no riders
+0.365	breakit Drive.Button: switching keep-closed on with no riders puts the big button back at once
+0.311	breakit Drive.Button: dragging the big button saves its new place
+0.284	breakit Drive.Button: shift-dragging the big button saves its new spot
+0.354	breakit Drive.Button: letting go after dragging saves the button's place
+0.318	breakit Drive.Button: shift-dragging the big button keeps the new spot after release
+0.366	breakit Drive.Button: the big button tooltip is hidden when the pointer leaves
+0.338	breakit Drive.Button: leaving the big button closes its tooltip
+0.312	breakit Drive.Chat: a summoner without Wuber is marked in the summoner list
+0.324	breakit Drive.Chat: a raid summoner without Wuber is marked in the summoner list
+0.386	breakit Drive.Chat: a crew member without Wuber is marked in the summoner list
+0.306	breakit Drive.Chat: a summoner missing Wuber is marked in the summoner list
+0.306	breakit Drive.Chat: a raid warlock without Wuber is marked in the summoner list
+0.306	breakit Drive.Chat: the summoner list shows the known player's name
+0.292	breakit Drive.Chat: a known summoner is named in the list
+0.314	breakit Drive.Chat: the summoner list keeps a known player's name
+0.330	breakit Drive.Chat: a payment notice stays unwritten in quiet mode
+0.298	breakit Drive.Chat: a payment reminder is not sent by itself in quiet mode
+0.297	breakit Drive.Chat: the driver is warned when whispers keep missing
+0.328	breakit Drive.Chat: the driver sees a warning after whispers keep missing
+0.258	breakit Drive.Commands: /wuber drive show brings the big button back after hide
+0.315	breakit Drive.Commands: stations command lists each station with its summoner and helper counts
+0.297	breakit Drive.Commands: help lists the price, destination and service commands
+0.309	breakit Drive.Commands: help lists the rider and block commands
+0.295	breakit Drive.Commands: help lists the advert and mode commands
+0.305	breakit Drive.Commands: bell with no alert character prints a reply in chat
+0.329	breakit Drive.Commands: turning the alert character off tells the player it is off
+0.305	breakit Drive.Commands: typing raid prints the raid summons explanation
+0.310	breakit Drive.Commands: typing sell confirms selling summons in chat
+0.292	breakit Drive.Commands: stations command shows the summoner and helper counts for a station
+0.578	breakit Drive.Commands: typing team opens the crew wizard on screen
+0.278	breakit Drive.Commands: typing the check command prints the status lines
+0.309	breakit Drive.Commands: typing /wuber drive show saves the big button as shown again
+0.260	breakit Drive.Commands: hiding the big button tells the driver how to bring it back
+0.437	breakit Drive.Commands: a bare /wuber drive opens the Drive screen
+0.304	breakit Drive.Commands: /wuber drive show turns the hidden big button back on
+0.358	breakit Drive.Danger: the beacon keeps my own recent enemy sighting over a crewmate's older one
+0.288	breakit Drive.Danger: the beacon does not swap my fresh enemy sighting for a crewmate's older equal one
+0.665	breakit Drive.Kitchen: casting update names crew member Cal who is not in the group
+0.624	breakit Drive.Kitchen: casting update names crew member Cal, not a blank caster
+0.241	breakit Drive.Log: a paid ride is counted only once
+0.288	breakit Drive.Log: earnings report names the destination the driver set
+0.240	breakit Drive.Log: earnings report falls back to the place you are standing
+0.284	breakit Drive.Log: earnings report names the place you are standing
+0.334	breakit Drive.Log: earnings report still names the place you are standing
+0.290	breakit Drive.Log: a ride reported paid twice still counts as one ride
+0.228	breakit Drive.Log: repeated paid notices do not inflate the ride count
+0.672	breakit Drive.Log: the shift card names the earlier of two equally good hours as the best
+0.795	breakit Drive.Log: a loser hour never replaces the best hour on the shift card
+0.814	breakit Drive.Log: the earlier hour wins a tie for best hour on the shift card
+0.619	breakit Drive.Log: the saved log keeps only a limited number of hours
+0.509	breakit Drive.Log: the saved log drops hours beyond the limit
+0.279	breakit Drive.Log: logging in cleans unusable saved log entries
+0.332	breakit Drive.Log: old hours are removed when a driver logs in
+0.297	breakit Drive.Log: a buyer seen in chat creates and saves the earnings log
+0.250	breakit Drive.Log: a buyer seen in chat keeps the earnings log in saved variables
+0.294	breakit Drive.Log: the saved earnings log is marked as version 1
+0.301	breakit Drive.Log: the log report shows the driver's chosen destination
+0.284	breakit Drive.Log: the log report uses the driver's destination not a fallback
+0.281	breakit Drive.Log: the log report names the place the game knows
+0.274	breakit Drive.Log: the log report shows a returned place string
+0.248	breakit Drive.Log: driver stats are saved when drive data is rebuilt
+0.296	breakit Drive.Log: driver stats are saved after drive data initializes
+0.617	breakit Drive.Net: the group leader's window announces the open ride to riders
+0.606	breakit Drive.Net: the group leader's window announces the open ride to riders when no leader answer comes
+0.290	breakit Drive.Net: a driver grouped with a crew member tells riders the crew brings 2
+0.609	breakit Drive.Net: rider is told crew mate Bob's name in the driver's ride stage messages
+0.633	breakit Drive.Net: a blocked rider is declined and never gets a driver's acceptance
+0.483	breakit Drive.Net: a blocked rider is declined when the block list says so
+0.310	breakit Drive.Net: a driver from another addon is named in the alert
+0.362	breakit Drive.Net: a driver grouped with a crew member keeps the crew count on the beacon
+0.513	breakit Drive.Net: rider's ride stage messages list the crew mate Bob by name
+0.295	breakit Drive.Net: the player is told when another addon takes over driving
+0.703	breakit Drive.Net: rider's ride stage messages name crew mate Bob, not the driver alone
+0.318	breakit Drive.Net: a rival named Ritual Rides is shown as Another addon
+0.996	breakit Drive.Places: driver ignores a summon request to the word 'if'
+0.951	breakit Drive.Places: a chat line about mortals does not invite a buyer
+0.917	breakit Drive.Places: buyer leaving the driver's town is not invited
+0.705	breakit Drive.Places: buyer leaving with the typo 'fron' is not invited
+0.836	breakit Drive.Places: buyer leaving the driver's town is not invited instead
+1.001	breakit Drive.Places: a buyer asking for another town is not invited to the driver's town
+0.916	breakit Drive.Places: available seller not invited
+0.868	breakit Drive.Places: sell seller not invited
+0.725	breakit Drive.Places: public chat with the word sells is ignored
+0.762	breakit Drive.Places: public chat with the word offering is ignored
+1.015	breakit Drive.Places: public chat with the word offer is ignored
+0.931	breakit Drive.Places: public chat with the word wts is ignored
+0.865	breakit Drive.Places: public chat with the word avail is ignored
+0.729	breakit Drive.Places: LFM seller is not invited as a buyer
+0.859	breakit Drive.Places: recruiting seller is not invited as a buyer
+0.985	breakit Drive.Places: guild seller is not invited as a buyer
+0.991	breakit Drive.Places: whisp seller is not invited as a buyer
+0.963	breakit Drive.Places: wisp seller is not invited as a buyer
+0.746	breakit Drive.Places: public advert with cheap is not invited as a buyer
+0.838	breakit Drive.Places: public advert with cheapest is not invited as a buyer
+0.984	breakit Drive.Places: public advert with open is not invited as a buyer
+0.914	breakit Drive.Places: public advert with ready is not invited as a buyer
+0.910	breakit Drive.Places: summon service advert is not invited as a buyer
+0.735	breakit Drive.Places: advert selling portal services is not invited
+0.821	breakit Drive.Places: advert selling portal svc is not invited
+0.991	breakit Drive.Places: advert selling portal business is not invited
+0.945	breakit Drive.Places: advert selling portal dm is not invited
+1.016	breakit Drive.Places: one-letter typo of Orgrim still gets an invite
+0.941	breakit Drive.Places: a two-letter typo of Durotar is ignored
+0.729	breakit Drive.Places: two-letter typo of Orgrimar still gets an invite
+0.869	breakit Drive.Places: a word two edits from summon is not a summon request
+0.954	breakit Drive.Places: a buyer spelling summoner with two slips is still invited
+0.947	breakit Drive.Places: an eight-letter buyer word two slips from summoner is still a request
+0.978	breakit Drive.Places: buyer asking for an unknown three-letter place is not invited
+0.861	breakit Drive.Places: driver invites a buyer whose one-word typo names the destination
+0.981	breakit Drive.Places: driver invites a buyer whose four-letter typo names the destination
+0.937	breakit Drive.Places: driver invites a buyer whose typo is two letters from the destination
+1.012	breakit Drive.Places: colored chat line still invites buyer to Undercity
+0.288	breakit Drive.Places: a driver is told a rider asked for Auberdine
+0.288	breakit Drive.Places: a driver is told a rider asked for Feathermoon Stronghold
+0.250	breakit Drive.Places: buyer naming the driver's custom 'to' word is invited
+0.303	breakit Drive.Places: buyer using the driver's custom 'to' name is still invited
+0.958	breakit Drive.Places: a rider asking for a place Wuber cannot find is not invited
+0.302	breakit Drive.Places: an empty current place counts as no destination
+0.252	breakit Drive.Places: an unknown current place counts as no destination
+0.898	breakit Drive.Places: a rider naming Undercity and coming from Thunder Bluff is invited to Undercity
+0.828	breakit Drive.Places: a rider asking for an unknown place is not invited when they mention our city
+0.939	breakit Drive.Places: a rider asking for a place no station serves is not invited
+1.004	breakit Drive.Places: a rider naming Thunder Bluff to Undercity is invited to Undercity
+0.765	breakit Drive.Plan: a shardless warlock sends no summon whisper
+0.762	breakit Drive.Plan: a warlock who needs shards sends no summon whisper
+0.332	breakit Drive.Queue: the crew is told an expired rider left the list
+0.303	breakit Drive.Queue: the crew is told a declining rider left the list
+0.328	breakit Drive.Queue: the crew is told a missing rider left the list
+0.282	breakit Drive.Queue: the crew is told a rider who left the group left the list
+0.365	breakit Drive.Queue: a /say request on the street only becomes a lead, never an invite
+0.354	breakit Drive.Queue: a /yell request on the street only becomes a lead, never an invite
+0.354	breakit Drive.Queue: a rider waiting for the summon who pays by trade is still waiting for the summon
+0.352	breakit Drive.Queue: a rider who just joined and pays by trade is still waiting for the summon
+0.506	breakit Drive.Queue: a lead who gives a clear request is invited
+0.613	breakit Drive.Queue: a finished rider who asks again is invited
+0.297	breakit Drive.Queue: a driver casting Teleport holds riders instead of inviting them
+0.341	breakit Drive.Queue: a driver casting Hearthstone holds riders instead of inviting them
+0.358	breakit Drive.Queue: a driver casting Astral Recall holds riders instead of inviting them
+0.570	breakit Drive.Raid: a rider sees their real place in the summon queue
+0.625	breakit Drive.Raid: a summoning row does not push a queued rider back
+0.313	breakit Drive.Raid: losing lead shows the raid summons paused notice
+0.269	breakit Drive.Raid: a runner who lost lead is told raid summons paused
+0.295	breakit Drive.Raincheck: a driver's own waiting raincheck card is shown when a rider accepts
+0.295	breakit Drive.Raincheck: a driver's own waiting raincheck card is shown when a rider declines
+0.781	breakit Drive.Ready: a partially heard crew is reported as partially heard
+0.231	breakit Drive.Ready: a lone Warlock is not told about a main caster
+0.293	breakit Drive.Ready: a Warlock driving alone is not given a caster hand-off instruction
+0.300	breakit Drive.Ready: a lone driver is told riders bring two helpers
+0.662	breakit Drive.Ready: the crew hearing line appears when someone is not heard
+0.436	breakit Net.Beacons: an unchanged private beacon is not whispered again every few seconds
+0.515	breakit Net.Beacons: an unchanged private beacon is not whispered on every tick
+0.246	breakit Net.Discovery: a saved favourite is not whispered to as a brand-new gossiped name
+0.242	breakit Net.Discovery: a driver already on the rider's list is not queried as a new name
+0.262	breakit Net.Discovery: a known driver is not treated as a freshly heard name
+0.564	breakit Net.Favourites: a favourite toast is shown again exactly two hours after the last one
+0.223	breakit Net.Requests: a rider cannot rate before the driver has arrived
+0.343	breakit Net.Requests: blocked rider rating hidden from the driver
+0.353	breakit Net.Requests: blocking a rider hides their rating from the driver
+0.357	breakit Net.Requests: a zero-star rating shows as one star
+0.290	breakit Net.Requests: an unfinished ride cannot be rated by the rider
+0.245	breakit Net.Requests: a new request does not allow the rider to rate the driver
+0.332	breakit Net.Requests: driver never sees rating from a blocked rider
+0.339	breakit Net.Requests: a one-star rating shows as one star
+0.335	breakit Net.Requests: a six-star rating is capped at five stars
+0.264	breakit Net.Update: changing an unrelated setting does not show an update toast
+0.284	breakit Net.Update: an unrelated setting does not bring up a saved update notice
+0.770	H24-06 (expected fail until fixed): the dim of a sheet stays inside the window's rounded corners (Report a bug, top corners)
+0.691	H24-06 (expected fail until fixed): the dim of a sheet stays inside the window's rounded corners (raincheck on the live ride page, all four corners)

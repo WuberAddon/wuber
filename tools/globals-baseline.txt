@@ -47,6 +47,7 @@ read GetChannelName
 read GetCursorPosition
 read GetGameTime
 read GetGuildInfo
+read GetGuildRosterInfo
 read GetInboxHeaderInfo
 read GetInboxNumItems
 read GetLocale
@@ -55,6 +56,7 @@ read GetMouseFoci
 read GetMouseFocus
 read GetNormalizedRealmName
 read GetNumGroupMembers
+read GetNumGuildMembers
 read GetNumSubgroupMembers
 read GetPhysicalScreenSize
 read GetPlayerTradeMoney

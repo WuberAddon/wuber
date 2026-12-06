@@ -227,8 +227,8 @@ test("mutation b13 moments MilestoneIcon and MilestoneInfo resolve icons and fal
 	local W = r.W
 	local UI = W.UI
 
-	eq(UI.MilestoneIcon("tier2"), "trophy", "tier id gets trophy")
-	eq(UI.MilestoneIcon("rides10"), "trophy", "rides id gets trophy")
+	eq(UI.MilestoneIcon("tier2"), "tier_silver", "tier id gets its level's medal (2.6.0)")
+	eq(UI.MilestoneIcon("rides10"), "ms_10", "rides id gets its number (2.6.0)")
 	eq(UI.MilestoneIcon("custom1", { icon = "heart" }), "heart", "valid MEDIA_OK icon kept")
 	eq(UI.MilestoneIcon("custom2", { icon = "not_in_media" }), "star", "invalid icon falls back to star")
 

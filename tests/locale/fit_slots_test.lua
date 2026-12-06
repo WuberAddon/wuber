@@ -165,8 +165,10 @@ end
 -- "reserved": T.Reserve'd, or registered with UI.Share (reserved there): a secure overlay lies on it; measured at its typed
 --   size (the reserved size is decided in the game and is never smaller); "secure": the Request and Cancel overlays' pills
 --   (scr.request, scr.cancel of a Ride screen: UI.Secure's overlayTarget); "sized": its caller sets its width later (the box
---   keeps that number); "leaned": another frame is placed off it (a row: frozen); "pinned": anchored on its left and right.
---   T.GrowPill(pill) frees a pill of the last three.
+--   keeps that number); "leaned": another frame of its parent is placed off it (a row: frozen; its own parts, var.x, are
+--   not: the kit looks only at the parent's frames); "pinned": anchored on its left and right.
+--   T.GrowPill(pill), or T.Box(pill.label, pill, { ..., flow = true }) (the frames placed off it follow its edge), frees a
+--   pill of the last three.
 local function fixedWhy(rel, src, var, pts)
 	if not var then return nil end
 	local v = "%f[%w_%.]" .. esc(var)
@@ -174,6 +176,7 @@ local function fixedWhy(rel, src, var, pts)
 	if src:find("Share%.Register%s*,%s*" .. esc(var) .. "%s*,") or src:find("Share%.Register%(%s*" .. esc(var) .. "%s*,") then return "reserved" end
 	if rel:find("^UI/Rider/") and (var == "s.request" or var == "s.cancel") then return "secure" end
 	local free = src:find("T%.GrowPill%(%s*" .. esc(var) .. "%s*%)") ~= nil
+		or src:find("T%.Box%(%s*" .. esc(var) .. "%.label%s*,%s*" .. esc(var) .. "%s*,%s*{[^}]-flow%s*=%s*true") ~= nil
 	if free then return nil end
 	if src:find(v .. ":SetWidth%(") or src:find(v .. ":SetSize%(") then return "sized" end
 	local left, right = false, false
@@ -182,7 +185,7 @@ local function fixedWhy(rel, src, var, pts)
 			local pt = trim(p.a[1] or "")
 			if pt:find("LEFT") then left = true end
 			if pt:find("RIGHT") then right = true end
-		elseif trim(p.a[2] or "") == var then
+		elseif trim(p.a[2] or "") == var and not tostring(p.who or ""):find("^" .. esc(var) .. "%.") then
 			return "leaned"
 		end
 	end

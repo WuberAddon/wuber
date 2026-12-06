@@ -23,11 +23,18 @@ Two kinds of art:
 Sheets (all power of two, at most 1024 x 1024; cell size includes the gutter):
     crown.tga        512x256   8x4 cells of 64, 32 frames, BLEND (a 72 degree turn: seamless)
     badges.tga       512x512   8x8 cells of 64, 6 badges x 10 frames (row-major), BLEND
+                     (2.6.0: the shipped badges.tga and title_emblems.tga are the flat phone art
+                     drawn by tools/make_media.py; running this writes the old 3D ones over them)
     portal_open.tga 1024x512   8x4 cells of 128, 32 frames, ADD (1.6 s at 20 fps)
     portal_loop.tga  512x512   4x4 cells of 128, 16 frames, ADD (seamless loop)
     arrival.tga     1024x512   8x4 cells of 128, 32 frames, ADD
     milestone.tga    512x512   4x4 cells of 128, 16 frames, ADD
     parts.tga        512x256   sprite atlas (see PARTS below), ADD white sprites + BLEND coins
+                     (2.6.0: the shipped arrival.tga, milestone.tga, the coin rows 192-255 of parts.tga and
+                     the new paid.tga are the flat effects drawn by tools/make_media.py, straight alpha for
+                     BLEND; running this without --gold or --arcane would write the old ones over them, so it
+                     refuses (exit 2) unless --overwrite-flat is given. --gold alone is safe: it recolours the
+                     arrival on disk into arrival_gold.tga, keeping its alpha)
     runes.tga, rays.tga 256x256 each, ADD white (they turn in game)
 """
 import glob
@@ -887,6 +894,10 @@ def light_sheet(frames_E, cols, rows, cell, ss):
 GOLD_RAMP = [(0.0, DEEPGOLD), (0.55, GOLD), (1.0, np.array([0xFF, 0xD8, 0x66]) / 255)]
 GOLD_SHEETS = [("portal_open", "portal_open_gold"), ("portal_loop", "portal_loop_gold"),
                ("arrival", "arrival_gold"), ("runes", "runes_gold")]
+# 2.6.0: the flat sheets tools/make_media.py draws (straight alpha on clear ground, drawn with BLEND in game)
+FLAT_SHEETS = ["arrival.tga", "milestone.tga", "paid.tga", "parts.tga (coin rows 192-255)", "badges.tga",
+               "title_emblems.tga"]
+BLEND_GOLD = {"arrival_gold"}  # gold twins of BLEND sheets: dark is a colour there, not "no light"
 
 
 def read_tga_rgba(path):
@@ -895,10 +906,11 @@ def read_tga_rgba(path):
     return np.asarray(im.convert("RGBA"), dtype=np.float64) / 255.0
 
 
-def gold_recolour(rgba):
+def gold_recolour(rgba, blend=False):
     """Desaturate (luminance), then map luminance onto the gold ramp. Alpha is untouched, so the
     sheet keeps its frames, gutters and soft edges; near-black stays dark so the ADD blend adds
-    nothing where the violet one added nothing."""
+    nothing where the violet one added nothing. blend (a BLEND sheet, straight alpha): no darkening,
+    the darker rims stay deep gold, and clear pixels stay clear."""
     rgb, a = rgba[..., :3], rgba[..., 3]
     lum = np.clip(rgb @ np.array([0.2126, 0.7152, 0.0722]), 0, 1)
     # the violet art is dim in its body and white-hot in its eye: stretch so the body reads gold
@@ -908,7 +920,8 @@ def gold_recolour(rgba):
         m = (t >= t0) & (t <= t1)
         f = ((t - t0) / (t1 - t0))[..., None]
         out = np.where(m[..., None], c0 + (c1 - c0) * f, out)
-    out = out * np.clip(lum / 0.1, 0, 1)[..., None]
+    if not blend:
+        out = out * np.clip(lum / 0.1, 0, 1)[..., None]
     return np.dstack([out, a])
 
 
@@ -918,7 +931,7 @@ def make_gold():
     total = 0
     for src, dst in GOLD_SHEETS:
         sp, dp = os.path.join(OUT, src + ".tga"), os.path.join(OUT, dst + ".tga")
-        img = to_image(gold_recolour(read_tga_rgba(sp)))
+        img = to_image(gold_recolour(read_tga_rgba(sp), blend=dst in BLEND_GOLD))
         assert img.size == Image.open(sp).size, dst
         write_tga(img, dp)
         check_tga(dp)
@@ -941,7 +954,10 @@ def gold_preview():
             fr = []
             for i in idx:
                 c = sheet[(i // ncols) * 128:(i // ncols + 1) * 128, (i % ncols) * 128:(i % ncols + 1) * 128]
-                lit = np.clip(night + c[..., :3] * c[..., 3:4], 0, 1)  # ADD: colour x alpha
+                if name.startswith("arrival"):  # 2.6.0: BLEND, straight alpha over the night
+                    lit = np.clip(c[..., :3] * c[..., 3:4] + night * (1 - c[..., 3:4]), 0, 1)
+                else:
+                    lit = np.clip(night + c[..., :3] * c[..., 3:4], 0, 1)  # ADD: colour x alpha
                 fr.append(lit)
             rows.append((name, np.hstack(fr)))
     W_, H_ = 6 * 128, len(rows) * (128 + 18) + 10
@@ -993,7 +1009,7 @@ ARCANE_TETHER_LABELS = {
 
 ARCANE_GENERATORS = [
     ("dimensional_rift", "dimensional_rift_blend.py", ("f31.png",), [448, 160]),
-    ("arcane_tether", "arcane_tether_blend.py", ("pulse_end.png",), [128, 160]),
+    # (2.6.0) the arcane tether left the addon: no job, no sheet (arcane_tether_sheet stays as history)
     ("wisp_swarm", "wisp_swarm_blend.py", ("f15.png",), [448, 160]),
     ("hourglass", "hourglass_blend.py", ("f23.png",), [448, 160]),
     ("title_emblems", "title_emblems_blend.py", ("founder", "f09.png"), [384, 128]),
@@ -1291,16 +1307,6 @@ def arcane_gifs(sheets):
     # 2. Dimensional rift: 32 frames + short pause
     rift_ims = render_cells("dimensional_rift", "ADD", 0, 32, 168)
     save_gif(rift_ims + [rift_ims[-1]] * 4, "fx_arcane_rift.gif", duration=55)
-    # 4. Arcane tether: all 4 moods scrolling seamlessly stacked
-    tether_sh = sheets["arcane_tether"][0]
-    t_ims = []
-    for i in range(16):
-        stack = Image.new("RGB", (440, 4 * 52 + 12), tuple(int(c * 255) for c in NIGHT))
-        for vi in range(4):
-            row_im = _stitch_tether_demo(tether_sh, repeats=2, scroll_px=i * 16, variant_idx=vi).resize((432, 48), Image.LANCZOS)
-            stack.paste(row_im, (4, 4 + vi * 52))
-        t_ims.append(stack)
-    save_gif(t_ims, "fx_arcane_tether.gif", duration=55)
     # 5. Wisp swarm: 16 frames x 2
     save_gif(render_cells("wisp_swarm", "ADD", 0, 16, 168) * 2, "fx_arcane_wisps.gif", duration=55)
     # 6. Hourglass of stars: 24 frames at 3x (192x192)
@@ -1349,9 +1355,6 @@ def make_arcane(argv):
                  for i in range(32)]
     sheets["dimensional_rift"] = (pack_arcane(dr_frames, 512, 512, 6, 84), 6, 84)
 
-    # 4: Arcane tether (4 moods + 8 caps in 256x512, ADD)
-    sheets["arcane_tether"] = (arcane_tether_sheet(os.path.join(arcane_dir, "arcane_tether")), 1, 256)
-
     # 5: Wisp swarm (16f, ADD, 84px cell -> 80px content)
     ws_dir = os.path.join(arcane_dir, "wisp_swarm")
     ws_frames = [arcane_add_frame(os.path.join(ws_dir, "f%02d.png" % i), 80, gain=1.38,
@@ -1394,6 +1397,17 @@ def make_arcane(argv):
         print("gif:", g, "%.1f KB" % (os.path.getsize(g) / 1024.0))
 
 
+def refuse_flat():
+    """2.6.0: a full run draws the old arrival, milestone, coin and badges over the shipped flat ones. Refuse."""
+    if "--overwrite-flat" in sys.argv:
+        return
+    print("make_fx.py: refusing to run without --gold or --arcane: it would write the old effects over the flat")
+    print("2.6.0 sheets tools/make_media.py draws (" + ", ".join(FLAT_SHEETS) + ").")
+    print("Use: python tools/make_fx.py --gold (the gold twin), or tools/make_media.py for the flat sheets;")
+    print("add --overwrite-flat only to bring the old art back on purpose.")
+    sys.exit(2)
+
+
 def main():
     arcane2 = [a for a in sys.argv if a.startswith("--arcane2")]
     if arcane2:
@@ -1408,6 +1422,7 @@ def main():
     if "--arcane" in sys.argv:
         make_arcane(sys.argv[1:])
         return
+    refuse_flat()
     rerender = "--rerender" in sys.argv
     if rerender or not os.path.exists(os.path.join(WORK, "crown", "f31.png")):
         blender("crown_blend.py", os.path.join(WORK, "crown"), 32, 240, 40)

@@ -163,6 +163,14 @@ do
 	mt.__eq = forbidden
 end
 H.SECRET = SECRET
+
+-- (Wuber Eats, design section 1; every id UNVERIFIED in the real game) the conjured water and food the fake knows, by item id
+H.CONJURED = {
+	[5350] = "Conjured Water", [2288] = "Conjured Fresh Water", [2136] = "Conjured Purified Water", [3772] = "Conjured Spring Water",
+	[8077] = "Conjured Mineral Water", [8078] = "Conjured Sparkling Water", [8079] = "Conjured Crystal Water",
+	[5349] = "Conjured Muffin", [1113] = "Conjured Bread", [1114] = "Conjured Rye", [1487] = "Conjured Pumpernickel",
+	[8075] = "Conjured Sourdough", [8076] = "Conjured Sweet Roll", [22895] = "Conjured Cinnamon Roll",
+}
 -- (#233) tests/fixtures/secret-api.lua, read where the file's folder is known (H.SECRET_API, H.SECRET_METHODS)
 H.SECRET_METHODS = {}
 
@@ -1778,7 +1786,9 @@ for _, e in ipairs({ "ADDON_LOADED", "PLAYER_LOGIN", "PLAYER_LOGOUT", "PLAYER_EN
 	"ENCOUNTER_START", "ENCOUNTER_END",
 	-- (fga f) documented for this client and asked for by Wuber or likely to be: a mouse press anywhere, the trade window re-read,
 	-- an invite taken back, a summon changing
-	"GLOBAL_MOUSE_DOWN", "GLOBAL_MOUSE_UP", "TRADE_UPDATE", "TRADE_UPDATE_WARNINGS", "PARTY_INVITE_CANCEL", "INCOMING_SUMMON_CHANGED" }) do
+	"GLOBAL_MOUSE_DOWN", "GLOBAL_MOUSE_UP", "TRADE_UPDATE", "TRADE_UPDATE_WARNINGS", "PARTY_INVITE_CANCEL", "INCOMING_SUMMON_CHANGED",
+	-- (Wuber Eats) an item's name arrives after GetItemInfo first answered nil (U1 of the Eats design)
+	"GET_ITEM_INFO_RECEIVED" }) do
 	H.KNOWN_EVENTS[e] = true
 end
 
@@ -3338,6 +3348,36 @@ function World:sameCopy(a, b, cname)
 	return (a.channelCopy or "") == (b.channelCopy or "")
 end
 
+-- One of the game's own channels comes in later (Trade on entering a city, everything again after a
+-- disconnect): it takes the number it wants when free, else the lowest free one, and the list fires
+-- CHANNEL_UI_UPDATE. Returns the number it got.
+function World:gameChannelArrives(client, name, want)
+	local p = client.player
+	local used = {}
+	for _, c in ipairs(p.channels) do
+		if c.name:lower() == name:lower() then return c.index end
+		used[c.index] = true
+	end
+	local index = want
+	if not index or used[index] then index = 1 while used[index] do index = index + 1 end end
+	p.channels[#p.channels + 1] = { index = index, name = name }
+	table.sort(p.channels, function(a, b) return a.index < b.index end)
+	client:fire("CHANNEL_UI_UPDATE")
+	return index
+end
+
+-- Every channel goes (a disconnect or a bad loading screen), the game's own too; they come back by
+-- gameChannelArrives.
+function World:dropAllChannels(client)
+	local p = client.player
+	for _, c in ipairs(p.channels) do
+		local ch = self.channels[c.name:lower()]
+		if ch then ch.members[client] = nil end
+	end
+	p.channels = {}
+	client:fire("CHANNEL_UI_UPDATE")
+end
+
 -- A loading screen: custom channels may be lost
 function World:dropChannels(client)
 	local p = client.player
@@ -3955,7 +3995,7 @@ function World:runMacro(client, text)
 		elseif cmd == "/target" or cmd == "/tar" then
 			local unit = rest:match("^%[@(%w+)%]$")
 			local p = unit and client:unit(unit) or self:player((rest:gsub("%-", " ")))
-			if p then client.player.target = p end
+			if p then client:setTarget(p) end
 		elseif cmd == "/cast" then
 			self:cast(client, rest)
 		elseif cmd == "/uninvite" or cmd == "/kick" then
@@ -4586,7 +4626,8 @@ function World:botCast(lockName, targetName)
 	assert(p, "no such player " .. tostring(lockName))
 	if p.class == "WARLOCK" and p.knowsRitual == nil then p.knowsRitual = true end
 	p.shards = p.shards or 10
-	p.target = targetName and self:player(targetName) or p.target
+	local t = targetName and self:player(targetName) or p.target
+	if p.client then p.client:setTarget(t) else p.target = t end
 	return self:castBy(p, self.ritualName, p.client)
 end
 
@@ -4744,6 +4785,54 @@ end
 
 local function other(t, p) return t.a == p and t.b or t.a end
 
+-- (Wuber Eats E4) p drags an item into trade slot (1-6): t.items[p.name][slot] = { id, count } (id nil empties the slot).
+-- p sees TRADE_PLAYER_ITEM_CHANGED (slot), the other side TRADE_TARGET_ITEM_CHANGED (slot). GetTradePlayerItemInfo /
+-- GetTradeTargetItemInfo / GetTradePlayerItemLink read them (names from H.CONJURED). A completed trade moves them between
+-- the two bags (moveTradeItems); a cancelled one moves nothing.
+function World:tradeItem(p, slot, id, count)
+	p = p.player or p
+	local t = p.trade
+	if not t then return false end
+	t.items = t.items or {}
+	t.items[p.name] = t.items[p.name] or {}
+	t.items[p.name][slot] = id and { id = id, count = count or 1 } or nil
+	local o = other(t, p)
+	if p.client and p.client.alive then p.client:fire("TRADE_PLAYER_ITEM_CHANGED", slot) end
+	if o.client and o.client.alive then o.client:fire("TRADE_TARGET_ITEM_CHANGED", slot) end
+	return true
+end
+
+-- the items of a completed trade change bags at once (GetItemCount reads the new counts); BAG_UPDATE and
+-- BAG_UPDATE_DELAYED come 0.3 s later, with the money. Nothing happens for a trade without items (the older tests).
+local function moveTradeItems(self, t)
+	if type(t.items) ~= "table" then return end
+	local moved = false
+	for _, giver in ipairs({ t.a, t.b }) do
+		local taker = other(t, giver)
+		for _, it in pairs(t.items[giver.name] or {}) do
+			giver.bag, taker.bag = giver.bag or {}, taker.bag or {}
+			local n = math.min(giver.bag[it.id] or 0, it.count)
+			if n > 0 then
+				local left = (giver.bag[it.id] or 0) - n
+				giver.bag[it.id] = left > 0 and left or nil
+				taker.bag[it.id] = (taker.bag[it.id] or 0) + n
+				moved = true
+			end
+		end
+	end
+	if not moved then return end
+	for _, x in ipairs({ t.a, t.b }) do
+		local c = x.client
+		if c and c.alive then
+			self:after(0.3, function()
+				if not c.alive then return end
+				c:fire("BAG_UPDATE", 0)
+				c:fire("BAG_UPDATE_DELAYED")
+			end, c, "trade items")
+		end
+	end
+end
+
 function World:tradeMoney(p, copper)
 	p = p.player or p
 	local t = p.trade
@@ -4775,6 +4864,7 @@ local function tradeAcceptRecorded(self, t, p, o)
 	local gain = { [p] = t.money[o.name] - t.money[p.name], [o] = t.money[p.name] - t.money[o.name] }
 	p.trade, o.trade = nil, nil
 	self.trades = self.trades + 1
+	moveTradeItems(self, t)
 	for _, x in ipairs({ p, o }) do
 		local c = x.client
 		if c and c.alive then
@@ -4812,6 +4902,7 @@ function World:tradeAccept(p)
 	o.money = o.money + t.money[p.name] - t.money[o.name]
 	p.trade, o.trade = nil, nil
 	self.trades = self.trades + 1
+	moveTradeItems(self, t)
 	if real then
 		-- "real": the window closes, then "Trade complete.", then the purse a moment later;
 		-- "closeMoneyLine": the window closes, the purse changes, the line comes last
@@ -4962,6 +5053,58 @@ function Client:unsecret()
 	self.secrets = {}
 end
 
+-- (Wuber Eats) the player's fake bag: n of item id (0 or nil empties it). BAG_UPDATE then BAG_UPDATE_DELAYED, as the game
+-- sends after a bag change.
+function Client:setBag(id, n)
+	local p = self.player
+	p.bag = p.bag or {}
+	p.bag[id] = (n and n > 0) and n or nil
+	self:fire("BAG_UPDATE", 0)
+	self:fire("BAG_UPDATE_DELAYED")
+end
+
+-- (Wuber Eats, U12) one call of the Eats login probe made to fail on this client: name is "GetItemInfo", "GetItemCount",
+-- "C_Map.GetBestMapForUnit", "C_Map.GetPlayerMapPosition", "C_ChatInfo.SendAddonMessage", "GetTradePlayerItemInfo",
+-- "CheckInteractDistance" or "UnitClass"; how is "missing" (the function is not there), "nil" (it answers nothing),
+-- "error" (it raises) or "secret" (it answers secret values). how nil puts the real function back. The item calls change
+-- in C_Item and as globals alike.
+H.PROBE_CALLS = { "GetItemInfo", "GetItemCount", "C_Map.GetBestMapForUnit", "C_Map.GetPlayerMapPosition",
+	"C_ChatInfo.SendAddonMessage", "GetTradePlayerItemInfo", "CheckInteractDistance", "UnitClass" }
+function Client:probeFail(name, how)
+	local env, api = self.env, self.api or self.env
+	-- where the call lives: a namespace (C_Map ...: a proxy table, written through, so plain reads and writes); a global
+	-- in the client's API table and, when a layer (the localised client) wrote its own, in the addons' globals too
+	local places = {}
+	local ns, fname = name:match("^([%w_]+)%.([%w_]+)$")
+	if ns then
+		if type(env[ns]) ~= "table" then error("probeFail: no table for " .. name, 2) end
+		places[1] = { env[ns], fname, false }
+	else
+		places[1] = { api, name, true }
+		if rawget(env, name) ~= nil or (self.probeOrig and self.probeOrig[name .. "#env"]) then places[2] = { env, name, true, "env" } end
+		if (name == "GetItemInfo" or name == "GetItemCount") and type(env.C_Item) == "table" then places[#places + 1] = { env.C_Item, name, false, "C_Item" } end
+	end
+	self.probeOrig = self.probeOrig or {}
+	for _, pl in ipairs(places) do
+		local tbl, key, raw = pl[1], pl[2], pl[3]
+		local id = name .. "#" .. (pl[4] or "api")
+		if self.probeOrig[id] == nil then
+			local v
+			if raw then v = rawget(tbl, key) else v = tbl[key] end
+			self.probeOrig[id] = { v = v }
+		end
+		local orig = self.probeOrig[id].v
+		local fn
+		if how == nil then fn = orig
+		elseif how == "missing" then fn = nil
+		elseif how == "nil" then fn = function() return nil end
+		elseif how == "error" then fn = function() error("probeFail: " .. name .. " raised (test)", 2) end
+		elseif how == "secret" then fn = function() return SECRET, SECRET, SECRET end
+		else error("probeFail: unknown how " .. tostring(how), 2) end
+		if raw then rawset(tbl, key, fn) else tbl[key] = fn end
+	end
+end
+
 -- the addon (by file) that is running code now: for ADDON_ACTION_BLOCKED
 function Client:callerAddon()
 	for level = 2, 40 do
@@ -4973,6 +5116,15 @@ function Client:callerAddon()
 		end
 	end
 	return "Wuber"
+end
+
+-- The player's target changes (a /target line, a click on a unit): the client gets PLAYER_TARGET_CHANGED (no payload;
+-- UnitDocumentation.lua:3976 in the client's API dump, build 71037), only when the target is a different player or none.
+function Client:setTarget(t)
+	local p = self.player
+	if p.target == t then return end
+	p.target = t
+	self:fire("PLAYER_TARGET_CHANGED")
 end
 
 -- the player a unit token (or a group member's name) stands for on this client
@@ -6188,11 +6340,35 @@ function World:addClient(name, opts)
 
 	-- (client:secret("GetItemCount"): the count is secret, as other addons guard for on this client: FAKE-GAME-HINTS part 2,
 	-- SummonCircle Core/Game.lua:1-3, 21-24)
+	-- (Wuber Eats) any other id counts from the player's fake bag (p.bag[id], set by Client:setBag)
 	env.C_Item = { GetItemCount = function(id)
 		if client.secrets.GetItemCount then return SECRET end
-		return id == 6265 and p.shards or 0
+		if id == 6265 then return p.shards end
+		return type(p.bag) == "table" and p.bag[id] or 0
 	end }
 	env.GetItemCount = env.C_Item.GetItemCount
+	-- (Wuber Eats, U1) GetItemInfo knows the conjured food and water (H.CONJURED): the first ask answers nil, as for an item
+	-- the client has not cached, and GET_ITEM_INFO_RECEIVED (id, true) follows 0.2 s later; from then on the name. Any other
+	-- id answers nil and no event.
+	client.itemCached, client.itemAsked = {}, {}
+	env.C_Item.GetItemInfo = function(id)
+		id = tonumber(id)
+		local name = id and H.CONJURED[id]
+		if not name then return nil end
+		if not client.itemCached[id] then
+			if not client.itemAsked[id] then
+				client.itemAsked[id] = true
+				w:after(0.2, function()
+					client.itemCached[id] = true
+					client:fire("GET_ITEM_INFO_RECEIVED", id, true)
+				end, client, "item info")
+			end
+			return nil
+		end
+		-- name, link, quality, itemLevel, minLevel, type, subType, stackCount, equipLoc, texture, sellPrice
+		return name, "|cffffffff|Hitem:" .. id .. "::::::::60:::::|h[" .. name .. "]|h|r", 1, 1, 1, "Consumable", "Food & Drink", 20, "", 132794, 0
+	end
+	env.GetItemInfo = env.C_Item.GetItemInfo
 	env.C_Spell = {
 		GetSpellInfo = function(spell)
 			if client.bookBlankUntil and w.time < client.bookBlankUntil then return nil end
@@ -6593,8 +6769,29 @@ function World:addClient(name, opts)
 			client:fire("ADDON_ACTION_FORBIDDEN", client:callerAddon(), "UNKNOWN()") -- (REC trade.forbidden.func, 7 of 7)
 		end,
 	}
-	env.GetTradePlayerItemInfo = function() return nil end
-	env.GetTradeTargetItemInfo = function() return nil end
+	-- (Wuber Eats E4) the items World:tradeItem put in the window: name, texture, count, quality, isUsable, enchantment
+	local function tradeSlot(of, slot)
+		local t = p.trade
+		local who = t and (of == "player" and p or other(t, p))
+		local it = who and t.items and t.items[who.name] and t.items[who.name][tonumber(slot) or 0]
+		if not it then return nil end
+		return it, H.CONJURED[it.id] or ("item " .. it.id)
+	end
+	env.GetTradePlayerItemInfo = function(slot)
+		local it, name = tradeSlot("player", slot)
+		if not it then return nil end
+		return name, 132794, it.count, 1, true, nil
+	end
+	env.GetTradeTargetItemInfo = function(slot)
+		local it, name = tradeSlot("target", slot)
+		if not it then return nil end
+		return name, 132794, it.count, 1, true, nil
+	end
+	env.GetTradePlayerItemLink = function(slot)
+		local it, name = tradeSlot("player", slot)
+		if not it then return nil end
+		return "|cffffffff|Hitem:" .. it.id .. "::::::::60:::::|h[" .. name .. "]|h|r"
+	end
 	env.InitiateTrade = function(unit)
 		local u = client:unit(unit)
 		w.tradeOpens = (w.tradeOpens or 0) + 1
@@ -7071,10 +7268,15 @@ function World:addClient(name, opts)
 		-- (REC login.channels.fresh, login.pew.fresh) about 3 s later, in one frame: the game's channels
 		-- (CHANNEL_UI_UPDATE), then ZONE_CHANGED_NEW_AREA (32 of 34 logins in that order)
 		self:after(self.loginDelay, function()
+			-- a game channel whose number is taken (an addon joined its channel first) takes the lowest free
+			-- number, as the game does: a player saw General and Trade "slide down to /2 and /3" (5 Dec 2026)
 			local used = {}
 			for _, c in ipairs(p.channels) do used[c.index] = true end
 			for _, c in ipairs(gameChannels) do
-				if not used[c.index] then p.channels[#p.channels + 1] = { index = c.index, name = c.name, base = c.base, zoneID = c.zoneID } end
+				local index = c.index
+				if used[index] then index = 1 while used[index] do index = index + 1 end end
+				used[index] = true
+				p.channels[#p.channels + 1] = { index = index, name = c.name, base = c.base, zoneID = c.zoneID }
 			end
 			table.sort(p.channels, function(a, b) return a.index < b.index end)
 			if #gameChannels > 0 then client:fire("CHANNEL_UI_UPDATE") end

@@ -1,9 +1,10 @@
 -- Module: UI.Rider.Ride
 -- Purpose: The Driver-found screen (accepted to paying: steps, invite, portal, arrived, pay) and
 --   UI.DoAction. (design 4, C) A back chevron at its top left (s.back) shows Home with the tabs; the ride carries on.
+--   (2.6.0 look) When you pay, the status bar sits in the pay card right under the tip row and the card fits it.
 -- API: UI.DoAction, UI.FlexText, UI.RitualText
 -- Internals: buildFound, invitePending, buildKitchen, kitchenTick, passTick, verAtLeast, founderLook,
---   fitHeader (Mod.fitHeader), Mod.crewWait (2.5.2: the summon waits for a clicker)
+--   fitHeader (Mod.fitHeader), Mod.crewWait (2.5.2: the summon waits for a clicker), s.payRows (the pay card's rows)
 -- Uses: UI.Kit, UI.Secure, UI.Rider.HomeMap, UI.Rider.Confirm, UI.Rider.Booking
 -- Later: UI.Share (the share pill's registration, at run time)
 -- Events: listens Listen RITUAL; fires (none)
@@ -64,29 +65,27 @@ local REACHED = { accepted = 1, invited = 2, ingroup = 2, summoning = 3, portal 
 local STEP_X0, STEP_GAP = 34, 73
 local STEP_LABEL_GAP = 10 -- the least room between two step words
 
--- How far each step's word moves from under its node (0 for each in English): a word never leaves the window (3 from
--- each side) and keeps STEP_LABEL_GAP from the next ("Angenommen" ran into "Einladen"); a left pass pushes words right,
--- a right pass pulls them back from the right edge.
-function Mod.stepLabelOffsets(names)
-	local n = #names
-	local x, half, c = {}, {}, {}
+-- How far each step's word moves from under its node (0 for words that fit): a word never leaves the window (3 from
+-- each side) and keeps STEP_LABEL_GAP from the next ("Angenommen" ran into "Einladen"): T.FlowSpread places them from each
+-- other's edges. Each word is measured as the game draws it (T.FlowNeed of its label, labels[i]; else the font table), so
+-- Russian, Korean and Chinese move too. fits = false: the words together are wider than the window (they take two lines).
+function Mod.stepLabelOffsets(names, labels)
+	local widths, centres = {}, {}
 	for i, name in ipairs(names) do
-		x[i] = STEP_X0 + (i - 1) * STEP_GAP
-		local m = type(T.MeasureText) == "function" and N(T.MeasureText(name, "caption", "medium")) or 0
-		half[i] = math.ceil((m or 0) * 1.06 / 2)
-		c[i] = x[i]
+		centres[i] = STEP_X0 + (i - 1) * STEP_GAP
+		local m = labels and labels[i] and type(T.FlowNeed) == "function" and T.FlowNeed(labels[i]) or nil
+		if not m or m <= 0 then
+			m = (type(T.MeasureText) == "function" and N(T.MeasureText(name, "caption", "medium")) or 0) * 1.06
+		end
+		widths[i] = m
 	end
-	for i = 1, n do
-		local low = i == 1 and (3 + half[i]) or (c[i - 1] + half[i - 1] + STEP_LABEL_GAP + half[i])
-		if c[i] < low then c[i] = low end
+	-- (a /reload after the update, Theme/Flow.lua not loaded yet: the words stay under their nodes until the restart)
+	if type(T.FlowSpread) ~= "function" then
+		local dx = {}
+		for i = 1, #names do dx[i] = 0 end
+		return dx, true
 	end
-	for i = n, 1, -1 do
-		local high = i == n and (WIN_W - 3 - half[i]) or (c[i + 1] - half[i + 1] - STEP_LABEL_GAP - half[i])
-		if c[i] > high then c[i] = high end
-	end
-	local dx = {}
-	for i = 1, n do dx[i] = c[i] - x[i] end
-	return dx
+	return T.FlowSpread(widths, centres, { gap = STEP_LABEL_GAP, edge = 3, lo = 0, hi = WIN_W })
 end
 -- (design 3) with no second line under the live title (display, about 34 high) the steps row rises by this much, not more:
 -- it keeps 8 under the title's bottom (the title's top is HEAD_H + 78, the steps are HEAD_H + 144 with a line)
@@ -227,6 +226,7 @@ local function buildKitchen(f)
 	k.text = T.Text(k, "sub", "white", "LEFT", "bold")
 	k.text:SetPoint("LEFT", k.icon, "RIGHT", 9, 0)
 	k.text:SetWidth(INNER - 100)
+	T.Lines(k.text, 2)
 	k.pips = {}
 	for i = 1, 2 do
 		local pip = T.Circle(k, 12, "glow", "ARTWORK")
@@ -252,13 +252,7 @@ local function kitchenTick(s, rv)
 		if k:IsShown() then k:Hide() end
 		return false
 	end
-	-- a longer line in another language wraps, never cut; only while Wuber shows one: an English line with a wide caster name
-	-- ("Mmmmmmmmmmmm is getting ready") stays one smaller line in the 36 high card, as it always was
-	local lines = (W.Locale and W.Locale.Active and W.Locale.Active()) and 2 or nil
-	if k.text.wuberLines ~= lines then
-		k.text.wuberLines = lines
-		if not lines then Try(k.text, "SetWordWrap", false) end
-	end
+	-- a longer line wraps, never cut (two lines allowed: T.Lines at build)
 	k.text:SetText(text)
 	for i, pip in ipairs(k.pips) do
 		local lit = i <= (tapped or 0)
@@ -330,6 +324,9 @@ end
 --     WINDOW, the exact silver big and gold, the fare and tip, the tip buttons (No tip, 10%,
 --     20%, Custom: the stops 0 to 100%), what flying would have cost; then a status pill with a
 --     spinner until the trade opens. A stranger's trade puts the amber card over the title.
+--     (2.6.0 look) what flying would have cost sits under the fare line, and the status pill (s.action) sits in the
+--     card 10 under the tip row, the card ending 14 under it (s.payRows), End ride just under the card: no empty
+--     room between the tips and the status.
 -- (arcane fx) the arcane pack on the Driver-found screen. Everything is made the first time it is wanted (no sheet is
 -- loaded before), click-through, and on frames of its own with no text (W.FX keeps Light / Off / Reduce motion still,
 -- and the rift never plays in combat or on Light):
@@ -337,21 +334,12 @@ end
 --     then turns; Light and Off show its resting seal);
 --   the dimensional rift tearing open once over the portal when it opens (Full only, never in combat);
 --   the hourglass of stars left of the portal while the driver is on the way (accepted, invited, in the group);
---   the portal key right of the portal when the portal is ready to take;
---   the arcane tether along the step bar from the first step to the one reached: gold while on the way, pulse while
---     the summon is cast, arcane once the portal is open and after.
+--   the portal key right of the portal when the portal is ready to take.
 -- Each piece is wholly inside or wholly clear of every other box on the page: the circle, the rift, the hourglass and
 -- the key lie in click-through boxes that cut them off (FX.Clip) under the dark header bar and above the headline, the
--- hourglass and key just clear of the circle and the rift either side; the tether runs from the first step's dot's
--- left edge to the reached dot's right edge, so each dot it passes is whole inside it.
+-- hourglass and key just clear of the circle and the rift either side.
 local CIRCLE_STATES = { summoning = true, portal = true }
-local TETHER_PAD = 9 -- the tether reaches past each end dot's centre by half the dot (16) and one more: the dot lies whole inside it
 local WAIT_STATES = { accepted = true, invited = true, ingroup = true }
-local function arcaneMood(st)
-	if WAIT_STATES[st] then return "gold" end
-	if st == "summoning" then return "pulse" end
-	return "arcane"
-end
 -- the portal's fx box: from under the dark header bar to just above the headline, the page's width; cuts off what it holds
 local function arcaneBox(s, parent)
 	local FXm = W.FX
@@ -441,24 +429,6 @@ local function arcaneUpdate(s, rv)
 		s.key:SetPoint("LEFT", art, "RIGHT", side, 0)
 		setShown(s.key, wantKey)
 	end
-	-- the tether along the step bar (under the step dots)
-	local len = N(s.fillTarget) or 0
-	local wantTether = len >= 24 and st ~= "done"
-	if wantTether and not s.tether and type(FXm.Tether) == "function" then
-		local ok, t = pcall(FXm.Tether, s.prog, len + 2 * TETHER_PAD, 18, arcaneMood(st))
-		if ok and t then
-			s.tether = t
-			t:SetPoint("LEFT", s.prog, "TOPLEFT", STEP_X0 - TETHER_PAD, -8)
-			t:SetFrameLevel(N(s.prog:GetFrameLevel()) or 1)
-		end
-	end
-	if s.tether then
-		if wantTether then
-			s.tether:SetMood(arcaneMood(st))
-			s.tether:SetLength(len + 2 * TETHER_PAD)
-		end
-		setShown(s.tether, wantTether)
-	end
 end
 
 local function buildFound(body)
@@ -521,7 +491,6 @@ local function buildFound(body)
 	s.hero = hero
 
 	s.title = T.Text(head, "title", "white", "LEFT", "bold")
-	s.title.wuberSpare = 1.06 -- (round 13, I18) fitted with spare ('Your summon is under way' was cut)
 	s.title:SetWidth(INNER - 100)
 	s.sub = T.Text(head, "body", "muted", "LEFT", "regular")
 	s.sub:SetWidth(INNER)
@@ -573,7 +542,6 @@ local function buildFound(body)
 	s.fill:SetWidth(1)
 	s.fillCur, s.fillTarget = 0, 0
 	s.nodes = {}
-	local stepDx = Mod.stepLabelOffsets(STEPS)
 	for i, name in ipairs(STEPS) do
 		local n = CreateFrame("Frame", nil, prog)
 		n:SetSize(16, 16)
@@ -582,11 +550,22 @@ local function buildFound(body)
 		n.dot:SetPoint("CENTER", n, "CENTER")
 		n.pulse = A.Pulse(n, { size = 34, colour = "magenta", alpha = 0.6, period = 1.6, rings = 2, start = false })
 		n.label = T.Text(prog, "caption", "muted", "CENTER", "medium")
-		-- (a longer word in another language: the words move apart until each is inside the window and STEP_LABEL_GAP from
-		-- the next; English stays put)
-		n.label:SetPoint("TOP", n, "BOTTOM", stepDx[i] or 0, -12) -- (ING-09) the pulse ring reaches 9 under the node: the words start clear of it
 		n.label:SetText(name)
 		s.nodes[i] = n
+	end
+	-- (text fit, rows that flow) a longer word in another language: the words move apart until each is inside the window and
+	-- STEP_LABEL_GAP from the next (words that fit stay put); when even that cannot hold them, each word takes two lines in its own
+	-- step's room
+	local labels = {}
+	for i, n in ipairs(s.nodes) do labels[i] = n.label end
+	local stepDx, stepFits = Mod.stepLabelOffsets(STEPS, labels)
+	for i, n in ipairs(s.nodes) do
+		if not stepFits then
+			n.label:SetWidth(STEP_GAP - STEP_LABEL_GAP)
+			T.Lines(n.label, 2)
+			stepDx[i] = 0
+		end
+		n.label:SetPoint("TOP", n, "BOTTOM", stepDx[i] or 0, -12) -- (ING-09) the pulse ring reaches 9 under the node: the words start clear of it
 	end
 
 	-- the driver
@@ -659,14 +638,13 @@ local function buildFound(body)
 	s.passHit:EnableMouse(true)
 	T.Tip(s.passHit, W.L["Passphrase"], W.L["Your driver sees the same words."])
 	s.passHit:Hide()
-	-- (a longer word in another language: as wide as its words, as the share pills are; English keeps 92)
-	local shareW = 92
-	if type(T.MeasureText) == "function" then
-		local okm, m = pcall(T.MeasureText, W.L["Share"], "sub", "medium")
-		if okm and tonumber(m) then shareW = math.max(shareW, math.ceil(tonumber(m) * 1.06) + 32) end
-	end
+	-- (text fit group 6) as wide as its word needs (the game's measure: the client's font too), 92 at least; T.Reserve below sizes it
+	-- again for both its words
+	local shareW = math.max(92, math.ceil(N((T.FitWidth(nil, W.L["Share"], "sub", "medium"))) or 0) + 30)
 	s.share = T.Pill(head, W.L["Share"], "dark", shareW, 30)
 	s.share:SetPoint("TOPRIGHT", f, "TOPRIGHT", -PAD, -((UI.HEAD_ROW or 44) + 4)) -- (design 2, C) under the window's buttons (the chip's corner)
+	-- (text fit) the secure share overlay lies on it: sized once for both its words and locked (T.Reserve), growing left
+	if type(T.Reserve) == "function" then T.Reserve(s.share, { W.L["Share"], W.L["Share after combat"] }) end
 	safeScript(s.share, "OnClick", function()
 		-- only reached when the secure share button isn't over it (combat, not grouped)
 		UI.Toast(inCombat() and W.L["Share after combat"] or W.L["Join a group to share"], "info")
@@ -694,6 +672,7 @@ local function buildFound(body)
 	pc.sub = T.Text(pc, "sub", "muted", "CENTER", "regular")
 	pc.sub:SetPoint("TOP", pc, "TOP", 0, -102)
 	pc.sub:SetWidth(INNER - 28)
+	T.FitOrWrap(pc.sub) -- (REV-r30-1) the longest part-payment line: smaller, or two lines, never cut
 	pc.band = pc:CreateTexture(nil, "BACKGROUND", nil, 2)
 	pc.band:SetColorTexture(T.RGB("black", 0.18))
 	pc.band:SetPoint("TOPLEFT", pc, "TOPLEFT", 1, -126)
@@ -702,6 +681,7 @@ local function buildFound(body)
 	pc.flight = T.Text(pc, "caption", "muted", "CENTER", "regular")
 	pc.flight:SetPoint("TOP", pc, "TOP", 0, -198)
 	pc.flight:SetWidth(INNER - 24)
+	T.FitOrWrap(pc.flight) -- (HUNT-138) a long line wraps, never ends in dots
 	pc:EnableMouse(true)
 	T.Tip(pc, W.L["What to type"], W.L["When the trade opens, type this much in the trade window's money box yourself and click Trade. "]
 		.. W.L["The game only lets you put gold in a trade."])
@@ -716,6 +696,11 @@ local function buildFound(body)
 
 	-- the tip buttons: a rounded key with one or two lines, violet when chosen
 	local KEY_W, KEY_H, KEY_GAP = (INNER - 28 - 3 * 8) / 4, 52, 8
+	-- (2.6.0 look) the card's rows stack from the line under the amount: what flying would have cost, the band, the tip
+	-- keys (or the Custom stops), then the status bar (s.action) 10 under them, the card ending 14 under the bar. band: the
+	-- band's place at the least; flightGap: the gap over the flying line; keys: band to keys; status: rows to the bar; side: the
+	-- keys' and the bar's inset; foot: under the bar; pick: the Custom stops' height and how far over the keys they start
+	s.payRows = { band = 126, flightGap = 6, keys = 10, status = 10, side = 14, foot = 14, pick = 84, pickUp = 6, tipY = 136 }
 	local function tipKey(parent, w, h)
 		local b = CreateFrame("Button", nil, parent)
 		b:SetSize(w, h)
@@ -728,20 +713,22 @@ local function buildFound(body)
 		-- (text fit) the keys stand side by side in a row of fixed width: the box never widens a key (grow = false); in another
 		-- language its words wrap ("No tip": two lines) or shrink, also in the client's own font (Russian, Korean, Chinese)
 		T.Box(b.top, b, { min = w, pad = 8, lines = 2, grow = false })
+		T.Lines(b.top, 2) -- "No tip" in a longer language wraps, never cut
+		-- (text fit) the amount under it: a step smaller first, then two lines ("(+1g" over "24s)"), never cut, in the client's
+		-- own font too; the words reach the key's edges less 2 (the key's round corners are far above and below the line)
+		b.bottom:SetWidth(w - 4)
+		T.FitOrWrap(b.bottom)
 		b:RegisterForClicks("LeftButtonUp")
 		function b.Paint(self, top, bottom, on)
 			self.on = on and true or false
-			-- "No tip" in a longer language wraps, never cut; only while Wuber shows one (a long English amount shrinks, as it always did)
-			local lines = (W.Locale and W.Locale.Active and W.Locale.Active()) and 2 or nil
-			if self.top.wuberLines ~= lines then
-				self.top.wuberLines = lines
-				if not lines then Try(self.top, "SetWordWrap", false) end
-			end
 			self.top:SetText(top or "")
 			self.bottom:SetText(bottom or "")
 			self.top:ClearAllPoints()
 			if bottom and bottom ~= "" then
-				self.top:SetPoint("CENTER", self, "CENTER", 0, 8)
+				-- (a two-line amount: the pair moves apart so the top word stays clear of it)
+				local two = self.bottom.wuberWrapped and not self.top.wuberWrapped
+				self.top:SetPoint("CENTER", self, "CENTER", 0, two and 13 or 8)
+				self.bottom:ClearAllPoints()
 				self.bottom:SetPoint("CENTER", self, "CENTER", 0, -9)
 				self.bottom:Show()
 			else
@@ -825,7 +812,7 @@ local function buildFound(body)
 				b.top:SetWidth(kw - 8)
 				b.bottom:SetWidth(kw - 8)
 				b:ClearAllPoints()
-				b:SetPoint("TOPLEFT", pc, "TOPLEFT", 14 + (i - 1) * (kw + KEY_GAP), -136)
+				b:SetPoint("TOPLEFT", pc, "TOPLEFT", 14 + (i - 1) * (kw + KEY_GAP), -s.payRows.tipY)
 			end
 			if b.pct then
 				local t = UI.TipFor(price, b.pct)
@@ -842,12 +829,17 @@ local function buildFound(body)
 		for _, b in ipairs(s.pick.keys) do
 			b:Paint(b.pct == 0 and W.L["None"] or (b.pct .. "%"), nil, b.pct == pct)
 		end
+		s.pick:ClearAllPoints()
+		s.pick:SetPoint("TOPLEFT", pc, "TOPLEFT", 10, -(s.payRows.tipY - s.payRows.pickUp))
+		s.pick:SetPoint("TOPRIGHT", pc, "TOPRIGHT", -10, -(s.payRows.tipY - s.payRows.pickUp))
 		setShown(s.pick, want and showCustom and s.picking)
 		return want
 	end
 
 	-- one line over the button: kept for the tooltip of the map check (the card says it now)
 	s.action = T.MainButton(f, "") -- (Design 2) the one main button's place
+	-- (its level over the page's own: the page is raised after it is built, so the live look goes back to that lift)
+	s.actionLift = (N(s.action:GetFrameLevel()) or 0) - (N(f:GetFrameLevel()) or 0)
 	safeScript(s.action, "OnClick", function(self)
 		if self.inactive or not self.what then return end
 		UI.DoAction(self.what)
@@ -894,6 +886,8 @@ local function buildFound(body)
 		local lift = (not plain and live and not s.sub:IsShown()) and NO_SUB_LIFT or 0
 		-- (2.5.2) a second line that wraps (the crew wait line, s.subExtra): what is under it moves down by as much
 		local push = (not plain and live and s.sub:IsShown()) and (s.subExtra or 0) or 0
+		-- (text fit) a title the client's font draws taller (s.titleDrop): its second line and all under it move down by as much
+		if live and n >= 110 then push = push + (s.titleDrop or 0) end
 		return -(HEAD_H + n + (live and s.drop or 0) + push) + lift
 	end
 
@@ -935,6 +929,22 @@ local function buildFound(body)
 		end
 		setShown(s.route, live)
 		setShown(s.bar, live)
+		-- (2.6.0 look) the status bar: at the window's foot on the way; in the pay card, under the tip row, when you pay
+		-- (placed by s.update), over the card and under its dimming; End ride just under the card
+		s.action:ClearAllPoints()
+		s.endRide:ClearAllPoints()
+		if live then
+			s.action:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", T.MAIN.side, T.MAIN.foot)
+			s.action:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -T.MAIN.side, T.MAIN.foot)
+			s.action:SetFrameLevel((N(f:GetFrameLevel()) or 0) + s.actionLift)
+			s.endRide:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", PAD, T.MAIN.foot + T.MAIN.h + 8)
+		else
+			s.action:SetPoint("TOPLEFT", s.pay, "TOPLEFT", s.payRows.side, -s.payRows.tipY)
+			s.action:SetPoint("TOPRIGHT", s.pay, "TOPRIGHT", -s.payRows.side, -s.payRows.tipY)
+			s.action:SetFrameLevel((N(s.pay:GetFrameLevel()) or 0) + 4)
+			s.endRide:SetPoint("TOPLEFT", s.pay, "BOTTOMLEFT", 0, -8)
+		end
+		s.action:SetHeight(T.MAIN.h)
 		s.tier:ClearAllPoints()
 		-- (design 2, C) live: in the bar's upper row, left of the window's buttons; else under them, beside the second line
 		if live then
@@ -981,18 +991,40 @@ local function buildFound(body)
 		setShown(s.sub, sub ~= "")
 		-- (fix round, ING-09/5) in the pay look the line under the title stops short of the map strip's rider dot (at the
 		-- middle) and wraps, rather than hiding the dot
-		s.sub:SetWidth(s.mode == "pay" and math.min(INNER, (INNER + 2 * PAD) / 2 - 32 - PAD) or INNER)
+		-- (text fit) and short of the share pill at the right (sized for its longest words: "Share after combat" in Spanish
+		-- reaches past the middle)
+		local shareX = WIN_W - PAD - (N(s.share:GetWidth()) or 92) - 8 - PAD
+		s.sub:SetWidth(s.mode == "pay" and math.min(INNER, (INNER + 2 * PAD) / 2 - 32 - PAD, shareX) or INNER)
 		-- (2.5.2) the crew wait line wraps: what is under it moves down by what passes one line (21: the room above the step
 		-- nodes' rings) and the portal takes the rest of the room (stackBottom); every other line keeps its place
 		local wraps = s.mode == "live" and s.sub:IsShown() and Mod.crewWait(rv)
 		s.subExtra = wraps and math.max(0, math.ceil((N(s.sub:GetStringHeight()) or 0) - 21)) or 0
+		-- (text fit) the client's own font (Chinese, Korean, Russian) draws the big title taller than the typed 32 between the
+		-- two lines allows: the second line starts under the title's real bottom and what is under it moves down as much
+		-- (Inter keeps the typed places)
+		s.titleDrop = 0
+		if s.mode == "live" and T.poppins == false and s.sub:IsShown() then
+			s.titleDrop = math.max(0, math.ceil(78 + (N(s.title:GetStringHeight()) or 0) + 2 - 110))
+			-- (and its own line, taller than the 21 above the step nodes' rings, pushes them down as a wrapped line does)
+			s.subExtra = math.max(s.subExtra, math.ceil((N(s.sub:GetStringHeight()) or 0) - 21))
+		end
 		if paying then
 			-- (#30) the narrow line can wrap to three: the step bar moves down with it, the words stay whole
 			local subH = s.sub:IsShown() and (N(s.sub:GetStringHeight()) or 0) or 0
+			local progY = math.max(102, 54 + subH + 6)
 			prog:ClearAllPoints()
-			prog:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -math.max(102, 54 + subH + 6))
+			prog:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -progY)
+			-- (text fit) the pay card starts under the step bar's real bottom (a line that wrapped to three, Russian), never over it
+			s.pay:ClearAllPoints()
+			s.pay:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -math.max(160, progY + (N(prog:GetHeight()) or 50) + 4))
 		end
 		if not paying then
+			-- (text fit) the client's own font (Chinese, Korean, Russian) draws the big title taller than the typed 32 between the
+			-- two lines allows: the second line starts under the title's real bottom (Inter keeps the typed places)
+			if (s.titleDrop or 0) > 0 then
+				s.sub:ClearAllPoints()
+				s.sub:SetPoint("TOP", f, "TOP", 0, liveY(110, true))
+			end
 			prog:ClearAllPoints()
 			prog:SetPoint("TOPLEFT", f, "TOPLEFT", 0, liveY(144))
 			card:ClearAllPoints()
@@ -1017,6 +1049,9 @@ local function buildFound(body)
 		end
 		card.avatar:SetVertexColor(T.RGB(creator and "goldDeep" or "accent"))
 		card.price:SetText(money(rv.price))
+		-- (text fit) the place takes the room the driver's line leaves beside it (its typed 90 at the least), as the game draws both
+		local serviceW = math.min(160, math.ceil(N(card.service:GetStringWidth()) or 160))
+		card.dest:SetWidth(math.max(90, INNER - 16 - 70 - 8 - serviceW))
 		card.dest:SetText(W.Lf("to %s", W.PlaceLabel(rv.dest)))
 		setShown(card, not paying)
 		-- progress
@@ -1053,17 +1088,32 @@ local function buildFound(body)
 				or (((paidC > 0 and paidC < due) and W.Lf("%s left of %s", money(due - paidC), money(due)) or W.Lf("%s fare", money(rv.price or 0)))
 				.. (tipC > 0 and (" + " .. W.Lf("%s tip", money(tipC))) or "")
 				.. " · " .. ((rv.payto and rv.payto ~= rv.short) and W.Lf("Pay %s", rv.payto) or rv.driver)))
-			if UI.FitOrWrap then UI.FitOrWrap(pc.sub) end -- (REV-r30-1) the longest part-payment line: smaller, or two lines, never cut
-			pc.sub:SetPoint("TOP", pc, "TOP", 0, pc.sub.wuberWrapped and -96 or -102)
-			local want = s.tipTick(rv)
+			local subTop = pc.sub.wuberWrapped and 96 or 102
+			pc.sub:SetPoint("TOP", pc, "TOP", 0, -subTop)
 			local fl = (not (rv.raw and (rv.raw.paid or rv.raw.unpaid))) and UI.FlightLine(rv, nil, nil, true) or nil -- (round 9, S18: coin icons)
 			if fl then
 				pc.flight:SetText(fl)
-				if UI.FitOrWrap then UI.FitOrWrap(pc.flight) end -- (HUNT-138) a long line wraps, never ends in dots
 			end
 			setShown(pc.flight, fl ~= nil)
-			-- the Custom stops reach 214 px down the card: never past its edge
-			pc:SetHeight(math.max(fl and (pc.flight.wuberWrapped and 238 or 222) or (want and 202 or 132), (want and s.picking) and 222 or 0))
+			-- (2.6.0 look) the rows from the line under the amount down; the status bar right under the keys, the card ends under it
+			local R = s.payRows
+			local y = subTop + (N(pc.sub:GetStringHeight()) or 16)
+			if fl then
+				pc.flight:ClearAllPoints()
+				pc.flight:SetPoint("TOP", pc, "TOP", 0, -(y + R.flightGap))
+				y = y + R.flightGap + (N(pc.flight:GetStringHeight()) or 14)
+			end
+			local bandY = math.max(R.band, math.floor(y + 9 + 0.5))
+			pc.band:SetPoint("TOPLEFT", pc, "TOPLEFT", 1, -bandY)
+			pc.band:SetPoint("TOPRIGHT", pc, "TOPRIGHT", -1, -bandY)
+			R.tipY = bandY + R.keys
+			local want = s.tipTick(rv)
+			local rows = want and (R.tipY + (s.picking and (R.pick - R.pickUp) or KEY_H)) or bandY
+			local a = s.action
+			a:ClearAllPoints()
+			a:SetPoint("TOPLEFT", pc, "TOPLEFT", R.side, -(rows + R.status))
+			a:SetPoint("TOPRIGHT", pc, "TOPRIGHT", -R.side, -(rows + R.status))
+			pc:SetHeight(rows + R.status + T.MAIN.h + R.foot)
 			if not pc:IsShown() then A.SlideUp(pc, 18, 0.3) end
 		else
 			s.picking = false
@@ -1119,7 +1169,7 @@ local function buildFound(body)
 		if spin then
 			-- the label in white on the dark pill, the spinner just left of its words
 			a.label:SetTextColor(T.RGB("white"))
-			local w = math.min(INNER - 80, T.TextWidth(a.label))
+			local w = math.min((N(a:GetWidth()) or (INNER + 4)) - 84, T.TextWidth(a.label))
 			s.spin:ClearAllPoints()
 			s.spin:SetPoint("CENTER", a, "CENTER", 12 - w / 2 - 17, 0)
 			if not s.spin:IsShown() then
@@ -1279,7 +1329,7 @@ local function buildFound(body)
 		local both = q:IsShown()
 		if s.alertHead then seen(both and 312 or 270, s.alert, 72) end
 		seen(s.alertHead and (both and 394 or 350) or 350, s.pass, 16)
-		return low - lift + (s.sub:IsShown() and (s.subExtra or 0) or 0)
+		return low - lift + (s.sub:IsShown() and (s.subExtra or 0) or 0) + (s.titleDrop or 0)
 	end
 
 	-- with the portal up the map strip is hidden altogether: its picture, shade, pins, route and you dot go clear

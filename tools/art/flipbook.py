@@ -3,6 +3,7 @@
 
     python tools/art/flipbook.py clip.mp4 --frames 32 --cell 256 --cols 8 --out sheet.tga --png preview.png
     python tools/art/flipbook.py --plans            # the two-plan comparison, from arithmetic alone
+    python tools/art/flipbook.py coin.mp4 --green-key --crop 300:0:720:720 --frames 8 --cell 64 --cols 8 --out coin.tga
 
 How it works: it never shortens the loop. It takes N + K frames evenly over the whole chosen span, and
 output frame i (i < K) is a mix of sample i and sample N + i, the weight moving from the late sample to the
@@ -22,6 +23,9 @@ import sys
 
 import numpy as np
 from PIL import Image
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import greenkey  # noqa: E402  (the shared green-screen key, tools/art/greenkey.py)
 
 MAX_SHEET = 2048
 ADDON_FPS = 20       # Wuber/FX/Effects.lua FPS: the one shared driver steps flipbooks 20 times a second
@@ -82,8 +86,29 @@ def seam_score(frames):
 
 # ----- reading frames ------------------------------------------------------------------------------
 
-def fit_square(img, cell, mode):
+def parse_crop(text):
+    """'x:y:w:h' -> (x, y, w, h), whole pixels, w and h above 0."""
+    parts = text.split(":")
+    try:
+        x, y, w, h = [int(p) for p in parts]
+    except ValueError:
+        raise FlipbookError("--crop wants x:y:w:h in whole pixels, got " + text)
+    if len(parts) != 4 or x < 0 or y < 0 or w < 1 or h < 1:
+        raise FlipbookError("--crop wants x:y:w:h with x, y from 0 and w, h above 0, got " + text)
+    return x, y, w, h
+
+
+def check_crop(crop, w, h):
+    if crop and (crop[0] + crop[2] > w or crop[1] + crop[3] > h):
+        raise FlipbookError("--crop %d:%d:%d:%d goes outside the %d x %d source" % (crop + (w, h)))
+
+
+def fit_square(img, cell, mode, crop=None, pad=(0, 0, 0)):
     img = img.convert("RGB")
+    if crop:
+        check_crop(crop, img.size[0], img.size[1])
+        x, y, cw, ch = crop
+        img = img.crop((x, y, x + cw, y + ch))
     w, h = img.size
     if mode == "crop":
         s = min(w, h)
@@ -91,7 +116,7 @@ def fit_square(img, cell, mode):
         img = img.crop((l, t, l + s, t + s)).resize((cell, cell), Image.LANCZOS)
         return img
     s = max(w, h)
-    canvas = Image.new("RGB", (s, s), (0, 0, 0))
+    canvas = Image.new("RGB", (s, s), pad)
     canvas.paste(img, ((s - w) // 2, (s - h) // 2))
     return canvas.resize((cell, cell), Image.LANCZOS)
 
@@ -109,12 +134,15 @@ def probe(path):
     return int(st["width"]), int(st["height"]), fps, float(d["format"]["duration"])
 
 
-def clip_frame(path, t, w, h, cell, mode):
-    """One frame at time t, scaled and squared by ffmpeg, as a float array (cell, cell, 3)."""
+def clip_frame(path, t, w, h, cell, mode, crop=None, pad=(0, 0, 0)):
+    """One frame at time t, cut (--crop), scaled and squared by ffmpeg, as a float array (cell, cell, 3)."""
     if mode == "crop":
         vf = "crop=min(iw\\,ih):min(iw\\,ih),scale=%d:%d:flags=lanczos" % (cell, cell)
     else:
-        vf = "scale=%d:%d:force_original_aspect_ratio=decrease:flags=lanczos,pad=%d:%d:(ow-iw)/2:(oh-ih)/2:black" % (cell, cell, cell, cell)
+        vf = "scale=%d:%d:force_original_aspect_ratio=decrease:flags=lanczos,pad=%d:%d:(ow-iw)/2:(oh-ih)/2:0x%02X%02X%02X" % (
+            (cell, cell, cell, cell) + tuple(pad))
+    if crop:
+        vf = "crop=%d:%d:%d:%d," % (crop[2], crop[3], crop[0], crop[1]) + vf
     cmd = ["ffmpeg", "-v", "error", "-ss", "%.4f" % t, "-i", path, "-frames:v", "1", "-vf", vf,
            "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]
     out = subprocess.run(cmd, capture_output=True)
@@ -123,7 +151,7 @@ def clip_frame(path, t, w, h, cell, mode):
     return np.frombuffer(out.stdout, dtype=np.uint8).reshape(cell, cell, 3).astype(np.float64)
 
 
-def load_samples(src, n, k, cell, mode, start, end, fps_in):
+def load_samples(src, n, k, cell, mode, start, end, fps_in, crop=None, pad=(0, 0, 0)):
     """Returns (float frames, sample times, source info)."""
     need = n + k
     if os.path.isdir(src):
@@ -144,9 +172,10 @@ def load_samples(src, n, k, cell, mode, start, end, fps_in):
         frames = []
         for t in times:
             idx = min(total - 1, max(0, int(round(t * fps))))
-            frames.append(np.asarray(fit_square(Image.open(files[idx]), cell, mode), dtype=np.float64))
+            frames.append(np.asarray(fit_square(Image.open(files[idx]), cell, mode, crop, pad), dtype=np.float64))
         return frames, times, {"source": "png folder", "fps_in": fps, "duration": dur, "span": [s, e]}
     w, h, fps, dur = probe(src)
+    check_crop(crop, w, h)
     s = 0.0 if start is None else start
     e = dur if end is None else min(end, dur)
     if e <= s:
@@ -156,14 +185,16 @@ def load_samples(src, n, k, cell, mode, start, end, fps_in):
         raise FlipbookError("the clip is too short for %d frames: about %d source frames in the span, %d needed (%d + %d to mend the seam). Use fewer frames."
                             % (n, avail, need, n, k))
     times = sample_times(s, e, n, k)
-    frames = [clip_frame(src, t, w, h, cell, mode) for t in times]
+    frames = [clip_frame(src, t, w, h, cell, mode, crop, pad) for t in times]
     return frames, times, {"source": "clip", "fps_in": fps, "duration": dur, "span": [s, e], "size_in": [w, h]}
 
 
 # ----- sheet ---------------------------------------------------------------------------------------
 
-def to_rgba(frame, black_alpha):
+def to_rgba(frame, black_alpha, green_key=False):
     f = np.clip(frame, 0, 255)
+    if green_key:
+        return greenkey.key_rgba(f)
     if black_alpha:
         a = f.max(axis=2)
         safe = np.where(a > 0, a, 1.0)
@@ -184,12 +215,12 @@ def capacity(cell, cols):
     return cols * rows if cols * cell <= MAX_SHEET else 0
 
 
-def make_sheet(frames, cell, cols, black_alpha):
+def make_sheet(frames, cell, cols, black_alpha, green_key=False):
     w, h, rows = layout(len(frames), cell, cols)
     sheet = np.zeros((h, w, 4), dtype=np.uint8)
     for i, f in enumerate(frames):
         r, c = divmod(i, cols)
-        sheet[r * cell:(r + 1) * cell, c * cell:(c + 1) * cell] = to_rgba(f, black_alpha)
+        sheet[r * cell:(r + 1) * cell, c * cell:(c + 1) * cell] = to_rgba(f, black_alpha, green_key)
     return Image.fromarray(sheet, "RGBA"), w, h
 
 
@@ -229,6 +260,11 @@ def run(args):
     k = args.blend if args.blend is not None else max(1, int(round(n / 8.0)))
     if k < 0 or k >= n:
         raise FlipbookError("--blend must be from 0 to %d" % (n - 1))
+    green_key = bool(getattr(args, "green_key", False))
+    if green_key and args.black_alpha:
+        raise FlipbookError("--green-key and --black-alpha do not go together: a clip is on green or on black")
+    crop = parse_crop(args.crop) if getattr(args, "crop", None) else None
+    pad = greenkey.GREEN if green_key else (0, 0, 0)
     cell, cols = args.cell, args.cols
     per_sheet = capacity(cell, cols)
     if per_sheet == 0:
@@ -237,7 +273,8 @@ def run(args):
     if sheets_needed > 1 and not args.split:
         raise FlipbookError("%d frames of %d px do not fit one %d x %d sheet (%d fit). Use fewer frames, or --split to write %d sheets."
                             % (n, cell, MAX_SHEET, MAX_SHEET, per_sheet, sheets_needed))
-    raw, times, info = load_samples(args.src, n, k, cell, args.square, args.start, args.end, args.fps_in)
+    raw, times, info = load_samples(args.src, n, k, cell, args.square, args.start, args.end, args.fps_in,
+                                     crop, pad)
     plain = raw[:n]
     mended = mend(raw, n, k) if k > 0 else plain
     before, after = seam_score(plain), seam_score(mended)
@@ -249,7 +286,7 @@ def run(args):
     sheet_info = []
     for ci, chunk in enumerate(chunks):
         path = out if len(chunks) == 1 else "%s_%d%s" % (base, ci + 1, ext or ".tga")
-        img, w, h = make_sheet(chunk, cell, cols, args.black_alpha)
+        img, w, h = make_sheet(chunk, cell, cols, args.black_alpha, green_key)
         write_tga(img, path)
         if args.png:
             ppath = args.png if len(chunks) == 1 else "%s_%d%s" % (os.path.splitext(args.png)[0], ci + 1, os.path.splitext(args.png)[1] or ".png")
@@ -270,6 +307,8 @@ def run(args):
         "seam_before": before, "seam_after": after,
         "sheets_line": sheets_line(name, first["sheet"][0], first["sheet"][1], cell, cols, n, "ADD" if args.black_alpha else "BLEND"),
         "black_alpha": bool(args.black_alpha),
+        "green_key": green_key,
+        "crop": list(crop) if crop else None,
     }
     # the gap between the late and the early end is spread over K + 1 steps, so K must be about the
     # "before" ratio for the seam step to match an ordinary one
@@ -308,6 +347,10 @@ def main(argv=None):
     ap.add_argument("--end", type=float, default=None, help="seconds (default the whole clip)")
     ap.add_argument("--blend", type=int, default=None, help="frames at the end cross-faded into the start (default N/8; 0 = none)")
     ap.add_argument("--black-alpha", action="store_true", help="alpha from brightness, colour un-multiplied (clips on black)")
+    ap.add_argument("--green-key", action="store_true",
+                    help="alpha from the distance to #00FF00, green spill pulled off the edges (clips on green; blend BLEND)")
+    ap.add_argument("--crop", default=None, metavar="X:Y:W:H",
+                    help="cut this box out of every source frame first (before the square crop or fit)")
     ap.add_argument("--square", choices=("crop", "fit"), default="crop", help="centre crop (default) or fit with black bars")
     ap.add_argument("--out", default="sheet.tga")
     ap.add_argument("--png", default=None, help="write a preview png")

@@ -1,9 +1,10 @@
 -- Module: UI.Driver.Build
--- Purpose: Building the console: status strip, the big-button slot, controls, middle list, crew chips,
+-- Purpose: Building the console: status strip, the big-button slot, controls, middle list (the queue's card, v.qcards), crew chips,
+--   (2.6.0 look) its cards flat (FLAT, T.FlatCard: see-through on the window's art, a 1 px "line" edge; Mod.FLAT for UI.Driver.Draw),
 --   the "Your business" list (v.business, v.links: the five pages as rows at the end of the page), mode bar,
 --   welcome and provider views.
 -- API: D.SetMode, D.CalmSegmented, D.FuelGauge, D.PlaceModeBar
--- Internals: buildConsole, buildProvider, buildWelcome, crewChip, layStatus, paintWelcome
+-- Internals: buildConsole, buildProvider, buildWelcome, crewChip, layStatus, planStatus, paintWelcome, FLAT
 -- Uses: UI.Driver.State, UI.Driver.Rows
 -- Later: UI.Driver.Console (D.Refresh, when the header's buttons change beside the switch)
 -- Events: (none)
@@ -39,10 +40,19 @@ local CRYSTAL_GAP = 5 -- (arcane fx) clear space between the shard count and its
 -- Building the console
 ---------------------------------------------------------------------------
 
--- (2.3; design 1 J) The fuel gauge: the Soul Shard count in words, "12 shards" ("1 shard"),
--- white (red when it warns), no picture. D.PaintFuel sets its words; g:SetShards(text, colour) fits its width
--- to them (g.w is that width), so a row's layout reads the real room. w, h and px are the first size and
--- the type size, a T.SIZE name (the mini console passes "caption" too: nothing is smaller).
+-- (2.6.0 look) the console's flat cards (T.FlatCard). The scroll content lies straight on the window's own art (UI.Window's
+-- winbg on Classic; on the other themes a black-to-nightTop gradient, T.RegisterBackdrop), which no one token matches: a
+-- token fill would show as a lighter or darker panel somewhere on that gradient. So the fill is see-through (alpha 0):
+-- the card is exactly the surface behind it, and its 1 px "line" edge draws it. (The red, gold and goldDeep bordered
+-- alert cards keep their own look.)
+local FLAT = { surface = "panel", alpha = 0 }
+
+-- (2.3; design 1 J, 2.6.0) The fuel gauge: the Soul Shard count and the soul shard picture (Media/soulshard, the
+-- maintainer's design C, still at every effects setting): "12" and the shard, white (red when it warns). The picture is
+-- the label, so no word "shards" stands in the strip; the tooltip has the words ("12 shards", "1 shard"), and so do
+-- the strip's words when the picture cannot be made. D.PaintFuel sets them; g:SetShards(words, colour, count) fits the
+-- gauge's width to what it shows (g.w is that width), so a row's layout reads the real room. w, h and px are the first
+-- size and the type size, a T.SIZE name (the mini console passes "caption" too: nothing is smaller).
 function D.FuelGauge(parent, w, h, px)
 	local g = CreateFrame("Frame", nil, parent)
 	g:SetSize(w, h)
@@ -52,50 +62,51 @@ function D.FuelGauge(parent, w, h, px)
 	g.num:SetWidth(w)
 	g.num:SetText("")
 	g.ch = h
-	function g:SetShards(text, colour)
-		self.shardText, self.shardColour = text, colour
-		self.num:SetWidth(200) -- room first, so the words are fitted at their own size
+	-- g:SetShards(words, colour, count): words is the count in words ("12 shards"), count its number ("12"). With the
+	-- picture on (g:SetCrystal) the gauge shows the number and the picture after it; with no picture, or no number to go
+	-- with the words, it shows the words, so a bare number is never what stands there. No words: nothing (an unknown count).
+	function g:SetShards(words, colour, count)
+		self.shardText, self.shardColour, self.shardCount = words, colour, count
+		local picture = self.crystalOn == true and words ~= "" and count ~= nil
+		local text = picture and tostring(count) or words
+		self.num:SetWidth(200) -- room first, so the text is fitted at its own size
 		self.num:SetText(text)
 		self.num:SetTextColor(T.RGB(colour))
 		local tw = text == "" and 1 or math.ceil(textW(self.num) * 1.06) + 2
-		-- (arcane fx) the soul-shard crystal right after the count, inside the gauge: the gauge grows by its room
-		-- (a gap, the crystal, a spare 3), so every layout that reads g.w keeps it clear of the next thing
-		self.textW = tw -- the count's own room, without the crystal (the mini console lays its pills out by it)
-		if self.crystalOn and text ~= "" then tw = tw + CRYSTAL_GAP + self.ch + 3 end
+		self.textW = tw -- the number's (or the words') own room, without the picture
+		-- the picture right after the number, inside the gauge: the gauge grows by its room (a gap, the picture, a spare 3),
+		-- so every layout that reads g.w keeps it clear of the next thing
+		if picture then tw = tw + CRYSTAL_GAP + self.ch + 3 end
 		self.w = tw
+		self.picShown = picture
+		if self.crystal then self.crystal:SetShown(picture) end
 		self.num:SetWidth(text == "" and 1 or math.ceil(textW(self.num) * 1.06) + 2)
 		self:SetWidth(tw)
 	end
-	-- (arcane fx) g:SetCrystal(on): the turning soul shard beside the count, made on first use (no sheet before it is
-	-- seen), in a click-through box that clips it to the gauge (FX.Clip): it can never hang over any edge. Call it
-	-- before SetShards, which makes the room. W.FX keeps it still on Light / Off / Reduce motion.
+	-- g:SetCrystal(on): the soul shard picture as the gauge's label, a plain texture made on first use. It does not need
+	-- W.FX and never turns. If it cannot be made (no texture), the gauge keeps its words. Call it before SetShards, which
+	-- makes the room.
 	function g:SetCrystal(on)
 		on = on == true
-		if on and not self.crystal and W.FX and type(W.FX.Flipbook) == "function" and type(W.FX.Clip) == "function" then
-			local box = W.FX.Clip(self)
-			box:SetPoint("RIGHT", self, "RIGHT", -3, 0)
-			box:SetSize(self.ch, self.ch)
-			local okS, shard = pcall(W.FX.Flipbook, box, "soulshard", self.ch)
-			if okS and shard then
-				shard:SetPoint("CENTER", box, "CENTER", 0, 0)
-				self.crystal, self.crystalBox = shard, box
-			else
-				box:Hide()
+		if on and not self.crystal then
+			local okT, tex = pcall(T.Tex, self, "soulshard", "OVERLAY")
+			if okT and tex then
+				pcall(tex.SetSize, tex, self.ch, self.ch)
+				pcall(tex.SetPoint, tex, "RIGHT", self, "RIGHT", -3, 0)
+				self.crystal = tex
 			end
 		end
-		if self.crystalBox then self.crystalBox:SetShown(on) end
 		self.crystalOn = on and self.crystal ~= nil
-	end
-	-- (arcane fx) g:YieldCrystal(): the crystal is decoration: when the strip is short of room it hides and the gauge
-	-- gives its room back (true when it did). The next paint asks again.
-	function g:YieldCrystal()
-		if not self.crystalOn then return false end
-		self:SetCrystal(false)
-		self:SetShards(self.shardText or "", self.shardColour or "white")
-		return true
+		if self.crystal and not self.crystalOn then self.crystal:Hide() end
 	end
 	g:EnableMouse(true)
-	T.Tip(g, W.L["Soul Shards"], function()
+	-- the one tooltip of the gauge (never a second): the count in words as its title, the translated count words
+	-- D.PaintFuel puts on the strip when there is no picture ("12 shards"), then what the count is made of
+	local function shardTip() return W.L["Soul Shards"] end -- (a tooltip's title: the kind the text fit coverage counts as self-sizing)
+	T.Tip(g, function()
+		local words = g.shardText
+		return type(words) == "string" and words ~= "" and words or shardTip()
+	end, function()
 		local _, _, tip = D.FuelInfo()
 		return tip
 	end)
@@ -169,116 +180,201 @@ local function buildStatus(v)
 	v.status = s
 end
 
--- The strip's widths follow its words: the word, the take on the right, the fare between.
-local function layStatus(v)
-	local s = v.status
-	local fuelW = s.fuel and N(s.fuel.w) or 34 -- (design 1 J) the shard words' width
-	-- (round 13, I18) the word with a little spare: the game draws it a touch wider than measured
-	local ww = math.ceil(textW(s.word) * 1.06) + 1
-	s.word:SetWidth(ww)
-	ww = ww + (s.pioneerShift or 0) -- a Pioneer's badge before the dot takes room too
-	local function spare(fs) return math.ceil(textW(fs) * 1.06) + 1 end
-	-- (round 9) measured at the size asked for (a fitted label is smaller), plus 5 left, 16 for the
-	-- chevron and a spare 3; then the words fit the room by size (T.Fit), never "..."
-	local fs = v.fare.text
-	local fw = ((T.poppins ~= false and fs.wuberBase) and math.ceil(T.MeasureText(fs.wuberText or "", fs.wuberBase, fs.wuberWeight)) or textW(fs)) + 24
-	-- (round 13, I18) when the fare would not fit at its own size, "today (16)" says only "(16)"
-	-- (its tooltip says Today): '50s to Orgrimmar' was cut at 'Orgrim...'
-	local rides = S(s.rides:GetText()) or ""
-	local short = s.todayRides and rides == W.Lf("today (%s)", s.todayRides) and ("(" .. s.todayRides .. ")") or nil
-	-- (round 47, AUD-160) measure the take at 16 every tick: its size from the last tick must not decide room
-	if s.gold.wuberPx ~= T.SIZE.heading then pcall(T.SetFont, s.gold, "heading", "bold") end
-	local rw, gw = spare(s.rides), spare(s.gold)
-	-- (round 47, AUD-161) a hidden fare pill (a crew helper's strip) needs no room: no short word, no smaller take
-	local fareOn = v.fare:IsShown()
-	if fareOn and short and SLOT_W - 22 - ww - (fuelW + 8) - (rw + gw + 6) < fw * 1.06 then
-		s.rides:SetText(short)
-		rw = spare(s.rides)
-	end
-	local room = SLOT_W - 22 - ww - (fuelW + 8) - (rw + gw + 6)
-	-- (round 30) a badge and a full day's take (or a long price) left the fare less than its smallest size
-	-- needs: "50s to Thunder B...". Then the take gives up size first (down to 11), never its words.
-	local fmin = math.ceil(T.MeasureText(fs.wuberText or "", fs.wuberMin or fs.wuberBase or "body", fs.wuberWeight) * 1.06) + 24
-	local gpxStep = 1 -- the take steps down the scale: heading, body, sub, caption
-	if fareOn and (fs.wuberBase and T.poppins ~= false) and room < fmin then
-		while gpxStep < #GOLD_STEPS and room < fmin do
-			gpxStep = gpxStep + 1
-			pcall(T.SetFont, s.gold, GOLD_STEPS[gpxStep], "bold")
-			gw = spare(s.gold)
-			room = SLOT_W - 22 - ww - (fuelW + 8) - (rw + gw + 6)
+-- The status strip is planned, then placed (text fit group 6), once a paint:
+--   statusMeasures(v)           every width the strip may need, each at the size it would be drawn at; nothing is moved
+--   planStatus(m, was, combat)  numbers in, the layout out; nothing is measured or moved
+--   placeStatus(v, m, plan)     sets what the plan says, whatever stood there before
+-- The ladder: what row one gives up, in this order, to keep the fare whole beside it. Nothing; "(16)" for "today (16)" (its
+-- tooltip says Today) with the fare by size down to its smallest; the take a size smaller, three times; the fare on two lines
+-- at its smallest size; the take on two lines beside it. (The soul shard picture is the shard count's label: it never gives way.)
+-- The first rung with room for the fare is the layout.
+-- The fare's row is one rule: the fare has a row of its own under the strip exactly when no rung holds it. A fight never
+-- moves it (the rows under the strip, the big button's slot with them, move by that row): it keeps the row of the last paint
+-- until the fight ends.
+-- Every width is measured from the words alone (never from the size, the form or the row the last paint left), so the same
+-- words give the same plan however often it is asked and whatever stood before: nothing can flip, and nothing needs a
+-- second look.
+local FARE_ROW = 30 -- the fare pill (26) and a gap of 4
+
+-- the room two lines need at the smallest size: the wider line of the best split. A line may break at a space, and either
+-- side of a Chinese, Japanese or Korean character (no spaces there). (2.4 fix round, HUNT-130: "Booty Bay" was cut)
+local function splitNeed(text, need)
+	local plain = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+	local chars = {}
+	for ch in plain:gmatch("[%z\1-\127\194-\244][\128-\191]*") do chars[#chars + 1] = ch end
+	local function wide(ch) return ch and ch:find("^[\227-\237]") ~= nil end
+	local best = need(plain, "caption")
+	for i = 1, #chars - 1 do
+		if chars[i] == " " or wide(chars[i]) or wide(chars[i + 1]) then
+			local left = table.concat(chars, "", 1, i):gsub("%s+$", "")
+			local right = table.concat(chars, "", i + 1):gsub("^%s+", "")
+			if left ~= "" and right ~= "" then best = math.min(best, math.max(need(left, "caption"), need(right, "caption"))) end
 		end
-	elseif s.gold.wuberBase ~= T.SIZE.heading and s.gold.wuberPx ~= T.SIZE.heading then
-		pcall(T.SetFont, s.gold, "heading", "bold")
-		gw = spare(s.gold)
-		room = SLOT_W - 22 - ww - (fuelW + 8) - (rw + gw + 6)
 	end
-	-- still short of its smallest size: the fare takes two lines at that size (the strip is tall enough)
-	local two = fareOn and (fs.wuberBase and T.poppins ~= false) and room < fmin
+	return math.ceil(best) + 22
+end
+
+-- statusMeasures(v) -> m: the widths as the game draws them, with the kit's margin (T.FitWidth: the game's own measure, in the
+-- client's font too for Russian, Korean and Chinese).
+--   m.room   the strip less the dot and the word
+--   m.fuel   the shard count as it stands, with its picture
+--   m.rides  full; short ("(16)", nil when the words have no short form); small (the form in use at the smallest size, for
+--            the take on two lines)
+--   m.gold   the take at each of GOLD_STEPS
+--   m.fare   nil while the pill is hidden (a crew helper's strip), else w (its own size), own (w with the spare the first rung
+--            asks), min (its smallest size), two (two lines)
+-- The probe is the kit's own label (fs nil), never the strip's labels: a label fitted to a smaller size or to two lines by the
+-- last paint measures the same as a fresh one.
+local function statusMeasures(v)
+	local s, fs = v.status, v.fare.text
+	local function words(text, size, weight) return math.ceil(T.FitWidth(nil, text, size, weight)) + 1 end
+	-- (round 13, I18) the word with a little spare: the game draws it a touch wider than measured
+	local m = { strip = SLOT_W, wordW = math.ceil(textW(s.word) * 1.06) + 1 }
+	m.room = SLOT_W - 22 - m.wordW - (s.pioneerShift or 0) -- (a Pioneer's badge before the dot takes room too)
+	m.fuel = s.fuel and N(s.fuel.w) or 34 -- (design 1 J) the shard words' width
+	-- (round 13, I18) "today (16)" may say only "(16)"; both forms come from the day's count (s.todayRides, Draw.lua), so the
+	-- form shown last paint decides nothing
+	local n = s.todayRides
+	m.ridesFull = n and W.Lf("today (%s)", n) or s.rides.wuberText or S(s.rides:GetText()) or ""
+	m.ridesShort = n and ("(" .. n .. ")") or nil
+	m.rides = { full = words(m.ridesFull, "body", "regular"), short = m.ridesShort and words(m.ridesShort, "body", "regular") or nil,
+		small = words(m.ridesShort or m.ridesFull, "caption", "regular") }
+	-- (round 47, AUD-160) the take is measured at every size it may take: its size from the last paint decides nothing
+	local take = s.gold.wuberText or S(s.gold:GetText()) or ""
+	m.gold = {}
+	for i, size in ipairs(GOLD_STEPS) do m.gold[i] = words(take, size, "bold") end
+	-- (round 47, AUD-161) a hidden fare pill needs no room
+	if v.fare:IsShown() then
+		-- (round 9) plus 5 left, 16 for the chevron and a spare 3
+		local text = fs.wuberText or ""
+		local function need(t, size) return T.FitWidth(nil, t, size, fs.wuberWeight) end
+		local w = math.ceil(need(text, "body")) + 24
+		m.fare = { w = w, own = math.ceil(w * 1.06), min = math.ceil(need(text, "caption")) + 24, two = splitNeed(text, need) }
+	end
+	return m
+end
+
+-- planStatus(m, was, combat) -> plan. was: the plan of the last paint (only its fareRow is read, and only in a fight).
+-- plan: fareRow (the fare has the row under the strip), rides ("full" or "short"), gold (an index
+-- of GOLD_STEPS), stacked (the take on two lines), ridesW, goldW, take (the take's room), and for a shown fare fareLines, fareW.
+local function planStatus(m, was, combat)
+	local fare, rides, gold = m.fare, m.rides, m.gold
+	local form = rides.short and "short" or "full"
+	local rungs = {}
+	local function rung(ridesForm, step, need, stacked)
+		local take = stacked and (math.max(rides.small, gold[step]) + 3) or (rides[ridesForm] + gold[step] + 6)
+		rungs[#rungs + 1] = { rides = ridesForm, gold = step, need = need, stacked = stacked == true, take = take,
+			room = m.room - (m.fuel + 8) - take }
+	end
+	rung("full", 1, "own")
+	for step = 1, #gold do rung(form, step, "min") end
+	rung(form, #gold, "two")
+	rung(form, #gold, "two", true)
+	-- the first rung with room for the fare beside the take (inRow), or for row one's own parts alone
+	local function first(inRow)
+		for i, r in ipairs(rungs) do
+			if r.room >= (inRow and fare[r.need] or 0) then return i end
+		end
+	end
+	-- (fare.cut: the game drew these words cut in row one, whatever was measured: no rung holds them)
+	local fits = fare and not fare.cut and first(true) or nil
+	-- its own row exactly when no rung holds it (a hidden fare has none); a fight moves nothing under the strip
+	local row = fare ~= nil and fits == nil
+	if combat then row = was ~= nil and was.fareRow == true end
+	local r
+	if not fare then
+		r = rungs[1] -- (round 47, AUD-161) a hidden fare asks nothing of row one: no short word, no smaller take
+	elseif row then
+		r = rungs[first(false) or #rungs] -- its own row: row one gives way only as far as its own parts need
+	else
+		r = rungs[fits or #rungs] -- (in a fight no rung may hold it: the last one, squeezed, until the fight ends)
+	end
+	local plan = { fareRow = row, rides = r.rides, gold = r.gold, stacked = r.stacked, take = r.take,
+		ridesW = r.stacked and rides.small or rides[r.rides], goldW = gold[r.gold] }
+	if fare and row then
+		-- one line at its own size, as wide as its words, the strip's width at most
+		plan.fareLines, plan.fareW = 1, math.min(m.strip, fare.w)
+	elseif fare then
+		local two = r.need == "two"
+		local w = two and math.min(fare.min, math.max(60, r.room)) or fare.w
+		plan.fareLines = two and 2 or 1
+		plan.fareW = math.max(math.min(60, math.max(r.room, 20)), math.min(r.room, w)) -- (design 1 J) never wider than the room the take leaves
+		if two then plan.fareW = math.max(plan.fareW, math.min(r.room, fare.two)) end -- two lines hold their longer line
+	end
+	return plan
+end
+
+-- placeStatus(v, m, plan): every size, word, width and anchor the plan names, set whatever the last paint left
+local function placeStatus(v, m, plan)
+	local s, fs = v.status, v.fare.text
+	local function size(label, name, weight)
+		if label.wuberBase ~= T.SIZE[name] or label.wuberPx ~= T.SIZE[name] then pcall(T.SetFont, label, name, weight) end
+	end
+	s.word:SetWidth(m.wordW)
+	local rides = plan.rides == "short" and m.ridesShort or m.ridesFull
+	if (s.rides.wuberText or S(s.rides:GetText()) or "") ~= rides then s.rides:SetText(rides) end
+	size(s.gold, GOLD_STEPS[plan.gold], "bold")
+	size(s.rides, plan.stacked and "caption" or "body", "regular")
+	if (s.stacked == true) ~= plan.stacked then
+		s.stacked = plan.stacked
+		s.gold:ClearAllPoints()
+		s.rides:ClearAllPoints()
+		if plan.stacked then
+			s.gold:SetPoint("TOPRIGHT", s, "TOPRIGHT", -2, -3)
+			s.rides:SetPoint("BOTTOMRIGHT", s, "BOTTOMRIGHT", -2, 3)
+		else
+			s.rides:SetPoint("RIGHT", s, "RIGHT", -2, 0)
+			s.gold:SetPoint("RIGHT", s.rides, "LEFT", -3, 0)
+		end
+	end
+	s.rides:SetWidth(plan.ridesW)
+	s.gold:SetWidth(plan.goldW)
+	v.today:SetWidth(plan.take + (plan.stacked and 1 or 4))
+	-- the fare's row: the strip stays where it is and the console under it (v.up, the scroll) starts lower by the row.
+	-- v.stripExtra is read by Draw.lua's drawControls later in the same paint, and the paint ends by docking the big button
+	-- over its slot (D.SyncDock), so nothing is asked to draw again
+	local extra = plan.fareRow and FARE_ROW or 0
+	if v.stripExtra ~= extra then
+		v.stripExtra = extra
+		s:ClearAllPoints()
+		s:SetPoint("TOPLEFT", v.up, "TOPLEFT", PAD, extra - 2)
+		s:SetPoint("TOPRIGHT", v.up, "TOPRIGHT", -PAD, extra - 2)
+		v.fare:ClearAllPoints()
+		if plan.fareRow then v.fare:SetPoint("TOPLEFT", s, "BOTTOMLEFT", 0, -2) else v.fare:SetPoint("LEFT", s.fuel, "RIGHT", 2, 0) end
+	end
+	if not m.fare then return end
+	-- two lines at the smallest size (the strip is tall enough), or one line fitted by size (T.Fit), never "..."
+	local two = plan.fareLines == 2
 	if two and not fs.wuberLines then
 		fs.wuberMin = nil
 		pcall(T.SetFont, fs, "caption", fs.wuberWeight)
 		fs.wuberLines = 2
 		fs:SetHeight(STRIP_H)
-		fw = math.ceil(T.MeasureText(fs.wuberText or "", "caption", fs.wuberWeight)) + 24
 	elseif not two and fs.wuberLines then
 		fs.wuberLines = nil
 		fs.wuberMin = T.SIZE.caption
 		pcall(T.SetFont, fs, "body", fs.wuberWeight)
 		pcall(fs.SetWordWrap, fs, false)
-		fw = math.ceil(T.MeasureText(fs.wuberText or "", fs.wuberBase, fs.wuberWeight)) + 24
 	end
-	-- (2.4 fix round, HUNT-130) two lines must still hold the longest line: in a fight the pill had less room than
-	-- "Booty Bay" needs at the smallest size, and the game cut it. The pill grows to the best split's width instead.
-	local twoNeed = 0
-	if two then
-		local plain = (fs.wuberText or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
-		local words = {}
-		for word in plain:gmatch("%S+") do words[#words + 1] = word end
-		local best = nil
-		for cut = 0, math.max(0, #words - 1) do
-			local left = table.concat(words, " ", 1, cut)
-			local right = table.concat(words, " ", cut + 1)
-			local wid = math.max(left ~= "" and T.MeasureText(left, "caption", fs.wuberWeight) or 0, T.MeasureText(right, "caption", fs.wuberWeight))
-			if not best or wid < best then best = wid end
-		end
-		twoNeed = math.ceil((best or 0) * 1.06) + 1 + 21
-		fw = math.min(fw, math.max(60, room))
-	end
-	local stack = two and twoNeed > room
-	local takeW = rw + gw + 6
-	if stack then
-		if s.rides.wuberPx ~= T.SIZE.caption then pcall(T.SetFont, s.rides, "caption", "regular") end
-		rw = spare(s.rides)
-		if not s.stacked then
-			s.stacked = true
-			s.gold:ClearAllPoints()
-			s.gold:SetPoint("TOPRIGHT", s, "TOPRIGHT", -2, -3)
-			s.rides:ClearAllPoints()
-			s.rides:SetPoint("BOTTOMRIGHT", s, "BOTTOMRIGHT", -2, 3)
-		end
-		takeW = math.max(rw, gw) + 3
-		room = SLOT_W - 22 - ww - (fuelW + 8) - takeW
-	elseif s.stacked then
-		s.stacked = false
-		if s.rides.wuberPx ~= T.SIZE.body then pcall(T.SetFont, s.rides, "body", "regular") end
-		s.rides:ClearAllPoints()
-		s.rides:SetPoint("RIGHT", s, "RIGHT", -2, 0)
-		s.gold:ClearAllPoints()
-		s.gold:SetPoint("RIGHT", s.rides, "LEFT", -3, 0)
-	end
-	-- (arcane fx) the fare would still be cut short at its smallest size: the shard crystal gives its room back first
-	if fareOn and room < fmin and s.fuel and type(s.fuel.YieldCrystal) == "function" and s.fuel:YieldCrystal() then
-		return layStatus(v)
-	end
-	s.rides:SetWidth(rw)
-	s.gold:SetWidth(gw)
-	v.today:SetWidth(stack and (math.max(rw, gw) + 4) or (rw + gw + 10))
-	local fareW = math.max(math.min(60, math.max(room, 20)), math.min(room, fw)) -- (design 1 J) never wider than the room the take leaves
-	if two and twoNeed > fareW then fareW = math.min(room, twoNeed) end
-	v.fare:SetWidth(fareW)
-	fs.wuberRoom = fareW - 21 -- (the room before the strip is laid out)
-	fs.wuberSpare = 1.06 -- (round 13, I18) fitted with spare: 'Orgrimmar' drew wider and was cut at 'Orgrim...'
+	v.fare:SetWidth(plan.fareW)
+	fs.wuberRoom = plan.fareW - 21 -- (the room before the strip is laid out)
 	T.Fit(fs)
+end
+
+-- The strip's widths follow its words: the word, the take on the right, the fare between.
+local function layStatus(v)
+	local m, combat = statusMeasures(v), inCombat()
+	local plan = planStatus(m, v.statusPlan, combat)
+	placeStatus(v, m, plan)
+	-- the game's own answer: placed in row one and still cut at its smallest size (a client font drawn larger than measured, a
+	-- word that will not break): planned once more with that known, which gives it its own row out of a fight
+	local fs = v.fare.text
+	if m.fare and not plan.fareRow and not combat and T.poppins == false and (fs.wuberText or ""):find("[\128-\255]") and Try(fs, "IsTruncated") == true then
+		m.fare.cut = true
+		plan = planStatus(m, v.statusPlan, combat)
+		placeStatus(v, m, plan)
+	end
+	v.statusPlan = plan
 end
 
 -- The hero card's fill (the author's pick "06 v2"): a filled portal-violet card, bright at the top
@@ -378,7 +474,6 @@ local function buildSlot(v)
 	slot.sub:SetTextColor(T.RGB("white", 0.82))
 	slot.sub:SetPoint("TOPLEFT", slot, "LEFT", 20, -6)
 	slot.sub:SetPoint("TOPRIGHT", slot, "RIGHT", -16, -6)
-	slot.sub.wuberSpare = 1.06 -- (round 13, I18) fitted with spare: the game draws it a touch wider
 	T.Lines(slot.sub, 2)
 	slot:EnableMouse(true)
 	T.Tip(slot, W.L["The big button"], function()
@@ -399,12 +494,10 @@ local function buildSlot(v)
 	skip.label:SetPoint("CENTER", skip, "CENTER", 0, 0)
 	-- (text fit) the pill follows its word ("Überspringen" ran past the 58 px pill to the card's edge): its box grows it to
 	-- the left (its right edge stays 12 inside the card), never past the card; "Skip" keeps the 58 px it always had.
-	-- In another language the word spans the pill less 10 a side, so the kit can shrink it when the card is full.
-	if (W.Locale and W.Locale.Active and W.Locale.Active()) then
-		skip.label:ClearAllPoints()
-		skip.label:SetPoint("LEFT", skip, "LEFT", 10, 0)
-		skip.label:SetPoint("RIGHT", skip, "RIGHT", -10, 0)
-	end
+	-- The word spans the pill less 10 a side, so the kit can shrink it when the card is full.
+	skip.label:ClearAllPoints()
+	skip.label:SetPoint("LEFT", skip, "LEFT", 10, 0)
+	skip.label:SetPoint("RIGHT", skip, "RIGHT", -10, 0)
 	T.Box(skip.label, skip, { min = 58, pad = 20 })
 	skip.label:SetText(W.L["Skip"])
 	safeScript(skip, "OnEnter", function(self) self.fill:SetColor("white", 0.2) end)
@@ -570,32 +663,27 @@ local function buildControls(v)
 			.. "\n\n" .. W.L["At most once every 15 minutes, never in combat, only when you click. Change the line in Messages."]
 	end)
 	-- (text fit) Open and Advertise carry the secure Go and Advert overlays, so their size is decided once, here, for every
-	-- word each can show, and kept (T.Reserve): in a fight the words change, never the place. In another language the three
+	-- word each can show, and kept (T.Reserve): in a fight the words change, never the place. The three
 	-- pills share the row by those words: each gets what it needs and the rest is shared evenly; when the row is too narrow
 	-- for all three, the smaller needs are met first and the widest share what is left. If a word still does not fit its
 	-- pill then (the game's own width, the margin 1.08, two lines where a word breaks: rowFits), the row is laid on two
 	-- lines, decided here once: Open the whole width, then Pause and Advertise (or Warlocks) half each; the content below
-	-- moves down by one row (v.rowExtra, read by Draw). English keeps three equal pills in one row.
+	-- moves down by one row (v.rowExtra, read by Draw). English too (2.6.0): "Advertise!" did not fit a third of the row.
 	local words = {
 		{ v.open, { W.LC("button", "Open"), W.L["Close"], W.L["Start"], W.L["Stop"] } },
 		{ v.pause, { W.L["Pause"], W.L["Resume"] } },
 		{ v.advert, { W.L["Advertise"], W.L["Advertise!"], W.Lf("Advert %dm", 15), W.L["In combat"], W.L["No channel"] } },
 	}
-	if W.Locale and W.Locale.Active and W.Locale.Active() and type(T.FitWidth) == "function" then
-		local need, sum, total = {}, 0, 3 * w
+	if type(T.FitWidth) == "function" and type(T.FlowShare) == "function" then
+		local need, total = {}, 3 * w
 		for i, row in ipairs(words) do
 			local most = 0
 			for _, t in ipairs(row[2]) do most = math.max(most, tonumber((T.FitWidth(row[1].label, t))) or 0) end
 			need[i] = math.ceil(most) + PILL_H
-			sum = sum + need[i]
 		end
-		local order, left = { 1, 2, 3 }, total
-		table.sort(order, function(a, b) return need[a] < need[b] end)
-		for k, i in ipairs(order) do
-			local width = sum <= total and (need[i] + (total - sum) / 3) or math.min(need[i], left / (4 - k))
-			left = left - math.floor(width)
-			words[i][1]:SetWidth(math.floor(width))
-		end
+		-- (rows that flow) T.FlowShare: each its need and the rest evenly; too narrow, the small needs first
+		local widths = T.FlowShare(need, total)
+		for i = 1, 3 do words[i][1]:SetWidth(widths[i]) end
 		if not rowFits(v, words) then
 			local half = math.floor((SLOT_W - 8) / 2)
 			v.open:SetWidth(SLOT_W)
@@ -618,7 +706,8 @@ end
 local function buildMiddle(v)
 	-- (round 9 previews) lift 12: the rows sit 3 levels up; Earnings, Messages, Crew... open over the
 	-- console at its level + 20, and a higher fade showed through them
-	local sc = T.Scroll(v, { lift = 12 })
+	-- (look 2.6, whole rows) snap: the list ends on a whole row, never cut at its bottom edge (Draw.lua drawConsole gives it the rows)
+	local sc = T.Scroll(v, { lift = 12, snap = true })
 	sc:SetPoint("TOPLEFT", v, "TOPLEFT", 0, -(TOP_FIXED + (v.rowExtra or 0)))
 	sc:SetPoint("BOTTOMRIGHT", v, "BOTTOMRIGHT", 0, 0) -- (design 2) down to the body's bottom: no bar of its own
 	v.scroll = sc
@@ -643,6 +732,7 @@ local function buildMiddle(v)
 	v.empty = CreateFrame("Frame", nil, c)
 	v.empty:SetSize(SLOT_W, 64)
 	v.empty.bg = T.Rounded(v.empty, "card", 14, "BACKGROUND", 0)
+	T.FlatCard(v.empty, v.empty.bg, FLAT)
 	v.empty.pulse = A.Pulse(v.empty, { size = 44, colour = "accent", alpha = 0.35, period = 3, rings = 1, start = false }) -- (playtest) one soft ring every 3 s
 	v.empty.pulse.frame:ClearAllPoints()
 	v.empty.pulse.frame:SetPoint("CENTER", v.empty, "LEFT", 32, 0)
@@ -660,6 +750,13 @@ local function buildMiddle(v)
 	v.coach:SetText(W.L["Tip: hold a name (or tap its Options button) for more."])
 	v.coach:SetWidth(SLOT_W)
 	v.coach:Hide()
+	-- (look 2.6) the one card the queue's rows sit in (UI.Driver.Draw sizes it to the rows each draw), made
+	-- before the rows so it lies under them; more cards are made on first use when a row jumps the list's bottom
+	v.qcards = { CreateFrame("Frame", nil, c) }
+	v.qcards[1].bg = T.Rounded(v.qcards[1], "card", 14, "BACKGROUND", 0)
+	T.FlatCard(v.qcards[1], v.qcards[1].bg, FLAT)
+	v.qcards[1].lines = {}
+	v.qcards[1]:Hide()
 	v.rows = {}
 	for i = 1, MAX_ROWS do
 		v.rows[i] = D.Row(c, SLOT_W)
@@ -729,7 +826,7 @@ local LINKS = W.LWords(function() return {
 -- "Blocked (2)": the count is in the row's words (UI.Driver.Draw), so .dot and .badge stay hidden.
 local function buildBusiness(v)
 	local c = v.scroll.content
-	local g = T.RowGroup(c, SLOT_W)
+	local g = T.FlatCard(T.RowGroup(c, SLOT_W), nil, FLAT)
 	g:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -40)
 	v.business = g
 	v.businessHead = T.RowHeading(c, W.L["Your business"], g)
@@ -914,7 +1011,7 @@ local WELCOME = W.LWords(function() return {
 local function buildWelcome(root)
 	local v = CreateFrame("Frame", nil, root)
 	v:SetAllPoints(root)
-	v.art = T.Tex(v, "portal", "ARTWORK")
+	v.art = T.Tex(v, "badge", "ARTWORK") -- (2.6.0) the whole logo (its wordmark reads at 132 px), not the small portal
 	v.art:SetSize(132, 132)
 	v.art:SetPoint("TOP", v, "TOP", 0, -56)
 	v.title = T.Text(v, "title", "white", "CENTER", "bold")
@@ -1006,5 +1103,7 @@ Mod.buildConsole = buildConsole
 Mod.buildProvider = buildProvider
 Mod.buildWelcome = buildWelcome
 Mod.crewChip = crewChip
+Mod.FLAT = FLAT
 Mod.layStatus = layStatus
+Mod.planStatus = planStatus
 Mod.paintWelcome = paintWelcome

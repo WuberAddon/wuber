@@ -7,16 +7,16 @@ return function(Hunt)
 	Hunt.promise{
 		id = "b11moments.milestone_icon_maps_tiers_and_fallbacks",
 		area = "Moments",
-		text = "UI.MilestoneIcon returns trophy for tier/rides milestones, mapped icons for known ids, and star fallback.",
+		text = "UI.MilestoneIcon returns the level's medal for tiers, each milestone's own glyph for known ids, and star fallback.",
 		source = "Wuber/UI/Moments.lua:89-107",
 		kind = "scenario",
 		needs = { phone = "closed" },
 		when = function(sit) return sit.combat ~= "before" end,
 		check = function(ctx)
 			local UI = ctx.W.UI
-			if UI.MilestoneIcon("tier2") ~= "trophy" then ctx:fail("tier2 did not map to trophy.", "") end
-			if UI.MilestoneIcon("rides10") ~= "trophy" then ctx:fail("rides10 did not map to trophy.", "") end
-			if UI.MilestoneIcon("loyal") ~= "heart" then ctx:fail("loyal did not map to heart.", "") end
+			if UI.MilestoneIcon("tier2") ~= "tier_silver" then ctx:fail("tier2 did not map to the silver medal.", "") end
+			if UI.MilestoneIcon("rides10") ~= "ms_10" then ctx:fail("rides10 did not map to its number.", "") end
+			if UI.MilestoneIcon("loyal") ~= "ms_heart" then ctx:fail("loyal did not map to the heart.", "") end
 			if UI.MilestoneIcon("unknown_id") ~= "star" then ctx:fail("unknown_id did not fall back to star.", "") end
 		end,
 	}

@@ -107,7 +107,7 @@ test("ui.rider.worldmap: art probe: C_Map art -> tiles; no C_Map art -> legacy t
 	eq(Mod.Probe(), "legacy")
 	Mod.Refresh()
 	eq(wm.boxes[0].tiles[1]:GetTexture(), "Interface\\WorldMap\\Azeroth\\Azeroth1", "the Eastern Kingdoms' legacy tile")
-	-- legacy tiles that don't load: the fallback (mapbg, routes on the node box)
+	-- legacy tiles that don't load: the fallback (the plain panel-colour fill, routes on the node box)
 	Mod.WM.LEGACY = { [1] = "Interface\\AddOns\\Wuber\\Media\\nope", [0] = "Interface\\AddOns\\Wuber\\Media\\nope" }
 	Mod.Reset()
 	eq(Mod.Probe(), "fallback")

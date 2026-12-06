@@ -75,6 +75,7 @@ local function plusClick(w, dru)
 	ok(row and H.visible(row), "the first Not here row shows")
 	local who = row.who
 	local alpha = row.add:GetAlpha()
+	dru:scrollIntoView(row.add) -- (a player scrolls the list to the row: with a longer strip the first row can sit at the window's foot)
 	dru:click(row.add)
 	w:advance(1)
 	return who, W, alpha, row

@@ -106,8 +106,10 @@ function D.BuildRampKey(parent)
 	local less, more = W.LC("heat map key", "less"), W.LC("heat map key", "more")
 	f.less:SetText(less)
 	f.more:SetText(more)
-	local lw = math.ceil(T.MeasureText(less, "caption", "regular") * 1.08) + 2
-	local mw = math.ceil(T.MeasureText(more, "caption", "regular") * 1.08) + 2
+	-- (text fit group 6) the game's own measure in the label's own font (T.FitWidth: the client's font for Korean, Chinese
+	-- and Russian too), never less than Inter's
+	local lw = math.ceil(math.max(T.MeasureText(less, "caption", "regular") * 1.08, N((T.FitWidth(f.less, less))) or 0)) + 2
+	local mw = math.ceil(math.max(T.MeasureText(more, "caption", "regular") * 1.08, N((T.FitWidth(f.more, more))) or 0)) + 2
 	f.less:SetWidth(lw)
 	f.more:SetWidth(mw)
 	f.less:SetPoint("LEFT", f, "LEFT", 0, 0)
@@ -218,9 +220,9 @@ local function buildChart(s, ch, top)
 	ch.key:SetPoint("TOPRIGHT", ch, "TOPRIGHT", -14, -(ch.base + 21))
 	ch.legend:SetWidth(INNER - 28 - ch.key.keyW - 8)
 	ch.legend:SetText(W.L["Gold an hour, by time of day"])
-	-- (w4) a legend that is cut on one line (another language) takes a second line, and the card is that much taller
+	-- (w4) a legend that is cut on one line takes a second line, and the card is that much taller
 	local more = 0
-	if W.Locale and W.Locale.Active and W.Locale.Active() and T.CutOneLine(ch.legend) then
+	if T.CutOneLine(ch.legend) then
 		D.WrapLines(ch.legend, 2)
 		more = T.DrawnSize("caption") + T.Spacing("caption")
 	end
@@ -1070,7 +1072,7 @@ function D.BuildHeatmap(parent, w)
 	hm.sub = T.Text(hm, "caption", "muted", "RIGHT", "regular")
 	hm.sub:SetPoint("TOPRIGHT", hm, "TOPRIGHT", -14, -16)
 	hm.sub:SetWidth(84)
-	-- (w4) a hint wider than its 84 (another language) takes two lines, a little higher, clear of the squares
+	-- (w4) a hint wider than its 84 takes two lines, a little higher, clear of the squares
 	if T.MeasureText(W.L["tap a square"], "caption", "regular") * 1.06 > 84 then
 		hm.sub:SetPoint("TOPRIGHT", hm, "TOPRIGHT", -14, -10)
 		D.WrapLines(hm.sub, 2)

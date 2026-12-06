@@ -155,7 +155,7 @@ end)
 -- Wuber/FX/Effects.lua
 ---------------------------------------------------------------------------
 
--- guards Wuber/FX/Effects.lua:139 (swap and->or: FX.Mode returns off when ReduceMotion is enabled, and full otherwise)
+-- guards Wuber/FX/Effects.lua:134 (swap and->or: FX.Mode returns off when ReduceMotion is enabled, and full otherwise)
 test("mutation b12 fx: Mode returns off when ReduceMotion is enabled even if db.fx is full", function()
 	local w, r, W = setupRider()
 	W.db.fx = "full"
@@ -167,7 +167,7 @@ test("mutation b12 fx: Mode returns off when ReduceMotion is enabled even if db.
 	T.clean(w)
 end)
 
--- guards Wuber/FX/Effects.lua:260 (swap and->or: badge flipbooks stay static in light mode while crowns animate)
+-- guards Wuber/FX/Effects.lua:255 (swap and->or: badge flipbooks stay static in light mode while crowns animate)
 test("mutation b12 fx: badge flipbook stays static in light mode while crown animates", function()
 	local w, r, W = setupRider()
 	W.db.fx = "light"
@@ -184,7 +184,7 @@ test("mutation b12 fx: badge flipbook stays static in light mode while crown ani
 	T.clean(w)
 end)
 
--- guards Wuber/FX/Effects.lua:307 (swap and->or: equal-priority flipbook does not evict existing live flipbook)
+-- guards Wuber/FX/Effects.lua:302 (swap and->or: equal-priority flipbook does not evict existing live flipbook)
 test("mutation b12 fx: crown evicts a lower-priority badge when live flipbooks reach cap", function()
 	local w, r, W = setupRider()
 	W.db.fx = "full"
@@ -202,9 +202,9 @@ test("mutation b12 fx: crown evicts a lower-priority badge when live flipbooks r
 	T.clean(w)
 end)
 
--- guards Wuber/FX/Effects.lua:1131 (swap or->and: FX.Fullscreen returns nil in light mode)
--- guards Wuber/FX/Effects.lua:1158 (drop statement: StopAll stops active fullscreen handle)
--- guards Wuber/FX/Effects.lua:1165 (cmp ==->~=: Refresh stops playing effects only when Mode is off)
+-- guards Wuber/FX/Effects.lua:1057 (swap or->and: FX.Fullscreen returns nil in light mode)
+-- guards Wuber/FX/Effects.lua:1084 (drop statement: StopAll stops active fullscreen handle)
+-- guards Wuber/FX/Effects.lua:1091 (cmp ==->~=: Refresh stops playing effects only when Mode is off)
 test("mutation b12 fx: Fullscreen nil in light mode, StopAll stops handle, Refresh keeps full mode", function()
 	local w, r, W = setupRider()
 	W.db.fx = "light"

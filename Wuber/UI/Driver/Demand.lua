@@ -1,10 +1,11 @@
 -- Module: UI.Driver.Demand
 -- Purpose: what riders want (bounties) on the driver's console: the "3 riders want Gadgetzan" line
---   (folded, above the riders), the "Wanted nearby" card (unfolded, on the left) and its sheet with "Serve it".
+--   (folded, above the riders), the "Wanted nearby" card (unfolded, on the left) and its sheet with "Serve it";
+--   (2.6.0) the busy-zone hint, "5 riders looking for a ride" and under it "3 of them to Orgrimmar" (Net.BusyZones).
 -- API: D.screens.demand, D.DemandCard
--- Internals: List, Range, Here, drawLine, hideLine, serve
+-- Internals: List, Range, Here, drawLine, hideLine, serve, Busy, busyText, drawBusy, hideBusy
 -- Uses: UI.Driver.Screens
--- Later: (none)
+-- Later: Net.BusyZones (W.BusyZones.Summary, run time)
 -- Events: listens (none: the console redraws once a second); fires (none)
 -- Standalone: no
 -- Test: tests/ui/driver/demand_test.lua
@@ -262,8 +263,8 @@ function D.DemandCard(parent, w)
 	card.sub:SetPoint("TOPRIGHT", card, "TOPRIGHT", -4, -2)
 	card.sub:SetWidth(w - 130)
 	card.sub:SetText(W.L["a wish, not a payment"])
-	-- (w4) a translated heading wider than its half of the line: the wish takes what is left (English keeps w - 130)
-	if W.Locale and W.Locale.Active and W.Locale.Active() and T.poppins ~= false and card.head.wuberBase then
+	-- (w4) a heading wider than its half of the line: the wish takes what is left (else w - 130)
+	if T.poppins ~= false and card.head.wuberBase then
 		local hw = math.ceil(T.MeasureText(card.head.wuberText or "", card.head.wuberBase, card.head.wuberWeight) * 1.06) + 1
 		card.sub:SetWidth(math.max(60, math.min(w - 130, w - 8 - hw - 6)))
 	end
@@ -295,6 +296,78 @@ function D.DemandCard(parent, w)
 	return card
 end
 
+---------------------------------------------------------------------------
+-- (2.6.0) The busy-zone hint: a quiet line above the riders (and the busiest zone under it), folded or unfolded, from the riders Wuber heard
+-- asking for a driver in the last 10 minutes (Net.BusyZones: each rider once). A zone shows only when a rider's own
+-- request named a place in it: an ask never says where the rider stands, so none is guessed. Hidden when nobody
+-- asked, for a helper and in raid summons. Nothing is sent.
+---------------------------------------------------------------------------
+
+local function Busy()
+	local K = D.kit or {}
+	if K.RaidMode and K.RaidMode() then return nil end
+	if D.Role and D.Role() ~= "driver" then return nil end
+	local BZ = W.BusyZones
+	local s = type(BZ) == "table" and call(BZ.Summary) or nil
+	if type(s) ~= "table" or not N(s.riders) or s.riders < 1 then return nil end
+	return s
+end
+
+-- the line's two parts: "4 riders looking for a ride" and, when a request named a zone, "2 of them to Orgrimmar" (nil otherwise)
+local function busyText(s)
+	local text = W.Plural(s.riders, "%d rider looking for a ride", "%d riders looking for a ride")
+	local top = type(s.zones) == "table" and s.zones[1] or nil
+	local zone = nil
+	if type(top) == "table" and S(top.zone) and N(top.riders) then
+		zone = W.Lf("%d of them to %s", top.riders, W.PlaceLabel(top.zone))
+	end
+	return text, zone
+end
+
+local function drawBusy(v, y)
+	local s = Busy()
+	if not s then
+		if v.busy then v.busy:Hide() end
+		return y
+	end
+	local b = v.busy
+	if not b then
+		b = CreateFrame("Frame", nil, v.scroll.content)
+		b:SetSize(INNER, 18)
+		b.text = T.Text(b, "caption", "muted", "LEFT", "regular")
+		D.WrapLines(b.text, 2) -- (a long translation wraps to a second line, never cut)
+		b.text:SetWidth(INNER - 8)
+		b.text:SetPoint("TOPLEFT", b, "TOPLEFT", 4, -2)
+		-- the busiest zone under it (two short parts: each fits whole in every language)
+		b.zone = T.Text(b, "caption", "muted", "LEFT", "regular")
+		D.WrapLines(b.zone, 2)
+		b.zone:SetWidth(INNER - 8)
+		b.zone:SetPoint("TOPLEFT", b.text, "BOTTOMLEFT", 0, -2)
+		b:EnableMouse(true)
+		T.Tip(b, W.L["Riders looking"], W.L["Wuber players who asked for a driver in the last 10 minutes, each counted once. Wuber does not know where riders stand: a zone shows only when a rider asked you for a summon to a place in it."])
+		v.busy = b
+	end
+	local text, zone = busyText(s)
+	b.text:SetText(text)
+	local th = math.max(14, math.ceil(N(T.Try(b.text, "GetStringHeight")) or 14))
+	if zone then
+		b.zone:SetText(zone)
+		b.zone:Show()
+		th = th + 2 + math.max(14, math.ceil(N(T.Try(b.zone, "GetStringHeight")) or 14))
+	else
+		b.zone:Hide()
+	end
+	b:SetHeight(th + 4)
+	b:ClearAllPoints()
+	b:SetPoint("TOPLEFT", v.scroll.content, "TOPLEFT", PAD, -y)
+	b:Show()
+	return y + th + 4 + 8
+end
+
+local function hideBusy(v)
+	if v and v.busy then v.busy:Hide() end
+end
+
 -- for other modules (REFACTOR-MAP section 2): set at the end, when every local holds its final value
 Mod.List = List
 Mod.Range = Range
@@ -302,3 +375,7 @@ Mod.Here = Here
 Mod.drawLine = drawLine
 Mod.hideLine = hideLine
 Mod.serve = serve
+Mod.Busy = Busy
+Mod.busyText = busyText
+Mod.drawBusy = drawBusy
+Mod.hideBusy = hideBusy

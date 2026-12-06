@@ -1,4 +1,4 @@
--- Tests of the arcane fx pack part 2 sheets: soul shard, summon circle, constellation (art only: nothing in the addon loads them yet). Loaded by
+-- Tests of the arcane fx pack part 2 sheets: soul shard, summon circle (the constellation ring left the addon in 2.6.0). Loaded by
 -- tests/run.lua with its helper table T. Each sheet: stated size, power of two, uncompressed 32-bit
 -- TGA with 8 alpha bits, the stated number of frames (cells with something in them, the rest empty),
 -- a fully transparent 2 px gutter round every used cell, and the fake game finds it as addon media.
@@ -12,9 +12,8 @@ local GUTTER = 2
 local GRIDS = {
 	summon = { 1024, 512, 96, 96, 10, 40 },
 	soulshard = { 512, 256, 64, 64, 8, 32 },
-	constellation = { 512, 128, 64, 64, 8, 16 },
 }
-local ORDER = { "summon", "soulshard", "constellation" }
+local ORDER = { "summon", "soulshard" }
 
 local function load(name)
 	local t = T.readFile(MEDIA .. name .. ".tga")
@@ -99,7 +98,7 @@ for _, name in ipairs(ORDER) do
 	end)
 end
 
-test("arcane fx: soul shard, summon circle and constellation stay modest (under 7 MB of TGA)", function()
+test("arcane fx: soul shard and summon circle stay modest (under 7 MB of TGA)", function()
 	local total = 0
 	for _, name in ipairs(ORDER) do total = total + #T.readFile(MEDIA .. name .. ".tga") end
 	ok(total < 7 * 1024 * 1024, "arcane sheets total " .. total .. " bytes")

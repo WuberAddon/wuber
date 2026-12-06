@@ -55,7 +55,7 @@ test("d3 f1 mini: the shard gauge is as tall as its 11 pt words", function()
 	D.UpdateMini()
 	local m = a.W.UI.drive.mini
 	ok(m and m.fuel, "the gauge")
-	eq(m.fuel.num.wuberText, "5 shards", "its words")
+	eq(m.fuel.num.wuberText, "5", "its number (the soul shard is a picture beside it)")
 	eq(m.fuel.num.wuberPx, a.W.Theme.SIZE.caption, "the caption size")
 	ok(m.fuel.num:GetStringHeight() <= m.fuel:GetHeight() + 0.01, "words " .. tostring(m.fuel.num:GetStringHeight()) .. " in a gauge " .. tostring(m.fuel:GetHeight()))
 	T.clean(w)

@@ -46,11 +46,65 @@ local skinButton, skin -- (the look, below)
 -- its size (the slot's docked, WIDTH floating) and its anchors only when it is placed, which is
 -- after the first paint at login and after the words change on docking, so a new place fits them
 -- again (cheap: two labels, only when the place really changed).
+local layoutWords
 local function refit(b)
 	local T = W.Theme
 	if not (T and T.Fit) then return end
 	if b.title then pcall(T.Fit, b.title) end
 	if b.sub then pcall(T.Fit, b.sub) end
+	pcall(layoutWords, b)
+end
+
+-- (text fit, 2.6.0) the sub may take three lines at its own size (a longer sentence in German, French, Spanish,
+-- Portuguese): then the title and the sub are lifted together, centred in the button above its accent, instead of the
+-- sub shrinking or running into the accent. Two lines or fewer: the title just above the middle, the sub under it, as
+-- always. Only the button's own words move (font strings), never the secure button, and only out of a fight.
+local function subLines(b, px)
+	local T, s = W.Theme, b.sub
+	local text = (s.wuberText or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+	local l, r = num(s:GetLeft()), num(s:GetRight())
+	local room = (l and r and r > l) and (r - l) or ((num(b:GetWidth()) or WIDTH) - 36)
+	local margin = (T.FIT and tonumber(T.FIT.margin)) or 1.08
+	local n, cur = 1, ""
+	for word in text:gmatch("%S+") do
+		local try = cur == "" and word or (cur .. " " .. word)
+		if cur ~= "" and T.MeasureText(try, px, s.wuberWeight) * margin > room then n, cur = n + 1, word else cur = try end
+	end
+	return n
+end
+layoutWords = function(b)
+	local T, t, s = W.Theme, b.title, b.sub
+	if not (T and T.DrawnSize and T.Spacing and T.MeasureText and T.Lines and t and s) then return end
+	-- in a fight the words stay where they are; a sub laid in the two-line place gets two lines (the "in combat" in
+	-- front can make a third, which would run into the accent): it shrinks a little instead
+	local fight = type(InCombatLockdown) == "function" and InCombatLockdown()
+	local lines = (fight and (b.wordsAt or 2) == 2) and 2 or 3
+	if s.wuberLines ~= lines then
+		pcall(s.SetMaxLines, s, lines)
+		pcall(T.Lines, s, lines)
+	end
+	if fight then return end
+	local tpx, spx = t.wuberPx or t.wuberBase, s.wuberPx or s.wuberBase
+	local ty, sy = 2, -6
+	local sl = subLines(b, spx)
+	if sl >= 3 then
+		local h = num(b:GetHeight()) or HEIGHT
+		-- (a title allowed two lines keeps word wrap on: the game may wrap it where the estimate saw one line)
+		local tl = (t.wuberWrapped or (t.wuberLines or 1) >= 2) and 2 or 1
+		local th = tl * T.DrawnSize(tpx) + (tl - 1) * T.Spacing(tpx)
+		local total = th + 8 + sl * T.DrawnSize(spx) + (sl - 1) * T.Spacing(spx)
+		local top = math.min(h / 2 - 4, total / 2 + 1.5) -- (1.5 up: the accent takes the bottom 3)
+		ty = math.floor(top - th + 0.5)
+		sy = ty - 8
+	end
+	if b.wordsAt == ty then return end
+	b.wordsAt = ty
+	t:ClearAllPoints()
+	t:SetPoint("BOTTOMLEFT", b, "LEFT", 20, ty)
+	t:SetPoint("BOTTOMRIGHT", b, "RIGHT", -16, ty)
+	s:ClearAllPoints()
+	s:SetPoint("TOPLEFT", b, "LEFT", 20, sy)
+	s:SetPoint("TOPRIGHT", b, "RIGHT", -16, sy)
 end
 
 -- (round 33, HUNT-117) A title that is still too wide at the smallest size (three jobs owed: "Thank Elm,
@@ -74,6 +128,9 @@ local function fitTitle(b)
 			pcall(T.SetFont, t, min, t.wuberWeight)
 		else
 			t.wuberLines = nil
+			-- (2.6.0) one line: no word wrap left on from a two-line title before, or the game wraps a title our
+			-- estimate fits (and IsTruncated never says it is too wide), above the lifted words (layoutWords)
+			pcall(t.SetWordWrap, t, false)
 			pcall(T.SetFont, t, base, t.wuberWeight)
 		end
 		pcall(T.Fit, t)
@@ -81,7 +138,7 @@ local function fitTitle(b)
 	wrapFor(false)
 	local tooWide = t.wuberPx and t.wuberPx <= min and pcall(t.IsTruncated, t) and t:IsTruncated() == true
 	if not tooWide and room then
-		tooWide = T.MeasureText(text, min, t.wuberWeight) * (t.wuberSpare or 1) > room
+		tooWide = T.MeasureText(text, min, t.wuberWeight) > room
 	end
 	if tooWide then wrapFor(true) end
 end
@@ -723,6 +780,7 @@ local function paint(b, plan, combat)
 	local sub = subWords(plan) or ""
 	b.words = sub
 	b.sub:SetText(((combat and not plan.paused) and ("|cffff8080" .. W.L["in combat"] .. "|r  ") or "") .. sub)
+	layoutWords(b)
 	local pulse = (plan.type ~= nil) or plan.color == "alert" or plan.lead ~= nil
 	local TH = W.Theme
 	if TH and TH.ReduceMotion and TH.ReduceMotion() then pulse = false end -- (#305) Reduce motion: the accent stays lit, it does not breathe
@@ -998,23 +1056,23 @@ skinButton = function(b)
 	glow:SetAllPoints(b)
 	glow:SetColorTexture(1, 1, 1, 0.06)
 
-	-- the words: the title just above the middle, the subtitle under it (two lines at most)
+	-- the words: the title just above the middle, the subtitle under it (three lines at most: layoutWords)
 	b.title = text(b, "display", "bold")
 	b.title:SetPoint("BOTTOMLEFT", b, "LEFT", 20, 2)
 	b.title:SetPoint("BOTTOMRIGHT", b, "RIGHT", -16, 2)
 	-- (BRIEF18 3a) 14, not 16: two 12-letter names ("Bartholomewz summons Bartholomewz", crew turns)
 	-- need it; every other state fits well above it
 	b.title.wuberMin = T and T.SIZE and T.SIZE.body or nil
-	b.title.wuberSpare = 1.06 -- (round 13, I18) fitted with spare: the game draws it a touch wider
 	b.sub = text(b, "body", "regular")
-	b.sub.wuberSpare = 1.06
 	b.sub:SetPoint("TOPLEFT", b, "LEFT", 20, -6)
 	b.sub:SetPoint("TOPRIGHT", b, "RIGHT", -16, -6)
 	b.sub:SetTextColor(0.85, 0.82, 0.95)
-	-- two lines at most: a longer text is cut by the game, so T.Fit's check of the game's
-	-- answer (IsTruncated) shrinks it, instead of a third line running into the accent
-	pcall(b.sub.SetMaxLines, b.sub, 2)
-	if T and T.Lines then pcall(T.Lines, b.sub, 2) end
+	-- three lines at most (2.6.0; layoutWords lifts the words for a third): a longer text is cut by the game, so
+	-- T.Fit's check of the game's answer (IsTruncated) shrinks it, instead of a fourth line running into the accent
+	pcall(b.sub.SetMaxLines, b.sub, 3)
+	if T and T.Lines then pcall(T.Lines, b.sub, 3) end
+	-- (text fit group 6) the words are never drawn under body size: the button cannot grow in a fight, so more lines are the only room
+	b.sub.wuberMin = T and T.SIZE and T.SIZE.body or nil
 end
 
 -- docked: the console's hero card is the face; floating: the button's own

@@ -1,6 +1,6 @@
 -- Polestar lesson 19: being a polite sender is written down as numbers.
 -- docs/POLITE-SENDING.md lists every limit on what Wuber sends to other players. This test reads the doc's
--- table and checks each row against the live value (NETK, RK, CX, CL, W.ADVERT_GAP) and against the file it names,
+-- table and checks each row against the live value (NETK, RK, CX, CL, EATS, W.ADVERT_GAP) and against the file it names,
 -- so the doc and the code cannot drift apart. Loaded by tests/run.lua with its helper table T.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
@@ -13,6 +13,10 @@ local function live(W, name)
 	if owner == "RK" then return W.Mod("Net.Raincheck").RK and W.Mod("Net.Raincheck").RK[key] end
 	if owner == "CL" then return W.Clickers and W.Clickers.LIMITS and W.Clickers.LIMITS[key] end
 	if owner == "W" then return W[key] end
+	if owner == "EATS" then -- (Wuber Eats, 2.6.0) the EATS table of Wuber/Eats/Net.lua
+		local m = W.Mod("Eats.Net")
+		return type(m) == "table" and type(m.EATS) == "table" and m.EATS[key] or nil
+	end
 end
 
 local function readAll(path)
@@ -48,6 +52,11 @@ test("polestar 19: every number in docs/POLITE-SENDING.md is the live limit", fu
 		end
 	end
 	ok(rows >= 40, "the doc's table lists the limits (" .. rows .. " rows)")
+	-- (Wuber Eats) every limit of the EATS table has its row
+	for _, k in ipairs({ "BEACON_EVERY", "ANSWER_WAIT", "CANCEL_WAIT", "ORDERS_PER_10MIN", "WAITING_PER_MAGE", "LIVE_ORDERS_PER_BUYER",
+		"POSITION_EVERY", "POSITIONS_PER_ORDER", "PIN_FADE", "PIN_HIDE", "SILENT_MAGES" }) do
+		ok(seen["EATS." .. k], "EATS." .. k .. " has a row in the Wuber Eats section")
+	end
 	T.clean(w)
 end)
 

@@ -17,6 +17,11 @@ Words.TABLE = {
 	{ "Card",    "^tipcard",      12, 12 },
 	{ "Reading", "^whatsnew_list", 150, 150 }, -- the list the pop-up's [See what's new] opens: a page you chose to read (the 20 rewrites, W-20)
 	{ "Card",    "^whatsnew",     12, 12 },
+	-- (2.6.0) the weekly recap: opened (by [See my week] or the Trips tab's Show my week) it is a page you chose to read; the
+	-- pop-up that opens by itself is a card (its title, [See my week], [Not now]), as the What's new card's
+	{ "Reading", "^weekly_list",  150, 150 },
+	{ "Reading", "^weekly_empty", 150, 150 },
+	{ "Card",    "^weekly",       12, 12 },
 	{ "Card",    "^bird",         12, 12 },
 	{ "Card",    "^inflight",     12, 12 },
 	{ "Card",    "^rank_card",    12, 12 },
@@ -38,6 +43,7 @@ Words.TABLE = {
 		{ "Reading", "^help",         150, 190 }, -- unfolded 190 (job 2889: the footer also names the Messages lines you switch on; wraps, never cut); was 156: issue #5, the Help footer now carries the approved auto-reply exception ("...without your click, except the short auto-reply to riders who ask in public (Settings can turn it off).")
 	{ "Reading", "^bug_window",   150, 150 },
 	{ "Reading", "^sheet_",       150, 150 }, -- (job 2525, E) the bug sheet over a page: the sheet is what is read
+	{ "Reading", "^clickers_",    150, 150 }, -- (2.6.0) the Clickers tab: a list of asks you chose to open and read (each row: place, need, age, suggested split)
 	{ "Reading", "^wuber_test",   150, 150 },
 	-- Working: everything else
 	{ "Working", nil,             70, 120 },

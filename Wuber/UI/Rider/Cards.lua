@@ -6,10 +6,12 @@
 --   "To Undercity · No helpers needed", then the state words "Busy · 3 waiting", "Group full", "Usually about 45 sec";
 --   it wraps, the row grows), and at the right the PvP shield when hot, the price in gold (c.price), the heart
 --   (c.heart) and a chevron (c.chevron); the price and the heart stand on the name's line when the name leaves room. A name whose longest word is too wide for the price's column: the price and the heart go under the words (c.priceBox). No crown, badge or Pioneer emblem after the name: their words are in the
---   row's tooltip. buildCard(group) makes the row in that group (a plain frame: in a one-row card of its own);
+--   row's tooltip. (2.6.0 look) A driver with a verified rank has their title medal (c.medal, FX.TitleEmblem, 18 px,
+--   the founder's crest for a founder) right after the name, before the Founder and rank badges (the grey rank chip
+--   c.rankChip stays); cardMarks counts its width on the name's line. buildCard(group) makes the row in that group (a plain frame: in a one-row card of its own, flat: T.FlatCard);
 --   fillCard(c, d, glow, hold) lays the group out again unless hold is true (the caller then calls group:Layout()).
 -- API: UI.IsFav, UI.ToggleFav, UI.HideDriver, UI.HeartButton, UI.DangerOf, UI.DangerLine
--- Internals: applySearch, buildCard, buildSearch, chipFor, fillCard, heartButton, isFav, matches,
+-- Internals: applySearch, buildCard, buildSearch, chipFor, fillCard, heartButton, isFav, matches, medalLook,
 --   updatedText, heardText (driver list: "heard 2 min ago" after 130 s), shieldChip, usualSummon (FEAT-01 b: "about 45 sec" for an open driver with nobody waiting who sends
 --   their average summon; the list card's right-hand line says "Usually about 45 sec", Confirm's grey line ends with it)
 -- Uses: UI.Kit
@@ -36,7 +38,8 @@ local ui = KitMod.ui
 local T = W.Theme
 local A = T.Animate
 -- (design 2) the right end of a driver row: the heart's box, the chevron, the gap between them, the shield's room
-local ROWK = { heart = 21, chev = 12, gap = 4, price = 2, lead = 4, shield = 24, paused = 0.55, initial = "body" }
+-- medal: the title medal after the name (2.6.0 look)
+local ROWK = { heart = 21, chev = 12, gap = 4, price = 2, lead = 4, shield = 24, paused = 0.55, initial = "body", medal = 18 }
 local Try = T.Try
 local UI = W.UI
 
@@ -211,15 +214,17 @@ local function rankLook(c, rank)
 	local n = N(rank)
 	n = (n and n >= 1) and math.floor(n) or nil
 	local title
+	local rung
 	if n and type(W.RankOf) == "function" then
-		local _, t = W.RankOf(n)
-		title = t
+		local r, t = W.RankOf(n)
+		rung, title = r, t
 	end
 	if not (n and title) then
 		if c.rankChip then c.rankChip:Hide() end
-		c.rankTitle, c.rankTipBody = nil, nil
+		c.rankTitle, c.rankTipBody, c.rankRung = nil, nil, nil
 		return
 	end
+	c.rankRung = rung
 	-- (the rank title is an English id from W.RANKS: translated only where drawn)
 	title = W.L[title]
 	local text = title .. " · " .. n
@@ -236,12 +241,29 @@ local function rankLook(c, rank)
 	c.rankChip:Show()
 end
 
+-- (2.6.0 look) the driver's title medal (FX.TitleEmblem, the title art of the Driver rank card) right after the name,
+-- before the Founder and rank badges: only while the driver has a verified rank (rankLook's rung); a founder gets the
+-- founder's crest. Made on first use per row (c.medal); it takes no mouse, so the row still takes the click.
+local function medalLook(c, d)
+	local FXm = W.FX
+	local id = nil
+	if c.rankRung and type(FXm) == "table" and type(FXm.TitleForRung) == "function" then
+		id = FXm.TitleForRung(c.rankRung, d.creator and true or false)
+	end
+	if id and not c.medal and type(FXm.TitleEmblem) == "function" then
+		c.medal = FXm.TitleEmblem(c, ROWK.medal, ROWK.medal)
+	end
+	if c.medal then
+		if id then c.medal:SetTitle(id) else c.medal:Hide() end
+	end
+end
+
 -- A driver in the list (design 2, item 10): one ROW of the drivers' card. parent: the T.RowGroup the row joins
 -- (Home's s.rows); a plain frame gets a one-row card of its own at its top left.
 local function buildCard(parent)
 	local group = parent
 	if type(parent) ~= "table" or type(parent.Row) ~= "function" then
-		group = T.RowGroup(parent, INNER)
+		group = T.FlatCard(T.RowGroup(parent, INNER)) -- (2.6.0 look) flat on the sheet, a 1 px line edge
 		group:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
 		group:SetFrameLevel(parent:GetFrameLevel() + 3)
 	end
@@ -308,8 +330,9 @@ end
 
 -- (design 2) The driver's picture and the Founder badge. The picture is the driver's own badge when they have one
 -- (W.BADGES id, the still icon, made once per row and id), else their initial on the violet-soft disc. No crown and
--- no Pioneer emblem after the name any more (the row's tooltip says both). The Founder badge sits after the name
--- when it fits on the name's line, else under the words (the row grows; nothing is cut).
+-- no Pioneer emblem after the name any more (the row's tooltip says both). The title medal (medalLook), then the
+-- Founder badge and the rank chip sit after the name when they fit on the name's line, else under the words (the row
+-- grows; nothing is cut).
 local function cardMarks(c, d)
 	local av = c.avatar
 	local id = d.badge
@@ -350,13 +373,17 @@ local function cardMarks(c, d)
 	-- column: the price, the heart and the chevron stand together at the row's middle, as wide as they are.
 	local chip = (d.creator and c.royal and c.royal.chip) or nil
 	local rchip = (c.rankChip and c.rankChip:IsShown()) and c.rankChip or nil
+	local medal = (c.medal and c.medal:IsShown()) and c.medal or nil
+	local mw = medal and ROWK.medal + ROWK.gap or 0
 	local block = c.blockW or 0 -- [shield] price, heart
+	-- (the game's own width of the name, in the client's font: Inter's table is too narrow for Korean and Chinese fonts)
 	local tw = math.ceil((N(T.MeasureText(c.titleText, T.ROW.title, "bold")) or 0) * 1.04)
+	if T.poppins == false then tw = math.max(tw, math.ceil((N(T.FitWidth(c.title, c.titleText, T.ROW.title, "bold")) or 0) / T.FIT.margin * 1.04)) end
 	local cw = chip and (N(chip:GetWidth()) or 60) + ROWK.gap or 0
 	local rw = rchip and (N(rchip:GetWidth()) or 60) + ROWK.gap or 0
 	local function roomFor(rightW) return math.max(40, c.group.width - c.textX - (rightW + T.ROW.gap) - T.ROW.pad) end
 	local roomA = roomFor(ROWK.chev)
-	local onLine = tw + ROWK.lead + block <= roomA
+	local onLine = tw + mw + ROWK.lead + block <= roomA -- (the medal stays with the name)
 	-- (#236) the name's longest word is one piece (the row wraps at spaces only): when the price's column would leave it
 	-- less room than it needs, the price and the heart go under the words (the row grows) and the name gets the row
 	local longW = 0
@@ -386,10 +413,19 @@ local function cardMarks(c, d)
 	if c.belowBox then c.belowBox:Hide() end
 	local avail = roomFor(c.rightW) - (onLine and (ROWK.lead + block) or 0)
 	local used = tw
-	local chipBelow, rchipBelow = false, false
+	local chipBelow, rchipBelow, medalBelow = false, false, false
+	if medal then
+		medal:ClearAllPoints()
+		if used + mw <= avail then
+			medal:SetPoint("LEFT", c.title, "LEFT", used + ROWK.gap, 0)
+			used = used + mw
+		else
+			medalBelow = true
+		end
+	end
 	if chip then
 		chip:ClearAllPoints()
-		if used + cw <= avail then
+		if not medalBelow and used + cw <= avail then
 			chip:SetPoint("LEFT", c.title, "LEFT", used + ROWK.gap, 0)
 			used = used + cw
 		else
@@ -398,7 +434,7 @@ local function cardMarks(c, d)
 	end
 	if rchip then
 		rchip:ClearAllPoints()
-		if not chipBelow and used + rw <= avail then
+		if not chipBelow and not medalBelow and used + rw <= avail then
 			if chip then
 				rchip:SetPoint("LEFT", chip, "RIGHT", ROWK.gap, 0)
 			else
@@ -409,6 +445,7 @@ local function cardMarks(c, d)
 		end
 	end
 	local items = {}
+	if medalBelow then items[#items + 1] = medal end
 	if chipBelow then items[#items + 1] = chip end
 	if rchipBelow then items[#items + 1] = rchip end
 	if pbox then items[#items + 1] = pbox end
@@ -600,6 +637,7 @@ local function fillCard(c, d, glow, hold)
 	c.blockW = pw + ROWK.price + ROWK.heart + (c.dangerLevel >= 1 and ROWK.shield or 0)
 	creatorLook(c, d.creator)
 	rankLook(c, d.rank)
+	medalLook(c, d)
 	cardMarks(c, d)
 	c:SetAlpha(c.disabled and ROWK.paused or 1)
 	c.view = d

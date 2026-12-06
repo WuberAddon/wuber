@@ -3,7 +3,8 @@
 --   UI.LayoutCards, per-frame home animation.
 -- (Design 2, items 9 and 10) The drivers are ROWS of one card (s.rows, a T.RowGroup; ui.cards[key] is the driver's
 -- row); the OpenMap line is that card's last row (s.mapHint, with its x). "Your usual" is one flat card without a
--- button. Home has ONE main button (T.MainButton, 12 above the page's bottom), one of: s.main "Ride again · <place> ·
+-- button, with a 1 px accent edge (u.edge) and a pin before its caption (u.pin). (2.6.0 look) The list's cards are flat
+-- (T.FlatCard): filled in the sheet's own "panel" colour with a 1 px "line" edge; "Your usual" is flat too and keeps its accent edge. Home has ONE main button (T.MainButton, 12 above the page's bottom), one of: s.main "Ride again · <place> ·
 -- <price>" while "Your usual" shows (the list's clip then ends above it); s.empty.ping "Ping drivers" on the empty
 -- screen; s.empty.bounty.pin "Pin <price>" while a bounty is being set. Drivers listed and no usual: none. Your
 -- bounty is a plain row (s.bountyChip: coin, "Your bounty: 50s for Gadgetzan", the minutes left, "Take down" as a link).
@@ -165,7 +166,9 @@ local function usualGo(u)
 end
 
 -- (design 2) one flat card: the grey caption, the place, "with <driver>", the price in gold. No button inside it:
--- "Ride again" is Home's main button; the whole card still opens the booking.
+-- "Ride again" is Home's main button; the whole card still opens the booking. (2.6.0 look) A 1 px accent edge (u.edge,
+-- an outline one sublevel under the fill, as the raid card's) that hover and press leave alone, and a small accent pin
+-- (u.pin) before the "Your usual" caption, which moves right to make room.
 local USUAL_H = 80
 local function buildUsual(content)
 	local u = CreateFrame("Button", nil, content)
@@ -175,9 +178,13 @@ local function buildUsual(content)
 	u.under = u
 	u.glow = noGlow() -- (design 1) one flat card colour: no gold halo, no violet gradient
 	u.bg = T.Rounded(u, "card", 16, "BACKGROUND", 0)
+	u.edge = T.Rounded(u, "accent", 17, "BACKGROUND", -1, 1)
+	T.FlatCard(u, u.bg, { edge = false }) -- (2.6.0 look) flat on the sheet ("panel"); the accent edge above is its edge
 	u.kicker = T.Text(u, "caption", "muted", "LEFT", "bold")
-	u.kicker:SetPoint("TOPLEFT", u, "TOPLEFT", 16, -13)
+	u.kicker:SetPoint("TOPLEFT", u, "TOPLEFT", 16 + 14 + 4, -13)
 	u.kicker:SetText(W.L["Your usual"])
+	u.pin = T.Icon(u, "pin", 14, "accent", "OVERLAY")
+	u.pin:SetPoint("RIGHT", u.kicker, "LEFT", -4, 0)
 	u.title = T.Text(u, "heading", "white", "LEFT", "bold")
 	u.title:SetPoint("TOPLEFT", u, "TOPLEFT", 16, -30)
 	u.title:SetWidth(200)
@@ -188,7 +195,7 @@ local function buildUsual(content)
 	u.price:SetPoint("RIGHT", u, "RIGHT", -16, 0)
 	u:RegisterForClicks("LeftButtonUp")
 	safeScript(u, "OnEnter", function(self) self.bg:SetColor("hover") end)
-	safeScript(u, "OnLeave", function(self) self.bg:SetColor("card") end)
+	safeScript(u, "OnLeave", function(self) self.bg:SetColor(self.flatColour, self.flatAlpha) end)
 	T.Press(u, { fill = u.bg })
 	safeScript(u, "OnClick", usualGo)
 	T.Tip(u, W.L["Your usual"], function(self)
@@ -450,7 +457,7 @@ end
 -- (design 2) Your bounty, at the top of the list: a plain row of a card of its own: coin, "Your bounty: 50s for
 -- Gadgetzan", the minutes left under it, and "Take down" as a link (c.close; no x). c.text is the row's title.
 local function buildBountyChip(content)
-	local c = T.RowGroup(content, INNER)
+	local c = T.FlatCard(T.RowGroup(content, INNER)) -- (2.6.0 look) flat on the sheet, a line edge
 	c:SetFrameLevel(content:GetFrameLevel() + 3)
 	local tipBody = function()
 		return W.Lf("Drivers see that you want this place. It ends when you book a ride, a driver starts serving it, you take it down, or after 30 minutes. %s", UI.BOUNTY_NOTE)
@@ -502,6 +509,7 @@ local function buildOwnChip(content)
 	c.text = T.Text(c, "sub", "white", "LEFT", "medium")
 	c.text:SetPoint("LEFT", c, "LEFT", 32, 0)
 	c.text:SetWidth(INNER - 48)
+	T.FitOrWrap(c.text) -- (r33, HUNT-100) shrink first; a line still too long wraps and the chip grows
 	c:RegisterForClicks("LeftButtonUp")
 	T.Press(c, { fill = c.fill })
 	safeScript(c, "OnClick", goDrive)
@@ -689,12 +697,10 @@ local function buildEmpty(parent)
 	f.why:RegisterForClicks("LeftButtonUp")
 	f.why.label = T.Text(f.why, "sub", "glow", "CENTER", "medium")
 	f.why.label:SetPoint("CENTER", f.why, "CENTER", 0, 0)
-	-- (text fit) in another language the words span the button less 10 a side, held by its box (220 at least)
-	if (W.Locale and W.Locale.Active and W.Locale.Active()) then
-		f.why.label:ClearAllPoints()
-		f.why.label:SetPoint("LEFT", f.why, "LEFT", 10, 0)
-		f.why.label:SetPoint("RIGHT", f.why, "RIGHT", -10, 0)
-	end
+	-- (text fit) the words span the button less 10 a side, held by its box (220 at least)
+	f.why.label:ClearAllPoints()
+	f.why.label:SetPoint("LEFT", f.why, "LEFT", 10, 0)
+	f.why.label:SetPoint("RIGHT", f.why, "RIGHT", -10, 0)
 	T.Box(f.why.label, f.why, { min = 220, pad = 20 })
 	f.why.label:SetText(W.L["Why?"])
 	f.why:SetPoint("TOP", f.sub, "BOTTOM", 0, -14)
@@ -851,6 +857,7 @@ local function buildHome(body)
 	s.chips.list = {}
 	s.header = T.Text(sheet, "heading", "white", "LEFT", "bold")
 	s.header:SetPoint("TOPLEFT", sheet, "TOPLEFT", PAD, -110)
+	T.FitOrWrap(s.header)
 	s.count = T.Text(sheet, "sub", "muted", "RIGHT", "regular")
 	s.count:SetPoint("TOPRIGHT", sheet, "TOPRIGHT", -PAD, -114)
 	-- the bell next to the count while a place is searched
@@ -858,13 +865,7 @@ local function buildHome(body)
 	-- Off: the second button (bell). On: the chosen look (violet fill, ink words) and a tick instead of the bell,
 	-- so the state does not rest on colour alone.
 	s.bell = T.Pill(sheet, W.L["Tell me when one opens"], "dark", 214, 30)
-	-- (a longer sentence in another language: the pill is as wide as its words, up to the list's width; English keeps 214)
-	s.bell.wuberW = 214
-	if s.bell.label.wuberBase and type(T.MeasureText) == "function" then
-		local fs = s.bell.label
-		s.bell.wuberW = math.max(214, math.min(INNER, math.ceil((N(T.MeasureText(fs.wuberText or "", fs.wuberBase, fs.wuberWeight)) or 0) * 1.06) + 50))
-		if s.bell.wuberW > 214 then s.bell:SetWidth(s.bell.wuberW) end
-	end
+	-- (a longer sentence: the pill's box makes it as wide as its words, up to the list's width, from 214)
 	s.bell.onFill = T.PillFill(s.bell, "accent", 30, "BACKGROUND", 1)
 	s.bell.onFill:SetShown(false)
 	s.bell.icon = T.Icon(s.bell, "bell", 14, "white", "OVERLAY")
@@ -875,8 +876,9 @@ local function buildHome(body)
 	s.bell.label:ClearAllPoints()
 	s.bell.label:SetPoint("LEFT", s.bell, "LEFT", 34, 0)
 	s.bell.label:SetPoint("RIGHT", s.bell, "RIGHT", -14, 0)
-	s.bell.label.wuberRoom = s.bell.wuberW - 48
-	T.Fit(s.bell.label) -- the room is narrower than the pill fitted it to: fit again (the words stay whole)
+	-- the words sit 34 in and 14 from the right: the box grows the pill from 214 to its words, inside the list's width (324)
+	T.Box(s.bell.label, s.bell, { min = 214, pad = 48, max = 324 })
+	T.Fit(s.bell.label)
 	function s.bell.SetOn(self, on)
 		self.watching = on and true or false
 		self.onFill:SetShown(self.watching)
@@ -921,7 +923,7 @@ local function buildHome(body)
 	s.empty.bounty = buildBounty(s.empty)
 
 	-- (design 2, item 10) the drivers: rows of ONE card (UI.LayoutCards fills and orders them)
-	s.rows = T.RowGroup(content, INNER)
+	s.rows = T.FlatCard(T.RowGroup(content, INNER)) -- (2.6.0 look) flat on the sheet ("panel"), a 1 px line edge
 	s.rows:SetFrameLevel(content:GetFrameLevel() + 3)
 	s.rows:Hide()
 	-- without OpenMap: a line until its x is clicked (W.db.openMapHint); Settings has the OpenMap row for later.
@@ -1031,7 +1033,6 @@ local function buildHome(body)
 		-- still too long wraps, so "Drivers to Feathermoon Stronghold" never draws over "0 open · 1 online"
 		local countW = showCount and (N(T.TextWidth(s.count)) or 0) or 0
 		s.header:SetWidth(math.max(120, INNER - countW - 8))
-		UI.FitOrWrap(s.header)
 		UI.FillPlaceChips(s, all)
 		-- "Your usual" first, when that driver is online and no search is on
 		local ud, udest = nil, nil
@@ -1048,11 +1049,16 @@ local function buildHome(body)
 		if s.header.wuberWrapped or drawnLines >= 2 then
 			-- the heading's second line is its drawn size and the line spacing: follow it, not a fixed 18
 			local lines = math.max(2, N(s.header.wuberLines) or 2, drawnLines)
-			local extra = math.max(18, (lines - 1) * (T.DrawnSize("heading") + T.Spacing("heading")))
+			-- (2.6.0, text fit F5) its real lines at its drawn size (a heading that shrank first is shorter), no typed floor of 18
+			-- (a /reload with an older file list has no Theme/Stack.lua: the heading's lines at its drawn size, by hand)
+			local headH = T.TextHeight and T.TextHeight(s.header, lines)
+				or (lines * T.DrawnSize("heading") + (lines - 1) * T.Spacing("heading"))
+			local oneH = T.TextHeight and T.TextHeight(s.header, 1) or T.DrawnSize("heading")
+			local extra = math.ceil(headH - oneH)
 			if ud then
 				-- "Your usual" is on top and the view ends above the main button: the first line of the list takes 8 under the
 				-- heading's last line (not 15), or the list bar's hint line crosses the view's bottom edge by 7 (esES)
-				local headBottom = 110 + lines * T.DrawnSize("heading") + (lines - 1) * T.Spacing("heading")
+				local headBottom = 110 + headH
 				extra = math.max(0, math.ceil(headBottom + 8 - (LIST_TOP + UI.LIST_PAD)))
 			end
 			s.listTop = s.listTop + extra
@@ -1097,7 +1103,6 @@ local function buildHome(body)
 		local oc = s.ownChip
 		if own and #list > 0 then
 			oc.text:SetText(ownYoure(own.state) .. " · " .. ownSummary(own))
-			UI.FitOrWrap(oc.text) -- (r33, HUNT-100) shrink first; a line still too long wraps and the chip grows
 			local tall = oc.text.wuberWrapped == true
 			oc:SetHeight(tall and 44 or 28) -- (design 3) two lines at the sub size: 44, on the grid
 			oc.fill:SetHeight(tall and 44 or 28)
@@ -1117,6 +1122,7 @@ local function buildHome(body)
 		else
 			rc:Hide()
 		end
+		if type(W.Eats) == "table" and type(W.Eats.HomeSlot) == "function" then local eh, ec = W.Eats.HomeSlot(content, INNER, PAD, s.listTop) s.listTop = s.listTop + (tonumber(eh) or 0) if ec then s.emptyUnder = ec end end -- (2.6.0) the Wuber Eats card
 		if ud then
 			u.key = ud.key
 			u.title:SetText(W.PlaceLabel(udest))
@@ -1486,7 +1492,7 @@ local function buildGroupFinder(s)
 	if s.gfRows or not s.content then return end
 	local gfw = W.GroupFinder and W.GroupFinder.DRAFT_WORDS or {}
 	local content = s.content
-	s.gfRows = T.RowGroup(content, INNER)
+	s.gfRows = T.FlatCard(T.RowGroup(content, INNER))
 	s.gfRows:SetFrameLevel(content:GetFrameLevel() + 3)
 	s.gfRows:Hide()
 	s.gfSearch = s.gfRows:Row({ icon = "signal", title = gfw.searchButton or "", tip = false,
@@ -1547,7 +1553,7 @@ end
 function UI.LayoutCards(s, list)
 	local group = s.rows
 	if not group then
-		group = T.RowGroup(s.content, INNER)
+		group = T.FlatCard(T.RowGroup(s.content, INNER))
 		s.rows = group
 	end
 	local want = {}

@@ -136,7 +136,6 @@ MANUAL.login_paused = "The layout check starts a new game window whose font arri
 MANUAL.login_drive = "The layout check opens the window on the Drive tab while the font is still loading and looks again when it arrives (25 s after login). "
 	.. "The Auto check runs in a game that has been up for a while, so the loading moment cannot be made again; a_font and a_ruler (see login_paused) only see the finished font. "
 	.. "Stays a hand step: log in fresh, open Wuber on the Drive tab at once, and watch the page until the font arrives."
-
 L.AutoLayoutKit = { NO_UNFOLD = NO_UNFOLD, screen = screen, tourScreen = tourScreen, runOf = runOf, hookOf = hookOf, hookIf = hookIf, timing = timing,
 	haveMods = haveMods, haveTour = haveTour, gate = gate, undo = undo, realOf = realOf }
 
@@ -534,7 +533,8 @@ screen({ id = "confirm_dial_zeppelin", side = "rider", unfold = true,
 		local fs = dial.verdict
 		local said = fs.wuberText or ""
 		if not said:find("costs nothing, about", 1, true) then return "the verdict is: " .. said end
-		if ((dial.extra or 0) > 0) ~= (fs.wuberWrapped == true) then
+		-- (text fit) dial.drop: the verdict moved under the side lines, room that is not a verdict line
+				if ((dial.extra or 0) - (dial.drop or 0) > 0) ~= (fs.wuberWrapped == true) then
 			return "the verdict at " .. tostring(fs.wuberPx) .. " px has room for the wrong number of lines (extra "
 				.. tostring(dial.extra) .. "): " .. said
 		end
@@ -596,6 +596,9 @@ local function rowCheck(rows, want)
 			if not (r.btn and r.btn:IsShown()) then return "no Add anyway button on the row" end
 			-- whole, inside the row and clear of the button (the frame edges, in screen units)
 			local sb, rb, sr, bl = r.sub:GetBottom(), r:GetBottom(), r.sub:GetRight(), r.btn:GetLeft()
+			-- (a button on a line of its own, under the words, is clear of the line whatever its left edge)
+			local bt = r.btn:GetTop()
+			if bt and sb and bt <= sb + 0.5 then bl = nil end
 			if sb and rb and sb < rb then return "the line runs below its row (" .. sb .. " < " .. rb .. ")" end
 			if sr and bl and sr > bl then return "the line reaches the button (" .. sr .. " > " .. bl .. ")" end
 			if r.sub.IsTruncated and r.sub:IsTruncated() then return "the line is cut" end
@@ -1043,7 +1046,12 @@ do
 		if not w.UI.TabsHidden() then return "the tab bar is not hidden on the ride page" end
 		if settled and ui.tabbar:IsShown() and (ui.tabbar:GetAlpha() or 1) > 0.01 and ui.barP ~= 1 then return "the tab bar still shows" end
 		if not (s.back and s.back:IsVisible()) then return "the ride page has no back chevron" end
-		if settled then
+		-- (2.6.0 look) the pay look's status bar sits in the pay card under the tip row, not at the foot
+		if settled and s.mode == "pay" then
+			if not (s.pay:IsVisible() and s.action:GetBottom() >= s.pay:GetBottom() and s.action:GetTop() <= s.pay:GetTop()) then
+				return "the status bar is not in the pay card"
+			end
+		elseif settled then
 			local foot = s.action:GetBottom() - ui.win:GetBottom()
 			if math.abs(foot - w.Theme.MAIN.foot) > 1 then return "the main button is not at the phone's foot: " .. tostring(foot) end
 		end

@@ -4,9 +4,10 @@
 -- API: W.NetTick
 -- Internals: (none)
 -- Uses: Net.Base, Net.Community, Net.Beacons, Net.Requests, Net.Rides, Net.Favourites, Net.Discovery
--- Later: Net.Bounty (tick), Net.GroupRoute (tick), FX.Moments (markRestored), FX.Emblem (W.EmblemHeard: the Q ping's field 2)
+-- Later: Net.Bounty (tick), Net.GroupRoute (tick), FX.Moments (markRestored), FX.Emblem (W.EmblemHeard: the Q ping's
+--   field 2), Net.BusyZones (W.BusyZones.Heard: a Q from a rider)
 -- Events: listens On CHAT_MSG_ADDON, On CHAT_MSG_WHISPER, On CHAT_MSG_CHANNEL_NOTICE, On
---   CHAT_MSG_CHANNEL_NOTICE_USER (a password on the channel), On CHANNEL_UI_UPDATE, On (loop over several events), login; fires COMMUNITY, DRIVERS
+--   CHAT_MSG_CHANNEL_NOTICE_USER (a password on the channel), On CHANNEL_UI_UPDATE, On ZONE_CHANGED_NEW_AREA, On (loop over several events), login; fires COMMUNITY, DRIVERS
 -- Standalone: no
 -- Test: tests/net/inbox_test.lua
 -- From: Net.lua 4479-4664 (Wuber 2.2.1)
@@ -25,7 +26,7 @@ local RidesMod = W.Mod("Net.Rides")
 local FavouritesMod = W.Mod("Net.Favourites")
 local DiscoveryMod = W.Mod("Net.Discovery")
 local CHANNEL_KINDS, WHISPER_TOO, addFilters, address, fb = BaseMod.CHANNEL_KINDS, BaseMod.WHISPER_TOO, BaseMod.addFilters, BaseMod.address, BaseMod.fb
-local hasChannels, hideChannel, isOurChannel, myKey, now = BaseMod.hasChannels, BaseMod.hideChannel, BaseMod.isOurChannel, BaseMod.myKey, BaseMod.now
+local joinReady, hideChannel, isOurChannel, myKey, now = BaseMod.joinReady, BaseMod.hideChannel, BaseMod.isOurChannel, BaseMod.myKey, BaseMod.now
 local netHandler = BaseMod.netHandler
 local CX, comm = CommunityMod.CX, CommunityMod.comm
 local heardBeacon, heardPing, heardWhisperPing, impl, tickBeacon = BeaconsMod.heardBeacon, BeaconsMod.heardPing, BeaconsMod.heardWhisperPing, BeaconsMod.impl, BeaconsMod.tickBeacon
@@ -94,6 +95,8 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 	elseif kind == "Q" then
 		-- 2.3.2: field 2 "0" hides a listed Pioneer's emblem (FX.Emblem; it can never give one)
 		if W.EmblemHeard then W.Safe("emblem", W.EmblemHeard, key, f[2]) end
+		-- 2.6.0: a rider asking for a driver (Net.BusyZones: the Drive page's busy-zone line; a Q names no place)
+		if W.BusyZones then W.Safe("busy zones", W.BusyZones.Heard, key) end
 		if chan == "CHANNEL" then
 			heardPing(viaComm)
 		else
@@ -185,6 +188,10 @@ W.On("CHANNEL_UI_UPDATE", function()
 	if W.loggedIn then W.CheckChannel(false) end
 	if comm.state == "member" and comm.startAt and now() >= comm.startAt then W.CommunityCheck() end
 end)
+-- (Trade comes in on entering a city: keep ours after it)
+W.On("ZONE_CHANGED_NEW_AREA", function()
+	if W.loggedIn then W.CheckChannel(false) end
+end)
 
 -- The community's own events (each skipped by a client that doesn't know it).
 for _, event in ipairs({ "CLUB_ADDED", "CLUB_REMOVED", "CLUB_STREAMS_LOADED", "CLUB_STREAM_ADDED", "CLUB_STREAM_REMOVED",
@@ -235,14 +242,15 @@ W.OnLogin(function()
 	if W.OnNetwork() then
 		W.CheckChannel(false) -- after a /reload: still in it, beacon at once
 	else
-		-- join once the game's own channels are in (so they keep /1 and /2), or after 10 s
+		-- join once the game's own channels are in (so they keep /1 and /2), or after a minute without
+		-- any (Net.Base joinReady)
 		local waited, started = 0, false
 		local ticker
 		ticker = W.Every(1, function()
 			if started then return end
 			waited = waited + 1
 			-- (6 s matches the timing proven in game; joining earlier can fail silently)
-			if W.OnNetwork() or (hasChannels() and waited >= 6) or waited >= 10 then
+			if W.OnNetwork() or (waited >= 6 and joinReady()) then
 				started = true
 				if ticker and ticker.Cancel then pcall(ticker.Cancel, ticker) end
 				W.CheckChannel(true)

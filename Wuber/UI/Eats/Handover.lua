@@ -1,0 +1,324 @@
+-- Module: UI.Eats.Handover
+-- Purpose: Wuber Eats (2.6.0), the hand-over on screen. The Mage's console (console.handover, Eats.DrawHandover): the
+--   by-hand line "Right-click %s's portrait, then Trade.", a tick per ordered row the trade window can read, Open trade
+--   on proven builds only (design U6: shown only when Eats.TradeOpenable(), lit when the target is the order's buyer,
+--   "Get close first" while the range is not plainly known (U5), InitiateTrade only inside the button's own click,
+--   through W.Try("trade-open")), and the refused trade (U8: "The game refused the trade", Try again / Cancel). The
+--   buyer's strip under the order status (Eats.DrawStrip): "Type %s" with the fee and "I got it" while the order is
+--   on its way; after a delivery this client saw, the stars (1-5, an optional tag) and "Order again". Every line wraps
+--   (T.Para) and every button is a full-width T.Pill; every button refuses in combat ("After combat").
+-- API: Eats.DrawHandover, Eats.DrawStrip, Eats.HANDOVER_WORDS
+-- Internals: WORDS, TAG_WORDS, GAP, READY, WAIT, made, plainCall, refresh, mageOrder, targetIsBuyer, inRange, put, pill, buildMage,
+--   openClick, buildStrip, starRow, paintStars, againWhy
+-- Uses: Eats.Core, Eats.Switch, Eats.Net, Eats.Order, Eats.Handover
+-- Later: UI.Eats.Console (calls Eats.DrawHandover for console.handover), UI.Eats.Shop (calls Eats.DrawStrip under the
+--   buyer's status)
+-- Events: listens PLAYER_TARGET_CHANGED, PLAYER_REGEN_ENABLED; fires (none)
+-- Standalone: no
+-- Test: tests/eats/stars_test.lua
+-- From: new in Wuber 2.6.0
+--
+local _, W = ...
+local Eats = W.Mod("Eats.Core")
+local Mod = W.Module("UI.Eats.Handover", { "Eats.Core", "Eats.Switch", "Eats.Net", "Eats.Order", "Eats.Handover" })
+if not Eats.ENABLED then return end
+local T = W.Theme
+
+local GAP = 8
+local made = {} -- every Mage hand-over and buyer strip made (their combat notes go when combat ends)
+local READY = "|TInterface\\RaidFrame\\ReadyCheck-Ready:0|t " -- a ticked row (the game's own ready-check tick)
+local WAIT = "|TInterface\\RaidFrame\\ReadyCheck-Waiting:0|t " -- a row not in the trade yet
+
+local WORDS = W.LWords(function() return {
+	open = W.L["Open trade"], -- drawn on a full-width T.Pill (T.Box: grows, then wraps)
+	close = W.L["Get close first"], -- drawn by a T.Para line (wraps; the console grows)
+	refused = W.L["The game refused the trade"], -- drawn by a T.Para line (wraps; the console grows)
+	got = W.L["I got it"], -- drawn on a full-width T.Pill (T.Box: grows, then wraps)
+	prompt = W.L["Rate your delivery"], -- drawn by a T.Para line (wraps; the card grows)
+	tap = W.L["Tap a star"], -- drawn by a T.Para line (wraps; the card grows)
+	thanks = W.L["Thanks for rating"], -- drawn by a T.Para line (wraps; the card grows)
+	again = W.L["Order again"], -- drawn on a full-width T.Pill (T.Box: grows, then wraps)
+	combat = W.L["After combat"], -- drawn by a T.Para line (wraps; the card or console grows)
+} end)
+-- the rating's optional tags (Eats.TAGS: the t message's tag id)
+local TAG_WORDS = W.LWords(function() return {
+	[1] = W.L["Quick delivery"], -- drawn on a full-width T.Pill (T.Box: grows, then wraps)
+	[2] = W.L["Friendly Mage"], -- drawn on a full-width T.Pill (T.Box: grows, then wraps)
+} end)
+Eats.HANDOVER_WORDS = WORDS
+
+-- the Mage's accepted order the hand-over is about (the oldest one), else nil
+local function mageOrder()
+	for _, o in ipairs(Eats.Offers()) do
+		if o.state == "accepted" then return o end
+	end
+	return nil
+end
+
+local function plainCall(name, ...)
+	local f = W.Plain(rawget(_G, name))
+	if type(f) ~= "function" then return nil end
+	local ok, a, b = pcall(f, ...)
+	if not ok then return nil end
+	return W.Plain(a), W.Plain(b)
+end
+
+-- the target is the order's buyer (the name the game gives, as a key)
+local function targetIsBuyer(o)
+	local name, realm = plainCall("UnitName", "target")
+	if type(name) ~= "string" or name == "" then return false end
+	if type(realm) == "string" and realm ~= "" then name = name .. "-" .. realm end
+	return W.Key(name) == o.buyer
+end
+
+-- in trade range, plainly (an error, nil or a secret value is "not known": design U5)
+local function inRange()
+	return plainCall("CheckInteractDistance", "target", 2) == true
+end
+
+-- a line (text: a string) or a frame (text: true) under the last one inside parent (x 0), or hidden; returns the y below
+local function put(parent, f, text, y)
+	if not text or text == "" then
+		f:Hide()
+		return y
+	end
+	f:ClearAllPoints()
+	f:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, -y)
+	local h
+	if type(text) == "string" then
+		f:SetPoint("TOPRIGHT", parent, "TOPRIGHT", 0, -y) -- (both sides: the line wraps inside its parent)
+		h = f:SetPara(text)
+	else
+		h = tonumber((f:GetHeight())) or 0
+	end
+	f:Show()
+	return y + h + GAP
+end
+
+local function pill(parent, inner, text, style, where, fn)
+	local b = T.Pill(parent, text, style or "dark", inner, 36)
+	b:SetScript("OnClick", function() Eats.Safe(where, fn) end)
+	T.Tip(b, text)
+	b:Hide()
+	return b
+end
+
+local function refresh()
+	if type(Eats.RefreshConsole) == "function" then Eats.RefreshConsole() end
+	if type(Eats.RefreshCard) == "function" then Eats.RefreshCard() end
+end
+
+---------------------------------------------------------------------------
+-- The Mage (console.handover)
+---------------------------------------------------------------------------
+
+-- the Open trade click (the Mage's own): the only place Eats calls InitiateTrade, and only on a proven build
+local function openClick(h)
+	if W.InCombat() then
+		h.note = WORDS.combat
+		refresh()
+		return
+	end
+	h.note = nil
+	local o = mageOrder()
+	if not (o and Eats.TradeOpenable() and targetIsBuyer(o)) then
+		refresh()
+		return
+	end
+	W.Try("trade-open", InitiateTrade, "target")
+	refresh()
+end
+
+local function buildMage(holder, inner)
+	local h = { inner = inner, ticks = {} }
+	h.byHand = T.Para(holder, "sub", "white", inner)
+	for i = 1, Eats.EATS.MAX_STACKS do h.ticks[i] = T.Para(holder, "sub", "muted", inner) end
+	h.open = pill(holder, inner, WORDS.open, "violet", "open-trade", function() openClick(h) end)
+	h.close = T.Para(holder, "sub", "muted", inner)
+	h.refused = T.Para(holder, "sub", "white", inner, "medium")
+	local ow = Eats.ORDER_WORDS
+	h.again = pill(holder, inner, ow.tryAgain, "dark", "refused-again", function()
+		if W.InCombat() then h.note = WORDS.combat elseif h.id then Eats.ClearRefused(h.id) end
+		refresh()
+	end)
+	h.cancel = pill(holder, inner, ow.cancel, "dark", "refused-cancel", function()
+		if W.InCombat() then h.note = WORDS.combat elseif h.id then Eats.ClearRefused(h.id) Eats.CancelOrder(h.id, "c") end
+		refresh()
+	end)
+	h.note = nil
+	h.noteLine = T.Para(holder, "sub", "muted", inner)
+	holder.wuberHandover = h
+	made[#made + 1] = h
+	return h
+end
+
+-- Eats.DrawHandover(holder, inner): the hand-over of the Mage's accepted order in console.handover (shown and sized
+-- here), hidden when there is none
+function Eats.DrawHandover(holder, inner)
+	if type(holder) ~= "table" then return end
+	local h = holder.wuberHandover or buildMage(holder, tonumber(inner) or 300)
+	local o = Eats.IsOn() and mageOrder() or nil
+	if not o then
+		h.id, h.lit = nil, false
+		holder:Hide()
+		return
+	end
+	h.id = o.id
+	local y = 0
+	y = put(holder, h.byHand, Eats.ByHandText(o), y)
+	local ticks = Eats.TradeTicks(o.id)
+	for i, fs in ipairs(h.ticks) do
+		local r = o.rows[i]
+		y = put(holder, fs, (ticks and r) and ((ticks[i] and READY or WAIT) .. Eats.RowsText({ r })) or nil, y)
+	end
+	local openable = Eats.TradeOpenable()
+	h.lit = openable and targetIsBuyer(o) or false
+	if openable then
+		h.open:SetStyle(h.lit and "violet" or "dark")
+		h.open:SetAlpha(h.lit and 1 or 0.6)
+	end
+	y = put(holder, h.open, openable, y)
+	y = put(holder, h.close, (h.lit and not inRange()) and WORDS.close or nil, y)
+	local refused = Eats.Refused(o.id)
+	y = put(holder, h.refused, refused and WORDS.refused or nil, y)
+	y = put(holder, h.again, refused, y)
+	y = put(holder, h.cancel, refused, y)
+	y = put(holder, h.noteLine, h.note, y)
+	holder:SetHeight(math.max(1, y - GAP))
+	holder:Show()
+end
+
+---------------------------------------------------------------------------
+-- The buyer (the strip under the order status)
+---------------------------------------------------------------------------
+
+local function paintStars(s, n)
+	for i, st in ipairs(s.stars) do
+		st.fill:SetShown(i <= n)
+		st.outline:SetShown(i > n)
+	end
+end
+
+local function starRow(s, inner)
+	local row = CreateFrame("Frame", nil, s)
+	row:SetSize(inner, 40)
+	s.stars = {}
+	for i = 1, 5 do
+		local st = CreateFrame("Button", nil, row)
+		st:SetSize(38, 38)
+		st:SetPoint("TOPLEFT", row, "TOPLEFT", (i - 1) * 42, -1)
+		st.fill = T.Icon(st, "star", 30, "glow", "ARTWORK")
+		st.fill:SetPoint("CENTER", st, "CENTER")
+		st.outline = T.Icon(st, "star_outline", 30, "muted", "ARTWORK")
+		st.outline:SetPoint("CENTER", st, "CENTER")
+		st.fill:Hide()
+		st:RegisterForClicks("LeftButtonUp")
+		st:SetScript("OnClick", function() Eats.Safe("eats-star", function()
+			if W.InCombat() then s.note = WORDS.combat refresh() return end
+			if s.id then Eats.Rate(s.id, i, s.tag) end
+			refresh()
+		end) end)
+		T.Tip(st, W.Plural(i, "%d star", "%d stars"))
+		s.stars[i] = st
+	end
+	row:Hide()
+	return row
+end
+
+-- the line for a refused Order again (Eats.PlaceOrder's why), in the order sheet's own words
+local function againWhy(why, secs)
+	if why == "combat" then return WORDS.combat end
+	if why == "live" then return W.L["You already have an order"] end -- drawn by a T.Para line (wraps; the card grows)
+	if why == "wait" then return W.Lf("Wait %d s before ordering again", tonumber(secs) or 30) end -- drawn by a T.Para line (wraps)
+	if why == "limit" then return W.L["Too many orders. Try again in a few minutes."] end -- drawn by a T.Para line (wraps)
+	if why == "zone" then return W.L["The game didn't say which zone you're in"] end -- drawn by a T.Para line (wraps)
+	if why == "mage" then return W.L["That Mage isn't delivering any more"] end -- drawn by a T.Para line (wraps)
+	return nil
+end
+
+local function buildStrip(holder, inner)
+	local s = CreateFrame("Frame", nil, holder)
+	s:SetSize(inner, 1)
+	s.typeLine = T.Para(s, "body", "white", inner, "medium")
+	s.got = pill(s, inner, WORDS.got, "violet", "eats-got", function()
+		if W.InCombat() then s.note = WORDS.combat elseif s.id then s.note = nil Eats.GotIt(s.id) end
+		refresh()
+	end)
+	s.prompt = T.Para(s, "body", "white", inner, "medium")
+	s.tap = T.Para(s, "caption", "muted", inner)
+	s.tags = {}
+	for _, tag in ipairs(Eats.TAGS) do
+		s.tags[tag] = pill(s, inner, TAG_WORDS[tag] or "", "dark", "eats-tag", function()
+			if W.InCombat() then s.note = WORDS.combat else s.tag = (s.tag ~= tag) and tag or nil end
+			refresh()
+		end)
+	end
+	s.row = starRow(s, inner)
+	s.again = pill(s, inner, WORDS.again, "violet", "eats-again", function()
+		if W.InCombat() then s.note = WORDS.combat refresh() return end
+		local o = s.id and Eats.Order(s.id)
+		if not o then return end
+		local id, why, secs = Eats.PlaceOrder(o.mage, o.rows)
+		s.note = (not id) and againWhy(why, secs) or nil
+		refresh()
+	end)
+	s.noteLine = T.Para(s, "sub", "muted", inner)
+	s:Hide()
+	holder.wuberStrip = s
+	made[#made + 1] = s
+	return s
+end
+
+-- Eats.DrawStrip(holder, o, y) -> the y below the strip: the buyer's hand-over strip for the order o (Eats.Order's
+-- copy) placed at y inside holder; o nil (or nothing to show) hides it and returns y
+function Eats.DrawStrip(holder, o, y)
+	if type(holder) ~= "table" then return y end
+	local s = holder.wuberStrip or buildStrip(holder, tonumber((holder:GetWidth())) or 300)
+	y = tonumber(y) or 0
+	if type(o) ~= "table" or o.role ~= "buyer" or not Eats.IsOn() then
+		s:Hide()
+		return y
+	end
+	if s.id ~= o.id then s.id, s.tag, s.note = o.id, nil, nil end
+	local yy = 0
+	local rated = Eats.Rated(o.id)
+	if o.state == "accepted" then
+		yy = put(s, s.typeLine, Eats.ByHandText(o), yy)
+		yy = put(s, s.got, true, yy)
+	else
+		s.typeLine:Hide()
+		s.got:Hide()
+	end
+	local stars = o.state == "delivered" and Eats.Seen(o.id) ~= nil
+	yy = put(s, s.prompt, stars and (rated and WORDS.thanks or WORDS.prompt) or nil, yy)
+	for _, tag in ipairs(Eats.TAGS) do
+		local b = s.tags[tag]
+		if stars and not rated then b:SetStyle(s.tag == tag and "violet" or "dark") end
+		yy = put(s, b, stars and not rated, yy)
+	end
+	yy = put(s, s.tap, (stars and not rated) and WORDS.tap or nil, yy)
+	if stars then paintStars(s, rated or 0) end
+	yy = put(s, s.row, stars, yy)
+	yy = put(s, s.again, stars, yy)
+	yy = put(s, s.noteLine, s.note, yy)
+	if yy <= 0 then
+		s:Hide()
+		return y
+	end
+	s:ClearAllPoints()
+	s:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -y)
+	s:SetHeight(yy - GAP)
+	s:Show()
+	return y + yy
+end
+
+W.On("PLAYER_TARGET_CHANGED", function()
+	if Eats.IsOn() and mageOrder() and type(Eats.RefreshConsole) == "function" then Eats.RefreshConsole() end
+end)
+W.On("PLAYER_REGEN_ENABLED", function()
+	local any = false
+	for _, x in ipairs(made) do
+		if x.note == WORDS.combat then x.note, any = nil, true end
+	end
+	if any and Eats.IsOn() then Eats.Safe("handover-combat", refresh) end
+end)

@@ -3,7 +3,8 @@
 -- (reason = ...), and the few known problems that show only when the tour is cut short by --screen (it then starts at another screen
 -- and reaches another state), which the known list cannot hold because the full pass never sees them (known = ...).
 -- The known problems of the full pass (real, not fixed yet) are on the text fit gate's known list, tests/locale/fit_known.lua: keyed by
--- language, shot and the label's source line, and a listed line that passes fails the run, so that list only shrinks. The entries the
+-- language, shot and the label's source line, and a listed line that passes fails the run, so that list only shrinks (tests/look260/f6_english_fit_test.lua holds the most it may ever
+-- hold). A line is never added there to turn a gate green. The entries the
 -- first sweep of the language simulation wrote here (4 Dec 2026) moved there, measured with the languages pass's margin.
 return {
 	{ locale = "zhCN", kind = "under", what = "^Home%.lua:%d+%(Tokens%.lua%) label \".*\"$", detail = "^partly under Home%.lua:%d+%(Forms%.lua%) tag \".*\"",

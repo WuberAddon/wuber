@@ -422,7 +422,7 @@ local function tour(w, c, steps, site)
 					if target then
 						res.reached[#res.reached + 1] = id(step[1], e)
 						pcall(c.click, c, target)
-					elseif (site[f] or ""):find("Driver/Build.lua:580", 1, true) then
+					elseif f.what == "crew" or f.what == "messages" or f.what == "blocked" then -- (the console's rows, v.links: by what they open, not by a source line)
 						-- WATCH ITEM: the console rows Crew, Messages and Blocked must be reachable with no sheet open; not skipped,
 						-- so an unreachable one keeps failing the walk (a real addon bug, not a test gap)
 						io.stderr:write("WATCH ", id(step[1], e), " ", why, "\n")

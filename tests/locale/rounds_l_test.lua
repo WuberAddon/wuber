@@ -135,10 +135,11 @@ test("rounds l 3: a milestone's name is never cut in another language, folded an
 		local en = medalsProbe(nil, narrow)
 		local tag = narrow and "folded" or "unfolded"
 		eq(en.wide, not narrow, "English " .. tag .. ": the page")
-		eq(en.cols or (narrow and 4 or 3), narrow and 4 or 3, "English " .. tag .. ": the columns, as before")
+		-- (2.6.0, text fit group 6) English goes through the same rule: the columns the longest word allows (never fewer than two)
+		ok((en.cols or 0) >= 2 and (en.cols or 0) <= (narrow and 4 or 3) + 1, "English " .. tag .. ": the columns (" .. tostring(en.cols) .. ")")
 		for _, c in ipairs(en.cells) do
-			eq(c.w, 81, "English " .. tag .. ": a cell's width, as before (" .. c.text .. ")")
-			eq(c.room, 75, "English " .. tag .. ": a name's width, as before (" .. c.text .. ")")
+			ok(c.word <= c.room, "English " .. tag .. ": the longest word of " .. c.text .. " (" .. math.floor(c.word) .. ") fits its name's width (" .. c.room .. ")")
+			eq(c.room, c.w - 6, "English " .. tag .. ": a name's width is its cell less 6 (" .. c.text .. ")")
 		end
 		for _, loc in ipairs({ "deDE", "esES", "ruRU" }) do
 			local p = medalsProbe(loc, narrow)

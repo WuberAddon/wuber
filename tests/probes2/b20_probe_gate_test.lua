@@ -124,6 +124,7 @@ local function loadCoverage()
 		["Show sellers heard in chat (preview)"] = { "heardSellers" },
 		["Share drivers with my guild and group"] = { "groupShare" },
 		["Show the Clickers board"] = { "clickersBoard" }, -- (2.5.0) Clickers wanted
+		["Wuber Eats: on/off"] = { "eatsOff" }, -- (2.6.0) Wuber Eats' saved switch
 		["Hidden drivers"] = { "hidden" },
 		["Auto-accept my driver's invite"] = { "autoAccept" },
 		["Leave the group after the ride"] = { "autoLeave" },
@@ -145,6 +146,8 @@ local function loadCoverage()
 		["Regulars: percent off"] = { "drive.regularsOff" },
 		["Pause driving when I am away, in an instance or on a flight"] = { "drive.autoPause" },
 		["Keep driving with clickers offline"] = { "drive.clickersOffline" }, -- (2.5.1) power users
+		["Favourite drivers online"] = { "favOnline" }, -- (2.6.0) the favourite driver online toast
+		["Weekly recap"] = { "weeklyRecap" }, -- (2.6.0) the weekly recap card
 		["Chat channels"] = { "drive.watchChannels", "drive.adChannels" },
 		["Request words"] = { "drive.keywords" },
 		["How whispers leave"] = { "drive.whisperMode" },

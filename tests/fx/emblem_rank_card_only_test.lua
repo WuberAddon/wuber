@@ -1,6 +1,7 @@
--- The driver title emblem (FX.TitleForRung's book in title_emblems, the constellation ring behind it) shows on the
--- Driver side panel's rank card ("Your title") and on no other screen: not by the Earnings page title, not on Trips,
--- not on the Azeroth Wrapped card (the maintainer: at the top right of the window it got in the way).
+-- The driver title emblem (FX.TitleForRung's book in title_emblems, alone since 2.6.0: no ring behind it) shows on the
+-- Driver side panel's rank card ("Your title") and, since the 2.6.0 look, as the small medal after a ranked driver's name
+-- on the Ride tab's driver cards (the maintainer's newer decision); on no other screen: not by the Earnings page title,
+-- not on Trips, not on the Azeroth Wrapped card (the maintainer: at the top right of the window it got in the way).
 -- The fake game draws the card only on the unfolded console (the side pane), so the test unfolds it (client.wide).
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
@@ -22,7 +23,7 @@ local function emblemsUnder(root)
 	return found
 end
 
-test("fx.emblem rank card only: the title emblem is on the rank card and on no other screen", function()
+test("fx.emblem rank card only: the title emblem is on the rank card (and Ride driver cards) and on no other screen", function()
 	local w = T.newWorld()
 	local a = T.driver(w, T.ANITA, { spot = "Undercity" })
 	w:advance(15)
@@ -62,18 +63,31 @@ test("fx.emblem rank card only: the title emblem is on the rank card and on no o
 		end
 		return nil
 	end
-	local all = emblemsUnder(a.env.UIParent)
+	-- (2.6.0 look) a Ride driver card's title medal (a row of W.UI.state.cards) is allowed and not counted
+	local rideCards = W.UI.state and W.UI.state.cards or {}
+	local function rideCardOf(f)
+		local p = f
+		while p do
+			for _, row in pairs(rideCards) do if row == p then return p end end
+			p = type(p.GetParent) == "function" and p:GetParent() or nil
+		end
+		return nil
+	end
+	local all = {}
+	for _, f in ipairs(emblemsUnder(a.env.UIParent)) do
+		if not (tostring(f.name):find("^title_") and rideCardOf(f)) then all[#all + 1] = f end
+	end
 	local titles = 0
 	for _, f in ipairs(all) do
 		if tostring(f.name):find("^title_") then titles = titles + 1 end
-		ok(rankCardOf(f), "a title emblem or ring outside the rank card (" .. tostring(f.name) .. ")")
+		ok(rankCardOf(f), "a title emblem or ring outside the rank card and the Ride driver cards (" .. tostring(f.name) .. ")")
 	end
 	ok(W.Driver.Wide("console"), "setup: the console is unfolded, so the side pane draws the rank card")
-	-- a drawn rank card shows its emblem and its ring
+	-- a drawn rank card shows its emblem, and no ring behind it (2.6.0)
 	local rings = 0
 	for _, f in ipairs(all) do if f.name == "constellation" then rings = rings + 1 end end
 	eq(titles, 1, "the rank card draws one title emblem")
-	eq(rings, 1, "and one constellation ring behind it")
+	eq(rings, 0, "and no constellation ring (removed in 2.6.0)")
 	local cards = 0
 	for _, f in ipairs(all) do if rankCardOf(f) then cards = cards + 1 end end
 	eq(cards, #all, "every title emblem and ring found is on a rank card (" .. titles .. " title emblems)")

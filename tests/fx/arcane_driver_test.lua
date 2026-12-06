@@ -1,6 +1,6 @@
 -- The arcane fx pack on the driver's screens: every book the driver side uses is registered and lies inside its
 -- sheet, and each driver-side effect (the summoning circle and the landing flourish on a rider's row, the title emblem
--- with its ring) stands still or is not drawn with effects off or Reduce motion on, and moves on Full.
+-- alone since 2.6.0) stands still or is not drawn with effects off or Reduce motion on, and moves on Full.
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
@@ -8,7 +8,7 @@ local test, eq, ok = T.test, T.eq, T.ok
 -- book -> sheet, as the driver side uses them
 local DRIVER_BOOKS = {
 	summon_build = "summon", summon_loop = "summon", dimensional_rift = "dimensional_rift", wisp_swarm = "wisp_swarm",
-	hourglass = "hourglass", soulshard = "soulshard", portal_key = "portal_key", constellation = "constellation",
+	hourglass = "hourglass", soulshard = "soulshard", portal_key = "portal_key",
 	title_learner = "title_emblems", title_cabbie = "title_emblems", title_black_cab = "title_emblems",
 	title_chauffeur = "title_emblems", title_knowledge = "title_emblems", title_founder = "title_emblems",
 }
@@ -79,7 +79,7 @@ test("fx.arcane driver: the row circle, the landing flourish and the title emble
 		local e0 = host.emblem and host.emblem.pos
 		w:advance(0.6)
 		eq(host.emblem and host.emblem.pos, e0, how .. ": the title emblem holds still")
-		ok(not (host.ring and host.ring.tex:IsShown()), how .. ": the constellation ring is not drawn")
+		eq(host.ring, nil, how .. ": no ring behind the emblem (removed in 2.6.0)")
 		eq(FX.Stats().live, 0, how .. ": nothing moves")
 		host:Hide()
 		r:Hide()
@@ -142,13 +142,12 @@ test("fx.arcane driver: placement - the shard, the wisps, the row accents and th
 		local v = D.ui.console
 		ok(v.hero.shard == nil, how .. ": no crystal on the hero card any more")
 		local g = v.status.fuel
-		ok(g.crystal and g.crystalBox:IsShown(), how .. ": the crystal shows beside the count (a Warlock, open)")
-		eq(g.crystal:GetParent(), g.crystalBox, how .. ": the crystal turns in its box")
-		ok(g.crystalBox:DoesClipChildren(), how .. ": the box clips")
-		inside(g.crystalBox, g, how .. ": the crystal's box in the shard gauge")
+		ok(g.crystal and g.crystal:IsShown(), how .. ": the shard picture shows beside the count (a Warlock, open)")
+		eq(g.crystal:GetParent(), g, how .. ": the picture is a plain texture of the gauge (no effects box, nothing turns)")
+		inside(g.crystal, g, how .. ": the picture in the shard gauge")
 		inside(g, v.status, how .. ": the shard gauge in the status strip")
-		ok(g.crystalBox:GetLeft() >= g.num:GetLeft() + 4, how .. ": the crystal after the count")
-		ok(g.crystalBox:GetRight() + 2 <= v.fare:GetLeft(), how .. ": a clear gap before the place chip")
+		ok(g.crystal:GetLeft() >= g.num:GetLeft() + 4, how .. ": the picture after the count")
+		ok(g.crystal:GetRight() + 2 <= v.fare:GetLeft(), how .. ": a clear gap before the place chip")
 		ok(g.num:GetLeft() > v.status.dot:GetRight(), how .. ": the count clear of the status dot")
 		local s = v.status
 		ok(s.wisps and s.wisps:IsShown(), how .. ": the wisps show while open")
@@ -157,16 +156,16 @@ test("fx.arcane driver: placement - the shard, the wisps, the row accents and th
 		inside(s.wispBox, s, how .. ": the wisps' box in the status strip")
 		ok(s.wispBox:GetRight() <= s.word:GetLeft() + 0.01, how .. ": the wisps stop before the status word")
 	end
-	-- paused: no crystal, and the gauge gives its room back; open again: it is back beside the count
+	-- paused: the picture is the count's label, so it stays and the gauge keeps its room
 	local g = D.ui.console.status.fuel
 	local wOpen = g:GetWidth()
 	W.Drive.SetPaused(true)
 	D.RefreshNow()
-	ok(not g.crystalBox:IsShown() and g:GetWidth() < wOpen, "paused: the crystal hides and its room goes")
+	ok(g.crystal:IsShown() and g:GetWidth() == wOpen, "paused: the picture stays and the gauge keeps its width")
 	W.Drive.SetPaused(false)
 	D.RefreshNow()
-	ok(g.crystalBox:IsShown(), "open again: the crystal is back")
-	-- the mini console's gauge (the same D.FuelGauge): the crystal inside it, in the panel
+	ok(g.crystal:IsShown(), "open again: the picture is there")
+	-- the mini console's gauge (the same D.FuelGauge): the picture inside it, in the panel
 	local panel = a.env.CreateFrame("Frame", nil, a.env.UIParent)
 	panel:SetSize(240, 40)
 	panel:SetPoint("CENTER")
@@ -174,8 +173,8 @@ test("fx.arcane driver: placement - the shard, the wisps, the row accents and th
 	local mg = D.FuelGauge(panel, 24, 16, "caption")
 	D.PaintFuel(mg)
 	mg:SetPoint("CENTER", panel, "TOPLEFT", 120, -20)
-	ok(mg.crystal and mg.crystalBox:IsShown(), "mini: the crystal beside its count")
-	inside(mg.crystalBox, mg, "mini: the crystal's box in the gauge")
+	ok(mg.crystal and mg.crystal:IsShown(), "mini: the picture beside its count")
+	inside(mg.crystal, mg, "mini: the picture in the gauge")
 	inside(mg, panel, "mini: the gauge in the panel")
 	-- a rider's row: the circle and the portal key in a box that clips them to the row
 	local parent = a.env.CreateFrame("Frame", nil, a.env.UIParent)

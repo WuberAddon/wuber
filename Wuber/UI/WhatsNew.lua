@@ -89,6 +89,12 @@ notes["2.5.3"] = {
 	W.L["Wuber now asks your guild and group, in hidden messages, which drivers they know. Settings, Riding, \"Share drivers with my guild and group\" turns it off."],
 	W.L["Exit the game completely and start it again once: this update adds new files."],
 }
+notes["2.6.0"] = {
+	title = W.L["What's new in Wuber 2.6"],
+	W.L["A new flat look for every badge, title and medal, and a Trophy shelf on Trips that shows how to earn the ones you don't have yet."],
+	W.L["Wuber Eats: Mages can deliver conjured water and food to other Wuber players for a small fee."],
+	W.L["Exit the game completely and start it again once: this update adds new files."],
+}
 notes["2.4.2"] = notes["2.4.3"] -- the same card for a 2.4.2 build (no new words; 2.4.3 only fixes and polishes)
 end)
 
@@ -219,13 +225,14 @@ local function frameRect(f)
 end
 
 -- Wuber's own top-level windows that can be up with the card; it keeps K.GAP clear of every one that shows
-local WINDOWS = { "WuberFrame", "WuberDriveButton", "WuberDriveMini", "WuberInFlight" }
+local WINDOWS = { "WuberFrame", "WuberDriveButton", "WuberDriveMini", "WuberInFlight", "WuberWeeklyCard" } -- (2.6.0) and the weekly recap card (UI.Weekly)
 
-local function shownRects()
+local function shownRects(skip)
 	local rects = {}
 	for _, name in ipairs(WINDOWS) do
 		local f = rawget(_G, name)
-		if type(f) == "table" and type(f.IsShown) == "function" and f:IsShown() then
+		-- (2.6.0) never the card being placed: the weekly card, placed again while up (See my week), would else dodge itself
+		if f ~= skip and type(f) == "table" and type(f.IsShown) == "function" and f:IsShown() then
 			local l, r, t, b = frameRect(f)
 			if l then rects[#rects + 1] = { l, r, t, b } end
 		end
@@ -244,7 +251,7 @@ local function placeBeside(c, w, h, topY)
 		c:SetPoint("TOP", UIParent, "TOP", 0, topY)
 		return true
 	end
-	local rects = shownRects()
+	local rects = shownRects(c)
 	local top = sh + topY
 	local tries = { { (sw - w) / 2, top } }
 	for _, r in ipairs(rects) do

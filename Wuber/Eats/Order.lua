@@ -1,0 +1,490 @@
+-- Module: Eats.Order
+-- Purpose: Wuber Eats (2.6.0): one order on both sides, as a state machine over the o a d x messages of Eats.Net. The
+--   buyer orders from a Mage it heard (Eats.PlaceOrder: the o message carries the zone's map id only, never a position),
+--   the Mage sees the offer (Eats.Offers) and accepts or declines; no answer in EATS.ANSWER_WAIT is "No answer from this
+--   Mage"; either side cancels (x); Eats switched off on either side cancels politely; the limits of EATS (one live order
+--   per buyer, CANCEL_WAIT after the buyer's own cancel, ORDERS_PER_10MIN, WAITING_PER_MAGE) and the "Orders aren't
+--   getting through" line after SILENT_MAGES silent Mages (design U2: nothing is ever resent). The stock of an accepted
+--   order is set aside (Eats.Reserved). The can't-reach choices are the Mage's only (Eats.CantReachChoices): Try again,
+--   Hand over to another Mage, Cancel. Nothing ever asks the buyer to move.
+-- API: Eats.PlaceOrder, Eats.AcceptOrder, Eats.DeclineOrder, Eats.CancelOrder, Eats.Order, Eats.MyOrder, Eats.Offers,
+--   Eats.MarkDelivered, Eats.Silent, Eats.SilentText, Eats.StatusText, Eats.OfferText, Eats.RowsText, Eats.Reserved,
+--   Eats.CantReachChoices, Eats.BUYER_WORDS, Eats.ORDER_WORDS
+-- Internals: WORDS, BUYER_KEYS, LIVE, orders, sent, silent, silentN, lastCancelAt, answered, newId, clock, copy, live,
+--   isLive, prune, finish, myZone, zoneName, polite, answerUnknown, needStacks, haveStock, heardO, heardA, heardD, heardX,
+--   heardOther, timeoutAnswer, timeoutOrder, eatsOff
+-- Uses: Eats.Core, Eats.Switch, Eats.Items, Eats.Net, Eats.Mage
+-- Later: UI.Eats.Shop (the buyer's list, sheet and status; the Mage's offers), Eats.Handover (MarkDelivered),
+--   Eats.Track (positions after "accepted", stop on "ended"), Eats.Titles (listens for "delivered")
+-- Events: listens Listen EATS; fires EATS ("order": any order changed; "offer", id: a new offer for the Mage;
+--   "accepted", id; "ended", id, why; "delivered", id, how; "silent")
+-- Standalone: no
+-- Test: tests/eats/order_flow_test.lua
+-- From: new in Wuber 2.6.0
+--
+-- THE CONTRACT for later Eats work (E4 hand-over, E5 positions and titles):
+--   Eats.Order(id) -> a copy of the order, or nil: { id, role ("buyer" | "mage"), buyer (key), mage (key), buyerName,
+--     mageName, rows ({ { item = id | "w" | "f", stacks } }), fee (copper), map (the buyer's zone map id), state,
+--     at, acceptedAt (GetTime() of the accept, nil before) }.
+--     state: "waiting" or "accepted" (live), else ended: "declined", "busy", "stock", "noanswer", "cancelled" (the
+--     buyer's own cancel), "mcancel" (the Mage cancelled), "bcancel" (the buyer cancelled, seen by the Mage), "off",
+--     "reach", "handover", "timeout", "delivered".
+--   W.Fire("EATS", "accepted", id) on both sides when the order is accepted.
+--   W.Fire("EATS", "ended", id, why) on both sides once, when a live order ends (why = its end state, "delivered" too).
+--   Eats.MarkDelivered(id, how) -> true once per accepted order id: state "delivered", W.Fire("EATS", "delivered", id,
+--     how), then "ended". false for an unknown id, an order not accepted, or a second call.
+-- Orders live in memory only: nothing about an order is saved. After a /reload an open order is not restored; the next
+-- message the other side sends about it is answered with a cancel (x c), so that side ends it with its usual line.
+local _, W = ...
+local Eats = W.Mod("Eats.Core")
+local Mod = W.Module("Eats.Order", { "Eats.Core", "Eats.Switch", "Eats.Items", "Eats.Net", "Eats.Mage" })
+if not Eats.ENABLED then return end
+local EATS = Eats.EATS
+
+Eats.TUNE.orderMax = 1800  -- an accepted order ends by itself after this many seconds ("The order ran out of time")
+Eats.TUNE.stackSize = 20   -- conjured food and water stack to 20 (design section 1)
+Eats.TUNE.answeredMax = 20 -- unknown order ids answered with a cancel, at most this many remembered
+Eats.TUNE.forget = 600     -- an ended order is forgotten this many seconds after it ended
+
+-- every line the buyer can see about an order (the never-move rule: tests/eats/never_move_test.lua reads BUYER_KEYS)
+local WORDS = W.LWords(function() return {
+	noanswer = W.L["No answer from this Mage"], -- drawn by the card's T.Para status line (wraps; the card grows)
+	silent = W.L["Orders aren't getting through on this client"], -- drawn by a T.Para line (wraps; the card grows)
+	off = W.L["Your Mage switched Eats off"], -- drawn by the card's T.Para status line (wraps; the card grows)
+	cancelled = W.L["Order cancelled"], -- drawn by the card's T.Para status line (wraps; the card grows)
+	mcancel = W.L["Your Mage cancelled the order"], -- drawn by the card's T.Para status line (wraps; the card grows)
+	reach = W.L["Your Mage couldn't reach you. The order ended."], -- drawn by the card's T.Para status line (wraps; the card grows)
+	handover = W.L["Your Mage handed the order back. Choose another Mage."], -- drawn by the card's T.Para status line (wraps; the card grows)
+	timeout = W.L["The order ran out of time"], -- drawn by a T.Para status line (wraps; the card or console grows)
+	delivered = W.L["Delivered"], -- drawn by a T.Para status line (wraps; the card or console grows)
+	bcancel = W.L["The buyer cancelled the order"], -- drawn by the console's T.Para offer line (wraps; the console grows)
+	mageAccepted = W.L["Accepted. The buyer is waiting for you."], -- drawn by the console's T.Para offer line (wraps)
+	tryAgain = W.L["Try again"], -- drawn on a full-width T.Pill (T.Box: grows, then wraps)
+	handOver = W.L["Hand over to another Mage"], -- drawn on a full-width T.Pill (T.Box: grows, then wraps)
+	cancel = W.L["Cancel"], -- drawn on a full-width T.Pill (T.Box: grows, then wraps)
+} end)
+Eats.ORDER_WORDS = WORDS
+
+-- the English keys of every buyer line (the order lines above, the card's and the shop's), for the never-move test
+local BUYER_KEYS = { "No answer from this Mage", "Orders aren't getting through on this client",
+	"Your Mage switched Eats off", "Order cancelled", "Your Mage cancelled the order",
+	"Your Mage couldn't reach you. The order ended.", "Your Mage handed the order back. Choose another Mage.",
+	"The order ran out of time", "Delivered", "Waiting for %s to answer", "%s accepted. Your Mage is on the way.",
+	"%s declined the order", "%s is busy right now", "%s is out of stock", "Thirsty? A Mage can bring it.",
+	"%d Mage delivering", "%d Mages delivering", "No Mages are delivering right now", "In your zone", "Rank %d",
+	"Your Mage comes to you. Your spot is shared with them until the order ends.", "Up to 6 stacks (one trade)",
+	"Add a stack", "Take a stack off", "Order", "Back", "Cancel", "After combat", "You already have an order",
+	"Wait %d s before ordering again", "Too many orders. Try again in a few minutes.",
+	"The game didn't say which zone you're in", "That Mage isn't delivering any more", "Details",
+	"Deliver as a Mage" }
+Eats.BUYER_WORDS = BUYER_KEYS
+
+local LIVE = { waiting = true, accepted = true }
+local orders = {}           -- id -> order (both roles; memory only)
+local sent = {}             -- GetTime() of each order this buyer sent (the 10-minute limit)
+local silent, silentN = {}, 0 -- Mage keys that never answered this session, and how many
+local lastCancelAt = nil    -- GetTime() of the buyer's own last cancel
+local answered, answeredN = {}, 0 -- unknown ids already answered with a cancel
+
+local function clock() return W.Num(GetTime and GetTime()) or 0 end
+local function isLive(o) return o ~= nil and LIVE[o.state] == true end
+
+-- ended orders are forgotten after Eats.TUNE.forget seconds (memory only; the buyer's latest one stays for the status)
+local function prune()
+	local t, latest = W.Num(GetTime and GetTime()) or 0, nil
+	for _, o in pairs(orders) do if o.role == "buyer" and (not latest or o.at > latest.at) then latest = o end end
+	for id, o in pairs(orders) do
+		if not LIVE[o.state] and o ~= latest and t - (o.endedAt or o.at) > Eats.TUNE.forget then orders[id] = nil end
+	end
+end
+
+-- six random letters and digits (the wire's order id)
+local function newId()
+	local chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
+	for _ = 1, 10 do
+		local out = {}
+		for i = 1, 6 do
+			local k = math.random(1, #chars)
+			out[i] = chars:sub(k, k)
+		end
+		local id = table.concat(out)
+		if not orders[id] then return id end
+	end
+	return nil
+end
+
+local function copy(o)
+	if not o then return nil end
+	local rows = {}
+	for i, r in ipairs(o.rows or {}) do rows[i] = { item = r.item, stacks = r.stacks } end
+	return { id = o.id, role = o.role, buyer = o.buyer, mage = o.mage, buyerName = o.buyerName, mageName = o.mageName,
+		rows = rows, fee = o.fee, map = o.map, state = o.state, at = o.at, acceptedAt = o.acceptedAt }
+end
+
+function Eats.Order(id)
+	return copy(orders[W.Plain(id) or ""])
+end
+
+-- a live order ends: its state, then EATS "ended" once (and "order" for the screens)
+local function finish(o, why)
+	if not isLive(o) then return end
+	o.state = why
+	o.endedAt = clock()
+	W.Fire("EATS", "ended", o.id, why)
+	W.Fire("EATS", "order")
+end
+
+-- the cancel that goes even while Eats is switching off (Eats.Send refuses then): the same x message, the same outbox
+local function polite(target, id, why)
+	if Eats.broken or not target then return false end
+	return W.SendTo(target, "O", "x", Eats.PROTO, id, why) == true
+end
+
+-- this client's zone map id (nil when the game does not say)
+local function myZone()
+	local ok, m = pcall(W.MyPosition)
+	m = ok and W.Plain(m) or nil
+	return type(m) == "number" and m >= 1 and m <= 99999 and math.floor(m) or nil
+end
+
+-- the game's name of a zone (C_Map.GetMapInfo needs no keys), else nil
+function Mod.zoneName(map)
+	local cm = W.Plain(rawget(_G, "C_Map"))
+	local f = type(cm) == "table" and W.Plain(cm.GetMapInfo) or nil
+	if type(f) ~= "function" or not map then return nil end
+	local ok, info = pcall(f, map)
+	info = ok and W.Plain(info) or nil
+	local name = type(info) == "table" and W.Plain(info.name) or nil
+	return type(name) == "string" and name ~= "" and name or nil
+end
+
+-- how many stacks of each kind the rows ask for
+local function needStacks(rows)
+	local need = { water = 0, food = 0 }
+	for _, r in ipairs(rows or {}) do
+		local kind = (r.item == "w" and "water") or (r.item == "f" and "food") or Eats.IsConjured(r.item)
+		if kind then need[kind] = need[kind] + r.stacks end
+	end
+	return need
+end
+
+-- Eats.Reserved(kind) -> the items set aside for accepted orders (the Mage's side)
+function Eats.Reserved(kind)
+	local n = 0
+	for _, o in pairs(orders) do
+		if o.role == "mage" and o.state == "accepted" then n = n + (needStacks(o.rows)[kind] or 0) * Eats.TUNE.stackSize end
+	end
+	return n
+end
+
+-- the Mage has the rows in the bags (less what is set aside), or ready by hand (design U1)
+local function haveStock(rows)
+	local s = Eats.Stock()
+	local need = needStacks(rows)
+	for kind, stacks in pairs(need) do
+		if stacks > 0 then
+			if s.byHand then
+				if not Eats.Ready(kind) then return false end
+			elseif (s[kind] or 0) - Eats.Reserved(kind) < stacks * Eats.TUNE.stackSize then
+				return false
+			end
+		end
+	end
+	return true
+end
+
+-- a message about an order this client does not know (a /reload lost it): answered once with a cancel
+local function answerUnknown(id, sender)
+	if answered[id] or answeredN >= Eats.TUNE.answeredMax then return end
+	answered[id], answeredN = true, answeredN + 1
+	Eats.Send(sender.name, "x", { id = id, why = "c" })
+end
+
+---------------------------------------------------------------------------
+-- The buyer
+---------------------------------------------------------------------------
+
+local function courier(key)
+	for _, c in ipairs(Eats.Couriers()) do if c.key == key then return c end end
+	return nil
+end
+
+-- the buyer's live order, else nil
+local function live()
+	for _, o in pairs(orders) do if o.role == "buyer" and isLive(o) then return o end end
+	return nil
+end
+
+local function timeoutAnswer(id)
+	local o = orders[id]
+	if not (o and o.state == "waiting") then return end
+	if o.role == "buyer" then
+		Eats.Send(o.mageName, "x", { id = id, why = "t" })
+		if not silent[o.mage] then
+			silent[o.mage], silentN = true, silentN + 1
+			if silentN == EATS.SILENT_MAGES then W.Fire("EATS", "silent") end
+		end
+		finish(o, "noanswer")
+	else
+		finish(o, "noanswer") -- (the Mage's offer goes quietly: the buyer's own timer says so on the buyer's side)
+	end
+end
+
+local function timeoutOrder(id)
+	local o = orders[id]
+	if not (o and o.state == "accepted") then return end
+	local who = o.role == "buyer" and o.mageName or o.buyerName
+	Eats.Send(who, "x", { id = id, why = "t" })
+	finish(o, "timeout")
+end
+
+-- Eats.PlaceOrder(mageKey, rows) -> id, or nil and why: "off", "combat", "mage" (not a courier heard now), "rows"
+-- (none, a bad row, over EATS.MAX_STACKS), "live" (one live order already), "wait" (and the seconds left after a
+-- cancel), "limit" (EATS.ORDERS_PER_10MIN), "zone" (the game does not say the zone), "send"
+function Eats.PlaceOrder(mageKey, rows)
+	if not Eats.IsOn() then return nil, "off" end
+	if W.InCombat() then return nil, "combat" end
+	local c = courier(mageKey)
+	if not c then return nil, "mage" end
+	local clean, total = {}, 0
+	for _, r in ipairs(type(rows) == "table" and rows or {}) do
+		local n = tonumber(r.stacks)
+		if n and n >= 1 then
+			clean[#clean + 1] = { item = r.item, stacks = math.floor(n) }
+			total = total + math.floor(n)
+		end
+	end
+	if #clean == 0 or total > EATS.MAX_STACKS then return nil, "rows" end
+	if live() then return nil, "live" end
+	local t = clock()
+	if lastCancelAt and t - lastCancelAt < EATS.CANCEL_WAIT then return nil, "wait", math.ceil(EATS.CANCEL_WAIT - (t - lastCancelAt)) end
+	local recent = {}
+	for _, at in ipairs(sent) do if t - at < 600 then recent[#recent + 1] = at end end
+	sent = recent
+	if #sent >= EATS.ORDERS_PER_10MIN then return nil, "limit" end
+	local map = myZone()
+	if not map then return nil, "zone" end
+	prune()
+	local id = newId()
+	if not id or not Eats.Send(c.name, "o", { id = id, map = map, rows = clean }) then return nil, "send" end
+	sent[#sent + 1] = t
+	orders[id] = { id = id, role = "buyer", buyer = W.Key(W.Me()), mage = c.key, buyerName = W.Me(), mageName = c.name,
+		rows = clean, fee = c.fee, map = map, state = "waiting", at = t }
+	W.After(EATS.ANSWER_WAIT, function() Eats.Safe("order-answer", timeoutAnswer, id) end)
+	W.Fire("EATS", "order")
+	return id
+end
+
+-- the buyer's latest order (live, else the last that ended), for the status
+function Eats.MyOrder()
+	local best = nil
+	for _, o in pairs(orders) do
+		if o.role == "buyer" and (not best or o.at > best.at) then best = o end
+	end
+	return copy(best)
+end
+
+function Eats.Silent() return silentN >= EATS.SILENT_MAGES end
+function Eats.SilentText() return Eats.Silent() and WORDS.silent or nil end
+
+---------------------------------------------------------------------------
+-- The Mage
+---------------------------------------------------------------------------
+
+-- Eats.Offers() -> the Mage's live orders (waiting and accepted), oldest first (copies)
+function Eats.Offers()
+	local out = {}
+	for _, o in pairs(orders) do if o.role == "mage" and isLive(o) then out[#out + 1] = copy(o) end end
+	table.sort(out, function(a, b)
+		if a.at ~= b.at then return a.at < b.at end
+		return a.id < b.id
+	end)
+	return out
+end
+
+-- Eats.AcceptOrder(id) -> true; false for an order that is not a waiting offer, in combat, or when Eats is off
+function Eats.AcceptOrder(id)
+	local o = orders[id]
+	if not (o and o.role == "mage" and o.state == "waiting") or W.InCombat() or not Eats.IsOn() then return false end
+	if not haveStock(o.rows) then
+		Eats.Send(o.buyerName, "d", { id = id, why = "s" })
+		finish(o, "stock")
+		return false
+	end
+	if not Eats.Send(o.buyerName, "a", { id = id }) then return false end
+	o.state, o.acceptedAt = "accepted", clock()
+	W.After(Eats.TUNE.orderMax, function() Eats.Safe("order-max", timeoutOrder, id) end)
+	W.Fire("EATS", "accepted", id)
+	W.Fire("EATS", "order")
+	return true
+end
+
+function Eats.DeclineOrder(id)
+	local o = orders[id]
+	if not (o and o.role == "mage" and o.state == "waiting") or W.InCombat() then return false end
+	Eats.Send(o.buyerName, "d", { id = id, why = "d" })
+	finish(o, "declined")
+	return true
+end
+
+-- the Mage's can't-reach choices (rule 1: the Mage decides; nothing tells the buyer to move); nil for a buyer
+function Eats.CantReachChoices()
+	if not Eats.IsMage() then return nil end
+	return { WORDS.tryAgain, WORDS.handOver, WORDS.cancel }
+end
+
+-- Eats.CancelOrder(id[, why]) -> true when a live order ended. The buyer cancels ("c"; the 30 s wait starts); the Mage
+-- cancels with "c", "r" (cannot reach) or "h" (handed over).
+function Eats.CancelOrder(id, why)
+	local o = orders[W.Plain(id) or ""]
+	if not isLive(o) or W.InCombat() then return false end
+	if o.role == "buyer" then
+		Eats.Send(o.mageName, "x", { id = o.id, why = "c" })
+		lastCancelAt = clock()
+		finish(o, "cancelled")
+		return true
+	end
+	why = (why == "r" or why == "h") and why or "c"
+	Eats.Send(o.buyerName, "x", { id = o.id, why = why })
+	finish(o, why == "r" and "reach" or (why == "h" and "handover" or "mcancel"))
+	return true
+end
+
+function Eats.MarkDelivered(id, how)
+	local o = orders[W.Plain(id) or ""]
+	if not (o and o.state == "accepted") then return false end
+	o.state, o.endedAt = "delivered", clock()
+	W.Fire("EATS", "delivered", o.id, how)
+	W.Fire("EATS", "ended", o.id, "delivered")
+	W.Fire("EATS", "order")
+	return true
+end
+
+---------------------------------------------------------------------------
+-- What was heard (Eats.Net checked the message; sender as the game reported it)
+---------------------------------------------------------------------------
+
+-- the Mage: an order
+local function heardO(msg, sender)
+	if not (Eats.SignedUp() and sender.key) then return end -- (not a courier: silence, never an answer)
+	if orders[msg.id] then return end
+	prune()
+	if not Eats.Delivering() then Eats.Send(sender.name, "d", { id = msg.id, why = "b" }) return end
+	local waiting = 0
+	for _, o in pairs(orders) do
+		if o.role == "mage" and isLive(o) then
+			if o.buyer == sender.key then Eats.Send(sender.name, "d", { id = msg.id, why = "b" }) return end
+			if o.state == "waiting" then waiting = waiting + 1 end
+		end
+	end
+	if waiting >= EATS.WAITING_PER_MAGE then Eats.Send(sender.name, "d", { id = msg.id, why = "f" }) return end
+	if not haveStock(msg.rows) then Eats.Send(sender.name, "d", { id = msg.id, why = "s" }) return end
+	orders[msg.id] = { id = msg.id, role = "mage", buyer = sender.key, mage = W.Key(W.Me()), buyerName = sender.name,
+		mageName = W.Me(), rows = msg.rows, fee = Eats.Fee(), map = msg.map, state = "waiting", at = clock() }
+	W.After(EATS.ANSWER_WAIT, function() Eats.Safe("offer-answer", timeoutAnswer, msg.id) end)
+	W.Print(W.Lf("%s ordered food or water. Open Wuber to answer.", tostring(sender.name)))
+	W.Fire("EATS", "offer", msg.id)
+	W.Fire("EATS", "order")
+end
+
+-- the buyer: accepted
+local function heardA(msg, sender)
+	local o = orders[msg.id]
+	if not o then answerUnknown(msg.id, sender) return end
+	if o.role ~= "buyer" or o.mage ~= sender.key then return end
+	if o.state ~= "waiting" then
+		-- (accepted too late: the order already ended here; the Mage hears so once)
+		if not o.toldLate then
+			o.toldLate = true
+			Eats.Send(sender.name, "x", { id = o.id, why = o.state == "noanswer" and "t" or "c" })
+		end
+		return
+	end
+	o.state, o.acceptedAt = "accepted", clock()
+	W.After(Eats.TUNE.orderMax, function() Eats.Safe("order-max", timeoutOrder, o.id) end)
+	W.Fire("EATS", "accepted", o.id)
+	W.Fire("EATS", "order")
+end
+
+-- the buyer: declined
+local DECLINED = { b = "busy", f = "busy", n = "noanswer", s = "stock", d = "declined" }
+local function heardD(msg, sender)
+	local o = orders[msg.id]
+	if not (o and o.role == "buyer" and o.mage == sender.key and o.state == "waiting") then return end
+	finish(o, DECLINED[msg.why] or "declined")
+end
+
+-- either side: cancelled by the other one
+local BY_MAGE = { c = "mcancel", o = "off", r = "reach", h = "handover", t = "timeout" }
+local function heardX(msg, sender)
+	local o = orders[msg.id]
+	if not isLive(o) then return end
+	if o.role == "buyer" and o.mage == sender.key then
+		finish(o, BY_MAGE[msg.why] or "mcancel")
+	elseif o.role == "mage" and o.buyer == sender.key then
+		finish(o, msg.why == "t" and o.state == "waiting" and "noanswer" or "bcancel")
+	end
+end
+
+-- the later messages (positions, rating, "I got it") about an order this client does not know: a cancel, once
+local function heardOther(msg, sender)
+	if not orders[msg.id] then answerUnknown(msg.id, sender) end
+end
+
+Eats.On("o", heardO)
+Eats.On("a", heardA)
+Eats.On("d", heardD)
+Eats.On("x", heardX)
+for _, sub in ipairs({ "w", "m", "t", "g" }) do Eats.On(sub, heardOther) end
+Mod.heardO, Mod.heardA, Mod.heardD, Mod.heardX = heardO, heardA, heardD, heardX
+
+-- Eats switched off (here): every live order ends; the other side hears "o" (the Mage's buyers: "Your Mage switched
+-- Eats off"). Runs under W.Safe: after the error budget Eats.Safe runs nothing.
+local function eatsOff()
+	for _, o in pairs(orders) do
+		if isLive(o) then
+			polite(o.role == "buyer" and o.mageName or o.buyerName, o.id, "o")
+			finish(o, "off")
+		end
+	end
+end
+W.Listen("EATS", function(what)
+	if what == "off" then W.Safe("eats-orders-off", eatsOff) end
+end)
+
+---------------------------------------------------------------------------
+-- Words
+---------------------------------------------------------------------------
+
+-- "Conjured water × 2, Conjured food × 1" (the game's item names where an id is known)
+function Eats.RowsText(rows)
+	local parts = {}
+	for _, r in ipairs(rows or {}) do
+		local id = r.item
+		if id == "w" then id = Eats.ITEMS.water[1] elseif id == "f" then id = Eats.ITEMS.food[1] end
+		local name = (r.item == "w" and W.L["Conjured water"]) or (r.item == "f" and W.L["Conjured food"]) or Eats.ItemName(id) or "?" -- drawn in the status's and the offer's T.Para what line (wraps)
+		parts[#parts + 1] = name .. " \195\151 " .. tostring(r.stacks)
+	end
+	return table.concat(parts, ", ")
+end
+
+-- the buyer's status line for an order (Eats.Order's copy)
+function Eats.StatusText(o)
+	if type(o) ~= "table" then return nil end
+	local name = tostring(o.mageName or "?")
+	local s = o.state
+	if s == "waiting" then return W.Lf("Waiting for %s to answer", name) end
+	if s == "accepted" then return W.Lf("%s accepted. Your Mage is on the way.", name) end
+	if s == "declined" then return W.Lf("%s declined the order", name) end
+	if s == "busy" then return W.Lf("%s is busy right now", name) end
+	if s == "stock" then return W.Lf("%s is out of stock", name) end
+	return WORDS[s] or WORDS.mcancel
+end
+
+-- the Mage's line for an offer (Eats.Offers' copy): who, where, what, fee; and its state when it is not waiting
+function Eats.OfferText(o)
+	if type(o) ~= "table" then return nil end
+	local zone = Mod.zoneName(o.map) or "?"
+	return W.Lf("%s in %s", tostring(o.buyerName or "?"), zone), Eats.RowsText(o.rows), W.Lf("Fee: %s", W.Money(o.fee or 0)),
+		o.state == "accepted" and WORDS.mageAccepted or (o.state ~= "waiting" and (WORDS[o.state] or WORDS.bcancel)) or nil
+end

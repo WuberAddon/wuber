@@ -3,7 +3,7 @@
 --   driver rows), the grey line under it that says listings cannot be checked, and under the list: "N busy drivers
 --   hidden · Show" and "Seen in the last 48 hours". Also the one place that decides whether a driver's note may be
 --   shown (NoteOf). Reads the roster rules from W.DriverList (Net.DriverList, Build A).
--- API: UI.Rider.ListBar.Order, SetOrder, FreeOnly, SetFreeOnly, NoteOf, Apply, Build, LayoutBar, LayoutFoot
+-- API: UI.Rider.ListBar.Order, SetOrder, NextOrder, FreeOnly, SetFreeOnly, NoteOf, Apply, Build, LayoutBar, LayoutFoot
 -- Internals: chip, setChip, placeChips; module state freeOnly (session only, never saved)
 -- Uses: UI.Kit
 -- Later: UI.Rider.Cards (the note on the row and in its tip), UI.Rider.Confirm (the note under the name),
@@ -14,7 +14,8 @@
 -- From: new in Wuber 2.4.4
 --
 -- Sort is kept in W.db.ui.driverSort ("price" = Home's order as it always was, "ready" = open first, then busy by
--- the shortest queue, then paused). Free only is the rider's choice for this session only: a rider who left it on
+-- the shortest queue, then paused; "best" (2.6.0) = W.DriverList's overall order: ready now, a complete crew, the
+-- shorter queue and usual summon, the lower price, more confirmed summons). The chip goes Price, Ready now, Best. Free only is the rider's choice for this session only: a rider who left it on
 -- and sees an empty list next week would think Wuber is dead. Nothing here sends anything: the chips only change
 -- what the rider's own list shows; a tap on a recent place is the existing bell (UI.ToggleWatch).
 
@@ -39,11 +40,12 @@ Mod.freeOnly = false
 local WORDS = W.LWords(function() return {
 	sortPrice = W.L["Sort: Price"],
 	sortReady = W.L["Sort: Ready now"],
+	sortBest = W.L["Sort: Best"],
 	free = W.L["Free only"],
 	line = W.L["Drivers set their own price and note. Wuber can't check them."],
 	recent = W.L["Seen in the last 48 hours:"],
 	sortTipTitle = W.L["Sort the list"],
-	sortTipBody = W.L["Price: open drivers first, then busy, then paused; the cheapest first within each. Ready now: the same, but among busy drivers the shortest queue comes first."],
+	sortTipBody = W.L["Price: open drivers first, then busy, then paused; the cheapest first within each. Ready now: the same, but among busy drivers the shortest queue comes first."] .. " " .. W.L["Best: drivers who can summon you now come first, then the quickest and cheapest."],
 	freeTipTitle = W.L["Free only"],
 	freeTipBody = W.L["Show only drivers who are open, with nobody waiting and room in their group. Wuber does not keep this switch for next time."],
 	lineTipTitle = W.L["Listings are not checked"],
@@ -58,17 +60,24 @@ function Mod.hiddenText(n)
 	return n .. (n == 1 and W.L[" busy driver hidden · Show"] or W.L[" busy drivers hidden · Show"])
 end
 
--- "price" or "ready" (the saved choice; anything else is price)
+local ORDERS = { price = true, ready = true, best = true }
+local NEXT = { price = "ready", ready = "best", best = "price" }
+
+-- "price", "ready" or "best" (the saved choice; anything else is price)
 function Mod.Order()
 	local u = W.db and W.db.ui
-	return (type(u) == "table" and u.driverSort == "ready") and "ready" or "price"
+	local o = type(u) == "table" and u.driverSort or nil
+	return (o ~= "price" and ORDERS[o]) and o or "price"
 end
 
 function Mod.SetOrder(order)
 	if not W.db then return end
 	if type(W.db.ui) ~= "table" then W.db.ui = {} end
-	W.db.ui.driverSort = (order == "ready") and "ready" or nil
+	W.db.ui.driverSort = (order ~= "price" and ORDERS[order]) and order or nil
 end
+
+-- The order the Sort chip goes to next: Price, Ready now, Best, Price.
+function Mod.NextOrder(order) return NEXT[order] or "price" end
 
 function Mod.FreeOnly() return Mod.freeOnly == true end
 function Mod.SetFreeOnly(on) Mod.freeOnly = on and true or false end
@@ -98,9 +107,10 @@ function Mod.Apply(list)
 			out[#out + 1] = d
 		end
 	end
-	if Mod.Order() == "ready" and DL and #out > 1 then
+	local order = Mod.Order()
+	if order ~= "price" and DL and #out > 1 then
 		local rank, pos = {}, {}
-		for i, d in ipairs(DL.Sorted("ready")) do rank[d.key] = i end
+		for i, d in ipairs(DL.Sorted(order)) do rank[d.key] = i end
 		for i, d in ipairs(out) do pos[d] = i end
 		table.sort(out, function(a, b)
 			local ra, rb = rank[a.key] or (100000 + pos[a]), rank[b.key] or (100000 + pos[b])
@@ -139,7 +149,7 @@ function Mod.Build(s, content)
 	local bar = CreateFrame("Frame", nil, content)
 	bar:SetSize(INNER, CHIP_H)
 	bar.sort = chip(bar, CHIP_H, function()
-		Mod.SetOrder(Mod.Order() == "price" and "ready" or "price")
+		Mod.SetOrder(Mod.NextOrder(Mod.Order()))
 		UI.Refresh(true)
 	end, WORDS.sortTipTitle, WORDS.sortTipBody)
 	bar.sort:SetPoint("TOPLEFT", bar, "TOPLEFT", 0, 0)
@@ -149,6 +159,7 @@ function Mod.Build(s, content)
 	end, WORDS.freeTipTitle, WORDS.freeTipBody)
 	bar.line = T.Text(bar, "caption", "muted", "LEFT", "regular")
 	bar.line:SetWidth(INNER)
+	T.FitOrWrap(bar.line)
 	bar.line:SetText(WORDS.line)
 	bar.hit = CreateFrame("Frame", nil, bar)
 	bar.hit:EnableMouse(true)
@@ -171,6 +182,7 @@ function Mod.Build(s, content)
 	end)
 	T.Tip(foot.show, WORDS.showTipTitle, WORDS.showTipBody)
 	foot.recent = T.Text(foot, "sub", "muted", "LEFT", "regular")
+	T.FitOrWrap(foot.recent)
 	foot.recent:SetText(WORDS.recent)
 	foot.places = {}
 	foot:Hide()
@@ -185,13 +197,13 @@ function Mod.LayoutBar(s, on, y)
 		bar:Hide()
 		return 0
 	end
-	setChip(bar.sort, Mod.Order() == "ready" and WORDS.sortReady or WORDS.sortPrice, false)
+	local order = Mod.Order()
+	setChip(bar.sort, order == "ready" and WORDS.sortReady or order == "best" and WORDS.sortBest or WORDS.sortPrice, false)
 	setChip(bar.free, WORDS.free, Mod.freeOnly)
 	bar.free:ClearAllPoints()
 	bar.free:SetPoint("LEFT", bar.sort, "RIGHT", GAP, 0)
 	bar.line:ClearAllPoints()
 	bar.line:SetPoint("TOPLEFT", bar.sort, "BOTTOMLEFT", 0, -4)
-	UI.FitOrWrap(bar.line)
 	local lineH = math.max(T.DrawnSize("caption"), math.ceil(N(bar.line:GetStringHeight()) or 0))
 	local h = CHIP_H + 4 + lineH
 	bar:SetSize(INNER, h)
@@ -243,7 +255,6 @@ function Mod.LayoutFoot(s, hidden, shown, y)
 		foot.recent:ClearAllPoints()
 		foot.recent:SetPoint("TOPLEFT", foot, "TOPLEFT", 0, -top)
 		foot.recent:SetWidth(INNER)
-		UI.FitOrWrap(foot.recent)
 		local rh = math.max(T.DrawnSize("sub"), math.ceil(N(foot.recent:GetStringHeight()) or 0))
 		local x, row = 0, 0
 		local chipTop = top + rh + 4

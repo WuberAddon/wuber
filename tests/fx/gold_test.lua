@@ -175,11 +175,16 @@ test("gold moments: hooks on FX.Fullscreen see the moment's own name; gold costs
 	eq(table.concat(names, ","), "portal_open+,arrival+", "a gold summon is still portal_open then arrival, both played")
 	ok(textures(r, "arrival_gold") > 0, "the arrival played gold")
 	FX.Fullscreen = real
-	-- the rider's gold twins draw exactly what the violet ones draw (the twins have the same particles)
+	-- the rider's gold twins draw exactly what the violet ones draw (the twins have the same particles;
+	-- since 2.6.0 the flat arrival is its book alone, so it draws none)
 	for _, n in ipairs({ "portal_open", "arrival" }) do
 		local v = randoms(function() FX.Fullscreen(n) end)
 		local g = randoms(function() FX.Fullscreen(n, { gold = true }) end)
-		ok(v > 0, n .. " draws particles")
+		if n == "arrival" then
+			eq(v, 0, "the flat arrival draws no particles")
+		else
+			ok(v > 0, n .. " draws particles")
+		end
 		eq(g, v, n .. ": gold draws as many randoms as violet")
 	end
 	-- the founder's own cast is new in 2.3.0: it plays, but leaves math.random alone
