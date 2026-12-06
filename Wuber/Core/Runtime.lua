@@ -5,7 +5,7 @@
 -- API: W.Print, W.Error, W.Safe, W.errorLog, W.eventLog, W.debugLog, W.Debug, W.After, W.Every, W.Now, W.frame, W.On, W.Listen,
 --   W.Fire, W.Sep, W.IsRealmTail, W.SplitName, W.Key, W.Tell, W.Short, W.UnitName, W.Me, W.Int, W.Split,
 --   W.Money, W.MoneyIcons, W.ParseMoney, W.Clean, W.Ago, W.SOUND, W.Sound, W.InCombat, W.InGroup, W.AfterCombat,
---   W.InInstance, W.blocked, W.blockedAt, W.crumbs, W.Crumb, W.Build, W.IsBlocked, W.Try, W.RetryBlocked, W.OnLogin, W.GamepadUI
+--   W.InInstance, W.blocked, W.blockedAt, W.crumbs, W.Crumb, W.Build, W.IsBlocked, W.IsProven, W.Try, W.RetryBlocked, W.OnLogin, W.GamepadUI
 -- Internals: (none)
 -- Uses: (none)
 -- Later: Core.Perf
@@ -448,10 +448,17 @@ local function block(cap, func)
 	local db = W.db or W.InitDB()
 	local build = W.Build()
 	if type(db.blockedBuild[build]) ~= "table" then db.blockedBuild[build] = {} end
+	-- a block (also one that arrives just after W.Try returned) never leaves the build proven for cap
+	local proven = type(db.provenBuild) == "table" and db.provenBuild[build]
+	if type(proven) == "table" then proven[cap] = nil end
 	if db.blockedBuild[build][cap] then return end
 	db.blockedBuild[build][cap] = true
 	W.Fire("BLOCKED", cap, func)
 end
+
+-- the everyday capabilities whose clean W.Try is not remembered in WuberDB.provenBuild: nothing asks W.IsProven about
+-- them, and a chat line, whisper, invite or summon accept must change no saved setting
+local NOT_PROVEN = { accept = true, bell = true, chat = true, comm = true, invite = true, leave = true, promote = true }
 
 -- Runs fn(...) under the name `cap`. Returns true and fn's first result, or false (refused
 -- before, refused now, or an error).
@@ -468,7 +475,23 @@ function W.Try(cap, fn, ...)
 		return false
 	end
 	if not ok then return false end
+	-- (Wuber Eats, design U6) a call that returned with no block is proven on this build: W.IsProven(cap)
+	local db = W.db
+	if not NOT_PROVEN[cap] and type(db) == "table" then
+		local build = W.Build()
+		if type(db.provenBuild) ~= "table" then db.provenBuild = {} end
+		if type(db.provenBuild[build]) ~= "table" then db.provenBuild[build] = {} end
+		db.provenBuild[build][cap] = true
+	end
 	return true, result
+end
+
+-- Whether a W.Try of `cap` returned with no block on this build (WuberDB.provenBuild[build][cap]; any path). Kept by
+-- W.RetryBlocked: a refusal later on the same build still wins (W.IsBlocked is asked first by the callers).
+function W.IsProven(cap)
+	local db = W.db
+	local p = db and type(db.provenBuild) == "table" and db.provenBuild[W.Build()]
+	return type(p) == "table" and p[cap] == true
 end
 
 -- "Retry blocked actions" (Settings; /wuber drive retry): forgets this build's

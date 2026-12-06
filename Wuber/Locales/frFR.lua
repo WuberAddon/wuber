@@ -376,6 +376,7 @@ L["Wuber summons to %s"] = "Invocations Wuber vers %s"
 -- Net/Clickers.lua (not converted yet)
 L["Mode"] = "Mode"
 L["Busy"] = "Occupé"
+-- L["Roster"] = "Roster"
 -- L["Opt"] = "Opt"
 
 -- Theme/Tokens.lua
@@ -598,8 +599,8 @@ L["Free only"] = "Disponibles seulement"
 L["Drivers set their own price and note. Wuber can't check them."] = "Les chauffeurs fixent leur prix et leur note. Wuber ne peut pas les vérifier."
 L["Seen in the last 48 hours:"] = "Vus ces dernières 48 heures :"
 L["Sort the list"] = "Trier la liste"
-L["Price: open drivers first, then busy, then paused; the cheapest first within each. Ready now: the same, but among busy drivers the shortest queue comes first."] = "Prix : chauffeurs ouverts d'abord, puis occupés, puis en pause ; le moins cher en premier dans chaque groupe. Prêt maintenant : pareil, mais parmi les chauffeurs occupés, la file la plus courte passe en premier."
 L["Best: drivers who can summon you now come first, then the quickest and cheapest."] = "Meilleurs : d'abord les chauffeurs qui peuvent vous invoquer maintenant, puis les plus rapides et les moins chers."
+L["Price: open drivers first, then busy, then paused; the cheapest first within each. Ready now: the same, but among busy drivers the shortest queue comes first."] = "Prix : chauffeurs ouverts d'abord, puis occupés, puis en pause ; le moins cher en premier dans chaque groupe. Prêt maintenant : pareil, mais parmi les chauffeurs occupés, la file la plus courte passe en premier."
 L["Show only drivers who are open, with nobody waiting and room in their group. Wuber does not keep this switch for next time."] = "Affiche seulement les chauffeurs ouverts, sans personne en attente et avec de la place dans leur groupe. Wuber ne garde pas ce réglage pour la prochaine fois."
 L["Listings are not checked"] = "Annonces non vérifiées"
 L["Each driver sets their own price and note. Wuber shows what they send and cannot check it. You pay in the trade window, after the summon."] = "Chaque chauffeur fixe son prix et sa note. Wuber affiche ce qu'ils envoient et ne peut pas le vérifier. Vous payez dans la fenêtre d'échange, après l'invocation."
@@ -1310,11 +1311,9 @@ L["invite group party join accept"] = "invitation groupe rejoindre accepter invi
 L["Leave the group after the ride"] = "Quitter le groupe après la course"
 L["group party leave quit"] = "groupe quitter party leave"
 L["Show sellers heard in chat (preview)"] = "Afficher les vendeurs entendus dans le chat (aperçu)"
-L["Share drivers with my guild and group"] = "Partager les chauffeurs avec ma guilde et mon groupe"
-L["Hidden messages ask your guild and group which Wuber drivers they know. Nothing shows in chat."] = "Des messages cachés demandent à votre guilde et à votre groupe quels chauffeurs Wuber ils connaissent. Rien ne s'affiche dans le chat."
-L["Wuber sends your guild, and your group when strangers are in it, one small hidden message about every 10 minutes: a question about which Wuber drivers they know, or the names of drivers you heard yourself. Drivers who hear the question answer you by whisper. Names you hear this way show only once each driver answers. Nothing shows in chat, and nothing is sent in combat or in an instance. Off: nothing is sent or answered this way."] = "Wuber envoie à votre guilde, et à votre groupe quand des inconnus en font partie, un petit message caché environ toutes les 10 minutes : une question sur les chauffeurs Wuber qu'ils connaissent, ou les noms des chauffeurs que vous avez entendus vous-même. Les chauffeurs qui entendent la question vous répondent par chuchotement. Les noms entendus ainsi ne s'affichent qu'une fois que chaque chauffeur a répondu. Rien ne s'affiche dans le chat, et rien n'est envoyé en combat ni en instance. Désactivé : rien n'est envoyé ni répondu de cette façon."
-L["share guild group party raid drivers hidden messages ask friends"] = "partager guilde groupe raid chauffeurs cachés messages demander amis"
 L["heard chat sellers selling summon trade public warlock list whisper"] = "entendu chat vendeurs vente invocation échange public démoniste liste chuchot"
+L["Share drivers with my guild and group"] = "Partager les chauffeurs avec ma guilde et mon groupe"
+L["share guild group party raid drivers hidden messages ask friends"] = "partager guilde groupe raid chauffeurs cachés messages demander amis"
 L["Flight offers"] = "Offres de vol"
 L["flight master tip flying flight path bird skip gryphon wyvern taxi"] = "maître de vol conseil vol trajet aérien oiseau éviter passer griffon vouivre taxi"
 L["Favourite drivers online"] = "Chauffeurs favoris en ligne"
@@ -1566,6 +1565,8 @@ L["A card with your last week, on your first login each Monday."] = "Une carte a
 L["On your first login after Monday 00:00, shows a card with your last week: rides, time saved, top driver and medals, and for drivers summons, riders served and title progress. Never in combat or in an instance. Nothing is sent. Off: no card; Show my week on the Trips tab still works."] = "À votre première connexion après lundi 00:00, affiche une carte avec votre dernière semaine : trajets, temps gagné, chauffeur favori et médailles, et pour les chauffeurs invocations, passagers servis et progression du titre. Jamais en combat ni en instance. Rien n'est envoyé. Désactivé : pas de carte ; Voir ma semaine dans l'onglet Trajets fonctionne toujours."
 L["List players who offer a summon in public chat. They are not Wuber drivers."] = "Liste les joueurs qui proposent une invocation dans le chat public. Ce ne sont pas des chauffeurs Wuber."
 L["Lists players who offer a summon in public chat you can already see, even if they don't use Wuber. They are not Wuber drivers and Wuber can't check them. Nothing about them is saved or sent. A row lasts 5 minutes. Off: nothing is listed."] = "Liste les joueurs qui proposent une invocation dans le chat public que vous pouvez déjà voir, même s'ils n'utilisent pas Wuber. Ce ne sont pas des chauffeurs Wuber et Wuber ne peut pas les vérifier. Rien à leur sujet n'est enregistré ni envoyé. Une rangée dure 5 minutes. Désactivé : rien n'est listé."
+L["Hidden messages ask your guild and group which Wuber drivers they know. Nothing shows in chat."] = "Des messages cachés demandent à votre guilde et à votre groupe quels chauffeurs Wuber ils connaissent. Rien ne s'affiche dans le chat."
+L["Wuber sends your guild, and your group when strangers are in it, one small hidden message about every 10 minutes: a question about which Wuber drivers they know, or the names of drivers you heard yourself. Drivers who hear the question answer you by whisper. Names you hear this way show only once each driver answers. Nothing shows in chat, and nothing is sent in combat or in an instance. Off: nothing is sent or answered this way."] = "Wuber envoie à votre guilde, et à votre groupe quand des inconnus en font partie, un petit message caché environ toutes les 10 minutes : une question sur les chauffeurs Wuber qu'ils connaissent, ou les noms des chauffeurs que vous avez entendus vous-même. Les chauffeurs qui entendent la question vous répondent par chuchotement. Les noms entendus ainsi ne s'affichent qu'une fois que chaque chauffeur a répondu. Rien ne s'affiche dans le chat, et rien n'est envoyé en combat ni en instance. Désactivé : rien n'est envoyé ni répondu de cette façon."
 L["A tab of Warlocks who need people to click their portal."] = "Un onglet de démonistes qui cherchent des joueurs pour cliquer sur leur portail."
 L["Show the Clickers board"] = "Afficher le tableau des cliqueurs"
 L["Shows the Clickers tab: Warlocks who can't summon yet because they need people to click their portal. You can offer to click for one. They are not drivers you can book. Off: no tab, nothing is kept."] = "Affiche l'onglet Cliqueurs : des démonistes qui ne peuvent pas encore invoquer faute de joueurs pour cliquer sur leur portail. Vous pouvez proposer de cliquer pour l'un d'eux. Ce ne sont pas des chauffeurs que vous pouvez réserver. Désactivé : pas d'onglet, rien n'est conservé."
@@ -2190,6 +2191,9 @@ L["Whispers go in the chat box: Enter sends each one."] = "Les chuchotements von
 L["Whispers are off: riders are told nothing."] = "Les chuchotements sont désactivés : les passagers ne sont prévenus de rien."
 L["Another addon now drives for Wuber: your driving is closed."] = "Un autre addon conduit maintenant pour Wuber : votre conduite est fermée."
 
+-- Drive/Ready.lua (not converted yet)
+L["blocked by hand"] = "bloqué à la main"
+
 -- Drive/Raid.lua
 L["Make or join a raid first."] = "Créez ou rejoignez d'abord un raid."
 L["You need lead or assist"] = "Il faut être chef ou assistant"
@@ -2612,7 +2616,6 @@ L["stations Orgrimmar off"] = "stations Orgrimmar off"
 L["summoners Bea Jones, Cal Brown"] = "summoners Bea Jones, Cal Brown"
 L["summoners clear"] = "summoners clear"
 L["add <name>"] = "add <nom>"
-L["blocked by hand"] = "bloqué à la main"
 
 -- UI/Driver/State.lua
 L["Choose who summons first: a Warlock has to cast"] = "Choisissez d'abord qui invoque : un démoniste doit lancer"
@@ -2832,9 +2835,6 @@ L["Won't be served again. Undo it in Blocked."] = "Ne sera plus servi. Annulez d
 L["Dismiss"] = "Ignorer"
 L["Hide this card without blocking."] = "Masque cette carte sans bloquer."
 L["left after the summon, unpaid · owes %s"] = "parti après l'invocation, sans payer · doit %s"
-L["Left before the summon"] = "Parti avant l'invocation"
-L["left the group before the summon"] = "a quitté le groupe avant l'invocation"
-L["declined the invite before the summon"] = "a refusé l'invitation avant l'invocation"
 L["PvP nearby"] = "JcJ à proximité"
 L["Your crew fought enemy players %d min ago."] = "Votre équipe a combattu des joueurs ennemis il y a %d min."
 L["Your crew fought enemy players a few minutes ago."] = "Votre équipe a combattu des joueurs ennemis il y a quelques minutes."
@@ -2876,6 +2876,9 @@ L["The community's member list helps riders on other realm copies find you (Guil
 L["Its member list helps riders find you across realms."] = "Sa liste de membres aide les passagers à vous trouver entre royaumes."
 L["Open Guild & Communities (J) to accept"] = "Ouvrez Guildes et communautés (J) pour accepter"
 L["Blocked (%d)"] = "Bloqués (%d)"
+L["Left before the summon"] = "Parti avant l'invocation"
+L["declined the invite before the summon"] = "a refusé l'invitation avant l'invocation"
+L["left the group before the summon"] = "a quitté le groupe avant l'invocation"
 L["Your old addon is driving"] = "Votre ancien addon conduit"
 L["Your old addon answers Wuber requests until you switch it off."] = "Votre ancien addon répond aux demandes Wuber jusqu'à ce que vous le désactiviez."
 L["Driving with %s"] = "Conduite avec %s"
@@ -3522,13 +3525,6 @@ L["Players with the Clickers board see that you need clickers. Riders don't see 
 L["Offers to click"] = "Propositions de clic"
 L["Add to crew"] = "Ajouter à l'équipe"
 L["wants to click"] = "veut cliquer"
-L["needs %d clicker"] = "cherche %d cliqueur"
-L["needs %d clickers"] = "cherche %d cliqueurs"
-L["suggested split: equal shares"] = "partage suggéré : parts égales"
-L["suggested split: clickers share %d%%"] = "partage suggéré : les cliqueurs se partagent %d %%"
-L["Sends them a crew offer. They tap Yes in their Wuber."] = "Leur envoie une offre d'équipe. Ils appuient sur Oui dans leur Wuber."
-L["Wuber: suggested share for %s so far: %s"] = "Wuber : part suggérée pour %s jusqu'ici : %s"
--- (2.5.3) the Clickers tab's cards
 L["Need clickers yourself?"] = "Besoin de cliqueurs vous-même ?"
 L["I need clickers"] = "J'ai besoin de cliqueurs"
 L["You show on other players' Clickers tab. Riders see you once 2 clickers are in your group."] = "Vous apparaissez dans l'onglet Cliqueurs des autres joueurs. Les passagers vous voient dès que 2 cliqueurs sont dans votre groupe."
@@ -3538,6 +3534,15 @@ L["Happy to click for Warlocks?"] = "Prêt à cliquer pour des démonistes ?"
 L["I can click"] = "Je peux cliquer"
 L["Press I can click and Warlocks who need clickers see you and your zone for 30 minutes."] = "Appuyez sur Je peux cliquer et les démonistes qui cherchent des cliqueurs vous voient, avec votre zone, pendant 30 minutes."
 L["Warlocks who need clickers see you and your zone. If one adds you, accept the crew offer in your Wuber."] = "Les démonistes qui cherchent des cliqueurs vous voient, avec votre zone. Si l'un d'eux vous ajoute, acceptez l'offre d'équipe dans votre Wuber."
+L["needs %d clicker"] = "cherche %d cliqueur"
+L["needs %d clickers"] = "cherche %d cliqueurs"
+L["suggested split: equal shares"] = "partage suggéré : parts égales"
+L["suggested split: clickers share %d%%"] = "partage suggéré : les cliqueurs se partagent %d %%"
+L["Sends them a crew offer. They tap Yes in their Wuber."] = "Leur envoie une offre d'équipe. Ils appuient sur Oui dans leur Wuber."
+L["Wuber: suggested share for %s so far: %s"] = "Wuber : part suggérée pour %s jusqu'ici : %s"
+
+-- UI/Clickers.lua (not converted yet)
+-- L["Lock"] = "Lock"
 
 -- FX/Nameplates.lua
 L["Your founder's crown. It shows on your card, pin and over your head by itself; it can't be picked or given to anyone else."] = "Votre couronne de fondateur. Elle s'affiche d'elle-même sur votre carte, votre épingle et au-dessus de votre tête ; elle ne peut être choisie ni donnée à personne d'autre."
@@ -3707,6 +3712,10 @@ L["%s is out of stock"] = "%s n'a plus de stock"
 L["%s in %s"] = "%s à %s"
 L["Fee: %s"] = "Frais : %s"
 
+-- Eats/Handover.lua
+L["Right-click %s's portrait, then Trade."] = "Clic droit sur le portrait de %s, puis Échanger."
+L["Type %s"] = "Tapez %s"
+
 -- UI/Eats/Card.lua
 L["Details"] = "Détails"
 L["Thirsty? A Mage can bring it."] = "Soif ? Un mage peut vous l'apporter."
@@ -3741,6 +3750,16 @@ L["Too many orders. Try again in a few minutes."] = "Trop de commandes. Réessay
 L["The game didn't say which zone you're in"] = "Le jeu n'a pas indiqué dans quelle zone vous êtes"
 L["That Mage isn't delivering any more"] = "Ce mage ne livre plus"
 L["Rank %d"] = "Rang %d"
+
+-- UI/Eats/Handover.lua
+L["Open trade"] = "Ouvrir l'échange"
+L["Get close first"] = "Approchez-vous d'abord"
+L["The game refused the trade"] = "Le jeu a refusé l'échange"
+L["I got it"] = "Je l'ai reçu"
+L["Rate your delivery"] = "Notez votre livraison"
+L["Order again"] = "Commander à nouveau"
+L["Quick delivery"] = "Livraison rapide"
+L["Friendly Mage"] = "Mage sympathique"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (pas encore assez de monde là-bas pour cliquer sur le portail)."
