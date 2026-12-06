@@ -2,7 +2,8 @@
 # tools/build-site.py fills in the changelog from the release notes and, for a released version with no notes in the
 # repository, its GitHub Release text; it also writes sitemap.xml, robots.txt, llms.txt and the 404 page, and --check fails
 # the build on a broken internal link, a missing anchor, a page without one <h1>, a repeated title or an image without alt text and size.
-# Pull requests that touch the site only build and check it; pushes to main, a published release and a manual run also deploy.
+# Pull requests that touch the site only build and check it; pushes to main and manual runs build and deploy.
+# A published release dispatches this workflow on main so github-pages stays restricted to main.
 # Needs no secrets beyond the workflow's own token, starts no AI tool and never touches the addon zip.
 name: pages
 on:
@@ -26,10 +27,22 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: pages-${{ github.event_name == 'pull_request' && github.ref || 'deploy' }}
+  group: pages-${{ github.event_name == 'pull_request' && github.ref || (github.event_name == 'release' && 'release-dispatch' || 'deploy') }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
+  dispatch-on-release:
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Trigger Pages deploy on main
+        run: gh workflow run pages.yml --ref main
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
   build:
+    if: github.event_name != 'release'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -46,7 +59,7 @@ jobs:
         with:
           path: _site
   deploy:
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && github.event_name != 'release'
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 10
