@@ -5255,8 +5255,8 @@ function Client:click(f, button, alreadyHit)
 		local cx, cy = fr.l + fr.w / 2, fr.b + fr.h / 2
 		if sr and (cx < sr.l or cx > sr.l + sr.w or cy < sr.b or cy > sr.b + sr.h) then top = nil end -- off the screen
 		if top ~= f then
-			error("the test clicked a frame a player cannot reach at its centre: " .. debugPath(f) .. " [DBGX " .. tostring(f.GetName and f:GetName() or "") .. " text=" .. tostring(f.label and f.label.GetText and f.label:GetText() or "") .. " rect=" .. tostring(f:GetLeft()) .. "," .. tostring(f:GetBottom()) .. "," .. tostring(f:GetWidth()) .. "," .. tostring(f:GetHeight()) .. "] ; on top there: "
-				.. (top and debugPath(top) or "nothing (clipped out or off screen)") .. (top and (" [TOP " .. tostring(top.GetName and top:GetName() or "") .. " text=" .. tostring(top.label and top.label.GetText and top.label:GetText() or "") .. " rect=" .. tostring(top:GetLeft()) .. "," .. tostring(top:GetBottom()) .. "," .. tostring(top:GetWidth()) .. "," .. tostring(top:GetHeight()) .. "]") or ""), 2)
+			error("the test clicked a frame a player cannot reach at its centre: " .. debugPath(f) .. "; on top there: "
+				.. (top and debugPath(top) or "nothing (clipped out or off screen)"), 2)
 		end
 	end
 	local w = self.world
