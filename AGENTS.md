@@ -27,7 +27,7 @@ The full list is in `CODE-RULES.md`. The ones every session needs:
 - **Founder status is locked** to EU-PvE and the creator list in `Core/Base.lua`. Do not loosen it.
 - **Marketing wording** (price, "free"): see `CODE-RULES.md` "Hard rules".
 - **Public names never change** (`W.*`, `UI.*`, `DR.*`, `D.*`, `T.*`, `FX.*`, `W.Map.*`, `WuberAPI.*`).
-- **New files need a full game restart**; say so in the pull request.
+- **New files need a full game restart**; say so in the pull request. A new file in `Wuber/Wuber.toc` also needs: a nil-safe fallback for `/reload` with the old file list, its entry in `W.MissingParts` (`Wuber/UI/Commands.lua`), and a `docs/MODULE-GUIDE.md` entry.
 - **Generated files** (`ARCHITECTURE.md`, seed and flight blocks) are regenerated only by the maintainer or lead after the last merge, never on a feature branch.
 
 ## Where things are
@@ -96,7 +96,7 @@ Use Lua 5.1, not LuaJIT (LuaJIT changes table order and random numbers, so tests
 
 
 ## Everything public is for players only (the maintainer, 5 Dec 2026 06:20: "everything we post on discord must be customer facing, they shouldnt see stuff like that")
-Every Discord post or edit (bot, webhook, release feed, pinned and welcome posts), GitHub release notes, the website and store page text is read by players. It must never contain: instructions meant for the maintainer ("Paste everything below the line", "Keep it in step with ..."), file names or paths, job, PR or commit numbers, branch names, gate or check lines, "Maintainer notes", internal tool or model names, or text cut off mid-list ("Fixed ..."). Before anything goes out, read the exact final text as a player who has never seen the repository would; if a line would puzzle them, cut it. Release texts keep the player part separate from the maintainer's notes, and only the player part is published (2.5.3's GitHub release and Discord post went out with the CurseForge paste header and a cut-off list). Automated posts get a test that fails on such text. If a bad post still goes out: edit it in place at once (no second post, no ping) and tell the maintainer.
+Every Discord post or edit (bot, webhook, release feed, pinned and welcome posts), GitHub release notes, the website and store page text is read by players. It must never contain: instructions meant for the maintainer ("Paste everything below the line", "Keep it in step with ..."), file names or paths, job, PR or commit numbers, branch names, gate or check lines, "Maintainer notes", internal tool or model names, or text cut off mid-list ("Fixed ..."). Before anything goes out, read the exact final text as a player who has never seen the repository would; if a line would puzzle them, cut it. Release texts keep the player part separate from the maintainer's notes, and only the player part is published (2.5.3's GitHub release and Discord post went out with the CurseForge paste header and a cut-off list). Automated posts get a test that fails on such text. If a bad post still goes out: edit it in place at once (no second post, no ping) and tell the maintainer. Verify every factual claim in player text (place, distance, condition, price, visibility) against the code, and cite `file:line` in the change file (outside the player text).
 
 ## Git
 - Work on your own branch in your own worktree.

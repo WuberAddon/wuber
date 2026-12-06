@@ -18,8 +18,8 @@ Roles are named, not tools: lead, builder, test runner, reviewer. See ROLES.md. 
 - Lua 5.1 only. LuaJIT is not a substitute (different table order and random numbers).
 - After every change: `lua5.1 tools/check.lua`.
 - While working: `lua5.1 tests/run.lua "<text>"`; `lua5.1 tools/tests-for.lua [--run] <files>` finds the tests for changed files.
-- UI changes: `lua5.1 tools/layout-check.lua --screen <id>` (0 problems), and the full `lua5.1 tools/layout-check.lua` before a pull request.
-- Once at the end: the whole suite, `WUBER_LUA=lua5.1 bash tools/suite-par.sh . 16`. A final count only counts on a fresh clone of the final commit (a leftover `tests/out` from an earlier run can hide order-dependent failures).
+- UI changes: `lua5.1 tools/layout-check.lua --screen <id>` (0 problems); the full `lua5.1 tools/layout-check.lua` runs at release and rounds.
+- Once per release or round (never per ordinary PR; see "Testing gate" below): the whole suite, `WUBER_LUA=lua5.1 bash tools/suite-par.sh . 16`. A final count only counts on a fresh clone of the final commit (a leftover `tests/out` from an earlier run can hide order-dependent failures).
 - Scrub check: `python scrub-check.py . --patterns scrub-patterns.public.txt` must print 0 hits.
 - **CI:** Run the gate in "Testing gate" below before opening a pull request. The hosted checks run the full suite and the layout check on every pull request. If main goes red, fix it first, before anything else is merged.
 
@@ -51,9 +51,9 @@ Roles are named, not tools: lead, builder, test runner, reviewer. See ROLES.md. 
 ## 4. A fix round, by role
 1. **Lead** reads the issue(s), splits the work into groups of about 10 minutes each (one bug, or several small bugs in the same file; no two groups on the same addon file), writes down for each group its files and its tests, and states the hard rules once. A change to a shared helper or the fake game is an early group, merged first.
 2. **Builder** takes one group in its own worktree: proof test first (fails), then the fix (passes), `tools/check.lua` and the group's tests green before hand-back. Never use `git stash` in a worktree: the stash is shared by all worktrees. The lead takes a group itself only after the builder failed once, or when the triage wrote down why it is hard.
-3. **Test runner** runs the checks the moment a group reports (check.lua, the group's tests), and at the end the whole suite and the layout check, locally, before the pull request is opened (the hosted checks on a pull request are the quick set only). It reports only the short result (pass/fail counts, the failing test and its key assertion) and never designs a fix.
+3. **Test runner** runs the checks the moment a group reports (check.lua, the group's tests), and at the end the whole suite and the layout check, locally, before the pull request is opened (the hosted checks on every pull request run the full suite and layout check; ordinary pull requests run the fast gate locally). It reports only the short result (pass/fail counts, the failing test and its key assertion) and never designs a fix.
 4. **Reviewer**, someone who did not build the change, reads the diff (code, screens, a new-player read, security) and lists findings, each marked "proven" (with the failing test) or "not proven / to prove it:". Nobody marks their own homework.
-5. **Lead** judges real failures, merges group by group with a quick check after each merge, then the finish: one full local suite run before the pull request (the full hosted suite runs on main after merging; if main goes red, fixing it comes first, before anything else is merged), one layout run, the regenerated map if headers changed, and a short summary (what changed, what is proven, what is not).
+5. **Lead** judges real failures, merges group by group with a quick check after each merge, then the finish: the fast gate locally before the pull request (the hosted checks run the full suite on every pull request; if main goes red, fixing it comes first, before anything else is merged), one layout run, the regenerated map if headers changed, and a short summary (what changed, what is proven, what is not).
 Keep the whole round short: about 20 to 45 minutes, not hours.
 
 ## 5. In-game proof (lab/ and the maintainer)
@@ -65,7 +65,7 @@ Keep the whole round short: about 20 to 45 minutes, not hours.
 - Internal builds use a "-dev" version when the addon announces versions to others; the real number is set only in the build that goes to players. Never reuse a released number.
 - A release needs: the whole suite green, check.lua with 0 failures, the map regenerated, a changelog that covers everything since the last version players got, a security read of the diff, and a test of that exact build in game.
 - One branch per release, `release/<x.y.z>`; its fixes go on it with the fast gate only. `bash tools/release.sh <x.y.z>` then sets the version first, pushes once, runs the hosted checks and the local wide gate on that same commit, waits for both and builds the zip (`tools/make_release_zip.py`, which stamps the version and refuses personal names), sha256, release notes and CurseForge texts last from that commit; it never merges, tags or releases. After the maintainer's yes, `bash tools/release.sh <x.y.z> --ship` merges (a merge commit), checks the merged main tree is the tested tree, tags it and builds the zip from main (`docs/RELEASING.md`).
-- The maintainer uploads the zip to CurseForge and makes the GitHub release. Contributors and tools never publish, upload or push to main.
+- The maintainer makes the GitHub release, and publishing it triggers `addon-hosts` to upload the zip to CurseForge automatically (never hand-upload a duplicate). Contributors and tools never publish, upload or push to main.
 - CurseForge page HTML is a whitelist (div/section/img/iframe, limited inline styles); images go in the project's Media tab.
 
 ### Everything public is for players only (the maintainer, 5 Dec 2026 06:20: "everything we post on discord must be customer facing, they shouldnt see stuff like that")

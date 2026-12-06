@@ -38,7 +38,7 @@
 #   4. tags v<x.y.z> on that merged main commit (an annotated tag) and pushes the tag.
 #   5. builds the zip FROM THE TAG (so from main: never ship a zip built from a commit that is not on main), with its sha256, in
 #      <out>/ship/, and checks that every file in it is byte for byte the file in the tested zip.
-#   Uploading to CurseForge and the GitHub release stay the maintainer's; the release body is <out>/github-release-<x.y.z>.md
+#   Creating the GitHub release stays the maintainer's (publishing it triggers addon-hosts to upload the zip to CurseForge automatically; never hand-upload a duplicate); the release body is <out>/github-release-<x.y.z>.md
 #   (gh release create v<x.y.z> <zip> --notes-file <out>/github-release-<x.y.z>.md), never docs/release-notes-<x.y.z>.md itself.
 #
 # --plan prints the steps with the names filled in and runs nothing. --private FILE: the private scrub list for the gate and the text
@@ -262,5 +262,5 @@ fb = {i.filename: b.read(i) for i in b.infolist()}
 sys.exit(0 if fa == fb else 1)
 EOF
 fi
-say "SHIPPED $ver: v$ver is on main at $merged; the zip from main is $zip ($(cut -d' ' -f1 "$zip.sha256")). The upload to CurseForge and the GitHub release are the maintainer's (release body: $out/github-release-$ver.md, never docs/release-notes-$ver.md)"
+say "SHIPPED $ver: v$ver is on main at $merged; the zip from main is $zip ($(cut -d' ' -f1 "$zip.sha256")). Creating the GitHub release is the maintainer's (addon-hosts uploads the zip to CurseForge automatically; release body: $out/github-release-$ver.md, never docs/release-notes-$ver.md)"
 exit 0
