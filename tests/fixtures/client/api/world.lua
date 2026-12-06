@@ -878,4 +878,14 @@ return {
 		build = nil,
 		offline = "epoch timestamp arithmetic",
 	},
+	{
+		name = "GetTradePlayerItemLink",
+		calls = 1,
+		first = "Wuber/Eats/Handover.lua:250",
+		fake = "GetTradePlayerItemLink(slot) returns the item link in the player's own trade slot, or nil when the slot is empty",
+		evidence = "borrowed",
+		source = "two WoW Forever addons call GetTradePlayerItemLink(slot): ButtonsForever 1.0.4 ButtonsForever.lua:421 (nil for an empty own slot) and ImprovedForever 0.20.0 ImprovedForever_Journal/JournalPeople.lua:399; fake in tests/harness.lua trade model (beside GetTradePlayerItemInfo)",
+		build = nil,
+		game = "trade_item: place item in trade slot and read GetTradePlayerItemLink",
+	},
 }

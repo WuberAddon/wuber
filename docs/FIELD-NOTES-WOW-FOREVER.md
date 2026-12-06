@@ -218,10 +218,10 @@ Contents: 1. Lua and loading. 2. Frames, text and animation. 3. Secure actions, 
 - Guard: the fake game echoes channel messages to the sender.
 
 **4.5 Joining a custom channel takes care.**
-- Rule: join with `JoinTemporaryChannel` (or `JoinChannelByName`) only after `GetChannelList()` shows a channel or about 10 s have passed, so General and Trade keep /1 and /2. `GetChannelName` returns 0 until joined. A loading screen can drop the channel: check every 30 s. A player has at most 10 channels. Hide it from the chat windows.
+- Rule: join with `JoinTemporaryChannel` (or `JoinChannelByName`) only after `GetChannelList()` shows one of the game's own channels by name (General, Trade and the rest, in every language), or after a minute with none, so General and Trade keep /1 and /2; the 10 s fallback let a player's slow login give Wuber /1 (5 Dec 2026). `GetChannelName` returns 0 until joined. A loading screen can drop the channel: check every 30 s. A player has at most 10 channels. Hide it from the chat windows.
 - Break it: the addon cannot hear anyone; the player's channel numbers shift. A login check that runs before the join says the network failed: re-check about 60 s after login.
-- Found: proven 17 Nov; an in-game test on 18 Nov.
-- Guard: the fake game (join delay, 10 channels, dropped channels after a loading screen).
+- Found: proven 17 Nov; an in-game test on 18 Nov. Proven: a fresh login has no channel at all until about 3 s after the loading screen, and a channel joined then takes the next free number. Guessed (5 Dec 2026, from one player's report and other addons' code): a game channel whose number is taken takes the lowest free one, Trade comes in later on entering a city, and `C_ChatInfo.SwapChatChannelsByChannelIndex` (on this client's interface, used by another addon) moves Wuber's channel back after them; never measured by us.
+- Guard: the fake game (join delay, 10 channels, dropped channels after a loading screen, game channels taking the lowest free number); tests/look260/channel_slot_test.lua.
 
 **4.6 One custom channel reaches every layer and internal realm copy.** (Contradicted for live realms by 13.1.)
 - Rule: a channel beacon is heard across the realm's hidden copies; whispers are only a backup.

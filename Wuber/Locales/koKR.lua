@@ -2859,6 +2859,8 @@ L["No new invites until you resume"] = "재개할 때까지 새 초대 없음"
 L["Waiting for riders"] = "승객 대기 중"
 L["Whisper word: %s · or the Wuber app"] = "귓속말 단어: %s · 또는 Wuber 앱"
 L["+%d more"] = "+%d개 더"
+L["Taking turns"] = "번갈아 소환"
+L["Your summoners cast one after another: the star on a chip shows whose turn is next."] = "소환사들이 차례로 시전합니다: 칩의 별이 다음 차례를 보여 줍니다."
 L["Me"] = "나"
 L["%d shard in the team"] = "팀에 조각 %d개"
 L["%d shards in the team"] = "팀에 조각 %d개"
@@ -3709,6 +3711,10 @@ L["%s is out of stock"] = "%s 님의 재고가 없습니다"
 L["%s in %s"] = "%s (%s)"
 L["Fee: %s"] = "요금: %s"
 
+-- Eats/Handover.lua
+L["Right-click %s's portrait, then Trade."] = "%s의 초상화를 오른쪽 클릭한 뒤 거래를 누르세요."
+L["Type %s"] = "%s 입력하세요"
+
 -- Eats/Track.lua
 L["Position not shared by the game here"] = "이곳에서는 게임이 위치를 알려주지 않습니다"
 L["Your Mage's position stopped arriving."] = "마법사의 위치 정보가 더 이상 오지 않습니다."
@@ -3774,6 +3780,16 @@ L["Too many orders. Try again in a few minutes."] = "주문이 너무 많습니�
 L["The game didn't say which zone you're in"] = "게임이 현재 지역을 알려 주지 않았습니다"
 L["That Mage isn't delivering any more"] = "그 마법사는 더 이상 배달하지 않습니다"
 L["Rank %d"] = "등급 %d"
+
+-- UI/Eats/Handover.lua
+L["Open trade"] = "거래 열기"
+L["Get close first"] = "먼저 가까이 가세요"
+L["The game refused the trade"] = "게임이 거래를 거부했습니다"
+L["I got it"] = "받았어요"
+L["Rate your delivery"] = "배달을 평가하세요"
+L["Order again"] = "다시 주문"
+L["Quick delivery"] = "빠른 배달"
+L["Friendly Mage"] = "친절한 마법사"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (그곳에 차원문을 클릭할 사람이 아직 부족합니다)."

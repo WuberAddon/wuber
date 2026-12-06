@@ -80,7 +80,7 @@ local function getScratch()
 end
 
 local CHECKS = {
-	-- chat.lua (11)
+	-- chat.lua (12)
 	{
 		id = "chat.in_lockdown",
 		title = "C_ChatInfo.InChatMessagingLockdown",
@@ -159,6 +159,12 @@ local CHECKS = {
 		id = "chat.leave_channel_by_name",
 		title = "LeaveChannelByName",
 		run = function() return fnPresence("LeaveChannelByName", gfn("LeaveChannelByName")) end,
+	},
+	{
+		-- presence only: calling it would move the player's own channels
+		id = "chat.swap_channels",
+		title = "C_ChatInfo.SwapChatChannelsByChannelIndex",
+		run = function() return fnPresence("C_ChatInfo.SwapChatChannelsByChannelIndex", tfn("C_ChatInfo", "SwapChatChannelsByChannelIndex")) end,
 	},
 	{
 		id = "chat.set_channel_password",
@@ -949,6 +955,11 @@ local CHECKS = {
 		id = "trade_item: place item in trade slot and read GetTradePlayerItemInfo",
 		title = "GetTradePlayerItemInfo",
 		run = function() return fnPresence("GetTradePlayerItemInfo", gfn("GetTradePlayerItemInfo")) end,
+	},
+	{
+		id = "trade_item: place item in trade slot and read GetTradePlayerItemLink",
+		title = "GetTradePlayerItemLink",
+		run = function() return fnPresence("GetTradePlayerItemLink", gfn("GetTradePlayerItemLink")) end,
 	},
 	{
 		id = "zone_text: check GetZoneText() across zones",

@@ -2859,6 +2859,8 @@ L["No new invites until you resume"] = "在你继续之前不会发出新邀请"
 L["Waiting for riders"] = "等待乘客"
 L["Whisper word: %s · or the Wuber app"] = "密语词：%s · 或使用Wuber应用"
 L["+%d more"] = "另外%d个"
+L["Taking turns"] = "轮流施法"
+L["Your summoners cast one after another: the star on a chip shows whose turn is next."] = "你的召唤者依次施法：标签上的星标表示下一个轮到谁。"
 L["Me"] = "我"
 L["%d shard in the team"] = "小队中有%d块碎片"
 L["%d shards in the team"] = "小队中有%d块碎片"
@@ -3709,6 +3711,10 @@ L["%s is out of stock"] = "%s 没有存货了"
 L["%s in %s"] = "%s（%s）"
 L["Fee: %s"] = "费用：%s"
 
+-- Eats/Handover.lua
+L["Right-click %s's portrait, then Trade."] = "右键点击%s的头像，然后选择交易。"
+L["Type %s"] = "输入 %s"
+
 -- Eats/Track.lua
 L["Position not shared by the game here"] = "游戏在这里不提供位置"
 L["Your Mage's position stopped arriving."] = "你的法师的位置不再传来了。"
@@ -3774,6 +3780,16 @@ L["Too many orders. Try again in a few minutes."] = "订单太多。请几分钟
 L["The game didn't say which zone you're in"] = "游戏没有告知你所在的区域"
 L["That Mage isn't delivering any more"] = "那位法师已不再送餐"
 L["Rank %d"] = "等级 %d"
+
+-- UI/Eats/Handover.lua
+L["Open trade"] = "打开交易"
+L["Get close first"] = "请先靠近"
+L["The game refused the trade"] = "游戏拒绝了这次交易"
+L["I got it"] = "我收到了"
+L["Rate your delivery"] = "为这次配送评分"
+L["Order again"] = "再次下单"
+L["Quick delivery"] = "送得快"
+L["Friendly Mage"] = "友好的法师"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " （那里还没有足够的人来点击传送门）。"

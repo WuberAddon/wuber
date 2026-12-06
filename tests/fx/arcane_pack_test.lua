@@ -72,14 +72,14 @@ local ALL_NEW = {
 }
 
 local EXISTING_BASELINE = {
-	["arrival.tga"]          = { size = 2097170, a = 13905, b = 63591, djb = 1433672742 },
-	["arrival_gold.tga"]     = { size = 2097170, a = 17950, b = 35815, djb = 1518214873 },
+	["arrival.tga"]          = { size = 2097170, a = 50948, b = 32913, djb = 1393984667 }, -- 2.6.0: the flat effects
+	["arrival_gold.tga"]     = { size = 2097170, a = 46189, b = 10010, djb = 1876080480 }, -- (tools/make_media.py;
 	["badges.tga"]           = { size = 1048594, a = 1071,  b = 46430, djb = 1319177670 }, -- 2.6.0: the flat phone tiles (tools/make_media.py)
 	["crown.tga"]            = { size = 524306,  a = 9909,  b = 31235, djb = 1642202544 },
 	["emblem.tga"]           = { size = 2097170, a = 64852, b = 3370,  djb = 1823739836 }, -- 2.6.0: the flat phone disc
 	["emblem_teal.tga"]      = { size = 2097170, a = 40834, b = 34308, djb = 1345913607 }, -- (tools/make_media.py)
-	["milestone.tga"]        = { size = 1048594, a = 32011, b = 56134, djb = 757177317  },
-	["parts.tga"]            = { size = 524306,  a = 48610, b = 12793, djb = 321249488  },
+	["milestone.tga"]        = { size = 1048594, a = 60198, b = 16515, djb = 1701972295 }, -- the gold twin by
+	["parts.tga"]            = { size = 524306,  a = 55946, b = 19464, djb = 1447003043 }, -- make_fx.py --gold)
 	["portal_loop.tga"]      = { size = 1048594, a = 7863,  b = 43121, djb = 11986725   },
 	["portal_loop_gold.tga"] = { size = 1048594, a = 48055, b = 5663,  djb = 1201369522 },
 	["portal_open.tga"]      = { size = 2097170, a = 29165, b = 49812, djb = 1518744691 },

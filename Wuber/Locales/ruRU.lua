@@ -2863,6 +2863,8 @@ L["No new invites until you resume"] = "Новых приглашений нет
 L["Waiting for riders"] = "Ждём пассажиров"
 L["Whisper word: %s · or the Wuber app"] = "Слово для шепота: %s · или приложение Wuber"
 L["+%d more"] = "+ещё %d"
+L["Taking turns"] = "По очереди"
+L["Your summoners cast one after another: the star on a chip shows whose turn is next."] = "Ваши призыватели колдуют по очереди: звезда на значке показывает, чья очередь следующая."
 L["Me"] = "Я"
 L["%d shard in the team"] = "%d осколок в команде"
 L["%d shards in the team"] = "%d осколков в команде"
@@ -3722,6 +3724,10 @@ L["%s is out of stock"] = "У %s ничего не осталось"
 L["%s in %s"] = "%s: %s"
 L["Fee: %s"] = "Плата: %s"
 
+-- Eats/Handover.lua
+L["Right-click %s's portrait, then Trade."] = "Щёлкните правой кнопкой по портрету %s, затем «Обмен»."
+L["Type %s"] = "Введите %s"
+
 -- Eats/Track.lua
 L["Position not shared by the game here"] = "Игра здесь не сообщает позицию"
 L["Your Mage's position stopped arriving."] = "Позиция вашего мага перестала приходить."
@@ -3787,6 +3793,16 @@ L["Too many orders. Try again in a few minutes."] = "Слишком много �
 L["The game didn't say which zone you're in"] = "Игра не сообщила, в какой вы зоне"
 L["That Mage isn't delivering any more"] = "Этот маг больше не доставляет"
 L["Rank %d"] = "Ранг %d"
+
+-- UI/Eats/Handover.lua
+L["Open trade"] = "Открыть обмен"
+L["Get close first"] = "Сначала подойдите ближе"
+L["The game refused the trade"] = "Игра отклонила обмен"
+L["I got it"] = "Получено"
+L["Rate your delivery"] = "Оцените доставку"
+L["Order again"] = "Заказать снова"
+L["Quick delivery"] = "Быстрая доставка"
+L["Friendly Mage"] = "Дружелюбный маг"
 
 -- Plural: the form for 2-4, 22-24 ... (W.Plural)
 L["plural few: %s rides"] = "%s поездки"

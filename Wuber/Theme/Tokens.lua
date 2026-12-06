@@ -5,12 +5,12 @@
 --   T.Try, T.allText, T.RefreshTextUnder, T.RefreshOne, T.RefreshText, T.RefreshShown, T.layoutHold, T.HoldLayout,
 --   T.LayoutsHeld (speed: the refreshes lay each list card out once), T.textEpoch, T.FONT_WAIT, T.WatchFont,
 --   T.SetFont, T.LEADING, T.Spacing, T.WorldText, T.OwnFont, T.MeasureText, T.TextWidth,
---   T.FIT, T.fitFails, T.FitWidth, T.Box, T.Reserve, T.FitReport, T.Fit, T.Lines, T.Text, T.Tex, T.Icon, T.Circle, Slice:SetColor, Slice:SetShown, Slice:SetAlpha,
+--   T.FIT, T.fitFails, T.FitWidth, T.Box, T.Reserve, T.ReservePending, T.FitReport, T.Fit, T.Lines, T.Text, T.Tex, T.Icon, T.Circle, Slice:SetColor, Slice:SetShown, Slice:SetAlpha,
 --   T.NineSlice, T.Rounded, Pill3:SetColor, Pill3:SetHeight, Pill3:SetShown, T.PillFill, T.Card, T.CORNER
 -- Internals: hex, MISSING, method, drawn, Mod.FONT_W (the width table), Mod.ACCENT_W
 -- Uses: (none)
 -- Later: (none)
--- Events: listens login; fires FONT_READY
+-- Events: listens login, On PLAYER_REGEN_ENABLED; fires FONT_READY
 -- Standalone: no
 -- Test: tests/theme/tokens_test.lua
 -- From: Theme.lua 1-504 (Wuber 2.2.1)
@@ -748,28 +748,68 @@ function T.Box(fs, frame, opts)
 	T.Fit(fs)
 	return box
 end
--- T.Reserve(pill, texts): sizes the pill's box once for the widest of every label it can show (at build, in the
--- session's language), then locks it: no later SetLabel resizes it, in combat or out. English: the size it was given.
+-- T.Reserve(pill, texts): sizes the pill's box once for the widest of every label it can show (at build, out of a
+-- fight, in the session's language, English too: a click-protected overlay lies on these pills), then locks it: no
+-- later SetLabel resizes it, in combat or out. It grows from its anchor up to the box's largest width (Box.max, once
+-- its host has a width; a width the call site set, or a row placed off it, stands), with T.FIT.reserve to spare: a locked box never gets the game's
+-- own second look (realFit's grow), so it keeps a little room for the game drawing a word wider than measured. A tall
+-- pill (two lines) grows only for words that do not wrap onto its two lines.
+-- A call in a fight (or on a protected pill) sizes nothing then: the pill is held at its build width and kept, with
+-- its words, in Box.pending; at the fight's end (PLAYER_REGEN_ENABLED, or the next out-of-fight call of
+-- T.ReservePending) it is sized once, as it would have been out of the fight. Never resized in a fight.
+T.FIT.reserve = 1.03
+Box.pending = setmetatable({}, { __mode = "k" }) -- pill -> its words, waiting for the fight's end
+function T.ReservePending()
+	if next(Box.pending) == nil then return end
+	if type(InCombatLockdown) == "function" and InCombatLockdown() then return end
+	local list = Box.pending
+	Box.pending = setmetatable({}, { __mode = "k" })
+	for b, texts in pairs(list) do
+		-- (the label may have been shrunk in the fight: it is measured at its own size, as at an out-of-fight build)
+		local fs = type(b) == "table" and b.label
+		if type(fs) == "table" and fs.wuberBase and fs.wuberPx ~= fs.wuberBase then pcall(T.SetFont, fs, fs.wuberBase, fs.wuberWeight) end
+		pcall(T.Reserve, b, texts)
+	end
+end
+if type(W.On) == "function" then W.On("PLAYER_REGEN_ENABLED", function() T.ReservePending() end) end
 function T.Reserve(b, texts)
 	local fs = type(b) == "table" and b.label
 	if type(fs) ~= "table" then return b end
 	local box = fs.wuberBox or T.Box(fs, b)
-	if not box or not Box.on() or type(texts) ~= "table" then
-		if box then box.locked = true end
-		return b
-	end
-	box.locked = nil
-	local wide, at = nil, -1
-	for _, t in ipairs(texts) do
-		local n = T.FitWidth(fs, t)
-		if n > at then wide, at = tostring(t), n end
-	end
-	local keep = fs.wuberText or ""
-	if wide then
-		fs.wuberText = nil
-		fs:SetText(wide)
+	if not box then return b end
+	local fight = type(InCombatLockdown) == "function" and InCombatLockdown()
+	if type(texts) == "table" and (fight or Try(b, "IsProtected") == true) then
+		Box.pending[b] = texts
+	elseif type(texts) == "table" then
+		Box.pending[b] = nil
+		box.locked = nil
+		Box.pad(fs, box)
+		local width = tonumber((Try(b, "GetWidth"))) or box.min
+		-- a tall pill (two lines) keeps its width for words that wrap onto its lines, with the same spare
+		local wrapRoom = (width - box.pad) / (T.FIT.margin * T.FIT.reserve)
+		local need = 0
+		for _, t in ipairs(texts) do
+			t = tostring(t or "")
+			if not (box.lines >= 2 and fs.wuberBase and wraps(t, fs.wuberBase, fs.wuberWeight, wrapRoom, box.lines)) then
+				need = math.max(need, tonumber((T.FitWidth(fs, t))) or 0)
+			end
+		end
+		local want = math.ceil(need * T.FIT.reserve + box.pad)
+		if want > width and not Box.pinned(b, "LEFT", "RIGHT") and (box.free or not Box.leans(b)) then
+			-- (a host not laid out yet has no width: the words decide, unless the site set the width itself)
+			local pw = tonumber((Try(Try(b, "GetParent"), "GetWidth"))) or 0
+			local most = pw > 0 and Box.max(box) or (box.keep and box.min) or box.max or want
+			local to = math.min(want, most)
+			if to > width then
+				Box.size(box, "SetWidth", to)
+				box.min, width = to, to
+			end
+		end
+		fs.wuberBoxRoom = math.max(1, width - box.pad)
+		if fs.wuberRoom then fs.wuberRoom = fs.wuberBoxRoom end
 	end
 	box.locked = true
+	local keep = fs.wuberText or ""
 	fs.wuberText = nil
 	fs:SetText(keep)
 	return b

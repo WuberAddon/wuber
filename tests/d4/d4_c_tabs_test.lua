@@ -177,9 +177,17 @@ test("d4 c: the ride page uses the room: its main button stands where the bar's 
 		ok(near(body:GetHeight(), 600), st .. ": the ride page has the whole screen: " .. body:GetHeight())
 		ok(near(body:GetBottom(), win:GetBottom()), st .. ": down to the phone's foot")
 		ok(H.visible(s.action), st .. ": the main button shows")
-		ok(near(s.action:GetBottom() - win:GetBottom(), Th.MAIN.foot), st .. ": the main button's foot is " .. Th.MAIN.foot .. " above the phone's foot: "
-			.. (s.action:GetBottom() - win:GetBottom()))
+		if s.mode == "pay" then
+			-- (2.6.0 look) when you pay the status pill sits in the pay card under the tip row, End ride just under the card
+			local a, pc = s.action, s.pay
+			ok(H.visible(pc) and a:GetBottom() >= pc:GetBottom() - 0.5 and a:GetTop() <= pc:GetTop() + 0.5, st .. ": the status pill is in the pay card")
+			ok(a:GetTop() <= s.tipKeys[1]:GetBottom() + 0.5, st .. ": under the tip row")
+		else
+			ok(near(s.action:GetBottom() - win:GetBottom(), Th.MAIN.foot), st .. ": the main button's foot is " .. Th.MAIN.foot .. " above the phone's foot: "
+				.. (s.action:GetBottom() - win:GetBottom()))
+		end
 		for _, link in ipairs({ s.cancel, s.endRide }) do
+			if s.mode == "pay" then break end -- (2.6.0 look) End ride follows the pay card, not the foot
 			if H.visible(link) then
 				ok(link:GetBottom() >= s.action:GetBottom() + s.action:GetHeight() + 4, st .. ": the link is above the main button")
 				ok(link:GetBottom() - win:GetBottom() < 80, st .. ": and came down with it")

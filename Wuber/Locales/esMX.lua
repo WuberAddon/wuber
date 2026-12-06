@@ -2862,6 +2862,8 @@ L["No new invites until you resume"] = "Sin invitaciones nuevas hasta que reanud
 L["Waiting for riders"] = "Esperando pasajeros"
 L["Whisper word: %s · or the Wuber app"] = "Palabra de susurro: %s · o la app de Wuber"
 L["+%d more"] = "+%d más"
+L["Taking turns"] = "Por turnos"
+L["Your summoners cast one after another: the star on a chip shows whose turn is next."] = "Tus invocadores lanzan uno tras otro: la estrella en una ficha muestra a quién le toca después."
 L["Me"] = "Yo"
 L["%d shard in the team"] = "%d fragmento en el equipo"
 L["%d shards in the team"] = "%d fragmentos en el equipo"
@@ -3712,6 +3714,10 @@ L["%s is out of stock"] = "%s no tiene existencias"
 L["%s in %s"] = "%s en %s"
 L["Fee: %s"] = "Tarifa: %s"
 
+-- Eats/Handover.lua
+L["Right-click %s's portrait, then Trade."] = "Da clic derecho en el retrato de %s y luego en Comerciar."
+L["Type %s"] = "Escribe %s"
+
 -- Eats/Track.lua
 L["Position not shared by the game here"] = "El juego no comparte la posición aquí"
 L["Your Mage's position stopped arriving."] = "La posición de tu mago ha dejado de llegar."
@@ -3777,6 +3783,16 @@ L["Too many orders. Try again in a few minutes."] = "Demasiados pedidos. Vuelve 
 L["The game didn't say which zone you're in"] = "El juego no indicó en qué zona estás"
 L["That Mage isn't delivering any more"] = "Ese mago ya no reparte"
 L["Rank %d"] = "Rango %d"
+
+-- UI/Eats/Handover.lua
+L["Open trade"] = "Abrir comercio"
+L["Get close first"] = "Acércate primero"
+L["The game refused the trade"] = "El juego rechazó el comercio"
+L["I got it"] = "Ya lo tengo"
+L["Rate your delivery"] = "Califica tu entrega"
+L["Order again"] = "Pedir otra vez"
+L["Quick delivery"] = "Entrega rápida"
+L["Friendly Mage"] = "Mago amable"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (aún no hay suficiente gente allí para hacer clic en el portal)."

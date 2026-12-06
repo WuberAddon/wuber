@@ -10,7 +10,6 @@ Every gap below stays open: closing it means editing `tests/harness.lua` or a fi
 ## Events the fake accepts but never fires (only a test's own c:fire)
 The list is pinned in `fake_b7_213_events_numbers_test.lua` (NEVER_FIRED); a helper that fires one takes its line off there.
 - ZONE_CHANGED_INDOORS: the fake has no indoor/outdoor state; its moves fire ZONE_CHANGED and ZONE_CHANGED_NEW_AREA only.
-- TRADE_PLAYER_ITEM_CHANGED: the fake's trade has no item on the player's own side.
 - TRADE_UPDATE: the fake's trade helpers do not fire it, and the one recorded real trade had none, so when to fire it is not known.
 - UI_ERROR_MESSAGE: no fake action fails with the game's red error line.
 - DISPLAY_SIZE_CHANGED: the fake's screen size is fixed when a client is made; no helper resizes it.
