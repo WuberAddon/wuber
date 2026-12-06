@@ -106,8 +106,10 @@ function D.BuildRampKey(parent)
 	local less, more = W.LC("heat map key", "less"), W.LC("heat map key", "more")
 	f.less:SetText(less)
 	f.more:SetText(more)
-	local lw = math.ceil(T.MeasureText(less, "caption", "regular") * 1.08) + 2
-	local mw = math.ceil(T.MeasureText(more, "caption", "regular") * 1.08) + 2
+	-- (text fit group 6) the game's own measure in the label's own font (T.FitWidth: the client's font for Korean, Chinese
+	-- and Russian too), never less than Inter's
+	local lw = math.ceil(math.max(T.MeasureText(less, "caption", "regular") * 1.08, N((T.FitWidth(f.less, less))) or 0)) + 2
+	local mw = math.ceil(math.max(T.MeasureText(more, "caption", "regular") * 1.08, N((T.FitWidth(f.more, more))) or 0)) + 2
 	f.less:SetWidth(lw)
 	f.more:SetWidth(mw)
 	f.less:SetPoint("LEFT", f, "LEFT", 0, 0)

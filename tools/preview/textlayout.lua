@@ -178,6 +178,43 @@ local function cut(m, size, s, maxW)
 	return s2 .. TL.ELLIPSIS
 end
 
+-- (text fit group 6) the places a line may break, as the game wraps: at spaces, and between Chinese and Japanese characters
+-- (no spaces there; the client breaks between any two of them). Korean keeps its spaces. The CJK punctuation that may not
+-- start a line ("。", "，", "）"...) stays with the character before it. Each unit: { text, space = a space before it }.
+local function cjk(ch)
+	local b1, b2 = ch:byte(1), ch:byte(2)
+	if not b1 or #ch < 3 then return false end
+	-- U+2E80..U+9FFF (radicals, punctuation, kana, ideographs): lead bytes E2 BA.. to E9; and the fullwidth forms U+FF00..U+FFEF
+	if b1 >= 0xE3 and b1 <= 0xE9 then return true end
+	if b1 == 0xE2 and b2 and b2 >= 0xBA then return true end
+	if b1 == 0xEF and b2 and (b2 == 0xBC or b2 == 0xBD) then return true end
+	return false
+end
+local NO_START = {}
+for _, p in ipairs({ "。", "，", "、", "；", "：", "！", "？", "）", "」", "』", "》", "〉", "】", "・", "…", "ー" }) do NO_START[p] = true end
+function TL.breakUnits(para)
+	local units = {}
+	local space = false
+	for ch in para:gmatch("[%z\1-\127\194-\244][\128-\191]*") do
+		if ch:match("^%s$") then
+			space = #units > 0
+		else
+			local last = units[#units]
+			local isC = cjk(ch)
+			if last and not space and (isC and not NO_START[ch] or last.cjk) and not (NO_START[ch]) then
+				units[#units + 1] = { text = ch, space = false, cjk = isC }
+			elseif last and not space then
+				last.text = last.text .. ch
+				last.cjk = isC
+			else
+				units[#units + 1] = { text = ch, space = space, cjk = isC }
+			end
+			space = false
+		end
+	end
+	return units
+end
+
 -- opts: width (nil = unbounded), height (nil = grows), wrap (default true), maxLines (0/nil = no
 -- limit), spacing
 function TL.layout(path, size, text, opts)
@@ -202,8 +239,9 @@ function TL.layout(path, size, text, opts)
 			end
 		else
 			local cur = nil
-			for word in para:gmatch("%S+") do
-				local try = cur and (cur .. " " .. word) or word
+			for _, tok in ipairs(TL.breakUnits(para)) do
+				local word = tok.text
+				local try = cur and (cur .. (tok.space and " " or "") .. word) or word
 				if runWidth(m, size, try) <= W + 0.01 then
 					cur = try
 				else
