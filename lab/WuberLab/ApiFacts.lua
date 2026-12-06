@@ -912,6 +912,20 @@ local CHECKS = {
 		end,
 	},
 	{
+		id = "guild_titles: in a guild, read GetNumGuildMembers (total, online) against the guild roster",
+		title = "GetNumGuildMembers",
+		run = function()
+			local inGuild = ask(gfn("IsInGuild"))
+			if not (inGuild and inGuild[1]) then
+				return "GetNumGuildMembers: not in a guild", { inGuild = false }
+			end
+			local r, err = ask(gfn("GetNumGuildMembers"))
+			local total = r and shape(r[1]) or err
+			local online = r and shape(r[2]) or err
+			return ("GetNumGuildMembers=%s,%s"):format(tostring(total), tostring(online)), { inGuild = true, total = total, online = online }
+		end,
+	},
+	{
 		id = "trade_money: enter gold in trade window and read GetPlayerTradeMoney",
 		title = "GetPlayerTradeMoney",
 		run = function()
