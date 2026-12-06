@@ -699,7 +699,7 @@ function T.FitReport()
 	for i, e in ipairs(T.fitFails) do out[i] = e end
 	return out
 end
--- T.Box(label, frame, { min = w, max = nil, pad = h, lines = 1 or 2, tall = bool, grow = false, onGrow = fn(frame, box) })
+-- T.Box(label, frame, { min = w, max = nil, pad = h, lines = 1 or 2, tall = bool, grow = false, flow = bool, onGrow = fn(frame, box) })
 -- -> box: binds a label to the frame that holds it (min: the frame's width now; pad: the room around the words, the
 -- frame's height now; grow = false: never wider than min). A width a caller later gives the frame is kept as it is (min
 -- and max; the label is fitted at its next SetText, as always); T.GrowPill opens it again.
@@ -716,6 +716,8 @@ function T.Box(fs, frame, opts)
 	box.tall = opts.tall and true or nil
 	box.onGrow = opts.onGrow
 	if opts.grow == false then box.keep = true end
+	-- flow: the frames placed off this one follow its edge (a field anchored to its side), so it may grow though they lean on it
+	if opts.flow then box.free = true end
 	fs.wuberBox = box
 	if not frame.wuberBoxWatch then
 		frame.wuberBoxWatch = true
@@ -851,7 +853,18 @@ function T.Fit(fs)
 	-- (Russian, Korean, Chinese: measured by the game); every other label is fitted as before
 	local box = fs.wuberBox
 	local live = box ~= nil
-	if T.poppins == false and not live then return end
+	if T.poppins == false and not live then
+		-- (2.6.0, one code path) the client's own font: Inter's table cannot measure it, so the game's own answer fits the
+		-- label: back to full size on one line, then a label allowed more lines wraps and one still cut shrinks (realFit)
+		if fs.wuberWrapOn and not fs.wuberLines then return end
+		fs.wuberFitting = true
+		if fs.wuberPx ~= fs.wuberBase then pcall(T.SetFont, fs, fs.wuberBase, fs.wuberWeight) end
+		if fs.wuberLines then Try(fs, "SetWordWrap", false) end
+		fs.wuberWrapped = false
+		fs.wuberFitting = false
+		realFit(fs, nil)
+		return
+	end
 	-- a label its maker lets wrap already has room (more lines); leave its size alone
 	if fs.wuberWrapOn and not fs.wuberLines then
 		-- S12: drawn a notch up only when that adds no line (a wrapped label's layout keeps)

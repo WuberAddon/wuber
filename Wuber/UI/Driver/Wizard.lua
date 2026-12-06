@@ -217,13 +217,14 @@ local function addByName(parent, onAdd)
 		pcall(box.field.edit.ClearFocus, box.field.edit)
 		onAdd(name)
 	end
-	-- the pill is made first, so its word is measured: a word the pill cuts even at the smallest size grows the pill from 84
-	-- (the kit's box), the name box takes the rest
+	-- (text fit, a row that flows) Add grows from the right edge to hold its word (the kit's box, at most half the row) and
+	-- the name box ends 8 before Add's left edge, whatever width that is
 	box.add = T.Pill(box, W.L["Add"], "dark", 84, 34)
-	local addW = N(box.add:GetWidth()) or 84
-	box.field = T.Field(box, INNER - 8 - addW, 34, { placeholder = W.L["Name or Name-Realm"], max = 48, onEnter = submit })
-	box.field:SetPoint("LEFT", box, "LEFT", 0, 0)
 	box.add:SetPoint("RIGHT", box, "RIGHT", 0, 0)
+	box.field = T.Field(box, INNER - 8 - 84, 34, { placeholder = W.L["Name or Name-Realm"], max = 48, onEnter = submit })
+	box.field:SetPoint("LEFT", box, "LEFT", 0, 0)
+	box.field:SetPoint("RIGHT", box.add, "LEFT", -8, 0)
+	T.Box(box.add.label, box.add, { min = 84, max = math.floor(INNER / 2), pad = 34, flow = true })
 	safeScript(box.add, "OnClick", submit)
 	T.Tip(box.add, W.L["Add by name"], W.L["Sends a crew offer to this player. They tap Yes in their Wuber. Someone without Wuber can be added anyway as a helper."])
 	T.Tip(box.field.edit, W.L["Add by name"], W.L["A player who isn't in your group yet: type their name (with -Realm if they're on another realm)."])

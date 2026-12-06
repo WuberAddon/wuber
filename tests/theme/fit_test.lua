@@ -175,6 +175,7 @@ test("Theme fit: in English words that fit keep every size (bound or wrapped), l
 	r:SetLabel("Advertise")
 	eq(r:GetWidth(), wide, "reserved in English: locked")
 	local b = Th.Pill(hst, "Tips", "dark", 90, 28)
+	b:SetPoint("BOTTOM", hst, "BOTTOM", 0, 8)
 	Th.Box(b.label, b, { min = 90, max = 130, pad = 28, lines = 2, tall = true })
 	b:SetLabel("Tipps für Fahrer jetzt überspringen")
 	eq(b:GetWidth(), 130, "a tall box in English: as wide as its largest size")

@@ -229,7 +229,8 @@ PROBES[#PROBES + 1] = { name = "bird Don't show again", run = function(loc)
 end }
 
 -- a crew offer: Hide them
-PROBES[#PROBES + 1] = { name = "crew offer Hide them", english = { 60 }, run = function(loc)
+-- (2.6.0) Hide them spans the bottom row's room left of No thanks in every language (Mini.lua offerRow): no typed English width
+PROBES[#PROBES + 1] = { name = "crew offer Hide them", run = function(loc)
 	local w = T.newWorld()
 	local d = client(w, "Lockale", "WARLOCK", loc)
 	local W = d.W
