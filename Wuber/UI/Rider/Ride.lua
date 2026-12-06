@@ -711,6 +711,10 @@ local function buildFound(body)
 		-- language its words wrap ("No tip": two lines) or shrink, also in the client's own font (Russian, Korean, Chinese)
 		T.Box(b.top, b, { min = w, pad = 8, lines = 2, grow = false })
 		T.Lines(b.top, 2) -- "No tip" in a longer language wraps, never cut
+		-- (text fit) the amount under it: a step smaller first, then two lines ("(+1g" over "24s)"), never cut, in the client's
+		-- own font too; the words reach the key's edges less 2 (the key's round corners are far above and below the line)
+		b.bottom:SetWidth(w - 4)
+		T.FitOrWrap(b.bottom)
 		b:RegisterForClicks("LeftButtonUp")
 		function b.Paint(self, top, bottom, on)
 			self.on = on and true or false
@@ -718,7 +722,10 @@ local function buildFound(body)
 			self.bottom:SetText(bottom or "")
 			self.top:ClearAllPoints()
 			if bottom and bottom ~= "" then
-				self.top:SetPoint("CENTER", self, "CENTER", 0, 8)
+				-- (a two-line amount: the pair moves apart so the top word stays clear of it)
+				local two = self.bottom.wuberWrapped and not self.top.wuberWrapped
+				self.top:SetPoint("CENTER", self, "CENTER", 0, two and 13 or 8)
+				self.bottom:ClearAllPoints()
 				self.bottom:SetPoint("CENTER", self, "CENTER", 0, -9)
 				self.bottom:Show()
 			else
@@ -981,7 +988,10 @@ local function buildFound(body)
 		setShown(s.sub, sub ~= "")
 		-- (fix round, ING-09/5) in the pay look the line under the title stops short of the map strip's rider dot (at the
 		-- middle) and wraps, rather than hiding the dot
-		s.sub:SetWidth(s.mode == "pay" and math.min(INNER, (INNER + 2 * PAD) / 2 - 32 - PAD) or INNER)
+		-- (text fit) and short of the share pill at the right (sized for its longest words: "Share after combat" in Spanish
+		-- reaches past the middle)
+		local shareX = WIN_W - PAD - (N(s.share:GetWidth()) or 92) - 8 - PAD
+		s.sub:SetWidth(s.mode == "pay" and math.min(INNER, (INNER + 2 * PAD) / 2 - 32 - PAD, shareX) or INNER)
 		-- (2.5.2) the crew wait line wraps: what is under it moves down by what passes one line (21: the room above the step
 		-- nodes' rings) and the portal takes the rest of the room (stackBottom); every other line keeps its place
 		local wraps = s.mode == "live" and s.sub:IsShown() and Mod.crewWait(rv)

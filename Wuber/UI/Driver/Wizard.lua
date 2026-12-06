@@ -160,7 +160,12 @@ local function paintPerson(r, p, mode, picks)
 		r.btn:SetLabel(word)
 		btnW = N(r.btn:GetWidth()) or btnW
 	end
-	local right = btnShown and -(btnW + 16) or -12
+	-- (text fit group 6) a button wider than "Add" ("Add anyway" in French, Spanish...) takes a line of its own under the
+	-- words, at the right: the name and its line keep the row's width
+	local under = btnShown and btnW > 104
+	r.btn:ClearAllPoints()
+	if under then r.btn:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -10, 8) else r.btn:SetPoint("RIGHT", r, "RIGHT", -10, 0) end
+	local right = (btnShown and not under) and -(btnW + 16) or -12
 	r.name:SetPoint("RIGHT", r, "RIGHT", btnShown and right or -100, 0)
 	r.sub:SetPoint("RIGHT", r, "RIGHT", right, 0)
 	r.sub.wuberRoom = INNER - 50 + right
@@ -168,11 +173,13 @@ local function paintPerson(r, p, mode, picks)
 	T.FitOrWrap(r.sub) -- (again each paint: a line given more lines below starts from two)
 	if r.sub.wuberLines and not r.sub.wuberWrapped and T.poppins == false then D.WrapLines(r.sub, r.sub.wuberLines) end
 	-- (w4) a line the two lines still cut (a wider button leaves it less room) takes the lines it needs, up to 4
-	local need = r.sub.wuberWrapped and math.min(4, N(T.ParaLines(r.sub.wuberText or "", "caption", "regular", N(r.sub.wuberRoom) or 1e4, 1)) or 2) or 1
+	local need = r.sub.wuberWrapped and math.min(6, N(T.ParaLines(r.sub.wuberText or "", "caption", "regular", N(r.sub.wuberRoom) or 1e4, 1)) or 2) or 1
 	if need > 2 then D.WrapLines(r.sub, need) end
+	-- (text fit group 6) the game's own answer: still cut (a client font runs wider than counted): a line more, 6 at most
+	while (N(r.sub.wuberLines) or 2) < 6 and Try(r.sub, "IsTruncated") == true do D.WrapLines(r.sub, (N(r.sub.wuberLines) or 2) + 1) end
 	-- a line that wraps to two (or more) is taller by the spacing: the row grows with it, never cuts it
 	local subLines = r.sub.wuberWrapped and math.max(2, N(r.sub.wuberLines) or 2) or 1
-	r:SetHeight(math.max(50, r.subTop + subLines * T.DrawnSize("caption") + (subLines - 1) * T.Spacing("caption") + 2))
+	r:SetHeight(math.max(50, r.subTop + subLines * T.DrawnSize("caption") + (subLines - 1) * T.Spacing("caption") + 2) + (under and 36 or 0))
 	r.sub:SetTextColor(T.RGB(colour or "muted"))
 	r.tipText = role == "lock" and W.L["A Warlock: summons and clicks the portal."] or W.L["Any other class: clicks the portal."]
 	r.toggle:Hide()
