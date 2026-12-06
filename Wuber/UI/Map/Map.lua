@@ -56,6 +56,7 @@ local Place = PinsMod.Place
 local SetLevels = PinsMod.SetLevels
 local StopCreator = PinsMod.StopCreator
 local StopPulse = PinsMod.StopPulse
+local StopPortalSpin = PinsMod.StopPortalSpin
 local HideRoute = RouteMod.HideRoute
 local UpdateRoute = RouteMod.UpdateRoute
 local M = W.Map
@@ -71,6 +72,7 @@ local function Release(pin)
 	pin.key, pin.hover, pin.chosen = nil, false, false
 	StopPulse(pin)
 	StopCreator(pin)
+	StopPortalSpin(pin) -- (2.6.0) a released pin stops turning even if it was already hidden
 	pin.creator = false
 end
 

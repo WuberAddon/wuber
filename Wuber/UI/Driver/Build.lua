@@ -609,13 +609,13 @@ local function buildControls(v)
 	-- for all three, the smaller needs are met first and the widest share what is left. If a word still does not fit its
 	-- pill then (the game's own width, the margin 1.08, two lines where a word breaks: rowFits), the row is laid on two
 	-- lines, decided here once: Open the whole width, then Pause and Advertise (or Warlocks) half each; the content below
-	-- moves down by one row (v.rowExtra, read by Draw). English keeps three equal pills in one row.
+	-- moves down by one row (v.rowExtra, read by Draw). English too (2.6.0): "Advertise!" did not fit a third of the row.
 	local words = {
 		{ v.open, { W.LC("button", "Open"), W.L["Close"], W.L["Start"], W.L["Stop"] } },
 		{ v.pause, { W.L["Pause"], W.L["Resume"] } },
 		{ v.advert, { W.L["Advertise"], W.L["Advertise!"], W.Lf("Advert %dm", 15), W.L["In combat"], W.L["No channel"] } },
 	}
-	if W.Locale and W.Locale.Active and W.Locale.Active() and type(T.FitWidth) == "function" and type(T.FlowShare) == "function" then
+	if type(T.FitWidth) == "function" and type(T.FlowShare) == "function" then
 		local need, total = {}, 3 * w
 		for i, row in ipairs(words) do
 			local most = 0

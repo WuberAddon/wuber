@@ -644,14 +644,10 @@ local function buildFound(body)
 	s.passHit:EnableMouse(true)
 	T.Tip(s.passHit, W.L["Passphrase"], W.L["Your driver sees the same words."])
 	s.passHit:Hide()
-	-- (a longer word in another language: as wide as its words, as the share pills are; English keeps 92)
-	local shareW = 92
-	if type(T.MeasureText) == "function" then
-		local okm, m = pcall(T.MeasureText, W.L["Share"], "sub", "medium")
-		if okm and tonumber(m) then shareW = math.max(shareW, math.ceil(tonumber(m) * 1.06) + 32) end
-	end
-	s.share = T.Pill(head, W.L["Share"], "dark", shareW, 30)
+	s.share = T.Pill(head, W.L["Share"], "dark", 92, 30)
 	s.share:SetPoint("TOPRIGHT", f, "TOPRIGHT", -PAD, -((UI.HEAD_ROW or 44) + 4)) -- (design 2, C) under the window's buttons (the chip's corner)
+	-- (text fit) the secure share overlay lies on it: sized once for both its words and locked (T.Reserve), growing left
+	if type(T.Reserve) == "function" then T.Reserve(s.share, { W.L["Share"], W.L["Share after combat"] }) end
 	safeScript(s.share, "OnClick", function()
 		-- only reached when the secure share button isn't over it (combat, not grouped)
 		UI.Toast(inCombat() and W.L["Share after combat"] or W.L["Join a group to share"], "info")

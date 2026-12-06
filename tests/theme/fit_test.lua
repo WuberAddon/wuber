@@ -139,7 +139,7 @@ test("Theme fit: a pill another one is placed off keeps its width, and a pill ne
 	T.clean(w)
 end)
 
-test("Theme fit: English keeps every size it has today (bound, reserved or wrapped)", function()
+test("Theme fit: English keeps every size it has today (bound or wrapped); a reserved pill is sized in English too", function()
 	local w, c = client(nil)
 	local Th = c.W.Theme
 	local hst = host(c, 200)
@@ -160,7 +160,12 @@ test("Theme fit: English keeps every size it has today (bound, reserved or wrapp
 	end
 	local r = Th.Pill(hst, "Advertise", "dark", 90, 28)
 	Th.Reserve(r, { "Advertise", "Share after combat, please wait", "No channel" })
-	eq(r:GetWidth(), 90, "reserved in English: as given")
+	-- (2.6.0) a click-protected overlay lies on a reserved pill: sized for its widest word in English too, then locked
+	local wide = r:GetWidth()
+	ok(wide > 90, "reserved in English: wider for its widest word, " .. wide)
+	ok(wide <= 200 - 2 * Th.FIT.side, "reserved in English: no wider than its host allows, " .. wide)
+	r:SetLabel("Advertise")
+	eq(r:GetWidth(), wide, "reserved in English: locked")
 	local b = Th.Pill(hst, "Tips", "dark", 90, 28)
 	Th.Box(b.label, b, { min = 90, max = 130, pad = 28, lines = 2, tall = true })
 	b:SetLabel("Tipps für Fahrer jetzt überspringen")
@@ -197,3 +202,84 @@ test("Theme fit: an unplaced bound pill on a German client stops asking to be fi
 	c.W.After = After
 	T.clean(w)
 end)
+
+-- (2.6.0) T.Reserve in a fight: a click-protected pill built while the player is in combat (a page built lazily on its
+-- first open mid-fight) cannot be sized then, and is held at its build width. Once the fight ends it is sized once for
+-- all its words, as it would have been out of combat, so "Share after combat" is never cut, in any language. Never
+-- resized during the fight itself.
+do
+	local LOCALES = { "enUS", "deDE", "frFR", "esES", "esMX", "ptBR", "ruRU", "koKR", "zhCN", "zhTW" }
+
+	local function rcClient(locale)
+		local w = T.newWorld()
+		local other = locale ~= "enUS"
+		if other then w:setLocale(locale) end
+		local c = w:addClient("Lockale", { spot = "Orgrimmar", class = "MAGE", money = 100000, locale = other and locale or nil,
+			languageOn = other, allowMissing = not T.HAVE_UI })
+		T.settle(w)
+		return w, c
+	end
+	local function rcHost(c)
+		local f = c.env.CreateFrame("Frame", nil, c.env.UIParent)
+		f:SetPoint("CENTER", c.env.UIParent, "CENTER", 0, 0)
+		f:SetSize(328, 120)
+		return f
+	end
+	local function rcSharePill(c, hst)
+		local p = c.W.Theme.Pill(hst, c.W.L["Share"], "violet", 92, 30)
+		p:SetPoint("TOPRIGHT", hst, "TOPRIGHT", -20, -20)
+		return p
+	end
+
+	for _, loc in ipairs(LOCALES) do
+		test("reserve combat: " .. loc .. ": a share pill built in a fight holds its size then, and gets its full width once the fight ends", function()
+			local w, c = rcClient(loc)
+			local Th, L = c.W.Theme, c.W.L
+			local words = { L["Share"], L["Share after combat"] }
+			local hst = rcHost(c)
+			-- the width the pill gets when it is built out of a fight
+			local control = rcSharePill(c, hst)
+			Th.Reserve(control, words)
+			local full = control:GetWidth()
+			control:SetLabel(L["Share after combat"])
+			local fullPx = control.label.wuberPx
+			control:Hide()
+			-- the same pill, built in a fight
+			w:enterCombat(c)
+			local p = rcSharePill(c, hst)
+			Th.Reserve(p, words)
+			eq(p:GetWidth(), 92, "in the fight: its build width, never resized")
+			p:SetLabel(L["Share after combat"])
+			eq(p:GetWidth(), 92, "in the fight: SetLabel does not resize it")
+			w:leaveCombat(c)
+			w:advance(0.5)
+			eq(p:GetWidth(), full, "after the fight: the width it would have had out of one")
+			-- the next fight: the words change, the size does not, and the words are whole
+			w:enterCombat(c)
+			p:SetLabel(L["Share"])
+			p:SetLabel(L["Share after combat"])
+			eq(p:GetWidth(), full, "the next fight: the same width")
+			ok(p.label:IsTruncated() ~= true, "the next fight: '" .. L["Share after combat"] .. "' is whole")
+			eq(p.label.wuberPx, fullPx, "the next fight: the size it has out of one (not shrunk)")
+			w:leaveCombat(c)
+			T.clean(w)
+		end)
+	end
+
+	test("reserve combat: a pill reserved in a fight is sized once, at the fight's end; a later fight's end changes nothing", function()
+		local w, c = rcClient("enUS")
+		local Th, L = c.W.Theme, c.W.L
+		local hst = rcHost(c)
+		w:enterCombat(c)
+		local p = rcSharePill(c, hst)
+		Th.Reserve(p, { L["Share"], L["Share after combat"] })
+		w:leaveCombat(c)
+		local wide = p:GetWidth()
+		ok(wide > 92, "sized at the end of the fight: " .. tostring(wide))
+		-- once sized, a later fight's end changes nothing
+		w:enterCombat(c)
+		w:leaveCombat(c)
+		eq(p:GetWidth(), wide, "a second fight's end: the same width")
+		T.clean(w)
+	end)
+end

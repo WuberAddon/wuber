@@ -868,6 +868,8 @@ local function buildSplit(s, b, sh)
 			end
 		end)
 	end
+	-- (text fit) the secure share overlay lies on it: sized once for both its words and locked (T.Reserve)
+	if type(T.Reserve) == "function" then T.Reserve(p.post, { W.L["Post to party"], W.L["Share after combat"] }) end
 	safeScript(p.post, "OnClick", function()
 		-- reached only when the secure share button isn't over it: say why
 		if call(W.InCombat) == true then toast(W.L["Share after combat"], "warn") return end
