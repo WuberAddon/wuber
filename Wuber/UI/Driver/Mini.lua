@@ -100,6 +100,7 @@ local function buildOffer()
 	-- No thanks (offerRow), so the click area holds every word
 	f.never:SetHeight(36)
 	f.never:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 16, 14)
+	f.never:SetPoint("BOTTOMRIGHT", f.no, "BOTTOMLEFT", -6, 0) -- it ends 6 before No thanks, wherever that pill ends up
 	f.never.text = T.Text(f.never, "caption", "muted", "LEFT", "regular")
 	f.never.text:SetPoint("LEFT", f.never, "LEFT", 0, 0)
 	f.never.text:SetPoint("RIGHT", f.never, "RIGHT", 0, 0)
@@ -107,6 +108,7 @@ local function buildOffer()
 	f.never.text:SetText(W.L["Hide them"])
 	-- (sized again once the pills beside it have their size, a moment after they are made, and at each offer)
 	W.After(0, function() offerRow(f) end)
+	W.After(0.2, function() offerRow(f) end) -- (again once the pills beside it have settled their own words)
 	local function answer(yes)
 		local who = f.from
 		f.from = nil
@@ -421,7 +423,7 @@ function D.UpdateMini()
 		-- (text fit, rows that flow) each word as the game draws it, with the kit's margin (T.FitWidth): in the client's own
 		-- font (Russian, Korean, Chinese) the Latin font table said too little and 'Продолжить' was cut
 		local function need(word)
-			local n = type(T.FitWidth) == "function" and N((T.FitWidth(words1, word))) or nil
+			local n = T.poppins == false and type(T.FitWidth) == "function" and N((T.FitWidth(words1, word))) or nil
 			return math.ceil(n or N(T.MeasureText(word, size, weight)) or 0) + PILL_H + 2
 		end
 		local pw, cw = need(pauseWord), need(closeWord)

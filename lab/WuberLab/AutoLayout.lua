@@ -596,6 +596,9 @@ local function rowCheck(rows, want)
 			if not (r.btn and r.btn:IsShown()) then return "no Add anyway button on the row" end
 			-- whole, inside the row and clear of the button (the frame edges, in screen units)
 			local sb, rb, sr, bl = r.sub:GetBottom(), r:GetBottom(), r.sub:GetRight(), r.btn:GetLeft()
+			-- (a button on a line of its own, under the words, is clear of the line whatever its left edge)
+			local bt = r.btn:GetTop()
+			if bt and sb and bt <= sb + 0.5 then bl = nil end
 			if sb and rb and sb < rb then return "the line runs below its row (" .. sb .. " < " .. rb .. ")" end
 			if sr and bl and sr > bl then return "the line reaches the button (" .. sr .. " > " .. bl .. ")" end
 			if r.sub.IsTruncated and r.sub:IsTruncated() then return "the line is cut" end

@@ -190,7 +190,16 @@ local function fareRow(v, on)
 	s:SetPoint("TOPRIGHT", v.up, "TOPRIGHT", -PAD, y)
 	v.fare:ClearAllPoints()
 	if on then v.fare:SetPoint("TOPLEFT", s, "BOTTOMLEFT", 0, -2) else v.fare:SetPoint("LEFT", s.fuel, "RIGHT", 2, 0) end
-	if type(D.Refresh) == "function" then W.After(0, function() D.Refresh(true) end) end
+	-- the console redraws, and the big button is docked over its slot again at once (the slot moved with the rows)
+	-- (the rows under the strip and the docked button move with it; once the strip is done being laid out)
+	if type(D.Refresh) == "function" and not v.fareRowBusy then
+		v.fareRowBusy = true
+		W.After(0, function()
+			v.fareRowBusy = nil
+			D.Refresh(true)
+			if type(D.SyncDock) == "function" then D.SyncDock(true) end
+		end)
+	end
 end
 
 -- The strip's widths follow its words: the word, the take on the right, the fare between.
@@ -391,7 +400,7 @@ local function layStatus(v)
 	T.Fit(fs)
 	-- (text fit group 6) the game's own answer: still cut at its smallest size (a client font drawn larger than measured, a
 	-- word that will not break): its own row, out of a fight
-	if fareOn and not inCombat() and Try(fs, "IsTruncated") == true then
+	if fareOn and not inCombat() and T.poppins == false and (fs.wuberText or ""):find("[\128-\255]") and Try(fs, "IsTruncated") == true then
 		fareRow(v, true)
 		return layStatus(v)
 	end

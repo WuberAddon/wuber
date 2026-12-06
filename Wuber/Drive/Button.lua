@@ -1071,6 +1071,8 @@ skinButton = function(b)
 	-- T.Fit's check of the game's answer (IsTruncated) shrinks it, instead of a fourth line running into the accent
 	pcall(b.sub.SetMaxLines, b.sub, 3)
 	if T and T.Lines then pcall(T.Lines, b.sub, 3) end
+	-- (text fit group 6) the words are never drawn under body size: the button cannot grow in a fight, so more lines are the only room
+	b.sub.wuberMin = T and T.SIZE and T.SIZE.body or nil
 end
 
 -- docked: the console's hero card is the face; floating: the button's own

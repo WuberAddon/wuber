@@ -638,7 +638,10 @@ local function buildFound(body)
 	s.passHit:EnableMouse(true)
 	T.Tip(s.passHit, W.L["Passphrase"], W.L["Your driver sees the same words."])
 	s.passHit:Hide()
-	s.share = T.Pill(head, W.L["Share"], "dark", 92, 30)
+	-- (text fit group 6) as wide as its word needs (the game's measure: the client's font too), 92 at least; T.Reserve below sizes it
+	-- again for both its words
+	local shareW = math.max(92, math.ceil(N((T.FitWidth(nil, W.L["Share"], "sub", "medium"))) or 0) + 30)
+	s.share = T.Pill(head, W.L["Share"], "dark", shareW, 30)
 	s.share:SetPoint("TOPRIGHT", f, "TOPRIGHT", -PAD, -((UI.HEAD_ROW or 44) + 4)) -- (design 2, C) under the window's buttons (the chip's corner)
 	-- (text fit) the secure share overlay lies on it: sized once for both its words and locked (T.Reserve), growing left
 	if type(T.Reserve) == "function" then T.Reserve(s.share, { W.L["Share"], W.L["Share after combat"] }) end

@@ -99,6 +99,8 @@ local function buildCoach()
 		p:SetLabel(words[1])
 	end
 	fitPill(b.next, { W.L["Next"], W.L["Got it"] }, 84, 28, 120)
+	-- (text fit group 6) and the box keeps it whole whenever the label changes (Next / Got it), the Skip tips pill beside it follows
+	T.Box(b.next.label, b.next, { min = 84, max = 120, pad = 28, flow = true })
 	-- (text fit) Skip tips ("Tipps überspringen" was cut to "Tipps üb..."): its box grows it to the left, at most to what
 	-- Next leaves on the card's bottom row (12 in from each edge, 4 between them); 90 px at least
 	T.Box(b.skip.label, b.skip, { min = 90, pad = 28, max = COACH_W - 24 - 4 - (N(b.next:GetWidth()) or 84) })

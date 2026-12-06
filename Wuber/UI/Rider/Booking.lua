@@ -284,6 +284,8 @@ local function layoutDial(dial)
 		if (pair[2].wuberText or "") ~= "" then sides = math.max(sides, headY + tall(pair[1]) + 3 + tall(pair[2])) end
 	end
 	local arcY = dial.top + dial.r + 9
+	-- (the side lines sit beside the arc, not under the verdict: only a wrapped line, or the client's taller font, comes down to it)
+	if not (T.poppins == false or dial.flyText.wuberWrapped or dial.summonText.wuberWrapped) then sides = 0 end
 	dial.drop = math.max(0, math.ceil(sides + 2 - arcY))
 	dial.verdict:ClearAllPoints()
 	dial.verdict:SetPoint("TOP", dial, "TOP", 0, -(arcY + dial.drop)) -- (r30) 9 = the knob's radius at the arc's lowest point, so it never covers the verdict

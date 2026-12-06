@@ -123,7 +123,7 @@ local function stackCard(s, blocks)
 		if not (fs and fs:IsShown() and (fs.wuberText or "") ~= "") then return 0 end
 		return top + math.ceil(N(fs:GetStringHeight()) or 0)
 	end
-	hx = math.max(hx, math.max(low(card.headline, 28), low(card.price, 24)) + 6 - 58)
+	if T.poppins == false then hx = math.max(hx, math.max(low(card.headline, 28), low(card.price, 24)) + 6 - 58) end
 	local need = 58 + hx
 	for _, b in ipairs(blocks) do need = need + b.h + GAP end
 	local bottom = 54 + PAD + 8
