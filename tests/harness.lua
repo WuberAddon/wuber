@@ -3995,7 +3995,7 @@ function World:runMacro(client, text)
 		elseif cmd == "/target" or cmd == "/tar" then
 			local unit = rest:match("^%[@(%w+)%]$")
 			local p = unit and client:unit(unit) or self:player((rest:gsub("%-", " ")))
-			if p then client.player.target = p end
+			if p then client:setTarget(p) end
 		elseif cmd == "/cast" then
 			self:cast(client, rest)
 		elseif cmd == "/uninvite" or cmd == "/kick" then
@@ -4626,7 +4626,8 @@ function World:botCast(lockName, targetName)
 	assert(p, "no such player " .. tostring(lockName))
 	if p.class == "WARLOCK" and p.knowsRitual == nil then p.knowsRitual = true end
 	p.shards = p.shards or 10
-	p.target = targetName and self:player(targetName) or p.target
+	local t = targetName and self:player(targetName) or p.target
+	if p.client then p.client:setTarget(t) else p.target = t end
 	return self:castBy(p, self.ritualName, p.client)
 end
 
@@ -5115,6 +5116,15 @@ function Client:callerAddon()
 		end
 	end
 	return "Wuber"
+end
+
+-- The player's target changes (a /target line, a click on a unit): the client gets PLAYER_TARGET_CHANGED (no payload;
+-- UnitDocumentation.lua:3976 in the client's API dump, build 71037), only when the target is a different player or none.
+function Client:setTarget(t)
+	local p = self.player
+	if p.target == t then return end
+	p.target = t
+	self:fire("PLAYER_TARGET_CHANGED")
 end
 
 -- the player a unit token (or a group member's name) stands for on this client
