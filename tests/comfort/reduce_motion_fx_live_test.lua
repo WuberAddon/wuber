@@ -1,6 +1,6 @@
 -- Reduce motion switched on while a screen is open stops every flipbook now (Settings > Sound > Reduce motion:
 -- "Nothing slides, grows, pulses or turns."). FX.Mode() reads "off" while it is on (#305), but the screens' flipbooks
--- only re-read the mode when Effects itself changed: the soul-shard crystal, the wisps, the rank card's title emblem,
+-- only re-read the mode when Effects itself changed: the wisps (the soul shard is a still picture since 2.6.0 and never turns), the rank card's title emblem,
 -- the row's summoning circle and the ride page's hourglass and portal key kept turning, the wisps stayed drawn, until
 -- the page was closed (the rank card's ring left the addon in 2.6.0). Switching it off again lets them move again.
 -- Loaded by tests/run.lua with its helper table T.
@@ -38,7 +38,7 @@ local function setting(c, key, value)
 	c.W.Fire("SETTINGS", key)
 end
 
-test("fx reduce motion live: the driver console's crystal, wisps and rank emblem stop at once", function()
+test("fx reduce motion live: the driver console's wisps and rank emblem stop at once", function()
 	local w = T.newWorld()
 	local a = T.driver(w, T.ANITA, { spot = "Undercity" })
 	w:advance(15)
@@ -54,8 +54,10 @@ test("fx reduce motion live: the driver console's crystal, wisps and rank emblem
 	D.RefreshNow()
 	w:advance(2)
 	local moving, drawn = motion(w, a)
-	ok(moving:find("soulshard", 1, true) and moving:find("title_", 1, true) and moving:find("wisp_swarm", 1, true),
-		"setup: on Full the crystal, the wisps and the title emblem turn (" .. moving .. ")")
+	ok(moving:find("title_", 1, true) and moving:find("wisp_swarm", 1, true),
+		"setup: on Full the wisps and the title emblem turn (" .. moving .. ")")
+	ok(not moving:find("soulshard", 1, true), "the soul shard is a still picture: it never turns, on Full or not (" .. moving .. ")")
+	ok(a.W.Driver.ui.console.status.fuel.crystal:IsShown(), "and it shows on the gauge on Full")
 	ok(drawn:find("wisp_swarm", 1, true), "setup: the wisps are drawn on Full (" .. drawn .. ")")
 	setting(a, "reduceMotion", true)
 	moving, drawn = motion(w, a)
@@ -67,7 +69,8 @@ test("fx reduce motion live: the driver console's crystal, wisps and rank emblem
 	eq(moving, "", "a repaint does not start them again")
 	setting(a, "reduceMotion", false)
 	moving, drawn = motion(w, a)
-	ok(moving:find("soulshard", 1, true) and moving:find("title_", 1, true), "switched off again, they turn again (" .. moving .. ")")
+	ok(moving:find("title_", 1, true), "switched off again, they turn again (" .. moving .. ")")
+	ok(a.W.Driver.ui.console.status.fuel.crystal:IsShown(), "the soul shard picture showed through it all")
 	ok(drawn:find("wisp_swarm", 1, true), "and the wisps are drawn again (" .. drawn .. ")")
 	eq(#w.errors, 0, "no Lua error")
 	T.clean(w)
@@ -123,8 +126,9 @@ test("fx reduce motion live: after a reload with it on, switching it off lets th
 	eq(drawn, "", "setup: and no overlay is drawn")
 	setting(b, "reduceMotion", false)
 	moving, drawn = motion(w, b)
-	ok(moving:find("soulshard", 1, true) and moving:find("title_", 1, true) and moving:find("wisp_swarm", 1, true),
-		"switched off, the crystal, the wisps and the title emblem turn (" .. moving .. ")")
+	ok(moving:find("title_", 1, true) and moving:find("wisp_swarm", 1, true),
+		"switched off, the wisps and the title emblem turn (" .. moving .. ")")
+	ok(W.Driver.ui.console.status.fuel.crystal:IsShown(), "the soul shard picture shows (still)")
 	ok(drawn:find("wisp_swarm", 1, true), "and the wisps are drawn (" .. drawn .. ")")
 	eq(#w.errors, 0, "no Lua error")
 	T.clean(w)

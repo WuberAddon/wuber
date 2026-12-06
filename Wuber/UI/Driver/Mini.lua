@@ -43,11 +43,10 @@ local OFFER_W, OFFER_H, OFFER_TOP = 330, 168, -120
 -- taller (the buttons hang from the bottom, so they move down), the text then clear of the buttons
 local OFFER_TEXT_ROOM = 46 -- the body's height that fits above the buttons in 168 (three lines, 49, touch them by 3)
 
--- (text fit, another language only) the bottom row: No thanks keeps the width its words took; Hide them spans the room from the
+-- (text fit) the bottom row: No thanks keeps the width its words took; Hide them spans the room from the
 -- card's left side to 6 before No thanks, and when its words need more room than that, Yes (whose words are short in every
 -- language) gives up width down to what its own words need. The words are then fitted in that room (two lines allowed).
 local function offerRow(f)
-	if not (W.Locale and W.Locale.Active and W.Locale.Active()) then return end
 	local yesW, noW = tonumber((f.yes:GetWidth())) or 124, tonumber((f.no:GetWidth())) or 108
 	local fixed = 16 + 6 + 8 + 16 -- the card's two sides, the gap before No thanks and the one before Yes
 	local need = math.ceil(T.FitWidth(f.never.text, W.L["Hide them"])) + 4
@@ -97,22 +96,19 @@ local function buildOffer()
 	f.no:HookScript("OnLeave", function(self) self.fill:SetColor("raised") end)
 	f.never = CreateFrame("Button", nil, host)
 	f.never:SetSize(60, 20)
-	local other = W.Locale and W.Locale.Active and W.Locale.Active()
-	if other then
-		-- (text fit) in another language the button is as tall as the pills (two lines fit) and as wide as the room from its
-		-- left to 6 before No thanks (offerRow), so the click area holds every word
-		f.never:SetHeight(36)
-		f.never:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 16, 14)
-	else
-		f.never:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 16, 22)
-	end
+	-- (text fit) the button is as tall as the pills (two lines fit) and as wide as the room from its left to 6 before
+	-- No thanks (offerRow), so the click area holds every word
+	f.never:SetHeight(36)
+	f.never:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 16, 14)
+	f.never:SetPoint("BOTTOMRIGHT", f.no, "BOTTOMLEFT", -6, 0) -- it ends 6 before No thanks, wherever that pill ends up
 	f.never.text = T.Text(f.never, "caption", "muted", "LEFT", "regular")
 	f.never.text:SetPoint("LEFT", f.never, "LEFT", 0, 0)
-	if other then f.never.text:SetPoint("RIGHT", f.never, "RIGHT", 0, 0) end
+	f.never.text:SetPoint("RIGHT", f.never, "RIGHT", 0, 0)
 	T.Box(f.never.text, f.never, { min = 60, pad = 0, lines = 2, grow = false })
 	f.never.text:SetText(W.L["Hide them"])
 	-- (sized again once the pills beside it have their size, a moment after they are made, and at each offer)
-	if other then W.After(0, function() offerRow(f) end) end
+	W.After(0, function() offerRow(f) end)
+	W.After(0.2, function() offerRow(f) end) -- (again once the pills beside it have settled their own words)
 	local function answer(yes)
 		local who = f.from
 		f.from = nil
@@ -410,9 +406,9 @@ function D.UpdateMini()
 	local closeWord = raid and (open and W.L["Stop"] or W.L["Start"]) or (open and W.L["Close"] or W.LC("button", "Open"))
 	-- laid out from measured geometry: 8 | pill | gap | gauge | gap | pill | 8, the gauge between the pills
 	if f.fuel and D.PaintFuel then call(D.PaintFuel, f.fuel) end -- (design 1 J) the words first: their width is the gauge's
-	-- (arcane fx) the pills and the console are laid out by the count's own room, never the crystal's: the crystal
-	-- is decoration and only shows below if the room left between the pills still holds it (else it yields)
-	local gw = f.fuel and (N(f.fuel.textW) or N(f.fuel:GetWidth()) or 24) or 0
+	-- (2.6.0) the pills and the console are laid out by the gauge's whole width, the number and its picture (the picture is
+	-- the count's label: it never gives way)
+	local gw = f.fuel and (N(f.fuel.w) or N(f.fuel:GetWidth()) or 24) or 0
 	local gap = f.fuel and MINI_GAP or 6
 	-- (design 3) the foot holds its words whole in the button's width: two equal pills where both labels fit in
 	-- them (as it always was); else each pill is as wide as its own label needs (the label, half the pill's height
@@ -427,8 +423,7 @@ function D.UpdateMini()
 		-- (text fit, rows that flow) each word as the game draws it, with the kit's margin (T.FitWidth): in the client's own
 		-- font (Russian, Korean, Chinese) the Latin font table said too little and 'Продолжить' was cut
 		local function need(word)
-			local foreign = (W.Locale and W.Locale.Active and W.Locale.Active()) or T.poppins == false
-			local n = foreign and type(T.FitWidth) == "function" and N((T.FitWidth(words1, word))) or nil
+			local n = T.poppins == false and type(T.FitWidth) == "function" and N((T.FitWidth(words1, word))) or nil
 			return math.ceil(n or N(T.MeasureText(word, size, weight)) or 0) + PILL_H + 2
 		end
 		local pw, cw = need(pauseWord), need(closeWord)
@@ -445,10 +440,6 @@ function D.UpdateMini()
 	if grow ~= (N(f.grow) or 0) then
 		f.grow = grow
 		anchorMini(f)
-	end
-	if f.fuel and f.fuel.crystalOn and type(f.fuel.YieldCrystal) == "function" then
-		local between = open and (wdt - 16 - pauseW - closeW - 2 * gap) or 0
-		if (N(f.fuel.w) or gw) > between then f.fuel:YieldCrystal() end
 	end
 	local y = 8
 	-- (round 31) as many rows as the button's place has room for (B.MiniRows; nil: four)

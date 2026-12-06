@@ -117,6 +117,13 @@ local WIDE_TOP = 62 -- unfolded: the sheet's top, under the back + route header 
 local function stackCard(s, blocks)
 	local card = s.card
 	local hx = s.headExtra or 0 -- (r46, REV-r46-1) the headline wrapped to two lines: everything under it moves down
+	-- (text fit) the first block (the dial sits 4 higher) starts under the headline's and the fare's real bottoms: the
+	-- client's own font (Chinese, Russian) draws them taller than the typed 58 allows for; English keeps 58
+	local function low(fs, top)
+		if not (fs and fs:IsShown() and (fs.wuberText or "") ~= "") then return 0 end
+		return top + math.ceil(N(fs:GetStringHeight()) or 0)
+	end
+	if T.poppins == false then hx = math.max(hx, math.max(low(card.headline, 28), low(card.price, 24)) + 6 - 58) end
 	local need = 58 + hx
 	for _, b in ipairs(blocks) do need = need + b.h + GAP end
 	local bottom = 54 + PAD + 8
@@ -247,7 +254,7 @@ local function buildConfirm(body)
 	card.headline = T.Text(card, "title", "white", "LEFT", "bold")
 	card.headline:SetPoint("TOPLEFT", card, "TOPLEFT", PAD, -28)
 	card.headline:SetWidth(INNER - 92)
-	card.headline.wuberSpare = 1.06 -- (round 13, I18) fitted with spare: never "..."
+	T.FitOrWrap(card.headline) -- (r46, REV-r46-1) shrink first; a place still too long wraps to a second line, never cut
 	card.price = T.Text(card, "display", "gold", "RIGHT", "bold")
 	card.price:SetPoint("TOPRIGHT", card, "TOPRIGHT", -PAD, -24)
 	-- what the summon saves: one violet pill (hidden when we know nothing)
@@ -281,16 +288,14 @@ local function buildConfirm(body)
 	card.avatar:SetPoint("LEFT", row, "LEFT", 14, 0)
 	card.glyph = T.Icon(row, "summon", 24, "ink", "OVERLAY")
 	card.glyph:SetPoint("CENTER", card.avatar, "CENTER")
-	-- (arcane fx) the soul-shard crystal turning on the driver's disc in place of the summon glyph (W.FX: still on
-	-- Light / Off / Reduce motion; a plain click-through frame on the card, nowhere near the secure Request button)
-	if W.FX and type(W.FX.Flipbook) == "function" then
-		local okS, shard = pcall(W.FX.Flipbook, row, "soulshard", 40)
-		if okS and shard then
-			shard:SetPoint("CENTER", card.avatar, "CENTER", 0, 0)
-			shard:SetFrameLevel((N(row:GetFrameLevel()) or 1) + 1)
-			card.shard = shard
-			card.glyph:Hide()
-		end
+	-- (2.6.0) the soul shard picture (Media/soulshard, still at every effects setting) on the driver's disc in place of the
+	-- summon glyph: a plain texture on the card, nowhere near the secure Request button. No texture: the glyph stays.
+	local okS, shard = pcall(T.Tex, row, "soulshard", "OVERLAY", 1)
+	if okS and shard then
+		pcall(shard.SetSize, shard, 40, 40)
+		pcall(shard.SetPoint, shard, "CENTER", card.avatar, "CENTER", 0, 0)
+		card.shard = shard
+		card.glyph:Hide()
 	end
 	-- (decisions H) "Favourite" is written with the heart, under it (beside it, it took a fifth of the grey line's
 	-- room and ordinary lines wrapped). (decisions X4) The pair sits so the WORD, wider than the heart, keeps the
@@ -306,10 +311,12 @@ local function buildConfirm(body)
 	card.driver = T.Text(row, "caption", "muted", "LEFT", "regular")
 	card.driver:SetPoint("TOPLEFT", row, "TOPLEFT", 74, -40)
 	card.driver:SetWidth(INNER - 74 - favRoom - 2)
+	T.FitOrWrap(card.driver) -- (HUNT-118) shrink first; a line still too long wraps to a second, never cut
 	-- (driver list) the driver's note, under the grey line (wraps; the card grows)
 	card.note = T.Text(row, "caption", "muted", "LEFT", "regular")
 	card.note:SetPoint("TOPLEFT", row, "TOPLEFT", 74, -58)
 	card.note:SetWidth(INNER - 74 - favRoom - 2)
+	T.FitOrWrap(card.note)
 	card.note:Hide()
 	card.heart:SetPoint("RIGHT", row, "RIGHT", -(12 + math.max(0, math.ceil((favW - heartW) / 2))), 6)
 	card.heart.word = T.Text(card.heart, "caption", "muted", "CENTER", "regular")
@@ -500,7 +507,6 @@ local function buildConfirm(body)
 		-- (FEAT-01 b) an open driver with nobody waiting who sends their average: "· usually about 45 sec" at the end
 		local usual = usualSummon(d)
 		card.driver:SetText(W.PlaceLabel(d.dest) .. " · " .. crew .. " · " .. state .. (who and (" · " .. who) or "") .. (usual and (" · " .. W.Lf("usually %s", usual)) or ""))
-		UI.FitOrWrap(card.driver) -- (HUNT-118) shrink first; a line still too long wraps to a second, never cut
 		card.heart.key, card.heart.name = d.key, d.name
 		card.heart:SetFav(isFav(d.key))
 		-- (2.3.2, I29) a returning rider: "10th ride with Mia" in the driver card, folded too (none
@@ -524,7 +530,6 @@ local function buildConfirm(body)
 			card.note:SetText(note)
 			card.note:ClearAllPoints()
 			card.note:SetPoint("TOPLEFT", row, "TOPLEFT", 74, -(58 + extra))
-			UI.FitOrWrap(card.note)
 			local one = T.DrawnSize(card.note.wuberPx or "caption")
 			noteH = math.max(13, math.ceil(N(card.note:GetStringHeight()) or one))
 			card.note:Show()
@@ -554,7 +559,6 @@ local function buildConfirm(body)
 			pb:SetPoint("CENTER", card.avatar, "BOTTOMRIGHT", -2, 2)
 		end
 		card.headline:SetText(W.Lf("Summon to %s", W.PlaceLabel(d.dest)))
-		UI.FitOrWrap(card.headline) -- (r46, REV-r46-1) shrink first; a place still too long wraps to a second line, never cut
 		-- (language rounds) by the second line's real height (its size plus the gap between lines): a fixed 14 left the
 		-- second line of "Nach Undercity beschwören" under the card below
 		-- (2.6.0, text fit F5) by its real lines at its drawn size (T.LineExtra), with no typed floor: what lies below starts at the
@@ -747,13 +751,8 @@ local function leaveRow(s, f, y)
 	s.group:SetPoint("TOP", f, "TOP", 0, y)
 	s.group:SetWidth(INNER)
 	Try(s.group, "SetWordWrap", true)
-	-- (a longer word in another language: as wide as its words, as the share pills are; English keeps 130)
-	local leaveW = 130
-	if type(T.MeasureText) == "function" then
-		local okm, m = pcall(T.MeasureText, W.L["Leave group"], "sub", "medium")
-		if okm and tonumber(m) then leaveW = math.max(leaveW, math.ceil(tonumber(m) * 1.06) + 32) end
-	end
-	s.leave = T.Pill(f, W.L["Leave group"], "dark", leaveW, 32)
+	-- (a longer word: the pill's box grows it to its words, from 130)
+	s.leave = T.Pill(f, W.L["Leave group"], "dark", 130, 32)
 	s.leave:SetPoint("TOP", s.group, "BOTTOM", 0, -8)
 	safeScript(s.leave, "OnClick", leaveGroup)
 	T.Tip(s.leave, W.L["Leave group"], W.L["Leave your group so the driver can invite you to theirs."]) -- (HUNT-143) same words as the first pill
@@ -806,7 +805,7 @@ local function buildFinding(body)
 	s.title = T.Text(f, "display", "white", "CENTER", "bold")
 	s.title:SetPoint("TOP", f, "TOP", 0, -318)
 	s.title:SetText(W.L["Finding your driver"])
-	-- (a longer title in another language: held to the window's width, then fitted; English is narrower and keeps its size)
+	-- (a longer title: held to the window's width, then fitted; a title that fits keeps its size)
 	if type(T.MeasureText) == "function" and (N(T.MeasureText(W.L["Finding your driver"], "display", "bold")) or 0) * 1.06 > INNER then s.title:SetWidth(INNER) end
 	s.sub = T.Text(f, "body", "muted", "CENTER", "regular")
 	s.sub:SetPoint("TOP", s.title, "BOTTOM", 0, -8)
@@ -858,10 +857,8 @@ local function buildFinding(body)
 		setShown(s.group, grouped)
 		setShown(s.leave, grouped)
 		if grouped then s.group:SetText(W.Lf("You're in a group. Leave it so %s can invite you.", who)) end
-		-- (a longer sentence in another language takes a second line: the leave pill sits closer under it so it stays clear of the
-		-- cancel button. Only while Wuber shows another language: the English sentence also takes two lines with a driver name of
-		-- about nine letters or more, and there the pill stays where it always was)
-		local gl = (grouped and W.Locale and W.Locale.Active and W.Locale.Active()) and (N(Try(s.group, "GetNumLines")) or 1) or 1
+		-- (a longer sentence takes a second line: the leave pill sits closer under it so it stays clear of the cancel button)
+		local gl = grouped and (N(Try(s.group, "GetNumLines")) or 1) or 1
 		if gl >= 2 or s.groupTight then
 			s.groupTight = gl >= 2 or nil
 			s.leave:SetPoint("TOP", s.group, "BOTTOM", 0, gl >= 2 and 0 or -8)

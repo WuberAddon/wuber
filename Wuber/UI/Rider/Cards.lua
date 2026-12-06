@@ -376,7 +376,9 @@ local function cardMarks(c, d)
 	local medal = (c.medal and c.medal:IsShown()) and c.medal or nil
 	local mw = medal and ROWK.medal + ROWK.gap or 0
 	local block = c.blockW or 0 -- [shield] price, heart
+	-- (the game's own width of the name, in the client's font: Inter's table is too narrow for Korean and Chinese fonts)
 	local tw = math.ceil((N(T.MeasureText(c.titleText, T.ROW.title, "bold")) or 0) * 1.04)
+	if T.poppins == false then tw = math.max(tw, math.ceil((N(T.FitWidth(c.title, c.titleText, T.ROW.title, "bold")) or 0) / T.FIT.margin * 1.04)) end
 	local cw = chip and (N(chip:GetWidth()) or 60) + ROWK.gap or 0
 	local rw = rchip and (N(rchip:GetWidth()) or 60) + ROWK.gap or 0
 	local function roomFor(rightW) return math.max(40, c.group.width - c.textX - (rightW + T.ROW.gap) - T.ROW.pad) end

@@ -62,7 +62,7 @@ test("d1 j: the row tooltip names the Options button", function()
 	T.clean(w)
 end)
 
-test("d1 j: the shard count reads in words, 12 shards and 1 shard, with no battery picture", function()
+test("d1 j: the shard count is the number and the soul shard picture, its words (12 shards, 1 shard) are the tooltip's, and no battery picture", function()
 	local w, d = setup()
 	local D = d.W.Driver
 	local g = D.ui.console.status.fuel
@@ -71,7 +71,10 @@ test("d1 j: the shard count reads in words, 12 shards and 1 shard, with no batte
 		D.FuelInfo = function() return case[1], "accent", "tip", 0.5 end
 		D.PaintFuel(g)
 		D.FuelInfo = real
-		eq(g.num.wuberText, case[2], "the words for " .. case[1])
+		eq(g.num.wuberText, tostring(case[1]), "the number for " .. case[1])
+		ok(hasTexture(g, "soulshard"), "the soul shard picture is shown")
+		eq(g.shardText, case[2], "the words for " .. case[1])
+		eq(g.wuberTip.title(g), case[2], "the tooltip's title is the words for " .. case[1])
 		ok(not hasTexture(g, "battery"), "no battery texture")
 	end
 	T.clean(w)

@@ -467,7 +467,8 @@ function X.install(L, W)
 				local want = W.Lf("The zeppelin costs nothing, about %s slower", "\1")
 				local pre, post = want:match("^(.-)\1(.*)$")
 				if not (pre and said:sub(1, #pre) == pre and (post == "" or said:sub(-#post) == post)) then return "the verdict is: " .. said end
-				if ((dial.extra or 0) > 0) ~= (fs.wuberWrapped == true) then
+				-- (text fit) dial.drop: the verdict moved under the side lines, room that is not a verdict line
+				if ((dial.extra or 0) - (dial.drop or 0) > 0) ~= (fs.wuberWrapped == true) then
 					return "the verdict at " .. tostring(fs.wuberPx) .. " px has room for the wrong number of lines (extra "
 						.. tostring(dial.extra) .. "): " .. said
 				end
@@ -544,6 +545,9 @@ function X.install(L, W)
 					if not (r.btn and r.btn:IsShown()) then return "no Add anyway button on the row" end
 					-- whole, inside the row and clear of the button (the frame edges, in screen units)
 					local sb, rb, sr, bl = r.sub:GetBottom(), r:GetBottom(), r.sub:GetRight(), r.btn:GetLeft()
+					-- (a button on a line of its own, under the words, is clear of the line whatever its left edge)
+					local bt = r.btn:GetTop()
+					if bt and sb and bt <= sb + 0.5 then bl = nil end
 					-- a client in another language: a longer line is a layout finding of that screen (not a broken run): said
 					-- on stderr, the shot is still taken for the sweep's own checks
 					if w.L["No answer: %s may not have Wuber"] ~= "No answer: %s may not have Wuber" then

@@ -1,6 +1,6 @@
 -- Tests of the kit's fit rule (Theme.Tokens T.Fit, T.Box, T.Reserve, T.FitReport, T.FIT; Theme.Widgets T.Pill):
 -- a label bound to the box that holds it grows the box, then wraps, then takes one size smaller, then reports, and
--- only while Wuber shows another language. English keeps every size it has today. Loaded by tests/run.lua.
+-- in every language, English too (2.6.0, text fit group 6: words that fit keep the size given). Loaded by tests/run.lua.
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 
@@ -22,7 +22,7 @@ end
 local function lines(fs) return H.textLines(fs) end
 local function cut(fs) return fs:IsTruncated() == true end
 
-test("Theme fit: a 90x28 pill with 'Tipps überspringen' grows and is whole in German, and keeps 90 in English", function()
+test("Theme fit: a 90x28 pill with 'Tipps überspringen' grows and is whole in German; in English 'Skip tips' keeps 90 and long words grow", function()
 	local w, c = client("deDE")
 	local Th = c.W.Theme
 	local p = Th.Pill(host(c, 328), "Tipps überspringen", "dark", 90, 28)
@@ -39,7 +39,10 @@ test("Theme fit: a 90x28 pill with 'Tipps überspringen' grows and is whole in G
 	w2:advance(0.1)
 	eq(q:GetWidth(), 90, "English: 90 as given")
 	local r = Th2.Pill(host(c2, 328), "Tipps überspringen", "dark", 90, 28)
-	eq(r:GetWidth(), 90, "English client, long words: still 90 (no growing in English)")
+	r:SetPoint("RIGHT", r:GetParent(), "RIGHT", -12, 0)
+	w2:advance(0.1)
+	ok(r:GetWidth() > 90, "English client, long words: the same rule grows it (2.6.0): " .. tostring(r:GetWidth()))
+	ok(not cut(r.label), "English client, long words: whole")
 	T.clean(w2)
 end)
 
@@ -139,12 +142,11 @@ test("Theme fit: a pill another one is placed off keeps its width, and a pill ne
 	T.clean(w)
 end)
 
-test("Theme fit: English keeps every size it has today (bound or wrapped); a reserved pill is sized in English too", function()
+test("Theme fit: in English words that fit keep every size (bound or wrapped), longer words take the same ladder; a reserved pill is sized too", function()
 	local w, c = client(nil)
 	local Th = c.W.Theme
 	local hst = host(c, 200)
-	local cases = { { "Skip tips", 90, 28 }, { "Reset to default", 150, 34 }, { "Tipps überspringen", 90, 28 },
-		{ "Сбросить настройки по умолчанию", 150, 34 } }
+	local cases = { { "Skip tips", 90, 28 }, { "Reset to default", 150, 34 } }
 	for _, cs in ipairs(cases) do
 		local p = Th.Pill(hst, cs[1], "dark", cs[2], cs[3])
 		p:SetPoint("CENTER", hst, "CENTER", 0, 0)
@@ -158,6 +160,12 @@ test("Theme fit: English keeps every size it has today (bound or wrapped); a res
 		eq(p.label.wuberPx, ref.wuberPx, cs[1] .. ": label size as today")
 		eq(p.label.wuberWrapped, ref.wuberWrapped, cs[1] .. ": wrap as today")
 	end
+	-- (2.6.0) longer words on an English client: the pill grows from its given width, as in any language
+	local long = Th.Pill(hst, "Tipps überspringen", "dark", 90, 28)
+	long:SetPoint("CENTER", hst, "CENTER", 0, 0)
+	w:advance(0.1)
+	ok(long:GetWidth() > 90, "English client, longer words: grown, " .. tostring(long:GetWidth()))
+	ok(not cut(long.label), "English client, longer words: whole")
 	local r = Th.Pill(hst, "Advertise", "dark", 90, 28)
 	Th.Reserve(r, { "Advertise", "Share after combat, please wait", "No channel" })
 	-- (2.6.0) a click-protected overlay lies on a reserved pill: sized for its widest word in English too, then locked
@@ -167,10 +175,11 @@ test("Theme fit: English keeps every size it has today (bound or wrapped); a res
 	r:SetLabel("Advertise")
 	eq(r:GetWidth(), wide, "reserved in English: locked")
 	local b = Th.Pill(hst, "Tips", "dark", 90, 28)
+	b:SetPoint("BOTTOM", hst, "BOTTOM", 0, 8)
 	Th.Box(b.label, b, { min = 90, max = 130, pad = 28, lines = 2, tall = true })
 	b:SetLabel("Tipps für Fahrer jetzt überspringen")
-	eq(b:GetWidth(), 90, "a tall box in English: width as given")
-	eq(b:GetHeight(), 28, "a tall box in English: height as given")
+	eq(b:GetWidth(), 130, "a tall box in English: as wide as its largest size")
+	ok(b:GetHeight() > 28, "a tall box in English: taller for its second line, " .. tostring(b:GetHeight()))
 	T.clean(w)
 end)
 

@@ -108,9 +108,13 @@ test("d1 m: a person row with the two-line 'No answer' line is tall enough for i
 		row:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
 		WM.paintPerson(row, { name = "Wolfgangbertwolf", key = key, class = "WARLOCK" }, "pick", {})
 		ok(row.sub:GetText():find("No answer", 1, true), "control: the offer's line is up")
-		ok(row.sub.wuberWrapped, "control: it wraps")
-		ok(row.sub:GetStringHeight() >= 2 * 10, "control: two lines tall (" .. row.sub:GetStringHeight() .. ")")
+		-- (2.6.0, text fit group 6) the Add anyway button that is too wide to sit beside the line takes a line of its own under it, so the
+		-- line has the row's width; the row holds the line and the button, whichever way they lie
+		ok(row.btn:IsShown(), "control: the button shows")
+		ok(row.sub:GetStringHeight() >= 10, "control: the line has a height (" .. row.sub:GetStringHeight() .. ")")
 		ok(row.sub:GetBottom() >= row:GetBottom() - 0.01, "the line (" .. row.sub:GetBottom() .. ") is inside its row (" .. row:GetBottom() .. ")")
+		ok(row.btn:GetBottom() >= row:GetBottom() - 0.01 and row.btn:GetTop() <= row:GetTop() + 0.01, "the button is inside its row")
+		ok(row.btn:GetTop() <= row.sub:GetBottom() + 0.5 or row.sub:GetRight() <= row.btn:GetLeft() + 0.5, "the line is clear of the button")
 		T.clean(w)
 	end)
 end)

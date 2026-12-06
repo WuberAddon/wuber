@@ -441,7 +441,7 @@ local function build(win)
 	wr, y = row(winSec, y, W.L["Window size"], W.L["let go to apply"],
 		W.L["Makes the Wuber window bigger or smaller."], "slider")
 	y = y + RowsMod.grow(wr, 4)
-	local resetW = RowsMod.pillW(W.L["Reset"], 64, 26) -- (k4) as wide as its words need; English keeps 64
+	local resetW = RowsMod.pillW(W.L["Reset"], 64, 26) -- (k4) as wide as its words need, 64 at least
 	local sizeSlider = T.Slider(wr, INNER - 28 - resetW - 10, {
 		min = 0.6, max = 1.6, step = 0.05, value = scaleNow(),
 		format = function(v) return math.floor(v * 100 + 0.5) .. "%" end,

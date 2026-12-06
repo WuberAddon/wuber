@@ -566,3 +566,44 @@ test("Drive.Button BRIEF22 L3: at sizes 1.5 and 2.2 the floating button and its 
 		end
 	end
 end)
+
+-- (text fit group 6, review of the pull request) the big button's words had a 6% spare typed in (wuberSpare 1.06); the kit's margin
+-- and the game's own IsTruncated answer replaced it. In English at body size, every plan state's title and sub is whole on the
+-- floating button at the two sizes the author checks (1920x1080 and 2662x2089 game windows) at button size 1 and 2.2.
+test("Drive.Button F6: without the typed spare every plan state's words stay whole on the floating button at 1920x1080 and 2662x2089, size 1 and 2.2", function()
+	local texts, bad = planTexts()
+	eq(#bad, 0, "every title/sub assignment in Drive/Plan.lua can be filled in by this test: " .. table.concat(bad, ", "))
+	local was = H.TEXT_PIXELS
+	H.TEXT_PIXELS = { px = 0.75, snap = "round", track = 0 }
+	local problems = {}
+	for _, size in ipairs(L_SIZES) do
+		local w, d, W = sizedDriver(size)
+		local DR = W.Drive
+		W.Driver.SetOnline(true)
+		w:advance(2)
+		local b = d.env.WuberDriveButton
+		for _, scale in ipairs({ 1, 2.2 }) do
+			sized(W, scale)
+			DR.Button.Dock(nil)
+			DR.Button.Place()
+			w:advance(1)
+			local where = ("%dx%d size %s"):format(size[3], size[4], tostring(scale))
+			ok(DR.Button.Floating(), where .. ": the button floats")
+			local real = DR.Plan
+			local n = math.max(#texts.title, #texts.sub)
+			for i = 1, n do
+				DR.Plan = function()
+					return { marks = {}, color = "go", title = texts.title[i] or texts.title[1], sub = texts.sub[i] or texts.sub[1], doing = {}, says = {}, lines = 0, paused = false }
+				end
+				DR.Button.Refresh()
+				for _, p in ipairs({ cut(b.title, where .. " title", 1), cut(b.sub, where .. " sub", 2) }) do
+					if #problems < 12 then problems[#problems + 1] = p end
+				end
+			end
+			DR.Plan = real
+		end
+		T.clean(w)
+	end
+	H.TEXT_PIXELS = was
+	eq(#problems, 0, "no words cut:\n  " .. table.concat(problems, "\n  "))
+end)

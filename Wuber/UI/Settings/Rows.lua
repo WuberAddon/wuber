@@ -238,7 +238,7 @@ local function noteUnder(ctl, y, text)
 	f.text:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
 	local ph = f.text:SetPara(text)
 	-- (k4) a run with no spaces wider than the room (Chinese) breaks inside the word: its lines are counted as Help counts them
-	-- (a word that fits, always so in English, changes nothing)
+	-- (a word that fits changes nothing)
 	local Pages = W.Mod("UI.Settings.Pages")
 	for word in tostring(text):gmatch("%S+") do
 		if (N(T.MeasureText(word, "caption", "regular")) or 0) * 1.07 > INNER - 28 then
@@ -284,7 +284,7 @@ local function fitExtraRows(g)
 end
 
 -- (k4) a pill's width: as it was unless its words, as the game draws them (about 7% over the font table) and the pill's
--- own padding (half its height each side) need more, so a longer language is not cut. English keeps the old width.
+-- own padding (half its height each side) need more, so longer words are not cut; never under w.
 function Mod.pillW(text, w, h)
 	if type(T.MeasureText) ~= "function" then return w end
 	local px, weight = "sub", "medium"
@@ -292,7 +292,7 @@ function Mod.pillW(text, w, h)
 	return math.max(w, math.ceil((N(T.MeasureText(text, px, weight)) or 0) * 1.07) + h)
 end
 
--- (k4) T.Segmented options: the opts as given while every label fits (always so in English); else the segments are sized
+-- (k4) T.Segmented options: the opts as given while every label fits; else the segments are sized
 -- by their words, with the padding at each side eased until the words fit the width
 function Mod.segOpts(choices, width, height, opts)
 	if type(T.MeasureText) ~= "function" then return opts end
@@ -307,8 +307,8 @@ function Mod.segOpts(choices, width, height, opts)
 		texts = texts + tw
 		if not byLabel and tw + pad * 2 + 2 > (width - 4) / n then over = true end
 	end
-	-- sized by words, the segments shrink to the width in proportion: English does so by 2.5%, which its labels take; much
-	-- more than that cuts them
+	-- sized by words, the segments shrink to the width in proportion: a little (2.5%) the labels take; much more than
+	-- that cuts them
 	if byLabel and (width - 4) / (texts + (pad * 2 + 2) * n) < 0.93 then over = true end
 	if not over then return opts end
 	local room = (width - 4 - texts) / n - 2
@@ -319,9 +319,9 @@ function Mod.segmented(parent, choices, value, onChange, width, height, opts)
 	return T.Segmented(parent, choices, value, onChange, width, height, Mod.segOpts(choices, width, height, opts))
 end
 
--- (k4) the row's words need more lines beside the pill than they did beside the switch alone (a longer language): the
+-- (k4) the row's words need more lines beside the pill than they did beside the switch alone (longer words): the
 -- row gives the pill's width out of its own room, so the words wrap and the row grows. Returns how much it grew
--- (0 in English, where the words fit as they are).
+-- (0 where the words fit as they are).
 function Mod.widenRow(g, r, w)
 	if not (r.switch and r.textX and g.width and T.ParaLines) then return 0 end
 	local sw = N(r.switch:GetWidth()) or 44
@@ -630,9 +630,8 @@ local function runCheck()
 			res.head:SetTextColor(T.RGB("red"))
 		end
 		-- (language rounds) the lines start under the head's real lines: a head of three lines ("... voir l'onglet
-		-- Conduire.") ran into the first line at 44. English heads take two lines at most and keep 44.
-		local lang = W.Locale and W.Locale.Active and W.Locale.Active()
-		if lang then
+		-- Conduire.") ran into the first line at 44. A head of two lines at most keeps 44.
+		do
 			local n = N(T.ParaLines(tostring(res.head.wuberText or res.head:GetText() or ""), "caption", "bold", INNER - 28)) or 1
 			local shift = math.max(0, 14 + n * T.DrawnSize("caption") + (n - 1) * T.Spacing("caption") + 5 - 44)
 			if shift > 0 then
@@ -1338,7 +1337,7 @@ local function buildDriving2(drive, dy)
 				btnChanged()
 			end, W.L["The big button is back in place"])
 		end)
-	dy = dy + grew -- (k4) the row grew when a longer language wrapped its words beside the pill (0 in English)
+	dy = dy + grew -- (k4) the row grew when longer words wrapped beside the pill (else 0)
 	local orow
 	local showTip = W.L["Shows the floating big button (with the mini list under it) while the Wuber window is closed."]
 	local keepTip = W.L["Keeps the big button on screen while you're closed and whether or not anyone is in your list."]

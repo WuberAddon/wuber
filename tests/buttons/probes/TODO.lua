@@ -1823,4 +1823,114 @@ return {
 	{ id = "[circle] <Button> @Weekly.lua", screen = "weekly_empty" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Got it <Button> @Weekly.lua", screen = "weekly_empty" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Show my week <Button> @Weekly.lua", screen = "simple_trips" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Blocked <Button> @Build.lua", screen = "button_summoning" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Earnings <Button> @Build.lua", screen = "button_summoning" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Customers <Button> @Build.lua", screen = "button_summoning" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Blocked <Button> @Build.lua", screen = "button_portal" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Earnings <Button> @Build.lua", screen = "button_portal" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Customers <Button> @Build.lua", screen = "button_portal" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Blocked <Button> @Build.lua", screen = "button_waiting" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Earnings <Button> @Build.lua", screen = "button_waiting" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Customers <Button> @Build.lua", screen = "button_waiting" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Blocked <Button> @Build.lua", screen = "console_closed" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Earnings <Button> @Build.lua", screen = "console_closed" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Customers <Button> @Build.lua", screen = "console_closed" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Blocked <Button> @Build.lua", screen = "menu_chat" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Earnings <Button> @Build.lua", screen = "menu_chat" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Customers <Button> @Build.lua", screen = "menu_chat" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Blocked <Button> @Build.lua", screen = "note" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Earnings <Button> @Build.lua", screen = "note" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Customers <Button> @Build.lua", screen = "note" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Blocked <Button> @Build.lua", screen = "row_marks" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Earnings <Button> @Build.lua", screen = "row_marks" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Customers <Button> @Build.lua", screen = "row_marks" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Blocked <Button> @Build.lua", screen = "pass_driver" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Earnings <Button> @Build.lua", screen = "pass_driver" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Customers <Button> @Build.lua", screen = "pass_driver" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Blocked <Button> @Build.lua", screen = "wizard_notlock" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Earnings <Button> @Build.lua", screen = "wizard_notlock" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Customers <Button> @Build.lua", screen = "wizard_notlock" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Blocked <Button> @Build.lua", screen = "wizard_summoner" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Earnings <Button> @Build.lua", screen = "wizard_summoner" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Customers <Button> @Build.lua", screen = "wizard_summoner" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Blocked <Button> @Build.lua", screen = "demand" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Earnings <Button> @Build.lua", screen = "demand" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Customers <Button> @Build.lua", screen = "demand" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Blocked <Button> @Build.lua", screen = "pvp" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Earnings <Button> @Build.lua", screen = "pvp" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Customers <Button> @Build.lua", screen = "pvp" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Blocked <Button> @Build.lua", screen = "raid" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Earnings <Button> @Build.lua", screen = "raid" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Customers <Button> @Build.lua", screen = "raid" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Blocked <Button> @Build.lua", screen = "console_summons45" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Earnings <Button> @Build.lua", screen = "console_summons45" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Customers <Button> @Build.lua", screen = "console_summons45" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Blocked <Button> @Build.lua", screen = "console_summons900" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Earnings <Button> @Build.lua", screen = "console_summons900" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Customers <Button> @Build.lua", screen = "console_summons900" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Crew <Button> @Build.lua", screen = "sheet_places" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Messages <Button> @Build.lua", screen = "sheet_places" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Blocked (1) <Button> @Build.lua", screen = "sheet_places" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Earnings <Button> @Build.lua", screen = "sheet_places" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Customers <Button> @Build.lua", screen = "sheet_places" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Crew <Button> @Build.lua", screen = "wizard_noanswer_long" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Messages <Button> @Build.lua", screen = "wizard_noanswer_long" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Blocked (1) <Button> @Build.lua", screen = "wizard_noanswer_long" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Earnings <Button> @Build.lua", screen = "wizard_noanswer_long" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Customers <Button> @Build.lua", screen = "wizard_noanswer_long" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Crew <Button> @Build.lua", screen = "crew_noanswer_long" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Messages <Button> @Build.lua", screen = "crew_noanswer_long" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Blocked (1) <Button> @Build.lua", screen = "crew_noanswer_long" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Earnings <Button> @Build.lua", screen = "crew_noanswer_long" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Customers <Button> @Build.lua", screen = "crew_noanswer_long" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Crew <Button> @Build.lua", screen = "gf_console_none" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Messages <Button> @Build.lua", screen = "gf_console_none" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Blocked (1) <Button> @Build.lua", screen = "gf_console_none" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Earnings <Button> @Build.lua", screen = "gf_console_none" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Customers <Button> @Build.lua", screen = "gf_console_none" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Crew <Button> @Build.lua", screen = "gf_console_still" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Messages <Button> @Build.lua", screen = "gf_console_still" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Blocked (1) <Button> @Build.lua", screen = "gf_console_still" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Earnings <Button> @Build.lua", screen = "gf_console_still" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Customers <Button> @Build.lua", screen = "gf_console_still" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Crew <Button> @Build.lua", screen = "sheet_gf_list" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Messages <Button> @Build.lua", screen = "sheet_gf_list" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Blocked (1) <Button> @Build.lua", screen = "sheet_gf_list" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Earnings <Button> @Build.lua", screen = "sheet_gf_list" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Customers <Button> @Build.lua", screen = "sheet_gf_list" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "My advert line <Button> @Build.lua", screen = "simple_console_open" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Blocked (1) <Button> @Build.lua", screen = "simple_console_open" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Earnings <Button> @Build.lua", screen = "simple_console_open" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "My advert line <Button> @Build.lua", screen = "simple_console_closed" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Blocked (1) <Button> @Build.lua", screen = "simple_console_closed" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Earnings <Button> @Build.lua", screen = "simple_console_closed" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "My advert line <Button> @Build.lua", screen = "simple_menu" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Blocked (1) <Button> @Build.lua", screen = "simple_menu" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Earnings <Button> @Build.lua", screen = "simple_menu" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "My advert line <Button> @Build.lua", screen = "simple_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Blocked (1) <Button> @Build.lua", screen = "simple_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Earnings <Button> @Build.lua", screen = "simple_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "My advert line <Button> @Build.lua", screen = "rank_card" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Blocked (1) <Button> @Build.lua", screen = "rank_card" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Earnings <Button> @Build.lua", screen = "rank_card" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Crew <Button> @Build.lua", screen = "rank_own" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Messages <Button> @Build.lua", screen = "rank_own" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Blocked (1) <Button> @Build.lua", screen = "rank_own" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Earnings <Button> @Build.lua", screen = "rank_own" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Customers <Button> @Build.lua", screen = "rank_own" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Crew <Button> @Build.lua", screen = "tip_edge" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Messages <Button> @Build.lua", screen = "tip_edge" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Blocked (1) <Button> @Build.lua", screen = "tip_edge" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Earnings <Button> @Build.lua", screen = "tip_edge" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Customers <Button> @Build.lua", screen = "tip_edge" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Crew <Button> @Build.lua", screen = "tip_long" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Messages <Button> @Build.lua", screen = "tip_long" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Blocked (1) <Button> @Build.lua", screen = "tip_long" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Earnings <Button> @Build.lua", screen = "tip_long" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Customers <Button> @Build.lua", screen = "tip_long" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Crew <Button> @Build.lua", screen = "tip_whole" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Messages <Button> @Build.lua", screen = "tip_whole" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Blocked (1) <Button> @Build.lua", screen = "tip_whole" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Earnings <Button> @Build.lua", screen = "tip_whole" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Customers <Button> @Build.lua", screen = "tip_whole" }, -- added by tools/update-gates.sh: probe it, then remove this line
 }

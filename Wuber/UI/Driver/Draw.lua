@@ -124,14 +124,12 @@ end
 function D.PaintFuel(g)
 	if type(g) ~= "table" or not g.num then return end
 	local n, colour = D.FuelInfo()
-	-- (arcane fx) the soul-shard crystal beside the count while a Warlock is open and not paused, out of combat.
-	-- (2.4.9) the automatic pause (crew not complete, away, in an instance, on a flight) is a pause too
-	if type(g.SetCrystal) == "function" then
-		g:SetCrystal(n ~= nil and IsWarlock() and IsOpen() and not IsPaused() and dr("AutoPauseReason") == nil
-			and not inCombat())
-	end
-	-- (design 1 J) the count in words, white; red only when it warns; an unknown count shows nothing
-	g:SetShards(n and W.Plural(n, "%d shard", "%d shards") or "", colour == "red" and "red" or "white")
+	-- (2.6.0) the soul shard picture is the count's label, in every state (open, paused, fighting, any role) and at every
+	-- effects setting: the number and the picture, no word "shards" in the strip. The words ("12 shards") are the gauge's
+	-- tooltip, and the strip's text when the picture cannot be made. An unknown count shows nothing.
+	if type(g.SetCrystal) == "function" then g:SetCrystal(n ~= nil) end
+	-- the count white; red only when it warns
+	g:SetShards(n and W.Plural(n, "%d shard", "%d shards") or "", colour == "red" and "red" or "white", n and tostring(n) or nil)
 	g.colour = n and colour or "off"
 end
 
@@ -292,14 +290,16 @@ local function drawControls(v)
 	if bar then hdr = D.PlaceModeBar(v) and 2 or 36 elseif runs then hdr = 2 end
 	-- (design 2, C) the status strip is full width: it starts under the window's buttons (UI.HEAD_ROW)
 	local head = N(W.UI.HEAD_ROW) or 44
-	if v.hdr ~= hdr then
-		v.hdr = hdr
+	-- (text fit group 6) v.stripExtra: the fare's own row under the status strip (Build.lua layStatus); 0 else
+	local extra = N(v.stripExtra) or 0
+	if v.hdr ~= hdr or v.upExtra ~= extra then
+		v.hdr, v.upExtra = hdr, extra
 		v.up:ClearAllPoints()
-		v.up:SetPoint("TOPLEFT", v, "TOPLEFT", 0, -(hdr + head))
-		v.up:SetPoint("TOPRIGHT", v, "TOPRIGHT", 0, -(hdr + head))
+		v.up:SetPoint("TOPLEFT", v, "TOPLEFT", 0, -(hdr + head + extra))
+		v.up:SetPoint("TOPRIGHT", v, "TOPRIGHT", 0, -(hdr + head + extra))
 	end
-	-- (text fit) v.rowExtra: the Drive row laid on two lines in another language (Build.lua buildControls); nil in English
-	local top = (helper and (TOP_FIXED - PILL_H - 12) or (TOP_FIXED + (v.rowExtra or 0))) + hdr + head
+	-- (text fit) v.rowExtra: the Drive row laid on two lines when its words do not fit one (Build.lua buildControls); nil else
+	local top = (helper and (TOP_FIXED - PILL_H - 12) or (TOP_FIXED + (v.rowExtra or 0))) + hdr + head + extra
 	if v.scrollTop ~= top then
 		v.scrollTop = top
 		v.scroll:ClearAllPoints()
@@ -431,22 +431,19 @@ local function drawReady(v, y)
 		line:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -ly)
 		local fix = D.Fix(l.fix)
 		-- (round 9) a line with no Fix button gets its room for the words
-		-- (2.4 fix round, HUNT-134) the Fix pill is as wide as its label needs (never under 104): "Set up my crew" was cut
+		-- (2.4 fix round, HUNT-134) the Fix pill is as wide as its label needs (never under 104, the kit's box): "Set up my
+		-- crew" was cut. The words first, then the line's room off the pill's width.
 		local fixW = 104
-		if fix then
-			local lw = T.MeasureText(S(fix.label) or W.L["Fix"], "sub", "medium")
-			fixW = math.max(104, math.ceil(lw * 1.06) + 26 + 4)
-		end
-		line.fix:SetWidth(fixW)
-		line.text:SetPoint("RIGHT", line, "RIGHT", fix and -(fixW + 8) or -4, 0)
-		T.Fit(line.text)
 		line.fix.fixData = fix
 		if fix then
 			line.fix:SetLabel(fix.label)
+			fixW = N(line.fix:GetWidth()) or 104
 			line.fix:Show()
 		else
 			line.fix:Hide()
 		end
+		line.text:SetPoint("RIGHT", line, "RIGHT", fix and -(fixW + 8) or -4, 0)
+		T.Fit(line.text)
 		line:Show()
 		ly = ly + 32
 	end
@@ -490,6 +487,8 @@ local function drawOwing(v, y)
 			row.sub:SetWidth(SLOT_W - 28)
 			row.block = T.Pill(row, W.L["Block"], "danger", 76, 26)
 			row.block:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 0, 2)
+			-- (text fit group 6) a longer word grows the pill (what stands beside it follows its edge)
+			T.Box(row.block.label, row.block, { min = 76, max = 130, pad = 26, flow = true })
 			safeScript(row.block, "OnClick", function(self)
 				local p = self:GetParent()
 				if p and p.key then dr("BlockLeftUnpaid", p.key) end
@@ -1220,6 +1219,7 @@ local function drawLeftEarly(v, y)
 			-- (the two pills lean on each other, so the kit never grows them: each is as wide as its words need)
 			row.block = T.Pill(row, W.L["Block"], "danger", pillW(W.L["Block"], 76), 26)
 			row.block:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 0, 2)
+			T.Box(row.block.label, row.block, { min = 76, max = 130, pad = 26, flow = true })
 			safeScript(row.block, "OnClick", function(self)
 				local p = self:GetParent()
 				if p and p.key and dr("BlockLeftEarly", p.key) == true then
@@ -1300,6 +1300,8 @@ local function drawConsole(v)
 	end
 	y = drawBusiness(v, y)
 	v.scroll:SetContentHeight(y + BUSINESS.foot)
+	-- (look 2.6, whole rows) the page ends on a whole row and rests at the top of one (the raid page too: its cue reads the clip's height)
+	v.scroll:Snap()
 end
 
 local function drawProvider(v)

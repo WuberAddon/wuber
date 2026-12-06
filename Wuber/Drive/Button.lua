@@ -138,7 +138,7 @@ local function fitTitle(b)
 	wrapFor(false)
 	local tooWide = t.wuberPx and t.wuberPx <= min and pcall(t.IsTruncated, t) and t:IsTruncated() == true
 	if not tooWide and room then
-		tooWide = T.MeasureText(text, min, t.wuberWeight) * (t.wuberSpare or 1) > room
+		tooWide = T.MeasureText(text, min, t.wuberWeight) > room
 	end
 	if tooWide then wrapFor(true) end
 end
@@ -1063,9 +1063,7 @@ skinButton = function(b)
 	-- (BRIEF18 3a) 14, not 16: two 12-letter names ("Bartholomewz summons Bartholomewz", crew turns)
 	-- need it; every other state fits well above it
 	b.title.wuberMin = T and T.SIZE and T.SIZE.body or nil
-	b.title.wuberSpare = 1.06 -- (round 13, I18) fitted with spare: the game draws it a touch wider
 	b.sub = text(b, "body", "regular")
-	b.sub.wuberSpare = 1.06
 	b.sub:SetPoint("TOPLEFT", b, "LEFT", 20, -6)
 	b.sub:SetPoint("TOPRIGHT", b, "RIGHT", -16, -6)
 	b.sub:SetTextColor(0.85, 0.82, 0.95)
@@ -1073,6 +1071,8 @@ skinButton = function(b)
 	-- T.Fit's check of the game's answer (IsTruncated) shrinks it, instead of a fourth line running into the accent
 	pcall(b.sub.SetMaxLines, b.sub, 3)
 	if T and T.Lines then pcall(T.Lines, b.sub, 3) end
+	-- (text fit group 6) the words are never drawn under body size: the button cannot grow in a fight, so more lines are the only room
+	b.sub.wuberMin = T and T.SIZE and T.SIZE.body or nil
 end
 
 -- docked: the console's hero card is the face; floating: the button's own

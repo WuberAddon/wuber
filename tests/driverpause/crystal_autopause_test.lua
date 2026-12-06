@@ -1,6 +1,6 @@
--- (2.4.9) The soul-shard crystal beside the shard count turns only while the driver is open and not paused. The
--- automatic pause (the crew is not complete, away, in an instance, on a flight) is a pause too: the Drive screen says
--- "Paused: crew not complete" or "Paused: away", so the crystal must not keep turning as if the driver took riders.
+-- (2.4.9, 2.6.0) The automatic pause (the crew is not complete, away, in an instance, on a flight) is a pause too: the Drive
+-- screen says "Paused: crew not complete" or "Paused: away". The soul shard picture beside the shard count is the count's label
+-- since 2.6.0 (still, never turning), so it stays through the pause: only the Drive screen's words say paused.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 
@@ -18,9 +18,9 @@ local function gauge(a)
 	return D.ui.console.status.fuel
 end
 
-local function shown(g) return g.crystalBox ~= nil and g.crystalBox:IsShown() and true or false end
+local function shown(g) return g.crystal ~= nil and g.crystal:IsShown() and true or false end
 
-test("crystal autopause 1: the crew leaves while open: the Drive screen says paused and the crystal stops", function()
+test("crystal autopause 1: the crew leaves while open: the Drive screen says paused and the shard picture stays", function()
 	local w = T.newWorld()
 	local chars = { [key(ANA)] = { captain = "", wizard = true,
 		crew = { { name = BEA, role = "helper", app = false }, { name = CAL, role = "helper", app = false } } } }
@@ -36,22 +36,22 @@ test("crystal autopause 1: the crew leaves while open: the Drive screen says pau
 	ok(DR.SetOpen(true), "crew of 3: open")
 	w:advance(2)
 	local g = gauge(a)
-	eq(shown(g), true, "control: open with the crew, the crystal turns")
+	eq(shown(g), true, "control: open with the crew, the picture shows")
 	w:leave(CAL)
 	w:advance(1.5)
 	eq(DR.AutoPauseReason(), "crew", "paused: crew not complete")
 	eq(DR.Plan().title, "Paused: crew not complete", "the Drive screen says paused")
 	g = gauge(a)
-	eq(shown(g), false, "paused for the crew: the crystal does not turn")
+	eq(shown(g), true, "paused for the crew: the picture is still the count's label")
 	w:join(w:player(ANA), w:player(CAL))
 	w:advance(1.5)
 	eq(DR.AutoPauseReason(), nil, "the crew is back")
 	g = gauge(a)
-	eq(shown(g), true, "open again: the crystal is back")
+	eq(shown(g), true, "open again: the picture is there")
 	T.clean(w)
 end)
 
-test("crystal autopause 2: away (AFK) while open: paused, and the crystal stops", function()
+test("crystal autopause 2: away (AFK) while open: paused, and the shard picture stays", function()
 	local w = T.newWorld()
 	local a = T.driver(w, T.ANITA, { spot = SPOT })
 	T.settle(w)
@@ -62,16 +62,16 @@ test("crystal autopause 2: away (AFK) while open: paused, and the crystal stops"
 	ok(DR.SetOpen(true), "open")
 	w:advance(2)
 	local g = gauge(a)
-	eq(shown(g), true, "control: open, the crystal turns")
+	eq(shown(g), true, "control: open, the picture shows")
 	afk = true
 	a:fire("PLAYER_FLAGS_CHANGED", "player")
 	eq(DR.AutoPauseReason(), "away", "away")
 	eq(DR.Plan().title, "Paused: away", "the Drive screen says paused")
 	g = gauge(a)
-	eq(shown(g), false, "paused while away: the crystal does not turn")
+	eq(shown(g), true, "paused while away: the picture is still the count's label")
 	afk = false
 	a:fire("PLAYER_FLAGS_CHANGED", "player")
 	g = gauge(a)
-	eq(shown(g), true, "back: the crystal is back")
+	eq(shown(g), true, "back: the picture is there")
 	T.clean(w)
 end)

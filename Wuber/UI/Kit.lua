@@ -3,7 +3,7 @@
 --   ride views (UI.Drivers, UI.Driver, UI.Ride, UI.Prominence), flight-cost lines, UI.HabitLine,
 --   group/network checks.
 -- API: W.UI, UI.DEFAULT_SCALE, UI.PHONE, UI.LIST_PAD, UI.state, UI.Duration, UI.SummonWait, UI.Ordinal, UI.FillSaved,
---   UI.Prominence, UI.Drivers, UI.Driver, UI.Ride, UI.HabitLine, UI.FitOrWrap, UI.MayOpen
+--   UI.Prominence, UI.Drivers, UI.Driver, UI.Ride, UI.HabitLine, UI.MayOpen
 --   MayOpen(what): the one "may I open now?" answer for everything that opens by itself. what: "bird", "inflight",
 --   "tip", "coach", "milestone" or "news". Returns true, or false and the first common rule that says no: "combat",
 --   "cinematic" (a cinematic or movie plays), "login" (the first 2 s after login), "other" (with the name of the
@@ -443,18 +443,6 @@ do
 		if not copper or copper <= 0 then return nil end
 		return W.Lf("Saved %s of flight costs", money(copper)), copper
 	end
-end
-
--- One line while a slightly smaller size fits the text (T.Fit); two lines only when it would still be cut.
--- Call it right after the label's SetText; it reads fs.wuberWrapped afterwards.
-function UI.FitOrWrap(fs)
-	if type(fs) ~= "table" or not fs.wuberBase then return end
-	fs.wuberLines = nil
-	Try(fs, "SetWordWrap", false) -- back to one line: T.Text's wrapper runs T.Fit, which shrinks as far as it may
-	fs.wuberWrapped = false
-	local room = N(fs.wuberRoom)
-	local wide = room and (N(T.MeasureText(fs.wuberText or "", fs.wuberPx or fs.wuberBase, fs.wuberWeight)) or 0) > room
-	if wide or Try(fs, "IsTruncated") == true then T.Lines(fs, 2) end
 end
 
 -- The rider's habits in one line (review #19, Done and Trips): "4-day ride streak · 5 rides

@@ -30,16 +30,15 @@ local UI = W.UI
 
 -- (language rounds) a title that needs more than two lines beside the window's buttons ("Cómo encuentra Wuber a los
 -- conductores" was cut at "Cómo encuentra Wu...") takes the lines it needs from the top of the page, and the cards start
--- under it. English keeps two lines centred on the back arrow and the cards at WIDE.clipTop. WIDE: Panel's sizes.
+-- under it. Two lines or fewer stay centred on the back arrow and the cards at WIDE.clipTop. WIDE: Panel's sizes.
 function Mod.helpTitle(w, WIDE)
 	local help = st.help
 	local title, p, clip = help and help.title, help and help.panel, help and help.clip
 	if not (title and p and clip) then return end
-	local lang = W.Locale and W.Locale.Active and W.Locale.Active()
 	local room = w - (16 + 32 + 12) - ((help.titleRoom or 152) + 8)
 	-- (2.6.0, text fit F5) counted with the languages' margin (the game draws them wider than the table), so a title the
 	-- game puts on three lines is never held to two and cut
-	local lines = lang and room > 40 and N(T.ParaLines(UI.HELP_TITLE or "", "heading", "bold", room, 1.12)) or 1
+	local lines = room > 40 and N(T.ParaLines(UI.HELP_TITLE or "", "heading", "bold", room, 1.12)) or 1
 	local top = WIDE.clipTop
 	title:ClearAllPoints()
 	if lines > 2 then
@@ -52,13 +51,26 @@ function Mod.helpTitle(w, WIDE)
 		title:SetPoint("LEFT", help.back, "RIGHT", 12, 0)
 		title:SetPoint("RIGHT", p, "TOPRIGHT", -(help.titleRoom + 8), -28)
 	end
+	-- (text fit) Chinese has no spaces: its title wraps between characters (T.ParaLines counts it so)
+	Try(title, "SetNonSpaceWrap", W.Locale and W.Locale.Code and (W.Locale.Code() == "zhCN" or W.Locale.Code() == "zhTW") or false)
 	title:SetText(UI.HELP_TITLE)
+	-- (text fit) the game's own answer wins: two lines it still cuts (the client's own font, Korean) take the lines it needs
+	if lines <= 2 and Try(title, "IsTruncated") == true then
+		Try(title, "SetMaxLines", 0)
+		lines = math.min(4, math.max(3, N(Try(title, "GetNumLines")) or 3))
+		Try(title, "SetMaxLines", lines)
+		title:ClearAllPoints()
+		title:SetPoint("TOPLEFT", help.back, "TOPRIGHT", 12, 4)
+		title:SetPoint("RIGHT", p, "TOPRIGHT", -(help.titleRoom + 8), -28)
+	end
 	-- (2.6.0, text fit F5) the cards start under the title's REAL bottom (T.TextHeight: its lines at its drawn size), never
 	-- under a height that assumed one line: from the top 4 above the back arrow, or centred on the arrow 28 down
 	local shown = math.max(lines, N(Try(title, "GetNumLines")) or 1)
 	-- (a /reload with an older file list has no Theme/Stack.lua: the title's lines at its drawn size, by hand)
 	local titleH = T.TextHeight and T.TextHeight(title, shown)
 		or (shown * T.DrawnSize("heading") + (shown - 1) * T.Spacing("heading"))
+	-- (text fit) never under the game's own height of its lines (the client's font: Korean, Chinese and Russian lines stand taller)
+	titleH = math.max(titleH, N(Try(title, "GetStringHeight")) or 0)
 	local bottom = lines > 2 and (8 + titleH + 6) or (28 + titleH / 2)
 	top = math.max(top, math.ceil(bottom))
 	help.titleLines = lines
@@ -185,7 +197,7 @@ function Mod.linesFor(fs, text, px, room)
 			cur = try
 		end
 		-- (k4) a run with no spaces (Chinese) wider than the room breaks inside the word: a line for each room it fills
-		-- (a word that fits, always so in English, adds nothing)
+		-- (a word that fits adds nothing)
 		local ww = room > 0 and width(cur) or 0
 		if ww > room then n, cur = n + math.ceil(ww / room) - 1, "" end
 	end
@@ -258,9 +270,17 @@ function Mod.placePara(e, y, room)
 	local num = T.SIZE[px] or tonumber(px) or T.SIZE.body -- the number, for the height maths only
 	-- (design 3, P) n lines are n x the drawn size + (n - 1) x the line gap tall (T.DrawnSize, T.Spacing), plus the 2 of padding
 	-- and never under what the wrap helper's own line box (1.2 x the size a line) says, so one line is never clipped
-	local h = math.max(lines * T.DrawnSize(px) + (lines - 1) * T.Spacing(px) + 2, math.ceil(lines * num * 1.2))
-	fs:SetHeight(h)
-	Try(fs, "SetMaxLines", lines + 1)
+	local function heightOf(n) return math.max(n * T.DrawnSize(px) + (n - 1) * T.Spacing(px) + 2, math.ceil(n * num * 1.2)) end
+	local h
+	if T.ParaFit then
+		-- (text fit) the game's own answer decides the lines (T.ParaFit): the client's own font (Russian, Chinese) may draw
+		-- more lines, or taller ones, than the estimate
+		lines, h = T.ParaFit(fs, lines, heightOf)
+	else
+		h = heightOf(lines)
+		fs:SetHeight(h)
+		Try(fs, "SetMaxLines", lines + 1)
+	end
 	e.px, e.room, e.lines, e.h = num, room, lines, h
 	return y + h
 end
@@ -268,7 +288,10 @@ end
 function Mod.paragraph(parent, y, text, px, colour, weight, room, x)
 	local fs = T.Text(parent, px, colour, "LEFT", weight)
 	Try(fs, "SetWordWrap", true)
-	Try(fs, "SetNonSpaceWrap", false)
+	-- (text fit) Chinese is written without spaces: the game must be allowed to wrap between characters, as T.Para does
+	-- (linesFor already counts those lines); every other language as built
+	local cjk = W.Locale and W.Locale.Code and (W.Locale.Code() == "zhCN" or W.Locale.Code() == "zhTW") or false
+	Try(fs, "SetNonSpaceWrap", cjk)
 	Try(fs, "SetJustifyV", "TOP")
 	fs:SetText(text)
 	local e = { fs = fs, parent = parent, x = x, text = text, pxName = px }

@@ -151,32 +151,35 @@ local function paintPerson(r, p, mode, picks)
 	local btnShown = mode == "add" or mode == "member" or (mode == "pick" and live and anyway and true or false)
 	-- "Add anyway" is the longest label: its pill is wider so the words are whole (AUD-147, found by the layout scene)
 	local wide = btnShown and (anyway == true) and mode ~= "member"
-	-- (w4) a word the pill cuts even at the smallest size (another language) gets a wider pill; the old widths stay otherwise
+	-- (w4) a word the pill cuts even at the smallest size grows the pill from these widths (the kit's box), the line the rest
 	local btnW = wide and 104 or 84
 	r.btn:SetWidth(btnW)
 	if btnShown then
 		local word = mode == "member" and W.L["Remove"] or (anyway and W.L["Add anyway"] or (live and W.L["Ask again"] or W.L["Add"]))
+		T.GrowPill(r.btn)
 		r.btn:SetLabel(word)
-		if W.Locale and W.Locale.Active and W.Locale.Active() and T.TextWidth(r.btn.label) > (tonumber(r.btn.label.wuberRoom) or math.huge) then
-			btnW = math.ceil(math.max(T.TextWidth(r.btn.label), T.MeasureText(word, "sub", "medium")) * 1.12) + 28 + 4
-			r.btn:SetWidth(btnW)
-			r.btn:SetLabel(word)
-		end
+		btnW = N(r.btn:GetWidth()) or btnW
 	end
-	local right = btnShown and -(btnW + 16) or -12
+	-- (text fit group 6) a button wider than the word Add (its longer forms in French, Spanish...) takes a line of its own under the
+	-- words, at the right: the name and its line keep the row's width
+	local under = btnShown and btnW > 104
+	r.btn:ClearAllPoints()
+	if under then r.btn:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -10, 8) else r.btn:SetPoint("RIGHT", r, "RIGHT", -10, 0) end
+	local right = (btnShown and not under) and -(btnW + 16) or -12
 	r.name:SetPoint("RIGHT", r, "RIGHT", btnShown and right or -100, 0)
 	r.sub:SetPoint("RIGHT", r, "RIGHT", right, 0)
 	r.sub.wuberRoom = INNER - 50 + right
 	r.sub:SetText(live or ROLE_TEXT[role])
-	UI.FitOrWrap(r.sub)
+	T.FitOrWrap(r.sub) -- (again each paint: a line given more lines below starts from two)
 	if r.sub.wuberLines and not r.sub.wuberWrapped and T.poppins == false then D.WrapLines(r.sub, r.sub.wuberLines) end
-	-- (w4) a line the two lines still cut (a wider button leaves it less room) takes the lines it needs, only while Wuber shows
-	-- another language: an English line never takes more than the two it always had
-	local need = (W.Locale and W.Locale.Active and W.Locale.Active() and r.sub.wuberWrapped) and math.min(4, N(T.ParaLines(r.sub.wuberText or "", "caption", "regular", N(r.sub.wuberRoom) or 1e4, 1)) or 2) or 1
+	-- (w4) a line the two lines still cut (a wider button leaves it less room) takes the lines it needs, up to 4
+	local need = r.sub.wuberWrapped and math.min(6, N(T.ParaLines(r.sub.wuberText or "", "caption", "regular", N(r.sub.wuberRoom) or 1e4, 1)) or 2) or 1
 	if need > 2 then D.WrapLines(r.sub, need) end
+	-- (text fit group 6) the game's own answer: still cut (a client font runs wider than counted): a line more, 6 at most
+	while (N(r.sub.wuberLines) or 2) < 6 and Try(r.sub, "IsTruncated") == true do D.WrapLines(r.sub, (N(r.sub.wuberLines) or 2) + 1) end
 	-- a line that wraps to two (or more) is taller by the spacing: the row grows with it, never cuts it
 	local subLines = r.sub.wuberWrapped and math.max(2, N(r.sub.wuberLines) or 2) or 1
-	r:SetHeight(math.max(50, r.subTop + subLines * T.DrawnSize("caption") + (subLines - 1) * T.Spacing("caption") + 2))
+	r:SetHeight(math.max(50, r.subTop + subLines * T.DrawnSize("caption") + (subLines - 1) * T.Spacing("caption") + 2) + (under and 36 or 0))
 	r.sub:SetTextColor(T.RGB(colour or "muted"))
 	r.tipText = role == "lock" and W.L["A Warlock: summons and clicks the portal."] or W.L["Any other class: clicks the portal."]
 	r.toggle:Hide()
@@ -221,24 +224,15 @@ local function addByName(parent, onAdd)
 		pcall(box.field.edit.ClearFocus, box.field.edit)
 		onAdd(name)
 	end
-	-- (English identity) the name box is made before the pill, as it always was (the order widgets are made in is part of what
-	-- a client holds); only while Wuber shows another language is the pill made first, so its word can be measured
-	local lang = W.Locale and W.Locale.Active and W.Locale.Active()
-	local function nameField(w)
-		box.field = T.Field(box, w, 34, { placeholder = W.L["Name or Name-Realm"], max = 48, onEnter = submit })
-		box.field:SetPoint("LEFT", box, "LEFT", 0, 0)
-	end
-	if not lang then nameField(INNER - 92) end
+	-- (text fit, a row that flows) Add grows from the right edge to hold its word (the kit's box, at most half the row) and
+	-- the name box ends 8 before Add's left edge, whatever width that is
 	box.add = T.Pill(box, W.L["Add"], "dark", 84, 34)
-	-- (w4) a word the pill cuts even at the smallest size (another language) gets a wider pill, the name box the rest
-	local addW = 84
-	if lang and T.TextWidth(box.add.label) > (tonumber(box.add.label.wuberRoom) or math.huge) then
-		addW = math.ceil(math.max(T.TextWidth(box.add.label), T.MeasureText(W.L["Add"], "sub", "medium")) * 1.12) + 34 + 4
-		box.add:SetWidth(addW)
-		box.add:SetLabel(W.L["Add"])
-	end
-	if lang then nameField(INNER - 8 - addW) end
 	box.add:SetPoint("RIGHT", box, "RIGHT", 0, 0)
+	box.field = T.Field(box, INNER - 8 - 84, 34, { placeholder = W.L["Name or Name-Realm"], max = 48, onEnter = submit })
+	box.field:SetPoint("LEFT", box, "LEFT", 0, 0)
+	box.field:SetPoint("RIGHT", box.add, "LEFT", -8, 0)
+	T.Box(box.add.label, box.add, { min = 84, max = math.floor(INNER / 2), pad = 34, flow = true,
+		onGrow = function(p) box.field:SetWidth(INNER - 8 - (N(p:GetWidth()) or 84)) end })
 	safeScript(box.add, "OnClick", submit)
 	T.Tip(box.add, W.L["Add by name"], W.L["Sends a crew offer to this player. They tap Yes in their Wuber. Someone without Wuber can be added anyway as a helper."])
 	T.Tip(box.field.edit, W.L["Add by name"], W.L["A player who isn't in your group yet: type their name (with -Realm if they're on another realm)."])
@@ -540,6 +534,8 @@ local function summonerRow(parent, onTick, onMove)
 	r.sub = T.Text(r, "caption", "muted", "LEFT", "regular")
 	r.sub:SetPoint("TOPLEFT", r, "TOPLEFT", 50, -27)
 	r.sub:SetPoint("RIGHT", r, "RIGHT", -112, 0)
+	r.sub.wuberRoom = INNER - 50 - 112
+	T.FitOrWrap(r.sub) -- (one line while a smaller size holds the words, else two: every later SetText)
 	r.toggle = T.Toggle(r, false, function(on) onTick(r, on) end)
 	r.toggle:SetPoint("RIGHT", r, "RIGHT", -10, 0)
 	T.Tip(r.toggle, W.LC("caster toggle", "Summons"), function()
@@ -675,26 +671,12 @@ local function paintThree(w, c)
 		if not p.app then bits[#bits + 1] = W.L["no Wuber"] end
 		if N(p.shards) and p.app then bits[#bits + 1] = W.Plural(p.shards, "%d shard", "%d shards") end
 		if p.silent and p.app then bits[#bits + 1] = W.L["not heard lately"] end
-		-- (w4) one line while a smaller size holds the words, two only when it would still be cut: the row grows with it. Only while
-		-- Wuber shows another language: a long English line ("casts second · 12 shards · not heard lately") stays one line in a
-		-- row of 50, as it always was
-		local lang = W.Locale and W.Locale.Active and W.Locale.Active()
-		if lang then
-			r.subLang = true
-			r.sub.wuberRoom = INNER - 50 - 112
-		elseif r.subLang then -- (the language was switched off: the row as it was built)
-			r.subLang = nil
-			r.sub.wuberRoom, r.sub.wuberLines, r.sub.wuberWrapped = nil, nil, false
-			Try(r.sub, "SetWordWrap", false)
-			r:SetHeight(50)
-		end
+		-- (w4) one line while a smaller size holds the words, two only when it would still be cut: the row grows with it
+		-- (the label fits itself: T.FitOrWrap at build)
 		r.sub:SetText(#bits > 0 and table.concat(bits, " · ") or W.L["Tick to summon"])
-		if lang then
-			UI.FitOrWrap(r.sub)
-			if r.sub.wuberLines and not r.sub.wuberWrapped and T.poppins == false then D.WrapLines(r.sub, r.sub.wuberLines) end
-			local subLines = r.sub.wuberWrapped and math.max(2, N(r.sub.wuberLines) or 2) or 1
-			r:SetHeight(math.max(50, 27 + subLines * T.DrawnSize("caption") + (subLines - 1) * T.Spacing("caption") + 2))
-		end
+		if r.sub.wuberLines and not r.sub.wuberWrapped and T.poppins == false then D.WrapLines(r.sub, r.sub.wuberLines) end
+		local subLines = r.sub.wuberWrapped and math.max(2, N(r.sub.wuberLines) or 2) or 1
+		r:SetHeight(math.max(50, 27 + subLines * T.DrawnSize("caption") + (subLines - 1) * T.Spacing("caption") + 2))
 		r.sub:SetTextColor(T.RGB(n and "glow" or "muted"))
 		r.num:SetText(n and tostring(n) or "")
 		setShown(r.icon, not n)
@@ -706,7 +688,7 @@ local function paintThree(w, c)
 		r:ClearAllPoints()
 		r:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -y)
 		r:Show()
-		y = y + (lang and math.max(56, (N(r:GetHeight()) or 50) + 6) or 56)
+		y = y + math.max(56, (N(r:GetHeight()) or 50) + 6)
 	end
 	w.summoners.hideFrom(#list)
 	if #list == 0 or (#w.order == 0 and not isWarlock()) then
