@@ -92,10 +92,7 @@ notes["2.5.3"] = {
 notes["2.6.0"] = {
 	title = W.L["What's new in Wuber 2.6"],
 	W.L["A new flat look for every badge, title and medal, and a Trophy shelf on Trips that shows how to earn the ones you don't have yet."],
-	-- (2.6.0) When Wuber Eats ships, this line is REPLACED (not joined by a 4th line, which would not fit) by the approved
-	-- "Wuber Eats: Mages can deliver conjured water and food to other Wuber players for a small fee." (the maintainer's
-	-- approved 2.6.0 words record, 2.6.0-words.md, kept outside the repository; its translations are machine made).
-	W.L["Riders: \"Sort: Best\" in the driver list, a note when a favourite driver starts driving, and a card with your week. Drivers see how many riders are looking for a ride."],
+	W.L["Wuber Eats: Mages can deliver conjured water and food to other Wuber players for a small fee."],
 	W.L["Exit the game completely and start it again once: this update adds new files."],
 }
 notes["2.4.2"] = notes["2.4.3"] -- the same card for a 2.4.2 build (no new words; 2.4.3 only fixes and polishes)
