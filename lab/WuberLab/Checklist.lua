@@ -92,6 +92,22 @@ L.STEPS = {
 		S("t_crown", "Looks", "Crown over Anita (nameplates on)", "Look at Anita."),
 	},
 }
+-- (2.6.0 release check, 6 Dec 2026) the maintainer's 15-minute look before he ships 2.6.0: first in every role's list
+local R260 = {
+	S("v260_restart", "2.6.0 check", "Started from closed, no Lua errors", "Exit WoW fully and start it (new files: /reload is not enough). No error pop-ups at login."),
+	S("v260_whatsnew", "2.6.0 check", "What's new card shows the Wuber Eats line", "The card shows once at the first login on 2.6.0: three lines, line 2 is Wuber Eats."),
+	S("v260_chat1", "2.6.0 check", "Chat /1: General stays /1, Trade /2", "Go into a city and wait for Trade to join. No 'blocked from an action' pop-up. If blocked: Fail with a note."),
+	S("v260_shard", "2.6.0 check", "Drive strip: soul shard picture, then the number", "Drive tab: the still, glowing shard picture then the count; hover it: 'N soul shards'. The fare sits beside it, or on its own row when long."),
+	S("v260_rows", "2.6.0 check", "Drive console list scrolls a whole row at a time", "With a few riders queued: the mouse wheel moves one row; never half a row cut at the bottom."),
+	S("v260_wrap", "2.6.0 check", "English rows wrap, not shrink", "Rank line, caster row and tracker line take two lines at full size; the Leave pill sits higher on its row."),
+	S("v260_art", "2.6.0 check", "Flat art and turning portal marks", "Flat medals, titles and rider levels; the portal marks on the map pins turn slowly anticlockwise."),
+	S("v260_eats", "2.6.0 check", "Wuber Eats shows", "Ride screen: 'Thirsty? A Mage can bring it.'; a Mage can sign up as a courier and switch Delivering on."),
+	S("v260_trophy", "2.6.0 check", "Trophy shelf and Your week", "Trips: the trophy button on the Milestones card opens the shelf; 'Show my week' opens the week card."),
+}
+for _, role in ipairs({ "rider", "driver", "team" }) do
+	local list = L.STEPS[role]
+	if list then for i = #R260, 1, -1 do table.insert(list, 1, R260[i]) end end
+end
 L.STEPS.other = L.STEPS.rider
 
 L.STEP_BY_ID = {}
