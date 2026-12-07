@@ -21,7 +21,7 @@ Roles are named, not tools: lead, builder, test runner, reviewer. See ROLES.md. 
 - UI changes: `lua5.1 tools/layout-check.lua --screen <id>` (0 problems); the full `lua5.1 tools/layout-check.lua` runs at release and rounds.
 - Once per release or round (never per ordinary PR; see "Testing gate" below): the whole suite, `WUBER_LUA=lua5.1 bash tools/suite-par.sh . 16`. A final count only counts on a fresh clone of the final commit (a leftover `tests/out` from an earlier run can hide order-dependent failures).
 - Scrub check: `python scrub-check.py . --patterns scrub-patterns.public.txt` must print 0 hits.
-- **CI:** Run the gate in "Testing gate" below before opening a pull request. The hosted checks run the full suite and the layout check on every pull request. If main goes red, fix it first, before anything else is merged.
+- **CI:** Run the gate in "Testing gate" below before opening a pull request. The hosted checks run the full suite and the layout check on every pull request. Keep hosted CI fast (~4–5 min) by sharding/rebalancing straggler jobs (`suite`, `layout-languages`) within GitHub's concurrent runner limit (20 Free, 40 Pro, 60 Team) without dropping test or layout coverage. If main goes red, fix it first, before anything else is merged.
 
 ### Testing gate (the same rule as AGENTS.md)
 - Run `bash tools/pr-checks.sh .` in your worktree. It picks the gate itself and says which on its first line.
