@@ -30,7 +30,8 @@
 --   lua tools/layout-check.lua --locales all|ruRU,deDE   (language simulation) one run per language (1920x1080@1, every shot, folded and unfolded),
 --                                                 the fake game's font model of that language (tests/lib/locale_fonts.lua); with --screen only those shots
 --   lua tools/layout-check.lua --no-languages     a full run without its "languages" pass (see below)
---   lua tools/layout-check.lua --languages-only   (text fit gate) only the "languages" pass of a full run: no English runs, no Daylight, no routes
+--   lua tools/layout-check.lua --languages-only   (text fit gate) only the "languages" pass of a full run: no English runs, no Daylight, no routes;
+--                                                 with --locales <list>, runs only those languages with the same screen scope (FULL_LOCALES vs LANG_SCREENS)
 --                                                 (tools/pr-checks.sh runs it when Wuber/Theme, Wuber/UI or Wuber/Locales changed)
 --   --no-margin                                   the languages pass without its margin (below); --fit-known <file>|none another known list, or none
 --   lua tools/layout-check.lua --text-rule flat   the first draft's flat "+6% at 12 px and under" instead of the measured ratios (a proof only: it over-flags)
@@ -411,8 +412,9 @@ for _, c in ipairs(configs) do parseConfig(c) end
 local DAYLIGHT_CFG = "1920x1080@1"
 if opt.daylightOnly or opt.languagesOnly then configs = {} end
 local runDaylight = opt.daylightOnly or (not opt.noDaylight and not opt.languagesOnly and not opt.screens and not opt.stretch and not opt.locale and not opt.locales)
--- (language simulation) the languages pass: explicit (--locales) or part of a full run (no filter, not --quick)
-local langRuns, langFull = {}, opt.locales ~= nil
+-- (language simulation) the languages pass: explicit (--locales) or part of a full run (no filter, not --quick);
+-- --languages-only --locales <list> filters the languages pass while keeping FULL_LOCALES vs LANG_SCREENS scope
+local langRuns, langFull = {}, opt.locales ~= nil and not opt.languagesOnly
 if opt.locales then
 	for _, l in ipairs(opt.locales) do langRuns[#langRuns + 1] = l end
 	configs = {}
