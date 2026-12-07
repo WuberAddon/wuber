@@ -43,6 +43,15 @@ local ACTIVE_UNPAID_STATES = {
 	waiting = true,
 }
 
+-- Active in-progress ride states that must never be clobbered or reset by a Scroll Hop ask.
+local ACTIVE_RIDE_STATES = {
+	invited = true,
+	joined = true,
+	summoning = true,
+	waiting = true,
+	arrived = true,
+}
+
 local function now() return W.Now() end
 
 local function call(name, ...)
@@ -104,7 +113,9 @@ local function hasScrollReady(env)
 	if type(getCd) == "function" then
 		local okCd, start, dur = pcall(getCd, DR.SCROLL_ITEM_ID)
 		start, dur = okCd and num(start) or 0, okCd and num(dur) or 0
-		if dur > 0 and start > 0 then return false, "cooldown" end
+		local getTime = (type(env) == "table" and type(env.GetTime) == "function") and env.GetTime or now
+		local t = num(getTime()) or 0
+		if start > 0 and dur > 1.5 and (start + dur) > t then return false, "cooldown" end
 	end
 	return true
 end
@@ -245,11 +256,15 @@ function DR.CanScrollHop(mageClient)
 end
 
 -- Books an authorized Wuber-to-Wuber hop customer so abuse detection allows their scroll cast.
--- Cleanly resets and transitions any existing DR.customers[key] entry to "queued".
+-- Cleanly resets and transitions non-active DR.customers[key] entries (lead/queued/paid/done) to "queued",
+-- while refusing crew/never-riders and active in-progress riders (invited/joined/summoning/waiting/arrived).
 function DR.BookScrollHop(name, fee, rideId)
 	if W.SCROLL_HOP_ON ~= true then return nil, "disabled" end
 	local key = W.Key and W.Key(name)
 	if not key then return nil, "bad name" end
+	if (DR.NeverRider and DR.NeverRider(key)) or (DR.IsCrewKey and DR.IsCrewKey(key)) then
+		return nil, "crew"
+	end
 	local minFee = math.max(W.MIN_PRICE or 5000, tonumber(opt("scrollHopFee", DR.SCROLL_HOP_DEFAULT_FEE)) or DR.SCROLL_HOP_DEFAULT_FEE)
 	fee = tonumber(fee) or minFee
 	if fee ~= fee or fee < minFee then fee = minFee end
@@ -257,6 +272,7 @@ function DR.BookScrollHop(name, fee, rideId)
 
 	local c = DR.customers and DR.customers[key]
 	if type(c) == "table" then
+		if ACTIVE_RIDE_STATES[c.state] then return nil, "active" end
 		if type(DR.ResetRide) == "function" then DR.ResetRide(c) end
 		c.agreed, c.agreedFor, c.agreedAt = nil, nil, nil
 		c.wuberRide, c.wuberBuyer, c.wuberPrice, c.wuberLabel, c.wuberVer = nil, nil, nil, nil, nil
@@ -272,7 +288,7 @@ function DR.BookScrollHop(name, fee, rideId)
 	end
 	if type(c) ~= "table" then return nil, "no customer" end
 
-	c.dest = "Scroll Hop"
+	c.dest = type(DR.Dest) == "function" and DR.Dest() or nil
 	c.class = "MAGE"
 	c.scrollHop = true
 	c.hopFee = fee
@@ -338,6 +354,15 @@ function Mod.heard(addr, name, key, f, chan)
 		end
 		if type(DR.BlockEntry) == "function" and DR.BlockEntry(key) then
 			if type(W.SendTo) == "function" then W.SendTo(addr, "J", "decline", id, "blocked") end
+			return false
+		end
+		if (DR.NeverRider and DR.NeverRider(key)) or (DR.IsCrewKey and DR.IsCrewKey(key)) then
+			if type(W.SendTo) == "function" then W.SendTo(addr, "J", "decline", id, "closed") end
+			return false
+		end
+		local existing = DR.customers and DR.customers[key]
+		if type(existing) == "table" and ACTIVE_RIDE_STATES[existing.state] then
+			if type(W.SendTo) == "function" then W.SendTo(addr, "J", "decline", id, "busy") end
 			return false
 		end
 		if opt("allowScrollHop", false) ~= true or not isResting(nil) then

@@ -200,20 +200,67 @@ test("net.scrollhop: Mage eligibility checks (class, resting, scroll count, C_Co
 	eq(okS, false, "Mage without scroll rejected")
 	eq(whyS, "no scroll", "reason: no scroll")
 
-	-- Cooldown via C_Container.GetItemCooldown
+	-- Cooldown via C_Container.GetItemCooldown (active cooldown > 1.5s)
 	m:setBag(SCROLL_ITEM, 1)
 	m.env.GetItemCooldown = nil
-	m.env.C_Container = { GetItemCooldown = function() return 100, 300, 1 end }
+	local nowT = m.W.Now()
+	m.env.C_Container = { GetItemCooldown = function() return nowT, 300, 1 end }
 	local okC1, whyC1 = m.W.RequestScrollHop("Keldorn", 5000)
 	eq(okC1, false, "C_Container cooldown blocks hop")
 	eq(whyC1, "cooldown", "reason: cooldown (C_Container)")
 
-	-- Cooldown via C_Item.GetItemCooldown
+	-- Cooldown via C_Item.GetItemCooldown (active cooldown > 1.5s)
 	m.env.C_Container = nil
-	m.env.C_Item = { GetItemCooldown = function() return 100, 300, 1 end }
+	m.env.C_Item = { GetItemCooldown = function() return nowT, 300, 1 end }
 	local okC2, whyC2 = m.W.RequestScrollHop("Keldorn", 5000)
 	eq(okC2, false, "C_Item cooldown blocks hop")
 	eq(whyC2, "cooldown", "reason: cooldown (C_Item)")
+
+	-- 1.5s GCD must NOT falsely block hop
+	m.env.C_Item = { GetItemCooldown = function() return nowT, 1.5, 1 end }
+	local okGcd = m.W.RequestScrollHop("Keldorn", 5000)
+	eq(okGcd, true, "1.5s GCD does not block RequestScrollHop")
+
+	-- Expired cooldown (start + dur <= GetTime()) must NOT falsely block hop
+	w:advance(m.W.SCROLL_HOP_GAP + 1)
+	local laterT = m.W.Now()
+	m.env.C_Item = { GetItemCooldown = function() return laterT - 400, 300, 1 end }
+	local okExp = m.W.RequestScrollHop("Keldorn", 5000)
+	eq(okExp, true, "expired cooldown does not block RequestScrollHop")
+	T.clean(w)
+end)
+
+test("net.scrollhop: active summon rider or crew sending J|ask is declined without overwriting ride", function()
+	local w = T.newWorld()
+	local d = readyDriver(w, "Keldorn", "Orgrimmar")
+	local m = readyMage(w, "Sneakymage", "Stormwind")
+	T.settle(w)
+
+	-- Sneakymage is already an active joined summon rider for 15000c
+	local c = d.W.Drive.Request("Sneakymage", "Orgrimmar", 15000, "whisper")
+	w:group({ d.player.name, m.player.name })
+	w:advance(1)
+	eq(c.state, "joined", "Sneakymage is active joined summon rider")
+	c.price = 15000
+
+	-- Sending J|ask for 5000c must be declined with "busy" and never overwrite fare/state/scrollHop
+	eq(m.W.RequestScrollHop("Keldorn", 5000), true, "Sneakymage sends J|ask")
+	w:advance(2)
+	eq(c.state, "joined", "active rider state preserved")
+	eq(c.price, 15000, "active rider higher fare preserved")
+	eq(c.scrollHop, nil, "active rider scrollHop remains nil")
+	eq(d.W.Drive.hops["sneakymage"], nil, "no hop recorded for active rider")
+	eq(m.W.scrollHop.state, "declined", "Sneakymage receives decline")
+	eq(m.W.scrollHop.reason, "busy", "decline reason is busy")
+
+	-- Crew/helper sending J|ask is declined with "closed"
+	local cm = readyMage(w, "Crewhelper", "Stormwind")
+	d.W.Drive.helpers["crewhelper"] = true
+	eq(cm.W.RequestScrollHop("Keldorn", 5000), true, "crew helper sends J|ask")
+	w:advance(2)
+	eq(d.W.Drive.hops["crewhelper"], nil, "no hop recorded for crew helper")
+	eq(cm.W.scrollHop.state, "declined", "crew helper receives decline")
+	eq(cm.W.scrollHop.reason, "closed", "decline reason is closed")
 	T.clean(w)
 end)
 

@@ -339,7 +339,7 @@ test("drive.scrollhop: BookScrollHop cleanly resets and transitions existing cus
 		eq(booked.price, 7500, oldState .. ": price set to agreed fee")
 		eq(booked.paid, 0, oldState .. ": stale paid cleared")
 		eq(booked.tries, 1, oldState .. ": tries set to 1")
-		eq(booked.dest, "Scroll Hop", oldState .. ": dest set to Scroll Hop")
+		eq(booked.dest, "Orgrimmar", oldState .. ": dest set to driver's localized place (never unlocalized Scroll Hop)")
 		eq(booked.source, "wuber", oldState .. ": source set to wuber")
 		eq(booked.rideId, "hop123", oldState .. ": rideId set")
 		eq(booked.prepaid, nil, oldState .. ": stale prepaid cleared")
@@ -350,6 +350,26 @@ test("drive.scrollhop: BookScrollHop cleanly resets and transitions existing cus
 		eq(booked.scrollCastSeen, nil, oldState .. ": stale scrollCastSeen cleared")
 		eq(booked.walked, nil, oldState .. ": stale walked cleared")
 	end
+
+	-- Active in-progress riders must NEVER be overwritten or reset by BookScrollHop
+	for _, actState in ipairs({ "invited", "joined", "summoning", "waiting", "arrived" }) do
+		local who = "Act" .. actState
+		local c = DR.Create(who, actState, "whisper")
+		c.price = 15000
+		c.scrollHop = nil
+		local res, why = DR.BookScrollHop(who, 5000, "hop-act")
+		eq(res, nil, actState .. ": BookScrollHop refuses active rider")
+		eq(why, "active", actState .. ": reason is active")
+		eq(c.state, actState, actState .. ": state preserved")
+		eq(c.price, 15000, actState .. ": higher fare preserved")
+		eq(c.scrollHop, nil, actState .. ": scrollHop not enabled")
+	end
+
+	-- Crew / never-rider must be refused by BookScrollHop
+	DR.helpers[key("Helperbot")] = true
+	local hRes, hWhy = DR.BookScrollHop("Helperbot", 5000, "hop-crew")
+	eq(hRes, nil, "BookScrollHop refuses NeverRider helper")
+	eq(hWhy, "crew", "reason is crew")
 	T.clean(w)
 end)
 
