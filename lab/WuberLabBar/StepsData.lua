@@ -30,6 +30,11 @@ WuberLabBarSteps = {
 		{ k = "s", n = 103, t = "On your Warlock with at least one verified summon this week: Trips, \"Show my week\". The driver line reads \"Verified summons:\" followed by the number." },
 		{ k = "h", t = "Wuber Eats: switches and toasts" },
 		-- [11]
+		{ k = "s", n = 111, t = "Any character: type /wuber eats on. Chat says \"Wuber Eats is on.\"" },
+		{ k = "s", n = 112, t = "Settings, the Wuber Eats row: one line under it says what Eats is. Switch it off: the Ride screen card says Eats is off; tap it and Settings opens." },
+		{ k = "s", n = 113, t = "On a Mage: Settings, Riding has \"Deliver as a Mage\", even with no conjured water or food in your bags." },
+		{ k = "s", n = 114, t = "Needs a second account. On a Mage delivering, when the other account orders: a toast and the bell (if Sound is on) say an order arrived." },
+		{ k = "s", n = 115, t = "Same two accounts. As the buyer, close the Wuber window after ordering: a toast says when the Mage accepts or declines." },
 		{ k = "h", t = "Wuber Eats: choosing water and food" },
 		-- [12]
 		{ k = "h", t = "Wuber Eats: the Mage's console" },

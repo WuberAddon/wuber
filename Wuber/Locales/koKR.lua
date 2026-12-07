@@ -3795,6 +3795,12 @@ L["Order again"] = "다시 주문"
 L["Quick delivery"] = "빠른 배달"
 L["Friendly Mage"] = "친절한 마법사"
 
+
+-- Eats quick wins (2.6.1)
+L["%s ordered. Open Wuber to answer."] = "%s 님이 주문했습니다. 응답하려면 Wuber를 여세요."
+L["Wuber Eats is on."] = "Wuber Eats가 켜졌습니다."
+L["Mages deliver conjured water and food to you."] = "마법사가 창조한 물과 음식을 배달합니다."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (그곳에 차원문을 클릭할 사람이 아직 부족합니다)."
 -- L[" (where you stand)"] = " (지금 서 있는 곳)"
