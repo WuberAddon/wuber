@@ -57,6 +57,10 @@ local function opt(key, def)
 	return def
 end
 
+local function abuseReason()
+	return type(W.Lf) == "function" and W.Lf("abused Scroll of Liminal Passage") or DR.SCROLL_ABUSE_REASON
+end
+
 local function isPartyOrRaidUnit(unit)
 	local u = plain(unit)
 	return type(u) == "string" and (u:match("^party%d+$") ~= nil or u:match("^raid%d+$") ~= nil)
@@ -126,7 +130,7 @@ function DR.OnPartySpellcast(event, unit, _, spellID)
 			hopFeeDue = fee,
 			at = now(),
 		}
-		call("Blacklist", custName, DR.SCROLL_ABUSE_REASON, false, nil, false)
+		call("Blacklist", custName, abuseReason(), false, nil, false)
 		W.Fire("DRIVE_SCROLL_ABUSE", custName, "start", fee)
 		return true
 	elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
@@ -148,7 +152,7 @@ function DR.OnPartySpellcast(event, unit, _, spellID)
 			c.scrollKickPending = kickPending
 		end
 		if not (DR.BlockEntry and DR.BlockEntry(key)) then
-			call("Blacklist", custName, DR.SCROLL_ABUSE_REASON, false, nil, false)
+			call("Blacklist", custName, abuseReason(), false, nil, false)
 		else
 			call("Changed")
 		end
