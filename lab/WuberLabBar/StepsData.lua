@@ -15,6 +15,8 @@ WuberLabBarSteps = {
 		-- [04]
 		{ k = "h", t = "Lab bar" },
 		-- [05]
+		{ k = "s", n = 51, t = "Any character: type /labbar to hide the bar, take a screenshot, type /labbar again. The bar comes back fully visible." },
+		{ k = "s", n = 52, t = "On your Warlock in a fight, with the Wuber window NOT moved this session: the paused button sits on its Drive slot." },
 		{ k = "h", t = "Words and tips" },
 		-- [10]
 		{ k = "h", t = "Wuber Eats: switches and toasts" },
