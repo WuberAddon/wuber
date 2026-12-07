@@ -5479,8 +5479,9 @@ function Client:scrollIntoView(region, maxNotches)
 	local clip = S[region].parent
 	while clip and not (S[clip].scripts and S[clip].scripts.OnMouseWheel) do clip = S[clip].parent end
 	if not clip then return false end
+	local view = clip.clip or clip
 	for _ = 1, maxNotches or 80 do
-		local cr, rr = rect(clip), rect(region)
+		local cr, rr = rect(view), rect(region)
 		local y = rr.b + rr.h / 2
 		if y >= cr.b and y <= cr.b + cr.h then return true end
 		-- the player holds the cursor over the scroll frame (its centre): whatever frame the wheel reaches there turns, as the game routes it
@@ -5488,7 +5489,7 @@ function Client:scrollIntoView(region, maxNotches)
 		self:wheel(cr.l + cr.w / 2, cr.b + cr.h / 2, y < cr.b and -1 or 1)
 		self.world:advance(0.3)
 	end
-	local cr, rr = rect(clip), rect(region)
+	local cr, rr = rect(view), rect(region)
 	local y = rr.b + rr.h / 2
 	return y >= cr.b and y <= cr.b + cr.h
 end
