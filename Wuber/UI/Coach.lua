@@ -39,7 +39,7 @@ local COACH = W.LWords(function() return {
 		target = function() return screens.home and screens.home.search end },
 	{ title = W.L["Pick a driver"], text = W.L["Click a card to see the fare, then Request summon."],
 		target = function() return screens.home and screens.home.header end },
-	{ title = W.L["Pay when you land"], text = W.L["Nothing up front. After the summon, type the fare in your driver's trade and click Trade."],
+	{ title = W.L["Pay when you land"], text = W.L["Nothing up front. After the summon your driver opens a trade. Type the fare in the gold box and click Trade."],
 		target = function() return screens.home and screens.home.clip end },
 	{ title = W.L["Sell summons too"], text = W.L["Warlocks and their friends can sell summons from the Drive tab."],
 		target = function()

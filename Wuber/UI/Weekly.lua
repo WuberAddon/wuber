@@ -144,7 +144,7 @@ function Mod.Lines(wk, rank)
 		out[#out + 1] = { text = W.L["As a driver"], heading = true }
 		out[#out + 1] = { text = W.Lf("Summons done: %s", summons) }
 		if summons > 0 then out[#out + 1] = { text = W.Lf("Riders served: %s", N(wk.riders) or 0) } end
-		if gained and gained > 0 then out[#out + 1] = { text = W.Lf("Verified summons this week: %s", gained) } end
+		if gained and gained > 0 then out[#out + 1] = { text = W.Lf("Verified summons: %s", gained) } end
 		if type(rank) == "table" and S(rank.label) then
 			if N(rank.nextAt) and S(rank.nextLabel) then
 				out[#out + 1] = { text = W.Lf("Title: %s (%s of %s verified summons for %s)", rank.label, rank.n, rank.nextAt, rank.nextLabel) }

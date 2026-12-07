@@ -25,6 +25,9 @@ WuberLabBarSteps = {
 		{ k = "s", n = 52, t = "On your Warlock in a fight, with the Wuber window NOT moved this session: the paused button sits on its Drive slot." },
 		{ k = "h", t = "Words and tips" },
 		-- [10]
+		{ k = "s", n = 101, t = "Drive tab -> Driver set-up (shows for a Warlock that has not finished it, or via Crew): pick a non-solo option, click Next to step 2, hover \"Skip for now\". The tip says you can set it up later on the Drive tab." },
+		{ k = "s", n = 102, t = "On a character with the first-open tips not yet done (or after Settings > Riding > Replay tips), open Wuber on Ride -> Home with no ride: step 3 \"Pay when you land\" says the driver opens a trade and the fare goes in the gold box." },
+		{ k = "s", n = 103, t = "On your Warlock with at least one verified summon this week: Trips, \"Show my week\". The driver line reads \"Verified summons:\" followed by the number." },
 		{ k = "h", t = "Wuber Eats: switches and toasts" },
 		-- [11]
 		{ k = "h", t = "Wuber Eats: choosing water and food" },
