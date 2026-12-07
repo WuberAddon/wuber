@@ -481,12 +481,151 @@ function G.EatsPress()
 	return rec
 end
 
--- three rows in the Game facts panel, before "Show the answers"
+---------------------------------------------------------------------------
+-- Scroll facts: Scroll of Liminal Passage (item 213548), tooltip scan, IsResting, UninviteUnit
+---------------------------------------------------------------------------
+
+local SCROLL_ITEM_ID = 213548
+
+local function scanScrollTooltip(itemId)
+	if not S.scanTip then
+		local cf = gfn("CreateFrame")
+		if type(cf) ~= "function" then return {}, nil, nil, {} end
+		local ok, tip = pcall(cf, "GameTooltip", "WuberLabScrollScanTip", nil, "GameTooltipTemplate")
+		if not ok or type(tip) ~= "table" then
+			ok, tip = pcall(cf, "GameTooltip", "WuberLabScrollScanTip", nil)
+		end
+		if not ok or type(tip) ~= "table" then return {}, nil, nil, {} end
+		S.scanTip = tip
+	end
+	local tip = S.scanTip
+	local owner = gfn("WorldFrame") or gfn("UIParent")
+	if owner and type(tip.SetOwner) == "function" then pcall(tip.SetOwner, tip, owner, "ANCHOR_NONE") end
+	if type(tip.ClearLines) == "function" then pcall(tip.ClearLines, tip) end
+	if type(tip.SetItemByID) == "function" then
+		pcall(tip.SetItemByID, tip, itemId)
+	elseif type(tip.SetHyperlink) == "function" then
+		pcall(tip.SetHyperlink, tip, "item:" .. tostring(itemId))
+	end
+
+	local lines = {}
+	local nr = type(tip.NumLines) == "function" and call(tip.NumLines, tip)
+	local count = nr and type(nr[1]) == "number" and math.min(nr[1], 20) or 0
+	for i = 1, count do
+		local fs = gfn("WuberLabScrollScanTipTextLeft" .. i)
+		local txt = type(fs) == "table" and type(fs.GetText) == "function" and first(fs.GetText, fs) or nil
+		if type(txt) == "string" and txt ~= "" and txt ~= "nil" and txt ~= NOCALL then
+			lines[#lines + 1] = short(txt, 120)
+		end
+	end
+	if #lines == 0 and type(tip.GetLines) == "function" then
+		local gr = call(tip.GetLines, tip)
+		if gr and type(gr[1]) == "table" then
+			for _, raw in ipairs(gr[1]) do
+				local txt = plainv(raw)
+				if type(txt) == "string" and txt ~= "" and txt ~= "nil" and #lines < 20 then
+					lines[#lines + 1] = short(txt, 120)
+				end
+			end
+		end
+	end
+	if #lines == 0 then
+		local info = call(tfn("C_TooltipInfo", "GetItemByID"), itemId)
+		if info and type(info[1]) == "table" and type(info[1].lines) == "table" then
+			for _, row in ipairs(info[1].lines) do
+				local txt = type(row) == "table" and plainv(row.leftText) or nil
+				if type(txt) == "string" and txt ~= "" and txt ~= "nil" and #lines < 20 then
+					lines[#lines + 1] = short(txt, 120)
+				end
+			end
+		end
+	end
+	if type(tip.Hide) == "function" then pcall(tip.Hide, tip) end
+
+	local castTime, cooldownText, requires = nil, nil, {}
+	for _, txt in ipairs(lines) do
+		local lo = txt:lower()
+		if not castTime and (lo:find("cast", 1, true) or lo:find("instant", 1, true)) then
+			castTime = txt
+		end
+		if not cooldownText and lo:find("cooldown", 1, true) then
+			cooldownText = txt
+		end
+		if txt:find("[Rr]equires") then
+			requires[#requires + 1] = txt
+		end
+	end
+	return lines, castTime, cooldownText, requires
+end
+
+function G.ScrollPress()
+	local ir, iwhy = call(itemInfoFn(), SCROLL_ITEM_ID)
+	local pressAgain = (not ir) or (ir[1] == nil)
+	local name = ir and plainv(ir[1]) or iwhy
+	local level = ir and plainv(ir[5]) or "nil"
+	local stack = ir and plainv(ir[8]) or "nil"
+
+	local spFn = tfn("C_Item", "GetItemSpell") or gfn("GetItemSpell")
+	local sr, swhy = call(spFn, SCROLL_ITEM_ID)
+	local spellName = sr and plainv(sr[1]) or swhy
+	local spellId = sr and plainv(sr[2]) or "nil"
+
+	local count = first(tfn("C_Item", "GetItemCount") or gfn("GetItemCount"), SCROLL_ITEM_ID)
+	local cdFn = tfn("C_Item", "GetItemCooldown") or gfn("GetItemCooldown")
+	local cdr, cdwhy = call(cdFn, SCROLL_ITEM_ID)
+	local cdStart = cdr and plainv(cdr[1]) or cdwhy
+	local cdDur = cdr and plainv(cdr[2]) or "nil"
+	local cdEnable = cdr and plainv(cdr[3]) or "nil"
+
+	local tipLines, castTime, cooldownText, requires = scanScrollTooltip(SCROLL_ITEM_ID)
+	local resting = first(gfn("IsResting"))
+	local uninviteUnit = type(gfn("UninviteUnit")) == "function"
+	local partyInfoUninvite = type(tfn("C_PartyInfo", "UninviteUnit")) == "function"
+	local secFn = gfn("issecurevariable")
+	local uninviteSecure = type(secFn) == "function" and first(secFn, _G, "UninviteUnit") or nil
+
+	local rec = {
+		at = clock(),
+		itemId = SCROLL_ITEM_ID,
+		name = name,
+		level = level,
+		stack = stack,
+		spellName = spellName,
+		spellId = spellId,
+		count = count,
+		cooldownStart = cdStart,
+		cooldownDuration = cdDur,
+		cooldownEnable = cdEnable,
+		tooltipLines = tipLines,
+		castTime = castTime,
+		cooldownText = cooldownText,
+		requires = requires,
+		resting = resting,
+		uninviteUnit = uninviteUnit,
+		partyInfoUninvite = partyInfoUninvite,
+		uninviteSecure = uninviteSecure,
+		pressAgain = pressAgain,
+	}
+
+	local line = string.format(
+		"%sname=%s spell=%s(%s) count=%s resting=%s uninvite=%s/%s",
+		pressAgain and "press again: " or "",
+		tostring(name), tostring(spellName), tostring(spellId),
+		tostring(count), tostring(resting),
+		uninviteUnit and "yes" or "no", partyInfoUninvite and "yes" or "no"
+	)
+	G.Put("SCROLL", line, rec)
+	say("Scroll facts: " .. line)
+	return rec
+end
+
+-- four rows in the Game facts panel, before "Show the answers"
 if type(G.PANEL) == "table" then
 	local rows = {
 		{ "Layer check", "In a group with your second account. Reads UnitPhaseReason on every group member now and for 5 minutes, with the time and each member's zone. Sends nothing.", function() G.PhasePress() end },
 		{ "Who probe", "Out of combat. Press three times, about 12 s and 5 s apart: /who with the filter in the text, as a table, and twice in one click (plus once from a timer). Never opens the Who window; sends nothing to anyone.", function() G.WhoPress() end },
 		{ "Eats facts", "Any character (and on a Mage too). Reads the 14 conjured food/water item ids, the 14 Mage spell ids, UnitLevel, and trade target calls. Press twice if it says press again. Sends nothing.", function() G.EatsPress() end },
+		{ "Scroll facts", "Any character (and on a Mage holding a Scroll of Liminal Passage if you have one). Reads item 213548 info, spell, count, cooldown, tooltip lines, IsResting, and UninviteUnit availability. Press twice if it says press again. Sends nothing.", function() G.ScrollPress() end },
 	}
 	local at = #G.PANEL + 1
 	for i, row in ipairs(G.PANEL) do if row[1] == "Show the answers" then at = i break end end
@@ -497,4 +636,5 @@ for _, row in ipairs({
 	{ "PHASE", "Layer check (UnitPhaseReason)", "moment", "not pressed yet (group with your second account)" },
 	{ "WHO", "Who probe (SendWho)", "moment", "not pressed yet (press Who probe three times)" },
 	{ "EATS", "Eats facts (food, water, spells)", "moment", "not pressed yet (press twice on any character; once on a Mage too)" },
+	{ "SCROLL", "Scroll facts (Scroll of Liminal Passage)", "moment", "not pressed yet (press once on any character; once on a Mage holding a scroll too)" },
 }) do G.IDS[#G.IDS + 1] = row end
