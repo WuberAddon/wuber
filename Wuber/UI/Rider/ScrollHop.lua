@@ -273,7 +273,7 @@ end
 function Mod.Target()
 	if not (cardRef and cardRef:IsVisible() and cardRef.btn and cardRef.btn:IsVisible()) then return nil end
 	if not (cardRef.spec and cardRef.spec.enabled and cardRef.spec.hopState == "accepted") then return nil end
-	local s = UI and UI.screens and UI.screens.home
+	local s = UI and UI.state and UI.state.screens and UI.state.screens.home
 	local clip = s and s.clip
 	if clip then
 		local top, bottom = N(clip:GetTop()), N(clip:GetBottom())

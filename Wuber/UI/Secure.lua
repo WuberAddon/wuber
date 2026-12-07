@@ -307,9 +307,35 @@ local function combatRequest(b)
 end
 
 local makeSecure
+local function ensureScrollHopButton()
+	if secure.scrollHop or W.SCROLL_HOP_ON ~= true then return end
+	secure.scrollHop = makeSecure("WuberScrollHopButton", function(self, _, down)
+		self.armed = nil
+		if down or inCombat() then return end
+		self:SetAttribute("macrotext", "")
+		if overlayTarget("scrollHop") == nil then return end
+		local Sh = W.Mod and W.Mod("UI.Rider.ScrollHop")
+		local _, itemId = call(Sh and Sh.Target)
+		if not itemId then return end
+		local macro = checkItemMacro("/use item:" .. tostring(itemId))
+		if not macro then return end
+		self:SetAttribute("type", "macro")
+		self:SetAttribute("macrotext", macro)
+		self.armed = itemId
+	end, function(_, armed)
+		if armed then
+			local Sh = W.Mod and W.Mod("UI.Rider.ScrollHop")
+			if Sh and type(Sh.UsedScroll) == "function" then call(Sh.UsedScroll) end
+		elseif inCombat() then
+			UI.Toast(W.L["Not in combat."], "warn")
+		end
+		UI.Refresh(true)
+	end)
+end
 -- Lays the secure buttons over their pills (out of combat only).
 function UI.SyncSecure()
 	if inCombat() then return end
+	if W.SCROLL_HOP_ON == true and not secure.scrollHop then ensureScrollHopButton() end
 	if secure.request then placeOverlay(secure.request, overlayTarget("request")) end
 	if secure.cancel then placeOverlay(secure.cancel, overlayTarget("cancel")) end
 	if secure.go then placeOverlay(secure.go, overlayTarget("go")) end
@@ -546,30 +572,7 @@ local function buildSecure()
 			UI.Refresh(true)
 		end)
 	end
-	if W.SCROLL_HOP_ON == true then
-		secure.scrollHop = makeSecure("WuberScrollHopButton", function(self, _, down)
-			self.armed = nil
-			if down or inCombat() then return end
-			self:SetAttribute("macrotext", "")
-			if overlayTarget("scrollHop") == nil then return end
-			local Sh = W.Mod and W.Mod("UI.Rider.ScrollHop")
-			local _, itemId = call(Sh and Sh.Target)
-			if not itemId then return end
-			local macro = checkItemMacro("/use item:" .. tostring(itemId))
-			if not macro then return end
-			self:SetAttribute("type", "macro")
-			self:SetAttribute("macrotext", macro)
-			self.armed = itemId
-		end, function(_, armed)
-			if armed then
-				local Sh = W.Mod and W.Mod("UI.Rider.ScrollHop")
-				if Sh and type(Sh.UsedScroll) == "function" then call(Sh.UsedScroll) end
-			elseif inCombat() then
-				UI.Toast(W.L["Not in combat."], "warn")
-			end
-			UI.Refresh(true)
-		end)
-	end
+	ensureScrollHopButton()
 	UI.secure = secure
 end
 

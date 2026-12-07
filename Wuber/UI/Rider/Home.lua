@@ -903,6 +903,13 @@ local function buildHome(body)
 		if UI.HeardBlock then UI.HeardBlock.Scrolled() end -- (Heard in chat) its Whisper overlay follows the page once it has settled
 	end)
 	s.clip = clip
+	if type(clip.HookScript) == "function" then
+		pcall(clip.HookScript, clip, "OnSizeChanged", function()
+			if W.SCROLL_HOP_ON == true and UI.secure and UI.secure.scrollHop and type(UI.SyncSecure) == "function" and not (type(W.InCombat) == "function" and W.InCombat() == true) then
+				UI.SyncSecure()
+			end
+		end)
+	end
 	-- S6: the shared soft edges, in the sheet's colour (a small lift: the bar stays under Settings and Help, REV-r25-1)
 	T.EdgeFade(clip, { colour = "panel", lift = 12, source = function() return ui.scroll, ui.scrollMax end })
 	local content = CreateFrame("Frame", nil, clip)
@@ -1678,6 +1685,9 @@ local function homeFrame(s, elapsed)
 		ui.scroll = y
 		s.content:ClearAllPoints()
 		s.content:SetPoint("TOPLEFT", s.clip, "TOPLEFT", 0, y)
+		if W.SCROLL_HOP_ON == true and UI.secure and UI.secure.scrollHop and type(UI.SyncSecure) == "function" and not (type(W.InCombat) == "function" and W.InCombat() == true) then
+			UI.SyncSecure()
+		end
 	end
 	-- (the scroll bar is the shared T.EdgeFade one; Home no longer draws a second)
 end

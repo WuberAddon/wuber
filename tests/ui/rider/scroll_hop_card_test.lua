@@ -130,3 +130,47 @@ test("ui.rider.scroll_hop_card: currentOffer discovers unbooked hop drivers and 
 	m.W.RequestMacro = function() return "/use item:213548" end
 	eq(secMod.requestMacro("bob", { name = "Bob", dest = "Orgrimmar", price = 5000 }), nil, "requestMacro rejects /use item:")
 end)
+
+test("ui.rider.scroll_hop_card: Home scroll re-syncs WuberScrollHopButton and hides when scrolled out of view", function()
+	local w = T.newWorld()
+	local m = T.rider(w, T.ALICE)
+	m.W.SCROLL_HOP_ON = true
+	local chunk = assert(loadfile("Wuber/UI/Rider/ScrollHop.lua"))
+	setfenv(chunk, m.env)
+	chunk("Wuber", m.W)
+	T.settle(w)
+	m.env.UnitClass = function() return "Mage", "MAGE" end
+	m.env.IsResting = function() return true end
+	m.env.GetItemCount = function(id) return id == 213548 and 1 or 0 end
+	m.env.GetItemCooldown = function() return 0, 0 end
+
+	for i = 1, 15 do
+		m.W.drivers["drv" .. i] = { key = "drv" .. i, name = "Drv" .. i, dest = "Orgrimmar", price = 5000, state = "open", heard = w.now }
+	end
+	m.W.scrollHop = { driver = "Bob", driverKey = "bob", fee = 5000, state = "accepted", rideId = "hopAAA" }
+	m.W.UI.Show("home")
+	if type(m.W.UI.EndSplash) == "function" then m.W.UI.EndSplash() end
+	w:advance(1.5)
+	m.W.UI.Refresh(true)
+	m.W.UI.SyncSecure()
+	eq(m.W.UI.state.tab, "Ride", "on Ride tab")
+	eq(m.W.UI.state.screen, "home", "on home screen")
+	local shMod = m.W.Mod("UI.Rider.ScrollHop")
+	local tpill = shMod.Target()
+	ok(tpill ~= nil, "ScrollHop.Target() returns pill")
+	local sec = m.W.UI.secure and m.W.UI.secure.scrollHop
+	ok(sec ~= nil, "WuberScrollHopButton exists")
+	ok(sec:IsShown(), "WuberScrollHopButton shown when accepted on Home")
+
+	-- Scroll Home past card height -> Home OnUpdate re-syncs and hides WuberScrollHopButton
+	ok((m.W.UI.state.scrollMax or 0) > 200, "Home has scrollable height")
+	m.W.UI.state.scrollTarget = m.W.UI.state.scrollMax
+	w:advance(0.6)
+	ok(m.W.UI.state.scroll > 200, "Home scrolled (scroll=" .. tostring(m.W.UI.state.scroll) .. ")")
+	eq(sec:IsShown(), false, "WuberScrollHopButton hidden when scrolled out of clip view")
+
+	-- Scroll back to top -> re-syncs and shows WuberScrollHopButton
+	m.W.UI.state.scrollTarget = 0
+	w:advance(0.6)
+	ok(sec:IsShown(), "WuberScrollHopButton shown again when scrolled back into view")
+end)
