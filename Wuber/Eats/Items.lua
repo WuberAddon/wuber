@@ -7,7 +7,7 @@
 -- API: Eats.ITEMS, Eats.IsConjured, Eats.ItemName, Eats.Stock, Eats.SetReady, Eats.Ready, Eats.StockText, Eats.StockField,
 --   Eats.RankOf, Eats.MinLevel, Eats.MyLevel, Eats.CanMake, Eats.RankChoices, Eats.BestRank
 -- Internals: KIND, KINDS, RANK, MIN_LEVEL, LEARN_LEVEL, CONJURE_SPELLS, BOOK_WAIT, BOOK_PROBE, names, minLevels, pending,
---   ready, seen, lastTotal, loginAt, bookSig, itemCall, count, bookReadable, askBookAgain, heardInfo, heardBags
+--   ready, seen, lastTotal, loginAt, bookSig, itemCall, count, isMage, bookReadable, askBookAgain, heardInfo, heardBags
 -- Uses: Eats.Core, Eats.Switch
 -- Later: Eats.Net (rows of an order), Eats.Mage (the beacon's stock), UI.Eats.Console (stock rows)
 -- Events: listens login, SPELLS_CHANGED, GET_ITEM_INFO_RECEIVED, BAG_UPDATE_DELAYED; fires EATS ("stock": a name arrived, the stock changed)
@@ -182,6 +182,13 @@ function Eats.MyLevel()
 	return nil
 end
 
+local function isMage()
+	local f = W.Plain(rawget(_G, "UnitClass"))
+	if type(f) ~= "function" then return false end
+	local ok, _, cls = pcall(f, "player")
+	return ok and W.Plain(cls) == "MAGE"
+end
+
 local function bookReadable(known)
 	local ok, yes = pcall(known, BOOK_PROBE)
 	return ok and W.Plain(yes) == true
@@ -189,7 +196,7 @@ end
 
 -- Eats.CanMake(kind) -> rank (0..7, or nil when not sure yet), doubt (true while the spellbook is still loading)
 function Eats.CanMake(kind)
-	if kind ~= "water" and kind ~= "food" then return 0 end
+	if (kind ~= "water" and kind ~= "food") or not isMage() then return 0 end
 	local bagMax = 0
 	for r, id in ipairs(Eats.ITEMS[kind]) do
 		if count(id) > 0 then bagMax = r end
@@ -243,9 +250,12 @@ function Eats.RankChoices(kind, level, mage)
 	if type(mage) == "number" then
 		mageMax = mage
 	elseif type(mage) == "table" then
-		mageMax = kind == "water" and mage.maxWater or mage.maxFood
+		if kind == "water" then
+			mageMax, readySet = mage.maxWater, mage.readyWater
+		else
+			mageMax, readySet = mage.maxFood, mage.readyFood
+		end
 		if mageMax == nil then mageMax = mage.max end
-		readySet = kind == "water" and mage.readyWater or mage.readyFood
 		if readySet == nil then readySet = mage.ready end
 	end
 	if mageMax ~= nil and mageMax <= 0 then return {} end
@@ -277,14 +287,17 @@ local function askBookAgain()
 	end
 end
 
-W.On("SPELLS_CHANGED", function() Eats.Safe("spells", askBookAgain) end)
+W.On("SPELLS_CHANGED", function() Eats.Safe("spells", function() if isMage() then askBookAgain() end end) end)
 
 W.OnLogin(function()
-	loginAt = GetTime()
-	local w, dw = Eats.CanMake("water")
-	local f, df = Eats.CanMake("food")
-	bookSig = tostring(w) .. ":" .. tostring(dw) .. "/" .. tostring(f) .. ":" .. tostring(df)
-	for _, s in ipairs({ 2, 5, BOOK_WAIT + 0.1 }) do W.After(s, function() Eats.Safe("spells", askBookAgain) end) end
+	Eats.Safe("login", function()
+		if not isMage() then return end
+		loginAt = GetTime()
+		local w, dw = Eats.CanMake("water")
+		local f, df = Eats.CanMake("food")
+		bookSig = tostring(w) .. ":" .. tostring(dw) .. "/" .. tostring(f) .. ":" .. tostring(df)
+		for _, s in ipairs({ 2, 5, BOOK_WAIT + 0.1 }) do W.After(s, function() Eats.Safe("spells", askBookAgain) end) end
+	end)
 end)
 
 local function heardInfo(id)

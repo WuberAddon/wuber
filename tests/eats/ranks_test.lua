@@ -143,3 +143,44 @@ test("eats ranks: level 55 buyer is offered rank 7 from a level 60 Mage (never c
 	ok(best ~= nil and best.rank == 7 and best.id == 8079, "level 55 buyer gets rank 7 from level 60 Mage")
 	T.clean(w)
 end)
+
+test("eats ranks: table mage argument keeps water/food max and ready separate", function()
+	local w, m = one()
+	local Eats = m.W.Eats
+	local mage = { maxWater = nil, maxFood = 3, readyWater = nil, readyFood = { [3] = true } }
+	local wc = Eats.RankChoices("water", 60, mage)
+	eq(#wc, 7, "water offers all 7 when maxWater is nil even if maxFood is 3")
+	for _, entry in ipairs(wc) do
+		eq(entry.ready, false, "water ready is false when readyWater is nil")
+	end
+	local fc = Eats.RankChoices("food", 60, mage)
+	eq(#fc, 3, "food capped at maxFood 3")
+	eq(fc[1].rank, 3, "food best is rank 3")
+	eq(fc[1].ready, true, "food rank 3 is ready")
+	eq(fc[2].ready, false, "food rank 2 is not ready")
+	local bitMage = { maxWater = 4, readyWater = 10 } -- bits 1 and 3 -> ranks 2 and 4
+	local bc = Eats.RankChoices("water", 60, bitMage)
+	eq(#bc, 4, "4 water ranks")
+	eq(bc[1].ready, true, "rank 4 bit set")
+	eq(bc[2].ready, false, "rank 3 bit clear")
+	eq(bc[3].ready, true, "rank 2 bit set")
+	eq(bc[4].ready, false, "rank 1 bit clear")
+	T.clean(w)
+end)
+
+test("eats ranks: non-Mage CanMake is 0 with no doubt and no spurious EATS stock event", function()
+	local w = T.newWorld()
+	local r = T.rider(w, T.BEA, { class = "WARRIOR", level = 60 })
+	w:advance(0.2)
+	local Eats = r.W.Eats
+	local rank0, doubt0 = Eats.CanMake("water")
+	eq(rank0, 0, "non-Mage CanMake water is 0 at login")
+	ok(not doubt0, "non-Mage has no login spellbook doubt")
+	local before = E.fired(r, "EATS")
+	w:advance(11)
+	local rank1, doubt1 = Eats.CanMake("food")
+	eq(rank1, 0, "non-Mage CanMake food is 0 after 11s")
+	ok(not doubt1, "non-Mage still has no doubt")
+	eq(E.fired(r, "EATS"), before, "no spurious EATS event fired on non-Mage")
+	T.clean(w)
+end)
