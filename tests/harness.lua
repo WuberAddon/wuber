@@ -7254,29 +7254,28 @@ function World:addClient(name, opts)
 	client.RR = client.ns.RitualRides
 	-- Tests start with an empty starter list (W.SEEDS) unless opts.seeds is set;
 	-- founders on W.FOUNDER_RULESET remain so founder-discovery tests still have them.
-	if client.W and type(client.W.SEEDS) == "table" then
+	if client.W and type(client.W.SEEDS) == "table" and (not opts.seeds or type(opts.seeds) == "table") then
+		for _, list in pairs(client.W.SEEDS) do
+			if type(list) == "table" then
+				for i = #list, 1, -1 do list[i] = nil end
+			end
+		end
+		local fr = client.W.FOUNDER_RULESET
+		if fr and type(client.W.SEED_FOUNDERS) == "table" then
+			client.W.SEEDS[fr] = { unpack(client.W.SEED_FOUNDERS) }
+		end
 		if type(opts.seeds) == "table" then
 			for rs, list in pairs(opts.seeds) do
 				if type(list) == "table" then
 					local copy = {}
 					for i, n in ipairs(list) do copy[i] = n end
-					if rs == client.W.FOUNDER_RULESET and type(client.W.SEED_FOUNDERS) == "table" then
+					if rs == fr and type(client.W.SEED_FOUNDERS) == "table" then
 						for i = #client.W.SEED_FOUNDERS, 1, -1 do
 							table.insert(copy, 1, client.W.SEED_FOUNDERS[i])
 						end
 					end
 					client.W.SEEDS[rs] = copy
 				end
-			end
-		elseif not opts.seeds then
-			for _, list in pairs(client.W.SEEDS) do
-				if type(list) == "table" then
-					for i = #list, 1, -1 do list[i] = nil end
-				end
-			end
-			local fr = client.W.FOUNDER_RULESET
-			if fr and type(client.W.SEED_FOUNDERS) == "table" then
-				client.W.SEEDS[fr] = { unpack(client.W.SEED_FOUNDERS) }
 			end
 		end
 	end

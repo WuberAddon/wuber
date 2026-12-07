@@ -372,7 +372,7 @@ function W.WhisperRound(scope, force)
 	local function consider(e)
 		local adv = fb.advertHeard[e.key]
 		local advFresh = adv ~= nil and t - adv.at < NETK.ADVERT_FRESH and not W.drivers[e.key]
-		local fits = scope == "full" or e.unconfirmed or advFresh or (scope == "core" and (e.founder or e.seed or e.fav or e.contact or e.club))
+		local fits = scope == "full" or e.unconfirmed or advFresh or (scope == "core" and (e.founder or e.fav or e.contact or e.club))
 		if scope == "confirm" then fits = e.unconfirmed or advFresh end
 		if fits and e.addr and askable(e, t, scope, force) then
 			e.order = #list + 1

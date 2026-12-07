@@ -201,3 +201,43 @@ test("starter list: founders rank first on EU-PvE and are excluded off founder r
 	end
 	clean(w)
 end)
+
+test("starter list: WhisperRound core skips pure seeds, full whispers up to 2", function()
+	local w = newWorld({ realm = H.FOUNDER_REALM })
+	local thirty = makeSeeds(30)
+	local r = w:addClient(TESTCHAR, {
+		spot = "Orgrimmar",
+		class = "MAGE",
+		allowMissing = true,
+		seeds = { ["EU-PvE"] = thirty },
+	})
+	for _, fk in ipairs({ "anita lift", "farra way", "hayley cab", "wuber rocks" }) do
+		r.W.fallback.offlineUntil[fk] = r.env.time() + 1800
+	end
+	r.W.db.favs["fav01 lock"] = true
+	-- Seed25 is also a fav, so it is not a pure seed and should still be whispered in core
+	r.W.db.favs["seed25 lock"] = true
+
+	local nCore = r.W.WhisperRound("core", true)
+	eq(nCore, 2, "core round whispers favs (including seed+fav) but skips pure seeds")
+	local qAt = r.W.fallback.qAt
+	ok(qAt["fav01 lock"], "favourite whispered in core round")
+	ok(qAt["seed25 lock"], "seed+fav whispered in core round")
+	for i = 1, 30 do
+		local sk = string.format("seed%02d lock", i)
+		if sk ~= "seed25 lock" then
+			eq(qAt[sk], nil, "pure seed " .. sk .. " skipped in core round")
+		end
+	end
+
+	local nFull = r.W.WhisperRound("full", true)
+	eq(nFull, 2, "full round whispers up to NETK.SEEDS_PER_ROUND (2) pure seeds")
+	local pureAsked = 0
+	for k in pairs(r.W.fallback.qAt) do
+		if k:match("^seed%d%d lock$") and k ~= "seed25 lock" then
+			pureAsked = pureAsked + 1
+		end
+	end
+	eq(pureAsked, 2, "exactly 2 pure seeds whispered in full round")
+	clean(w)
+end)
