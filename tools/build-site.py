@@ -324,9 +324,8 @@ def fetch_downloads(cfg):
                 break
     except Exception as e:
         print("build-site: WowUp Hub lookup skipped (%s)" % e)
-    total = cf_dl + wago_dl + gh_dl
-    if total <= 0:
-        total = int(cfg.get("downloads_fallback") or 0)
+    fallback = int(cfg.get("downloads_fallback") or 0)
+    total = max(cf_dl + wago_dl + gh_dl, fallback)
     print("build-site: downloads=%s (cf=%d wago=%d gh=%d)" % (f"{total:,}", cf_dl, wago_dl, gh_dl))
     return f"{total:,}"
 
@@ -340,15 +339,19 @@ def render(meta, cfg, tpl, root=None):
     meta.setdefault("modified", last_modified(meta["src"]))
     body = meta["body"]
     dl_count = cfg.get("downloads_count", f"{int(cfg.get('downloads_fallback') or 0):,}")
-    dl_portal = (
-        '<a class="dl-portal" href="%sdownload/" '
-        'aria-label="%s Downloads across CurseForge, Wago Addons, WowUp and GitHub Releases" '
-        'title="Total downloads across CurseForge, Wago Addons, WowUp and GitHub Releases">'
+    dl_inner = (
         '<span class="dl-glow" aria-hidden="true"></span>'
         '<img class="dl-swirl" src="%sassets/img/portal-256.webp" width="256" height="256" alt="" decoding="async">'
         '<span class="dl-core"><strong>%s</strong><span>Downloads</span></span>'
-        '</a>'
-    ) % (root, html.escape(dl_count), root, html.escape(dl_count))
+    ) % (root, html.escape(dl_count))
+    if path == "download/":
+        dl_portal = '<div class="dl-portal" title="Total downloads across CurseForge, Wago Addons, WowUp and GitHub Releases">%s</div>' % dl_inner
+    else:
+        dl_portal = (
+            '<a class="dl-portal" href="%sdownload/" '
+            'aria-label="%s Downloads across CurseForge, Wago Addons, WowUp and GitHub Releases" '
+            'title="Total downloads across CurseForge, Wago Addons, WowUp and GitHub Releases">%s</a>'
+        ) % (root, html.escape(dl_count), dl_inner)
     values = {
         "root": root, "title": html.escape(meta["title"]), "description": html.escape(meta["description"]),
         "canonical": url, "og_image": base + cfg["og_image"], "og_type": meta.get("og_type", "website"),
