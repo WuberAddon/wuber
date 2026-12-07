@@ -4,7 +4,7 @@
 --   release turn Eats off. The saved switch: WuberDB.eatsOff (Settings "Wuber Eats: on/off", /wuber eats off | on), at
 --   once with no reload; EATS "off" / "on" tells the other Eats modules (cancel orders politely, stop beacons and
 --   positions, hide the advert overlay).
--- API: Eats.ENABLED, W.Eats, Eats.SetOn, Eats.Command
+-- API: Eats.ENABLED, Eats.RANKS, W.Eats, Eats.SetOn, Eats.Command
 -- Internals: (none)
 -- Uses: Eats.Core
 -- Later: UI.Commands (/wuber eats, guarded), UI.Settings.Rows (the Settings row, guarded)
@@ -16,6 +16,7 @@
 local _, W = ...
 local Eats = W.Mod("Eats.Core")
 Eats.ENABLED = true -- THE CODE SWITCH: false = Wuber Eats is not built into this Wuber (nothing of it registers or runs)
+Eats.RANKS = false  -- THE RANK PICKER SWITCH: false = 2.6.1 behaves as 2.6.0 on screen until the picker lands
 local Mod = W.Module("Eats.Switch", { "Eats.Core" })
 if not Eats.ENABLED then return end
 W.Eats = Eats -- the one public door: callers outside Eats look it up guarded (type(W.Eats) == "table")
