@@ -109,6 +109,9 @@ test("drive.scrollhop: guards OnPartySpellcast to active unpaid states only (nev
 		{ name = "Donemage", state = "done", prepaid = false },
 		{ name = "Leadmage", state = "lead", prepaid = false },
 		{ name = "Prepaidmage", state = "joined", prepaid = true },
+		{ name = "Vouchermage", state = "joined", voucher = true },
+		{ name = "Camewithmage", state = "joined", cameWith = "Buddy" },
+		{ name = "Partialpaidmage", state = "joined", paid = 5000 },
 	}
 	for _, sc in ipairs(safeCases) do
 		local m = makeMage(w, sc.name, "Stormwind")
@@ -117,6 +120,9 @@ test("drive.scrollhop: guards OnPartySpellcast to active unpaid states only (nev
 		w:advance(1)
 		c.state = sc.state
 		c.prepaid = sc.prepaid
+		c.voucher = sc.voucher
+		c.cameWith = sc.cameWith
+		c.paid = sc.paid
 		local unit = DR.units[key(sc.name)] or "party1"
 		local hitStart = DR.OnPartySpellcast("UNIT_SPELLCAST_START", unit, "Cast-safe", SCROLL_SPELL)
 		local hitDone = DR.OnPartySpellcast("UNIT_SPELLCAST_SUCCEEDED", unit, "Cast-safe", SCROLL_SPELL)

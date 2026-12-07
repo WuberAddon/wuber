@@ -73,7 +73,7 @@ end
 
 local function isActiveUnpaidSummon(c)
 	if type(c) ~= "table" then return false end
-	if c.scrollHop or c.prepaid then return false end
+	if c.scrollHop or c.prepaid or c.voucher or c.cameWith or (tonumber(c.paid) or 0) > 0 then return false end
 	return ACTIVE_UNPAID_STATES[c.state] == true
 end
 
