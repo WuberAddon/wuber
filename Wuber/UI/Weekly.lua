@@ -248,9 +248,9 @@ local function hideNow()
 	card:Hide()
 end
 
--- the player's own close: the pop-up's week counts as seen
+-- the player's own close: the pop-up's week counts as seen whichever view is open
 local function close()
-	if st.which == "last" and st.pending then
+	if st.pending then
 		local d = wdb()
 		if d then d.seen = st.pending end
 		st.pending = nil
