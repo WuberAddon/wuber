@@ -42,7 +42,7 @@
 #        the public list always, and --private <patterns file> (a list kept outside the repository) when given
 # Usage: bash tools/pr-checks.sh <repo or worktree> [--mode auto|small|fast|full] [--base REF] [--baseline FILE | --record FILE]
 #                                [--layout auto|full|quick|none] [--private FILE] [--shards N] [--no-suite]
-#                                [--suite | --full-suite] [--wide] [--plan]
+#                                [--suite | --full-suite] [--wide] [--hosted] [--plan]
 # WIDE MODE (release proofs and other whole-suite runs that should finish fast): only the explicit --wide flag switches it on.
 #   --wide means the full gate with the whole suite at --shards N (default 16, at most 16). Wide mode needs the suite lock
 #   (WUBER_SUITE_LOCK set; refused with exit 2 without it, so nothing else heavy runs beside it), does not apply the game's
@@ -63,7 +63,7 @@
 # Exit 0 when everything passed.
 if [ "$1" = "--help" ] || [ -z "$1" ]; then awk 'NR > 1 && /^#/ { print; next } NR > 1 { exit }' "$0"; exit 0; fi
 dir="$1"; shift
-baseline=""; record=""; layout="auto"; private=""; shards=8; suite=1; mode=auto; base=origin/main; wholesuite=0; plan=0; wide=0; shards_given=0
+baseline=""; record=""; layout="auto"; private=""; shards=8; suite=1; mode=auto; base=origin/main; wholesuite=0; plan=0; wide=0; shards_given=0; hosted=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --baseline) baseline="$2"; shift ;;
@@ -76,6 +76,7 @@ while [ $# -gt 0 ]; do
     --no-suite) suite=0 ;;
     --suite|--full-suite) wholesuite=1 ;;
     --wide) wide=1; wholesuite=1 ;;
+    --hosted) hosted=1 ;;
     --plan) plan=1 ;;
     *) echo "pr-checks: unknown option $1"; exit 2 ;;
   esac
@@ -162,6 +163,11 @@ if [ "$plan" = 1 ]; then
   if [ "$smode" = small ]; then ps=none; elif [ "$smode" = fast ]; then ps=new-tests; elif [ "$light" = 1 ]; then ps=changed-files; else ps=whole; fi
   pl="$layout"
   if [ "$smode" = fast ] || [ "$smode" = small ]; then pl=none; elif [ "$layout" = auto ]; then if printf '%s\n' "$scope" | grep -q '^layout=skip'; then pl=none; elif [ "$gate" = fast ]; then pl=changed; else pl=full; fi; fi
+  if [ "$hosted" = 1 ]; then
+    echo "pr-checks: plan mode=hosted suite=quick+ci layout=hosted"
+    echo "pr-checks: plan languages=$langs${langwhy:+ ($langwhy)}"
+    exit 0
+  fi
   if [ "$wide" = 1 ]; then echo "pr-checks: plan mode=$gate suite=$ps layout=$pl wide=$shards"; else echo "pr-checks: plan mode=$gate suite=$ps layout=$pl"; fi
   echo "pr-checks: plan languages=$langs${langwhy:+ ($langwhy)}"
   exit 0
@@ -182,9 +188,99 @@ gpid=""
 start_languages() {
   local ljobs; ljobs=$(friendly_jobs 8)
   echo "pr-checks: languages pass ($langwhy): $LUA tools/layout-check.lua --languages-only --jobs $ljobs"
-  "$LUA" tools/layout-check.lua --languages-only --jobs "$ljobs" > "$out/pr-checks-languages.txt" 2>&1 &
+  timeout "${WUBER_LAYOUT_TIMEOUT:-1800}" "$LUA" tools/layout-check.lua --languages-only --jobs "$ljobs" > "$out/pr-checks-languages.txt" 2>&1 &
   gpid=$!
 }
+# HOSTED MODE (--hosted): run check.lua, quick-check, and scrub locally, require pushed branch, then trigger ci.yml and watch.
+# Falls back to the local gate automatically if GitHub errors or the run does not start within 10 min.
+run_scrub_local() {
+  cpu_phase scrub
+  tmp="$out/pr-checks-archive"
+  rm -rf "$tmp"; mkdir -p "$tmp"
+  git archive HEAD | tar -x -C "$tmp"
+  if "$PY" scrub-check.py "$tmp" --patterns scrub-patterns.public.txt > "$out/pr-checks-scrub-public.txt" 2>&1; then pub=0; else pub=HITS; fi
+  prv="-"
+  if [ -n "$private" ]; then
+    if "$PY" scrub-check.py "$tmp" --patterns "$private" > "$out/pr-checks-scrub-private.txt" 2>&1; then prv=0; else prv=HITS; fi
+  fi
+  rm -rf "$tmp"
+  [ "$pub" != 0 ] && fail=1
+  [ -n "$private" ] && [ "$prv" != 0 ] && fail=1
+}
+if [ "$hosted" = 1 ]; then
+  GH="${WUBER_GH:-gh}"
+  h_start_timeout="${WUBER_HOSTED_START_TIMEOUT:-600}"
+  h_watch_timeout="${WUBER_HOSTED_WATCH_TIMEOUT:-2700}"
+  h_poll="${WUBER_HOSTED_POLL:-10}"
+  branch=$(git rev-parse --abbrev-ref HEAD 2>/dev/null)
+  head_sha=$(git rev-parse HEAD 2>/dev/null)
+  remote_sha=$(git rev-parse "origin/$branch" 2>/dev/null)
+  if [ -z "$branch" ] || [ "$branch" = "HEAD" ] || [ "$remote_sha" != "$head_sha" ]; then
+    echo "pr-checks: --hosted requires the branch ($branch) to be pushed to origin (HEAD ${head_sha:-?} != origin/$branch ${remote_sha:-missing})"
+    exit 2
+  fi
+  if [ -n "$(git status --porcelain 2>/dev/null)" ]; then
+    echo "pr-checks: --hosted requires a clean working tree (commit and push uncommitted changes first)"
+    exit 2
+  fi
+  cpu_phase check
+  if "$LUA" tools/check.lua > "$out/pr-checks-check.txt" 2>&1; then chk=ok; else chk=FAIL; fail=1; fi
+  cpu_phase tests
+  if bash tools/quick-check.sh . --since "$mbase" > "$out/pr-checks-quick.txt" 2>&1; then st=quick; else st=quick-FAIL; fail=1; fi
+  run_scrub_local
+  if [ "$fail" = 1 ]; then
+    echo "pr-checks: mode=hosted check=$chk suite=$st transcript=- layout=- languages=- scrub=$pub/$prv => FAIL"
+    exit 1
+  fi
+  hosted_fallback=""
+  run_id=""
+  prior_ids=""
+  if command -v "$GH" >/dev/null 2>&1 || [ -x "$GH" ]; then
+    prior_json=$("$GH" run list --workflow ci.yml --branch "$branch" --limit 20 --json databaseId,headSha 2>/dev/null || echo "[]")
+    prior_ids=$("$PY" -c 'import json,sys; sha=sys.argv[1]; data=json.loads(sys.stdin.read() or "[]"); print(",".join(str(r["databaseId"]) for r in data if r.get("headSha")==sha))' "$head_sha" <<< "$prior_json" 2>/dev/null || true)
+  fi
+  if ! command -v "$GH" >/dev/null 2>&1 && [ ! -x "$GH" ]; then
+    hosted_fallback="gh not found"
+  elif ! "$GH" workflow run ci.yml --ref "$branch" > "$out/pr-checks-hosted-trigger.txt" 2>&1; then
+    hosted_fallback="gh workflow run failed"
+  else
+    deadline=$((SECONDS + h_start_timeout))
+    while [ "$SECONDS" -le "$deadline" ]; do
+      runs_json=$("$GH" run list --workflow ci.yml --branch "$branch" --limit 20 --json databaseId,headSha,status 2>"$out/pr-checks-hosted-list.err")
+      if [ $? -ne 0 ]; then
+        hosted_fallback="gh run list failed"
+        break
+      fi
+      run_id=$("$PY" -c 'import json,sys; sha=sys.argv[1]; prior=set(x for x in sys.argv[2].split(",") if x); data=json.loads(sys.stdin.read() or "[]"); hits=[str(r["databaseId"]) for r in data if r.get("headSha")==sha and str(r.get("databaseId")) not in prior]; print(hits[0] if hits else "")' "$head_sha" "$prior_ids" <<< "$runs_json")
+      [ -n "$run_id" ] && break
+      [ "$SECONDS" -ge "$deadline" ] && break
+      sleep "$h_poll"
+    done
+    if [ -z "$hosted_fallback" ] && [ -z "$run_id" ]; then
+      hosted_fallback="run did not start within ${h_start_timeout}s"
+    fi
+  fi
+  if [ -z "$hosted_fallback" ]; then
+    echo "pr-checks: hosted gate: watching run $run_id on $branch ($head_sha)"
+    timeout "$h_watch_timeout" "$GH" run watch "$run_id" --exit-status > "$out/pr-checks-hosted-watch.txt" 2>&1
+    wcode=$?
+    if [ "$wcode" = 0 ]; then
+      echo "pr-checks: PASS (hosted gate, run $run_id)"
+      echo "pr-checks: mode=hosted check=$chk suite=$st transcript=- layout=hosted languages=- scrub=$pub/$prv => PASS"
+      exit 0
+    fi
+    # Distinguish a genuine CI failure from a gh/network error or watch timeout
+    conc=$("$GH" run view "$run_id" --json conclusion -q .conclusion 2>/dev/null || true)
+    if [ "$conc" = "failure" ] || [ "$conc" = "cancelled" ] || [ "$conc" = "timed_out" ]; then
+      echo "pr-checks: FAIL (hosted gate, run $run_id, conclusion=$conc)"
+      echo "pr-checks: mode=hosted check=$chk suite=$st transcript=- layout=hosted-FAIL languages=- scrub=$pub/$prv => FAIL"
+      exit 1
+    fi
+    hosted_fallback="gh run watch failed (exit $wcode)"
+  fi
+  echo "pr-checks: hosted gate unavailable ($hosted_fallback); falling back to local gate"
+  fail=0; chk="-"; st="-"; tr="-"; lay="-"; lng="-"
+fi
 # without the game it runs beside everything else from the start; while the game runs, after the other phases (below)
 [ "$langs" = run ] && ! friendly_wow && start_languages
 if [ "$smode" = small ]; then
@@ -244,7 +340,7 @@ start_layout() {
     mapfile -t lfiles < <({ git diff --name-only --diff-filter=AMR "$mbase" -- Wuber/; git ls-files --others --exclude-standard -- Wuber/; } 2>/dev/null | sort -u | grep .)
     [ "${#lfiles[@]}" -gt 0 ] && lflags+=(--files "${lfiles[@]}")
   fi
-  "$LUA" tools/layout-check.lua "${lflags[@]}" > "$out/pr-checks-layout.txt" 2>&1 &
+  timeout "${WUBER_LAYOUT_TIMEOUT:-1800}" "$LUA" tools/layout-check.lua "${lflags[@]}" > "$out/pr-checks-layout.txt" 2>&1 &
   lpid=$!
 }
 [ "$layout" != "none" ] && [ "$beside" = 1 ] && start_layout
@@ -308,18 +404,7 @@ if [ "$langs" = run ]; then
   fi
 fi
 # 4. the scrub check on the committed tree
-cpu_phase scrub
-tmp="$out/pr-checks-archive"
-rm -rf "$tmp"; mkdir -p "$tmp"
-git archive HEAD | tar -x -C "$tmp"
-if "$PY" scrub-check.py "$tmp" --patterns scrub-patterns.public.txt > "$out/pr-checks-scrub-public.txt" 2>&1; then pub=0; else pub=HITS; fi
-prv="-"
-if [ -n "$private" ]; then
-  if "$PY" scrub-check.py "$tmp" --patterns "$private" > "$out/pr-checks-scrub-private.txt" 2>&1; then prv=0; else prv=HITS; fi
-fi
-rm -rf "$tmp"
-[ "$pub" != 0 ] && fail=1
-[ -n "$private" ] && [ "$prv" != 0 ] && fail=1
+run_scrub_local
 verdict=PASS; [ "$fail" = 1 ] && verdict=FAIL
 if [ "$fail" = 0 ] && [ "$smode" = small ]; then
   echo "pr-checks: PASS (small change: scrub only)"

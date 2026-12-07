@@ -46,6 +46,10 @@ class Line(unittest.TestCase):
     def test_full_line_passes_for_addon_change(self):
         self.assertTrue(ok(FULL, ADDON))
 
+    def test_hosted_line_passes_with_or_without_run_id(self):
+        self.assertTrue(ok("pr-checks: PASS (hosted gate)", ADDON))
+        self.assertTrue(ok("pr-checks: PASS (hosted gate, run 123456)", ADDON))
+
     def test_windows_line_endings(self):
         self.assertTrue(ok("Text\r\n" + FULL + "\r\nmore", ADDON))
 
