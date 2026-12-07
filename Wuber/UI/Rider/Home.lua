@@ -1123,6 +1123,7 @@ local function buildHome(body)
 			rc:Hide()
 		end
 		if type(W.Eats) == "table" and type(W.Eats.HomeSlot) == "function" then local eh, ec = W.Eats.HomeSlot(content, INNER, PAD, s.listTop) s.listTop = s.listTop + (tonumber(eh) or 0) if ec then s.emptyUnder = ec end end -- (2.6.0) the Wuber Eats card
+		do local shMod = W.Mod and W.Mod("UI.Rider.ScrollHop"); if type(shMod) == "table" and type(shMod.HomeSlot) == "function" then local sh, sc = shMod.HomeSlot(content, INNER, PAD, s.listTop) s.listTop = s.listTop + (tonumber(sh) or 0) if sc then s.emptyUnder = sc end end end -- (2.6.1) the Scroll Hop card
 		if ud then
 			u.key = ud.key
 			u.title:SetText(W.PlaceLabel(udest))

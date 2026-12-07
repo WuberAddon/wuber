@@ -167,6 +167,20 @@ local function overlayTarget(which)
 		if type(Dr) ~= "table" or type(Dr.AdvertTarget) ~= "function" then return nil end
 		return call(Dr.AdvertTarget, which)
 	end
+	if which == "scrollKick" then
+		if ui.tab ~= "Drive" then return nil end
+		local Dr = W.Driver
+		if type(Dr) ~= "table" or type(Dr.ScrollKickTarget) ~= "function" then return nil end
+		local pill = call(Dr.ScrollKickTarget)
+		return pill
+	end
+	if which == "scrollHop" then
+		if ui.tab ~= "Ride" or ui.screen ~= "home" then return nil end
+		local Sh = W.Mod and W.Mod("UI.Rider.ScrollHop")
+		if type(Sh) ~= "table" or type(Sh.Target) ~= "function" then return nil end
+		local pill = call(Sh.Target)
+		return pill
+	end
 	if ui.tab ~= "Ride" then return nil end
 	local scr = ui.screens and ui.screens[ui.screen]
 	if not scr then return nil end
@@ -274,6 +288,7 @@ local function combatRequest(b)
 	UI.Refresh(true)
 end
 
+local makeSecure
 -- Lays the secure buttons over their pills (out of combat only).
 function UI.SyncSecure()
 	if inCombat() then return end
@@ -284,6 +299,32 @@ function UI.SyncSecure()
 	if secure.eats then placeOverlay(secure.eats, overlayTarget("eats")) end
 	if secure.share then placeOverlay(secure.share, overlayTarget("share")) end
 	if secure.heard then placeOverlay(secure.heard, overlayTarget("heard")) end
+	if not secure.scrollKick and overlayTarget("scrollKick") ~= nil then
+		secure.scrollKick = makeSecure("WuberScrollKickButton", function(self, _, down)
+			self.armed = nil
+			if down or inCombat() then return end
+			self:SetAttribute("macrotext", "")
+			if overlayTarget("scrollKick") == nil then return end
+			local Dr = W.Driver
+			local _, name = call(Dr and Dr.ScrollKickTarget)
+			if not name then return end
+			local macro = checkMacro("/uninvite " .. name)
+			if not macro then return end
+			self:SetAttribute("type", "macro")
+			self:SetAttribute("macrotext", macro)
+			self.armed = name
+		end, function(_, armed)
+			if armed then
+				local Dr = W.Driver
+				if Dr and type(Dr.OnScrollKicked) == "function" then call(Dr.OnScrollKicked, armed) end
+			elseif inCombat() then
+				UI.Toast(W.L["Not in combat."], "warn")
+			end
+			UI.Refresh(true)
+		end)
+	end
+	if secure.scrollKick then placeOverlay(secure.scrollKick, overlayTarget("scrollKick")) end
+	if secure.scrollHop then placeOverlay(secure.scrollHop, overlayTarget("scrollHop")) end
 	-- the big driver button docks over its slot on the Drive tab, else floats (Driver.lua)
 	local Dr = W.Driver
 	if type(Dr) == "table" and type(Dr.SyncDock) == "function" then call(Dr.SyncDock) end
@@ -305,7 +346,7 @@ local function forward(b, script, pill)
 	if fn then pcall(fn, pill) end
 end
 
-local function makeSecure(name, pre, post)
+makeSecure = function(name, pre, post)
 	local b = CreateFrame("Button", name, UIParent, "SecureActionButtonTemplate")
 	b:SetSize(10, 10)
 	b:SetFrameStrata("FULLSCREEN_DIALOG")
@@ -475,6 +516,30 @@ local function buildSecure()
 		end
 		UI.Refresh(true)
 	end)
+	if W.SCROLL_HOP_ON == true then
+		secure.scrollHop = makeSecure("WuberScrollHopButton", function(self, _, down)
+			self.armed = nil
+			if down or inCombat() then return end
+			self:SetAttribute("macrotext", "")
+			if overlayTarget("scrollHop") == nil then return end
+			local Sh = W.Mod and W.Mod("UI.Rider.ScrollHop")
+			local _, itemId = call(Sh and Sh.Target)
+			if not itemId then return end
+			local macro = checkMacro("/use item:" .. tostring(itemId))
+			if not macro then return end
+			self:SetAttribute("type", "macro")
+			self:SetAttribute("macrotext", macro)
+			self.armed = itemId
+		end, function(_, armed)
+			if armed then
+				local Sh = W.Mod and W.Mod("UI.Rider.ScrollHop")
+				if Sh and type(Sh.UsedScroll) == "function" then call(Sh.UsedScroll) end
+			elseif inCombat() then
+				UI.Toast(W.L["Not in combat."], "warn")
+			end
+			UI.Refresh(true)
+		end)
+	end
 	UI.secure = secure
 end
 
