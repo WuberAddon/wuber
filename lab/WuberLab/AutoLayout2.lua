@@ -395,6 +395,8 @@ do
 		{ key = "mia-demo", name = "Miarosalind", map = 1423, sameZone = true, water = 20, food = 0, fee = 1500, rank = 12,
 			maxWater = 7, maxFood = 7, readyWater = 64, readyFood = 0, age = 2 },
 		{ key = "tal-demo", name = "Talvenorith", map = 1453, sameZone = false, water = "r", food = 0, fee = 25000, rank = 3, age = 9 },
+		{ key = "low-demo", name = "Bramwell", map = 1423, sameZone = true, water = 0, food = 0, fee = 1000, rank = 1,
+			maxWater = 4, maxFood = 0, readyWater = 0, readyFood = 0, age = 5 },
 	}
 	local shownWas, holder, shown
 	local function bigButtonDB(w)
@@ -457,6 +459,8 @@ do
 			{ mages = 2, open = true, mage = MAGES[1].key, water = 2, food = 1, level = 37 } },
 		{ "eats_card_260", "Wuber Eats order sheet: 2.6.0 Mage with the hasn't-said note",
 			{ mages = 2, open = true, mage = MAGES[2].key, water = 1, food = 0, level = 37 } },
+		{ "eats_card_lower", "Wuber Eats order sheet: lower-level Mage with This Mage's best",
+			{ mages = 3, open = true, mage = MAGES[3].key, water = 1, food = 0, level = 60 } },
 		{ "eats_card_status", "Wuber Eats card with an accepted order: the status, what was ordered, Cancel",
 			{ mages = 1, order = { id = "demo1", state = "accepted", mageName = MAGES[1].name, mage = MAGES[1].key,
 				rows = { { item = "w", stacks = 4 }, { item = "f", stacks = 2 } }, fee = 1500, at = 0 } } },

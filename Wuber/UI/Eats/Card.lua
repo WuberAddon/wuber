@@ -161,6 +161,9 @@ local function drawOn(card)
 	local isMage = type(Eats.IsMage) == "function" and Eats.IsMage() and (Eats.SignedUp() or not Eats.Stock().byHand or card.mageOpen)
 	if n == 0 and not showOrder and not silentText and not isMage then
 		card.isOpen = false
+		if card.shop and card.shop.st then
+			card.shop.st.mode, card.shop.st.mage = "list", nil
+		end
 		hideOn(card)
 		card:Hide()
 		return
