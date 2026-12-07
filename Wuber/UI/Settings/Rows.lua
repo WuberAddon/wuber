@@ -1505,8 +1505,14 @@ function Mod.eatsRow(parent, y)
 	local Eats = W.Eats
 	if not (type(Eats) == "table" and type(Eats.SetOn) == "function") then return y end
 	st.eatsY = y
-	return toggleRow(parent, y, "eatsOff", W.L["Wuber Eats: on/off"], W.L["Mages deliver conjured water and food to you."], "",
+	y = toggleRow(parent, y, "eatsOff", W.L["Wuber Eats: on/off"], W.L["Mages deliver conjured water and food to you."], "",
 		function() return db().eatsOff ~= true end, function(on) call(Eats.SetOn, on and true or false) end)
+	if type(Eats.IsMage) == "function" and Eats.IsMage() then
+		y = buttonRow(parent, y, "eatsMage", W.L["Deliver as a Mage"], nil, "", W.L["Show"], function()
+			if type(Eats.OpenMage) == "function" then call(Eats.OpenMage) end
+		end)
+	end
+	return y
 end
 
 -- (2.5.0, the languages) "Show Wuber in English": only on a client whose language Wuber shows to players, so an

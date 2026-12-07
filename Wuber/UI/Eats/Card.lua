@@ -8,8 +8,8 @@
 --   card shows only when there is something to do: Mages delivering, an order, the "Orders aren't getting through"
 --   line (design U2, with Details), or the player is a Mage. Every line wraps (T.Para) and the card grows to hold it:
 --   no typed width on a translated label. Ride home places it through Eats.HomeSlot (one guarded line).
--- API: Eats.HomeCard, Eats.HomeSlot, Eats.RefreshCard, Eats.CARD_WORDS
--- Internals: WORDS, REASON, PAD, GAP, cards, buildOn, build, line, detailsText, draw, drawOn, redraw, relayout, slot
+-- API: Eats.HomeCard, Eats.HomeSlot, Eats.RefreshCard, Eats.OpenMage, Eats.CARD_WORDS
+-- Internals: WORDS, REASON, PAD, GAP, cards, wantMage, buildOn, build, line, detailsText, draw, drawOn, redraw, relayout, slot
 -- Uses: Eats.Core, Eats.Switch, Eats.Probe
 -- Later: UI.Rider.Home (Eats.HomeSlot through W.Eats, guarded), UI.Eats.Shop (Eats.ShopDraw), UI.Eats.Console
 --   (Eats.Console), Eats.Order (Eats.MyOrder, Eats.Silent), Eats.Mage (Eats.Couriers, Eats.IsMage): all looked up at
@@ -45,6 +45,7 @@ local REASON = W.LWords(function() return {
 Eats.CARD_WORDS = WORDS
 
 local cards = {} -- every card made (one per holder), redrawn on EATS and SETTINGS
+local wantMage = false -- set by Eats.OpenMage() so the console opens even before conjuring or signing up
 
 -- the probe's answers for Details (names of game calls: never translated), or the error count after the budget
 local function detailsText(why)
@@ -100,6 +101,7 @@ local function build(holder, width)
 		card.isOpen = on and true or false
 		Eats.RefreshCard()
 	end
+	if wantMage then card.mageOpen = true end
 	card:Hide()
 	return card
 end
@@ -146,8 +148,8 @@ local function drawOn(card)
 	end
 	local order = type(Eats.MyOrder) == "function" and Eats.MyOrder() or nil
 	local silentText = type(Eats.SilentText) == "function" and Eats.SilentText() or nil
-	-- (a Mage sees "Deliver as a Mage" once signed up, or while carrying conjured food or water: not every Mage's Ride home)
-	local isMage = type(Eats.IsMage) == "function" and Eats.IsMage() and (Eats.SignedUp() or not Eats.Stock().byHand)
+	-- (a Mage sees "Deliver as a Mage" once signed up, carrying conjured food/water, or opened from Settings)
+	local isMage = type(Eats.IsMage) == "function" and Eats.IsMage() and (Eats.SignedUp() or not Eats.Stock().byHand or card.mageOpen)
 	if n == 0 and not order and not silentText and not isMage and not card.isOpen then
 		hideOn(card)
 		card:Hide()
@@ -264,6 +266,20 @@ end
 
 function Eats.RefreshCard()
 	for _, card in ipairs(cards) do redraw(card) end
+end
+
+-- open the Mage console on Ride home (called from Settings > Riding > Deliver as a Mage)
+function Eats.OpenMage()
+	if not (type(Eats.IsMage) == "function" and Eats.IsMage()) then return false end
+	wantMage = true
+	for _, card in ipairs(cards) do card.mageOpen = true end
+	local ui = W.UI
+	if type(ui) == "table" then
+		if type(ui.CloseSettings) == "function" then ui.CloseSettings(true) end
+		if type(ui.Show) == "function" then ui.Show("home") end
+	end
+	Eats.RefreshCard()
+	return true
 end
 
 -- the card placed on Ride home at (x, y) in content; returns the room it takes (its height and a gap; 0 when there is
