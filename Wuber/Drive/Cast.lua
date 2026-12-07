@@ -647,7 +647,11 @@ W.On("UNIT_SPELLCAST_SENT", function(unit, target, _, spellID)
 end)
 
 W.On("UNIT_SPELLCAST_START", function(unit, guid, spellID)
-	if mine(unit) and not helping() and isRitual(spellID) then begin(guid, false) end
+	if mine(unit) and not helping() and isRitual(spellID) then
+		begin(guid, false)
+	elseif not mine(unit) and DR.OnPartySpellcast then
+		DR.OnPartySpellcast("UNIT_SPELLCAST_START", unit, guid, spellID)
+	end
 end)
 
 -- A channel of this character's own spell (Drain Soul, Arcane Missiles...): not a portal click.
@@ -749,7 +753,11 @@ W.On("UNIT_SPELLCAST_CHANNEL_START", function(unit, guid, spellID)
 end)
 
 W.On("UNIT_SPELLCAST_SUCCEEDED", function(unit, guid, spellID)
-	if not (mine(unit) and not helping() and isRitual(spellID)) then return end
+	if not mine(unit) then
+		if DR.OnPartySpellcast then DR.OnPartySpellcast("UNIT_SPELLCAST_SUCCEEDED", unit, guid, spellID) end
+		return
+	end
+	if not (not helping() and isRitual(spellID)) then return end
 	begin(guid, false)
 	local cast = DR.cast
 	-- a ritual that is one cast and no channel is over now

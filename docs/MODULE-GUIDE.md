@@ -111,6 +111,7 @@ Driver engine: service state, customer queue, raid summons, trade payment detect
 - `Wuber/Drive/Book.lua` (`Drive.Book`): driver customer book (`DR.BookEntry`, `DR.SetNote`, `DR.SetGifted`, `DR.CustomerFacts`) with crew-window sync.
 - `Wuber/Drive/Mail.lua` (`Drive.Mail`): after-the-ride mail instructions and inbox header scan (`DR.MailLine`, `DR.MailScan`, `DR.MailNote`).
 - `Wuber/Drive/Trust.lua` (`Drive.Trust`): the driver's joined view of the player's notes on a rider (empty module so far; a later step fills it).
+- `Wuber/Drive/ScrollHop.lua` (`Drive.ScrollHop`): Scroll of Liminal Passage (item 213548, spell 434752) anti-abuse protection (on by default) and opt-in Wuber-to-Wuber hop route behind `W.SCROLL_HOP_ON` (`DR.OnPartySpellcast`, `DR.OnArrivalWithoutSummon`, `DR.CanScrollHop`, `DR.BookScrollHop`, `W.RequestScrollHop`).
 - `Wuber/Drive/Commands.lua` (`Drive.Commands`): `/wuber drive` subcommands (`DR.COMMANDS`, `DR.Command`).
 
 ## `Wuber/UI/`

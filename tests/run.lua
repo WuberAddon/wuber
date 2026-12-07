@@ -2203,7 +2203,7 @@ local contract = dofile(dir .. "/lib/contract.lua")({ newWorld = newWorld, rider
 	readFile = readFile, dir = dir })
 for _, part in ipairs({ "core/registry_test", "core/base_test",
 	"core/flightpaths_test", "core/flighttimes_test", "core/wrapped_test",
-	"net/portal_test", "net/raincheck_test", "net/bounty_test", "net/update_test", "net/grouproute_test",
+	"net/portal_test", "net/raincheck_test", "net/bounty_test", "net/update_test", "net/grouproute_test", "net/scroll_hop_wire_test",
 	"round8_e",
 	"ui/rider/worldmap_test", "ui/rider/booking_test", "ui/fold_test", "ui/share_test", "ui/rider/wrapped_test", "ui/rider/trips_test", "ui/bird_test", "ui/commands_test",
 	"ui/bug_test", "ui/window_test", "ui/alpha_test",
@@ -2211,7 +2211,7 @@ for _, part in ipairs({ "core/registry_test", "core/base_test",
 	"drive/danger_test", "drive/plan_test", "drive/kitchen_test", "drive/cut_test", "drive/raincheck_test", "drive/earnings_try_test", "drive/book_test", "drive/raid_test", "drive/queue_test", "drive/fix337_tp_as_summon_test", "drive/public_mine_test",
 	"ui/driver/demand_test", "ui/driver/customers_test", "ui/driver/draw_test", "ui/driver/build_test", "ui/driver/rows_test", "ui/driver/sheets_test", "ui/accessibility_esc_test", "ui/accessibility_enter_test", "ui/driver/raid_test", "ui/driver/mini_test", "ui/driver/mini_main_button_test", "ui/driver/earnings_test", "fx/gold_test", "fx/emblem_test", "fx/badge_test", "fx/phone_emblems_test", "fx/flat_effects_test", "fx/portal_pin_spin_test", "fx/arcane_test", "fx/arcane_pack_test", "fx/arcane_final_test", "fx/arcane_wired_test", "fx/arcane_driver_test", "fx/emblem_rank_card_only_test", "fx/arcane_ride_layout_test",
 	"theme/tokens_test", "theme/widgets_test", "theme/noglow_test", "theme/segmented_test", "harness_draw", "theme/forms_test", "theme/fit_test", "theme/flow_test", "ui/lists_test", "drive/button_test",
-	"drive/button_seen_test", "drive/blocked_toast_test", "ui/chatclear_test", "ui/crewoffer_clear_test", "run1_h_removal",
+	"drive/button_seen_test", "drive/blocked_toast_test", "drive/scroll_hop_test", "ui/chatclear_test", "ui/crewoffer_clear_test", "run1_h_removal",
 	"scenes/scenes_test",
 	"upgrade/upgrade_saved_vars", -- F2: saved data of older versions upgrades cleanly
 	"upgrade/upgrade_truncated_totals", -- saved totals cut short (no drivers or places table) are counted again

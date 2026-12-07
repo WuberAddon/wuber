@@ -1954,6 +1954,8 @@ function DR.QueueTick(now)
 			if unit and not hereNow then c.farSeen, c.hereSince = true, nil end
 			if hereNow and DR.ArrivedAnotherWay(c, now) then
 				-- (d4 g) came by foot or another summon: held for DR.WALK_HOLD, then the row goes as a hand removal does
+				-- (2.6.1) arrival without summon and without seen scroll cast: warn-only, never auto-block
+				if DR.OnArrivalWithoutSummon then DR.OnArrivalWithoutSummon(c) end
 				if now - c.hereSince >= DR.WALK_HOLD then DR.Do("DROP", c.name) end
 			elseif hereNow then
 				c.hereSince = nil
