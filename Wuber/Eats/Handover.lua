@@ -21,8 +21,8 @@
 -- Uses: Eats.Core, Eats.Switch, Eats.Items, Eats.Net, Eats.Order
 -- Later: UI.Eats.Handover (the Mage's hand-over on the console, the buyer's strip and the stars), Eats.Titles (reads
 --   Eats.Tally().verified)
--- Events: listens TRADE_SHOW, TRADE_CLOSED, TRADE_PLAYER_ITEM_CHANGED, TRADE_TARGET_ITEM_CHANGED, TRADE_ACCEPT_UPDATE,
---   BAG_UPDATE_DELAYED, UI_INFO_MESSAGE, UI_ERROR_MESSAGE, Listen
+-- Events: listens TRADE_SHOW, TRADE_CLOSED, TRADE_REQUEST_CANCEL, TRADE_PLAYER_ITEM_CHANGED, TRADE_TARGET_ITEM_CHANGED,
+--   TRADE_ACCEPT_UPDATE, BAG_UPDATE_DELAYED, UI_INFO_MESSAGE, UI_ERROR_MESSAGE, Listen
 --   EATS; fires EATS ("trade": the trade window, its ticks or a refusal changed; "tally")
 -- Standalone: no
 -- Test: tests/eats/handover_test.lua
@@ -47,7 +47,7 @@ local REFUSALS = { "ERR_TRADE_BAG_FULL", "ERR_TRADE_TARGET_BAG_FULL", "ERR_TRADE
 	"ERR_TRADE_TARGET_MAX_COUNT_EXCEEDED", "ERR_TRADE_BOUND_ITEM", "ERR_TRADE_QUEST_ITEM", "ERR_TRADE_TEMP_ENCHANT_BOUND",
 	"ERR_TRADE_NOT_ON_TAPLIST", "ERR_TRADE_WRONG_REALM", "ERR_TRADE_TARGET_DEAD" }
 
-local watch = nil    -- the trade window with an order's other party: { id, role, before, goods, mine, theirs, complete, closedAt }
+local watch = nil    -- the trade window with an order's other party: { id, role, before, goods, mine, theirs, accepted, cancelled, complete, closedAt }
                      -- (goods: the Mage's side of the window last read as holding something (true), empty (false) or
                      -- not readable (nil); session only)
 local seen = {}      -- id -> "trade" | "buyer": this client saw the delivery (session only)
@@ -170,8 +170,13 @@ local function onAccept(mine, theirs)
 	if wt and not wt.closedAt then
 		wt.mine = W.Num(mine) or 0
 		wt.theirs = W.Num(theirs) or 0
+		wt.accepted = (wt.mine == 1 or wt.theirs == 1)
 		wt.goods = goods(wt.role)
 	end
+end
+
+local function onCancel()
+	if watch then watch.cancelled = true end
 end
 
 -- the buyer saw it arrive: delivered on this side, and the Mage is told (g)
@@ -211,6 +216,11 @@ local function onInfo(a, b)
 	if not wt then return end
 	local msg = W.Plain(b)
 	if msg == nil and type(a) == "string" then msg = W.Plain(a) end
+	local cancelled = W.Plain(rawget(_G, "ERR_TRADE_CANCELLED"))
+	if type(msg) == "string" and type(cancelled) == "string" and cancelled ~= "" and msg == cancelled then
+		wt.cancelled = true
+		return
+	end
 	local done = W.Plain(rawget(_G, "ERR_TRADE_COMPLETE"))
 	if type(msg) ~= "string" or type(done) ~= "string" or done == "" or msg ~= done then return end
 	if wt.closedAt and clock() - wt.closedAt > Eats.TUNE.proofWait then return end
@@ -220,7 +230,8 @@ local function onInfo(a, b)
 end
 
 -- after the window closed: the conjured count moved the right way = the delivery (the extra check),
--- only after both sides pressed Accept (TRADE_ACCEPT_UPDATE) so a cancelled trade + drinking never counts
+-- only after an Accept was seen (TRADE_ACCEPT_UPDATE; the first accepter on the real client only ever sees (1, 0),
+-- never (1, 1)) and no cancel arrived (TRADE_REQUEST_CANCEL / ERR_TRADE_CANCELLED)
 local function check()
 	local wt = watch
 	if not (wt and wt.closedAt) then return end
@@ -228,7 +239,7 @@ local function check()
 		watch = nil
 		return
 	end
-	if not (wt.mine == 1 and wt.theirs == 1) then return end
+	if not wt.accepted or wt.cancelled then return end
 	local now = conjured()
 	if not (now and wt.before) then return end
 	local was, is = wt.before.water + wt.before.food, now.water + now.food
@@ -497,6 +508,7 @@ local function on(event, fn)
 end
 on("TRADE_SHOW", onShow)
 on("TRADE_CLOSED", onClosed)
+on("TRADE_REQUEST_CANCEL", onCancel)
 on("TRADE_PLAYER_ITEM_CHANGED", function()
 	onGoods()
 	if watch and watch.role == "mage" then W.Fire("EATS", "trade") end

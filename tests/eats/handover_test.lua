@@ -423,3 +423,30 @@ test("eats handover: a 1-item stack does not tick off a whole ordered stack", fu
 	eq(ticks and ticks[1], false, "two single waters are not two stacks of 20")
 	T.clean(w)
 end)
+
+test("eats handover: real-client bag fallback works for first accepter (1,0 only) and ignores cancelled one-sided accept", function()
+	-- default tradeOrder = nil matches recorded real client (first accepter sees only (1,0), cancel fires TRADE_REQUEST_CANCEL)
+	local w, m, b, id = E.accepted({ world = {}, rows = { { item = "w", stacks = 1 } } })
+	ok(id ~= nil, "order")
+	local Em, Eb = m.W.Eats, b.W.Eats
+	-- 1. Mage accepts first (1,0), buyer cancels -> TRADE_REQUEST_CANCEL -> Mage drinks -> NOT delivered
+	w:openTrade(m, b)
+	w:advance(0.2)
+	w:tradeItem(m, 1, 5350, 20)
+	w:advance(0.2)
+	w:tradeAccept(m)
+	w:advance(0.1)
+	w:tradeCancel(b)
+	w:advance(0.5)
+	m:setBag(5350, 20)
+	w:advance(2)
+	eq(Em.Order(id).state, "accepted", "one-sided accept then cancel + drink is not a delivery")
+	eq(Em.Tally().verified, 0, "still not verified")
+	-- 2. Real completed trade with unknown ERR_TRADE_COMPLETE: buyer accepts first (sees only 1,0), Mage accepts second
+	m:setBag(5350, 40)
+	m.env.ERR_TRADE_COMPLETE, b.env.ERR_TRADE_COMPLETE = "(another text)", "(another text)"
+	E.trade(w, m, b, { { 5350, 20 } })
+	eq(Eb.Order(id).state, "delivered", "first accepter still proves delivery via bag-count fallback")
+	eq(Em.Order(id).state, "delivered", "second accepter proves delivery via bag-count fallback")
+	T.clean(w)
+end)

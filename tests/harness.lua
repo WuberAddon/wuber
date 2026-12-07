@@ -6817,11 +6817,6 @@ function World:addClient(name, opts)
 		if not it then return nil end
 		return "|cffffffff|Hitem:" .. it.id .. "::::::::60:::::|h[" .. name .. "]|h|r"
 	end
-	env.GetTradeTargetItemLink = function(slot)
-		local it, name = tradeSlot("target", slot)
-		if not it then return nil end
-		return "|cffffffff|Hitem:" .. it.id .. "::::::::60:::::|h[" .. name .. "]|h|r"
-	end
 	env.InitiateTrade = function(unit)
 		local u = client:unit(unit)
 		w.tradeOpens = (w.tradeOpens or 0) + 1
