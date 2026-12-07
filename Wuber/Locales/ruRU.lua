@@ -3731,6 +3731,8 @@ L["Fee: %s"] = "Плата: %s"
 -- Eats/Handover.lua
 L["Right-click %s's portrait, then Trade."] = "Щёлкните правой кнопкой по портрету %s, затем «Обмен»."
 L["Type %s"] = "Введите %s"
+L["Check the trade: %s needs level %d."] = "Проверьте обмен: для «%s» нужен %d-й уровень."
+L["You ordered %s."] = "Вы заказали %s."
 
 -- Eats/Track.lua
 L["Position not shared by the game here"] = "Игра здесь не сообщает позицию"
@@ -3866,6 +3868,26 @@ L["plural few: %d Mages delivering"] = "%d мага доставляют"
 L["%s ordered. Open Wuber to answer."] = "%s сделал заказ. Откройте Wuber, чтобы ответить."
 L["Wuber Eats is on."] = "Wuber Eats включён."
 L["Mages deliver conjured water and food to you."] = "Маги доставляют вам сотворённую воду и еду."
+
+-- UI/Eats/Shop.lua (2.6.1 rank picker)
+L["Water"] = "Вода"
+L["Food"] = "Еда"
+L["%s · level %d+"] = "%s · уровень %d+"
+L["Best for your level"] = "Лучшее для вашего уровня"
+L["Made to order"] = "На заказ"
+L["This Mage hasn't said what they can make."] = "Этот маг не указал, что может сотворить."
+L["This Mage's best"] = "Лучшее у этого мага"
+L["Stronger"] = "Сильнее"
+L["Weaker"] = "Слабее"
+L["You can make"] = "Вы можете сотворить"
+L["Water: up to %s"] = "Вода: до %s"
+L["Food: up to %s"] = "Еда: до %s"
+L["In your bags"] = "В ваших сумках"
+L["%s in %s · level %d"] = "%s в %s · уровень %d"
+L["%d stack ready, conjure %d more"] = "%d стопка готова, сотворите ещё %d"
+L["plural few: %d stacks ready, conjure %d more"] = "%d стопки готовы, сотворите ещё %d"
+L["%d stacks ready, conjure %d more"] = "%d стопок готово, сотворите ещё %d"
+L["conjure %d"] = "сотворите %d"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (там пока недостаточно людей, чтобы кликнуть по порталу)."

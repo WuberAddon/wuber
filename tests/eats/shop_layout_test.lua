@@ -156,3 +156,156 @@ test("eats shop layout: every button refuses in combat ('After combat')", functi
 	ok(Eb.MyOrder() ~= nil, "after combat the order goes")
 	T.clean(w)
 end)
+
+test("eats shop picker: levels 10, 37, 60 with 2.6.1 Mage, Stronger/Weaker, stepper and PlaceOrder ids", function()
+	if not T.HAVE_UI then return end
+	local cases = {
+		{ lv = 10, bestW = 2288, bestWMin = 5, weakerW = 5350, bestF = 1113, bestFMin = 5 },
+		{ lv = 37, bestW = 8077, bestWMin = 35, weakerW = 3772, bestF = 8075, bestFMin = 35 },
+		{ lv = 60, bestW = 8079, bestWMin = 55, weakerW = 8078, bestF = 22895, bestFMin = 55 },
+	}
+	for _, tc in ipairs(cases) do
+		local w = T.newWorld()
+		local m = E.mage(w, MAGE, { level = 60, spells = { 10140, 28612 } })
+		local b = T.rider(w, BUYER, { class = "WARRIOR", prepare = function(env) env.UnitLevel = function() return tc.lv end end })
+		T.settle(w)
+		-- D3: Mage has empty bags (Made to order) for food, and ready stack for bestW
+		m:setBag(tc.bestW, 20)
+		m.W.Eats.SignUp()
+		m.W.Eats.SetDelivering(true)
+		w:advance(3)
+		local card = E.card(b, WIDTH)
+		card.open(true)
+		w:advance(0.5)
+		ok(card.shop.rows[1] and H.visible(card.shop.rows[1]), "L" .. tc.lv .. ": Mage listed")
+		b:clickOn(card.shop.rows[1])
+		w:advance(0.5)
+		local words = table.concat(E.words(card), "\n")
+		ok(words:find("level " .. tc.bestWMin .. "+", 1, true) ~= nil, "L" .. tc.lv .. ": best water level shown")
+		ok(words:find("Best for your level", 1, true) ~= nil, "L" .. tc.lv .. ": Best for your level shown")
+		ok(words:find("Ready now", 1, true) ~= nil, "L" .. tc.lv .. ": Ready now shown for stocked rank")
+		ok(words:find("Made to order", 1, true) ~= nil, "L" .. tc.lv .. ": Made to order shown for unstocked food")
+		-- step weaker once on water
+		ok(card.shop.waterWeaker and H.visible(card.shop.waterWeaker), "L" .. tc.lv .. ": Weaker button visible")
+		b:clickOn(card.shop.waterWeaker)
+		b:clickOn(card.shop.addWater)
+		b:clickOn(card.shop.addFood)
+		b:clickOn(card.shop.order)
+		w:advance(1)
+		local o = b.W.Eats.MyOrder()
+		ok(o ~= nil, "L" .. tc.lv .. ": order placed")
+		if o then
+			eq(o.rows[1] and o.rows[1].item, tc.weakerW, "L" .. tc.lv .. ": PlaceOrder received weaker water id")
+			eq(o.rows[1] and o.rows[1].stacks, 1, "L" .. tc.lv .. ": 1 stack water")
+			eq(o.rows[2] and o.rows[2].item, tc.bestF, "L" .. tc.lv .. ": PlaceOrder received best food id")
+			eq(o.rows[2] and o.rows[2].stacks, 1, "L" .. tc.lv .. ": 1 stack food")
+		end
+		T.clean(w)
+	end
+end)
+
+test("eats shop picker: lower Mage shows 'This Mage's best'; 2.6.0 Mage shows note; never above buyer level", function()
+	if not T.HAVE_UI then return end
+	-- Lower Mage (level 32 -> maxWater 4 = Spring Water 25+) for a level 60 buyer
+	local w = T.newWorld()
+	local m = E.mage(w, MAGE, { level = 32, spells = { 6127, 6129 } })
+	local b = T.rider(w, BUYER, { class = "WARRIOR", prepare = function(env) env.UnitLevel = function() return 60 end end })
+	T.settle(w)
+	m.W.Eats.SignUp()
+	m.W.Eats.SetDelivering(true)
+	w:advance(3)
+	-- D3: empty-bag 2.6.1 Mage is counted on card and listed
+	local card = E.card(b, WIDTH)
+	ok(card and H.visible(card), "empty-bag 2.6.1 Mage shows the card (D3)")
+	card.open(true)
+	w:advance(0.5)
+	b:clickOn(card.shop.rows[1])
+	w:advance(0.5)
+	local words = table.concat(E.words(card), "\n")
+	ok(words:find("level 25+", 1, true) ~= nil, "lower Mage offers level 25+ (rank 4)")
+	ok(words:find("This Mage's best", 1, true) ~= nil, "lower Mage subline says This Mage's best")
+	-- Clicking Stronger at Mage's max does not go above rank 4
+	if card.shop.waterStronger then b:clickOn(card.shop.waterStronger) end
+	b:clickOn(card.shop.addWater)
+	b:clickOn(card.shop.order)
+	w:advance(1)
+	local o = b.W.Eats.MyOrder()
+	eq(o and o.rows[1] and o.rows[1].item, 3772, "lower Mage caps at rank 4 (3772)")
+	T.clean(w)
+
+	-- 2.6.0 Mage (no maxWater/maxFood in beacon) for a level 37 buyer
+	local w2 = T.newWorld()
+	local b2 = T.rider(w2, BUYER, { class = "WARRIOR", prepare = function(env) env.UnitLevel = function() return 37 end end })
+	T.settle(w2)
+	-- inject a 2.6.0 beacon (8 fields only)
+	local mapID = b2.env.C_Map.GetBestMapForUnit("player")
+	b2:fire("CHAT_MSG_ADDON", b2.W.PREFIX, "E~1~e1~1~H~40~20~5000~" .. tostring(mapID) .. "~0", "CHANNEL", MAGE)
+	w2:advance(1)
+	local card2 = E.card(b2, WIDTH)
+	card2.open(true)
+	w2:advance(0.5)
+	b2:clickOn(card2.shop.rows[1])
+	w2:advance(0.5)
+	local words2 = table.concat(E.words(card2), "\n")
+	ok(words2:find("level 35+", 1, true) ~= nil, "2.6.0 Mage picks level 35+ for L37 buyer")
+	ok(words2:find("This Mage hasn't said what they can make.", 1, true) ~= nil, "2.6.0 Mage note shown")
+	-- Clicking Stronger never offers a rank above buyer's level (45+ or 55+)
+	if card2.shop.waterStronger then b2:clickOn(card2.shop.waterStronger) end
+	local wordsAfter = table.concat(E.words(card2), "\n")
+	ok(wordsAfter:find("level 45+", 1, true) == nil and wordsAfter:find("level 55+", 1, true) == nil, "never offers rank above buyer level")
+	T.clean(w2)
+end)
+
+test("eats shop picker: unknown buyer level shows no picker and sends w/f", function()
+	if not T.HAVE_UI then return end
+	local w = T.newWorld()
+	local m = E.mage(w, MAGE, { level = 60 })
+	local b = T.rider(w, BUYER, { class = "WARRIOR", prepare = function(env) env.UnitLevel = function() return nil end end })
+	T.settle(w)
+	m:setBag(8079, 40)
+	m.W.Eats.SignUp()
+	m.W.Eats.SetDelivering(true)
+	w:advance(3)
+	local card = E.card(b, WIDTH)
+	card.open(true)
+	w:advance(0.5)
+	b:clickOn(card.shop.rows[1])
+	w:advance(0.5)
+	local words = table.concat(E.words(card), "\n")
+	ok(words:find("level ", 1, true) == nil, "no rank picker when buyer level is unknown")
+	b:clickOn(card.shop.addWater)
+	b:clickOn(card.shop.order)
+	w:advance(1)
+	local o = b.W.Eats.MyOrder()
+	eq(o and o.rows[1] and o.rows[1].item, "w", "unknown level sends 'w'")
+	T.clean(w)
+end)
+
+test("eats shop picker: Mage list order (best first, then same zone, then lower fee)", function()
+	if not T.HAVE_UI then return end
+	local w = T.newWorld()
+	local b = T.rider(w, BUYER, { class = "WARRIOR", level = 60 })
+	T.settle(w)
+	local here = b.env.C_Map.GetBestMapForUnit("player")
+	local other = here == 1453 and 1454 or 1453
+	-- LowMage: same zone, cheap, but max 4/4 (cannot make L60 best)
+	b:fire("CHAT_MSG_ADDON", b.W.PREFIX, "E~1~e1~1~H~40~40~1000~" .. tostring(here) .. "~0~44~8~8", "CHANNEL", "Lowmage")
+	w:advance(1)
+	-- FarBest: other zone, cheap, max 7/7
+	b:fire("CHAT_MSG_ADDON", b.W.PREFIX, "E~1~e1~1~H~40~40~1000~" .. tostring(other) .. "~0~77~64~64", "CHANNEL", "Farbest")
+	w:advance(1)
+	-- NearExpensive: same zone, 90s, max 7/7
+	b:fire("CHAT_MSG_ADDON", b.W.PREFIX, "E~1~e1~1~H~40~40~9000~" .. tostring(here) .. "~0~77~64~64", "CHANNEL", "Nearexp")
+	w:advance(1)
+	-- NearCheap: same zone, 20s, max 7/7
+	b:fire("CHAT_MSG_ADDON", b.W.PREFIX, "E~1~e1~1~H~40~40~2000~" .. tostring(here) .. "~0~77~64~64", "CHANNEL", "Nearcheap")
+	w:advance(1)
+	local card = E.card(b, WIDTH)
+	card.open(true)
+	w:advance(0.5)
+	eq(card.shop.shownMages[1] and card.shop.shownMages[1].name, "Nearcheap", "1st: best + same zone + cheaper")
+	eq(card.shop.shownMages[2] and card.shop.shownMages[2].name, "Nearexp", "2nd: best + same zone + pricier")
+	eq(card.shop.shownMages[3] and card.shop.shownMages[3].name, "Farbest", "3rd: best + other zone")
+	eq(card.shop.shownMages[4] and card.shop.shownMages[4].name, "Lowmage", "4th: cannot make buyer's best")
+	T.clean(w)
+end)

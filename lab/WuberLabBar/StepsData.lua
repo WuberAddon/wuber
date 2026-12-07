@@ -37,10 +37,19 @@ WuberLabBarSteps = {
 		{ k = "s", n = 115, t = "Same two accounts. As the buyer, close the Wuber window after ordering: a toast says when the Mage accepts or declines." },
 		{ k = "h", t = "Wuber Eats: choosing water and food" },
 		-- [12]
+		{ k = "s", n = 121, t = "Needs a Mage on another account, on 2.6.1, with Delivering on (or judge 121-124 from the Lab Auto check pictures if no Mage is at hand). On a character of the same faction: the Ride screen shows the Eats card (shows while a Mage of your faction delivers, or on a Mage, or with an active order). Open it and pick the Mage." },
+		{ k = "s", n = 122, t = "On the order sheet: Water and Food each show one item with \"level N+\" and \"Best for your level\". The level fits your character." },
+		{ k = "s", n = 123, t = "Use the Weaker and Stronger buttons on Water: it steps only through water you can use, never above your level, and stops at your best. Use - and + to set the stack count." },
+		{ k = "s", n = 124, t = "Order one stack of water. On the Mage's account the offer names that exact water." },
 		{ k = "h", t = "Wuber Eats: the Mage's console" },
 		-- [13]
+		{ k = "s", n = 131, t = "On a Mage signed up as a courier with Delivering on (open Deliver as a Mage on Ride home): the console says \"You can make\" with your best water and food, then one line per water and food in your bags with its own count." },
+		{ k = "s", n = 132, t = "Needs a second account ordering from this Mage: the offer shows the buyer's level, each item by name, and how many stacks are ready or still to conjure." },
+		{ k = "s", n = 133, t = "Change your fee, and have the buyer order within a minute: the buyer's strip and your offer show the same fee." },
 		{ k = "h", t = "Wuber Eats: the trade" },
 		-- [14]
+		{ k = "s", n = 141, t = "Needs a Mage on another account. With an accepted order and a trade open with that Mage (shows while the order is accepted): order one stack of water. When the Mage puts in the water you ordered, the row ticks on the Mage's console and no warning shows on your card." },
+		{ k = "s", n = 142, t = "Same (needs a Mage on another account), but the Mage puts in a different water: no tick, and one line under the fee says to check the trade. Nothing is blocked." },
 		{ k = "h", t = "Scroll of Liminal Passage" },
 		-- [16]
 		{ k = "s", n = 161, t = "Any character: on the Lab bar open Game facts and press \"Scroll facts\". If it says \"press again\", wait five seconds and press it once more." },

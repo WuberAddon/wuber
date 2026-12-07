@@ -5,8 +5,8 @@
 --   Fit rule from the start: every label is a T.Para line (wraps, the console grows) or a full-width T.Pill (T.Box bound);
 --   no typed width on a translated label. Every button refuses in combat ("After combat").
 -- API: Eats.Console, Eats.RefreshConsole, Eats.CONSOLE_WORDS, Eats.AdvertTarget
--- Internals: WORDS, PAD, GAP, HOLDERS, consoles, build, line, place, stockLine, refuse, click, commitFee, draw, redraw,
---   drawAdvert, drawTitle, syncSecure
+-- Internals: WORDS, PAD, GAP, HOLDERS, consoles, build, line, place, stockLine, bagRows, refuse, click, commitFee, draw,
+--   redraw, drawAdvert, drawTitle, syncSecure
 -- (2.6.0, E5) console.advert holds the "Advertise deliveries" pill (the secure overlay WuberEatsAdvertButton lies over it
 -- and posts only on the Mage's own click; the pill says why it is muted: "Advert %dm", "In combat", "No channel");
 -- console.title holds the Mage's title (a label: wraps) with its tip "Counted by the Mage's own Wuber."; console.track
@@ -39,6 +39,8 @@ local WORDS = W.LWords(function() return {
 	unavailable = W.L["Wuber Eats is unavailable on this client"], -- drawn by a T.Para line (wraps; the console grows)
 	off2 = W.L["Wuber Eats is off (Settings)"], -- drawn by a T.Para line (wraps; the console grows)
 	advert = W.L["Advertise deliveries"], -- drawn on a full-width T.Pill (T.Box: grows, then wraps)
+	canMake = W.L["You can make"], -- drawn by a T.Para line (wraps; the console grows)
+	inBags = W.L["In your bags"], -- drawn by a T.Para line (wraps; the console grows)
 } end)
 Eats.CONSOLE_WORDS = WORDS
 
@@ -85,6 +87,11 @@ local function build(holder, width)
 	con.status = T.Para(con, "sub", "muted", inner)
 	con.signup = pill(con, inner, WORDS.signup, "signup")
 	con.deliver = pill(con, inner, WORDS.off, "deliver")
+	con.canMakeLabel = T.Para(con, "sub", "muted", inner, "medium")
+	con.canWater = T.Para(con, "sub", "white", inner)
+	con.canFood = T.Para(con, "sub", "white", inner)
+	con.bagsLabel = T.Para(con, "sub", "muted", inner, "medium")
+	con.bagLines = {}
 	con.waterLine = T.Para(con, "body", "white", inner)
 	con.waterReady = pill(con, inner, WORDS.water, "water")
 	con.foodLine = T.Para(con, "body", "white", inner)
@@ -154,6 +161,18 @@ local function stockLine(s, kind)
 	return name .. "  " .. amount
 end
 
+-- bag rows ordered highest rank first (water then food), one row per item id in the bags (B3)
+local function bagRows(s)
+	local out = {}
+	for _, kind in ipairs({ "water", "food" }) do
+		for i = #(s.rows or {}), 1, -1 do
+			local r = s.rows[i]
+			if r.kind == kind then out[#out + 1] = r end
+		end
+	end
+	return out
+end
+
 -- (E5) console.advert: the pill and why it is muted (Eats.AdvertPlan); shown for a signed-up Mage
 local function drawAdvert(con, signed)
 	local h = con.advert
@@ -216,12 +235,50 @@ local function draw(con)
 		con.deliver:SetStyle(Eats.Delivering() and "violet" or "dark")
 	end
 	y = place(con, con.deliver, signed, y)
-	y = line(con, con.waterLine, signed and stockLine(s, "water") or nil, y)
-	if signed then con.waterReady:SetStyle(Eats.Ready("water") and "violet" or "dark") end
-	y = place(con, con.waterReady, signed and s.byHand, y)
-	y = line(con, con.foodLine, signed and stockLine(s, "food") or nil, y)
-	if signed then con.foodReady:SetStyle(Eats.Ready("food") and "violet" or "dark") end
-	y = place(con, con.foodReady, signed and s.byHand, y)
+	local wMake, fMake = nil, nil
+	if signed and Eats.RANKS and type(Eats.CanMake) == "function" then
+		local mw = Eats.CanMake("water")
+		local mf = Eats.CanMake("food")
+		if type(mw) == "number" and mw >= 1 then
+			wMake = W.Lf("Water: up to %s", Eats.ItemName(Eats.ITEMS.water[mw]) or "") -- drawn by a T.Para line (wraps; the console grows)
+		end
+		if type(mf) == "number" and mf >= 1 then
+			fMake = W.Lf("Food: up to %s", Eats.ItemName(Eats.ITEMS.food[mf]) or "") -- drawn by a T.Para line (wraps; the console grows)
+		end
+	end
+	y = line(con, con.canMakeLabel, (wMake or fMake) and WORDS.canMake or nil, y)
+	y = line(con, con.canWater, wMake, y)
+	y = line(con, con.canFood, fMake, y)
+	for _, fs in ipairs(con.bagLines) do fs:Hide() end
+	if signed and s and not s.byHand then
+		con.waterReady:Hide()
+		con.foodReady:Hide()
+		local rows = bagRows(s)
+		y = line(con, con.bagsLabel, WORDS.inBags, y)
+		if #rows > 0 then
+			con.waterLine:Hide()
+			con.foodLine:Hide()
+			for i, r in ipairs(rows) do
+				local fs = con.bagLines[i]
+				if not fs then
+					fs = T.Para(con, "body", "white", con.width - 2 * PAD)
+					con.bagLines[i] = fs
+				end
+				y = line(con, fs, (Eats.ItemName(r.id) or "") .. "  " .. tostring(r.count), y)
+			end
+		else
+			y = line(con, con.waterLine, stockLine(s, "water"), y)
+			y = line(con, con.foodLine, stockLine(s, "food"), y)
+		end
+	else
+		con.bagsLabel:Hide()
+		y = line(con, con.waterLine, signed and stockLine(s, "water") or nil, y)
+		if signed then con.waterReady:SetStyle(Eats.Ready("water") and "violet" or "dark") end
+		y = place(con, con.waterReady, signed and s.byHand, y)
+		y = line(con, con.foodLine, signed and stockLine(s, "food") or nil, y)
+		if signed then con.foodReady:SetStyle(Eats.Ready("food") and "violet" or "dark") end
+		y = place(con, con.foodReady, signed and s.byHand, y)
+	end
 	y = line(con, con.feeLabel, signed and WORDS.fee or nil, y)
 	if signed and type(con.fee.Sync) == "function" then con.fee:Sync() end
 	y = place(con, con.fee, signed, y)

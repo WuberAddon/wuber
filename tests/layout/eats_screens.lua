@@ -7,14 +7,23 @@
 --   eats_card_list    the card opened on the Mage list: two Mages ("2 Mages delivering"), and the line a buyer reads when
 --                     the Mage they picked stopped delivering ("That Mage isn't delivering any more")
 --   eats_card_sheet   the order sheet for a Mage with water and food: both stack lines, the cap, the promise, Order
+--   eats_card_ranks   the order sheet with rank picker (2.6.1 Mage: Stronger/Weaker, stepper, Ready now / Made to order)
+--   eats_card_260     the order sheet for a 2.6.0 Mage (shows the "hasn't said what they can make" note)
+--   eats_card_lower   the order sheet for a lower-level Mage (shows "This Mage's best")
 --   eats_card_status  an accepted order: the status line and what was ordered, Cancel
+--   eats_console      the Mage console: You can make, mixed ranks in bags, fee, advert
+--   eats_offer        the Mage console with a ranked offer: buyer level, conjure hints, Accept / Decline
 -- Returns install(L, W): adds the screens, returns the ids it added.
 local X = {}
 
--- the demo Mages (fee in copper; the second one in another zone)
+-- the demo Mages (fee in copper; the first is a 2.6.1 Mage with rank fields, the second a 2.6.0 Mage in another zone,
+-- the third a lower-level 2.6.1 Mage whose max rank is below a level 60 buyer's best)
 local MAGES = {
-	{ key = "mia-demo", name = "Miarosalind", map = 1423, sameZone = true, water = 20, food = "r", fee = 1500, rank = 12, age = 2 },
-	{ key = "tal-demo", name = "Talvenorith", map = 1453, sameZone = false, water = "r", food = 8, fee = 25000, rank = 3, age = 9 },
+	{ key = "mia-demo", name = "Miarosalind", map = 1423, sameZone = true, water = 20, food = 0, fee = 1500, rank = 12,
+		maxWater = 7, maxFood = 7, readyWater = 64, readyFood = 0, age = 2 },
+	{ key = "tal-demo", name = "Talvenorith", map = 1453, sameZone = false, water = "r", food = 0, fee = 25000, rank = 3, age = 9 },
+	{ key = "low-demo", name = "Bramwell", map = 1423, sameZone = true, water = 0, food = 0, fee = 1000, rank = 1,
+		maxWater = 4, maxFood = 0, readyWater = 0, readyFood = 0, age = 5 },
 }
 
 -- the driver's big button is held away while the card is up (its saved "shown" choice, given back by restoreStage), as
@@ -84,16 +93,17 @@ function X.install(L, W)
 		t.shotStubs[#t.shotStubs + 1] = { tbl, key, tbl[key] }
 		return K.stub(tbl, key, value)
 	end
-	local shown, shownHolder -- the card the last scene drew and its holder (closed and hidden again by hide)
+	local shown, shownHolder, shownCon -- the card/console the last scene drew and its holder (closed and hidden again by hide)
 	local function closeCard()
-		local card, holder = shown, shownHolder
-		shown, shownHolder = nil, nil
+		local card, holder, con = shown, shownHolder, shownCon
+		shown, shownHolder, shownCon = nil, nil, nil
 		if type(holder) == "table" then pcall(holder.Hide, holder) end -- (the card under it goes with it: never up in a later shot)
+		if type(con) == "table" then pcall(con.Hide, con) end
 		if type(card) ~= "table" then return end
 		card.isOpen, card.mageOpen, card.note = false, false, nil
 		local sh = card.shop
 		if type(sh) == "table" and type(sh.st) == "table" then
-			sh.st.mode, sh.st.mage, sh.st.water, sh.st.food, sh.st.note, sh.st.dismissed = "list", nil, 0, 0, nil, nil
+			sh.st.mode, sh.st.mage, sh.st.water, sh.st.food, sh.st.waterId, sh.st.foodId, sh.st.note, sh.st.dismissed = "list", nil, 0, 0, nil, nil, nil, nil
 		end
 		pcall(card.Hide, card)
 	end
@@ -129,9 +139,47 @@ function X.install(L, W)
 				shotStub(Eats, "CardState", function() return "on" end)
 				shotStub(Eats, "IsOn", function() return true end)
 				shotStub(Eats, "Couriers", function() return mages end)
-				shotStub(Eats, "IsMage", function() return false end)
+				shotStub(Eats, "IsMage", function() return o.console == true end)
 				shotStub(Eats, "SilentText", function() return nil end)
 				shotStub(Eats, "MyOrder", function() return o.order end)
+				if o.level then shotStub(Eats, "MyLevel", function() return o.level end) end
+				if o.console then
+					if not shotStub(Eats, "SignedUp", function() return true end) then return "no shot stub (L.PhotoKit)" end
+					shotStub(Eats, "Delivering", function() return true end)
+					shotStub(Eats, "Fee", function() return 5000 end)
+					shotStub(Eats, "CanMake", function(kind) return kind == "water" and 7 or 6 end)
+					if o.offer then
+						shotStub(Eats, "Stock", function()
+							return { water = 20, food = 0, byHand = false, rows = {
+								{ id = 8077, kind = "water", count = 20 },
+							} }
+						end)
+						shotStub(Eats, "Offers", function()
+							return { { id = "demo2", role = "mage", buyer = "bea-demo", buyerName = "Bea",
+								map = 1434, level = 37, fee = 5000, state = "waiting", at = 1,
+								rows = { { item = 8077, stacks = 2 }, { item = 8075, stacks = 1 } } } }
+						end)
+					else
+						shotStub(Eats, "Stock", function()
+							return { water = 60, food = 20, byHand = false, rows = {
+								{ id = 8077, kind = "water", count = 20 },
+								{ id = 8079, kind = "water", count = 40 },
+								{ id = 8076, kind = "food", count = 20 },
+							} }
+						end)
+						shotStub(Eats, "Offers", function() return {} end)
+					end
+					local holder = holderOf(w)
+					if not holder then return "no UIParent to hold the console" end
+					local okk, Kit = pcall(w.Mod, "UI.Kit")
+					local inner = (okk and type(Kit) == "table" and tonumber(Kit.INNER) or 320) - 28
+					local con = Eats.Console(holder, inner)
+					if not (con and con:IsShown()) then return "the Wuber Eats console did not show" end
+					shownCon, shownHolder = con, holder
+					con:ClearAllPoints()
+					con:SetPoint("TOP", holder, "TOP", 0, 0)
+					return true
+				end
 				local holder = holderOf(w)
 				if not holder then return "no UIParent to hold the card" end
 				local okk, Kit = pcall(w.Mod, "UI.Kit")
@@ -159,9 +207,19 @@ function X.install(L, W)
 	scene("eats_card_list", "Wuber Eats card opened: two Mages, the picked Mage stopped delivering", { mages = 2, open = true })
 	scene("eats_card_sheet", "Wuber Eats order sheet: water and food, the cap and the promise",
 		{ mages = 2, open = true, mage = MAGES[1].key, water = 4, food = 2 })
+	scene("eats_card_ranks", "Wuber Eats order sheet: level 37 rank picker, Stronger/Weaker and stepper",
+		{ mages = 2, open = true, mage = MAGES[1].key, water = 2, food = 1, level = 37 })
+	scene("eats_card_260", "Wuber Eats order sheet: 2.6.0 Mage with the hasn't-said note",
+		{ mages = 2, open = true, mage = MAGES[2].key, water = 1, food = 0, level = 37 })
+	scene("eats_card_lower", "Wuber Eats order sheet: lower-level Mage with This Mage's best",
+		{ mages = 3, open = true, mage = MAGES[3].key, water = 1, food = 0, level = 60 })
 	scene("eats_card_status", "Wuber Eats card with an accepted order: the status, what was ordered, Cancel",
 		{ mages = 1, order = { id = "demo1", state = "accepted", mageName = MAGES[1].name, mage = MAGES[1].key,
 			rows = { { item = "w", stacks = 4 }, { item = "f", stacks = 2 } }, fee = 1500, at = 0 } })
+	scene("eats_console", "Wuber Eats Mage console: You can make and mixed ranks in bags",
+		{ mages = 0, console = true })
+	scene("eats_offer", "Wuber Eats Mage offer: buyer level, conjure hints, Accept and Decline",
+		{ mages = 0, console = true, offer = true })
 	return added
 end
 

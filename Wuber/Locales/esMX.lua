@@ -3721,6 +3721,8 @@ L["Fee: %s"] = "Tarifa: %s"
 -- Eats/Handover.lua
 L["Right-click %s's portrait, then Trade."] = "Da clic derecho en el retrato de %s y luego en Comerciar."
 L["Type %s"] = "Escribe %s"
+L["Check the trade: %s needs level %d."] = "Revisa el comercio: %s requiere nivel %d."
+L["You ordered %s."] = "Pediste %s."
 
 -- Eats/Track.lua
 L["Position not shared by the game here"] = "El juego no comparte la posición aquí"
@@ -3803,6 +3805,25 @@ L["Friendly Mage"] = "Mago amable"
 L["%s ordered. Open Wuber to answer."] = "%s hizo un pedido. Abre Wuber para responder."
 L["Wuber Eats is on."] = "Wuber Eats está activado."
 L["Mages deliver conjured water and food to you."] = "Los magos te entregan agua y comida conjuradas."
+
+-- UI/Eats/Shop.lua (2.6.1 rank picker)
+L["Water"] = "Agua"
+L["Food"] = "Comida"
+L["%s · level %d+"] = "%s · nivel %d+"
+L["Best for your level"] = "Lo mejor para tu nivel"
+L["Made to order"] = "Sobre pedido"
+L["This Mage hasn't said what they can make."] = "Este mago no ha indicado qué puede crear."
+L["This Mage's best"] = "Lo mejor de este mago"
+L["Stronger"] = "Más fuerte"
+L["Weaker"] = "Más débil"
+L["You can make"] = "Puedes crear"
+L["Water: up to %s"] = "Agua: hasta %s"
+L["Food: up to %s"] = "Comida: hasta %s"
+L["In your bags"] = "En tus bolsas"
+L["%s in %s · level %d"] = "%s en %s · nivel %d"
+L["%d stack ready, conjure %d more"] = "%d pila lista, conjura %d más"
+L["%d stacks ready, conjure %d more"] = "%d pilas listas, conjura %d más"
+L["conjure %d"] = "conjura %d"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (aún no hay suficiente gente allí para hacer clic en el portal)."

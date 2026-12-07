@@ -16,7 +16,7 @@
 local _, W = ...
 local Eats = W.Mod("Eats.Core")
 Eats.ENABLED = true -- THE CODE SWITCH: false = Wuber Eats is not built into this Wuber (nothing of it registers or runs)
-Eats.RANKS = false  -- THE RANK PICKER SWITCH: false = 2.6.1 behaves as 2.6.0 on screen until the picker lands
+Eats.RANKS = true   -- THE RANK PICKER SWITCH: on in 2.6.1 (buyer's water/food picker and made-to-order Mages)
 local Mod = W.Module("Eats.Switch", { "Eats.Core" })
 if not Eats.ENABLED then return end
 W.Eats = Eats -- the one public door: callers outside Eats look it up guarded (type(W.Eats) == "table")

@@ -148,14 +148,23 @@ end
 local function drawOn(card)
 	local couriers = type(Eats.Couriers) == "function" and Eats.Couriers() or {}
 	local n = 0
+	local stack = Eats.TUNE.stackSize or 20
 	for _, c in ipairs(couriers) do
-		if c.water == "r" or c.food == "r" or (tonumber(c.water) or 0) > 0 or (tonumber(c.food) or 0) > 0 then n = n + 1 end
+		local stock = c.water == "r" or c.food == "r" or (tonumber(c.water) or 0) >= stack or (tonumber(c.food) or 0) >= stack
+		local mto = Eats.RANKS and ((tonumber(c.maxWater) or 0) > 0 or (tonumber(c.maxFood) or 0) > 0)
+		if stock or mto then n = n + 1 end
 	end
 	local order = type(Eats.MyOrder) == "function" and Eats.MyOrder() or nil
+	local dismissed = card.shop and card.shop.st and card.shop.st.dismissed
+	local showOrder = order and (order.state == "waiting" or order.state == "accepted" or order.id ~= dismissed)
 	local silentText = type(Eats.SilentText) == "function" and Eats.SilentText() or nil
 	-- (a Mage sees "Deliver as a Mage" once signed up, carrying conjured food/water, or opened from Settings)
 	local isMage = type(Eats.IsMage) == "function" and Eats.IsMage() and (Eats.SignedUp() or not Eats.Stock().byHand or card.mageOpen)
-	if n == 0 and not order and not silentText and not isMage and not card.isOpen then
+	if n == 0 and not showOrder and not silentText and not isMage then
+		card.isOpen = false
+		if card.shop and card.shop.st then
+			card.shop.st.mode, card.shop.st.mage = "list", nil
+		end
 		hideOn(card)
 		card:Hide()
 		return
@@ -175,7 +184,7 @@ local function drawOn(card)
 	y = line(card, card.detailsLabel, silentText, y)
 	y = line(card, card.details, silentText and detailsText(nil) or nil, y)
 	local shopH = 0
-	if (card.isOpen or order) and type(Eats.ShopDraw) == "function" then
+	if (card.isOpen or showOrder) and type(Eats.ShopDraw) == "function" then
 		shopH = Eats.ShopDraw(card, card.shopHolder, card.inner) or 0
 	end
 	y = place(card, card.shopHolder, shopH, y)
