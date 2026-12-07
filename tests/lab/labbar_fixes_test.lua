@@ -85,7 +85,7 @@ test("lab bar: watch OnUpdate only runs while a test or the steps note is active
 
 	eq(onUpdateCount(c), baseCount, "no extra OnUpdate when steps note and tests are idle")
 
-	stepsBtn:GetScript("OnClick")(stepsBtn, "LeftButton")
+	c:clickOn(stepsBtn)
 	eq(onUpdateCount(c), baseCount + 1, "watch OnUpdate runs while steps note is shown")
 
 	local L = c.ns.WuberLab
@@ -93,7 +93,7 @@ test("lab bar: watch OnUpdate only runs while a test or the steps note is active
 	w:advance(0.5)
 	eq(onUpdateCount(c), baseCount + 1, "watch OnUpdate stays active while test is running")
 
-	stepsBtn:GetScript("OnClick")(stepsBtn, "LeftButton") -- user turns steps off during test
+	c:clickOn(stepsBtn) -- user turns steps off during test
 	L.photo = nil
 	w:advance(0.5)
 	eq(onUpdateCount(c), baseCount, "watch OnUpdate stops once test ends and steps note stays hidden")
@@ -109,23 +109,23 @@ test("lab bar: More menu is not shown or hidden in combat", function()
 	ok(not menu:IsShown(), "More menu starts hidden")
 
 	c.player.combat = true
-	moreBtn:GetScript("OnClick")(moreBtn, "LeftButton")
+	c:clickOn(moreBtn)
 	ok(not menu:IsShown(), "More button does not show menu in combat")
 
 	c.player.combat = false
-	moreBtn:GetScript("OnClick")(moreBtn, "LeftButton")
+	c:clickOn(moreBtn)
 	ok(menu:IsShown(), "More button shows menu out of combat")
 
 	c.player.combat = true
-	moreBtn:GetScript("OnClick")(moreBtn, "LeftButton")
+	c:clickOn(moreBtn)
 	ok(menu:IsShown(), "More button does not hide menu in combat")
 
 	local factsBtn = findButton(menu, "Game facts")
 	ok(factsBtn, "Game facts item exists")
-	factsBtn:GetScript("OnClick")(factsBtn, "LeftButton")
+	c:clickOn(factsBtn)
 	ok(menu:IsShown(), "menu item click does not hide menu in combat")
 
 	c.player.combat = false
-	moreBtn:GetScript("OnClick")(moreBtn, "LeftButton")
+	c:clickOn(moreBtn)
 	ok(not menu:IsShown(), "More button hides menu out of combat")
 end)
