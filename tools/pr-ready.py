@@ -413,7 +413,11 @@ def main(argv=None, runner=None, out=sys.stdout):
     if ui:
         ui_present = [f for f in ui if exists(f)]
         quick_ui = a.quick and len(ui_present) == len(ui)
-        res = step("layout", [lua, "tools/layout-check.lua"] + (["--files"] + ui_present if quick_ui else []), timeout=1800)
+        try:
+            layout_timeout = max(1, int(os.environ.get("WUBER_LAYOUT_TIMEOUT", "1800")))
+        except ValueError:
+            layout_timeout = 1800
+        res = step("layout", [lua, "tools/layout-check.lua"] + (["--files"] + ui_present if quick_ui else []), timeout=layout_timeout)
         if res is None:
             return 1
         results["layout"] = res

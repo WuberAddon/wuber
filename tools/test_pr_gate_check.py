@@ -1,5 +1,7 @@
 """Tests for tools/pr-gate-check.py.  python tools/test_pr_gate_check.py"""
+import contextlib
 import importlib.util
+import io
 import os
 import shutil
 import subprocess
@@ -92,9 +94,18 @@ class Release(unittest.TestCase):
         try:
             os.environ.update(PR_BODY=self.RUNNING, PR_LABELS="", PR_ACTOR="someone", GITHUB_HEAD_REF="release/2.5.3")
             os.environ.pop("PR_HEAD", None)
-            self.assertEqual(G.main(["--files", "Wuber/Core/Base.lua"]), 0)
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                rc = G.main(["--files", "Wuber/Core/Base.lua"])
+            self.assertEqual(rc, 0)
+            self.assertIn("release pull request", buf.getvalue())
             os.environ["GITHUB_HEAD_REF"] = "claude/x"
-            self.assertEqual(G.main(["--files", "Wuber/Core/Base.lua"]), 0)
+            buf2 = io.StringIO()
+            with contextlib.redirect_stdout(buf2):
+                rc2 = G.main(["--files", "Wuber/Core/Base.lua"])
+            self.assertEqual(rc2, 0)
+            self.assertNotIn("release pull request", buf2.getvalue())
+            self.assertIn("Wuber/ changed", buf2.getvalue())
         finally:
             os.environ.clear()
             os.environ.update(old)
