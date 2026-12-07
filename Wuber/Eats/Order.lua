@@ -11,7 +11,7 @@
 --   Eats.MarkDelivered, Eats.Silent, Eats.SilentText, Eats.StatusText, Eats.OfferText, Eats.RowsText, Eats.Reserved,
 --   Eats.CantReachChoices, Eats.BUYER_WORDS, Eats.ORDER_WORDS
 -- Internals: WORDS, BUYER_KEYS, LIVE, orders, sent, silent, silentN, lastCancelAt, answered, newId, clock, copy, live,
---   isLive, prune, finish, myZone, zoneName, polite, answerUnknown, needStacks, bagCount, haveStock, heardO, heardA, heardD, heardX,
+--   isLive, prune, finish, toast, myZone, zoneName, polite, answerUnknown, needStacks, bagCount, haveStock, heardO, heardA, heardD, heardX,
 --   heardOther, timeoutAnswer, timeoutOrder, eatsOff
 -- Uses: Eats.Core, Eats.Switch, Eats.Items, Eats.Net, Eats.Mage
 -- Later: UI.Eats.Shop (the buyer's list, sheet and status; the Mage's offers), Eats.Handover (MarkDelivered),
@@ -132,6 +132,11 @@ local function finish(o, why)
 	o.endedAt = clock()
 	W.Fire("EATS", "ended", o.id, why)
 	W.Fire("EATS", "order")
+end
+
+local function toast(text, kind)
+	local ui = W.UI
+	if type(ui) == "table" and type(ui.Toast) == "function" then ui.Toast(text, kind) end
 end
 
 -- the cancel that goes even while Eats is switching off (Eats.Send refuses then): the same x message, the same outbox
@@ -428,6 +433,8 @@ local function heardO(msg, sender)
 		state = "waiting", at = clock() }
 	W.After(EATS.ANSWER_WAIT, function() Eats.Safe("offer-answer", timeoutAnswer, msg.id) end)
 	W.Print(W.Lf("%s ordered food or water. Open Wuber to answer.", tostring(sender.name)))
+	toast(W.Lf("%s ordered. Open Wuber to answer.", tostring(sender.name)), "advert")
+	if W.Sound then W.Sound("found") end
 	W.Fire("EATS", "offer", msg.id)
 	W.Fire("EATS", "order")
 end
