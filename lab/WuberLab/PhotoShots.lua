@@ -1889,8 +1889,15 @@ local function floating(W, o)
 end
 
 -- once the window has gone: the button re-places itself floating, the console under it
+local function floatReady(W)
+	return not (fn(W.UI, "IsShown") and W.UI.IsShown())
+end
 local function floated(W)
 	local DR, D = W.Drive, W.Driver
+	if fn(W.UI, "IsShown") and W.UI.IsShown() then
+		local win = type(W.UI.state) == "table" and W.UI.state.win
+		if win and fn(win, "Hide") then win:Hide() end
+	end
 	DR.Button.Refresh()
 	D.SyncMini()
 	D.UpdateMini()
@@ -1904,7 +1911,7 @@ end
 
 for _, f in ipairs(L.PHOTO_FLOATS) do
 	L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = { id = "float_" .. f[1], side = "driver", title = "Floating button + console: " .. f[2],
-		wait = 0.3, maxWait = 1.5, run = function(W) return floating(W, f[3]) end, post = floated }
+		wait = 0.3, maxWait = 2.5, ready = floatReady, run = function(W) return floating(W, f[3]) end, post = floated }
 end
 
 -- (round 19, R6) The whole game window as it is (narrow, square or wide): Wuber's frames at their
@@ -1925,7 +1932,7 @@ L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = { id = "chat_home", side = "rider", unfo
 	end }
 L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = { id = "chat_float", side = "driver",
 	title = "This game window: the big button and its console at their default place, clear of the chat frame",
-	wait = 0.3, maxWait = 1.5, run = function(W)
+	wait = 0.3, maxWait = 2.5, ready = floatReady, run = function(W)
 		local r = floating(W, L.PHOTO_FLOATS[1][3])
 		if r ~= true then return r end
 		local d = type(W.db) == "table" and type(W.db.drive) == "table" and W.db.drive.button

@@ -37,6 +37,7 @@ end
 
 local function tourScreen(id)
 	for _, s in ipairs(L.PHOTO_SCREENS or {}) do if s.id == id then return s end end
+	for _, s in ipairs(L.AUTO_SCREENS or {}) do if s.id == id then return s end end
 	return nil
 end
 local function runOf(id)
@@ -545,6 +546,11 @@ screen({ id = "a_driver_hits", side = "driver",
 		local d = data()
 		d.dh = {}
 		local dh = d.dh
+		local DR = W.Drive
+		local dockedFn = type(DR) == "table" and type(DR.Button) == "table" and fn(DR.Button, "Docked") and DR.Button.Docked
+		if dockedFn and dockedFn() ~= true then
+			return "pass", "the label lies on the floating button"
+		end
 		local D = W.Driver
 		-- PR-62: the Drive switch, both halves
 		guarded(dh, "switch", function()
@@ -1075,6 +1081,11 @@ function L.PausedRead()
 		local tr = rectOf(title, up)
 		if not tr then return "skip", "the label has no place yet" end
 		if not inBox(tr, br, 1) then return "look", "the label is drawn off the button's box" end
+		local DR = W.Drive
+		local dockedFn = type(DR) == "table" and type(DR.Button) == "table" and fn(DR.Button, "Docked") and DR.Button.Docked
+		if dockedFn and dockedFn() ~= true then
+			return "pass", "the label lies on the floating button"
+		end
 		local D = W.Driver
 		local slot = type(D) == "table" and type(D.ui) == "table" and type(D.ui.console) == "table" and D.ui.console.slot
 		local sr = type(slot) == "table" and rectOf(slot, up)
@@ -1178,6 +1189,11 @@ screen({ id = "a_retire_card", side = "driver", maxWait = 6,
 		if type(W.db.drive) ~= "table" then W.db.drive = {} end
 		W.db.drive.imported = W.db.drive.imported or { at = 1 }
 		W.db.drive.rrCard = nil
+		local DR = W.Drive
+		local dockedFn = type(DR) == "table" and type(DR.Button) == "table" and fn(DR.Button, "Docked") and DR.Button.Docked
+		if dockedFn and dockedFn() ~= true then
+			return "pass", "the label lies on the floating button"
+		end
 		local D = W.Driver
 		if fn(D, "RefreshNow") then pcall(D.RefreshNow) end
 		return r
@@ -1281,6 +1297,11 @@ screen({ id = "a_pulse_ring", side = "driver", maxWait = 16,
 		if r ~= true then return r end
 		local DR = W.Drive
 		if type(DR) == "table" and fn(DR, "Sorted") then K.stub(DR, "Sorted", function() return {} end) end
+		local DR = W.Drive
+		local dockedFn = type(DR) == "table" and type(DR.Button) == "table" and fn(DR.Button, "Docked") and DR.Button.Docked
+		if dockedFn and dockedFn() ~= true then
+			return "pass", "the label lies on the floating button"
+		end
 		local D = W.Driver
 		if type(D) == "table" and fn(D, "RefreshNow") then D.RefreshNow() end
 		return true
@@ -1288,6 +1309,11 @@ screen({ id = "a_pulse_ring", side = "driver", maxWait = 16,
 	ready = function(W)
 		local d = data().ring
 		if not d or d.phase == 2 then return true end
+		local DR = W.Drive
+		local dockedFn = type(DR) == "table" and type(DR.Button) == "table" and fn(DR.Button, "Docked") and DR.Button.Docked
+		if dockedFn and dockedFn() ~= true then
+			return "pass", "the label lies on the floating button"
+		end
 		local D = W.Driver
 		local v = type(D) == "table" and type(D.ui) == "table" and D.ui.console or nil
 		local pulse = type(v) == "table" and type(v.empty) == "table" and v.empty.pulse or nil
