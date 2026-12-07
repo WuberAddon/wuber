@@ -78,7 +78,8 @@ local BUYER_KEYS = { "No answer from this Mage", "Orders aren't getting through 
 	"The game didn't say which zone you're in", "That Mage isn't delivering any more", "Details",
 	"Deliver as a Mage", "Wuber Eats is on.", "Mages deliver conjured water and food to you.",
 	"Water", "Food", "%s \194\183 level %d+", "Best for your level", "Ready now", "Made to order",
-	"This Mage hasn't said what they can make.", "This Mage's best", "Stronger", "Weaker" }
+	"This Mage hasn't said what they can make.", "This Mage's best", "Stronger", "Weaker",
+	"Check the trade: %s needs level %d.", "You ordered %s." }
 Eats.BUYER_WORDS = BUYER_KEYS
 
 local LIVE = { waiting = true, accepted = true }

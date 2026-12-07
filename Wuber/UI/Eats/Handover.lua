@@ -47,8 +47,9 @@ local TAG_WORDS = W.LWords(function() return {
 } end)
 Eats.HANDOVER_WORDS = WORDS
 
--- the Mage's accepted order the hand-over is about (the oldest one), else nil
+-- the Mage's accepted order the hand-over is about (open trade, else targeted buyer, else oldest), else nil
 local function mageOrder()
+	if type(Eats.ActiveOrder) == "function" then return Eats.ActiveOrder() end
 	for _, o in ipairs(Eats.Offers()) do
 		if o.state == "accepted" then return o end
 	end
@@ -147,6 +148,8 @@ local function buildMage(holder, inner)
 	end)
 	h.note = nil
 	h.noteLine = T.Para(holder, "sub", "muted", inner)
+	h.others = {}
+	for i = 1, 4 do h.others[i] = T.Para(holder, "sub", "muted", inner) end
 	holder.wuberHandover = h
 	made[#made + 1] = h
 	return h
@@ -184,6 +187,13 @@ function Eats.DrawHandover(holder, inner)
 	y = put(holder, h.again, refused, y)
 	y = put(holder, h.cancel, refused, y)
 	y = put(holder, h.noteLine, h.note, y)
+	local others = {}
+	for _, x in ipairs(Eats.Offers()) do
+		if x.state == "accepted" and x.id ~= o.id then others[#others + 1] = x end
+	end
+	for i, fs in ipairs(h.others) do
+		y = put(holder, fs, others[i] and Eats.ByHandText(others[i]) or nil, y)
+	end
 	holder:SetHeight(math.max(1, y - GAP))
 	holder:Show()
 end
@@ -240,6 +250,7 @@ local function buildStrip(holder, inner)
 	local s = CreateFrame("Frame", nil, holder)
 	s:SetSize(inner, 1)
 	s.typeLine = T.Para(s, "body", "white", inner, "medium")
+	s.warnLine = T.Para(s, "sub", "red", inner)
 	s.got = pill(s, inner, WORDS.got, "violet", "eats-got", function()
 		if W.InCombat() then s.note = WORDS.combat elseif s.id then s.note = nil Eats.GotIt(s.id) end
 		refresh()
@@ -284,9 +295,12 @@ function Eats.DrawStrip(holder, o, y)
 	local rated = Eats.Rated(o.id)
 	if o.state == "accepted" then
 		yy = put(s, s.typeLine, Eats.ByHandText(o), yy)
+		local warn = type(Eats.TradeWarning) == "function" and Eats.TradeWarning(o.id) or nil
+		yy = put(s, s.warnLine, warn, yy)
 		yy = put(s, s.got, true, yy)
 	else
 		s.typeLine:Hide()
+		s.warnLine:Hide()
 		s.got:Hide()
 	end
 	local stars = o.state == "delivered" and Eats.Seen(o.id) ~= nil

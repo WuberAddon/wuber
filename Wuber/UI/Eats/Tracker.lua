@@ -182,9 +182,11 @@ end
 -- (the buyer's pin, the estimate line), hidden when there is none
 function Eats.DrawTrack(holder, inner)
 	if type(holder) ~= "table" then return end
-	local o
-	for _, x in ipairs(type(Eats.Offers) == "function" and Eats.Offers() or {}) do
-		if x.state == "accepted" and not o then o = x end
+	local o = type(Eats.ActiveOrder) == "function" and Eats.ActiveOrder() or nil
+	if not o then
+		for _, x in ipairs(type(Eats.Offers) == "function" and Eats.Offers() or {}) do
+			if x.state == "accepted" and not o then o = x end
+		end
 	end
 	local tr = holder.wuberEatsTrack
 	if not o then
