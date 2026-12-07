@@ -382,9 +382,9 @@ local function askClose(n)
 end
 
 -- (2.5.3) waitCrew: open with a short crew, paused for it (only the Clickers tab's "I need clickers" click)
-function D.SetOnline(on, waitCrew)
+function D.SetOnline(on, waitCrew, noAsk)
 	on = on and true or false
-	if not on and IsOpen() and not RaidMode() and D.Role() == "driver" then
+	if not on and not noAsk and IsOpen() and not RaidMode() and D.Role() == "driver" then
 		local n = ridersListed()
 		if n > 0 and askClose(n) then return false end
 	end
