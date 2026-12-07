@@ -213,3 +213,31 @@ test("eats mage: the console: sign-up, Delivering on/off, holders for later; eve
 	eq(chat.n, 0, "no public line")
 	T.clean(w)
 end)
+
+test("eats mage: SetFee with same fee does not send an extra beacon; BeaconFee falls back when stackSize is nil", function()
+	local w, m, b = two()
+	local Em = m.W.Eats
+	Em.SignUp()
+	m:setBag(8079, 20)
+	Em.SetDelivering(true)
+	w:advance(1)
+	local n1 = #beacons(w, MAGE, "1")
+	eq(n1, 1, "one initial beacon")
+	-- calling SetFee with the same fee (5000) does not send an extra beacon
+	Em.SetFee(5000)
+	w:advance(1)
+	eq(#beacons(w, MAGE, "1"), 1, "same fee: no extra beacon")
+	-- calling SetFee with a new fee (8000) sends an immediate beacon
+	Em.SetFee(8000)
+	w:advance(1)
+	eq(#beacons(w, MAGE, "1"), 2, "new fee: immediate beacon")
+	eq(Em.BeaconFee(), 8000, "BeaconFee updated to 8000")
+	-- readyBits works even if Eats.TUNE.stackSize is nil
+	local savedStack = Em.TUNE.stackSize
+	Em.TUNE.stackSize = nil
+	Em.SetFee(9000)
+	w:advance(1)
+	Em.TUNE.stackSize = savedStack
+	eq(#w.errors, 0, "no error when TUNE.stackSize is nil")
+	T.clean(w)
+end)

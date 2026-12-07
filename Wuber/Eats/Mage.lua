@@ -84,9 +84,10 @@ function Eats.SetFee(copper)
 	local c = char()
 	if not c then return false end
 	copper = math.floor(copper)
+	local prev = Eats.Fee()
 	c.eatsFee = copper ~= Eats.DEFAULT_FEE and copper or nil
 	W.Fire("EATS", "mage")
-	if delivering and Eats.IsOn() and Eats.SignedUp() then
+	if copper ~= prev and delivering and Eats.IsOn() and Eats.SignedUp() then
 		nextAt = nil
 		tick()
 	end
@@ -113,9 +114,9 @@ local function rank()
 end
 
 local function readyBits(rows, kind)
-	local mask = 0
+	local mask, stack = 0, Eats.TUNE.stackSize or 20
 	for _, row in ipairs(rows or {}) do
-		if row.kind == kind and (row.count or 0) >= Eats.TUNE.stackSize then
+		if row.kind == kind and (row.count or 0) >= stack then
 			local r = Eats.RankOf(row.id)
 			if r then mask = mask + (2 ^ (r - 1)) end
 		end
@@ -144,7 +145,7 @@ end
 tick = function()
 	if not delivering then return end
 	if not (Eats.IsOn() and Eats.SignedUp()) then
-		delivering, nextAt = false, nil
+		delivering, nextAt, lastBeaconFee = false, nil, nil
 		W.Fire("EATS", "delivering")
 		return
 	end
