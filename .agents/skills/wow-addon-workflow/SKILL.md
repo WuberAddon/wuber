@@ -40,6 +40,11 @@ Roles are named, not tools: lead, builder, test runner, reviewer. See ROLES.md. 
 - Addon messages at most 250 bytes through one throttled outbox; trust only the event's sender, never a name in the payload.
 - Handlers run under pcall. New files need a full game restart; a /reload is enough otherwise (say which in the pull request).
 - Forbidden in this client (not just protected; any call pops "blocked from an action only available to the Blizzard UI"): registering COMBAT_LOG_EVENT_UNFILTERED, CombatLogGetCurrentEventInfo, C_Club.SendCharacterInvitation, RegisterAllEvents. The list is `tools/forbidden.lua`; add new ones there.
+- **Scroll of Liminal Passage (7 Dec 2026):** Mages still get no portals. Scroll of Liminal Passage is allowed in 2.6.1 as (a) driver protection, on by default, and (b) an opt-in Wuber-to-Wuber hop route behind a switch.
+
+## 2b. Safe parallelism and wave speedups
+- Before starting any multi-step job or wave, check file lists for safe parallelism: run disjoint `Wuber/` modules in parallel; build the code + tests phase of locale-colliding steps without touching `Wuber/Locales/*.lua`, then add the 9 languages and open the pull request once `Wuber/Locales/` is free; start read-only previews and Lab probes early.
+- Keep a single `Wuber/Locales/` writer at a time, never have two Lua writers on the same files, and keep at most 3 pull requests testing at once.
 
 ## 3. Offline testing: the fake game
 - `tests/harness.lua` is a Lua 5.1 fake of the WoW API (frames, regions, units, a manual clock, events, addon messages, chat, trades, saved variables) that runs every module headless. It raises on forbidden calls like the client does; a test that leaves a violation fails, even inside pcall.
