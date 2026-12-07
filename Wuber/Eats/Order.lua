@@ -11,8 +11,8 @@
 --   Eats.MarkDelivered, Eats.Silent, Eats.SilentText, Eats.StatusText, Eats.OfferText, Eats.RowsText, Eats.Reserved,
 --   Eats.CantReachChoices, Eats.BUYER_WORDS, Eats.ORDER_WORDS
 -- Internals: WORDS, BUYER_KEYS, LIVE, orders, sent, silent, silentN, lastCancelAt, answered, newId, clock, copy, live,
---   isLive, prune, finish, toast, myZone, zoneName, polite, answerUnknown, needStacks, bagCount, haveStock, heardO, heardA, heardD, heardX,
---   heardOther, timeoutAnswer, timeoutOrder, eatsOff
+--   isLive, prune, finish, toast, myZone, zoneName, polite, answerUnknown, needStacks, bagCount, otherReserved, haveStock,
+--   heardO, heardA, heardD, heardX, heardOther, timeoutAnswer, timeoutOrder, eatsOff, offerRowsText
 -- Uses: Eats.Core, Eats.Switch, Eats.Items, Eats.Net, Eats.Mage
 -- Later: UI.Eats.Shop (the buyer's list, sheet and status; the Mage's offers), Eats.Handover (MarkDelivered),
 --   Eats.Track (positions after "accepted", stop on "ended"), Eats.Titles (listens for "delivered")
@@ -195,6 +195,19 @@ end
 local function bagCount(s, id)
 	for _, r in ipairs(s.rows or {}) do if r.id == id then return r.count or 0 end end
 	return 0
+end
+
+-- items of one id set aside for accepted orders other than skipId
+local function otherReserved(id, skipId)
+	local n, stack = 0, Eats.TUNE.stackSize or 20
+	for _, o in pairs(orders) do
+		if o.role == "mage" and o.state == "accepted" and o.id ~= skipId then
+			for _, r in ipairs(o.rows or {}) do
+				if r.item == id then n = n + r.stacks * stack end
+			end
+		end
+	end
+	return n
 end
 
 -- the Mage has the rows in the bags (less what is set aside), or ready by hand (design U1); with RANKS on, a row with
@@ -538,10 +551,52 @@ function Eats.StatusText(o)
 	return WORDS[s] or WORDS.mcancel
 end
 
--- the Mage's line for an offer (Eats.Offers' copy): who, where, what, fee; and its state when it is not waiting
+-- the Mage's rows text for an offer: ranked orders get one line per item with ready/conjure hints; unranked/2.6.0 keep RowsText
+local function offerRowsText(o)
+	local ranked = false
+	if Eats.RANKS then
+		for _, r in ipairs(o.rows or {}) do
+			if type(r.item) == "number" then ranked = true break end
+		end
+	end
+	if not ranked then return Eats.RowsText(o.rows) end
+	local s = Eats.Stock()
+	local stack = Eats.TUNE.stackSize or 20
+	local parts = {}
+	for _, r in ipairs(o.rows or {}) do
+		if type(r.item) == "number" then
+			local name = Eats.ItemName(r.item) or "?"
+			local line = name .. " \195\151 " .. tostring(r.stacks)
+			local avail = math.max(0, bagCount(s, r.item) - otherReserved(r.item, o.id))
+			local readyStacks = math.min(r.stacks, math.floor(avail / stack))
+			local more = r.stacks - readyStacks
+			if more > 0 then
+				if readyStacks > 0 then
+					line = line .. " \194\183 " .. W.Plural(readyStacks, "%d stack ready, conjure %d more", "%d stacks ready, conjure %d more", more) -- drawn by the offer's T.Para what line (wraps; the console grows)
+				else
+					line = line .. " \194\183 " .. W.Lf("conjure %d", more) -- drawn by the offer's T.Para what line (wraps; the console grows)
+				end
+			end
+			parts[#parts + 1] = line
+		else
+			local name = (r.item == "w" and W.L["Conjured water"]) or (r.item == "f" and W.L["Conjured food"]) or "?" -- drawn by the offer's T.Para what line (wraps; the console grows)
+			parts[#parts + 1] = name .. " \195\151 " .. tostring(r.stacks)
+		end
+	end
+	return table.concat(parts, "\n")
+end
+
+-- the Mage's line for an offer (Eats.Offers' copy): who (with buyer's level when known), what (with conjure hints for ranked
+-- orders), fee; and its state when it is not waiting
 function Eats.OfferText(o)
 	if type(o) ~= "table" then return nil end
 	local zone = Mod.zoneName(o.map) or "?"
-	return W.Lf("%s in %s", tostring(o.buyerName or "?"), zone), Eats.RowsText(o.rows), W.Lf("Fee: %s", W.Money(o.fee or 0)),
+	local who
+	if Eats.RANKS and type(o.level) == "number" and o.level >= 1 then
+		who = W.Lf("%s in %s \194\183 level %d", tostring(o.buyerName or "?"), zone, math.floor(o.level)) -- drawn by the offer's T.Para who line (wraps; the console grows)
+	else
+		who = W.Lf("%s in %s", tostring(o.buyerName or "?"), zone)
+	end
+	return who, offerRowsText(o), W.Lf("Fee: %s", W.Money(o.fee or 0)),
 		o.state == "accepted" and WORDS.mageAccepted or (o.state ~= "waiting" and (WORDS[o.state] or WORDS.bcancel)) or nil
 end

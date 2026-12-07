@@ -1,8 +1,8 @@
 # The text fit gate's coverage ratchet (tests/locale/fit_slots_test.lua): the number of keys of the language files that are not
 # drawn in the layout sweep, not in a slot and not only used by a self-sizing kind (tooltip, chat line, paragraph, row).
 # The test fails when the count rises. Lower it when it falls. "drawn" lines: the keys the English sweep drew (written by
-# WUBER_FIT_LABELS=<a layout-check --collect-labels file> lua5.1 tests/run.lua "text fit coverage"). 3647 keys in all.
-count	1830
+# WUBER_FIT_LABELS=<a layout-check --collect-labels file> lua5.1 tests/run.lua "text fit coverage"). 3655 keys in all.
+count	1815
 drawn	%d Mage delivering
 drawn	%d Mages delivering
 drawn	%d Warlock
@@ -55,6 +55,7 @@ drawn	%s faster
 drawn	%s h
 drawn	%s has a summon waiting
 drawn	%s in %s
+drawn	%s in %s · level %d
 drawn	%s in all
 drawn	%s in short
 drawn	%s in the queue
@@ -129,6 +130,7 @@ drawn	Add anyway
 drawn	Add to crew
 drawn	Advanced mode
 drawn	Advertise
+drawn	Advertise deliveries
 drawn	Advertise in these
 drawn	Alert character
 drawn	All %d checks passed. Your game runs Wuber fully.
@@ -195,6 +197,8 @@ drawn	Customers
 drawn	Dan Rider
 drawn	Day Saver
 drawn	Daylight
+drawn	Decline
+drawn	Delivering: on
 drawn	Dismiss
 drawn	Distances (time saved, map pins)
 drawn	Don't pay this trade: pay %s.
@@ -227,6 +231,8 @@ drawn	Exit the game completely and start it again once: this update adds new fil
 drawn	Explorer
 drawn	Favourite driver: %s
 drawn	Favourite drivers online
+drawn	Fee per order
+drawn	Fee: %s
 drawn	Fel
 drawn	First Ride
 drawn	Flight offers
@@ -234,6 +240,7 @@ drawn	Fly
 drawn	Flying you didn't have to do.
 drawn	Fonts
 drawn	Food
+drawn	Food: up to %s
 drawn	For power users, off by default: in Advanced mode, Settings, Driving has "Keep driving with clickers offline".
 drawn	Forget
 drawn	Founder (automatic)
@@ -259,6 +266,7 @@ drawn	How whispers leave
 drawn	I can click
 drawn	I have a second account to alert
 drawn	I need clickers
+drawn	In your bags
 drawn	Invite public chat riders
 drawn	Invite riders who whisper me
 drawn	Invite to Wuber
@@ -519,6 +527,7 @@ drawn	Typed commands: /wuber drive help
 drawn	Typing your own adverts in Trade? Put Wuber in them: other Wuber players' addons hear it and add you.
 drawn	Unblock
 drawn	Undo
+drawn	Unpaid Intern
 drawn	Up to 6 stacks (one trade)
 drawn	Usually %s
 drawn	Usually here %s
@@ -534,6 +543,7 @@ drawn	Warlocks pause
 drawn	Warlocks who need clickers see you and your zone. If one adds you, accept the crew offer in your Wuber.
 drawn	Warlocks who need people to click their portal. Offer to click for one.
 drawn	Water
+drawn	Water: up to %s
 drawn	Weaker
 drawn	Weekend Warrior
 drawn	Weekly recap
@@ -579,6 +589,7 @@ drawn	You
 drawn	You are not listed in the Group Finder
 drawn	You are offline but still listed in the Group Finder
 drawn	You can close this window. The big button stays on screen and keeps hosting.
+drawn	You can make
 drawn	You invite and take the gold.
 drawn	You need %s.
 drawn	You need two others in your group to click the portal before you can open.

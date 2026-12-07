@@ -3877,6 +3877,15 @@ L["This Mage hasn't said what they can make."] = "Этот маг не указ�
 L["This Mage's best"] = "Лучшее у этого мага"
 L["Stronger"] = "Сильнее"
 L["Weaker"] = "Слабее"
+L["You can make"] = "Вы можете сотворить"
+L["Water: up to %s"] = "Вода: до %s"
+L["Food: up to %s"] = "Еда: до %s"
+L["In your bags"] = "В ваших сумках"
+L["%s in %s · level %d"] = "%s в %s · уровень %d"
+L["%d stack ready, conjure %d more"] = "%d стопка готова, сотворите ещё %d"
+L["plural few: %d stacks ready, conjure %d more"] = "%d стопки готовы, сотворите ещё %d"
+L["%d stacks ready, conjure %d more"] = "%d стопок готово, сотворите ещё %d"
+L["conjure %d"] = "сотворите %d"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (там пока недостаточно людей, чтобы кликнуть по порталу)."

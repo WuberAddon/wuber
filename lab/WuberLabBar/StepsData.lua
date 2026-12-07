@@ -43,6 +43,9 @@ WuberLabBarSteps = {
 		{ k = "s", n = 124, t = "Order one stack of water. On the Mage's account the offer names that exact water." },
 		{ k = "h", t = "Wuber Eats: the Mage's console" },
 		-- [13]
+		{ k = "s", n = 131, t = "On a Mage signed up as a courier with Delivering on (open Deliver as a Mage on Ride home): the console says \"You can make\" with your best water and food, then one line per water and food in your bags with its own count." },
+		{ k = "s", n = 132, t = "Needs a second account ordering from this Mage: the offer shows the buyer's level, each item by name, and how many stacks are ready or still to conjure." },
+		{ k = "s", n = 133, t = "Change your fee, and have the buyer order within a minute: the buyer's strip and your offer show the same fee." },
 		{ k = "h", t = "Wuber Eats: the trade" },
 		-- [14]
 		{ k = "h", t = "Scroll of Liminal Passage" },

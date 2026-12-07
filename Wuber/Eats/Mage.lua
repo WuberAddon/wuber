@@ -6,8 +6,8 @@
 --   beacon. A Mage is never a driver: nothing here touches W.drivers, the driver map or a driver count.
 -- API: Eats.DEFAULT_FEE, Eats.IsMage, Eats.SignedUp, Eats.SignUp, Eats.Delivering, Eats.SetDelivering, Eats.Fee,
 --   Eats.SetFee, Eats.BeaconFee, Eats.Couriers
--- Internals: delivering, nextAt, lastBeaconFee, couriers, courierCount, char, myMap, rank, readyBits, beacon, sendBeacon,
---   tick, heardBeacon, prune, stop
+-- Internals: delivering, nextAt, lastBeaconFee, couriers, courierCount, char, myMap, rank, availStock, readyBits, beacon,
+--   sendBeacon, tick, heardBeacon, prune, stop
 -- Uses: Eats.Core, Eats.Switch, Eats.Items, Eats.Net
 -- Later: Eats.Titles (Eats.TitleRank, looked up guarded), UI.Eats.Console, UI.Eats.Shop (the list on screen)
 -- Events: listens login, Listen EATS; fires EATS ("mage": sign-up or fee changed, "delivering", "couriers")
@@ -113,10 +113,18 @@ local function rank()
 	return math.max(0, math.min(6, math.floor(r)))
 end
 
+local function availStock(kind)
+	local v = Eats.StockField(kind)
+	if type(v) ~= "number" then return v end
+	local res = type(Eats.Reserved) == "function" and Eats.Reserved(kind) or 0
+	return math.max(0, v - res)
+end
+
 local function readyBits(rows, kind)
 	local mask, stack = 0, Eats.TUNE.stackSize or 20
 	for _, row in ipairs(rows or {}) do
-		if row.kind == kind and (row.count or 0) >= stack then
+		local res = type(Eats.Reserved) == "function" and Eats.Reserved(kind, row.id) or 0
+		if row.kind == kind and ((row.count or 0) - res) >= stack then
 			local r = Eats.RankOf(row.id)
 			if r then mask = mask + (2 ^ (r - 1)) end
 		end
@@ -128,7 +136,7 @@ local function beacon(on)
 	local s = Eats.Stock()
 	local mw = Eats.CanMake("water")
 	local mf = Eats.CanMake("food")
-	return { on = on, faction = W.Faction(), water = Eats.StockField("water"), food = Eats.StockField("food"),
+	return { on = on, faction = W.Faction(), water = availStock("water"), food = availStock("food"),
 		fee = Eats.Fee(), map = myMap() or 0, rank = rank(),
 		maxWater = mw, maxFood = mf, readyWater = readyBits(s.rows, "water"), readyFood = readyBits(s.rows, "food") }
 end

@@ -144,7 +144,7 @@ end
 
 local function has(c, kind)
 	local v = c and c[kind]
-	return v == "r" or (tonumber(v) or 0) > 0
+	return v == "r" or (tonumber(v) or 0) >= (Eats.TUNE.stackSize or 20)
 end
 
 local function canMake(c, kind)
@@ -507,6 +507,7 @@ end
 local OFFER_PARTS = { "who", "what", "fee", "state", "accept", "decline", "reach", "again", "hand", "stop" }
 
 local function drawOffer(holder, f, o, y)
+	if f.order and (not o or f.order.id ~= o.id) then f.sheet = false end
 	f.order = o
 	if not o then
 		for _, k in ipairs(OFFER_PARTS) do f[k]:Hide() end
@@ -527,12 +528,16 @@ local function drawOffer(holder, f, o, y)
 	return y
 end
 
--- Eats.DrawOffers(holder, inner): the Mage's live offers in console.offer (shown and sized; hidden when there are none)
+-- Eats.DrawOffers(holder, inner): the Mage's live offers in console.offer (shown and sized; hidden when there are none).
+-- Waiting offers are drawn first so an unanswered buyer always gets Accept/Decline even with 4 accepted orders (E2).
 function Eats.DrawOffers(holder, inner)
 	if type(holder) ~= "table" then return end
 	holder.wuberOffers = holder.wuberOffers or {}
 	local slots = holder.wuberOffers
-	local list = Eats.IsOn() and Eats.Offers() or {}
+	local raw = Eats.IsOn() and Eats.Offers() or {}
+	local list = {}
+	for _, o in ipairs(raw) do if o.state == "waiting" then list[#list + 1] = o end end
+	for _, o in ipairs(raw) do if o.state ~= "waiting" then list[#list + 1] = o end end
 	local y = 0
 	for i = 1, MAX_OFFERS do
 		if list[i] and not slots[i] then slots[i] = buildOffer(holder, inner, i) end
