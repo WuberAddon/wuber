@@ -95,16 +95,35 @@ function BZ.Heard(key, place)
 	return true
 end
 
--- Not counted: a known driver, a hidden or blocked player, or one of my own crew.
+-- Not counted: a known driver, a hidden or blocked player, one of my own crew,
+-- a rider in my own queue, or a rider served in the last WINDOW seconds.
 local function ignored(key)
 	if W.drivers and W.drivers[key] then return true end
 	if W.IsHidden and W.IsHidden(key) then return true end
 	local d = W.db and W.db.drive
 	if type(d) == "table" and type(d.blocklist) == "table" and d.blocklist[key] ~= nil then return true end
+	if type(W.incoming) == "table" then
+		for _, r in ipairs(W.incoming) do
+			if type(r) == "table" and r.buyerKey == key and r.state == "accepted" then return true end
+		end
+	end
 	local DR = W.Drive
-	if type(DR) == "table" and type(DR.IsCrewKey) == "function" then
-		local ok, crew = pcall(DR.IsCrewKey, key)
-		if ok and crew then return true end
+	if type(DR) == "table" then
+		if type(DR.IsCrewKey) == "function" then
+			local ok, crew = pcall(DR.IsCrewKey, key)
+			if ok and crew then return true end
+		end
+		if type(DR.customers) == "table" then
+			local c = DR.customers[key]
+			if type(c) == "table" and c.state ~= "lead" and c.state ~= "done" then return true end
+		end
+		if type(DR.CustomerFacts) == "function" then
+			local ok, f = pcall(DR.CustomerFacts, key)
+			if ok and type(f) == "table" and type(f.last) == "number" then
+				local epoch = type(time) == "function" and time() or nil
+				if epoch and epoch - f.last <= BZ.WINDOW then return true end
+			end
+		end
 	end
 	return false
 end
