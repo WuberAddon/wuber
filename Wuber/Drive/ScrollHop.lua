@@ -22,6 +22,7 @@ local plain, num = W.Plain, W.Num
 DR.SCROLL_ITEM_ID = 213548
 DR.SCROLL_SPELL_ID = 434752
 DR.SCROLL_HOP_DEFAULT_FEE = 5000 -- 50s in copper
+-- Internal blocklist reason string (same pattern as DR.NONPAY_REASON in Drive.Ready).
 DR.SCROLL_ABUSE_REASON = "abused Scroll of Liminal Passage"
 
 DR.scrollAbuse = DR.scrollAbuse or {} -- [key] = { key, name, status, kickPending, hopFeeDue, at }
@@ -90,9 +91,10 @@ end
 -- UninviteUnit is hardware-required (hr=true), so event handlers flag kickPending for a secure-button click.
 function DR.OnPartySpellcast(event, unit, _, spellID)
 	if opt("scrollProtection", true) == false then return false end
-	if not isPartyOrRaidUnit(unit) then return false end
+	local u = plain(unit)
+	if not isPartyOrRaidUnit(u) then return false end
 	if num(spellID) ~= DR.SCROLL_SPELL_ID then return false end
-	local name = W.UnitName and W.UnitName(unit)
+	local name = W.UnitName and W.UnitName(u)
 	local key = name and W.Key and W.Key(name)
 	if not key or (DR.IsCrewKey and DR.IsCrewKey(key)) then return false end
 
@@ -124,7 +126,7 @@ function DR.OnPartySpellcast(event, unit, _, spellID)
 			hopFeeDue = fee,
 			at = now(),
 		}
-		call("Blacklist", custName, DR.SCROLL_ABUSE_REASON, false, nil, true)
+		call("Blacklist", custName, DR.SCROLL_ABUSE_REASON, false, nil, false)
 		W.Fire("DRIVE_SCROLL_ABUSE", custName, "start", fee)
 		return true
 	elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
@@ -145,7 +147,9 @@ function DR.OnPartySpellcast(event, unit, _, spellID)
 			c.hopFeeDue = fee
 			c.scrollKickPending = kickPending
 		end
-		call("Blacklist", custName, DR.SCROLL_ABUSE_REASON, false, nil, true)
+		if not (DR.BlockEntry and DR.BlockEntry(key)) then
+			call("Blacklist", custName, DR.SCROLL_ABUSE_REASON, false, nil, false)
+		end
 		W.Fire("DRIVE_SCROLL_ABUSE", custName, "succeeded", fee)
 		return true
 	end
@@ -153,7 +157,9 @@ function DR.OnPartySpellcast(event, unit, _, spellID)
 end
 
 -- Arrival-before-summon without a seen scroll cast (Mages only): warn-only, NEVER auto-block.
+-- Sets internal state + DRIVE_SCROLL_WARN payload (no UI screen renders arrivedWarn yet; locales follow with UI).
 function DR.OnArrivalWithoutSummon(c)
+	if opt("scrollProtection", true) == false then return false end
 	if type(c) ~= "table" or c.scrollHop or c.scrollCastSeen then return false end
 	if customerClass(c) ~= "MAGE" then return false end
 	c.arrivedWithoutSummon = true

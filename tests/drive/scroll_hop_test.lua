@@ -247,3 +247,48 @@ test("drive.scrollhop: arrival-before-summon without seen scroll cast is warn-on
 	eq(wc.arrivedWithoutSummon, nil, "non-Mage does not trigger Mage arrival warning")
 	T.clean(w)
 end)
+
+test("drive.scrollhop: DRIVE_BLOCKED uses auto=false, avoids duplicate Blacklist on SUCCEEDED, and respects scrollProtection=false", function()
+	local w = T.newWorld()
+	local d, DR = makeDriver(w, "Keldorn", "Orgrimmar")
+	local m = makeMage(w, "Dupemage", "Stormwind")
+
+	local blockedEvents = {}
+	d.W.Listen("DRIVE_BLOCKED", function(who, reason, auto)
+		blockedEvents[#blockedEvents + 1] = { who = who, reason = reason, auto = auto }
+	end)
+	local blacklistCalls = 0
+	local origBlacklist = DR.Blacklist
+	DR.Blacklist = function(...)
+		blacklistCalls = blacklistCalls + 1
+		return origBlacklist(...)
+	end
+
+	DR.Request("Dupemage", "Orgrimmar", 10000, "whisper")
+	w:group({ d.player.name, m.player.name })
+	w:advance(1)
+	local unit = DR.units[key("Dupemage")] or "party1"
+	d:fire("UNIT_SPELLCAST_START", unit, "Cast-d1", SCROLL_SPELL)
+	d:fire("UNIT_SPELLCAST_SUCCEEDED", unit, "Cast-d1", SCROLL_SPELL)
+	w:advance(0.1)
+
+	eq(blacklistCalls, 1, "Blacklist called once across START + SUCCEEDED")
+	eq(#blockedEvents, 1, "DRIVE_BLOCKED fired once")
+	eq(blockedEvents[1].auto, false, "DRIVE_BLOCKED uses auto=false so Mini toast shows scroll-abuse reason")
+	eq(blockedEvents[1].reason, DR.SCROLL_ABUSE_REASON, "DRIVE_BLOCKED carries scroll-abuse reason")
+
+	-- Disabling scrollProtection suppresses both spellcast detection and arrival warning
+	DR.SetOpt("scrollProtection", false)
+	local m2 = makeMage(w, "Offmage", "Stormwind")
+	local warns = 0
+	d.W.Listen("DRIVE_SCROLL_WARN", function() warns = warns + 1 end)
+	local c2 = DR.Request("Offmage", "Orgrimmar", 10000, "whisper")
+	w:group({ d.player.name, m2.player.name })
+	w:advance(1)
+	local unit2 = DR.units[key("Offmage")] or "party1"
+	eq(DR.OnPartySpellcast("UNIT_SPELLCAST_START", unit2, "Cast-off", SCROLL_SPELL), false, "spellcast ignored when scrollProtection=false")
+	eq(DR.OnArrivalWithoutSummon(c2), false, "arrival warning ignored when scrollProtection=false")
+	eq(c2.arrivedWithoutSummon, nil, "no arrivedWithoutSummon flag when scrollProtection=false")
+	eq(warns, 0, "no DRIVE_SCROLL_WARN when scrollProtection=false")
+	T.clean(w)
+end)
