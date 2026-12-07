@@ -3,7 +3,7 @@
 --   the founders' directory and driver announces (sets Net.Beacons.noteDirectory).
 -- API: W.NameFromKey, W.CommunitySeeds, W.KnownDrivers, W.IsKeptKnown, W.Contacts, W.WhisperRound,
 --   W.AmFounder, W.PruneDirectory, W.DirectoryNames, W.TickAnnounce,
---   NETK.{CHANNEL_FRESH,ROUND_MAX,ROUND_STEP,OPEN_EVERY,CLOSED_EVERY,Q_GAP,Q_CAP,OFFLINE_FOR,OFFLINE_FOUNDER,KNOWN_MAX,PEERS_MAX,GOSSIP_NAMES,GOSSIP_FRESH,GOSSIP_PEER_GAP,GOSSIP_CAP,GOSSIP_LIVE_MIN,GOSSIP_SEEN,UNCONFIRMED_MAX,UNCONFIRMED_FOUNDER,UNCONFIRMED_TRIES,ADVERT_FRESH,MENTION_GAP,MENTION_CAP,MENTION_STEP,MENTION_QUEUE,MENTION_QUIET,DIRECTORY_KEEP,DIRECTORY_MAX,ANNOUNCE_EVERY,ANNOUNCE_MAX}
+--   NETK.{CHANNEL_FRESH,ROUND_MAX,ROUND_STEP,OPEN_EVERY,CLOSED_EVERY,Q_GAP,Q_CAP,OFFLINE_FOR,OFFLINE_FOUNDER,KNOWN_MAX,SEEDS_KNOWN,SEEDS_PER_ROUND,PEERS_MAX,GOSSIP_NAMES,GOSSIP_FRESH,GOSSIP_PEER_GAP,GOSSIP_CAP,GOSSIP_LIVE_MIN,GOSSIP_SEEN,UNCONFIRMED_MAX,UNCONFIRMED_FOUNDER,UNCONFIRMED_TRIES,ADVERT_FRESH,MENTION_GAP,MENTION_CAP,MENTION_STEP,MENTION_QUEUE,MENTION_QUIET,DIRECTORY_KEEP,DIRECTORY_MAX,ANNOUNCE_EVERY,ANNOUNCE_MAX}
 -- Internals: capLeft, goodName, gossipNames, heardGossip, maybeGossip, rememberPeer, round, sendMentionQ, tickWhisper
 -- Uses: Net.Base, Net.Community, Net.Transport, Net.Beacons, Net.Favourites
 -- Later: FX.Emblem (W.EmblemFlag: the whispered Q's field 2)
@@ -48,6 +48,8 @@ NETK.Q_CAP = 16            -- whispered Qs in any 60 s
 NETK.OFFLINE_FOR = 300     -- "No player named": no Q to them for 5 min
 NETK.OFFLINE_FOUNDER = 1800 -- ... 30 min for a founder (usually not logged in)
 NETK.KNOWN_MAX = 40        -- known drivers (confirmed) asked at most
+NETK.SEEDS_KNOWN = 8       -- starter-list seeds kept at most in KnownDrivers
+NETK.SEEDS_PER_ROUND = 2   -- starter-list seeds asked at most in one whisper round
 NETK.PEERS_MAX = 30        -- contacts kept (W.db.peers)
 NETK.GOSSIP_NAMES = 8      -- names in a K
 NETK.GOSSIP_FRESH = 1800   -- only drivers heard directly in the last 30 min are passed on
@@ -177,6 +179,10 @@ local function rememberPeer(key, name, addr)
 	prunePeers(stamp)
 end
 
+local function isPureSeed(e)
+	return e.seed and not e.founder and not e.fav and not e.club and not e.seen and not e.trip
+end
+
 -- The drivers this client knows and may ask by whisper: the founder's team, favourites,
 -- drivers heard in the last 14 days (W.db.seenDrivers, 30 at most) and from the trip
 -- history (40 in all), then the unconfirmed names from gossip; never ourselves or a hidden
@@ -206,11 +212,12 @@ function W.KnownDrivers()
 		if not e.addr then e.addr = address(addr) end
 	end
 	-- the seeds of our ruleset (W.SEEDS; the founders first on theirs); none when unknown
-	for _, sname in ipairs(W.SeedList()) do
+	for i, sname in ipairs(W.SeedList()) do
 		local e = entry(sname, true)
 		if e then
 			if W.CREATOR[e.key] then e.founder = true else e.seed = true end
 			if not e.name then e.name = goodName(sname) end
+			if not e.seedOrder then e.seedOrder = i end
 		end
 	end
 	for key, on in pairs(db().favs) do
@@ -247,14 +254,30 @@ function W.KnownDrivers()
 		local t = rides[i]
 		if type(t) == "table" then named(entry(t.driverKey or t.driver), t.driver, nil) end
 	end
-	local function rank(e) return (e.founder or e.seed) and 1 or ((e.fav or e.club) and 2 or 3) end
+	local function rank(e)
+		if e.founder then return 1 end
+		if e.fav or e.club then return 2 end
+		if not isPureSeed(e) then return 3 end
+		return 4
+	end
 	table.sort(out, function(a, b)
 		local ra, rb = rank(a), rank(b)
 		if ra ~= rb then return ra < rb end
 		local sa, sb = num(a.seen) or 0, num(b.seen) or 0
 		if sa ~= sb then return sa > sb end
+		if ra == 4 then return (a.seedOrder or 0) < (b.seedOrder or 0) end
 		return a.key < b.key
 	end)
+	local seeds, kept = 0, {}
+	for _, e in ipairs(out) do
+		if rank(e) == 4 then
+			seeds = seeds + 1
+			if seeds <= NETK.SEEDS_KNOWN then kept[#kept + 1] = e end
+		else
+			kept[#kept + 1] = e
+		end
+	end
+	out = kept
 	while #out > NETK.KNOWN_MAX do table.remove(out) end
 	by = {} -- the drivers trimmed out are no longer known (AUD-35)
 	for _, e in ipairs(out) do
@@ -351,7 +374,7 @@ function W.WhisperRound(scope, force)
 	local function consider(e)
 		local adv = fb.advertHeard[e.key]
 		local advFresh = adv ~= nil and t - adv.at < NETK.ADVERT_FRESH and not W.drivers[e.key]
-		local fits = scope == "full" or e.unconfirmed or advFresh or (scope == "core" and (e.founder or e.seed or e.fav or e.contact or e.club))
+		local fits = scope == "full" or e.unconfirmed or advFresh or (scope == "core" and (e.founder or e.fav or e.contact or e.club))
 		if scope == "confirm" then fits = e.unconfirmed or advFresh end
 		if fits and e.addr and askable(e, t, scope, force) then
 			e.order = #list + 1
@@ -367,12 +390,13 @@ function W.WhisperRound(scope, force)
 		end
 	end
 	local function tier(e)
-		if e.founder or e.seed or e.fav then return 1 end
+		if e.founder or e.fav then return 1 end
 		if e.club then return 2 end
 		local a = fb.answeredAt[e.key]
 		if a and t - a < 300 then return 2 end
 		if e.unconfirmed then return 4 end
 		if e.contact then return 5 end
+		if isPureSeed(e) then return 6 end
 		return 3
 	end
 	table.sort(list, function(a, b)
@@ -387,9 +411,21 @@ function W.WhisperRound(scope, force)
 	-- names from a K never use the whole allowance: half is kept for the drivers we know
 	-- (a peer flooding K could otherwise keep every real Q from going out)
 	if scope == "confirm" then left = left - NETK.ROUND_MAX end
-	local n = math.min(#list, NETK.ROUND_MAX, math.max(0, left))
-	for i = 1, n do
-		local e = list[i]
+	local maxQ = math.min(NETK.ROUND_MAX, math.max(0, left))
+	local picked, seedsPicked = {}, 0
+	for _, e in ipairs(list) do
+		if #picked >= maxQ then break end
+		if isPureSeed(e) then
+			if seedsPicked < NETK.SEEDS_PER_ROUND then
+				seedsPicked = seedsPicked + 1
+				picked[#picked + 1] = e
+			end
+		else
+			picked[#picked + 1] = e
+		end
+	end
+	for i = 1, #picked do
+		local e = picked[i]
 		fb.qAt[e.key] = t
 		fb.qSent[#fb.qSent + 1] = t
 		if e.unconfirmed then
@@ -409,7 +445,7 @@ function W.WhisperRound(scope, force)
 		end
 		if i == 1 then send() else W.After((i - 1) * NETK.ROUND_STEP + math.random() * 0.3, send) end
 	end
-	return n
+	return #picked
 end
 
 -- The drivers we heard directly in the last 30 min, latest first, as names for a K (not

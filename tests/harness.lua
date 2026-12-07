@@ -7252,6 +7252,33 @@ function World:addClient(name, opts)
 	end
 	client.W = client.ns.Wuber
 	client.RR = client.ns.RitualRides
+	-- Tests start with an empty starter list (W.SEEDS) unless opts.seeds is set;
+	-- founders on W.FOUNDER_RULESET remain so founder-discovery tests still have them.
+	if client.W and type(client.W.SEEDS) == "table" and (not opts.seeds or type(opts.seeds) == "table") then
+		for _, list in pairs(client.W.SEEDS) do
+			if type(list) == "table" then
+				for i = #list, 1, -1 do list[i] = nil end
+			end
+		end
+		local fr = client.W.FOUNDER_RULESET
+		if fr and type(client.W.SEED_FOUNDERS) == "table" then
+			client.W.SEEDS[fr] = { unpack(client.W.SEED_FOUNDERS) }
+		end
+		if type(opts.seeds) == "table" then
+			for rs, list in pairs(opts.seeds) do
+				if type(list) == "table" then
+					local copy = {}
+					for i, n in ipairs(list) do copy[i] = n end
+					if rs == fr and type(client.W.SEED_FOUNDERS) == "table" then
+						for i = #client.W.SEED_FOUNDERS, 1, -1 do
+							table.insert(copy, 1, client.W.SEED_FOUNDERS[i])
+						end
+					end
+					client.W.SEEDS[rs] = copy
+				end
+			end
+		end
+	end
 	-- opts.version: this window runs another Wuber version from login on (W.VERSION is read at
 	-- run time; a test that needs it before PLAYER_LOGIN, e.g. the update notice's saved field, sets it here)
 	if opts.version and client.W then client.W.VERSION = opts.version end
