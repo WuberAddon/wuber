@@ -112,10 +112,16 @@ class HostedGateTests(unittest.TestCase):
         )
 
     def test_hosted_pass(self):
+        state_file = os.path.join(self.root, "dispatched_pass").replace("\\", "/")
         gh = self.write_fake_gh(f'''
 case "$1 $2" in
-  "workflow run") exit 0 ;;
-  "run list") echo '[{{"databaseId": 98765, "headSha": "{self.sha}", "status": "completed"}}]' ;;
+  "workflow run") touch "{state_file}"; exit 0 ;;
+  "run list")
+    if [ -f "{state_file}" ]; then
+      echo '[{{"databaseId": 98765, "headSha": "{self.sha}", "status": "completed"}}]'
+    else
+      echo '[]'
+    fi ;;
   "run watch") exit 0 ;;
   *) exit 0 ;;
 esac
@@ -126,10 +132,16 @@ esac
         self.assertIn("mode=hosted", r.stdout)
 
     def test_hosted_ci_failure_does_not_fallback(self):
+        state_file = os.path.join(self.root, "dispatched_fail").replace("\\", "/")
         gh = self.write_fake_gh(f'''
 case "$1 $2" in
-  "workflow run") exit 0 ;;
-  "run list") echo '[{{"databaseId": 55555, "headSha": "{self.sha}", "status": "completed"}}]' ;;
+  "workflow run") touch "{state_file}"; exit 0 ;;
+  "run list")
+    if [ -f "{state_file}" ]; then
+      echo '[{{"databaseId": 55555, "headSha": "{self.sha}", "status": "completed"}}]'
+    else
+      echo '[]'
+    fi ;;
   "run watch") exit 1 ;;
   "run view") echo "failure" ;;
   *) exit 0 ;;
@@ -164,6 +176,35 @@ esac
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("hosted gate unavailable (run did not start within 2s); falling back to local gate", r.stdout)
         self.assertIn("pr-checks: PASS (small change: scrub only)", r.stdout)
+
+    def test_hosted_ignores_preexisting_run_for_same_sha(self):
+        state_file = os.path.join(self.root, "dispatched").replace("\\", "/")
+        gh = self.write_fake_gh(f'''
+case "$1 $2" in
+  "workflow run") touch "{state_file}"; exit 0 ;;
+  "run list")
+    if [ -f "{state_file}" ]; then
+      echo '[{{"databaseId": 22222, "headSha": "{self.sha}", "status": "in_progress"}}, {{"databaseId": 11111, "headSha": "{self.sha}", "status": "completed"}}]'
+    else
+      echo '[{{"databaseId": 11111, "headSha": "{self.sha}", "status": "completed"}}]'
+    fi ;;
+  "run watch")
+    if [ "$3" != "22222" ]; then echo "watched wrong run $3" >&2; exit 1; fi
+    exit 0 ;;
+  *) exit 0 ;;
+esac
+''')
+        r = self.run_pr_checks(gh)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("pr-checks: PASS (hosted gate, run 22222)", r.stdout)
+
+    def test_hosted_rejects_dirty_working_tree(self):
+        with open(os.path.join(self.repo, "README.md"), "a", encoding="utf-8") as f:
+            f.write("dirty\n")
+        gh = self.write_fake_gh('exit 0')
+        r = self.run_pr_checks(gh)
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("clean working tree", r.stdout)
 
 
 if __name__ == "__main__":

@@ -219,6 +219,10 @@ if [ "$hosted" = 1 ]; then
     echo "pr-checks: --hosted requires the branch ($branch) to be pushed to origin (HEAD ${head_sha:-?} != origin/$branch ${remote_sha:-missing})"
     exit 2
   fi
+  if [ -n "$(git status --porcelain 2>/dev/null)" ]; then
+    echo "pr-checks: --hosted requires a clean working tree (commit and push uncommitted changes first)"
+    exit 2
+  fi
   cpu_phase check
   if "$LUA" tools/check.lua > "$out/pr-checks-check.txt" 2>&1; then chk=ok; else chk=FAIL; fail=1; fi
   cpu_phase tests
@@ -230,6 +234,11 @@ if [ "$hosted" = 1 ]; then
   fi
   hosted_fallback=""
   run_id=""
+  prior_ids=""
+  if command -v "$GH" >/dev/null 2>&1 || [ -x "$GH" ]; then
+    prior_json=$("$GH" run list --workflow ci.yml --branch "$branch" --limit 20 --json databaseId,headSha 2>/dev/null || echo "[]")
+    prior_ids=$("$PY" -c 'import json,sys; sha=sys.argv[1]; data=json.loads(sys.stdin.read() or "[]"); print(",".join(str(r["databaseId"]) for r in data if r.get("headSha")==sha))' "$head_sha" <<< "$prior_json" 2>/dev/null || true)
+  fi
   if ! command -v "$GH" >/dev/null 2>&1 && [ ! -x "$GH" ]; then
     hosted_fallback="gh not found"
   elif ! "$GH" workflow run ci.yml --ref "$branch" > "$out/pr-checks-hosted-trigger.txt" 2>&1; then
@@ -237,12 +246,12 @@ if [ "$hosted" = 1 ]; then
   else
     deadline=$((SECONDS + h_start_timeout))
     while [ "$SECONDS" -le "$deadline" ]; do
-      runs_json=$("$GH" run list --workflow ci.yml --branch "$branch" --limit 10 --json databaseId,headSha,status 2>"$out/pr-checks-hosted-list.err")
+      runs_json=$("$GH" run list --workflow ci.yml --branch "$branch" --limit 20 --json databaseId,headSha,status 2>"$out/pr-checks-hosted-list.err")
       if [ $? -ne 0 ]; then
         hosted_fallback="gh run list failed"
         break
       fi
-      run_id=$("$PY" -c 'import json,sys; sha=sys.argv[1]; data=json.loads(sys.stdin.read() or "[]"); hits=[str(r["databaseId"]) for r in data if r.get("headSha")==sha]; print(hits[0] if hits else "")' "$head_sha" <<< "$runs_json")
+      run_id=$("$PY" -c 'import json,sys; sha=sys.argv[1]; prior=set(x for x in sys.argv[2].split(",") if x); data=json.loads(sys.stdin.read() or "[]"); hits=[str(r["databaseId"]) for r in data if r.get("headSha")==sha and str(r.get("databaseId")) not in prior]; print(hits[0] if hits else "")' "$head_sha" "$prior_ids" <<< "$runs_json")
       [ -n "$run_id" ] && break
       [ "$SECONDS" -ge "$deadline" ] && break
       sleep "$h_poll"
