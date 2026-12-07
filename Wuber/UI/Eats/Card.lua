@@ -73,7 +73,12 @@ local function buildOn(card)
 	T.Tip(card.tap, WORDS.title)
 	card.mageBtn = T.Pill(card, WORDS.mage, "dark", inner, 36)
 	card.mageBtn:SetScript("OnClick", function() Eats.Safe("card-mage", function()
-		if W.InCombat() then card.note = WORDS.combat else card.note, card.mageOpen = nil, not card.mageOpen end
+		if W.InCombat() then
+			card.note = WORDS.combat
+		else
+			card.note, card.mageOpen = nil, not card.mageOpen
+			if not card.mageOpen then wantMage = false end
+		end
 		Eats.RefreshCard()
 	end) end)
 	card.mageBtn:Hide()
@@ -270,7 +275,7 @@ end
 
 -- open the Mage console on Ride home (called from Settings > Riding > Deliver as a Mage)
 function Eats.OpenMage()
-	if not (type(Eats.IsMage) == "function" and Eats.IsMage()) then return false end
+	if not (type(Eats.IsMage) == "function" and Eats.IsMage() and Eats.IsOn()) then return false end
 	wantMage = true
 	for _, card in ipairs(cards) do card.mageOpen = true end
 	local ui = W.UI

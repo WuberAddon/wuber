@@ -146,6 +146,24 @@ test("eats quick C6: Deliver as a Mage row in Settings Riding for Mage only, nev
 	if mCtl then m:clickOn(mCtl) end
 	w:advance(0.5)
 	ok(not (m.W.UI.state and m.W.UI.state.settingsOpen), "clicking Deliver as a Mage closes Settings")
+	local homeCard
+	for _, f in ipairs(m.frames) do
+		if type(f.wuberEatsCard) == "table" and f.wuberEatsCard.onHome then homeCard = f.wuberEatsCard break end
+	end
+	ok(homeCard and H.visible(homeCard), "Eats card shows on Ride home for Mage with empty bags")
+	ok(homeCard and homeCard.mageOpen == true, "Mage console is open on the card")
+	ok(homeCard and homeCard.conHolder and H.visible(homeCard.conHolder), "Mage console holder is visible")
+	-- closing the console clears mageOpen and wantMage
+	if homeCard and homeCard.mageBtn then m:clickOn(homeCard.mageBtn) end
+	w:advance(0.5)
+	eq(homeCard and homeCard.mageOpen, false, "clicking Deliver as a Mage again closes the console")
+	-- when Eats is off, OpenMage refuses and Settings stays open
+	m.W.Eats.SetOn(false)
+	m.W.UI.OpenSettings("eats")
+	w:advance(0.5)
+	eq(m.W.Eats.OpenMage(), false, "OpenMage returns false when Eats is off")
+	ok(m.W.UI.state and m.W.UI.state.settingsOpen == true, "Settings stays open when Eats is off")
+	m.W.Eats.SetOn(true)
 	-- Never makes the Mage a driver (never in W.drivers, map or counts)
 	eq(m.W.drivers[m.W.Key(MAGE)], nil, "Mage is never in W.drivers")
 	eq(b.W.drivers[b.W.Key(MAGE)], nil, "Mage is never in buyer's W.drivers")
