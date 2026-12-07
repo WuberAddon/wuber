@@ -3861,6 +3861,12 @@ L["plural few: %d customers"] = "%d клиента"
 L["plural few: needs %d clickers"] = "нужно %d помощника"
 L["plural few: %d Mages delivering"] = "%d мага доставляют"
 
+
+-- Eats quick wins (2.6.1)
+L["%s ordered. Open Wuber to answer."] = "%s сделал заказ. Откройте Wuber, чтобы ответить."
+L["Wuber Eats is on."] = "Wuber Eats включён."
+L["Mages deliver conjured water and food to you."] = "Маги доставляют вам сотворённую воду и еду."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (там пока недостаточно людей, чтобы кликнуть по порталу)."
 -- L[" (where you stand)"] = " (где вы стоите)"

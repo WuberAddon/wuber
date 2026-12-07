@@ -3795,6 +3795,12 @@ L["Order again"] = "再次下单"
 L["Quick delivery"] = "送得快"
 L["Friendly Mage"] = "友好的法师"
 
+
+-- Eats quick wins (2.6.1)
+L["%s ordered. Open Wuber to answer."] = "%s 下单了。打开 Wuber 回复。"
+L["Wuber Eats is on."] = "Wuber Eats 已开启。"
+L["Mages deliver conjured water and food to you."] = "法师为你送来造水造食。"
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " （那里还没有足够的人来点击传送门）。"
 -- L[" (where you stand)"] = " （你所站的位置）"

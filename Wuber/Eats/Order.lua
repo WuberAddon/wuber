@@ -11,7 +11,7 @@
 --   Eats.MarkDelivered, Eats.Silent, Eats.SilentText, Eats.StatusText, Eats.OfferText, Eats.RowsText, Eats.Reserved,
 --   Eats.CantReachChoices, Eats.BUYER_WORDS, Eats.ORDER_WORDS
 -- Internals: WORDS, BUYER_KEYS, LIVE, orders, sent, silent, silentN, lastCancelAt, answered, newId, clock, copy, live,
---   isLive, prune, finish, myZone, zoneName, polite, answerUnknown, needStacks, bagCount, haveStock, heardO, heardA, heardD, heardX,
+--   isLive, prune, finish, toast, myZone, zoneName, polite, answerUnknown, needStacks, bagCount, haveStock, heardO, heardA, heardD, heardX,
 --   heardOther, timeoutAnswer, timeoutOrder, eatsOff
 -- Uses: Eats.Core, Eats.Switch, Eats.Items, Eats.Net, Eats.Mage
 -- Later: UI.Eats.Shop (the buyer's list, sheet and status; the Mage's offers), Eats.Handover (MarkDelivered),
@@ -76,7 +76,7 @@ local BUYER_KEYS = { "No answer from this Mage", "Orders aren't getting through 
 	"Add a stack", "Take a stack off", "Order", "Back", "Cancel", "After combat", "You already have an order",
 	"Wait %d s before ordering again", "Too many orders. Try again in a few minutes.",
 	"The game didn't say which zone you're in", "That Mage isn't delivering any more", "Details",
-	"Deliver as a Mage" }
+	"Deliver as a Mage", "Wuber Eats is on.", "Mages deliver conjured water and food to you." }
 Eats.BUYER_WORDS = BUYER_KEYS
 
 local LIVE = { waiting = true, accepted = true }
@@ -132,6 +132,11 @@ local function finish(o, why)
 	o.endedAt = clock()
 	W.Fire("EATS", "ended", o.id, why)
 	W.Fire("EATS", "order")
+end
+
+local function toast(text, kind)
+	local ui = W.UI
+	if type(ui) == "table" and type(ui.Toast) == "function" then ui.Toast(text, kind) end
 end
 
 -- the cancel that goes even while Eats is switching off (Eats.Send refuses then): the same x message, the same outbox
@@ -267,6 +272,7 @@ local function timeoutAnswer(id)
 			if silentN == EATS.SILENT_MAGES then W.Fire("EATS", "silent") end
 		end
 		finish(o, "noanswer")
+		toast(Eats.StatusText(o), "warn")
 	else
 		finish(o, "noanswer") -- (the Mage's offer goes quietly: the buyer's own timer says so on the buyer's side)
 	end
@@ -428,6 +434,8 @@ local function heardO(msg, sender)
 		state = "waiting", at = clock() }
 	W.After(EATS.ANSWER_WAIT, function() Eats.Safe("offer-answer", timeoutAnswer, msg.id) end)
 	W.Print(W.Lf("%s ordered food or water. Open Wuber to answer.", tostring(sender.name)))
+	toast(W.Lf("%s ordered. Open Wuber to answer.", tostring(sender.name)), "advert")
+	if W.Sound then W.Sound("found") end
 	W.Fire("EATS", "offer", msg.id)
 	W.Fire("EATS", "order")
 end
@@ -449,6 +457,7 @@ local function heardA(msg, sender)
 	W.After(Eats.TUNE.orderMax, function() Eats.Safe("order-max", timeoutOrder, o.id) end)
 	W.Fire("EATS", "accepted", o.id)
 	W.Fire("EATS", "order")
+	toast(Eats.StatusText(o), "found")
 end
 
 -- the buyer: declined
@@ -457,6 +466,7 @@ local function heardD(msg, sender)
 	local o = orders[msg.id]
 	if not (o and o.role == "buyer" and o.mage == sender.key and o.state == "waiting") then return end
 	finish(o, DECLINED[msg.why] or "declined")
+	toast(Eats.StatusText(o), "warn")
 end
 
 -- either side: cancelled by the other one

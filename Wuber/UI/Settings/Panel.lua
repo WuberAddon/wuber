@@ -766,8 +766,8 @@ function UI.OpenSettings(where)
 	if st.find then st.find.box:SetText("") FindMod.paint("") end
 	st.view = "home"
 	UI.UpdateSettings()
-	-- "drive": the Driving section; "bell": its alert character row; a section key: that section
-	local key = (where == "drive" or where == "bell") and "driving" or S(where)
+	-- "drive": the Driving section; "bell": its alert character row; "eats": the Wuber Eats row in Riding; a section key: that section
+	local key = (where == "drive" or where == "bell") and "driving" or (where == "eats" and "riding") or S(where)
 	local shown = false
 	for _, r in ipairs(Mod.sectionRanges()) do
 		if r.key == key then shown = true end
@@ -775,15 +775,15 @@ function UI.OpenSettings(where)
 	if shown then
 		Mod.openSection(key, true)
 	end
-	local function bellScroll()
-		st.bellUntil = (N(GetTime()) or 0) + 5
-		local y = (st.frameTop and st.frameTop[st.driveAdv] or st.driveTop or 0) + (st.bellY or 0)
-		st.scrollTarget = math.max(st.scrollMin or 0, math.min(st.scrollMax or 0, y - 8))
-		st.scroll = st.scrollTarget
+	local function rowScroll()
+		if where == "bell" then st.bellUntil = (N(GetTime()) or 0) + 5 end
+		local y = where == "bell" and ((st.frameTop and st.frameTop[st.driveAdv] or st.driveTop or 0) + (st.bellY or 0))
+			or ((st.frameTop and st.frameTop[st.riding] or 0) + (st.eatsY or 0))
+		st.scrollTarget = math.max(st.scrollMin or 0, math.min(st.scrollMax or 0, y - 8)); st.scroll = st.scrollTarget
 		st.content:ClearAllPoints()
 		st.content:SetPoint("TOPLEFT", st.clip, "TOPLEFT", 0, st.scroll)
 	end
-	if shown and where == "bell" then bellScroll() end
+	if shown and (where == "bell" or where == "eats") then rowScroll() end
 	ui.animUntil = (N(GetTime()) or 0) + 0.3
 	if UI.SyncSecure then UI.SyncSecure() end
 	W.Fire("PAGE")
@@ -798,7 +798,7 @@ function UI.OpenSettings(where)
 	coverSoon(ui)
 	-- the page layout (wide window) puts the section back to its top: scroll to the row again
 	UI.Refresh(true)
-	if shown and where == "bell" then bellScroll() end
+	if shown and (where == "bell" or where == "eats") then rowScroll() end
 	return true
 end
 

@@ -3804,6 +3804,12 @@ L["Order again"] = "Pedir de novo"
 L["Quick delivery"] = "Entrega rápida"
 L["Friendly Mage"] = "Mago simpático"
 
+
+-- Eats quick wins (2.6.1)
+L["%s ordered. Open Wuber to answer."] = "%s fez um pedido. Abra o Wuber para responder."
+L["Wuber Eats is on."] = "Wuber Eats está ativado."
+L["Mages deliver conjured water and food to you."] = "Magos entregam água e comida conjuradas para você."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (ainda não há gente suficiente lá para clicar no portal)."
 -- L[" (where you stand)"] = " (onde você está)"
