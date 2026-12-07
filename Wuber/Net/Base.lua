@@ -14,7 +14,7 @@
 --   rememberSeen, rideId, seenList, whisperedRecently, junkReply, lateHandler, netHandler; hook slot
 --   onJoined (set by Net.Beacons); accessor resetJoinTry
 -- Uses: (none)
--- Later: Net.Portal, Net.Raincheck, Net.Bounty, Drive.Rank (their `heard`, for kinds G, V, W, L), Net.Outreach
+-- Later: Net.Portal, Net.Raincheck, Net.Bounty, Drive.Rank, Drive.ScrollHop (their `heard`, for kinds G, V, W, L, J), Net.Outreach
 --   (W.ChannelBase: the game's channel names in every language)
 -- Events: listens (none); fires NETWORK
 -- Standalone: no
@@ -139,6 +139,7 @@ W.NetKind("V", {}, lateHandler("Net.Raincheck"))      -- raincheck (both ways)
 W.NetKind("W", { channel = true, whisperToo = true }, lateHandler("Net.Bounty")) -- want-to-go bounty
 W.NetKind("L", {}, lateHandler("Drive.Rank"))         -- 2.4: landed, the rider's own arrival report (rider -> driver; an older Wuber drops it)
 W.NetKind("Y", {}, lateHandler("Drive.Queue"))        -- summon accepted report (rider -> driver; an older Wuber drops it)
+W.NetKind("J", {}, lateHandler("Drive.ScrollHop"))    -- 2.6.1: Scroll of Liminal Passage hop ask/accept/decline (Wuber-to-Wuber only)
 -- S stages on the wire; "waiting" (an older word for portal) is sent as "portal"
 local STAGES = { invited = true, summoning = true, portal = true, arrived = true, paid = true, done = true }
 local STAGE_ALIAS = { waiting = "portal" }

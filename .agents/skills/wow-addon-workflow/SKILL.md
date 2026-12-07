@@ -60,6 +60,7 @@ Roles are named, not tools: lead, builder, test runner, reviewer. See ROLES.md. 
 4. **Reviewer**, someone who did not build the change, reads the diff (code, screens, a new-player read, security) and lists findings, each marked "proven" (with the failing test) or "not proven / to prove it:". Nobody marks their own homework.
 5. **Lead** judges real failures, merges group by group with a quick check after each merge, then the finish: the fast gate locally before the pull request (the hosted checks run the full suite on every pull request; if main goes red, fixing it comes first, before anything else is merged), one layout run, the regenerated map if headers changed, and a short summary (what changed, what is proven, what is not).
 Keep the whole round short: about 20 to 45 minutes, not hours.
+- **Handle failed rounds gracefully:** When a pull request fails a review or CI round on clear, small new findings, fix them cleanly and carry on rather than halting. Only split or pause a pull request if the exact same failure repeats twice or the change is genuinely tangled.
 
 ## 5. In-game proof (lab/ and the maintainer)
 - `lab/` is a separate dev-only addon (the main addon never mentions it): login checks, a guided test run with Yes/No prompts only where a human must judge, a passive mode that checks real play, and a photo tour of every screen with demo data (never sent, never saved).
