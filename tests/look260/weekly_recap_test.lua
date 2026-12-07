@@ -359,3 +359,178 @@ test("weekly recap 12: no free room beside Wuber's windows: the pop-up waits, Sh
 	eq(#w.errors, 0, "no Lua errors")
 	T.clean(w)
 end)
+
+test("weekly recap 13 (B2): 2.5.3 catch-up stamps 0 so old medals never show as earned this week", function()
+	local rides = {}
+	for i = 1, 30 do
+		local day = ((i - 1) % 20) + 1
+		local dest = i == 1 and "Undercity" or "Ratchet"
+		rides[#rides + 1] = { at = at(2026, 10, day, 12), dest = dest, driver = "Mia Runner", driverKey = "mia runner", price = 5000 }
+	end
+	local oct1 = rides[1].at
+	local saved253 = {
+		Wuber = {
+			coach = true, newsSeen = "9.9.9", weeklyRecap = false, progressReady = true, tierSeen = 3,
+			rides = rides,
+			milestones = { first = oct1, rides5 = oct1, rides10 = oct1, rides25 = oct1, tier1 = oct1, tier2 = oct1, tier3 = oct1 },
+		},
+	}
+	local w = T.newWorld()
+	local r = T.rider(w, T.TESTCHAR, { saved = saved253 })
+	T.settle(w)
+	-- caught-up medals are earned, stamped 0
+	eq(r.W.db.milestones.streak3, 0, "caught-up streak3 stamped 0")
+	eq(r.W.db.milestones.city, 0, "caught-up city stamped 0")
+	eq(r.W.db.milestones.town, 0, "caught-up town stamped 0")
+	-- this week's card: Medals earned must be absent
+	local M = mod(r)
+	ok(M.Show("this"), "this week opens")
+	local joined = table.concat(lineTexts(r), " | ")
+	eq(joined:find("Medals earned", 1, true), nil, "no Medals earned on this week's card: " .. joined)
+	M.Hide()
+	-- a medal earned by a real ride this week still shows
+	r.W.AddTrip({ at = at(2026, 11, 17, 19), dest = "Scarlet Monastery", driver = "Mia Runner", driverKey = "mia runner", price = 5000 })
+	r.W.CheckMilestones()
+	ok(M.Show("this"), "this week opens after a real ride")
+	local lines = lineTexts(r)
+	ok(has(lines, "Medals earned: First Dungeon"), "real new medal shows: " .. T.list(lines, " | "))
+	eq(#w.errors, 0, "no Lua errors")
+	T.clean(w)
+end)
+
+test("weekly recap 14 (B2): 2.6.1 one-time repair zeroes 2.6.0 login-stamped medals, keeps real ride and click medals, runs once", function()
+	local rides = {}
+	for i = 1, 29 do
+		local day = ((i - 1) % 20) + 1
+		local dest = i == 1 and "Undercity" or "Ratchet"
+		rides[#rides + 1] = { at = at(2026, 10, day, 12), dest = dest, driver = "Mia Runner", driverKey = "mia runner", price = 5000 }
+	end
+	local realRideAt = at(2026, 11, 16, 14, 0)
+	rides[#rides + 1] = { at = realRideAt, dest = "Scarlet Monastery", driver = "Mia Runner", driverKey = "mia runner", price = 5000 }
+	local loginStamp = at(2026, 11, 16, 10, 0) -- 4 hours before the Monday ride: the 2.6.0 update login
+	local clickStamp = at(2026, 11, 16, 15, 0) -- a real clicker medal (not from a ride)
+	local oct1 = rides[1].at
+	local db260 = {
+		coach = true, newsSeen = "9.9.9", weeklyRecap = false, progressReady = true, tierSeen = 3,
+		milestonesFor = "2.6.0",
+		rides = rides,
+		clicker = { n = 1, via = {} },
+		milestones = {
+			first = oct1, rides5 = oct1, rides10 = oct1, rides25 = oct1, tier1 = oct1, tier2 = oct1, tier3 = oct1,
+			streak3 = loginStamp, city = loginStamp, town = loginStamp,
+			dungeon = realRideAt + 1,
+			click1 = clickStamp,
+		},
+	}
+	local w = T.newWorld()
+	local r = T.rider(w, T.TESTCHAR, { saved = { Wuber = db260 } })
+	T.settle(w)
+	eq(r.W.db.milestones.streak3, 0, "repaired streak3 to 0")
+	eq(r.W.db.milestones.city, 0, "repaired city to 0")
+	eq(r.W.db.milestones.town, 0, "repaired town to 0")
+	eq(r.W.db.milestones.dungeon, realRideAt + 1, "real ride medal kept its date")
+	eq(r.W.db.milestones.click1, clickStamp, "clicker medal kept its date")
+	eq(r.W.db.milestones.first, oct1, "old ride medal kept its date")
+	local M = mod(r)
+	ok(M.Show("this"), "this week opens")
+	local lines = lineTexts(r)
+	ok(has(lines, "Medals earned: First Dungeon, First Click"), "only real medals this week: " .. T.list(lines, " | "))
+	-- second load: repair runs once (a second load changes nothing)
+	local savedAfter = r.W.db
+	savedAfter.milestones.loyal = at(2026, 11, 16, 16, 0) -- synthetic stamp after repair marker is set
+	T.clean(w)
+	local w2 = T.newWorld()
+	local r2 = T.rider(w2, T.TESTCHAR, { saved = { Wuber = savedAfter } })
+	T.settle(w2)
+	eq(r2.W.db.milestones.loyal, at(2026, 11, 16, 16, 0), "second load changes nothing (repair ran once)")
+	eq(#w2.errors, 0, "no Lua errors")
+	T.clean(w2)
+end)
+
+test("weekly recap 15 (B5): Monday pop-up, Trips -> Show my week -> Got it, then reload: no second pop-up", function()
+	local w, r = world()
+	w:advance(8)
+	ok(cardUp(r), "Monday pop-up shows")
+	local c = mod(r).Card()
+	eq(c.title:GetText(), "Your week on Wuber", "last week's pop-up is up")
+	r.W.UI.Toggle(true)
+	w:advance(3)
+	r.W.UI.SelectTab("Trips")
+	w:advance(1)
+	local tr = r.W.UI.trips
+	tr.scrollTarget = tr.scrollMax or 0
+	w:advance(1)
+	r:scrollIntoView(tr.week)
+	w:advance(0.3)
+	r:clickOn(tr.week)
+	w:advance(1)
+	ok(cardUp(r), "Show my week keeps the card open")
+	eq(c.title:GetText(), "This week so far", "switched to this week")
+	r:clickOn(c.got)
+	w:advance(1)
+	ok(not cardUp(r), "Got it closes it")
+	eq(r.W.db.weekly and r.W.db.weekly.seen, THIS, "pop-up week marked seen")
+	local savedAfter = r.W.db
+	eq(#w.errors, 0, "no Lua errors")
+	T.clean(w)
+	-- reload: the pop-up must not come back
+	local w2 = T.newWorld()
+	local r2 = T.rider(w2, T.TESTCHAR, { saved = { Wuber = savedAfter } })
+	T.settle(w2)
+	w2:advance(10)
+	ok(not cardUp(r2), "reload: no second pop-up")
+	eq(mod(r2).Due(), nil, "not due again")
+	eq(#w2.errors, 0, "no Lua errors")
+	T.clean(w2)
+end)
+
+test("weekly recap 16 (B2 fix): Trips tab milestone tooltip says Earned. (not 1 Jan / 31 Dec) when stamped 0", function()
+	local w, r = world({ weeklyRecap = false, advanced = true, milestonesFor = "2.6.0", milestonesRepaired = "2.6.1" })
+	r.W.db.milestones.streak3 = 0
+	r.W.UI.Toggle(true)
+	w:advance(3)
+	r.W.UI.SelectTab("Trips")
+	w:advance(1)
+	local cell
+	for _, c in ipairs(r.W.UI.trips.cells or {}) do
+		if c.m and c.m.id == "streak3" then cell = c; break end
+	end
+	ok(cell ~= nil and cell.earned == true, "streak3 tile exists and is earned")
+	if not cell then T.clean(w) return end
+	ok(cell.wuberTip and type(cell.wuberTip.text) == "function", "tile has tooltip text fn")
+	local body = tostring(cell.wuberTip.text(cell) or "")
+	ok(body:find("Earned.", 1, true) ~= nil, "tooltip says Earned.: " .. body)
+	eq(body:find("Earned on", 1, true), nil, "tooltip has no bogus date: " .. body)
+	eq(#w.errors, 0, "no Lua errors")
+	T.clean(w)
+end)
+
+test("weekly recap 17 (B5 fix): Show my week before Monday pop-up has shown does not suppress the unseen pop-up", function()
+	local w, r = world(nil, { before = function(_, r0) r0.player.instance = "party" end })
+	w:advance(10)
+	ok(not cardUp(r), "held inside an instance; Monday pop-up has not shown yet")
+	r.W.UI.Toggle(true)
+	w:advance(3)
+	r.W.UI.SelectTab("Trips")
+	w:advance(1)
+	local tr = r.W.UI.trips
+	tr.scrollTarget = tr.scrollMax or 0
+	w:advance(1)
+	r:scrollIntoView(tr.week)
+	w:advance(0.3)
+	r:clickOn(tr.week)
+	w:advance(1)
+	ok(cardUp(r), "Show my week opens")
+	local c = mod(r).Card()
+	r:clickOn(c.got)
+	w:advance(1)
+	ok(not cardUp(r), "Got it closes it")
+	eq(r.W.db.weekly and r.W.db.weekly.seen, nil, "unseen Monday pop-up was not marked seen")
+	r.W.UI.Toggle(false)
+	r.player.instance = nil
+	w:advance(25)
+	ok(cardUp(r), "Monday pop-up still shows once out of the instance")
+	eq(mod(r).Card().title:GetText(), "Your week on Wuber", "it is last week's pop-up")
+	eq(#w.errors, 0, "no Lua errors")
+	T.clean(w)
+end)

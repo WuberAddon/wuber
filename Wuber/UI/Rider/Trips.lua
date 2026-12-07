@@ -70,7 +70,7 @@ end
 
 local function day(at)
 	at = N(at)
-	if not at or type(date) ~= "function" then return nil end
+	if not at or at <= 0 or type(date) ~= "function" then return nil end
 	local shownDate = W.Locale and W.Locale.ShortDate and W.Locale.ShortDate(at)
 	if shownDate then return shownDate end
 	local ok, text = pcall(date, "%d %b", at)

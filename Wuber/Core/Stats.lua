@@ -331,12 +331,12 @@ end
 -- Marks newly earned milestones (W.db.milestones[id] = time()) and a new level
 -- ("tier<n>"). Fires ONE "MILESTONE" event per call: (mainId, ids) - mainId is the level-up
 -- if there is one, else the first milestone; ids lists every new one. silent: mark only,
--- no event (the first load backfill). Returns the list of new ids.
+-- no event, stamped 0 (date unknown: the first load backfill). Returns the list of new ids.
 function W.CheckMilestones(silent)
 	local db = W.db or W.InitDB()
 	local s = W.Stats()
 	local stamp = 0
-	if type(time) == "function" then
+	if not silent and type(time) == "function" then
 		local ok, v = pcall(time)
 		if ok and type(v) == "number" then stamp = v end
 	end

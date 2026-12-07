@@ -378,8 +378,9 @@ W.DEFAULTS = {
 	favs = {},              -- favourite drivers: favs[driverKey] = true (W.ToggleFav)
 	watch = {},             -- "tell me when a driver to X comes online": watch[destKey] = true
 	hidden = {},            -- hidden drivers: hidden[driverKey] = true (W.HideDriver)
-	milestones = {},        -- earned milestones: milestones[id] = time() (W.CheckMilestones)
+	milestones = {},        -- earned milestones: milestones[id] = time() (0 when backfilled) (W.CheckMilestones)
 	milestonesFor = nil,    -- (2.6.0) "2.6.0" once the milestones old trips earned were marked silently (W.InitDB)
+	milestonesRepaired = nil, -- (2.6.1) "2.6.1" once 2.6.0 login-stamped medals were repaired (W.InitDB)
 	clicker = nil,          -- (2.6.0) { n = portal clicks, via = { [warlockKey] = time() } }: the Clicker medals (W.AddClick)
 	toastAt = {},           -- toast rate limits: toastAt[what] = time() of the last one
 	coach = false,          -- true once the first-open coach marks were seen or skipped
@@ -452,6 +453,37 @@ local function totalsUsable(t)
 	return type(t) == "table" and type(t.drivers) == "table" and type(t.places) == "table"
 end
 
+-- (2.6.1) One-time repair for profiles that ran 2.6.0's catch-up (which stamped old medals with the login clock):
+-- a medal's date becomes 0 (earned, date unknown) when no saved paid ride ended shortly before it. Clicker medals
+-- (earned by portal clicks, not rides) and medals older than the 100-ride history cap are left untouched.
+local CLICK_MEDALS = { click1 = true, click10 = true, click50 = true }
+local function repairMilestoneStamps(db)
+	local rides = type(db.rides) == "table" and db.rides or {}
+	local capped, oldestAt = #rides >= 100, nil
+	for i = 1, #rides do
+		local at = type(rides[i]) == "table" and tonumber(rides[i].at) or nil
+		if at and (not oldestAt or at < oldestAt) then oldestAt = at end
+	end
+	for id, stamp in pairs(db.milestones) do
+		if type(stamp) == "number" and stamp > 0 and not CLICK_MEDALS[id] then
+			if not (capped and oldestAt and stamp < oldestAt) then
+				local nearRide = false
+				for i = 1, #rides do
+					local t = rides[i]
+					if type(t) == "table" and not t.unpaid then
+						local at = tonumber(t.at)
+						if at and stamp >= at - 60 and stamp <= at + 300 then
+							nearRide = true
+							break
+						end
+					end
+				end
+				if not nearRide then db.milestones[id] = 0 end
+			end
+		end
+	end
+end
+
 function W.InitDB()
 	if type(WuberDB) ~= "table" then WuberDB = {} end
 	local db = WuberDB
@@ -494,9 +526,14 @@ function W.InitDB()
 	-- (2.6.0) the first load with the streak, place and clicker milestones: the ones old trips already earned are
 	-- marked once, silently (no card, no toast, no sound), so an update never brings a flood of celebrations; a
 	-- milestone earned after this is celebrated as usual. Nothing else in the saved data changes.
-	if db.milestonesFor ~= "2.6.0" then
+	local had260 = db.milestonesFor == "2.6.0"
+	if not had260 then
 		db.milestonesFor = "2.6.0"
 		if W.CheckMilestones then W.CheckMilestones(true) end
+	end
+	if db.milestonesRepaired ~= "2.6.1" then
+		if had260 then repairMilestoneStamps(db) end
+		db.milestonesRepaired = "2.6.1"
 	end
 	return db
 end

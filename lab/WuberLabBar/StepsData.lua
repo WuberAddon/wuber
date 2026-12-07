@@ -16,6 +16,9 @@ WuberLabBarSteps = {
 		{ k = "s", n = 33, t = "Needs a second account riding. On your Warlock: accept that rider's request and summon them. The Drive page no longer counts them as \"looking for a ride\"." },
 		{ k = "h", t = "Your week on Wuber" },
 		-- [04]
+		{ k = "s", n = 41, t = "On a character that had Wuber rides before 2.6.0: Trips, then \"Show my week\". \"Medals earned\" lists no medal you did not earn this week." },
+		{ k = "s", n = 42, t = "Same character: open the Trophy shelf. Medals earned before 2.6.0 say \"Earned.\" without the day you updated." },
+		{ k = "s", n = 43, t = "Only if the weekly pop-up showed at this login: open Trips, press \"Show my week\", then \"Got it\". /reload: the pop-up does not come back." },
 		{ k = "h", t = "Lab bar" },
 		-- [05]
 		{ k = "s", n = 51, t = "Any character: type /labbar to hide the bar, take a screenshot, type /labbar again. The bar comes back fully visible." },
