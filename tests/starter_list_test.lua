@@ -241,3 +241,28 @@ test("starter list: WhisperRound core skips pure seeds, full whispers up to 2", 
 	eq(pureAsked, 2, "exactly 2 pure seeds whispered in full round")
 	clean(w)
 end)
+
+test("starter list: pure seeds preserve SeedList order instead of sorting alphabetically", function()
+	local w = newWorld({ realm = "CAMWOW US2 Realm 1 PvP" })
+	local r = w:addClient(TESTCHAR, {
+		spot = "Orgrimmar",
+		class = "MAGE",
+		realm = "CAMWOW US2 Realm 1 PvP",
+		allowMissing = true,
+		seeds = {
+			["US-PvP"] = {
+				"Zebra Lock", "Yankee Lock", "Xray Lock", "Whiskey Lock",
+				"Victor Lock", "Uniform Lock", "Tango Lock", "Sierra Lock",
+				"Alpha Lock", "Bravo Lock",
+			},
+		},
+	})
+	local kd = r.W.KnownDrivers()
+	eq(#kd, 8, "kept 8 pure seeds")
+	eq(kd[1].key, "zebra lock", "first seed in SeedList stays first")
+	eq(kd[8].key, "sierra lock", "8th seed in SeedList stays 8th")
+	for _, e in ipairs(kd) do
+		ok(e.key ~= "alpha lock" and e.key ~= "bravo lock", "later seeds trimmed even if alphabetically earlier")
+	end
+	clean(w)
+end)

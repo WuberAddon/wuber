@@ -212,11 +212,12 @@ function W.KnownDrivers()
 		if not e.addr then e.addr = address(addr) end
 	end
 	-- the seeds of our ruleset (W.SEEDS; the founders first on theirs); none when unknown
-	for _, sname in ipairs(W.SeedList()) do
+	for i, sname in ipairs(W.SeedList()) do
 		local e = entry(sname, true)
 		if e then
 			if W.CREATOR[e.key] then e.founder = true else e.seed = true end
 			if not e.name then e.name = goodName(sname) end
+			if not e.seedOrder then e.seedOrder = i end
 		end
 	end
 	for key, on in pairs(db().favs) do
@@ -264,6 +265,7 @@ function W.KnownDrivers()
 		if ra ~= rb then return ra < rb end
 		local sa, sb = num(a.seen) or 0, num(b.seen) or 0
 		if sa ~= sb then return sa > sb end
+		if ra == 4 then return (a.seedOrder or 0) < (b.seedOrder or 0) end
 		return a.key < b.key
 	end)
 	local seeds, kept = 0, {}
