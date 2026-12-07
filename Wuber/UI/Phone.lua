@@ -526,6 +526,7 @@ function Mod.pillWords(rv)
 	local step
 	local g = type(rv.raw) == "table" and rv.raw.ritual
 	local tapped, need = type(g) == "table" and N(g.tapped), type(g) == "table" and N(g.need)
+	if type(g) == "table" and g.phase == "s" and need then tapped = need end
 	local counted = tapped and need and need >= 1
 	if counted and tapped < need and (state == "Summoning" or state == "Portal open") then state = "Portal opening" end
 	if state == "Portal open" or state == "Portal opening" then
