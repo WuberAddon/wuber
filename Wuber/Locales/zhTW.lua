@@ -3718,6 +3718,8 @@ L["Fee: %s"] = "費用：%s"
 -- Eats/Handover.lua
 L["Right-click %s's portrait, then Trade."] = "右鍵點擊%s的頭像，然後選擇交易。"
 L["Type %s"] = "輸入 %s"
+L["Check the trade: %s needs level %d."] = "請檢查交易：%s需要%d級。"
+L["You ordered %s."] = "你點的是%s。"
 
 -- Eats/Track.lua
 L["Position not shared by the game here"] = "遊戲在這裡不提供位置"

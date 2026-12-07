@@ -48,6 +48,8 @@ WuberLabBarSteps = {
 		{ k = "s", n = 133, t = "Change your fee, and have the buyer order within a minute: the buyer's strip and your offer show the same fee." },
 		{ k = "h", t = "Wuber Eats: the trade" },
 		-- [14]
+		{ k = "s", n = 141, t = "Needs a Mage on another account. With an accepted order and a trade open with that Mage (shows while the order is accepted): order one stack of water. When the Mage puts in the water you ordered, the row ticks on the Mage's console and no warning shows on your card." },
+		{ k = "s", n = 142, t = "Same (needs a Mage on another account), but the Mage puts in a different water: no tick, and one line under the fee says to check the trade. Nothing is blocked." },
 		{ k = "h", t = "Scroll of Liminal Passage" },
 		-- [16]
 		{ k = "s", n = 161, t = "Any character: on the Lab bar open Game facts and press \"Scroll facts\". If it says \"press again\", wait five seconds and press it once more." },

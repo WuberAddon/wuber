@@ -3718,6 +3718,8 @@ L["Fee: %s"] = "요금: %s"
 -- Eats/Handover.lua
 L["Right-click %s's portrait, then Trade."] = "%s의 초상화를 오른쪽 클릭한 뒤 거래를 누르십시오."
 L["Type %s"] = "%s 입력하십시오"
+L["Check the trade: %s needs level %d."] = "거래 확인: %s에는 %d레벨이 필요합니다."
+L["You ordered %s."] = "주문한 물품: %s."
 
 -- Eats/Track.lua
 L["Position not shared by the game here"] = "이곳에서는 게임이 위치를 알려주지 않습니다"

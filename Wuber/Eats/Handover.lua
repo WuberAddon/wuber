@@ -13,11 +13,11 @@
 --   builds only (design U6, Eats.TradeOpenable: Eats.PROVEN_BUILDS or W.IsProven("trade-open"), never when blocked).
 --   A small tally in WuberDB.eats (counts only: no names, no positions, no ids). Eats never calls W.AddTrip: an order
 --   is not a ride.
--- API: Eats.PROVEN_BUILDS, Eats.TradeOpenable, Eats.ByHandText, Eats.TradeTicks, Eats.GotIt, Eats.Refused,
---   Eats.ClearRefused, Eats.Seen, Eats.Rate, Eats.Rated, Eats.Tally, Eats.TAGS
+-- API: Eats.PROVEN_BUILDS, Eats.TradeOpenable, Eats.ByHandText, Eats.TradeTicks, Eats.TradeWarning, Eats.ActiveOrder,
+--   Eats.GotIt, Eats.Refused, Eats.ClearRefused, Eats.Seen, Eats.Rate, Eats.Rated, Eats.Tally, Eats.TAGS
 -- Internals: REFUSALS, watch, seen, rated, refused, verified, pending, clock, tally, bump, mine, conjured, partner,
---   orderWith, onShow, goods, onGoods, prove, onInfo, check, onClosed, onBags, onError, refusedOrder, proveBuyer,
---   proveMage, heardG, heardT, slotKind
+--   targetKey, orderWith, onShow, goods, onGoods, onAccept, prove, onInfo, check, onClosed, onBags, onError,
+--   refusedOrder, proveBuyer, proveMage, heardG, heardT, slotItem
 -- Uses: Eats.Core, Eats.Switch, Eats.Items, Eats.Net, Eats.Order
 -- Later: UI.Eats.Handover (the Mage's hand-over on the console, the buyer's strip and the stars), Eats.Titles (reads
 --   Eats.Tally().verified)
@@ -47,7 +47,7 @@ local REFUSALS = { "ERR_TRADE_BAG_FULL", "ERR_TRADE_TARGET_BAG_FULL", "ERR_TRADE
 	"ERR_TRADE_TARGET_MAX_COUNT_EXCEEDED", "ERR_TRADE_BOUND_ITEM", "ERR_TRADE_QUEST_ITEM", "ERR_TRADE_TEMP_ENCHANT_BOUND",
 	"ERR_TRADE_NOT_ON_TAPLIST", "ERR_TRADE_WRONG_REALM", "ERR_TRADE_TARGET_DEAD" }
 
-local watch = nil    -- the trade window with an order's other party: { id, role, before, goods, complete, closedAt }
+local watch = nil    -- the trade window with an order's other party: { id, role, before, goods, mine, theirs, complete, closedAt }
                      -- (goods: the Mage's side of the window last read as holding something (true), empty (false) or
                      -- not readable (nil); session only)
 local seen = {}      -- id -> "trade" | "buyer": this client saw the delivery (session only)
@@ -165,6 +165,15 @@ local function onGoods()
 	if wt and not wt.closedAt then wt.goods = goods(wt.role) end
 end
 
+local function onAccept(mine, theirs)
+	local wt = watch
+	if wt and not wt.closedAt then
+		wt.mine = W.Num(mine) or 0
+		wt.theirs = W.Num(theirs) or 0
+		wt.goods = goods(wt.role)
+	end
+end
+
 -- the buyer saw it arrive: delivered on this side, and the Mage is told (g)
 local function proveBuyer(id, how)
 	local o = Eats.Order(id)
@@ -210,7 +219,8 @@ local function onInfo(a, b)
 	if wt.closedAt then prove(wt) end
 end
 
--- after the window closed: the conjured count moved the right way = the delivery (the extra check)
+-- after the window closed: the conjured count moved the right way = the delivery (the extra check),
+-- only after both sides pressed Accept (TRADE_ACCEPT_UPDATE) so a cancelled trade + drinking never counts
 local function check()
 	local wt = watch
 	if not (wt and wt.closedAt) then return end
@@ -218,6 +228,7 @@ local function check()
 		watch = nil
 		return
 	end
+	if not (wt.mine == 1 and wt.theirs == 1) then return end
 	local now = conjured()
 	if not (now and wt.before) then return end
 	local was, is = wt.before.water + wt.before.food, now.water + now.food
@@ -241,57 +252,151 @@ local function onClosed()
 	end
 end
 
--- one trade slot's kind ("water" | "food") from the link's item id, else the name; nil (empty or not conjured);
--- error when the read itself fails (the caller then ticks nothing)
-local function slotKind(slot)
-	local name, _, count = GetTradePlayerItemInfo(slot)
-	name = W.Plain(name)
-	if name == nil then return nil end
-	local f = W.Plain(rawget(_G, "GetTradePlayerItemLink"))
-	if type(f) == "function" then
-		local ok, link = pcall(f, slot)
+-- one trade slot's conjured kind ("water" | "food"), item id and count from the link's item id, else the name;
+-- nil when empty or not conjured; raises when the read itself fails or returns a secret value
+local function slotItem(slot, infoFn, linkFn)
+	local rawName, _, count = infoFn(slot)
+	if rawName == nil then return nil end
+	local name = W.Plain(rawName)
+	if name == nil then error("secret") end
+	count = W.Num(count) or 0
+	if type(linkFn) == "function" then
+		local ok, link = pcall(linkFn, slot)
 		link = ok and W.Plain(link) or nil
 		local id = type(link) == "string" and tonumber(link:match("item:(%d+)")) or nil
 		local kind = id and Eats.IsConjured(id)
-		if kind then return kind end
+		if kind then return kind, id, count end
 	end
 	if type(name) ~= "string" then return nil end
 	for kind, ids in pairs(Eats.ITEMS) do
 		for _, id in ipairs(ids) do
-			if Eats.ItemName(id) == name then return kind end
+			if Eats.ItemName(id) == name then return kind, id, count end
 		end
 	end
 	return nil
 end
 
 -- Eats.TradeTicks(id) -> one true / false per ordered row while the Mage's trade window with that order's buyer is open
--- (true: the stacks of that kind in the window cover the row), or nil (no window, not the Mage's, or nothing readable)
+-- (true: the stacks of 20 in the window cover the row, matching exact id for ranked rows), or nil (unreadable/closed)
 function Eats.TradeTicks(id)
 	local wt = watch
 	if not (wt and wt.id == id and wt.role == "mage" and not wt.closedAt) then return nil end
 	local o = Eats.Order(id)
 	if not o then return nil end
-	local have = { water = 0, food = 0 }
+	local stackSize = tonumber(Eats.TUNE.stackSize) or 20
+	local haveKind, haveId = { water = 0, food = 0 }, {}
 	local ok = pcall(function()
-		if type(GetTradePlayerItemInfo) ~= "function" then error("no read") end
+		local infoFn = W.Plain(rawget(_G, "GetTradePlayerItemInfo"))
+		if type(infoFn) ~= "function" then error("no read") end
+		local linkFn = W.Plain(rawget(_G, "GetTradePlayerItemLink"))
 		for slot = 1, Eats.EATS.MAX_STACKS do
-			local kind = slotKind(slot)
-			if kind then have[kind] = have[kind] + 1 end
+			local kind, itemId, count = slotItem(slot, infoFn, linkFn)
+			if kind and count > 0 then
+				haveKind[kind] = haveKind[kind] + count
+				if itemId then haveId[itemId] = (haveId[itemId] or 0) + count end
+			end
 		end
 	end)
 	if not ok then return nil end
 	local out = {}
 	for i, r in ipairs(o.rows or {}) do
-		local kind = (r.item == "w" and "water") or (r.item == "f" and "food") or Eats.IsConjured(r.item)
-		local n = tonumber(r.stacks) or 0
-		if kind and have[kind] >= n then
-			out[i] = true
-			have[kind] = have[kind] - n
+		local need = (tonumber(r.stacks) or 0) * stackSize
+		if type(r.item) == "number" then
+			local kind = Eats.IsConjured(r.item)
+			if kind and (haveId[r.item] or 0) >= need then
+				out[i] = true
+				haveId[r.item] = haveId[r.item] - need
+				haveKind[kind] = haveKind[kind] - need
+			else
+				out[i] = false
+			end
 		else
-			out[i] = false
+			local kind = (r.item == "w" and "water") or (r.item == "f" and "food")
+			if kind and haveKind[kind] >= need then
+				out[i] = true
+				haveKind[kind] = haveKind[kind] - need
+			else
+				out[i] = false
+			end
 		end
 	end
 	return out
+end
+
+-- Eats.TradeWarning(id) -> one warning line for the buyer while the trade with their Mage is open and holds conjured
+-- water or food they did not order or cannot use at their level; nil when fine, closed, or unreadable
+function Eats.TradeWarning(id)
+	local wt = watch
+	if not (wt and wt.id == id and wt.role == "buyer" and not wt.closedAt) then return nil end
+	local o = Eats.Order(id)
+	if not (o and o.role == "buyer" and o.state == "accepted") then return nil end
+	local items = {}
+	local ok = pcall(function()
+		local infoFn = W.Plain(rawget(_G, "GetTradeTargetItemInfo"))
+		if type(infoFn) ~= "function" then error("no read") end
+		local linkFn = W.Plain(rawget(_G, "GetTradeTargetItemLink"))
+		for slot = 1, Eats.EATS.MAX_STACKS do
+			local kind, itemId = slotItem(slot, infoFn, linkFn)
+			if kind and itemId then items[#items + 1] = { id = itemId, kind = kind } end
+		end
+	end)
+	if not ok or #items == 0 then return nil end
+	local myLv = Eats.MyLevel()
+	for _, it in ipairs(items) do
+		local reqLv = Eats.MinLevel(it.id)
+		local tooHigh = myLv and reqLv and reqLv > myLv
+		local matched, sameKindOrderedId = false, nil
+		for _, r in ipairs(o.rows or {}) do
+			if r.item == it.id or (r.item == "w" and it.kind == "water") or (r.item == "f" and it.kind == "food") then
+				matched = true
+			end
+			if type(r.item) == "number" and Eats.IsConjured(r.item) == it.kind and not sameKindOrderedId then
+				sameKindOrderedId = r.item
+			end
+		end
+		if tooHigh or not matched then
+			local parts = {}
+			if tooHigh then
+				parts[#parts + 1] = W.Lf("Check the trade: %s needs level %d.", Eats.ItemName(it.id), reqLv) -- drawn by a T.Para line (wraps; the card grows)
+			end
+			if not matched then
+				local ordered = sameKindOrderedId and Eats.ItemName(sameKindOrderedId) or Eats.RowsText(o.rows)
+				if ordered and ordered ~= "" then
+					parts[#parts + 1] = W.Lf("You ordered %s.", ordered) -- drawn by a T.Para line (wraps; the card grows)
+				end
+			end
+			if #parts > 0 then return table.concat(parts, " ") end
+		end
+	end
+	return nil
+end
+
+local function targetKey()
+	local f = W.Plain(rawget(_G, "UnitName"))
+	if type(f) ~= "function" then return nil end
+	local ok, name, realm = pcall(f, "target")
+	name, realm = ok and W.Plain(name) or nil, ok and W.Plain(realm) or nil
+	if type(name) ~= "string" or name == "" then return nil end
+	if type(realm) == "string" and realm ~= "" then name = name .. "-" .. realm end
+	return W.Key(name)
+end
+
+-- Eats.ActiveOrder() -> the Mage's accepted order to focus on: open trade's order, else targeted buyer's, else oldest
+function Eats.ActiveOrder()
+	local wt = watch
+	if wt and wt.role == "mage" and not wt.closedAt then
+		local o = Eats.Order(wt.id)
+		if o and o.state == "accepted" then return o end
+	end
+	local tk = targetKey()
+	local oldest = nil
+	for _, o in ipairs(Eats.Offers()) do
+		if o.state == "accepted" then
+			if tk and o.buyer == tk then return o end
+			if not oldest then oldest = o end
+		end
+	end
+	return oldest
 end
 
 -- Eats.GotIt(id) -> true: the buyer says the order arrived (when the trade could not be read). Once per order.
@@ -396,8 +501,11 @@ on("TRADE_PLAYER_ITEM_CHANGED", function()
 	onGoods()
 	if watch and watch.role == "mage" then W.Fire("EATS", "trade") end
 end)
-on("TRADE_TARGET_ITEM_CHANGED", onGoods)
-on("TRADE_ACCEPT_UPDATE", onGoods)
+on("TRADE_TARGET_ITEM_CHANGED", function()
+	onGoods()
+	if watch and watch.role == "buyer" then W.Fire("EATS", "trade") end
+end)
+on("TRADE_ACCEPT_UPDATE", onAccept)
 on("UI_INFO_MESSAGE", onInfo)
 on("BAG_UPDATE_DELAYED", check)
 on("UI_ERROR_MESSAGE", onError)

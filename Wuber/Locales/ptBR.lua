@@ -3727,6 +3727,8 @@ L["Fee: %s"] = "Taxa: %s"
 -- Eats/Handover.lua
 L["Right-click %s's portrait, then Trade."] = "Clique com o botão direito no retrato de %s e depois em Negociar."
 L["Type %s"] = "Digite %s"
+L["Check the trade: %s needs level %d."] = "Verifique a troca: %s requer nível %d."
+L["You ordered %s."] = "Você pediu %s."
 
 -- Eats/Track.lua
 L["Position not shared by the game here"] = "Posição não compartilhada pelo jogo aqui"
