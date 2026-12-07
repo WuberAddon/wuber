@@ -572,14 +572,14 @@ local function offerRowsText(o)
 			local more = r.stacks - readyStacks
 			if more > 0 then
 				if readyStacks > 0 then
-					line = line .. " \194\183 " .. W.Plural(readyStacks, "%d stack ready, conjure %d more", "%d stacks ready, conjure %d more", more)
+					line = line .. " \194\183 " .. W.Plural(readyStacks, "%d stack ready, conjure %d more", "%d stacks ready, conjure %d more", more) -- drawn by the offer's T.Para what line (wraps; the console grows)
 				else
-					line = line .. " \194\183 " .. W.Lf("conjure %d", more)
+					line = line .. " \194\183 " .. W.Lf("conjure %d", more) -- drawn by the offer's T.Para what line (wraps; the console grows)
 				end
 			end
 			parts[#parts + 1] = line
 		else
-			local name = (r.item == "w" and W.L["Conjured water"]) or (r.item == "f" and W.L["Conjured food"]) or "?"
+			local name = (r.item == "w" and W.L["Conjured water"]) or (r.item == "f" and W.L["Conjured food"]) or "?" -- drawn by the offer's T.Para what line (wraps; the console grows)
 			parts[#parts + 1] = name .. " \195\151 " .. tostring(r.stacks)
 		end
 	end
@@ -593,7 +593,7 @@ function Eats.OfferText(o)
 	local zone = Mod.zoneName(o.map) or "?"
 	local who
 	if Eats.RANKS and type(o.level) == "number" and o.level >= 1 then
-		who = W.Lf("%s in %s \194\183 level %d", tostring(o.buyerName or "?"), zone, math.floor(o.level))
+		who = W.Lf("%s in %s \194\183 level %d", tostring(o.buyerName or "?"), zone, math.floor(o.level)) -- drawn by the offer's T.Para who line (wraps; the console grows)
 	else
 		who = W.Lf("%s in %s", tostring(o.buyerName or "?"), zone)
 	end

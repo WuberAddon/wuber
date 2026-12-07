@@ -240,10 +240,10 @@ local function draw(con)
 		local mw = Eats.CanMake("water")
 		local mf = Eats.CanMake("food")
 		if type(mw) == "number" and mw >= 1 then
-			wMake = W.Lf("Water: up to %s", Eats.ItemName(Eats.ITEMS.water[mw]) or "")
+			wMake = W.Lf("Water: up to %s", Eats.ItemName(Eats.ITEMS.water[mw]) or "") -- drawn by a T.Para line (wraps; the console grows)
 		end
 		if type(mf) == "number" and mf >= 1 then
-			fMake = W.Lf("Food: up to %s", Eats.ItemName(Eats.ITEMS.food[mf]) or "")
+			fMake = W.Lf("Food: up to %s", Eats.ItemName(Eats.ITEMS.food[mf]) or "") -- drawn by a T.Para line (wraps; the console grows)
 		end
 	end
 	y = line(con, con.canMakeLabel, (wMake or fMake) and WORDS.canMake or nil, y)

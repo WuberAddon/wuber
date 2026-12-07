@@ -398,7 +398,7 @@ do
 		{ key = "low-demo", name = "Bramwell", map = 1423, sameZone = true, water = 0, food = 0, fee = 1000, rank = 1,
 			maxWater = 4, maxFood = 0, readyWater = 0, readyFood = 0, age = 5 },
 	}
-	local shownWas, holder, shown
+	local shownWas, holder, shown, shownCon
 	local function bigButtonDB(w)
 		local Cast = mod(w, "Drive.Cast")
 		return Cast and type(Cast.btnDB) == "function" and Cast.btnDB() or nil
@@ -428,8 +428,9 @@ do
 	end
 	-- the card closed and put away, the big button's saved choice given back
 	local function putAway(w)
-		local card = shown
-		shown = nil
+		local card, con = shown, shownCon
+		shown, shownCon = nil, nil
+		if type(con) == "table" then pcall(con.Hide, con) end
 		if type(card) == "table" then
 			card.isOpen, card.mageOpen, card.note = false, false, nil
 			local sh = card.shop
@@ -464,6 +465,10 @@ do
 		{ "eats_card_status", "Wuber Eats card with an accepted order: the status, what was ordered, Cancel",
 			{ mages = 1, order = { id = "demo1", state = "accepted", mageName = MAGES[1].name, mage = MAGES[1].key,
 				rows = { { item = "w", stacks = 4 }, { item = "f", stacks = 2 } }, fee = 1500, at = 0 } } },
+		{ "eats_console", "Wuber Eats Mage console: You can make and mixed ranks in bags",
+			{ mages = 0, console = true } },
+		{ "eats_offer", "Wuber Eats Mage offer: buyer level, conjure hints, Accept and Decline",
+			{ mages = 0, console = true, offer = true } },
 	}) do
 		local o = v[3]
 		screen({ id = v[1], side = "rider", title = v[2],
@@ -479,7 +484,7 @@ do
 				shotStub(w.db, "eatsOff", false)
 				shotStub(Eats, "IsOn", function() return true end)
 				shotStub(Eats, "Couriers", function() return mages end)
-				shotStub(Eats, "IsMage", function() return false end)
+				shotStub(Eats, "IsMage", function() return o.console == true end)
 				shotStub(Eats, "SilentText", function() return nil end)
 				shotStub(Eats, "MyOrder", function() return o.order end)
 				if o.level then shotStub(Eats, "MyLevel", function() return o.level end) end
@@ -490,6 +495,40 @@ do
 				end
 				holder:Show()
 				local Kit = mod(w, "UI.Kit")
+				if o.console then
+					shotStub(Eats, "SignedUp", function() return true end)
+					shotStub(Eats, "Delivering", function() return true end)
+					shotStub(Eats, "Fee", function() return 5000 end)
+					shotStub(Eats, "CanMake", function(kind) return kind == "water" and 7 or 6 end)
+					if o.offer then
+						shotStub(Eats, "Stock", function()
+							return { water = 20, food = 0, byHand = false, rows = {
+								{ id = 8077, kind = "water", count = 20 },
+							} }
+						end)
+						shotStub(Eats, "Offers", function()
+							return { { id = "demo2", role = "mage", buyer = "bea-demo", buyerName = "Bea",
+								map = 1434, level = 37, fee = 5000, state = "waiting", at = 1,
+								rows = { { item = 8077, stacks = 2 }, { item = 8075, stacks = 1 } } } }
+						end)
+					else
+						shotStub(Eats, "Stock", function()
+							return { water = 60, food = 20, byHand = false, rows = {
+								{ id = 8077, kind = "water", count = 20 },
+								{ id = 8079, kind = "water", count = 40 },
+								{ id = 8076, kind = "food", count = 20 },
+							} }
+						end)
+						shotStub(Eats, "Offers", function() return {} end)
+					end
+					local inner = (Kit and tonumber(Kit.INNER) or 320) - 28
+					local con = Eats.Console(holder, inner)
+					if not (con and con:IsShown()) then return "the Wuber Eats console did not show" end
+					shownCon = con
+					con:ClearAllPoints()
+					con:SetPoint("TOP", holder, "TOP", 0, 0)
+					return true
+				end
 				local card = Eats.HomeCard(holder, Kit and tonumber(Kit.INNER) or 320)
 				if not (card and card:IsShown()) then return "the Wuber Eats card did not show" end
 				shown = card

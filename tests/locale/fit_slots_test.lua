@@ -529,7 +529,7 @@ local function selfSizing()
 		if not rel:find("^Locales/") then
 			local src = readAll(root .. "/Wuber/" .. rel) or ""
 			for line in src:gmatch("[^\n]+") do
-				if line:find('W%.L[fC]?[%[%(]') then
+				if line:find('W%.L[fC]?[%[%(]') or line:find('W%.Plural%(') then
 					local selfLine = false
 					for _, p in ipairs(SELF) do if line:find(p) then selfLine = true break end end
 					for q in line:gmatch('W%.Lf?%[?%(?%s*("[^"]*")') do
@@ -539,6 +539,17 @@ local function selfSizing()
 							u.all = u.all + 1
 							if selfLine then u.self = u.self + 1 end
 							uses[k] = u
+						end
+					end
+					for one, many in line:gmatch('W%.Plural%([^,]+,%s*("[^"]*"),%s*("[^"]*")') do
+						for _, q in ipairs({ one, many }) do
+							local k = unquote(q)
+							if k then
+								local u = uses[k] or { all = 0, self = 0 }
+								u.all = u.all + 1
+								if selfLine then u.self = u.self + 1 end
+								uses[k] = u
+							end
 						end
 					end
 				end

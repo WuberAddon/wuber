@@ -144,7 +144,7 @@ function X.install(L, W)
 				shotStub(Eats, "MyOrder", function() return o.order end)
 				if o.level then shotStub(Eats, "MyLevel", function() return o.level end) end
 				if o.console then
-					shotStub(Eats, "SignedUp", function() return true end)
+					if not shotStub(Eats, "SignedUp", function() return true end) then return "no shot stub (L.PhotoKit)" end
 					shotStub(Eats, "Delivering", function() return true end)
 					shotStub(Eats, "Fee", function() return 5000 end)
 					shotStub(Eats, "CanMake", function(kind) return kind == "water" and 7 or 6 end)
