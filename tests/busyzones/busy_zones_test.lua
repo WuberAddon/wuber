@@ -218,3 +218,31 @@ test("busyzones: the line's words are translated in every language file (and Rus
 	local ru = T.readFile(T.dir .. "/../Wuber/Locales/ruRU.lua")
 	ok(ru:find('\nL["plural few: %d riders looking for a ride"] = ', 1, true), "ruRU: the form for 2-4")
 end)
+
+test("busyzones B8: accepted rider is not counted; served 9 min ago is not counted; served 11 min ago who asks again is counted", function()
+	local w, d, W = driverHearing()
+	local BZ = W.BusyZones
+	BZ.Clear()
+	W.Drive.SetOpen(true)
+	w:advance(1)
+	-- Ana asks for Undercity (where the driver is): driver's queue accepts her
+	w:inject(ANA, "R~1~anarid~Undercity~5000", "WHISPER", d)
+	w:advance(0.1)
+	ok(W.Drive.customers and W.Drive.customers["ana smith"], "Ana is in the driver's queue")
+	eq(BZ.Summary(), nil, "accepted rider is not counted")
+	-- Ana is served (paid & logged), then leaves the queue
+	W.Drive.LogRide(50000, ANA, "t", 50000)
+	W.SendStage("anarid", "done", ANA)
+	local c = W.Drive.customers and W.Drive.customers["ana smith"]
+	if c then W.Drive.Remove(c, "done") end
+	-- 9 minutes later she asks again: still not counted
+	w:advance(540)
+	w:inject(ANA, "Q~1", "WHISPER", d)
+	eq(BZ.Summary(), nil, "served 9 minutes ago: not counted")
+	-- 11 minutes after being served (2 more minutes) she asks again: counted
+	w:advance(120)
+	w:inject(ANA, "Q~1", "WHISPER", d)
+	eq(BZ.Summary() and BZ.Summary().riders, 1, "served 11 minutes ago who asks again: counted")
+	eq(#w.errors, 0, "no Lua errors: " .. table.concat(w.errors, "; "))
+	T.clean(w)
+end)
