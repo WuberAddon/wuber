@@ -1,5 +1,5 @@
 <!--meta {"path":"download/","title":"Download and install Wuber for WoW Forever","description":"Install Wuber from CurseForge or by hand into Interface\\AddOns for WoW Forever, then restart the game and type /wuber. Every step, plus how to update.","crumb":"Install","crumbs":[],"schema":["software"],"priority":"0.9"}-->
-<header class="page-head"><div class="wrap narrow">{{crumbs}}<p class="eyebrow">Install · Version {{version}}</p><h1>Download and install Wuber</h1><p class="lede">Wuber is for World of Warcraft: Forever (client 1.60.1). Install it with the CurseForge app or by hand. Either way takes a couple of minutes.</p></div></header>
+<header class="page-head"><div class="wrap narrow">{{crumbs}}<div class="dl-head"><div><p class="eyebrow">Install · Version {{version}}</p><h1>Download and install Wuber</h1><p class="lede">Wuber is for World of Warcraft: Forever (client 1.60.1). Install it from CurseForge, Wago Addons, WowUp or GitHub Releases. Either way takes a couple of minutes.</p></div>{{download_portal}}</div></div></header>
 <div class="wrap narrow prose">
 {{install}}
 <h2 id="curseforge">With the CurseForge app</h2>
@@ -11,9 +11,21 @@
 <li>In game, type <code>/wuber</code> or <code>/ride</code>, or click the minimap button.</li>
 </ol>
 
-<h2 id="manual">By hand</h2>
+<h2 id="wago">With Wago Addons</h2>
 <ol>
-<li>Download the latest file from <a href="{{curseforge}}" rel="noopener">CurseForge</a>.</li>
+<li>Open <a href="{{wago}}" rel="noopener">Wuber on Wago Addons</a> or search for Wuber in the Wago app under WoW Forever.</li>
+<li>Install it to your WoW Forever folder, then exit the game completely and start it again.</li>
+</ol>
+
+<h2 id="wowup">With WowUp</h2>
+<ol>
+<li>In WowUp, pick your WoW Forever installation, open <strong>Get Addons</strong> and search for Wuber (or view <a href="{{wowup}}" rel="noopener">Wuber on WowUp</a>).</li>
+<li>Or click <strong>Install from URL</strong> and paste <code>{{github}}</code> to pull updates straight from GitHub Releases.</li>
+</ol>
+
+<h2 id="manual">By hand (GitHub Releases or CurseForge)</h2>
+<ol>
+<li>Download the latest zip from <a href="{{github_releases}}" rel="noopener">GitHub Releases</a> or <a href="{{curseforge}}" rel="noopener">CurseForge</a>.</li>
 <li>Unzip it so that the folder <code>Wuber</code> sits directly in your game's <code>World of Warcraft\_forever_\Interface\AddOns</code> folder, with <code>Wuber.toc</code> inside it.</li>
 <li>Exit the game completely and start it again, tick Wuber on the AddOns list and type <code>/wuber</code>.</li>
 </ol>

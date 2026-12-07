@@ -205,4 +205,17 @@
     };
     bark.addEventListener("input", build); build();
   }
+
+  // mobile navigation drawer
+  var topBar = d.querySelector(".top"), navBtn = d.querySelector(".nav-toggle"), mainNav = d.getElementById("main-nav");
+  if (topBar && navBtn && mainNav) {
+    var setNav = function (open) {
+      topBar.classList.toggle("nav-open", open);
+      navBtn.setAttribute("aria-expanded", open ? "true" : "false");
+      navBtn.setAttribute("aria-label", open ? "Close menu" : "Open menu");
+    };
+    navBtn.addEventListener("click", function () { setNav(!topBar.classList.contains("nav-open")); });
+    mainNav.addEventListener("click", function (ev) { if (ev.target.closest("a")) setNav(false); });
+    d.addEventListener("keydown", function (ev) { if (ev.key === "Escape") setNav(false); });
+  }
 })();
