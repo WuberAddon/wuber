@@ -4,5 +4,5 @@ Player text: **Wuber Eats trade check:** warns you before trading if the Mage pu
 # Proof: Wuber/Eats/Handover.lua:270-360 (TradeTicks checks exact item id for ranked rows and stacks of 20; TradeWarning checks target trade slots against buyer level and ordered rows; ActiveOrder follows open trade, then target, then oldest)
 # Proof: Wuber/UI/Eats/Handover.lua:160-196, 280-310 (DrawHandover follows ActiveOrder and shows other accepted orders' lines; DrawStrip shows TradeWarning under Type %s without blocking trade)
 # Proof: Wuber/UI/Eats/Tracker.lua:183-190 (DrawTrack follows ActiveOrder)
-# Proof: Wuber/Eats/Handover.lua:215-232 (bag-change delivery proof requires both sides to have accepted via TRADE_ACCEPT_UPDATE)
+# Proof: Wuber/Eats/Handover.lua:170-185, 220-240 (bag-change delivery proof requires an Accept via TRADE_ACCEPT_UPDATE and no cancel via TRADE_REQUEST_CANCEL / ERR_TRADE_CANCELLED)
 Restart: no

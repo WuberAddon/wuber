@@ -310,9 +310,10 @@ function Eats.TradeTicks(id)
 	end)
 	if not ok then return nil end
 	local out = {}
+	-- pass 1: ranked rows claim exact item ids first (and reduce haveKind) so mixed unranked+ranked orders never double-count
 	for i, r in ipairs(o.rows or {}) do
-		local need = (tonumber(r.stacks) or 0) * stackSize
 		if type(r.item) == "number" then
+			local need = (tonumber(r.stacks) or 0) * stackSize
 			local kind = Eats.IsConjured(r.item)
 			if kind and (haveId[r.item] or 0) >= need then
 				out[i] = true
@@ -321,7 +322,12 @@ function Eats.TradeTicks(id)
 			else
 				out[i] = false
 			end
-		else
+		end
+	end
+	-- pass 2: unranked rows ("w" / "f") claim from remaining haveKind
+	for i, r in ipairs(o.rows or {}) do
+		if type(r.item) ~= "number" then
+			local need = (tonumber(r.stacks) or 0) * stackSize
 			local kind = (r.item == "w" and "water") or (r.item == "f" and "food")
 			if kind and haveKind[kind] >= need then
 				out[i] = true
