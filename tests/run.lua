@@ -2125,6 +2125,12 @@ do
 		openDrive = openDrive, HAVE_UI = HAVE_UI })
 end
 
+-- Starter list ranking and caps (tests/starter_list_test.lua)
+do
+	local chunk = assert(loadfile(dir .. "/starter_list_test.lua"))
+	chunk({ H = H, test = test, eq = eq, ok = ok, newWorld = newWorld, clean = clean, TESTCHAR = TESTCHAR })
+end
+
 -- Round three (tests/round3.lua): the phone
 do
 	local chunk = assert(loadfile(dir .. "/round3.lua"))
