@@ -4,11 +4,13 @@
 --   until then), the stock counted from the bags, and the by-hand fallback (design U1): when no conjured id is ever found
 --   in the bags this session the Mage sets Water ready / Food ready by hand and the menu says "Ready now", never a count.
 --   Nothing about stock is ever saved (conjured items vanish after about 15 minutes logged out).
--- API: Eats.ITEMS, Eats.IsConjured, Eats.ItemName, Eats.Stock, Eats.SetReady, Eats.Ready, Eats.StockText, Eats.StockField
--- Internals: KIND, KINDS, names, pending, ready, seen, lastTotal, itemCall, count, heardInfo, heardBags
+-- API: Eats.ITEMS, Eats.IsConjured, Eats.ItemName, Eats.Stock, Eats.SetReady, Eats.Ready, Eats.StockText, Eats.StockField,
+--   Eats.RankOf, Eats.MinLevel, Eats.MyLevel, Eats.CanMake, Eats.RankChoices, Eats.BestRank
+-- Internals: KIND, KINDS, RANK, MIN_LEVEL, LEARN_LEVEL, CONJURE_SPELLS, BOOK_WAIT, BOOK_PROBE, names, minLevels, pending,
+--   ready, seen, lastTotal, loginAt, bookSig, itemCall, count, bookReadable, askBookAgain, heardInfo, heardBags
 -- Uses: Eats.Core, Eats.Switch
 -- Later: Eats.Net (rows of an order), Eats.Mage (the beacon's stock), UI.Eats.Console (stock rows)
--- Events: listens GET_ITEM_INFO_RECEIVED, BAG_UPDATE_DELAYED; fires EATS ("stock": a name arrived, the stock changed)
+-- Events: listens login, SPELLS_CHANGED, GET_ITEM_INFO_RECEIVED, BAG_UPDATE_DELAYED; fires EATS ("stock": a name arrived, the stock changed)
 -- Standalone: no
 -- Test: tests/eats/stock_test.lua
 -- From: new in Wuber 2.6.0
@@ -25,19 +27,45 @@ Eats.ITEMS = {
 }
 local KINDS = { "water", "food" }
 local KIND = {} -- id -> "water" | "food"
+local RANK = {} -- id -> 1..7
 for _, kind in ipairs(KINDS) do
-	for _, id in ipairs(Eats.ITEMS[kind]) do KIND[id] = kind end
+	for r, id in ipairs(Eats.ITEMS[kind]) do
+		KIND[id] = kind
+		RANK[id] = r
+	end
 end
 
+-- (UNVERIFIED levels and spell ids, design section A.2) fallback usable-from and learns-at tables
+local MIN_LEVEL = { 1, 5, 15, 25, 35, 45, 55 }
+local LEARN_LEVEL = {
+	water = { 4, 10, 20, 30, 40, 50, 60 },
+	food = { 6, 12, 22, 32, 42, 52, 60 },
+}
+local CONJURE_SPELLS = {
+	water = { 5504, 5505, 5506, 6127, 10138, 10139, 10140 },
+	food = { 587, 597, 990, 6129, 10144, 10145, 28612 },
+}
+local BOOK_WAIT, BOOK_PROBE = 10, 133 -- (133: Fireball, a Mage's first spell)
+
 local names = {}     -- id -> the game's name (session)
+local minLevels = {} -- id -> the game's minLevel (session)
 local pending = {}   -- id -> true while the game fetches its name
 local ready = { water = false, food = false } -- set by hand (session only)
 local seen = false   -- a conjured id was in the bags this session: the bags count from then on
 local lastTotal = nil
+local loginAt, bookSig
 
 -- "water" | "food" for one of the 14 ids, else nil
 function Eats.IsConjured(id)
 	return KIND[tonumber(id) or 0]
+end
+
+-- Eats.RankOf(id) -> 1..7, "water" | "food" for one of the 14 ids, else nil
+function Eats.RankOf(id)
+	id = tonumber(id)
+	local r = id and RANK[id]
+	if r then return r, KIND[id] end
+	return nil
 end
 
 -- the item calls: C_Item's when the client has it, else the global (as the probe reads them)
@@ -124,6 +152,140 @@ function Eats.StockField(kind)
 	if s.byHand then return ready[kind] and "r" or 0 end
 	return math.min(999, s[kind] or 0)
 end
+
+-- Eats.MinLevel(id) -> the game's level needed for a conjured id when it is a plain number, else the A.2 table
+function Eats.MinLevel(id)
+	id = tonumber(id)
+	local r = id and RANK[id]
+	if not r then return nil end
+	if minLevels[id] then return minLevels[id] end
+	local f = itemCall("GetItemInfo")
+	if f then
+		local ok, _, _, _, _, minLv = pcall(f, id)
+		minLv = ok and W.Plain(minLv) or nil
+		if type(minLv) == "number" and minLv >= 0 then
+			minLv = math.max(1, math.floor(minLv))
+			minLevels[id] = minLv
+			return minLv
+		end
+	end
+	return MIN_LEVEL[r]
+end
+
+-- Eats.MyLevel() -> UnitLevel("player") through pcall and W.Plain, or nil when the game does not say
+function Eats.MyLevel()
+	local f = W.Plain(rawget(_G, "UnitLevel"))
+	if type(f) ~= "function" then return nil end
+	local ok, lv = pcall(f, "player")
+	lv = ok and W.Plain(lv) or nil
+	if type(lv) == "number" and lv >= 1 then return math.floor(lv) end
+	return nil
+end
+
+local function bookReadable(known)
+	local ok, yes = pcall(known, BOOK_PROBE)
+	return ok and W.Plain(yes) == true
+end
+
+-- Eats.CanMake(kind) -> rank (0..7, or nil when not sure yet), doubt (true while the spellbook is still loading)
+function Eats.CanMake(kind)
+	if kind ~= "water" and kind ~= "food" then return 0 end
+	local bagMax = 0
+	for r, id in ipairs(Eats.ITEMS[kind]) do
+		if count(id) > 0 then bagMax = r end
+	end
+	local known = W.Plain(rawget(_G, "IsPlayerSpell")) or W.Plain(rawget(_G, "IsSpellKnown"))
+	if type(known) == "function" then
+		local spellMax, spellErr = 0, false
+		for r, spellId in ipairs(CONJURE_SPELLS[kind]) do
+			local ok, yes = pcall(known, spellId)
+			if not ok then
+				spellErr = true
+				break
+			end
+			local plain = W.Plain(yes)
+			if yes ~= nil and plain == nil then
+				spellErr = true
+				break
+			end
+			if plain == true then spellMax = r end
+		end
+		if not spellErr then
+			if spellMax > 0 then return math.max(spellMax, bagMax) end
+			if bookReadable(known) then return bagMax end
+			if loginAt ~= nil and GetTime() - loginAt < BOOK_WAIT then
+				return bagMax > 0 and bagMax or nil, true
+			end
+		end
+	end
+	local lv = Eats.MyLevel()
+	if not lv then return bagMax > 0 and bagMax or nil end
+	local levelMax = 0
+	for r, req in ipairs(LEARN_LEVEL[kind]) do
+		if lv >= req then levelMax = r end
+	end
+	return math.max(levelMax, bagMax)
+end
+
+local function readyAt(readySet, rank, id)
+	if type(readySet) == "table" then return readySet[rank] == true or readySet[id] == true end
+	if type(readySet) == "number" and readySet > 0 then
+		return math.floor(readySet / (2 ^ (rank - 1))) % 2 == 1
+	end
+	return false
+end
+
+-- Eats.RankChoices(kind, level, mage) -> list of { rank, id, minLevel, best, ready }, highest rank first
+function Eats.RankChoices(kind, level, mage)
+	if kind ~= "water" and kind ~= "food" then return {} end
+	if type(level) ~= "number" or level < 1 then return {} end
+	local mageMax, readySet
+	if type(mage) == "number" then
+		mageMax = mage
+	elseif type(mage) == "table" then
+		mageMax = kind == "water" and mage.maxWater or mage.maxFood
+		if mageMax == nil then mageMax = mage.max end
+		readySet = kind == "water" and mage.readyWater or mage.readyFood
+		if readySet == nil then readySet = mage.ready end
+	end
+	if mageMax ~= nil and mageMax <= 0 then return {} end
+	local out = {}
+	for r = #Eats.ITEMS[kind], 1, -1 do
+		if mageMax == nil or r <= mageMax then
+			local id = Eats.ITEMS[kind][r]
+			local minLv = Eats.MinLevel(id)
+			if minLv and level >= minLv then
+				out[#out + 1] = { rank = r, id = id, minLevel = minLv, best = (#out == 0), ready = readyAt(readySet, r, id) }
+			end
+		end
+	end
+	return out
+end
+
+-- Eats.BestRank(kind, level, mageMax) -> first entry of Eats.RankChoices, or nil
+function Eats.BestRank(kind, level, mageMax)
+	return Eats.RankChoices(kind, level, mageMax)[1]
+end
+
+local function askBookAgain()
+	local w, dw = Eats.CanMake("water")
+	local f, df = Eats.CanMake("food")
+	local sig = tostring(w) .. ":" .. tostring(dw) .. "/" .. tostring(f) .. ":" .. tostring(df)
+	if sig ~= bookSig then
+		bookSig = sig
+		W.Fire("EATS", "stock")
+	end
+end
+
+W.On("SPELLS_CHANGED", function() Eats.Safe("spells", askBookAgain) end)
+
+W.OnLogin(function()
+	loginAt = GetTime()
+	local w, dw = Eats.CanMake("water")
+	local f, df = Eats.CanMake("food")
+	bookSig = tostring(w) .. ":" .. tostring(dw) .. "/" .. tostring(f) .. ":" .. tostring(df)
+	for _, s in ipairs({ 2, 5, BOOK_WAIT + 0.1 }) do W.After(s, function() Eats.Safe("spells", askBookAgain) end) end
+end)
 
 local function heardInfo(id)
 	id = tonumber(W.Plain(id))

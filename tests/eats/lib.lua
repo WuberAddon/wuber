@@ -17,6 +17,7 @@ return function(T)
 	function E.mage(w, name, opts)
 		opts = opts or {}
 		local o = { spot = opts.spot or "Orgrimmar", class = "MAGE", money = 100000, allowMissing = not T.HAVE_UI,
+			level = opts.level, spells = opts.spells, spellbookLate = opts.spellbookLate,
 			saved = opts.saved, prepare = opts.prepare, rewrite = opts.rewrite, locale = opts.locale,
 			screenW = opts.screenW, screenH = opts.screenH, physW = opts.physW, physH = opts.physH }
 		return w:addClient(name or T.TESTCHAR, o)

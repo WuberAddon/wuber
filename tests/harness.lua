@@ -171,6 +171,10 @@ H.CONJURED = {
 	[5349] = "Conjured Muffin", [1113] = "Conjured Bread", [1114] = "Conjured Rye", [1487] = "Conjured Pumpernickel",
 	[8075] = "Conjured Sourdough", [8076] = "Conjured Sweet Roll", [22895] = "Conjured Cinnamon Roll",
 }
+local CONJURED_MIN_LEVEL = {
+	[5350] = 1, [2288] = 5, [2136] = 15, [3772] = 25, [8077] = 35, [8078] = 45, [8079] = 55,
+	[5349] = 1, [1113] = 5, [1114] = 15, [1487] = 25, [8075] = 35, [8076] = 45, [22895] = 55,
+}
 -- (#233) tests/fixtures/secret-api.lua, read where the file's folder is known (H.SECRET_API, H.SECRET_METHODS)
 H.SECRET_METHODS = {}
 
@@ -5053,6 +5057,22 @@ function Client:unsecret()
 	self.secrets = {}
 end
 
+local function spellSet(list)
+	if type(list) ~= "table" then return nil end
+	local s = {}
+	for k, v in pairs(list) do
+		if type(k) == "number" and type(v) == "number" then s[v] = true
+		elseif type(k) == "number" and v == true then s[k] = true end
+	end
+	return s
+end
+
+-- (Wuber Eats) the player's fake spell list (array or set of spell ids). Fires SPELLS_CHANGED.
+function Client:setSpells(list)
+	self.player.spells = spellSet(list)
+	self:fire("SPELLS_CHANGED")
+end
+
 -- (Wuber Eats) the player's fake bag: n of item id (0 or nil empties it). BAG_UPDATE then BAG_UPDATE_DELAYED, as the game
 -- sends after a bag change.
 function Client:setBag(id, n)
@@ -5720,7 +5740,9 @@ function World:addClient(name, opts)
 	if opts.spot then self:placePlayer(p, opts.spot) end
 	if opts.money then p.money = opts.money end
 	p.class = opts.class or p.class or "WARLOCK"
+	if opts.level then p.level = opts.level end
 	p.knowsRitual = p.class == "WARLOCK" and opts.knowsRitual ~= false
+	if opts.spells then p.spells = spellSet(opts.spells) end
 	p.shards = opts.shards or p.shards or 10
 	-- (REC login.channels.*) the game's own channels: five at /1 to /5 (the chat-cache.txt of all 11 characters on this
 	-- PC: channel ids 1, 2, 22, 42, 46; the fake keeps its first four names and calls the fifth "Custom5"), so Wuber's
@@ -6366,7 +6388,7 @@ function World:addClient(name, opts)
 			return nil
 		end
 		-- name, link, quality, itemLevel, minLevel, type, subType, stackCount, equipLoc, texture, sellPrice
-		return name, "|cffffffff|Hitem:" .. id .. "::::::::60:::::|h[" .. name .. "]|h|r", 1, 1, 1, "Consumable", "Food & Drink", 20, "", 132794, 0
+		return name, "|cffffffff|Hitem:" .. id .. "::::::::60:::::|h[" .. name .. "]|h|r", 1, 1, CONJURED_MIN_LEVEL[id] or 1, "Consumable", "Food & Drink", 20, "", 132794, 0
 	end
 	env.GetItemInfo = env.C_Item.GetItemInfo
 	env.C_Spell = {
@@ -6387,6 +6409,8 @@ function World:addClient(name, opts)
 	env.IsSpellKnown = function(id)
 		if client.bookBlankUntil and w.time < client.bookBlankUntil then return false end
 		if id == 686 then return p.class == "WARLOCK" end -- (Shadow Bolt: every Warlock has it from level 1; the spellbook-readable probe)
+		if id == 133 then return p.class == "MAGE" end -- (Fireball: every Mage has it from level 1; the spellbook-readable probe)
+		if p.spells and p.spells[id] then return true end
 		return id == 698 and p.knowsRitual
 	end
 
