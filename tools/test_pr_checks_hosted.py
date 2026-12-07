@@ -12,10 +12,10 @@ PR_CHECKS = os.path.join(HERE, "pr-checks.sh")
 
 
 def find_bash():
-    for cand in (
-        r"C:\Program Files\Git\bin\bash.exe",
-        shutil.which("bash"),
-    ):
+    pf = os.environ.get("ProgramFiles", "")
+    cands = [os.path.join(pf, "Git", "bin", "bash.exe")] if pf else []
+    cands.append(shutil.which("bash"))
+    for cand in cands:
         if cand and os.path.isfile(cand):
             return cand
     raise RuntimeError("Git Bash not found")
