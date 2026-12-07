@@ -149,6 +149,8 @@ function DR.OnPartySpellcast(event, unit, _, spellID)
 		end
 		if not (DR.BlockEntry and DR.BlockEntry(key)) then
 			call("Blacklist", custName, DR.SCROLL_ABUSE_REASON, false, nil, false)
+		else
+			call("Changed")
 		end
 		W.Fire("DRIVE_SCROLL_ABUSE", custName, "succeeded", fee)
 		return true

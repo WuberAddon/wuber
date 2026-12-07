@@ -275,11 +275,15 @@ test("drive.scrollhop: DRIVE_BLOCKED uses auto=false, avoids duplicate Blacklist
 	w:advance(1)
 	local unit = DR.units[key("Dupemage")] or "party1"
 	d:fire("UNIT_SPELLCAST_START", unit, "Cast-d1", SCROLL_SPELL)
+	w:advance(0.1)
+	local driveFiresAfterStart = 0
+	d.W.Listen("DRIVE", function() driveFiresAfterStart = driveFiresAfterStart + 1 end)
 	d:fire("UNIT_SPELLCAST_SUCCEEDED", unit, "Cast-d1", SCROLL_SPELL)
 	w:advance(0.1)
 
 	eq(blacklistCalls, 1, "Blacklist called once across START + SUCCEEDED")
 	eq(#blockedEvents, 1, "DRIVE_BLOCKED fired once")
+	ok(driveFiresAfterStart >= 1, "DRIVE fires via DR.Changed on SUCCEEDED even when Blacklist is skipped")
 	eq(blockedEvents[1].auto, false, "DRIVE_BLOCKED uses auto=false so Mini toast shows scroll-abuse reason")
 	eq(blockedEvents[1].reason, DR.SCROLL_ABUSE_REASON, "DRIVE_BLOCKED carries scroll-abuse reason")
 

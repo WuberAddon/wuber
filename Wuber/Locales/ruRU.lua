@@ -2066,6 +2066,7 @@ L["you are on our blocked list"] = "вы в нашем чёрном списке
 L["no such message"] = "нет такого сообщения"
 L["not a text"] = "не текст"
 L["you left without paying last time"] = "в прошлый раз вы ушли, не заплатив"
+L["abused Scroll of Liminal Passage"] = "злоупотребил Свитком пограничного перехода"
 L["it is %s letters long: whispers are %s at most"] = "длина %s букв: шепот не более %s"
 L["it is empty"] = "пусто"
 L["No whisper sent by the button showed up in your chat. From now on a whisper goes into the chat box and your Enter sends it."] = "Ни один шепот, отправленный кнопкой, не появился в вашем чате. Теперь шепот попадает в поле чата, а отправляете его вы клавишей Enter."
