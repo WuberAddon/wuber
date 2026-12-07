@@ -1311,7 +1311,7 @@ local function buildHome(body)
 				e.sub:SetText((mine2 and W.SamePlace and call(W.SamePlace, mine2.place, bplace)) and W.L["Your bounty is up: drivers see you want it."]
 					or W.L["Pin a bounty so drivers see you want it:"])
 			elseif not onNetwork() and not (loginAt and now() - loginAt < JOIN_GRACE) then
-				e.sub:SetText(W.L["Can't reach the Wuber network. You may be in ten chat channels already."])
+				e.sub:SetText(W.L["Can't reach the Wuber network. Leave a chat channel, then type /reload."])
 			elseif not f then
 				-- (round 9, Y2) when drivers are usually around, only from real times Wuber saw
 				-- (2.3.2, B5) only from several days of sightings, and said to be local time

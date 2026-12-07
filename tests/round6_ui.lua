@@ -486,7 +486,7 @@ test("r6 ui: coach - the tips cover paying and driving, stay inside the window, 
 	ok(has(r, "Tip 1 of 5", true), "five tips: " .. texts(r))
 	local titles = {}
 	for _, c in ipairs(r.W.UI.COACH) do titles[#titles + 1] = c.title .. ": " .. c.text end
-	ok(anyFind(titles, "type the fare in your driver's trade and click Trade"), "paying: " .. list(titles))
+	ok(anyFind(titles, "your driver opens a trade. Type the fare in the gold box and click Trade"), "paying: " .. list(titles))
 	ok(anyFind(titles, "Drive tab"), "driving: " .. list(titles))
 	-- the card is inside the window
 	local card = r.W.UI.state.coach
