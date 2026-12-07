@@ -357,6 +357,7 @@ test("ui.rider.confirm: a plain click on the pill (secure button not over it) as
 	local w, r = setup()
 	local s = open(w, r)
 	local said = toasts(r)
+	r.env.WuberRequestButton:Hide() -- as the name says: not over the pill (a covered pill's script cannot be reached)
 	s.request:GetScript("OnClick")(s.request)
 	ok(toasted(said, "One moment - click Request again"), "the toast (" .. table.concat(said, " | ") .. ")") -- Confirm.lua:386
 	eq(#T.msgs(w, "R", T.TESTCHAR), 0, "a click that did not land on the secure button sends nothing")

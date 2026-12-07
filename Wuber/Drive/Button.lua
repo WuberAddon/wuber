@@ -592,7 +592,8 @@ local function placeFloating(b)
 	local key = type(pos) == "table" and table.concat({ tostring(pos[1]), tostring(pos[2]), tostring(pos[3]), tostring(pos[4]) }, ":") or "centre"
 	settleWindow(true)
 	local kit = W.Mod("UI.Kit")
-	local _, _, mapKey = kit and kit.OverMap and kit.OverMap("MEDIUM", 0)
+	local mapKey -- (the third return: 'a and f()' would keep only the first, and the open map would never re-place the button)
+	if kit and kit.OverMap then mapKey = select(3, kit.OverMap("MEDIUM", 0)) end
 	local sig = ("F%s:%.3f:%s:%s"):format(key, s, tostring(state.winKey), tostring(mapKey or ""))
 	if state.sig == sig then return end
 	b:SetFrameStrata("MEDIUM")

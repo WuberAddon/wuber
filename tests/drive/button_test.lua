@@ -607,3 +607,18 @@ test("Drive.Button F6: without the typed spare every plan state's words stay who
 	H.TEXT_PIXELS = was
 	eq(#problems, 0, "no words cut:\n  " .. table.concat(problems, "\n  "))
 end)
+
+test("Drive.Button: opening the world map re-places the floating button (Kit.OverMap's third answer is heard)", function()
+	local w, d, W, b = setup()
+	W.UI.Toggle(false)
+	w:advance(2)
+	W.Drive.Button.Place()
+	local placed, real = 0, b.ClearAllPoints
+	b.ClearAllPoints = function(self) placed = placed + 1 return real(self) end
+	W.Drive.Button.Place()
+	eq(placed, 0, "nothing changed: not placed again")
+	d.env.C_Map.OpenWorldMap()
+	ok(d.env.WorldMapFrame:IsShown(), "the map is open")
+	W.Drive.Button.Place()
+	ok(placed > 0, "the open map places the button again")
+end)

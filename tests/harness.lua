@@ -1746,7 +1746,31 @@ function Frame:SetScript(name, fn)
 	if fn ~= nil and (name == "OnKeyDown" or name == "OnKeyUp") and st(self).otype ~= "EditBox" then st(self).keyboard = true H.rule("keys.onkeydown-enables") end
 	if fn ~= nil and H.mapTaint then H.mapTaint.script(st(self).client, self, name) end -- (tests/lib/maptaint.lua, rule b)
 end
-function Frame:GetScript(name) scriptCheck(self, "GetScript", name) return st(self).scripts[name] end
+-- true when the code calling the method above is a test file's (not the addon's, not this harness's)
+local function calledByTest()
+	for level = 3, 12 do
+		local info = debug.getinfo(level, "S")
+		if not info then return false end
+		if info.what ~= "C" and info.what ~= "tail" then
+			local source = info.source:gsub("\\", "/")
+			return (source:find("^@tests/") or source:find("/tests/")) ~= nil and not source:find("/harness[^/]*%.lua$")
+		end
+	end
+	return false
+end
+-- A click script a test fetches to run by hand, off a frame a shown secure button covers: the player's mouse never
+-- reaches it (Client:secureOver), so running it fails the test.
+local CLICK_SCRIPTS = { OnClick = true, PostClick = true }
+function Frame:GetScript(name)
+	scriptCheck(self, "GetScript", name)
+	local s = st(self)
+	local fn = s.scripts[name]
+	if fn and CLICK_SCRIPTS[name] and s.client and calledByTest() then
+		local over = s.client:secureOver(self)
+		if over then return function() error(H.coveredBy(self, over), 2) end end
+	end
+	return fn
+end
 function Frame:HookScript(name, fn)
 	scriptCheck(self, "HookScript", name)
 	if type(fn) ~= "function" then argerr(self, "HookScript", "Usage: HookScript(\"type\", function)") end
@@ -2176,6 +2200,10 @@ function Button:SetMotionScriptsWhileDisabled(v) end
 -- Click() from code: the same handlers, not a hardware event (unless one is under way)
 function Button:Click(button, down)
 	local s = st(self)
+	if calledByTest() then
+		local over = s.client:secureOver(self)
+		if over then error(H.coveredBy(self, over), 2) end
+	end
 	s.client:runClick(self, button or "LeftButton", down and true or false)
 end
 
@@ -5275,6 +5303,7 @@ function Client:click(f, button, alreadyHit)
 		local cx, cy = fr.l + fr.w / 2, fr.b + fr.h / 2
 		if sr and (cx < sr.l or cx > sr.l + sr.w or cy < sr.b or cy > sr.b + sr.h) then top = nil end -- off the screen
 		if top ~= f then
+			if top and S[top].secure then error(H.coveredBy(f, top), 2) end
 			error("the test clicked a frame a player cannot reach at its centre: " .. debugPath(f) .. "; on top there: "
 				.. (top and debugPath(top) or "nothing (clipped out or off screen)"), 2)
 		end
@@ -5469,6 +5498,24 @@ end
 function Client:topAt(region)
 	local r = rect(region)
 	return r and self:frameAt(r.l + r.w / 2, r.b + r.h / 2) or nil
+end
+
+-- The shown secure button lying over a frame's centre, or nil. A secure button of the frame's own (a child) does
+-- not count: the rest of the frame is still the player's to click.
+function Client:secureOver(f)
+	if not (visible(f) and rect(f)) then return nil end
+	local top = self:topAt(f)
+	if not (top and top ~= f and S[top].secure) then return nil end
+	local p = S[top].parent
+	while p do
+		if p == f then return nil end
+		p = S[p].parent
+	end
+	return top
+end
+function H.coveredBy(f, over)
+	return "covered by " .. (over:GetName() or debugPath(over)) .. ": a player's click never reaches " .. debugPath(f)
+		.. " (click what is on top with clickOn; for the frame's own script alone, hide the secure button first)"
 end
 
 -- Clicks where a region is drawn (its centre), as the player would: whatever frame is on top
