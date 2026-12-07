@@ -17,73 +17,123 @@ Wuber connects players who want a Warlock summon with players who sell them on W
 ## Description (paste from here down)
 
 <!-- DESCRIPTION-START -->
-Wuber connects players who want a Warlock summon with players who sell them on WoW Forever, even when public chat channels miss each other.
+**Never type "WTB summon" again.**
 
-Riders see who is summoning, where to and for how much, and book from a window or the maps. Drivers get one big button that walks through each step.
+WoW Forever · Command: `/wuber` · Click-gated: every cast and trade is yours · [Open source on GitHub](https://github.com/WuberAddon/wuber) · [Website and guides](https://wuber.io/) · [Discord](https://discord.gg/FH6d3977nS) · [Watch live](https://www.youtube.com/@WuberAddon/live) · [Support on Ko-fi](https://ko-fi.com/wuber)
 
-Type `/wuber` (or `/ride`) or click the minimap button to open it; a short first-open guide shows the main screens.
+Wuber is a warlock summoning service for WoW Forever: Uber for Warlock summons. Find a warlock to summon you, or sell your own summons for gold, without spamming "WTB summon" or "LFS" in trade chat.
 
-## For riders
+[Enjoying Wuber? Buy me a Ko-fi](https://ko-fi.com/wuber)
 
-- **See open drivers:** who is summoning, where to, their listed price, their driver title (Learner, Cabbie, Black Cab, Chauffeur or Has The Knowledge) and, once enough summons have been timed, how long they usually take ("Usually about 45 sec").
-- **Compare with flying:** Wuber shows how long flying there would take and cost, with "continues by boat" or "continues by zeppelin" where the route crosses the sea. Open drivers also show on the world map (a "Wuber only" switch dims the rest) and as price tags on the flight master's map.
-- **Book and follow your ride:** press the main button. Wuber accepts your driver's group invite for you and shows where the ride is ("Finding a driver", "Accepted", "Summoning", "Portal open", "Arrived") on a bar at the top. While you wait it says "Stay put" and "Accept the portal when it pops up."
-- **You stay in charge of your gold:** Wuber never trades for you. It shows what you owe while you type the amount into the trade window yourself, dims the pay card and warns you if a stranger opens a trade, and keeps track of part payments, change and trips.
-- **The driver list (new, not yet tried in the real game):** under the list, "Sort: Price" or "Sort: Ready now" and a "Free only" chip; a driver can add a short note that shows after their place and on the Confirm card; "Seen in the last 48 hours" names places where two or more drivers were open, never a driver. Drivers set their own price and note, and Wuber can't check them. Settings, Riding, "Show drivers' notes" turns the notes off.
+**Cuts through layers.** WoW Forever splits each server into hidden layers, and chat channels don't reliably reach across them. Wuber also passes its data along as hidden addon messages and shares every driver it hears about, so you see drivers beyond your own layer that chat alone would miss.
 
-## For drivers
+[Watch the launch film (6 min)](https://youtu.be/AToVRMCeT8o)
 
-- **One big button:** each click does the next step (invite, greet, summon, thank, remove from the group) and holds back when a rider already has a summon waiting. Wuber never casts or trades for you: every cast and trade is your own click. Summoning still needs a Warlock and people at the destination to click the portal.
-- **Find buyers:** take bookings from riders, or pick up buyers from whispers and chat. Auto mode invites by itself only when a whisper clearly asks for a ride; anything it is not sure about waits in your list as a lead you can click, and "Oops, wrong invite" on a rider's row sorts out a mistake.
-- **Run it your way:** with Warlock friends, or with several game windows of your own as a crew. "Raid summons" lets you run summons for your own raid at no charge, with the Warlocks you pick.
-- **Bring 2 helpers:** a summon needs two more players to click the portal, so a driver needs 2 helpers in their group before they can open. Until then "Open" is greyed out and says what is missing.
-- **See how you are doing:** the Drive tab shows your gold per open hour, a "Best hours" grid and, once enough summons are counted, your own average summon time ("Your summons"). Your driver title comes from summons that riders confirm.
-- **Note for riders (new, not yet tried in the real game):** Settings, Driving, "Note for riders" is empty, so nothing is added, until you type one. Every Wuber user on your realm and faction sees it while you are open. "What riders see about you", right above "List me in Wuber's starter list", says plainly everything riders can see while you are open.
+## Want a summon?
 
-## Simple mode and Advanced mode
+- **See every open Warlock:** where to, how much, and, once they've done a few, how fast they usually are.
+- **Beat the flight path:** Wuber shows what flying would cost and how long it takes, boats and zeppelins included.
+- **Hit the yellow button.** Wuber accepts your driver's invite for you (you can switch that off) and tells you when to click the portal. You pay in the trade window and type the amount yourself.
 
-Wuber now starts in Simple mode. Riders see the map, the drivers and one main button; drivers see the big button and their queue. Everything else is one switch away: Settings, "Advanced mode" (or type `/wuber advanced`). Switching changes none of your settings, ends no ride and closes no driver. On the Drive tab the hero card and the big button sit in the same place in both modes, so switching during a fight moves nothing. The Settings search box ("Ask or search") also understands plain questions such as "how do I turn off sounds?".
+**Got OpenMap?** Drivers show up as pins on your world map: hover one for the price, click to book. ([OpenMap](https://www.curseforge.com/wow/addons/openmap) is optional: without it you still see every driver in Wuber, and on the game's own map for the zone you're looking at.)
 
-## Install and update
+[Watch: booking a summon (short video)](https://youtu.be/G4-guBFeL14)
 
-1. Install Wuber for the WoW Forever client (Interface 16001) from CurseForge, or put the `Wuber` folder in your game's `Interface/AddOns` folder.
-2. In game, type `/wuber`, or bind a key under "Wuber" in the game's Key Bindings list. Options, AddOns also has an "Open Wuber settings" button.
-3. **After updating, exit the game completely and start it again.** A `/reload` is not enough for new addon files; if you only reload, Wuber says "Restart the game to finish updating Wuber."
+## Sell summons for gold
 
-## What is new in 2.5.0
+- **One big button:** greet, summon, thank, remove. It always tells you what the next click does.
+- **It finds your buyers** in whispers and public chat, and shows your gold per open hour and your best hours to sell.
+- **Not a Warlock?** Run it with a Warlock friend or your own second game window. A summon needs two others in your group to click the portal, so Wuber only lets you open once your crew is ready.
+- **Earn your title** from summons riders confirm: Learner, Cabbie, Black Cab, Chauffeur, and Has The Knowledge at 1,000.
+- **Your price, your rules:** happy to take less from some riders, or don't want people who underpay blocked? [This guide](https://wuber.io/guides/accept-less-gold/) shows the settings.
 
-- **Wuber 2.5.0 adds new addon files: exit the game completely and start it again. A `/reload` is not enough.**
-- Wuber now follows your game's language: German, French, Spanish (Spain and Latin America), Portuguese (Brazil), Russian, Korean, Simplified and Traditional Chinese. An English client sees no change. Every translation is machine-made, and corrections are welcome (see CONTRIBUTING.md, "Translations"). Russian, Korean and Chinese use the game's own font. Prefer English? Settings has "Show Wuber in English".
-- A new Clickers tab lists Warlocks whose crew is short, and you can offer to click for them. Settings, Riding, "Show the Clickers board" turns it off.
-- Fixes for paused drivers, payments, small screens and chat reading. The changelog has them all.
+Tip: put "[Wuber]" in your trade chat adverts so Wuber users can spot you.
 
-## What is new in 2.4.3
+[Watch: selling summons for gold (short video)](https://youtu.be/hgx140yT-jo)
 
-- **Wuber 2.4.8 adds new addon files: exit the game completely and start it again. A `/reload` is not enough.**
-- 2.4.8: new arcane effects on the rider and driver screens, and a soul-shard crystal beside the shard count. Settings, Sound, "Effects" turns them down (Light) or off.
-- Simple mode by default, with "Advanced mode" one switch away.
-- A calmer look: Ride, Trips and Drive tabs at the bottom, flat cards, "Reduce motion", a "Theme" switcher in Settings ("Classic", "Daylight", "Night", "Fel" — applies live without `/reload`), and a bar at the top that follows your ride.
-- Price tags on the flight master's map, and a "Wuber only" view of the world map.
-- Real summon times from drivers, and driver titles confirmed by riders.
-- Key bindings, a more careful Auto mode, and rides that survive a `/reload`.
+## Careful by design
 
-The full list is in the changelog.
+Wuber never casts, trades or touches your gold: every cast and trade is your own click, Wuber just lines it up. Auto mode only invites riders who book through Wuber or whose whisper clearly asks for a ride. By default the only chat line Wuber sends by itself is one whisper back to someone asking for a summon in public chat (switch it off in Settings, Driving); the greeting and reminder messages only send on their own if you turn them on.
 
-## Not yet tried in the real game
+[Watch: does it spam chat? (short video)](https://youtu.be/U18VfGPC3Aw)
 
-Some 2.4.3 changes are built and pass their automatic tests but may not have been seen in the real game yet, so please do not count on them: the crew and raid fixes, the rain check after a failed ride, the offer of a faster summon during a flight, the whisper back to a public request, the mail note for riders who left owing, Group Finder (a preview, off by default) and Wuber with the game's Gamepad UI turned on. The changelog has the details.
+## New in 2.6.0
+
+Wuber Eats, a new flat look, a Trophy shelf and your week in one card.
+
+- **Wuber Eats:** Mages can deliver conjured water and food to other Wuber players for a small fee. A Mage signs up as a courier and switches Delivering on. "Thirsty? A Mage can bring it." shows on Ride home when a Mage is delivering with stock, when you have an order, or for a Mage who has signed up or carries conjured water or food. The hand-over is a normal trade and you type the fee yourself. Settings, "Wuber Eats: on/off", or `/wuber eats off` turns it off. [How Wuber Eats works](https://wuber.io/guides/wuber-eats/).
+- **A new flat look:** every badge, driver title, rider level and milestone is redrawn in one crisp style, with Bronze, Silver and Gold medals and matching effects. The portal marks on the map turn slowly.
+- **Trophy shelf:** the trophy button on the Milestones card in Trips shows every medal, title and rider level, and how to earn the ones you don't have yet.
+- **Your week:** once a week Wuber offers a card with your rides, time saved and medals. "Show my week" on Trips opens it any time.
+- **For riders:** "Sort: Best" in the driver list, and one quiet note when a favourite driver starts driving.
+- **For drivers:** see how many riders are looking for a ride, a calmer Drive tab, and your soul shards shown as a picture and a number.
+- **Words that fit:** in every language, long words now grow their button or take a second line instead of being cut.
+- **Fixed:** Wuber no longer takes chat channel /1, so General and Trade keep their numbers.
+
+Upgrading from 2.5.3: exit the game completely and start it again once; this update adds new files.
+
+## New in 2.5.3
+
+A Clickers tab that works both ways, drivers shared quietly with your guild and group, and two fixes.
+
+- **"I need clickers" and "I can click":** a Warlock short of clickers presses "I need clickers" on the Clickers tab: one click opens driving (paused until 2 clickers are in the group) and lists them on other players' Clickers tab. Any player can press "I can click" for 30 minutes, so Warlocks who need clickers see them and their zone and can send a crew offer.
+- **Drivers shared with your guild and group:** Wuber asks your guild and group, in hidden messages, which drivers they know, so you find drivers you never share a channel with. Nothing shows in chat. Settings, Riding, "Share drivers with my guild and group" turns it off.
+- **Block a rider who left before the summon:** a rider who joins or is invited and then leaves or declines before the summon stays on a "Left before the summon" card for 30 minutes, with Block and Dismiss.
+- **Second account on another layer:** a second account kept in a group with its own Warlock now lists that Warlock again.
+- **Clickers tab icon:** a plain white icon that matches Ride, Trips and Drive.
+
+## New in 2.5.2
+
+A small update.
+
+- **Clickers see their own share:** a crew member who clicks the portal now sees their own share of this shift's gold on Earnings, without turning on Advanced.
+- **Riders are told about a relogging clicker:** when a driver uses "Keep driving with clickers offline" and your summon waits for one of their clickers to log back in, the ride screen says so, with no time promised.
+- **Small game windows:** the minimap icon closes the Wuber window even when the window lies over it, and the big button stays at size 1.0 on game windows 1280 px wide or less unless you chose a size.
+- **Wrapped story:** in the narrow Trips view, the story's x closes it again.
+- **"tp" counts like "summon":** in public chat, "wtb tp to uc" is a buyer and "wts tp uc" is a seller.
+- **Whole words in other languages:** "Hide them", the Drive tab's Open, Pause and Advertise and the Whisper button under "Heard in chat" now show their whole words and can be clicked. English is unchanged.
+
+## New in 2.5.1
+
+A small update for drivers who run a crew of clickers.
+
+- **Clickers who relog:** when one of your clickers logs out to relog, Wuber still pauses you (nobody can click the portal for them while they are offline), but the Drive screen and the Ready checklist now say "Waiting for `<name>` to come back online: driving goes on by itself." Driving carries on by itself within a second of them coming back online. The crew rule does not change: Wuber still needs 2 others in your group who can click the portal.
+- **Hosting with the window closed:** the Drive tab now tells you that you can close the Wuber window while you host. The big button stays on screen and keeps hosting.
+- **For power users, off by default:** Settings, Driving (Advanced mode) has "Keep driving with clickers offline". Keep your clickers logged out but still in your group, and Wuber stays open and takes riders. Riders see you as busy and nothing is summoned until enough of your clickers can click. Update every crew window first: a crew member still on 2.5.0 will not hold. With the setting off, nothing changes.
+
+## New in 2.5.0
+
+- **Nine languages:** Wuber now follows your game client's language: German, French, Spanish (Spain and Latin America), Brazilian Portuguese, Russian, Korean, Simplified Chinese and Traditional Chinese. An English client sees no change. Every translation is machine-made and no native speaker has checked them, so corrections are welcome on GitHub. Prefer English? Turn on "Show Wuber in English" in Settings.
+- **Clickers board:** a Warlock whose crew is short can ask for clickers on the Crew page, and other players can offer to click from the new Clickers tab. You can turn it off in Settings, Riding.
+- **Paused drivers:** a driver Wuber has paused by itself (away, in an instance, on a flight, crew short) now shows as paused to riders and declines app requests.
+- **Driver fixes:** Advertise is greyed while the crew is not complete and works on other-language clients, chat like "im free now" and "5g, will tip 20s" is read correctly, and payments, tips and rainchecks are more reliable.
+
+The full patch notes are on the Changelog (Files) tab.
+
+## Support Wuber
+
+If Wuber saves you time, tips keep it updated.
+
+[Support Wuber on Ko-fi: ko-fi.com/wuber](https://ko-fi.com/wuber)
+
+## Open source
+
+Wuber is open source under the GNU GPL-3.0 licence (releases before 2.4.4 were MIT). Read the code, report bugs or suggest ideas on GitHub: [github.com/WuberAddon/wuber](https://github.com/WuberAddon/wuber). It was built by AI coding agents, guided by one human pointing at things, and every change runs through a few thousand automated tests.
 
 ## Good to know
 
-- The game does not let an addon cast, trade or chat for you. Wuber lines up the next step and you click. The one chat line Wuber sends by itself is a whisper back to someone who clearly asks in public chat for a summon to your place (not yet tried in the real game; Settings, Driving, on by default; never in combat, in a raid, in an instance or during a ride; you can turn it off). With Also answer portal requests on in Settings, Driving (on by default), Wuber treats a mage portal request for your place like any summon request: the same one whisper (and the same group invite when Invite public chat riders is on). With Skip requests that offer less than my price on in Settings, Driving (on by default), a request in public chat or in a whisper that names a price below yours, like 70s when you ask 1g, gets no invite and no whisper. With that switch off and a Lowest price I accept set (Settings, Driving), someone who offers less than your price but at least that lowest price gets the ride for what they offered, and is never told your own price.
-- Settings, Driving, "Pause driving when I am away, in an instance or on a flight" (on by default; you can turn it off): while you are away (AFK), inside a dungeon, raid, battleground or arena, or on a flight path, Wuber does not invite or whisper riders for you, and a helper in your crew does not pass public requests on. The Drive screen says "Paused: away", "Paused: in an instance" or "Paused: on a flight". A public request that comes in during the pause is not kept as a lead. When you are back, out of the instance or landed, Wuber carries on by itself as it was before. Whether you are online as a driver is not changed.
-- Settings, Riding, "Show sellers heard in chat (preview)" (off until you turn it on): Home shows a block called "Heard in chat" under the drivers with players who offered a summon in public chat. They are not Wuber drivers: never in the driver list, on a map, in a count or in a ride, and Wuber cannot check them. A row lasts 5 minutes; nothing about them is saved or sent. The "Whisper" button sends one whisper from you, only when you click it. Not yet proven in the real game; needs a full restart.
-- Settings, Driving, advanced, "What would this line do?": a box where you type or paste a chat line, choose "Public chat" or "Whisper", and see what Auto mode would do with it: "Would invite", "Would hold as a lead", "Would skip" or "Would ignore", with a short reason. It uses the same reading Wuber uses for real lines, your price, "Lowest price I accept" and the pause. It sends nothing, invites nobody and changes no queue, lead or saved setting, and the line you type is not saved.
-- On WoW Forever, custom chat channels do not always reach players on other realms, so Wuber also uses hidden addon messages and Wuber chat adverts. Hidden addon messages are held back during raids and boss fights and sent afterwards, so a driver may sometimes appear a little late.
-- Wuber works on its own and is best with the separate OpenMap addon, which adds driver pins to the world map: [OpenMap](https://www.curseforge.com/wow/addons/openmap).
-- To report a bug, use "Report a bug" in Wuber's Settings.
+- **Upgrading to 2.6.0:** exit the game completely and start it again once, because this update adds new files and a `/reload` is not enough.
+- In a raid or boss fight the game can refuse Wuber's hidden messages, so Wuber holds them until after, and a driver can pop up a little late.
+- Found a bug? Settings, "Report a bug", or leave a comment. Whisper Anita Lift in game if you see me about.
 
-<!-- SOURCE-LINK-PLACEHOLDER-START -->
-**PLACEHOLDER, FILL IN BEFORE PUBLISHING (docs/RELEASING.md, "Placeholders"):** the link to Wuber's public source code and issue tracker goes here once the maintainer has made the new public repository. Do not publish the page with this line still in it.
-<!-- SOURCE-LINK-PLACEHOLDER-END -->
+---
+
+Made with AI. Deal with it.
+
+**Watch Wuber being built, live:** [youtube.com/@WuberAddon/live](https://www.youtube.com/@WuberAddon/live) A cosy pixel village shows the work happening in real time, and you can help shape it.
+
+**Got an idea or found a bug? Type it in the live chat:**
+
+- For the addon, put the word **Wuber** in your message, e.g. *"Wuber idea: a sound when a summon is ready"* or *"Wuber bug: the map button does nothing"*
+- For the stream, put the word **village** in your message, e.g. *"village idea: add a fishing pond"*. Every idea is saved and read. The best ones get built, and the stream shows them off with credit to "an idea from chat" (no names are ever shown). Cheers.
 <!-- DESCRIPTION-END -->

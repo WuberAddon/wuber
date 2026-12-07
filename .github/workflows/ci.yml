@@ -30,7 +30,7 @@ name: checks
 on:
   pull_request:
   push:
-    branches: [main, claude/look-260]
+    branches: [main]
   workflow_dispatch:
   schedule:
     - cron: "17 3 * * *"
