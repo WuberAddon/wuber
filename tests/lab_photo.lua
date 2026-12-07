@@ -18,10 +18,9 @@ H.ADDONS.WuberLab = LAB_DIR
 
 local function labOf(c) return c.ns.WuberLab end
 
--- (2.4, the settings diet) two shots open Settings rows that 2.4 removed for good ("Who summons" and the "Report a
--- bug" row on This window; the Report a bug card on the home page and Help stay, and have their own shots), so the
--- tour skips exactly these. Anything else skipped still fails.
-local REMOVED_ROWS = { settings_summoner = true, settings_bug = true }
+-- (2.4, the settings diet) one shot opens a Settings row that 2.4 removed for good ("Who summons"), so the
+-- tour skips it. Anything else skipped still fails.
+local REMOVED_ROWS = { settings_summoner = true }
 local function otherSkips(skipped)
 	local out = {}
 	for _, id in ipairs(skipped or {}) do
@@ -231,8 +230,8 @@ test("lab photo: the tour shoots every screen, folded and unfolded (720 wide), n
 	local extra = 0
 	ok(#L.PHOTO_SCREENS >= 40, "screens in the tour: " .. #L.PHOTO_SCREENS)
 	eq(#otherSkips(result.skipped), 0, "skipped besides the removed rows: " .. list(otherSkips(result.skipped)))
-	eq(result.planned, #plan + 4 + extra, "shots planned (the four skipped ones are counted by the tour)")
-	eq(list(result.skipped), "settings_summoner; settings_summoner+unfolded; settings_bug; settings_bug+unfolded", "the removed rows are what the tour skips")
+	eq(result.planned, #plan + 2 + extra, "shots planned (the two skipped ones are counted by the tour)")
+	eq(list(result.skipped), "settings_summoner; settings_summoner+unfolded", "the removed row is what the tour skips")
 	eq(#result.missed, 0, "no shot: " .. list(result.missed))
 	eq(#shots, #plan + extra, "Screenshot() calls")
 	eq(result.shots, #plan + extra, "shots counted")

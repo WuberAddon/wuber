@@ -1105,8 +1105,8 @@ function hooks.done(reason, last)
 	if L.RefreshPanel then pcall(L.RefreshPanel) end
 end
 
--- Settings rows removed on purpose (see tests/layout/run.lua GONE_SHOTS): keep out of Auto check so they don't count as skips.
-local AUTO_GONE_SHOTS = { settings_summoner = true, settings_bug = true }
+-- Settings row removed on purpose (see tests/layout/run.lua GONE_SHOTS): keep out of Auto check so it doesn't count as a skip.
+local AUTO_GONE_SHOTS = { settings_summoner = true }
 
 -- The screens of a run: the tour's own (not the gated ones: they need the flight map or OpenMap's window), then the extra ones.
 function L.AutoScreens()

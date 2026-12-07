@@ -293,12 +293,15 @@ screen({ id = "a_replay_tips", side = "settings", only = "unfolded", maxWait = 1
 		return "pass", "the tips started, on the narrow window"
 	end })
 
--- (AUD-148) Driving > Who summons: Change stays raised after the mouse goes over and off
+-- (AUD-148) Driving > Who summons: Change stays raised after the mouse goes over and off (or Reset place in 2.4+)
 screen({ id = "a_raised", side = "settings", ready = readyOf("settings_summoner"),
 	title = "Settings > Driving > Who summons: the Change button stays raised",
 	covers = { folded = { verify = { "AUD-148" } } },
 	run = function(W)
-		return P.settings(W, function(UI, Pn) return L.PhotoOpenSetting(UI, Pn, "Who summons") end)
+		return P.settings(W, function(UI, Pn)
+			if L.PhotoOpenSetting(UI, Pn, "Who summons") == true then return true end
+			return L.PhotoOpenSetting(UI, Pn, "Reset place")
+		end)
 	end,
 	verify = function(W)
 		local st = settingsOf(W)
@@ -306,7 +309,11 @@ screen({ id = "a_raised", side = "settings", ready = readyOf("settings_summoner"
 		for _, c in ipairs(children(st and st.casterRow)) do
 			if type(c) == "table" and type(c.fill) == "table" and textOf(c.label) == "Change" then pick = c end
 		end
-		if not pick then return "skip", "no Change button on the Who summons row" end
+		if not pick then
+			local b = control(W, "drive.resetPos")
+			if type(b) == "table" and type(b.fill) == "table" then pick = b end
+		end
+		if not pick then return "skip", "no Change or Reset place button on Settings" end
 		local before = pick.fill.colour
 		X.hover(pick)
 		if pick.fill.colour ~= "raised" then return "look", ("after the mouse left it is %s, not raised (it was %s)"):format(tostring(pick.fill.colour), tostring(before)) end
