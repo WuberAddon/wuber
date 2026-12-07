@@ -323,7 +323,10 @@ local function buildShop(card, holder, inner)
 	end))
 	sh.back = pill(holder, inner, WORDS.back, "dark", act(function()
 		local o = Eats.MyOrder()
-		if o then st.dismissed = o.id end
+		if o and o.state ~= "waiting" and o.state ~= "accepted" and o.id ~= st.dismissed then
+			st.dismissed = o.id
+			card.isOpen = false
+		end
 		st.mode = "list"
 	end))
 	sh.status = para(holder, inner, "body", "white", "medium")
@@ -420,6 +423,8 @@ local function drawSheet(sh, y)
 		st.note = W.L["That Mage isn't delivering any more"] -- drawn by the shop's T.Para note line (wraps)
 		return drawList(sh, y)
 	end
+	if not offers(c, "water") then st.water, st.waterId = 0, nil end
+	if not offers(c, "food") then st.food, st.foodId = 0, nil end
 	local h = sh.holder
 	y = put(h, sh.head, tostring(c.name) .. " \194\183 " .. W.Money(c.fee or 0), y)
 	y = drawKind(sh, c, "water", y)

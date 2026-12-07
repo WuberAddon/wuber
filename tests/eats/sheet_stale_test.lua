@@ -45,3 +45,25 @@ test("eats sheet stale: stacks of a kind the Mage no longer offers are zeroed an
 	end
 	T.clean(w)
 end)
+
+test("eats sheet stale: dropping food while at 6 total stacks immediately re-enables water +", function()
+	if not T.HAVE_UI then return end
+	local w = T.newWorld()
+	local b = T.rider(w, BUYER, { class = "WARRIOR", level = 37 })
+	T.settle(w)
+	local mapID = b.env.C_Map.GetBestMapForUnit("player")
+	b:fire("CHAT_MSG_ADDON", b.W.PREFIX, "E~1~e1~1~H~40~40~5000~" .. tostring(mapID) .. "~0", "CHANNEL", MAGE)
+	w:advance(1)
+	local card = E.card(b, 320)
+	card.open(true)
+	b:clickOn(card.shop.rows[1])
+	for _ = 1, 3 do b:clickOn(card.shop.addWater) end
+	for _ = 1, 3 do b:clickOn(card.shop.addFood) end
+	eq(card.shop.total(), 6, "at 6 stacks")
+	eq(card.shop.addWater.inactive, true, "water + inactive at 6 stacks")
+	-- Food disappears from the Mage's beacon
+	b:fire("CHAT_MSG_ADDON", b.W.PREFIX, "E~1~e1~1~H~40~0~5000~" .. tostring(mapID) .. "~0", "CHANNEL", MAGE)
+	eq(card.shop.st.food, 0, "food stacks zeroed")
+	eq(card.shop.addWater.inactive, false, "water + immediately active again on the same draw")
+	T.clean(w)
+end)
