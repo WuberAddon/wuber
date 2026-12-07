@@ -22,7 +22,7 @@ F.NEW = {
 	Theme = { "Theme/Tokens.lua", "Theme/Anim.lua", "Theme/Widgets.lua", "Theme/Forms.lua", "Theme/Flow.lua" },
 	FX = { "FX/Effects.lua", "FX/Moments.lua" },
 	UI = { "UI/Kit.lua", "UI/Toasts.lua", "UI/Secure.lua", "UI/Window.lua", "UI/Rider/HomeMap.lua",
-		"UI/Rider/Cards.lua", "UI/Rider/ListBar.lua", "UI/Rider/HeardRows.lua", "UI/Rider/Home.lua", "UI/Rider/Confirm.lua", "UI/Rider/Pay.lua", "UI/Rider/Ride.lua",
+		"UI/Rider/Cards.lua", "UI/Rider/ListBar.lua", "UI/Rider/HeardRows.lua", "UI/Rider/ScrollHop.lua", "UI/Rider/Home.lua", "UI/Rider/Confirm.lua", "UI/Rider/Pay.lua", "UI/Rider/Ride.lua",
 		"UI/Rider/Done.lua", "UI/Moments.lua", "UI/Coach.lua", "UI/Phone.lua", "UI/Minimap.lua" },
 	UI_Trips = { "UI/Rider/Trips.lua" },
 	UI_Settings = { "UI/Settings/Rows.lua", "UI/Settings/Find.lua", "UI/Settings/Pages.lua", "UI/Settings/Panel.lua" },

@@ -521,6 +521,279 @@ local function drawOwing(v, y)
 	return y + ly + 6 + 12
 end
 
+-- (2.6.1) Scroll of Liminal Passage anti-abuse & early-arrival banners (Driver Console)
+function D.DecideScrollBanner(ev)
+	if type(ev) ~= "table" then return nil end
+	local who = short(ev.name or ev.key or "?")
+	local feeStr = money(tonumber(ev.fee) or 5000)
+	if ev.seenCast == true then
+		if ev.arrived == true then
+			return { kind = "hopped", border = "red", feeStr = feeStr, buttons = { "ask_fee", "block", "dismiss" },
+				eyebrow = W.L["Hopped with a scroll"], -- drawn by a T.Para line (wraps; the card grows)
+				title = who, sub = W.Lf("Hopped with a scroll · Ask hop fee (%s) by trade", feeStr) }
+		elseif ev.autoKicked == true then
+			local when = ""
+			if N(ev.at) then
+				local ok, d = pcall(date, "%d %b", N(ev.at))
+				when = (W.Locale and W.Locale.ShortDate and W.Locale.ShortDate(N(ev.at))) or (ok and d or "") or ""
+			end
+			local reason = W.L["Cast Scroll of Liminal Passage during a summon"] -- drawn by a T.Para line (wraps; the card grows)
+			return { kind = "autokick", border = "red", buttons = { "unblock", "dismiss" },
+				eyebrow = W.L["Scroll abuse blocked"], -- drawn by a T.Para line (wraps; the card grows)
+				title = W.Lf("%s · Mage (Auto-kicked & blocked)", who),
+				sub = when ~= "" and (reason .. " · " .. when) or reason }
+		end
+		return { kind = "casting", border = "red", buttons = { "kick_block", "dismiss" },
+			eyebrow = W.L["Scroll cast detected"], -- drawn by a T.Para line (wraps; the card grows)
+			title = W.Lf("%s · Mage is casting Scroll of Liminal Passage", who),
+			sub = W.L["Booked for a summon, not a scroll hop."] } -- drawn by a T.Para line (wraps; the card grows)
+	elseif ev.arrivedBeforeSummon == true then
+		return { kind = "early", border = "amber", buttons = { "block", "dismiss" },
+			eyebrow = W.L["Arrived early (warn only)"], -- drawn by a T.Para line (wraps; the card grows)
+			title = who, sub = W.L["This Mage arrived without a summon (could be a flight or city portal)."] } -- drawn by a T.Para line (wraps; the card grows)
+	end
+	return nil
+end
+
+local activeScrollKickPill, activeScrollKickName
+
+function D.ScrollKickTarget()
+	local v = D.ui and D.ui.console
+	if not (v and v:IsVisible()) or D.sub or D.pageMoving or D.SheetOpen() or Provider() or inCombat() then return nil end
+	if not (activeScrollKickPill and activeScrollKickPill:IsVisible()) then return nil end
+	local clip = v.scroll
+	if clip then
+		local top, bottom = N(clip:GetTop()), N(clip:GetBottom())
+		local pt, pb = N(activeScrollKickPill:GetTop()), N(activeScrollKickPill:GetBottom())
+		if top and bottom and pt and pb and (pt > top + 0.5 or pb < bottom - 0.5) then return nil end
+	end
+	return activeScrollKickPill, activeScrollKickName
+end
+
+function D.OnScrollKicked(name)
+	local key = W.Key and W.Key(name)
+	if not key then return end
+	if DR.scrollAbuse and DR.scrollAbuse[key] then
+		DR.scrollAbuse[key].kickPending = false
+	end
+	local c = DR.customers and DR.customers[key]
+	if type(c) == "table" then
+		c.scrollKickPending = false
+	end
+	if not (DR.BlockEntry and DR.BlockEntry(key)) then
+		dr("Blacklist", name, W.Lf("abused Scroll of Liminal Passage"), false, nil, false)
+	end
+	D.Refresh(true)
+end
+
+local function onScrollBtnClick(self)
+	local p = self:GetParent()
+	if not p then return end
+	local k = self._scrollKind
+	if k == "kick_block" then
+		-- Hardware-required /uninvite runs via WuberScrollKickButton overlay; direct pill clicks only happen in combat or without overlay.
+		local combat = inCombat() or (type(InCombatLockdown) == "function" and InCombatLockdown() == true)
+		if W.UI and type(W.UI.Toast) == "function" then
+			W.UI.Toast(combat and W.L["Not in combat."] or W.L["not the group's leader"], "warn")
+		end
+	elseif k == "ask_fee" then
+		if not p.itemKey then return end
+		local u = DR.units and DR.units[p.itemKey]
+		if u and type(InitiateTrade) == "function" and not (type(W.IsBlocked) == "function" and W.IsBlocked("trade-open")) then
+			W.Try("trade-open", InitiateTrade, u)
+		elseif W.UI and type(W.UI.Toast) == "function" then
+			W.UI.Toast(W.Lf("Ask hop fee (%s) by trade", money(p.itemFee or 5000)), "info")
+		end
+	elseif k == "block" then
+		if not p.itemName then return end
+		dr("Blacklist", p.itemName, W.Lf("abused Scroll of Liminal Passage"), false, nil, false)
+		if DR.scrollAbuse and DR.scrollAbuse[p.itemKey] then DR.scrollAbuse[p.itemKey].dismissed = true end
+		local c = DR.customers and DR.customers[p.itemKey]
+		if type(c) == "table" then c.arrivedWarnDismissed = true end
+		D.Refresh(true)
+	elseif k == "unblock" then
+		if not p.itemName then return end
+		if type(DR.Unblock) == "function" then dr("Unblock", p.itemName) else dr("Unblacklist", p.itemName) end
+		D.Refresh(true)
+	elseif k == "dismiss" then
+		if not p.itemKey then return end
+		if DR.scrollAbuse and DR.scrollAbuse[p.itemKey] then DR.scrollAbuse[p.itemKey].dismissed = true end
+		local c = DR.customers and DR.customers[p.itemKey]
+		if type(c) == "table" then c.arrivedWarnDismissed = true end
+		D.Refresh(true)
+	end
+end
+
+local function makeBannerBtn(card, kind, label, style, minW)
+	local b = T.Pill(card, label, style, minW, 26)
+	T.Box(b.label, b, { min = minW, max = 220, pad = 22, flow = true })
+	b._scrollKind = kind
+	safeScript(b, "OnClick", onScrollBtnClick)
+	return b
+end
+
+local function ensureScrollSync(v)
+	local sc = v and v.scroll
+	if not sc or sc._scrollKickSyncHooked then return end
+	sc._scrollKickSyncHooked = true
+	sc._scrollKickSyncOff = sc.offset
+	local function syncIfMoved(self)
+		if self.offset ~= self._scrollKickSyncOff then
+			self._scrollKickSyncOff = self.offset
+			if v.scrollKickPill and not inCombat() and W.UI and type(W.UI.SyncSecure) == "function" then
+				call(W.UI.SyncSecure)
+			end
+		end
+	end
+	if type(sc.ScrollTo) == "function" then
+		local orig = sc.ScrollTo
+		sc.ScrollTo = function(self, y, instant)
+			orig(self, y, instant)
+			syncIfMoved(self)
+		end
+	end
+	if type(sc.HookScript) == "function" then
+		call(sc.HookScript, sc, "OnUpdate", syncIfMoved)
+		call(sc.HookScript, sc, "OnSizeChanged", function()
+			if v.scrollKickPill and not inCombat() and W.UI and type(W.UI.SyncSecure) == "function" then
+				call(W.UI.SyncSecure)
+			end
+		end)
+	end
+end
+
+local function drawScrollBanners(v, y)
+	ensureScrollSync(v)
+	local hadKick = activeScrollKickPill ~= nil
+	activeScrollKickPill = nil
+	activeScrollKickName = nil
+	v.scrollKickPill = nil
+	v.scrollKickName = nil
+	local items = {}
+	if type(DR.scrollAbuse) == "table" then
+		for key, a in pairs(DR.scrollAbuse) do
+			if type(a) == "table" and not a.dismissed then
+				local arrived = (a.status == "hopped with a scroll")
+				local autoKicked = (not arrived) and (a.kickPending == false)
+				local blk = type(DR.BlockEntry) == "function" and DR.BlockEntry(key) or nil
+				local atEpoch = (type(blk) == "table" and N(blk.at)) or N(call(time)) or nil
+				local spec = D.DecideScrollBanner({
+					seenCast = true,
+					autoKicked = autoKicked,
+					arrived = arrived,
+					name = a.name or key,
+					fee = a.hopFeeDue or 5000,
+					at = atEpoch,
+				})
+				if spec then
+					items[#items + 1] = { key = key, name = a.name or key, spec = spec, fee = a.hopFeeDue or 5000 }
+				end
+			end
+		end
+	end
+	if type(DR.customers) == "table" then
+		for key, c in pairs(DR.customers) do
+			if type(c) == "table" and c.arrivedWithoutSummon and not c.arrivedWarnDismissed and not c.scrollCastSeen
+				and not (DR.scrollAbuse and DR.scrollAbuse[key]) then
+				local spec = D.DecideScrollBanner({
+					seenCast = false,
+					arrivedBeforeSummon = true,
+					name = c.name or key,
+					at = c.at,
+				})
+				if spec then
+					items[#items + 1] = { key = key, name = c.name or key, spec = spec }
+				end
+			end
+		end
+	end
+	v.scrollCards = v.scrollCards or {}
+	if #items == 0 then
+		for _, card in ipairs(v.scrollCards) do card:Hide() end
+		if hadKick and W.UI and type(W.UI.SyncSecure) == "function" then
+			call(W.UI.SyncSecure)
+		end
+		return y
+	end
+	table.sort(items, function(a, b) return tostring(a.key) < tostring(b.key) end)
+	local innerW = SLOT_W - 28
+	for i, item in ipairs(items) do
+		local card = v.scrollCards[i]
+		if not card then
+			card = T.Card(v.scroll.content, SLOT_W, 90, { colour = "card", radius = 14, border = "red" })
+			card.eyebrow = T.Para(card, "caption", "red", innerW, "bold")
+			card.eyebrow:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -12)
+			card.title = T.Para(card, "body", "white", innerW, "bold")
+			card.sub = T.Para(card, "caption", "muted", innerW, "medium")
+			local kb = T.Pill(card, W.L["Kick & Block"], "danger", 96, 26) -- Tip + T.Box self-sizes
+			T.Box(kb.label, kb, { min = 96, max = 220, pad = 22, flow = true })
+			T.Tip(kb, W.L["Kick & Block"])
+			kb._scrollKind = "kick_block"
+			safeScript(kb, "OnClick", onScrollBtnClick)
+			card.btns = {
+				kick_block = kb,
+				ask_fee = makeBannerBtn(card, "ask_fee", W.Lf("Ask hop fee (%s)", money(5000)), "primary", 110),
+				block = makeBannerBtn(card, "block", W.L["Block"], "danger", 76),
+				unblock = makeBannerBtn(card, "unblock", W.L["Unblock"], "dark", 82),
+				dismiss = makeBannerBtn(card, "dismiss", W.L["Dismiss"], "ghost", 76),
+			}
+			v.scrollCards[i] = card
+		end
+		local spec = item.spec
+		card.itemKey = item.key
+		card.itemName = item.name
+		card.itemFee = item.fee
+		if card.border and card.border.SetColor then card.border:SetColor(spec.border) end
+		card.eyebrow:SetTextColor(T.RGB(spec.border))
+		card.eyebrow:SetText(spec.eyebrow or "")
+		card.title:SetText(spec.title or "")
+		card.title:ClearAllPoints()
+		card.title:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -(12 + (card.eyebrow.paraH or 14) + 4))
+		card.sub:SetText(spec.sub or "")
+		local subY = 12 + (card.eyebrow.paraH or 14) + 4 + (card.title.paraH or 16) + 4
+		card.sub:ClearAllPoints()
+		card.sub:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -subY)
+		if spec.feeStr then
+			card.btns.ask_fee.label:SetText(W.Lf("Ask hop fee (%s)", spec.feeStr))
+			T.Box(card.btns.ask_fee.label, card.btns.ask_fee, { min = 110, max = innerW, pad = 22, flow = true })
+		end
+		for _, b in pairs(card.btns) do b:Hide() end
+		local btnY = subY + (card.sub.paraH or 14) + 10
+		local bx = 14
+		for _, bk in ipairs(spec.buttons) do
+			local b = card.btns[bk]
+			if b then
+				local bw = N(b:GetWidth()) or 76
+				if bx + bw > SLOT_W - 14 then
+					bx = 14
+					btnY = btnY + 32
+				end
+				b:ClearAllPoints()
+				b:SetPoint("TOPLEFT", card, "TOPLEFT", bx, -btnY)
+				b:Show()
+				bx = bx + bw + 8
+				if bk == "kick_block" and not v.scrollKickPill then
+					v.scrollKickPill = b
+					v.scrollKickName = item.name
+					activeScrollKickPill = b
+					activeScrollKickName = item.name
+				end
+			end
+		end
+		local ch = btnY + 26 + 12
+		card:SetHeight(ch)
+		card:ClearAllPoints()
+		card:SetPoint("TOPLEFT", v.scroll.content, "TOPLEFT", PAD, -y)
+		card:Show()
+		y = y + ch + 10
+	end
+	for i = #items + 1, #v.scrollCards do v.scrollCards[i]:Hide() end
+	if (hadKick or activeScrollKickPill) and W.UI and type(W.UI.SyncSecure) == "function" then
+		call(W.UI.SyncSecure)
+	end
+	return y
+end
+
 -- (2.3) "PvP nearby · riders are warned": a chip while Drive.Danger's level is 1 or
 -- 2 (made the first time it shows; no setting hides it)
 local function drawDanger(v, y)
@@ -1264,6 +1537,7 @@ local function drawConsole(v)
 	y = drawReady(v, y)
 	y = drawOwing(v, y)
 	y = drawLeftEarly(v, y)
+	y = drawScrollBanners(v, y)
 	if RaidMode() then
 		hideSell(v)
 		y = RaidMod.drawRaid(v, y, t)

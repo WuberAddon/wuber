@@ -61,6 +61,7 @@ UI\Rider\WorldMap.lua
 UI\Rider\Cards.lua
 UI\Rider\ListBar.lua
 UI\Rider\HeardRows.lua
+UI\Rider\ScrollHop.lua
 UI\Rider\Home.lua
 UI\Rider\Booking.lua
 UI\Rider\Confirm.lua

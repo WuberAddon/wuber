@@ -55,6 +55,9 @@ WuberLabBarSteps = {
 		{ k = "s", n = 161, t = "Any character: on the Lab bar open Game facts and press \"Scroll facts\". If it says \"press again\", wait five seconds and press it once more." },
 		{ k = "s", n = 162, t = "On a Mage holding a Scroll of Liminal Passage (if you have one): press \"Scroll facts\" again and log out normally." },
 		-- [19]
+		{ k = "s", n = 191, t = "Settings > Scroll Hop: confirm \"Allow Scroll of Liminal Passage hops\" is off by default, hop fee defaults to 50s, and auto-block abusers is on." },
+		{ k = "s", n = 192, t = "With a Mage holding a scroll (both resting, both running Wuber): book a Scroll Hop and confirm it shows as a separate route, not a Warlock summon." },
+		{ k = "s", n = 193, t = "Abuse test: Mage books a regular summon and casts Scroll of Liminal Passage; confirm driver sees the alert, kicks/blocks on first strike, or asks the hop fee." },
 		{ k = "h", t = "End" },
 		{ k = "s", n = 990, t = "Click \"End test\", then log out normally (not Alt-F4) so the game saves the Lab report." },
 		{ k = "t", t = "Then say \"done\", or \"ship it\" if everything passed. Anything wrong: take a screenshot and say which step." },

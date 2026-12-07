@@ -1236,6 +1236,36 @@ local function buildDriving(drive, dy)
 	lseg:SetPoint("BOTTOMLEFT", lr, "BOTTOMLEFT", 6, 12)
 	st.controls["drive.leavers"] = lseg
 
+	dy = toggleRow(drive, dy, "drive.allowScrollHop", W.L["Allow Scroll of Liminal Passage hops"],
+		W.L["Let Mages with Wuber book a resting scroll hop to you."], -- row desc (T.Para)
+		W.L["Let Mages with Wuber book a resting scroll hop to you."], -- row tip
+		function() return dopts().allowScrollHop == true end,
+		function(on) setOpt("allowScrollHop", on) end)
+	dy = fieldRow(drive, dy, "drive.scrollHopFee", W.L["Hop fee"],
+		W.L["Gold asked by trade for a Scroll Hop or scroll arrival."], -- row desc (T.Para)
+		W.L["Gold asked by trade for a Scroll Hop or scroll arrival."], -- row tip
+		function()
+			local v = (DR() and type(DR().Opt) == "function" and tonumber(DR().Opt("scrollHopFee"))) or tonumber(dopts().scrollHopFee) or 5000
+			return W.Money(v)
+		end,
+		function(t)
+			t = S(t) or ""
+			if t:gsub("%s", "") == "" then
+				setOpt("scrollHopFee", 5000)
+			else
+				local copper = W.ParseMoney(t)
+				if copper then setOpt("scrollHopFee", copper) end
+			end
+			W.Fire("SETTINGS", "drive.scrollHopFee")
+			local f = st.controls and st.controls["drive.scrollHopFee"]
+			if f and f.Sync then f:Sync() end
+		end, { max = 16, placeholder = "50s" })
+	dy = toggleRow(drive, dy, "drive.scrollProtection", W.L["Auto-block summon scroll abusers"],
+		W.L["Only when a scroll cast is seen during a summon."], -- row desc (T.Para)
+		W.L["Only when a scroll cast is seen during a summon."], -- row tip
+		function() return dopts().scrollProtection ~= false end,
+		function(on) setOpt("scrollProtection", on) end)
+
 	dy = section(drive, dy + 4, W.L["Driving: summoning"])
 	dy = sliderRow(drive, dy, "drive.lowShards", W.L["Warn me at this many shards"], W.L["0: never"],
 		W.L["A warning when your Soul Shards drop to this many, and each one lower."],

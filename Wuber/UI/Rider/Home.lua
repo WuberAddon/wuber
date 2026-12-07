@@ -903,6 +903,13 @@ local function buildHome(body)
 		if UI.HeardBlock then UI.HeardBlock.Scrolled() end -- (Heard in chat) its Whisper overlay follows the page once it has settled
 	end)
 	s.clip = clip
+	if type(clip.HookScript) == "function" then
+		pcall(clip.HookScript, clip, "OnSizeChanged", function()
+			if W.SCROLL_HOP_ON == true and UI.secure and UI.secure.scrollHop and type(UI.SyncSecure) == "function" and not (type(W.InCombat) == "function" and W.InCombat() == true) then
+				UI.SyncSecure()
+			end
+		end)
+	end
 	-- S6: the shared soft edges, in the sheet's colour (a small lift: the bar stays under Settings and Help, REV-r25-1)
 	T.EdgeFade(clip, { colour = "panel", lift = 12, source = function() return ui.scroll, ui.scrollMax end })
 	local content = CreateFrame("Frame", nil, clip)
@@ -1123,6 +1130,7 @@ local function buildHome(body)
 			rc:Hide()
 		end
 		if type(W.Eats) == "table" and type(W.Eats.HomeSlot) == "function" then local eh, ec = W.Eats.HomeSlot(content, INNER, PAD, s.listTop) s.listTop = s.listTop + (tonumber(eh) or 0) if ec then s.emptyUnder = ec end end -- (2.6.0) the Wuber Eats card
+		do local shMod = W.Mod and W.Mod("UI.Rider.ScrollHop"); if type(shMod) == "table" and type(shMod.HomeSlot) == "function" then local sh, sc = shMod.HomeSlot(content, INNER, PAD, s.listTop) s.listTop = s.listTop + (tonumber(sh) or 0) if sc then s.emptyUnder = sc end end end -- (2.6.1) the Scroll Hop card
 		if ud then
 			u.key = ud.key
 			u.title:SetText(W.PlaceLabel(udest))
@@ -1677,6 +1685,9 @@ local function homeFrame(s, elapsed)
 		ui.scroll = y
 		s.content:ClearAllPoints()
 		s.content:SetPoint("TOPLEFT", s.clip, "TOPLEFT", 0, y)
+		if W.SCROLL_HOP_ON == true and UI.secure and UI.secure.scrollHop and type(UI.SyncSecure) == "function" and not (type(W.InCombat) == "function" and W.InCombat() == true) then
+			UI.SyncSecure()
+		end
 	end
 	-- (the scroll bar is the shared T.EdgeFade one; Home no longer draws a second)
 end
