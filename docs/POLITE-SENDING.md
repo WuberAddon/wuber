@@ -84,7 +84,7 @@ The "wuber" Q above is also shared between a player's own windows (crew, captain
 
 | Limit | Constant | Value | Where |
 |---|---|---|---|
-| While Delivering is on, a Mage's courier beacon goes out every this many seconds (never while it is off; nothing is posted to public chat when it goes on). | `EATS.BEACON_EVERY` | 60 | `Wuber/Eats/Net.lua` |
+| While Delivering is on, a Mage's courier beacon goes out every this many seconds (and on a fee change; never while it is off; nothing is posted to public chat when it goes on). | `EATS.BEACON_EVERY` | 60 | `Wuber/Eats/Net.lua` |
 | A Mage has this many seconds to answer an order; no answer counts as busy and nothing is resent. | `EATS.ANSWER_WAIT` | 45 | `Wuber/Eats/Net.lua` |
 | After a cancel, a buyer waits this many seconds before the next order. | `EATS.CANCEL_WAIT` | 30 | `Wuber/Eats/Net.lua` |
 | A buyer sends at most this many orders in any 10 minutes. | `EATS.ORDERS_PER_10MIN` | 4 | `Wuber/Eats/Net.lua` |

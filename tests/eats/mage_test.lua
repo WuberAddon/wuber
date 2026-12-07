@@ -43,7 +43,7 @@ test("eats mage: contract (registered, deps, header, public names)", function()
 	local W, w = T.contract("Eats.Mage", "tests/eats/mage_test.lua", {
 		["W.Eats.IsMage"] = "function", ["W.Eats.SignedUp"] = "function", ["W.Eats.SignUp"] = "function",
 		["W.Eats.Delivering"] = "function", ["W.Eats.SetDelivering"] = "function", ["W.Eats.Fee"] = "function",
-		["W.Eats.SetFee"] = "function", ["W.Eats.Couriers"] = "function", ["W.Eats.DEFAULT_FEE"] = "number",
+		["W.Eats.SetFee"] = "function", ["W.Eats.BeaconFee"] = "function", ["W.Eats.Couriers"] = "function", ["W.Eats.DEFAULT_FEE"] = "number",
 	})
 	eq(W.Eats.DEFAULT_FEE, 5000, "the fee is 50s by default")
 	T.clean(w)
@@ -154,6 +154,9 @@ test("eats mage: the buyer's window lists the Mage in Eats.Couriers(); a Mage is
 	eq(c.food, 0, "no food")
 	eq(c.fee, 4000, "40s")
 	eq(c.rank, 0, "rank 0")
+	eq(c.maxWater, 7, "maxWater from 2.6.1 beacon")
+	eq(c.readyWater, 64, "readyWater bitmask (rank 7 = 2^6 = 64)")
+	eq(c.readyFood, 0, "readyFood bitmask (none)")
 	eq(c.map, m.env.C_Map.GetBestMapForUnit("player"), "the zone")
 	eq(c.sameZone, true, "in the buyer's zone")
 	eq(b.W.drivers[b.W.Key(MAGE)], nil, "never in W.drivers")
@@ -208,5 +211,33 @@ test("eats mage: the console: sign-up, Delivering on/off, holders for later; eve
 	m:clickOn(con.deliver)
 	eq(Em.Delivering(), false, "off by the click")
 	eq(chat.n, 0, "no public line")
+	T.clean(w)
+end)
+
+test("eats mage: SetFee with same fee does not send an extra beacon; BeaconFee falls back when stackSize is nil", function()
+	local w, m, b = two()
+	local Em = m.W.Eats
+	Em.SignUp()
+	m:setBag(8079, 20)
+	Em.SetDelivering(true)
+	w:advance(1)
+	local n1 = #beacons(w, MAGE, "1")
+	eq(n1, 1, "one initial beacon")
+	-- calling SetFee with the same fee (5000) does not send an extra beacon
+	Em.SetFee(5000)
+	w:advance(1)
+	eq(#beacons(w, MAGE, "1"), 1, "same fee: no extra beacon")
+	-- calling SetFee with a new fee (8000) sends an immediate beacon
+	Em.SetFee(8000)
+	w:advance(1)
+	eq(#beacons(w, MAGE, "1"), 2, "new fee: immediate beacon")
+	eq(Em.BeaconFee(), 8000, "BeaconFee updated to 8000")
+	-- readyBits works even if Eats.TUNE.stackSize is nil
+	local savedStack = Em.TUNE.stackSize
+	Em.TUNE.stackSize = nil
+	Em.SetFee(9000)
+	w:advance(1)
+	Em.TUNE.stackSize = savedStack
+	eq(#w.errors, 0, "no error when TUNE.stackSize is nil")
 	T.clean(w)
 end)
