@@ -630,6 +630,7 @@ local DRIVE_PARTS = {
 	{ "Drive_Button", "BuildButton" }, { "Drive_Net", "NetBeacon" }, { "Drive_Bell", "Ring" }, { "Drive_Commands", "Command" },
 	{ "Drive_Ready", "Readiness" }, { "Drive_Raid", "RaidTick" }, { "Drive_Cast", "CastWatch" }, { "Drive_Danger", "DangerTick" },
 	{ "Drive_Kitchen", "KitchenSend" }, { "Drive_Cut", "CutTick" }, { "Drive_Raincheck", "RaincheckTick" }, { "Drive_Book", "BookTick" },
+	{ "Drive_ScrollHop", "ScrollHopTick" },
 }
 -- Rider-side parts that load late: a table of that name under W.UI (UI.Bug, UI.Fold, UI.Share, UI.Bird, UI.Tips).
 local UI_PARTS = { "Bug", "Fold", "Share" }

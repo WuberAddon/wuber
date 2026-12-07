@@ -119,6 +119,7 @@ Drive\Rank.lua
 Drive\Book.lua
 Drive\Mail.lua
 Drive\Trust.lua
+Drive\ScrollHop.lua
 Drive\Commands.lua
 UI\Driver\State.lua
 UI\Driver\Rows.lua

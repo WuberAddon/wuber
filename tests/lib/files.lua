@@ -95,7 +95,9 @@ F.ADDED = { "Core/Registry.lua",
 	-- 2.6.0: the weekly recap card
 	"UI/Weekly.lua",
 	-- 2.6.0: the busy-zone hint for drivers (riders heard asking, per zone)
-	"Net/BusyZones.lua" }
+	"Net/BusyZones.lua",
+	-- 2.6.1: Scroll of Liminal Passage anti-abuse protection
+	"Drive/ScrollHop.lua" }
 
 local H -- set by F.init (the harness: H.tocFiles, H.ADDONS, H.exists)
 

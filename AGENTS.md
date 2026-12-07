@@ -110,3 +110,6 @@ Change no file, push nothing, and post the review with `gh pr review <n> --comme
 - Any wording players see (`needs-author`), art, and decisions about behaviour.
 - Anything run in the real game (see the workflow skill), uploads, releases, tags, rule changes.
 - If you are stuck on a choice, write it into the issue or the pull request with a recommended answer and carry on with the rest.
+
+## Decisions
+- **Scroll of Liminal Passage (7 Dec 2026):** Mages still get no portals. Scroll of Liminal Passage (item 213548, spell 434752) is allowed in 2.6.1 as (a) driver protection, on by default, and (b) an opt-in Wuber-to-Wuber hop route behind `W.SCROLL_HOP_ON`.
