@@ -286,14 +286,16 @@ done
 secs=$(awk "BEGIN{printf \"%.1f\", $(date +%s.%N) - $t0}")
 
 if [ "$layout" = 1 ]; then
+  LAYOUT_TIMEOUT="${WUBER_LAYOUT_TIMEOUT:-1800}"
+  case "$LAYOUT_TIMEOUT" in ''|*[!0-9]*) LAYOUT_TIMEOUT=1800 ;; esac
   scope=$("$LUA" tools/quick-select.lua --layout-scope $wfiles)
   case "$scope" in
     none*) notes+=("layout: no Wuber file changed, nothing to draw") ;;
     narrow*) notes+=("layout: only the screens of the changed files (--quick)")
-      lo=$("$LUA" tools/layout-check.lua --quick --files $wfiles 2>&1 | tail -4)
+      lo=$(timeout "$LAYOUT_TIMEOUT" "$LUA" tools/layout-check.lua --quick --files $wfiles 2>&1 | tail -4)
       printf '%s\n' "$lo" | grep -q "GAUNTLET layout result=pass\|nothing to check" || { bad+=("layout"); echo "--- layout"; printf '%s\n' "$lo"; } ;;
     *) notes+=("layout: a shared UI file changed ($scope): the FULL sweep")
-      lo=$("$LUA" tools/layout-check.lua 2>&1 | tail -4)
+      lo=$(timeout "$LAYOUT_TIMEOUT" "$LUA" tools/layout-check.lua 2>&1 | tail -4)
       printf '%s\n' "$lo" | grep -q "GAUNTLET layout result=pass" || { bad+=("layout"); echo "--- layout"; printf '%s\n' "$lo"; } ;;
   esac
   secs=$(awk "BEGIN{printf \"%.1f\", $(date +%s.%N) - $t0}")

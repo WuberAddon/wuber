@@ -84,9 +84,11 @@ class FakeRunner(pr.Runner):
                 return k
         raise AssertionError("unexpected command %r" % (cmd,))
 
-    def _exec(self, cmd, env):
+    def _exec(self, cmd, env, timeout=None):
         k = self.kind(cmd)
         self.ran.append((k, list(cmd), dict(env or {})))
+        self.timeouts = getattr(self, "timeouts", [])
+        self.timeouts.append((k, timeout))
         if k == "gh pr create":
             with open(cmd[cmd.index("--body-file") + 1]) as f:
                 self.body = f.read()
@@ -250,6 +252,7 @@ class T(unittest.TestCase):
         self.assertEqual(r.kinds()[:3], ["check.lua", "suite-par.sh", "layout-check.lua"])
         self.assertEqual(r.ran[2][1][-1], "tools/layout-check.lua")
         self.assertIn("layout check: pass", r.body)
+        self.assertIn(("layout-check.lua", 1800), r.timeouts)
         code, r, _ = self.go(["--quick"], files=("Wuber/UI/Fold.lua",))
         self.assertEqual(r.kinds()[:3], ["check.lua", "tests-for.lua", "layout-check.lua"])
         self.assertEqual(r.ran[1][1][-2:], ["--run", "Wuber/UI/Fold.lua"])

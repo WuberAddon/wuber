@@ -93,7 +93,7 @@ class Private(unittest.TestCase):
 
 class Branches(unittest.TestCase):
     def test_branch_names(self):
-        for ok in ("claude/zip-smoke", "claude/61", "author/theme", "google/probes", "release/2.5.3", "release/10.0.12"):
+        for ok in ("claude/zip-smoke", "claude/61", "author/theme", "google/probes", "agy/bookkeeping-gates", "release/2.5.3", "release/10.0.12"):
             self.assertEqual(run("--branch", ok).returncode, 0, ok)
         for bad in ("main-fix", "claude/Job4168", "claude/job-4168", "claude/F:x", "feature/x", "claude/UPPER", "release/next", "release/2.5", "release/v2.5.3"):
             self.assertEqual(run("--branch", bad).returncode, 1, bad)

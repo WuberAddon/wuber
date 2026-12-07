@@ -67,23 +67,26 @@ class Runner:
         print(line, file=self.out)
         self.out.flush()
 
-    def run(self, cmd, env=None, log=None, shown=None):
+    def run(self, cmd, env=None, log=None, shown=None, timeout=None):
         """A command that does something (a check, a push). Dry run: printed only, (0, '')."""
         if self.dry_run:
             self.say("would run: " + (shown or " ".join(_quote(c) for c in cmd)))
             return 0, ""
-        code, text = self._exec(cmd, env)
+        code, text = self._exec(cmd, env, timeout=timeout)
         if log:
             os.makedirs(os.path.dirname(log), exist_ok=True)
             with open(log, "w", encoding="utf-8") as f:
                 f.write(text)
         return code, text
 
-    def _exec(self, cmd, env):
+    def _exec(self, cmd, env, timeout=None):
         full_env = dict(os.environ)
         full_env.update(env or {})
         try:
-            p = subprocess.run(cmd, cwd=self.cwd, env=full_env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            p = subprocess.run(cmd, cwd=self.cwd, env=full_env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=timeout)
+        except subprocess.TimeoutExpired as e:
+            out = e.stdout.decode("utf-8", "replace") if isinstance(e.stdout, bytes) else (e.stdout or "")
+            return 124, out + ("\n" if out and not out.endswith("\n") else "") + ("timed out after %ss" % timeout)
         except OSError as e:
             return 127, "%s: %s" % (cmd[0], e)
         return p.returncode, p.stdout.decode("utf-8", "replace")
@@ -354,10 +357,10 @@ def main(argv=None, runner=None, out=sys.stdout):
     log = lambda step: os.path.join(repo, LOG_DIR, step + ".log")
     results, skipped = {}, {}
 
-    def step(name, cmd, env=None, shown=None):
+    def step(name, cmd, env=None, shown=None, timeout=None):
         say("[%s] %s" % (name, shown or " ".join(_quote(c) for c in cmd)))
         s = time.time()
-        code, text = r.run(cmd, env=env, log=log(name))
+        code, text = r.run(cmd, env=env, log=log(name), timeout=timeout)
         if code != 0:
             say("pr-ready: FAIL at %s (exit %s, %d s). Log: %s" % (name, code, time.time() - s, os.path.join(LOG_DIR, name + ".log")))
             for l in digest(text):
@@ -410,7 +413,11 @@ def main(argv=None, runner=None, out=sys.stdout):
     if ui:
         ui_present = [f for f in ui if exists(f)]
         quick_ui = a.quick and len(ui_present) == len(ui)
-        res = step("layout", [lua, "tools/layout-check.lua"] + (["--files"] + ui_present if quick_ui else []))
+        try:
+            layout_timeout = max(1, int(os.environ.get("WUBER_LAYOUT_TIMEOUT", "1800")))
+        except ValueError:
+            layout_timeout = 1800
+        res = step("layout", [lua, "tools/layout-check.lua"] + (["--files"] + ui_present if quick_ui else []), timeout=layout_timeout)
         if res is None:
             return 1
         results["layout"] = res

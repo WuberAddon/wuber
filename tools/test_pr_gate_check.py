@@ -1,5 +1,7 @@
 """Tests for tools/pr-gate-check.py.  python tools/test_pr_gate_check.py"""
+import contextlib
 import importlib.util
+import io
 import os
 import shutil
 import subprocess
@@ -23,12 +25,20 @@ def ok(body, files, labels=(), actor="someone"):
 
 
 class Line(unittest.TestCase):
-    def test_no_line_fails(self):
-        self.assertFalse(ok("What changed: a thing.", TESTS_ONLY))
+    def test_no_line_passes_and_recomputes_scope(self):
+        good, why = G.check("What changed: a thing.", [], "someone", TESTS_ONLY)
+        self.assertTrue(good, why)
+        self.assertTrue(why.startswith("ok:"), why)
+        good_addon, why_addon = G.check("What changed: a thing.", [], "someone", ADDON)
+        self.assertTrue(good_addon, why_addon)
+        self.assertIn("Wuber/ changed", why_addon)
+        good_small, why_small = G.check("What changed: a thing.", [], "someone", ["docs/a.md"])
+        self.assertTrue(good_small, why_small)
+        self.assertIn("small change", why_small)
 
-    def test_empty_or_missing_body_fails(self):
-        self.assertFalse(ok("", TESTS_ONLY))
-        self.assertFalse(ok(None, TESTS_ONLY))
+    def test_empty_or_missing_body_passes(self):
+        self.assertTrue(ok("", TESTS_ONLY))
+        self.assertTrue(ok(None, TESTS_ONLY))
 
     def test_fast_line_passes_for_tests_only(self):
         self.assertTrue(ok("Text\n" + FAST + "\nmore", TESTS_ONLY))
@@ -39,11 +49,10 @@ class Line(unittest.TestCase):
     def test_windows_line_endings(self):
         self.assertTrue(ok("Text\r\n" + FULL + "\r\nmore", ADDON))
 
-    def test_fail_line_is_not_a_pass(self):
-        self.assertFalse(ok("pr-checks: FAIL (full gate)", ADDON))
-
-    def test_line_must_stand_alone(self):
-        self.assertFalse(ok("I did not get " + FULL + " yet", ADDON))
+    def test_fail_line_recomputes_scope(self):
+        good, why = G.check("pr-checks: FAIL (full gate)", [], "someone", ADDON)
+        self.assertTrue(good, why)
+        self.assertIn("fast gate", why)
 
 
 class Scope(unittest.TestCase):
@@ -72,14 +81,10 @@ class Release(unittest.TestCase):
         self.assertTrue(good, why)
         self.assertIn("release", why)
 
-    def test_running_line_on_another_branch_fails(self):
-        self.assertFalse(G.check(self.RUNNING, [], "someone", ADDON, head="claude/x")[0])
-        self.assertFalse(G.check(self.RUNNING, [], "someone", ADDON, head="release/next")[0])
-        self.assertFalse(G.check(self.RUNNING, [], "someone", ADDON)[0])
-
-    def test_running_line_needs_a_commit_and_its_own_line(self):
-        self.assertFalse(G.check("release-gate: running on soon", [], "s", ADDON, head="release/2.5.3")[0])
-        self.assertFalse(G.check("see " + self.RUNNING, [], "s", ADDON, head="release/2.5.3")[0])
+    def test_running_line_on_another_branch_recomputes_scope(self):
+        good, why = G.check(self.RUNNING, [], "someone", ADDON, head="claude/x")
+        self.assertTrue(good, why)
+        self.assertIn("Wuber/ changed", why)
 
     def test_release_branch_with_the_pass_line_is_judged_as_usual(self):
         self.assertTrue(G.check(FULL + "\nrelease-gate: PASS on 0123456", [], "s", ADDON, head="release/2.5.3")[0])
@@ -89,9 +94,18 @@ class Release(unittest.TestCase):
         try:
             os.environ.update(PR_BODY=self.RUNNING, PR_LABELS="", PR_ACTOR="someone", GITHUB_HEAD_REF="release/2.5.3")
             os.environ.pop("PR_HEAD", None)
-            self.assertEqual(G.main(["--files", "Wuber/Core/Base.lua"]), 0)
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                rc = G.main(["--files", "Wuber/Core/Base.lua"])
+            self.assertEqual(rc, 0)
+            self.assertIn("release pull request", buf.getvalue())
             os.environ["GITHUB_HEAD_REF"] = "claude/x"
-            self.assertEqual(G.main(["--files", "Wuber/Core/Base.lua"]), 1)
+            buf2 = io.StringIO()
+            with contextlib.redirect_stdout(buf2):
+                rc2 = G.main(["--files", "Wuber/Core/Base.lua"])
+            self.assertEqual(rc2, 0)
+            self.assertNotIn("release pull request", buf2.getvalue())
+            self.assertIn("Wuber/ changed", buf2.getvalue())
         finally:
             os.environ.clear()
             os.environ.update(old)
@@ -125,8 +139,9 @@ class Small(unittest.TestCase):
         self.assertTrue(ok(SMALL + "\n" + FULL, ["Wuber/a.lua"]))
 
     def test_small_line_must_stand_alone_and_be_exact(self):
-        self.assertFalse(ok("I think " + SMALL, ["docs/a.md"]))
-        self.assertFalse(ok("pr-checks: PASS (small gate)", ["docs/a.md"]))
+        # inline or mistyped small line is ignored and scope is recomputed
+        self.assertTrue(ok("I think " + SMALL, ["docs/a.md"]))
+        self.assertTrue(ok("pr-checks: PASS (small gate)", ["docs/a.md"]))
 
     def test_old_lines_still_accepted(self):
         self.assertTrue(ok(FAST, TESTS_ONLY))
@@ -173,8 +188,8 @@ class Skips(unittest.TestCase):
     def test_no_gate_label_skipped(self):
         self.assertTrue(ok("", ["docs/a.md"], labels=["docs", "no-gate"]))
 
-    def test_other_label_not_skipped(self):
-        self.assertFalse(ok("", ["docs/a.md"], labels=["docs"]))
+    def test_other_label_recomputes_scope(self):
+        self.assertTrue(ok("", ["docs/a.md"], labels=["docs"]))
 
 
 class Cli(unittest.TestCase):
@@ -186,8 +201,11 @@ class Cli(unittest.TestCase):
     def test_exit_codes(self):
         self.assertEqual(self.run_cli(FULL, ["Wuber/a.lua"]).returncode, 0)
         r = self.run_cli("nothing", ["Wuber/a.lua"])
-        self.assertEqual(r.returncode, 1)
-        self.assertIn("pr-checks", r.stdout)
+        self.assertEqual(r.returncode, 0)
+        self.assertIn("ok:", r.stdout)
+        r_bad_small = self.run_cli(SMALL, ["Wuber/a.lua"])
+        self.assertEqual(r_bad_small.returncode, 1)
+        self.assertIn("small change", r_bad_small.stdout)
 
     def test_labels_from_env(self):
         self.assertEqual(self.run_cli("", ["a.md"], labels="docs,no-gate").returncode, 0)

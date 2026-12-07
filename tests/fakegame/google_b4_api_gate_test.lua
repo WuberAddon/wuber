@@ -307,3 +307,9 @@ test("b4 api gate: every called client API has a unique ledger row and no row is
 	ok(#dupes == 0, #dupes .. " API(s) present in two family files (keep one by hand):\n  " .. table.concat(dupes, "\n  "))
 	ok(#stale == 0, #stale .. " ledger row(s) no longer called by Wuber:\n  " .. table.concat(stale, "\n  ") .. GF.hint("api-ledger"))
 end)
+
+test("b4 api gate: failure hint prints exact update-gates command", function()
+	local hint = GF.hint("api-ledger")
+	ok(hint:find("bash tools/update-gates.sh api-ledger", 1, true) ~= nil,
+		"expected exact command in hint, got: " .. tostring(hint))
+end)

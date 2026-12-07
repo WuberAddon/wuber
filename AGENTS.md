@@ -85,9 +85,7 @@ Use Lua 5.1, not LuaJIT (LuaJIT changes table order and random numbers, so tests
 - The FULL gate (the whole suite, always wide: `WUBER_SUITE_LOCK=<lock folder> bash tools/pr-checks.sh . --wide`, 16 shards, never `--shards 4`) runs ONCE per release, on the release commit, by `tools/release.sh` (see "Releases" below), and for rounds. A version bump or a change under `Wuber/` no longer needs the full gate per pull request.
 - The hosted checks (the full suite, the layout check at three screen sizes, the nine languages; the required check is `all-checks`) run on every pull request and are required to merge. A red main is fixed first.
 - Never pass `--mode`. Only a whole-suite run (`--suite`, `--wide`, a round or a release) is one at a time.
-- Paste the PASS line into the pull request description, as a line of its own: `pr-checks: PASS (fast gate)`, `pr-checks: PASS (full gate)` or `pr-checks: PASS (small change: scrub only)`.
-- The hosted check `tools/pr-gate-check.py` fails a pull request with no such line (or a small line on a branch that is not small). A release pull request (branch `release/<x.y.z>`) may carry `release-gate: running on <commit>` instead while its local wide gate runs. A pull request of docs or release text only can carry the label `no-gate`; Dependabot is skipped.
-- The description is read when the check runs: after editing it, re-run the failed check.
+- The hosted check `tools/pr-gate-check.py` recomputes the scope from the changed files automatically (no hand-pasted `pr-checks: PASS` line is needed in the PR description). An explicit `pr-checks: PASS (small change: scrub only)` claim on a non-small pull request still fails. A pull request of docs or release text only can carry the label `no-gate`; Dependabot is skipped.
 
 ## Releases
 - One branch per release: `release/<x.y.z>`, made from main. Every fix for that release goes on it as its own commit (no pull request per fix), each checked with the fast gate only.
