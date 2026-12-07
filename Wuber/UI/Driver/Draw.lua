@@ -592,8 +592,9 @@ local function onScrollBtnClick(self)
 	local k = self._scrollKind
 	if k == "kick_block" then
 		-- Hardware-required /uninvite runs via WuberScrollKickButton overlay; direct pill clicks only happen in combat or without overlay.
+		local combat = inCombat() or (type(InCombatLockdown) == "function" and InCombatLockdown() == true)
 		if W.UI and type(W.UI.Toast) == "function" then
-			W.UI.Toast(W.L["Not in combat."], "warn")
+			W.UI.Toast(combat and W.L["Not in combat."] or W.L["not the group's leader"], "warn")
 		end
 	elseif k == "ask_fee" then
 		if not p.itemKey then return end
@@ -631,7 +632,38 @@ local function makeBannerBtn(card, kind, label, style, minW)
 	return b
 end
 
+local function ensureScrollSync(v)
+	local sc = v and v.scroll
+	if not sc or sc._scrollKickSyncHooked then return end
+	sc._scrollKickSyncHooked = true
+	sc._scrollKickSyncOff = sc.offset
+	local function syncIfMoved(self)
+		if self.offset ~= self._scrollKickSyncOff then
+			self._scrollKickSyncOff = self.offset
+			if v.scrollKickPill and not inCombat() and W.UI and type(W.UI.SyncSecure) == "function" then
+				call(W.UI.SyncSecure)
+			end
+		end
+	end
+	if type(sc.ScrollTo) == "function" then
+		local orig = sc.ScrollTo
+		sc.ScrollTo = function(self, y, instant)
+			orig(self, y, instant)
+			syncIfMoved(self)
+		end
+	end
+	if type(sc.HookScript) == "function" then
+		call(sc.HookScript, sc, "OnUpdate", syncIfMoved)
+		call(sc.HookScript, sc, "OnSizeChanged", function()
+			if v.scrollKickPill and not inCombat() and W.UI and type(W.UI.SyncSecure) == "function" then
+				call(W.UI.SyncSecure)
+			end
+		end)
+	end
+end
+
 local function drawScrollBanners(v, y)
+	ensureScrollSync(v)
 	local hadKick = activeScrollKickPill ~= nil
 	activeScrollKickPill = nil
 	activeScrollKickName = nil

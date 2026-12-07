@@ -66,19 +66,29 @@ local BLOCK_TEXT = W.LWords(function() return {
 local function checkMacro(macro)
 	macro = S(macro)
 	if not macro or macro:find("[\r\n|]") then return nil end
-	local kickTarget = macro:match("^/uninvite (%S+)$")
-	if kickTarget and not kickTarget:find("/", 1, true) and #macro <= 255 then
-		return "/uninvite " .. kickTarget, kickTarget
-	end
-	local itemId = macro:match("^/use item:(%d+)$")
-	if itemId and #macro <= 255 then
-		return "/use item:" .. itemId, itemId
-	end
 	local target, line = macro:match("^/w (%S+) (.+)$")
 	if not target or target:find("/", 1, true) then return nil end
 	line = macroSafe(line, 200)
 	if not line then return nil end
 	return "/w " .. target .. " " .. line, line
+end
+
+-- "/uninvite Name-Realm" checked: one line, no pipe or slash in target, at most 255 bytes.
+local function checkKickMacro(macro)
+	macro = S(macro)
+	if not macro or macro:find("[\r\n|]") or #macro > 255 then return nil end
+	local kickTarget = macro:match("^/uninvite (%S+)$")
+	if not kickTarget or kickTarget:find("/", 1, true) then return nil end
+	return "/uninvite " .. kickTarget, kickTarget
+end
+
+-- "/use item:<digits>" checked: one line, no pipe, digits only, at most 255 bytes.
+local function checkItemMacro(macro)
+	macro = S(macro)
+	if not macro or macro:find("[\r\n|]") or #macro > 255 then return nil end
+	local itemId = macro:match("^/use item:(%d+)$")
+	if not itemId then return nil end
+	return "/use item:" .. itemId, itemId
 end
 
 local function requestMacro(key, d)
@@ -521,7 +531,7 @@ local function buildSecure()
 			local Dr = W.Driver
 			local _, name = call(Dr and Dr.ScrollKickTarget)
 			if not name then return end
-			local macro = checkMacro("/uninvite " .. name)
+			local macro = checkKickMacro("/uninvite " .. name)
 			if not macro then return end
 			self:SetAttribute("type", "macro")
 			self:SetAttribute("macrotext", macro)
@@ -545,7 +555,7 @@ local function buildSecure()
 			local Sh = W.Mod and W.Mod("UI.Rider.ScrollHop")
 			local _, itemId = call(Sh and Sh.Target)
 			if not itemId then return end
-			local macro = checkMacro("/use item:" .. tostring(itemId))
+			local macro = checkItemMacro("/use item:" .. tostring(itemId))
 			if not macro then return end
 			self:SetAttribute("type", "macro")
 			self:SetAttribute("macrotext", macro)

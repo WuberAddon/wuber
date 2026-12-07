@@ -103,3 +103,67 @@ test("ui.driver.scroll_banners: casting banner exposes Kick & Block target and c
 	w:advance(0.2)
 	eq(d.W.Drive.scrollAbuse["castmage"].kickPending, false, "kickPending cleared after secure click")
 end)
+
+test("ui.driver.scroll_banners: Kick & Block direct fallback checks combat and scroll syncs secure overlay", function()
+	local w = T.newWorld()
+	local d = T.driver(w, T.BOB)
+	T.settle(w)
+	T.openDrive(d)
+	d.W.UI.ShowDrive("console")
+	w:advance(1)
+
+	d.W.Drive.scrollAbuse["castmage"] = {
+		key = "castmage",
+		name = "Castmage",
+		status = "casting scroll",
+		kickPending = true,
+		hopFeeDue = 5000,
+		at = w.now,
+	}
+	d.W.Driver.RefreshNow()
+	w:advance(0.2)
+
+	-- Track toasts
+	local toasts = {}
+	local origToast = d.W.UI.Toast
+	d.W.UI.Toast = function(msg, kind)
+		toasts[#toasts + 1] = { msg = msg, kind = kind }
+		if origToast then return origToast(msg, kind) end
+	end
+
+	-- Scroll sync: scrolling v.scroll calls UI.SyncSecure, aligns overlay with pill, and hides when off-screen
+	local v = d.W.Driver.ui.console
+	local kickBtn = findBtn(d, "Kick & Block")
+	ok(kickBtn, "Kick & Block pill found")
+	d.W.UI.SyncSecure()
+	local sec = d.W.UI.secure and d.W.UI.secure.scrollKick
+	ok(sec and sec:IsShown(), "overlay shown initially")
+
+	v.scroll:SetContentHeight(1200)
+	v.scroll:ScrollTo(20, true)
+	if sec:IsShown() then
+		ok(math.abs((sec:GetLeft() or 0) - (kickBtn:GetLeft() or 0)) < 1, "overlay left matches pill after scroll")
+		ok(math.abs((sec:GetBottom() or 0) - (kickBtn:GetBottom() or 0)) < 1, "overlay bottom matches pill after scroll")
+	end
+	v.scroll:ScrollTo(600, true)
+	eq(sec:IsShown(), false, "overlay hidden when Kick & Block pill is scrolled out of view")
+	v.scroll:ScrollTo(0, true)
+	ok(sec:IsShown(), "overlay shown again when scrolled back into view")
+
+	-- In combat: direct click on Kick & Block pill toasts "Not in combat."
+	d.player.combat = true
+	d:clickOn(kickBtn)
+	w:advance(0.1)
+	ok(#toasts > 0 and toasts[#toasts].msg == d.W.L["Not in combat."], "in-combat direct click toasts Not in combat.")
+	eq(d.W.Drive.BlockEntry("castmage"), nil, "in-combat direct click does not block")
+
+	-- Out of combat without overlay: direct click on Kick & Block pill does NOT toast "Not in combat."
+	d.player.combat = false
+	sec:Hide()
+	local prevCount = #toasts
+	d:clickOn(kickBtn)
+	w:advance(0.1)
+	ok(#toasts > prevCount, "out-of-combat direct click shows a toast")
+	ok(toasts[#toasts].msg ~= d.W.L["Not in combat."], "out-of-combat direct click does not toast Not in combat.")
+	eq(toasts[#toasts].msg, d.W.L["not the group's leader"], "out-of-combat direct click explains why kick overlay is unavailable")
+end)

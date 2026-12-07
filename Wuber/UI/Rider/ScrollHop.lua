@@ -82,9 +82,16 @@ function Mod.DecideCard(state)
 	local bothResting = state.bothResting == true
 	local scrollReady = state.hasScrollOffCooldown == true
 	local combat = state.inCombat == true
+	local hopState = S(state.hopState)
 	local canHop = bothResting and scrollReady and not combat
 	local whyNot = nil
-	if not bothResting then
+	if hopState == "pending" then
+		canHop = false
+		whyNot = W.Lf("Waiting for %s to answer", S(state.driver) or "?")
+	elseif hopState == "declined" then
+		canHop = false
+		whyNot = W.L["Declined"]
+	elseif not bothResting then
 		whyNot = W.L["Needs both of you resting in an inn or city."] -- drawn by a T.Para line (wraps; the card grows)
 	elseif not scrollReady then
 		whyNot = W.L["Needs a Scroll of Liminal Passage off cooldown."] -- drawn by a T.Para line (wraps; the card grows)
@@ -110,12 +117,47 @@ end
 
 local cardRef = nil
 
+local function findHopDriver()
+	local list
+	if type(W.DriversSorted) == "function" then
+		list = call(W.DriversSorted)
+	end
+	if type(list) ~= "table" and type(W.drivers) == "table" then
+		list = {}
+		for _, d in pairs(W.drivers) do list[#list + 1] = d end
+	end
+	if type(list) ~= "table" then return nil end
+	local best = nil
+	for _, d in ipairs(list) do
+		if type(d) == "table" and S(d.name) and d.allowScrollHop == true then
+			local key = S(d.key) or (type(W.Key) == "function" and call(W.Key, d.name))
+			local hidden = key and type(W.IsHidden) == "function" and call(W.IsHidden, key) == true
+			local selfDriver = key and W.myKey and key == W.myKey
+			local stateOk = d.state == nil or d.state == "open"
+			if not hidden and not selfDriver and stateOk then
+				local rest = d.resting == true
+				local fee = N(d.scrollHopFee) or 5000
+				if not best then
+					best = d
+				else
+					local bestRest = best.resting == true
+					local bestFee = N(best.scrollHopFee) or 5000
+					if (rest and not bestRest) or (rest == bestRest and fee < bestFee) then
+						best = d
+					end
+				end
+			end
+		end
+	end
+	return best
+end
+
 local function currentOffer()
 	if W.SCROLL_HOP_ON ~= true then return nil end
 	local h = W.scrollHop
 	if type(h) == "table" and h.driver then
 		local d = type(W.drivers) == "table" and h.driverKey and W.drivers[h.driverKey] or nil
-		local driverResting = (h.state == "accepted")
+		local driverResting = true
 		if type(d) == "table" and d.resting ~= nil then
 			driverResting = (d.resting == true)
 		end
@@ -130,6 +172,21 @@ local function currentOffer()
 			hasScrollOffCooldown = hasScrollReady(),
 			inCombat = inCombat(),
 			hopState = h.state,
+		}
+	end
+	local d = findHopDriver()
+	if d then
+		return {
+			enabled = true,
+			wuberOn = true,
+			allowScrollHop = true,
+			isMage = isMage(),
+			driver = d.name,
+			fee = N(d.scrollHopFee) or 5000,
+			bothResting = isResting() and (d.resting == true),
+			hasScrollOffCooldown = hasScrollReady(),
+			inCombat = inCombat(),
+			hopState = nil,
 		}
 	end
 	return nil
