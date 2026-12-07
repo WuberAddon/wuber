@@ -29,6 +29,11 @@ test("eats never move: no buyer line asks the buyer to move", function()
 	local found = false
 	for _, key in ipairs(words) do if key == promise then found = true end end
 	ok(found, "the promise line is a buyer line")
+	local want = { "Water", "Food", "%s \194\183 level %d+", "Best for your level", "Made to order",
+		"This Mage hasn't said what they can make.", "This Mage's best", "Stronger", "Weaker" }
+	local set = {}
+	for _, key in ipairs(words) do set[key] = true end
+	for _, k in ipairs(want) do ok(set[k], "new buyer line is in BUYER_WORDS: " .. k) end
 	T.clean(w)
 end)
 

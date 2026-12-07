@@ -3867,6 +3867,17 @@ L["%s ordered. Open Wuber to answer."] = "%s сделал заказ. Откро
 L["Wuber Eats is on."] = "Wuber Eats включён."
 L["Mages deliver conjured water and food to you."] = "Маги доставляют вам сотворённую воду и еду."
 
+-- UI/Eats/Shop.lua (2.6.1 rank picker)
+L["Water"] = "Вода"
+L["Food"] = "Еда"
+L["%s · level %d+"] = "%s · уровень %d+"
+L["Best for your level"] = "Лучшее для вашего уровня"
+L["Made to order"] = "На заказ"
+L["This Mage hasn't said what they can make."] = "Этот маг не указал, что может сотворить."
+L["This Mage's best"] = "Лучшее у этого мага"
+L["Stronger"] = "Сильнее"
+L["Weaker"] = "Слабее"
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (там пока недостаточно людей, чтобы кликнуть по порталу)."
 -- L[" (where you stand)"] = " (где вы стоите)"

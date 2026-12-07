@@ -37,6 +37,10 @@ WuberLabBarSteps = {
 		{ k = "s", n = 115, t = "Same two accounts. As the buyer, close the Wuber window after ordering: a toast says when the Mage accepts or declines." },
 		{ k = "h", t = "Wuber Eats: choosing water and food" },
 		-- [12]
+		{ k = "s", n = 121, t = "Needs a Mage on another account, on 2.6.1, with Delivering on (or judge 121-124 from the Lab Auto check pictures if no Mage is at hand). On a character of the same faction: the Ride screen shows the Eats card (shows while a Mage of your faction delivers, or on a Mage, or with an active order). Open it and pick the Mage." },
+		{ k = "s", n = 122, t = "On the order sheet: Water and Food each show one item with \"level N+\" and \"Best for your level\". The level fits your character." },
+		{ k = "s", n = 123, t = "Use the Weaker and Stronger buttons on Water: it steps only through water you can use, never above your level, and stops at your best. Use - and + to set the stack count." },
+		{ k = "s", n = 124, t = "Order one stack of water. On the Mage's account the offer names that exact water." },
 		{ k = "h", t = "Wuber Eats: the Mage's console" },
 		-- [13]
 		{ k = "h", t = "Wuber Eats: the trade" },
