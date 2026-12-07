@@ -216,6 +216,13 @@ test("eats order flow: ranked order accept rule (RANKS on) and B4 fee sync", fun
 	local idNo = order(w, m, b, { { item = 8079, stacks = 1 } })
 	ok(type(idNo) == "string", "rank 7 order sent")
 	eq((Eb.Order(idNo) or {}).state, "stock", "declined with s when Mage cannot make rank 7")
+
+	-- Bag-only rank edge case: Mage holds 1 bottle of rank 7 (8079) they cannot conjure, buyer orders 2 stacks (40): declined with "s"
+	w:advance(Eb.EATS.CANCEL_WAIT + 1)
+	m:setBag(8079, 1)
+	local idBag = order(w, m, b, { { item = 8079, stacks = 2 } })
+	ok(type(idBag) == "string", "bag-only rank 7 multi-stack order sent")
+	eq((Eb.Order(idBag) or {}).state, "stock", "declined with s when Mage only has 1 of bag-only rank 7")
 	Em.RANKS = false
 	T.clean(w)
 end)

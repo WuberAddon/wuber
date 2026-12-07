@@ -194,12 +194,14 @@ local function bookReadable(known)
 	return ok and W.Plain(yes) == true
 end
 
--- Eats.CanMake(kind) -> rank (0..7, or nil when not sure yet), doubt (true while the spellbook is still loading)
-function Eats.CanMake(kind)
+-- Eats.CanMake(kind[, noBags]) -> rank (0..7, or nil when not sure yet), doubt (true while the spellbook is still loading)
+function Eats.CanMake(kind, noBags)
 	if (kind ~= "water" and kind ~= "food") or not isMage() then return 0 end
 	local bagMax = 0
-	for r, id in ipairs(Eats.ITEMS[kind]) do
-		if count(id) > 0 then bagMax = r end
+	if not noBags then
+		for r, id in ipairs(Eats.ITEMS[kind]) do
+			if count(id) > 0 then bagMax = r end
+		end
 	end
 	local known = W.Plain(rawget(_G, "IsPlayerSpell")) or W.Plain(rawget(_G, "IsSpellKnown"))
 	if type(known) == "function" then

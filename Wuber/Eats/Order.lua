@@ -225,9 +225,9 @@ local function haveStock(rows)
 	for id, stacks in pairs(byId) do
 		local rank, kind = Eats.RankOf(id)
 		if not (rank and kind) then return false end
-		local can = Eats.CanMake(kind)
-		if not (type(can) == "number" and rank <= can) then
-			if bagCount(s, id) - Eats.Reserved(kind, id) < stacks * Eats.TUNE.stackSize then
+		if bagCount(s, id) - Eats.Reserved(kind, id) < stacks * Eats.TUNE.stackSize then
+			local can = Eats.CanMake(kind, true)
+			if not (type(can) == "number" and rank <= can) then
 				return false
 			end
 		end
