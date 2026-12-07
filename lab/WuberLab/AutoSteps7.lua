@@ -37,6 +37,7 @@ end
 
 local function tourScreen(id)
 	for _, s in ipairs(L.PHOTO_SCREENS or {}) do if s.id == id then return s end end
+	for _, s in ipairs(L.AUTO_SCREENS or {}) do if s.id == id then return s end end
 	return nil
 end
 local function runOf(id)
@@ -1075,6 +1076,11 @@ function L.PausedRead()
 		local tr = rectOf(title, up)
 		if not tr then return "skip", "the label has no place yet" end
 		if not inBox(tr, br, 1) then return "look", "the label is drawn off the button's box" end
+		local DR = W.Drive
+		local dockedFn = type(DR) == "table" and type(DR.Button) == "table" and fn(DR.Button, "Docked") and DR.Button.Docked
+		if dockedFn and dockedFn() ~= true then
+			return "pass", "the label lies on the floating button"
+		end
 		local D = W.Driver
 		local slot = type(D) == "table" and type(D.ui) == "table" and type(D.ui.console) == "table" and D.ui.console.slot
 		local sr = type(slot) == "table" and rectOf(slot, up)
