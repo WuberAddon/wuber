@@ -586,8 +586,7 @@ local function onScrollBtnClick(self)
 		if p.itemName then D.OnScrollKicked(p.itemName) end
 	elseif k == "ask_fee" then
 		if not p.itemKey then return end
-		local c = DR.customers and DR.customers[p.itemKey]
-		local u = c and type(DR.UnitFor) == "function" and DR.UnitFor(c) or nil
+		local u = DR.units and DR.units[p.itemKey]
 		if u and type(InitiateTrade) == "function" and not (type(W.IsBlocked) == "function" and W.IsBlocked("trade-open")) then
 			W.Try("trade-open", InitiateTrade, u)
 		elseif W.UI and type(W.UI.Toast) == "function" then

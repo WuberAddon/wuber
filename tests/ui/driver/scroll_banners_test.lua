@@ -96,7 +96,10 @@ test("ui.driver.scroll_banners: casting banner exposes Kick & Block target and c
 	ok(pill, "ScrollKickTarget returns Kick & Block pill")
 	eq(targetName, "Castmage", "ScrollKickTarget returns offender name")
 
-	d:clickOn(pill)
+	d.W.UI.SyncSecure()
+	local sec = d.W.UI.secure and d.W.UI.secure.scrollKick
+	ok(sec and sec:IsShown(), "WuberScrollKickButton overlay is created for Warlock and shown over Kick & Block")
+	d:clickOn(sec)
 	w:advance(0.2)
-	eq(d.W.Drive.scrollAbuse["castmage"].kickPending, false, "kickPending cleared after click")
+	eq(d.W.Drive.scrollAbuse["castmage"].kickPending, false, "kickPending cleared after secure click")
 end)

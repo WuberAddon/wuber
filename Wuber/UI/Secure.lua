@@ -510,7 +510,8 @@ local function buildSecure()
 		end
 		UI.Refresh(true)
 	end)
-	local _, pclass = type(UnitClass) == "function" and call(UnitClass, "player")
+	local pclass
+	if type(UnitClass) == "function" then _, pclass = call(UnitClass, "player") end
 	if pclass == "WARLOCK" then
 		secure.scrollKick = makeSecure("WuberScrollKickButton", function(self, _, down)
 			self.armed = nil

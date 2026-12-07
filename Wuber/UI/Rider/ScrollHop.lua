@@ -115,7 +115,8 @@ local function currentOffer()
 	local h = W.scrollHop
 	if type(h) == "table" and h.driver then
 		local d = type(W.drivers) == "table" and h.driverKey and W.drivers[h.driverKey] or nil
-		local driverResting = (type(d) == "table" and d.resting ~= nil) and (d.resting == true) or true
+		local driverResting = true
+		if type(d) == "table" and d.resting ~= nil then driverResting = (d.resting == true) end
 		return {
 			enabled = true,
 			wuberOn = true,
