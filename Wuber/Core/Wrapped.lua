@@ -284,12 +284,12 @@ function Mod.Week(at)
 	local td, tn = top(driverN)
 	out.topDriver = td and driverName[td] and (W.Short and W.Short(driverName[td]) or driverName[td]) or nil
 	out.topDriverN = tn
-	-- the medals earned that week (W.db.milestones[id] = when), oldest first; an id Wuber no longer knows is left out
+	-- the medals earned that week (W.db.milestones[id] = when; 0 = caught up with unknown date, ignored), oldest first
 	local got = {}
 	if type(W.db.milestones) == "table" then
 		for id, stamp in pairs(W.db.milestones) do
 			stamp = num(stamp)
-			if stamp and stamp >= a and stamp < b then got[#got + 1] = { id = id, at = stamp } end
+			if stamp and stamp > 0 and stamp >= a and stamp < b then got[#got + 1] = { id = id, at = stamp } end
 		end
 	end
 	table.sort(got, function(x, y)
