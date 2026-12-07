@@ -7,7 +7,9 @@ test("ui.rider.scroll_hop_card: DecideCard gates on Wuber, Mage, opt-in, resting
 	local m = T.rider(w, T.ALICE)
 	T.settle(w)
 	m.W.SCROLL_HOP_ON = true
-	assert(loadfile("Wuber/UI/Rider/ScrollHop.lua"))("Wuber", m.W)
+	local chunk = assert(loadfile("Wuber/UI/Rider/ScrollHop.lua"))
+	setfenv(chunk, m.env)
+	chunk("Wuber", m.W)
 	local sh = m.W.Mod("UI.Rider.ScrollHop")
 	ok(sh and type(sh.DecideCard) == "function", "UI.Rider.ScrollHop.DecideCard loaded")
 
@@ -46,19 +48,22 @@ test("ui.rider.scroll_hop_card: HomeSlot renders card and Target arms item 21354
 	local m = T.rider(w, T.ALICE)
 	T.settle(w)
 	m.W.SCROLL_HOP_ON = true
-	assert(loadfile("Wuber/UI/Rider/ScrollHop.lua"))("Wuber", m.W)
+	local chunk = assert(loadfile("Wuber/UI/Rider/ScrollHop.lua"))
+	setfenv(chunk, m.env)
+	chunk("Wuber", m.W)
 	m.W.scrollHop = { driver = "Bob", driverKey = "bob", fee = 5000, state = "accepted", rideId = "hopAAA" }
+	m.env.UnitClass = function() return "Mage", "MAGE" end
+	m.env.IsResting = function() return true end
+	m.env.GetItemCount = function(id) return id == 213548 and 1 or 0 end
+	m.env.GetItemCooldown = function() return 0, 0 end
 
 	local sh = m.W.Mod("UI.Rider.ScrollHop")
 	local parent = m.env.CreateFrame("Frame", nil, m.env.UIParent)
 	parent:SetSize(360, 400)
 	parent:Show()
 
-	local h, card = sh.HomeSlot(parent, 324, 18, 0, {
-		enabled = true, wuberOn = true, allowScrollHop = true, isMage = true,
-		driver = "Bob", fee = 5000, bothResting = true, hasScrollOffCooldown = true, hopState = "accepted",
-	})
-	ok(h > 0 and card and card:IsShown(), "HomeSlot renders visible card")
+	local h, card = sh.HomeSlot(parent, 324, 18, 0)
+	ok(h > 0 and card and card:IsShown(), "HomeSlot renders visible card from currentOffer()")
 
 	local pill, itemId = sh.Target()
 	ok(pill, "Target returns Hop button when accepted")

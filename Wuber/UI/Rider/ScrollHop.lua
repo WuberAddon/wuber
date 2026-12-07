@@ -115,8 +115,10 @@ local function currentOffer()
 	local h = W.scrollHop
 	if type(h) == "table" and h.driver then
 		local d = type(W.drivers) == "table" and h.driverKey and W.drivers[h.driverKey] or nil
-		local driverResting = true
-		if type(d) == "table" and d.resting ~= nil then driverResting = (d.resting == true) end
+		local driverResting = (h.state == "accepted")
+		if type(d) == "table" and d.resting ~= nil then
+			driverResting = (d.resting == true)
+		end
 		return {
 			enabled = true,
 			wuberOn = true,
@@ -129,29 +131,6 @@ local function currentOffer()
 			inCombat = inCombat(),
 			hopState = h.state,
 		}
-	end
-	if type(W.drivers) == "table" then
-		local best
-		for _, d in pairs(W.drivers) do
-			if type(d) == "table" and d.allowScrollHop == true and d.name then
-				if not best or tostring(d.name) < tostring(best.name) then
-					best = d
-				end
-			end
-		end
-		if best then
-			return {
-				enabled = true,
-				wuberOn = true,
-				allowScrollHop = true,
-				isMage = isMage(),
-				driver = best.name,
-				fee = N(best.scrollHopFee) or 5000,
-				bothResting = isResting() and (best.resting == true),
-				hasScrollOffCooldown = hasScrollReady(),
-				inCombat = inCombat(),
-			}
-		end
 	end
 	return nil
 end

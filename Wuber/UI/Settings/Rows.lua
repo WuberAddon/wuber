@@ -1245,7 +1245,7 @@ local function buildDriving(drive, dy)
 		W.L["Gold asked by trade for a Scroll Hop or scroll arrival."], -- row desc (T.Para)
 		W.L["Gold asked by trade for a Scroll Hop or scroll arrival."], -- row tip
 		function()
-			local v = tonumber(dopts().scrollHopFee) or 5000
+			local v = (DR() and type(DR().Opt) == "function" and tonumber(DR().Opt("scrollHopFee"))) or tonumber(dopts().scrollHopFee) or 5000
 			return W.Money(v)
 		end,
 		function(t)
@@ -1257,6 +1257,8 @@ local function buildDriving(drive, dy)
 				if copper then setOpt("scrollHopFee", copper) end
 			end
 			W.Fire("SETTINGS", "drive.scrollHopFee")
+			local f = st.controls and st.controls["drive.scrollHopFee"]
+			if f and f.Sync then f:Sync() end
 		end, { max = 16, placeholder = "50s" })
 	dy = toggleRow(drive, dy, "drive.scrollProtection", W.L["Auto-block summon scroll abusers"],
 		W.L["Only when a scroll cast is seen during a summon."], -- row desc (T.Para)
