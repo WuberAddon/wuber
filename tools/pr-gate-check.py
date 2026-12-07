@@ -20,7 +20,7 @@ import sys
 
 RELEASE_BRANCH = re.compile(r"^release/\d+\.\d+\.\d+$")
 RELEASE_LINE = re.compile(r"^[ \t]*release-gate: (?:running|PASS) on [0-9a-f]{7,40}\b.*$", re.M)
-LINE = re.compile(r"^[ \t]*pr-checks: PASS \((?:(fast|full) gate|(small) change: scrub only)\)[ \t]*$", re.M)
+LINE = re.compile(r"^[ \t]*pr-checks: PASS \((?:(fast|full|hosted) gate(?:, run \d+)?|(small) change: scrub only)\)[ \t]*$", re.M)
 
 # the same lists as tools/pr-scope.lua (GATE, RULES, CODE); keep them in step
 GATE = [r"^tools/pr-checks\.sh$", r"^tools/quick-check\.", r"^tools/ci-shard\.sh$", r"^tools/suite[\w-]*\.sh$", r"^tools/fresh-suite\.sh$",
