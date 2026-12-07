@@ -777,11 +777,9 @@ function UI.OpenSettings(where)
 	end
 	local function rowScroll()
 		if where == "bell" then st.bellUntil = (N(GetTime()) or 0) + 5 end
-		local y = where == "bell"
-			and ((st.frameTop and st.frameTop[st.driveAdv] or st.driveTop or 0) + (st.bellY or 0))
+		local y = where == "bell" and ((st.frameTop and st.frameTop[st.driveAdv] or st.driveTop or 0) + (st.bellY or 0))
 			or ((st.frameTop and st.frameTop[st.riding] or 0) + (st.eatsY or 0))
-		st.scrollTarget = math.max(st.scrollMin or 0, math.min(st.scrollMax or 0, y - 8))
-		st.scroll = st.scrollTarget
+		st.scrollTarget = math.max(st.scrollMin or 0, math.min(st.scrollMax or 0, y - 8)); st.scroll = st.scrollTarget
 		st.content:ClearAllPoints()
 		st.content:SetPoint("TOPLEFT", st.clip, "TOPLEFT", 0, st.scroll)
 	end

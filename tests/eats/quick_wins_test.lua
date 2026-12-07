@@ -118,7 +118,7 @@ test("eats quick C4: Eats setting has description and off card tap opens Setting
 	local card = E.card(c, 320)
 	ok(card and H.visible(card), "off card shows")
 	ok(card and card.offTap and H.visible(card.offTap), "off card has a visible tap target")
-	if card and card.offTap then c:click(card.offTap) end
+	if card and card.offTap then c:clickOn(card.offTap) end
 	w:advance(0.5)
 	ok(c.W.UI.state and c.W.UI.state.settingsOpen == true, "Settings opened")
 	local st = c.W.UI.settings
@@ -143,7 +143,7 @@ test("eats quick C6: Deliver as a Mage row in Settings Riding for Mage only, nev
 	w:advance(0.5)
 	local mCtl = m.W.UI.settings and m.W.UI.settings.controls and m.W.UI.settings.controls.eatsMage
 	ok(mCtl ~= nil, "Mage sees Deliver as a Mage row in Settings Riding with empty bags")
-	if mCtl then m:click(mCtl) end
+	if mCtl then m:clickOn(mCtl) end
 	w:advance(0.5)
 	ok(not (m.W.UI.state and m.W.UI.state.settingsOpen), "clicking Deliver as a Mage closes Settings")
 	-- Never makes the Mage a driver (never in W.drivers, map or counts)
