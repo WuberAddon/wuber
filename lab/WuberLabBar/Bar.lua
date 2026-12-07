@@ -249,10 +249,15 @@ end
 -- (2.4.4 run 1) the game blocks ReloadUI() from addon code (ADDON_ACTION_BLOCKED), so no timer reloads any more: the
 -- Reload button in More is a secure macro button (/reload, made at login, never changed in combat) and the bar asks for the click.
 local reloadBtn
+local syncWatch
+local function inCombat() return InCombatLockdown and InCombatLockdown() end
+local function hideMenu()
+	if menu and not inCombat() then menu:Hide() end
+end
 local function reloadSoon(why)
 	say(why .. " - now click More, then Reload, so the logs save")
 	C_Timer.After(2, function()
-		if menu and reloadBtn and not (InCombatLockdown and InCombatLockdown()) then menu:Show() end
+		if menu and reloadBtn and not inCombat() then menu:Show() end
 	end)
 end
 
@@ -351,7 +356,7 @@ box:SetScript("OnLeave", function() GameTooltip:Hide() end)
 x = x + 200 + GAP
 
 local moreBtn = button("More", 84, "More: the tools you rarely need (Game facts, Slide check, Portal turn, Send matrix, Trail, Taint log, Chat log, Reload). Click again to close.", function()
-	if menu then menu:SetShown(not menu:IsShown()) end
+	if menu and not inCombat() then menu:SetShown(not menu:IsShown()) end
 end)
 -- the bar's right edge is set once everything is made (below)
 
@@ -373,7 +378,7 @@ local function item(label, tip, onClick)
 	local b = CreateFrame("Button", nil, menu)
 	b:SetSize(MENU_W - 16, ITEM_H); b:SetPoint("TOPLEFT", menu, "TOPLEFT", 8, -menuY)
 	skin(b, label, false)
-	b:SetScript("OnClick", function(...) GameTooltip:Hide(); menu:Hide(); onClick(...) end)
+	b:SetScript("OnClick", function(...) GameTooltip:Hide(); hideMenu(); onClick(...) end)
 	tipOn(b, tip, "ANCHOR_LEFT")
 	menuY = menuY + ITEM_H + 4
 	return b
@@ -509,7 +514,7 @@ local function makeReloadButton()
 	b:SetAttribute("type", "macro")
 	b:SetAttribute("macrotext", "/reload")
 	skin(b, "Reload", false)
-	b:HookScript("OnClick", function() GameTooltip:Hide(); menu:Hide() end)
+	b:HookScript("OnClick", function() GameTooltip:Hide(); hideMenu() end)
 	tipOn(b, "/reload now (saves the logs so Claude can read them). Start test and End test ask you to click this.", "ANCHOR_LEFT")
 	reloadBtn = b
 end
@@ -620,7 +625,8 @@ local function size()
 	local h = math.floor((UIParent:GetHeight() or 800) * 0.7)
 	note:SetSize(NOTE_W, h)
 end
-note:SetScript("OnShow", function() size(); layout(); syncTicks(); refresh() end)
+note:SetScript("OnShow", function() size(); layout(); syncTicks(); refresh(); if syncWatch then syncWatch() end end)
+note:SetScript("OnHide", function() if syncWatch then syncWatch() end end)
 size()
 note:Hide()
 -- (r53 item 4) The note hides itself while the Photo tour or the Auto check runs (the Auto check runs on the tour's
@@ -636,6 +642,11 @@ toggleNote = function()
 	note:SetShown(not note:IsShown())
 	WuberLabBarDB.steps = note:IsShown() or nil
 end
+local watch, watchAcc = CreateFrame("Frame"), 0
+local function watchActive()
+	local L = rawget(_G, "WuberLab")
+	return note:IsShown() or noteAway or (type(L) == "table" and L.photo and true or false)
+end
 local function noteWatch()
 	local L = rawget(_G, "WuberLab")
 	local busy = type(L) == "table" and L.photo and true or false
@@ -646,14 +657,24 @@ local function noteWatch()
 		noteAway = false
 		if WuberLabBarDB and WuberLabBarDB.steps then note:Show() end
 	end
+	syncWatch()
 end
-local watch, watchAcc = CreateFrame("Frame"), 0
-watch:SetScript("OnUpdate", function(_, dt)
+local function watchTick(_, dt)
 	watchAcc = watchAcc + (dt or 0)
 	if watchAcc < 0.25 then return end
 	watchAcc = 0
 	pcall(noteWatch)
-end)
+end
+syncWatch = function()
+	if watchActive() then
+		if not watch:GetScript("OnUpdate") then
+			watchAcc = 0
+			watch:SetScript("OnUpdate", watchTick)
+		end
+	else
+		watch:SetScript("OnUpdate", nil)
+	end
+end
 bar:SetWidth(x + 2)
 
 local backAfterShot -- set below
@@ -711,5 +732,5 @@ SlashCmdList.WUBERLABBAR = function(msg)
 	msg = (msg or ""):lower()
 	if msg == "auto off" then WuberLabBarDB.autoTrail = false; say("the trail no longer comes on by itself at login"); return end
 	if msg == "auto on" or msg == "auto" then WuberLabBarDB.autoTrail = nil; say("the trail comes on by itself at every login"); return end
-	if bar:IsShown() then bar:Hide(); WuberLabBarDB.hidden = true else bar:Show(); WuberLabBarDB.hidden = nil end
+	if bar:IsShown() then bar:Hide(); WuberLabBarDB.hidden = true else bar:Show(); bar:SetAlpha(1); WuberLabBarDB.hidden = nil end
 end
