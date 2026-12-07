@@ -14,6 +14,7 @@ Wuber is a World of Warcraft addon for WoW Forever (Interface 16001, Lua 5.1) th
 - A finding from a reviewer or another tool becomes a bug only after a failing test proves it.
 - Before a pull request run the gate in "Testing gate" below (check.lua, the changed-file tests, the layout check of the changed screens and the scrub check in one command).
 - A pull request says what changed, the test that fails before and passes after, and anything not proven.
+- Review rounds: only findings a player can hit in this release start a fix round; at most two rounds per pull request after the first review, then the maintainer decides merge-or-fix. Details: the workflow skill, section 4.
 
 ## Hard rules (never break these)
 The full list is in `CODE-RULES.md`. The ones every session needs:
