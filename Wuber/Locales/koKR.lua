@@ -3811,6 +3811,14 @@ L["This Mage hasn't said what they can make."] = "이 마법사는 만들 수 �
 L["This Mage's best"] = "이 마법사의 최고 등급"
 L["Stronger"] = "더 강하게"
 L["Weaker"] = "더 약하게"
+L["You can make"] = "만들 수 있는 항목"
+L["Water: up to %s"] = "물: 최대 %s"
+L["Food: up to %s"] = "음식: 최대 %s"
+L["In your bags"] = "가방 안에"
+L["%s in %s · level %d"] = "%s (%s) · 레벨 %d"
+L["%d stack ready, conjure %d more"] = "%d묶음 준비됨, %d묶음 더 창조"
+L["%d stacks ready, conjure %d more"] = "%d묶음 준비됨, %d묶음 더 창조"
+L["conjure %d"] = "%d묶음 창조"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (그곳에 차원문을 클릭할 사람이 아직 부족합니다)."

@@ -148,8 +148,9 @@ end
 local function drawOn(card)
 	local couriers = type(Eats.Couriers) == "function" and Eats.Couriers() or {}
 	local n = 0
+	local stack = Eats.TUNE.stackSize or 20
 	for _, c in ipairs(couriers) do
-		local stock = c.water == "r" or c.food == "r" or (tonumber(c.water) or 0) > 0 or (tonumber(c.food) or 0) > 0
+		local stock = c.water == "r" or c.food == "r" or (tonumber(c.water) or 0) >= stack or (tonumber(c.food) or 0) >= stack
 		local mto = Eats.RANKS and ((tonumber(c.maxWater) or 0) > 0 or (tonumber(c.maxFood) or 0) > 0)
 		if stock or mto then n = n + 1 end
 	end

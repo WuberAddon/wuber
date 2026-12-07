@@ -3811,6 +3811,14 @@ L["This Mage hasn't said what they can make."] = "Ce mage n'a pas indiqué ce qu
 L["This Mage's best"] = "Le meilleur de ce mage"
 L["Stronger"] = "Plus fort"
 L["Weaker"] = "Plus faible"
+L["You can make"] = "Vous pouvez invoquer"
+L["Water: up to %s"] = "Eau : jusqu'à %s"
+L["Food: up to %s"] = "Nourriture : jusqu'à %s"
+L["In your bags"] = "Dans vos sacs"
+L["%s in %s · level %d"] = "%s à %s · niveau %d"
+L["%d stack ready, conjure %d more"] = "%d pile prête, invoquez-en %d de plus"
+L["%d stacks ready, conjure %d more"] = "%d piles prêtes, invoquez-en %d de plus"
+L["conjure %d"] = "invoquez-en %d"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (pas encore assez de monde là-bas pour cliquer sur le portail)."

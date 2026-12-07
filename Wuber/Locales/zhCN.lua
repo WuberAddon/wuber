@@ -3811,6 +3811,14 @@ L["This Mage hasn't said what they can make."] = "这位法师没有说明自己
 L["This Mage's best"] = "这位法师能做的最高级"
 L["Stronger"] = "更强"
 L["Weaker"] = "更弱"
+L["You can make"] = "你可以制造"
+L["Water: up to %s"] = "水：最高 %s"
+L["Food: up to %s"] = "食物：最高 %s"
+L["In your bags"] = "背包中"
+L["%s in %s · level %d"] = "%s 在 %s · %d级"
+L["%d stack ready, conjure %d more"] = "已备%d组，再造%d组"
+L["%d stacks ready, conjure %d more"] = "已备%d组，再造%d组"
+L["conjure %d"] = "再造%d组"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " （那里还没有足够的人来点击传送门）。"

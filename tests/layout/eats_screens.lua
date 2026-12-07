@@ -11,6 +11,8 @@
 --   eats_card_260     the order sheet for a 2.6.0 Mage (shows the "hasn't said what they can make" note)
 --   eats_card_lower   the order sheet for a lower-level Mage (shows "This Mage's best")
 --   eats_card_status  an accepted order: the status line and what was ordered, Cancel
+--   eats_console      the Mage console: You can make, mixed ranks in bags, fee, advert
+--   eats_offer        the Mage console with a ranked offer: buyer level, conjure hints, Accept / Decline
 -- Returns install(L, W): adds the screens, returns the ids it added.
 local X = {}
 
@@ -91,11 +93,12 @@ function X.install(L, W)
 		t.shotStubs[#t.shotStubs + 1] = { tbl, key, tbl[key] }
 		return K.stub(tbl, key, value)
 	end
-	local shown, shownHolder -- the card the last scene drew and its holder (closed and hidden again by hide)
+	local shown, shownHolder, shownCon -- the card/console the last scene drew and its holder (closed and hidden again by hide)
 	local function closeCard()
-		local card, holder = shown, shownHolder
-		shown, shownHolder = nil, nil
+		local card, holder, con = shown, shownHolder, shownCon
+		shown, shownHolder, shownCon = nil, nil, nil
 		if type(holder) == "table" then pcall(holder.Hide, holder) end -- (the card under it goes with it: never up in a later shot)
+		if type(con) == "table" then pcall(con.Hide, con) end
 		if type(card) ~= "table" then return end
 		card.isOpen, card.mageOpen, card.note = false, false, nil
 		local sh = card.shop
@@ -136,10 +139,47 @@ function X.install(L, W)
 				shotStub(Eats, "CardState", function() return "on" end)
 				shotStub(Eats, "IsOn", function() return true end)
 				shotStub(Eats, "Couriers", function() return mages end)
-				shotStub(Eats, "IsMage", function() return false end)
+				shotStub(Eats, "IsMage", function() return o.console == true end)
 				shotStub(Eats, "SilentText", function() return nil end)
 				shotStub(Eats, "MyOrder", function() return o.order end)
 				if o.level then shotStub(Eats, "MyLevel", function() return o.level end) end
+				if o.console then
+					shotStub(Eats, "SignedUp", function() return true end)
+					shotStub(Eats, "Delivering", function() return true end)
+					shotStub(Eats, "Fee", function() return 5000 end)
+					shotStub(Eats, "CanMake", function(kind) return kind == "water" and 7 or 6 end)
+					if o.offer then
+						shotStub(Eats, "Stock", function()
+							return { water = 20, food = 0, byHand = false, rows = {
+								{ id = 8077, kind = "water", count = 20 },
+							} }
+						end)
+						shotStub(Eats, "Offers", function()
+							return { { id = "demo2", role = "mage", buyer = "bea-demo", buyerName = "Bea",
+								map = 1434, level = 37, fee = 5000, state = "waiting", at = 1,
+								rows = { { item = 8077, stacks = 2 }, { item = 8075, stacks = 1 } } } }
+						end)
+					else
+						shotStub(Eats, "Stock", function()
+							return { water = 60, food = 20, byHand = false, rows = {
+								{ id = 8077, kind = "water", count = 20 },
+								{ id = 8079, kind = "water", count = 40 },
+								{ id = 8076, kind = "food", count = 20 },
+							} }
+						end)
+						shotStub(Eats, "Offers", function() return {} end)
+					end
+					local holder = holderOf(w)
+					if not holder then return "no UIParent to hold the console" end
+					local okk, Kit = pcall(w.Mod, "UI.Kit")
+					local inner = (okk and type(Kit) == "table" and tonumber(Kit.INNER) or 320) - 28
+					local con = Eats.Console(holder, inner)
+					if not (con and con:IsShown()) then return "the Wuber Eats console did not show" end
+					shownCon, shownHolder = con, holder
+					con:ClearAllPoints()
+					con:SetPoint("TOP", holder, "TOP", 0, 0)
+					return true
+				end
 				local holder = holderOf(w)
 				if not holder then return "no UIParent to hold the card" end
 				local okk, Kit = pcall(w.Mod, "UI.Kit")
@@ -176,6 +216,10 @@ function X.install(L, W)
 	scene("eats_card_status", "Wuber Eats card with an accepted order: the status, what was ordered, Cancel",
 		{ mages = 1, order = { id = "demo1", state = "accepted", mageName = MAGES[1].name, mage = MAGES[1].key,
 			rows = { { item = "w", stacks = 4 }, { item = "f", stacks = 2 } }, fee = 1500, at = 0 } })
+	scene("eats_console", "Wuber Eats Mage console: You can make and mixed ranks in bags",
+		{ mages = 0, console = true })
+	scene("eats_offer", "Wuber Eats Mage offer: buyer level, conjure hints, Accept and Decline",
+		{ mages = 0, console = true, offer = true })
 	return added
 end
 
