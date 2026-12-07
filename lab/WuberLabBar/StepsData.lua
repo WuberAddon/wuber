@@ -11,6 +11,9 @@ WuberLabBarSteps = {
 		{ k = "s", n = 12, t = "On a Mage, if you have one: press \"Eats facts\" there too, so the report shows which water and food spells this Mage knows." },
 		{ k = "h", t = "Riding and driving" },
 		-- [03]
+		{ k = "s", n = 31, t = "Needs a second account driving. As the rider, once the driver has sent the summon: the pill at the top no longer says \"Portal opening\"; it agrees with \"The portal is up\"." },
+		{ k = "s", n = 32, t = "On your Warlock with a shift open on the Drive tab: type /wuber drive off. The Shift complete card shows, the same as clicking Close." },
+		{ k = "s", n = 33, t = "Needs a second account riding. On your Warlock: accept that rider's request and summon them. The Drive page no longer counts them as \"looking for a ride\"." },
 		{ k = "h", t = "Your week on Wuber" },
 		-- [04]
 		{ k = "h", t = "Lab bar" },
