@@ -944,6 +944,7 @@ const FACT_IDS = [
   ['L14.wuber', 'Map opened by Wuber', 'moment'], ['L14.safe', 'Map opened the safe way', 'moment'], ['B18', 'Can I remove?', 'moment'],
   ['B16', 'Flight map facts', 'moment'], ['LINE', 'Test lines sent', 'moment'], ['LINE.reply', 'Reply whisper shape', 'moment'],
   ['PHASE', 'Layer check (UnitPhaseReason)', 'moment'], ['WHO', 'Who probe (SendWho)', 'moment'],
+  ['EATS', 'Eats facts (food, water, spells)', 'moment'],
 ];
 
 function readFacts(f, account, out) {

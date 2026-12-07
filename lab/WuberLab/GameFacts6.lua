@@ -366,11 +366,127 @@ function G.WhoPress()
 	return step
 end
 
--- two rows in the Game facts panel, before "Show the answers"
+---------------------------------------------------------------------------
+-- Eats facts: item ids (GetItemInfo), spell ids (C_Spell.GetSpellName / IsPlayerSpell / IsSpellKnown), UnitLevel, trade calls
+---------------------------------------------------------------------------
+
+local EATS_ITEMS = {
+	{ kind = "water", rank = 1, id = 5350 },
+	{ kind = "water", rank = 2, id = 2288 },
+	{ kind = "water", rank = 3, id = 2136 },
+	{ kind = "water", rank = 4, id = 3772 },
+	{ kind = "water", rank = 5, id = 8077 },
+	{ kind = "water", rank = 6, id = 8078 },
+	{ kind = "water", rank = 7, id = 8079 },
+	{ kind = "food", rank = 1, id = 5349 },
+	{ kind = "food", rank = 2, id = 1113 },
+	{ kind = "food", rank = 3, id = 1114 },
+	{ kind = "food", rank = 4, id = 1487 },
+	{ kind = "food", rank = 5, id = 8075 },
+	{ kind = "food", rank = 6, id = 8076 },
+	{ kind = "food", rank = 7, id = 22895 },
+}
+
+local EATS_SPELLS = {
+	{ kind = "water", rank = 1, id = 5504 },
+	{ kind = "water", rank = 2, id = 5505 },
+	{ kind = "water", rank = 3, id = 5506 },
+	{ kind = "water", rank = 4, id = 6127 },
+	{ kind = "water", rank = 5, id = 10138 },
+	{ kind = "water", rank = 6, id = 10139 },
+	{ kind = "water", rank = 7, id = 10140 },
+	{ kind = "food", rank = 1, id = 587 },
+	{ kind = "food", rank = 2, id = 597 },
+	{ kind = "food", rank = 3, id = 990 },
+	{ kind = "food", rank = 4, id = 6129 },
+	{ kind = "food", rank = 5, id = 10144 },
+	{ kind = "food", rank = 6, id = 10145 },
+	{ kind = "food", rank = 7, id = 28612 },
+}
+
+local function itemInfoFn()
+	return tfn("C_Item", "GetItemInfo") or gfn("GetItemInfo")
+end
+
+local function playerIsMage()
+	local r = call(gfn("UnitClass"), "player")
+	if not r then return false end
+	return plainv(r[2]) == "MAGE"
+end
+
+function G.EatsPress()
+	local itemFn = itemInfoFn()
+	local spellNameFn = tfn("C_Spell", "GetSpellName")
+	local playerSpellFn = gfn("IsPlayerSpell")
+	local spellKnownFn = gfn("IsSpellKnown")
+	local isMage = playerIsMage()
+
+	local items, gotItems, missingItems = {}, 0, 0
+	for _, spec in ipairs(EATS_ITEMS) do
+		local row = { id = spec.id, kind = spec.kind, rank = spec.rank }
+		local r, why = call(itemFn, spec.id)
+		if not r then
+			row.name = why
+			missingItems = missingItems + 1
+		elseif r[1] == nil then
+			row.name = "nil"
+			missingItems = missingItems + 1
+		else
+			row.name = plainv(r[1])
+			row.level = plainv(r[5])
+			row.stack = plainv(r[8])
+			gotItems = gotItems + 1
+		end
+		items[#items + 1] = row
+	end
+
+	local spells, gotSpells = {}, 0
+	for _, spec in ipairs(EATS_SPELLS) do
+		local name = first(spellNameFn, spec.id)
+		local row = { id = spec.id, kind = spec.kind, rank = spec.rank, name = name }
+		if type(name) == "string" and name ~= "nil" and name ~= NOCALL and not name:find("^error: ") then
+			gotSpells = gotSpells + 1
+		end
+		if isMage then
+			row.playerSpell = first(playerSpellFn, spec.id)
+			row.spellKnown = first(spellKnownFn, spec.id)
+		end
+		spells[#spells + 1] = row
+	end
+
+	local level = first(gfn("UnitLevel"), "player")
+	local tradeInfo = type(gfn("GetTradeTargetItemInfo")) == "function"
+	local tradeLink = type(gfn("GetTradeTargetItemLink")) == "function"
+	local pressAgain = missingItems > 0
+
+	local rec = {
+		at = clock(),
+		items = items,
+		spells = spells,
+		level = level,
+		isMage = isMage,
+		tradeTargetItemInfo = tradeInfo,
+		tradeTargetItemLink = tradeLink,
+		pressAgain = pressAgain,
+	}
+
+	local line = string.format(
+		"%sitems=%d/14 spells=%d/14 level=%s mage=%s tradeInfo=%s tradeLink=%s",
+		pressAgain and "press again: " or "",
+		gotItems, gotSpells, tostring(level), isMage and "yes" or "no",
+		tradeInfo and "yes" or "no", tradeLink and "yes" or "no"
+	)
+	G.Put("EATS", line, rec)
+	say("Eats facts: " .. line)
+	return rec
+end
+
+-- three rows in the Game facts panel, before "Show the answers"
 if type(G.PANEL) == "table" then
 	local rows = {
 		{ "Layer check", "In a group with your second account. Reads UnitPhaseReason on every group member now and for 5 minutes, with the time and each member's zone. Sends nothing.", function() G.PhasePress() end },
 		{ "Who probe", "Out of combat. Press three times, about 12 s and 5 s apart: /who with the filter in the text, as a table, and twice in one click (plus once from a timer). Never opens the Who window; sends nothing to anyone.", function() G.WhoPress() end },
+		{ "Eats facts", "Any character (and on a Mage too). Reads the 14 conjured food/water item ids, the 14 Mage spell ids, UnitLevel, and trade target calls. Press twice if it says press again. Sends nothing.", function() G.EatsPress() end },
 	}
 	local at = #G.PANEL + 1
 	for i, row in ipairs(G.PANEL) do if row[1] == "Show the answers" then at = i break end end
@@ -380,4 +496,5 @@ end
 for _, row in ipairs({
 	{ "PHASE", "Layer check (UnitPhaseReason)", "moment", "not pressed yet (group with your second account)" },
 	{ "WHO", "Who probe (SendWho)", "moment", "not pressed yet (press Who probe three times)" },
+	{ "EATS", "Eats facts (food, water, spells)", "moment", "not pressed yet (press twice on any character; once on a Mage too)" },
 }) do G.IDS[#G.IDS + 1] = row end
