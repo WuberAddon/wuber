@@ -38,7 +38,7 @@ local N, S = W.Num, W.Str
 local K = { W = 300, PAD = 16, TOP = 56, FOOT = 70, LINK = 30, MINH = 120, FIRST = 4, RETRY = 10, SLOW = 30, TRIES = 60 }
 Mod.KEEP = 8
 
-local st = { pending = nil, which = nil, tries = 0, waiting = false }
+local st = { pending = nil, popped = false, which = nil, tries = 0, waiting = false }
 local card
 
 local function now()
@@ -248,12 +248,13 @@ local function hideNow()
 	card:Hide()
 end
 
--- the player's own close: the pop-up's week counts as seen whichever view is open
+-- the player's own close: the pop-up's week counts as seen once the pop-up has shown, whichever view is open
 local function close()
-	if st.pending then
+	if st.pending and st.popped then
 		local d = wdb()
 		if d then d.seen = st.pending end
 		st.pending = nil
+		st.popped = false
 	end
 	if card then
 		if card:IsShown() then card.sheet:Close() else hideNow() end
@@ -356,6 +357,7 @@ function Mod.Show(which, demo, expanded)
 		hideNow()
 		return false
 	end
+	if which == "last" and st.pending then st.popped = true end
 	if not c:IsShown() then
 		c.sheet:Open()
 		c:Show()
@@ -398,6 +400,7 @@ end
 W.OnLogin(function()
 	W.Safe("weekly", Mod.Note)
 	st.pending = Mod.Due()
+	st.popped = false
 	st.tries = 0
 	if st.pending then schedule(K.FIRST) end
 end)
@@ -408,6 +411,7 @@ local function gameHid()
 	if card and card:IsShown() then
 		hideNow()
 		if st.which == "last" and st.pending then
+			st.popped = false
 			st.tries = 0
 			schedule(K.RETRY)
 		end

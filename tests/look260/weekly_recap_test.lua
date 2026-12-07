@@ -483,3 +483,54 @@ test("weekly recap 15 (B5): Monday pop-up, Trips -> Show my week -> Got it, then
 	eq(#w2.errors, 0, "no Lua errors")
 	T.clean(w2)
 end)
+
+test("weekly recap 16 (B2 fix): Trips tab milestone tooltip says Earned. (not 1 Jan / 31 Dec) when stamped 0", function()
+	local w, r = world({ weeklyRecap = false, advanced = true, milestonesFor = "2.6.0", milestonesRepaired = "2.6.1" })
+	r.W.db.milestones.streak3 = 0
+	r.W.UI.Toggle(true)
+	w:advance(3)
+	r.W.UI.SelectTab("Trips")
+	w:advance(1)
+	local cell
+	for _, c in ipairs(r.W.UI.trips.cells or {}) do
+		if c.m and c.m.id == "streak3" then cell = c; break end
+	end
+	ok(cell ~= nil and cell.earned == true, "streak3 tile exists and is earned")
+	if not cell then T.clean(w) return end
+	ok(cell.wuberTip and type(cell.wuberTip.text) == "function", "tile has tooltip text fn")
+	local body = tostring(cell.wuberTip.text(cell) or "")
+	ok(body:find("Earned.", 1, true) ~= nil, "tooltip says Earned.: " .. body)
+	eq(body:find("Earned on", 1, true), nil, "tooltip has no bogus date: " .. body)
+	eq(#w.errors, 0, "no Lua errors")
+	T.clean(w)
+end)
+
+test("weekly recap 17 (B5 fix): Show my week before Monday pop-up has shown does not suppress the unseen pop-up", function()
+	local w, r = world(nil, { before = function(_, r0) r0.player.instance = "party" end })
+	w:advance(10)
+	ok(not cardUp(r), "held inside an instance; Monday pop-up has not shown yet")
+	r.W.UI.Toggle(true)
+	w:advance(3)
+	r.W.UI.SelectTab("Trips")
+	w:advance(1)
+	local tr = r.W.UI.trips
+	tr.scrollTarget = tr.scrollMax or 0
+	w:advance(1)
+	r:scrollIntoView(tr.week)
+	w:advance(0.3)
+	r:clickOn(tr.week)
+	w:advance(1)
+	ok(cardUp(r), "Show my week opens")
+	local c = mod(r).Card()
+	r:clickOn(c.got)
+	w:advance(1)
+	ok(not cardUp(r), "Got it closes it")
+	eq(r.W.db.weekly and r.W.db.weekly.seen, nil, "unseen Monday pop-up was not marked seen")
+	r.W.UI.Toggle(false)
+	r.player.instance = nil
+	w:advance(25)
+	ok(cardUp(r), "Monday pop-up still shows once out of the instance")
+	eq(mod(r).Card().title:GetText(), "Your week on Wuber", "it is last week's pop-up")
+	eq(#w.errors, 0, "no Lua errors")
+	T.clean(w)
+end)
