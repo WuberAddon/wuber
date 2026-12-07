@@ -546,11 +546,6 @@ screen({ id = "a_driver_hits", side = "driver",
 		local d = data()
 		d.dh = {}
 		local dh = d.dh
-		local DR = W.Drive
-		local dockedFn = type(DR) == "table" and type(DR.Button) == "table" and fn(DR.Button, "Docked") and DR.Button.Docked
-		if dockedFn and dockedFn() ~= true then
-			return "pass", "the label lies on the floating button"
-		end
 		local D = W.Driver
 		-- PR-62: the Drive switch, both halves
 		guarded(dh, "switch", function()
@@ -1189,11 +1184,6 @@ screen({ id = "a_retire_card", side = "driver", maxWait = 6,
 		if type(W.db.drive) ~= "table" then W.db.drive = {} end
 		W.db.drive.imported = W.db.drive.imported or { at = 1 }
 		W.db.drive.rrCard = nil
-		local DR = W.Drive
-		local dockedFn = type(DR) == "table" and type(DR.Button) == "table" and fn(DR.Button, "Docked") and DR.Button.Docked
-		if dockedFn and dockedFn() ~= true then
-			return "pass", "the label lies on the floating button"
-		end
 		local D = W.Driver
 		if fn(D, "RefreshNow") then pcall(D.RefreshNow) end
 		return r
@@ -1297,11 +1287,6 @@ screen({ id = "a_pulse_ring", side = "driver", maxWait = 16,
 		if r ~= true then return r end
 		local DR = W.Drive
 		if type(DR) == "table" and fn(DR, "Sorted") then K.stub(DR, "Sorted", function() return {} end) end
-		local DR = W.Drive
-		local dockedFn = type(DR) == "table" and type(DR.Button) == "table" and fn(DR.Button, "Docked") and DR.Button.Docked
-		if dockedFn and dockedFn() ~= true then
-			return "pass", "the label lies on the floating button"
-		end
 		local D = W.Driver
 		if type(D) == "table" and fn(D, "RefreshNow") then D.RefreshNow() end
 		return true
@@ -1309,11 +1294,6 @@ screen({ id = "a_pulse_ring", side = "driver", maxWait = 16,
 	ready = function(W)
 		local d = data().ring
 		if not d or d.phase == 2 then return true end
-		local DR = W.Drive
-		local dockedFn = type(DR) == "table" and type(DR.Button) == "table" and fn(DR.Button, "Docked") and DR.Button.Docked
-		if dockedFn and dockedFn() ~= true then
-			return "pass", "the label lies on the floating button"
-		end
 		local D = W.Driver
 		local v = type(D) == "table" and type(D.ui) == "table" and D.ui.console or nil
 		local pulse = type(v) == "table" and type(v.empty) == "table" and v.empty.pulse or nil
