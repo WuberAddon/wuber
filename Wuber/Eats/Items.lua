@@ -35,7 +35,7 @@ for _, kind in ipairs(KINDS) do
 	end
 end
 
--- (UNVERIFIED levels and spell ids, design section A.2) fallback usable-from and learns-at tables
+-- (MIN_LEVEL verified 14/14 by the 2026-12-07 01:29 Lab Eats facts run, build 1.60.1 (71309); spell ids UNVERIFIED) fallback usable-from and learns-at tables
 local MIN_LEVEL = { 1, 5, 15, 25, 35, 45, 55 }
 local LEARN_LEVEL = {
 	water = { 4, 10, 20, 30, 40, 50, 60 },

@@ -43,7 +43,7 @@ test("eats mage: contract (registered, deps, header, public names)", function()
 	local W, w = T.contract("Eats.Mage", "tests/eats/mage_test.lua", {
 		["W.Eats.IsMage"] = "function", ["W.Eats.SignedUp"] = "function", ["W.Eats.SignUp"] = "function",
 		["W.Eats.Delivering"] = "function", ["W.Eats.SetDelivering"] = "function", ["W.Eats.Fee"] = "function",
-		["W.Eats.SetFee"] = "function", ["W.Eats.Couriers"] = "function", ["W.Eats.DEFAULT_FEE"] = "number",
+		["W.Eats.SetFee"] = "function", ["W.Eats.BeaconFee"] = "function", ["W.Eats.Couriers"] = "function", ["W.Eats.DEFAULT_FEE"] = "number",
 	})
 	eq(W.Eats.DEFAULT_FEE, 5000, "the fee is 50s by default")
 	T.clean(w)
@@ -154,6 +154,9 @@ test("eats mage: the buyer's window lists the Mage in Eats.Couriers(); a Mage is
 	eq(c.food, 0, "no food")
 	eq(c.fee, 4000, "40s")
 	eq(c.rank, 0, "rank 0")
+	eq(c.maxWater, 7, "maxWater from 2.6.1 beacon")
+	eq(c.readyWater, 64, "readyWater bitmask (rank 7 = 2^6 = 64)")
+	eq(c.readyFood, 0, "readyFood bitmask (none)")
 	eq(c.map, m.env.C_Map.GetBestMapForUnit("player"), "the zone")
 	eq(c.sameZone, true, "in the buyer's zone")
 	eq(b.W.drivers[b.W.Key(MAGE)], nil, "never in W.drivers")

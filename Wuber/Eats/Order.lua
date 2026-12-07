@@ -11,7 +11,7 @@
 --   Eats.MarkDelivered, Eats.Silent, Eats.SilentText, Eats.StatusText, Eats.OfferText, Eats.RowsText, Eats.Reserved,
 --   Eats.CantReachChoices, Eats.BUYER_WORDS, Eats.ORDER_WORDS
 -- Internals: WORDS, BUYER_KEYS, LIVE, orders, sent, silent, silentN, lastCancelAt, answered, newId, clock, copy, live,
---   isLive, prune, finish, myZone, zoneName, polite, answerUnknown, needStacks, haveStock, heardO, heardA, heardD, heardX,
+--   isLive, prune, finish, myZone, zoneName, polite, answerUnknown, needStacks, bagCount, haveStock, heardO, heardA, heardD, heardX,
 --   heardOther, timeoutAnswer, timeoutOrder, eatsOff
 -- Uses: Eats.Core, Eats.Switch, Eats.Items, Eats.Net, Eats.Mage
 -- Later: UI.Eats.Shop (the buyer's list, sheet and status; the Mage's offers), Eats.Handover (MarkDelivered),
@@ -118,7 +118,7 @@ local function copy(o)
 	local rows = {}
 	for i, r in ipairs(o.rows or {}) do rows[i] = { item = r.item, stacks = r.stacks } end
 	return { id = o.id, role = o.role, buyer = o.buyer, mage = o.mage, buyerName = o.buyerName, mageName = o.mageName,
-		rows = rows, fee = o.fee, map = o.map, state = o.state, at = o.at, acceptedAt = o.acceptedAt }
+		rows = rows, fee = o.fee, map = o.map, level = o.level, state = o.state, at = o.at, acceptedAt = o.acceptedAt }
 end
 
 function Eats.Order(id)
@@ -168,24 +168,66 @@ local function needStacks(rows)
 	return need
 end
 
--- Eats.Reserved(kind) -> the items set aside for accepted orders (the Mage's side)
-function Eats.Reserved(kind)
+-- Eats.Reserved(kind[, id]) -> the items set aside for accepted orders (the Mage's side)
+function Eats.Reserved(kind, id)
 	local n = 0
 	for _, o in pairs(orders) do
-		if o.role == "mage" and o.state == "accepted" then n = n + (needStacks(o.rows)[kind] or 0) * Eats.TUNE.stackSize end
+		if o.role == "mage" and o.state == "accepted" then
+			if id then
+				for _, r in ipairs(o.rows or {}) do
+					if r.item == id then n = n + r.stacks * Eats.TUNE.stackSize end
+				end
+			else
+				n = n + (needStacks(o.rows)[kind] or 0) * Eats.TUNE.stackSize
+			end
+		end
 	end
 	return n
 end
 
--- the Mage has the rows in the bags (less what is set aside), or ready by hand (design U1)
+local function bagCount(s, id)
+	for _, r in ipairs(s.rows or {}) do if r.id == id then return r.count or 0 end end
+	return 0
+end
+
+-- the Mage has the rows in the bags (less what is set aside), or ready by hand (design U1); with RANKS on, a row with
+-- an id also passes when the Mage can make that rank
 local function haveStock(rows)
 	local s = Eats.Stock()
-	local need = needStacks(rows)
-	for kind, stacks in pairs(need) do
+	if not Eats.RANKS then
+		local need = needStacks(rows)
+		for kind, stacks in pairs(need) do
+			if stacks > 0 then
+				if s.byHand then
+					if not Eats.Ready(kind) then return false end
+				elseif (s[kind] or 0) - Eats.Reserved(kind) < stacks * Eats.TUNE.stackSize then
+					return false
+				end
+			end
+		end
+		return true
+	end
+	local unranked, byId = { water = 0, food = 0 }, {}
+	for _, r in ipairs(rows or {}) do
+		if r.item == "w" then unranked.water = unranked.water + r.stacks
+		elseif r.item == "f" then unranked.food = unranked.food + r.stacks
+		else byId[r.item] = (byId[r.item] or 0) + r.stacks end
+	end
+	for kind, stacks in pairs(unranked) do
 		if stacks > 0 then
 			if s.byHand then
 				if not Eats.Ready(kind) then return false end
 			elseif (s[kind] or 0) - Eats.Reserved(kind) < stacks * Eats.TUNE.stackSize then
+				return false
+			end
+		end
+	end
+	for id, stacks in pairs(byId) do
+		local rank, kind = Eats.RankOf(id)
+		if not (rank and kind) then return false end
+		local can = Eats.CanMake(kind)
+		if not (type(can) == "number" and rank <= can) then
+			if bagCount(s, id) - Eats.Reserved(kind, id) < stacks * Eats.TUNE.stackSize then
 				return false
 			end
 		end
@@ -266,10 +308,12 @@ function Eats.PlaceOrder(mageKey, rows)
 	if not map then return nil, "zone" end
 	prune()
 	local id = newId()
-	if not id or not Eats.Send(c.name, "o", { id = id, map = map, rows = clean }) then return nil, "send" end
+	local level = Eats.MyLevel()
+	if level and level > 99 then level = 99 end
+	if not id or not Eats.Send(c.name, "o", { id = id, map = map, rows = clean, level = level }) then return nil, "send" end
 	sent[#sent + 1] = t
 	orders[id] = { id = id, role = "buyer", buyer = W.Key(W.Me()), mage = c.key, buyerName = W.Me(), mageName = c.name,
-		rows = clean, fee = c.fee, map = map, state = "waiting", at = t }
+		rows = clean, fee = c.fee, map = map, level = level, state = "waiting", at = t }
 	W.After(EATS.ANSWER_WAIT, function() Eats.Safe("order-answer", timeoutAnswer, id) end)
 	W.Fire("EATS", "order")
 	return id
@@ -380,7 +424,8 @@ local function heardO(msg, sender)
 	if waiting >= EATS.WAITING_PER_MAGE then Eats.Send(sender.name, "d", { id = msg.id, why = "f" }) return end
 	if not haveStock(msg.rows) then Eats.Send(sender.name, "d", { id = msg.id, why = "s" }) return end
 	orders[msg.id] = { id = msg.id, role = "mage", buyer = sender.key, mage = W.Key(W.Me()), buyerName = sender.name,
-		mageName = W.Me(), rows = msg.rows, fee = Eats.Fee(), map = msg.map, state = "waiting", at = clock() }
+		mageName = W.Me(), rows = msg.rows, fee = Eats.BeaconFee and Eats.BeaconFee() or Eats.Fee(), map = msg.map, level = msg.level,
+		state = "waiting", at = clock() }
 	W.After(EATS.ANSWER_WAIT, function() Eats.Safe("offer-answer", timeoutAnswer, msg.id) end)
 	W.Print(W.Lf("%s ordered food or water. Open Wuber to answer.", tostring(sender.name)))
 	W.Fire("EATS", "offer", msg.id)

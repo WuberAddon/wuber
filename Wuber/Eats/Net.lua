@@ -61,7 +61,7 @@ Eats.EATS, Mod.EATS = EATS, EATS
 
 -- the fields of each sub-letter, in order
 local SUBS = {
-	o = { "id", "map", "rows" },
+	o = { "id", "map", "rows", "level" },
 	a = { "id" },
 	d = { "id", "why" },
 	x = { "id", "why" },
@@ -129,6 +129,7 @@ local READ = {
 	stars = function(v) local n = int(v, 1, 5) return n, n ~= nil end,
 	tag = function(v) if v == "" then return nil, true end local n = int(v, 0, 99) return n, n ~= nil end,
 	cap = function(v) if v == "" then return nil, true end if v == "1" then return 1, true end return nil, false end,
+	level = function(v) if v == "" then return nil, true end local n = int(v, 1, 99) return n, n ~= nil end,
 }
 READ.y = READ.x
 
@@ -162,7 +163,7 @@ local function fieldsOf(sub, t)
 		elseif type(v) == "number" then v = string.format("%d", math.floor(v + 0.5))
 		elseif v == nil then v = ""
 		else v = tostring(v) end
-		if not (name == "cap" and v == "") then out[#out + 1] = v end -- (an empty cap, always last, is left off the wire)
+		if not ((name == "cap" or name == "level") and v == "") then out[#out + 1] = v end -- (an empty optional last field is left off the wire)
 	end
 	if not Eats.Decode(out) then return nil end
 	return out
@@ -195,6 +196,14 @@ local function beaconFields(t)
 	local out = { Eats.PROTO, t.on and "1" or "0", tostring(t.faction or ""), stockOut(t.water), stockOut(t.food),
 		string.format("%d", math.floor(tonumber(t.fee) or 0)), string.format("%d", math.floor(tonumber(t.map) or 0)),
 		string.format("%d", math.floor(tonumber(t.rank) or 0)) }
+	local mw, mf = tonumber(t.maxWater), tonumber(t.maxFood)
+	local rw, rf = tonumber(t.readyWater), tonumber(t.readyFood)
+	local f9 = (mw and mf) and string.format("%d%d", math.max(0, math.min(7, math.floor(mw))), math.max(0, math.min(7, math.floor(mf)))) or ""
+	local f10 = rw and string.format("%d", math.max(0, math.min(127, math.floor(rw)))) or ""
+	local f11 = rf and string.format("%d", math.max(0, math.min(127, math.floor(rf)))) or ""
+	if f11 ~= "" then out[9], out[10], out[11] = f9, f10, f11
+	elseif f10 ~= "" then out[9], out[10] = f9, f10
+	elseif f9 ~= "" then out[9] = f9 end
 	if not Eats.DecodeBeacon(out) then return nil end
 	return out
 end
@@ -204,7 +213,7 @@ local function stockIn(v)
 	return int(v, 0, EATS.MAX_COUNT)
 end
 
--- Eats.DecodeBeacon(fields) -> { on, faction, water, food, fee, map (nil when unknown), rank } or nil
+-- Eats.DecodeBeacon(fields) -> { on, faction, water, food, fee, map (nil when unknown), rank, maxWater, maxFood, readyWater, readyFood } or nil
 function Eats.DecodeBeacon(f)
 	if type(f) ~= "table" or W.Plain(f[1]) ~= Eats.PROTO then return nil end
 	local on, fac = W.Plain(f[2]), W.Plain(f[3])
@@ -213,7 +222,21 @@ function Eats.DecodeBeacon(f)
 	local water, food = stockIn(W.Plain(f[4])), stockIn(W.Plain(f[5]))
 	local fee, map, rank = int(f[6], 1, EATS.MAX_FEE), int(f[7], 0, 99999), int(f[8], 0, 6)
 	if not (water and food and fee and map and rank) then return nil end
-	return { on = on == "1", faction = fac, water = water, food = food, fee = fee, map = map > 0 and map or nil, rank = rank }
+	local r9 = W.Plain(f[9])
+	if type(r9) ~= "string" then r9 = "" end
+	local maxWater, maxFood
+	if r9 ~= "" then
+		local mw, mf = r9:match("^([0-7])([0-7])$")
+		if mw then maxWater, maxFood = tonumber(mw), tonumber(mf) end
+	end
+	local r10 = W.Plain(f[10])
+	if type(r10) ~= "string" then r10 = "" end
+	local readyWater = r10 ~= "" and int(r10, 0, 127) or nil
+	local r11 = W.Plain(f[11])
+	if type(r11) ~= "string" then r11 = "" end
+	local readyFood = r11 ~= "" and int(r11, 0, 127) or nil
+	return { on = on == "1", faction = fac, water = water, food = food, fee = fee, map = map > 0 and map or nil, rank = rank,
+		maxWater = maxWater, maxFood = maxFood, readyWater = readyWater, readyFood = readyFood }
 end
 
 -- Eats.EncodeBeacon(t) -> the E message as it goes on the wire, or nil

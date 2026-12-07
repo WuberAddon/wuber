@@ -68,7 +68,7 @@ test("eats order flow: order -> accept: accepted on both sides; the o message ca
 	local os = sent(w, BUYER, "o")
 	eq(#os, 1, "one o message")
 	local f = os[1] or {}
-	eq(#f, 7, "o has exactly id, zone, rows: no position field")
+	eq(#f, 8, "o has id, zone, rows, level: no position field")
 	eq(f[6], tostring(b.env.C_Map.GetBestMapForUnit("player")), "the zone's map id")
 	eq(f[7], "wx2,fx1", "the rows")
 	local bo = Eb.Order(id) or {}
@@ -184,5 +184,38 @@ test("eats order flow: a /reload mid-order ends it cleanly; nothing about an ord
 	w:advance(2)
 	eq((m.W.Eats.Order(id) or {}).state, "bcancel", "the Mage's order ends")
 	eq(#w.errors, 0, "no error")
+	T.clean(w)
+end)
+
+test("eats order flow: ranked order accept rule (RANKS on) and B4 fee sync", function()
+	local w, m, b = two()
+	if not have(b, "PlaceOrder") then T.clean(w) return end
+	local Eb, Em = b.W.Eats, m.W.Eats
+	-- B4: change the fee, order 1 second later, both sides have the same fee
+	Em.SetFee(10000)
+	w:advance(1)
+	local idFee = order(w, m, b)
+	ok(type(idFee) == "string", "order after fee change")
+	eq((Eb.Order(idFee) or {}).fee, 10000, "buyer sees new fee 10000")
+	eq((Em.Order(idFee) or {}).fee, 10000, "Mage sees same fee 10000")
+	Em.DeclineOrder(idFee)
+	w:advance(Eb.EATS.CANCEL_WAIT + 1)
+
+	-- Ranked order with Eats.RANKS = true: Mage has rank 1 (5350) in bags and knows rank 5 water (spell 10138), not rank 7 (10140)
+	m.env.IsPlayerSpell = function(id) return id == 133 or id == 10138 end
+	Em.RANKS = true
+	-- Order rank 5 (8077) even though Mage only has rank 1 (5350) in bags: offered, not declined!
+	local idOk = order(w, m, b, { { item = 8077, stacks = 1 } })
+	ok(type(idOk) == "string", "ranked order sent")
+	eq((Eb.Order(idOk) or {}).state, "waiting", "offered when Mage can make rank 5")
+	eq(#Em.Offers(), 1, "Mage sees the ranked offer")
+	Em.DeclineOrder(idOk)
+	w:advance(Eb.EATS.CANCEL_WAIT + 1)
+
+	-- Order rank 7 (8079) which Mage cannot make and does not have in bags: declined with "s"
+	local idNo = order(w, m, b, { { item = 8079, stacks = 1 } })
+	ok(type(idNo) == "string", "rank 7 order sent")
+	eq((Eb.Order(idNo) or {}).state, "stock", "declined with s when Mage cannot make rank 7")
+	Em.RANKS = false
 	T.clean(w)
 end)
