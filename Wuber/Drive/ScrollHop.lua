@@ -54,7 +54,25 @@ local ACTIVE_RIDE_STATES = {
 	arrived = true,
 }
 
+local DECLINE_REASONS = {
+	closed = true,
+	blocked = true,
+	busy = true,
+	class = true,
+	price = true,
+}
+
 local function now() return W.Now() end
+
+local function validRideId(v)
+	local netBase = type(W.Mod) == "function" and W.Mod("Net.Base")
+	if type(netBase) == "table" and type(netBase.rideId) == "function" then
+		return netBase.rideId(v)
+	end
+	v = str(v)
+	if v and #v == 6 and v:match("^%a+$") then return v end
+	return nil
+end
 
 local function validFee(v)
 	v = tonumber(v)
@@ -104,37 +122,48 @@ local function isPartyOrRaidUnit(unit)
 end
 
 local function isResting(env)
-	local fn = env and env.IsResting or rawget(_G, "IsResting")
+	local fn
+	if type(env) == "table" then
+		fn = env.IsResting
+	else
+		fn = rawget(_G, "IsResting")
+	end
 	if type(fn) ~= "function" then return false end
 	local ok, yes = pcall(fn)
 	return ok and plain(yes) == true
 end
 
 local function hasScrollReady(env)
-	local getCount = env and env.GetItemCount or rawget(_G, "GetItemCount")
-	if type(getCount) ~= "function" and type(env) == "table" and type(env.C_Item) == "table" then
-		getCount = env.C_Item.GetItemCount
+	local getCount, getCd, getTime
+	if type(env) == "table" then
+		getCount = env.GetItemCount
+		if type(getCount) ~= "function" and type(env.C_Item) == "table" then
+			getCount = env.C_Item.GetItemCount
+		end
+		getCd = env.GetItemCooldown
+		if type(getCd) ~= "function" and type(env.C_Container) == "table" then
+			getCd = env.C_Container.GetItemCooldown
+		end
+		if type(getCd) ~= "function" and type(env.C_Item) == "table" then
+			getCd = env.C_Item.GetItemCooldown
+		end
+		getTime = type(env.GetTime) == "function" and env.GetTime or now
+	else
+		getCount = rawget(_G, "GetItemCount")
+		if type(getCount) ~= "function" and type(C_Item) == "table" then getCount = C_Item.GetItemCount end
+		getCd = rawget(_G, "GetItemCooldown")
+		local cc = rawget(_G, "C_Container")
+		if type(getCd) ~= "function" and type(cc) == "table" then getCd = cc.GetItemCooldown end
+		if type(getCd) ~= "function" and type(C_Item) == "table" then getCd = C_Item.GetItemCooldown end
+		getTime = now
 	end
-	if type(getCount) ~= "function" and type(C_Item) == "table" then getCount = C_Item.GetItemCount end
 	if type(getCount) ~= "function" then return false, "no item api" end
 	local okC, count = pcall(getCount, DR.SCROLL_ITEM_ID)
 	count = okC and num(count) or 0
 	if count <= 0 then return false, "no scroll" end
-	local getCd = env and env.GetItemCooldown or nil
-	if type(getCd) ~= "function" and type(env) == "table" and type(env.C_Container) == "table" then
-		getCd = env.C_Container.GetItemCooldown
-	end
-	if type(getCd) ~= "function" and type(env) == "table" and type(env.C_Item) == "table" then
-		getCd = env.C_Item.GetItemCooldown
-	end
-	if type(getCd) ~= "function" then getCd = rawget(_G, "GetItemCooldown") end
-	local cc = rawget(_G, "C_Container")
-	if type(getCd) ~= "function" and type(cc) == "table" then getCd = cc.GetItemCooldown end
-	if type(getCd) ~= "function" and type(C_Item) == "table" then getCd = C_Item.GetItemCooldown end
 	if type(getCd) == "function" then
 		local okCd, start, dur = pcall(getCd, DR.SCROLL_ITEM_ID)
 		start, dur = okCd and num(start) or 0, okCd and num(dur) or 0
-		local getTime = (type(env) == "table" and type(env.GetTime) == "function") and env.GetTime or now
 		local t = num(getTime()) or 0
 		if start > 0 and dur > 1.5 and (start + dur) > t then return false, "cooldown" end
 	end
@@ -142,7 +171,12 @@ local function hasScrollReady(env)
 end
 
 local function playerClass(env)
-	local fn = env and env.UnitClass or rawget(_G, "UnitClass")
+	local fn
+	if type(env) == "table" then
+		fn = env.UnitClass
+	else
+		fn = rawget(_G, "UnitClass")
+	end
 	if type(fn) ~= "function" then return nil end
 	local ok, _, cls = pcall(fn, "player")
 	return ok and str(cls) or nil
@@ -344,7 +378,7 @@ function W.RequestScrollHop(driverName, fee)
 		fee = validFee(fee)
 		if not fee then return false, "bad fee" end
 	end
-	local id = W.NewRideId and W.NewRideId() or "hop001"
+	local id = W.NewRideId and W.NewRideId() or "hopAAA"
 	local okSend = W.SendTo(driverName, "J", "ask", id, fee, "MAGE")
 	if not okSend then return false, "send failed" end
 	lastAskAt[driverKey] = t
@@ -370,20 +404,28 @@ end
 -- Addon message handler for kind J (WHISPER only, Wuber-to-Wuber handshake).
 function Mod.heard(addr, name, key, f, chan)
 	if W.SCROLL_HOP_ON ~= true or chan ~= "WHISPER" then return false end
+	if not key or key == W.myKey then return false end
 	local op = type(f) == "table" and str(f[1])
-	local id = type(f) == "table" and str(f[2]) or ""
+	local id = type(f) == "table" and validRideId(f[2])
+	if not id then return false end
 	if op == "ask" then
-		if id == "" then return false end
-		if type(DR.IsOpen) == "function" and not DR.IsOpen() then
-			sendDecline(addr, key, id, "closed")
-			return false
-		end
 		if type(DR.BlockEntry) == "function" and DR.BlockEntry(key) then
 			sendDecline(addr, key, id, "blocked")
 			return false
 		end
+		local selling = type(DR.Selling) == "function" and call("Selling")
+			or (type(DR.IsOpen) ~= "function" or call("IsOpen"))
+		if not selling or call("IsPaused") == true or call("Lock") ~= nil
+			or call("CrewStops") == true or call("AutoPauseReason") ~= nil then
+			sendDecline(addr, key, id, "closed")
+			return false
+		end
 		if (DR.NeverRider and DR.NeverRider(key)) or (DR.IsCrewKey and DR.IsCrewKey(key)) then
 			sendDecline(addr, key, id, "closed")
+			return false
+		end
+		if call("CanInvite") == false then
+			sendDecline(addr, key, id, "busy")
 			return false
 		end
 		local existing = DR.customers and DR.customers[key]
@@ -432,9 +474,13 @@ function Mod.heard(addr, name, key, f, chan)
 		if type(h) ~= "table" or h.state ~= "pending" or h.driverKey ~= key or h.rideId ~= id then
 			return false
 		end
+		local rawFee = str(f[3])
 		local fee = validFee(f[3])
+		if rawFee and rawFee ~= "" and (not fee or fee <= 0 or fee > (h.fee or 0)) then
+			return false
+		end
 		h.state = "accepted"
-		h.fee = (fee and fee > 0) and fee or h.fee
+		h.fee = fee or h.fee
 		h.reason = nil
 		h.driverAddr = addr
 		h.at = now()
@@ -445,7 +491,8 @@ function Mod.heard(addr, name, key, f, chan)
 		if type(h) ~= "table" or h.state ~= "pending" or h.driverKey ~= key or h.rideId ~= id then
 			return false
 		end
-		local reason = str(f[3]) or "closed"
+		local rawReason = str(f[3])
+		local reason = (rawReason and DECLINE_REASONS[rawReason]) and rawReason or "closed"
 		h.state = "declined"
 		h.reason = reason
 		h.at = now()

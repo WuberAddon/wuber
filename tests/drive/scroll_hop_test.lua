@@ -421,6 +421,16 @@ test("drive.scrollhop: authorized hop enforces preconditions, skips abuse, and a
 	m.env.GetItemCooldown = function() return 0, 0, 1 end
 	eq(DR.CanScrollHop(m), true, "allowed when both resting and scroll ready")
 
+	-- CanScrollHop(mageClient) stays strictly inside mageClient.env (never falls back to driver's _G)
+	d:setBag(SCROLL_ITEM, 5)
+	local strippedMage = { env = {
+		UnitClass = function() return "Mage", "MAGE" end,
+		IsResting = function() return true end,
+	} }
+	local canStrip, whyStrip = DR.CanScrollHop(strippedMage)
+	eq(canStrip, false, "stripped mageClient.env does not fall back to driver _G GetItemCount")
+	eq(whyStrip, "no item api", "reason: no item api")
+
 	-- Authorized hop booking
 	local c = DR.BookScrollHop("Hopmage", 5000)
 	ok(c and c.scrollHop == true, "authorized hop booked")

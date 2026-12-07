@@ -270,14 +270,70 @@ test("net.scrollhop: active summon rider or crew sending J|ask is declined witho
 		if kind == "J" and op == "decline" then spamSent = spamSent + 1 end
 		return origSendTo(target, kind, op, ...)
 	end
-	local infWire = d.W.Encode("J", "ask", "inf1", "1e309", "MAGE")
+	local infWire = d.W.Encode("J", "ask", "InfOne", "1e309", "MAGE")
 	d:fire("CHAT_MSG_ADDON", d.W.PREFIX, infWire, "WHISPER", "Spammage")
 	eq(d.W.Drive.hops["spammage"], nil, "1e309 wire payload rejected")
 	eq(d.W.Drive.customers["spammage"], nil, "1e309 never creates customer")
 	eq(spamSent, 1, "first decline sent")
-	local infWire2 = d.W.Encode("J", "ask", "inf2", "1e309", "MAGE")
+	local infWire2 = d.W.Encode("J", "ask", "InfTwo", "1e309", "MAGE")
 	d:fire("CHAT_MSG_ADDON", d.W.PREFIX, infWire2, "WHISPER", "Spammage")
 	eq(spamSent, 1, "second immediate decline from same sender throttled by W.SCROLL_HOP_GAP")
+
+	-- Oversized / invalid rideId is silently dropped without storing or echoing back
+	local beforeBadId = spamSent
+	local longIdWire = d.W.Encode("J", "ask", "oversizedRideId1234567890", 5000, "MAGE")
+	d:fire("CHAT_MSG_ADDON", d.W.PREFIX, longIdWire, "WHISPER", "Badidmage")
+	eq(d.W.Drive.hops["badidmage"], nil, "oversized rideId ignored")
+	eq(spamSent, beforeBadId, "oversized rideId never echoed in J|decline")
+	T.clean(w)
+end)
+
+test("net.scrollhop: driver readiness (paused/raid/CanInvite) and Mage accept fee-cap checks", function()
+	local w = T.newWorld()
+	local d = readyDriver(w, "Keldorn", "Orgrimmar")
+	local m = readyMage(w, "Jaina", "Stormwind")
+	T.settle(w)
+
+	-- 1. Paused driver declines with "closed"
+	d.W.Drive.SetPaused(true)
+	eq(m.W.RequestScrollHop("Keldorn", 5000), true, "ask sent to paused driver")
+	w:advance(2)
+	eq(d.W.Drive.hops["jaina"], nil, "paused driver does not book hop")
+	eq(m.W.scrollHop.state, "declined", "Mage receives decline from paused driver")
+	eq(m.W.scrollHop.reason, "closed", "paused decline reason is closed")
+
+	-- 2. Driver not selling (e.g. raid mode) declines with "closed"
+	w:advance(m.W.SCROLL_HOP_GAP + 1)
+	d.W.Drive.SetPaused(false)
+	local origSelling = d.W.Drive.Selling
+	d.W.Drive.Selling = function() return false end
+	eq(m.W.RequestScrollHop("Keldorn", 5000), true, "ask sent to raid-mode driver")
+	w:advance(2)
+	eq(d.W.Drive.hops["jaina"], nil, "raid-mode driver does not book hop")
+	eq(m.W.scrollHop.state, "declined", "Mage receives decline from raid-mode driver")
+	eq(m.W.scrollHop.reason, "closed", "raid-mode decline reason is closed")
+	d.W.Drive.Selling = origSelling
+
+	-- 3. Crew clicker who cannot invite declines with "busy"
+	w:advance(m.W.SCROLL_HOP_GAP + 1)
+	local origCanInvite = d.W.Drive.CanInvite
+	d.W.Drive.CanInvite = function() return false end
+	eq(m.W.RequestScrollHop("Keldorn", 5000), true, "ask sent to non-inviter")
+	w:advance(2)
+	eq(d.W.Drive.hops["jaina"], nil, "non-inviter does not book hop")
+	eq(m.W.scrollHop.state, "declined", "Mage receives decline from non-inviter")
+	eq(m.W.scrollHop.reason, "busy", "non-inviter decline reason is busy")
+	d.W.Drive.CanInvite = origCanInvite
+
+	-- 4. Mage rejects J|accept if driver tries to raise fee above offered h.fee
+	w:advance(m.W.SCROLL_HOP_GAP + 1)
+	d.W.Drive.SetOpen(false) -- keep driver from auto-answering so we can inject forged accept
+	local okAsk, rid = m.W.RequestScrollHop("Keldorn", 5000)
+	eq(okAsk, true, "ask sent")
+	local baitWire = d.W.Encode("J", "accept", rid, 90000)
+	m:fire("CHAT_MSG_ADDON", m.W.PREFIX, baitWire, "WHISPER", "Keldorn")
+	eq(m.W.scrollHop.state, "pending", "J|accept with higher fee than offered is rejected")
+	eq(m.W.scrollHop.fee, 5000, "offered fee preserved")
 	T.clean(w)
 end)
 
