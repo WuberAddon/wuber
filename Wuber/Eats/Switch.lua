@@ -34,7 +34,7 @@ function Eats.SetOn(on)
 	W.Fire("SETTINGS", "eatsOff")
 end
 
--- /wuber eats [on|off]: switches; then says the state when Eats is not on (the same words as the card)
+-- /wuber eats [on|off]: switches; then says the state (the same words as the card when off or unavailable)
 function Eats.Command(rest)
 	local word = (W.Str(rest) or ""):lower():match("^(%S*)") or ""
 	if word == "off" then Eats.SetOn(false) elseif word == "on" then Eats.SetOn(true) end
@@ -43,5 +43,7 @@ function Eats.Command(rest)
 		W.Print(W.L["Wuber Eats is off (Settings)"])
 	elseif state == "unavailable" then
 		W.Print(why == "error" and W.L["Wuber Eats is unavailable on this client (it hit an error)"] or W.L["Wuber Eats is unavailable on this client"])
+	elseif state == "on" then
+		W.Print(W.L["Wuber Eats is on."])
 	end
 end
