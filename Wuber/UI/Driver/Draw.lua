@@ -632,6 +632,7 @@ local function makeBannerBtn(card, kind, label, style, minW)
 end
 
 local function drawScrollBanners(v, y)
+	local hadKick = activeScrollKickPill ~= nil
 	activeScrollKickPill = nil
 	activeScrollKickName = nil
 	v.scrollKickPill = nil
@@ -642,13 +643,15 @@ local function drawScrollBanners(v, y)
 			if type(a) == "table" and not a.dismissed then
 				local arrived = (a.status == "hopped with a scroll")
 				local autoKicked = (not arrived) and (a.kickPending == false)
+				local blk = type(DR.BlockEntry) == "function" and DR.BlockEntry(key) or nil
+				local atEpoch = (type(blk) == "table" and N(blk.at)) or N(call(time)) or nil
 				local spec = D.DecideScrollBanner({
 					seenCast = true,
 					autoKicked = autoKicked,
 					arrived = arrived,
 					name = a.name or key,
 					fee = a.hopFeeDue or 5000,
-					at = a.at,
+					at = atEpoch,
 				})
 				if spec then
 					items[#items + 1] = { key = key, name = a.name or key, spec = spec, fee = a.hopFeeDue or 5000 }
@@ -675,6 +678,9 @@ local function drawScrollBanners(v, y)
 	v.scrollCards = v.scrollCards or {}
 	if #items == 0 then
 		for _, card in ipairs(v.scrollCards) do card:Hide() end
+		if hadKick and W.UI and type(W.UI.SyncSecure) == "function" then
+			call(W.UI.SyncSecure)
+		end
 		return y
 	end
 	table.sort(items, function(a, b) return tostring(a.key) < tostring(b.key) end)
@@ -750,7 +756,7 @@ local function drawScrollBanners(v, y)
 		y = y + ch + 10
 	end
 	for i = #items + 1, #v.scrollCards do v.scrollCards[i]:Hide() end
-	if activeScrollKickPill and W.UI and type(W.UI.SyncSecure) == "function" then
+	if (hadKick or activeScrollKickPill) and W.UI and type(W.UI.SyncSecure) == "function" then
 		call(W.UI.SyncSecure)
 	end
 	return y
