@@ -52,7 +52,7 @@ test("lab scroll facts: reads item 213548, tooltip, resting, uninvite, nil GetIt
 					self:ClearLines()
 					self:AddLine("Scroll of Liminal Passage")
 					self:AddLine("Requires Level 40")
-					self:AddLine("Use: Teleports the caster. 3 sec cast.")
+					self:AddLine("Use: Teleports the caster to a rested sanctuary. 3 sec cast.")
 					self:AddLine("30 min cooldown")
 				end
 			end

@@ -508,24 +508,27 @@ local function scanScrollTooltip(itemId)
 		pcall(tip.SetHyperlink, tip, "item:" .. tostring(itemId))
 	end
 
+	local function tipText(raw)
+		if secret(raw) then return "secret" end
+		if type(raw) == "string" and raw ~= "" then return short(raw, 120) end
+		return nil
+	end
+
 	local lines = {}
 	local nr = type(tip.NumLines) == "function" and call(tip.NumLines, tip)
 	local count = nr and type(nr[1]) == "number" and math.min(nr[1], 20) or 0
 	for i = 1, count do
 		local fs = gfn("WuberLabScrollScanTipTextLeft" .. i)
-		local txt = type(fs) == "table" and type(fs.GetText) == "function" and first(fs.GetText, fs) or nil
-		if type(txt) == "string" and txt ~= "" and txt ~= "nil" and txt ~= NOCALL then
-			lines[#lines + 1] = short(txt, 120)
-		end
+		local r = type(fs) == "table" and type(fs.GetText) == "function" and call(fs.GetText, fs)
+		local txt = r and tipText(r[1]) or nil
+		if txt then lines[#lines + 1] = txt end
 	end
 	if #lines == 0 and type(tip.GetLines) == "function" then
 		local gr = call(tip.GetLines, tip)
 		if gr and type(gr[1]) == "table" then
 			for _, raw in ipairs(gr[1]) do
-				local txt = plainv(raw)
-				if type(txt) == "string" and txt ~= "" and txt ~= "nil" and #lines < 20 then
-					lines[#lines + 1] = short(txt, 120)
-				end
+				local txt = tipText(raw)
+				if txt and #lines < 20 then lines[#lines + 1] = txt end
 			end
 		end
 	end
@@ -533,10 +536,8 @@ local function scanScrollTooltip(itemId)
 		local info = call(tfn("C_TooltipInfo", "GetItemByID"), itemId)
 		if info and type(info[1]) == "table" and type(info[1].lines) == "table" then
 			for _, row in ipairs(info[1].lines) do
-				local txt = type(row) == "table" and plainv(row.leftText) or nil
-				if type(txt) == "string" and txt ~= "" and txt ~= "nil" and #lines < 20 then
-					lines[#lines + 1] = short(txt, 120)
-				end
+				local txt = type(row) == "table" and tipText(row.leftText) or nil
+				if txt and #lines < 20 then lines[#lines + 1] = txt end
 			end
 		end
 	end
@@ -581,8 +582,6 @@ function G.ScrollPress()
 	local resting = first(gfn("IsResting"))
 	local uninviteUnit = type(gfn("UninviteUnit")) == "function"
 	local partyInfoUninvite = type(tfn("C_PartyInfo", "UninviteUnit")) == "function"
-	local secFn = gfn("issecurevariable")
-	local uninviteSecure = type(secFn) == "function" and first(secFn, _G, "UninviteUnit") or nil
 
 	local rec = {
 		at = clock(),
@@ -603,7 +602,6 @@ function G.ScrollPress()
 		resting = resting,
 		uninviteUnit = uninviteUnit,
 		partyInfoUninvite = partyInfoUninvite,
-		uninviteSecure = uninviteSecure,
 		pressAgain = pressAgain,
 	}
 
