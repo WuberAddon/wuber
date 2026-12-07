@@ -132,7 +132,7 @@ local function place(card, f, h, y)
 end
 
 local function hideOn(card)
-	for _, k in ipairs({ "tap", "mageBtn", "shopHolder", "conHolder", "noteLine" }) do
+	for _, k in ipairs({ "tap", "offTap", "mageBtn", "shopHolder", "conHolder", "noteLine" }) do
 		if card[k] then card[k]:Hide() end
 	end
 end
@@ -154,6 +154,7 @@ local function drawOn(card)
 		return
 	end
 	buildOn(card)
+	if card.offTap then card.offTap:Hide() end
 	local y = PAD
 	local top = y
 	y = line(card, card.title, WORDS.title, y)
@@ -204,6 +205,7 @@ local function draw(card)
 		card:Hide() -- hidden (the card setting)
 		return
 	end
+	if card.offTap then card.offTap:Hide() end
 	local y = PAD
 	if state == "off" then
 		y = line(card, card.title, WORDS.off, y)
@@ -211,6 +213,18 @@ local function draw(card)
 		y = line(card, card.detailsLabel, nil, y)
 		y = line(card, card.details, nil, y)
 		card:SetAlpha(1)
+		if not card.offTap then
+			card.offTap = CreateFrame("Button", nil, card)
+			card.offTap:RegisterForClicks("LeftButtonUp")
+			card.offTap:SetScript("OnClick", function() Eats.Safe("card-off-tap", function()
+				local ui = W.UI
+				if type(ui) == "table" and type(ui.OpenSettings) == "function" then ui.OpenSettings("eats") end
+			end) end)
+			T.Tip(card.offTap, WORDS.off)
+		end
+		card.offTap:ClearAllPoints()
+		card.offTap:SetAllPoints(card)
+		card.offTap:Show()
 	else
 		y = line(card, card.title, why == "error" and WORDS.broken or WORDS.unavailable, y)
 		y = line(card, card.reason, why ~= "error" and REASON[why] or nil, y)

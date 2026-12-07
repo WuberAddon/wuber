@@ -1504,7 +1504,8 @@ end
 function Mod.eatsRow(parent, y)
 	local Eats = W.Eats
 	if not (type(Eats) == "table" and type(Eats.SetOn) == "function") then return y end
-	return toggleRow(parent, y, "eatsOff", W.L["Wuber Eats: on/off"], nil, "",
+	st.eatsY = y
+	return toggleRow(parent, y, "eatsOff", W.L["Wuber Eats: on/off"], W.L["Mages deliver conjured water and food to you."], "",
 		function() return db().eatsOff ~= true end, function(on) call(Eats.SetOn, on and true or false) end)
 end
 
