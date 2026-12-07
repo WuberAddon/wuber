@@ -5,7 +5,7 @@
 -- process slot so the queue keeps every slot busy. These tests run quick-check.sh in a small throwaway repository with a
 -- fake Lua that records each tests/run.lua call.
 local T = ...
-local test, eq, ok = T.test, T.eq, T.ok
+local rawTest, eq, ok = T.test, T.eq, T.ok
 
 local WIN = package.config:sub(1, 1) == "\\"
 local function exists(p)
@@ -47,6 +47,18 @@ local function sh(cmd)
 end
 
 local ROOT = sh("pwd"):gsub("%s+$", "")
+local OUT = sh("pwd -W 2>/dev/null || pwd"):gsub("%s+$", "") .. "/tests/out"
+local created = {}
+local function test(name, fn)
+	rawTest(name, function()
+		local good, err = pcall(fn)
+		for _, d in ipairs(created) do
+			sh('chmod -R u+w "' .. d .. '" 2>/dev/null; rm -rf "' .. d .. '"')
+		end
+		created = {}
+		if not good then error(err, 0) end
+	end)
+end
 
 local function put(path, text)
 	local f = assert(io.open(path, "wb"))
@@ -56,9 +68,11 @@ end
 
 local PARTS = { "p01", "p02", "p03", "p04", "p05", "p06", "p07", "p08", "p09", "p10", "p11", "p12" }
 
--- one fixed folder, rewritten each run (no folder deletes): a repo whose last commit changes Wuber/Foo.lua, so the surface group is on
+-- per-run folder under tests/out/, cleaned at the end of each test
 local function makeRepo()
-	local d = TMP .. "/wuber-qc-noplain-repo"
+	seq = seq + 1
+	local d = OUT .. "/qc-noplain-" .. os.time() .. "-" .. math.floor(os.clock() * 1000000) .. "-" .. tostring({}):gsub("%W", "") .. "-" .. seq
+	created[#created + 1] = d
 	sh('mkdir -p "' .. d .. '/tools" "' .. d .. '/tests/out" "' .. d .. '/Wuber" "' .. d .. '/qc-cache"')
 	sh('cp "' .. ROOT .. '/tools/quick-check.sh" "' .. d .. '/tools/quick-check.sh"')
 	put(d .. "/tests/run.lua", "local NOT_AUTO = { tools = true }\n")
