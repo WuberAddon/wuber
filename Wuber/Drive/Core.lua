@@ -92,7 +92,7 @@ DR.OPT_DEFAULTS = {
 -- (Drive.Chat's DR.WritesEnglish; off by default, never shared with the crew)
 -- (2.5.1) clickersOffline: "Keep driving with clickers offline" (Drive.Service's DR.CrewParked; off by default, power users)
 DR.OPT_LATE = { cutRule = "clicks", cutCaster = 40, watchBounty = true, showPass = false, shareNotes = true, writeEnglish = false,
-	clickersOffline = false, scrollProtection = true, scrollHopFee = 5000 }
+	clickersOffline = false, scrollProtection = true, allowScrollHop = false, scrollHopFee = 5000 }
 
 function DR.Opt(key)
 	local v = DR.opts()[key]

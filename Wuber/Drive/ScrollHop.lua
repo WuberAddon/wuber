@@ -1,31 +1,38 @@
 -- Module: Drive.ScrollHop
 -- Purpose: Scroll of Liminal Passage (item 213548, spell 434752) anti-abuse protection
---   for Warlock summon drivers (on by default).
+--   for Warlock summon drivers (on by default) and opt-in Wuber-to-Wuber hop route
+--   behind W.SCROLL_HOP_ON.
 -- API: W.Drive, DR.SCROLL_ITEM_ID, DR.SCROLL_SPELL_ID, DR.SCROLL_HOP_DEFAULT_FEE,
---   DR.SCROLL_ABUSE_REASON, DR.scrollAbuse, DR.Unblock, DR.OnPartySpellcast,
---   DR.OnArrivalWithoutSummon, DR.ScrollHopTick
--- Internals: (none)
+--   DR.SCROLL_ABUSE_REASON, DR.scrollAbuse, DR.hops, DR.Unblock, DR.OnPartySpellcast,
+--   DR.OnArrivalWithoutSummon, DR.CanScrollHop, DR.BookScrollHop, DR.ScrollHopTick,
+--   W.SCROLL_HOP_GAP, W.scrollHop, W.RequestScrollHop, W.ClearScrollHop
+-- Internals: Mod.heard (kind J, called by Net.Base's W.NetKind handler)
 -- Uses: (none)
 -- Later: (none)
--- Events: listens (none); fires DRIVE_SCROLL_ABUSE, DRIVE_SCROLL_WARN, DRIVE
+-- Events: listens (none); fires DRIVE_SCROLL_ABUSE, DRIVE_SCROLL_WARN, DRIVE_SCROLL_HOP, SCROLL_HOP, DRIVE
 -- Standalone: no
 -- Test: tests/drive/scroll_hop_test.lua
 -- From: new in Wuber 2.6.1
 --
 local _, W = ...
-W.Module("Drive.ScrollHop", {})
+local Mod = W.Module("Drive.ScrollHop", {})
 W.Drive = W.Drive or {}
 local DR = W.Drive
 
-local plain, num = W.Plain, W.Num
+local plain, str, num = W.Plain, W.Str, W.Num
 
 DR.SCROLL_ITEM_ID = 213548
 DR.SCROLL_SPELL_ID = 434752
 DR.SCROLL_HOP_DEFAULT_FEE = 5000 -- 50s in copper
 -- Internal blocklist reason string (same pattern as DR.NONPAY_REASON in Drive.Ready).
 DR.SCROLL_ABUSE_REASON = "abused Scroll of Liminal Passage"
+W.SCROLL_HOP_GAP = 15 -- seconds between Scroll Hop asks (kind J) to the same driver
 
 DR.scrollAbuse = DR.scrollAbuse or {} -- [key] = { key, name, status, kickPending, hopFeeDue, at }
+DR.hops = DR.hops or {}               -- [key] = { key, name, addr, rideId, fee, wuberVerified, booked, at }
+W.scrollHop = nil                     -- Mage-side active/last hop request: { driver, driverKey, rideId, fee, state, reason, driverAddr, at }
+
+local lastAskAt = {} -- [driverKey] = W.Now() of last J|ask sent
 
 -- Active unpaid summon states eligible for Scroll of Liminal Passage anti-abuse detection.
 -- Never includes paid, done, lead, or queued customers (and prepaid customers are excluded below).
@@ -64,6 +71,49 @@ end
 local function isPartyOrRaidUnit(unit)
 	local u = plain(unit)
 	return type(u) == "string" and (u:match("^party%d+$") ~= nil or u:match("^raid%d+$") ~= nil)
+end
+
+local function isResting(env)
+	local fn = env and env.IsResting or rawget(_G, "IsResting")
+	if type(fn) ~= "function" then return false end
+	local ok, yes = pcall(fn)
+	return ok and plain(yes) == true
+end
+
+local function hasScrollReady(env)
+	local getCount = env and env.GetItemCount or rawget(_G, "GetItemCount")
+	if type(getCount) ~= "function" and type(env) == "table" and type(env.C_Item) == "table" then
+		getCount = env.C_Item.GetItemCount
+	end
+	if type(getCount) ~= "function" and type(C_Item) == "table" then getCount = C_Item.GetItemCount end
+	if type(getCount) ~= "function" then return false, "no item api" end
+	local okC, count = pcall(getCount, DR.SCROLL_ITEM_ID)
+	count = okC and num(count) or 0
+	if count <= 0 then return false, "no scroll" end
+	local getCd = env and env.GetItemCooldown or nil
+	if type(getCd) ~= "function" and type(env) == "table" and type(env.C_Container) == "table" then
+		getCd = env.C_Container.GetItemCooldown
+	end
+	if type(getCd) ~= "function" and type(env) == "table" and type(env.C_Item) == "table" then
+		getCd = env.C_Item.GetItemCooldown
+	end
+	if type(getCd) ~= "function" then getCd = rawget(_G, "GetItemCooldown") end
+	local cc = rawget(_G, "C_Container")
+	if type(getCd) ~= "function" and type(cc) == "table" then getCd = cc.GetItemCooldown end
+	if type(getCd) ~= "function" and type(C_Item) == "table" then getCd = C_Item.GetItemCooldown end
+	if type(getCd) == "function" then
+		local okCd, start, dur = pcall(getCd, DR.SCROLL_ITEM_ID)
+		start, dur = okCd and num(start) or 0, okCd and num(dur) or 0
+		if dur > 0 and start > 0 then return false, "cooldown" end
+	end
+	return true
+end
+
+local function playerClass(env)
+	local fn = env and env.UnitClass or rawget(_G, "UnitClass")
+	if type(fn) ~= "function" then return nil end
+	local ok, _, cls = pcall(fn, "player")
+	return ok and str(cls) or nil
 end
 
 local function customerClass(c)
@@ -178,11 +228,200 @@ function DR.OnArrivalWithoutSummon(c)
 	return true
 end
 
+-- Checks preconditions for an opt-in Wuber-to-Wuber Scroll Hop.
+-- Optional mageClient table (for tests) supplies .env for Mage-side checks.
+function DR.CanScrollHop(mageClient)
+	if W.SCROLL_HOP_ON ~= true then return false, "disabled" end
+	if opt("allowScrollHop", false) ~= true then return false, "opt-out" end
+	if not isResting(nil) then return false, "driver not resting" end
+	if type(mageClient) == "table" and mageClient.env then
+		local env = mageClient.env
+		if playerClass(env) ~= "MAGE" then return false, "not mage" end
+		if not isResting(env) then return false, "mage not resting" end
+		local ready, why = hasScrollReady(env)
+		if not ready then return false, why end
+	end
+	return true
+end
+
+-- Books an authorized Wuber-to-Wuber hop customer so abuse detection allows their scroll cast.
+-- Cleanly resets and transitions any existing DR.customers[key] entry to "queued".
+function DR.BookScrollHop(name, fee, rideId)
+	if W.SCROLL_HOP_ON ~= true then return nil, "disabled" end
+	local key = W.Key and W.Key(name)
+	if not key then return nil, "bad name" end
+	local minFee = math.max(W.MIN_PRICE or 5000, tonumber(opt("scrollHopFee", DR.SCROLL_HOP_DEFAULT_FEE)) or DR.SCROLL_HOP_DEFAULT_FEE)
+	fee = tonumber(fee) or minFee
+	if fee ~= fee or fee < minFee then fee = minFee end
+	fee = math.floor(fee)
+
+	local c = DR.customers and DR.customers[key]
+	if type(c) == "table" then
+		if type(DR.ResetRide) == "function" then DR.ResetRide(c) end
+		c.agreed, c.agreedFor, c.agreedAt = nil, nil, nil
+		c.wuberRide, c.wuberBuyer, c.wuberPrice, c.wuberLabel, c.wuberVer = nil, nil, nil, nil, nil
+		c.voucher, c.cover, c.fullFare = nil, nil, nil
+		c.source = "wuber"
+		if type(DR.SetState) == "function" then
+			DR.SetState(c, "queued")
+		else
+			c.state = "queued"
+		end
+	elseif type(DR.Create) == "function" then
+		c = DR.Create(name, "queued", "wuber")
+	end
+	if type(c) ~= "table" then return nil, "no customer" end
+
+	c.dest = "Scroll Hop"
+	c.class = "MAGE"
+	c.scrollHop = true
+	c.hopFee = fee
+	c.price = fee
+	c.paid = 0
+	c.tries = 1
+	if rideId and rideId ~= "" then c.rideId = rideId end
+	if DR.scrollAbuse then DR.scrollAbuse[key] = nil end
+	if DR.leftEarly then DR.leftEarly[key] = nil end
+	if DR.hops[key] then DR.hops[key].booked = true end
+	call("Changed")
+	return c
+end
+
+-- Mage-side Wuber-to-Wuber hop request over addon wire (kind J).
+function W.RequestScrollHop(driverName, fee)
+	if W.SCROLL_HOP_ON ~= true then return false, "disabled" end
+	if playerClass(nil) ~= "MAGE" then return false, "not mage" end
+	if not isResting(nil) then return false, "not resting" end
+	local ready, why = hasScrollReady(nil)
+	if not ready then return false, why end
+	if type(W.SendTo) ~= "function" then return false, "no net" end
+	local driverKey = W.Key and W.Key(driverName)
+	if not driverKey then return false, "bad driver" end
+	local t = now()
+	if lastAskAt[driverKey] and t - lastAskAt[driverKey] < (W.SCROLL_HOP_GAP or 15) then
+		return false, "rate limit"
+	end
+	fee = math.floor(tonumber(fee) or DR.SCROLL_HOP_DEFAULT_FEE)
+	local id = W.NewRideId and W.NewRideId() or "hop001"
+	local okSend = W.SendTo(driverName, "J", "ask", id, fee, "MAGE")
+	if not okSend then return false, "send failed" end
+	lastAskAt[driverKey] = t
+	W.scrollHop = {
+		driver = driverName,
+		driverKey = driverKey,
+		rideId = id,
+		fee = fee,
+		state = "pending",
+		reason = nil,
+		driverAddr = nil,
+		at = t,
+	}
+	W.Fire("SCROLL_HOP", W.scrollHop, "ask")
+	return true, id
+end
+
+function W.ClearScrollHop()
+	W.scrollHop = nil
+	W.Fire("SCROLL_HOP", nil, "clear")
+end
+
+-- Addon message handler for kind J (WHISPER only, Wuber-to-Wuber handshake).
+function Mod.heard(addr, name, key, f, chan)
+	if W.SCROLL_HOP_ON ~= true or chan ~= "WHISPER" then return false end
+	local op = type(f) == "table" and str(f[1])
+	local id = type(f) == "table" and str(f[2]) or ""
+	if op == "ask" then
+		if id == "" then return false end
+		if type(DR.IsOpen) == "function" and not DR.IsOpen() then
+			if type(W.SendTo) == "function" then W.SendTo(addr, "J", "decline", id, "closed") end
+			return false
+		end
+		if type(DR.BlockEntry) == "function" and DR.BlockEntry(key) then
+			if type(W.SendTo) == "function" then W.SendTo(addr, "J", "decline", id, "blocked") end
+			return false
+		end
+		if opt("allowScrollHop", false) ~= true or not isResting(nil) then
+			if type(W.SendTo) == "function" then W.SendTo(addr, "J", "decline", id, "closed") end
+			return false
+		end
+		local cls = str(f[4])
+		if cls ~= "MAGE" then
+			if type(W.SendTo) == "function" then W.SendTo(addr, "J", "decline", id, "class") end
+			return false
+		end
+		local minFee = math.max(W.MIN_PRICE or 5000, tonumber(opt("scrollHopFee", DR.SCROLL_HOP_DEFAULT_FEE)) or DR.SCROLL_HOP_DEFAULT_FEE)
+		local offered = tonumber(f[3])
+		if not offered or offered ~= offered or offered < minFee then
+			if type(W.SendTo) == "function" then W.SendTo(addr, "J", "decline", id, "price") end
+			return false
+		end
+		offered = math.floor(offered)
+		DR.hops[key] = {
+			key = key,
+			name = name,
+			addr = addr,
+			rideId = id,
+			fee = offered,
+			wuberVerified = true,
+			booked = false,
+			at = now(),
+		}
+		local c = DR.BookScrollHop(name, offered, id)
+		if not c then
+			DR.hops[key] = nil
+			if type(W.SendTo) == "function" then W.SendTo(addr, "J", "decline", id, "closed") end
+			return false
+		end
+		DR.hops[key].booked = true
+		if type(W.SendTo) == "function" then W.SendTo(addr, "J", "accept", id, offered) end
+		W.Fire("DRIVE_SCROLL_HOP", name, "booked", offered, id)
+		call("Changed")
+		return true
+	elseif op == "accept" then
+		local h = W.scrollHop
+		if type(h) ~= "table" or h.state ~= "pending" or h.driverKey ~= key or h.rideId ~= id then
+			return false
+		end
+		local fee = tonumber(f[3])
+		h.state = "accepted"
+		h.fee = (fee and fee == fee and fee > 0) and math.floor(fee) or h.fee
+		h.reason = nil
+		h.driverAddr = addr
+		h.at = now()
+		W.Fire("SCROLL_HOP", h, "accept")
+		return true
+	elseif op == "decline" then
+		local h = W.scrollHop
+		if type(h) ~= "table" or h.state ~= "pending" or h.driverKey ~= key or h.rideId ~= id then
+			return false
+		end
+		local reason = str(f[3]) or "closed"
+		h.state = "declined"
+		h.reason = reason
+		h.at = now()
+		W.Fire("SCROLL_HOP", h, "decline", reason)
+		return true
+	end
+	return false
+end
+
 function DR.ScrollHopTick(t)
 	t = t or now()
+	for k, h in pairs(DR.hops) do
+		local ttl = h.booked and 1800 or 180
+		if t - (h.at or t) > ttl then
+			DR.hops[k] = nil
+		end
+	end
 	for k, a in pairs(DR.scrollAbuse) do
 		if t - (a.at or t) > 1800 then
 			DR.scrollAbuse[k] = nil
+		end
+	end
+	local keep = (W.SCROLL_HOP_GAP or 15) * 2
+	for k, at in pairs(lastAskAt) do
+		if t - at > keep then
+			lastAskAt[k] = nil
 		end
 	end
 end

@@ -70,6 +70,7 @@ The "wuber" Q above is also shared between a player's own windows (crew, captain
 | At most this many flight-price messages wait in the send queue. | `NETK.FLY_QUEUED` | 3 | `Wuber/Net/Transport.lua` |
 | At most this many V (raincheck) messages per ride each way. | `RK.PER_RIDE` | 3 | `Wuber/Net/Raincheck.lua` |
 | An IOU fact is at most this many bytes. | `RK.IOU_MAX` | 90 | `Wuber/Net/Raincheck.lua` |
+| A Mage sends at most one Scroll Hop ask (kind J) to the same driver per this many seconds. | `W.SCROLL_HOP_GAP` | 15 | `Wuber/Drive/ScrollHop.lua` |
 
 ## The channel and public chat
 
@@ -140,4 +141,4 @@ Nothing goes out in combat or in an instance, with "Share drivers with my guild 
 | At most this many whisper-fallback messages (D, X, Q, K) wait. | `NETK.MAX_LOW` | 12 | `Wuber/Net/Transport.lua` |
 | After "can't send", probe again no sooner than this many seconds. | `NETK.CANT_SEND_PROBE` | 300 | `Wuber/Net/Transport.lua` |
 
-Other limits are not listed because the code already states them next to the number: for example the 250-byte addon message rule in AGENTS.md. The tables hold 84 limits.
+Other limits are not listed because the code already states them next to the number: for example the 250-byte addon message rule in AGENTS.md. The tables hold 85 limits.

@@ -27,16 +27,26 @@ test("drive.scrollhop: contract and defaults", function()
 		["W.Drive.SCROLL_SPELL_ID"] = "number",
 		["W.Drive.SCROLL_HOP_DEFAULT_FEE"] = "number",
 		["W.Drive.SCROLL_ABUSE_REASON"] = "string",
+		["W.Drive.hops"] = "table",
 		["W.Drive.OnPartySpellcast"] = "function",
 		["W.Drive.OnArrivalWithoutSummon"] = "function",
+		["W.Drive.CanScrollHop"] = "function",
+		["W.Drive.BookScrollHop"] = "function",
 		["W.Drive.ScrollHopTick"] = "function",
 		["W.Drive.Unblock"] = "function",
+		["W.SCROLL_HOP_ON"] = "boolean",
+		["W.SCROLL_HOP_GAP"] = "number",
+		["W.RequestScrollHop"] = "function",
+		["W.ClearScrollHop"] = "function",
 	})
 	ok(Mod, "W.Mod(\"Drive.ScrollHop\")")
 	eq(W.Drive.SCROLL_ITEM_ID, SCROLL_ITEM, "itemId 213548")
 	eq(W.Drive.SCROLL_SPELL_ID, SCROLL_SPELL, "spellId 434752")
 	eq(W.Drive.SCROLL_HOP_DEFAULT_FEE, 5000, "default hop fee 50s")
+	eq(W.SCROLL_HOP_ON, false, "hop route switch off by default")
+	eq(W.SCROLL_HOP_GAP, 15, "hop ask gap is 15s")
 	eq(W.Drive.Opt("scrollProtection"), true, "anti-abuse protection on by default")
+	eq(W.Drive.Opt("allowScrollHop"), false, "driver hop opt-in off by default")
 	eq(W.Drive.Opt("scrollHopFee"), 5000, "default fee 50s")
 	T.clean(w)
 end)
@@ -300,5 +310,116 @@ test("drive.scrollhop: DRIVE_BLOCKED uses auto=false, avoids duplicate Blacklist
 	eq(DR.OnArrivalWithoutSummon(c2), false, "arrival warning ignored when scrollProtection=false")
 	eq(c2.arrivedWithoutSummon, nil, "no arrivedWithoutSummon flag when scrollProtection=false")
 	eq(warns, 0, "no DRIVE_SCROLL_WARN when scrollProtection=false")
+	T.clean(w)
+end)
+
+test("drive.scrollhop: BookScrollHop cleanly resets and transitions existing customers (lead/done/paid) to queued", function()
+	local w = T.newWorld()
+	local d, DR = makeDriver(w, "Keldorn", "Orgrimmar")
+	d.W.SCROLL_HOP_ON = true
+
+	for _, oldState in ipairs({ "lead", "done", "paid" }) do
+		local who = "Reuse" .. oldState
+		local c = DR.Create(who, oldState, "whisper")
+		c.paid = 10000
+		c.prepaid = true
+		c.caster = "keldorn"
+		c.dest = "Booty Bay"
+		c.wuberRide = "oldRide99"
+		c.voucher = true
+		c.arrivedWithoutSummon = true
+		c.scrollCastSeen = true
+		c.walked = true
+
+		local booked = DR.BookScrollHop(who, 7500, "hop123")
+		ok(booked, oldState .. ": BookScrollHop succeeded")
+		eq(booked.state, "queued", oldState .. ": transitioned to queued")
+		eq(booked.scrollHop, true, oldState .. ": scrollHop = true")
+		eq(booked.hopFee, 7500, oldState .. ": hopFee set")
+		eq(booked.price, 7500, oldState .. ": price set to agreed fee")
+		eq(booked.paid, 0, oldState .. ": stale paid cleared")
+		eq(booked.tries, 1, oldState .. ": tries set to 1")
+		eq(booked.dest, "Scroll Hop", oldState .. ": dest set to Scroll Hop")
+		eq(booked.source, "wuber", oldState .. ": source set to wuber")
+		eq(booked.rideId, "hop123", oldState .. ": rideId set")
+		eq(booked.prepaid, nil, oldState .. ": stale prepaid cleared")
+		eq(booked.caster, nil, oldState .. ": stale caster cleared")
+		eq(booked.wuberRide, nil, oldState .. ": stale wuberRide cleared")
+		eq(booked.voucher, nil, oldState .. ": stale voucher cleared")
+		eq(booked.arrivedWithoutSummon, nil, oldState .. ": stale arrivedWithoutSummon cleared")
+		eq(booked.scrollCastSeen, nil, oldState .. ": stale scrollCastSeen cleared")
+		eq(booked.walked, nil, oldState .. ": stale walked cleared")
+	end
+	T.clean(w)
+end)
+
+test("drive.scrollhop: authorized hop enforces preconditions, skips abuse, and auto-blocks unpaid leave", function()
+	local w = T.newWorld()
+	local d, DR = makeDriver(w, "Keldorn", "Orgrimmar")
+	local m = makeMage(w, "Hopmage", "Stormwind")
+
+	-- Off by default behind W.SCROLL_HOP_ON
+	local can0, why0 = DR.CanScrollHop(m)
+	eq(can0, false, "disabled while W.SCROLL_HOP_ON is false")
+	eq(why0, "disabled", "reason: disabled")
+
+	d.W.SCROLL_HOP_ON = true
+	m.W.SCROLL_HOP_ON = true
+	local can1, why1 = DR.CanScrollHop(m)
+	eq(can1, false, "disabled while driver opt-in is off")
+	eq(why1, "opt-out", "reason: opt-out")
+
+	DR.SetOpt("allowScrollHop", true)
+	DR.SetOpt("scrollHopFee", 5000)
+	d.env.IsResting = function() return false end
+	m.env.IsResting = function() return true end
+	m:setBag(SCROLL_ITEM, 1)
+	local can2, why2 = DR.CanScrollHop(m)
+	eq(can2, false, "blocked when driver not resting")
+	eq(why2, "driver not resting", "reason: driver not resting")
+
+	d.env.IsResting = function() return true end
+	m.env.IsResting = function() return false end
+	local can3, why3 = DR.CanScrollHop(m)
+	eq(can3, false, "blocked when Mage not resting")
+	eq(why3, "mage not resting", "reason: mage not resting")
+
+	m.env.IsResting = function() return true end
+	m:setBag(SCROLL_ITEM, 0)
+	local can4, why4 = DR.CanScrollHop(m)
+	eq(can4, false, "blocked when Mage has no scroll")
+	eq(why4, "no scroll", "reason: no scroll")
+
+	m:setBag(SCROLL_ITEM, 1)
+	m.env.GetItemCooldown = function() return 0, 0, 1 end
+	eq(DR.CanScrollHop(m), true, "allowed when both resting and scroll ready")
+
+	-- Authorized hop booking
+	local c = DR.BookScrollHop("Hopmage", 5000)
+	ok(c and c.scrollHop == true, "authorized hop booked")
+	eq(c.price, 5000, "hop fee set on customer")
+
+	-- Mage joins party and casts scroll: must NOT trigger abuse detection
+	w:group({ d.player.name, m.player.name })
+	w:advance(1)
+	local unit = DR.units[key("Hopmage")] or "party1"
+	d:fire("UNIT_SPELLCAST_START", unit, "Cast-auth", SCROLL_SPELL)
+	d:fire("UNIT_SPELLCAST_SUCCEEDED", unit, "Cast-auth", SCROLL_SPELL)
+	w:advance(0.5)
+	eq(DR.BlockEntry(key("Hopmage")), nil, "authorized hop never triggers abuse block")
+	eq(DR.scrollAbuse[key("Hopmage")], nil, "no abuse record for authorized hop")
+
+	-- Mage arrives at driver's spot (completed hop) and leaves WITHOUT paying -> auto-blocked with reason + date
+	w:placePlayer(m.player, "Orgrimmar")
+	m:fire("ZONE_CHANGED_NEW_AREA")
+	w:advance(2)
+	eq(c.state, "arrived", "hop Mage marked arrived")
+
+	w:group({ d.player.name })
+	w:advance(4)
+	local blk = DR.BlockEntry(key("Hopmage"))
+	ok(blk, "unpaid leave after completed hop auto-blocks")
+	ok(blk.reason and blk.reason ~= "", "auto-block stores reason")
+	ok(blk.at and blk.at ~= "", "auto-block stores date")
 	T.clean(w)
 end)
