@@ -272,6 +272,7 @@ local function timeoutAnswer(id)
 			if silentN == EATS.SILENT_MAGES then W.Fire("EATS", "silent") end
 		end
 		finish(o, "noanswer")
+		toast(Eats.StatusText(o), "warn")
 	else
 		finish(o, "noanswer") -- (the Mage's offer goes quietly: the buyer's own timer says so on the buyer's side)
 	end
@@ -456,6 +457,7 @@ local function heardA(msg, sender)
 	W.After(Eats.TUNE.orderMax, function() Eats.Safe("order-max", timeoutOrder, o.id) end)
 	W.Fire("EATS", "accepted", o.id)
 	W.Fire("EATS", "order")
+	toast(Eats.StatusText(o), "found")
 end
 
 -- the buyer: declined
@@ -464,6 +466,7 @@ local function heardD(msg, sender)
 	local o = orders[msg.id]
 	if not (o and o.role == "buyer" and o.mage == sender.key and o.state == "waiting") then return end
 	finish(o, DECLINED[msg.why] or "declined")
+	toast(Eats.StatusText(o), "warn")
 end
 
 -- either side: cancelled by the other one
