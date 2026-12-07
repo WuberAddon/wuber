@@ -138,10 +138,10 @@ local function errorsFrom(res, w, from)
 	return #w.errors
 end
 
--- The Lab's own tour shot for a Settings row this tree removed for good ("Who summons"). The
--- Lab's shot list stays as it is for older branches, so the tour skips it here ("no setting called ..."): it is
+-- The Lab's own tour shots for two Settings rows this tree removed for good ("Who summons" and "Report a bug"). The
+-- Lab's shot list stays as it is for older branches, so the tour skips them here ("no setting called ..."): they are
 -- neither a broken run nor asked for. Nothing else is ever listed here.
-local GONE_SHOTS = { settings_summoner = true }
+local GONE_SHOTS = { settings_summoner = true, settings_bug = true }
 
 -- the tour at this size: E.check at each Screenshot()
 local function tour(cfg, res, sel)

@@ -15,8 +15,8 @@ if not H.exists(LAB_DIR .. "/AutoCheck.lua") then
 end
 H.ADDONS.WuberLab = LAB_DIR
 
--- the layout check skips this one on purpose (tests/layout/run.lua GONE_SHOTS: Settings row the 2.4 diet removed)
-local GONE_SHOTS = { settings_summoner = true }
+-- the layout check skips these two on purpose (tests/layout/run.lua GONE_SHOTS: Settings rows the 2.4 diet removed)
+local GONE_SHOTS = { settings_summoner = true, settings_bug = true }
 
 local function views(s)
 	if s.only == "unfolded" then return "unfolded" end

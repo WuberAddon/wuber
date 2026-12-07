@@ -1653,13 +1653,9 @@ L.PHOTO_SCREENS = {
 				return true
 			end)
 		end },
-	-- the bug report where a player looks for it (card on Settings home when the old row is gone), and the one Driving switch that asks first
+	-- the bug report where a player looks for it, and the one Driving switch that asks first
 	{ id = "settings_bug", side = "settings", unfold = true, title = "Settings: Report a bug (in This window)", run = function(W)
-		return settings(W, function(UI, P)
-			if L.PhotoOpenSetting(UI, P, "Report a bug") == true then return true end
-			if P and fn(P, "search") then P.search("") end
-			return true
-		end)
+		return settings(W, function(UI, P) return L.PhotoOpenSetting(UI, P, "Report a bug") end)
 	end },
 	{ id = "settings_invite", side = "settings", unfold = true, title = "Settings: Driving, Invite public chat riders (off by default)", run = function(W)
 		return settings(W, function(UI, P) return L.PhotoOpenSetting(UI, P, "Invite public chat riders") end)
