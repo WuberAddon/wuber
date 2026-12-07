@@ -27,6 +27,8 @@ WuberLabBarSteps = {
 		-- [14]
 		{ k = "h", t = "Scroll of Liminal Passage" },
 		-- [16]
+		{ k = "s", n = 161, t = "Any character: on the Lab bar open Game facts and press \"Scroll facts\". If it says \"press again\", wait five seconds and press it once more." },
+		{ k = "s", n = 162, t = "On a Mage holding a Scroll of Liminal Passage (if you have one): press \"Scroll facts\" again and log out normally." },
 		-- [19]
 		{ k = "h", t = "End" },
 		{ k = "s", n = 990, t = "Click \"End test\", then log out normally (not Alt-F4) so the game saves the Lab report." },

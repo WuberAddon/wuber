@@ -533,10 +533,11 @@ test('game facts: one line per check with its newest answer and entry count, "no
   const dirEats = fs.mkdtempSync(path.join(os.tmpdir(), 'labeats-'));
   const svEats = path.join(dirEats, '_forever_', 'WTF', 'Account', 'A1', 'SavedVariables');
   fs.mkdirSync(svEats, { recursive: true });
-  fs.writeFileSync(path.join(svEats, 'WuberLab.lua'), 'WuberLabDB = { ["chars"] = { ["Anita Lift"] = { ["lines"] = {} } }, ["facts"] = { ["EATS"] = { { ["t"] = 1795300500, ["build"] = "1.60.1 (71037)", ["line"] = "items=14/14 spells=14/14 level=60 mage=no tradeInfo=yes tradeLink=yes" } } } }');
+  fs.writeFileSync(path.join(svEats, 'WuberLab.lua'), 'WuberLabDB = { ["chars"] = { ["Anita Lift"] = { ["lines"] = {} } }, ["facts"] = { ["EATS"] = { { ["t"] = 1795300500, ["build"] = "1.60.1 (71037)", ["line"] = "items=14/14 spells=14/14 level=60 mage=no tradeInfo=yes tradeLink=yes" } }, ["SCROLL"] = { { ["t"] = 1795300600, ["build"] = "1.60.1 (71037)", ["line"] = "name=Scroll of Liminal Passage spell=Liminal Passage(444555) count=1 resting=yes uninvite=yes/no" } } } }');
   const dEats = R.load(R.findFiles(path.join(dirEats, '_forever_', 'WTF')));
   const tEats = R.factsText(dEats).join('\n');
   assert.match(tEats, /\n  EATS \| Eats facts \(food, water, spells\) \| items=14\/14 spells=14\/14 level=60 mage=no tradeInfo=yes tradeLink=yes \| 1 entry \| /);
+  assert.match(tEats, /\n  SCROLL \| Scroll facts \(Scroll of Liminal Passage\) \| name=Scroll of Liminal Passage spell=Liminal Passage\(444555\) count=1 resting=yes uninvite=yes\/no \| 1 entry \| /);
 });
 
 
