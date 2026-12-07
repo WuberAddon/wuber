@@ -159,7 +159,8 @@ local function drawOn(card)
 	local silentText = type(Eats.SilentText) == "function" and Eats.SilentText() or nil
 	-- (a Mage sees "Deliver as a Mage" once signed up, carrying conjured food/water, or opened from Settings)
 	local isMage = type(Eats.IsMage) == "function" and Eats.IsMage() and (Eats.SignedUp() or not Eats.Stock().byHand or card.mageOpen)
-	if n == 0 and not showOrder and not silentText and not isMage and not card.isOpen then
+	if n == 0 and not showOrder and not silentText and not isMage then
+		card.isOpen = false
 		hideOn(card)
 		card:Hide()
 		return

@@ -325,7 +325,7 @@ local function buildShop(card, holder, inner)
 		local o = Eats.MyOrder()
 		if o and o.state ~= "waiting" and o.state ~= "accepted" and o.id ~= st.dismissed then
 			st.dismissed = o.id
-			card.isOpen = false
+			if #listed() == 0 then card.isOpen = false end
 		end
 		st.mode = "list"
 	end))
