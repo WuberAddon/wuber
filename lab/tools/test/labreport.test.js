@@ -505,7 +505,7 @@ test('game facts: one line per check with its newest answer and entry count, "no
   // a passive check with no entry says "not seen yet"; one that needs the moment says "not run yet"
   assert.match(txt, /\n  L12\.whisper \| Whisper name and GUID \| not seen yet\n/);
   assert.match(txt, /\n  B18 \| Can I remove\? \| not run yet\n/);
-  assert.match(txt, /\n  B16 \| Flight map facts \| not run yet\n  LINE \| Test lines sent \| not run yet\n  LINE\.reply \| Reply whisper shape \| not run yet\n  PHASE \| Layer check \(UnitPhaseReason\) \| not run yet\n  WHO \| Who probe \(SendWho\) \| not run yet\n/);
+  assert.match(txt, /\n  B16 \| Flight map facts \| not run yet\n  LINE \| Test lines sent \| not run yet\n  LINE\.reply \| Reply whisper shape \| not run yet\n  PHASE \| Layer check \(UnitPhaseReason\) \| not run yet\n  WHO \| Who probe \(SendWho\) \| not run yet\n  EATS \| Eats facts \(food, water, spells\) \| not run yet\n/);
   // the whole report: after the Auto check, before the photo tour; and the html
   const whole = R.textReport(data, [], files, new Date());
   assert.ok(whole.indexOf('== Auto check') < whole.indexOf('== Game facts') && whole.indexOf('== Game facts') < whole.indexOf('== Photo tour'), 'between Auto check and the photo tour');
@@ -529,6 +529,14 @@ test('game facts: one line per check with its newest answer and entry count, "no
   assert.ok(!/older answer/.test(t2), 'the older answer is not shown');
   assert.match(t2, /\n  Z9 \| Z9 \| from a newer lab \| 2 entries \| /);
   assert.ok(!/No Game facts saved yet/.test(t2));
+  // EATS fact entry prints in the Game facts block
+  const dirEats = fs.mkdtempSync(path.join(os.tmpdir(), 'labeats-'));
+  const svEats = path.join(dirEats, '_forever_', 'WTF', 'Account', 'A1', 'SavedVariables');
+  fs.mkdirSync(svEats, { recursive: true });
+  fs.writeFileSync(path.join(svEats, 'WuberLab.lua'), 'WuberLabDB = { ["chars"] = { ["Anita Lift"] = { ["lines"] = {} } }, ["facts"] = { ["EATS"] = { { ["t"] = 1795300500, ["build"] = "1.60.1 (71037)", ["line"] = "items=14/14 spells=14/14 level=60 mage=no tradeInfo=yes tradeLink=yes" } } } }');
+  const dEats = R.load(R.findFiles(path.join(dirEats, '_forever_', 'WTF')));
+  const tEats = R.factsText(dEats).join('\n');
+  assert.match(tEats, /\n  EATS \| Eats facts \(food, water, spells\) \| items=14\/14 spells=14\/14 level=60 mage=no tradeInfo=yes tradeLink=yes \| 1 entry \| /);
 });
 
 
