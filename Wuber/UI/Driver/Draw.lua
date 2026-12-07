@@ -558,7 +558,15 @@ end
 local activeScrollKickPill, activeScrollKickName
 
 function D.ScrollKickTarget()
+	local v = D.ui and D.ui.console
+	if not (v and v:IsVisible()) or D.sub or D.pageMoving or D.SheetOpen() or Provider() or inCombat() then return nil end
 	if not (activeScrollKickPill and activeScrollKickPill:IsVisible()) then return nil end
+	local clip = v.scroll
+	if clip then
+		local top, bottom = N(clip:GetTop()), N(clip:GetBottom())
+		local pt, pb = N(activeScrollKickPill:GetTop()), N(activeScrollKickPill:GetBottom())
+		if top and bottom and pt and pb and (pt > top + 0.5 or pb < bottom - 0.5) then return nil end
+	end
 	return activeScrollKickPill, activeScrollKickName
 end
 
@@ -583,7 +591,10 @@ local function onScrollBtnClick(self)
 	if not p then return end
 	local k = self._scrollKind
 	if k == "kick_block" then
-		if p.itemName then D.OnScrollKicked(p.itemName) end
+		-- Hardware-required /uninvite runs via WuberScrollKickButton overlay; direct pill clicks only happen in combat or without overlay.
+		if W.UI and type(W.UI.Toast) == "function" then
+			W.UI.Toast(W.L["Not in combat."], "warn")
+		end
 	elseif k == "ask_fee" then
 		if not p.itemKey then return end
 		local u = DR.units and DR.units[p.itemKey]
@@ -739,6 +750,9 @@ local function drawScrollBanners(v, y)
 		y = y + ch + 10
 	end
 	for i = #items + 1, #v.scrollCards do v.scrollCards[i]:Hide() end
+	if activeScrollKickPill and W.UI and type(W.UI.SyncSecure) == "function" then
+		call(W.UI.SyncSecure)
+	end
 	return y
 end
 

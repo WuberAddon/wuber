@@ -237,6 +237,13 @@ end
 function Mod.Target()
 	if not (cardRef and cardRef:IsVisible() and cardRef.btn and cardRef.btn:IsVisible()) then return nil end
 	if not (cardRef.spec and cardRef.spec.enabled and cardRef.spec.hopState == "accepted") then return nil end
+	local s = UI and UI.screens and UI.screens.home
+	local clip = s and s.clip
+	if clip then
+		local top, bottom = N(clip:GetTop()), N(clip:GetBottom())
+		local pt, pb = N(cardRef.btn:GetTop()), N(cardRef.btn:GetBottom())
+		if top and bottom and pt and pb and (pt > top + 0.5 or pb < bottom - 0.5) then return nil end
+	end
 	return cardRef.btn, 213548
 end
 
