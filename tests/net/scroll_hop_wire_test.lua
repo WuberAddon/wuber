@@ -261,6 +261,23 @@ test("net.scrollhop: active summon rider or crew sending J|ask is declined witho
 	eq(d.W.Drive.hops["crewhelper"], nil, "no hop recorded for crew helper")
 	eq(cm.W.scrollHop.state, "declined", "crew helper receives decline")
 	eq(cm.W.scrollHop.reason, "closed", "decline reason is closed")
+
+	-- Crafted "1e309" (inf) wire payload is declined with "price" (never sets inf price),
+	-- and repeated spam asks from the same sender are rate-limited on J|decline replies
+	local spamSent = 0
+	local origSendTo = d.W.SendTo
+	d.W.SendTo = function(target, kind, op, ...)
+		if kind == "J" and op == "decline" then spamSent = spamSent + 1 end
+		return origSendTo(target, kind, op, ...)
+	end
+	local infWire = d.W.Encode("J", "ask", "inf1", "1e309", "MAGE")
+	d:fire("CHAT_MSG_ADDON", d.W.PREFIX, infWire, "WHISPER", "Spammage")
+	eq(d.W.Drive.hops["spammage"], nil, "1e309 wire payload rejected")
+	eq(d.W.Drive.customers["spammage"], nil, "1e309 never creates customer")
+	eq(spamSent, 1, "first decline sent")
+	local infWire2 = d.W.Encode("J", "ask", "inf2", "1e309", "MAGE")
+	d:fire("CHAT_MSG_ADDON", d.W.PREFIX, infWire2, "WHISPER", "Spammage")
+	eq(spamSent, 1, "second immediate decline from same sender throttled by W.SCROLL_HOP_GAP")
 	T.clean(w)
 end)
 

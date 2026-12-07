@@ -33,6 +33,7 @@ DR.hops = DR.hops or {}               -- [key] = { key, name, addr, rideId, fee,
 W.scrollHop = nil                     -- Mage-side active/last hop request: { driver, driverKey, rideId, fee, state, reason, driverAddr, at }
 
 local lastAskAt = {} -- [driverKey] = W.Now() of last J|ask sent
+local declineAt = {} -- [senderKey] = W.Now() of last J|decline sent
 
 -- Active unpaid summon states eligible for Scroll of Liminal Passage anti-abuse detection.
 -- Never includes paid, done, lead, or queued customers (and prepaid customers are excluded below).
@@ -43,8 +44,9 @@ local ACTIVE_UNPAID_STATES = {
 	waiting = true,
 }
 
--- Active in-progress ride states that must never be clobbered or reset by a Scroll Hop ask.
+-- Active/queued ride states that must never be clobbered or reset by a Scroll Hop ask.
 local ACTIVE_RIDE_STATES = {
+	queued = true,
 	invited = true,
 	joined = true,
 	summoning = true,
@@ -53,6 +55,25 @@ local ACTIVE_RIDE_STATES = {
 }
 
 local function now() return W.Now() end
+
+local function validFee(v)
+	v = tonumber(v)
+	if not v or v ~= v or v == math.huge or v == -math.huge then return nil end
+	local netBase = type(W.Mod) == "function" and W.Mod("Net.Base")
+	local maxFee = (type(netBase) == "table" and type(netBase.NETK) == "table" and netBase.NETK.MAX_PRICE) or 99999999
+	if v < 0 or v > maxFee then return nil end
+	return math.floor(v)
+end
+
+local function sendDecline(addr, key, id, reason)
+	if type(W.SendTo) ~= "function" then return false end
+	local t = now()
+	if key and declineAt[key] and t - declineAt[key] < (W.SCROLL_HOP_GAP or 15) then
+		return false
+	end
+	if key then declineAt[key] = t end
+	return W.SendTo(addr, "J", "decline", id, reason)
+end
 
 local function call(name, ...)
 	local fn = DR[name]
@@ -256,8 +277,8 @@ function DR.CanScrollHop(mageClient)
 end
 
 -- Books an authorized Wuber-to-Wuber hop customer so abuse detection allows their scroll cast.
--- Cleanly resets and transitions non-active DR.customers[key] entries (lead/queued/paid/done) to "queued",
--- while refusing crew/never-riders and active in-progress riders (invited/joined/summoning/waiting/arrived).
+-- Cleanly resets and transitions non-active DR.customers[key] entries (lead/paid/done) to "queued",
+-- while refusing crew/never-riders and queued/active riders (queued/invited/joined/summoning/waiting/arrived).
 function DR.BookScrollHop(name, fee, rideId)
 	if W.SCROLL_HOP_ON ~= true then return nil, "disabled" end
 	local key = W.Key and W.Key(name)
@@ -266,9 +287,8 @@ function DR.BookScrollHop(name, fee, rideId)
 		return nil, "crew"
 	end
 	local minFee = math.max(W.MIN_PRICE or 5000, tonumber(opt("scrollHopFee", DR.SCROLL_HOP_DEFAULT_FEE)) or DR.SCROLL_HOP_DEFAULT_FEE)
-	fee = tonumber(fee) or minFee
-	if fee ~= fee or fee < minFee then fee = minFee end
-	fee = math.floor(fee)
+	fee = validFee(fee) or minFee
+	if fee < minFee then fee = minFee end
 
 	local c = DR.customers and DR.customers[key]
 	if type(c) == "table" then
@@ -283,6 +303,7 @@ function DR.BookScrollHop(name, fee, rideId)
 		else
 			c.state = "queued"
 		end
+		c.at = now()
 	elseif type(DR.Create) == "function" then
 		c = DR.Create(name, "queued", "wuber")
 	end
@@ -317,7 +338,12 @@ function W.RequestScrollHop(driverName, fee)
 	if lastAskAt[driverKey] and t - lastAskAt[driverKey] < (W.SCROLL_HOP_GAP or 15) then
 		return false, "rate limit"
 	end
-	fee = math.floor(tonumber(fee) or DR.SCROLL_HOP_DEFAULT_FEE)
+	if fee == nil then
+		fee = DR.SCROLL_HOP_DEFAULT_FEE
+	else
+		fee = validFee(fee)
+		if not fee then return false, "bad fee" end
+	end
 	local id = W.NewRideId and W.NewRideId() or "hop001"
 	local okSend = W.SendTo(driverName, "J", "ask", id, fee, "MAGE")
 	if not okSend then return false, "send failed" end
@@ -349,38 +375,37 @@ function Mod.heard(addr, name, key, f, chan)
 	if op == "ask" then
 		if id == "" then return false end
 		if type(DR.IsOpen) == "function" and not DR.IsOpen() then
-			if type(W.SendTo) == "function" then W.SendTo(addr, "J", "decline", id, "closed") end
+			sendDecline(addr, key, id, "closed")
 			return false
 		end
 		if type(DR.BlockEntry) == "function" and DR.BlockEntry(key) then
-			if type(W.SendTo) == "function" then W.SendTo(addr, "J", "decline", id, "blocked") end
+			sendDecline(addr, key, id, "blocked")
 			return false
 		end
 		if (DR.NeverRider and DR.NeverRider(key)) or (DR.IsCrewKey and DR.IsCrewKey(key)) then
-			if type(W.SendTo) == "function" then W.SendTo(addr, "J", "decline", id, "closed") end
+			sendDecline(addr, key, id, "closed")
 			return false
 		end
 		local existing = DR.customers and DR.customers[key]
 		if type(existing) == "table" and ACTIVE_RIDE_STATES[existing.state] then
-			if type(W.SendTo) == "function" then W.SendTo(addr, "J", "decline", id, "busy") end
+			sendDecline(addr, key, id, "busy")
 			return false
 		end
 		if opt("allowScrollHop", false) ~= true or not isResting(nil) then
-			if type(W.SendTo) == "function" then W.SendTo(addr, "J", "decline", id, "closed") end
+			sendDecline(addr, key, id, "closed")
 			return false
 		end
 		local cls = str(f[4])
 		if cls ~= "MAGE" then
-			if type(W.SendTo) == "function" then W.SendTo(addr, "J", "decline", id, "class") end
+			sendDecline(addr, key, id, "class")
 			return false
 		end
 		local minFee = math.max(W.MIN_PRICE or 5000, tonumber(opt("scrollHopFee", DR.SCROLL_HOP_DEFAULT_FEE)) or DR.SCROLL_HOP_DEFAULT_FEE)
-		local offered = tonumber(f[3])
-		if not offered or offered ~= offered or offered < minFee then
-			if type(W.SendTo) == "function" then W.SendTo(addr, "J", "decline", id, "price") end
+		local offered = validFee(f[3])
+		if not offered or offered < minFee then
+			sendDecline(addr, key, id, "price")
 			return false
 		end
-		offered = math.floor(offered)
 		DR.hops[key] = {
 			key = key,
 			name = name,
@@ -394,7 +419,7 @@ function Mod.heard(addr, name, key, f, chan)
 		local c = DR.BookScrollHop(name, offered, id)
 		if not c then
 			DR.hops[key] = nil
-			if type(W.SendTo) == "function" then W.SendTo(addr, "J", "decline", id, "closed") end
+			sendDecline(addr, key, id, "closed")
 			return false
 		end
 		DR.hops[key].booked = true
@@ -407,9 +432,9 @@ function Mod.heard(addr, name, key, f, chan)
 		if type(h) ~= "table" or h.state ~= "pending" or h.driverKey ~= key or h.rideId ~= id then
 			return false
 		end
-		local fee = tonumber(f[3])
+		local fee = validFee(f[3])
 		h.state = "accepted"
-		h.fee = (fee and fee == fee and fee > 0) and math.floor(fee) or h.fee
+		h.fee = (fee and fee > 0) and fee or h.fee
 		h.reason = nil
 		h.driverAddr = addr
 		h.at = now()
@@ -447,6 +472,11 @@ function DR.ScrollHopTick(t)
 	for k, at in pairs(lastAskAt) do
 		if t - at > keep then
 			lastAskAt[k] = nil
+		end
+	end
+	for k, at in pairs(declineAt) do
+		if t - at > keep then
+			declineAt[k] = nil
 		end
 	end
 end

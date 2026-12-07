@@ -351,19 +351,26 @@ test("drive.scrollhop: BookScrollHop cleanly resets and transitions existing cus
 		eq(booked.walked, nil, oldState .. ": stale walked cleared")
 	end
 
-	-- Active in-progress riders must NEVER be overwritten or reset by BookScrollHop
-	for _, actState in ipairs({ "invited", "joined", "summoning", "waiting", "arrived" }) do
+	-- Queued and active in-progress riders must NEVER be overwritten or reset by BookScrollHop
+	for _, actState in ipairs({ "queued", "invited", "joined", "summoning", "waiting", "arrived" }) do
 		local who = "Act" .. actState
 		local c = DR.Create(who, actState, "whisper")
 		c.price = 15000
+		c.wuberRide = "keepRide1"
 		c.scrollHop = nil
 		local res, why = DR.BookScrollHop(who, 5000, "hop-act")
-		eq(res, nil, actState .. ": BookScrollHop refuses active rider")
+		eq(res, nil, actState .. ": BookScrollHop refuses queued/active rider")
 		eq(why, "active", actState .. ": reason is active")
 		eq(c.state, actState, actState .. ": state preserved")
 		eq(c.price, 15000, actState .. ": higher fare preserved")
+		eq(c.wuberRide, "keepRide1", actState .. ": prior wuberRide preserved")
 		eq(c.scrollHop, nil, actState .. ": scrollHop not enabled")
 	end
+
+	-- Infinite / out-of-range fee falls back to minFee in BookScrollHop (never inf)
+	local infC = DR.BookScrollHop("Infmage", math.huge, "hop-inf")
+	ok(infC, "BookScrollHop with math.huge clamps to minFee")
+	eq(infC.price, 5000, "price is minFee, not inf")
 
 	-- Crew / never-rider must be refused by BookScrollHop
 	DR.helpers[key("Helperbot")] = true
