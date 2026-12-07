@@ -72,7 +72,12 @@ test("drive.scrollhop: seen scroll cast on summon-booked Mage triggers first-str
 	ok(blk.reason and blk.reason ~= "", "block stores reason")
 	ok(blk.at and blk.at ~= "", "block stores date")
 	eq(DR.customers[key("Mageabuser")], nil, "abuser removed from active customers")
-	eq(m.player.group, nil, "abuser kicked via UninviteUnit")
+	local ab = DR.scrollAbuse[key("Mageabuser")]
+	ok(ab and ab.kickPending == true, "kickPending flagged for secure-button click")
+	-- Subsequent SUCCEEDED still records hopped with a scroll even after START blacklisted customer
+	d:fire("UNIT_SPELLCAST_SUCCEEDED", unit, "Cast-1", SCROLL_SPELL)
+	w:advance(0.1)
+	eq(DR.scrollAbuse[key("Mageabuser")].status, "hopped with a scroll", "SUCCEEDED updates status after START")
 	T.clean(w)
 end)
 
@@ -80,10 +85,6 @@ test("drive.scrollhop: seen scroll cast succeeded marks hopped with a scroll and
 	local w = T.newWorld()
 	local d, DR = makeDriver(w, "Keldorn", "Orgrimmar")
 	local m = makeMage(w, "Magehopper", "Stormwind")
-
-	-- Disable auto-kick by simulating UninviteUnit failure/unavailable so cast finishes
-	local origUninvite = d.env.UninviteUnit
-	d.env.UninviteUnit = function() error("protected") end
 
 	local c = DR.Request("Magehopper", "Orgrimmar", 10000, "whisper")
 	w:group({ d.player.name, m.player.name })
@@ -98,7 +99,6 @@ test("drive.scrollhop: seen scroll cast succeeded marks hopped with a scroll and
 	eq(abuse.status, "hopped with a scroll", "marked hopped with a scroll")
 	eq(abuse.hopFeeDue, 5000, "default 50s hop fee due")
 	ok(DR.BlockEntry(key("Magehopper")), "auto-blocked on seen scroll cast")
-	d.env.UninviteUnit = origUninvite
 	T.clean(w)
 end)
 
@@ -107,8 +107,8 @@ test("drive.scrollhop: arrival-before-summon without seen scroll cast is warn-on
 	local d, DR = makeDriver(w, "Keldorn", "Orgrimmar")
 	local m = makeMage(w, "Flightmage", "Stormwind")
 
-	local alerts = {}
-	d.W.Listen("DRIVE_ALERT", function(msg, kind) alerts[#alerts + 1] = { msg = msg, kind = kind } end)
+	local warns = {}
+	d.W.Listen("DRIVE_SCROLL_WARN", function(who, msg) warns[#warns + 1] = { who = who, msg = msg } end)
 
 	local c = DR.Request("Flightmage", "Orgrimmar", 10000, "whisper")
 	w:group({ d.player.name, m.player.name })
@@ -122,11 +122,18 @@ test("drive.scrollhop: arrival-before-summon without seen scroll cast is warn-on
 	eq(DR.BlockEntry(key("Flightmage")), nil, "never auto-blocked without seen scroll cast")
 	ok(c.arrivedWithoutSummon, "warn-only state set on customer")
 	eq(c.arrivedWarn, "this Mage arrived without a summon", "warn-only message set")
-	local foundWarn = false
-	for _, a in ipairs(alerts) do
-		if a.msg == "this Mage arrived without a summon" then foundWarn = true end
-	end
-	ok(foundWarn, "warn-only alert emitted")
+	eq(#warns, 1, "warn-only event emitted for Mage")
+	eq(warns[1].msg, "this Mage arrived without a summon", "warn-only message matches")
+
+	-- Non-Mage arriving on foot must NOT trigger Mage arrival warning
+	local war = w:addClient("Footwarrior", { spot = "Stormwind", class = "WARRIOR" })
+	local wc = DR.Request("Footwarrior", "Orgrimmar", 10000, "whisper")
+	w:group({ d.player.name, war.player.name })
+	w:advance(1)
+	w:placePlayer(war.player, "Orgrimmar")
+	war:fire("ZONE_CHANGED_NEW_AREA")
+	w:advance(2)
+	eq(wc.arrivedWithoutSummon, nil, "non-Mage does not trigger Mage arrival warning")
 	T.clean(w)
 end)
 

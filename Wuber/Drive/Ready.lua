@@ -403,6 +403,8 @@ function DR.Tick()
 	call("RaincheckTick", now)
 	-- round 9: the customer book's sync to my own crew windows (Drive.Book)
 	call("BookTick", now)
+	-- 2.6.1: expire stale ScrollHop requests
+	call("ScrollHopTick", now)
 	if DR.IsWarlock() then
 		local cd = DR.RitualCooldown() > 0
 		if W.InGroup() and cd ~= (DR.lastCd or false) then DR.Hello() end

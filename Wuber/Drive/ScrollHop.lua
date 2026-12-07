@@ -9,7 +9,7 @@
 -- Internals: Mod.heard (kind J, called by Net.Base's W.NetKind handler)
 -- Uses: (none)
 -- Later: (none)
--- Events: listens (none); fires DRIVE_ALERT, DRIVE
+-- Events: listens (none); fires DRIVE_SCROLL_ABUSE, DRIVE_SCROLL_WARN, DRIVE
 -- Standalone: no
 -- Test: tests/drive/scroll_hop_test.lua
 -- From: new in Wuber 2.6.1
@@ -26,7 +26,7 @@ DR.SCROLL_SPELL_ID = 434752
 DR.SCROLL_HOP_DEFAULT_FEE = 5000 -- 50s in copper
 DR.SCROLL_ABUSE_REASON = "abused Scroll of Liminal Passage"
 
-DR.scrollAbuse = DR.scrollAbuse or {} -- [key] = { key, name, status, hopFeeDue, at }
+DR.scrollAbuse = DR.scrollAbuse or {} -- [key] = { key, name, status, kickPending, hopFeeDue, at }
 DR.hops = DR.hops or {}               -- [key] = { key, name, addr, rideId, fee, wuberVerified, at }
 
 local function now() return W.Now() end
@@ -53,17 +53,6 @@ end
 local function isPartyOrRaidUnit(unit)
 	local u = plain(unit)
 	return type(u) == "string" and (u:match("^party%d+$") ~= nil or u:match("^raid%d+$") ~= nil)
-end
-
-local function tryKick(name)
-	if not name or (W.InCombat and W.InCombat()) then return false end
-	local fn = rawget(_G, "UninviteUnit")
-	if type(fn) ~= "function" and type(C_PartyInfo) == "table" then
-		fn = C_PartyInfo.UninviteUnit
-	end
-	if type(fn) ~= "function" then return false end
-	local ok = pcall(fn, name)
-	return ok == true
 end
 
 local function isResting(env)
@@ -96,6 +85,15 @@ local function playerClass(env)
 	return ok and str(cls) or nil
 end
 
+local function customerClass(c)
+	if type(c) ~= "table" then return nil end
+	if type(c.class) == "string" and c.class ~= "" then return c.class:upper() end
+	if c.key and type(DR.UnitClassKey) == "function" then
+		return DR.UnitClassKey(c.key)
+	end
+	return nil
+end
+
 -- One-click Unblock wrapper for the driver blocklist.
 function DR.Unblock(name)
 	if type(DR.Unblacklist) == "function" then
@@ -105,6 +103,7 @@ function DR.Unblock(name)
 end
 
 -- Anti-abuse spellcast watcher for party/raid members casting Scroll of Liminal Passage (434752).
+-- UninviteUnit is hardware-required (hr=true), so event handlers flag kickPending for a secure-button click.
 function DR.OnPartySpellcast(event, unit, _, spellID)
 	if opt("scrollProtection", true) == false then return false end
 	if not isPartyOrRaidUnit(unit) then return false end
@@ -114,43 +113,60 @@ function DR.OnPartySpellcast(event, unit, _, spellID)
 	if not key or (DR.IsCrewKey and DR.IsCrewKey(key)) then return false end
 
 	local c = DR.customers and DR.customers[key]
-	if not c or c.scrollHop then return false end
+	local existing = DR.scrollAbuse[key]
+	if c and c.scrollHop then return false end
+	if not c and not existing then return false end
 
-	c.scrollCastSeen = true
-	c.scrollCastAt = now()
+	local custName = (c and c.name) or (existing and existing.name) or name
 	local fee = tonumber(opt("scrollHopFee", DR.SCROLL_HOP_DEFAULT_FEE)) or DR.SCROLL_HOP_DEFAULT_FEE
+	if c then
+		c.scrollCastSeen = true
+		c.scrollCastAt = now()
+	end
 
 	if event == "UNIT_SPELLCAST_START" then
-		local kicked = tryKick(c.name)
-		if not kicked then c.scrollKickPending = true end
-		call("Blacklist", c.name, DR.SCROLL_ABUSE_REASON, false, nil, true)
-		call("Alert", W.Lf("%s cast Scroll of Liminal Passage and was blocked.", W.Short(c.name)), "scrollabuse")
+		if c then c.scrollKickPending = true end
+		DR.scrollAbuse[key] = {
+			key = key,
+			name = custName,
+			status = "casting scroll",
+			kickPending = true,
+			hopFeeDue = fee,
+			at = now(),
+		}
+		call("Blacklist", custName, DR.SCROLL_ABUSE_REASON, false, nil, true)
+		W.Fire("DRIVE_SCROLL_ABUSE", custName, "start", fee)
 		return true
 	elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
 		DR.scrollAbuse[key] = {
 			key = key,
-			name = c.name,
+			name = custName,
 			status = "hopped with a scroll",
+			kickPending = existing and existing.kickPending or true,
 			hopFeeDue = fee,
 			at = now(),
 		}
-		c.scrollHopped = true
-		c.hopFeeDue = fee
-		call("Blacklist", c.name, DR.SCROLL_ABUSE_REASON, false, nil, true)
-		call("Alert", W.Lf("%s hopped with a scroll (%s due).", W.Short(c.name), W.Money(fee)), "scrollabuse")
+		if c then
+			c.scrollHopped = true
+			c.hopFeeDue = fee
+			c.scrollKickPending = true
+		end
+		call("Blacklist", custName, DR.SCROLL_ABUSE_REASON, false, nil, true)
+		W.Fire("DRIVE_SCROLL_ABUSE", custName, "succeeded", fee)
 		return true
 	end
 	return false
 end
 
--- Arrival-before-summon without a seen scroll cast: warn-only, NEVER auto-block.
+-- Arrival-before-summon without a seen scroll cast (Mages only): warn-only, NEVER auto-block.
 function DR.OnArrivalWithoutSummon(c)
 	if type(c) ~= "table" or c.scrollHop or c.scrollCastSeen then return false end
+	if customerClass(c) ~= "MAGE" then return false end
 	c.arrivedWithoutSummon = true
 	c.arrivedWarn = "this Mage arrived without a summon"
 	if not c.arrivedWarnSent then
 		c.arrivedWarnSent = true
-		call("Alert", c.arrivedWarn, "scrollwarn")
+		W.Fire("DRIVE_SCROLL_WARN", c.name, c.arrivedWarn)
 		call("Changed")
 	end
 	return true
@@ -177,8 +193,9 @@ function DR.BookScrollHop(name, fee)
 	if W.SCROLL_HOP_ON ~= true then return nil, "disabled" end
 	local key = W.Key and W.Key(name)
 	if not key then return nil, "bad name" end
-	fee = tonumber(fee) or opt("scrollHopFee", DR.SCROLL_HOP_DEFAULT_FEE) or DR.SCROLL_HOP_DEFAULT_FEE
-	if fee < (W.MIN_PRICE or 5000) then fee = W.MIN_PRICE or 5000 end
+	local minFee = math.max(W.MIN_PRICE or 5000, tonumber(opt("scrollHopFee", DR.SCROLL_HOP_DEFAULT_FEE)) or DR.SCROLL_HOP_DEFAULT_FEE)
+	fee = tonumber(fee) or minFee
+	if fee < minFee then fee = minFee end
 	local c = DR.customers and DR.customers[key]
 	if not c and type(DR.Create) == "function" then
 		c = DR.Create(name, "queued", "wuber")
@@ -212,27 +229,40 @@ function Mod.heard(addr, name, key, f, chan)
 	if W.SCROLL_HOP_ON ~= true or chan ~= "WHISPER" then return false end
 	local op = type(f) == "table" and str(f[1])
 	if op == "ask" then
+		local id = str(f[2]) or ""
+		if type(DR.IsOpen) == "function" and not DR.IsOpen() then
+			if type(W.SendTo) == "function" then W.SendTo(addr, "J", "decline", id, "closed") end
+			return false
+		end
+		if type(DR.BlockEntry) == "function" and DR.BlockEntry(key) then
+			if type(W.SendTo) == "function" then W.SendTo(addr, "J", "decline", id, "blocked") end
+			return false
+		end
 		if opt("allowScrollHop", false) ~= true or not isResting(nil) then
-			if type(W.SendTo) == "function" then W.SendTo(addr, "J", "decline", str(f[2]) or "", "closed") end
+			if type(W.SendTo) == "function" then W.SendTo(addr, "J", "decline", id, "closed") end
 			return false
 		end
 		local cls = str(f[4])
 		if cls ~= "MAGE" then
-			if type(W.SendTo) == "function" then W.SendTo(addr, "J", "decline", str(f[2]) or "", "class") end
+			if type(W.SendTo) == "function" then W.SendTo(addr, "J", "decline", id, "class") end
 			return false
 		end
-		local id = str(f[2]) or ""
-		local fee = tonumber(f[3]) or opt("scrollHopFee", DR.SCROLL_HOP_DEFAULT_FEE) or DR.SCROLL_HOP_DEFAULT_FEE
+		local minFee = math.max(W.MIN_PRICE or 5000, tonumber(opt("scrollHopFee", DR.SCROLL_HOP_DEFAULT_FEE)) or DR.SCROLL_HOP_DEFAULT_FEE)
+		local offered = tonumber(f[3])
+		if not offered or offered < minFee then
+			if type(W.SendTo) == "function" then W.SendTo(addr, "J", "decline", id, "price") end
+			return false
+		end
 		DR.hops[key] = {
 			key = key,
 			name = name,
 			addr = addr,
 			rideId = id,
-			fee = fee,
+			fee = offered,
 			wuberVerified = true,
 			at = now(),
 		}
-		if type(W.SendTo) == "function" then W.SendTo(addr, "J", "accept", id, fee) end
+		if type(W.SendTo) == "function" then W.SendTo(addr, "J", "accept", id, offered) end
 		call("Changed")
 		return true
 	end

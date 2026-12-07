@@ -1,5 +1,6 @@
 -- Tests of ScrollHop wire protocol (kind J + backwards-compatible D fields):
--- Wuber-to-Wuber handshake, non-Wuber rejection, and 2.6.0 client safety.
+-- Wuber-to-Wuber handshake, non-Wuber rejection, closed/blocked/low-fee rejection,
+-- stale hop expiry, and 2.6.0 client safety.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 
@@ -31,6 +32,35 @@ test("net.scrollhop: Wuber-to-Wuber hop handshake works behind W.SCROLL_HOP_ON",
 	eq(hopReq.fee, 5000, "agreed fee carried")
 	eq(hopReq.wuberVerified, true, "verified Wuber-to-Wuber via addon wire")
 	eq(d.W.drivers["keldorn"], nil, "never mixed into W.drivers")
+
+	-- Low/zero/negative fee is declined (and does not overwrite or create entry)
+	d.W.Drive.hops["jaina"] = nil
+	m.W.RequestScrollHop("Keldorn", 0)
+	w:advance(1)
+	eq(d.W.Drive.hops["jaina"], nil, "zero fee rejected")
+
+	-- Blacklisted sender is declined
+	d.W.Drive.Blacklist("Blockedhop", "test")
+	local bm = w:addClient("Blockedhop", { spot = "Stormwind", class = "MAGE" })
+	bm.env.IsResting = function() return true end
+	bm.env.GetItemCooldown = function() return 0, 0, 1 end
+	bm:setBag(SCROLL_ITEM, 1)
+	bm.W.SCROLL_HOP_ON = true
+	bm.W.RequestScrollHop("Keldorn", 5000)
+	w:advance(1)
+	eq(d.W.Drive.hops["blockedhop"], nil, "blacklisted sender rejected")
+
+	-- Closed driver is declined
+	d.W.Drive.SetOpen(false)
+	m.W.RequestScrollHop("Keldorn", 5000)
+	w:advance(1)
+	eq(d.W.Drive.hops["jaina"], nil, "closed driver rejects hop ask")
+
+	-- Stale hops expire via DR.Tick -> DR.ScrollHopTick
+	d.W.Drive.SetOpen(true)
+	d.W.Drive.hops["stale"] = { key = "stale", name = "Stale", at = d.W.Now() - 200 }
+	w:advance(2)
+	eq(d.W.Drive.hops["stale"], nil, "stale hop expired by DR.Tick")
 	T.clean(w)
 end)
 
