@@ -66,6 +66,14 @@ local BLOCK_TEXT = W.LWords(function() return {
 local function checkMacro(macro)
 	macro = S(macro)
 	if not macro or macro:find("[\r\n|]") then return nil end
+	local kickTarget = macro:match("^/uninvite (%S+)$")
+	if kickTarget and not kickTarget:find("/", 1, true) and #macro <= 255 then
+		return "/uninvite " .. kickTarget, kickTarget
+	end
+	local itemId = macro:match("^/use item:(%d+)$")
+	if itemId and #macro <= 255 then
+		return "/use item:" .. itemId, itemId
+	end
 	local target, line = macro:match("^/w (%S+) (.+)$")
 	if not target or target:find("/", 1, true) then return nil end
 	line = macroSafe(line, 200)
@@ -299,30 +307,6 @@ function UI.SyncSecure()
 	if secure.eats then placeOverlay(secure.eats, overlayTarget("eats")) end
 	if secure.share then placeOverlay(secure.share, overlayTarget("share")) end
 	if secure.heard then placeOverlay(secure.heard, overlayTarget("heard")) end
-	if not secure.scrollKick and overlayTarget("scrollKick") ~= nil then
-		secure.scrollKick = makeSecure("WuberScrollKickButton", function(self, _, down)
-			self.armed = nil
-			if down or inCombat() then return end
-			self:SetAttribute("macrotext", "")
-			if overlayTarget("scrollKick") == nil then return end
-			local Dr = W.Driver
-			local _, name = call(Dr and Dr.ScrollKickTarget)
-			if not name then return end
-			local macro = checkMacro("/uninvite " .. name)
-			if not macro then return end
-			self:SetAttribute("type", "macro")
-			self:SetAttribute("macrotext", macro)
-			self.armed = name
-		end, function(_, armed)
-			if armed then
-				local Dr = W.Driver
-				if Dr and type(Dr.OnScrollKicked) == "function" then call(Dr.OnScrollKicked, armed) end
-			elseif inCombat() then
-				UI.Toast(W.L["Not in combat."], "warn")
-			end
-			UI.Refresh(true)
-		end)
-	end
 	if secure.scrollKick then placeOverlay(secure.scrollKick, overlayTarget("scrollKick")) end
 	if secure.scrollHop then placeOverlay(secure.scrollHop, overlayTarget("scrollHop")) end
 	-- the big driver button docks over its slot on the Drive tab, else floats (Driver.lua)
@@ -346,6 +330,29 @@ local function forward(b, script, pill)
 	if fn then pcall(fn, pill) end
 end
 
+local function fwdEnter(self) forward(self, "OnEnter") end
+local function fwdLeave(self) forward(self, "OnLeave") end
+local function fwdDown(self) forward(self, "OnMouseDown") end
+local function fwdUp(self) forward(self, "OnMouseUp") end
+
+local function securePreClick(self, button, down)
+	if not down then W.Crumb("click " .. tostring(self._name)) end
+	local ok, err = pcall(self._pre, self, button, down)
+	if not ok then
+		self.armed = nil
+		W.Error("secure button", err)
+	end
+end
+
+local function securePostClick(self, _, down)
+	if down then return end
+	local armed = self.armed
+	self.armed = nil
+	if not inCombat() then self:SetAttribute("macrotext", "") end
+	local ok, err = pcall(self._post, self, armed)
+	if not ok then W.Error("secure button", err) end
+end
+
 makeSecure = function(name, pre, post)
 	local b = CreateFrame("Button", name, UIParent, "SecureActionButtonTemplate")
 	b:SetSize(10, 10)
@@ -356,27 +363,14 @@ makeSecure = function(name, pre, post)
 	b:SetAttribute("type", "macro")
 	b:SetAttribute("macrotext", "")
 	b:Hide()
-	b:SetScript("PreClick", function(self, button, down)
-		if not down then W.Crumb("click " .. tostring(name)) end
-		local ok, err = pcall(pre, self, button, down)
-		if not ok then
-			self.armed = nil
-			W.Error("secure button", err)
-		end
-	end)
-	b:SetScript("PostClick", function(self, button, down)
-		if down then return end
-		local armed = self.armed
-		self.armed = nil
-		if not inCombat() then self:SetAttribute("macrotext", "") end
-		local ok, err = pcall(post, self, armed)
-		if not ok then W.Error("secure button", err) end
-	end)
+	b._name, b._pre, b._post = name, pre, post
+	b:SetScript("PreClick", securePreClick)
+	b:SetScript("PostClick", securePostClick)
 	-- the pill underneath shows hover and press
-	b:SetScript("OnEnter", function(self) forward(self, "OnEnter") end)
-	b:SetScript("OnLeave", function(self) forward(self, "OnLeave") end)
-	b:SetScript("OnMouseDown", function(self) forward(self, "OnMouseDown") end)
-	b:SetScript("OnMouseUp", function(self) forward(self, "OnMouseUp") end)
+	b:SetScript("OnEnter", fwdEnter)
+	b:SetScript("OnLeave", fwdLeave)
+	b:SetScript("OnMouseDown", fwdDown)
+	b:SetScript("OnMouseUp", fwdUp)
 	return b
 end
 
@@ -516,6 +510,31 @@ local function buildSecure()
 		end
 		UI.Refresh(true)
 	end)
+	local _, pclass = type(UnitClass) == "function" and call(UnitClass, "player")
+	if pclass == "WARLOCK" then
+		secure.scrollKick = makeSecure("WuberScrollKickButton", function(self, _, down)
+			self.armed = nil
+			if down or inCombat() then return end
+			self:SetAttribute("macrotext", "")
+			if overlayTarget("scrollKick") == nil then return end
+			local Dr = W.Driver
+			local _, name = call(Dr and Dr.ScrollKickTarget)
+			if not name then return end
+			local macro = checkMacro("/uninvite " .. name)
+			if not macro then return end
+			self:SetAttribute("type", "macro")
+			self:SetAttribute("macrotext", macro)
+			self.armed = name
+		end, function(_, armed)
+			if armed then
+				local Dr = W.Driver
+				if Dr and type(Dr.OnScrollKicked) == "function" then call(Dr.OnScrollKicked, armed) end
+			elseif inCombat() then
+				UI.Toast(W.L["Not in combat."], "warn")
+			end
+			UI.Refresh(true)
+		end)
+	end
 	if W.SCROLL_HOP_ON == true then
 		secure.scrollHop = makeSecure("WuberScrollHopButton", function(self, _, down)
 			self.armed = nil

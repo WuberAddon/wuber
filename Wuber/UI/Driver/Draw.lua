@@ -526,51 +526,31 @@ function D.DecideScrollBanner(ev)
 	if type(ev) ~= "table" then return nil end
 	local who = short(ev.name or ev.key or "?")
 	local feeStr = money(tonumber(ev.fee) or 5000)
-	local when = ""
-	if N(ev.at) then
-		local ok, d = pcall(date, "%d %b", N(ev.at))
-		when = (W.Locale and W.Locale.ShortDate and W.Locale.ShortDate(N(ev.at))) or (ok and d or "") or ""
-	end
 	if ev.seenCast == true then
 		if ev.arrived == true then
-			return {
-				kind = "hopped",
-				border = "red",
+			return { kind = "hopped", border = "red", feeStr = feeStr, buttons = { "ask_fee", "block", "dismiss" },
 				eyebrow = W.L["Hopped with a scroll"], -- drawn by a T.Para line (wraps; the card grows)
-				title = who,
-				sub = W.Lf("Hopped with a scroll · Ask hop fee (%s) by trade", feeStr),
-				feeStr = feeStr,
-				buttons = { "ask_fee", "block", "dismiss" },
-			}
+				title = who, sub = W.Lf("Hopped with a scroll · Ask hop fee (%s) by trade", feeStr) }
 		elseif ev.autoKicked == true then
+			local when = ""
+			if N(ev.at) then
+				local ok, d = pcall(date, "%d %b", N(ev.at))
+				when = (W.Locale and W.Locale.ShortDate and W.Locale.ShortDate(N(ev.at))) or (ok and d or "") or ""
+			end
 			local reason = W.L["Cast Scroll of Liminal Passage during a summon"] -- drawn by a T.Para line (wraps; the card grows)
-			return {
-				kind = "autokick",
-				border = "red",
+			return { kind = "autokick", border = "red", buttons = { "unblock", "dismiss" },
 				eyebrow = W.L["Scroll abuse blocked"], -- drawn by a T.Para line (wraps; the card grows)
 				title = W.Lf("%s · Mage (Auto-kicked & blocked)", who),
-				sub = when ~= "" and (reason .. " · " .. when) or reason,
-				buttons = { "unblock", "dismiss" },
-			}
-		else
-			return {
-				kind = "casting",
-				border = "red",
-				eyebrow = W.L["Scroll cast detected"], -- drawn by a T.Para line (wraps; the card grows)
-				title = W.Lf("%s · Mage is casting Scroll of Liminal Passage", who),
-				sub = W.L["Booked for a summon, not a scroll hop."], -- drawn by a T.Para line (wraps; the card grows)
-				buttons = { "kick_block", "dismiss" },
-			}
+				sub = when ~= "" and (reason .. " · " .. when) or reason }
 		end
+		return { kind = "casting", border = "red", buttons = { "kick_block", "dismiss" },
+			eyebrow = W.L["Scroll cast detected"], -- drawn by a T.Para line (wraps; the card grows)
+			title = W.Lf("%s · Mage is casting Scroll of Liminal Passage", who),
+			sub = W.L["Booked for a summon, not a scroll hop."] } -- drawn by a T.Para line (wraps; the card grows)
 	elseif ev.arrivedBeforeSummon == true then
-		return {
-			kind = "early",
-			border = "amber",
+		return { kind = "early", border = "amber", buttons = { "block", "dismiss" },
 			eyebrow = W.L["Arrived early (warn only)"], -- drawn by a T.Para line (wraps; the card grows)
-			title = who,
-			sub = W.L["This Mage arrived without a summon (could be a flight or city portal)."], -- drawn by a T.Para line (wraps; the card grows)
-			buttons = { "block", "dismiss" },
-		}
+			title = who, sub = W.L["This Mage arrived without a summon (could be a flight or city portal)."] } -- drawn by a T.Para line (wraps; the card grows)
 	end
 	return nil
 end
@@ -598,9 +578,46 @@ function D.OnScrollKicked(name)
 	D.Refresh(true)
 end
 
-local function makeBannerBtn(card, label, style, minW)
+local function onScrollBtnClick(self)
+	local p = self:GetParent()
+	if not p then return end
+	local k = self._scrollKind
+	if k == "kick_block" then
+		if p.itemName then D.OnScrollKicked(p.itemName) end
+	elseif k == "ask_fee" then
+		if not p.itemKey then return end
+		local c = DR.customers and DR.customers[p.itemKey]
+		local u = c and type(DR.UnitFor) == "function" and DR.UnitFor(c) or nil
+		if u and type(InitiateTrade) == "function" and not (type(W.IsBlocked) == "function" and W.IsBlocked("trade-open")) then
+			W.Try("trade-open", InitiateTrade, u)
+		elseif W.UI and type(W.UI.Toast) == "function" then
+			W.UI.Toast(W.Lf("Ask hop fee (%s) by trade", money(p.itemFee or 5000)), "info")
+		end
+	elseif k == "block" then
+		if not p.itemName then return end
+		dr("Blacklist", p.itemName, W.Lf("abused Scroll of Liminal Passage"), false, nil, false)
+		if DR.scrollAbuse and DR.scrollAbuse[p.itemKey] then DR.scrollAbuse[p.itemKey].dismissed = true end
+		local c = DR.customers and DR.customers[p.itemKey]
+		if type(c) == "table" then c.arrivedWarnDismissed = true end
+		D.Refresh(true)
+	elseif k == "unblock" then
+		if not p.itemName then return end
+		if type(DR.Unblock) == "function" then dr("Unblock", p.itemName) else dr("Unblacklist", p.itemName) end
+		D.Refresh(true)
+	elseif k == "dismiss" then
+		if not p.itemKey then return end
+		if DR.scrollAbuse and DR.scrollAbuse[p.itemKey] then DR.scrollAbuse[p.itemKey].dismissed = true end
+		local c = DR.customers and DR.customers[p.itemKey]
+		if type(c) == "table" then c.arrivedWarnDismissed = true end
+		D.Refresh(true)
+	end
+end
+
+local function makeBannerBtn(card, kind, label, style, minW)
 	local b = T.Pill(card, label, style, minW, 26)
-	T.Box(b.label, b, { min = minW, max = SLOT_W - 28, pad = 22, flow = true })
+	T.Box(b.label, b, { min = minW, max = 220, pad = 22, flow = true })
+	b._scrollKind = kind
+	safeScript(b, "OnClick", onScrollBtnClick)
 	return b
 end
 
@@ -660,53 +677,18 @@ local function drawScrollBanners(v, y)
 			card.eyebrow:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -12)
 			card.title = T.Para(card, "body", "white", innerW, "bold")
 			card.sub = T.Para(card, "caption", "muted", innerW, "medium")
-			card.btns = {}
 			local kb = T.Pill(card, W.L["Kick & Block"], "danger", 96, 26) -- Tip + T.Box self-sizes
 			T.Box(kb.label, kb, { min = 96, max = 220, pad = 22, flow = true })
 			T.Tip(kb, W.L["Kick & Block"])
-			card.btns.kick_block = kb
-			card.btns.ask_fee = makeBannerBtn(card, W.Lf("Ask hop fee (%s)", money(5000)), "primary", 110)
-			card.btns.block = makeBannerBtn(card, W.L["Block"], "danger", 76)
-			card.btns.unblock = makeBannerBtn(card, W.L["Unblock"], "dark", 82)
-			card.btns.dismiss = makeBannerBtn(card, W.L["Dismiss"], "ghost", 76)
-			safeScript(card.btns.kick_block, "OnClick", function(self)
-				local p = self:GetParent()
-				if p and p.itemName then D.OnScrollKicked(p.itemName) end
-			end)
-			safeScript(card.btns.ask_fee, "OnClick", function(self)
-				local p = self:GetParent()
-				if not (p and p.itemKey) then return end
-				local c = DR.customers and DR.customers[p.itemKey]
-				local u = c and type(DR.UnitFor) == "function" and DR.UnitFor(c) or nil
-				if u and type(InitiateTrade) == "function" then
-					pcall(InitiateTrade, u)
-				elseif W.UI and type(W.UI.Toast) == "function" then
-					W.UI.Toast(W.Lf("Ask hop fee (%s) by trade", money(p.itemFee or 5000)), "info")
-				end
-			end)
-			safeScript(card.btns.block, "OnClick", function(self)
-				local p = self:GetParent()
-				if not (p and p.itemName) then return end
-				dr("Blacklist", p.itemName, W.Lf("abused Scroll of Liminal Passage"), false, nil, false)
-				if DR.scrollAbuse and DR.scrollAbuse[p.itemKey] then DR.scrollAbuse[p.itemKey].dismissed = true end
-				local c = DR.customers and DR.customers[p.itemKey]
-				if type(c) == "table" then c.arrivedWarnDismissed = true end
-				D.Refresh(true)
-			end)
-			safeScript(card.btns.unblock, "OnClick", function(self)
-				local p = self:GetParent()
-				if not (p and p.itemName) then return end
-				if type(DR.Unblock) == "function" then dr("Unblock", p.itemName) else dr("Unblacklist", p.itemName) end
-				D.Refresh(true)
-			end)
-			safeScript(card.btns.dismiss, "OnClick", function(self)
-				local p = self:GetParent()
-				if not (p and p.itemKey) then return end
-				if DR.scrollAbuse and DR.scrollAbuse[p.itemKey] then DR.scrollAbuse[p.itemKey].dismissed = true end
-				local c = DR.customers and DR.customers[p.itemKey]
-				if type(c) == "table" then c.arrivedWarnDismissed = true end
-				D.Refresh(true)
-			end)
+			kb._scrollKind = "kick_block"
+			safeScript(kb, "OnClick", onScrollBtnClick)
+			card.btns = {
+				kick_block = kb,
+				ask_fee = makeBannerBtn(card, "ask_fee", W.Lf("Ask hop fee (%s)", money(5000)), "primary", 110),
+				block = makeBannerBtn(card, "block", W.L["Block"], "danger", 76),
+				unblock = makeBannerBtn(card, "unblock", W.L["Unblock"], "dark", 82),
+				dismiss = makeBannerBtn(card, "dismiss", W.L["Dismiss"], "ghost", 76),
+			}
 			v.scrollCards[i] = card
 		end
 		local spec = item.spec

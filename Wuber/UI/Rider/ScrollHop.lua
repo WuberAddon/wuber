@@ -114,6 +114,8 @@ local function currentOffer()
 	if W.SCROLL_HOP_ON ~= true then return nil end
 	local h = W.scrollHop
 	if type(h) == "table" and h.driver then
+		local d = type(W.drivers) == "table" and h.driverKey and W.drivers[h.driverKey] or nil
+		local driverResting = (type(d) == "table" and d.resting ~= nil) and (d.resting == true) or true
 		return {
 			enabled = true,
 			wuberOn = true,
@@ -121,33 +123,59 @@ local function currentOffer()
 			isMage = isMage(),
 			driver = h.driver,
 			fee = h.fee or 5000,
-			bothResting = isResting(),
+			bothResting = isResting() and driverResting,
 			hasScrollOffCooldown = hasScrollReady(),
 			inCombat = inCombat(),
 			hopState = h.state,
 		}
 	end
+	if type(W.drivers) == "table" then
+		local best
+		for _, d in pairs(W.drivers) do
+			if type(d) == "table" and d.allowScrollHop == true and d.name then
+				if not best or tostring(d.name) < tostring(best.name) then
+					best = d
+				end
+			end
+		end
+		if best then
+			return {
+				enabled = true,
+				wuberOn = true,
+				allowScrollHop = true,
+				isMage = isMage(),
+				driver = best.name,
+				fee = N(best.scrollHopFee) or 5000,
+				bothResting = isResting() and (best.resting == true),
+				hasScrollOffCooldown = hasScrollReady(),
+				inCombat = inCombat(),
+			}
+		end
+	end
 	return nil
 end
 
+local function setPt(f, p, y)
+	f:ClearAllPoints()
+	f:SetPoint("TOPLEFT", p, "TOPLEFT", PAD, -y)
+end
+
 local function buildCard(parent, width)
-	local innerW = width - PAD * 2
+	local iw = width - PAD * 2
 	local card = T.Card(parent, width, 120, { colour = "card", radius = 14, border = "accent" })
-	card.badge = T.Para(card, "caption", "accent", innerW, "bold")
-	card.badge:SetPoint("TOPLEFT", card, "TOPLEFT", PAD, -12)
-	card.title = T.Para(card, "body", "white", innerW, "bold")
-	card.sub = T.Para(card, "caption", "muted", innerW, "medium")
-	card.reqResting = T.Para(card, "caption", "teal", math.floor((innerW - 8) / 2), "medium")
-	card.reqScroll = T.Para(card, "caption", "teal", math.floor((innerW - 8) / 2), "medium")
-	card.btn = T.Pill(card, W.Lf("Hop with Scroll (%s)", "50s"), "primary", innerW, 32)
-	T.Box(card.btn.label, card.btn, { min = 140, max = innerW, pad = 24, flow = true })
-	card.why = T.Para(card, "caption", "muted", innerW, "medium")
+	card.badge = T.Para(card, "caption", "accent", iw, "bold")
+	setPt(card.badge, card, 12)
+	card.title = T.Para(card, "body", "white", iw, "bold")
+	card.sub = T.Para(card, "caption", "muted", iw, "medium")
+	card.reqResting = T.Para(card, "caption", "teal", math.floor((iw - 8) / 2), "medium")
+	card.reqScroll = T.Para(card, "caption", "teal", math.floor((iw - 8) / 2), "medium")
+	card.btn = T.Pill(card, W.Lf("Hop with Scroll (%s)", "50s"), "primary", iw, 32)
+	T.Box(card.btn.label, card.btn, { min = 140, max = iw, pad = 24, flow = true })
+	card.why = T.Para(card, "caption", "muted", iw, "medium")
 	card.btn:SetScript("OnClick", function()
-		if not card.spec or not card.spec.enabled then return end
+		if not (card.spec and card.spec.enabled) then return end
 		local h = W.scrollHop
-		if type(h) == "table" and h.state == "accepted" then
-			return
-		end
+		if type(h) == "table" and h.state == "accepted" then return end
 		if card.driverName and type(W.RequestScrollHop) == "function" then
 			W.RequestScrollHop(card.driverName, card.spec.fee)
 			if UI and type(UI.Refresh) == "function" then UI.Refresh(true) end
@@ -164,42 +192,34 @@ function Mod.HomeSlot(parent, width, x, y, offerOverride)
 		if cardRef then cardRef:Hide() end
 		return 0, nil
 	end
-	if not cardRef or cardRef:GetParent() ~= parent then
-		cardRef = buildCard(parent, width)
-	end
-	local innerW = width - PAD * 2
-	cardRef.spec = spec
-	cardRef.driverName = offer.driver
+	if not cardRef or cardRef:GetParent() ~= parent then cardRef = buildCard(parent, width) end
+	local iw = width - PAD * 2
+	cardRef.spec, cardRef.driverName = spec, offer.driver
 	cardRef.badge:SetText(spec.badge)
 	local cy = 12 + (cardRef.badge.paraH or 14) + 4
 	cardRef.title:SetText(spec.title)
-	cardRef.title:ClearAllPoints()
-	cardRef.title:SetPoint("TOPLEFT", cardRef, "TOPLEFT", PAD, -cy)
+	setPt(cardRef.title, cardRef, cy)
 	cy = cy + (cardRef.title.paraH or 16) + 4
 	cardRef.sub:SetText(spec.sub)
-	cardRef.sub:ClearAllPoints()
-	cardRef.sub:SetPoint("TOPLEFT", cardRef, "TOPLEFT", PAD, -cy)
+	setPt(cardRef.sub, cardRef, cy)
 	cy = cy + (cardRef.sub.paraH or 14) + 8
 	cardRef.reqResting:SetTextColor(T.RGB(spec.bothResting and "teal" or "muted"))
 	cardRef.reqResting:SetText(spec.reqResting)
-	cardRef.reqResting:ClearAllPoints()
-	cardRef.reqResting:SetPoint("TOPLEFT", cardRef, "TOPLEFT", PAD, -cy)
+	setPt(cardRef.reqResting, cardRef, cy)
 	cardRef.reqScroll:SetTextColor(T.RGB(spec.hasScrollOffCooldown and "teal" or "muted"))
 	cardRef.reqScroll:SetText(spec.reqScroll)
 	cardRef.reqScroll:ClearAllPoints()
-	cardRef.reqScroll:SetPoint("TOPLEFT", cardRef, "TOPLEFT", PAD + math.floor(innerW / 2), -cy)
+	cardRef.reqScroll:SetPoint("TOPLEFT", cardRef, "TOPLEFT", PAD + math.floor(iw / 2), -cy)
 	cy = cy + math.max(cardRef.reqResting.paraH or 14, cardRef.reqScroll.paraH or 14) + 10
 	cardRef.btn.label:SetText(spec.btnLabel)
-	T.Box(cardRef.btn.label, cardRef.btn, { min = 140, max = innerW, pad = 24, flow = true })
-	if cardRef.btn.SetDisabled then cardRef.btn:SetDisabled(not spec.enabled) end
-	cardRef.btn:ClearAllPoints()
-	cardRef.btn:SetPoint("TOPLEFT", cardRef, "TOPLEFT", PAD, -cy)
+	T.Box(cardRef.btn.label, cardRef.btn, { min = 140, max = iw, pad = 24, flow = true })
+	if cardRef.btn.SetActive then cardRef.btn:SetActive(spec.enabled) end
+	setPt(cardRef.btn, cardRef, cy)
 	cardRef.btn:Show()
-	cy = cy + 32 + 6
+	cy = cy + 38
 	if spec.whyNot then
 		cardRef.why:SetText(spec.whyNot)
-		cardRef.why:ClearAllPoints()
-		cardRef.why:SetPoint("TOPLEFT", cardRef, "TOPLEFT", PAD, -cy)
+		setPt(cardRef.why, cardRef, cy)
 		cardRef.why:Show()
 		cy = cy + (cardRef.why.paraH or 14) + 10
 	else

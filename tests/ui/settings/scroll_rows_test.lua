@@ -29,10 +29,14 @@ test("ui.settings.scroll_rows: defaults and toggles for Scroll Hop & protection"
 	eq(d.W.Drive.Opt("scrollHopFee"), 5000, "scrollHopFee defaults to 50s (5000c)")
 	eq(d.W.Drive.Opt("scrollProtection"), true, "scrollProtection on by default")
 
+	d:scrollIntoView(allowCtrl)
+	w:advance(0.2)
 	d:clickOn(allowCtrl)
 	w:advance(0.2)
 	eq(d.W.Drive.Opt("allowScrollHop"), true, "clicking allowScrollHop turns it on")
 
+	d:scrollIntoView(protCtrl)
+	w:advance(0.2)
 	d:clickOn(protCtrl)
 	w:advance(0.2)
 	eq(d.W.Drive.Opt("scrollProtection"), false, "clicking scrollProtection turns it off")
