@@ -413,8 +413,12 @@ function Mod.heard(addr, name, key, f, chan)
 			sendDecline(addr, key, id, "blocked")
 			return false
 		end
-		local selling = type(DR.Selling) == "function" and call("Selling")
-			or (type(DR.IsOpen) ~= "function" or call("IsOpen"))
+		local selling
+		if type(DR.Selling) == "function" then
+			selling = call("Selling") == true
+		else
+			selling = type(DR.IsOpen) ~= "function" or call("IsOpen") == true
+		end
 		if not selling or call("IsPaused") == true or call("Lock") ~= nil
 			or call("CrewStops") == true or call("AutoPauseReason") ~= nil then
 			sendDecline(addr, key, id, "closed")

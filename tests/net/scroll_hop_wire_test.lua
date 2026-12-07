@@ -302,17 +302,18 @@ test("net.scrollhop: driver readiness (paused/raid/CanInvite) and Mage accept fe
 	eq(m.W.scrollHop.state, "declined", "Mage receives decline from paused driver")
 	eq(m.W.scrollHop.reason, "closed", "paused decline reason is closed")
 
-	-- 2. Driver not selling (e.g. raid mode) declines with "closed"
+	-- 2. Driver not selling (e.g. raid mode: DR.Selling() == false while DR.IsOpen() == true) declines with "closed"
 	w:advance(m.W.SCROLL_HOP_GAP + 1)
 	d.W.Drive.SetPaused(false)
-	local origSelling = d.W.Drive.Selling
+	local origSelling, origIsOpen = d.W.Drive.Selling, d.W.Drive.IsOpen
 	d.W.Drive.Selling = function() return false end
+	d.W.Drive.IsOpen = function() return true end
 	eq(m.W.RequestScrollHop("Keldorn", 5000), true, "ask sent to raid-mode driver")
 	w:advance(2)
 	eq(d.W.Drive.hops["jaina"], nil, "raid-mode driver does not book hop")
 	eq(m.W.scrollHop.state, "declined", "Mage receives decline from raid-mode driver")
 	eq(m.W.scrollHop.reason, "closed", "raid-mode decline reason is closed")
-	d.W.Drive.Selling = origSelling
+	d.W.Drive.Selling, d.W.Drive.IsOpen = origSelling, origIsOpen
 
 	-- 3. Crew clicker who cannot invite declines with "busy"
 	w:advance(m.W.SCROLL_HOP_GAP + 1)
