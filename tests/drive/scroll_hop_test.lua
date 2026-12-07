@@ -154,6 +154,12 @@ test("drive.scrollhop: one-click Unblock removes automatic block entry", functio
 	local removed = DR.Unblock("Blockedmage")
 	eq(removed, 1, "Unblock removed 1 entry")
 	eq(DR.BlockEntry(key("Blockedmage")), nil, "block entry cleared")
+	eq(DR.scrollAbuse[key("Blockedmage")], nil, "scrollAbuse cleared on Unblock")
+
+	-- Unblocked player later casting scroll while NOT a customer must not re-block
+	d:fire("UNIT_SPELLCAST_SUCCEEDED", unit, "Cast-3b", SCROLL_SPELL)
+	w:advance(0.1)
+	eq(DR.BlockEntry(key("Blockedmage")), nil, "unblocked non-customer not re-blocked")
 	T.clean(w)
 end)
 

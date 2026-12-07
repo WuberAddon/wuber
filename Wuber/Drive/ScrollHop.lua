@@ -70,6 +70,9 @@ local function hasScrollReady(env)
 	count = okC and num(count) or 0
 	if count <= 0 then return false, "no scroll" end
 	local getCd = env and env.GetItemCooldown or rawget(_G, "GetItemCooldown")
+	local cc = rawget(_G, "C_Container")
+	if type(getCd) ~= "function" and type(cc) == "table" then getCd = cc.GetItemCooldown end
+	if type(getCd) ~= "function" and type(C_Item) == "table" then getCd = C_Item.GetItemCooldown end
 	if type(getCd) == "function" then
 		local okCd, start, dur = pcall(getCd, DR.SCROLL_ITEM_ID)
 		start, dur = okCd and num(start) or 0, okCd and num(dur) or 0
@@ -96,6 +99,8 @@ end
 
 -- One-click Unblock wrapper for the driver blocklist.
 function DR.Unblock(name)
+	local key = W.Key and W.Key(name)
+	if key and DR.scrollAbuse then DR.scrollAbuse[key] = nil end
 	if type(DR.Unblacklist) == "function" then
 		return DR.Unblacklist(name)
 	end
@@ -114,8 +119,11 @@ function DR.OnPartySpellcast(event, unit, _, spellID)
 
 	local c = DR.customers and DR.customers[key]
 	local existing = DR.scrollAbuse[key]
+	if existing and (existing.status ~= "casting scroll" or now() - (existing.at or 0) > 60) then
+		existing = nil
+	end
 	if c and c.scrollHop then return false end
-	if not c and not existing then return false end
+	if not c and not (event == "UNIT_SPELLCAST_SUCCEEDED" and existing) then return false end
 
 	local custName = (c and c.name) or (existing and existing.name) or name
 	local fee = tonumber(opt("scrollHopFee", DR.SCROLL_HOP_DEFAULT_FEE)) or DR.SCROLL_HOP_DEFAULT_FEE
@@ -272,8 +280,14 @@ end
 function DR.ScrollHopTick(t)
 	t = t or now()
 	for k, h in pairs(DR.hops) do
-		if not h.booked and t - (h.at or t) > 180 then
+		local ttl = h.booked and 1800 or 180
+		if t - (h.at or t) > ttl then
 			DR.hops[k] = nil
+		end
+	end
+	for k, a in pairs(DR.scrollAbuse) do
+		if t - (a.at or t) > 1800 then
+			DR.scrollAbuse[k] = nil
 		end
 	end
 end
