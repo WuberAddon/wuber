@@ -1,6 +1,9 @@
 {
   "base_url": "https://wuber.io/",
   "curseforge": "https://www.curseforge.com/wow/addons/wuber",
+  "wago": "https://addons.wago.io/addons/wuber",
+  "wowup": "https://wowup.io/addons/search?q=wuber",
+  "github_releases": "https://github.com/WuberAddon/wuber/releases",
   "discord": "https://discord.gg/FH6d3977nS",
   "github": "https://github.com/WuberAddon/wuber",
   "youtube": "https://www.youtube.com/@WuberAddon",
@@ -8,5 +11,10 @@
   "theme_color": "#883FDA",
   "og_image": "assets/img/og-1200x630.png",
   "description": "Wuber is a World of Warcraft: Forever addon that books a Warlock summon like a ride. Riders see open Warlocks, their place and price, and request with a click; Warlocks get a queue and one big button.",
-  "other_stores": []
+  "downloads_fallback": 10424,
+  "other_stores": [
+    {"name": "Wago Addons", "url": "https://addons.wago.io/addons/wuber"},
+    {"name": "WowUp", "url": "https://wowup.io/addons/search?q=wuber"},
+    {"name": "GitHub Releases", "url": "https://github.com/WuberAddon/wuber/releases"}
+  ]
 }

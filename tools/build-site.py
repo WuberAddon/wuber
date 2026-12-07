@@ -221,7 +221,7 @@ def jsonld(meta, cfg, url):
             "softwareVersion": cfg["version"], "url": base, "downloadUrl": cfg["curseforge"],
             "license": "https://www.gnu.org/licenses/gpl-3.0.html", "image": base + cfg["og_image"],
             "description": cfg["description"], "codeRepository": cfg["github"], "inLanguage": "en-GB",
-            "sameAs": [cfg["curseforge"], cfg["github"], cfg["youtube"]]})
+            "sameAs": [cfg["curseforge"], cfg["wago"], cfg["github"], cfg["youtube"]]})
     crumbs = meta.get("crumbs")
     if crumbs is not None:
         items = [{"@type": "ListItem", "position": 1, "name": "Home", "item": base}]
@@ -269,6 +269,67 @@ def last_modified(src):
     return d or str(date.today())
 
 
+def _http_text(url, headers=None, timeout=10):
+    req = urllib.request.Request(url, headers=dict({"User-Agent": "wuber-site-build/1.0"}, **(headers or {})))
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.read().decode("utf-8", errors="replace")
+
+
+def fetch_downloads(cfg):
+    """Fetch live download counts (CurseForge + Wago + GitHub) and upgrade WowUp link if indexed."""
+    cf_dl = wago_dl = gh_dl = 0
+    try:
+        cf_dl = int((json.loads(_http_text("https://api.cfwidget.com/1813140")).get("downloads") or {}).get("total") or 0)
+    except Exception as e:
+        print("build-site: CurseForge count skipped (%s)" % e)
+    try:
+        page = _http_text(cfg["wago"])
+        m = re.search(r'<script[^>]*data-page="app"[^>]*>(.*?)</script>', page, re.S)
+        if m:
+            meta = (json.loads(m.group(1)).get("props") or {}).get("metadata") or {}
+            wago_dl = int(meta.get("download_count") or 0)
+    except Exception as e:
+        print("build-site: Wago count skipped (%s)" % e)
+    try:
+        token = os.environ.get("GITHUB_TOKEN")
+        repo = os.environ.get("GITHUB_REPOSITORY") or "WuberAddon/wuber"
+        rels = None
+        if token:
+            hdrs = {"Authorization": "Bearer " + token, "Accept": "application/vnd.github+json"}
+            rels = json.loads(_http_text("https://api.github.com/repos/%s/releases?per_page=100" % repo, hdrs))
+        else:
+            try:
+                out = subprocess.run(
+                    ["gh", "api", "repos/%s/releases?per_page=100" % repo],
+                    capture_output=True, text=True, timeout=12, check=True,
+                ).stdout
+                rels = json.loads(out)
+            except Exception:
+                rels = json.loads(_http_text("https://api.github.com/repos/%s/releases?per_page=100" % repo))
+        for rel in rels or []:
+            for a in rel.get("assets") or []:
+                if (a.get("name") or "").lower().endswith(".zip"):
+                    gh_dl += int(a.get("download_count") or 0)
+    except Exception as e:
+        print("build-site: GitHub count skipped (%s)" % e)
+    try:
+        wu = json.loads(_http_text("https://hub.wowup.io/addons/search?query=Wuber"))
+        for item in wu.get("addons") or []:
+            if "wuberaddon/wuber" in (item.get("repository") or "").lower() and item.get("id"):
+                wu_url = "https://wowup.io/addons/%s" % item["id"]
+                cfg["wowup"] = wu_url
+                for s in cfg.get("other_stores", []):
+                    if s.get("name") == "WowUp":
+                        s["url"] = wu_url
+                break
+    except Exception as e:
+        print("build-site: WowUp Hub lookup skipped (%s)" % e)
+    fallback = int(cfg.get("downloads_fallback") or 0)
+    total = max(cf_dl + wago_dl + gh_dl, fallback)
+    print("build-site: downloads=%s (cf=%d wago=%d gh=%d)" % (f"{total:,}", cf_dl, wago_dl, gh_dl))
+    return f"{total:,}"
+
+
 def render(meta, cfg, tpl, root=None):
     base = cfg["base_url"]
     path = meta["path"]
@@ -277,11 +338,27 @@ def render(meta, cfg, tpl, root=None):
         root = rel_root(path)
     meta.setdefault("modified", last_modified(meta["src"]))
     body = meta["body"]
+    dl_count = cfg.get("downloads_count", f"{int(cfg.get('downloads_fallback') or 0):,}")
+    dl_inner = (
+        '<span class="dl-glow" aria-hidden="true"></span>'
+        '<img class="dl-swirl" src="%sassets/img/portal-256.webp" width="256" height="256" alt="" decoding="async">'
+        '<span class="dl-core"><strong>%s</strong><span>Downloads</span></span>'
+    ) % (root, html.escape(dl_count))
+    if path == "download/":
+        dl_portal = '<div class="dl-portal" title="Total downloads across CurseForge, Wago Addons, WowUp and GitHub Releases">%s</div>' % dl_inner
+    else:
+        dl_portal = (
+            '<a class="dl-portal" href="%sdownload/" '
+            'aria-label="%s Downloads across CurseForge, Wago Addons, WowUp and GitHub Releases" '
+            'title="Total downloads across CurseForge, Wago Addons, WowUp and GitHub Releases">%s</a>'
+        ) % (root, html.escape(dl_count), dl_inner)
     values = {
         "root": root, "title": html.escape(meta["title"]), "description": html.escape(meta["description"]),
         "canonical": url, "og_image": base + cfg["og_image"], "og_type": meta.get("og_type", "website"),
         "theme_color": cfg["theme_color"], "jsonld": jsonld(meta, cfg, url),
         "crumbs": breadcrumbs_html(meta, root), "version": cfg["version"], "curseforge": cfg["curseforge"],
+        "wago": cfg["wago"], "wowup": cfg["wowup"], "github_releases": cfg["github_releases"],
+        "downloads_count": html.escape(dl_count), "download_portal": dl_portal,
         "discord": cfg["discord"], "github": cfg["github"], "live": cfg["live"], "year": str(date.today().year),
         "robots": meta.get("robots", "index,follow"), "body_class": meta.get("body_class", "page"),
         "other_stores": "".join('<a class="btn btn-ghost" href="%s" rel="noopener">%s</a>' % (html.escape(s["url"]), html.escape(s["name"]))
@@ -419,6 +496,10 @@ def main(argv):
         cfg["base_url"] += "/"
     m = re.search(r"^## Version:\s*(\S+)", read(os.path.join(ROOT, "Wuber", "Wuber.toc")), re.M)
     cfg["version"] = m.group(1) if m else "?"
+    if "--offline" in argv:
+        cfg["downloads_count"] = f"{int(cfg.get('downloads_fallback') or 0):,}"
+    else:
+        cfg["downloads_count"] = fetch_downloads(cfg)
     if os.path.isdir(out):
         shutil.rmtree(out)
     shutil.copytree(os.path.join(SITE, "assets"), os.path.join(out, "assets"))

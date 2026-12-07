@@ -39,15 +39,17 @@
       <img src="{{root}}assets/img/logo-96.webp" width="40" height="40" alt="">
       <span>Wuber</span>
     </a>
-    <nav class="nav" aria-label="Main">
+    <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="main-nav" aria-label="Open menu">Menu</button>
+    <nav class="nav" id="main-nav" aria-label="Main">
       <a href="{{root}}guides/">Guides</a>
       <a href="{{root}}download/">Install</a>
       <a href="{{root}}faq/">FAQ</a>
       <a class="nav-wide" href="{{root}}changelog/">Changelog</a>
       <a class="ext" href="{{discord}}" rel="noopener">Discord</a>
       <a class="nav-wide ext" href="{{live}}" rel="noopener">Watch live</a>
+      <a class="btn btn-gold btn-sm nav-cta-mobile" href="{{root}}download/">Get Wuber</a>
     </nav>
-    <a class="btn btn-gold btn-sm top-cta" href="{{curseforge}}" rel="noopener">Get Wuber</a>
+    <a class="btn btn-gold btn-sm top-cta" href="{{root}}download/">Get Wuber</a>
   </div>
 </header>
 <main id="main">
@@ -70,6 +72,9 @@
     <nav aria-label="Wuber">
       <h2 class="foot-h">Wuber</h2>
       <a class="ext" href="{{curseforge}}" rel="noopener">CurseForge</a>
+      <a class="ext" href="{{wago}}" rel="noopener">Wago Addons</a>
+      <a class="ext" href="{{wowup}}" rel="noopener">WowUp</a>
+      <a class="ext" href="{{github_releases}}" rel="noopener">GitHub Releases</a>
       <a class="ext" href="{{discord}}" rel="noopener">Discord</a>
       <a class="ext" href="{{live}}" rel="noopener">Watch live on YouTube</a>
       <a class="ext" href="{{github}}" rel="noopener">Source code on GitHub</a>
