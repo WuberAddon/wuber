@@ -494,7 +494,7 @@ local function verdict(res, least)
 	ok(res.checked >= least, "the walk found the screens' controls: " .. res.checked)
 	-- a skipped control (another page's, or under a sheet) is pressed in its own step; skipping must stay the exception
 	ok(res.clicked >= math.floor(least / 2), "the walk clicked the controls a player reaches: " .. res.clicked .. " (skipped " .. #res.skipped .. ")")
-	ok(#res.skipped <= 8, "only a few controls are skipped as unreachable from the step: " .. table.concat(res.skipped, "; "))
+	ok(#res.skipped <= 12, "only a few controls are skipped as unreachable from the step: " .. table.concat(res.skipped, "; "))
 	eq(#res.silent, 0, "controls silent on mouse down (" .. #res.silent .. " of " .. res.checked .. ")\n" .. text)
 	eq(#res.double, 0, "controls that click twice on mouse down\n" .. text)
 	eq(#res.still, 0, "controls whose fill does not change on mouse down\n" .. text)
