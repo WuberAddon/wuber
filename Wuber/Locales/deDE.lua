@@ -3856,6 +3856,8 @@ L["Hop with Scroll (%s)"] = "Mit Rolle springen (%s)"
 L["Needs both of you resting in an inn or city."] = "Ihr müsst beide in einem Gasthaus oder einer Stadt ruhen."
 L["Needs a Scroll of Liminal Passage off cooldown."] = "Benötigt eine bereite Rolle des Schwellenübertritts."
 
+-- L["%2$s from %1$d ride"] = "%2$s from %1$d ride"
+-- L["%2$s from %1$d rides"] = "%2$s from %1$d rides"
 -- L["Leave the driver's group after I pay"] = "Leave the driver's group after I pay"
 -- L["A few seconds after your payment has gone through."] = "A few seconds after your payment has gone through."
 -- L["Leaves the driver's group for you."] = "Leaves the driver's group for you."
@@ -4023,5 +4025,6 @@ L["Needs a Scroll of Liminal Passage off cooldown."] = "Benötigt eine bereite R
 -- L["tells the price, "] = "nennt den Preis, "
 -- L["the summoning spell"] = "der Beschwörungszauber"
 -- L["would cost "] = "würde kosten "
+
 
 end
