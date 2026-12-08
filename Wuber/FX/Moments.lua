@@ -1,7 +1,7 @@
 -- Module: FX.Moments
 -- Purpose: when effects play: the ride's screen moments, paid/rating bursts, combat and loading stops, the
 --   W.SendStage hook.
--- API: FX.OnRide, FX.OnPaid, FX.OnDrivePaid, FX.OnRating, FX.OnDriveRitual (gold portal on the founder's own cast)
+-- API: FX.OnRide, FX.OnPaid, FX.OnDrivePaid, FX.FareRun, FX.OnRating, FX.OnDriveRitual (gold portal on the founder's own cast)
 -- Internals: Mod.markRestored (called by Net.Inbox before the ride is restored)
 -- Uses: (none)
 -- Later: (none)
@@ -140,6 +140,23 @@ function FX.OnPaid(id, buyer)
 	FX.Fullscreen("paid")
 end
 
+local FARE_LADDER = { "fare1", "fare2", "fare3", "fare4", "fare5", "fare6", "fare7", "fare8" }
+local FARE_RUN_GAP = 600 -- 10 minutes between fares ends the run
+
+local function driverSoundOn()
+	local db = W.db
+	if not (db and db.sound ~= false) then return false end
+	return db.driverSounds ~= "off"
+end
+
+function FX.FareRun()
+	local n = FX.fareRun or 0
+	if n < 2 or not FX.fareRunAt then return 0 end
+	local t = W.Num(GetTime()) or 0
+	if t - FX.fareRunAt >= FARE_RUN_GAP then return 0 end
+	return n
+end
+
 -- DRIVE_PAID (review #20): a trade this window took (Trade-chat and whisper buyers, and crew
 -- cashier windows, never reach W.SendStage) gets the coin burst too; a generous tip gets the
 -- bigger shower. Once per payment, never twice with the SendStage burst (5 s apart).
@@ -154,6 +171,16 @@ function FX.OnDrivePaid(name, copper, tip, cashierKey, mine, how)
 	local which = tip > 0 and "coins" or "paid"
 	FX.lastDrivePaid = which
 	FX.Fullscreen(which)
+	if FX.fareRunAt and t - FX.fareRunAt < FARE_RUN_GAP then
+		FX.fareRun = (FX.fareRun or 0) + 1
+	else
+		FX.fareRun = 1
+	end
+	FX.fareRunAt = t
+	if driverSoundOn() then
+		W.Sound(tip > 0 and "tip" or "coin")
+		W.Sound(FARE_LADDER[math.min(FX.fareRun, #FARE_LADDER)])
+	end
 	return which
 end
 

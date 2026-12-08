@@ -369,8 +369,12 @@ end
 ---------------------------------------------------------------------------
 
 -- open/close: the bag sounds; found: the ready check; alert (the summon is up): the raid
--- warning; click: a button.
-W.SOUND = { open = 850, close = 851, ping = 3175, found = 8960, alert = 8959, click = 856 }
+-- warning; click: a button; coin/tip/fare1..fare8: driver fare chime and rising run ladder.
+W.SOUND = {
+	open = 850, close = 851, ping = 3175, found = 8960, alert = 8959, click = 856,
+	coin = 120, tip = 888,
+	fare1 = 856, fare2 = 841, fare3 = 850, fare4 = 851, fare5 = 3175, fare6 = 5274, fare7 = 8960, fare8 = 8959,
+}
 
 function W.Sound(which)
 	if not (W.db and W.db.sound and PlaySound) then return end
