@@ -905,9 +905,10 @@ end
 
 -- Seats available for taking another rider (counts freeable finished riders as free seats).
 function DR.FreeSeats()
-	local maxG = DR.MaxGroup()
-	local size = DR.GroupSize()
-	local invited = DR.Count("invited")
+	local maxG = DR.MaxGroup and tonumber(DR.MaxGroup()) or tonumber(DR.opts().maxGroup) or 5
+	if maxG < 3 then maxG = 5 end
+	local size = DR.GroupSize and DR.GroupSize() or 1
+	local invited = DR.Count and DR.Count("invited") or 0
 	local freeable = #DR.FinishedInGroup()
 	return math.max(0, maxG - size - invited + freeable)
 end
