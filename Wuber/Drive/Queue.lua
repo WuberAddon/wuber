@@ -516,7 +516,7 @@ function DR.Request(name, source, msg)
 			c.forPlace = c.station
 		end
 	end
-	if source ~= "manual" then W.Fire("DRIVE_REQUEST", c) end
+	if source ~= "manual" and source ~= "relay" then W.Fire("DRIVE_REQUEST", c) end
 	if DR.units[k] then
 		c.joinedAt = GetTime()
 		DR.SetState(c, "joined")
@@ -1570,6 +1570,18 @@ function DR.Apply(kind, from, a, b, c3, d, e, f, g, h, i, j, k)
 				DR.Changed()
 			end
 		end
+		local function relayRequest(isPort)
+			DR.relayStation = c3
+			local made = DR.Request(a, "relay")
+			DR.relayStation = nil
+			if type(made) == "table" then
+				lockPrice(made, fare)
+				crewDeal(made, fare)
+				if isPort then made.portalAsk = c3 end
+				W.Fire("DRIVE_REQUEST", made)
+			end
+			return made
+		end
 		if DR.IsLeader() then
 			local known = DR.Find(a)
 			if known and known.state ~= "lead" and known.state ~= "done" then
@@ -1590,43 +1602,22 @@ function DR.Apply(kind, from, a, b, c3, d, e, f, g, h, i, j, k)
 			elseif DR.Role() == "driver" then
 				if b == "pub" or b == "port" then
 					local isPort = (b == "port")
-					if isPort and o().autoReply == false then
-						DR.Lead(a, nil, "relay")
-						return
-					end
+					if isPort and o().autoReply == false then DR.Lead(a, nil, "relay") return end
 					if o().autoPublic then
 						local wasBusy = DR.Busy and DR.Busy() or false
-						DR.relayStation = c3
-						local made = DR.Request(a, "relay")
-						DR.relayStation = nil
-						if type(made) == "table" then
-							lockPrice(made, fare)
-							crewDeal(made, fare)
-							if isPort then made.portalAsk = c3 end
-						end
-						if isPort and DR.TryReply then
-							local inv = (made ~= nil and made.state == "invited")
-							DR.TryReply(a, nil, "portal", inv, not wasBusy, c3)
-						end
+						local made = relayRequest(isPort)
+						if isPort and DR.TryReply then DR.TryReply(a, nil, "portal", made ~= nil and made.state == "invited", not wasBusy, c3) end
 					else
 						local l = DR.Lead(a, nil, "relay")
 						if l and isPort then l.portalAsk = c3 end
-						if isPort and DR.TryReply then
-							DR.TryReply(a, nil, "portal", false, false, c3)
-						end
+						if isPort and DR.TryReply then DR.TryReply(a, nil, "portal", false, false, c3) end
 					end
 				else
-					DR.relayStation = c3 -- routed by the window that heard them
-					local made = DR.Request(a, "relay")
-					DR.relayStation = nil
-					if type(made) == "table" then lockPrice(made, fare) crewDeal(made, fare) end
+					relayRequest(false) -- routed by the window that heard them
 				end
 			end
 		elseif DR.IsLeaderKey(from) or (b == nil and DR.Find(a)) then
-			if b == nil then
-				station(DR.Find(a))
-				return
-			end
+			if b == nil then station(DR.Find(a)) return end
 			-- the leader's list: queued (or invited) in this window too
 			local k = W.Key(a)
 			if not k or DR.NeverRider(k) or DR.db.blocklist[k] or DR.units[k] then return end

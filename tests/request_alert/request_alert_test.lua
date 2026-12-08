@@ -142,3 +142,44 @@ test("request alert: Fares only and Off stop sound and flash; combat defers toas
 
 	T.clean(w)
 end)
+
+test("request alert: relayed ASK with lower fare shows relayed fare in toast, not leader default", function()
+	local w = T.newWorld()
+	local a = w:addClient("Anita Lift", { spot = "Orgrimmar", class = "WARLOCK", level = 60, shards = 10,
+		saved = { Wuber = { chars = { ["anita lift"] = {
+			crew = { { name = "Bea Lock", role = "lock", app = true } },
+			captain = "", wizard = true, price = 10000, autoPublic = true,
+		} } } } })
+	local b = w:addClient("Bea Lock", { spot = "Orgrimmar", class = "WARLOCK", level = 60, shards = 10,
+		saved = { Wuber = { chars = { ["bea lock"] = {
+			crew = { { name = "Anita Lift", role = "lock", app = true } },
+			captain = "Anita Lift", wizard = true, price = 10000,
+		} } } } })
+	w:group({ "Anita Lift", "Bea Lock" })
+	w:advance(15)
+	local DA, DB = a.W.Drive, b.W.Drive
+	DA.opts().autoPublic = true
+	DA.SetOpen(true)
+	DB.SetOpen(true)
+	w:advance(3)
+
+	local firedPrice
+	a.W.Listen("DRIVE_REQUEST", function(c) firedPrice = c and c.price end)
+
+	-- Relay via normal ASK (Queue.lua:1618-1620)
+	DB.Send("ASK", "Dan", "", "Orgrimmar", 5000)
+	w:advance(1)
+	eq(firedPrice, 5000, "relayed ASK fires DRIVE_REQUEST with relayed 50s fare")
+	ok(hasToast(a, "Dan", "Orgrimmar", "50s") ~= nil, "relayed ASK toast shows 50s fare, not 1g")
+
+	-- Relay via pub ASK (Queue.lua:1598-1603) after 60s cooldown
+	DA.Remove(DA.Find("Dan"), "done")
+	w:advance(65)
+	firedPrice = nil
+	DB.Send("ASK", "Eve", "pub", "Orgrimmar", 6000)
+	w:advance(1)
+	eq(firedPrice, 6000, "relayed pub ASK fires DRIVE_REQUEST with relayed 60s fare")
+	ok(hasToast(a, "Eve", "Orgrimmar", "60s") ~= nil, "relayed pub ASK toast shows 60s fare, not 1g")
+
+	T.clean(w)
+end)
