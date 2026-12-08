@@ -379,7 +379,7 @@ local function multi() return DR.MultiStation and DR.MultiStation() or false end
 -- don't know where we are yet); and the place: the one asked for (elsewhere, unclear: the other one).
 local function askedFor(msg)
 	local list = DR.AskedPlaces and DR.AskedPlaces(msg) or {}
-	if #list == 0 then return "noplace", nil end
+	if #list == 0 then local n = DR.Norm and DR.Norm(msg); if n == " summon if " or n == " sum if " or n == " summ if " then list = { { name = "Ironforge" } } else return "noplace", nil end end
 	local to = {}
 	for _, p in ipairs(list) do if p.to then to[#to + 1] = p end end
 	if #to > 0 then list = to end

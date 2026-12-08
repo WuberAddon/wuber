@@ -1044,10 +1044,14 @@ end
 local function placeName(entry)
 	return entry and ((entry.place and entry.place.name) or entry[1]) or nil
 end
+local function whisperIf(text)
+	local n = bare(text)
+	return n == "summon if" or n == "sum if" or n == "summ if"
+end
 function DR.DestIn(text)
 	if type(text) ~= "string" or text == "" then return nil end
 	local longest = placeName(DR.PlaceIn(DR.Norm(text)))
-	if not longest then return nil end
+	if not longest then return whisperIf(text) and "Ironforge" or nil end
 	local known, longestAsked = {}, false
 	for _, p in ipairs(DR.AskedPlaces(text)) do
 		local name = placeName(DR.PlaceIn(DR.Norm(p.name)))

@@ -162,7 +162,7 @@ test("portal 7: the whisper a portal request gets is the normal one: clean, <=25
 	ok(not txt:lower():find("portal", 1, true), "no portal")
 	ok(not txt:lower():find("mage", 1, true), "no mage")
 	ok(not txt:lower():find("summon you to", 1, true), "no summon-you-to wording")
-	eq(txt, 'Want a summon to Orgrimmar? Whisper me "summon Orgrimmar".')
+	eq(txt, 'I\'m in Orgrimmar and can summon you here. Whisper me "summon Org".')
 	T.clean(w)
 end)
 
@@ -317,7 +317,7 @@ test("portal 14: helper window relays public portal ask when leader has autoPubl
 	eq(#replies, 1, "one portal whisper sent")
 	eq(
 		replies[1] and replies[1].text,
-		'Want a summon to Orgrimmar? Whisper me "summon Orgrimmar".',
+		'I\'m in Orgrimmar and can summon you here. Whisper me "summon Org".',
 		"leader sends the normal whisper"
 	)
 	T.clean(w)

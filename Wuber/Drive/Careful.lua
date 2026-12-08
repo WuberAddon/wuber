@@ -200,7 +200,7 @@ local function markPlaces(words)
 	return placePos, hasDest
 end
 
-local function checkWhisper(text, norm, allWords)
+local function checkWhisper(text, norm, allWords, isWhisper)
 	if text:lower():find("[wuber]", 1, true) then return false, "wuber advert" end
 	if #text > 80 then return false, "too long" end
 	local lower = text:lower()
@@ -233,6 +233,15 @@ local function checkWhisper(text, norm, allWords)
 	end
 	if not hasReq then return false, "no request word" end
 	local placePos, hasDest = markPlaces(words)
+	if isWhisper then
+		for i = 1, #words - 1 do
+			if reqPos[i] and words[i + 1] == "if"
+				and (i + 1 == #words or (i + 2 == #words and THANKS[words[i + 2]])) then
+				placePos[i + 1] = true
+				hasDest = true
+			end
+		end
+	end
 	for i, w in ipairs(words) do
 		local understood = reqPos[i] or placePos[i] or FILLER[w] or isNumberOrPrice(words, i)
 			or (THANKS[w] and i == #words)
@@ -431,7 +440,7 @@ function DR.Careful(text, channel, sender)
 		return isPublic and "ignore" or "lead", "empty"
 	end
 	if not isPublic then
-		local okW, reason = checkWhisper(text, norm, allWords)
+		local okW, reason = checkWhisper(text, norm, allWords, true)
 		if okW then
 			if not (DR.WuberLine and DR.WuberLine(text)) then
 				local oopsWhy = oopsReason(text, sender)

@@ -551,7 +551,7 @@ test("probes2 b20 Settings Driving: answerPortals dims when autoReply off and wh
 	w:chatFrom("Cal Mageasker", "LF mage portal to Undercity pls", "CHANNEL", "Trade")
 	w:advance(1.5)
 	eq(#w.whispers, w0 + 1, "portal ask gets 1 whisper when answerPortals is on")
-	ok(w.whispers[#w.whispers].text:find("Want a summon to Undercity", 1, true) ~= nil, "uses normal summon whisper")
+	ok(w.whispers[#w.whispers].text:find("I'm in Undercity", 1, true) ~= nil, "uses normal summon whisper")
 	eq(#w.errors, ctx.errors0, "no Lua errors")
 end)
 
