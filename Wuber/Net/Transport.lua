@@ -717,11 +717,11 @@ end
 -- Accepts the summon (only from a button click). Returns true, or false and a short line
 -- for the player.
 function W.AcceptSummon()
-	if W.InCombat() then return false, "Leave combat first." end
+	if W.InCombat() then return false, W.L["Leave combat first."] end -- toast (Ride.lua:1520)
 	local fn = type(C_SummonInfo) == "table" and C_SummonInfo.ConfirmSummon or nil
 	if type(fn) ~= "function" then fn = ConfirmSummon end
 	if type(fn) ~= "function" or not pcall(fn) then
-		return false, "Click Accept on the game's summon box."
+		return false, W.L["Click Accept on the game's summon box."] -- toast (Ride.lua:1520)
 	end
 	local r = W.ride
 	if r then
