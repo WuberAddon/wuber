@@ -240,10 +240,10 @@ local function validHelperName(name)
 	return name
 end
 
-local helperState = { valid = false, count = 0, driversCount = 0, made = nil, drivers = {} }
+local helperState = { valid = false, count = 0, driversCount = 0, made = nil, drivers = {}, asked = {}, askSeq = 0 }
 
 local function loadHelperList()
-	helperState = { valid = false, count = 0, driversCount = 0, made = nil, drivers = {} }
+	helperState = { valid = false, count = 0, driversCount = 0, made = nil, drivers = {}, asked = {}, askSeq = 0 }
 	local raw = rawget(_G, "WuberHelperData")
 	if type(raw) ~= "table" or raw.v ~= 1 then return end
 	local made = num(raw.made)
@@ -287,7 +287,7 @@ local function loadHelperList()
 		if a.heard ~= b.heard then return a.heard > b.heard end
 		return a.key < b.key
 	end)
-	helperState = { valid = true, count = count, driversCount = #drivers, made = made, drivers = drivers }
+	helperState = { valid = true, count = count, driversCount = #drivers, made = made, drivers = drivers, asked = {}, askSeq = 0 }
 	if W.db and W.db.helperListMade ~= made then
 		W.db.helperListMade = made
 		W.Print(W.Lf("Wuber Helper connected: %d drivers to check on your realm type and faction.", #drivers))
@@ -379,26 +379,37 @@ function W.KnownDrivers()
 		return 4
 	end
 	if helperState.valid then
-		local tNow, added = now(), 0
+		local tNow, eligible = now(), {}
 		for _, h in ipairs(helperState.drivers) do
 			if h.key ~= me and not W.IsHidden(h.key) and (founderWorld or not W.CREATOR[h.key]) then
 				local existing = by[h.key]
 				if existing then
-					existing.helper = true
-					existing.helperHeard = h.heard
+					if not existing.seed then
+						existing.helper = true
+						existing.helperHeard = h.heard
+					end
 				else
 					local answered = fb.answeredAt[h.key] ~= nil or W.drivers[h.key] ~= nil or fb.chanHeard[h.key] ~= nil
 					local off = fb.offlineUntil[h.key]
 					local backedOff = (off and tNow < off) or (fb.qAt[h.key] and tNow - fb.qAt[h.key] < 300)
 					if not answered and not backedOff then
-						local e = { key = h.key, name = h.name, addr = h.name, helper = true, helperHeard = h.heard }
-						by[h.key] = e
-						out[#out + 1] = e
-						added = added + 1
-						if added >= NETK.KNOWN_MAX then break end
+						eligible[#eligible + 1] = h
 					end
 				end
 			end
+		end
+		local asked = helperState.asked
+		table.sort(eligible, function(a, b)
+			local aa, ba = asked[a.key] or 0, asked[b.key] or 0
+			if aa ~= ba then return aa < ba end
+			if a.heard ~= b.heard then return a.heard > b.heard end
+			return a.key < b.key
+		end)
+		for i = 1, math.min(#eligible, NETK.KNOWN_MAX) do
+			local h = eligible[i]
+			local e = { key = h.key, name = h.name, addr = h.name, helper = true, helperHeard = h.heard, helperAsked = asked[h.key] or 0 }
+			by[h.key] = e
+			out[#out + 1] = e
 		end
 	end
 	table.sort(out, function(a, b)
@@ -408,6 +419,8 @@ function W.KnownDrivers()
 			local ah, bh = a.helper == true, b.helper == true
 			if ah ~= bh then return ah end
 			if ah then
+				local aa, ba = a.helperAsked or 0, b.helperAsked or 0
+				if aa ~= ba then return aa < ba end
 				local ha, hb = a.helperHeard or 0, b.helperHeard or 0
 				if ha ~= hb then return ha > hb end
 			else
@@ -547,7 +560,8 @@ function W.WhisperRound(scope, force)
 		if a and t - a < 300 then return 2 end
 		if e.unconfirmed then return 4 end
 		if e.contact then return 5 end
-		if isPureSeed(e) then return 6 end
+		if isPureHelper(e) then return 6 end
+		if isPureSeed(e) then return 7 end
 		return 3
 	end
 	table.sort(list, function(a, b)
@@ -579,6 +593,10 @@ function W.WhisperRound(scope, force)
 		local e = picked[i]
 		fb.qAt[e.key] = t
 		fb.qSent[#fb.qSent + 1] = t
+		if helperState.valid and e.helper then
+			helperState.askSeq = helperState.askSeq + 1
+			helperState.asked[e.key] = helperState.askSeq
+		end
 		if e.unconfirmed then
 			local u = fb.unconfirmed[e.key]
 			if u then u.tries = (u.tries or 0) + 1 end

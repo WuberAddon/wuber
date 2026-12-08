@@ -14,6 +14,7 @@ local function helperClient(w, name, opts)
 		realm = opts.realm,
 		allowMissing = true,
 		saved = opts.db and { Wuber = opts.db } or nil,
+		seeds = opts.seeds,
 	})
 	if opts.beforeLoad then opts.beforeLoad(c) end
 	if opts.helperData ~= nil then
@@ -289,4 +290,160 @@ test("helper list: Settings line uses made time, chat line printed once per list
 
 	clean(w)
 	clean(w2)
+end)
+
+test("helper list: starter-list seed overlap respects SEEDS_KNOWN and SEEDS_PER_ROUND", function()
+	local w = newWorld({ realm = "CAMWOW EU4 Realm 1 PvE" })
+	local baseTime = 1765090000
+	local seedNames = {}
+	for i = 1, 20 do
+		local first = string.format("Hseed%03d", i)
+		local letters = first:gsub("%d", function(d) return string.char(97 + tonumber(d)) end)
+		letters = letters:sub(1, 1):upper() .. letters:sub(2)
+		seedNames[i] = letters .. " Lock"
+	end
+
+	local entries = {}
+	for i, sname in ipairs(seedNames) do
+		entries[#entries + 1] = string.format("%s|d|%d|1", sname, baseTime + 500 - i)
+	end
+	-- Add 30 non-seed helper drivers with slightly older timestamps
+	for i = 1, 30 do
+		local first = string.format("Hnon%03d", i)
+		local letters = first:gsub("%d", function(d) return string.char(97 + tonumber(d)) end)
+		letters = letters:sub(1, 1):upper() .. letters:sub(2)
+		entries[#entries + 1] = string.format("%s Lock|d|%d|1", letters, baseTime + 100 - i)
+	end
+
+	local c = helperClient(w, "Rider Seed Overlap", {
+		realm = "CAMWOW EU4 Realm 1 PvE",
+		faction = "Horde",
+		seeds = { ["EU-PvE"] = seedNames },
+		helperData = {
+			v = 1,
+			made = 1765093320,
+			["EU-PvE"] = { H = entries },
+		},
+	})
+	w:advance(1)
+
+	local kd = c.W.KnownDrivers()
+	local pureSeedsInKd = 0
+	for _, e in ipairs(kd) do
+		if e.seed and not e.founder and not e.fav and not e.club and not e.seen and not e.trip then
+			pureSeedsInKd = pureSeedsInKd + 1
+		end
+	end
+	local NETK = c.W.Mod("Net.Base").NETK
+	ok(pureSeedsInKd <= NETK.SEEDS_KNOWN, "KnownDrivers keeps at most SEEDS_KNOWN (" .. NETK.SEEDS_KNOWN .. ") seeds, got " .. pureSeedsInKd)
+
+	-- Login round asks at most SEEDS_PER_ROUND (2) seeds
+	w:advance(18)
+	local q1 = msgs(w, "Q", c.player.name, "WHISPER")
+	eq(#q1, 8, "8 Qs sent in round 1")
+	local seedSet = {}
+	for _, sname in ipairs(seedNames) do seedSet[c.W.Key(sname)] = true end
+	local seedsAsked = 0
+	for _, m in ipairs(q1) do
+		if seedSet[c.W.Key(m.target)] then seedsAsked = seedsAsked + 1 end
+	end
+	ok(seedsAsked <= NETK.SEEDS_PER_ROUND, "WhisperRound asks at most SEEDS_PER_ROUND (" .. NETK.SEEDS_PER_ROUND .. ") seeds, asked " .. seedsAsked)
+
+	clean(w)
+end)
+
+test("helper list: 300 drivers walked via real WhisperRound timing past top 72 without offlineUntil cheat", function()
+	local w = newWorld({ realm = "CAMWOW US4 Realm 1 PvE" })
+	local entries = {}
+	local baseTime = 1765090000
+	local allKeys = {}
+	for i = 1, 300 do
+		local first = string.format("Hdrv%03d", i)
+		local letters = first:gsub("%d", function(d) return string.char(97 + tonumber(d)) end)
+		letters = letters:sub(1, 1):upper() .. letters:sub(2)
+		local name = letters .. " Lock"
+		entries[i] = string.format("%s|d|%d|3", name, baseTime + (301 - i))
+		allKeys[i] = name:lower()
+	end
+
+	local c = helperClient(w, "Rider Real Walk", {
+		realm = "CAMWOW US4 Realm 1 PvE",
+		faction = "Horde",
+		helperData = {
+			v = 1,
+			made = 1765093320,
+			["US-PvE"] = { H = entries },
+		},
+	})
+	w:advance(18) -- login round (round 1)
+
+	-- Run 37 more rounds at 65s intervals (no manual offlineUntil)
+	for _ = 2, 38 do
+		w:advance(65)
+		c.W.WhisperRound("full")
+		w:advance(10)
+	end
+
+	local asked = {}
+	for _, m in ipairs(msgs(w, "Q", c.player.name, "WHISPER")) do
+		asked[c.W.Key(m.target)] = true
+	end
+	local reachedPast72 = 0
+	for i = 73, 300 do
+		if asked[allKeys[i]] then reachedPast72 = reachedPast72 + 1 end
+	end
+	ok(reachedPast72 >= 200, "walked past top 72 to reach >= 200 of remaining 228 drivers, reached " .. reachedPast72)
+	ok(asked[allKeys[300]], "reached the 300th driver (" .. allKeys[300] .. ")")
+
+	clean(w)
+end)
+
+test("helper list: WhisperRound tries seen, trip, unconfirmed, contact ahead of pure helper drivers", function()
+	local w = newWorld({ realm = "CAMWOW US4 Realm 1 PvE" })
+	local entries = {}
+	local baseTime = 1765090000
+	for i = 1, 10 do
+		local first = string.format("Hpur%03d", i)
+		local letters = first:gsub("%d", function(d) return string.char(97 + tonumber(d)) end)
+		letters = letters:sub(1, 1):upper() .. letters:sub(2)
+		entries[i] = string.format("%s Lock|d|%d|1", letters, baseTime + (20 - i))
+	end
+
+	w:advance(310) -- advance GetTime() so a positive qAt (> -1) can still be >= 300s old
+	local c = helperClient(w, "Rider Tiers", {
+		realm = "CAMWOW US4 Realm 1 PvE",
+		faction = "Horde",
+		db = {
+			rides = {
+				{ driver = "Trip Driver", driverKey = "trip driver", at = 1 },
+			},
+		},
+		helperData = {
+			v = 1,
+			made = 1765093320,
+			["US-PvE"] = { H = entries },
+		},
+	})
+	local tClock = c.env.time()
+	c.W.db.seenDrivers = {
+		["seen driver"] = { name = "Seen Driver", addr = "Seen Driver", at = tClock - 100 },
+	}
+	c.W.db.peers = {
+		["contact peer"] = { name = "Contact Peer", addr = "Contact Peer", at = tClock - 100 },
+	}
+	-- Give seen driver an older qAt (> 300s ago, > -1) to prove tier beats unasked helper (qAt = -1)
+	c.W.fallback.qAt["seen driver"] = c.env.GetTime() - 305
+	c.W.fallback.unconfirmed["unconf driver"] = { key = "unconf driver", name = "Unconf Driver", at = c.env.GetTime() - 10, from = "peer", tries = 0 }
+
+	w:advance(18) -- login round asks 8
+	local asked = {}
+	for _, m in ipairs(msgs(w, "Q", c.player.name, "WHISPER")) do
+		asked[c.W.Key(m.target)] = true
+	end
+	ok(asked["seen driver"], "seen driver asked ahead of pure helper")
+	ok(asked["trip driver"], "trip driver asked ahead of pure helper")
+	ok(asked["unconf driver"], "unconfirmed driver asked ahead of pure helper")
+	ok(asked["contact peer"], "contact peer asked ahead of pure helper")
+
+	clean(w)
 end)
