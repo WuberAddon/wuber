@@ -852,6 +852,7 @@ test("rider's window shows the driver card (name, Ratchet, 50s)", function()
 	settle(w)
 	goOnline(d)
 	needUI(r)
+	if r.W.Char then r.W.Char().frontDoor = true end
 	r.W.UI.Show("home")
 	w:advance(2)
 	ok(#r:findText("Anita") > 0, "Anita on a card (" .. list(r:visibleTexts()) .. ")")
@@ -1656,6 +1657,7 @@ test("the window: empty state and Ping drivers", function()
 	local r = rider(w)
 	settle(w, 40)
 	needUI(r)
+	if r.W.Char then r.W.Char().frontDoor = true end
 	r.W.UI.Show("home")
 	w:advance(2.5)
 	ok(#r:findText("No drivers online") > 0, "empty state (" .. list(r:visibleTexts()) .. ")")
@@ -1826,6 +1828,7 @@ test("search box: typing a place filters, Escape and hiding clear focus", functi
 	goOnline(d)
 	goOnline(d2)
 	needUI(r)
+	if r.W.Char then r.W.Char().frontDoor = true end
 	r.W.UI.Show("home")
 	w:advance(2.5)
 	local box

@@ -1011,14 +1011,14 @@ local function buildWelcome(root)
 	local v = CreateFrame("Frame", nil, root)
 	v:SetAllPoints(root)
 	v.art = T.Tex(v, "badge", "ARTWORK") -- (2.6.0) the whole logo (its wordmark reads at 132 px), not the small portal
-	v.art:SetSize(132, 132)
-	v.art:SetPoint("TOP", v, "TOP", 0, -56)
+	v.art:SetSize(88, 88)
+	v.art:SetPoint("TOP", v, "TOP", 0, -28)
 	v.title = T.Text(v, "title", "white", "CENTER", "bold")
-	v.title:SetPoint("TOP", v.art, "BOTTOM", 0, -20)
+	v.title:SetPoint("TOP", v.art, "BOTTOM", 0, -12)
 	v.title:SetWidth(330)
 	v.sub = T.Para(v, "sub", "muted", 296)
 	v.sub:SetJustifyH("CENTER")
-	v.sub:SetPoint("TOP", v.title, "BOTTOM", 0, -10)
+	v.sub:SetPoint("TOP", v.title, "BOTTOM", 0, -6)
 	v.points = {}
 	for i = 1, 3 do
 		local icon = T.Icon(v, "check", 14, "glow", "OVERLAY")
@@ -1026,6 +1026,15 @@ local function buildWelcome(root)
 		t:SetPoint("TOPLEFT", icon, "TOPRIGHT", 10, 0)
 		v.points[i] = { icon = icon, text = t }
 	end
+	v.need = T.Card(v, 304, 74, { colour = { 0.11, 0.10, 0.20, 0.9 }, radius = 12, border = "edge" })
+	v.need.title = T.Para(v.need, "caption", "glow", 280, "bold")
+	v.need.title:SetPoint("TOPLEFT", v.need, "TOPLEFT", 12, -8)
+	v.need.title:SetPara(W.L["What you need"])
+	v.need.lines = {
+		T.Para(v.need, "caption", "muted", 280),
+		T.Para(v.need, "caption", "muted", 280),
+		T.Para(v.need, "caption", "muted", 280),
+	}
 	-- (Design 2) the main button's place; the link under it ("Just open the console") takes the 12 under the page's foot
 	v.go = T.MainButton(v, W.L["Set up driving"], { foot = T.MAIN.foot + 30 + 6 })
 	safeScript(v.go, "OnClick", function() D.ShowScreen("wizard") end)
@@ -1060,15 +1069,27 @@ local function paintWelcome(v)
 	v.paintedFor = lock
 	v.title:SetText(w.title)
 	local h = v.sub:SetPara(w.sub) or 40
-	-- (2.4.4 gauntlet) 12 under the sub text, was 22: the points wrap onto more lines since #267 #269 (7% room) and the longest one
-	-- ended 8 below the top of the main button
-	local y = -(56 + 132 + 20 + 26 + 10 + h + 12)
+	local y = -(28 + 88 + 12 + 26 + 6 + h + 10)
 	for i, p in ipairs(v.points) do
 		p.icon:ClearAllPoints()
 		p.icon:SetPoint("TOPLEFT", v, "TOPLEFT", 36, y)
 		local ph = p.text:SetPara(w.points[i]) or 14
-		y = y - math.max(24, ph + 10)
+		y = y - math.max(20, ph + 6)
 	end
+	local ny = -24
+	local l1, l2, l3 = v.need.lines[1], v.need.lines[2], v.need.lines[3]
+	l1:ClearAllPoints()
+	l1:SetPoint("TOPLEFT", v.need, "TOPLEFT", 12, ny)
+	ny = ny - ((l1:SetPara(W.L["A Warlock of level 20+ who knows the summoning spell"]) or 12) + 3)
+	l2:ClearAllPoints()
+	l2:SetPoint("TOPLEFT", v.need, "TOPLEFT", 12, ny)
+	ny = ny - ((l2:SetPara(W.L["Two clickers in the group"]) or 12) + 3)
+	l3:ClearAllPoints()
+	l3:SetPoint("TOPLEFT", v.need, "TOPLEFT", 12, ny)
+	ny = ny - ((l3:SetPara(W.L["A price"]) or 12) + 3)
+	v.need:SetHeight(-ny + 6)
+	v.need:ClearAllPoints()
+	v.need:SetPoint("TOPLEFT", v, "TOPLEFT", 28, y - 4)
 	v.skip:SetLabel(lock and W.L["Just open the console"] or W.L["Just help a friend's summons"])
 end
 

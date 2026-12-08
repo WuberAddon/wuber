@@ -301,6 +301,109 @@ function Mod.Why()
 	return nil
 end
 
+---------------------------------------------------------------------------
+-- First-open front-door cards (once per character): Warlocks see why riders pay;
+-- other classes are offered the Drive tab to run a service with a Warlock friend.
+---------------------------------------------------------------------------
+
+local function placeFrontDoor(c)
+	local win = ui.win
+	if not (c and win) then return end
+	c:ClearAllPoints()
+	c:SetPoint("TOPLEFT", win, "TOPLEFT", 0, 0)
+	c:SetPoint("BOTTOMLEFT", win, "BOTTOMLEFT", 0, UI.TabBottom())
+	c:SetWidth(WIN_W)
+	c:SetFrameStrata(ui.strata or "HIGH")
+	c:SetFrameLevel(win:GetFrameLevel() + 20)
+end
+
+local function buildFrontDoor()
+	local b = CreateFrame("Frame", "WuberFrontDoorCard", ui.win)
+	b:SetFrameStrata(ui.strata or "HIGH")
+	b:SetSize(WIN_W, 600)
+	local sh = T.Sheet(b, 210, "")
+	b.sheet = sh
+	sh.card.topPad = 24
+	sh.card.layFoot()
+	b.text = T.Para(sh.body, "sub", "white", WIN_W - 64, "regular")
+	b.text:SetPoint("TOPLEFT", sh.body, "TOPLEFT", 4, 0)
+	b.go = sh:MainButton(W.L["See what it takes"], function()
+		local c = type(W.Char) == "function" and call(W.Char) or nil
+		if c then c.frontDoor = true end
+		if not b.isLock then
+			if c then c.driveTab = true end
+			if type(WindowMod.syncTabs) == "function" then call(WindowMod.syncTabs) end
+		end
+		sh:Close(true)
+		b:Hide()
+		UI.Show("drive")
+	end)
+	b.skip = sh:Link(W.L["Later"], function()
+		local c = type(W.Char) == "function" and call(W.Char) or nil
+		if c then c.frontDoor = true end
+		sh:Close(true)
+		b:Hide()
+		UI.Refresh(true)
+	end)
+	sh:HookScript("OnHide", function() b:Hide() end)
+	b:Hide()
+	return b
+end
+
+local function stopFrontDoorForNow()
+	local b = ui.frontDoor
+	if b and b:IsShown() then
+		b.sheet:Close(true)
+		b:Hide()
+	end
+end
+
+local function maybeFrontDoor()
+	if ui.frontDoorTried then return end
+	local win = ui.win
+	if not (win and win:IsShown()) or ui.splashing or ui.settingsOpen or ui.tab ~= "Ride" or ui.screen ~= "home" then return end
+	if rideActive() or ui.coaching then return end
+	local c = type(W.Char) == "function" and call(W.Char) or nil
+	if type(c) ~= "table" or c.frontDoor == true then return end
+	local isLock = call(W.IsWarlock) == true
+	if isLock then
+		if c.welcomed == true or c.wizard == true then return end
+		if type(W.Drive) == "table" and type(W.Drive.IsOpen) == "function" and call(W.Drive.IsOpen) == true then return end
+	else
+		if c.driveTab == true then return end
+		if type(W.Drive) == "table" and type(W.Drive.Role) == "function" and call(W.Drive.Role) ~= nil then return end
+	end
+	if not UI.MayOpen("frontDoor") then
+		if not ui.frontDoorRetry then
+			ui.frontDoorRetry = true
+			UI.WhenMayOpen("frontDoor", function()
+				ui.frontDoorRetry = false
+				maybeFrontDoor()
+			end, { key = "frontDoor", every = 1, max = 120 })
+		end
+		return
+	end
+	ui.frontDoorTried = true
+	ui.frontDoor = ui.frontDoor or buildFrontDoor()
+	local b = ui.frontDoor
+	b.isLock = isLock
+	local texth
+	if isLock then
+		texth = b.text:SetPara(W.L["Riders pay for summons. Wuber finds them for you: in the app, in whispers and in public chat. You press one big button."])
+	else
+		texth = b.text:SetPara(W.L["Have a Warlock friend? You can run the service together"])
+	end
+	b.go:SetLabel(isLock and W.L["See what it takes"] or W.L["Show me"])
+	b.skip:SetLabel(isLock and W.L["Later"] or W.L["No thanks"])
+	texth = texth or wrapH(1, "sub")
+	b.sheet.card:SetHeight(24 + texth + 20 + (b.sheet.card.footH or 96))
+	placeFrontDoor(b)
+	b.sheet:Open()
+	b:Show()
+end
+
 -- internals other modules use (bound at load by later modules, or called late)
 Mod.maybeCoach = maybeCoach
 Mod.stopCoachForNow = stopCoachForNow
+Mod.maybeFrontDoor = maybeFrontDoor
+Mod.stopFrontDoorForNow = stopFrontDoorForNow

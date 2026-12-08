@@ -1996,4 +1996,24 @@ return {
 	{ id = "Blocked (1) <Button> @Build.lua", screen = "console_last_ride" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Earnings <Button> @Build.lua", screen = "console_last_ride" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Customers <Button> @Build.lua", screen = "console_last_ride" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(long text) <Frame> @Coach.lua", screen = "drivers_online_real" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Coach.lua", screen = "drivers_online_real" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "See what it takes <Button> @Coach.lua", screen = "drivers_online_real" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Later <Button> @Coach.lua", screen = "drivers_online_real" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(long text) <Frame> @Coach.lua", screen = "worldmap" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Coach.lua", screen = "worldmap" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "See what it takes <Button> @Coach.lua", screen = "worldmap" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Later <Button> @Coach.lua", screen = "worldmap" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(long text) <Frame> @Coach.lua", screen = "home_bounty" }, -- added for front-door card
+	{ id = "[circle] <Button> @Coach.lua", screen = "home_bounty" }, -- added for front-door card
+	{ id = "See what it takes <Button> @Coach.lua", screen = "home_bounty" }, -- added for front-door card
+	{ id = "Later <Button> @Coach.lua", screen = "home_bounty" }, -- added for front-door card
+	{ id = "(long text) <Frame> @Coach.lua", screen = "home_empty" }, -- added for front-door card
+	{ id = "[circle] <Button> @Coach.lua", screen = "home_empty" }, -- added for front-door card
+	{ id = "See what it takes <Button> @Coach.lua", screen = "home_empty" }, -- added for front-door card
+	{ id = "Later <Button> @Coach.lua", screen = "home_empty" }, -- added for front-door card
+	{ id = "(long text) <Frame> @Coach.lua", screen = "home_search" }, -- added for front-door card
+	{ id = "[circle] <Button> @Coach.lua", screen = "home_search" }, -- added for front-door card
+	{ id = "See what it takes <Button> @Coach.lua", screen = "home_search" }, -- added for front-door card
+	{ id = "Later <Button> @Coach.lua", screen = "home_search" }, -- added for front-door card
 }

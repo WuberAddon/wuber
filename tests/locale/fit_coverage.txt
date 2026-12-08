@@ -426,6 +426,7 @@ drawn	Search places (Undercity, Ratchet...)
 drawn	Search settings
 drawn	Search the Group Finder
 drawn	See my week
+drawn	See what it takes
 drawn	See what your game supports.
 drawn	See what's new
 drawn	Select all

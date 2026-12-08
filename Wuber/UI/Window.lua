@@ -436,6 +436,8 @@ local function tabShown(name)
 	if name ~= "Drive" then return name ~= "Clickers" or (type(W.Clickers) == "table" and call(W.Clickers.BoardOn) == true) end -- (2.5.0) Clickers: while the board is on
 	if call(W.Advanced) ~= false then return true end
 	if call(W.IsWarlock) == true then return true end
+	local c = type(W.Char) == "function" and call(W.Char) or nil
+	if type(c) == "table" and c.driveTab == true then return true end
 	local DR = W.Drive
 	if type(DR) == "table" then
 		if type(DR.Role) == "function" then
@@ -1059,7 +1061,9 @@ function UI.RefreshNow()
 	if scr and scr.update and ui.tab == "Ride" and not ui.settingsOpen then W.Safe("screen " .. tostring(ui.screen), scr.update) end
 	if ui.tab == "Trips" and not ui.settingsOpen and type(UI.UpdateTrips) == "function" then W.Safe("trips", UI.UpdateTrips) end
 	if ui.settingsOpen and type(UI.UpdateSettings) == "function" then W.Safe("settings", UI.UpdateSettings) end
+	if ui.frontDoor and ui.frontDoor:IsShown() and (rideActive() or ui.tab ~= "Ride" or ui.screen ~= "home" or ui.settingsOpen) then CoachMod.stopFrontDoorForNow() end
 	if ui.coaching and (rideActive() or ui.tab ~= "Ride" or ui.screen ~= "home" or ui.settingsOpen) then CoachMod.stopCoachForNow() end
+	CoachMod.maybeFrontDoor()
 	if not ui.coaching then CoachMod.maybeCoach() end
 	-- a page change no one announced (the splash or the coach ending, a sheet): PAGE now
 	notePage()
@@ -1300,6 +1304,8 @@ end)
 -- internals other modules use (bound at load by later modules, or called late)
 Mod.savePosition = savePosition
 Mod.screens = screens
+Mod.tabShown = tabShown
+Mod.syncTabs = syncTabs
 
 -- (T243-2) The Drive button was left where it was in a fight (its slot moved or went; it cannot be moved, hidden or made mouse-free
 -- then, and it takes the clicks over its place), or is back: the window lifts itself above it and goes down again after. A window the
