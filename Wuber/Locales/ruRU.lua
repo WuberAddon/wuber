@@ -4084,4 +4084,8 @@ L["Needs a Scroll of Liminal Passage off cooldown."] = "Нужен готовы�
 -- L["the summoning spell"] = "заклинание призыва"
 -- L["would cost "] = "обошелся бы в "
 
+-- L["%d more verified summon to %s"] = "%d more verified summon to %s"
+-- L["%d more verified summons to %s"] = "%d more verified summons to %s"
+-- L["plural few: %d more verified summons to %s"] = "%d more verified summons to %s"
+
 end

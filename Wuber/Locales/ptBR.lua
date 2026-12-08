@@ -4024,4 +4024,7 @@ L["Needs a Scroll of Liminal Passage off cooldown."] = "Precisa de um Pergaminho
 -- L["the summoning spell"] = "o feitiço de evocação"
 -- L["would cost "] = "custaria "
 
+-- L["%d more verified summon to %s"] = "%d more verified summon to %s"
+-- L["%d more verified summons to %s"] = "%d more verified summons to %s"
+
 end

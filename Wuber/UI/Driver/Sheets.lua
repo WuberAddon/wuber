@@ -946,15 +946,56 @@ local function layoutTiles(s, b, compact)
 	end
 end
 
+-- the rank countdown line under the tiles (hidden at the top title)
+local function rankCountdown()
+	local info = type(DR.RankInfo) == "function" and DR.RankInfo() or nil
+	local nxt = type(info) == "table" and info.rung and type(W.RANKS) == "table" and W.RANKS[info.rung + 1] or nil
+	if not (nxt and info.nextAt) then return nil end
+	local toNext = math.max(0, math.floor(N(info.toNext) or 0))
+	return W.Plural(toNext, "%d more verified summon to %s", "%d more verified summons to %s", W.L[nxt.title])
+end
+
+local function measureRank(s)
+	local r = s.rank
+	if not r then return 0, nil, 1 end
+	local line = rankCountdown()
+	if not line then
+		r:Hide()
+		return 0, nil, 1
+	end
+	local lines = 1
+	if type(T.MeasureText) == "function" then
+		local tw = N(T.MeasureText(line, "sub", "regular")) or 0
+		if tw > 320 then lines = math.ceil(tw / 320) end
+	end
+	return 10 + lines * 14, line, lines
+end
+
+local function placeRank(s, b, underY, line, lines)
+	local r = s.rank
+	if not (r and line) then return end
+	r:SetText(line)
+	if lines > 1 and T.TextWidth(r) > 320 then
+		D.WrapLines(r, lines)
+	elseif r.wuberLines then
+		D.WrapLines(r, 1)
+	end
+	r:ClearAllPoints()
+	r:SetPoint("TOPLEFT", b, "TOPLEFT", 20, -(underY + 10))
+	r:Show()
+end
+
 function D.PaintSplit(s, sh)
 	local isAdv = adv()
 	local cut = isAdv and D.lastShift and D.lastShift.cut
 	local rows = type(cut) == "table" and type(cut.rows) == "table" and cut.rows or {}
 	local p = s.split
 	local b0 = sh.body
+	local rankH, rankLine, rankLines = measureRank(s)
 	if #rows == 0 then
 		s.compact = false
 		layoutTiles(s, b0, false)
+		placeRank(s, b0, isAdv and 206 or 132, rankLine, rankLines)
 		if p then
 			for _, f in ipairs({ p.head, p.headHit, p.rule, p.note, p.post }) do if f then f:Hide() end end
 			for _, l in ipairs(p.lines) do l.name:Hide() l.what:Hide() end
@@ -964,14 +1005,14 @@ function D.PaintSplit(s, sh)
 		s.done:SetWidth(320)
 		s.done:ClearAllPoints()
 		s.done:SetPoint("BOTTOMLEFT", b0, "BOTTOMLEFT", 20, 14)
-		sh:SetSheetHeight(isAdv and 352 or 278)
+		sh:SetSheetHeight((isAdv and 352 or 278) + rankH)
 		return
 	end
 	local b = sh.body
 	p = p or buildSplit(s, b, sh)
 	-- the card's top must clear the status strip: first squeeze the tiles, then show fewer rows
 	local room = roomUnderStrip()
-	local function need(rowsN, compact) return ((sh.card and sh.card.topPad) or 56) + (compact and 214 or 238) + 20 * rowsN + 48 + 6 + 44 + 14 end
+	local function need(rowsN, compact) return ((sh.card and sh.card.topPad) or 56) + (compact and 214 or 238) + rankH + 20 * rowsN + 48 + 6 + 44 + 14 end
 	local n = math.min(#rows, SPLIT_MAX)
 	local compact = room ~= nil and need(n, false) > room + 0.01
 	if compact then
@@ -979,9 +1020,10 @@ function D.PaintSplit(s, sh)
 	end
 	s.compact = compact
 	layoutTiles(s, b, compact)
+	placeRank(s, b, compact and 182 or 206, rankLine, rankLines)
 	p.head:ClearAllPoints()
-	p.head:SetPoint("TOPLEFT", b, "TOPLEFT", 20, compact and -194 or -218)
-	local y = compact and 214 or 238
+	p.head:SetPoint("TOPLEFT", b, "TOPLEFT", 20, -((compact and 194 or 218) + rankH))
+	local y = (compact and 214 or 238) + rankH
 	for i = 1, n do
 		local x = rows[i]
 		local l = p.lines[i]
@@ -1083,7 +1125,7 @@ local function coverPills(sh)
 end
 
 D.screens.shift = function(parent)
-	local sh = T.Sheet(parent, 352, W.L["Shift complete"])
+	local sh = T.Sheet(parent, 376, W.L["Shift complete"])
 	local s = { frame = sh }
 	st.screens.shift = s
 	local b = sh.body
@@ -1102,6 +1144,9 @@ D.screens.shift = function(parent)
 		setShown(t, i <= 2 or adv())
 		s.tiles[i] = t
 	end
+	s.rank = T.Text(b, "sub", "muted", "LEFT", "regular")
+	s.rank:SetWidth(320)
+	s.rank.wuberMin = T.SIZE.sub
 	s.done = T.Pill(b, W.L["Nice"], "primary", 320, 44)
 	s.done:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 20, 14)
 	safeScript(s.done, "OnClick", function() sh:Close() end)

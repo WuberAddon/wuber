@@ -306,12 +306,12 @@ test("r8 driver: cut - closing takes the split before the engine clears it; no c
 	ok(s and s.frame.open, "the shift card")
 	ok(D.lastShift.cut and #D.lastShift.cut.rows == 3, "the split taken before the close")
 	ok(T.H.visible(s.split.head), "Fair split shows")
-	-- a shift with no casts or clicks counted: as before (352 high, no split)
+	-- a shift with no casts or clicks counted: no split, 352 + rank countdown line (24)
 	DR.Cut = function() return {}, nil end
 	D.ShiftEnded({ rides = 1, copper = 5000 })
 	s.update()
 	ok(not s.split.head:IsShown(), "no split")
-	eq(s.frame.card:GetHeight(), 352, "the 2.2 height")
+	eq(s.frame.card:GetHeight(), 376, "the shift height with rank countdown")
 	clean(w)
 end)
 

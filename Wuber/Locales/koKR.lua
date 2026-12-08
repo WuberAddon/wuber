@@ -4015,4 +4015,7 @@ L["Needs a Scroll of Liminal Passage off cooldown."] = "재사용 대기시간�
 -- L["the summoning spell"] = "소환 주문"
 -- L["would cost "] = "예상 요금 "
 
+-- L["%d more verified summon to %s"] = "%d more verified summon to %s"
+-- L["%d more verified summons to %s"] = "%d more verified summons to %s"
+
 end
