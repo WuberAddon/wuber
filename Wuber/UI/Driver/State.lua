@@ -417,7 +417,7 @@ function setOnline(on, waitCrew)
 		c.drive = on
 		if type(W.SetDriving) == "function" then call(W.SetDriving, on) else W.Fire("SETTINGS", "drive") end
 	end
-	W.Sound(on and "open" or "close")
+	if not (W.db and (W.db.driverSounds == "fares" or W.db.driverSounds == "off")) then W.Sound(on and "open" or "close") end
 	if on and not RaidMode() and D.Role() == "driver" and IsOpen() and not c.advertTipShown then
 		c.advertTipShown = true
 		toast(W.L["Tip: put the word Wuber in any advert you type yourself. Wuber players' addons hear it and find you."], "info")

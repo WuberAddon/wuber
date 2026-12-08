@@ -237,3 +237,68 @@ test("ui.settings.rows: E1-05 Driving labels fit even with +5% real-game text wi
 	eq(#bad, 0, table.concat(bad, "\n  "))
 	T.clean(w)
 end)
+
+-- (2.6.2 step 08b) Settings > Driving "Always / When riders wait / Only in Wuber" stays inside its card
+-- at the three sizes in English and all nine languages, with no truncated segment labels.
+test("ui.settings.rows: 2.6.2 08b drive.onScreen fits inside its card in all languages and sizes", function()
+	local locales = { "enUS", "deDE", "frFR", "esES", "esMX", "ptBR", "ruRU", "koKR", "zhCN", "zhTW" }
+	local scales = { 0.8, 1.0, 1.5 }
+	local bad = {}
+	for _, loc in ipairs(locales) do
+		local w = T.newWorld()
+		local d = T.driver(w, T.BOB, { locale = loc ~= "enUS" and loc or nil })
+		T.settle(w)
+		local Measure = d.W.Theme.MeasureText
+		for _, sc in ipairs(scales) do
+			d.W.db.winScale = sc
+			if d.W.UI.ApplyScale then d.W.UI.ApplyScale() end
+			local st = open(d, w, "driving")
+			local oseg = st.controls["drive.onScreen"]
+			local orow = oseg and oseg:GetParent()
+			if not (oseg and orow) then
+				bad[#bad + 1] = loc .. "@" .. sc .. ": missing drive.onScreen or row"
+			else
+				local orowR = orow:GetRight() or 0
+				local osegR = oseg:GetRight() or 0
+				if osegR > orowR - 4 then
+					bad[#bad + 1] = ("%s@%s: oseg right %.1f > card right %.1f"):format(loc, tostring(sc), osegR, orowR)
+				end
+				for i, b in ipairs(oseg.buttons or {}) do
+					local txt = b.label and b.label:GetText() or ""
+					local need = (Measure(txt, b.label.wuberPx or "sub", b.label.wuberWeight or "medium") or 0) * 1.05
+					local have = b.label and b.label:GetWidth() or 0
+					if have < need then
+						bad[#bad + 1] = ("%s@%s[%d] %q: lblW %.1f < need %.1f"):format(loc, tostring(sc), i, txt, have, need)
+					end
+					if (b:GetRight() or 0) > orowR - 4 then
+						bad[#bad + 1] = ("%s@%s[%d] %q: btn right %.1f > card right %.1f"):format(loc, tostring(sc), i, txt, b:GetRight() or 0, orowR)
+					end
+				end
+			end
+		end
+		T.clean(w)
+	end
+	eq(#bad, 0, "drive.onScreen overflow or cut:\n  " .. table.concat(bad, "\n  "))
+end)
+
+-- (2.6.2 08b fix round) When T.Segmented stacks above T.CORNER.round (32), s.bg switches from
+-- capsule mode to the T.NineSlice rounded rectangle instead of stretching semicircle endcaps.
+test("ui.settings.rows: 2.6.2 08b stacked T.Segmented switches bg out of capsule mode", function()
+	local w = T.newWorld()
+	local d = T.driver(w, T.BOB)
+	T.settle(w)
+	local Theme = d.W.Theme
+	local parent = d.env.CreateFrame("Frame", nil, d.env.UIParent)
+	parent:SetSize(400, 400)
+	local s = Theme.Segmented(parent, {
+		{ value = "a", label = "First very long option" },
+		{ value = "b", label = "Second very long option" },
+		{ value = "c", label = "Third very long option" },
+	}, "a", nil, 120, 30, { byLabel = true, stackIfTight = true })
+	ok(s:GetHeight() > Theme.CORNER.round, "expected stacked height > " .. tostring(Theme.CORNER.round) .. ", got " .. tostring(s:GetHeight()))
+	eq(s.bg.capsule, false, "s.bg should leave capsule mode when stacked above CORNER.round")
+	ok(s.bg.rect ~= nil, "s.bg.rect (NineSlice) should be created")
+	eq(s.bg.parts[1]:IsShown(), false, "capsule endcap texture should be hidden")
+	eq(s.bg.rect.parts.TL:IsShown(), true, "NineSlice rounded rect should be shown")
+	T.clean(w)
+end)
