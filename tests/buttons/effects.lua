@@ -117,6 +117,10 @@ G.rider3 = {
 	{ id = "[circle] <Button> @Sheets.lua", action = "click", on = "sheet_gf_list", expect = "changed" },
 	-- (2.6.0) the Trophy shelf: its button on the Milestones card opens it (the shelf closes when the Trips page hides)
 	{ id = "[circle] <Button> @Trips.lua", action = "click", on = "trips", expect = "changed" },
+	-- (2.6.2 09c) First fare! card (reuses rankCard frame)
+	{ id = "[circle] <Button> @Moments.lua", action = "click", on = "first_fare_card", expect = "changed" },
+	{ id = "Tell the guild <Button> @Moments.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
+	{ id = "My advert line <Button> @Build.lua", action = "click", on = "first_fare_card", expect = "changed" },
 }
 G.rider4 = {
 	{ id = "(no label) Secure.lua <Button> @Secure.lua", skip = "protected (secure) button: a click runs a secure action or macro in the game, so it is never clicked here" },
