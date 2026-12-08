@@ -22,6 +22,8 @@ WuberLabBarSteps = {
 		-- [03]
 		{ k = "s", n = 31, t = "Needs a second account riding. On your Warlock, open a shift, summon that rider and take their payment. Click the big button again: the rider stays in the group." },
 		{ k = "s", n = 32, t = "Needs a full group and one more rider asking (a third account, or the Lab's pretend rider): the next click says \"Make room\" and removes one finished rider; the waiting rider is invited a moment later." },
+		{ k = "s", n = 33, t = "On your Warlock with one rider still listed: click Close. Choose \"Last ride\". The console says \"Last ride\"; finish that rider (they need not leave the group): the shift closes by itself and the Shift complete card shows." },
+		{ k = "s", n = 34, t = "Needs a second account with Wuber riding. While Last ride runs, that account asks for a ride: it is declined as busy, and the driver shows as busy, not open." },
 		{ k = "h", t = "Riding: leaving the driver's group" },
 		-- [04]
 		{ k = "s", n = 41, t = "Open Settings: \"Leave the driver's group after I pay\" is on, and \"List me in Wuber's starter list\" says your name ships in the next Wuber release." },

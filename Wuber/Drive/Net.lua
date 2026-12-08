@@ -240,7 +240,7 @@ function DR.NetBeacon()
 	-- the driver by itself (away, on a flight, in an instance): nobody is invited then, so riders see paused
 	if call("IsPaused") or call("CanInvite") == false or crewShort or call("AutoPauseReason") ~= nil then
 		state = "paused"
-	elseif call("Busy") or parked then
+	elseif call("Busy") or parked or call("LastRide") == true then
 		state = "busy"
 	end
 	local c = charDB()
@@ -538,8 +538,8 @@ local function onRequest(ride)
 		decline(ride, buyer, "closed")
 		return
 	end
-	if call("CanInvite") == false then
-		decline(ride, buyer, "busy") -- nobody here can invite them now
+	if call("CanInvite") == false or call("LastRide") == true then
+		decline(ride, buyer, "busy") -- nobody here can invite them now, or Last ride
 		return
 	end
 	-- only for where we summon to, as riders see it (several stations: any open one)
