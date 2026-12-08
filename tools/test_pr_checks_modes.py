@@ -203,6 +203,8 @@ class NoPlain(unittest.TestCase):
     commit = Modes.commit
 
     def gate(self, changed, *extra):
+        # the guard file is there but is not one of the branch's changes (an untracked tests/surface* file would be)
+        put(self.tmp, ".git/info/exclude", "tests/surface-guard.lua\n")
         self.reset()
         self.commit(changed)
         calls = os.path.join(self.tmp, "tools", "qc-calls.txt")
