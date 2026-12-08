@@ -3924,6 +3924,8 @@ L["Hop with Scroll (%s)"] = "Прыгнуть свитком (%s)"
 L["Needs both of you resting in an inn or city."] = "Вы оба должны отдыхать в таверне или городе."
 L["Needs a Scroll of Liminal Passage off cooldown."] = "Нужен готовый Свиток пограничного перехода."
 
+-- L["%.1f from %d rides"] = "%.1f from %d rides"
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (там пока недостаточно людей, чтобы кликнуть по порталу)."
 -- L[" (where you stand)"] = " (где вы стоите)"
@@ -4084,6 +4086,5 @@ L["Needs a Scroll of Liminal Passage off cooldown."] = "Нужен готовы�
 -- L["the summoning spell"] = "заклинание призыва"
 -- L["would cost "] = "обошелся бы в "
 
--- L["%.1f from %d rides"] = "%.1f from %d rides"
 
 end

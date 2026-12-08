@@ -3856,6 +3856,8 @@ L["Hop with Scroll (%s)"] = "Saltar con pergamino (%s)"
 L["Needs both of you resting in an inn or city."] = "Ambos debéis estar descansando en una posada o ciudad."
 L["Needs a Scroll of Liminal Passage off cooldown."] = "Necesita un Pergamino de paso liminal sin reutilización."
 
+-- L["%.1f from %d rides"] = "%.1f from %d rides"
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (aún no hay suficiente gente allí para hacer clic en el portal)."
 -- L[" (where you stand)"] = " (donde estás)"
@@ -4017,6 +4019,5 @@ L["Needs a Scroll of Liminal Passage off cooldown."] = "Necesita un Pergamino de
 -- L["the summoning spell"] = "el hechizo de invocación"
 -- L["would cost "] = "costaría "
 
--- L["%.1f from %d rides"] = "%.1f from %d rides"
 
 end

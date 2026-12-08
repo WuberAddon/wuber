@@ -3856,6 +3856,8 @@ L["Hop with Scroll (%s)"] = "Sauter (%s)"
 L["Needs both of you resting in an inn or city."] = "Vous devez être tous deux au repos en auberge ou capitale."
 L["Needs a Scroll of Liminal Passage off cooldown."] = "Nécessite un Parchemin de passage liminal disponible."
 
+-- L["%.1f from %d rides"] = "%.1f from %d rides"
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (pas encore assez de monde là-bas pour cliquer sur le portail)."
 -- L[" (where you stand)"] = " (là où vous êtes)"
@@ -4015,6 +4017,5 @@ L["Needs a Scroll of Liminal Passage off cooldown."] = "Nécessite un Parchemin 
 -- L["the summoning spell"] = "le sort d'invocation"
 -- L["would cost "] = "coûterait "
 
--- L["%.1f from %d rides"] = "%.1f from %d rides"
 
 end

@@ -3856,6 +3856,8 @@ L["Hop with Scroll (%s)"] = "두루마리로 이동 (%s)"
 L["Needs both of you resting in an inn or city."] = "두 사람 모두 여관이나 대도시에서 휴식 중이어야 합니다."
 L["Needs a Scroll of Liminal Passage off cooldown."] = "재사용 대기시간이 아닌 경계 이동의 두루마리가 필요합니다."
 
+-- L["%.1f from %d rides"] = "%.1f from %d rides"
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (그곳에 차원문을 클릭할 사람이 아직 부족합니다)."
 -- L[" (where you stand)"] = " (지금 서 있는 곳)"
@@ -4015,6 +4017,5 @@ L["Needs a Scroll of Liminal Passage off cooldown."] = "재사용 대기시간�
 -- L["the summoning spell"] = "소환 주문"
 -- L["would cost "] = "예상 요금 "
 
--- L["%.1f from %d rides"] = "%.1f from %d rides"
 
 end

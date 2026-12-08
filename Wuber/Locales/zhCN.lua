@@ -3856,6 +3856,8 @@ L["Hop with Scroll (%s)"] = "使用卷轴跳转（%s）"
 L["Needs both of you resting in an inn or city."] = "需要双方都在旅馆或主城休息。"
 L["Needs a Scroll of Liminal Passage off cooldown."] = "需要冷却完毕的界限通道卷轴。"
 
+-- L["%.1f from %d rides"] = "%.1f from %d rides"
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " （那里还没有足够的人来点击传送门）。"
 -- L[" (where you stand)"] = " （你所站的位置）"
@@ -4015,6 +4017,5 @@ L["Needs a Scroll of Liminal Passage off cooldown."] = "需要冷却完毕的界
 -- L["the summoning spell"] = "召唤法术"
 -- L["would cost "] = "飞到这里本来要花 "
 
--- L["%.1f from %d rides"] = "%.1f from %d rides"
 
 end
