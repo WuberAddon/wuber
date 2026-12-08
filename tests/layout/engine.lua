@@ -809,13 +809,14 @@ function E.check(c, opts)
 		end
 	end
 	for _, h in ipairs(E.sheetEdge(c, texts, boxes, ch)) do out[#out + 1] = h end
-	-- the word rule: the words of what shows (the phone's clock is not counted); run.lua knows the budget
-	local clock = type(c.W) == "table" and type(c.W.UI) == "table" and c.W.UI.state and c.W.UI.state.phone
-	clock = type(clock) == "table" and clock.clock or nil
+	-- the word rule: the words of what shows (the phone's clock and minimap badge count are not counted); run.lua knows the budget
+	local uiState = type(c.W) == "table" and type(c.W.UI) == "table" and c.W.UI.state or nil
+	local clock = type(uiState) == "table" and type(uiState.phone) == "table" and uiState.phone.clock or nil
+	local badgeCount = type(uiState) == "table" and type(uiState.minimap) == "table" and uiState.minimap.count or nil
 	local words = 0
 	local fonts = {}
 	for _, t in ipairs(shown) do
-		if t.obj ~= clock then words = words + E.countWords(t.text) end
+		if t.obj ~= clock and t.obj ~= badgeCount then words = words + E.countWords(t.text) end
 		-- the type rule (tests/layout/type.lua): the font each shown text is drawn in
 		local f = S[t.obj].font
 		fonts[#fonts + 1] = { text = t.text, path = f and f.path, size = f and f.size }

@@ -26,6 +26,9 @@ WuberLabBarSteps = {
 		-- [05]
 		{ k = "h", t = "Minimap button and driver tooltip" },
 		-- [06]
+		{ k = "s", n = 61, t = "Any character, Wuber window closed, with at least one driver open: hover the minimap button. It names how many are open and the two best places for you." },
+		{ k = "s", n = 62, t = "Needs a driver open to your usual place or one you watch (the bell): the minimap button shows a small number." },
+		{ k = "s", n = 63, t = "Needs a second account driving. Book a ride and close the Wuber window. When the portal is up, the minimap button pulses magenta (or shows the mark the maintainer chose). Open the window: it stops." },
 		{ k = "h", t = "Driving: a smaller pause line" },
 		-- [07]
 		{ k = "h", t = "Driving: crew on call" },
