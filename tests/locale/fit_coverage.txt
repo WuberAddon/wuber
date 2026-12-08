@@ -2,7 +2,7 @@
 # drawn in the layout sweep, not in a slot and not only used by a self-sizing kind (tooltip, chat line, paragraph, row).
 # The test fails when the count rises. Lower it when it falls. "drawn" lines: the keys the English sweep drew (written by
 # WUBER_FIT_LABELS=<a layout-check --collect-labels file> lua5.1 tests/run.lua "text fit coverage"). 3655 keys in all.
-count	1815
+count	1813
 drawn	%d Mage delivering
 drawn	%d Mages delivering
 drawn	%d Warlock
@@ -68,6 +68,7 @@ drawn	%s joined
 drawn	%s left of %s
 drawn	%s min
 drawn	%s more to %s
+drawn	%s new places
 drawn	%s of %s
 drawn	%s offers %s
 drawn	%s offers a raincheck
@@ -109,7 +110,7 @@ drawn	A Warlock friend
 drawn	A bounty is a wish, not a payment. You still pay the driver's fare.
 drawn	A card with your last week, on your first login each Monday.
 drawn	A character on another account.
-drawn	A few seconds after you've paid.
+drawn	A few seconds after your payment has gone through.
 drawn	A new flat look for every badge, title and medal, and a Trophy shelf on Trips that shows how to earn the ones you don't have yet.
 drawn	A note with a Ride button when a favourite starts driving.
 drawn	A short hint on the Ride tab.
@@ -280,7 +281,7 @@ drawn	Keep this window open to summon. The big button is set to show only in Wub
 drawn	Key for the big button
 drawn	Leave group
 drawn	Leave it empty to use where you stand.
-drawn	Leave the group after the ride
+drawn	Leave the driver's group after I pay
 drawn	Left before the summon
 drawn	List me in the Group Finder
 drawn	List players who offer a summon in public chat. They are not Wuber drivers.
@@ -559,7 +560,7 @@ drawn	What's new in Wuber 2.6
 drawn	When riders wait
 drawn	Where I stand
 drawn	Where to get Wuber
-drawn	While you are open as a driver, every Wuber user on your realm and faction can see: your character's name and service name, that you are online, the place you stand in and where on its map, your price, whether you are free, busy or paused, how many are waiting and whether your group is full, who summons for you when that is another character, your PvP danger warning while there is one, your badge, your average summon time and summon count, your note, and which Wuber version you use. While you are closed, your Wuber sends nothing about you. Riders who heard you in the last 14 days remember your name and the place you were at, so they can ask you again. Their Wuber also passes your name to other Wuber users so those can ask whether you are open (they see you only if you answer): for 30 minutes after it last heard you and, unless you turn off "List me in Wuber's starter list", for 24 hours (a Wuber founder's for 30 days). That switch also keeps the place (never your name) out of "Seen in the last 48 hours" on their screen.
+drawn	While you are open as a driver, every Wuber user on your realm and faction can see: your character's name and service name, that you are online, the place you stand in and where on its map, your price, whether you are free, busy or paused, how many are waiting and whether your group is full, who summons for you when that is another character, your PvP danger warning while there is one, your badge, your average summon time and summon count, your note, which Wuber version you use, and, with List me on, your name in the next release's starter list. While you are closed, your Wuber sends nothing about you. Riders who heard you in the last 14 days remember your name and the place you were at, so they can ask you again. Their Wuber also passes your name to other Wuber users so those can ask whether you are open (they see you only if you answer): for 30 minutes after it last heard you and, unless you turn off "List me in Wuber's starter list", for 24 hours (a Wuber founder's for 30 days). That switch also keeps the place (never your name) out of "Seen in the last 48 hours" on their screen.
 drawn	Whisper %s
 drawn	Whisper word: %s · or the Wuber app
 drawn	Whispers and Wuber app requests.

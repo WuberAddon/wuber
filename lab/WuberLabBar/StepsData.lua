@@ -22,6 +22,8 @@ WuberLabBarSteps = {
 		-- [03]
 		{ k = "h", t = "Riding: leaving the driver's group" },
 		-- [04]
+		{ k = "s", n = 41, t = "Open Settings: \"Leave the driver's group after I pay\" is on, and \"List me in Wuber's starter list\" says your name ships in the next Wuber release." },
+		{ k = "s", n = 44, t = "Take a ride and pay: a few seconds later Wuber leaves the driver's group for you. Only if you can: join a friend's group first; after paying, Wuber does NOT leave it." },
 		{ k = "h", t = "Your earnings and titles" },
 		-- [05]
 		{ k = "h", t = "Minimap button and driver tooltip" },
