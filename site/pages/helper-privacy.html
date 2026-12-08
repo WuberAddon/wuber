@@ -1,0 +1,75 @@
+<!--meta {"path":"privacy/helper/","title":"The Wuber Helper: what it reads, sends and keeps","description":"What the optional Wuber Helper reads on your PC, the four things it sends, what the list keeps on Cloudflare, and five ways to leave.","crumb":"Wuber Helper","crumbs":[["Privacy","privacy/"]],"schema":[]}-->
+<header class="page-head"><div class="wrap narrow">{{crumbs}}<p class="eyebrow">Privacy · Wuber Helper</p><h1>The Wuber Helper: what it reads, sends and keeps</h1><p class="lede">The Wuber Helper is a separate, optional program you choose to install. The Wuber addon itself still has no server and sends nothing outside the game.</p></div></header>
+<div class="wrap narrow prose">
+<h2 id="reads">What it reads</h2>
+<p>The Helper reads only Wuber's saved-variables file on your PC. It reads that file as plain text and never runs it.</p>
+<p>From that file it takes only your characters' names, their "List me" switches, your realm type, and the drivers your Wuber heard. It never reads the game's memory, screen or network.</p>
+
+<h2 id="sends">What it sends</h2>
+<p>When your saved file changes, the Helper sends four things only:</p>
+<ul>
+<li>Your ticked characters: each character's name, realm type, faction and role.</li>
+<li>Your unticked characters: each unticked character's name, realm type and faction, only so the list can take them off (until the service confirms they are off).</li>
+<li>Drivers your Wuber heard who are already on the list: their name and when they were last heard open. Sightings of players who are not on the list are discarded on your PC before anything leaves.</li>
+<li>A random install number made once at install, so the service can tell one install from another, limit floods and remove every name that install added.</li>
+</ul>
+
+<h2 id="never">Never sent</h2>
+<p>Gold and earnings, rides, prices, chat, customer notes, block lists, favourites, hidden drivers, your account name, players who are not on the list, and anything from another addon never leave your PC.</p>
+
+<h2 id="public">What anyone can see</h2>
+<p>The 16 list files (one per realm type and faction) are public. Anyone can read them: they hold each listed character's name, role, when they were last heard open, and their place.</p>
+
+<h2 id="keeps">What the service keeps privately</h2>
+<p>Privately, the service keeps the day each name was last confirmed, your install number scrambled with a salted SHA-256 hash (never the number itself, plus daily send and sighting counts cleared after the day ends), and removals (name, realm type, when, and why).</p>
+<p>No e-mail, no account, no password and no network address are kept in the service database or logs (the website form's rate limit uses only an in-memory salted hash). The host keeps its usual short technical logs.</p>
+
+<h2 id="timing">How long a change takes</h2>
+<p>The next list is built within 15 minutes, and copies may be cached for up to 5 minutes more (about 20 minutes in all). Other PCs drop removed names at their next login or <code>/reload</code>.</p>
+<p>Copies inside addon downloads already made stay until the next addon release.</p>
+<div class="callout"><p>Names not confirmed by a Helper for <strong>30 days</strong> are deleted automatically.</p></div>
+
+<h2 id="where">Where it lives</h2>
+<p>The list service runs on Cloudflare's servers. Cloudflare keeps its usual short technical logs under <a href="https://www.cloudflare.com/privacypolicy/" rel="noopener">Cloudflare's privacy policy</a>.</p>
+
+<h2 id="leave">Five ways to take your names off</h2>
+<ol>
+<li>Untick a character in the Helper, or press "Take all my names off". That is sent at once.</li>
+<li>Turn off "List me" in the game. Every Wuber that hears your beacon drops your name on the spot, and the Helper removes it at your next logout or <code>/reload</code>.</li>
+<li>Use the <a href="#takeoff">Take me off form</a> below with your character's name and realm type. No proof is asked, and it works on both factions of that realm type.</li>
+<li>Uninstall the Helper. The uninstaller offers to take your names off first; if you skip that, any name not confirmed for 30 days falls off by itself.</li>
+<li>Ask the maintainer on <a href="{{discord}}" rel="noopener">Discord</a>.</li>
+</ol>
+
+<h2 id="takeoff">Take me off</h2>
+<div class="tool">
+<form id="takeoff-form" novalidate>
+<div class="tool-grid">
+<label>Character name<input type="text" name="name" maxlength="40" autocomplete="off" required placeholder="Mia Farwalker"></label>
+<label>Realm type<select name="realm">
+<option value="EU-PvE">EU PvE</option>
+<option value="EU-PvP">EU PvP</option>
+<option value="EU-RP">EU RP</option>
+<option value="EU-HC">EU Hardcore</option>
+<option value="US-PvE">US PvE</option>
+<option value="US-PvP">US PvP</option>
+<option value="US-RP">US RP</option>
+<option value="US-HC">US Hardcore</option>
+</select></label>
+</div>
+<p style="margin-top:16px"><button class="btn btn-gold" type="submit">Take me off</button></p>
+<p id="takeoff-result" role="status" aria-live="polite"></p>
+<p class="muted">Works on both factions of that realm type. Limited to about 20 tries an hour.</p>
+<noscript><p class="muted">This form needs scripts turned on in your browser. Without scripts, you can still use any of the other ways above.</p></noscript>
+</form>
+</div>
+
+<h2 id="removal">What removal means</h2>
+<p>When a name is removed, it is deleted from the service, not hidden.</p>
+<p>A name taken off on the website stays off until you tick it again in the Helper that first listed it (the Helper unticks it for you). A name the Wuber team took off stays off for good.</p>
+<p>At every moment, the in-game "List me" switch wins: Wuber never shows a driver whose own Wuber says "not listed".</p>
+
+<h2 id="source">Source code</h2>
+<p>The Wuber Helper and its list service are open source on <a href="https://github.com/WuberAddon/wuber-helper" rel="noopener">GitHub</a>, so anyone can check all of this.</p>
+</div>
+<script src="{{root}}assets/helper/takeoff.js" defer></script>
