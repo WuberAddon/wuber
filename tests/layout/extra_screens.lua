@@ -861,6 +861,28 @@ function X.install(L, W)
 			end
 		end
 	end
+	do
+		local base
+		for _, s in ipairs(L.PHOTO_SCREENS) do if s.id == "console_open" then base = s end end
+		if base and type(base.run) == "function" then
+			for _, count in ipairs({ 1, 2 }) do
+				local id = count == 1 and "console_last_ride_one" or "console_last_ride"
+				L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = { id = id, side = "driver", unfold = true,
+					title = "Driver console: Last ride status strip (" .. count .. " to go)",
+					run = function(w)
+						local dr = w.Drive
+						if type(dr) ~= "table" then return "no W.Drive" end
+						shotStub(dr, "LastRide", function() return true end)
+						shotStub(dr, "UnfinishedCount", function() return count end)
+						local r = base.run(w)
+						if r ~= true then return r end
+						if w.Driver and w.Driver.RefreshNow then w.Driver.RefreshNow() end
+						return true
+					end }
+				added[#added + 1] = id
+			end
+		end
+	end
 	-- (round 47 lead) NEW SCENES GO ABOVE THIS LINE, each as its own do ... end block. The pay_part block below stays LAST.
 	-- (round 46 lead) LAST on purpose: this scene leaves a ride under way, and a scene after it that needs none
 	-- (the tip card) would be skipped

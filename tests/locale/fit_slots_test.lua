@@ -522,7 +522,7 @@ local function allKeys()
 end
 
 -- self-sizing: every use of the key in Wuber/ is a tooltip, a chat line, a paragraph or a row
-local SELF = { "Tip", "Tooltip", "AddLine", "AddDoubleLine", "Print", "print", "Chat", "Whisper", "Say", "Para", "Lines%(", "Row", "row", "Toast", "toast", "Lf%(" }
+local SELF = { "Tip", "Tooltip", "AddLine", "AddDoubleLine", "Print", "print", "Chat", "Whisper", "Say", "Para", "Lines%(", "Row", "row", "Toast", "toast", "Lf%(", "button[123]%s*=" }
 local function selfSizing()
 	local uses = {}
 	for _, rel in ipairs(wuberFiles()) do

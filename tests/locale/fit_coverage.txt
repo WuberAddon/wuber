@@ -1,7 +1,7 @@
 # The text fit gate's coverage ratchet (tests/locale/fit_slots_test.lua): the number of keys of the language files that are not
 # drawn in the layout sweep, not in a slot and not only used by a self-sizing kind (tooltip, chat line, paragraph, row).
 # The test fails when the count rises. Lower it when it falls. "drawn" lines: the keys the English sweep drew (written by
-# WUBER_FIT_LABELS=<a layout-check --collect-labels file> lua5.1 tests/run.lua "text fit coverage"). 3655 keys in all.
+# WUBER_FIT_LABELS=<a layout-check --collect-labels file> lua5.1 tests/run.lua "text fit coverage"). 3697 keys in all.
 count	1813
 drawn	%d Mage delivering
 drawn	%d Mages delivering
@@ -12,6 +12,7 @@ drawn	%d clicks
 drawn	%d customers
 drawn	%d driver
 drawn	%d drivers
+drawn	%d drivers open now
 drawn	%d h
 drawn	%d helpers
 drawn	%d in progress
@@ -218,6 +219,7 @@ drawn	Drivers: Wuber adds the [Wuber] tag to your advert for you. Other players'
 drawn	Drivers: while a clicker relogs, Wuber says whom you are waiting for, and driving goes on by itself once they are back online.
 drawn	Drivers: you can close the Wuber window while you host. The big button stays on screen.
 drawn	Driving
+drawn	Driving: %s · %s · %s today
 drawn	Each ruleset is its own world. You only see your own.
 drawn	Each window says yes once.
 drawn	Earnings
@@ -279,10 +281,13 @@ drawn	Just you
 drawn	Kalimdor
 drawn	Keep this window open to summon. The big button is set to show only in Wuber.
 drawn	Key for the big button
+drawn	Last ride: %d rider to go
+drawn	Last ride: %d riders to go
 drawn	Leave group
 drawn	Leave it empty to use where you stand.
 drawn	Leave the driver's group after I pay
 drawn	Left before the summon
+drawn	Left-click: open or close. Right-click: your driver console. Shift-right-click: pause or resume driving. Drag: move.
 drawn	List me in the Group Finder
 drawn	List players who offer a summon in public chat. They are not Wuber drivers.
 drawn	Lock the big button
@@ -459,7 +464,6 @@ drawn	Sounds
 drawn	Spent %s
 drawn	Start
 drawn	Stay put
-drawn	Stop
 drawn	Stronger
 drawn	Summon
 drawn	Summon %s
