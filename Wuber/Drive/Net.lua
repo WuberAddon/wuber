@@ -243,9 +243,6 @@ function DR.NetBeacon()
 	elseif call("Busy") or parked then
 		state = "busy"
 	end
-	local maxGroup = tonumber(call("MaxGroup")) or tonumber(opts().maxGroup) or 5
-	if maxGroup < 3 then maxGroup = 5 end
-	local size = tonumber(call("GroupSize")) or 1
 	local c = charDB()
 	-- "Summoned by Bea" on the rider's card when the runner is not the one who summons
 	local summoner
@@ -264,7 +261,7 @@ function DR.NetBeacon()
 	local rank = tonumber(call("RankCount")) or 0
 	return {
 		dest = wuberDest(destHere()), price = myPrice(), service = c.service,
-		state = state, team = teamHere(), seats = math.max(0, maxGroup - size),
+		state = state, team = teamHere(), seats = tonumber(call("FreeSeats")) or 0,
 		queue = math.min(40, count("queued")), summoner = summoner, only = only,
 		danger = level > 0 and level or nil, dangerSecs = level > 0 and math.floor(tonumber(secs) or 0) or nil,
 		showPass = W.PassphraseOn() or nil, -- round 9: D field 19
@@ -666,6 +663,7 @@ local function onRating(rideId, buyer, stars)
 	stars = math.floor(stars)
 	if stars < 1 or stars > 5 then return end
 	NET.rated[rideId] = true
+	DR.LogRating(rideId, buyer, stars)
 	W.Print(W.Plural(stars, "%2$s rated the ride %1$d star.", "%2$s rated the ride %1$d stars.", W.CleanName(buyer) or buyer))
 end
 
