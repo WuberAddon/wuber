@@ -182,6 +182,8 @@ local function heardBeacon(addr, name, key, f, proto, via, viaComm)
 	d.rank = (rank and rank >= 1 and rank <= 99999) and rank or nil
 	-- Build A of the driver list: field 23 = the driver's note (opt-in; absent, an older driver: none)
 	if Mod.noteHeard then W.Safe("note", Mod.noteHeard, d, f) else d.note = nil end
+	-- 2.6.2: field 24 "1" = this driver is open with their crew on call (absent, an older driver: off)
+	d.onCall = f[24] == "1" or nil
 	d.ruleset = W.RulesetOf(d.realm) or W.Ruleset()
 	if d.ver then
 		fb.direct[key] = { name = name, at = d.heard }
@@ -416,6 +418,7 @@ local function normaliseBeacon(b)
 		state = STATES[state or ""] and state or "open",
 		team = clamp(localInt(pick(b, "team", 8)) or 1, 1, 3),
 		seats = clamp(localInt(pick(b, "seats", 9)) or 0, 0, 40),
+		onCall = b.onCall == true or nil,
 	}
 end
 
@@ -450,7 +453,8 @@ local beaconedPrices = {} -- price -> when last beaconed
 
 local function signature(b) -- position alone is not a change (a queue change is, within the 5 s gap)
 	return table.concat({ b.dest, tostring(b.mapID), b.price, b.service, b.state, b.team, b.seats,
-		b.badge or "", tostring(b.queue), b.unlisted and "u" or "", b.summoner or "", b.danger or 0, b.showPass and "s" or "" }, "|")
+		b.badge or "", tostring(b.queue), b.unlisted and "u" or "", b.summoner or "", b.danger or 0, b.showPass and "s" or "",
+		b.onCall and "c" or "" }, "|")
 	-- (2.4) the verified count (b.rank) is not part of it, like the average summon time: a new count rides the next
 	-- regular beacon, it never sends one of its own
 end
@@ -502,8 +506,9 @@ local function beaconArgs(b)
 		b.showPass and "1" or nil, (W.EmblemFlag and W.EmblemFlag()) or nil, b.avgSummon, b.rank }
 	local note = Mod.noteWire and Mod.noteWire() or nil
 	if type(note) == "string" and note ~= "" then tail[7] = note end
+	if b.onCall then tail[8] = "1" end
 	local last = 16
-	for i = 1, 7 do if tail[i] ~= nil then last = 16 + i end end
+	for i = 1, 8 do if tail[i] ~= nil then last = 16 + i end end
 	Mod.noteFull = nil
 	if tail[7] ~= nil then
 		-- the D with the note must fit in 250 bytes (AGENTS.md): else the note stays out of this beacon, every other field whole
@@ -511,10 +516,11 @@ local function beaconArgs(b)
 		for i = 1, 16 do size = size + 1 + #tostring(t[i] == nil and "" or t[i]) end
 		for i = 1, 6 do size = size + 1 + #tostring(tail[i] == nil and "" or tail[i]) end
 		size = size + 1 + #tail[7]
+		if tail[8] ~= nil then size = size + 1 + #tail[8] end
 		if size > 250 then
 			tail[7], Mod.noteFull = nil, true
 			last = 16
-			for i = 1, 6 do if tail[i] ~= nil then last = 16 + i end end
+			for i = 1, 8 do if tail[i] ~= nil then last = 16 + i end end
 		end
 	end
 	for i = 17, last do

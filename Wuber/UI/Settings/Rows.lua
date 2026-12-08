@@ -1186,6 +1186,48 @@ local function buildDriving(drive, dy)
 		W.L["For power users: stay open and take riders while your clickers are logged out. Log them in when a rider is waiting; nothing is summoned until enough of them can click."],
 		function() return dopts().clickersOffline == true end,
 		function(on) setOpt("clickersOffline", on) end)
+	-- (2.6.2) "Open with my crew on call": off by default, needs at least 2 saved Crew members
+	local function hasTwoSavedCrew()
+		local dr = DR()
+		if type(dr) ~= "table" or type(dr.Crew) ~= "function" then return false end
+		local n = 0
+		for _, m in ipairs(dr.Crew()) do
+			if not m.me then n = n + 1 end
+		end
+		return n >= ((dr.CREW_NEED or 3) - 1)
+	end
+	local onCallLabel = W.L["Open with my crew on call"]
+	local onCallTip = W.L["For when your clickers are friends nearby. Riders see you as busy until two clickers are in your group."]
+	local onCallNeedTip = W.L["Save two crew members in Crew first."]
+	local onCallRow
+	local function syncCrewOnCallRow()
+		local sw = st.controls and st.controls["drive.crewOnCall"]
+		if not sw then return end
+		local okCrew = hasTwoSavedCrew()
+		local on = dopts().crewOnCall == true
+		if sw.on ~= on then sw:SetOn(on) end
+		sw.disabled = not okCrew
+		Try(sw, "EnableMouse", okCrew)
+		local r = sw.row or sw:GetParent()
+		if r then Try(r, "SetAlpha", okCrew and 1 or 0.4) end
+	end
+	dy, onCallRow = toggleRow(drive, dy, "drive.crewOnCall", onCallLabel, "", onCallTip,
+		function() return dopts().crewOnCall == true end,
+		function(on)
+			if not hasTwoSavedCrew() then return end
+			setOpt("crewOnCall", on)
+		end)
+	local onCallTipFn = function() return hasTwoSavedCrew() and onCallTip or onCallNeedTip end
+	T.Tip(onCallRow, onCallLabel, onCallTipFn)
+	T.Tip(onCallRow and onCallRow.switch, onCallLabel, onCallTipFn)
+	syncCrewOnCallRow()
+	if not st.crewOnCallHooked then
+		st.crewOnCallHooked = true
+		W.Listen("DRIVE_CREW", syncCrewOnCallRow)
+		W.Listen("SETTINGS", function(key)
+			if key == "drive.crewOnCall" then syncCrewOnCallRow() end
+		end)
+	end
 	local cr
 	local watchTip = W.L["The public channels Wuber reads for riders. Usually: services, trade, lookingforgroup, world, general."]
 	local adTip = W.L["Where your adverts go, in turn: the one posted to longest ago first. Usually services, trade, lookingforgroup."]

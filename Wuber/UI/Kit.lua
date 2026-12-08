@@ -218,6 +218,7 @@ local function driverView(d)
 		team = team, seats = N(d.seats), heard = N(d.heard), mapID = N(d.mapID), x = x, y = y,
 		badge = S(d.badge), queue = queue, creator = creator, raw = d, avgSummon = avg and math.floor(avg) or nil,
 		rank = rank and math.floor(rank) or nil,
+		onCall = W.Plain(d.onCall) == true or nil,
 		-- the Warlock who casts, when the one riders talk to isn't one
 		summoner = (S(d.summoner) and W.Key(S(d.summoner)) ~= key) and W.Short(S(d.summoner)) or nil,
 	}

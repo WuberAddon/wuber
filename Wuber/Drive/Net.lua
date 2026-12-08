@@ -267,6 +267,7 @@ function DR.NetBeacon()
 		showPass = W.PassphraseOn() or nil, -- round 9: D field 19
 		avgSummon = (call("SummonAvg")), -- FEAT-01: D field 21, the usual (2.6.0: median) summon of 3+ whole rides (nil: not sent)
 		rank = rank >= 1 and math.floor(rank) or nil, -- 2.4: D field 22, verified summons (nil when 0)
+		onCall = call("CrewOnCall") == true or nil, -- 2.6.2: D field 24, "Open with my crew on call"
 	}
 end
 
@@ -282,7 +283,7 @@ local function signature()
 	local peers = 0
 	for _ in pairs(type(b.only) == "table" and b.only or {}) do peers = peers + 1 end
 	return table.concat({ tostring(b.dest), tostring(b.price), tostring(b.service), b.state, b.team, b.seats, b.queue,
-		tostring(b.summoner), b.only and ("p" .. peers) or "", b.danger or "", b.showPass and "s" or "" }, "~") -- (2.4) not b.rank: a new count waits for the next regular beacon
+		tostring(b.summoner), b.only and ("p" .. peers) or "", b.danger or "", b.showPass and "s" or "", b.onCall and "c" or "" }, "~") -- (2.4) not b.rank: a new count waits for the next regular beacon
 end
 
 -- A change riders should hear about now (Net keeps beacons 5 s apart by itself).
