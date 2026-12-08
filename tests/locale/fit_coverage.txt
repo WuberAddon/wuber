@@ -6,6 +6,8 @@ count	1823
 drawn	%d Mage delivering
 drawn	%d Mages delivering
 drawn	%d Warlock
+drawn	%d Wuber player checked for drivers
+drawn	%d Wuber players checked for drivers
 drawn	%d casts
 drawn	%d click
 drawn	%d clicks
@@ -19,14 +21,15 @@ drawn	%d in progress
 drawn	%d min
 drawn	%d min ago
 drawn	%d more listings mention Wuber: open the Group Finder
+drawn	%d more verified summons to %s
 drawn	%d of them to %s
 drawn	%d player
 drawn	%d raiders want a summon
 drawn	%d ride
-drawn	%d rider looking for a ride
+drawn	%d rider asked for a summon in the last 10 minutes
 drawn	%d riders
 drawn	%d riders asked
-drawn	%d riders looking for a ride
+drawn	%d riders asked for a summon in the last 10 minutes
 drawn	%d riders want %s
 drawn	%d rides
 drawn	%d sec
@@ -199,7 +202,9 @@ drawn	Dan Rider
 drawn	Day Saver
 drawn	Daylight
 drawn	Decline
+drawn	Deliver as a Mage
 drawn	Delivering: on
+drawn	Details
 drawn	Dismiss
 drawn	Distances (time saved, map pins)
 drawn	Don't pay this trade: pay %s.
@@ -430,7 +435,6 @@ drawn	Search places (Undercity, Ratchet...)
 drawn	Search settings
 drawn	Search the Group Finder
 drawn	See my week
-drawn	See what it takes
 drawn	See what your game supports.
 drawn	See what's new
 drawn	Select all
@@ -499,6 +503,7 @@ drawn	The %s costs nothing, %s slower
 drawn	The %s costs nothing, about %s slower
 drawn	The Group Finder is not available
 drawn	The flight master's map shows price tags beside places an open driver summons to, and mid-flight Wuber may offer a faster summon.
+drawn	The game didn't answer an addon message check.
 drawn	The portal is up
 drawn	The short line a driver adds under their place.
 drawn	The summon is at %s: check your world map to see it.
@@ -581,6 +586,8 @@ drawn	World
 drawn	World Walker
 drawn	World map: best with the free OpenMap addon.
 drawn	Wuber %s · summons on demand · no website, no server. /wuber opens this app.
+drawn	Wuber Eats is off (Settings)
+drawn	Wuber Eats is unavailable on this client
 drawn	Wuber Eats: Mages can deliver conjured water and food to other Wuber players for a small fee.
 drawn	Wuber Eats: on/off
 drawn	Wuber can whisper back once to a clear public request for a summon to your place. Settings, Driving, "Whisper back to public requests" turns it off.

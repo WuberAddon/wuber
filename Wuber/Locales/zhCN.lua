@@ -3916,6 +3916,15 @@ L["Needs a Scroll of Liminal Passage off cooldown."] = "需要冷却完毕的界
 
 -- L["Wuber Helper connected: %d drivers to check on your realm type and faction."] = "Wuber Helper connected: %d drivers to check on your realm type and faction."
 -- L["Wuber list: %d names from the Wuber Helper, loaded %s. Type /reload to load a newer one."] = "Wuber list: %d names from the Wuber Helper, loaded %s. Type /reload to load a newer one."
+-- 2.6.2 step 16: busy count (asking vs checking)
+L["%d rider asked for a summon in the last 10 minutes"] = "过去10分钟内有%d位乘客请求召唤"
+L["%d riders asked for a summon in the last 10 minutes"] = "过去10分钟内有%d位乘客请求召唤"
+L["%d+ riders asked for a summon in the last 10 minutes"] = "过去10分钟内有%d+位乘客请求召唤"
+L["%d Wuber player checked for drivers"] = "%d位Wuber玩家查看了司机"
+L["%d Wuber players checked for drivers"] = "%d位Wuber玩家查看了司机"
+L["%d+ Wuber players checked for drivers"] = "%d+位Wuber玩家查看了司机"
+
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " （那里还没有足够的人来点击传送门）。"
 -- L[" (where you stand)"] = " （你所站的位置）"
@@ -4074,5 +4083,6 @@ L["Needs a Scroll of Liminal Passage off cooldown."] = "需要冷却完毕的界
 -- L["tells the price, "] = "告知价格，"
 -- L["the summoning spell"] = "召唤法术"
 -- L["would cost "] = "飞到这里本来要花 "
+
 
 end
