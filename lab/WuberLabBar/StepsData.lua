@@ -10,6 +10,7 @@ WuberLabBarSteps = {
 		{ k = "s", n = 12, t = "At any flight master, open the flight map and press \"Flight facts\"." },
 		{ k = "s", n = 13, t = "Optional: standing on a zeppelin tower or a dock, press \"Flight facts\" again." },
 		{ k = "s", n = 19, t = "Any character, sound on: press \"Sound test\". Listen to the eight sounds, then press Rising or Not rising." },
+		{ k = "s", n = 14, t = "Needs a [Wuber] advert in chat (a second account driving with adverts on, or another driver's): press \"Link test\", click [Book] in the line it prints, wait for an advert to show [Book], then fight any monster within five minutes." },
 		{ k = "h", t = "Driving: room in the group and Last ride" },
 		-- [03]
 		{ k = "h", t = "Riding: leaving the driver's group" },
