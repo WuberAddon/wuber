@@ -229,17 +229,20 @@ local function driver(w, name, opts)
 		roundOne = opts.roundOne, mooLoaded = opts.mooLoaded, saved = opts.saved, faction = opts.faction, prepare = opts.prepare,
 		lockEngine = opts.netOnly or opts.lockEngine, loadRR = opts.loadRR, shards = opts.shards, simple = opts.simple,
 		locale = opts.locale, languageOn = opts.languageOn })
+	if c.W and c.W.Char and opts.frontDoor ~= false then c.W.Char().frontDoor = true end
 	if opts.netOnly then netOnly(c) end
 	return c
 end
 
 local function rider(w, name, opts)
 	opts = opts or {}
-	return w:addClient(name or TESTCHAR, { spot = opts.spot or "Orgrimmar", class = opts.class or "MAGE", channels = opts.channels,
+	local c = w:addClient(name or TESTCHAR, { spot = opts.spot or "Orgrimmar", class = opts.class or "MAGE", channels = opts.channels,
 		money = opts.money or 100000, secrets = opts.secrets, openMap = opts.openMap, screenW = opts.screenW, screenH = opts.screenH,
 		physH = opts.physH, allowMissing = not HAVE_UI or opts.addonDirs ~= nil, addonDirs = opts.addonDirs, roundOne = opts.roundOne,
 		mooLoaded = opts.mooLoaded, saved = opts.saved, faction = opts.faction, prepare = opts.prepare, version = opts.version, simple = opts.simple,
 		locale = opts.locale, languageOn = opts.languageOn })
+	if c.W and c.W.Char and opts.frontDoor ~= false then c.W.Char().frontDoor = true end
+	return c
 end
 
 -- the network comes up (channel joins wait for the game's own channels)
@@ -852,6 +855,7 @@ test("rider's window shows the driver card (name, Ratchet, 50s)", function()
 	settle(w)
 	goOnline(d)
 	needUI(r)
+	if r.W.Char then r.W.Char().frontDoor = true end
 	r.W.UI.Show("home")
 	w:advance(2)
 	ok(#r:findText("Anita") > 0, "Anita on a card (" .. list(r:visibleTexts()) .. ")")
@@ -1656,6 +1660,7 @@ test("the window: empty state and Ping drivers", function()
 	local r = rider(w)
 	settle(w, 40)
 	needUI(r)
+	if r.W.Char then r.W.Char().frontDoor = true end
 	r.W.UI.Show("home")
 	w:advance(2.5)
 	ok(#r:findText("No drivers online") > 0, "empty state (" .. list(r:visibleTexts()) .. ")")
@@ -1826,6 +1831,7 @@ test("search box: typing a place filters, Escape and hiding clear focus", functi
 	goOnline(d)
 	goOnline(d2)
 	needUI(r)
+	if r.W.Char then r.W.Char().frontDoor = true end
 	r.W.UI.Show("home")
 	w:advance(2.5)
 	local box

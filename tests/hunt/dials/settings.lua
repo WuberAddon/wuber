@@ -120,7 +120,7 @@ return function(Hunt)
 		default = "done",
 		values = {
 			{ id = "done", about = "saved coach = true (not on a first run ever: session = first)", excludes = { session = { "first" } },
-				pre = function(ctx) wdb(ctx).coach = true end },
+				pre = function(ctx) wdb(ctx).coach = true; PLACE.char(ctx).frontDoor = true end },
 			{ id = "not_done", about = "saved coach = false: the coach marks run on the first open, tips wait for them",
 				pre = function(ctx) wdb(ctx).coach = false end },
 		},
