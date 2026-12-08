@@ -3558,6 +3558,9 @@ L["Can't change nameplates in combat. Try again after the fight."] = "전투 중
 L["Friendly nameplates are on: crowns and badges show over heads. Shift+V turns them off."] = "아군 이름표가 켜져 있습니다: 왕관과 배지가 머리 위에 표시됩니다. Shift+V로 끌 수 있습니다."
 L["Couldn't switch them on from here. Press Shift+V, or turn on friendly nameplates in the game's settings."] = "여기서는 켤 수 없습니다. Shift+V를 누르거나 게임 설정에서 아군 이름표를 켜세요."
 
+-- L["You rode with them once"] = "You rode with them once"
+-- L["You rode with them %d times"] = "You rode with them %d times"
+
 -- FX/Nameplates.lua (not converted yet)
 L["Moo"] = "Moo"
 L["Added"] = "추가됨"
