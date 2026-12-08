@@ -2147,7 +2147,84 @@ do
 	end
 end
 
--- twelve rows in the Game facts panel, before "Show the answers"
+---------------------------------------------------------------------------
+-- 2.6.2 Helper file test (step 13a): RELOADDATA
+---------------------------------------------------------------------------
+
+do
+	local function safeCount(tbl)
+		if secret(tbl) or type(tbl) ~= "table" then return nil end
+		local ok, n = pcall(function() return #tbl end)
+		if not ok or secret(n) or type(n) ~= "number" then return nil end
+		return n
+	end
+
+	function G.HelperFilePress()
+		local data = rawget(_G, "WuberHelperData")
+		if secret(data) or type(data) ~= "table" then
+			local rec = {
+				at = clock(),
+				present = false,
+				v = "nil",
+				made = "nil",
+				total = 0,
+				counts = {},
+			}
+			local line = "missing (WuberHelperData not loaded)"
+			G.Put("RELOADDATA", line, rec)
+			say("Helper file test: " .. line)
+			return rec
+		end
+
+		local okV, rawV = pcall(function() return data.v end)
+		local okM, rawM = pcall(function() return data.made end)
+		local v = okV and plainv(rawV) or "error"
+		local made = okM and plainv(rawM) or "error"
+
+		local counts, realms, total = {}, {}, 0
+		local okIter = pcall(function()
+			for k, val in pairs(data) do
+				if not secret(k) and type(k) == "string" and k ~= "v" and k ~= "made" and not secret(val) and type(val) == "table" then
+					local hCount = safeCount(val.H)
+					local aCount = safeCount(val.A)
+					if hCount ~= nil or aCount ~= nil then
+						local rName = short(k, 20)
+						counts[rName] = { H = hCount, A = aCount }
+						realms[#realms + 1] = rName
+						total = total + (hCount or 0) + (aCount or 0)
+					end
+				end
+			end
+		end)
+
+		table.sort(realms)
+		local parts = {}
+		for _, rName in ipairs(realms) do
+			local c = counts[rName]
+			local fParts = {}
+			if c.H ~= nil then fParts[#fParts + 1] = "H=" .. tostring(c.H) end
+			if c.A ~= nil then fParts[#fParts + 1] = "A=" .. tostring(c.A) end
+			parts[#parts + 1] = rName .. "(" .. table.concat(fParts, ",") .. ")"
+		end
+
+		local rec = {
+			at = clock(),
+			present = true,
+			v = v,
+			made = made,
+			total = total,
+			counts = counts,
+			iterOk = okIter,
+		}
+		local realmSummary = #parts > 0 and table.concat(parts, " ") or "realms=none"
+		local line = string.format("v=%s made=%s total=%d %s", tostring(v), tostring(made), total, realmSummary)
+		G.Put("RELOADDATA", line, rec)
+		say("Helper file test: " .. line)
+		return rec
+	end
+end
+
+-- rows in the Game facts panel, before "Show the answers"
 if type(G.PANEL) == "table" then
 	local rows = {
 		{ "Layer check", "In a group with your second account. Reads UnitPhaseReason on every group member now and for 5 minutes, with the time and each member's zone. Sends nothing.", function() G.PhasePress() end },
@@ -2162,6 +2239,7 @@ if type(G.PANEL) == "table" then
 		{ "Leave test", "In a group with a second account or friend (ask them to invite you once more before pressing). Checks WuberDB.blockedBuild, calls DeclineGroup from code, then leaves after 5 s from a timer.", function() G.LeaveTestPress() end },
 		{ "Crew invite test", "Second account online and NOT in your group: type its name in the Lab bar box, press once to send ONE invite from the click, then answer Yes or No.", function() G.CrewInvitePress() end },
 		{ "Group summon facts", "In a party of 3+ with a Warlock, 2 clickers, and someone outside: for 10 min records party '123' lines and spell 698 casts (open world and dungeon). Never casts or sends.", function() G.GroupSummonPress() end },
+		{ "Helper file test", "Needs the Wuber Helper installed. Reads WuberHelperData.v, .made, and name counts per realm type and faction (counts only). Press once, let the Helper fetch a newer list, /reload, and press again. Sends nothing.", function() return G.HelperFilePress() end },
 	}
 	local at = #G.PANEL + 1
 	for i, row in ipairs(G.PANEL) do if row[1] == "Show the answers" then at = i break end end
@@ -2186,4 +2264,5 @@ for _, row in ipairs({
 	{ "GROUP123", "Group summon 123 (party chat events)", "moment", "not pressed yet (press Group summon facts, have a member type 123)" },
 	{ "GROUPCAST", "Group summon cast (spell 698 open world)", "moment", "not pressed yet (press Group summon facts, cast spell 698 in open world)" },
 	{ "DUNGEONCAST", "Group summon cast (spell 698 in dungeon)", "moment", "not pressed yet (press Group summon facts inside a dungeon, cast 698)" },
+	{ "RELOADDATA", "Helper file test (WuberHelperData reload)", "moment", "not pressed yet (press Helper file test before and after /reload)" },
 }) do G.IDS[#G.IDS + 1] = row end
