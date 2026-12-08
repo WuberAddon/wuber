@@ -120,7 +120,7 @@ test("accept lower 4: the whisper back names their price and how to go on; their
 	local who = say(w, f, "wtb summon to uc 70s")
 	local sent = w:whispersTo(who, "reply")
 	eq(#sent, 1, "one whisper back")
-	eq(sent[1] and sent[1].text, 'Deal: a summon to Undercity for 70s. Whisper me "summon Undercity".', "the deal whisper")
+	eq(sent[1] and sent[1].text, 'Deal: I\'m in Undercity and can summon you here for 70s. Whisper me "summon UC".', "the deal whisper")
 	eq(invitesTo(w, who), 0, "not invited yet (Invite public chat riders is off)")
 	local c = DR.customers[key(who)]
 	eq(c and c.state, "lead", "a lead")
@@ -135,7 +135,7 @@ test("accept lower 4: the whisper back names their price and how to go on; their
 	local w2, a2, DR2, f2 = openDriver({ autoPublic = false })
 	local who2 = say(w2, f2, "wtb summon to uc 2g")
 	local s2 = w2:whispersTo(who2, "reply")
-	eq(s2[1] and s2[1].text, 'Want a summon to Undercity? Whisper me "summon Undercity".', "the normal whisper")
+	eq(s2[1] and s2[1].text, 'I\'m in Undercity and can summon you here. Whisper me "summon UC".', "the normal whisper")
 	eq(DR2.customers[key(who2)] and DR2.customers[key(who2)].agreed, nil, "no deal")
 	T.clean(w2)
 	T.clean(w)

@@ -42,7 +42,7 @@ test("v24 autoreply: a clear public request gets one whisper and is not invited"
 	eq(replies[1] and replies[1].to, "Dan Miller", "whisper went to the asker")
 	eq(
 		replies[1] and replies[1].text,
-		'Want a summon to Orgrimmar? Whisper me "summon Orgrimmar".',
+		'I\'m in Orgrimmar and can summon you here. Whisper me "summon Org".',
 		"exact reply text"
 	)
 	eq(#w.invites, beforeInv, "nobody was invited")

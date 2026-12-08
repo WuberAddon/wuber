@@ -1984,8 +1984,8 @@ L["locks taxi"] = "locks taxi"
 L["warlock taxi"] = "warlock taxi"
 
 -- Drive/AutoReply.lua
-L["Want a summon to %s? Whisper me \"summon %s\"."] = "%s행 소환이 필요하세요? \"summon %s\"라고 귓속말 주세요."
-L["Deal: a summon to %s for %s. Whisper me \"summon %s\"."] = "특가: %s행 소환 %s. \"summon %s\"라고 귓속말 주세요."
+L["I'm in %s and can summon you here. Whisper me \"summon %s\"."] = "현재 %s에 있으며 여기로 소환해 드릴 수 있습니다. \"summon %s\"라고 귓속말 주세요."
+L["Deal: I'm in %s and can summon you here for %s. Whisper me \"summon %s\"."] = "특가: %s에 있으며 %s에 여기로 소환해 드립니다. \"summon %s\"라고 귓속말 주세요."
 
 -- Drive/AutoReply.lua (not converted yet)
 L["no text"] = "내용 없음"
