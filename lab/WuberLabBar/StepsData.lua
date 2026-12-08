@@ -11,6 +11,9 @@ WuberLabBarSteps = {
 		{ k = "s", n = 13, t = "Optional: standing on a zeppelin tower or a dock, press \"Flight facts\" again." },
 		{ k = "s", n = 19, t = "Any character, sound on: press \"Sound test\". Listen to the eight sounds, then press Rising or Not rising." },
 		{ k = "s", n = 14, t = "Needs a [Wuber] advert in chat (a second account driving with adverts on, or another driver's): press \"Link test\", click [Book] in the line it prints, wait for an advert to show [Book], then fight any monster within five minutes." },
+		{ k = "s", n = 15, t = "Only with Polestar installed and one to three finished quests in your log, from a fresh game start and WITHOUT opening any Polestar window or hovering items: press \"Polestar check\" once." },
+		{ k = "s", n = 16, t = "Same quests: type /polestar lookup, then press \"Polestar check\" again." },
+		{ k = "s", n = 17, t = "In a fight, press \"Polestar check\" once more. Without Polestar, skip these three steps." },
 		{ k = "h", t = "Driving: room in the group and Last ride" },
 		-- [03]
 		{ k = "h", t = "Riding: leaving the driver's group" },

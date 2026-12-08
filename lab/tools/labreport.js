@@ -952,6 +952,7 @@ const FACT_IDS = [
   ['DOCK', 'Dock position (map, coords, zone)', 'moment'],
   ['PITCH', 'Sound test (pitch calls and ladder)', 'moment'],
   ['LINK', 'Link test (clickable chat link and filter)', 'moment'],
+  ['POLESTAR', 'Polestar check (quest hand-ins)', 'moment'],
 ];
 
 function readFacts(f, account, out) {
