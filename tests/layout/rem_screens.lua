@@ -254,6 +254,21 @@ function X.install(L, W)
 			if not (f.pill and f.pill.IsShown and f.pill:IsShown()) then return "the card has no Tell the guild pill (guild answer not seen)" end
 			return true
 		end })
+	scene("first_fare_card", { base = "console_closed", simple = true, unfold = false,
+		title = "The First fare! card with Tell the guild, a driver in a guild",
+		after = function(w)
+			local env = type(getfenv) == "function" and type(w.UI.FirstFareCard) == "function" and getfenv(w.UI.FirstFareCard)
+			if type(env) ~= "table" then return "no game environment to put the guild in" end
+			state.guild = { env = env, was = rawget(env, "IsInGuild") }
+			rawset(env, "IsInGuild", function() return true end)
+			if not setSaved(w, { n = 1, seen = {} }) then return "no saved character" end
+			if type(w.db) == "table" and type(w.db.drive) == "table" then w.db.drive.stats = { rides = 0, copper = 0, tips = 0 } end
+			w.Fire("DRIVE_PAID", "Dan Miller", 5000, 0, nil, true, "t", 5000)
+			local f = rankCardFrame(w)
+			if not (f and f.IsShown and f:IsShown()) then return "the First fare! card did not show" end
+			if not (f.pill and f.pill.IsShown and f.pill:IsShown()) then return "the card has no Tell the guild pill (guild answer not seen)" end
+			return true
+		end })
 	scene("rank_own", { base = "console_open", simple = false, only = "unfolded",
 		title = "The wide Drive page: the driver's own title line and bar (Advanced)",
 		before = function(w)

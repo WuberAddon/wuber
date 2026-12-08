@@ -2,11 +2,11 @@
 -- Purpose: Ride toasts and minimap flash on RIDE (on arrival with a fare due it asks UI.OpenForPay,
 --   from UI.Rider.Pay, to open the app on the pay screen), the milestone / level-up pop card (UI.Celebrate,
 --   UI.ShowNextPop), favourite/watch online toasts.
--- API: UI.MilestoneIcon, UI.MilestoneTile, UI.MilestoneInfo, UI.ShowNextPop, UI.Celebrate, UI.RaincheckOffer, UI.RaincheckDate, UI.RankCard
+-- API: UI.MilestoneIcon, UI.MilestoneTile, UI.MilestoneInfo, UI.ShowNextPop, UI.Celebrate, UI.RaincheckOffer, UI.RaincheckDate, UI.RankCard, UI.FirstFareCard
 -- Internals: onRide, buildOffer, buildOfferCard, wireOffer, rankHeld, wireRank, buildRankCard
 -- Uses: UI.Kit, UI.Rider.Ride
 -- Later: UI.Share, UI.WhatsNew (PlaceBeside), UI.Tips (NoteTabAsked)
--- Events: listens Listen MILESTONE, Listen FAV_ONLINE, Listen WATCH_HIT, Listen RAINCHECK, Listen DRIVE_RANK, On PLAYER_REGEN_DISABLED, On PLAYER_REGEN_ENABLED; fires (none);
+-- Events: listens Listen MILESTONE, Listen FAV_ONLINE, Listen WATCH_HIT, Listen RAINCHECK, Listen DRIVE_RANK, Listen DRIVE_PAID, On PLAYER_REGEN_DISABLED, On PLAYER_REGEN_ENABLED; fires (none);
 --   gives Mod.popCount()
 --   (the accessor UI.Window reads pops through), Mod.WhyMilestone() (/wuber why: a held card's reason)
 -- Standalone: no
@@ -573,6 +573,13 @@ local function myShortName()
 end
 
 local function rankBragLine(f)
+	if f.firstFare then
+		local copper = N(f.firstFareCopper) or 0
+		if copper <= 0 then return nil end
+		local ch = W.Char()
+		if type(ch) == "table" and ch.firstFareBrag then return nil end
+		return "[Wuber] " .. myShortName() .. " just took their first Wuber fare (" .. money(copper) .. ")."
+	end
 	local rung = N(f.rung)
 	local n = N(f.rankN)
 	local title = S(f.rankTitle)
@@ -614,12 +621,17 @@ local function wireRank(f)
 			label = W.L["Tell the guild"],
 			guild = true,
 			onShared = function()
-				local rung = N(f.rung)
-				if rung then
+				if f.firstFare then
 					local ch = W.Char()
-					if type(ch) == "table" then
-						if type(ch.rank) ~= "table" then ch.rank = { n = N(f.rankN) or 0, seen = {} } end
-						ch.rank.bragRung = rung
+					if type(ch) == "table" then ch.firstFareBrag = true end
+				else
+					local rung = N(f.rung)
+					if rung then
+						local ch = W.Char()
+						if type(ch) == "table" then
+							if type(ch.rank) ~= "table" then ch.rank = { n = N(f.rankN) or 0, seen = {} } end
+							ch.rank.bragRung = rung
+						end
 					end
 				end
 				p:Hide()
@@ -666,15 +678,15 @@ local function watchRank(token)
 	W.After(1, function() watchRank(token) end)
 end
 
--- Shows the waiting new-title card if a rung >= 2 hasn't been seen yet.
+-- Shows the waiting new-title card if a rung >= 2 hasn't been seen yet, or the first-fare card.
 function UI.RankCard()
 	local ch = W.Char()
 	local r = type(ch) == "table" and type(ch.rank) == "table" and ch.rank or nil
 	local rung = r and N(r.cardRung)
-	if not rung or rung < 2 then return nil end
+	if not rung or rung < 2 then return UI.FirstFareCard() end
 	rung = math.floor(rung)
 	local seen = N(r.cardSeen) or 0
-	if seen >= rung then return nil end
+	if seen >= rung then return UI.FirstFareCard() end
 	if rankHeld() then
 		if not ui.rankWait then
 			ui.rankWait = true
@@ -706,10 +718,13 @@ function UI.RankCard()
 	rankCard = rankCard or buildRankCard()
 	ui.rankCard = rankCard -- (UI.MayOpen reads it: nothing else opens over the title card)
 	local f = rankCard
+	f.firstFare = nil
+	f.firstFareCopper = nil
 	f.rung = rung
 	f.prevSeen = N(r.cardSeen)
 	f.rankN = n
 	f.rankTitle = title
+	f:SetTitle(W.L["New title"])
 	-- (the rank title is an English id from W.RANKS, compared and posted in English: translated only where drawn)
 	f.head:SetText(W.L[title])
 	f.sub:SetText(W.Lf("%s verified summons", n))
@@ -725,13 +740,86 @@ function UI.RankCard()
 	return f
 end
 
+-- Shows the waiting first-fare card once per character (never for a driver who already has a title).
+function UI.FirstFareCard()
+	local ch = W.Char()
+	local ff = type(ch) == "table" and type(ch.firstFare) == "table" and ch.firstFare or nil
+	if not ff or ch.firstFareSeen then return nil end
+	local DR = W.Drive
+	local info = type(DR) == "table" and type(DR.RankInfo) == "function" and DR.RankInfo() or nil
+	local rung = info and N(info.rung) or 1
+	if rung >= 2 then
+		ch.firstFareSeen = true
+		return nil
+	end
+	if rankHeld() then
+		if not ui.rankWait then
+			ui.rankWait = true
+			W.After(1, function()
+				ui.rankWait = false
+				UI.RankCard()
+			end)
+		end
+		return nil
+	end
+	local n = math.max(0, math.floor((info and N(info.n)) or 0))
+	local title = (info and S(info.title)) or "Learner"
+	local nextRung = type(W.RANKS) == "table" and W.RANKS[rung + 1] or nil
+	local nextAt = (info and N(info.nextAt)) or (nextRung and N(nextRung.at)) or 10
+	local nextTitle = (nextRung and S(nextRung.title)) or "Cabbie"
+	local who = S(ff.who) or "Rider"
+	local copper = N(ff.copper) or 0
+	rankCard = rankCard or buildRankCard()
+	ui.rankCard = rankCard
+	local f = rankCard
+	f.firstFare = true
+	f.firstFareCopper = copper
+	f.rung = nil
+	f.rankN = nil
+	f.rankTitle = nil
+	f:SetTitle(W.L["First fare!"])
+	f.head:SetText(W.Lf("%s from %s", money(copper), who))
+	f.sub:SetText(W.Lf("%s \194\183 %s of %s to %s", W.L[title], n, math.floor(nextAt), W.L[nextTitle]))
+	ch.firstFareSeen = true
+	local Sh = UI.Share
+	if type(Sh) == "table" and type(Sh.Sync) == "function" then call(Sh.Sync) end
+	placeRank(f)
+	if not (f.open and f:IsShown()) then f:Open() end
+	ui.rankWatch = (ui.rankWatch or 0) + 1
+	local token = ui.rankWatch
+	W.After(1, function() watchRank(token) end)
+	if type(UI.SyncSecure) == "function" then call(UI.SyncSecure) end
+	return f
+end
+
 -- a cinematic closes the title card: not seen (what was saved before is put back), and it comes again when UI.MayOpen says so
 W.Listen("MAYOPEN_CLOSED", function(reason)
 	if reason ~= "cinematic" or not (rankCard and rankCard:IsShown()) then return end
 	local ch = W.Char()
+	if rankCard.firstFare then
+		if type(ch) == "table" then ch.firstFareSeen = nil end
+		rankCard:Close(true)
+		return
+	end
 	local r = type(ch) == "table" and type(ch.rank) == "table" and ch.rank or nil
 	if r and N(r.cardSeen) == rankCard.rung then r.cardSeen = rankCard.prevSeen end
 	rankCard:Close(true)
+end)
+
+W.Listen("DRIVE_PAID", function(name, copper, tip, cashierKey, mine, how)
+	copper = N(copper) or 0
+	if not mine or how == "m" or copper <= 0 then return end
+	local ch = W.Char()
+	if type(ch) ~= "table" or ch.firstFareSeen or type(ch.firstFare) == "table" then return end
+	local DR = W.Drive
+	local ever = type(DR) == "table" and type(DR.Stats) == "function" and DR.Stats() or nil
+	if type(ever) == "table" and (N(ever.rides) or 0) > 0 then return end
+	local info = type(DR) == "table" and type(DR.RankInfo) == "function" and DR.RankInfo() or nil
+	if type(info) == "table" and (N(info.rung) or 1) >= 2 then return end
+	local who = S(name)
+	if who and type(W.Short) == "function" then who = S(call(W.Short, who)) or who end
+	ch.firstFare = { copper = copper, who = who or "Rider" }
+	UI.FirstFareCard()
 end)
 
 W.Listen("DRIVE_RANK", function(n, rung, title, rungChanged)
