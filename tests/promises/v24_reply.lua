@@ -81,7 +81,7 @@ return function(Hunt)
 			ask(ctx, who, place)
 			local r = replies(ctx, who)
 			if #r ~= 1 then ctx:fail("A buyer asks for a summon to " .. place .. " in Trade and your driver whispers them " .. #r .. " times instead of once.") end
-			local want = 'Want a summon to ' .. place .. '? Whisper me "summon ' .. place .. '".'
+			local want = DR.ReplyText(place)
 			if r[1].text ~= want then ctx:fail("The whisper to the buyer does not name your place and the word to answer with.", tostring(r[1].text)) end
 			if #ctx.w.invites ~= inv then ctx:fail("The public line alone got the buyer invited to your group.") end
 			local last = DR.LastReply and DR.LastReply()

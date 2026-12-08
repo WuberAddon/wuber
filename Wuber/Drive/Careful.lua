@@ -2,7 +2,7 @@
 -- Purpose: Strict auto-invite gate DR.Careful(text, channel, sender) and oops learning for whispers and public chat.
 -- API: W.Drive, DR.Careful, DR.CanOops, DR.Oops, DR.OopsLog, DR.OfferedPrice, DR.PriceFor, DR.OfferBelowPrice,
 --   DR.LowestPrice, DR.SetLowestPrice, DR.OfferDeal, DR.OfferVerdict, DR.SellerLine
--- Internals: (none)
+-- Internals: IsWhisperIf
 -- Uses: Drive.Places
 -- Later: Drive.Queue, Drive.Log (DR.Remove, DR.Changed, DR.CountWrong at run time)
 -- Events: (none)
@@ -200,7 +200,37 @@ local function markPlaces(words)
 	return placePos, hasDest
 end
 
-local function checkWhisper(text, norm, allWords)
+local function whisperIfPos(words, reqPos)
+	for i = 1, #words - 1 do
+		if reqPos[i] and words[i + 1] == "if"
+			and (i + 1 == #words or (i + 2 == #words and THANKS[words[i + 2]])) then
+			return i + 1
+		end
+	end
+	return nil
+end
+
+function Mod.IsWhisperIf(text)
+	if type(text) ~= "string" or text == "" then return false end
+	local norm = DR.Norm((text:gsub(">+", " to ")))
+	local allWords = {}
+	for w in norm:gmatch("%S+") do allWords[#allWords + 1] = w end
+	if #allWords == 0 then return false end
+	local words = allWords
+	local tailAt = findTail(allWords)
+	if tailAt then
+		words = {}
+		for i = 1, tailAt - 1 do words[i] = allWords[i] end
+	end
+	local kw = driverKeywords()
+	local reqPos = {}
+	for i, w in ipairs(words) do
+		if kw[w] or (DR.Summonish and DR.Summonish(w)) then reqPos[i] = true end
+	end
+	return whisperIfPos(words, reqPos) ~= nil
+end
+
+local function checkWhisper(text, norm, allWords, isWhisper)
 	if text:lower():find("[wuber]", 1, true) then return false, "wuber advert" end
 	if #text > 80 then return false, "too long" end
 	local lower = text:lower()
@@ -233,6 +263,13 @@ local function checkWhisper(text, norm, allWords)
 	end
 	if not hasReq then return false, "no request word" end
 	local placePos, hasDest = markPlaces(words)
+	if isWhisper then
+		local ifPos = whisperIfPos(words, reqPos)
+		if ifPos then
+			placePos[ifPos] = true
+			hasDest = true
+		end
+	end
 	for i, w in ipairs(words) do
 		local understood = reqPos[i] or placePos[i] or FILLER[w] or isNumberOrPrice(words, i)
 			or (THANKS[w] and i == #words)
@@ -431,7 +468,7 @@ function DR.Careful(text, channel, sender)
 		return isPublic and "ignore" or "lead", "empty"
 	end
 	if not isPublic then
-		local okW, reason = checkWhisper(text, norm, allWords)
+		local okW, reason = checkWhisper(text, norm, allWords, true)
 		if okW then
 			if not (DR.WuberLine and DR.WuberLine(text)) then
 				local oopsWhy = oopsReason(text, sender)

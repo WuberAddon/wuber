@@ -1985,8 +1985,8 @@ L["locks taxi"] = "hexer taxis"
 L["warlock taxi"] = "hexenmeister taxi"
 
 -- Drive/AutoReply.lua
-L["Want a summon to %s? Whisper me \"summon %s\"."] = "Willst du nach %s beschworen werden? Flüster mir \"summon %s\"."
-L["Deal: a summon to %s for %s. Whisper me \"summon %s\"."] = "Angebot: Beschwörung nach %s für %s. Flüster mir \"summon %s\"."
+L["I'm in %s and can summon you here. Whisper me \"summon %s\"."] = "Ich bin in %s und kann dich hierher beschwören. Flüster mir \"summon %s\"."
+L["Deal: I'm in %s and can summon you here for %s. Whisper me \"summon %s\"."] = "Angebot: Ich bin in %s und kann dich für %s hierher beschwören. Flüster mir \"summon %s\"."
 
 -- Drive/AutoReply.lua (not converted yet)
 L["no text"] = "kein Text"

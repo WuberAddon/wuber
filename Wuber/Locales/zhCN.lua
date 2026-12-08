@@ -1984,8 +1984,8 @@ L["locks taxi"] = "术士出租车"
 L["warlock taxi"] = "术士出租车"
 
 -- Drive/AutoReply.lua
-L["Want a summon to %s? Whisper me \"summon %s\"."] = "想被召唤到%s？密语我“summon %s”。"
-L["Deal: a summon to %s for %s. Whisper me \"summon %s\"."] = "特价：召唤到%s，%s。密语我“summon %s”。"
+L["I'm in %s and can summon you here. Whisper me \"summon %s\"."] = "我在%s，可以召唤你过来。密语我\"summon %s\"。"
+L["Deal: I'm in %s and can summon you here for %s. Whisper me \"summon %s\"."] = "特价：我在%s，%s可召唤你过来。密语我\"summon %s\"。"
 
 -- Drive/AutoReply.lua (not converted yet)
 L["no text"] = "没有文字"
