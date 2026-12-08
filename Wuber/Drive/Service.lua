@@ -4,6 +4,7 @@
 -- API: W.Drive, DR.refusals, DR.adPosted, DR.IsOpen, DR.Selling, DR.Mode, DR.RaidOn, DR.IsPaused,
 --   DR.AutoPauseReason, DR.AutoPauseLine, DR.AutoPauseCheck (driver auto pause),
 --   DR.CREW_NEED, DR.CREW_LINE, DR.CrewHere, DR.CrewShort, DR.CrewOffline (Open needs the crew, 2.4.8),
+--   DR.InviteMissingCrew, DR.CrewRefusalButtons (2.6.2: refusal buttons when crew is short),
 --   DR.CrewWaitLine (2.5.1: a crew member relogging),
 --   DR.CrewParked, DR.CrewStops, DR.CrewHold, DR.CrewParkedLine, DR.CrewOnCall (2.5.1/2.6.2: "Keep driving with clickers offline", "Open with my crew on call"),
 --   DR.ClickersOfflineWire, DR.ClickersOfflineHeard (2.5.1: a crew window follows its captain's setting),
@@ -273,6 +274,42 @@ function DR.CrewParkedLine()
 	return W.Lf("Crew on call: invite %s when a rider is waiting.", table.concat(all, ", "))
 end
 
+local inviteCrewIdx = 0
+
+-- Opens the chat box with "/invite <name>" for each missing saved crew member, one at a time.
+function DR.InviteMissingCrew()
+	local crew = DR.Crew()
+	local missing, total = {}, 0
+	for _, m in ipairs(crew) do
+		if not m.me then
+			total = total + 1
+			if not m.here and m.name and m.name ~= "" then
+				missing[#missing + 1] = m.name
+			end
+		end
+	end
+	if #missing == 0 then
+		local msg = total == 0 and W.L["No saved crew members to invite"] or W.L["All saved crew members are already in your group"]
+		if W.UI and W.UI.Toast then W.UI.Toast(msg, "info") end
+		return false
+	end
+	inviteCrewIdx = (inviteCrewIdx % #missing) + 1
+	local name = missing[inviteCrewIdx]
+	if type(DR.ChatBox) ~= "function" then error("DR.ChatBox missing") end
+	return DR.ChatBox("/invite " .. name)
+end
+
+-- The two buttons shown on the Ready card and when Open is refused with "crew".
+function DR.CrewRefusalButtons()
+	return {
+		{ label = W.L["Invite my crew"], run = function() DR.InviteMissingCrew() end },
+		{ label = W.L["Find clickers"], run = function()
+			local UI = W.UI
+			if UI and UI.SelectTab then UI.SelectTab("Clickers") end
+		end },
+	}
+end
+
 -- Sell mode with fewer than DR.CREW_NEED of the crew in my group: Open is refused, and while open nothing is
 -- listed, advertised, invited or whispered by itself (a ride already going on finishes).
 function DR.CrewShort()
@@ -349,7 +386,7 @@ function DR.SetOpen(on, waitCrew)
 	-- (2.4.8) the runner opens only with the crew in the group; a crew member follows the captain as before
 	if on and DR.IsCaptain() then
 		if DR.SyncRoster then DR.SyncRoster() end
-		if DR.CrewStops() and not waitCrew then return false, "crew" end
+		if DR.CrewStops() and not waitCrew then return false, "crew", DR.CrewRefusalButtons() end
 	end
 	local ch = DR.char()
 	if ch.price < (W.MIN_PRICE or 5000) then ch.price = W.MIN_PRICE or 5000 end

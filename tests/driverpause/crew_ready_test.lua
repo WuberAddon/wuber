@@ -63,7 +63,7 @@ test("crew ready 1: a solo driver cannot open; the reason is crew and the screen
 	eq(DR.IsOpen(), false, "still closed")
 	eq(DR.CREW_LINE, LINE, "the one plain line")
 	eq(a.W.Driver.OPEN_WHY.crew, LINE, "a refused Open click says it")
-	ok(hasLine(DR, LINE, false), "the Ready checklist has it as a not-ready line")
+	ok(hasLine(DR, "2 clickers to go", false), "the Ready checklist has it as a not-ready line")
 	eq(DR.Ready(), false, "not ready")
 	local plan = DR.Plan()
 	eq(plan.title, "Closed", "the Drive screen: closed")
@@ -90,7 +90,7 @@ test("crew ready 3: crew in the list but only one in the group: still refused", 
 	local okOpen, why = DR.SetOpen(true)
 	eq(okOpen, false, "2 of 3 in the group: refused")
 	eq(why, "crew")
-	ok(hasLine(DR, LINE, false), "the checklist says why")
+	ok(hasLine(DR, "1 clicker to go", false), "the checklist says why")
 	T.clean(w)
 end)
 

@@ -724,7 +724,7 @@ test("breakit Drive.Ready: a lone driver is told Open needs two others in the gr
   ch.summoners = {}
   ch.crew = {}
   r:slash("/wuber drive status")
-  ok(r:said("Open needs 2 others in your group"), "the status list says Open needs the crew (2.4.8)")
+  ok(r:said("2 clickers to go"), "the status list says 2 clickers to go")
   T.clean(w)
 end)
 

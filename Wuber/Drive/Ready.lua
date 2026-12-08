@@ -196,7 +196,7 @@ end
 -- { { ok = true|false|nil (information), text, fix = { label, run } } }
 function DR.Readiness()
 	local out = {}
-	local function add(ok, text, fix) out[#out + 1] = { ok = ok, text = text, fix = fix } end
+	local function add(ok, text, fix, fixes) out[#out + 1] = { ok = ok, text = text, fix = fix, fixes = fixes } end
 	local ch = DR.char()
 	local lock = DR.Lock()
 	if lock == "rr" then add(false, W.L["Your old summoning addon is still on: it drives until you switch it off."]) end
@@ -276,10 +276,13 @@ function DR.Readiness()
 
 	-- (2.4.8) Open needs 2 others in the group to click the portal (sell mode, the runner)
 	if runner and DR.Mode() ~= "raid" and DR.CrewShort() then
-		add(false, DR.CrewParkedLine() or DR.CrewWaitLine() or DR.CREW_LINE, { W.L["Crew"], function()
+		local need = math.max(1, (DR.CREW_NEED or 3) - DR.CrewHere())
+		local line = DR.CrewParkedLine() or DR.CrewWaitLine() or W.Plural(need, "%d clicker to go", "%d clickers to go")
+		local btns = DR.CrewRefusalButtons and DR.CrewRefusalButtons() or nil
+		add(false, line, btns and btns[1] or { W.L["Crew"], function()
 			local UI = W.UI
 			if UI and UI.ShowDrive then UI.ShowDrive("crew") end
-		end })
+		end }, btns)
 	end
 
 	-- the spell and the shards (a Warlock who summons)

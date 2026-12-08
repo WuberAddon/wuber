@@ -6,6 +6,8 @@ count	1823
 drawn	%d Mage delivering
 drawn	%d Mages delivering
 drawn	%d Warlock
+drawn	%d clicker to go
+drawn	%d clickers to go
 drawn	%d casts
 drawn	%d click
 drawn	%d clicks
@@ -233,8 +235,10 @@ drawn	Exit the game completely and start it again once: this update adds new fil
 drawn	Explorer
 drawn	Favourite driver: %s
 drawn	Favourite drivers online
-drawn	Fee per order
-drawn	Fee: %s
+drawn	Fee
+drawn	Find two clickers per order
+drawn	Fee
+drawn	Find two clickers: %s
 drawn	Fel
 drawn	First Ride
 drawn	Flight offers
