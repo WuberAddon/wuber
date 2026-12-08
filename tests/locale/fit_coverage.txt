@@ -1,7 +1,7 @@
 # The text fit gate's coverage ratchet (tests/locale/fit_slots_test.lua): the number of keys of the language files that are not
 # drawn in the layout sweep, not in a slot and not only used by a self-sizing kind (tooltip, chat line, paragraph, row).
 # The test fails when the count rises. Lower it when it falls. "drawn" lines: the keys the English sweep drew (written by
-# WUBER_FIT_LABELS=<a layout-check --collect-labels file> lua5.1 tests/run.lua "text fit coverage"). 3711 keys in all.
+# WUBER_FIT_LABELS=<a layout-check --collect-labels file> lua5.1 tests/run.lua "text fit coverage"). 3722 keys in all.
 count	1823
 drawn	%d Mage delivering
 drawn	%d Mages delivering
@@ -361,6 +361,7 @@ drawn	Open - waiting for riders
 drawn	Open drivers now: lowest %s, middle %s, highest %s
 drawn	Open for a few hours and your best times light up here.
 drawn	Open for a while to see what you make an hour.
+drawn	Open needs 2 others in your group to click the portal: invite them from Crew.
 drawn	Open the Group Finder, go to List yourself, choose the Custom category, pick a Playstyle, click the Note box and type the note below by hand, then List me.
 drawn	Opening rift... %s/%s clickers tapped
 drawn	Options
@@ -372,6 +373,7 @@ drawn	Pause
 drawn	Paused
 drawn	Paused - %s waiting
 drawn	Paused during combat
+drawn	Paused: crew not complete
 drawn	Pay %s
 drawn	Pay %s %s
 drawn	Pay your helpers by trade.
@@ -428,6 +430,7 @@ drawn	Search places (Undercity, Ratchet...)
 drawn	Search settings
 drawn	Search the Group Finder
 drawn	See my week
+drawn	See what it takes
 drawn	See what your game supports.
 drawn	See what's new
 drawn	Select all

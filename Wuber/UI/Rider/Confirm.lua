@@ -328,8 +328,13 @@ local function buildConfirm(body)
 	T.Tip(row, function() return card.service.wuberText end, function()
 		local d = s.last
 		if not d then return nil end
-		return W.Lf("%s summons you to %s.", d.name, W.PlaceLabel(d.dest)) .. " " .. (d.team >= 3 and W.L["Their crew clicks the portal: nobody else needed."]
-			or W.Plural(3 - d.team, "Bring %d friend to click the portal.", "Bring %d friends to click the portal."))
+		local line = W.Lf("%s summons you to %s.", d.name, W.PlaceLabel(d.dest))
+		if d.team >= 3 then
+			return line .. " " .. W.L["Their crew clicks the portal: nobody else needed."]
+		elseif not d.onCall then
+			return line .. " " .. W.Plural(3 - d.team, "Bring %d friend to click the portal.", "Bring %d friends to click the portal.")
+		end
+		return line
 	end)
 	-- how you pay: one quiet row
 	local pay = CreateFrame("Frame", nil, card)
@@ -501,12 +506,17 @@ local function buildConfirm(body)
 		local atDest = requestBlock(d.key) == "here"
 		s.map.routeDest = (not atDest) and d.dest or nil
 		card.service:SetText(d.service)
-		local crew = d.team >= 3 and W.L["Crew ready"] or W.Plural(3 - d.team, "Bring %d friend", "Bring %d friends")
+		local crew = nil
+		if d.team >= 3 then
+			crew = W.L["Crew ready"]
+		elseif not d.onCall then
+			crew = W.Plural(3 - d.team, "Bring %d friend", "Bring %d friends")
+		end
 		local state = d.state == "open" and W.LC("driver state", "Open") or (chipFor(d))
 		local who = d.summoner and W.Format(W.LC("driver name", "%s summons"), d.summoner) or (d.creator and W.L["Founder"] or nil)
 		-- (FEAT-01 b) an open driver with nobody waiting who sends their average: "· usually about 45 sec" at the end
 		local usual = usualSummon(d)
-		card.driver:SetText(W.PlaceLabel(d.dest) .. " · " .. crew .. " · " .. state .. (who and (" · " .. who) or "") .. (usual and (" · " .. W.Lf("usually %s", usual)) or ""))
+		card.driver:SetText(W.PlaceLabel(d.dest) .. (crew and (" · " .. crew) or "") .. " · " .. state .. (who and (" · " .. who) or "") .. (usual and (" · " .. W.Lf("usually %s", usual)) or ""))
 		card.heart.key, card.heart.name = d.key, d.name
 		card.heart:SetFav(isFav(d.key))
 		-- (2.3.2, I29) a returning rider: "10th ride with Mia" in the driver card, folded too (none

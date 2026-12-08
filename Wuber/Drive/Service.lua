@@ -5,14 +5,14 @@
 --   DR.AutoPauseReason, DR.AutoPauseLine, DR.AutoPauseCheck (driver auto pause),
 --   DR.CREW_NEED, DR.CREW_LINE, DR.CrewHere, DR.CrewShort, DR.CrewOffline (Open needs the crew, 2.4.8),
 --   DR.CrewWaitLine (2.5.1: a crew member relogging),
---   DR.CrewParked, DR.CrewStops, DR.CrewHold, DR.CrewParkedLine (2.5.1: "Keep driving with clickers offline"),
+--   DR.CrewParked, DR.CrewStops, DR.CrewHold, DR.CrewParkedLine, DR.CrewOnCall (2.5.1/2.6.2: "Keep driving with clickers offline", "Open with my crew on call"),
 --   DR.ClickersOfflineWire, DR.ClickersOfflineHeard (2.5.1: a crew window follows its captain's setting),
 --   DR.SetOpen, DR.SetPaused, DR.LastRide, DR.SetLastRide, DR.UnfinishedCount, DR.CheckLastRide, DR.SetPrice, DR.SetDest, DR.SetService, DR.SetCaster, DR.NameOf,
 --   DR.Summoners, DR.SetSummoners, DR.AddSummoner, DR.RemoveSummoner, DR.SetOpt, DR.CastOrder,
 --   DR.MainCaster, DR.CanCast, DR.MayCast, DR.NextCaster, DR.Payee, DR.PayeeHasApp, DR.WhoIs,
 --   DR.TeamShards, DR.ShardsChanged, DR.AdTargets, DR.NextAd, DR.MarkAdvert, DR.AdvertDue,
 --   DR.AdvertText, DR.CheckAdvert
--- Internals: myKey, o, AUTO_LINES, autoSeen, parkFrom, clickersOffline
+-- Internals: myKey, o, AUTO_LINES, autoSeen, parkFrom, clickersOffline, onCallFrom, hasTwoCrew, crewOnCall, missingCrew
 -- Uses: (none)
 -- Later: (none)
 -- Events: listens On BAG_UPDATE_DELAYED, On PLAYER_FLAGS_CHANGED, On PLAYER_ENTERING_WORLD, Listen ADVERT; fires DRIVE_CREW, SETTINGS
@@ -159,30 +159,85 @@ local function clickersOffline()
 	return from and from[cap] == true or false
 end
 
-function DR.ClickersOfflineWire() return clickersOffline() and "1" or "" end
+local function onCallFrom() -- [captain key] = true: that captain's CFG said "Open with my crew on call"
+	local ch = DR.char()
+	return type(ch.crewOnCallFrom) == "table" and ch.crewOnCallFrom or nil
+end
+local function hasTwoCrew()
+	local n = 0
+	for _, m in ipairs(DR.Crew()) do
+		if not m.me then n = n + 1 end
+	end
+	return n >= (DR.CREW_NEED - 1)
+end
+local function crewOnCall()
+	if DR.IsCaptain() then return DR.Opt("crewOnCall") == true and hasTwoCrew() end
+	local cap = DR.CaptainKey()
+	local from = cap ~= nil and onCallFrom()
+	return from and from[cap] == true or false
+end
+local function missingCrew()
+	local names = {}
+	for _, m in ipairs(DR.Crew()) do
+		if not m.me and not m.here then names[#names + 1] = W.Short(m.name) end
+	end
+	return names
+end
+
+-- CFG field 13: "" off, "1" clickersOffline, "2" crewOnCall, "3" both (2.5.1-2.6.1 crew windows read only "1" as on).
+function DR.ClickersOfflineWire()
+	local off, onCall = clickersOffline(), crewOnCall()
+	if off and onCall then return "3"
+	elseif onCall then return "2"
+	elseif off then return "1"
+	end
+	return ""
+end
 
 -- A CFG's field 13 from a crew window (Drive.Team): counts only from my captain.
 function DR.ClickersOfflineHeard(key, v)
 	local cap = DR.CaptainKey()
 	if not key or key ~= cap or key == W.myKey then return end
-	local on = v == "1"
+	local off = v == "1" or v == "3"
+	local onCall = v == "2" or v == "3"
 	local from = parkFrom()
-	if (from ~= nil and from[key] == true) == on then return end
+	local fromCall = onCallFrom()
+	local chOff = (from ~= nil and from[key] == true) ~= off
+	local chCall = (fromCall ~= nil and fromCall[key] == true) ~= onCall
+	if not chOff and not chCall then return end
 	local ch = DR.char()
-	if on then
-		ch.clickersOfflineFrom = from or {}
-		ch.clickersOfflineFrom[key] = true
-	else
-		from[key] = nil
-		if next(from) == nil then ch.clickersOfflineFrom = nil end
+	if chOff then
+		if off then
+			ch.clickersOfflineFrom = from or {}
+			ch.clickersOfflineFrom[key] = true
+		else
+			from[key] = nil
+			if next(from) == nil then ch.clickersOfflineFrom = nil end
+		end
+		W.Fire("SETTINGS", "drive.clickersOffline")
 	end
-	W.Fire("SETTINGS", "drive.clickersOffline")
+	if chCall then
+		if onCall then
+			ch.crewOnCallFrom = fromCall or {}
+			ch.crewOnCallFrom[key] = true
+		else
+			fromCall[key] = nil
+			if next(fromCall) == nil then ch.crewOnCallFrom = nil end
+		end
+		W.Fire("SETTINGS", "drive.crewOnCall")
+	end
 	if DR.on then DR.AutoPauseCheck() end
 	DR.Changed()
 end
 
+function DR.CrewOnCall()
+	return crewOnCall() and DR.CrewShort()
+end
+
 function DR.CrewParked()
-	if not clickersOffline() or not DR.CrewShort() then return false end
+	if not DR.CrewShort() then return false end
+	if crewOnCall() then return true end
+	if not clickersOffline() then return false end
 	local n = #offlineCrew()
 	return n > 0 and DR.CrewHere() + n >= DR.CREW_NEED
 end
@@ -194,13 +249,28 @@ end
 
 -- No summon now: the setting is on and fewer than DR.CREW_NEED can click (the setting off: never; the 2.4.8 pause does it).
 function DR.CrewHold()
-	return clickersOffline() and DR.CrewShort()
+	return (clickersOffline() or crewOnCall()) and DR.CrewShort()
 end
 
--- The Drive screen's line while parked, naming whom to log in; nil otherwise.
+-- The Drive screen's line while parked, naming whom to log in or invite; nil otherwise.
 function DR.CrewParkedLine()
 	if not DR.CrewParked() then return nil end
-	return W.Lf("Clickers offline: log in %s to summon riders.", table.concat(offlineCrew(), ", "))
+	local miss = crewOnCall() and missingCrew() or {}
+	if #miss > 0 then
+		return W.Lf("Crew on call: invite %s when a rider is waiting.", table.concat(miss, ", "))
+	end
+	local off = offlineCrew()
+	if clickersOffline() and #off > 0 then
+		return W.Lf("Clickers offline: log in %s to summon riders.", table.concat(off, ", "))
+	end
+	if #off > 0 then
+		return W.Lf("Crew on call: invite %s when a rider is waiting.", table.concat(off, ", "))
+	end
+	local all = {}
+	for _, m in ipairs(DR.Crew()) do
+		if not m.me then all[#all + 1] = W.Short(m.name) end
+	end
+	return W.Lf("Crew on call: invite %s when a rider is waiting.", table.concat(all, ", "))
 end
 
 -- Sell mode with fewer than DR.CREW_NEED of the crew in my group: Open is refused, and while open nothing is
@@ -256,6 +326,9 @@ end
 -- (2.4.8) the crew joins or leaves: looked at once the roster is read (Drive.Queue's own handler fills DR.units)
 W.On("GROUP_ROSTER_UPDATE", function()
 	if DR.on then W.After(0.1, function() if DR.on then DR.AutoPauseCheck() end end) end
+end)
+W.Listen("DRIVE_CREW", function()
+	if DR.on then DR.AutoPauseCheck() end
 end)
 
 -- Open (GO ONLINE) or close; in raid mode Start / Stop raid summons. Returns ok, why ("rr",
@@ -539,7 +612,7 @@ function DR.RemoveSummoner(name)
 end
 
 local SHARED_CFG = { kickAfter = true, whisperMode = true, maxGroup = true, raidsum = true, raidclick = true, showPass = true,
-	clickersOffline = true }
+	clickersOffline = true, crewOnCall = true }
 
 -- One habit (W.db.drive.opts[key]), cleaned; the shared ones go to the crew.
 function DR.SetOpt(key, value)
@@ -552,7 +625,7 @@ function DR.SetOpt(key, value)
 		if DR.PumpInvites then DR.PumpInvites() end
 	end
 	if key == "ritual" then DR.lastCd = nil end
-	if key == "clickersOffline" then DR.AutoPauseCheck() end -- (2.5.1) the crew pause lifts or comes back at once
+	if key == "clickersOffline" or key == "crewOnCall" then DR.AutoPauseCheck() end -- (2.5.1/2.6.2) the crew pause lifts or comes back at once
 	W.Fire("SETTINGS", "drive." .. key)
 	DR.Changed()
 	return clean

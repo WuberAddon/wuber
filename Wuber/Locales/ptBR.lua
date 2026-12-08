@@ -1991,8 +1991,8 @@ L["locks taxi"] = "táxi de bruxos"
 L["warlock taxi"] = "táxi de bruxo"
 
 -- Drive/AutoReply.lua
-L["Want a summon to %s? Whisper me \"summon %s\"."] = "Quer uma evocação para %s? Sussurre para mim \"summon %s\"."
-L["Deal: a summon to %s for %s. Whisper me \"summon %s\"."] = "Oferta: uma evocação para %s por %s. Sussurre para mim \"summon %s\"."
+L["I'm in %s and can summon you here. Whisper me \"summon %s\"."] = "Estou em %s e posso evocar você para cá. Sussurre para mim \"summon %s\"."
+L["Deal: I'm in %s and can summon you here for %s. Whisper me \"summon %s\"."] = "Oferta: estou em %s e posso evocar você para cá por %s. Sussurre para mim \"summon %s\"."
 
 -- Drive/AutoReply.lua (not converted yet)
 L["no text"] = "sem texto"
@@ -3813,7 +3813,6 @@ L["Order again"] = "Pedir de novo"
 L["Quick delivery"] = "Entrega rápida"
 L["Friendly Mage"] = "Mago simpático"
 
-
 -- Eats quick wins (2.6.1)
 L["%s ordered. Open Wuber to answer."] = "%s fez um pedido. Abra o Wuber para responder."
 L["Wuber Eats is on."] = "Wuber Eats está ativado."
@@ -3907,6 +3906,25 @@ L["Needs a Scroll of Liminal Passage off cooldown."] = "Precisa de um Pergaminho
 -- L["Last ride"] = "Last ride"
 -- L["Last ride: %d rider to go"] = "Last ride: %d rider to go"
 -- L["Last ride: %d riders to go"] = "Last ride: %d riders to go"
+-- L["Riders pay for summons. Wuber finds them for you: in the app, in whispers and in public chat. You press one big button."] = "Riders pay for summons. Wuber finds them for you: in the app, in whispers and in public chat. You press one big button."
+-- L["See what it takes"] = "See what it takes"
+-- L["Have a Warlock friend? You can run the service together"] = "Have a Warlock friend? You can run the service together"
+-- L["What you need"] = "What you need"
+-- L["A Warlock of level 20+ who knows the summoning spell"] = "A Warlock of level 20+ who knows the summoning spell"
+-- L["Two clickers in the group"] = "Two clickers in the group"
+-- L["A price"] = "A price"
+-- L["Right-click: sell summons with Wuber"] = "Right-click: sell summons with Wuber"
+-- (2.6.2 08a: crew on call, English TODO)
+-- L["Open with my crew on call"] = "Open with my crew on call"
+-- L["For when your clickers are friends nearby. Riders see you as busy until two clickers are in your group."] = "For when your clickers are friends nearby. Riders see you as busy until two clickers are in your group."
+-- L["Save two crew members in Crew first."] = "Save two crew members in Crew first."
+-- L["Crew on call: invite %s when a rider is waiting."] = "Crew on call: invite %s when a rider is waiting."
+-- L["Busy · crew on call: a short extra wait"] = "Busy · crew on call: a short extra wait"
+-- L["%d more verified summon to %s"] = "%d more verified summon to %s"
+-- L["%d more verified summons to %s"] = "%d more verified summons to %s"
+
+-- L["Wuber Helper connected: %d drivers to check on your realm type and faction."] = "Wuber Helper connected: %d drivers to check on your realm type and faction."
+-- L["Wuber list: %d names from the Wuber Helper, loaded %s. Type /reload to load a newer one."] = "Wuber list: %d names from the Wuber Helper, loaded %s. Type /reload to load a newer one."
 -- L["First fare!"] = "First fare!"
 -- L["%s from %s"] = "%s from %s"
 -- L["%s · %s of %s to %s"] = "%s · %s of %s to %s"
@@ -4068,6 +4086,5 @@ L["Needs a Scroll of Liminal Passage off cooldown."] = "Precisa de um Pergaminho
 -- L["tells the price, "] = "informa o preço, "
 -- L["the summoning spell"] = "o feitiço de evocação"
 -- L["would cost "] = "custaria "
-
 
 end

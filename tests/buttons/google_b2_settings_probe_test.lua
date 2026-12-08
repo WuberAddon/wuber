@@ -100,6 +100,12 @@ local PROBES = {
 		get = function(W) return W.Drive.opts().autoPause ~= false end },
 	{ key = "drive.clickersOffline", sec = "driving", adv = true, kind = "toggle",
 		get = function(W) return W.Drive.Opt("clickersOffline") == true end },
+	{ key = "drive.crewOnCall", sec = "driving", adv = true, kind = "toggle",
+		prep = function(W)
+			W.Drive.char().crew = { { name = "Bea", role = "lock", app = false }, { name = "Cal", role = "lock", app = false } }
+			W.Fire("DRIVE_CREW")
+		end,
+		get = function(W) return W.Drive.Opt("crewOnCall") == true end },
 	{ key = "drive.allowScrollHop", sec = "driving", adv = true, kind = "toggle",
 		get = function(W) return W.Drive.Opt("allowScrollHop") == true end },
 	{ key = "drive.scrollHopFee", sec = "driving", adv = true, kind = "field", alt = "1g",

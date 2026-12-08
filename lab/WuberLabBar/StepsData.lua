@@ -34,6 +34,7 @@ WuberLabBarSteps = {
 		{ k = "h", t = "Your earnings and titles" },
 		-- [05]
 		{ k = "s", n = 51, t = "Needs a second account riding. On your Warlock: finish three rides and let the rider rate each one on the Done screen. Earnings shows your average and \"from 3 rides\"." },
+		{ k = "s", n = 52, t = "On your Warlock: close a shift. The Shift complete card says how many more verified summons you need for your next title." },
 		{ k = "s", n = 53, t = "On a driver with no rides yet: Earnings shows 0g, a whole sentence under it and one caption for the hollow squares." },
 		{ k = "h", t = "Minimap button and driver tooltip" },
 		-- [06]
@@ -47,6 +48,10 @@ WuberLabBarSteps = {
 		{ k = "s", n = 72, t = "Invite two crew members. The pause line goes away and the next step on the big button is its usual big size again." },
 		{ k = "h", t = "Driving: crew on call" },
 		-- [08]
+		{ k = "s", n = 81, t = "As a Warlock with two saved crew members who are NOT in your group: Settings, Driving (Advanced), switch on \"Open with my crew on call\". Click Open: it works, and the Drive screen says to invite your crew when a rider is waiting." },
+		{ k = "s", n = 82, t = "Needs a second account as a rider: your driver card shows busy with \"crew on call\", not open. Book the ride: you are queued, and the summon waits." },
+		{ k = "s", n = 83, t = "Invite two clickers: the big button goes on to the summon as usual. Then switch the setting off again." },
+		{ k = "s", n = 84, t = "Settings, Driving: the Always / When riders wait / Only in Wuber control sits fully inside its card, also when the window is narrow." },
 		{ k = "h", t = "Lighter art" },
 		-- [12]
 		{ k = "s", n = 121, t = "Any character: open every Wuber tab once and look at the icons and backgrounds. Nothing is a green box, nothing is blurry or cut off at the edges." },
@@ -57,14 +62,21 @@ WuberLabBarSteps = {
 		{ k = "s", n = 94, t = "Settings, Sounds: set Driver sounds to Off and take one more paid ride: no sound, the fare line still shows." },
 		{ k = "h", t = "Driving: the front door and YOU ARE OPEN" },
 		-- [10]
+		{ k = "s", n = 101, t = "On a Warlock that never drove (or after /wuber reset first-open, if the Lab offers it): open Wuber. One card says riders pay for summons. Click See what it takes: the Drive tab shows what you need." },
+		{ k = "s", n = 103, t = "On a character of another class: open Wuber once. One card offers to run the service with a Warlock friend; Show me opens the Drive tab." },
 		{ k = "s", n = 106, t = "With adverts on, wait for your advert in chat: it ends with the new line for Warlocks." },
 		{ k = "h", t = "Behind the scenes: the hour log" },
 		-- [11]
 		{ k = "h", t = "The Wuber Helper's list" },
 		-- [13]
+		{ k = "s", n = 131, t = "Needs the Wuber Helper installed and the game started after it: Settings, Driving (Advanced) shows how many names the Helper's list loaded and when." },
+		{ k = "s", n = 132, t = "Let the Helper fetch a newer list, type /reload: the time in Settings changes, and listed drivers who are open show on the Ride tab within a minute." },
 		{ k = "h", t = "Riding: Wuber Eats and Why?" },
 		-- [14]
 		{ k = "s", n = 141, t = "Any character with no drivers open and Wuber Eats on: open Ride home. The \"Why?\" button and the Wuber Eats card do not touch, and every line reads in full." },
+		{ k = "h", t = "Driving: short summon reply" },
+		-- [15]
+		{ k = "s", n = 151, t = "A Warlock driver in Undercity with auto-reply on: from a second character, whisper \"wtb summon undercity\". The reply says you are in Undercity and asks for \"summon UC\". Whisper back \"summon uc\": the request arrives." },
 		{ k = "h", t = "End" },
 		{ k = "s", n = 990, t = "Click \"End test\", then log out normally (not Alt-F4) so the game saves the Lab report." },
 		{ k = "t", t = "Then say \"done\", or \"ship it\" if everything passed. Anything wrong: take a screenshot and say which step." },

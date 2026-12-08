@@ -155,6 +155,7 @@ local function openApp(W)
 	if not (fn(UI, "IsShown") and UI.IsShown()) then UI.Toggle(true) end
 	if fn(UI, "EndSplash") then pcall(UI.EndSplash) end
 	if fn(UI, "EndCoach") and type(UI.state) == "table" and UI.state.coaching then pcall(UI.EndCoach) end
+	if type(UI.state) == "table" then UI.state.frontDoorTried = true end
 	return true
 end
 
@@ -447,6 +448,7 @@ end
 
 local function homeBase(W, drivers, mine)
 	if type(W.db) == "table" then W.db.coach, W.db.openMapHint, W.db.tipPct = true, true, 0 end
+	if type(W.UI) == "table" and type(W.UI.state) == "table" then W.UI.state.frontDoorTried = true end
 	riderHistory(W)
 	stub(W, "drivers", drivers or {})
 	stub(W, "incoming", {})
@@ -624,6 +626,7 @@ local function driverBase(W)
 		if type(c) == "table" then c.wizard = true end
 	end
 	if type(W.db) == "table" then W.db.holdTip, W.db.coach = true, true end
+	if type(W.UI) == "table" and type(W.UI.state) == "table" then W.UI.state.frontDoorTried = true end
 	return true
 end
 

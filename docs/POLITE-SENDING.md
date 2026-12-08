@@ -15,7 +15,7 @@ Every limit on what Wuber sends to other players, in plain sentences, each with 
 | A driver heard on the channel this recently (seconds) gets no whispered Q. | `NETK.CHANNEL_FRESH` | 90 | `Wuber/Net/Discovery.lua` |
 | After "No player named", no Q to that player for this many seconds. | `NETK.OFFLINE_FOR` | 300 | `Wuber/Net/Discovery.lua` |
 | ... for a founder, this many seconds (a founder is often not logged in). | `NETK.OFFLINE_FOUNDER` | 1800 | `Wuber/Net/Discovery.lua` |
-| At most this many known drivers are asked. | `NETK.KNOWN_MAX` | 40 | `Wuber/Net/Discovery.lua` |
+| At most this many known drivers are asked (when the Wuber Helper list is loaded, its drivers join the pool 40 at a time, newest first, and any that answered or backed off make room for the next). | `NETK.KNOWN_MAX` | 40 | `Wuber/Net/Discovery.lua` |
 | At most this many starter-list seeds are kept in KnownDrivers. | `NETK.SEEDS_KNOWN` | 8 | `Wuber/Net/Discovery.lua` |
 | At most this many starter-list seeds are asked in one whisper round. | `NETK.SEEDS_PER_ROUND` | 2 | `Wuber/Net/Discovery.lua` |
 | At most this many unconfirmed names are asked to confirm. | `NETK.UNCONFIRMED_MAX` | 60 | `Wuber/Net/Discovery.lua` |

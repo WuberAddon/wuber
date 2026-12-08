@@ -218,6 +218,7 @@ local function driverView(d)
 		team = team, seats = N(d.seats), heard = N(d.heard), mapID = N(d.mapID), x = x, y = y,
 		badge = S(d.badge), queue = queue, creator = creator, raw = d, avgSummon = avg and math.floor(avg) or nil,
 		rank = rank and math.floor(rank) or nil,
+		onCall = W.Plain(d.onCall) == true or nil,
 		-- the Warlock who casts, when the one riders talk to isn't one
 		summoner = (S(d.summoner) and W.Key(S(d.summoner)) ~= key) and W.Short(S(d.summoner)) or nil,
 	}
@@ -576,9 +577,9 @@ Mod.REQUEST_TIMEOUT = REQUEST_TIMEOUT
 -- the What's new card last. A name not listed waits for all of them.
 local GATE = {
 	LOGIN = 2, -- seconds after login before anything opens by itself (a thing with a longer delay keeps its own)
-	order = { "bird", "inflight", "splash", "bug", "wrapped", "tip", "coach", "crew", "raincheck", "milestone", "rank", "news", "toast", "weekly" },
+	order = { "bird", "inflight", "splash", "bug", "wrapped", "tip", "coach", "frontDoor", "crew", "raincheck", "milestone", "rank", "news", "toast", "weekly" },
 	-- (bug and wrapped never open by themselves; they only must not be covered, so every self-opening thing but the two journeys waits for them)
-	rank = { bird = 1, inflight = 2, splash = 3, bug = 3, wrapped = 3, pay = 3, tip = 4, coach = 4, crew = 5, raincheck = 5,
+	rank = { bird = 1, inflight = 2, splash = 3, bug = 3, wrapped = 3, pay = 3, tip = 4, coach = 4, frontDoor = 5, crew = 5, raincheck = 5,
 		milestone = 6, rank = 4, news = 7, toast = 8, weekly = 9 },
 	-- the rules a thing does not ask: Skip the bird lives on the flight map and the mid-flight offer sends the player to the world map; the
 	-- pay window asks only for combat, a cinematic and the map (money is owed); a toast has no login wait; a raincheck offer (the answer to the rider's own ask) asks for combat, a cinematic and the map only; a ride toast ("toastnow", the
@@ -613,6 +614,7 @@ GATE.up = {
 	splash = function() return ui.splashing and true or false end,
 	tip = function() return namedUp("WuberTipCard") end,
 	coach = function() return ui.coaching and true or false end,
+	frontDoor = function() return visibleUp(rawget(_G, "WuberFrontDoorCard")) end,
 	milestone = function() return frameUp(ui.pop) end,
 	news = function() return namedUp("WuberNewsCard") end,
 	weekly = function() return namedUp("WuberWeeklyCard") end, -- (2.6.0) the weekly recap card (UI.Weekly): last, it waits for everything and nothing waits for it

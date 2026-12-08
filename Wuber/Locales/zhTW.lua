@@ -1984,8 +1984,8 @@ L["locks taxi"] = "locks taxi"
 L["warlock taxi"] = "warlock taxi"
 
 -- Drive/AutoReply.lua
-L["Want a summon to %s? Whisper me \"summon %s\"."] = "想被召喚到 %s 嗎？密語我 \"summon %s\"。"
-L["Deal: a summon to %s for %s. Whisper me \"summon %s\"."] = "優惠：召喚到 %s 只要 %s。密語我 \"summon %s\"。"
+L["I'm in %s and can summon you here. Whisper me \"summon %s\"."] = "我在 %s，可以召喚你過來。密語我 \"summon %s\"。"
+L["Deal: I'm in %s and can summon you here for %s. Whisper me \"summon %s\"."] = "優惠：我在 %s，只要 %s 就能召喚你過來。密語我 \"summon %s\"。"
 
 -- Drive/AutoReply.lua (not converted yet)
 L["no text"] = "沒有文字"
@@ -3804,7 +3804,6 @@ L["Order again"] = "再次下單"
 L["Quick delivery"] = "送得快"
 L["Friendly Mage"] = "友善的法師"
 
-
 -- Eats quick wins (2.6.1)
 L["%s ordered. Open Wuber to answer."] = "%s 下單了。打開 Wuber 回覆。"
 L["Wuber Eats is on."] = "Wuber Eats 已開啟。"
@@ -3898,6 +3897,25 @@ L["Needs a Scroll of Liminal Passage off cooldown."] = "需要冷卻完畢的界
 -- L["Last ride"] = "Last ride"
 -- L["Last ride: %d rider to go"] = "Last ride: %d rider to go"
 -- L["Last ride: %d riders to go"] = "Last ride: %d riders to go"
+-- L["Riders pay for summons. Wuber finds them for you: in the app, in whispers and in public chat. You press one big button."] = "Riders pay for summons. Wuber finds them for you: in the app, in whispers and in public chat. You press one big button."
+-- L["See what it takes"] = "See what it takes"
+-- L["Have a Warlock friend? You can run the service together"] = "Have a Warlock friend? You can run the service together"
+-- L["What you need"] = "What you need"
+-- L["A Warlock of level 20+ who knows the summoning spell"] = "A Warlock of level 20+ who knows the summoning spell"
+-- L["Two clickers in the group"] = "Two clickers in the group"
+-- L["A price"] = "A price"
+-- L["Right-click: sell summons with Wuber"] = "Right-click: sell summons with Wuber"
+-- (2.6.2 08a: crew on call, English TODO)
+-- L["Open with my crew on call"] = "Open with my crew on call"
+-- L["For when your clickers are friends nearby. Riders see you as busy until two clickers are in your group."] = "For when your clickers are friends nearby. Riders see you as busy until two clickers are in your group."
+-- L["Save two crew members in Crew first."] = "Save two crew members in Crew first."
+-- L["Crew on call: invite %s when a rider is waiting."] = "Crew on call: invite %s when a rider is waiting."
+-- L["Busy · crew on call: a short extra wait"] = "Busy · crew on call: a short extra wait"
+-- L["%d more verified summon to %s"] = "%d more verified summon to %s"
+-- L["%d more verified summons to %s"] = "%d more verified summons to %s"
+
+-- L["Wuber Helper connected: %d drivers to check on your realm type and faction."] = "Wuber Helper connected: %d drivers to check on your realm type and faction."
+-- L["Wuber list: %d names from the Wuber Helper, loaded %s. Type /reload to load a newer one."] = "Wuber list: %d names from the Wuber Helper, loaded %s. Type /reload to load a newer one."
 -- L["First fare!"] = "First fare!"
 -- L["%s from %s"] = "%s from %s"
 -- L["%s · %s of %s to %s"] = "%s · %s of %s to %s"
@@ -4059,6 +4077,5 @@ L["Needs a Scroll of Liminal Passage off cooldown."] = "需要冷卻完畢的界
 -- L["tells the price, "] = "告知價格，"
 -- L["the summoning spell"] = "召喚法術"
 -- L["would cost "] = "需花費 "
-
 
 end

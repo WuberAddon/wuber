@@ -47,23 +47,23 @@ local str, num = W.Str, W.Num
 --   kind   "city" (the whole map is the city), "town", "dungeon" or "zone"
 --   zone   the zone it is in (towns and dungeons)
 --   names  other names riders type (lower case, no apostrophes)
-local function P(kind, name, mapID, x, y, zone, names)
-	return { name = name, mapID = mapID, x = x, y = y, kind = kind, zone = zone, names = names or {} }
+local function P(kind, name, mapID, x, y, zone, names, short)
+	return { name = name, mapID = mapID, x = x, y = y, kind = kind, zone = zone, names = names or {}, short = short }
 end
 
 W.PLACES = {
 	-- capital cities: their own map, pinned in the middle
-	P("city", "Undercity", 1458, 0.5, 0.5, "Tirisfal Glades", { "uc", "u c", "under city", "the undercity", "ucity", "undercit", "undercty", "undrcity" }),
-	P("city", "Orgrimmar", 1454, 0.5, 0.5, "Durotar", { "org", "og", "orgri", "orgrim", "orgrimar", "orgimmar", "orgrimmer" }),
-	P("city", "Thunder Bluff", 1456, 0.5, 0.5, "Mulgore", { "tb", "thunderbluff", "thunder bluf" }),
-	P("city", "Stormwind", 1453, 0.5, 0.5, "Elwynn Forest", { "sw", "storm wind", "stormwind city" }),
-	P("city", "Ironforge", 1455, 0.5, 0.5, "Dun Morogh", { "if", "iron forge" }),
-	P("city", "Darnassus", 1457, 0.5, 0.5, "Teldrassil", { "darn" }),
+	P("city", "Undercity", 1458, 0.5, 0.5, "Tirisfal Glades", { "uc", "u c", "under city", "the undercity", "ucity", "undercit", "undercty", "undrcity" }, "UC"),
+	P("city", "Orgrimmar", 1454, 0.5, 0.5, "Durotar", { "org", "og", "orgri", "orgrim", "orgrimar", "orgimmar", "orgrimmer" }, "Org"),
+	P("city", "Thunder Bluff", 1456, 0.5, 0.5, "Mulgore", { "tb", "thunderbluff", "thunder bluf" }, "TB"),
+	P("city", "Stormwind", 1453, 0.5, 0.5, "Elwynn Forest", { "sw", "storm wind", "stormwind city" }, "SW"),
+	P("city", "Ironforge", 1455, 0.5, 0.5, "Dun Morogh", { "if", "iron forge" }, "IF"),
+	P("city", "Darnassus", 1457, 0.5, 0.5, "Teldrassil", { "darn" }, "Darn"),
 
 	-- towns and hubs, Kalimdor
 	P("town", "Ratchet", 1413, 0.627, 0.370, "The Barrens", { "rachet", "ratchett", "rachett", "ratchit", "ratch", "ratchet docks" }),
 	P("town", "Crossroads", 1413, 0.517, 0.300, "The Barrens", { "the crossroads", "xroads", "xr", "cross roads" }),
-	P("town", "Gadgetzan", 1446, 0.515, 0.285, "Tanaris", { "gadgetzen", "gadgetsan", "gadget", "gz" }),
+	P("town", "Gadgetzan", 1446, 0.515, 0.285, "Tanaris", { "gadgetzen", "gadgetsan", "gadget", "gz" }, "Gadget"),
 	P("town", "Everlook", 1452, 0.615, 0.385, "Winterspring", { "ever look" }),
 	P("town", "Cenarion Hold", 1451, 0.505, 0.345, "Silithus", { "cenarion", "ch" }),
 	P("town", "Camp Mojache", 1444, 0.745, 0.430, "Feralas", { "mojache" }),
@@ -80,7 +80,7 @@ W.PLACES = {
 	P("town", "Auberdine", 1439, 0.370, 0.440, "Darkshore", {}),
 
 	-- towns and hubs, Eastern Kingdoms
-	P("town", "Booty Bay", 1434, 0.270, 0.770, "Stranglethorn Vale", { "bootybay", "booty", "bb" }),
+	P("town", "Booty Bay", 1434, 0.270, 0.770, "Stranglethorn Vale", { "bootybay", "booty", "bb" }, "BB"),
 	P("town", "Grom'gol", 1434, 0.325, 0.290, "Stranglethorn Vale", { "grom gol", "grom", "gromgol base camp" }),
 	P("town", "Tarren Mill", 1424, 0.620, 0.200, "Hillsbrad Foothills", { "tarrenmill", "tm" }),
 	P("town", "Southshore", 1424, 0.505, 0.570, "Hillsbrad Foothills", { "south shore" }),
