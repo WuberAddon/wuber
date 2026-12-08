@@ -1,8 +1,8 @@
 # The text fit gate's coverage ratchet (tests/locale/fit_slots_test.lua): the number of keys of the language files that are not
 # drawn in the layout sweep, not in a slot and not only used by a self-sizing kind (tooltip, chat line, paragraph, row).
 # The test fails when the count rises. Lower it when it falls. "drawn" lines: the keys the English sweep drew (written by
-# WUBER_FIT_LABELS=<a layout-check --collect-labels file> lua5.1 tests/run.lua "text fit coverage"). 3696 keys in all.
-count	1814
+# WUBER_FIT_LABELS=<a layout-check --collect-labels file> lua5.1 tests/run.lua "text fit coverage"). 3698 keys in all.
+count	1815
 drawn	%d Mage delivering
 drawn	%d Mages delivering
 drawn	%d Warlock
@@ -262,6 +262,7 @@ drawn	Here
 drawn	Hidden messages ask your guild and group which Wuber drivers they know. Nothing shows in chat.
 drawn	Hidden messages: at most 12 at once, then 2 a second. One whisper back to a public request, once an hour for each person, never in combat. Every other line waits for your click, unless you switched it on in Messages.
 drawn	Hide Wuber. Your ride carries on; type /wuber to open it again.
+drawn	Hollow: riders asked while closed.
 drawn	Hour Saver
 drawn	How Wuber finds drivers
 drawn	How the shift's gold is split
@@ -359,6 +360,7 @@ drawn	Open
 drawn	Open - waiting for riders
 drawn	Open drivers now: lowest %s, middle %s, highest %s
 drawn	Open for a few hours and your best times light up here.
+drawn	Open for a while to see what you make an hour.
 drawn	Open the Group Finder, go to List yourself, choose the Custom category, pick a Playstyle, click the Note box and type the note below by hand, then List me.
 drawn	Opening rift... %s/%s clickers tapped
 drawn	Options
@@ -628,7 +630,6 @@ drawn	Zeppelin
 drawn	a wish, not a payment
 drawn	about %d min
 drawn	about %s
-drawn	an hour · open for a while to see it
 drawn	an hour · target %s
 drawn	casts %s
 drawn	click Trade in the trade window

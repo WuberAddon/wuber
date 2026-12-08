@@ -837,12 +837,12 @@ D.screens.earnings = function(parent)
 		local target = N(opts().target) or 100000
 		local per = open >= 1 and copper / (open / 60) or nil
 		-- (2.3.2, S4) the figure keeps clear of Me | Crew: a long one ("99s 99c", "1234g") is set smaller, not cut
-		local figure = per and gph(per) or "-"
+		local figure = per and gph(per) or "0g"
 		T.SetFont(s.per, figureSize(figure), "bold")
 		s.per:SetText(figure)
 		s.per:SetTextColor(T.RGB(per and "gold" or "off"))
 		s.perSub:SetText(per and ((per >= target) and W.Lf("an hour · above your %s target", gph(target))
-			or W.Lf("an hour · target %s", gph(target))) or W.L["an hour · open for a while to see it"])
+			or W.Lf("an hour · target %s", gph(target))) or W.L["Open for a while to see what you make an hour."])
 		s.stats:SetText(W.Plural(N(tot.rides) or 0, "%d ride", "%d rides") .. " · " .. T.Code("gold") .. earned(copper) .. "|r · " .. W.Lf("%s open", hoursText(open)))
 		local avg, rcount = dr("RatingSummary")
 		avg, rcount = N(avg), N(rcount) or 0
@@ -1174,7 +1174,16 @@ function D.BuildHeatmap(parent, w)
 	T.Tip(hm, W.L["Peak hours"], W.L["Each square is one hour of one weekday: the stronger the violet, the more you earned per hour open. Outlined squares: riders asked while you were closed. Tap a square for its numbers."])
 	hm.key = D.BuildRampKey(hm)
 	hm.key:SetPoint("BOTTOMRIGHT", hm, "BOTTOMRIGHT", -14, 12)
-	hm.baseH = gy + 18 + 28 + 14 + 18
+	hm.hollow = T.Text(hm, "caption", "muted", "LEFT", "regular")
+	hm.hollow:SetPoint("BOTTOMLEFT", hm, "BOTTOMLEFT", 14, 12)
+	hm.hollow:SetWidth(w - 28 - hm.key.keyW - 8)
+	hm.hollow:SetText(W.L["Hollow: riders asked while closed."])
+	local hmore = 0
+	if T.CutOneLine(hm.hollow) then
+		D.WrapLines(hm.hollow, 2)
+		hmore = T.DrawnSize("caption") + T.Spacing("caption")
+	end
+	hm.baseH = gy + 18 + 28 + 14 + 18 + hmore
 	hm:SetHeight(hm.baseH)
 	return hm
 end
