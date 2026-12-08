@@ -3918,6 +3918,8 @@ L["Needs a Scroll of Liminal Passage off cooldown."] = "Nécessite un Parchemin 
 -- L["%s asked for a summon to %s"] = "%s asked for a summon to %s"
 -- L["%s asked for a summon · %s"] = "%s asked for a summon · %s"
 -- L["%s asked for a summon"] = "%s asked for a summon"
+-- L["Wuber Helper connected: %d drivers to check on your realm type and faction."] = "Wuber Helper connected: %d drivers to check on your realm type and faction."
+-- L["Wuber list: %d names from the Wuber Helper, loaded %s. Type /reload to load a newer one."] = "Wuber list: %d names from the Wuber Helper, loaded %s. Type /reload to load a newer one."
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (pas encore assez de monde là-bas pour cliquer sur le portail)."
 -- L[" (where you stand)"] = " (là où vous êtes)"
