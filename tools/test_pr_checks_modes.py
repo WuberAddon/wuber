@@ -194,6 +194,58 @@ class Modes(unittest.TestCase):
         self.assertIn("REFUSED wide mode (16 shards): set WUBER_SUITE_LOCK", r.stdout)
 
 
+@unittest.skipUnless(LUA, "needs lua5.1")
+class NoPlain(unittest.TestCase):
+    """The gate runs for real with a fake quick-check.sh that records its arguments (and a fake Lua and suite)."""
+    setUpClass = classmethod(Modes.setUpClass.__func__)
+    tearDownClass = classmethod(Modes.tearDownClass.__func__)
+    reset = Modes.reset
+    commit = Modes.commit
+
+    def gate(self, changed, *extra):
+        self.reset()
+        self.commit(changed)
+        calls = os.path.join(self.tmp, "tools", "qc-calls.txt")
+        fake = os.path.join(self.tmp, "tools", "fakelua.sh")
+        put(self.tmp, "tools/fakelua.sh", '#!/bin/bash\n[ "$1" = tools/pr-scope.lua ] && exec "%s" "$@"\nexit 0\n' % LUA.replace("\\", "/"))
+        put(self.tmp, "tools/quick-check.sh", 'echo "$*" >> tools/qc-calls.txt\n')
+        put(self.tmp, "tools/suite-par.sh", 'echo "5 passed, 0 failed, 0 pending, 0 skipped"\n')
+        put(self.tmp, "tests/surface-guard.lua")
+        env = dict(os.environ, LUA=LUA, WUBER_LUA=fake.replace("\\", "/"), WUBER_WOW_RUNNING="0", WUBER_SUITE_LOCK="1")
+        env.pop("QC_SURFACE", None)
+        try:
+            r = subprocess.run(["bash", "tools/pr-checks.sh", ".", "--base", "main", "--layout", "none"] + list(extra),
+                               cwd=self.tmp, capture_output=True, text=True, env=env)
+            ran = ""
+            if os.path.exists(calls):
+                with open(calls) as f:
+                    ran = f.read()
+        finally:
+            # untracked in tools/, which reset() keeps
+            for p in (calls, fake, os.path.join(self.tmp, "tools", "quick-check.sh"), os.path.join(self.tmp, "tools", "suite-par.sh")):
+                if os.path.exists(p):
+                    os.remove(p)
+        self.assertNotIn("REFUSED", r.stdout)
+        return ran, r.stdout
+
+    def test_fast_gate_passes_no_plain_and_says_so(self):
+        ran, out = self.gate("Wuber/Core/Base.lua")
+        self.assertIn("--since", ran, out)
+        self.assertIn("--no-plain", ran, out)
+        self.assertEqual(out.count("quick-check --no-plain: each picked test runs once"), 1, out)
+
+    def test_suite_and_wide_never_pass_no_plain(self):
+        for flag in ("--suite", "--full-suite", "--wide"):
+            ran, out = self.gate("Wuber/Core/Base.lua", flag)
+            self.assertNotIn("--no-plain", ran, flag + out)
+            self.assertNotIn("--no-plain", out, flag)
+
+    def test_without_a_surface_group_the_picked_tests_still_run_plain(self):
+        ran, out = self.gate("tools/x.sh")
+        self.assertIn("--since", ran, out)
+        self.assertNotIn("--no-plain", ran, out)
+
+
 class Printed(unittest.TestCase):
     def test_script_prints_the_gate_lines_and_meaning(self):
         with open(SH, encoding="utf-8") as fh:
