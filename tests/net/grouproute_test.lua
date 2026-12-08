@@ -455,3 +455,81 @@ test("net.grouproute: guildmate rider with driver already in seenDrivers still p
 	eq(qToBob(), qOff, "no extra Q while driver is backed off in offlineUntil")
 	T.clean(w)
 end)
+
+test("net.grouproute: guildmate rider with favourite (not in seenDrivers) prompts quick Q on shift open", function()
+	local w = world()
+	local d = T.driver(w, BOB)
+	local r = T.rider(w, TESTCHAR)
+	w:splitChannel(d, "layer2")
+	w:splitChannel(r, "layer1")
+	inGuild(d)
+	inGuild(r)
+	T.settle(w)
+	local bobKey = r.W.Key(BOB)
+	r.W.db.favs[bobKey] = BOB
+	eq(r.W.db.seenDrivers[bobKey], nil, "Bob not in seenDrivers")
+	eq(r.W.drivers[bobKey], nil, "Bob not listed before opening shift")
+	upto(w, 430)
+	d.W.Mod("Net.Base").fb.riders[r.W.Key(TESTCHAR)] = nil
+	local function qToBob()
+		local n = 0
+		for _, m in ipairs(T.msgs(w, "Q", TESTCHAR, "WHISPER")) do
+			if m.target == BOB then n = n + 1 end
+		end
+		return n
+	end
+	local qBefore = qToBob()
+	local soon = d.W.Mod("Net.Base").NETK.GROUP_SOON
+	T.goOnline(d, { wait = 0 })
+	w:advance(soon + 12)
+	ok(qToBob() > qBefore, "rider prompts a quick Q when favourite Bob (not in seenDrivers) opens shift")
+	ok(r.W.drivers[bobKey] ~= nil, "guildmate rider lists favourite Bob after shift open")
+	T.clean(w)
+end)
+
+test("net.grouproute: guildmate rider with contact-only driver prompts quick Q on shift open and respects cooldowns", function()
+	local w = world()
+	local d = T.driver(w, BOB)
+	local r = T.rider(w, TESTCHAR)
+	w:splitChannel(d, "layer2")
+	w:splitChannel(r, "layer1")
+	inGuild(d)
+	inGuild(r)
+	T.settle(w)
+	local bobKey = r.W.Key(BOB)
+	r.W.db.peers[bobKey] = { name = BOB, addr = BOB, at = r.env.time() - 60 }
+	eq(r.W.drivers[bobKey], nil, "Bob not listed before opening shift")
+	upto(w, 430)
+	d.W.Mod("Net.Base").fb.riders[r.W.Key(TESTCHAR)] = nil
+	local function qToBob()
+		local n = 0
+		for _, m in ipairs(T.msgs(w, "Q", TESTCHAR, "WHISPER")) do
+			if m.target == BOB then n = n + 1 end
+		end
+		return n
+	end
+	local qBefore = qToBob()
+	local soon = d.W.Mod("Net.Base").NETK.GROUP_SOON
+	T.goOnline(d, { wait = 0 })
+	w:advance(soon + 12)
+	ok(qToBob() > qBefore, "rider prompts a quick Q when contact-only Bob opens shift")
+	ok(r.W.drivers[bobKey] ~= nil, "guildmate rider lists contact-only Bob after shift open")
+
+	-- direct confirm-round check for contact-only name with fresh routeHeard (not in unconfirmed or KnownDrivers)
+	r.W.drivers[bobKey] = nil
+	r.W.db.seenDrivers[bobKey] = nil
+	local fb = r.W.Mod("Net.Base").fb
+	fb.unconfirmed[bobKey] = nil
+	fb.qAt[bobKey] = r.W.Mod("Net.Base").now() - 60
+	fb.routeHeard[bobKey] = r.W.Mod("Net.Base").now()
+	eq(r.W.WhisperRound("confirm"), 1, "confirm round includes contact-only driver with fresh routeHeard")
+
+	-- negative: contact-only driver within Q_GAP cooldown -> no extra Q
+	r.W.drivers[bobKey] = nil
+	fb.qAt[bobKey] = r.W.Mod("Net.Base").now() - 5
+	local qCool = qToBob()
+	r.W.Mod("Net.Discovery").heardGossip(bobKey, { BOB }, true)
+	w:advance(10)
+	eq(qToBob(), qCool, "no extra Q for contact-only driver within Q_GAP cooldown")
+	T.clean(w)
+end)

@@ -554,12 +554,10 @@ function W.WhisperRound(scope, force)
 		end
 	end
 	for _, e in ipairs(W.KnownDrivers()) do consider(e) end
-	if scope ~= "confirm" then
-		local known = {}
-		for _, e in ipairs(list) do known[e.key] = true end
-		for _, e in ipairs(W.Contacts()) do
-			if not known[e.key] and not W.IsHidden(e.key) then consider(e) end
-		end
+	local known = {}
+	for _, e in ipairs(list) do known[e.key] = true end
+	for _, e in ipairs(W.Contacts()) do
+		if not known[e.key] and not W.IsHidden(e.key) then consider(e) end
 	end
 	local function tier(e)
 		if e.founder or e.fav then return 1 end
@@ -801,14 +799,8 @@ local function heardGossip(key, f, allowSelf)
 	for _ in pairs(fb.unconfirmed) do n = n + 1 end
 	local known = {}
 	for k in pairs(W.drivers) do known[k] = true end
-	-- a seen driver counts only while he is inside the kept list (AUD-36); one look at the list, and a
-	-- driver heard live stays known whatever his place in it
-	local kept = {}
 	for _, e in ipairs(W.KnownDrivers()) do
-		if not e.unconfirmed then kept[e.key] = true end
-	end
-	for k in pairs(seenList()) do
-		if kept[k] then known[k] = true end
+		if not e.unconfirmed then known[e.key] = true end
 	end
 	local added = 0
 	for i = 1, math.min(#f, NETK.GOSSIP_NAMES) do
