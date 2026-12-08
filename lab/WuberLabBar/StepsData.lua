@@ -59,6 +59,8 @@ WuberLabBarSteps = {
 		-- [11]
 		{ k = "h", t = "The Wuber Helper's list" },
 		-- [13]
+		{ k = "s", n = 131, t = "Needs the Wuber Helper installed and the game started after it: Settings, Riding shows how many names the Helper's list loaded and when." },
+		{ k = "s", n = 132, t = "Let the Helper fetch a newer list, type /reload: the time in Settings changes, and listed drivers who are open show on the Ride tab within a minute." },
 		{ k = "h", t = "Riding: Wuber Eats and Why?" },
 		-- [14]
 		{ k = "s", n = 141, t = "Any character with no drivers open and Wuber Eats on: open Ride home. The \"Why?\" button and the Wuber Eats card do not touch, and every line reads in full." },

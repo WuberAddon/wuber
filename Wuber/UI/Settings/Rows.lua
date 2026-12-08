@@ -1047,6 +1047,12 @@ local function buildDriving(drive, dy)
 			W.Fire("SETTINGS", "starter")
 			if type(W.SendBeacon) == "function" then call(W.SendBeacon) end
 		end)
+	local hl = type(W.HelperListInfo) == "function" and call(W.HelperListInfo) or nil
+	if type(hl) == "table" and hl.count then
+		local hhmm = type(date) == "function" and date("%H:%M", hl.made) or "00:00"
+		dy, st.notes.helperList = noteUnder(st.controls["starter"], dy,
+			W.Lf("Wuber list: %d names from the Wuber Helper, loaded %s. Type /reload to load a newer one.", hl.count, hhmm))
+	end
 	-- (Group Finder, B1) off by default; its words are drafts kept in W.GroupFinder.DRAFT_WORDS
 	if type(W.GroupFinder) == "table" and type(W.GroupFinder.DRAFT_WORDS) == "table" then
 		local gw = W.GroupFinder.DRAFT_WORDS
