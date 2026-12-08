@@ -3855,6 +3855,8 @@ L["Hop with Scroll (%s)"] = "使用卷轴跳转（%s）"
 L["Needs both of you resting in an inn or city."] = "需要双方都在旅馆或主城休息。"
 L["Needs a Scroll of Liminal Passage off cooldown."] = "需要冷却完毕的界限通道卷轴。"
 
+-- L["%2$s from %1$d ride"] = "%2$s from %1$d ride"
+-- L["%2$s from %1$d rides"] = "%2$s from %1$d rides"
 -- L["Leave the driver's group after I pay"] = "Leave the driver's group after I pay"
 -- L["A few seconds after your payment has gone through."] = "A few seconds after your payment has gone through."
 -- L["Leaves the driver's group for you."] = "Leaves the driver's group for you."
@@ -4020,5 +4022,6 @@ L["Needs a Scroll of Liminal Passage off cooldown."] = "需要冷却完毕的界
 -- L["tells the price, "] = "告知价格，"
 -- L["the summoning spell"] = "召唤法术"
 -- L["would cost "] = "飞到这里本来要花 "
+
 
 end

@@ -680,6 +680,10 @@ D.screens.earnings = function(parent)
 	s.stats = T.Text(dash, "caption", "white", "LEFT", "medium")
 	s.stats:SetPoint("TOPLEFT", dash, "TOPLEFT", 15, -114)
 	s.stats:SetWidth(INNER - 30)
+	s.rating = T.Text(dash, "caption", "gold", "LEFT", "medium")
+	s.rating:SetPoint("TOPLEFT", dash, "TOPLEFT", 15, -130)
+	s.rating:SetWidth(INNER - 30)
+	s.rating:Hide()
 	s.statsHit = CreateFrame("Frame", nil, dash)
 	s.statsHit:SetPoint("TOPLEFT", dash, "TOPLEFT", 15, -112)
 	s.statsHit:SetSize(INNER - 30, 18)
@@ -840,8 +844,18 @@ D.screens.earnings = function(parent)
 		s.perSub:SetText(per and ((per >= target) and W.Lf("an hour · above your %s target", gph(target))
 			or W.Lf("an hour · target %s", gph(target))) or W.L["an hour · open for a while to see it"])
 		s.stats:SetText(W.Plural(N(tot.rides) or 0, "%d ride", "%d rides") .. " · " .. T.Code("gold") .. earned(copper) .. "|r · " .. W.Lf("%s open", hoursText(open)))
+		local avg, rcount = dr("RatingSummary")
+		avg, rcount = N(avg), N(rcount) or 0
+		if avg and rcount >= 3 then
+			s.rating:SetText(W.Plural(rcount, "%2$s from %1$d ride", "%2$s from %1$d rides", W.Locale.Decimal(("%.1f"):format(avg))))
+			s.rating:Show()
+		else
+			s.rating:SetText("")
+			s.rating:Hide()
+		end
 		setShown(dash.chartBox, isAdv)
-		dash:SetHeight(isAdv and s.dashFullH or 144)
+		local simpleH = s.rating:IsShown() and (130 + math.max(12, math.ceil(N(s.rating:GetStringHeight()) or 12)) + 14) or 144
+		dash:SetHeight(isAdv and s.dashFullH or simpleH)
 		if isAdv then paintChart(s) end
 		-- (2.3) unfolded: the numbers stay left, the patterns go right (the heatmap,
 		-- its chips, this shift's fair split, the rainchecks), 324 wide in the side pane
