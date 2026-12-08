@@ -1401,6 +1401,39 @@ do
 end
 
 ---------------------------------------------------------------------------
+-- tests/layout/pause_title_screens.lua: 2.6.2 step 07 (console_pause_crew)
+---------------------------------------------------------------------------
+
+screen({ id = "console_pause_crew", side = "driver", unfold = true,
+	title = "Driver console: open, paused for crew not complete at heading size (one line)",
+	need = gate("the tour's console_closed", function(W) return type(W.Drive) == "table" and type(W.Driver) == "table" and haveTour("console_closed") end),
+	run = function(w)
+		local r = runOf("console_closed")(w)
+		if r ~= true then return r end
+		local dr = w.Drive
+		if shotStub(dr, "IsOpen", function() return true end) == false then return "no shot stub (L.PhotoKit)" end
+		shotStub(dr, "IsPaused", function() return false end)
+		shotStub(dr, "AutoPauseReason", function() return "crew" end)
+		shotStub(dr, "AutoPauseLine", function() return w.L["Paused: crew not complete"] end)
+		shotStub(dr, "Plan", function()
+			return {
+				marks = {},
+				color = "wait",
+				title = w.L["Paused: crew not complete"],
+				titleSize = "heading",
+				sub = w.L["Open needs 2 others in your group to click the portal: invite them from Crew."],
+			}
+		end)
+		if type(dr.Button) == "table" and type(dr.Button.Refresh) == "function" then dr.Button.Refresh() end
+		refreshUI(w)
+		return true
+	end,
+	hide = function()
+		local b = tourScreen("console_closed")
+		if b and type(b.hide) == "function" then pcall(b.hide) end
+	end })
+
+---------------------------------------------------------------------------
 -- pay_part: LAST of the rows on purpose
 ---------------------------------------------------------------------------
 
