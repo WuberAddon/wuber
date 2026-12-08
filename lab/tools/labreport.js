@@ -946,6 +946,11 @@ const FACT_IDS = [
   ['PHASE', 'Layer check (UnitPhaseReason)', 'moment'], ['WHO', 'Who probe (SendWho)', 'moment'],
   ['EATS', 'Eats facts (food, water, spells)', 'moment'],
   ['SCROLL', 'Scroll facts (Scroll of Liminal Passage)', 'moment'],
+  ['QUEST', 'Quest log facts (C_QuestLog and classic)', 'moment'],
+  ['HEARTH', 'Hearthstone facts (bind, cooldown, item tooltip)', 'moment'],
+  ['TAXI', 'Flight map facts (TaxiNodeGetType)', 'moment'],
+  ['DOCK', 'Dock position (map, coords, zone)', 'moment'],
+  ['PITCH', 'Sound test (pitch calls and ladder)', 'moment'],
 ];
 
 function readFacts(f, account, out) {
