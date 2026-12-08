@@ -221,6 +221,7 @@ local TOAST_KIND = {
 	found = { colour = "glow", glyph = "check", sound = "found" },
 	summon = { colour = "magenta", glyph = "summon", sound = "alert" },
 	request = { colour = "glow", glyph = "summon", sound = "found" },
+	ask = { colour = "glow", glyph = "summon" },
 	info = { colour = "accent", glyph = "ride" },
 	fav = { colour = "magenta", glyph = "heart", sound = "found", stay = 6 },
 	-- (2.6.0) a favourite driver started driving (UI.Moments): quiet (no sound), 10 s, so there is time to click its Ride button
@@ -466,7 +467,7 @@ end
 -- waits for a cinematic only. A held toast is not dropped: "fav" and "watch" come back by themselves (UI.WhenMayOpen, kept until
 -- the card closes, one per text); "update" returns nil, which Net.Update reads as "try again later". A held one returns nil.
 -- button (optional): { label, tip, fn }, a button at the toast's right (see showAction).
-local BACKGROUND = { fav = true, favonline = true, watch = true, update = true }
+local BACKGROUND = { fav = true, favonline = true, watch = true, update = true, ask = true }
 local showToast
 
 -- (2.6.0) a toast's own button at its right, the same kind as Undo's (the favourite online toast's "Ride"). A click on it
