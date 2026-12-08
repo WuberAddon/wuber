@@ -3876,7 +3876,6 @@ L["Needs a Scroll of Liminal Passage off cooldown."] = "Precisa de um Pergaminho
 -- L["Hollow: riders asked while closed."] = "Hollow: riders asked while closed."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
--- L["an hour · open for a while to see it"] = "por hora · fique aberto um tempo para ver"
 -- L[" (not enough people there to click the portal yet)."] = " (ainda não há gente suficiente lá para clicar no portal)."
 -- L[" (where you stand)"] = " (onde você está)"
 -- L[" - riders bring a friend"] = " - passageiros trazem um amigo"

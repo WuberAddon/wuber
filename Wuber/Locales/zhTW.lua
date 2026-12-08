@@ -3867,7 +3867,6 @@ L["Needs a Scroll of Liminal Passage off cooldown."] = "需要冷卻完畢的界
 -- L["Hollow: riders asked while closed."] = "Hollow: riders asked while closed."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
--- L["an hour · open for a while to see it"] = "每小時 · 開放一陣子就能看到"
 -- L[" (not enough people there to click the portal yet)."] = " （那裡的人還不夠點擊傳送門）。"
 -- L[" (where you stand)"] = " （你所在位置）"
 -- L[" - riders bring a friend"] = " - 乘客可帶朋友"
