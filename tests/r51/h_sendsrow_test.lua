@@ -75,5 +75,5 @@ test("r51 h: the short line of 'What Wuber sends' says never in combat, in the a
 	T.settle(w)
 	local text = a.W.Mod("UI.Settings.Rows").SENDING.text
 	ok(text:find("never in combat", 1, true), "the short line says never in combat: " .. text)
-	eq(text, "Hidden messages: at most 12 at once, then 2 a second. One whisper back to a public request, once an hour for each person, never in combat. Every other line waits for your click, unless you switched it on in Messages.")
+	eq(text, "Hidden messages: at most 12 at once, then 2 a second. One whisper back to a public request (once an hour for each person, never in combat), and one thank-you whisper to your driver after you pay (change or switch off in Settings). Every other line waits for your click, unless you switched it on in Messages.")
 end)

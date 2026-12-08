@@ -366,6 +366,7 @@ C.CHAT_ALLOW = {
 	-- the author's yes of 21 Nov 2026 22:28 ("More lines sent by themselves": build them in 2.4): one call, the
 	-- greeting or the pay reminder as a whisper to the driver's own rider, inside the limits in that file's header
 	["Drive/AutoLines.lua"] = 1,
+	["Net/Rides.lua"] = 1,       -- one call: the rider's thank-you whisper to the driver after a paid or free ride (2.6.2)
 	["Core/Runtime.lua"] = 1,    -- a string in the table of calls the game may refuse (W.Try's names): never a call
 }
 -- nil when `file` (a TOC path) may hold what `src` holds; else the line of the first name too many, how many
