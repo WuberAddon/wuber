@@ -280,3 +280,25 @@ test("ui.settings.rows: 2.6.2 08b drive.onScreen fits inside its card in all lan
 	end
 	eq(#bad, 0, "drive.onScreen overflow or cut:\n  " .. table.concat(bad, "\n  "))
 end)
+
+-- (2.6.2 08b fix round) When T.Segmented stacks above T.CORNER.round (32), s.bg switches from
+-- capsule mode to the T.NineSlice rounded rectangle instead of stretching semicircle endcaps.
+test("ui.settings.rows: 2.6.2 08b stacked T.Segmented switches bg out of capsule mode", function()
+	local w = T.newWorld()
+	local d = T.driver(w, T.BOB)
+	T.settle(w)
+	local Theme = d.W.Theme
+	local parent = d.env.CreateFrame("Frame", nil, d.env.UIParent)
+	parent:SetSize(400, 400)
+	local s = Theme.Segmented(parent, {
+		{ value = "a", label = "First very long option" },
+		{ value = "b", label = "Second very long option" },
+		{ value = "c", label = "Third very long option" },
+	}, "a", nil, 120, 30, { byLabel = true, stackIfTight = true })
+	ok(s:GetHeight() > Theme.CORNER.round, "expected stacked height > " .. tostring(Theme.CORNER.round) .. ", got " .. tostring(s:GetHeight()))
+	eq(s.bg.capsule, false, "s.bg should leave capsule mode when stacked above CORNER.round")
+	ok(s.bg.rect ~= nil, "s.bg.rect (NineSlice) should be created")
+	eq(s.bg.parts[1]:IsShown(), false, "capsule endcap texture should be hidden")
+	eq(s.bg.rect.parts.TL:IsShown(), true, "NineSlice rounded rect should be shown")
+	T.clean(w)
+end)

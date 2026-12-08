@@ -1087,7 +1087,9 @@ function T.Segmented(parent, choices, value, onChange, width, height, opts)
 			if sum > width - 4 then
 				if opts.stackIfTight then
 					stacked = true
-					s:SetSize(width, 4 + n * ph + math.max(0, n - 1) * gap)
+					local sh = 4 + n * ph + math.max(0, n - 1) * gap
+					s:SetSize(width, sh)
+					s.bg:SetHeight(sh)
 				else
 					width = math.ceil(sum + 4)
 					s:SetWidth(width)
