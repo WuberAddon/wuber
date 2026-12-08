@@ -200,12 +200,6 @@ local function buildMinimap()
 	b.badge = T.Circle(b, 9, "glow", "OVERLAY")
 	b.badge:SetPoint("TOPRIGHT", b, "TOPRIGHT", 0, 0)
 	b.badge:Hide()
-	b.countBg = T.Circle(b, 15, "glow", "ARTWORK", 2)
-	b.countBg:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 2, -2)
-	b.countBg:Hide()
-	b.count = T.Text(b, "caption", "ink", "CENTER", "bold", "OVERLAY")
-	b.count:SetPoint("CENTER", b.countBg, "CENTER", 0, 0)
-	b.count:Hide()
 	b.pulse = A.Pulse(b, { size = 64, colour = "magenta", alpha = 0.8, period = 1.2, rings = 2, start = false })
 
 	safeScript(b, "OnClick", function(self, which)
@@ -340,9 +334,20 @@ local function refreshMinimap()
 	end
 	setShown(b.badge, open)
 	local showCount = (not driving) and matchCount > 0
-	setShown(b.countBg, showCount)
-	setShown(b.count, showCount)
-	if showCount then b.count:SetText(tostring(matchCount)) end
+	if showCount then
+		if not b.countBg then
+			b.countBg = T.Circle(b, 15, "glow", "ARTWORK", 2)
+			b.countBg:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 2, -2)
+			b.count = T.Text(b, "caption", "ink", "CENTER", "bold", "OVERLAY")
+			b.count:SetPoint("CENTER", b.countBg, "CENTER", 0, 0)
+		end
+		setShown(b.countBg, true)
+		setShown(b.count, true)
+		b.count:SetText(tostring(matchCount))
+	elseif b.countBg then
+		setShown(b.countBg, false)
+		setShown(b.count, false)
+	end
 	local rv = rideView()
 	if rv and rv.portalUp then
 		-- (HUNT-46) the summon's magenta pulse comes back whenever the window is shut

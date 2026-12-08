@@ -132,13 +132,13 @@ test("minimap hover: count badge for usual or watched open drivers, hidden at 0 
 	-- 0 open drivers: dot hidden, count hidden
 	r.W.UI.RefreshMinimap()
 	ok(not b.badge:IsShown(), "dot hidden at 0 open drivers")
-	ok(b.count and not b.count:IsShown(), "count hidden at 0 open drivers")
+	ok(not (b.count and b.count:IsShown()), "count hidden at 0 open drivers")
 
 	-- 1 open driver to unwatched, non-usual place: dot shown, count hidden
 	addDriver(r, "d1", "LockOne", "Ratchet", 3000, "open")
 	r.W.UI.RefreshMinimap()
 	ok(b.badge:IsShown(), "dot shown when any driver is open")
-	ok(not b.count:IsShown(), "count hidden when 0 match usual or watched")
+	ok(not (b.count and b.count:IsShown()), "count hidden when 0 match usual or watched")
 
 	-- 1 open to usual + 1 open to watched: count == 2, dot still shown
 	r.W.db.rides[#r.W.db.rides + 1] = { driverKey = "d2", driver = "LockTwo", dest = "Orgrimmar" }
