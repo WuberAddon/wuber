@@ -19,7 +19,7 @@
 -- A driver may post ONE public line when he goes online (Settings "Post an advert when I go
 -- online") or with the Drive tab's Advertise pill - only by his own click on a secure macro
 -- button (UI.lua), never in combat, at most once per 15 min:
---   "[Wuber] Selling summons to Undercity, 50s. Pay after you land. /w me or use my Wuber addon (on curse), you can also set it up and become a driver"
+--   "[Wuber] Selling summons to Undercity, 50s. Pay after you land. /w me or get the Wuber addon. Warlocks: it sells for you too."
 -- In: a line with the tag "[Wuber]" (any case) in a public channel, /say or /yell makes its
 -- sender a name to ask (an unconfirmed name, or a known driver asked again soon): we whisper
 -- a Q within the usual caps and list him only when he answers with his own D. The line
@@ -56,8 +56,9 @@ W.ADVERT_CHANNELS = ADVERT_CHANNELS
 W.net.advertsHeard = 0  -- tagged lines heard this session
 W.net.advertsPosted = 0
 
-local DEFAULT_TAIL = ". Pay after you land. /w me or use my Wuber addon (on curse), you can also set it up and become a driver"
-local DEFAULT_TAIL_PATTERN = DEFAULT_TAIL:gsub("%p", "%%%0")
+local DEFAULT_TAIL = ". Pay after you land. /w me or get the Wuber addon. Warlocks: it sells for you too."
+local OLD_TAIL = ". Pay after you land. /w me or use my Wuber addon (on curse), you can also set it up and become a driver"
+local DEFAULT_TAIL_PATTERNS = { DEFAULT_TAIL:gsub("%p", "%%%0"), OLD_TAIL:gsub("%p", "%%%0") }
 
 -- The advert line for a dest and price (copper): at most 200 bytes, no links or codes.
 function W.AdvertText(dest, price)
@@ -207,8 +208,12 @@ function W.AdvertOwnText(text)
 	if t == "" then return nil, "text" end
 	-- (playtest) Wuber's own default line says "Selling summons ... Pay after you land": the word filter is for the
 	-- driver's own words, so the fixed words of the default pass, and only its place and fare are checked
-	local dest, fare = t:match("^Selling summons to (.-), ([%w ]+)" .. DEFAULT_TAIL_PATTERN .. "$")
-	if not dest then fare = t:match("^Selling summons, ([%w ]+)" .. DEFAULT_TAIL_PATTERN .. "$") end
+	local dest, fare
+	for _, pat in ipairs(DEFAULT_TAIL_PATTERNS) do
+		dest, fare = t:match("^Selling summons to (.-), ([%w ]+)" .. pat .. "$")
+		if not dest then fare = t:match("^Selling summons, ([%w ]+)" .. pat .. "$") end
+		if fare then break end
+	end
 	if fare and not (W.SentenceSpam and W.SentenceSpam((dest or "") .. " " .. fare)) then
 		return W.Clean(W.ADVERT_TAG .. " " .. t, NETK.ADVERT_MAX + #W.ADVERT_TAG + 1)
 	end
