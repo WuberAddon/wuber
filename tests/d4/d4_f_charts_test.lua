@@ -179,6 +179,7 @@ test("d4 f: the hint 'Tap a square for its numbers.' is plain caption text (no p
 	-- a tapped square keeps its numbers pill
 	local cell
 	for _, c in ipairs(hm.cells) do if c.wday == 5 and c.hour == 13 then cell = c end end
+	if s.scroll and s.scroll.ScrollTo then s.scroll:ScrollTo(s.scroll.max or 200, true) end
 	a:click(cell)
 	w:advance(0.5)
 	ok(not hm.pill.fill.hidden, "a tapped square's numbers keep their pill")

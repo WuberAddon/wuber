@@ -80,6 +80,7 @@ local LIST = {
 	{ kind = "words", screen = "^customers_mail/", known = "203 words today, budget 120: waits for its rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^customers_queued/", known = "155 words today, budget 120: waits for its rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^demand/", known = "145 words today, budget 120: waits for its rewrite (the word rule, plan 3)" },
+	{ kind = "words", screen = "^earnings/", known = "122 words today, budget 120: 05c adds the hollow-squares caption by the key; waits for its rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^earnings_empty/", known = "71 words today, budget 70: waits for its rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^earnings_heatmap/", known = "74 words today, budget 70: waits for its rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^finding_grouped/", known = "141 words today, budget 120: waits for its rewrite (the word rule, plan 3)" },

@@ -385,6 +385,7 @@ W.DEFAULTS = {
 	pos = nil,              -- the window's place: { point, relPoint, x, y }
 	scale = nil,            -- nil: fits the screen (W.AutoScale)
 	sound = true,
+	driverSounds = "all",   -- driver sounds: "all", "fares" (fares only), or "off"
 	mapPins = true,         -- drivers on the world map
 	lastDest = nil,         -- the destination picked last time
 	rides = {},             -- the rider's trip history, newest last, at most 100 (W.AddTrip)
