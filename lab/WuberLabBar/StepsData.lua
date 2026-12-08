@@ -83,6 +83,9 @@ WuberLabBarSteps = {
 		{ k = "h", t = "Driving: busy count" },
 		-- [16]
 		{ k = "s", n = 161, t = "On your Warlock with a shift open in a busy city in the evening: open the Drive page. The busy line shows a real count (it can be over 200) and says how many asked for a summon and how many only checked for drivers." },
+		{ k = "h", t = "Driving: chat lead age" },
+		-- [19]
+		{ k = "s", n = 191, t = "On your Warlock with a shift open in a busy city: when a chat lead appears in the queue, its row shows its age counting up (e.g. 12s, 1m) and it leaves the queue after about 3 minutes." },
 		{ k = "h", t = "End" },
 		{ k = "s", n = 990, t = "Click \"End test\", then log out normally (not Alt-F4) so the game saves the Lab report." },
 		{ k = "t", t = "Then say \"done\", or \"ship it\" if everything passed. Anything wrong: take a screenshot and say which step." },
