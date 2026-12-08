@@ -15,20 +15,49 @@ local GRIDS = {
 }
 local ORDER = { "summon", "soulshard" }
 
+local function tgaPixels(t, idLen, kind, w, h)
+	local off, want = 18 + idLen, w * h * 4
+	if kind == 2 then return #t == off + want and t:sub(off + 1, off + want) or nil end
+	if kind ~= 10 then return nil end
+	local out, len, pos, n = {}, 0, off + 1, #t
+	while len < want and pos <= n do
+		local b = t:byte(pos)
+		pos = pos + 1
+		local run = b >= 128
+		local cnt = (run and (b - 128) or b) + 1
+		if run then
+			local p = t:sub(pos, pos + 3)
+			if #p < 4 then return nil end
+			pos = pos + 4
+			for _ = 1, cnt do out[#out + 1] = p end
+		else
+			local bytes = cnt * 4
+			local chunk = t:sub(pos, pos + bytes - 1)
+			if #chunk < bytes then return nil end
+			pos = pos + bytes
+			out[#out + 1] = chunk
+		end
+		len = len + cnt * 4
+	end
+	if len ~= want then return nil end
+	return table.concat(out)
+end
+
 local function load(name)
 	local t = T.readFile(MEDIA .. name .. ".tga")
 	if not t then return nil end
 	local w, h = t:byte(13) + t:byte(14) * 256, t:byte(15) + t:byte(16) * 256
 	local s = { t = t, w = w, h = h, kind = t:byte(3), bpp = t:byte(17), alphaBits = t:byte(18) % 16, idLen = t:byte(1),
 		topDown = math.floor(t:byte(18) / 32) % 2 == 1 }
-	s.full = #t == 18 + s.idLen + w * h * 4
+	s.px = tgaPixels(t, s.idLen, s.kind, w, h)
+	s.full = s.px ~= nil and #s.px == w * h * 4
 	return s
 end
 
 -- alpha of pixel (x, y), y = 0 at the top of the picture
 local function alpha(s, x, y)
 	local row = s.topDown and y or (s.h - 1 - y)
-	return s.t:byte(18 + s.idLen + (row * s.w + x) * 4 + 4)
+	return s.px:byte((row * s.w + x) * 4 + 4)
 end
 
 local function pow2(x)
@@ -39,7 +68,7 @@ end
 
 local function header(name, s, w, h)
 	ok(s, name .. ".tga exists")
-	eq(s.kind, 2, name .. " uncompressed true-colour")
+	ok(s.kind == 2 or s.kind == 10, name .. " true-colour (uncompressed or RLE)")
 	eq(s.bpp, 32, name .. " 32-bit")
 	eq(s.alphaBits, 8, name .. " 8 alpha bits")
 	ok(s.full, name .. " not truncated")
