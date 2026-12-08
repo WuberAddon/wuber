@@ -49,6 +49,12 @@
 #   2-shard limit (a release proof runs at its width also while the game runs), and prints "pr-checks: wide suite" lines with
 #   the start time and how long the suite took. Without --wide, --suite --shards N included: default 8 and never more than 8
 #   when the PC is free, at most 4 while another full suite holds or waits for the suite lock, at most 2 shards while Wow.exe runs.
+# SINCE LAST PASS (7 Dec 2026): a PASS on a committed, clean tree is remembered in tests/out/pr-checks-pass.txt (git-ignored):
+#   branch, merge base, head. The next FAST gate for changed code on the same branch runs quick-check.sh --since that head, so only the
+#   fix's files pick tests, runs the languages pass only when tools/text-scope.sh says words changed since it, and prints
+#   "pr-checks: PASS (fast gate, since last pass <sha7>)". Everything else (check.lua, the layout check of the changed screens, scrub)
+#   is as before. It starts from the merge base again after a rebase, an amend or a merge of the base, on another branch, and for
+#   --mode full, --suite, --wide and --hosted. Small changes, uncommitted work, --layout none and --no-suite are never remembered.
 # --plan prints what would run ("pr-checks: plan mode=... suite=none|changed-files|whole layout=...") and runs nothing.
 # --mode fast on a branch with changed code runs the fast gate for changed code (above). --baseline and --record always mean the full gate.
 # CPU (tools/cpu-friendly.sh): the run drops itself to below-normal priority at the start, so every process it starts is
@@ -56,7 +62,8 @@
 # (never more than half the cores; without the game 8, or 4 while another suite holds the suite lock) and the fast gate's runs at most 2 at a time; it prints a "pr-checks: cpu" line when that changes.
 # Lua 5.1: lua5.1 on the PATH, or LUA / WUBER_LUA. Python: python, or PYTHON.
 # Every step's full output goes to tests/out/pr-checks-<step>.txt; the LAST line printed is the summary:
-#   pr-checks: mode=<small|fast|full> check=<ok|FAIL> suite=<passed>/<failed>[x3] transcript=<same|DIFF|recorded|-> layout=<problems|skip|-> languages=<problems|skip|-> scrub=<0|HITS>/<0|HITS|-> => PASS|FAIL
+#   pr-checks: mode=<small|fast|full> check=<ok|FAIL> suite=<passed>/<failed>[x3] transcript=<same|DIFF|recorded|-> layout=<problems|skip|-> languages=<problems|skip|-> scrub=<0|HITS>/<0|HITS|-> => PASS|FAIL in <m>m<s>s
+#   A run over 10 minutes (WUBER_SLOW_SECS, 600) whose tests the coverage map picked ends ", <N> tests picked because of <file>".
 # On PASS it also prints, before the summary, a line of its own: "pr-checks: PASS (small change: scrub only)", "pr-checks: PASS (fast gate)"
 # or "pr-checks: PASS (full gate)" (the line
 # tools/pr-gate-check.py looks for in the pull request description) and, for the light full gate, what it means.
@@ -82,6 +89,7 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
+user_layout="$layout"; suite_asked="$suite"
 case "$mode" in auto|small|fast|full) ;; *) echo "pr-checks: --mode auto, small, fast or full, got $mode"; exit 2 ;; esac
 # wide mode: only --wide (default 16 shards, 1 to 16). Without --wide the shard count is left as before (friendly_shards caps it).
 if [ "$wide" = 1 ]; then
@@ -149,12 +157,33 @@ light=0; [ "$smode" = full ] && [ "$wholesuite" = 0 ] && light=1
 # it then runs the layout check on the changed screens only (layout=changed)
 gate="$smode"; [ "$light" = 1 ] && [ "$mode" != full ] && gate=fast
 mbase=$(git merge-base "$base" HEAD 2>/dev/null) || mbase="$base"
+# since last pass: the fast gate for changed code starts from the head it last passed on, when that head still describes this branch
+passfile="$out/pr-checks-pass.txt"
+branch=$(git symbolic-ref --short -q HEAD)
+head0=$(git rev-parse HEAD 2>/dev/null)
+clean0=0; [ -z "$(git status --porcelain 2>/dev/null)" ] && clean0=1
+since="$mbase"; last=""
+if [ "$gate" = fast ] && [ "$light" = 1 ] && [ "$hosted" = 0 ] && [ -n "$branch" ] && [ -f "$passfile" ]; then
+  read -r pbranch pbase phead < <(tr -d '\r' < "$passfile")
+  if [ "$pbranch" = "$branch" ] && [ "$pbase" = "$(git rev-parse "$mbase" 2>/dev/null)" ] && git merge-base --is-ancestor "$phead" HEAD 2>/dev/null; then
+    since="$phead"; last=$(printf '%.7s' "$phead")
+  fi
+fi
+# the summary line's tail: the run time, and for a slow run the file that picked the most tests
+took() {
+  local t="in $((SECONDS / 60))m$((SECONDS % 60))s" why=""
+  if [ "$SECONDS" -ge "${WUBER_SLOW_SECS:-600}" ] && [ -f "$out/pr-checks-quick.txt" ] && [ "$quick_ran" = 1 ]; then
+    why=$(sed -n 's/^picked: //p' "$out/pr-checks-quick.txt" | tr -d '\r' | tail -n 1)
+  fi
+  printf '%s%s' "$t" "${why:+, $why}"
+}
+quick_ran=0
 # (text fit gate) the languages pass of the layout check: in the fast and the full gate, when words players see can have changed
 # (tools/text-scope.sh, the list the hosted layout-languages job uses too)
 langs=skip; langwhy=""
 if [ "$smode" = full ] || [ "$smode" = fast ]; then
   if [ -f tools/text-scope.sh ]; then
-    ts=$(bash tools/text-scope.sh "$mbase" | tr -d '\r')
+    ts=$(bash tools/text-scope.sh "$since" | tr -d '\r')
     case "$ts" in "languages=run"*) langs=run; langwhy="${ts#languages=run }" ;; esac
   fi
 fi
@@ -170,6 +199,7 @@ if [ "$plan" = 1 ]; then
   fi
   if [ "$wide" = 1 ]; then echo "pr-checks: plan mode=$gate suite=$ps layout=$pl wide=$shards"; else echo "pr-checks: plan mode=$gate suite=$ps layout=$pl"; fi
   echo "pr-checks: plan languages=$langs${langwhy:+ ($langwhy)}"
+  [ -n "$last" ] && echo "pr-checks: plan since=$last (last pass)"
   exit 0
 fi
 if [ "$wide" = 1 ] && [ -z "$WUBER_SUITE_LOCK" ]; then
@@ -181,6 +211,7 @@ if [ "$light" = 1 ] && [ "$gate" = fast ]; then
 elif [ "$light" = 1 ]; then
   echo "pr-checks: light full gate: check.lua, the changed-file tests and the layout check run here; the hosted full suite is the required check (--suite runs the whole suite locally)"
 fi
+[ -n "$last" ] && echo "pr-checks: since last pass $last: the changed-file tests and the languages pass look only at what changed after it (tests/out/pr-checks-pass.txt)"
 st="-"; tr="-"; lay="-"; lng="-"
 [ -n "$langwhy" ] && [ "$langs" = skip ] && echo "pr-checks: languages pass skipped ($langwhy) although words players see may have changed"
 # (text fit gate) the languages pass: the hosted layout-languages job's command, --jobs lowered while the game runs
@@ -229,7 +260,7 @@ if [ "$hosted" = 1 ]; then
   if bash tools/quick-check.sh . --since "$mbase" > "$out/pr-checks-quick.txt" 2>&1; then st=quick; else st=quick-FAIL; fail=1; fi
   run_scrub_local
   if [ "$fail" = 1 ]; then
-    echo "pr-checks: mode=hosted check=$chk suite=$st transcript=- layout=- languages=- scrub=$pub/$prv => FAIL"
+    echo "pr-checks: mode=hosted check=$chk suite=$st transcript=- layout=- languages=- scrub=$pub/$prv => FAIL in $((SECONDS / 60))m$((SECONDS % 60))s"
     exit 1
   fi
   hosted_fallback=""
@@ -266,14 +297,14 @@ if [ "$hosted" = 1 ]; then
     wcode=$?
     if [ "$wcode" = 0 ]; then
       echo "pr-checks: PASS (hosted gate, run $run_id)"
-      echo "pr-checks: mode=hosted check=$chk suite=$st transcript=- layout=hosted languages=- scrub=$pub/$prv => PASS"
+      echo "pr-checks: mode=hosted check=$chk suite=$st transcript=- layout=hosted languages=- scrub=$pub/$prv => PASS in $((SECONDS / 60))m$((SECONDS % 60))s"
       exit 0
     fi
     # Distinguish a genuine CI failure from a gh/network error or watch timeout
     conc=$("$GH" run view "$run_id" --json conclusion -q .conclusion 2>/dev/null || true)
     if [ "$conc" = "failure" ] || [ "$conc" = "cancelled" ] || [ "$conc" = "timed_out" ]; then
       echo "pr-checks: FAIL (hosted gate, run $run_id, conclusion=$conc)"
-      echo "pr-checks: mode=hosted check=$chk suite=$st transcript=- layout=hosted-FAIL languages=- scrub=$pub/$prv => FAIL"
+      echo "pr-checks: mode=hosted check=$chk suite=$st transcript=- layout=hosted-FAIL languages=- scrub=$pub/$prv => FAIL in $((SECONDS / 60))m$((SECONDS % 60))s"
       exit 1
     fi
     hosted_fallback="gh run watch failed (exit $wcode)"
@@ -347,7 +378,8 @@ start_layout() {
 # 2. the tests of the changed files only (the light full gate)
 if [ "$light" = 1 ]; then
   cpu_phase tests
-  if bash tools/quick-check.sh . --since "$mbase" > "$out/pr-checks-quick.txt" 2>&1; then st=quick; else st=quick-FAIL; fail=1; fi
+  quick_ran=1
+  if bash tools/quick-check.sh . --since "$since" > "$out/pr-checks-quick.txt" 2>&1; then st=quick; else st=quick-FAIL; fail=1; fi
 fi
 # 2. the suite
 if [ "$suite" = 1 ] && [ "$light" = 0 ]; then
@@ -409,9 +441,17 @@ verdict=PASS; [ "$fail" = 1 ] && verdict=FAIL
 if [ "$fail" = 0 ] && [ "$smode" = small ]; then
   echo "pr-checks: PASS (small change: scrub only)"
 elif [ "$fail" = 0 ]; then
-  echo "pr-checks: PASS ($gate gate)"
+  echo "pr-checks: PASS ($gate gate${last:+, since last pass $last})"
   [ "$light" = 1 ] && [ "$gate" = fast ] && echo "pr-checks: the fast gate here means the cheap local checks, the changed-file tests and the layout check of the changed screens passed; the hosted full suite is the required check"
   [ "$light" = 1 ] && [ "$gate" = full ] && echo "pr-checks: the full gate here means the cheap local checks plus the changed-file tests passed; the hosted full suite is the required check"
 fi
-echo "pr-checks: mode=$gate check=$chk suite=$st transcript=$tr layout=$lay languages=$lng scrub=$pub/$prv => $verdict"
+# remember a PASS for the next run: only a committed tree that did not move, and only a run that left nothing out
+if [ "$fail" = 0 ] && [ "$smode" != small ] && [ "$hosted" = 0 ] && [ "$user_layout" != none ] && [ "$suite_asked" = 1 ] && [ -n "$branch" ]; then
+  if [ "$clean0" = 1 ] && [ "$(git rev-parse HEAD 2>/dev/null)" = "$head0" ] && [ -z "$(git status --porcelain 2>/dev/null)" ]; then
+    printf '%s %s %s\n' "$branch" "$(git rev-parse "$mbase")" "$head0" > "$passfile"
+  else
+    echo "pr-checks: this PASS is not remembered (uncommitted or new files): the next run starts where this one did"
+  fi
+fi
+echo "pr-checks: mode=$gate check=$chk suite=$st transcript=$tr layout=$lay languages=$lng scrub=$pub/$prv => $verdict $(took)"
 exit $fail

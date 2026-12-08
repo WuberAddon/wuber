@@ -21,6 +21,7 @@
 #   through W.L["..."] that the branch writes as a plain string again fails (a merge that took an older copy of a file).
 # What runs (at most QC_JOBS = 8 processes at once; Lua 5.1 only, never LuaJIT: the maintainer has not approved a LuaJIT trial):
 #   1. tools/check.lua and the cheap whole-repo tests (TOC files, HAVE_UI, TOC order, headers, Media, metadata ...), as before;
+#   Wuber/Locales/*.lua is data: it picks the locale and text fit test files, never the coverage map's tests.
 #   2. every test the coverage map says ran code of a changed Wuber/ file (tests/run.lua --names=<file>, in balanced chunks of at most
 #      about QC_CHUNK_SECS (default 240) estimated seconds each, so a version bump (Core/Base.lua or the TOC: every test, about
 #      4,400 s) is about 20 chunks the queue spreads over QC_JOBS processes. Each chunk's time limit fits its own estimate:
@@ -85,6 +86,9 @@ diffbase=$(git merge-base "$since" HEAD 2>/dev/null) || diffbase="$since"
 changed=$( { git diff --name-only "$diffbase" 2>/dev/null; git ls-files --others --exclude-standard 2>/dev/null; } | sort -u )
 nchanged=$(printf '%s\n' "$changed" | grep -c .)
 wfiles=$(printf '%s\n' "$changed" | grep -E '^Wuber/.*\.lua$')
+# a locale file is data (words, no logic): it picks the locale and text fit tests (below), not every test that loaded it
+locfiles=$(printf '%s\n' "$wfiles" | grep -E '^Wuber/Locales/')
+codefiles=$(printf '%s\n' "$wfiles" | grep -vE '^Wuber/Locales/')
 otherfiles=$(printf '%s\n' "$changed" | grep -E '^(tests/|Wuber/.*\.(toc|xml)$|Wuber/Media/)')
 
 # the bookkeeping gates nothing they watch changed (tools/gates.lua --skip): their test-name starts and test parts are left out
@@ -109,8 +113,9 @@ chunklist=() # --list: each names chunk, its size, estimate and time limit
 labels=()
 notes=()
 selnote=""
+picked=""
 parts=""
-unmapped_files="$wfiles"
+unmapped_files="$codefiles"
 if [ -n "$MAP" ]; then
   alw=(); for a in "${ALWAYS[@]}"; do alw+=("--always=$a"); done
   gsk=(); while IFS= read -r p; do [ -n "$p" ] && gsk+=("--skip-prefix=$p"); done < <(printf '%s\n' "$gateskip" | sed -n 's/^prefix: //p')
@@ -120,6 +125,7 @@ if [ -n "$MAP" ]; then
   declare -A chunk_est=()
   while read -r _ ci cs; do [ -n "$ci" ] && chunk_est[$ci]="$cs"; done < <(printf '%s\n' "$sel" | grep '^chunk: ')
   selnote=$(printf '%s\n' "$sel" | grep '^selected')
+  picked=$(printf '%s\n' "$sel" | grep '^picked: ')
   unmapped_files=$(printf '%s\n' "$sel" | sed -n 's/^unmapped: //p')
   for f in $(printf '%s\n' "$sel" | sed -n 's/^nofilter: //p'); do notes+=("map has no test named like: $f"); done
   for nf in "$tmp"/names-*.txt; do
@@ -150,13 +156,13 @@ fi
 parts=$(printf '%s\n' "$tf" | sed -n 's/^tests: --files=//p')
 # a changed Wuber file's own test parts too (its Test: line, the part named for it, a part that names its module): the map says what ran
 # its code, this says what is written for it
-if [ -n "$wfiles" ]; then
-  sp=$("$LUA" tools/tests-for.lua --quiet --strict $wfiles 2>&1 | sed -n 's/^tests: --files=//p')
+if [ -n "$codefiles" ]; then
+  sp=$("$LUA" tools/tests-for.lua --quiet --strict $codefiles 2>&1 | sed -n 's/^tests: --files=//p')
   [ -n "$sp" ] && parts="${parts:+$parts,}$sp"
 fi
 # every small test part whose text names the file (FlightPins, Trips ...): the tests the map cannot see (a test that made a world and
 # called nothing after its boot) are found by their words; a word that names more than 15 parts (Window, Base) is left to the map
-for f in $wfiles; do
+for f in $codefiles; do
   b=$(basename "$f" .lua)
   hits=$(grep -rlw --include='*.lua' "$b" tests 2>/dev/null | grep -v -E '^tests/(out|lib|hunt|fixtures|transcripts|layout|preview|rec)/|^tests/(run|harness)' )
   [ "$(printf '%s\n' "$hits" | grep -c .)" -gt 15 ] && continue
@@ -165,6 +171,18 @@ for f in $wfiles; do
     elif [[ "$h" =~ ^tests/([A-Za-z0-9_/]+)\.lua$ ]] && grep -q "\"${BASH_REMATCH[1]}\"" tests/run.lua; then parts="${parts:+$parts,}${BASH_REMATCH[1]}"; fi
   done
 done
+# the locale and text fit tests: tests/locale/, tests/localisation/, a test named for a locale, a fit, a glyph or a font, and
+# every test that reads the locale files
+if [ -n "$locfiles" ]; then
+  nloc=0
+  for h in $( { ls tests/locale/*_test.lua tests/localisation/*_test.lua tests/*/*{locale,fit,glyph,font}*_test.lua 2>/dev/null
+      grep -lE 'Wuber/Locales|LocalePacks' tests/*/*_test.lua 2>/dev/null; } | sort -u ); do
+    if [[ "$h" =~ ^tests/([A-Za-z0-9_]+)/([A-Za-z0-9_]+_test)\.lua$ ]] && folder_part "${BASH_REMATCH[1]}"; then
+      parts="${parts:+$parts,}${BASH_REMATCH[1]}/${BASH_REMATCH[2]}"; nloc=$((nloc + 1))
+    fi
+  done
+  notes+=("locale files changed: $nloc locale and text fit test files (the coverage map is not used for them)")
+fi
 if [ -n "$foldertests" ]; then parts="$foldertests$parts"; fi
 parts=$(printf '%s' "$parts" | tr ',' '\n' | grep . | sort -u | paste -sd, -)
 # a gate test part nothing it watches changed: left to the hosted suite (tools/gates.lua)
@@ -302,6 +320,7 @@ if [ "$layout" = 1 ]; then
 fi
 for n in "${notes[@]}"; do echo "note: $n"; done
 [ -n "$selnote" ] && echo "$selnote"
+[ -n "$picked" ] && echo "$picked"
 if [ ${#bad[@]} -gt 0 ]; then
   ( IFS=';'; echo "quick-check: FAIL: ${bad[*]}" )
   exit 1

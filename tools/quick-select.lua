@@ -16,7 +16,9 @@
 -- Prints: "selected N tests (M by --always) for F mapped files, K chunks, about S s" and, when a changed file has
 -- no map entry (nothing ever called its code), "unmapped: <file> ..." so the caller falls back to the name-based
 -- list (tools/tests-for.lua). --skip-prefix drops every chosen test whose name starts with that text (any case): the bookkeeping
--- gates nothing they watch changed (tools/gates.lua --skip; the hosted suite still runs them). Exit 0; exit 4: no map (the caller
+-- gates nothing they watch changed (tools/gates.lua --skip; the hosted suite still runs them). A Wuber/Locales/*.lua file picks
+-- nothing here (data: quick-check.sh runs the locale and text fit tests for it). "picked: <n> tests picked because of <file>" names
+-- the changed file that ran in the most tests. Exit 0; exit 4: no map (the caller
 -- runs the file-name fallback). Lua 5.1.
 
 local mapPath, out, jobs, timesPath, always, files, layoutScope, skipPrefix = nil, nil, 4, nil, {}, {}, false, {}
@@ -83,11 +85,15 @@ local function add(n)
 	if gateSkipped(n) then chosen[n] = true skippedGate = skippedGate + 1 return end
 	chosen[n] = true order[#order + 1] = n return true
 end
+local mostN, mostFile = 0, nil -- the changed file that ran in the most tests: why a run is slow
 for _, f in ipairs(files) do
 	local rel = f:match("[Ww]uber/(.*)$")
-	if rel and rel:match("%.lua$") then
+	-- a locale file is data (words, no logic): the map's tests for it are left out; tools/quick-check.sh runs the locale and
+	-- text fit tests for it instead
+	if rel and rel:match("%.lua$") and not rel:match("^Locales/") then
 		if byFile[rel] then
 			mapped = mapped + 1
+			if #byFile[rel] > mostN then mostN, mostFile = #byFile[rel], f end
 			for _, n in ipairs(byFile[rel]) do add(n) end
 		else unmapped[#unmapped + 1] = f end
 		-- a test that made a world and called nothing after its boot (the map holds only "@boot": the hook was off, or it reads what the boot
@@ -133,3 +139,4 @@ for i = 1, k do print(("chunk: %d %d"):format(i, math.ceil(chunks[i].t))) end
 print(("selected %d tests (%d by --always) for %d mapped files, %d chunks, about %.0f s"):format(#order, byAlways, mapped, k, (function() local m = 0 for i = 1, k do m = math.max(m, chunks[i].t) end return m end)())
 	.. (skippedGate > 0 and (", " .. skippedGate .. " gate tests left to the hosted suite") or ""))
 if #unmapped > 0 then print("unmapped: " .. table.concat(unmapped, " ")) end
+if mostFile then print(("picked: %d tests picked because of %s"):format(mostN, mostFile)) end

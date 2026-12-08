@@ -50,6 +50,11 @@ class Line(unittest.TestCase):
         self.assertTrue(ok("pr-checks: PASS (hosted gate)", ADDON))
         self.assertTrue(ok("pr-checks: PASS (hosted gate, run 123456)", ADDON))
 
+    def test_since_last_pass_line_is_a_fast_gate_line(self):
+        line = "pr-checks: PASS (fast gate, since last pass 0123abc)"
+        self.assertEqual([a for a, _ in G.LINE.findall(line)], ["fast"])
+        self.assertTrue(ok(line, ADDON))
+
     def test_windows_line_endings(self):
         self.assertTrue(ok("Text\r\n" + FULL + "\r\nmore", ADDON))
 

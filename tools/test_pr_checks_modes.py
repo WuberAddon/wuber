@@ -198,7 +198,7 @@ class Printed(unittest.TestCase):
     def test_script_prints_the_gate_lines_and_meaning(self):
         with open(SH, encoding="utf-8") as fh:
             src = fh.read()
-        self.assertIn('echo "pr-checks: PASS ($gate gate)"', src)
+        self.assertIn('echo "pr-checks: PASS ($gate gate${last:+, since last pass $last})"', src)
         self.assertIn('echo "pr-checks: PASS (small change: scrub only)"', src)
         self.assertIn("hosted full suite is the required check", src)
         self.assertIn("--full-suite", src)
