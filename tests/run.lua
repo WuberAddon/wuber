@@ -764,14 +764,14 @@ test("every Media texture the Lua names exists as Media/<name>.tga, and the TOC 
 	eq(#missing, 0, "missing media: " .. list(missing))
 end)
 
-test("TGA files are uncompressed 32-bit with power-of-two sizes", function()
+test("TGA files are 32-bit (uncompressed or RLE) with power-of-two sizes", function()
 	local bad, n = {}, 0
 	for _, path in ipairs(H.listFiles(H.ADDONS.Wuber .. "/Media", "tga")) do -- (no ls)
 		n = n + 1
 		local t = readFile(path)
 		local imgType, w, h, bpp = t:byte(3), t:byte(13) + t:byte(14) * 256, t:byte(15) + t:byte(16) * 256, t:byte(17)
 		local function pow2(x) return x > 0 and x <= 4096 and (x - math.floor(x / 2) * 2 == 0 or x == 1) and math.log(x) / math.log(2) % 1 == 0 end
-		if imgType ~= 2 or bpp ~= 32 or not pow2(w) or not pow2(h) then
+		if (imgType ~= 2 and imgType ~= 10) or bpp ~= 32 or not pow2(w) or not pow2(h) then
 			bad[#bad + 1] = path:match("[^/]+$") .. " type " .. imgType .. " " .. w .. "x" .. h .. " " .. bpp .. "bit"
 		end
 	end

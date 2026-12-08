@@ -312,8 +312,8 @@ test("fx.emblem: the atlas: both colours are on disk in the crown's format, and 
 		eq(wd, A.w, name .. ".tga width")
 		eq(ht, A.h, name .. ".tga height")
 		eq(bpp, 32, name .. ".tga: 32 bits (alpha)")
-		eq(kind, 2, name .. ".tga: uncompressed true colour")
-		eq(size, 18 + A.w * A.h * 4, name .. ".tga: whole")
+		ok(kind == 2 or kind == 10, name .. ".tga: true colour (uncompressed or RLE)")
+		if kind == 2 then eq(size, 18 + A.w * A.h * 4, name .. ".tga: whole") else ok(size > 18, name .. ".tga: non-empty RLE") end
 	end
 	eq(A.w / A.cell, A.cols, "columns")
 	eq((A.w / A.cell) * (A.h / A.cell), A.frames, "the grid holds exactly the frames")

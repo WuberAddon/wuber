@@ -10,11 +10,42 @@ local test, eq, ok = T.test, T.eq, T.ok
 
 local MEDIA = T.dir .. "/../Wuber/Media"
 
+local function tgaPixels(t, idLen, kind, w, h)
+	local off, want = 18 + idLen, w * h * 4
+	if kind == 2 then return t:sub(off + 1, off + want) end
+	if kind ~= 10 then return nil end
+	local out, len, pos, n = {}, 0, off + 1, #t
+	while len < want and pos <= n do
+		local b = t:byte(pos)
+		pos = pos + 1
+		local run = b >= 128
+		local cnt = (run and (b - 128) or b) + 1
+		if run then
+			local p = t:sub(pos, pos + 3)
+			if #p < 4 then return nil end
+			pos = pos + 4
+			for _ = 1, cnt do out[#out + 1] = p end
+		else
+			local bytes = cnt * 4
+			local chunk = t:sub(pos, pos + bytes - 1)
+			if #chunk < bytes then return nil end
+			pos = pos + bytes
+			out[#out + 1] = chunk
+		end
+		len = len + cnt * 4
+	end
+	if len ~= want then return nil end
+	return table.concat(out)
+end
+
 local function tga(path)
 	local t = T.readFile(path)
 	if not t or #t < 18 then return nil end
-	return { t = t, w = t:byte(13) + t:byte(14) * 256, h = t:byte(15) + t:byte(16) * 256, bpp = t:byte(17),
-		kind = t:byte(3), idLen = t:byte(1), alphaBits = t:byte(18) % 16 }
+	local w, h = t:byte(13) + t:byte(14) * 256, t:byte(15) + t:byte(16) * 256
+	local kind, idLen = t:byte(3), t:byte(1)
+	local px = tgaPixels(t, idLen, kind, w, h)
+	return { t = t, px = px, w = w, h = h, bpp = t:byte(17),
+		kind = kind, idLen = idLen, alphaBits = t:byte(18) % 16 }
 end
 
 local function onDisk(dir)
@@ -41,18 +72,17 @@ local function file(name, w, h, why)
 	eq(g.w, w, why .. ": " .. name .. " width")
 	eq(g.h, h, why .. ": " .. name .. " height")
 	eq(g.bpp, 32, name .. " 32-bit")
-	eq(g.kind, 2, name .. " uncompressed")
+	ok(g.kind == 2 or g.kind == 10, name .. " true colour (uncompressed or RLE)")
 	eq(g.alphaBits, 8, name .. " 8 alpha bits")
-	eq(#g.t, 18 + g.idLen + w * h * 4, name .. " not truncated")
+	eq(g.px and #g.px or 0, w * h * 4, name .. " not truncated")
 	return g
 end
 
 -- opaque pixels, and how many of them are not pure white
 local function look(g)
-	local base = 18 + g.idLen
 	local opaque, coloured = 0, 0
 	for i = 0, g.w * g.h - 1 do
-		local b, gr, r, a = g.t:byte(base + i * 4 + 1, base + i * 4 + 4)
+		local b, gr, r, a = g.px:byte(i * 4 + 1, i * 4 + 4)
 		if a > 0 then
 			opaque = opaque + 1
 			if r < 250 or gr < 250 or b < 250 then coloured = coloured + 1 end
