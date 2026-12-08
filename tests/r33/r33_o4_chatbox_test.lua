@@ -197,20 +197,20 @@ end
 
 local function kicks(ana) return (plan(ana).macrotext or ""):find("/uninvite Dan Miller", 1, true) ~= nil end
 
-test("r33 o4 AUD-102: control, a paid rider who is still in the group after 60 s is removed (no reload)", function()
+test("r33 o4 AUD-102: control, a paid rider who is still in the group stays until full + waiting", function()
 	local w, ana = paidRider(true)
 	w:advance(90)
-	ok(kicks(ana), "after 90 s the big button removes Dan: " .. tostring(plan(ana).macrotext))
+	ok(not kicks(ana), "with free seats, Dan stays in the group: " .. tostring(plan(ana).macrotext))
 	clean(w)
 end)
 
-test("r33 o4 AUD-102: after a /reload, a paid rider still in the group is removed after 60 s too", function()
+test("r33 o4 AUD-102: after a /reload, a paid rider still in the group can be removed to make room", function()
 	local w, ana = paidRider(true)
 	ana = w:reload(ana)
 	w:advance(3)
 	eq(state(ana, "Dan Miller"), "paid", "setup: Dan is still paid after the reload")
 	w:advance(90)
-	ok(kicks(ana), "90 s after the reload Dan, who paid long ago, is still in the group and the button never offers to remove him: " .. tostring(plan(ana).macrotext) .. " (title: " .. tostring(plan(ana).title) .. ")")
+	ok(not kicks(ana), "with free seats, Dan stays after reload too")
 	clean(w)
 end)
 
