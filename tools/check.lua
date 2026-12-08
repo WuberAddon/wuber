@@ -43,6 +43,10 @@
 -- 11 tooltip   Wuber's tips are drawn on its own card (the frame WuberTip: T.Tip, T.TipShow in Theme/Widgets.lua): no
 --              file names GameTooltip outside a comment, except the files of C.TIP_ALLOW (each that many times at
 --              most, a reason beside it)
+-- 14 and/or     no 'x and false or y' (it always gives y), and no 'local a, b = c and f()' ('and' keeps one value of f,
+--              so b is always nil)
+-- 15 undefined  no call to a DR./W./UI./D. function no file defines (DR, D, UI: the namespaces a file's own
+--              'local D = W.Driver' lines name; a head with no such line is somebody else's table and is not judged)
 -- 12 text fit  two ratchets of the text fit rule (2.6.0, group 6), counted in the TOC's files outside Wuber/Theme/ and
 --              held in tools/fit-ratchet.txt; each may only fall (a count above its line FAILS; below it FAILS too, with
 --              the number to write, so the line follows every fall):
@@ -203,6 +207,9 @@ local function walk(f, visit)
 				newSym = base .. "." .. key
 				visit("read", newSym, line, pc)
 			end
+		elseif op == OP.SETTABLE then
+			local base, key = nameOf(a, pc), rk(b)
+			if base and type(key) == "string" then visit("set", base .. "." .. key, line, pc) end
 		elseif op == OP.SELF then
 			local base, key = nameOf(b, pc), rk(c)
 			if base and type(key) == "string" then
@@ -683,6 +690,169 @@ local function oldOwners(root)
 	return owner
 end
 
+---------------------------------------------------------------------------
+-- 14 and/or traps, 15 calls of functions nobody defines
+---------------------------------------------------------------------------
+
+-- code(src) with the inside of every string blanked too (line count kept)
+local function bare(src)
+	local text = code(src)
+	local out, i, n = {}, 1, #text
+	while i <= n do
+		local s = text:find("[\"'%[]", i)
+		if not s then break end
+		local c = text:sub(s, s)
+		local eqs = c == "[" and text:match("^%[(=*)%[", s)
+		local e
+		if c ~= "[" then
+			e = s + 1
+			while e <= n do
+				e = text:find("[\\\n" .. c .. "]", e) or n + 1
+				if text:sub(e, e) ~= "\\" then break end
+				e = e + 2
+			end
+		elseif eqs then
+			e = longEnd(text, s, eqs)
+		end
+		out[#out + 1] = text:sub(i, s - 1)
+		if e then
+			out[#out + 1] = '"' .. text:sub(s + 1, e - 1):gsub("[^\n]", "") .. '"'
+		else
+			out[#out + 1] = c
+		end
+		i = (e or s) + 1
+	end
+	out[#out + 1] = text:sub(i)
+	return table.concat(out)
+end
+
+local STATEMENT = { ["local"] = true, ["return"] = true, ["if"] = true, ["for"] = true, ["while"] = true, ["repeat"] = true,
+	["until"] = true, ["end"] = true, ["else"] = true, ["elseif"] = true, ["then"] = true, ["do"] = true, ["break"] = true,
+	["function"] = true }
+
+-- The expression list starting at i in bare code: how many expressions, and whether the last one has an 'and' of
+-- its own (outside every bracket). It ends at a ';', a statement word, or a line end no operator carries over.
+local function expressions(text, i)
+	local n, depth, count, hasAnd, open = #text, 0, 1, false, true -- open: an expression is still expected
+	while i <= n do
+		local c = text:sub(i, i)
+		local word = text:match("^[%a_][%w_]*", i)
+		if word then
+			if depth == 0 and (STATEMENT[word] or (not open and word ~= "and" and word ~= "or")) then break end -- the next statement
+			if depth == 0 and word == "and" then hasAnd = true end
+			open = word == "and" or word == "or" or word == "not"
+			i = i + #word
+		elseif c == "\n" then
+			if depth == 0 and not open then
+				local nxt = text:match("^%s*([^%s]+)", i) or ""
+				if not (nxt:match("^and%f[^%w_]") or nxt:match("^or%f[^%w_]") or nxt:match("^[%.%+%*/%%%^<>=~,:%-]")) then break end
+			end
+			i = i + 1
+		else
+			if c == "(" or c == "[" or c == "{" then depth, open = depth + 1, false
+			elseif c == ")" or c == "]" or c == "}" then depth, open = depth - 1, false
+				if depth < 0 then break end
+			elseif depth == 0 and c == ";" then break
+			elseif depth == 0 and c == "," then count, hasAnd, open = count + 1, false, true
+			elseif c:match("[%+%-%*/%%%^<>=~%.#:]") then open = true
+			elseif not c:match("%s") then open = false end
+			i = i + 1
+		end
+	end
+	return count, hasAnd
+end
+
+-- The and/or traps of one file: { { line, why }, ... }
+function C.scanAndOr(src)
+	local text, hits = bare(src or ""), {}
+	local function lineAt(pos) return select(2, text:sub(1, pos):gsub("\n", "")) + 1 end
+	local pos = 1
+	while true do
+		local s, e = text:find("%f[%w_]and%s+false%s+or%f[^%w_]", pos)
+		if not s then break end
+		hits[#hits + 1] = { line = lineAt(s), why = "'x and false or y' always gives y (false cannot pass through 'and ... or'): use 'not x and y' or an if" }
+		pos = e + 1
+	end
+	pos = 1
+	while true do
+		local s, e = text:find("%f[%w_]local%s+[%a_][%w_]*", pos)
+		if not s then break end
+		local wanted = 1
+		while true do
+			local _, e2 = text:find("^%s*,%s*[%a_][%w_]*", e + 1)
+			if not e2 then break end
+			e, wanted = e2, wanted + 1
+		end
+		pos = e + 1
+		local _, eq = text:find("^%s*=", e + 1)
+		local given, hasAnd = 0, false
+		if wanted > 1 and eq then given, hasAnd = expressions(text, eq + 1) end
+		if hasAnd and wanted > given then
+			hits[#hits + 1] = { line = lineAt(s), why = "'local a, b = c and f()' gives b nothing ('and' keeps one value): test c first, then assign" }
+		end
+	end
+	table.sort(hits, function(x, y) return x.line < y.line end)
+	return hits
+end
+
+-- the written heads check 15 judges
+C.CALL_HEADS = { W = true, UI = true, D = true, DR = true }
+
+-- head -> the namespaces this file's 'local D = W.Driver' lines (any depth) give it
+local function headSpaces(P)
+	local out = {}
+	local function add(head, space)
+		out[head] = out[head] or {}
+		out[head][space] = true
+	end
+	add("W", "W")
+	for head, space in pairs(P.aliases) do add(head, space) end
+	for line in (code(P.src) .. "\n"):gmatch("([^\n]*)\n") do
+		local head, name = line:match("^%s*local%s+([%a_][%w_]*)%s*=%s*W%.([%a_][%w_]*)%f[^%w_%.%(%[:]")
+		if head then add(head, "W." .. name) end
+	end
+	return out
+end
+
+-- every canonical spelling of "head.rest" in a file (none when the head names no namespace)
+local function spellings(spaces, name)
+	local head, rest = name:match("^([%a_][%w_]*)[%.:](.+)$")
+	local out = {}
+	for space in pairs(head and spaces[head] or {}) do out[#out + 1] = space .. "." .. (rest:gsub(":", ".")) end
+	return out
+end
+
+-- Check 15 over the parsed files: { { file, line, name, as }, ... }
+function C.undefinedCalls(parsed)
+	local defined = {}
+	for _, P in ipairs(parsed) do
+		P.spaces = headSpaces(P)
+		eachProto(P.proto, function(f)
+			walk(f, function(kind, name)
+				if kind ~= "set" then return end
+				for _, c in ipairs(spellings(P.spaces, name)) do defined[c] = true end
+			end)
+		end)
+	end
+	local hits = {}
+	for _, P in ipairs(parsed) do
+		eachProto(P.proto, function(f)
+			walk(f, function(kind, name, line)
+				if kind ~= "call" or not name then return end
+				local head = name:match("^([%a_][%w_]*)[%.:][%a_][%w_]*$")
+				if not (head and C.CALL_HEADS[head]) then return end
+				local list = spellings(P.spaces, name)
+				if #list == 0 then return end
+				-- (W.Module, W.On and the like: the registry's own, there before any file that calls them)
+				for _, c in ipairs(list) do if defined[c] or C.LOAD_OK[c] then return end end
+				table.sort(list)
+				hits[#hits + 1] = { file = P.file, line = line, name = name, as = table.concat(list, " or ") }
+			end)
+		end)
+	end
+	return hits
+end
+
 -- opts: root (repo), files (list of TOC paths; default from the TOC), read(path) -> text,
 -- legacy (set of paths), globals ({ read = set, write = set } or nil to skip), allow (list)
 -- Returns { fails = {...}, warns = {...}, info = { reads, writes, modules } }.
@@ -797,6 +967,16 @@ function C.check(opts)
 			warn("tests", 0, "H.* HARNESS FIELDS ASSIGNED AT FILE LOAD (not inside a function; newClient cannot see it): "
 				.. count .. " line(s) in " .. #list .. " file(s): " .. table.concat(list, ", "))
 		end
+	end
+
+	-- 14 and/or traps
+	for _, P in ipairs(parsed) do
+		for _, h in ipairs(C.scanAndOr(P.src)) do fail(P.file, h.line, h.why) end
+	end
+
+	-- 15 calls of functions nobody defines
+	for _, h in ipairs(C.undefinedCalls(parsed)) do
+		fail(h.file, h.line, "calls " .. h.name .. ", which no file defines (" .. h.as .. ")")
 	end
 
 	-- who defines what; every file's top-level locals
