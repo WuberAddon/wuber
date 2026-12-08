@@ -438,6 +438,7 @@ local function heardChatLine(text, sender, chanName, chanBase)
 	fb.advertHeard[key] = { name = name, at = t, channel = where, confirmed = prev and prev.confirmed or nil }
 	if not prev or t - prev.at >= 60 then W.Fire("ADVERT", "heard", name, where, text) end
 	if W.drivers[key] or W.IsHidden(key) then return key end
+	if W.FindLog then W.FindLog.Hint(key, "advert") end
 	local rej = fb.rejected[key]
 	if rej and t - rej < NETK.GOSSIP_FRESH then return key end
 	fb.offlineUntil[key] = nil -- he is on now, whatever "No player named" said before

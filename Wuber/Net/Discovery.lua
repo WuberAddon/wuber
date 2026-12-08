@@ -617,7 +617,7 @@ function W.IsKeptKnown(key)
 	return false
 end
 
-local function heardGossip(key, f)
+local function heardGossip(key, f, source)
 	local t, me = now(), myKey()
 	local cap = W.IsCreator(me) and NETK.UNCONFIRMED_FOUNDER or NETK.UNCONFIRMED_MAX
 	local n = 0
@@ -645,6 +645,7 @@ local function heardGossip(key, f)
 		if k and k ~= me and k ~= key and not known[k] and not W.CREATOR[k] and not fb.unconfirmed[k]
 			and not W.IsHidden(k) and not (rej and t - rej < NETK.GOSSIP_FRESH) and n < cap then
 			fb.unconfirmed[k] = { key = k, name = name, at = t, from = key, tries = 0, age = age or 0 }
+			if W.FindLog then W.FindLog.Hint(k, source or (W.CREATOR[key] and "directory" or "gossip")) end
 			n, added = n + 1, added + 1
 		end
 	end
@@ -692,6 +693,7 @@ local function maybeRejoin(t)
 	if not (fb.peerOnChanAt and t - fb.peerOnChanAt < 120) then return end
 	if W.InCombat() or type(LeaveChannelByName) ~= "function" then return end
 	W.net.rejoined = true
+	if W.FindLog then W.FindLog.Channel("rejoin", "isolated") end
 	pcall(LeaveChannelByName, W.CHANNEL)
 	W.After(3, function()
 		W.CheckChannel(false) -- notices it is gone

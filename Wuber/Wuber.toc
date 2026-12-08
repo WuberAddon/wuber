@@ -33,6 +33,7 @@ Core\FlightPaths.lua
 Core\FlightTimes.lua
 Core\Wrapped.lua
 Net\Base.lua
+Net\FindLog.lua
 Net\Update.lua
 Net\Community.lua
 Net\Transport.lua
