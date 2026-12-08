@@ -35,9 +35,9 @@ test("r50 M: a long auto-block reason wraps and the row grows, the next row sits
 	T.clean(w)
 end)
 
--- guard: a rider who is still with the driver (joined) still makes Close ask; only paid-and-gone is finished
-test("r50 M: Close still asks about a rider in the group, and about one who paid but has not left", function()
-	for _, gone in ipairs({ false, true }) do
+-- guard: a rider who is still with the driver (joined) still makes Close ask; paid is finished even before leaving
+test("r50 M: Close still asks about a rider in the group, and does not ask about one who already paid", function()
+	for _, paid in ipairs({ false, true }) do
 		local w = T.newWorld()
 		local d = T.driver(w, T.ANITA)
 		local r = T.rider(w, T.TESTCHAR)
@@ -48,12 +48,16 @@ test("r50 M: Close still asks about a rider in the group, and about one who paid
 		local DR = d.W.Drive
 		local c = DR.customers[key(T.TESTCHAR)]
 		ok(c and c.state == "joined", "setup: joined")
-		if gone then DR.SetState(c, "paid") c.gone = false end
+		if paid then DR.SetState(c, "paid") c.gone = false end
 		d.W.Driver.SetOnline(false)
 		w:advance(1)
 		local shown = d.env.StaticPopup_FindVisible and d.env.StaticPopup_FindVisible("WUBER_CLOSE_RIDERS")
 		if shown then d.env.StaticPopup_Hide("WUBER_CLOSE_RIDERS") end
-		ok(shown, "asked (paid=" .. tostring(gone) .. ")")
+		if paid then
+			ok(not shown, "no ask when paid (even before leaving)")
+		else
+			ok(shown, "asked when joined")
+		end
 		T.clean(w)
 	end
 end)
