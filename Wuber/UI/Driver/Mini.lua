@@ -8,7 +8,7 @@
 -- Internals: (none)
 -- Uses: UI.Driver.Screens
 -- Later: (none)
--- Events: listens Listen DRIVE_ALERT, Listen DRIVE_BLOCKED, Listen DRIVE_OFFER, Listen DRIVE, Listen
+-- Events: listens Listen DRIVE_ALERT, Listen DRIVE_BLOCKED, Listen DRIVE_OFFER, Listen DRIVE_REQUEST, Listen DRIVE, Listen
 --   DRIVE_PAID, Listen DRIVE_LOG, login, Listen DRIVE, On PLAYER_REGEN_ENABLED; fires -
 -- Standalone: no
 -- Test: tests/ui/driver/mini_test.lua
@@ -674,6 +674,48 @@ W.Listen("DRIVE_LOG", function()
 	local e = st.screens.earnings
 	if e and e.frame:IsShown() and e.update then call(e.update) end
 end)
+
+local lastReqAt
+
+local function requestToast(c)
+	if type(c) ~= "table" then return end
+	if DR.on == false or (DR.Role and DR.Role() ~= "driver") then return end
+	local customers = DR and DR.customers
+	if type(customers) == "table" then
+		for _, other in pairs(customers) do
+			if other ~= c and other.state ~= "lead" and other.state ~= "done" then return end
+		end
+	end
+	local t = now()
+	if lastReqAt and t - lastReqAt < 60 then return end
+	lastReqAt = t
+	local who = short(S(c.name) or W.L["Rider"])
+	local place = S(c.forPlace) or S(c.station)
+	if not place and DR and type(DR.ServedPlaces) == "function" then
+		local sp = DR.ServedPlaces()
+		if type(sp) == "table" then place = S(sp[1]) end
+	end
+	local price = N(c.price) or 0
+	local text
+	if place and price > 0 then
+		text = W.Lf("%s asked for a summon to %s · %s", who, place, money(price))
+	elseif place then
+		text = W.Lf("%s asked for a summon to %s", who, place)
+	elseif price > 0 then
+		text = W.Lf("%s asked for a summon · %s", who, money(price))
+	else
+		text = W.Lf("%s asked for a summon", who)
+	end
+	if not (W.db and (W.db.driverSounds == "fares" or W.db.driverSounds == "off")) then
+		W.Sound("found")
+		if type(FlashClientIcon) == "function" then pcall(FlashClientIcon) end
+	end
+	toast(text, "ask", function()
+		if UI.ShowDrive then UI.ShowDrive("console") end
+	end)
+end
+
+W.Listen("DRIVE_REQUEST", requestToast)
 
 ---------------------------------------------------------------------------
 -- Public
