@@ -823,6 +823,7 @@ function W.CheckChannel(tryJoin)
 			fb.joinedAt, fb.echoAt = now(), nil
 			W.Fire("NETWORK", true)
 			Mod.onJoined()
+			if W.FindLog then W.FindLog.Channel("joined", W.ChannelIndex()) end
 		end
 		return true
 	end
@@ -831,6 +832,7 @@ function W.CheckChannel(tryJoin)
 		W.net.joined = false
 		fb.joinedAt = nil
 		W.Fire("NETWORK", false)
+		if W.FindLog then W.FindLog.Channel("left") end
 	end
 	-- after two failed joins (10 channels already?) ask only once a minute: a refused join
 	-- may print a line in chat each time
@@ -845,6 +847,7 @@ function W.CheckChannel(tryJoin)
 				return
 			end
 			W.net.joinFails = (W.net.joinFails or 0) + 1
+			if W.FindLog then W.FindLog.Channel("join_failed", W.net.locked and "password" or "failed") end
 			if W.net.joinFails >= 2 and not W.net.warned then
 				W.net.warned = true
 				if W.net.locked then

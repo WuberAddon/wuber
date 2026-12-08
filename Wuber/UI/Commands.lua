@@ -23,7 +23,7 @@
 -- "/wuber why" lists what is hidden right now (the tip card, Skip the bird, ...) and the first rule that hides each, one line each.
 --
 -- Older words still work, quietly, and are not advertised anywhere:
---   drive [on|off], price 50s, ping, map, minimap, status, test (the self-test's summary)
+--   drive [on|off], price 50s, ping, map, minimap, status, test (the self-test's summary), findlog [clear]
 --   emblem [1|2|3|preview|stop|on|off|mine on|off] (the Pioneers' emblem: FX.Emblem)
 --
 -- W.SelfTest() -> { { name, ok, detail }, ... }: what this game client supports, for
@@ -608,6 +608,14 @@ local function run(msg)
 		updates(rest)
 	elseif cmd == "bug" then
 		bug()
+	elseif cmd == "findlog" then
+		if type(W.FindLog) == "table" then
+			if rest:lower() == "clear" and type(W.FindLog.Clear) == "function" then
+				W.FindLog.Clear()
+			elseif type(W.FindLog.Print) == "function" then
+				W.FindLog.Print()
+			end
+		end
 	elseif cmd == "perf" and type(W.Perf) == "table" and type(W.Perf.Command) == "function" then
 		return select(2, W.Safe("perf", W.Perf.Command, rest))
 	elseif cmd == "emblem" and type(W.Emblem) == "table" then
@@ -646,6 +654,7 @@ function W.MissingParts()
 		if type(W.UI) ~= "table" or type(W.UI[name]) ~= "table" then out[#out + 1] = "UI_" .. name end
 	end
 	if type(W.Words) ~= "table" then out[#out + 1] = "Core_Words" end -- Core/Words.lua (2.4.2): the spam check reads it
+	if type(W.FindLog) ~= "table" then out[#out + 1] = "Net_FindLog" end
 	-- Theme/Flow.lua (2.6.0): rows that flow; the screens fall back to their old widths without it
 	if type(W.Theme) ~= "table" or type(W.Theme.FlowPlan) ~= "function" then out[#out + 1] = "Theme_Flow" end
 	-- Theme/Stack.lua (2.6.0): titles by their real heights; the screens fall back to their old offsets without it
