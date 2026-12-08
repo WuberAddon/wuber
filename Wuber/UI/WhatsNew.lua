@@ -95,6 +95,7 @@ notes["2.6.0"] = {
 	W.L["Wuber Eats: Mages can deliver conjured water and food to other Wuber players for a small fee."],
 	W.L["Exit the game completely and start it again once: this update adds new files."],
 }
+notes["2.6.1"] = notes["2.6.0"] -- same card for 2.6.1 (no new player strings; 2.6.1 adds Eats rank picking, scroll protection and fixes)
 notes["2.4.2"] = notes["2.4.3"] -- the same card for a 2.4.2 build (no new words; 2.4.3 only fixes and polishes)
 end)
 
