@@ -959,6 +959,7 @@ const FACT_IDS = [
   ['GROUP123', 'Group summon 123 (party chat events)', 'moment'],
   ['GROUPCAST', 'Group summon cast (spell 698 open world)', 'moment'],
   ['DUNGEONCAST', 'Group summon cast (spell 698 in dungeon)', 'moment'],
+  ['RELOADDATA', 'Helper file test (WuberHelperData reload)', 'moment'],
 ];
 
 function readFacts(f, account, out) {
