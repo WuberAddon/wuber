@@ -113,7 +113,11 @@ local function tipOff()
 	local t = K.tour()
 	local f = t and t.tip
 	if t then t.tip = nil end
-	if type(f) == "table" then f.wuberTipShown = nil end
+	if type(f) == "table" then
+		f.wuberTipShown = nil
+		local onLeave = fn(f, "GetScript") and f:GetScript("OnLeave")
+		if type(onLeave) == "function" then pcall(onLeave, f) end
+	end
 	if f then L.Tip.hide() end -- Wuber's own card (WuberTip), or the game's tooltip for an older Wuber
 end
 

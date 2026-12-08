@@ -320,11 +320,12 @@ local function refreshMinimap()
 	if not b.dragging then schedulePlace() end
 	local open, matchCount = false, 0
 	local driving = isDriving()
-	local uKey = not driving and usualPlaceKey() or ""
+	local uKey
 	for _, d in ipairs(UI.Drivers()) do
 		if d.state == "open" then
 			open = true
 			if not driving then
+				if uKey == nil then uKey = usualPlaceKey() end
 				local pk = placeKey(d.dest)
 				if (uKey ~= "" and pk == uKey) or isWatchedPlace(d.dest) then
 					matchCount = matchCount + 1
