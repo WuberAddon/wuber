@@ -391,6 +391,7 @@ test("v24 simple driver: 9 Simple Earnings shows the period choice, total, rides
 	local simpleH = s.scroll.content:GetHeight()
 	switch(w, a, true)
 	-- (the Try chip needs a period with some activity: an hour open)
+	local origTotals = a.W.Drive.LogTotals
 	a.W.Drive.LogTotals = function() return { rides = 0, copper = 0, open = 60 } end
 	s.update()
 	w:advance(0.5)
@@ -404,6 +405,7 @@ test("v24 simple driver: 9 Simple Earnings shows the period choice, total, rides
 	ok(p.reset, "Advanced: Reset stats shows")
 	ok(count(a, "Reset stats") > 0, "Advanced: 'Reset stats' is on the page")
 	ok(s.scroll.content:GetHeight() > simpleH, "Advanced: the page is longer (" .. tostring(simpleH) .. " / " .. tostring(s.scroll.content:GetHeight()) .. ")")
+	a.W.Drive.LogTotals = origTotals
 	switch(w, a, false)
 	p = parts()
 	for _, k in ipairs({ "who", "chart", "heat", "try", "cut", "iou", "reset" }) do ok(not p[k], "Simple again: " .. k .. " gone") end
