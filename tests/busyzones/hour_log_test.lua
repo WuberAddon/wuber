@@ -102,6 +102,26 @@ test("hourlog: opening Home with no open driver marks empty; opening with an ope
 	T.clean(w)
 end)
 
+test("hourlog: searching for a place with no matches while an open driver is online does not mark empty", function()
+	local w = T.newWorld()
+	local r = T.rider(w)
+	T.settle(w)
+	local W = r.W
+	local hk = hourKeyAt(r.env.time())
+
+	-- Open driver is online in Orgrimmar
+	w:inject(ANITA, "D~1~Orgrimmar~1411~500~500~5000~~open~1~0~~2.6.1", "CHANNEL")
+	w:advance(0.2)
+
+	-- Search for an unserved place and open Home
+	r.W.UI.SetSearch("Gadgetzan")
+	r.W.UI.Show("home")
+	w:advance(0.2)
+	local b = W.db.hourLog[hk]
+	eq(b and b.empty or 0, 0, "searching for an unserved place with an open driver online must not mark empty")
+	T.clean(w)
+end)
+
 test("hourlog: old buckets (>35 days) are dropped on login, traffic cannot exceed 35*24 cap, and Hours/Yesterday sum counts", function()
 	local w = T.newWorld()
 	local nowEpoch = T.H.EPOCH + math.floor(w.time)

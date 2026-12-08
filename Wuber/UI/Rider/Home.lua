@@ -1200,7 +1200,7 @@ local function buildHome(body)
 		-- the empty state
 		local empty = #list == 0 and not raid and hiddenN == 0
 		if empty then
-			if s.frame:IsVisible() and not ui.closing and not s.emptyLogged then
+			if not f and #all == 0 and s.frame:IsVisible() and not ui.closing and not s.emptyLogged then
 				s.emptyLogged = true
 				if W.HourLog then W.Safe("hour log", W.HourLog.HomeEmpty) end
 			end
