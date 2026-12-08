@@ -1169,6 +1169,19 @@ function X.install(L, W)
 			end
 		end
 	end
+	-- (2.6.2 step 07) automatic-pause title at heading size: tests/layout/pause_title_screens.lua
+	do
+		local src = debug and debug.getinfo and debug.getinfo(1, "S").source or ""
+		local dir = src:match("^@(.*)[/\\]")
+		local ch = dir and loadfile(dir .. "/pause_title_screens.lua")
+		if ch then
+			local okx, R = pcall(ch)
+			if okx and type(R) == "table" and R.install then
+				local oki, ids = pcall(R.install, L, W)
+				if oki and type(ids) == "table" then for _, id in ipairs(ids) do added[#added + 1] = id end end
+			end
+		end
+	end
 	-- (2.6.0 taxi ideas) the Best chip, the Clickers row's suggested split and the price sheet's market line: their own file,
 	-- only with WUBER_LAYOUT_TAXI260=1 (like the driver list scenes above, out of the standing sweep)
 	do
