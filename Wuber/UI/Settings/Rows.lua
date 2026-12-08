@@ -1203,8 +1203,9 @@ local function buildDriving(drive, dy)
 	dy = optToggle(drive, dy, "acceptUnder", W.L["Count a smaller payment as paid"], W.L["Off: they're asked for the rest."],
 		W.L["Off: the big button never accepts less than your price; the rider is asked for the rest. On: any payment counts."])
 	-- a crew window follows its captain's setting here, like "Show ride passphrase": a click there changes nothing
-	dy = toggleRow(drive, dy, "drive.kickAfter", W.L["Remove riders after the thanks"], W.L["Shared with your crew."],
-		W.L["After the thank-you whisper the rider is removed from your group, freeing the seat. Your crew does the same."],
+	local kickTip = W.L["Paid riders stay in the group until the group is full and another rider is waiting, then the next click removes one. Your crew does the same."]
+	dy = toggleRow(drive, dy, "drive.kickAfter", W.L["Remove riders after the thanks"], W.L["Only when the group is full and another rider is waiting. Shared with your crew."],
+		kickTip,
 		function() return dopts().kickAfter == true end, function(on, t)
 			if crewWindow() then
 				if t then t:SetOn(dopts().kickAfter == true, true) end
@@ -1658,7 +1659,7 @@ local function sync8()
 	end
 	-- (round 9) a crew window's "Show ride passphrase" is greyed and says it follows the captain
 	local member = crewWindow()
-	for key, plain in pairs({ ["drive.showPass"] = W.L["Two words you and the rider both see."], ["drive.kickAfter"] = W.L["Shared with your crew."] }) do
+	for key, plain in pairs({ ["drive.showPass"] = W.L["Two words you and the rider both see."], ["drive.kickAfter"] = W.L["Only when the group is full and another rider is waiting. Shared with your crew."] }) do
 		local sp = c[key]
 		if sp then
 			sp:SetAlpha(member and 0.4 or 1)

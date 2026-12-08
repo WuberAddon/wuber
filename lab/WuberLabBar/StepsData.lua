@@ -20,6 +20,8 @@ WuberLabBarSteps = {
 		{ k = "s", n = 22, t = "Without such a group, skip step 21: the driver release asks for it again later." },
 		{ k = "h", t = "Driving: room in the group and Last ride" },
 		-- [03]
+		{ k = "s", n = 31, t = "Needs a second account riding. On your Warlock, open a shift, summon that rider and take their payment. Click the big button again: the rider stays in the group." },
+		{ k = "s", n = 32, t = "Needs a full group and one more rider asking (a third account, or the Lab's pretend rider): the next click says \"Make room\" and removes one finished rider; the waiting rider is invited a moment later." },
 		{ k = "h", t = "Riding: leaving the driver's group" },
 		-- [04]
 		{ k = "s", n = 41, t = "Open Settings: \"Leave the driver's group after I pay\" is on, and \"List me in Wuber's starter list\" says your name ships in the next Wuber release." },

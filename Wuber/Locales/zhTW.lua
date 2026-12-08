@@ -1306,6 +1306,8 @@ L["Reach %s verified summons as a driver."] = "以司機身分達到 %s 次已�
 L["%s of %s earned"] = "已獲得 %s / %s"
 
 -- UI/Settings/Rows.lua
+-- L["Only when the group is full and another rider is waiting. Shared with your crew."] = "Only when the group is full and another rider is waiting. Shared with your crew."
+-- L["Paid riders stay in the group until the group is full and another rider is waiting, then the next click removes one. Your crew does the same."] = "Paid riders stay in the group until the group is full and another rider is waiting, then the next click removes one. Your crew does the same."
 L["Wuber won't invite on an unclear whisper or for a place you don't summon to: those wait in your list. It never invites a blocked player."] = "Wuber 不會邀請含糊的密語或你不召喚前往的地點：這些會留在你的名單中。它絕不會邀請被封鎖的玩家。"
 L["Wuber won't whisper the same person twice in an hour, and never in combat, in a raid, in an instance or during a ride."] = "Wuber 一小時內不會對同一個人密語兩次，在戰鬥中、團隊中、副本中或行程中也絕不密語。"
 L["My time is worth"] = "我的時間價值"
@@ -2251,6 +2253,8 @@ L["summon pending"] = "召喚待處理"
 L["nobody listed"] = "名單上沒有人"
 
 -- Drive/Plan.lua
+-- L["Make room: %s"] = "Make room: %s"
+-- L["takes %s out of the group to make room"] = "takes %s out of the group to make room"
 L["Summon sent to %s"] = "已向 %s 發出召喚"
 L["waiting for them to accept it"] = "等待對方接受"
 L["%s has a summon waiting"] = "%s 有一個召喚在等待"
