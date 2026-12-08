@@ -3916,6 +3916,22 @@ L["Needs a Scroll of Liminal Passage off cooldown."] = "需要冷却完毕的界
 
 -- L["Wuber Helper connected: %d drivers to check on your realm type and faction."] = "Wuber Helper connected: %d drivers to check on your realm type and faction."
 -- L["Wuber list: %d names from the Wuber Helper, loaded %s. Type /reload to load a newer one."] = "Wuber list: %d names from the Wuber Helper, loaded %s. Type /reload to load a newer one."
+-- 2.6.2 step 10a2
+-- L["No saved crew members to invite"] = "No saved crew members to invite"
+-- L["All saved crew members are already in your group"] = "All saved crew members are already in your group"
+-- L["Invite my crew"] = "Invite my crew"
+-- L["Find clickers"] = "Find clickers"
+-- L["%d clicker to go"] = "%d clicker to go"
+-- L["%d clickers to go"] = "%d clickers to go"
+-- L["Fills in /invite for each saved crew member not in your group yet."] = "Fills in /invite for each saved crew member not in your group yet."
+-- L["Ask my guild"] = "Ask my guild"
+-- L["Looking for 2 clickers for Warlock summons!"] = "Looking for 2 clickers for Warlock summons!"
+-- L["Posts one line in guild chat asking for clickers (at most once in 10 minutes)."] = "Posts one line in guild chat asking for clickers (at most once in 10 minutes)."
+-- L["Open the Clickers tab to find players who offered to click."] = "Open the Clickers tab to find players who offered to click."
+-- L["Find two clickers"] = "Find two clickers"
+-- L["Two others in your group click the portal. Invite your crew, ask your guild, or find clickers on the board."] = "Two others in your group click the portal. Invite your crew, ask your guild, or find clickers on the board."
+-- L["No clickers on the board right now."] = "No clickers on the board right now."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " （那里还没有足够的人来点击传送门）。"
 -- L[" (where you stand)"] = " （你所站的位置）"
@@ -4074,21 +4090,5 @@ L["Needs a Scroll of Liminal Passage off cooldown."] = "需要冷却完毕的界
 -- L["tells the price, "] = "告知价格，"
 -- L["the summoning spell"] = "召唤法术"
 -- L["would cost "] = "飞到这里本来要花 "
-
--- 2.6.2 step 10a2
-L["No saved crew members to invite"] = "No saved crew members to invite"
-L["All saved crew members are already in your group"] = "All saved crew members are already in your group"
-L["Invite my crew"] = "Invite my crew"
-L["Find clickers"] = "Find clickers"
-L["%d clicker to go"] = "%d clicker to go"
-L["%d clickers to go"] = "%d clickers to go"
-L["Fills in /invite for each saved crew member not in your group yet."] = "Fills in /invite for each saved crew member not in your group yet."
-L["Ask my guild"] = "Ask my guild"
-L["Looking for 2 clickers for Warlock summons!"] = "Looking for 2 clickers for Warlock summons!"
-L["Posts one line in guild chat asking for clickers (at most once in 10 minutes)."] = "Posts one line in guild chat asking for clickers (at most once in 10 minutes)."
-L["Open the Clickers tab to find players who offered to click."] = "Open the Clickers tab to find players who offered to click."
-L["Find two clickers"] = "Find two clickers"
-L["Two others in your group click the portal. Invite your crew, ask your guild, or find clickers on the board."] = "Two others in your group click the portal. Invite your crew, ask your guild, or find clickers on the board."
-L["No clickers on the board right now."] = "No clickers on the board right now."
 
 end

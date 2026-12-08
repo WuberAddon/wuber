@@ -301,12 +301,14 @@ end
 
 -- The two buttons shown on the Ready card and when Open is refused with "crew".
 function DR.CrewRefusalButtons()
+	local inv = function() DR.InviteMissingCrew() end
+	local find = function()
+		local UI = W.UI
+		if UI and UI.SelectTab then UI.SelectTab("Clickers") end
+	end
 	return {
-		{ label = W.L["Invite my crew"], run = function() DR.InviteMissingCrew() end },
-		{ label = W.L["Find clickers"], run = function()
-			local UI = W.UI
-			if UI and UI.SelectTab then UI.SelectTab("Clickers") end
-		end },
+		{ W.L["Invite my crew"], inv, label = W.L["Invite my crew"], run = inv },
+		{ W.L["Find clickers"], find, label = W.L["Find clickers"], run = find },
 	}
 end
 
