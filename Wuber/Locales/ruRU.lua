@@ -4084,4 +4084,6 @@ L["Needs a Scroll of Liminal Passage off cooldown."] = "Нужен готовы�
 -- L["the summoning spell"] = "заклинание призыва"
 -- L["would cost "] = "обошелся бы в "
 
+-- L["%.1f from %d rides"] = "%.1f from %d rides"
+
 end

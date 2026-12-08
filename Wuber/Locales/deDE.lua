@@ -4018,4 +4018,6 @@ L["Needs a Scroll of Liminal Passage off cooldown."] = "Benötigt eine bereite R
 -- L["the summoning spell"] = "der Beschwörungszauber"
 -- L["would cost "] = "würde kosten "
 
+-- L["%.1f from %d rides"] = "%.1f from %d rides"
+
 end

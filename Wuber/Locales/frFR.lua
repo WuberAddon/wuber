@@ -4015,4 +4015,6 @@ L["Needs a Scroll of Liminal Passage off cooldown."] = "Nécessite un Parchemin 
 -- L["the summoning spell"] = "le sort d'invocation"
 -- L["would cost "] = "coûterait "
 
+-- L["%.1f from %d rides"] = "%.1f from %d rides"
+
 end

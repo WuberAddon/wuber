@@ -680,6 +680,10 @@ D.screens.earnings = function(parent)
 	s.stats = T.Text(dash, "caption", "white", "LEFT", "medium")
 	s.stats:SetPoint("TOPLEFT", dash, "TOPLEFT", 15, -114)
 	s.stats:SetWidth(INNER - 30)
+	s.rating = T.Text(dash, "caption", "gold", "LEFT", "medium")
+	s.rating:SetPoint("TOPLEFT", dash, "TOPLEFT", 15, -130)
+	s.rating:SetWidth(INNER - 30)
+	s.rating:Hide()
 	s.statsHit = CreateFrame("Frame", nil, dash)
 	s.statsHit:SetPoint("TOPLEFT", dash, "TOPLEFT", 15, -112)
 	s.statsHit:SetSize(INNER - 30, 18)
@@ -840,6 +844,15 @@ D.screens.earnings = function(parent)
 		s.perSub:SetText(per and ((per >= target) and W.Lf("an hour · above your %s target", gph(target))
 			or W.Lf("an hour · target %s", gph(target))) or W.L["an hour · open for a while to see it"])
 		s.stats:SetText(W.Plural(N(tot.rides) or 0, "%d ride", "%d rides") .. " · " .. T.Code("gold") .. earned(copper) .. "|r · " .. W.Lf("%s open", hoursText(open)))
+		local avg, rcount = dr("RatingSummary")
+		avg, rcount = N(avg), N(rcount) or 0
+		if avg and rcount >= 3 then
+			s.rating:SetText(W.Lf("%.1f from %d rides", avg, rcount))
+			s.rating:Show()
+		else
+			s.rating:SetText("")
+			s.rating:Hide()
+		end
 		setShown(dash.chartBox, isAdv)
 		dash:SetHeight(isAdv and s.dashFullH or 144)
 		if isAdv then paintChart(s) end
