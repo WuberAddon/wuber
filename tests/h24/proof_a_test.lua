@@ -32,17 +32,56 @@ local function ride(r, w, st)
 	w:advance(2)
 end
 
--- the alpha of the window art (Wuber/Media/winbg.tga, 32-bit, bottom-left origin) at texel (x, y) counted from the top left
-local function texelAlpha(x, y)
+-- the alpha of the window art (Wuber/Media/winbg.tga, 32-bit, uncompressed or RLE) at texel (x, y) counted from the top left
+local winbgPx, winbgW, winbgH, winbgTop
+local function loadWinbg()
+	if winbgPx then return winbgPx, winbgW, winbgH, winbgTop end
 	local fh = assert(io.open("Wuber/Media/winbg.tga", "rb"))
 	local d = fh:read("*a")
 	fh:close()
-	local idl = d:byte(1)
+	local idl, kind = d:byte(1), d:byte(3)
 	local w = d:byte(13) + d:byte(14) * 256
 	local h = d:byte(15) + d:byte(16) * 256
 	local top = math.floor(d:byte(18) / 32) % 2 == 1
+	local off, want = 18 + idl, w * h * 4
+	local px
+	if kind == 2 then
+		assert(#d >= off + want, "winbg.tga truncated")
+		px = d:sub(off + 1, off + want)
+	elseif kind == 10 then
+		local out, len, pos, n = {}, 0, off + 1, #d
+		while len < want and pos <= n do
+			local b = d:byte(pos)
+			pos = pos + 1
+			local run = b >= 128
+			local cnt = (run and (b - 128) or b) + 1
+			if run then
+				local p = d:sub(pos, pos + 3)
+				assert(#p == 4, "winbg.tga RLE run truncated")
+				pos = pos + 4
+				for _ = 1, cnt do out[#out + 1] = p end
+			else
+				local bytes = cnt * 4
+				local chunk = d:sub(pos, pos + bytes - 1)
+				assert(#chunk == bytes, "winbg.tga RLE raw chunk truncated")
+				pos = pos + bytes
+				out[#out + 1] = chunk
+			end
+			len = len + cnt * 4
+		end
+		assert(len == want, "winbg.tga RLE decoded length mismatch")
+		px = table.concat(out)
+	else
+		error("winbg.tga unsupported TGA type: " .. tostring(kind))
+	end
+	winbgPx, winbgW, winbgH, winbgTop = px, w, h, top
+	return winbgPx, winbgW, winbgH, winbgTop
+end
+
+local function texelAlpha(x, y)
+	local px, w, h, top = loadWinbg()
 	local row = top and y or (h - 1 - y)
-	return d:byte(18 + idl + (row * w + x) * 4 + 4)
+	return px:byte((row * w + x) * 4 + 4)
 end
 
 local function near(a, b) return math.abs(a - b) <= 0.6 end
@@ -88,4 +127,12 @@ proof("H24-06", "the dim of a sheet stays inside the window's rounded corners (r
 	local b = bleed(ui, f)
 	eq(#b, 0, "the dim's square corners lie on clear window art, so dark corners show outside the phone: " .. table.concat(b, ", "))
 	T.clean(w)
+end)
+
+test("H24-06: texelAlpha decodes winbg.tga (clear corners, opaque interior)", function()
+	eq(texelAlpha(0, 0), 0, "top-left corner is clear")
+	eq(texelAlpha(503, 0), 0, "top-right corner is clear")
+	eq(texelAlpha(0, 839), 0, "bottom-left corner is clear")
+	eq(texelAlpha(503, 839), 0, "bottom-right corner is clear")
+	ok((texelAlpha(250, 400) or 0) > 200, "interior texel is opaque")
 end)

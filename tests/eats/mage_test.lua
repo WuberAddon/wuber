@@ -188,6 +188,7 @@ test("eats mage: the console: sign-up, Delivering on/off, holders for later; eve
 		ok(type(con[k]) == "table" and type(con[k].GetObjectType) == "function", "holder console." .. k)
 	end
 	ok(con.signup and H.visible(con.signup), "the sign-up button shows")
+	ok(not (con.feeCap and H.visible(con.feeCap)), "fee cap hidden before sign-up")
 	eq(E.text(con.signup.label), L["Sign up as a Mage courier"], "its words")
 	w:enterCombat(m)
 	m:clickOn(con.signup)
@@ -208,6 +209,8 @@ test("eats mage: the console: sign-up, Delivering on/off, holders for later; eve
 	eq(Em.Delivering(), true, "on by the click")
 	eq(E.text(con.deliver.label), L["Delivering: on"], "the words follow")
 	eq(E.text(con.feeLabel), L["Fee per order"], "the fee label")
+	ok(con.feeCap and H.visible(con.feeCap), "the fee cap line shows")
+	eq(E.text(con.feeCap), L["Up to 6 stacks (one trade)"], "the fee cap explains up to 6 stacks")
 	m:clickOn(con.deliver)
 	eq(Em.Delivering(), false, "off by the click")
 	eq(chat.n, 0, "no public line")
@@ -280,7 +283,7 @@ test("eats mage: console shows You can make, one line per rank in bags (B3), emp
 	local con2 = E.console(m2, 340)
 	local lateWords = table.concat(E.words(con2), "\n"):lower()
 	ok(lateWords:find("nothing", 1, true) == nil, "unreadable spellbook does not say 'nothing'")
-	ok(lateWords:find("up to", 1, true) == nil, "unreadable spellbook omits Water/Food up to lines")
+	ok(lateWords:find("water: up to", 1, true) == nil and lateWords:find("food: up to", 1, true) == nil, "unreadable spellbook omits Water/Food up to lines")
 	T.clean(w2)
 end)
 

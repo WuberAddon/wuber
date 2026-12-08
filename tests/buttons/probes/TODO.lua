@@ -1949,4 +1949,51 @@ return {
 	{ id = "Blocked (1) <Button> @Build.lua", screen = "tip_whole" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Earnings <Button> @Build.lua", screen = "tip_whole" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Customers <Button> @Build.lua", screen = "tip_whole" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Minimap.lua", screen = "minimap_hover" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Secure.lua <Button> @Secure.lua", screen = "console_last_ride_one" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[signal] <Frame> @Phone.lua", screen = "console_last_ride_one" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Wide <Button> @Phone.lua", screen = "console_last_ride_one" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "console_last_ride_one" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Window.lua", screen = "console_last_ride_one" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ride <Button> @Window.lua", screen = "console_last_ride_one" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trips <Button> @Window.lua", screen = "console_last_ride_one" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Window.lua", screen = "console_last_ride_one" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Sell summons <Button> @Build.lua", screen = "console_last_ride_one" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Raid summons <Button> @Build.lua", screen = "console_last_ride_one" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "50s to Undercity <Button> @Build.lua", screen = "console_last_ride_one" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Build.lua <Frame> @Build.lua", screen = "console_last_ride_one" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Open <Button> @Build.lua", screen = "console_last_ride_one" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Pause <Button> @Build.lua", screen = "console_last_ride_one" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Advertise <Button> @Build.lua", screen = "console_last_ride_one" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Minimap.lua", screen = "console_last_ride_one" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Closed <Button> @Button.lua", screen = "console_last_ride_one" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Clickers <Button> @Window.lua", screen = "console_last_ride_one" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Crew <Button> @Build.lua", screen = "console_last_ride_one" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Messages <Button> @Build.lua", screen = "console_last_ride_one" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Blocked (1) <Button> @Build.lua", screen = "console_last_ride_one" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Earnings <Button> @Build.lua", screen = "console_last_ride_one" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Customers <Button> @Build.lua", screen = "console_last_ride_one" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Secure.lua <Button> @Secure.lua", screen = "console_last_ride" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[signal] <Frame> @Phone.lua", screen = "console_last_ride" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Wide <Button> @Phone.lua", screen = "console_last_ride" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "console_last_ride" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Window.lua", screen = "console_last_ride" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ride <Button> @Window.lua", screen = "console_last_ride" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trips <Button> @Window.lua", screen = "console_last_ride" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Window.lua", screen = "console_last_ride" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Sell summons <Button> @Build.lua", screen = "console_last_ride" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Raid summons <Button> @Build.lua", screen = "console_last_ride" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "50s to Undercity <Button> @Build.lua", screen = "console_last_ride" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Build.lua <Frame> @Build.lua", screen = "console_last_ride" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Open <Button> @Build.lua", screen = "console_last_ride" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Pause <Button> @Build.lua", screen = "console_last_ride" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Advertise <Button> @Build.lua", screen = "console_last_ride" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Minimap.lua", screen = "console_last_ride" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Closed <Button> @Button.lua", screen = "console_last_ride" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Clickers <Button> @Window.lua", screen = "console_last_ride" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Crew <Button> @Build.lua", screen = "console_last_ride" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Messages <Button> @Build.lua", screen = "console_last_ride" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Blocked (1) <Button> @Build.lua", screen = "console_last_ride" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Earnings <Button> @Build.lua", screen = "console_last_ride" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Customers <Button> @Build.lua", screen = "console_last_ride" }, -- added by tools/update-gates.sh: probe it, then remove this line
 }

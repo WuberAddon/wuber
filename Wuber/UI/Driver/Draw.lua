@@ -178,7 +178,17 @@ local function drawStatus(v)
 	if s.wisps then setShown(s.wisps, wantWisps) end
 	local c = Char()
 	local cap = c and S(c.captain) or nil
-	s.word:SetText(helper and W.Lf("%s's crew", cap and cap ~= "" and short(cap) or W.L["Your captain"]) or st[1])
+	local lastRide = not helper and not raid and key ~= "combat" and dr("LastRide") == true
+	local word
+	if helper then
+		word = W.Lf("%s's crew", cap and cap ~= "" and short(cap) or W.L["Your captain"])
+	elseif lastRide then
+		local left = N(dr("UnfinishedCount")) or 0
+		word = W.Plural(left, "Last ride: %d rider to go", "Last ride: %d riders to go")
+	else
+		word = st[1]
+	end
+	s.word:SetText(word)
 	s.word:SetTextColor(T.RGB((key == "closed" or key == "rclosed") and "muted" or "white"))
 	-- (round 9) no "· " before the fare: the pill and its chevron set it apart (and the room is tight)
 	if raid then
@@ -244,6 +254,15 @@ local function drawSlot(v)
 	plan = type(plan) == "table" and plan or {}
 	local slot, hero = v.slot, v.hero
 	slot.title:SetText(S(plan.title) or (IsOpen() and W.L["Open - waiting for riders"] or W.L["Closed"]))
+	local T = W.Theme
+	if T and T.SIZE and T.SetFont then
+		local sizeName = (plan.titleSize and T.SIZE[plan.titleSize]) and plan.titleSize or "display"
+		local px = T.SIZE[sizeName]
+		if slot.title.wuberBase ~= px then
+			pcall(T.SetFont, slot.title, sizeName, "bold")
+		end
+		if T.Fit then pcall(T.Fit, slot.title) end
+	end
 	slot.sub:SetText(S(plan.here) or S(plan.sub) or "") -- (the slot is in the Drive tab)
 	local pc = S(plan.color) or "off"
 	local colour = ({ go = "gold", wait = "amber", alert = "red", off = "off", idle = "off" })[pc] or "accent"
@@ -309,7 +328,7 @@ local function drawControls(v)
 	if helper then return end
 	if raid then
 		v.open:SetActive(true)
-		v.open:SetLabel(open and W.L["Stop"] or W.L["Start"])
+		v.open:SetLabel(open and W.L["Close"] or W.L["Start"])
 		v.open:SetStyle(open and "dark" or "primary")
 		if open then v.open.label:SetTextColor(T.RGB("white")) end
 		v.pause:SetLabel(paused and W.L["Resume"] or W.L["Pause"])

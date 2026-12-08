@@ -170,6 +170,7 @@ local FILE_SCREENS = {
 	{ "UI/Rider/Ride", { "portal", "tracker", "pay", "stranger", "raincheck" } },
 	{ "UI/Rider/Pay", { "pay", "stranger", "raincheck" } }, { "UI/Rider/Done", { "done_", "raincheck" } },
 	{ "UI/Rider/Trips", { "trips" } }, { "UI/Rider/Wrapped", { "wrapped" } }, { "UI/Rider/WorldMap", { "worldmap" } }, { "UI/Rider/SeaRoute", { "worldmap" } }, { "UI/Tips", { "tipcard" } },
+	{ "UI/Minimap", { "minimap_hover" } },
 	{ "UI/Map/", { "worldmap", "home" } },
 	{ "UI/Driver/Earnings", { "earnings", "shift" } }, { "UI/Driver/Customers", { "customers", "note" } },
 	{ "UI/Driver/Crew", { "crew" } }, { "UI/Driver/Demand", { "demand", "pvp" } },

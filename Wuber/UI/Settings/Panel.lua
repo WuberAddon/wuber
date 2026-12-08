@@ -217,11 +217,11 @@ local function build(win)
 	y = toggleRow(ridingAdv, y, "autoAccept", W.L["Auto-accept my driver's invite"], W.L["Only the driver you booked; nobody else."],
 		W.L["When the driver you booked invites you, Wuber joins their group for you. Invites from anyone else are left alone."],
 		function() return db().autoAccept ~= false end, function(on) set("autoAccept", on) end)
-	y = toggleRow(ridingAdv, y, "autoLeave", W.L["Leave the group after the ride"], W.L["A few seconds after you've paid."],
+	y = toggleRow(ridingAdv, y, "autoLeave", W.L["Leave the driver's group after I pay"], W.L["A few seconds after your payment has gone through."],
 		W.L["Leaves the driver's group by itself a few seconds after you've paid (never in combat)."],
 		function() return db().autoLeave ~= false end, function(on) set("autoLeave", on) end)
 	local r
-	r, y = row(ridingAdv, y, W.L["My time is worth"], W.L["for time saved"],
+	r, y = row(ridingAdv, RowsMod.thankRows(ridingAdv, y), W.L["My time is worth"], W.L["for time saved"],
 		W.L["Wuber shows how much flying each summon saves. This turns that time into gold, so you can see if a fare is worth it."], "slider")
 	local worth = T.Slider(r, INNER - 28, {
 		min = 10000, max = 1000000, step = 10000, value = N(db().timeValue) or 100000, format = timeFormat, labelW = 100,
@@ -629,7 +629,7 @@ end
 function UI.UpdateSettings()
 	if not st.panel then return end
 	local c = st.controls
-	for _, key in ipairs({ "advanced", "mapPins", "plates", "myEmblem", "minimap", "sound", "autoAccept", "autoLeave", "advertOnline", "starter", "reduceMotion", "groupFinder", "showDriverNotes", "heardSellers", "clickersBoard" }) do
+	for _, key in ipairs({ "advanced", "mapPins", "plates", "myEmblem", "minimap", "sound", "autoAccept", "autoLeave", "thankWhisper", "advertOnline", "starter", "reduceMotion", "groupFinder", "showDriverNotes", "heardSellers", "clickersBoard" }) do
 		local t = c[key]
 		if t and t.get then
 			local on = t.get() and true or false

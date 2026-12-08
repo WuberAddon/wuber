@@ -58,7 +58,7 @@ end
 local function durotar(x, y) return { mapID = 1411, x = x, y = y, zone = "Durotar", sub = "" } end
 
 local S = H.state
-local LINE = "[Wuber Eats] Conjured food & water, 50s. I come to you. Whisper me."
+local LINE = "[Wuber Eats] Conjured food & water, up to 6 stacks for 50s. I come to you. Whisper me."
 
 -- SendChatMessage counted on a client (before Wuber loads, so any copy Wuber keeps is the spy)
 local function spyChat(counter)
@@ -116,7 +116,7 @@ test("eats advert: the line is the approved one with the fee, in English, under 
 	if not has(m, "AdvertPlan") then ok(false, "Eats.AdvertPlan is there") T.clean(w) return end
 	eq(Em.AdvertText(), LINE, "the approved line with 50s")
 	Em.SetFee(25000)
-	eq(Em.AdvertText(), "[Wuber Eats] Conjured food & water, 2g 50s. I come to you. Whisper me.", "the Mage's own fee")
+	eq(Em.AdvertText(), "[Wuber Eats] Conjured food & water, up to 6 stacks for 2g 50s. I come to you. Whisper me.", "the Mage's own fee")
 	Em.SetFee(5000)
 	local plan = Em.AdvertPlan()
 	ok(type(plan) == "table", "a plan out of combat with Trade joined")

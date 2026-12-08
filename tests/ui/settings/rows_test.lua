@@ -92,8 +92,8 @@ test("ui.settings.rows 2.3.2 S7: a one-line toggle card is as tall as its neighb
 	local w = T.newWorld()
 	local c = T.rider(w)
 	T.settle(w)
-	local st = open(c, w, "riding")
-	local a, b = st.controls.autoAccept.row, st.controls.autoLeave.row
+	local st = open(c, w, "map")
+	local a, b = st.controls.mapPins.row, st.controls.minimap.row
 	ok(a and b, "rows")
 	eq(a:GetHeight(), b:GetHeight(), "same height")
 	T.clean(w)

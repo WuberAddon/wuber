@@ -471,7 +471,6 @@ local function buildSlot(v)
 	slot.title:SetPoint("BOTTOMRIGHT", slot, "RIGHT", -16, 2)
 	slot.title.wuberMin = T.SIZE.heading
 	slot.sub = T.Text(slot, "body", "white", "LEFT", "regular")
-	slot.sub:SetTextColor(T.RGB("white", 0.82))
 	slot.sub:SetPoint("TOPLEFT", slot, "LEFT", 20, -6)
 	slot.sub:SetPoint("TOPRIGHT", slot, "RIGHT", -16, -6)
 	T.Lines(slot.sub, 2)
@@ -606,7 +605,7 @@ local function buildControls(v)
 		if wasOpen and not IsOpen() then D.DelistOnOffline() end
 	end)
 	T.Tip(v.open, function()
-		if RaidMode() then return IsOpen() and W.L["Stop"] or W.L["Start"] end
+		if RaidMode() then return IsOpen() and W.L["Close"] or W.L["Start"] end
 		return IsOpen() and W.L["Close"] or W.LC("button", "Open")
 	end, function()
 		if RaidMode() then
@@ -670,7 +669,7 @@ local function buildControls(v)
 	-- lines, decided here once: Open the whole width, then Pause and Advertise (or Warlocks) half each; the content below
 	-- moves down by one row (v.rowExtra, read by Draw). English too (2.6.0): "Advertise!" did not fit a third of the row.
 	local words = {
-		{ v.open, { W.LC("button", "Open"), W.L["Close"], W.L["Start"], W.L["Stop"] } },
+		{ v.open, { W.LC("button", "Open"), W.L["Close"], W.L["Start"] } },
 		{ v.pause, { W.L["Pause"], W.L["Resume"] } },
 		{ v.advert, { W.L["Advertise"], W.L["Advertise!"], W.Lf("Advert %dm", 15), W.L["In combat"], W.L["No channel"] } },
 	}
