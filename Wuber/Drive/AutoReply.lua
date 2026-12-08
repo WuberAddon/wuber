@@ -6,7 +6,7 @@
 -- Uses: Drive.Places, Drive.Careful (nothing bound at load: DR.AskedPlaces, DR.PlaceEntry, DR.Norm, DR.DestIn,
 --   DR.MultiStation and DR.Careful are called at run time; the list keeps this file after them in the TOC)
 -- Later: Drive.Core and Drive.Team (DR.char, DR.units, DR.KeyHasApp, DR.UnitClassKey, DR.Send at run time), Drive.Queue (DR.Busy, DR.NeverRider, DR.ServedPlaces, DR.AskedFor, DR.CanInvite, DR.Travelling, DR.Classify,
---   DR.Count, DR.customers, DR.units at run time), Drive.Service (DR.Selling at run time), Drive.Book (DR.ServeHold at run time)
+--   DR.Count, DR.FreeSeats, DR.customers, DR.units at run time), Drive.Service (DR.Selling at run time), Drive.Book (DR.ServeHold at run time)
 -- Events: (none)
 -- Standalone: no
 -- Test: tests/v24/autoreply_test.lua
@@ -482,11 +482,8 @@ function DR.CanReply(sender, isPortal, justRequested)
 	if DR.inviteHold and W.Now and W.Now() < DR.inviteHold then
 		return false, "invites paused"
 	end
-	if DR.GroupSize and DR.MaxGroup and DR.Count then
-		local size, pending, maxG = DR.GroupSize(), DR.Count("invited"), DR.MaxGroup()
-		if size + pending >= maxG then
-			return false, "group is full"
-		end
+	if DR.FreeSeats() <= 0 then
+		return false, "group is full"
 	end
 	local target, clean = replyTarget(sender)
 	if not target then

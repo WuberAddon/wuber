@@ -9,7 +9,8 @@
 --   DR.IsBellKey, DR.Crew, DR.SetCrewMember, DR.DropCrewMember, DR.AddPlainHelper, DR.AddPlainSummoner, DR.CREW_MAX,
 --   DR.SummonerHasApp, DR.InRaid, DR.InGroup, DR.GroupSize, DR.IsLeader, DR.IsLeaderKey, DR.Roster,
 --   DR.Visible, DR.SameMap, DR.Here, DR.Online, DR.UnitClassKey, DR.Shards, DR.Ritual,
---   DR.RitualCooldown, DR.Dest, DR.MaxGroup, DR.MergeRetired, DR.ImportRR, DR.Snapshot,
+--   DR.RitualCooldown, DR.Dest, DR.MaxGroup, DR.FinishedInGroup, DR.FreeSeats, DR.recentPaid, DR.PAID_KEEP,
+--   DR.NotePaid, DR.PaidRecently, DR.MergeRetired, DR.ImportRR, DR.Snapshot,
 --   DR.RestoreQueue, DR.on
 -- Internals: (none)
 -- Uses: (none)
@@ -879,6 +880,57 @@ function DR.MaxGroup()
 	if m >= 3 then return math.min(40, m) end
 	if DR.MultiStation and DR.MultiStation() then return 20 end
 	return (#DR.char().crew + 1 >= 3) and 10 or 5
+end
+
+-- Riders in the group who are finished (arrived and paid) and can be removed right now to make room,
+-- oldest finish first. Returns {} when kickAfter is off or this window is not the group leader.
+function DR.FinishedInGroup()
+	local out = {}
+	if DR.opts().kickAfter == false or not (W.InGroup() and DR.IsLeader()) then return out end
+	local t = GetTime()
+	for _, c in ipairs(DR.Sorted()) do
+		local finished = c.state == "done" or (c.state == "paid" and type(c.paidAt) == "number")
+		if finished and DR.units[c.key] ~= nil and not DR.IsCrewKey(c.key)
+			and (c.kicks or 0) < 3 and t - (c.kickedAt or -100) >= 8 then
+			out[#out + 1] = c
+		end
+	end
+	table.sort(out, function(a, b)
+		local ta = a.doneAt or a.paidAt or a.at or 0
+		local tb = b.doneAt or b.paidAt or b.at or 0
+		if ta ~= tb then return ta < tb end
+		return (a.order or 0) < (b.order or 0)
+	end)
+	return out
+end
+
+-- Seats available for taking another rider (counts freeable finished riders as free seats).
+function DR.FreeSeats()
+	local maxG = DR.MaxGroup()
+	local size = DR.GroupSize()
+	local invited = DR.Count("invited")
+	local freeable = #DR.FinishedInGroup()
+	return math.max(0, maxG - size - invited + freeable)
+end
+
+DR.recentPaid = DR.recentPaid or {}
+DR.PAID_KEEP = 300
+
+function DR.NotePaid(key, now)
+	if not key then return end
+	now = now or GetTime()
+	for k, at in pairs(DR.recentPaid) do
+		if now - at > DR.PAID_KEEP then DR.recentPaid[k] = nil end
+	end
+	DR.recentPaid[key] = now
+end
+
+function DR.PaidRecently(key, c)
+	local now = GetTime()
+	if c and (c.state == "done" or c.state == "paid") and type(c.paidAt) == "number" and now - c.paidAt <= DR.PAID_KEEP then
+		return true
+	end
+	return key ~= nil and DR.recentPaid[key] ~= nil and now - DR.recentPaid[key] <= DR.PAID_KEEP
 end
 
 ---------------------------------------------------------------------------

@@ -1306,6 +1306,7 @@ L["Reach %s verified summons as a driver."] = "기사로서 확인된 소환 %s�
 L["%s of %s earned"] = "%s / %s 달성"
 
 -- UI/Settings/Rows.lua
+-- L["Only when the group is full and another rider is waiting. Shared with your crew."] = "Only when the group is full and another rider is waiting. Shared with your crew."
 L["Wuber won't invite on an unclear whisper or for a place you don't summon to: those wait in your list. It never invites a blocked player."] = "Wuber는 불분명한 귓속말이나 소환하지 않는 장소의 요청에는 초대하지 않고 목록에서 대기시킵니다. 차단한 플레이어는 절대 초대하지 않습니다."
 L["Wuber won't whisper the same person twice in an hour, and never in combat, in a raid, in an instance or during a ride."] = "Wuber는 같은 사람에게 한 시간에 두 번 귓속말하지 않으며, 전투 중, 공격대 중, 인스턴스 안, 탑승 중에는 절대 보내지 않습니다."
 L["My time is worth"] = "내 시간의 가치"
@@ -2256,6 +2257,8 @@ L["summon pending"] = "소환 대기 중"
 L["nobody listed"] = "목록에 아무도 없음"
 
 -- Drive/Plan.lua
+-- L["Make room: %s"] = "Make room: %s"
+-- L["takes %s out of the group to make room"] = "takes %s out of the group to make room"
 L["Summon sent to %s"] = "%s님에게 소환 보냄"
 L["waiting for them to accept it"] = "상대가 수락하기를 기다리는 중"
 L["%s has a summon waiting"] = "%s님에게 대기 중인 소환이 있습니다"

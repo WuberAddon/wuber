@@ -1311,6 +1311,7 @@ L["Reach %s verified summons as a driver."] = "Alcance %s evocações verificada
 L["%s of %s earned"] = "%s de %s conquistados"
 
 -- UI/Settings/Rows.lua
+-- L["Only when the group is full and another rider is waiting. Shared with your crew."] = "Only when the group is full and another rider is waiting. Shared with your crew."
 L["Wuber won't invite on an unclear whisper or for a place you don't summon to: those wait in your list. It never invites a blocked player."] = "O Wuber não convida por um sussurro confuso nem por um lugar para onde você não evoca: esses esperam na sua lista. Nunca convida um jogador bloqueado."
 L["Wuber won't whisper the same person twice in an hour, and never in combat, in a raid, in an instance or during a ride."] = "O Wuber não sussurra à mesma pessoa duas vezes numa hora, e nunca em combate, em raide, em instância ou durante uma corrida."
 L["My time is worth"] = "Meu tempo vale"
@@ -2264,6 +2265,8 @@ L["summon pending"] = "evocação pendente"
 L["nobody listed"] = "ninguém listado"
 
 -- Drive/Plan.lua
+-- L["Make room: %s"] = "Make room: %s"
+-- L["takes %s out of the group to make room"] = "takes %s out of the group to make room"
 L["Summon sent to %s"] = "Evocação enviada a %s"
 L["waiting for them to accept it"] = "esperando que aceitem"
 L["%s has a summon waiting"] = "%s tem uma evocação esperando"

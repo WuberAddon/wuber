@@ -6,7 +6,7 @@
 --   DR.NeverRider, DR.WuberLine, DR.Classify, DR.Wanted, DR.ResetRide, DR.Lead, DR.Request, DR.Invite,
 --   DR.ClickInvites (r30: whisper invites off, a queued rider's row click invites when the timer would),
 --   DR.SetPriority, DR.MarkPaid, DR.NotRider, DR.Market, DR.PublicLine, DR.Busy, DR.LeaderOf,
---   DR.CanInvite, DR.LeadTarget, DR.HandLead, DR.LeadFix, DR.PumpInvites, DR.owing, DR.OWING_GRACE, DR.recentLeft, DR.LEFT_KEEP (riders who left in the last 120 s: a late PAID still counts),
+--   DR.CanInvite, DR.LeadTarget, DR.HandLead, DR.LeadFix, DR.NextWaiting, DR.PumpInvites, DR.owing, DR.OWING_GRACE, DR.recentLeft, DR.LEFT_KEEP (riders who left in the last 120 s: a late PAID still counts),
 --   DR.leftEarly, DR.LEFT_EARLY_KEEP (riders who left or declined before the summon: a Block row for 30 minutes),
 --   DR.DecidesNonPayer, DR.OwingTick, DR.SyncRoster, DR.LockPrice, DR.AppDeal, DR.OFFER_GAP, DR.offerRefused, DR.Apply, DR.QueueTick,
 --   DR.PLACE_SETTLE, DR.MOVED_TTL, DR.moved, DR.ServedPlaces, DR.PlaceOK, DR.PlaceStale, DR.PlaceSweep,
@@ -573,6 +573,10 @@ local function onWhisper(text, sender)
 		return
 	end
 	local kind = DR.Classify(text)
+	if kind == "request" and DR.PaidRecently(key, c) then
+		if c and c.state == "done" then c.msg = text end
+		return
+	end
 	if kind == "request" then
 		-- (20 Nov hotfix, the author) a whisper naming another place ("do you do UC summ?" while you serve
 		-- Orgrimmar) is not a request for you: it waits as a lead for you to decide; nobody is invited
@@ -900,20 +904,20 @@ function DR.Invite(c)
 	return c
 end
 
+-- Next queued rider who would be invited when there is room (shared with Drive.Plan step 3).
+function DR.NextWaiting()
+	for _, c in ipairs(DR.Sorted()) do
+		if c.state == "queued" and DR.PlaceOK(c) and askOK(c) and not (c.source ~= "manual" and DR.ServeHold and DR.ServeHold(c.key)) then return c end
+	end
+end
+
 function DR.PumpInvites()
 	local opts, now = o(), GetTime()
 	if not DR.on or DR.Role() ~= "driver" then return end
 	if not (open() and opts.autoInvite) or W.IsBlocked("invite") or not DR.IsLeader() then return end
 	local room, converts = inviteRoom(opts, now, true)
 	if not room then return end
-	local pick
-	for _, c in ipairs(DR.Sorted()) do
-		-- never a rider for a place we left; (00:53) nor one who asked for a place we don't serve
-		if c.state == "queued" and DR.PlaceOK(c) and askOK(c) and not (c.source ~= "manual" and DR.ServeHold and DR.ServeHold(c.key)) then
-			pick = c
-			break
-		end
-	end
+	local pick = DR.NextWaiting()
 	if not pick then return end
 	inviteOne(pick, now, converts)
 end
@@ -1414,6 +1418,7 @@ local function applyPaid(c, key, from, mine, a, b, c3, now)
 		return
 	end
 	c.cashier, c.paidAt = from, now
+	DR.NotePaid(c.key, now)
 	if c.paid >= price or byHand or o().acceptUnder then
 		c.short = nil
 		if RANK[c.state] < RANK.paid then
