@@ -225,3 +225,67 @@ test("crew on call 7: crew window follows captain's on-call CFG and clears when 
 	eq(#w.errors, 0, "no Lua errors")
 	T.clean(w)
 end)
+
+test("crew on call 8: rider Cards and Confirm hide bring-helpers/friends when onCall and team < 3, keep when not onCall", function()
+	local w, a, DR = setup()
+	clickSetting(w, a)
+	openByClick(w, a, DR)
+
+	local r = T.rider(w, DAN, { spot = "Orgrimmar" })
+	T.settle(w)
+	w:advance(3)
+	r.W.Ping()
+	w:advance(8)
+
+	local d = r.W.drivers[key(ANA)]
+	eq(d and d.onCall, true, "rider sees onCall")
+	ok(d and d.team < 3, "rider sees team < 3")
+
+	-- 1. onCall = true, team = 1: Cards and Confirm must NOT show Bring 2 helpers / Bring 2 friends
+	r.W.UI.Toggle(true)
+	w:advance(1)
+	ok(hasText(r, CHIP_TEXT), "onCall card shows crew on call chip")
+	ok(not hasText(r, "Bring 2 helpers"), "onCall card does not show Bring 2 helpers")
+
+	r.W.UI.Show("confirm", key(ANA))
+	w:advance(1)
+	ok(not hasText(r, "Bring 2 friends"), "onCall Confirm does not show Bring 2 friends")
+	local confirm = r.W.UI.state and r.W.UI.state.screens and r.W.UI.state.screens.confirm
+	local row = confirm and confirm.card and confirm.card.row
+	ok(row ~= nil and row.wuberTip ~= nil, "Confirm driver row has tooltip")
+	if row and row.wuberTip then
+		local tip = type(row.wuberTip.text) == "function" and row.wuberTip.text(row) or row.wuberTip.text
+		ok(type(tip) == "string" and not tip:find("Bring 2 friends to click the portal.", 1, true),
+			"onCall Confirm tooltip does not tell rider to bring friends")
+	end
+
+	-- 2. onCall = false/nil, team = 1: normal short-crew driver still shows Bring 2 helpers / Bring 2 friends
+	local shortKey = "zoe short"
+	r.W.drivers[shortKey] = {
+		key = shortKey,
+		name = "Zoe Short",
+		short = "Zoe",
+		service = "Zoe's Summons",
+		dest = "Undercity",
+		price = 50000,
+		team = 1,
+		state = "open",
+		heard = r.W.Now and r.W.Now() or 1000,
+		seats = 4,
+	}
+	r.W.UI.Show("home")
+	w:advance(1)
+	ok(hasText(r, "Bring 2 helpers"), "normal short-crew card still shows Bring 2 helpers")
+
+	r.W.UI.Show("confirm", shortKey)
+	w:advance(1)
+	ok(hasText(r, "Bring 2 friends"), "normal short-crew Confirm still shows Bring 2 friends")
+	if row and row.wuberTip then
+		local tip = type(row.wuberTip.text) == "function" and row.wuberTip.text(row) or row.wuberTip.text
+		ok(type(tip) == "string" and tip:find("Bring 2 friends to click the portal.", 1, true) ~= nil,
+			"normal short-crew Confirm tooltip still tells rider to bring 2 friends")
+	end
+
+	eq(#w.errors, 0, "no Lua errors")
+	T.clean(w)
+end)
