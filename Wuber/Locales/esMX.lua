@@ -4072,4 +4072,15 @@ L["Needs a Scroll of Liminal Passage off cooldown."] = "Necesita un Pergamino de
 -- L["the summoning spell"] = "el hechizo de invocación"
 -- L["would cost "] = "costaría "
 
+
+-- 2.6.2 step 16: busy count (asking vs checking)
+L["%d rider asked for a summon in the last 10 minutes"] = "%d pasajero pidió invocación en los últimos 10 minutos"
+L["%d riders asked for a summon in the last 10 minutes"] = "%d pasajeros pidieron invocación en los últimos 10 minutos"
+L["%d+ rider asked for a summon in the last 10 minutes"] = "%d+ pasajero pidió invocación en los últimos 10 minutos"
+L["%d+ riders asked for a summon in the last 10 minutes"] = "%d+ pasajeros pidieron invocación en los últimos 10 minutos"
+L["%d Wuber player checked for drivers"] = "%d jugador de Wuber buscó conductores"
+L["%d Wuber players checked for drivers"] = "%d jugadores de Wuber buscaron conductores"
+L["%d+ Wuber player checked for drivers"] = "%d+ jugador de Wuber buscó conductores"
+L["%d+ Wuber players checked for drivers"] = "%d+ jugadores de Wuber buscaron conductores"
+
 end

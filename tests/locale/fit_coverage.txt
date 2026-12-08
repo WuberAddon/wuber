@@ -1,11 +1,13 @@
 # The text fit gate's coverage ratchet (tests/locale/fit_slots_test.lua): the number of keys of the language files that are not
 # drawn in the layout sweep, not in a slot and not only used by a self-sizing kind (tooltip, chat line, paragraph, row).
 # The test fails when the count rises. Lower it when it falls. "drawn" lines: the keys the English sweep drew (written by
-# WUBER_FIT_LABELS=<a layout-check --collect-labels file> lua5.1 tests/run.lua "text fit coverage"). 3711 keys in all.
-count	1823
+# WUBER_FIT_LABELS=<a layout-check --collect-labels file> lua5.1 tests/run.lua "text fit coverage"). 3746 keys in all.
+count	1822
 drawn	%d Mage delivering
 drawn	%d Mages delivering
 drawn	%d Warlock
+drawn	%d Wuber player checked for drivers
+drawn	%d Wuber players checked for drivers
 drawn	%d casts
 drawn	%d click
 drawn	%d clicks
@@ -19,14 +21,15 @@ drawn	%d in progress
 drawn	%d min
 drawn	%d min ago
 drawn	%d more listings mention Wuber: open the Group Finder
+drawn	%d more verified summons to %s
 drawn	%d of them to %s
 drawn	%d player
 drawn	%d raiders want a summon
 drawn	%d ride
-drawn	%d rider looking for a ride
+drawn	%d rider asked for a summon in the last 10 minutes
 drawn	%d riders
 drawn	%d riders asked
-drawn	%d riders looking for a ride
+drawn	%d riders asked for a summon in the last 10 minutes
 drawn	%d riders want %s
 drawn	%d rides
 drawn	%d sec
@@ -95,8 +98,8 @@ drawn	%s verified summons
 drawn	%s yours · %s crew
 drawn	%s · level %d+
 drawn	%s, or %s
-drawn	%s. For example: %s. Tap to put it where the cursor is.
 drawn	%s. Tap to put it where the cursor is.
+drawn	%s. For example: %s. Tap to put it where the cursor is.
 drawn	%s: %s.
 drawn	+%d more below
 drawn	+%d more in Wuber's Drive tab
@@ -199,7 +202,9 @@ drawn	Dan Rider
 drawn	Day Saver
 drawn	Daylight
 drawn	Decline
+drawn	Deliver as a Mage
 drawn	Delivering: on
+drawn	Details
 drawn	Dismiss
 drawn	Distances (time saved, map pins)
 drawn	Don't pay this trade: pay %s.
@@ -361,6 +366,7 @@ drawn	Open - waiting for riders
 drawn	Open drivers now: lowest %s, middle %s, highest %s
 drawn	Open for a few hours and your best times light up here.
 drawn	Open for a while to see what you make an hour.
+drawn	Open needs 2 others in your group to click the portal: invite them from Crew.
 drawn	Open the Group Finder, go to List yourself, choose the Custom category, pick a Playstyle, click the Note box and type the note below by hand, then List me.
 drawn	Opening rift... %s/%s clickers tapped
 drawn	Options
@@ -372,6 +378,7 @@ drawn	Pause
 drawn	Paused
 drawn	Paused - %s waiting
 drawn	Paused during combat
+drawn	Paused: crew not complete
 drawn	Pay %s
 drawn	Pay %s %s
 drawn	Pay your helpers by trade.
@@ -428,7 +435,6 @@ drawn	Search places (Undercity, Ratchet...)
 drawn	Search settings
 drawn	Search the Group Finder
 drawn	See my week
-drawn	See what it takes
 drawn	See what your game supports.
 drawn	See what's new
 drawn	Select all
@@ -497,6 +503,7 @@ drawn	The %s costs nothing, %s slower
 drawn	The %s costs nothing, about %s slower
 drawn	The Group Finder is not available
 drawn	The flight master's map shows price tags beside places an open driver summons to, and mid-flight Wuber may offer a faster summon.
+drawn	The game didn't answer an addon message check.
 drawn	The portal is up
 drawn	The short line a driver adds under their place.
 drawn	The summon is at %s: check your world map to see it.
@@ -579,6 +586,8 @@ drawn	World
 drawn	World Walker
 drawn	World map: best with the free OpenMap addon.
 drawn	Wuber %s · summons on demand · no website, no server. /wuber opens this app.
+drawn	Wuber Eats is off (Settings)
+drawn	Wuber Eats is unavailable on this client
 drawn	Wuber Eats: Mages can deliver conjured water and food to other Wuber players for a small fee.
 drawn	Wuber Eats: on/off
 drawn	Wuber can whisper back once to a clear public request for a summon to your place. Settings, Driving, "Whisper back to public requests" turns it off.

@@ -259,7 +259,29 @@ local function buildMinimap()
 			local BZ = W.BusyZones
 			local s = type(BZ) == "table" and type(BZ.Summary) == "function" and call(BZ.Summary) or nil
 			if type(s) == "table" and N(s.riders) and s.riders >= 1 then
-				lines[#lines + 1] = { W.Plural(s.riders, "%d rider looking for a ride", "%d riders looking for a ride"), "white" }
+				local asking = N(s.asking) or 0
+				local checking = N(s.checking) or 0
+				local cap = s.capped == true and BZ.MAX or nil
+				if asking > 0 then
+					if cap and asking >= cap then
+						lines[#lines + 1] = { W.Plural(asking, "%d+ rider asked for a summon in the last 10 minutes", "%d+ riders asked for a summon in the last 10 minutes"), "white" }
+					else
+						lines[#lines + 1] = { W.Plural(asking, "%d rider asked for a summon in the last 10 minutes", "%d riders asked for a summon in the last 10 minutes"), "white" }
+					end
+					if checking > 0 then
+						if cap and checking >= cap then
+							lines[#lines + 1] = { W.Plural(checking, "%d+ Wuber player checked for drivers", "%d+ Wuber players checked for drivers"), "muted" }
+						else
+							lines[#lines + 1] = { W.Plural(checking, "%d Wuber player checked for drivers", "%d Wuber players checked for drivers"), "muted" }
+						end
+					end
+				elseif checking > 0 then
+					if cap and checking >= cap then
+						lines[#lines + 1] = { W.Plural(checking, "%d+ Wuber player checked for drivers", "%d+ Wuber players checked for drivers"), "white" }
+					else
+						lines[#lines + 1] = { W.Plural(checking, "%d Wuber player checked for drivers", "%d Wuber players checked for drivers"), "white" }
+					end
+				end
 			end
 		end
 		if call(W.Advanced) == false then

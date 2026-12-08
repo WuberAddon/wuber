@@ -4140,4 +4140,19 @@ L["Needs a Scroll of Liminal Passage off cooldown."] = "Нужен готовы�
 -- L["the summoning spell"] = "заклинание призыва"
 -- L["would cost "] = "обошелся бы в "
 
+
+-- 2.6.2 step 16: busy count (asking vs checking)
+L["%d rider asked for a summon in the last 10 minutes"] = "%d пассажир запросил призыв за последние 10 минут"
+L["plural few: %d riders asked for a summon in the last 10 minutes"] = "%d пассажира запросили призыв за последние 10 минут"
+L["%d riders asked for a summon in the last 10 minutes"] = "%d пассажиров запросили призыв за последние 10 минут"
+L["%d+ rider asked for a summon in the last 10 minutes"] = "%d+ пассажир запросил призыв за последние 10 минут"
+L["plural few: %d+ riders asked for a summon in the last 10 minutes"] = "%d+ пассажира запросили призыв за последние 10 минут"
+L["%d+ riders asked for a summon in the last 10 minutes"] = "%d+ пассажиров запросили призыв за последние 10 минут"
+L["%d Wuber player checked for drivers"] = "%d игрок Wuber проверил водителей"
+L["plural few: %d Wuber players checked for drivers"] = "%d игрока Wuber проверили водителей"
+L["%d Wuber players checked for drivers"] = "%d игроков Wuber проверили водителей"
+L["%d+ Wuber player checked for drivers"] = "%d+ игрок Wuber проверил водителей"
+L["plural few: %d+ Wuber players checked for drivers"] = "%d+ игрока Wuber проверили водителей"
+L["%d+ Wuber players checked for drivers"] = "%d+ игроков Wuber проверили водителей"
+
 end
