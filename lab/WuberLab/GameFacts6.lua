@@ -617,13 +617,431 @@ function G.ScrollPress()
 	return rec
 end
 
--- four rows in the Game facts panel, before "Show the answers"
+---------------------------------------------------------------------------
+-- 2.6.2 facts: QUEST, HEARTH, TAXI, DOCK, PITCH
+---------------------------------------------------------------------------
+
+do
+	local HEARTH_ID = 6948
+	local COIN_SOUND_ID = 120
+	local LADDER_SOUND_IDS = { 856, 841, 850, 851, 3175, 5274, 8960, 8959 }
+
+	local function wuberPlaceSet()
+		local W = rawget(_G, "Wuber")
+		local set = {}
+		local loaded = type(W) == "table" and type(W.PLACES) == "table"
+		if loaded then
+			for _, p in ipairs(W.PLACES) do
+				if type(p) == "table" then
+					if type(p.name) == "string" then set[p.name] = true end
+					if type(p.zone) == "string" then set[p.zone] = true end
+				end
+			end
+		end
+		return set, W, loaded
+	end
+
+	local function wuberFlightPlaceSet(W)
+		local set = {}
+		if type(W) == "table" and type(W.TAXI) == "table" and type(W.TAXI.nodes) == "table" then
+			for _, node in pairs(W.TAXI.nodes) do
+				if type(node) == "table" and type(node[1]) == "string" then
+					local head = (node[1]:match("^([^,]+)") or node[1]):gsub("%s+$", "")
+					if head ~= "" then set[head] = true end
+				end
+			end
+		end
+		return set
+	end
+
+	local function readQuestCQL(places)
+		local nfn = tfn("C_QuestLog", "GetNumQuestLogEntries")
+		local ifn = tfn("C_QuestLog", "GetInfo")
+		if type(nfn) ~= "function" or type(ifn) ~= "function" then return { error = NOCALL } end
+		local nr, nwhy = call(nfn)
+		if not nr then return { error = nwhy } end
+		local entries, numQuests = plainv(nr[1]), plainv(nr[2])
+		local headers, quests, complete, headerList = 0, 0, 0, {}
+		if type(entries) == "number" then
+			for i = 1, math.min(entries, 200) do
+				local ir = call(ifn, i)
+				local info = ir and ir[1]
+				if not secret(info) and type(info) == "table" then
+					if plainv(info.isHeader) == true then
+						headers = headers + 1
+						local hname = plainv(info.title)
+						local matched = type(hname) == "string" and places[hname] == true or false
+						headerList[#headerList + 1] = { name = hname, matchesPlace = matched }
+					else
+						quests = quests + 1
+						local comp = plainv(info.isComplete)
+						if comp == true or comp == 1 then complete = complete + 1 end
+					end
+				end
+			end
+		end
+		return {
+			entries = entries,
+			numQuests = numQuests,
+			headers = headers,
+			quests = quests,
+			complete = complete,
+			headerList = headerList,
+		}
+	end
+
+	local function readQuestClassic(places)
+		local nfn = gfn("GetNumQuestLogEntries")
+		local qfn = gfn("GetQuestLogTitle")
+		if type(nfn) ~= "function" or type(qfn) ~= "function" then return { error = NOCALL } end
+		local nr, nwhy = call(nfn)
+		if not nr then return { error = nwhy } end
+		local entries, numQuests = plainv(nr[1]), plainv(nr[2])
+		local headers, quests, complete, headerList = 0, 0, 0, {}
+		if type(entries) == "number" then
+			for i = 1, math.min(entries, 200) do
+				local qr = call(qfn, i)
+				if qr then
+					if plainv(qr[4]) == true then
+						headers = headers + 1
+						local hname = plainv(qr[1])
+						local matched = type(hname) == "string" and places[hname] == true or false
+						headerList[#headerList + 1] = { name = hname, matchesPlace = matched }
+					else
+						quests = quests + 1
+						local comp = plainv(qr[6])
+						if comp == 1 or comp == true then complete = complete + 1 end
+					end
+				end
+			end
+		end
+		return {
+			entries = entries,
+			numQuests = numQuests,
+			headers = headers,
+			quests = quests,
+			complete = complete,
+			headerList = headerList,
+		}
+	end
+
+	local function readCooldown(fn, itemId)
+		local r, why = call(fn, itemId)
+		if not r then return { error = why } end
+		return { start = plainv(r[1]), duration = plainv(r[2]), enable = plainv(r[3]) }
+	end
+
+	local function readLastTooltipLine(tip)
+		local last = nil
+		local nr = type(tip.NumLines) == "function" and call(tip.NumLines, tip)
+		local count = nr and type(nr[1]) == "number" and math.min(nr[1], 30) or 0
+		local nameR = type(tip.GetName) == "function" and call(tip.GetName, tip)
+		local tipName = nameR and type(nameR[1]) == "string" and nameR[1] or nil
+		if count > 0 and tipName then
+			local fs = gfn(tipName .. "TextLeft" .. count)
+			local tr = type(fs) == "table" and type(fs.GetText) == "function" and call(fs.GetText, fs)
+			if tr and not secret(tr[1]) and type(tr[1]) == "string" then last = short(tr[1], 120) end
+		end
+		if not last and type(tip.GetLines) == "function" then
+			local gr = call(tip.GetLines, tip)
+			if gr and type(gr[1]) == "table" and #gr[1] > 0 then
+				local raw = gr[1][#gr[1]]
+				if secret(raw) then last = "secret" elseif type(raw) == "string" then last = short(raw, 120) end
+			end
+		end
+		return last
+	end
+
+	local function extractTooltipItemId(tip, data)
+		if type(data) == "table" and not secret(data.id) and data.id ~= nil then
+			return plainv(data.id)
+		end
+		if type(tip) == "table" and type(tip.GetItem) == "function" then
+			local ir = call(tip.GetItem, tip)
+			if ir and not secret(ir[2]) and type(ir[2]) == "string" then
+				local id = ir[2]:match("item:(%d+)")
+				if id then return tonumber(id) end
+			end
+		end
+		return nil
+	end
+
+	local function onItemTooltip(tip, data)
+		if not S.hearthUntil or L.Now() > S.hearthUntil then return end
+		if type(tip) ~= "table" then return end
+		local itemId = extractTooltipItemId(tip, data)
+		if type(tip.AddLine) == "function" then
+			pcall(tip.AddLine, tip, "Wuber Lab: tooltip line")
+		end
+		local lastLine = readLastTooltipLine(tip)
+		local added = (lastLine == "Wuber Lab: tooltip line")
+		if type(S.hearthLast) == "table" then
+			S.hearthLast.tooltipLineAdded = added
+			S.hearthLast.tooltipLastLine = lastLine
+			S.hearthLast.tooltipItemId = itemId
+			local line = string.format(
+				"bind=%s count=%s path=%s tipAdded=%s item=%s",
+				tostring(S.hearthLast.bindLocation), tostring(S.hearthLast.count),
+				tostring(S.hearthLast.tooltipPath), added and "yes" or "no",
+				tostring(itemId)
+			)
+			G.Put("HEARTH", line, S.hearthLast)
+			say("Hearth tooltip: " .. line)
+		end
+	end
+
+	local function ensureItemTooltipHook()
+		local tdp = gfn("TooltipDataProcessor")
+		local enumTdp = tfn("Enum", "TooltipDataType")
+		local itemType = type(enumTdp) == "table" and enumTdp.Item or nil
+		local path = "none"
+		if type(tdp) == "table" and type(tdp.AddTooltipPostCall) == "function" and itemType ~= nil then
+			path = "TooltipDataProcessor"
+			if S.hearthHooked ~= path then
+				if pcall(tdp.AddTooltipPostCall, itemType, onItemTooltip) then
+					S.hearthHooked = path
+				end
+			end
+		else
+			local gt = gfn("GameTooltip")
+			if type(gt) == "table" and type(gt.HookScript) == "function" then
+				path = "GameTooltip.OnTooltipSetItem"
+				if S.hearthHooked ~= path then
+					if pcall(gt.HookScript, gt, "OnTooltipSetItem", onItemTooltip) then
+						S.hearthHooked = path
+					end
+				end
+			end
+		end
+		return path
+	end
+
+	local function fmtQuestSide(q)
+		if q.error then return q.error end
+		return string.format("%s/%s/%s/%s", tostring(q.entries), tostring(q.headers), tostring(q.quests), tostring(q.complete))
+	end
+
+	function G.Facts262Press()
+		local places, _, wuberLoaded = wuberPlaceSet()
+		local cql = readQuestCQL(places)
+		local classic = readQuestClassic(places)
+		local qrec = {
+			at = clock(),
+			wuberLoaded = wuberLoaded,
+			cql = cql,
+			classic = classic,
+		}
+		local qline = string.format("cql=%s classic=%s wuber=%s", fmtQuestSide(cql), fmtQuestSide(classic), wuberLoaded and "yes" or "no")
+		G.Put("QUEST", qline, qrec)
+
+		local bindLocation = first(gfn("GetBindLocation"))
+		local ir, iwhy = call(itemInfoFn(), HEARTH_ID)
+		local pressAgain = (not ir) or (ir[1] == nil)
+		local hname = ir and plainv(ir[1]) or iwhy
+		local count = first(tfn("C_Item", "GetItemCount") or gfn("GetItemCount"), HEARTH_ID)
+		local cItemCd = readCooldown(tfn("C_Item", "GetItemCooldown"), HEARTH_ID)
+		local globalCd = readCooldown(gfn("GetItemCooldown"), HEARTH_ID)
+		local tooltipPath = ensureItemTooltipHook()
+		S.hearthUntil = L.Now() + 30
+
+		local hrec = {
+			at = clock(),
+			itemId = HEARTH_ID,
+			name = hname,
+			count = count,
+			bindLocation = bindLocation,
+			cItemCd = cItemCd,
+			globalCd = globalCd,
+			tooltipPath = tooltipPath,
+			tooltipLineAdded = false,
+			pressAgain = pressAgain,
+		}
+		S.hearthLast = hrec
+		local hline = string.format(
+			"%sbind=%s name=%s count=%s path=%s",
+			pressAgain and "press again: " or "",
+			tostring(bindLocation), tostring(hname), tostring(count), tostring(tooltipPath)
+		)
+		G.Put("HEARTH", hline, hrec)
+		say("2.6.2 facts: Hover your Hearthstone now (30s)" .. (pressAgain and " (press again in 5s)" or ""))
+		return { quest = qrec, hearth = hrec }
+	end
+
+	function G.Flight262Press()
+		local places, W = wuberPlaceSet()
+		local flightPlaces = wuberFlightPlaceSet(W)
+		local n = first(gfn("NumTaxiNodes"))
+		local nodes, seen = {}, {}
+		if type(n) == "number" and n > 0 then
+			for i = 1, math.min(n, 200) do
+				local rawName = first(gfn("TaxiNodeName"), i)
+				local nodeType = first(gfn("TaxiNodeGetType"), i)
+				local placeName = type(rawName) == "string" and (rawName:match("^([^,]+)") or rawName):gsub("%s+$", "") or nil
+				local isWuber = (placeName ~= nil and places[placeName] == true) or false
+				if placeName then seen[placeName] = true end
+				nodes[#nodes + 1] = {
+					index = i,
+					name = rawName,
+					type = nodeType,
+					placeName = placeName,
+					isWuberPlace = isWuber,
+				}
+			end
+		end
+		local missingFlightPlaces = 0
+		for pname in pairs(flightPlaces) do
+			if not seen[pname] then missingFlightPlaces = missingFlightPlaces + 1 end
+		end
+		local trec = {
+			at = clock(),
+			numNodes = n,
+			nodes = nodes,
+			missingFlightPlaces = missingFlightPlaces,
+		}
+		local tline = string.format("nodes=%s missing=%d", tostring(n), missingFlightPlaces)
+		G.Put("TAXI", tline, trec)
+
+		local mapId, mapName = mapOf("player")
+		local x, y = "nil", "nil"
+		if type(mapId) == "number" then
+			local pr = call(tfn("C_Map", "GetPlayerMapPosition"), mapId, "player")
+			local pos = pr and pr[1]
+			if not secret(pos) and type(pos) == "table" then
+				if type(pos.GetXY) == "function" then
+					local xyr = call(pos.GetXY, pos)
+					if xyr then x, y = plainv(xyr[1]), plainv(xyr[2]) end
+				else
+					x, y = plainv(pos.x), plainv(pos.y)
+				end
+			elseif secret(pos) then
+				x, y = "secret", "secret"
+			end
+		end
+		local zone = first(gfn("GetZoneText"))
+		local subzone = first(gfn("GetSubZoneText"))
+		local drec = {
+			at = clock(),
+			mapId = mapId,
+			mapName = mapName,
+			x = x,
+			y = y,
+			zone = zone,
+			subzone = subzone,
+		}
+		local dline = string.format("map=%s(%s) xy=%s,%s zone=%s/%s", tostring(mapId), tostring(mapName), tostring(x), tostring(y), tostring(zone), tostring(subzone))
+		G.Put("DOCK", dline, drec)
+		say("Flight facts: " .. tline .. " | " .. dline)
+		return { taxi = trec, dock = drec }
+	end
+
+	local function ensureSoundPrompt()
+		if S.soundPrompt then return S.soundPrompt end
+		local cf = gfn("CreateFrame")
+		if type(cf) ~= "function" then return nil end
+		local ok, f = pcall(cf, "Frame", "WuberLabSoundPrompt", gfn("UIParent"))
+		if not ok or type(f) ~= "table" then return nil end
+		pcall(f.SetSize, f, 260, 76)
+		pcall(f.SetPoint, f, "CENTER", gfn("UIParent"), "CENTER", 0, 120)
+		pcall(f.SetFrameStrata, f, "DIALOG")
+		local function makeBtn(gname, label, xOff, rising)
+			local bOk, b = pcall(cf, "Button", gname, f, "UIPanelButtonTemplate")
+			if not bOk or type(b) ~= "table" then
+				bOk, b = pcall(cf, "Button", gname, f)
+			end
+			if not bOk or type(b) ~= "table" then return end
+			pcall(b.SetSize, b, 110, 26)
+			pcall(b.SetPoint, b, "BOTTOMLEFT", f, "BOTTOMLEFT", xOff, 12)
+			if type(b.SetText) == "function" then pcall(b.SetText, b, label) end
+			if type(b.SetScript) == "function" then
+				pcall(b.SetScript, b, "OnClick", function() G.SoundTestPick(rising) end)
+			end
+		end
+		makeBtn("WuberLabSoundRising", "Rising", 14, true)
+		makeBtn("WuberLabSoundNotRising", "Not rising", 136, false)
+		S.soundPrompt = f
+		return f
+	end
+
+	local function detectPitchCalls()
+		local calls = {}
+		for _, spec in ipairs({
+			{ "SetSoundPitch", gfn("SetSoundPitch") },
+			{ "C_Sound.SetSoundPitch", tfn("C_Sound", "SetSoundPitch") },
+			{ "C_Sound.GetSoundScaledVolume", tfn("C_Sound", "GetSoundScaledVolume") },
+			{ "C_Sound.PlaySound", tfn("C_Sound", "PlaySound") },
+		}) do
+			if type(spec[2]) == "function" then calls[#calls + 1] = spec[1] end
+		end
+		return calls
+	end
+
+	function G.SoundTestPick(rising)
+		local pick = rising and "rising" or "not rising"
+		local rec = type(S.soundLast) == "table" and S.soundLast or {
+			at = clock(),
+			pitchCalls = detectPitchCalls(),
+			ladder = LADDER_SOUND_IDS,
+		}
+		rec.at = clock()
+		rec.pick = pick
+		S.soundLast = rec
+		local line = string.format("pitchCalls=%d pick=%s", #rec.pitchCalls, pick)
+		G.Put("PITCH", line, rec)
+		if S.soundPrompt and type(S.soundPrompt.Hide) == "function" then pcall(S.soundPrompt.Hide, S.soundPrompt) end
+		say("Sound test: saved \"" .. pick .. "\".")
+		return rec
+	end
+
+	function G.SoundTestPress()
+		S.soundGen = (S.soundGen or 0) + 1
+		local gen = S.soundGen
+		local pitchCalls = detectPitchCalls()
+		local pitchFn = tfn("C_Sound", "SetSoundPitch") or gfn("SetSoundPitch")
+		local pitchTry
+		if type(pitchFn) == "function" then
+			local _, why = call(pitchFn, 1.2)
+			pitchTry = why or "ok"
+		else
+			pitchTry = NOCALL
+		end
+		local playFn = gfn("PlaySound")
+		local coinRes = call(playFn, COIN_SOUND_ID)
+		for i, sid in ipairs(LADDER_SOUND_IDS) do
+			L.After(i, function()
+				if S.soundGen ~= gen then return end
+				local pfn = gfn("PlaySound")
+				if type(pfn) == "function" then pcall(pfn, sid) end
+			end)
+		end
+		local f = ensureSoundPrompt()
+		if f and type(f.Show) == "function" then pcall(f.Show, f) end
+		local rec = {
+			at = clock(),
+			pitchCalls = pitchCalls,
+			pitchTry = pitchTry or "ok",
+			coinSound = COIN_SOUND_ID,
+			coinOk = coinRes ~= nil,
+			ladder = LADDER_SOUND_IDS,
+			pick = "pending",
+		}
+		S.soundLast = rec
+		local line = string.format("pitchCalls=%d pick=pending", #pitchCalls)
+		G.Put("PITCH", line, rec)
+		say("Sound test: listening to 8 sounds; press Rising or Not rising.")
+		return rec
+	end
+end
+
+-- seven rows in the Game facts panel, before "Show the answers"
 if type(G.PANEL) == "table" then
 	local rows = {
 		{ "Layer check", "In a group with your second account. Reads UnitPhaseReason on every group member now and for 5 minutes, with the time and each member's zone. Sends nothing.", function() G.PhasePress() end },
 		{ "Who probe", "Out of combat. Press three times, about 12 s and 5 s apart: /who with the filter in the text, as a table, and twice in one click (plus once from a timer). Never opens the Who window; sends nothing to anyone.", function() G.WhoPress() end },
 		{ "Eats facts", "Any character (and on a Mage too). Reads the 14 conjured food/water item ids, the 14 Mage spell ids, UnitLevel, and trade target calls. Press twice if it says press again. Sends nothing.", function() G.EatsPress() end },
 		{ "Scroll facts", "Any character (and on a Mage holding a Scroll of Liminal Passage if you have one). Reads item 213548 info, spell, count, cooldown, tooltip lines, IsResting, and UninviteUnit availability. Press twice if it says press again. Sends nothing.", function() G.ScrollPress() end },
+		{ "2.6.2 facts", "Any character. Reads quest log entries/headers/complete both ways, Hearthstone bind/cooldown, and hooks item tooltips for 30 s (hover your Hearthstone). Sends nothing.", function() G.Facts262Press() end },
+		{ "Flight facts", "At a flight master with the map open (and optionally on a dock/tower). Reads every taxi node type and your map position. Never flies or clicks a node.", function() G.Flight262Press() end },
+		{ "Sound test", "Any character, sound on. Checks pitch calls, plays a coin sound then 8 built-in sounds 1 s apart, and asks Rising or Not rising. Sends nothing.", function() G.SoundTestPress() end },
 	}
 	local at = #G.PANEL + 1
 	for i, row in ipairs(G.PANEL) do if row[1] == "Show the answers" then at = i break end end
@@ -635,4 +1053,9 @@ for _, row in ipairs({
 	{ "WHO", "Who probe (SendWho)", "moment", "not pressed yet (press Who probe three times)" },
 	{ "EATS", "Eats facts (food, water, spells)", "moment", "not pressed yet (press twice on any character; once on a Mage too)" },
 	{ "SCROLL", "Scroll facts (Scroll of Liminal Passage)", "moment", "not pressed yet (press once on any character; once on a Mage holding a scroll too)" },
+	{ "QUEST", "Quest log facts (C_QuestLog and classic)", "moment", "not pressed yet (press 2.6.2 facts)" },
+	{ "HEARTH", "Hearthstone facts (bind, cooldown, item tooltip)", "moment", "not pressed yet (press 2.6.2 facts, then hover Hearthstone)" },
+	{ "TAXI", "Flight map facts (TaxiNodeGetType)", "moment", "not pressed yet (press Flight facts at a flight master)" },
+	{ "DOCK", "Dock position (map, coords, zone)", "moment", "not pressed yet (press Flight facts on a dock or tower)" },
+	{ "PITCH", "Sound test (pitch calls and ladder)", "moment", "not pressed yet (press Sound test and pick Rising or Not rising)" },
 }) do G.IDS[#G.IDS + 1] = row end
