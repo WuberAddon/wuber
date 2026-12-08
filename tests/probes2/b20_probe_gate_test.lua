@@ -148,6 +148,7 @@ local function loadCoverage()
 		["Regulars: percent off"] = { "drive.regularsOff" },
 		["Pause driving when I am away, in an instance or on a flight"] = { "drive.autoPause" },
 		["Keep driving with clickers offline"] = { "drive.clickersOffline" }, -- (2.5.1) power users
+		["Open with my crew on call"] = { "drive.crewOnCall" }, -- (2.6.2) crew on call
 		["Allow Scroll of Liminal Passage hops"] = { "drive.allowScrollHop" },
 		["Hop fee"] = { "drive.scrollHopFee" },
 		["Auto-block summon scroll abusers"] = { "drive.scrollProtection" },

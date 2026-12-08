@@ -46,6 +46,9 @@ WuberLabBarSteps = {
 		{ k = "s", n = 72, t = "Invite two crew members. The pause line goes away and the next step on the big button is its usual big size again." },
 		{ k = "h", t = "Driving: crew on call" },
 		-- [08]
+		{ k = "s", n = 81, t = "As a Warlock with two saved crew members who are NOT in your group: Settings, Driving (Advanced), switch on \"Open with my crew on call\". Click Open: it works, and the Drive screen says to invite your crew when a rider is waiting." },
+		{ k = "s", n = 82, t = "Needs a second account as a rider: your driver card shows busy with \"crew on call\", not open. Book the ride: you are queued, and the summon waits." },
+		{ k = "s", n = 83, t = "Invite two clickers: the big button goes on to the summon as usual. Then switch the setting off again." },
 		{ k = "h", t = "Lighter art" },
 		-- [12]
 		{ k = "s", n = 121, t = "Any character: open every Wuber tab once and look at the icons and backgrounds. Nothing is a green box, nothing is blurry or cut off at the edges." },
