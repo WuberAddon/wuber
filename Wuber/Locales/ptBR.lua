@@ -3941,6 +3941,15 @@ L["Needs a Scroll of Liminal Passage off cooldown."] = "Precisa de um Pergaminho
 -- L["Two others in your group click the portal. Invite your crew, ask your guild, or find clickers on the board."] = "Two others in your group click the portal. Invite your crew, ask your guild, or find clickers on the board."
 -- L["No clickers on the board right now."] = "No clickers on the board right now."
 
+-- 2.6.2 step 16: busy count (asking vs checking)
+L["%d rider asked for a summon in the last 10 minutes"] = "%d passageiro pediu evocação nos últimos 10 minutos"
+L["%d riders asked for a summon in the last 10 minutes"] = "%d passageiros pediram evocação nos últimos 10 minutos"
+L["%d+ riders asked for a summon in the last 10 minutes"] = "%d+ passageiros pediram evocação nos últimos 10 minutos"
+L["%d Wuber player checked for drivers"] = "%d jogador do Wuber procurou motoristas"
+L["%d Wuber players checked for drivers"] = "%d jogadores do Wuber procuraram motoristas"
+L["%d+ Wuber players checked for drivers"] = "%d+ jogadores do Wuber procuraram motoristas"
+
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (ainda não há gente suficiente lá para clicar no portal)."
 -- L[" (where you stand)"] = " (onde você está)"
@@ -4099,5 +4108,6 @@ L["Needs a Scroll of Liminal Passage off cooldown."] = "Precisa de um Pergaminho
 -- L["tells the price, "] = "informa o preço, "
 -- L["the summoning spell"] = "o feitiço de evocação"
 -- L["would cost "] = "custaria "
+
 
 end
