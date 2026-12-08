@@ -947,39 +947,24 @@ local function layoutTiles(s, b, compact)
 end
 
 -- the rank countdown line under the tiles (hidden at the top title)
-local function rankCountdown()
-	local info = type(DR.RankInfo) == "function" and DR.RankInfo() or nil
-	local nxt = type(info) == "table" and info.rung and type(W.RANKS) == "table" and W.RANKS[info.rung + 1] or nil
-	if not (nxt and info.nextAt) then return nil end
-	local toNext = math.max(0, math.floor(N(info.toNext) or 0))
-	return W.Plural(toNext, "%d more verified summon to %s", "%d more verified summons to %s", W.L[nxt.title])
-end
-
 local function measureRank(s)
 	local r = s.rank
-	if not r then return 0, nil, 1 end
-	local line = rankCountdown()
-	if not line then
+	if not r then return 0, nil end
+	local info = type(DR.RankInfo) == "function" and DR.RankInfo() or nil
+	local nxt = type(info) == "table" and info.rung and type(W.RANKS) == "table" and W.RANKS[info.rung + 1] or nil
+	if not (nxt and info.nextAt) then
 		r:Hide()
-		return 0, nil, 1
+		return 0, nil
 	end
-	local lines = 1
-	if type(T.MeasureText) == "function" then
-		local tw = N(T.MeasureText(line, "sub", "regular")) or 0
-		if tw > 320 then lines = math.ceil(tw / 320) end
-	end
-	return 10 + lines * 14, line, lines
+	local toNext = math.max(0, math.floor(N(info.toNext) or 0))
+	local line = W.Plural(toNext, "%d more verified summon to %s", "%d more verified summons to %s", W.L[nxt.title]) -- drawn by a T.Para line (wraps; the card grows)
+	local hgt = r:SetPara(line)
+	return (r.paraLines or 1) <= 1 and 24 or (10 + hgt), line
 end
 
-local function placeRank(s, b, underY, line, lines)
+local function placeRank(s, b, underY, line)
 	local r = s.rank
 	if not (r and line) then return end
-	r:SetText(line)
-	if lines > 1 and T.TextWidth(r) > 320 then
-		D.WrapLines(r, lines)
-	elseif r.wuberLines then
-		D.WrapLines(r, 1)
-	end
 	r:ClearAllPoints()
 	r:SetPoint("TOPLEFT", b, "TOPLEFT", 20, -(underY + 10))
 	r:Show()
@@ -991,11 +976,11 @@ function D.PaintSplit(s, sh)
 	local rows = type(cut) == "table" and type(cut.rows) == "table" and cut.rows or {}
 	local p = s.split
 	local b0 = sh.body
-	local rankH, rankLine, rankLines = measureRank(s)
+	local rankH, rankLine = measureRank(s)
 	if #rows == 0 then
 		s.compact = false
 		layoutTiles(s, b0, false)
-		placeRank(s, b0, isAdv and 206 or 132, rankLine, rankLines)
+		placeRank(s, b0, isAdv and 206 or 132, rankLine)
 		if p then
 			for _, f in ipairs({ p.head, p.headHit, p.rule, p.note, p.post }) do if f then f:Hide() end end
 			for _, l in ipairs(p.lines) do l.name:Hide() l.what:Hide() end
@@ -1020,7 +1005,7 @@ function D.PaintSplit(s, sh)
 	end
 	s.compact = compact
 	layoutTiles(s, b, compact)
-	placeRank(s, b, compact and 182 or 206, rankLine, rankLines)
+	placeRank(s, b, compact and 182 or 206, rankLine)
 	p.head:ClearAllPoints()
 	p.head:SetPoint("TOPLEFT", b, "TOPLEFT", 20, -((compact and 194 or 218) + rankH))
 	local y = (compact and 214 or 238) + rankH
@@ -1144,9 +1129,7 @@ D.screens.shift = function(parent)
 		setShown(t, i <= 2 or adv())
 		s.tiles[i] = t
 	end
-	s.rank = T.Text(b, "sub", "muted", "LEFT", "regular")
-	s.rank:SetWidth(320)
-	s.rank.wuberMin = T.SIZE.sub
+	s.rank = T.Para(b, "sub", "muted", 320, "regular")
 	s.done = T.Pill(b, W.L["Nice"], "primary", 320, 44)
 	s.done:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 20, 14)
 	safeScript(s.done, "OnClick", function() sh:Close() end)
