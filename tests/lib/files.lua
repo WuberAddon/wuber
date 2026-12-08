@@ -16,7 +16,7 @@ local F = {}
 F.NEW = {
 	Core = { "Core/Base.lua", "Core/Stats.lua", "Core/Runtime.lua", "Core/Perf.lua" },
 	Places = { "Core/Words.lua", "Core/Places.lua", "Core/Flights.lua" },
-	Net = { "Net/Base.lua", "Net/Update.lua", "Net/Community.lua", "Net/Transport.lua", "Net/Beacons.lua", "Net/DriverList.lua", "Net/Requests.lua",
+	Net = { "Net/Base.lua", "Net/FindLog.lua", "Net/Update.lua", "Net/Community.lua", "Net/Transport.lua", "Net/Beacons.lua", "Net/DriverList.lua", "Net/Requests.lua",
 		"Net/Rides.lua", "Net/Favourites.lua", "Net/Discovery.lua", "Net/Outreach.lua", "Net/Heard.lua", "Net/Flights.lua",
 		"Net/Inbox.lua", "Net/Provider.lua" },
 	Theme = { "Theme/Tokens.lua", "Theme/Anim.lua", "Theme/Widgets.lua", "Theme/Forms.lua", "Theme/Flow.lua" },

@@ -1104,6 +1104,7 @@ function UI.Toggle(show, from)
 		A.ZoomIn(win, x, y, btn and 0.36 or 0.3, btn and 0.12 or 0.86)
 		if not ui.splashed then PhoneMod.startSplash() end
 		UI.RefreshNow()
+		if W.FindLog then W.FindLog.Window(true) end
 		W.After(0.5, function() UI.SyncSecure() end)
 	else
 		if not win:IsShown() then return end
@@ -1121,6 +1122,7 @@ function UI.Toggle(show, from)
 		local btn = zoomButton(from)
 		local x, y = zoomOffset(btn)
 		A.ZoomOut(win, x, y, btn and 0.24 or 0.18, btn and 0.12 or 0.9, function() ui.closing = false end)
+		if W.FindLog then W.FindLog.Window(false) end
 	end
 end
 

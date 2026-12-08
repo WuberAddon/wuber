@@ -48,6 +48,7 @@ function W.ExpireDrivers()
 	for key, d in pairs(W.drivers) do
 		if t - (d.heard or 0) > driverTTL(d) then
 			W.drivers[key] = nil
+			if W.FindLog then W.FindLog.Dropped(key) end
 			gone = true
 		end
 	end
@@ -217,6 +218,7 @@ local function heardBeacon(addr, name, key, f, proto, via, viaComm)
 	end
 	W.hiddenDrivers[key] = nil
 	W.drivers[key] = d
+	if W.FindLog then W.FindLog.Heard(key, d.via == "WHISPER" and "whisper" or "channel") end
 	W.DriversChanged()
 	if Mod.noteOnline then Mod.noteOnline(d, was) end
 	if Mod.noteInvite then Mod.noteInvite(d) end

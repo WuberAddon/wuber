@@ -602,6 +602,7 @@ function W.WhisperRound(scope, force)
 		if helperState.valid and e.helper then
 			helperState.askSeq = helperState.askSeq + 1
 			helperState.asked[e.key] = helperState.askSeq
+			if W.FindLog and isPureHelper(e) then W.FindLog.Hint(e.key, "helper") end
 		end
 		if e.unconfirmed then
 			local u = fb.unconfirmed[e.key]
@@ -792,7 +793,7 @@ function W.IsKeptKnown(key)
 	return false
 end
 
-local function heardGossip(key, f, allowSelf)
+local function heardGossip(key, f, allowSelf, source)
 	local t, me = now(), myKey()
 	local cap = W.IsCreator(me) and NETK.UNCONFIRMED_FOUNDER or NETK.UNCONFIRMED_MAX
 	local n = 0
@@ -816,6 +817,7 @@ local function heardGossip(key, f, allowSelf)
 			if not known[k] then
 				if not fb.unconfirmed[k] and not (rej and t - rej < NETK.GOSSIP_FRESH) and n < cap then
 					fb.unconfirmed[k] = { key = k, name = name, at = t, from = key, tries = 0, age = age or 0 }
+					if W.FindLog then W.FindLog.Hint(k, source or (W.CREATOR[key] and "directory" or "gossip")) end
 					n, added = n + 1, added + 1
 				end
 			elseif allowSelf and (k == key or not age) and not W.drivers[k] then
@@ -874,6 +876,7 @@ local function maybeRejoin(t)
 	if W.InCombat() or type(LeaveChannelByName) ~= "function" then return end
 	W.net.rejoined = true
 	fb.rejoinAt = t
+	if W.FindLog then W.FindLog.Channel("rejoin", "isolated") end
 	pcall(LeaveChannelByName, W.CHANNEL)
 	W.After(3, function()
 		W.CheckChannel(false) -- notices it is gone
