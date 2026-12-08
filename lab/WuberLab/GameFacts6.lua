@@ -1372,7 +1372,10 @@ do
 				else
 					local rec = er[1]
 					if not secret(rec) and type(rec) == "table" then
-						local fac = plainv(rec.faction)
+						local fac = nil
+						if rec.faction ~= nil and not secret(rec.faction) then
+							fac = plainv(rec.faction)
+						end
 						local facOk = true
 						if type(fac) == "string" and fac ~= "AH" and side and not fac:find(side, 1, true) then
 							facOk = false

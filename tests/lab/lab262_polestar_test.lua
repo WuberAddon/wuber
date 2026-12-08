@@ -329,3 +329,47 @@ test("lab 262 polestar: pcall error and ADDON_ACTION_BLOCKED counted", function(
 	eq(last.a.blocked, 1, "ADDON_ACTION_BLOCKED counted")
 	done()
 end)
+
+test("lab 262 polestar: neutral NPC/object with nil faction keeps its spawns", function()
+	local _, c, done = setup({ faction = "Horde" })
+	installAddonLoaded(c, { Polestar = true, Polestar_Codex = true })
+	c.env.C_QuestLog = {
+		GetNumQuestLogEntries = function() return 2, 2 end,
+		GetInfo = function(i)
+			if i == 1 then return { title = "Quest 601", isHeader = false, isComplete = true, questID = 601 } end
+			if i == 2 then return { title = "Quest 602", isHeader = false, isComplete = true, questID = 602 } end
+		end,
+	}
+	c.env.Polestar = {
+		API = { version = 1 },
+		Compat = {
+			IsOnQuest = function() return true end,
+			IsQuestReadyForTurnIn = function(id) return id == 601 or id == 602 end,
+		},
+		Codex = {
+			IsLoaded = function() return true end,
+			Quest = function(id)
+				if id == 601 then return { ["end"] = { npc = { 701 } } } end
+				if id == 602 then return { ["end"] = { object = { 702 } } } end
+			end,
+			Npc = function(id)
+				if id == 701 then return { id = 701, spawns = { { map = 1454, x = 50.5, y = 50.5 } } } end
+			end,
+			Object = function(id)
+				if id == 702 then return { id = 702, spawns = { { map = 1413, x = 25, y = 75 } } } end
+			end,
+		},
+	}
+
+	local btn = findPanelButton(c, "Polestar check")
+	c:clickOn(btn)
+
+	local last = facts(c, "POLESTAR")[#facts(c, "POLESTAR")]
+	eq(last.a.readyCount, 2)
+	eq(last.a.placed, 1, "neutral NPC in Orgrimmar placed")
+	local byId = {}
+	for _, q in ipairs(last.a.places or {}) do byId[q.id] = q end
+	ok(byId[601] ~= nil and byId[601].shape ~= "wrong-side" and byId[601].place == "Orgrimmar", "neutral NPC kept spawns and placed")
+	ok(byId[602] ~= nil and byId[602].shape == "object" and byId[602].x01 == 0.25 and byId[602].y01 == 0.75, "unfactioned object kept spawns")
+	done()
+end)
