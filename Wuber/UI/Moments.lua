@@ -728,6 +728,7 @@ function UI.RankCard()
 	-- (the rank title is an English id from W.RANKS, compared and posted in English: translated only where drawn)
 	f.head:SetText(W.L[title])
 	f.sub:SetText(W.Lf("%s verified summons", n))
+	T.Tip(f.pill, W.L["Tell the guild"], W.L["Posts one line in guild chat, on this click: your new title and your verified summons. Party or raid chat when you have no guild. Once for each title."])
 	r.cardSeen = rung
 	local Sh = UI.Share
 	if type(Sh) == "table" and type(Sh.Sync) == "function" then call(Sh.Sync) end
@@ -780,6 +781,7 @@ function UI.FirstFareCard()
 	f:SetTitle(W.L["First fare!"])
 	f.head:SetText(W.Lf("%s from %s", money(copper), who))
 	f.sub:SetText(W.Lf("%s \194\183 %s of %s to %s", W.L[title], n, math.floor(nextAt), W.L[nextTitle]))
+	T.Tip(f.pill, W.L["Tell the guild"], W.L["Posts one line in guild chat, on this click: your first Wuber fare. Party or raid chat when you have no guild. Once per character."])
 	ch.firstFareSeen = true
 	local Sh = UI.Share
 	if type(Sh) == "table" and type(Sh.Sync) == "function" then call(Sh.Sync) end
@@ -812,8 +814,6 @@ W.Listen("DRIVE_PAID", function(name, copper, tip, cashierKey, mine, how)
 	local ch = W.Char()
 	if type(ch) ~= "table" or ch.firstFareSeen or type(ch.firstFare) == "table" then return end
 	local DR = W.Drive
-	local ever = type(DR) == "table" and type(DR.Stats) == "function" and DR.Stats() or nil
-	if type(ever) == "table" and (N(ever.rides) or 0) > 0 then return end
 	local info = type(DR) == "table" and type(DR.RankInfo) == "function" and DR.RankInfo() or nil
 	if type(info) == "table" and (N(info.rung) or 1) >= 2 then return end
 	local who = S(name)

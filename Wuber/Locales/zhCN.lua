@@ -3919,6 +3919,7 @@ L["Needs a Scroll of Liminal Passage off cooldown."] = "需要冷却完毕的界
 -- L["First fare!"] = "First fare!"
 -- L["%s from %s"] = "%s from %s"
 -- L["%s · %s of %s to %s"] = "%s · %s of %s to %s"
+-- L["Posts one line in guild chat, on this click: your first Wuber fare. Party or raid chat when you have no guild. Once per character."] = "Posts one line in guild chat, on this click: your first Wuber fare. Party or raid chat when you have no guild. Once per character."
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " （那里还没有足够的人来点击传送门）。"
 -- L[" (where you stand)"] = " （你所站的位置）"

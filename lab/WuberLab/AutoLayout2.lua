@@ -1247,23 +1247,13 @@ do
 			if type(ch) == "table" then
 				local wasFF, wasSeen = ch.firstFare, ch.firstFareSeen
 				undo(function() ch.firstFare, ch.firstFareSeen = wasFF, wasSeen end)
-				ch.firstFare, ch.firstFareSeen = nil, nil
-			end
-			if type(w.db) == "table" and type(w.db.drive) == "table" then
-				local wasStats = w.db.drive.stats
-				undo(function() w.db.drive.stats = wasStats end)
-				w.db.drive.stats = { rides = 0, copper = 0, tips = 0 }
+				ch.firstFare = { copper = 5000, who = "Dan" }
+				ch.firstFareSeen = nil
 			end
 			local UI = w.UI
 			if type(UI.FirstFareCard) ~= "function" then return "no UI.FirstFareCard" end
-			local ask = UI.FirstFareCard
-			shotStub(UI, "FirstFareCard", function(...)
-				local f = ask(...)
-				if type(f) == "table" then state.rankFrame = f end
-				return f
-			end)
-			w.Fire("DRIVE_PAID", "Dan Miller", 5000, 0, nil, true, "t", 5000)
-			local f = state.rankFrame
+			local f = UI.FirstFareCard()
+			if type(f) == "table" then state.rankFrame = f end
 			if not (f and f.IsShown and f:IsShown()) then return "the First fare! card did not show" end
 			if not (f.pill and f.pill.IsShown and f.pill:IsShown()) then return "the card has no Tell the guild pill (guild answer not seen)" end
 			return true

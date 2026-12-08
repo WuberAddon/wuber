@@ -66,12 +66,51 @@ test("first fare card: reads real DR.RankInfo() count when not 1 (e.g. 3 of 10 t
 	T.clean(w)
 end)
 
-test("first fare card: second paid ride does not show the card", function()
+local function cardOf(pill)
+	local f = pill
+	while f and type(f.Close) ~= "function" do
+		f = f.GetParent and f:GetParent() or nil
+	end
+	return f
+end
+
+test("first fare card: account-wide paid rides from another character do not block a new character, and a second paid ride on the same character does not show the card", function()
 	local w, d = driver(1, "Night Watch")
-	d.W.db.drive.stats = { rides = 1, copper = 5000, tips = 0 }
+	d.W.db.drive.stats = { rides = 5, copper = 25000, tips = 0 }
 	d.W.Fire("DRIVE_PAID", "Dan Miller", 5000, 0, nil, true, "t", 5000)
 	w:advance(1)
-	ok(not textRegion(d, "First fare!"), "no card when lifetime paid rides > 0")
+	shownTexts(d, "First fare!", "50s from Dan", "Learner \194\183 1 of 10 to Cabbie")
+	eq(d.W.Char().firstFareSeen, true, "firstFareSeen saved")
+	local rankCard = cardOf(pillOf(d):GetParent())
+	ok(rankCard ~= nil, "found rankCard")
+	rankCard:Close(true)
+	w:advance(0.5)
+	ok(not textRegion(d, "First fare!"), "card closed before second paid ride")
+	d.W.Fire("DRIVE_PAID", "Dan Miller", 5000, 0, nil, true, "t", 5000)
+	w:advance(1)
+	ok(not textRegion(d, "First fare!"), "second paid ride on same character does not show the card")
+	T.clean(w)
+end)
+
+test("first fare card: Tell the guild pill tooltip describes the first fare and RankCard restores the title tooltip", function()
+	local w, d = driver(1, "Night Watch")
+	d.W.Fire("DRIVE_PAID", "Dan Miller", 5000, 0, nil, true, "t", 5000)
+	w:advance(1)
+	local pill = pillOf(d):GetParent()
+	local firstTip = pill.wuberTip and pill.wuberTip.text or ""
+	ok(not firstTip:find("new title", 1, true), "first fare pill tooltip must not say new title (got: " .. firstTip .. ")")
+	ok(firstTip:find("first Wuber fare", 1, true) ~= nil, "first fare pill tooltip describes first Wuber fare (got: " .. firstTip .. ")")
+	local rankCard = cardOf(pill)
+	ok(rankCard ~= nil, "found rankCard")
+	rankCard:Close(true)
+	w:advance(0.5)
+	d.W.Char().rank = { n = 10, seen = {} }
+	d.W.Fire("DRIVE_RANK", 10, 2, "Cabbie", true)
+	w:advance(1)
+	shownTexts(d, "New title", "Cabbie")
+	local rankPill = pillOf(d):GetParent()
+	local rankTip = rankPill.wuberTip and rankPill.wuberTip.text or ""
+	ok(rankTip:find("your new title and your verified summons", 1, true) ~= nil, "rank card restores title tooltip (got: " .. rankTip .. ")")
 	T.clean(w)
 end)
 
