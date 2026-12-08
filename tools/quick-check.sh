@@ -15,8 +15,9 @@
 #                  files did not change is left out of the selection here; the hosted suite, rounds and releases run every gate.
 #   --no-ratchet   skip the click-path ratchet (tools/click-ratchet.lua: a test file whose direct clicks rose, or a new one, fails; a second)
 #   --no-plain     run the selected tests only in the surface group (below), not plain as well; QC_PLAIN=0 does the same. For the
-#                  hosted quick-changed job only: its suite jobs run every test plain on the same commit, so the plain run there was
-#                  the same work twice (job 4573). The checks (check.lua, arch-guard, unwrap-check, ratchet) still run.
+#                  hosted quick-changed job and tools/pr-checks.sh outside --suite/--wide: the hosted suite jobs run every test plain
+#                  on the same commit, so the plain run was the same work twice. The checks (check.lua, arch-guard, unwrap-check,
+#                  ratchet) still run. Without a coverage map the cheap whole-repo tests are left to the hosted suite too.
 # A changed Wuber/ Lua file is also read by tools/unwrap-check.py --lost-only (Python: python, or PYTHON): a text origin/main shows
 #   through W.L["..."] that the branch writes as a plain string again fails (a merge that took an older copy of a file).
 # What runs (at most QC_JOBS = 8 processes at once; Lua 5.1 only, never LuaJIT: the maintainer has not approved a LuaJIT trial):
@@ -106,7 +107,10 @@ done
 
 ALWAYS=( "every TOC file exists and parses" "tests/lib/files.lua accounts for every Wuber TOC file" "HAVE_UI is true:"
   "tools/check.lua passes:" "TOC order: SPEC3's list" "tools/map.lua lists" "module headers: every hook slot"
-  "every Media texture the Lua names exists" "every effect sheet FX.lua names exists" "TOC metadata: Author" )
+  "every Media texture the Lua names exists" "every effect sheet FX.lua names exists" "TOC metadata: Author"
+  # whole-repo bookkeeping the coverage map cannot pick (they read files, they call no addon code); the two gates are still left
+  # out when nothing they watch changed (tools/gates.lua --skip)
+  "never mentions the lab" "b4 api gate" "guess ratchet" )
 
 cmds=()      # one shell command per job
 chunklist=() # --list: each names chunk, its size, estimate and time limit

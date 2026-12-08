@@ -1949,4 +1949,5 @@ return {
 	{ id = "Blocked (1) <Button> @Build.lua", screen = "tip_whole" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Earnings <Button> @Build.lua", screen = "tip_whole" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Customers <Button> @Build.lua", screen = "tip_whole" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Minimap.lua", screen = "minimap_hover" }, -- added by tools/update-gates.sh: probe it, then remove this line
 }

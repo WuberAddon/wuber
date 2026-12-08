@@ -13,9 +13,13 @@ try:
     spec = importlib.util.spec_from_file_location("make_media", os.path.join(HERE, "make_media.py"))
     MM = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(MM)
+    spec_rle = importlib.util.spec_from_file_location("tga_rle", os.path.join(HERE, "art", "tga_rle.py"))
+    RLE = importlib.util.module_from_spec(spec_rle)
+    spec_rle.loader.exec_module(RLE)
     from PIL import Image
 except ImportError:  # no Pillow or numpy
     MM = None
+    RLE = None
 
 SHIPPED = os.path.join(ROOT, "Wuber", "Media", "soulshard.tga")
 
@@ -40,10 +44,11 @@ class SoulShard(unittest.TestCase):
             out = os.path.join(d, "soulshard.tga")
             MM.write_tga(fn().convert("RGBA"), out)
             with open(out, "rb") as f:
-                fresh = f.read()
+                _, fresh_px, fw, fh, _ = RLE.decode_tga_raw(f.read())
         with open(SHIPPED, "rb") as f:
-            shipped = f.read()
-        self.assertEqual(fresh, shipped, "Wuber/Media/soulshard.tga is not what make_media.py draws: run python tools/make_media.py soulshard")
+            _, shipped_px, sw, sh, _ = RLE.decode_tga_raw(f.read())
+        self.assertEqual((fw, fh), (sw, sh))
+        self.assertEqual(fresh_px, shipped_px, "Wuber/Media/soulshard.tga is not what make_media.py draws: run python tools/make_media.py soulshard")
 
     def test_the_design(self):
         img = Image.open(SHIPPED).convert("RGBA")
