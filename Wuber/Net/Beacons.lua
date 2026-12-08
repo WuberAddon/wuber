@@ -39,7 +39,7 @@ W.hiddenDrivers = W.hiddenDrivers or {} -- beacons of hidden drivers (shown agai
 NETK.DRIVER_TTL_WHISPER = 360 -- whisper/guild/group drivers stay listed past one closed-window round (300 s) plus jitter
 
 local function driverTTL(d)
-	return (d and d.via == "WHISPER") and NETK.DRIVER_TTL_WHISPER or NETK.DRIVER_TTL
+	return (d and d.via ~= nil and d.via ~= "CHANNEL") and NETK.DRIVER_TTL_WHISPER or NETK.DRIVER_TTL
 end
 
 -- Drops drivers not heard from for 150 s (360 s when last heard by whisper). Fires "DRIVERS" if any went.
@@ -154,7 +154,7 @@ local function heardBeacon(addr, name, key, f, proto, via, viaComm)
 	d.heard = now()
 	local realm = W.CleanRealm(f[15])
 	d.realm = realm ~= "" and realm or nil -- the driver's internal realm (shown only)
-	d.via = (via == "WHISPER") and "WHISPER" or "CHANNEL"
+	d.via = (via == "CHANNEL" or via == nil) and "CHANNEL" or via
 	d.viaComm = (d.via == "CHANNEL" and viaComm) and true or nil -- last heard over the Wuber community
 	if d.via == "WHISPER" then
 		d.whisperAt = d.heard
