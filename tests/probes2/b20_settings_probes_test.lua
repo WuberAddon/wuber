@@ -22,6 +22,7 @@ local META = {
 		-- Action buttons & info rows in Rows.lua / Panel.lua (previously skipped in reload-only gate)
 		{ key = "coach", label = "Login tips", sec = "riding", adv = false },
 		{ key = "hidden", label = "Hidden drivers", sec = "riding", adv = false },
+		{ key = "thankReset", label = "Thank-you message", sec = "riding", adv = true },
 		{ key = "_info:sending", label = "What Wuber sends", sec = "riding", adv = true, infoOnly = true },
 		{ key = "drive.fit", label = "Big button size", sec = "driving", adv = true },
 		{ key = "drive.resetPos", label = "Lock the big button", sec = "driving", adv = true },
@@ -584,6 +585,22 @@ test("probes2 b20 Settings Actions: Simple and Advanced action buttons and unfol
 	w:advance(0.5)
 	ok(W.UI.state.coaching == true or W.db.coach == false, "clicking Replay triggered coach replay")
 	W.UI.EndCoach()
+
+	-- Riding (Advanced): Thank-you message field and Reset button
+	st = openSection(ctx, "riding", true)
+	local thankCtl = st.controls.thankText
+	local thankReset = st.controls.thankReset
+	ok(thankCtl ~= nil and thankCtl.edit ~= nil, "thankText control exists in Advanced Riding")
+	ok(thankReset ~= nil, "thankReset control exists in Advanced Riding")
+	commitEdit(c, w, thankCtl.edit, "Cheers, {driver}!", "Thank-you message edit box")
+	eq(W.db.thankText, "Cheers, {driver}!", "editing Thank-you message saved custom text")
+	c:scrollIntoView(thankReset)
+	w:advance(0.2)
+	clearOfTop(c, w, st, thankReset)
+	assertTopmost(c, thankReset, "Thank-you message Reset button")
+	c:clickOn(thankReset)
+	w:advance(0.4)
+	eq(W.db.thankText, "Thank you, {driver}! o/", "clicking Thank-you Reset restored default message")
 
 	-- Sound (Simple): Turn on friendly nameplates pill when CVar is 0
 	c.env.C_CVar.SetCVar("nameplateShowFriends", "0")

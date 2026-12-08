@@ -159,9 +159,10 @@ test("dec r: check.lua allows SendChatMessage on one line of Drive/AutoLines.lua
 	eq(scan("UI/Driver/Messages.lua", call), 2, "the Messages screen may not")
 	eq(scan("Drive/Chat.lua", call), 2, "Drive/Chat.lua may not")
 	eq(T.CHECK.CHAT_ALLOW["Drive/AutoLines.lua"], 1, "one line")
+	eq(T.CHECK.CHAT_ALLOW["Net/Rides.lua"], 1, "one line in Net/Rides.lua")
 	local n = 0
 	for _ in pairs(T.CHECK.CHAT_ALLOW) do n = n + 1 end
-	eq(n, 3, "three files on the list: the two call sites, and Core/Runtime.lua's table of names")
+	eq(n, 4, "four files on the list: the three call sites, and Core/Runtime.lua's table of names")
 	local res = T.CHECK.check({ root = H.root, files = { "Drive/AutoLines.lua" }, globals = nil })
 	for _, f in ipairs(res.fails) do ok(not f:find("SendChatMessage", 1, true), f) end
 end)

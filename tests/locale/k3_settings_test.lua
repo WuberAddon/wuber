@@ -66,7 +66,7 @@ local ENGLISH = {
 	listNote = "Note for riders", why = "it has a long number in it",
 	notes = "Wuber won't whisper the same person twice in an hour, and never in combat, in a raid, in an instance or during a ride.",
 	sending = "What Wuber sends",
-	kw = "privacy limits limit hidden messages message whispers sending sent spam rate how many often chat addon",
+	kw = "privacy limits limit hidden messages message whispers sending sent spam rate how many often chat addon thank thanks",
 	helpTitle = "How Wuber finds drivers",
 	help1 = "Wuber is a radio network. Drivers call out; every Wuber on your realm hears them.",
 	helpFoot = "Nothing here is shared outside the game, and Wuber never sends anything in chat without your click, except the short auto-reply to riders who ask in public and the Messages lines you switch on (Settings can turn the auto-reply off).",

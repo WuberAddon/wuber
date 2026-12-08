@@ -80,10 +80,12 @@ test("v24 chatrule: check.lua fails on SendChatMessage anywhere but the one call
 	eq(scan("Drive/AutoReply.lua", call .. "SendChatMessage('x', 'SAY')\n"), 3, "a second line in the call site fails")
 	eq(scan("Drive/Queue.lua", "-- SendChatMessage is never called here\nlocal x = 1\n"), nil, "a comment is no call")
 	eq(T.CHECK.CHAT_ALLOW["Drive/AutoReply.lua"], 1, "one line in the call site")
+	eq(T.CHECK.CHAT_ALLOW["Net/Rides.lua"], 1, "one line in Net/Rides.lua")
 	local n = 0
 	for _ in pairs(T.CHECK.CHAT_ALLOW) do n = n + 1 end
 	-- (the decisions round, the author's yes of 21 Nov 2026 22:28) a second call site: Drive/AutoLines.lua
-	eq(n, 3, "three files on the list: the two call sites, and Core/Runtime.lua's table of names")
+	-- (2.6.2, 04b) a third call site: Net/Rides.lua
+	eq(n, 4, "four files on the list: the three call sites, and Core/Runtime.lua's table of names")
 	-- the whole addon as it is passes check 8 (the suite's "tools/check.lua passes" test runs every check)
 	local res = T.CHECK.check({ root = H.root, files = { "Core/Runtime.lua" }, globals = nil })
 	for _, f in ipairs(res.fails) do ok(not f:find("SendChatMessage", 1, true), f) end
