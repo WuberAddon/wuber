@@ -66,6 +66,7 @@ local function idlePlan(plan)
 	elseif autoLine and queued then
 		plan.color = "wait"
 		plan.title = autoLine
+		plan.titleSize = "heading"
 		plan.sub = crewLine or W.Lf("%s waiting: nobody new is invited until you are back", count("queued"))
 	elseif queued and paused then
 		plan.color = "wait"
@@ -80,6 +81,7 @@ local function idlePlan(plan)
 	elseif autoLine and not paused then
 		plan.color = "wait"
 		plan.title = autoLine
+		plan.titleSize = "heading"
 		plan.sub = crewLine or W.L["nobody new is invited until you are back"]
 	elseif paused then
 		plan.color = "wait"
@@ -642,20 +644,14 @@ function DR.Plan()
 		says[#says + 1] = W.Lf("puts %s for %s into the chat box", SAY[pending[1].kind] or pending[1].kind, short(pending[1].c.name))
 	end
 
-	-- 3. riders who are done leave the group (the leader's window)
-	local t = now()
-	if opts().kickAfter ~= false and W.InGroup() and isLeader() then
-		local kicks = 0
-		for _, c in ipairs(sorted()) do
-			local over = c.state == "done" or (c.state == "paid" and (thanking[c.key] or t - (c.paidAt or c.at or t) > 60))
-			if over and kicks < 2 and units()[c.key] and (c.kicks or 0) < 3 and t - (c.kickedAt or -100) >= 8 then
-				if add({ "/uninvite " .. c.name }) then
-					marks[#marks + 1] = { kind = "kick", c = c }
-					doing[#doing + 1] = W.Lf("Remove %s", short(c.name))
-					says[#says + 1] = W.Lf("takes %s out of the group", short(c.name))
-					kicks = kicks + 1
-				end
-			end
+	-- 3. riders who are done leave the group only when the group is full and another rider is waiting
+	local finish = call("FinishedInGroup")
+	if type(finish) == "table" and finish[1] and (tonumber(call("GroupSize")) or 0) + count("invited") >= (tonumber(call("MaxGroup")) or 5) and call("NextWaiting") then
+		local c = finish[1]
+		if add({ "/uninvite " .. c.name }) then
+			marks[#marks + 1] = { kind = "kick", c = c }
+			doing[#doing + 1] = W.Lf("Make room: %s", short(c.name))
+			says[#says + 1] = W.Lf("takes %s out of the group to make room", short(c.name))
 		end
 	end
 

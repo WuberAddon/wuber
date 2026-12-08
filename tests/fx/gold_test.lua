@@ -4,22 +4,45 @@ local test, eq, ok, H, S = T.test, T.eq, T.ok, T.H, T.S
 
 local MEDIA = T.dir .. "/../Wuber/Media"
 
+local function tgaFull(t, idLen, kind, wd, ht)
+	local off, want = 18 + idLen, wd * ht * 4
+	if kind == 2 then return #t == off + want end
+	if kind ~= 10 then return false end
+	local len, pos, n = 0, off + 1, #t
+	while len < want and pos <= n do
+		local b = t:byte(pos)
+		pos = pos + 1
+		local run = b >= 128
+		local cnt = (run and (b - 128) or b) + 1
+		if run then
+			if pos + 3 > n then return false end
+			pos = pos + 4
+		else
+			local bytes = cnt * 4
+			if pos + bytes - 1 > n then return false end
+			pos = pos + bytes
+		end
+		len = len + cnt * 4
+	end
+	return len == want
+end
+
 local function tgaInfo(path)
 	local t = T.readFile(path)
 	if not t then return nil end
 	local idLen, kind = t:byte(1), t:byte(3)
 	local wd, ht, bpp, desc = t:byte(13) + t:byte(14) * 256, t:byte(15) + t:byte(16) * 256, t:byte(17), t:byte(18)
-	return { w = wd, h = ht, bpp = bpp, kind = kind, size = #t, full = #t == 18 + idLen + wd * ht * 4, alphaBits = desc % 16 }
+	return { w = wd, h = ht, bpp = bpp, kind = kind, size = #t, full = tgaFull(t, idLen, kind, wd, ht), alphaBits = desc % 16 }
 end
 
 local function pow2(x) return x >= 1 and math.floor(math.log(x) / math.log(2) + 0.5) == math.log(x) / math.log(2) end
 
-test("gold media: *_gold sheets exist, uncompressed 32-bit, power of two, same size as their violet twins", function()
+test("gold media: *_gold sheets exist, 32-bit, power of two, same size as their violet twins", function()
 	for violet, gold in pairs({ ["fx/portal_open"] = "fx/portal_open_gold", ["fx/portal_loop"] = "fx/portal_loop_gold",
 		["fx/arrival"] = "fx/arrival_gold", ["fx/runes"] = "fx/runes_gold" }) do
 		local v, g = tgaInfo(MEDIA .. "/" .. violet .. ".tga"), tgaInfo(MEDIA .. "/" .. gold .. ".tga")
 		ok(v and g, gold .. " exists")
-		eq(g.kind, 2, gold .. " uncompressed")
+		ok(g.kind == 2 or g.kind == 10, gold .. " true colour (uncompressed or RLE)")
 		eq(g.bpp, 32, gold .. " 32-bit")
 		eq(g.alphaBits, 8, gold .. " alpha bits")
 		ok(g.full, gold .. " not truncated")
@@ -29,11 +52,11 @@ test("gold media: *_gold sheets exist, uncompressed 32-bit, power of two, same s
 	end
 end)
 
-test("new media: fold 64x32, dash 32x8, shield 64x64; uncompressed 32-bit power of two", function()
+test("new media: fold 64x32, dash 32x8, shield 64x64; 32-bit power of two", function()
 	for name, want in pairs({ fold = { 64, 32 }, dash = { 32, 8 }, shield = { 64, 64 } }) do
 		local g = tgaInfo(MEDIA .. "/" .. name .. ".tga")
 		ok(g, name .. ".tga exists")
-		eq(g.kind, 2, name .. " uncompressed")
+		ok(g.kind == 2 or g.kind == 10, name .. " true colour (uncompressed or RLE)")
 		eq(g.bpp, 32, name .. " 32-bit")
 		ok(g.full, name .. " not truncated")
 		eq(g.w, want[1], name .. " width")

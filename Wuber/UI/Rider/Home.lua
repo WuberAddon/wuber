@@ -838,6 +838,7 @@ local function buildHome(body)
 	local s = { frame = CreateFrame("Frame", nil, body) }
 	local home = s.frame
 	home:SetAllPoints(body)
+	safeScript(home, "OnHide", function() s.emptyLogged = false end)
 	s.map = buildMapPanel(home)
 	local sheet = T.Card(home, nil, nil, { colour = "panel", radius = 18 })
 	sheet:SetPoint("TOPLEFT", home, "TOPLEFT", 0, -SHEET_TOP)
@@ -1199,6 +1200,10 @@ local function buildHome(body)
 		-- the empty state
 		local empty = #list == 0 and not raid and hiddenN == 0
 		if empty then
+			if not f and #all == 0 and s.frame:IsVisible() and not ui.closing and not s.emptyLogged then
+				s.emptyLogged = true
+				if W.HourLog then W.Safe("hour log", W.HourLog.HomeEmpty) end
+			end
 			local e = s.empty
 			-- (round 9, C8) under the bounty chip, never behind it: (#317, run 5) by anchors, the same gap as always
 			e:ClearAllPoints()

@@ -81,7 +81,7 @@ local NOTES = W.LWords(function() return {
 local KEYWORDS = W.LWords(function() return {
 	[W.L["My time is worth"]] = W.L["value gold hour price fare cost money worth"],
 	[W.L["Auto-accept my driver's invite"]] = W.L["invite group party join accept"],
-	[W.L["Leave the group after the ride"]] = W.L["group party leave quit"],
+	[W.L["Leave the driver's group after I pay"]] = W.L["group party leave quit"],
 	[W.L["Show sellers heard in chat (preview)"]] = W.L["heard chat sellers selling summon trade public warlock list whisper"],
 	[W.L["Share drivers with my guild and group"]] = W.L["share guild group party raid drivers hidden messages ask friends"], -- (a Row's search words: never drawn)
 	[W.L["Flight offers"]] = W.L["flight master tip flying flight path bird skip gryphon wyvern taxi"],
@@ -120,7 +120,9 @@ local KEYWORDS = W.LWords(function() return {
 	[W.L["Theme"]] = W.L["theme colour color dark light daylight night classic fel ember warm contrast parchment paper ocean teal blue rose pink plum look appearance skin"],
 	[W.L["Window size"]] = W.L["scale size bigger smaller zoom position move reset middle centre center"],
 	[W.L["Wide pages"]] = W.L["fold unfold wide narrow two pane reset per page"],
-	[W.L["What Wuber sends"]] = W.L["privacy limits limit hidden messages message whispers sending sent spam rate how many often chat addon"], -- decisions N
+	[W.L["What Wuber sends"]] = W.L["privacy limits limit hidden messages message whispers sending sent spam rate how many often chat addon thank thanks"], -- decisions N
+	[W.L["Whisper my driver a thank-you after I pay"]] = W.L["thank you thanks whisper goodbye driver paid free"],
+	[W.L["Thank-you message"]] = W.L["thank you thanks whisper message text reset goodbye"],
 	[W.L["Login tips"]] = W.L["login tips hints help tip advice learn how tutorial coach replay"],
 	[W.L["Check my game"]] = W.L["test diagnose problems broken"],
 	[W.L["Show Wuber in English"]] = W.L["language english translation translate locale german french spanish portuguese russian korean chinese"],
@@ -405,8 +407,8 @@ end
 --     (DR.REPLY_EVERY = 3600, DR.CanReply), the only chat line sent without a click until the Messages switches.
 -- (the 20 rewrites, W-13) the row shows the short line; the whole of what is sent is its tooltip
 local SENDING = W.LWords(function() return { title = W.L["What Wuber sends"],
-	text = W.L["Hidden messages: at most 12 at once, then 2 a second. One whisper back to a public request, once an hour for each person, never in combat. Every other line waits for your click, unless you switched it on in Messages."],
-	tip = W.L["Hidden messages go only to Wuber's own hidden channels, to your group and to your driver, your riders, your crew and your alert character, and to other Wuber players Wuber knows of or who write \"wuber\" in public chat (a hidden question whether they are driving, from login and before you use any feature, which shows them that you run Wuber and are online), and while you drive other Wuber players see your name, that you are online and driving, your price, place and map position, whether you are open, paused or busy, your faction and your Wuber version: at most 12 at once, then at most 2 a second. The only chat lines Wuber sends by itself are one whisper back to a public request (at most once an hour for each person; never in combat, in a raid, in an instance or during a ride) and the lines you switch on in Messages; every other line waits for your own click or key press."] } end)
+	text = W.L["Hidden messages: at most 12 at once, then 2 a second. One whisper back to a public request (once an hour for each person, never in combat), and one thank-you whisper to your driver after you pay (change or switch off in Settings). Every other line waits for your click, unless you switched it on in Messages."],
+	tip = W.L["Hidden messages go only to Wuber's own hidden channels, to your group and to your driver, your riders, your crew and your alert character, and to other Wuber players Wuber knows of or who write \"wuber\" in public chat (a hidden question whether they are driving, from login and before you use any feature, which shows them that you run Wuber and are online), and while you drive other Wuber players see your name, that you are online and driving, your price, place and map position, whether you are open, paused or busy, your faction and your Wuber version: at most 12 at once, then at most 2 a second. The only chat lines Wuber sends by itself are one whisper back to a public request (at most once an hour for each person; never in combat, in a raid, in an instance or during a ride), one thank-you whisper to your driver after a paid or free ride (which you can change or switch off in Settings; never in combat, in a raid or in an instance), and the lines you switch on in Messages; every other line waits for your own click or key press."] } end)
 local function sendingRow(parent, y)
 	local r
 	r, y = row(parent, y, SENDING.title, SENDING.text, SENDING.tip)
@@ -748,6 +750,42 @@ local function fieldRow(parent, y, key, label, desc, tip, get, put, opts2)
 	return y, f, r
 end
 
+local function thankRows(parent, y)
+	y = toggleRow(parent, y, "thankWhisper", W.L["Whisper my driver a thank-you after I pay"], W.L["In your own words (empty: sends nothing)."],
+		W.L["Whispers your driver once after a paid or free ride, before Wuber leaves the group (never in combat, a raid or an instance)."],
+		function() return db().thankWhisper ~= false end, function(on) set("thankWhisper", on) end)
+	local thankField, thankRow
+	local thankResetW = Mod.pillW(W.L["Reset"], 64, 30)
+	y, thankField, thankRow = fieldRow(parent, y, "thankText", W.L["Thank-you message"], W.L["{driver} becomes your driver's name."],
+		W.L["Sent once by whisper after a paid or free ride. {driver} becomes your driver's name. Leave empty to send nothing."],
+		function() local v = db().thankText; return type(v) == "string" and v or W.L["Thank you, {driver}! o/"] end,
+		function(t)
+			local okText, cleanedOrWhy = W.ValidateThankText(t)
+			if not okText then
+				if thankRow and thankRow.desc then thankRow.desc:SetText(cleanedOrWhy) end
+				UI.Toast(cleanedOrWhy, "warn")
+				UI.UpdateSettings()
+				return
+			end
+			if thankRow and thankRow.desc then thankRow.desc:SetText(W.L["{driver} becomes your driver's name."]) end
+			set("thankText", cleanedOrWhy)
+			UI.UpdateSettings()
+		end, { max = 255, placeholder = W.L["Thank you, {driver}! o/"] })
+	thankField:SetWidth(INNER - 16 - thankResetW - 8)
+	local thankReset = T.Pill(thankRow, W.L["Reset"], "dark", thankResetW, 30)
+	thankReset:SetPoint("LEFT", thankField, "RIGHT", 8, 0)
+	thankReset.fill:SetColor("raised")
+	thankReset:HookScript("OnLeave", function(self) self.fill:SetColor("raised") end)
+	safeScript(thankReset, "OnClick", function()
+		if thankRow and thankRow.desc then thankRow.desc:SetText(W.L["{driver} becomes your driver's name."]) end
+		set("thankText", W.L["Thank you, {driver}! o/"])
+		UI.UpdateSettings()
+	end)
+	T.Tip(thankReset, W.L["Reset"], W.L["Puts the default thank-you message back."])
+	st.controls.thankReset = thankReset
+	return y
+end
+
 local function sliderRow(parent, y, key, label, desc, tip, sopts, action)
 	local r
 	r, y = row(parent, y, label, desc, tip, "slider")
@@ -803,7 +841,7 @@ local LISTWORDS = W.LWords(function() return {
 		other = W.L["the spam filter refused it"],
 	},
 	seenName = W.L["What riders see about you"],
-	seenText = W.L["While you are open as a driver, every Wuber user on your realm and faction can see: your character's name and service name, that you are online, the place you stand in and where on its map, your price, whether you are free, busy or paused, how many are waiting and whether your group is full, who summons for you when that is another character, your PvP danger warning while there is one, your badge, your average summon time and summon count, your note, and which Wuber version you use. While you are closed, your Wuber sends nothing about you. Riders who heard you in the last 14 days remember your name and the place you were at, so they can ask you again. Their Wuber also passes your name to other Wuber users so those can ask whether you are open (they see you only if you answer): for 30 minutes after it last heard you and, unless you turn off \"List me in Wuber's starter list\", for 24 hours (a Wuber founder's for 30 days). That switch also keeps the place (never your name) out of \"Seen in the last 48 hours\" on their screen."],
+	seenText = W.L["While you are open as a driver, every Wuber user on your realm and faction can see: your character's name and service name, that you are online, the place you stand in and where on its map, your price, whether you are free, busy or paused, how many are waiting and whether your group is full, who summons for you when that is another character, your PvP danger warning while there is one, your badge, your average summon time and summon count, your note, which Wuber version you use, and, with List me on, your name in the next release's starter list. While you are closed, your Wuber sends nothing about you. Riders who heard you in the last 14 days remember your name and the place you were at, so they can ask you again. Their Wuber also passes your name to other Wuber users so those can ask whether you are open (they see you only if you answer): for 30 minutes after it last heard you and, unless you turn off \"List me in Wuber's starter list\", for 24 hours (a Wuber founder's for 30 days). That switch also keeps the place (never your name) out of \"Seen in the last 48 hours\" on their screen."],
 	showName = W.L["Show drivers' notes"],
 	showDesc = W.L["The short line a driver adds under their place."],
 	showTip = W.L["On: a driver's note shows on their row, in its tooltip and on the Confirm card. Off: no notes are shown. Hiding a driver hides their note too. Drivers set their own notes; Wuber can't check them."],
@@ -997,8 +1035,8 @@ local function buildDriving(drive, dy)
 			if res == nil then UI.Toast(W.L["Invite public chat riders: off (the warning can't be shown right now)."], "warn") end
 		end)
 	dy = buildNoteRows(drive, dy)
-	dy = toggleRow(drive, dy, "starter", W.L["List me in Wuber's starter list"], W.L["So new riders can find you."],
-		W.L["New Wuber users start with a short list of drivers to ask. On: you can be on it (only your name; riders still see you only when you answer them yourself). Off: you are never put on it. Off also keeps you out of riders' \"Seen in the last 48 hours\" counts."],
+	dy = toggleRow(drive, dy, "starter", W.L["List me in Wuber's starter list"], W.L["Your name ships in the next Wuber release so new riders can find you."],
+		W.L["On: your character's name may be written into the next Wuber release, as a driver new riders can ask. Off: it is left out of the next release; a release already out keeps it until the one after. New Wuber users start with a short list of drivers to ask. On: you can be on it (only your name; riders still see you only when you answer them yourself). Off: you are never put on it. Off also keeps you out of riders' \"Seen in the last 48 hours\" counts."],
 		function()
 			local ch = type(W.Char) == "function" and call(W.Char)
 			return not (type(ch) == "table" and ch.starter == false)
@@ -1203,8 +1241,9 @@ local function buildDriving(drive, dy)
 	dy = optToggle(drive, dy, "acceptUnder", W.L["Count a smaller payment as paid"], W.L["Off: they're asked for the rest."],
 		W.L["Off: the big button never accepts less than your price; the rider is asked for the rest. On: any payment counts."])
 	-- a crew window follows its captain's setting here, like "Show ride passphrase": a click there changes nothing
-	dy = toggleRow(drive, dy, "drive.kickAfter", W.L["Remove riders after the thanks"], W.L["Shared with your crew."],
-		W.L["After the thank-you whisper the rider is removed from your group, freeing the seat. Your crew does the same."],
+	local kickTip = W.L["Paid riders stay in the group until the group is full and another rider is waiting, then the next click removes one. Your crew does the same."]
+	dy = toggleRow(drive, dy, "drive.kickAfter", W.L["Remove riders after the thanks"], W.L["Only when the group is full and another rider is waiting. Shared with your crew."],
+		kickTip,
 		function() return dopts().kickAfter == true end, function(on, t)
 			if crewWindow() then
 				if t then t:SetOn(dopts().kickAfter == true, true) end
@@ -1658,7 +1697,7 @@ local function sync8()
 	end
 	-- (round 9) a crew window's "Show ride passphrase" is greyed and says it follows the captain
 	local member = crewWindow()
-	for key, plain in pairs({ ["drive.showPass"] = W.L["Two words you and the rider both see."], ["drive.kickAfter"] = W.L["Shared with your crew."] }) do
+	for key, plain in pairs({ ["drive.showPass"] = W.L["Two words you and the rider both see."], ["drive.kickAfter"] = W.L["Only when the group is full and another rider is waiting. Shared with your crew."] }) do
 		local sp = c[key]
 		if sp then
 			sp:SetAlpha(member and 0.4 or 1)
@@ -1714,13 +1753,14 @@ Mod.row = row
 Mod.grow = grow
 Mod.headingText = headingText
 Mod.runCheck = runCheck
-Mod.resetDone, Mod.SENDING, Mod.sendingRow = resetDone, SENDING, sendingRow
+Mod.resetDone, Mod.SENDING, Mod.sendingRow, Mod.thankRows = resetDone, SENDING, sendingRow, thankRows
 Mod.safeScript = safeScript
 Mod.section = section
 Mod.set = set
 Mod.st = st
 Mod.tipsOn = tipsOn
 Mod.toggleRow = toggleRow
+Mod.fieldRow = fieldRow
 local function themeRow(parent, y)
 	local order = type(T.THEME_ORDER) == "table" and T.THEME_ORDER or { "classic" }
 	local cols = #order <= 4 and math.max(1, #order) or 3

@@ -12,7 +12,7 @@
 #     full suite on every pull request, and a branch like that cannot change another test's result except through shared state.
 #   FAST gate for changed code (the maintainer, 4 Dec 2026: the faster release workflow), the DEFAULT for anything else (addon code,
 #   tools, a changed or deleted test, test machinery): 1. check.lua  2. tools/quick-check.sh --since <merge base> (the tests for the
-#   changed files plus every test file the branch adds or edits)  3. a SHORT layout check on the changed screens only (layout-check.lua
+#   changed files plus every test file the branch adds or edits; with --no-plain when addon Lua changed, so each runs once: qc_once)  3. a SHORT layout check on the changed screens only (layout-check.lua
 #   --no-languages --quick --files <the changed Wuber/ files>: 2 game windows, only the shots those files draw)  4. the languages pass when
 #   words players see changed  5. scrub. Seconds to a few minutes. It prints "pr-checks: PASS (fast gate)", the line every ordinary pull
 #   request carries. The whole suite runs ONCE per release, on the release commit (tools/release.sh: --wide, 16 shards, beside the hosted
@@ -238,6 +238,22 @@ run_scrub_local() {
   [ "$pub" != 0 ] && fail=1
   [ -n "$private" ] && [ "$prv" != 0 ] && fail=1
 }
+# EACH PICKED TEST ONCE (8 Dec 2026): quick-check runs the picked tests plain and again with the surface guard, and the hosted suite
+# already runs every test plain on the same commit. So outside --suite/--full-suite/--wide it gets --no-plain, only when its surface
+# group will run (its own rule: a Wuber/ Lua file or the guard's own files changed): without that group --no-plain would run no test.
+# $1: the diff base quick-check gets. Sets qcflags.
+qc_once() {
+  qcflags=()
+  [ "$wholesuite" = 0 ] && [ -f tests/surface-guard.lua ] || return 0
+  case "${QC_SURFACE:-auto}" in
+    0|off) return 0 ;;
+    1|on) ;;
+    *) { git diff --name-only "$(git merge-base "$1" HEAD 2>/dev/null || echo "$1")"; git ls-files --others --exclude-standard; } 2>/dev/null |
+         grep -E '^Wuber/.*\.lua$|^tests/(surface|harness|fixtures/surface)' >/dev/null || return 0 ;;
+  esac
+  qcflags=(--no-plain)
+  echo "pr-checks: quick-check --no-plain: each picked test runs once, with the surface guard (the hosted suite runs every test plain)"
+}
 if [ "$hosted" = 1 ]; then
   GH="${WUBER_GH:-gh}"
   h_start_timeout="${WUBER_HOSTED_START_TIMEOUT:-600}"
@@ -257,7 +273,8 @@ if [ "$hosted" = 1 ]; then
   cpu_phase check
   if "$LUA" tools/check.lua > "$out/pr-checks-check.txt" 2>&1; then chk=ok; else chk=FAIL; fail=1; fi
   cpu_phase tests
-  if bash tools/quick-check.sh . --since "$mbase" > "$out/pr-checks-quick.txt" 2>&1; then st=quick; else st=quick-FAIL; fail=1; fi
+  qc_once "$mbase"
+  if bash tools/quick-check.sh . --since "$mbase" "${qcflags[@]}" > "$out/pr-checks-quick.txt" 2>&1; then st=quick; else st=quick-FAIL; fail=1; fi
   run_scrub_local
   if [ "$fail" = 1 ]; then
     echo "pr-checks: mode=hosted check=$chk suite=$st transcript=- layout=- languages=- scrub=$pub/$prv => FAIL in $((SECONDS / 60))m$((SECONDS % 60))s"
@@ -379,7 +396,8 @@ start_layout() {
 if [ "$light" = 1 ]; then
   cpu_phase tests
   quick_ran=1
-  if bash tools/quick-check.sh . --since "$since" > "$out/pr-checks-quick.txt" 2>&1; then st=quick; else st=quick-FAIL; fail=1; fi
+  qc_once "$since"
+  if bash tools/quick-check.sh . --since "$since" "${qcflags[@]}" > "$out/pr-checks-quick.txt" 2>&1; then st=quick; else st=quick-FAIL; fail=1; fi
 fi
 # 2. the suite
 if [ "$suite" = 1 ] && [ "$light" = 0 ]; then

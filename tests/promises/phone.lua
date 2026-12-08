@@ -665,7 +665,7 @@ return function(Hunt)
 			ctx:note("combat ends")
 			if not Share.Target() then
 				local okS, state = pcall(Share.State, pill)
-				if okS and state == "solo" then ctx:na("you left the group meanwhile (Leave the group after the ride), so there is nobody to share with") end
+				if okS and state == "solo" then ctx:na("you left the group meanwhile (Leave the driver's group after I pay), so there is nobody to share with") end
 				ctx:fail("A fight ends and the Share button does not come back.",
 					("pill state %s, shown %s, visible %s, tab %s screen %s; %s"):format(tostring(okS and state), tostring(pill:IsShown()), tostring(ctx:visible(pill)), tostring(ui(ctx).tab), tostring(ui(ctx).screen), onScreen(ctx)))
 			end

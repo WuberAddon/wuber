@@ -3863,6 +3863,21 @@ end
 -- ONE line more, "You're next" (the author asked for it by name): its target need not be in the group, but then must
 -- be on the sender's list as a QUEUED rider who asked by a whisper the fake game saw, and the words must be the
 -- sender's own "You're next" message for that rider (the greeting or the pay reminder to a queued player raises).
+H.THANK_SITE = "Wuber/Net/Rides.lua"
+function H.thankRule(w, client, kind, target, src, text)
+	local p = client.player
+	if type(kind) ~= "string" or kind:upper() ~= "WHISPER" then return "only a whisper may be sent by addon code" end
+	src = type(src) == "string" and src:gsub("\\", "/") or ""
+	if src:sub(-#H.THANK_SITE) ~= H.THANK_SITE then return "not sent from the thank-you call site (" .. H.THANK_SITE .. ")" end
+	if p.combat then return "in combat" end
+	if p.group ~= nil and p.group.raid then return "in a raid" end
+	if p.instance then return "in an instance" end
+	if type(text) ~= "string" or text == "" or #text > 255 then return "thank-you text empty or over 255 bytes" end
+	local t = type(target) == "string" and w:player(target) or nil
+	if t == p then return "a whisper to yourself" end
+	return nil
+end
+
 H.LINES_SITE = "Wuber/Drive/AutoLines.lua"
 H.LINES = { same = 600, person = 20, gap = 2, minute = 8 }
 H.LINE_STATES = { joined = true, summoning = true, waiting = true, arrived = true }
@@ -6574,6 +6589,16 @@ function World:addClient(name, opts)
 			-- the second exception: a line Wuber sends by itself to the driver's own rider, inside its limits
 			-- (H.linesRule); how = "auto". Outside them: a violation, and the call raises.
 			local site = H.chatSite(1)
+			if site:sub(-#H.THANK_SITE) == H.THANK_SITE then
+				local whyNot = H.thankRule(w, client, kind, target, site, tostring(text))
+				if not whyNot then
+					w:whisper(client, target, tostring(text), "thank")
+					return
+				end
+				w.blocked[#w.blocked + 1] = { from = p.name, text = text, to = target }
+				w.violations[#w.violations + 1] = p.name .. ": a thank-you whisper broke its rule (" .. whyNot .. "): to " .. tostring(target) .. ": " .. tostring(text)
+				error("SendChatMessage: a thank-you whisper broke its rule (" .. whyNot .. ")", 2)
+			end
 			if site:sub(-#H.LINES_SITE) == H.LINES_SITE then
 				local whyNot = H.linesRule(w, client, kind, target, site, tostring(text))
 				if not whyNot then

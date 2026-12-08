@@ -794,7 +794,9 @@ local function buildWindow()
 	-- labels built while hidden (before the addon font was loaded) are redrawn the first times the
 	-- window shows, then once more a moment later
 	local refreshes = 0
-	local function onShowRefresh() if type(UI.BuildSettings) == "function" then W.Safe("settings", UI.BuildSettings, win) end -- first open builds Settings (see the note by the splash below)
+	local function onShowRefresh()
+		if type(UI.BuildSettings) == "function" then W.Safe("settings", UI.BuildSettings, win) end -- first open builds Settings (see the note by the splash below)
+		if ui.buildTrips then local fn = ui.buildTrips; ui.buildTrips = nil; fn() end
 		-- opening the app during a ride shows the ride, not a peek at Home
 		local rv = rideView and rideView()
 		if rv and ui.peek == rv.id then ui.peek = nil end
@@ -954,7 +956,10 @@ local function buildWindow()
 	screens.sorry = DoneMod.buildSorry(ride)
 	ui.tab = "Ride"
 	ride:Show()
-	if type(UI.BuildTrips) == "function" then addTabNow("Trips", UI.BuildTrips) end
+	if type(UI.BuildTrips) == "function" then
+		local tripsBody = addTabNow("Trips")
+		ui.buildTrips = function() W.Safe("tab Trips", UI.BuildTrips, tripsBody) end
+	end
 	for _, t in ipairs(ui.pendingTabs) do addTabNow(t.name, t.build) end
 	ui.pendingTabs = {}
 	layoutTabs()

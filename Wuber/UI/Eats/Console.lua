@@ -35,6 +35,7 @@ local WORDS = W.LWords(function() return {
 	water = W.L["Water ready"], -- drawn on a full-width T.Pill (T.Box: grows, then wraps)
 	food = W.L["Food ready"], -- drawn on a full-width T.Pill (T.Box: grows, then wraps)
 	fee = W.L["Fee per order"], -- drawn by a T.Para line (wraps; the console grows)
+	feeCap = W.L["Up to 6 stacks (one trade)"], -- drawn by a T.Para line (wraps; the console grows)
 	combat = W.L["After combat"], -- drawn by a T.Para line (wraps; the console grows)
 	unavailable = W.L["Wuber Eats is unavailable on this client"], -- drawn by a T.Para line (wraps; the console grows)
 	off2 = W.L["Wuber Eats is off (Settings)"], -- drawn by a T.Para line (wraps; the console grows)
@@ -97,6 +98,7 @@ local function build(holder, width)
 	con.foodLine = T.Para(con, "body", "white", inner)
 	con.foodReady = pill(con, inner, WORDS.food, "food")
 	con.feeLabel = T.Para(con, "sub", "muted", inner, "medium")
+	con.feeCap = T.Para(con, "caption", "muted", inner)
 	con.fee = T.Field(con, 160, 32, { max = 16, get = function() return W.Money(Eats.Fee()) end,
 		onCommit = function(text) Eats.Safe("fee", commitFee, con, text) end })
 	con.fee:Hide()
@@ -280,6 +282,7 @@ local function draw(con)
 		y = place(con, con.foodReady, signed and s.byHand, y)
 	end
 	y = line(con, con.feeLabel, signed and WORDS.fee or nil, y)
+	y = line(con, con.feeCap, signed and WORDS.feeCap or nil, y)
 	if signed and type(con.fee.Sync) == "function" then con.fee:Sync() end
 	y = place(con, con.fee, signed, y)
 	-- (UI.Eats.Handover) the hand-over of an accepted order fills console.handover: shown and sized there, else hidden
