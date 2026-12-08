@@ -1950,4 +1950,60 @@ return {
 	{ id = "Earnings <Button> @Build.lua", screen = "tip_whole" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Customers <Button> @Build.lua", screen = "tip_whole" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "[circle] <Button> @Minimap.lua", screen = "minimap_hover" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[signal] <Frame> @Phone.lua", screen = "home_eats_off" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Wide <Button> @Phone.lua", screen = "home_eats_off" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "home_eats_off" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Window.lua", screen = "home_eats_off" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ride <Button> @Window.lua", screen = "home_eats_off" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Cards.lua <EditBox> @Cards.lua", screen = "home_eats_off" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ping drivers <Button> @Home.lua", screen = "home_eats_off" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Tell me <Button> @Home.lua", screen = "home_eats_off" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Pin a bounty <Button> @Home.lua", screen = "home_eats_off" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Why? <Button> @Home.lua", screen = "home_eats_off" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trips <Button> @Window.lua", screen = "home_eats_off" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Window.lua", screen = "home_eats_off" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Minimap.lua", screen = "home_eats_off" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Clickers <Button> @Window.lua", screen = "home_eats_off" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[signal] <Frame> @Phone.lua", screen = "home_eats_unavail" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Wide <Button> @Phone.lua", screen = "home_eats_unavail" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "home_eats_unavail" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Window.lua", screen = "home_eats_unavail" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ride <Button> @Window.lua", screen = "home_eats_unavail" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Cards.lua <EditBox> @Cards.lua", screen = "home_eats_unavail" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ping drivers <Button> @Home.lua", screen = "home_eats_unavail" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Tell me <Button> @Home.lua", screen = "home_eats_unavail" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Pin a bounty <Button> @Home.lua", screen = "home_eats_unavail" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Why? <Button> @Home.lua", screen = "home_eats_unavail" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trips <Button> @Window.lua", screen = "home_eats_unavail" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Window.lua", screen = "home_eats_unavail" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Minimap.lua", screen = "home_eats_unavail" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Clickers <Button> @Window.lua", screen = "home_eats_unavail" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[signal] <Frame> @Phone.lua", screen = "home_eats_mage" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Wide <Button> @Phone.lua", screen = "home_eats_mage" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "home_eats_mage" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Window.lua", screen = "home_eats_mage" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ride <Button> @Window.lua", screen = "home_eats_mage" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Cards.lua <EditBox> @Cards.lua", screen = "home_eats_mage" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ping drivers <Button> @Home.lua", screen = "home_eats_mage" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Tell me <Button> @Home.lua", screen = "home_eats_mage" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Pin a bounty <Button> @Home.lua", screen = "home_eats_mage" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Why? <Button> @Home.lua", screen = "home_eats_mage" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trips <Button> @Window.lua", screen = "home_eats_mage" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Window.lua", screen = "home_eats_mage" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Minimap.lua", screen = "home_eats_mage" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Clickers <Button> @Window.lua", screen = "home_eats_mage" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[signal] <Frame> @Phone.lua", screen = "home_eats_on" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Wide <Button> @Phone.lua", screen = "home_eats_on" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "home_eats_on" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Window.lua", screen = "home_eats_on" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ride <Button> @Window.lua", screen = "home_eats_on" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Cards.lua <EditBox> @Cards.lua", screen = "home_eats_on" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ping drivers <Button> @Home.lua", screen = "home_eats_on" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Tell me <Button> @Home.lua", screen = "home_eats_on" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Pin a bounty <Button> @Home.lua", screen = "home_eats_on" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Why? <Button> @Home.lua", screen = "home_eats_on" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trips <Button> @Window.lua", screen = "home_eats_on" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Window.lua", screen = "home_eats_on" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Minimap.lua", screen = "home_eats_on" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Clickers <Button> @Window.lua", screen = "home_eats_on" }, -- added by tools/update-gates.sh: probe it, then remove this line
 }
