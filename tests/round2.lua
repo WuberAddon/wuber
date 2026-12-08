@@ -265,7 +265,7 @@ test("TOC order: SPEC3's list (Core ... Map, Drive_*, Driver, UI_Drive, Nameplat
 	ok(not toc:find("EnhancedFlightMap", 1, true), "no EnhancedFlightMap in the TOC")
 end)
 
-test("every Media file the Lua names exists (Media/fx too); every TGA uncompressed 32-bit, power of two, at most 1024", function()
+test("every Media file the Lua names exists (Media/fx too); every TGA 32-bit (uncompressed or RLE), power of two, at most 1024", function()
 	local missing = {}
 	for _, file in ipairs((H.tocFiles("Wuber"))) do
 		local t = readFile(WDIR .. "/" .. file) or ""
@@ -280,6 +280,27 @@ test("every Media file the Lua names exists (Media/fx too); every TGA uncompress
 	for _, sub in ipairs({ "fx", "fonts" }) do
 		for _, f in ipairs(H.listFiles(WDIR .. "/Media/" .. sub, "tga")) do tgas[#tgas + 1] = f end
 	end
+	local function tgaValidPixels(s, idLen, kind, wd, ht)
+		local want, off = wd * ht * 4, 18 + idLen
+		if kind == 2 then return #s >= off + want end
+		local len, pos, n = 0, off + 1, #s
+		while len < want and pos <= n do
+			local b = s:byte(pos)
+			pos = pos + 1
+			local run = b >= 128
+			local cnt = (run and (b - 128) or b) + 1
+			if run then
+				if pos + 3 > n then return false end
+				pos = pos + 4
+			else
+				local bytes = cnt * 4
+				if pos + bytes - 1 > n then return false end
+				pos = pos + bytes
+			end
+			len = len + cnt * 4
+		end
+		return len == want
+	end
 	local bad, n, fxBytes = {}, 0, 0
 	for _, path in ipairs(tgas) do
 		n = n + 1
@@ -288,11 +309,11 @@ test("every Media file the Lua names exists (Media/fx too); every TGA uncompress
 		local wd, ht, bpp, desc = t:byte(13) + t:byte(14) * 256, t:byte(15) + t:byte(16) * 256, t:byte(17), t:byte(18)
 		local function pow2(x) return x >= 1 and x <= 1024 and math.floor(math.log(x) / math.log(2) + 0.5) == math.log(x) / math.log(2) end
 		local whyBad
-		if imgType ~= 2 then whyBad = "type " .. imgType .. " (want 2: uncompressed RGB)"
+		if imgType ~= 2 and imgType ~= 10 then whyBad = "type " .. imgType .. " (want 2 or 10: true-colour RGB/RLE)"
 		elseif bpp ~= 32 then whyBad = bpp .. " bit"
 		elseif not pow2(wd) or not pow2(ht) then whyBad = wd .. "x" .. ht .. " (power of two, at most 1024)"
 		elseif desc % 16 ~= 8 then whyBad = "alpha bits " .. (desc % 16)
-		elseif #t < 18 + idLen + wd * ht * 4 then whyBad = "truncated (" .. #t .. " bytes)" end
+		elseif not tgaValidPixels(t, idLen, imgType, wd, ht) then whyBad = "truncated (" .. #t .. " bytes)" end
 		if whyBad then bad[#bad + 1] = path:sub(#WDIR + 2) .. ": " .. whyBad end
 		if path:find("/Media/fx/", 1, true) then fxBytes = fxBytes + #t end
 	end

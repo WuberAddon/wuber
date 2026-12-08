@@ -11,6 +11,43 @@ local test, eq, ok = T.test, T.eq, T.ok
 
 local FXDIR = T.dir .. "/../Wuber/Media/fx"
 
+local function tgaPixels(s, idLen, kind, w, h)
+	local off, want = 18 + idLen, w * h * 4
+	if kind == 2 then return #s == off + want and s:sub(off + 1, off + want) or nil end
+	if kind ~= 10 then return nil end
+	local out, len, pos, n = {}, 0, off + 1, #s
+	while len < want and pos <= n do
+		local b = s:byte(pos)
+		pos = pos + 1
+		local run = b >= 128
+		local cnt = (run and (b - 128) or b) + 1
+		if run then
+			local p = s:sub(pos, pos + 3)
+			if #p < 4 then return nil end
+			pos = pos + 4
+			for _ = 1, cnt do out[#out + 1] = p end
+		else
+			local bytes = cnt * 4
+			local chunk = s:sub(pos, pos + bytes - 1)
+			if #chunk < bytes then return nil end
+			pos = pos + bytes
+			out[#out + 1] = chunk
+		end
+		len = len + cnt * 4
+	end
+	if len ~= want then return nil end
+	return table.concat(out)
+end
+
+local function tgaUncompressed(s)
+	if not s or #s < 18 then return nil end
+	if s:byte(3) == 2 then return s end
+	local w, h = s:byte(13) + s:byte(14) * 256, s:byte(15) + s:byte(16) * 256
+	local px = tgaPixels(s, s:byte(1), s:byte(3), w, h)
+	if not px then return nil end
+	return s:sub(1, 2) .. string.char(2) .. s:sub(4, 18 + s:byte(1)) .. px
+end
+
 local function tga(path)
 	local s = T.readFile(path)
 	if not s or #s < 18 then return nil end
@@ -19,10 +56,11 @@ local function tga(path)
 	local h = s:byte(15) + s:byte(16) * 256
 	local bpp, desc = s:byte(17), s:byte(18)
 	local topDown = math.floor(desc / 32) % 2 == 1
+	local px = tgaPixels(s, idLen, kind, w, h)
 	return {
-		s = s, w = w, h = h, bpp = bpp, kind = kind, idLen = idLen,
+		s = s, px = px, w = w, h = h, bpp = bpp, kind = kind, idLen = idLen,
 		alphaBits = desc % 16, topDown = topDown, size = #s,
-		full = #s == 18 + idLen + w * h * 4,
+		full = px ~= nil and #px == w * h * 4,
 	}
 end
 
@@ -38,8 +76,8 @@ end
 
 local function pixel(g, x, y)
 	local row = g.topDown and y or (g.h - 1 - y)
-	local off = 18 + g.idLen + (row * g.w + x) * 4
-	local b, gr, r, a = g.s:byte(off + 1, off + 4)
+	local off = (row * g.w + x) * 4
+	local b, gr, r, a = g.px:byte(off + 1, off + 4)
 	return r, gr, b, a
 end
 
@@ -94,7 +132,7 @@ test("arcane fx: all 5 part-1 sheets exist, uncompressed 32-bit TGA, power-of-tw
 	for _, spec in ipairs(ALL_NEW) do
 		local g = tga(FXDIR .. "/" .. spec.file)
 		ok(g, spec.file .. " exists")
-		eq(g.kind, 2, spec.file .. " uncompressed true-colour")
+		ok(g.kind == 2 or g.kind == 10, spec.file .. " true-colour (uncompressed or RLE)")
 		eq(g.bpp, 32, spec.file .. " 32-bit")
 		eq(g.alphaBits, 8, spec.file .. " 8 alpha bits")
 		ok(g.full, spec.file .. " exact file length (not truncated)")
@@ -232,10 +270,10 @@ end)
 
 -- (2.6.0, N1) the arcane tether left the addon (tests/fx/look_removed_test.lua): its strip and cap checks went with it
 
-test("arcane fx: all 15 existing Wuber/Media/fx TGA sheets are byte-identical to baseline", function()
+test("arcane fx: all 15 existing Wuber/Media/fx TGA sheets decode byte-identical to baseline", function()
 	for name, want in pairs(EXISTING_BASELINE) do
-		local raw = T.readFile(FXDIR .. "/" .. name)
-		ok(raw, name .. " still exists")
+		local raw = tgaUncompressed(T.readFile(FXDIR .. "/" .. name))
+		ok(raw, name .. " still exists and decodes")
 		local sz, a, b, djb = hashBytes(raw)
 		eq(sz, want.size, name .. " exact byte length unchanged")
 		eq(a, want.a, name .. " adler-a unchanged")

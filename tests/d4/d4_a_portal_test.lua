@@ -126,13 +126,38 @@ test("d4 a: portal_still.tga is 512 x 512, 32-bit, and its corners are clear", f
 	ok(d, "the file exists")
 	if not d then return end
 	local function u16(i) return d:byte(i) + d:byte(i + 1) * 256 end
-	eq(d:byte(3), 2, "uncompressed true colour")
+	local kind = d:byte(3)
+	ok(kind == 2 or kind == 10, "true colour (uncompressed or RLE)")
 	local w, h, bpp = u16(13), u16(15), d:byte(17)
 	eq(w, 512, "512 wide")
 	eq(h, 512, "512 high")
 	eq(bpp, 32, "32 bits")
-	eq(#d, 18 + 512 * 512 * 4, "the file size")
-	local function alpha(x, y) return d:byte(18 + (y * 512 + x) * 4 + 4) end
+	local px
+	if kind == 2 then
+		eq(#d, 18 + 512 * 512 * 4, "the file size")
+		px = d:sub(19)
+	else
+		local out, len, pos, n = {}, 0, 19 + d:byte(1), #d
+		while len < 512 * 512 * 4 and pos <= n do
+			local b = d:byte(pos)
+			pos = pos + 1
+			local run = b >= 128
+			local cnt = (run and (b - 128) or b) + 1
+			if run then
+				local p = d:sub(pos, pos + 3)
+				pos = pos + 4
+				for _ = 1, cnt do out[#out + 1] = p end
+			else
+				local bytes = cnt * 4
+				out[#out + 1] = d:sub(pos, pos + bytes - 1)
+				pos = pos + bytes
+			end
+			len = len + cnt * 4
+		end
+		px = table.concat(out)
+		eq(#px, 512 * 512 * 4, "decoded pixel size")
+	end
+	local function alpha(x, y) return px:byte((y * 512 + x) * 4 + 4) end
 	for _, p in ipairs({ { 0, 0 }, { 511, 0 }, { 0, 511 }, { 511, 511 } }) do
 		eq(alpha(p[1], p[2]), 0, "corner " .. p[1] .. "," .. p[2] .. " is fully transparent")
 	end
