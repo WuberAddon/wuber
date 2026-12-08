@@ -3,7 +3,7 @@
 --   10 minutes (a Q, by whisper or over the channel, and a request R), each rider counted once, grouped by the zone
 --   of the place an ask named. Read by the Drive page's line (UI.Driver.Demand's drawBusy).
 -- API: W.BusyZones (Heard, Summary, ZoneOf, Clear, WINDOW, MAX)
--- Internals: rows, count, zoneOf, ignored, prune
+-- Internals: rows, count, head, tail, droppedAt, unlink, append, zoneOf, ignored, prune
 -- Uses: Net.Base
 -- Later: Net.Inbox (Heard on a Q), Net.Requests (Heard on an R), UI.Driver.Demand (Summary)
 -- Events: listens (none); fires (none)
@@ -27,12 +27,27 @@ local str = W.Str
 
 local BZ = {
 	WINDOW = 600, -- an ask counts for 10 minutes
-	MAX = 200,    -- riders kept
+	MAX = 2000,   -- riders kept
 }
 W.BusyZones = BZ
 
-local rows = {}  -- key -> { at, place, placeAt }
+local rows = {}  -- key -> { key, at, place, placeAt, prev, next }
 local count = 0
+local head, tail = nil, nil
+local droppedAt = nil
+
+local function unlink(r)
+	local p, n = r.prev, r.next
+	if p then p.next = n else head = n end
+	if n then n.prev = p else tail = p end
+	r.prev, r.next = nil, nil
+end
+
+local function append(r)
+	r.prev, r.next = tail, nil
+	if tail then tail.next = r else head = r end
+	tail = r
+end
 
 -- The zone of a known place: a city or a zone is its own, a town or spot the zone it stands in; nil for anything else.
 local zoneCache = {}
@@ -59,11 +74,11 @@ end
 BZ.ZoneOf = zoneOf
 
 local function prune(t)
-	for key, r in pairs(rows) do
-		if t - r.at > BZ.WINDOW then
-			rows[key] = nil
-			count = count - 1
-		end
+	while head and t - head.at > BZ.WINDOW do
+		local r = head
+		unlink(r)
+		rows[r.key] = nil
+		count = count - 1
 	end
 end
 
@@ -73,23 +88,23 @@ function BZ.Heard(key, place)
 	if not key or key == "" or #key > 80 or key == myKey() then return false end
 	local t = now()
 	local r = rows[key]
-	if not r then
+	if r then
+		unlink(r)
+	else
 		if count >= BZ.MAX then prune(t) end
-		if count >= BZ.MAX then
-			local oldKey, oldAt
-			for k, e in pairs(rows) do
-				if not oldAt or e.at < oldAt or (e.at == oldAt and k < oldKey) then oldKey, oldAt = k, e.at end
-			end
-			if oldKey then
-				rows[oldKey] = nil
-				count = count - 1
-			end
+		if count >= BZ.MAX and head then
+			local old = head
+			unlink(old)
+			rows[old.key] = nil
+			count = count - 1
+			if not droppedAt or old.at > droppedAt then droppedAt = old.at end
 		end
-		r = {}
+		r = { key = key }
 		rows[key] = r
 		count = count + 1
 	end
 	r.at = t
+	append(r)
 	local zone = zoneOf(place)
 	if zone then r.place, r.placeAt = zone, t end -- (a later Q keeps the zone the rider's R named)
 	return true
@@ -128,31 +143,37 @@ local function ignored(key)
 	return false
 end
 
--- The riders who asked in the last WINDOW seconds: { riders = n, zones = { { zone, riders }, ... } (most riders
--- first, then by name) }, or nil when nobody asked.
+-- The riders who asked in the last WINDOW seconds: { riders = n, asking = a, checking = c, capped = bool,
+-- zones = { { zone, riders }, ... } (most riders first, then by name) }, or nil when nobody asked.
 function BZ.Summary()
 	local t = now()
 	prune(t)
-	local n, by = 0, {}
+	local asking, checking, by = 0, 0, {}
 	for key, r in pairs(rows) do
 		if not ignored(key) then
-			n = n + 1
-			if r.place and r.placeAt and t - r.placeAt <= BZ.WINDOW then by[r.place] = (by[r.place] or 0) + 1 end
+			if r.place and r.placeAt and t - r.placeAt <= BZ.WINDOW then
+				asking = asking + 1
+				by[r.place] = (by[r.place] or 0) + 1
+			else
+				checking = checking + 1
+			end
 		end
 	end
-	if n == 0 then return nil end
+	local riders = asking + checking
+	if riders == 0 then return nil end
 	local zones = {}
 	for zone, c in pairs(by) do zones[#zones + 1] = { zone = zone, riders = c } end
 	table.sort(zones, function(a, b)
 		if a.riders ~= b.riders then return a.riders > b.riders end
 		return a.zone < b.zone
 	end)
-	return { riders = n, zones = zones }
+	local capped = droppedAt ~= nil and (t - droppedAt <= BZ.WINDOW)
+	return { riders = riders, asking = asking, checking = checking, capped = capped, zones = zones }
 end
 
 -- Forgets every ask (tests; nothing calls it in play).
 function BZ.Clear()
-	rows, count = {}, 0
+	rows, count, head, tail, droppedAt = {}, 0, nil, nil, nil
 end
 
 Mod.rows = function() return rows end

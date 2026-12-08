@@ -953,6 +953,7 @@ const FACT_IDS = [
   ['PITCH', 'Sound test (pitch calls and ladder)', 'moment'],
   ['LINK', 'Link test (clickable chat link and filter)', 'moment'],
   ['POLESTAR', 'Polestar check (quest hand-ins)', 'moment'],
+  ['NAVTARGET', 'Polestar nav target (Nav.API.Target)', 'moment'],
   ['LEAVE', 'Leave test (timer LeaveParty and blockedBuild)', 'moment'],
   ['INVITE', 'DeclineGroup from code (pending invite)', 'moment'],
   ['CREWINVITE', 'Crew invite test (InviteUnit from click)', 'moment'],

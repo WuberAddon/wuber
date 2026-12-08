@@ -1234,6 +1234,30 @@ do
 			if not (f.pill and f.pill.IsShown and f.pill:IsShown()) then return "the card has no Tell the guild pill (guild answer not seen)" end
 			return true
 		end })
+	scene("first_fare_card", { base = "console_closed", simple = true, unfold = false,
+		title = "The First fare! card with Tell the guild, a driver in a guild",
+		need = function()
+			if type(IsInGuild) == "function" and IsInGuild() then return true end
+			return "this character is in no guild (the First fare! card's Tell the guild pill shows only for a guild member)"
+		end,
+		declares = "is in no guild",
+		after = function(w)
+			if not setSaved(w, { n = 1, seen = {} }) then return "no saved character" end
+			local ch = w.Char and w.Char()
+			if type(ch) == "table" then
+				local wasFF, wasSeen = ch.firstFare, ch.firstFareSeen
+				undo(function() ch.firstFare, ch.firstFareSeen = wasFF, wasSeen end)
+				ch.firstFare = { copper = 5000, who = "Dan" }
+				ch.firstFareSeen = nil
+			end
+			local UI = w.UI
+			if type(UI.FirstFareCard) ~= "function" then return "no UI.FirstFareCard" end
+			local f = UI.FirstFareCard()
+			if type(f) == "table" then state.rankFrame = f end
+			if not (f and f.IsShown and f:IsShown()) then return "the First fare! card did not show" end
+			if not (f.pill and f.pill.IsShown and f.pill:IsShown()) then return "the card has no Tell the guild pill (guild answer not seen)" end
+			return true
+		end })
 	scene("rank_own", { base = "console_open", simple = false, only = "unfolded",
 		title = "The wide Drive page: the driver's own title line and bar (Advanced)",
 		before = function(w)
