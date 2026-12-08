@@ -659,8 +659,13 @@ D.screens.blocked = function(parent)
 		r.btn:HookScript("OnLeave", function(self) self.fill:SetColor("raised") end)
 		safeScript(r.btn, "OnClick", function()
 			if not r.entry then return end
-			dr("Unblacklist", r.entry.name or nameOf(r.entry.key))
-			toast(W.Lf("%s can ride with you again", nameOf(r.entry.name or r.entry.key)), "info")
+			local who = r.entry.name or nameOf(r.entry.key)
+			if W.Drive and type(W.Drive.Unblock) == "function" then
+				dr("Unblock", who)
+			else
+				dr("Unblacklist", who)
+			end
+			toast(W.Lf("%s can ride with you again", nameOf(who)), "info")
 			D.Refresh(true)
 		end)
 		T.Tip(r.btn, W.L["Unblock"], W.L["They can ask you for summons again. Your crew is told too."])
