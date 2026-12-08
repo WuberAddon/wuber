@@ -259,14 +259,29 @@ test("lab 262 facts: Sound test plays only built-in ids and stores Rising / Not 
 	local notRisingBtn = c.env.WuberLabSoundNotRising
 	ok(risingBtn ~= nil and notRisingBtn ~= nil, "Rising and Not rising buttons created")
 
-	risingBtn:Click()
+	local prompt = c.env.WuberLabSoundPrompt
+	ok(prompt ~= nil, "WuberLabSoundPrompt created")
+	eq(prompt:GetFrameStrata(), "DIALOG", "sound prompt strata above HIGH panel")
+
+	c:clickOn(risingBtn)
 	local plist = facts(c, "PITCH")
 	eq(plist[#plist].a.pick, "rising")
 
 	G.SoundTestPress()
-	notRisingBtn:Click()
+	c:clickOn(notRisingBtn)
 	plist = facts(c, "PITCH")
 	eq(plist[#plist].a.pick, "not rising")
+
+	-- When SetSoundPitch exists and succeeds, pitchTry must be "ok" (not "no such call")
+	c.env.C_Sound = c.env.C_Sound or {}
+	c.env.C_Sound.SetSoundPitch = function() end
+	local recPitch = G.SoundTestPress()
+	eq(recPitch.pitchTry, "ok", "pitchTry records ok when SetSoundPitch succeeds")
+
+	-- When SetSoundPitch errors, pitchTry records the error
+	c.env.C_Sound.SetSoundPitch = function() error("pitch boom") end
+	local recPitchErr = G.SoundTestPress()
+	ok(type(recPitchErr.pitchTry) == "string" and recPitchErr.pitchTry:find("error:", 1, true), "pitchTry records error when SetSoundPitch fails")
 
 	eq(c.sent or 0, sent0)
 	eq(#(w.whispers or {}), wh0)

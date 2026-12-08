@@ -942,6 +942,7 @@ do
 		if not ok or type(f) ~= "table" then return nil end
 		pcall(f.SetSize, f, 260, 76)
 		pcall(f.SetPoint, f, "CENTER", gfn("UIParent"), "CENTER", 0, 120)
+		pcall(f.SetFrameStrata, f, "DIALOG")
 		local function makeBtn(gname, label, xOff, rising)
 			local bOk, b = pcall(cf, "Button", gname, f, "UIPanelButtonTemplate")
 			if not bOk or type(b) ~= "table" then
@@ -996,7 +997,13 @@ do
 		local gen = S.soundGen
 		local pitchCalls = detectPitchCalls()
 		local pitchFn = tfn("C_Sound", "SetSoundPitch") or gfn("SetSoundPitch")
-		local pitchTry = type(pitchFn) == "function" and select(2, call(pitchFn, 1.2)) or NOCALL
+		local pitchTry
+		if type(pitchFn) == "function" then
+			local _, why = call(pitchFn, 1.2)
+			pitchTry = why or "ok"
+		else
+			pitchTry = NOCALL
+		end
 		local playFn = gfn("PlaySound")
 		local coinRes = call(playFn, COIN_SOUND_ID)
 		for i, sid in ipairs(LADDER_SOUND_IDS) do
