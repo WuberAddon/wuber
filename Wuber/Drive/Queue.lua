@@ -573,10 +573,6 @@ local function onWhisper(text, sender)
 		return
 	end
 	local kind = DR.Classify(text)
-	if kind == "request" and DR.PaidRecently(key, c) then
-		if c and c.state == "done" then c.msg = text end
-		return
-	end
 	if kind == "request" then
 		-- (20 Nov hotfix, the author) a whisper naming another place ("do you do UC summ?" while you serve
 		-- Orgrimmar) is not a request for you: it waits as a lead for you to decide; nobody is invited
@@ -1418,7 +1414,6 @@ local function applyPaid(c, key, from, mine, a, b, c3, now)
 		return
 	end
 	c.cashier, c.paidAt = from, now
-	DR.NotePaid(c.key, now)
 	if c.paid >= price or byHand or o().acceptUnder then
 		c.short = nil
 		if RANK[c.state] < RANK.paid then

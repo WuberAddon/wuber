@@ -482,8 +482,10 @@ function DR.CanReply(sender, isPortal, justRequested)
 	if DR.inviteHold and W.Now and W.Now() < DR.inviteHold then
 		return false, "invites paused"
 	end
-	if DR.FreeSeats() <= 0 then
-		return false, "group is full"
+	if DR.GroupSize and DR.MaxGroup and DR.Count and DR.FreeSeats then
+		if DR.FreeSeats() <= 0 then
+			return false, "group is full"
+		end
 	end
 	local target, clean = replyTarget(sender)
 	if not target then

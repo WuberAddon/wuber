@@ -353,13 +353,12 @@ test("drive: a whole ride on a live realm: invite, summon, payment typed by the 
 	p = plan(ana)
 	eq(p.type, "macro")
 	ok(p.macrotext:find("/w Dan-Miller Thank you, Dan!", 1, true), p.macrotext)
-	ok(p.macrotext:find("/uninvite Dan Miller", 1, true), p.macrotext)
+	ok(not p.macrotext:find("/uninvite Dan Miller", 1, true), "Dan keeps his seat while group is not full: " .. p.macrotext)
 	press(ana)
 	w:advance(2)
 	eq(#w:whispersTo("Dan Miller"), 2, "greeting and thanks")
-	eq(dan.group, nil, "Dan was removed from the group")
-	eq(customer(ana, "Dan Miller"), nil, "the list is empty again")
-	eq(customer(bea, "Dan Miller"), nil)
+	eq(state(ana, "Dan Miller"), "done", "Dan is done and keeps his seat")
+	eq(state(bea, "Dan Miller"), "done")
 	eq(session(ana).rides, 1)
 	eq(session(ana).copper, 5000)
 	eq(session(cal).rides, 1, "every window counts the session")
@@ -1171,10 +1170,13 @@ test("drive: five rides in a row keep every count right", function()
 		press(ana) -- accept
 		w:advance(1.5)
 		eq(state(ana, name), "paid", name .. " after the trade")
-		press(ana) -- thank, remove
+		press(ana) -- thank
 		w:advance(2)
-		eq(customer(ana, name), nil, name .. " is off the list")
-		eq(customer(cal, name), nil, name .. " is off Cal's list")
+		eq(state(ana, name), "done", name .. " is done")
+		eq(state(cal, name), "done", name .. " is done on Cal's list")
+		w:leave(name)
+		w:advance(1)
+		eq(customer(ana, name), nil, name .. " is off the list after leaving")
 	end
 	eq(session(ana).rides, 5)
 	eq(session(bea).copper, 5 * FARE)
@@ -2852,7 +2854,7 @@ test("scenario 1: a 3-box crew imported from Ritual Rides drives a whole ride; e
 	eq(plan(an).title:find("^Thank Dan") ~= nil, true, plan(an).title)
 	press(an)
 	w:advance(3)
-	for _, c in ipairs(cs) do eq(customer(c, "Dan Moss"), nil, c.player.name .. ": done") end
+	same("Dan Moss", "done")
 	local kinds = {}
 	for _, x in ipairs(w:whispersTo("Dan Moss")) do kinds[#kinds + 1] = x.text:match("^(%S+)") end
 	eq(#kinds, 2, "exactly one greeting and one thanks")

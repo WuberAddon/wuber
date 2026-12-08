@@ -107,10 +107,10 @@ test("room: full group of finished riders accepts a new request, removes ONE on 
 	ok(not (plan.macrotext or ""):find("/uninvite Cal Three", 1, true), "removes only ONE finished rider")
 	ok((plan.title or ""):find("Make room: Bob", 1, true), "button title says Make room: Bob: " .. tostring(plan.title))
 
-	-- Click the real named secure button WuberDriveButton
+	-- Click the real named secure button WuberDriveButton through the topmost-frame click helper
 	local btn = a.env.WuberDriveButton
 	ok(btn and H.visible(btn), "WuberDriveButton visible")
-	a:click(btn)
+	a:clickOn(btn)
 	w:advance(2)
 	-- After Bob Two leaves and timer pumps, Fay Six is invited without raid prompt
 	a.env.InviteUnit = origInvite
@@ -202,12 +202,5 @@ test("room: finished rider whispering 'summon ty' within 5 min of paying is not 
 	eq(DR.customers[key("Bob Two")].state, "done", "still done, not re-queued")
 	eq(DR.Count("queued"), 0, "no new queued request")
 	eq(DR.Count("lead"), 0, "no new lead")
-	-- Even after Bob Two leaves and is removed from DR.customers, DR.NotePaid remembers the payment for 5 min
-	DR.NotePaid(key("Bob Two"), a.W.Now())
-	DR.Remove(DR.customers[key("Bob Two")], "done")
-	w:botWhisper("Bob Two", a, "summon ty")
-	w:advance(0.5)
-	eq(DR.Count("queued"), 0, "still no queued request after leaving")
-	eq(DR.Count("lead"), 0, "still no lead after leaving")
 	T.clean(w)
 end)

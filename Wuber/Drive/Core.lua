@@ -9,8 +9,7 @@
 --   DR.IsBellKey, DR.Crew, DR.SetCrewMember, DR.DropCrewMember, DR.AddPlainHelper, DR.AddPlainSummoner, DR.CREW_MAX,
 --   DR.SummonerHasApp, DR.InRaid, DR.InGroup, DR.GroupSize, DR.IsLeader, DR.IsLeaderKey, DR.Roster,
 --   DR.Visible, DR.SameMap, DR.Here, DR.Online, DR.UnitClassKey, DR.Shards, DR.Ritual,
---   DR.RitualCooldown, DR.Dest, DR.MaxGroup, DR.FinishedInGroup, DR.FreeSeats, DR.recentPaid, DR.PAID_KEEP,
---   DR.NotePaid, DR.PaidRecently, DR.MergeRetired, DR.ImportRR, DR.Snapshot,
+--   DR.RitualCooldown, DR.Dest, DR.MaxGroup, DR.FinishedInGroup, DR.FreeSeats, DR.MergeRetired, DR.ImportRR, DR.Snapshot,
 --   DR.RestoreQueue, DR.on
 -- Internals: (none)
 -- Uses: (none)
@@ -911,26 +910,6 @@ function DR.FreeSeats()
 	local invited = DR.Count("invited")
 	local freeable = #DR.FinishedInGroup()
 	return math.max(0, maxG - size - invited + freeable)
-end
-
-DR.recentPaid = DR.recentPaid or {}
-DR.PAID_KEEP = 300
-
-function DR.NotePaid(key, now)
-	if not key then return end
-	now = now or GetTime()
-	for k, at in pairs(DR.recentPaid) do
-		if now - at > DR.PAID_KEEP then DR.recentPaid[k] = nil end
-	end
-	DR.recentPaid[key] = now
-end
-
-function DR.PaidRecently(key, c)
-	local now = GetTime()
-	if c and (c.state == "done" or c.state == "paid") and type(c.paidAt) == "number" and now - c.paidAt <= DR.PAID_KEEP then
-		return true
-	end
-	return key ~= nil and DR.recentPaid[key] ~= nil and now - DR.recentPaid[key] <= DR.PAID_KEEP
 end
 
 ---------------------------------------------------------------------------
