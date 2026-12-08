@@ -186,6 +186,7 @@ local function heardBeacon(addr, name, key, f, proto, via, viaComm)
 	if d.ver then
 		fb.direct[key] = { name = name, at = d.heard }
 		rememberSeen(key, name, addr, d.ruleset, d.unlisted, d.destOk and d.dest or nil)
+		if d.state == "open" and W.HourLog then W.HourLog.HeardDriver(key) end
 		if Mod.noteDirectory then Mod.noteDirectory(key, name, d) end
 	end
 	local adv = fb.advertHeard and fb.advertHeard[key]
