@@ -158,7 +158,7 @@ return function(Hunt)
 	end
 
 	local FAMILIES = {
-		{ id = "settings.riding_switches", name = "Riding", section = "riding", text = "Each Riding switch (Login tips, Auto-accept my driver's invite, Leave the group after the ride, Flight master tip) changes when you click it, and keeps that after a /reload.",
+		{ id = "settings.riding_switches", name = "Riding", section = "riding", text = "Each Riding switch (Login tips, Auto-accept my driver's invite, Leave the driver's group after I pay, Flight master tip) changes when you click it, and keeps that after a /reload.",
 			want = function(k) return k == "tips" or k == "autoAccept" or k == "autoLeave" or k == "birdTip" end },
 		{ id = "settings.driving_switches", name = "Driving", section = "driving", text = "Each Driving switch changes when you click it, and keeps that after a /reload.",
 			want = function(k) return k == "advertOnline" or k == "starter" or k:sub(1, 6) == "drive." end,

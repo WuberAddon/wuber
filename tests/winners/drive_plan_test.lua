@@ -331,7 +331,7 @@ test("breakit Drive.Plan: the idle raid button has no empty 'A click .' tooltip 
     T.clean(w)
 end)
 
--- gap cmp:491:37:1, written by an automated writer
+-- gap cmp:491:37:1, updated for 2.6.2: a paid rider who tipped is taken out when the group is full and another rider is waiting
 test('breakit Drive.Plan: a paid rider who tipped is taken out of the group right away', function()
     local w = T.newWorld()
     local d = T.driver(w, T.ANITA)
@@ -339,16 +339,19 @@ test('breakit Drive.Plan: a paid rider who tipped is taken out of the group righ
     local DR = d.W.Drive
     DR.SetOpen(true)
     w:advance(1)
-    w:addBot('Dan Miller', { spot = 'Ratchet' })
-    w:group({ T.ANITA, 'Dan Miller' })
+    for _, n in ipairs({ 'Dan Miller', 'Bob Two', 'Cal Three', 'Eve Four', 'Fay Five' }) do
+        w:addBot(n, { spot = 'Ratchet' })
+    end
+    w:group({ T.ANITA, 'Dan Miller', 'Bob Two', 'Cal Three', 'Eve Four' })
     w:advance(1)
     local t = d.W.Now()
-    local c = { key = 'dan miller', name = 'Dan Miller', state = 'paid', paidAt = t, kicks = 0, kickedAt = -100 }
+    local c = { key = 'dan miller', name = 'Dan Miller', state = 'paid', paidAt = t, kicks = 0, kickedAt = -100, order = 1 }
     DR.customers = { ['dan miller'] = c }
+    DR.Create('Fay Five', 'queued', 'whisper')
     DR.Pending = function() return { { c = c, kind = 'tip' } } end
     DR.ChatMode = function() return 'macro' end
     DR.Button.Refresh()
-    d:click(DR.button)
+    d:clickOn(DR.button)
     eq(w:player('Dan Miller').group, nil, 'the tipped rider has left the group')
     T.clean(w)
 end)
@@ -395,15 +398,17 @@ test("breakit Drive.Plan: a rider paid exactly a minute ago is not removed from 
     T.clean(w)
 end)
 
--- gap cmp:506:22:2, written by an automated writer
-test('breakit Drive.Plan: one click leaves the third finished rider in the group', function()
+-- gap cmp:506:22:2, updated for 2.6.2: one click removes one finished rider when full + waiting, leaving the others
+test('breakit Drive.Plan: one click leaves the other finished riders in the group', function()
 	local w = T.newWorld()
 	local d = T.driver(w, T.ANITA, { spot = 'Ratchet' })
 	T.rider(w, T.TESTCHAR, { spot = 'Ratchet' })
 	T.rider(w, T.BOB, { spot = 'Ratchet' })
 	T.rider(w, T.ANA, { spot = 'Ratchet' })
+	w:addBot('Cal Helper', { spot = 'Ratchet' })
+	w:addBot('Eve Waiting', { spot = 'Ratchet' })
 	T.settle(w)
-	w:group({ T.ANITA, T.TESTCHAR, T.BOB, T.ANA })
+	w:group({ T.ANITA, 'Cal Helper', T.TESTCHAR, T.BOB, T.ANA })
 	w:advance(1)
 	d.W.Drive.SetOpen(true)
 	w:advance(1)
@@ -414,14 +419,15 @@ test('breakit Drive.Plan: one click leaves the third finished rider in the group
 		c.kicks = 0
 		c.kickedAt = -100
 	end
+	DR.Create('Eve Waiting', 'queued', 'whisper')
 	local btn = d.env.WuberDriveButton
 	ok(btn and T.H.visible(btn), 'the big button is shown')
-	d:click(btn)
+	d:clickOn(btn)
 	local left = 0
 	for _, n in ipairs({ T.TESTCHAR, T.BOB, T.ANA }) do
 		if w:player(n).group then left = left + 1 end
 	end
-	eq(left, 1, 'one done rider is still in the group after one click')
+	eq(left, 2, 'two done riders stay in the group after one click makes room')
 	T.clean(w)
 end)
 

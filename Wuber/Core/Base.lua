@@ -240,44 +240,61 @@ end
 -- nothing shows anywhere. The founders' look (W.IsCreator) is separate and wins where both apply.
 W.PIONEERS = { riders = {}, drivers = {} }
 
--- whether key k is on list (a { ruleset = names } table): this ruleset's names; any ruleset's
--- only for my own character on a realm that names no ruleset (rs nil)
-local function pioneerOn(list, k, rs, own)
-	if type(list) ~= "table" then return false end
-	for ruleset, names in pairs(list) do
-		if type(names) == "table" and (ruleset == rs or (own and rs == nil)) then
-			for _, n in ipairs(names) do
-				if W.Key(n) == k then return true end
+local pCache = nil
+
+local function pioneerCache()
+	local P = W.PIONEERS
+	if type(P) ~= "table" then return nil end
+	local rs = W.Ruleset()
+	local dList = type(P.drivers) == "table" and P.drivers or nil
+	local rList = type(P.riders) == "table" and P.riders or nil
+	local dRs = rs and dList and dList[rs] or nil
+	local rRs = rs and rList and rList[rs] or nil
+	local c = pCache
+	if c and c.p == P and c.rs == rs and c.dList == dList and c.rList == rList and c.dRs == dRs and c.rRs == rRs then
+		return c
+	end
+	local drivers, riders, empty = {}, {}, true
+	for i = 1, 2 do
+		local list, set = i == 1 and dList or rList, i == 1 and drivers or riders
+		if list then
+			if rs ~= nil then
+				local names = list[rs]
+				if type(names) == "table" then
+					for _, n in ipairs(names) do
+						local k = W.Key and W.Key(n)
+						if k then set[k] = true empty = false end
+					end
+				end
+			else
+				for _, names in pairs(list) do
+					if type(names) == "table" then
+						for _, n in ipairs(names) do
+							local k = W.Key and W.Key(n)
+							if k then set[k] = true empty = false end
+						end
+					end
+				end
 			end
 		end
 	end
-	return false
-end
-
--- whether a { ruleset = names } list holds any name at all (the empty, shipped lists are a fast no)
-local function pioneerAny(list)
-	if type(list) ~= "table" then return false end
-	for _, names in pairs(list) do
-		if type(names) == "table" and names[1] ~= nil then return true end
-	end
-	return false
+	c = { p = P, rs = rs, dList = dList, rList = rList, dRs = dRs, rRs = rRs, drivers = drivers, riders = riders, empty = empty }
+	pCache = c
+	return c
 end
 
 -- "driver", "rider" or nil (driver wins when a name is on both lists).
 function W.PioneerKind(nameOrKey)
-	local P = W.PIONEERS
-	if type(P) ~= "table" then return nil end
-	local hasD, hasR = pioneerAny(P.drivers), pioneerAny(P.riders)
-	if not (hasD or hasR) then return nil end
+	local c = pioneerCache()
+	if not c or c.empty then return nil end
 	local k = W.Key and W.Key(nameOrKey)
 	if not k then return nil end
-	local me = W.myKey
-	if not me and W.UnitName then me = W.Key(W.UnitName("player")) end
-	local own = k == me
-	local rs = W.Ruleset()
-	if not own and rs == nil then return nil end
-	if hasD and pioneerOn(P.drivers, k, rs, own) then return "driver" end
-	if hasR and pioneerOn(P.riders, k, rs, own) then return "rider" end
+	if c.rs == nil then
+		local me = W.myKey or (W.UnitName and W.Key(W.UnitName("player")))
+		if k ~= me then return nil end
+	end
+	if c.drivers[k] then return "driver" end
+	if c.riders[k] then return "rider" end
 	return nil
 end
 
@@ -285,17 +302,17 @@ end
 -- counts as a rider Pioneer only when his name is on the riders' list too).
 function W.IsPioneer(nameOrKey, kind)
 	if kind == nil then return W.PioneerKind(nameOrKey) ~= nil end
-	local P = W.PIONEERS
-	if type(P) ~= "table" or (kind ~= "rider" and kind ~= "driver") then return false end
-	local list = kind == "driver" and P.drivers or P.riders
-	if not pioneerAny(list) then return false end
+	if kind ~= "rider" and kind ~= "driver" then return false end
+	local c = pioneerCache()
+	if not c or c.empty then return false end
 	local k = W.Key and W.Key(nameOrKey)
 	if not k then return false end
-	local me = W.myKey
-	if not me and W.UnitName then me = W.Key(W.UnitName("player")) end
-	local rs = W.Ruleset()
-	if k ~= me and rs == nil then return false end
-	return pioneerOn(list, k, rs, k == me)
+	if c.rs == nil then
+		local me = W.myKey or (W.UnitName and W.Key(W.UnitName("player")))
+		if k ~= me then return false end
+	end
+	if kind == "driver" then return c.drivers[k] == true end
+	return c.riders[k] == true
 end
 
 -- The credits: this ruleset's Pioneers as short names, sorted, each once; a name on both lists

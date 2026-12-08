@@ -217,7 +217,7 @@ local function build(win)
 	y = toggleRow(ridingAdv, y, "autoAccept", W.L["Auto-accept my driver's invite"], W.L["Only the driver you booked; nobody else."],
 		W.L["When the driver you booked invites you, Wuber joins their group for you. Invites from anyone else are left alone."],
 		function() return db().autoAccept ~= false end, function(on) set("autoAccept", on) end)
-	y = toggleRow(ridingAdv, y, "autoLeave", W.L["Leave the group after the ride"], W.L["A few seconds after you've paid."],
+	y = toggleRow(ridingAdv, y, "autoLeave", W.L["Leave the driver's group after I pay"], W.L["A few seconds after your payment has gone through."],
 		W.L["Leaves the driver's group by itself a few seconds after you've paid (never in combat)."],
 		function() return db().autoLeave ~= false end, function(on) set("autoLeave", on) end)
 	local r

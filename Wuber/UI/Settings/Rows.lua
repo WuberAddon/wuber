@@ -81,7 +81,7 @@ local NOTES = W.LWords(function() return {
 local KEYWORDS = W.LWords(function() return {
 	[W.L["My time is worth"]] = W.L["value gold hour price fare cost money worth"],
 	[W.L["Auto-accept my driver's invite"]] = W.L["invite group party join accept"],
-	[W.L["Leave the group after the ride"]] = W.L["group party leave quit"],
+	[W.L["Leave the driver's group after I pay"]] = W.L["group party leave quit"],
 	[W.L["Show sellers heard in chat (preview)"]] = W.L["heard chat sellers selling summon trade public warlock list whisper"],
 	[W.L["Share drivers with my guild and group"]] = W.L["share guild group party raid drivers hidden messages ask friends"], -- (a Row's search words: never drawn)
 	[W.L["Flight offers"]] = W.L["flight master tip flying flight path bird skip gryphon wyvern taxi"],
@@ -841,7 +841,7 @@ local LISTWORDS = W.LWords(function() return {
 		other = W.L["the spam filter refused it"],
 	},
 	seenName = W.L["What riders see about you"],
-	seenText = W.L["While you are open as a driver, every Wuber user on your realm and faction can see: your character's name and service name, that you are online, the place you stand in and where on its map, your price, whether you are free, busy or paused, how many are waiting and whether your group is full, who summons for you when that is another character, your PvP danger warning while there is one, your badge, your average summon time and summon count, your note, and which Wuber version you use. While you are closed, your Wuber sends nothing about you. Riders who heard you in the last 14 days remember your name and the place you were at, so they can ask you again. Their Wuber also passes your name to other Wuber users so those can ask whether you are open (they see you only if you answer): for 30 minutes after it last heard you and, unless you turn off \"List me in Wuber's starter list\", for 24 hours (a Wuber founder's for 30 days). That switch also keeps the place (never your name) out of \"Seen in the last 48 hours\" on their screen."],
+	seenText = W.L["While you are open as a driver, every Wuber user on your realm and faction can see: your character's name and service name, that you are online, the place you stand in and where on its map, your price, whether you are free, busy or paused, how many are waiting and whether your group is full, who summons for you when that is another character, your PvP danger warning while there is one, your badge, your average summon time and summon count, your note, which Wuber version you use, and, with List me on, your name in the next release's starter list. While you are closed, your Wuber sends nothing about you. Riders who heard you in the last 14 days remember your name and the place you were at, so they can ask you again. Their Wuber also passes your name to other Wuber users so those can ask whether you are open (they see you only if you answer): for 30 minutes after it last heard you and, unless you turn off \"List me in Wuber's starter list\", for 24 hours (a Wuber founder's for 30 days). That switch also keeps the place (never your name) out of \"Seen in the last 48 hours\" on their screen."],
 	showName = W.L["Show drivers' notes"],
 	showDesc = W.L["The short line a driver adds under their place."],
 	showTip = W.L["On: a driver's note shows on their row, in its tooltip and on the Confirm card. Off: no notes are shown. Hiding a driver hides their note too. Drivers set their own notes; Wuber can't check them."],
@@ -1035,8 +1035,8 @@ local function buildDriving(drive, dy)
 			if res == nil then UI.Toast(W.L["Invite public chat riders: off (the warning can't be shown right now)."], "warn") end
 		end)
 	dy = buildNoteRows(drive, dy)
-	dy = toggleRow(drive, dy, "starter", W.L["List me in Wuber's starter list"], W.L["So new riders can find you."],
-		W.L["New Wuber users start with a short list of drivers to ask. On: you can be on it (only your name; riders still see you only when you answer them yourself). Off: you are never put on it. Off also keeps you out of riders' \"Seen in the last 48 hours\" counts."],
+	dy = toggleRow(drive, dy, "starter", W.L["List me in Wuber's starter list"], W.L["Your name ships in the next Wuber release so new riders can find you."],
+		W.L["On: your character's name may be written into the next Wuber release, as a driver new riders can ask. Off: it is left out of the next release; a release already out keeps it until the one after. New Wuber users start with a short list of drivers to ask. On: you can be on it (only your name; riders still see you only when you answer them yourself). Off: you are never put on it. Off also keeps you out of riders' \"Seen in the last 48 hours\" counts."],
 		function()
 			local ch = type(W.Char) == "function" and call(W.Char)
 			return not (type(ch) == "table" and ch.starter == false)
@@ -1241,8 +1241,9 @@ local function buildDriving(drive, dy)
 	dy = optToggle(drive, dy, "acceptUnder", W.L["Count a smaller payment as paid"], W.L["Off: they're asked for the rest."],
 		W.L["Off: the big button never accepts less than your price; the rider is asked for the rest. On: any payment counts."])
 	-- a crew window follows its captain's setting here, like "Show ride passphrase": a click there changes nothing
-	dy = toggleRow(drive, dy, "drive.kickAfter", W.L["Remove riders after the thanks"], W.L["Shared with your crew."],
-		W.L["After the thank-you whisper the rider is removed from your group, freeing the seat. Your crew does the same."],
+	local kickTip = W.L["Paid riders stay in the group until the group is full and another rider is waiting, then the next click removes one. Your crew does the same."]
+	dy = toggleRow(drive, dy, "drive.kickAfter", W.L["Remove riders after the thanks"], W.L["Only when the group is full and another rider is waiting. Shared with your crew."],
+		kickTip,
 		function() return dopts().kickAfter == true end, function(on, t)
 			if crewWindow() then
 				if t then t:SetOn(dopts().kickAfter == true, true) end
@@ -1696,7 +1697,7 @@ local function sync8()
 	end
 	-- (round 9) a crew window's "Show ride passphrase" is greyed and says it follows the captain
 	local member = crewWindow()
-	for key, plain in pairs({ ["drive.showPass"] = W.L["Two words you and the rider both see."], ["drive.kickAfter"] = W.L["Shared with your crew."] }) do
+	for key, plain in pairs({ ["drive.showPass"] = W.L["Two words you and the rider both see."], ["drive.kickAfter"] = W.L["Only when the group is full and another rider is waiting. Shared with your crew."] }) do
 		local sp = c[key]
 		if sp then
 			sp:SetAlpha(member and 0.4 or 1)

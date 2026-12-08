@@ -20,8 +20,15 @@ WuberLabBarSteps = {
 		{ k = "s", n = 22, t = "Without such a group, skip step 21: the driver release asks for it again later." },
 		{ k = "h", t = "Driving: room in the group and Last ride" },
 		-- [03]
+		{ k = "s", n = 31, t = "Needs a second account riding. On your Warlock, open a shift, summon that rider and take their payment. Click the big button again: the rider stays in the group." },
+		{ k = "s", n = 32, t = "Needs a full group and one more rider asking (a third account, or the Lab's pretend rider): the next click says \"Make room\" and removes one finished rider; the waiting rider is invited a moment later." },
 		{ k = "h", t = "Riding: leaving the driver's group" },
 		-- [04]
+		{ k = "s", n = 41, t = "Open Settings: \"Leave the driver's group after I pay\" is on, and \"List me in Wuber's starter list\" says your name ships in the next Wuber release." },
+		{ k = "s", n = 44, t = "Take a ride and pay: a few seconds later Wuber leaves the driver's group for you. Only if you can: join a friend's group first; after paying, Wuber does NOT leave it." },
+		{ k = "s", n = 45, t = "Needs a second account driving. Open Settings: \"Whisper my driver a thank-you after I pay\" is on with a message already filled in. The \"What Wuber sends\" line mentions the thank-you." },
+		{ k = "s", n = 42, t = "Change the message to something of your own. Take a ride and pay: the driver gets your message by whisper once, then a few seconds later Wuber leaves the driver's group for you. Type a message with the word \"summon\" in it: the box refuses it and says why." },
+		{ k = "s", n = 43, t = "Switch the thank-you off, take another ride and pay: no whisper, and Wuber still leaves the group." },
 		{ k = "h", t = "Your earnings and titles" },
 		-- [05]
 		{ k = "h", t = "Minimap button and driver tooltip" },
