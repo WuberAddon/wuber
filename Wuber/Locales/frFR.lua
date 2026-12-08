@@ -3804,7 +3804,6 @@ L["Order again"] = "Commander à nouveau"
 L["Quick delivery"] = "Livraison rapide"
 L["Friendly Mage"] = "Mage sympathique"
 
-
 -- Eats quick wins (2.6.1)
 L["%s ordered. Open Wuber to answer."] = "%s a commandé. Ouvrez Wuber pour répondre."
 L["Wuber Eats is on."] = "Wuber Eats est activé."
@@ -3882,12 +3881,25 @@ L["Needs a Scroll of Liminal Passage off cooldown."] = "Nécessite un Parchemin 
 -- L["Hidden messages: at most 12 at once, then 2 a second. One whisper back to a public request (once an hour for each person, never in combat), and one thank-you whisper to your driver after you pay (change or switch off in Settings). Every other line waits for your click, unless you switched it on in Messages."] = "Hidden messages: at most 12 at once, then 2 a second. One whisper back to a public request (once an hour for each person, never in combat), and one thank-you whisper to your driver after you pay (change or switch off in Settings). Every other line waits for your click, unless you switched it on in Messages."
 -- L["Hidden messages go only to Wuber's own hidden channels, to your group and to your driver, your riders, your crew and your alert character, and to other Wuber players Wuber knows of or who write \"wuber\" in public chat (a hidden question whether they are driving, from login and before you use any feature, which shows them that you run Wuber and are online), and while you drive other Wuber players see your name, that you are online and driving, your price, place and map position, whether you are open, paused or busy, your faction and your Wuber version: at most 12 at once, then at most 2 a second. The only chat lines Wuber sends by itself are one whisper back to a public request (at most once an hour for each person; never in combat, in a raid, in an instance or during a ride), one thank-you whisper to your driver after a paid or free ride (which you can change or switch off in Settings; never in combat, in a raid or in an instance), and the lines you switch on in Messages; every other line waits for your own click or key press."] = "Hidden messages go only to Wuber's own hidden channels, to your group and to your driver, your riders, your crew and your alert character, and to other Wuber players Wuber knows of or who write \"wuber\" in public chat (a hidden question whether they are driving, from login and before you use any feature, which shows them that you run Wuber and are online), and while you drive other Wuber players see your name, that you are online and driving, your price, place and map position, whether you are open, paused or busy, your faction and your Wuber version: at most 12 at once, then at most 2 a second. The only chat lines Wuber sends by itself are one whisper back to a public request (at most once an hour for each person; never in combat, in a raid, in an instance or during a ride), one thank-you whisper to your driver after a paid or free ride (which you can change or switch off in Settings; never in combat, in a raid or in an instance), and the lines you switch on in Messages; every other line waits for your own click or key press."
 
+-- L["Run of %d"] = "Run of %d"
+-- L["+%s from %s. Tonight: %s · %s · %s"] = "+%s from %s. Tonight: %s · %s · %s"
+-- L["+%s from %s. Tonight: %s · %s"] = "+%s from %s. Tonight: %s · %s"
+-- L["Driver sounds"] = "Driver sounds"
+-- L["Coin chime and rising notes on every fare."] = "Coin chime and rising notes on every fare."
+-- L["All: fare chimes, rising run notes and request alerts. Fares only: coin chime and rising notes on fares. Off: silent."] = "All: fare chimes, rising run notes and request alerts. Fares only: coin chime and rising notes on fares. Off: silent."
+-- L["Fare chimes, rising notes and request alerts."] = "Fare chimes, rising notes and request alerts."
+-- L["Fares only"] = "Fares only"
+-- L["Coin chime and rising notes on fares only."] = "Coin chime and rising notes on fares only."
+-- L["No driver sounds or flashes. Toasts still show."] = "No driver sounds or flashes. Toasts still show."
 -- L["Open for a while to see what you make an hour."] = "Open for a while to see what you make an hour."
 -- L["Hollow: riders asked while closed."] = "Hollow: riders asked while closed."
 
 -- L["Last ride"] = "Last ride"
 -- L["Last ride: %d rider to go"] = "Last ride: %d rider to go"
 -- L["Last ride: %d riders to go"] = "Last ride: %d riders to go"
+-- L["%d more verified summon to %s"] = "%d more verified summon to %s"
+-- L["%d more verified summons to %s"] = "%d more verified summons to %s"
+
 -- L["Wuber Helper connected: %d drivers to check on your realm type and faction."] = "Wuber Helper connected: %d drivers to check on your realm type and faction."
 -- L["Wuber list: %d names from the Wuber Helper, loaded %s. Type /reload to load a newer one."] = "Wuber list: %d names from the Wuber Helper, loaded %s. Type /reload to load a newer one."
 -- No longer in the code (its English changed or it went away): reuse or delete.
@@ -4048,6 +4060,5 @@ L["Needs a Scroll of Liminal Passage off cooldown."] = "Nécessite un Parchemin 
 -- L["tells the price, "] = "annonce le prix, "
 -- L["the summoning spell"] = "le sort d'invocation"
 -- L["would cost "] = "coûterait "
-
 
 end

@@ -1069,6 +1069,7 @@ function T.Segmented(parent, choices, value, onChange, width, height, opts)
 	local bw = (width - 4) / math.max(1, n)
 	local ph = height - 4 -- the pill's own label size (T.Pill) and its padding of half its height each side
 	local sidePad = (type(opts) == "table" and tonumber(opts.pad)) or (ph / 2)
+	local stacked, gap = false, 4
 	local widths = {}
 	if type(opts) == "table" and opts.byLabel then
 		local need, sum = {}, 0
@@ -1084,16 +1085,25 @@ function T.Segmented(parent, choices, value, onChange, width, height, opts)
 				sum = sum + need[i]
 			end
 			if sum > width - 4 then
-				width = math.ceil(sum + 4)
-				s:SetWidth(width)
+				if opts.stackIfTight then
+					stacked = true
+					local sh = 4 + n * ph + math.max(0, n - 1) * gap
+					s:SetSize(width, sh)
+					s.bg:SetHeight(sh)
+				else
+					width = math.ceil(sum + 4)
+					s:SetWidth(width)
+				end
 			end
 		end
-		local spare = (width - 4 - sum) / math.max(1, n)
-		for i = 1, n do widths[i] = spare >= 0 and need[i] + spare or need[i] * (width - 4) / sum end
+		if not stacked then
+			local spare = (width - 4 - sum) / math.max(1, n)
+			for i = 1, n do widths[i] = spare >= 0 and need[i] + spare or need[i] * (width - 4) / sum end
+		end
 	end
 	local x = 2
 	for i, ch in ipairs(choices) do
-		local bw_i = widths[i] or bw
+		local bw_i = stacked and (width - 4) or (widths[i] or bw)
 		local b = T.Pill(s, ch.label, "ghost", bw_i, ph)
 		if sidePad ~= ph / 2 then
 			b.label:ClearAllPoints()
@@ -1104,8 +1114,12 @@ function T.Segmented(parent, choices, value, onChange, width, height, opts)
 		end
 		-- (text fit) a segment never grows into its neighbour: its box is its own width (it wraps, shrinks or reports)
 		T.Box(b.label, b, { min = bw_i, grow = false, pad = sidePad * 2 })
-		b:SetPoint("LEFT", s, "LEFT", x, 0)
-		x = x + bw_i
+		if stacked then
+			b:SetPoint("TOPLEFT", s, "TOPLEFT", 2, -(2 + (i - 1) * (ph + gap)))
+		else
+			b:SetPoint("LEFT", s, "LEFT", x, 0)
+			x = x + bw_i
+		end
 		b.value = ch.value
 		b:HookScript("OnClick", function(self)
 			if s.value == self.value then return end

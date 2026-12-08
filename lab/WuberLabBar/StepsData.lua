@@ -34,6 +34,7 @@ WuberLabBarSteps = {
 		{ k = "h", t = "Your earnings and titles" },
 		-- [05]
 		{ k = "s", n = 51, t = "Needs a second account riding. On your Warlock: finish three rides and let the rider rate each one on the Done screen. Earnings shows your average and \"from 3 rides\"." },
+		{ k = "s", n = 52, t = "On your Warlock: close a shift. The Shift complete card says how many more verified summons you need for your next title." },
 		{ k = "s", n = 53, t = "On a driver with no rides yet: Earnings shows 0g, a whole sentence under it and one caption for the hollow squares." },
 		{ k = "h", t = "Minimap button and driver tooltip" },
 		-- [06]
@@ -47,11 +48,14 @@ WuberLabBarSteps = {
 		{ k = "s", n = 72, t = "Invite two crew members. The pause line goes away and the next step on the big button is its usual big size again." },
 		{ k = "h", t = "Driving: crew on call" },
 		-- [08]
+		{ k = "s", n = 84, t = "Settings, Driving: the Always / When riders wait / Only in Wuber control sits fully inside its card, also when the window is narrow." },
 		{ k = "h", t = "Lighter art" },
 		-- [12]
 		{ k = "s", n = 121, t = "Any character: open every Wuber tab once and look at the icons and backgrounds. Nothing is a green box, nothing is blurry or cut off at the edges." },
 		{ k = "h", t = "Driving: sounds and the first fare" },
 		-- [09]
+		{ k = "s", n = 92, t = "Take two paid rides within ten minutes: a coin sound and the fare line each time, the second a note higher, and \"Run of 2\" on the small console." },
+		{ k = "s", n = 94, t = "Settings, Sounds: set Driver sounds to Off and take one more paid ride: no sound, the fare line still shows." },
 		{ k = "h", t = "Driving: the front door and YOU ARE OPEN" },
 		-- [10]
 		{ k = "s", n = 106, t = "With adverts on, wait for your advert in chat: it ends with the new line for Warlocks." },
