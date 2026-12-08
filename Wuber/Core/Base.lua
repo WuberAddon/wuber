@@ -404,8 +404,7 @@ W.DEFAULTS = {
 	coach = false,          -- true once the first-open coach marks were seen or skipped
 	autoAccept = true,      -- accept the booked driver's group invite for you (W.Try "accept")
 	autoLeave = true,       -- leave the driver's group 3 s after a paid ride
-	thankWhisper = true,    -- whisper the driver a thank-you after a paid or free ride
-	thankText = W.L["Thank you, {driver}! o/"], -- default thank-you message ({driver} = driver's name)
+	thankWhisper = true,    -- whisper the driver a thank-you after a paid or free ride (thankText filled in InitDB)
 	blockedBuild = {},      -- what the game refused, per client build: [build][cap] = true (W.Try)
 	totals = nil,           -- lifetime trip totals (W.AddTrip; built from rides on first load)
 	-- adverts in public chat (driver)
