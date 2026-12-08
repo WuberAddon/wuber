@@ -951,6 +951,7 @@ const FACT_IDS = [
   ['TAXI', 'Flight map facts (TaxiNodeGetType)', 'moment'],
   ['DOCK', 'Dock position (map, coords, zone)', 'moment'],
   ['PITCH', 'Sound test (pitch calls and ladder)', 'moment'],
+  ['LINK', 'Link test (clickable chat link and filter)', 'moment'],
 ];
 
 function readFacts(f, account, out) {

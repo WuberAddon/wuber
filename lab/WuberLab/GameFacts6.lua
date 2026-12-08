@@ -1032,7 +1032,225 @@ do
 	end
 end
 
--- seven rows in the Game facts panel, before "Show the answers"
+---------------------------------------------------------------------------
+-- 2.6.2 Link test: LINK (local [Book] link, click hooks, 5-min channel filter)
+---------------------------------------------------------------------------
+
+do
+	local LINK_DURATION = 300
+	local LT = {
+		wired = false,
+		eventsWired = false,
+		hookSetItemRef = false,
+		hookHyperlink = false,
+		hookEventReg = false,
+		gen = 0,
+		active = false,
+		last = nil,
+		filterFn = nil,
+	}
+	G.LinkTest = LT
+
+	local function isBookLink(v)
+		if secret(v) or type(v) ~= "string" then return false end
+		return v == "wuberlab:book" or v == "addon:wuberlab:book" or v:find("wuberlab:book", 1, true) ~= nil
+	end
+
+	local function updateLinkRec(rec)
+		local blockedN = #rec.blocked
+		local errN = #rec.linkErrors
+		if rec.clicked == true and rec.firedCombat >= 1 and blockedN == 0 and errN == 0 then
+			rec.proven = true
+			rec.status = "PROVEN"
+		elseif blockedN > 0 or errN > 0 then
+			rec.proven = false
+			rec.status = "REFUSED"
+		else
+			rec.proven = false
+			rec.status = "NOT RUN"
+		end
+	end
+
+	local function linkLine(rec)
+		local hooks = {}
+		if rec.hooks.setItemRef then hooks[#hooks + 1] = "SetItemRef" end
+		if rec.hooks.eventRegistry then hooks[#hooks + 1] = "EventRegistry" end
+		if rec.hooks.onHyperlinkShow then hooks[#hooks + 1] = "OnHyperlinkShow" end
+		local hookStr = #hooks > 0 and table.concat(hooks, ",") or "none"
+		return string.format(
+			"status=%s clicked=%s fired=%d/%d blocked=%d err=%d hooks=%s",
+			rec.status,
+			rec.clicked and "yes" or "no",
+			rec.firedTotal,
+			rec.firedCombat,
+			#rec.blocked,
+			#rec.linkErrors,
+			hookStr
+		)
+	end
+
+	local function onLinkClick(hookName, ...)
+		local rec = LT.last
+		if not rec or not LT.active then return end
+		for i = 1, select("#", ...) do
+			local a = select(i, ...)
+			if isBookLink(a) then
+				rec.clicked = true
+				rec.hooks[hookName] = true
+				updateLinkRec(rec)
+				G.Put("LINK", linkLine(rec), rec)
+				say("Link test: click received via " .. hookName)
+				break
+			end
+		end
+	end
+
+	local function onLinkBlocked(ev, ...)
+		local rec = LT.last
+		if not rec or not LT.active then return end
+		local a, b = ...
+		local parts = {}
+		if not secret(ev) and ev ~= nil then parts[#parts + 1] = short(ev, 40) end
+		if not secret(a) and a ~= nil then parts[#parts + 1] = short(a, 40) end
+		if not secret(b) and b ~= nil then parts[#parts + 1] = short(b, 40) end
+		if #rec.blocked < 20 then rec.blocked[#rec.blocked + 1] = table.concat(parts, " ") end
+		updateLinkRec(rec)
+		G.Put("LINK", linkLine(rec), rec)
+	end
+
+	local function wireLink()
+		LT.wired = true
+		if not LT.eventsWired then
+			LT.eventsWired = true
+			L.On("ADDON_ACTION_BLOCKED", function(...) onLinkBlocked("ADDON_ACTION_BLOCKED", ...) end)
+			L.On("ADDON_ACTION_FORBIDDEN", function(...) onLinkBlocked("ADDON_ACTION_FORBIDDEN", ...) end)
+			if type(L.signalFns) == "table" then
+				L.signalFns[#L.signalFns + 1] = function(name, info)
+					local rec = LT.last
+					if not rec or not LT.active then return end
+					if name == "lua_error" then
+						local msg = (not secret(info) and info ~= nil) and short(info, 100) or "secret"
+						if #rec.linkErrors < 20 then rec.linkErrors[#rec.linkErrors + 1] = msg end
+						updateLinkRec(rec)
+						G.Put("LINK", linkLine(rec), rec)
+					end
+				end
+			end
+		end
+		local hsf = gfn("hooksecurefunc")
+		if type(hsf) == "function" then
+			if not LT.hookSetItemRef then
+				if pcall(hsf, "SetItemRef", function(link, text) onLinkClick("setItemRef", link, text) end) then
+					LT.hookSetItemRef = true
+				end
+			end
+			if not LT.hookHyperlink then
+				if pcall(hsf, "ChatFrame_OnHyperlinkShow", function(_, link, text) onLinkClick("onHyperlinkShow", link, text) end) then
+					LT.hookHyperlink = true
+				end
+			end
+		end
+		local er = gfn("EventRegistry")
+		if not LT.hookEventReg and type(er) == "table" and type(er.RegisterCallback) == "function" then
+			if pcall(er.RegisterCallback, er, "SetItemRef", function(_, link, text) onLinkClick("eventRegistry", link, text) end, LT) then
+				LT.hookEventReg = true
+			end
+		end
+	end
+
+	local function removeChannelFilter(fn)
+		if type(fn) ~= "function" then return end
+		local rm = gfn("ChatFrame_RemoveMessageEventFilter") or tfn("ChatFrameUtil", "RemoveMessageEventFilter")
+		if type(rm) == "function" then pcall(rm, "CHAT_MSG_CHANNEL", fn) end
+	end
+
+	function G.LinkTestPress()
+		wireLink()
+		if LT.filterFn then
+			removeChannelFilter(LT.filterFn)
+			LT.filterFn = nil
+		end
+		LT.gen = LT.gen + 1
+		local gen = LT.gen
+
+		local rec = {
+			at = clock(),
+			status = "NOT RUN",
+			proven = false,
+			printed = false,
+			addonLinkPrinted = false,
+			printError = nil,
+			clicked = false,
+			hooks = { setItemRef = false, eventRegistry = false, onHyperlinkShow = false },
+			linkErrors = {},
+			blocked = {},
+			filterRegistered = false,
+			filterRemoved = false,
+			filterError = nil,
+			firedTotal = 0,
+			firedCombat = 0,
+		}
+		LT.last = rec
+		LT.active = true
+
+		local dcf = gfn("DEFAULT_CHAT_FRAME")
+		local addMsg = type(dcf) == "table" and dcf.AddMessage or nil
+		if type(addMsg) == "function" then
+			local r1, why1 = call(addMsg, dcf, "Wuber Lab link test: click |Hwuberlab:book|h[Book]|h")
+			if r1 then
+				rec.printed = true
+				if type(gfn("EventRegistry")) == "table" then
+					local r2 = call(addMsg, dcf, "Wuber Lab addon link test: click |Haddon:wuberlab:book|h[Book]|h")
+					if r2 then rec.addonLinkPrinted = true end
+				end
+			else
+				rec.printError = why1
+			end
+		else
+			rec.printError = NOCALL
+		end
+
+		local function filterFn(_, _, text, ...)
+			if LT.gen ~= gen then return false, text, ... end
+			if not secret(text) and type(text) == "string" and text:find("[Wuber]", 1, true) then
+				rec.firedTotal = rec.firedTotal + 1
+				if L.InCombat() then rec.firedCombat = rec.firedCombat + 1 end
+				updateLinkRec(rec)
+				G.Put("LINK", linkLine(rec), rec)
+				return false, text .. " [Book]", ...
+			end
+			return false, text, ...
+		end
+
+		local addFilter = gfn("ChatFrame_AddMessageEventFilter") or tfn("ChatFrameUtil", "AddMessageEventFilter")
+		local fr, fwhy = call(addFilter, "CHAT_MSG_CHANNEL", filterFn)
+		if fr then
+			rec.filterRegistered = true
+			LT.filterFn = filterFn
+		else
+			rec.filterError = fwhy
+		end
+		L.After(LINK_DURATION, function()
+			if LT.gen ~= gen then return end
+			if fr then
+				removeChannelFilter(filterFn)
+				LT.filterFn = nil
+				rec.filterRemoved = true
+			end
+			LT.active = false
+			updateLinkRec(rec)
+			G.Put("LINK", linkLine(rec), rec)
+			say("Link test: 5 min finished (" .. linkLine(rec) .. ")")
+		end)
+
+		updateLinkRec(rec)
+		G.Put("LINK", linkLine(rec), rec)
+		say("Link test: click [Book] in chat, wait for a [Wuber] advert, and fight a monster within 5 min.")
+		return rec
+	end
+end
+
+-- eight rows in the Game facts panel, before "Show the answers"
 if type(G.PANEL) == "table" then
 	local rows = {
 		{ "Layer check", "In a group with your second account. Reads UnitPhaseReason on every group member now and for 5 minutes, with the time and each member's zone. Sends nothing.", function() G.PhasePress() end },
@@ -1042,6 +1260,7 @@ if type(G.PANEL) == "table" then
 		{ "2.6.2 facts", "Any character. Reads quest log entries/headers/complete both ways, Hearthstone bind/cooldown, and hooks item tooltips for 30 s (hover your Hearthstone). Sends nothing.", function() G.Facts262Press() end },
 		{ "Flight facts", "At a flight master with the map open (and optionally on a dock/tower). Reads every taxi node type and your map position. Never flies or clicks a node.", function() G.Flight262Press() end },
 		{ "Sound test", "Any character, sound on. Checks pitch calls, plays a coin sound then 8 built-in sounds 1 s apart, and asks Rising or Not rising. Sends nothing.", function() G.SoundTestPress() end },
+		{ "Link test", "Needs a [Wuber] advert in chat. Prints a local [Book] link, checks click hooks, and for 5 min adds [Book] to [Wuber] channel lines while watching for blocks. Sends nothing.", function() G.LinkTestPress() end },
 	}
 	local at = #G.PANEL + 1
 	for i, row in ipairs(G.PANEL) do if row[1] == "Show the answers" then at = i break end end
@@ -1058,4 +1277,5 @@ for _, row in ipairs({
 	{ "TAXI", "Flight map facts (TaxiNodeGetType)", "moment", "not pressed yet (press Flight facts at a flight master)" },
 	{ "DOCK", "Dock position (map, coords, zone)", "moment", "not pressed yet (press Flight facts on a dock or tower)" },
 	{ "PITCH", "Sound test (pitch calls and ladder)", "moment", "not pressed yet (press Sound test and pick Rising or Not rising)" },
+	{ "LINK", "Link test (clickable chat link and filter)", "moment", "not pressed yet (press Link test, click [Book], fight within 5 min)" },
 }) do G.IDS[#G.IDS + 1] = row end
