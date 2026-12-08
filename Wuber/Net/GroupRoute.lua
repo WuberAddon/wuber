@@ -48,6 +48,7 @@ local FIRST_SPREAD = 30
 local guildAt, groupAt = nil, nil     -- when each route's next slot is due (nil until login)
 local loginAt, lastSoon, lastGroupSend = nil, nil, nil
 local lastGuildSoon, lastGuildSend = nil, nil
+local openKPending = false
 local kAt = {}                        -- route ("GUILD" or "GROUP") -> when our last K went there
 
 local function ready()
@@ -94,17 +95,27 @@ end
 local function sendOn(chan, route)
 	local t = now()
 	local last = kAt[route]
-	if not last or t - last >= NETK.GROUP_K_EVERY then
-		local names = DiscoveryMod.gossipNames(nil)
+	local forceK = route == "GUILD" and openKPending and BeaconsMod.beaconFor(nil) ~= nil
+	if not last or t - last >= NETK.GROUP_K_EVERY or forceK then
+		local names = {}
+		if BeaconsMod.beaconFor(nil) ~= nil then
+			local meName = DiscoveryMod.goodName(W.UnitName("player"))
+			if meName then names[1] = meName end
+		end
+		for _, n in ipairs(DiscoveryMod.gossipNames(nil)) do
+			if not (names[1] and n:find(":", 1, true)) then names[#names + 1] = n end
+		end
 		if names[1] and not names[1]:find(":", 1, true) then -- (a name with ":minutes" was seen, not heard just now)
 			while #names > 0 and #W.Encode("K", unpack(names)) > 250 do table.remove(names) end
 			if #names > 0 and W.SendRoute(chan, "K", unpack(names)) then
 				kAt[route] = t
+				if route == "GUILD" then openKPending = false end
 				return true
 			end
 			return false
 		end
 	end
+	if route == "GUILD" then openKPending = false end
 	return W.SendRoute(chan, "Q", BeaconsMod.chanFlag())
 end
 
@@ -154,6 +165,7 @@ W.Listen("SETTINGS", function(key)
 	local driving = BeaconsMod.beaconFor(nil) ~= nil or (type(W.Char) == "function" and W.Char().drive == true)
 	if not (driving and inGuild()) then return end
 	lastGuildSoon = t
+	openKPending = true
 	local soon = math.max(t + NETK.GROUP_SOON, loginAt + NETK.GROUP_FIRST)
 	if guildAt > soon or guildAt < t then guildAt = soon end
 end)

@@ -467,12 +467,12 @@ local function signature(b) -- position alone is not a change (a queue change is
 end
 
 -- Whether a request at `price` is fair: at least our price now, or a price we beaconed in
--- the last 150 s (the rider saw that one).
+-- the last 360 s (the rider saw that one, including whisper-only riders).
 function W.PriceOk(price, current)
 	price = localInt(price) or 0
 	if price >= (current or 0) then return true end
 	local at = beaconedPrices[price]
-	return at ~= nil and now() - at <= NETK.DRIVER_TTL
+	return at ~= nil and now() - at <= NETK.DRIVER_TTL_WHISPER
 end
 
 -- Whether we hear anyone else on the channel (sent as D's field 14, for the whisper
@@ -888,5 +888,5 @@ function W.SetDriving(on)
 end
 
 -- for the Net modules that load after this one (REFACTOR-MAP section 2)
-Mod.beaconFor, Mod.chanFlag, Mod.heardBeacon, Mod.heardPing, Mod.heardWhisperPing, Mod.impl = beaconFor, chanFlag, heardBeacon, heardPing, heardWhisperPing, impl
+Mod.beaconFor, Mod.chanFlag, Mod.driverTTL, Mod.heardBeacon, Mod.heardPing, Mod.heardWhisperPing, Mod.impl = beaconFor, chanFlag, driverTTL, heardBeacon, heardPing, heardWhisperPing, impl
 Mod.tickBeacon, Mod.whisperBeacon = tickBeacon, whisperBeacon

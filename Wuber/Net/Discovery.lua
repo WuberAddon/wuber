@@ -788,7 +788,7 @@ function W.IsKeptKnown(key)
 	return false
 end
 
-local function heardGossip(key, f)
+local function heardGossip(key, f, allowSelf)
 	local t, me = now(), myKey()
 	local cap = W.IsCreator(me) and NETK.UNCONFIRMED_FOUNDER or NETK.UNCONFIRMED_MAX
 	local n = 0
@@ -813,8 +813,8 @@ local function heardGossip(key, f)
 		local name = goodName(raw)
 		local k = name and W.Key(name)
 		local rej = k and fb.rejected[k]
-		if k and k ~= me and k ~= key and not known[k] and not W.CREATOR[k] and not fb.unconfirmed[k]
-			and not W.IsHidden(k) and not (rej and t - rej < NETK.GOSSIP_FRESH) and n < cap then
+		if k and k ~= me and (allowSelf or k ~= key) and not known[k] and not (W.CREATOR[k] and not (allowSelf and k == key))
+			and not fb.unconfirmed[k] and not W.IsHidden(k) and not (rej and t - rej < NETK.GOSSIP_FRESH) and n < cap then
 			fb.unconfirmed[k] = { key = k, name = name, at = t, from = key, tries = 0, age = age or 0 }
 			n, added = n + 1, added + 1
 		end
@@ -935,7 +935,7 @@ local function tickWhisper()
 		W.WhisperRound("confirm")
 	end
 	local pingAt, since = fb.pingAt, fb.joinedAt
-	if pingAt and since and pingAt >= since and round.silentPingAt ~= pingAt
+	if pingAt and since and pingAt >= since and not round.silentPingAt
 		and t - pingAt >= NETK.SILENT_AFTER and W.OnNetwork()
 		and not (fb.chanOthersAt and fb.chanOthersAt >= since)
 		and not (W.DriverBeacon and W.DriverBeacon()) then
