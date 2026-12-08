@@ -847,14 +847,15 @@ D.screens.earnings = function(parent)
 		local avg, rcount = dr("RatingSummary")
 		avg, rcount = N(avg), N(rcount) or 0
 		if avg and rcount >= 3 then
-			s.rating:SetText(W.Lf("%.1f from %d rides", avg, rcount))
+			s.rating:SetText(W.Plural(rcount, "%2$s from %1$d ride", "%2$s from %1$d rides", W.Locale.Decimal(("%.1f"):format(avg))))
 			s.rating:Show()
 		else
 			s.rating:SetText("")
 			s.rating:Hide()
 		end
 		setShown(dash.chartBox, isAdv)
-		dash:SetHeight(isAdv and s.dashFullH or 144)
+		local simpleH = s.rating:IsShown() and (130 + math.max(12, math.ceil(N(s.rating:GetStringHeight()) or 12)) + 14) or 144
+		dash:SetHeight(isAdv and s.dashFullH or simpleH)
 		if isAdv then paintChart(s) end
 		-- (2.3) unfolded: the numbers stay left, the patterns go right (the heatmap,
 		-- its chips, this shift's fair split, the rainchecks), 324 wide in the side pane

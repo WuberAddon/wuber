@@ -141,7 +141,80 @@ test("05a: Earnings shows rating line only when >= 3 ratings", function()
 	e.update()
 	w:advance(1)
 	eq(e.rating:IsShown(), true, "at 3 ratings: rating line shown")
-	eq(e.rating:GetText(), W.Lf("%.1f from %d rides", 4.7, 3), "rating line shows formatted average and count")
+	eq(e.rating:GetText(), W.Plural(3, "%2$s from %1$d ride", "%2$s from %1$d rides", W.Locale.Decimal("4.7")), "rating line shows formatted average and count")
+
+	T.clean(w)
+end)
+
+test("05a: Earnings rating uses W.Locale.Decimal and W.Plural (one/few/many)", function()
+	local w = T.newWorld()
+	local a, W = newDriver(w)
+	local DR = W.Drive
+
+	DR.LogRating("d1", "A", 5)
+	DR.LogRating("d2", "B", 4)
+	DR.LogRating("d3", "C", 5) -- avg 4.7, count 3
+
+	T.openDrive(a)
+	W.UI.ShowDrive("earnings")
+	w:advance(1)
+	local e = W.UI.drive.screens.earnings
+
+	-- Comma-decimal locale (deDE)
+	W.Locale.Use("deDE", function(L)
+		L["%2$s from %1$d ride"] = "%2$s aus %1$d Fahrt"
+		L["%2$s from %1$d rides"] = "%2$s aus %1$d Fahrten"
+	end)
+	e.update()
+	eq(e.rating:GetText(), "4,7 aus 3 Fahrten", "deDE uses comma decimal and plural")
+
+	-- Russian plural forms: 3 = few, 5 = many, 21 = one
+	W.Locale.Use("ruRU", function(L)
+		L["%2$s from %1$d ride"] = "%2$s за %1$d поездку"
+		L["plural few: %2$s from %1$d rides"] = "%2$s за %1$d поездки"
+		L["%2$s from %1$d rides"] = "%2$s за %1$d поездок"
+	end)
+	e.update()
+	eq(e.rating:GetText(), "4,7 за 3 поездки", "ruRU count 3 uses plural few and comma decimal")
+
+	DR.LogRating("d4", "D", 5)
+	DR.LogRating("d5", "E", 5) -- 5,4,5,5,5 -> 24/5 = 4.8, count 5 (many)
+	e.update()
+	eq(e.rating:GetText(), "4,8 за 5 поездок", "ruRU count 5 uses plural many")
+
+	for i = 6, 21 do
+		DR.LogRating("d" .. i, "R" .. i, 5)
+	end -- count 21 (one)
+	e.update()
+	local avg21 = DR.RatingSummary()
+	eq(e.rating:GetText(), W.Locale.Decimal(("%.1f"):format(avg21)) .. " за 21 поездку", "ruRU count 21 uses plural one")
+
+	W.Locale.Use("enUS")
+	T.clean(w)
+end)
+
+test("05a: Earnings Simple mode grows dash height when rating line is shown", function()
+	local w = T.newWorld()
+	local a, W = newDriver(w)
+	local DR = W.Drive
+
+	W.SetAdvanced(false)
+	eq(W.Advanced(), false, "Simple mode active")
+
+	T.openDrive(a)
+	W.UI.ShowDrive("earnings")
+	w:advance(1)
+	local e = W.UI.drive.screens.earnings
+	eq(e.rating:IsShown(), false, "hidden under 3 ratings")
+	eq(e.dash:GetHeight(), 144, "Simple mode dash height is 144 when rating hidden")
+
+	DR.LogRating("s1", "A", 5)
+	DR.LogRating("s2", "B", 4)
+	DR.LogRating("s3", "C", 5)
+	e.update()
+	w:advance(1)
+	eq(e.rating:IsShown(), true, "shown at 3 ratings")
+	ok(e.dash:GetHeight() >= 154, "Simple mode dash height grows for bottom padding when rating shown (got " .. tostring(e.dash:GetHeight()) .. ")")
 
 	T.clean(w)
 end)
