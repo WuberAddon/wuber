@@ -28,6 +28,7 @@ WuberLabBarSteps = {
 		{ k = "s", n = 44, t = "Take a ride and pay: a few seconds later Wuber leaves the driver's group for you. Only if you can: join a friend's group first; after paying, Wuber does NOT leave it." },
 		{ k = "h", t = "Your earnings and titles" },
 		-- [05]
+		{ k = "s", n = 51, t = "Needs a second account riding. On your Warlock: finish three rides and let the rider rate each one on the Done screen. Earnings shows your average and \"from 3 rides\"." },
 		{ k = "h", t = "Minimap button and driver tooltip" },
 		-- [06]
 		{ k = "s", n = 61, t = "Any character, Wuber window closed, with at least one driver open: hover the minimap button. It names how many are open and the two best places for you." },
@@ -35,6 +36,8 @@ WuberLabBarSteps = {
 		{ k = "s", n = 63, t = "Needs a second account driving. Book a ride and close the Wuber window. When the portal is up, the minimap button pulses magenta (or shows the mark the maintainer chose). Open the window: it stops." },
 		{ k = "h", t = "Driving: a smaller pause line" },
 		-- [07]
+		{ k = "s", n = 71, t = "As a Warlock with fewer than two crew in your group: click \"I need clickers\" on the Clickers tab. The big button says \"Paused: crew not complete\" in a smaller line, and the line under it tells you to invite your crew." },
+		{ k = "s", n = 72, t = "Invite two crew members. The pause line goes away and the next step on the big button is its usual big size again." },
 		{ k = "h", t = "Driving: crew on call" },
 		-- [08]
 		{ k = "h", t = "Lighter art" },
