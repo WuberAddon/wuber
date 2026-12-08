@@ -1374,7 +1374,7 @@ local function buildDriving2(drive, dy)
 	local b0 = btn()
 	local os0 = b0.shown == false and "wuber" or (b0.keepClosed == true and "always" or "waiting")
 	orow, dy = row(drive, dy, W.L["Big button on screen"], "", showTip .. " " .. keepTip, 84)
-	local oseg = Mod.segmented(orow, {
+	local oseg = T.Segmented(orow, {
 		{ value = "always", label = W.L["Always"], tip = showTip .. " " .. keepTip },
 		{ value = "waiting", label = W.L["When riders wait"], tip = showTip },
 		{ value = "wuber", label = W.L["Only in Wuber"], tip = W.L["Hidden when Wuber is closed."] },
@@ -1390,7 +1390,9 @@ local function buildDriving2(drive, dy)
 			b.shown = false
 		end
 		btnChanged()
-	end, INNER - 16, 30, { byLabel = true })
+	end, INNER - 16, 30, { byLabel = true, pad = 3, stackIfTight = true })
+	local oh = N(oseg:GetHeight()) or 30
+	if oh > 30 then dy = dy + grow(orow, oh - 30) end
 	oseg:SetPoint("BOTTOMLEFT", orow, "BOTTOMLEFT", 8, 12)
 	st.controls["drive.onScreen"] = oseg
 
