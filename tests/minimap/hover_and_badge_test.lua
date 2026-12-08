@@ -102,21 +102,25 @@ test("minimap hover: Warlock not driving sees riders looking for a ride; driving
 
 	-- Not driving, 0 riders looking
 	local linesNone = hover(d, b)
-	ok(not hasLine(linesNone, "looking for a ride"), "no busy hint when nobody is looking")
+	ok(not hasLine(linesNone, "asked for a summon") and not hasLine(linesNone, "checked for drivers"), "no busy hint when nobody is looking")
 	leave(b)
 
-	-- Not driving, 2 riders looking
+	-- Not driving, 2 riders asking and 3 checking
 	d.W.BusyZones.Heard("Bob", "Orgrimmar")
 	d.W.BusyZones.Heard("Sue", "Undercity")
+	d.W.BusyZones.Heard("Tim")
+	d.W.BusyZones.Heard("Ann")
+	d.W.BusyZones.Heard("Cal")
 	local linesTwo = hover(d, b)
-	ok(hasLine(linesTwo, "2 riders looking for a ride"), "busy hint count shown for Warlock not driving")
+	ok(hasLine(linesTwo, "2 riders asked for a summon in the last 10 minutes"), "busy asking count shown for Warlock not driving")
+	ok(hasLine(linesTwo, "3 Wuber players checked for drivers"), "busy checking count shown for Warlock not driving")
 	leave(b)
 
 	-- Driving (open): no busy hint count
 	d.W.Drive.SetOpen(true)
 	w:advance(0.5)
 	local linesDriving = hover(d, b)
-	ok(not hasLine(linesDriving, "looking for a ride"), "no busy hint count while driving")
+	ok(not hasLine(linesDriving, "asked for a summon") and not hasLine(linesDriving, "checked for drivers"), "no busy hint count while driving")
 	leave(b)
 
 	T.clean(w)

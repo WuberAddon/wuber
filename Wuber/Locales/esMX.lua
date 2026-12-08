@@ -3923,6 +3923,15 @@ L["Needs a Scroll of Liminal Passage off cooldown."] = "Necesita un Pergamino de
 -- L["%s asked for a summon"] = "%s asked for a summon"
 -- L["Wuber Helper connected: %d drivers to check on your realm type and faction."] = "Wuber Helper connected: %d drivers to check on your realm type and faction."
 -- L["Wuber list: %d names from the Wuber Helper, loaded %s. Type /reload to load a newer one."] = "Wuber list: %d names from the Wuber Helper, loaded %s. Type /reload to load a newer one."
+-- 2.6.2 step 16: busy count (asking vs checking)
+L["%d rider asked for a summon in the last 10 minutes"] = "%d pasajero pidió invocación en los últimos 10 minutos"
+L["%d riders asked for a summon in the last 10 minutes"] = "%d pasajeros pidieron invocación en los últimos 10 minutos"
+L["%d+ riders asked for a summon in the last 10 minutes"] = "%d+ pasajeros pidieron invocación en los últimos 10 minutos"
+L["%d Wuber player checked for drivers"] = "%d jugador de Wuber buscó conductores"
+L["%d Wuber players checked for drivers"] = "%d jugadores de Wuber buscaron conductores"
+L["%d+ Wuber players checked for drivers"] = "%d+ jugadores de Wuber buscaron conductores"
+
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (aún no hay suficiente gente allí para hacer clic en el portal)."
 -- L[" (where you stand)"] = " (donde estás)"
@@ -4083,5 +4092,6 @@ L["Needs a Scroll of Liminal Passage off cooldown."] = "Necesita un Pergamino de
 -- L["tells the price, "] = "dice el precio, "
 -- L["the summoning spell"] = "el hechizo de invocación"
 -- L["would cost "] = "costaría "
+
 
 end
