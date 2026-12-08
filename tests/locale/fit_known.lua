@@ -44,7 +44,6 @@ return {
 			["earnings/unfolded | Earnings.lua:667(Tokens.lua) label | cut"] = "cut: cut short ('...') ('Команда')",
 			["earnings_empty/folded | Earnings.lua:667(Tokens.lua) label | cut"] = "cut: cut short ('...') ('Команда')",
 			["earnings_empty/unfolded | Earnings.lua:667(Tokens.lua) label | cut"] = "cut: cut short ('...') ('Команда')",
-			["earnings_heatmap/folded | Earnings.lua:1095(Tokens.lua) days.# | clipped"] = "clipped: cut by its view Screens.lua:185(Forms.lua) Frame (top by 2) ('Пт')",
 			["earnings_heatmap/unfolded | Earnings.lua:667(Tokens.lua) label | cut"] = "cut: cut short ('...') ('Команда')",
 			["earnings_tips/unfolded | Earnings.lua:667(Tokens.lua) label | cut"] = "cut: cut short ('...') ('Команда')",
 			["login_drive/folded | Build.lua:774(Tokens.lua) sub | cut"] = "cut: cut short ('...') ('Здесь появятся ~')",

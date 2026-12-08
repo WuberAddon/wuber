@@ -675,17 +675,17 @@ D.screens.earnings = function(parent)
 	s.per:SetPoint("TOPLEFT", dash, "TOPLEFT", 14, -48)
 	s.per:SetWidth(160)
 	s.perSub = T.Text(dash, "sub", "muted", "LEFT", "regular")
-	s.perSub:SetPoint("TOPLEFT", dash, "TOPLEFT", 15, -94)
+	s.perSub:SetPoint("TOPLEFT", dash, "TOPLEFT", 15, -98)
 	s.perSub:SetWidth(INNER - 30)
 	s.stats = T.Text(dash, "caption", "white", "LEFT", "medium")
-	s.stats:SetPoint("TOPLEFT", dash, "TOPLEFT", 15, -114)
+	s.stats:SetPoint("TOPLEFT", dash, "TOPLEFT", 15, -118)
 	s.stats:SetWidth(INNER - 30)
 	s.rating = T.Text(dash, "caption", "gold", "LEFT", "medium")
-	s.rating:SetPoint("TOPLEFT", dash, "TOPLEFT", 15, -130)
+	s.rating:SetPoint("TOPLEFT", dash, "TOPLEFT", 15, -134)
 	s.rating:SetWidth(INNER - 30)
 	s.rating:Hide()
 	s.statsHit = CreateFrame("Frame", nil, dash)
-	s.statsHit:SetPoint("TOPLEFT", dash, "TOPLEFT", 15, -112)
+	s.statsHit:SetPoint("TOPLEFT", dash, "TOPLEFT", 15, -116)
 	s.statsHit:SetSize(INNER - 30, 18)
 	s.statsHit:EnableMouse(true)
 	T.Tip(s.statsHit, function() return s.stats:GetText() end, function()
@@ -841,8 +841,25 @@ D.screens.earnings = function(parent)
 		T.SetFont(s.per, figureSize(figure), "bold")
 		s.per:SetText(figure)
 		s.per:SetTextColor(T.RGB(per and "gold" or "off"))
-		s.perSub:SetText(per and ((per >= target) and W.Lf("an hour · above your %s target", gph(target))
-			or W.Lf("an hour · target %s", gph(target))) or W.L["Open for a while to see what you make an hour."])
+		local subText = per and ((per >= target) and W.Lf("an hour · above your %s target", gph(target))
+			or W.Lf("an hour · target %s", gph(target))) or W.L["Open for a while to see what you make an hour."]
+		s.perSub:SetText(subText)
+		local subW = math.max(T.MeasureText(subText, "sub", "regular"), N((T.FitWidth(s.perSub, subText))) or 0) * 1.08
+		local subMore = 0
+		if subW > INNER - 30 then
+			D.WrapLines(s.perSub, 2)
+			subMore = T.DrawnSize("sub") + T.Spacing("sub")
+		else
+			T.Lines(s.perSub, 1)
+			s.perSub.wuberWrapped = nil
+			if s.perSub.SetWordWrap then pcall(s.perSub.SetWordWrap, s.perSub, false) end
+		end
+		s.stats:ClearAllPoints()
+		s.stats:SetPoint("TOPLEFT", dash, "TOPLEFT", 15, -(118 + subMore))
+		s.statsHit:ClearAllPoints()
+		s.statsHit:SetPoint("TOPLEFT", dash, "TOPLEFT", 15, -(116 + subMore))
+		s.rating:ClearAllPoints()
+		s.rating:SetPoint("TOPLEFT", dash, "TOPLEFT", 15, -(134 + subMore))
 		s.stats:SetText(W.Plural(N(tot.rides) or 0, "%d ride", "%d rides") .. " · " .. T.Code("gold") .. earned(copper) .. "|r · " .. W.Lf("%s open", hoursText(open)))
 		local avg, rcount = dr("RatingSummary")
 		avg, rcount = N(avg), N(rcount) or 0
@@ -854,7 +871,7 @@ D.screens.earnings = function(parent)
 			s.rating:Hide()
 		end
 		setShown(dash.chartBox, isAdv)
-		local simpleH = s.rating:IsShown() and (130 + math.max(12, math.ceil(N(s.rating:GetStringHeight()) or 12)) + 14) or 144
+		local simpleH = s.rating:IsShown() and (134 + subMore + math.max(12, math.ceil(N(s.rating:GetStringHeight()) or 12)) + 14) or (148 + subMore)
 		dash:SetHeight(isAdv and s.dashFullH or simpleH)
 		if isAdv then paintChart(s) end
 		-- (2.3) unfolded: the numbers stay left, the patterns go right (the heatmap,
@@ -1176,10 +1193,12 @@ function D.BuildHeatmap(parent, w)
 	hm.key:SetPoint("BOTTOMRIGHT", hm, "BOTTOMRIGHT", -14, 12)
 	hm.hollow = T.Text(hm, "caption", "muted", "LEFT", "regular")
 	hm.hollow:SetPoint("BOTTOMLEFT", hm, "BOTTOMLEFT", 14, 12)
-	hm.hollow:SetWidth(w - 28 - hm.key.keyW - 8)
-	hm.hollow:SetText(W.L["Hollow: riders asked while closed."])
+	local hollowW = w - 28 - hm.key.keyW - 8
+	local hollowText = W.L["Hollow: riders asked while closed."]
+	hm.hollow:SetWidth(hollowW)
+	hm.hollow:SetText(hollowText)
 	local hmore = 0
-	if T.CutOneLine(hm.hollow) then
+	if math.max(T.MeasureText(hollowText, "caption", "regular"), N((T.FitWidth(hm.hollow, hollowText))) or 0) * 1.15 > hollowW then
 		D.WrapLines(hm.hollow, 2)
 		hmore = T.DrawnSize("caption") + T.Spacing("caption")
 	end
