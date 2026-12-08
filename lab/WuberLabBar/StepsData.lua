@@ -74,6 +74,9 @@ WuberLabBarSteps = {
 		{ k = "h", t = "Driving: short summon reply" },
 		-- [15]
 		{ k = "s", n = 151, t = "A Warlock driver in Undercity with auto-reply on: from a second character, whisper \"wtb summon undercity\". The reply says you are in Undercity and asks for \"summon UC\". Whisper back \"summon uc\": the request arrives." },
+		{ k = "h", t = "Finding drivers across layers" },
+		-- [17]
+		{ k = "s", n = 171, t = "Two accounts on DIFFERENT layers (the layer test at the top of Steps): A opens a shift; B logs in as a rider with the Wuber window closed. Within about 2 minutes B's minimap button counts A, and A shows on B's Ride page." },
 		{ k = "h", t = "End" },
 		{ k = "s", n = 990, t = "Click \"End test\", then log out normally (not Alt-F4) so the game saves the Lab report." },
 		{ k = "t", t = "Then say \"done\", or \"ship it\" if everything passed. Anything wrong: take a screenshot and say which step." },

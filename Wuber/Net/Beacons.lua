@@ -6,7 +6,7 @@
 --   W.Prominence, CX.ping, W.Ping, W.provider, W.engine, W.DriverImpl, W.SetEngine,
 --   W.SetLocalDriver, W.Provider, W.DriverBeacon, W.BeaconFor, W.PriceOk, W.RealmHere,
 --   W.CleanRealm, CX.isolated, CX.beacon, CX.found, W.SendBeacon, W.RiderBooked,
---   W.SetDriving, NETK.{RIDER_KEEP,PUSH_MAX,REPLY_QUIET,REPLY_CAP,STAGGER_MAX,BOOKED_FOR}
+--   W.SetDriving, NETK.{RIDER_KEEP,PUSH_MAX,REPLY_QUIET,REPLY_CAP,STAGGER_MAX,BOOKED_FOR,DRIVER_TTL_WHISPER}
 -- Internals: beaconFor, chanFlag, dangerLevel, heardBeacon, heardPing, heardWhisperPing, impl, tickBeacon,
 --   tickPass (the passphrase flag to whisper riders riding with us), whisperBeacon; hook slots noteOnline (set by Net.Favourites), noteDirectory (Net.Discovery),
 --   noteWire (our D field 23, the driver's note) and noteHeard (field 23 of a heard D), both set by Net.DriverList; noteFull (set here: the note was left out, D too long),
@@ -36,17 +36,23 @@ local plain, str, num = W.Plain, W.Str, W.Num
 
 W.hiddenDrivers = W.hiddenDrivers or {} -- beacons of hidden drivers (shown again at once if unhidden)
 
--- Drops drivers not heard from for 150 s. Fires "DRIVERS" if any went.
+NETK.DRIVER_TTL_WHISPER = 360 -- whisper/guild/group drivers stay listed past one closed-window round (300 s) plus jitter
+
+local function driverTTL(d)
+	return (d and d.via == "WHISPER") and NETK.DRIVER_TTL_WHISPER or NETK.DRIVER_TTL
+end
+
+-- Drops drivers not heard from for 150 s (360 s when last heard by whisper). Fires "DRIVERS" if any went.
 function W.ExpireDrivers()
 	local t, gone = now(), false
 	for key, d in pairs(W.drivers) do
-		if t - (d.heard or 0) > NETK.DRIVER_TTL then
+		if t - (d.heard or 0) > driverTTL(d) then
 			W.drivers[key] = nil
 			gone = true
 		end
 	end
 	for key, d in pairs(W.hiddenDrivers) do
-		if t - (d.heard or 0) > NETK.DRIVER_TTL then W.hiddenDrivers[key] = nil end
+		if t - (d.heard or 0) > driverTTL(d) then W.hiddenDrivers[key] = nil end
 	end
 	if gone then W.Fire("DRIVERS") end
 	return gone
@@ -284,6 +290,7 @@ local function channelPing()
 	if not netRecent then
 		local emblemOff = W.EmblemFlag and W.EmblemFlag() -- 2.3.2: field 2 "0" (a hidden Pioneer emblem)
 		if emblemOff then W.SendChannel("Q", "", emblemOff) else W.SendChannel("Q") end
+		fb.pingAt = t
 	end
 	if not commRecent then CX.ping(t) end
 	return true
