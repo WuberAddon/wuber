@@ -1004,7 +1004,6 @@ L["Leave combat first"] = "请先脱离战斗"
 L["Put the fare in the trade window and click Trade"] = "在交易窗口放入车费并点击交易"
 L["Click Accept on the invite window"] = "点击邀请窗口上的接受"
 L["Click Accept on the summon window"] = "点击召唤窗口上的接受"
-L["Leave combat first."] = "请先脱离战斗。"
 L["Click Accept on the game's summon box."] = "点击游戏召唤框上的接受。"
 
 -- UI/Rider/Done.lua

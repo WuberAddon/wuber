@@ -1006,7 +1006,6 @@ L["Leave combat first"] = "Sal primero del combate"
 L["Put the fare in the trade window and click Trade"] = "Pon la tarifa en la ventana de intercambio y haz clic en Comerciar"
 L["Click Accept on the invite window"] = "Haz clic en Aceptar en la ventana de invitación"
 L["Click Accept on the summon window"] = "Haz clic en Aceptar en la ventana de invocación"
-L["Leave combat first."] = "Sal primero del combate."
 L["Click Accept on the game's summon box."] = "Haz clic en Aceptar en el cuadro de invocación del juego."
 
 -- UI/Rider/Done.lua

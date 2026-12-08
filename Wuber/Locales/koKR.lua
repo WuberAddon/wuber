@@ -1004,7 +1004,6 @@ L["Leave combat first"] = "먼저 전투에서 벗어나세요"
 L["Put the fare in the trade window and click Trade"] = "거래창에 요금을 넣고 거래를 클릭하세요"
 L["Click Accept on the invite window"] = "초대 창에서 수락을 클릭하세요"
 L["Click Accept on the summon window"] = "소환 창에서 수락을 클릭하세요"
-L["Leave combat first."] = "먼저 전투에서 벗어나세요."
 L["Click Accept on the game's summon box."] = "게임의 소환 창에서 수락을 클릭하세요."
 
 -- UI/Rider/Done.lua
