@@ -3855,6 +3855,8 @@ L["Hop with Scroll (%s)"] = "두루마리로 이동 (%s)"
 L["Needs both of you resting in an inn or city."] = "두 사람 모두 여관이나 대도시에서 휴식 중이어야 합니다."
 L["Needs a Scroll of Liminal Passage off cooldown."] = "재사용 대기시간이 아닌 경계 이동의 두루마리가 필요합니다."
 
+-- L["%2$s from %1$d ride"] = "%2$s from %1$d ride"
+-- L["%2$s from %1$d rides"] = "%2$s from %1$d rides"
 -- L["Leave the driver's group after I pay"] = "Leave the driver's group after I pay"
 -- L["A few seconds after your payment has gone through."] = "A few seconds after your payment has gone through."
 -- L["Leaves the driver's group for you."] = "Leaves the driver's group for you."
@@ -4023,5 +4025,6 @@ L["Needs a Scroll of Liminal Passage off cooldown."] = "재사용 대기시간�
 -- L["tells the price, "] = "가격을 알리는 중, "
 -- L["the summoning spell"] = "소환 주문"
 -- L["would cost "] = "예상 요금 "
+
 
 end
