@@ -20,6 +20,7 @@
 # A changed Wuber/ Lua file is also read by tools/unwrap-check.py --lost-only (Python: python, or PYTHON): a text origin/main shows
 #   through W.L["..."] that the branch writes as a plain string again fails (a merge that took an older copy of a file).
 # What runs (at most QC_JOBS = 8 processes at once; Lua 5.1 only, never LuaJIT: the maintainer has not approved a LuaJIT trial):
+#   (QC_JOBS may be at most 12: tools/pr-checks.sh asks for 12 without the game when 20 GB or more are free, tools/cpu-friendly.sh)
 #   1. tools/check.lua and the cheap whole-repo tests (TOC files, HAVE_UI, TOC order, headers, Media, metadata ...), as before;
 #   2. every test the coverage map says ran code of a changed Wuber/ file (tests/run.lua --names=<file>, in balanced chunks of at most
 #      about QC_CHUNK_SECS (default 240) estimated seconds each, so a version bump (Core/Base.lua or the TOC: every test, about
@@ -57,7 +58,8 @@ done
 LUA="${WUBER_LUA:-${LUA:-lua5.1}}"
 export WUBER_LAB_DIR="${WUBER_LAB_DIR:-$(cd "$(dirname "$0")/.." && pwd)/lab/WuberLab}"
 JOBS="${QC_JOBS:-8}"
-[ "$JOBS" -gt 8 ] && JOBS=8
+case "$JOBS" in ''|*[!0-9]*|0) JOBS=8 ;; esac
+[ "$JOBS" -gt 12 ] && JOBS=12
 CACHE="${QC_CACHE:-${TMPDIR:-/tmp}/wuber-qc-cache}"
 cd "$dir" || { echo "quick-check: FAIL: no such directory $dir"; exit 1; }
 tmp="tests/out/quick-check"

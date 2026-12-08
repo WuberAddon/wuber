@@ -68,6 +68,22 @@ friendly_jobs() {
   fi
   echo "$want"
 }
+# friendly_free_gb: free memory in whole GB (WUBER_FREE_GB overrides; /proc/meminfo MemAvailable, else MemFree; 0 when unknown)
+friendly_free_gb() {
+  local g="${WUBER_FREE_GB:-}" kb
+  if ! [[ "$g" =~ ^[0-9]+$ ]]; then
+    kb=$(awk '/^MemAvailable:/ { print $2; f = 1; exit } /^MemFree:/ { m = $2 } END { if (!f && m != "") print m }' /proc/meminfo 2>/dev/null | head -n 1)
+    [[ "$kb" =~ ^[0-9]+$ ]] && g=$(( kb / 1048576 )) || g=0
+  fi
+  echo "$g"
+}
+# friendly_qc_jobs: the process count for tools/quick-check.sh in the light full gate: 12 without the game when 20 GB or more are free
+# (the PC's rule for heavy processes), else 8 (quick-check's own default, also while the game runs, as before). A version bump
+# selects every test, plain and guarded (about 11,000 test runs): on 8 processes that took about 26 minutes, so the extra 4 bring
+# it near a normal full run.
+friendly_qc_jobs() {
+  if ! friendly_wow && [ "$(friendly_free_gb)" -ge 20 ]; then echo 12; else echo 8; fi
+}
 friendly_beside() {
   friendly_wow || return 0
   [ "$(friendly_cores)" -ge 6 ]
