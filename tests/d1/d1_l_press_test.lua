@@ -290,7 +290,7 @@ end)
 local function walk(f, fn, seen)
 	if seen[f] then return end
 	seen[f] = true
-	fn(f)
+	if fn(f) == false then return end
 	if f.GetChildren then
 		for _, ch in ipairs({ f:GetChildren() }) do walk(ch, fn, seen) end
 	end
@@ -318,8 +318,11 @@ local function off(f)
 	return f.IsEnabled and f:IsEnabled() == false
 end
 -- the shown, mouse-enabled things with a click script under root, in a stable order
-local function pressables(root, into, known, pill)
+local function pressables(root, into, known, pill, c)
+	local st = c and c.W and c.W.UI and c.W.UI.settings
+	local content = st and st.clip and st.clip:IsShown() and st.content
 	walk(root, function(f)
+		if content and f:GetParent() == content and f.page and st.sec and f.page ~= st.sec then return false end
 		-- #130: the live ride pill (ph.island in UI/Phone.lua) has no T.Press yet; it is pressed by tests/d1/d1_island_press_test.lua (pending).
 		-- Leave out this one control, found by the frame itself, not by its source line (that moves whenever Phone.lua grows);
 		-- remove this line when #130 is fixed.
@@ -376,7 +379,7 @@ local function tour(w, c, steps, site)
 		local ph = c.W.UI.state and c.W.UI.state.phone
 		local pill = ph and ph.island
 		ok(pill ~= nil, "the live ride pill (#130, the one control left out) is found")
-		pressables(root, list, known, pill)
+		pressables(root, list, known, pill, c)
 		-- the press: mouse down, then the mouse leaves (no click)
 		for _, e in ipairs(list) do
 			local f = e.f

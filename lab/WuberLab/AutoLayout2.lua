@@ -568,6 +568,39 @@ do
 			end,
 			hide = function() putAway(L.W()) end })
 	end
+	for _, v in ipairs({
+		{ "home_eats_off", "Rider home, nobody online: Wuber Eats card off", { state = "off" } },
+		{ "home_eats_unavail", "Rider home, nobody online: Wuber Eats card unavailable (longest reason)", { state = "unavailable", reason = "addon" } },
+		{ "home_eats_mage", "Rider home, nobody online: Wuber Eats card on (Mage)", { state = "on", mage = true, mages = { MAGES[1] } } },
+		{ "home_eats_on", "Rider home, nobody online: Wuber Eats card on (not Mage)", { state = "on", mage = false, mages = { MAGES[1] } } },
+	}) do
+		local id, o = v[1], v[3]
+		screen({ id = id, side = "rider", unfold = true, declares = KIT.NO_UNFOLD, title = v[2],
+			need = gate("Wuber Eats card (W.Eats, the tour's home_empty)", function(W)
+				return type(W.Eats) == "table" and haveTour("home_empty")
+			end),
+			run = function(w, view)
+				local Eats = w.Eats
+				if shotStub(w.db, "eatsCard", true) == false then return "no shot stub (L.PhotoKit)" end
+				shotStub(w.db, "eatsOff", o.state == "off")
+				shotStub(Eats, "CardState", function() return o.state end)
+				if o.state == "unavailable" then
+					shotStub(Eats, "State", function() return "unavailable", o.reason or "addon" end)
+				end
+				shotStub(Eats, "IsOn", function() return o.state == "on" end)
+				shotStub(Eats, "Couriers", function() return o.mages or {} end)
+				shotStub(Eats, "IsMage", function() return o.mage == true end)
+				shotStub(Eats, "SignedUp", function() return o.mage == true end)
+				shotStub(Eats, "SilentText", function() return nil end)
+				shotStub(Eats, "MyOrder", function() return nil end)
+				local r = runOf("home_empty")(w, view)
+				if r ~= true then return r end
+				if w.UI.RefreshNow then w.UI.RefreshNow() end
+				return true
+			end,
+			wait = (timing("home_empty")), maxWait = select(2, timing("home_empty")),
+			ready = hookIf("home_empty", "ready"), post = hookIf("home_empty", "post"), afterShot = hookIf("home_empty", "afterShot") })
+	end
 end
 
 ---------------------------------------------------------------------------

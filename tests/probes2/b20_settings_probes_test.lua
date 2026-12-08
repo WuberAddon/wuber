@@ -29,6 +29,7 @@ local META = {
 		{ key = "drive.resetPos", label = "Lock the big button", sec = "driving", adv = true },
 		{ key = "drive.bellForget", label = "Alert character", sec = "driving", adv = true },
 		{ key = "nameplates", label = "Turn on friendly nameplates", sec = "sound", adv = false },
+		{ key = "driverSounds", label = "Driver sounds", sec = "sound", adv = false },
 		{ key = "resetPos", label = "Window size", sec = "window", adv = false },
 		{ key = "check", label = "Check my game", sec = "window", adv = false },
 		{ key = "foldReset", label = "Wide pages", sec = "window", adv = true },
@@ -637,9 +638,20 @@ test("probes2 b20 Settings Actions: Simple and Advanced action buttons and unfol
 	w:advance(0.4)
 	eq(W.db.thankText, "Thank you, {driver}! o/", "clicking Thank-you Reset restored default message")
 
-	-- Sound (Simple): Turn on friendly nameplates pill when CVar is 0
+	-- Sound (Simple): Driver sounds segmented control and Turn on friendly nameplates pill when CVar is 0
 	c.env.C_CVar.SetCVar("nameplateShowFriends", "0")
 	st = openSection(ctx, "sound", false)
+	local dsCtl = st.controls.driverSounds
+	c:scrollIntoView(dsCtl.buttons[2])
+	w:advance(0.2)
+	assertTopmost(c, dsCtl.buttons[2], "Driver sounds Fares only button")
+	c:clickOn(dsCtl.buttons[2])
+	w:advance(0.2)
+	eq(W.db.driverSounds, "fares", "clicking Driver sounds Fares only updated db")
+	assertTopmost(c, dsCtl.buttons[1], "Driver sounds All button")
+	c:clickOn(dsCtl.buttons[1])
+	w:advance(0.2)
+	eq(W.db.driverSounds, "all", "clicking Driver sounds All restored db")
 	local platesBtn = st.controls.nameplates
 	c:scrollIntoView(platesBtn)
 	w:advance(0.2)

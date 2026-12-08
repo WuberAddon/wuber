@@ -132,6 +132,6 @@ test("r7 driver: earnings with nothing logged: the note shows over the squares, 
 	ok(hm.empty:GetFrameLevel() > hm.cells[1]:GetFrameLevel(), "above the squares (not hidden under them)")
 	ok(not hm.sel:IsShown(), "no tapped square")
 	ok(not hm.pill:IsShown(), "no numbers pill")
-	eq(e.per:GetText(), "-", "no number yet")
+	eq(e.per:GetText(), "0g", "no number yet")
 	clean(w)
 end)

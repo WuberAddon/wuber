@@ -208,7 +208,7 @@ function UI.CrewOffer(fromName, service, resume)
 	f:SetAlpha(1)
 	A.FadeIn(f, 0.2)
 	A.Move(f, 0, 30, 0.26)
-	if not resume then W.Sound("found") end
+	if not resume and not (W.db and (W.db.driverSounds == "fares" or W.db.driverSounds == "off")) then W.Sound("found") end
 	local token = (f.token or 0) + 1
 	f.token = token
 	f.service = svc
@@ -307,6 +307,9 @@ local function buildMini()
 	T.Tip(f.main, W.L["Main window"], W.L["Open the full Wuber window on the Drive tab."])
 	f.more = T.Text(f, "caption", "muted", "CENTER", "medium")
 	f.more:SetWidth(284)
+	f.run = T.Text(f, "caption", "gold", "CENTER", "medium")
+	f.run:SetWidth(284)
+	f.run:Hide()
 	-- (2.3) the small fuel gauge between Pause and Close
 	if type(D.FuelGauge) == "function" then f.fuel = D.FuelGauge(f, 24, 16, "caption") end
 	f:Hide()
@@ -470,7 +473,9 @@ function D.UpdateMini()
 			r:Hide()
 		end
 	end
-	if #list > n and (not room or y + 16 + FOOT <= room) then
+	local run = type(W.FX) == "table" and type(W.FX.FareRun) == "function" and N(W.FX.FareRun()) or 0
+	local runExtra = run >= 2 and 16 or 0
+	if #list > n and (not room or y + 16 + runExtra + FOOT <= room) then
 		f.more:ClearAllPoints()
 		f.more:SetPoint("TOP", f, "TOP", 0, -y)
 		f.more:SetText(W.Lf("+%d more in Wuber's Drive tab", #list - n))
@@ -478,6 +483,16 @@ function D.UpdateMini()
 		y = y + 16
 	else
 		f.more:Hide()
+	end
+	if run >= 2 and (not room or y + 16 + FOOT <= room) then
+		f.run:SetWidth(wdt - 16)
+		f.run:ClearAllPoints()
+		f.run:SetPoint("TOP", f, "TOP", 0, -y)
+		f.run:SetText(W.Lf("Run of %d", run))
+		f.run:Show()
+		y = y + 16
+	else
+		f.run:Hide()
 	end
 	-- closed or stopped, Pause does nothing: hidden (not dimmed), and
 	-- the line is 8 | gauge | gap | Open (or Start) | 8
@@ -554,7 +569,7 @@ W.Listen("DRIVE_ALERT", function(text, kind, data, name)
 		end)
 		if type(t) == "table" then t.tip = W.L["Click to open your driver console."] end
 	end
-	W.Sound("alert")
+	if not (W.db and (W.db.driverSounds == "fares" or W.db.driverSounds == "off")) then W.Sound("alert") end
 	if kind == "portal" and type(UIErrorsFrame) == "table" and type(UIErrorsFrame.AddMessage) == "function" then
 		pcall(UIErrorsFrame.AddMessage, UIErrorsFrame, text, 1, 0.36, 0.48)
 	end
@@ -606,8 +621,51 @@ W.Listen("DRIVE", function()
 	end
 end)
 
-W.Listen("DRIVE_PAID", function()
+local function gph(copper)
+	copper = N(copper) or 0
+	if copper >= 10000 then
+		local g = copper / 10000
+		return W.Locale.Decimal(g >= 10 and tostring(math.floor(g + 0.5)) or (("%.1f"):format(g):gsub("%.0$", ""))) .. "g"
+	end
+	return money(copper)
+end
+
+local function fareToast(name, copper)
+	copper = N(copper) or 0
+	if copper <= 0 then return end
+	local who = short(S(name) or W.L["Rider"])
+	local rides, total = D.Today()
+	local sum = dr("ShiftSummary")
+	local open = type(sum) == "table" and N(sum.open) or 0
+	local shiftTotal = 0
+	if type(sum) == "table" then
+		local sc = (N(sum.copper) or 0) + (N(sum.crewCopper) or 0)
+		local sr = (N(sum.rides) or 0) + (N(sum.crewRides) or 0)
+		shiftTotal = sc
+		if sc > 0 or sr > 0 then
+			total = math.max(total, sc)
+			rides = math.max(rides, sr)
+		end
+	end
+	local rideStr = W.Plural(rides, "%d rider", "%d riders")
+	local text
+	if open >= 1200 and shiftTotal > 0 then
+		local rate = gph(shiftTotal / (open / 3600))
+		text = W.Lf("+%s from %s. Tonight: %s · %s · %s", money(copper), who, money(total), rideStr, W.Lf("%s an hour", rate))
+	else
+		text = W.Lf("+%s from %s. Tonight: %s · %s", money(copper), who, money(total), rideStr)
+	end
+	toast(text, "paid", function()
+		if UI.ShowDrive then UI.ShowDrive("console") end
+	end)
+end
+
+W.Listen("DRIVE_PAID", function(name, copper, tip, cashierKey, mine, how)
 	D.Refresh(true)
+	if mini then mini.dirty = true end
+	if mine and how == "t" and (N(copper) or 0) > 0 then
+		fareToast(name, copper)
+	end
 	local e = st.screens.earnings
 	if e and e.frame:IsShown() and e.update then call(e.update) end
 end)
