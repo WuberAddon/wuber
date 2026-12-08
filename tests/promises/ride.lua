@@ -356,8 +356,8 @@ return function(Hunt)
 	promise{
 		id = "ride.leave_after_on",
 		area = "Ride",
-		text = "With Leave the group after the ride on, a few seconds after you have paid you are out of your driver's group.",
-		source = "Settings > Riding > Leave the group after the ride (tooltip)",
+		text = "With Leave the driver's group after I pay on, a few seconds after you have paid you are out of your driver's group.",
+		source = "Settings > Riding > Leave the driver's group after I pay (tooltip)",
 		kind = "scenario",
 		needs = { ride = "paid", group = "solo" },
 		when = function(sit) return isRider(sit) and sit.net ~= "none" and sit.net ~= "oldpeer" and phoneOk(sit) and (sit.autoLeave or "default") ~= "off" end,
@@ -366,7 +366,7 @@ return function(Hunt)
 			if not (ctx.W.db and ctx.W.db.autoLeave ~= false) then ctx:na("leave after the ride is off") end
 			paidWait(ctx, 8)
 			if myGroup(ctx) then
-				ctx:fail("Leave the group after the ride is on, you paid your driver and eight seconds later you are still in his group.", seen(ctx))
+				ctx:fail("Leave the driver's group after I pay is on, you paid your driver and eight seconds later you are still in his group.", seen(ctx))
 			end
 		end,
 	}
@@ -374,8 +374,8 @@ return function(Hunt)
 	promise{
 		id = "ride.leave_after_off",
 		area = "Ride",
-		text = "With Leave the group after the ride off, Wuber never takes you out of your driver's group after you pay.",
-		source = "Settings > Riding > Leave the group after the ride",
+		text = "With Leave the driver's group after I pay off, Wuber never takes you out of your driver's group after you pay.",
+		source = "Settings > Riding > Leave the driver's group after I pay",
 		kind = "scenario",
 		needs = { ride = "paid", group = "solo", autoLeave = "off" },
 		when = function(sit) return isRider(sit) and sit.net ~= "none" and sit.net ~= "oldpeer" and phoneOk(sit) end,
@@ -384,7 +384,7 @@ return function(Hunt)
 			if not myGroup(ctx) then ctx:na("not in the group after paying") end
 			paidWait(ctx, 8)
 			if not myGroup(ctx) then
-				ctx:fail("Leave the group after the ride is off, you paid and Wuber still took you out of your driver's group.", seen(ctx))
+				ctx:fail("Leave the driver's group after I pay is off, you paid and Wuber still took you out of your driver's group.", seen(ctx))
 			end
 		end,
 	}

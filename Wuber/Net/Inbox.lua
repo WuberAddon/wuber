@@ -97,6 +97,7 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 		if W.EmblemHeard then W.Safe("emblem", W.EmblemHeard, key, f[2]) end
 		-- 2.6.0: a rider asking for a driver (Net.BusyZones: the Drive page's busy-zone line; a Q names no place)
 		if W.BusyZones then W.Safe("busy zones", W.BusyZones.Heard, key) end
+		if W.HourLog then W.Safe("hour log", W.HourLog.HeardAsk) end
 		if chan == "CHANNEL" then
 			heardPing(viaComm)
 		else
