@@ -1109,7 +1109,8 @@ do
 		local rec = LT.last
 		if not rec or not LT.active then return end
 		local a, b = ...
-		local parts = { ev }
+		local parts = {}
+		if not secret(ev) and ev ~= nil then parts[#parts + 1] = short(ev, 40) end
 		if not secret(a) and a ~= nil then parts[#parts + 1] = short(a, 40) end
 		if not secret(b) and b ~= nil then parts[#parts + 1] = short(b, 40) end
 		if #rec.blocked < 20 then rec.blocked[#rec.blocked + 1] = table.concat(parts, " ") end
@@ -1121,8 +1122,8 @@ do
 		LT.wired = true
 		if not LT.eventsWired then
 			LT.eventsWired = true
-			L.On("ADDON_ACTION_BLOCKED", onLinkBlocked)
-			L.On("ADDON_ACTION_FORBIDDEN", onLinkBlocked)
+			L.On("ADDON_ACTION_BLOCKED", function(...) onLinkBlocked("ADDON_ACTION_BLOCKED", ...) end)
+			L.On("ADDON_ACTION_FORBIDDEN", function(...) onLinkBlocked("ADDON_ACTION_FORBIDDEN", ...) end)
 			if type(L.signalFns) == "table" then
 				L.signalFns[#L.signalFns + 1] = function(name, info)
 					local rec = LT.last
@@ -1226,19 +1227,21 @@ do
 		if fr then
 			rec.filterRegistered = true
 			LT.filterFn = filterFn
-			L.After(LINK_DURATION, function()
-				if LT.gen ~= gen then return end
-				removeChannelFilter(filterFn)
-				LT.filterFn = nil
-				LT.active = false
-				rec.filterRemoved = true
-				updateLinkRec(rec)
-				G.Put("LINK", linkLine(rec), rec)
-				say("Link test: 5 min finished (" .. linkLine(rec) .. ")")
-			end)
 		else
 			rec.filterError = fwhy
 		end
+		L.After(LINK_DURATION, function()
+			if LT.gen ~= gen then return end
+			if fr then
+				removeChannelFilter(filterFn)
+				LT.filterFn = nil
+				rec.filterRemoved = true
+			end
+			LT.active = false
+			updateLinkRec(rec)
+			G.Put("LINK", linkLine(rec), rec)
+			say("Link test: 5 min finished (" .. linkLine(rec) .. ")")
+		end)
 
 		updateLinkRec(rec)
 		G.Put("LINK", linkLine(rec), rec)

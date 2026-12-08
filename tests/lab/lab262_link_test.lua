@@ -234,3 +234,44 @@ test("lab 262 link: missing, erroring, and secret values handled safely", functi
 	eq(rec2.clicked, false, "secret link ignored safely")
 	done()
 end)
+
+test("lab 262 link: ADDON_ACTION_BLOCKED/FORBIDDEN with nil or secret addonName records event name and REFUSED", function()
+	local w, c, done = setup()
+	local G = c.ns.WuberLab.GameFacts
+	c.env.DEFAULT_CHAT_FRAME = { AddMessage = function() end }
+	c.env.SetItemRef = function() end
+	c.env.ChatFrame_OnHyperlinkShow = function() end
+	c.env.EventRegistry = false
+
+	local rec = G.LinkTestPress()
+	c:fire("ADDON_ACTION_BLOCKED", nil, "ChatFilter()")
+	c:fire("ADDON_ACTION_BLOCKED", H.SECRET, "SetItemRef()")
+	c:fire("ADDON_ACTION_FORBIDDEN", H.SECRET, H.SECRET)
+
+	eq(#rec.blocked, 3, "all three blocked/forbidden events recorded")
+	ok(rec.blocked[1]:find("^ADDON_ACTION_BLOCKED"), "nil addonName still records ADDON_ACTION_BLOCKED")
+	ok(rec.blocked[2]:find("^ADDON_ACTION_BLOCKED"), "secret addonName still records ADDON_ACTION_BLOCKED")
+	ok(rec.blocked[3]:find("^ADDON_ACTION_FORBIDDEN"), "secret args still record ADDON_ACTION_FORBIDDEN")
+	eq(rec.status, "REFUSED", "status marked REFUSED")
+	eq(rec.proven, false, "never PROVEN")
+	done()
+end)
+
+test("lab 262 link: failed filter registration still resets LT.active after 300s", function()
+	local w, c, done = setup()
+	local G = c.ns.WuberLab.GameFacts
+	c.env.DEFAULT_CHAT_FRAME = { AddMessage = function() end }
+	c.env.ChatFrame_AddMessageEventFilter = function() error("filter boom") end
+	c.env.ChatFrameUtil = false
+	c.env.hooksecurefunc = false
+	c.env.EventRegistry = false
+
+	local rec = G.LinkTestPress()
+	eq(rec.filterRegistered, false, "filter registration failed")
+	eq(G.LinkTest.active, true, "active during 300s window")
+
+	settle(w, 305)
+	eq(G.LinkTest.active, false, "LT.active reset to false after 300s even when filter registration failed")
+	eq(rec.filterRemoved, false, "filterRemoved stays false when filter was never registered")
+	done()
+end)
