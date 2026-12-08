@@ -1406,9 +1406,9 @@ end
 
 screen({ id = "console_pause_crew", side = "driver", unfold = true,
 	title = "Driver console: open, paused for crew not complete at heading size (one line)",
-	need = gate("the tour's console_closed", function(W) return type(W.Drive) == "table" and type(W.Driver) == "table" and haveTour("console_closed") end),
+	need = gate("the tour's console_open", function(W) return type(W.Drive) == "table" and type(W.Driver) == "table" and haveTour("console_open") end),
 	run = function(w)
-		local r = runOf("console_closed")(w)
+		local r = runOf("console_open")(w)
 		if r ~= true then return r end
 		local dr = w.Drive
 		if shotStub(dr, "IsOpen", function() return true end) == false then return "no shot stub (L.PhotoKit)" end
@@ -1429,7 +1429,7 @@ screen({ id = "console_pause_crew", side = "driver", unfold = true,
 		return true
 	end,
 	hide = function()
-		local b = tourScreen("console_closed")
+		local b = tourScreen("console_open")
 		if b and type(b.hide) == "function" then pcall(b.hide) end
 	end })
 

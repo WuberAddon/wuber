@@ -23,9 +23,9 @@ function X.install(L, W)
 		table.insert(L.PHOTO_SCREENS, (at or #L.PHOTO_SCREENS) + 1, s)
 		added[#added + 1] = s.id
 	end
-	local base = screen("console_closed")
+	local base = screen("console_open")
 	if not (base and type(base.run) == "function") then return added end
-	addAfter("console_closed", {
+	addAfter("console_open", {
 		id = "console_pause_crew",
 		side = "driver",
 		unfold = true,
