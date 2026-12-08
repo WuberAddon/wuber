@@ -21,7 +21,7 @@
 --   Drive.Log (DR.CountRide: the lifetime count of a fare paid just after the rider left)
 -- Events: listens On CHAT_MSG_WHISPER, On CHAT_MSG_CHANNEL, On CHAT_MSG_SAY, On CHAT_MSG_YELL, On
 --   CHAT_MSG_SYSTEM, On GROUP_ROSTER_UPDATE, On GROUP_JOINED, On GROUP_LEFT, On PARTY_LEADER_CHANGED,
---   On PARTY_INVITE_REQUEST; fires DRIVE_MODE, DRIVE_PAID, DRIVE_RAID, DRIVE_REMOVED, DRIVE_STATE,
+--   On PARTY_INVITE_REQUEST; fires DRIVE_MODE, DRIVE_PAID, DRIVE_RAID, DRIVE_REMOVED, DRIVE_REQUEST, DRIVE_STATE,
 --   DRIVE_STATIONS, SETTINGS, DRIVE_RITUAL (2.3.0: name, phase c|h|s|f|t, data, from the CAST, HELP
 --   (field 2: a helper without Wuber), END and GR facts)
 -- Standalone: no
@@ -514,6 +514,7 @@ function DR.Request(name, source, msg)
 			c.forPlace = c.station
 		end
 	end
+	if source ~= "manual" then W.Fire("DRIVE_REQUEST", c) end
 	if DR.units[k] then
 		c.joinedAt = GetTime()
 		DR.SetState(c, "joined")

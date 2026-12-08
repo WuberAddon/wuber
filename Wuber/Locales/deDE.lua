@@ -3899,6 +3899,10 @@ L["Needs a Scroll of Liminal Passage off cooldown."] = "Benötigt eine bereite R
 -- L["Last ride"] = "Last ride"
 -- L["Last ride: %d rider to go"] = "Last ride: %d rider to go"
 -- L["Last ride: %d riders to go"] = "Last ride: %d riders to go"
+-- L["%s asked for a summon to %s · %s"] = "%s asked for a summon to %s · %s"
+-- L["%s asked for a summon to %s"] = "%s asked for a summon to %s"
+-- L["%s asked for a summon · %s"] = "%s asked for a summon · %s"
+-- L["%s asked for a summon"] = "%s asked for a summon"
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (dort sind noch nicht genug Leute, um das Portal zu klicken)."
 -- L[" (where you stand)"] = " (wo du stehst)"
