@@ -144,7 +144,6 @@ L["October"] = "octobre"
 
 -- Net/FindLog.lua
 L["channel"] = "canal"
-L["whisper"] = "chuchotement"
 L["guild"] = "guilde"
 L["group"] = "groupe"
 L["Helper"] = "Helper"

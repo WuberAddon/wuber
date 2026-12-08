@@ -28,8 +28,8 @@ local function diff(a, b, path, out)
 		if a ~= b then out[#out + 1] = path .. ": " .. tostring(a) .. " -> " .. tostring(b) end
 		return out
 	end
-	for k, v in pairs(a) do diff(v, b[k], path .. "." .. tostring(k), out) end
-	for k, v in pairs(b) do if a[k] == nil then diff(nil, v, path .. "." .. tostring(k), out) end end
+	for k, v in pairs(a) do if k ~= "findLog" then diff(v, b[k], path .. "." .. tostring(k), out) end end
+	for k, v in pairs(b) do if k ~= "findLog" and a[k] == nil then diff(nil, v, path .. "." .. tostring(k), out) end end
 	return out
 end
 

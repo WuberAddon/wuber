@@ -144,7 +144,6 @@ L["October"] = "10月"
 
 -- Net/FindLog.lua
 L["channel"] = "频道"
-L["whisper"] = "密语"
 L["guild"] = "公会"
 L["group"] = "队伍"
 L["Helper"] = "Helper"

@@ -26,6 +26,7 @@ local sessionHeard = {}
 local sessionDropped = {}
 local hints = {}
 local sessionCounts = {}
+local pendingBoot = nil
 
 local function stamp(t)
 	t = t or now()
@@ -38,6 +39,12 @@ local function logEvent(ev)
 	local d0 = W.db or W.InitDB()
 	if type(d0.findLog) ~= "table" then d0.findLog = {} end
 	local list = d0.findLog
+	if pendingBoot then
+		local boot = pendingBoot
+		pendingBoot = nil
+		while #list >= MAX_EVENTS do table.remove(list, 1) end
+		list[#list + 1] = boot
+	end
 	while #list >= MAX_EVENTS do table.remove(list, 1) end
 	list[#list + 1] = ev
 end
@@ -120,6 +127,7 @@ local function window(open)
 end
 
 local function clear()
+	pendingBoot = nil
 	local d0 = W.db or W.InitDB()
 	d0.findLog = {}
 	W.Print(W.L["Find log cleared."])
@@ -190,6 +198,7 @@ W.OnLogin(function()
 	sessionDropped = {}
 	hints = {}
 	sessionCounts = {}
+	pendingBoot = nil
 end)
 
 W.On("PLAYER_ENTERING_WORLD", function(_, isReload)
@@ -198,5 +207,5 @@ W.On("PLAYER_ENTERING_WORLD", function(_, isReload)
 	if not loginAt then loginAt = now() end
 	sessionBootKind = isReload and "reload" or "login"
 	local epoch, s = stamp()
-	logEvent({ at = epoch, s = s, e = sessionBootKind })
+	pendingBoot = { at = epoch, s = s, e = sessionBootKind }
 end)
