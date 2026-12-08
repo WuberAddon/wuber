@@ -3872,7 +3872,6 @@ L["plural few: %d customers"] = "%d клиента"
 L["plural few: needs %d clickers"] = "нужно %d помощника"
 L["plural few: %d Mages delivering"] = "%d мага доставляют"
 
-
 -- Eats quick wins (2.6.1)
 L["%s ordered. Open Wuber to answer."] = "%s сделал заказ. Откройте Wuber, чтобы ответить."
 L["Wuber Eats is on."] = "Wuber Eats включён."
@@ -3969,6 +3968,10 @@ L["Needs a Scroll of Liminal Passage off cooldown."] = "Нужен готовы�
 -- L["Last ride: %d rider to go"] = "Last ride: %d rider to go"
 -- L["Last ride: %d riders to go"] = "Last ride: %d riders to go"
 -- L["plural few: Last ride: %d riders to go"] = "Last ride: %d riders to go"
+-- L["%d more verified summon to %s"] = "%d more verified summon to %s"
+-- L["%d more verified summons to %s"] = "%d more verified summons to %s"
+-- L["plural few: %d more verified summons to %s"] = "%d more verified summons to %s"
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (там пока недостаточно людей, чтобы кликнуть по порталу)."
 -- L[" (where you stand)"] = " (где вы стоите)"
@@ -4128,6 +4131,5 @@ L["Needs a Scroll of Liminal Passage off cooldown."] = "Нужен готовы�
 -- L["tells the price, "] = "называет цену, "
 -- L["the summoning spell"] = "заклинание призыва"
 -- L["would cost "] = "обошелся бы в "
-
 
 end

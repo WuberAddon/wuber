@@ -314,7 +314,8 @@ function Mod.segOpts(choices, width, height, opts)
 	if byLabel and (width - 4) / (texts + (pad * 2 + 2) * n) < 0.93 then over = true end
 	if not over then return opts end
 	local room = (width - 4 - texts) / n - 2
-	return { byLabel = true, pad = math.max(2, math.min(pad, math.floor(room / 2))) }
+	return { byLabel = true, pad = math.max(2, math.min(pad, math.floor(room / 2))),
+		stackIfTight = type(opts) == "table" and opts.stackIfTight or nil }
 end
 
 function Mod.segmented(parent, choices, value, onChange, width, height, opts)
@@ -1429,7 +1430,9 @@ local function buildDriving2(drive, dy)
 			b.shown = false
 		end
 		btnChanged()
-	end, INNER - 16, 30, { byLabel = true })
+	end, INNER - 16, 30, { byLabel = true, pad = 3, stackIfTight = true })
+	local oh = N(oseg:GetHeight()) or 30
+	if oh > 30 then dy = dy + grow(orow, oh - 30) end
 	oseg:SetPoint("BOTTOMLEFT", orow, "BOTTOMLEFT", 8, 12)
 	st.controls["drive.onScreen"] = oseg
 
