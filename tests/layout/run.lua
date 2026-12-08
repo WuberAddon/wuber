@@ -321,6 +321,7 @@ SCENES[#SCENES + 1] = { id = "login_drive", side = "driver", run = function(cfg,
 	sizes(c, cfg)
 	local W = c.W
 	W.db.coach = true
+	if W.Char then W.Char().frontDoor = true end
 	W.Char().wizard = true
 	W.UI.Toggle(true)
 	w:advance(2)

@@ -302,7 +302,6 @@ function D.Mode()
 	if role == "helper" then return "console" end
 	-- any class runs a service once set up; before that: the welcome
 	if role ~= "driver" then return "welcome" end
-	if type(W.Advanced) == "function" and not W.Advanced() and IsWarlock() and D.CrewCount() == 0 then return "console" end
 	local c = Char()
 	if c and c.wizard ~= true and c.welcomed ~= true and not IsOpen() and #Queue() == 0 and D.CrewCount() == 0 then return "welcome" end
 	return "console"
