@@ -168,7 +168,17 @@ test("leave: Done screen Leave group fallback button when leave is blocked", fun
 	r.W.UI.RefreshNow()
 	ok(not hasVisibleText(r, "Leave group"), "Leave group button hidden on unpaid Done screen")
 
+	-- blocked + autoLeave on + paid + in a non-driver group -> hidden
+	local other = T.rider(w, "StrayLeader", { spot = "Orgrimmar" })
+	T.settle(w)
+	w:group({ "StrayLeader", TESTCHAR })
+	r.W.ride = makeRide(r.W, { id = "LeaveBtnOtherGroup" })
+	r.W.UI.RefreshNow()
+	w:advance(0.5)
+	ok(not hasVisibleText(r, "Leave group"), "Leave group button hidden when rider is in a non-driver group")
+
 	-- blocked + autoLeave on + paid -> shown, and clicking it leaves the group
+	w:group({ ANITA, TESTCHAR })
 	r.W.ride = makeRide(r.W, { id = "LeaveBtnPaid" })
 	r.W.UI.RefreshNow()
 	w:advance(0.5)

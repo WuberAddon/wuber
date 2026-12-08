@@ -77,6 +77,19 @@ local function askPill(f, s)
 	return b
 end
 
+local function inRideGroup(r)
+	if not r or type(W.InGroupWith) ~= "function" then return false end
+	return W.InGroupWith(r.driverKey or r.driver) or (r.inviter ~= nil and W.InGroupWith(r.inviter))
+end
+
+local function hasOrigGroupMember(r)
+	if not r or type(r.origGroup) ~= "table" or type(W.GroupKeys) ~= "function" then return false end
+	for k in pairs(W.GroupKeys()) do
+		if r.origGroup[k] then return true end
+	end
+	return false
+end
+
 ---------------------------------------------------------------------------
 -- Screen: Done
 ---------------------------------------------------------------------------
@@ -318,9 +331,10 @@ local function buildDone(body)
 	function s.update()
 		local rv = rideView()
 		if not rv then return end
-		local unpaid = rv.raw and rv.raw.unpaid
+		local r = rv.raw
+		local unpaid = r and r.unpaid
 		local showLeave = not unpaid and W.IsBlocked("leave") and (not W.db or W.db.autoLeave ~= false)
-			and inGroup() and not (rv.raw and rv.raw.wasGrouped)
+			and inGroup() and not (r and r.wasGrouped) and inRideGroup(r) and not hasOrigGroupMember(r)
 		s.leaveShown = showLeave and true or false
 		setShown(s.leave, showLeave)
 		if showLeave then s.share:Hide() end
