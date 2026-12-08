@@ -68,3 +68,46 @@ test("#204 paused label: combat on Drive, the window closed: the look is gone", 
 	eq(b:GetAlpha(), 1, "after the fight: alpha 1")
 	T.clean(w)
 end)
+
+test("paused label: floating button shrinks auto-pause title to 17 px, restores display size after pause, and sub is full white", function()
+	local w = T.newWorld()
+	local d = T.driver(w, T.ANITA, { spot = "Orgrimmar" })
+	T.settle(w)
+	local W = d.W
+	local afk = false
+	d.env.UnitIsAFK = function() return afk end
+	W.db.coach = true
+	W.Char().wizard = true
+	W.Driver.SetOnline(true)
+	w:advance(2)
+	local b = d.env.WuberDriveButton
+	ok(b ~= nil, "big button exists")
+	eq(W.Drive.Button.Docked(), false, "floating when window is closed")
+
+	-- rank 5: b.sub is full white
+	local wr, wg, wb, wa = W.Theme.RGB("white")
+	local sr, sg, sb, sa = b.sub:GetTextColor()
+	eq(sa, wa or 1, "b.sub alpha is 1")
+	ok(math.abs(sr - wr) < 0.02 and math.abs(sg - wg) < 0.02 and math.abs(sb - wb) < 0.02, "b.sub is full white")
+
+	-- normal open: display size (28) cached in wuberBig
+	eq(b.title.wuberBase, 28, "open: b.title wuberBase is 28")
+	ok(b.title.wuberPx > 17, "open: b.title wuberPx > 17")
+
+	-- auto-pause: must drop to 17 on 1 line (not stuck on cached wuberBig = 28)
+	afk = true
+	d:fire("PLAYER_FLAGS_CHANGED", "player")
+	w:advance(0.2)
+	eq(b.title:GetText(), "Paused: away", "paused title shown")
+	eq(b.title.wuberBase, 17, "paused: b.title wuberBase is 17")
+	eq(b.title.wuberPx, 17, "paused: b.title wuberPx is 17")
+	eq(b.title.wuberLines, nil, "paused: b.title fits on 1 line")
+
+	-- pause ends: must restore display size (28), not stay stuck on 17
+	afk = false
+	d:fire("PLAYER_FLAGS_CHANGED", "player")
+	w:advance(0.2)
+	eq(b.title.wuberBase, 28, "unpaused: b.title wuberBase back to 28")
+	ok(b.title.wuberPx > 17, "unpaused: b.title wuberPx back above 17")
+	T.clean(w)
+end)

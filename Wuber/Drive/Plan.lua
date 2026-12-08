@@ -66,6 +66,7 @@ local function idlePlan(plan)
 	elseif autoLine and queued then
 		plan.color = "wait"
 		plan.title = autoLine
+		plan.titleSize = "heading"
 		plan.sub = crewLine or W.Lf("%s waiting: nobody new is invited until you are back", count("queued"))
 	elseif queued and paused then
 		plan.color = "wait"
@@ -80,6 +81,7 @@ local function idlePlan(plan)
 	elseif autoLine and not paused then
 		plan.color = "wait"
 		plan.title = autoLine
+		plan.titleSize = "heading"
 		plan.sub = crewLine or W.L["nobody new is invited until you are back"]
 	elseif paused then
 		plan.color = "wait"

@@ -471,7 +471,6 @@ local function buildSlot(v)
 	slot.title:SetPoint("BOTTOMRIGHT", slot, "RIGHT", -16, 2)
 	slot.title.wuberMin = T.SIZE.heading
 	slot.sub = T.Text(slot, "body", "white", "LEFT", "regular")
-	slot.sub:SetTextColor(T.RGB("white", 0.82))
 	slot.sub:SetPoint("TOPLEFT", slot, "LEFT", 20, -6)
 	slot.sub:SetPoint("TOPRIGHT", slot, "RIGHT", -16, -6)
 	T.Lines(slot.sub, 2)

@@ -184,3 +184,56 @@ test("crew ready 8: the solo texts changed", function()
 	ok(not crew:find("Riders bring two friends to click", 1, true), "Crew: the old solo line is gone")
 	ok(crew:find(NEW, 1, true), "Crew: the new sentence")
 end)
+
+test("crew ready 10: automatic pause sets plan.titleSize = heading (queued and idle) and keeps exact title", function()
+	local w, a, DR = setup({ crew = { { BEA }, { CAL } }, group = { ANA, BEA, CAL } })
+	ok(DR.SetOpen(true), "open")
+	w:advance(2)
+	local openPlan = DR.Plan()
+	eq(openPlan.titleSize, nil, "open normally: no titleSize override")
+
+	-- crew leaves while nobody is queued
+	w:leave(CAL)
+	w:advance(1.5)
+	local idlePausePlan = DR.Plan()
+	eq(idlePausePlan.title, "Paused: crew not complete", "idle pause title unchanged")
+	eq(idlePausePlan.titleSize, "heading", "idle pause uses heading size")
+	eq(idlePausePlan.sub, LINE, "idle pause sub unchanged")
+
+	-- crew leaves while a rider is queued (not yet invited)
+	w:join(w:player(ANA), w:player(CAL))
+	w:advance(1.5)
+	eq(DR.Plan().titleSize, nil, "crew back: titleSize returns to nil")
+	DR.opts().autoInvite = false
+	say(w, faction(a), "lf port uc", "Pat Queued", true)
+	w:advance(1)
+	w:leave(CAL)
+	w:advance(1.5)
+	local queuedPausePlan = DR.Plan()
+	eq(queuedPausePlan.title, "Paused: crew not complete", "queued pause title unchanged")
+	eq(queuedPausePlan.titleSize, "heading", "queued pause uses heading size")
+	T.clean(w)
+end)
+
+test("crew ready 11: reword guard for Paused: crew not complete in all 10 languages", function()
+	local WANT = {
+		enGB = "Paused: crew not complete",
+		deDE = "Pausiert: Crew nicht vollständig",
+		esES = "En pausa: equipo incompleto",
+		esMX = "En pausa: equipo incompleto",
+		frFR = "En pause : équipe incomplète",
+		koKR = "일시 중지: 크루가 다 모이지 않음",
+		ptBR = "Em pausa: equipe incompleta",
+		ruRU = "Пауза: команда неполная",
+		zhCN = "已暂停：车队不完整",
+		zhTW = "已暫停：車隊不完整",
+	}
+	for loc, want in pairs(WANT) do
+		local w = T.newWorld()
+		if loc ~= "enGB" then w:setLocale(loc) end
+		local a = w:addClient(ANA, { spot = SPOT, class = "WARLOCK", locale = loc })
+		T.settle(w)
+		eq(a.W.L["Paused: crew not complete"], want, loc .. ": crew pause wording unchanged")
+		T.clean(w)
+	end
+end)
