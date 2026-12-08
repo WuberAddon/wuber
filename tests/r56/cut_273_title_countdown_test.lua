@@ -100,5 +100,22 @@ test("05b: shift card countdown clears tiles and Nice in simple mode and clears 
 	ok(s2.frame.sheetH > splitTopH or s2.compact == true, "split card grows or compacts tiles when countdown shows")
 	ok(s2.rank:GetTop() <= s2.tiles[3]:GetBottom() - 2, "split card countdown sits under tiles")
 	ok(s2.rank:GetBottom() >= s2.split.head:GetTop() + 2, "split card countdown clears Fair split head")
+
+	-- Folded phone (444 room) with 3 Fair split rows drops countdown so all 3 rows stay visible
+	local sb, root = D2.ui.console.statusBox, D2.ui.root
+	sb.GetBottom = function() return 454 end
+	root.GetBottom = function() return 0 end
+	D2.lastShift.cut.rows = {
+		{ key = W2.myKey, name = T.ANITA, casts = 5, clicks = 0, share = 21000 },
+		{ key = "vex shade", name = "Vex Shade", casts = 2, clicks = 1, share = 12000 },
+		{ key = "nyla", name = "Nyla", casts = 0, clicks = 3, share = 9000 },
+	}
+	s2.update()
+	ok(s2.compact == true, "folded 3-row split card compacts tiles")
+	ok(not s2.rank:IsShown(), "folded 3-row split card drops countdown to keep Fair split rows")
+	local shown = 0
+	for _, l in ipairs(s2.split.lines) do if l.name:IsShown() then shown = shown + 1 end end
+	eq(shown, 3, "folded 3-row split card keeps all 3 Fair split rows")
+	ok(s2.frame.sheetH <= 444, "folded 3-row split card fits within 444 room")
 	T.clean(w2)
 end)

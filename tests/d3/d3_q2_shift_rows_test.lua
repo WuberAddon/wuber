@@ -11,7 +11,6 @@ test("d3 q2: the Shift complete sheet with three helpers shows three rows, no '+
 	local a = T.driver(w, T.ANITA, { spot = "Undercity" })
 	w:advance(15)
 	local W = a.W
-	W.Char().rank = { n = 1000, seen = {} } -- top title: no countdown line under the tiles
 	local D = W.Driver
 	local me = W.myKey
 	local rows = { { key = me, name = T.ANITA, casts = 7, clicks = 2, share = 18200 },

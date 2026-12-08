@@ -995,13 +995,19 @@ function D.PaintSplit(s, sh)
 	end
 	local b = sh.body
 	p = p or buildSplit(s, b, sh)
-	-- the card's top must clear the status strip: first squeeze the tiles, then show fewer rows
+	-- the card's top must clear the status strip: first squeeze the tiles, then drop the countdown, then show fewer rows
 	local room = roomUnderStrip()
-	local function need(rowsN, compact) return ((sh.card and sh.card.topPad) or 56) + (compact and 214 or 238) + rankH + 20 * rowsN + 48 + 6 + 44 + 14 end
+	local function need(rowsN, compact, rH)
+		return ((sh.card and sh.card.topPad) or 56) + (compact and 214 or 238) + (rH or rankH) + 20 * rowsN + 48 + 6 + 44 + 14
+	end
 	local n = math.min(#rows, SPLIT_MAX)
-	local compact = room ~= nil and need(n, false) > room + 0.01
+	local compact = room ~= nil and need(n, false, rankH) > room + 0.01
 	if compact then
-		while n > 1 and need(n, true) > room + 0.01 do n = n - 1 end
+		if rankH > 0 and need(n, true, rankH) > room + 0.01 then
+			rankH, rankLine = 0, nil
+			if s.rank then s.rank:Hide() end
+		end
+		while n > 1 and need(n, true, rankH) > room + 0.01 do n = n - 1 end
 	end
 	s.compact = compact
 	layoutTiles(s, b, compact)
