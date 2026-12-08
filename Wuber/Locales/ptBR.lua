@@ -1312,6 +1312,7 @@ L["%s of %s earned"] = "%s de %s conquistados"
 
 -- UI/Settings/Rows.lua
 -- L["Only when the group is full and another rider is waiting. Shared with your crew."] = "Only when the group is full and another rider is waiting. Shared with your crew."
+-- L["Paid riders stay in the group until the group is full and another rider is waiting, then the next click removes one. Your crew does the same."] = "Paid riders stay in the group until the group is full and another rider is waiting, then the next click removes one. Your crew does the same."
 L["Wuber won't invite on an unclear whisper or for a place you don't summon to: those wait in your list. It never invites a blocked player."] = "O Wuber não convida por um sussurro confuso nem por um lugar para onde você não evoca: esses esperam na sua lista. Nunca convida um jogador bloqueado."
 L["Wuber won't whisper the same person twice in an hour, and never in combat, in a raid, in an instance or during a ride."] = "O Wuber não sussurra à mesma pessoa duas vezes numa hora, e nunca em combate, em raide, em instância ou durante uma corrida."
 L["My time is worth"] = "Meu tempo vale"

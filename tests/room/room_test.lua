@@ -204,3 +204,19 @@ test("room: finished rider whispering 'summon ty' within 5 min of paying is not 
 	eq(DR.Count("lead"), 0, "no new lead")
 	T.clean(w)
 end)
+
+test("room: paid rider without paidAt (e.g. synced via ST after reload) is freeable when full and waiting", function()
+	local w, a, DR = makeDriver()
+	local riders = { "Bob Two", "Cal Three", "Dan Four", "Eve Five" }
+	addGroupBots(w, a, riders)
+	for i, n in ipairs(riders) do
+		-- paid state without paidAt, as applied by ST sync after a leader reload
+		addRider(DR, n, "paid", { order = i })
+	end
+	w:addBot("Fay Six", { spot = SPOT, acceptsInvites = true })
+	eq(DR.FreeSeats(), 4, "paid riders without paidAt count as freeable seats")
+	DR.Request("Fay Six", "whisper", "summon")
+	local plan = DR.Plan()
+	ok((plan.macrotext or ""):find("/uninvite ", 1, true), "removes a paid rider without paidAt when full and waiting: " .. tostring(plan.macrotext))
+	T.clean(w)
+end)

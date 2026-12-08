@@ -1307,6 +1307,7 @@ L["%s of %s earned"] = "已获得 %s/%s"
 
 -- UI/Settings/Rows.lua
 -- L["Only when the group is full and another rider is waiting. Shared with your crew."] = "Only when the group is full and another rider is waiting. Shared with your crew."
+-- L["Paid riders stay in the group until the group is full and another rider is waiting, then the next click removes one. Your crew does the same."] = "Paid riders stay in the group until the group is full and another rider is waiting, then the next click removes one. Your crew does the same."
 L["Wuber won't invite on an unclear whisper or for a place you don't summon to: those wait in your list. It never invites a blocked player."] = "Wuber不会根据含糊的密语，或你不召唤到的地点发出邀请：这些会留在你的列表中。它绝不会邀请被屏蔽的玩家。"
 L["Wuber won't whisper the same person twice in an hour, and never in combat, in a raid, in an instance or during a ride."] = "Wuber一小时内不会向同一个人发两次密语，也绝不会在战斗中、团队中、副本中或行程中发密语。"
 L["My time is worth"] = "我的时间价值"

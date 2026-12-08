@@ -211,6 +211,14 @@ test("r33 o4 AUD-102: after a /reload, a paid rider still in the group can be re
 	eq(state(ana, "Dan Miller"), "paid", "setup: Dan is still paid after the reload")
 	w:advance(90)
 	ok(not kicks(ana), "with free seats, Dan stays after reload too")
+	-- Fill the group (maxGroup=5: Ana, Bea, Cal, Dan, Eve) and queue a waiting rider (Fay)
+	DRof(ana).opts().maxGroup = 5
+	w:addBot("Eve Five", { spot = SPOT })
+	w:group({ ANA, BEA, CAL, "Dan Miller", "Eve Five" })
+	w:advance(1)
+	w:addBot("Fay Six", { spot = SPOT, acceptsInvites = true })
+	DRof(ana).Request("Fay Six", "whisper", "summon")
+	ok(kicks(ana), "when group is full and another rider is waiting after reload, Dan is removed: " .. tostring(plan(ana).macrotext))
 	clean(w)
 end)
 

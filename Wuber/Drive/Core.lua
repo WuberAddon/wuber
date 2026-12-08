@@ -887,8 +887,8 @@ function DR.FinishedInGroup()
 	local out = {}
 	if DR.opts().kickAfter == false or not (W.InGroup() and DR.IsLeader()) then return out end
 	local t = GetTime()
-	for _, c in ipairs(DR.Sorted()) do
-		local finished = c.state == "done" or (c.state == "paid" and type(c.paidAt) == "number")
+	for _, c in pairs(DR.customers or {}) do
+		local finished = c.state == "done" or c.state == "paid"
 		if finished and DR.units[c.key] ~= nil and not DR.IsCrewKey(c.key)
 			and (c.kicks or 0) < 3 and t - (c.kickedAt or -100) >= 8 then
 			out[#out + 1] = c
@@ -898,7 +898,8 @@ function DR.FinishedInGroup()
 		local ta = a.doneAt or a.paidAt or a.at or 0
 		local tb = b.doneAt or b.paidAt or b.at or 0
 		if ta ~= tb then return ta < tb end
-		return (a.order or 0) < (b.order or 0)
+		if (a.order or 0) ~= (b.order or 0) then return (a.order or 0) < (b.order or 0) end
+		return (a.key or "") < (b.key or "")
 	end)
 	return out
 end

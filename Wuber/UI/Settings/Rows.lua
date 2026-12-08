@@ -1204,7 +1204,7 @@ local function buildDriving(drive, dy)
 		W.L["Off: the big button never accepts less than your price; the rider is asked for the rest. On: any payment counts."])
 	-- a crew window follows its captain's setting here, like "Show ride passphrase": a click there changes nothing
 	dy = toggleRow(drive, dy, "drive.kickAfter", W.L["Remove riders after the thanks"], W.L["Only when the group is full and another rider is waiting. Shared with your crew."],
-		W.L["After the thank-you whisper the rider is removed from your group, freeing the seat. Your crew does the same."],
+		W.L["Paid riders stay in the group until the group is full and another rider is waiting, then the next click removes one. Your crew does the same."],
 		function() return dopts().kickAfter == true end, function(on, t)
 			if crewWindow() then
 				if t then t:SetOn(dopts().kickAfter == true, true) end
