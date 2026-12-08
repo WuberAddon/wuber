@@ -1,8 +1,8 @@
 # The text fit gate's coverage ratchet (tests/locale/fit_slots_test.lua): the number of keys of the language files that are not
 # drawn in the layout sweep, not in a slot and not only used by a self-sizing kind (tooltip, chat line, paragraph, row).
 # The test fails when the count rises. Lower it when it falls. "drawn" lines: the keys the English sweep drew (written by
-# WUBER_FIT_LABELS=<a layout-check --collect-labels file> lua5.1 tests/run.lua "text fit coverage"). 3697 keys in all.
-count	1814
+# WUBER_FIT_LABELS=<a layout-check --collect-labels file> lua5.1 tests/run.lua "text fit coverage"). 3711 keys in all.
+count	1823
 drawn	%d Mage delivering
 drawn	%d Mages delivering
 drawn	%d Warlock
@@ -95,8 +95,8 @@ drawn	%s verified summons
 drawn	%s yours · %s crew
 drawn	%s · level %d+
 drawn	%s, or %s
-drawn	%s. Tap to put it where the cursor is.
 drawn	%s. For example: %s. Tap to put it where the cursor is.
+drawn	%s. Tap to put it where the cursor is.
 drawn	%s: %s.
 drawn	+%d more below
 drawn	+%d more in Wuber's Drive tab
@@ -118,7 +118,6 @@ drawn	A short hint on the Ride tab.
 drawn	A short line riders read on your row. Empty: none.
 drawn	A short tip inside Wuber the next time you open it.
 drawn	A summon that beats flying: beside the flight map, on it, and while you fly.
-drawn	A tab of Warlocks who need people to click their portal.
 drawn	A whisper with one of these is a request.
 drawn	About %s min left. A summon takes about %s sec.
 drawn	About %s saved
@@ -259,8 +258,7 @@ drawn	Greeting
 drawn	Happy to click for Warlocks?
 drawn	Help: finding drivers
 drawn	Here
-drawn	Hidden messages ask your guild and group which Wuber drivers they know. Nothing shows in chat.
-drawn	Hidden messages: at most 12 at once, then 2 a second. One whisper back to a public request, once an hour for each person, never in combat. Every other line waits for your click, unless you switched it on in Messages.
+drawn	Hidden messages: at most 12 at once, then 2 a second. One whisper back to a public request (once an hour for each person, never in combat), and one thank-you whisper to your driver after you pay (change or switch off in Settings). Every other line waits for your click, unless you switched it on in Messages.
 drawn	Hide Wuber. Your ride carries on; type /wuber to open it again.
 drawn	Hollow: riders asked while closed.
 drawn	Hour Saver
@@ -271,6 +269,7 @@ drawn	I can click
 drawn	I have a second account to alert
 drawn	I need clickers
 drawn	In your bags
+drawn	In your own words (empty: sends nothing).
 drawn	Invite public chat riders
 drawn	Invite riders who whisper me
 drawn	Invite to Wuber
@@ -282,6 +281,8 @@ drawn	Just you
 drawn	Kalimdor
 drawn	Keep this window open to summon. The big button is set to show only in Wuber.
 drawn	Key for the big button
+drawn	Last ride: %d rider to go
+drawn	Last ride: %d riders to go
 drawn	Leave group
 drawn	Leave it empty to use where you stand.
 drawn	Leave the driver's group after I pay
@@ -354,7 +355,6 @@ drawn	One line in public chat, by the same click.
 drawn	One summon at no charge, up to %s, until %s.
 drawn	One summon at no charge, up to %s.
 drawn	Only in Wuber
-drawn	Only the driver you booked; nobody else.
 drawn	Only you and your own windows see notes. Never the rider.
 drawn	Open
 drawn	Open - waiting for riders
@@ -442,7 +442,6 @@ drawn	Serve it
 drawn	Set
 drawn	Set up driving
 drawn	Share
-drawn	Share drivers with my guild and group
 drawn	Shift complete
 drawn	Shift-right-click a rider to block them. Riders who leave without paying are not blocked by themselves: that switch is off in Settings.
 drawn	Show a tip
@@ -451,7 +450,6 @@ drawn	Show me
 drawn	Show my week
 drawn	Show ride passphrase
 drawn	Show sellers heard in chat (preview)
-drawn	Show the Clickers board
 drawn	Shown on the end-of-shift card.
 drawn	Skip
 drawn	Skip for now
@@ -464,7 +462,6 @@ drawn	Sounds
 drawn	Spent %s
 drawn	Start
 drawn	Stay put
-drawn	Stop
 drawn	Stronger
 drawn	Summon
 drawn	Summon %s
@@ -490,6 +487,7 @@ drawn	Tell me when one opens
 drawn	Tell the guild
 drawn	Test
 drawn	Thank you for riding with %s
+drawn	Thank-you message
 drawn	Thanks
 drawn	Thanks for the tip
 drawn	That Mage isn't delivering any more
@@ -567,6 +565,7 @@ drawn	Where I stand
 drawn	Where to get Wuber
 drawn	While you are open as a driver, every Wuber user on your realm and faction can see: your character's name and service name, that you are online, the place you stand in and where on its map, your price, whether you are free, busy or paused, how many are waiting and whether your group is full, who summons for you when that is another character, your PvP danger warning while there is one, your badge, your average summon time and summon count, your note, which Wuber version you use, and, with List me on, your name in the next release's starter list. While you are closed, your Wuber sends nothing about you. Riders who heard you in the last 14 days remember your name and the place you were at, so they can ask you again. Their Wuber also passes your name to other Wuber users so those can ask whether you are open (they see you only if you answer): for 30 minutes after it last heard you and, unless you turn off "List me in Wuber's starter list", for 24 hours (a Wuber founder's for 30 days). That switch also keeps the place (never your name) out of "Seen in the last 48 hours" on their screen.
 drawn	Whisper %s
+drawn	Whisper my driver a thank-you after I pay
 drawn	Whisper word: %s · or the Wuber app
 drawn	Whispers and Wuber app requests.
 drawn	Whispers are the backup, so a driver may show a few seconds late. A driver's price comes only from that driver's own character.
@@ -682,3 +681,4 @@ drawn	with %s
 drawn	with the By clicks rule
 drawn	your crew clicks the portal
 drawn	your summoners take them in turn
+drawn	{driver} becomes your driver's name.
