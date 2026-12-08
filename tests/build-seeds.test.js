@@ -6,6 +6,9 @@ const os = require('os');
 const path = require('path');
 const B = require('../tools/build-seeds.js');
 
+delete process.env.WUBER_SEEDS_NEVER;
+delete process.env.WUBER_SEEDS_ASK;
+
 const WTF = path.join(__dirname, 'fixtures', 'seeds', 'wtf-root');
 const NOW = 1763420000; // the sample's clock (time()); Old Timer is 39 days older
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'wuber-seeds-'));
@@ -107,5 +110,39 @@ t('--dry-run prints what each input changed', () => {
   const out = logs.join('\n');
   assert.ok(out.includes('never:') && out.includes('Bob Stone'), out);
   assert.ok(out.includes('ask:') && out.includes('Dry Ask'), out);
+});
+t('custom WTF folder uses its own starter-never.txt and starter-ask.txt when --never/--ask are omitted', () => {
+  const customWtf = path.join(tmp, 'custom-wtf');
+  fs.cpSync(WTF, customWtf, { recursive: true });
+  fs.writeFileSync(path.join(customWtf, 'starter-never.txt'), 'Bob Stone | EU-PvE\n');
+  fs.writeFileSync(path.join(customWtf, 'starter-ask.txt'), 'Custom Ask | EU-PvE\n');
+  const res = B.main([customWtf, '--core', core, '--now', String(NOW), '--dry-run']);
+  assert.ok(!res.lists['EU-PvE'].includes('Bob Stone'));
+  assert.ok(res.lists['EU-PvE'].includes('Dan Driver'));
+  assert.ok(res.lists['EU-PvE'].includes('Custom Ask'));
+});
+t('WUBER_SEEDS_NEVER and WUBER_SEEDS_ASK env vars apply when flags are omitted and are overridden by flags', () => {
+  const envNever = path.join(tmp, 'env-never.txt');
+  const envAsk = path.join(tmp, 'env-ask.txt');
+  const flagNever = path.join(tmp, 'flag-never.txt');
+  const flagAsk = path.join(tmp, 'flag-ask.txt');
+  fs.writeFileSync(envNever, 'Bob Stone | EU-PvE\n');
+  fs.writeFileSync(envAsk, 'Env Ask | EU-PvE\n');
+  fs.writeFileSync(flagNever, '');
+  fs.writeFileSync(flagAsk, 'Flag Ask | EU-PvE\n');
+  process.env.WUBER_SEEDS_NEVER = envNever;
+  process.env.WUBER_SEEDS_ASK = envAsk;
+  try {
+    const fromEnv = B.main([WTF, '--core', core, '--now', String(NOW), '--dry-run']);
+    assert.ok(!fromEnv.lists['EU-PvE'].includes('Bob Stone'));
+    assert.ok(fromEnv.lists['EU-PvE'].includes('Env Ask'));
+    const fromFlags = B.main([WTF, '--core', core, '--now', String(NOW), '--never', flagNever, '--ask', flagAsk, '--dry-run']);
+    assert.ok(fromFlags.lists['EU-PvE'].includes('Bob Stone'));
+    assert.ok(!fromFlags.lists['EU-PvE'].includes('Env Ask'));
+    assert.ok(fromFlags.lists['EU-PvE'].includes('Flag Ask'));
+  } finally {
+    delete process.env.WUBER_SEEDS_NEVER;
+    delete process.env.WUBER_SEEDS_ASK;
+  }
 });
 console.log(`\n${n} passed, 0 failed`);

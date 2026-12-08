@@ -403,8 +403,8 @@ function main(argv) {
     days: 14,
     max: 30,
     core: DEFAULT_CORE,
-    never: process.env.WUBER_SEEDS_NEVER || path.join(DEFAULT_WTF, 'starter-never.txt'),
-    ask: process.env.WUBER_SEEDS_ASK || path.join(DEFAULT_WTF, 'starter-ask.txt'),
+    never: null,
+    ask: null,
     dry: false,
     wtf: null,
   };
@@ -419,7 +419,10 @@ function main(argv) {
     else if (a === '--dry-run') opts.dry = true;
     else opts.wtf = a;
   }
-  const files = findFiles(opts.wtf || DEFAULT_WTF);
+  const wtf = opts.wtf || DEFAULT_WTF;
+  if (opts.never == null) opts.never = process.env.WUBER_SEEDS_NEVER || path.join(wtf, 'starter-never.txt');
+  if (opts.ask == null) opts.ask = process.env.WUBER_SEEDS_ASK || path.join(wtf, 'starter-ask.txt');
+  const files = findFiles(wtf);
   const { lists, neverRemoved, askAdded } = collectDetailed(files, opts);
   const core = fs.readFileSync(opts.core, 'utf8');
   const next = rewrite(core, lists);
