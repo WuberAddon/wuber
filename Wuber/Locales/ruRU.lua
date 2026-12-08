@@ -3923,6 +3923,9 @@ L["Hop with Scroll (%s)"] = "Прыгнуть свитком (%s)"
 L["Needs both of you resting in an inn or city."] = "Вы оба должны отдыхать в таверне или городе."
 L["Needs a Scroll of Liminal Passage off cooldown."] = "Нужен готовый Свиток пограничного перехода."
 
+-- L["%2$s from %1$d ride"] = "%2$s from %1$d ride"
+-- L["%2$s from %1$d rides"] = "%2$s from %1$d rides"
+-- L["plural few: %2$s from %1$d rides"] = "%2$s from %1$d rides"
 -- L["Leave the driver's group after I pay"] = "Leave the driver's group after I pay"
 -- L["A few seconds after your payment has gone through."] = "A few seconds after your payment has gone through."
 -- L["Leaves the driver's group for you."] = "Leaves the driver's group for you."
@@ -4104,5 +4107,6 @@ L["Needs a Scroll of Liminal Passage off cooldown."] = "Нужен готовы�
 -- L["tells the price, "] = "называет цену, "
 -- L["the summoning spell"] = "заклинание призыва"
 -- L["would cost "] = "обошелся бы в "
+
 
 end

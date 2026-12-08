@@ -3855,6 +3855,8 @@ L["Hop with Scroll (%s)"] = "Sauter (%s)"
 L["Needs both of you resting in an inn or city."] = "Vous devez être tous deux au repos en auberge ou capitale."
 L["Needs a Scroll of Liminal Passage off cooldown."] = "Nécessite un Parchemin de passage liminal disponible."
 
+-- L["%2$s from %1$d ride"] = "%2$s from %1$d ride"
+-- L["%2$s from %1$d rides"] = "%2$s from %1$d rides"
 -- L["Leave the driver's group after I pay"] = "Leave the driver's group after I pay"
 -- L["A few seconds after your payment has gone through."] = "A few seconds after your payment has gone through."
 -- L["Leaves the driver's group for you."] = "Leaves the driver's group for you."
@@ -4035,5 +4037,6 @@ L["Needs a Scroll of Liminal Passage off cooldown."] = "Nécessite un Parchemin 
 -- L["tells the price, "] = "annonce le prix, "
 -- L["the summoning spell"] = "le sort d'invocation"
 -- L["would cost "] = "coûterait "
+
 
 end

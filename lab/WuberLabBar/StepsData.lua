@@ -31,6 +31,7 @@ WuberLabBarSteps = {
 		{ k = "s", n = 43, t = "Switch the thank-you off, take another ride and pay: no whisper, and Wuber still leaves the group." },
 		{ k = "h", t = "Your earnings and titles" },
 		-- [05]
+		{ k = "s", n = 51, t = "Needs a second account riding. On your Warlock: finish three rides and let the rider rate each one on the Done screen. Earnings shows your average and \"from 3 rides\"." },
 		{ k = "h", t = "Minimap button and driver tooltip" },
 		-- [06]
 		{ k = "s", n = 61, t = "Any character, Wuber window closed, with at least one driver open: hover the minimap button. It names how many are open and the two best places for you." },

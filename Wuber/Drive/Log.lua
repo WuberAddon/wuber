@@ -6,7 +6,8 @@
 --   DR.LogReport, DR.LogPrune, DR.SummonAvg (FEAT-01: the usual summon time of the last 20 whole rides; 2.6.0: the
 --   median, so one slow ride does not move it),
 --   DR.CountAuto, DR.CountWrong, DR.AutoRecord, DR.AutoRecordText,
---   DR.CountRide (a full fare from a rider who left the group a moment ago: Drive.Queue's applyPaid)
+--   DR.CountRide (a full fare from a rider who left the group a moment ago: Drive.Queue's applyPaid),
+--   DR.LogRating, DR.RatingSummary
 -- Internals: (none)
 -- Uses: (none)
 -- Later: (none)
@@ -51,11 +52,11 @@ local DR = W.Drive
 -- Caps (2.2, review #27: a smaller WuberDB, so logout and /reload stay quick): rides keep the
 -- earnings history; crew lines and public asks are only for the recent views. The hourly maps
 -- keep 120 days.
-local MAX_LINES = { rides = 10000, team = 2500, asks = 2500 }
+local MAX_LINES = { rides = 10000, team = 2500, asks = 2500, ratings = 500 }
 local MAX_DAYS = 120
 local MAX_HOURS = 24 * MAX_DAYS
 DR.LOG_MAX_LINES, DR.LOG_MAX_DAYS = MAX_LINES, MAX_DAYS
-local LISTS = { "rides", "team", "asks" }
+local LISTS = { "rides", "team", "asks", "ratings" }
 local MAPS = { "open", "seen", "wreq", "wdec", "rivals", "raid" }
 local MINUTE = 60
 
@@ -126,7 +127,7 @@ local function session()
 end
 
 function DR.Log()
-	return log() or { v = 1, rides = {}, team = {}, asks = {}, open = {}, seen = {}, wreq = {}, wdec = {}, rivals = {}, raid = {} }
+	return log() or { v = 1, rides = {}, team = {}, asks = {}, ratings = {}, open = {}, seen = {}, wreq = {}, wdec = {}, rivals = {}, raid = {} }
 end
 
 -- No commas, bars or line breaks inside a field.
@@ -187,6 +188,51 @@ function DR.LogTeamRide(copper, name, cashierKey, payeeKey)
 	push(l.team, table.concat({ now(), copperOf(copper), field(name, 40), field(destNow(), 40), field(cashierKey, 40),
 		field(payeeKey or cashierKey, 40) }, ","), MAX_LINES.team)
 	changed()
+end
+
+-- Ratings (2.6.2): keep rider ratings ("time,stars,rideId,buyer"), at most 500 lines,
+-- refusing a rideId already seen in the last 50 lines so a /reload cannot double-count it.
+function DR.LogRating(rideId, buyer, stars)
+	rideId = field(rideId, 60)
+	local who = field(buyer, 40)
+	stars = tonumber(stars)
+	if rideId == "" or who == "" or not stars then return false end
+	stars = math.floor(stars)
+	if stars < 1 or stars > 5 then return false end
+	local l = log()
+	if not l then return false end
+	local list = l.ratings
+	local from = math.max(1, #list - 49)
+	for i = from, #list do
+		local line = list[i]
+		if type(line) == "string" then
+			local _, _, rid = line:match("^([^,]+),([^,]+),([^,]+),")
+			if rid == rideId then return false end
+		end
+	end
+	push(list, table.concat({ now(), stars, rideId, who }, ","), MAX_LINES.ratings)
+	changed()
+	return true
+end
+
+-- Returns average (one decimal) and count of logged ratings, or nil, 0 when empty.
+function DR.RatingSummary()
+	local l = log()
+	local list = l and l.ratings
+	if type(list) ~= "table" or #list == 0 then return nil, 0 end
+	local sum, n = 0, 0
+	for i = 1, #list do
+		local line = list[i]
+		if type(line) == "string" then
+			local s = tonumber(line:match("^[^,]+,([^,]+),"))
+			if s and s >= 1 and s <= 5 then
+				sum = sum + s
+				n = n + 1
+			end
+		end
+	end
+	if n == 0 then return nil, 0 end
+	return math.floor((sum / n) * 10 + 0.5) / 10, n
 end
 
 -- Raid mode (2.1): one raider summoned (free). Counted once per raider per 10 minutes.
