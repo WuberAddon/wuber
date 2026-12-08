@@ -36,6 +36,7 @@ WuberLabBarSteps = {
 		-- [09]
 		{ k = "h", t = "Driving: the front door and YOU ARE OPEN" },
 		-- [10]
+		{ k = "s", n = 106, t = "With adverts on, wait for your advert in chat: it ends with the new line for Warlocks." },
 		{ k = "h", t = "Behind the scenes: the hour log" },
 		-- [11]
 		{ k = "h", t = "The Wuber Helper's list" },
