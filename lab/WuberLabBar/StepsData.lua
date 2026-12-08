@@ -46,6 +46,7 @@ WuberLabBarSteps = {
 		{ k = "s", n = 72, t = "Invite two crew members. The pause line goes away and the next step on the big button is its usual big size again." },
 		{ k = "h", t = "Driving: crew on call" },
 		-- [08]
+		{ k = "s", n = 84, t = "Settings, Driving: the Always / When riders wait / Only in Wuber control sits fully inside its card, also when the window is narrow." },
 		{ k = "h", t = "Lighter art" },
 		-- [12]
 		{ k = "s", n = 121, t = "Any character: open every Wuber tab once and look at the icons and backgrounds. Nothing is a green box, nothing is blurry or cut off at the edges." },
