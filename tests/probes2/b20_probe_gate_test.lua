@@ -127,7 +127,7 @@ local function loadCoverage()
 		["Wuber Eats: on/off"] = { "eatsOff" }, -- (2.6.0) Wuber Eats' saved switch
 		["Hidden drivers"] = { "hidden" },
 		["Auto-accept my driver's invite"] = { "autoAccept" },
-		["Leave the group after the ride"] = { "autoLeave" },
+		["Leave the driver's group after I pay"] = { "autoLeave" },
 		["My time is worth"] = { "timeValue" },
 		["Invite riders who whisper me"] = { "drive.autoInvite" },
 		["Post an advert when I go online"] = { "advertOnline" },

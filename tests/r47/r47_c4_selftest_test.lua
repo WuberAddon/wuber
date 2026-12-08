@@ -36,10 +36,10 @@ test("r47 c4: Check my game says LeaveParty is missing when the game refused it"
 	local w = T.newWorld()
 	local r = T.rider(w, T.TESTCHAR, { spot = "Orgrimmar" })
 	T.settle(w)
-	local c = C23_C23r_4_row(r.W, "Leave the group after the ride")
+	local c = C23_C23r_4_row(r.W, "Leave the driver's group after I pay")
 	ok(c and c.ok == true, "control: with LeaveParty allowed the row passes")
 	r.W.db.blockedBuild = { [r.W.Build()] = { leave = true } } -- the game refused LeaveParty on this build
-	c = C23_C23r_4_row(r.W, "Leave the group after the ride")
+	c = C23_C23r_4_row(r.W, "Leave the driver's group after I pay")
 	ok(c and c.ok == false, "the row fails when the game refused it")
 	ok(c.detail and c.detail:find("refused"), "the player is told '" .. tostring(c.detail) .. "' (as if the call were missing) instead of that the game refused it on this version")
 	T.clean(w)

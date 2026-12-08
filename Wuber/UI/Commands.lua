@@ -551,7 +551,7 @@ function W.SelfTest()
 	-- the automatic help (only whether the calls exist: none is made here)
 	add(W.L["Accept the driver's invite for you"], has(AcceptGroup) and not W.IsBlocked("accept"),
 		{ has(AcceptGroup) and W.L["the game refused it on this version (you click Accept invite instead)"] or "AcceptGroup" })
-	add(W.L["Leave the group after the ride"], ((type(C_PartyInfo) == "table" and has(C_PartyInfo.LeaveParty)) or has(LeaveParty))
+	add(W.L["Leave the driver's group after I pay"], ((type(C_PartyInfo) == "table" and has(C_PartyInfo.LeaveParty)) or has(LeaveParty))
 		and not W.IsBlocked("leave"),
 		{ ((type(C_PartyInfo) == "table" and has(C_PartyInfo.LeaveParty)) or has(LeaveParty))
 			and W.L["the game refused it on this version"] or "LeaveParty" })
