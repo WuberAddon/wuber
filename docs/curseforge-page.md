@@ -1,6 +1,6 @@
 # CurseForge page text
 
-The text of Wuber's CurseForge description, as a plain file so it can be reviewed in a pull request. The one-line HTML to paste into the CurseForge editor (Source view) is `release/curseforge-page.html`; keep the two in step. The text for the changelog box is in `docs/release-notes-2.6.0.md`.
+The text of Wuber's CurseForge description, as a plain file so it can be reviewed in a pull request. The one-line HTML to paste into the CurseForge editor (Source view) is `release/curseforge-page.html`; keep the two in step. The text for the changelog box is in `docs/release-notes-2.6.1.md`.
 
 Rules for this page: never describe Wuber's price and never call Wuber free (only the separate OpenMap addon is free); every claim must match the current release and the code; features listed under "Not yet tried in the real game" in the release notes are not promoted here; the pictures are uploaded on the project's Images tab and are retaken for each release.
 
@@ -56,6 +56,18 @@ Tip: put "[Wuber]" in your trade chat adverts so Wuber users can spot you.
 Wuber never casts, trades or touches your gold: every cast and trade is your own click, Wuber just lines it up. Auto mode only invites riders who book through Wuber or whose whisper clearly asks for a ride. By default the only chat line Wuber sends by itself is one whisper back to someone asking for a summon in public chat (switch it off in Settings, Driving); the greeting and reminder messages only send on their own if you turn them on.
 
 [Watch: does it spam chat? (short video)](https://youtu.be/U18VfGPC3Aw)
+
+## New in 2.6.1
+
+Wuber Eats rank picking and trade checks, driver protection against summon-scroll abuse, and weekly, ride-screen and translation fixes.
+
+- **Wuber Eats rank picking:** riders can pick the conjured water and food that suit their level, and Mages see what they can conjure, bag counts per item, and each order's buyer level and stacks ready or left to conjure.
+- **Wuber Eats trade checks and alerts:** warns the buyer before trading if water or food does not match or needs a higher level, ticks rows only for full stacks, follows the active trade or target, and adds order toasts, chimes (when Sound is on) and updated delivery fees.
+- **Scroll of Liminal Passage protection:** drivers are protected against summon-scroll abuse by default (one-click kick and block, hop-fee prompt in trade, and warn-only early-arrival notice), and can view block reasons and dates with one-click Unblock.
+- **Starter driver list:** new Wuber users get a short list of drivers to ask; your own favourites come before starter-list drivers.
+- **Fixes and clearer tips:** fixed weekly recap medal dates and pop-up dismissal, three ride-screen fixes, clearer offline/skip/payment tips, and Korean, Chinese and other translation fixes.
+
+Upgrading from 2.6.0: exit the game completely and start it again once; this update adds new files.
 
 ## New in 2.6.0
 
@@ -122,7 +134,7 @@ Wuber is open source under the GNU GPL-3.0 licence (releases before 2.4.4 were M
 
 ## Good to know
 
-- **Upgrading to 2.6.0:** exit the game completely and start it again once, because this update adds new files and a `/reload` is not enough.
+- **Upgrading to 2.6.1:** exit the game completely and start it again once, because this update adds new files and a `/reload` is not enough.
 - In a raid or boss fight the game can refuse Wuber's hidden messages, so Wuber holds them until after, and a driver can pop up a little late.
 - Found a bug? Settings, "Report a bug", or leave a comment. Whisper Anita Lift in game if you see me about.
 

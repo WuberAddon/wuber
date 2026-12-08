@@ -52,7 +52,7 @@ Wuber = W -- the one global (also read by tests and by /dump)
 -- Internal builds say "a.b.c-dev" (PLAN-2.3.2 release rule): the update notice's strict a.b.c
 -- parse ignores it, every version gate (W.VerAtLeast) reads it as a.b.c. Only the CurseForge build
 -- says the plain number.
-W.VERSION = "2.6.0"
+W.VERSION = "2.6.1"
 W.PREFIX = "WUBER"      -- addon message prefix (registered at login)
 W.CHANNEL = "WuberNet"  -- the hidden chat channel the network runs on
 W.PROTO = 1             -- protocol version carried in every message
@@ -195,7 +195,7 @@ end
 -- with every driver seen in the last 14 days who didn't opt out in Settings).
 -- BEGIN SEEDS (tools/build-seeds.js)
 W.SEEDS = {
-	["EU-PvE"] = {},
+	["EU-PvE"] = { "Apotheker Deadhawk", "Doc Porter", "Luna Soulshatter", "Zulmarx Manifesto", "Craito Go", "Slovved Warlock", "Kage Oniyama", "Tyrine Arlesia", "Nestum Noir", "Drazhul Iceskull", "Assi Osborn", "Nekrissa Morthera", "Granz Bert", "Enzo Pirelli", "Winston Gravecourt", "Kyscha Velkrath", "Zeus Keinplan", "Lootwig Mcgreed", "Mikesch Schwarzmaler", "Barrie Cinque", "Lynara Pinias", "Vexia Forg", "Rhasta Lock", "Angelol Wrlck", "Dark Corner", "Ifear You", "Tokk Ro", "Lümmel Dot", "Mow Laestor", "Leumas Teufelszunge", "Ridegs Scheintot", "Abomination Crobana", "Pan Kopfrkingl", "Blazurg Nuxvomica", "Beschwörbert Unbeschworen", "Vrilbert Thule", "Filia Mortis", "Erc Jâsper", "Sir Fearalot", "Sibyl Shepard", "Twinkdeath Moansoul", "Vespera Morgath", "Escar Duskspeaker", "Tómmy Shelby", "Plankid Mantus", "Kylian Mbappeste" },
 	["EU-PvP"] = {},
 	["EU-RP"] = {},
 	["EU-HC"] = {},
