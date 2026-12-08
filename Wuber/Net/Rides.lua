@@ -5,11 +5,13 @@
 -- API: W.RideActive, W.AlreadyAt, W.RequestRide, W.CancelRide, W.EndRide, W.Rate, W.ClearRide,
 --   W.RequestWhisper, W.RequestMacro, W.CancelWhisper, W.CancelMacro, W.CheckArrival,
 --   CX.autoEnd, CX.driverHeard, W.CheckRide, W.GroupKeys, W.AutoLeave, W.tradeOpen, W.FareSteps, W.PayFare,
---   W.RideTrader, W.TradePartnerOK, W.SummonerMapOK, W.FareLeft
+--   W.RideTrader, W.TradePartnerOK, W.SummonerMapOK, W.FareLeft, W.THANK_GAP, W.THANK_PER_HOUR,
+--   W.ValidateThankText, W.ThankDriver
 -- Internals: heardAccept, heardDecline, heardQueue, heardStage, restoreRide, requestArgs,
 --   noteTime, rideTimes (2.3.0: rideId -> { paidAt, endedAt })
 -- Uses: Net.Base, Net.Community, Net.Transport
--- Later: Net.Raincheck (W.Raincheck.ForDriver/Using/Used), Net.Bounty (W.Bounty.Mine/Cancel)
+-- Later: Net.Raincheck (W.Raincheck.ForDriver/Using/Used), Net.Bounty (W.Bounty.Mine/Cancel),
+--   Drive.Queue (DR.Classify)
 -- Events: listens On CHAT_MSG_SYSTEM, On PARTY_INVITE_REQUEST, On GROUP_ROSTER_UPDATE, On
 --   CONFIRM_SUMMON, On CANCEL_SUMMON, On ZONE_CHANGED_NEW_AREA, On PLAYER_REGEN_ENABLED,
 --   On PLAYER_ENTERING_WORLD, On ZONE_CHANGED, On ZONE_CHANGED_INDOORS, On TRADE_SHOW, On
@@ -48,7 +50,7 @@ local SAVED = { "id", "driver", "addr", "driverKey", "service", "dest", "price",
 	"origGroup", "wasGrouped", "waitingOut", "autoAccepted", "payClicked", "noAddon",
 	"startedAt", "arrivedAt", "arrivedZone", "unpaid", "removed", "endedBy", "flightCost", "flightExact", "paidSoFar",
 	"payee", "payto", "summoner", "summonedBy", "crew",
-	"voucher", "voucherCover", "voucherTaken", "voucherRefused", "fare", "raincheck", "paidAt", "endedAt", "showPass", "arrivalSent" } -- (2.3.0: raincheck; round 9: showPass; 2.4: arrivalSent)
+	"voucher", "voucherCover", "voucherTaken", "voucherRefused", "fare", "raincheck", "paidAt", "endedAt", "showPass", "arrivalSent", "thankSent" } -- (2.3.0: raincheck; round 9: showPass; 2.4: arrivalSent; 2.6.2: thankSent)
 
 -- 2.3.0 (W.Raincheck.CanAsk): rideId -> { paidAt (in full, by trade), endedAt } (time(); session, <= 20); also r.paidAt/endedAt (saved)
 local rideTimes, rideTimesOrder = {}, {}
@@ -109,6 +111,7 @@ local function advance(r, state)
 	end
 	if state == "done" then
 		saveTrip(r)
+		if W.ThankDriver then W.ThankDriver(r) end
 		if W.AutoLeave then W.AutoLeave(r) end
 	end
 	fireRide(r)
@@ -701,6 +704,132 @@ function W.GroupKeys(except)
 		if k and k ~= except and k ~= myKey() then out[k] = true end
 	end
 	return out
+end
+
+-- Thank-you whisper limits (polestar 19: docs/POLITE-SENDING.md).
+W.THANK_GAP = 600
+W.THANK_PER_HOUR = 6
+
+local THANK_KEYWORDS = { summon = true, summons = true, summ = true, sum = true, inv = true, invite = true, ride = true, taxi = true }
+local thankLog = {}
+
+local function cleanThankText(s)
+	if type(s) ~= "string" then return "" end
+	s = s:gsub("|", ""):gsub("%c", "")
+	s = s:gsub("^[%s/]+", ""):gsub("%s+$", "")
+	return s
+end
+
+local function isThankRequest(text)
+	local sample = text:gsub("{driver}", "Driver")
+	local lower = sample:lower()
+	for w in lower:gmatch("[%a%d]+") do
+		if THANK_KEYWORDS[w] then return true end
+	end
+	if type(W.Drive) == "table" and type(W.Drive.Classify) == "function" then
+		if W.Drive.Classify(sample) == "request" then return true end
+	end
+	return false
+end
+
+function W.ValidateThankText(text)
+	local cleaned = cleanThankText(text)
+	if cleaned == "" then return true, "" end
+	local sample = cleaned:gsub("{driver}", "Driver")
+	if #sample > 255 then
+		return false, W.L["That message is too long (at most 255 bytes)."]
+	end
+	if isThankRequest(cleaned) then
+		return false, W.L["A driver's Wuber would read this as a new request. Try other words."]
+	end
+	return true, cleaned
+end
+
+local function driverOnline(r)
+	local dkey = W.Key(r.driverKey or r.driver or r.addr)
+	if not dkey then return false end
+	if fb.offlineUntil[dkey] and fb.offlineUntil[dkey] > now() then return false end
+	if type(UnitIsConnected) == "function" then
+		for i = 1, 4 do
+			local u = "party" .. i
+			if W.Key(W.UnitName(u)) == dkey then
+				local ok, conn = pcall(UnitIsConnected, u)
+				if ok and W.Plain(conn) == false then return false end
+			end
+		end
+		for i = 1, 40 do
+			local u = "raid" .. i
+			if W.Key(W.UnitName(u)) == dkey then
+				local ok, conn = pcall(UnitIsConnected, u)
+				if ok and W.Plain(conn) == false then return false end
+			end
+		end
+	end
+	return true
+end
+
+local function inRaidNow()
+	return type(IsInRaid) == "function" and W.Plain(IsInRaid()) == true
+end
+
+local function sendThankWhisper(line, target)
+	local ci = rawget(_G, "C_ChatInfo")
+	if type(ci) ~= "table" then return false end
+	ci.SendChatMessage(line, "WHISPER", nil, target)
+	return true
+end
+
+local function trySendThank(r)
+	if not (W.db and W.db.thankWhisper) then return false end
+	if not r or r.doneByTimeout or r.endedBy or r.unpaid or r.thankSent then return false end
+	if not ((type(r.paid) == "number" and r.paid > 0) or (r.price or 0) <= 0) then return false end
+	if W.IsBlocked and W.IsBlocked("chat") then return false end
+	if (W.InInstance and W.InInstance()) or inRaidNow() then return false end
+	if not driverOnline(r) then return false end
+	local valid, tmpl = W.ValidateThankText(W.db.thankText)
+	if not valid or tmpl == "" then return false end
+	local target = W.Tell(r.addr or r.driver)
+	if target == "" then return false end
+	local name = str(r.driver) or str(r.addr) or ""
+	local short = name:match("^([^%-]+)") or name
+	local line = cleanThankText(tmpl:gsub("{driver}", short))
+	if line == "" or #line > 255 then return false end
+	local t = clock()
+	local i = 1
+	while i <= #thankLog do
+		if t - thankLog[i].at >= 3600 then table.remove(thankLog, i) else i = i + 1 end
+	end
+	if #thankLog >= W.THANK_PER_HOUR then return false end
+	local dkey = W.Key(r.driverKey or r.driver or r.addr)
+	for _, entry in ipairs(thankLog) do
+		if entry.key == dkey and t - entry.at < W.THANK_GAP then return false end
+	end
+	local ok, went = W.Try("chat", sendThankWhisper, line, target)
+	if not (ok and went) then return false end
+	r.thankSent = true
+	thankLog[#thankLog + 1] = { key = dkey, at = t }
+	if r == W.ride then fireRide(r) end
+	return true
+end
+
+-- Whispers the driver a thank-you once after a paid or free ride, before Wuber leaves the group.
+function W.ThankDriver(r)
+	if not (W.db and W.db.thankWhisper) then return false end
+	if not r or r.doneByTimeout or r.endedBy or r.unpaid or r.thankSent or r.thankQueued then return false end
+	if not ((type(r.paid) == "number" and r.paid > 0) or (r.price or 0) <= 0) then return false end
+	if W.IsBlocked and W.IsBlocked("chat") then return false end
+	if (W.InInstance and W.InInstance()) or inRaidNow() then return false end
+	local valid, tmpl = W.ValidateThankText(W.db.thankText)
+	if not valid or tmpl == "" then return false end
+	if not W.InCombat() then
+		return trySendThank(r)
+	end
+	r.thankQueued = true
+	W.AfterCombat(function()
+		r.thankQueued = nil
+		trySendThank(r)
+	end)
+	return true
 end
 
 -- Leaves the driver's group 3 s after a paid ride (W.db.autoLeave), never in combat (it

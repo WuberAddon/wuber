@@ -120,7 +120,9 @@ local KEYWORDS = W.LWords(function() return {
 	[W.L["Theme"]] = W.L["theme colour color dark light daylight night classic fel ember warm contrast parchment paper ocean teal blue rose pink plum look appearance skin"],
 	[W.L["Window size"]] = W.L["scale size bigger smaller zoom position move reset middle centre center"],
 	[W.L["Wide pages"]] = W.L["fold unfold wide narrow two pane reset per page"],
-	[W.L["What Wuber sends"]] = W.L["privacy limits limit hidden messages message whispers sending sent spam rate how many often chat addon"], -- decisions N
+	[W.L["What Wuber sends"]] = W.L["privacy limits limit hidden messages message whispers sending sent spam rate how many often chat addon thank thanks"], -- decisions N
+	[W.L["Whisper my driver a thank-you after I pay"]] = W.L["thank you thanks whisper goodbye driver paid free"],
+	[W.L["Thank-you message"]] = W.L["thank you thanks whisper message text reset goodbye"],
 	[W.L["Login tips"]] = W.L["login tips hints help tip advice learn how tutorial coach replay"],
 	[W.L["Check my game"]] = W.L["test diagnose problems broken"],
 	[W.L["Show Wuber in English"]] = W.L["language english translation translate locale german french spanish portuguese russian korean chinese"],
@@ -405,8 +407,8 @@ end
 --     (DR.REPLY_EVERY = 3600, DR.CanReply), the only chat line sent without a click until the Messages switches.
 -- (the 20 rewrites, W-13) the row shows the short line; the whole of what is sent is its tooltip
 local SENDING = W.LWords(function() return { title = W.L["What Wuber sends"],
-	text = W.L["Hidden messages: at most 12 at once, then 2 a second. One whisper back to a public request, once an hour for each person, never in combat. Every other line waits for your click, unless you switched it on in Messages."],
-	tip = W.L["Hidden messages go only to Wuber's own hidden channels, to your group and to your driver, your riders, your crew and your alert character, and to other Wuber players Wuber knows of or who write \"wuber\" in public chat (a hidden question whether they are driving, from login and before you use any feature, which shows them that you run Wuber and are online), and while you drive other Wuber players see your name, that you are online and driving, your price, place and map position, whether you are open, paused or busy, your faction and your Wuber version: at most 12 at once, then at most 2 a second. The only chat lines Wuber sends by itself are one whisper back to a public request (at most once an hour for each person; never in combat, in a raid, in an instance or during a ride) and the lines you switch on in Messages; every other line waits for your own click or key press."] } end)
+	text = W.L["Hidden messages: at most 12 at once, then 2 a second. One whisper back to a public request (once an hour for each person, never in combat), and one thank-you whisper to your driver after you pay (change or switch off in Settings). Every other line waits for your click, unless you switched it on in Messages."],
+	tip = W.L["Hidden messages go only to Wuber's own hidden channels, to your group and to your driver, your riders, your crew and your alert character, and to other Wuber players Wuber knows of or who write \"wuber\" in public chat (a hidden question whether they are driving, from login and before you use any feature, which shows them that you run Wuber and are online), and while you drive other Wuber players see your name, that you are online and driving, your price, place and map position, whether you are open, paused or busy, your faction and your Wuber version: at most 12 at once, then at most 2 a second. The only chat lines Wuber sends by itself are one whisper back to a public request (at most once an hour for each person; never in combat, in a raid, in an instance or during a ride), one thank-you whisper to your driver after a paid or free ride (which you can change or switch off in Settings; never in combat, in a raid or in an instance), and the lines you switch on in Messages; every other line waits for your own click or key press."] } end)
 local function sendingRow(parent, y)
 	local r
 	r, y = row(parent, y, SENDING.title, SENDING.text, SENDING.tip)
@@ -746,6 +748,42 @@ local function fieldRow(parent, y, key, label, desc, tip, get, put, opts2)
 	st.controls[key] = f
 	st.fields[#st.fields + 1] = f
 	return y, f, r
+end
+
+local function thankRows(parent, y)
+	y = toggleRow(parent, y, "thankWhisper", W.L["Whisper my driver a thank-you after I pay"], W.L["In your own words (empty: sends nothing)."],
+		W.L["Whispers your driver once after a paid or free ride, before Wuber leaves the group (never in combat, a raid or an instance)."],
+		function() return db().thankWhisper ~= false end, function(on) set("thankWhisper", on) end)
+	local thankField, thankRow
+	local thankResetW = Mod.pillW(W.L["Reset"], 64, 30)
+	y, thankField, thankRow = fieldRow(parent, y, "thankText", W.L["Thank-you message"], W.L["{driver} becomes your driver's name."],
+		W.L["Sent once by whisper after a paid or free ride. {driver} becomes your driver's name. Leave empty to send nothing."],
+		function() local v = db().thankText; return type(v) == "string" and v or W.L["Thank you, {driver}! o/"] end,
+		function(t)
+			local okText, cleanedOrWhy = W.ValidateThankText(t)
+			if not okText then
+				if thankRow and thankRow.desc then thankRow.desc:SetText(cleanedOrWhy) end
+				UI.Toast(cleanedOrWhy, "warn")
+				UI.UpdateSettings()
+				return
+			end
+			if thankRow and thankRow.desc then thankRow.desc:SetText(W.L["{driver} becomes your driver's name."]) end
+			set("thankText", cleanedOrWhy)
+			UI.UpdateSettings()
+		end, { max = 255, placeholder = W.L["Thank you, {driver}! o/"] })
+	thankField:SetWidth(INNER - 16 - thankResetW - 8)
+	local thankReset = T.Pill(thankRow, W.L["Reset"], "dark", thankResetW, 30)
+	thankReset:SetPoint("LEFT", thankField, "RIGHT", 8, 0)
+	thankReset.fill:SetColor("raised")
+	thankReset:HookScript("OnLeave", function(self) self.fill:SetColor("raised") end)
+	safeScript(thankReset, "OnClick", function()
+		if thankRow and thankRow.desc then thankRow.desc:SetText(W.L["{driver} becomes your driver's name."]) end
+		set("thankText", W.L["Thank you, {driver}! o/"])
+		UI.UpdateSettings()
+	end)
+	T.Tip(thankReset, W.L["Reset"], W.L["Puts the default thank-you message back."])
+	st.controls.thankReset = thankReset
+	return y
 end
 
 local function sliderRow(parent, y, key, label, desc, tip, sopts, action)
@@ -1715,13 +1753,14 @@ Mod.row = row
 Mod.grow = grow
 Mod.headingText = headingText
 Mod.runCheck = runCheck
-Mod.resetDone, Mod.SENDING, Mod.sendingRow = resetDone, SENDING, sendingRow
+Mod.resetDone, Mod.SENDING, Mod.sendingRow, Mod.thankRows = resetDone, SENDING, sendingRow, thankRows
 Mod.safeScript = safeScript
 Mod.section = section
 Mod.set = set
 Mod.st = st
 Mod.tipsOn = tipsOn
 Mod.toggleRow = toggleRow
+Mod.fieldRow = fieldRow
 local function themeRow(parent, y)
 	local order = type(T.THEME_ORDER) == "table" and T.THEME_ORDER or { "classic" }
 	local cols = #order <= 4 and math.max(1, #order) or 3
