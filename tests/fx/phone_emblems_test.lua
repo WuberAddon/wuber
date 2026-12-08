@@ -78,6 +78,27 @@ local function file(name, w, h, why)
 	return g
 end
 
+local function atlasIcon(atlas, name, why)
+	local c = atlas and atlas[name]
+	ok(c, why .. ": " .. name .. " is in T.ATLAS")
+	if not c then return nil end
+	local g = tga(MEDIA .. "/icons.tga")
+	ok(g, why .. ": Media/icons.tga reads")
+	if not g then return nil end
+	local x0, x1 = math.floor(c[1] * g.w + 0.5), math.floor(c[2] * g.w + 0.5)
+	local y0, y1 = math.floor(c[3] * g.h + 0.5), math.floor(c[4] * g.h + 0.5)
+	local iw, ih = x1 - x0, y1 - y0
+	eq(iw, 64, why .. ": " .. name .. " width")
+	eq(ih, 64, why .. ": " .. name .. " height")
+	local out = {}
+	for row = y0, y1 - 1 do
+		local py = g.h - 1 - row
+		local start = (py * g.w + x0) * 4 + 1
+		out[#out + 1] = g.px:sub(start, start + iw * 4 - 1)
+	end
+	return { w = iw, h = ih, px = table.concat(out) }
+end
+
 -- opaque pixels, and how many of them are not pure white
 local function look(g)
 	local opaque, coloured = 0, 0
@@ -130,7 +151,7 @@ test("phone emblems: every emblem and medal file the code names exists, 32-bit, 
 	for _, m in ipairs(W.MILESTONES) do
 		local glyph = UI.MilestoneIcon(m.id, m)
 		eq(glyph, m.icon, m.id .. ": the glyph W.MILESTONES names")
-		local g = file(glyph, 64, 64, m.id .. " glyph")
+		local g = atlasIcon(Th.ATLAS, glyph, m.id .. " glyph")
 		if g then
 			local opaque, coloured = look(g)
 			ok(opaque > 100, glyph .. " has a shape")
@@ -139,7 +160,7 @@ test("phone emblems: every emblem and medal file the code names exists, 32-bit, 
 		for _, earned in ipairs({ true, false }) do
 			local tile = UI.MilestoneTile(m.id, earned)
 			ok(tile, m.id .. " has a tile")
-			local t = tile and file(tile, 64, 64, m.id .. (earned and " earned" or " not earned") .. " tile")
+			local t = tile and atlasIcon(Th.ATLAS, tile, m.id .. (earned and " earned" or " not earned") .. " tile")
 			if t then
 				local opaque, coloured = look(t)
 				ok(coloured > opaque * 0.8, tile .. " is a coloured tile")
@@ -155,11 +176,20 @@ test("phone emblems: every emblem and medal file the code names exists, 32-bit, 
 	T.clean(w)
 end)
 
-local function mediaName(tex)
+local function mediaName(tex, atlas)
 	local s = T.S[tex]
 	local p = s and s.texture
 	if type(p) ~= "string" then return nil end
-	return p:match("[Ww]uber[\\/]Media[\\/]([%w_]+)$")
+	local name = p:match("[Ww]uber[\\/]Media[\\/]([%w_]+)$")
+	if name == "icons" and atlas and tex.GetTexCoord then
+		local l, r, top, bot = tex:GetTexCoord()
+		for k, c in pairs(atlas) do
+			if math.abs(l - c[1]) < 1e-4 and math.abs(r - c[2]) < 1e-4 and math.abs(top - c[3]) < 1e-4 and math.abs(bot - c[4]) < 1e-4 then
+				return k
+			end
+		end
+	end
+	return name
 end
 
 local function trips(rides)
@@ -184,17 +214,17 @@ test("phone emblems: the Trips grid draws a family tile (grey until earned) unde
 	for _, c in ipairs(tr.cells) do if c.m then byId[c.m.id] = c end end
 	local first, five, ten = byId.first, byId.rides5, byId.rides10
 	ok(first and five and ten, "the cells")
-	eq(mediaName(first.disc), "ms_tile_ride", "First Ride, earned: the violet tile")
-	eq(mediaName(first.icon), "ms_car", "its car")
-	eq(mediaName(five.icon), "ms_5", "5 Rides: the number")
-	eq(mediaName(ten.disc), "ms_tile_lock", "10 Rides, not earned: the grey tile")
-	eq(mediaName(ten.icon), "ms_10", "the same glyph")
-	eq(mediaName(byId.explorer.disc), "ms_tile_lock", "Explorer, not earned: grey")
+	eq(mediaName(first.disc, W.Theme.ATLAS), "ms_tile_ride", "First Ride, earned: the violet tile")
+	eq(mediaName(first.icon, W.Theme.ATLAS), "ms_car", "its car")
+	eq(mediaName(five.icon, W.Theme.ATLAS), "ms_5", "5 Rides: the number")
+	eq(mediaName(ten.disc, W.Theme.ATLAS), "ms_tile_lock", "10 Rides, not earned: the grey tile")
+	eq(mediaName(ten.icon, W.Theme.ATLAS), "ms_10", "the same glyph")
+	eq(mediaName(byId.explorer.disc, W.Theme.ATLAS), "ms_tile_lock", "Explorer, not earned: grey")
 	ok(first.icon:IsShown() and first.disc:IsShown(), "tile and glyph show")
 	-- the level card: 6 rides is Bronze, its own medal instead of the disc and trophy
 	local lv = tr.level
 	ok(lv.tier:IsShown(), "the level medal shows")
-	eq(mediaName(lv.tier), "tier_bronze", "Bronze's medal")
+	eq(mediaName(lv.tier, W.Theme.ATLAS), "tier_bronze", "Bronze's medal")
 	ok(not lv.disc:IsShown() and not lv.icon:IsShown(), "no tinted disc or trophy under it")
 	T.clean(w)
 end)
@@ -216,15 +246,15 @@ test("phone emblems: the level-up card shows the level's medal, a milestone card
 	w:advance(1)
 	local f = ui.pop
 	ok(f and f:IsShown(), "the card shows")
-	eq(mediaName(f.tile), "tier_silver", "Silver's medal")
+	eq(mediaName(f.tile, W.Theme.ATLAS), "tier_silver", "Silver's medal")
 	ok(not f.icon:IsShown(), "no glyph over the medal")
 	f:Hide()
 	W.UI.Celebrate("explorer", { "explorer" })
 	w:advance(1)
 	f = ui.pop
 	ok(f and f:IsShown(), "the next card shows")
-	eq(mediaName(f.tile), "ms_tile_place", "Explorer: the teal tile")
-	eq(mediaName(f.icon), "ms_pin", "the pin")
+	eq(mediaName(f.tile, W.Theme.ATLAS), "ms_tile_place", "Explorer: the teal tile")
+	eq(mediaName(f.icon, W.Theme.ATLAS), "ms_pin", "the pin")
 	ok(f.icon:IsShown(), "the glyph shows")
 	T.clean(w)
 end)

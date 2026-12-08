@@ -144,7 +144,7 @@ local function paintPerson(r, p, mode, picks)
 	r.picks = picks
 	r.name:SetText(S(p.name) or "?")
 	local role = p.role or classRole(p.class)
-	r.icon:SetTexture(T.MEDIA .. (role == "lock" and "summon" or "ride"))
+	T.SetIcon(r.icon, role == "lock" and "summon" or "ride")
 	r.icon:SetVertexColor(T.RGB(role == "lock" and "glow" or "white"))
 	local live, colour, anyway = offerState(p.key, p.name)
 	-- (AUD-147) the line stops left of the button when one shows; it shrinks, then wraps, never runs behind it
@@ -726,7 +726,7 @@ local function paintThree(w, c)
 				i = i + 1
 				local row = w.checks.get(i)
 				local bad = l.ok == false
-				row.icon:SetTexture(T.MEDIA .. (bad and "close" or (l.ok and "check" or "star")))
+				T.SetIcon(row.icon, bad and "close" or (l.ok and "check" or "star"))
 				row.icon:SetVertexColor(T.RGB(bad and "red" or (l.ok and "glow" or "muted")))
 				row.text:SetText(l.text)
 				row.tipText = bad and W.Lf("%s Fix it on your console's Ready card.", l.text) or l.text

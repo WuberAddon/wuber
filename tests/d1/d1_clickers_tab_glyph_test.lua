@@ -4,9 +4,18 @@
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 
-local function texName(t)
+local function texName(t, atlas)
 	local p = t and t.GetTextureFilePath and t:GetTextureFilePath()
-	return type(p) == "string" and (p:match("([^\\/]+)$") or p) or nil
+	local base = type(p) == "string" and (p:match("([^\\/]+)$") or p) or nil
+	if base == "icons" and atlas and t.GetTexCoord then
+		local l, r, top, bot = t:GetTexCoord()
+		for k, c in pairs(atlas) do
+			if math.abs(l - c[1]) < 1e-4 and math.abs(r - c[2]) < 1e-4 and math.abs(top - c[3]) < 1e-4 and math.abs(bot - c[4]) < 1e-4 then
+				return k
+			end
+		end
+	end
+	return base
 end
 
 local function readFile(rel)
@@ -23,7 +32,7 @@ test("ui.window: the Clickers tab shows the plain click glyph, not the portal ar
 	T.settle(w)
 	local ui = c.W.UI.state
 	local glyphs = {}
-	for _, tab in ipairs(ui.tabs) do glyphs[tab.name] = texName(tab.button.glyph) end
+	for _, tab in ipairs(ui.tabs) do glyphs[tab.name] = texName(tab.button.glyph, c.W.Theme.ATLAS) end
 	eq(glyphs.Clickers, "click", "the Clickers tab glyph")
 	eq(glyphs.Ride, "ride", "the Ride tab glyph")
 	eq(glyphs.Trips, "clock", "the Trips tab glyph")
@@ -41,21 +50,22 @@ test("ui.window: every tab glyph is a white glyph from tools/make_media.py, and 
 	local win = readFile("Wuber/UI/Window.lua")
 	ok(win:find('["Clickers"] = "click"', 1, true), "TAB_GLYPH gives Clickers the click glyph")
 	ok(not win:find('["Clickers"] = "portal"', 1, true), "not the portal art")
-	local head = readFile("Wuber/Media/click.tga")
-	ok(head, "Wuber/Media/click.tga exists")
+	local head = readFile("Wuber/Media/icons.tga")
+	ok(head, "Wuber/Media/icons.tga exists")
 	if head then
 		local kind = head:byte(3)
 		ok(kind == 2 or kind == 10, "true colour (uncompressed or RLE)")
-		eq(head:byte(13) + head:byte(14) * 256, 64, "64 wide")
-		eq(head:byte(15) + head:byte(16) * 256, 64, "64 high")
+		local aw, ah = head:byte(13) + head:byte(14) * 256, head:byte(15) + head:byte(16) * 256
+		eq(aw, 512, "atlas 512 wide")
+		eq(ah, 512, "atlas 512 high")
 		eq(head:byte(17), 32, "32 bits")
 		local px
 		if kind == 2 then
-			eq(#head, 18 + 64 * 64 * 4, "header and 64 x 64 pixels, nothing else")
+			eq(#head, 18 + aw * ah * 4, "header and 512 x 512 pixels, nothing else")
 			px = head:sub(19)
 		else
 			local out, len, pos, n = {}, 0, 19 + head:byte(1), #head
-			while len < 64 * 64 * 4 and pos <= n do
+			while len < aw * ah * 4 and pos <= n do
 				local b = head:byte(pos)
 				pos = pos + 1
 				local run = b >= 128
@@ -72,13 +82,17 @@ test("ui.window: every tab glyph is a white glyph from tools/make_media.py, and 
 				len = len + cnt * 4
 			end
 			px = table.concat(out)
-			eq(#px, 64 * 64 * 4, "decoded 64 x 64 pixels")
+			eq(#px, aw * ah * 4, "decoded 512 x 512 pixels")
 		end
-		-- white on clear, as the other tab glyphs: every pixel's colour is white (BGRA), only the alpha varies
+		-- white on clear in the click sub-rect (274..338, 2..66 top-down -> bottom-up y = 512-66..512-2)
 		local white = true
-		for i = 1, #px, 4 do
-			if px:byte(i) ~= 255 or px:byte(i + 1) ~= 255 or px:byte(i + 2) ~= 255 then white = false break end
+		for y = ah - 66, ah - 3 do
+			for x = 274, 337 do
+				local i = (y * aw + x) * 4 + 1
+				if px:byte(i) ~= 255 or px:byte(i + 1) ~= 255 or px:byte(i + 2) ~= 255 then white = false break end
+			end
+			if not white then break end
 		end
-		ok(white, "every pixel is white; the alpha is the shape")
+		ok(white, "every pixel in click is white; the alpha is the shape")
 	end
 end)

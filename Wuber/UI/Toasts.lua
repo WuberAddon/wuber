@@ -547,7 +547,7 @@ function showToast(text, kind, onClick, button)
 	t:SetHeight(t.h)
 	t.icon:SetVertexColor(T.RGB(spec.colour))
 	if spec.glyph then
-		t.glyph:SetTexture(T.MEDIA .. spec.glyph)
+		T.SetIcon(t.glyph, spec.glyph)
 		t.glyph:SetVertexColor(T.RGB(LIGHT[spec.colour] and "ink" or "white"))
 		t.glyph:Show()
 		t.mark:Hide()

@@ -481,7 +481,7 @@ local function NewPin(parent)
 	if pin.portal then
 		glyph:SetSize(PIN - 6, PIN - 6)
 	else
-		glyph:SetTexture(MEDIA .. "summon")
+		W.Theme.SetIcon(glyph, "summon")
 		glyph:SetSize(PIN * 0.6, PIN * 0.6)
 	end
 	pin.body, pin.halo, pin.fill, pin.glyph, pin.edge = body, halo, fill, glyph, edge
@@ -527,7 +527,7 @@ local function NewPin(parent)
 		g:SetPoint("CENTER", sparkle, "CENTER", at[1] * PIN, at[2] * PIN)
 		local t = g:CreateTexture(nil, "OVERLAY")
 		t:SetAllPoints(g)
-		t:SetTexture(MEDIA .. "star")
+		W.Theme.SetIcon(t, "star")
 		t:SetVertexColor(1, 0.93, 0.7, 1)
 		local tw = g:CreateAnimationGroup()
 		tw:SetLooping("REPEAT")
@@ -633,7 +633,7 @@ end
 local function Plain(pin, file, size, colour)
 	local t = pin.deco:CreateTexture(nil, "OVERLAY")
 	plainIcon[t] = true
-	t:SetTexture(MEDIA .. file)
+	W.Theme.SetIcon(t, file)
 	t:SetSize(size, size)
 	if colour then t:SetVertexColor(colour[1], colour[2], colour[3], 1) end
 	return t

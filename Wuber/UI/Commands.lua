@@ -419,7 +419,7 @@ function W.SelfTest()
 	if testTexture then
 		local t = testTexture
 		for _, name in ipairs(MEDIA) do
-			local ok, res = try(t.SetTexture, t, "Interface\\AddOns\\Wuber\\Media\\" .. name)
+			local ok, res = try(W.Theme.SetIcon, t, name)
 			pics[#pics + 1] = { name, ok and W.Plain(res) ~= false }
 		end
 		pics[#pics + 1] = { "SetColorTexture", (try(t.SetColorTexture, t, 0, 0, 0, 1)) }

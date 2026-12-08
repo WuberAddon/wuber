@@ -499,7 +499,7 @@ local function fillLevel(st)
 	lv.halo:SetVertexColor(T.RGB(colour, 0.5))
 	lv.halo:SetShown(tier >= 1) -- hidden below the first level, never an alpha change
 	local medal = tier >= 1 and S(look.medal) or nil
-	if medal then lv.tier:SetTexture(T.MEDIA .. medal) end
+	if medal then T.SetIcon(lv.tier, medal) end
 	lv.tier:SetShown(medal ~= nil)
 	lv.disc:SetShown(not medal)
 	lv.ring:SetShown(not medal)
@@ -743,8 +743,8 @@ local function fillMilestones(top)
 				T.Lines(cell.name, 2)
 			end
 			cell.name:SetText(S(m.name) or m.id)
-			cell.disc:SetTexture(T.MEDIA .. (UI.MilestoneTile(m.id, earned) or "ms_tile_ride"))
-			cell.icon:SetTexture(T.MEDIA .. UI.MilestoneIcon(m.id, m))
+			T.SetIcon(cell.disc, UI.MilestoneTile(m.id, earned) or "ms_tile_ride")
+			T.SetIcon(cell.icon, UI.MilestoneIcon(m.id, m))
 			cell:SetAlpha(1)
 			if earned then
 				got = got + 1

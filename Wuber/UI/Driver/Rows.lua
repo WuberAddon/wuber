@@ -758,7 +758,7 @@ local function paintGetApp(r, c)
 		b.solid:SetShown(queued)
 		b.label:SetText(text)
 		b.label:SetTextColor(T.RGB(queued and "white" or colour))
-		b.icon:SetTexture(T.MEDIA .. (queued and "check" or "chat"))
+		T.SetIcon(b.icon, queued and "check" or "chat")
 		b.icon:SetVertexColor(T.RGB(queued and "white" or colour))
 		local width = T.TextWidth(b.label, text)
 		if width <= 0 then width = #text * 6 end

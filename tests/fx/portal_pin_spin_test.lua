@@ -228,7 +228,7 @@ test("portal pin spin: the summon glyph (no portal file) never turns", function(
 	local child = r.W.Mod("UI.Map.Base").Canvas()
 	local pin = Pins.NewPin(child)
 	pin.portal = false -- what NewPin sets when Media/portal is missing
-	pin.glyph:SetTexture("Interface\\AddOns\\Wuber\\Media\\summon")
+	r.W.Theme.SetIcon(pin.glyph, "summon")
 	Pins.Paint(pin, (driverData(r)), false, 0, false)
 	pin:Show()
 	w:advance(1)

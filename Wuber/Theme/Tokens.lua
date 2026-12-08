@@ -5,7 +5,7 @@
 --   T.Try, T.allText, T.RefreshTextUnder, T.RefreshOne, T.RefreshText, T.RefreshShown, T.layoutHold, T.HoldLayout,
 --   T.LayoutsHeld (speed: the refreshes lay each list card out once), T.textEpoch, T.FONT_WAIT, T.WatchFont,
 --   T.SetFont, T.LEADING, T.Spacing, T.WorldText, T.OwnFont, T.MeasureText, T.TextWidth,
---   T.FIT, T.fitFails, T.FitWidth, T.Box, T.Reserve, T.ReservePending, T.FitReport, T.Fit, T.Lines, T.Text, T.Tex, T.Icon, T.Circle, Slice:SetColor, Slice:SetShown, Slice:SetAlpha,
+--   T.FIT, T.fitFails, T.FitWidth, T.Box, T.Reserve, T.ReservePending, T.FitReport, T.Fit, T.Lines, T.Text, T.ATLAS, T.SetIcon, T.Tex, T.Icon, T.Circle, Slice:SetColor, Slice:SetShown, Slice:SetAlpha,
 --   T.NineSlice, T.Rounded, Pill3:SetColor, Pill3:SetHeight, Pill3:SetShown, T.PillFill, T.Card, T.CORNER
 -- Internals: hex, MISSING, method, drawn, Mod.FONT_W (the width table), Mod.ACCENT_W
 -- Uses: (none)
@@ -1006,9 +1006,83 @@ end
 -- Textures
 ---------------------------------------------------------------------------
 
+-- Small static icons packed into Media/icons.tga (512x512, 2 px padding round each).
+T.ATLAS = {
+	back = { 274 / 512, 306 / 512, 410 / 512, 442 / 512 },
+	battery = { 274 / 512, 338 / 512, 446 / 512, 478 / 512 },
+	bell = { 2 / 512, 66 / 512, 2 / 512, 66 / 512 },
+	bug = { 70 / 512, 134 / 512, 2 / 512, 66 / 512 },
+	chat = { 138 / 512, 202 / 512, 2 / 512, 66 / 512 },
+	check = { 206 / 512, 270 / 512, 2 / 512, 66 / 512 },
+	click = { 274 / 512, 338 / 512, 2 / 512, 66 / 512 },
+	clock = { 342 / 512, 406 / 512, 2 / 512, 66 / 512 },
+	close = { 310 / 512, 342 / 512, 410 / 512, 442 / 512 },
+	coin = { 410 / 512, 474 / 512, 2 / 512, 66 / 512 },
+	crown = { 2 / 512, 66 / 512, 70 / 512, 134 / 512 },
+	gear = { 70 / 512, 134 / 512, 70 / 512, 134 / 512 },
+	gift = { 138 / 512, 202 / 512, 70 / 512, 134 / 512 },
+	heart = { 206 / 512, 270 / 512, 70 / 512, 134 / 512 },
+	heart_outline = { 274 / 512, 338 / 512, 70 / 512, 134 / 512 },
+	lock = { 342 / 512, 406 / 512, 70 / 512, 134 / 512 },
+	minimap = { 410 / 512, 474 / 512, 70 / 512, 134 / 512 },
+	ms_10 = { 70 / 512, 134 / 512, 138 / 512, 202 / 512 },
+	ms_100 = { 274 / 512, 338 / 512, 138 / 512, 202 / 512 },
+	ms_25 = { 138 / 512, 202 / 512, 138 / 512, 202 / 512 },
+	ms_5 = { 2 / 512, 66 / 512, 138 / 512, 202 / 512 },
+	ms_50 = { 206 / 512, 270 / 512, 138 / 512, 202 / 512 },
+	ms_calendar = { 342 / 512, 406 / 512, 138 / 512, 202 / 512 },
+	ms_car = { 410 / 512, 474 / 512, 138 / 512, 202 / 512 },
+	ms_clock = { 2 / 512, 66 / 512, 206 / 512, 270 / 512 },
+	ms_flame = { 70 / 512, 134 / 512, 206 / 512, 270 / 512 },
+	ms_heart = { 138 / 512, 202 / 512, 206 / 512, 270 / 512 },
+	ms_hourglass = { 206 / 512, 270 / 512, 206 / 512, 270 / 512 },
+	ms_moon = { 274 / 512, 338 / 512, 206 / 512, 270 / 512 },
+	ms_pin = { 342 / 512, 406 / 512, 206 / 512, 270 / 512 },
+	ms_portal = { 410 / 512, 474 / 512, 206 / 512, 270 / 512 },
+	ms_tile_extra = { 2 / 512, 66 / 512, 274 / 512, 338 / 512 },
+	ms_tile_lock = { 70 / 512, 134 / 512, 274 / 512, 338 / 512 },
+	ms_tile_night = { 138 / 512, 202 / 512, 274 / 512, 338 / 512 },
+	ms_tile_place = { 206 / 512, 270 / 512, 274 / 512, 338 / 512 },
+	ms_tile_ride = { 274 / 512, 338 / 512, 274 / 512, 338 / 512 },
+	ms_tile_time = { 342 / 512, 406 / 512, 274 / 512, 338 / 512 },
+	note = { 410 / 512, 474 / 512, 274 / 512, 338 / 512 },
+	phone_glyph = { 2 / 512, 66 / 512, 342 / 512, 406 / 512 },
+	question = { 138 / 512, 202 / 512, 342 / 512, 406 / 512 },
+	radar = { 206 / 512, 270 / 512, 342 / 512, 406 / 512 },
+	ride = { 274 / 512, 338 / 512, 342 / 512, 406 / 512 },
+	search = { 346 / 512, 378 / 512, 410 / 512, 442 / 512 },
+	shield = { 342 / 512, 406 / 512, 342 / 512, 406 / 512 },
+	soulshard = { 410 / 512, 474 / 512, 342 / 512, 406 / 512 },
+	speaker = { 2 / 512, 66 / 512, 410 / 512, 474 / 512 },
+	star = { 382 / 512, 414 / 512, 410 / 512, 442 / 512 },
+	star_outline = { 418 / 512, 450 / 512, 410 / 512, 442 / 512 },
+	summon = { 70 / 512, 134 / 512, 410 / 512, 474 / 512 },
+	trophy = { 138 / 512, 202 / 512, 410 / 512, 474 / 512 },
+	wheel = { 206 / 512, 270 / 512, 410 / 512, 474 / 512 },
+}
+
+function T.SetIcon(tex, name, flipX)
+	local c = T.ATLAS[name]
+	if c then
+		tex:SetTexture(T.MEDIA .. "icons")
+		if flipX then
+			tex:SetTexCoord(c[2], c[1], c[3], c[4])
+		else
+			tex:SetTexCoord(c[1], c[2], c[3], c[4])
+		end
+	else
+		tex:SetTexture(T.MEDIA .. name)
+		if flipX then
+			tex:SetTexCoord(1, 0, 0, 1)
+		else
+			tex:SetTexCoord(0, 1, 0, 1)
+		end
+	end
+end
+
 function T.Tex(parent, name, layer, sub)
 	local t = parent:CreateTexture(nil, layer or "ARTWORK", nil, sub or 0)
-	t:SetTexture(T.MEDIA .. name)
+	T.SetIcon(t, name)
 	return t
 end
 
