@@ -1250,7 +1250,459 @@ do
 	end
 end
 
--- eight rows in the Game facts panel, before "Show the answers"
+---------------------------------------------------------------------------
+-- 2.6.2 facts: POLESTAR ("Polestar check")
+---------------------------------------------------------------------------
+
+do
+	local MAX_LOG_QUESTS = 25
+	local MAX_READY_QUESTS = 10
+	local MAX_ENDS = 3
+	local MAX_SPAWNS = 8
+
+	local PT = {
+		wired = false,
+		active = false,
+		blocked = 0,
+	}
+	G.PolestarTest = PT
+
+	local function onPolestarBlocked()
+		if PT.active then
+			PT.blocked = PT.blocked + 1
+		end
+	end
+
+	local function wirePolestar()
+		if not PT.wired then
+			PT.wired = true
+			L.On("ADDON_ACTION_BLOCKED", onPolestarBlocked)
+			L.On("ADDON_ACTION_FORBIDDEN", onPolestarBlocked)
+		end
+	end
+
+	local function addonLoaded(name)
+		local fn = tfn("C_AddOns", "IsAddOnLoaded") or gfn("IsAddOnLoaded")
+		local r, why = call(fn, name)
+		if not r then return false, why end
+		local v = r[2]
+		if v == nil then v = r[1] end
+		return plainv(v) == true, nil
+	end
+
+	local function finiteNum(v, lo, hi)
+		if secret(v) or type(v) ~= "number" or v ~= v or v < lo or v > hi then return nil end
+		return v
+	end
+
+	local function playerSide()
+		local r = call(gfn("UnitFactionGroup"), "player")
+		local fac = r and plainv(r[1])
+		if fac == "Alliance" then return "A" end
+		if fac == "Horde" then return "H" end
+		return nil
+	end
+
+	local function readQuestIds()
+		local out = {}
+		local nfn = tfn("C_QuestLog", "GetNumQuestLogEntries")
+		local ifn = tfn("C_QuestLog", "GetInfo")
+		if type(nfn) == "function" and type(ifn) == "function" then
+			local nr = call(nfn)
+			local entries = nr and plainv(nr[1])
+			if type(entries) == "number" then
+				for i = 1, math.min(entries, 200) do
+					if #out >= MAX_LOG_QUESTS then break end
+					local ir = call(ifn, i)
+					local info = ir and ir[1]
+					if not secret(info) and type(info) == "table" and plainv(info.isHeader) ~= true then
+						local qid = plainv(info.questID)
+						if type(qid) == "number" then
+							local comp = plainv(info.isComplete)
+							out[#out + 1] = { id = qid, wuberReady = (comp == true or comp == 1) }
+						end
+					end
+				end
+				return out
+			end
+		end
+
+		local cn = gfn("GetNumQuestLogEntries")
+		local cq = gfn("GetQuestLogTitle")
+		if type(cn) == "function" and type(cq) == "function" then
+			local nr = call(cn)
+			local entries = nr and plainv(nr[1])
+			if type(entries) == "number" then
+				for i = 1, math.min(entries, 200) do
+					if #out >= MAX_LOG_QUESTS then break end
+					local qr = call(cq, i)
+					if qr and plainv(qr[4]) ~= true then
+						local qid = plainv(qr[8])
+						if type(qid) == "number" then
+							local comp = plainv(qr[6])
+							out[#out + 1] = { id = qid, wuberReady = (comp == true or comp == 1) }
+						end
+					end
+				end
+			end
+		end
+		return out
+	end
+
+	local function mapNameOf(mapID)
+		local r = call(tfn("C_Map", "GetMapInfo"), mapID)
+		local info = r and r[1]
+		if not secret(info) and type(info) == "table" and not secret(info.name) and type(info.name) == "string" then
+			return short(info.name, 40)
+		end
+		return nil
+	end
+
+	local function inspectEndList(codexFn, idList, side, hereMap, W, errState)
+		if type(idList) ~= "table" then return nil, nil end
+		local sawWrongSide, sawEra, sawBadCoords, sawNoSpawns = false, false, false, false
+		local best = nil
+		for i = 1, math.min(#idList, MAX_ENDS) do
+			local eid = idList[i]
+			if type(eid) == "number" then
+				local er, ewhy = call(codexFn, eid)
+				if not er then
+					errState.count = errState.count + 1
+					if not errState.first then errState.first = ewhy end
+				else
+					local rec = er[1]
+					if not secret(rec) and type(rec) == "table" then
+						local fac = nil
+						if rec.faction ~= nil and not secret(rec.faction) then
+							fac = plainv(rec.faction)
+						end
+						local facOk = true
+						if type(fac) == "string" and fac ~= "AH" and side and not fac:find(side, 1, true) then
+							facOk = false
+							sawWrongSide = true
+						end
+						if facOk then
+							if type(rec.spawns) ~= "table" or #rec.spawns == 0 then
+								sawNoSpawns = true
+							else
+								for j = 1, math.min(#rec.spawns, MAX_SPAWNS) do
+									local s = rec.spawns[j]
+									if not secret(s) and type(s) == "table" then
+										local rawF = plainv(s.f)
+										if rawF == "e" then
+											sawEra = true
+										else
+											local map = finiteNum(s.map, 1, 1e6)
+											local x = finiteNum(s.x, 0, 100)
+											local y = finiteNum(s.y, 0, 100)
+											if map and x and y then
+												local x01, y01 = x / 100, y / 100
+												local placeObj = type(W) == "table" and type(W.PlaceAt) == "function" and W.PlaceAt(map, x01, y01) or nil
+												local cand = {
+													faction = fac,
+													spawnCount = #rec.spawns,
+													rawMap = plainv(s.map),
+													rawMapType = type(s.map),
+													rawX = plainv(s.x),
+													rawXType = type(s.x),
+													rawY = plainv(s.y),
+													rawYType = type(s.y),
+													rawF = rawF,
+													rawFType = type(s.f),
+													rawZ = plainv(s.z),
+													rawZType = type(s.z),
+													x01 = x01,
+													y01 = y01,
+													place = placeObj and placeObj.name or nil,
+													placeKind = placeObj and placeObj.kind or nil,
+													mapName = not placeObj and mapNameOf(map) or nil,
+												}
+												if not best or (hereMap and map == hereMap and best.rawMap ~= hereMap) then
+													best = cand
+												end
+											else
+												sawBadCoords = true
+											end
+										end
+									end
+								end
+							end
+						end
+					end
+				end
+			end
+		end
+		if best then return best, nil end
+		if sawEra then return nil, "era" end
+		if sawWrongSide then return nil, "wrong-side" end
+		if sawBadCoords then return nil, "bad-coords" end
+		if sawNoSpawns then return nil, "no-spawns" end
+		return nil, "none"
+	end
+
+	function G.PolestarPress()
+		wirePolestar()
+		if L.InCombat() then
+			local rec = { at = clock(), inCombat = true, status = "skipped, in combat" }
+			G.Put("POLESTAR", "skipped, in combat", rec)
+			say("Polestar check: skipped, in combat")
+			return rec
+		end
+
+		PT.blocked = 0
+		PT.active = true
+		local errState = { count = 0, first = nil }
+
+		local function finish(line, rec)
+			PT.active = false
+			rec.errors = errState.count
+			rec.firstError = errState.first
+			rec.blocked = PT.blocked
+			G.Put("POLESTAR", line, rec)
+			say("Polestar check: " .. line)
+			return rec
+		end
+
+		local polestarLoaded = addonLoaded("Polestar")
+		if not polestarLoaded then
+			return finish("Polestar not loaded", { at = clock(), inCombat = false, polestarLoaded = false })
+		end
+
+		local verR = call(tfn("C_AddOns", "GetAddOnMetadata"), "Polestar", "Version")
+		local addonVersion = verR and plainv(verR[1]) or nil
+		local P = rawget(_G, "Polestar")
+		local pType = type(P)
+		if pType ~= "table" then
+			return finish("polestar=bad type=" .. pType, {
+				at = clock(),
+				inCombat = false,
+				polestarLoaded = true,
+				addonVersion = addonVersion,
+				polestarType = pType,
+				usable = false,
+			})
+		end
+
+		local api = P.API
+		local apiVer = type(api) == "table" and plainv(api.version) or nil
+		local apiVerType = type(api) == "table" and type(api.version) or "nil"
+		local compat = P.Compat
+		local isReadyFn = type(compat) == "table" and compat.IsQuestReadyForTurnIn or nil
+		local isOnFn = type(compat) == "table" and compat.IsOnQuest or nil
+		local compatType = type(isReadyFn)
+		local codexAddonBefore = addonLoaded("Polestar_Codex")
+		local codex = P.Codex
+		local codexIsLoadedFn = type(codex) == "table" and codex.IsLoaded or nil
+		local codexLoadedBefore = false
+		if type(codexIsLoadedFn) == "function" then
+			local lr, lwhy = call(codexIsLoadedFn)
+			if lr then
+				codexLoadedBefore = (plainv(lr[1]) == true)
+			else
+				errState.count = errState.count + 1
+				if not errState.first then errState.first = lwhy end
+			end
+		end
+
+		if apiVer ~= 1 or compatType ~= "function" then
+			local line = string.format(
+				"polestar=yes v=%s api=%s(%s) compat=%s usable=no",
+				tostring(addonVersion or "?"), tostring(apiVer), apiVerType, compatType
+			)
+			return finish(line, {
+				at = clock(),
+				inCombat = false,
+				polestarLoaded = true,
+				addonVersion = addonVersion,
+				polestarType = pType,
+				apiVersion = apiVer,
+				apiVersionType = apiVerType,
+				compatType = compatType,
+				codexAddonLoadedBefore = codexAddonBefore,
+				codexIsLoadedBefore = codexLoadedBefore,
+				usable = false,
+			})
+		end
+
+		-- Step 2: Quest state by public calls only
+		local quests = readQuestIds()
+		local readyIds, disagreeIds, stateRows = {}, {}, {}
+		for _, q in ipairs(quests) do
+			local onVal, onType = nil, "nil"
+			if type(isOnFn) == "function" then
+				local r, why = call(isOnFn, q.id)
+				if r then
+					onVal = plainv(r[1])
+					onType = type(r[1])
+				else
+					errState.count = errState.count + 1
+					if not errState.first then errState.first = why end
+				end
+			end
+			local rr, rwhy = call(isReadyFn, q.id)
+			local rVal, rType = nil, "nil"
+			if rr then
+				rVal = plainv(rr[1])
+				rType = type(rr[1])
+			else
+				errState.count = errState.count + 1
+				if not errState.first then errState.first = rwhy end
+			end
+			local pReady = (rVal == true)
+			if pReady then readyIds[#readyIds + 1] = q.id end
+			if pReady ~= q.wuberReady then disagreeIds[#disagreeIds + 1] = q.id end
+			stateRows[#stateRows + 1] = {
+				id = q.id,
+				isOnQuest = onVal,
+				isOnType = onType,
+				isReady = rVal,
+				isReadyType = rType,
+				wuberReady = q.wuberReady,
+			}
+		end
+
+		-- Steps 3, 4, 5: Hand-in places ONLY when Codex is already loaded, timed and measured
+		local cgFn = gfn("collectgarbage")
+		local memBefore = type(cgFn) == "function" and cgFn("count") or 0
+		local profFn = gfn("debugprofilestop")
+		local t0 = type(profFn) == "function" and profFn() or 0
+		local places = {}
+		local placed, unplaced = 0, 0
+
+		if codexLoadedBefore and type(codex) == "table" and type(codex.Quest) == "function" then
+			local W = rawget(_G, "Wuber")
+			local hereMap = type(W) == "table" and type(W.MyPosition) == "function" and select(1, W.MyPosition()) or nil
+			local side = playerSide()
+			for i = 1, math.min(#readyIds, MAX_READY_QUESTS) do
+				local qid = readyIds[i]
+				local qr, qwhy = call(codex.Quest, qid)
+				if not qr then
+					errState.count = errState.count + 1
+					if not errState.first then errState.first = qwhy end
+					unplaced = unplaced + 1
+					places[#places + 1] = { id = qid, shape = "error" }
+				else
+					local qrec = qr[1]
+					local qType = type(qrec)
+					local ends = (not secret(qrec) and qType == "table") and qrec["end"] or nil
+					local npcIds = type(ends) == "table" and ends.npc or nil
+					local objIds = type(ends) == "table" and ends.object or nil
+					local npcCount = type(npcIds) == "table" and #npcIds or 0
+					local objCount = type(objIds) == "table" and #objIds or 0
+
+					local hit, reason = nil, nil
+					if npcCount > 0 and type(codex.Npc) == "function" then
+						hit, reason = inspectEndList(codex.Npc, npcIds, side, hereMap, W, errState)
+					end
+					local viaObject = false
+					if not hit and objCount > 0 and type(codex.Object) == "function" then
+						local ohit, oreason = inspectEndList(codex.Object, objIds, side, hereMap, W, errState)
+						if ohit then
+							hit = ohit
+							viaObject = true
+						elseif not reason or reason == "none" then
+							reason = oreason
+						end
+					end
+
+					if hit then
+						local shape = hit.placeKind or (hit.place and "placed") or "unplaced"
+						if viaObject and shape == "unplaced" then shape = "object" end
+						if hit.place then placed = placed + 1 else unplaced = unplaced + 1 end
+						places[#places + 1] = {
+							id = qid,
+							questRecordType = qType,
+							npcCount = npcCount,
+							objectCount = objCount,
+							faction = hit.faction,
+							spawnCount = hit.spawnCount,
+							rawMap = hit.rawMap,
+							rawMapType = hit.rawMapType,
+							rawX = hit.rawX,
+							rawXType = hit.rawXType,
+							rawY = hit.rawY,
+							rawYType = hit.rawYType,
+							rawF = hit.rawF,
+							rawFType = hit.rawFType,
+							rawZ = hit.rawZ,
+							rawZType = hit.rawZType,
+							x01 = hit.x01,
+							y01 = hit.y01,
+							place = hit.place or "none",
+							mapName = hit.mapName,
+							shape = shape,
+						}
+					else
+						unplaced = unplaced + 1
+						places[#places + 1] = {
+							id = qid,
+							questRecordType = qType,
+							npcCount = npcCount,
+							objectCount = objCount,
+							place = "none",
+							shape = reason or "no-end",
+						}
+					end
+				end
+			end
+		end
+
+		local t1 = type(profFn) == "function" and profFn() or 0
+		local ms = round(math.max(0, t1 - t0))
+		local memAfter = type(cgFn) == "function" and cgFn("count") or 0
+		local memDeltaKB = round(memAfter - memBefore)
+		local codexAddonAfter = addonLoaded("Polestar_Codex")
+		local codexLoadedAfter = false
+		if type(codexIsLoadedFn) == "function" then
+			local lr = call(codexIsLoadedFn)
+			if lr then codexLoadedAfter = (plainv(lr[1]) == true) end
+		end
+
+		local rec = {
+			at = clock(),
+			inCombat = false,
+			polestarLoaded = true,
+			usable = true,
+			addonVersion = addonVersion,
+			polestarType = pType,
+			apiVersion = apiVer,
+			apiVersionType = apiVerType,
+			compatType = compatType,
+			codexAddonLoadedBefore = codexAddonBefore,
+			codexIsLoadedBefore = codexLoadedBefore,
+			codexAddonLoadedAfter = codexAddonAfter,
+			codexIsLoadedAfter = codexLoadedAfter,
+			questsChecked = #quests,
+			readyCount = #readyIds,
+			readyIds = readyIds,
+			disagreeCount = #disagreeIds,
+			disagreeIds = disagreeIds,
+			stateRows = stateRows,
+			placed = placed,
+			unplaced = unplaced,
+			places = places,
+			ms = ms,
+			slow = ms > 16,
+			memDeltaKB = memDeltaKB,
+		}
+
+		local line = string.format(
+			"polestar=yes v=%s api=%s codex=%s ready=%d placed=%d unplaced=%d ms=%.1f errors=%d blocked=%d",
+			tostring(addonVersion or "?"),
+			tostring(apiVer or "?"),
+			codexLoadedBefore and "loaded" or "not loaded",
+			#readyIds,
+			placed,
+			unplaced,
+			ms,
+			errState.count,
+			PT.blocked
+		)
+		return finish(line, rec)
+	end
+end
+
+-- nine rows in the Game facts panel, before "Show the answers"
 if type(G.PANEL) == "table" then
 	local rows = {
 		{ "Layer check", "In a group with your second account. Reads UnitPhaseReason on every group member now and for 5 minutes, with the time and each member's zone. Sends nothing.", function() G.PhasePress() end },
@@ -1261,6 +1713,7 @@ if type(G.PANEL) == "table" then
 		{ "Flight facts", "At a flight master with the map open (and optionally on a dock/tower). Reads every taxi node type and your map position. Never flies or clicks a node.", function() G.Flight262Press() end },
 		{ "Sound test", "Any character, sound on. Checks pitch calls, plays a coin sound then 8 built-in sounds 1 s apart, and asks Rising or Not rising. Sends nothing.", function() G.SoundTestPress() end },
 		{ "Link test", "Needs a [Wuber] advert in chat. Prints a local [Book] link, checks click hooks, and for 5 min adds [Book] to [Wuber] channel lines while watching for blocks. Sends nothing.", function() G.LinkTestPress() end },
+		{ "Polestar check", "Out of combat (and once in combat). Checks Polestar presence, API.version, quest turn-in agreement, and Codex hand-in places only when already loaded. Never loads Polestar data.", function() G.PolestarPress() end },
 	}
 	local at = #G.PANEL + 1
 	for i, row in ipairs(G.PANEL) do if row[1] == "Show the answers" then at = i break end end
@@ -1278,4 +1731,5 @@ for _, row in ipairs({
 	{ "DOCK", "Dock position (map, coords, zone)", "moment", "not pressed yet (press Flight facts on a dock or tower)" },
 	{ "PITCH", "Sound test (pitch calls and ladder)", "moment", "not pressed yet (press Sound test and pick Rising or Not rising)" },
 	{ "LINK", "Link test (clickable chat link and filter)", "moment", "not pressed yet (press Link test, click [Book], fight within 5 min)" },
+	{ "POLESTAR", "Polestar check (quest hand-ins)", "moment", "not pressed yet (press Polestar check twice, then once in combat)" },
 }) do G.IDS[#G.IDS + 1] = row end
