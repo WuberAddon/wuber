@@ -3986,6 +3986,10 @@ L["Needs a Scroll of Liminal Passage off cooldown."] = "Нужен готовы�
 -- L["%d more verified summons to %s"] = "%d more verified summons to %s"
 -- L["plural few: %d more verified summons to %s"] = "%d more verified summons to %s"
 
+-- L["%s asked for a summon to %s · %s"] = "%s asked for a summon to %s · %s"
+-- L["%s asked for a summon to %s"] = "%s asked for a summon to %s"
+-- L["%s asked for a summon · %s"] = "%s asked for a summon · %s"
+-- L["%s asked for a summon"] = "%s asked for a summon"
 -- L["Wuber Helper connected: %d drivers to check on your realm type and faction."] = "Wuber Helper connected: %d drivers to check on your realm type and faction."
 -- L["Wuber list: %d names from the Wuber Helper, loaded %s. Type /reload to load a newer one."] = "Wuber list: %d names from the Wuber Helper, loaded %s. Type /reload to load a newer one."
 -- 2.6.2 step 16: busy count (asking vs checking)

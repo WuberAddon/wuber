@@ -58,6 +58,7 @@ WuberLabBarSteps = {
 		{ k = "s", n = 121, t = "Any character: open every Wuber tab once and look at the icons and backgrounds. Nothing is a green box, nothing is blurry or cut off at the edges." },
 		{ k = "h", t = "Driving: sounds and the first fare" },
 		-- [09]
+		{ k = "s", n = 91, t = "Needs a second account as a rider: as a Warlock, open as a driver with sound on. The rider asks for a summon: you hear one sound and see the rider's name, place and price. Alt-tab away before the second rider asks and watch the taskbar." },
 		{ k = "s", n = 92, t = "Take two paid rides within ten minutes: a coin sound and the fare line each time, the second a note higher, and \"Run of 2\" on the small console." },
 		{ k = "s", n = 93, t = "On a character that has never been paid as a driver: the first paid ride shows \"First fare!\" once." },
 		{ k = "s", n = 94, t = "Settings, Sounds: set Driver sounds to Off and take one more paid ride: no sound, the fare line still shows." },
