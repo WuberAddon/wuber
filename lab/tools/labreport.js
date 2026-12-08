@@ -953,6 +953,12 @@ const FACT_IDS = [
   ['PITCH', 'Sound test (pitch calls and ladder)', 'moment'],
   ['LINK', 'Link test (clickable chat link and filter)', 'moment'],
   ['POLESTAR', 'Polestar check (quest hand-ins)', 'moment'],
+  ['LEAVE', 'Leave test (timer LeaveParty and blockedBuild)', 'moment'],
+  ['INVITE', 'DeclineGroup from code (pending invite)', 'moment'],
+  ['CREWINVITE', 'Crew invite test (InviteUnit from click)', 'moment'],
+  ['GROUP123', 'Group summon 123 (party chat events)', 'moment'],
+  ['GROUPCAST', 'Group summon cast (spell 698 open world)', 'moment'],
+  ['DUNGEONCAST', 'Group summon cast (spell 698 in dungeon)', 'moment'],
 ];
 
 function readFacts(f, account, out) {
