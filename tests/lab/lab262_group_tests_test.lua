@@ -350,3 +350,53 @@ test("lab 262 group: missing, erroring, and secret values handled safely", funct
 
 	done()
 end)
+
+test("lab 262 group: synchronous ADDON_ACTION_BLOCKED/FORBIDDEN and LeaveParty non-attribution", function()
+	local w, c, done = setup()
+	local G = c.ns.WuberLab.GameFacts
+	c.env.IsInGroup = function() return true end
+	c.env.GetBuildInfo = function() return "1.60.1", "71037" end
+
+	-- 1. Synchronous ADDON_ACTION_BLOCKED + UI_ERROR_MESSAGE inside DeclineGroup()
+	c.env.DeclineGroup = function()
+		c:fire("ADDON_ACTION_BLOCKED", "WuberLab", "DeclineGroup()")
+		c:fire("UI_ERROR_MESSAGE", 1, "Decline blocked")
+	end
+	c.env.C_PartyInfo = { LeaveParty = function() end }
+	G.LeaveTestPress()
+	local inv = facts(c, "INVITE")
+	eq(#inv[#inv].a.blocked, 1, "INVITE records synchronous ADDON_ACTION_BLOCKED from DeclineGroup")
+	ok(inv[#inv].line:find("blocked=1", 1, true), "INVITE text reflects blocked=1")
+	eq(#inv[#inv].a.errors, 1, "INVITE records synchronous UI_ERROR_MESSAGE from DeclineGroup")
+	settle(w, 8)
+
+	-- 2. ADDON_ACTION_FORBIDDEN inside LeaveParty() must record in LEAVE, NOT in INVITE
+	c.env.DeclineGroup = function() end
+	c.env.C_PartyInfo.LeaveParty = function()
+		c:fire("ADDON_ACTION_FORBIDDEN", "WuberLab", "LeaveParty()")
+	end
+	G.LeaveTestPress()
+	settle(w, 8)
+	inv = facts(c, "INVITE")
+	local lv = facts(c, "LEAVE")
+	eq(#inv[#inv].a.blocked, 0, "LeaveParty block must NOT be attributed to INVITE")
+	eq(#lv[#lv].a.blocked, 1, "LEAVE records ADDON_ACTION_FORBIDDEN from LeaveParty")
+	ok(lv[#lv].line:find("blocked=1", 1, true), "LEAVE text reflects blocked=1")
+
+	-- 3. Synchronous ADDON_ACTION_BLOCKED + UI_ERROR_MESSAGE inside InviteUnit()
+	c.env.C_PartyInfo.InviteUnit = function()
+		c:fire("ADDON_ACTION_BLOCKED", "WuberLab", "InviteUnit()")
+		c:fire("UI_ERROR_MESSAGE", 2, "Invite blocked")
+	end
+	G.CrewInvitePress("TestTarget")
+	local ci = facts(c, "CREWINVITE")
+	eq(#ci[#ci].a.blocked, 1, "CREWINVITE records synchronous ADDON_ACTION_BLOCKED from InviteUnit")
+	ok(ci[#ci].line:find("blocked=1", 1, true), "CREWINVITE text reflects blocked=1")
+	eq(#ci[#ci].a.errors, 1, "CREWINVITE records synchronous UI_ERROR_MESSAGE from InviteUnit")
+	c:clickOn(c.env.WuberLabCrewInviteNo)
+	ci = facts(c, "CREWINVITE")
+	eq(ci[#ci].a.arrived, "no")
+	eq(#ci[#ci].a.blocked, 1, "CREWINVITE preserves blocked count after No click")
+
+	done()
+end)

@@ -1920,21 +1920,22 @@ do
 		local inBefore = first(gfn("IsInGroup"))
 
 		-- Step 1: INVITE — try DeclineGroup from code on any pending invite
+		local invRec = {
+			at = clock(),
+			result = "pending",
+			blocked = {},
+			errors = {},
+			watching = true,
+		}
+		GF.inviteRec = invRec
 		local declineFn = gfn("DeclineGroup")
 		local declineRes = NOCALL
 		if type(declineFn) == "function" then
 			local r, why = call(declineFn)
 			if r then declineRes = "ok" else declineRes = why or "error" end
 		end
-		local invRec = {
-			at = clock(),
-			result = declineRes,
-			blocked = {},
-			errors = {},
-			watching = true,
-		}
-		GF.inviteRec = invRec
-		G.Put("INVITE", string.format("result=%s blocked=0", tostring(declineRes)), invRec)
+		invRec.result = declineRes
+		G.Put("INVITE", string.format("result=%s blocked=%d", tostring(declineRes), #invRec.blocked), invRec)
 
 		-- Step 2: LEAVE — arm 5 s timer; NEVER call LeaveParty inside the click
 		local leaveRec = {
@@ -1953,6 +1954,7 @@ do
 
 		L.After(5, function()
 			if GF.leaveGen ~= gen then return end
+			invRec.watching = false
 			local cpiLeave = tfn("C_PartyInfo", "LeaveParty")
 			local gLeave = gfn("LeaveParty")
 			local fn, callUsed = nil, "none"
@@ -2101,22 +2103,23 @@ do
 			fn, callUsed = gInvite, "InviteUnit"
 		end
 
-		local res = NOCALL
-		if type(fn) == "function" then
-			local r, why = call(fn, target)
-			if r then res = "ok" else res = why or "error" end
-		end
-
 		local rec = {
 			at = clock(),
 			callUsed = callUsed,
-			result = res,
+			result = "pending",
 			arrived = "pending",
 			blocked = {},
 			errors = {},
 			watching = true,
 		}
 		GF.crewLast = rec
+
+		local res = NOCALL
+		if type(fn) == "function" then
+			local r, why = call(fn, target)
+			if r then res = "ok" else res = why or "error" end
+		end
+		rec.result = res
 		local line = string.format(
 			"call=%s result=%s arrived=pending blocked=%d",
 			tostring(callUsed),
