@@ -1984,8 +1984,8 @@ L["locks taxi"] = "术士出租车"
 L["warlock taxi"] = "术士出租车"
 
 -- Drive/AutoReply.lua
-L["Want a summon to %s? Whisper me \"summon %s\"."] = "想被召唤到%s？密语我“summon %s”。"
-L["Deal: a summon to %s for %s. Whisper me \"summon %s\"."] = "特价：召唤到%s，%s。密语我“summon %s”。"
+L["I'm in %s and can summon you here. Whisper me \"summon %s\"."] = "我在%s，可以召唤你过来。密语我\"summon %s\"。"
+L["Deal: I'm in %s and can summon you here for %s. Whisper me \"summon %s\"."] = "特价：我在%s，%s可召唤你过来。密语我\"summon %s\"。"
 
 -- Drive/AutoReply.lua (not converted yet)
 L["no text"] = "没有文字"
@@ -3905,6 +3905,12 @@ L["Needs a Scroll of Liminal Passage off cooldown."] = "需要冷却完毕的界
 -- L["Two clickers in the group"] = "Two clickers in the group"
 -- L["A price"] = "A price"
 -- L["Right-click: sell summons with Wuber"] = "Right-click: sell summons with Wuber"
+-- (2.6.2 08a: crew on call, English TODO)
+-- L["Open with my crew on call"] = "Open with my crew on call"
+-- L["For when your clickers are friends nearby. Riders see you as busy until two clickers are in your group."] = "For when your clickers are friends nearby. Riders see you as busy until two clickers are in your group."
+-- L["Save two crew members in Crew first."] = "Save two crew members in Crew first."
+-- L["Crew on call: invite %s when a rider is waiting."] = "Crew on call: invite %s when a rider is waiting."
+-- L["Busy · crew on call: a short extra wait"] = "Busy · crew on call: a short extra wait"
 -- L["%d more verified summon to %s"] = "%d more verified summon to %s"
 -- L["%d more verified summons to %s"] = "%d more verified summons to %s"
 

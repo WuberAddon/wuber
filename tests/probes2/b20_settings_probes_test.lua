@@ -16,6 +16,7 @@ local META = {
 		{ key = "drive.regularsOff", label = "Regulars: percent off", sec = "driving", adv = true },
 		{ key = "drive.autoPause", label = "Pause driving when I am away, in an instance or on a flight", sec = "driving", adv = true },
 		{ key = "drive.clickersOffline", label = "Keep driving with clickers offline", sec = "driving", adv = true }, -- (2.5.1) off by default
+		{ key = "drive.crewOnCall", label = "Open with my crew on call", sec = "driving", adv = true }, -- (2.6.2) off by default, needs 2 saved crew
 		{ key = "drive.lineTest", label = "What would this line do?", sec = "driving", adv = true },
 		{ key = "drive.lineTestSource", label = "What would this line do?", sec = "driving", adv = true },
 		{ key = "drive.answerPortals", label = "Also answer portal requests", sec = "driving", adv = true },
@@ -418,6 +419,40 @@ test("probes2 b20 Settings Driving: drive.clickersOffline is off by default and 
 end)
 
 ---------------------------------------------------------------------------
+-- 5b2. Driving (Advanced): drive.crewOnCall (2.6.2, off by default, needs 2 saved crew)
+---------------------------------------------------------------------------
+
+test("probes2 b20 Settings Driving: drive.crewOnCall is disabled without crew and toggles with two saved crew", function()
+	local ctx = Lib.newWorld()
+	local w, c, W = ctx.w, ctx.c, ctx.W
+	local st = openSection(ctx, "driving", true)
+	local ctl = st.controls["drive.crewOnCall"]
+	ok(ctl ~= nil, "Open with my crew on call: its switch")
+	if not ctl then return end
+	eq(ctl.disabled, true, "disabled without two saved crew")
+	local ch = W.Drive.char()
+	ch.crew = { { name = "Bea", role = "lock", app = false }, { name = "Cal", role = "lock", app = false } }
+	W.Fire("DRIVE_CREW")
+	eq(ctl.disabled, false, "enabled with two saved crew")
+	c:scrollIntoView(ctl)
+	w:advance(0.2)
+	assertTopmost(c, ctl, "Open with my crew on call switch")
+	eq(ctl.on, false, "drive.crewOnCall starts off")
+	eq(W.Drive.Opt("crewOnCall"), false, "the setting starts off")
+
+	c:clickOn(ctl)
+	w:advance(0.5)
+	eq(ctl.on, true, "drive.crewOnCall toggled on")
+	eq(W.Drive.Opt("crewOnCall"), true, "the click turned the setting on")
+
+	c:clickOn(ctl)
+	w:advance(0.5)
+	eq(ctl.on, false, "drive.crewOnCall toggled back off")
+	eq(W.Drive.Opt("crewOnCall"), false, "a second click turned it off")
+	eq(#w.errors, ctx.errors0, "no Lua errors")
+end)
+
+---------------------------------------------------------------------------
 -- 5c. Riding (Simple): favOnline (2.6.0, the favourite driver online toast, on by default)
 ---------------------------------------------------------------------------
 
@@ -552,7 +587,7 @@ test("probes2 b20 Settings Driving: answerPortals dims when autoReply off and wh
 	w:chatFrom("Cal Mageasker", "LF mage portal to Undercity pls", "CHANNEL", "Trade")
 	w:advance(1.5)
 	eq(#w.whispers, w0 + 1, "portal ask gets 1 whisper when answerPortals is on")
-	ok(w.whispers[#w.whispers].text:find("Want a summon to Undercity", 1, true) ~= nil, "uses normal summon whisper")
+	ok(w.whispers[#w.whispers].text:find("I'm in Undercity", 1, true) ~= nil, "uses normal summon whisper")
 	eq(#w.errors, ctx.errors0, "no Lua errors")
 end)
 

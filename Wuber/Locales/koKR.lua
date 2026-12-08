@@ -1984,8 +1984,8 @@ L["locks taxi"] = "locks taxi"
 L["warlock taxi"] = "warlock taxi"
 
 -- Drive/AutoReply.lua
-L["Want a summon to %s? Whisper me \"summon %s\"."] = "%s행 소환이 필요하세요? \"summon %s\"라고 귓속말 주세요."
-L["Deal: a summon to %s for %s. Whisper me \"summon %s\"."] = "특가: %s행 소환 %s. \"summon %s\"라고 귓속말 주세요."
+L["I'm in %s and can summon you here. Whisper me \"summon %s\"."] = "현재 %s에 있으며 여기로 소환해 드릴 수 있습니다. \"summon %s\"라고 귓속말 주세요."
+L["Deal: I'm in %s and can summon you here for %s. Whisper me \"summon %s\"."] = "특가: %s에 있으며 %s에 여기로 소환해 드립니다. \"summon %s\"라고 귓속말 주세요."
 
 -- Drive/AutoReply.lua (not converted yet)
 L["no text"] = "내용 없음"
@@ -3905,6 +3905,12 @@ L["Needs a Scroll of Liminal Passage off cooldown."] = "재사용 대기시간�
 -- L["Two clickers in the group"] = "Two clickers in the group"
 -- L["A price"] = "A price"
 -- L["Right-click: sell summons with Wuber"] = "Right-click: sell summons with Wuber"
+-- (2.6.2 08a: crew on call, English TODO)
+-- L["Open with my crew on call"] = "Open with my crew on call"
+-- L["For when your clickers are friends nearby. Riders see you as busy until two clickers are in your group."] = "For when your clickers are friends nearby. Riders see you as busy until two clickers are in your group."
+-- L["Save two crew members in Crew first."] = "Save two crew members in Crew first."
+-- L["Crew on call: invite %s when a rider is waiting."] = "Crew on call: invite %s when a rider is waiting."
+-- L["Busy · crew on call: a short extra wait"] = "Busy · crew on call: a short extra wait"
 -- L["%d more verified summon to %s"] = "%d more verified summon to %s"
 -- L["%d more verified summons to %s"] = "%d more verified summons to %s"
 

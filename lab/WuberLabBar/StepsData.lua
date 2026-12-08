@@ -48,6 +48,9 @@ WuberLabBarSteps = {
 		{ k = "s", n = 72, t = "Invite two crew members. The pause line goes away and the next step on the big button is its usual big size again." },
 		{ k = "h", t = "Driving: crew on call" },
 		-- [08]
+		{ k = "s", n = 81, t = "As a Warlock with two saved crew members who are NOT in your group: Settings, Driving (Advanced), switch on \"Open with my crew on call\". Click Open: it works, and the Drive screen says to invite your crew when a rider is waiting." },
+		{ k = "s", n = 82, t = "Needs a second account as a rider: your driver card shows busy with \"crew on call\", not open. Book the ride: you are queued, and the summon waits." },
+		{ k = "s", n = 83, t = "Invite two clickers: the big button goes on to the summon as usual. Then switch the setting off again." },
 		{ k = "s", n = 84, t = "Settings, Driving: the Always / When riders wait / Only in Wuber control sits fully inside its card, also when the window is narrow." },
 		{ k = "h", t = "Lighter art" },
 		-- [12]
@@ -69,6 +72,9 @@ WuberLabBarSteps = {
 		{ k = "h", t = "Riding: Wuber Eats and Why?" },
 		-- [14]
 		{ k = "s", n = 141, t = "Any character with no drivers open and Wuber Eats on: open Ride home. The \"Why?\" button and the Wuber Eats card do not touch, and every line reads in full." },
+		{ k = "h", t = "Driving: short summon reply" },
+		-- [15]
+		{ k = "s", n = 151, t = "A Warlock driver in Undercity with auto-reply on: from a second character, whisper \"wtb summon undercity\". The reply says you are in Undercity and asks for \"summon UC\". Whisper back \"summon uc\": the request arrives." },
 		{ k = "h", t = "End" },
 		{ k = "s", n = 990, t = "Click \"End test\", then log out normally (not Alt-F4) so the game saves the Lab report." },
 		{ k = "t", t = "Then say \"done\", or \"ship it\" if everything passed. Anything wrong: take a screenshot and say which step." },

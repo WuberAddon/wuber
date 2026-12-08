@@ -6,7 +6,7 @@
 --   DR.DestIn, DR.Route, DR.ArrivedAt
 -- Internals: SELL, SELLISH, ADVERT_PHRASES
 -- Uses: (none)
--- Later: (none)
+-- Later: Drive.Careful (IsWhisperIf at run time)
 -- Events: listens Listen DRIVE_STATIONS; fires DRIVE_STATIONS
 -- Standalone: no
 -- Test: tests/drive/places_test.lua
@@ -1044,10 +1044,13 @@ end
 local function placeName(entry)
 	return entry and ((entry.place and entry.place.name) or entry[1]) or nil
 end
+local function whisperIf(text)
+	return W.Mod("Drive.Careful").IsWhisperIf(text)
+end
 function DR.DestIn(text)
 	if type(text) ~= "string" or text == "" then return nil end
 	local longest = placeName(DR.PlaceIn(DR.Norm(text)))
-	if not longest then return nil end
+	if not longest then return whisperIf(text) and "Ironforge" or nil end
 	local known, longestAsked = {}, false
 	for _, p in ipairs(DR.AskedPlaces(text)) do
 		local name = placeName(DR.PlaceIn(DR.Norm(p.name)))
