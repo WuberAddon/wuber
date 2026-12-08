@@ -125,10 +125,14 @@ end
 -- "My October on Wuber: 14 summons, 3 h 20 min saved, favourite driver Anita."
 function Mod.ShareText(r)
 	if type(r) ~= "table" then return nil end
-	local parts = { (N(r.rides) or 0) .. ((N(r.rides) or 0) == 1 and " summon" or " summons") }
-	if (N(r.saved) or 0) >= 60 then parts[#parts + 1] = (r.about and "about " or "") .. duration(r.saved) .. " saved" end
-	if S(r.topDriver) then parts[#parts + 1] = "favourite driver " .. r.topDriver end
-	local line = "My " .. (S(r.name) or "month") .. " on Wuber: " .. table.concat(parts, ", ") .. "."
+	local parts = { W.Plural(N(r.rides) or 0, "%s summon", "%s summons") }
+	if (N(r.saved) or 0) >= 60 then
+		local dur = duration(r.saved)
+		parts[#parts + 1] = W.Lf("%s saved", r.about and W.Lf("about %s", dur) or dur)
+	end
+	if S(r.topDriver) then parts[#parts + 1] = W.Lf("favourite driver %s", r.topDriver) end
+	local joined = table.concat(parts, ", ")
+	local line = S(r.name) and W.Lf("My %s on Wuber: %s.", r.name, joined) or W.Lf("My month on Wuber: %s.", joined)
 	if type(W.SentenceSpam) == "function" and call(W.SentenceSpam, line) then return nil end
 	return W.Clean(line, 240)
 end
@@ -150,7 +154,7 @@ function Mod.Slides(r)
 	if type(hop) == "table" and S(hop.from) and S(hop.to) then s3.lines[#s3.lines + 1] = W.Lf("Longest hop: %s to %s", hop.from, hop.to) end
 	slides[#slides + 1] = s3
 	local newN = type(r.newPlaces) == "table" and #r.newPlaces or 0
-	local s4 = { kicker = W.L["New this month"], big = newN .. (newN == 1 and W.L[" new place"] or W.L[" new places"]), lines = {} }
+	local s4 = { kicker = W.L["New this month"], big = W.Plural(newN, "%s new place", "%s new places"), lines = {} }
 	if newN > 0 then s4.lines[#s4.lines + 1] = table.concat(r.newPlaces, ", ", 1, math.min(3, newN)) .. (newN > 3 and W.L[" and more"] or "") end
 	if (N(r.streak) or 0) >= 2 then s4.lines[#s4.lines + 1] = W.Lf("%s days in a row", r.streak) end
 	local tier = N(r.tier) or 0

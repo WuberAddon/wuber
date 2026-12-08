@@ -265,3 +265,20 @@ test("net.transport: AcceptSummon says why it can't: combat, or no summon call",
 	eq(why, "Leave combat first.", "the line") -- Transport.lua:656
 	T.clean(w)
 end)
+
+-- R4: AcceptSummon toast lines must be translated on non-English clients
+test("net.transport: R4 AcceptSummon translates combat and no-summon lines on non-English clients", function()
+	local w = T.newWorld()
+	local r = T.rider(w, TESTCHAR, { locale = "ruRU", languageOn = true })
+	T.settle(w)
+	r.env.C_SummonInfo = false
+	r.env.ConfirmSummon = false
+	local okS, why = r.W.AcceptSummon()
+	eq(okS, false, "no call")
+	ok(why ~= "Click Accept on the game's summon box.", "no-summon line is translated: " .. tostring(why))
+	w:enterCombat(r)
+	okS, why = r.W.AcceptSummon()
+	eq(okS, false, "in combat")
+	ok(why ~= "Leave combat first.", "combat line is translated: " .. tostring(why))
+	T.clean(w)
+end)
