@@ -3941,7 +3941,10 @@ L["%d Wuber player checked for drivers"] = "%d Wuber-Spieler hat nach Fahrern ge
 L["%d Wuber players checked for drivers"] = "%d Wuber-Spieler haben nach Fahrern geschaut"
 L["%d+ Wuber players checked for drivers"] = "%d+ Wuber-Spieler haben nach Fahrern geschaut"
 
-
+-- L["First fare!"] = "First fare!"
+-- L["%s from %s"] = "%s from %s"
+-- L["%s · %s of %s to %s"] = "%s · %s of %s to %s"
+-- L["Posts one line in guild chat, on this click: your first Wuber fare. Party or raid chat when you have no guild. Once per character."] = "Posts one line in guild chat, on this click: your first Wuber fare. Party or raid chat when you have no guild. Once per character."
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (dort sind noch nicht genug Leute, um das Portal zu klicken)."
 -- L[" (where you stand)"] = " (wo du stehst)"

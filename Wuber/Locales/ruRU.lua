@@ -4017,7 +4017,10 @@ L["%d Wuber players checked for drivers"] = "%d игроков Wuber прове�
 L["plural few: %d+ Wuber players checked for drivers"] = "%d+ игрока Wuber проверили водителей"
 L["%d+ Wuber players checked for drivers"] = "%d+ игроков Wuber проверили водителей"
 
-
+-- L["First fare!"] = "First fare!"
+-- L["%s from %s"] = "%s from %s"
+-- L["%s · %s of %s to %s"] = "%s · %s of %s to %s"
+-- L["Posts one line in guild chat, on this click: your first Wuber fare. Party or raid chat when you have no guild. Once per character."] = "Posts one line in guild chat, on this click: your first Wuber fare. Party or raid chat when you have no guild. Once per character."
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (там пока недостаточно людей, чтобы кликнуть по порталу)."
 -- L[" (where you stand)"] = " (где вы стоите)"

@@ -100,8 +100,8 @@ drawn	%s verified summons
 drawn	%s yours · %s crew
 drawn	%s · level %d+
 drawn	%s, or %s
-drawn	%s. Tap to put it where the cursor is.
 drawn	%s. For example: %s. Tap to put it where the cursor is.
+drawn	%s. Tap to put it where the cursor is.
 drawn	%s: %s.
 drawn	+%d more below
 drawn	+%d more in Wuber's Drive tab
@@ -245,6 +245,7 @@ drawn	Fee: %s
 drawn	Fel
 drawn	Find clickers
 drawn	First Ride
+drawn	First fare!
 drawn	Flight offers
 drawn	Fly
 drawn	Flying you didn't have to do.
