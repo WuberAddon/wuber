@@ -130,7 +130,7 @@ test("ui.driver.state: Close with a rider listed asks first: Cancel stays open, 
 	ok(a.env.StaticPopup_FindVisible(CLOSE_ASK), "the question is on screen")
 	local dlg = a.env.StaticPopupDialogs[CLOSE_ASK]
 	eq(dlg.text, "1 rider is still with you. Close anyway?")
-	eq(dlg.button1, "Yes") eq(dlg.button2, "Cancel")
+	eq(dlg.button1, "Last ride") eq(dlg.button2, "Cancel") eq(dlg.button3, "Yes")
 	eq(DR.IsOpen(), true, "still open while asked")
 	-- Cancel
 	a.env.StaticPopup_Hide(CLOSE_ASK)
@@ -142,7 +142,7 @@ test("ui.driver.state: Close with a rider listed asks first: Cancel stays open, 
 	eq(D.SetOnline(false), false)
 	dlg = a.env.StaticPopupDialogs[CLOSE_ASK]
 	a.env.StaticPopup_Hide(CLOSE_ASK)
-	dlg.OnAccept()
+	dlg.OnAlt()
 	w:advance(1)
 	eq(DR.IsOpen(), false, "Yes: closed")
 	T.clean(w)

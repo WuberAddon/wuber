@@ -28,6 +28,28 @@ end
 -- tests/layout/sheet_states.lua: the Report a bug sheet over the states the bug hunt found it wrong in
 ---------------------------------------------------------------------------
 
+for _, count in ipairs({ 1, 2 }) do
+	local id = count == 1 and "console_last_ride_one" or "console_last_ride"
+	screen({ id = id, side = "driver", unfold = true,
+		title = "Driver console: Last ride status strip (" .. count .. " to go)",
+		need = gate("Last ride status strip (Drive.LastRide, the tour's console_open)", function(W)
+			return type(W.Drive) == "table" and type(W.Drive.LastRide) == "function" and haveTour("console_open")
+		end),
+		run = function(w)
+			local dr = w.Drive
+			if shotStub(dr, "LastRide", function() return true end) == false then return "no shot stub (L.PhotoKit)" end
+			shotStub(dr, "UnfinishedCount", function() return count end)
+			local r = runOf("console_open")(w)
+			if r ~= true then return r end
+			refreshUI(w)
+			return true
+		end,
+		hide = function()
+			local b = tourScreen("console_open")
+			if b and type(b.hide) == "function" then pcall(b.hide) end
+		end })
+end
+
 -- (the layout check calls Core.Flights.Reset first for sheet_fm_unknown, to forget the flights it knows: this Wuber has no
 -- such function, and the Lab never wipes what a real game has learned, so the booking card is the tour's own)
 for _, sc in ipairs({
@@ -545,6 +567,39 @@ do
 				return true
 			end,
 			hide = function() putAway(L.W()) end })
+	end
+	for _, v in ipairs({
+		{ "home_eats_off", "Rider home, nobody online: Wuber Eats card off", { state = "off" } },
+		{ "home_eats_unavail", "Rider home, nobody online: Wuber Eats card unavailable (longest reason)", { state = "unavailable", reason = "addon" } },
+		{ "home_eats_mage", "Rider home, nobody online: Wuber Eats card on (Mage)", { state = "on", mage = true, mages = { MAGES[1] } } },
+		{ "home_eats_on", "Rider home, nobody online: Wuber Eats card on (not Mage)", { state = "on", mage = false, mages = { MAGES[1] } } },
+	}) do
+		local id, o = v[1], v[3]
+		screen({ id = id, side = "rider", unfold = true, declares = KIT.NO_UNFOLD, title = v[2],
+			need = gate("Wuber Eats card (W.Eats, the tour's home_empty)", function(W)
+				return type(W.Eats) == "table" and haveTour("home_empty")
+			end),
+			run = function(w, view)
+				local Eats = w.Eats
+				if shotStub(w.db, "eatsCard", true) == false then return "no shot stub (L.PhotoKit)" end
+				shotStub(w.db, "eatsOff", o.state == "off")
+				shotStub(Eats, "CardState", function() return o.state end)
+				if o.state == "unavailable" then
+					shotStub(Eats, "State", function() return "unavailable", o.reason or "addon" end)
+				end
+				shotStub(Eats, "IsOn", function() return o.state == "on" end)
+				shotStub(Eats, "Couriers", function() return o.mages or {} end)
+				shotStub(Eats, "IsMage", function() return o.mage == true end)
+				shotStub(Eats, "SignedUp", function() return o.mage == true end)
+				shotStub(Eats, "SilentText", function() return nil end)
+				shotStub(Eats, "MyOrder", function() return nil end)
+				local r = runOf("home_empty")(w, view)
+				if r ~= true then return r end
+				if w.UI.RefreshNow then w.UI.RefreshNow() end
+				return true
+			end,
+			wait = (timing("home_empty")), maxWait = select(2, timing("home_empty")),
+			ready = hookIf("home_empty", "ready"), post = hookIf("home_empty", "post"), afterShot = hookIf("home_empty", "afterShot") })
 	end
 end
 

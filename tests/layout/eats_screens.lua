@@ -220,6 +220,43 @@ function X.install(L, W)
 		{ mages = 0, console = true })
 	scene("eats_offer", "Wuber Eats Mage offer: buyer level, conjure hints, Accept and Decline",
 		{ mages = 0, console = true, offer = true })
+
+	-- Ride home (empty, no drivers) with the Wuber Eats card shown in its states (2.6.2 step 14):
+	-- "Why?" and the card must not overlap, and no text may be cut by a button.
+	local function homeScene(id, title, o)
+		local b
+		for _, s in ipairs(L.PHOTO_SCREENS) do if s.id == "home_empty" then b = s break end end
+		if not (b and type(b.run) == "function") then return end
+		local e = {}
+		for k, v in pairs(b) do e[k] = v end
+		e.id, e.title = id, title
+		e.run = function(w, view)
+			local Eats = w.Eats
+			if type(Eats) ~= "table" then return "W.Eats is not there" end
+			shotStub(w.db, "eatsCard", true)
+			shotStub(w.db, "eatsOff", o.state == "off")
+			shotStub(Eats, "CardState", function() return o.state end)
+			if o.state == "unavailable" then
+				shotStub(Eats, "State", function() return "unavailable", o.reason or "addon" end)
+			end
+			shotStub(Eats, "IsOn", function() return o.state == "on" end)
+			shotStub(Eats, "Couriers", function() return o.mages or {} end)
+			shotStub(Eats, "IsMage", function() return o.mage == true end)
+			shotStub(Eats, "SignedUp", function() return o.mage == true end)
+			shotStub(Eats, "SilentText", function() return nil end)
+			shotStub(Eats, "MyOrder", function() return nil end)
+			local r = b.run(w, view)
+			if r ~= true then return r end
+			if w.UI.RefreshNow then w.UI.RefreshNow() end
+			return true
+		end
+		L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = e
+		added[#added + 1] = id
+	end
+	homeScene("home_eats_off", "Rider home, nobody online: Wuber Eats card off", { state = "off" })
+	homeScene("home_eats_unavail", "Rider home, nobody online: Wuber Eats card unavailable (longest reason)", { state = "unavailable", reason = "addon" })
+	homeScene("home_eats_mage", "Rider home, nobody online: Wuber Eats card on (Mage)", { state = "on", mage = true, mages = { MAGES[1] } })
+	homeScene("home_eats_on", "Rider home, nobody online: Wuber Eats card on (not Mage)", { state = "on", mage = false, mages = { MAGES[1] } })
 	return added
 end
 

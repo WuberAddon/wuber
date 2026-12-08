@@ -429,6 +429,9 @@ function DR.CanReply(sender, isPortal, justRequested)
 	if not (DR.Selling and DR.Selling()) then
 		return false, "not open"
 	end
+	if DR.LastRide and DR.LastRide() then
+		return false, "last ride"
+	end
 	local opts = DR.opts and DR.opts() or {}
 	if opts.autoInvite ~= true then
 		return false, "Inviting riders who whisper you or ask in the app is off"
