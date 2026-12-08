@@ -1,7 +1,7 @@
 # The text fit gate's coverage ratchet (tests/locale/fit_slots_test.lua): the number of keys of the language files that are not
 # drawn in the layout sweep, not in a slot and not only used by a self-sizing kind (tooltip, chat line, paragraph, row).
 # The test fails when the count rises. Lower it when it falls. "drawn" lines: the keys the English sweep drew (written by
-# WUBER_FIT_LABELS=<a layout-check --collect-labels file> lua5.1 tests/run.lua "text fit coverage"). 3746 keys in all.
+# WUBER_FIT_LABELS=<a layout-check --collect-labels file> lua5.1 tests/run.lua "text fit coverage"). 3722 keys in all.
 count	1822
 drawn	%d Mage delivering
 drawn	%d Mages delivering
@@ -98,8 +98,8 @@ drawn	%s verified summons
 drawn	%s yours · %s crew
 drawn	%s · level %d+
 drawn	%s, or %s
-drawn	%s. Tap to put it where the cursor is.
 drawn	%s. For example: %s. Tap to put it where the cursor is.
+drawn	%s. Tap to put it where the cursor is.
 drawn	%s: %s.
 drawn	+%d more below
 drawn	+%d more in Wuber's Drive tab

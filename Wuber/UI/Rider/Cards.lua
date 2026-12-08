@@ -548,6 +548,7 @@ end
 
 local function helpersText(d)
 	if d.team >= 3 then return W.L["No helpers needed"] end
+	if d.onCall then return nil end
 	local n = 3 - d.team
 	return W.Plural(n, "Bring %d helper", "Bring %d helpers")
 end
@@ -555,6 +556,7 @@ end
 local function chipFor(d)
 	if d.state == "open" then return W.LC("driver state", "Open"), "glow" end
 	if d.state == "busy" then
+		if d.onCall and (tonumber(d.team) or 3) < 3 then return W.L["Busy · crew on call: a short extra wait"], "muted" end
 		if d.queue and d.queue > 0 then return W.Lf("Busy · %s waiting", d.queue), "muted" end
 		return W.L["Busy · about 2 min"], "muted"
 	end
@@ -609,7 +611,8 @@ local function fillCard(c, d, glow, hold)
 	local note = noteOf and noteOf(d)
 	local quiet = heardText(d)
 	c.quiet = quiet ~= nil
-	c.subText = W.Lf("To %s", W.PlaceLabel(d.dest)) .. (note and (" · " .. note) or "") .. " · " .. (d.summoner and W.Lf("Summoned by %s", d.summoner) or helpersText(d))
+	local h = d.summoner and W.Lf("Summoned by %s", d.summoner) or helpersText(d)
+	c.subText = W.Lf("To %s", W.PlaceLabel(d.dest)) .. (note and (" · " .. note) or "") .. (h and (" · " .. h) or "")
 		.. (state and (" · " .. state) or "") .. (quiet and (" · " .. quiet) or "")
 	-- (Group Finder) a driver the last search found listed there: the second line says where (it wraps, nothing is cut)
 	local GF = W.GroupFinder
