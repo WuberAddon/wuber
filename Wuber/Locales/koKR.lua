@@ -3559,6 +3559,7 @@ L["Friendly nameplates are on: crowns and badges show over heads. Shift+V turns 
 L["Couldn't switch them on from here. Press Shift+V, or turn on friendly nameplates in the game's settings."] = "여기서는 켤 수 없습니다. Shift+V를 누르거나 게임 설정에서 아군 이름표를 켜세요."
 
 -- L["You rode with them once"] = "You rode with them once"
+-- L["You rode with them %d time"] = "You rode with them %d time"
 -- L["You rode with them %d times"] = "You rode with them %d times"
 
 -- FX/Nameplates.lua (not converted yet)

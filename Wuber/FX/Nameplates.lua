@@ -468,8 +468,10 @@ local function lineFor(key)
 	end
 	if pio then text = text .. "\n" .. W.Theme.Code(pio.colour) .. pio.tip .. "|r" end
 	local rode = W.RodeWith(key)
-	if rode >= 1 then
-		text = text .. "\n" .. W.Plural(rode, "You rode with them once", "You rode with them %d times") -- Tooltip line (GameTooltip:AddLine)
+	if rode == 1 then
+		text = text .. "\n" .. W.L["You rode with them once"] -- Tooltip line (GameTooltip:AddLine)
+	elseif rode >= 2 then
+		text = text .. "\n" .. W.Plural(rode, "You rode with them %d time", "You rode with them %d times") -- Tooltip line (GameTooltip:AddLine)
 	end
 	return badgeIcon(W.Str(d.badge)) .. text, 0.804, 0.490, 0.961
 end
