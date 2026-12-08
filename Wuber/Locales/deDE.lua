@@ -3805,7 +3805,6 @@ L["Order again"] = "Erneut bestellen"
 L["Quick delivery"] = "Schnelle Lieferung"
 L["Friendly Mage"] = "Freundlicher Magier"
 
-
 -- Eats quick wins (2.6.1)
 L["%s ordered. Open Wuber to answer."] = "%s hat bestellt. Öffne Wuber, um zu antworten."
 L["Wuber Eats is on."] = "Wuber Eats ist an."
@@ -3905,6 +3904,8 @@ L["Needs a Scroll of Liminal Passage off cooldown."] = "Benötigt eine bereite R
 -- L["Save two crew members in Crew first."] = "Save two crew members in Crew first."
 -- L["Crew on call: invite %s when a rider is waiting."] = "Crew on call: invite %s when a rider is waiting."
 -- L["Busy · crew on call: a short extra wait"] = "Busy · crew on call: a short extra wait"
+-- L["%d more verified summon to %s"] = "%d more verified summon to %s"
+-- L["%d more verified summons to %s"] = "%d more verified summons to %s"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (dort sind noch nicht genug Leute, um das Portal zu klicken)."
@@ -4066,6 +4067,5 @@ L["Needs a Scroll of Liminal Passage off cooldown."] = "Benötigt eine bereite R
 -- L["tells the price, "] = "nennt den Preis, "
 -- L["the summoning spell"] = "der Beschwörungszauber"
 -- L["would cost "] = "würde kosten "
-
 
 end

@@ -3804,7 +3804,6 @@ L["Order again"] = "再次下单"
 L["Quick delivery"] = "送得快"
 L["Friendly Mage"] = "友好的法师"
 
-
 -- Eats quick wins (2.6.1)
 L["%s ordered. Open Wuber to answer."] = "%s 下单了。打开 Wuber 回复。"
 L["Wuber Eats is on."] = "Wuber Eats 已开启。"
@@ -3904,6 +3903,8 @@ L["Needs a Scroll of Liminal Passage off cooldown."] = "需要冷却完毕的界
 -- L["Save two crew members in Crew first."] = "Save two crew members in Crew first."
 -- L["Crew on call: invite %s when a rider is waiting."] = "Crew on call: invite %s when a rider is waiting."
 -- L["Busy · crew on call: a short extra wait"] = "Busy · crew on call: a short extra wait"
+-- L["%d more verified summon to %s"] = "%d more verified summon to %s"
+-- L["%d more verified summons to %s"] = "%d more verified summons to %s"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " （那里还没有足够的人来点击传送门）。"
@@ -4063,6 +4064,5 @@ L["Needs a Scroll of Liminal Passage off cooldown."] = "需要冷却完毕的界
 -- L["tells the price, "] = "告知价格，"
 -- L["the summoning spell"] = "召唤法术"
 -- L["would cost "] = "飞到这里本来要花 "
-
 
 end
