@@ -244,6 +244,15 @@ local function drawSlot(v)
 	plan = type(plan) == "table" and plan or {}
 	local slot, hero = v.slot, v.hero
 	slot.title:SetText(S(plan.title) or (IsOpen() and W.L["Open - waiting for riders"] or W.L["Closed"]))
+	local T = W.Theme
+	if T and T.SIZE and T.SetFont then
+		local sizeName = (plan.titleSize and T.SIZE[plan.titleSize]) and plan.titleSize or "display"
+		local px = T.SIZE[sizeName]
+		if slot.title.wuberBase ~= px then
+			pcall(T.SetFont, slot.title, sizeName, "bold")
+		end
+		if T.Fit then pcall(T.Fit, slot.title) end
+	end
 	slot.sub:SetText(S(plan.here) or S(plan.sub) or "") -- (the slot is in the Drive tab)
 	local pc = S(plan.color) or "off"
 	local colour = ({ go = "gold", wait = "amber", alert = "red", off = "off", idle = "off" })[pc] or "accent"

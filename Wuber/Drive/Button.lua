@@ -776,6 +776,16 @@ local function paint(b, plan, combat)
 		pcall(b.fill.Paint, b.fill, l[5])
 	end
 	b.title:SetText(plan.title or "")
+	local T = W.Theme
+	if T and T.SIZE and T.SetFont then
+		local sizeName = (plan.titleSize and T.SIZE[plan.titleSize]) and plan.titleSize or "display"
+		local px = T.SIZE[sizeName]
+		if b.title.wuberBase ~= px then
+			b.title.wuberBig = nil
+			b.title.wuberLines = nil
+			pcall(T.SetFont, b.title, sizeName, "bold")
+		end
+	end
 	fitTitle(b)
 	-- (round 9) docked in the Drive tab: the words for there (never "in Wuber's Drive tab")
 	local sub = subWords(plan) or ""
@@ -783,8 +793,7 @@ local function paint(b, plan, combat)
 	b.sub:SetText(((combat and not plan.paused) and ("|cffff8080" .. W.L["in combat"] .. "|r  ") or "") .. sub)
 	layoutWords(b)
 	local pulse = (plan.type ~= nil) or plan.color == "alert" or plan.lead ~= nil
-	local TH = W.Theme
-	if TH and TH.ReduceMotion and TH.ReduceMotion() then pulse = false end -- (#305) Reduce motion: the accent stays lit, it does not breathe
+	if T and T.ReduceMotion and T.ReduceMotion() then pulse = false end -- (#305) Reduce motion: the accent stays lit, it does not breathe
 	if b.pulse then
 		if pulse and not b.pulse:IsPlaying() then
 			for _, g in ipairs(b.pulses) do pcall(g.Play, g) end
@@ -1067,7 +1076,6 @@ skinButton = function(b)
 	b.sub = text(b, "body", "regular")
 	b.sub:SetPoint("TOPLEFT", b, "LEFT", 20, -6)
 	b.sub:SetPoint("TOPRIGHT", b, "RIGHT", -16, -6)
-	b.sub:SetTextColor(0.85, 0.82, 0.95)
 	-- three lines at most (2.6.0; layoutWords lifts the words for a third): a longer text is cut by the game, so
 	-- T.Fit's check of the game's answer (IsTruncated) shrinks it, instead of a fourth line running into the accent
 	pcall(b.sub.SetMaxLines, b.sub, 3)
