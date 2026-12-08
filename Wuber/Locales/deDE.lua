@@ -3247,7 +3247,6 @@ L["The gold per open hour you aim for: the dotted line on the Earnings chart."] 
 L["My target per hour"] = "Mein Ziel pro Stunde"
 L["for the Earnings chart"] = "für das Einnahmen-Diagramm"
 L["an hour · above your %s target"] = "pro Stunde · über deinem Ziel von %s"
-L["an hour · open for a while to see it"] = "pro Stunde · eine Weile offen sein, um es zu sehen"
 L["an hour · target %s"] = "pro Stunde · Ziel %s"
 L["Try %s %s"] = "Probiere %s %s"
 L["Best hours, last 7 days"] = "Beste Stunden, letzte 7 Tage"
@@ -3894,6 +3893,8 @@ L["Needs a Scroll of Liminal Passage off cooldown."] = "Benötigt eine bereite R
 -- L["Fares only"] = "Fares only"
 -- L["Coin chime and rising notes on fares only."] = "Coin chime and rising notes on fares only."
 -- L["No driver sounds or flashes. Toasts still show."] = "No driver sounds or flashes. Toasts still show."
+-- L["Open for a while to see what you make an hour."] = "Open for a while to see what you make an hour."
+-- L["Hollow: riders asked while closed."] = "Hollow: riders asked while closed."
 
 -- L["Last ride"] = "Last ride"
 -- L["Last ride: %d rider to go"] = "Last ride: %d rider to go"

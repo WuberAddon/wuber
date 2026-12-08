@@ -3260,7 +3260,6 @@ L["The gold per open hour you aim for: the dotted line on the Earnings chart."] 
 L["My target per hour"] = "Моя цель в час"
 L["for the Earnings chart"] = "для графика заработка"
 L["an hour · above your %s target"] = "в час · выше вашей цели %s"
-L["an hour · open for a while to see it"] = "в час · поработайте немного, чтобы увидеть"
 L["an hour · target %s"] = "в час · цель %s"
 L["Try %s %s"] = "Попробуйте %s %s"
 L["Best hours, last 7 days"] = "Лучшие часы, последние 7 дней"
@@ -3963,6 +3962,8 @@ L["Needs a Scroll of Liminal Passage off cooldown."] = "Нужен готовы�
 -- L["Fares only"] = "Fares only"
 -- L["Coin chime and rising notes on fares only."] = "Coin chime and rising notes on fares only."
 -- L["No driver sounds or flashes. Toasts still show."] = "No driver sounds or flashes. Toasts still show."
+-- L["Open for a while to see what you make an hour."] = "Open for a while to see what you make an hour."
+-- L["Hollow: riders asked while closed."] = "Hollow: riders asked while closed."
 
 -- L["Last ride"] = "Last ride"
 -- L["Last ride: %d rider to go"] = "Last ride: %d rider to go"

@@ -3246,7 +3246,6 @@ L["The gold per open hour you aim for: the dotted line on the Earnings chart."] 
 L["My target per hour"] = "我每小时的目标"
 L["for the Earnings chart"] = "用于收入图表"
 L["an hour · above your %s target"] = "每小时 · 高于你的%s目标"
-L["an hour · open for a while to see it"] = "每小时 · 开放一段时间后即可看到"
 L["an hour · target %s"] = "每小时 · 目标%s"
 L["Try %s %s"] = "试试%s %s"
 L["Best hours, last 7 days"] = "最佳时段，最近7天"
@@ -3893,6 +3892,8 @@ L["Needs a Scroll of Liminal Passage off cooldown."] = "需要冷却完毕的界
 -- L["Fares only"] = "Fares only"
 -- L["Coin chime and rising notes on fares only."] = "Coin chime and rising notes on fares only."
 -- L["No driver sounds or flashes. Toasts still show."] = "No driver sounds or flashes. Toasts still show."
+-- L["Open for a while to see what you make an hour."] = "Open for a while to see what you make an hour."
+-- L["Hollow: riders asked while closed."] = "Hollow: riders asked while closed."
 
 -- L["Last ride"] = "Last ride"
 -- L["Last ride: %d rider to go"] = "Last ride: %d rider to go"

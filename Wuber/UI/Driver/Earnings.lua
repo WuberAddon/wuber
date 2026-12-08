@@ -133,15 +133,17 @@ end
 -- the 24 bars of gold per open hour, by hour of the day, against the dashed target line
 local function buildChart(s, ch, top)
 	local box = CreateFrame("Frame", nil, ch)
-	box:SetAllPoints(ch)
+	box:SetPoint("TOPLEFT", ch, "TOPLEFT", 0, -top)
+	box:SetPoint("BOTTOMRIGHT", ch, "BOTTOMRIGHT", 0, 0)
 	ch.chartBox = box
+	ch.chartTop = top
 	local left = math.floor((INNER - 24 * (BAR_W + BAR_GAP) + BAR_GAP) / 2)
-	ch.base = top + CHART_H
+	ch.base = CHART_H
 	ch.bars = {}
 	for h = 0, 23 do
 		local b = CreateFrame("Frame", nil, box)
 		b:SetSize(BAR_W, 4)
-		b:SetPoint("BOTTOMLEFT", ch, "TOPLEFT", left + h * (BAR_W + BAR_GAP), -ch.base)
+		b:SetPoint("BOTTOMLEFT", box, "TOPLEFT", left + h * (BAR_W + BAR_GAP), -ch.base)
 		b.fill = b:CreateTexture(nil, "ARTWORK")
 		b.fill:SetTexture(T.MEDIA .. "rounded")
 		b.fill:SetTexCoord(0.25, 0.75, 0, 0.5)
@@ -175,8 +177,8 @@ local function buildChart(s, ch, top)
 		b.edges[4]:SetPoint("TOPRIGHT", b, "TOPRIGHT") b.edges[4]:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT") b.edges[4]:SetWidth(1)
 		-- the hover area: the whole column
 		local hit = CreateFrame("Frame", nil, box)
-		hit:SetSize(BAR_W + BAR_GAP, CHART_H + 4)
-		hit:SetPoint("BOTTOMLEFT", ch, "TOPLEFT", left + h * (BAR_W + BAR_GAP) - 1, -ch.base)
+		hit:SetSize(BAR_W + BAR_GAP, CHART_H)
+		hit:SetPoint("BOTTOMLEFT", box, "TOPLEFT", left + h * (BAR_W + BAR_GAP) - 1, -ch.base)
 		hit:EnableMouse(true)
 		hit.hour = h
 		T.Tip(hit, function(self) return ("%02d:00-%02d:00"):format(self.hour, (self.hour + 1) % 24) end, function(self)
@@ -211,13 +213,13 @@ local function buildChart(s, ch, top)
 	for _, h in ipairs({ 0, 6, 12, 18, 23 }) do
 		local lbl = T.Text(box, "caption", "off", "CENTER", "medium")
 		lbl:SetWidth(24)
-		lbl:SetPoint("TOP", ch, "TOPLEFT", left + h * (BAR_W + BAR_GAP) + BAR_W / 2, -(ch.base + 5))
+		lbl:SetPoint("TOP", box, "TOPLEFT", left + h * (BAR_W + BAR_GAP) + BAR_W / 2, -(ch.base + 5))
 		lbl:SetText(("%02d"):format(h))
 	end
 	ch.legend = T.Text(box, "caption", "muted", "LEFT", "regular")
-	ch.legend:SetPoint("TOPLEFT", ch, "TOPLEFT", 14, -(ch.base + 22))
+	ch.legend:SetPoint("TOPLEFT", box, "TOPLEFT", 14, -(ch.base + 22))
 	ch.key = D.BuildRampKey(box)
-	ch.key:SetPoint("TOPRIGHT", ch, "TOPRIGHT", -14, -(ch.base + 21))
+	ch.key:SetPoint("TOPRIGHT", box, "TOPRIGHT", -14, -(ch.base + 21))
 	ch.legend:SetWidth(INNER - 28 - ch.key.keyW - 8)
 	ch.legend:SetText(W.L["Gold an hour, by time of day"])
 	-- (w4) a legend that is cut on one line takes a second line, and the card is that much taller
@@ -227,11 +229,11 @@ local function buildChart(s, ch, top)
 		more = T.DrawnSize("caption") + T.Spacing("caption")
 	end
 	ch.legendHit = CreateFrame("Frame", nil, box)
-	ch.legendHit:SetPoint("TOPLEFT", ch, "TOPLEFT", 14, -(ch.base + 20))
+	ch.legendHit:SetPoint("TOPLEFT", box, "TOPLEFT", 14, -(ch.base + 20))
 	ch.legendHit:SetSize(INNER - 28 - ch.key.keyW - 8, 16 + more)
 	ch.legendHit:EnableMouse(true)
 	T.Tip(ch.legendHit, W.L["Gold an hour, by time of day"], W.L["Hollow: under 30 min open"])
-	return ch.base + 22 + 24 + more
+	return top + ch.base + 22 + 24 + more
 end
 
 local function paintChart(s)
@@ -271,6 +273,7 @@ local function paintChart(s)
 		end
 	end
 	setShown(ch.key, anyOpen)
+	local box = ch.chartBox
 	local ty = ch.base - math.floor(CHART_H * target / top + 0.5)
 	local width = 24 * (BAR_W + BAR_GAP)
 	for i = 0, 40 do
@@ -278,7 +281,7 @@ local function paintChart(s)
 		local x = i * 9
 		d:ClearAllPoints()
 		if x + 5 <= width then
-			d:SetPoint("TOPLEFT", ch, "TOPLEFT", ch.left + x, -ty)
+			d:SetPoint("TOPLEFT", box, "TOPLEFT", ch.left + x, -ty)
 			d:Show()
 		else
 			d:Hide()
@@ -298,10 +301,10 @@ local function paintChart(s)
 	ch.targetText:SetText(W.Lf("target %s", gph(target)))
 	if rightHit > lineH and leftHit < rightHit then
 		ch.targetText:SetJustifyH("LEFT")
-		ch.targetText:SetPoint("BOTTOMLEFT", ch, "TOPLEFT", ch.left, -(ty - 2))
+		ch.targetText:SetPoint("BOTTOMLEFT", box, "TOPLEFT", ch.left, -(ty - 2))
 	else
 		ch.targetText:SetJustifyH("RIGHT")
-		ch.targetText:SetPoint("BOTTOMRIGHT", ch, "TOPLEFT", ch.left + width, -(ty - 2))
+		ch.targetText:SetPoint("BOTTOMRIGHT", box, "TOPLEFT", ch.left + width, -(ty - 2))
 	end
 end
 
@@ -675,17 +678,17 @@ D.screens.earnings = function(parent)
 	s.per:SetPoint("TOPLEFT", dash, "TOPLEFT", 14, -48)
 	s.per:SetWidth(160)
 	s.perSub = T.Text(dash, "sub", "muted", "LEFT", "regular")
-	s.perSub:SetPoint("TOPLEFT", dash, "TOPLEFT", 15, -94)
+	s.perSub:SetPoint("TOPLEFT", dash, "TOPLEFT", 15, -98)
 	s.perSub:SetWidth(INNER - 30)
 	s.stats = T.Text(dash, "caption", "white", "LEFT", "medium")
-	s.stats:SetPoint("TOPLEFT", dash, "TOPLEFT", 15, -114)
+	s.stats:SetPoint("TOPLEFT", dash, "TOPLEFT", 15, -118)
 	s.stats:SetWidth(INNER - 30)
 	s.rating = T.Text(dash, "caption", "gold", "LEFT", "medium")
-	s.rating:SetPoint("TOPLEFT", dash, "TOPLEFT", 15, -130)
+	s.rating:SetPoint("TOPLEFT", dash, "TOPLEFT", 15, -134)
 	s.rating:SetWidth(INNER - 30)
 	s.rating:Hide()
 	s.statsHit = CreateFrame("Frame", nil, dash)
-	s.statsHit:SetPoint("TOPLEFT", dash, "TOPLEFT", 15, -112)
+	s.statsHit:SetPoint("TOPLEFT", dash, "TOPLEFT", 15, -116)
 	s.statsHit:SetSize(INNER - 30, 18)
 	s.statsHit:EnableMouse(true)
 	T.Tip(s.statsHit, function() return s.stats:GetText() end, function()
@@ -837,12 +840,29 @@ D.screens.earnings = function(parent)
 		local target = N(opts().target) or 100000
 		local per = open >= 1 and copper / (open / 60) or nil
 		-- (2.3.2, S4) the figure keeps clear of Me | Crew: a long one ("99s 99c", "1234g") is set smaller, not cut
-		local figure = per and gph(per) or "-"
+		local figure = per and gph(per) or "0g"
 		T.SetFont(s.per, figureSize(figure), "bold")
 		s.per:SetText(figure)
 		s.per:SetTextColor(T.RGB(per and "gold" or "off"))
-		s.perSub:SetText(per and ((per >= target) and W.Lf("an hour · above your %s target", gph(target))
-			or W.Lf("an hour · target %s", gph(target))) or W.L["an hour · open for a while to see it"])
+		local subText = per and ((per >= target) and W.Lf("an hour · above your %s target", gph(target))
+			or W.Lf("an hour · target %s", gph(target))) or W.L["Open for a while to see what you make an hour."]
+		s.perSub:SetText(subText)
+		local subW = math.max(T.MeasureText(subText, "sub", "regular"), N((T.FitWidth(s.perSub, subText))) or 0) * 1.08
+		local subMore = 0
+		if subW > INNER - 30 then
+			D.WrapLines(s.perSub, 2)
+			subMore = T.DrawnSize("sub") + T.Spacing("sub")
+		else
+			T.Lines(s.perSub, 1)
+			s.perSub.wuberWrapped = nil
+			if s.perSub.SetWordWrap then pcall(s.perSub.SetWordWrap, s.perSub, false) end
+		end
+		s.stats:ClearAllPoints()
+		s.stats:SetPoint("TOPLEFT", dash, "TOPLEFT", 15, -(118 + subMore))
+		s.statsHit:ClearAllPoints()
+		s.statsHit:SetPoint("TOPLEFT", dash, "TOPLEFT", 15, -(116 + subMore))
+		s.rating:ClearAllPoints()
+		s.rating:SetPoint("TOPLEFT", dash, "TOPLEFT", 15, -(134 + subMore))
 		s.stats:SetText(W.Plural(N(tot.rides) or 0, "%d ride", "%d rides") .. " · " .. T.Code("gold") .. earned(copper) .. "|r · " .. W.Lf("%s open", hoursText(open)))
 		local avg, rcount = dr("RatingSummary")
 		avg, rcount = N(avg), N(rcount) or 0
@@ -853,9 +873,14 @@ D.screens.earnings = function(parent)
 			s.rating:SetText("")
 			s.rating:Hide()
 		end
+		local ratingH = s.rating:IsShown() and math.max(12, math.ceil(N(s.rating:GetStringHeight()) or 12)) or 0
+		local chartShift = subMore > 0 and (subMore + (s.rating:IsShown() and math.max(0, ratingH - 12) or 0)) or 0
+		dash.chartBox:ClearAllPoints()
+		dash.chartBox:SetPoint("TOPLEFT", dash, "TOPLEFT", 0, -(dash.chartTop + chartShift))
+		dash.chartBox:SetPoint("BOTTOMRIGHT", dash, "BOTTOMRIGHT", 0, 0)
 		setShown(dash.chartBox, isAdv)
-		local simpleH = s.rating:IsShown() and (130 + math.max(12, math.ceil(N(s.rating:GetStringHeight()) or 12)) + 14) or 144
-		dash:SetHeight(isAdv and s.dashFullH or simpleH)
+		local simpleH = s.rating:IsShown() and (134 + subMore + ratingH + 14) or (148 + subMore)
+		dash:SetHeight(isAdv and (s.dashFullH + chartShift) or simpleH)
 		if isAdv then paintChart(s) end
 		-- (2.3) unfolded: the numbers stay left, the patterns go right (the heatmap,
 		-- its chips, this shift's fair split, the rainchecks), 324 wide in the side pane
@@ -1174,7 +1199,18 @@ function D.BuildHeatmap(parent, w)
 	T.Tip(hm, W.L["Peak hours"], W.L["Each square is one hour of one weekday: the stronger the violet, the more you earned per hour open. Outlined squares: riders asked while you were closed. Tap a square for its numbers."])
 	hm.key = D.BuildRampKey(hm)
 	hm.key:SetPoint("BOTTOMRIGHT", hm, "BOTTOMRIGHT", -14, 12)
-	hm.baseH = gy + 18 + 28 + 14 + 18
+	hm.hollow = T.Text(hm, "caption", "muted", "LEFT", "regular")
+	hm.hollow:SetPoint("BOTTOMLEFT", hm, "BOTTOMLEFT", 14, 12)
+	local hollowW = w - 28 - hm.key.keyW - 8
+	local hollowText = W.L["Hollow: riders asked while closed."]
+	hm.hollow:SetWidth(hollowW)
+	hm.hollow:SetText(hollowText)
+	local hmore = 0
+	if math.max(T.MeasureText(hollowText, "caption", "regular"), N((T.FitWidth(hm.hollow, hollowText))) or 0) * 1.15 > hollowW then
+		D.WrapLines(hm.hollow, 2)
+		hmore = T.DrawnSize("caption") + T.Spacing("caption")
+	end
+	hm.baseH = gy + 18 + 28 + 14 + 18 + hmore
 	hm:SetHeight(hm.baseH)
 	return hm
 end

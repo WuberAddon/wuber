@@ -3246,7 +3246,6 @@ L["The gold per open hour you aim for: the dotted line on the Earnings chart."] 
 L["My target per hour"] = "시간당 목표"
 L["for the Earnings chart"] = "수입 차트용"
 L["an hour · above your %s target"] = "시간당 · 목표 %s 초과"
-L["an hour · open for a while to see it"] = "시간당 · 한동안 영업하면 표시됩니다"
 L["an hour · target %s"] = "시간당 · 목표 %s"
 L["Try %s %s"] = "%s %s에 시도해 보세요"
 L["Best hours, last 7 days"] = "최근 7일의 최고 시간대"
@@ -3893,6 +3892,8 @@ L["Needs a Scroll of Liminal Passage off cooldown."] = "재사용 대기시간�
 -- L["Fares only"] = "Fares only"
 -- L["Coin chime and rising notes on fares only."] = "Coin chime and rising notes on fares only."
 -- L["No driver sounds or flashes. Toasts still show."] = "No driver sounds or flashes. Toasts still show."
+-- L["Open for a while to see what you make an hour."] = "Open for a while to see what you make an hour."
+-- L["Hollow: riders asked while closed."] = "Hollow: riders asked while closed."
 
 -- L["Last ride"] = "Last ride"
 -- L["Last ride: %d rider to go"] = "Last ride: %d rider to go"
