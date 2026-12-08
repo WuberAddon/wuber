@@ -208,7 +208,7 @@ function UI.CrewOffer(fromName, service, resume)
 	f:SetAlpha(1)
 	A.FadeIn(f, 0.2)
 	A.Move(f, 0, 30, 0.26)
-	if not resume then W.Sound("found") end
+	if not resume and not (W.db and (W.db.driverSounds == "fares" or W.db.driverSounds == "off")) then W.Sound("found") end
 	local token = (f.token or 0) + 1
 	f.token = token
 	f.service = svc
@@ -569,7 +569,7 @@ W.Listen("DRIVE_ALERT", function(text, kind, data, name)
 		end)
 		if type(t) == "table" then t.tip = W.L["Click to open your driver console."] end
 	end
-	W.Sound("alert")
+	if not (W.db and (W.db.driverSounds == "fares" or W.db.driverSounds == "off")) then W.Sound("alert") end
 	if kind == "portal" and type(UIErrorsFrame) == "table" and type(UIErrorsFrame.AddMessage) == "function" then
 		pcall(UIErrorsFrame.AddMessage, UIErrorsFrame, text, 1, 0.36, 0.48)
 	end
@@ -637,9 +637,11 @@ local function fareToast(name, copper)
 	local rides, total = D.Today()
 	local sum = dr("ShiftSummary")
 	local open = type(sum) == "table" and N(sum.open) or 0
+	local shiftTotal = 0
 	if type(sum) == "table" then
 		local sc = (N(sum.copper) or 0) + (N(sum.crewCopper) or 0)
 		local sr = (N(sum.rides) or 0) + (N(sum.crewRides) or 0)
+		shiftTotal = sc
 		if sc > 0 or sr > 0 then
 			total = math.max(total, sc)
 			rides = math.max(rides, sr)
@@ -647,8 +649,8 @@ local function fareToast(name, copper)
 	end
 	local rideStr = W.Plural(rides, "%d rider", "%d riders")
 	local text
-	if open >= 1200 and total > 0 then
-		local rate = gph(total / (open / 3600))
+	if open >= 1200 and shiftTotal > 0 then
+		local rate = gph(shiftTotal / (open / 3600))
 		text = W.Lf("+%s from %s. Tonight: %s · %s · %s", money(copper), who, money(total), rideStr, W.Lf("%s an hour", rate))
 	else
 		text = W.Lf("+%s from %s. Tonight: %s · %s", money(copper), who, money(total), rideStr)

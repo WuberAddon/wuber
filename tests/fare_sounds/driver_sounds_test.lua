@@ -212,3 +212,139 @@ test("driver sounds: Settings has Driver sounds segmented control under Sounds",
 
 	T.clean(w)
 end)
+
+test("driver sounds: fares mode suppresses request and driver alerts while keeping fare chimes", function()
+	local w = T.newWorld()
+	local c = addDriver(w)
+	local W = c.W
+	w:advance(1)
+	W.db.sound = true
+
+	-- Under "all": Mini alert, CrewOffer, BellAlert, and State SetOnline all play sounds
+	W.db.driverSounds = "all"
+	local n0 = #c.sounds
+	W.Fire("DRIVE_ALERT", "Rider waiting", "info")
+	ok(#c.sounds > n0, "all: DRIVE_ALERT plays alert sound")
+
+	local n1 = #c.sounds
+	W.UI.CrewOffer("Cap", "Summons")
+	ok(#c.sounds > n1, "all: CrewOffer plays found sound")
+
+	local n2 = #c.sounds
+	W.Drive.BellAlert("Need summon")
+	ok(#c.sounds > n2, "all: BellAlert plays alert sound")
+
+	local n3 = #c.sounds
+	W.Driver.SetOnline(true)
+	ok(#c.sounds > n3, "all: SetOnline plays open sound")
+	W.Driver.SetOnline(false)
+
+	-- Under "fares": none of those alert/online sounds play, while fare chimes still play
+	W.db.driverSounds = "fares"
+	w:advance(6)
+	local n4 = #c.sounds
+	W.Fire("DRIVE_ALERT", "Rider waiting 2", "info")
+	eq(#c.sounds, n4, "fares: DRIVE_ALERT is silent")
+
+	W.UI.CrewOffer("Cap2", "Summons")
+	eq(#c.sounds, n4, "fares: CrewOffer is silent")
+
+	W.Drive.BellAlert("Need summon 2")
+	eq(#c.sounds, n4, "fares: BellAlert is silent")
+
+	W.Driver.SetOnline(true)
+	eq(#c.sounds, n4, "fares: SetOnline is silent")
+	W.Driver.SetOnline(false)
+	eq(#c.sounds, n4, "fares: SetOnline(false) is silent")
+
+	W.Fire("DRIVE_PAID", "Dan", 8000, 0, nil, true, "t", 8000)
+	ok(#c.sounds >= n4 + 2, "fares: fare chimes still play")
+
+	T.clean(w)
+end)
+
+test("driver sounds: off mode suppresses both driver sounds and FX.Fullscreen flashes while showing toasts", function()
+	local w = T.newWorld()
+	local c = addDriver(w)
+	local W = c.W
+	w:advance(1)
+	W.db.sound = true
+	W.db.driverSounds = "off"
+
+	local flashes = 0
+	local origFS = W.FX.Fullscreen
+	W.FX.Fullscreen = function(...)
+		flashes = flashes + 1
+		return origFS(...)
+	end
+
+	local n0 = #c.sounds
+	W.Fire("DRIVE_PAID", "Dan", 8000, 2000, nil, true, "t", 8000)
+	w:advance(0.1)
+
+	eq(#c.sounds, n0, "off: no sound plays on fare")
+	eq(flashes, 0, "off: FX.Fullscreen flash is suppressed")
+
+	local foundToast = false
+	for _, txt in ipairs(toastTexts(c)) do
+		if txt:find("Dan", 1, true) and txt:find("Tonight:", 1, true) then foundToast = true break end
+	end
+	ok(foundToast, "off: fare toast still shows")
+
+	T.clean(w)
+end)
+
+test("driver sounds: second shift on same day uses shift takings for hourly rate in fareToast", function()
+	local w = T.newWorld()
+	local c = addDriver(w)
+	local W = c.W
+	w:advance(1)
+
+	-- First shift: 9g earned
+	W.Driver.SetOnline(true)
+	w:advance(60)
+	W.Fire("DRIVE_PAID", "FirstRider", 90000, 0, nil, true, "t", 90000)
+	w:advance(1)
+	W.Driver.SetOnline(false)
+	w:advance(60)
+
+	-- Second shift on same day: 1800s (0.5h) open, 1g (10000c) earned -> 2g an hour (NOT 20g an hour)
+	W.Driver.SetOnline(true)
+	w:advance(1800)
+	W.Fire("DRIVE_PAID", "SecondRider", 10000, 0, nil, true, "t", 10000)
+	w:advance(0.1)
+
+	local secondToast
+	for _, txt in ipairs(toastTexts(c)) do
+		if txt:find("SecondRider", 1, true) and txt:find("Tonight:", 1, true) then secondToast = txt break end
+	end
+	ok(secondToast, "second shift fare toast shown")
+	ok(secondToast:find("2g an hour", 1, true), "hourly rate uses shift takings (2g an hour), got: " .. tostring(secondToast))
+
+	T.clean(w)
+end)
+
+test("driver sounds: UI.UpdateSettings syncs c.driverSounds", function()
+	local w = T.newWorld()
+	local c = addDriver(w)
+	local W = c.W
+	w:advance(1)
+
+	W.UI.Toggle(true)
+	w:advance(1)
+	W.UI.OpenSettings("sound")
+	w:advance(1)
+
+	local ctl = W.UI.settings.controls.driverSounds
+	eq(ctl.value, "all", "initial value is all")
+
+	W.db.driverSounds = "fares"
+	W.UI.UpdateSettings()
+	eq(ctl.value, "fares", "UpdateSettings syncs to fares")
+
+	W.db.driverSounds = "off"
+	W.UI.UpdateSettings()
+	eq(ctl.value, "off", "UpdateSettings syncs to off")
+
+	T.clean(w)
+end)

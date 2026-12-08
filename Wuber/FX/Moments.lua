@@ -170,7 +170,9 @@ function FX.OnDrivePaid(name, copper, tip, cashierKey, mine, how)
 	FX.paidAt, FX.paidWho = t, who
 	local which = tip > 0 and "coins" or "paid"
 	FX.lastDrivePaid = which
-	FX.Fullscreen(which)
+	if not (W.db and W.db.driverSounds == "off") then
+		FX.Fullscreen(which)
+	end
 	if FX.fareRunAt and t - FX.fareRunAt < FARE_RUN_GAP then
 		FX.fareRun = (FX.fareRun or 0) + 1
 	else

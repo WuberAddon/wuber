@@ -635,6 +635,8 @@ function UI.UpdateSettings()
 		end
 	end
 	if c.fx and c.fx.value ~= T.FxLevel() then c.fx:SetValue(T.FxLevel()) end
+	local dsVal = (db().driverSounds == "fares" or db().driverSounds == "off") and db().driverSounds or "all"
+	if c.driverSounds and c.driverSounds.value ~= dsVal then c.driverSounds:SetValue(dsVal) end
 	if c.timeValue and not c.timeValue.pending then
 		local v = N(db().timeValue) or 100000
 		if c.timeValue.value ~= v then c.timeValue:Set(v) end
