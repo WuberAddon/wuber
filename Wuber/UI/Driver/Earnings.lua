@@ -874,7 +874,7 @@ D.screens.earnings = function(parent)
 			s.rating:Hide()
 		end
 		local ratingH = s.rating:IsShown() and math.max(12, math.ceil(N(s.rating:GetStringHeight()) or 12)) or 0
-		local chartShift = subMore + (s.rating:IsShown() and math.max(0, ratingH - 12) or 0)
+		local chartShift = subMore > 0 and (subMore + (s.rating:IsShown() and math.max(0, ratingH - 12) or 0)) or 0
 		dash.chartBox:ClearAllPoints()
 		dash.chartBox:SetPoint("TOPLEFT", dash, "TOPLEFT", 0, -(dash.chartTop + chartShift))
 		dash.chartBox:SetPoint("BOTTOMRIGHT", dash, "BOTTOMRIGHT", 0, 0)
