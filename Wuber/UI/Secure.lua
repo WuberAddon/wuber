@@ -307,6 +307,43 @@ local function combatRequest(b)
 end
 
 local makeSecure
+local function isDriverOrCrew()
+	local pclass
+	if type(UnitClass) == "function" then _, pclass = call(UnitClass, "player") end
+	if pclass == "WARLOCK" then return true end
+	local Dr = W.Drive
+	if type(Dr) == "table" and type(Dr.Role) == "function" then
+		local role = call(Dr.Role)
+		return role == "driver" or role == "helper"
+	end
+	return false
+end
+local function ensureScrollKickButton()
+	if secure.scrollKick then return end
+	if not (isDriverOrCrew() or overlayTarget("scrollKick") ~= nil) then return end
+	secure.scrollKick = makeSecure("WuberScrollKickButton", function(self, _, down)
+		self.armed = nil
+		if down or inCombat() then return end
+		self:SetAttribute("macrotext", "")
+		if overlayTarget("scrollKick") == nil then return end
+		local Dr = W.Driver
+		local _, name = call(Dr and Dr.ScrollKickTarget)
+		if not name then return end
+		local macro = checkKickMacro("/uninvite " .. name)
+		if not macro then return end
+		self:SetAttribute("type", "macro")
+		self:SetAttribute("macrotext", macro)
+		self.armed = name
+	end, function(_, armed)
+		if armed then
+			local Dr = W.Driver
+			if Dr and type(Dr.OnScrollKicked) == "function" then call(Dr.OnScrollKicked, armed) end
+		elseif inCombat() then
+			UI.Toast(W.L["Not in combat."], "warn")
+		end
+		UI.Refresh(true)
+	end)
+end
 local function ensureScrollHopButton()
 	if secure.scrollHop or W.SCROLL_HOP_ON ~= true then return end
 	secure.scrollHop = makeSecure("WuberScrollHopButton", function(self, _, down)
@@ -336,6 +373,7 @@ end
 function UI.SyncSecure()
 	if inCombat() then return end
 	if W.SCROLL_HOP_ON == true and not secure.scrollHop then ensureScrollHopButton() end
+	if not secure.scrollKick then ensureScrollKickButton() end
 	if secure.request then placeOverlay(secure.request, overlayTarget("request")) end
 	if secure.cancel then placeOverlay(secure.cancel, overlayTarget("cancel")) end
 	if secure.go then placeOverlay(secure.go, overlayTarget("go")) end
@@ -546,32 +584,7 @@ local function buildSecure()
 		end
 		UI.Refresh(true)
 	end)
-	local pclass
-	if type(UnitClass) == "function" then _, pclass = call(UnitClass, "player") end
-	if pclass == "WARLOCK" then
-		secure.scrollKick = makeSecure("WuberScrollKickButton", function(self, _, down)
-			self.armed = nil
-			if down or inCombat() then return end
-			self:SetAttribute("macrotext", "")
-			if overlayTarget("scrollKick") == nil then return end
-			local Dr = W.Driver
-			local _, name = call(Dr and Dr.ScrollKickTarget)
-			if not name then return end
-			local macro = checkKickMacro("/uninvite " .. name)
-			if not macro then return end
-			self:SetAttribute("type", "macro")
-			self:SetAttribute("macrotext", macro)
-			self.armed = name
-		end, function(_, armed)
-			if armed then
-				local Dr = W.Driver
-				if Dr and type(Dr.OnScrollKicked) == "function" then call(Dr.OnScrollKicked, armed) end
-			elseif inCombat() then
-				UI.Toast(W.L["Not in combat."], "warn")
-			end
-			UI.Refresh(true)
-		end)
-	end
+	ensureScrollKickButton()
 	ensureScrollHopButton()
 	UI.secure = secure
 end

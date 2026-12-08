@@ -167,3 +167,46 @@ test("ui.driver.scroll_banners: Kick & Block direct fallback checks combat and s
 	ok(toasts[#toasts].msg ~= d.W.L["Not in combat."], "out-of-combat direct click does not toast Not in combat.")
 	eq(toasts[#toasts].msg, d.W.L["not the group's leader"], "out-of-combat direct click explains why kick overlay is unavailable")
 end)
+
+test("ui.driver.scroll_banners: non-Warlock crew leader gets WuberScrollKickButton and uninvites + blocks", function()
+	local w = T.newWorld()
+	local d = w:addClient(T.BOB, { spot = "Ratchet", class = "MAGE" })
+	local r = T.rider(w, "Castmage", { spot = "Orgrimmar", class = "MAGE" })
+	T.settle(w)
+	w:invite(d, "Castmage")
+	w:advance(0.5)
+	r.env.AcceptGroup()
+	w:advance(0.5)
+	ok(d.player.group and r.player.group == d.player.group, "Castmage is in non-Warlock crew leader's group")
+
+	d.W.Drive.SetRunner(true)
+	T.openDrive(d)
+	d.W.UI.ShowDrive("console")
+	w:advance(1)
+
+	-- Negative check: before a kickPending banner is shown, WuberScrollKickButton stays hidden
+	d.W.UI.SyncSecure()
+	local sec = d.W.UI.secure and d.W.UI.secure.scrollKick
+	ok(sec ~= nil, "WuberScrollKickButton is created for non-Warlock crew leader")
+	eq(sec:IsShown(), false, "WuberScrollKickButton stays hidden when no kickPending banner is shown")
+
+	d.W.Drive.scrollAbuse["castmage"] = {
+		key = "castmage",
+		name = "Castmage",
+		status = "casting scroll",
+		kickPending = true,
+		hopFeeDue = 5000,
+		at = w.now,
+	}
+	d.W.Driver.RefreshNow()
+	w:advance(0.2)
+
+	d.W.UI.SyncSecure()
+	ok(sec:IsShown(), "WuberScrollKickButton is shown over Kick & Block for non-Warlock crew leader")
+	d:clickOn(sec)
+	w:advance(0.2)
+
+	eq(d.W.Drive.scrollAbuse["castmage"].kickPending, false, "kickPending cleared after non-Warlock secure click")
+	ok(d.W.Drive.BlockEntry("castmage") ~= nil, "Castmage is blacklisted after non-Warlock secure click")
+	eq(r.player.group, nil, "Castmage is uninvited from group by /uninvite")
+end)
