@@ -3804,7 +3804,6 @@ L["Order again"] = "Pedir otra vez"
 L["Quick delivery"] = "Entrega rápida"
 L["Friendly Mage"] = "Mago amable"
 
-
 -- Eats quick wins (2.6.1)
 L["%s ordered. Open Wuber to answer."] = "%s ha hecho un pedido. Abre Wuber para responder."
 L["Wuber Eats is on."] = "Wuber Eats está activado."
@@ -3898,6 +3897,17 @@ L["Needs a Scroll of Liminal Passage off cooldown."] = "Necesita un Pergamino de
 -- L["Last ride"] = "Last ride"
 -- L["Last ride: %d rider to go"] = "Last ride: %d rider to go"
 -- L["Last ride: %d riders to go"] = "Last ride: %d riders to go"
+-- L["Riders pay for summons. Wuber finds them for you: in the app, in whispers and in public chat. You press one big button."] = "Riders pay for summons. Wuber finds them for you: in the app, in whispers and in public chat. You press one big button."
+-- L["See what it takes"] = "See what it takes"
+-- L["Have a Warlock friend? You can run the service together"] = "Have a Warlock friend? You can run the service together"
+-- L["What you need"] = "What you need"
+-- L["A Warlock of level 20+ who knows the summoning spell"] = "A Warlock of level 20+ who knows the summoning spell"
+-- L["Two clickers in the group"] = "Two clickers in the group"
+-- L["A price"] = "A price"
+-- L["Right-click: sell summons with Wuber"] = "Right-click: sell summons with Wuber"
+-- L["%d more verified summon to %s"] = "%d more verified summon to %s"
+-- L["%d more verified summons to %s"] = "%d more verified summons to %s"
+
 -- L["%s asked for a summon to %s · %s"] = "%s asked for a summon to %s · %s"
 -- L["%s asked for a summon to %s"] = "%s asked for a summon to %s"
 -- L["%s asked for a summon · %s"] = "%s asked for a summon · %s"
@@ -4062,6 +4072,5 @@ L["Needs a Scroll of Liminal Passage off cooldown."] = "Necesita un Pergamino de
 -- L["tells the price, "] = "dice el precio, "
 -- L["the summoning spell"] = "el hechizo de invocación"
 -- L["would cost "] = "costaría "
-
 
 end

@@ -3804,7 +3804,6 @@ L["Order again"] = "다시 주문"
 L["Quick delivery"] = "빠른 배달"
 L["Friendly Mage"] = "친절한 마법사"
 
-
 -- Eats quick wins (2.6.1)
 L["%s ordered. Open Wuber to answer."] = "%s님이 주문했습니다. 응답하려면 Wuber를 여십시오."
 L["Wuber Eats is on."] = "Wuber Eats가 켜졌습니다."
@@ -3898,6 +3897,17 @@ L["Needs a Scroll of Liminal Passage off cooldown."] = "재사용 대기시간�
 -- L["Last ride"] = "Last ride"
 -- L["Last ride: %d rider to go"] = "Last ride: %d rider to go"
 -- L["Last ride: %d riders to go"] = "Last ride: %d riders to go"
+-- L["Riders pay for summons. Wuber finds them for you: in the app, in whispers and in public chat. You press one big button."] = "Riders pay for summons. Wuber finds them for you: in the app, in whispers and in public chat. You press one big button."
+-- L["See what it takes"] = "See what it takes"
+-- L["Have a Warlock friend? You can run the service together"] = "Have a Warlock friend? You can run the service together"
+-- L["What you need"] = "What you need"
+-- L["A Warlock of level 20+ who knows the summoning spell"] = "A Warlock of level 20+ who knows the summoning spell"
+-- L["Two clickers in the group"] = "Two clickers in the group"
+-- L["A price"] = "A price"
+-- L["Right-click: sell summons with Wuber"] = "Right-click: sell summons with Wuber"
+-- L["%d more verified summon to %s"] = "%d more verified summon to %s"
+-- L["%d more verified summons to %s"] = "%d more verified summons to %s"
+
 -- L["%s asked for a summon to %s · %s"] = "%s asked for a summon to %s · %s"
 -- L["%s asked for a summon to %s"] = "%s asked for a summon to %s"
 -- L["%s asked for a summon · %s"] = "%s asked for a summon · %s"
@@ -4060,6 +4070,5 @@ L["Needs a Scroll of Liminal Passage off cooldown."] = "재사용 대기시간�
 -- L["tells the price, "] = "가격을 알리는 중, "
 -- L["the summoning spell"] = "소환 주문"
 -- L["would cost "] = "예상 요금 "
-
 
 end

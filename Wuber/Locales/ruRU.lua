@@ -3872,7 +3872,6 @@ L["plural few: %d customers"] = "%d клиента"
 L["plural few: needs %d clickers"] = "нужно %d помощника"
 L["plural few: %d Mages delivering"] = "%d мага доставляют"
 
-
 -- Eats quick wins (2.6.1)
 L["%s ordered. Open Wuber to answer."] = "%s сделал заказ. Откройте Wuber, чтобы ответить."
 L["Wuber Eats is on."] = "Wuber Eats включён."
@@ -3969,6 +3968,18 @@ L["Needs a Scroll of Liminal Passage off cooldown."] = "Нужен готовы�
 -- L["Last ride: %d rider to go"] = "Last ride: %d rider to go"
 -- L["Last ride: %d riders to go"] = "Last ride: %d riders to go"
 -- L["plural few: Last ride: %d riders to go"] = "Last ride: %d riders to go"
+-- L["Riders pay for summons. Wuber finds them for you: in the app, in whispers and in public chat. You press one big button."] = "Riders pay for summons. Wuber finds them for you: in the app, in whispers and in public chat. You press one big button."
+-- L["See what it takes"] = "See what it takes"
+-- L["Have a Warlock friend? You can run the service together"] = "Have a Warlock friend? You can run the service together"
+-- L["What you need"] = "What you need"
+-- L["A Warlock of level 20+ who knows the summoning spell"] = "A Warlock of level 20+ who knows the summoning spell"
+-- L["Two clickers in the group"] = "Two clickers in the group"
+-- L["A price"] = "A price"
+-- L["Right-click: sell summons with Wuber"] = "Right-click: sell summons with Wuber"
+-- L["%d more verified summon to %s"] = "%d more verified summon to %s"
+-- L["%d more verified summons to %s"] = "%d more verified summons to %s"
+-- L["plural few: %d more verified summons to %s"] = "%d more verified summons to %s"
+
 -- L["%s asked for a summon to %s · %s"] = "%s asked for a summon to %s · %s"
 -- L["%s asked for a summon to %s"] = "%s asked for a summon to %s"
 -- L["%s asked for a summon · %s"] = "%s asked for a summon · %s"
@@ -4132,6 +4143,5 @@ L["Needs a Scroll of Liminal Passage off cooldown."] = "Нужен готовы�
 -- L["tells the price, "] = "называет цену, "
 -- L["the summoning spell"] = "заклинание призыва"
 -- L["would cost "] = "обошелся бы в "
-
 
 end

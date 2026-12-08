@@ -147,6 +147,8 @@ local function homeWith(W)
 	W.db.coach = true
 	local Coach = mod(W, "UI.Coach") -- the first-open marks may be up already; tips start once they are done
 	if Coach and type(Coach.stopCoachForNow) == "function" then Coach.stopCoachForNow() end
+	if Coach and type(Coach.stopFrontDoorForNow) == "function" then Coach.stopFrontDoorForNow() end
+	if W.UI and type(W.UI.state) == "table" then W.UI.state.frontDoorTried = true end
 	W.UI.Show("home")
 	return true
 end

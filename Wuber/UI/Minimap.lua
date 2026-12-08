@@ -264,6 +264,11 @@ local function buildMinimap()
 		end
 		if call(W.Advanced) == false then
 			lines[#lines + 1] = W.L["Left-click: open or close. Drag: move."]
+			local wm = W.Mod("UI.Window")
+			if not isDriving() and type(wm) == "table" and type(wm.tabShown) == "function" and wm.tabShown("Drive") then
+				local TipLine = W.L["Right-click: sell summons with Wuber"]
+				lines[#lines + 1] = TipLine
+			end
 		else
 			if UI.MayPause() and type(W.Drive) == "table" and type(W.Drive.IsOpen) == "function" and call(W.Drive.IsOpen) == true then
 				lines[#lines + 1] = W.L["Left-click: open or close. Right-click: your driver console. Shift-right-click: pause or resume driving. Drag: move."]
