@@ -3564,6 +3564,10 @@ L["Can't change nameplates in combat. Try again after the fight."] = "Não é po
 L["Friendly nameplates are on: crowns and badges show over heads. Shift+V turns them off."] = "As placas de nome amigáveis estão ativadas: coroas e insígnias aparecem sobre a cabeça. Shift+V as desliga."
 L["Couldn't switch them on from here. Press Shift+V, or turn on friendly nameplates in the game's settings."] = "Não foi possível ativá-las daqui. Pressione Shift+V, ou ative as placas de nome amigáveis nas configurações do jogo."
 
+-- L["You rode with them once"] = "You rode with them once"
+-- L["You rode with them %d time"] = "You rode with them %d time"
+-- L["You rode with them %d times"] = "You rode with them %d times"
+
 -- FX/Nameplates.lua (not converted yet)
 L["Moo"] = "Moo"
 L["Added"] = "Adicionado"
