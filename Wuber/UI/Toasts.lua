@@ -329,14 +329,18 @@ function UI.ToastShowing() return #toasts > 0 end
 -- a toast grows taller to hold its whole text (never cut): a 2 line toast is TOAST_H, each line more adds TOAST_LINE
 local TOAST_LINE, TOAST_ROOM = 17, 251 -- the text's width: TOAST_W less the icon (13 + 30 + 12) and the right margin 14
 local UNDO = W.LWords(function() return { w = 66, h = 28, right = 12, gap = 10, tip = W.L["Puts back what was just reset."] } end) -- (decisions N) the Undo button
-local function toastHeight(t)
+local function toastTextLines(t)
 	local fs = t.text
 	local need = W.Num(fs.GetUnboundedStringWidth and fs:GetUnboundedStringWidth()) or 0
 	if need <= 0 then need = #(W.Str(fs:GetText()) or "") * 7 end
-	local lines = math.max(1, math.ceil(need * 1.08 / ((t.room or TOAST_ROOM) + (t.extra or 0))))
+	return math.max(1, math.ceil(need * 1.08 / ((t.room or TOAST_ROOM) + (t.extra or 0))))
+end
+
+local function toastHeight(t)
+	local lines = toastTextLines(t)
 	local h = TOAST_H + TOAST_LINE * math.max(0, lines - 2)
 	-- the text's own height as the game lays it out (a larger text size makes the lines taller than TOAST_LINE): 11 above and below
-	local drawn = W.Num(Try(fs, "GetStringHeight")) or 0
+	local drawn = W.Num(Try(t.text, "GetStringHeight")) or 0
 	return math.max(h, math.ceil(drawn + 22))
 end
 
@@ -568,6 +572,7 @@ function showToast(text, kind, onClick, button)
 	t.text:ClearAllPoints()
 	t.text:SetPoint("LEFT", t.icon, "RIGHT", 12, 0)
 	t.text:SetPoint("RIGHT", t.card, "RIGHT", -14, 0)
+	Try(t.text, "SetJustifyV", "MIDDLE")
 	t.text:SetText(text)
 	local btns = normalizeButtons(button)
 	if #btns == 1 then
@@ -578,9 +583,11 @@ function showToast(text, kind, onClick, button)
 	elseif #btns > 1 then
 		t.text:ClearAllPoints()
 		t.text:SetPoint("TOPLEFT", t.card, "TOPLEFT", 55, -12)
-		t.text:SetPoint("RIGHT", t.card, "RIGHT", -14, 0)
+		t.text:SetPoint("TOPRIGHT", t.card, "TOPRIGHT", -14, -12)
+		Try(t.text, "SetJustifyV", "TOP")
 		toastWiden(t)
-		local textH = math.max(20, W.Num(Try(t.text, "GetStringHeight")) or 20)
+		local drawn = W.Num(Try(t.text, "GetStringHeight")) or 0
+		local textH = math.max(20, math.ceil(drawn), toastTextLines(t) * TOAST_LINE)
 		local bx, by = 55, 12 + textH + 8
 		t.actions = t.actions or {}
 		for i, b in ipairs(btns) do

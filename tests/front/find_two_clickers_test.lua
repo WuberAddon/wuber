@@ -263,3 +263,48 @@ test("find two clickers: entering and leaving step 2 syncs WuberShareButton imme
 	ok(not sb:IsShown(), "WuberShareButton hides immediately on leaving step 2 without RefreshNow")
 	T.clean(w)
 end)
+
+test("find two clickers: multi-button toast anchors text TOPLEFT+TOPRIGHT with TOP justifyV, line fallback height, and restores MIDDLE on reuse", function()
+	local w, d, W = setupWarlock({ crewRule = true, wizard = true })
+	W.UI.Toggle(false)
+	w:advance(0.2)
+
+	local longMsg = "You need 2 more clickers in your group before going open to summon riders safely."
+	local t = W.UI.Toast(longMsg, "warn", nil, true, {
+		{ label = "Invite my crew", fn = function() end },
+		{ label = "Find clickers", fn = function() end },
+	})
+	ok(t ~= nil, "multi-button toast created")
+	eq(t.text:GetJustifyV(), "TOP", "multi-button toast text uses TOP vertical justification")
+
+	local hasTopLeft, hasTopRight = false, false
+	for i = 1, t.text:GetNumPoints() do
+		local pt, rel, relPt, x, y = t.text:GetPoint(i)
+		if pt == "TOPLEFT" and rel == t.card and relPt == "TOPLEFT" and x == 55 and y == -12 then
+			hasTopLeft = true
+		elseif pt == "TOPRIGHT" and rel == t.card and relPt == "TOPRIGHT" and x == -14 and y == -12 then
+			hasTopRight = true
+		end
+	end
+	ok(hasTopLeft, "multi-button toast text anchored TOPLEFT (55, -12)")
+	ok(hasTopRight, "multi-button toast text anchored TOPRIGHT (-14, -12)")
+
+	-- Unbounded-width line fallback when GetStringHeight returns 0
+	local origGetStringHeight = t.text.GetStringHeight
+	t.text.GetStringHeight = function() return 0 end
+	w:advance(5) -- expire first toast back to pool
+	local t2 = W.UI.Toast(longMsg .. " Extra words to wrap even further across lines.", "warn", nil, true, {
+		{ label = "Invite my crew", fn = function() end },
+		{ label = "Find clickers", fn = function() end },
+	})
+	ok(t2 ~= nil, "second multi-button toast created")
+	ok((t2:GetHeight() or 0) > 80, "multi-button toast grows beyond 80 px using line fallback when GetStringHeight is 0, got " .. tostring(t2:GetHeight()))
+	t2.text.GetStringHeight = origGetStringHeight
+
+	-- Pooled toast reused for a plain 0-button toast restores MIDDLE vertical justification
+	w:advance(5)
+	local t3 = W.UI.Toast("Plain follow-up toast", "info", nil, true)
+	ok(t3 ~= nil, "plain toast created")
+	eq(t3.text:GetJustifyV(), "MIDDLE", "plain toast restores MIDDLE vertical justification on pooled frame")
+	T.clean(w)
+end)

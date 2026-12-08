@@ -76,6 +76,8 @@ local function unitClass(unit)
 	return ok and S(class) or nil
 end
 
+local function setShown(f, on) if on then f:Show() else f:Hide() end end
+
 -- the people a crew list can offer: in my group, not yet in my crew
 local function rosterNotCrew()
 	local crewKeys = {}
@@ -186,28 +188,29 @@ local function paintPerson(r, p, mode, picks)
 	r:SetHeight(math.max(50, r.subTop + subLines * T.DrawnSize("caption") + (subLines - 1) * T.Spacing("caption") + 2) + (under and 36 or 0))
 	r.sub:SetTextColor(T.RGB(colour or "muted"))
 	r.tipText = role == "lock" and W.L["A Warlock: summons and clicks the portal."] or W.L["Any other class: clicks the portal."]
-	r.toggle:Hide()
-	r.btn:Hide()
 	r.anyway = anyway
+	local showBtn, showToggle = false, false
 	if mode == "pick" then
 		if live then
 			if anyway then
 				r.btn:SetLabel(W.L["Add anyway"])
-				r.btn:Show()
+				showBtn = true
 			end
 		else
 			if picks and p.key then r.picked = picks[p.key] else r.picked = nil end
 			if r.picked == nil then r.picked = true end
 			r.toggle:SetOn(r.picked)
-			r.toggle:Show()
+			showToggle = true
 		end
 	elseif mode == "add" then
 		r.btn:SetLabel(anyway and W.L["Add anyway"] or (live and W.L["Ask again"] or W.L["Add"]))
-		r.btn:Show()
+		showBtn = true
 	elseif mode == "member" then
 		r.btn:SetLabel(W.L["Remove"])
-		r.btn:Show()
+		showBtn = true
 	end
+	setShown(r.toggle, showToggle)
+	setShown(r.btn, showBtn)
 	r:Show()
 end
 
@@ -465,18 +468,16 @@ local function paintTwo(w, c)
 			y = y + math.max(56, (N(r:GetHeight()) or 50) + 6)
 		end
 		w.people.hideFrom(#list)
+		setShown(w.none, #list == 0)
 		if #list == 0 then
 			w.none:ClearAllPoints()
 			w.none:SetPoint("TOPLEFT", c, "TOPLEFT", PAD + 4, -y)
 			w.none:SetText(W.L["No clickers on the board right now."])
-			w.none:Show()
 			y = y + (w.none.paraH or 30) + 12
-		else
-			w.none:Hide()
 		end
 		w.inviteCrew:ClearAllPoints()
 		w.inviteCrew:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -y)
-		w.inviteCrew:Show()
+		setShown(w.inviteCrew, true)
 		y = y + 42
 		if W.UI and W.UI.Share and type(W.UI.Share.Sync) == "function" then
 			call(W.UI.Share.Sync)
@@ -491,15 +492,15 @@ local function paintTwo(w, c)
 		end
 		w.findClickers:ClearAllPoints()
 		w.findClickers:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -y)
-		w.findClickers:Show()
+		setShown(w.findClickers, true)
 		y = y + 42
 		return y + 10
 	end
 	w.q2:SetText(W.L["Pick your crew"])
-	w.adder:Show()
-	w.inviteCrew:Hide()
-	w.askGuild:Hide()
-	w.findClickers:Hide()
+	setShown(w.adder, true)
+	setShown(w.inviteCrew, false)
+	setShown(w.askGuild, false)
+	setShown(w.findClickers, false)
 	local multi = w.choice == "multi"
 	w.q2sub:SetText(multi and W.L["Your other characters in this group. Each window shows a card: tap Yes there once."]
 		or W.L["People in your group now. Warlocks summon and click; anyone else clicks the portal."])
