@@ -7,7 +7,7 @@
 --   DR.CrewWaitLine (2.5.1: a crew member relogging),
 --   DR.CrewParked, DR.CrewStops, DR.CrewHold, DR.CrewParkedLine (2.5.1: "Keep driving with clickers offline"),
 --   DR.ClickersOfflineWire, DR.ClickersOfflineHeard (2.5.1: a crew window follows its captain's setting),
---   DR.SetOpen, DR.SetPaused, DR.SetPrice, DR.SetDest, DR.SetService, DR.SetCaster, DR.NameOf,
+--   DR.SetOpen, DR.SetPaused, DR.LastRide, DR.SetLastRide, DR.UnfinishedCount, DR.CheckLastRide, DR.SetPrice, DR.SetDest, DR.SetService, DR.SetCaster, DR.NameOf,
 --   DR.Summoners, DR.SetSummoners, DR.AddSummoner, DR.RemoveSummoner, DR.SetOpt, DR.CastOrder,
 --   DR.MainCaster, DR.CanCast, DR.MayCast, DR.NextCaster, DR.Payee, DR.PayeeHasApp, DR.WhoIs,
 --   DR.TeamShards, DR.ShardsChanged, DR.AdTargets, DR.NextAd, DR.MarkAdvert, DR.AdvertDue,
@@ -282,7 +282,10 @@ function DR.SetOpen(on, waitCrew)
 	if ch.price < (W.MIN_PRICE or 5000) then ch.price = W.MIN_PRICE or 5000 end
 	local was = ch.drive == true
 	ch.drive = on
-	if not on then DR.adReminded, DR.adDue = nil, nil end -- a later shift gets its own reminder
+	if not on then
+		DR.adReminded, DR.adDue = nil, nil -- a later shift gets its own reminder
+		ch.lastRide = nil
+	end
 	if DR.SyncRoster then DR.SyncRoster() end
 	-- Close/Open: riders for a place we no longer serve go now (Drive.Queue)
 	if DR.PlaceSweep then DR.PlaceSweep(true) end
@@ -320,6 +323,73 @@ function DR.SetPaused(on)
 	DR.Changed()
 	return true
 end
+
+local LAST_RIDE_TTL = 7200 -- 2 hours
+local closingLastRide = false
+
+local function nowWall()
+	return (type(time) == "function" and time()) or 0
+end
+
+-- Unfinished riders listed (every state except lead, done and paid).
+function DR.UnfinishedCount()
+	local n = 0
+	for _, c in pairs(type(DR.customers) == "table" and DR.customers or {}) do
+		if type(c) == "table" and c.state ~= "lead" and c.state ~= "done" and c.state ~= "paid" then
+			n = n + 1
+		end
+	end
+	return n
+end
+
+-- Last ride: take no new riders, finish the ones we have, then close.
+function DR.LastRide()
+	if not DR.on or not DR.Selling() then return false end
+	local ch = DR.char()
+	local lr = ch and ch.lastRide
+	if type(lr) ~= "table" then return false end
+	local at = tonumber(lr.at)
+	if not at or (nowWall() - at) > LAST_RIDE_TTL then
+		ch.lastRide = nil
+		return false
+	end
+	return true
+end
+
+function DR.CheckLastRide()
+	if closingLastRide or not DR.LastRide() then return false end
+	if DR.UnfinishedCount() > 0 then return false end
+	closingLastRide = true
+	local ch = DR.char()
+	if ch then ch.lastRide = nil end
+	if W.Driver and type(W.Driver.SetOnline) == "function" then
+		local ok, err = pcall(W.Driver.SetOnline, false, nil, true)
+		if not ok and W.Error then W.Error("lastRide SetOnline", err) end
+	else
+		DR.SetOpen(false)
+	end
+	closingLastRide = false
+	return true
+end
+
+function DR.SetLastRide(on)
+	on = on and true or false
+	local ch = DR.char()
+	if on then
+		if not DR.Selling() then return false end
+		ch.lastRide = { at = nowWall() }
+		if DR.CheckLastRide() then return true end
+	else
+		ch.lastRide = nil
+	end
+	if DR.NetCheck then DR.NetCheck() end
+	W.Fire("SETTINGS", "lastRide")
+	DR.Changed()
+	return true
+end
+
+W.Listen("DRIVE_STATE", function() if DR.LastRide() then DR.CheckLastRide() end end)
+W.Listen("DRIVE_REMOVED", function() if DR.LastRide() then DR.CheckLastRide() end end)
 
 -- The price (copper), clamped to Wuber's lowest fare. Returns the price, and true when clamped.
 function DR.SetPrice(copper)

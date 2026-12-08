@@ -202,9 +202,9 @@ return function(Hunt)
 		shop.W.Driver.SetOnline(false)
 		local shown = env.StaticPopup_FindVisible and env.StaticPopup_FindVisible("WUBER_CLOSE_RIDERS")
 		local dlg = env.StaticPopupDialogs and env.StaticPopupDialogs.WUBER_CLOSE_RIDERS
-		if shown and dlg and dlg.OnAccept then
+		if shown and dlg and (dlg.OnAlt or dlg.OnAccept) then
 			env.StaticPopup_Hide("WUBER_CLOSE_RIDERS")
-			dlg.OnAccept()
+			;(dlg.OnAlt or dlg.OnAccept)()
 		end
 		ctx:advance(1)
 	end

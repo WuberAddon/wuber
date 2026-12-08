@@ -28,6 +28,28 @@ end
 -- tests/layout/sheet_states.lua: the Report a bug sheet over the states the bug hunt found it wrong in
 ---------------------------------------------------------------------------
 
+for _, count in ipairs({ 1, 2 }) do
+	local id = count == 1 and "console_last_ride_one" or "console_last_ride"
+	screen({ id = id, side = "driver", unfold = true,
+		title = "Driver console: Last ride status strip (" .. count .. " to go)",
+		need = gate("Last ride status strip (Drive.LastRide, the tour's console_open)", function(W)
+			return type(W.Drive) == "table" and type(W.Drive.LastRide) == "function" and haveTour("console_open")
+		end),
+		run = function(w)
+			local dr = w.Drive
+			if shotStub(dr, "LastRide", function() return true end) == false then return "no shot stub (L.PhotoKit)" end
+			shotStub(dr, "UnfinishedCount", function() return count end)
+			local r = runOf("console_open")(w)
+			if r ~= true then return r end
+			refreshUI(w)
+			return true
+		end,
+		hide = function()
+			local b = tourScreen("console_open")
+			if b and type(b.hide) == "function" then pcall(b.hide) end
+		end })
+end
+
 -- (the layout check calls Core.Flights.Reset first for sheet_fm_unknown, to forget the flights it knows: this Wuber has no
 -- such function, and the Lab never wipes what a real game has learned, so the booking card is the tour's own)
 for _, sc in ipairs({
