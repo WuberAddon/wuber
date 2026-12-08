@@ -24,6 +24,7 @@ WuberLabBarSteps = {
 		-- [08]
 		{ k = "h", t = "Lighter art" },
 		-- [12]
+		{ k = "s", n = 121, t = "Any character: open every Wuber tab once and look at the icons and backgrounds. Nothing is a green box, nothing is blurry or cut off at the edges." },
 		{ k = "h", t = "Driving: sounds and the first fare" },
 		-- [09]
 		{ k = "h", t = "Driving: the front door and YOU ARE OPEN" },
