@@ -57,6 +57,10 @@ DR.ignored = DR.ignored or {}
 DR.helpers = DR.helpers or {}
 DR.session = DR.session or { rides = 0, copper = 0 }
 DR.requestFilters = DR.requestFilters or {} -- fn(name, source, msg) -> true to refuse
+local function lastRideFilter(_, source)
+	return source ~= "manual" and DR.LastRide and DR.LastRide()
+end
+table.insert(DR.requestFilters, lastRideFilter)
 
 local RANK = { lead = 1, queued = 2, invited = 3, joined = 4, summoning = 5, waiting = 6, arrived = 7, paid = 8, done = 9 }
 DR.RANK = RANK
@@ -1930,6 +1934,7 @@ function DR.QueueTick(now)
 		end
 	end
 	if DR.AutoPauseCheck then DR.AutoPauseCheck() end -- (driver auto pause) a flight has no event of its own at landing
+	if DR.CheckLastRide then DR.CheckLastRide() end
 	DR.PlaceSweep()
 	for key, c in pairs(DR.customers) do
 		local unit = DR.units[key]

@@ -3894,6 +3894,9 @@ L["Needs a Scroll of Liminal Passage off cooldown."] = "재사용 대기시간�
 -- L["Coin chime and rising notes on fares only."] = "Coin chime and rising notes on fares only."
 -- L["No driver sounds or flashes. Toasts still show."] = "No driver sounds or flashes. Toasts still show."
 
+-- L["Last ride"] = "Last ride"
+-- L["Last ride: %d rider to go"] = "Last ride: %d rider to go"
+-- L["Last ride: %d riders to go"] = "Last ride: %d riders to go"
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (그곳에 차원문을 클릭할 사람이 아직 부족합니다)."
 -- L[" (where you stand)"] = " (지금 서 있는 곳)"
