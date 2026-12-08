@@ -264,20 +264,20 @@ local function buildMinimap()
 				local cap = s.capped == true and BZ.MAX or nil
 				if asking > 0 then
 					if cap and asking >= cap then
-						lines[#lines + 1] = { W.Plural(asking, "%d+ rider asked for a summon in the last 10 minutes", "%d+ riders asked for a summon in the last 10 minutes"), "white" }
+						lines[#lines + 1] = { W.Plural(asking, "%d+ riders asked for a summon in the last 10 minutes", "%d+ riders asked for a summon in the last 10 minutes"), "white" }
 					else
 						lines[#lines + 1] = { W.Plural(asking, "%d rider asked for a summon in the last 10 minutes", "%d riders asked for a summon in the last 10 minutes"), "white" }
 					end
 					if checking > 0 then
 						if cap and checking >= cap then
-							lines[#lines + 1] = { W.Plural(checking, "%d+ Wuber player checked for drivers", "%d+ Wuber players checked for drivers"), "muted" }
+							lines[#lines + 1] = { W.Plural(checking, "%d+ Wuber players checked for drivers", "%d+ Wuber players checked for drivers"), "muted" }
 						else
 							lines[#lines + 1] = { W.Plural(checking, "%d Wuber player checked for drivers", "%d Wuber players checked for drivers"), "muted" }
 						end
 					end
 				elseif checking > 0 then
 					if cap and checking >= cap then
-						lines[#lines + 1] = { W.Plural(checking, "%d+ Wuber player checked for drivers", "%d+ Wuber players checked for drivers"), "white" }
+						lines[#lines + 1] = { W.Plural(checking, "%d+ Wuber players checked for drivers", "%d+ Wuber players checked for drivers"), "white" }
 					else
 						lines[#lines + 1] = { W.Plural(checking, "%d Wuber player checked for drivers", "%d Wuber players checked for drivers"), "white" }
 					end

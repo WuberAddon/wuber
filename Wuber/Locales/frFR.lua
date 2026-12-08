@@ -3919,11 +3919,9 @@ L["Needs a Scroll of Liminal Passage off cooldown."] = "Nécessite un Parchemin 
 -- 2.6.2 step 16: busy count (asking vs checking)
 L["%d rider asked for a summon in the last 10 minutes"] = "%d passager a demandé une invocation ces 10 dernières minutes"
 L["%d riders asked for a summon in the last 10 minutes"] = "%d passagers ont demandé une invocation ces 10 dernières minutes"
-L["%d+ rider asked for a summon in the last 10 minutes"] = "%d+ passager a demandé une invocation ces 10 dernières minutes"
 L["%d+ riders asked for a summon in the last 10 minutes"] = "%d+ passagers ont demandé une invocation ces 10 dernières minutes"
 L["%d Wuber player checked for drivers"] = "%d joueur Wuber a cherché des conducteurs"
 L["%d Wuber players checked for drivers"] = "%d joueurs Wuber ont cherché des conducteurs"
-L["%d+ Wuber player checked for drivers"] = "%d+ joueur Wuber a cherché des conducteurs"
 L["%d+ Wuber players checked for drivers"] = "%d+ joueurs Wuber ont cherché des conducteurs"
 
 

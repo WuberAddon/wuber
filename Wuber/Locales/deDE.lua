@@ -3920,11 +3920,9 @@ L["Needs a Scroll of Liminal Passage off cooldown."] = "Benötigt eine bereite R
 -- 2.6.2 step 16: busy count (asking vs checking)
 L["%d rider asked for a summon in the last 10 minutes"] = "%d Fahrgast hat in den letzten 10 Minuten um eine Beschwörung gebeten"
 L["%d riders asked for a summon in the last 10 minutes"] = "%d Fahrgäste haben in den letzten 10 Minuten um eine Beschwörung gebeten"
-L["%d+ rider asked for a summon in the last 10 minutes"] = "%d+ Fahrgast hat in den letzten 10 Minuten um eine Beschwörung gebeten"
 L["%d+ riders asked for a summon in the last 10 minutes"] = "%d+ Fahrgäste haben in den letzten 10 Minuten um eine Beschwörung gebeten"
 L["%d Wuber player checked for drivers"] = "%d Wuber-Spieler hat nach Fahrern geschaut"
 L["%d Wuber players checked for drivers"] = "%d Wuber-Spieler haben nach Fahrern geschaut"
-L["%d+ Wuber player checked for drivers"] = "%d+ Wuber-Spieler hat nach Fahrern geschaut"
 L["%d+ Wuber players checked for drivers"] = "%d+ Wuber-Spieler haben nach Fahrern geschaut"
 
 

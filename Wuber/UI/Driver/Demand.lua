@@ -315,14 +315,14 @@ end
 
 local function askingText(n, capped)
 	if capped then
-		return W.Plural(n, "%d+ rider asked for a summon in the last 10 minutes", "%d+ riders asked for a summon in the last 10 minutes")
+		return W.Plural(n, "%d+ riders asked for a summon in the last 10 minutes", "%d+ riders asked for a summon in the last 10 minutes")
 	end
 	return W.Plural(n, "%d rider asked for a summon in the last 10 minutes", "%d riders asked for a summon in the last 10 minutes")
 end
 
 local function checkingText(n, capped)
 	if capped then
-		return W.Plural(n, "%d+ Wuber player checked for drivers", "%d+ Wuber players checked for drivers")
+		return W.Plural(n, "%d+ Wuber players checked for drivers", "%d+ Wuber players checked for drivers")
 	end
 	return W.Plural(n, "%d Wuber player checked for drivers", "%d Wuber players checked for drivers")
 end

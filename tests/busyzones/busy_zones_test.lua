@@ -212,11 +212,9 @@ test("busyzones: the line's words are translated in every language file (and Rus
 	local keys = {
 		"%d rider asked for a summon in the last 10 minutes",
 		"%d riders asked for a summon in the last 10 minutes",
-		"%d+ rider asked for a summon in the last 10 minutes",
 		"%d+ riders asked for a summon in the last 10 minutes",
 		"%d Wuber player checked for drivers",
 		"%d Wuber players checked for drivers",
-		"%d+ Wuber player checked for drivers",
 		"%d+ Wuber players checked for drivers",
 		"%d of them to %s",
 		"Riders looking",

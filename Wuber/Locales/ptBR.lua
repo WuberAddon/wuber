@@ -3928,11 +3928,9 @@ L["Needs a Scroll of Liminal Passage off cooldown."] = "Precisa de um Pergaminho
 -- 2.6.2 step 16: busy count (asking vs checking)
 L["%d rider asked for a summon in the last 10 minutes"] = "%d passageiro pediu evocação nos últimos 10 minutos"
 L["%d riders asked for a summon in the last 10 minutes"] = "%d passageiros pediram evocação nos últimos 10 minutos"
-L["%d+ rider asked for a summon in the last 10 minutes"] = "%d+ passageiro pediu evocação nos últimos 10 minutos"
 L["%d+ riders asked for a summon in the last 10 minutes"] = "%d+ passageiros pediram evocação nos últimos 10 minutos"
 L["%d Wuber player checked for drivers"] = "%d jogador do Wuber procurou motoristas"
 L["%d Wuber players checked for drivers"] = "%d jogadores do Wuber procuraram motoristas"
-L["%d+ Wuber player checked for drivers"] = "%d+ jogador do Wuber procurou motoristas"
 L["%d+ Wuber players checked for drivers"] = "%d+ jogadores do Wuber procuraram motoristas"
 
 
