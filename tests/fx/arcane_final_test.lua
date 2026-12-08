@@ -49,12 +49,41 @@ local function exists(path)
 	return false
 end
 
+local function tgaUncompressed(s)
+	if not s or #s < 18 then return nil end
+	if s:byte(3) == 2 then return s end
+	if s:byte(3) ~= 10 then return nil end
+	local w, h, idLen = s:byte(13) + s:byte(14) * 256, s:byte(15) + s:byte(16) * 256, s:byte(1)
+	local want, out, len, pos, n = w * h * 4, {}, 0, 19 + idLen, #s
+	while len < want and pos <= n do
+		local b = s:byte(pos)
+		pos = pos + 1
+		local run = b >= 128
+		local cnt = (run and (b - 128) or b) + 1
+		if run then
+			local p = s:sub(pos, pos + 3)
+			if #p < 4 then return nil end
+			pos = pos + 4
+			for _ = 1, cnt do out[#out + 1] = p end
+		else
+			local bytes = cnt * 4
+			local chunk = s:sub(pos, pos + bytes - 1)
+			if #chunk < bytes then return nil end
+			pos = pos + bytes
+			out[#out + 1] = chunk
+		end
+		len = len + cnt * 4
+	end
+	if len ~= want then return nil end
+	return s:sub(1, 2) .. string.char(2) .. s:sub(4, 18 + idLen) .. table.concat(out)
+end
+
 test("arcane fx final pack: all 7 chosen pieces still in the addon are present as the exact picked sheets, with generator and preview", function()
 	eq(#CHOSEN, 7, "seven pieces listed (the tether and the constellation ring left the addon in 2.6.0)")
 	for _, p in ipairs(CHOSEN) do
 		local name, sheet, gen, gif, size, a, b, h = p[1], p[2], p[3], p[4], p[5], p[6], p[7], p[8]
-		local raw = T.readFile(FX .. sheet)
-		ok(raw, name .. ": " .. sheet .. " present")
+		local raw = tgaUncompressed(T.readFile(FX .. sheet))
+		ok(raw, name .. ": " .. sheet .. " present and decodes")
 		if raw then
 			eq(#raw, size, name .. ": " .. sheet .. " size")
 			local ga, gb, gh = sums(raw)

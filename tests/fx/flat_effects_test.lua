@@ -14,6 +14,34 @@ local test, eq, ok = T.test, T.eq, T.ok
 local MEDIA = T.dir .. "/../Wuber/Media"
 local SRC = T.readFile(T.dir .. "/../Wuber/FX/Effects.lua") or ""
 
+local function tgaPixels(s, idLen, kind, w, h)
+	local off, want = 18 + idLen, w * h * 4
+	if kind == 2 then return #s == off + want and s:sub(off + 1, off + want) or nil end
+	if kind ~= 10 then return nil end
+	local out, len, pos, n = {}, 0, off + 1, #s
+	while len < want and pos <= n do
+		local b = s:byte(pos)
+		pos = pos + 1
+		local run = b >= 128
+		local cnt = (run and (b - 128) or b) + 1
+		if run then
+			local p = s:sub(pos, pos + 3)
+			if #p < 4 then return nil end
+			pos = pos + 4
+			for _ = 1, cnt do out[#out + 1] = p end
+		else
+			local bytes = cnt * 4
+			local chunk = s:sub(pos, pos + bytes - 1)
+			if #chunk < bytes then return nil end
+			pos = pos + bytes
+			out[#out + 1] = chunk
+		end
+		len = len + cnt * 4
+	end
+	if len ~= want then return nil end
+	return table.concat(out)
+end
+
 local function tga(path)
 	local s = T.readFile(path)
 	if not s or #s < 18 then return nil end
@@ -21,14 +49,15 @@ local function tga(path)
 		h = s:byte(15) + s:byte(16) * 256, bpp = s:byte(17), desc = s:byte(18) }
 	g.alphaBits = g.desc % 16
 	g.topDown = math.floor(g.desc / 32) % 2 == 1
-	g.full = #s == 18 + g.idLen + g.w * g.h * 4
+	g.px = tgaPixels(s, g.idLen, g.kind, g.w, g.h)
+	g.full = g.px ~= nil and #g.px == g.w * g.h * 4
 	return g
 end
 
 local function pixel(g, x, y)
 	local row = g.topDown and y or (g.h - 1 - y)
-	local off = 18 + g.idLen + (row * g.w + x) * 4
-	local b, gr, r, a = g.s:byte(off + 1, off + 4)
+	local off = (row * g.w + x) * 4
+	local b, gr, r, a = g.px:byte(off + 1, off + 4)
 	return r, gr, b, a
 end
 
@@ -82,7 +111,7 @@ test("flat fx: every SHEETS key has its file, at its size, 32-bit uncompressed, 
 		if g then
 			eq(g.w, sh.w, name .. " width")
 			eq(g.h, sh.h, name .. " height")
-			eq(g.kind, 2, name .. " uncompressed true-colour")
+			ok(g.kind == 2 or g.kind == 10, name .. " true-colour (uncompressed or RLE)")
 			eq(g.bpp, 32, name .. " 32-bit")
 			eq(g.alphaBits, 8, name .. " 8 alpha bits")
 			ok(g.full, name .. " not truncated")
