@@ -6,7 +6,7 @@
 --   DR.DestIn, DR.Route, DR.ArrivedAt
 -- Internals: SELL, SELLISH, ADVERT_PHRASES
 -- Uses: (none)
--- Later: (none)
+-- Later: Drive.Careful (IsWhisperIf at run time)
 -- Events: listens Listen DRIVE_STATIONS; fires DRIVE_STATIONS
 -- Standalone: no
 -- Test: tests/drive/places_test.lua
@@ -1045,8 +1045,7 @@ local function placeName(entry)
 	return entry and ((entry.place and entry.place.name) or entry[1]) or nil
 end
 local function whisperIf(text)
-	local n = bare(text)
-	return n == "summon if" or n == "sum if" or n == "summ if"
+	return W.Mod("Drive.Careful").IsWhisperIf(text)
 end
 function DR.DestIn(text)
 	if type(text) ~= "string" or text == "" then return nil end

@@ -129,3 +129,30 @@ test("short summon reply: all languages keep summon <short>, stay under 255 byte
 	a.W.Locale.fallbacks = {}
 	T.clean(w)
 end)
+
+test("short summon reply: whisper <reqWord> if [thanks] resolves to Ironforge in Careful, DestIn, and AskedFor while public wtb summon to if is ignored", function()
+	local cases = { "summon if ty", "inv if", "sumon if", "inv if thanks" }
+	local wIf, _, DRIf = openDriver("Ironforge")
+	for _, msg in ipairs(cases) do
+		local verdict, reason = DRIf.Careful(msg, "whisper")
+		eq(verdict, "invite", msg .. " Careful whisper verdict (" .. tostring(reason) .. ")")
+		eq(DRIf.DestIn(msg), "Ironforge", msg .. " DestIn")
+		local kind, place = DRIf.AskedFor(msg)
+		eq(kind, "match", msg .. " AskedFor kind at Ironforge")
+		eq(place, "Ironforge", msg .. " AskedFor place at Ironforge")
+	end
+	eq(DRIf.Careful("wtb summon to if", "public"), "ignore", "public wtb summon to if ignored")
+	eq(DRIf.DestIn("wtb summon to if"), nil, "wtb summon to if DestIn is nil")
+	local pubKind, pubPlace = DRIf.AskedFor("wtb summon to if")
+	eq(pubKind, "noplace", "wtb summon to if AskedFor kind is noplace")
+	eq(pubPlace, nil, "wtb summon to if AskedFor place is nil")
+	T.clean(wIf)
+
+	local wUc, _, DRUc = openDriver("Undercity")
+	for _, msg in ipairs(cases) do
+		local kind, place = DRUc.AskedFor(msg)
+		eq(kind, "elsewhere", msg .. " AskedFor kind at Undercity")
+		eq(place, "Ironforge", msg .. " AskedFor place at Undercity")
+	end
+	T.clean(wUc)
+end)
