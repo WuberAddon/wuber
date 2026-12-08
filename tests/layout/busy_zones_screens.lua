@@ -10,8 +10,8 @@
 local X = {}
 
 X.SHOTS = {
-	demand = { riders = 4, zones = { { zone = "Orgrimmar", riders = 2 }, { zone = "The Barrens", riders = 1 } } },
-	pvp = { riders = 1, zones = {} },
+	demand = { riders = 5, asking = 3, checking = 2, zones = { { zone = "Orgrimmar", riders = 2 }, { zone = "The Barrens", riders = 1 } } },
+	pvp = { riders = 2, asking = 1, checking = 1, zones = {} },
 }
 
 function X.install(L, W)
@@ -43,7 +43,12 @@ function X.install(L, W)
 				local v = type(d.ui) == "table" and d.ui.console
 				local line = type(v) == "table" and v.busy
 				if not (line and line:IsShown()) then return "the console shows no busy-zone line" end
-				local want = w.Plural(demo.riders, "%d rider looking for a ride", "%d riders looking for a ride")
+				local want
+				if demo.asking > 0 then
+					want = w.Plural(demo.asking, "%d rider asked for a summon in the last 10 minutes", "%d riders asked for a summon in the last 10 minutes")
+				else
+					want = w.Plural(demo.checking, "%d Wuber player checked for drivers", "%d Wuber players checked for drivers")
+				end
 				if line.text:GetText() ~= want then return "the busy-zone line reads: " .. tostring(line.text:GetText()) end
 				local top = demo.zones[1]
 				if top then

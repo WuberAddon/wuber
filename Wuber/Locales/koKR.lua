@@ -3916,6 +3916,15 @@ L["Needs a Scroll of Liminal Passage off cooldown."] = "재사용 대기시간�
 
 -- L["Wuber Helper connected: %d drivers to check on your realm type and faction."] = "Wuber Helper connected: %d drivers to check on your realm type and faction."
 -- L["Wuber list: %d names from the Wuber Helper, loaded %s. Type /reload to load a newer one."] = "Wuber list: %d names from the Wuber Helper, loaded %s. Type /reload to load a newer one."
+-- 2.6.2 step 16: busy count (asking vs checking)
+L["%d rider asked for a summon in the last 10 minutes"] = "최근 10분간 소환을 요청한 승객 %d명"
+L["%d riders asked for a summon in the last 10 minutes"] = "최근 10분간 소환을 요청한 승객 %d명"
+L["%d+ riders asked for a summon in the last 10 minutes"] = "최근 10분간 소환을 요청한 승객 %d+명"
+L["%d Wuber player checked for drivers"] = "운전자를 확인한 Wuber 플레이어 %d명"
+L["%d Wuber players checked for drivers"] = "운전자를 확인한 Wuber 플레이어 %d명"
+L["%d+ Wuber players checked for drivers"] = "운전자를 확인한 Wuber 플레이어 %d+명"
+
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (그곳에 차원문을 클릭할 사람이 아직 부족합니다)."
 -- L[" (where you stand)"] = " (지금 서 있는 곳)"
@@ -4074,5 +4083,6 @@ L["Needs a Scroll of Liminal Passage off cooldown."] = "재사용 대기시간�
 -- L["tells the price, "] = "가격을 알리는 중, "
 -- L["the summoning spell"] = "소환 주문"
 -- L["would cost "] = "예상 요금 "
+
 
 end

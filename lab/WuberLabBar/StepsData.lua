@@ -76,6 +76,9 @@ WuberLabBarSteps = {
 		{ k = "h", t = "Driving: short summon reply" },
 		-- [15]
 		{ k = "s", n = 151, t = "A Warlock driver in Undercity with auto-reply on: from a second character, whisper \"wtb summon undercity\". The reply says you are in Undercity and asks for \"summon UC\". Whisper back \"summon uc\": the request arrives." },
+		{ k = "h", t = "Driving: busy count" },
+		-- [16]
+		{ k = "s", n = 161, t = "On your Warlock with a shift open in a busy city in the evening: open the Drive page. The busy line shows a real count (it can be over 200) and says how many asked for a summon and how many only checked for drivers." },
 		{ k = "h", t = "Finding drivers across layers" },
 		-- [17]
 		{ k = "s", n = 171, t = "Two accounts on DIFFERENT layers (the layer test at the top of Steps): A opens a shift; B logs in as a rider with the Wuber window closed. Within about 2 minutes B's minimap button counts A, and A shows on B's Ride page." },
