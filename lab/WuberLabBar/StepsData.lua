@@ -52,6 +52,8 @@ WuberLabBarSteps = {
 		{ k = "s", n = 121, t = "Any character: open every Wuber tab once and look at the icons and backgrounds. Nothing is a green box, nothing is blurry or cut off at the edges." },
 		{ k = "h", t = "Driving: sounds and the first fare" },
 		-- [09]
+		{ k = "s", n = 92, t = "Take two paid rides within ten minutes: a coin sound and the fare line each time, the second a note higher, and \"Run of 2\" on the small console." },
+		{ k = "s", n = 94, t = "Settings, Sounds: set Driver sounds to Off and take one more paid ride: no sound, the fare line still shows." },
 		{ k = "h", t = "Driving: the front door and YOU ARE OPEN" },
 		-- [10]
 		{ k = "s", n = 106, t = "With adverts on, wait for your advert in chat: it ends with the new line for Warlocks." },

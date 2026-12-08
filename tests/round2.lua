@@ -1715,7 +1715,7 @@ test("Settings: every toggle and slider changes what it says", function()
 	ok(not H.visible(r.env.WuberMinimapButton), "minimap button hidden")
 	-- effects: Full / Light / Off
 	showSettingsRow(r, "^Effects$")
-	r:clickText("Off")
+	r:clickOn(r.W.UI.settings.controls.fx.buttons[3])
 	w:advance(0.5)
 	eq(r.W.db.fx, "off", "effects off")
 	-- my time is worth (slider)
