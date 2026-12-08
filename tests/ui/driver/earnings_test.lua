@@ -258,3 +258,68 @@ test("ui.driver.earnings: BRIEF22 L1 narrow Earnings, the bottom edge never slic
 		T.clean(w)
 	end
 end)
+
+test("ui.driver.earnings: 05c a new driver with no ride sees 0g in quiet colour, a whole sentence, and a caption for hollow squares", function()
+	local function checkRGB(fs, wantR, wantG, wantB, msg)
+		local r, g, b = fs:GetTextColor()
+		ok(math.abs((r or 0) - wantR) < 0.02 and math.abs((g or 0) - wantG) < 0.02 and math.abs((b or 0) - wantB) < 0.02, msg)
+	end
+	for _, wide in ipairs({ false, true }) do
+		local w, a, W, e = earnings({ wide = wide })
+		w:advance(1)
+		local view = wide and "unfolded" or "folded"
+		local T_ = W.Theme
+		eq(e.per:GetText(), "0g", view .. ": empty big figure is 0g")
+		local or_, og, ob = T_.RGB("off")
+		checkRGB(e.per, or_, og, ob, view .. ": empty big figure uses quiet colour")
+		eq(e.perSub:GetText(), W.L["Open for a while to see what you make an hour."], view .. ": whole sentence under 0g")
+		local hm = (e.heatW and e.heatW:IsShown()) and e.heatW or e.heat
+		ok(hm.hollow and hm.hollow:IsVisible(), view .. ": hollow-squares caption is visible")
+		eq(hm.hollow:GetText(), W.L["Hollow: riders asked while closed."], view .. ": hollow-squares caption text")
+		T.clean(w)
+	end
+	-- Both branches of per: when open >= 1, figure uses gold colour and target sub-line
+	local w2, a2, W2, e2 = earnings({ prepare = function(W)
+		busy(W)
+		W.Drive.LogTotals = function() return { copper = 29000, open = 60, rides = 5, asks = 6 } end
+	end })
+	w2:advance(1)
+	local gr, gg, gb = W2.Theme.RGB("gold")
+	checkRGB(e2.per, gr, gg, gb, "busy: big figure uses gold colour")
+	ok((e2.perSub:GetText() or ""):find("target", 1, true) ~= nil, "busy: sub-line shows target")
+	T.clean(w2)
+end)
+
+test("ui.driver.earnings: 05c empty Earnings fits in all nine languages", function()
+	for _, loc in ipairs({ "deDE", "frFR", "esES", "esMX", "ptBR", "ruRU", "koKR", "zhCN", "zhTW" }) do
+		local w = T.newWorld()
+		local a = T.driver(w, T.ANITA, { spot = "Undercity", locale = loc, languageOn = true })
+		w:advance(15)
+		T.openDrive(a)
+		a.W.UI.ShowDrive("earnings")
+		w:advance(1)
+		local e = a.W.UI.drive.screens.earnings
+		eq(e.per:GetText(), "0g", loc .. ": empty big figure is 0g")
+		eq(e.perSub:GetText(), a.W.L["Open for a while to see what you make an hour."], loc .. ": whole sentence")
+		ok(not e.perSub:IsTruncated(), loc .. ": whole sentence not truncated")
+		ok(e.heat.hollow and e.heat.hollow:IsVisible() and not e.heat.hollow:IsTruncated(), loc .. ": hollow caption visible and not truncated")
+		T.clean(w)
+	end
+end)
+
+test("ui.driver.earnings: 05c empty period with rated driver keeps statsHit and rating above chartBox", function()
+	local w, a, W, e = earnings({ prepare = function(W)
+		W.Drive.LogRating("r1", "A", 5)
+		W.Drive.LogRating("r2", "B", 5)
+		W.Drive.LogRating("r3", "C", 4)
+	end })
+	w:advance(1)
+	ok(W.Advanced(), "Advanced mode active")
+	ok(e.rating:IsShown(), "rating line shown")
+	ok(e.chart.chartBox:IsShown(), "chartBox shown")
+	ok(e.statsHit:GetBottom() >= e.chart.chartBox:GetTop(), "statsHit bottom stays above chartBox top (" .. tostring(e.statsHit:GetBottom()) .. " vs " .. tostring(e.chart.chartBox:GetTop()) .. ")")
+	ok(e.rating:GetBottom() >= e.chart.chartBox:GetTop(), "rating bottom stays above chartBox top (" .. tostring(e.rating:GetBottom()) .. " vs " .. tostring(e.chart.chartBox:GetTop()) .. ")")
+	local b0hit = e.dash.bars[0].hit
+	ok(e.rating:GetBottom() >= b0hit:GetTop(), "rating bottom stays above bar hitbox top (" .. tostring(e.rating:GetBottom()) .. " vs " .. tostring(b0hit:GetTop()) .. ")")
+	T.clean(w)
+end)
