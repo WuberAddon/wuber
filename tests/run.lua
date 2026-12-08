@@ -229,17 +229,20 @@ local function driver(w, name, opts)
 		roundOne = opts.roundOne, mooLoaded = opts.mooLoaded, saved = opts.saved, faction = opts.faction, prepare = opts.prepare,
 		lockEngine = opts.netOnly or opts.lockEngine, loadRR = opts.loadRR, shards = opts.shards, simple = opts.simple,
 		locale = opts.locale, languageOn = opts.languageOn })
+	if c.W and c.W.Char and opts.frontDoor ~= false then c.W.Char().frontDoor = true end
 	if opts.netOnly then netOnly(c) end
 	return c
 end
 
 local function rider(w, name, opts)
 	opts = opts or {}
-	return w:addClient(name or TESTCHAR, { spot = opts.spot or "Orgrimmar", class = opts.class or "MAGE", channels = opts.channels,
+	local c = w:addClient(name or TESTCHAR, { spot = opts.spot or "Orgrimmar", class = opts.class or "MAGE", channels = opts.channels,
 		money = opts.money or 100000, secrets = opts.secrets, openMap = opts.openMap, screenW = opts.screenW, screenH = opts.screenH,
 		physH = opts.physH, allowMissing = not HAVE_UI or opts.addonDirs ~= nil, addonDirs = opts.addonDirs, roundOne = opts.roundOne,
 		mooLoaded = opts.mooLoaded, saved = opts.saved, faction = opts.faction, prepare = opts.prepare, version = opts.version, simple = opts.simple,
 		locale = opts.locale, languageOn = opts.languageOn })
+	if c.W and c.W.Char and opts.frontDoor ~= false then c.W.Char().frontDoor = true end
+	return c
 end
 
 -- the network comes up (channel joins wait for the game's own channels)

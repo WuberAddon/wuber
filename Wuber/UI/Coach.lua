@@ -359,7 +359,7 @@ local function stopFrontDoorForNow()
 end
 
 local function maybeFrontDoor()
-	if ui.frontDoorTried then return end
+	if ui.frontDoorTried or not W.db or W.db.coach ~= true then return end
 	local win = ui.win
 	if not (win and win:IsShown()) or ui.splashing or ui.settingsOpen or ui.tab ~= "Ride" or ui.screen ~= "home" then return end
 	if rideActive() or ui.coaching then return end

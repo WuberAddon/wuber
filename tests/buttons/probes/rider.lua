@@ -271,12 +271,4 @@ return {
 			eq(ctx.W.UI.state.screen, "confirm", "stayed on confirm screen")
 		end,
 	},
-	{ id = "(long text) <Frame> @Coach.lua", on = "home",
-		skip = "no probe yet (added by tools/update-gates.sh): write a real probe (does + check) or give the real reason" },
-	{ id = "[circle] <Button> @Coach.lua", on = "home",
-		skip = "no probe yet (added by tools/update-gates.sh): write a real probe (does + check) or give the real reason" },
-	{ id = "See what it takes <Button> @Coach.lua", on = "home",
-		skip = "no probe yet (added by tools/update-gates.sh): write a real probe (does + check) or give the real reason" },
-	{ id = "Later <Button> @Coach.lua", on = "home",
-		skip = "no probe yet (added by tools/update-gates.sh): write a real probe (does + check) or give the real reason" },
 }

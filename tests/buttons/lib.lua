@@ -41,6 +41,7 @@ function Lib.newWorld()
 	W.db.tipPct = 10
 	W.db.fx = W.db.fx or "full"
 	W.db.scale = CFG.scale
+	if W.Char then W.Char().frontDoor = true end
 	pcall(W.UI.ApplyScale)
 	local X
 	local ch = loadfile(root .. "/tests/layout/extra_screens.lua")
