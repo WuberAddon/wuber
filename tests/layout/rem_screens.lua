@@ -262,9 +262,9 @@ function X.install(L, W)
 			state.guild = { env = env, was = rawget(env, "IsInGuild") }
 			rawset(env, "IsInGuild", function() return true end)
 			if not setSaved(w, { n = 1, seen = {} }) then return "no saved character" end
-			if type(w.db) == "table" and type(w.db.drive) == "table" then w.db.drive.stats = { rides = 0, copper = 0, tips = 0 } end
-			w.Fire("DRIVE_PAID", "Dan Miller", 5000, 0, nil, true, "t", 5000)
-			local f = rankCardFrame(w)
+			local ch = w.Char and w.Char()
+			if type(ch) == "table" then ch.firstFare = { copper = 5000, who = "Dan" }; ch.firstFareSeen = nil end
+			local f = type(w.UI.FirstFareCard) == "function" and w.UI.FirstFareCard() or rankCardFrame(w)
 			if not (f and f.IsShown and f:IsShown()) then return "the First fare! card did not show" end
 			if not (f.pill and f.pill.IsShown and f.pill:IsShown()) then return "the card has no Tell the guild pill (guild answer not seen)" end
 			return true
