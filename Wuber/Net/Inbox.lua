@@ -63,7 +63,7 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 		-- (names to ask, never shown). Everything else here is dropped: no D or X counted, no contact, no K back, no
 		-- channel mark, nothing printed. Old Wuber drops both, as it drops anything over these chats.
 		if (kind == "Q" or kind == "K") and db().groupShare ~= false then
-			if kind == "Q" then heardWhisperPing(addr, key, true) else heardGossip(key, f) end
+			if kind == "Q" then heardWhisperPing(addr, key, true) else heardGossip(key, f, chan == "GUILD" and "guild" or "group") end
 		end
 		return
 	end
