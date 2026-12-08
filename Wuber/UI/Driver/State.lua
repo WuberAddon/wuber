@@ -357,9 +357,10 @@ end
 -- Close anyway?" Yes closes as before, Cancel leaves it open. Grey lead rows and finished rides are not riders.
 local CLOSE_ASK = "WUBER_CLOSE_RIDERS"
 local function ridersListed()
+	if type(DR.UnfinishedCount) == "function" then return DR.UnfinishedCount() end
 	local n = 0
 	for _, c in pairs(type(DR.customers) == "table" and DR.customers or {}) do
-		if type(c) == "table" and c.state ~= "lead" and c.state ~= "done" and not (c.state == "paid" and c.gone) then n = n + 1 end
+		if type(c) == "table" and c.state ~= "lead" and c.state ~= "done" and c.state ~= "paid" then n = n + 1 end
 	end
 	return n
 end
@@ -372,9 +373,12 @@ local function askClose(n)
 	if type(dialogs) ~= "table" or type(show) ~= "function" then return false end
 	dialogs[CLOSE_ASK] = {
 		text = W.Plural(n, "%d rider is still with you. Close anyway?", "%d riders are still with you. Close anyway?"),
-		button1 = W.L["Yes"], button2 = W.L["Cancel"],
-		OnAccept = function() W.Safe("close", setOnline, false) end,
+		button1 = W.L["Last ride"], button2 = W.L["Cancel"], button3 = W.L["Yes"],
+		OnAccept = function()
+			if type(DR.SetLastRide) == "function" then W.Safe("last ride", DR.SetLastRide, true) end
+		end,
 		OnCancel = function() end,
+		OnAlt = function() W.Safe("close", setOnline, false) end,
 		timeout = 0, whileDead = 1, hideOnEscape = 1, preferredIndex = 3,
 	}
 	local ok, dlg = pcall(show, CLOSE_ASK)

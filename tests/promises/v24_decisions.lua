@@ -392,8 +392,8 @@ return function(Hunt)
 			if not (DR.IsOpen and DR.IsOpen()) then ctx:na("not open") end
 			if not (W.Driver and W.Driver.SetOnline) then ctx:cannot("no Driver.SetOnline") end
 			local n = 0
-			-- r50 AU24-19: a rider who paid and left is not "still with you"
-			for _, c in pairs(DR.customers or {}) do if c.state ~= "lead" and not (c.state == "paid" and c.gone) then n = n + 1 end end
+			-- 03b: lead, done and paid are finished
+			for _, c in pairs(DR.customers or {}) do if c.state ~= "lead" and c.state ~= "done" and c.state ~= "paid" then n = n + 1 end end
 			W.Driver.SetOnline(false)
 			ctx:advance(1)
 			local env = ctx.me.env
@@ -416,7 +416,7 @@ return function(Hunt)
 			W.Driver.SetOnline(false)
 			ctx:advance(1)
 			env.StaticPopup_Hide("WUBER_CLOSE_RIDERS")
-			dlg.OnAccept()
+			;(dlg.OnAlt or dlg.OnAccept)()
 			ctx:advance(1)
 			if DR.IsOpen() then ctx:fail("You pressed Yes on 'Close anyway?' and your shop stayed open.") end
 		end,
