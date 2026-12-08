@@ -203,9 +203,9 @@ test("flat fx: the coin frames in parts.tga are a flat gold coin turning by widt
 	local A, Bv, H = 1, 0, 5381
 	for y = 0, 191 do
 		local row = g.topDown and y or (g.h - 1 - y)
-		local off = 18 + g.idLen + row * g.w * 4
+		local off = row * g.w * 4
 		for i = off + 1, off + g.w * 4 do
-			local c = g.s:byte(i)
+			local c = g.px:byte(i)
 			A = (A + c) % 65521
 			Bv = (Bv + A) % 65521
 			H = (H * 33 + c) % 2147483647
