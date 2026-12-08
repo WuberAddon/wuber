@@ -401,3 +401,57 @@ test("net.grouproute: guildmate rider on another layer learns of and lists drive
 	ok(r.W.drivers[r.W.Key(BOB)] ~= nil, "guildmate rider lists Bob after shift open")
 	T.clean(w)
 end)
+
+test("net.grouproute: guildmate rider with driver already in seenDrivers still prompts quick Q on shift open, and skips when listed or on cooldown", function()
+	local w = world()
+	local d = T.driver(w, BOB)
+	local r = T.rider(w, TESTCHAR)
+	w:splitChannel(d, "layer2")
+	w:splitChannel(r, "layer1")
+	inGuild(d)
+	inGuild(r)
+	T.settle(w)
+	local bobKey = r.W.Key(BOB)
+	r.W.db.seenDrivers[bobKey] = { name = BOB, addr = BOB, at = r.env.time() - 120, ruleset = r.W.Ruleset() }
+	ok(r.W.IsKeptKnown(bobKey), "Bob is in kept KnownDrivers")
+	eq(r.W.drivers[bobKey], nil, "Bob not listed before opening shift")
+	upto(w, 430)
+	d.W.Mod("Net.Base").fb.riders[r.W.Key(TESTCHAR)] = nil
+	local function qToBob()
+		local n = 0
+		for _, m in ipairs(T.msgs(w, "Q", TESTCHAR, "WHISPER")) do
+			if m.target == BOB then n = n + 1 end
+		end
+		return n
+	end
+	local qBefore = qToBob()
+	local soon = d.W.Mod("Net.Base").NETK.GROUP_SOON
+	T.goOnline(d, { wait = 0 })
+	w:advance(soon + 12)
+	ok(qToBob() > qBefore, "rider prompts a quick Q even when Bob was already in seenDrivers")
+	ok(r.W.drivers[bobKey] ~= nil, "guildmate rider lists previously seen Bob after shift open")
+
+	-- negative 1: driver IS already listed in W.drivers -> no extra Q when another GUILD K arrives
+	local qListed = qToBob()
+	r.W.Mod("Net.Discovery").heardGossip(bobKey, { BOB }, true)
+	w:advance(10)
+	eq(qToBob(), qListed, "no extra Q when driver is already listed in W.drivers")
+
+	-- negative 2: driver not listed, but within Q_GAP cooldown -> no extra Q
+	r.W.drivers[bobKey] = nil
+	local fb = r.W.Mod("Net.Base").fb
+	fb.qAt[bobKey] = r.W.Mod("Net.Base").now() - 5
+	local qCool = qToBob()
+	r.W.Mod("Net.Discovery").heardGossip(bobKey, { BOB }, true)
+	w:advance(10)
+	eq(qToBob(), qCool, "no extra Q while driver is within Q_GAP cooldown")
+
+	-- negative 3: driver not listed, but backed off in offlineUntil -> no extra Q
+	fb.qAt[bobKey] = nil
+	fb.offlineUntil[bobKey] = r.W.Mod("Net.Base").now() + 300
+	local qOff = qToBob()
+	r.W.Mod("Net.Discovery").heardGossip(bobKey, { BOB }, true)
+	w:advance(10)
+	eq(qToBob(), qOff, "no extra Q while driver is backed off in offlineUntil")
+	T.clean(w)
+end)

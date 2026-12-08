@@ -69,6 +69,7 @@ fb.direct = {}      -- key -> { name, at }: drivers whose own D we heard (for K)
 fb.kSentTo = {}     -- key -> when we last sent them a K
 fb.kSent = {}       -- times of our Ks, for the cap
 fb.advertHeard = {} -- key -> { name, at, channel, confirmed }: senders of "[Wuber]" lines in public chat
+fb.routeHeard = {}  -- key -> when a guild/group K named this known driver (to prompt a quick Q)
 fb.announceAt = {}  -- founder key -> when our driver D was last whispered to them (driver announces)
 
 NETK.MENTION_GAP = 3600   -- a name that says "wuber" in public chat gets one hidden Q per this (seconds)
@@ -505,6 +506,9 @@ local function qGap(e, scope, force)
 	-- a "[Wuber]" advert newer than our last Q: he is on now, ask soon
 	local adv, q0 = fb.advertHeard[e.key], fb.qAt[e.key]
 	if adv and now() - adv.at < NETK.ADVERT_FRESH and (not q0 or adv.at > q0) then return 15 end
+	-- a guild/group K newer than our last Q: respect the per-driver Q_GAP cooldown
+	local rh = fb.routeHeard[e.key]
+	if rh and now() - rh < NETK.ADVERT_FRESH and (not q0 or rh > q0) then return NETK.Q_GAP end
 	if e.contact then return 600 end
 	if scope == "core" and not e.unconfirmed then return (e.fav or e.seen) and 300 or 600 end
 	local q, a = fb.qAt[e.key], fb.answeredAt[e.key]
@@ -540,8 +544,10 @@ function W.WhisperRound(scope, force)
 	local function consider(e)
 		local adv = fb.advertHeard[e.key]
 		local advFresh = adv ~= nil and t - adv.at < NETK.ADVERT_FRESH and not W.drivers[e.key]
-		local fits = scope == "full" or e.unconfirmed or advFresh or (scope == "core" and (e.founder or e.fav or e.contact or e.club or e.seen))
-		if scope == "confirm" then fits = e.unconfirmed or advFresh end
+		local rh = fb.routeHeard[e.key]
+		local routeFresh = rh ~= nil and t - rh < NETK.ADVERT_FRESH and (not fb.qAt[e.key] or rh > fb.qAt[e.key]) and not W.drivers[e.key]
+		local fits = scope == "full" or e.unconfirmed or advFresh or routeFresh or (scope == "core" and (e.founder or e.fav or e.contact or e.club or e.seen))
+		if scope == "confirm" then fits = e.unconfirmed or advFresh or routeFresh end
 		if fits and e.addr and askable(e, t, scope, force) then
 			e.order = #list + 1
 			list[#list + 1] = e
@@ -813,10 +819,17 @@ local function heardGossip(key, f, allowSelf)
 		local name = goodName(raw)
 		local k = name and W.Key(name)
 		local rej = k and fb.rejected[k]
-		if k and k ~= me and (allowSelf or k ~= key) and not known[k] and not (W.CREATOR[k] and not (allowSelf and k == key))
-			and not fb.unconfirmed[k] and not W.IsHidden(k) and not (rej and t - rej < NETK.GOSSIP_FRESH) and n < cap then
-			fb.unconfirmed[k] = { key = k, name = name, at = t, from = key, tries = 0, age = age or 0 }
-			n, added = n + 1, added + 1
+		if k and k ~= me and (allowSelf or k ~= key) and not (W.CREATOR[k] and not (allowSelf and k == key))
+			and not W.IsHidden(k) then
+			if not known[k] then
+				if not fb.unconfirmed[k] and not (rej and t - rej < NETK.GOSSIP_FRESH) and n < cap then
+					fb.unconfirmed[k] = { key = k, name = name, at = t, from = key, tries = 0, age = age or 0 }
+					n, added = n + 1, added + 1
+				end
+			elseif allowSelf and (k == key or not age) and not W.drivers[k] then
+				fb.routeHeard[k] = t
+				added = added + 1
+			end
 		end
 	end
 	if added > 0 and not round.confirmAt then round.confirmAt = t + 3 + math.random() * 2 end
@@ -899,6 +912,7 @@ local function pruneFallback(t)
 	older(fb.kSentTo, NETK.GOSSIP_PEER_GAP)
 	older(fb.rejected, NETK.GOSSIP_FRESH)
 	older(fb.direct, NETK.GOSSIP_FRESH)
+	older(fb.routeHeard, NETK.ADVERT_FRESH)
 	for k, until_ in pairs(fb.offlineUntil) do
 		if t >= until_ then fb.offlineUntil[k] = nil end
 	end
