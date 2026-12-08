@@ -545,6 +545,7 @@ test('game facts: one line per check with its newest answer and entry count, "no
   assert.match(tEats, /\n  PITCH \| Sound test \(pitch calls and ladder\) \| pitchCalls=0 pick=rising \| 1 entry \| /);
   assert.match(tEats, /\n  LINK \| Link test \(clickable chat link and filter\) \| status=PROVEN clicked=yes fired=2\/1 blocked=0 err=0 hooks=SetItemRef \| 1 entry \| /);
   assert.match(tEats, /\n  POLESTAR \| Polestar check \(quest hand-ins\) \| polestar=yes v=0\.4\.3\.1 api=1 codex=loaded ready=3 placed=2 unplaced=1 ms=1\.2 errors=0 blocked=0 \| 1 entry \| /);
+  assert.match(tEats, /\n  NAVTARGET \| Polestar nav target \(Nav\.API\.Target\) \| not run yet/);
   assert.match(tEats, /\n  LEAVE \| Leave test \(timer LeaveParty and blockedBuild\) \| call=C_PartyInfo\.LeaveParty result=ok before=true after=false blockedLeave=false blocked=0 \| 1 entry \| /);
   assert.match(tEats, /\n  INVITE \| DeclineGroup from code \(pending invite\) \| result=ok blocked=0 \| 1 entry \| /);
   assert.match(tEats, /\n  CREWINVITE \| Crew invite test \(InviteUnit from click\) \| call=C_PartyInfo\.InviteUnit result=ok arrived=yes blocked=0 \| 1 entry \| /);

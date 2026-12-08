@@ -242,6 +242,7 @@ drawn	Fee per order
 drawn	Fee: %s
 drawn	Fel
 drawn	First Ride
+drawn	First fare!
 drawn	Flight offers
 drawn	Fly
 drawn	Flying you didn't have to do.

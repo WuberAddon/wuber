@@ -3986,6 +3986,10 @@ L["Needs a Scroll of Liminal Passage off cooldown."] = "Нужен готовы�
 -- L["%d more verified summons to %s"] = "%d more verified summons to %s"
 -- L["plural few: %d more verified summons to %s"] = "%d more verified summons to %s"
 
+-- L["%s asked for a summon to %s · %s"] = "%s asked for a summon to %s · %s"
+-- L["%s asked for a summon to %s"] = "%s asked for a summon to %s"
+-- L["%s asked for a summon · %s"] = "%s asked for a summon · %s"
+-- L["%s asked for a summon"] = "%s asked for a summon"
 -- L["Wuber Helper connected: %d drivers to check on your realm type and faction."] = "Wuber Helper connected: %d drivers to check on your realm type and faction."
 -- L["Wuber list: %d names from the Wuber Helper, loaded %s. Type /reload to load a newer one."] = "Wuber list: %d names from the Wuber Helper, loaded %s. Type /reload to load a newer one."
 -- 2.6.2 step 16: busy count (asking vs checking)
@@ -4000,7 +4004,10 @@ L["%d Wuber players checked for drivers"] = "%d игроков Wuber прове�
 L["plural few: %d+ Wuber players checked for drivers"] = "%d+ игрока Wuber проверили водителей"
 L["%d+ Wuber players checked for drivers"] = "%d+ игроков Wuber проверили водителей"
 
-
+-- L["First fare!"] = "First fare!"
+-- L["%s from %s"] = "%s from %s"
+-- L["%s · %s of %s to %s"] = "%s · %s of %s to %s"
+-- L["Posts one line in guild chat, on this click: your first Wuber fare. Party or raid chat when you have no guild. Once per character."] = "Posts one line in guild chat, on this click: your first Wuber fare. Party or raid chat when you have no guild. Once per character."
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (там пока недостаточно людей, чтобы кликнуть по порталу)."
 -- L[" (where you stand)"] = " (где вы стоите)"

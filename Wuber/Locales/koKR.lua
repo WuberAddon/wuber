@@ -3914,6 +3914,10 @@ L["Needs a Scroll of Liminal Passage off cooldown."] = "재사용 대기시간�
 -- L["%d more verified summon to %s"] = "%d more verified summon to %s"
 -- L["%d more verified summons to %s"] = "%d more verified summons to %s"
 
+-- L["%s asked for a summon to %s · %s"] = "%s asked for a summon to %s · %s"
+-- L["%s asked for a summon to %s"] = "%s asked for a summon to %s"
+-- L["%s asked for a summon · %s"] = "%s asked for a summon · %s"
+-- L["%s asked for a summon"] = "%s asked for a summon"
 -- L["Wuber Helper connected: %d drivers to check on your realm type and faction."] = "Wuber Helper connected: %d drivers to check on your realm type and faction."
 -- L["Wuber list: %d names from the Wuber Helper, loaded %s. Type /reload to load a newer one."] = "Wuber list: %d names from the Wuber Helper, loaded %s. Type /reload to load a newer one."
 -- 2.6.2 step 16: busy count (asking vs checking)
@@ -3924,7 +3928,10 @@ L["%d Wuber player checked for drivers"] = "운전자를 확인한 Wuber 플레�
 L["%d Wuber players checked for drivers"] = "운전자를 확인한 Wuber 플레이어 %d명"
 L["%d+ Wuber players checked for drivers"] = "운전자를 확인한 Wuber 플레이어 %d+명"
 
-
+-- L["First fare!"] = "First fare!"
+-- L["%s from %s"] = "%s from %s"
+-- L["%s · %s of %s to %s"] = "%s · %s of %s to %s"
+-- L["Posts one line in guild chat, on this click: your first Wuber fare. Party or raid chat when you have no guild. Once per character."] = "Posts one line in guild chat, on this click: your first Wuber fare. Party or raid chat when you have no guild. Once per character."
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (그곳에 차원문을 클릭할 사람이 아직 부족합니다)."
 -- L[" (where you stand)"] = " (지금 서 있는 곳)"
