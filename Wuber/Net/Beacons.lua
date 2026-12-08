@@ -456,7 +456,8 @@ end
 W.BeaconFor = beaconFor
 
 local beacon = { online = false, sig = nil, at = -1000, nextAt = 0, pending = false }
-local beaconedPrices = {} -- price -> when last beaconed
+local beaconedPrices = {} -- price -> when last beaconed (channel/community: 150 s)
+local whisperPrices = {}  -- price -> when last whispered (whisper/guild/group: 360 s)
 
 local function signature(b) -- position alone is not a change (a queue change is, within the 5 s gap)
 	return table.concat({ b.dest, tostring(b.mapID), b.price, b.service, b.state, b.team, b.seats,
@@ -467,12 +468,15 @@ local function signature(b) -- position alone is not a change (a queue change is
 end
 
 -- Whether a request at `price` is fair: at least our price now, or a price we beaconed in
--- the last 360 s (the rider saw that one, including whisper-only riders).
+-- the last 150 s on the channel (360 s by whisper).
 function W.PriceOk(price, current)
 	price = localInt(price) or 0
 	if price >= (current or 0) then return true end
+	local t = now()
 	local at = beaconedPrices[price]
-	return at ~= nil and now() - at <= NETK.DRIVER_TTL_WHISPER
+	if at ~= nil and t - at <= NETK.DRIVER_TTL then return true end
+	local wat = whisperPrices[price]
+	return wat ~= nil and t - wat <= NETK.DRIVER_TTL_WHISPER
 end
 
 -- Whether we hear anyone else on the channel (sent as D's field 14, for the whisper
@@ -619,7 +623,9 @@ NETK.BOOKED_FOR = 600   -- a rider who booked with us gets no answers or pushes 
 local function whisperBeacon(addr, b)
 	if not b then return false end
 	if not whisperKind(addr, "D", beaconArgs(b)) then return false end
-	beaconedPrices[b.price] = now()
+	local t = now()
+	beaconedPrices[b.price] = t
+	whisperPrices[b.price] = t
 	return true
 end
 

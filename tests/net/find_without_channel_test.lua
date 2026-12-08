@@ -175,20 +175,26 @@ test("find-without-channel (d): whisper-only driver stays listed across 300 s ro
 	T.clean(w)
 end)
 
-test("find-without-channel (e): PriceOk accepts a beaconed price for 360 s (whisper TTL), not just 150 s", function()
+test("find-without-channel (e): PriceOk accepts a whispered price for 360 s (whisper TTL), while channel-only stays 150 s", function()
 	local w = T.newWorld()
 	local d = T.driver(w, ANITA)
+	local r = T.rider(w, TESTCHAR)
+	w:splitChannel(d, "layer2")
+	w:splitChannel(r, "layer1")
 	T.settle(w)
 	T.goOnline(d, { price = 50000 })
 	w:advance(2)
+	-- r asks d on guild/whisper so d sends a whispered D at 50000
+	w:inject(TESTCHAR, "Q~1~1", "WHISPER", d)
+	w:advance(3)
 	d.W.Char().price = 80000
 	d.W.SendBeacon()
 	w:advance(2)
-	-- Price raised to 80000; 200 s later (past 150 s, within 360 s) old price 50000 is still accepted
+	-- Price raised to 80000; 200 s later (past 150 s, within 360 s) old whispered price 50000 is still accepted
 	w:advance(200)
-	ok(d.W.PriceOk(50000, 80000), "old beaconed price accepted at 202 s (within 360 s)")
+	ok(d.W.PriceOk(50000, 80000), "old whispered price accepted at 205 s (within 360 s)")
 	w:advance(165)
-	ok(not d.W.PriceOk(50000, 80000), "old beaconed price rejected after 367 s (past 360 s)")
+	ok(not d.W.PriceOk(50000, 80000), "old whispered price rejected after 370 s (past 360 s)")
 	T.clean(w)
 end)
 
