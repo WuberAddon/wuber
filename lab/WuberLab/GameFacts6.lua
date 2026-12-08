@@ -1702,7 +1702,449 @@ do
 	end
 end
 
--- nine rows in the Game facts panel, before "Show the answers"
+---------------------------------------------------------------------------
+-- 2.6.2 Group facts (step 01d): LEAVE, INVITE, CREWINVITE, GROUP123, GROUPCAST, DUNGEONCAST
+---------------------------------------------------------------------------
+
+do
+	local GROUP_DURATION = 600
+	local GF = {
+		wired = false,
+		leaveGen = 0,
+		leaveRec = nil,
+		inviteRec = nil,
+		crewGen = 0,
+		crewLast = nil,
+		crewPrompt = nil,
+		groupGen = 0,
+		groupActive = false,
+		lastUiError = nil,
+	}
+	G.GroupFacts = GF
+
+	local function buildKey()
+		local fn = gfn("GetBuildInfo")
+		if type(fn) ~= "function" then return "?" end
+		local r = call(fn)
+		if not r then return "?" end
+		local b = plainv(r[2])
+		if b == "nil" or b == "secret" then return "?" end
+		return tostring(b)
+	end
+
+	local function blockedLeaveFlag(build)
+		local db = gfn("WuberDB")
+		if type(db) ~= "table" then return false end
+		local bb = db.blockedBuild
+		if type(bb) ~= "table" then return false end
+		local entry = bb[build]
+		if type(entry) ~= "table" then return false end
+		return entry.leave == true
+	end
+
+	local function eventText(ev, ...)
+		local a, b = ...
+		local parts = {}
+		if not secret(ev) and ev ~= nil then parts[#parts + 1] = short(ev, 40) end
+		if not secret(a) and a ~= nil then parts[#parts + 1] = short(a, 40) end
+		if not secret(b) and b ~= nil then parts[#parts + 1] = short(b, 40) end
+		return table.concat(parts, " ")
+	end
+
+	local function isGroupActive()
+		return GF.groupActive == true
+	end
+
+	local function currentGroupInfo()
+		local rRaid = first(gfn("IsInRaid"))
+		local rGroup = first(gfn("IsInGroup"))
+		local gType = "solo"
+		if rRaid == true then
+			gType = "raid"
+		elseif rGroup == true then
+			gType = "party"
+		elseif type(rGroup) == "string" then
+			gType = rGroup
+		end
+		local gSize = first(gfn("GetNumGroupMembers"))
+		return gType, gSize
+	end
+
+	local function currentInstanceInfo()
+		local r = call(gfn("IsInInstance"))
+		if not r then return "unknown", "unknown" end
+		return plainv(r[1]), plainv(r[2])
+	end
+
+	local function onGroupBlocked(ev, ...)
+		local txt = eventText(ev, ...)
+		if GF.inviteRec and GF.inviteRec.watching then
+			if #GF.inviteRec.blocked < 10 then GF.inviteRec.blocked[#GF.inviteRec.blocked + 1] = txt end
+			local line = string.format("result=%s blocked=%d", tostring(GF.inviteRec.result), #GF.inviteRec.blocked)
+			G.Put("INVITE", line, GF.inviteRec)
+		end
+		if GF.leaveRec and GF.leaveRec.watching then
+			if #GF.leaveRec.blocked < 10 then GF.leaveRec.blocked[#GF.leaveRec.blocked + 1] = txt end
+			local line = string.format(
+				"call=%s result=%s before=%s after=%s blockedLeave=%s blocked=%d",
+				tostring(GF.leaveRec.callUsed),
+				tostring(GF.leaveRec.result),
+				tostring(GF.leaveRec.inGroupBefore),
+				tostring(GF.leaveRec.inGroupAfter),
+				tostring(GF.leaveRec.blockedLeave),
+				#GF.leaveRec.blocked
+			)
+			G.Put("LEAVE", line, GF.leaveRec)
+		end
+		if GF.crewLast and GF.crewLast.watching then
+			if #GF.crewLast.blocked < 10 then GF.crewLast.blocked[#GF.crewLast.blocked + 1] = txt end
+			local line = string.format(
+				"call=%s result=%s arrived=%s blocked=%d",
+				tostring(GF.crewLast.callUsed),
+				tostring(GF.crewLast.result),
+				tostring(GF.crewLast.arrived),
+				#GF.crewLast.blocked
+			)
+			G.Put("CREWINVITE", line, GF.crewLast)
+		end
+	end
+
+	local function onUiError(ev, ...)
+		local a, b = ...
+		local msg = plainv(b ~= nil and b or a)
+		if isGroupActive() then
+			GF.lastUiError = { at = L.Now(), msg = msg }
+		end
+		if GF.inviteRec and GF.inviteRec.watching then
+			if #GF.inviteRec.errors < 10 then GF.inviteRec.errors[#GF.inviteRec.errors + 1] = msg end
+			local line = string.format("result=%s blocked=%d", tostring(GF.inviteRec.result), #GF.inviteRec.blocked)
+			G.Put("INVITE", line, GF.inviteRec)
+		end
+		if GF.crewLast and GF.crewLast.watching then
+			if #GF.crewLast.errors < 10 then GF.crewLast.errors[#GF.crewLast.errors + 1] = msg end
+			local line = string.format(
+				"call=%s result=%s arrived=%s blocked=%d",
+				tostring(GF.crewLast.callUsed),
+				tostring(GF.crewLast.result),
+				tostring(GF.crewLast.arrived),
+				#GF.crewLast.blocked
+			)
+			G.Put("CREWINVITE", line, GF.crewLast)
+		end
+	end
+
+	local function onPartyChat(ev, ...)
+		if not isGroupActive() then return end
+		local msg = ...
+		if secret(msg) or type(msg) ~= "string" then return end
+		if not msg:find("123", 1, true) then return end
+		local rec = {
+			at = clock(),
+			event = ev,
+			matched = short(msg, 40),
+		}
+		local line = string.format("event=%s matched=%s", tostring(ev), rec.matched)
+		G.Put("GROUP123", line, rec)
+		say("Group summon facts: recorded 123 via " .. tostring(ev) .. ".")
+	end
+
+	local function onSpellCast(ev, unit, _, spellID)
+		if not isGroupActive() then return end
+		if secret(unit) or unit ~= "player" then return end
+		if secret(spellID) or tonumber(spellID) ~= 698 then return end
+
+		local inInst, instType = currentInstanceInfo()
+		local gType, gSize = currentGroupInfo()
+		local outcome = "failed"
+		local failText = nil
+		if ev == "UNIT_SPELLCAST_SUCCEEDED" then
+			outcome = "succeeded"
+		else
+			if GF.lastUiError and (L.Now() - GF.lastUiError.at) <= 2 then
+				failText = GF.lastUiError.msg
+			else
+				failText = ev
+			end
+		end
+
+		local rec = {
+			at = clock(),
+			event = ev,
+			spellId = 698,
+			outcome = outcome,
+			failText = failText,
+			groupType = gType,
+			groupSize = gSize,
+			inInstance = inInst,
+			instanceType = instType,
+		}
+		local id = "GROUPCAST"
+		if instType == "party" then id = "DUNGEONCAST" end
+		local line = string.format(
+			"outcome=%s group=%s(%s) inst=%s fail=%s",
+			outcome,
+			tostring(gType),
+			tostring(gSize),
+			tostring(instType),
+			tostring(failText or "none")
+		)
+		G.Put(id, line, rec)
+		say("Group summon facts: " .. id .. " " .. line)
+	end
+
+	local function onGroupEvent(ev, fn)
+		L.On(ev, function(...) fn(ev, ...) end)
+	end
+
+	local function wireGroupEvents()
+		if GF.wired then return end
+		GF.wired = true
+		onGroupEvent("ADDON_ACTION_BLOCKED", onGroupBlocked)
+		onGroupEvent("ADDON_ACTION_FORBIDDEN", onGroupBlocked)
+		onGroupEvent("UI_ERROR_MESSAGE", onUiError)
+		onGroupEvent("CHAT_MSG_PARTY", onPartyChat)
+		onGroupEvent("CHAT_MSG_PARTY_LEADER", onPartyChat)
+		onGroupEvent("UNIT_SPELLCAST_SUCCEEDED", onSpellCast)
+		onGroupEvent("UNIT_SPELLCAST_FAILED", onSpellCast)
+		onGroupEvent("UNIT_SPELLCAST_FAILED_QUIET", onSpellCast)
+		onGroupEvent("UNIT_SPELLCAST_INTERRUPTED", onSpellCast)
+	end
+
+	function G.LeaveTestPress()
+		wireGroupEvents()
+		GF.leaveGen = GF.leaveGen + 1
+		local gen = GF.leaveGen
+
+		local build = buildKey()
+		local blockedLeave = blockedLeaveFlag(build)
+		local inBefore = first(gfn("IsInGroup"))
+
+		-- Step 1: INVITE — try DeclineGroup from code on any pending invite
+		local declineFn = gfn("DeclineGroup")
+		local declineRes = NOCALL
+		if type(declineFn) == "function" then
+			local r, why = call(declineFn)
+			if r then declineRes = "ok" else declineRes = why or "error" end
+		end
+		local invRec = {
+			at = clock(),
+			result = declineRes,
+			blocked = {},
+			errors = {},
+			watching = true,
+		}
+		GF.inviteRec = invRec
+		G.Put("INVITE", string.format("result=%s blocked=0", tostring(declineRes)), invRec)
+
+		-- Step 2: LEAVE — arm 5 s timer; NEVER call LeaveParty inside the click
+		local leaveRec = {
+			at = clock(),
+			build = build,
+			blockedLeave = blockedLeave,
+			inGroupBefore = inBefore,
+			inGroupAfter = "pending",
+			callUsed = "pending",
+			result = "pending",
+			blocked = {},
+			watching = true,
+		}
+		GF.leaveRec = leaveRec
+		say("Leaving the group in 5 seconds")
+
+		L.After(5, function()
+			if GF.leaveGen ~= gen then return end
+			local cpiLeave = tfn("C_PartyInfo", "LeaveParty")
+			local gLeave = gfn("LeaveParty")
+			local fn, callUsed = nil, "none"
+			if type(cpiLeave) == "function" then
+				fn, callUsed = cpiLeave, "C_PartyInfo.LeaveParty"
+			elseif type(gLeave) == "function" then
+				fn, callUsed = gLeave, "LeaveParty"
+			end
+			leaveRec.callUsed = callUsed
+			if type(fn) == "function" then
+				local r, why = call(fn)
+				if r then leaveRec.result = "ok" else leaveRec.result = why or "error" end
+			else
+				leaveRec.result = NOCALL
+			end
+			local lineNow = string.format(
+				"call=%s result=%s before=%s after=%s blockedLeave=%s blocked=%d",
+				tostring(leaveRec.callUsed),
+				tostring(leaveRec.result),
+				tostring(leaveRec.inGroupBefore),
+				tostring(leaveRec.inGroupAfter),
+				tostring(leaveRec.blockedLeave),
+				#leaveRec.blocked
+			)
+			G.Put("LEAVE", lineNow, leaveRec)
+
+			L.After(2, function()
+				if GF.leaveGen ~= gen then return end
+				leaveRec.inGroupAfter = first(gfn("IsInGroup"))
+				leaveRec.watching = false
+				invRec.watching = false
+				local lineAfter = string.format(
+					"call=%s result=%s before=%s after=%s blockedLeave=%s blocked=%d",
+					tostring(leaveRec.callUsed),
+					tostring(leaveRec.result),
+					tostring(leaveRec.inGroupBefore),
+					tostring(leaveRec.inGroupAfter),
+					tostring(leaveRec.blockedLeave),
+					#leaveRec.blocked
+				)
+				G.Put("LEAVE", lineAfter, leaveRec)
+				say("Leave test: " .. lineAfter)
+			end)
+		end)
+
+		return leaveRec
+	end
+
+	local function readLabBarBox()
+		local bar = gfn("WuberLabBarFrame")
+		if type(bar) ~= "table" or type(bar.GetChildren) ~= "function" then return nil end
+		local okC, children = pcall(function() return { bar:GetChildren() } end)
+		if not okC or type(children) ~= "table" then return nil end
+		for _, child in ipairs(children) do
+			if type(child) == "table" and type(child.GetObjectType) == "function" then
+				local okT, ot = pcall(child.GetObjectType, child)
+				if okT and ot == "EditBox" and type(child.GetText) == "function" then
+					local okG, txt = pcall(child.GetText, child)
+					if okG and not secret(txt) and type(txt) == "string" then
+						return txt
+					end
+				end
+			end
+		end
+		return nil
+	end
+
+	local function ensureCrewInvitePrompt()
+		if GF.crewPrompt then return GF.crewPrompt end
+		local cf = gfn("CreateFrame")
+		if type(cf) ~= "function" then return nil end
+		local ok, f = pcall(cf, "Frame", "WuberLabCrewInvitePrompt", gfn("UIParent"))
+		if not ok or type(f) ~= "table" then return nil end
+		pcall(f.SetSize, f, 260, 76)
+		pcall(f.SetPoint, f, "CENTER", gfn("UIParent"), "CENTER", 0, 120)
+		pcall(f.SetFrameStrata, f, "DIALOG")
+		local function makeBtn(gname, label, xOff, arrived)
+			local bOk, b = pcall(cf, "Button", gname, f, "UIPanelButtonTemplate")
+			if not bOk or type(b) ~= "table" then
+				bOk, b = pcall(cf, "Button", gname, f)
+			end
+			if not bOk or type(b) ~= "table" then return end
+			pcall(b.SetSize, b, 110, 26)
+			pcall(b.SetPoint, b, "BOTTOMLEFT", f, "BOTTOMLEFT", xOff, 12)
+			if type(b.SetText) == "function" then pcall(b.SetText, b, label) end
+			if type(b.SetScript) == "function" then
+				pcall(b.SetScript, b, "OnClick", function() G.CrewInvitePick(arrived) end)
+			end
+		end
+		makeBtn("WuberLabCrewInviteYes", "Yes", 14, true)
+		makeBtn("WuberLabCrewInviteNo", "No", 136, false)
+		GF.crewPrompt = f
+		return f
+	end
+
+	function G.CrewInvitePick(arrived)
+		local pick = "no"
+		if arrived then pick = "yes" end
+		local rec = type(GF.crewLast) == "table" and GF.crewLast or {
+			at = clock(),
+			callUsed = "unknown",
+			result = "unknown",
+			blocked = {},
+			errors = {},
+		}
+		rec.at = clock()
+		rec.arrived = pick
+		rec.watching = false
+		GF.crewLast = rec
+		local line = string.format(
+			"call=%s result=%s arrived=%s blocked=%d",
+			tostring(rec.callUsed),
+			tostring(rec.result),
+			pick,
+			#rec.blocked
+		)
+		G.Put("CREWINVITE", line, rec)
+		if GF.crewPrompt and type(GF.crewPrompt.Hide) == "function" then
+			pcall(GF.crewPrompt.Hide, GF.crewPrompt)
+		end
+		say("Crew invite test: saved arrived=" .. pick .. ".")
+		return rec
+	end
+
+	function G.CrewInvitePress(nameArg)
+		wireGroupEvents()
+		GF.crewGen = GF.crewGen + 1
+		local raw = nil
+		if type(nameArg) == "string" and nameArg ~= "" then
+			raw = nameArg
+		else
+			raw = readLabBarBox()
+		end
+		local target = type(raw) == "string" and raw:match("^%s*(.-)%s*$") or ""
+		if target == "" then
+			say("Crew invite test: type your second account's name in the Lab bar box first. Nothing was sent.")
+			return nil
+		end
+
+		local cpiInvite = tfn("C_PartyInfo", "InviteUnit")
+		local gInvite = gfn("InviteUnit")
+		local fn, callUsed = nil, "none"
+		if type(cpiInvite) == "function" then
+			fn, callUsed = cpiInvite, "C_PartyInfo.InviteUnit"
+		elseif type(gInvite) == "function" then
+			fn, callUsed = gInvite, "InviteUnit"
+		end
+
+		local res = NOCALL
+		if type(fn) == "function" then
+			local r, why = call(fn, target)
+			if r then res = "ok" else res = why or "error" end
+		end
+
+		local rec = {
+			at = clock(),
+			callUsed = callUsed,
+			result = res,
+			arrived = "pending",
+			blocked = {},
+			errors = {},
+			watching = true,
+		}
+		GF.crewLast = rec
+		local line = string.format(
+			"call=%s result=%s arrived=pending blocked=%d",
+			tostring(callUsed),
+			tostring(res),
+			#rec.blocked
+		)
+		G.Put("CREWINVITE", line, rec)
+
+		local f = ensureCrewInvitePrompt()
+		if f and type(f.Show) == "function" then pcall(f.Show, f) end
+		say("Crew invite test: Did the invite arrive? Press Yes or No.")
+		return rec
+	end
+
+	function G.GroupSummonPress()
+		wireGroupEvents()
+		GF.groupGen = GF.groupGen + 1
+		local gen = GF.groupGen
+		GF.groupActive = true
+		L.After(GROUP_DURATION, function()
+			if GF.groupGen == gen then GF.groupActive = false end
+		end)
+		say("Group summon facts: watching party '123' and spell 698 for 10 minutes.")
+		return true
+	end
+end
+
+-- twelve rows in the Game facts panel, before "Show the answers"
 if type(G.PANEL) == "table" then
 	local rows = {
 		{ "Layer check", "In a group with your second account. Reads UnitPhaseReason on every group member now and for 5 minutes, with the time and each member's zone. Sends nothing.", function() G.PhasePress() end },
@@ -1714,6 +2156,9 @@ if type(G.PANEL) == "table" then
 		{ "Sound test", "Any character, sound on. Checks pitch calls, plays a coin sound then 8 built-in sounds 1 s apart, and asks Rising or Not rising. Sends nothing.", function() G.SoundTestPress() end },
 		{ "Link test", "Needs a [Wuber] advert in chat. Prints a local [Book] link, checks click hooks, and for 5 min adds [Book] to [Wuber] channel lines while watching for blocks. Sends nothing.", function() G.LinkTestPress() end },
 		{ "Polestar check", "Out of combat (and once in combat). Checks Polestar presence, API.version, quest turn-in agreement, and Codex hand-in places only when already loaded. Never loads Polestar data.", function() G.PolestarPress() end },
+		{ "Leave test", "In a group with a second account or friend (ask them to invite you once more before pressing). Checks WuberDB.blockedBuild, calls DeclineGroup from code, then leaves after 5 s from a timer.", function() G.LeaveTestPress() end },
+		{ "Crew invite test", "Second account online and NOT in your group: type its name in the Lab bar box, press once to send ONE invite from the click, then answer Yes or No.", function() G.CrewInvitePress() end },
+		{ "Group summon facts", "In a party of 3+ with a Warlock, 2 clickers, and someone outside: for 10 min records party '123' lines and spell 698 casts (open world and dungeon). Never casts or sends.", function() G.GroupSummonPress() end },
 	}
 	local at = #G.PANEL + 1
 	for i, row in ipairs(G.PANEL) do if row[1] == "Show the answers" then at = i break end end
@@ -1732,4 +2177,10 @@ for _, row in ipairs({
 	{ "PITCH", "Sound test (pitch calls and ladder)", "moment", "not pressed yet (press Sound test and pick Rising or Not rising)" },
 	{ "LINK", "Link test (clickable chat link and filter)", "moment", "not pressed yet (press Link test, click [Book], fight within 5 min)" },
 	{ "POLESTAR", "Polestar check (quest hand-ins)", "moment", "not pressed yet (press Polestar check twice, then once in combat)" },
+	{ "LEAVE", "Leave test (timer LeaveParty and blockedBuild)", "moment", "not pressed yet (group with a friend or second account, press Leave test)" },
+	{ "INVITE", "DeclineGroup from code (pending invite)", "moment", "not pressed yet (ask inviter to invite once more, then press Leave test)" },
+	{ "CREWINVITE", "Crew invite test (InviteUnit from click)", "moment", "not pressed yet (type name in Lab bar box, press Crew invite test)" },
+	{ "GROUP123", "Group summon 123 (party chat events)", "moment", "not pressed yet (press Group summon facts, have a member type 123)" },
+	{ "GROUPCAST", "Group summon cast (spell 698 open world)", "moment", "not pressed yet (press Group summon facts, cast spell 698 in open world)" },
+	{ "DUNGEONCAST", "Group summon cast (spell 698 in dungeon)", "moment", "not pressed yet (press Group summon facts inside a dungeon, cast 698)" },
 }) do G.IDS[#G.IDS + 1] = row end
