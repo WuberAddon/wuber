@@ -289,8 +289,9 @@ function DR.InviteMissingCrew()
 		end
 	end
 	if #missing == 0 then
-		local msg = total == 0 and W.L["No saved crew members to invite"] or W.L["All saved crew members are already in your group"]
-		if W.UI and W.UI.Toast then W.UI.Toast(msg, "info") end
+		if W.UI and W.UI.Toast then
+			W.UI.Toast(total == 0 and W.L["No saved crew members to invite"] or W.L["All saved crew members are already in your group"], "info")
+		end
 		return false
 	end
 	inviteCrewIdx = (inviteCrewIdx % #missing) + 1

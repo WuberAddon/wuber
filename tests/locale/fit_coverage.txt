@@ -1,8 +1,8 @@
 # The text fit gate's coverage ratchet (tests/locale/fit_slots_test.lua): the number of keys of the language files that are not
 # drawn in the layout sweep, not in a slot and not only used by a self-sizing kind (tooltip, chat line, paragraph, row).
 # The test fails when the count rises. Lower it when it falls. "drawn" lines: the keys the English sweep drew (written by
-# WUBER_FIT_LABELS=<a layout-check --collect-labels file> lua5.1 tests/run.lua "text fit coverage"). 3722 keys in all.
-count	1823
+# WUBER_FIT_LABELS=<a layout-check --collect-labels file> lua5.1 tests/run.lua "text fit coverage"). 3765 keys in all.
+count	1822
 drawn	%d Mage delivering
 drawn	%d Mages delivering
 drawn	%d Warlock
@@ -100,8 +100,8 @@ drawn	%s verified summons
 drawn	%s yours · %s crew
 drawn	%s · level %d+
 drawn	%s, or %s
-drawn	%s. For example: %s. Tap to put it where the cursor is.
 drawn	%s. Tap to put it where the cursor is.
+drawn	%s. For example: %s. Tap to put it where the cursor is.
 drawn	%s: %s.
 drawn	+%d more below
 drawn	+%d more in Wuber's Drive tab
@@ -240,10 +240,10 @@ drawn	Exit the game completely and start it again once: this update adds new fil
 drawn	Explorer
 drawn	Favourite driver: %s
 drawn	Favourite drivers online
-drawn	Fee
+drawn	Fee per order
+drawn	Fee: %s
 drawn	Fel
-drawn	Find two clickers per order
-drawn	Find two clickers: %s
+drawn	Find clickers
 drawn	First Ride
 drawn	Flight offers
 drawn	Fly
@@ -278,6 +278,7 @@ drawn	I have a second account to alert
 drawn	I need clickers
 drawn	In your bags
 drawn	In your own words (empty: sends nothing).
+drawn	Invite my crew
 drawn	Invite public chat riders
 drawn	Invite riders who whisper me
 drawn	Invite to Wuber
@@ -335,6 +336,7 @@ drawn	No Soul Shards on this Warlock
 drawn	No Warlock is asking for clickers right now. Warlocks: press I need clickers above.
 drawn	No answer: %s may not have Wuber
 drawn	No charge
+drawn	No clickers on the board right now.
 drawn	No drivers online
 drawn	No moving it by accident.
 drawn	No note
@@ -363,6 +365,7 @@ drawn	One line in public chat, by the same click.
 drawn	One summon at no charge, up to %s, until %s.
 drawn	One summon at no charge, up to %s.
 drawn	Only in Wuber
+drawn	Only when the group is full and another rider is waiting. Shared with your crew.
 drawn	Only you and your own windows see notes. Never the rider.
 drawn	Open
 drawn	Open - waiting for riders
@@ -535,6 +538,7 @@ drawn	Trade %s %s
 drawn	Trade %s after you arrive
 drawn	Try %s %s
 drawn	Try another word, like sound, invite or map.
+drawn	Two others in your group click the portal. Invite your crew, ask your guild, or find clickers on the board.
 drawn	Two words you and the rider both see.
 drawn	Type %s
 drawn	Type %s, click Trade
@@ -610,6 +614,7 @@ drawn	You can close this window. The big button stays on screen and keeps hostin
 drawn	You can make
 drawn	You invite and take the gold.
 drawn	You need %s.
+drawn	You need a Warlock to cast: pick one in the next step.
 drawn	You need two others in your group to click the portal before you can open.
 drawn	You saved %s of flying · saved to your trips
 drawn	You saved about %s of flying · saved to your trips

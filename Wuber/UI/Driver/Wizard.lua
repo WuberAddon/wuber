@@ -359,6 +359,7 @@ local function stepTwo(w, c)
 	if W.UI and W.UI.Share and type(W.UI.Share.Register) == "function" then
 		call(W.UI.Share.Register, w.askGuild, function()
 			if not (w.frame and w.frame:IsVisible() and w.step == 2 and w.choice == "solo") then return nil end
+			if not (type(IsInGuild) == "function" and W.Plain(call(IsInGuild))) then return nil end
 			local now = type(GetTime) == "function" and GetTime() or 0
 			if lastGuildAskAt and now - lastGuildAskAt < GUILD_ASK_COOLDOWN then return nil end
 			return W.Lf("Looking for 2 clickers for Warlock summons!")
@@ -484,6 +485,9 @@ local function paintTwo(w, c)
 			w.askGuild:ClearAllPoints()
 			w.askGuild:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -y)
 			y = y + 42
+		end
+		if W.UI and type(W.UI.SyncSecure) == "function" then
+			call(W.UI.SyncSecure)
 		end
 		w.findClickers:ClearAllPoints()
 		w.findClickers:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -y)
@@ -889,9 +893,11 @@ D.screens.wizard = function(parent)
 		local leaving = from ~= w.pages[step] and from or nil
 		w.leaving = nil
 		w.paint()
+		if W.UI and type(W.UI.SyncSecure) == "function" then call(W.UI.SyncSecure) end
 		local opts = { clip = clip, secure = true, single = true, onDone = function()
 			w.leaving = nil
 			w.paint()
+			if W.UI and type(W.UI.SyncSecure) == "function" then call(W.UI.SyncSecure) end
 		end }
 		if not leaving then
 			A.Push(w.pages[step], nil, opts)
