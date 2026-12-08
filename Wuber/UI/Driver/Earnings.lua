@@ -133,15 +133,17 @@ end
 -- the 24 bars of gold per open hour, by hour of the day, against the dashed target line
 local function buildChart(s, ch, top)
 	local box = CreateFrame("Frame", nil, ch)
-	box:SetAllPoints(ch)
+	box:SetPoint("TOPLEFT", ch, "TOPLEFT", 0, -top)
+	box:SetPoint("BOTTOMRIGHT", ch, "BOTTOMRIGHT", 0, 0)
 	ch.chartBox = box
+	ch.chartTop = top
 	local left = math.floor((INNER - 24 * (BAR_W + BAR_GAP) + BAR_GAP) / 2)
-	ch.base = top + CHART_H
+	ch.base = CHART_H
 	ch.bars = {}
 	for h = 0, 23 do
 		local b = CreateFrame("Frame", nil, box)
 		b:SetSize(BAR_W, 4)
-		b:SetPoint("BOTTOMLEFT", ch, "TOPLEFT", left + h * (BAR_W + BAR_GAP), -ch.base)
+		b:SetPoint("BOTTOMLEFT", box, "TOPLEFT", left + h * (BAR_W + BAR_GAP), -ch.base)
 		b.fill = b:CreateTexture(nil, "ARTWORK")
 		b.fill:SetTexture(T.MEDIA .. "rounded")
 		b.fill:SetTexCoord(0.25, 0.75, 0, 0.5)
@@ -175,8 +177,8 @@ local function buildChart(s, ch, top)
 		b.edges[4]:SetPoint("TOPRIGHT", b, "TOPRIGHT") b.edges[4]:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT") b.edges[4]:SetWidth(1)
 		-- the hover area: the whole column
 		local hit = CreateFrame("Frame", nil, box)
-		hit:SetSize(BAR_W + BAR_GAP, CHART_H + 4)
-		hit:SetPoint("BOTTOMLEFT", ch, "TOPLEFT", left + h * (BAR_W + BAR_GAP) - 1, -ch.base)
+		hit:SetSize(BAR_W + BAR_GAP, CHART_H)
+		hit:SetPoint("BOTTOMLEFT", box, "TOPLEFT", left + h * (BAR_W + BAR_GAP) - 1, -ch.base)
 		hit:EnableMouse(true)
 		hit.hour = h
 		T.Tip(hit, function(self) return ("%02d:00-%02d:00"):format(self.hour, (self.hour + 1) % 24) end, function(self)
@@ -211,13 +213,13 @@ local function buildChart(s, ch, top)
 	for _, h in ipairs({ 0, 6, 12, 18, 23 }) do
 		local lbl = T.Text(box, "caption", "off", "CENTER", "medium")
 		lbl:SetWidth(24)
-		lbl:SetPoint("TOP", ch, "TOPLEFT", left + h * (BAR_W + BAR_GAP) + BAR_W / 2, -(ch.base + 5))
+		lbl:SetPoint("TOP", box, "TOPLEFT", left + h * (BAR_W + BAR_GAP) + BAR_W / 2, -(ch.base + 5))
 		lbl:SetText(("%02d"):format(h))
 	end
 	ch.legend = T.Text(box, "caption", "muted", "LEFT", "regular")
-	ch.legend:SetPoint("TOPLEFT", ch, "TOPLEFT", 14, -(ch.base + 22))
+	ch.legend:SetPoint("TOPLEFT", box, "TOPLEFT", 14, -(ch.base + 22))
 	ch.key = D.BuildRampKey(box)
-	ch.key:SetPoint("TOPRIGHT", ch, "TOPRIGHT", -14, -(ch.base + 21))
+	ch.key:SetPoint("TOPRIGHT", box, "TOPRIGHT", -14, -(ch.base + 21))
 	ch.legend:SetWidth(INNER - 28 - ch.key.keyW - 8)
 	ch.legend:SetText(W.L["Gold an hour, by time of day"])
 	-- (w4) a legend that is cut on one line takes a second line, and the card is that much taller
@@ -227,11 +229,11 @@ local function buildChart(s, ch, top)
 		more = T.DrawnSize("caption") + T.Spacing("caption")
 	end
 	ch.legendHit = CreateFrame("Frame", nil, box)
-	ch.legendHit:SetPoint("TOPLEFT", ch, "TOPLEFT", 14, -(ch.base + 20))
+	ch.legendHit:SetPoint("TOPLEFT", box, "TOPLEFT", 14, -(ch.base + 20))
 	ch.legendHit:SetSize(INNER - 28 - ch.key.keyW - 8, 16 + more)
 	ch.legendHit:EnableMouse(true)
 	T.Tip(ch.legendHit, W.L["Gold an hour, by time of day"], W.L["Hollow: under 30 min open"])
-	return ch.base + 22 + 24 + more
+	return top + ch.base + 22 + 24 + more
 end
 
 local function paintChart(s)
@@ -271,6 +273,7 @@ local function paintChart(s)
 		end
 	end
 	setShown(ch.key, anyOpen)
+	local box = ch.chartBox
 	local ty = ch.base - math.floor(CHART_H * target / top + 0.5)
 	local width = 24 * (BAR_W + BAR_GAP)
 	for i = 0, 40 do
@@ -278,7 +281,7 @@ local function paintChart(s)
 		local x = i * 9
 		d:ClearAllPoints()
 		if x + 5 <= width then
-			d:SetPoint("TOPLEFT", ch, "TOPLEFT", ch.left + x, -ty)
+			d:SetPoint("TOPLEFT", box, "TOPLEFT", ch.left + x, -ty)
 			d:Show()
 		else
 			d:Hide()
@@ -298,10 +301,10 @@ local function paintChart(s)
 	ch.targetText:SetText(W.Lf("target %s", gph(target)))
 	if rightHit > lineH and leftHit < rightHit then
 		ch.targetText:SetJustifyH("LEFT")
-		ch.targetText:SetPoint("BOTTOMLEFT", ch, "TOPLEFT", ch.left, -(ty - 2))
+		ch.targetText:SetPoint("BOTTOMLEFT", box, "TOPLEFT", ch.left, -(ty - 2))
 	else
 		ch.targetText:SetJustifyH("RIGHT")
-		ch.targetText:SetPoint("BOTTOMRIGHT", ch, "TOPLEFT", ch.left + width, -(ty - 2))
+		ch.targetText:SetPoint("BOTTOMRIGHT", box, "TOPLEFT", ch.left + width, -(ty - 2))
 	end
 end
 
@@ -870,9 +873,14 @@ D.screens.earnings = function(parent)
 			s.rating:SetText("")
 			s.rating:Hide()
 		end
+		local ratingH = s.rating:IsShown() and math.max(12, math.ceil(N(s.rating:GetStringHeight()) or 12)) or 0
+		local chartShift = subMore + (s.rating:IsShown() and math.max(0, ratingH - 12) or 0)
+		dash.chartBox:ClearAllPoints()
+		dash.chartBox:SetPoint("TOPLEFT", dash, "TOPLEFT", 0, -(dash.chartTop + chartShift))
+		dash.chartBox:SetPoint("BOTTOMRIGHT", dash, "BOTTOMRIGHT", 0, 0)
 		setShown(dash.chartBox, isAdv)
-		local simpleH = s.rating:IsShown() and (134 + subMore + math.max(12, math.ceil(N(s.rating:GetStringHeight()) or 12)) + 14) or (148 + subMore)
-		dash:SetHeight(isAdv and s.dashFullH or simpleH)
+		local simpleH = s.rating:IsShown() and (134 + subMore + ratingH + 14) or (148 + subMore)
+		dash:SetHeight(isAdv and (s.dashFullH + chartShift) or simpleH)
 		if isAdv then paintChart(s) end
 		-- (2.3) unfolded: the numbers stay left, the patterns go right (the heatmap,
 		-- its chips, this shift's fair split, the rainchecks), 324 wide in the side pane

@@ -306,3 +306,20 @@ test("ui.driver.earnings: 05c empty Earnings fits in all nine languages", functi
 		T.clean(w)
 	end
 end)
+
+test("ui.driver.earnings: 05c empty period with rated driver keeps statsHit and rating above chartBox", function()
+	local w, a, W, e = earnings({ prepare = function(W)
+		W.Drive.LogRating("r1", "A", 5)
+		W.Drive.LogRating("r2", "B", 5)
+		W.Drive.LogRating("r3", "C", 4)
+	end })
+	w:advance(1)
+	ok(W.Advanced(), "Advanced mode active")
+	ok(e.rating:IsShown(), "rating line shown")
+	ok(e.chart.chartBox:IsShown(), "chartBox shown")
+	ok(e.statsHit:GetBottom() >= e.chart.chartBox:GetTop(), "statsHit bottom stays above chartBox top (" .. tostring(e.statsHit:GetBottom()) .. " vs " .. tostring(e.chart.chartBox:GetTop()) .. ")")
+	ok(e.rating:GetBottom() >= e.chart.chartBox:GetTop(), "rating bottom stays above chartBox top (" .. tostring(e.rating:GetBottom()) .. " vs " .. tostring(e.chart.chartBox:GetTop()) .. ")")
+	local b0hit = e.dash.bars[0].hit
+	ok(e.rating:GetBottom() >= b0hit:GetTop(), "rating bottom stays above bar hitbox top (" .. tostring(e.rating:GetBottom()) .. " vs " .. tostring(b0hit:GetTop()) .. ")")
+	T.clean(w)
+end)
