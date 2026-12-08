@@ -555,7 +555,7 @@ end
 local function chipFor(d)
 	if d.state == "open" then return W.LC("driver state", "Open"), "glow" end
 	if d.state == "busy" then
-		if (tonumber(d.team) or 3) < 3 then return W.L["Busy · crew on call: a short extra wait"], "muted" end
+		if d.onCall and (tonumber(d.team) or 3) < 3 then return W.L["Busy · crew on call: a short extra wait"], "muted" end
 		if d.queue and d.queue > 0 then return W.Lf("Busy · %s waiting", d.queue), "muted" end
 		return W.L["Busy · about 2 min"], "muted"
 	end

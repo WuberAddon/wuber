@@ -128,6 +128,7 @@ test("crew on call 3: two saved crew not in group: Open works, busy beacon, ride
 	local d = r.W.drivers[key(ANA)]
 	eq(d and d.state, "busy", "rider sees driver as busy")
 	ok(d and d.team < 3, "rider sees team < 3")
+	eq(d and d.onCall, true, "rider sees onCall")
 	r.W.UI.Toggle(true)
 	w:advance(1)
 	ok(hasText(r, CHIP_TEXT), "rider card chip says crew on call: a short extra wait")
