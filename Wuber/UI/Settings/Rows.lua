@@ -314,7 +314,8 @@ function Mod.segOpts(choices, width, height, opts)
 	if byLabel and (width - 4) / (texts + (pad * 2 + 2) * n) < 0.93 then over = true end
 	if not over then return opts end
 	local room = (width - 4 - texts) / n - 2
-	return { byLabel = true, pad = math.max(2, math.min(pad, math.floor(room / 2))) }
+	return { byLabel = true, pad = math.max(2, math.min(pad, math.floor(room / 2))),
+		stackIfTight = type(opts) == "table" and opts.stackIfTight or nil }
 end
 
 function Mod.segmented(parent, choices, value, onChange, width, height, opts)
@@ -1413,7 +1414,7 @@ local function buildDriving2(drive, dy)
 	local b0 = btn()
 	local os0 = b0.shown == false and "wuber" or (b0.keepClosed == true and "always" or "waiting")
 	orow, dy = row(drive, dy, W.L["Big button on screen"], "", showTip .. " " .. keepTip, 84)
-	local oseg = T.Segmented(orow, {
+	local oseg = Mod.segmented(orow, {
 		{ value = "always", label = W.L["Always"], tip = showTip .. " " .. keepTip },
 		{ value = "waiting", label = W.L["When riders wait"], tip = showTip },
 		{ value = "wuber", label = W.L["Only in Wuber"], tip = W.L["Hidden when Wuber is closed."] },
