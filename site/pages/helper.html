@@ -7,10 +7,14 @@
 
 <h2 id="install">How to install</h2>
 <ol>
-<li>Download the zip from the <a href="https://github.com/WuberAddon/wuber-helper/releases/latest" rel="noopener">latest release page</a>.</li>
-<li>Unzip it anywhere and run <code>WuberHelper.exe</code>. When Windows warns, choose <strong>More info</strong>, then <strong>Run anyway</strong>. We are in the process of getting a certificate, so soon the app will not need this step.</li>
-<li>It finds your game folder. Tick your characters and press <strong>Join the Wuber list</strong>.</li>
+<li>Download the zip from the <a href="https://github.com/WuberAddon/wuber-helper/releases/latest" rel="noopener">latest release</a>.</li>
+<li>Unzip it anywhere and run <code>WuberHelper.exe</code>.</li>
+<li>Windows shows a blue <strong>Windows protected your PC</strong> box. That is because the app is new, not because something is wrong. Click <strong>More info</strong>, then <strong>Run anyway</strong>. You only need to do this once.</li>
+<li>The Helper finds your game. Tick your characters and press <strong>Join the Wuber list</strong>.</li>
+<li>That's it. The Helper sits in your system tray, next to the clock. Tick <strong>Start with Windows</strong> if you want it to run by itself. In the game, Wuber picks up the fresh driver list each time you log in or type <code>/reload</code>.</li>
 </ol>
+
+<div class="callout"><strong>Coming soon: the Microsoft Store.</strong> Microsoft is checking Wuber Helper now. Once it is approved you can install it from the Store with one click: no warning box, and updates install themselves. The Store button will appear here as soon as it is live.</div>
 
 <h2 id="sends">What it sends and what never leaves your PC</h2>
 <p>The Helper reads only Wuber's saved file as plain text and never touches the running game. It sends four things only:</p>
@@ -32,7 +36,7 @@
 </ol>
 
 <h2 id="verify">Check the download</h2>
-<p>Because the app is not code-signed yet, you can verify the zip against the <a href="https://github.com/WuberAddon/wuber-helper/releases/latest" rel="noopener">release page</a> before running it:</p>
+<p>Until the Store version is out, the download is not signed, so you can verify the zip against the <a href="https://github.com/WuberAddon/wuber-helper/releases/latest" rel="noopener">release page</a> before running it:</p>
 <ul>
 <li>Compare the SHA-256 fingerprint in PowerShell (<code style="overflow-wrap:anywhere">Get-FileHash WuberHelper-&lt;version&gt;.zip -Algorithm SHA256</code>) against the <code>.sha256</code> file on the release page.</li>
 <li>Check the build record against the public source with <code style="overflow-wrap:anywhere">gh attestation verify WuberHelper-&lt;version&gt;.zip -R WuberAddon/wuber-helper</code>.</li>

@@ -1440,11 +1440,201 @@ do
 		return nil, "none"
 	end
 
+	local function probeNavTarget(P, addonVersion, errState)
+		local nav = P.Nav
+		local navType = type(nav)
+		local navApi = (not secret(nav) and navType == "table") and nav.API or nil
+		local navApiType = type(navApi)
+		local navVer = (not secret(navApi) and navApiType == "table") and plainv(navApi.version) or nil
+		local navMinor = (not secret(navApi) and navApiType == "table") and plainv(navApi.minor) or nil
+		local targetFn = (not secret(navApi) and navApiType == "table") and navApi.Target or nil
+		local targetType = type(targetFn)
+
+		local refuseReason = nil
+		if navType ~= "table" then
+			refuseReason = "nav=" .. navType
+		elseif navApiType ~= "table" then
+			refuseReason = "nav.API=" .. navApiType
+		elseif navVer ~= 1 then
+			refuseReason = "version=" .. tostring(navVer)
+		elseif type(navMinor) ~= "number" or navMinor < 1 then
+			refuseReason = "minor=" .. tostring(navMinor)
+		elseif targetType ~= "function" then
+			refuseReason = "Target=" .. targetType
+		end
+
+		if refuseReason then
+			local line = string.format(
+				"status=REFUSED reason=%s nav=%s v=%s minor=%s target=%s",
+				refuseReason, navType, tostring(navVer), tostring(navMinor), targetType
+			)
+			local rec = {
+				at = clock(),
+				inCombat = false,
+				polestarLoaded = true,
+				addonVersion = addonVersion,
+				status = "REFUSED",
+				reason = refuseReason,
+				navType = navType,
+				navApiType = navApiType,
+				navVersion = navVer,
+				navMinor = navMinor,
+				targetType = targetType,
+				errors = 0,
+				blocked = 0,
+			}
+			G.Put("NAVTARGET", line, rec)
+			say("Nav target: " .. line)
+			return
+		end
+
+		local cgFn = gfn("collectgarbage")
+		local memBefore = type(cgFn) == "function" and cgFn("count") or 0
+		local profFn = gfn("debugprofilestop")
+		local t0 = type(profFn) == "function" and profFn() or 0
+		local codexBefore = addonLoaded("Polestar_Codex")
+		local blockedBefore = PT.blocked
+
+		local tr, twhy = call(targetFn)
+
+		local t1 = type(profFn) == "function" and profFn() or 0
+		local ms = round(math.max(0, t1 - t0))
+		local memAfter = type(cgFn) == "function" and cgFn("count") or 0
+		local memDeltaKB = round(memAfter - memBefore)
+		local codexAfter = addonLoaded("Polestar_Codex")
+		local blockedDelta = PT.blocked - blockedBefore
+
+		local navErrors, navFirstErr = 0, nil
+		if not tr then
+			navErrors = 1
+			navFirstErr = twhy
+			errState.count = errState.count + 1
+			if not errState.first then errState.first = twhy end
+		end
+
+		local tgt = tr and tr[1] or nil
+		local hasTarget = (tgt ~= nil)
+		local tgtType = type(tgt)
+		local mapVal, mapType, xVal, xType, yVal, yType
+		local kindVal, kindType, questVal, questType
+		local titleVal, titleType, nextType, hasNext, nextKind, nextKindType
+		local placeName = "none"
+
+		if not secret(tgt) and tgtType == "table" then
+			mapVal = plainv(tgt.map)
+			mapType = type(tgt.map)
+			xVal = plainv(tgt.x)
+			xType = type(tgt.x)
+			yVal = plainv(tgt.y)
+			yType = type(tgt.y)
+			kindVal = plainv(tgt.kind)
+			kindType = type(tgt.kind)
+			questVal = plainv(tgt.quest)
+			questType = type(tgt.quest)
+			titleType = type(tgt.title)
+			if not secret(tgt.title) and titleType == "string" then
+				titleVal = string.sub(tgt.title, 1, 30)
+			end
+			nextType = type(tgt.next)
+			hasNext = (not secret(tgt.next) and nextType == "table")
+			if hasNext then
+				nextKind = plainv(tgt.next.kind)
+				nextKindType = type(tgt.next.kind)
+			end
+			local fMap = finiteNum(tgt.map, 1, 1e6)
+			local fX = finiteNum(tgt.x, 0, 1)
+			local fY = finiteNum(tgt.y, 0, 1)
+			if fMap and fX and fY then
+				local W = rawget(_G, "Wuber")
+				local pObj = type(W) == "table" and type(W.PlaceAt) == "function" and W.PlaceAt(fMap, fX, fY) or nil
+				if type(pObj) == "table" and type(pObj.name) == "string" then
+					placeName = pObj.name
+				end
+			end
+		end
+
+		local loadedDuringRead = (not codexBefore and codexAfter)
+		local status, reason
+		if navErrors > 0 then
+			status = "REFUSED"
+			reason = navFirstErr or "target error"
+		elseif loadedDuringRead then
+			status = "REFUSED"
+			reason = "Polestar_Codex loaded"
+		elseif blockedDelta > 0 then
+			status = "REFUSED"
+			reason = "blocked=" .. tostring(blockedDelta)
+		else
+			status = "PROVEN"
+			reason = nil
+		end
+
+		local line = string.format(
+			"status=%s%s v=%s.%s target=%s place=%s kind=%s next=%s ms=%.1f kb=%d loaded=%s errors=%d blocked=%d",
+			status,
+			reason and (" reason=" .. reason) or "",
+			tostring(navVer),
+			tostring(navMinor),
+			hasTarget and tgtType or "nil",
+			placeName,
+			tostring(kindVal or "nil"),
+			hasNext and tostring(nextKind or "yes") or "no",
+			ms,
+			memDeltaKB,
+			loadedDuringRead and "yes" or "no",
+			navErrors,
+			blockedDelta
+		)
+
+		local rec = {
+			at = clock(),
+			inCombat = false,
+			polestarLoaded = true,
+			addonVersion = addonVersion,
+			status = status,
+			reason = reason,
+			navType = navType,
+			navApiType = navApiType,
+			navVersion = navVer,
+			navMinor = navMinor,
+			targetType = targetType,
+			hasTarget = hasTarget,
+			targetResultType = tgtType,
+			map = mapVal,
+			mapType = mapType,
+			x = xVal,
+			xType = xType,
+			y = yVal,
+			yType = yType,
+			kind = kindVal,
+			kindType = kindType,
+			quest = questVal,
+			questType = questType,
+			title = titleVal,
+			titleType = titleType,
+			nextType = nextType,
+			hasNext = hasNext,
+			nextKind = nextKind,
+			nextKindType = nextKindType,
+			place = placeName,
+			ms = ms,
+			memDeltaKB = memDeltaKB,
+			codexAddonLoadedBefore = codexBefore,
+			codexAddonLoadedAfter = codexAfter,
+			errors = navErrors,
+			firstError = navFirstErr,
+			blocked = blockedDelta,
+		}
+		G.Put("NAVTARGET", line, rec)
+		say("Nav target: " .. line)
+	end
+
 	function G.PolestarPress()
 		wirePolestar()
 		if L.InCombat() then
 			local rec = { at = clock(), inCombat = true, status = "skipped, in combat" }
 			G.Put("POLESTAR", "skipped, in combat", rec)
+			G.Put("NAVTARGET", "skipped, in combat", { at = clock(), inCombat = true, status = "skipped, in combat" })
 			say("Polestar check: skipped, in combat")
 			return rec
 		end
@@ -1465,6 +1655,15 @@ do
 
 		local polestarLoaded = addonLoaded("Polestar")
 		if not polestarLoaded then
+			G.Put("NAVTARGET", "status=REFUSED reason=Polestar not loaded", {
+				at = clock(),
+				inCombat = false,
+				polestarLoaded = false,
+				status = "REFUSED",
+				reason = "Polestar not loaded",
+				errors = errState.count,
+				blocked = PT.blocked,
+			})
 			return finish("Polestar not loaded", { at = clock(), inCombat = false, polestarLoaded = false })
 		end
 
@@ -1473,6 +1672,17 @@ do
 		local P = rawget(_G, "Polestar")
 		local pType = type(P)
 		if pType ~= "table" then
+			G.Put("NAVTARGET", "status=REFUSED reason=polestar=" .. pType, {
+				at = clock(),
+				inCombat = false,
+				polestarLoaded = true,
+				addonVersion = addonVersion,
+				polestarType = pType,
+				status = "REFUSED",
+				reason = "polestar=" .. pType,
+				errors = errState.count,
+				blocked = PT.blocked,
+			})
 			return finish("polestar=bad type=" .. pType, {
 				at = clock(),
 				inCombat = false,
@@ -1505,6 +1715,7 @@ do
 		end
 
 		if apiVer ~= 1 or compatType ~= "function" then
+			probeNavTarget(P, addonVersion, errState)
 			local line = string.format(
 				"polestar=yes v=%s api=%s(%s) compat=%s usable=no",
 				tostring(addonVersion or "?"), tostring(apiVer), apiVerType, compatType
@@ -1686,6 +1897,7 @@ do
 			memDeltaKB = memDeltaKB,
 		}
 
+		probeNavTarget(P, addonVersion, errState)
 		local line = string.format(
 			"polestar=yes v=%s api=%s codex=%s ready=%d placed=%d unplaced=%d ms=%.1f errors=%d blocked=%d",
 			tostring(addonVersion or "?"),
@@ -2258,6 +2470,7 @@ for _, row in ipairs({
 	{ "PITCH", "Sound test (pitch calls and ladder)", "moment", "not pressed yet (press Sound test and pick Rising or Not rising)" },
 	{ "LINK", "Link test (clickable chat link and filter)", "moment", "not pressed yet (press Link test, click [Book], fight within 5 min)" },
 	{ "POLESTAR", "Polestar check (quest hand-ins)", "moment", "not pressed yet (press Polestar check twice, then once in combat)" },
+	{ "NAVTARGET", "Polestar nav target (Nav.API.Target)", "moment", "not pressed yet (press Polestar check twice, then once in combat)" },
 	{ "LEAVE", "Leave test (timer LeaveParty and blockedBuild)", "moment", "not pressed yet (group with a friend or second account, press Leave test)" },
 	{ "INVITE", "DeclineGroup from code (pending invite)", "moment", "not pressed yet (ask inviter to invite once more, then press Leave test)" },
 	{ "CREWINVITE", "Crew invite test (InviteUnit from click)", "moment", "not pressed yet (type name in Lab bar box, press Crew invite test)" },

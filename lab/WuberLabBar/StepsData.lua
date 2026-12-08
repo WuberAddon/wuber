@@ -14,6 +14,7 @@ WuberLabBarSteps = {
 		{ k = "s", n = 15, t = "Only with Polestar installed and one to three finished quests in your log, from a fresh game start and WITHOUT opening any Polestar window or hovering items: press \"Polestar check\" once." },
 		{ k = "s", n = 16, t = "Same quests: type /polestar lookup, then press \"Polestar check\" again." },
 		{ k = "s", n = 17, t = "In a fight, press \"Polestar check\" once more. Without Polestar, skip these three steps." },
+		{ k = "s", n = 23, t = "Only with Polestar and a guide running: press Polestar check three times: once after a fresh game start, once after opening Polestar's Lookup window, once in a fight. Say if anything popped up or an error showed." },
 		{ k = "s", n = 18, t = "Needs a second account or a friend to invite you: while in their group, ask them to invite you once more, then press \"Leave test\" and wait. Wuber Lab tries to decline that invite, then leaves the group after five seconds." },
 		{ k = "s", n = 20, t = "Needs your second account online and NOT in your group: type its name in the box and press \"Crew invite test\" once. Look at the second account, then press Yes or No." },
 		{ k = "s", n = 21, t = "Needs a party of three or more with your Warlock, two clickers and someone outside to summon: press \"Group summon facts\", have a party member type 123 in party chat, then summon them. If you can, do it once more inside a dungeon." },
@@ -58,6 +59,7 @@ WuberLabBarSteps = {
 		{ k = "h", t = "Driving: sounds and the first fare" },
 		-- [09]
 		{ k = "s", n = 92, t = "Take two paid rides within ten minutes: a coin sound and the fare line each time, the second a note higher, and \"Run of 2\" on the small console." },
+		{ k = "s", n = 93, t = "On a character that has never been paid as a driver: the first paid ride shows \"First fare!\" once." },
 		{ k = "s", n = 94, t = "Settings, Sounds: set Driver sounds to Off and take one more paid ride: no sound, the fare line still shows." },
 		{ k = "h", t = "Driving: the front door and YOU ARE OPEN" },
 		-- [10]
@@ -68,12 +70,17 @@ WuberLabBarSteps = {
 		-- [11]
 		{ k = "h", t = "The Wuber Helper's list" },
 		-- [13]
+		{ k = "s", n = 131, t = "Needs the Wuber Helper installed and the game started after it: Settings, Driving (Advanced) shows how many names the Helper's list loaded and when." },
+		{ k = "s", n = 132, t = "Let the Helper fetch a newer list, type /reload: the time in Settings changes, and listed drivers who are open show on the Ride tab within a minute." },
 		{ k = "h", t = "Riding: Wuber Eats and Why?" },
 		-- [14]
 		{ k = "s", n = 141, t = "Any character with no drivers open and Wuber Eats on: open Ride home. The \"Why?\" button and the Wuber Eats card do not touch, and every line reads in full." },
 		{ k = "h", t = "Driving: short summon reply" },
 		-- [15]
 		{ k = "s", n = 151, t = "A Warlock driver in Undercity with auto-reply on: from a second character, whisper \"wtb summon undercity\". The reply says you are in Undercity and asks for \"summon UC\". Whisper back \"summon uc\": the request arrives." },
+		{ k = "h", t = "Driving: busy count" },
+		-- [16]
+		{ k = "s", n = 161, t = "On your Warlock with a shift open in a busy city in the evening: open the Drive page. The busy line shows a real count (it can be over 200) and says how many asked for a summon and how many only checked for drivers." },
 		{ k = "h", t = "Behind the scenes: the find log" },
 		-- [18]
 		{ k = "s", n = 181, t = "Any character: /reload, wait two minutes, type /wuber findlog. It lists the drivers heard since the reload with how (channel, whisper, guild, Helper) and when." },
