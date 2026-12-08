@@ -214,19 +214,19 @@ test("guards2 b20 crew 6: Readiness excludes offline crew and offers Crew action
 	local crewItem, openItem
 	for _, item in ipairs(DR.Readiness()) do
 		if tostring(item.text):find("^Crew: ") then crewItem = item end
-		if item.text == CREW_LINE then openItem = item end
+		if item.text == "2 clickers to go" then openItem = item end
 	end
 	ok(crewItem and crewItem.ok == false, "Crew line is not ready when 1 member is offline")
 	eq(crewItem and crewItem.text, "Crew: 1 of 2 in your group - invite them.", "offline member excluded from count")
-	ok(openItem and openItem.ok == false, "CREW_LINE item added as not-ready")
-	eq(openItem and openItem.fix and openItem.fix[1], "Crew", "CREW_LINE fix button label is Crew")
+	ok(openItem and openItem.ok == false, "2 clickers to go item added as not-ready")
+	eq(openItem and openItem.fix and openItem.fix.label, "Invite my crew", "fix button label is Invite my crew")
 
 	T.openDrive(a)
 	a.W.UI.ShowDrive("console")
 	w:advance(0.5)
-	openItem.fix[2]()
+	openItem.fixes[2].run()
 	w:advance(0.5)
-	eq(a.W.Driver.CurrentScreen(), "crew", "CREW_LINE fix navigates to crew screen")
+	eq(a.W.UI.state.tab, "Clickers", "Find clickers navigates to Clickers tab")
 	T.clean(w)
 end)
 

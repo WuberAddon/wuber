@@ -115,7 +115,7 @@ test("find two clickers: Ask my guild sends one guild line per click via WuberSh
 	ok(wz.askGuild and wz.askGuild:IsShown(), "Ask my guild pill is shown when in a guild")
 	ok(sb and sb:IsShown(), "secure WuberShareButton is shown over Ask my guild")
 
-	d:click(sb)
+	d:clickOn(sb)
 	w:advance(0.2)
 	eq(#(w.guildPosts or {}), 1, "one guild line sent on click")
 	W.UI.RefreshNow()
@@ -131,7 +131,7 @@ test("find two clickers: Ask my guild sends one guild line per click via WuberSh
 	w:advance(5)
 	W.UI.RefreshNow()
 	ok(sb:IsShown(), "Ask my guild available again after 10 minutes")
-	d:click(sb)
+	d:clickOn(sb)
 	w:advance(0.2)
 	eq(#(w.guildPosts or {}), 2, "second guild line sent after 10 minutes")
 

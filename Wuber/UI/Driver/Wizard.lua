@@ -439,7 +439,7 @@ local function paintTwo(w, c)
 		w.q2:SetText(W.L["Find two clickers"])
 		w.q2sub:SetText(W.L["Two others in your group click the portal. Invite your crew, ask your guild, or find clickers on the board."])
 		w.adder:Hide()
-		local y = w.top2
+		local y = math.max(w.top2, 34 + (w.q2sub.paraH or 30) + 12)
 		local list = {}
 		if type(W.Clickers) == "table" and type(W.Clickers.AvailList) == "function" then
 			for _, r in ipairs(W.Clickers.AvailList()) do
@@ -469,7 +469,7 @@ local function paintTwo(w, c)
 			w.none:SetPoint("TOPLEFT", c, "TOPLEFT", PAD + 4, -y)
 			w.none:SetText(W.L["No clickers on the board right now."])
 			w.none:Show()
-			y = y + 36
+			y = y + (w.none.paraH or 30) + 12
 		else
 			w.none:Hide()
 		end
