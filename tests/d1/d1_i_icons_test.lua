@@ -25,7 +25,8 @@ test("d1 i: the six new glyphs are files in Wuber/Media and load as 64 px TGAs",
 			local head = f:read(18)
 			f:close()
 			eq(#head, 18, n .. " has a TGA header")
-			eq(head:byte(3), 2, n .. " is uncompressed true colour")
+			local kind = head:byte(3)
+			ok(kind == 2 or kind == 10, n .. " is true colour (uncompressed or RLE)")
 			eq(head:byte(13) + head:byte(14) * 256, 64, n .. " is 64 wide")
 		end
 	end

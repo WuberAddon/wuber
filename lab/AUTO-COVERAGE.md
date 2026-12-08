@@ -97,6 +97,7 @@ To run only the ported rows: `/lab auto <id> <id> ...` (an id or its start), or 
 | float_raid_stopped | PhotoShots.lua (the photo tour) | folded |
 | chat_home | PhotoShots.lua (the photo tour) | folded+unfolded |
 | chat_float | PhotoShots.lua (the photo tour) | folded |
+| minimap_hover | PhotoShots.lua (the photo tour) | folded |
 | tipcard | AutoLayout.lua | folded+unfolded |
 | worldmap_sea | AutoLayout.lua | unfolded |
 | confirm_avg900 | AutoLayout.lua | folded+unfolded |

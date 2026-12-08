@@ -2,7 +2,7 @@
 // build-seeds.js: rewrites the starter list (W.SEEDS in Wuber/Core/Base.lua, between the
 // "-- BEGIN SEEDS" and "-- END SEEDS" lines) from the author's saved variables.
 //
-//   node tools/build-seeds.js [WTF folder] [--core path/to/Core/Base.lua] [--now epoch] [--days 14] [--max 30] [--dry-run]
+//   node tools/build-seeds.js [WTF folder] [--core path/to/Core/Base.lua] [--never file] [--ask file] [--now epoch] [--days 14] [--max 30] [--dry-run]
 //
 // Reads WTF/Account/<account>/SavedVariables/Wuber.lua for every account: the founder
 // directory (WuberDB.directory[key] = { name, lastSeen, dest, ruleset }) and the drivers each
@@ -288,10 +288,30 @@ function records(db) {
   return out;
 }
 
-// { ruleset: [names] } from the files
-function collect(files, opts) {
+function readNameList(file) {
+  if (!file || !fs.existsSync(file)) return [];
+  const out = [];
+  for (const raw of fs.readFileSync(file, 'utf8').split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line || line.startsWith('#')) continue;
+    const parts = line.split('|');
+    const name = parts[0].trim();
+    const ruleset = parts.length > 1 ? parts[1].trim() : '';
+    if (!NAME.test(name)) continue;
+    out.push({ key: keyOf(name), name, ruleset });
+  }
+  return out;
+}
+
+// { lists, neverRemoved, askAdded } from the files + never/ask lists
+function collectDetailed(files, opts) {
   const now = opts.now;
   const since = now - (opts.days || 14) * 86400;
+  const max = opts.max || 30;
+  const neverList = Array.isArray(opts.never) ? opts.never : readNameList(opts.never);
+  const askList = Array.isArray(opts.ask) ? opts.ask : readNameList(opts.ask);
+  const isNever = (key, rs) => neverList.some((e) => e.key === key && (!e.ruleset || e.ruleset === rs));
+
   const newest = new Map();
   for (const f of files) {
     let globals;
@@ -307,17 +327,51 @@ function collect(files, opts) {
     }
   }
   const by = {};
+  const seenInRs = new Map();
+  const neverRemoved = [];
   for (const r of newest.values()) {
     if (r.unlisted || FOUNDERS.has(r.key) || r.at < since || r.at > now + 86400) continue;
     if (!r.ruleset || !/^(EU|US)-[A-Za-z]+$/.test(r.ruleset) || !NAME.test(r.name)) continue;
+    if (isNever(r.key, r.ruleset)) {
+      neverRemoved.push(`${r.name} (${r.ruleset})`);
+      continue;
+    }
     (by[r.ruleset] = by[r.ruleset] || []).push(r);
+    if (!seenInRs.has(r.ruleset)) seenInRs.set(r.ruleset, new Set());
+    seenInRs.get(r.ruleset).add(r.key);
+  }
+  let order = 0;
+  for (const a of askList) {
+    if (!a.ruleset || !/^(EU|US)-[A-Za-z]+$/.test(a.ruleset) || !NAME.test(a.name)) continue;
+    if (FOUNDERS.has(a.key) || isNever(a.key, a.ruleset)) continue;
+    const rec = newest.get(a.key);
+    if (rec && rec.unlisted) continue;
+    if (!seenInRs.has(a.ruleset)) seenInRs.set(a.ruleset, new Set());
+    const set = seenInRs.get(a.ruleset);
+    if (set.has(a.key)) continue;
+    set.add(a.key);
+    (by[a.ruleset] = by[a.ruleset] || []).push({ key: a.key, name: a.name, at: now, ruleset: a.ruleset, asked: true, order: order++ });
   }
   const lists = {};
+  const askAdded = [];
   for (const [rs, list] of Object.entries(by)) {
-    list.sort((a, b) => b.at - a.at || a.key.localeCompare(b.key));
-    lists[rs] = list.slice(0, opts.max || 30).map((r) => r.name);
+    list.sort((a, b) => {
+      if (Boolean(a.asked) !== Boolean(b.asked)) return a.asked ? 1 : -1;
+      if (a.asked) return a.order - b.order;
+      return b.at - a.at || a.key.localeCompare(b.key);
+    });
+    const kept = list.slice(0, max);
+    lists[rs] = kept.map((r) => r.name);
+    for (const r of kept) {
+      if (r.asked) askAdded.push(`${r.name} (${rs})`);
+    }
   }
-  return lists;
+  return { lists, neverRemoved, askAdded };
+}
+
+// { ruleset: [names] } from the files
+function collect(files, opts) {
+  return collectDetailed(files, opts).lists;
 }
 
 function luaString(s) {
@@ -344,32 +398,48 @@ function rewrite(core, lists) {
 }
 
 function main(argv) {
-  const opts = { now: Math.floor(Date.now() / 1000), days: 14, max: 30, core: DEFAULT_CORE, dry: false, wtf: null };
+  const opts = {
+    now: Math.floor(Date.now() / 1000),
+    days: 14,
+    max: 30,
+    core: DEFAULT_CORE,
+    never: null,
+    ask: null,
+    dry: false,
+    wtf: null,
+  };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--core') opts.core = argv[++i];
+    else if (a === '--never') opts.never = argv[++i];
+    else if (a === '--ask') opts.ask = argv[++i];
     else if (a === '--now') opts.now = Number(argv[++i]);
     else if (a === '--days') opts.days = Number(argv[++i]);
     else if (a === '--max') opts.max = Number(argv[++i]);
     else if (a === '--dry-run') opts.dry = true;
     else opts.wtf = a;
   }
-  const files = findFiles(opts.wtf || DEFAULT_WTF);
-  const lists = collect(files, opts);
+  const wtf = opts.wtf || DEFAULT_WTF;
+  if (opts.never == null) opts.never = process.env.WUBER_SEEDS_NEVER || path.join(wtf, 'starter-never.txt');
+  if (opts.ask == null) opts.ask = process.env.WUBER_SEEDS_ASK || path.join(wtf, 'starter-ask.txt');
+  const files = findFiles(wtf);
+  const { lists, neverRemoved, askAdded } = collectDetailed(files, opts);
   const core = fs.readFileSync(opts.core, 'utf8');
   const next = rewrite(core, lists);
   const total = Object.values(lists).reduce((n, l) => n + l.length, 0);
   if (opts.dry) {
     process.stdout.write(next.slice(next.indexOf(BEGIN), next.indexOf(END) + END.length) + '\n');
+    console.log(`never: removed ${neverRemoved.length}${neverRemoved.length ? ' (' + neverRemoved.join(', ') + ')' : ''}`);
+    console.log(`ask: added ${askAdded.length}${askAdded.length ? ' (' + askAdded.join(', ') + ')' : ''}`);
   } else if (next !== core) {
     fs.writeFileSync(opts.core, next);
   }
   console.log(`${files.length} saved variables file(s), ${total} driver(s) in ${Object.keys(lists).length} ruleset(s)` +
     (opts.dry ? ' (dry run)' : (next !== core ? ', Core.lua updated' : ', Core.lua unchanged')));
-  return { files, lists };
+  return { files, lists, neverRemoved, askAdded };
 }
 
-module.exports = { parseLua, records, collect, rewrite, main, BEGIN, END };
+module.exports = { parseLua, records, readNameList, collect, collectDetailed, rewrite, main, BEGIN, END };
 
 if (require.main === module) {
   try {
