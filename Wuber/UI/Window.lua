@@ -990,6 +990,7 @@ local function buildWindow()
 		A.StopPage() -- (design 2, N) no page is left half-way when the window goes
 		if ui.splashing then UI.EndSplash() end
 		if ui.coaching then CoachMod.stopCoachForNow() end
+		CoachMod.stopFrontDoorForNow()
 		if ui.settingsOpen and UI.CloseSettings then W.Safe("settings", UI.CloseSettings, true) end
 		ui.overOptions = nil -- (run 1, a) the next open is on the usual layer
 		local e = screens.home and screens.home.search and screens.home.search.edit

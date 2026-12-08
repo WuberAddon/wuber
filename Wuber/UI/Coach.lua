@@ -352,10 +352,10 @@ end
 
 local function stopFrontDoorForNow()
 	local b = ui.frontDoor
-	if b and b:IsShown() then
-		b.sheet:Close(true)
-		b:Hide()
-	end
+	if not b then return end
+	if b.sheet and b.sheet.open then b.sheet:Close(true) end
+	if b:IsShown() then b:Hide() end
+	ui.frontDoorTried = false
 end
 
 local function maybeFrontDoor()
@@ -401,6 +401,21 @@ local function maybeFrontDoor()
 	b.sheet:Open()
 	b:Show()
 end
+
+W.Listen("MAYOPEN_CLOSED", function()
+	local b = ui.frontDoor
+	if not (b and b:IsShown()) then return end
+	stopFrontDoorForNow()
+	if not ui.frontDoorRetry then
+		ui.frontDoorRetry = true
+		W.After(1, function()
+			UI.WhenMayOpen("frontDoor", function()
+				ui.frontDoorRetry = false
+				maybeFrontDoor()
+			end, { key = "frontDoor", every = 1, max = 600 })
+		end)
+	end
+end)
 
 -- internals other modules use (bound at load by later modules, or called late)
 Mod.maybeCoach = maybeCoach

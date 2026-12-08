@@ -107,7 +107,7 @@ test("ui.look logo: the Confirm radar draws the crest at 74 px, not the portal",
 	T.clean(w)
 end)
 
-test("ui.look logo: the Driver Build welcome draws the whole logo at 132 px, not the portal", function()
+test("ui.look logo: the Driver Build welcome draws the whole logo at 88 px, not the portal", function()
 	local w = T.newWorld()
 	local a = T.driver(w, T.ANITA, { spot = "Undercity" })
 	a.crewRule = true
@@ -119,7 +119,7 @@ test("ui.look logo: the Driver Build welcome draws the whole logo at 132 px, not
 	local v = a.W.Driver.ui.welcome
 	ok(v and v:IsShown(), "setup: the welcome page is up")
 	eq(v.art and mediaName(v.art), "badge", "the welcome's art is the whole logo")
-	eq(v.art and v.art:GetWidth(), 132, "at 132 wide") eq(v.art and v.art:GetHeight(), 132, "and 132 high")
+	eq(v.art and v.art:GetWidth(), 88, "at 88 wide") eq(v.art and v.art:GetHeight(), 88, "and 88 high")
 	noBigPortal(artUnder(v), "welcome")
 	eq(#w.errors, 0, table.concat(w.errors, "\n"))
 	T.clean(w)

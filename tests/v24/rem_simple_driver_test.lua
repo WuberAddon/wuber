@@ -489,7 +489,7 @@ end)
 -- Straight to the console
 ---------------------------------------------------------------------------
 
-test("v24 simple driver: 12 a lone Warlock in Simple skips the welcome page and the setup", function()
+test("v24 simple driver: 12 a lone Warlock in Simple sees the welcome page and What you need", function()
 	local w = T.newWorld()
 	local a = T.driver(w, T.ANITA, { spot = "Undercity", simple = true })
 	T.settle(w)
@@ -499,13 +499,13 @@ test("v24 simple driver: 12 a lone Warlock in Simple skips the welcome page and 
 	ok(W.Char().welcomed ~= true, "no welcomed flag")
 	local wiz0, wel0 = W.Char().wizard, W.Char().welcomed
 	eq(D.CrewCount(), 0, "alone")
-	eq(D.Mode(), "console", "Simple: Mode answers console")
+	eq(D.Mode(), "welcome", "Simple: Mode answers welcome")
 	W.UI.Toggle(true)
 	w:advance(2.5)
 	a:clickText("Drive")
 	w:advance(1)
-	ok(count(a, "Set up driving") == 0, "Simple: no 'Set up driving'")
-	ok(count(a, "Open") > 0, "Simple: the console's Open button shows")
+	ok(count(a, "Set up driving") > 0, "Simple: Set up driving shows on welcome")
+	ok(count(a, "What you need") > 0, "Simple: What you need shows on welcome")
 	eq(W.Char().wizard, wiz0, "nothing written: the wizard flag")
 	eq(W.Char().welcomed, wel0, "nothing written: the welcomed flag")
 	switch(w, a, true)

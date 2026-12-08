@@ -162,3 +162,47 @@ test("front door: Priest clicking No thanks keeps Drive tab hidden in Simple mod
 	eq(wm.tabShown("Drive"), false, "Drive tab remains hidden in Simple mode after No thanks")
 	T.clean(w)
 end)
+
+test("front door: hiding window closes frontDoor sheet and does not block rank >= 5 popups", function()
+	local w = T.newWorld()
+	local r = T.rider(w, T.ANITA, { class = "WARLOCK", simple = true })
+	T.settle(w)
+	local W = r.W
+
+	local card = openFresh(w, r.env, W, true)
+	ok(card and card:IsShown(), "front-door card is shown")
+	eq(card.sheet.open, true, "sheet is open while card is shown")
+
+	W.UI.Toggle(false)
+	w:advance(0.5)
+	eq(card.sheet.open, false, "hiding window closes frontDoor sheet")
+	ok(not card:IsShown(), "hiding window hides frontDoor card")
+	eq(W.UI.MayOpen("news"), true, "rank >= 5 popup (news) is not blocked after window hides")
+	T.clean(w)
+end)
+
+test("front door: MAYOPEN_CLOSED (combat/cinematic) closes frontDoor", function()
+	local w = T.newWorld()
+	local r = T.rider(w, T.ANITA, { class = "WARLOCK", simple = true })
+	T.settle(w)
+	local W = r.W
+
+	local card = openFresh(w, r.env, W, true)
+	ok(card and card:IsShown(), "front-door card is shown")
+	w:enterCombat(r)
+	w:advance(0.1)
+	ok(not card:IsShown(), "combat closes front-door card")
+	eq(card.sheet.open, false, "combat closes front-door sheet")
+	w:leaveCombat(r)
+	w:advance(1.5)
+	ok(card:IsShown(), "front-door card returns after combat")
+
+	-- Also test cinematic
+	r.env.InCinematic = function() return true end
+	W.UI.GameClosed("cinematic")
+	w:advance(0.1)
+	ok(not card:IsShown(), "cinematic closes front-door card")
+	eq(card.sheet.open, false, "cinematic closes front-door sheet")
+	r.env.InCinematic = function() return false end
+	T.clean(w)
+end)
