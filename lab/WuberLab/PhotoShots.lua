@@ -1944,6 +1944,29 @@ L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = { id = "chat_float", side = "driver",
 		if fn(DR.Button, "Place") then DR.Button.Place() end
 		return floated(W)
 	end }
+L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = { id = "minimap_hover", side = "rider", noWin = true,
+	title = "Minimap button: number for usual/watched places, and hover card with best places",
+	run = function(W)
+		homeBase(W, demoDrivers())
+		if fn(W.UI, "IsShown") and W.UI.IsShown() and fn(W.UI, "Toggle") then W.UI.Toggle(false) end
+		if type(W.db) == "table" then
+			local watch = type(W.db.watch) == "table" and W.db.watch or {}
+			shotStub(W.db, "watch", watch)
+			shotStub(watch, "undercity", true)
+		end
+		if fn(W.UI, "RefreshMinimap") then W.UI.RefreshMinimap() end
+		return true
+	end,
+	post = function(W)
+		local b = rawget(_G, "WuberMinimapButton")
+		if type(b) ~= "table" then return "no WuberMinimapButton" end
+		local onEnter = fn(b, "GetScript") and b:GetScript("OnEnter")
+		if type(onEnter) ~= "function" then return "no OnEnter on minimap button" end
+		pcall(onEnter, b)
+		local t = K.tour()
+		if t then t.tip = b end
+		return true
+	end }
 
 -- The Trips tab with the demo rider's rides
 function L.PhotoTrips(W)

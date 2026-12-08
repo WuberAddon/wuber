@@ -125,6 +125,57 @@ function UI.MayPause()
 	return not (type(DR) == "table" and type(DR.Role) == "function" and call(DR.Role) == "helper")
 end
 
+local function isDriving()
+	local DR = W.Drive
+	return type(DR) == "table" and type(DR.IsOpen) == "function" and call(DR.IsOpen) == true
+end
+
+local function placeKey(dest)
+	if type(dest) ~= "string" or dest == "" then return "" end
+	return type(W.PlaceKey) == "function" and W.PlaceKey(dest) or dest:lower()
+end
+
+local function usualPlaceKey()
+	local u = type(W.Usual) == "function" and call(W.Usual) or nil
+	if type(u) == "table" then return placeKey(u.dest) end
+	return ""
+end
+
+local function isWatchedPlace(dest)
+	return type(W.IsWatched) == "function" and call(W.IsWatched, dest) == true
+end
+
+-- Up to two best open places (usual first, then watched, then list order), cheapest driver per place.
+local function bestPlacesLine(list)
+	local uKey = usualPlaceKey()
+	local seen, t1, t2, t3 = {}, {}, {}, {}
+	for _, d in ipairs(list or {}) do
+		if d.state == "open" then
+			local pk = placeKey(d.dest)
+			if pk ~= "" and not seen[pk] then
+				seen[pk] = true
+				local label = W.PlaceLabel(d.dest) .. " " .. W.Money(d.price)
+				if uKey ~= "" and pk == uKey then
+					t1[#t1 + 1] = label
+				elseif isWatchedPlace(d.dest) then
+					t2[#t2 + 1] = label
+				else
+					t3[#t3 + 1] = label
+				end
+			end
+		end
+	end
+	local out = {}
+	for _, group in ipairs({ t1, t2, t3 }) do
+		for _, label in ipairs(group) do
+			out[#out + 1] = label
+			if #out == 2 then return table.concat(out, " · ") end
+		end
+	end
+	if #out == 0 then return nil end
+	return table.concat(out, " · ")
+end
+
 local function buildMinimap()
 	if ui.minimap or type(Minimap) ~= "table" then return end
 	local b = CreateFrame("Button", "WuberMinimapButton", Minimap)
@@ -149,6 +200,12 @@ local function buildMinimap()
 	b.badge = T.Circle(b, 9, "glow", "OVERLAY")
 	b.badge:SetPoint("TOPRIGHT", b, "TOPRIGHT", 0, 0)
 	b.badge:Hide()
+	b.countBg = T.Circle(b, 15, "glow", "ARTWORK", 2)
+	b.countBg:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 2, -2)
+	b.countBg:Hide()
+	b.count = T.Text(b, "caption", "ink", "CENTER", "bold", "OVERLAY")
+	b.count:SetPoint("CENTER", b.countBg, "CENTER", 0, 0)
+	b.count:Hide()
 	b.pulse = A.Pulse(b, { size = 64, colour = "magenta", alpha = 0.8, period = 1.2, rings = 2, start = false })
 
 	safeScript(b, "OnClick", function(self, which)
@@ -198,10 +255,19 @@ local function buildMinimap()
 		local open = 0
 		for _, d in ipairs(list) do if d.state == "open" then open = open + 1 end end
 		lines[#lines + 1] = { W.Plural(open, "%d driver open now", "%d drivers open now"), "white" }
+		local places = bestPlacesLine(list)
+		if places then lines[#lines + 1] = { places, "white" } end
 		local rv = rideView()
 		if rideActive(rv) then lines[#lines + 1] = { W.Lf("Your ride: %s to %s", rv.short, W.PlaceLabel(rv.dest)), "glow" } end
 		local drive = UI.DriveSummary and UI.DriveSummary()
 		if drive then lines[#lines + 1] = { drive, "white" } end
+		if not isDriving() and type(W.IsWarlock) == "function" and call(W.IsWarlock) == true then
+			local BZ = W.BusyZones
+			local s = type(BZ) == "table" and type(BZ.Summary) == "function" and call(BZ.Summary) or nil
+			if type(s) == "table" and N(s.riders) and s.riders >= 1 then
+				lines[#lines + 1] = { W.Plural(s.riders, "%d rider looking for a ride", "%d riders looking for a ride"), "white" }
+			end
+		end
 		if call(W.Advanced) == false then
 			lines[#lines + 1] = W.L["Left-click: open or close. Drag: move."]
 		else
@@ -258,11 +324,25 @@ local function refreshMinimap()
 	if not b then return end
 	hookDriveButton()
 	if not b.dragging then schedulePlace() end
-	local open = false
+	local open, matchCount = false, 0
+	local driving = isDriving()
+	local uKey = not driving and usualPlaceKey() or ""
 	for _, d in ipairs(UI.Drivers()) do
-		if d.state == "open" then open = true break end
+		if d.state == "open" then
+			open = true
+			if not driving then
+				local pk = placeKey(d.dest)
+				if (uKey ~= "" and pk == uKey) or isWatchedPlace(d.dest) then
+					matchCount = matchCount + 1
+				end
+			end
+		end
 	end
 	setShown(b.badge, open)
+	local showCount = (not driving) and matchCount > 0
+	setShown(b.countBg, showCount)
+	setShown(b.count, showCount)
+	if showCount then b.count:SetText(tostring(matchCount)) end
 	local rv = rideView()
 	if rv and rv.portalUp then
 		-- (HUNT-46) the summon's magenta pulse comes back whenever the window is shut
@@ -279,6 +359,8 @@ UI.RefreshMinimap = function() W.Safe("minimap", refreshMinimap) end
 
 W.Listen("DRIVE", schedulePlace)
 W.Listen("FOLD", schedulePlace)
+W.Listen("DRIVERS", UI.RefreshMinimap)
+W.Listen("SETTINGS", UI.RefreshMinimap)
 W.On("PLAYER_REGEN_ENABLED", schedulePlace)
 
 -- internals other modules use (bound at load by later modules, or called late)
