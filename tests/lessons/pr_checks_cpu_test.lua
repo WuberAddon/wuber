@@ -156,7 +156,7 @@ T.test("pr-checks: the fast gate for changed code prints its (fast gate) meaning
 	put(d .. "/tools/x.sh", "# y\n")
 	put(d .. "/tools/quick-check.sh", '#!/bin/bash\necho run >> tests/out/quick-runs.txt\nif [ -r /proc/$$/winpid ]; then read -r w < /proc/$$/winpid; python "$(dirname "$0")/below-normal.py" --show "$w"; else n=$(ps -o ni= -p $$ 2>/dev/null | tr -d " "); if [ -z "$n" ] || [ "$n" -ge 10 ]; then echo below-normal; else echo "nice $n"; fi; fi > tests/out/quick-prio.txt\necho "quick-check: PASS (1 tests)"\nexit 0\n')
 	sh('cd "' .. d .. '" && git add -A && git -c user.name=t -c user.email=t@t commit -qm tools')
-	local out = checks(d, "WUBER_WOW_RUNNING=0 WUBER_CORES=32", "")
+	local out = checks(d, "WUBER_WOW_RUNNING=0 WUBER_CORES=32", "--mode fast")
 	ok(out:find("fast gate for changed code", 1, true), out)
 	ok(out:find("PASS (fast gate)", 1, true), out)
 	ok(out:find("the hosted full suite is the required check", 1, true), out)

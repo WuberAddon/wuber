@@ -11,7 +11,7 @@
 #   push to main or claude/look-260,   quick, suite x12, layout x3, layout-extra, layout-languages x2, all-checks (waits for every job)
 #   workflow_dispatch, nightly         (quick-changed is skipped: it only makes sense for a pull request)
 # Every pull request gets the FULL suite here: hosted runners are free for a public repository and pull requests run side by side,
-# so a branch that only adds tests can skip the local full suite (tools/pr-checks.sh picks its fast gate by itself).
+# so the local gate stays light (tools/pr-checks.sh: check.lua, the changed-file tests, scrub) and these jobs prove the rest.
 #   quick          scrub check + its tests, public-text check of the release files and the PR text, check.lua (which also fails on forbidden calls)   (about 1 minute)
 #   quick-changed  PR scope check (tools/pr-gate-check.py), then tools/quick-check.sh --no-plain for the files the PR changes
 #                  (pull_request only): the selected tests run once, with the surface guard (WUBER_SURFACE=1), one process a core;
@@ -24,7 +24,7 @@
 #   layout-languages (x2)  (text fit gate) the layout check's languages pass split across 2 runners (--languages-only --locales ...: nine languages at 1920x1080@1, each with its
 #                  margin, judged by tests/locale/fit_known.lua); on a pull request only when tools/text-scope.sh says words players see
 #                  changed (Wuber/Theme, UI, Locales, player text in Drive, the gate's own files; else the job passes at once and says so);
-#                  always on main, by hand and nightly. tools/pr-checks.sh runs the same pass locally on the same list.
+#                  always on main, by hand and nightly. tools/pr-checks.sh runs the same pass locally only when asked (--mode fast).
 #   all-checks     merges the failing-test lists; it needs every job
 name: checks
 on:
