@@ -1781,6 +1781,8 @@ L["How Wuber finds drivers: why you might see few or none, and what helps."] = "
 L["Opens a short report to copy. Nothing is sent."] = "Öffnet einen kurzen Bericht zum Kopieren. Es wird nichts gesendet."
 
 -- UI/Bird.lua
+-- L["Can't fly to %s? %s summons there · %s."] = "Can't fly to %s? %s summons there · %s."
+-- L["You have not discovered the flight to %s yet. Click to book a summon instead."] = "You have not discovered the flight to %s yet. Click to book a summon instead."
 L["Book"] = "Buchen"
 L["Book this summon instead of flying. The flight map stays open."] = "Diese Beschwörung statt des Fliegens buchen. Die Flugkarte bleibt offen."
 L["Hide this tip."] = "Diesen Tipp ausblenden."
@@ -1810,6 +1812,8 @@ L["Skip the bird: the flight to %s is %s, so a summon gives under a minute back.
 L["Skip the bird: Wuber does not know the flight from here to %s yet."] = "Lass den Vogel stehen: Wuber kennt den Flug von hier nach %s noch nicht."
 
 -- UI/FlightPins.lua
+-- L["%s · no flight"] = "%s · no flight"
+-- L["No flight discovered here yet."] = "No flight discovered here yet."
 L["%s · summon to %s · %s sec · costing %s"] = "%s · Beschwörung nach %s · %s Sek. · kostet %s"
 L["Flying: about %s min."] = "Fliegen: etwa %s Min."
 L["Flight map prices: off in Settings (Riding, Flight offers)."] = "Preise auf der Flugkarte: aus in den Einstellungen (Mitfahren, Flugangebote)."

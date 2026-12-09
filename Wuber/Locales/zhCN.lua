@@ -1780,6 +1780,8 @@ L["How Wuber finds drivers: why you might see few or none, and what helps."] = "
 L["Opens a short report to copy. Nothing is sent."] = "打开一份可复制的简短报告。不会发送任何内容。"
 
 -- UI/Bird.lua
+-- L["Can't fly to %s? %s summons there · %s."] = "Can't fly to %s? %s summons there · %s."
+-- L["You have not discovered the flight to %s yet. Click to book a summon instead."] = "You have not discovered the flight to %s yet. Click to book a summon instead."
 L["Book"] = "预订"
 L["Book this summon instead of flying. The flight map stays open."] = "预订这次召唤，不再飞行。飞行地图保持打开。"
 L["Hide this tip."] = "隐藏此提示。"
@@ -1809,6 +1811,8 @@ L["Skip the bird: the flight to %s is %s, so a summon gives under a minute back.
 L["Skip the bird: Wuber does not know the flight from here to %s yet."] = "不用坐鸟：Wuber还不知道从这里飞往%s的航程。"
 
 -- UI/FlightPins.lua
+-- L["%s · no flight"] = "%s · no flight"
+-- L["No flight discovered here yet."] = "No flight discovered here yet."
 L["%s · summon to %s · %s sec · costing %s"] = "%s · 召唤到%s · %s秒 · 花费%s"
 L["Flying: about %s min."] = "飞行：约%s分钟。"
 L["Flight map prices: off in Settings (Riding, Flight offers)."] = "飞行地图价格：已在设置（乘车，飞行报价）中关闭。"

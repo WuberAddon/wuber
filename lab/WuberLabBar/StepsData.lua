@@ -37,6 +37,7 @@ WuberLabBarSteps = {
 		-- [05d]
 		{ k = "h", t = "Flights and boats" },
 		-- [06a]
+		{ k = "s", n = 61, t = "Needs a driver open to a place you have NOT discovered by flight. Talk to a flight master: the card says you can't fly there yet and names the driver; the flight map marks that place." },
 		-- [06b]
 		{ k = "h", t = "Book from chat" },
 		-- [07]
