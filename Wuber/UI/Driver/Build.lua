@@ -528,6 +528,33 @@ local function buildSlot(v)
 	end)
 	skip:Hide()
 	v.skip = skip
+
+	-- Part-time clock: small pill in the card's top band (left of Skip)
+	local clock = CreateFrame("Button", nil, hero)
+	clock:SetSize(48, 26)
+	clock:RegisterForClicks("LeftButtonUp")
+	clock:SetPoint("TOPLEFT", hero, "TOPLEFT", 12, -6)
+	clock.fill = T.PillFill(clock, "white", 26, "BACKGROUND", 0)
+	clock.fill:SetColor("white", 0.12)
+	clock.label = T.Text(clock, "sub", "white", "CENTER", "medium")
+	clock.label:SetPoint("LEFT", clock, "LEFT", 8, 0)
+	clock.label:SetPoint("RIGHT", clock, "RIGHT", -8, 0)
+	T.Box(clock.label, clock, { min = 48, pad = 16 })
+	clock.label:SetText("--")
+	safeScript(clock, "OnEnter", function(self) self.fill:SetColor("white", 0.2) end)
+	safeScript(clock, "OnLeave", function(self)
+		local m = D.ShiftMinutes()
+		self.fill:SetColor(m > 0 and "accent" or "white", m > 0 and 0.35 or 0.12)
+	end)
+	T.Press(clock, { fill = clock.fill })
+	safeScript(clock, "OnClick", function() D.CycleShiftMinutes() end)
+	T.Tip(clock, W.L["Part-time clock"], function()
+		local m = D.ShiftMinutes()
+		local Tip = m == 0 and W.L["Open until I close"] or W.Plural(m, "Open for %d minute", "Open for %d minutes")
+		return Tip .. "\n\n" .. W.L["Click to cycle 15, 30, 60 minutes, or until you close. When time is up, Wuber turns on Last ride so waiting riders are still summoned."]
+	end)
+	T.Reserve(clock, { "--", W.Lf("%dm", 15), W.Lf("%dm", 30), W.Lf("%dm", 60) })
+	v.clock = clock
 end
 
 -- (Group Finder, B1) Called only from a button's OnClick that has just taken the driver offline, AFTER the offline call,

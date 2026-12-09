@@ -1780,6 +1780,8 @@ L["How Wuber finds drivers: why you might see few or none, and what helps."] = "
 L["Opens a short report to copy. Nothing is sent."] = "복사할 짧은 보고서를 엽니다. 아무것도 전송되지 않습니다."
 
 -- UI/Bird.lua
+-- L["Can't fly to %s? %s summons there · %s."] = "Can't fly to %s? %s summons there · %s."
+-- L["You have not discovered the flight to %s yet. Click to book a summon instead."] = "You have not discovered the flight to %s yet. Click to book a summon instead."
 L["Book"] = "예약"
 L["Book this summon instead of flying. The flight map stays open."] = "비행하는 대신 이 소환을 예약합니다. 비행 지도는 열린 채로 유지됩니다."
 L["Hide this tip."] = "이 안내 숨기기."
@@ -1809,6 +1811,8 @@ L["Skip the bird: the flight to %s is %s, so a summon gives under a minute back.
 L["Skip the bird: Wuber does not know the flight from here to %s yet."] = "비행 건너뛰기: 여기서 %s행 비행 시간을 Wuber가 아직 모릅니다."
 
 -- UI/FlightPins.lua
+-- L["%s · no flight"] = "%s · no flight"
+-- L["No flight discovered here yet."] = "No flight discovered here yet."
 L["%s · summon to %s · %s sec · costing %s"] = "%s · %s행 소환 · %s초 · 비용 %s"
 L["Flying: about %s min."] = "비행: 약 %s분."
 L["Flight map prices: off in Settings (Riding, Flight offers)."] = "비행 지도 가격: 설정(탑승, 비행 제안)에서 꺼져 있습니다."
@@ -3942,6 +3946,7 @@ L["%s asked for a summon · %s"] = "%s님이 소환을 요청함 · %s"
 L["%s asked for a summon"] = "%s님이 소환을 요청함"
 L["Wuber Helper connected: %d drivers to check on your realm type and faction."] = "Wuber Helper 연결됨: 내 서버 유형 및 진영에서 확인할 기사 %d명."
 L["Wuber list: %d names from the Wuber Helper, loaded %s. Type /reload to load a newer one."] = "Wuber 목록: Wuber Helper에서 %d명 불러옴 (%s). 최신 목록을 불러오려면 /reload를 입력하세요."
+-- L["Wuber list: %d names from the Wuber Helper, checked %s. Type /reload to load a newer one."] = "Wuber list: %d names from the Wuber Helper, checked %s. Type /reload to load a newer one."
 -- 2.6.2 step 10a2
 L["No saved crew members to invite"] = "초대할 저장된 크루원이 없습니다"
 L["All saved crew members are already in your group"] = "저장된 모든 크루원이 이미 파티에 있습니다"
@@ -3990,6 +3995,18 @@ L["Click Open below to start taking riders"] = "아래의 열기를 클릭해 �
 L["click Start below"] = "아래의 시작을 클릭하세요"
 L["click Open below"] = "아래의 열기를 클릭하세요"
 L["Note..."] = "메모..."
+
+
+-- L["%dm"] = "%dm"
+-- L["Part-time clock"] = "Part-time clock"
+-- L["Open until I close"] = "Open until I close"
+-- L["Open for %d minute"] = "Open for %d minute"
+-- L["Open for %d minutes"] = "Open for %d minutes"
+-- L["Click to cycle 15, 30, 60 minutes, or until you close. When time is up, Wuber turns on Last ride so waiting riders are still summoned."] = "Click to cycle 15, 30, 60 minutes, or until you close. When time is up, Wuber turns on Last ride so waiting riders are still summoned."
+-- L["Open for %d more minute"] = "Open for %d more minute"
+-- L["Open for %d more minutes"] = "Open for %d more minutes"
+-- L["Your %d minute is up: finishing the riders waiting."] = "Your %d minute is up: finishing the riders waiting."
+-- L["Your %d minutes are up: finishing the riders waiting."] = "Your %d minutes are up: finishing the riders waiting."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (그곳에 차원문을 클릭할 사람이 아직 부족합니다)."
@@ -4149,6 +4166,8 @@ L["Note..."] = "메모..."
 -- L["tells the price, "] = "가격을 알리는 중, "
 -- L["the summoning spell"] = "소환 주문"
 -- L["would cost "] = "예상 요금 "
+
+
 
 
 end

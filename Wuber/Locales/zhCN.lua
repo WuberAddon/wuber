@@ -1780,6 +1780,8 @@ L["How Wuber finds drivers: why you might see few or none, and what helps."] = "
 L["Opens a short report to copy. Nothing is sent."] = "打开一份可复制的简短报告。不会发送任何内容。"
 
 -- UI/Bird.lua
+-- L["Can't fly to %s? %s summons there · %s."] = "Can't fly to %s? %s summons there · %s."
+-- L["You have not discovered the flight to %s yet. Click to book a summon instead."] = "You have not discovered the flight to %s yet. Click to book a summon instead."
 L["Book"] = "预订"
 L["Book this summon instead of flying. The flight map stays open."] = "预订这次召唤，不再飞行。飞行地图保持打开。"
 L["Hide this tip."] = "隐藏此提示。"
@@ -1809,6 +1811,8 @@ L["Skip the bird: the flight to %s is %s, so a summon gives under a minute back.
 L["Skip the bird: Wuber does not know the flight from here to %s yet."] = "不用坐鸟：Wuber还不知道从这里飞往%s的航程。"
 
 -- UI/FlightPins.lua
+-- L["%s · no flight"] = "%s · no flight"
+-- L["No flight discovered here yet."] = "No flight discovered here yet."
 L["%s · summon to %s · %s sec · costing %s"] = "%s · 召唤到%s · %s秒 · 花费%s"
 L["Flying: about %s min."] = "飞行：约%s分钟。"
 L["Flight map prices: off in Settings (Riding, Flight offers)."] = "飞行地图价格：已在设置（乘车，飞行报价）中关闭。"
@@ -3942,6 +3946,7 @@ L["%s asked for a summon · %s"] = "%s 请求召唤 · %s"
 L["%s asked for a summon"] = "%s 请求召唤"
 L["Wuber Helper connected: %d drivers to check on your realm type and faction."] = "已连接 Wuber Helper：需检查当前服务器类型与阵营的 %d 位司机。"
 L["Wuber list: %d names from the Wuber Helper, loaded %s. Type /reload to load a newer one."] = "Wuber 名单：来自 Wuber Helper 的 %d 个名字，加载于 %s。输入 /reload 加载最新名单。"
+-- L["Wuber list: %d names from the Wuber Helper, checked %s. Type /reload to load a newer one."] = "Wuber list: %d names from the Wuber Helper, checked %s. Type /reload to load a newer one."
 -- 2.6.2 step 10a2
 L["No saved crew members to invite"] = "没有已保存的车队成员可邀请"
 L["All saved crew members are already in your group"] = "所有已保存的车队成员均已在队中"
@@ -3990,6 +3995,18 @@ L["Click Open below to start taking riders"] = "点下方“开放”开始接�
 L["click Start below"] = "点击下方的“开始”"
 L["click Open below"] = "点击下方的“开放”"
 L["Note..."] = "备注..."
+
+
+-- L["%dm"] = "%dm"
+-- L["Part-time clock"] = "Part-time clock"
+-- L["Open until I close"] = "Open until I close"
+-- L["Open for %d minute"] = "Open for %d minute"
+-- L["Open for %d minutes"] = "Open for %d minutes"
+-- L["Click to cycle 15, 30, 60 minutes, or until you close. When time is up, Wuber turns on Last ride so waiting riders are still summoned."] = "Click to cycle 15, 30, 60 minutes, or until you close. When time is up, Wuber turns on Last ride so waiting riders are still summoned."
+-- L["Open for %d more minute"] = "Open for %d more minute"
+-- L["Open for %d more minutes"] = "Open for %d more minutes"
+-- L["Your %d minute is up: finishing the riders waiting."] = "Your %d minute is up: finishing the riders waiting."
+-- L["Your %d minutes are up: finishing the riders waiting."] = "Your %d minutes are up: finishing the riders waiting."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " （那里还没有足够的人来点击传送门）。"
@@ -4149,6 +4166,8 @@ L["Note..."] = "备注..."
 -- L["tells the price, "] = "告知价格，"
 -- L["the summoning spell"] = "召唤法术"
 -- L["would cost "] = "飞到这里本来要花 "
+
+
 
 
 end
