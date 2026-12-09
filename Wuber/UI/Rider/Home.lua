@@ -842,10 +842,11 @@ local function whereMaxCopper()
 	local g = tonumber(W.db and W.db.bookMaxGold)
 	return math.max(1, math.min(20, math.floor(((g and g == g) and g or 10) + 0.5))) * 10000
 end
+local function isOpenBookable(d) return type(d) == "table" and d.state == "open" and (not W.myKey or d.key ~= W.myKey) and not (type(W.IsHidden) == "function" and call(W.IsHidden, d.key)) end
 local function pickWhereTiles(all)
 	local maxC, counts, uCounts, minPrice, order, openTotal = whereMaxCopper(), {}, {}, {}, {}, 0
 	for _, d in ipairs(all or {}) do
-		if d.state == "open" then
+		if isOpenBookable(d) then
 			openTotal = openTotal + 1
 			local dest = S(d.dest)
 			if dest and dest ~= "" and dest ~= "Unknown" then
@@ -880,9 +881,7 @@ local function pickWhereTiles(all)
 end
 
 local function whereText(parent, size, colour, justify, weight, w)
-	local fs = T.Text(parent, size, colour, justify, weight)
-	fs:SetWidth(w); Try(fs, "SetWordWrap", true); Try(fs, "SetMaxLines", 0)
-	return fs
+	local fs = T.Text(parent, size, colour, justify, weight); fs:SetWidth(w); Try(fs, "SetWordWrap", true); Try(fs, "SetMaxLines", 0); return fs
 end
 
 local function buildWhere(s, sheet)
@@ -904,7 +903,7 @@ local function buildWhere(s, sheet)
 		t.sub = whereText(t, "sub", "muted", "LEFT", "regular", tileW - 24); t.sub:SetPoint("TOPLEFT", t.title, "BOTTOMLEFT", 0, -3)
 		T.Press(t, { fill = t.bg })
 		safeScript(t, "OnClick", function(self)
-			if self.somewhere then ui.homeList = true; UI.Refresh(true); if s.search and s.search.edit then s.search.edit:SetFocus() end
+			if self.somewhere then ui.homeList = true; if type(UI.RefreshNow) == "function" then UI.RefreshNow() else UI.Refresh(true) end; if s.search and s.search.edit then s.search.edit:SetFocus() end
 			elseif self.place then ui.wherePlace = self.place; UI.Refresh(true) end
 		end)
 		w.tiles[i] = t
@@ -971,9 +970,12 @@ local function updateWhere(s, all)
 	else
 		local plan = type(W.Booking) == "table" and type(W.Booking.Plan) == "function" and call(W.Booking.Plan, selected, maxC) or nil
 		local lo, hi
-		for _, entry in ipairs(plan and plan.drivers or {}) do
-			local p = N(entry.price) or 0
-			if not lo or p < lo then lo = p end; if not hi or p > hi then hi = p end
+		for _, entry in ipairs(plan and plan.drivers or {}) do local p = N(entry.price) or 0; if not lo or p < lo then lo = p end; if not hi or p > hi then hi = p end end
+		if not lo then
+			for _, d in ipairs(all or {}) do
+				local p = isOpenBookable(d) and samePlace(d.dest, selected) and (N(d.price) or 0) or nil
+				if p and p <= maxC then if not lo or p < lo then lo = p end; if not hi or p > hi then hi = p end end
+			end
 		end
 		local priceText = (lo and hi) and (lo == hi and money(hi) or W.Lf("up to %s", money(hi))) or ""
 		go.title:ClearAllPoints(); go.title:SetPoint("TOP", go, "TOP", 0, -8)
@@ -981,9 +983,7 @@ local function updateWhere(s, all)
 		go:SetHeight(math.max(52, 18 + math.max(T.DrawnSize("body"), math.ceil(N(go.title:GetStringHeight()) or 0)) + math.max(T.DrawnSize("sub"), math.ceil(N(go.sub:GetStringHeight()) or 0))))
 		w.pay1:SetText(W.L["Wuber picks the best open driver."]); w.pay2:SetText(W.Lf("Pay %s by trade when you land. Nothing up front.", priceText))
 		setShown(w.pay1, true); setShown(w.pay2, true)
-		if type(UI.ArmPlaceRequest) == "function" then
-			if W.net and W.net.cantSend then UI.ArmPlaceRequest(nil) else UI.ArmPlaceRequest(go, selected) end
-		end
+		if type(UI.ArmPlaceRequest) == "function" then UI.ArmPlaceRequest((not (W.net and W.net.cantSend)) and go or nil, selected) end
 	end
 end
 
@@ -1175,22 +1175,18 @@ local function buildHome(body)
 		if not hasOM and W.db and ui.openMapHintOn == nil then
 			ui.openMapHintOn = not W.db.openMapHint
 		end
-		local adv = W.Advanced()
-		local bookingOn = type(W.Booking) == "table" and W.Booking.ON == true
-		local showWhere = (not adv) and bookingOn and (not ui.homeList) and (not ui.filter)
-		if showWhere then
+		local adv, bookingOn, raid = W.Advanced(), type(W.Booking) == "table" and W.Booking.ON == true, UI.RaidHere()
+		if (not adv) and bookingOn and (not ui.homeList) and (not ui.filter) and (not raid) then
 			if not s.where then s.where = buildWhere(s, s.sheet) end
 			setShown(s.search, false); setShown(s.chips, false); setShown(s.header, false); setShown(s.count, false)
-			setShown(s.bell, false); setShown(s.clip, false); setShown(s.main, false); setShown(s.back, false)
-			setShown(s.where, true)
+			setShown(s.bell, false); setShown(s.clip, false); setShown(s.main, false); setShown(s.back, false); setShown(s.where, true)
 			updateWhere(s, all)
+			if #all == 0 and s.frame:IsVisible() and not ui.closing and not s.emptyLogged then s.emptyLogged = true; if W.HourLog then W.Safe("hour log", W.HourLog.HomeEmpty) end end
 			return
 		end
 		if s.where and s.where:IsShown() then
 			setShown(s.where, false)
-			if ui.armedPlace and ui.armedPlace.button == s.where.go and type(UI.ArmPlaceRequest) == "function" then
-				UI.ArmPlaceRequest(nil)
-			end
+			if ui.armedPlace and ui.armedPlace.button == s.where.go and type(UI.ArmPlaceRequest) == "function" then UI.ArmPlaceRequest(nil) end
 		end
 		setShown(s.search, true); setShown(s.clip, true); setShown(s.header, true)
 		local showBack = (not adv) and bookingOn
@@ -1227,7 +1223,6 @@ local function buildHome(body)
 		if not f then ud, udest = usualRide() end
 		local u = s.usual
 		-- the raid's free summons first, then "Your usual"
-		local raid = UI.RaidHere()
 		local rc = s.raidCard
 		s.listTop = UI.LIST_PAD
 		-- a heading long enough to wrap takes a second line: what the list shows first stays clear of it (the bell, or with no

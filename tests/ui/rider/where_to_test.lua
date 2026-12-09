@@ -244,3 +244,67 @@ test("ui.rider.where_to: open driver count pluralization for n = 0, 1, 2, 5, 21"
 	setN(21); eq(home.where.count:GetText(), "21 drivers open right now", "n=21")
 	T.clean(w)
 end)
+
+test("ui.rider.where_to: excludes self, non-blank price & real block toast out of combat, synchronous Somewhere else focus", function()
+	local w = T.newWorld()
+	local r = T.rider(w, T.TESTCHAR, { faction = "Horde", spot = "Orgrimmar" })
+	local W = r.W
+	W.Booking.ON = true
+	makeDriver(w, ANA, "Booty Bay", 10000)
+	T.settle(w)
+
+	local home = openSimpleHome(w, r)
+	local wh = home.where
+
+	-- 1. Self-only open driver in UI.Drivers() is excluded (tile grey, count 0)
+	local origDrivers = W.UI.Drivers
+	W.UI.Drivers = function()
+		return { { key = W.myKey, name = r.player.name, dest = "Booty Bay", price = 10000, state = "open" } }
+	end
+	W.UI.RefreshNow()
+	eq(wh.count:GetText(), "No driver is open right now.", "self driver not counted in openTotal")
+	eq(wh.tiles[1].grey, true, "self-only driver does not light up a tile")
+	W.UI.Drivers = origDrivers
+	W.UI.RefreshNow()
+	r:clickOn(wh.tiles[1])
+	W.UI.RefreshNow()
+
+	-- 2. In another group: tile stays priced (non-blank priceText) and clicking Summon me out of combat toasts Leave your group first
+	local origInGroup = W.InGroup
+	W.InGroup = function() return true end
+	W.UI.RefreshNow()
+	W.UI.state.animUntil = 0
+	W.UI.SyncSecure()
+	eq(wh.selectedPlace, "Booty Bay", "Booty Bay selected")
+	eq(wh.go.sub:IsShown(), true, "Summon me sub line shown")
+	ok((wh.go.sub:GetText() or ""):find("1g", 1, true) ~= nil, "in-group Summon me sub still shows price: " .. tostring(wh.go.sub:GetText()))
+	ok((wh.pay2:GetText() or ""):find("Pay 1g by trade", 1, true) ~= nil, "in-group pay2 still shows price: " .. tostring(wh.pay2:GetText()))
+	local toasts = {}
+	local origToast = W.UI.Toast
+	W.UI.Toast = function(msg, kind) toasts[#toasts + 1] = { msg = msg, kind = kind }; return origToast(msg, kind) end
+	r:clickOn(wh.go)
+	eq(toasts[#toasts] and toasts[#toasts].msg, "Leave your group first", "in-group out-of-combat click toasts group block")
+	W.InGroup = origInGroup
+
+	-- 3. Already at place: clicking Summon me out of combat toasts You're already there
+	local origAlreadyAt = W.AlreadyAt
+	W.AlreadyAt = function(p) return p == "Booty Bay" end
+	W.UI.RefreshNow()
+	W.UI.SyncSecure()
+	r:clickOn(wh.go)
+	eq(toasts[#toasts] and toasts[#toasts].msg, "You're already there", "already-at-place out-of-combat click toasts here block")
+	W.AlreadyAt = origAlreadyAt
+	W.UI.Toast = origToast
+
+	-- 4. Clicking Somewhere else shows s.search synchronously BEFORE SetFocus runs
+	local shownAtFocus = nil
+	local origSetFocus = home.search.edit.SetFocus
+	home.search.edit.SetFocus = function(self, ...)
+		shownAtFocus = home.search:IsShown()
+		return origSetFocus(self, ...)
+	end
+	r:clickOn(wh.tiles[4])
+	home.search.edit.SetFocus = origSetFocus
+	eq(shownAtFocus, true, "s.search is already shown when SetFocus runs on Somewhere else click")
+	T.clean(w)
+end)
