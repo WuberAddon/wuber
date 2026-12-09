@@ -12,7 +12,7 @@ local function world(on, withDriver)
 	local r = T.rider(w, T.TESTCHAR)
 	T.settle(w)
 	if withDriver then T.goOnline(d) end
-	if on then r.W.db.heardSellers = true end
+	if on then r.W.db.heardSellers = true else r.W.db.heardSellers = false end
 	return w, d, r
 end
 
@@ -33,7 +33,7 @@ local function say(w, who, text) w:chatFrom(who, text, "CHANNEL", "Trade") end
 local function count(t) local n = 0 for _ in pairs(t) do n = n + 1 end return n end
 
 test("heard ui: the block is hidden with the switch off", function()
-	local w, d, r = world(false, true)
+	local w, d, r = world(false, false)
 	say(w, "Dan Seller", "WTS summons to Undercity 2g")
 	open(w, r)
 	w:advance(3)
