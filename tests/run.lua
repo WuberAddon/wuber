@@ -2251,7 +2251,7 @@ for _, part in ipairs({ "core/registry_test", "core/base_test",
 	"core/flightpaths_test", "core/flighttimes_test", "core/wrapped_test",
 	"net/portal_test", "net/raincheck_test", "net/bounty_test", "net/update_test", "net/grouproute_test", "net/scroll_hop_wire_test", "net/find_without_channel_test", "net/find_log_test", "net/booking_test", "net/for_you_test", "net/heading_layer_test", "net/usual_hours_test",
 	"round8_e",
-	"ui/rider/worldmap_test", "ui/rider/booking_test", "ui/fold_test", "ui/share_test", "ui/rider/wrapped_test", "ui/rider/trips_test", "ui/bird_test", "ui/commands_test",
+	"ui/rider/worldmap_test", "ui/rider/booking_test", "ui/rider/place_page_test", "ui/fold_test", "ui/share_test", "ui/rider/wrapped_test", "ui/rider/trips_test", "ui/bird_test", "ui/commands_test",
 	"ui/bug_test", "ui/window_test", "ui/alpha_test",
 	"ui/settings/find_test", "ui/settings/pages_test", "ui/settings/panel_test", "ui/settings/rows_test", "ui/settings/scroll_rows_test", "ui/phone_test", "ui/phone_shadow_test", "ui/moments_test", "ui/driver/messages_test", "ui/driver/scroll_blocked_test", "ui/driver/scroll_banners_test", "ui/rider/scroll_hop_card_test",
 	"drive/danger_test", "drive/plan_test", "drive/kitchen_test", "drive/cut_test", "drive/raincheck_test", "drive/earnings_try_test", "drive/book_test", "drive/raid_test", "drive/queue_test", "drive/fix337_tp_as_summon_test", "drive/public_mine_test", "drive/short_summon_reply_test",
@@ -2321,7 +2321,7 @@ do
 end
 
 -- Round 15 (agent E): the forbidden list, the taint.log reader and the release checklist (tests/tools/)
-for _, part in ipairs({ "tools/forbidden_test", "tools/taint_test", "tools/known_bugs_check_test", "tools/checklist_test", "tools/shard_test", "tools/known_test", "tools/sweep_known_test", "tools/sweep_own_repro_test", "tools/transcript_test", "tools/lint_test", "layout/engine_test", "r24_c_layout", "r25_b_tipsettings", "r25_g_layout", "r26_b_helptip", "r26_e_layout_world", "r13_d4c_scenes", "j2935_a_pay_trade" }) do
+for _, part in ipairs({ "tools/forbidden_test", "tools/taint_test", "tools/known_bugs_check_test", "tools/checklist_test", "tools/shard_test", "tools/known_test", "tools/sweep_known_test", "tools/sweep_own_repro_test", "tools/transcript_test", "tools/lint_test", "tools/perf_own_test", "layout/engine_test", "r24_c_layout", "r25_b_tipsettings", "r25_g_layout", "r26_b_helptip", "r26_e_layout_world", "r13_d4c_scenes", "j2935_a_pay_trade" }) do
 	local chunk = loadfile(dir .. "/" .. part .. ".lua")
 	if chunk then
 		chunk({ H = H, test = test, runOne = runOne, eq = eq, ok = ok, list = list, newWorld = newWorld, rider = rider,

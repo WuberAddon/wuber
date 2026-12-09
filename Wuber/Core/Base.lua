@@ -394,6 +394,7 @@ W.DEFAULTS = {
 	fx = "full",            -- effects: "full", "light" or "off"
 	plates = true,          -- crowns and badges over heads (nameplates)
 	timeValue = 100000,     -- "My time is worth": copper per hour (10g/h; slider 1g..100g)
+	bookMaxGold = 10,       -- "Most I'll pay for a one-tap ride": gold (1g..20g, default 10g)
 	favs = {},              -- favourite drivers: favs[driverKey] = true (W.ToggleFav)
 	watch = {},             -- "tell me when a driver to X comes online": watch[destKey] = true
 	hidden = {},            -- hidden drivers: hidden[driverKey] = true (W.HideDriver)
@@ -419,7 +420,7 @@ W.DEFAULTS = {
 	reduceMotion = false,   -- "Reduce motion": pages and sheets fade in place, nothing travels (T.ReduceMotion)
 	advanced = nil,         -- Simple or Advanced (W.Advanced): W.InitDB makes it false the first time; never filled from here
 	groupShare = true,      -- "Share drivers with my guild and group" (Net.GroupRoute): on, a hidden Q or K asks the guild and group about drivers; off, none sent or answered
-	heardSellers = false,   -- the "Heard in chat" block (Net.Heard): off by default; on, sellers heard in public chat are listed for a few minutes (never as drivers)
+	heardSellers = true,    -- the "Heard in chat" block (Net.Heard): on by default; sellers heard in public chat are listed when no Wuber driver is open (never as drivers)
 	groupFinder = false,    -- the Group Finder preview (draft, Net.GroupFinder): off by default; on, Wuber may search and delist from clicks
 	simpleNote = nil,       -- true while a player whose saved data is older than Simple mode has not been told yet
 	showNotes = true,       -- "Show my notes on players" (Net.Notes): marks and lines from the player's own private notes; they never leave the PC
@@ -533,6 +534,9 @@ function W.InitDB()
 	local tv = tonumber(db.timeValue)
 	if not tv or tv ~= tv then tv = 100000 end
 	db.timeValue = math.max(10000, math.min(1000000, math.floor(tv + 0.5)))
+	local bg = tonumber(db.bookMaxGold)
+	if not bg or bg ~= bg then bg = 10 end
+	db.bookMaxGold = math.max(1, math.min(20, math.floor(bg + 0.5)))
 	W.db = db
 	-- first load with this version: lifetime totals from the saved trips, and the
 	-- milestones those trips already earned, marked without any celebration
@@ -558,6 +562,11 @@ function W.InitDB()
 	if db.milestonesRepaired ~= "2.6.1" then
 		if had260 then repairMilestoneStamps(db) end
 		db.milestonesRepaired = "2.6.1"
+	end
+	-- (2.6.3) "Heard in chat" sellers shown by default when no Wuber driver is open: switch on once for everyone.
+	if db.heardSellersFor ~= "2.6.3" then
+		db.heardSellersFor = "2.6.3"
+		db.heardSellers = true
 	end
 	return db
 end

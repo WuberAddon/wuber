@@ -49,6 +49,10 @@ local PROBES = {
 		get = function(W) return W.db.timeValue or 100000 end,
 		shown = function(ctl) return ctl.value end,
 		label = function(ctl) return ctl.label:GetText() end },
+	{ key = "bookMaxGold", sec = "riding", adv = false, kind = "slider", alt = 15,
+		get = function(W) return W.db.bookMaxGold or 10 end,
+		shown = function(ctl) return ctl.value end,
+		label = function(ctl) return ctl.label:GetText() end },
 
 	-- Driving (Simple)
 	{ key = "drive.autoInvite", sec = "driving", adv = false, kind = "toggle",
