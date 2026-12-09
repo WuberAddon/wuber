@@ -72,7 +72,7 @@ test("rode with them: ruRU 21 shows 21 (not once) and koKR/zhCN 1 shows once (no
 
 		W.db.totals.drivers[bob] = { name = T.BOB, n = 1 }
 		local text1 = P.TooltipLine(bob)
-		ok(text1 and text1:find("\nYou rode with them once", 1, true), loc .. " rode=1 shows once, got: " .. tostring(text1))
+		ok(text1 and text1:find("\n" .. W.L["You rode with them once"], 1, true), loc .. " rode=1 shows once, got: " .. tostring(text1))
 		ok(text1 and not text1:find("1 times", 1, true), loc .. " rode=1 does not show '1 times', got: " .. tostring(text1))
 
 		W.db.totals.drivers[bob] = { name = T.BOB, n = 21 }

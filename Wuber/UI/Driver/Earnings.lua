@@ -1205,10 +1205,24 @@ function D.BuildHeatmap(parent, w)
 	local hollowText = W.L["Hollow: riders asked while closed."]
 	hm.hollow:SetWidth(hollowW)
 	hm.hollow:SetText(hollowText)
+	local lineH = T.DrawnSize("caption") + T.Spacing("caption")
 	local hmore = 0
+	local function isTruncated(fs) return type(fs.IsTruncated) == "function" and call(fs.IsTruncated, fs) == true end
 	if math.max(T.MeasureText(hollowText, "caption", "regular"), N((T.FitWidth(hm.hollow, hollowText))) or 0) * 1.15 > hollowW then
 		D.WrapLines(hm.hollow, 2)
-		hmore = T.DrawnSize("caption") + T.Spacing("caption")
+		hmore = lineH
+		if isTruncated(hm.hollow) then
+			hm.hollow:ClearAllPoints()
+			hm.hollow:SetPoint("BOTTOMLEFT", hm, "BOTTOMLEFT", 14, 12 + 16 + 4)
+			hm.hollow:SetWidth(w - 28)
+			D.WrapLines(hm.hollow, 2)
+			while (N(hm.hollow.wuberLines) or 2) < 4 and isTruncated(hm.hollow) do
+				D.WrapLines(hm.hollow, (N(hm.hollow.wuberLines) or 2) + 1)
+			end
+			local numLines = type(hm.hollow.GetNumLines) == "function" and N((call(hm.hollow.GetNumLines, hm.hollow)))
+			local lines = math.max(1, numLines or (N(hm.hollow.wuberLines) or 2))
+			hmore = 20 + (lines - 1) * lineH
+		end
 	end
 	hm.baseH = gy + 18 + 28 + 14 + 18 + hmore
 	hm:SetHeight(hm.baseH)
