@@ -48,6 +48,7 @@ WuberLabBarSteps = {
 		{ k = "h", t = "Simple first steps" },
 		-- [11a]
 		-- [11b]
+		{ k = "s", n = 112, t = "On a Warlock in Simple mode, alone: open the Drive tab twice (close Wuber in between). Both times the card says what it takes and offers to find two clickers; no Closed screen whose Open says no." },
 		-- [11c]
 		{ k = "h", t = "Driver tools" },
 		-- [14a]
