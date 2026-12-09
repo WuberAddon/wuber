@@ -1334,7 +1334,7 @@ L["value gold hour price fare cost money worth"] = "valeur or heure prix tarif c
 L["Auto-accept my driver's invite"] = "Accepter auto l'invitation de mon chauffeur"
 L["invite group party join accept"] = "invitation groupe rejoindre accepter invite party"
 L["group party leave quit"] = "groupe quitter party leave"
-L["Show sellers heard in chat (preview)"] = "Afficher les vendeurs entendus dans le chat (aperçu)"
+-- L["Show sellers heard in chat"] = "Show sellers heard in chat"
 L["heard chat sellers selling summon trade public warlock list whisper"] = "entendu chat vendeurs vente invocation échange public démoniste liste chuchot"
 L["Share drivers with my guild and group"] = "Partager les chauffeurs avec ma guilde et mon groupe"
 L["share guild group party raid drivers hidden messages ask friends"] = "partager guilde groupe raid chauffeurs cachés messages demander amis"
@@ -3996,6 +3996,18 @@ L["click Start below"] = "cliquez sur Démarrer ci-dessous"
 L["click Open below"] = "cliquez sur Ouvrir ci-dessous"
 L["Note..."] = "Note..."
 
+
+-- L["%dm"] = "%dm"
+-- L["Part-time clock"] = "Part-time clock"
+-- L["Open until I close"] = "Open until I close"
+-- L["Open for %d minute"] = "Open for %d minute"
+-- L["Open for %d minutes"] = "Open for %d minutes"
+-- L["Click to cycle 15, 30, 60 minutes, or until you close. When time is up, Wuber turns on Last ride so waiting riders are still summoned."] = "Click to cycle 15, 30, 60 minutes, or until you close. When time is up, Wuber turns on Last ride so waiting riders are still summoned."
+-- L["Open for %d more minute"] = "Open for %d more minute"
+-- L["Open for %d more minutes"] = "Open for %d more minutes"
+-- L["Your %d minute is up: finishing the riders waiting."] = "Your %d minute is up: finishing the riders waiting."
+-- L["Your %d minutes are up: finishing the riders waiting."] = "Your %d minutes are up: finishing the riders waiting."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (pas encore assez de monde là-bas pour cliquer sur le portail)."
 -- L[" (where you stand)"] = " (là où vous êtes)"
@@ -4154,6 +4166,8 @@ L["Note..."] = "Note..."
 -- L["tells the price, "] = "annonce le prix, "
 -- L["the summoning spell"] = "le sort d'invocation"
 -- L["would cost "] = "coûterait "
+
+
 
 
 end

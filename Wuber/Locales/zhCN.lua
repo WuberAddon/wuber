@@ -1334,7 +1334,7 @@ L["value gold hour price fare cost money worth"] = "价值 value gold hour price
 L["Auto-accept my driver's invite"] = "自动接受我的司机的邀请"
 L["invite group party join accept"] = "邀请 小队 加入 接受 invite group party join accept"
 L["group party leave quit"] = "小队 离开 退出 group party leave quit"
-L["Show sellers heard in chat (preview)"] = "显示聊天中听到的卖家（预览）"
+-- L["Show sellers heard in chat"] = "Show sellers heard in chat"
 L["heard chat sellers selling summon trade public warlock list whisper"] = "聊天 卖家 出售 召唤 交易 公共 术士 列表 密语 heard chat sellers selling summon trade public warlock list whisper"
 L["Share drivers with my guild and group"] = "与我的公会和小队分享司机"
 L["share guild group party raid drivers hidden messages ask friends"] = "分享 公会 小队 团队 司机 隐藏 消息 询问 朋友 share guild group drivers"
@@ -3996,6 +3996,18 @@ L["click Start below"] = "点击下方的“开始”"
 L["click Open below"] = "点击下方的“开放”"
 L["Note..."] = "备注..."
 
+
+-- L["%dm"] = "%dm"
+-- L["Part-time clock"] = "Part-time clock"
+-- L["Open until I close"] = "Open until I close"
+-- L["Open for %d minute"] = "Open for %d minute"
+-- L["Open for %d minutes"] = "Open for %d minutes"
+-- L["Click to cycle 15, 30, 60 minutes, or until you close. When time is up, Wuber turns on Last ride so waiting riders are still summoned."] = "Click to cycle 15, 30, 60 minutes, or until you close. When time is up, Wuber turns on Last ride so waiting riders are still summoned."
+-- L["Open for %d more minute"] = "Open for %d more minute"
+-- L["Open for %d more minutes"] = "Open for %d more minutes"
+-- L["Your %d minute is up: finishing the riders waiting."] = "Your %d minute is up: finishing the riders waiting."
+-- L["Your %d minutes are up: finishing the riders waiting."] = "Your %d minutes are up: finishing the riders waiting."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " （那里还没有足够的人来点击传送门）。"
 -- L[" (where you stand)"] = " （你所站的位置）"
@@ -4154,6 +4166,8 @@ L["Note..."] = "备注..."
 -- L["tells the price, "] = "告知价格，"
 -- L["the summoning spell"] = "召唤法术"
 -- L["would cost "] = "飞到这里本来要花 "
+
+
 
 
 end

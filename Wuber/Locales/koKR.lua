@@ -1334,7 +1334,7 @@ L["value gold hour price fare cost money worth"] = "가치 골드 시간 가격 
 L["Auto-accept my driver's invite"] = "기사의 초대 자동 수락"
 L["invite group party join accept"] = "초대 파티 합류 수락 invite"
 L["group party leave quit"] = "파티 나가기 탈퇴 group"
-L["Show sellers heard in chat (preview)"] = "채팅에서 확인된 판매자 표시 (미리보기)"
+-- L["Show sellers heard in chat"] = "Show sellers heard in chat"
 L["heard chat sellers selling summon trade public warlock list whisper"] = "채팅 판매자 판매 소환 거래 공개 흑마법사 목록 귓속말"
 L["Share drivers with my guild and group"] = "내 길드와 파티에 기사 공유"
 L["share guild group party raid drivers hidden messages ask friends"] = "공유 길드 파티 공격대 기사 숨겨진 메시지 묻기 친구 share guild group drivers"
@@ -3996,6 +3996,18 @@ L["click Start below"] = "아래의 시작을 클릭하세요"
 L["click Open below"] = "아래의 열기를 클릭하세요"
 L["Note..."] = "메모..."
 
+
+-- L["%dm"] = "%dm"
+-- L["Part-time clock"] = "Part-time clock"
+-- L["Open until I close"] = "Open until I close"
+-- L["Open for %d minute"] = "Open for %d minute"
+-- L["Open for %d minutes"] = "Open for %d minutes"
+-- L["Click to cycle 15, 30, 60 minutes, or until you close. When time is up, Wuber turns on Last ride so waiting riders are still summoned."] = "Click to cycle 15, 30, 60 minutes, or until you close. When time is up, Wuber turns on Last ride so waiting riders are still summoned."
+-- L["Open for %d more minute"] = "Open for %d more minute"
+-- L["Open for %d more minutes"] = "Open for %d more minutes"
+-- L["Your %d minute is up: finishing the riders waiting."] = "Your %d minute is up: finishing the riders waiting."
+-- L["Your %d minutes are up: finishing the riders waiting."] = "Your %d minutes are up: finishing the riders waiting."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (그곳에 차원문을 클릭할 사람이 아직 부족합니다)."
 -- L[" (where you stand)"] = " (지금 서 있는 곳)"
@@ -4154,6 +4166,8 @@ L["Note..."] = "메모..."
 -- L["tells the price, "] = "가격을 알리는 중, "
 -- L["the summoning spell"] = "소환 주문"
 -- L["would cost "] = "예상 요금 "
+
+
 
 
 end

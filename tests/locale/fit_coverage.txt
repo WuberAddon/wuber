@@ -478,7 +478,7 @@ drawn	Show drivers' notes
 drawn	Show me
 drawn	Show my week
 drawn	Show ride passphrase
-drawn	Show sellers heard in chat (preview)
+drawn	Show sellers heard in chat
 drawn	Shown on the end-of-shift card.
 drawn	Skip
 drawn	Skip for now

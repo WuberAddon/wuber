@@ -1334,7 +1334,7 @@ L["value gold hour price fare cost money worth"] = "價值 金幣 每小時 價�
 L["Auto-accept my driver's invite"] = "自動接受司機的邀請"
 L["invite group party join accept"] = "邀請 小隊 隊伍 加入 接受 invite"
 L["group party leave quit"] = "小隊 隊伍 離開 退出"
-L["Show sellers heard in chat (preview)"] = "顯示聊天中聽到的賣家（預覽）"
+-- L["Show sellers heard in chat"] = "Show sellers heard in chat"
 L["heard chat sellers selling summon trade public warlock list whisper"] = "聽到 聊天 賣家 販售 召喚 交易 公開 術士 名單 密語"
 L["Share drivers with my guild and group"] = "與我的公會和隊伍分享司機"
 L["share guild group party raid drivers hidden messages ask friends"] = "分享 公會 隊伍 團隊 司機 隱藏 訊息 詢問 朋友"
@@ -3996,6 +3996,18 @@ L["click Start below"] = "點下方「開始」"
 L["click Open below"] = "點下方「開放」"
 L["Note..."] = "備註..."
 
+
+-- L["%dm"] = "%dm"
+-- L["Part-time clock"] = "Part-time clock"
+-- L["Open until I close"] = "Open until I close"
+-- L["Open for %d minute"] = "Open for %d minute"
+-- L["Open for %d minutes"] = "Open for %d minutes"
+-- L["Click to cycle 15, 30, 60 minutes, or until you close. When time is up, Wuber turns on Last ride so waiting riders are still summoned."] = "Click to cycle 15, 30, 60 minutes, or until you close. When time is up, Wuber turns on Last ride so waiting riders are still summoned."
+-- L["Open for %d more minute"] = "Open for %d more minute"
+-- L["Open for %d more minutes"] = "Open for %d more minutes"
+-- L["Your %d minute is up: finishing the riders waiting."] = "Your %d minute is up: finishing the riders waiting."
+-- L["Your %d minutes are up: finishing the riders waiting."] = "Your %d minutes are up: finishing the riders waiting."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " （那裡的人還不夠點擊傳送門）。"
 -- L[" (where you stand)"] = " （你所在位置）"
@@ -4154,6 +4166,8 @@ L["Note..."] = "備註..."
 -- L["tells the price, "] = "告知價格，"
 -- L["the summoning spell"] = "召喚法術"
 -- L["would cost "] = "需花費 "
+
+
 
 
 end

@@ -15,7 +15,7 @@ local KEYS = {
 	"Wuber %s · summons on demand · no website, no server.\n/wuber opens this app.",
 	"All %d checks passed. Your game runs Wuber fully.", "%d passed, %d not working (Wuber works around them)",
 	"%d setting reset.", "%d settings reset.",
-	"Show sellers heard in chat (preview)", "Settings", "Riding",
+	"Show sellers heard in chat", "Settings", "Riding",
 	-- Find
 	"Map pins %s · minimap %s", "Size %d%%", "Size %d%% · wide pages %s", "matches: %s",
 	-- Pages
@@ -113,7 +113,7 @@ test("locale k settings: the search finds a row by the words of the client's lan
 	local st, Rows, Find = openSettings(r, w)
 	local list = Find.match("verkaeufer")
 	ok(#list >= 1, "the German search words find a row")
-	eq(list[1].label, "[de] Show sellers heard in chat (preview)", "the row is shown under its translated name")
+	eq(list[1].label, "[de] Show sellers heard in chat", "the row is shown under its translated name")
 	eq(Find.why({ "preis" }), "[de] matches: preis", "the grey line under a match")
 	T.clean(w)
 end)
