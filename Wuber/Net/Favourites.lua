@@ -40,7 +40,7 @@ NETK.FAV_GAP = 7200 -- (2.6.0) a favourite online: at most once per driver every
 NETK.WATCH_QUIET = 900 -- (2.6.3) a watched place stays quiet until empty for 15 minutes
 NETK.WATCH_TTL = 86400 -- (2.6.3) a watch ends after 24 hours
 local pendingFav, pendingWatch = {}, {}
-local watchRung, watchEmptyAt = {}, {}
+local watchRung, watchEmptyAt, watchEligible = {}, {}, {}
 local toastTimer, toastCombat = false, false
 
 local function db() return W.db or W.InitDB() end
@@ -187,7 +187,6 @@ local function flushToasts()
 			and checkWatchExpiry(wk, true) and (num(d.price) or 0) <= cap and not watchRung[wk]
 			and W.WatchKey(d.dest) == wk and not recent(what) then
 			hits[#hits + 1] = d
-			d0.toastAt[what] = stamp
 		end
 	end
 	pendingWatch = {}
@@ -207,9 +206,24 @@ local function flushToasts()
 		local function fireHits() -- the toast is dropped in combat: hold this one until it ends
 			W.AfterCombat(function()
 				if not watchToastsOn() then return end
+				if not checkWatchExpiry(wk, true) or watchRung[wk] then return end
+				local curCap = maxWatchCopper()
+				local live = {}
+				for _, d in ipairs(g) do
+					local cur = W.drivers[d.key]
+					if cur and cur.state == "open" and not W.IsHidden(d.key)
+						and W.WatchKey(cur.dest) == wk and (num(cur.price) or 0) <= curCap then
+						live[#live + 1] = cur
+					end
+				end
+				if #live == 0 then return end
+				table.sort(live, byPrice)
+				local t = clock()
+				local d1 = db()
+				for _, d in ipairs(live) do d1.toastAt["watch:" .. wk .. ":" .. d.key] = t end
 				watchRung[wk] = true
 				watchEmptyAt[wk] = nil
-				W.Fire("WATCH_HIT", g[1], #g, g)
+				W.Fire("WATCH_HIT", live[1], #live, live)
 			end)
 		end
 		local delay = (i - 1 + (#favs > 0 and 1 or 0)) * 6
@@ -220,7 +234,10 @@ end
 -- Called for every beacon heard (after the driver list changed). was: the driver's state,
 -- dest and whether it was listed before this beacon (nil: not known).
 BeaconsMod.noteOnline = function(d, was)
-	if d.state ~= "open" then return end
+	if d.state ~= "open" then
+		watchEligible[d.key] = nil
+		return
+	end
 	local d0 = db()
 	local queued = false
 	local wasOnline = was and was.listed and was.state ~= "paused"
@@ -229,7 +246,11 @@ BeaconsMod.noteOnline = function(d, was)
 		queued = true
 	end
 	local wk = W.WatchKey(d.dest)
-	if wk ~= "" and checkWatchExpiry(wk, true) and (num(d.price) or 0) <= maxWatchCopper() then
+	local eligible = wk ~= "" and (num(d.price) or 0) <= maxWatchCopper()
+	local wasEligible = was and was.listed and was.state == "open"
+		and W.WatchKey(was.dest) == wk and watchEligible[d.key] == wk
+	if eligible then watchEligible[d.key] = wk else watchEligible[d.key] = nil end
+	if eligible and checkWatchExpiry(wk, true) then
 		if watchRung[wk] then
 			local emptyAt = watchEmptyAt[wk]
 			if emptyAt and clock() - emptyAt >= NETK.WATCH_QUIET then
@@ -239,8 +260,7 @@ BeaconsMod.noteOnline = function(d, was)
 				watchEmptyAt[wk] = nil
 			end
 		end
-		local wasThere = was and was.listed and was.state == "open" and W.WatchKey(was.dest) == wk
-		if not wasThere and not watchRung[wk] and not hasOpenAt(wk, d.key) then
+		if not wasEligible and not watchRung[wk] and not hasOpenAt(wk, d.key) then
 			pendingWatch[d.key] = wk
 			queued = true
 		end
@@ -319,7 +339,7 @@ function W.HideDriver(key, on)
 			W.hiddenDrivers[key] = d
 			W.drivers[key] = nil
 		end
-		pendingFav[key], pendingWatch[key] = nil, nil
+		pendingFav[key], pendingWatch[key], watchEligible[key] = nil, nil, nil
 	else
 		local d = W.hiddenDrivers[key]
 		W.hiddenDrivers[key] = nil
