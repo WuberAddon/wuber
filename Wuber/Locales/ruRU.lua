@@ -4115,6 +4115,8 @@ L["Note..."] = "Заметка..."
 -- L["plural few: Open for %d more minutes"] = "Open for %d more minutes"
 -- L["plural few: Your %d minutes are up: finishing the riders waiting."] = "Your %d minutes are up: finishing the riders waiting."
 
+-- L["Wuber: %s summons to %s · %s"] = "Wuber: %s summons to %s · %s"
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (там пока недостаточно людей, чтобы кликнуть по порталу)."
 -- L[" (where you stand)"] = " (где вы стоите)"
