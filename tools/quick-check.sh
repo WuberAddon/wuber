@@ -1,6 +1,8 @@
 #!/bin/bash
 # The quick check the lead (and a group) runs after a change or a merge. Job 2690 (23 Nov 2026): it checks what the change TOUCHES.
-# Usage: bash tools/quick-check.sh [repo or worktree] [--since <ref>] [--layout] [--build-map] [--list] [--no-ratchet]
+# Usage: bash tools/quick-check.sh [repo or worktree] [--since <ref>] [--layout] [--build-map] [--list] [--no-ratchet] [--no-map]
+#   --no-map       leave the coverage map and the cheap whole-repo tests out: only the changed test files and the test files written
+#                  for or naming a changed file (the light gate of tools/pr-checks.sh; the hosted suite runs the rest).
 #   --since <ref>  the diff base (default QC_BASE, else HEAD~1: after a merge, everything the merge brought in);
 #                  the working tree and untracked files count too.
 #   --layout       also the layout sweep of only the screens the changed files draw (tools/layout-check.lua --quick --files);
@@ -38,7 +40,7 @@
 # Prints ONE last line: "quick-check: PASS (<n> tests, <f> changed files, <s> s)" or "quick-check: FAIL: <what failed>"; exit 0 / 1.
 # NOT the finish: the finish stage, the gauntlet, fresh-suite and every judged run stay the full suite and the full layout sweep.
 # It does not run map.lua --check (ARCHITECTURE.md may be stale in a round) and writes no transcript.
-dir=""; since="${QC_BASE:-}"; layout=0; build=0; list=0; surface="${QC_SURFACE:-auto}"; ratchet=1; plain="${QC_PLAIN:-1}"
+dir=""; since="${QC_BASE:-}"; layout=0; build=0; list=0; surface="${QC_SURFACE:-auto}"; ratchet=1; plain="${QC_PLAIN:-1}"; usemap=1
 gates="${QC_GATES:-}"; [ -n "$gates" ] || { [ "${GITHUB_ACTIONS:-}" = true ] && gates=all || gates=scoped; }
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -49,6 +51,7 @@ while [ $# -gt 0 ]; do
     --surface) surface=1 ;;
     --no-surface) surface=0 ;;
     --no-ratchet) ratchet=0 ;;
+    --no-map) usemap=0 ;;
     --no-plain) plain=0 ;;
     --all-gates) gates=all ;;
     *) dir="$1" ;;
@@ -102,7 +105,7 @@ fi
 
 MAP=""
 for c in "${QC_MAP:-}" "tests/out/coverage-map.txt" "$CACHE/coverage-map.txt"; do
-  [ -n "$c" ] && [ -f "$c" ] && { MAP="$c"; break; }
+  [ "$usemap" = 1 ] && [ -n "$c" ] && [ -f "$c" ] && { MAP="$c"; break; }
 done
 
 ALWAYS=( "every TOC file exists and parses" "tests/lib/files.lua accounts for every Wuber TOC file" "HAVE_UI is true:"
@@ -139,6 +142,8 @@ if [ -n "$MAP" ]; then
     cmds+=("timeout $((300 + 4 * est)) \"$LUA\" tests/run.lua --names=$nf > $tmp/n$i.out 2>&1"); labels+=("tests chunk $i")
     chunklist+=("chunk $i: $(grep -c . "$nf") tests, about $est s, limit $((300 + 4 * est)) s")
   done
+elif [ "$usemap" = 0 ]; then
+  notes+=("--no-map: only the tests of the changed files; the hosted suite runs the rest")
 else
   notes+=("no coverage map: file-name map only (bash tools/quick-check.sh --build-map builds it)")
   for k in "${!ALWAYS[@]}"; do

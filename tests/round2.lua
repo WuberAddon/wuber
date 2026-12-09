@@ -1874,7 +1874,7 @@ test("Confirm: the savings pill \"N min faster\"; \"worth about\" only when it b
 	settle(w)
 	goOnline(d)
 	openConfirm(r, "anita lift")
-	ok(#r:findText("%d+ min faster") > 0, "time saved (" .. texts(r) .. ")")
+	ok(#r:findText("Summon wins by") > 0, "time saved (" .. texts(r) .. ")")
 	r.W.FlightCost = function() return nil end -- no flight cost: what the time is worth goes in the pill itself
 	r.W.db.timeValue = 10000 -- 1g/h: worth less than the 50s fare
 	r.W.UI.Show("confirm", "anita lift")

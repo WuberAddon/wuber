@@ -128,6 +128,7 @@ G.rider3 = {
 	{ id = "[circle] <Button> @Moments.lua", action = "click", on = "first_fare_card", expect = "changed" },
 	{ id = "Tell the guild <Button> @Moments.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 	{ id = "My advert line <Button> @Build.lua", action = "click", on = "first_fare_card", expect = "changed" },
+	{ id = "Crew <Button> @Draw.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 }
 G.rider4 = {
 	{ id = "(no label) Secure.lua <Button> @Secure.lua", skip = "protected (secure) button: a click runs a secure action or macro in the game, so it is never clicked here" },
@@ -153,6 +154,7 @@ G.rider4 = {
 	{ id = "Sell summons <Button> @Build.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 	{ id = "Raid summons <Button> @Build.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 	{ id = "Crew <Button> @Build.lua", action = "click", on = "rank_own", expect = "changed" },
+	{ id = "Crew <Button> @Draw.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 	{ id = "Messages <Button> @Build.lua", action = "click", on = "rank_own", expect = "changed" },
 	{ id = "Blocked <Button> @Build.lua", action = "click", on = "rank_own", expect = "changed" },
 	{ id = "Customers <Button> @Build.lua", action = "click", on = "rank_own", expect = "changed" },
@@ -576,6 +578,8 @@ G.simple = {
 	{ id = "Advertise <Button> @Build.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 	{ id = "Earnings <Button> @Build.lua", action = "click", on = "simple_console_open", expect = "changed" },
 	{ id = "My advert line <Button> @Build.lua", action = "click", on = "simple_console_open", expect = "changed" },
+	{ id = "Crew <Button> @Draw.lua", action = "click", on = "simple_console_open", expect = "changed" },
+	{ id = "Crew <Button> @Build.lua", action = "click", on = "simple_console_open", expect = "changed" },
 	{ id = "Closed <Button> @Button.lua", skip = "protected (secure) button: a click runs a secure action or macro in the game, so it is never clicked here" },
 	{ id = "Closed <Frame> @Build.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 	{ id = "Rider <Frame> @Sheets.lua", action = "click", on = "simple_menu", expect = "changed" },

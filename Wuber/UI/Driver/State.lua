@@ -304,7 +304,10 @@ function D.Mode()
 	-- any class runs a service once set up; before that: the welcome
 	if role ~= "driver" then return "welcome" end
 	local c = Char()
-	if c and c.wizard ~= true and c.welcomed ~= true and not IsOpen() and #Queue() == 0 and D.CrewCount() == 0 then return "welcome" end
+	if c and not RaidMode() and not IsOpen() and #Queue() == 0 and D.CrewCount() == 0 then
+		if not (W.Advanced and W.Advanced()) and IsWarlock() then return "welcome" end
+		if c.wizard ~= true and c.welcomed ~= true then return "welcome" end
+	end
 	return "console"
 end
 
@@ -406,6 +409,10 @@ function setOnline(on, waitCrew)
 		local ok, why, btns = call(DR.SetOpen, on, on and waitCrew or nil)
 		if on and not ok then
 			if why then toast(D.OPEN_WHY[why] or tostring(why), "warn", nil, true, btns) end
+			if why == "crew" and not (W.Advanced and W.Advanced()) and IsWarlock() and D.CrewCount() == 0
+				and W.UI and type(W.UI.ShowDrive) == "function" then
+				call(W.UI.ShowDrive, "console")
+			end
 			return false
 		end
 		-- a crew member cannot stop the captain's raid summons: say so, no close sound

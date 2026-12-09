@@ -817,9 +817,6 @@ L["same continent"] = "mismo continente"
 -- UI/Rider/Confirm.lua
 L["Leave your group from your portrait menu"] = "Sal de tu grupo desde el menú de tu retrato"
 L["You left your group"] = "Has salido de tu grupo"
-L["Summon %d sec."] = "Invocación: %d s."
-L["Summon about %d min."] = "Invocación: unos %d min."
-L["Fly about %d min."] = "Volar: unos %d min."
 L["Against flying"] = "Frente a volar"
 L["How long the summon takes compared with flying there."] = "Cuánto tarda la invocación en comparación con volar hasta allí."
 L["%s summons you to %s."] = "%s te invoca a %s."
@@ -841,8 +838,6 @@ L["Whispers the driver and sends your request. You pay after you arrive."] = "Su
 L["Whispers: \"%s\""] = "Susurra: \"%s\""
 L["Back"] = "Atrás"
 L["Back to the list of drivers."] = "Volver a la lista de conductores."
-L["%s faster"] = "%s más rápido"
-L["about %s faster"] = "unos %s más rápido"
 L["Summon is %s faster"] = "La invocación es %s más rápida"
 L["Summon is about %s faster"] = "La invocación es unos %s más rápida"
 L["Saves about %s against the boat from where you stand (the wait for the summon taken off)."] = "Ahorra unos %s respecto al barco desde donde estás (sin contar la espera de la invocación)."
@@ -4034,6 +4029,9 @@ L["Note..."] = "Nota..."
 -- L["Your %d minutes are up: finishing the riders waiting."] = "Your %d minutes are up: finishing the riders waiting."
 
 -- L["Wuber: %s summons to %s · %s"] = "Wuber: %s summons to %s · %s"
+
+-- 2.6.3 03d plain driver page (TODO: 12t)
+-- L["Pay %s by trade when you land. Nothing up front."] = "Pay %s by trade when you land. Nothing up front."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (aún no hay suficiente gente allí para hacer clic en el portal)."

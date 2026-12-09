@@ -64,6 +64,23 @@ class Line(unittest.TestCase):
         self.assertIn("fast gate", why)
 
 
+class Light(unittest.TestCase):
+    SUMMARY = "pr-checks: mode=light check=ok suite=quick transcript=- layout=- languages=- scrub=0/0 => PASS in 0m41s"
+
+    def test_the_light_summary_line_and_the_light_pass_line_are_gate_lines(self):
+        for line in (self.SUMMARY, "pr-checks: PASS (light gate)", "pr-checks: PASS (light gate, since last pass 0123abc)"):
+            good, why = G.check("Text\r\n" + line + "\r\nmore", [], "someone", ADDON)
+            self.assertTrue(good, why)
+            self.assertIn("light gate", why, line)
+
+    def test_a_failed_light_run_is_not_a_light_gate_line(self):
+        self.assertIsNone(G.LIGHT_LINE.search(self.SUMMARY.replace("=> PASS", "=> FAIL")))
+
+    def test_old_lines_are_still_read(self):
+        for line, word in ((FAST, "fast gate"), (FULL, "full gate")):
+            self.assertIn(word, G.check(line, [], "someone", ADDON)[1])
+
+
 class Scope(unittest.TestCase):
     # the faster release workflow (the maintainer, 4 Dec 2026): the fast gate line is enough for a change under Wuber/;
     # the whole suite runs once per release on the release commit
