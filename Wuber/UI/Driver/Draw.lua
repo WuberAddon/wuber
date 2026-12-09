@@ -1670,7 +1670,7 @@ function D.PaintOpenHeader(card, width)
 	if T and T.SetFont then
 		pcall(T.SetFont, card.title, oneLine and "heading" or "body", "bold")
 	end
-	if T.poppins == false then
+	if not oneLine or T.poppins == false then
 		D.WrapLines(card.title, 2)
 	else
 		T.Lines(card.title, 1)
@@ -1680,20 +1680,14 @@ function D.PaintOpenHeader(card, width)
 	card.title.wuberMin = T.SIZE.caption
 	card.title:SetWidth(math.max(40, w - 24))
 	card.title:ClearAllPoints()
-	local compact = spec.kind == "open" and not spec.sub and T.poppins ~= false
-	local padY = compact and 3 or 8
-	if compact then
-		card.title:SetPoint("LEFT", card, "LEFT", 12, 0)
-		card.title:SetPoint("RIGHT", card, "RIGHT", -12, 0)
-	else
-		card.title:SetPoint("TOPLEFT", card, "TOPLEFT", 12, -padY)
-		card.title:SetPoint("TOPRIGHT", card, "TOPRIGHT", -12, -padY)
-	end
+	local padY = 8
+	card.title:SetPoint("TOPLEFT", card, "TOPLEFT", 12, -padY)
+	card.title:SetPoint("TOPRIGHT", card, "TOPRIGHT", -12, -padY)
 	card.title:SetText(spec.title)
 	card.title:SetTextColor(T.RGB(spec.colour))
 	if T.Fit then pcall(T.Fit, card.title) end
 	local titleH = math.max(oneLine and 18 or 14, math.ceil(N(T.Try(card.title, "GetStringHeight")) or (oneLine and 18 or 14)))
-	local hy = compact and 20 or (padY + titleH)
+	local hy = padY + titleH
 	if spec.sub then
 		card.sub:SetWidth(math.max(40, w - 24))
 		card.sub:SetText(spec.sub)
@@ -1726,7 +1720,7 @@ function D.PaintOpenHeader(card, width)
 		end
 		hy = hy + 26
 	end
-	if not compact then hy = hy + padY end
+	hy = hy + padY
 	card:SetHeight(hy)
 	card:Show()
 	return true, hy
@@ -1739,7 +1733,7 @@ local function drawOpenHeader(v, y)
 	if not shown then return y end
 	card:ClearAllPoints()
 	card:SetPoint("TOPLEFT", v.scroll.content, "TOPLEFT", PAD, -y)
-	return y + h + (h <= 20 and 1 or 6)
+	return y + h + 8
 end
 
 local function drawConsole(v)
