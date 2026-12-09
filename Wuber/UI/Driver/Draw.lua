@@ -344,12 +344,7 @@ local function drawControls(v)
 	local shiftMins = D.ShiftMinutes()
 	v.clock.label:SetText(shiftMins == 0 and "--" or W.Lf("%dm", shiftMins))
 	v.clock.fill:SetColor(shiftMins > 0 and "accent" or "white", shiftMins > 0 and 0.35 or 0.12)
-	local busyMins = (open and D.Role() == "driver") and N(dr("BusySoon")) or nil
-	if busyMins then
-		v.open:SetLabel(W.L["Close"] .. "\n" .. W.Lf("Busy hour in %d min", busyMins))
-	else
-		v.open:SetLabel(open and W.L["Close"] or W.LC("button", "Open"))
-	end
+	v.open:SetLabel(open and W.L["Close"] or W.LC("button", "Open"))
 	-- (2.4.8) closed and the crew not in the group: Open shows disabled (its tip and a click say why)
 	v.open:SetActive(open or not (dr("IsCaptain") ~= false and dr("CrewStops") == true))
 	v.open:SetStyle(open and "dark" or "primary")
@@ -1095,6 +1090,7 @@ local function drawQueue(v, y, t)
 		v.more:Hide()
 		v.coach:Hide()
 		local open = IsOpen() or helper
+		if #all > 0 and D.StayLine then D.StayLine(true, t) end
 		local stayText = (#all == 0 and not helper and not RaidMode() and D.StayLine) and D.StayLine(false, t) or nil
 		if stayText then
 			local tip = #all == 0 and IsOpen() and not IsPaused() and closeWords() or nil
@@ -1371,6 +1367,7 @@ local function hideSell(v)
 	hideCards(v, 1)
 	hideNames(v)
 	if v.closeTip then v.closeTip:Hide() end
+	if v.stayCard then v.stayCard:Hide() end
 	if v.empty.pulse.running then v.empty.pulse:Stop() end
 	for _, b in ipairs(v.chips) do b:Hide() end
 	for _, b in ipairs(v.fchips or {}) do b:Hide() end

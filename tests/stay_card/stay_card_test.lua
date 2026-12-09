@@ -218,3 +218,32 @@ test("stay_card: plurals for n = 1, 2, 5, 21", function()
 	end
 	T.clean(w)
 end)
+
+test("stay_card: controls stay 1-row in English and switching to Raid mode hides stay card", function()
+	local w = T.newWorld()
+	local d = T.driver(w, T.BOB)
+	T.settle(w)
+	T.goOnline(d)
+	T.openDrive(d)
+	d.W.UI.ShowDrive("console")
+	w:advance(1)
+
+	local v = d.W.Driver.ui and d.W.Driver.ui.console
+	ok(v ~= nil, "console exists")
+	eq(v.rowExtra, nil, "English controls stay on 1 row (no rowExtra)")
+
+	-- Trigger stay card after 10 quiet minutes, then switch to Raid mode -> stay card must hide
+	w:advance(601)
+	d.W.Driver.RefreshNow()
+	w:advance(0.1)
+	ok(v.stayCard and v.stayCard:IsShown(), "stayCard shown after 10 quiet minutes")
+
+	local origMode = d.W.Drive.Mode
+	d.W.Drive.Mode = function() return "raid" end
+	d.W.Driver.RefreshNow()
+	w:advance(0.1)
+	ok(not v.stayCard:IsShown(), "stayCard hidden when switching to Raid mode")
+	d.W.Drive.Mode = origMode
+
+	T.clean(w)
+end)

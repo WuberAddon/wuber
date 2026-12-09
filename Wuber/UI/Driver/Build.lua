@@ -643,7 +643,12 @@ local function buildControls(v)
 			if IsOpen() then return W.L["Stop raid summons. Nobody new is queued; your Warlocks' buttons go quiet."] end
 			return W.L["Start raid summons: raiders who type 123 (or summ) in raid chat, or ask in Wuber, are queued and your Warlocks summon them one by one. No charge, no adverts, no invites."]
 		end
-		if IsOpen() then return W.L["Stop taking riders. If riders are still with you, Wuber asks first. You vanish from the map."] end
+		if IsOpen() then
+			local busyMins = D.Role() == "driver" and N(dr("BusySoon")) or nil
+			local t = W.L["Stop taking riders. If riders are still with you, Wuber asks first. You vanish from the map."]
+			if busyMins then return W.Lf("Busy hour in %d min", busyMins) .. ". " .. t end
+			return t
+		end
 		-- (2.4.8) Open is disabled until the crew is in the group: the tip says why and what to do
 		if dr("IsCaptain") ~= false and dr("CrewStops") == true then return D.OPEN_WHY.crew end
 		local t = W.L["Start taking riders: Wuber shows you on riders' maps, answers whispers and invites people who ask."]
@@ -700,7 +705,7 @@ local function buildControls(v)
 	-- lines, decided here once: Open the whole width, then Pause and Advertise (or Warlocks) half each; the content below
 	-- moves down by one row (v.rowExtra, read by Draw). English too (2.6.0): "Advertise!" did not fit a third of the row.
 	local words = {
-		{ v.open, { W.LC("button", "Open"), W.L["Close"], W.L["Start"], W.Lf("Busy hour in %d min", 15) } },
+		{ v.open, { W.LC("button", "Open"), W.L["Close"], W.L["Start"] } },
 		{ v.pause, { W.L["Pause"], W.L["Resume"] } },
 		{ v.advert, { W.L["Advertise"], W.L["Advertise!"], W.Lf("Advert %dm", 15), W.L["In combat"], W.L["No channel"] } },
 	}
@@ -1278,15 +1283,20 @@ local function drawTenMore(v, y, t)
 	end
 	local h
 	if info.mode == "offer" then
-		setShown(card.text, false)
+		card.text:SetText(W.Lf("Busy hour in %d min", info.mins or 15))
+		card.text:ClearAllPoints()
+		card.text:SetPoint("TOPLEFT", card, "TOPLEFT", 12, -10)
+		card.text:SetPoint("TOPRIGHT", card, "TOPRIGHT", -12, -10)
+		setShown(card.text, true)
+		local th = math.max(14, math.ceil(N(Try(card.text, "GetStringHeight")) or 14))
 		setShown(card.btn2, false)
 		card.btn1:SetStyle("dark")
 		card.btn1:SetLabel(W.L["Just 10 more minutes"])
 		safeScript(card.btn1, "OnClick", function() D.StartTenMore() end)
 		card.btn1:ClearAllPoints()
-		card.btn1:SetPoint("LEFT", card, "LEFT", 12, 0)
+		card.btn1:SetPoint("TOPLEFT", card, "TOPLEFT", 12, -(10 + th + 8))
 		setShown(card.btn1, true)
-		h = 44
+		h = 10 + th + 8 + 28 + 10
 	elseif info.mode == "counting" then
 		setShown(card.btn1, false)
 		setShown(card.btn2, false)
