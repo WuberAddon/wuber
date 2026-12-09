@@ -3,7 +3,7 @@
 --   quest counts per zone matched to Wuber places/drivers. Never sends anything; never keeps quest titles.
 -- API: W.ForYou
 -- Internals: HEARTH_ITEM_ID, CACHE_TTL, MAX_ITEMS, hearthOnCooldown, homeSuggestion,
---   resolveZone, questSuggestions, bestOpenDriver, buildSuggestions, invalidate
+--   resolveZone, questSuggestions, bestOpenDriver, buildSuggestions, invalidate, ensureHeadingSubscribed
 -- Uses: Core.Places, Net.Base, Net.Beacons, Net.DriverList
 -- Later: Net.ForYou Polestar hand-ins (04b), UI.Rider.Home (05a/05b)
 -- Events: listens QUEST_LOG_UPDATE, BAG_UPDATE_COOLDOWN, DRIVERS; fires (none)
@@ -225,14 +225,25 @@ local function invalidate()
 	dirty = true
 end
 
+local headingSubscribed = false
+local function ensureHeadingSubscribed()
+	if headingSubscribed then return end
+	if W.Heading and type(W.Heading.OnChange) == "function" then
+		headingSubscribed = true
+		W.Heading.OnChange(invalidate)
+	end
+end
+
+W.OnLogin(ensureHeadingSubscribed)
 W.On("QUEST_LOG_UPDATE", invalidate)
 W.On("BAG_UPDATE_COOLDOWN", invalidate)
 W.Listen("DRIVERS", invalidate)
 
 -- Up to three local-only ride suggestions: quests (per zone) then home (Hearthstone on cooldown).
--- Cached for 10 s and invalidated on QUEST_LOG_UPDATE, BAG_UPDATE_COOLDOWN, and DRIVERS; never rebuilt in combat.
+-- Cached for 10 s and invalidated on QUEST_LOG_UPDATE, BAG_UPDATE_COOLDOWN, DRIVERS, and Heading changes; never rebuilt in combat.
 function W.ForYou()
 	if W.InCombat() then return cache end
+	ensureHeadingSubscribed()
 	local t = now()
 	if not dirty and (t - lastBuildAt) < CACHE_TTL then return cache end
 	cache = buildSuggestions()

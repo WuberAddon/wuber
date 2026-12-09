@@ -540,6 +540,49 @@ test("net.heading: OnChange login timing, throwing watch, 10 signals/s fold, and
 	T.clean(w)
 end)
 
+test("net.heading: signal within MIN_READ_GAP of lastReadAt defers flush until fresh read is allowed", function()
+	local w = T.newWorld()
+	local r = T.rider(w)
+	T.settle(w)
+
+	setPlayerPos(r, 1413, 0.5, 0.5)
+	local target = { map = 1446, x = 0.515, y = 0.285, far = true } -- Gadgetzan
+	local fire
+	r.W.Heading.Register({
+		id = "polestar",
+		read = function() return target end,
+		watch = function(f) fire = f end,
+	})
+
+	local notified = 0
+	local latestPlace = nil
+	r.W.Heading.OnChange(function()
+		notified = notified + 1
+		local list = r.W.Heading.Targets()
+		latestPlace = list[1] and list[1].place or nil
+	end)
+
+	-- Initial read sets entry.lastReadAt
+	local list0 = r.W.Heading.Targets()
+	eq(list0[1].place, "Gadgetzan", "initial read is Gadgetzan")
+
+	-- Signal arrives 0.5s after read (within MIN_READ_GAP = 2s), while lastNotifyAt is old
+	w:advance(0.5)
+	target = { map = 1451, x = 0.505, y = 0.345, far = true } -- Cenarion Hold
+	fire()
+
+	-- Before 2s from lastReadAt elapses, listener must not fire with stale cached data
+	w:advance(0.1)
+	eq(notified, 0, "no premature flush while read is still throttled")
+
+	-- Once MIN_READ_GAP from lastReadAt elapses, listener fires and sees fresh data
+	w:advance(1.5)
+	eq(notified, 1, "flushed once after read gap elapsed")
+	eq(latestPlace, "Cenarion Hold", "listener sees fresh target after gap")
+
+	T.clean(w)
+end)
+
 test("net.heading: nothing stored in W.db, nothing sent, and ForYou unchanged with no reader", function()
 	local w = T.newWorld()
 	local r = T.rider(w)

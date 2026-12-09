@@ -62,10 +62,25 @@ local function flushListeners()
 		pendingCombatNotify = true
 		return
 	end
-	lastNotifyAt = now()
+	local t = now()
+	lastNotifyAt = t
 	pendingCombatNotify = false
 	for i = 1, #listeners do
 		pcall(listeners[i])
+	end
+	if not notifyScheduled then
+		local maxWait = 0
+		for _, id in ipairs(ORDERED_IDS) do
+			local e = readers[id]
+			if e and e.stale and not e.disabled and (t - e.lastReadAt) < MIN_READ_GAP then
+				local rem = e.lastReadAt + MIN_READ_GAP - t
+				if rem > maxWait then maxWait = rem end
+			end
+		end
+		if maxWait > 0 then
+			notifyScheduled = true
+			W.After(math.max(MIN_READ_GAP, maxWait), flushListeners)
+		end
 	end
 end
 
@@ -78,7 +93,8 @@ local function onSignal(entry)
 	end
 	if not notifyScheduled then
 		notifyScheduled = true
-		local wait = math.max(0, MIN_READ_GAP - (now() - lastNotifyAt))
+		local t = now()
+		local wait = math.max(0, lastNotifyAt + MIN_READ_GAP - t, entry.lastReadAt + MIN_READ_GAP - t)
 		W.After(wait, flushListeners)
 	end
 end

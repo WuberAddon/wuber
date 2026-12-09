@@ -190,3 +190,48 @@ test("net.for_you: never in combat, 10s cache throttle, event invalidation, 3-it
 
 	T.clean(w)
 end)
+
+test("net.for_you: W.Heading.OnChange invalidates ForYou cache before UI listeners refresh", function()
+	local w = T.newWorld()
+	local r = T.rider(w)
+	T.settle(w)
+
+	r.env.C_Map.GetBestMapForUnit = function(unit)
+		if unit == "player" then return 1413 end
+		return nil
+	end
+	r.env.C_Map.GetPlayerMapPosition = function(m, unit)
+		if unit == "player" and m == 1413 then
+			return { GetXY = function() return 0.5, 0.5 end }
+		end
+		return nil
+	end
+
+	local target = { map = 1446, x = 0.515, y = 0.285, far = true } -- Gadgetzan
+	local fire
+	r.W.Heading.Register({
+		id = "polestar",
+		read = function() return target end,
+		watch = function(f) fire = f end,
+	})
+
+	-- Populate cache first
+	local initial = r.W.ForYou()
+	eq(initial[1] and initial[1].place, "Gadgetzan", "initial ForYou is Gadgetzan")
+
+	-- UI listener refreshes ForYou when Heading changes
+	local uiList = nil
+	r.W.Heading.OnChange(function()
+		uiList = r.W.ForYou()
+	end)
+
+	-- Signal within 10s CACHE_TTL (past 2s MIN_READ_GAP)
+	w:advance(2.5)
+	target = { map = 1451, x = 0.505, y = 0.345, far = true } -- Cenarion Hold
+	fire()
+	w:advance(0.1)
+
+	eq(uiList and uiList[1] and uiList[1].place, "Cenarion Hold", "UI listener sees fresh Cenarion Hold inside 10s TTL")
+
+	T.clean(w)
+end)
