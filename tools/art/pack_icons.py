@@ -25,7 +25,7 @@ ATLAS_W = 512
 ATLAS_H = 512
 PAD = 2
 
-# 46 icons of 64x64 (radar is resized 256->64), 5 icons of 32x32, 1 icon of 64x32 = 52 icons.
+# 45 icons of 64x64 (radar is resized 256->64), 5 icons of 32x32, 1 icon of 64x32 = 51 icons.
 ICONS_64 = [
     "bell", "bug", "chat", "check", "click", "clock", "coin", "crown",
     "gear", "gift", "heart", "heart_outline", "lock", "minimap",
