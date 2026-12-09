@@ -15,6 +15,7 @@ local META = {
 		{ id = "Whisper <Button> @HeardRows.lua", file = "HeardRows.lua", screen = "home_heard" },
 		{ id = "(no label) Secure.lua <Button> @Secure.lua", file = "Secure.lua", name = "WuberHeardButton", screen = "home_heard" },
 		{ id = "Main window <Button> @Mini.lua", file = "Mini.lua", screen = "float_open" },
+		{ id = "Whisper back: on <Button> @Mini.lua", file = "Mini.lua", screen = "float_open" },
 		{ id = "Open <Button> @Mini.lua", file = "Mini.lua", screen = "float_closed" },
 		{ id = "Open <Button> @Build.lua", file = "Build.lua", screen = "console_crew_short" },
 		{ id = "Advertise <Button> @Build.lua", file = "Build.lua", screen = "console_crew_paused" },

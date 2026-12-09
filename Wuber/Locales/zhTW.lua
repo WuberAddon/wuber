@@ -3498,6 +3498,9 @@ L["Invite to Wuber: whispers to customers are off."] = "邀請使用 Wuber：對
 L["Invite to Wuber: your whisper text is empty."] = "邀請使用 Wuber：你的密語內容是空的。"
 
 -- UI/Driver/Mini.lua
+-- L["Whisper back: on"] = "Whisper back: on"
+-- L["Whisper back: off"] = "Whisper back: off"
+-- L["Click to switch."] = "Click to switch."
 L["Hide them"] = "隱藏他們"
 L["A Warlock asks you to help with their summons. Yes or No thanks: nothing changes without your tap."] = "一位術士請你協助他的召喚。選「是」或「不用了」：沒有你點擊就不會有任何改變。"
 L["Crew offer"] = "車隊邀請"
@@ -4149,6 +4152,7 @@ L["Note..."] = "備註..."
 -- L["tells the price, "] = "告知價格，"
 -- L["the summoning spell"] = "召喚法術"
 -- L["would cost "] = "需花費 "
+
 
 
 end

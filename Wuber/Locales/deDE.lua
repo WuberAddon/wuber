@@ -3499,6 +3499,9 @@ L["Invite to Wuber: whispers to customers are off."] = "Zu Wuber einladen: Flüs
 L["Invite to Wuber: your whisper text is empty."] = "Zu Wuber einladen: Dein Flüstertext ist leer."
 
 -- UI/Driver/Mini.lua
+-- L["Whisper back: on"] = "Whisper back: on"
+-- L["Whisper back: off"] = "Whisper back: off"
+-- L["Click to switch."] = "Click to switch."
 L["Hide them"] = "Ausblenden"
 L["A Warlock asks you to help with their summons. Yes or No thanks: nothing changes without your tap."] = "Ein Hexenmeister bittet dich, bei seinen Beschwörungen zu helfen. Ja oder Nein danke: Ohne deinen Klick ändert sich nichts."
 L["Crew offer"] = "Crew-Angebot"
@@ -4152,6 +4155,7 @@ L["Note..."] = "Notiz..."
 -- L["tells the price, "] = "nennt den Preis, "
 -- L["the summoning spell"] = "der Beschwörungszauber"
 -- L["would cost "] = "würde kosten "
+
 
 
 end

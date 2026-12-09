@@ -281,4 +281,6 @@ return {
 			local wiz = ctx.W.UI.drive and ctx.W.UI.drive.wizard
 			return wiz and wiz.frame and wiz.frame:IsShown() == true, "expected Wizard screen to be shown"
 		end },
+	{ id = "Whisper back: on <Button> @Mini.lua", on = "console_open",
+		skip = "no probe yet (added by tools/update-gates.sh): write a real probe (does + check) or give the real reason" },
 }
