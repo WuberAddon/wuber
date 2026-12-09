@@ -7,8 +7,8 @@
 #
 # Every job starts with the merge-check step (.github/actions/merge-check): it prints the tested commit and warns (never fails) when a pull request's merge commit is stale.
 # Which jobs run for which event (the required check is "all-checks"; do not rename it):
-#   pull_request (also Dependabot)     quick, quick-changed, suite x12, layout x3, layout-extra, layout-languages x2, all-checks
-#   push to main or claude/look-260,   quick, suite x12, layout x3, layout-extra, layout-languages x2, all-checks (waits for every job)
+#   pull_request (also Dependabot)     quick, quick-changed, suite x18, layout x9, layout-extra, layout-languages x5, all-checks   (36 jobs)
+#   push to main or claude/look-260,   quick, suite x18, layout x9, layout-extra, layout-languages x5, all-checks (waits for every job)
 #   workflow_dispatch, nightly         (quick-changed is skipped: it only makes sense for a pull request)
 # Every pull request gets the FULL suite here: hosted runners are free for a public repository and pull requests run side by side,
 # so a branch that only adds tests can skip the local full suite (tools/pr-checks.sh picks its fast gate by itself).
@@ -16,12 +16,13 @@
 #   quick-changed  PR scope check (tools/pr-gate-check.py), then tools/quick-check.sh --no-plain for the files the PR changes
 #                  (pull_request only): the selected tests run once, with the surface guard (WUBER_SURFACE=1), one process a core;
 #                  their plain run is left to the suite jobs below, which run every test plain on the same commit
-#   suite (x12)    twelve runners, each running 4 of the 48 shards at once on its 4 cores (tools/ci-shard.sh K 48; the split is
+#   suite (x18)    eighteen runners, each running 4 of the 72 shards at once on its 4 cores (tools/ci-shard.sh K 72; the split is
 #                  balanced by tests/fixtures/test-times.txt for any shard count); the failing-test names of each shard are uploaded
-#                  (20 jobs a run: two simultaneous PRs fit inside GitHub Pro's 40-job limit)
-#   layout (x3)    tools/layout-check.lua, one game window (3 sizes) each
+#                  (36 jobs a run, at most 35 at once: one run uses GitHub Pro's 40-job limit and leaves room for another pull
+#                  request's quick and quick-changed to start; a second full run waits for free runners)
+#   layout (x9)    tools/layout-check.lua, one game window at one size each (3 windows x 3 sizes)
 #   layout-extra   the Daylight pass and the route walks (under a minute)
-#   layout-languages (x2)  (text fit gate) the layout check's languages pass split across 2 runners (--languages-only --locales ...: nine languages at 1920x1080@1, each with its
+#   layout-languages (x5)  (text fit gate) the layout check's languages pass split across 5 runners (--languages-only --locales ...: nine languages at 1920x1080@1, each with its
 #                  margin, judged by tests/locale/fit_known.lua); on a pull request only when tools/text-scope.sh says words players see
 #                  changed (Wuber/Theme, UI, Locales, player text in Drive, the gate's own files; else the job passes at once and says so);
 #                  always on main, by hand and nightly. tools/pr-checks.sh runs the same pass locally on the same list.
@@ -106,20 +107,20 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+        group: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/merge-check
       - name: Install Lua 5.1
         run: sudo apt-get install -y --no-install-recommends lua5.1 || { sudo apt-get update && sudo apt-get install -y --no-install-recommends lua5.1; }
-      - name: Tests, shards ${{ matrix.group }}, +12, +24, +36 of 48, all four at once
+      - name: Tests, shards ${{ matrix.group }}, +18, +36, +54 of 72, all four at once
         env:
           WUBER_LOGIN_MEM_WARN: ${{ (github.event_name == 'pull_request' && !startsWith(github.head_ref, 'release/')) && '1' || '' }}
         run: |
           mkdir -p tests/out
           g=${{ matrix.group }}; pids=(); ks=()
-          for k in $g $((g + 12)) $((g + 24)) $((g + 36)); do
-            bash tools/ci-shard.sh "$k" 48 > "tests/out/ci-shard-$k.txt" 2>&1 &
+          for k in $g $((g + 18)) $((g + 36)) $((g + 54)); do
+            bash tools/ci-shard.sh "$k" 72 > "tests/out/ci-shard-$k.txt" 2>&1 &
             pids+=("$!"); ks+=("$k")
           done
           code=0
@@ -128,13 +129,13 @@ jobs:
       - name: Failing tests of these shards
         if: always()
         run: |
-          for f in tests/out/failed-*-of-48.txt; do echo "== $f: $(grep -c . "$f" || true) failing"; cat "$f"; done
+          for f in tests/out/failed-*-of-72.txt; do echo "== $f: $(grep -c . "$f" || true) failing"; cat "$f"; done
           grep -h -A12 '^FAIL  ' tests/out/ci-shard-*.txt | head -n 200 || true
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: failed-suite-${{ matrix.group }}
-          path: tests/out/failed-*-of-48.txt
+          path: tests/out/failed-*-of-72.txt
           if-no-files-found: warn
   layout:
     runs-on: ubuntu-latest
@@ -143,29 +144,30 @@ jobs:
       fail-fast: false
       matrix:
         window: ["2662x2089", "1920x1080", "3840x2160"]
+        size: ["1", "1.5", "2.2"]
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/merge-check
       - name: Install Lua 5.1
         run: sudo apt-get install -y --no-install-recommends lua5.1 || { sudo apt-get update && sudo apt-get install -y --no-install-recommends lua5.1; }
-      - name: Layout check, window ${{ matrix.window }} at 3 sizes
+      - name: Layout check, window ${{ matrix.window }} at size ${{ matrix.size }}
         run: |
           set -o pipefail
           mkdir -p tests/out
-          w=${{ matrix.window }}
+          c=${{ matrix.window }}-${{ matrix.size }}
           at='@'
-          lua5.1 tools/layout-check.lua --no-daylight --no-routes --jobs 3 --config "$w${at}1" --config "$w${at}1.5" --config "$w${at}2.2" 2>&1 | tee tests/out/layout-$w.log
+          lua5.1 tools/layout-check.lua --no-daylight --no-routes --config "${{ matrix.window }}${at}${{ matrix.size }}" 2>&1 | tee tests/out/layout-$c.log
       - name: Failing layout lines
         if: always()
         run: |
-          w=${{ matrix.window }}
-          { grep -E ' \| ' tests/out/layout-$w.log || true; grep -E '^GAUNTLET|result [0-9]' tests/out/layout-$w.log | tail -n 2; } > tests/out/failed-layout-$w.txt
-          cat tests/out/failed-layout-$w.txt
+          c=${{ matrix.window }}-${{ matrix.size }}
+          { grep -E ' \| ' tests/out/layout-$c.log || true; grep -E '^GAUNTLET|result [0-9]' tests/out/layout-$c.log | tail -n 2; } > tests/out/failed-layout-$c.txt
+          cat tests/out/failed-layout-$c.txt
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: failed-layout-${{ matrix.window }}
-          path: tests/out/failed-layout-${{ matrix.window }}.txt
+          name: failed-layout-${{ matrix.window }}-${{ matrix.size }}
+          path: tests/out/failed-layout-${{ matrix.window }}-${{ matrix.size }}.txt
           if-no-files-found: warn
   layout-extra:
     runs-on: ubuntu-latest
@@ -185,11 +187,18 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # deDE, ruRU and zhCN walk every screen (one runner each); the other six walk fewer screens (three a runner)
         batch:
           - name: a
-            locales: "deDE,ruRU"
+            locales: "deDE"
           - name: b
-            locales: "zhCN,frFR,esES,esMX,ptBR,koKR,zhTW"
+            locales: "ruRU"
+          - name: c
+            locales: "zhCN"
+          - name: d
+            locales: "frFR,esES,esMX"
+          - name: e
+            locales: "ptBR,koKR,zhTW"
     steps:
       - uses: actions/checkout@v7
         with:
