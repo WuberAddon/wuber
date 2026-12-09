@@ -55,6 +55,7 @@ Every limit on what Wuber sends to other players, in plain sentences, each with 
 | Answers past that cap are staggered, at most this many more. | `NETK.STAGGER_MAX` | 24 | `Wuber/Net/Beacons.lua` |
 | A rider who booked with us gets no answers or pushes for this many seconds. | `NETK.BOOKED_FOR` | 600 | `Wuber/Net/Beacons.lua` |
 | Portal answers to public requests (inside the 30/hr whisper limit). | DR.PORTAL_REPLY_HOURLY | 10 / hr | `Wuber/Drive/AutoReply.lua` |
+| A relayed public summon request is answered by the leader inside the same 1/hr/person and 30/hr whisper limits. | DR.REPLY_HOURLY | 30 / hr | `Wuber/Drive/Leads.lua` |
 
 The "wuber" Q above is also shared between a player's own windows (crew, captain, own accounts): together they send one Q per name per hour, an own character is never asked, and the hour is kept over a reload or relog.
 

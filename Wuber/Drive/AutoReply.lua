@@ -117,7 +117,9 @@ end
 function DR.ReplyHeard(askerKey)
 	local key = W.Str(askerKey)
 	if not key or key == "" or #key > 80 then return false end
-	return recordReply(key, wallNow())
+	local ok = recordReply(key, wallNow())
+	if ok and DR.ReplyNote then DR.ReplyNote(key, false, "already whispered within the hour", "auto") end
+	return ok
 end
 
 -- Tells the crew's windows that key was whispered, so none of them whispers it again within the hour. Not sent
@@ -344,6 +346,30 @@ function DR.PortalAsk(text)
 	return match
 end
 
+local function replyBackChecks(match)
+	local back = "summon " .. match
+	if not (DR.Careful and DR.Careful(back, "whisper") == "invite") then
+		return nil, "whisper back would not invite"
+	end
+	if DR.Classify and DR.Classify(back) ~= "request" then
+		return nil, "whisper back is not a request"
+	end
+	if DR.AskedFor and DR.AskedFor(back) ~= "match" then
+		return nil, "whisper back place check failed"
+	end
+	if DR.MultiStation and DR.MultiStation() then
+		local routed = DR.DestIn and DR.DestIn(back)
+		if not (routed and sameKnown(routed, match)) then
+			return nil, "whisper back would not route here"
+		end
+	end
+	local line = DR.ReplyText(match)
+	if not line or #line > 255 then
+		return nil, "reply too long"
+	end
+	return match
+end
+
 function DR.ReplyPlace(text)
 	text = W.Str(text)
 	if not text or text == "" then return nil, "no text" end
@@ -378,27 +404,7 @@ function DR.ReplyPlace(text)
 		end
 	end
 	if not match then return nil, "place not served" end
-	local back = "summon " .. match
-	if not (DR.Careful and DR.Careful(back, "whisper") == "invite") then
-		return nil, "whisper back would not invite"
-	end
-	if DR.Classify and DR.Classify(back) ~= "request" then
-		return nil, "whisper back is not a request"
-	end
-	if DR.AskedFor and DR.AskedFor(back) ~= "match" then
-		return nil, "whisper back place check failed"
-	end
-	if DR.MultiStation and DR.MultiStation() then
-		local routed = DR.DestIn and DR.DestIn(back)
-		if not (routed and sameKnown(routed, match)) then
-			return nil, "whisper back would not route here"
-		end
-	end
-	local line = DR.ReplyText(match)
-	if not line or #line > 255 then
-		return nil, "reply too long"
-	end
-	return match
+	return replyBackChecks(match)
 end
 
 -- Is there room under the overall limit right now? (Not recorded against any asker.)
@@ -632,7 +638,7 @@ function DR.ReplyTurn(askerKey, place, isRelay)
 end
 
 -- dealPrice (accept lower price): the asker's own price the driver accepts; the whisper names it (DR.DealText).
-function DR.TryReply(sender, text, verdict, invited, justRequested, relayPlace, dealPrice)
+local function tryReply(sender, text, verdict, invited, justRequested, relayPlace, dealPrice)
 	local isPortal = (verdict == "portal")
 	if verdict ~= "invite" and not isPortal then
 		return false, "not a clear request"
@@ -643,15 +649,20 @@ function DR.TryReply(sender, text, verdict, invited, justRequested, relayPlace, 
 	if text and DR.HasGameLink and DR.HasGameLink(text) then
 		return false, "game link"
 	end
+	local isRelay = (not text and relayPlace ~= nil)
 	local place, why
-	if isPortal and not text and relayPlace then
+	if isRelay then
 		local served = servedList()
 		if served then
 			for _, s in ipairs(served) do
 				if sameKnown(relayPlace, s) then place = s break end
 			end
 		end
-		if not place then why = "place not served" end
+		if not place then
+			why = "place not served"
+		elseif not isPortal then
+			place, why = replyBackChecks(place)
+		end
 	elseif isPortal then
 		place, why = DR.PortalAsk(text)
 	else
@@ -672,7 +683,7 @@ function DR.TryReply(sender, text, verdict, invited, justRequested, relayPlace, 
 	if not key then
 		return false, "not a full name"
 	end
-	local turn, turnWhy = DR.ReplyTurn(key, place, isPortal and not text and relayPlace ~= nil)
+	local turn, turnWhy = DR.ReplyTurn(key, place, isRelay)
 	if not turn then
 		return false, turnWhy
 	end
@@ -702,6 +713,12 @@ function DR.TryReply(sender, text, verdict, invited, justRequested, relayPlace, 
 	tellCrew(key)
 	lastReply = { to = clean, place = place, at = now }
 	return true
+end
+
+function DR.TryReply(sender, text, verdict, invited, justRequested, relayPlace, dealPrice)
+	local ok, why = tryReply(sender, text, verdict, invited, justRequested, relayPlace, dealPrice)
+	if DR.ReplyNote then DR.ReplyNote(sender, ok, why, "auto") end
+	return ok, why
 end
 
 function DR.LastReply()

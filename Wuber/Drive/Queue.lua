@@ -522,7 +522,7 @@ function DR.Request(name, source, msg)
 		DR.SetState(c, "joined")
 		DR.Send("ADD", name, c.station)
 	elseif not DR.IsLeader() then
-		if source ~= "relay" then DR.Send("ASK", name, source == "public" and "public" or "", c.station, c.price) end -- only the leader invites
+		if source ~= "relay" then DR.Send("ASK", name, source == "public" and "public" or "", c.station, c.price, source == "public" and DR.ReplyPlace and (DR.ReplyPlace(msg)) or nil) end -- only the leader invites
 	else
 		-- the leader lists the rider in every crew window (the queues stay identical)
 		DR.Send("ASK", name, "queued", c.station, c.price)
@@ -1599,6 +1599,7 @@ function DR.Apply(kind, from, a, b, c3, d, e, f, g, h, i, j, k)
 				elseif known.state == "lead" then
 					crewDeal(known, fare)
 				end
+				if DR.RelayReply then DR.RelayReply(a, e, from) end
 			elseif DR.Role() == "driver" then
 				if b == "pub" or b == "port" then
 					local isPort = (b == "port")
@@ -1613,7 +1614,7 @@ function DR.Apply(kind, from, a, b, c3, d, e, f, g, h, i, j, k)
 						if isPort and DR.TryReply then DR.TryReply(a, nil, "portal", false, false, c3) end
 					end
 				else
-					relayRequest(false) -- routed by the window that heard them
+					local made = relayRequest(false); if made and b == "public" then made.offer = true end -- routed by the window that heard them
 				end
 			end
 		elseif DR.IsLeaderKey(from) or (b == nil and DR.Find(a)) then
