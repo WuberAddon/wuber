@@ -1,6 +1,6 @@
 # CurseForge page text
 
-The text of Wuber's CurseForge description, as a plain file so it can be reviewed in a pull request. The one-line HTML to paste into the CurseForge editor (Source view) is `release/curseforge-page.html`; keep the two in step. The text for the changelog box is in `docs/release-notes-2.6.1.md`.
+The text of Wuber's CurseForge description, as a plain file so it can be reviewed in a pull request. The one-line HTML to paste into the CurseForge editor (Source view) is `release/curseforge-page.html`; keep the two in step. The text for the changelog box is in `docs/release-notes-2.6.2.md`.
 
 Rules for this page: never describe Wuber's price and never call Wuber free (only the separate OpenMap addon is free); every claim must match the current release and the code; features listed under "Not yet tried in the real game" in the release notes are not promoted here; the pictures are uploaded on the project's Images tab and are retaken for each release.
 
@@ -56,6 +56,18 @@ Tip: put "[Wuber]" in your trade chat adverts so Wuber users can spot you.
 Wuber never casts, trades or touches your gold: every cast and trade is your own click, Wuber just lines it up. Auto mode only invites riders who book through Wuber or whose whisper clearly asks for a ride. By default the only chat line Wuber sends by itself is one whisper back to someone asking for a summon in public chat (switch it off in Settings, Driving); the greeting and reminder messages only send on their own if you turn them on.
 
 [Watch: does it spam chat? (short video)](https://youtu.be/U18VfGPC3Aw)
+
+## New in 2.6.2
+
+Room in the group and Last ride for drivers, a thank-you whisper after you pay, ratings, fare sounds, clearer Drive status, faster cross-layer discovery, and Wuber Helper list support.
+
+- **Room in the group and Last ride:** riders who have arrived and paid keep their seat until the group is full and another rider is waiting. **Last ride** lets you close without taking new riders, finish the ones you have, and then close with your shift summary.
+- **Thank-you whisper after you pay:** Wuber whispers your driver a ready-made thank-you in your own words after a ride (change it or switch it off in Settings), then leaves the group as before.
+- **Ratings, sounds, and Drive status:** **Earnings** shows your average rating once you have at least 3 ratings; paid fares play a coin chime and rising note with a fare toast; the Drive tab shows green **YOU ARE OPEN**, red **RIDERS CANNOT SEE YOU**, or amber when your crew is on call; and **Just me** opens **Find two clickers**.
+- **Wuber Helper and faster finds:** reads the Wuber Helper's list at login so listed drivers join the asking pool, riders find open drivers much faster when the network is quiet, and guildmates learn of an open shift within seconds.
+- **More polish and Wuber Eats cap:** hover the minimap button for open drivers and the two best places, hover a driver for how many times you rode with them, Wuber Eats Mage console and advert state the up-to-6-stacks cap, and Warlocks see a first-open guide.
+
+Upgrading from 2.6.1: exit the game completely and start it again once; this update adds new files.
 
 ## New in 2.6.1
 
@@ -134,7 +146,7 @@ Wuber is open source under the GNU GPL-3.0 licence (releases before 2.4.4 were M
 
 ## Good to know
 
-- **Upgrading to 2.6.1:** exit the game completely and start it again once, because this update adds new files and a `/reload` is not enough.
+- **Upgrading to 2.6.2:** exit the game completely and start it again once, because this update adds new files and a `/reload` is not enough.
 - In a raid or boss fight the game can refuse Wuber's hidden messages, so Wuber holds them until after, and a driver can pop up a little late.
 - Found a bug? Settings, "Report a bug", or leave a comment. Whisper Anita Lift in game if you see me about.
 

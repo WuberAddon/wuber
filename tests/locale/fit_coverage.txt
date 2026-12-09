@@ -219,6 +219,7 @@ drawn	Don't show again
 drawn	Done
 drawn	Drivers can block riders who don't pay.
 drawn	Drivers can show a two-word passphrase, so you know you've got the right Warlock.
+drawn	Drivers keep paid riders until their seat is needed, can finish with Last ride, hear every fare, and get ratings. With Wuber Helper, listed drivers join the asking pool.
 drawn	Drivers on the world map
 drawn	Drivers online
 drawn	Drivers set their own price and note. Wuber can't check them.
@@ -615,6 +616,7 @@ drawn	Wuber can whisper back once to a clear public request for a summon to your
 drawn	Wuber is a radio network. Drivers call out; every Wuber on your realm hears them.
 drawn	Wuber network
 drawn	Wuber now asks your guild and group, in hidden messages, which drivers they know. Settings, Riding, "Share drivers with my guild and group" turns it off.
+drawn	Wuber now whispers your driver a short thank-you after you pay. Change the words or switch it off in Settings.
 drawn	Wuber summons to %s
 drawn	Wuber whispers it to your rider without your click, 25 seconds after they land, once per ride.
 drawn	Wuber whispers it to your rider without your click, when you start their summon.

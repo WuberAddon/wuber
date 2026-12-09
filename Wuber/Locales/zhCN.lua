@@ -1900,6 +1900,9 @@ L["Hide this card. You won't see it again."] = "隐藏此卡片。你不会再�
 L["Not now"] = "以后再说"
 L["What's new"] = "新内容"
 
+L["Wuber now whispers your driver a short thank-you after you pay. Change the words or switch it off in Settings."] = "现在付款后，Wuber 会向你的司机发送简短的感谢密语。可在设置中更改内容或关闭此功能。"
+L["Drivers keep paid riders until their seat is needed, can finish with Last ride, hear every fare, and get ratings. With Wuber Helper, listed drivers join the asking pool."] = "司机可保留已付款的乘客直到需要空位，可用“最后一程”收尾，能听到每笔车费并获得评分。配合 Wuber Helper，列表中的司机会加入询问池。"
+
 -- UI/Weekly.lua
 L["As a rider"] = "作为乘客"
 L["Rides taken: %s"] = "乘坐次数：%s"
