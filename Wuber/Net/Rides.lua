@@ -1205,7 +1205,7 @@ end
 
 -- for the Net modules that load after this one (REFACTOR-MAP section 2)
 do
-	W.Booking = { ON = false }
+	W.Booking = { ON = true }
 
 	local function stepTimeout(token, id)
 		if not booking.active or booking.token ~= token then return end
