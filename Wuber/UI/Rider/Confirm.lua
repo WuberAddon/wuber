@@ -163,29 +163,10 @@ end
 
 -- Confirm (the author's pick, 02 v3): the route on a map strip up to a glowing portal pin, then one
 -- sheet: "Summon to Undercity" with the fare big on the right, a violet pill with what the
--- summon saves ("5 min faster · Net 27s vs flying", only what we know), the driver card
--- (avatar, name, place · crew · state, the heart), "Trade 50s after you arrive", and one big
--- "Request summon · 50s" button (the secure WuberRequestButton lies over it as before). The
--- whisper it sends is in the button's tooltip.
--- (Simple mode) one line in place of the Fly or summon dial: "Summon 30 sec. Fly about 9 min."
-local function simpleDialLine(info)
-	if type(info) ~= "table" then return nil end
-	local parts = {}
-	local wait = N(info.wait)
-	if wait and wait > 0 then
-		if wait < 60 then
-			parts[#parts + 1] = W.Lf("Summon %d sec.", math.floor(wait + 0.5))
-		else
-			parts[#parts + 1] = W.Lf("Summon about %d min.", math.max(1, math.floor(wait / 60 + 0.5)))
-		end
-	end
-	local fly = N(info.flySecs)
-	if fly and fly > 0 then
-		parts[#parts + 1] = W.Lf("Fly about %d min.", math.max(1, math.floor(fly / 60 + 0.5)))
-	end
-	if #parts == 0 then return nil end
-	return table.concat(parts, " ")
-end
+-- summon saves ("Net 27s vs flying", only what we know), the driver card
+-- (avatar, name, place · crew · state, the heart), "Pay 50s by trade when you land. Nothing up front."
+-- (or "Trade 50s after you arrive" in Advanced), and one big "Request summon · 50s" button (the
+-- secure WuberRequestButton lies over it as before). The whisper it sends is in the button's tooltip.
 
 local function buildConfirm(body)
 	local s = { frame = CreateFrame("Frame", nil, body) }
@@ -348,6 +329,7 @@ local function buildConfirm(body)
 	s.note = T.Text(pay, "sub", "white", "LEFT", "medium")
 	s.note:SetPoint("LEFT", pay, "LEFT", 44, 0)
 	s.note:SetWidth(INNER - 56)
+	T.FitOrWrap(s.note)
 	pay:EnableMouse(true)
 	T.Tip(pay, W.L["How you pay"], W.L["Nothing now. After the summon your driver opens a trade: you type the gold yourself and click Trade."])
 	s.pay = pay
@@ -479,13 +461,9 @@ local function buildConfirm(body)
 		-- (round 13, I14) by boat or zeppelin from here: no flight price to set against the fare
 		local free = info and info.crossing and (N(info.flightCost) or 0) <= 0
 		local parts, tips = {}, {}
-		if sec and sec > 0 then
-			-- (AU24-18) a worked-out time says about
-			if summonWins then
-				parts[1] = info.flyAbout and W.Lf("about %s faster", duration(sec)) or W.Lf("%s faster", duration(sec))
-			else
-				parts[1] = info.flyAbout and W.Lf("Summon is about %s faster", duration(sec)) or W.Lf("Summon is %s faster", duration(sec))
-			end
+		if sec and sec > 0 and not summonWins then
+			-- (AU24-18) a worked-out time says about; when summon wins, the verdict already states the time saved
+			parts[1] = info.flyAbout and W.Lf("Summon is about %s faster", duration(sec)) or W.Lf("Summon is %s faster", duration(sec))
 			if free then
 				-- the crossing's word ("zeppelin" / "boat") is the booking's identity; translated only where shown
 				tips[1] = info.crossing == "zeppelin" and W.Lf("Saves about %s against the zeppelin from where you stand (the wait for the summon taken off).", duration(sec)) or W.Lf("Saves about %s against the boat from where you stand (the wait for the summon taken off).", duration(sec))
@@ -713,7 +691,8 @@ local function buildConfirm(body)
 		end
 		card.price:SetText(money(d.price))
 		local total = (N(d.price) or 0) + UI.TipFor(N(d.price) or 0, UI.TipPct())
-		local line, tip = s.savings(d, total)
+		local line, tip
+		if adv then line, tip = s.savings(d, total) end
 		s.savedTip = tip
 		s.route:SetMaxWidth(s.wide and (INNER - 46) or INNER)
 		if atDest then
@@ -722,29 +701,21 @@ local function buildConfirm(body)
 			s.route:Show()
 			s.route:Update(d.dest)
 		end
-		-- the dial when flying is known (the pill's words go under its verdict), else the pill
-		local info = Booking.DialInfo(d, total, { line = line })
-		local simpleLine = (not adv and info) and simpleDialLine(info) or nil
-		if adv then
+		-- the dial when flying is known (the pill's words go under its verdict), else the pill; Simple mode omits both
+		local info = adv and Booking.DialInfo(d, total, { line = line }) or nil
+		if adv and info then
 			s.dial:SetSize(INNER, 88)
 			s.dial:Set(info)
 		end
 		local blocks = {}
 		-- (AUD-134 follow-up) the gone card hid the dial and the row: each block is shown or hidden here
 		setShown(s.dial, adv and info ~= nil)
-		setShown(s.dialSimple, simpleLine ~= nil)
+		s.dialSimple:Hide()
 		row:Show()
 		if adv and info then
 			s.saved:Hide()
 			blocks[#blocks + 1] = { frame = s.dial, h = 88 + (s.dial.extra or 0), dy = -4 }
-		elseif simpleLine then
-			s.saved:Hide()
-			s.dialSimple.text:SetText(simpleLine)
-			local th = math.ceil(N(s.dialSimple.text:GetStringHeight()) or T.DrawnSize("small"))
-			local dsH = math.max(36, th + 20)
-			s.dialSimple:SetHeight(dsH)
-			blocks[#blocks + 1] = { frame = s.dialSimple, h = dsH }
-		elseif line then
+		elseif adv and line then
 			s.saved:SetTag(line)
 			if not s.saved:IsShown() then A.FadeIn(s.saved, 0.25) end
 			blocks[#blocks + 1] = { frame = s.saved, h = 28, dy = 4 }
@@ -806,7 +777,8 @@ local function buildConfirm(body)
 		local inside = type(W.InInstance) == "function" and call(W.InInstance) == true
 		local due = N(d.price) or 0
 		if useRc then due = math.max(0, due - cover) end
-		local payText = W.Lf("Trade %s after you arrive", money(d.price))
+		local payText = adv and W.Lf("Trade %s after you arrive", money(d.price))
+			or W.Lf("Pay %s by trade when you land. Nothing up front.", money(d.price))
 		if useRc then
 			if due > 0 then
 				payText = W.Lf("Raincheck covers %s · trade %s after", money(math.min(cover, N(d.price) or 0)), money(due))

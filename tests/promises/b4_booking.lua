@@ -439,12 +439,12 @@ return function(Hunt)
 		end,
 	}
 
-	-- 7. Simple mode replaces Fly or summon dial with plain text summary
+	-- 7. Simple mode hides Fly or summon dial and shows plain price + pay line
 	Hunt.promise{
 		id = "b4booking.simple_mode_replaces_dial",
 		area = "Booking",
-		text = "In Simple mode, the booking screen replaces the Fly or summon dial with a plain text summary of summon and flight times.",
-		source = "Wuber/UI/Rider/Confirm.lua:161-179,529-550 (not adv and info -> simpleDialLine)",
+		text = "In Simple mode, the driver page hides the Fly or summon dial and flying maths, showing the price and pay line.",
+		source = "Wuber/UI/Rider/Confirm.lua:709-737,791-792 (not adv hides dial, dialSimple, saved)",
 		kind = "scenario",
 		when = function(sit) return riderOnly(sit) and LIST_NETS[sit.net or "one"] end,
 		check = function(ctx)
@@ -452,14 +452,16 @@ return function(Hunt)
 			setAdvanced(ctx, false)
 			local d = firstDriver(ctx)
 			local s = tapDriver(ctx, d)
-			if not s.dialSimple then ctx:na("no simple dial frame") end
 			local info = ctx:mod("UI.Rider.Booking").DialInfo(ctx.W.drivers[key(d.name)], d.price)
 			if not info then ctx:na("no flight time known to this destination") end
 			if ctx:visible(s.dial) then
-				ctx:fail("In Simple mode, the Fly or summon dial is still visible instead of the plain text summary.", joined(ctx))
+				ctx:fail("In Simple mode, the Fly or summon dial is still visible.", joined(ctx))
 			end
-			if not ctx:visible(s.dialSimple) then
-				ctx:fail("In Simple mode with a known flight time, the plain text summon/fly summary is hidden.", joined(ctx))
+			if s.dialSimple and ctx:visible(s.dialSimple) then
+				ctx:fail("In Simple mode, the old simpleDialLine summary is still visible.", joined(ctx))
+			end
+			if s.saved and ctx:visible(s.saved) then
+				ctx:fail("In Simple mode, the savings pill is still visible.", joined(ctx))
 			end
 		end,
 	}

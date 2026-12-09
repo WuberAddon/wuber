@@ -24,6 +24,7 @@ WuberLabBarSteps = {
 		{ k = "s", n = 35, t = "In a fight (hit a monster first), open Wuber and press Summon me: Wuber starts asking with the note that no whisper is sent in combat, or tells you to leave combat first. No blocked-action box." },
 		-- [03c]
 		-- [03d]
+		{ k = "s", n = 34, t = "In Simple mode, open See all drivers and tap a driver: the page shows the price and how to pay, no flight times or sums. Switch Advanced on in Settings: the comparison is back and says each number once." },
 		{ k = "h", t = "For you and Next stop" },
 		-- [04a]
 		-- [04b]
@@ -64,6 +65,7 @@ WuberLabBarSteps = {
 		-- [11a]
 		{ k = "s", n = 111, t = "Settings, Riding, Tips, Replay: the five tips play from the first. (A fresh install is checked by the Lab's Auto check.)" },
 		-- [11b]
+		{ k = "s", n = 112, t = "On a Warlock in Simple mode, alone: open the Drive tab twice (close Wuber in between). Both times the card says what it takes and offers to find two clickers; no Closed screen whose Open says no." },
 		-- [11c]
 		{ k = "h", t = "Driver tools" },
 		-- [14a]

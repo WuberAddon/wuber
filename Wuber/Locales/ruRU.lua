@@ -817,9 +817,6 @@ L["same continent"] = "тот же континент"
 -- UI/Rider/Confirm.lua
 L["Leave your group from your portrait menu"] = "Выйдите из группы через меню портрета"
 L["You left your group"] = "Вы вышли из группы"
-L["Summon %d sec."] = "Призыв: %d сек."
-L["Summon about %d min."] = "Призыв: около %d мин."
-L["Fly about %d min."] = "Перелёт: около %d мин."
 L["Against flying"] = "В сравнении с полётом"
 L["How long the summon takes compared with flying there."] = "Сколько занимает призыв по сравнению с перелётом туда."
 L["%s summons you to %s."] = "%s призывает вас в %s."
@@ -841,8 +838,6 @@ L["Whispers the driver and sends your request. You pay after you arrive."] = "Ш
 L["Whispers: \"%s\""] = "Шепчет: \"%s\""
 L["Back"] = "Назад"
 L["Back to the list of drivers."] = "Назад к списку водителей."
-L["%s faster"] = "быстрее на %s"
-L["about %s faster"] = "быстрее примерно на %s"
 L["Summon is %s faster"] = "Призыв быстрее на %s"
 L["Summon is about %s faster"] = "Призыв быстрее примерно на %s"
 L["Saves about %s against the boat from where you stand (the wait for the summon taken off)."] = "Экономит около %s по сравнению с кораблём из того места, где вы стоите (без ожидания призыва)."
@@ -4132,6 +4127,9 @@ L["Note..."] = "Заметка..."
 -- L["See all drivers"] = "See all drivers"
 -- L["Tell me when a driver opens"] = "Tell me when a driver opens"
 -- L["Wuber: %s summons to %s · %s"] = "Wuber: %s summons to %s · %s"
+
+-- 2.6.3 03d plain driver page (TODO: 12t)
+-- L["Pay %s by trade when you land. Nothing up front."] = "Pay %s by trade when you land. Nothing up front."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (там пока недостаточно людей, чтобы кликнуть по порталу)."
