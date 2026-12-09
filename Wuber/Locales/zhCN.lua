@@ -3946,6 +3946,7 @@ L["%s asked for a summon · %s"] = "%s 请求召唤 · %s"
 L["%s asked for a summon"] = "%s 请求召唤"
 L["Wuber Helper connected: %d drivers to check on your realm type and faction."] = "已连接 Wuber Helper：需检查当前服务器类型与阵营的 %d 位司机。"
 L["Wuber list: %d names from the Wuber Helper, loaded %s. Type /reload to load a newer one."] = "Wuber 名单：来自 Wuber Helper 的 %d 个名字，加载于 %s。输入 /reload 加载最新名单。"
+-- L["Wuber list: %d names from the Wuber Helper, checked %s. Type /reload to load a newer one."] = "Wuber list: %d names from the Wuber Helper, checked %s. Type /reload to load a newer one."
 -- 2.6.2 step 10a2
 L["No saved crew members to invite"] = "没有已保存的车队成员可邀请"
 L["All saved crew members are already in your group"] = "所有已保存的车队成员均已在队中"

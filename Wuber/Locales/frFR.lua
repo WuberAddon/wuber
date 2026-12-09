@@ -3946,6 +3946,7 @@ L["%s asked for a summon · %s"] = "%s demande une invocation · %s"
 L["%s asked for a summon"] = "%s demande une invocation"
 L["Wuber Helper connected: %d drivers to check on your realm type and faction."] = "Wuber Helper connecté : %d chauffeurs à vérifier pour votre type de royaume et faction."
 L["Wuber list: %d names from the Wuber Helper, loaded %s. Type /reload to load a newer one."] = "Liste Wuber : %d noms de Wuber Helper, chargée %s. Tapez /reload pour actualiser."
+-- L["Wuber list: %d names from the Wuber Helper, checked %s. Type /reload to load a newer one."] = "Wuber list: %d names from the Wuber Helper, checked %s. Type /reload to load a newer one."
 -- 2.6.2 step 10a2
 L["No saved crew members to invite"] = "Aucun membre d'équipe enregistré à inviter"
 L["All saved crew members are already in your group"] = "Tous les membres enregistrés sont déjà dans votre groupe"

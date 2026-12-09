@@ -3946,6 +3946,7 @@ L["%s asked for a summon · %s"] = "%s님이 소환을 요청함 · %s"
 L["%s asked for a summon"] = "%s님이 소환을 요청함"
 L["Wuber Helper connected: %d drivers to check on your realm type and faction."] = "Wuber Helper 연결됨: 내 서버 유형 및 진영에서 확인할 기사 %d명."
 L["Wuber list: %d names from the Wuber Helper, loaded %s. Type /reload to load a newer one."] = "Wuber 목록: Wuber Helper에서 %d명 불러옴 (%s). 최신 목록을 불러오려면 /reload를 입력하세요."
+-- L["Wuber list: %d names from the Wuber Helper, checked %s. Type /reload to load a newer one."] = "Wuber list: %d names from the Wuber Helper, checked %s. Type /reload to load a newer one."
 -- 2.6.2 step 10a2
 L["No saved crew members to invite"] = "초대할 저장된 크루원이 없습니다"
 L["All saved crew members are already in your group"] = "저장된 모든 크루원이 이미 파티에 있습니다"

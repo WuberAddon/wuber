@@ -193,6 +193,17 @@ test("mutation autoreply: the reply is only offered when our own whisper-back wo
 		eq(DR.ReplyPlace(text), "Orgrimmar", "routed here: answered")
 	end)
 	refuses({ ReplyText = function() return string.rep("x", 300) end }, "reply too long", "line over 255 characters")
+
+	-- Self-check tests the short place name actually sent in ReplyText ("summon Org"), not "summon Orgrimmar"
+	local seenBack = nil
+	local origCareful = DR.Careful
+	with(DR, { Careful = function(back, chan)
+		seenBack = back
+		return origCareful(back, chan)
+	end }, function()
+		eq(DR.ReplyPlace(text), "Orgrimmar", "ReplyPlace succeeds with shortPlace self-check")
+	end)
+	eq(seenBack, "summon Org", "self-check passes short place name ('summon Org')")
 	T.clean(w)
 end)
 
