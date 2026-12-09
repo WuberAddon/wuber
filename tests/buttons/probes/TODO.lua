@@ -2230,4 +2230,16 @@ return {
 	{ id = "(no label) Secure.lua <Button> @Secure.lua", screen = "confirm_place" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "(no label) Secure.lua <Button> @Secure.lua", screen = "confirm_place_one" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "(no label) Secure.lua <Button> @Secure.lua", screen = "finding_booking" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Crew <Button> @Draw.lua", screen = "simple_console_open" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Crew <Button> @Build.lua", screen = "simple_console_open" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Crew <Button> @Draw.lua", screen = "simple_console_closed" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Crew <Button> @Build.lua", screen = "simple_console_closed" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Crew <Button> @Draw.lua", screen = "simple_menu" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Crew <Button> @Build.lua", screen = "simple_menu" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Crew <Button> @Draw.lua", screen = "simple_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Crew <Button> @Build.lua", screen = "simple_sheet" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Crew <Button> @Draw.lua", screen = "rank_card" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Crew <Button> @Build.lua", screen = "rank_card" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Crew <Button> @Draw.lua", screen = "first_fare_card" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Crew <Button> @Build.lua", screen = "first_fare_card" }, -- added by tools/update-gates.sh: probe it, then remove this line
 }

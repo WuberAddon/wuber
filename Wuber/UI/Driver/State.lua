@@ -304,7 +304,10 @@ function D.Mode()
 	-- any class runs a service once set up; before that: the welcome
 	if role ~= "driver" then return "welcome" end
 	local c = Char()
-	if c and c.wizard ~= true and c.welcomed ~= true and not IsOpen() and #Queue() == 0 and D.CrewCount() == 0 then return "welcome" end
+	if c and not RaidMode() and not IsOpen() and #Queue() == 0 and D.CrewCount() == 0 then
+		if not (W.Advanced and W.Advanced()) and IsWarlock() then return "welcome" end
+		if c.wizard ~= true and c.welcomed ~= true then return "welcome" end
+	end
 	return "console"
 end
 
@@ -406,6 +409,10 @@ function setOnline(on, waitCrew)
 		local ok, why, btns = call(DR.SetOpen, on, on and waitCrew or nil)
 		if on and not ok then
 			if why then toast(D.OPEN_WHY[why] or tostring(why), "warn", nil, true, btns) end
+			if why == "crew" and not (W.Advanced and W.Advanced()) and IsWarlock() and D.CrewCount() == 0
+				and W.UI and type(W.UI.ShowDrive) == "function" then
+				call(W.UI.ShowDrive, "console")
+			end
 			return false
 		end
 		-- a crew member cannot stop the captain's raid summons: say so, no close sound
@@ -530,6 +537,82 @@ W.OnLogin(function()
 	wasOpen = IsOpen()
 	W.Every(1, function() W.Safe("shift timer", D.CheckShiftTimer) end)
 end)
+
+---------------------------------------------------------------------------
+-- Raid end card (2.6.3 09b: offer to open for 15 minutes after raid summons)
+---------------------------------------------------------------------------
+
+local function serverDay()
+	local fn = rawget(_G, "GetServerTime")
+	local ok, t = false, nil
+	if type(fn) == "function" then ok, t = pcall(fn) end
+	local sec = (ok and N(t)) or nowWall()
+	return (type(date) == "function" and date("%Y%m%d", sec)) or "0"
+end
+
+function D.RaidCardDue()
+	if IsOpen() then
+		DR.raidEnded = false
+		D.raidCardActive = false
+		return false
+	end
+	if D.Role() ~= "driver" then D.raidCardActive = false return false end
+	if not IsWarlock() and #List("Summoners") == 0 then D.raidCardActive = false return false end
+	local here = dr("CrewHere")
+	local need = DR.CREW_NEED or 3
+	local crewShort = type(here) == "number" and here < need and dr("CrewParked") ~= true
+	if dr("IsCaptain") == false or not W.InGroup() or dr("CrewStops") == true or crewShort then
+		D.raidCardActive = false
+		DR.raidEnded = false
+		return false
+	end
+	if inCombat() or call(W.InInstance) == true then return false end
+	if D.raidCardActive then return true end
+	if not DR.raidEnded then return false end
+	local c = Char()
+	if c and c.raidCardDay == serverDay() then
+		DR.raidEnded = false
+		return false
+	end
+	return true
+end
+
+function D.ShowRaidCard()
+	if not D.RaidCardDue() then return false end
+	if not D.raidCardActive then
+		local c = Char()
+		if c then c.raidCardDay = serverDay() end
+		DR.raidEnded = false
+		D.raidCardActive = true
+	end
+	return true
+end
+
+function D.DismissRaidCard()
+	D.raidCardActive = false
+	DR.raidEnded = false
+	D.Refresh()
+end
+
+function D.OpenFromRaidCard()
+	if inCombat() and not IsOpen() then
+		toast(W.L["Opening works after the fight"], "warn")
+		return false
+	end
+	D.raidCardActive = false
+	DR.raidEnded = false
+	if RaidMode() and type(DR.SetMode) == "function" then
+		call(DR.SetMode, "sell")
+	end
+	local prev = D.ShiftMinutes()
+	D.SetShiftMinutes(15)
+	if not D.SetOnline(true) then
+		D.SetShiftMinutes(prev)
+		return false
+	end
+	D.Refresh()
+	return true
+end
 
 -- Only the people who summon pause the crew: a helper's pause would flip their own screen to
 -- "Paused" while the Warlocks stay open (review #17), so helpers get no pause anywhere.

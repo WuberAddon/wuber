@@ -384,7 +384,7 @@ test("r6 flights: own measured times (2.2's EFM times migrated) are shown as tim
 	r.W.drivers[key(ANITA)] = { name = ANITA, key = key(ANITA), dest = "Gadgetzan", price = 5000, state = "open", team = 3,
 		service = "Anita's Rides", heard = r.env.GetTime() }
 	T.openConfirm(r, key(ANITA))
-	ok(has(r, "6 min faster", true) and has(r, "Summon wins by 6 min", true), "measured (round 9, S1: the verdict's number): " .. texts(r))
+	ok(has(r, "Summon wins by 6 min", true) and not has(r, "6 min faster", true), "measured (round 9, S1: the verdict's number): " .. texts(r))
 	-- node ids come from the flight map (the other side's node is left out)
 	r.W.db.flightNodes = nil
 	w:openTaxi(r, RATCHET)

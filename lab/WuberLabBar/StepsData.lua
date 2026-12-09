@@ -21,6 +21,7 @@ WuberLabBarSteps = {
 		-- [03b]
 		-- [03c]
 		-- [03d]
+		{ k = "s", n = 34, t = "In Simple mode, open See all drivers and tap a driver: the page shows the price and how to pay, no flight times or sums. Switch Advanced on in Settings: the comparison is back and says each number once." },
 		{ k = "h", t = "For you and Next stop" },
 		-- [04a]
 		-- [04b]
@@ -51,16 +52,19 @@ WuberLabBarSteps = {
 		-- [09a]
 		{ k = "s", n = 91, t = "Set the clock beside Open to 15 minutes and open with your crew: the console counts down; at the end Wuber finishes any riders waiting and closes." },
 		-- [09b]
+		{ k = "s", n = 92, t = "Needs your crew in a group. Start raid summons, then stop them, outside a dungeon and closed: one card offers to open for 15 minutes. Press it: the console counts down from 15." },
 		{ k = "h", t = "The empty Ride screen" },
 		-- [10a]
 		-- [10b]
 		{ k = "s", n = 104, t = "With no driver open, have a second account offer a summon in public chat: Ride lists it under 'Not Wuber drivers'." },
 		-- [10c]
 		-- [10d]
+		{ k = "s", n = 102, t = "Needs a second account as a driver: ring the bell on a place, then open the driver there. One toast; open a second driver there: no second toast." },
 		{ k = "h", t = "Simple first steps" },
 		-- [11a]
 		{ k = "s", n = 111, t = "Settings, Riding, Tips, Replay: the five tips play from the first. (A fresh install is checked by the Lab's Auto check.)" },
 		-- [11b]
+		{ k = "s", n = 112, t = "On a Warlock in Simple mode, alone: open the Drive tab twice (close Wuber in between). Both times the card says what it takes and offers to find two clickers; no Closed screen whose Open says no." },
 		-- [11c]
 		{ k = "h", t = "Driver tools" },
 		-- [14a]

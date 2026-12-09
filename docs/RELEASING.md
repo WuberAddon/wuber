@@ -3,19 +3,19 @@
 Only the maintainer tags, uploads and publishes. Nobody else pushes a tag or makes a release.
 
 ## The fast way: one release branch and tools/release.sh (the maintainer, 4 Dec 2026)
-1. **One branch per release.** Make `release/<x.y.z>` from main. Every fix for that release goes on it as its own commit (no pull request per fix). While building, run only the fast gate after each fix: `bash tools/pr-checks.sh .` (check.lua, the tests of the changed files, a short layout check on the changed screens; seconds to a few minutes). Keep main inside the branch: merge main into it if main moved.
+1. **One branch per release.** Make `release/<x.y.z>` from main. Every fix for that release goes on it as its own commit (no pull request per fix). While building, run only the light gate after each fix: `bash tools/pr-checks.sh .` (check.lua, the tests of the changed files, scrub). Keep main inside the branch: merge main into it if main moved.
 2. **Release cut before `tools/release.sh`:** Merge `main` in, move shipped `release/changes/*` files into `release/changes/released-<x.y.z>/`, write `release/CHANGELOG-<x.y.z>.md` and `docs/release-notes-<x.y.z>.md` from the change files (see "Changelog" below), and run `python tools/release-text-check.py --release` (0 hits) before running `tools/release.sh <x.y.z>`.
 3. **Prepare, no chat in the middle:** `bash tools/release.sh <x.y.z>` (from PowerShell: `tools/release.ps1 <x.y.z>`; `--plan` shows the steps; `--private <list>` adds the private scrub list). In this order:
    1. it sets the version (`## Version` in the TOC, `W.VERSION` in `Core/Base.lua`) and commits it FIRST; that commit is the release commit;
    2. it pushes the branch once and opens (or updates) the single release pull request;
-   3. on that same commit, at the same time: the hosted checks (the whole suite, the layout check at three screen sizes, the nine languages) and the local full gate, always wide: `WUBER_SUITE_LOCK=<lock folder> bash tools/pr-checks.sh . --wide` (16 shards, never `--shards 4`);
-   4. it waits for both by itself (`gh pr checks --watch` and the local gate's exit code);
-   5. only when both passed it builds, from that exact commit, the zip (`make_release_zip.py --version <x.y.z> --smoke`), its sha256, the release notes and the CurseForge texts, in `../wuber-release/<x.y.z>/` (outside the repository), with `TESTED.txt` naming the commit.
+   3. the hosted checks on that same commit are the proof: the whole suite, the layout check at three screen sizes, the nine languages. No local suite runs. With `--local-wide` it also runs, at the same time, the local full gate, always wide: `WUBER_SUITE_LOCK=<lock folder> bash tools/pr-checks.sh . --wide` (16 shards, never `--shards 4`);
+   4. it waits by itself (`gh pr checks --watch`, then `all-checks` must say pass; with `--local-wide` also the local gate's exit code);
+   5. only when that passed it builds, from that exact commit, the zip (`make_release_zip.py --version <x.y.z> --smoke`), its sha256, the release notes and the CurseForge texts, in `../wuber-release/<x.y.z>/` (outside the repository), with `TESTED.txt` naming the commit.
    No second commit is pushed after the checks start unless a check failed. A failure stops the script with one plain line (`release: STOP: ...`) saying what failed; fix it on the branch and run the script again. The script never merges, tags or releases.
 4. **The maintainer says yes.** Then: `bash tools/release.sh <x.y.z> --ship`. It checks the pull request is still on the tested commit with every check green and that main has not moved, merges it with a merge commit (never a bypass), checks that the merged main commit has exactly the tested tree (if not it stops and tags nothing), tags `v<x.y.z>` on that merged main commit, and builds the zip from the tag into `../wuber-release/<x.y.z>/ship/` (every file the same as in the tested zip). **Never build the zip players get from a commit that is not on main**: this order keeps main and what ships the same.
 5. Upload and publish as in "Publish" below (the maintainer).
 
-Hosted checks that have not started 15 minutes after the push: the script still waits for the local wide gate and then stops with its result; the release pull request may then merge on that wide local suite on that exact commit (the CI-outage rule), recorded with the commit, the suite line and the time.
+Hosted checks that have not started 15 minutes after the push: the script stops. Run it again with `--local-wide`: it waits for the local wide gate and then stops with its result; the release pull request may then merge on that wide local suite on that exact commit (the CI-outage rule), recorded with the commit, the suite line and the time.
 
 The sections below are the detail of each step and the old manual way.
 

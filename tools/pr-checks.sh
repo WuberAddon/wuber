@@ -2,21 +2,30 @@
 # tools/pr-checks.sh: the checks AGENTS.md asks for before a pull request, in one command, with a short summary
 # (job 2749; made so a helper runs one command instead of many steps).
 # It first reads what the branch changed against --base (default origin/main; tools/pr-scope.lua decides):
+#   LIGHT gate (the maintainer, 9 Dec 2026: the hosted checks prove the rest), the DEFAULT for every branch that is not small:
+#     1. check.lua  2. only the tests for the changed files (tools/quick-check.sh --since <merge base> --no-map: the changed test files and
+#     the test files written for or naming a changed module, never the coverage map's thousands), at most 2 Lua processes; a branch that
+#     only adds tests or edits Markdown runs those test files once, in 1 process, with the click ratchet  3. the scrub check, both lists
+#     (--private, else WUBER_PRIVATE_PATTERNS). Below-normal priority. NO layout check, NO languages pass and NO whole suite: the hosted
+#     checks run all three on every pull request and are required to merge. Aim: under 2 minutes. It prints "pr-checks: PASS (light gate)"
+#     and the summary line "pr-checks: mode=light ... => PASS ..."; paste the summary line into the pull request description.
+#     Run one local gate at a time. --layout auto|full|quick, --mode fast, --mode full, --suite, --wide, --baseline, --record and
+#     --hosted ask for more and run the gates below.
 #   SMALL change (the maintainer, 3 Dec 2026), when every change is docs or Markdown outside Wuber/ (not the rule files), release/ text,
 #     lab/, a NEW test file in an existing tests/ folder, or a tools/ script that is not gate or CI machinery (pr-scope.lua lists them):
 #     ONLY the scrub check, in seconds; it prints "pr-checks: PASS (small change: scrub only)". The hosted checks and main's own hosted
 #     full suite are the safety net; a red main is fixed first. --mode small on a branch that is not small is refused (exit 2).
-#   FAST gate, when every change is a NEW test file in an existing tests/ folder or a Markdown file outside Wuber/ and lab/:
+#   FAST gate (--mode fast, or --layout auto|full|quick), when every change is a NEW test file in an existing tests/ folder or a Markdown file outside Wuber/ and lab/:
 #     1. lua5.1 tools/check.lua   2. the click ratchet   3. the new test files (and the test files that name a changed Markdown
 #     file) 3 times, in 3 processes at once   4. the scrub check. No full suite and no layout check here: the hosted checks run the
 #     full suite on every pull request, and a branch like that cannot change another test's result except through shared state.
-#   FAST gate for changed code (the maintainer, 4 Dec 2026: the faster release workflow), the DEFAULT for anything else (addon code,
+#   FAST gate for changed code (the maintainer, 4 Dec 2026; the default until 9 Dec 2026), the same flags on anything else (addon code,
 #   tools, a changed or deleted test, test machinery): 1. check.lua  2. tools/quick-check.sh --since <merge base> (the tests for the
 #   changed files plus every test file the branch adds or edits; with --no-plain when addon Lua changed, so each runs once: qc_once)  3. a SHORT layout check on the changed screens only (layout-check.lua
 #   --no-languages --quick --files <the changed Wuber/ files>: 2 game windows, only the shots those files draw)  4. the languages pass when
-#   words players see changed  5. scrub. Seconds to a few minutes. It prints "pr-checks: PASS (fast gate)", the line every ordinary pull
-#   request carries. The whole suite runs ONCE per release, on the release commit (tools/release.sh: --wide, 16 shards, beside the hosted
-#   checks); the hosted full suite on every pull request stays the required check.
+#   words players see changed  5. scrub. Seconds to many minutes. It prints "pr-checks: PASS (fast gate)".
+#   The hosted full suite on every pull request is the required check; a release is proven by the hosted checks on the release commit
+#   (tools/release.sh; --local-wide there also runs --wide here).
 #   FULL gate: --mode full (the light full gate below, with the whole layout check), --suite / --full-suite, --wide, --baseline, --record.
 #   From 28 Nov 2026 the LIGHT full gate
 #   is the default: the hosted checks run the whole suite (4 shards) on every pull request and are required to merge, so the local
@@ -30,7 +39,7 @@
 #     3. AT THE SAME TIME as 2, the layout check (when anything under Wuber/ changed): --layout full (every shot and the route walks), quick (--quick), none, or
 #        auto (the default: full, but skipped when nothing under Wuber/ or the layout check's own files changed)
 #        (always with --no-languages: the languages pass is its own step, LANGUAGES below)
-#     LANGUAGES (text fit gate), in the FAST and the FULL gate alike: when the branch adds or changes words players see
+#     LANGUAGES (text fit gate), in the FAST and the FULL gate alike (never in the light gate): when the branch adds or changes words players see
 #        (tools/text-scope.sh decides, the same script the hosted layout-languages job asks: Wuber/Locales, Wuber/UI, Wuber/Theme,
 #        player text in a Wuber/Drive file, or the gate's own files), the hosted job's own command runs here too:
 #        lua5.1 tools/layout-check.lua --languages-only --jobs 8 (the nine languages at 1920x1080@1, each with its margin, judged by
@@ -50,7 +59,8 @@
 #   the start time and how long the suite took. Without --wide, --suite --shards N included: default 8 and never more than 8
 #   when the PC is free, at most 4 while another full suite holds or waits for the suite lock, at most 2 shards while Wow.exe runs.
 # SINCE LAST PASS (7 Dec 2026): a PASS on a committed, clean tree is remembered in tests/out/pr-checks-pass.txt (git-ignored):
-#   branch, merge base, head. The next FAST gate for changed code on the same branch runs quick-check.sh --since that head, so only the
+#   branch, merge base, head. (The light gate does the same in its own file, tests/out/pr-checks-pass-light.txt, so a light PASS
+#   never makes a later fast gate skip anything.) The next FAST gate for changed code on the same branch runs quick-check.sh --since that head, so only the
 #   fix's files pick tests, runs the languages pass only when tools/text-scope.sh says words changed since it, and prints
 #   "pr-checks: PASS (fast gate, since last pass <sha7>)". Everything else (check.lua, the layout check of the changed screens, scrub)
 #   is as before. It starts from the merge base again after a rebase, an amend or a merge of the base, on another branch, and for
@@ -62,7 +72,7 @@
 # (never more than half the cores; without the game 8, or 4 while another suite holds the suite lock) and the fast gate's runs at most 2 at a time; it prints a "pr-checks: cpu" line when that changes.
 # Lua 5.1: lua5.1 on the PATH, or LUA / WUBER_LUA. Python: python, or PYTHON.
 # Every step's full output goes to tests/out/pr-checks-<step>.txt; the LAST line printed is the summary:
-#   pr-checks: mode=<small|fast|full> check=<ok|FAIL> suite=<passed>/<failed>[x3] transcript=<same|DIFF|recorded|-> layout=<problems|skip|-> languages=<problems|skip|-> scrub=<0|HITS>/<0|HITS|-> => PASS|FAIL in <m>m<s>s
+#   pr-checks: mode=<small|light|fast|full> check=<ok|FAIL> suite=<passed>/<failed>[x3] transcript=<same|DIFF|recorded|-> layout=<problems|skip|-> languages=<problems|skip|-> scrub=<0|HITS>/<0|HITS|-> => PASS|FAIL in <m>m<s>s
 #   A run over 10 minutes (WUBER_SLOW_SECS, 600) whose tests the coverage map picked ends ", <N> tests picked because of <file>".
 # On PASS it also prints, before the summary, a line of its own: "pr-checks: PASS (small change: scrub only)", "pr-checks: PASS (fast gate)"
 # or "pr-checks: PASS (full gate)" (the line
@@ -70,12 +80,12 @@
 # Exit 0 when everything passed.
 if [ "$1" = "--help" ] || [ -z "$1" ]; then awk 'NR > 1 && /^#/ { print; next } NR > 1 { exit }' "$0"; exit 0; fi
 dir="$1"; shift
-baseline=""; record=""; layout="auto"; private=""; shards=8; suite=1; mode=auto; base=origin/main; wholesuite=0; plan=0; wide=0; shards_given=0; hosted=0
+baseline=""; record=""; layout="auto"; private=""; shards=8; suite=1; mode=auto; base=origin/main; wholesuite=0; plan=0; wide=0; shards_given=0; hosted=0; layout_given=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --baseline) baseline="$2"; shift ;;
     --record) record="$2"; shift ;;
-    --layout) layout="$2"; shift ;;
+    --layout) layout="$2"; [ "$2" != none ] && layout_given=1; shift ;;
     --private) private="$2"; shift ;;
     --shards) shards="$2"; shards_given=1; shift ;;
     --mode) mode="$2"; shift ;;
@@ -156,14 +166,20 @@ light=0; [ "$smode" = full ] && [ "$wholesuite" = 0 ] && light=1
 # the gate's name: the light gate is the FAST gate for changed code unless --mode full asked for the full one (the maintainer, 4 Dec 2026);
 # it then runs the layout check on the changed screens only (layout=changed)
 gate="$smode"; [ "$light" = 1 ] && [ "$mode" != full ] && gate=fast
+# the LIGHT gate, the default (the maintainer, 9 Dec 2026): every branch that is not small, when nothing asked for more
+if [ "$mode" = auto ] && [ "$smode" != small ] && [ "$wholesuite" = 0 ] && [ "$hosted" = 0 ] && [ "$layout_given" = 0 ]; then
+  gate=light
+  [ -n "$private" ] || private="${WUBER_PRIVATE_PATTERNS:-}"
+fi
 mbase=$(git merge-base "$base" HEAD 2>/dev/null) || mbase="$base"
 # since last pass: the fast gate for changed code starts from the head it last passed on, when that head still describes this branch
 passfile="$out/pr-checks-pass.txt"
+[ "$gate" = light ] && passfile="$out/pr-checks-pass-light.txt"
 branch=$(git symbolic-ref --short -q HEAD)
 head0=$(git rev-parse HEAD 2>/dev/null)
 clean0=0; [ -z "$(git status --porcelain 2>/dev/null)" ] && clean0=1
 since="$mbase"; last=""
-if [ "$gate" = fast ] && [ "$light" = 1 ] && [ "$hosted" = 0 ] && [ -n "$branch" ] && [ -f "$passfile" ]; then
+if { [ "$gate" = light ] && [ "$smode" = full ] || { [ "$gate" = fast ] && [ "$light" = 1 ]; }; } && [ "$hosted" = 0 ] && [ -n "$branch" ] && [ -f "$passfile" ]; then
   read -r pbranch pbase phead < <(tr -d '\r' < "$passfile")
   if [ "$pbranch" = "$branch" ] && [ "$pbase" = "$(git rev-parse "$mbase" 2>/dev/null)" ] && git merge-base --is-ancestor "$phead" HEAD 2>/dev/null; then
     since="$phead"; last=$(printf '%.7s' "$phead")
@@ -181,7 +197,7 @@ quick_ran=0
 # (text fit gate) the languages pass of the layout check: in the fast and the full gate, when words players see can have changed
 # (tools/text-scope.sh, the list the hosted layout-languages job uses too)
 langs=skip; langwhy=""
-if [ "$smode" = full ] || [ "$smode" = fast ]; then
+if [ "$gate" != light ] && { [ "$smode" = full ] || [ "$smode" = fast ]; }; then
   if [ -f tools/text-scope.sh ]; then
     ts=$(bash tools/text-scope.sh "$since" | tr -d '\r')
     case "$ts" in "languages=run"*) langs=run; langwhy="${ts#languages=run }" ;; esac
@@ -191,7 +207,7 @@ fi
 if [ "$plan" = 1 ]; then
   if [ "$smode" = small ]; then ps=none; elif [ "$smode" = fast ]; then ps=new-tests; elif [ "$light" = 1 ]; then ps=changed-files; else ps=whole; fi
   pl="$layout"
-  if [ "$smode" = fast ] || [ "$smode" = small ]; then pl=none; elif [ "$layout" = auto ]; then if printf '%s\n' "$scope" | grep -q '^layout=skip'; then pl=none; elif [ "$gate" = fast ]; then pl=changed; else pl=full; fi; fi
+  if [ "$gate" = light ] || [ "$smode" = fast ] || [ "$smode" = small ]; then pl=none; elif [ "$layout" = auto ]; then if printf '%s\n' "$scope" | grep -q '^layout=skip'; then pl=none; elif [ "$gate" = fast ]; then pl=changed; else pl=full; fi; fi
   if [ "$hosted" = 1 ]; then
     echo "pr-checks: plan mode=hosted suite=quick+ci layout=hosted"
     echo "pr-checks: plan languages=$langs${langwhy:+ ($langwhy)}"
@@ -206,12 +222,14 @@ if [ "$wide" = 1 ] && [ -z "$WUBER_SUITE_LOCK" ]; then
   echo "pr-checks: REFUSED wide mode ($shards shards): set WUBER_SUITE_LOCK (the suite lock) so nothing else heavy runs beside it"; exit 2
 fi
 echo "pr-checks: $gate gate: $sreason"
-if [ "$light" = 1 ] && [ "$gate" = fast ]; then
+if [ "$gate" = light ]; then
+  echo "pr-checks: light gate: check.lua, the changed-file tests (at most 2 Lua processes) and scrub run here; no layout check, languages pass or whole suite: the hosted checks run them and are required to merge"
+elif [ "$light" = 1 ] && [ "$gate" = fast ]; then
   echo "pr-checks: fast gate for changed code: check.lua, the changed-file tests and a short layout check on the changed screens run here; the whole suite runs once per release on the release commit (tools/release.sh) and the hosted full suite is the required check"
 elif [ "$light" = 1 ]; then
   echo "pr-checks: light full gate: check.lua, the changed-file tests and the layout check run here; the hosted full suite is the required check (--suite runs the whole suite locally)"
 fi
-[ -n "$last" ] && echo "pr-checks: since last pass $last: the changed-file tests and the languages pass look only at what changed after it (tests/out/pr-checks-pass.txt)"
+[ -n "$last" ] && echo "pr-checks: since last pass $last: the changed-file tests and the languages pass look only at what changed after it ($passfile)"
 st="-"; tr="-"; lay="-"; lng="-"
 [ -n "$langwhy" ] && [ "$langs" = skip ] && echo "pr-checks: languages pass skipped ($langwhy) although words players see may have changed"
 # (text fit gate) the languages pass: the hosted layout-languages job's command, --jobs lowered while the game runs
@@ -339,7 +357,22 @@ else
 cpu_phase check
 if "$LUA" tools/check.lua > "$out/pr-checks-check.txt" 2>&1; then chk=ok; else chk=FAIL; fail=1; fi
 fi
-if [ "$smode" = fast ]; then
+if [ "$gate" = light ] && [ "$smode" = fast ]; then
+  # new tests and Markdown only: the click ratchet, then those test files once, in one process
+  if [ -f tools/click-ratchet.lua ] && ! "$LUA" tools/click-ratchet.lua > "$out/pr-checks-ratchet.txt" 2>&1; then chk="$chk,ratchet=FAIL"; fail=1; fi
+  plist=$(printf '%s\n' "$parts" | grep . | sort -u | paste -sd, -)
+  if [ -n "$plist" ]; then
+    cpu_phase tests
+    timeout 900 "$LUA" tests/run.lua --files="$plist" > "$out/pr-checks-light.txt" 2>&1
+    c=$(grep -E '^[0-9]+ passed, [0-9]+ failed' "$out/pr-checks-light.txt" | tail -n 1)
+    p=$(echo "$c" | sed -n 's/^\([0-9]*\) passed.*/\1/p'); f=$(echo "$c" | sed -n 's/.* \([0-9]*\) failed.*/\1/p')
+    { [ -z "$p" ] || [ "$p" = 0 ] || [ "${f:-1}" != 0 ]; } && fail=1
+    st="${p:-0}/${f:-?}"
+  else
+    st="none"
+  fi
+  suite=0; layout=none
+elif [ "$smode" = fast ]; then
   # 2. the click ratchet (a new test may not click past the hit test)
   if [ -f tools/click-ratchet.lua ] && ! "$LUA" tools/click-ratchet.lua > "$out/pr-checks-ratchet.txt" 2>&1; then chk="$chk,ratchet=FAIL"; fail=1; fi
   # 3. the new tests, 3 runs at once (an order or state problem inside them shows as a run that differs)
@@ -368,6 +401,7 @@ if [ "$smode" = fast ]; then
   fi
   suite=0; layout=none
 fi
+[ "$gate" = light ] && layout=none
 if [ "$layout" = auto ]; then
   if printf '%s\n' "$scope" | grep -q '^layout=skip'; then
     layout=none; lay=skip
@@ -392,12 +426,15 @@ start_layout() {
   lpid=$!
 }
 [ "$layout" != "none" ] && [ "$beside" = 1 ] && start_layout
-# 2. the tests of the changed files only (the light full gate)
-if [ "$light" = 1 ]; then
+# 2. the tests of the changed files only (the light, fast and light full gates)
+if [ "$light" = 1 ] && ! { [ "$gate" = light ] && [ "$smode" = fast ]; }; then
   cpu_phase tests
   quick_ran=1
   qc_once "$since"
-  if bash tools/quick-check.sh . --since "$since" "${qcflags[@]}" > "$out/pr-checks-quick.txt" 2>&1; then st=quick; else st=quick-FAIL; fail=1; fi
+  qcjobs="${QC_JOBS:-8}"
+  # the light gate: at most 2 Lua processes, and only the files' own tests (no coverage map)
+  if [ "$gate" = light ]; then qcjobs=2; qcflags+=(--no-map); fi
+  if QC_JOBS="$qcjobs" bash tools/quick-check.sh . --since "$since" "${qcflags[@]}" > "$out/pr-checks-quick.txt" 2>&1; then st=quick; else st=quick-FAIL; fail=1; fi
 fi
 # 2. the suite
 if [ "$suite" = 1 ] && [ "$light" = 0 ]; then
@@ -460,6 +497,7 @@ if [ "$fail" = 0 ] && [ "$smode" = small ]; then
   echo "pr-checks: PASS (small change: scrub only)"
 elif [ "$fail" = 0 ]; then
   echo "pr-checks: PASS ($gate gate${last:+, since last pass $last})"
+  [ "$gate" = light ] && echo "pr-checks: the light gate here means check.lua, the changed-file tests and scrub passed; the hosted checks (full suite, layout, languages) are the required proof"
   [ "$light" = 1 ] && [ "$gate" = fast ] && echo "pr-checks: the fast gate here means the cheap local checks, the changed-file tests and the layout check of the changed screens passed; the hosted full suite is the required check"
   [ "$light" = 1 ] && [ "$gate" = full ] && echo "pr-checks: the full gate here means the cheap local checks plus the changed-file tests passed; the hosted full suite is the required check"
 fi

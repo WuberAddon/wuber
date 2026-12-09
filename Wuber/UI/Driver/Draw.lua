@@ -1765,6 +1765,39 @@ local function drawShiftTimer(v, y)
 	return y + h + 6
 end
 
+local function drawRaidCard(v, y)
+	if not D.ShowRaidCard() then
+		if v.raidCard then setShown(v.raidCard, false) end
+		return y
+	end
+	local card = v.raidCard
+	if not card then
+		card = T.Card(v.scroll.content, SLOT_W, 86, { colour = "card", radius = 14, border = "gold" })
+		card.text = T.Text(card, "body", "white", "LEFT", "medium")
+		card.text:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -12)
+		card.text:SetWidth(SLOT_W - 28)
+		T.Lines(card.text, 3)
+		card.text:SetText(W.L["Raid summons are done. Open to everyone for 15 minutes?"])
+		card.openBtn = T.Pill(card, W.L["Open for 15 minutes"], "primary", 164, 26)
+		T.Box(card.openBtn.label, card.openBtn, { min = 130, max = 196, pad = 26, flow = true })
+		safeScript(card.openBtn, "OnClick", function() D.OpenFromRaidCard() end)
+		card.skipBtn = T.Pill(card, W.L["Not now"], "ghost", 96, 26)
+		T.Box(card.skipBtn.label, card.skipBtn, { min = 76, max = 108, pad = 26, flow = true })
+		safeScript(card.skipBtn, "OnClick", function() D.DismissRaidCard() end)
+		card.openBtn:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", 14, 12)
+		card.skipBtn:SetPoint("LEFT", card.openBtn, "RIGHT", 8, 0)
+		v.raidCard = card
+	end
+	card.text:SetText(W.L["Raid summons are done. Open to everyone for 15 minutes?"])
+	local th = math.max(20, math.ceil(N(card.text:GetStringHeight()) or 20))
+	local h = 12 + th + 10 + 26 + 12
+	card:SetHeight(h)
+	card:ClearAllPoints()
+	card:SetPoint("TOPLEFT", v.scroll.content, "TOPLEFT", PAD, -y)
+	setShown(card, true)
+	return y + h + 12
+end
+
 local function drawConsole(v)
 	local t = now()
 	drawStatus(v)
@@ -1779,11 +1812,13 @@ local function drawConsole(v)
 	y = drawScrollBanners(v, y)
 	if RaidMode() then
 		hideSell(v)
+		y = drawRaidCard(v, y)
 		y = RaidMod.drawRaid(v, y, t)
 	else
 		RaidMod.hideRaid(v)
 		y = drawDanger(v, y)
 		y = drawShiftTimer(v, y)
+		y = drawRaidCard(v, y)
 		-- (2.3; r18) unfolded: the riders stay on the left under the buttons; the crew, today's takings
 		-- and the best hours are in the side pane
 		local wide = D.Wide("console")

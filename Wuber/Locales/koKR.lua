@@ -817,9 +817,6 @@ L["same continent"] = "같은 대륙"
 -- UI/Rider/Confirm.lua
 L["Leave your group from your portrait menu"] = "초상화 메뉴에서 파티에서 나가세요"
 L["You left your group"] = "파티에서 나갔습니다"
-L["Summon %d sec."] = "소환 %d초"
-L["Summon about %d min."] = "소환 약 %d분"
-L["Fly about %d min."] = "비행 약 %d분"
 L["Against flying"] = "비행과 비교"
 L["How long the summon takes compared with flying there."] = "그곳까지 비행할 때와 비교한 소환 소요 시간."
 L["%s summons you to %s."] = "%s님이 %s(으)로 소환해 드립니다."
@@ -841,8 +838,6 @@ L["Whispers the driver and sends your request. You pay after you arrive."] = "�
 L["Whispers: \"%s\""] = "귓속말: \"%s\""
 L["Back"] = "뒤로"
 L["Back to the list of drivers."] = "기사 목록으로 돌아갑니다."
-L["%s faster"] = "%s 더 빠름"
-L["about %s faster"] = "약 %s 더 빠름"
 L["Summon is %s faster"] = "소환이 %s 더 빠름"
 L["Summon is about %s faster"] = "소환이 약 %s 더 빠름"
 L["Saves about %s against the boat from where you stand (the wait for the summon taken off)."] = "내가 있는 곳에서 배를 타는 것보다 약 %s 절약합니다 (소환 대기 시간 제외)."
@@ -4032,8 +4027,13 @@ L["Note..."] = "메모..."
 -- L["Open for %d more minutes"] = "Open for %d more minutes"
 -- L["Your %d minute is up: finishing the riders waiting."] = "Your %d minute is up: finishing the riders waiting."
 -- L["Your %d minutes are up: finishing the riders waiting."] = "Your %d minutes are up: finishing the riders waiting."
+-- L["Raid summons are done. Open to everyone for 15 minutes?"] = "Raid summons are done. Open to everyone for 15 minutes?"
+-- L["Open for 15 minutes"] = "Open for 15 minutes"
 
 -- L["Wuber: %s summons to %s · %s"] = "Wuber: %s summons to %s · %s"
+
+-- 2.6.3 03d plain driver page (TODO: 12t)
+-- L["Pay %s by trade when you land. Nothing up front."] = "Pay %s by trade when you land. Nothing up front."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (그곳에 차원문을 클릭할 사람이 아직 부족합니다)."
