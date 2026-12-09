@@ -22,7 +22,7 @@ WuberLabBarSteps = {
 		{ k = "s", n = 14, t = "Needs a second account or a friend to invite you: while in their group, ask them to invite you once more, then press \"Leave test\" and wait. Wuber Lab tries to decline that invite, then leaves the group after five seconds." },
 		{ k = "s", n = 15, t = "Needs your second account online and NOT in your group: type its name in the box and press \"Crew invite test\" once. Look at the second account, then press Yes or No." },
 		{ k = "s", n = 16, t = "Needs a party of three or more with your Warlock, two clickers and someone outside to summon: press \"Group summon facts\", have a party member type 123 in party chat, then summon them. If you can, do it once more inside a dungeon." },
-		{ k = "s", n = 17, t = "Without such a group, skip step 21: the driver release asks for it again later." },
+		{ k = "s", n = 17, t = "Without such a group, skip step 16: the driver release asks for it again later." },
 		{ k = "h", t = "Riding: leaving the driver's group" },
 		{ k = "s", n = 18, t = "Open Settings: \"Leave the driver's group after I pay\" is on, and \"List me in Wuber's starter list\" says your name ships in the next Wuber release." },
 		{ k = "s", n = 19, t = "Take a ride and pay: a few seconds later Wuber leaves the driver's group for you. Only if you can: join a friend's group first; after paying, Wuber does NOT leave it." },
@@ -81,7 +81,7 @@ WuberLabBarSteps = {
 		{ k = "h", t = "Auto round" },
 		{ k = "s", n = 58, t = "Any character: run the Lab's Auto round (Auto check then Photo tour hands off) so the pictures of the new screens are taken during this test." },
 		{ k = "h", t = "End" },
-		{ k = "s", n = 59, t = "Click \"End test\", then log out normally (not Alt-F4) so the game saves the Lab report." },
+		{ k = "s", n = 990, t = "Click \"End test\", then log out normally (not Alt-F4) so the game saves the Lab report." },
 		{ k = "t", t = "Then say \"done\", or \"ship it\" if everything passed. Anything wrong: take a screenshot and say which step." },
 	},
 }
