@@ -3981,7 +3981,7 @@ L["Fares only"] = "Только оплата"
 L["Coin chime and rising notes on fares only."] = "Звон монет и ноты только при оплате."
 L["No driver sounds or flashes. Toasts still show."] = "Без звуков и мигания водителя. Уведомления остаются."
 L["Open for a while to see what you make an hour."] = "Поработайте немного, чтобы увидеть доход в час."
-L["Hollow: riders asked while closed."] = "Контур: звали, закрыт."
+L["Hollow: riders asked while closed."] = "Пустой контур: пассажиры просили, пока вы закрыты."
 
 L["Last ride"] = "Последний рейс"
 L["Last ride: %d rider to go"] = "Последний рейс: остался %d пассажир"
