@@ -1656,7 +1656,7 @@ function D.OpenHeaderState()
 	}
 end
 
-function D.PaintOpenHeader(card, width)
+function D.PaintOpenHeader(card, width, small)
 	if not card then return false, 0 end
 	local spec = D.OpenHeaderState()
 	if not spec then
@@ -1668,7 +1668,8 @@ function D.PaintOpenHeader(card, width)
 	if card.border and card.border.SetColor then card.border:SetColor(spec.border) end
 	local oneLine = spec.kind ~= "open"
 	if T and T.SetFont then
-		pcall(T.SetFont, card.title, oneLine and "heading" or "body", "bold")
+		local titleFont = oneLine and "heading" or (small and "sub" or "body")
+		pcall(T.SetFont, card.title, titleFont, "bold")
 	end
 	if not oneLine or T.poppins == false then
 		D.WrapLines(card.title, 2)
@@ -1680,7 +1681,7 @@ function D.PaintOpenHeader(card, width)
 	card.title.wuberMin = T.SIZE.caption
 	card.title:SetWidth(math.max(40, w - 24))
 	card.title:ClearAllPoints()
-	local padY = 8
+	local padY = (spec.kind == "open" and not spec.sub) and 4 or 8
 	card.title:SetPoint("TOPLEFT", card, "TOPLEFT", 12, -padY)
 	card.title:SetPoint("TOPRIGHT", card, "TOPRIGHT", -12, -padY)
 	card.title:SetText(spec.title)
