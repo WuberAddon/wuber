@@ -1901,6 +1901,9 @@ L["Hide this card. You won't see it again."] = "Diese Karte ausblenden. Du siehs
 L["Not now"] = "Nicht jetzt"
 L["What's new"] = "Neuerungen"
 
+L["Wuber now whispers your driver a short thank-you after you pay. Change the words or switch it off in Settings."] = "Wuber flüstert deinem Fahrer nach dem Bezahlen jetzt ein kurzes Danke. Ändere den Text oder schalte es in den Einstellungen aus."
+L["Drivers keep paid riders until their seat is needed, can finish with Last ride, hear every fare, and get ratings. With Wuber Helper, listed drivers join the asking pool."] = "Fahrer behalten bezahlte Fahrgäste, bis der Platz gebraucht wird, können mit „Letzte Fahrt“ schließen, hören jedes Fahrgeld und erhalten Bewertungen. Mit Wuber Helper treten gelistete Fahrer dem Suchkreis bei."
+
 -- UI/Weekly.lua
 L["As a rider"] = "Als Fahrgast"
 L["Rides taken: %s"] = "Fahrten: %s"

@@ -1,4 +1,4 @@
-For: riders and drivers
+For: everyone
 Changelog: Riders find open drivers much faster when the Wuber channel is quiet for them, and guildmates learn of an open shift within seconds.
 Player text: Riders find open drivers much faster when the Wuber network is quiet for them, for example right after logging in.
 # Wuber/Net/Beacons.lua:39-57,292 (DRIVER_TTL_WHISPER = 360 s for whisper-only drivers; fb.pingAt on channel Q)

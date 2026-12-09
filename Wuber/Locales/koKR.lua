@@ -1900,6 +1900,9 @@ L["Hide this card. You won't see it again."] = "이 카드를 숨깁니다. 다�
 L["Not now"] = "나중에"
 L["What's new"] = "새로운 점"
 
+L["Wuber now whispers your driver a short thank-you after you pay. Change the words or switch it off in Settings."] = "이제 결제 후 Wuber가 운전사에게 짧은 감사 귓속말을 보냅니다. 설정에서 문구를 바꾸거나 끌 수 있습니다."
+L["Drivers keep paid riders until their seat is needed, can finish with Last ride, hear every fare, and get ratings. With Wuber Helper, listed drivers join the asking pool."] = "운전사는 자리가 필요할 때까지 결제한 승객을 유지하고, 마지막 운행으로 마칠 수 있으며, 모든 요금 소리를 듣고 평점을 받습니다. Wuber Helper가 있으면 목록의 운전사가 요청 대상에 포함됩니다."
+
 -- UI/Weekly.lua
 L["As a rider"] = "승객으로서"
 L["Rides taken: %s"] = "탑승 횟수: %s"
