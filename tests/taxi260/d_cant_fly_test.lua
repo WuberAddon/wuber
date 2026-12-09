@@ -144,7 +144,7 @@ test("cant_fly: UI.FlightPins marks only unreachable places with no flight", fun
 	-- clicking the no flight tag opens Confirm for Mia
 	local gTag = byNode["Gadgetzan, Tanaris"].tag
 	ok(gTag and H.visible(gTag), "Gadgetzan tag is visible")
-	gTag:Click()
+	r:clickOn(gTag)
 	w:advance(0.5)
 	eq(r.W.UI.state.confirmKey, "mia runner", "clicking no flight tag opens Confirm for Mia")
 	ok(r.env.TaxiFrame:IsShown(), "flight map stays open")
