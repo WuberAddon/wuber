@@ -1,0 +1,32 @@
+# Throwaway: times each test of one suite shard on the hosted runner. Never to be merged.
+name: probe-shard
+on:
+  push:
+    branches: [claude/ci-slow-shard-probe]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Lua 5.1
+        run: sudo apt-get install -y --no-install-recommends lua5.1 || { sudo apt-get update && sudo apt-get install -y --no-install-recommends lua5.1; }
+      - name: Shards 2, 14, 26, 38 of 48 at once, with a time on every line of 38
+        env:
+          WUBER_LUA: lua5.1
+          WUBER_LOGIN_MEM_WARN: "1"
+        run: |
+          mkdir -p tests/out
+          export WUBER_LAB_DIR="$PWD/lab/WuberLab"
+          for k in 2 14 26; do bash tools/ci-shard.sh $k 48 > tests/out/ci-shard-$k.txt 2>&1 & done
+          stdbuf -oL -eL lua5.1 tests/run.lua --shard 38/48 2>&1 | python3 -u -c 'import sys,time
+          last=time.time()
+          for line in sys.stdin.buffer:
+              if line.startswith((b"PASS  ", b"FAIL  ")):
+                  now=time.time(); print("WALL %8.2f %s" % (now-last, line.decode("utf-8","replace").rstrip()), flush=True); last=now
+          print("WALL-END %8.2f" % (time.time()-last))' > tests/out/wall-38.txt
+          wait
+          sort -k2 -g -r tests/out/wall-38.txt | head -n 60
+          echo "== every test of shard 38"; cat tests/out/wall-38.txt
