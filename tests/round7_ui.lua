@@ -112,7 +112,7 @@ test("r7 ui: confirm (02 v3) - the fare top-right of the title, the savings pill
 	ok(fr.l > hr.l + hr.w - 0.5, "the fare right of the title")
 	ok(math.abs((fr.b + fr.h / 2) - (hr.b + hr.h / 2)) < 8, "on the same line")
 	-- (round 9, S1) the line under the verdict uses the verdict's number (flying less the wait)
-	ok(has(r, "Summon wins by about 5 min", true) and has(r, "5 min faster · Net " .. G("27" .. SI) .. " vs flying", true), "the savings pill: " .. texts(r))
+	ok(has(r, "Summon wins by about 5 min", true) and has(r, "Net " .. G("27" .. SI) .. " vs flying", true) and not has(r, "5 min faster", true), "the savings pill: " .. texts(r))
 	ok(has(r, "Trade 50s after you arrive", true), "how you pay: " .. texts(r))
 	ok(has(r, "Request summon · 50s", true), "the button")
 	ok(H.visible(r.env.WuberRequestButton), "the secure button is over it")

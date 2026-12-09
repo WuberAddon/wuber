@@ -21,10 +21,10 @@ local function emptied(realm)
 end
 
 -- guard: nothing outside WuberDB records that this account used Wuber, so an empty load is a new install
-test("Polestar 13 guard: an empty saved table is taken for a new install (first-open guide returns, no news card, no note)", function()
+test("Polestar 13 guard: an empty saved table is taken for a new install (no first-open guide, no news card, no note)", function()
 	local w, r = emptied("")
 	local db = r.W.db
-	eq(db.coach, false, "the first-open guide is due again")
+	eq(db.coach, true, "no first-open guide on a new install")
 	eq(db.advanced, false, "Simple mode, as for anyone new")
 	eq(db.simpleNote, nil, "no 'older data' note: an empty table is not older data")
 	eq(next(db.rides), nil, "no trips")

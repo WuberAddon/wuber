@@ -15,8 +15,10 @@ drawn	%d clickers to go
 drawn	%d clicks
 drawn	%d customers
 drawn	%d driver
+drawn	%d driver open right now
 drawn	%d drivers
 drawn	%d drivers open now
+drawn	%d drivers open right now
 drawn	%d h
 drawn	%d helpers
 drawn	%d in progress
@@ -358,6 +360,8 @@ drawn	No Warlock is asking for clickers right now. Warlocks: press I need clicke
 drawn	No answer: %s may not have Wuber
 drawn	No charge
 drawn	No clickers on the board right now.
+drawn	No driver is open right now.
+drawn	No driver is open to %s right now.
 drawn	No drivers online
 drawn	No moving it by accident.
 drawn	No note
@@ -368,6 +372,7 @@ drawn	No place called %s
 drawn	No settings match
 drawn	No thanks
 drawn	No tip
+drawn	Nobody could take it right now
 drawn	Nobody summons to %s right now
 drawn	Nobody there? Wait a minute. Tap Ping drivers. Tap Tell me.
 drawn	Nobody to wait for
@@ -395,6 +400,7 @@ drawn	Only you and your own windows see notes. Never the rider.
 drawn	Open
 drawn	Open - waiting for riders
 drawn	Open drivers now: lowest %s, middle %s, highest %s
+drawn	Open for 15 minutes
 drawn	Open for a few hours and your best times light up here.
 drawn	Open for a while to see what you make an hour.
 drawn	Open needs 2 others in your group to click the portal: invite them from Crew.
@@ -414,6 +420,7 @@ drawn	Paused · %s waiting
 drawn	Paused: crew not complete
 drawn	Pay %s
 drawn	Pay %s %s
+drawn	Pay %s by trade when you land. Nothing up front.
 drawn	Pay by trade after you arrive
 drawn	Pay your helpers by trade.
 drawn	People in your group now. Warlocks summon and click; anyone else clicks the portal.
@@ -437,6 +444,7 @@ drawn	RIDERS CANNOT SEE YOU: crew not complete.
 drawn	RIDERS SEE YOU AS BUSY: crew on call
 drawn	Raid summons
 drawn	Raid summons - nobody waiting
+drawn	Raid summons are done. Open to everyone for 15 minutes?
 drawn	Raid summons stopped
 drawn	Raincheck
 drawn	Read these
@@ -472,6 +480,7 @@ drawn	Search by name
 drawn	Search places (Undercity, Ratchet...)
 drawn	Search settings
 drawn	Search the Group Finder
+drawn	See all drivers
 drawn	See my week
 drawn	See what your game supports.
 drawn	See what's new
@@ -500,8 +509,11 @@ drawn	Shown on the end-of-shift card.
 drawn	Skip
 drawn	Skip for now
 drawn	Skip requests that offer less than my price
+drawn	Skip the boat? %s summons to %s · %s.
+drawn	Skip the zeppelin? %s summons to %s · %s.
 drawn	Some pages open out to two panes.
 drawn	Something not working?
+drawn	Somewhere else
 drawn	Sound %s · effects %s · badges %s
 drawn	Sound and effects
 drawn	Sounds
@@ -514,6 +526,7 @@ drawn	Summon %s
 drawn	Summon %s. Fly %s.
 drawn	Summon is %s faster
 drawn	Summon is about %s faster
+drawn	Summon me
 drawn	Summon next
 drawn	Summon on its way
 drawn	Summon sent to %s
@@ -529,6 +542,7 @@ drawn	Taking turns
 drawn	Tap a square for its numbers.
 drawn	Tell %s
 drawn	Tell me
+drawn	Tell me when a driver opens
 drawn	Tell me when one opens
 drawn	Tell the guild
 drawn	Test
@@ -637,6 +651,7 @@ drawn	Wuber is a radio network. Drivers call out; every Wuber on your realm hear
 drawn	Wuber network
 drawn	Wuber now asks your guild and group, in hidden messages, which drivers they know. Settings, Riding, "Share drivers with my guild and group" turns it off.
 drawn	Wuber now whispers your driver a short thank-you after you pay. Change the words or switch it off in Settings.
+drawn	Wuber picks the best open driver.
 drawn	Wuber summons to %s
 drawn	Wuber whispers it to your rider without your click, 25 seconds after they land, once per ride.
 drawn	Wuber whispers it to your rider without your click, when you start their summon.
@@ -680,6 +695,7 @@ drawn	Your summon is under way
 drawn	Your summons: %s
 drawn	Your week on Wuber
 drawn	Your whispers. Tap one to change it.
+drawn	Your wish is pinned: drivers see it.
 drawn	Zeppelin
 drawn	a wish, not a payment
 drawn	about %d min
@@ -706,6 +722,7 @@ drawn	let go to apply
 drawn	matches: %s
 drawn	my window
 drawn	no clicks yet
+drawn	no driver yet
 drawn	no second summon while it is up: it would waste a Soul Shard
 drawn	nobody is summoned: tap Resume
 drawn	nobody new is invited: tap Resume
@@ -713,6 +730,7 @@ drawn	owes %s
 drawn	per summon
 drawn	raiders say 123 in raid chat to ask
 drawn	right-click the portal (%s is casting)
+drawn	search
 drawn	so far
 drawn	summon %s from another window
 drawn	summoned tonight
@@ -725,6 +743,7 @@ drawn	the group leader invites
 drawn	the invite goes out as soon as there is room
 drawn	they open a trade with any of you and type the gold
 drawn	to %s
+drawn	to %s · %s
 drawn	to a blocked player who asks
 drawn	to a buyer in public chat
 drawn	to the first rider waiting in your line

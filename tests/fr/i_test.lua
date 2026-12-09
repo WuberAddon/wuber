@@ -48,7 +48,7 @@ test("fr i HUNT-134: the Fix pill on the Ready to drive card fits \"Set up my cr
 	w:advance(2)
 	W.Char().wizard = false
 	W.Char().welcomed = true
-	W.db.advanced = false
+	W.db.advanced = true
 	W.Driver.RefreshNow()
 	w:advance(1)
 	local v = W.Driver.ui.console

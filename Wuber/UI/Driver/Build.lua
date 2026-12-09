@@ -1145,6 +1145,11 @@ end
 
 local function paintWelcome(v)
 	local lock = IsWarlock()
+	local adv = false
+	if type(W.Advanced) == "function" and W.Advanced() then adv = true end
+	if v.skip then
+		v.skip:SetShown((not lock) or adv)
+	end
 	local w = lock and WELCOME.lock or WELCOME.other
 	if v.paintedFor == lock then return end
 	v.paintedFor = lock

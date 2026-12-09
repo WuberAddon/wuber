@@ -452,6 +452,7 @@ W.CHAR_DEFAULTS = {
 	rank = nil,             -- { n = verified summons, seen = { [riderKey] = day } }: made by Drive.Rank on first use
 	shiftMinutes = 0,       -- 2.6.3 part-time clock: 0 = until I close, else 15 / 30 / 60
 	shiftEndsAt = 0,        -- 2.6.3 part-time clock: wall-clock time() when the timed shift ends (0 = none)
+	raidCardDay = "",       -- 2.6.3 raid end card: server day ("%Y%m%d") the card last showed
 }
 
 local function fill(db, defaults)
@@ -519,6 +520,12 @@ function W.InitDB()
 	if not FX_LEVELS[db.fx] then db.fx = "full" end
 	if not THEME_IDS[db.theme] then db.theme = "classic" end
 	if type(db.plates) ~= "boolean" then db.plates = true end
+	if not had then
+		db.coach = true
+		W.freshInstall = true
+	else
+		W.freshInstall = false
+	end
 	if type(db.coach) ~= "boolean" then db.coach = false end
 	if type(db.tipsOn) ~= "boolean" then db.tipsOn = true end
 	if type(db.autoAccept) ~= "boolean" then db.autoAccept = true end

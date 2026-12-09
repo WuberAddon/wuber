@@ -618,15 +618,9 @@ local function buildSorry(body)
 			tryAutoPin(nobodyPlace)
 			local mine = UI.BountyMine and UI.BountyMine() or nil
 			local pinnedHere = mine and samePlace(mine.place, nobodyPlace) or false
-			if pinnedHere then
-				s.sub:SetText(W.L["Your wish is pinned: drivers see it."])
-				s.sub:Show()
-				s.unpin:Show()
-			else
-				s.sub:SetText("")
-				s.sub:Hide()
-				s.unpin:Hide()
-			end
+			s.sub:SetText(pinnedHere and W.L["Your wish is pinned: drivers see it."] or "")
+			setShown(s.sub, pinnedHere)
+			setShown(s.unpin, pinnedHere)
 			s.watch.place = nobodyPlace
 			local on = UI.IsWatching and UI.IsWatching(nobodyPlace) or false
 			s.watch:SetLabel(on and W.L["We'll tell you when one's online"] or W.L["Tell me when a driver opens"])
@@ -637,15 +631,15 @@ local function buildSorry(body)
 			else
 				s.watch:SetPoint("TOP", s.title, "BOTTOM", 0, -16)
 			end
-			s.watch:Show()
+			setShown(s.watch, true)
 			s.ask:Hide()
 			alt.key = nil
 			alt:Hide()
 			return
 		end
-		s.unpin:Hide()
-		s.watch:Hide()
-		s.sub:Show()
+		setShown(s.unpin, false)
+		setShown(s.watch, false)
+		setShown(s.sub, true)
 		local who = rv and rv.short or W.L["The driver"]
 		local st = rv and rv.state
 		if st == "timeout" then

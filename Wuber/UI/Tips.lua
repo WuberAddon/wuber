@@ -606,7 +606,7 @@ end
 
 W.OnLogin(function()
 	-- the coach marks were done before this login (tips start from the next one)
-	st.armed = type(W.db) == "table" and W.db.coach == true and W.db.tipsOn ~= false
+	st.armed = not W.freshInstall and type(W.db) == "table" and W.db.coach == true and W.db.tipsOn ~= false
 	hookWindow()
 end)
 

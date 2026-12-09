@@ -19,9 +19,13 @@ WuberLabBarSteps = {
 		-- [02b]
 		-- [03a]
 		-- [03b]
+		{ k = "s", n = 31, t = "Needs THREE accounts: a rider and two drivers open to the same place. As the rider (Simple mode): open Wuber. It asks Where to? with tiles. Pick that place and press Summon me. No driver page opens: Wuber starts asking." },
+		{ k = "s", n = 32, t = "On the first driver's account, do not answer for 20 seconds. The rider's screen says \"no answer\" and asks the second driver. Accept there: the ride goes on as usual, and the first driver's late group invite is not taken as the ride's." },
+		{ k = "s", n = 35, t = "In a fight (hit a monster first), open Wuber and press Summon me: Wuber starts asking with the note that no whisper is sent in combat, or tells you to leave combat first. No blocked-action box." },
 		-- [03c]
 		{ k = "s", n = 33, t = "With only one driver open who declines: the rider sees that nobody could take it, that the wish is pinned, and the bell. Pick a grey tile and press Summon me: it says no driver is open there. Press Cancel during a booking: no further driver is asked. On the driver's account the wish shows as a pinned bounty." },
 		-- [03d]
+		{ k = "s", n = 34, t = "In Simple mode, open See all drivers and tap a driver: the page shows the price and how to pay, no flight times or sums. Switch Advanced on in Settings: the comparison is back and says each number once." },
 		{ k = "h", t = "For you and Next stop" },
 		-- [04a]
 		-- [04b]
@@ -34,12 +38,14 @@ WuberLabBarSteps = {
 		-- [04i]
 		-- [05a]
 		-- [05b]
+		{ k = "s", n = 54, t = "Needs a driver open to your Hearthstone's city, and your Hearthstone on cooldown (use it once). Hover the Hearthstone: the tooltip names the driver." },
 		-- [05c]
 		-- [05d]
 		{ k = "h", t = "Flights and boats" },
 		-- [06a]
 		{ k = "s", n = 61, t = "Needs a driver open to a place you have NOT discovered by flight. Talk to a flight master: the card says you can't fly there yet and names the driver; the flight map marks that place." },
 		-- [06b]
+		{ k = "s", n = 62, t = "Needs a driver open on the far side of a boat or zeppelin you can reach. Stand on that dock or tower and wait a few seconds: the Skip the boat card names the driver." },
 		{ k = "h", t = "Book from chat" },
 		-- [07]
 		{ k = "h", t = "Stay and streak" },
@@ -50,15 +56,19 @@ WuberLabBarSteps = {
 		-- [09a]
 		{ k = "s", n = 91, t = "Set the clock beside Open to 15 minutes and open with your crew: the console counts down; at the end Wuber finishes any riders waiting and closes." },
 		-- [09b]
+		{ k = "s", n = 92, t = "Needs your crew in a group. Start raid summons, then stop them, outside a dungeon and closed: one card offers to open for 15 minutes. Press it: the console counts down from 15." },
 		{ k = "h", t = "The empty Ride screen" },
 		-- [10a]
 		-- [10b]
 		{ k = "s", n = 104, t = "With no driver open, have a second account offer a summon in public chat: Ride lists it under 'Not Wuber drivers'." },
 		-- [10c]
 		-- [10d]
+		{ k = "s", n = 102, t = "Needs a second account as a driver: ring the bell on a place, then open the driver there. One toast; open a second driver there: no second toast." },
 		{ k = "h", t = "Simple first steps" },
 		-- [11a]
+		{ k = "s", n = 111, t = "Settings, Riding, Tips, Replay: the five tips play from the first. (A fresh install is checked by the Lab's Auto check.)" },
 		-- [11b]
+		{ k = "s", n = 112, t = "On a Warlock in Simple mode, alone: open the Drive tab twice (close Wuber in between). Both times the card says what it takes and offers to find two clickers; no Closed screen whose Open says no." },
 		-- [11c]
 		{ k = "h", t = "Driver tools" },
 		-- [14a]

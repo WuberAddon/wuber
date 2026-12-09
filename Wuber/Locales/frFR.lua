@@ -817,9 +817,6 @@ L["same continent"] = "même continent"
 -- UI/Rider/Confirm.lua
 L["Leave your group from your portrait menu"] = "Quittez votre groupe depuis le menu de votre portrait"
 L["You left your group"] = "Vous avez quitté votre groupe"
-L["Summon %d sec."] = "Invocation %d s."
-L["Summon about %d min."] = "Invocation d'environ %d min."
-L["Fly about %d min."] = "Vol d'environ %d min."
 L["Against flying"] = "Contre le vol"
 L["How long the summon takes compared with flying there."] = "Durée de l'invocation comparée au vol jusque-là."
 L["%s summons you to %s."] = "%s vous invoque à %s."
@@ -841,8 +838,6 @@ L["Whispers the driver and sends your request. You pay after you arrive."] = "Ch
 L["Whispers: \"%s\""] = "Chuchote : « %s »"
 L["Back"] = "Retour"
 L["Back to the list of drivers."] = "Retour à la liste des chauffeurs."
-L["%s faster"] = "%s plus rapide"
-L["about %s faster"] = "environ %s plus rapide"
 L["Summon is %s faster"] = "L'invocation est %s plus rapide"
 L["Summon is about %s faster"] = "L'invocation est environ %s plus rapide"
 L["Saves about %s against the boat from where you stand (the wait for the summon taken off)."] = "Fait gagner environ %s par rapport au bateau depuis votre position (attente de l'invocation déduite)."
@@ -1782,6 +1777,9 @@ L["Opens a short report to copy. Nothing is sent."] = "Ouvre un court rapport à
 -- UI/Bird.lua
 -- L["Can't fly to %s? %s summons there · %s."] = "Can't fly to %s? %s summons there · %s."
 -- L["You have not discovered the flight to %s yet. Click to book a summon instead."] = "You have not discovered the flight to %s yet. Click to book a summon instead."
+-- L["Skip the zeppelin? %s summons to %s · %s."] = "Skip the zeppelin? %s summons to %s · %s."
+-- L["Skip the boat? %s summons to %s · %s."] = "Skip the boat? %s summons to %s · %s."
+-- L["You can book a summon to %s instead of waiting."] = "You can book a summon to %s instead of waiting."
 L["Book"] = "Réserver"
 L["Book this summon instead of flying. The flight map stays open."] = "Réservez cette invocation plutôt que de voler. La carte des trajets aériens reste ouverte."
 L["Hide this tip."] = "Masquer ce conseil."
@@ -4029,6 +4027,26 @@ L["Note..."] = "Note..."
 -- L["Open for %d more minutes"] = "Open for %d more minutes"
 -- L["Your %d minute is up: finishing the riders waiting."] = "Your %d minute is up: finishing the riders waiting."
 -- L["Your %d minutes are up: finishing the riders waiting."] = "Your %d minutes are up: finishing the riders waiting."
+-- L["Raid summons are done. Open to everyone for 15 minutes?"] = "Raid summons are done. Open to everyone for 15 minutes?"
+-- L["Open for 15 minutes"] = "Open for 15 minutes"
+
+
+-- 2.6.3 03b place chips (TODO: 12t)
+-- L["No driver is open right now."] = "No driver is open right now."
+-- L["%d driver open right now"] = "%d driver open right now"
+-- L["%d drivers open right now"] = "%d drivers open right now"
+-- L["no driver yet"] = "no driver yet"
+-- L["Somewhere else"] = "Somewhere else"
+-- L["search"] = "search"
+-- L["Summon me"] = "Summon me"
+-- L["to %s · %s"] = "to %s · %s"
+-- L["up to %s"] = "up to %s"
+-- L["Wuber picks the best open driver."] = "Wuber picks the best open driver."
+-- L["See all drivers"] = "See all drivers"
+-- L["Wuber: %s summons to %s · %s"] = "Wuber: %s summons to %s · %s"
+
+-- 2.6.3 03d plain driver page (TODO: 12t)
+-- L["Pay %s by trade when you land. Nothing up front."] = "Pay %s by trade when you land. Nothing up front."
 
 -- [03c]
 -- L["Nobody could take it right now"] = "Nobody could take it right now"
