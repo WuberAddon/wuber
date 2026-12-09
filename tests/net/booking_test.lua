@@ -27,12 +27,12 @@ local function cMsgsTo(w, fromName, toName)
 	return out
 end
 
-test("booking: contract and switch off by default; single ride untouched", function()
+test("booking: contract and switch on by default (03b); single ride untouched", function()
 	local w = T.newWorld()
 	local r = T.rider(w)
 	local W = r.W
 	eq(type(W.Booking), "table", "W.Booking table exists")
-	eq(W.Booking.ON, false, "W.Booking.ON is false by default")
+	eq(W.Booking.ON, true, "W.Booking.ON is true by default (03b)")
 	eq(type(W.Booking.Start), "function", "W.Booking.Start exists")
 	eq(type(W.Booking.Plan), "function", "W.Booking.Plan exists")
 	eq(type(W.Booking.Cancel), "function", "W.Booking.Cancel exists")
