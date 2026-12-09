@@ -2478,4 +2478,7 @@ for _, row in ipairs({
 	{ "GROUPCAST", "Group summon cast (spell 698 open world)", "moment", "not pressed yet (press Group summon facts, cast spell 698 in open world)" },
 	{ "DUNGEONCAST", "Group summon cast (spell 698 in dungeon)", "moment", "not pressed yet (press Group summon facts inside a dungeon, cast 698)" },
 	{ "RELOADDATA", "Helper file test (WuberHelperData reload)", "moment", "not pressed yet (press Helper file test before and after /reload)" },
+	{ "MAPPIN", "Map pin (C_Map.GetUserWaypoint)", "moment", "not pressed yet (put a pin on a zone map, press Heading check)" },
+	{ "TOMTOM", "TomTom arrow (RegisterCallback / SetCrazyArrow)", "moment", "not pressed yet (Ctrl-click a Questie pin, press Heading check)" },
+	{ "SPFJOURNEY", "Shortest Path Forever (API.Journey)", "moment", "not pressed yet (Shift-click a distant town, press Heading check)" },
 }) do G.IDS[#G.IDS + 1] = row end

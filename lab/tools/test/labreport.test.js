@@ -553,6 +553,9 @@ test('game facts: one line per check with its newest answer and entry count, "no
   assert.match(tEats, /\n  GROUPCAST \| Group summon cast \(spell 698 open world\) \| outcome=succeeded group=party\(5\) inst=none fail=none \| 1 entry \| /);
   assert.match(tEats, /\n  DUNGEONCAST \| Group summon cast \(spell 698 in dungeon\) \| outcome=succeeded group=party\(5\) inst=party fail=none \| 1 entry \| /);
   assert.match(tEats, /\n  RELOADDATA \| Helper file test \(WuberHelperData reload\) \| v=1 made=1765093320 total=3 EU-PvE\(H=2,A=1\) \| 1 entry \| /);
+  assert.match(tEats, /\n  MAPPIN \| Map pin \(C_Map\.GetUserWaypoint\) \| not run yet/);
+  assert.match(tEats, /\n  TOMTOM \| TomTom arrow \(RegisterCallback \/ SetCrazyArrow\) \| not run yet/);
+  assert.match(tEats, /\n  SPFJOURNEY \| Shortest Path Forever \(API\.Journey\) \| not run yet/);
 });
 
 
