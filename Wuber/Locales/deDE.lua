@@ -4034,6 +4034,7 @@ L["Note..."] = "Notiz..."
 -- L["Your %d minute is up: finishing the riders waiting."] = "Your %d minute is up: finishing the riders waiting."
 -- L["Your %d minutes are up: finishing the riders waiting."] = "Your %d minutes are up: finishing the riders waiting."
 
+-- L["Wuber: %s summons to %s · %s"] = "Wuber: %s summons to %s · %s"
 -- L["Wuber Helper: not installed."] = "Wuber Helper: not installed."
 -- L["It finds open drivers on every layer in seconds. Free for Windows."] = "It finds open drivers on every layer in seconds. Free for Windows."
 -- L["Get it at wuber.io/helper"] = "Get it at wuber.io/helper"

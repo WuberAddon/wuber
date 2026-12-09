@@ -152,8 +152,6 @@ test("v24 simple rider: 4 bounty card and pill hidden in Simple while active bou
 	w:advance(0.5)
 	r:clickText("Pin 50s")
 	w:advance(1)
-	r.W.UI.state.screens.home.empty.bounty.pin:Click() -- clickText finds the label, not the pill that carries the click
-	w:advance(1)
 	ok(#r:findText("Your bounty:", false, true) > 0, "active bounty row shown in Advanced")
 	r.W.SetAdvanced(false)
 	w:advance(0.5)
