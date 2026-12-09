@@ -6,7 +6,9 @@
 -- Internals: mapFrame, lowerStrata, aboveStrata, buildCard, onOpen
 -- Uses: UI.Kit
 -- Later: (none)
--- Events: listens On TAXIMAP_OPENED, On TAXIMAP_CLOSED, Listen FLIGHTMAP_SHOWN (the map frame's OnShow, from Core.Flights); fires SETTINGS (birdTip, from "Don't show again")
+-- Events: listens On TAXIMAP_OPENED, On TAXIMAP_CLOSED, On ZONE_CHANGED, On ZONE_CHANGED_INDOORS,
+--   On ZONE_CHANGED_NEW_AREA, On PLAYER_ENTERING_WORLD, Listen FLIGHTMAP_SHOWN (the map frame's OnShow,
+--   from Core.Flights); fires SETTINGS (birdTip, from "Don't show again")
 -- Standalone: no
 -- Test: tests/ui/bird_test.lua
 -- From: new in Wuber 2.3.0
@@ -38,11 +40,13 @@ local UI = W.UI
 local MAXW = 300
 local LABEL_MIN = 98 -- the "Don't show again" label's least width (#258: the game draws it about 6% wider than the font table: 92 at 11 px)
 local W_, H_, GAP, CHECK = 220, 74, 8, 1
+local DOCK_POLL, DOCK_TTL, DOCK_TOP_Y = 5, 60, -140
 local MIN_BACK = 60 -- the card is only worth showing when the summon gives at least a minute back
 -- the wait a summon takes off the flight is UI.SummonWait(d): the driver's own average when they send one, else W.SUMMON_SECS; the same number the Fly or summon card uses for that driver
 local STRATA = { "BACKGROUND", "LOW", "MEDIUM", "HIGH", "DIALOG", "FULLSCREEN", "FULLSCREEN_DIALOG", "TOOLTIP" }
 
 local card, shownThisOpen, placeTried
+local dockShownThisVisit, dockZoneKey, dockPollToken, startDockPoll
 
 -- the game's flight map that is showing (TaxiFrame, else the newer FlightMapFrame)
 local function mapFrame()
@@ -293,6 +297,7 @@ end
 function Mod.Hide()
 	if card and card:IsShown() then
 		card.token = nil
+		card.dockMode = nil
 		A.FadeOut(card, 0.2)
 	end
 end
@@ -334,6 +339,7 @@ function Mod.Show()
 	if not d then return false end
 	card = card or buildCard()
 	placeTried = true
+	card.dockMode = nil
 	if info.cantFly then
 		card.text:SetText(W.Lf("Can't fly to %s? %s summons there · %s.", W.PlaceLabel(S(d.dest)) or "", S(d.short) or "", money(d.price)))
 		card.sub:SetText("")
@@ -432,6 +438,7 @@ end
 local function mapOpened()
 	shownThisOpen, placeTried = false, false
 	openToken = openToken + 1
+	dockPollToken = (dockPollToken or 0) + 1
 	local token = openToken
 	W.After(0.1, function() tryShow(token) end)
 end
@@ -446,8 +453,175 @@ W.Listen("FLIGHTMAP_SHOWN", mapOpened)
 W.On("TAXIMAP_CLOSED", function()
 	shownThisOpen, placeTried = false, false
 	openToken = openToken + 1
-	if card then
+	if card and not card.dockMode then
 		card.token = nil
 		card:Hide()
 	end
+	startDockPoll()
+end)
+
+---------------------------------------------------------------------------
+-- "Skip the boat" / "Skip the zeppelin": dock and tower offer
+---------------------------------------------------------------------------
+
+local function crossingHasMap(mapID, faction)
+	for _, c in ipairs(W.CROSSINGS or {}) do
+		if faction == "" or c[faction] then
+			if (c.a and c.a.mapID == mapID) or (c.b and c.b.mapID == mapID) then return true end
+		end
+	end
+	return false
+end
+
+local function inSpot(spot)
+	if not spot or (W.InInstance and W.InInstance()) then return false end
+	local mapID, x, y = W.MyPosition()
+	if mapID ~= spot.mapID or not (x and y) then return false end
+	local rc, rx, ry = W.WorldPos(mapID, x, y)
+	local sc, sx, sy = W.WorldPos(spot.mapID, spot.x, spot.y)
+	if not (rc and sc and rc == sc) then return false end
+	local dx, dy = rx - sx, ry - sy
+	return math.sqrt(dx * dx + dy * dy) <= (N(spot.r) or 60)
+end
+
+local function bestDriverFor(dest)
+	local best, bestGlow
+	local me = myKey()
+	for _, d in ipairs(UI.Drivers() or {}) do
+		if d.state == "open" and d.key ~= me and d.dest and W.SamePlace(d.dest, dest) then
+			local glow = UI.Prominence and N((select(1, UI.Prominence(d)))) or 0
+			if not best or glow > bestGlow or (glow == bestGlow and d.price < best.price) then
+				best, bestGlow = d, glow
+			end
+		end
+	end
+	return best
+end
+
+local function dockMatch()
+	if W.InInstance and W.InInstance() then return nil end
+	local mapID, x, y = W.MyPosition()
+	if not (mapID and x and y) then return nil end
+	local rc, rx, ry = W.WorldPos(mapID, x, y)
+	if not (rc and rx and ry) then return nil end
+	local faction = W.Faction and W.Faction() or ""
+	local bestD, bestDest, bestKind, bestSpot, bestDist
+	for _, c in ipairs(W.CROSSINGS or {}) do
+		if faction == "" or c[faction] then
+			for _, pair in ipairs({ { c.a, c[2] }, { c.b, c[1] } }) do
+				local spot, dest = pair[1], pair[2]
+				if spot and spot.mapID == mapID then
+					local sc, sx, sy = W.WorldPos(spot.mapID, spot.x, spot.y)
+					if sc == rc then
+						local dx, dy = rx - sx, ry - sy
+						local dist = math.sqrt(dx * dx + dy * dy)
+						if dist <= (N(spot.r) or 60) and (not bestDist or dist < bestDist) then
+							local d = bestDriverFor(dest)
+							if d then
+								bestD, bestDest, bestKind, bestSpot, bestDist = d, dest, c[3], spot, dist
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+	return bestD, bestDest, bestKind, bestSpot
+end
+
+local function placeDock(c)
+	Mod.Layout(c)
+	c:ClearAllPoints()
+	c:SetPoint("TOP", UIParent, "TOP", 0, DOCK_TOP_Y)
+	c:SetFrameStrata("HIGH")
+	local cr = rectOf(c)
+	if not cr then return end
+	local strata, level
+	for _, fr in ipairs({ UI.state and UI.state.win or false, _G["WuberNewsCard"] or false }) do
+		if type(fr) == "table" and type(fr.IsShown) == "function" and W.Plain(call(fr.IsShown, fr)) == true then
+			local r = rectOf(fr)
+			if r and hits(cr, r) then
+				local s = S(call(fr.GetFrameStrata, fr)) or "FULLSCREEN_DIALOG"
+				local up = aboveStrata(s)
+				if not strata or strataRank(up) > strataRank(strata) then strata = up end
+				level = math.max(level or 0, (N(call(fr.GetFrameLevel, fr)) or 1) + 20)
+			end
+		end
+	end
+	if strata then
+		c:SetFrameStrata(strata)
+		c:SetFrameLevel(level)
+	end
+end
+
+function Mod.ShowDock(force)
+	if (not force and dockShownThisVisit) or not W.db or W.db.birdTip == false then return false end
+	if mapFrame() then return false end
+	if not UI.MayOpen("bird") then return false, "wait" end
+	local rv = KitMod.rideView()
+	if rideActive(rv) and (rv.rank or 0) < KitMod.RIDE_RANK.arrived then return false end
+	local d, dest, kind, spot = dockMatch()
+	if not d then return false end
+	card = card or buildCard()
+	local fmt = (kind == "by zeppelin") and "Skip the zeppelin? %s summons to %s · %s." or "Skip the boat? %s summons to %s · %s."
+	card.text:SetText(W.Lf(fmt, S(d.short) or "", W.PlaceLabel(S(dest)) or "", money(d.price)))
+	card.sub:SetText("")
+	card.tipBody = W.Lf("You can book a summon to %s instead of waiting.", W.PlaceLabel(S(dest)) or "")
+	placeDock(card)
+	dockShownThisVisit = true
+	card.key = d.key
+	card.dockMode = true
+	A.FadeIn(card, 0.2)
+	local token = {}
+	card.token = token
+	local shownAt = GetTime()
+	local function watch()
+		if card.token ~= token then return end
+		if mapFrame() or GetTime() - shownAt >= DOCK_TTL or not inSpot(spot) then Mod.Hide() return end
+		W.After(CHECK, watch)
+	end
+	W.After(CHECK, watch)
+	return true
+end
+
+local function currentZoneKey()
+	local z = type(GetZoneText) == "function" and S(call(GetZoneText)) or ""
+	local sz = type(GetSubZoneText) == "function" and S(call(GetSubZoneText)) or ""
+	return (z or "") .. "\0" .. (sz or "")
+end
+
+local function pollDock(token)
+	if token ~= dockPollToken or dockShownThisVisit or not W.db or W.db.birdTip == false then return end
+	local mapID = W.MyPosition()
+	local faction = W.Faction and W.Faction() or ""
+	if not (mapID and crossingHasMap(mapID, faction)) then return end
+	W.Safe("bird_dock", function()
+		Mod.ShowDock()
+	end)
+	if not dockShownThisVisit and token == dockPollToken then
+		W.After(DOCK_POLL, function() pollDock(token) end)
+	end
+end
+
+startDockPoll = function()
+	dockPollToken = (dockPollToken or 0) + 1
+	if dockShownThisVisit or not W.db or W.db.birdTip == false then return end
+	local token = dockPollToken
+	pollDock(token)
+end
+
+local function onZoneEvent(resetVisit)
+	local zk = currentZoneKey()
+	if resetVisit or zk ~= dockZoneKey then
+		dockZoneKey = zk
+		dockShownThisVisit = false
+	end
+	startDockPoll()
+end
+W.On("ZONE_CHANGED", function() onZoneEvent(false) end)
+W.On("ZONE_CHANGED_INDOORS", function() onZoneEvent(false) end)
+W.On("ZONE_CHANGED_NEW_AREA", function() onZoneEvent(true) end)
+W.On("PLAYER_ENTERING_WORLD", function() onZoneEvent(true) end)
+W.Listen("SETTINGS", function(key)
+	if key == "birdTip" then startDockPoll() end
 end)
