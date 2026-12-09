@@ -3997,6 +3997,30 @@ L["click Start below"] = "klicke unten auf Start"
 L["click Open below"] = "klicke unten auf Offen"
 L["Note..."] = "Notiz..."
 
+
+
+
+-- 2.6.3 03a place page (TODO: 12t)
+-- L["Change price limit"] = "Change price limit"
+-- L["Price limit"] = "Price limit"
+-- L["Open Riding settings to change the most you'll pay for a one-tap ride."] = "Open Riding settings to change the most you'll pay for a one-tap ride."
+-- L["%d open driver"] = "%d open driver"
+-- L["%d open drivers"] = "%d open drivers"
+-- L["No open drivers under limit"] = "No open drivers under limit"
+-- L["Pay by trade after you arrive"] = "Pay by trade after you arrive"
+-- L["No open driver for %s at or under %s."] = "No open driver for %s at or under %s."
+-- L["Request summon · up to %s"] = "Request summon · up to %s"
+-- L["That invite is from a driver who answered too late."] = "That invite is from a driver who answered too late."
+-- L["Asking %s · no answer"] = "Asking %s · no answer"
+-- L["Asking %s · declined"] = "Asking %s · declined"
+-- L["Asking %s · accepted"] = "Asking %s · accepted"
+-- L["Asking %s..."] = "Asking %s..."
+-- L["No open driver under your price limit"] = "No open driver under your price limit"
+-- L["Most I'll pay for a one-tap ride"] = "Most I'll pay for a one-tap ride"
+-- L["per summon"] = "per summon"
+-- L["Wuber only asks open drivers at or under this amount when you book a place. Drag to set from 1g to 20g."] = "Wuber only asks open drivers at or under this amount when you book a place. Drag to set from 1g to 20g."
+-- L["Drag to set the most you'll pay for a one-tap ride, from 1g to 20g."] = "Drag to set the most you'll pay for a one-tap ride, from 1g to 20g."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (dort sind noch nicht genug Leute, um das Portal zu klicken)."
 -- L[" (where you stand)"] = " (wo du stehst)"
@@ -4159,26 +4183,4 @@ L["Note..."] = "Notiz..."
 -- L["would cost "] = "würde kosten "
 
 
--- 2.6.3 03a place page (TODO: 12t)
--- L["Change price limit"] = "Change price limit"
--- L["Price limit"] = "Price limit"
--- L["Open Riding settings to change the most you'll pay for a one-tap ride."] = "Open Riding settings to change the most you'll pay for a one-tap ride."
--- L["%d open driver"] = "%d open driver"
--- L["%d open drivers"] = "%d open drivers"
--- L["No open drivers under limit"] = "No open drivers under limit"
--- L["Pay by trade after you arrive"] = "Pay by trade after you arrive"
--- L["No open driver for %s at or under %s."] = "No open driver for %s at or under %s."
--- L["Request summon · up to %s"] = "Request summon · up to %s"
--- L["Request summon · up to %s (in combat)"] = "Request summon · up to %s (in combat)"
--- L["That invite is from a driver who answered too late."] = "That invite is from a driver who answered too late."
--- L["Asking %s · no answer"] = "Asking %s · no answer"
--- L["Asking %s · declined"] = "Asking %s · declined"
--- L["Asking %s · accepted"] = "Asking %s · accepted"
--- L["Asking %s..."] = "Asking %s..."
--- L["No open driver under your price limit"] = "No open driver under your price limit"
--- L["Most I'll pay for a one-tap ride"] = "Most I'll pay for a one-tap ride"
--- L["price limit gold max most pay one tap summon book"] = "price limit gold max most pay one tap summon book"
--- L["per summon"] = "per summon"
--- L["Wuber only asks open drivers at or under this price when you book a place. Drag to set from 1g to 20g."] = "Wuber only asks open drivers at or under this price when you book a place. Drag to set from 1g to 20g."
--- L["Drag to set the most you'll pay for a one-tap ride, from 1g to 20g."] = "Drag to set the most you'll pay for a one-tap ride, from 1g to 20g."
 end

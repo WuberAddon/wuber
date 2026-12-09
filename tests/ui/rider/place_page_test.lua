@@ -110,7 +110,7 @@ test("ui.rider.place_page: UI.Show('place') opens place page, Request clicks Wub
 	eq(scr.request.inactive, true, "request button inactive when no open driver under limit")
 	ok(scr.warn:IsShown() and (scr.warn:GetText() or ""):find("10g", 1, true) ~= nil, "warn names the 10g limit")
 	ok(scr.limitLink and scr.limitLink:IsShown(), "limit link to Settings is shown")
-	scr.limitLink:Click()
+	r:clickOn(scr.limitLink)
 	eq(W.UI.state.settingsOpen, true, "limit link opens Settings")
 	W.Booking.ON = false
 	T.clean(w)

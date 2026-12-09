@@ -532,6 +532,9 @@ local function buildConfirm(body)
 		local atDest = why == "here"
 		s.map.routeDest = (not atDest) and place or nil
 		local label = W.PlaceLabel(place)
+		card.price:SetText(hi and (lo == hi and money(hi) or (money(lo) .. " - " .. money(hi))) or "")
+		local pw = N(card.price:GetStringWidth()) or 0
+		card.headline:SetWidth(math.max(120, INNER - math.max(92, math.ceil(pw) + 12)))
 		card.headline:SetText(W.Lf("Summon to %s", label))
 		if T.LineExtra then
 			s.headExtra = math.ceil(T.LineExtra(card.headline))
@@ -539,7 +542,6 @@ local function buildConfirm(body)
 			local px = card.headline.wuberPx or "title"
 			s.headExtra = card.headline.wuberWrapped and math.ceil(T.DrawnSize(px) + T.Spacing(px)) or 0
 		end
-		card.price:SetText(hi and (lo == hi and money(hi) or (money(lo) .. " - " .. money(hi))) or "")
 		card.service:SetText(label)
 		if count > 0 then
 			card.driver:SetText(W.Plural(count, "%d open driver", "%d open drivers"))
@@ -604,7 +606,6 @@ local function buildConfirm(body)
 			s.request:SetActive(false)
 		else
 			local btnLabel = W.Lf("Request summon · up to %s", money(hi))
-			if inCombat() then btnLabel = W.Lf("Request summon · up to %s (in combat)", money(hi)) end
 			local small = inCombat()
 			if s.request.small ~= small then
 				s.request.small = small
@@ -623,6 +624,7 @@ local function buildConfirm(body)
 		end
 		s.limitLink:Hide()
 		card.heart:Show()
+		card.headline:SetWidth(INNER - 92)
 		local d = UI.Driver(ui.confirmKey)
 		if d then s.last = d end
 		d = d or s.last
@@ -950,16 +952,18 @@ local function buildFinding(body)
 	end
 
 	s.title = T.Text(f, "display", "white", "CENTER", "bold")
-	s.title:SetPoint("TOP", f, "TOP", 0, -318)
+	s.title:SetPoint("TOP", f, "TOP", 0, -310)
 	s.title:SetText(W.L["Finding your driver"])
 	-- (a longer title: held to the window's width, then fitted; a title that fits keeps its size)
 	if type(T.MeasureText) == "function" and (N(T.MeasureText(W.L["Finding your driver"], "display", "bold")) or 0) * 1.06 > INNER then s.title:SetWidth(INNER) end
 	s.sub = T.Text(f, "body", "muted", "CENTER", "regular")
 	s.sub:SetPoint("TOP", s.title, "BOTTOM", 0, -8)
 	s.sub:SetWidth(INNER)
+	Try(s.sub, "SetWordWrap", true)
+	Try(s.sub, "SetMaxLines", 0)
 	local track = CreateFrame("Frame", nil, f)
 	track:SetSize(260, 4)
-	track:SetPoint("TOP", f, "TOP", 0, -396)
+	track:SetPoint("TOP", s.sub, "BOTTOM", 0, -10)
 	T.PillFill(track, "line", 4, "BACKGROUND")
 	s.fill = CreateFrame("Frame", nil, track)
 	s.fill:SetPoint("TOPLEFT", track, "TOPLEFT")
@@ -967,7 +971,7 @@ local function buildFinding(body)
 	local grad = T.Tex(s.fill, "hgrad", "ARTWORK")
 	grad:SetAllPoints(s.fill)
 	s.left = T.Text(f, "caption", "muted", "CENTER", "regular")
-	s.left:SetPoint("TOP", track, "BOTTOM", 0, -8)
+	s.left:SetPoint("TOP", track, "BOTTOM", 0, -4)
 	leaveRow(s, f, -424)
 
 	s.lateInvite = T.Text(f, "sub", "gold", "CENTER", "medium")
@@ -981,7 +985,7 @@ local function buildFinding(body)
 	s.cancel:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", T.MAIN.side, T.MAIN.foot)
 	s.cancel:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -T.MAIN.side, T.MAIN.foot)
 	s.cancel:SetHeight(T.MAIN.h)
-	s.lateInvite:SetPoint("BOTTOM", s.cancel, "TOP", 0, 8)
+	s.lateInvite:SetPoint("BOTTOM", s.cancel, "TOP", 0, 4)
 	safeScript(s.cancel, "OnClick", function() doCancel(false) end)
 	T.Tip(s.cancel, W.L["Cancel request"], W.L["Take back your request. Nothing to pay."], "ANCHOR_TOP")
 	s.tier = tierChip(f)

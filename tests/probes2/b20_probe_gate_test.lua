@@ -131,6 +131,7 @@ local function loadCoverage()
 		["Whisper my driver a thank-you after I pay"] = { "thankWhisper" },
 		["Thank-you message"] = { "thankText", "thankReset" },
 		["My time is worth"] = { "timeValue" },
+		["Most I'll pay for a one-tap ride"] = { "bookMaxGold" },
 		["Invite riders who whisper me"] = { "drive.autoInvite" },
 		["Post an advert when I go online"] = { "advertOnline" },
 		["Your badge"] = { "badges" },

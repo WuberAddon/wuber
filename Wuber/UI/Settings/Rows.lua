@@ -80,7 +80,6 @@ local NOTES = W.LWords(function() return {
 -- A row added later (another agent's setting) is searchable with no more work; its words go here.
 local KEYWORDS = W.LWords(function() return {
 	[W.L["My time is worth"]] = W.L["value gold hour price fare cost money worth"],
-	[W.L["Most I'll pay for a one-tap ride"]] = W.L["price limit gold max most pay one tap summon book"],
 	[W.L["Auto-accept my driver's invite"]] = W.L["invite group party join accept"],
 	[W.L["Leave the driver's group after I pay"]] = W.L["group party leave quit"],
 	[W.L["Show sellers heard in chat (preview)"]] = W.L["heard chat sellers selling summon trade public warlock list whisper"],
@@ -1620,8 +1619,7 @@ local function buildRiding8(c, y)
 		function() return db().groupShare ~= false end, function(on) set("groupShare", on and true or false) end)
 	-- (2.6.3, 263-D3) rider price limit for one-tap place booking: 1g..20g, default 10g
 	local limitRow
-	limitRow, y = row(c, y, W.L["Most I'll pay for a one-tap ride"], W.L["per summon"],
-		W.L["Wuber only asks open drivers at or under this price when you book a place. Drag to set from 1g to 20g."], "slider")
+	limitRow, y = row(c, y, W.L["Most I'll pay for a one-tap ride"], W.L["per summon"], W.L["Wuber only asks open drivers at or under this amount when you book a place. Drag to set from 1g to 20g."], "slider")
 	local bookMax = T.Slider(limitRow, INNER - 28, {
 		min = 1, max = 20, step = 1,
 		value = math.max(1, math.min(20, math.floor((N(db().bookMaxGold) or 10) + 0.5))),

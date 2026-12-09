@@ -691,6 +691,113 @@ do
 			local b = tourScreen("tracker")
 			if b and type(b.hide) == "function" then pcall(b.hide) end
 		end })
+	-- 2.6.3 03a: Place page & multi-driver Finding screen
+	local function withPlaceBooking(w, fn)
+		if type(w.Booking) ~= "table" then return "no W.Booking" end
+		local prevON = w.Booking.ON
+		local prevPlan = w.Booking.Plan
+		local prevState = w.Booking.State
+		local prevRide = w.ride
+		local prevMax = w.db and w.db.bookMaxGold
+		w.ride = nil
+		if w.UI and w.UI.state then w.UI.state.confirmKey = nil end
+		local drivers = {
+			{ key = "vex", name = "Vex", dest = "Orgrimmar", price = 10000, state = "open", team = 3 },
+			{ key = "mia", name = "Mia", dest = "Orgrimmar", price = 20000, state = "open", team = 3 },
+		}
+		w.Booking.ON = true
+		w.Booking.Plan = function(place, maxC)
+			local picks, all = {}, {}
+			for _, d in ipairs(drivers) do
+				if d.dest == place and d.state == "open" and (not maxC or d.price <= maxC) then
+					all[#all + 1] = d
+					if #picks < 3 then picks[#picks + 1] = { key = d.key, name = d.name, price = d.price, driver = d } end
+				end
+			end
+			return { place = place, maxCopper = maxC, drivers = picks, count = #all }
+		end
+		w.Booking.State = function() return w._tourBookState or { active = false } end
+		local ok, err = pcall(fn, drivers)
+		w.ride = prevRide
+		w._tourBookState = nil
+		if w.db and prevMax ~= nil then w.db.bookMaxGold = prevMax end
+		w.Booking.Plan = prevPlan
+		w.Booking.State = prevState
+		w.Booking.ON = prevON
+		if not ok then return tostring(err) end
+		return err
+	end
+	screen({ id = "confirm_place", side = "rider",
+		title = "Place page with open drivers under the price limit (2.6.3 03a)",
+		need = gate("place page (W.Booking, UI.ArmPlaceRequest)", function(W) return type(W.Booking) == "table" and type(W.UI.ArmPlaceRequest) == "function" end),
+		run = function(w)
+			return withPlaceBooking(w, function()
+				w.db.bookMaxGold = 10
+				w.UI.Show("place", "Orgrimmar")
+				if w.UI.state and w.UI.state.splashing and w.UI.EndSplash then w.UI.EndSplash() end
+				refreshUI(w)
+				local s = w.UI.state and w.UI.state.screens and w.UI.state.screens.confirm
+				if not (s and s.request and s.request:IsShown()) then return "place page request button not shown" end
+				return true
+			end)
+		end })
+	screen({ id = "confirm_place_one", side = "rider",
+		title = "Place page with one open driver under the price limit (2.6.3 03a)",
+		need = gate("place page single driver (W.Booking, UI.ArmPlaceRequest)", function(W) return type(W.Booking) == "table" and type(W.UI.ArmPlaceRequest) == "function" end),
+		run = function(w)
+			return withPlaceBooking(w, function(drivers)
+				w.db.bookMaxGold = 1
+				drivers[2].price = 120000
+				w.UI.Show("place", "Orgrimmar")
+				if w.UI.state and w.UI.state.splashing and w.UI.EndSplash then w.UI.EndSplash() end
+				refreshUI(w)
+				local s = w.UI.state and w.UI.state.screens and w.UI.state.screens.confirm
+				if not (s and s.request and s.request:IsShown()) then return "place page request button not shown" end
+				return true
+			end)
+		end })
+	screen({ id = "confirm_place_nobody", side = "rider",
+		title = "Place page when no open driver is under the price limit (2.6.3 03a)",
+		need = gate("place page under-limit notice (W.Booking)", function(W) return type(W.Booking) == "table" and type(W.UI.ArmPlaceRequest) == "function" end),
+		run = function(w)
+			return withPlaceBooking(w, function(drivers)
+				w.db.bookMaxGold = 1
+				drivers[1].price, drivers[2].price = 120000, 150000
+				w.UI.Show("place", "Orgrimmar")
+				if w.UI.state and w.UI.state.splashing and w.UI.EndSplash then w.UI.EndSplash() end
+				refreshUI(w)
+				local s = w.UI.state and w.UI.state.screens and w.UI.state.screens.confirm
+				if not (s and s.limitLink and s.limitLink:IsShown()) then return "limit link not shown" end
+				return true
+			end)
+		end })
+	screen({ id = "finding_booking", side = "rider",
+		title = "Finding screen during multi-driver booking with late invite note (2.6.3 03a)",
+		need = gate("multi-driver Finding screen (W.Booking)", function(W) return type(W.Booking) == "table" and type(W.UI.ArmPlaceRequest) == "function" end),
+		run = function(w)
+			return withPlaceBooking(w, function(drivers)
+				local t = type(GetTime) == "function" and GetTime() or 15
+				local drivers3 = {
+					drivers[1],
+					{ key = "lux", name = "Lux", dest = "Ratchet", price = 15000, state = "open", team = 3 },
+					drivers[2],
+				}
+				w._tourBookState = {
+					active = true, place = "Ratchet", maxCopper = 100000,
+					list = drivers3, asking = nil,
+					declined = { { key = "lux", name = "Lux" } },
+					accepted = drivers[2], lateInvite = true, status = "accepted",
+				}
+				w.ride = { id = "book-1", state = "requesting", dest = "Ratchet", driver = "Mia", short = "Mia", driverKey = "mia", at = t }
+				w.Fire("RIDE")
+				if w.UI.state and w.UI.state.splashing and w.UI.EndSplash then w.UI.EndSplash() end
+				refreshUI(w)
+				if type(w.UI.UpdateStatusBar) == "function" then w.UI.UpdateStatusBar() end
+				local s = w.UI.state and w.UI.state.screens and w.UI.state.screens.finding
+				if not (s and s.lateInvite and s.lateInvite:IsShown()) then return "late invite line not shown" end
+				return true
+			end)
+		end })
 end
 
 ---------------------------------------------------------------------------

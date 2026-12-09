@@ -2135,4 +2135,59 @@ return {
 	{ id = "Blocked (1) <Button> @Build.lua", screen = "first_fare_card" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Earnings <Button> @Build.lua", screen = "first_fare_card" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "+50s from Dan. Tonight: 50s · 1 rider <Button> @Toasts.lua", screen = "rank_own" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "! <Button> @Toasts.lua", screen = "finding_booking" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "! <Button> @Toasts.lua", screen = "pass_rider" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "! <Button> @Toasts.lua", screen = "pay" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "confirm_place" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "confirm_place_nobody" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "finding_booking" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Cancel request <Button> @Confirm.lua", screen = "arrived" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Cancel request <Button> @Confirm.lua", screen = "done_paid" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Cancel request <Button> @Confirm.lua", screen = "done_unpaid" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Cancel request <Button> @Confirm.lua", screen = "finding_booking" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Cancel request <Button> @Confirm.lua", screen = "pass_rider" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Cancel request <Button> @Confirm.lua", screen = "pay" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Cancel request <Button> @Confirm.lua", screen = "pay_trade" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Cancel request <Button> @Confirm.lua", screen = "raincheck" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Cancel request <Button> @Confirm.lua", screen = "stranger" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Change price limit <Button> @Confirm.lua", screen = "confirm_place_nobody" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Clickers <Button> @Window.lua", screen = "confirm_place" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Clickers <Button> @Window.lua", screen = "confirm_place_nobody" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Clickers <Button> @Window.lua", screen = "finding_booking" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Window.lua", screen = "confirm_place" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Window.lua", screen = "confirm_place_nobody" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Window.lua", screen = "finding_booking" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "No open driver under your price limit <Button> @Confirm.lua", screen = "confirm_place_nobody" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Request summon · up to 2g <Button> @Confirm.lua", screen = "confirm_place" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ride <Button> @Window.lua", screen = "confirm_place" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ride <Button> @Window.lua", screen = "confirm_place_nobody" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ride <Button> @Window.lua", screen = "finding_booking" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trips <Button> @Window.lua", screen = "confirm_place" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trips <Button> @Window.lua", screen = "confirm_place_nobody" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trips <Button> @Window.lua", screen = "finding_booking" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Wide <Button> @Phone.lua", screen = "confirm_place" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Wide <Button> @Phone.lua", screen = "confirm_place_nobody" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Wide <Button> @Phone.lua", screen = "finding_booking" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Confirm.lua", screen = "confirm_place" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Confirm.lua", screen = "confirm_place_nobody" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Minimap.lua", screen = "confirm_place" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Minimap.lua", screen = "confirm_place_nobody" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Minimap.lua", screen = "finding_booking" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Window.lua", screen = "confirm_place" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Window.lua", screen = "confirm_place_nobody" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Window.lua", screen = "finding_booking" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[signal] <Frame> @Phone.lua", screen = "confirm_place" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[signal] <Frame> @Phone.lua", screen = "confirm_place_nobody" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[signal] <Frame> @Phone.lua", screen = "finding_booking" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "confirm_place_one" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Clickers <Button> @Window.lua", screen = "confirm_place_one" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Window.lua", screen = "confirm_place_one" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Request summon · up to 1g <Button> @Confirm.lua", screen = "confirm_place_one" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ride <Button> @Window.lua", screen = "confirm_place_one" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trips <Button> @Window.lua", screen = "confirm_place_one" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Wide <Button> @Phone.lua", screen = "confirm_place_one" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Confirm.lua", screen = "confirm_place_one" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Minimap.lua", screen = "confirm_place_one" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Window.lua", screen = "confirm_place_one" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[signal] <Frame> @Phone.lua", screen = "confirm_place_one" }, -- added by tools/update-gates.sh: probe it, then remove this line
 }
