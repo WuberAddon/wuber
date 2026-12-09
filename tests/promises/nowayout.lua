@@ -195,11 +195,11 @@ return function(Hunt)
 				end
 				local found
 				for _, l in ipairs(DR.Readiness()) do
-					if l.text == line and l.ok == false then found = l end
+					if (l.text == "2 clickers to go" or l.text == line) and l.ok == false then found = l end
 				end
-				if not found then ctx:fail("The Ready checklist does not say Open needs 2 others in your group.", allText(ctx)) end
-				if type(found.fix) ~= "table" or type(found.fix[2]) ~= "function" then
-					ctx:fail("The Ready checklist says Open needs your crew but gives no button to the Crew screen.", allText(ctx))
+				if not found then ctx:fail("The Ready checklist does not say 2 clickers to go.", allText(ctx)) end
+				if type(found.fix) ~= "table" or type(found.fix.run or found.fix[2]) ~= "function" then
+					ctx:fail("The Ready checklist says Open needs your crew but gives no fix button.", allText(ctx))
 				end
 			end)
 			ctx.me.crewRule = was

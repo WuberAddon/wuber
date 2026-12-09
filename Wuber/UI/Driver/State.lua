@@ -109,8 +109,8 @@ local function safeScript(frame, script, fn)
 	end)
 end
 
-local function toast(text, kind, onClick)
-	if W.UI and type(W.UI.Toast) == "function" then call(W.UI.Toast, text, kind, onClick) end
+local function toast(text, kind, onClick, direct, button)
+	if W.UI and type(W.UI.Toast) == "function" then call(W.UI.Toast, text, kind, onClick, direct, button) end
 end
 
 local function Char()
@@ -402,9 +402,9 @@ function setOnline(on, waitCrew)
 	local shiftEnds = not on and IsOpen() and not RaidMode() and D.Role() == "driver"
 	local cut = shiftEnds and cutNow() or nil
 	if type(DR.SetOpen) == "function" then
-		local ok, why = call(DR.SetOpen, on, on and waitCrew or nil)
+		local ok, why, btns = call(DR.SetOpen, on, on and waitCrew or nil)
 		if on and not ok then
-			if why then toast(D.OPEN_WHY[why] or tostring(why), "warn") end
+			if why then toast(D.OPEN_WHY[why] or tostring(why), "warn", nil, true, btns) end
 			return false
 		end
 		-- a crew member cannot stop the captain's raid summons: say so, no close sound

@@ -96,7 +96,7 @@ test("ui.driver.wizard: the card ticked when it opens: Just me for a set-up Warl
 end)
 
 -- guard: coverage, fable-2411 draft adopted in r52
-test("ui.driver.wizard: Next with nothing picked asks to pick; Just me skips the crew step; back from step 3 after Just me goes to step 1", function()
+test("ui.driver.wizard: Next with nothing picked asks to pick; Just me opens Find two clickers then step 3; back goes step by step", function()
 	local w, d, W = setup({ fresh = true })
 	local wz = wiz(w, d)
 	eq(wz.choice, nil, "control: nothing picked")
@@ -106,10 +106,15 @@ test("ui.driver.wizard: Next with nothing picked asks to pick; Just me skips the
 	d:clickText("Just me") w:advance(0.5)
 	eq(wz.choice, "solo", "Just me picked")
 	d:clickText("^Next$", { pattern = true }) w:advance(1)
-	eq(wz.step, 3, "alone: straight to who summons, no crew step") -- Wizard.lua:784
+	eq(wz.step, 2, "alone: opens Find two clickers on step 2")
+	d:clickText("^Next$", { pattern = true }) w:advance(1)
+	eq(wz.step, 3, "step 3: who summons")
 	eq(wz.order[1], W.myKey, "a Warlock alone is the caster") -- Wizard.lua:745
 	eq(wz.onBack(), true, "the chevron goes back")
-	eq(wz.step, 1, "back from step 3 after Just me lands on step 1, not on the crew step") -- Wizard.lua:775
+	eq(wz.step, 2, "back from step 3 lands on step 2")
+	w:advance(1)
+	eq(wz.onBack(), true, "the chevron goes back to step 1")
+	eq(wz.step, 1, "back from step 2 lands on step 1")
 	w:advance(1)
 	eq(wz.onBack(), false, "nothing before step one: the chevron leaves the wizard") -- Wizard.lua:778
 	T.clean(w)
@@ -120,6 +125,7 @@ test("ui.driver.wizard: Done marks the wizard done, saves me as the summoner wit
 	local w, d, W, D, DR = setup({ fresh = true })
 	local wz = wiz(w, d)
 	d:clickText("Just me") w:advance(0.5)
+	d:clickText("^Next$", { pattern = true }) w:advance(1)
 	d:clickText("^Next$", { pattern = true }) w:advance(1)
 	ok(has(d, "Who summons?"), "step 3 asks who summons")
 	W.Char().wizard = nil

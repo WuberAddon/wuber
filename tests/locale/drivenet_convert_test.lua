@@ -57,7 +57,7 @@ end)
 local READY = {
 	{ name = "a Warlock runner whose old addon is on", lock = "rr", warlock = true, role = "driver", crew = true, short = true,
 		known = true, shards = false, leader = true, chat = "macro", keys = {
-			"Your old summoning addon is still on: it drives until you switch it off.", "Hearing Wuber from all of them.", "Crew",
+			"Your old summoning addon is still on: it drives until you switch it off.", "Hearing Wuber from all of them.", "Invite my crew",
 			"Knows the summoning spell.", "The Soul Shard count can't be read.", "Whoever clicks casts.", "Me as caster",
 			"You lead the group: this window invites riders.", "Whispers go out when you click the big button." } },
 	{ name = "a Warlock runner with no crew, another addon driving", lock = "provider", warlock = true, role = "driver",

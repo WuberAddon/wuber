@@ -329,14 +329,18 @@ function UI.ToastShowing() return #toasts > 0 end
 -- a toast grows taller to hold its whole text (never cut): a 2 line toast is TOAST_H, each line more adds TOAST_LINE
 local TOAST_LINE, TOAST_ROOM = 17, 251 -- the text's width: TOAST_W less the icon (13 + 30 + 12) and the right margin 14
 local UNDO = W.LWords(function() return { w = 66, h = 28, right = 12, gap = 10, tip = W.L["Puts back what was just reset."] } end) -- (decisions N) the Undo button
-local function toastHeight(t)
+local function toastTextLines(t)
 	local fs = t.text
 	local need = W.Num(fs.GetUnboundedStringWidth and fs:GetUnboundedStringWidth()) or 0
 	if need <= 0 then need = #(W.Str(fs:GetText()) or "") * 7 end
-	local lines = math.max(1, math.ceil(need * 1.08 / ((t.room or TOAST_ROOM) + (t.extra or 0))))
+	return math.max(1, math.ceil(need * 1.08 / ((t.room or TOAST_ROOM) + (t.extra or 0))))
+end
+
+local function toastHeight(t)
+	local lines = toastTextLines(t)
 	local h = TOAST_H + TOAST_LINE * math.max(0, lines - 2)
 	-- the text's own height as the game lays it out (a larger text size makes the lines taller than TOAST_LINE): 11 above and below
-	local drawn = W.Num(Try(fs, "GetStringHeight")) or 0
+	local drawn = W.Num(Try(t.text, "GetStringHeight")) or 0
 	return math.max(h, math.ceil(drawn + 22))
 end
 
@@ -473,23 +477,45 @@ local showToast
 -- (2.6.0) a toast's own button at its right, the same kind as Undo's (the favourite online toast's "Ride"). A click on it
 -- takes the toast away and runs button.fn; a click on the rest of the toast still runs its onClick.
 local ACTION = { w = 66, h = 28, right = 12, gap = 10 }
-local function showAction(t, button)
-	if not t.action then
-		t.action = T.Pill(t.card, button.label, "dark", ACTION.w, ACTION.h) -- the second button kind, like Undo
-		t.action:SetPoint("RIGHT", t.card, "RIGHT", -ACTION.right, 0)
-		safeScript(t.action, "OnClick", function(self)
-			local fn = self.fn
-			self.fn = nil
-			for _, x in ipairs(toasts) do
-				if x == t then removeToast(t, true) break end
-			end
-			if fn then fn() end
-		end)
-	else
-		t.action:SetLabel(button.label)
+local function makeToastAction(t)
+	local b = T.Pill(t.card, "", "dark", ACTION.w, ACTION.h) -- the second button kind, like Undo
+	safeScript(b, "OnClick", function(self)
+		local fn = self.fn
+		self.fn = nil
+		for _, x in ipairs(toasts) do
+			if x == t then removeToast(t, true) break end
+		end
+		if fn then fn() end
+	end)
+	return b
+end
+
+local function normalizeButtons(button)
+	local out = {}
+	if type(button) ~= "table" then return out end
+	if S(button.label) or S(button[1]) then
+		out[1] = button
+		return out
 	end
-	T.Tip(t.action, button.label, S(button.tip))
-	t.action.fn = type(button.fn) == "function" and button.fn or nil
+	for _, b in ipairs(button) do
+		if type(b) == "table" and (S(b.label) or S(b[1])) then out[#out + 1] = b end
+	end
+	return out
+end
+
+local function showAction(t, button)
+	local label = S(button.label) or S(button[1])
+	local fn = type(button.fn) == "function" and button.fn or (type(button.run) == "function" and button.run or (type(button[2]) == "function" and button[2] or nil))
+	if not t.action then
+		t.action = makeToastAction(t)
+	end
+	t.actions = t.actions or {}
+	t.actions[1] = t.action
+	t.action:ClearAllPoints()
+	t.action:SetPoint("RIGHT", t.card, "RIGHT", -ACTION.right, 0)
+	t.action:SetLabel(label)
+	T.Tip(t.action, label, S(button.tip))
+	t.action.fn = fn
 	t.action:Show()
 	T.GrowPill(t.action)
 	-- the toast's text keeps clear of the button's real width (it grows for a long word in another language)
@@ -534,18 +560,65 @@ function showToast(text, kind, onClick, button)
 	t.undoFn, t.room, t.extra, t.w = nil, nil, 0, TOAST_W
 	if t.undo then -- (decisions N) a toast that had the Undo button: a plain one again
 		t.undo:Hide()
-		t.text:SetPoint("RIGHT", t.card, "RIGHT", -14, 0)
 	end
 	if t.action then -- (2.6.0) a toast that had its own button: a plain one again
 		t.action:Hide()
 		t.action.fn = nil
-		t.text:SetPoint("RIGHT", t.card, "RIGHT", -14, 0)
 	end
+	for _, b in ipairs(t.actions or {}) do
+		b:Hide()
+		b.fn = nil
+	end
+	t.text:ClearAllPoints()
+	t.text:SetPoint("LEFT", t.icon, "RIGHT", 12, 0)
+	t.text:SetPoint("RIGHT", t.card, "RIGHT", -14, 0)
+	Try(t.text, "SetJustifyV", "MIDDLE")
 	t.text:SetText(text)
-	if type(button) == "table" and S(button.label) then showAction(t, button) end
-	toastWiden(t)
-	t.h = toastHeight(t)
-	t:SetHeight(t.h)
+	local btns = normalizeButtons(button)
+	if #btns == 1 then
+		showAction(t, btns[1])
+		toastWiden(t)
+		t.h = toastHeight(t)
+		t:SetHeight(t.h)
+	elseif #btns > 1 then
+		t.text:ClearAllPoints()
+		t.text:SetPoint("TOPLEFT", t.card, "TOPLEFT", 55, -12)
+		t.text:SetPoint("TOPRIGHT", t.card, "TOPRIGHT", -14, -12)
+		Try(t.text, "SetJustifyV", "TOP")
+		toastWiden(t)
+		local drawn = W.Num(Try(t.text, "GetStringHeight")) or 0
+		local textH = math.max(20, math.ceil(drawn), toastTextLines(t) * TOAST_LINE)
+		local bx, by = 55, 12 + textH + 8
+		t.actions = t.actions or {}
+		for i, b in ipairs(btns) do
+			local pill = (i == 1 and t.action) or t.actions[i]
+			if not pill then
+				pill = makeToastAction(t)
+				if i == 1 then t.action = pill end
+				t.actions[i] = pill
+			end
+			local lbl = S(b.label) or S(b[1])
+			pill:SetLabel(lbl)
+			T.Tip(pill, lbl, S(b.tip))
+			pill.fn = type(b.fn) == "function" and b.fn or (type(b.run) == "function" and b.run or (type(b[2]) == "function" and b[2] or nil))
+			pill:Show()
+			T.GrowPill(pill)
+			local pw = math.max(ACTION.w, tonumber((pill:GetWidth())) or 0)
+			pill:ClearAllPoints()
+			pill:SetPoint("TOPLEFT", t.card, "TOPLEFT", bx, -by)
+			bx = bx + pw + 8
+		end
+		if bx + 6 > t.w then
+			t.w = bx + 6
+			t:SetWidth(t.w)
+		end
+		t.h = math.max(TOAST_H, by + ACTION.h + 12)
+		t:SetHeight(t.h)
+	else
+		toastWiden(t)
+		t.h = toastHeight(t)
+		t:SetHeight(t.h)
+	end
 	t.icon:SetVertexColor(T.RGB(spec.colour))
 	if spec.glyph then
 		t.glyph:SetTexture(T.MEDIA .. spec.glyph)

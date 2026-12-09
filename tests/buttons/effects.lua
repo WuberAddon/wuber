@@ -258,6 +258,10 @@ G.driver1 = {
 	{ id = "Save <Button> @Customers.lua", action = "click", on = "note", expect = "changed" },
 	{ id = "Gifted <Button> @Customers.lua", action = "click", on = "note", expect = "changed" },
 	{ id = "? stamped gifted 17 Nov <Button> @Toasts.lua", action = "click", on = "row_marks", expect = "changed" },
+	{ id = "[circle] <Button> @Screens.lua", action = "click", on = "wizard_find_two_clickers", expect = "changed" },
+	{ id = "Invite my crew <Button> @Wizard.lua", action = "click", on = "wizard_find_two_clickers", expect = "changed" },
+	{ id = "Find clickers <Button> @Wizard.lua", action = "click", on = "wizard_find_two_clickers", expect = "changed" },
+	{ id = "Next <Button> @Wizard.lua", action = "click", on = "wizard_find_two_clickers", expect = "changed" },
 }
 G.driver2 = {
 	{ id = "[signal] <Frame> @Phone.lua", elsewhere = "rider1", why = "the same header, tab bar or minimap control on every screen: clicked on rider1's home" },

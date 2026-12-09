@@ -65,6 +65,7 @@ WuberLabBarSteps = {
 		{ k = "h", t = "Driving: the front door and YOU ARE OPEN" },
 		-- [10]
 		{ k = "s", n = 101, t = "On a Warlock that never drove (or after /wuber reset first-open, if the Lab offers it): open Wuber. One card says riders pay for summons. Click See what it takes: the Drive tab shows what you need." },
+		{ k = "s", n = 102, t = "Drive tab, set up, pick Just me: Find two clickers opens. Needs a second account online, saved in your crew and not in your group: click Invite my crew. It invites them (or fills /invite in the chat box: press Enter)." },
 		{ k = "s", n = 103, t = "On a character of another class: open Wuber once. One card offers to run the service with a Warlock friend; Show me opens the Drive tab." },
 		{ k = "s", n = 106, t = "With adverts on, wait for your advert in chat: it ends with the new line for Warlocks." },
 		{ k = "h", t = "Behind the scenes: the hour log" },
