@@ -4048,6 +4048,7 @@ L["Note..."] = "备注..."
 -- L["Pay %s by trade when you land. Nothing up front."] = "Pay %s by trade when you land. Nothing up front."
 -- L["See all drivers"] = "See all drivers"
 -- L["Tell me when a driver opens"] = "Tell me when a driver opens"
+-- L["Wuber: %s summons to %s · %s"] = "Wuber: %s summons to %s · %s"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " （那里还没有足够的人来点击传送门）。"

@@ -519,6 +519,12 @@ function W.InitDB()
 	if not FX_LEVELS[db.fx] then db.fx = "full" end
 	if not THEME_IDS[db.theme] then db.theme = "classic" end
 	if type(db.plates) ~= "boolean" then db.plates = true end
+	if not had then
+		db.coach = true
+		W.freshInstall = true
+	else
+		W.freshInstall = false
+	end
 	if type(db.coach) ~= "boolean" then db.coach = false end
 	if type(db.tipsOn) ~= "boolean" then db.tipsOn = true end
 	if type(db.autoAccept) ~= "boolean" then db.autoAccept = true end
