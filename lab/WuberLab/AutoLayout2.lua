@@ -842,6 +842,68 @@ do
 				return true
 			end)
 		end })
+	-- 2.6.3 03b: Simple Home "Where to?" tiles + Summon me
+	local function whereScreen(id, title, setup)
+		screen({ id = id, side = "rider", unfold = false, title = title,
+			need = gate("Where to? (W.Booking)", function(W) return type(W.Booking) == "table" and type(W.UI.ArmPlaceRequest) == "function" end),
+			run = function(w)
+				return withPlaceBooking(w, function()
+					if w.db then w.db.advanced = false; w.db.coach = true end
+					local Coach = w.Mod and w.Mod("UI.Coach")
+					if type(Coach) == "table" and type(Coach.stopCoachForNow) == "function" then Coach.stopCoachForNow() end
+					shotStub(w.UI, "Drivers", setup.drivers)
+					shotStub(w, "Usual", setup.usual)
+					if w.Booking then
+						local listFn = setup.drivers
+						shotStub(w.Booking, "Plan", function(place, maxCopper)
+							local cap = tonumber(maxCopper) or 100000
+							local out = {}
+							for _, d in ipairs(listFn and listFn() or {}) do
+								if d.state == "open" and d.dest == place and (tonumber(d.price) or 0) <= cap then
+									out[#out + 1] = { key = d.key, name = d.name, price = d.price, driver = d }
+								end
+							end
+							return { place = place, maxCopper = cap, drivers = out, count = #out }
+						end)
+					end
+					if w.UI.state then w.UI.state.homeList = false; w.UI.state.wherePlace = nil; w.UI.state.filter = nil end
+					w.UI.Show("home")
+					if w.UI.state and w.UI.state.splashing and w.UI.EndSplash then w.UI.EndSplash() end
+					refreshUI(w)
+					local s = w.UI.state and w.UI.state.screens and w.UI.state.screens.home
+					if not (s and s.where and s.where:IsShown()) then return "Where to? view not shown" end
+					return true
+				end)
+			end })
+	end
+	whereScreen("where_to_empty", "Simple Home Where to? with nobody open (three grey capitals, 2.6.3 03b)", {
+		drivers = function() return {} end, usual = function() return nil end,
+	})
+	whereScreen("where_to_one", "Simple Home Where to? with one served place and two grey capitals (2.6.3 03b)", {
+		drivers = function() return { { key = "vex", name = "Vex", dest = "Booty Bay", price = 10000, state = "open", team = 3 } } end,
+		usual = function() return nil end,
+	})
+	whereScreen("where_to_three", "Simple Home Where to? with three served places, usual place, and up to button (2.6.3 03b)", {
+		drivers = function()
+			return {
+				{ key = "vex", name = "Vex", dest = "Orgrimmar", price = 10000, state = "open", team = 3 },
+				{ key = "mia", name = "Mia", dest = "Orgrimmar", price = 30000, state = "open", team = 3 },
+				{ key = "lux", name = "Lux", dest = "Booty Bay", price = 20000, state = "open", team = 3 },
+				{ key = "cal", name = "Cal", dest = "Ratchet", price = 15000, state = "open", team = 3 },
+			}
+		end,
+		usual = function() return { dest = "Orgrimmar", driverKey = "vex" } end,
+	})
+	whereScreen("where_to_long", "Simple Home Where to? with long place name and up to button (2.6.3 03b)", {
+		drivers = function()
+			return {
+				{ key = "vex", name = "Vex", dest = "Feathermoon Stronghold", price = 10000, state = "open", team = 3 },
+				{ key = "mia", name = "Mia", dest = "Feathermoon Stronghold", price = 40000, state = "open", team = 3 },
+				{ key = "lux", name = "Lux", dest = "Booty Bay", price = 20000, state = "open", team = 3 },
+			}
+		end,
+		usual = function() return { dest = "Feathermoon Stronghold", driverKey = "vex" } end,
+	})
 end
 
 ---------------------------------------------------------------------------
@@ -1224,8 +1286,9 @@ do
 			state.button = nil
 		end
 		if state.simple then
-			local was = state.simple.was
+			local was, wasList = state.simple.was, state.simple.homeList
 			state.simple = nil
+			if type(w.UI) == "table" and type(w.UI.state) == "table" then w.UI.state.homeList = wasList end
 			if type(w.SetAdvanced) == "function" then pcall(w.SetAdvanced, was ~= false) end
 		end
 	end
@@ -1286,7 +1349,9 @@ do
 			putBack(w)
 			clearStage(w, (e.side or "") ~= "driver")
 			if o.simple then
-				state.simple = { was = w.Advanced() }
+				local wasList = type(w.UI) == "table" and type(w.UI.state) == "table" and w.UI.state.homeList or nil
+				state.simple = { was = w.Advanced(), homeList = wasList }
+				if type(w.UI) == "table" and type(w.UI.state) == "table" then w.UI.state.homeList = true end
 				w.SetAdvanced(false)
 			end
 			if o.before then

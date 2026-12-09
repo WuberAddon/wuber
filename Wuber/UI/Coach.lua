@@ -147,6 +147,7 @@ function UI.EndCoach() hideCoach(true) end
 function UI.ReplayCoach()
 	if W.db then W.db.coach = false end
 	ui.coachTried, ui.coachStep = false, nil
+	ui.homeList = true
 	hideCoach(false)
 	if type(UI.CloseSettings) == "function" and ui.settingsOpen then call(UI.CloseSettings, true) end
 	if ui.tab ~= "Ride" then call(UI.SelectTab, "Ride") end
@@ -161,6 +162,10 @@ function UI.CoachStep(i)
 	if not (b and tip and win and win:IsShown()) then
 		hideCoach(false)
 		return
+	end
+	if ui.screen == "home" and not ui.homeList then
+		ui.homeList = true
+		if type(UI.RefreshNow) == "function" then UI.RefreshNow() else UI.Refresh(true) end
 	end
 	if not ui.coachBarHooked then
 		ui.coachBarHooked = true
@@ -243,6 +248,10 @@ local function maybeCoach()
 	end
 	ui.coachTried = true
 	ui.coaching = true
+	if not ui.homeList then
+		ui.homeList = true
+		UI.Refresh(true)
+	end
 	refold()
 	-- a token: a timer from an earlier queueing (left Home, came back) must not start the tips
 	ui.coachToken = (ui.coachToken or 0) + 1

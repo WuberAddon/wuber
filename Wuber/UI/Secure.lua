@@ -797,6 +797,11 @@ function UI.ArmPlaceRequest(button, place)
 					UI.Refresh(true)
 				end
 			else
+				local why = placeBlock(ap.place)
+				if why then
+					UI.Toast(BLOCK_TEXT[why] or W.L["Couldn't send the request"], "warn")
+					return
+				end
 				ui.animUntil = 0
 				if UI.SyncSecure then UI.SyncSecure() end
 				UI.Toast(W.L["One moment - click Request again"], "info")
