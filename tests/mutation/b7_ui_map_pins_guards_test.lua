@@ -178,8 +178,11 @@ test("mutation b7 ui.map.pins: NewPin falls back to summon glyph and GameFontNor
 
 	eq(pin.portal, false, "pin.portal is false when portal texture fails")
 	local foundSummon = false
+	local sc = Th.ATLAS.summon
+	local l, rr, t, b = pin.glyph:GetTexCoord()
+	local isSummonCoord = math.abs(l - sc[1]) < 1e-4 and math.abs(rr - sc[2]) < 1e-4 and math.abs(t - sc[3]) < 1e-4 and math.abs(b - sc[4]) < 1e-4
 	for _, entry in ipairs(createdGlyphs) do
-		if entry[1] == pin.glyph and type(entry[2]) == "string" and entry[2]:find("summon", 1, true) then
+		if entry[1] == pin.glyph and type(entry[2]) == "string" and (entry[2]:find("summon", 1, true) or (entry[2]:find("icons", 1, true) and isSummonCoord)) then
 			foundSummon = true
 		end
 	end
@@ -227,7 +230,10 @@ test("mutation b7 ui.map.pins: creator pin falls back to Plain star texture when
 	W.Mod("UI.Map.Pins").Paint(pin, d, false, 0, true)
 	ok(pin.crown ~= nil, "plain crown texture created and assigned")
 	eq(pin.crown:GetWidth(), 14, "plain crown width is 14")
-	ok(type(H.state[pin.crown].texture) == "string" and H.state[pin.crown].texture:find("star", 1, true) ~= nil, "plain crown uses star texture")
+	local sc = W.Theme.ATLAS.star
+	local l, rr, t, b = pin.crown:GetTexCoord()
+	ok(type(H.state[pin.crown].texture) == "string" and H.state[pin.crown].texture:find("icons", 1, true) ~= nil
+		and math.abs(l - sc[1]) < 1e-4 and math.abs(rr - sc[2]) < 1e-4 and math.abs(t - sc[3]) < 1e-4 and math.abs(b - sc[4]) < 1e-4, "plain crown uses star texture")
 	W.Mod("UI.Map.Pins").SetLevels(pin, 55)
 	eq(pin.crown.GetFrameLevel, nil, "plain crown is a Texture (not a Frame)")
 	W.FX = origFX

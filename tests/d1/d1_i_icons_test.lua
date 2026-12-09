@@ -6,9 +6,18 @@ local test, eq, ok = T.test, T.eq, T.ok
 
 local NEW = { "wheel", "question", "bug", "speaker", "phone_glyph", "chevron" }
 
-local function texName(t)
+local function texName(t, atlas)
 	local p = t and t.GetTextureFilePath and t:GetTextureFilePath()
-	return type(p) == "string" and (p:match("([^\\/]+)$") or p) or nil
+	local base = type(p) == "string" and (p:match("([^\\/]+)$") or p) or nil
+	if base == "icons" and atlas and t.GetTexCoord then
+		local l, r, top, bot = t:GetTexCoord()
+		for k, c in pairs(atlas) do
+			if math.abs(l - c[1]) < 1e-4 and math.abs(r - c[2]) < 1e-4 and math.abs(top - c[3]) < 1e-4 and math.abs(bot - c[4]) < 1e-4 then
+				return k
+			end
+		end
+	end
+	return base
 end
 
 -- every texture under a frame (children too)
@@ -17,17 +26,25 @@ local function walk(f, fn)
 	if f.GetChildren then for _, c in ipairs({ f:GetChildren() }) do walk(c, fn) end end
 end
 
-test("d1 i: the six new glyphs are files in Wuber/Media and load as 64 px TGAs", function()
+test("d1 i: the six new glyphs are in Wuber/Media (atlas or TGA) at 64 px", function()
+	local tokens = assert(io.open(T.dir .. "/../Wuber/Theme/Tokens.lua", "rb")):read("*a")
+	local atlas = assert(loadstring("return " .. assert(tokens:match("T%.ATLAS%s*=%s*(%b{})"))))()
 	for _, n in ipairs(NEW) do
-		local f = io.open(T.dir .. "/../Wuber/Media/" .. n .. ".tga", "rb")
-		ok(f, n .. ".tga exists")
-		if f then
-			local head = f:read(18)
-			f:close()
-			eq(#head, 18, n .. " has a TGA header")
-			local kind = head:byte(3)
-			ok(kind == 2 or kind == 10, n .. " is true colour (uncompressed or RLE)")
-			eq(head:byte(13) + head:byte(14) * 256, 64, n .. " is 64 wide")
+		if atlas[n] then
+			local c = atlas[n]
+			eq(math.floor((c[2] - c[1]) * 512 + 0.5), 64, n .. " is 64 wide in atlas")
+			eq(math.floor((c[4] - c[3]) * 512 + 0.5), 64, n .. " is 64 high in atlas")
+		else
+			local f = io.open(T.dir .. "/../Wuber/Media/" .. n .. ".tga", "rb")
+			ok(f, n .. ".tga exists")
+			if f then
+				local head = f:read(18)
+				f:close()
+				eq(#head, 18, n .. " has a TGA header")
+				local kind = head:byte(3)
+				ok(kind == 2 or kind == 10, n .. " is true colour (uncompressed or RLE)")
+				eq(head:byte(13) + head:byte(14) * 256, 64, n .. " is 64 wide")
+			end
 		end
 	end
 end)
@@ -44,7 +61,7 @@ test("d1 i: Settings home gives each section its own glyph, none the header's co
 	local want = { driving = "wheel", sound = "speaker", window = "phone_glyph", help = "question", bug = "bug" }
 	local seen, n = {}, 0
 	for _, b in ipairs(cards) do
-		local name = texName(b.icon)
+		local name = texName(b.icon, c.W.Theme.ATLAS)
 		if want[b.key] then eq(name, want[b.key], b.key .. " row glyph") end
 		ok(name ~= "gear", b.key .. " row does not use the cog")
 		if name then seen[name] = (seen[name] or 0) + 1 end

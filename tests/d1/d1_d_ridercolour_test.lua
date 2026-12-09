@@ -62,13 +62,21 @@ test("d1 d: the Done screen's stars are violet, never gold", function()
 	local w, c = world()
 	local Done = c.W.Mod("UI.Rider.Done")
 	local found = 0
+	local starC = c.W.Theme.ATLAS.star
 	walk(c.env.UIParent, function(r)
 		if r.GetTextureFilePath and r.GetVertexColor then
 			local ok2, tx = pcall(r.GetTextureFilePath, r)
-			if ok2 and type(tx) == "string" and tx:find("star") and not tx:find("outline") and r:GetWidth() == 34 then
-				found = found + 1
-				ok(isTex(c, r, "glow"), "a rating star is violet")
-				ok(not isTex(c, r, "gold"), "a rating star is not gold")
+			if ok2 and type(tx) == "string" and r:GetWidth() == 34 then
+				local isStar = (tx:find("star") and not tx:find("outline"))
+				if not isStar and tx:find("icons", 1, true) and r.GetTexCoord then
+					local l, rr, t, b = r:GetTexCoord()
+					isStar = math.abs(l - starC[1]) < 1e-4 and math.abs(rr - starC[2]) < 1e-4 and math.abs(t - starC[3]) < 1e-4 and math.abs(b - starC[4]) < 1e-4
+				end
+				if isStar then
+					found = found + 1
+					ok(isTex(c, r, "glow"), "a rating star is violet")
+					ok(not isTex(c, r, "gold"), "a rating star is not gold")
+				end
 			end
 		end
 	end)

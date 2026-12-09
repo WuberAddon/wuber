@@ -205,7 +205,11 @@ test("trophy shelf 5 (probe): the trophy button on the Milestones card opens the
 	tr.scrollTarget = math.max(0, math.min(tr.scrollMax or 0, (tr.gridTop or 0) - 70))
 	w:advance(1)
 	ok(H.visible(b), "shown on the Milestones card (heading shown: " .. tostring(tr.mHead:IsShown()) .. ", scroll " .. tostring(tr.scroll) .. "/" .. tostring(tr.scrollMax) .. ")")
-	ok(texName(b.glyph):find("trophy", 1, true), "a trophy glyph: " .. texName(b.glyph))
+	local tl, tr2, tt, tb = b.glyph:GetTexCoord()
+	local tc = r.W.Theme.ATLAS.trophy
+	ok(texName(b.glyph):find("icons", 1, true)
+		and math.abs(tl - tc[1]) < 1e-4 and math.abs(tr2 - tc[2]) < 1e-4 and math.abs(tt - tc[3]) < 1e-4 and math.abs(tb - tc[4]) < 1e-4,
+		"a trophy glyph: " .. texName(b.glyph))
 	eq(r.W.UI.ShelfShown(), false, "closed before the click")
 	r:clickOn(b)
 	w:advance(1)
@@ -252,7 +256,11 @@ test("trophy shelf 6: every milestone, driver title and rider level, grouped; ea
 		local row = byId[id]
 		ok(row and row.earned, id .. " earned")
 		if row then
-			ok(texName(row.tile):find(tile, 1, true), id .. ": its family's colour " .. texName(row.tile))
+			local l, rr, t, b = row.tile:GetTexCoord()
+			local cc = r.W.Theme.ATLAS[tile]
+			ok(texName(row.tile):find("icons", 1, true)
+				and math.abs(l - cc[1]) < 1e-4 and math.abs(rr - cc[2]) < 1e-4 and math.abs(t - cc[3]) < 1e-4 and math.abs(b - cc[4]) < 1e-4,
+				id .. ": its family's colour " .. texName(row.tile))
 			eq(row.name.wuberColor, "white", id .. ": the name in white")
 		end
 	end
@@ -267,7 +275,11 @@ test("trophy shelf 6: every milestone, driver title and rider level, grouped; ea
 			ok((row.how.wuberText or "") ~= "", id .. ": a how-to line")
 			ok(H.visible(row.how) or row.how:IsShown(), id .. ": the how-to line shows")
 			if row.item.kind == "milestone" then
-				ok(texName(row.tile):find("ms_tile_lock", 1, true), id .. ": the grey tile " .. texName(row.tile))
+				local l, rr, t, b = row.tile:GetTexCoord()
+				local lc = r.W.Theme.ATLAS.ms_tile_lock
+				ok(texName(row.tile):find("icons", 1, true)
+					and math.abs(l - lc[1]) < 1e-4 and math.abs(rr - lc[2]) < 1e-4 and math.abs(t - lc[3]) < 1e-4 and math.abs(b - lc[4]) < 1e-4,
+					id .. ": the grey tile " .. texName(row.tile))
 			else
 				eq(S[row.tile].desaturated, true, id .. ": the medal drawn grey")
 			end
