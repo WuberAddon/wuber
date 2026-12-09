@@ -700,6 +700,28 @@ do
 		local prevRide = w.ride
 		local prevMax = w.db and w.db.bookMaxGold
 		local prevAdv = w.db and w.db.advanced
+		local prevRM = w.db and w.db.reduceMotion
+		w._placeRestore = function()
+			w.ride = prevRide
+			w._tourBookState = nil
+			if w.db and prevMax ~= nil then w.db.bookMaxGold = prevMax end
+			if w.db and prevAdv ~= nil then w.db.advanced = prevAdv end
+			if w.Booking then
+				w.Booking.Plan = prevPlan
+				w.Booking.State = prevState
+				w.Booking.ON = prevON
+			end
+			if w.db then w.db.reduceMotion = true end
+			if w.UI and w.UI.state and (w.UI.state.screen == "confirm" or w.UI.state.screen == "finding") and type(w.UI.Show) == "function" then
+				pcall(w.UI.Show, "home")
+			end
+			if w.UI and type(w.UI.RefreshNow) == "function" then w.UI.RefreshNow() end
+			if w.UI and w.UI.state and w.UI.state.screens then
+				if w.UI.state.screens.finding and w.UI.state.screens.finding.frame then w.UI.state.screens.finding.frame:Hide() end
+				if w.UI.state.screens.confirm and w.UI.state.screens.confirm.frame then w.UI.state.screens.confirm.frame:Hide() end
+			end
+			if w.db and prevRM ~= nil then w.db.reduceMotion = prevRM end
+		end
 		w.ride = nil
 		if w.UI and w.UI.state then w.UI.state.confirmKey = nil end
 		local drivers = {
@@ -719,13 +741,6 @@ do
 		end
 		w.Booking.State = function() return w._tourBookState or { active = false } end
 		local ok, err = pcall(fn, drivers)
-		w.ride = prevRide
-		w._tourBookState = nil
-		if w.db and prevMax ~= nil then w.db.bookMaxGold = prevMax end
-		if w.db and prevAdv ~= nil then w.db.advanced = prevAdv end
-		w.Booking.Plan = prevPlan
-		w.Booking.State = prevState
-		w.Booking.ON = prevON
 		if not ok then return tostring(err) end
 		return err
 	end
@@ -778,7 +793,7 @@ do
 		need = gate("multi-driver Finding screen (W.Booking)", function(W) return type(W.Booking) == "table" and type(W.UI.ArmPlaceRequest) == "function" end),
 		run = function(w)
 			return withPlaceBooking(w, function(drivers)
-				local t = type(GetTime) == "function" and GetTime() or 15
+				local t = (w.GetTime and w.GetTime()) or (type(GetTime) == "function" and GetTime()) or 15
 				local drivers3 = {
 					drivers[1],
 					{ key = "lux", name = "Lux", dest = "Ratchet", price = 15000, state = "open", team = 3 },
@@ -1134,6 +1149,11 @@ do
 	-- everything the scenes changed, back as it was (L.PhotoReset calls this before every screen and at the end of the tour)
 	local function putBack(w)
 		if type(w) ~= "table" then return end
+		if w._placeRestore then
+			local pr = w._placeRestore
+			w._placeRestore = nil
+			pcall(pr)
+		end
 		if state.rank then
 			local ch = type(w.Char) == "function" and w.Char()
 			if type(ch) == "table" then ch.rank = state.rank.old end

@@ -42,6 +42,11 @@ function X.install(L, W)
 	added[#added + 1] = "found_crew_wait"
 
 	-- 2.6.3 03a: Place page (under limit, nobody under limit) and multi-driver Finding screen
+	local haveScene = {}
+	for _, s in ipairs(L.PHOTO_SCREENS or {}) do haveScene[s.id] = true end
+	if haveScene.confirm_place and haveScene.confirm_place_one and haveScene.confirm_place_nobody and haveScene.finding_booking then
+		return added
+	end
 	local savedBook
 	local function restorePlaceBooking(w)
 		if not savedBook then return end
@@ -56,6 +61,22 @@ function X.install(L, W)
 			w.Booking.Plan = s.plan
 			w.Booking.State = s.state
 			w.Booking.ON = s.on
+		end
+		if w.UI and w.UI.state and (w.UI.state.screen == "confirm" or w.UI.state.screen == "finding") and type(w.UI.Show) == "function" then
+			pcall(w.UI.Show, "home")
+		end
+		if w.UI and type(w.UI.RefreshNow) == "function" then w.UI.RefreshNow() end
+		if w.Theme and w.Theme.Animate and type(w.Theme.Animate.StopPage) == "function" then pcall(w.Theme.Animate.StopPage) end
+		if w.UI and w.UI.state and w.UI.state.screens then
+			if w.UI.state.screens.finding and w.UI.state.screens.finding.frame then w.UI.state.screens.finding.frame:Hide() end
+			if w.UI.state.screens.confirm and w.UI.state.screens.confirm.frame then w.UI.state.screens.confirm.frame:Hide() end
+		end
+	end
+	do
+		local prevReset = L.PhotoReset
+		L.PhotoReset = function(w, ...)
+			if prevReset then pcall(prevReset, w, ...) end
+			restorePlaceBooking(w)
 		end
 	end
 	local function startPlaceBooking(w, fn)
@@ -109,7 +130,8 @@ function X.install(L, W)
 				return true
 			end)
 		end,
-		afterShot = restorePlaceBooking })
+		afterShot = restorePlaceBooking,
+		hide = restorePlaceBooking })
 	added[#added + 1] = "confirm_place"
 
 	table.insert(L.PHOTO_SCREENS, { id = "confirm_place_one", side = "rider",
@@ -126,7 +148,8 @@ function X.install(L, W)
 				return true
 			end)
 		end,
-		afterShot = restorePlaceBooking })
+		afterShot = restorePlaceBooking,
+		hide = restorePlaceBooking })
 	added[#added + 1] = "confirm_place_one"
 
 	table.insert(L.PHOTO_SCREENS, { id = "confirm_place_nobody", side = "rider",
@@ -143,14 +166,15 @@ function X.install(L, W)
 				return true
 			end)
 		end,
-		afterShot = restorePlaceBooking })
+		afterShot = restorePlaceBooking,
+		hide = restorePlaceBooking })
 	added[#added + 1] = "confirm_place_nobody"
 
 	table.insert(L.PHOTO_SCREENS, { id = "finding_booking", side = "rider",
 		title = "Finding screen during multi-driver booking with late invite note (2.6.3 03a)",
 		run = function(w)
 			return startPlaceBooking(w, function(drivers)
-				local t = type(GetTime) == "function" and GetTime() or 15
+				local t = (w.GetTime and w.GetTime()) or (type(GetTime) == "function" and GetTime()) or 15
 				local drivers3 = {
 					drivers[1],
 					{ key = "lux", name = "Lux", dest = "Ratchet", price = 15000, state = "open", team = 3 },
@@ -176,7 +200,8 @@ function X.install(L, W)
 				return true
 			end)
 		end,
-		afterShot = restorePlaceBooking })
+		afterShot = restorePlaceBooking,
+		hide = restorePlaceBooking })
 	added[#added + 1] = "finding_booking"
 
 	return added

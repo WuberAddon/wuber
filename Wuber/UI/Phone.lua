@@ -46,7 +46,7 @@ local UI = W.UI
 
 -- (Design 2 B) the live pill's room: left of it the dot (9 + 6 + 6); at the right 12 (the lens hides while the pill
 -- speaks, as in the mockup, so both parts fit beside the clock and the signal bars)
-local PILL_LEFT, PILL_RIGHT, PILL_GAP, PILL_CLEAR = 19, 12, 8, 4
+local PILL_LEFT, PILL_RIGHT, PILL_GAP, PILL_CLEAR = 19, 12, 8, 8
 
 local function buildSplash(win)
 	local sp = CreateFrame("Frame", nil, win)
@@ -560,8 +560,8 @@ local function pillWidth(ph, state, step)
 	local isl = ph.island
 	isl.state:SetText(state)
 	isl.step:SetText(step or "")
-	local need = PILL_LEFT + T.TextWidth(isl.state, state) * 1.08 + PILL_RIGHT
-	if step then need = need + PILL_GAP + T.TextWidth(isl.step, step) * 1.08 end
+	local need = PILL_LEFT + T.TextWidth(isl.state, state) + PILL_RIGHT
+	if step then need = need + PILL_GAP + T.TextWidth(isl.step, step) end
 	need = math.ceil(need) + 1
 	local barW = N(ph.status:GetWidth()) or WIN_W
 	local earW = (WIN_W - ISLAND_W) / 2
@@ -594,9 +594,6 @@ local function updatePill(ph, rv)
 		sig = state .. "|" .. (step or "") .. "|" .. w
 		if isl.sig == sig then return end
 		isl.sig = sig
-		local roomForState = w - PILL_LEFT - PILL_RIGHT - (step and (PILL_GAP + T.TextWidth(isl.step, step)) or 0)
-		isl.state.wuberRoom = math.floor(roomForState / 1.08)
-		T.Fit(isl.state)
 		isl.step:SetText(step or "")
 		isl.lens:Hide()
 		isl.glint:Hide()
