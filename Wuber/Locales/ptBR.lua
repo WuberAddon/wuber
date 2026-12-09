@@ -3575,7 +3575,7 @@ L["Sends them a crew offer. They tap Yes in their Wuber."] = "Envia a eles um co
 L["Wuber: suggested share for %s so far: %s"] = "Wuber: parte sugerida para %s até agora: %s"
 
 -- UI/Clickers.lua (not converted yet)
-L["Lock"] = "Trava"
+L["Lock"] = "Bruxo"
 
 -- FX/Nameplates.lua
 L["Your founder's crown. It shows on your card, pin and over your head by itself; it can't be picked or given to anyone else."] = "Sua coroa de fundador. Aparece sozinha no seu cartão, marcador e sobre a sua cabeça; não pode ser escolhida nem dada a mais ninguém."
@@ -3939,8 +3939,8 @@ L["For when your clickers are friends nearby. Riders see you as busy until two c
 L["Save two crew members in Crew first."] = "Salve antes dois membros em Equipe."
 L["Crew on call: invite %s when a rider is waiting."] = "Equipe de sobreaviso: convide %s quando houver passageiro."
 L["Busy · crew on call: a short extra wait"] = "Ocupado · equipe de sobreaviso: espera curta"
-L["%d more verified summon to %s"] = "Mais %d evocação verificada para %s"
-L["%d more verified summons to %s"] = "Mais %d evocações verificadas para %s"
+L["%d more verified summon to %s"] = "Mais %d evocação verificada até %s"
+L["%d more verified summons to %s"] = "Mais %d evocações verificadas até %s"
 
 L["%s asked for a summon to %s · %s"] = "%s pediu evocação para %s · %s"
 L["%s asked for a summon to %s"] = "%s pediu evocação para %s"
@@ -3974,7 +3974,7 @@ L["%d+ Wuber players checked for drivers"] = "%d+ jogadores do Wuber procuraram 
 
 L["First fare!"] = "Primeira corrida!"
 L["%s from %s"] = "%s de %s"
-L["%s · %s of %s to %s"] = "%s · %s de %s para %s"
+L["%s · %s of %s to %s"] = "%s · %s de %s até %s"
 L["Posts one line in guild chat, on this click: your first Wuber fare. Party or raid chat when you have no guild. Once per character."] = "Envia uma linha no chat da guilda ao clicar: sua primeira corrida Wuber (grupo ou raide sem guilda). Uma vez por personagem."
 -- 2.6.2 step 10b1
 L["YOU ARE OPEN · riders see you in %s for %s"] = "VOCÊ ESTÁ ABERTO · veem você em %s por %s"

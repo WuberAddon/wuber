@@ -716,7 +716,7 @@ L["Why?"] = "为什么？"
 L["How Wuber finds drivers, and what helps when the list is short."] = "Wuber如何寻找司机，以及列表很短时有什么办法。"
 L["Why can't I see anyone?"] = "为什么我看不到任何人？"
 L["Get OpenMap to see drivers on your world map"] = "安装OpenMap，在世界地图上查看司机"
-L["Install the free OpenMap addon (on CurseForge) to see drivers, prices and your route on its world map. Without it you still see them on the game's own world map, and every driver here."] = "安装不收费的OpenMap插件（在CurseForge上），即可在它的世界地图上查看司机、价格和你的路线。没有它，你仍可在游戏自带的世界地图上看到他们，也能看到这里的所有司机。"
+L["Install the free OpenMap addon (on CurseForge) to see drivers, prices and your route on its world map. Without it you still see them on the game's own world map, and every driver here."] = "安装免费的OpenMap插件（在CurseForge上），即可在它的世界地图上查看司机、价格和你的路线。没有它，你仍可在游戏自带的世界地图上看到他们，也能看到这里的所有司机。"
 L["All"] = "全部"
 L["All drivers"] = "所有司机"
 L["Show every driver online."] = "显示所有在线司机。"
@@ -1679,7 +1679,7 @@ L["Whispers are the backup, so a driver may show a few seconds late. A driver's 
 L["More users, more drivers. Your list grows with every ride and favourite."] = "用户越多，司机越多。你的列表会随着每次行程和收藏而增长。"
 L["Drivers: Wuber adds the [Wuber] tag to your advert for you. Other players' Wuber reads it."] = "司机：Wuber会自动为你的广告加上[Wuber]标签。其他玩家的Wuber会读取它。"
 L["Each ruleset is its own world. You only see your own."] = "每种规则集都是独立的世界。你只能看到自己的那一个。"
-L["World map: best with the free OpenMap addon."] = "世界地图：搭配不收费的OpenMap插件效果最佳。"
+L["World map: best with the free OpenMap addon."] = "世界地图：搭配免费的OpenMap插件效果最佳。"
 L["Nobody there? Wait a minute. Tap Ping drivers. Tap Tell me."] = "没人？等一分钟。点击“呼叫司机”。点击“通知我”。"
 L["Nothing here is shared outside the game, and Wuber never sends anything in chat without your click, except the short auto-reply to riders who ask in public and the Messages lines you switch on (Settings can turn the auto-reply off)."] = "这里的内容不会在游戏之外共享。除了对公共请求的简短自动回复和你在“消息”中开启的消息（可在设置中关闭自动回复），Wuber绝不会在未经你点击的情况下在聊天中发送任何内容。"
 L["Drivers: %s"] = "司机：%s"
@@ -3567,7 +3567,7 @@ L["Sends them a crew offer. They tap Yes in their Wuber."] = "向对方发送车
 L["Wuber: suggested share for %s so far: %s"] = "Wuber：%s目前的建议分成：%s"
 
 -- UI/Clickers.lua (not converted yet)
-L["Lock"] = "锁定"
+L["Lock"] = "术士"
 
 -- FX/Nameplates.lua
 L["Your founder's crown. It shows on your card, pin and over your head by itself; it can't be picked or given to anyone else."] = "你的创始人皇冠。它会自动显示在你的卡片、标记和头顶上；不能被选择，也不能授予其他任何人。"
@@ -3911,7 +3911,7 @@ L["Fares only"] = "仅收款"
 L["Coin chime and rising notes on fares only."] = "仅在收款时播放金币声与上升音。"
 L["No driver sounds or flashes. Toasts still show."] = "关闭司机音效与闪烁，提示框仍会显示。"
 L["Open for a while to see what you make an hour."] = "接单一段时间后可查看每小时收益。"
-L["Hollow: riders asked while closed."] = "空心：关闭期间有乘客询问。"
+L["Hollow: riders asked while closed."] = "空心：关闭时有人问。"
 
 L["Last ride"] = "最后一单"
 L["Last ride: %d rider to go"] = "最后一单：还剩 %d 位乘客"
@@ -3930,8 +3930,8 @@ L["For when your clickers are friends nearby. Riders see you as busy until two c
 L["Save two crew members in Crew first."] = "请先在“车队”中保存两名成员。"
 L["Crew on call: invite %s when a rider is waiting."] = "车队待命：有乘客等待时邀请 %s。"
 L["Busy · crew on call: a short extra wait"] = "忙碌 · 车队待命：需稍等片刻"
-L["%d more verified summon to %s"] = "还需 %d 次前往 %s 的已验证召唤"
-L["%d more verified summons to %s"] = "还需 %d 次前往 %s 的已验证召唤"
+L["%d more verified summon to %s"] = "距 %2$s 还差 %1$d 次已验证召唤"
+L["%d more verified summons to %s"] = "距 %2$s 还差 %1$d 次已验证召唤"
 
 L["%s asked for a summon to %s · %s"] = "%s 请求拉到 %s · %s"
 L["%s asked for a summon to %s"] = "%s 请求拉到 %s"
@@ -3965,7 +3965,7 @@ L["%d+ Wuber players checked for drivers"] = "%d+位Wuber玩家查看了司机"
 
 L["First fare!"] = "第一单！"
 L["%s from %s"] = "%2$s 支付 %1$s"
-L["%s · %s of %s to %s"] = "%s · %s/%s 前往 %s"
+L["%s · %s of %s to %s"] = "%s · %s/%s 至 %s"
 L["Posts one line in guild chat, on this click: your first Wuber fare. Party or raid chat when you have no guild. Once per character."] = "点击后在公会频道发一行消息庆祝你的首笔 Wuber 收入（无公会则发到小队/团队）。每个角色限一次。"
 -- 2.6.2 step 10b1
 L["YOU ARE OPEN · riders see you in %s for %s"] = "接单中 · 乘客看到你在 %s（%s）"

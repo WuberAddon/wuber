@@ -3570,7 +3570,7 @@ L["Sends them a crew offer. They tap Yes in their Wuber."] = "Les envía una ofe
 L["Wuber: suggested share for %s so far: %s"] = "Wuber: parte sugerida para %s hasta ahora: %s"
 
 -- UI/Clickers.lua (not converted yet)
-L["Lock"] = "Bloqueo"
+L["Lock"] = "Brujo"
 
 -- FX/Nameplates.lua
 L["Your founder's crown. It shows on your card, pin and over your head by itself; it can't be picked or given to anyone else."] = "Tu corona de fundador. Aparece sola en tu tarjeta, marcador y sobre tu cabeza; no se puede elegir ni dar a nadie más."
@@ -3933,8 +3933,8 @@ L["For when your clickers are friends nearby. Riders see you as busy until two c
 L["Save two crew members in Crew first."] = "Guarda primero dos miembros en Equipo."
 L["Crew on call: invite %s when a rider is waiting."] = "Equipo de guardia: invita a %s cuando espere un pasajero."
 L["Busy · crew on call: a short extra wait"] = "Ocupado · equipo de guardia: breve espera"
-L["%d more verified summon to %s"] = "%d invocación verificada más a %s"
-L["%d more verified summons to %s"] = "%d invocaciones verificadas más a %s"
+L["%d more verified summon to %s"] = "%d invocación verificada más hasta %s"
+L["%d more verified summons to %s"] = "%d invocaciones verificadas más hasta %s"
 
 L["%s asked for a summon to %s · %s"] = "%s pidió invocación a %s · %s"
 L["%s asked for a summon to %s"] = "%s pidió invocación a %s"
@@ -3968,7 +3968,7 @@ L["%d+ Wuber players checked for drivers"] = "%d+ jugadores de Wuber buscaron co
 
 L["First fare!"] = "¡Primer viaje!"
 L["%s from %s"] = "%s de %s"
-L["%s · %s of %s to %s"] = "%s · %s de %s a %s"
+L["%s · %s of %s to %s"] = "%s · %s de %s hasta %s"
 L["Posts one line in guild chat, on this click: your first Wuber fare. Party or raid chat when you have no guild. Once per character."] = "Envía una línea al chat de hermandad al hacer clic: tu primer viaje Wuber (grupo o banda si no tienes hermandad). Una vez por personaje."
 -- 2.6.2 step 10b1
 L["YOU ARE OPEN · riders see you in %s for %s"] = "ESTÁS ABIERTO · te ven en %s por %s"

@@ -717,7 +717,7 @@ L["Why?"] = "Warum?"
 L["How Wuber finds drivers, and what helps when the list is short."] = "Wie Wuber Fahrer findet und was hilft, wenn die Liste kurz ist."
 L["Why can't I see anyone?"] = "Warum sehe ich niemanden?"
 L["Get OpenMap to see drivers on your world map"] = "Hole dir OpenMap, um Fahrer auf deiner Weltkarte zu sehen"
-L["Install the free OpenMap addon (on CurseForge) to see drivers, prices and your route on its world map. Without it you still see them on the game's own world map, and every driver here."] = "Installiere das unbezahlte Addon OpenMap (auf CurseForge), um Fahrer, Preise und deine Route auf seiner Weltkarte zu sehen. Ohne es siehst du sie weiterhin auf der Weltkarte des Spiels, und zwar alle Fahrer hier."
+L["Install the free OpenMap addon (on CurseForge) to see drivers, prices and your route on its world map. Without it you still see them on the game's own world map, and every driver here."] = "Installiere das kostenlose Addon OpenMap (auf CurseForge), um Fahrer, Preise und deine Route auf seiner Weltkarte zu sehen. Ohne es siehst du sie weiterhin auf der Weltkarte des Spiels, und zwar alle Fahrer hier."
 L["All"] = "Alle"
 L["All drivers"] = "Alle Fahrer"
 L["Show every driver online."] = "Alle Fahrer zeigen, die online sind."
@@ -1680,7 +1680,7 @@ L["Whispers are the backup, so a driver may show a few seconds late. A driver's 
 L["More users, more drivers. Your list grows with every ride and favourite."] = "Mehr Nutzer, mehr Fahrer. Deine Liste wächst mit jeder Fahrt und jedem Favoriten."
 L["Drivers: Wuber adds the [Wuber] tag to your advert for you. Other players' Wuber reads it."] = "Fahrer: Wuber fügt deiner Werbung das Tag [Wuber] hinzu. Das Wuber anderer Spieler liest es."
 L["Each ruleset is its own world. You only see your own."] = "Jeder Regelsatz ist eine eigene Welt. Du siehst nur deine eigene."
-L["World map: best with the free OpenMap addon."] = "Weltkarte: am besten mit dem unbezahlten Addon OpenMap."
+L["World map: best with the free OpenMap addon."] = "Weltkarte: am besten mit dem kostenlosen Addon OpenMap."
 L["Nobody there? Wait a minute. Tap Ping drivers. Tap Tell me."] = "Niemand da? Warte eine Minute. Tippe auf Fahrer anpingen. Tippe auf Sag mir Bescheid."
 L["Nothing here is shared outside the game, and Wuber never sends anything in chat without your click, except the short auto-reply to riders who ask in public and the Messages lines you switch on (Settings can turn the auto-reply off)."] = "Nichts hier wird außerhalb des Spiels geteilt, und Wuber sendet nie etwas im Chat ohne deinen Klick, außer der kurzen automatischen Antwort an Fahrgäste, die öffentlich fragen, und den Zeilen unter Nachrichten, die du einschaltest (in den Einstellungen kannst du die automatische Antwort ausschalten)."
 L["Drivers: %s"] = "Fahrer: %s"
@@ -3568,7 +3568,7 @@ L["Sends them a crew offer. They tap Yes in their Wuber."] = "Sendet ihnen ein C
 L["Wuber: suggested share for %s so far: %s"] = "Wuber: vorgeschlagener Anteil für %s bisher: %s"
 
 -- UI/Clickers.lua (not converted yet)
-L["Lock"] = "Sperre"
+L["Lock"] = "Hexer"
 
 -- FX/Nameplates.lua
 L["Your founder's crown. It shows on your card, pin and over your head by itself; it can't be picked or given to anyone else."] = "Deine Gründerkrone. Sie erscheint von selbst auf deiner Karte, deinem Pin und über deinem Kopf; sie kann nicht gewählt oder jemand anderem gegeben werden."
@@ -3931,8 +3931,8 @@ L["For when your clickers are friends nearby. Riders see you as busy until two c
 L["Save two crew members in Crew first."] = "Speichere zuerst zwei Crew-Mitglieder unter Crew."
 L["Crew on call: invite %s when a rider is waiting."] = "Crew auf Abruf: Lade %s ein, wenn ein Fahrgast wartet."
 L["Busy · crew on call: a short extra wait"] = "Beschäftigt · Crew auf Abruf: kurze Wartezeit"
-L["%d more verified summon to %s"] = "Noch %d bestätigte Beschwörung nach %s"
-L["%d more verified summons to %s"] = "Noch %d bestätigte Beschwörungen nach %s"
+L["%d more verified summon to %s"] = "Noch %d bestätigte Beschwörung bis %s"
+L["%d more verified summons to %s"] = "Noch %d bestätigte Beschwörungen bis %s"
 
 L["%s asked for a summon to %s · %s"] = "%s bat um Beschwörung nach %s · %s"
 L["%s asked for a summon to %s"] = "%s bat um Beschwörung nach %s"
@@ -3966,7 +3966,7 @@ L["%d+ Wuber players checked for drivers"] = "%d+ Wuber-Spieler haben nach Fahre
 
 L["First fare!"] = "Erste Fahrt!"
 L["%s from %s"] = "%s von %s"
-L["%s · %s of %s to %s"] = "%s · %s von %s nach %s"
+L["%s · %s of %s to %s"] = "%s · %s von %s bis %s"
 L["Posts one line in guild chat, on this click: your first Wuber fare. Party or raid chat when you have no guild. Once per character."] = "Postet bei diesem Klick eine Zeile im Gildenchat: deine erste Wuber-Fahrt (Gruppe/Schlachtzug ohne Gilde). Einmal pro Charakter."
 -- 2.6.2 step 10b1
 L["YOU ARE OPEN · riders see you in %s for %s"] = "DU BIST OFFEN · Fahrgäste sehen dich in %s für %s"

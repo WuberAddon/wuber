@@ -716,7 +716,7 @@ L["Why?"] = "왜죠?"
 L["How Wuber finds drivers, and what helps when the list is short."] = "Wuber가 기사를 찾는 방법과, 목록이 짧을 때 도움이 되는 것."
 L["Why can't I see anyone?"] = "왜 아무도 안 보이죠?"
 L["Get OpenMap to see drivers on your world map"] = "지도에서 기사를 보려면 OpenMap을 받으세요"
-L["Install the free OpenMap addon (on CurseForge) to see drivers, prices and your route on its world map. Without it you still see them on the game's own world map, and every driver here."] = "무상 OpenMap 애드온(CurseForge)을 설치하면 해당 지도에서 기사, 가격, 내 경로를 볼 수 있습니다. 설치하지 않아도 게임의 기본 지도와 이 화면에서 모든 기사를 볼 수 있습니다."
+L["Install the free OpenMap addon (on CurseForge) to see drivers, prices and your route on its world map. Without it you still see them on the game's own world map, and every driver here."] = "무료 OpenMap 애드온(CurseForge)을 설치하면 해당 지도에서 기사, 가격, 내 경로를 볼 수 있습니다. 설치하지 않아도 게임의 기본 지도와 이 화면에서 모든 기사를 볼 수 있습니다."
 L["All"] = "전체"
 L["All drivers"] = "모든 기사"
 L["Show every driver online."] = "접속 중인 모든 기사를 표시합니다."
@@ -1679,7 +1679,7 @@ L["Whispers are the backup, so a driver may show a few seconds late. A driver's 
 L["More users, more drivers. Your list grows with every ride and favourite."] = "사용자가 늘수록 기사도 늡니다. 탑승과 즐겨찾기가 쌓일 때마다 목록이 커집니다."
 L["Drivers: Wuber adds the [Wuber] tag to your advert for you. Other players' Wuber reads it."] = "기사: Wuber가 홍보 문구에 [Wuber] 태그를 대신 붙입니다. 다른 사람의 Wuber가 이를 읽습니다."
 L["Each ruleset is its own world. You only see your own."] = "게임 버전마다 별개의 세계입니다. 내가 있는 버전의 기사만 보입니다."
-L["World map: best with the free OpenMap addon."] = "지도: 무상 OpenMap 애드온과 함께 쓰면 가장 좋습니다."
+L["World map: best with the free OpenMap addon."] = "지도: 무료 OpenMap 애드온과 함께 쓰면 가장 좋습니다."
 L["Nobody there? Wait a minute. Tap Ping drivers. Tap Tell me."] = "아무도 없나요? 잠시 기다리세요. 기사 호출을 누르세요. 알림 받기를 누르세요."
 L["Nothing here is shared outside the game, and Wuber never sends anything in chat without your click, except the short auto-reply to riders who ask in public and the Messages lines you switch on (Settings can turn the auto-reply off)."] = "여기 있는 어떤 것도 게임 밖으로 공유되지 않으며, Wuber는 내 클릭 없이는 대화에 아무것도 보내지 않습니다. 공개 대화로 묻는 승객에게 보내는 짧은 자동 답장과 메시지에서 켜 둔 줄은 예외입니다 (자동 답장은 설정에서 끌 수 있습니다)."
 L["Drivers: %s"] = "기사: %s"
@@ -3567,7 +3567,7 @@ L["Sends them a crew offer. They tap Yes in their Wuber."] = "크루 제안을 �
 L["Wuber: suggested share for %s so far: %s"] = "Wuber: 지금까지 %s의 추천 몫: %s"
 
 -- UI/Clickers.lua (not converted yet)
-L["Lock"] = "잠금"
+L["Lock"] = "흑마법사"
 
 -- FX/Nameplates.lua
 L["Your founder's crown. It shows on your card, pin and over your head by itself; it can't be picked or given to anyone else."] = "내 창립자 왕관입니다. 카드, 핀, 머리 위에 저절로 표시되며, 고르거나 다른 사람에게 줄 수 없습니다."
@@ -3930,8 +3930,8 @@ L["For when your clickers are friends nearby. Riders see you as busy until two c
 L["Save two crew members in Crew first."] = "먼저 크루 탭에 크루원 2명을 저장하세요."
 L["Crew on call: invite %s when a rider is waiting."] = "대기 크루: 승객이 기다릴 때 %s님을 초대하세요."
 L["Busy · crew on call: a short extra wait"] = "바쁨 · 대기 크루: 잠시 추가 대기"
-L["%d more verified summon to %s"] = "%2$s 확인된 소환 %1$d회 더 필요"
-L["%d more verified summons to %s"] = "%2$s 확인된 소환 %1$d회 더 필요"
+L["%d more verified summon to %s"] = "%2$s까지 확인된 소환 %1$d회 남음"
+L["%d more verified summons to %s"] = "%2$s까지 확인된 소환 %1$d회 남음"
 
 L["%s asked for a summon to %s · %s"] = "%s님이 %s 소환을 요청함 · %s"
 L["%s asked for a summon to %s"] = "%s님이 %s 소환을 요청함"
@@ -3965,7 +3965,7 @@ L["%d+ Wuber players checked for drivers"] = "운전자를 확인한 Wuber 플�
 
 L["First fare!"] = "첫 수익!"
 L["%s from %s"] = "%2$s님에게서 %1$s"
-L["%s · %s of %s to %s"] = "%s · %s/%s (%s행)"
+L["%s · %s of %s to %s"] = "%s · %s/%s (%s까지)"
 L["Posts one line in guild chat, on this click: your first Wuber fare. Party or raid chat when you have no guild. Once per character."] = "클릭 시 길드 대화에 첫 Wuber 수익 소식을 한 줄 올립니다(길드가 없으면 파티/공격대 대화). 캐릭터당 1회."
 -- 2.6.2 step 10b1
 L["YOU ARE OPEN · riders see you in %s for %s"] = "영업 중 · 승객에게 %s (%s)로 표시됨"

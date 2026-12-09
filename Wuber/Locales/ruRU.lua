@@ -3581,7 +3581,7 @@ L["Sends them a crew offer. They tap Yes in their Wuber."] = "Отправляе
 L["Wuber: suggested share for %s so far: %s"] = "Wuber: предложенная доля для %s пока: %s"
 
 -- UI/Clickers.lua (not converted yet)
-L["Lock"] = "Блок"
+L["Lock"] = "Чернокнижник"
 
 -- FX/Nameplates.lua
 L["Your founder's crown. It shows on your card, pin and over your head by itself; it can't be picked or given to anyone else."] = "Ваша корона основателя. Она сама показывается на вашей карточке, метке и над головой; её нельзя выбрать или отдать другому."
@@ -3981,7 +3981,7 @@ L["Fares only"] = "Только оплата"
 L["Coin chime and rising notes on fares only."] = "Звон монет и ноты только при оплате."
 L["No driver sounds or flashes. Toasts still show."] = "Без звуков и мигания водителя. Уведомления остаются."
 L["Open for a while to see what you make an hour."] = "Поработайте немного, чтобы увидеть доход в час."
-L["Hollow: riders asked while closed."] = "Пустой контур: пассажиры просили, пока вы закрыты."
+L["Hollow: riders asked while closed."] = "Контур: звали, закрыт."
 
 L["Last ride"] = "Последний рейс"
 L["Last ride: %d rider to go"] = "Последний рейс: остался %d пассажир"
@@ -4001,9 +4001,9 @@ L["For when your clickers are friends nearby. Riders see you as busy until two c
 L["Save two crew members in Crew first."] = "Сначала сохраните двух участников во вкладке Команда."
 L["Crew on call: invite %s when a rider is waiting."] = "Команда на связи: пригласите %s, когда ждёт пассажир."
 L["Busy · crew on call: a short extra wait"] = "Занят · команда на связи: небольшое ожидание"
-L["%d more verified summon to %s"] = "Ещё %d проверенный призыв в %s"
-L["%d more verified summons to %s"] = "Ещё %d проверенных призывов в %s"
-L["plural few: %d more verified summons to %s"] = "Ещё %d проверенных призыва в %s"
+L["%d more verified summon to %s"] = "Ещё %d проверенный призыв до %s"
+L["%d more verified summons to %s"] = "Ещё %d проверенных призывов до %s"
+L["plural few: %d more verified summons to %s"] = "Ещё %d проверенных призыва до %s"
 
 L["%s asked for a summon to %s · %s"] = "%s просит призыв в %s · %s"
 L["%s asked for a summon to %s"] = "%s просит призыв в %s"
@@ -4042,7 +4042,7 @@ L["%d+ Wuber players checked for drivers"] = "%d+ игроков Wuber пров�
 
 L["First fare!"] = "Первый заказ!"
 L["%s from %s"] = "%s от %s"
-L["%s · %s of %s to %s"] = "%s · %s из %s в %s"
+L["%s · %s of %s to %s"] = "%s · %s из %s до %s"
 L["Posts one line in guild chat, on this click: your first Wuber fare. Party or raid chat when you have no guild. Once per character."] = "Отправляет по клику строку в чат гильдии о вашем первом заказе Wuber (в группу или рейд без гильдии). Раз на персонажа."
 -- 2.6.2 step 10b1
 L["YOU ARE OPEN · riders see you in %s for %s"] = "ВЫ ОТКРЫТЫ · вас видят в %s за %s"
