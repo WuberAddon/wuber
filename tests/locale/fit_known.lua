@@ -105,8 +105,8 @@ return {
 			["tipcard/folded | Cards.lua:276(Tokens.lua) title | overlap"] = "overlap: overlaps Tips.lua:282(Tokens.lua) label '下一条提示' (61 x 3) ('Nia's Portals')",
 			["finding_grouped/unfolded | Cards.lua:276(Tokens.lua) FontString | overlap"] = "overlap: overlaps Cards.lua:276(Tokens.lua) sub \"前往Thunder Bluff · 无�~\" (6 x 11) ('123g 45s 67c')",
 			["home_busy_long/folded | Cards.lua:276(Tokens.lua) sub | overlap"] = "overlap: overlaps Home.lua:858(Tokens.lua) FontString \"在线司机\" (36 x 3) ('前往Thunder Bluff · 由Ba~')",
-			["inflight/folded | Home.lua:605(Tokens.lua) title | overlap"] = "overlap: overlaps Home.lua:1012(Tokens.lua) FontString \"前往Feathermoon Stronghold~\" (172 x 18) ('目前没有人召唤到Feat~')",
-			["inflight/unfolded | Home.lua:605(Tokens.lua) title | overlap"] = "overlap: overlaps Home.lua:1012(Tokens.lua) FontString \"前往Feathermoon Stronghold~\" (172 x 18) ('目前没有人召唤到Feat~')",
+			["inflight/folded | Home.lua:1012(Tokens.lua) FontString | overlap"] = "overlap: overlaps Home.lua:605(Tokens.lua) title \"目前没有人召唤到Feat~\" (172 x 18)",
+			["inflight/unfolded | Home.lua:1012(Tokens.lua) FontString | overlap"] = "overlap: overlaps Home.lua:605(Tokens.lua) title \"目前没有人召唤到Feat~\" (172 x 18)",
 		},
 		zhTW = {
 			["crew_noanswer_long/folded | Wizard.lua:123(Tokens.lua) sub | cut"] = "cut: cut short ('...') ('你的小隊中需要另外�~')",
