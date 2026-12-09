@@ -5,6 +5,17 @@
 
 <div id="helper-counts" class="callout" hidden></div>
 
+<h2 id="how">How it works</h2>
+<p>When you log in, Wuber only knows the drivers it has heard before. A driver on another layer, or one you have never met, can take minutes to show up. The Helper fixes that by sharing one list of Wuber drivers for your realm.</p>
+<ol>
+<li><strong>It runs quietly on your PC</strong>, in the system tray. It never touches the running game: it only reads and writes files.</li>
+<li><strong>It reads Wuber's saved file</strong> (the game writes it when you log out or type <code>/reload</code>): the characters you ticked, and the drivers your Wuber heard recently.</li>
+<li><strong>Every 15 minutes it shares that</strong> with the Wuber list service, which keeps one list of Wuber drivers per realm and faction, built from everyone running the Helper.</li>
+<li><strong>It downloads the shared list</strong> into a small file in your AddOns folder.</li>
+<li><strong>When you log in or <code>/reload</code>, Wuber reads the list</strong> and asks those drivers directly whether they are open. That works across layers, so open drivers show on your Ride page within seconds, even ones you have never met.</li>
+</ol>
+<p>The more players run the Helper, the more complete your realm's list gets, and the fewer "no drivers online" moments everyone has. Wuber 2.6.2 or newer reads the list.</p>
+
 <h2 id="install">How to install</h2>
 <ol>
 <li>Download the zip from the <a href="https://github.com/WuberAddon/wuber-helper/releases/latest" rel="noopener">latest release</a>.</li>
