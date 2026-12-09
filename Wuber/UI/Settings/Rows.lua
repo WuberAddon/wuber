@@ -1052,9 +1052,10 @@ local function buildDriving(drive, dy)
 	if type(hl) == "table" and hl.count then
 		local useChecked = type(hl.checked) == "number" and hl.checked > 0
 		local hhmm = type(date) == "function" and date("%H:%M", useChecked and hl.checked or hl.made) or "00:00"
-		local fmt = useChecked and "Wuber list: %d names from the Wuber Helper, checked %s. Type /reload to load a newer one."
-			or "Wuber list: %d names from the Wuber Helper, loaded %s. Type /reload to load a newer one."
-		dy, st.notes.helperList = noteUnder(st.controls["starter"], dy, W.Lf(fmt, hl.count, hhmm))
+		local text = useChecked
+			and W.Lf("Wuber list: %d names from the Wuber Helper, checked %s. Type /reload to load a newer one.", hl.count, hhmm)
+			or W.Lf("Wuber list: %d names from the Wuber Helper, loaded %s. Type /reload to load a newer one.", hl.count, hhmm)
+		dy, st.notes.helperList = noteUnder(st.controls["starter"], dy, text)
 	end
 	-- (Group Finder, B1) off by default; its words are drafts kept in W.GroupFinder.DRAFT_WORDS
 	if type(W.GroupFinder) == "table" and type(W.GroupFinder.DRAFT_WORDS) == "table" then
