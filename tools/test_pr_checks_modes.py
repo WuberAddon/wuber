@@ -223,7 +223,8 @@ class NoPlain(unittest.TestCase):
 
     def gate(self, changed, *extra):
         # the guard file is there but is not one of the branch's changes (an untracked tests/surface* file would be)
-        put(self.tmp, ".git/info/exclude", "tests/surface-guard.lua\n")
+        put(self.tmp, ".git/info/exclude", "tests/surface-guard.lua\nscrub-check.py\n")
+        put(self.tmp, "scrub-check.py", "")  # a scrub check that finds nothing
         self.reset()
         self.commit(changed)
         calls = os.path.join(self.tmp, "tools", "qc-calls.txt")
@@ -234,6 +235,7 @@ class NoPlain(unittest.TestCase):
         put(self.tmp, "tests/surface-guard.lua")
         env = dict(os.environ, LUA=LUA, WUBER_LUA=fake.replace("\\", "/"), WUBER_WOW_RUNNING="0", WUBER_SUITE_LOCK="1")
         env.pop("QC_SURFACE", None)
+        env.pop("WUBER_PRIVATE_PATTERNS", None)
         try:
             r = subprocess.run(["bash", "tools/pr-checks.sh", ".", "--base", "main", "--layout", "none"] + list(extra),
                                cwd=self.tmp, capture_output=True, text=True, env=env)
@@ -311,7 +313,7 @@ class Printed(unittest.TestCase):
         self.assertTrue(g.check("pr-checks: PASS (full gate)\n" + meaning, [], "a", ["Wuber/a.lua"])[0])
         self.assertTrue(g.check("pr-checks: PASS (fast gate)", [], "a", ["tests/ui/a_test.lua"])[0])
         self.assertTrue(g.check("pr-checks: PASS (fast gate)", [], "a", ["Wuber/a.lua"])[0])
-        self.assertFalse(g.check(meaning, [], "a", ["Wuber/a.lua"])[0])
+        self.assertIsNone(g.LINE.search(meaning), "the meaning text is not read as a gate line")
 
 
 def _mk(r, n):
