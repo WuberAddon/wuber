@@ -478,15 +478,9 @@ end
 P.TooltipLine = lineFor
 
 local lastAdded -- the text added to the tooltip last time (a tooltip can be rebuilt twice)
+local HEARTH_ITEM_ID = 6948
 
-local function onTooltip(tooltip)
-	if tooltip ~= GameTooltip or W.InCombat() then return end
-	if api(UnitIsPlayer, "mouseover") ~= true then return end
-	local name = W.UnitName("mouseover")
-	local key = name and W.Key(name)
-	if not key then return end
-	local text, r, g, b = lineFor(key)
-	if not text then return end
+local function addTipLine(tooltip, text, r, g, b)
 	-- already there (the same tooltip passed through twice)?
 	local n = W.Num(call(tooltip, "NumLines")) or 0
 	if n > 0 and lastAdded == text then
@@ -498,21 +492,107 @@ local function onTooltip(tooltip)
 	lastAdded = text
 end
 
+local function tipReady(tooltip)
+	return tooltip == GameTooltip and not W.InCombat()
+end
+
+local function onTooltip(tooltip)
+	if not tipReady(tooltip) then return end
+	if api(UnitIsPlayer, "mouseover") ~= true then return end
+	local name = W.UnitName("mouseover")
+	local key = name and W.Key(name)
+	if not key then return end
+	local text, r, g, b = lineFor(key)
+	if not text then return end
+	addTipLine(tooltip, text, r, g, b)
+end
+
+local function tooltipItemId(tooltip, data)
+	if type(data) == "table" then
+		local id = W.Num(data.id)
+		if id then return id end
+	end
+	local _, link = call(tooltip, "GetItem")
+	local plainLink = W.Str(link)
+	if plainLink then
+		local id = plainLink:match("item:(%d+)")
+		if id then return tonumber(id) end
+	end
+	return nil
+end
+
+local function hearthOnCooldown()
+	local getCd
+	if type(GetItemCooldown) == "function" then
+		getCd = GetItemCooldown
+	elseif type(C_Container) == "table" and type(C_Container.GetItemCooldown) == "function" then
+		getCd = C_Container.GetItemCooldown
+	elseif type(C_Item) == "table" and type(C_Item.GetItemCooldown) == "function" then
+		getCd = C_Item.GetItemCooldown
+	end
+	if type(getCd) ~= "function" then return false end
+	local s, d = api(getCd, HEARTH_ITEM_ID)
+	local start, dur = W.Num(s), W.Num(d)
+	if not start or not dur then return false end
+	local t = type(GetTime) == "function" and W.Num(api(GetTime)) or 0
+	return start > 0 and dur > 1.5 and (start + dur) > t
+end
+
+local function hearthLine()
+	if not hearthOnCooldown() then return nil end
+	if type(GetBindLocation) ~= "function" then return nil end
+	local bind = W.Str(api(GetBindLocation))
+	if not bind then return nil end
+	local place = W.ExactPlace(bind)
+	if not place then return nil end
+	local list = W.DriverList.Sorted("best", {
+		match = function(d)
+			if type(d) ~= "table" or d.state ~= "open" then return false end
+			if d.dest == place.name then return true end
+			return W.ExactPlace(d.dest) == place
+		end,
+	})
+	local d = list[1]
+	if not d then return nil end
+	local rawName = W.Str(d.short or d.name)
+	local name = rawName and W.Short(rawName)
+	local price = W.Num(d.price)
+	if not name or not price then return nil end
+	local dest = W.PlaceLabel(place.name)
+	return W.Lf("Wuber: %s summons to %s · %s", name, dest, W.Money(price))
+end
+
+local function onItemTooltip(tooltip, data)
+	if not tipReady(tooltip) then return end
+	if tooltipItemId(tooltip, data) ~= HEARTH_ITEM_ID then return end
+	local text = hearthLine()
+	if not text then return end
+	addTipLine(tooltip, text, 0.804, 0.490, 0.961)
+end
+
 local hooked = false
+local itemHooked = false
 local function hookTooltip()
-	if hooked then return end
 	local fn = function(tooltip)
 		local ok, err = pcall(onTooltip, tooltip)
 		if not ok then W.Error("tooltip", err) end
 	end
+	local itemFn = function(tooltip, data)
+		local ok, err = pcall(onItemTooltip, tooltip, data)
+		if not ok then W.Error("tooltip", err) end
+	end
 	local tdp = TooltipDataProcessor
 	local unitType = Enum and Enum.TooltipDataType and Enum.TooltipDataType.Unit
-	if type(tdp) == "table" and type(tdp.AddTooltipPostCall) == "function" and unitType ~= nil then
-		if pcall(tdp.AddTooltipPostCall, unitType, fn) then hooked = true end
+	local itemType = Enum and Enum.TooltipDataType and Enum.TooltipDataType.Item
+	if type(tdp) == "table" and type(tdp.AddTooltipPostCall) == "function" and (unitType ~= nil or itemType ~= nil) then
+		if not hooked and unitType ~= nil and pcall(tdp.AddTooltipPostCall, unitType, fn) then hooked = true end
+		if not itemHooked and itemType ~= nil and pcall(tdp.AddTooltipPostCall, itemType, itemFn) then itemHooked = true end
 		return -- one path only
 	end
-	if GameTooltip and type(GameTooltip.HookScript) == "function" then
-		if pcall(GameTooltip.HookScript, GameTooltip, "OnTooltipSetUnit", fn) then hooked = true end
+	local gt = GameTooltip
+	if gt and type(gt.HookScript) == "function" then
+		if not hooked and pcall(gt.HookScript, gt, "OnTooltipSetUnit", fn) then hooked = true end
+		if not itemHooked and pcall(gt.HookScript, gt, "OnTooltipSetItem", itemFn) then itemHooked = true end
 	end
 end
 P.HookTooltip = hookTooltip

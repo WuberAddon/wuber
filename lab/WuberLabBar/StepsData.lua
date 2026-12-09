@@ -33,6 +33,7 @@ WuberLabBarSteps = {
 		-- [04i]
 		-- [05a]
 		-- [05b]
+		{ k = "s", n = 54, t = "Needs a driver open to your Hearthstone's city, and your Hearthstone on cooldown (use it once). Hover the Hearthstone: the tooltip names the driver." },
 		-- [05c]
 		-- [05d]
 		{ k = "h", t = "Flights and boats" },
@@ -59,6 +60,7 @@ WuberLabBarSteps = {
 		{ k = "s", n = 102, t = "Needs a second account as a driver: ring the bell on a place, then open the driver there. One toast; open a second driver there: no second toast." },
 		{ k = "h", t = "Simple first steps" },
 		-- [11a]
+		{ k = "s", n = 111, t = "Settings, Riding, Tips, Replay: the five tips play from the first. (A fresh install is checked by the Lab's Auto check.)" },
 		-- [11b]
 		-- [11c]
 		{ k = "h", t = "Driver tools" },
