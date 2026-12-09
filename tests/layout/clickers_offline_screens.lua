@@ -43,6 +43,7 @@ function X.install(L, W)
 		local dr = w.Drive
 		if shotStub(dr, "IsOpen", function() return true end) == false then return "no shot stub (L.PhotoKit)" end
 		shotStub(dr, "IsPaused", function() return false end)
+		shotStub(dr, "CrewParked", function() return true end)
 		shotStub(dr, "Plan", function() return { marks = {}, color = "wait", title = w.L["Open - waiting for riders"], sub = sub } end)
 		local db = w.db and w.db.drive
 		if keep then

@@ -1613,6 +1613,7 @@ local OPEN_GREEN = { 0.24, 0.82, 0.48 }
 
 function D.OpenHeaderState()
 	if not IsOpen() or RaidMode() or D.Role() ~= "driver" then return nil end
+	if D.SheetOpen and D.SheetOpen() then return nil end
 	local reason = dr("AutoPauseReason")
 	if reason == "crew" then
 		return {
@@ -1640,9 +1641,9 @@ function D.OpenHeaderState()
 	local sub
 	local BZ = W.BusyZones
 	local s = type(BZ) == "table" and call(BZ.Summary) or nil
-	local riders = type(s) == "table" and N(s.riders) or nil
-	if riders and riders >= 1 then
-		sub = W.Lf("Heard by riders: %d asked in the last 10 minutes", math.floor(riders))
+	local asking = type(s) == "table" and N(s.asking) or nil
+	if asking and asking >= 1 then
+		sub = W.Plural(math.floor(asking), "Heard by riders: %d asked in the last 10 minutes", "Heard by riders: %d asked in the last 10 minutes")
 	end
 	return {
 		kind = "open",

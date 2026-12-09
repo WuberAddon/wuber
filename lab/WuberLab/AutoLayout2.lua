@@ -1513,6 +1513,62 @@ screen({ id = "console_pause_crew", side = "driver", unfold = true,
 	end })
 
 ---------------------------------------------------------------------------
+-- 2.6.2 step 10b1 (console_heard_riders, console_on_call)
+---------------------------------------------------------------------------
+
+screen({ id = "console_heard_riders", side = "driver", unfold = false,
+	title = "Driver console: open with Heard by riders count",
+	need = gate("the tour's console_closed", function(W) return type(W.Drive) == "table" and type(W.Driver) == "table" and haveTour("console_closed") end),
+	run = function(w)
+		local r = runOf("console_closed")(w)
+		if r ~= true then return r end
+		local dr = w.Drive
+		if shotStub(dr, "IsOpen", function() return true end) == false then return "no shot stub (L.PhotoKit)" end
+		shotStub(dr, "IsPaused", function() return false end)
+		shotStub(dr, "AutoPauseReason", function() return nil end)
+		shotStub(dr, "CrewParked", function() return false end)
+		shotStub(dr, "CrewOnCall", function() return false end)
+		shotStub(dr, "Sorted", function()
+			return { { name = "Dan", key = "dan", state = "queued", source = "whisper", at = 0, price = 5000, paid = 0 } }
+		end)
+		if type(w.db) == "table" then shotStub(w.db, "holdTip", true) end
+		if type(w.SetAdvanced) == "function" then
+			local wasAdv = type(w.Advanced) == "function" and w.Advanced()
+			w.SetAdvanced(false)
+			shotStub(w.db, "advanced", wasAdv)
+		end
+		if type(w.BusyZones) == "table" then
+			shotStub(w.BusyZones, "Summary", function() return { riders = 4, asking = 4, checking = 0, zones = {} } end)
+		end
+		refreshUI(w)
+		return true
+	end,
+	hide = function()
+		local b = tourScreen("console_closed")
+		if b and type(b.hide) == "function" then pcall(b.hide) end
+	end })
+
+screen({ id = "console_on_call", side = "driver", unfold = false,
+	title = "Driver console: open with crew on call",
+	need = gate("the tour's console_closed", function(W) return type(W.Drive) == "table" and type(W.Driver) == "table" and haveTour("console_closed") end),
+	run = function(w)
+		local r = runOf("console_closed")(w)
+		if r ~= true then return r end
+		local dr = w.Drive
+		if shotStub(dr, "IsOpen", function() return true end) == false then return "no shot stub (L.PhotoKit)" end
+		shotStub(dr, "IsPaused", function() return false end)
+		shotStub(dr, "AutoPauseReason", function() return nil end)
+		shotStub(dr, "CrewOnCall", function() return true end)
+		shotStub(dr, "DangerLevel", function() return 1, 120 end)
+		refreshUI(w)
+		return true
+	end,
+	hide = function()
+		local b = tourScreen("console_closed")
+		if b and type(b.hide) == "function" then pcall(b.hide) end
+	end })
+
+---------------------------------------------------------------------------
 -- pay_part: LAST of the rows on purpose
 ---------------------------------------------------------------------------
 

@@ -63,6 +63,61 @@ function X.install(L, W)
 			return true
 		end,
 	})
+	local closed = screen("console_closed")
+	if closed and type(closed.run) == "function" then
+		addAfter("console_closed", {
+			id = "console_heard_riders",
+			side = "driver",
+			unfold = false,
+			title = "Driver console: open with Heard by riders count",
+			run = function(w)
+				local r = closed.run(w)
+				if r ~= true then return r end
+				local dr, d = w.Drive, w.Driver
+				if shotStub(dr, "IsOpen", function() return true end) == false then return "no shot stub (L.PhotoKit)" end
+				shotStub(dr, "IsPaused", function() return false end)
+				shotStub(dr, "AutoPauseReason", function() return nil end)
+				shotStub(dr, "CrewParked", function() return false end)
+				shotStub(dr, "CrewOnCall", function() return false end)
+				shotStub(dr, "Sorted", function()
+					return { { name = "Dan", key = "dan", state = "queued", source = "whisper", at = 0, price = 5000, paid = 0 } }
+				end)
+				if type(w.db) == "table" then shotStub(w.db, "holdTip", true) end
+				if type(w.SetAdvanced) == "function" then
+					local wasAdv = type(w.Advanced) == "function" and w.Advanced()
+					w.SetAdvanced(false)
+					local t = K and type(K.tour) == "function" and K.tour()
+					if t then
+						t.shotStubs = t.shotStubs or {}
+						t.shotStubs[#t.shotStubs + 1] = { w.db, "advanced", wasAdv }
+					end
+				end
+				if type(w.BusyZones) == "table" then
+					shotStub(w.BusyZones, "Summary", function() return { riders = 4, asking = 4, checking = 0, zones = {} } end)
+				end
+				if type(d.RefreshNow) == "function" then d.RefreshNow() elseif type(d.Refresh) == "function" then d.Refresh(true) end
+				return true
+			end,
+		})
+		addAfter("console_heard_riders", {
+			id = "console_on_call",
+			side = "driver",
+			unfold = false,
+			title = "Driver console: open with crew on call",
+			run = function(w)
+				local r = closed.run(w)
+				if r ~= true then return r end
+				local dr, d = w.Drive, w.Driver
+				if shotStub(dr, "IsOpen", function() return true end) == false then return "no shot stub (L.PhotoKit)" end
+				shotStub(dr, "IsPaused", function() return false end)
+				shotStub(dr, "AutoPauseReason", function() return nil end)
+				shotStub(dr, "CrewOnCall", function() return true end)
+				shotStub(dr, "DangerLevel", function() return 1, 120 end)
+				if type(d.RefreshNow) == "function" then d.RefreshNow() elseif type(d.Refresh) == "function" then d.Refresh(true) end
+				return true
+			end,
+		})
+	end
 	return added
 end
 

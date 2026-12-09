@@ -62,16 +62,16 @@ test("you are open 1: open and listed shows green header with place and price, a
 	local tr, tg, tb = hdr.title:GetTextColor()
 	ok(tg > tr and tg > tb, "YOU ARE OPEN title is green")
 
-	-- Heard by riders hidden at 0
+	-- Heard by riders hidden at 0 asking (Q-only checking with nil place stays hidden)
 	W.BusyZones.Clear()
-	D.RefreshNow()
-	ok(not hasVisible(a, "Heard by riders"), "Heard by riders is hidden when 0 asked")
-
-	-- Heard by riders shown when > 0
-	W.BusyZones.Heard(key(DAN), SPOT)
 	W.BusyZones.Heard(key(EVE), nil)
 	D.RefreshNow()
-	ok(hasVisible(a, "Heard by riders: 2 asked in the last 10 minutes"), "Heard by riders shows 2 asked")
+	ok(not hasVisible(a, "Heard by riders"), "Heard by riders is hidden when only Q checking (asking == 0)")
+
+	-- Heard by riders shown when R with a place increments asking
+	W.BusyZones.Heard(key(DAN), SPOT)
+	D.RefreshNow()
+	ok(hasVisible(a, "Heard by riders: 1 asked in the last 10 minutes"), "Heard by riders shows 1 asked")
 
 	-- Also shown on the mini console
 	DR.Button.Floating = function() return true end
@@ -83,7 +83,7 @@ test("you are open 1: open and listed shows green header with place and price, a
 	local m = W.UI.drive.mini
 	ok(m and m:IsShown() and m.openHeader and m.openHeader:IsShown(), "mini console shows open header")
 	eq(plain(m.openHeader.title:GetText()), "YOU ARE OPEN · riders see you in Undercity for 50s", "mini header text")
-	eq(plain(m.openHeader.sub:GetText()), "Heard by riders: 2 asked in the last 10 minutes", "mini Heard by riders text")
+	eq(plain(m.openHeader.sub:GetText()), "Heard by riders: 1 asked in the last 10 minutes", "mini Heard by riders text")
 
 	eq(#w.errors, 0, "no Lua errors")
 	T.clean(w)
