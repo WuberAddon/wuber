@@ -700,7 +700,7 @@ local function buildControls(v)
 	-- lines, decided here once: Open the whole width, then Pause and Advertise (or Warlocks) half each; the content below
 	-- moves down by one row (v.rowExtra, read by Draw). English too (2.6.0): "Advertise!" did not fit a third of the row.
 	local words = {
-		{ v.open, { W.LC("button", "Open"), W.L["Close"], W.L["Start"] } },
+		{ v.open, { W.LC("button", "Open"), W.L["Close"], W.L["Start"], W.Lf("Busy hour in %d min", 15) } },
 		{ v.pause, { W.L["Pause"], W.L["Resume"] } },
 		{ v.advert, { W.L["Advertise"], W.L["Advertise!"], W.Lf("Advert %dm", 15), W.L["In combat"], W.L["No channel"] } },
 	}
@@ -1204,6 +1204,10 @@ local function buildProvider(root)
 	return v
 end
 
+local function setShown(f, on)
+	if on then f:Show() else f:Hide() end
+end
+
 -- (2.6.3, step 08a) Quiet stay card replacing "Waiting for riders" after 10 quiet minutes
 local function drawStayCard(v, y, stayText, tip)
 	local c = v.scroll.content
@@ -1218,7 +1222,8 @@ local function drawStayCard(v, y, stayText, tip)
 		T.FlatCard(sc, sc.bg, FLAT)
 		sc.text = T.Text(sc, "body", "white", "LEFT", "medium")
 		sc.text:SetPoint("TOPLEFT", sc, "TOPLEFT", 14, -12)
-		sc.text:SetPoint("RIGHT", sc, "RIGHT", -14, 0)
+		sc.text:SetPoint("TOPRIGHT", sc, "TOPRIGHT", -14, -12)
+		sc.text:SetWidth(SLOT_W - 28)
 		D.WrapLines(sc.text, 3)
 		v.stayCard = sc
 	end
@@ -1228,7 +1233,7 @@ local function drawStayCard(v, y, stayText, tip)
 	v.stayCard:SetSize(SLOT_W, ch)
 	v.stayCard:ClearAllPoints()
 	v.stayCard:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -y)
-	v.stayCard:Show()
+	setShown(v.stayCard, true)
 	if not tip then
 		if v.closeTip then v.closeTip:Hide() end
 		return y + ch + 14
@@ -1241,7 +1246,7 @@ local function drawStayCard(v, y, stayText, tip)
 	v.closeTip:SetText(tip)
 	v.closeTip:ClearAllPoints()
 	v.closeTip:SetPoint("TOPLEFT", c, "TOPLEFT", PAD + 4, -(y + ch + 6))
-	v.closeTip:Show()
+	setShown(v.closeTip, true)
 	local tipH = math.max(14, math.ceil(N(Try(v.closeTip, "GetStringHeight")) or 14))
 	return y + ch + 6 + tipH + 14
 end
@@ -1262,7 +1267,8 @@ local function drawTenMore(v, y, t)
 		T.FlatCard(card, card.bg, FLAT)
 		card.text = T.Text(card, "caption", "white", "LEFT", "medium")
 		card.text:SetPoint("TOPLEFT", card, "TOPLEFT", 12, -10)
-		card.text:SetPoint("RIGHT", card, "RIGHT", -12, 0)
+		card.text:SetPoint("TOPRIGHT", card, "TOPRIGHT", -12, -10)
+		card.text:SetWidth(SLOT_W - 24)
 		D.WrapLines(card.text, 2)
 		card.btn1 = T.Pill(card, "", "dark", 140, 28)
 		T.Box(card.btn1.label, card.btn1, { min = 76, max = SLOT_W - 24, pad = 20, flow = true })
@@ -1272,37 +1278,37 @@ local function drawTenMore(v, y, t)
 	end
 	local h
 	if info.mode == "offer" then
-		card.text:Hide()
-		card.btn2:Hide()
+		setShown(card.text, false)
+		setShown(card.btn2, false)
 		card.btn1:SetStyle("dark")
 		card.btn1:SetLabel(W.L["Just 10 more minutes"])
 		safeScript(card.btn1, "OnClick", function() D.StartTenMore() end)
 		card.btn1:ClearAllPoints()
 		card.btn1:SetPoint("LEFT", card, "LEFT", 12, 0)
-		card.btn1:Show()
+		setShown(card.btn1, true)
 		h = 44
 	elseif info.mode == "counting" then
-		card.btn1:Hide()
-		card.btn2:Hide()
+		setShown(card.btn1, false)
+		setShown(card.btn2, false)
 		card.text:SetText(W.Lf("Staying %d:%02d", math.floor(info.left / 60), info.left % 60))
 		card.text:ClearAllPoints()
 		card.text:SetPoint("LEFT", card, "LEFT", 12, 0)
 		card.text:SetPoint("RIGHT", card, "RIGHT", -12, 0)
-		card.text:Show()
+		setShown(card.text, true)
 		h = 34
 	else
-		local msg
+		local summaryPara
 		if (info.rides or 0) > 0 then
 			local pay = (info.copper or 0) > 0 and W.Money(info.copper) or "0c"
-			msg = W.Plural(info.rides, "In those ten minutes: %d rider, %s. Another ten?", "In those ten minutes: %d riders, %s. Another ten?", pay)
+			summaryPara = W.Plural(info.rides, "In those ten minutes: %d rider, %s. Another ten?", "In those ten minutes: %d riders, %s. Another ten?", pay)
 		else
-			msg = W.L["Nobody this time. Thanks for staying."]
+			summaryPara = W.L["Nobody this time. Thanks for staying."]
 		end
-		card.text:SetText(msg)
+		card.text:SetText(summaryPara)
 		card.text:ClearAllPoints()
 		card.text:SetPoint("TOPLEFT", card, "TOPLEFT", 12, -10)
-		card.text:SetPoint("RIGHT", card, "RIGHT", -12, 0)
-		card.text:Show()
+		card.text:SetPoint("TOPRIGHT", card, "TOPRIGHT", -12, -10)
+		setShown(card.text, true)
 		local th = math.max(14, math.ceil(N(Try(card.text, "GetStringHeight")) or 14))
 		card.btn1:SetStyle("dark")
 		card.btn1:SetLabel(W.L["Close"])
@@ -1315,16 +1321,16 @@ local function drawTenMore(v, y, t)
 		safeScript(card.btn2, "OnClick", function() D.StartTenMore() end)
 		card.btn1:ClearAllPoints()
 		card.btn1:SetPoint("TOPLEFT", card, "TOPLEFT", 12, -(10 + th + 8))
-		card.btn1:Show()
+		setShown(card.btn1, true)
 		card.btn2:ClearAllPoints()
 		card.btn2:SetPoint("LEFT", card.btn1, "RIGHT", 8, 0)
-		card.btn2:Show()
+		setShown(card.btn2, true)
 		h = 10 + th + 8 + 28 + 10
 	end
 	card:SetSize(SLOT_W, h)
 	card:ClearAllPoints()
 	card:SetPoint("TOPLEFT", v.scroll.content, "TOPLEFT", PAD, -y)
-	card:Show()
+	setShown(card, true)
 	return y + h + 8
 end
 

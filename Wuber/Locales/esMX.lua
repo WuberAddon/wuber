@@ -4038,6 +4038,18 @@ L["Note..."] = "Nota..."
 -- 2.6.3 03d plain driver page (TODO: 12t)
 -- L["Pay %s by trade when you land. Nothing up front."] = "Pay %s by trade when you land. Nothing up front."
 
+-- [08a] TODO: translate
+-- L["Don't leave now: it usually gets busy in %d minute."] = "Don't leave now: it usually gets busy in %d minute."
+-- L["Don't leave now: it usually gets busy in %d minutes."] = "Don't leave now: it usually gets busy in %d minutes."
+-- L["It can take a while. That is normal."] = "It can take a while. That is normal."
+-- L["Busy hour in %d min"] = "Busy hour in %d min"
+-- L["Just 10 more minutes"] = "Just 10 more minutes"
+-- L["Staying %d:%02d"] = "Staying %d:%02d"
+-- L["In those ten minutes: %d rider, %s. Another ten?"] = "In those ten minutes: %d rider, %s. Another ten?"
+-- L["In those ten minutes: %d riders, %s. Another ten?"] = "In those ten minutes: %d riders, %s. Another ten?"
+-- L["Nobody this time. Thanks for staying."] = "Nobody this time. Thanks for staying."
+-- L["Another ten"] = "Another ten"
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (aún no hay suficiente gente allí para hacer clic en el portal)."
 -- L[" (where you stand)"] = " (donde estás)"
@@ -4201,16 +4213,5 @@ L["Note..."] = "Nota..."
 
 
 
--- [08a] TODO: translate
--- L["Don't leave now: it usually gets busy in %d minute."] = "Don't leave now: it usually gets busy in %d minute."
--- L["Don't leave now: it usually gets busy in %d minutes."] = "Don't leave now: it usually gets busy in %d minutes."
--- L["It can take a while. That is normal."] = "It can take a while. That is normal."
--- L["Busy hour in %d min"] = "Busy hour in %d min"
--- L["Just 10 more minutes"] = "Just 10 more minutes"
--- L["Staying %d:%02d"] = "Staying %d:%02d"
--- L["In those ten minutes: %d rider, %s. Another ten?"] = "In those ten minutes: %d rider, %s. Another ten?"
--- L["In those ten minutes: %d riders, %s. Another ten?"] = "In those ten minutes: %d riders, %s. Another ten?"
--- L["Nobody this time. Thanks for staying."] = "Nobody this time. Thanks for staying."
--- L["Another ten"] = "Another ten"
 
 end

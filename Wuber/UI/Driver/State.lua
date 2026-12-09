@@ -838,9 +838,11 @@ function D.StayLine(hasRiders, t)
 	else
 		local mins = N(dr("BusySoon"))
 		if mins then
-			stayState.line = W.Plural(mins, "Don't leave now: it usually gets busy in %d minute.", "Don't leave now: it usually gets busy in %d minutes.")
+			local busyPara = W.Plural(mins, "Don't leave now: it usually gets busy in %d minute.", "Don't leave now: it usually gets busy in %d minutes.")
+			stayState.line = busyPara
 		else
-			stayState.line = W.L["It can take a while. That is normal."]
+			local quietPara = W.L["It can take a while. That is normal."]
+			stayState.line = quietPara
 		end
 	end
 	return stayState.line
