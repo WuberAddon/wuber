@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Pack small static Media icons into Wuber/Media/icons.tga (512x512, 2 px padding)
-and right-size oversized static textures (portal.tga 256->128, radar.tga 256->64).
+and right-size oversized static textures (portal.tga 256->128).
 
 Usage:
     python tools/art/pack_icons.py --apply
@@ -25,7 +25,7 @@ ATLAS_W = 512
 ATLAS_H = 512
 PAD = 2
 
-# 45 icons of 64x64 (radar is resized 256->64), 5 icons of 32x32, 1 icon of 64x32 = 51 icons.
+# 44 icons of 64x64, 4 icons of 32x32, 1 icon of 64x32 = 49 icons.
 ICONS_64 = [
     "bell", "bug", "chat", "check", "click", "clock", "coin", "crown",
     "gear", "gift", "heart", "heart_outline", "lock", "minimap",
@@ -34,10 +34,10 @@ ICONS_64 = [
     "ms_hourglass", "ms_moon", "ms_pin", "ms_portal",
     "ms_tile_extra", "ms_tile_lock", "ms_tile_night", "ms_tile_place",
     "ms_tile_ride", "ms_tile_time",
-    "note", "phone_glyph", "question", "radar", "ride",
+    "note", "phone_glyph", "question", "ride",
     "shield", "soulshard", "speaker", "summon", "trophy", "wheel",
 ]
-ICONS_32 = ["back", "close", "search", "star", "star_outline"]
+ICONS_32 = ["close", "search", "star", "star_outline"]
 ICONS_64x32 = ["battery"]
 ALL_ICONS = sorted(ICONS_64 + ICONS_32 + ICONS_64x32)
 
@@ -115,8 +115,6 @@ def apply(media_dir: Path):
         x, y, w, h = placements[name]
         src_path = media_dir / f"{name}.tga"
         rgba = tga_to_rgba(src_path)
-        if name == "radar" and rgba.shape[:2] != (64, 64):
-            rgba = resize_premul(rgba, 64, 64)
         assert rgba.shape == (h, w, 4), f"{name}: got {rgba.shape}, expected {(h, w, 4)}"
         atlas[y:y + h, x:x + w, :] = rgba
 

@@ -39,10 +39,7 @@ test("#202 the fake game answers GetTexture with a file id and GetTextureFilePat
 	local arrow = backs(a)[1]
 	ok(arrow ~= nil, "control: the back arrow is flagged wuberBackArrow")
 	eq(type(arrow.glyph:GetTexture()), "number", "GetTexture is a file id")
-	eq(arrow.glyph:GetTextureFilePath():sub(-5), "icons", "GetTextureFilePath is the atlas path")
-	local l, rr, t, b = arrow.glyph:GetTexCoord()
-	local c = W.Theme.ATLAS.back
-	ok(math.abs(l - c[1]) < 1e-4 and math.abs(rr - c[2]) < 1e-4 and math.abs(t - c[3]) < 1e-4 and math.abs(b - c[4]) < 1e-4, "TexCoord is back")
+	eq(arrow.glyph:GetTextureFilePath():sub(-4), "back", "GetTextureFilePath is the path")
 	T.clean(w)
 end)
 

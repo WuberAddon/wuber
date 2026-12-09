@@ -98,3 +98,37 @@ test("Theme.Tokens: a theme switch paints backdrops and repaints in registration
 	Th.ApplyTheme(Th.DEFAULT_THEME, true)
 	T.clean(w)
 end)
+
+test("Theme.Tokens: rotated icons (radar, back) are standalone TGAs, not in T.ATLAS", function()
+	local W, w = T.contract("Theme.Tokens", "tests/theme/tokens_test.lua", { ["W.Theme"] = "table" })
+	local Th = W.Theme
+	eq(Th.ATLAS.radar, nil, "radar must not be in T.ATLAS (SetRotation overwrites SetTexCoord)")
+	eq(Th.ATLAS.back, nil, "back must not be in T.ATLAS (SetRotation overwrites SetTexCoord)")
+	local env = w.clients[1].env
+	local f = env.CreateFrame("Frame", nil, env.UIParent)
+	for _, name in ipairs({ "radar", "back" }) do
+		local tex = Th.Icon(f, name, 16)
+		local p = tex:GetTextureFilePath() or ""
+		eq(p:sub(-#name), name, name .. " uses standalone TGA, got " .. p)
+		local l, r, t, b = tex:GetTexCoord()
+		eq(l, 0, name .. " texCoord left")
+		eq(r, 1, name .. " texCoord right")
+		eq(t, 0, name .. " texCoord top")
+		eq(b, 1, name .. " texCoord bottom")
+	end
+	T.clean(w)
+end)
+
+test("Theme.Tokens: T.SetIcon returns SetTexture boolean on both atlas and standalone paths", function()
+	local W, w = T.contract("Theme.Tokens", "tests/theme/tokens_test.lua", { ["W.Theme"] = "table" })
+	local Th = W.Theme
+	local env = w.clients[1].env
+	local f = env.CreateFrame("Frame", nil, env.UIParent)
+	local tex = f:CreateTexture(nil, "ARTWORK")
+	eq(Th.SetIcon(tex, "coin"), true, "atlas icon returns true when SetTexture succeeds")
+	eq(Th.SetIcon(tex, "radar"), true, "standalone icon returns true when SetTexture succeeds")
+	local failTex = { SetTexture = function() return false end, SetTexCoord = function() end }
+	eq(Th.SetIcon(failTex, "coin"), false, "atlas icon returns false when SetTexture returns false")
+	eq(Th.SetIcon(failTex, "radar"), false, "standalone icon returns false when SetTexture returns false")
+	T.clean(w)
+end)

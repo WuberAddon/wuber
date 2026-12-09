@@ -47,7 +47,14 @@ for _, locale in ipairs({ false, "deDE" }) do
 			eq(g.num.wuberText, tostring(n), name .. ", " .. n .. " shards: the strip says the number alone")
 			ok(pictureShown(g), name .. ", " .. n .. " shards: the picture shows")
 			local path = g.crystal.GetTextureFilePath and g.crystal:GetTextureFilePath()
-			eq(type(path) == "string" and (path:match("([^\\/]+)$") or path) or nil, "soulshard", name .. ": it is the soul shard picture")
+			local base = type(path) == "string" and (path:match("([^\\/]+)$") or path) or nil
+			if base == "icons" and W.Theme.ATLAS.soulshard then
+				local l, r, t, b = g.crystal:GetTexCoord()
+				local c = W.Theme.ATLAS.soulshard
+				ok(math.abs(l - c[1]) < 1e-4 and math.abs(r - c[2]) < 1e-4 and math.abs(t - c[3]) < 1e-4 and math.abs(b - c[4]) < 1e-4, name .. ": it is the soul shard picture")
+			else
+				eq(base, "soulshard", name .. ": it is the soul shard picture")
+			end
 			eq(g.w, g.textW + 5 + g.ch + 3, name .. ": the gauge's width is the number, a gap, the picture and a spare 3")
 			-- the count's own word appears nowhere on the strip
 			local word = words:gsub("%d+", ""):gsub("^%s+", ""):gsub("%s+$", "")

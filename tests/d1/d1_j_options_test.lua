@@ -19,10 +19,20 @@ local function labelOf(btn)
 	end
 end
 
-local function hasTexture(f, match)
+local function hasTexture(f, match, atlas)
 	for _, reg in ipairs({ f:GetRegions() }) do
 		local p = reg.GetTextureFilePath and reg:GetTextureFilePath()
-		if type(p) == "string" and p:lower():find(match, 1, true) and reg:IsShown() then return true end
+		if type(p) == "string" and reg:IsShown() then
+			local lp = p:lower()
+			if lp:find(match, 1, true) then return true end
+			if lp:sub(-5) == "icons" and atlas and atlas[match] and reg.GetTexCoord then
+				local l, r, t, b = reg:GetTexCoord()
+				local c = atlas[match]
+				if math.abs(l - c[1]) < 1e-4 and math.abs(r - c[2]) < 1e-4 and math.abs(t - c[3]) < 1e-4 and math.abs(b - c[4]) < 1e-4 then
+					return true
+				end
+			end
+		end
 	end
 	return false
 end
@@ -72,10 +82,10 @@ test("d1 j: the shard count is the number and the soul shard picture, its words 
 		D.PaintFuel(g)
 		D.FuelInfo = real
 		eq(g.num.wuberText, tostring(case[1]), "the number for " .. case[1])
-		ok(hasTexture(g, "soulshard"), "the soul shard picture is shown")
+		ok(hasTexture(g, "soulshard", d.W.Theme.ATLAS), "the soul shard picture is shown")
 		eq(g.shardText, case[2], "the words for " .. case[1])
 		eq(g.wuberTip.title(g), case[2], "the tooltip's title is the words for " .. case[1])
-		ok(not hasTexture(g, "battery"), "no battery texture")
+		ok(not hasTexture(g, "battery", d.W.Theme.ATLAS), "no battery texture")
 	end
 	T.clean(w)
 end)
