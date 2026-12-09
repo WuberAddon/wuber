@@ -64,7 +64,7 @@ test("11a: Settings Replay plays tip 1 and Help Show a tip reaches tips", functi
 	w:advance(0.5)
 	local replay = r:button("Replay")
 	ok(replay and H.visible(replay), "Replay button visible in Settings > Riding")
-	r:click(replay)
+	r:clickOn(replay)
 	for _ = 1, 40 do w:advance(0.05) end
 	eq(r.W.UI.state.coaching, true, "Replay starts coach guide")
 	ok(r.W.UI.state.coach and H.visible(r.W.UI.state.coach), "coach card visible after Replay")
@@ -83,7 +83,7 @@ test("11a: Settings Replay plays tip 1 and Help Show a tip reaches tips", functi
 	w:advance(1)
 	local tipBtn = r:button("Show a tip")
 	ok(tipBtn and H.visible(tipBtn), "Show a tip button visible in Help")
-	r:click(tipBtn)
+	r:clickOn(tipBtn)
 	w:advance(0.5)
 	local card = r.W.Mod("UI.Tips").Card()
 	ok(card and H.visible(card), "Help Show a tip opens tip card")
