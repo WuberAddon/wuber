@@ -887,13 +887,13 @@ end
 
 local function buildWhere(s, sheet)
 	local w = CreateFrame("Frame", nil, sheet)
-	w:SetPoint("TOPLEFT", sheet, "TOPLEFT", 0, -18); w:SetPoint("BOTTOMRIGHT", sheet, "BOTTOMRIGHT", 0, 0)
+	w:SetPoint("TOPLEFT", sheet, "TOPLEFT", 0, -14); w:SetPoint("BOTTOMRIGHT", sheet, "BOTTOMRIGHT", 0, 0)
 	safeScript(w, "OnHide", function() if ui.armedPlace and ui.armedPlace.button == w.go and type(UI.ArmPlaceRequest) == "function" then UI.ArmPlaceRequest(nil) end end)
 	w.heading = T.Text(w, "heading", "white", "LEFT", "bold")
 	w.heading:SetPoint("TOPLEFT", w, "TOPLEFT", PAD, -4); w.heading:SetWidth(INNER); w.heading:SetText(W.L["Where to?"]); T.FitOrWrap(w.heading)
 	w.count = whereText(w, "sub", "muted", "LEFT", "regular", INNER); w.count:SetPoint("TOPLEFT", w.heading, "BOTTOMLEFT", 0, -2)
 	local grid = CreateFrame("Frame", nil, w)
-	grid:SetSize(INNER, 120); grid:SetPoint("TOPLEFT", w.count, "BOTTOMLEFT", 0, -10)
+	grid:SetSize(INNER, 120); grid:SetPoint("TOPLEFT", w.count, "BOTTOMLEFT", 0, -6)
 	w.grid, w.tiles = grid, {}
 	local tileW = math.floor((INNER - 8) / 2)
 	for i = 1, 4 do
@@ -911,7 +911,7 @@ local function buildWhere(s, sheet)
 	end
 	w.tiles[4].somewhere = true
 	local go = T.Pill(w, "", "primary", INNER, 52)
-	go:ClearAllPoints(); go:SetPoint("TOPLEFT", grid, "BOTTOMLEFT", 0, -10); go.label:Hide()
+	go:ClearAllPoints(); go:SetPoint("TOPLEFT", grid, "BOTTOMLEFT", 0, -6); go.label:Hide()
 	go.title = whereText(go, "body", "ink", "CENTER", "bold", INNER - 24); go.title:SetPoint("TOP", go, "TOP", 0, -8)
 	go.sub = whereText(go, "sub", "ink", "CENTER", "regular", INNER - 24); go.sub:SetPoint("TOP", go.title, "BOTTOM", 0, -2)
 	safeScript(go, "OnClick", function(self)
@@ -920,10 +920,10 @@ local function buildWhere(s, sheet)
 		if W.net and W.net.cantSend then ui.homeList = true; UI.SetSearch(self.place) end
 	end)
 	w.go = go
-	w.pay1 = whereText(w, "sub", "muted", "CENTER", "regular", INNER); w.pay1:SetPoint("TOP", go, "BOTTOM", 0, -8)
+	w.pay1 = whereText(w, "sub", "muted", "CENTER", "regular", INNER); w.pay1:SetPoint("TOP", go, "BOTTOM", 0, -4)
 	w.pay2 = whereText(w, "sub", "muted", "CENTER", "regular", INNER); w.pay2:SetPoint("TOP", w.pay1, "BOTTOM", 0, -2)
 	local allBtn = T.Pill(w, W.L["See all drivers"], "ghost", 220, 24)
-	allBtn:ClearAllPoints(); allBtn:SetPoint("BOTTOM", w, "BOTTOM", 0, 8); allBtn.label:SetTextColor(T.RGB("glow"))
+	allBtn:ClearAllPoints(); allBtn:SetPoint("BOTTOM", w, "BOTTOM", 0, 4); allBtn.label:SetTextColor(T.RGB("glow"))
 	safeScript(allBtn, "OnClick", function() ui.homeList = true; UI.Refresh(true) end)
 	w.allBtn = allBtn; setShown(w, false)
 	return w
@@ -1022,7 +1022,6 @@ local function buildHome(body)
 		if type(UI.SetSearch) == "function" then UI.SetSearch("") else ui.filter = nil; UI.Refresh(true) end
 	end)
 	s.back:Hide()
-	s.where = buildWhere(s, sheet)
 	-- the bell next to the count while a place is searched
 	-- (design 1, K) a small button with words (was a bare round bell), on its own line at the top of the list.
 	-- Off: the second button (bell). On: the chosen look (violet fill, ink words) and a tick instead of the bell,
@@ -1180,13 +1179,14 @@ local function buildHome(body)
 		local bookingOn = type(W.Booking) == "table" and W.Booking.ON == true
 		local showWhere = (not adv) and bookingOn and (not ui.homeList) and (not ui.filter)
 		if showWhere then
+			if not s.where then s.where = buildWhere(s, s.sheet) end
 			setShown(s.search, false); setShown(s.chips, false); setShown(s.header, false); setShown(s.count, false)
 			setShown(s.bell, false); setShown(s.clip, false); setShown(s.main, false); setShown(s.back, false)
 			setShown(s.where, true)
 			updateWhere(s, all)
 			return
 		end
-		if s.where:IsShown() then
+		if s.where and s.where:IsShown() then
 			setShown(s.where, false)
 			if ui.armedPlace and ui.armedPlace.button == s.where.go and type(UI.ArmPlaceRequest) == "function" then
 				UI.ArmPlaceRequest(nil)
