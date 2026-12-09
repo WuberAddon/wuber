@@ -123,11 +123,20 @@ local function fillRow(row, r)
 	end
 end
 
+local function hasOpenDriver()
+	if type(UI.Drivers) ~= "function" then return false end
+	for _, d in ipairs(UI.Drivers()) do
+		if d.state == "open" then return true end
+	end
+	return false
+end
+
 -- The card's height under the drivers (0: nothing shows). Called by UI.LayoutCards.
 function HB.Layout(s)
 	local on = type(W.Heard) == "table" and W.Heard.On()
-	local list = on and W.Heard.List() or {}
-	if not on or #list == 0 then
+	local blocked = not on or hasOpenDriver()
+	local list = not blocked and W.Heard.List() or {}
+	if blocked or #list == 0 then
 		if s.heardRows then
 			setShown(s.heardRows, false)
 			hoverKey = nil
@@ -228,7 +237,7 @@ end
 -- Every 10 s while Home shows: draw again when the rows, their ages or a whisper changed.
 function HB.Tick(s)
 	if not (s and W.Heard and W.Heard.On()) then return end
-	local list = W.Heard.List()
+	local list = hasOpenDriver() and {} or W.Heard.List()
 	local sig = #list > 0 and signature(list) or nil
 	if sig ~= s.heardSig then UI.Refresh(true) end
 end

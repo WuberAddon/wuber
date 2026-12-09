@@ -552,7 +552,7 @@ test("probes2 b20 Settings Find: search results for post-2.4.5 settings open tar
 		{ query = "Lowest price I accept", label = "Lowest price I accept", sec = "driving" },
 		{ query = "Regulars: rides needed", label = "Regulars: rides needed", sec = "driving" },
 		{ query = "What would this line do", label = "What would this line do?", sec = "driving" },
-		{ query = "Show sellers heard", label = "Show sellers heard in chat (preview)", sec = "riding" },
+		{ query = "Show sellers heard", label = "Show sellers heard in chat", sec = "riding" },
 		{ query = "Show the Clickers board", label = "Show the Clickers board", sec = "riding" },
 		{ query = "Show drivers' notes", label = "Show drivers' notes", sec = "riding" },
 	}

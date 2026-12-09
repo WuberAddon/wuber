@@ -233,8 +233,8 @@ local function boxOf(name, c, pill, labels)
 end
 
 local function riderBoxes(loc)
-	local w, r = rider(loc)
-	-- a seller heard in Trade: the Heard in chat block (and its Whisper pills) is built
+	local w, r, d = rider(loc)
+	-- a seller heard in Trade: the Heard in chat block (and its Whisper pills) is built when no driver is open
 	w:addBot("Dan Seller", { class = "WARLOCK" })
 	w:chatFrom("Dan Seller", "WTS summons to Undercity 2g", "CHANNEL", "Trade")
 	w:advance(3)
@@ -246,6 +246,10 @@ local function riderBoxes(loc)
 	out[#out + 1] = boxOf("cancel (Ride)", r, S.found and S.found.cancel, { { key = "Cancel ride" } })
 	out[#out + 1] = boxOf("share (Ride)", r, S.found and S.found.share, SHARE_LABELS)
 	out[#out + 1] = boxOf("share (Done)", r, S.done and S.done.share, SHARE_LABELS)
+	d.W.Drive.SetPaused(true)
+	w:advance(3)
+	r.W.UI.Refresh(true)
+	w:advance(1)
 	local home = S.home
 	local row = home and home.heardPool and home.heardPool[1]
 	out[#out + 1] = boxOf("heard (Whisper)", r, row and row.button, { { key = "Whisper" } })
