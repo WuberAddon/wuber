@@ -274,9 +274,10 @@ test("helper nudge: retries after 60 s when blocked by raid or window, copy box 
 		w:advance(5)
 		local c = Bird.HelperCard and Bird.HelperCard()
 		ok(c and H.visible(c), "retries and opens after window closes within 600 s window")
-		-- 2. MayOpen gates lower-priority cards (weekly) while helper nudge card is up
-		local may, why, who = W.UI.MayOpen("weekly")
-		eq(may, false, "weekly waits while helper nudge card is visible")
+		-- 2. MayOpen: weekly (rank 9) outranks helperNudge (rank 10), while unlisted/lower-priority cards wait for helperNudge
+		eq(W.UI.MayOpen("weekly"), true, "weekly outranks helperNudge and is not starved")
+		local may, why, who = W.UI.MayOpen("later_card")
+		eq(may, false, "lower-priority card waits while helper nudge card is visible")
 		eq(why, "other", "MayOpen reason is other")
 		eq(who, "helperNudge", "MayOpen identifies helperNudge")
 		T.clean(w)

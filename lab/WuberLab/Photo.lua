@@ -403,7 +403,7 @@ local function quiet(W)
 		for _, n in ipairs(UI_SINKS) do if fn(W.UI, n) then stub(W.UI, n, function() end) end end
 	end
 	local bird = fn(W, "Mod") and W.Mod("UI.Bird") or nil
-	if type(bird) == "table" and fn(bird, "ShowHelperNudge") then stub(bird, "ShowHelperNudge", sink) end
+	if type(bird) == "table" and fn(bird, "ShowHelperNudge") then stub(bird, "ShowHelperNudge", function() return true end) end
 	if type(W.net) == "table" then stub(W.net, "rejoined", true) end
 	-- incoming: Wuber's one event frame skips chat, addon messages, invites and summons
 	local f = W.frame
