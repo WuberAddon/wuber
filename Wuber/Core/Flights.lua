@@ -3,7 +3,7 @@
 --   routes from W.TAXI, W.FlightTime (measured here, shared, else the estimate), and the generated flight
 --   table (BEGIN/END FLIGHT TABLE block, rewritten by tools/build-flights.js).
 -- API: W.FLY_EST, W.FLY, W.FlightPrune, W.FlightMerge, W.FlightShareList, W.LearnFlights, W.LearnFlightNodes,
---   W.FlightCost, W.FlightSeen, W.FlightTime, W.FlightInfo, W.TAXI
+--   W.FlightCost, W.FlightSeen, W.FlightTime, W.FlightInfo, W.FlightUnreachable, W.TAXI
 -- Internals: (none)
 -- Uses: Core.Places
 -- Later: Core.FlightTimes
@@ -731,6 +731,39 @@ function W.FlightInfo(dest)
 	if not okC or not cost or cost <= 0 then return nil end
 	local _, p = W.DestHere()
 	return { cost = cost, exact = ex, from = p and p.name or nil, source = src, shared = src == "shared" or nil, via = via }
+end
+
+-- Whether `place` is a flight point on the currently open flight map that cannot be flown to
+-- (not "CURRENT" and not "REACHABLE", e.g. "NONE" for an undiscovered flight point).
+function W.FlightUnreachable(place)
+	local shown = false
+	for _, f in ipairs({ TaxiFrame or false, FlightMapFrame or false }) do
+		if type(f) == "table" and type(f.IsShown) == "function" and W.Plain(call(f.IsShown, f)) == true then
+			shown = true
+			break
+		end
+	end
+	if not shown then return false end
+	local to = flyKey(place)
+	if not to or to == "" then return false end
+	to = NODE_PLACE[to] or to
+	local n = num(call(NumTaxiNodes))
+	if not n or n <= 0 then return false end
+	for i = 1, math.min(n, 200) do
+		local name = str(call(TaxiNodeName, i))
+		if name then
+			local k = flyKey(nodePlace(name))
+			if k then k = NODE_PLACE[k] or k end
+			if k == to then
+				local kind = str(call(TaxiNodeGetType, i))
+				if kind and kind ~= "" and kind ~= "CURRENT" and kind ~= "REACHABLE" then
+					return true
+				end
+				return false
+			end
+		end
+	end
+	return false
 end
 end -- flight costs
 
