@@ -1028,6 +1028,36 @@ do
 end
 
 ---------------------------------------------------------------------------
+-- tests/layout/raid_card_screens.lua: the Drive console's raid-end card (console_raid_card)
+---------------------------------------------------------------------------
+
+do
+	screen({ id = "console_raid_card", side = "driver", unfold = true,
+		title = "Driver console: raid summons stopped with the crew still in the group, offering to open for 15 minutes",
+		need = gate("the raid end card (UI.Driver.State D.ShowRaidCard, the tour's console_closed)", function(W)
+			return type(W.Driver) == "table" and type(W.Driver.ShowRaidCard) == "function" and haveTour("console_closed")
+		end),
+		run = function(w)
+			local r = runOf("console_closed")(w)
+			if r ~= true then return r end
+			local d = w.Driver
+			if shotStub(d, "ShowRaidCard", function() return true end) == false then return "no shot stub (L.PhotoKit)" end
+			refreshUI(w)
+			local v = type(d.ui) == "table" and d.ui.console
+			local card = type(v) == "table" and v.raidCard
+			if not (card and card:IsShown()) then return "the console shows no raid end card" end
+			if card.text:GetText() ~= w.L["Raid summons are done. Open to everyone for 15 minutes?"] then
+				return "the raid card text reads: " .. tostring(card.text:GetText())
+			end
+			return true
+		end,
+		hide = function()
+			local b = tourScreen("console_closed")
+			if b and type(b.hide) == "function" then pcall(b.hide) end
+		end })
+end
+
+---------------------------------------------------------------------------
 -- tests/layout/toast_fit_screens.lua: a toast holds its whole text (toast_long, toast_longword, toast_long_stack)
 ---------------------------------------------------------------------------
 
@@ -1274,7 +1304,7 @@ do
 	-- the rider
 	S("simple_home", "home", "Simple: the rider's list, drivers listed")
 	S("simple_home_empty", "home_empty", "Simple: nobody online, the quiet OpenMap line under Why?")
-	S("simple_confirm", "confirm", "Simple: Confirm, the one line Summon ... Fly about ... in place of the dial")
+	S("simple_confirm", "confirm", "Simple: Confirm, plain price line and pay by trade when you land, no dial")
 	S("simple_ride", "pass_rider", "Simple: in the group, waiting for the portal")
 	S("simple_pay", "pay", "Simple: time to pay, three tip keys")
 	S("simple_done", "done_paid", "Simple: done, paid and rated")

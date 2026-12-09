@@ -9,10 +9,9 @@ Closes #
 <!-- Anything you could not check, including what only the real game can show. -->
 
 ## Checklist
-- [ ] the description has the line `pr-checks: PASS (small change: scrub only)`, `pr-checks: PASS (fast gate)` or `pr-checks: PASS (full gate)` from `bash tools/pr-checks.sh .` (the fast gate is enough for a change under `Wuber/` too; the full gate runs once per release)
+- [ ] the description has the line `pr-checks: mode=light ... => PASS ...` (or `pr-checks: PASS (small change: scrub only)`) from `bash tools/pr-checks.sh .`; the hosted checks run the full suite, the layout check and the languages
 - [ ] `lua5.1 tools/check.lua` passes
-- [ ] the whole suite passes (`WUBER_LUA=lua5.1 bash tools/suite-par.sh . 16`)
-- [ ] `lua5.1 tools/layout-check.lua` passes
+- [ ] the hosted checks are green (`all-checks`)
 - [ ] `python scrub-check.py . --patterns scrub-patterns.public.txt` prints 0 hits
 - [ ] no words players see were changed without the maintainer's approval (label `needs-author`)
 - [ ] no paths, e-mail addresses, account ids, recordings or screenshots with names added

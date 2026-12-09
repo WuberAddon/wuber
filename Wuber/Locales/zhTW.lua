@@ -817,9 +817,6 @@ L["same continent"] = "同一大陸"
 -- UI/Rider/Confirm.lua
 L["Leave your group from your portrait menu"] = "從頭像選單離開你的小隊"
 L["You left your group"] = "你已離開小隊"
-L["Summon %d sec."] = "召喚 %d 秒。"
-L["Summon about %d min."] = "召喚約 %d 分鐘。"
-L["Fly about %d min."] = "飛行約 %d 分鐘。"
 L["Against flying"] = "與飛行相比"
 L["How long the summon takes compared with flying there."] = "召喚所需時間與飛過去相比。"
 L["%s summons you to %s."] = "%s 將你召喚到 %s。"
@@ -841,8 +838,6 @@ L["Whispers the driver and sends your request. You pay after you arrive."] = "�
 L["Whispers: \"%s\""] = "密語：\"%s\""
 L["Back"] = "返回"
 L["Back to the list of drivers."] = "返回司機列表。"
-L["%s faster"] = "快 %s"
-L["about %s faster"] = "約快 %s"
 L["Summon is %s faster"] = "召喚快 %s"
 L["Summon is about %s faster"] = "召喚約快 %s"
 L["Saves about %s against the boat from where you stand (the wait for the summon taken off)."] = "與從你所在位置搭船相比，約省下 %s（已扣除等待召喚的時間）。"
@@ -4032,6 +4027,8 @@ L["Note..."] = "備註..."
 -- L["Open for %d more minutes"] = "Open for %d more minutes"
 -- L["Your %d minute is up: finishing the riders waiting."] = "Your %d minute is up: finishing the riders waiting."
 -- L["Your %d minutes are up: finishing the riders waiting."] = "Your %d minutes are up: finishing the riders waiting."
+-- L["Raid summons are done. Open to everyone for 15 minutes?"] = "Raid summons are done. Open to everyone for 15 minutes?"
+-- L["Open for 15 minutes"] = "Open for 15 minutes"
 
 -- L["Wuber: %s summons to %s · %s"] = "Wuber: %s summons to %s · %s"
 -- L["Wuber Helper: not installed."] = "Wuber Helper: not installed."
@@ -4047,6 +4044,9 @@ L["Note..."] = "備註..."
 -- L["Get it"] = "Get it"
 -- L["Your Wuber Helper isn't updating. Is it running?"] = "Your Wuber Helper isn't updating. Is it running?"
 -- L["How to fix"] = "How to fix"
+
+-- 2.6.3 03d plain driver page (TODO: 12t)
+-- L["Pay %s by trade when you land. Nothing up front."] = "Pay %s by trade when you land. Nothing up front."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " （那裡的人還不夠點擊傳送門）。"

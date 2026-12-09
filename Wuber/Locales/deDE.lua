@@ -818,9 +818,6 @@ L["same continent"] = "gleicher Kontinent"
 -- UI/Rider/Confirm.lua
 L["Leave your group from your portrait menu"] = "Verlasse deine Gruppe über das Menü deines Porträts"
 L["You left your group"] = "Du hast deine Gruppe verlassen"
-L["Summon %d sec."] = "Beschwörung %d Sek."
-L["Summon about %d min."] = "Beschwörung etwa %d Min."
-L["Fly about %d min."] = "Fliegen etwa %d Min."
 L["Against flying"] = "Gegenüber dem Fliegen"
 L["How long the summon takes compared with flying there."] = "Wie lange die Beschwörung im Vergleich zum Hinfliegen dauert."
 L["%s summons you to %s."] = "%s beschwört dich nach %s."
@@ -842,8 +839,6 @@ L["Whispers the driver and sends your request. You pay after you arrive."] = "Fl
 L["Whispers: \"%s\""] = "Flüstert: \"%s\""
 L["Back"] = "Zurück"
 L["Back to the list of drivers."] = "Zurück zur Fahrerliste."
-L["%s faster"] = "%s schneller"
-L["about %s faster"] = "etwa %s schneller"
 L["Summon is %s faster"] = "Beschwörung ist %s schneller"
 L["Summon is about %s faster"] = "Beschwörung ist etwa %s schneller"
 L["Saves about %s against the boat from where you stand (the wait for the summon taken off)."] = "Spart etwa %s gegenüber dem Boot ab deinem Standort (ohne die Wartezeit auf die Beschwörung)."
@@ -4033,6 +4028,8 @@ L["Note..."] = "Notiz..."
 -- L["Open for %d more minutes"] = "Open for %d more minutes"
 -- L["Your %d minute is up: finishing the riders waiting."] = "Your %d minute is up: finishing the riders waiting."
 -- L["Your %d minutes are up: finishing the riders waiting."] = "Your %d minutes are up: finishing the riders waiting."
+-- L["Raid summons are done. Open to everyone for 15 minutes?"] = "Raid summons are done. Open to everyone for 15 minutes?"
+-- L["Open for 15 minutes"] = "Open for 15 minutes"
 
 -- L["Wuber: %s summons to %s · %s"] = "Wuber: %s summons to %s · %s"
 -- L["Wuber Helper: not installed."] = "Wuber Helper: not installed."
@@ -4048,6 +4045,9 @@ L["Note..."] = "Notiz..."
 -- L["Get it"] = "Get it"
 -- L["Your Wuber Helper isn't updating. Is it running?"] = "Your Wuber Helper isn't updating. Is it running?"
 -- L["How to fix"] = "How to fix"
+
+-- 2.6.3 03d plain driver page (TODO: 12t)
+-- L["Pay %s by trade when you land. Nothing up front."] = "Pay %s by trade when you land. Nothing up front."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (dort sind noch nicht genug Leute, um das Portal zu klicken)."
