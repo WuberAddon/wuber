@@ -1780,6 +1780,8 @@ L["How Wuber finds drivers: why you might see few or none, and what helps."] = "
 L["Opens a short report to copy. Nothing is sent."] = "복사할 짧은 보고서를 엽니다. 아무것도 전송되지 않습니다."
 
 -- UI/Bird.lua
+-- L["Can't fly to %s? %s summons there · %s."] = "Can't fly to %s? %s summons there · %s."
+-- L["You have not discovered the flight to %s yet. Click to book a summon instead."] = "You have not discovered the flight to %s yet. Click to book a summon instead."
 L["Book"] = "예약"
 L["Book this summon instead of flying. The flight map stays open."] = "비행하는 대신 이 소환을 예약합니다. 비행 지도는 열린 채로 유지됩니다."
 L["Hide this tip."] = "이 안내 숨기기."
@@ -1809,6 +1811,8 @@ L["Skip the bird: the flight to %s is %s, so a summon gives under a minute back.
 L["Skip the bird: Wuber does not know the flight from here to %s yet."] = "비행 건너뛰기: 여기서 %s행 비행 시간을 Wuber가 아직 모릅니다."
 
 -- UI/FlightPins.lua
+-- L["%s · no flight"] = "%s · no flight"
+-- L["No flight discovered here yet."] = "No flight discovered here yet."
 L["%s · summon to %s · %s sec · costing %s"] = "%s · %s행 소환 · %s초 · 비용 %s"
 L["Flying: about %s min."] = "비행: 약 %s분."
 L["Flight map prices: off in Settings (Riding, Flight offers)."] = "비행 지도 가격: 설정(탑승, 비행 제안)에서 꺼져 있습니다."
