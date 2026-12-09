@@ -3967,6 +3967,12 @@ L["%d+ Wuber players checked for drivers"] = "%d+ joueurs Wuber ont cherché des
 -- L["%s from %s"] = "%s from %s"
 -- L["%s · %s of %s to %s"] = "%s · %s of %s to %s"
 -- L["Posts one line in guild chat, on this click: your first Wuber fare. Party or raid chat when you have no guild. Once per character."] = "Posts one line in guild chat, on this click: your first Wuber fare. Party or raid chat when you have no guild. Once per character."
+-- 2.6.2 step 10b1
+-- L["YOU ARE OPEN · riders see you in %s for %s"] = "YOU ARE OPEN · riders see you in %s for %s"
+-- L["Heard by riders: %d asked in the last 10 minutes"] = "Heard by riders: %d asked in the last 10 minutes"
+-- L["RIDERS CANNOT SEE YOU: crew not complete."] = "RIDERS CANNOT SEE YOU: crew not complete."
+-- L["RIDERS SEE YOU AS BUSY: crew on call"] = "RIDERS SEE YOU AS BUSY: crew on call"
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (pas encore assez de monde là-bas pour cliquer sur le portail)."
 -- L[" (where you stand)"] = " (là où vous êtes)"
@@ -4128,8 +4134,3 @@ L["%d+ Wuber players checked for drivers"] = "%d+ joueurs Wuber ont cherché des
 
 
 end
--- 2.6.2 step 10b1
--- L["YOU ARE OPEN · riders see you in %s for %s"] = "YOU ARE OPEN · riders see you in %s for %s"
--- L["Heard by riders: %d asked in the last 10 minutes"] = "Heard by riders: %d asked in the last 10 minutes"
--- L["RIDERS CANNOT SEE YOU: crew not complete."] = "RIDERS CANNOT SEE YOU: crew not complete."
--- L["RIDERS SEE YOU AS BUSY: crew on call"] = "RIDERS SEE YOU AS BUSY: crew on call"

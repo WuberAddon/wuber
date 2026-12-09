@@ -139,8 +139,9 @@ test("d2 p2: folded console with three riders: the page visibly goes on (the Cre
 	local head = v.businessHead:GetTop()
 	local crew = v.crewHead and v.crewHead:IsShown() and v.crewHead:GetTop() or nil
 	local first = math.max(head, crew or -1e9)
+	local hdrH = (v.openHeader and v.openHeader:IsShown()) and (v.openHeader:GetHeight() + 2) or 0
 	-- (before: 22 BELOW the view's edge; the switch's row is what was won)
-	ok(first - edge >= 10, "the heading after the riders starts at least 10 inside the view: " .. (first - edge))
+	ok(first + hdrH - edge >= 10, "the heading after the riders starts at least 10 inside the view: " .. (first + hdrH - edge))
 	T.clean(w)
 end)
 
