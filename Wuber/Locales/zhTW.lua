@@ -3942,6 +3942,7 @@ L["%s asked for a summon · %s"] = "%s 請求召喚 · %s"
 L["%s asked for a summon"] = "%s 請求召喚"
 L["Wuber Helper connected: %d drivers to check on your realm type and faction."] = "已連接 Wuber Helper：需檢查當前伺服器類型與陣營的 %d 位司機。"
 L["Wuber list: %d names from the Wuber Helper, loaded %s. Type /reload to load a newer one."] = "Wuber 名單：來自 Wuber Helper 的 %d 個名字，載入於 %s。輸入 /reload 載入最新名單。"
+-- L["Wuber list: %d names from the Wuber Helper, checked %s. Type /reload to load a newer one."] = "Wuber list: %d names from the Wuber Helper, checked %s. Type /reload to load a newer one."
 -- 2.6.2 step 10a2
 L["No saved crew members to invite"] = "沒有已儲存的車隊成員可邀請"
 L["All saved crew members are already in your group"] = "所有已儲存的車隊成員均已在隊中"

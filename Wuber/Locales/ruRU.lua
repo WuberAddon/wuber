@@ -4014,6 +4014,7 @@ L["%s asked for a summon · %s"] = "%s просит призыв · %s"
 L["%s asked for a summon"] = "%s просит призыв"
 L["Wuber Helper connected: %d drivers to check on your realm type and faction."] = "Wuber Helper подключён: %d водителей для проверки на вашем типе мира и фракции."
 L["Wuber list: %d names from the Wuber Helper, loaded %s. Type /reload to load a newer one."] = "Список Wuber: %d имён из Wuber Helper, загружен %s. Введите /reload для обновления."
+-- L["Wuber list: %d names from the Wuber Helper, checked %s. Type /reload to load a newer one."] = "Wuber list: %d names from the Wuber Helper, checked %s. Type /reload to load a newer one."
 -- 2.6.2 step 10a2
 L["No saved crew members to invite"] = "Нет сохранённых участников команды для приглашения"
 L["All saved crew members are already in your group"] = "Все сохранённые участники уже в вашей группе"
