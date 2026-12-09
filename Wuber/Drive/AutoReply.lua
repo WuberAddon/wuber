@@ -683,7 +683,7 @@ local function tryReply(sender, text, verdict, invited, justRequested, relayPlac
 	if not key then
 		return false, "not a full name"
 	end
-	local turn, turnWhy = DR.ReplyTurn(key, place, isRelay)
+	local turn, turnWhy = DR.ReplyTurn(key, place, isPortal and isRelay)
 	if not turn then
 		return false, turnWhy
 	end

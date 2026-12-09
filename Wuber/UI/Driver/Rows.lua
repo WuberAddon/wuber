@@ -715,14 +715,12 @@ end
 
 -- the whisper-back chip on a lead's second line (made on first use)
 local function paintReply(r, c)
-	local state = c and dr("ReplyStatus", c) or nil
-	if state == "sent" then
+	local on = c and dr("ReplyStatus", c) == "sent"
+	if on then
 		if not r.reply then r.reply = T.Chip(r, "", "glow") end
 		r.reply:SetChip(W.L["whispered"], "glow")
-		r.reply:Show()
-	elseif r.reply then
-		r.reply:Hide()
 	end
+	if r.reply then r.reply:SetShown(on == true) end
 end
 
 -- the "Invite to Wuber" pill on the second line: offered (teal tint) or queued (violet,

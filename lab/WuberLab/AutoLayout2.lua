@@ -50,6 +50,32 @@ for _, count in ipairs({ 1, 2 }) do
 		end })
 end
 
+---------------------------------------------------------------------------
+-- 2.6.3 step 14a (console_lead_whispered)
+---------------------------------------------------------------------------
+
+screen({ id = "console_lead_whispered", side = "driver", unfold = true,
+	title = "Driver console: lead row with whispered chip",
+	need = gate("the tour's console_open and Drive.Lead", function(W)
+		return type(W.Drive) == "table" and type(W.Drive.Lead) == "function" and haveTour("console_open")
+	end),
+	run = function(w)
+		local r = runOf("console_open")(w)
+		if r ~= true then return r end
+		local dr = w.Drive
+		if type(dr.customers) == "table" then
+			for k in pairs(dr.customers) do dr.customers[k] = nil end
+		end
+		local c = dr.Lead("Dan Miller", "WTB summon to Orgrimmar", "public")
+		if c and type(dr.ReplyNote) == "function" then dr.ReplyNote(c.name, true, nil, "auto") end
+		refreshUI(w)
+		return true
+	end,
+	hide = function()
+		local b = tourScreen("console_open")
+		if b and type(b.hide) == "function" then pcall(b.hide) end
+	end })
+
 -- (the layout check calls Core.Flights.Reset first for sheet_fm_unknown, to forget the flights it knows: this Wuber has no
 -- such function, and the Lab never wipes what a real game has learned, so the booking card is the tour's own)
 for _, sc in ipairs({

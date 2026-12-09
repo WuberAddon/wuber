@@ -140,11 +140,19 @@ test("drive.leads: whispered vs no whisper, five simpler sentences, sent sticky,
 		and not tip1:find("Another Wuber driver", 1, true), "no extra reply sentence on whispered lead")
 	eq(dumpVal(a.env.WuberDB), before, "painting whispered row writes nothing to WuberDB")
 
-	-- S1 is sticky: a subsequent ReplyHeard ("already whispered within the hour") does not replace sent
+	-- S1 is sticky: subsequent non-sent notes within the hour do not overwrite sent
 	DR.ReplyHeard(key("Dan Miller"))
 	local st1b, code1b = DR.ReplyStatus(c1)
 	eq(st1b, "sent", "sent note is not replaced by ReplyHeard")
 	eq(code1b, "S1", "code stays S1")
+	DR.ReplyNote("Dan Miller", false, "in combat", "auto")
+	local st1c, code1c = DR.ReplyStatus(c1)
+	eq(st1c, "sent", "sent note is not replaced by busy/in-combat note within the hour")
+	eq(code1c, "S1", "code stays S1 after in combat")
+	DR.ReplyNote("Dan Miller", false, "older clicker", "auto")
+	local st1d, code1d = DR.ReplyStatus(c1)
+	eq(st1d, "sent", "sent note is not replaced by older clicker relay note within the hour")
+	eq(code1d, "S1", "code stays S1 after older clicker")
 
 	-- N3: mid-ride (You were busy: mid-ride, paused or in combat)
 	w:advance(8)
@@ -155,12 +163,13 @@ test("drive.leads: whispered vs no whisper, five simpler sentences, sent sticky,
 	local st2, code2 = DR.ReplyStatus(c2)
 	eq(st2, "not", "mid-ride: state not")
 	eq(code2, "N3", "mid-ride: code N3")
+	local before2 = dumpVal(a.env.WuberDB)
 	D.PaintRow(r, c2, a.env.GetTime())
 	ok(not (r.reply and r.reply:IsShown()), "no chip when not whispered")
 	local tip2 = D.RowTip(c2)
 	ok(tip2:find('"WTB summon to Orgrimmar"\nYou were busy: mid-ride, paused or in combat', 1, true) ~= nil,
 		"tooltip shows N3 sentence right under quoted chat line")
-	eq(dumpVal(a.env.WuberDB), dumpVal(a.env.WuberDB), "db unchanged")
+	eq(dumpVal(a.env.WuberDB), before2, "db unchanged")
 
 	-- N1: not a clear request
 	local cN1 = { name = "Fay Wood", key = key("Fay Wood"), state = "lead", source = "public", msg = "summon Ironforge", at = a.env.GetTime() }

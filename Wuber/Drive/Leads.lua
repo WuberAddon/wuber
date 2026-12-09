@@ -92,21 +92,24 @@ DR.REPLY_CODES = {
 	["older clicker"] = "A4",
 }
 
--- Approved simpler sentences (8 Dec 23:55 maintainer override).
-local SIMPLER_SENTENCES = W.LWords(function()
-	local busy = W.L["You were busy: mid-ride, paused or in combat"]
-	local unclear = W.L["Not a clear request for a place you serve"]
+-- Approved simpler tooltip sentences (8 Dec 23:55 maintainer override).
+local REPLY_TIPS = W.LWords(function()
+	local busyTip = W.L["You were busy: mid-ride, paused or in combat"]
+	local unclearTip = W.L["Not a clear request for a place you serve"]
+	local s2Tip = W.L["Already whispered them this hour"]
+	local n10Tip = W.L["Hourly limit reached"]
+	local n13Tip = W.L["Another Wuber driver answered them"]
 	return {
-		S2 = W.L["Already whispered them this hour"],
-		N3 = busy,
-		N4 = busy,
-		N5 = busy,
-		N6 = busy,
-		N1 = unclear,
-		N2 = unclear,
-		A4 = unclear,
-		N10 = W.L["Hourly limit reached"],
-		N13 = W.L["Another Wuber driver answered them"],
+		S2 = s2Tip,
+		N3 = busyTip,
+		N4 = busyTip,
+		N5 = busyTip,
+		N6 = busyTip,
+		N1 = unclearTip,
+		N2 = unclearTip,
+		A4 = unclearTip,
+		N10 = n10Tip,
+		N13 = n13Tip,
 	}
 end)
 
@@ -134,7 +137,7 @@ function DR.ReplyNote(nameOrKey, sent, why, how)
 		end
 	end
 	local prev = notes[key]
-	if prev and prev.sent and not sent and why == "already whispered within the hour" then
+	if prev and prev.sent and not sent then
 		return prev
 	end
 	if prev == nil then
@@ -183,9 +186,9 @@ function DR.ReplyTip(c)
 	local state, code, why = DR.ReplyStatus(c)
 	if state ~= "not" then return nil end
 	if code == "N11" and why == "another driver" then
-		return W.L["Another Wuber driver answered them"]
+		return REPLY_TIPS.N13
 	end
-	return SIMPLER_SENTENCES[code]
+	return REPLY_TIPS[code]
 end
 
 function DR.RelayReply(name, place, fromKey)
