@@ -202,7 +202,7 @@ test("net.scrollhop: Mage eligibility checks (class, resting, scroll count, C_Co
 
 	-- Cooldown via C_Container.GetItemCooldown (active cooldown > 1.5s)
 	m:setBag(SCROLL_ITEM, 1)
-	m.env.GetItemCooldown = nil
+	m.env.GetItemCooldown = false -- (false, not nil: nil leaves harness api.GetItemCooldown reachable via __index)
 	local nowT = m.W.Now()
 	m.env.C_Container = { GetItemCooldown = function() return nowT, 300, 1 end }
 	local okC1, whyC1 = m.W.RequestScrollHop("Keldorn", 5000)

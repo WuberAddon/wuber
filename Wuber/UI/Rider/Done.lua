@@ -500,14 +500,6 @@ local function buildSorry(body)
 	s.alt = alt
 
 	s.ask = askPill(f, s)
-	s.leave = T.Pill(f, W.L["Leave group"], "dark", INNER, 40)
-	s.leave:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", PAD, T.MAIN.foot + T.MAIN.h + 8)
-	safeScript(s.leave, "OnClick", function()
-		local ConfirmMod = W.Mod("UI.Rider.Confirm")
-		if ConfirmMod and type(ConfirmMod.leaveGroup) == "function" then ConfirmMod.leaveGroup() end
-	end)
-	T.Tip(s.leave, W.L["Leave group"], W.L["Leaves the driver's group for you."], "ANCHOR_TOP")
-	s.leave:Hide()
 	s.again = T.MainButton(f, W.L["Try another driver"])
 	safeScript(s.again, "OnClick", function() UI.Dismiss() end)
 	T.Tip(s.again, W.L["Try another driver"], W.L["Back to the list of drivers."], "ANCHOR_TOP")
