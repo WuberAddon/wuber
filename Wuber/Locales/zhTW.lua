@@ -817,9 +817,6 @@ L["same continent"] = "同一大陸"
 -- UI/Rider/Confirm.lua
 L["Leave your group from your portrait menu"] = "從頭像選單離開你的小隊"
 L["You left your group"] = "你已離開小隊"
-L["Summon %d sec."] = "召喚 %d 秒。"
-L["Summon about %d min."] = "召喚約 %d 分鐘。"
-L["Fly about %d min."] = "飛行約 %d 分鐘。"
 L["Against flying"] = "與飛行相比"
 L["How long the summon takes compared with flying there."] = "召喚所需時間與飛過去相比。"
 L["%s summons you to %s."] = "%s 將你召喚到 %s。"
@@ -841,8 +838,6 @@ L["Whispers the driver and sends your request. You pay after you arrive."] = "�
 L["Whispers: \"%s\""] = "密語：\"%s\""
 L["Back"] = "返回"
 L["Back to the list of drivers."] = "返回司機列表。"
-L["%s faster"] = "快 %s"
-L["about %s faster"] = "約快 %s"
 L["Summon is %s faster"] = "召喚快 %s"
 L["Summon is about %s faster"] = "召喚約快 %s"
 L["Saves about %s against the boat from where you stand (the wait for the summon taken off)."] = "與從你所在位置搭船相比，約省下 %s（已扣除等待召喚的時間）。"
@@ -1334,7 +1329,7 @@ L["value gold hour price fare cost money worth"] = "價值 金幣 每小時 價�
 L["Auto-accept my driver's invite"] = "自動接受司機的邀請"
 L["invite group party join accept"] = "邀請 小隊 隊伍 加入 接受 invite"
 L["group party leave quit"] = "小隊 隊伍 離開 退出"
-L["Show sellers heard in chat (preview)"] = "顯示聊天中聽到的賣家（預覽）"
+-- L["Show sellers heard in chat"] = "Show sellers heard in chat"
 L["heard chat sellers selling summon trade public warlock list whisper"] = "聽到 聊天 賣家 販售 召喚 交易 公開 術士 名單 密語"
 L["Share drivers with my guild and group"] = "與我的公會和隊伍分享司機"
 L["share guild group party raid drivers hidden messages ask friends"] = "分享 公會 隊伍 團隊 司機 隱藏 訊息 詢問 朋友"
@@ -1782,6 +1777,9 @@ L["Opens a short report to copy. Nothing is sent."] = "開啟一份可複製的�
 -- UI/Bird.lua
 -- L["Can't fly to %s? %s summons there · %s."] = "Can't fly to %s? %s summons there · %s."
 -- L["You have not discovered the flight to %s yet. Click to book a summon instead."] = "You have not discovered the flight to %s yet. Click to book a summon instead."
+-- L["Skip the zeppelin? %s summons to %s · %s."] = "Skip the zeppelin? %s summons to %s · %s."
+-- L["Skip the boat? %s summons to %s · %s."] = "Skip the boat? %s summons to %s · %s."
+-- L["You can book a summon to %s instead of waiting."] = "You can book a summon to %s instead of waiting."
 L["Book"] = "預約"
 L["Book this summon instead of flying. The flight map stays open."] = "預約這趟召喚，不用飛。飛行地圖會保持開啟。"
 L["Hide this tip."] = "隱藏此提示。"
@@ -3996,6 +3994,45 @@ L["click Start below"] = "點下方「開始」"
 L["click Open below"] = "點下方「開放」"
 L["Note..."] = "備註..."
 
+
+
+
+-- 2.6.3 03a place page (TODO: 12t)
+-- L["Change price limit"] = "Change price limit"
+-- L["Price limit"] = "Price limit"
+-- L["Open Riding settings to change the most you'll pay for a one-tap ride."] = "Open Riding settings to change the most you'll pay for a one-tap ride."
+-- L["%d open driver"] = "%d open driver"
+-- L["%d open drivers"] = "%d open drivers"
+-- L["No open drivers under limit"] = "No open drivers under limit"
+-- L["Pay by trade after you arrive"] = "Pay by trade after you arrive"
+-- L["No open driver for %s at or under %s."] = "No open driver for %s at or under %s."
+-- L["Request summon · up to %s"] = "Request summon · up to %s"
+-- L["That invite is from a driver who answered too late."] = "That invite is from a driver who answered too late."
+-- L["Asking %s · no answer"] = "Asking %s · no answer"
+-- L["Asking %s · declined"] = "Asking %s · declined"
+-- L["Asking %s · accepted"] = "Asking %s · accepted"
+-- L["Asking %s..."] = "Asking %s..."
+-- L["No open driver under your price limit"] = "No open driver under your price limit"
+-- L["Most I'll pay for a one-tap ride"] = "Most I'll pay for a one-tap ride"
+-- L["per summon"] = "per summon"
+-- L["Wuber only asks open drivers at or under this amount when you book a place. Drag to set from 1g to 20g."] = "Wuber only asks open drivers at or under this amount when you book a place. Drag to set from 1g to 20g."
+-- L["Drag to set the most you'll pay for a one-tap ride, from 1g to 20g."] = "Drag to set the most you'll pay for a one-tap ride, from 1g to 20g."
+-- L["%dm"] = "%dm"
+-- L["Part-time clock"] = "Part-time clock"
+-- L["Open until I close"] = "Open until I close"
+-- L["Open for %d minute"] = "Open for %d minute"
+-- L["Open for %d minutes"] = "Open for %d minutes"
+-- L["Click to cycle 15, 30, 60 minutes, or until you close. When time is up, Wuber turns on Last ride so waiting riders are still summoned."] = "Click to cycle 15, 30, 60 minutes, or until you close. When time is up, Wuber turns on Last ride so waiting riders are still summoned."
+-- L["Open for %d more minute"] = "Open for %d more minute"
+-- L["Open for %d more minutes"] = "Open for %d more minutes"
+-- L["Your %d minute is up: finishing the riders waiting."] = "Your %d minute is up: finishing the riders waiting."
+-- L["Your %d minutes are up: finishing the riders waiting."] = "Your %d minutes are up: finishing the riders waiting."
+
+-- L["Wuber: %s summons to %s · %s"] = "Wuber: %s summons to %s · %s"
+
+-- 2.6.3 03d plain driver page (TODO: 12t)
+-- L["Pay %s by trade when you land. Nothing up front."] = "Pay %s by trade when you land. Nothing up front."
+
 -- L["whispered"] = "whispered"
 -- L["Already whispered them this hour"] = "Already whispered them this hour"
 -- L["You were busy: mid-ride, paused or in combat"] = "You were busy: mid-ride, paused or in combat"
@@ -4161,6 +4198,8 @@ L["Note..."] = "備註..."
 -- L["tells the price, "] = "告知價格，"
 -- L["the summoning spell"] = "召喚法術"
 -- L["would cost "] = "需花費 "
+
+
 
 
 end

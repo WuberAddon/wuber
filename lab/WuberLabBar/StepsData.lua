@@ -21,6 +21,7 @@ WuberLabBarSteps = {
 		-- [03b]
 		-- [03c]
 		-- [03d]
+		{ k = "s", n = 34, t = "In Simple mode, open See all drivers and tap a driver: the page shows the price and how to pay, no flight times or sums. Switch Advanced on in Settings: the comparison is back and says each number once." },
 		{ k = "h", t = "For you and Next stop" },
 		-- [04a]
 		-- [04b]
@@ -33,12 +34,14 @@ WuberLabBarSteps = {
 		-- [04i]
 		-- [05a]
 		-- [05b]
+		{ k = "s", n = 54, t = "Needs a driver open to your Hearthstone's city, and your Hearthstone on cooldown (use it once). Hover the Hearthstone: the tooltip names the driver." },
 		-- [05c]
 		-- [05d]
 		{ k = "h", t = "Flights and boats" },
 		-- [06a]
 		{ k = "s", n = 61, t = "Needs a driver open to a place you have NOT discovered by flight. Talk to a flight master: the card says you can't fly there yet and names the driver; the flight map marks that place." },
 		-- [06b]
+		{ k = "s", n = 62, t = "Needs a driver open on the far side of a boat or zeppelin you can reach. Stand on that dock or tower and wait a few seconds: the Skip the boat card names the driver." },
 		{ k = "h", t = "Book from chat" },
 		-- [07]
 		{ k = "h", t = "Stay and streak" },
@@ -47,15 +50,19 @@ WuberLabBarSteps = {
 		-- [08c]
 		{ k = "h", t = "Part-time driving" },
 		-- [09a]
+		{ k = "s", n = 91, t = "Set the clock beside Open to 15 minutes and open with your crew: the console counts down; at the end Wuber finishes any riders waiting and closes." },
 		-- [09b]
 		{ k = "h", t = "The empty Ride screen" },
 		-- [10a]
 		-- [10b]
+		{ k = "s", n = 104, t = "With no driver open, have a second account offer a summon in public chat: Ride lists it under 'Not Wuber drivers'." },
 		-- [10c]
 		-- [10d]
 		{ k = "h", t = "Simple first steps" },
 		-- [11a]
+		{ k = "s", n = 111, t = "Settings, Riding, Tips, Replay: the five tips play from the first. (A fresh install is checked by the Lab's Auto check.)" },
 		-- [11b]
+		{ k = "s", n = 112, t = "On a Warlock in Simple mode, alone: open the Drive tab twice (close Wuber in between). Both times the card says what it takes and offers to find two clickers; no Closed screen whose Open says no." },
 		-- [11c]
 		{ k = "h", t = "Driver tools" },
 		-- [14a]

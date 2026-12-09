@@ -34,6 +34,10 @@ test("settings effect b11: advertOnline controls whether going online posts a pu
 		w:joinChannel(c, "Trade - City")
 		w:advance(1)
 		W.Char().wizard = true
+		W.Char().crew = {
+			{ name = "Bea", role = "helper", app = false },
+			{ name = "Cal Brown", role = "helper", app = false },
+		}
 
 		local st = openSection(ctx, "driving", false)
 		local ctl = st.controls.advertOnline

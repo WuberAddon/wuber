@@ -6,7 +6,7 @@
 --   D.Stations, D.StationReady, D.PayeeName, D.Role, D.Mode, D.OPEN_WHY, D.ShiftEnded, D.SetOnline,
 --   (D.SetOnline(false) asks "N riders are still with you. Close anyway?" when riders are listed),
 --   D.CanPause, D.SetPaused, D.AdvertPlan, D.AdvertWhy, D.AdvertTarget, D.AdvertClicked, D.PaintAdvert,
---   D.CrewShards
+--   D.CrewShards, D.ShiftMinutes, D.SetShiftMinutes, D.CycleShiftMinutes, D.ShiftTimerText, D.CheckShiftTimer
 -- Internals: Char, Crew, Dest, FOOT_H, HERO_H, IsOpen, IsPaused, IsWarlock, List, MAX_ROWS, N, PAD,
 --   PILL_H, Price, Provider, QROW_GAP, QROW_H, Queue, ROW_GAP, ROW_H, RaidMode, S, SLOT_H, SLOT_W,
 --   STRIP_H, TOP_FIXED, advertOn, call, dr, inCombat, money, now, safeScript, setShown, short,
@@ -98,6 +98,7 @@ end
 local function dr(name, ...) return call(DR[name], ...) end
 
 local function now() return N(call(GetTime)) or 0 end
+local function nowWall() return N(call(time)) or 0 end
 local function inCombat() return call(W.InCombat) == true end
 local function setShown(f, on) if on then f:Show() else f:Hide() end end
 local function money(c) return W.Money(N(c) or 0) end
@@ -303,7 +304,10 @@ function D.Mode()
 	-- any class runs a service once set up; before that: the welcome
 	if role ~= "driver" then return "welcome" end
 	local c = Char()
-	if c and c.wizard ~= true and c.welcomed ~= true and not IsOpen() and #Queue() == 0 and D.CrewCount() == 0 then return "welcome" end
+	if c and not RaidMode() and not IsOpen() and #Queue() == 0 and D.CrewCount() == 0 then
+		if not (W.Advanced and W.Advanced()) and IsWarlock() then return "welcome" end
+		if c.wizard ~= true and c.welcomed ~= true then return "welcome" end
+	end
 	return "console"
 end
 
@@ -405,6 +409,10 @@ function setOnline(on, waitCrew)
 		local ok, why, btns = call(DR.SetOpen, on, on and waitCrew or nil)
 		if on and not ok then
 			if why then toast(D.OPEN_WHY[why] or tostring(why), "warn", nil, true, btns) end
+			if why == "crew" and not (W.Advanced and W.Advanced()) and IsWarlock() and D.CrewCount() == 0
+				and W.UI and type(W.UI.ShowDrive) == "function" then
+				call(W.UI.ShowDrive, "console")
+			end
 			return false
 		end
 		-- a crew member cannot stop the captain's raid summons: say so, no close sound
@@ -426,6 +434,109 @@ function setOnline(on, waitCrew)
 	if shiftEnds and not IsOpen() then D.ShiftEnded(dr("ShiftSummary"), cut) end
 	return true
 end
+
+---------------------------------------------------------------------------
+-- Part-time clock (2.6.3: 15, 30, 60 minutes, or until I close)
+---------------------------------------------------------------------------
+
+local SHIFT_CHOICES = { 0, 15, 30, 60 }
+local SHIFT_VALID = { [0] = true, [15] = true, [30] = true, [60] = true }
+
+function D.ShiftMinutes()
+	local c = Char()
+	local m = c and N(c.shiftMinutes)
+	if m and SHIFT_VALID[m] then return m end
+	return 0
+end
+
+function D.SetShiftMinutes(mins)
+	local c = Char()
+	if not c then return 0 end
+	local m = N(mins)
+	if not m or not SHIFT_VALID[m] then m = 0 end
+	c.shiftMinutes = m
+	if IsOpen() and not RaidMode() and D.Role() == "driver" and not (DR.LastRide and DR.LastRide()) then
+		c.shiftEndsAt = m > 0 and (nowWall() + m * 60) or 0
+	end
+	W.Fire("SETTINGS", "shiftMinutes")
+	D.Refresh()
+	return m
+end
+
+function D.CycleShiftMinutes()
+	local cur = D.ShiftMinutes()
+	for i, m in ipairs(SHIFT_CHOICES) do
+		if m == cur then
+			local nxt = SHIFT_CHOICES[(i % #SHIFT_CHOICES) + 1]
+			return D.SetShiftMinutes(nxt)
+		end
+	end
+	return D.SetShiftMinutes(0)
+end
+
+function D.ShiftTimerText()
+	if not IsOpen() or RaidMode() or D.Role() ~= "driver" then return nil end
+	local c = Char()
+	local ends = c and N(c.shiftEndsAt) or 0
+	if ends <= 0 then return nil end
+	local rem = ends - nowWall()
+	if DR.LastRide and DR.LastRide() then
+		if rem > 0 then return nil end
+		local mins = D.ShiftMinutes()
+		if mins <= 0 then mins = 30 end
+		local shiftRow = W.Plural(mins, "Your %d minute is up: finishing the riders waiting.", "Your %d minutes are up: finishing the riders waiting.")
+		return shiftRow, "amber"
+	end
+	if rem > 0 then
+		local mins = math.max(1, math.ceil(rem / 60))
+		local shiftRow = W.Plural(mins, "Open for %d more minute", "Open for %d more minutes")
+		return shiftRow, "muted"
+	end
+	return nil
+end
+
+local wasOpen
+local function syncShiftEndsAt()
+	local c = Char()
+	if not c then return end
+	local openNow = IsOpen()
+	if openNow then
+		if wasOpen == false and not RaidMode() and D.Role() == "driver" then
+			local mins = D.ShiftMinutes()
+			c.shiftEndsAt = mins > 0 and (nowWall() + mins * 60) or 0
+		end
+		wasOpen = true
+	else
+		c.shiftEndsAt = 0
+		wasOpen = false
+	end
+end
+
+W.Listen("SETTINGS", function(key)
+	if key == "drive" then
+		syncShiftEndsAt()
+		D.Refresh()
+	end
+end)
+
+function D.CheckShiftTimer()
+	if not IsOpen() or RaidMode() or D.Role() ~= "driver" then return false end
+	local c = Char()
+	local ends = c and N(c.shiftEndsAt) or 0
+	if ends <= 0 or nowWall() < ends then return false end
+	if DR.LastRide and DR.LastRide() then return false end
+	if type(DR.SetLastRide) == "function" then
+		call(DR.SetLastRide, true)
+		D.Refresh()
+		return true
+	end
+	return false
+end
+
+W.OnLogin(function()
+	wasOpen = IsOpen()
+	W.Every(1, function() W.Safe("shift timer", D.CheckShiftTimer) end)
+end)
 
 -- Only the people who summon pause the crew: a helper's pause would flip their own screen to
 -- "Paused" while the Warlocks stay open (review #17), so helpers get no pause anywhere.

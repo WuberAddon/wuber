@@ -399,7 +399,7 @@ function Mod.Dial(parent, w, h)
 		end
 		local bare = costing and W.Lf("costing %s", coins(fare)) or coins(fare) -- (the line without its net, when that is too wide)
 		local net, full = "", bare
-		if info.flightCost and info.flightCost > 0 then
+		if not S(info.line) and info.flightCost and info.flightCost > 0 then
 			if fare > info.flightCost then
 				net = "net"
 				if costing then full = W.Lf("costing %s (net %s)", coins(fare), coins(fare - info.flightCost))

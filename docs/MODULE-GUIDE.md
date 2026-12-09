@@ -61,6 +61,7 @@ Peer-to-peer addon messaging, discovery beacons, ride state protocol, community 
 - `Wuber/Net/Clickers.lua` (`Net.Clickers`): "Clickers wanted" (`W.Clickers`): a short-crewed Warlock's ask (kind `H`), the board of asks heard, offers to click; never a driver; one build switch turns it off.
 - `Wuber/Net/BusyZones.lua` (`Net.BusyZones`): the busy-zone hint for drivers (`W.BusyZones`): the riders heard asking for a driver in the last 10 minutes, each counted once, grouped by zone; read by the Drive page's busy line.
 - `Wuber/Net/ForYou.lua` (`Net.ForYou`): local-only "For you" ride suggestions (`W.ForYou`): Hearthstone cooldown bind city and quest counts per zone; never sends anything and never stores quest titles.
+- `Wuber/Net/Heading.lua` (`Net.Heading`): local-only "Next stop" heading layer (`W.Heading`): reader precedence, safety rules, short-hop filtering, and change throttling for destination readers; never sends or stores anything.
 
 ## `Wuber/Theme/`
 

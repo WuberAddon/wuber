@@ -6,7 +6,8 @@
 
 Reads the pull request text from the environment: PR_BODY (the description), PR_LABELS (comma separated label names),
 PR_ACTOR (who opened or updated it). Recomputes scope from the changed files (small_scope / touches_addon) when no
-PASS line is present; an explicit "pr-checks: PASS (small change: scrub only)" claim on a non-small pull request is
+PASS line is present. The gate lines it knows: "pr-checks: mode=light ... => PASS ..." (the default light gate) or
+"pr-checks: PASS (light gate)", and the older "pr-checks: PASS (fast|full|hosted gate)" lines. An explicit "pr-checks: PASS (small change: scrub only)" claim on a non-small pull request is
 still rejected. small() below is the same rule as P.small in tools/pr-scope.lua (tools/test_pr_gate_check.py compares
 the two). With --base the scope reads git diff --name-status (new test files count as new); with --files every file
 counts as changed, so a test file there is never small.
@@ -21,6 +22,8 @@ import sys
 RELEASE_BRANCH = re.compile(r"^release/\d+\.\d+\.\d+$")
 RELEASE_LINE = re.compile(r"^[ \t]*release-gate: (?:running|PASS) on [0-9a-f]{7,40}\b.*$", re.M)
 LINE = re.compile(r"^[ \t]*pr-checks: PASS \((?:(fast|full|hosted) gate(?:, run \d+|, since last pass [0-9a-f]{7,40})?|(small) change: scrub only)\)[ \t]*$", re.M)
+# the light gate (9 Dec 2026): its own PASS line, or the summary line pr-checks.sh ends with
+LIGHT_LINE = re.compile(r"^[ \t]*pr-checks: (?:PASS \(light gate(?:, since last pass [0-9a-f]{7,40})?\)[ \t]*|mode=light\b[^\n]*=> PASS\b[^\n]*)$", re.M)
 
 # the same lists as tools/pr-scope.lua (GATE, RULES, CODE); keep them in step
 GATE = [r"^tools/pr-checks\.sh$", r"^tools/quick-check\.", r"^tools/ci-shard\.sh$", r"^tools/suite[\w-]*\.sh$", r"^tools/fresh-suite\.sh$",
@@ -116,8 +119,10 @@ def check(body, labels, actor, files, changes=None, folders=(), not_auto=(), hea
         return True, 'skipped: labelled "%s"' % SKIP_LABEL
     text = (body or "").replace("\r\n", "\n").replace("\r", "\n")
     gates = set(a or b for a, b in LINE.findall(text))
+    if LIGHT_LINE.search(text):
+        gates.add("light")
     if not gates and RELEASE_BRANCH.match(head or "") and RELEASE_LINE.search(text):
-        return True, "ok: release pull request; its local wide gate runs on the same commit (tools/release.sh)"
+        return True, "ok: release pull request; the hosted checks on the same commit are its proof (tools/release.sh)"
     if not gates:
         good, _ = small_scope(changes if changes is not None else [("M", f) for f in files], folders, not_auto)
         if good:

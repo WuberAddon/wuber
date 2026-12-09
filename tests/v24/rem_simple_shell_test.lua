@@ -180,7 +180,7 @@ end)
 
 test("v24 simple shell: first-open guide in Simple for a Mage says of 4 and never of 5", function()
 	local w = T.newWorld()
-	local r = T.rider(w, T.TESTCHAR, { simple = true })
+	local r = T.rider(w, T.TESTCHAR, { simple = true, saved = { Wuber = { coach = false } } })
 	T.settle(w)
 	r.W.UI.Toggle(true)
 	w:advance(5)

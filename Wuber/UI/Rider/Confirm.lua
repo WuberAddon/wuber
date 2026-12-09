@@ -47,6 +47,8 @@ local setShown = KitMod.setShown
 local ui = KitMod.ui
 local BLOCK_TEXT = SecureMod.BLOCK_TEXT
 local doCancel = SecureMod.doCancel
+local placeBlock = SecureMod.placeBlock
+local placeMaxCopper = SecureMod.placeMaxCopper
 local requestBlock = SecureMod.requestBlock
 local requestMacro = SecureMod.requestMacro
 local buildMapPanel = HomeMapMod.buildMapPanel
@@ -161,29 +163,10 @@ end
 
 -- Confirm (the author's pick, 02 v3): the route on a map strip up to a glowing portal pin, then one
 -- sheet: "Summon to Undercity" with the fare big on the right, a violet pill with what the
--- summon saves ("5 min faster · Net 27s vs flying", only what we know), the driver card
--- (avatar, name, place · crew · state, the heart), "Trade 50s after you arrive", and one big
--- "Request summon · 50s" button (the secure WuberRequestButton lies over it as before). The
--- whisper it sends is in the button's tooltip.
--- (Simple mode) one line in place of the Fly or summon dial: "Summon 30 sec. Fly about 9 min."
-local function simpleDialLine(info)
-	if type(info) ~= "table" then return nil end
-	local parts = {}
-	local wait = N(info.wait)
-	if wait and wait > 0 then
-		if wait < 60 then
-			parts[#parts + 1] = W.Lf("Summon %d sec.", math.floor(wait + 0.5))
-		else
-			parts[#parts + 1] = W.Lf("Summon about %d min.", math.max(1, math.floor(wait / 60 + 0.5)))
-		end
-	end
-	local fly = N(info.flySecs)
-	if fly and fly > 0 then
-		parts[#parts + 1] = W.Lf("Fly about %d min.", math.max(1, math.floor(fly / 60 + 0.5)))
-	end
-	if #parts == 0 then return nil end
-	return table.concat(parts, " ")
-end
+-- summon saves ("Net 27s vs flying", only what we know), the driver card
+-- (avatar, name, place · crew · state, the heart), "Pay 50s by trade when you land. Nothing up front."
+-- (or "Trade 50s after you arrive" in Advanced), and one big "Request summon · 50s" button (the
+-- secure WuberRequestButton lies over it as before). The whisper it sends is in the button's tooltip.
 
 local function buildConfirm(body)
 	local s = { frame = CreateFrame("Frame", nil, body) }
@@ -346,6 +329,7 @@ local function buildConfirm(body)
 	s.note = T.Text(pay, "sub", "white", "LEFT", "medium")
 	s.note:SetPoint("LEFT", pay, "LEFT", 44, 0)
 	s.note:SetWidth(INNER - 56)
+	T.FitOrWrap(s.note)
 	pay:EnableMouse(true)
 	T.Tip(pay, W.L["How you pay"], W.L["Nothing now. After the summon your driver opens a trade: you type the gold yourself and click Trade."])
 	s.pay = pay
@@ -389,10 +373,40 @@ local function buildConfirm(body)
 	safeScript(s.leave, "OnClick", leaveGroup)
 	T.Tip(s.leave, W.L["Leave group"], W.L["Leave your group so the driver can invite you to theirs."])
 
+	s.limitLink = T.Pill(card, W.L["Change price limit"], "dark", 150, 34)
+	s.limitLink:SetPoint("TOPRIGHT", card, "TOPRIGHT", -PAD, -232)
+	safeScript(s.limitLink, "OnClick", function()
+		if UI.OpenSettings then UI.OpenSettings("riding") end
+	end)
+	T.Tip(s.limitLink, W.L["Price limit"], W.L["Open Riding settings to change the most you'll pay for a one-tap ride."])
+	s.limitLink:Hide()
+
 	s.request = T.MainButton(card, W.L["Request summon"]) -- (Design 2) the one main button's place; the secure overlay follows its rect
 	safeScript(s.request, "OnClick", function(self)
 		-- only reached when the secure button isn't over it
 		if self.inactive then return end
+		if ui.placeName and not ui.confirmKey then
+			local why, plan = placeBlock(ui.placeName)
+			if inCombat() and not why then
+				local ride, no = call(W.Booking.Start, ui.placeName, plan and plan.maxCopper or placeMaxCopper())
+				if ride then
+					UI.Toast(W.L["Request sent. No whisper in combat."], "info")
+					ui.manual = "home"
+					UI.Refresh(true)
+				else
+					UI.Toast(BLOCK_TEXT[no or ""] or W.L["Couldn't send the request"], "warn")
+				end
+				return
+			end
+			if why then
+				UI.Toast(BLOCK_TEXT[why] or W.L["Can't request right now"], "warn")
+				return
+			end
+			ui.animUntil = 0
+			UI.SyncSecure()
+			UI.Toast(W.L["One moment - click Request again"], "info")
+			return
+		end
 		local why = requestBlock(ui.confirmKey)
 		if inCombat() and not why then
 			-- book while busy: the request goes out, the chat whisper (protected) doesn't
@@ -423,7 +437,7 @@ local function buildConfirm(body)
 
 	function s.enter(key)
 		ui.manual = "confirm"
-		ui.confirmKey = key or ui.confirmKey
+		if not ui.placeName then ui.confirmKey = key or ui.confirmKey end
 		-- what flying there costs, if we don't know: ask the driver (shared flight prices, 2.2.1)
 		if ui.confirmKey and type(W.AskFlight) == "function" then call(W.AskFlight, ui.confirmKey) end
 		-- (AUD-134) a driver who is gone: nothing of the earlier driver's card is kept
@@ -447,13 +461,9 @@ local function buildConfirm(body)
 		-- (round 13, I14) by boat or zeppelin from here: no flight price to set against the fare
 		local free = info and info.crossing and (N(info.flightCost) or 0) <= 0
 		local parts, tips = {}, {}
-		if sec and sec > 0 then
-			-- (AU24-18) a worked-out time says about
-			if summonWins then
-				parts[1] = info.flyAbout and W.Lf("about %s faster", duration(sec)) or W.Lf("%s faster", duration(sec))
-			else
-				parts[1] = info.flyAbout and W.Lf("Summon is about %s faster", duration(sec)) or W.Lf("Summon is %s faster", duration(sec))
-			end
+		if sec and sec > 0 and not summonWins then
+			-- (AU24-18) a worked-out time says about; when summon wins, the verdict already states the time saved
+			parts[1] = info.flyAbout and W.Lf("Summon is about %s faster", duration(sec)) or W.Lf("Summon is %s faster", duration(sec))
 			if free then
 				-- the crossing's word ("zeppelin" / "boat") is the booking's identity; translated only where shown
 				tips[1] = info.crossing == "zeppelin" and W.Lf("Saves about %s against the zeppelin from where you stand (the wait for the summon taken off).", duration(sec)) or W.Lf("Saves about %s against the boat from where you stand (the wait for the summon taken off).", duration(sec))
@@ -485,7 +495,107 @@ local function buildConfirm(body)
 		return table.concat(parts, " · "), table.concat(tips, " ")
 	end
 
+	local function updatePlace(place)
+		local maxCopper = placeMaxCopper()
+		local why, plan = placeBlock(place)
+		local drivers = plan and plan.drivers or {}
+		local count = plan and plan.count or 0
+		local lo, hi
+		for _, entry in ipairs(drivers) do
+			local p = N(entry.price) or 0
+			if not lo or p < lo then lo = p end
+			if not hi or p > hi then hi = p end
+		end
+		local atDest = why == "here"
+		s.map.routeDest = (not atDest) and place or nil
+		local label = W.PlaceLabel(place)
+		card.price:SetText(hi and (lo == hi and money(hi) or (money(lo) .. " - " .. money(hi))) or "")
+		local pw = N(card.price:GetStringWidth()) or 0
+		card.headline:SetWidth(math.max(120, INNER - math.max(92, math.ceil(pw) + 12)))
+		card.headline:SetText(W.Lf("Summon to %s", label))
+		if T.LineExtra then
+			s.headExtra = math.ceil(T.LineExtra(card.headline))
+		else
+			local px = card.headline.wuberPx or "title"
+			s.headExtra = card.headline.wuberWrapped and math.ceil(T.DrawnSize(px) + T.Spacing(px)) or 0
+		end
+		card.service:SetText(label)
+		if count > 0 then
+			card.driver:SetText(W.Plural(count, "%d open driver", "%d open drivers"))
+		else
+			card.driver:SetText(W.L["No open drivers under limit"])
+		end
+		card.heart:Hide()
+		card.note:Hide()
+		if card.again then card.again:Hide() end
+		if card.crown then card.crown:Hide() end
+		T.ShowPioneer(card, "pioneer", nil, 16, card.row, true)
+		card.avatar:SetVertexColor(T.RGB("accent"))
+		row:SetHeight(70)
+		setShown(row, true)
+		for _, h in ipairs({ s.dial, s.dialSimple, s.saved, s.pvp, s.rc }) do h:Hide() end
+		if Mod.side and Mod.side.about then Mod.side.about:Hide() end
+		s.route:SetMaxWidth(s.wide and (INNER - 46) or INNER)
+		setShown(s.route, not atDest)
+		if not atDest then s.route:Update(place) end
+		local showPay = (why ~= "nobody" and why ~= "here")
+		local blocks = { { frame = row, h = 70 } }
+		setShown(pay, showPay)
+		if showPay then
+			s.note:SetText(W.L["Pay by trade after you arrive"])
+			blocks[#blocks + 1] = { frame = pay, h = 40 }
+		end
+		s.leave:Hide()
+		s.limitLink:Hide()
+		s.warn:Hide()
+		if why == "group" then
+			local lw = N(s.leave:GetWidth()) or 130
+			s.warn:SetWidth(math.max(140, INNER - lw - 14))
+			s.warn:SetText(W.L["You're in a group. Leave it so the driver can invite you."])
+			setShown(s.warn, true)
+			setShown(s.leave, true)
+			blocks[#blocks + 1] = { frame = s.warn, h = 36, dy = 4, also = s.leave }
+		elseif atDest then
+			local at = type(W.AlreadyAt) == "function" and call(W.AlreadyAt, place) or place
+			s.warn:SetWidth(math.max(180, (N(card:GetWidth()) or 0) - 2 * PAD))
+			s.warn:SetText(W.Lf("You're already in %s.", tostring(at)))
+			setShown(s.warn, true)
+			blocks[#blocks + 1] = { frame = s.warn, h = 36, dy = 4 }
+		elseif why == "nobody" then
+			local lw = N(s.limitLink:GetWidth()) or 150
+			s.warn:SetWidth(math.max(140, INNER - lw - 14))
+			s.warn:SetText(W.Lf("No open driver for %s at or under %s.", label, money(maxCopper)))
+			setShown(s.warn, true)
+			setShown(s.limitLink, true)
+			blocks[#blocks + 1] = { frame = s.warn, h = 44, dy = 4, also = s.limitLink }
+		end
+		s.whisper = nil
+		stackCard(s, blocks)
+		if s.map:IsVisible() then updateMap(s.map, UI.Drivers()) end
+		if why then
+			s.request:SetLabel(BLOCK_TEXT[why] or W.L["Can't request"])
+			s.request:SetActive(false)
+		else
+			local btnLabel = W.Lf("Request summon · up to %s", money(hi))
+			local small = inCombat()
+			if s.request.small ~= small then
+				s.request.small = small
+				T.SetFont(s.request.label, small and "body" or "heading", "bold")
+			end
+			s.request:SetLabel(btnLabel)
+			s.request:SetActive(true)
+		end
+		Mod.sideUpdate()
+	end
+
 	function s.update()
+		if not ui.confirmKey and ui.placeName then
+			updatePlace(ui.placeName)
+			return
+		end
+		s.limitLink:Hide()
+		setShown(card.heart, true)
+		card.headline:SetWidth(INNER - 92)
 		local d = UI.Driver(ui.confirmKey)
 		if d then s.last = d end
 		d = d or s.last
@@ -581,7 +691,8 @@ local function buildConfirm(body)
 		end
 		card.price:SetText(money(d.price))
 		local total = (N(d.price) or 0) + UI.TipFor(N(d.price) or 0, UI.TipPct())
-		local line, tip = s.savings(d, total)
+		local line, tip
+		if adv then line, tip = s.savings(d, total) end
 		s.savedTip = tip
 		s.route:SetMaxWidth(s.wide and (INNER - 46) or INNER)
 		if atDest then
@@ -590,29 +701,21 @@ local function buildConfirm(body)
 			s.route:Show()
 			s.route:Update(d.dest)
 		end
-		-- the dial when flying is known (the pill's words go under its verdict), else the pill
-		local info = Booking.DialInfo(d, total, { line = line })
-		local simpleLine = (not adv and info) and simpleDialLine(info) or nil
-		if adv then
+		-- the dial when flying is known (the pill's words go under its verdict), else the pill; Simple mode omits both
+		local info = adv and Booking.DialInfo(d, total, { line = line }) or nil
+		if adv and info then
 			s.dial:SetSize(INNER, 88)
 			s.dial:Set(info)
 		end
 		local blocks = {}
 		-- (AUD-134 follow-up) the gone card hid the dial and the row: each block is shown or hidden here
 		setShown(s.dial, adv and info ~= nil)
-		setShown(s.dialSimple, simpleLine ~= nil)
+		s.dialSimple:Hide()
 		row:Show()
 		if adv and info then
 			s.saved:Hide()
 			blocks[#blocks + 1] = { frame = s.dial, h = 88 + (s.dial.extra or 0), dy = -4 }
-		elseif simpleLine then
-			s.saved:Hide()
-			s.dialSimple.text:SetText(simpleLine)
-			local th = math.ceil(N(s.dialSimple.text:GetStringHeight()) or T.DrawnSize("small"))
-			local dsH = math.max(36, th + 20)
-			s.dialSimple:SetHeight(dsH)
-			blocks[#blocks + 1] = { frame = s.dialSimple, h = dsH }
-		elseif line then
+		elseif adv and line then
 			s.saved:SetTag(line)
 			if not s.saved:IsShown() then A.FadeIn(s.saved, 0.25) end
 			blocks[#blocks + 1] = { frame = s.saved, h = 28, dy = 4 }
@@ -674,7 +777,8 @@ local function buildConfirm(body)
 		local inside = type(W.InInstance) == "function" and call(W.InInstance) == true
 		local due = N(d.price) or 0
 		if useRc then due = math.max(0, due - cover) end
-		local payText = W.Lf("Trade %s after you arrive", money(d.price))
+		local payText = adv and W.Lf("Trade %s after you arrive", money(d.price))
+			or W.Lf("Pay %s by trade when you land. Nothing up front.", money(d.price))
 		if useRc then
 			if due > 0 then
 				payText = W.Lf("Raincheck covers %s · trade %s after", money(math.min(cover, N(d.price) or 0)), money(due))
@@ -813,16 +917,18 @@ local function buildFinding(body)
 	end
 
 	s.title = T.Text(f, "display", "white", "CENTER", "bold")
-	s.title:SetPoint("TOP", f, "TOP", 0, -318)
+	s.title:SetPoint("TOP", f, "TOP", 0, -310)
 	s.title:SetText(W.L["Finding your driver"])
 	-- (a longer title: held to the window's width, then fitted; a title that fits keeps its size)
 	if type(T.MeasureText) == "function" and (N(T.MeasureText(W.L["Finding your driver"], "display", "bold")) or 0) * 1.06 > INNER then s.title:SetWidth(INNER) end
 	s.sub = T.Text(f, "body", "muted", "CENTER", "regular")
 	s.sub:SetPoint("TOP", s.title, "BOTTOM", 0, -8)
 	s.sub:SetWidth(INNER)
+	Try(s.sub, "SetWordWrap", true)
+	Try(s.sub, "SetMaxLines", 0)
 	local track = CreateFrame("Frame", nil, f)
 	track:SetSize(260, 4)
-	track:SetPoint("TOP", f, "TOP", 0, -396)
+	track:SetPoint("TOP", s.sub, "BOTTOM", 0, -10)
 	T.PillFill(track, "line", 4, "BACKGROUND")
 	s.fill = CreateFrame("Frame", nil, track)
 	s.fill:SetPoint("TOPLEFT", track, "TOPLEFT")
@@ -830,14 +936,23 @@ local function buildFinding(body)
 	local grad = T.Tex(s.fill, "hgrad", "ARTWORK")
 	grad:SetAllPoints(s.fill)
 	s.left = T.Text(f, "caption", "muted", "CENTER", "regular")
-	s.left:SetPoint("TOP", track, "BOTTOM", 0, -8)
+	s.left:SetPoint("TOP", track, "BOTTOM", 0, -4)
 	leaveRow(s, f, -424)
+	s.group:ClearAllPoints()
+	s.group:SetPoint("TOP", s.left, "BOTTOM", 0, -10)
+
+	s.lateInvite = T.Text(f, "sub", "gold", "CENTER", "medium")
+	s.lateInvite:SetWidth(INNER)
+	Try(s.lateInvite, "SetWordWrap", true)
+	s.lateInvite:SetText(W.L["That invite is from a driver who answered too late."])
+	s.lateInvite:Hide()
 
 	s.cancel = T.Pill(f, W.L["Cancel request"], "dark", T.MAIN.h, T.MAIN.h) -- (Design 2) the main button's place, a second button
 	s.cancel:ClearAllPoints()
 	s.cancel:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", T.MAIN.side, T.MAIN.foot)
 	s.cancel:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -T.MAIN.side, T.MAIN.foot)
 	s.cancel:SetHeight(T.MAIN.h)
+	s.lateInvite:SetPoint("BOTTOM", s.cancel, "TOP", 0, 4)
 	safeScript(s.cancel, "OnClick", function() doCancel(false) end)
 	T.Tip(s.cancel, W.L["Cancel request"], W.L["Take back your request. Nothing to pay."], "ANCHOR_TOP")
 	s.tier = tierChip(f)
@@ -858,10 +973,50 @@ local function buildFinding(body)
 		if s.sweep.wuberSpin then s.sweep.wuberSpin:Stop() end
 	end
 
+	local function findingLines(bs)
+		local declinedByKey = {}
+		for _, dec in ipairs(bs.declined or {}) do
+			if dec.key then declinedByKey[dec.key] = dec end
+		end
+		local parts = {}
+		local curKey = (bs.accepted and bs.accepted.key) or (bs.asking and bs.asking.key)
+		for _, entry in ipairs(bs.list or {}) do
+			if curKey and entry.key == curKey then break end
+			local dec = declinedByKey[entry.key]
+			if dec then
+				parts[#parts + 1] = W.Lf("Asking %s · declined", dec.name or entry.name)
+			else
+				parts[#parts + 1] = W.Lf("Asking %s · no answer", entry.name)
+			end
+		end
+		if bs.accepted then
+			parts[#parts + 1] = W.Lf("Asking %s · accepted", bs.accepted.name)
+		elseif bs.asking then
+			parts[#parts + 1] = W.Lf("Asking %s...", bs.asking.name)
+		end
+		return table.concat(parts, " · ")
+	end
+
 	function s.update()
 		local rv = rideView()
 		local who = rv and rv.short or W.L["the driver"]
-		s.sub:SetText(W.Lf("Waiting for %s to accept...", who))
+		local bs = (type(W.Booking) == "table" and W.Booking.ON and type(W.Booking.State) == "function") and call(W.Booking.State) or nil
+		s.bookActive = (bs and bs.active) and true or false
+		if s.bookActive then
+			local NetBase = W.Mod and W.Mod("Net.Base")
+			local NETK = NetBase and NetBase.NETK
+			s.bookLimit = (NETK and N(NETK.BOOK_STEP)) or 20
+		else
+			s.bookLimit = nil
+		end
+		if bs and bs.active then
+			local lines = findingLines(bs)
+			s.sub:SetText(lines ~= "" and lines or W.Lf("Waiting for %s to accept...", who))
+			setShown(s.lateInvite, bs.lateInvite == true)
+		else
+			s.sub:SetText(W.Lf("Waiting for %s to accept...", who))
+			s.lateInvite:Hide()
+		end
 		-- (HUNT-27: ride.grouped is never set anywhere, so ask the roster itself)
 		local grouped = rv and inGroup() and not inGroupWith(rv.driverKey)
 		setShown(s.group, grouped)
@@ -886,8 +1041,13 @@ local function buildFinding(body)
 	function s.frameTick()
 		local rv = rideView()
 		local at = rv and rv.at
-		-- (FAB-08) a request that goes by whisper waits 120 s (Net.Rides), so the bar runs over that, not 40
-		local limit = (rv and rv.raw and rv.raw.noAddon) and 120 or REQUEST_TIMEOUT
+		local limit
+		if s.bookActive then
+			limit = s.bookLimit or 20
+		else
+			-- (FAB-08) a request that goes by whisper waits 120 s (Net.Rides), so the bar runs over that, not 40
+			limit = (rv and rv.raw and rv.raw.noAddon) and 120 or REQUEST_TIMEOUT
+		end
 		local left = at and (limit - (now() - at)) or limit
 		left = clamp(left, 0, limit)
 		s.fill:SetWidth(math.max(4, 260 * left / limit))
@@ -1184,16 +1344,20 @@ end
 function Mod.sideUpdate()
 	local s = side.conf
 	if not (s and s.wide and side.holder) then return end
-	local d, dest
+	local d, dest, atDest
 	if ui.screen == "finding" then
 		local rv = rideView()
 		d = rv and UI.Driver(rv.driverKey) or nil
 		dest = rv and rv.dest or nil
+		atDest = d and dest and requestBlock(d.key) == "here"
+	elseif ui.placeName and not ui.confirmKey then
+		dest = ui.placeName
+		atDest = dest and placeBlock(dest) == "here"
 	else
 		d = UI.Driver(ui.confirmKey) or s.last
 		dest = d and d.dest or nil
+		atDest = d and dest and requestBlock(d.key) == "here"
 	end
-	local atDest = d and dest and requestBlock(d.key) == "here"
 	s.map.routeDest = (not atDest) and dest or nil
 	if s.map:IsVisible() then updateMap(s.map, UI.Drivers()) end
 	-- (round 12, item 9) World first, else the rider's last pick on Here/World (WorldMap.Wanted)

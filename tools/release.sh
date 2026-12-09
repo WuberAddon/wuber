@@ -1,12 +1,12 @@
 #!/bin/bash
 # tools/release.sh: one release, start to finish, with no chat in the middle (the maintainer, 4 Dec 2026: the faster release workflow).
 #
-#   bash tools/release.sh <x.y.z> [--private FILE] [--out DIR] [--remote NAME] [--plan]       prepare: everything up to the maintainer's yes
+#   bash tools/release.sh <x.y.z> [--private FILE] [--out DIR] [--remote NAME] [--local-wide] [--plan]   prepare: everything up to the maintainer's yes
 #   bash tools/release.sh <x.y.z> --ship [--out DIR] [--remote NAME] [--plan]                  ship: only after the maintainer's yes
 #   powershell -File tools/release.ps1 <x.y.z> [...]                                           the same from PowerShell (Git Bash)
 #
 # One branch per release: release/<x.y.z>, made from main; every fix for the release goes on it (no pull request per fix), each checked
-# with the fast gate only (bash tools/pr-checks.sh .). Run this script on that branch, in a clean checkout, when the branch is done.
+# with the light gate only (bash tools/pr-checks.sh .). Run this script on that branch, in a clean checkout, when the branch is done.
 #
 # PREPARE, in this order (each step stops the script with ONE plain line "release: STOP: ..." when it fails; nothing after it runs):
 #   1. checks: the branch is release/<x.y.z>, nothing uncommitted, main is inside the branch (else merge main first: the tested tree must
@@ -16,12 +16,13 @@
 #      version" (none when they already say it). That commit is the release commit; nothing is committed after it.
 #   3. ONE push of the branch and ONE release pull request into main (opened, or its text updated). Its text carries the line
 #      "release-gate: running on <commit>", which tools/pr-gate-check.py accepts for a release/<x.y.z> branch.
-#   4. AT THE SAME TIME on that same commit: the hosted checks (the whole suite, the layout check at three screen sizes, the nine
-#      languages) and the LOCAL full gate, always wide: WUBER_SUITE_LOCK=<lock> bash tools/pr-checks.sh . --wide (16 shards, holding the
-#      suite lock; never --shards 4). The script waits for both by itself (gh pr checks --watch and the local gate's exit code).
-#      Hosted checks that have not started 15 minutes after the push (RELEASE_START_WAIT seconds) stop the script after the local gate
-#      ends, with its result: the CI-outage rule of docs/RELEASING.md then decides.
-#   5. both green: the pull request text gets "pr-checks: PASS (full gate)" and "release-gate: PASS on <commit>", then LAST, from that exact
+#   4. THE PROOF: the hosted checks on that commit (the whole suite, the layout check at three screen sizes, the nine languages), all of
+#      them green and "all-checks" among them (the maintainer, 9 Dec 2026: the heavy work runs on GitHub, not on this PC). No local
+#      suite runs by default. --local-wide ALSO runs the local full gate AT THE SAME TIME, always wide: WUBER_SUITE_LOCK=<lock> bash
+#      tools/pr-checks.sh . --wide (16 shards, holding the suite lock; never --shards 4), and the script waits for both.
+#      Hosted checks that have not started 15 minutes after the push (RELEASE_START_WAIT seconds) stop the script (with --local-wide
+#      after the local gate ends, with its result: the CI-outage rule of docs/RELEASING.md then decides).
+#   5. green: the pull request text gets "release-gate: PASS on <commit>" (with --local-wide also "pr-checks: PASS (full gate)"), then LAST, from that exact
 #      commit: the zip (tools/make_release_zip.py --version <x.y.z> --smoke <commit>), its sha256, the release notes and the CurseForge
 #      texts (git show <commit>:<file>), the GitHub release body github-release-<x.y.z>.md (tools/release-body.py: only the part of
 #      docs/release-notes-<x.y.z>.md after its first "---" line, never the CurseForge paste instructions), checked by tools/release-text-check.py, in the out folder (default ../wuber-release/<x.y.z>,
@@ -43,15 +44,16 @@
 #
 # --plan prints the steps with the names filled in and runs nothing. --private FILE: the private scrub list for the gate and the text
 # check (default WUBER_PRIVATE_PATTERNS). The suite lock: WUBER_SUITE_LOCK, else a shared folder in the system temp folder.
-# For tests: RELEASE_GH (the gh command), RELEASE_GATE (a shell command run instead of the wide gate), RELEASE_ZIP (a command run instead
+# For tests: RELEASE_GH (the gh command), RELEASE_GATE (a shell command run instead of the --local-wide gate), RELEASE_ZIP (a command run instead
 # of python tools/make_release_zip.py, same arguments), RELEASE_POLL (seconds between looks, default 15), RELEASE_START_WAIT (900).
 # Exit 0: done (prepare: READY line; ship: SHIPPED line). Exit 1: stopped (the STOP line says why). Exit 2: bad usage.
 if [ "$1" = "--help" ] || [ -z "$1" ]; then awk 'NR > 1 && /^#/ { print; next } NR > 1 { exit }' "$0"; exit 0; fi
-ver=""; ship=0; plan=0; remote=origin; out=""; private="${WUBER_PRIVATE_PATTERNS:-}"
+ver=""; ship=0; plan=0; localwide=0; remote=origin; out=""; private="${WUBER_PRIVATE_PATTERNS:-}"
 while [ $# -gt 0 ]; do
   case "$1" in
     --ship) ship=1 ;;
     --plan) plan=1 ;;
+    --local-wide) localwide=1 ;;
     --private) private="$2"; shift ;;
     --out) out="$2"; shift ;;
     --remote) remote="$2"; shift ;;
@@ -81,8 +83,12 @@ if [ "$plan" = 1 ]; then
     say "plan 1 checks: on $branch, clean, $remote/main inside the branch, no tag v$ver, release/CHANGELOG-$ver.md and docs/release-notes-$ver.md committed"
     say "plan 2 bump: ## Version $ver in Wuber/*.toc and W.VERSION in Wuber/Core/Base.lua, commit 'Release $ver: set the version' (the release commit)"
     say "plan 3 push $branch once to $remote; open or update the one release pull request into main"
-    say "plan 4 at the same time on that commit: the hosted checks (gh pr checks --watch) and the local gate: $gate_line"
-    say "plan 5 both green: from that commit the zip (make_release_zip.py --version $ver --smoke), sha256, release notes, CurseForge texts, github-release-$ver.md (tools/release-body.py) in $out"
+    if [ "$localwide" = 1 ]; then
+      say "plan 4 at the same time on that commit: the hosted checks (gh pr checks --watch) and the local gate: $gate_line"
+    else
+      say "plan 4 the hosted checks on that commit are the proof (gh pr checks --watch, all-checks green); no local suite (--local-wide runs it too)"
+    fi
+    say "plan 5 green: from that commit the zip (make_release_zip.py --version $ver --smoke), sha256, release notes, CurseForge texts, github-release-$ver.md (tools/release-body.py) in $out"
     say "plan never: a second push, a merge, a tag, an upload or a release"
   else
     say "plan ship $ver (out: $out)"
@@ -136,7 +142,11 @@ if [ "$ship" = 0 ]; then
     echo "What changed for players: release/CHANGELOG-$ver.md; the CurseForge changelog: docs/release-notes-$ver.md."
     echo
     echo "Release commit: $sha"
-    echo "release-gate: running on $sha (the local wide suite, 16 shards, beside the hosted checks on the same commit; tools/release.sh)"
+    if [ "$localwide" = 1 ]; then
+      echo "release-gate: running on $sha (the hosted checks and the local wide suite, 16 shards, on the same commit; tools/release.sh)"
+    else
+      echo "release-gate: running on $sha (the hosted checks on this commit are the proof; tools/release.sh)"
+    fi
     echo
     echo "Merge, tag and upload only after the maintainer's yes, with: bash tools/release.sh $ver --ship"
   } > "$bodyf"
@@ -153,12 +163,15 @@ if [ "$ship" = 0 ]; then
   echo "$n" > "$out/pr.txt"
   for i in 1 2 3 4 5 6 7 8 9 10 11 12; do [ "$(pr_head "$n")" = "$sha" ] && break; sleep 5; done
   [ "$(pr_head "$n")" = "$sha" ] || die "pull request #$n does not show $sha as its head"
-  # 4. the hosted checks and the local wide gate, at the same time, on $sha
+  # 4. the hosted checks on $sha (the proof), and with --local-wide the local wide gate at the same time
   rm -f "$out/gate.code" "$out/hosted.code" "$out/TESTED.txt"
-  ( if [ -n "$RELEASE_GATE" ]; then bash -c "$RELEASE_GATE"; else WUBER_SUITE_LOCK="$lock" bash tools/pr-checks.sh . --wide ${private:+--private "$private"}; fi > "$out/gate.txt" 2>&1
-    echo $? > "$out/gate.code" ) &
-  gpid=$!
-  say "local wide gate started (pid $gpid, log $out/gate.txt)"
+  gpid=""
+  if [ "$localwide" = 1 ]; then
+    ( if [ -n "$RELEASE_GATE" ]; then bash -c "$RELEASE_GATE"; else WUBER_SUITE_LOCK="$lock" bash tools/pr-checks.sh . --wide ${private:+--private "$private"}; fi > "$out/gate.txt" 2>&1
+      echo $? > "$out/gate.code" ) &
+    gpid=$!
+    say "local wide gate started (pid $gpid, log $out/gate.txt)"
+  fi
   ( waited=0
     while :; do
       c=$("$GH" pr checks "$n" --json name -q length 2>/dev/null | tr -d '\r')
@@ -166,11 +179,25 @@ if [ "$ship" = 0 ]; then
       [ "$waited" -ge "$START_WAIT" ] && { echo "no hosted checks $waited s after the push" > "$out/hosted.txt"; echo 3 > "$out/hosted.code"; exit 0; }
       sleep "$POLL"; waited=$((waited + POLL))
     done
-    "$GH" pr checks "$n" --watch --interval 30 > "$out/hosted.txt" 2>&1
-    echo $? > "$out/hosted.code" ) &
+    # the watch ends when no listed check is pending; it only counts once all-checks (the job that needs every other) says pass
+    while :; do
+      "$GH" pr checks "$n" --watch --interval 30 > "$out/hosted.txt" 2>&1
+      wcode=$?
+      [ "$wcode" != 0 ] && break
+      all=$("$GH" pr checks "$n" --json name,bucket -q '.[] | select(.name == "all-checks") | .bucket' 2>/dev/null | tr -d '\r' | head -n 1)
+      [ "$all" = pass ] && break
+      [ "$waited" -ge "$START_WAIT" ] && { echo "all-checks never passed (it says: ${all:-not listed})" >> "$out/hosted.txt"; wcode=4; break; }
+      sleep "$POLL"; waited=$((waited + POLL))
+    done
+    echo "$wcode" > "$out/hosted.code" ) &
   hpid=$!
-  say "waiting for the hosted checks of #$n and the local gate"
   gdone=0; hdone=0; gsum=""
+  if [ "$localwide" = 1 ]; then
+    say "waiting for the hosted checks of #$n and the local gate"
+  else
+    say "waiting for the hosted checks of #$n (the proof; no local suite)"
+    gdone=1
+  fi
   while [ "$gdone" = 0 ] || [ "$hdone" = 0 ]; do
     if [ "$gdone" = 0 ] && [ -f "$out/gate.code" ]; then
       gdone=1; gcode=$(cat "$out/gate.code")
@@ -180,6 +207,13 @@ if [ "$ship" = 0 ]; then
     fi
     if [ "$hdone" = 0 ] && [ -f "$out/hosted.code" ]; then
       hdone=1; hcode=$(cat "$out/hosted.code")
+      if [ "$hcode" = 3 ] && [ "$localwide" = 0 ]; then
+        die "the hosted checks of #$n had not started $START_WAIT s after the push: run this again once GitHub is back, or with --local-wide (the CI-outage rule in docs/RELEASING.md)"
+      fi
+      if [ "$hcode" = 4 ]; then
+        [ -n "$gpid" ] && kill "$gpid" 2>/dev/null
+        die "all-checks did not pass on #$n ($sha): see gh pr checks $n"
+      fi
       if [ "$hcode" = 3 ]; then
         wait "$gpid"; gcode=$(cat "$out/gate.code" 2>/dev/null)
         gsum=$(grep -E '^pr-checks: mode=' "$out/gate.txt" | tail -n 1 | tr -d '\r')
@@ -187,7 +221,7 @@ if [ "$ship" = 0 ]; then
       fi
       if [ "$hcode" != 0 ]; then
         failed=$("$GH" pr checks "$n" --json name,bucket -q '.[] | select(.bucket == "fail" or .bucket == "cancel") | .name' 2>/dev/null | tr -d '\r' | paste -sd, -)
-        kill "$gpid" 2>/dev/null
+        [ -n "$gpid" ] && kill "$gpid" 2>/dev/null
         die "hosted checks failed on #$n ($sha): ${failed:-see gh pr checks $n}"
       fi
       say "hosted checks passed on #$n"
@@ -200,9 +234,13 @@ if [ "$ship" = 0 ]; then
   # 5. last: the texts and the zip, from that exact commit
   {
     sed '/^release-gate: running on /d' "$bodyf"
-    echo "pr-checks: PASS (full gate)"
-    echo "$gsum"
-    echo "release-gate: PASS on $sha (hosted checks and the local wide suite)"
+    if [ "$localwide" = 1 ]; then
+      echo "pr-checks: PASS (full gate)"
+      echo "$gsum"
+      echo "release-gate: PASS on $sha (hosted checks and the local wide suite)"
+    else
+      echo "release-gate: PASS on $sha (the hosted checks)"
+    fi
   } > "$bodyf.done"
   "$GH" pr edit "$n" --body-file "$bodyf.done" >/dev/null || say "note: could not update the text of #$n (the checks passed anyway)"
   zip="$out/Wuber-$ver.zip"
@@ -216,11 +254,13 @@ if [ "$ship" = 0 ]; then
     if git cat-file -e "$sha:$f" 2>/dev/null; then git show "$sha:$f" > "$out/$(basename "$f")"; texts+=("$out/$(basename "$f")"); fi
   done
   "$PY" tools/release-text-check.py --files "${texts[@]}" ${private:+--patterns "$private"} > "$out/text-check.txt" 2>&1 || die "the release texts from $sha fail the public-text check (log: $out/text-check.txt)"
+  proof="the hosted checks"; [ "$localwide" = 1 ] && proof="the hosted checks and the local wide gate"
+  [ "$localwide" = 1 ] || gsum="hosted checks only (no local suite)"
   {
     echo "version=$ver"; echo "commit=$sha"; echo "tree=$tree"; echo "pr=$n"; echo "gate=$gsum"
     echo "hosted=pass"; echo "zip=$(cut -d' ' -f1 "$zip.sha256")"; echo "time=$(date '+%Y-%m-%d %H:%M:%S')"
   } > "$out/TESTED.txt"
-  say "READY $ver: $sha passed the hosted checks and the local wide gate; zip, sha256 and texts in $out. Nothing is merged, tagged or released: after the maintainer's yes run bash tools/release.sh $ver --ship"
+  say "READY $ver: $sha passed $proof; zip, sha256 and texts in $out. Nothing is merged, tagged or released: after the maintainer's yes run bash tools/release.sh $ver --ship"
   exit 0
 fi
 

@@ -548,13 +548,15 @@ end
 --                    Alliance Theramore - Menethil Harbor, Auberdine - Menethil Harbor, Ratchet - Booty Bay (boats)
 --                    a crossing the game can't place: a flat 10 min in all
 --   nil under about 400 yards or 2 minutes, and when a position can't be read; at most 40 min.
+-- Dock and zeppelin tower spots (a = c[1], b = c[2]; mapID, x, y 0..1, r yards): from Polestar's
+-- Nav/TravelData.lua (GPL-3.0, pfQuest/CMaNGOS NPC spawns). UNVERIFIED in-game until a player confirms.
 local CROSSINGS = {
-	{ "Orgrimmar", "Undercity", "by zeppelin", H = true },
-	{ "Orgrimmar", "Grom'gol", "by zeppelin", H = true },
-	{ "Ratchet", "Booty Bay", "by boat", H = true },
-	{ "Theramore", "Menethil Harbor", "by boat", A = true },
-	{ "Auberdine", "Menethil Harbor", "by boat", A = true },
-	{ "Ratchet", "Booty Bay", "by boat", A = true },
+	{ "Orgrimmar", "Undercity", "by zeppelin", H = true, a = { mapID = 1411, x = 0.5082, y = 0.1354, r = 60 }, b = { mapID = 1420, x = 0.6074, y = 0.5887, r = 60 } },
+	{ "Orgrimmar", "Grom'gol", "by zeppelin", H = true, a = { mapID = 1411, x = 0.5069, y = 0.1289, r = 60 }, b = { mapID = 1434, x = 0.3143, y = 0.2991, r = 60 } },
+	{ "Ratchet", "Booty Bay", "by boat", H = true, a = { mapID = 1413, x = 0.6380, y = 0.3875, r = 60 }, b = { mapID = 1434, x = 0.2567, y = 0.7308, r = 60 } },
+	{ "Theramore", "Menethil Harbor", "by boat", A = true, a = { mapID = 1445, x = 0.7173, y = 0.5666, r = 60 }, b = { mapID = 1437, x = 0.0474, y = 0.6376, r = 60 } },
+	{ "Auberdine", "Menethil Harbor", "by boat", A = true, a = { mapID = 1439, x = 0.3234, y = 0.4413, r = 60 }, b = { mapID = 1437, x = 0.0449, y = 0.5666, r = 60 } },
+	{ "Ratchet", "Booty Bay", "by boat", A = true, a = { mapID = 1413, x = 0.6380, y = 0.3875, r = 60 }, b = { mapID = 1434, x = 0.2567, y = 0.7308, r = 60 } },
 }
 W.CROSSINGS = CROSSINGS
 -- How long a summon takes once the driver is ready: the ritual cast (about 5 s), the summoning channel
