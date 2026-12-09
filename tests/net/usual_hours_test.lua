@@ -3,13 +3,20 @@ local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 local ANITA, TESTCHAR, BOB, ANA, BEA = T.ANITA, T.TESTCHAR, T.BOB, T.ANA, T.BEA
 
+-- Moves the clock on without playing the time in between. The frame clock moves with it: left behind, the next
+-- w:advance draws every frame of the skipped days one by one (one test here took 19 minutes on the hosted runner).
+local function jump(w, seconds)
+	w.time = w.time + seconds
+	w.lastFrame = w.lastFrame + seconds
+end
+
 local function alignToHour(w, targetHour)
 	local base = T.H.EPOCH + math.floor(w.time)
 	local dt = os.date("*t", base)
 	local target = os.time({ year = dt.year, month = dt.month, day = dt.day, hour = targetHour, min = 0, sec = 0 })
 	if target < base then target = target + 86400 end
 	local delta = target - base
-	if delta > 0 then w.time = w.time + delta end
+	if delta > 0 then jump(w, delta) end
 end
 
 local function dLine(state)
@@ -55,14 +62,14 @@ test("usual_hours: DriverUsuallyOn tracks beacons (open/busy/paused), next-hour 
 	eq(W.DriverUsuallyOn(bobKey, r.env.time()), false, "1 day -> false")
 
 	-- Day 2 at 20:xx -> still 2 (< 3) -> false
-	w.time = w.time + 86400
+	jump(w, 86400)
 	r:fire("CHAT_MSG_ADDON", W.PREFIX, dLine("busy"), "CHANNEL", BOB, nil, nil, W.ChannelIndex(), W.CHANNEL)
 	eq(sBob.hours:sub(21, 21), "2", "day 2 counted")
 	eq(W.DriverUsuallyOn(bobKey, r.env.time()), false, "2 days -> false")
 
 	-- Days 3, 4, 5 at 20:xx -> 5 days -> true at 20:10 and 19:30, false at 08:00
 	for _ = 3, 5 do
-		w.time = w.time + 86400
+		jump(w, 86400)
 		r:fire("CHAT_MSG_ADDON", W.PREFIX, dLine("paused"), "CHANNEL", BOB, nil, nil, W.ChannelIndex(), W.CHANNEL)
 	end
 	eq(sBob.hours:sub(21, 21), "5", "5 days counted")
@@ -77,7 +84,7 @@ test("usual_hours: DriverUsuallyOn tracks beacons (open/busy/paused), next-hour 
 	-- Midnight wrap: 3 days at 00:xx -> true at 23:30 (next hour is 0)
 	alignToHour(w, 0)
 	for d = 1, 3 do
-		if d > 1 then w.time = w.time + 86400 end
+		if d > 1 then jump(w, 86400) end
 		r:fire("CHAT_MSG_ADDON", W.PREFIX, dLine("open"), "CHANNEL", ANA, nil, nil, W.ChannelIndex(), W.CHANNEL)
 	end
 	local t0010 = r.env.time() + 10 * 60
@@ -99,7 +106,7 @@ test("usual_hours: fading over 21 days, cap at 35, pruneSeen drops entry, no ext
 	local bobKey = W.Key(BOB)
 	-- 7 days at 20:xx
 	for d = 1, 7 do
-		if d > 1 then w.time = w.time + 86400 end
+		if d > 1 then jump(w, 86400) end
 		w:inject(BOB, dLine("open"), "CHANNEL")
 	end
 	eq(W.DriverUsuallyOn(bobKey, r.env.time()), true, "bob usual at 20:xx after 7 days")
@@ -107,7 +114,7 @@ test("usual_hours: fading over 21 days, cap at 35, pruneSeen drops entry, no ext
 	-- Next 21 days only at 08:xx
 	alignToHour(w, 8)
 	for d = 1, 21 do
-		if d > 1 then w.time = w.time + 86400 end
+		if d > 1 then jump(w, 86400) end
 		w:inject(BOB, dLine("open"), "CHANNEL")
 	end
 	local dt = os.date("*t", r.env.time())
@@ -120,7 +127,7 @@ test("usual_hours: fading over 21 days, cap at 35, pruneSeen drops entry, no ext
 	local anaKey = W.Key(ANA)
 	alignToHour(w, 20)
 	for d = 1, 7 do
-		if d > 1 then w.time = w.time + 86400 end
+		if d > 1 then jump(w, 86400) end
 		w:inject(ANA, dLine("open"), "CHANNEL")
 	end
 	eq(W.DriverUsuallyOn(anaKey, r.env.time()), true, "ana usual at 20:xx")

@@ -398,6 +398,7 @@ drawn	Only you and your own windows see notes. Never the rider.
 drawn	Open
 drawn	Open - waiting for riders
 drawn	Open drivers now: lowest %s, middle %s, highest %s
+drawn	Open for 15 minutes
 drawn	Open for a few hours and your best times light up here.
 drawn	Open for a while to see what you make an hour.
 drawn	Open needs 2 others in your group to click the portal: invite them from Crew.
@@ -441,6 +442,7 @@ drawn	RIDERS CANNOT SEE YOU: crew not complete.
 drawn	RIDERS SEE YOU AS BUSY: crew on call
 drawn	Raid summons
 drawn	Raid summons - nobody waiting
+drawn	Raid summons are done. Open to everyone for 15 minutes?
 drawn	Raid summons stopped
 drawn	Raincheck
 drawn	Read these

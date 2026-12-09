@@ -58,7 +58,7 @@ end
 local function checks(d, args, env)
 	sh('cd "' .. d .. '" && : > calls.txt && : > quick.txt')
 	return sh('unset WUBER_SUITE_LOCK WUBER_SLOW_SECS FAKE_PICKED FAKE_QUICK_FAIL; cd "' .. d .. '" && export WUBER_WOW_RUNNING=0 WUBER_CORES=32 ' .. (env or "")
-		.. ' && WUBER_LUA="' .. d .. '/fakelua.sh" PYTHON="' .. d .. '/fakepy.sh" bash tools/pr-checks.sh . --base base ' .. (args or "") .. '; echo "exit=$?"')
+		.. ' && WUBER_LUA="' .. d .. '/fakelua.sh" PYTHON="' .. d .. '/fakepy.sh" bash tools/pr-checks.sh . --base base ' .. (args or "--mode fast") .. '; echo "exit=$?"')
 end
 local function read(d, f) return (sh('cat "' .. d .. '/' .. f .. '" 2>/dev/null'):gsub("%s+$", "")) end
 local function sinceOf(d) return read(d, "quick.txt"):match("%-%-since (%S+)") end
@@ -77,7 +77,7 @@ T.test("pr-checks: after a PASS the next run on the branch checks only what chan
 	ok(read(d, "calls.txt"):find("--languages-only", 1, true), out)
 	eq(read(d, "tests/out/pr-checks-pass.txt"), "work " .. base .. " " .. first)
 	code(d, 2)
-	local plan = checks(d, "--plan")
+	local plan = checks(d, "--mode fast --plan")
 	ok(plan:find("plan since=" .. first:sub(1, 7), 1, true), plan)
 	ok(plan:find("plan languages=skip", 1, true), plan)
 	out = checks(d)
@@ -97,7 +97,7 @@ T.test("pr-checks: a failed run, uncommitted work, another branch, a rewritten h
 	local d = tree()
 	local base = git(d, "rev-parse base")
 	code(d, 2)
-	local out = checks(d, "", "FAKE_QUICK_FAIL=1")
+	local out = checks(d, nil, "FAKE_QUICK_FAIL=1")
 	ok(out:find("=> FAIL", 1, true), out)
 	eq(read(d, "tests/out/pr-checks-pass.txt"), "", "a FAIL is not remembered")
 	put(d .. "/Wuber/Core/Net.lua", "return 3\n")
@@ -105,7 +105,7 @@ T.test("pr-checks: a failed run, uncommitted work, another branch, a rewritten h
 	ok(out:find("not remembered", 1, true), out)
 	eq(read(d, "tests/out/pr-checks-pass.txt"), "", "uncommitted work is not remembered")
 	commit(d, "three")
-	out = checks(d, "--layout none")
+	out = checks(d, "--mode fast --layout none")
 	eq(read(d, "tests/out/pr-checks-pass.txt"), "", "--layout none leaves a check out: " .. out)
 	checks(d)
 	local passed = head(d)
@@ -136,12 +136,33 @@ T.test("pr-checks: the last line shows the run time, and a slow run names the fi
 	local d = tree()
 	code(d, 2)
 	local why = "5575 tests picked because of Wuber/Core/Net.lua"
-	local out = checks(d, "", 'FAKE_PICKED="' .. why .. '"')
+	local out = checks(d, nil, 'FAKE_PICKED="' .. why .. '"')
 	ok(out:find("=> PASS in %d+m%d+s\nexit=0"), out)
 	ok(not out:find(why, 1, true), "a quick run does not name a file: " .. out)
 	code(d, 3)
-	out = checks(d, "", 'WUBER_SLOW_SECS=0 FAKE_PICKED="' .. why .. '"')
+	out = checks(d, nil, 'WUBER_SLOW_SECS=0 FAKE_PICKED="' .. why .. '"')
 	ok(out:find("=> PASS in %d+m%d+s, 5575 tests picked because of Wuber/Core/Net%.lua\nexit=0"), out)
+end)
+
+-- guard: infra, new mode: the light gate keeps its own memory, so its PASS never lets a fast gate skip the languages pass
+T.test("pr-checks: the default light gate runs no layout or languages pass, and its PASS is not the fast gate's", function()
+	local d = tree()
+	local base = git(d, "rev-parse base")
+	words(d, "Bitte warten")
+	local first = head(d)
+	local out = checks(d, "")
+	ok(out:find("pr-checks: PASS (light gate)\n", 1, true), out)
+	ok(out:find("pr-checks: mode=light check=ok suite=quick transcript=- layout=- languages=- ", 1, true), out)
+	ok(read(d, "quick.txt"):find("--no-map", 1, true), read(d, "quick.txt"))
+	ok(not read(d, "calls.txt"):find("layout-check", 1, true), read(d, "calls.txt"))
+	eq(read(d, "tests/out/pr-checks-pass-light.txt"), "work " .. base .. " " .. first)
+	eq(read(d, "tests/out/pr-checks-pass.txt"), "")
+	out = checks(d, "--mode fast")
+	eq(sinceOf(d), base, out)
+	ok(read(d, "calls.txt"):find("--languages-only", 1, true), out)
+	code(d, 2)
+	out = checks(d, "")
+	eq(sinceOf(d), first, "the next light run starts at the last light PASS: " .. out)
 end)
 
 -- quick-check on a throwaway tree with a made-up coverage map
@@ -185,6 +206,18 @@ T.test("quick-check: a locale file picks the locale and text fit tests, not the 
 	out = list(d)
 	ok(out:find("net only", 1, true), "a code file still picks by the map: " .. out)
 	ok(not out:find("only loads words", 1, true), out)
+end)
+
+-- guard: infra, new flag: the light gate runs only the changed files' own tests, never the coverage map's
+T.test("quick-check: --no-map leaves the coverage map's tests out and keeps a changed test file", function()
+	local d = qcTree()
+	put(d .. "/Wuber/Core/Net.lua", "return 2\n")
+	put(d .. "/tests/core/other_test.lua", "-- y\n")
+	commit(d, "code")
+	local out = sh('cd "' .. d .. '" && QC_MAP="' .. d .. '/map.txt" QC_CACHE="' .. d .. '/none" WUBER_LUA="' .. REAL_LUA .. '" bash tools/quick-check.sh . --since base --no-surface --no-map --list')
+	ok(not out:find("net only", 1, true), out)
+	ok(not out:find("loads every file", 1, true), out)
+	ok(out:find("core/other_test", 1, true), out)
 end)
 
 -- guard: infra, failed before because quick-select did not say which file picked the most tests
