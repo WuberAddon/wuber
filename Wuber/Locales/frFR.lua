@@ -4151,4 +4151,6 @@ L["Note..."] = "Note..."
 -- L["would cost "] = "coûterait "
 
 
+-- L["Wuber: %s summons to %s Â· %s"] = "Wuber: %s summons to %s Â· %s"
+
 end
