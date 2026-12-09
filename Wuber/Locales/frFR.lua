@@ -4030,6 +4030,20 @@ L["Note..."] = "Note..."
 -- L["Raid summons are done. Open to everyone for 15 minutes?"] = "Raid summons are done. Open to everyone for 15 minutes?"
 -- L["Open for 15 minutes"] = "Open for 15 minutes"
 
+
+-- 2.6.3 03b place chips (TODO: 12t)
+-- L["No driver is open right now."] = "No driver is open right now."
+-- L["%d driver open right now"] = "%d driver open right now"
+-- L["%d drivers open right now"] = "%d drivers open right now"
+-- L["no driver yet"] = "no driver yet"
+-- L["Somewhere else"] = "Somewhere else"
+-- L["search"] = "search"
+-- L["Summon me"] = "Summon me"
+-- L["to %s · %s"] = "to %s · %s"
+-- L["up to %s"] = "up to %s"
+-- L["Wuber picks the best open driver."] = "Wuber picks the best open driver."
+-- L["See all drivers"] = "See all drivers"
+-- L["Tell me when a driver opens"] = "Tell me when a driver opens"
 -- L["Wuber: %s summons to %s · %s"] = "Wuber: %s summons to %s · %s"
 
 -- 2.6.3 03d plain driver page (TODO: 12t)

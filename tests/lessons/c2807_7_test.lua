@@ -19,6 +19,7 @@ local function setup(opts)
 	UI.Fold.Apply()
 	w:advance(2)
 	UI.Show("home")
+	UI.state.homeList = true
 	w:advance(2)
 	UI.Refresh(true)
 	w:advance(1)
