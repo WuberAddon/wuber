@@ -22,7 +22,7 @@ test("breakit Drive.Cast: a crew helper away from all stations sees the open but
 	w:group(names)
 	T.settle(w)
 	T.goOnline(ana)
-	ok(#cal:findText("Open - waiting for riders", false, true) > 0, "helper away from stations sees the open button")
+	ok(#cal:findText("Open · waiting for riders", false, true) > 0, "helper away from stations sees the open button")
 	eq(cal.W.lastError, nil, "no error refreshing helper button")
 	T.clean(w)
 end)
@@ -289,7 +289,7 @@ test('breakit Drive.Cast: a button at one station leaves the other station rider
 	local c = ana.W.Drive.customers['dan miller']
 	ok(c and c.state == 'joined' and c.station == 'Orgrimmar', 'control: Dan is queued for Orgrimmar')
 	eq(#ana:findText('Summon Dan'), 0, 'the Undercity button does not offer Orgrimmar rider')
-	eq(ana.W.Drive.Plan().title, 'Open - waiting for riders', 'the Undercity button waits for its own riders')
+	eq(ana.W.Drive.Plan().title, 'Open · waiting for riders', 'the Undercity button waits for its own riders')
 	T.clean(w)
 end)
 

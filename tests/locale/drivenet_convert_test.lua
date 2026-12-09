@@ -15,9 +15,9 @@ local function printed(W) local out = {} W.Print = function(t) out[#out + 1] = t
 
 local DRIVE_KEYS = {
 	"Driving commands (everything is also in the Drive tab and Settings):", "The big button is shown.",
-	"Closed", "Raid summons stopped", "tap Open in Wuber's Drive tab", "tap Start in Wuber's Drive tab",
-	"Tap Open below to start taking riders", "Tap Start below to begin raid summons", "tap Open below", "tap Start below",
-	"Open - waiting for riders", "Paused", "nobody new is invited: tap Resume", "the group leader invites",
+	"Closed", "Raid summons stopped", "click Open in Wuber's Drive tab", "click Start in Wuber's Drive tab",
+	"Click Open below to start taking riders", "Click Start below to begin raid summons", "click Open below", "click Start below",
+	"Open · waiting for riders", "Paused", "nobody new is invited: tap Resume", "the group leader invites",
 	"the invite goes out as soon as there is room", "click a name in the list to invite", "nobody new is invited until you are back",
 }
 

@@ -921,8 +921,8 @@ test("lab photo: B5 - the floating button shots match their titles (who casts, s
 	ok(has2("float_cantpause", "Warlocks pause") and has2("float_cantpause", "Main window | 23 |") and not has2("float_cantpause", "Main window | 12 |"),
 		"a crew helper: the Warlocks' shards (23), not shards of its own")
 	ok(not has2("float_raid_idle", "Dan") and not has2("float_raid_idle", "Eve") and not has2("float_raid_idle", "Gus"), "raid idle: nobody listed")
-	ok(has2("float_closed", "tap Open below") and not has2("float_closed", "Pause"), "closed: tap Open below, no Pause")
-	ok(has2("float_raid_stopped", "tap Start below") and not has2("float_raid_stopped", "Pause"), "raid stopped: tap Start below")
+	ok(has2("float_closed", "click Open below") and not has2("float_closed", "Pause"), "closed: click Open below, no Pause")
+	ok(has2("float_raid_stopped", "click Start below") and not has2("float_raid_stopped", "Pause"), "raid stopped: click Start below")
 	ok(has2("float_open", "Close | Main window | 12"), "an open Warlock still shows its own 12 (the stubs don't leak)")
 	clean(w)
 end)

@@ -46,11 +46,12 @@ test("f6 status plan 1: the ladder: at each boundary width the strip gives way b
 	-- { the least room for the rung, the rung }: by the widths above
 	local rungs = {
 		{ 363, "full 1 1 flat strip" },  -- nothing gives way
-		{ 284, "short 1 1 flat strip" }, -- "(16)" for "today (16)"
-		{ 274, "short 2 1 flat strip" }, -- the take a size smaller
-		{ 268, "short 3 1 flat strip" },
-		{ 264, "short 4 1 flat strip" },
-		{ 234, "short 4 2 flat strip" }, -- the fare on two lines (the shard picture keeps its room at every rung)
+		{ 324, "full 1 1 flat strip" },  -- fare narrows to min first while "today (16)" stays whole
+		{ 314, "full 2 1 flat strip" },  -- the take a size smaller
+		{ 308, "full 3 1 flat strip" },
+		{ 304, "full 4 1 flat strip" },
+		{ 274, "full 4 2 flat strip" },  -- the fare on two lines, "today (16)" still whole
+		{ 234, "short 4 2 flat strip" }, -- "(16)" for "today (16)" (the shard picture keeps its room at every rung)
 		{ 201, "short 4 2 stacked strip" }, -- the take on two lines too
 	}
 	for i, r in ipairs(rungs) do
@@ -60,7 +61,7 @@ test("f6 status plan 1: the ladder: at each boundary width the strip gives way b
 		ok(p.fareW <= fareRoom(m, p), "room " .. r[1] .. ": the fare (" .. tostring(p.fareW) .. ") is no wider than the room the take leaves (" .. fareRoom(m, p) .. ")")
 		ok(p.fareW >= (p.fareLines == 2 and m.fare.two or m.fare.min), "room " .. r[1] .. ": the fare has the room its lines need: " .. tostring(p.fareW))
 		local below = plan(widths(r[1] - 1), nil, false)
-		eq(line(below), rungs[i + 1] and rungs[i + 1][2] or "short 1 1 flat row", "room " .. (r[1] - 1) .. ": a pixel less is the next rung")
+		eq(line(below), rungs[i + 1] and rungs[i + 1][2] or "full 2 1 flat row", "room " .. (r[1] - 1) .. ": a pixel less is the next rung")
 	end
 	-- no rung holds it: its own row, one line at its own size, and row one keeps only what it must give (the take's "(16)")
 	local p = plan(widths(200), nil, false)
@@ -120,7 +121,7 @@ test("f6 status plan 3: a fight moves nothing, a hidden fare has no row, and wor
 	-- with the fare in its own row, row one gives way only as far as its own parts need, by the same ladder
 	eq(line(plan(widths(300, { cut = true }), nil, false)), "full 1 1 flat row", "its own row, room for all of row one: nothing gives way")
 	eq(line(plan(widths(204, { cut = true }), nil, false)), "full 1 1 flat row", "its own row, the least room for all of row one")
-	eq(line(plan(widths(203, { cut = true }), nil, false)), "short 1 1 flat row", "its own row, a pixel short: '(16)' first")
+	eq(line(plan(widths(203, { cut = true }), nil, false)), "full 2 1 flat row", "its own row, a pixel short: take shrinks while today stays whole")
 	eq(line(plan(widths(86, { cut = true }), nil, false)), "short 4 1 stacked row", "its own row, very narrow: the last rung")
 	T.clean(w)
 end)

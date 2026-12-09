@@ -121,7 +121,7 @@ test("clickers tab ask: not a Warlock: no card; the empty board says how a Warlo
 	ok(b, "DAN's board")
 	ok(not shown(b.need), "no Need clickers card for a Mage")
 	local texts = H.drawnTextSet(d)
-	ok(texts["No Warlock is asking for clickers right now. Warlocks: press I need clickers above."], "the empty line")
+	ok(texts["No Warlock is asking for clickers right now."], "the empty line")
 	ok(not texts["Need clickers yourself?"], "not the Warlock's card")
 	eq(#hs(w, DAN), 0, "nothing sent")
 	T.clean(w)

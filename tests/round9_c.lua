@@ -150,7 +150,7 @@ test("r9 c: S4 the closed card in the Drive tab says Tap Open below; floating ov
 	local b = DR.button
 	ok(b, "the big button")
 	eq(plain(b.title.wuberText), "Closed", "closed")
-	eq(plain(b.sub.wuberText), "Tap Open below to start taking riders", "docked: no 'in Wuber's Drive tab'")
+	eq(plain(b.sub.wuberText), "Click Open below to start taking riders", "docked: no 'in Wuber's Drive tab'")
 	local v = W.Driver.ui.console
 	ok(v.empty and v.empty:IsShown(), "the Riders card")
 	ok(not v.empty.sub.wuberText:find("Open", 1, true), "the Riders card doesn't repeat it: " .. v.empty.sub.wuberText)
@@ -160,7 +160,7 @@ test("r9 c: S4 the closed card in the Drive tab says Tap Open below; floating ov
 	W.Driver.RefreshNow()
 	w:advance(1)
 	eq(plain(b.title.wuberText), "Raid summons stopped", "raid")
-	eq(plain(b.sub.wuberText), "Tap Start below to begin raid summons", "docked: Start below")
+	eq(plain(b.sub.wuberText), "Click Start below to begin raid summons", "docked: Start below")
 	-- the floating button (Wuber's window closed): its console with the Open pill is right
 	-- under it, so "tap Open below"; the button alone (B.Solo) names the Drive tab (tests/drive/button_test.lua)
 	W.Drive.SetMode("sell")
@@ -168,7 +168,7 @@ test("r9 c: S4 the closed card in the Drive tab says Tap Open below; floating ov
 	w:advance(2)
 	DR.Changed()
 	w:advance(2)
-	eq(plain(b.sub.wuberText), "tap Open below", "floating")
+	eq(plain(b.sub.wuberText), "click Open below", "floating")
 	T.clean(w)
 end)
 
