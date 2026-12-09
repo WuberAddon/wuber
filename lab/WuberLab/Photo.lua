@@ -402,6 +402,7 @@ local function quiet(W)
 	if type(W.UI) == "table" then
 		for _, n in ipairs(UI_SINKS) do if fn(W.UI, n) then stub(W.UI, n, function() end) end end
 	end
+	if type(W.net) == "table" then stub(W.net, "rejoined", true) end
 	-- incoming: Wuber's one event frame skips chat, addon messages, invites and summons
 	local f = W.frame
 	if type(f) == "table" and fn(f, "GetScript") and fn(f, "SetScript") then

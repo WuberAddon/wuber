@@ -201,7 +201,7 @@ function W.HideDriver(key, on)
 	else
 		local d = W.hiddenDrivers[key]
 		W.hiddenDrivers[key] = nil
-		if d and now() - (d.heard or 0) <= NETK.DRIVER_TTL then W.drivers[key] = d end
+		if d and now() - (d.heard or 0) <= BeaconsMod.driverTTL(d) then W.drivers[key] = d end
 	end
 	W.Fire("SETTINGS", "hidden")
 	W.Fire("DRIVERS")

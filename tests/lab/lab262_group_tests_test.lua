@@ -299,16 +299,18 @@ test("lab 262 group: Group summon facts records GROUP123, GROUPCAST, DUNGEONCAST
 	eq(#dc, 1, "DUNGEONCAST recorded inside dungeon")
 	eq(dc[1].a.outcome, "succeeded")
 	eq(dc[1].a.instanceType, "party")
+	eq(c.sent or 0, sent0, "never sends during active window")
 
 	-- After 10 minutes (600 s), window closes and stops recording
 	settle(w, 601)
+	local sentAfter = c.sent or 0
 	c:fire("CHAT_MSG_PARTY", "123 late", secretSender)
 	c:fire("UNIT_SPELLCAST_SUCCEEDED", "player", "cast-6", 698)
 	eq(#facts(c, "GROUP123"), 2, "stops recording GROUP123 after 10 min")
 	eq(#facts(c, "DUNGEONCAST"), 1, "stops recording DUNGEONCAST after 10 min")
 
 	eq(castCalls, 0, "never casts")
-	eq(c.sent or 0, sent0)
+	eq(c.sent or 0, sentAfter)
 	eq(#(w.whispers or {}), wh0)
 	eq(#(w.macros or {}), mac0)
 	eq(#(w.invites or {}), inv0)
