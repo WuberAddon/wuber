@@ -5147,6 +5147,78 @@ function Client:setQuestLog(entries, fire)
 	if fire ~= false then self:fire("QUEST_LOG_UPDATE") end
 end
 
+function Client:setPolestar(cfg)
+	local kept = {}
+	for _, a in ipairs(self.addons) do
+		if a ~= "Polestar" then kept[#kept + 1] = a end
+	end
+	self.addons = kept
+	if cfg == nil then
+		self.env.Polestar = nil
+		return nil
+	end
+	if cfg.loaded ~= false then
+		self.addons[#self.addons + 1] = "Polestar"
+	end
+	if cfg.raw ~= nil then
+		self.env.Polestar = cfg.raw
+		return cfg.raw
+	end
+	local calls = { ready = 0, quest = 0, npc = 0, object = 0, buildGuide = 0, isLoaded = 0 }
+	local quests = cfg.quests or {}
+	local npcs = cfg.npcs or {}
+	local objects = cfg.objects or {}
+	local ready = cfg.ready or {}
+	local api = cfg.api
+	if api == nil then api = { version = cfg.version ~= nil and cfg.version or 1 } end
+	local compat = cfg.compat
+	if compat == nil then
+		compat = {
+			IsQuestReadyForTurnIn = function(id)
+				calls.ready = calls.ready + 1
+				if cfg.throwReady then error("polestar ready boom") end
+				return ready[id] == true
+			end,
+		}
+	end
+	local codex = cfg.codex
+	if codex == nil then
+		codex = {
+			IsLoaded = function()
+				calls.isLoaded = calls.isLoaded + 1
+				return cfg.codexLoaded == true
+			end,
+			Quest = function(id)
+				calls.quest = calls.quest + 1
+				if cfg.throwCodex then error("polestar codex boom") end
+				return quests[id]
+			end,
+			Npc = function(id)
+				calls.npc = calls.npc + 1
+				return npcs[id]
+			end,
+			Object = function(id)
+				calls.object = calls.object + 1
+				return objects[id]
+			end,
+		}
+	end
+	local p = {
+		_calls = calls,
+		API = api,
+		Compat = compat,
+		Codex = codex,
+		Lookup = {
+			BuildGuide = function()
+				calls.buildGuide = calls.buildGuide + 1
+				error("BuildGuide must never be called")
+			end,
+		},
+	}
+	self.env.Polestar = p
+	return p
+end
+
 -- (Wuber Eats, U12) one call of the Eats login probe made to fail on this client: name is "GetItemInfo", "GetItemCount",
 -- "C_Map.GetBestMapForUnit", "C_Map.GetPlayerMapPosition", "C_ChatInfo.SendAddonMessage", "GetTradePlayerItemInfo",
 -- "CheckInteractDistance" or "UnitClass"; how is "missing" (the function is not there), "nil" (it answers nothing),
@@ -6502,7 +6574,7 @@ function World:addClient(name, opts)
 			local log = p.questLog or {}
 			local e = log[i]
 			if type(e) ~= "table" then return nil end
-			return { title = e.title, isHeader = e.isHeader, isComplete = e.isComplete }
+			return { title = e.title, isHeader = e.isHeader, isComplete = e.isComplete, questID = e.questID }
 		end,
 	}
 	env.C_Spell = {

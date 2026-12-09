@@ -17,6 +17,8 @@ end
 test("net.for_you: contract (registered, deps, header, public names); idle with no hearth cooldown and no quests", function()
 	local W, w, r, Mod = T.contract("Net.ForYou", "tests/net/for_you_test.lua", {
 		["W.ForYou"] = "function",
+		["W.PolestarHandins"] = "function",
+		["W.PolestarState"] = "function",
 	})
 	ok(Mod, "W.Mod(\"Net.ForYou\")")
 	local sent = #w.addonLog
@@ -187,6 +189,229 @@ test("net.for_you: never in combat, 10s cache throttle, event invalidation, 3-it
 	r.W.Fire("DRIVERS")
 	local withDriver = r.W.ForYou()
 	eq(withDriver[1].driver and withDriver[1].driver.name, "OrgLock", "DRIVERS event invalidates cache immediately")
+
+	T.clean(w)
+end)
+
+test("net.for_you: Polestar absent, bad API/Compat shapes, and combat never call Polestar", function()
+	local w = T.newWorld()
+	local r = T.rider(w)
+	T.settle(w)
+
+	-- Absent
+	local st0 = r.W.PolestarState()
+	eq(st0.present, false, "absent: present false")
+	eq(st0.usable, false, "absent: usable false")
+	eq(#r.W.PolestarHandins({ 101 }), 0, "absent: empty")
+
+	-- API.version == 2 -> no call
+	local p2 = r:setPolestar({ version = 2, ready = { [101] = true } })
+	eq(r.W.PolestarState().usable, false, "version 2: usable false")
+	eq(#r.W.PolestarHandins({ 101 }), 0, "version 2: empty")
+	eq(p2._calls.ready, 0, "version 2: IsQuestReadyForTurnIn never called")
+
+	-- API is a string -> no call
+	local pStr = r:setPolestar({ api = "1", ready = { [101] = true } })
+	eq(r.W.PolestarState().usable, false, "API string: usable false")
+	eq(#r.W.PolestarHandins({ 101 }), 0, "API string: empty")
+	eq(pStr._calls.ready, 0, "API string: never called")
+
+	-- Compat missing -> no call
+	local pNoCompat = r:setPolestar({ compat = false })
+	eq(r.W.PolestarState().usable, false, "Compat missing: usable false")
+	eq(#r.W.PolestarHandins({ 101 }), 0, "Compat missing: empty")
+
+	-- Polestar global nil even when addon loaded -> no call
+	r:setPolestar({ loaded = true, raw = false })
+	eq(r.W.PolestarState().usable, false, "non-table global: usable false")
+	eq(#r.W.PolestarHandins({ 101 }), 0, "non-table global: empty")
+
+	-- Combat -> no call
+	local pOk = r:setPolestar({
+		codexLoaded = true,
+		ready = { [101] = true },
+		quests = { [101] = { ["end"] = { npc = { 1 } } } },
+		npcs = { [1] = { faction = "H", spawns = { { map = 1454, x = 50, y = 50 } } } },
+	})
+	r.player.combat = true
+	eq(r.W.PolestarState().usable, false, "combat: usable false")
+	eq(#r.W.PolestarHandins({ 101 }), 0, "combat: empty")
+	eq(pOk._calls.ready, 0, "combat: IsQuestReadyForTurnIn never called")
+	eq(pOk._calls.buildGuide, 0, "BuildGuide never called")
+
+	T.clean(w)
+end)
+
+test("net.for_you: Polestar Codex.IsLoaded false never calls Quest; miss not cached; error disables for session", function()
+	local w = T.newWorld()
+	local r = T.rider(w)
+	T.settle(w)
+
+	local codexOn = false
+	local throwReady = false
+	local p = r:setPolestar({
+		ready = { [101] = true },
+	})
+	p.Compat.IsQuestReadyForTurnIn = function(id)
+		p._calls.ready = p._calls.ready + 1
+		if throwReady then error("boom") end
+		return id == 101
+	end
+	p.Codex.IsLoaded = function()
+		p._calls.isLoaded = p._calls.isLoaded + 1
+		return codexOn
+	end
+	p.Codex.Quest = function(id)
+		p._calls.quest = p._calls.quest + 1
+		if id == 101 then return { ["end"] = { npc = { 1 } } } end
+	end
+	p.Codex.Npc = function(id)
+		p._calls.npc = p._calls.npc + 1
+		if id == 1 then return { faction = "H", spawns = { { map = 1454, x = 50.5, y = 40 } } } end
+	end
+
+	-- Codex not loaded -> Quest never called
+	eq(r.W.PolestarState().codex, false, "codex not loaded")
+	eq(#r.W.PolestarHandins({ 101 }), 0, "codex not loaded: no handins")
+	eq(p._calls.quest, 0, "Codex.Quest NEVER called when IsLoaded() is false")
+
+	-- Codex loads later -> miss was not cached, now succeeds
+	codexOn = true
+	eq(r.W.PolestarState().codex, true, "codex now loaded")
+	local res = r.W.PolestarHandins({ 101 })
+	eq(#res, 1, "found after codex loaded")
+	eq(res[1].place, "Orgrimmar", "mapped to Orgrimmar")
+	eq(res[1].x, 0.505, "percent 50.5 -> 0.505")
+	eq(res[1].y, 0.4, "percent 40 -> 0.4")
+	eq(p._calls.quest, 1, "Quest called once")
+
+	-- Cached on next call -> Quest not called again
+	local res2 = r.W.PolestarHandins({ 101 })
+	eq(#res2, 1, "cached hit")
+	eq(p._calls.quest, 1, "Quest not called again for cached id")
+
+	-- Error in IsQuestReadyForTurnIn -> session flag set, cache cleared, stops asking
+	throwReady = true
+	local callsBefore = p._calls.ready
+	eq(#r.W.PolestarHandins({ 101 }), 0, "error returns empty")
+	eq(p._calls.ready, callsBefore + 1, "called once before failing")
+
+	throwReady = false
+	eq(#r.W.PolestarHandins({ 101 }), 0, "broken session stays silent")
+	eq(p._calls.ready, callsBefore + 1, "never calls Polestar again after error")
+	eq(r.W.PolestarState().usable, false, "PolestarState reports usable=false after error")
+	eq(p._calls.buildGuide, 0, "BuildGuide never called")
+
+	T.clean(w)
+end)
+
+test("net.for_you: Polestar record validation (bad spawns, NaN, Era frame, wrong faction, 0/100 edges, objects, current map, cap)", function()
+	local w = T.newWorld()
+	local r = T.rider(w)
+	T.settle(w)
+	r.player.faction = "Horde"
+	r.player.mapID, r.player.x, r.player.y = 1454, 0.5, 0.5 -- Orgrimmar
+
+	local quests = {
+		[1] = { ["end"] = {} }, -- empty end
+		[2] = { ["end"] = { npc = { 2 } } }, -- non-table spawns
+		[3] = { ["end"] = { npc = { 3 } } }, -- string x, NaN y
+		[4] = { ["end"] = { npc = { 4 } } }, -- Era-frame only
+		[5] = { ["end"] = { npc = { 5 } } }, -- Alliance-only NPC
+		[6] = { ["end"] = { npc = { 6 } } }, -- percent 0 and 100 edges (Orgrimmar city map)
+		[7] = { ["end"] = { object = { 70 } } }, -- object end (Gadgetzan: 1446, 0.514, 0.264 -> 51.4, 26.4)
+		[8] = { ["end"] = { npc = { 8 } } }, -- zone-only (middle of Tanaris 1446, 50, 50 -> no town)
+		[9] = { ["end"] = { npc = { 9 } } }, -- prefers spawn on player's current map (1454)
+	}
+	local npcs = {
+		[2] = { faction = "H", spawns = "bad" },
+		[3] = { faction = "H", spawns = { { map = 1454, x = "50", y = 50 }, { map = 1454, x = 50, y = 0 / 0 } } },
+		[4] = { faction = "H", spawns = { { map = 1454, x = 50, y = 50, f = "e" } } },
+		[5] = { faction = "A", spawns = { { map = 1453, x = 50, y = 50 } } },
+		[6] = { faction = "AH", spawns = { { map = 1454, x = 0, y = 100 } } },
+		[8] = { faction = "H", spawns = { { map = 1446, x = 50, y = 50 } } },
+		[9] = { faction = "H", spawns = {
+			{ map = 1446, x = 51.4, y = 26.4 }, -- Gadgetzan (not current map)
+			{ map = 1454, x = 50, y = 50 },     -- Orgrimmar (current map)
+		} },
+	}
+	local objects = {
+		[70] = { spawns = { { map = 1446, x = 51.4, y = 26.4 } } },
+	}
+	local ready = { [1]=true, [2]=true, [3]=true, [4]=true, [5]=true, [6]=true, [7]=true, [8]=true, [9]=true }
+	-- Also add 35 ready quests to test the 30-quest cap
+	local ids = { 1, 2, 3, 4, 5, 6, 7, 8, 9 }
+	for k = 100, 130 do
+		ready[k] = true
+		quests[k] = { ["end"] = { npc = { 6 } } }
+		ids[#ids + 1] = k
+	end
+
+	local p = r:setPolestar({
+		codexLoaded = true,
+		ready = ready,
+		quests = quests,
+		npcs = npcs,
+		objects = objects,
+	})
+
+	local res = r.W.PolestarHandins(ids)
+	-- Only 6, 7, 9 plus 21 of the 100..130 quests (total 30 ids checked: 9 + 21 = 30)
+	eq(#res, 3 + 21, "cap stops at 30 ids checked, invalid records dropped")
+	eq(res[1].id, 6, "0/100 edge accepted")
+	eq(res[1].x, 0, "x=0 -> 0")
+	eq(res[1].y, 1, "y=100 -> 1")
+	eq(res[1].place, "Orgrimmar", "edge mapped to Orgrimmar")
+	eq(res[2].id, 7, "object end accepted")
+	eq(res[2].place, "Gadgetzan", "object end mapped to Gadgetzan")
+	eq(res[3].id, 9, "multi-spawn prefers current map")
+	eq(res[3].place, "Orgrimmar", "prefers Orgrimmar on current map")
+	eq(p._calls.ready, 30, "MAX_QUESTS = 30 cap enforced")
+	eq(p._calls.buildGuide, 0, "BuildGuide never called")
+
+	T.clean(w)
+end)
+
+test("net.for_you: W.ForYou groups hand-ins by place, puts handin first, respects 10s throttle", function()
+	local w = T.newWorld()
+	local r = T.rider(w)
+	T.settle(w)
+	r.player.faction = "Horde"
+
+	addDriver(r, "d_gadg", "GadgLock", "Gadgetzan", 3000, "open")
+	r:setBindLocation("Orgrimmar")
+	r:setItemCooldown(6948, r.env.GetTime(), 1800, 1)
+
+	r:setPolestar({
+		codexLoaded = true,
+		ready = { [11] = true, [12] = true, [13] = true },
+		quests = {
+			[11] = { ["end"] = { npc = { 1 } } }, -- Orgrimmar (1)
+			[12] = { ["end"] = { npc = { 2 } } }, -- Gadgetzan (1)
+			[13] = { ["end"] = { npc = { 2 } } }, -- Gadgetzan (2 -> wins)
+		},
+		npcs = {
+			[1] = { faction = "H", spawns = { { map = 1454, x = 50, y = 50 } } },
+			[2] = { faction = "H", spawns = { { map = 1446, x = 51.4, y = 26.4 } } },
+		},
+	})
+	r:setQuestLog({
+		{ title = "Tanaris", isHeader = true },
+		{ title = "Q1", isHeader = false, questID = 11 },
+		{ title = "Q2", isHeader = false, questID = 12 },
+		{ title = "Q3", isHeader = false, questID = 13 },
+		{ title = "Winterspring", isHeader = true },
+		{ title = "Q4", isHeader = false, questID = 14 },
+	})
+
+	local list = r.W.ForYou()
+	eq(#list, 3, "capped at 3: handin + 2 quests (home pushed out)")
+	eq(list[1].kind, "handin", "handin is first")
+	eq(list[1].place, "Gadgetzan", "Gadgetzan has most ready quests (2 vs 1)")
+	eq(list[1].count, 2, "handin count is 2")
+	eq(list[1].driver and list[1].driver.name, "GadgLock", "open driver attached to handin")
+	eq(list[2].kind, "quests", "quests second")
+	eq(list[3].kind, "quests", "quests third")
 
 	T.clean(w)
 end)
