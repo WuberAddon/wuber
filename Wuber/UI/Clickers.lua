@@ -41,7 +41,8 @@ local CARD_W = WIDTH - 32 -- (2.5.3) the tab's cards, as wide as its row group
 local WORDS = W.LWords(function() return {
 	title = L["Clickers wanted"],
 	intro = L["Warlocks who need people to click their summoning portal. Offer to click and they can invite you to their crew."],
-	empty = L["No Warlock is asking for clickers right now. Warlocks: press I need clickers above."],
+	empty = L["No Warlock is asking for clickers right now."],
+	emptyAsk = L["No Warlock is asking for clickers right now. Warlocks: press \"I need clickers\" above."],
 	note = L["These Warlocks can't summon yet. To book a ride, use the Ride tab."],
 	offer = L["Offer to click"],
 	offered = L["Offered"],
@@ -59,7 +60,7 @@ local WORDS = W.LWords(function() return {
 	availHead = L["Clickers available"],
 	canTitle = L["Happy to click for Warlocks?"],
 	canBtn = L["I can click"],
-	canOff = L["Press I can click and Warlocks who need clickers see you and your zone for 30 minutes."],
+	canOff = L["Press \"I can click\" and Warlocks who need clickers see you and your zone for 30 minutes."],
 	canOn = L["Warlocks who need clickers see you and your zone. If one adds you, accept the crew offer in your Wuber."],
 } end)
 
@@ -201,6 +202,7 @@ function UB.Update()
 		y = y + math.max(14, tonumber(b.note.paraH) or 14) + 16
 	else
 		setShown(b.group, false)
+		b.empty:SetPara(b.needState == "button" and WORDS.emptyAsk or WORDS.empty)
 		b.empty:ClearAllPoints()
 		b.empty:SetPoint("TOPLEFT", c, "TOPLEFT", 20, -y)
 		setShown(b.empty, true)

@@ -71,6 +71,7 @@ WuberLabBarSteps = {
 		{ k = "s", n = 105, t = "Let one clicker leave the group: the line turns red, RIDERS CANNOT SEE YOU, with Invite my crew and Find clickers. Invite them back." },
 		{ k = "s", n = 106, t = "With adverts on, wait for your advert in chat: it ends with the new line for Warlocks." },
 		{ k = "s", n = 107, t = "Click Close: the empty list says only You're closed." },
+		{ k = "s", n = 108, t = "On the driver console: the big button's lines use a dot between parts, today (7) is not cut to a bare number, and a Note in the customer list reads Note in your language." },
 		{ k = "h", t = "Behind the scenes: the hour log" },
 		-- [11]
 		{ k = "h", t = "The Wuber Helper's list" },

@@ -184,9 +184,10 @@ end
 --   statusMeasures(v)           every width the strip may need, each at the size it would be drawn at; nothing is moved
 --   planStatus(m, was, combat)  numbers in, the layout out; nothing is measured or moved
 --   placeStatus(v, m, plan)     sets what the plan says, whatever stood there before
--- The ladder: what row one gives up, in this order, to keep the fare whole beside it. Nothing; "(16)" for "today (16)" (its
--- tooltip says Today) with the fare by size down to its smallest; the take a size smaller, three times; the fare on two lines
--- at its smallest size; the take on two lines beside it. (The soul shard picture is the shard count's label: it never gives way.)
+-- The ladder: what row one gives up, in this order, to keep the fare whole beside it. Nothing; the fare narrows to its
+-- smallest size, then the take a size smaller three times, then the fare on two lines, all while "today (16)" stays whole;
+-- only then "(16)" for "today (16)" (its tooltip says Today); the take on two lines beside it. (The soul shard picture is the
+-- shard count's label: it never gives way.)
 -- The first rung with room for the fare is the layout.
 -- The fare's row is one rule: the fare has a row of its own under the strip exactly when no rung holds it. A fight never
 -- moves it (the rows under the strip, the big button's slot with them, move by that row): it keeps the row of the last paint
@@ -267,8 +268,11 @@ local function planStatus(m, was, combat)
 			room = m.room - (m.fuel + 8) - take }
 	end
 	rung("full", 1, "own")
-	for step = 1, #gold do rung(form, step, "min") end
-	rung(form, #gold, "two")
+	for step = 1, #gold do rung("full", step, "min") end
+	rung("full", #gold, "two")
+	if form ~= "full" then
+		rung(form, #gold, "two")
+	end
 	rung(form, #gold, "two", true)
 	-- the first rung with room for the fare beside the take (inRow), or for row one's own parts alone
 	local function first(inRow)

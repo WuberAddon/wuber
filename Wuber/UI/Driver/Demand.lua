@@ -307,6 +307,8 @@ local function Busy()
 	local K = D.kit or {}
 	if K.RaidMode and K.RaidMode() then return nil end
 	if D.Role and D.Role() ~= "driver" then return nil end
+	local q = dr("Sorted")
+	if type(q) == "table" and #q > 0 then return nil end
 	local BZ = W.BusyZones
 	local s = type(BZ) == "table" and call(BZ.Summary) or nil
 	if type(s) ~= "table" or not N(s.riders) or s.riders < 1 then return nil end

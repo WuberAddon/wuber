@@ -182,6 +182,9 @@ D.screens.crew = function(parent)
 	local c = s.content
 	s.intro = para(c, "caption", "muted", INNER - 8, 2)
 	s.intro:SetPoint("TOPLEFT", c, "TOPLEFT", PAD + 4, -4)
+	s.ownNote = T.Para(c, "caption", "muted", INNER - 8)
+	s.ownNote:SetPara(W.L["Share customer notes with this window. Only mark your own characters."])
+	s.ownNote:Hide()
 	s.head1 = T.Text(c, "caption", "glow", "LEFT", "bold")
 	s.head1:SetText(W.L["In your crew"])
 	s.members = Pool(c, function(p)
@@ -270,14 +273,14 @@ D.screens.crew = function(parent)
 		local captain = dr("IsCaptain") ~= false
 		local capName = S(dr("Captain"))
 		local y = 4
-		s.intro:SetText(captain and W.L["Your crew. Warlocks cast and click; others click the portal. Each says yes once."]
+		s.intro:SetText(captain and W.L["Warlocks cast and click; others click the portal. Each says yes once."]
 			or W.Lf("You're in %s's crew: you get the call to click the portal, and their invites are accepted for you.", nameOf(capName)))
 		y = y + 40
 		y = drawStations(s, c, y, captain)
 		s.head1:ClearAllPoints()
 		s.head1:SetPoint("TOPLEFT", c, "TOPLEFT", PAD + 4, -y)
 		y = y + 20
-		local i = 0
+		local i, anyOwn = 0, false
 		local crew = dr("Crew")
 		if type(crew) == "table" then
 			for _, m in ipairs(crew) do
@@ -300,6 +303,7 @@ D.screens.crew = function(parent)
 					r.sub:SetText(table.concat(bits, " · "))
 					r.sub:SetTextColor(T.RGB((m.silent or m.here == false or offline) and "red" or "muted"))
 					if D.CrewOwnMark then D.CrewOwnMark(r, m) end -- round 9: who gets my customer notes
+					if r.own and r.own:IsShown() then anyOwn = true end
 					-- placed before it is fitted: a row not placed yet has no width, and fitSub would never wrap its line
 					r:ClearAllPoints()
 					r:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -y)
@@ -320,6 +324,14 @@ D.screens.crew = function(parent)
 			r:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -y)
 			spaceOwn(r)
 			y = y + CARD_STEP + (r:GetHeight() - CARD_H)
+		end
+		if anyOwn then
+			s.ownNote:ClearAllPoints()
+			s.ownNote:SetPoint("TOPLEFT", c, "TOPLEFT", PAD + 4, -y)
+			s.ownNote:Show()
+			y = y + math.max(14, tonumber(s.ownNote.paraH) or 14) + 8
+		else
+			s.ownNote:Hide()
 		end
 		-- (2.5.0) "Ask for clickers" and the offers heard (UI.Clickers), only while the crew is short
 		if D.ClickersCrew then y = D.ClickersCrew(s, c, y, captain) end
