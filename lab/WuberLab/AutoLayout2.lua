@@ -1449,8 +1449,8 @@ end
 do
 	local PLACES = { "Blackrock Depths", "Stratholme", "Thunder Bluff", "Undercity", "Orgrimmar", "Booty Bay", "Gadgetzan", "Ratchet" }
 	for _, v in ipairs({
-		{ "home_heard", "home", "Rider home: the Heard in chat block under the drivers, eight rows", 8 },
-		{ "home_heard_few", "home", "Rider home: the Heard in chat block under the drivers, two rows", 2 },
+		{ "home_heard", "home_empty", "Rider home, nobody online: the Heard in chat block above the empty state, eight rows", 8 },
+		{ "home_heard_few", "home_empty", "Rider home, nobody online: the Heard in chat block above the empty state, two rows", 2 },
 		{ "home_heard_empty", "home_empty", "Rider home, nobody online: the Heard in chat block above the empty state", 2 },
 	}) do
 		local id, base, n = v[1], v[2], v[4]
@@ -1564,6 +1564,48 @@ screen({ id = "console_on_call", side = "driver", unfold = false,
 	hide = function()
 		local b = tourScreen("console_closed")
 		if b and type(b.hide) == "function" then pcall(b.hide) end
+	end })
+
+---------------------------------------------------------------------------
+-- tests/layout/cant_fly_screens.lua: 2.6.3 step 06a (cant_fly_card)
+---------------------------------------------------------------------------
+
+screen({ id = "cant_fly_card", side = "rider", noWin = true,
+	title = "Can't fly there? Bird card beside the flight map (12-word budget)",
+	need = gate("UI.Bird and UI.FlightPins", function(W)
+		return type(W.Mod("UI.Bird")) == "table" and type(W.Mod("UI.FlightPins")) == "table"
+	end),
+	run = function(w)
+		local Bd = w.Mod("UI.Bird")
+		local FP = w.Mod("UI.FlightPins")
+		if shotStub(w, "FlightUnreachable", function(dest) return dest == "Gadgetzan" end) == false then
+			return "no shot stub (L.PhotoKit)"
+		end
+		local now = type(GetTime) == "function" and GetTime() or 0
+		shotStub(w.UI, "Drivers", function()
+			return { {
+				key = "mia runner", name = "Mia Runner", short = "Wolfgangbert",
+				dest = "Gadgetzan", price = 10000, state = "open", team = 3, heard = now,
+			} }
+		end)
+		if FP and FP.Hide then FP.Hide() end
+		if Bd and Bd.Hide then Bd.Hide() end
+		local tf = _G["TaxiFrame"]
+		if not tf then
+			tf = CreateFrame("Frame", "TaxiFrame", UIParent)
+			tf:SetSize(603, 638)
+			tf:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 16, -118)
+		end
+		tf:Show()
+		w.Fire("TAXIMAP_CLOSED")
+		if not (Bd and Bd.Show and Bd.Show()) then return "UI.Bird.Show() returned false" end
+		return true
+	end,
+	hide = function(w)
+		local Bd = w and w.Mod("UI.Bird")
+		if Bd and Bd.Hide then Bd.Hide() end
+		local tf = _G["TaxiFrame"]
+		if tf and tf.Hide then tf:Hide() end
 	end })
 
 ---------------------------------------------------------------------------

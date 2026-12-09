@@ -4,7 +4,7 @@ local META = {
 	settings = {
 		-- Post-2.4.5 Settings controls & rows
 		{ key = "showDriverNotes", label = "Show drivers' notes", sec = "riding", adv = false },
-		{ key = "heardSellers", label = "Show sellers heard in chat (preview)", sec = "riding", adv = false },
+		{ key = "heardSellers", label = "Show sellers heard in chat", sec = "riding", adv = false },
 		{ key = "clickersBoard", label = "Show the Clickers board", sec = "riding", adv = false }, -- (2.5.0) on by default
 		{ key = "eatsOff", label = "Wuber Eats: on/off", sec = "riding", adv = false }, -- (2.6.0) on by default
 		{ key = "favOnline", label = "Favourite drivers online", sec = "riding", adv = false }, -- (2.6.0) on by default
@@ -189,12 +189,13 @@ test("probes2 b20 Settings Riding: heardSellers switch shows and clears Heard in
 	c:scrollIntoView(ctl)
 	w:advance(0.2)
 	assertTopmost(c, ctl, "Show sellers heard in chat switch")
-	eq(ctl.on, false, "heardSellers starts off")
+	eq(ctl.on, true, "heardSellers starts on")
 
 	c:clickOn(ctl)
 	w:advance(0.5)
-	eq(ctl.on, true, "heardSellers switch turned on")
-	eq(W.db.heardSellers, true, "saved heardSellers = true")
+	eq(ctl.on, false, "heardSellers switch turned off")
+	eq(W.db.heardSellers, false, "saved heardSellers = false")
+	eq(#W.Heard.List(), 0, "turning heardSellers off cleared heard list")
 
 	W.UI.CloseSettings(true)
 	W.UI.SelectTab("Ride")
@@ -202,7 +203,7 @@ test("probes2 b20 Settings Riding: heardSellers switch shows and clears Heard in
 	w:advance(0.4)
 	w:chatFrom("Cal Seller", "WTS summons to Undercity 2g", "CHANNEL", "Trade")
 	w:advance(1.5)
-	ok(hasText(c, "Heard in chat") and hasText(c, "Cal Seller"), "Heard in chat block shown on Home when switch on")
+	ok(not hasText(c, "Heard in chat"), "Heard in chat block hidden on Home when switch off")
 
 	st = openSection(ctx, "riding", false)
 	ctl = st.controls.heardSellers
@@ -210,13 +211,15 @@ test("probes2 b20 Settings Riding: heardSellers switch shows and clears Heard in
 	w:advance(0.2)
 	c:clickOn(ctl)
 	w:advance(0.5)
-	eq(ctl.on, false, "heardSellers switch turned back off")
-	eq(#W.Heard.List(), 0, "turning heardSellers off cleared heard list")
+	eq(ctl.on, true, "heardSellers switch turned back on")
+	eq(W.db.heardSellers, true, "saved heardSellers = true")
 
 	W.UI.CloseSettings(true)
 	W.UI.Show("home")
-	w:advance(0.5)
-	ok(not hasText(c, "Heard in chat"), "Heard in chat block removed from Home")
+	w:advance(0.4)
+	w:chatFrom("Cal Seller", "WTS summons to Undercity 2g", "CHANNEL", "Trade")
+	w:advance(1.5)
+	ok(hasText(c, "Heard in chat") and hasText(c, "Cal Seller"), "Heard in chat block shown on Home when switch on")
 	eq(#w.errors, ctx.errors0, "no Lua errors")
 end)
 

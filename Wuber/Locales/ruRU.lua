@@ -1337,7 +1337,7 @@ L["value gold hour price fare cost money worth"] = "стоимость золо�
 L["Auto-accept my driver's invite"] = "Автоприём приглашения моего водителя"
 L["invite group party join accept"] = "приглашение группа join accept принять вступить invite party"
 L["group party leave quit"] = "группа выйти покинуть group party leave quit"
-L["Show sellers heard in chat (preview)"] = "Показывать продавцов из чата (предпросмотр)"
+-- L["Show sellers heard in chat"] = "Show sellers heard in chat"
 L["heard chat sellers selling summon trade public warlock list whisper"] = "чат продавцы продажа призыв торговля чернокнижник список шепот chat sellers summon trade warlock whisper"
 L["Share drivers with my guild and group"] = "Делиться водителями с гильдией и группой"
 L["share guild group party raid drivers hidden messages ask friends"] = "делиться гильдия группа рейд водители скрытые сообщения спросить друзья share guild group drivers"
@@ -1783,6 +1783,8 @@ L["How Wuber finds drivers: why you might see few or none, and what helps."] = "
 L["Opens a short report to copy. Nothing is sent."] = "Открывает короткий отчет для копирования. Ничего не отправляется."
 
 -- UI/Bird.lua
+-- L["Can't fly to %s? %s summons there · %s."] = "Can't fly to %s? %s summons there · %s."
+-- L["You have not discovered the flight to %s yet. Click to book a summon instead."] = "You have not discovered the flight to %s yet. Click to book a summon instead."
 L["Book"] = "Заказать"
 L["Book this summon instead of flying. The flight map stays open."] = "Закажите этот призыв вместо полета. Карта полетов остается открытой."
 L["Hide this tip."] = "Скрыть эту подсказку."
@@ -1812,6 +1814,8 @@ L["Skip the bird: the flight to %s is %s, so a summon gives under a minute back.
 L["Skip the bird: Wuber does not know the flight from here to %s yet."] = "Без перелёта: Wuber пока не знает перелёта отсюда в %s."
 
 -- UI/FlightPins.lua
+-- L["%s · no flight"] = "%s · no flight"
+-- L["No flight discovered here yet."] = "No flight discovered here yet."
 L["%s · summon to %s · %s sec · costing %s"] = "%s · призыв в %s · %s сек. · стоимость %s"
 L["Flying: about %s min."] = "Перелёт: около %s мин."
 L["Flight map prices: off in Settings (Riding, Flight offers)."] = "Цены на карте полетов: выкл. в настройках (Поездки, Предложения полётов)."
@@ -4014,6 +4018,7 @@ L["%s asked for a summon · %s"] = "%s просит призыв · %s"
 L["%s asked for a summon"] = "%s просит призыв"
 L["Wuber Helper connected: %d drivers to check on your realm type and faction."] = "Wuber Helper подключён: %d водителей для проверки на вашем типе мира и фракции."
 L["Wuber list: %d names from the Wuber Helper, loaded %s. Type /reload to load a newer one."] = "Список Wuber: %d имён из Wuber Helper, загружен %s. Введите /reload для обновления."
+-- L["Wuber list: %d names from the Wuber Helper, checked %s. Type /reload to load a newer one."] = "Wuber list: %d names from the Wuber Helper, checked %s. Type /reload to load a newer one."
 -- 2.6.2 step 10a2
 L["No saved crew members to invite"] = "Нет сохранённых участников команды для приглашения"
 L["All saved crew members are already in your group"] = "Все сохранённые участники уже в вашей группе"
@@ -4068,6 +4073,21 @@ L["Click Open below to start taking riders"] = "Нажмите «Открыть�
 L["click Start below"] = "нажмите «Запуск» ниже"
 L["click Open below"] = "нажмите «Открыть» ниже"
 L["Note..."] = "Заметка..."
+
+
+-- L["%dm"] = "%dm"
+-- L["Part-time clock"] = "Part-time clock"
+-- L["Open until I close"] = "Open until I close"
+-- L["Open for %d minute"] = "Open for %d minute"
+-- L["Open for %d minutes"] = "Open for %d minutes"
+-- L["Click to cycle 15, 30, 60 minutes, or until you close. When time is up, Wuber turns on Last ride so waiting riders are still summoned."] = "Click to cycle 15, 30, 60 minutes, or until you close. When time is up, Wuber turns on Last ride so waiting riders are still summoned."
+-- L["Open for %d more minute"] = "Open for %d more minute"
+-- L["Open for %d more minutes"] = "Open for %d more minutes"
+-- L["Your %d minute is up: finishing the riders waiting."] = "Your %d minute is up: finishing the riders waiting."
+-- L["Your %d minutes are up: finishing the riders waiting."] = "Your %d minutes are up: finishing the riders waiting."
+-- L["plural few: Open for %d minutes"] = "Open for %d minutes"
+-- L["plural few: Open for %d more minutes"] = "Open for %d more minutes"
+-- L["plural few: Your %d minutes are up: finishing the riders waiting."] = "Your %d minutes are up: finishing the riders waiting."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (там пока недостаточно людей, чтобы кликнуть по порталу)."
@@ -4228,6 +4248,8 @@ L["Note..."] = "Заметка..."
 -- L["tells the price, "] = "называет цену, "
 -- L["the summoning spell"] = "заклинание призыва"
 -- L["would cost "] = "обошелся бы в "
+
+
 
 
 end

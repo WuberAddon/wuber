@@ -64,6 +64,8 @@ The "wuber" Q above is also shared between a player's own windows (crew, captain
 |---|---|---|---|
 | A rider sends Q at most once per this many seconds. | `NETK.PING_GAP` | 20 | `Wuber/Net/Base.lua` |
 | R is sent once more after this many seconds without A or N. | `NETK.RESEND_AFTER` | 8 | `Wuber/Net/Base.lua` |
+| A booking asks at most this many open drivers one after another. | `NETK.BOOK_MAX` | 3 | `Wuber/Net/Base.lua` |
+| A booking moves on to the next driver after this many seconds of silence (each ask may resend R once after 8 s). | `NETK.BOOK_STEP` | 20 | `Wuber/Net/Base.lua` |
 | A shared flight price goes out at most once per this many seconds. | `NETK.FLY_GAP` | 60 | `Wuber/Net/Flights.lua` |
 | At most this many shared flight messages in the cap window. | `NETK.FLY_CAP` | 4 | `Wuber/Net/Flights.lua` |
 | Shared flight prices go to at most this many peers. | `NETK.FLY_PEER_MAX` | 10 | `Wuber/Net/Flights.lua` |
@@ -147,4 +149,4 @@ Nothing goes out in combat or in an instance, with "Share drivers with my guild 
 | At most this many whisper-fallback messages (D, X, Q, K) wait. | `NETK.MAX_LOW` | 12 | `Wuber/Net/Transport.lua` |
 | After "can't send", probe again no sooner than this many seconds. | `NETK.CANT_SEND_PROBE` | 300 | `Wuber/Net/Transport.lua` |
 
-Other limits are not listed because the code already states them next to the number: for example the 250-byte addon message rule in AGENTS.md. The tables hold 87 limits.
+Other limits are not listed because the code already states them next to the number: for example the 250-byte addon message rule in AGENTS.md. The tables hold 89 limits.

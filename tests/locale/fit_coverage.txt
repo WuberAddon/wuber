@@ -100,6 +100,7 @@ drawn	%s to %s · whisper word: %s
 drawn	%s verified summons
 drawn	%s yours · %s crew
 drawn	%s · level %d+
+drawn	%s · no flight
 drawn	%s, or %s
 drawn	%s. For example: %s. Tap to put it where the cursor is.
 drawn	%s. Tap to put it where the cursor is.
@@ -173,6 +174,7 @@ drawn	Button: your click sends them.
 drawn	By clicks
 drawn	CLICK THE PORTAL
 drawn	Cabbie
+drawn	Can't fly to %s? %s summons there · %s.
 drawn	Cancel
 drawn	Cancel request
 drawn	Cancel ride
@@ -476,7 +478,7 @@ drawn	Show drivers' notes
 drawn	Show me
 drawn	Show my week
 drawn	Show ride passphrase
-drawn	Show sellers heard in chat (preview)
+drawn	Show sellers heard in chat
 drawn	Shown on the end-of-shift card.
 drawn	Skip
 drawn	Skip for now

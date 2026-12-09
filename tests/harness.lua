@@ -1816,7 +1816,7 @@ for _, e in ipairs({ "ADDON_LOADED", "PLAYER_LOGIN", "PLAYER_LOGOUT", "PLAYER_EN
 	-- an invite taken back, a summon changing
 	"GLOBAL_MOUSE_DOWN", "GLOBAL_MOUSE_UP", "TRADE_UPDATE", "TRADE_UPDATE_WARNINGS", "PARTY_INVITE_CANCEL", "INCOMING_SUMMON_CHANGED",
 	-- (Wuber Eats) an item's name arrives after GetItemInfo first answered nil (U1 of the Eats design)
-	"GET_ITEM_INFO_RECEIVED" }) do
+	"GET_ITEM_INFO_RECEIVED", "BAG_UPDATE_COOLDOWN", "QUEST_LOG_UPDATE" }) do
 	H.KNOWN_EVENTS[e] = true
 end
 
@@ -5126,6 +5126,99 @@ function Client:setBag(id, n)
 	self:fire("BAG_UPDATE_DELAYED")
 end
 
+-- (2.6.3 ForYou) fake bind location, item cooldown and quest log for tests.
+function Client:setBindLocation(loc)
+	self.player.bindLocation = loc
+end
+
+function Client:setItemCooldown(id, start, duration, enable, fire)
+	local p = self.player
+	p.itemCooldowns = p.itemCooldowns or {}
+	if start == nil then
+		p.itemCooldowns[id] = nil
+	else
+		p.itemCooldowns[id] = { start = start, duration = duration or 0, enable = enable }
+	end
+	if fire ~= false then self:fire("BAG_UPDATE_COOLDOWN") end
+end
+
+function Client:setQuestLog(entries, fire)
+	self.player.questLog = entries or {}
+	if fire ~= false then self:fire("QUEST_LOG_UPDATE") end
+end
+
+function Client:setPolestar(cfg)
+	local kept = {}
+	for _, a in ipairs(self.addons) do
+		if a ~= "Polestar" then kept[#kept + 1] = a end
+	end
+	self.addons = kept
+	if cfg == nil then
+		self.env.Polestar = nil
+		return nil
+	end
+	if cfg.loaded ~= false then
+		self.addons[#self.addons + 1] = "Polestar"
+	end
+	if cfg.raw ~= nil then
+		self.env.Polestar = cfg.raw
+		return cfg.raw
+	end
+	local calls = { ready = 0, quest = 0, npc = 0, object = 0, buildGuide = 0, isLoaded = 0 }
+	local quests = cfg.quests or {}
+	local npcs = cfg.npcs or {}
+	local objects = cfg.objects or {}
+	local ready = cfg.ready or {}
+	local api = cfg.api
+	if api == nil then api = { version = cfg.version ~= nil and cfg.version or 1 } end
+	local compat = cfg.compat
+	if compat == nil then
+		compat = {
+			IsQuestReadyForTurnIn = function(id)
+				calls.ready = calls.ready + 1
+				if cfg.throwReady then error("polestar ready boom") end
+				return ready[id] == true
+			end,
+		}
+	end
+	local codex = cfg.codex
+	if codex == nil then
+		codex = {
+			IsLoaded = function()
+				calls.isLoaded = calls.isLoaded + 1
+				return cfg.codexLoaded == true
+			end,
+			Quest = function(id)
+				calls.quest = calls.quest + 1
+				if cfg.throwCodex then error("polestar codex boom") end
+				return quests[id]
+			end,
+			Npc = function(id)
+				calls.npc = calls.npc + 1
+				return npcs[id]
+			end,
+			Object = function(id)
+				calls.object = calls.object + 1
+				return objects[id]
+			end,
+		}
+	end
+	local p = {
+		_calls = calls,
+		API = api,
+		Compat = compat,
+		Codex = codex,
+		Lookup = {
+			BuildGuide = function()
+				calls.buildGuide = calls.buildGuide + 1
+				error("BuildGuide must never be called")
+			end,
+		},
+	}
+	self.env.Polestar = p
+	return p
+end
+
 -- (Wuber Eats, U12) one call of the Eats login probe made to fail on this client: name is "GetItemInfo", "GetItemCount",
 -- "C_Map.GetBestMapForUnit", "C_Map.GetPlayerMapPosition", "C_ChatInfo.SendAddonMessage", "GetTradePlayerItemInfo",
 -- "CheckInteractDistance" or "UnitClass"; how is "missing" (the function is not there), "nil" (it answers nothing),
@@ -6454,6 +6547,36 @@ function World:addClient(name, opts)
 		return name, "|cffffffff|Hitem:" .. id .. "::::::::60:::::|h[" .. name .. "]|h|r", 1, 1, CONJURED_MIN_LEVEL[id] or 1, "Consumable", "Food & Drink", 20, "", 132794, 0
 	end
 	env.GetItemInfo = env.C_Item.GetItemInfo
+	env.GetBindLocation = function()
+		if client.secrets.GetBindLocation then return SECRET end
+		return p.bindLocation
+	end
+	env.GetItemCooldown = function(id)
+		if client.secrets.GetItemCooldown then return SECRET, SECRET, 1 end
+		local cds = p.itemCooldowns
+		local cd = type(cds) == "table" and cds[id] or nil
+		if cd == "secret" then return SECRET, SECRET, 1 end
+		if type(cd) == "table" then return cd.start or 0, cd.duration or 0, cd.enable ~= nil and cd.enable or 1 end
+		return 0, 0, 1
+	end
+	env.C_QuestLog = {
+		GetNumQuestLogEntries = function()
+			if client.secrets.C_QuestLog then return SECRET, SECRET end
+			local log = p.questLog or {}
+			local nq = 0
+			for i = 1, #log do
+				if not log[i].isHeader then nq = nq + 1 end
+			end
+			return #log, nq
+		end,
+		GetInfo = function(i)
+			if client.secrets.C_QuestLog then return SECRET end
+			local log = p.questLog or {}
+			local e = log[i]
+			if type(e) ~= "table" then return nil end
+			return { title = e.title, isHeader = e.isHeader, isComplete = e.isComplete, questID = e.questID }
+		end,
+	}
 	env.C_Spell = {
 		GetSpellInfo = function(spell)
 			if client.bookBlankUntil and w.time < client.bookBlankUntil then return nil end
