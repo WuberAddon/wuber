@@ -90,9 +90,44 @@ for _, wide in ipairs({ false, true }) do
 		local st2 = rowFor(st, "List me in Wuber's starter list")
 		ok(st2 and r:GetTop() >= st2:GetTop(), "above the starter row")
 		ok(st2.wuberTip.text:find("Seen in the last 48 hours", 1, true), "the starter row's hint says it too")
+		eq(r.wuberTip and r.wuberTip.text, nil, "What riders see about you has no tooltip repeating its subtitle")
 		T.clean(w)
 	end)
 end
+
+test("driver list C: Helper list note uses checked time when present, loaded time otherwise", function()
+	local madeTs = 1700000000
+	local checkedTs = madeTs + 3600
+
+	local w1 = T.newWorld()
+	local c1 = T.driver(w1, T.BOB)
+	T.settle(w1)
+	local dateFn = c1.env.date or date
+	local expectedLoaded = dateFn("%H:%M", madeTs)
+	local expectedChecked = dateFn("%H:%M", checkedTs)
+	c1.W.HelperListInfo = function() return { count = 12, drivers = 5, made = madeTs } end
+	c1.W.SetAdvanced(true)
+	c1.W.UI.Toggle(true)
+	w1:advance(0.5)
+	c1.W.UI.OpenSettings("driving")
+	w1:advance(0.2)
+	local note1 = c1.W.UI.settings.notes and c1.W.UI.settings.notes.helperList
+	ok(note1 and note1.text and note1.text:GetText():find("loaded " .. expectedLoaded, 1, true), "without checked: shows loaded HH:MM")
+	T.clean(w1)
+
+	local w2 = T.newWorld()
+	local c2 = T.driver(w2, T.BOB)
+	T.settle(w2)
+	c2.W.HelperListInfo = function() return { count = 12, drivers = 5, made = madeTs, checked = checkedTs } end
+	c2.W.SetAdvanced(true)
+	c2.W.UI.Toggle(true)
+	w2:advance(0.5)
+	c2.W.UI.OpenSettings("driving")
+	w2:advance(0.2)
+	local note2 = c2.W.UI.settings.notes and c2.W.UI.settings.notes.helperList
+	ok(note2 and note2.text and note2.text:GetText():find("checked " .. expectedChecked, 1, true), "with checked: shows checked HH:MM")
+	T.clean(w2)
+end)
 
 test("driver list C: Show drivers' notes off sets W.db.showDriverNotes = false, on clears it", function()
 	local w, c, st = open(false)

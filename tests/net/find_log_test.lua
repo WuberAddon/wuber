@@ -194,3 +194,26 @@ test("net.findlog: /wuber findlog prints summary, fits chat width in enUS and de
 		T.clean(w)
 	end
 end)
+
+test("net.findlog: heardGossip records source hint for known offline driver (allowSelf)", function()
+	local w = world()
+	local r = T.rider(w, TESTCHAR)
+	T.settle(w)
+	local W = r.W
+	local bobKey = W.Key(BOB)
+	-- Bob is already in seenDrivers (so KnownDrivers includes him) but not currently listed in W.drivers
+	W.db.seenDrivers[bobKey] = { name = BOB, addr = BOB, at = r.env.time() - 60 }
+	W.drivers[bobKey] = nil
+	W.FindLog.Clear()
+
+	W.Mod("Net.Discovery").heardGossip(bobKey, { BOB }, true, "guild")
+	W.FindLog.Heard(bobKey, "whisper")
+
+	local found = nil
+	for _, e in ipairs(W.db.findLog or {}) do
+		if e.key == bobKey then found = e end
+	end
+	ok(found ~= nil, "findLog has an entry for known offline guildmate")
+	eq(found and found.how, "guild", "findLog records guild source instead of defaulting to whisper")
+	T.clean(w)
+end)

@@ -77,18 +77,24 @@ function Mod.Pick()
 	local best, bestInfo
 	for _, d in ipairs(UI.Drivers()) do
 		if d.state == "open" and d.key ~= myKey() then
-			local cost = type(W.FlightCost) == "function" and N((call(W.FlightCost, nil, d.dest))) or nil
-			local secs, src = nil, nil
-			if cost and type(W.FlightTime) == "function" then secs, src = call(W.FlightTime, nil, d.dest) end
-			secs = N(secs)
-			if cost and not secs and type(W.TravelSaved) == "function" then secs, src = N((call(W.TravelSaved, d.dest))), "est" end
-			local wait = UI.SummonWait(d)
-			if cost and secs and secs - wait >= MIN_BACK then
+			local info
+			if d.dest and type(W.FlightUnreachable) == "function" and W.FlightUnreachable(d.dest) then
 				local glow = UI.Prominence and select(1, UI.Prominence(d)) or 0
-				local info = { cost = cost, secs = secs, back = secs - wait, about = S(src) ~= "own" and S(src) ~= "shared", glow = N(glow) or 0 }
-				if not best or info.glow > bestInfo.glow or (info.glow == bestInfo.glow and d.price < best.price) then
-					best, bestInfo = d, info
+				info = { cantFly = true, glow = N(glow) or 0 }
+			else
+				local cost = type(W.FlightCost) == "function" and N((call(W.FlightCost, nil, d.dest))) or nil
+				local secs, src = nil, nil
+				if cost and type(W.FlightTime) == "function" then secs, src = call(W.FlightTime, nil, d.dest) end
+				secs = N(secs)
+				if cost and not secs and type(W.TravelSaved) == "function" then secs, src = N((call(W.TravelSaved, d.dest))), "est" end
+				local wait = UI.SummonWait(d)
+				if cost and secs and secs - wait >= MIN_BACK then
+					local glow = UI.Prominence and select(1, UI.Prominence(d)) or 0
+					info = { cost = cost, secs = secs, back = secs - wait, about = S(src) ~= "own" and S(src) ~= "shared", glow = N(glow) or 0 }
 				end
+			end
+			if info and (not best or info.glow > bestInfo.glow or (info.glow == bestInfo.glow and d.price < best.price)) then
+				best, bestInfo = d, info
 			end
 		end
 	end
@@ -328,13 +334,19 @@ function Mod.Show()
 	if not d then return false end
 	card = card or buildCard()
 	placeTried = true
-	local wait = N(UI.SummonWait(d)) or 30
-	local sumText = wait < 60 and W.Lf("%s sec", math.floor(wait + 0.5)) or W.Lf("about %s", duration(wait))
-	local flySecs = N(info.secs) or 60
-	local flyText = flySecs < 60 and W.L["about 1 min"] or W.Lf("about %s", duration(flySecs))
-	card.text:SetText(W.Lf("Summon %s. Fly %s.", sumText, flyText))
-	card.sub:SetText((S(d.short) or "") .. " · " .. (W.PlaceLabel(S(d.dest)) or "") .. " · " .. money(d.price))
-	card.tipBody = W.L["A Wuber driver summons there faster than the flight. Click to book."] .. "\n\n" .. Mod.Message(d, info)
+	if info.cantFly then
+		card.text:SetText(W.Lf("Can't fly to %s? %s summons there · %s.", W.PlaceLabel(S(d.dest)) or "", S(d.short) or "", money(d.price)))
+		card.sub:SetText("")
+		card.tipBody = W.Lf("You have not discovered the flight to %s yet. Click to book a summon instead.", W.PlaceLabel(S(d.dest)) or "")
+	else
+		local wait = N(UI.SummonWait(d)) or 30
+		local sumText = wait < 60 and W.Lf("%s sec", math.floor(wait + 0.5)) or W.Lf("about %s", duration(wait))
+		local flySecs = N(info.secs) or 60
+		local flyText = flySecs < 60 and W.L["about 1 min"] or W.Lf("about %s", duration(flySecs))
+		card.text:SetText(W.Lf("Summon %s. Fly %s.", sumText, flyText))
+		card.sub:SetText((S(d.short) or "") .. " · " .. (W.PlaceLabel(S(d.dest)) or "") .. " · " .. money(d.price))
+		card.tipBody = W.L["A Wuber driver summons there faster than the flight. Click to book."] .. "\n\n" .. Mod.Message(d, info)
+	end
 	if not Mod.Place(card, map) then return false end
 	shownThisOpen = true
 	card.key = d.key

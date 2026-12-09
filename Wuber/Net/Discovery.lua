@@ -803,6 +803,7 @@ local function heardGossip(key, f, allowSelf, source)
 	for _, e in ipairs(W.KnownDrivers()) do
 		if not e.unconfirmed then known[e.key] = true end
 	end
+	for _, e in ipairs(W.Contacts()) do known[e.key] = true end
 	local added = 0
 	for i = 1, math.min(#f, NETK.GOSSIP_NAMES) do
 		-- "Name Surname:minutes": a driver the peer saw that long ago
@@ -822,6 +823,7 @@ local function heardGossip(key, f, allowSelf, source)
 				end
 			elseif allowSelf and (k == key or not age) and not W.drivers[k] then
 				fb.routeHeard[k] = t
+				if W.FindLog then W.FindLog.Hint(k, source or (W.CREATOR[key] and "directory" or "gossip")) end
 				added = added + 1
 			end
 		end

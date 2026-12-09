@@ -1786,6 +1786,8 @@ L["How Wuber finds drivers: why you might see few or none, and what helps."] = "
 L["Opens a short report to copy. Nothing is sent."] = "Abre um relatório curto para copiar. Nada é enviado."
 
 -- UI/Bird.lua
+-- L["Can't fly to %s? %s summons there · %s."] = "Can't fly to %s? %s summons there · %s."
+-- L["You have not discovered the flight to %s yet. Click to book a summon instead."] = "You have not discovered the flight to %s yet. Click to book a summon instead."
 L["Book"] = "Reservar"
 L["Book this summon instead of flying. The flight map stays open."] = "Reserve esta evocação em vez de voar. O mapa de voo continua aberto."
 L["Hide this tip."] = "Ocultar esta dica."
@@ -1815,6 +1817,8 @@ L["Skip the bird: the flight to %s is %s, so a summon gives under a minute back.
 L["Skip the bird: Wuber does not know the flight from here to %s yet."] = "Pule o pássaro: o Wuber ainda não conhece o voo daqui até %s."
 
 -- UI/FlightPins.lua
+-- L["%s · no flight"] = "%s · no flight"
+-- L["No flight discovered here yet."] = "No flight discovered here yet."
 L["%s · summon to %s · %s sec · costing %s"] = "%s · evocar para %s · %s s · custando %s"
 L["Flying: about %s min."] = "Voo: cerca de %s min."
 L["Flight map prices: off in Settings (Riding, Flight offers)."] = "Preços no mapa de voo: desligados nas Configurações (Corridas, Ofertas de voo)."
@@ -3951,6 +3955,7 @@ L["%s asked for a summon · %s"] = "%s pediu evocação · %s"
 L["%s asked for a summon"] = "%s pediu evocação"
 L["Wuber Helper connected: %d drivers to check on your realm type and faction."] = "Wuber Helper conectado: %d motoristas para checar no seu tipo de reino e facção."
 L["Wuber list: %d names from the Wuber Helper, loaded %s. Type /reload to load a newer one."] = "Lista Wuber: %d nomes do Wuber Helper, carregada %s. Digite /reload para atualizar."
+-- L["Wuber list: %d names from the Wuber Helper, checked %s. Type /reload to load a newer one."] = "Wuber list: %d names from the Wuber Helper, checked %s. Type /reload to load a newer one."
 -- 2.6.2 step 10a2
 L["No saved crew members to invite"] = "Nenhum membro de equipe salvo para convidar"
 L["All saved crew members are already in your group"] = "Todos os membros salvos já estão no grupo"
