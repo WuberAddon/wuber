@@ -817,9 +817,6 @@ L["same continent"] = "同一大陆"
 -- UI/Rider/Confirm.lua
 L["Leave your group from your portrait menu"] = "从头像菜单中离开你的小队"
 L["You left your group"] = "你已离开小队"
-L["Summon %d sec."] = "召唤%d秒。"
-L["Summon about %d min."] = "召唤约%d分钟。"
-L["Fly about %d min."] = "飞行约%d分钟。"
 L["Against flying"] = "对比飞行"
 L["How long the summon takes compared with flying there."] = "召唤耗时与飞过去相比如何。"
 L["%s summons you to %s."] = "%s将把你召唤到%s。"
@@ -841,8 +838,6 @@ L["Whispers the driver and sends your request. You pay after you arrive."] = "�
 L["Whispers: \"%s\""] = "密语：“%s”"
 L["Back"] = "返回"
 L["Back to the list of drivers."] = "返回司机列表。"
-L["%s faster"] = "快%s"
-L["about %s faster"] = "约快%s"
 L["Summon is %s faster"] = "召唤快%s"
 L["Summon is about %s faster"] = "召唤约快%s"
 L["Saves about %s against the boat from where you stand (the wait for the summon taken off)."] = "与从你所在位置乘船相比，约节省%s（已扣除等待召唤的时间）。"
@@ -4036,6 +4031,9 @@ L["Note..."] = "备注..."
 -- L["Open for 15 minutes"] = "Open for 15 minutes"
 
 -- L["Wuber: %s summons to %s · %s"] = "Wuber: %s summons to %s · %s"
+
+-- 2.6.3 03d plain driver page (TODO: 12t)
+-- L["Pay %s by trade when you land. Nothing up front."] = "Pay %s by trade when you land. Nothing up front."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " （那里还没有足够的人来点击传送门）。"

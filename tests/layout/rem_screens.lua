@@ -176,7 +176,7 @@ function X.install(L, W)
 	-- the rider
 	S("simple_home", "home", "Simple: the rider's list, drivers listed")
 	S("simple_home_empty", "home_empty", "Simple: nobody online, the quiet OpenMap line under Why?")
-	S("simple_confirm", "confirm", "Simple: Confirm, the one line Summon ... Fly about ... in place of the dial")
+	S("simple_confirm", "confirm", "Simple: Confirm, plain price line and pay by trade when you land, no dial")
 	S("simple_ride", "pass_rider", "Simple: in the group, waiting for the portal")
 	S("simple_pay", "pay", "Simple: time to pay, three tip keys")
 	S("simple_done", "done_paid", "Simple: done, paid and rated")

@@ -65,15 +65,16 @@ proof("AU24-18", "a flight time that is only worked out is 'about' wherever the 
 	local r = T.rider(w, T.TESTCHAR, {})
 	w:advance(15)
 	-- an estimate: not measured (third value nil)
-	r.W.TravelSaved = function() return 600, "same continent", nil end
-	r.W.drivers["mia runner"] = { name = "Mia Runner", key = "mia runner", dest = "Undercity", price = 5000, state = "open", team = 3,
+	r.W.TravelSaved = function() return 150, "same continent", nil end
+	r.W.FlightCost = function() return 2300, 1 end
+	r.W.drivers["mia runner"] = { name = "Mia Runner", key = "mia runner", dest = "Undercity", price = 10000, state = "open", team = 3,
 		service = "Mia's Rides", heard = r.env.GetTime(), queue = 0, ver = "2.3.0" }
 	T.openConfirm(r, "mia runner")
 	w:advance(1.5)
 	local seen = T.list(r:visibleTexts())
 	local verdict, line
 	for _, t in ipairs(r:visibleTexts()) do
-		if t:find("Summon wins by", 1, true) then verdict = t end
+		if t:find("slower", 1, true) then verdict = t end
 		if t:find(" faster", 1, true) then line = t end
 	end
 	ok(verdict and verdict:find("about", 1, true), "control: the verdict says about. Visible: " .. seen:sub(1, 500))

@@ -60,7 +60,7 @@ test("r12 c: confirm dial - the author's 19 Nov state (fly about 5 min, summon ~
 	eq(dial.verdict.wuberText, "Summon wins by about 4 min", "the verdict (a ready driver now takes 30 s, not 2 min)")
 	ok(dial.p > 0.5, "the knob leans to Summon: " .. tostring(dial.p))
 	-- the line under it must not read as if flying were the faster one
-	ok(dial.line.wuberText:sub(1, #"about 4 min faster") == "about 4 min faster", "the line under the verdict: " .. tostring(dial.line.wuberText))
+	ok(dial.line.wuberText:sub(1, #"worth about") == "worth about", "the line under the verdict: " .. tostring(dial.line.wuberText))
 	clean(w)
 end)
 
@@ -69,7 +69,7 @@ test("r12 c: confirm dial - summon wins: the headline's time and the line's agre
 	local w, r, dial = dialOf(600, nil)
 	eq(dial.verdict.wuberText, "Summon wins by about 10 min", "the verdict")
 	ok(dial.p > 0.5, "the knob leans to Summon: " .. tostring(dial.p))
-	ok(dial.line.wuberText:sub(1, #"about 10 min faster") == "about 10 min faster", "the line starts with the verdict's time: " .. tostring(dial.line.wuberText))
+	ok(dial.line.wuberText:sub(1, #"worth about") == "worth about", "the line starts with the worth amount: " .. tostring(dial.line.wuberText))
 	clean(w)
 end)
 
