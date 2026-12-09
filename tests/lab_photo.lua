@@ -344,6 +344,7 @@ for part = 1, PHOTO_PARTS do
 		local L = labOf(c)
 		local shots = cameraOn(c)
 		c.W.Drive.Active = function() return false end -- (no minute of the driving log ticks between two tours)
+		c.W.net.rejoined = true -- (no silent-channel rejoin ticks between two tours)
 		local errs = #w.errors
 		local all = L.PHOTO_SCREENS
 		for i = math.floor((part - 1) * #all / PHOTO_PARTS) + 1, math.floor(part * #all / PHOTO_PARTS) do
