@@ -8,6 +8,10 @@ local function console(adv)
 	local a = T.driver(w, T.ANITA, { spot = "Undercity" })
 	w:advance(15)
 	local W = a.W
+	W.Char().crew = {
+		{ name = T.BEA, role = "helper", app = false },
+		{ name = "Cal Brown", role = "helper", app = false },
+	}
 	W.SetAdvanced(adv)
 	T.openDrive(a)
 	if W.UI and W.UI.ShowDrive then W.UI.ShowDrive("console") end
@@ -39,6 +43,7 @@ end)
 
 test("playtest Q1: clicking My advert line opens the advert editor, and Back leaves in Simple", function()
 	local w, a, W, v = console(false)
+	a:scrollIntoView(v.links.advert)
 	a:clickOn(v.links.advert)
 	w:advance(1)
 	eq(W.Driver.CurrentScreen(), "messages", "the Messages screen is open")
