@@ -4,8 +4,8 @@
 --   sheet (PriceRange, 2.6.0) and the per-place counts of drivers seen in
 --   the last 48 hours (from this PC's own seenDrivers; nothing is sent or asked for).
 -- API: W.DriverList, W.DriverList.NOTE_MAX, W.DriverList.CleanNote, W.DriverList.Note, W.DriverList.NoteWire,
---   W.DriverList.Full, W.DriverList.Heard, W.DriverList.Sorted, W.DriverList.FreeOnly, W.DriverList.RecentPlaces,
---   W.DriverList.PriceRange
+--   W.DriverList.Full, W.DriverList.Heard, W.DriverList.Sorted, W.DriverList.FreeOnly, W.DriverList.OpenFor,
+--   W.DriverList.RecentPlaces, W.DriverList.PriceRange
 -- Internals: readyRank, crewFull, bestBefore, noteOf, mine; hook slots set on Net.Beacons: noteWire (our note for beaconArgs), noteHeard
 --   (field 23 of a heard D)
 -- Uses: Net.Base, Net.Beacons
@@ -184,6 +184,34 @@ function DL.Sorted(order, filter)
 		table.sort(list, bestBefore)
 	end
 	return list
+end
+
+-- Open drivers for `place` at or under `maxCopper` (optional), favourites first (`W.IsFav`), then "best".
+-- Excludes self, hidden drivers (`W.DriversSorted` already drops them), and drivers when the rider is in another group.
+function DL.OpenFor(place, maxCopper)
+	place = W.Str(place)
+	if not place or place == "" then return {} end
+	local cap = maxCopper ~= nil and num(maxCopper) or nil
+	local inOtherGroup = W.InGroup and W.InGroup()
+	local list = DL.Sorted("best", function(d)
+		if type(d) ~= "table" or d.state ~= "open" then return false end
+		if not d.dest or not W.SamePlace(d.dest, place) then return false end
+		if d.key == W.myKey then return false end
+		if W.IsHidden and W.IsHidden(d.key) then return false end
+		if inOtherGroup and not (W.InGroupWith and W.InGroupWith(d.key)) then return false end
+		if cap and (num(d.price) or 0) > cap then return false end
+		return true
+	end)
+	local favs, rest = {}, {}
+	for _, d in ipairs(list) do
+		if W.IsFav and W.IsFav(d.key) then
+			favs[#favs + 1] = d
+		else
+			rest[#rest + 1] = d
+		end
+	end
+	for _, d in ipairs(rest) do favs[#favs + 1] = d end
+	return favs
 end
 
 -- Whether key is this character or (driving) one of its own crew: left out of the price hint.
