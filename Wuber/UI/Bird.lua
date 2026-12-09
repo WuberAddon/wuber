@@ -634,7 +634,7 @@ local HELPER_URL = "wuber.io/helper"
 local HELPER_DELAY = 60
 local HELPER_COOLDOWN = 3 * 86400
 
-local copyBox, helperCard, helperShownSession, helperLoginAt, helperWinHooked
+local copyBox, helperCard, helperShownSession, helperLoginAt, helperWinHooked, helperCopyWinHooked
 
 local function makeCloseBtn(parent, onClick)
 	local b = CreateFrame("Button", nil, parent)
@@ -672,14 +672,14 @@ local function buildCopyBox()
 	f.card:SetAllPoints(f)
 	f.title = T.Text(f.card, "body", "white", "LEFT", "bold")
 	f.title:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -12)
-	f.title:SetText(W.L["Get Wuber Helper"])
+	f.title:SetWidth(boxW - 44)
+	T.Lines(f.title, 1); f.title:SetText(W.L["Get Wuber Helper"])
 	f.x = makeCloseBtn(f.card, function() f:Hide() end)
 	f.x:SetPoint("TOPRIGHT", f, "TOPRIGHT", -6, -6)
 	f.hint = T.Text(f.card, "caption", "muted", "LEFT", "regular")
 	f.hint:SetPoint("TOPLEFT", f.title, "BOTTOMLEFT", 0, -4)
 	f.hint:SetWidth(boxW - 28)
-	T.Lines(f.hint, 2)
-	f.hint:SetText(W.L["Press Ctrl+C to copy, then paste in your browser."])
+	T.Lines(f.hint, 2); f.hint:SetText(W.L["Press Ctrl+C to copy, then paste in your browser."])
 	local box = T.Field(f.card, 252, 28, { max = 64, size = "body", get = function() return HELPER_URL end })
 	box:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 14, 14)
 	box:SetText(HELPER_URL)
@@ -700,14 +700,28 @@ local function buildCopyBox()
 	end)
 	f.box = box
 	f.edit = eb
+	local special = rawget(_G, "UISpecialFrames")
+	if type(special) == "table" and not (type(W.GamepadUI) == "function" and W.GamepadUI()) then
+		local there
+		for _, n in ipairs(special) do if n == "WuberHelperCopyBox" then there = true end end
+		if not there then table.insert(special, "WuberHelperCopyBox") end
+	end
 	f:Hide()
 	return f
 end
 
 function UI.HelperCopyBox() return copyBox end
 
+function UI.HideHelperCopy()
+	if copyBox and copyBox:IsShown() then copyBox:Hide() end
+end
+
 function UI.ShowHelperCopy()
 	copyBox = copyBox or buildCopyBox()
+	if not helperCopyWinHooked and UI.state and UI.state.win and type(UI.state.win.HookScript) == "function" then
+		helperCopyWinHooked = true
+		pcall(UI.state.win.HookScript, UI.state.win, "OnHide", function() UI.HideHelperCopy() end)
+	end
 	copyBox.edit:SetText(HELPER_URL)
 	copyBox:Show()
 	pcall(copyBox.edit.SetFocus, copyBox.edit)
@@ -781,35 +795,35 @@ local function layoutHelperCard(c, showPrimary)
 end
 
 local function buildHelperCard()
-	local c = CreateFrame("Frame", "WuberHelperNudgeCard", UIParent)
-	c:SetSize(300, 126)
-	c:SetPoint("TOP", UIParent, "TOP", 0, -18)
-	c:SetFrameStrata("DIALOG")
-	c:SetClampedToScreen(true)
-	c:EnableMouse(true)
-	c.card = T.Card(c, 290, 126, { colour = { 0.09, 0.08, 0.17, 0.97 }, radius = 14, border = "accent" })
-	c.card:SetAllPoints(c)
-	c.title = T.Text(c.card, "body", "white", "LEFT", "bold")
-	c.title:SetPoint("TOPLEFT", c, "TOPLEFT", 14, -12)
-	c.title:SetText(W.L["Find drivers faster"])
-	c.x = makeCloseBtn(c.card, function() Mod.HideHelperNudge() end)
-	c.x:SetPoint("TOPRIGHT", c, "TOPRIGHT", -5, -5)
-	c.body = T.Text(c.card, "caption", "muted", "LEFT", "regular")
-	c.body:SetPoint("TOPLEFT", c.title, "BOTTOMLEFT", 0, -6)
-	c.body:SetWidth(262)
-	T.Lines(c.body, 4)
-	c.primary = T.Pill(c.card, W.L["Get it"], "primary", 76, 24)
-	c.primary:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", 14, 12)
-	c.notNow = T.Pill(c.card, W.L["Not now"], "dark", 76, 24)
-	c.notNow:SetPoint("LEFT", c.primary, "RIGHT", 8, 0)
-	safeScript(c.notNow, "OnClick", function() Mod.HideHelperNudge() end)
-	c.never = makeNeverLink(c.card, W.L["Don't show again"], function()
+	local toast = CreateFrame("Frame", "WuberHelperNudgeCard", UIParent)
+	toast:SetSize(300, 126)
+	toast:SetPoint("TOP", UIParent, "TOP", 0, -18)
+	toast:SetFrameStrata("DIALOG")
+	toast:SetClampedToScreen(true)
+	toast:EnableMouse(true)
+	toast.card = T.Card(toast, 290, 126, { colour = { 0.09, 0.08, 0.17, 0.97 }, radius = 14, border = "accent" })
+	toast.card:SetAllPoints(toast)
+	toast.title = T.Text(toast.card, "body", "white", "LEFT", "bold")
+	toast.title:SetPoint("TOPLEFT", toast, "TOPLEFT", 14, -12)
+	toast.title:SetText(W.L["Find drivers faster"])
+	toast.x = makeCloseBtn(toast.card, function() Mod.HideHelperNudge() end)
+	toast.x:SetPoint("TOPRIGHT", toast, "TOPRIGHT", -5, -5)
+	toast.body = T.Text(toast.card, "caption", "muted", "LEFT", "regular")
+	toast.body:SetPoint("TOPLEFT", toast.title, "BOTTOMLEFT", 0, -6)
+	toast.body:SetWidth(262)
+	T.Lines(toast.body, 4)
+	toast.primary = T.Pill(toast.card, W.L["Get it"], "primary", 76, 24)
+	toast.primary:SetPoint("BOTTOMLEFT", toast, "BOTTOMLEFT", 14, 12)
+	toast.notNow = T.Pill(toast.card, W.L["Not now"], "dark", 76, 24)
+	toast.notNow:SetPoint("LEFT", toast.primary, "RIGHT", 8, 0)
+	safeScript(toast.notNow, "OnClick", function() Mod.HideHelperNudge() end)
+	toast.never = makeNeverLink(toast.card, W.L["Don't show again"], function()
 		if W.db then W.db.helperNudgeOff = true end
 		Mod.HideHelperNudge()
 	end)
-	c.never:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", -12, 15)
-	c:Hide()
-	return c
+	toast.never:SetPoint("BOTTOMRIGHT", toast, "BOTTOMRIGHT", -12, 15)
+	toast:Hide()
+	return toast
 end
 
 function Mod.ShowHelperNudge()
@@ -824,23 +838,24 @@ function Mod.ShowHelperNudge()
 	if UI.IsShown and UI.IsShown() then return false end
 	if not UI.MayOpen("helperNudge") then return false end
 	helperCard = helperCard or buildHelperCard()
-	helperCard.title:SetText(W.L["Find drivers faster"])
+	local toast = helperCard
+	toast.title:SetText(W.L["Find drivers faster"])
 	if hs == "none" then
-		helperCard.body:SetText(W.L["The free Wuber Helper finds open drivers on every layer in seconds."])
-		helperCard.primary:SetLabel(W.L["Get it"])
-		safeScript(helperCard.primary, "OnClick", function()
+		toast.body:SetText(W.L["The free Wuber Helper finds open drivers on every layer in seconds."])
+		toast.primary:SetLabel(W.L["Get it"])
+		safeScript(toast.primary, "OnClick", function()
 			Mod.HideHelperNudge()
 			UI.ShowHelperCopy()
 		end)
 	else
-		helperCard.body:SetText(W.L["Your Wuber Helper isn't updating. Is it running?"])
-		helperCard.primary:SetLabel(W.L["How to fix"])
-		safeScript(helperCard.primary, "OnClick", function()
-			helperCard.body:SetText(W.L["Make sure it is running (look for its icon by your clock), then type /reload."])
-			layoutHelperCard(helperCard, false)
+		toast.body:SetText(W.L["Your Wuber Helper isn't updating. Is it running?"])
+		toast.primary:SetLabel(W.L["How to fix"])
+		safeScript(toast.primary, "OnClick", function()
+			toast.body:SetText(W.L["Make sure it is running (look for its icon by your clock), then type /reload."])
+			layoutHelperCard(toast, false)
 		end)
 	end
-	layoutHelperCard(helperCard, true)
+	layoutHelperCard(toast, true)
 	helperShownSession = true
 	W.db.helperNudgeAt = nowUnix
 	if not helperWinHooked and UI.state and UI.state.win and type(UI.state.win.HookScript) == "function" then
@@ -849,7 +864,7 @@ function Mod.ShowHelperNudge()
 			if helperCard and helperCard:IsShown() then helperCard:Hide() end
 		end)
 	end
-	A.FadeIn(helperCard, 0.2)
+	A.FadeIn(toast, 0.2)
 	return true
 end
 
@@ -857,24 +872,35 @@ W.Listen("MAYOPEN_CLOSED", function()
 	if helperCard and helperCard:IsShown() then
 		helperCard:Hide()
 	end
+	UI.HideHelperCopy()
 end)
 
 W.Listen("PAGE", function()
 	if helperCard and helperCard:IsShown() and UI.IsShown and UI.IsShown() then
 		helperCard:Hide()
 	end
+	UI.HideHelperCopy()
 end)
 
 W.OnLogin(function()
 	helperLoginAt = GetTime()
 	W.After(HELPER_DELAY, function()
-		if helperShownSession then return end
-		if not W.db or W.db.tipsOn == false or W.db.helperNudgeOff == true then return end
-		if type(W.db.helperNudgeAt) == "number" and time() - W.db.helperNudgeAt < HELPER_COOLDOWN then return end
-		local hs = helperStatusNow()
-		if hs ~= "none" and hs ~= "stale" then return end
-		if not Mod.ShowHelperNudge() then
-			UI.WhenMayOpen("helperNudge", function() Mod.ShowHelperNudge() end, { key = "helperNudge", every = 2, max = 600 })
+		local deadline = GetTime() + 600
+		local function tryNudge()
+			if helperShownSession then return end
+			if not W.db or W.db.tipsOn == false or W.db.helperNudgeOff == true then return end
+			if type(W.db.helperNudgeAt) == "number" and time() - W.db.helperNudgeAt < HELPER_COOLDOWN then return end
+			local hs = helperStatusNow()
+			if hs ~= "none" and hs ~= "stale" then return end
+			if Mod.ShowHelperNudge() then return end
+			local left = deadline - GetTime()
+			if left <= 0 then return end
+			if not UI.MayOpen("helperNudge") then
+				UI.WhenMayOpen("helperNudge", tryNudge, { key = "helperNudge", every = 2, max = left })
+			else
+				W.After(2, tryNudge)
+			end
 		end
+		tryNudge()
 	end)
 end)

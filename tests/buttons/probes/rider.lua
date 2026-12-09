@@ -17,9 +17,15 @@ return {
 	{
 		id = "[signal] <Frame> @Phone.lua",
 		on = "home",
-		does = "Clicking the signal badge opens the connection status Help page.",
+		does = "Clicking the signal badge opens the Helper copy box (when missing/stale) or the connection status Help page.",
 		check = function(ctx)
-			eq(ctx.W.UI.HelpShown(), true, "Help overlay opened for connection status")
+			local hs = type(ctx.W.HelperStatus) == "function" and ctx.W.HelperStatus() or "mac"
+			if hs == "none" or hs == "stale" then
+				local box = ctx.W.UI.HelperCopyBox and ctx.W.UI.HelperCopyBox()
+				eq(box and box:IsShown() == true, true, "Helper copy box opened when Helper is missing/stale")
+			else
+				eq(ctx.W.UI.HelpShown(), true, "Help overlay opened for connection status")
+			end
 		end,
 	},
 	{

@@ -157,7 +157,7 @@ test("helper nudge: toast timing, Get it copy box, stale How to fix, and suppres
 		eq(c.primary.label:GetText(), "Get it", "none primary button")
 		eq(c.notNow.label:GetText(), "Not now", "not now button")
 		eq(c.never.label:GetText(), "Don't show again", "never button")
-		c.primary:Click()
+		r:clickOn(c.primary)
 		w:advance(0.3)
 		ok(not H.visible(c), "Get it hides toast")
 		local box = W.UI.HelperCopyBox and W.UI.HelperCopyBox()
@@ -182,9 +182,9 @@ test("helper nudge: toast timing, Get it copy box, stale How to fix, and suppres
 		ok(c and H.visible(c), "stale toast shown after 60 s")
 		eq(c.body:GetText(), "Your Wuber Helper isn't updating. Is it running?", "stale toast body")
 		eq(c.primary.label:GetText(), "How to fix", "stale primary button")
-		c.primary:Click()
+		r:clickOn(c.primary)
 		ok(c.body:GetText():find("Make sure it is running", 1, true), "How to fix shows stale tip text")
-		c.notNow:Click()
+		r:clickOn(c.notNow)
 		w:advance(0.3)
 		ok(not H.visible(c), "Not now hides toast")
 		T.clean(w)
@@ -244,6 +244,66 @@ test("helper nudge: toast timing, Get it copy box, stale How to fix, and suppres
 		w:advance(65)
 		local Bird = W.Mod("UI.Bird")
 		ok(not (Bird.HelperCard() and H.visible(Bird.HelperCard())), "never when tipsOn switch is off")
+		T.clean(w)
+	end
+end)
+
+test("helper nudge: retries after 60 s when blocked by raid or window, copy box closes on hide/page/MAYOPEN_CLOSED/Escape, and MayOpen gates other cards", function()
+	-- 1a. Retry loop when UI.MayOpen is true but IsInRaid blocks at 60 s
+	do
+		local w, r, W = setup()
+		local Bird = W.Mod("UI.Bird")
+		r.env.IsInRaid = function() return true end
+		w:advance(65)
+		ok(not (Bird.HelperCard() and H.visible(Bird.HelperCard())), "blocked at 65 s while in raid")
+		r.env.IsInRaid = function() return false end
+		w:advance(5)
+		local c = Bird.HelperCard and Bird.HelperCard()
+		ok(c and H.visible(c), "retries and opens after leaving raid within 600 s window")
+		T.clean(w)
+	end
+
+	-- 1b. Retry loop when Wuber window is open at 60 s + MayOpen gates lower-priority cards
+	do
+		local w, r, W = setup()
+		local Bird = W.Mod("UI.Bird")
+		W.UI.Toggle(true)
+		w:advance(65)
+		ok(not (Bird.HelperCard() and H.visible(Bird.HelperCard())), "blocked at 65 s while window is open")
+		W.UI.Toggle(false)
+		w:advance(5)
+		local c = Bird.HelperCard and Bird.HelperCard()
+		ok(c and H.visible(c), "retries and opens after window closes within 600 s window")
+		-- 2. MayOpen gates lower-priority cards (weekly) while helper nudge card is up
+		local may, why, who = W.UI.MayOpen("weekly")
+		eq(may, false, "weekly waits while helper nudge card is visible")
+		eq(why, "other", "MayOpen reason is other")
+		eq(who, "helperNudge", "MayOpen identifies helperNudge")
+		T.clean(w)
+	end
+
+	-- 3. Copy box: registered in UISpecialFrames and closes on MAYOPEN_CLOSED, PAGE, and window hide
+	do
+		local w, r, W = setup()
+		W.UI.Toggle(true)
+		local box = W.UI.ShowHelperCopy()
+		ok(box and H.visible(box), "copy box shown")
+		local inSpecial = false
+		for _, name in ipairs(r.env.UISpecialFrames or {}) do
+			if name == "WuberHelperCopyBox" then inSpecial = true end
+		end
+		ok(inSpecial, "WuberHelperCopyBox registered in UISpecialFrames for Escape")
+		W.Fire("MAYOPEN_CLOSED", "combat")
+		ok(not H.visible(box), "copy box closes on MAYOPEN_CLOSED")
+		W.UI.ShowHelperCopy()
+		ok(H.visible(box), "copy box shown again")
+		W.Fire("PAGE", "home")
+		ok(not H.visible(box), "copy box closes on PAGE")
+		W.UI.ShowHelperCopy()
+		ok(H.visible(box), "copy box shown a third time")
+		W.UI.Toggle(false)
+		w:advance(0.5)
+		ok(not H.visible(box), "copy box closes when Wuber window hides")
 		T.clean(w)
 	end
 end)

@@ -229,20 +229,23 @@ local function helperStatus()
 end
 
 local function signalTip()
-	local base = SIGNAL_TIP[UI.SignalBars()] or SIGNAL_TIP[0]
+	local helperTip = SIGNAL_TIP[UI.SignalBars()] or SIGNAL_TIP[0]
 	local hs = helperStatus()
 	if hs == "none" then
-		return base .. "\n" .. W.L["Wuber Helper: not installed."] .. "\n"
-			.. W.L["It finds open drivers on every layer in seconds. Free for Windows."] .. "\n"
-			.. W.L["Get it at wuber.io/helper"]
+		helperTip = helperTip .. "\n" .. W.L["Wuber Helper: not installed."]
+		helperTip = helperTip .. "\n" .. W.L["It finds open drivers on every layer in seconds. Free for Windows."]
+		helperTip = helperTip .. "\n" .. W.L["Get it at wuber.io/helper"]
+		return helperTip
 	elseif hs == "stale" then
-		return base .. "\n" .. W.L["Wuber Helper: installed, but not updating."] .. "\n"
-			.. W.L["Make sure it is running (look for its icon by your clock), then type /reload."]
+		helperTip = helperTip .. "\n" .. W.L["Wuber Helper: installed, but not updating."]
+		helperTip = helperTip .. "\n" .. W.L["Make sure it is running (look for its icon by your clock), then type /reload."]
+		return helperTip
 	elseif hs == "ok" then
-		return base .. "\n" .. W.L["Wuber Helper: working. Drivers on every layer are found in seconds."] .. "\n"
-			.. W.L["Few drivers? Tap to see how Wuber finds them"]
+		helperTip = helperTip .. "\n" .. W.L["Wuber Helper: working. Drivers on every layer are found in seconds."]
+		helperTip = helperTip .. "\n" .. W.L["Few drivers? Tap to see how Wuber finds them"]
+		return helperTip
 	end
-	return base .. "\n" .. W.L["Few drivers? Tap to see how Wuber finds them"]
+	return helperTip .. "\n" .. W.L["Few drivers? Tap to see how Wuber finds them"]
 end
 
 local function gameClock()
@@ -511,6 +514,7 @@ local function buildPhone(win)
 				ph.signal.dim:SetVertexColor(T.RGB("white", 0.28))
 				ph.battery:SetVertexColor(T.RGB("white", 0.5))
 			end
+			ph.signal.lit:SetVertexColor(T.RGB(HELPER_COLOUR[ph.signal.helperStatus or helperStatus()] or "white"))
 			home.bar.fill:SetColor(homeRest())
 		end)
 	end

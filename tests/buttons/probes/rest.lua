@@ -109,13 +109,24 @@ return {
 	{
 		id = "[signal] <Frame> @Phone.lua",
 		on = "home",
-		does = "Signal bars open Help at the network status section.",
+		does = "Signal bars open the Helper copy box (when Helper is missing/stale) or Help at the network status section.",
 		before = function(ctx)
-			return { shown = ctx.W.UI.HelpShown and ctx.W.UI.HelpShown() == true }
+			local box = ctx.W.UI.HelperCopyBox and ctx.W.UI.HelperCopyBox()
+			return {
+				shown = ctx.W.UI.HelpShown and ctx.W.UI.HelpShown() == true,
+				copy = isShown(box),
+			}
 		end,
 		check = function(ctx, before)
-			assert(not before.shown, "Help should be closed before clicking signal bars")
-			assert(ctx.W.UI.HelpShown and ctx.W.UI.HelpShown() == true, "signal bars did not open Help")
+			local hs = type(ctx.W.HelperStatus) == "function" and ctx.W.HelperStatus() or "mac"
+			if hs == "none" or hs == "stale" then
+				assert(not before.copy, "HelperCopyBox should be closed before clicking signal bars")
+				local box = ctx.W.UI.HelperCopyBox and ctx.W.UI.HelperCopyBox()
+				assert(isShown(box), "signal bars did not open HelperCopyBox")
+			else
+				assert(not before.shown, "Help should be closed before clicking signal bars")
+				assert(ctx.W.UI.HelpShown and ctx.W.UI.HelpShown() == true, "signal bars did not open Help")
+			end
 		end,
 	},
 	{
