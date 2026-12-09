@@ -4009,6 +4009,8 @@ L["Note..."] = "Notiz..."
 -- L["Your %d minute is up: finishing the riders waiting."] = "Your %d minute is up: finishing the riders waiting."
 -- L["Your %d minutes are up: finishing the riders waiting."] = "Your %d minutes are up: finishing the riders waiting."
 
+-- L["Wuber: %s summons to %s · %s"] = "Wuber: %s summons to %s · %s"
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (dort sind noch nicht genug Leute, um das Portal zu klicken)."
 -- L[" (where you stand)"] = " (wo du stehst)"
@@ -4171,7 +4173,6 @@ L["Note..."] = "Notiz..."
 -- L["would cost "] = "würde kosten "
 
 
--- L["Wuber: %s summons to %s · %s"] = "Wuber: %s summons to %s · %s"
 
 
 end
