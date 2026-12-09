@@ -623,8 +623,16 @@ local function buildControls(v)
 		if advertOn() then t = t .. " " .. W.L["This click also posts one advert line in public chat (Settings: Post an advert when I go online)."] end
 		return t
 	end)
+	v.clock = T.Pill(v, "--", "dark", w, PILL_H)
+	v.clock:SetPoint("LEFT", v.open, "RIGHT", 6, 0)
+	safeScript(v.clock, "OnClick", function() D.CycleShiftMinutes() end)
+	T.Tip(v.clock, W.L["Part-time clock"], function()
+		local m = D.ShiftMinutes()
+		local cur = m == 0 and W.L["Open until I close"] or W.Plural(m, "Open for %d minute", "Open for %d minutes")
+		return cur .. "\n\n" .. W.L["Click to cycle 15, 30, 60 minutes, or until you close. When time is up, Wuber turns on Last ride so waiting riders are still summoned."]
+	end)
 	v.pause = T.Pill(v, W.L["Pause"], "dark", w, PILL_H)
-	v.pause:SetPoint("LEFT", v.open, "RIGHT", 8, 0)
+	v.pause:SetPoint("LEFT", v.clock, "RIGHT", 6, 0)
 	safeScript(v.pause, "OnClick", function()
 		if not IsOpen() then return end -- dimmed while closed: a click changes nothing (AUD-195)
 		D.SetPaused(not IsPaused())
@@ -648,7 +656,7 @@ local function buildControls(v)
 	v.pick.label:SetPoint("RIGHT", v.pick, "RIGHT", -10, 0)
 	v.pick:Hide()
 	v.advert = T.Pill(v, W.L["Advertise"], "dark", w, PILL_H)
-	v.advert:SetPoint("LEFT", v.pause, "RIGHT", 8, 0)
+	v.advert:SetPoint("LEFT", v.pause, "RIGHT", 6, 0)
 	safeScript(v.advert, "OnClick", function()
 		-- only reached when the secure button isn't over it: say why not
 		if not IsOpen() then toast(W.L["Open first, then advertise"], "info") return end
@@ -674,11 +682,12 @@ local function buildControls(v)
 	-- moves down by one row (v.rowExtra, read by Draw). English too (2.6.0): "Advertise!" did not fit a third of the row.
 	local words = {
 		{ v.open, { W.LC("button", "Open"), W.L["Close"], W.L["Start"] } },
+		{ v.clock, { "--", W.Lf("%dm", 15), W.Lf("%dm", 30), W.Lf("%dm", 60) } },
 		{ v.pause, { W.L["Pause"], W.L["Resume"] } },
 		{ v.advert, { W.L["Advertise"], W.L["Advertise!"], W.Lf("Advert %dm", 15), W.L["In combat"], W.L["No channel"] } },
 	}
 	if type(T.FitWidth) == "function" and type(T.FlowShare) == "function" then
-		local need, total = {}, 3 * w
+		local need, total = {}, SLOT_W - 18
 		for i, row in ipairs(words) do
 			local most = 0
 			for _, t in ipairs(row[2]) do most = math.max(most, tonumber((T.FitWidth(row[1].label, t))) or 0) end
@@ -686,13 +695,17 @@ local function buildControls(v)
 		end
 		-- (rows that flow) T.FlowShare: each its need and the rest evenly; too narrow, the small needs first
 		local widths = T.FlowShare(need, total)
-		for i = 1, 3 do words[i][1]:SetWidth(widths[i]) end
+		for i = 1, 4 do words[i][1]:SetWidth(widths[i]) end
 		if not rowFits(v, words) then
 			local half = math.floor((SLOT_W - 8) / 2)
-			v.open:SetWidth(SLOT_W)
+			local cw = math.min(need[2], math.floor(SLOT_W / 3))
+			v.clock:SetWidth(cw)
+			v.open:SetWidth(SLOT_W - 6 - cw)
 			v.pause:ClearAllPoints()
 			v.pause:SetPoint("TOPLEFT", v.open, "BOTTOMLEFT", 0, -8)
 			v.pause:SetWidth(half)
+			v.advert:ClearAllPoints()
+			v.advert:SetPoint("LEFT", v.pause, "RIGHT", 8, 0)
 			v.advert:SetWidth(SLOT_W - 8 - half)
 			v.rowExtra = PILL_H + 8
 			v.up:SetHeight(TOP_FIXED + v.rowExtra)
