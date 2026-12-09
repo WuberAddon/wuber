@@ -1003,12 +1003,19 @@ local function buildFinding(body)
 	end
 
 	local function findingLines(bs)
-		local parts = {}
+		local declinedByKey = {}
 		for _, dec in ipairs(bs.declined or {}) do
-			if dec.reason == "timeout" then
-				parts[#parts + 1] = W.Lf("Asking %s · no answer", dec.name)
+			if dec.key then declinedByKey[dec.key] = dec end
+		end
+		local parts = {}
+		local curKey = (bs.accepted and bs.accepted.key) or (bs.asking and bs.asking.key)
+		for _, entry in ipairs(bs.list or {}) do
+			if curKey and entry.key == curKey then break end
+			local dec = declinedByKey[entry.key]
+			if dec then
+				parts[#parts + 1] = W.Lf("Asking %s · declined", dec.name or entry.name)
 			else
-				parts[#parts + 1] = W.Lf("Asking %s · declined", dec.name)
+				parts[#parts + 1] = W.Lf("Asking %s · no answer", entry.name)
 			end
 		end
 		if bs.accepted then
@@ -1055,10 +1062,12 @@ local function buildFinding(body)
 	function s.frameTick()
 		local rv = rideView()
 		local at = rv and rv.at
+		local NetBase = W.Mod and W.Mod("Net.Base")
+		local NETK = NetBase and NetBase.NETK
 		local bs = (type(W.Booking) == "table" and W.Booking.ON and type(W.Booking.State) == "function") and call(W.Booking.State) or nil
 		local limit
 		if bs and bs.active then
-			limit = (type(W.NETK) == "table" and N(W.NETK.BOOK_STEP)) or 20
+			limit = (NETK and N(NETK.BOOK_STEP)) or 20
 		else
 			-- (FAB-08) a request that goes by whisper waits 120 s (Net.Rides), so the bar runs over that, not 40
 			limit = (rv and rv.raw and rv.raw.noAddon) and 120 or REQUEST_TIMEOUT

@@ -43,46 +43,34 @@ function X.install(L, W)
 
 	-- 2.6.3 03a: Place page (under limit, nobody under limit) and multi-driver Finding screen
 	local function withPlaceBooking(w, fn)
-		local prevBook = w.Booking
-		local prevON = prevBook and prevBook.ON
+		local prevON = w.Booking.ON
+		local prevPlan = w.Booking.Plan
+		local prevState = w.Booking.State
 		local prevRide = w.ride
 		local prevMax = w.db and w.db.bookMaxGold
 		local drivers = {
 			{ key = "vex", name = "Vex", dest = "Orgrimmar", price = 10000, state = "open", team = 3 },
 			{ key = "mia", name = "Mia", dest = "Orgrimmar", price = 20000, state = "open", team = 3 },
 		}
-		if not w.Booking then
-			w.NETK = w.NETK or {}
-			w.NETK.BOOK_STEP = w.NETK.BOOK_STEP or 20
-			w.Booking = {
-				ON = true,
-				Plan = function(place, maxC)
-					local picks, all = {}, {}
-					for _, d in ipairs(drivers) do
-						if d.dest == place and d.state == "open" and (not maxC or d.price <= maxC) then
-							all[#all + 1] = d
-							if #picks < 3 then picks[#picks + 1] = { key = d.key, name = d.name, price = d.price, driver = d } end
-						end
-					end
-					return { place = place, maxCopper = maxC, drivers = picks, count = #all }
-				end,
-				State = function() return w._tourBookState or { active = false } end,
-				Start = function() return nil end,
-				Cancel = function() return false end,
-			}
-		else
-			w.Booking.ON = true
+		w.Booking.ON = true
+		w.Booking.Plan = function(place, maxC)
+			local picks, all = {}, {}
+			for _, d in ipairs(drivers) do
+				if d.dest == place and d.state == "open" and (not maxC or d.price <= maxC) then
+					all[#all + 1] = d
+					if #picks < 3 then picks[#picks + 1] = { key = d.key, name = d.name, price = d.price, driver = d } end
+				end
+			end
+			return { place = place, maxCopper = maxC, drivers = picks, count = #all }
 		end
+		w.Booking.State = function() return w._tourBookState or { active = false } end
 		local ok, err = pcall(fn, drivers)
 		w.ride = prevRide
 		w._tourBookState = nil
 		if w.db and prevMax ~= nil then w.db.bookMaxGold = prevMax end
-		if prevBook then
-			w.Booking = prevBook
-			w.Booking.ON = prevON
-		else
-			w.Booking = nil
-		end
+		w.Booking.Plan = prevPlan
+		w.Booking.State = prevState
+		w.Booking.ON = prevON
 		if not ok then return tostring(err) end
 		return err
 	end

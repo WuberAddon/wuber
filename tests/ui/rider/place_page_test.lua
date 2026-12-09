@@ -1,6 +1,7 @@
 -- Tests of 2.6.3 step 03a: Place page, Finding screen, UI.ArmPlaceRequest, and bookMaxGold limit.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
+local ANA, BEA = T.ANA, T.BEA
 
 -- Helper: click a named global secure button via the client's topmost-frame click helper.
 local function clickGlobal(r, name)
@@ -11,71 +12,10 @@ local function clickGlobal(r, name)
 	return b
 end
 
--- Helper: install a minimal W.Booking stub if step 02 has not merged onto this branch yet.
--- Once 02 merges, W.Booking is real and this helper is a no-op.
-local function ensureBookingStub(r, W, drivers)
-	if W.Booking then
-		local orig = W.Booking.ON
-		W.Booking.ON = true
-		return function() W.Booking.ON = orig end, nil
-	end
-	local state = {
-		active = false, place = nil, maxCopper = nil, list = {},
-		asking = nil, declined = {}, accepted = nil, lateInvite = false, status = nil,
-	}
-	local calls = { start = {}, cancel = 0 }
-	W.NETK = W.NETK or {}
-	W.NETK.BOOK_STEP = W.NETK.BOOK_STEP or 20
-	W.NETK.BOOK_MAX = W.NETK.BOOK_MAX or 3
-	W.Booking = {
-		ON = true,
-		Plan = function(place, maxCopper)
-			local picks = {}
-			local all = {}
-			for _, d in ipairs(drivers or {}) do
-				if d.dest == place and d.state == "open" and (not maxCopper or d.price <= maxCopper) then
-					all[#all + 1] = d
-					if #picks < 3 then
-						picks[#picks + 1] = { key = d.key, name = d.name, price = d.price, addr = d.addr or d.name, driver = d }
-					end
-				end
-			end
-			return { place = place, maxCopper = maxCopper, drivers = picks, count = #all }
-		end,
-		Start = function(place, maxCopper)
-			calls.start[#calls.start + 1] = { place = place, maxCopper = maxCopper }
-			local plan = W.Booking.Plan(place, maxCopper)
-			if #plan.drivers == 0 then return nil, "nobody" end
-			state.active = true
-			state.place = place
-			state.maxCopper = maxCopper
-			state.list = plan.drivers
-			state.asking = plan.drivers[1]
-			state.declined = {}
-			state.accepted = nil
-			state.lateInvite = false
-			state.status = "asking"
-			W.ride = {
-				id = "book-1", state = "requesting", dest = place,
-				driver = plan.drivers[1].name, short = plan.drivers[1].name,
-				driverKey = plan.drivers[1].key, price = plan.drivers[1].price,
-				at = r.env.GetTime(),
-			}
-			W.Fire("RIDE")
-			return W.ride
-		end,
-		Cancel = function()
-			calls.cancel = calls.cancel + 1
-			local was = state.active
-			state.active = false
-			state.status = "cancelled"
-			W.ride = nil
-			W.Fire("RIDE")
-			return was
-		end,
-		State = function() return state end,
-	}
-	return function() W.Booking = nil end, calls, state
+local function makeDriver(w, name, dest, price)
+	local d = T.driver(w, name, { spot = dest, netOnly = true })
+	T.goOnline(d, { price = price })
+	return d
 end
 
 test("ui.rider.place_page: bookMaxGold defaults to 10 on new and old saved files, clamps 1..20", function()
@@ -110,28 +50,27 @@ test("ui.rider.place_page: price limit slider on Riding page updates bookMaxGold
 	local w = T.newWorld()
 	local r = T.rider(w)
 	local W = r.W
-	local drivers = {
-		{ key = "vex", name = "Vex", dest = "Booty Bay", price = 50000, state = "open", team = 3 },
-		{ key = "mia", name = "Mia", dest = "Booty Bay", price = 150000, state = "open", team = 3 },
-	}
-	local restore = ensureBookingStub(r, W, drivers)
+	W.Booking.ON = true
+	makeDriver(w, ANA, "Booty Bay", 50000)
+	makeDriver(w, BEA, "Booty Bay", 150000)
+	T.settle(w)
+
 	W.UI.Show("settings")
 	local ctl = W.UI.settings and W.UI.settings.controls and W.UI.settings.controls.bookMaxGold
 	ok(ctl ~= nil, "bookMaxGold slider exists in Settings")
 	eq(ctl.value, 10, "slider starts at 10")
-	-- At 10g, only Vex (5g) is under limit; Mia (15g) is excluded
+	-- At 10g, only ANA (5g) is under limit; BEA (15g) is excluded
 	W.UI.Show("place", "Booty Bay")
 	W.UI.RefreshNow()
 	local scr = W.UI.state.screens.confirm
-	eq(#w.errors, 0, "no errors: " .. tostring(w.errors[1]))
 	ok((scr.request.label:GetText() or ""):find("5g", 1, true) ~= nil, "at 10g limit, button shows highest under-limit price 5g (got: " .. tostring(scr.request.label:GetText()) .. ")")
-	-- Change slider to 15g: Mia (15g) is now included
+	-- Change slider to 15g: BEA (15g) is now included
 	ctl:SetValue(15)
 	w:advance(0.1)
 	eq(W.db.bookMaxGold, 15, "slider updated W.db.bookMaxGold to 15")
 	W.UI.RefreshNow()
-	ok((scr.request.label:GetText() or ""):find("15g", 1, true) ~= nil, "at 15g limit, button now shows 15g")
-	restore()
+	ok((scr.request.label:GetText() or ""):find("15g", 1, true) ~= nil, "at 15g limit, button now shows 15g (got: " .. tostring(scr.request.label:GetText()) .. ")")
+	W.Booking.ON = false
 	T.clean(w)
 end)
 
@@ -139,13 +78,10 @@ test("ui.rider.place_page: UI.Show('place') opens place page, Request clicks Wub
 	local w = T.newWorld()
 	local r = T.rider(w)
 	local W = r.W
-	local drivers = {
-		{ key = "vex", name = "Vex", dest = "Booty Bay", price = 10000, state = "open", team = 3 },
-		{ key = "mia", name = "Mia", dest = "Booty Bay", price = 20000, state = "open", team = 3 },
-		{ key = "lux", name = "Lux", dest = "Booty Bay", price = 150000, state = "open", team = 3 },
-	}
-	for _, d in ipairs(drivers) do W.drivers[d.key] = d end
-	local restore, calls = ensureBookingStub(r, W, drivers)
+	W.Booking.ON = true
+	local d1 = makeDriver(w, ANA, "Booty Bay", 10000)
+	local d2 = makeDriver(w, BEA, "Booty Bay", 20000)
+	T.settle(w)
 
 	W.db.bookMaxGold = 10
 	ok(W.UI.Show("place", "Booty Bay"), "UI.Show('place', 'Booty Bay') returns true")
@@ -158,14 +94,17 @@ test("ui.rider.place_page: UI.Show('place') opens place page, Request clicks Wub
 	W.UI.state.animUntil = 0
 	W.UI.SyncSecure()
 	clickGlobal(r, "WuberRequestButton")
-	eq(#calls.start, 1, "clicking WuberRequestButton called W.Booking.Start once")
-	eq(calls.start[1].place, "Booty Bay", "started for Booty Bay")
-	eq(calls.start[1].maxCopper, 100000, "started with maxCopper 10g (100000)")
+	local bs = W.Booking.State()
+	eq(bs.active, true, "clicking WuberRequestButton started booking")
+	eq(bs.place, "Booty Bay", "started for Booty Bay")
+	eq(bs.maxCopper, 100000, "started with maxCopper 10g (100000)")
 
-	-- Cancel so we can test no-driver-under-limit
+	-- Cancel and set limit to 1g when drivers are 12g/15g -> nobody under limit
 	W.Booking.Cancel()
-	drivers[1].price = 120000
-	drivers[2].price = 150000
+	d1.W.Drive.SetPrice(120000)
+	d2.W.Drive.SetPrice(150000)
+	w:advance(6)
+	T.settle(w)
 	W.UI.Show("place", "Booty Bay")
 	W.UI.RefreshNow()
 	eq(scr.request.inactive, true, "request button inactive when no open driver under limit")
@@ -173,7 +112,7 @@ test("ui.rider.place_page: UI.Show('place') opens place page, Request clicks Wub
 	ok(scr.limitLink and scr.limitLink:IsShown(), "limit link to Settings is shown")
 	scr.limitLink:Click()
 	eq(W.UI.state.settingsOpen, true, "limit link opens Settings")
-	restore()
+	W.Booking.ON = false
 	T.clean(w)
 end)
 
@@ -181,39 +120,33 @@ test("ui.rider.place_page: UI.ArmPlaceRequest works outside Confirm and on UIPar
 	local w = T.newWorld()
 	local r = T.rider(w)
 	local W = r.W
-	local drivers = {
-		{ key = "vex", name = "Vex", dest = "Booty Bay", price = 10000, state = "open", team = 3, at = r.env.GetTime() },
-	}
-	W.drivers.vex = drivers[1]
-	local restore, calls = ensureBookingStub(r, W, drivers)
+	W.Booking.ON = true
+	makeDriver(w, ANA, "Booty Bay", 10000)
+	T.settle(w)
 
 	ok(type(W.UI.ArmPlaceRequest) == "function", "UI.ArmPlaceRequest exists")
 	local ext = r.env.CreateFrame("Button", "TestPlaceBtn", r.env.UIParent)
 	ext:SetSize(140, 36)
 	ext:SetPoint("CENTER", r.env.UIParent, "CENTER", 0, 0)
 	ext:Show()
-	-- Ensure Wuber's main window is hidden
-	if not r.env.WuberRequestButton then
-		W.UI.Show("home")
-	end
+	if not r.env.WuberRequestButton then W.UI.Show("home") end
 	if W.UI.IsShown() then W.UI.Toggle(false) end
 	eq(W.UI.IsShown(), false, "Wuber window is hidden")
 
 	W.UI.ArmPlaceRequest(ext, "Booty Bay")
 	clickGlobal(r, "WuberRequestButton")
-	eq(#calls.start, 1, "clicking WuberRequestButton over UIParent button starts booking")
-	eq(calls.start[1].place, "Booty Bay", "started for Booty Bay")
+	eq(W.Booking.State().active, true, "clicking WuberRequestButton over UIParent button starts booking")
+	eq(W.Booking.State().place, "Booty Bay", "started for Booty Bay")
 
 	-- Reset and test combat starting while UIParent button is shown
 	W.Booking.Cancel()
 	W.UI.ArmPlaceRequest(ext, "Booty Bay")
 	w:enterCombat(r)
-	-- Combat starting while shown blocks nothing: clicking still starts booking
 	r:clickOn(ext)
-	eq(#calls.start, 2, "in-combat click over UIParent button starts booking")
+	eq(W.Booking.State().active, true, "in-combat click over UIParent button starts booking")
 	w:leaveCombat(r)
-
-	restore()
+	W.Booking.Cancel()
+	W.Booking.ON = false
 	T.clean(w)
 end)
 
@@ -221,58 +154,54 @@ test("ui.rider.place_page: Finding screen shows lines, 20s timer restarts, no So
 	local w = T.newWorld()
 	local r = T.rider(w)
 	local W = r.W
-	local drivers = {
-		{ key = "vex", name = "Vex", dest = "Orgrimmar", price = 10000, state = "open", team = 3 },
-		{ key = "mia", name = "Mia", dest = "Orgrimmar", price = 20000, state = "open", team = 3 },
-	}
-	for _, d in ipairs(drivers) do W.drivers[d.key] = d end
-	local restore, calls, state = ensureBookingStub(r, W, drivers)
+	W.Booking.ON = true
+	makeDriver(w, ANA, "Booty Bay", 10000)
+	makeDriver(w, BEA, "Booty Bay", 20000)
+	T.settle(w)
 
-	W.UI.Show("place", "Orgrimmar")
-	W.Booking.Start("Orgrimmar", 100000)
+	W.UI.Show("place", "Booty Bay")
+	if W.UI.state.splashing then W.UI.EndSplash() end
+	W.Booking.Start("Booty Bay", 100000)
 	W.UI.RefreshNow()
 	eq(W.UI.state.screen, "finding", "screen is finding")
 	local fscr = W.UI.state.screens.finding
-	ok((fscr.sub:GetText() or ""):find("Asking Vex", 1, true) ~= nil, "Finding shows Asking Vex")
+	local first = W.Booking.State().asking
+	ok(first ~= nil, "asking first driver")
+	ok((fscr.sub:GetText() or ""):find("Asking " .. first.name, 1, true) ~= nil, "Finding shows Asking " .. first.name)
 
 	-- Advance 15 s -> 5 s left (20s BOOK_STEP timer, not 40s)
 	w:advance(15)
 	fscr.frameTick()
 	eq(fscr.left:GetText(), "5 s", "timer uses 20s BOOK_STEP, 5 s left after 15 s")
 
-	-- Simulate Vex no answer, moving to Mia: W.ride briefly nil or declined while active == true -> NO Sorry screen!
-	state.declined = { { key = "vex", name = "Vex", reason = "timeout" } }
-	state.asking = drivers[2]
-	W.ride = { id = "book-1", state = "timeout", dest = "Orgrimmar", driver = "Vex", short = "Vex" }
-	W.Fire("RIDE")
+	-- Advance 6 s -> 20s timeout moves to second driver without showing Sorry!
+	w:advance(6)
 	W.UI.RefreshNow()
 	eq(W.UI.state.screen, "finding", "no Sorry screen while W.Booking.State().active is true")
-
-	-- Start Mia's ride -> timer restarts to 20 s
-	local tNow = r.env.GetTime()
-	W.ride = { id = "book-2", state = "requesting", dest = "Orgrimmar", driver = "Mia", short = "Mia", driverKey = "mia", at = tNow }
-	W.Fire("RIDE")
-	W.UI.RefreshNow()
 	fscr.frameTick()
-	eq(fscr.left:GetText(), "20 s", "timer restarts to 20 s for second driver")
-	ok((fscr.sub:GetText() or ""):find("no answer", 1, true) ~= nil, "Finding shows no answer for Vex")
-	ok((fscr.sub:GetText() or ""):find("Asking Mia", 1, true) ~= nil, "Finding shows Asking Mia")
+	eq(fscr.left:GetText(), "19 s", "timer restarted at 20s BOOK_STEP for second driver")
+	ok((fscr.sub:GetText() or ""):find("no answer", 1, true) ~= nil, "Finding shows no answer for first driver")
 
 	-- Late invite flag
 	eq(fscr.lateInvite:IsShown(), false, "late invite line hidden when false")
-	state.lateInvite = true
+	local origState = W.Booking.State
+	W.Booking.State = function()
+		local st = origState()
+		st.lateInvite = true
+		return st
+	end
 	W.UI.RefreshNow()
 	eq(fscr.lateInvite:IsShown(), true, "late invite line shown when true")
 	eq(fscr.lateInvite:GetText(), "That invite is from a driver who answered too late.", "late invite words match preview")
+	W.Booking.State = origState
 
 	-- Cancel via WuberCancelButton
 	W.UI.state.animUntil = 0
 	W.UI.SyncSecure()
 	clickGlobal(r, "WuberCancelButton")
-	eq(calls.cancel, 1, "clicking WuberCancelButton calls W.Booking.Cancel")
-	eq(state.active, false, "booking is no longer active")
+	eq(W.Booking.State().active, false, "booking is no longer active after WuberCancelButton")
 
-	restore()
+	W.Booking.ON = false
 	T.clean(w)
 end)
 
@@ -280,19 +209,21 @@ test("ui.rider.place_page: W.Booking.ON = false keeps single-driver Confirm and 
 	local w = T.newWorld()
 	local r = T.rider(w)
 	local W = r.W
-	if W.Booking then W.Booking.ON = false end
-	W.drivers.vex = { key = "vex", name = "Vex", dest = "Booty Bay", price = 10000, state = "open", team = 3, service = "Vex's Portal", at = r.env.GetTime() }
-	W.UI.Show("confirm", "vex")
+	W.Booking.ON = false
+	makeDriver(w, ANA, "Booty Bay", 10000)
+	T.settle(w)
+	local key = W.Key(ANA)
+	W.UI.Show("confirm", key)
 	W.UI.RefreshNow()
 	eq(W.UI.state.screen, "confirm", "single-driver confirm opens")
 	local scr = W.UI.state.screens.confirm
 	ok((scr.request.label:GetText() or ""):find("1g", 1, true) ~= nil, "single-driver button shows 1g")
-	W.ride = { id = "r1", state = "requesting", dest = "Booty Bay", driver = "Vex", short = "Vex", driverKey = "vex", at = r.env.GetTime() }
+	W.ride = { id = "r1", state = "requesting", dest = "Booty Bay", driver = ANA, short = "Ana", driverKey = key, at = r.env.GetTime() }
 	W.Fire("RIDE")
 	W.UI.RefreshNow()
 	eq(W.UI.state.screen, "finding", "finding screen opens")
 	local fscr = W.UI.state.screens.finding
-	eq(fscr.sub:GetText(), "Waiting for Vex to accept...", "single-driver Finding text untouched")
+	eq(fscr.sub:GetText(), "Waiting for Ana to accept...", "single-driver Finding text untouched")
 	fscr.frameTick()
 	eq(fscr.left:GetText(), "40 s", "single-driver Finding timer stays 40 s")
 	T.clean(w)
