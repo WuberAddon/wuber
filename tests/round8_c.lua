@@ -82,7 +82,7 @@ test("r8 c: confirm - the dial with the pill's words, the route header, all insi
 	ok(H.visible(s.dial), "the dial: " .. texts(r))
 	ok(not H.visible(s.saved), "the pill steps aside")
 	eq(s.dial.verdict.wuberText, "Summon wins by about 9 min", "the verdict")
-	ok(has(r, "faster · Net " .. G("27" .. SI) .. " vs flying", true), "the pill's words under it: " .. texts(r))
+	ok(has(r, "Net " .. G("27" .. SI) .. " vs flying", true), "the pill's words under it: " .. texts(r))
 	ok(H.visible(s.route) and s.route.from.wuberText == "Orgrimmar" and s.route.to.wuberText == "Undercity", "the route header")
 	ok(apart(R(s.route), R(s.back)), "clear of the back button")
 	ok(inside(R(s.dial), R(s.card)), "the dial inside the sheet")
@@ -826,7 +826,7 @@ test("r8 c: unfolded confirm - the map and About this driver right, Request left
 	-- (round 9, S9) the line stays under the verdict as folded (no separate pill); one header row
 	-- (back + route); no grab handle in two panes
 	eq(s.dial:GetHeight(), 112, "the dial 324 x 112 (the bigger arc, its line under the verdict)")
-	ok(not H.visible(s.saved) and has(r, "9 min faster · Net " .. G("27" .. SI) .. " vs flying", true) and has(r, "Summon wins by about 9 min", true), "the line under the verdict: " .. texts(r))
+	ok(not H.visible(s.saved) and has(r, "Net " .. G("27" .. SI) .. " vs flying", true) and not has(r, "9 min faster", true) and has(r, "Summon wins by about 9 min", true), "the line under the verdict: " .. texts(r))
 	ok(inside(R(s.dial.line), R(s.dial)), "the line inside the dial")
 	ok(apart(R(s.dial.line), R(s.dial.verdict)), "under the verdict, apart")
 	local rb, rr = R(s.back), R(s.route)

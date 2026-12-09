@@ -21,6 +21,7 @@ WuberLabBarSteps = {
 		-- [03b]
 		-- [03c]
 		-- [03d]
+		{ k = "s", n = 34, t = "In Simple mode, open See all drivers and tap a driver: the page shows the price and how to pay, no flight times or sums. Switch Advanced on in Settings: the comparison is back and says each number once." },
 		{ k = "h", t = "For you and Next stop" },
 		-- [04a]
 		-- [04b]
