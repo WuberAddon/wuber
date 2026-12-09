@@ -59,10 +59,29 @@ class Modes(unittest.TestCase):
         git(self.tmp, "add", "-A")
         git(self.tmp, "commit", "-qm", "c")
 
-    def test_addon_change_is_the_fast_gate_with_changed_file_tests_and_changed_screens(self):
+    def test_the_default_is_the_light_gate_no_layout_no_languages_no_whole_suite(self):
+        for rel in ("Wuber/Core/Base.lua", "tests/ui/old_test.lua", "tools/quick-check.sh", "AGENTS.md"):
+            self.reset()
+            self.commit(rel)
+            code, out = self.plan()
+            self.assertEqual(code, 0, rel + out)
+            self.assertIn("plan mode=light suite=", out, rel)
+            self.assertIn("layout=none", out, rel)
+            self.assertIn("plan languages=skip", out, rel)
+            self.assertNotIn("suite=whole", out, rel)
+
+    def test_layout_none_stays_light_and_asking_for_more_leaves_it(self):
         self.reset()
         self.commit("Wuber/Core/Base.lua")
-        code, out = self.plan()
+        self.assertIn("plan mode=light", self.plan("--layout", "none")[1])
+        for extra in (("--layout", "auto"), ("--layout", "full"), ("--layout", "quick"), ("--mode", "fast"), ("--mode", "full"),
+                      ("--suite",), ("--wide",)):
+            self.assertNotIn("mode=light", self.plan(*extra)[1], extra)
+
+    def test_mode_fast_is_the_old_fast_gate_with_changed_file_tests_and_changed_screens(self):
+        self.reset()
+        self.commit("Wuber/Core/Base.lua")
+        code, out = self.plan("--mode", "fast")
         self.assertEqual(code, 0, out)
         self.assertIn("plan mode=fast suite=changed-files layout=changed", out)
 
@@ -119,16 +138,16 @@ class Modes(unittest.TestCase):
         self.commit("docs/guide.md")
         self.assertIn("plan mode=full", self.plan("--mode", "full")[1])
 
-    def test_layout_runs_when_wuber_changed(self):
+    def test_layout_runs_when_wuber_changed_and_is_asked_for(self):
         self.reset()
         self.commit("Wuber/Core/Base.lua")
-        self.assertIn("layout=changed", self.plan()[1])
+        self.assertIn("layout=changed", self.plan("--layout", "auto")[1])
         self.assertIn("layout=full", self.plan("--suite")[1])
 
-    def test_edited_test_is_the_fast_gate_for_changed_code(self):
+    def test_edited_test_is_the_light_gate_with_changed_file_tests(self):
         self.reset()
         self.commit("tests/ui/old_test.lua")
-        self.assertIn("plan mode=fast suite=changed-files", self.plan()[1])
+        self.assertIn("plan mode=light suite=changed-files layout=none", self.plan()[1])
 
     def test_wide_flag_means_whole_suite_at_16(self):
         self.reset()
@@ -204,17 +223,19 @@ class NoPlain(unittest.TestCase):
 
     def gate(self, changed, *extra):
         # the guard file is there but is not one of the branch's changes (an untracked tests/surface* file would be)
-        put(self.tmp, ".git/info/exclude", "tests/surface-guard.lua\n")
+        put(self.tmp, ".git/info/exclude", "tests/surface-guard.lua\nscrub-check.py\n")
+        put(self.tmp, "scrub-check.py", "")  # a scrub check that finds nothing
         self.reset()
         self.commit(changed)
         calls = os.path.join(self.tmp, "tools", "qc-calls.txt")
         fake = os.path.join(self.tmp, "tools", "fakelua.sh")
         put(self.tmp, "tools/fakelua.sh", '#!/bin/bash\n[ "$1" = tools/pr-scope.lua ] && exec "%s" "$@"\nexit 0\n' % LUA.replace("\\", "/"))
-        put(self.tmp, "tools/quick-check.sh", 'echo "$*" >> tools/qc-calls.txt\n')
+        put(self.tmp, "tools/quick-check.sh", 'echo "$* QC_JOBS=$QC_JOBS" >> tools/qc-calls.txt\n')
         put(self.tmp, "tools/suite-par.sh", 'echo "5 passed, 0 failed, 0 pending, 0 skipped"\n')
         put(self.tmp, "tests/surface-guard.lua")
         env = dict(os.environ, LUA=LUA, WUBER_LUA=fake.replace("\\", "/"), WUBER_WOW_RUNNING="0", WUBER_SUITE_LOCK="1")
         env.pop("QC_SURFACE", None)
+        env.pop("WUBER_PRIVATE_PATTERNS", None)
         try:
             r = subprocess.run(["bash", "tools/pr-checks.sh", ".", "--base", "main", "--layout", "none"] + list(extra),
                                cwd=self.tmp, capture_output=True, text=True, env=env)
@@ -230,7 +251,25 @@ class NoPlain(unittest.TestCase):
         self.assertNotIn("REFUSED", r.stdout)
         return ran, r.stdout
 
-    def test_fast_gate_passes_no_plain_and_says_so(self):
+    def test_light_gate_runs_the_changed_file_tests_in_2_processes_and_its_pass_line_is_accepted(self):
+        ran, out = self.gate("Wuber/Core/Base.lua")
+        self.assertIn("--no-map", ran, out)
+        self.assertIn("QC_JOBS=2", ran, out)
+        self.assertIn("pr-checks: PASS (light gate)", out)
+        last = out.strip().splitlines()[-1]
+        self.assertTrue(last.startswith("pr-checks: mode=light "), out)
+        self.assertIn("layout=- languages=-", last)
+        self.assertIn("=> PASS", last)
+        g = _gate_check()
+        self.assertTrue(g.LIGHT_LINE.search(last), last)
+
+    def test_mode_fast_still_uses_the_coverage_map(self):
+        ran, out = self.gate("Wuber/Core/Base.lua", "--mode", "fast")
+        self.assertIn("--since", ran, out)
+        self.assertNotIn("--no-map", ran, out)
+        self.assertNotIn("QC_JOBS=2", ran, out)
+
+    def test_changed_code_passes_no_plain_and_says_so(self):
         ran, out = self.gate("Wuber/Core/Base.lua")
         self.assertIn("--since", ran, out)
         self.assertIn("--no-plain", ran, out)
@@ -246,6 +285,14 @@ class NoPlain(unittest.TestCase):
         ran, out = self.gate("tools/x.sh")
         self.assertIn("--since", ran, out)
         self.assertNotIn("--no-plain", ran, out)
+
+
+def _gate_check():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("g", os.path.join(HERE, "pr-gate-check.py"))
+    g = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(g)
+    return g
 
 
 class Printed(unittest.TestCase):
@@ -266,7 +313,7 @@ class Printed(unittest.TestCase):
         self.assertTrue(g.check("pr-checks: PASS (full gate)\n" + meaning, [], "a", ["Wuber/a.lua"])[0])
         self.assertTrue(g.check("pr-checks: PASS (fast gate)", [], "a", ["tests/ui/a_test.lua"])[0])
         self.assertTrue(g.check("pr-checks: PASS (fast gate)", [], "a", ["Wuber/a.lua"])[0])
-        self.assertFalse(g.check(meaning, [], "a", ["Wuber/a.lua"])[0])
+        self.assertIsNone(g.LINE.search(meaning), "the meaning text is not read as a gate line")
 
 
 def _mk(r, n):
