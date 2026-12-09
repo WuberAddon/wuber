@@ -460,7 +460,7 @@ local HELPER_URL = "wuber.io/helper"
 local HELPER_DELAY = 60
 local HELPER_COOLDOWN = 3 * 86400
 
-local copyBox, helperCard, helperShownSession, helperLoginAt
+local copyBox, helperCard, helperShownSession, helperLoginAt, helperWinHooked
 
 local function makeCloseBtn(parent, onClick)
 	local b = CreateFrame("Button", nil, parent)
@@ -669,6 +669,12 @@ function Mod.ShowHelperNudge()
 	layoutHelperCard(helperCard, true)
 	helperShownSession = true
 	W.db.helperNudgeAt = nowUnix
+	if not helperWinHooked and UI.state and UI.state.win and type(UI.state.win.HookScript) == "function" then
+		helperWinHooked = true
+		pcall(UI.state.win.HookScript, UI.state.win, "OnShow", function()
+			if helperCard and helperCard:IsShown() then helperCard:Hide() end
+		end)
+	end
 	A.FadeIn(helperCard, 0.2)
 	return true
 end
@@ -690,6 +696,7 @@ W.OnLogin(function()
 	W.After(HELPER_DELAY, function()
 		if helperShownSession then return end
 		if not W.db or W.db.tipsOn == false or W.db.helperNudgeOff == true then return end
+		if type(W.db.helperNudgeAt) == "number" and time() - W.db.helperNudgeAt < HELPER_COOLDOWN then return end
 		local hs = helperStatusNow()
 		if hs ~= "none" and hs ~= "stale" then return end
 		if not Mod.ShowHelperNudge() then
