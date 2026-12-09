@@ -229,17 +229,20 @@ local function driver(w, name, opts)
 		roundOne = opts.roundOne, mooLoaded = opts.mooLoaded, saved = opts.saved, faction = opts.faction, prepare = opts.prepare,
 		lockEngine = opts.netOnly or opts.lockEngine, loadRR = opts.loadRR, shards = opts.shards, simple = opts.simple,
 		locale = opts.locale, languageOn = opts.languageOn })
+	if c.W and c.W.Char and opts.frontDoor ~= false then c.W.Char().frontDoor = true end
 	if opts.netOnly then netOnly(c) end
 	return c
 end
 
 local function rider(w, name, opts)
 	opts = opts or {}
-	return w:addClient(name or TESTCHAR, { spot = opts.spot or "Orgrimmar", class = opts.class or "MAGE", channels = opts.channels,
+	local c = w:addClient(name or TESTCHAR, { spot = opts.spot or "Orgrimmar", class = opts.class or "MAGE", channels = opts.channels,
 		money = opts.money or 100000, secrets = opts.secrets, openMap = opts.openMap, screenW = opts.screenW, screenH = opts.screenH,
 		physH = opts.physH, allowMissing = not HAVE_UI or opts.addonDirs ~= nil, addonDirs = opts.addonDirs, roundOne = opts.roundOne,
 		mooLoaded = opts.mooLoaded, saved = opts.saved, faction = opts.faction, prepare = opts.prepare, version = opts.version, simple = opts.simple,
 		locale = opts.locale, languageOn = opts.languageOn })
+	if c.W and c.W.Char and opts.frontDoor ~= false then c.W.Char().frontDoor = true end
+	return c
 end
 
 -- the network comes up (channel joins wait for the game's own channels)
@@ -886,6 +889,7 @@ test("rider's window shows the driver card (name, Ratchet, 50s)", function()
 	settle(w)
 	goOnline(d)
 	needUI(r)
+	if r.W.Char then r.W.Char().frontDoor = true end
 	r.W.UI.Show("home")
 	w:advance(2)
 	ok(#r:findText("Anita") > 0, "Anita on a card (" .. list(r:visibleTexts()) .. ")")
@@ -1690,6 +1694,7 @@ test("the window: empty state and Ping drivers", function()
 	local r = rider(w)
 	settle(w, 40)
 	needUI(r)
+	if r.W.Char then r.W.Char().frontDoor = true end
 	r.W.UI.Show("home")
 	w:advance(2.5)
 	ok(#r:findText("No drivers online") > 0, "empty state (" .. list(r:visibleTexts()) .. ")")
@@ -1860,6 +1865,7 @@ test("search box: typing a place filters, Escape and hiding clear focus", functi
 	goOnline(d)
 	goOnline(d2)
 	needUI(r)
+	if r.W.Char then r.W.Char().frontDoor = true end
 	r.W.UI.Show("home")
 	w:advance(2.5)
 	local box
@@ -2243,12 +2249,12 @@ local contract = dofile(dir .. "/lib/contract.lua")({ newWorld = newWorld, rider
 	readFile = readFile, dir = dir })
 for _, part in ipairs({ "core/registry_test", "core/base_test",
 	"core/flightpaths_test", "core/flighttimes_test", "core/wrapped_test",
-	"net/portal_test", "net/raincheck_test", "net/bounty_test", "net/update_test", "net/grouproute_test", "net/scroll_hop_wire_test",
+	"net/portal_test", "net/raincheck_test", "net/bounty_test", "net/update_test", "net/grouproute_test", "net/scroll_hop_wire_test", "net/find_without_channel_test", "net/find_log_test",
 	"round8_e",
 	"ui/rider/worldmap_test", "ui/rider/booking_test", "ui/fold_test", "ui/share_test", "ui/rider/wrapped_test", "ui/rider/trips_test", "ui/bird_test", "ui/commands_test",
 	"ui/bug_test", "ui/window_test", "ui/alpha_test",
 	"ui/settings/find_test", "ui/settings/pages_test", "ui/settings/panel_test", "ui/settings/rows_test", "ui/settings/scroll_rows_test", "ui/phone_test", "ui/phone_shadow_test", "ui/moments_test", "ui/driver/messages_test", "ui/driver/scroll_blocked_test", "ui/driver/scroll_banners_test", "ui/rider/scroll_hop_card_test",
-	"drive/danger_test", "drive/plan_test", "drive/kitchen_test", "drive/cut_test", "drive/raincheck_test", "drive/earnings_try_test", "drive/book_test", "drive/raid_test", "drive/queue_test", "drive/fix337_tp_as_summon_test", "drive/public_mine_test",
+	"drive/danger_test", "drive/plan_test", "drive/kitchen_test", "drive/cut_test", "drive/raincheck_test", "drive/earnings_try_test", "drive/book_test", "drive/raid_test", "drive/queue_test", "drive/fix337_tp_as_summon_test", "drive/public_mine_test", "drive/short_summon_reply_test",
 	"ui/driver/demand_test", "ui/driver/customers_test", "ui/driver/draw_test", "ui/driver/build_test", "ui/driver/rows_test", "ui/driver/sheets_test", "ui/accessibility_esc_test", "ui/accessibility_enter_test", "ui/driver/raid_test", "ui/driver/mini_test", "ui/driver/mini_main_button_test", "ui/driver/earnings_test", "fx/gold_test", "fx/emblem_test", "fx/badge_test", "fx/phone_emblems_test", "fx/flat_effects_test", "fx/portal_pin_spin_test", "fx/arcane_test", "fx/arcane_pack_test", "fx/arcane_final_test", "fx/arcane_wired_test", "fx/arcane_driver_test", "fx/emblem_rank_card_only_test", "fx/arcane_ride_layout_test",
 	"theme/tokens_test", "theme/widgets_test", "theme/noglow_test", "theme/segmented_test", "harness_draw", "theme/forms_test", "theme/fit_test", "theme/flow_test", "ui/lists_test", "drive/button_test",
 	"drive/button_seen_test", "drive/blocked_toast_test", "drive/scroll_hop_test", "ui/chatclear_test", "ui/crewoffer_clear_test", "run1_h_removal",

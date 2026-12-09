@@ -6,7 +6,7 @@
 -- Uses: Drive.Places, Drive.Careful (nothing bound at load: DR.AskedPlaces, DR.PlaceEntry, DR.Norm, DR.DestIn,
 --   DR.MultiStation and DR.Careful are called at run time; the list keeps this file after them in the TOC)
 -- Later: Drive.Core and Drive.Team (DR.char, DR.units, DR.KeyHasApp, DR.UnitClassKey, DR.Send at run time), Drive.Queue (DR.Busy, DR.NeverRider, DR.ServedPlaces, DR.AskedFor, DR.CanInvite, DR.Travelling, DR.Classify,
---   DR.Count, DR.customers, DR.units at run time), Drive.Service (DR.Selling at run time), Drive.Book (DR.ServeHold at run time)
+--   DR.Count, DR.FreeSeats, DR.customers, DR.units at run time), Drive.Service (DR.Selling at run time), Drive.Book (DR.ServeHold at run time)
 -- Events: (none)
 -- Standalone: no
 -- Test: tests/v24/autoreply_test.lua
@@ -167,21 +167,27 @@ local function sendWhisper(line, target)
 	return true
 end
 
+local function shortPlace(place)
+	local p = W.ExactPlace and W.ExactPlace(place)
+	return (p and p.short) or place
+end
+
 -- (localisation) A sentence of the whisper back, in the language other players are written to (Drive.Chat's
 -- DR.SaidLf: the driver's client language unless "Write to other players in English" is on; English when the
 -- translation is missing, broken or over 255 bytes). The asker whispers back the request word and the place, which
--- the whisper reader takes only in these words: a translation that lost "summon <place>" gives the English too.
-local function saidLf(key, place, ...)
-	if type(DR.SaidLf) ~= "function" then return W.Format(key, place, ...) end
-	local line, english = DR.SaidLf(key, place, ...)
-	if line ~= english and not line:find('"summon ' .. place .. '"', 1, true) then return english end
+-- the whisper reader takes only in these words: a translation that lost "summon <short>" gives the English too.
+local function saidLf(key, short, ...)
+	if type(DR.SaidLf) ~= "function" then return W.Format(key, ...) end
+	local line, english = DR.SaidLf(key, ...)
+	if line ~= english and not line:find('"summon ' .. short .. '"', 1, true) then return english end
 	return line
 end
 
 function DR.ReplyText(place)
 	place = W.Str(place)
 	if not place or place == "" then return nil end
-	return saidLf('Want a summon to %s? Whisper me "summon %s".', place, place)
+	local short = shortPlace(place)
+	return saidLf('I\'m in %s and can summon you here. Whisper me "summon %s".', short, place, short)
 end
 
 -- (accept lower price) The same one whisper for an asker whose own price the driver accepts: it names THEIR price
@@ -190,7 +196,8 @@ function DR.DealText(place, copper)
 	place = W.Str(place)
 	copper = tonumber(copper)
 	if not place or place == "" or not copper or copper <= 0 then return nil end
-	return saidLf('Deal: a summon to %s for %s. Whisper me "summon %s".', place, W.Money(copper), place)
+	local short = shortPlace(place)
+	return saidLf('Deal: I\'m in %s and can summon you here for %s. Whisper me "summon %s".', short, place, W.Money(copper), short)
 end
 
 local PORTAL_WORDS = { portal = true, portals = true, poral = true, porals = true, protal = true, portl = true, tele = true, teleport = true }
@@ -429,6 +436,9 @@ function DR.CanReply(sender, isPortal, justRequested)
 	if not (DR.Selling and DR.Selling()) then
 		return false, "not open"
 	end
+	if DR.LastRide and DR.LastRide() then
+		return false, "last ride"
+	end
 	local opts = DR.opts and DR.opts() or {}
 	if opts.autoInvite ~= true then
 		return false, "Inviting riders who whisper you or ask in the app is off"
@@ -482,9 +492,8 @@ function DR.CanReply(sender, isPortal, justRequested)
 	if DR.inviteHold and W.Now and W.Now() < DR.inviteHold then
 		return false, "invites paused"
 	end
-	if DR.GroupSize and DR.MaxGroup and DR.Count then
-		local size, pending, maxG = DR.GroupSize(), DR.Count("invited"), DR.MaxGroup()
-		if size + pending >= maxG then
+	if DR.GroupSize and DR.MaxGroup and DR.Count and DR.FreeSeats then
+		if DR.FreeSeats() <= 0 then
 			return false, "group is full"
 		end
 	end

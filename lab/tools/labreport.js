@@ -951,6 +951,16 @@ const FACT_IDS = [
   ['TAXI', 'Flight map facts (TaxiNodeGetType)', 'moment'],
   ['DOCK', 'Dock position (map, coords, zone)', 'moment'],
   ['PITCH', 'Sound test (pitch calls and ladder)', 'moment'],
+  ['LINK', 'Link test (clickable chat link and filter)', 'moment'],
+  ['POLESTAR', 'Polestar check (quest hand-ins)', 'moment'],
+  ['NAVTARGET', 'Polestar nav target (Nav.API.Target)', 'moment'],
+  ['LEAVE', 'Leave test (timer LeaveParty and blockedBuild)', 'moment'],
+  ['INVITE', 'DeclineGroup from code (pending invite)', 'moment'],
+  ['CREWINVITE', 'Crew invite test (InviteUnit from click)', 'moment'],
+  ['GROUP123', 'Group summon 123 (party chat events)', 'moment'],
+  ['GROUPCAST', 'Group summon cast (spell 698 open world)', 'moment'],
+  ['DUNGEONCAST', 'Group summon cast (spell 698 in dungeon)', 'moment'],
+  ['RELOADDATA', 'Helper file test (WuberHelperData reload)', 'moment'],
 ];
 
 function readFacts(f, account, out) {

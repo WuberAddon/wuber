@@ -9,13 +9,15 @@ Every limit on what Wuber sends to other players, in plain sentences, each with 
 | A round of whispered Q asks at most this many names. | `NETK.ROUND_MAX` | 8 | `Wuber/Net/Discovery.lua` |
 | Whispered Qs in a round go this many seconds apart. | `NETK.ROUND_STEP` | 1 | `Wuber/Net/Discovery.lua` |
 | A round runs at most this often (seconds) while the Wuber window is open. | `NETK.OPEN_EVERY` | 60 | `Wuber/Net/Discovery.lua` |
-| ... and this often (seconds) while it is closed. | `NETK.CLOSED_EVERY` | 300 | `Wuber/Net/Discovery.lua` |
+| ... and this often (seconds) while it is closed (including drivers heard before). | `NETK.CLOSED_EVERY` | 300 | `Wuber/Net/Discovery.lua` |
+| After a channel ping with no other player heard on the channel, a rider runs one whisper round and tries a rejoin after this many seconds. | `NETK.SILENT_AFTER` | 75 | `Wuber/Net/Discovery.lua` |
+| A channel rejoin is attempted at most once per this many seconds (and at most once a session). | `NETK.REJOIN_GAP` | 300 | `Wuber/Net/Discovery.lua` |
 | At most one whispered Q to the same driver per this many seconds. | `NETK.Q_GAP` | 45 | `Wuber/Net/Discovery.lua` |
 | At most this many whispered Qs in any 60 seconds. | `NETK.Q_CAP` | 16 | `Wuber/Net/Discovery.lua` |
 | A driver heard on the channel this recently (seconds) gets no whispered Q. | `NETK.CHANNEL_FRESH` | 90 | `Wuber/Net/Discovery.lua` |
 | After "No player named", no Q to that player for this many seconds. | `NETK.OFFLINE_FOR` | 300 | `Wuber/Net/Discovery.lua` |
 | ... for a founder, this many seconds (a founder is often not logged in). | `NETK.OFFLINE_FOUNDER` | 1800 | `Wuber/Net/Discovery.lua` |
-| At most this many known drivers are asked. | `NETK.KNOWN_MAX` | 40 | `Wuber/Net/Discovery.lua` |
+| At most this many known drivers are asked (when the Wuber Helper list is loaded, its drivers join the pool 40 at a time, newest first, and any that answered or backed off make room for the next). | `NETK.KNOWN_MAX` | 40 | `Wuber/Net/Discovery.lua` |
 | At most this many starter-list seeds are kept in KnownDrivers. | `NETK.SEEDS_KNOWN` | 8 | `Wuber/Net/Discovery.lua` |
 | At most this many starter-list seeds are asked in one whisper round. | `NETK.SEEDS_PER_ROUND` | 2 | `Wuber/Net/Discovery.lua` |
 | At most this many unconfirmed names are asked to confirm. | `NETK.UNCONFIRMED_MAX` | 60 | `Wuber/Net/Discovery.lua` |
@@ -73,6 +75,8 @@ The "wuber" Q above is also shared between a player's own windows (crew, captain
 | At most this many V (raincheck) messages per ride each way. | `RK.PER_RIDE` | 3 | `Wuber/Net/Raincheck.lua` |
 | An IOU fact is at most this many bytes. | `RK.IOU_MAX` | 90 | `Wuber/Net/Raincheck.lua` |
 | A Mage sends at most one Scroll Hop ask (kind J) to the same driver per this many seconds. | `W.SCROLL_HOP_GAP` | 15 | `Wuber/Drive/ScrollHop.lua` |
+| A rider whispers a thank-you to the same driver at most once per this many seconds. | `W.THANK_GAP` | 600 | `Wuber/Net/Rides.lua` |
+| A rider sends at most this many thank-you whispers in any hour. | `W.THANK_PER_HOUR` | 6 | `Wuber/Net/Rides.lua` |
 
 ## The channel and public chat
 
@@ -111,7 +115,7 @@ Two more limits of the order flow (Wuber/Eats/Order.lua, in Eats.TUNE): a client
 | Then one ask per route goes out every this many seconds ... | `NETK.GROUP_EVERY` | 600 | `Wuber/Net/GroupRoute.lua` |
 | ... plus up to this many seconds of jitter. | `NETK.GROUP_JITTER` | 60 | `Wuber/Net/GroupRoute.lua` |
 | A K (driver names) goes on the same route at most once per this many seconds; a Q goes in between. | `NETK.GROUP_K_EVERY` | 1800 | `Wuber/Net/GroupRoute.lua` |
-| A roster change with a stranger in the group brings the next group ask to this many seconds from now ... | `NETK.GROUP_SOON` | 10 | `Wuber/Net/GroupRoute.lua` |
+| A roster change with a stranger in the group, or opening a driver shift while in a guild, brings the next ask on that route to this many seconds from now ... | `NETK.GROUP_SOON` | 10 | `Wuber/Net/GroupRoute.lua` |
 | ... at most once per this many seconds. | `NETK.GROUP_SOON_GAP` | 120 | `Wuber/Net/GroupRoute.lua` |
 
 Nothing goes out in combat or in an instance, with "Share drivers with my guild and group" off, or to a group of only your crew or your own characters. A driver who hears the ask answers by whisper under the answer limits above.
@@ -143,4 +147,4 @@ Nothing goes out in combat or in an instance, with "Share drivers with my guild 
 | At most this many whisper-fallback messages (D, X, Q, K) wait. | `NETK.MAX_LOW` | 12 | `Wuber/Net/Transport.lua` |
 | After "can't send", probe again no sooner than this many seconds. | `NETK.CANT_SEND_PROBE` | 300 | `Wuber/Net/Transport.lua` |
 
-Other limits are not listed because the code already states them next to the number: for example the 250-byte addon message rule in AGENTS.md. The tables hold 85 limits.
+Other limits are not listed because the code already states them next to the number: for example the 250-byte addon message rule in AGENTS.md. The tables hold 87 limits.

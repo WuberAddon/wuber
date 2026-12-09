@@ -1,7 +1,7 @@
 -- Module: UI.Driver.Draw
 -- Purpose: Drawing the console each refresh: status, slot, controls, ready list, filter, queue, crew
 --   names line ("You · Mia · Vex", "Taking turns") and chips, community strip, the "Your business" list at the page's end, drawConsole/drawProvider.
--- API: D.RaidTonight, D.HERO_LOOK, D.SlotWords, D.FuelInfo, D.PaintFuel, D.ChipCount, D.WhisperWord
+-- API: D.RaidTonight, D.HERO_LOOK, D.SlotWords, D.FuelInfo, D.PaintFuel, D.ChipCount, D.WhisperWord, D.OpenHeaderState, D.PaintOpenHeader
 -- (2.6.0 look) the queue's card, the Group Finder card and the provider's request cards are flat (T.FlatCard with
 --   UI.Driver.Build's FLAT: see-through on the window's art, a 1 px "line" edge); the gold-edged cards keep their look.
 -- Internals: drawConsole, drawLeftEarly, drawFilter, drawNames/takingTurns (the Crew names line and its turn rule), queueCard/layCards (the queue's one card and its dividers), drawProvider, layChips, slotWords, crewLocks, drawDanger, drawBusiness
@@ -178,7 +178,17 @@ local function drawStatus(v)
 	if s.wisps then setShown(s.wisps, wantWisps) end
 	local c = Char()
 	local cap = c and S(c.captain) or nil
-	s.word:SetText(helper and W.Lf("%s's crew", cap and cap ~= "" and short(cap) or W.L["Your captain"]) or st[1])
+	local lastRide = not helper and not raid and key ~= "combat" and dr("LastRide") == true
+	local word
+	if helper then
+		word = W.Lf("%s's crew", cap and cap ~= "" and short(cap) or W.L["Your captain"])
+	elseif lastRide then
+		local left = N(dr("UnfinishedCount")) or 0
+		word = W.Plural(left, "Last ride: %d rider to go", "Last ride: %d riders to go")
+	else
+		word = st[1]
+	end
+	s.word:SetText(word)
 	s.word:SetTextColor(T.RGB((key == "closed" or key == "rclosed") and "muted" or "white"))
 	-- (round 9) no "· " before the fare: the pill and its chevron set it apart (and the room is tight)
 	if raid then
@@ -243,7 +253,16 @@ local function drawSlot(v)
 	local plan = dr("Plan")
 	plan = type(plan) == "table" and plan or {}
 	local slot, hero = v.slot, v.hero
-	slot.title:SetText(S(plan.title) or (IsOpen() and W.L["Open - waiting for riders"] or W.L["Closed"]))
+	slot.title:SetText(S(plan.title) or (IsOpen() and W.L["Open · waiting for riders"] or W.L["Closed"]))
+	local T = W.Theme
+	if T and T.SIZE and T.SetFont then
+		local sizeName = (plan.titleSize and T.SIZE[plan.titleSize]) and plan.titleSize or "display"
+		local px = T.SIZE[sizeName]
+		if slot.title.wuberBase ~= px then
+			pcall(T.SetFont, slot.title, sizeName, "bold")
+		end
+		if T.Fit then pcall(T.Fit, slot.title) end
+	end
 	slot.sub:SetText(S(plan.here) or S(plan.sub) or "") -- (the slot is in the Drive tab)
 	local pc = S(plan.color) or "off"
 	local colour = ({ go = "gold", wait = "amber", alert = "red", off = "off", idle = "off" })[pc] or "accent"
@@ -309,7 +328,7 @@ local function drawControls(v)
 	if helper then return end
 	if raid then
 		v.open:SetActive(true)
-		v.open:SetLabel(open and W.L["Stop"] or W.L["Start"])
+		v.open:SetLabel(open and W.L["Close"] or W.L["Start"])
 		v.open:SetStyle(open and "dark" or "primary")
 		if open then v.open.label:SetTextColor(T.RGB("white")) end
 		v.pause:SetLabel(paused and W.L["Resume"] or W.L["Pause"])
@@ -398,6 +417,20 @@ local function drawReady(v, y)
 		return y
 	end
 	local ly = 36
+	local function makeReadyFixPill(line)
+		local pill = T.Pill(line, W.L["Fix"], "primary", 104, 26)
+		safeScript(pill, "OnClick", function(self)
+			local fix = self.fixData
+			if type(fix) == "table" and type(fix.run) == "function" then
+				local ok, err = pcall(fix.run)
+				if not ok then W.Error("ready fix", err) end
+			end
+			D.Refresh()
+		end)
+		T.Tip(pill, function(self) return S(self.fixData and self.fixData.label) or W.L["Fix"] end,
+			function(self) return S(self.fixData and self.fixData.tip) or W.L["Puts this right in one click."] end)
+		return pill
+	end
 	for i, l in ipairs(bad) do
 		local line = card.lines[i]
 		if not line then
@@ -409,18 +442,9 @@ local function drawReady(v, y)
 			line.text:SetPoint("LEFT", line, "LEFT", 18, 0)
 			line.text:SetPoint("RIGHT", line, "RIGHT", -112, 0)
 			T.Lines(line.text, 2)
-			line.fix = T.Pill(line, W.L["Fix"], "primary", 104, 26)
+			line.fix = makeReadyFixPill(line)
 			line.fix:SetPoint("RIGHT", line, "RIGHT", 0, 0)
-			safeScript(line.fix, "OnClick", function(self)
-				local fix = self.fixData
-				if type(fix) == "table" and type(fix.run) == "function" then
-					local ok, err = pcall(fix.run)
-					if not ok then W.Error("ready fix", err) end
-				end
-				D.Refresh()
-			end)
-			T.Tip(line.fix, function(self) return S(self.fixData and self.fixData.label) or W.L["Fix"] end,
-				function(self) return S(self.fixData and self.fixData.tip) or W.L["Puts this right in one click."] end)
+			line.extraFixes = {}
 			line:EnableMouse(true)
 			T.Tip(line, function() return RaidMode() and W.L["Ready to summon"] or W.L["Ready to drive"] end, function(self) return self.tipText end)
 			card.lines[i] = line
@@ -429,23 +453,77 @@ local function drawReady(v, y)
 		line.text:SetText(S(l.text) or "")
 		line:ClearAllPoints()
 		line:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -ly)
-		local fix = D.Fix(l.fix)
-		-- (round 9) a line with no Fix button gets its room for the words
-		-- (2.4 fix round, HUNT-134) the Fix pill is as wide as its label needs (never under 104, the kit's box): "Set up my
-		-- crew" was cut. The words first, then the line's room off the pill's width.
-		local fixW = 104
-		line.fix.fixData = fix
-		if fix then
-			line.fix:SetLabel(fix.label)
-			fixW = N(line.fix:GetWidth()) or 104
-			line.fix:Show()
-		else
-			line.fix:Hide()
+		local fixes = {}
+		if type(l.fixes) == "table" then
+			for _, f in ipairs(l.fixes) do
+				local df = D.Fix(f)
+				if df then fixes[#fixes + 1] = df end
+			end
 		end
-		line.text:SetPoint("RIGHT", line, "RIGHT", fix and -(fixW + 8) or -4, 0)
-		T.Fit(line.text)
-		line:Show()
-		ly = ly + 32
+		if #fixes == 0 then
+			local df = D.Fix(l.fix)
+			if df then fixes[1] = df end
+		end
+		for _, p in ipairs(line.extraFixes or {}) do p:Hide() end
+		if #fixes <= 1 then
+			local fix = fixes[1]
+			-- (round 9) a line with no Fix button gets its room for the words
+			-- (2.4 fix round, HUNT-134) the Fix pill is as wide as its label needs (never under 104, the kit's box): "Set up my
+			-- crew" was cut. The words first, then the line's room off the pill's width.
+			local fixW = 104
+			line.fix.fixData = fix
+			line.fix:ClearAllPoints()
+			line.fix:SetPoint("RIGHT", line, "RIGHT", 0, 0)
+			if fix then
+				line.fix:SetLabel(fix.label)
+				fixW = N(line.fix:GetWidth()) or 104
+				line.fix:Show()
+			else
+				line.fix:Hide()
+			end
+			line.icon:ClearAllPoints()
+			line.icon:SetPoint("LEFT", line, "LEFT", 0, 0)
+			line.text:ClearAllPoints()
+			line.text:SetPoint("LEFT", line, "LEFT", 18, 0)
+			line.text:SetPoint("RIGHT", line, "RIGHT", fix and -(fixW + 8) or -4, 0)
+			T.Fit(line.text)
+			line:SetHeight(30)
+			line:Show()
+			ly = ly + 32
+		else
+			line.icon:ClearAllPoints()
+			line.icon:SetPoint("TOPLEFT", line, "TOPLEFT", 0, -4)
+			line.text:ClearAllPoints()
+			line.text:SetPoint("TOPLEFT", line, "TOPLEFT", 18, -2)
+			line.text:SetPoint("TOPRIGHT", line, "TOPRIGHT", -4, -2)
+			T.Fit(line.text)
+			local textH = math.max(16, N(T.Try(line.text, "GetStringHeight")) or 16)
+			local bx, by = 18, textH + 6
+			local maxW = SLOT_W - 28
+			line.extraFixes = line.extraFixes or {}
+			for j, fix in ipairs(fixes) do
+				local pill = j == 1 and line.fix or line.extraFixes[j - 1]
+				if not pill then
+					pill = makeReadyFixPill(line)
+					line.extraFixes[j - 1] = pill
+				end
+				pill.fixData = fix
+				pill:SetLabel(fix.label)
+				local pw = N(pill:GetWidth()) or 104
+				if bx > 18 and bx + pw > maxW then
+					bx = 18
+					by = by + 30
+				end
+				pill:ClearAllPoints()
+				pill:SetPoint("TOPLEFT", line, "TOPLEFT", bx, -by)
+				pill:Show()
+				bx = bx + pw + 8
+			end
+			local rowH = by + 28
+			line:SetHeight(rowH)
+			line:Show()
+			ly = ly + rowH + 6
+		end
 	end
 	for i = #bad + 1, #card.lines do card.lines[i]:Hide() end
 	card:SetHeight(ly + 8)
@@ -991,7 +1069,7 @@ local function drawQueue(v, y, t)
 			v.qglass:ClearAllPoints()
 			v.qglass:SetPoint("LEFT", v.qcount, "LEFT", math.min(190, math.ceil(cw) + 6), 0)
 		end
-		setShown(v.qglass, queued)
+		setShown(v.qglass, queued and not D.SheetOpen())
 	end
 	y = y + 24
 	local stations = D.Stations()
@@ -1013,15 +1091,19 @@ local function drawQueue(v, y, t)
 		if #all > 0 then
 			v.empty.text:SetText(W.Lf("Nobody at %s right now", W.PlaceLabel(tostring(v.stationFilter))))
 			v.empty.sub:SetText(W.L["Tap All to see every rider"])
+			v.empty.sub:Show()
 		elseif not open then
 			v.empty.text:SetText(W.L["You're closed"])
-			v.empty.sub:SetText(W.L["Riders who ask show up here"]) -- (round 9: the card above says how to open)
+			v.empty.sub:SetText("")
+			v.empty.sub:Hide()
 		elseif IsPaused() then
 			v.empty.text:SetText(W.L["Paused"])
 			v.empty.sub:SetText(W.L["No new invites until you resume"])
+			v.empty.sub:Show()
 		else
 			v.empty.text:SetText(W.L["Waiting for riders"])
 			v.empty.sub:SetText(W.Lf("Whisper word: %s · or the Wuber app", D.WhisperWord()))
+			v.empty.sub:Show()
 		end
 		v.empty.icon:SetVertexColor(T.RGB(open and "glow" or "off"))
 		if open and not IsPaused() then
@@ -1527,12 +1609,142 @@ local function drawLeftEarly(v, y)
 	return y + ly + 6 + 12
 end
 
+local OPEN_GREEN = { 0.24, 0.82, 0.48 }
+
+function D.OpenHeaderState()
+	if not IsOpen() or RaidMode() or D.Role() ~= "driver" then return nil end
+	if D.SheetOpen and D.SheetOpen() then return nil end
+	local reason = dr("AutoPauseReason")
+	if reason == "crew" then
+		return {
+			kind = "crew",
+			colour = "red",
+			border = "red",
+			title = W.L["RIDERS CANNOT SEE YOU: crew not complete."],
+			invite = true,
+			find = true,
+		}
+	end
+	if IsPaused() or reason ~= nil then return nil end
+	if dr("CrewOnCall") == true then
+		return {
+			kind = "oncall",
+			colour = "amber",
+			border = "amber",
+			title = W.L["RIDERS SEE YOU AS BUSY: crew on call"],
+			invite = true,
+			find = false,
+		}
+	end
+	if dr("CrewParked") == true or dr("LastRide") == true then return nil end
+	if not IsWarlock() and #List("Summoners") == 0 then return nil end
+	local sub
+	local BZ = W.BusyZones
+	local s = type(BZ) == "table" and call(BZ.Summary) or nil
+	local asking = type(s) == "table" and N(s.asking) or nil
+	if asking and asking >= 1 then
+		sub = W.Plural(math.floor(asking), "Heard by riders: %d asked in the last 10 minutes", "Heard by riders: %d asked in the last 10 minutes")
+	end
+	return {
+		kind = "open",
+		colour = OPEN_GREEN,
+		border = OPEN_GREEN,
+		title = W.Lf("YOU ARE OPEN · riders see you in %s for %s", W.PlaceLabel(Dest()), money(Price())),
+		sub = sub,
+		invite = false,
+		find = false,
+	}
+end
+
+function D.PaintOpenHeader(card, width, small)
+	if not card then return false, 0 end
+	local spec = D.OpenHeaderState()
+	if not spec then
+		card:Hide()
+		return false, 0
+	end
+	local w = width or SLOT_W
+	card:SetWidth(w)
+	if card.border and card.border.SetColor then card.border:SetColor(spec.border) end
+	local oneLine = spec.kind ~= "open"
+	local slimOpen = spec.kind == "open" and not small and not spec.sub
+	if T and T.SetFont then
+		local titleFont = oneLine and "heading" or (slimOpen and "caption" or (small and "sub" or "body"))
+		pcall(T.SetFont, card.title, titleFont, "bold")
+	end
+	if not oneLine or T.poppins == false then
+		D.WrapLines(card.title, 2)
+	else
+		T.Lines(card.title, 1)
+		card.title.wuberLines = nil
+		pcall(card.title.SetWordWrap, card.title, false)
+	end
+	card.title.wuberMin = T.SIZE.caption
+	card.title:SetWidth(math.max(40, w - 24))
+	card.title:ClearAllPoints()
+	local padY = slimOpen and 2 or ((spec.kind == "open" and not spec.sub) and 4 or 8)
+	card.title:SetPoint("TOPLEFT", card, "TOPLEFT", 12, -padY)
+	card.title:SetPoint("TOPRIGHT", card, "TOPRIGHT", -12, -padY)
+	card.title:SetText(spec.title)
+	card.title:SetTextColor(T.RGB(spec.colour))
+	if T.Fit then pcall(T.Fit, card.title) end
+	local titleH = math.max(oneLine and 18 or 14, math.ceil(N(T.Try(card.title, "GetStringHeight")) or (oneLine and 18 or 14)))
+	local hy = padY + titleH
+	if spec.sub then
+		card.sub:SetWidth(math.max(40, w - 24))
+		card.sub:SetText(spec.sub)
+		if T.Fit then pcall(T.Fit, card.sub) end
+		setShown(card.sub, true)
+		local subH = math.max(14, math.ceil(N(T.Try(card.sub, "GetStringHeight")) or 14))
+		hy = hy + 4 + subH
+	else
+		card.sub:SetText("")
+		card.sub:Hide()
+	end
+	setShown(card.invite, spec.invite == true)
+	setShown(card.find, spec.find == true)
+	if spec.invite or spec.find then
+		hy = hy + 8
+		local bx = 12
+		if spec.invite then
+			card.invite:ClearAllPoints()
+			card.invite:SetPoint("TOPLEFT", card, "TOPLEFT", bx, -hy)
+			bx = bx + (N(card.invite:GetWidth()) or 132) + 8
+		end
+		if spec.find then
+			local fw = N(card.find:GetWidth()) or 120
+			if spec.invite and bx + fw > w - 12 then
+				bx = 12
+				hy = hy + 30
+			end
+			card.find:ClearAllPoints()
+			card.find:SetPoint("TOPLEFT", card, "TOPLEFT", bx, -hy)
+		end
+		hy = hy + 26
+	end
+	hy = hy + padY
+	card:SetHeight(hy)
+	setShown(card, true)
+	return true, hy
+end
+
+local function drawOpenHeader(v, y)
+	local card = v.openHeader
+	if not card then return y end
+	local shown, h = D.PaintOpenHeader(card, SLOT_W)
+	if not shown then return y end
+	card:ClearAllPoints()
+	card:SetPoint("TOPLEFT", v.scroll.content, "TOPLEFT", PAD, -y)
+	return y + h + (h <= 22 and 4 or 8)
+end
+
 local function drawConsole(v)
 	local t = now()
 	drawStatus(v)
 	drawSlot(v)
 	drawControls(v)
-	local y = 4
+	local y = 2
+	y = drawOpenHeader(v, y)
 	y = drawGroupFinder(v, y) -- (Group Finder, B1) nothing at all with the setting off
 	y = drawReady(v, y)
 	y = drawOwing(v, y)

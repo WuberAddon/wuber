@@ -125,7 +125,7 @@ test("clickers offline 3: setting on, a clicker logs out: still driving, shown b
 	w:advance(2)
 	b = DR.NetBeacon()
 	eq(b and b.state, "open", "back online: open again")
-	eq(DR.Plan().title, "Open - waiting for riders", "the Drive screen is back to open")
+	eq(DR.Plan().title, "Open · waiting for riders", "the Drive screen is back to open")
 	T.clean(w)
 end)
 
@@ -193,7 +193,7 @@ test("clickers offline 7: setting on, the crew complete: nothing changes from th
 	eq(DR.AutoPauseReason(), nil, "not paused")
 	local b = DR.NetBeacon()
 	eq(b and b.state, "open", "open")
-	eq(DR.Plan().title, "Open - waiting for riders", "the usual screen")
+	eq(DR.Plan().title, "Open · waiting for riders", "the usual screen")
 	ok(DR.CrewParkedLine() == nil, "no offline line")
 	T.clean(w)
 end)

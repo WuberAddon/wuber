@@ -2,7 +2,7 @@
 -- Purpose: trips, lifetime totals, W.Stats, rider tiers and milestones (data only).
 -- API: W.DayInfo, W.PlaceKey, W.RebuildTotals, W.AddTrip, W.Stats, W.TIERS, W.Tier, W.TierName,
 --   W.TierProgress, W.RiderLabel, W.RANKS, W.RankOf, W.MILESTONES, W.MilestoneInfo, W.CheckMilestones,
---   W.PlaceFamily, W.AddClick, W.CLICK_VIA_DAYS
+--   W.PlaceFamily, W.AddClick, W.CLICK_VIA_DAYS, W.RodeWith
 -- Internals: (none)
 -- Uses: (none)
 -- Later: (none)
@@ -163,6 +163,18 @@ local function totals()
 	local db = W.db or W.InitDB()
 	if type(db.totals) ~= "table" then return W.RebuildTotals() end
 	return db.totals
+end
+
+-- (2.6.2) How many paid rides the rider has taken with this driver (key = W.Key(name)), or 0.
+function W.RodeWith(key)
+	if not key then return 0 end
+	local drivers = totals().drivers
+	if type(drivers) ~= "table" then return 0 end
+	local e = drivers[key]
+	if type(e) ~= "table" then return 0 end
+	local n = tonumber(e.n) or 0
+	if n < 1 then return 0 end
+	return math.floor(n)
 end
 
 -- Saves a finished trip: { at = time(), driver, driverKey, dest, price, stars, saved

@@ -147,6 +147,8 @@ local function homeWith(W)
 	W.db.coach = true
 	local Coach = mod(W, "UI.Coach") -- the first-open marks may be up already; tips start once they are done
 	if Coach and type(Coach.stopCoachForNow) == "function" then Coach.stopCoachForNow() end
+	if Coach and type(Coach.stopFrontDoorForNow) == "function" then Coach.stopFrontDoorForNow() end
+	if W.UI and type(W.UI.state) == "table" then W.UI.state.frontDoorTried = true end
 	W.UI.Show("home")
 	return true
 end
@@ -623,6 +625,50 @@ screen({ id = "wizard_noanswer_long", side = "driver",
 		s.choice, s.step = "friends", 2
 		s.paint()
 		return rowCheck(s.people and s.people.list, "setup")
+	end })
+screen({ id = "wizard_find_two_clickers", side = "driver",
+	title = "Setup step 2: Just me opens Find two clickers",
+	need = gate("the tour's wizard_summoner", function() return haveTour("wizard_summoner") end),
+	run = function(w)
+		local r = runOf("wizard_summoner")(w)
+		if r ~= true then return r end
+		if not w.UI.ShowDrive("wizard") then return "no setup screen" end
+		local ui = type(w.Driver) == "table" and w.Driver.ui
+		local s = type(ui) == "table" and type(ui.subs) == "table" and ui.subs.wizard
+		if not (type(s) == "table" and type(s.paint) == "function") then return "no setup screen" end
+		s.choice, s.step = "solo", 2
+		s.paint()
+		return true
+	end })
+screen({ id = "console_crew_short", side = "driver",
+	title = "Ready card: 1 clicker to go",
+	need = gate("the tour's wizard_summoner", function() return haveTour("wizard_summoner") end),
+	run = function(w)
+		local r = runOf("wizard_summoner")(w)
+		if r ~= true then return r end
+		if w.Drive and w.Drive.Readiness then
+			local orig = w.Drive.CrewHere
+			w.Drive.CrewHere = function() return 2 end
+			w.UI.ShowDrive("console")
+			if w.Driver and w.Driver.RefreshNow then w.Driver.RefreshNow() end
+			w.Drive.CrewHere = orig
+		end
+		return true
+	end })
+screen({ id = "console_crew_empty", side = "driver",
+	title = "Ready card: 2 clickers to go",
+	need = gate("the tour's wizard_summoner", function() return haveTour("wizard_summoner") end),
+	run = function(w)
+		local r = runOf("wizard_summoner")(w)
+		if r ~= true then return r end
+		if w.Drive and w.Drive.Readiness then
+			local orig = w.Drive.CrewHere
+			w.Drive.CrewHere = function() return 1 end
+			w.UI.ShowDrive("console")
+			if w.Driver and w.Driver.RefreshNow then w.Driver.RefreshNow() end
+			w.Drive.CrewHere = orig
+		end
+		return true
 	end })
 screen({ id = "crew_noanswer_long", side = "driver",
 	title = "Your crew: a 12-letter name with \"No answer\" and the Add anyway button",

@@ -6,8 +6,8 @@
 --   W.BADGE_BY_ID, W.ValidBadge, W.RIDE_RANK, W.RIDE_ENDED, W.RIDE_LIMITS, W.CleanName,
 --   W.MacroName, W.Encode, W.Decode, W.NewRideId, W.Faction, W.ChannelIndex, W.OnNetwork,
 --   W.HideChannel, W.ChannelFilter, W.NotFoundName, W.fallback, W.SystemFilter,
---   W.CheckChannel, W.NetKind, W.VerAtLeast,
---   NETK.{DRIVER_TTL,RIDE_TIMEOUT,QUEUE_SILENCE,RESEND_AFTER,BEACON_EVERY,BEACON_JITTER,BEACON_GAP,Q_QUIET,PING_GAP,ACCEPT_WINDOW,BURST,RATE,MAX_QUEUE,MAX_BYTES,MAX_INCOMING,INCOMING_MAX_AGE,RESTORE_MAX_AGE,MAX_PRICE,NOT_FOUND_WINDOW,SEEN_MAX,SEEN_KEEP}
+--   W.CheckChannel, W.NetKind, W.VerAtLeast, W.HourLog (Hours, Yesterday, HeardDriver, HeardAsk, HomeEmpty),
+--   NETK.{DRIVER_TTL,RIDE_TIMEOUT,QUEUE_SILENCE,RESEND_AFTER,BEACON_EVERY,BEACON_JITTER,BEACON_GAP,Q_QUIET,PING_GAP,ACCEPT_WINDOW,BURST,RATE,MAX_QUEUE,MAX_BYTES,MAX_INCOMING,INCOMING_MAX_AGE,RESTORE_MAX_AGE,MAX_PRICE,NOT_FOUND_WINDOW,SEEN_MAX,SEEN_KEEP,HOUR_LOG_DAYS,HOUR_LOG_MAX,HOUR_LOG_QUIET}
 -- Internals: CHANNEL_KINDS, ENDED, KINDS, NETK, NET_HANDLERS, RANK, REASONS, STAGES, STAGE_ALIAS, STATES,
 --   STATE_LIMIT, WHISPER_TOO, addFilters, address, call, clamp, clock, copy, fb,
 --   joinReady, hideChannel, isOurChannel, localInt, myKey, netInt, now, pruneSeen,
@@ -467,6 +467,9 @@ W.fallback = fb -- read by the tests and /wuber status
 NETK.NOT_FOUND_WINDOW = 10 -- "No player named" this soon after our whisper to them is ours
 NETK.SEEN_MAX = 60          -- drivers kept in W.db.seenDrivers (was 30)
 NETK.SEEN_KEEP = 14 * 86400 -- ... for this long after they were last heard (time())
+NETK.HOUR_LOG_DAYS = 35     -- days kept in W.db.hourLog
+NETK.HOUR_LOG_MAX = 35 * 24 -- hard cap on buckets in W.db.hourLog
+NETK.HOUR_LOG_QUIET = 600   -- 10 min without an open driver = "found nobody"
 
 -- The rider's saved list of drivers heard lately: W.db.seenDrivers[key] = { name, addr, at = time() }.
 local function seenList()
@@ -511,6 +514,129 @@ local function rememberSeen(key, name, addr, ruleset, unlisted, place)
 	list[key] = s
 	if isNew then pruneSeen() end
 end
+
+---------------------------------------------------------------------------
+-- Hour log (2.6.2, M03): counts only, never names/keys/places, 35 days max
+---------------------------------------------------------------------------
+local lastOpenDriverAt, seenHourKey, seenInHour = nil, nil, nil
+
+local function keyDayHour(k)
+	if type(k) ~= "string" then return nil end
+	local y, m, d, h = k:match("^(%d%d%d%d)(%d%d)(%d%d)(%d%d)$")
+	if not y then return nil end
+	y, m, d, h = tonumber(y), tonumber(m), tonumber(d), tonumber(h)
+	if not (y and m and d and h) or h < 0 or h > 23 then return nil end
+	local noon = type(time) == "function" and call(time, { year = y, month = m, day = d, hour = 12 }) or nil
+	if type(noon) ~= "number" then return nil end
+	return math.floor(noon / 86400), h
+end
+
+local function pruneHourLog(keepMax)
+	local d0 = W.db or W.InitDB()
+	if type(d0.hourLog) ~= "table" then d0.hourLog = {} end
+	local list = d0.hourLog
+	local stamp = num(call(time)) or 0
+	local todayDay = W.DayInfo and W.DayInfo(stamp) or math.floor(stamp / 86400)
+	local cap, keys = keepMax or NETK.HOUR_LOG_MAX, {}
+	for k, v in pairs(list) do
+		local dayNum = type(v) == "table" and keyDayHour(k) or nil
+		if not dayNum or todayDay - dayNum >= NETK.HOUR_LOG_DAYS or dayNum > todayDay + 1 then
+			list[k] = nil
+		else
+			keys[#keys + 1] = k
+		end
+	end
+	if #keys > cap then
+		table.sort(keys)
+		for i = 1, #keys - cap do list[keys[i]] = nil end
+	end
+	return list
+end
+
+local function hourBucket()
+	local stamp = num(call(time)) or 0
+	if type(date) ~= "function" then return nil end
+	local ok, t = pcall(date, "*t", stamp)
+	if not (ok and type(t) == "table" and t.year) then return nil end
+	local hk = string.format("%04d%02d%02d%02d", t.year, t.month, t.day, t.hour)
+	local d0 = W.db or W.InitDB()
+	if type(d0.hourLog) ~= "table" then d0.hourLog = {} end
+	local list = d0.hourLog
+	local b = list[hk]
+	if type(b) == "table" then return b, hk end
+	local n = 0
+	for _ in pairs(list) do n = n + 1 end
+	if n >= NETK.HOUR_LOG_MAX then pruneHourLog(NETK.HOUR_LOG_MAX - 1) end
+	b = { drivers = 0, asks = 0, nobody = 0, empty = 0 }
+	list[hk] = b
+	return b, hk
+end
+
+W.HourLog = {
+	HeardDriver = function(driverKey)
+		if type(driverKey) ~= "string" or driverKey == "" then return end
+		lastOpenDriverAt = now()
+		local b, hk = hourBucket()
+		if not b then return end
+		if seenHourKey ~= hk or not seenInHour then seenHourKey, seenInHour = hk, {} end
+		if not seenInHour[driverKey] then
+			seenInHour[driverKey] = true
+			b.drivers = (num(b.drivers) or 0) + 1
+		end
+	end,
+	HeardAsk = function()
+		local b = hourBucket()
+		if not b then return end
+		b.asks = (num(b.asks) or 0) + 1
+		if lastOpenDriverAt == nil or (now() - lastOpenDriverAt > NETK.HOUR_LOG_QUIET) then
+			b.nobody = (num(b.nobody) or 0) + 1
+		end
+	end,
+	HomeEmpty = function()
+		local b = hourBucket()
+		if b then b.empty = 1 end
+	end,
+	Hours = function(days)
+		local n = clamp(num(days) or NETK.HOUR_LOG_DAYS, 0, NETK.HOUR_LOG_DAYS)
+		local out = {}
+		for h = 0, 23 do out[h] = { drivers = 0, asks = 0, nobody = 0, empty = 0 } end
+		local list = W.db and W.db.hourLog
+		if n <= 0 or type(list) ~= "table" then return out end
+		local stamp = num(call(time)) or 0
+		local todayDay = W.DayInfo and W.DayInfo(stamp) or math.floor(stamp / 86400)
+		for k, b in pairs(list) do
+			local dayNum, h = keyDayHour(k)
+			if dayNum and h and type(b) == "table" and todayDay - dayNum >= 0 and todayDay - dayNum < n then
+				local o = out[h]
+				o.drivers = o.drivers + (num(b.drivers) or 0)
+				o.asks = o.asks + (num(b.asks) or 0)
+				o.nobody = o.nobody + (num(b.nobody) or 0)
+				o.empty = o.empty + (num(b.empty) or 0)
+			end
+		end
+		return out
+	end,
+	Yesterday = function()
+		local out = { drivers = 0, asks = 0, nobody = 0, empty = 0 }
+		local list = W.db and W.db.hourLog
+		if type(list) ~= "table" then return out end
+		local stamp = num(call(time)) or 0
+		local yDay = (W.DayInfo and W.DayInfo(stamp) or math.floor(stamp / 86400)) - 1
+		for k, b in pairs(list) do
+			if keyDayHour(k) == yDay and type(b) == "table" then
+				out.drivers = out.drivers + (num(b.drivers) or 0)
+				out.asks = out.asks + (num(b.asks) or 0)
+				out.nobody = out.nobody + (num(b.nobody) or 0)
+				out.empty = out.empty + (num(b.empty) or 0)
+			end
+		end
+		return out
+	end,
+}
+
+W.OnLogin(function()
+	if W.db and type(W.db.hourLog) == "table" then pruneHourLog() end
+end)
 
 -- Whether we whispered this key in the last few seconds (an addon whisper of ours).
 local function whisperedRecently(key)
@@ -697,6 +823,7 @@ function W.CheckChannel(tryJoin)
 			fb.joinedAt, fb.echoAt = now(), nil
 			W.Fire("NETWORK", true)
 			Mod.onJoined()
+			if W.FindLog then W.FindLog.Channel("joined", W.ChannelIndex()) end
 		end
 		return true
 	end
@@ -705,6 +832,7 @@ function W.CheckChannel(tryJoin)
 		W.net.joined = false
 		fb.joinedAt = nil
 		W.Fire("NETWORK", false)
+		if W.FindLog then W.FindLog.Channel("left") end
 	end
 	-- after two failed joins (10 channels already?) ask only once a minute: a refused join
 	-- may print a line in chat each time
@@ -719,6 +847,7 @@ function W.CheckChannel(tryJoin)
 				return
 			end
 			W.net.joinFails = (W.net.joinFails or 0) + 1
+			if W.FindLog then W.FindLog.Channel("join_failed", W.net.locked and "password" or "failed") end
 			if W.net.joinFails >= 2 and not W.net.warned then
 				W.net.warned = true
 				if W.net.locked then

@@ -39,6 +39,12 @@ local PROBES = {
 		get = function(W) return W.db.autoAccept ~= false end },
 	{ key = "autoLeave", sec = "riding", adv = true, kind = "toggle",
 		get = function(W) return W.db.autoLeave ~= false end },
+	{ key = "thankWhisper", sec = "riding", adv = true, kind = "toggle",
+		get = function(W) return W.db.thankWhisper ~= false end },
+	{ key = "thankText", sec = "riding", adv = true, kind = "field", alt = "Cheers, {driver}!",
+		get = function(W) return W.db.thankText or "" end },
+	{ key = "thankReset", sec = "riding", adv = true, kind = "button",
+		skip = "action button: resets thank-you message to default" },
 	{ key = "timeValue", sec = "riding", adv = true, kind = "slider", alt = 250000,
 		get = function(W) return W.db.timeValue or 100000 end,
 		shown = function(ctl) return ctl.value end,
@@ -94,6 +100,12 @@ local PROBES = {
 		get = function(W) return W.Drive.opts().autoPause ~= false end },
 	{ key = "drive.clickersOffline", sec = "driving", adv = true, kind = "toggle",
 		get = function(W) return W.Drive.Opt("clickersOffline") == true end },
+	{ key = "drive.crewOnCall", sec = "driving", adv = true, kind = "toggle",
+		prep = function(W)
+			W.Drive.char().crew = { { name = "Bea", role = "lock", app = false }, { name = "Cal", role = "lock", app = false } }
+			W.Fire("DRIVE_CREW")
+		end,
+		get = function(W) return W.Drive.Opt("crewOnCall") == true end },
 	{ key = "drive.allowScrollHop", sec = "driving", adv = true, kind = "toggle",
 		get = function(W) return W.Drive.Opt("allowScrollHop") == true end },
 	{ key = "drive.scrollHopFee", sec = "driving", adv = true, kind = "field", alt = "1g",
@@ -179,6 +191,8 @@ local PROBES = {
 	-- Sound and effects (Simple)
 	{ key = "sound", sec = "sound", adv = false, kind = "toggle",
 		get = function(W) return W.db.sound ~= false end },
+	{ key = "driverSounds", sec = "sound", adv = false, kind = "segmented", alt = "fares",
+		get = function(W) return W.db.driverSounds or "all" end },
 	{ key = "fx", sec = "sound", adv = false, kind = "segmented", alt = "light",
 		get = function(W) return W.db.fx or "full" end },
 	{ key = "reduceMotion", sec = "sound", adv = false, kind = "toggle",

@@ -6,7 +6,7 @@
 --   DR.NeverRider, DR.WuberLine, DR.Classify, DR.Wanted, DR.ResetRide, DR.Lead, DR.Request, DR.Invite,
 --   DR.ClickInvites (r30: whisper invites off, a queued rider's row click invites when the timer would),
 --   DR.SetPriority, DR.MarkPaid, DR.NotRider, DR.Market, DR.PublicLine, DR.Busy, DR.LeaderOf,
---   DR.CanInvite, DR.LeadTarget, DR.HandLead, DR.LeadFix, DR.PumpInvites, DR.owing, DR.OWING_GRACE, DR.recentLeft, DR.LEFT_KEEP (riders who left in the last 120 s: a late PAID still counts),
+--   DR.CanInvite, DR.LeadTarget, DR.HandLead, DR.LeadFix, DR.NextWaiting, DR.PumpInvites, DR.owing, DR.OWING_GRACE, DR.recentLeft, DR.LEFT_KEEP (riders who left in the last 120 s: a late PAID still counts),
 --   DR.leftEarly, DR.LEFT_EARLY_KEEP (riders who left or declined before the summon: a Block row for 30 minutes),
 --   DR.DecidesNonPayer, DR.OwingTick, DR.SyncRoster, DR.LockPrice, DR.AppDeal, DR.OFFER_GAP, DR.offerRefused, DR.Apply, DR.QueueTick,
 --   DR.PLACE_SETTLE, DR.MOVED_TTL, DR.moved, DR.ServedPlaces, DR.PlaceOK, DR.PlaceStale, DR.PlaceSweep,
@@ -21,7 +21,7 @@
 --   Drive.Log (DR.CountRide: the lifetime count of a fare paid just after the rider left)
 -- Events: listens On CHAT_MSG_WHISPER, On CHAT_MSG_CHANNEL, On CHAT_MSG_SAY, On CHAT_MSG_YELL, On
 --   CHAT_MSG_SYSTEM, On GROUP_ROSTER_UPDATE, On GROUP_JOINED, On GROUP_LEFT, On PARTY_LEADER_CHANGED,
---   On PARTY_INVITE_REQUEST; fires DRIVE_MODE, DRIVE_PAID, DRIVE_RAID, DRIVE_REMOVED, DRIVE_STATE,
+--   On PARTY_INVITE_REQUEST; fires DRIVE_MODE, DRIVE_PAID, DRIVE_RAID, DRIVE_REMOVED, DRIVE_REQUEST, DRIVE_STATE,
 --   DRIVE_STATIONS, SETTINGS, DRIVE_RITUAL (2.3.0: name, phase c|h|s|f|t, data, from the CAST, HELP
 --   (field 2: a helper without Wuber), END and GR facts)
 -- Standalone: no
@@ -57,6 +57,10 @@ DR.ignored = DR.ignored or {}
 DR.helpers = DR.helpers or {}
 DR.session = DR.session or { rides = 0, copper = 0 }
 DR.requestFilters = DR.requestFilters or {} -- fn(name, source, msg) -> true to refuse
+local function lastRideFilter(_, source)
+	return source ~= "manual" and DR.LastRide and DR.LastRide()
+end
+table.insert(DR.requestFilters, lastRideFilter)
 
 local RANK = { lead = 1, queued = 2, invited = 3, joined = 4, summoning = 5, waiting = 6, arrived = 7, paid = 8, done = 9 }
 DR.RANK = RANK
@@ -375,7 +379,9 @@ local function multi() return DR.MultiStation and DR.MultiStation() or false end
 -- don't know where we are yet); and the place: the one asked for (elsewhere, unclear: the other one).
 local function askedFor(msg)
 	local list = DR.AskedPlaces and DR.AskedPlaces(msg) or {}
-	if #list == 0 then return "noplace", nil end
+	if #list == 0 then
+		if W.Mod("Drive.Careful").IsWhisperIf(msg) then list = { { name = "Ironforge" } } else return "noplace", nil end
+	end
 	local to = {}
 	for _, p in ipairs(list) do if p.to then to[#to + 1] = p end end
 	if #to > 0 then list = to end
@@ -510,6 +516,7 @@ function DR.Request(name, source, msg)
 			c.forPlace = c.station
 		end
 	end
+	if source ~= "manual" and source ~= "relay" then W.Fire("DRIVE_REQUEST", c) end
 	if DR.units[k] then
 		c.joinedAt = GetTime()
 		DR.SetState(c, "joined")
@@ -900,20 +907,20 @@ function DR.Invite(c)
 	return c
 end
 
+-- Next queued rider who would be invited when there is room (shared with Drive.Plan step 3).
+function DR.NextWaiting()
+	for _, c in ipairs(DR.Sorted()) do
+		if c.state == "queued" and DR.PlaceOK(c) and askOK(c) and not (c.source ~= "manual" and DR.ServeHold and DR.ServeHold(c.key)) then return c end
+	end
+end
+
 function DR.PumpInvites()
 	local opts, now = o(), GetTime()
 	if not DR.on or DR.Role() ~= "driver" then return end
 	if not (open() and opts.autoInvite) or W.IsBlocked("invite") or not DR.IsLeader() then return end
 	local room, converts = inviteRoom(opts, now, true)
 	if not room then return end
-	local pick
-	for _, c in ipairs(DR.Sorted()) do
-		-- never a rider for a place we left; (00:53) nor one who asked for a place we don't serve
-		if c.state == "queued" and DR.PlaceOK(c) and askOK(c) and not (c.source ~= "manual" and DR.ServeHold and DR.ServeHold(c.key)) then
-			pick = c
-			break
-		end
-	end
+	local pick = DR.NextWaiting()
 	if not pick then return end
 	inviteOne(pick, now, converts)
 end
@@ -1563,6 +1570,18 @@ function DR.Apply(kind, from, a, b, c3, d, e, f, g, h, i, j, k)
 				DR.Changed()
 			end
 		end
+		local function relayRequest(isPort)
+			DR.relayStation = c3
+			local made = DR.Request(a, "relay")
+			DR.relayStation = nil
+			if type(made) == "table" then
+				lockPrice(made, fare)
+				crewDeal(made, fare)
+				if isPort then made.portalAsk = c3 end
+				W.Fire("DRIVE_REQUEST", made)
+			end
+			return made
+		end
 		if DR.IsLeader() then
 			local known = DR.Find(a)
 			if known and known.state ~= "lead" and known.state ~= "done" then
@@ -1583,43 +1602,22 @@ function DR.Apply(kind, from, a, b, c3, d, e, f, g, h, i, j, k)
 			elseif DR.Role() == "driver" then
 				if b == "pub" or b == "port" then
 					local isPort = (b == "port")
-					if isPort and o().autoReply == false then
-						DR.Lead(a, nil, "relay")
-						return
-					end
+					if isPort and o().autoReply == false then DR.Lead(a, nil, "relay") return end
 					if o().autoPublic then
 						local wasBusy = DR.Busy and DR.Busy() or false
-						DR.relayStation = c3
-						local made = DR.Request(a, "relay")
-						DR.relayStation = nil
-						if type(made) == "table" then
-							lockPrice(made, fare)
-							crewDeal(made, fare)
-							if isPort then made.portalAsk = c3 end
-						end
-						if isPort and DR.TryReply then
-							local inv = (made ~= nil and made.state == "invited")
-							DR.TryReply(a, nil, "portal", inv, not wasBusy, c3)
-						end
+						local made = relayRequest(isPort)
+						if isPort and DR.TryReply then DR.TryReply(a, nil, "portal", made ~= nil and made.state == "invited", not wasBusy, c3) end
 					else
 						local l = DR.Lead(a, nil, "relay")
 						if l and isPort then l.portalAsk = c3 end
-						if isPort and DR.TryReply then
-							DR.TryReply(a, nil, "portal", false, false, c3)
-						end
+						if isPort and DR.TryReply then DR.TryReply(a, nil, "portal", false, false, c3) end
 					end
 				else
-					DR.relayStation = c3 -- routed by the window that heard them
-					local made = DR.Request(a, "relay")
-					DR.relayStation = nil
-					if type(made) == "table" then lockPrice(made, fare) crewDeal(made, fare) end
+					relayRequest(false) -- routed by the window that heard them
 				end
 			end
 		elseif DR.IsLeaderKey(from) or (b == nil and DR.Find(a)) then
-			if b == nil then
-				station(DR.Find(a))
-				return
-			end
+			if b == nil then station(DR.Find(a)) return end
 			-- the leader's list: queued (or invited) in this window too
 			local k = W.Key(a)
 			if not k or DR.NeverRider(k) or DR.db.blocklist[k] or DR.units[k] then return end
@@ -1930,6 +1928,7 @@ function DR.QueueTick(now)
 		end
 	end
 	if DR.AutoPauseCheck then DR.AutoPauseCheck() end -- (driver auto pause) a flight has no event of its own at landing
+	if DR.CheckLastRide then DR.CheckLastRide() end
 	DR.PlaceSweep()
 	for key, c in pairs(DR.customers) do
 		local unit = DR.units[key]

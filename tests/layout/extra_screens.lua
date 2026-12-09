@@ -582,6 +582,50 @@ function X.install(L, W)
 					return rowCheck(w, s.people and s.people.list, "setup")
 				end }
 			added[#added + 1] = "wizard_noanswer_long"
+			L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = { id = "wizard_find_two_clickers", side = "driver", video = true,
+				title = "Setup step 2: Just me opens Find two clickers",
+				run = function(w)
+					local r = wizBase.run(w)
+					if r ~= true then return r end
+					if not w.UI.ShowDrive("wizard") then return "no setup screen" end
+					local ui = type(w.Driver) == "table" and w.Driver.ui
+					local s = type(ui) == "table" and type(ui.subs) == "table" and ui.subs.wizard
+					if not (type(s) == "table" and type(s.paint) == "function") then return "no setup screen" end
+					s.choice, s.step = "solo", 2
+					s.paint()
+					return true
+				end }
+			added[#added + 1] = "wizard_find_two_clickers"
+			L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = { id = "console_crew_short", side = "driver", video = true,
+				title = "Ready card: 1 clicker to go",
+				run = function(w)
+					local r = wizBase.run(w)
+					if r ~= true then return r end
+					if w.Drive and w.Drive.Readiness then
+						local orig = w.Drive.CrewHere
+						w.Drive.CrewHere = function() return 2 end
+						w.UI.ShowDrive("console")
+						if w.Driver and w.Driver.RefreshNow then w.Driver.RefreshNow() end
+						w.Drive.CrewHere = orig
+					end
+					return true
+				end }
+			added[#added + 1] = "console_crew_short"
+			L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = { id = "console_crew_empty", side = "driver", video = true,
+				title = "Ready card: 2 clickers to go",
+				run = function(w)
+					local r = wizBase.run(w)
+					if r ~= true then return r end
+					if w.Drive and w.Drive.Readiness then
+						local orig = w.Drive.CrewHere
+						w.Drive.CrewHere = function() return 1 end
+						w.UI.ShowDrive("console")
+						if w.Driver and w.Driver.RefreshNow then w.Driver.RefreshNow() end
+						w.Drive.CrewHere = orig
+					end
+					return true
+				end }
+			added[#added + 1] = "console_crew_empty"
 			L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = { id = "crew_noanswer_long", side = "driver", video = true,
 				title = "Your crew: a 12-letter name with \"No answer\" and the Add anyway button",
 				run = function(w)
@@ -858,6 +902,28 @@ function X.install(L, W)
 			if okx and type(C4) == "table" and C4.install then
 				local oki, ids = pcall(C4.install, L, W)
 				if oki and type(ids) == "table" then for _, id in ipairs(ids) do added[#added + 1] = id end end
+			end
+		end
+	end
+	do
+		local base
+		for _, s in ipairs(L.PHOTO_SCREENS) do if s.id == "console_open" then base = s end end
+		if base and type(base.run) == "function" then
+			for _, count in ipairs({ 1, 2 }) do
+				local id = count == 1 and "console_last_ride_one" or "console_last_ride"
+				L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = { id = id, side = "driver", unfold = true,
+					title = "Driver console: Last ride status strip (" .. count .. " to go)",
+					run = function(w)
+						local dr = w.Drive
+						if type(dr) ~= "table" then return "no W.Drive" end
+						shotStub(dr, "LastRide", function() return true end)
+						shotStub(dr, "UnfinishedCount", function() return count end)
+						local r = base.run(w)
+						if r ~= true then return r end
+						if w.Driver and w.Driver.RefreshNow then w.Driver.RefreshNow() end
+						return true
+					end }
+				added[#added + 1] = id
 			end
 		end
 	end
@@ -1139,6 +1205,19 @@ function X.install(L, W)
 		local src = debug and debug.getinfo and debug.getinfo(1, "S").source or ""
 		local dir = src:match("^@(.*)[/\\]")
 		local ch = dir and loadfile(dir .. "/heard_screens.lua")
+		if ch then
+			local okx, R = pcall(ch)
+			if okx and type(R) == "table" and R.install then
+				local oki, ids = pcall(R.install, L, W)
+				if oki and type(ids) == "table" then for _, id in ipairs(ids) do added[#added + 1] = id end end
+			end
+		end
+	end
+	-- (2.6.2 step 07) automatic-pause title at heading size: tests/layout/pause_title_screens.lua
+	do
+		local src = debug and debug.getinfo and debug.getinfo(1, "S").source or ""
+		local dir = src:match("^@(.*)[/\\]")
+		local ch = dir and loadfile(dir .. "/pause_title_screens.lua")
 		if ch then
 			local okx, R = pcall(ch)
 			if okx and type(R) == "table" and R.install then

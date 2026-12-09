@@ -66,10 +66,11 @@ local function idlePlan(plan)
 	elseif autoLine and queued then
 		plan.color = "wait"
 		plan.title = autoLine
+		plan.titleSize = "heading"
 		plan.sub = crewLine or W.Lf("%s waiting: nobody new is invited until you are back", count("queued"))
 	elseif queued and paused then
 		plan.color = "wait"
-		plan.title = W.Lf("Paused - %s waiting", count("queued"))
+		plan.title = W.Lf("Paused · %s waiting", count("queued"))
 		plan.sub = W.L["nobody new is invited: tap Resume"]
 	elseif queued then
 		plan.title = W.Lf("%s is in the queue", short(queued.name))
@@ -80,6 +81,7 @@ local function idlePlan(plan)
 	elseif autoLine and not paused then
 		plan.color = "wait"
 		plan.title = autoLine
+		plan.titleSize = "heading"
 		plan.sub = crewLine or W.L["nobody new is invited until you are back"]
 	elseif paused then
 		plan.color = "wait"
@@ -103,8 +105,8 @@ local function idlePlan(plan)
 			return plan
 		end
 		local dest = call("Dest") or ""
-		plan.title = W.L["Open - waiting for riders"]
-		plan.sub = W.Lf("%s to %s - whisper word: %s", money(tonumber(W.Char().price) or W.MIN_PRICE), tostring(dest), DR.Keyword and DR.Keyword() or "summon")
+		plan.title = W.L["Open · waiting for riders"]
+		plan.sub = W.Lf("%s to %s · whisper word: %s", money(tonumber(W.Char().price) or W.MIN_PRICE), tostring(dest), DR.Keyword and DR.Keyword() or "summon")
 		-- (2.5.1) "Keep driving with clickers offline": whom to log in before a rider can be summoned
 		plan.sub = call("CrewParkedLine") or plan.sub
 	end
@@ -433,7 +435,7 @@ local function raidTitle(plan)
 		plan.color = "go"
 		plan.title = W.Lf("Summon %s", short(plan.summon.name))
 		plan.sub = (plan.clickLine and W.L["click: calls the clickers, targets and casts"] or W.L["click: targets and casts"])
-			.. (also and ("; " .. also) or "") .. (plan.shards and ("  -  " .. W.Lf("%s shards", plan.shards)) or "")
+			.. (also and ("; " .. also) or "") .. (plan.shards and (" · " .. W.Lf("%s shards", plan.shards)) or "")
 	elseif also then
 		plan.color, plan.title, plan.sub = "go", also, "click"
 	elseif plan.raidHold then
@@ -447,7 +449,7 @@ local function raidTitle(plan)
 		plan.title = W.L["CLICK THE PORTAL"]
 		plan.sub = W.Lf("right-click the portal (%s summons %s)", tostring((DR.ShortOf and DR.ShortOf(busyCaster)) or W.L["a Warlock"]), short(busyName))
 	elseif call("IsPaused") == true then
-		plan.color, plan.title, plan.sub = "wait", W.Lf("Paused - %s waiting", n), W.L["nobody is summoned: tap Resume"]
+		plan.color, plan.title, plan.sub = "wait", W.Lf("Paused · %s waiting", n), W.L["nobody is summoned: tap Resume"]
 	elseif W.IsWarlock() and opts().needShards ~= false and (call("Shards") == 0 or plan.simDry) then
 		plan.color, plan.title, plan.sub = "wait", W.L["No Soul Shards on this Warlock"], W.L["the other summoners take the raiders"]
 		if plan.simDry then plan.sub = W.Lf("%s isn't in test mode: a real summon needs Soul Shards", short(plan.simDry.name)) end
@@ -511,7 +513,7 @@ local function title(plan)
 		elseif plan.greets then head = W.L["click: tells the price, targets and casts"]
 		elseif enter then head = W.L["click: targets and casts, then Enter sends the price"]
 		else head = W.L["click: targets and casts"] end
-		plan.sub = head .. (also and ("; " .. also) or "") .. (plan.shards and ("  -  " .. W.Lf("%s shards", plan.shards)) or "")
+		plan.sub = head .. (also and ("; " .. also) or "") .. (plan.shards and (" · " .. W.Lf("%s shards", plan.shards)) or "")
 	elseif also then
 		plan.color = "go"
 		plan.title = also
@@ -556,10 +558,10 @@ function DR.Plan()
 	local raid = mode() == "raid"
 	if not call("IsOpen") then
 		plan.color, plan.title = "off", raid and W.L["Raid summons stopped"] or W.L["Closed"]
-		plan.sub = raid and W.L["tap Start in Wuber's Drive tab"] or W.L["tap Open in Wuber's Drive tab"]
-		plan.here = raid and W.L["Tap Start below to begin raid summons"] or W.L["Tap Open below to start taking riders"]
+		plan.sub = raid and W.L["click Start in Wuber's Drive tab"] or W.L["click Open in Wuber's Drive tab"]
+		plan.here = raid and W.L["Click Start below to begin raid summons"] or W.L["Click Open below to start taking riders"]
 		-- floating with its console right under it: the pill is below
-		plan.below = raid and W.L["tap Start below"] or W.L["tap Open below"]
+		plan.below = raid and W.L["click Start below"] or W.L["click Open below"]
 		-- (2.4.8) Open is refused until the crew is in the group: say why and what to do
 		if not raid and call("IsCaptain") ~= false and call("CrewStops") == true then
 			plan.sub, plan.here, plan.below = DR.CREW_LINE, DR.CREW_LINE, DR.CREW_LINE
@@ -642,20 +644,14 @@ function DR.Plan()
 		says[#says + 1] = W.Lf("puts %s for %s into the chat box", SAY[pending[1].kind] or pending[1].kind, short(pending[1].c.name))
 	end
 
-	-- 3. riders who are done leave the group (the leader's window)
-	local t = now()
-	if opts().kickAfter ~= false and W.InGroup() and isLeader() then
-		local kicks = 0
-		for _, c in ipairs(sorted()) do
-			local over = c.state == "done" or (c.state == "paid" and (thanking[c.key] or t - (c.paidAt or c.at or t) > 60))
-			if over and kicks < 2 and units()[c.key] and (c.kicks or 0) < 3 and t - (c.kickedAt or -100) >= 8 then
-				if add({ "/uninvite " .. c.name }) then
-					marks[#marks + 1] = { kind = "kick", c = c }
-					doing[#doing + 1] = W.Lf("Remove %s", short(c.name))
-					says[#says + 1] = W.Lf("takes %s out of the group", short(c.name))
-					kicks = kicks + 1
-				end
-			end
+	-- 3. riders who are done leave the group only when the group is full and another rider is waiting
+	local finish = call("FinishedInGroup")
+	if type(finish) == "table" and finish[1] and (tonumber(call("GroupSize")) or 0) + count("invited") >= (tonumber(call("MaxGroup")) or 5) and call("NextWaiting") then
+		local c = finish[1]
+		if add({ "/uninvite " .. c.name }) then
+			marks[#marks + 1] = { kind = "kick", c = c }
+			doing[#doing + 1] = W.Lf("Make room: %s", short(c.name))
+			says[#says + 1] = W.Lf("takes %s out of the group to make room", short(c.name))
 		end
 	end
 

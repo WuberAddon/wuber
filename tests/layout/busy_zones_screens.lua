@@ -10,8 +10,8 @@
 local X = {}
 
 X.SHOTS = {
-	demand = { riders = 4, zones = { { zone = "Orgrimmar", riders = 2 }, { zone = "The Barrens", riders = 1 } } },
-	pvp = { riders = 1, zones = {} },
+	demand = { riders = 5, asking = 3, checking = 2, zones = { { zone = "Orgrimmar", riders = 2 }, { zone = "The Barrens", riders = 1 } } },
+	pvp = { riders = 2, asking = 1, checking = 1, zones = {} },
 }
 
 function X.install(L, W)
@@ -38,12 +38,20 @@ function X.install(L, W)
 				if type(bz) ~= "table" then return r end
 				-- (outside a photo tour, as in the button suite's world, there is no shot stub: the shot stays as the lab made it)
 				if shotStub(bz, "Summary", function() return demo end) == false then return r end
+				if type(w.Drive) == "table" and type(w.Drive.Sorted) == "function" then
+					shotStub(w.Drive, "Sorted", function() return {} end)
+				end
 				local d = w.Driver
 				if type(d.RefreshNow) == "function" then d.RefreshNow() elseif type(d.Refresh) == "function" then d.Refresh(true) end
 				local v = type(d.ui) == "table" and d.ui.console
 				local line = type(v) == "table" and v.busy
 				if not (line and line:IsShown()) then return "the console shows no busy-zone line" end
-				local want = w.Plural(demo.riders, "%d rider looking for a ride", "%d riders looking for a ride")
+				local want
+				if demo.asking > 0 then
+					want = w.Plural(demo.asking, "%d rider asked for a summon in the last 10 minutes", "%d riders asked for a summon in the last 10 minutes")
+				else
+					want = w.Plural(demo.checking, "%d Wuber player checked for drivers", "%d Wuber players checked for drivers")
+				end
 				if line.text:GetText() ~= want then return "the busy-zone line reads: " .. tostring(line.text:GetText()) end
 				local top = demo.zones[1]
 				if top then

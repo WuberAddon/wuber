@@ -63,7 +63,7 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 		-- (names to ask, never shown). Everything else here is dropped: no D or X counted, no contact, no K back, no
 		-- channel mark, nothing printed. Old Wuber drops both, as it drops anything over these chats.
 		if (kind == "Q" or kind == "K") and db().groupShare ~= false then
-			if kind == "Q" then heardWhisperPing(addr, key, true) else heardGossip(key, f) end
+			if kind == "Q" then heardWhisperPing(addr, key, true) else heardGossip(key, f, true, chan == "GUILD" and "guild" or "group") end
 		end
 		return
 	end
@@ -97,6 +97,7 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 		if W.EmblemHeard then W.Safe("emblem", W.EmblemHeard, key, f[2]) end
 		-- 2.6.0: a rider asking for a driver (Net.BusyZones: the Drive page's busy-zone line; a Q names no place)
 		if W.BusyZones then W.Safe("busy zones", W.BusyZones.Heard, key) end
+		if W.HourLog then W.Safe("hour log", W.HourLog.HeardAsk) end
 		if chan == "CHANNEL" then
 			heardPing(viaComm)
 		else

@@ -16,17 +16,20 @@ local META = {
 		{ key = "drive.regularsOff", label = "Regulars: percent off", sec = "driving", adv = true },
 		{ key = "drive.autoPause", label = "Pause driving when I am away, in an instance or on a flight", sec = "driving", adv = true },
 		{ key = "drive.clickersOffline", label = "Keep driving with clickers offline", sec = "driving", adv = true }, -- (2.5.1) off by default
+		{ key = "drive.crewOnCall", label = "Open with my crew on call", sec = "driving", adv = true }, -- (2.6.2) off by default, needs 2 saved crew
 		{ key = "drive.lineTest", label = "What would this line do?", sec = "driving", adv = true },
 		{ key = "drive.lineTestSource", label = "What would this line do?", sec = "driving", adv = true },
 		{ key = "drive.answerPortals", label = "Also answer portal requests", sec = "driving", adv = true },
 		-- Action buttons & info rows in Rows.lua / Panel.lua (previously skipped in reload-only gate)
 		{ key = "coach", label = "Login tips", sec = "riding", adv = false },
 		{ key = "hidden", label = "Hidden drivers", sec = "riding", adv = false },
+		{ key = "thankReset", label = "Thank-you message", sec = "riding", adv = true },
 		{ key = "_info:sending", label = "What Wuber sends", sec = "riding", adv = true, infoOnly = true },
 		{ key = "drive.fit", label = "Big button size", sec = "driving", adv = true },
 		{ key = "drive.resetPos", label = "Lock the big button", sec = "driving", adv = true },
 		{ key = "drive.bellForget", label = "Alert character", sec = "driving", adv = true },
 		{ key = "nameplates", label = "Turn on friendly nameplates", sec = "sound", adv = false },
+		{ key = "driverSounds", label = "Driver sounds", sec = "sound", adv = false },
 		{ key = "resetPos", label = "Window size", sec = "window", adv = false },
 		{ key = "check", label = "Check my game", sec = "window", adv = false },
 		{ key = "foldReset", label = "Wide pages", sec = "window", adv = true },
@@ -416,6 +419,40 @@ test("probes2 b20 Settings Driving: drive.clickersOffline is off by default and 
 end)
 
 ---------------------------------------------------------------------------
+-- 5b2. Driving (Advanced): drive.crewOnCall (2.6.2, off by default, needs 2 saved crew)
+---------------------------------------------------------------------------
+
+test("probes2 b20 Settings Driving: drive.crewOnCall is disabled without crew and toggles with two saved crew", function()
+	local ctx = Lib.newWorld()
+	local w, c, W = ctx.w, ctx.c, ctx.W
+	local st = openSection(ctx, "driving", true)
+	local ctl = st.controls["drive.crewOnCall"]
+	ok(ctl ~= nil, "Open with my crew on call: its switch")
+	if not ctl then return end
+	eq(ctl.disabled, true, "disabled without two saved crew")
+	local ch = W.Drive.char()
+	ch.crew = { { name = "Bea", role = "lock", app = false }, { name = "Cal", role = "lock", app = false } }
+	W.Fire("DRIVE_CREW")
+	eq(ctl.disabled, false, "enabled with two saved crew")
+	c:scrollIntoView(ctl)
+	w:advance(0.2)
+	assertTopmost(c, ctl, "Open with my crew on call switch")
+	eq(ctl.on, false, "drive.crewOnCall starts off")
+	eq(W.Drive.Opt("crewOnCall"), false, "the setting starts off")
+
+	c:clickOn(ctl)
+	w:advance(0.5)
+	eq(ctl.on, true, "drive.crewOnCall toggled on")
+	eq(W.Drive.Opt("crewOnCall"), true, "the click turned the setting on")
+
+	c:clickOn(ctl)
+	w:advance(0.5)
+	eq(ctl.on, false, "drive.crewOnCall toggled back off")
+	eq(W.Drive.Opt("crewOnCall"), false, "a second click turned it off")
+	eq(#w.errors, ctx.errors0, "no Lua errors")
+end)
+
+---------------------------------------------------------------------------
 -- 5c. Riding (Simple): favOnline (2.6.0, the favourite driver online toast, on by default)
 ---------------------------------------------------------------------------
 
@@ -550,7 +587,7 @@ test("probes2 b20 Settings Driving: answerPortals dims when autoReply off and wh
 	w:chatFrom("Cal Mageasker", "LF mage portal to Undercity pls", "CHANNEL", "Trade")
 	w:advance(1.5)
 	eq(#w.whispers, w0 + 1, "portal ask gets 1 whisper when answerPortals is on")
-	ok(w.whispers[#w.whispers].text:find("Want a summon to Undercity", 1, true) ~= nil, "uses normal summon whisper")
+	ok(w.whispers[#w.whispers].text:find("I'm in Undercity", 1, true) ~= nil, "uses normal summon whisper")
 	eq(#w.errors, ctx.errors0, "no Lua errors")
 end)
 
@@ -585,9 +622,36 @@ test("probes2 b20 Settings Actions: Simple and Advanced action buttons and unfol
 	ok(W.UI.state.coaching == true or W.db.coach == false, "clicking Replay triggered coach replay")
 	W.UI.EndCoach()
 
-	-- Sound (Simple): Turn on friendly nameplates pill when CVar is 0
+	-- Riding (Advanced): Thank-you message field and Reset button
+	st = openSection(ctx, "riding", true)
+	local thankCtl = st.controls.thankText
+	local thankReset = st.controls.thankReset
+	ok(thankCtl ~= nil and thankCtl.edit ~= nil, "thankText control exists in Advanced Riding")
+	ok(thankReset ~= nil, "thankReset control exists in Advanced Riding")
+	commitEdit(c, w, thankCtl.edit, "Cheers, {driver}!", "Thank-you message edit box")
+	eq(W.db.thankText, "Cheers, {driver}!", "editing Thank-you message saved custom text")
+	c:scrollIntoView(thankReset)
+	w:advance(0.2)
+	clearOfTop(c, w, st, thankReset)
+	assertTopmost(c, thankReset, "Thank-you message Reset button")
+	c:clickOn(thankReset)
+	w:advance(0.4)
+	eq(W.db.thankText, "Thank you, {driver}! o/", "clicking Thank-you Reset restored default message")
+
+	-- Sound (Simple): Driver sounds segmented control and Turn on friendly nameplates pill when CVar is 0
 	c.env.C_CVar.SetCVar("nameplateShowFriends", "0")
 	st = openSection(ctx, "sound", false)
+	local dsCtl = st.controls.driverSounds
+	c:scrollIntoView(dsCtl.buttons[2])
+	w:advance(0.2)
+	assertTopmost(c, dsCtl.buttons[2], "Driver sounds Fares only button")
+	c:clickOn(dsCtl.buttons[2])
+	w:advance(0.2)
+	eq(W.db.driverSounds, "fares", "clicking Driver sounds Fares only updated db")
+	assertTopmost(c, dsCtl.buttons[1], "Driver sounds All button")
+	c:clickOn(dsCtl.buttons[1])
+	w:advance(0.2)
+	eq(W.db.driverSounds, "all", "clicking Driver sounds All restored db")
 	local platesBtn = st.controls.nameplates
 	c:scrollIntoView(platesBtn)
 	w:advance(0.2)

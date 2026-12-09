@@ -8,7 +8,7 @@
 -- Internals: (none)
 -- Uses: UI.Driver.Screens
 -- Later: (none)
--- Events: listens Listen DRIVE_ALERT, Listen DRIVE_BLOCKED, Listen DRIVE_OFFER, Listen DRIVE, Listen
+-- Events: listens Listen DRIVE_ALERT, Listen DRIVE_BLOCKED, Listen DRIVE_OFFER, Listen DRIVE_REQUEST, Listen DRIVE, Listen
 --   DRIVE_PAID, Listen DRIVE_LOG, login, Listen DRIVE, On PLAYER_REGEN_ENABLED; fires -
 -- Standalone: no
 -- Test: tests/ui/driver/mini_test.lua
@@ -208,7 +208,7 @@ function UI.CrewOffer(fromName, service, resume)
 	f:SetAlpha(1)
 	A.FadeIn(f, 0.2)
 	A.Move(f, 0, 30, 0.26)
-	if not resume then W.Sound("found") end
+	if not resume and not (W.db and (W.db.driverSounds == "fares" or W.db.driverSounds == "off")) then W.Sound("found") end
 	local token = (f.token or 0) + 1
 	f.token = token
 	f.service = svc
@@ -285,7 +285,7 @@ local function buildMini()
 		if wasOpen and dr("IsOpen") ~= true then D.DelistOnOffline() end
 	end)
 	T.Tip(f.close, function()
-		if K.RaidMode and K.RaidMode() then return dr("IsOpen") == true and W.L["Stop"] or W.L["Start"] end
+		if K.RaidMode and K.RaidMode() then return dr("IsOpen") == true and W.L["Close"] or W.L["Start"] end
 		return dr("IsOpen") == true and W.L["Close"] or W.LC("button", "Open")
 	end, function()
 		if K.RaidMode and K.RaidMode() then return W.L["Stop or start raid summons. The full console is in Wuber's Drive tab."] end
@@ -307,8 +307,12 @@ local function buildMini()
 	T.Tip(f.main, W.L["Main window"], W.L["Open the full Wuber window on the Drive tab."])
 	f.more = T.Text(f, "caption", "muted", "CENTER", "medium")
 	f.more:SetWidth(284)
+	f.run = T.Text(f, "caption", "gold", "CENTER", "medium")
+	f.run:SetWidth(284)
+	f.run:Hide()
 	-- (2.3) the small fuel gauge between Pause and Close
 	if type(D.FuelGauge) == "function" then f.fuel = D.FuelGauge(f, 24, 16, "caption") end
+	if type(D.BuildOpenHeader) == "function" then f.openHeader = D.BuildOpenHeader(f, 284) end
 	f:Hide()
 	st.mini = f
 	return f
@@ -403,7 +407,7 @@ function D.UpdateMini()
 	local open = dr("IsOpen") == true
 	local canPause = not D.CanPause or D.CanPause()
 	local pauseWord = canPause and (dr("IsPaused") == true and W.L["Resume"] or W.L["Pause"]) or W.L["Warlocks pause"]
-	local closeWord = raid and (open and W.L["Stop"] or W.L["Start"]) or (open and W.L["Close"] or W.LC("button", "Open"))
+	local closeWord = raid and (open and W.L["Close"] or W.L["Start"]) or (open and W.L["Close"] or W.LC("button", "Open"))
 	-- laid out from measured geometry: 8 | pill | gap | gauge | gap | pill | 8, the gauge between the pills
 	if f.fuel and D.PaintFuel then call(D.PaintFuel, f.fuel) end -- (design 1 J) the words first: their width is the gauge's
 	-- (2.6.0) the pills and the console are laid out by the gauge's whole width, the number and its picture (the picture is
@@ -442,6 +446,17 @@ function D.UpdateMini()
 		anchorMini(f)
 	end
 	local y = 8
+	local room = N(f.ay)
+	if f.openHeader and type(D.PaintOpenHeader) == "function" then
+		local shown, hh = D.PaintOpenHeader(f.openHeader, wdt - 16, true)
+		if shown and (not room or y + hh + 4 + FOOT <= room) then
+			f.openHeader:ClearAllPoints()
+			f.openHeader:SetPoint("TOPLEFT", f, "TOPLEFT", 8, -y)
+			y = y + hh + 4
+		elseif shown then
+			f.openHeader:Hide()
+		end
+	end
 	-- (round 31) as many rows as the button's place has room for (B.MiniRows; nil: four)
 	local cap = type(DR.Button) == "table" and type(DR.Button.MiniRows) == "function" and N(call(DR.Button.MiniRows)) or nil
 	local n = math.min(cap or 4, 4, #list)
@@ -450,7 +465,6 @@ function D.UpdateMini()
 	-- row that would pass the room the button's place has (cap rows of 48, or the screen bottom at f.ay) stays
 	-- out ("+N more" says so), keeping the Pause/Close foot on screen
 	local budget = cap and (8 + cap * 48) or nil
-	local room = N(f.ay)
 	for i = 1, 4 do
 		local r = f.rows[i]
 		r:SetWidth(wdt - 16)
@@ -470,7 +484,9 @@ function D.UpdateMini()
 			r:Hide()
 		end
 	end
-	if #list > n and (not room or y + 16 + FOOT <= room) then
+	local run = type(W.FX) == "table" and type(W.FX.FareRun) == "function" and N(W.FX.FareRun()) or 0
+	local runExtra = run >= 2 and 16 or 0
+	if #list > n and (not room or y + 16 + runExtra + FOOT <= room) then
 		f.more:ClearAllPoints()
 		f.more:SetPoint("TOP", f, "TOP", 0, -y)
 		f.more:SetText(W.Lf("+%d more in Wuber's Drive tab", #list - n))
@@ -478,6 +494,16 @@ function D.UpdateMini()
 		y = y + 16
 	else
 		f.more:Hide()
+	end
+	if run >= 2 and (not room or y + 16 + FOOT <= room) then
+		f.run:SetWidth(wdt - 16)
+		f.run:ClearAllPoints()
+		f.run:SetPoint("TOP", f, "TOP", 0, -y)
+		f.run:SetText(W.Lf("Run of %d", run))
+		f.run:Show()
+		y = y + 16
+	else
+		f.run:Hide()
 	end
 	-- closed or stopped, Pause does nothing: hidden (not dimmed), and
 	-- the line is 8 | gauge | gap | Open (or Start) | 8
@@ -554,7 +580,7 @@ W.Listen("DRIVE_ALERT", function(text, kind, data, name)
 		end)
 		if type(t) == "table" then t.tip = W.L["Click to open your driver console."] end
 	end
-	W.Sound("alert")
+	if not (W.db and (W.db.driverSounds == "fares" or W.db.driverSounds == "off")) then W.Sound("alert") end
 	if kind == "portal" and type(UIErrorsFrame) == "table" and type(UIErrorsFrame.AddMessage) == "function" then
 		pcall(UIErrorsFrame.AddMessage, UIErrorsFrame, text, 1, 0.36, 0.48)
 	end
@@ -606,8 +632,51 @@ W.Listen("DRIVE", function()
 	end
 end)
 
-W.Listen("DRIVE_PAID", function()
+local function gph(copper)
+	copper = N(copper) or 0
+	if copper >= 10000 then
+		local g = copper / 10000
+		return W.Locale.Decimal(g >= 10 and tostring(math.floor(g + 0.5)) or (("%.1f"):format(g):gsub("%.0$", ""))) .. "g"
+	end
+	return money(copper)
+end
+
+local function fareToast(name, copper)
+	copper = N(copper) or 0
+	if copper <= 0 then return end
+	local who = short(S(name) or W.L["Rider"])
+	local rides, total = D.Today()
+	local sum = dr("ShiftSummary")
+	local open = type(sum) == "table" and N(sum.open) or 0
+	local shiftTotal = 0
+	if type(sum) == "table" then
+		local sc = (N(sum.copper) or 0) + (N(sum.crewCopper) or 0)
+		local sr = (N(sum.rides) or 0) + (N(sum.crewRides) or 0)
+		shiftTotal = sc
+		if sc > 0 or sr > 0 then
+			total = math.max(total, sc)
+			rides = math.max(rides, sr)
+		end
+	end
+	local rideStr = W.Plural(rides, "%d rider", "%d riders")
+	local text
+	if open >= 1200 and shiftTotal > 0 then
+		local rate = gph(shiftTotal / (open / 3600))
+		text = W.Lf("+%s from %s. Tonight: %s · %s · %s", money(copper), who, money(total), rideStr, W.Lf("%s an hour", rate))
+	else
+		text = W.Lf("+%s from %s. Tonight: %s · %s", money(copper), who, money(total), rideStr)
+	end
+	toast(text, "paid", function()
+		if UI.ShowDrive then UI.ShowDrive("console") end
+	end)
+end
+
+W.Listen("DRIVE_PAID", function(name, copper, tip, cashierKey, mine, how)
 	D.Refresh(true)
+	if mini then mini.dirty = true end
+	if mine and how == "t" and (N(copper) or 0) > 0 then
+		fareToast(name, copper)
+	end
 	local e = st.screens.earnings
 	if e and e.frame:IsShown() and e.update then call(e.update) end
 end)
@@ -616,6 +685,48 @@ W.Listen("DRIVE_LOG", function()
 	local e = st.screens.earnings
 	if e and e.frame:IsShown() and e.update then call(e.update) end
 end)
+
+local lastReqAt
+
+local function requestToast(c)
+	if type(c) ~= "table" then return end
+	if DR.on == false or (DR.Role and DR.Role() ~= "driver") then return end
+	local customers = DR and DR.customers
+	if type(customers) == "table" then
+		for _, other in pairs(customers) do
+			if other ~= c and other.state ~= "lead" and other.state ~= "done" then return end
+		end
+	end
+	local t = now()
+	if lastReqAt and t - lastReqAt < 60 then return end
+	lastReqAt = t
+	local who = short(S(c.name) or W.L["Rider"])
+	local place = S(c.forPlace) or S(c.station)
+	if not place and DR and type(DR.ServedPlaces) == "function" then
+		local sp = DR.ServedPlaces()
+		if type(sp) == "table" then place = S(sp[1]) end
+	end
+	local price = N(c.price) or 0
+	local text
+	if place and price > 0 then
+		text = W.Lf("%s asked for a summon to %s · %s", who, place, money(price))
+	elseif place then
+		text = W.Lf("%s asked for a summon to %s", who, place)
+	elseif price > 0 then
+		text = W.Lf("%s asked for a summon · %s", who, money(price))
+	else
+		text = W.Lf("%s asked for a summon", who)
+	end
+	if not (W.db and (W.db.driverSounds == "fares" or W.db.driverSounds == "off")) then
+		W.Sound("found")
+		if type(FlashClientIcon) == "function" then pcall(FlashClientIcon) end
+	end
+	toast(text, "ask", function()
+		if UI.ShowDrive then UI.ShowDrive("console") end
+	end)
+end
+
+W.Listen("DRIVE_REQUEST", requestToast)
 
 ---------------------------------------------------------------------------
 -- Public

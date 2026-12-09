@@ -1,0 +1,57 @@
+<!--meta {"path":"helper/","title":"Wuber Helper: shared driver list for Windows","description":"Download the optional Wuber Helper app for Windows so your driver list stays fresh every 15 minutes.","crumb":"Wuber Helper","crumbs":[],"schema":[]}-->
+<header class="page-head"><div class="wrap narrow">{{crumbs}}<p class="eyebrow">Windows companion app</p><h1>Wuber Helper</h1><p class="lede">A small open-source Windows app that keeps the shared driver list fresh, so drivers are waiting when you log in.</p><div class="hero-actions"><a class="btn btn-gold" href="https://github.com/WuberAddon/wuber-helper/releases/latest" rel="noopener">Download Wuber Helper</a><a class="btn btn-ghost" href="https://github.com/WuberAddon/wuber-helper" rel="noopener">Source code on GitHub</a></div></div></header>
+<div class="wrap narrow prose">
+<figure><img src="{{root}}assets/img/helper-window.webp" width="960" height="814" alt="The Wuber Helper window showing character checkboxes, list counts and status" style="width:100%;max-width:720px;height:auto;border-radius:8px;border:1px solid #3b3b4f"><figcaption>The Wuber Helper sits in your system tray and updates the shared list every 15 minutes.</figcaption></figure>
+
+<div id="helper-counts" class="callout" hidden></div>
+
+<h2 id="how">How it works</h2>
+<p>When you log in, Wuber only knows the drivers it has heard before. A driver on another layer, or one you have never met, can take minutes to show up. The Helper fixes that by sharing one list of Wuber drivers for your realm.</p>
+<ol>
+<li><strong>It runs quietly on your PC</strong>, in the system tray. It never touches the running game: it only reads and writes files.</li>
+<li><strong>It reads Wuber's saved file</strong> (the game writes it when you log out or type <code>/reload</code>): the characters you ticked, and the drivers your Wuber heard recently.</li>
+<li><strong>Every 15 minutes it shares that</strong> with the Wuber list service, which keeps one list of Wuber drivers per realm and faction, built from everyone running the Helper.</li>
+<li><strong>It downloads the shared list</strong> into a small file in your AddOns folder.</li>
+<li><strong>When you log in or <code>/reload</code>, Wuber reads the list</strong> and asks those drivers directly whether they are open. That works across layers, so open drivers show on your Ride page within seconds, even ones you have never met.</li>
+</ol>
+<p>The more players run the Helper, the more complete your realm's list gets, and the fewer "no drivers online" moments everyone has. Wuber 2.6.2 or newer reads the list.</p>
+
+<h2 id="install">How to install</h2>
+<ol>
+<li>Download the zip from the <a href="https://github.com/WuberAddon/wuber-helper/releases/latest" rel="noopener">latest release</a>.</li>
+<li>Unzip it anywhere and run <code>WuberHelper.exe</code>.</li>
+<li>Windows shows a blue <strong>Windows protected your PC</strong> box. That is because the app is new, not because something is wrong. Click <strong>More info</strong>, then <strong>Run anyway</strong>. You only need to do this once.</li>
+<li>The Helper finds your game. Tick your characters and press <strong>Join the Wuber list</strong>.</li>
+<li>That's it. The Helper sits in your system tray, next to the clock. Tick <strong>Start with Windows</strong> if you want it to run by itself. In the game, Wuber picks up the fresh driver list each time you log in or type <code>/reload</code>.</li>
+</ol>
+
+<div class="callout"><strong>Coming soon: the Microsoft Store.</strong> Microsoft is checking Wuber Helper now. Once it is approved you can install it from the Store with one click: no warning box, and updates install themselves. The Store button will appear here as soon as it is live.</div>
+
+<h2 id="sends">What it sends and what never leaves your PC</h2>
+<p>The Helper reads only Wuber's saved file as plain text and never touches the running game. It sends four things only:</p>
+<ul>
+<li>Your ticked characters: name, realm type, faction and role (driver, rider or clicker).</li>
+<li>Your unticked characters: name, realm type and faction, only so the list can take them off.</li>
+<li>Drivers your Wuber heard who are already on the list: name and when they were last heard open.</li>
+<li>A random install number made once on your PC, scrambled with a salted hash on the service.</li>
+</ul>
+<p>Your account folder name, file paths, gold, rides, prices, chat, notes, block lists, favourites and anything from another addon never leave your PC.</p>
+
+<h2 id="leave">Five ways to take your names off</h2>
+<ol>
+<li>Untick a character in the Helper, or press <strong>Take all my names off</strong>.</li>
+<li>Turn off <strong>List me</strong> in Wuber inside the game.</li>
+<li>Use <a href="{{root}}privacy/helper/#takeoff">Take me off</a> on the Helper privacy page.</li>
+<li>Uninstall or stop using the Helper (names not confirmed for 30 days are removed automatically).</li>
+<li>Ask on <a href="{{discord}}" rel="noopener">Discord</a>.</li>
+</ol>
+
+<h2 id="verify">Check the download</h2>
+<p>Until the Store version is out, the download is not signed, so you can verify the zip against the <a href="https://github.com/WuberAddon/wuber-helper/releases/latest" rel="noopener">release page</a> before running it:</p>
+<ul>
+<li>Compare the SHA-256 fingerprint in PowerShell (<code style="overflow-wrap:anywhere">Get-FileHash WuberHelper-&lt;version&gt;.zip -Algorithm SHA256</code>) against the <code>.sha256</code> file on the release page.</li>
+<li>Check the build record against the public source with <code style="overflow-wrap:anywhere">gh attestation verify WuberHelper-&lt;version&gt;.zip -R WuberAddon/wuber-helper</code>.</li>
+</ul>
+<p>See the full <a href="{{root}}privacy/helper/">Wuber Helper privacy page</a> or browse the <a href="https://github.com/WuberAddon/wuber-helper" rel="noopener">source code on GitHub</a>.</p>
+</div>
+<script src="{{root}}assets/helper/counts.js" defer></script>

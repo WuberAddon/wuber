@@ -307,21 +307,47 @@ local function Busy()
 	local K = D.kit or {}
 	if K.RaidMode and K.RaidMode() then return nil end
 	if D.Role and D.Role() ~= "driver" then return nil end
+	local q = dr("Sorted")
+	if type(q) == "table" and #q > 0 then return nil end
 	local BZ = W.BusyZones
 	local s = type(BZ) == "table" and call(BZ.Summary) or nil
 	if type(s) ~= "table" or not N(s.riders) or s.riders < 1 then return nil end
 	return s
 end
 
--- the line's two parts: "4 riders looking for a ride" and, when a request named a zone, "2 of them to Orgrimmar" (nil otherwise)
-local function busyText(s)
-	local text = W.Plural(s.riders, "%d rider looking for a ride", "%d riders looking for a ride")
-	local top = type(s.zones) == "table" and s.zones[1] or nil
-	local zone = nil
-	if type(top) == "table" and S(top.zone) and N(top.riders) then
-		zone = W.Lf("%d of them to %s", top.riders, W.PlaceLabel(top.zone))
+local function askingText(n, capped)
+	if capped then
+		return W.Plural(n, "%d+ riders asked for a summon in the last 10 minutes", "%d+ riders asked for a summon in the last 10 minutes")
 	end
-	return text, zone
+	return W.Plural(n, "%d rider asked for a summon in the last 10 minutes", "%d riders asked for a summon in the last 10 minutes")
+end
+
+local function checkingText(n, capped)
+	if capped then
+		return W.Plural(n, "%d+ Wuber players checked for drivers", "%d+ Wuber players checked for drivers")
+	end
+	return W.Plural(n, "%d Wuber player checked for drivers", "%d Wuber players checked for drivers")
+end
+
+-- the line's parts: asking count, busiest zone ("2 of them to Orgrimmar"), and quieter checking count
+local function busyText(s)
+	local asking = N(s.asking) or 0
+	local checking = N(s.checking) or 0
+	local cap = s.capped == true and W.BusyZones and W.BusyZones.MAX or nil
+	local text, zone, quiet
+	if asking > 0 then
+		text = askingText(asking, cap ~= nil and asking >= cap)
+		local top = type(s.zones) == "table" and s.zones[1] or nil
+		if type(top) == "table" and S(top.zone) and N(top.riders) then
+			zone = W.Lf("%d of them to %s", top.riders, W.PlaceLabel(top.zone))
+		end
+		if checking > 0 then
+			quiet = checkingText(checking, cap ~= nil and checking >= cap)
+		end
+	elseif checking > 0 then
+		text = checkingText(checking, cap ~= nil and checking >= cap)
+	end
+	return text, zone, quiet
 end
 
 local function drawBusy(v, y)
@@ -343,11 +369,19 @@ local function drawBusy(v, y)
 		D.WrapLines(b.zone, 2)
 		b.zone:SetWidth(INNER - 8)
 		b.zone:SetPoint("TOPLEFT", b.text, "BOTTOMLEFT", 0, -2)
+		b.checking = T.Text(b, "caption", "muted", "LEFT", "regular")
+		D.WrapLines(b.checking, 2)
+		b.checking:SetWidth(INNER - 8)
+		b.checking:SetPoint("TOPLEFT", b.zone, "BOTTOMLEFT", 0, -2)
 		b:EnableMouse(true)
 		T.Tip(b, W.L["Riders looking"], W.L["Wuber players who asked for a driver in the last 10 minutes, each counted once. Wuber does not know where riders stand: a zone shows only when a rider asked you for a summon to a place in it."])
 		v.busy = b
 	end
-	local text, zone = busyText(s)
+	local text, zone, quiet = busyText(s)
+	if not text then
+		b:Hide()
+		return y
+	end
 	b.text:SetText(text)
 	local th = math.max(14, math.ceil(N(T.Try(b.text, "GetStringHeight")) or 14))
 	if zone then
@@ -356,6 +390,15 @@ local function drawBusy(v, y)
 		th = th + 2 + math.max(14, math.ceil(N(T.Try(b.zone, "GetStringHeight")) or 14))
 	else
 		b.zone:Hide()
+	end
+	if quiet then
+		b.checking:ClearAllPoints()
+		b.checking:SetPoint("TOPLEFT", zone and b.zone or b.text, "BOTTOMLEFT", 0, -2)
+		b.checking:SetText(quiet)
+		b.checking:Show()
+		th = th + 2 + math.max(14, math.ceil(N(T.Try(b.checking, "GetStringHeight")) or 14))
+	else
+		b.checking:Hide()
 	end
 	b:SetHeight(th + 4)
 	b:ClearAllPoints()

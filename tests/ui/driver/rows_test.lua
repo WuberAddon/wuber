@@ -64,10 +64,100 @@ test("ui.driver.rows: P2 a lead's chat line fits its row at every width, never c
 			end
 		end
 	end
-	-- (design 3: Inter is narrower than Poppins, so the quote and where it was said now fit the row's full width)
-	eq(shown["340public" .. msgs[1]], ' · "Any summons to loch modan?" · in chat', "the console row: the whole quote and where it was said")
-	eq(shown["284public" .. msgs[1]], ' · "Any summons to loch modan?"', "the mini console: the whole quote (design 1 J: the Options button drops to the second line, the words keep the width; design 3: in Inter the quote fits it)")
-	eq(shown["260public" .. msgs[2]], " · asked for Orgrimmar", "a long line: the place it asks for")
-	eq(shown["240public" .. msgs[2]], " · asked for Orgrimmar", "the narrowest: the place (design 1 J: the Options button drops to the second line, the words keep the width)")
+	-- (lead age: the right-hand age takes width on the row, so the console row shows the whole quote without " · in chat", and the mini console falls back to "asked for Loch Modan")
+	eq(shown["340public" .. msgs[1]], ' · "Any summons to loch modan?"', "the console row: the whole quote (right-hand age takes the rest of the width)")
+	eq(shown["284public" .. msgs[1]], " · asked for Loch Modan", "the mini console: falls back to the place when the age takes right-hand width")
+	eq(shown["260public" .. msgs[2]], " · asked in chat", "a long line: falls back to asked in chat when age takes right-hand width")
+	eq(shown["240public" .. msgs[2]], " · asked in chat", "the narrowest: falls back to asked in chat when age takes right-hand width")
 	T.clean(w)
+end)
+
+test("ui.driver.rows: lead-age shows queued stopwatch format (0:47, 2:47) and covers busy/wantsPrice/nil-at", function()
+	local w, a, W = driver()
+	local D = W.Driver
+	local t = 10000
+	local _, q47 = D.Describe({ name = "Eve Night", state = "queued", at = t - 47 }, t)
+	local _, q167 = D.Describe({ name = "Eve Night", state = "queued", at = t - 47 }, t + 120)
+	eq(q47, "0:47", "queued 47 s ago format")
+	eq(q167, "2:47", "queued 2 min later format")
+
+	local lead = { name = "Zep Ashrender", state = "lead", source = "public", msg = "summon uc?", at = t - 47 }
+	local w47, r47 = D.Describe(lead, t)
+	eq(w47, '"summon uc?"', "lead text")
+	eq(r47, q47, "lead heard 47 s ago matches queued seconds format")
+
+	local _, r167 = D.Describe(lead, t + 120)
+	eq(r167, q167, "lead 2 min later matches queued minute format")
+
+	local wEmpty, rEmpty = D.Describe({ name = "Zep Ashrender", state = "lead", source = "public", msg = "", at = t - 47 }, t)
+	eq(wEmpty, W.L["asked in chat"], "empty msg falls back to asked in chat")
+	eq(rEmpty, q47, "empty msg lead still shows age")
+
+	local wBusy, rBusy = D.Describe({ name = "Zep Ashrender", state = "lead", busy = true, at = t - 47 }, t)
+	eq(wBusy, W.L["already in a group"], "busy lead text")
+	eq(rBusy, q47, "busy lead shows age")
+
+	local wPrice0, rPrice0 = D.Describe({ name = "Zep Ashrender", state = "lead", wantsPrice = true, priceTold = false, at = t - 47 }, t)
+	eq(wPrice0, W.L["asks the price"], "wantsPrice unanswered text")
+	eq(rPrice0, q47, "wantsPrice unanswered shows age")
+
+	local wPrice1, rPrice1 = D.Describe({ name = "Zep Ashrender", state = "lead", wantsPrice = true, priceTold = true, at = t - 47 }, t)
+	eq(wPrice1, W.L["asked the price - answered"], "wantsPrice answered text")
+	eq(rPrice1, q47, "wantsPrice answered shows age")
+
+	local _, rNilAt = D.Describe({ name = "Zep Ashrender", state = "lead", msg = "hi" }, t)
+	eq(rNilAt, "0:00", "nil c.at falls back to 0:00")
+	T.clean(w)
+end)
+
+test("ui.driver.rows: lead-age repeated line does not reset c.at", function()
+	local w, a, W = driver()
+	local DR, D = W.Drive, W.Driver
+	local t0 = a.env.GetTime()
+	local c = DR.Lead("Zep Ashrender", "summon uc?", "public")
+	ok(c ~= nil, "lead created")
+	eq(c.at, t0, "initial c.at recorded")
+
+	w:advance(47)
+	local c2 = DR.Lead("Zep Ashrender", "anyone in uc for summon?", "public")
+	eq(c2, c, "same lead entry reused")
+	eq(c.at, t0, "repeated line does not reset c.at")
+	eq(c.msg, "anyone in uc for summon?", "repeated line updates c.msg")
+
+	local _, right = D.Describe(c, a.env.GetTime())
+	eq(right, "0:47", "age reflects original first-heard time")
+
+	local parent = a.env.CreateFrame("Frame", nil, a.env.UIParent)
+	parent:SetSize(400, 100)
+	parent:Show()
+	local r = D.Row(parent, 340)
+	D.PaintRow(r, c, a.env.GetTime())
+	eq(r.right:GetText(), "0:47", "painted row shows 0:47 on right")
+	T.clean(w)
+end)
+
+test("ui.driver.rows: lead-age fits beside longest lead text in console and mini (enGB and deDE)", function()
+	for _, loc in ipairs({ "enGB", "deDE" }) do
+		local w = T.newWorld({ locale = loc })
+		local a = T.driver(w, T.ANITA, { spot = "Undercity" })
+		w:advance(15)
+		local W = a.W
+		local D, H = W.Driver, T.H
+		local parent = a.env.CreateFrame("Frame", nil, a.env.UIParent)
+		parent:SetSize(400, 200)
+		parent:SetPoint("CENTER")
+		parent:Show()
+		local longMsg = "LF summon to Eastern Plaguelands / Light's Hope Chapel please, anyone around right now?"
+		for _, wdt in ipairs({ 340, 284 }) do
+			local r = D.Row(parent, wdt)
+			r:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
+			local c = { name = "Zep Ashrender", state = "lead", source = "public", msg = longMsg, at = 1000 }
+			D.PaintRow(r, c, 1167)
+			eq(r.right:GetText(), "2:47", loc .. " wdt=" .. wdt .. " right shows age")
+			ok(H.truncation(r.what) == nil and not r.what:IsTruncated(), loc .. " wdt=" .. wdt .. " what not cut")
+			ok(H.truncation(r.right) == nil and not r.right:IsTruncated(), loc .. " wdt=" .. wdt .. " right not cut")
+			r:Hide()
+		end
+		T.clean(w)
+	end
 end)

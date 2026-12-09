@@ -383,7 +383,8 @@ end
 			if env and env.StaticPopup_FindVisible and env.StaticPopup_FindVisible("WUBER_CLOSE_RIDERS") then
 				local dlg = env.StaticPopupDialogs and env.StaticPopupDialogs.WUBER_CLOSE_RIDERS
 				env.StaticPopup_Hide("WUBER_CLOSE_RIDERS")
-				if dlg and dlg.OnAccept then dlg.OnAccept() end
+				local yes = dlg and (dlg.OnAlt or dlg.OnAccept)
+				if yes then yes() end
 				ctx:advance(1)
 			end
 			-- what the log holds for the shift: payments from its start to its stop

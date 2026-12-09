@@ -436,6 +436,8 @@ local function tabShown(name)
 	if name ~= "Drive" then return name ~= "Clickers" or (type(W.Clickers) == "table" and call(W.Clickers.BoardOn) == true) end -- (2.5.0) Clickers: while the board is on
 	if call(W.Advanced) ~= false then return true end
 	if call(W.IsWarlock) == true then return true end
+	local c = type(W.Char) == "function" and call(W.Char) or nil
+	if type(c) == "table" and c.driveTab == true then return true end
 	local DR = W.Drive
 	if type(DR) == "table" then
 		if type(DR.Role) == "function" then
@@ -794,7 +796,9 @@ local function buildWindow()
 	-- labels built while hidden (before the addon font was loaded) are redrawn the first times the
 	-- window shows, then once more a moment later
 	local refreshes = 0
-	local function onShowRefresh() if type(UI.BuildSettings) == "function" then W.Safe("settings", UI.BuildSettings, win) end -- first open builds Settings (see the note by the splash below)
+	local function onShowRefresh()
+		if type(UI.BuildSettings) == "function" then W.Safe("settings", UI.BuildSettings, win) end -- first open builds Settings (see the note by the splash below)
+		if ui.buildTrips then local fn = ui.buildTrips; ui.buildTrips = nil; fn() end
 		-- opening the app during a ride shows the ride, not a peek at Home
 		local rv = rideView and rideView()
 		if rv and ui.peek == rv.id then ui.peek = nil end
@@ -954,7 +958,10 @@ local function buildWindow()
 	screens.sorry = DoneMod.buildSorry(ride)
 	ui.tab = "Ride"
 	ride:Show()
-	if type(UI.BuildTrips) == "function" then addTabNow("Trips", UI.BuildTrips) end
+	if type(UI.BuildTrips) == "function" then
+		local tripsBody = addTabNow("Trips")
+		ui.buildTrips = function() W.Safe("tab Trips", UI.BuildTrips, tripsBody) end
+	end
 	for _, t in ipairs(ui.pendingTabs) do addTabNow(t.name, t.build) end
 	ui.pendingTabs = {}
 	layoutTabs()
@@ -983,6 +990,7 @@ local function buildWindow()
 		A.StopPage() -- (design 2, N) no page is left half-way when the window goes
 		if ui.splashing then UI.EndSplash() end
 		if ui.coaching then CoachMod.stopCoachForNow() end
+		CoachMod.stopFrontDoorForNow()
 		if ui.settingsOpen and UI.CloseSettings then W.Safe("settings", UI.CloseSettings, true) end
 		ui.overOptions = nil -- (run 1, a) the next open is on the usual layer
 		local e = screens.home and screens.home.search and screens.home.search.edit
@@ -1054,7 +1062,9 @@ function UI.RefreshNow()
 	if scr and scr.update and ui.tab == "Ride" and not ui.settingsOpen then W.Safe("screen " .. tostring(ui.screen), scr.update) end
 	if ui.tab == "Trips" and not ui.settingsOpen and type(UI.UpdateTrips) == "function" then W.Safe("trips", UI.UpdateTrips) end
 	if ui.settingsOpen and type(UI.UpdateSettings) == "function" then W.Safe("settings", UI.UpdateSettings) end
+	if ui.frontDoor and ui.frontDoor:IsShown() and (rideActive() or ui.tab ~= "Ride" or ui.screen ~= "home" or ui.settingsOpen) then CoachMod.stopFrontDoorForNow() end
 	if ui.coaching and (rideActive() or ui.tab ~= "Ride" or ui.screen ~= "home" or ui.settingsOpen) then CoachMod.stopCoachForNow() end
+	CoachMod.maybeFrontDoor()
 	if not ui.coaching then CoachMod.maybeCoach() end
 	-- a page change no one announced (the splash or the coach ending, a sheet): PAGE now
 	notePage()
@@ -1094,6 +1104,7 @@ function UI.Toggle(show, from)
 		A.ZoomIn(win, x, y, btn and 0.36 or 0.3, btn and 0.12 or 0.86)
 		if not ui.splashed then PhoneMod.startSplash() end
 		UI.RefreshNow()
+		if W.FindLog then W.FindLog.Window(true) end
 		W.After(0.5, function() UI.SyncSecure() end)
 	else
 		if not win:IsShown() then return end
@@ -1111,6 +1122,7 @@ function UI.Toggle(show, from)
 		local btn = zoomButton(from)
 		local x, y = zoomOffset(btn)
 		A.ZoomOut(win, x, y, btn and 0.24 or 0.18, btn and 0.12 or 0.9, function() ui.closing = false end)
+		if W.FindLog then W.FindLog.Window(false) end
 	end
 end
 
@@ -1295,6 +1307,8 @@ end)
 -- internals other modules use (bound at load by later modules, or called late)
 Mod.savePosition = savePosition
 Mod.screens = screens
+Mod.tabShown = tabShown
+Mod.syncTabs = syncTabs
 
 -- (T243-2) The Drive button was left where it was in a fight (its slot moved or went; it cannot be moved, hidden or made mouse-free
 -- then, and it takes the clicks over its place), or is back: the window lifts itself above it and goes down again after. A window the

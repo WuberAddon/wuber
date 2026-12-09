@@ -838,6 +838,7 @@ local function buildHome(body)
 	local s = { frame = CreateFrame("Frame", nil, body) }
 	local home = s.frame
 	home:SetAllPoints(body)
+	safeScript(home, "OnHide", function() s.emptyLogged = false end)
 	s.map = buildMapPanel(home)
 	local sheet = T.Card(home, nil, nil, { colour = "panel", radius = 18 })
 	sheet:SetPoint("TOPLEFT", home, "TOPLEFT", 0, -SHEET_TOP)
@@ -1180,6 +1181,7 @@ local function buildHome(body)
 		-- list, or Free only hid it)
 		if type(ListBarMod.LayoutBar) == "function" then s.listTop = s.listTop + ListBarMod.LayoutBar(s, #list > 0 or hiddenN > 0, s.listTop) end
 		local keepScroll = ui.scrollTarget -- (H24-14) an empty state taller than the list scrolls (below)
+		s.preGfUnder, s.preGfTop = s.emptyUnder, s.listTop
 		UI.LayoutCards(s, list)
 		-- under the list: "N busy drivers hidden · Show" and the recent places (a short list only)
 		if #list > 0 or hiddenN > 0 then
@@ -1199,6 +1201,10 @@ local function buildHome(body)
 		-- the empty state
 		local empty = #list == 0 and not raid and hiddenN == 0
 		if empty then
+			if not f and #all == 0 and s.frame:IsVisible() and not ui.closing and not s.emptyLogged then
+				s.emptyLogged = true
+				if W.HourLog then W.Safe("hour log", W.HourLog.HomeEmpty) end
+			end
 			local e = s.empty
 			-- (round 9, C8) under the bounty chip, never behind it: (#317, run 5) by anchors, the same gap as always
 			e:ClearAllPoints()
@@ -1353,7 +1359,7 @@ local function buildHome(body)
 				-- (G1) never less than one line: a label whose font has not loaded yet says 0
 				local titleH = math.max(T.DrawnSize("body"), math.ceil(N(e.title:GetStringHeight()) or 17))
 				local subH = math.max(T.DrawnSize("sub"), math.ceil(N(e.sub:GetStringHeight()) or one))
-				local off = (mine or s.gfPushed or s.barPushed) and (s.listTop - UI.LIST_PAD + 4) or 0
+				local off = (s.emptyUnder or s.gfPushed or s.barPushed) and (s.listTop - UI.LIST_PAD + 4) or 0
 				local avail = clipH - off
 				-- (#235) a bounty card to pin: its pills sit under the sub (or 74 down), the note under them (under the box for an
 				-- amount of your own), Pin at the foot; the stack needs all of that, so a short list (a Group Finder card on top, a long
@@ -1386,7 +1392,7 @@ local function buildHome(body)
 					-- (#317, run 5) your bounty's card stays on top: the stack still starts under it (only the Group
 					-- Finder card moves). It used to start at the list's top, under the card, on the folded window.
 					s.gfPushed = false
-					off = mine and ((N(s.chipEnd) or UI.LIST_PAD) - UI.LIST_PAD + 4) or 0
+					off = s.preGfUnder and ((N(s.preGfTop) or UI.LIST_PAD) - UI.LIST_PAD + 4) or 0
 					avail = clipH - off
 					room = avail - (T.MAIN.foot - 8) - T.MAIN.h - 12
 				end
@@ -1421,7 +1427,7 @@ local function buildHome(body)
 					e:ClearAllPoints()
 					-- (#317, run 5) under the card above it by anchors (the Group Finder card, moved below, is not above)
 					local under = s.emptyUnder
-					if belowGF then under = mine and bc or nil end
+					if belowGF then under = s.preGfUnder end
 					if under then
 						e:SetPoint("TOPLEFT", under, "BOTTOMLEFT", -PAD, -EMPTY_GAP)
 					else

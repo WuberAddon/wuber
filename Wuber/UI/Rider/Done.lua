@@ -77,6 +77,19 @@ local function askPill(f, s)
 	return b
 end
 
+local function inRideGroup(r)
+	if not r or type(W.InGroupWith) ~= "function" then return false end
+	return W.InGroupWith(r.driverKey or r.driver) or (r.inviter ~= nil and W.InGroupWith(r.inviter))
+end
+
+local function hasOrigGroupMember(r)
+	if not r or type(r.origGroup) ~= "table" or type(W.GroupKeys) ~= "function" then return false end
+	for k in pairs(W.GroupKeys()) do
+		if r.origGroup[k] then return true end
+	end
+	return false
+end
+
 ---------------------------------------------------------------------------
 -- Screen: Done
 ---------------------------------------------------------------------------
@@ -244,7 +257,7 @@ local function buildDone(body)
 	T.Tip(s.share, W.L["Share"], function() return s.shareLine and W.Lf("Posts to your group: \"%s\"", s.shareLine) or W.L["Posts one line to your party."] end, "ANCHOR_TOP")
 	s.share:Hide()
 	if UI.Share and type(UI.Share.Register) == "function" then
-		pcall(UI.Share.Register, s.share, function() return W.Advanced() and s.shareLine or nil end, { label = W.L["Share"], onShared = function()
+		pcall(UI.Share.Register, s.share, function() return (W.Advanced() and not s.leaveShown) and s.shareLine or nil end, { label = W.L["Share"], onShared = function()
 			local rv = rideView()
 			if rv then ui.flexShared = ui.flexShared or {} ui.flexShared[rv.id] = true end
 			s.shareLine = nil
@@ -252,6 +265,14 @@ local function buildDone(body)
 		end })
 	end
 	s.ask = askPill(f, s)
+	s.leave = T.Pill(f, W.L["Leave group"], "dark", INNER, 40)
+	s.leave:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", PAD, T.MAIN.foot + T.MAIN.h + 8)
+	safeScript(s.leave, "OnClick", function()
+		local ConfirmMod = W.Mod("UI.Rider.Confirm")
+		if ConfirmMod and type(ConfirmMod.leaveGroup) == "function" then ConfirmMod.leaveGroup() end
+	end)
+	T.Tip(s.leave, W.L["Leave group"], W.L["Leaves the driver's group for you."], "ANCHOR_TOP")
+	s.leave:Hide()
 
 	-- the top line, centred as one: the disc and the words
 	-- (design 2) the window's buttons (cog, x, the fold button) lie over the right end of this row: the line ends 8
@@ -310,10 +331,16 @@ local function buildDone(body)
 	function s.update()
 		local rv = rideView()
 		if not rv then return end
-		local unpaid = rv.raw and rv.raw.unpaid
+		local r = rv.raw
+		local unpaid = r and r.unpaid
+		local showLeave = not unpaid and W.IsBlocked("leave") and (not W.db or W.db.autoLeave ~= false)
+			and inGroup() and not (r and r.wasGrouped) and inRideGroup(r) and not hasOrigGroupMember(r)
+		s.leaveShown = showLeave and true or false
+		setShown(s.leave, showLeave)
+		if showLeave then s.share:Hide() end
 		local adv = W.Advanced()
 		s.shareLine = (adv and not unpaid and not (ui.flexShared and ui.flexShared[rv.id]) and UI.FlexText) and UI.FlexText(rv) or nil
-		local askable = not (s.shareLine and inGroup()) and UI.RaincheckAskable(rv)
+		local askable = not (s.shareLine and inGroup()) and not showLeave and UI.RaincheckAskable(rv)
 		setShown(s.ask, askable)
 		-- the badge: a violet tick for a paid ride, a quiet grey coin for an unpaid end
 		s.circle:SetVertexColor(T.RGB(unpaid and "card" or "accent"))
@@ -343,8 +370,9 @@ local function buildDone(body)
 			if removed then
 				s.unpaidText:SetPara(W.L["Removed from the group"])
 			else
-				s.unpaidText:SetPara(W.L["Not paid, so no level progress."] .. "\n\n"
-					.. T.Code("red") .. W.L["Drivers can block riders who don't pay."] .. "|r"
+				local endedByRider = rv.raw and rv.raw.endedBy == "rider"
+				local warn = endedByRider and "" or ("\n\n" .. T.Code("muted") .. W.L["Drivers can block riders who don't pay."] .. "|r")
+				s.unpaidText:SetPara(W.L["Not paid, so no level progress."] .. warn
 					.. (mailLine and ("\n\n" .. mailLine) or ""))
 			end
 			rate:SetHeight(math.max(96, (s.unpaidText.paraH or 60) + 48))
@@ -472,6 +500,14 @@ local function buildSorry(body)
 	s.alt = alt
 
 	s.ask = askPill(f, s)
+	s.leave = T.Pill(f, W.L["Leave group"], "dark", INNER, 40)
+	s.leave:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", PAD, T.MAIN.foot + T.MAIN.h + 8)
+	safeScript(s.leave, "OnClick", function()
+		local ConfirmMod = W.Mod("UI.Rider.Confirm")
+		if ConfirmMod and type(ConfirmMod.leaveGroup) == "function" then ConfirmMod.leaveGroup() end
+	end)
+	T.Tip(s.leave, W.L["Leave group"], W.L["Leaves the driver's group for you."], "ANCHOR_TOP")
+	s.leave:Hide()
 	s.again = T.MainButton(f, W.L["Try another driver"])
 	safeScript(s.again, "OnClick", function() UI.Dismiss() end)
 	T.Tip(s.again, W.L["Try another driver"], W.L["Back to the list of drivers."], "ANCHOR_TOP")

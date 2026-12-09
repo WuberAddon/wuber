@@ -3,7 +3,7 @@
 --   (2.6.0 look) its cards flat (FLAT, T.FlatCard: see-through on the window's art, a 1 px "line" edge; Mod.FLAT for UI.Driver.Draw),
 --   the "Your business" list (v.business, v.links: the five pages as rows at the end of the page), mode bar,
 --   welcome and provider views.
--- API: D.SetMode, D.CalmSegmented, D.FuelGauge, D.PlaceModeBar
+-- API: D.SetMode, D.CalmSegmented, D.FuelGauge, D.PlaceModeBar, D.BuildOpenHeader
 -- Internals: buildConsole, buildProvider, buildWelcome, crewChip, layStatus, planStatus, paintWelcome, FLAT
 -- Uses: UI.Driver.State, UI.Driver.Rows
 -- Later: UI.Driver.Console (D.Refresh, when the header's buttons change beside the switch)
@@ -184,9 +184,10 @@ end
 --   statusMeasures(v)           every width the strip may need, each at the size it would be drawn at; nothing is moved
 --   planStatus(m, was, combat)  numbers in, the layout out; nothing is measured or moved
 --   placeStatus(v, m, plan)     sets what the plan says, whatever stood there before
--- The ladder: what row one gives up, in this order, to keep the fare whole beside it. Nothing; "(16)" for "today (16)" (its
--- tooltip says Today) with the fare by size down to its smallest; the take a size smaller, three times; the fare on two lines
--- at its smallest size; the take on two lines beside it. (The soul shard picture is the shard count's label: it never gives way.)
+-- The ladder: what row one gives up, in this order, to keep the fare whole beside it. Nothing; the fare narrows to its
+-- smallest size, then the take a size smaller three times, then the fare on two lines, all while "today (16)" stays whole;
+-- only then "(16)" for "today (16)" (its tooltip says Today); the take on two lines beside it. (The soul shard picture is the
+-- shard count's label: it never gives way.)
 -- The first rung with room for the fare is the layout.
 -- The fare's row is one rule: the fare has a row of its own under the strip exactly when no rung holds it. A fight never
 -- moves it (the rows under the strip, the big button's slot with them, move by that row): it keeps the row of the last paint
@@ -267,8 +268,11 @@ local function planStatus(m, was, combat)
 			room = m.room - (m.fuel + 8) - take }
 	end
 	rung("full", 1, "own")
-	for step = 1, #gold do rung(form, step, "min") end
-	rung(form, #gold, "two")
+	for step = 1, #gold do rung("full", step, "min") end
+	rung("full", #gold, "two")
+	if form ~= "full" then
+		rung(form, #gold, "two")
+	end
 	rung(form, #gold, "two", true)
 	-- the first rung with room for the fare beside the take (inRow), or for row one's own parts alone
 	local function first(inRow)
@@ -471,7 +475,6 @@ local function buildSlot(v)
 	slot.title:SetPoint("BOTTOMRIGHT", slot, "RIGHT", -16, 2)
 	slot.title.wuberMin = T.SIZE.heading
 	slot.sub = T.Text(slot, "body", "white", "LEFT", "regular")
-	slot.sub:SetTextColor(T.RGB("white", 0.82))
 	slot.sub:SetPoint("TOPLEFT", slot, "LEFT", 20, -6)
 	slot.sub:SetPoint("TOPRIGHT", slot, "RIGHT", -16, -6)
 	T.Lines(slot.sub, 2)
@@ -606,7 +609,7 @@ local function buildControls(v)
 		if wasOpen and not IsOpen() then D.DelistOnOffline() end
 	end)
 	T.Tip(v.open, function()
-		if RaidMode() then return IsOpen() and W.L["Stop"] or W.L["Start"] end
+		if RaidMode() then return IsOpen() and W.L["Close"] or W.L["Start"] end
 		return IsOpen() and W.L["Close"] or W.LC("button", "Open")
 	end, function()
 		if RaidMode() then
@@ -670,7 +673,7 @@ local function buildControls(v)
 	-- lines, decided here once: Open the whole width, then Pause and Advertise (or Warlocks) half each; the content below
 	-- moves down by one row (v.rowExtra, read by Draw). English too (2.6.0): "Advertise!" did not fit a third of the row.
 	local words = {
-		{ v.open, { W.LC("button", "Open"), W.L["Close"], W.L["Start"], W.L["Stop"] } },
+		{ v.open, { W.LC("button", "Open"), W.L["Close"], W.L["Start"] } },
 		{ v.pause, { W.L["Pause"], W.L["Resume"] } },
 		{ v.advert, { W.L["Advertise"], W.L["Advertise!"], W.Lf("Advert %dm", 15), W.L["In combat"], W.L["No channel"] } },
 	}
@@ -702,6 +705,54 @@ local function buildControls(v)
 	end
 end
 
+-- Open state header: full-width card showing YOU ARE OPEN, RIDERS CANNOT SEE YOU, or RIDERS SEE YOU AS BUSY.
+function D.BuildOpenHeader(parent, width)
+	local w = width or SLOT_W
+	local card = T.Card(parent, w, 40, { colour = "card", radius = 14, shadow = false, border = "line" })
+	card.title = T.Text(card, "heading", "white", "LEFT", "bold")
+	card.title:SetPoint("TOPLEFT", card, "TOPLEFT", 12, -10)
+	card.title:SetPoint("TOPRIGHT", card, "TOPRIGHT", -12, -10)
+	card.title.wuberMin = T.SIZE.caption
+	card.sub = T.Text(card, "caption", "muted", "LEFT", "regular")
+	card.sub:SetPoint("TOPLEFT", card.title, "BOTTOMLEFT", 0, -4)
+	card.sub:SetPoint("TOPRIGHT", card.title, "BOTTOMRIGHT", 0, -4)
+	T.Lines(card.sub, 2)
+	if T.poppins == false then
+		card.sub.wuberLines = 2
+		Try(card.sub, "SetWordWrap", true)
+		card.sub.wuberWrapped = true
+	end
+	local maxBtnW = math.floor((w - 24 - 8) / 2)
+	card.invite = T.Pill(card, W.L["Invite my crew"], "primary", 132, 26)
+	T.Box(card.invite.label, card.invite, { min = 100, max = maxBtnW, pad = 22, flow = true })
+	safeScript(card.invite, "OnClick", function() dr("InviteMissingCrew") end)
+	T.Tip(card.invite, W.L["Invite my crew"], W.L["Fills in /invite for each saved crew member not in your group yet."])
+	card.find = T.Pill(card, W.L["Find clickers"], "dark", 120, 26)
+	T.Box(card.find.label, card.find, { min = 96, max = maxBtnW, pad = 22, flow = true })
+	safeScript(card.find, "OnClick", function()
+		local UI = W.UI
+		if not UI then return end
+		if UI.IsShown and not UI.IsShown() and UI.MayOpen then
+			local mayOpen, why = UI.MayOpen("mini")
+			if not mayOpen then
+				toast(why == "cinematic" and W.L["Not during a cinematic."] or W.L["Not in combat."], "warn")
+				return
+			end
+		end
+		if UI.Show then
+			call(UI.Show, "Clickers")
+		elseif UI.SelectTab then
+			UI.SelectTab("Clickers")
+		end
+	end)
+	T.Tip(card.find, W.L["Find clickers"], W.L["Open the Clickers tab to find players who offered to click."])
+	card.invite:Hide()
+	card.find:Hide()
+	card.sub:Hide()
+	card:Hide()
+	return card
+end
+
 -- the scrolling middle: Ready to drive, the queue, the crew strip, the community card
 local function buildMiddle(v)
 	-- (round 9 previews) lift 12: the rows sit 3 levels up; Earnings, Messages, Crew... open over the
@@ -712,6 +763,8 @@ local function buildMiddle(v)
 	sc:SetPoint("BOTTOMRIGHT", v, "BOTTOMRIGHT", 0, 0) -- (design 2) down to the body's bottom: no bar of its own
 	v.scroll = sc
 	local c = sc.content
+
+	v.openHeader = D.BuildOpenHeader(c, SLOT_W)
 
 	-- Ready to drive
 	local ready = T.Card(c, SLOT_W, 60, { colour = "card", radius = 14, shadow = false, border = "red" })
@@ -1012,14 +1065,14 @@ local function buildWelcome(root)
 	local v = CreateFrame("Frame", nil, root)
 	v:SetAllPoints(root)
 	v.art = T.Tex(v, "badge", "ARTWORK") -- (2.6.0) the whole logo (its wordmark reads at 132 px), not the small portal
-	v.art:SetSize(132, 132)
-	v.art:SetPoint("TOP", v, "TOP", 0, -56)
+	v.art:SetSize(88, 88)
+	v.art:SetPoint("TOP", v, "TOP", 0, -28)
 	v.title = T.Text(v, "title", "white", "CENTER", "bold")
-	v.title:SetPoint("TOP", v.art, "BOTTOM", 0, -20)
+	v.title:SetPoint("TOP", v.art, "BOTTOM", 0, -12)
 	v.title:SetWidth(330)
 	v.sub = T.Para(v, "sub", "muted", 296)
 	v.sub:SetJustifyH("CENTER")
-	v.sub:SetPoint("TOP", v.title, "BOTTOM", 0, -10)
+	v.sub:SetPoint("TOP", v.title, "BOTTOM", 0, -6)
 	v.points = {}
 	for i = 1, 3 do
 		local icon = T.Icon(v, "check", 14, "glow", "OVERLAY")
@@ -1027,6 +1080,15 @@ local function buildWelcome(root)
 		t:SetPoint("TOPLEFT", icon, "TOPRIGHT", 10, 0)
 		v.points[i] = { icon = icon, text = t }
 	end
+	v.need = T.Card(v, 304, 74, { colour = { 0.11, 0.10, 0.20, 0.9 }, radius = 12, border = "edge" })
+	v.need.title = T.Para(v.need, "caption", "glow", 280, "bold")
+	v.need.title:SetPoint("TOPLEFT", v.need, "TOPLEFT", 12, -8)
+	v.need.title:SetPara(W.L["What you need"])
+	v.need.lines = {
+		T.Para(v.need, "caption", "muted", 280),
+		T.Para(v.need, "caption", "muted", 280),
+		T.Para(v.need, "caption", "muted", 280),
+	}
 	-- (Design 2) the main button's place; the link under it ("Just open the console") takes the 12 under the page's foot
 	v.go = T.MainButton(v, W.L["Set up driving"], { foot = T.MAIN.foot + 30 + 6 })
 	safeScript(v.go, "OnClick", function() D.ShowScreen("wizard") end)
@@ -1061,15 +1123,27 @@ local function paintWelcome(v)
 	v.paintedFor = lock
 	v.title:SetText(w.title)
 	local h = v.sub:SetPara(w.sub) or 40
-	-- (2.4.4 gauntlet) 12 under the sub text, was 22: the points wrap onto more lines since #267 #269 (7% room) and the longest one
-	-- ended 8 below the top of the main button
-	local y = -(56 + 132 + 20 + 26 + 10 + h + 12)
+	local y = -(28 + 88 + 12 + 26 + 6 + h + 10)
 	for i, p in ipairs(v.points) do
 		p.icon:ClearAllPoints()
 		p.icon:SetPoint("TOPLEFT", v, "TOPLEFT", 36, y)
 		local ph = p.text:SetPara(w.points[i]) or 14
-		y = y - math.max(24, ph + 10)
+		y = y - math.max(20, ph + 6)
 	end
+	local ny = -24
+	local l1, l2, l3 = v.need.lines[1], v.need.lines[2], v.need.lines[3]
+	l1:ClearAllPoints()
+	l1:SetPoint("TOPLEFT", v.need, "TOPLEFT", 12, ny)
+	ny = ny - ((l1:SetPara(W.L["A Warlock of level 20+ who knows the summoning spell"]) or 12) + 3)
+	l2:ClearAllPoints()
+	l2:SetPoint("TOPLEFT", v.need, "TOPLEFT", 12, ny)
+	ny = ny - ((l2:SetPara(W.L["Two clickers in the group"]) or 12) + 3)
+	l3:ClearAllPoints()
+	l3:SetPoint("TOPLEFT", v.need, "TOPLEFT", 12, ny)
+	ny = ny - ((l3:SetPara(W.L["A price"]) or 12) + 3)
+	v.need:SetHeight(-ny + 6)
+	v.need:ClearAllPoints()
+	v.need:SetPoint("TOPLEFT", v, "TOPLEFT", 28, y - 4)
 	v.skip:SetLabel(lock and W.L["Just open the console"] or W.L["Just help a friend's summons"])
 end
 

@@ -84,10 +84,11 @@ function D.Describe(c, t)
 	local s = c.state
 	if S(c.helperOf) then return W.Lf("came with %s?", short(c.helperOf)), "", "muted" end
 	if s == "lead" then
-		if c.busy then return W.L["already in a group"], "", "muted" end
-		if c.wantsPrice then return c.priceTold and W.L["asked the price - answered"] or W.L["asks the price"], "", "muted" end
+		local age = secs(t - (N(c.at) or t))
+		if c.busy then return W.L["already in a group"], age, "muted" end
+		if c.wantsPrice then return c.priceTold and W.L["asked the price - answered"] or W.L["asks the price"], age, "muted" end
 		local msg = W.Clean(S(c.msg) or "", 40)
-		return msg ~= "" and ("\"" .. msg .. "\"") or W.L["asked in chat"], "", "muted"
+		return msg ~= "" and ("\"" .. msg .. "\"") or W.L["asked in chat"], age, "muted"
 	elseif s == "queued" then
 		return W.L["in the queue"], secs(t - (N(c.at) or t)), "muted"
 	elseif s == "invited" then

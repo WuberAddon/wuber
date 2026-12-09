@@ -30,6 +30,9 @@ local K = D.kit or {}
 
 local S, N = W.Str, W.Num
 
+local GUILD_ASK_COOLDOWN = 600 -- 10 minutes between guild clicker asks
+local lastGuildAskAt = nil
+
 ---------------------------------------------------------------------------
 -- The crew wizard: 1 Who summons with you? 2 Pick your crew 3 Caster and checks
 ---------------------------------------------------------------------------
@@ -49,6 +52,7 @@ local CHOICES = W.LWords(function() return {
 -- a runner who isn't a Warlock needs one to cast: step 1 says so
 local CHOICES_OTHER = W.LWords(function() return {
 	{ id = "solo", title = W.L["Just me"], glyph = "summon", off = true,
+		text = W.L["You need a Warlock to cast: pick one in the next step."],
 		tip = W.L["You need a Warlock to cast: pick one in the next step."] },
 	{ id = "friends", title = W.L["A Warlock friend"], glyph = "ride",
 		text = W.L["You invite and take the gold."],
@@ -71,6 +75,8 @@ local function unitClass(unit)
 	local ok, _, class = pcall(UnitClass, unit)
 	return ok and S(class) or nil
 end
+
+local function setShown(f, on) if on then f:Show() else f:Hide() end end
 
 -- the people a crew list can offer: in my group, not yet in my crew
 local function rosterNotCrew()
@@ -182,28 +188,29 @@ local function paintPerson(r, p, mode, picks)
 	r:SetHeight(math.max(50, r.subTop + subLines * T.DrawnSize("caption") + (subLines - 1) * T.Spacing("caption") + 2) + (under and 36 or 0))
 	r.sub:SetTextColor(T.RGB(colour or "muted"))
 	r.tipText = role == "lock" and W.L["A Warlock: summons and clicks the portal."] or W.L["Any other class: clicks the portal."]
-	r.toggle:Hide()
-	r.btn:Hide()
 	r.anyway = anyway
+	local showBtn, showToggle = false, false
 	if mode == "pick" then
 		if live then
 			if anyway then
 				r.btn:SetLabel(W.L["Add anyway"])
-				r.btn:Show()
+				showBtn = true
 			end
 		else
 			if picks and p.key then r.picked = picks[p.key] else r.picked = nil end
 			if r.picked == nil then r.picked = true end
 			r.toggle:SetOn(r.picked)
-			r.toggle:Show()
+			showToggle = true
 		end
 	elseif mode == "add" then
 		r.btn:SetLabel(anyway and W.L["Add anyway"] or (live and W.L["Ask again"] or W.L["Add"]))
-		r.btn:Show()
+		showBtn = true
 	elseif mode == "member" then
 		r.btn:SetLabel(W.L["Remove"])
-		r.btn:Show()
+		showBtn = true
 	end
+	setShown(r.toggle, showToggle)
+	setShown(r.btn, showBtn)
 	r:Show()
 end
 
@@ -328,9 +335,9 @@ end
 
 local function stepTwo(w, c)
 	local y = 4
-	local q = T.Text(c, "title", "white", "LEFT", "bold")
-	q:SetPoint("TOPLEFT", c, "TOPLEFT", PAD + 4, -y)
-	q:SetText(W.L["Pick your crew"])
+	w.q2 = T.Text(c, "title", "white", "LEFT", "bold")
+	w.q2:SetPoint("TOPLEFT", c, "TOPLEFT", PAD + 4, -y)
+	w.q2:SetText(W.L["Pick your crew"])
 	y = y + 30
 	w.q2sub = para(c, "caption", "muted", INNER - 8, 2)
 	w.q2sub:SetPoint("TOPLEFT", c, "TOPLEFT", PAD + 4, -y)
@@ -346,6 +353,37 @@ local function stepTwo(w, c)
 		end
 		w.paint()
 	end)
+	w.inviteCrew = T.Pill(c, W.L["Invite my crew"], "primary", INNER, 34)
+	safeScript(w.inviteCrew, "OnClick", function() dr("InviteMissingCrew") end)
+	T.Tip(w.inviteCrew, W.L["Invite my crew"], W.L["Fills in /invite for each saved crew member not in your group yet."])
+	w.inviteCrew:Hide()
+
+	w.askGuild = T.Pill(c, W.L["Ask my guild"], "dark", INNER, 34)
+	if W.UI and W.UI.Share and type(W.UI.Share.Register) == "function" then
+		call(W.UI.Share.Register, w.askGuild, function()
+			if not (w.frame and w.frame:IsVisible() and w.step == 2 and w.choice == "solo") then return nil end
+			if not (type(IsInGuild) == "function" and W.Plain(call(IsInGuild))) then return nil end
+			local now = type(GetTime) == "function" and GetTime() or 0
+			if lastGuildAskAt and now - lastGuildAskAt < GUILD_ASK_COOLDOWN then return nil end
+			return W.Lf("Looking for 2 clickers for Warlock summons!")
+		end, {
+			guild = true,
+			label = W.L["Ask my guild"],
+			onShared = function()
+				lastGuildAskAt = type(GetTime) == "function" and GetTime() or 0
+				D.Refresh()
+			end,
+		})
+	end
+	T.Tip(w.askGuild, W.L["Ask my guild"], W.L["Posts one line in guild chat asking for clickers (at most once in 10 minutes)."])
+	w.askGuild:Hide()
+
+	w.findClickers = T.Pill(c, W.L["Find clickers"], "dark", INNER, 34)
+	safeScript(w.findClickers, "OnClick", function()
+		if W.UI and W.UI.SelectTab then W.UI.SelectTab("Clickers") end
+	end)
+	T.Tip(w.findClickers, W.L["Find clickers"], W.L["Open the Clickers tab to find players who offered to click."])
+	w.findClickers:Hide()
 	-- (Design 2) on the page's bar, not in the scrolling step: the main button's place until the offers are sent, then a link above Next
 	w.send = T.MainButton(w.bar, W.L["Send offers"])
 	w.send:Hide()
@@ -401,6 +439,68 @@ local function wizardPeople(w)
 end
 
 local function paintTwo(w, c)
+	if w.choice == "solo" then
+		w.q2:SetText(W.L["Find two clickers"])
+		w.q2sub:SetText(W.L["Two others in your group click the portal. Invite your crew, ask your guild, or find clickers on the board."])
+		w.adder:Hide()
+		local y = math.max(w.top2, 34 + (w.q2sub.paraH or 30) + 12)
+		local list = {}
+		if type(W.Clickers) == "table" and type(W.Clickers.AvailList) == "function" then
+			for _, r in ipairs(W.Clickers.AvailList()) do
+				list[#list + 1] = { name = r.name, key = r.key, role = "helper", place = r.place }
+			end
+		end
+		for i, p in ipairs(list) do
+			local r = w.people.get(i)
+			paintPerson(r, p, "add")
+			r:ClearAllPoints()
+			r:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -y)
+			if r.modeWired ~= "solo" then
+				r.modeWired = "solo"
+				r.wired = nil
+				safeScript(r.btn, "OnClick", function()
+					if r.person then
+						offer(r.person.name)
+						w.paint()
+					end
+				end)
+			end
+			y = y + math.max(56, (N(r:GetHeight()) or 50) + 6)
+		end
+		w.people.hideFrom(#list)
+		setShown(w.none, #list == 0)
+		if #list == 0 then
+			w.none:ClearAllPoints()
+			w.none:SetPoint("TOPLEFT", c, "TOPLEFT", PAD + 4, -y)
+			w.none:SetText(W.L["No clickers on the board right now."])
+			y = y + (w.none.paraH or 30) + 12
+		end
+		w.inviteCrew:ClearAllPoints()
+		w.inviteCrew:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -y)
+		setShown(w.inviteCrew, true)
+		y = y + 42
+		if W.UI and W.UI.Share and type(W.UI.Share.Sync) == "function" then
+			call(W.UI.Share.Sync)
+		end
+		if w.askGuild:IsShown() then
+			w.askGuild:ClearAllPoints()
+			w.askGuild:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -y)
+			y = y + 42
+		end
+		if W.UI and type(W.UI.SyncSecure) == "function" then
+			call(W.UI.SyncSecure)
+		end
+		w.findClickers:ClearAllPoints()
+		w.findClickers:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -y)
+		setShown(w.findClickers, true)
+		y = y + 42
+		return y + 10
+	end
+	w.q2:SetText(W.L["Pick your crew"])
+	setShown(w.adder, true)
+	setShown(w.inviteCrew, false)
+	setShown(w.askGuild, false)
+	setShown(w.findClickers, false)
 	local multi = w.choice == "multi"
 	w.q2sub:SetText(multi and W.L["Your other characters in this group. Each window shows a card: tap Yes there once."]
 		or W.L["People in your group now. Warlocks summon and click; anyone else clicks the portal."])
@@ -414,6 +514,7 @@ local function paintTwo(w, c)
 		r:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -y)
 		if r.anyway and not r.wired then
 			r.wired = true
+			r.modeWired = "pick"
 			safeScript(r.btn, "OnClick", function()
 				if r.person then
 					if dr("AddPlainHelper", r.person.name, (r.person.role or classRole(r.person.class)) == "lock" and "lock" or nil) then
@@ -793,9 +894,11 @@ D.screens.wizard = function(parent)
 		local leaving = from ~= w.pages[step] and from or nil
 		w.leaving = nil
 		w.paint()
+		if W.UI and type(W.UI.SyncSecure) == "function" then call(W.UI.SyncSecure) end
 		local opts = { clip = clip, secure = true, single = true, onDone = function()
 			w.leaving = nil
 			w.paint()
+			if W.UI and type(W.UI.SyncSecure) == "function" then call(W.UI.SyncSecure) end
 		end }
 		if not leaving then
 			A.Push(w.pages[step], nil, opts)
@@ -807,7 +910,7 @@ D.screens.wizard = function(parent)
 	end
 	w.onBack = function()
 		if w.step > 1 then
-			go((w.step == 3 and w.choice == "solo") and 1 or w.step - 1)
+			go(w.step - 1)
 			return true
 		end
 		return false
@@ -816,7 +919,7 @@ D.screens.wizard = function(parent)
 	safeScript(w.next, "OnClick", function()
 		if w.step == 1 then
 			if not w.choice then toast(W.L["Pick one of the three first"], "warn") return end
-			go(w.choice == "solo" and 3 or 2)
+			go(2)
 		elseif w.step == 2 then
 			go(3)
 		else
@@ -855,22 +958,22 @@ D.screens.wizard = function(parent)
 			w.dots[i]:SetVertexColor(T.RGB(i == w.step and "glow" or (i < w.step and "muted" or "line")))
 		end
 		local h = 300
-		local pre2 = w.step == 2 and not w.sent -- step 2, nobody asked yet: Send offers is the main button
-		local room = pre2 and 98 or (w.step == 2 and 98 or 64)
+		local pre2 = w.step == 2 and w.choice ~= "solo" and not w.sent -- step 2, nobody asked yet: Send offers is the main button
+		local room = (w.step == 2 and w.choice ~= "solo") and 98 or 64
 		w.bar:SetHeight(room)
 		w.scroll:ClearAllPoints()
 		w.scroll:SetPoint("TOPLEFT", w.frame, "TOPLEFT", 0, -50)
 		w.scroll:SetPoint("BOTTOMRIGHT", w.frame, "BOTTOMRIGHT", 0, room)
 		setShown(w.next, not pre2)
 		setShown(w.skip, pre2)
-		setShown(w.send, w.step == 2)
-		if w.step == 2 and w.sent then
+		setShown(w.send, w.step == 2 and w.choice ~= "solo")
+		if w.step == 2 and w.choice ~= "solo" and w.sent then
 			-- already asked: "Send offers again" is a link above Next
 			w.send:SetStyle("ghost")
 			w.send:ClearAllPoints()
 			w.send:SetPoint("BOTTOM", w.bar, "BOTTOM", 0, T.MAIN.foot + T.MAIN.h + 6)
 			w.send:SetSize(200, 30)
-		elseif w.step == 2 then
+		elseif w.step == 2 and w.choice ~= "solo" then
 			w.send:SetStyle("primary")
 			w.send:ClearAllPoints()
 			w.send:SetPoint("BOTTOMLEFT", w.bar, "BOTTOMLEFT", T.MAIN.side, T.MAIN.foot)

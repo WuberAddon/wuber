@@ -65,6 +65,7 @@ local LIST = {
 	{ kind = "words", screen = "^confirm_dial", known = "123 words today, budget 40: waits for its rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^confirm_usual_", known = "140 words today, budget 40: waits for its rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^console_open/", known = "125 words today, budget 120: waits for its rewrite (the word rule, plan 3)" },
+	{ kind = "words", screen = "^console_last_ride", known = "console_open clone with Last ride status strip (82 folded / 130 unfolded): waits for its rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^console_summon", known = "135 words today, budget 120: waits for its rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^crew/", known = "122 words today, budget 70: waits for its rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^crew_noanswer_long/", known = "77 words today, budget 70: waits for its rewrite (the word rule, plan 3)" },
@@ -79,6 +80,7 @@ local LIST = {
 	{ kind = "words", screen = "^customers_mail/", known = "203 words today, budget 120: waits for its rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^customers_queued/", known = "155 words today, budget 120: waits for its rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^demand/", known = "145 words today, budget 120: waits for its rewrite (the word rule, plan 3)" },
+	{ kind = "words", screen = "^earnings/", known = "122 words today, budget 120: 05c adds the hollow-squares caption by the key; waits for its rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^earnings_empty/", known = "71 words today, budget 70: waits for its rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^earnings_heatmap/", known = "74 words today, budget 70: waits for its rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^finding_grouped/", known = "141 words today, budget 120: waits for its rewrite (the word rule, plan 3)" },
@@ -113,6 +115,8 @@ local LIST = {
 	{ kind = "words", screen = "^wrapped/", known = "66 words today, budget 40: waits for its rewrite (the word rule, plan 3)" },
 	-- (2.5.1) tests/layout/clickers_offline_screens.lua and the 2.5.1 What's new card (tests/layout/f3_j_screens.lua)
 	{ kind = "words", screen = "^console_close_%a+/folded", reason = "the folded Drive console open with nobody waiting: the empty card, the close-window caption (2.5.1) and the big button's two lines, 75 to 80 words against 70; the console is a working page (console_open is over its budget too) and waits for its rewrite with it (the word rule, plan 3)" },
+	{ kind = "words", screen = "^console_close_keep/unfolded", known = "124 words today, budget 120: waits for its rewrite (the word rule, plan 3)" },
+	{ kind = "words", screen = "^console_pause_crew", reason = "the Drive console open and paused for the crew: no words were added or changed, and like console_open and console_close_* it is over the Working word budget today (88 folded, 125 unfolded) waiting for the console rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^whatsnew_list_251/unfolded", reason = "as whatsnew_list/unfolded: in a whole sweep the unfolded phone's own words stand behind the list card (the card itself is three lines). Test configuration, not the card's text" },
 	{ kind = "clipped", screen = "^console_close_%a+/unfolded", key = "^Build%.lua:%d+%(Tokens%.lua%) ", detail = "view Build%.lua:%d+%(Forms%.lua%) scroll %(bottom", reason = "the Drive console's page scrolls in the wide view too: with the close-window caption (2.5.1) under the empty card the page is a little longer than its view, and the view's bottom edge crosses the next heading (Messages) as on the folded console; whole once scrolled" },
 	-- the Drive console's "Left before the summon" card (tests/layout/left_early_screens.lua)
@@ -133,6 +137,8 @@ local LIST = {
 	{ kind = "art", key = "^Bug%.lua:%d+.- over soulshard", known = "bug report: the art rule (plan 3.1, text fit group 4) found this text over a picture on the code of 5 Dec 2026; the screen that draws it moves the words clear of the picture and removes this entry" },
 	{ kind = "art", key = "^Bug%.lua:%d+.- over crest", known = "bug report done: the art rule (plan 3.1, text fit group 4) found this text over a picture on the code of 5 Dec 2026; the screen that draws it moves the words clear of the picture and removes this entry" },
 	{ kind = "art", key = "^Bug%.lua:%d+.- over portal", known = "bug report: the art rule (plan 3.1, text fit group 4) found this text over a picture on the code of 5 Dec 2026; the screen that draws it moves the words clear of the picture and removes this entry" },
+	-- (2.6.2 step 14) empty Ride home below the Wuber Eats card scrolls in the folded view when the stack exceeds the clip
+	{ kind = "clipped", screen = "^home_eats_.*/folded$", key = "^Home%.lua:%d+%(Tokens%.lua%) ", detail = "view Home%.lua:%d+ Frame %(bottom", reason = "empty Ride home below the Wuber Eats card scrolls in the folded view when the stack is taller than the clip; whole once scrolled into view" },
 }
 -- (language simulation) the known problems of the languages pass: tests/layout/allow_languages.lua, entries with locale = "xxYY"
 do

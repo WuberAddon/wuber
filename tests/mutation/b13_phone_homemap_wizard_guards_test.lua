@@ -281,19 +281,27 @@ test("mutation b13 phone Wizard solo skips step 2, backs to step 1, and Done sav
 	w:advance(1)
 	eq(wiz.step, 2, "onBack from step 3 with friends returns to step 2")
 
-	-- Back to step 1, pick "solo" -> Next skips to step 3 -> onBack returns to step 1
+	-- Back to step 1, pick "solo" -> Next opens Find two clickers (step 2) -> Next goes to step 3 -> onBack returns to step 2 -> step 1
 	wiz.onBack()
 	w:advance(1)
 	eq(wiz.step, 1, "onBack from step 2 returns to step 1")
 	d:clickOn(wiz.choices[1])
 	d:clickOn(wiz.next)
 	w:advance(1)
-	eq(wiz.step, 3, "solo skips step 2")
+	eq(wiz.step, 2, "solo opens Find two clickers on step 2")
+	d:clickOn(wiz.next)
+	w:advance(1)
+	eq(wiz.step, 3, "step 2 Next goes to step 3")
 	wiz.onBack()
 	w:advance(1)
-	eq(wiz.step, 1, "onBack from step 3 with solo returns to step 1")
+	eq(wiz.step, 2, "onBack from step 3 with solo returns to step 2")
+	wiz.onBack()
+	w:advance(1)
+	eq(wiz.step, 1, "onBack from step 2 with solo returns to step 1")
 
 	-- Finish wizard as solo
+	d:clickOn(wiz.next)
+	w:advance(1)
 	d:clickOn(wiz.next)
 	w:advance(1)
 	eq(wiz.step, 3, "back to step 3")

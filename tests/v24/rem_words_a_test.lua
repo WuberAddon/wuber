@@ -120,7 +120,7 @@ test("v24 words: non-Warlock wizard step 1 shows short wording; Warlock keeps it
 	ok(#r:findText("My other account", nil, true) > 0, "card 3 title")
 	ok(#r:findText("Each window says yes once.", nil, true) > 0, "card 3 second line")
 	eq(#r:findText("Who summons for you?", nil, true), 0, "old question gone")
-	eq(#r:findText("You need a Warlock to cast", nil, true), 0, "card 1 old second line gone")
+	ok(#r:findText("You need a Warlock to cast: pick one in the next step.", nil, true) > 0, "card 1 greyed reason shown")
 	eq(#r:findText("A Warlock friend in your group casts", nil, true), 0, "card 2 old second line gone")
 	eq(#r:findText("Your own Warlock in another window casts", nil, true), 0, "card 3 old second line gone")
 	openWizard(w, d)

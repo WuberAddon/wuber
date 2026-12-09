@@ -121,9 +121,9 @@ local function askState()
 	if not DR or not DR.on or call(DR, "Mode") ~= "sell" then return "off" end
 	if call(DR, "IsWarlock") ~= true then return "class" end
 	if call(DR, "IsCaptain") == false then return "captain" end
-	if call(DR, "CrewStops") ~= true then return "crew" end -- (2.5.1) parked with the clickers offline: no ask either
+	if call(DR, "CrewStops") ~= true and call(DR, "CrewOnCall") ~= true then return "crew" end -- (2.5.1) parked with the clickers offline: no ask; (2.6.2) on call: allowed
 	if call(DR, "Busy") == true then return "ride" end
-	if call(DR, "NetBeacon") ~= nil then return "listed" end
+	if call(DR, "NetBeacon") ~= nil and call(DR, "CrewOnCall") ~= true then return "listed" end
 	return nil
 end
 

@@ -435,26 +435,26 @@ test("Drive.Button BRIEF20 B5: closed, the floating button says tap Open below (
 	ok(m and m:IsVisible(), "its console shows under it")
 	eq(m.close.label:GetText(), "Open", "the console's Open pill")
 	eq(b.title:GetText(), "Closed", "title")
-	eq(b.sub:GetText(), "tap Open below", "the words point at the Open pill right below")
+	eq(b.sub:GetText(), "click Open below", "the words point at the Open pill right below")
 	-- docked in the Drive tab: the hero card's own words
 	W.UI.Toggle(true)
 	w:advance(2)
 	W.UI.SelectTab("Drive")
 	w:advance(2)
 	ok(DR.Button.Docked(), "docked")
-	eq(b.sub:GetText(), "Tap Open below to start taking riders", "docked words")
+	eq(b.sub:GetText(), "Click Open below to start taking riders", "docked words")
 	-- and floating again
 	W.UI.Toggle(false)
 	w:advance(2)
 	ok(DR.Button.Floating(), "floats again")
-	eq(b.sub:GetText(), "tap Open below", "floating words again")
+	eq(b.sub:GetText(), "click Open below", "floating words again")
 	-- raid summons stopped: Start
 	local realMode = DR.Mode
 	DR.Mode = function() return "raid" end
 	DR.Button.Refresh()
 	w:advance(1)
 	eq(b.title:GetText(), "Raid summons stopped", "raid title")
-	eq(b.sub:GetText(), "tap Start below", "raid: the Start pill below")
+	eq(b.sub:GetText(), "click Start below", "raid: the Start pill below")
 	DR.Mode = realMode
 	T.clean(w)
 end)
@@ -478,7 +478,7 @@ test("Drive.Button BRIEF20 B5: the button alone (no room for its console beside 
 	ok(DR.Button.Floating(), "the button floats")
 	ok(DR.Button.Solo(), "alone: no room for its console")
 	ok(not (env.WuberDriveMini and env.WuberDriveMini:IsVisible()), "no console under it")
-	eq(b.sub:GetText(), "tap Open in Wuber's Drive tab", "no Open pill below: the Drive tab")
+	eq(b.sub:GetText(), "click Open in Wuber's Drive tab", "no Open pill below: the Drive tab")
 	T.clean(w)
 end)
 

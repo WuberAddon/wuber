@@ -1032,7 +1032,1411 @@ do
 	end
 end
 
--- seven rows in the Game facts panel, before "Show the answers"
+---------------------------------------------------------------------------
+-- 2.6.2 Link test: LINK (local [Book] link, click hooks, 5-min channel filter)
+---------------------------------------------------------------------------
+
+do
+	local LINK_DURATION = 300
+	local LT = {
+		wired = false,
+		eventsWired = false,
+		hookSetItemRef = false,
+		hookHyperlink = false,
+		hookEventReg = false,
+		gen = 0,
+		active = false,
+		last = nil,
+		filterFn = nil,
+	}
+	G.LinkTest = LT
+
+	local function isBookLink(v)
+		if secret(v) or type(v) ~= "string" then return false end
+		return v == "wuberlab:book" or v == "addon:wuberlab:book" or v:find("wuberlab:book", 1, true) ~= nil
+	end
+
+	local function updateLinkRec(rec)
+		local blockedN = #rec.blocked
+		local errN = #rec.linkErrors
+		if rec.clicked == true and rec.firedCombat >= 1 and blockedN == 0 and errN == 0 then
+			rec.proven = true
+			rec.status = "PROVEN"
+		elseif blockedN > 0 or errN > 0 then
+			rec.proven = false
+			rec.status = "REFUSED"
+		else
+			rec.proven = false
+			rec.status = "NOT RUN"
+		end
+	end
+
+	local function linkLine(rec)
+		local hooks = {}
+		if rec.hooks.setItemRef then hooks[#hooks + 1] = "SetItemRef" end
+		if rec.hooks.eventRegistry then hooks[#hooks + 1] = "EventRegistry" end
+		if rec.hooks.onHyperlinkShow then hooks[#hooks + 1] = "OnHyperlinkShow" end
+		local hookStr = #hooks > 0 and table.concat(hooks, ",") or "none"
+		return string.format(
+			"status=%s clicked=%s fired=%d/%d blocked=%d err=%d hooks=%s",
+			rec.status,
+			rec.clicked and "yes" or "no",
+			rec.firedTotal,
+			rec.firedCombat,
+			#rec.blocked,
+			#rec.linkErrors,
+			hookStr
+		)
+	end
+
+	local function onLinkClick(hookName, ...)
+		local rec = LT.last
+		if not rec or not LT.active then return end
+		for i = 1, select("#", ...) do
+			local a = select(i, ...)
+			if isBookLink(a) then
+				rec.clicked = true
+				rec.hooks[hookName] = true
+				updateLinkRec(rec)
+				G.Put("LINK", linkLine(rec), rec)
+				say("Link test: click received via " .. hookName)
+				break
+			end
+		end
+	end
+
+	local function onLinkBlocked(ev, ...)
+		local rec = LT.last
+		if not rec or not LT.active then return end
+		local a, b = ...
+		local parts = {}
+		if not secret(ev) and ev ~= nil then parts[#parts + 1] = short(ev, 40) end
+		if not secret(a) and a ~= nil then parts[#parts + 1] = short(a, 40) end
+		if not secret(b) and b ~= nil then parts[#parts + 1] = short(b, 40) end
+		if #rec.blocked < 20 then rec.blocked[#rec.blocked + 1] = table.concat(parts, " ") end
+		updateLinkRec(rec)
+		G.Put("LINK", linkLine(rec), rec)
+	end
+
+	local function wireLink()
+		LT.wired = true
+		if not LT.eventsWired then
+			LT.eventsWired = true
+			L.On("ADDON_ACTION_BLOCKED", function(...) onLinkBlocked("ADDON_ACTION_BLOCKED", ...) end)
+			L.On("ADDON_ACTION_FORBIDDEN", function(...) onLinkBlocked("ADDON_ACTION_FORBIDDEN", ...) end)
+			if type(L.signalFns) == "table" then
+				L.signalFns[#L.signalFns + 1] = function(name, info)
+					local rec = LT.last
+					if not rec or not LT.active then return end
+					if name == "lua_error" then
+						local msg = (not secret(info) and info ~= nil) and short(info, 100) or "secret"
+						if #rec.linkErrors < 20 then rec.linkErrors[#rec.linkErrors + 1] = msg end
+						updateLinkRec(rec)
+						G.Put("LINK", linkLine(rec), rec)
+					end
+				end
+			end
+		end
+		local hsf = gfn("hooksecurefunc")
+		if type(hsf) == "function" then
+			if not LT.hookSetItemRef then
+				if pcall(hsf, "SetItemRef", function(link, text) onLinkClick("setItemRef", link, text) end) then
+					LT.hookSetItemRef = true
+				end
+			end
+			if not LT.hookHyperlink then
+				if pcall(hsf, "ChatFrame_OnHyperlinkShow", function(_, link, text) onLinkClick("onHyperlinkShow", link, text) end) then
+					LT.hookHyperlink = true
+				end
+			end
+		end
+		local er = gfn("EventRegistry")
+		if not LT.hookEventReg and type(er) == "table" and type(er.RegisterCallback) == "function" then
+			if pcall(er.RegisterCallback, er, "SetItemRef", function(_, link, text) onLinkClick("eventRegistry", link, text) end, LT) then
+				LT.hookEventReg = true
+			end
+		end
+	end
+
+	local function removeChannelFilter(fn)
+		if type(fn) ~= "function" then return end
+		local rm = gfn("ChatFrame_RemoveMessageEventFilter") or tfn("ChatFrameUtil", "RemoveMessageEventFilter")
+		if type(rm) == "function" then pcall(rm, "CHAT_MSG_CHANNEL", fn) end
+	end
+
+	function G.LinkTestPress()
+		wireLink()
+		if LT.filterFn then
+			removeChannelFilter(LT.filterFn)
+			LT.filterFn = nil
+		end
+		LT.gen = LT.gen + 1
+		local gen = LT.gen
+
+		local rec = {
+			at = clock(),
+			status = "NOT RUN",
+			proven = false,
+			printed = false,
+			addonLinkPrinted = false,
+			printError = nil,
+			clicked = false,
+			hooks = { setItemRef = false, eventRegistry = false, onHyperlinkShow = false },
+			linkErrors = {},
+			blocked = {},
+			filterRegistered = false,
+			filterRemoved = false,
+			filterError = nil,
+			firedTotal = 0,
+			firedCombat = 0,
+		}
+		LT.last = rec
+		LT.active = true
+
+		local dcf = gfn("DEFAULT_CHAT_FRAME")
+		local addMsg = type(dcf) == "table" and dcf.AddMessage or nil
+		if type(addMsg) == "function" then
+			local r1, why1 = call(addMsg, dcf, "Wuber Lab link test: click |Hwuberlab:book|h[Book]|h")
+			if r1 then
+				rec.printed = true
+				if type(gfn("EventRegistry")) == "table" then
+					local r2 = call(addMsg, dcf, "Wuber Lab addon link test: click |Haddon:wuberlab:book|h[Book]|h")
+					if r2 then rec.addonLinkPrinted = true end
+				end
+			else
+				rec.printError = why1
+			end
+		else
+			rec.printError = NOCALL
+		end
+
+		local function filterFn(_, _, text, ...)
+			if LT.gen ~= gen then return false, text, ... end
+			if not secret(text) and type(text) == "string" and text:find("[Wuber]", 1, true) then
+				rec.firedTotal = rec.firedTotal + 1
+				if L.InCombat() then rec.firedCombat = rec.firedCombat + 1 end
+				updateLinkRec(rec)
+				G.Put("LINK", linkLine(rec), rec)
+				return false, text .. " [Book]", ...
+			end
+			return false, text, ...
+		end
+
+		local addFilter = gfn("ChatFrame_AddMessageEventFilter") or tfn("ChatFrameUtil", "AddMessageEventFilter")
+		local fr, fwhy = call(addFilter, "CHAT_MSG_CHANNEL", filterFn)
+		if fr then
+			rec.filterRegistered = true
+			LT.filterFn = filterFn
+		else
+			rec.filterError = fwhy
+		end
+		L.After(LINK_DURATION, function()
+			if LT.gen ~= gen then return end
+			if fr then
+				removeChannelFilter(filterFn)
+				LT.filterFn = nil
+				rec.filterRemoved = true
+			end
+			LT.active = false
+			updateLinkRec(rec)
+			G.Put("LINK", linkLine(rec), rec)
+			say("Link test: 5 min finished (" .. linkLine(rec) .. ")")
+		end)
+
+		updateLinkRec(rec)
+		G.Put("LINK", linkLine(rec), rec)
+		say("Link test: click [Book] in chat, wait for a [Wuber] advert, and fight a monster within 5 min.")
+		return rec
+	end
+end
+
+---------------------------------------------------------------------------
+-- 2.6.2 facts: POLESTAR ("Polestar check")
+---------------------------------------------------------------------------
+
+do
+	local MAX_LOG_QUESTS = 25
+	local MAX_READY_QUESTS = 10
+	local MAX_ENDS = 3
+	local MAX_SPAWNS = 8
+
+	local PT = {
+		wired = false,
+		active = false,
+		blocked = 0,
+	}
+	G.PolestarTest = PT
+
+	local function onPolestarBlocked()
+		if PT.active then
+			PT.blocked = PT.blocked + 1
+		end
+	end
+
+	local function wirePolestar()
+		if not PT.wired then
+			PT.wired = true
+			L.On("ADDON_ACTION_BLOCKED", onPolestarBlocked)
+			L.On("ADDON_ACTION_FORBIDDEN", onPolestarBlocked)
+		end
+	end
+
+	local function addonLoaded(name)
+		local fn = tfn("C_AddOns", "IsAddOnLoaded") or gfn("IsAddOnLoaded")
+		local r, why = call(fn, name)
+		if not r then return false, why end
+		local v = r[2]
+		if v == nil then v = r[1] end
+		return plainv(v) == true, nil
+	end
+
+	local function finiteNum(v, lo, hi)
+		if secret(v) or type(v) ~= "number" or v ~= v or v < lo or v > hi then return nil end
+		return v
+	end
+
+	local function playerSide()
+		local r = call(gfn("UnitFactionGroup"), "player")
+		local fac = r and plainv(r[1])
+		if fac == "Alliance" then return "A" end
+		if fac == "Horde" then return "H" end
+		return nil
+	end
+
+	local function readQuestIds()
+		local out = {}
+		local nfn = tfn("C_QuestLog", "GetNumQuestLogEntries")
+		local ifn = tfn("C_QuestLog", "GetInfo")
+		if type(nfn) == "function" and type(ifn) == "function" then
+			local nr = call(nfn)
+			local entries = nr and plainv(nr[1])
+			if type(entries) == "number" then
+				for i = 1, math.min(entries, 200) do
+					if #out >= MAX_LOG_QUESTS then break end
+					local ir = call(ifn, i)
+					local info = ir and ir[1]
+					if not secret(info) and type(info) == "table" and plainv(info.isHeader) ~= true then
+						local qid = plainv(info.questID)
+						if type(qid) == "number" then
+							local comp = plainv(info.isComplete)
+							out[#out + 1] = { id = qid, wuberReady = (comp == true or comp == 1) }
+						end
+					end
+				end
+				return out
+			end
+		end
+
+		local cn = gfn("GetNumQuestLogEntries")
+		local cq = gfn("GetQuestLogTitle")
+		if type(cn) == "function" and type(cq) == "function" then
+			local nr = call(cn)
+			local entries = nr and plainv(nr[1])
+			if type(entries) == "number" then
+				for i = 1, math.min(entries, 200) do
+					if #out >= MAX_LOG_QUESTS then break end
+					local qr = call(cq, i)
+					if qr and plainv(qr[4]) ~= true then
+						local qid = plainv(qr[8])
+						if type(qid) == "number" then
+							local comp = plainv(qr[6])
+							out[#out + 1] = { id = qid, wuberReady = (comp == true or comp == 1) }
+						end
+					end
+				end
+			end
+		end
+		return out
+	end
+
+	local function mapNameOf(mapID)
+		local r = call(tfn("C_Map", "GetMapInfo"), mapID)
+		local info = r and r[1]
+		if not secret(info) and type(info) == "table" and not secret(info.name) and type(info.name) == "string" then
+			return short(info.name, 40)
+		end
+		return nil
+	end
+
+	local function inspectEndList(codexFn, idList, side, hereMap, W, errState)
+		if type(idList) ~= "table" then return nil, nil end
+		local sawWrongSide, sawEra, sawBadCoords, sawNoSpawns = false, false, false, false
+		local best = nil
+		for i = 1, math.min(#idList, MAX_ENDS) do
+			local eid = idList[i]
+			if type(eid) == "number" then
+				local er, ewhy = call(codexFn, eid)
+				if not er then
+					errState.count = errState.count + 1
+					if not errState.first then errState.first = ewhy end
+				else
+					local rec = er[1]
+					if not secret(rec) and type(rec) == "table" then
+						local fac = nil
+						if rec.faction ~= nil and not secret(rec.faction) then
+							fac = plainv(rec.faction)
+						end
+						local facOk = true
+						if type(fac) == "string" and fac ~= "AH" and side and not fac:find(side, 1, true) then
+							facOk = false
+							sawWrongSide = true
+						end
+						if facOk then
+							if type(rec.spawns) ~= "table" or #rec.spawns == 0 then
+								sawNoSpawns = true
+							else
+								for j = 1, math.min(#rec.spawns, MAX_SPAWNS) do
+									local s = rec.spawns[j]
+									if not secret(s) and type(s) == "table" then
+										local rawF = plainv(s.f)
+										if rawF == "e" then
+											sawEra = true
+										else
+											local map = finiteNum(s.map, 1, 1e6)
+											local x = finiteNum(s.x, 0, 100)
+											local y = finiteNum(s.y, 0, 100)
+											if map and x and y then
+												local x01, y01 = x / 100, y / 100
+												local placeObj = type(W) == "table" and type(W.PlaceAt) == "function" and W.PlaceAt(map, x01, y01) or nil
+												local cand = {
+													faction = fac,
+													spawnCount = #rec.spawns,
+													rawMap = plainv(s.map),
+													rawMapType = type(s.map),
+													rawX = plainv(s.x),
+													rawXType = type(s.x),
+													rawY = plainv(s.y),
+													rawYType = type(s.y),
+													rawF = rawF,
+													rawFType = type(s.f),
+													rawZ = plainv(s.z),
+													rawZType = type(s.z),
+													x01 = x01,
+													y01 = y01,
+													place = placeObj and placeObj.name or nil,
+													placeKind = placeObj and placeObj.kind or nil,
+													mapName = not placeObj and mapNameOf(map) or nil,
+												}
+												if not best or (hereMap and map == hereMap and best.rawMap ~= hereMap) then
+													best = cand
+												end
+											else
+												sawBadCoords = true
+											end
+										end
+									end
+								end
+							end
+						end
+					end
+				end
+			end
+		end
+		if best then return best, nil end
+		if sawEra then return nil, "era" end
+		if sawWrongSide then return nil, "wrong-side" end
+		if sawBadCoords then return nil, "bad-coords" end
+		if sawNoSpawns then return nil, "no-spawns" end
+		return nil, "none"
+	end
+
+	local function probeNavTarget(P, addonVersion, errState)
+		local nav = P.Nav
+		local navType = type(nav)
+		local navApi = (not secret(nav) and navType == "table") and nav.API or nil
+		local navApiType = type(navApi)
+		local navVer = (not secret(navApi) and navApiType == "table") and plainv(navApi.version) or nil
+		local navMinor = (not secret(navApi) and navApiType == "table") and plainv(navApi.minor) or nil
+		local targetFn = (not secret(navApi) and navApiType == "table") and navApi.Target or nil
+		local targetType = type(targetFn)
+
+		local refuseReason = nil
+		if navType ~= "table" then
+			refuseReason = "nav=" .. navType
+		elseif navApiType ~= "table" then
+			refuseReason = "nav.API=" .. navApiType
+		elseif navVer ~= 1 then
+			refuseReason = "version=" .. tostring(navVer)
+		elseif type(navMinor) ~= "number" or navMinor < 1 then
+			refuseReason = "minor=" .. tostring(navMinor)
+		elseif targetType ~= "function" then
+			refuseReason = "Target=" .. targetType
+		end
+
+		if refuseReason then
+			local line = string.format(
+				"status=REFUSED reason=%s nav=%s v=%s minor=%s target=%s",
+				refuseReason, navType, tostring(navVer), tostring(navMinor), targetType
+			)
+			local rec = {
+				at = clock(),
+				inCombat = false,
+				polestarLoaded = true,
+				addonVersion = addonVersion,
+				status = "REFUSED",
+				reason = refuseReason,
+				navType = navType,
+				navApiType = navApiType,
+				navVersion = navVer,
+				navMinor = navMinor,
+				targetType = targetType,
+				errors = 0,
+				blocked = 0,
+			}
+			G.Put("NAVTARGET", line, rec)
+			say("Nav target: " .. line)
+			return
+		end
+
+		local cgFn = gfn("collectgarbage")
+		local memBefore = type(cgFn) == "function" and cgFn("count") or 0
+		local profFn = gfn("debugprofilestop")
+		local t0 = type(profFn) == "function" and profFn() or 0
+		local codexBefore = addonLoaded("Polestar_Codex")
+		local blockedBefore = PT.blocked
+
+		local tr, twhy = call(targetFn)
+
+		local t1 = type(profFn) == "function" and profFn() or 0
+		local ms = round(math.max(0, t1 - t0))
+		local memAfter = type(cgFn) == "function" and cgFn("count") or 0
+		local memDeltaKB = round(memAfter - memBefore)
+		local codexAfter = addonLoaded("Polestar_Codex")
+		local blockedDelta = PT.blocked - blockedBefore
+
+		local navErrors, navFirstErr = 0, nil
+		if not tr then
+			navErrors = 1
+			navFirstErr = twhy
+			errState.count = errState.count + 1
+			if not errState.first then errState.first = twhy end
+		end
+
+		local tgt = tr and tr[1] or nil
+		local hasTarget = (tgt ~= nil)
+		local tgtType = type(tgt)
+		local mapVal, mapType, xVal, xType, yVal, yType
+		local kindVal, kindType, questVal, questType
+		local titleVal, titleType, nextType, hasNext, nextKind, nextKindType
+		local placeName = "none"
+
+		if not secret(tgt) and tgtType == "table" then
+			mapVal = plainv(tgt.map)
+			mapType = type(tgt.map)
+			xVal = plainv(tgt.x)
+			xType = type(tgt.x)
+			yVal = plainv(tgt.y)
+			yType = type(tgt.y)
+			kindVal = plainv(tgt.kind)
+			kindType = type(tgt.kind)
+			questVal = plainv(tgt.quest)
+			questType = type(tgt.quest)
+			titleType = type(tgt.title)
+			if not secret(tgt.title) and titleType == "string" then
+				titleVal = string.sub(tgt.title, 1, 30)
+			end
+			nextType = type(tgt.next)
+			hasNext = (not secret(tgt.next) and nextType == "table")
+			if hasNext then
+				nextKind = plainv(tgt.next.kind)
+				nextKindType = type(tgt.next.kind)
+			end
+			local fMap = finiteNum(tgt.map, 1, 1e6)
+			local fX = finiteNum(tgt.x, 0, 1)
+			local fY = finiteNum(tgt.y, 0, 1)
+			if fMap and fX and fY then
+				local W = rawget(_G, "Wuber")
+				local pObj = type(W) == "table" and type(W.PlaceAt) == "function" and W.PlaceAt(fMap, fX, fY) or nil
+				if type(pObj) == "table" and type(pObj.name) == "string" then
+					placeName = pObj.name
+				end
+			end
+		end
+
+		local loadedDuringRead = (not codexBefore and codexAfter)
+		local status, reason
+		if navErrors > 0 then
+			status = "REFUSED"
+			reason = navFirstErr or "target error"
+		elseif loadedDuringRead then
+			status = "REFUSED"
+			reason = "Polestar_Codex loaded"
+		elseif blockedDelta > 0 then
+			status = "REFUSED"
+			reason = "blocked=" .. tostring(blockedDelta)
+		else
+			status = "PROVEN"
+			reason = nil
+		end
+
+		local line = string.format(
+			"status=%s%s v=%s.%s target=%s place=%s kind=%s next=%s ms=%.1f kb=%d loaded=%s errors=%d blocked=%d",
+			status,
+			reason and (" reason=" .. reason) or "",
+			tostring(navVer),
+			tostring(navMinor),
+			hasTarget and tgtType or "nil",
+			placeName,
+			tostring(kindVal or "nil"),
+			hasNext and tostring(nextKind or "yes") or "no",
+			ms,
+			memDeltaKB,
+			loadedDuringRead and "yes" or "no",
+			navErrors,
+			blockedDelta
+		)
+
+		local rec = {
+			at = clock(),
+			inCombat = false,
+			polestarLoaded = true,
+			addonVersion = addonVersion,
+			status = status,
+			reason = reason,
+			navType = navType,
+			navApiType = navApiType,
+			navVersion = navVer,
+			navMinor = navMinor,
+			targetType = targetType,
+			hasTarget = hasTarget,
+			targetResultType = tgtType,
+			map = mapVal,
+			mapType = mapType,
+			x = xVal,
+			xType = xType,
+			y = yVal,
+			yType = yType,
+			kind = kindVal,
+			kindType = kindType,
+			quest = questVal,
+			questType = questType,
+			title = titleVal,
+			titleType = titleType,
+			nextType = nextType,
+			hasNext = hasNext,
+			nextKind = nextKind,
+			nextKindType = nextKindType,
+			place = placeName,
+			ms = ms,
+			memDeltaKB = memDeltaKB,
+			codexAddonLoadedBefore = codexBefore,
+			codexAddonLoadedAfter = codexAfter,
+			errors = navErrors,
+			firstError = navFirstErr,
+			blocked = blockedDelta,
+		}
+		G.Put("NAVTARGET", line, rec)
+		say("Nav target: " .. line)
+	end
+
+	function G.PolestarPress()
+		wirePolestar()
+		if L.InCombat() then
+			local rec = { at = clock(), inCombat = true, status = "skipped, in combat" }
+			G.Put("POLESTAR", "skipped, in combat", rec)
+			G.Put("NAVTARGET", "skipped, in combat", { at = clock(), inCombat = true, status = "skipped, in combat" })
+			say("Polestar check: skipped, in combat")
+			return rec
+		end
+
+		PT.blocked = 0
+		PT.active = true
+		local errState = { count = 0, first = nil }
+
+		local function finish(line, rec)
+			PT.active = false
+			rec.errors = errState.count
+			rec.firstError = errState.first
+			rec.blocked = PT.blocked
+			G.Put("POLESTAR", line, rec)
+			say("Polestar check: " .. line)
+			return rec
+		end
+
+		local polestarLoaded = addonLoaded("Polestar")
+		if not polestarLoaded then
+			G.Put("NAVTARGET", "status=REFUSED reason=Polestar not loaded", {
+				at = clock(),
+				inCombat = false,
+				polestarLoaded = false,
+				status = "REFUSED",
+				reason = "Polestar not loaded",
+				errors = errState.count,
+				blocked = PT.blocked,
+			})
+			return finish("Polestar not loaded", { at = clock(), inCombat = false, polestarLoaded = false })
+		end
+
+		local verR = call(tfn("C_AddOns", "GetAddOnMetadata"), "Polestar", "Version")
+		local addonVersion = verR and plainv(verR[1]) or nil
+		local P = rawget(_G, "Polestar")
+		local pType = type(P)
+		if pType ~= "table" then
+			G.Put("NAVTARGET", "status=REFUSED reason=polestar=" .. pType, {
+				at = clock(),
+				inCombat = false,
+				polestarLoaded = true,
+				addonVersion = addonVersion,
+				polestarType = pType,
+				status = "REFUSED",
+				reason = "polestar=" .. pType,
+				errors = errState.count,
+				blocked = PT.blocked,
+			})
+			return finish("polestar=bad type=" .. pType, {
+				at = clock(),
+				inCombat = false,
+				polestarLoaded = true,
+				addonVersion = addonVersion,
+				polestarType = pType,
+				usable = false,
+			})
+		end
+
+		local api = P.API
+		local apiVer = type(api) == "table" and plainv(api.version) or nil
+		local apiVerType = type(api) == "table" and type(api.version) or "nil"
+		local compat = P.Compat
+		local isReadyFn = type(compat) == "table" and compat.IsQuestReadyForTurnIn or nil
+		local isOnFn = type(compat) == "table" and compat.IsOnQuest or nil
+		local compatType = type(isReadyFn)
+		local codexAddonBefore = addonLoaded("Polestar_Codex")
+		local codex = P.Codex
+		local codexIsLoadedFn = type(codex) == "table" and codex.IsLoaded or nil
+		local codexLoadedBefore = false
+		if type(codexIsLoadedFn) == "function" then
+			local lr, lwhy = call(codexIsLoadedFn)
+			if lr then
+				codexLoadedBefore = (plainv(lr[1]) == true)
+			else
+				errState.count = errState.count + 1
+				if not errState.first then errState.first = lwhy end
+			end
+		end
+
+		if apiVer ~= 1 or compatType ~= "function" then
+			probeNavTarget(P, addonVersion, errState)
+			local line = string.format(
+				"polestar=yes v=%s api=%s(%s) compat=%s usable=no",
+				tostring(addonVersion or "?"), tostring(apiVer), apiVerType, compatType
+			)
+			return finish(line, {
+				at = clock(),
+				inCombat = false,
+				polestarLoaded = true,
+				addonVersion = addonVersion,
+				polestarType = pType,
+				apiVersion = apiVer,
+				apiVersionType = apiVerType,
+				compatType = compatType,
+				codexAddonLoadedBefore = codexAddonBefore,
+				codexIsLoadedBefore = codexLoadedBefore,
+				usable = false,
+			})
+		end
+
+		-- Step 2: Quest state by public calls only
+		local quests = readQuestIds()
+		local readyIds, disagreeIds, stateRows = {}, {}, {}
+		for _, q in ipairs(quests) do
+			local onVal, onType = nil, "nil"
+			if type(isOnFn) == "function" then
+				local r, why = call(isOnFn, q.id)
+				if r then
+					onVal = plainv(r[1])
+					onType = type(r[1])
+				else
+					errState.count = errState.count + 1
+					if not errState.first then errState.first = why end
+				end
+			end
+			local rr, rwhy = call(isReadyFn, q.id)
+			local rVal, rType = nil, "nil"
+			if rr then
+				rVal = plainv(rr[1])
+				rType = type(rr[1])
+			else
+				errState.count = errState.count + 1
+				if not errState.first then errState.first = rwhy end
+			end
+			local pReady = (rVal == true)
+			if pReady then readyIds[#readyIds + 1] = q.id end
+			if pReady ~= q.wuberReady then disagreeIds[#disagreeIds + 1] = q.id end
+			stateRows[#stateRows + 1] = {
+				id = q.id,
+				isOnQuest = onVal,
+				isOnType = onType,
+				isReady = rVal,
+				isReadyType = rType,
+				wuberReady = q.wuberReady,
+			}
+		end
+
+		-- Steps 3, 4, 5: Hand-in places ONLY when Codex is already loaded, timed and measured
+		local cgFn = gfn("collectgarbage")
+		local memBefore = type(cgFn) == "function" and cgFn("count") or 0
+		local profFn = gfn("debugprofilestop")
+		local t0 = type(profFn) == "function" and profFn() or 0
+		local places = {}
+		local placed, unplaced = 0, 0
+
+		if codexLoadedBefore and type(codex) == "table" and type(codex.Quest) == "function" then
+			local W = rawget(_G, "Wuber")
+			local hereMap = type(W) == "table" and type(W.MyPosition) == "function" and select(1, W.MyPosition()) or nil
+			local side = playerSide()
+			for i = 1, math.min(#readyIds, MAX_READY_QUESTS) do
+				local qid = readyIds[i]
+				local qr, qwhy = call(codex.Quest, qid)
+				if not qr then
+					errState.count = errState.count + 1
+					if not errState.first then errState.first = qwhy end
+					unplaced = unplaced + 1
+					places[#places + 1] = { id = qid, shape = "error" }
+				else
+					local qrec = qr[1]
+					local qType = type(qrec)
+					local ends = (not secret(qrec) and qType == "table") and qrec["end"] or nil
+					local npcIds = type(ends) == "table" and ends.npc or nil
+					local objIds = type(ends) == "table" and ends.object or nil
+					local npcCount = type(npcIds) == "table" and #npcIds or 0
+					local objCount = type(objIds) == "table" and #objIds or 0
+
+					local hit, reason = nil, nil
+					if npcCount > 0 and type(codex.Npc) == "function" then
+						hit, reason = inspectEndList(codex.Npc, npcIds, side, hereMap, W, errState)
+					end
+					local viaObject = false
+					if not hit and objCount > 0 and type(codex.Object) == "function" then
+						local ohit, oreason = inspectEndList(codex.Object, objIds, side, hereMap, W, errState)
+						if ohit then
+							hit = ohit
+							viaObject = true
+						elseif not reason or reason == "none" then
+							reason = oreason
+						end
+					end
+
+					if hit then
+						local shape = hit.placeKind or (hit.place and "placed") or "unplaced"
+						if viaObject and shape == "unplaced" then shape = "object" end
+						if hit.place then placed = placed + 1 else unplaced = unplaced + 1 end
+						places[#places + 1] = {
+							id = qid,
+							questRecordType = qType,
+							npcCount = npcCount,
+							objectCount = objCount,
+							faction = hit.faction,
+							spawnCount = hit.spawnCount,
+							rawMap = hit.rawMap,
+							rawMapType = hit.rawMapType,
+							rawX = hit.rawX,
+							rawXType = hit.rawXType,
+							rawY = hit.rawY,
+							rawYType = hit.rawYType,
+							rawF = hit.rawF,
+							rawFType = hit.rawFType,
+							rawZ = hit.rawZ,
+							rawZType = hit.rawZType,
+							x01 = hit.x01,
+							y01 = hit.y01,
+							place = hit.place or "none",
+							mapName = hit.mapName,
+							shape = shape,
+						}
+					else
+						unplaced = unplaced + 1
+						places[#places + 1] = {
+							id = qid,
+							questRecordType = qType,
+							npcCount = npcCount,
+							objectCount = objCount,
+							place = "none",
+							shape = reason or "no-end",
+						}
+					end
+				end
+			end
+		end
+
+		local t1 = type(profFn) == "function" and profFn() or 0
+		local ms = round(math.max(0, t1 - t0))
+		local memAfter = type(cgFn) == "function" and cgFn("count") or 0
+		local memDeltaKB = round(memAfter - memBefore)
+		local codexAddonAfter = addonLoaded("Polestar_Codex")
+		local codexLoadedAfter = false
+		if type(codexIsLoadedFn) == "function" then
+			local lr = call(codexIsLoadedFn)
+			if lr then codexLoadedAfter = (plainv(lr[1]) == true) end
+		end
+
+		local rec = {
+			at = clock(),
+			inCombat = false,
+			polestarLoaded = true,
+			usable = true,
+			addonVersion = addonVersion,
+			polestarType = pType,
+			apiVersion = apiVer,
+			apiVersionType = apiVerType,
+			compatType = compatType,
+			codexAddonLoadedBefore = codexAddonBefore,
+			codexIsLoadedBefore = codexLoadedBefore,
+			codexAddonLoadedAfter = codexAddonAfter,
+			codexIsLoadedAfter = codexLoadedAfter,
+			questsChecked = #quests,
+			readyCount = #readyIds,
+			readyIds = readyIds,
+			disagreeCount = #disagreeIds,
+			disagreeIds = disagreeIds,
+			stateRows = stateRows,
+			placed = placed,
+			unplaced = unplaced,
+			places = places,
+			ms = ms,
+			slow = ms > 16,
+			memDeltaKB = memDeltaKB,
+		}
+
+		probeNavTarget(P, addonVersion, errState)
+		local line = string.format(
+			"polestar=yes v=%s api=%s codex=%s ready=%d placed=%d unplaced=%d ms=%.1f errors=%d blocked=%d",
+			tostring(addonVersion or "?"),
+			tostring(apiVer or "?"),
+			codexLoadedBefore and "loaded" or "not loaded",
+			#readyIds,
+			placed,
+			unplaced,
+			ms,
+			errState.count,
+			PT.blocked
+		)
+		return finish(line, rec)
+	end
+end
+
+---------------------------------------------------------------------------
+-- 2.6.2 Group facts (step 01d): LEAVE, INVITE, CREWINVITE, GROUP123, GROUPCAST, DUNGEONCAST
+---------------------------------------------------------------------------
+
+do
+	local GROUP_DURATION = 600
+	local GF = {
+		wired = false,
+		leaveGen = 0,
+		leaveRec = nil,
+		inviteRec = nil,
+		crewGen = 0,
+		crewLast = nil,
+		crewPrompt = nil,
+		groupGen = 0,
+		groupActive = false,
+		lastUiError = nil,
+	}
+	G.GroupFacts = GF
+
+	local function buildKey()
+		local fn = gfn("GetBuildInfo")
+		if type(fn) ~= "function" then return "?" end
+		local r = call(fn)
+		if not r then return "?" end
+		local b = plainv(r[2])
+		if b == "nil" or b == "secret" then return "?" end
+		return tostring(b)
+	end
+
+	local function blockedLeaveFlag(build)
+		local db = gfn("WuberDB")
+		if type(db) ~= "table" then return false end
+		local bb = db.blockedBuild
+		if type(bb) ~= "table" then return false end
+		local entry = bb[build]
+		if type(entry) ~= "table" then return false end
+		return entry.leave == true
+	end
+
+	local function eventText(ev, ...)
+		local a, b = ...
+		local parts = {}
+		if not secret(ev) and ev ~= nil then parts[#parts + 1] = short(ev, 40) end
+		if not secret(a) and a ~= nil then parts[#parts + 1] = short(a, 40) end
+		if not secret(b) and b ~= nil then parts[#parts + 1] = short(b, 40) end
+		return table.concat(parts, " ")
+	end
+
+	local function isGroupActive()
+		return GF.groupActive == true
+	end
+
+	local function currentGroupInfo()
+		local rRaid = first(gfn("IsInRaid"))
+		local rGroup = first(gfn("IsInGroup"))
+		local gType = "solo"
+		if rRaid == true then
+			gType = "raid"
+		elseif rGroup == true then
+			gType = "party"
+		elseif type(rGroup) == "string" then
+			gType = rGroup
+		end
+		local gSize = first(gfn("GetNumGroupMembers"))
+		return gType, gSize
+	end
+
+	local function currentInstanceInfo()
+		local r = call(gfn("IsInInstance"))
+		if not r then return "unknown", "unknown" end
+		return plainv(r[1]), plainv(r[2])
+	end
+
+	local function onGroupBlocked(ev, ...)
+		local txt = eventText(ev, ...)
+		if GF.inviteRec and GF.inviteRec.watching then
+			if #GF.inviteRec.blocked < 10 then GF.inviteRec.blocked[#GF.inviteRec.blocked + 1] = txt end
+			local line = string.format("result=%s blocked=%d", tostring(GF.inviteRec.result), #GF.inviteRec.blocked)
+			G.Put("INVITE", line, GF.inviteRec)
+		end
+		if GF.leaveRec and GF.leaveRec.watching then
+			if #GF.leaveRec.blocked < 10 then GF.leaveRec.blocked[#GF.leaveRec.blocked + 1] = txt end
+			local line = string.format(
+				"call=%s result=%s before=%s after=%s blockedLeave=%s blocked=%d",
+				tostring(GF.leaveRec.callUsed),
+				tostring(GF.leaveRec.result),
+				tostring(GF.leaveRec.inGroupBefore),
+				tostring(GF.leaveRec.inGroupAfter),
+				tostring(GF.leaveRec.blockedLeave),
+				#GF.leaveRec.blocked
+			)
+			G.Put("LEAVE", line, GF.leaveRec)
+		end
+		if GF.crewLast and GF.crewLast.watching then
+			if #GF.crewLast.blocked < 10 then GF.crewLast.blocked[#GF.crewLast.blocked + 1] = txt end
+			local line = string.format(
+				"call=%s result=%s arrived=%s blocked=%d",
+				tostring(GF.crewLast.callUsed),
+				tostring(GF.crewLast.result),
+				tostring(GF.crewLast.arrived),
+				#GF.crewLast.blocked
+			)
+			G.Put("CREWINVITE", line, GF.crewLast)
+		end
+	end
+
+	local function onUiError(ev, ...)
+		local a, b = ...
+		local msg = plainv(b ~= nil and b or a)
+		if isGroupActive() then
+			GF.lastUiError = { at = L.Now(), msg = msg }
+		end
+		if GF.inviteRec and GF.inviteRec.watching then
+			if #GF.inviteRec.errors < 10 then GF.inviteRec.errors[#GF.inviteRec.errors + 1] = msg end
+			local line = string.format("result=%s blocked=%d", tostring(GF.inviteRec.result), #GF.inviteRec.blocked)
+			G.Put("INVITE", line, GF.inviteRec)
+		end
+		if GF.crewLast and GF.crewLast.watching then
+			if #GF.crewLast.errors < 10 then GF.crewLast.errors[#GF.crewLast.errors + 1] = msg end
+			local line = string.format(
+				"call=%s result=%s arrived=%s blocked=%d",
+				tostring(GF.crewLast.callUsed),
+				tostring(GF.crewLast.result),
+				tostring(GF.crewLast.arrived),
+				#GF.crewLast.blocked
+			)
+			G.Put("CREWINVITE", line, GF.crewLast)
+		end
+	end
+
+	local function onPartyChat(ev, ...)
+		if not isGroupActive() then return end
+		local msg = ...
+		if secret(msg) or type(msg) ~= "string" then return end
+		if not msg:find("123", 1, true) then return end
+		local rec = {
+			at = clock(),
+			event = ev,
+			matched = short(msg, 40),
+		}
+		local line = string.format("event=%s matched=%s", tostring(ev), rec.matched)
+		G.Put("GROUP123", line, rec)
+		say("Group summon facts: recorded 123 via " .. tostring(ev) .. ".")
+	end
+
+	local function onSpellCast(ev, unit, _, spellID)
+		if not isGroupActive() then return end
+		if secret(unit) or unit ~= "player" then return end
+		if secret(spellID) or tonumber(spellID) ~= 698 then return end
+
+		local inInst, instType = currentInstanceInfo()
+		local gType, gSize = currentGroupInfo()
+		local outcome = "failed"
+		local failText = nil
+		if ev == "UNIT_SPELLCAST_SUCCEEDED" then
+			outcome = "succeeded"
+		else
+			if GF.lastUiError and (L.Now() - GF.lastUiError.at) <= 2 then
+				failText = GF.lastUiError.msg
+			else
+				failText = ev
+			end
+		end
+
+		local rec = {
+			at = clock(),
+			event = ev,
+			spellId = 698,
+			outcome = outcome,
+			failText = failText,
+			groupType = gType,
+			groupSize = gSize,
+			inInstance = inInst,
+			instanceType = instType,
+		}
+		local id = "GROUPCAST"
+		if instType == "party" then id = "DUNGEONCAST" end
+		local line = string.format(
+			"outcome=%s group=%s(%s) inst=%s fail=%s",
+			outcome,
+			tostring(gType),
+			tostring(gSize),
+			tostring(instType),
+			tostring(failText or "none")
+		)
+		G.Put(id, line, rec)
+		say("Group summon facts: " .. id .. " " .. line)
+	end
+
+	local function onGroupEvent(ev, fn)
+		L.On(ev, function(...) fn(ev, ...) end)
+	end
+
+	local function wireGroupEvents()
+		if GF.wired then return end
+		GF.wired = true
+		onGroupEvent("ADDON_ACTION_BLOCKED", onGroupBlocked)
+		onGroupEvent("ADDON_ACTION_FORBIDDEN", onGroupBlocked)
+		onGroupEvent("UI_ERROR_MESSAGE", onUiError)
+		onGroupEvent("CHAT_MSG_PARTY", onPartyChat)
+		onGroupEvent("CHAT_MSG_PARTY_LEADER", onPartyChat)
+		onGroupEvent("UNIT_SPELLCAST_SUCCEEDED", onSpellCast)
+		onGroupEvent("UNIT_SPELLCAST_FAILED", onSpellCast)
+		onGroupEvent("UNIT_SPELLCAST_FAILED_QUIET", onSpellCast)
+		onGroupEvent("UNIT_SPELLCAST_INTERRUPTED", onSpellCast)
+	end
+
+	function G.LeaveTestPress()
+		wireGroupEvents()
+		GF.leaveGen = GF.leaveGen + 1
+		local gen = GF.leaveGen
+
+		local build = buildKey()
+		local blockedLeave = blockedLeaveFlag(build)
+		local inBefore = first(gfn("IsInGroup"))
+
+		-- Step 1: INVITE — try DeclineGroup from code on any pending invite
+		local invRec = {
+			at = clock(),
+			result = "pending",
+			blocked = {},
+			errors = {},
+			watching = true,
+		}
+		GF.inviteRec = invRec
+		local declineFn = gfn("DeclineGroup")
+		local declineRes = NOCALL
+		if type(declineFn) == "function" then
+			local r, why = call(declineFn)
+			if r then declineRes = "ok" else declineRes = why or "error" end
+		end
+		invRec.result = declineRes
+		G.Put("INVITE", string.format("result=%s blocked=%d", tostring(declineRes), #invRec.blocked), invRec)
+
+		-- Step 2: LEAVE — arm 5 s timer; NEVER call LeaveParty inside the click
+		local leaveRec = {
+			at = clock(),
+			build = build,
+			blockedLeave = blockedLeave,
+			inGroupBefore = inBefore,
+			inGroupAfter = "pending",
+			callUsed = "pending",
+			result = "pending",
+			blocked = {},
+			watching = true,
+		}
+		GF.leaveRec = leaveRec
+		say("Leaving the group in 5 seconds")
+
+		L.After(5, function()
+			if GF.leaveGen ~= gen then return end
+			invRec.watching = false
+			local cpiLeave = tfn("C_PartyInfo", "LeaveParty")
+			local gLeave = gfn("LeaveParty")
+			local fn, callUsed = nil, "none"
+			if type(cpiLeave) == "function" then
+				fn, callUsed = cpiLeave, "C_PartyInfo.LeaveParty"
+			elseif type(gLeave) == "function" then
+				fn, callUsed = gLeave, "LeaveParty"
+			end
+			leaveRec.callUsed = callUsed
+			if type(fn) == "function" then
+				local r, why = call(fn)
+				if r then leaveRec.result = "ok" else leaveRec.result = why or "error" end
+			else
+				leaveRec.result = NOCALL
+			end
+			local lineNow = string.format(
+				"call=%s result=%s before=%s after=%s blockedLeave=%s blocked=%d",
+				tostring(leaveRec.callUsed),
+				tostring(leaveRec.result),
+				tostring(leaveRec.inGroupBefore),
+				tostring(leaveRec.inGroupAfter),
+				tostring(leaveRec.blockedLeave),
+				#leaveRec.blocked
+			)
+			G.Put("LEAVE", lineNow, leaveRec)
+
+			L.After(2, function()
+				if GF.leaveGen ~= gen then return end
+				leaveRec.inGroupAfter = first(gfn("IsInGroup"))
+				leaveRec.watching = false
+				invRec.watching = false
+				local lineAfter = string.format(
+					"call=%s result=%s before=%s after=%s blockedLeave=%s blocked=%d",
+					tostring(leaveRec.callUsed),
+					tostring(leaveRec.result),
+					tostring(leaveRec.inGroupBefore),
+					tostring(leaveRec.inGroupAfter),
+					tostring(leaveRec.blockedLeave),
+					#leaveRec.blocked
+				)
+				G.Put("LEAVE", lineAfter, leaveRec)
+				say("Leave test: " .. lineAfter)
+			end)
+		end)
+
+		return leaveRec
+	end
+
+	local function readLabBarBox()
+		local bar = gfn("WuberLabBarFrame")
+		if type(bar) ~= "table" or type(bar.GetChildren) ~= "function" then return nil end
+		local okC, children = pcall(function() return { bar:GetChildren() } end)
+		if not okC or type(children) ~= "table" then return nil end
+		for _, child in ipairs(children) do
+			if type(child) == "table" and type(child.GetObjectType) == "function" then
+				local okT, ot = pcall(child.GetObjectType, child)
+				if okT and ot == "EditBox" and type(child.GetText) == "function" then
+					local okG, txt = pcall(child.GetText, child)
+					if okG and not secret(txt) and type(txt) == "string" then
+						return txt
+					end
+				end
+			end
+		end
+		return nil
+	end
+
+	local function ensureCrewInvitePrompt()
+		if GF.crewPrompt then return GF.crewPrompt end
+		local cf = gfn("CreateFrame")
+		if type(cf) ~= "function" then return nil end
+		local ok, f = pcall(cf, "Frame", "WuberLabCrewInvitePrompt", gfn("UIParent"))
+		if not ok or type(f) ~= "table" then return nil end
+		pcall(f.SetSize, f, 260, 76)
+		pcall(f.SetPoint, f, "CENTER", gfn("UIParent"), "CENTER", 0, 120)
+		pcall(f.SetFrameStrata, f, "DIALOG")
+		local function makeBtn(gname, label, xOff, arrived)
+			local bOk, b = pcall(cf, "Button", gname, f, "UIPanelButtonTemplate")
+			if not bOk or type(b) ~= "table" then
+				bOk, b = pcall(cf, "Button", gname, f)
+			end
+			if not bOk or type(b) ~= "table" then return end
+			pcall(b.SetSize, b, 110, 26)
+			pcall(b.SetPoint, b, "BOTTOMLEFT", f, "BOTTOMLEFT", xOff, 12)
+			if type(b.SetText) == "function" then pcall(b.SetText, b, label) end
+			if type(b.SetScript) == "function" then
+				pcall(b.SetScript, b, "OnClick", function() G.CrewInvitePick(arrived) end)
+			end
+		end
+		makeBtn("WuberLabCrewInviteYes", "Yes", 14, true)
+		makeBtn("WuberLabCrewInviteNo", "No", 136, false)
+		GF.crewPrompt = f
+		return f
+	end
+
+	function G.CrewInvitePick(arrived)
+		local pick = "no"
+		if arrived then pick = "yes" end
+		local rec = type(GF.crewLast) == "table" and GF.crewLast or {
+			at = clock(),
+			callUsed = "unknown",
+			result = "unknown",
+			blocked = {},
+			errors = {},
+		}
+		rec.at = clock()
+		rec.arrived = pick
+		rec.watching = false
+		GF.crewLast = rec
+		local line = string.format(
+			"call=%s result=%s arrived=%s blocked=%d",
+			tostring(rec.callUsed),
+			tostring(rec.result),
+			pick,
+			#rec.blocked
+		)
+		G.Put("CREWINVITE", line, rec)
+		if GF.crewPrompt and type(GF.crewPrompt.Hide) == "function" then
+			pcall(GF.crewPrompt.Hide, GF.crewPrompt)
+		end
+		say("Crew invite test: saved arrived=" .. pick .. ".")
+		return rec
+	end
+
+	function G.CrewInvitePress(nameArg)
+		wireGroupEvents()
+		GF.crewGen = GF.crewGen + 1
+		local raw = nil
+		if type(nameArg) == "string" and nameArg ~= "" then
+			raw = nameArg
+		else
+			raw = readLabBarBox()
+		end
+		local target = type(raw) == "string" and raw:match("^%s*(.-)%s*$") or ""
+		if target == "" then
+			say("Crew invite test: type your second account's name in the Lab bar box first. Nothing was sent.")
+			return nil
+		end
+
+		local cpiInvite = tfn("C_PartyInfo", "InviteUnit")
+		local gInvite = gfn("InviteUnit")
+		local fn, callUsed = nil, "none"
+		if type(cpiInvite) == "function" then
+			fn, callUsed = cpiInvite, "C_PartyInfo.InviteUnit"
+		elseif type(gInvite) == "function" then
+			fn, callUsed = gInvite, "InviteUnit"
+		end
+
+		local rec = {
+			at = clock(),
+			callUsed = callUsed,
+			result = "pending",
+			arrived = "pending",
+			blocked = {},
+			errors = {},
+			watching = true,
+		}
+		GF.crewLast = rec
+
+		local res = NOCALL
+		if type(fn) == "function" then
+			local r, why = call(fn, target)
+			if r then res = "ok" else res = why or "error" end
+		end
+		rec.result = res
+		local line = string.format(
+			"call=%s result=%s arrived=pending blocked=%d",
+			tostring(callUsed),
+			tostring(res),
+			#rec.blocked
+		)
+		G.Put("CREWINVITE", line, rec)
+
+		local f = ensureCrewInvitePrompt()
+		if f and type(f.Show) == "function" then pcall(f.Show, f) end
+		say("Crew invite test: Did the invite arrive? Press Yes or No.")
+		return rec
+	end
+
+	function G.GroupSummonPress()
+		wireGroupEvents()
+		GF.groupGen = GF.groupGen + 1
+		local gen = GF.groupGen
+		GF.groupActive = true
+		L.After(GROUP_DURATION, function()
+			if GF.groupGen == gen then GF.groupActive = false end
+		end)
+		say("Group summon facts: watching party '123' and spell 698 for 10 minutes.")
+		return true
+	end
+end
+
+---------------------------------------------------------------------------
+-- 2.6.2 Helper file test (step 13a): RELOADDATA
+---------------------------------------------------------------------------
+
+do
+	local function safeCount(tbl)
+		if secret(tbl) or type(tbl) ~= "table" then return nil end
+		local ok, n = pcall(function() return #tbl end)
+		if not ok or secret(n) or type(n) ~= "number" then return nil end
+		return n
+	end
+
+	function G.HelperFilePress()
+		local data = rawget(_G, "WuberHelperData")
+		if secret(data) or type(data) ~= "table" then
+			local rec = {
+				at = clock(),
+				present = false,
+				v = "nil",
+				made = "nil",
+				total = 0,
+				counts = {},
+			}
+			local line = "missing (WuberHelperData not loaded)"
+			G.Put("RELOADDATA", line, rec)
+			say("Helper file test: " .. line)
+			return rec
+		end
+
+		local okV, rawV = pcall(function() return data.v end)
+		local okM, rawM = pcall(function() return data.made end)
+		local v = okV and plainv(rawV) or "error"
+		local made = okM and plainv(rawM) or "error"
+
+		local counts, realms, total = {}, {}, 0
+		local okIter = pcall(function()
+			for k, val in pairs(data) do
+				if not secret(k) and type(k) == "string" and k ~= "v" and k ~= "made" and not secret(val) and type(val) == "table" then
+					local hCount = safeCount(val.H)
+					local aCount = safeCount(val.A)
+					if hCount ~= nil or aCount ~= nil then
+						local rName = short(k, 20)
+						counts[rName] = { H = hCount, A = aCount }
+						realms[#realms + 1] = rName
+						total = total + (hCount or 0) + (aCount or 0)
+					end
+				end
+			end
+		end)
+
+		table.sort(realms)
+		local parts = {}
+		for _, rName in ipairs(realms) do
+			local c = counts[rName]
+			local fParts = {}
+			if c.H ~= nil then fParts[#fParts + 1] = "H=" .. tostring(c.H) end
+			if c.A ~= nil then fParts[#fParts + 1] = "A=" .. tostring(c.A) end
+			parts[#parts + 1] = rName .. "(" .. table.concat(fParts, ",") .. ")"
+		end
+
+		local rec = {
+			at = clock(),
+			present = true,
+			v = v,
+			made = made,
+			total = total,
+			counts = counts,
+			iterOk = okIter,
+		}
+		local realmSummary = #parts > 0 and table.concat(parts, " ") or "realms=none"
+		local line = string.format("v=%s made=%s total=%d %s", tostring(v), tostring(made), total, realmSummary)
+		G.Put("RELOADDATA", line, rec)
+		say("Helper file test: " .. line)
+		return rec
+	end
+end
+
+-- rows in the Game facts panel, before "Show the answers"
 if type(G.PANEL) == "table" then
 	local rows = {
 		{ "Layer check", "In a group with your second account. Reads UnitPhaseReason on every group member now and for 5 minutes, with the time and each member's zone. Sends nothing.", function() G.PhasePress() end },
@@ -1042,6 +2446,12 @@ if type(G.PANEL) == "table" then
 		{ "2.6.2 facts", "Any character. Reads quest log entries/headers/complete both ways, Hearthstone bind/cooldown, and hooks item tooltips for 30 s (hover your Hearthstone). Sends nothing.", function() G.Facts262Press() end },
 		{ "Flight facts", "At a flight master with the map open (and optionally on a dock/tower). Reads every taxi node type and your map position. Never flies or clicks a node.", function() G.Flight262Press() end },
 		{ "Sound test", "Any character, sound on. Checks pitch calls, plays a coin sound then 8 built-in sounds 1 s apart, and asks Rising or Not rising. Sends nothing.", function() G.SoundTestPress() end },
+		{ "Link test", "Needs a [Wuber] advert in chat. Prints a local [Book] link, checks click hooks, and for 5 min adds [Book] to [Wuber] channel lines while watching for blocks. Sends nothing.", function() G.LinkTestPress() end },
+		{ "Polestar check", "Out of combat (and once in combat). Checks Polestar presence, API.version, quest turn-in agreement, and Codex hand-in places only when already loaded. Never loads Polestar data.", function() G.PolestarPress() end },
+		{ "Leave test", "In a group with a second account or friend (ask them to invite you once more before pressing). Checks WuberDB.blockedBuild, calls DeclineGroup from code, then leaves after 5 s from a timer.", function() G.LeaveTestPress() end },
+		{ "Crew invite test", "Second account online and NOT in your group: type its name in the Lab bar box, press once to send ONE invite from the click, then answer Yes or No.", function() G.CrewInvitePress() end },
+		{ "Group summon facts", "In a party of 3+ with a Warlock, 2 clickers, and someone outside: for 10 min records party '123' lines and spell 698 casts (open world and dungeon). Never casts or sends.", function() G.GroupSummonPress() end },
+		{ "Helper file test", "Needs the Wuber Helper installed. Reads WuberHelperData.v, .made, and name counts per realm type and faction (counts only). Press once, let the Helper fetch a newer list, /reload, and press again. Sends nothing.", function() return G.HelperFilePress() end },
 	}
 	local at = #G.PANEL + 1
 	for i, row in ipairs(G.PANEL) do if row[1] == "Show the answers" then at = i break end end
@@ -1058,4 +2468,14 @@ for _, row in ipairs({
 	{ "TAXI", "Flight map facts (TaxiNodeGetType)", "moment", "not pressed yet (press Flight facts at a flight master)" },
 	{ "DOCK", "Dock position (map, coords, zone)", "moment", "not pressed yet (press Flight facts on a dock or tower)" },
 	{ "PITCH", "Sound test (pitch calls and ladder)", "moment", "not pressed yet (press Sound test and pick Rising or Not rising)" },
+	{ "LINK", "Link test (clickable chat link and filter)", "moment", "not pressed yet (press Link test, click [Book], fight within 5 min)" },
+	{ "POLESTAR", "Polestar check (quest hand-ins)", "moment", "not pressed yet (press Polestar check twice, then once in combat)" },
+	{ "NAVTARGET", "Polestar nav target (Nav.API.Target)", "moment", "not pressed yet (press Polestar check twice, then once in combat)" },
+	{ "LEAVE", "Leave test (timer LeaveParty and blockedBuild)", "moment", "not pressed yet (group with a friend or second account, press Leave test)" },
+	{ "INVITE", "DeclineGroup from code (pending invite)", "moment", "not pressed yet (ask inviter to invite once more, then press Leave test)" },
+	{ "CREWINVITE", "Crew invite test (InviteUnit from click)", "moment", "not pressed yet (type name in Lab bar box, press Crew invite test)" },
+	{ "GROUP123", "Group summon 123 (party chat events)", "moment", "not pressed yet (press Group summon facts, have a member type 123)" },
+	{ "GROUPCAST", "Group summon cast (spell 698 open world)", "moment", "not pressed yet (press Group summon facts, cast spell 698 in open world)" },
+	{ "DUNGEONCAST", "Group summon cast (spell 698 in dungeon)", "moment", "not pressed yet (press Group summon facts inside a dungeon, cast 698)" },
+	{ "RELOADDATA", "Helper file test (WuberHelperData reload)", "moment", "not pressed yet (press Helper file test before and after /reload)" },
 }) do G.IDS[#G.IDS + 1] = row end

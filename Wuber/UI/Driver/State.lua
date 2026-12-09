@@ -109,8 +109,8 @@ local function safeScript(frame, script, fn)
 	end)
 end
 
-local function toast(text, kind, onClick)
-	if W.UI and type(W.UI.Toast) == "function" then call(W.UI.Toast, text, kind, onClick) end
+local function toast(text, kind, onClick, direct, button)
+	if W.UI and type(W.UI.Toast) == "function" then call(W.UI.Toast, text, kind, onClick, direct, button) end
 end
 
 local function Char()
@@ -302,7 +302,6 @@ function D.Mode()
 	if role == "helper" then return "console" end
 	-- any class runs a service once set up; before that: the welcome
 	if role ~= "driver" then return "welcome" end
-	if type(W.Advanced) == "function" and not W.Advanced() and IsWarlock() and D.CrewCount() == 0 then return "console" end
 	local c = Char()
 	if c and c.wizard ~= true and c.welcomed ~= true and not IsOpen() and #Queue() == 0 and D.CrewCount() == 0 then return "welcome" end
 	return "console"
@@ -357,9 +356,10 @@ end
 -- Close anyway?" Yes closes as before, Cancel leaves it open. Grey lead rows and finished rides are not riders.
 local CLOSE_ASK = "WUBER_CLOSE_RIDERS"
 local function ridersListed()
+	if type(DR.UnfinishedCount) == "function" then return DR.UnfinishedCount() end
 	local n = 0
 	for _, c in pairs(type(DR.customers) == "table" and DR.customers or {}) do
-		if type(c) == "table" and c.state ~= "lead" and c.state ~= "done" and not (c.state == "paid" and c.gone) then n = n + 1 end
+		if type(c) == "table" and c.state ~= "lead" and c.state ~= "done" and c.state ~= "paid" then n = n + 1 end
 	end
 	return n
 end
@@ -372,9 +372,12 @@ local function askClose(n)
 	if type(dialogs) ~= "table" or type(show) ~= "function" then return false end
 	dialogs[CLOSE_ASK] = {
 		text = W.Plural(n, "%d rider is still with you. Close anyway?", "%d riders are still with you. Close anyway?"),
-		button1 = W.L["Yes"], button2 = W.L["Cancel"],
-		OnAccept = function() W.Safe("close", setOnline, false) end,
+		button1 = W.L["Last ride"], button2 = W.L["Cancel"], button3 = W.L["Yes"],
+		OnAccept = function()
+			if type(DR.SetLastRide) == "function" then W.Safe("last ride", DR.SetLastRide, true) end
+		end,
 		OnCancel = function() end,
+		OnAlt = function() W.Safe("close", setOnline, false) end,
 		timeout = 0, whileDead = 1, hideOnEscape = 1, preferredIndex = 3,
 	}
 	local ok, dlg = pcall(show, CLOSE_ASK)
@@ -399,9 +402,9 @@ function setOnline(on, waitCrew)
 	local shiftEnds = not on and IsOpen() and not RaidMode() and D.Role() == "driver"
 	local cut = shiftEnds and cutNow() or nil
 	if type(DR.SetOpen) == "function" then
-		local ok, why = call(DR.SetOpen, on, on and waitCrew or nil)
+		local ok, why, btns = call(DR.SetOpen, on, on and waitCrew or nil)
 		if on and not ok then
-			if why then toast(D.OPEN_WHY[why] or tostring(why), "warn") end
+			if why then toast(D.OPEN_WHY[why] or tostring(why), "warn", nil, true, btns) end
 			return false
 		end
 		-- a crew member cannot stop the captain's raid summons: say so, no close sound
@@ -414,7 +417,7 @@ function setOnline(on, waitCrew)
 		c.drive = on
 		if type(W.SetDriving) == "function" then call(W.SetDriving, on) else W.Fire("SETTINGS", "drive") end
 	end
-	W.Sound(on and "open" or "close")
+	if not (W.db and (W.db.driverSounds == "fares" or W.db.driverSounds == "off")) then W.Sound(on and "open" or "close") end
 	if on and not RaidMode() and D.Role() == "driver" and IsOpen() and not c.advertTipShown then
 		c.advertTipShown = true
 		toast(W.L["Tip: put the word Wuber in any advert you type yourself. Wuber players' addons hear it and find you."], "info")

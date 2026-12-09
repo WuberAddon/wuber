@@ -127,7 +127,9 @@ local function loadCoverage()
 		["Wuber Eats: on/off"] = { "eatsOff" }, -- (2.6.0) Wuber Eats' saved switch
 		["Hidden drivers"] = { "hidden" },
 		["Auto-accept my driver's invite"] = { "autoAccept" },
-		["Leave the group after the ride"] = { "autoLeave" },
+		["Leave the driver's group after I pay"] = { "autoLeave" },
+		["Whisper my driver a thank-you after I pay"] = { "thankWhisper" },
+		["Thank-you message"] = { "thankText", "thankReset" },
 		["My time is worth"] = { "timeValue" },
 		["Invite riders who whisper me"] = { "drive.autoInvite" },
 		["Post an advert when I go online"] = { "advertOnline" },
@@ -146,6 +148,7 @@ local function loadCoverage()
 		["Regulars: percent off"] = { "drive.regularsOff" },
 		["Pause driving when I am away, in an instance or on a flight"] = { "drive.autoPause" },
 		["Keep driving with clickers offline"] = { "drive.clickersOffline" }, -- (2.5.1) power users
+		["Open with my crew on call"] = { "drive.crewOnCall" }, -- (2.6.2) crew on call
 		["Allow Scroll of Liminal Passage hops"] = { "drive.allowScrollHop" },
 		["Hop fee"] = { "drive.scrollHopFee" },
 		["Auto-block summon scroll abusers"] = { "drive.scrollProtection" },
@@ -239,6 +242,8 @@ local function loadCoverage()
 		"(long text) <EditBox> @Rows.lua",
 		"services, trade, lookingforgroup <Frame> @Rows.lua",
 		"services, trade, lookingforgroup <EditBox> @Rows.lua",
+		"Thank you, {driver}! o/ <Frame> @Rows.lua",
+		"Thank you, {driver}! o/ <EditBox> @Rows.lua",
 		"Button <Button> @Rows.lua",
 		"Chat box <Button> @Rows.lua",
 		"Off <Button> @Rows.lua",

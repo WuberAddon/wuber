@@ -66,7 +66,7 @@ end
 function L.PhotoDemoLog(t, myKey)
 	t = num(t) or num(call(time)) or 0
 	myKey = myKey or "anita lift"
-	local l = { v = 1, rides = {}, team = {}, asks = {}, open = {}, seen = {}, wreq = {}, wdec = {}, rivals = {}, raid = {} }
+	local l = { v = 1, rides = {}, team = {}, asks = {}, open = {}, seen = {}, wreq = {}, wdec = {}, rivals = {}, raid = {}, ratings = {} }
 	local base = call(date, "*t", t)
 	if type(base) ~= "table" then return l, nil end
 	local n = 0
@@ -127,6 +127,10 @@ function L.PhotoDemoLog(t, myKey)
 		m = m + 60
 	end
 	l.shift = { start = start, stop = stop, seen = stop }
+	local demoStars = { 5, 5, 4, 5, 5 }
+	for i, stars in ipairs(demoStars) do
+		l.ratings[i] = ("%d,%d,demo-r%d,%s"):format(stop - i * 300, stars, i, NAMED[i] or "Rider")
+	end
 	return l, info
 end
 
@@ -135,7 +139,7 @@ end
 -- two buyers asked at an hour he was shut (the "Try ..." tip). No shift. Same line formats as above.
 function L.PhotoSparseLog(t)
 	t = num(t) or num(call(time)) or 0
-	local l = { v = 1, rides = {}, team = {}, asks = {}, open = {}, seen = {}, wreq = {}, wdec = {}, rivals = {}, raid = {} }
+	local l = { v = 1, rides = {}, team = {}, asks = {}, open = {}, seen = {}, wreq = {}, wdec = {}, rivals = {}, raid = {}, ratings = {} }
 	local base = call(date, "*t", t)
 	if type(base) ~= "table" then return l end
 	local function put(h, open, riders)

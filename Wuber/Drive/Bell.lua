@@ -708,7 +708,7 @@ function DR.BellAlert(text)
 	W.After(SHOWN, function() if g == gen and banner then banner:Hide() placeCounter() end end)
 	showCount()
 	placeCounter()
-	if W.Sound then W.Sound("alert") end
+	if W.Sound and not (W.db and (W.db.driverSounds == "fares" or W.db.driverSounds == "off")) then W.Sound("alert") end
 	if type(FlashClientIcon) == "function" then pcall(FlashClientIcon) end
 	W.Print("|cfff9c53e" .. W.L["alert"] .. "|r: " .. text)
 	return true

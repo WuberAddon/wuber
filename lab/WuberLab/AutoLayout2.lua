@@ -28,6 +28,28 @@ end
 -- tests/layout/sheet_states.lua: the Report a bug sheet over the states the bug hunt found it wrong in
 ---------------------------------------------------------------------------
 
+for _, count in ipairs({ 1, 2 }) do
+	local id = count == 1 and "console_last_ride_one" or "console_last_ride"
+	screen({ id = id, side = "driver", unfold = true,
+		title = "Driver console: Last ride status strip (" .. count .. " to go)",
+		need = gate("Last ride status strip (Drive.LastRide, the tour's console_open)", function(W)
+			return type(W.Drive) == "table" and type(W.Drive.LastRide) == "function" and haveTour("console_open")
+		end),
+		run = function(w)
+			local dr = w.Drive
+			if shotStub(dr, "LastRide", function() return true end) == false then return "no shot stub (L.PhotoKit)" end
+			shotStub(dr, "UnfinishedCount", function() return count end)
+			local r = runOf("console_open")(w)
+			if r ~= true then return r end
+			refreshUI(w)
+			return true
+		end,
+		hide = function()
+			local b = tourScreen("console_open")
+			if b and type(b.hide) == "function" then pcall(b.hide) end
+		end })
+end
+
 -- (the layout check calls Core.Flights.Reset first for sheet_fm_unknown, to forget the flights it knows: this Wuber has no
 -- such function, and the Lab never wipes what a real game has learned, so the booking card is the tour's own)
 for _, sc in ipairs({
@@ -545,6 +567,39 @@ do
 				return true
 			end,
 			hide = function() putAway(L.W()) end })
+	end
+	for _, v in ipairs({
+		{ "home_eats_off", "Rider home, nobody online: Wuber Eats card off", { state = "off" } },
+		{ "home_eats_unavail", "Rider home, nobody online: Wuber Eats card unavailable (longest reason)", { state = "unavailable", reason = "addon" } },
+		{ "home_eats_mage", "Rider home, nobody online: Wuber Eats card on (Mage)", { state = "on", mage = true, mages = { MAGES[1] } } },
+		{ "home_eats_on", "Rider home, nobody online: Wuber Eats card on (not Mage)", { state = "on", mage = false, mages = { MAGES[1] } } },
+	}) do
+		local id, o = v[1], v[3]
+		screen({ id = id, side = "rider", unfold = true, declares = KIT.NO_UNFOLD, title = v[2],
+			need = gate("Wuber Eats card (W.Eats, the tour's home_empty)", function(W)
+				return type(W.Eats) == "table" and haveTour("home_empty")
+			end),
+			run = function(w, view)
+				local Eats = w.Eats
+				if shotStub(w.db, "eatsCard", true) == false then return "no shot stub (L.PhotoKit)" end
+				shotStub(w.db, "eatsOff", o.state == "off")
+				shotStub(Eats, "CardState", function() return o.state end)
+				if o.state == "unavailable" then
+					shotStub(Eats, "State", function() return "unavailable", o.reason or "addon" end)
+				end
+				shotStub(Eats, "IsOn", function() return o.state == "on" end)
+				shotStub(Eats, "Couriers", function() return o.mages or {} end)
+				shotStub(Eats, "IsMage", function() return o.mage == true end)
+				shotStub(Eats, "SignedUp", function() return o.mage == true end)
+				shotStub(Eats, "SilentText", function() return nil end)
+				shotStub(Eats, "MyOrder", function() return nil end)
+				local r = runOf("home_empty")(w, view)
+				if r ~= true then return r end
+				if w.UI.RefreshNow then w.UI.RefreshNow() end
+				return true
+			end,
+			wait = (timing("home_empty")), maxWait = select(2, timing("home_empty")),
+			ready = hookIf("home_empty", "ready"), post = hookIf("home_empty", "post"), afterShot = hookIf("home_empty", "afterShot") })
 	end
 end
 
@@ -1179,6 +1234,30 @@ do
 			if not (f.pill and f.pill.IsShown and f.pill:IsShown()) then return "the card has no Tell the guild pill (guild answer not seen)" end
 			return true
 		end })
+	scene("first_fare_card", { base = "console_closed", simple = true, unfold = false,
+		title = "The First fare! card with Tell the guild, a driver in a guild",
+		need = function()
+			if type(IsInGuild) == "function" and IsInGuild() then return true end
+			return "this character is in no guild (the First fare! card's Tell the guild pill shows only for a guild member)"
+		end,
+		declares = "is in no guild",
+		after = function(w)
+			if not setSaved(w, { n = 1, seen = {} }) then return "no saved character" end
+			local ch = w.Char and w.Char()
+			if type(ch) == "table" then
+				local wasFF, wasSeen = ch.firstFare, ch.firstFareSeen
+				undo(function() ch.firstFare, ch.firstFareSeen = wasFF, wasSeen end)
+				ch.firstFare = { copper = 5000, who = "Dan" }
+				ch.firstFareSeen = nil
+			end
+			local UI = w.UI
+			if type(UI.FirstFareCard) ~= "function" then return "no UI.FirstFareCard" end
+			local f = UI.FirstFareCard()
+			if type(f) == "table" then state.rankFrame = f end
+			if not (f and f.IsShown and f:IsShown()) then return "the First fare! card did not show" end
+			if not (f.pill and f.pill.IsShown and f.pill:IsShown()) then return "the card has no Tell the guild pill (guild answer not seen)" end
+			return true
+		end })
 	scene("rank_own", { base = "console_open", simple = false, only = "unfolded",
 		title = "The wide Drive page: the driver's own title line and bar (Advanced)",
 		before = function(w)
@@ -1399,6 +1478,93 @@ do
 			ready = hookIf(base, "ready"), post = hookIf(base, "post"), afterShot = hookIf(base, "afterShot") })
 	end
 end
+
+---------------------------------------------------------------------------
+-- tests/layout/pause_title_screens.lua: 2.6.2 step 07 (console_pause_crew)
+---------------------------------------------------------------------------
+
+screen({ id = "console_pause_crew", side = "driver", unfold = true,
+	title = "Driver console: open, paused for crew not complete at heading size (one line)",
+	need = gate("the tour's console_open", function(W) return type(W.Drive) == "table" and type(W.Driver) == "table" and haveTour("console_open") end),
+	run = function(w)
+		local r = runOf("console_open")(w)
+		if r ~= true then return r end
+		local dr = w.Drive
+		if shotStub(dr, "IsOpen", function() return true end) == false then return "no shot stub (L.PhotoKit)" end
+		shotStub(dr, "IsPaused", function() return false end)
+		shotStub(dr, "AutoPauseReason", function() return "crew" end)
+		shotStub(dr, "AutoPauseLine", function() return w.L["Paused: crew not complete"] end)
+		shotStub(dr, "Plan", function()
+			return {
+				marks = {},
+				color = "wait",
+				title = w.L["Paused: crew not complete"],
+				titleSize = "heading",
+				sub = w.L["Open needs 2 others in your group to click the portal: invite them from Crew."],
+			}
+		end)
+		if type(dr.Button) == "table" and type(dr.Button.Refresh) == "function" then dr.Button.Refresh() end
+		refreshUI(w)
+		return true
+	end,
+	hide = function()
+		local b = tourScreen("console_open")
+		if b and type(b.hide) == "function" then pcall(b.hide) end
+	end })
+
+---------------------------------------------------------------------------
+-- 2.6.2 step 10b1 (float_heard_riders, console_on_call)
+---------------------------------------------------------------------------
+
+do
+	local wait, maxWait = timing("float_open")
+	screen({ id = "float_heard_riders", side = "driver", wait = wait, maxWait = maxWait,
+		title = "Floating mini console: open with Heard by riders count",
+		need = gate("the tour's float_open", function(W) return type(W.Drive) == "table" and type(W.Driver) == "table" and haveTour("float_open") end),
+		ready = hookIf("float_open", "ready"),
+		run = function(w)
+			local r = runOf("float_open")(w)
+			if r ~= true then return r end
+			local dr, d = w.Drive, w.Driver
+			if shotStub(dr, "IsOpen", function() return true end) == false then return "no shot stub (L.PhotoKit)" end
+			shotStub(dr, "IsPaused", function() return false end)
+			shotStub(dr, "AutoPauseReason", function() return nil end)
+			shotStub(dr, "CrewParked", function() return false end)
+			shotStub(dr, "CrewOnCall", function() return false end)
+			if type(w.BusyZones) == "table" then
+				shotStub(w.BusyZones, "Summary", function() return { riders = 4, asking = 4, checking = 0, zones = {} } end)
+			end
+			local m = w.UI and w.UI.drive and w.UI.drive.mini
+			if m then m.dirty = true end
+			if type(d.UpdateMini) == "function" then d.UpdateMini() end
+			return true
+		end,
+		post = hookIf("float_open", "post"),
+		hide = function()
+			local b = tourScreen("float_open")
+			if b and type(b.hide) == "function" then pcall(b.hide) end
+		end })
+end
+
+screen({ id = "console_on_call", side = "driver", unfold = false,
+	title = "Driver console: open with crew on call",
+	need = gate("the tour's console_closed", function(W) return type(W.Drive) == "table" and type(W.Driver) == "table" and haveTour("console_closed") end),
+	run = function(w)
+		local r = runOf("console_closed")(w)
+		if r ~= true then return r end
+		local dr = w.Drive
+		if shotStub(dr, "IsOpen", function() return true end) == false then return "no shot stub (L.PhotoKit)" end
+		shotStub(dr, "IsPaused", function() return false end)
+		shotStub(dr, "AutoPauseReason", function() return nil end)
+		shotStub(dr, "CrewOnCall", function() return true end)
+		shotStub(dr, "DangerLevel", function() return 1, 120 end)
+		refreshUI(w)
+		return true
+	end,
+	hide = function()
+		local b = tourScreen("console_closed")
+		if b and type(b.hide) == "function" then pcall(b.hide) end
+	end })
 
 ---------------------------------------------------------------------------
 -- pay_part: LAST of the rows on purpose

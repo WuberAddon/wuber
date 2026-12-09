@@ -113,7 +113,11 @@ local function tipOff()
 	local t = K.tour()
 	local f = t and t.tip
 	if t then t.tip = nil end
-	if type(f) == "table" then f.wuberTipShown = nil end
+	if type(f) == "table" then
+		f.wuberTipShown = nil
+		local onLeave = fn(f, "GetScript") and f:GetScript("OnLeave")
+		if type(onLeave) == "function" then pcall(onLeave, f) end
+	end
 	if f then L.Tip.hide() end -- Wuber's own card (WuberTip), or the game's tooltip for an older Wuber
 end
 
@@ -151,6 +155,7 @@ local function openApp(W)
 	if not (fn(UI, "IsShown") and UI.IsShown()) then UI.Toggle(true) end
 	if fn(UI, "EndSplash") then pcall(UI.EndSplash) end
 	if fn(UI, "EndCoach") and type(UI.state) == "table" and UI.state.coaching then pcall(UI.EndCoach) end
+	if type(UI.state) == "table" then UI.state.frontDoorTried = true end
 	return true
 end
 
@@ -443,6 +448,7 @@ end
 
 local function homeBase(W, drivers, mine)
 	if type(W.db) == "table" then W.db.coach, W.db.openMapHint, W.db.tipPct = true, true, 0 end
+	if type(W.UI) == "table" and type(W.UI.state) == "table" then W.UI.state.frontDoorTried = true end
 	riderHistory(W)
 	stub(W, "drivers", drivers or {})
 	stub(W, "incoming", {})
@@ -620,6 +626,7 @@ local function driverBase(W)
 		if type(c) == "table" then c.wizard = true end
 	end
 	if type(W.db) == "table" then W.db.holdTip, W.db.coach = true, true end
+	if type(W.UI) == "table" and type(W.UI.state) == "table" then W.UI.state.frontDoorTried = true end
 	return true
 end
 
@@ -1943,6 +1950,29 @@ L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = { id = "chat_float", side = "driver",
 		local DR = W.Drive
 		if fn(DR.Button, "Place") then DR.Button.Place() end
 		return floated(W)
+	end }
+L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = { id = "minimap_hover", side = "rider", noWin = true,
+	title = "Minimap button: number for usual/watched places, and hover card with best places",
+	run = function(W)
+		homeBase(W, demoDrivers())
+		if fn(W.UI, "IsShown") and W.UI.IsShown() and fn(W.UI, "Toggle") then W.UI.Toggle(false) end
+		if type(W.db) == "table" then
+			local watch = type(W.db.watch) == "table" and W.db.watch or {}
+			shotStub(W.db, "watch", watch)
+			shotStub(watch, "undercity", true)
+		end
+		if fn(W.UI, "RefreshMinimap") then W.UI.RefreshMinimap() end
+		return true
+	end,
+	post = function(W)
+		local b = rawget(_G, "WuberMinimapButton")
+		if type(b) ~= "table" then return "no WuberMinimapButton" end
+		local onEnter = fn(b, "GetScript") and b:GetScript("OnEnter")
+		if type(onEnter) ~= "function" then return "no OnEnter on minimap button" end
+		pcall(onEnter, b)
+		local t = K.tour()
+		if t then t.tip = b end
+		return true
 	end }
 
 -- The Trips tab with the demo rider's rides

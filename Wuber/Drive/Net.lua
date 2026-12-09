@@ -240,12 +240,9 @@ function DR.NetBeacon()
 	-- the driver by itself (away, on a flight, in an instance): nobody is invited then, so riders see paused
 	if call("IsPaused") or call("CanInvite") == false or crewShort or call("AutoPauseReason") ~= nil then
 		state = "paused"
-	elseif call("Busy") or parked then
+	elseif call("Busy") or parked or call("LastRide") == true then
 		state = "busy"
 	end
-	local maxGroup = tonumber(call("MaxGroup")) or tonumber(opts().maxGroup) or 5
-	if maxGroup < 3 then maxGroup = 5 end
-	local size = tonumber(call("GroupSize")) or 1
 	local c = charDB()
 	-- "Summoned by Bea" on the rider's card when the runner is not the one who summons
 	local summoner
@@ -264,12 +261,13 @@ function DR.NetBeacon()
 	local rank = tonumber(call("RankCount")) or 0
 	return {
 		dest = wuberDest(destHere()), price = myPrice(), service = c.service,
-		state = state, team = teamHere(), seats = math.max(0, maxGroup - size),
+		state = state, team = teamHere(), seats = tonumber(call("FreeSeats")) or 0,
 		queue = math.min(40, count("queued")), summoner = summoner, only = only,
 		danger = level > 0 and level or nil, dangerSecs = level > 0 and math.floor(tonumber(secs) or 0) or nil,
 		showPass = W.PassphraseOn() or nil, -- round 9: D field 19
 		avgSummon = (call("SummonAvg")), -- FEAT-01: D field 21, the usual (2.6.0: median) summon of 3+ whole rides (nil: not sent)
 		rank = rank >= 1 and math.floor(rank) or nil, -- 2.4: D field 22, verified summons (nil when 0)
+		onCall = call("CrewOnCall") == true or nil, -- 2.6.2: D field 24, "Open with my crew on call"
 	}
 end
 
@@ -285,7 +283,7 @@ local function signature()
 	local peers = 0
 	for _ in pairs(type(b.only) == "table" and b.only or {}) do peers = peers + 1 end
 	return table.concat({ tostring(b.dest), tostring(b.price), tostring(b.service), b.state, b.team, b.seats, b.queue,
-		tostring(b.summoner), b.only and ("p" .. peers) or "", b.danger or "", b.showPass and "s" or "" }, "~") -- (2.4) not b.rank: a new count waits for the next regular beacon
+		tostring(b.summoner), b.only and ("p" .. peers) or "", b.danger or "", b.showPass and "s" or "", b.onCall and "c" or "" }, "~") -- (2.4) not b.rank: a new count waits for the next regular beacon
 end
 
 -- A change riders should hear about now (Net keeps beacons 5 s apart by itself).
@@ -541,8 +539,8 @@ local function onRequest(ride)
 		decline(ride, buyer, "closed")
 		return
 	end
-	if call("CanInvite") == false then
-		decline(ride, buyer, "busy") -- nobody here can invite them now
+	if call("CanInvite") == false or call("LastRide") == true then
+		decline(ride, buyer, "busy") -- nobody here can invite them now, or Last ride
 		return
 	end
 	-- only for where we summon to, as riders see it (several stations: any open one)
@@ -666,6 +664,7 @@ local function onRating(rideId, buyer, stars)
 	stars = math.floor(stars)
 	if stars < 1 or stars > 5 then return end
 	NET.rated[rideId] = true
+	DR.LogRating(rideId, buyer, stars)
 	W.Print(W.Plural(stars, "%2$s rated the ride %1$d star.", "%2$s rated the ride %1$d stars.", W.CleanName(buyer) or buyer))
 end
 

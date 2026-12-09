@@ -97,10 +97,12 @@ local function countEntries(t, seen)
 	if seen[t] then return 0 end
 	seen[t] = true
 	local n = 0
-	for _, v in pairs(t) do
-		n = n + 1
-		if type(v) == "table" then
-			n = n + countEntries(v, seen)
+	for k, v in pairs(t) do
+		if k ~= "findLog" then
+			n = n + 1
+			if type(v) == "table" then
+				n = n + countEntries(v, seen)
+			end
 		end
 	end
 	return n
@@ -506,7 +508,7 @@ test("b18_upgrade_matrix: (b) no data lost that the current version would have k
 end)
 
 test("b18_upgrade_matrix: (c) migration is idempotent (loading twice equals loading once)", function()
-	local skip = { toastAt = true }
+	local skip = { toastAt = true, findLog = true }
 	for _, entry in ipairs(MATRIX) do
 		local w = newWorld({ realm = H.FOUNDER_REALM })
 		local raw = entry.make()

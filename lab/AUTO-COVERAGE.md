@@ -97,6 +97,7 @@ To run only the ported rows: `/lab auto <id> <id> ...` (an id or its start), or 
 | float_raid_stopped | PhotoShots.lua (the photo tour) | folded |
 | chat_home | PhotoShots.lua (the photo tour) | folded+unfolded |
 | chat_float | PhotoShots.lua (the photo tour) | folded |
+| minimap_hover | PhotoShots.lua (the photo tour) | folded |
 | tipcard | AutoLayout.lua | folded+unfolded |
 | worldmap_sea | AutoLayout.lua | unfolded |
 | confirm_avg900 | AutoLayout.lua | folded+unfolded |
@@ -144,6 +145,8 @@ To run only the ported rows: `/lab auto <id> <id> ...` (an id or its start), or 
 | whatsnew_list_260 | AutoLayout2.lua | folded+unfolded |
 | console_close_keep | AutoLayout2.lua | folded+unfolded |
 | console_close_line | AutoLayout2.lua | folded+unfolded |
+| console_last_ride_one | AutoLayout2.lua | folded+unfolded |
+| console_last_ride | AutoLayout2.lua | folded+unfolded |
 | console_left_early | AutoLayout2.lua | folded+unfolded |
 | found_crew_wait | AutoLayout2.lua | folded |
 | clickers_tab_need | AutoLayout2.lua | folded |
@@ -181,6 +184,11 @@ To run only the ported rows: `/lab auto <id> <id> ...` (an id or its start), or 
 | tip_long | AutoLayout2.lua | folded+unfolded |
 | tip_whole | AutoLayout2.lua | folded+unfolded |
 | tip_chip | AutoLayout2.lua | folded+unfolded |
+| console_pause_crew | AutoLayout2.lua | folded+unfolded |
+| home_eats_off | AutoLayout2.lua | folded+unfolded |
+| home_eats_unavail | AutoLayout2.lua | folded+unfolded |
+| home_eats_mage | AutoLayout2.lua | folded+unfolded |
+| home_eats_on | AutoLayout2.lua | folded+unfolded |
 | pay_part | AutoLayout2.lua | folded+unfolded |
 | login_paused | none: stays a hand step (see below) | folded |
 | login_drive | none: stays a hand step (see below) | folded |

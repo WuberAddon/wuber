@@ -144,6 +144,7 @@ local function photoClient(w, name, class)
 	W.db.favs["real driver"] = true
 	W.db.tipPct = 10
 	if W.Drive and W.Drive.db then W.Drive.db.photoProbe = "kept" end
+	if W.net then W.net.rejoined = true end -- (no silent-channel rejoin ticks during/between photo tours)
 	return c
 end
 
@@ -997,5 +998,19 @@ test("lab photo: the demo's target fires the settings event, so the screens show
 	for _, k in ipairs(keys) do if k == "drive.target" then fired = true end end
 	ok(fired, "SETTINGS drive.target fired when the demo set its target")
 	eq(W.Drive.opts().target, 100000, "and the tour put the target back")
+	clean(w)
+end)
+
+test("lab photo: minimap_hover PhotoReset hides the hover ring via OnLeave", function()
+	local w = newWorld()
+	local c = photoClient(w, "Anita Lift", "WARLOCK")
+	local W = c.W
+	cameraOn(c)
+	w:advance(2)
+	local result = runTour(c, w, { only = { "minimap_hover" } })
+	eq(#result.skipped, 0, "skipped: " .. list(result.skipped))
+	local b = c.env.WuberMinimapButton
+	ok(b and b.hover, "minimap button and hover ring exist")
+	ok(not b.hover:IsShown(), "PhotoReset after minimap_hover hides the hover ring")
 	clean(w)
 end)

@@ -402,6 +402,7 @@ local function quiet(W)
 	if type(W.UI) == "table" then
 		for _, n in ipairs(UI_SINKS) do if fn(W.UI, n) then stub(W.UI, n, function() end) end end
 	end
+	if type(W.net) == "table" then stub(W.net, "rejoined", true) end
 	-- incoming: Wuber's one event frame skips chat, addon messages, invites and summons
 	local f = W.frame
 	if type(f) == "table" and fn(f, "GetScript") and fn(f, "SetScript") then
@@ -1011,10 +1012,10 @@ finish = function(reason)
 			if type(st.dismissed) == "table" then for id in pairs(t.rides) do st.dismissed[id] = nil end end
 			if st.peek and t.rides[st.peek] then st.peek = nil end
 		end
+		if not t.ui.shown and fn(UI, "IsShown") and UI.IsShown() then pcall(UI.Toggle, false) end
 		if fn(UI, "SetSearch") then pcall(UI.SetSearch, t.ui.search or "") end
 		if t.ui.tab and fn(UI, "SelectTab") then pcall(UI.SelectTab, t.ui.tab) end
 		if fn(UI, "Refresh") then pcall(UI.Refresh, true) end
-		if not t.ui.shown and fn(UI, "IsShown") and UI.IsShown() then pcall(UI.Toggle, false) end
 		-- the Fold as the player's own choices say (at once), then the window's own place
 		if not lockdown() then pcall(applyFold, W, true) end
 		putBack(W, t.pos)
@@ -1030,6 +1031,7 @@ finish = function(reason)
 		-- the held queues: only real messages are in them
 		if fn(W, "FlushQueue") then pcall(W.FlushQueue) end
 		if type(DR) == "table" and fn(DR, "FlushComm") then pcall(DR.FlushComm) end
+		pcall(restore, t.db)
 	end
 	showLab(t.lab)
 	tour = nil

@@ -125,6 +125,57 @@ function UI.MayPause()
 	return not (type(DR) == "table" and type(DR.Role) == "function" and call(DR.Role) == "helper")
 end
 
+local function isDriving()
+	local DR = W.Drive
+	return type(DR) == "table" and type(DR.IsOpen) == "function" and call(DR.IsOpen) == true
+end
+
+local function placeKey(dest)
+	if type(dest) ~= "string" or dest == "" then return "" end
+	return type(W.PlaceKey) == "function" and W.PlaceKey(dest) or dest:lower()
+end
+
+local function usualPlaceKey()
+	local u = type(W.Usual) == "function" and call(W.Usual) or nil
+	if type(u) == "table" then return placeKey(u.dest) end
+	return ""
+end
+
+local function isWatchedPlace(dest)
+	return type(W.IsWatched) == "function" and call(W.IsWatched, dest) == true
+end
+
+-- Up to two best open places (usual first, then watched, then list order), cheapest driver per place.
+local function bestPlacesLine(list)
+	local uKey = usualPlaceKey()
+	local seen, t1, t2, t3 = {}, {}, {}, {}
+	for _, d in ipairs(list or {}) do
+		if d.state == "open" then
+			local pk = placeKey(d.dest)
+			if pk ~= "" and not seen[pk] then
+				seen[pk] = true
+				local label = W.PlaceLabel(d.dest) .. " " .. W.Money(d.price)
+				if uKey ~= "" and pk == uKey then
+					t1[#t1 + 1] = label
+				elseif isWatchedPlace(d.dest) then
+					t2[#t2 + 1] = label
+				else
+					t3[#t3 + 1] = label
+				end
+			end
+		end
+	end
+	local out = {}
+	for _, group in ipairs({ t1, t2, t3 }) do
+		for _, label in ipairs(group) do
+			out[#out + 1] = label
+			if #out == 2 then return table.concat(out, " · ") end
+		end
+	end
+	if #out == 0 then return nil end
+	return table.concat(out, " · ")
+end
+
 local function buildMinimap()
 	if ui.minimap or type(Minimap) ~= "table" then return end
 	local b = CreateFrame("Button", "WuberMinimapButton", Minimap)
@@ -198,12 +249,48 @@ local function buildMinimap()
 		local open = 0
 		for _, d in ipairs(list) do if d.state == "open" then open = open + 1 end end
 		lines[#lines + 1] = { W.Plural(open, "%d driver open now", "%d drivers open now"), "white" }
+		local places = bestPlacesLine(list)
+		if places then lines[#lines + 1] = { places, "white" } end
 		local rv = rideView()
 		if rideActive(rv) then lines[#lines + 1] = { W.Lf("Your ride: %s to %s", rv.short, W.PlaceLabel(rv.dest)), "glow" } end
 		local drive = UI.DriveSummary and UI.DriveSummary()
 		if drive then lines[#lines + 1] = { drive, "white" } end
+		if not isDriving() and type(W.IsWarlock) == "function" and call(W.IsWarlock) == true then
+			local BZ = W.BusyZones
+			local s = type(BZ) == "table" and type(BZ.Summary) == "function" and call(BZ.Summary) or nil
+			if type(s) == "table" and N(s.riders) and s.riders >= 1 then
+				local asking = N(s.asking) or 0
+				local checking = N(s.checking) or 0
+				local cap = s.capped == true and BZ.MAX or nil
+				if asking > 0 then
+					if cap and asking >= cap then
+						lines[#lines + 1] = { W.Plural(asking, "%d+ riders asked for a summon in the last 10 minutes", "%d+ riders asked for a summon in the last 10 minutes"), "white" }
+					else
+						lines[#lines + 1] = { W.Plural(asking, "%d rider asked for a summon in the last 10 minutes", "%d riders asked for a summon in the last 10 minutes"), "white" }
+					end
+					if checking > 0 then
+						if cap and checking >= cap then
+							lines[#lines + 1] = { W.Plural(checking, "%d+ Wuber players checked for drivers", "%d+ Wuber players checked for drivers"), "muted" }
+						else
+							lines[#lines + 1] = { W.Plural(checking, "%d Wuber player checked for drivers", "%d Wuber players checked for drivers"), "muted" }
+						end
+					end
+				elseif checking > 0 then
+					if cap and checking >= cap then
+						lines[#lines + 1] = { W.Plural(checking, "%d+ Wuber players checked for drivers", "%d+ Wuber players checked for drivers"), "white" }
+					else
+						lines[#lines + 1] = { W.Plural(checking, "%d Wuber player checked for drivers", "%d Wuber players checked for drivers"), "white" }
+					end
+				end
+			end
+		end
 		if call(W.Advanced) == false then
 			lines[#lines + 1] = W.L["Left-click: open or close. Drag: move."]
+			local wm = W.Mod("UI.Window")
+			if not isDriving() and type(wm) == "table" and type(wm.tabShown) == "function" and wm.tabShown("Drive") then
+				local TipLine = W.L["Right-click: sell summons with Wuber"]
+				lines[#lines + 1] = TipLine
+			end
 		else
 			if UI.MayPause() and type(W.Drive) == "table" and type(W.Drive.IsOpen) == "function" and call(W.Drive.IsOpen) == true then
 				lines[#lines + 1] = W.L["Left-click: open or close. Right-click: your driver console. Shift-right-click: pause or resume driving. Drag: move."]
@@ -258,11 +345,37 @@ local function refreshMinimap()
 	if not b then return end
 	hookDriveButton()
 	if not b.dragging then schedulePlace() end
-	local open = false
+	local open, matchCount = false, 0
+	local driving = isDriving()
+	local uKey
 	for _, d in ipairs(UI.Drivers()) do
-		if d.state == "open" then open = true break end
+		if d.state == "open" then
+			open = true
+			if not driving then
+				if uKey == nil then uKey = usualPlaceKey() end
+				local pk = placeKey(d.dest)
+				if (uKey ~= "" and pk == uKey) or isWatchedPlace(d.dest) then
+					matchCount = matchCount + 1
+				end
+			end
+		end
 	end
 	setShown(b.badge, open)
+	local showCount = (not driving) and matchCount > 0
+	if showCount then
+		if not b.countBg then
+			b.countBg = T.Circle(b, 15, "glow", "ARTWORK", 2)
+			b.countBg:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 2, -2)
+			b.count = T.Text(b, "caption", "ink", "CENTER", "bold", "OVERLAY")
+			b.count:SetPoint("CENTER", b.countBg, "CENTER", 0, 0)
+		end
+		setShown(b.countBg, true)
+		setShown(b.count, true)
+		b.count:SetText(tostring(matchCount))
+	elseif b.countBg then
+		setShown(b.countBg, false)
+		setShown(b.count, false)
+	end
 	local rv = rideView()
 	if rv and rv.portalUp then
 		-- (HUNT-46) the summon's magenta pulse comes back whenever the window is shut
@@ -279,6 +392,8 @@ UI.RefreshMinimap = function() W.Safe("minimap", refreshMinimap) end
 
 W.Listen("DRIVE", schedulePlace)
 W.Listen("FOLD", schedulePlace)
+W.Listen("DRIVERS", UI.RefreshMinimap)
+W.Listen("SETTINGS", UI.RefreshMinimap)
 W.On("PLAYER_REGEN_ENABLED", schedulePlace)
 
 -- internals other modules use (bound at load by later modules, or called late)

@@ -27,8 +27,8 @@ local PACK = {
 	["type this in chat: %s"] = "[de] im Chat eingeben: %s",
 	["no such message"] = "[de] keine solche Nachricht",
 	-- Drive/AutoReply.lua
-	['Want a summon to %s? Whisper me "summon %s".'] = '[de] Beschwoerung nach %s? Fluester mir "summon %s".',
-	['Deal: a summon to %s for %s. Whisper me "summon %s".'] = '[de] Abgemacht: nach %s fuer %s. Fluester mir "summon %s".',
+	['I\'m in %s and can summon you here. Whisper me "summon %s".'] = '[de] Ich bin in %s. Fluester mir "summon %s".',
+	['Deal: I\'m in %s and can summon you here for %s. Whisper me "summon %s".'] = '[de] Abgemacht: in %s fuer %s. Fluester mir "summon %s".',
 	-- Drive/Cast.lua (tables filled while the file loads)
 	["Thank"] = "[de] Danke", ["Greet"] = "[de] Begruesse", ["the greeting"] = "[de] die Begruessung", ["a reminder to pay"] = "[de] eine Zahlungserinnerung",
 }
@@ -99,7 +99,7 @@ test("locale k lines: the switch Write to other players in English, read when th
 	eq(DR.WritesEnglish(), true, "the switch is on")
 	eq(DR.Text("oops", DAN), "Sorry Dan, that invite was my mistake. Have a good one!", "on: the English client's bytes")
 	eq(DR.Text("pay", nil, "open trade with {payto}"), "open trade with any of us", "on: {payto} in English")
-	eq(DR.ReplyText("Orgrimmar"), 'Want a summon to Orgrimmar? Whisper me "summon Orgrimmar".', "on: the whisper back in English")
+	eq(DR.ReplyText("Orgrimmar"), 'I\'m in Orgrimmar and can summon you here. Whisper me "summon Org".', "on: the whisper back in English")
 	eq(next(a.W.db.drive.templates or {}), nil, "the switch saves no template")
 	DR.opts().writeEnglish = nil
 	eq(DR.Text("oops", DAN), "[de] Entschuldige Dan, die Einladung war mein Fehler!", "off again: German")
@@ -173,22 +173,22 @@ end)
 test("locale k lines: the whisper back (DR.ReplyText, DR.DealText) in German keeps the request word; English unchanged", function()
 	local w = T.newWorld()
 	local a, DR = driver(w, true)
-	eq(DR.ReplyText("Orgrimmar"), '[de] Beschwoerung nach Orgrimmar? Fluester mir "summon Orgrimmar".', "the whisper back, German")
-	eq(DR.DealText("Orgrimmar", 7000), '[de] Abgemacht: nach Orgrimmar fuer ' .. a.W.Money(7000) .. '. Fluester mir "summon Orgrimmar".', "the deal, German")
-	local key = 'Want a summon to %s? Whisper me "summon %s".'
-	a.W.L[key] = '[de] Nach %s? Fluester mir "beschwoeren %s".'
-	eq(DR.ReplyText("Orgrimmar"), 'Want a summon to Orgrimmar? Whisper me "summon Orgrimmar".', "the request word lost: English")
+	eq(DR.ReplyText("Orgrimmar"), '[de] Ich bin in Orgrimmar. Fluester mir "summon Org".', "the whisper back, German")
+	eq(DR.DealText("Orgrimmar", 7000), '[de] Abgemacht: in Orgrimmar fuer ' .. a.W.Money(7000) .. '. Fluester mir "summon Org".', "the deal, German")
+	local key = 'I\'m in %s and can summon you here. Whisper me "summon %s".'
+	a.W.L[key] = '[de] In %s? Fluester mir "beschwoeren %s".'
+	eq(DR.ReplyText("Orgrimmar"), 'I\'m in Orgrimmar and can summon you here. Whisper me "summon Org".', "the request word lost: English")
 	a.W.L[key] = '[de] %s "summon %s" ' .. string.rep("\208\150", 120)
-	eq(DR.ReplyText("Orgrimmar"), 'Want a summon to Orgrimmar? Whisper me "summon Orgrimmar".', "over 255 bytes: English")
+	eq(DR.ReplyText("Orgrimmar"), 'I\'m in Orgrimmar and can summon you here. Whisper me "summon Org".', "over 255 bytes: English")
 	a.W.L[key] = '[de] %s %s %s "summon"'
-	eq(DR.ReplyText("Orgrimmar"), 'Want a summon to Orgrimmar? Whisper me "summon Orgrimmar".', "broken places: English")
+	eq(DR.ReplyText("Orgrimmar"), 'I\'m in Orgrimmar and can summon you here. Whisper me "summon Org".', "broken places: English")
 	a.W.Locale.fallbacks = {}
 	T.clean(w)
 
 	w = T.newWorld()
 	a, DR = driver(w, false)
-	eq(DR.ReplyText("Orgrimmar"), 'Want a summon to Orgrimmar? Whisper me "summon Orgrimmar".', "the whisper back, English")
-	eq(DR.DealText("Orgrimmar", 7000), 'Deal: a summon to Orgrimmar for 70s. Whisper me "summon Orgrimmar".', "the deal, English")
+	eq(DR.ReplyText("Orgrimmar"), 'I\'m in Orgrimmar and can summon you here. Whisper me "summon Org".', "the whisper back, English")
+	eq(DR.DealText("Orgrimmar", 7000), 'Deal: I\'m in Orgrimmar and can summon you here for 70s. Whisper me "summon Org".', "the deal, English")
 	eq(DR.ReplyText(""), nil, "no place, no line")
 	eq(DR.DealText("Orgrimmar", 0), nil, "no price, no deal line")
 	T.clean(w)

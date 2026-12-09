@@ -58,7 +58,7 @@ end)
 test("words244 C: guard, a normal unpaid end shows Ride ended without the removed line", function()
 	local w, d, r = boxUp()
 	r.W.ride.state = "arrived"
-	ok(r.W.EndRide("rider"), "ended")
+	ok(r.W.EndRide("auto"), "ended")
 	w:advance(1)
 	ok(seen(r, "Ride ended"), "title: " .. table.concat(r:visibleTexts(), " | "))
 	ok(not seen(r, "Removed from the group"), "no removed line")

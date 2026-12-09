@@ -38,9 +38,9 @@ local function answerClose(ctx)
 	local env = ctx.me.env
 	local shown = env.StaticPopup_FindVisible and env.StaticPopup_FindVisible("WUBER_CLOSE_RIDERS")
 	local dlg = env.StaticPopupDialogs and env.StaticPopupDialogs.WUBER_CLOSE_RIDERS
-	if shown and dlg and dlg.OnAccept then
+	if shown and dlg and (dlg.OnAlt or dlg.OnAccept) then
 		env.StaticPopup_Hide("WUBER_CLOSE_RIDERS")
-		dlg.OnAccept()
+		;(dlg.OnAlt or dlg.OnAccept)()
 		ctx:advance(1)
 		return true
 	end
@@ -52,8 +52,8 @@ local function closeAnswering(ctx, act)
 	local W, env = ctx.W, ctx.me.env
 	local n = 0
 	for _, c in pairs(W.Drive.customers or {}) do
-		-- r50 AU24-19: a rider who paid and left is not "still with you"
-		if type(c) == "table" and c.state ~= "lead" and c.state ~= "done" and not (c.state == "paid" and c.gone) then n = n + 1 end
+		-- 03b: lead, done and paid are finished
+		if type(c) == "table" and c.state ~= "lead" and c.state ~= "done" and c.state ~= "paid" then n = n + 1 end
 	end
 	local okm, mode = pcall(function() return W.Drive.Mode and W.Drive.Mode() end)
 	local wasOpen = W.Drive.IsOpen and W.Drive.IsOpen()
@@ -67,7 +67,7 @@ local function closeAnswering(ctx, act)
 			ctx:fail("You tap Close with " .. n .. " rider(s) listed and the question about closing does not give the real count.", tostring(dlg.text) .. " (wanted: " .. want .. ")")
 		end
 		env.StaticPopup_Hide("WUBER_CLOSE_RIDERS")
-		dlg.OnAccept()
+		;(dlg.OnAlt or dlg.OnAccept)()
 		ctx:note("answer Yes to " .. want)
 		ctx:advance(1)
 	elseif asks then
@@ -527,7 +527,8 @@ end
 			if env and env.StaticPopup_FindVisible and env.StaticPopup_FindVisible("WUBER_CLOSE_RIDERS") then
 				local dlg = env.StaticPopupDialogs and env.StaticPopupDialogs.WUBER_CLOSE_RIDERS
 				env.StaticPopup_Hide("WUBER_CLOSE_RIDERS")
-				if dlg and dlg.OnAccept then dlg.OnAccept() end
+				local yes = dlg and (dlg.OnAlt or dlg.OnAccept)
+				if yes then yes() end
 				ctx:advance(1)
 			end
 			local log = dr(ctx).CutLog()

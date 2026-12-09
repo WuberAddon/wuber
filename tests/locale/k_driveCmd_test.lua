@@ -18,7 +18,7 @@ local KEYS = {
 	"Warning at %s Soul Shards.", "Advert reminder every %s minutes while open.", "Largest group: %s.",
 	"Unknown: %s. %s lists the commands.", "Big button size: %s%%.", "%s: on.", "%s: off.",
 	"%s / %s, %s, %s, %s, %s (or %s), %s, %s", "Switches, each with %s or %s: %s.",
-	"Open: %s to %s. Riders whisper \"%s\".", "%s to %s - whisper word: %s", "Driving open: %s to %s.",
+	"Open: %s to %s. Riders whisper \"%s\".", "%s to %s · whisper word: %s", "Driving open: %s to %s.",
 	"Driving closed.", "%s %s (chat box)", "Whispers go by %s; seen leaving %s, not seen %s.",
 	"The big button is hidden. %s brings it back.",
 }
@@ -132,13 +132,13 @@ test("locale k driveCmd: the open line, the status line and the plan read the pa
 	local kw = DR.Keyword and DR.Keyword() or "summon"
 	eq(out[#out], "Open: " .. price .. " to " .. dest .. ". Riders whisper \"" .. kw .. "\".", "English open line")
 	local enSub = DR.Plan().sub
-	eq(enSub, price .. " to " .. dest .. " - whisper word: " .. kw, "English plan line")
+	eq(enSub, price .. " to " .. dest .. " · whisper word: " .. kw, "English plan line")
 	out = run(W, DR, "status")
 	eq(out[1], "Driving open: " .. price .. " to " .. dest .. ".", "English status line")
 	W.Locale.Use("deDE", pack(KEYS))
 	out = run(W, DR, "status")
 	eq(out[1], "DE:Driving open: " .. price .. " to " .. dest .. ".", "German status line")
-	eq(DR.Plan().sub, "DE:" .. price .. " to " .. dest .. " - whisper word: " .. kw, "German plan line")
+	eq(DR.Plan().sub, "DE:" .. price .. " to " .. dest .. " · whisper word: " .. kw, "German plan line")
 	out = run(W, DR, "off")
 	W.Locale.Use("enUS")
 	T.clean(w)
@@ -156,13 +156,13 @@ test("locale k driveCmd: the plan's titles and lines read the pack, a rider's su
 	w:advance(3.5)
 	local en = DR.Plan()
 	eq(en.title, "Summon Dan", "English title")
-	eq(en.sub, "click: tells the price, targets and casts  -  10 shards", "English line")
+	eq(en.sub, "click: tells the price, targets and casts · 10 shards", "English line")
 	eq(en.say, "whispers Dan the greeting, targets Dan and casts the summon", "English click words")
 	W.Locale.Use("deDE", pack({ "Summon %s", "click: tells the price, targets and casts",
 		"whispers %s the greeting, targets %s and casts the summon", "%s shards" }))
 	local de = DR.Plan()
 	eq(de.title, "DE:Summon Dan", "German title")
-	eq(de.sub, "DE:click: tells the price, targets and casts  -  DE:10 shards", "German line")
+	eq(de.sub, "DE:click: tells the price, targets and casts · DE:10 shards", "German line")
 	eq(de.say, "DE:whispers Dan the greeting, targets Dan and casts the summon", "German click words")
 	W.Locale.Use("enUS")
 	eq(DR.Plan().title, "Summon Dan", "English again")

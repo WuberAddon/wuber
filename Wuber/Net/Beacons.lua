@@ -6,7 +6,7 @@
 --   W.Prominence, CX.ping, W.Ping, W.provider, W.engine, W.DriverImpl, W.SetEngine,
 --   W.SetLocalDriver, W.Provider, W.DriverBeacon, W.BeaconFor, W.PriceOk, W.RealmHere,
 --   W.CleanRealm, CX.isolated, CX.beacon, CX.found, W.SendBeacon, W.RiderBooked,
---   W.SetDriving, NETK.{RIDER_KEEP,PUSH_MAX,REPLY_QUIET,REPLY_CAP,STAGGER_MAX,BOOKED_FOR}
+--   W.SetDriving, NETK.{RIDER_KEEP,PUSH_MAX,REPLY_QUIET,REPLY_CAP,STAGGER_MAX,BOOKED_FOR,DRIVER_TTL_WHISPER}
 -- Internals: beaconFor, chanFlag, dangerLevel, heardBeacon, heardPing, heardWhisperPing, impl, tickBeacon,
 --   tickPass (the passphrase flag to whisper riders riding with us), whisperBeacon; hook slots noteOnline (set by Net.Favourites), noteDirectory (Net.Discovery),
 --   noteWire (our D field 23, the driver's note) and noteHeard (field 23 of a heard D), both set by Net.DriverList; noteFull (set here: the note was left out, D too long),
@@ -36,17 +36,24 @@ local plain, str, num = W.Plain, W.Str, W.Num
 
 W.hiddenDrivers = W.hiddenDrivers or {} -- beacons of hidden drivers (shown again at once if unhidden)
 
--- Drops drivers not heard from for 150 s. Fires "DRIVERS" if any went.
+NETK.DRIVER_TTL_WHISPER = 360 -- whisper/guild/group drivers stay listed past one closed-window round (300 s) plus jitter
+
+local function driverTTL(d)
+	return (d and d.via ~= nil and d.via ~= "CHANNEL") and NETK.DRIVER_TTL_WHISPER or NETK.DRIVER_TTL
+end
+
+-- Drops drivers not heard from for 150 s (360 s when last heard by whisper). Fires "DRIVERS" if any went.
 function W.ExpireDrivers()
 	local t, gone = now(), false
 	for key, d in pairs(W.drivers) do
-		if t - (d.heard or 0) > NETK.DRIVER_TTL then
+		if t - (d.heard or 0) > driverTTL(d) then
 			W.drivers[key] = nil
+			if W.FindLog then W.FindLog.Dropped(key) end
 			gone = true
 		end
 	end
 	for key, d in pairs(W.hiddenDrivers) do
-		if t - (d.heard or 0) > NETK.DRIVER_TTL then W.hiddenDrivers[key] = nil end
+		if t - (d.heard or 0) > driverTTL(d) then W.hiddenDrivers[key] = nil end
 	end
 	if gone then W.Fire("DRIVERS") end
 	return gone
@@ -148,7 +155,7 @@ local function heardBeacon(addr, name, key, f, proto, via, viaComm)
 	d.heard = now()
 	local realm = W.CleanRealm(f[15])
 	d.realm = realm ~= "" and realm or nil -- the driver's internal realm (shown only)
-	d.via = (via == "WHISPER") and "WHISPER" or "CHANNEL"
+	d.via = (via == "CHANNEL" or via == nil) and "CHANNEL" or via
 	d.viaComm = (d.via == "CHANNEL" and viaComm) and true or nil -- last heard over the Wuber community
 	if d.via == "WHISPER" then
 		d.whisperAt = d.heard
@@ -182,10 +189,13 @@ local function heardBeacon(addr, name, key, f, proto, via, viaComm)
 	d.rank = (rank and rank >= 1 and rank <= 99999) and rank or nil
 	-- Build A of the driver list: field 23 = the driver's note (opt-in; absent, an older driver: none)
 	if Mod.noteHeard then W.Safe("note", Mod.noteHeard, d, f) else d.note = nil end
+	-- 2.6.2: field 24 "1" = this driver is open with their crew on call (absent, an older driver: off)
+	d.onCall = f[24] == "1" or nil
 	d.ruleset = W.RulesetOf(d.realm) or W.Ruleset()
 	if d.ver then
 		fb.direct[key] = { name = name, at = d.heard }
 		rememberSeen(key, name, addr, d.ruleset, d.unlisted, d.destOk and d.dest or nil)
+		if d.state == "open" and W.HourLog then W.HourLog.HeardDriver(key) end
 		if Mod.noteDirectory then Mod.noteDirectory(key, name, d) end
 	end
 	local adv = fb.advertHeard and fb.advertHeard[key]
@@ -208,6 +218,7 @@ local function heardBeacon(addr, name, key, f, proto, via, viaComm)
 	end
 	W.hiddenDrivers[key] = nil
 	W.drivers[key] = d
+	if W.FindLog then W.FindLog.Heard(key, d.via == "WHISPER" and "whisper" or "channel") end
 	W.DriversChanged()
 	if Mod.noteOnline then Mod.noteOnline(d, was) end
 	if Mod.noteInvite then Mod.noteInvite(d) end
@@ -281,6 +292,7 @@ local function channelPing()
 	if not netRecent then
 		local emblemOff = W.EmblemFlag and W.EmblemFlag() -- 2.3.2: field 2 "0" (a hidden Pioneer emblem)
 		if emblemOff then W.SendChannel("Q", "", emblemOff) else W.SendChannel("Q") end
+		fb.pingAt = t
 	end
 	if not commRecent then CX.ping(t) end
 	return true
@@ -415,6 +427,7 @@ local function normaliseBeacon(b)
 		state = STATES[state or ""] and state or "open",
 		team = clamp(localInt(pick(b, "team", 8)) or 1, 1, 3),
 		seats = clamp(localInt(pick(b, "seats", 9)) or 0, 0, 40),
+		onCall = b.onCall == true or nil,
 	}
 end
 
@@ -445,22 +458,27 @@ end
 W.BeaconFor = beaconFor
 
 local beacon = { online = false, sig = nil, at = -1000, nextAt = 0, pending = false }
-local beaconedPrices = {} -- price -> when last beaconed
+local beaconedPrices = {} -- price -> when last beaconed (channel/community: 150 s)
+local whisperPrices = {}  -- price -> when last whispered (whisper/guild/group: 360 s)
 
 local function signature(b) -- position alone is not a change (a queue change is, within the 5 s gap)
 	return table.concat({ b.dest, tostring(b.mapID), b.price, b.service, b.state, b.team, b.seats,
-		b.badge or "", tostring(b.queue), b.unlisted and "u" or "", b.summoner or "", b.danger or 0, b.showPass and "s" or "" }, "|")
+		b.badge or "", tostring(b.queue), b.unlisted and "u" or "", b.summoner or "", b.danger or 0, b.showPass and "s" or "",
+		b.onCall and "c" or "" }, "|")
 	-- (2.4) the verified count (b.rank) is not part of it, like the average summon time: a new count rides the next
 	-- regular beacon, it never sends one of its own
 end
 
 -- Whether a request at `price` is fair: at least our price now, or a price we beaconed in
--- the last 150 s (the rider saw that one).
+-- the last 150 s on the channel (360 s by whisper).
 function W.PriceOk(price, current)
 	price = localInt(price) or 0
 	if price >= (current or 0) then return true end
+	local t = now()
 	local at = beaconedPrices[price]
-	return at ~= nil and now() - at <= NETK.DRIVER_TTL
+	if at ~= nil and t - at <= NETK.DRIVER_TTL then return true end
+	local wat = whisperPrices[price]
+	return wat ~= nil and t - wat <= NETK.DRIVER_TTL_WHISPER
 end
 
 -- Whether we hear anyone else on the channel (sent as D's field 14, for the whisper
@@ -501,8 +519,9 @@ local function beaconArgs(b)
 		b.showPass and "1" or nil, (W.EmblemFlag and W.EmblemFlag()) or nil, b.avgSummon, b.rank }
 	local note = Mod.noteWire and Mod.noteWire() or nil
 	if type(note) == "string" and note ~= "" then tail[7] = note end
+	if b.onCall then tail[8] = "1" end
 	local last = 16
-	for i = 1, 7 do if tail[i] ~= nil then last = 16 + i end end
+	for i = 1, 8 do if tail[i] ~= nil then last = 16 + i end end
 	Mod.noteFull = nil
 	if tail[7] ~= nil then
 		-- the D with the note must fit in 250 bytes (AGENTS.md): else the note stays out of this beacon, every other field whole
@@ -510,10 +529,11 @@ local function beaconArgs(b)
 		for i = 1, 16 do size = size + 1 + #tostring(t[i] == nil and "" or t[i]) end
 		for i = 1, 6 do size = size + 1 + #tostring(tail[i] == nil and "" or tail[i]) end
 		size = size + 1 + #tail[7]
+		if tail[8] ~= nil then size = size + 1 + #tail[8] end
 		if size > 250 then
 			tail[7], Mod.noteFull = nil, true
 			last = 16
-			for i = 1, 6 do if tail[i] ~= nil then last = 16 + i end end
+			for i = 1, 8 do if tail[i] ~= nil then last = 16 + i end end
 		end
 	end
 	for i = 17, last do
@@ -605,7 +625,9 @@ NETK.BOOKED_FOR = 600   -- a rider who booked with us gets no answers or pushes 
 local function whisperBeacon(addr, b)
 	if not b then return false end
 	if not whisperKind(addr, "D", beaconArgs(b)) then return false end
-	beaconedPrices[b.price] = now()
+	local t = now()
+	beaconedPrices[b.price] = t
+	whisperPrices[b.price] = t
 	return true
 end
 
@@ -874,5 +896,5 @@ function W.SetDriving(on)
 end
 
 -- for the Net modules that load after this one (REFACTOR-MAP section 2)
-Mod.beaconFor, Mod.chanFlag, Mod.heardBeacon, Mod.heardPing, Mod.heardWhisperPing, Mod.impl = beaconFor, chanFlag, heardBeacon, heardPing, heardWhisperPing, impl
+Mod.beaconFor, Mod.chanFlag, Mod.driverTTL, Mod.heardBeacon, Mod.heardPing, Mod.heardWhisperPing, Mod.impl = beaconFor, chanFlag, driverTTL, heardBeacon, heardPing, heardWhisperPing, impl
 Mod.tickBeacon, Mod.whisperBeacon = tickBeacon, whisperBeacon
