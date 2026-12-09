@@ -214,11 +214,26 @@ function X.install(L, W)
 					if type(Coach) == "table" and type(Coach.stopCoachForNow) == "function" then Coach.stopCoachForNow() end
 					local origDrivers = w.UI.Drivers
 					local origUsual = w.Usual
+					local origPlan = w.Booking and w.Booking.Plan
 					w._whereRestore = function()
 						if w.UI then w.UI.Drivers = origDrivers end
 						w.Usual = origUsual
+						if w.Booking then w.Booking.Plan = origPlan end
 					end
 					setup(w)
+					if w.Booking then
+						local listFn = w.UI.Drivers
+						w.Booking.Plan = function(place, maxCopper)
+							local cap = tonumber(maxCopper) or 100000
+							local out = {}
+							for _, d in ipairs(listFn and listFn() or {}) do
+								if d.state == "open" and d.dest == place and (tonumber(d.price) or 0) <= cap then
+									out[#out + 1] = { key = d.key, name = d.name, price = d.price, driver = d }
+								end
+							end
+							return { place = place, maxCopper = cap, drivers = out, count = #out }
+						end
+					end
 					if w.UI.state then w.UI.state.homeList = false; w.UI.state.wherePlace = nil; w.UI.state.filter = nil end
 					w.UI.Show("home")
 					if w.UI.state and w.UI.state.splashing and w.UI.EndSplash then w.UI.EndSplash() end
