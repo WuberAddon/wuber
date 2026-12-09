@@ -2,7 +2,7 @@
 -- Purpose: Earnings log and stats (was Drive_Log.lua).
 -- API: W.Drive, DR.Log, DR.LogRide, DR.LogTeamRide, DR.LogRaid, DR.RaidCount, DR.LogAsk, DR.LogNet,
 --   DR.LogRivals, DR.Rivals, DR.LogTick, DR.ResetStats, DR.RestoreStats, DR.Stats, DR.LogSince, DR.LogTotals, DR.Hours,
---   DR.BestHours, DR.TryHours, DR.WDAYS, DR.Heatmap, DR.RideCount, DR.ShiftCheck, DR.ShiftSummary,
+--   DR.BestHours, DR.TryHours, DR.BusySoon, DR.WDAYS, DR.Heatmap, DR.RideCount, DR.ShiftCheck, DR.ShiftSummary,
 --   DR.LogReport, DR.LogPrune, DR.SummonAvg (FEAT-01: the usual summon time of the last 20 whole rides; 2.6.0: the
 --   median, so one slow ride does not move it),
 --   DR.CountAuto, DR.CountWrong, DR.AutoRecord, DR.AutoRecordText,
@@ -776,6 +776,77 @@ local function slots(days, scope)
 end
 
 local ENOUGH = 30 -- open minutes a slot needs before its rate means anything
+local BUSY_SOON_DAYS = 28
+local BUSY_SOON_MIN_DAYS = 3
+local BUSY_SOON_MIN_RATE = 2
+local BUSY_SOON_RATIO = 1.5
+
+local function isWeekend(wday) return wday == 0 or wday == 6 end
+
+-- (2.6.3, 263-D11) Minutes until the coming hour when the driver's own log shows it gets busy:
+-- same coming hour and weekday/weekend in the last 28 days with >=3 days of >=30 min watched,
+-- >=2 asks or requests per watched hour, and >=1.5x the current hour's rate. Returns nil otherwise.
+function DR.BusySoon()
+	local l = log()
+	if not l then return nil end
+	local t = now()
+	local curH, curW = hourOf(t), wdayOf(t)
+	local curM = tonumber(date("%M", t)) or 0
+	local tNext = t + 3600
+	local nextH, nextW = hourOf(tNext), wdayOf(tNext)
+	local curWk, nextWk = isWeekend(curW), isWeekend(nextW)
+	local since = t - BUSY_SOON_DAYS * 86400
+	local from = hourKey(since)
+
+	local asksByHk = {}
+	for _, line in ipairs(l.asks or {}) do
+		local at = tonumber(tostring(line):match("^(%d+),"))
+		if at and at >= since then
+			local hk = hourKey(at)
+			asksByHk[hk] = (asksByHk[hk] or 0) + 1
+		end
+	end
+
+	local seenKeys = {}
+	for hk in pairs(l.seen or {}) do
+		hk = tostring(hk)
+		if hk >= from then seenKeys[hk] = true end
+	end
+	for hk in pairs(l.open or {}) do
+		hk = tostring(hk)
+		if hk >= from then seenKeys[hk] = true end
+	end
+
+	local nextDays, nextMin, nextEvents = 0, 0, 0
+	local curMin, curEvents = 0, 0
+	for hk in pairs(seenKeys) do
+		local at = keyTime(hk)
+		if at and at >= since then
+			local h, w = hourOf(at), wdayOf(at)
+			local wk = isWeekend(w)
+			local watched = math.max(tonumber(l.seen and l.seen[hk]) or 0, tonumber(l.open and l.open[hk]) or 0)
+			local ev = (asksByHk[hk] or 0) + (tonumber(l.wreq and l.wreq[hk]) or 0)
+			if h == nextH and wk == nextWk and watched >= ENOUGH then
+				nextDays = nextDays + 1
+				nextMin = nextMin + watched
+				nextEvents = nextEvents + ev
+			end
+			if h == curH and wk == curWk and watched > 0 then
+				curMin = curMin + watched
+				curEvents = curEvents + ev
+			end
+		end
+	end
+
+	if nextDays < BUSY_SOON_MIN_DAYS or nextMin <= 0 then return nil end
+	local nextRate = nextEvents / (nextMin / 60)
+	if nextRate < BUSY_SOON_MIN_RATE then return nil end
+	local curRate = curMin > 0 and (curEvents / (curMin / 60)) or 0
+	if nextRate + 1e-9 < BUSY_SOON_RATIO * curRate then return nil end
+	local mins = 60 - curM
+	if mins < 1 then mins = 1 elseif mins > 60 then mins = 60 end
+	return mins
+end
 
 -- The best weekday+hour slots by gold per open hour (at least 30 open minutes):
 -- { { wday, hour, perHour, rides, open } }, best first.

@@ -340,7 +340,12 @@ local function drawControls(v)
 		v.pick:SetStyle(n > 0 and "dark" or "violet")
 		return
 	end
-	v.open:SetLabel(open and W.L["Close"] or W.LC("button", "Open"))
+	local busyMins = (open and D.Role() == "driver") and N(dr("BusySoon")) or nil
+	if busyMins then
+		v.open:SetLabel(W.L["Close"] .. "\n" .. W.Lf("Busy hour in %d min", busyMins))
+	else
+		v.open:SetLabel(open and W.L["Close"] or W.LC("button", "Open"))
+	end
 	-- (2.4.8) closed and the crew not in the group: Open shows disabled (its tip and a click say why)
 	v.open:SetActive(open or not (dr("IsCaptain") ~= false and dr("CrewStops") == true))
 	v.open:SetStyle(open and "dark" or "primary")
@@ -1085,9 +1090,15 @@ local function drawQueue(v, y, t)
 		hideCards(v, 1)
 		v.more:Hide()
 		v.coach:Hide()
+		local open = IsOpen() or helper
+		local stayText = (#all == 0 and not helper and not RaidMode() and D.StayLine) and D.StayLine(false, t) or nil
+		if stayText then
+			local tip = #all == 0 and IsOpen() and not IsPaused() and closeWords() or nil
+			return BuildMod.drawStayCard(v, y, stayText, tip)
+		end
+		if v.stayCard then v.stayCard:Hide() end
 		v.empty:ClearAllPoints()
 		v.empty:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -y)
-		local open = IsOpen() or helper
 		if #all > 0 then
 			v.empty.text:SetText(W.Lf("Nobody at %s right now", W.PlaceLabel(tostring(v.stationFilter))))
 			v.empty.sub:SetText(W.L["Tap All to see every rider"])
@@ -1139,6 +1150,8 @@ local function drawQueue(v, y, t)
 		local th = math.max(14, math.ceil(N(T.Try(v.closeTip, "GetStringHeight")) or 14))
 		return y + 64 + 6 + th + 14
 	end
+	if D.StayLine then D.StayLine(#all > 0, t) end
+	if v.stayCard then v.stayCard:Hide() end
 	v.empty:Hide()
 	if v.closeTip then v.closeTip:Hide() end
 	if v.empty.pulse.running then v.empty.pulse:Stop() end
@@ -1745,6 +1758,7 @@ local function drawConsole(v)
 	drawControls(v)
 	local y = 2
 	y = drawOpenHeader(v, y)
+	y = BuildMod.drawTenMore(v, y, t)
 	y = drawGroupFinder(v, y) -- (Group Finder, B1) nothing at all with the setting off
 	y = drawReady(v, y)
 	y = drawOwing(v, y)

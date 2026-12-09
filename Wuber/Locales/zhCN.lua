@@ -4151,4 +4151,16 @@ L["Note..."] = "备注..."
 -- L["would cost "] = "飞到这里本来要花 "
 
 
+-- [08a] TODO: translate
+-- L["Don't leave now: it usually gets busy in %d minute."] = "Don't leave now: it usually gets busy in %d minute."
+-- L["Don't leave now: it usually gets busy in %d minutes."] = "Don't leave now: it usually gets busy in %d minutes."
+-- L["It can take a while. That is normal."] = "It can take a while. That is normal."
+-- L["Busy hour in %d min"] = "Busy hour in %d min"
+-- L["Just 10 more minutes"] = "Just 10 more minutes"
+-- L["Staying %d:%02d"] = "Staying %d:%02d"
+-- L["In those ten minutes: %d rider, %s. Another ten?"] = "In those ten minutes: %d rider, %s. Another ten?"
+-- L["In those ten minutes: %d riders, %s. Another ten?"] = "In those ten minutes: %d riders, %s. Another ten?"
+-- L["Nobody this time. Thanks for staying."] = "Nobody this time. Thanks for staying."
+-- L["Another ten"] = "Another ten"
+
 end
