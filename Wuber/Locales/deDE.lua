@@ -4029,6 +4029,8 @@ L["Note..."] = "Notiz..."
 -- L["Your %d minute is up: finishing the riders waiting."] = "Your %d minute is up: finishing the riders waiting."
 -- L["Your %d minutes are up: finishing the riders waiting."] = "Your %d minutes are up: finishing the riders waiting."
 
+-- L["Wuber: %s summons to %s · %s"] = "Wuber: %s summons to %s · %s"
+
 -- 2.6.3 03d plain driver page (TODO: 12t)
 -- L["Pay %s by trade when you land. Nothing up front."] = "Pay %s by trade when you land. Nothing up front."
 
