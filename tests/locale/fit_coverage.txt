@@ -1,8 +1,8 @@
 # The text fit gate's coverage ratchet (tests/locale/fit_slots_test.lua): the number of keys of the language files that are not
 # drawn in the layout sweep, not in a slot and not only used by a self-sizing kind (tooltip, chat line, paragraph, row).
 # The test fails when the count rises. Lower it when it falls. "drawn" lines: the keys the English sweep drew (written by
-# WUBER_FIT_LABELS=<a layout-check --collect-labels file> lua5.1 tests/run.lua "text fit coverage"). 3765 keys in all.
-count	1822
+# WUBER_FIT_LABELS=<a layout-check --collect-labels file> lua5.1 tests/run.lua "text fit coverage"). 3794 keys in all.
+count	1827
 drawn	%d Mage delivering
 drawn	%d Mages delivering
 drawn	%d Warlock
@@ -10,8 +10,6 @@ drawn	%d Wuber player checked for drivers
 drawn	%d Wuber players checked for drivers
 drawn	%d casts
 drawn	%d click
-drawn	%d clicker to go
-drawn	%d clickers to go
 drawn	%d clicks
 drawn	%d customers
 drawn	%d driver
@@ -55,9 +53,11 @@ drawn	%s accepted. Your Mage is on the way.
 drawn	%s across %s
 drawn	%s an hour
 drawn	%s and %s
+drawn	%s asked for a summon
 drawn	%s badge
 drawn	%s below
 drawn	%s faster
+drawn	%s from %s
 drawn	%s h
 drawn	%s has a summon waiting
 drawn	%s in %s
@@ -98,10 +98,11 @@ drawn	%s to %s
 drawn	%s to %s - whisper word: %s
 drawn	%s verified summons
 drawn	%s yours · %s crew
+drawn	%s · %s of %s to %s
 drawn	%s · level %d+
 drawn	%s, or %s
-drawn	%s. For example: %s. Tap to put it where the cursor is.
 drawn	%s. Tap to put it where the cursor is.
+drawn	%s. For example: %s. Tap to put it where the cursor is.
 drawn	%s: %s.
 drawn	+%d more below
 drawn	+%d more in Wuber's Drive tab
@@ -265,6 +266,7 @@ drawn	Gold an hour, by time of day
 drawn	Got it
 drawn	Greeting
 drawn	Happy to click for Warlocks?
+drawn	Heard by riders: %d asked in the last 10 minutes
 drawn	Help: finding drivers
 drawn	Here
 drawn	Hidden messages: at most 12 at once, then 2 a second. One whisper back to a public request (once an hour for each person, never in combat), and one thank-you whisper to your driver after you pay (change or switch off in Settings). Every other line waits for your click, unless you switched it on in Messages.
@@ -366,7 +368,6 @@ drawn	One line in public chat, by the same click.
 drawn	One summon at no charge, up to %s, until %s.
 drawn	One summon at no charge, up to %s.
 drawn	Only in Wuber
-drawn	Only when the group is full and another rider is waiting. Shared with your crew.
 drawn	Only you and your own windows see notes. Never the rider.
 drawn	Open
 drawn	Open - waiting for riders
@@ -404,6 +405,7 @@ drawn	Price and place
 drawn	Public chat channels you read, not whispers.
 drawn	Public chat: "wtb tp" now counts as a summon request, and "wts tp" as a summon seller.
 drawn	Put %s in the trade window for %s.
+drawn	RIDERS CANNOT SEE YOU: crew not complete.
 drawn	Raid summons
 drawn	Raid summons - nobody waiting
 drawn	Raid summons stopped
@@ -429,7 +431,6 @@ drawn	Reset to default
 drawn	Resume
 drawn	Ride again · %s · %s
 drawn	Ride ended
-drawn	Riders who ask show up here
 drawn	Rides
 drawn	Riding
 drawn	Rose
@@ -608,6 +609,7 @@ drawn	Wuber whispers it to your rider without your click, when you start their s
 drawn	Wuber whispers it without your click to a rider without the app who is first in your line and has waited 10 seconds, once per ride.
 drawn	Wuber won't invite on an unclear whisper or for a place you don't summon to: those wait in your list. It never invites a blocked player.
 drawn	Wuber's lowest fare is %s
+drawn	YOU ARE OPEN · riders see you in %s for %s
 drawn	You
 drawn	You are not listed in the Group Finder
 drawn	You are offline but still listed in the Group Finder

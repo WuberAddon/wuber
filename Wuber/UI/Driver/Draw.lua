@@ -1,7 +1,7 @@
 -- Module: UI.Driver.Draw
 -- Purpose: Drawing the console each refresh: status, slot, controls, ready list, filter, queue, crew
 --   names line ("You · Mia · Vex", "Taking turns") and chips, community strip, the "Your business" list at the page's end, drawConsole/drawProvider.
--- API: D.RaidTonight, D.HERO_LOOK, D.SlotWords, D.FuelInfo, D.PaintFuel, D.ChipCount, D.WhisperWord
+-- API: D.RaidTonight, D.HERO_LOOK, D.SlotWords, D.FuelInfo, D.PaintFuel, D.ChipCount, D.WhisperWord, D.OpenHeaderState, D.PaintOpenHeader
 -- (2.6.0 look) the queue's card, the Group Finder card and the provider's request cards are flat (T.FlatCard with
 --   UI.Driver.Build's FLAT: see-through on the window's art, a 1 px "line" edge); the gold-edged cards keep their look.
 -- Internals: drawConsole, drawLeftEarly, drawFilter, drawNames/takingTurns (the Crew names line and its turn rule), queueCard/layCards (the queue's one card and its dividers), drawProvider, layChips, slotWords, crewLocks, drawDanger, drawBusiness
@@ -1091,15 +1091,19 @@ local function drawQueue(v, y, t)
 		if #all > 0 then
 			v.empty.text:SetText(W.Lf("Nobody at %s right now", W.PlaceLabel(tostring(v.stationFilter))))
 			v.empty.sub:SetText(W.L["Tap All to see every rider"])
+			v.empty.sub:Show()
 		elseif not open then
 			v.empty.text:SetText(W.L["You're closed"])
-			v.empty.sub:SetText(W.L["Riders who ask show up here"]) -- (round 9: the card above says how to open)
+			v.empty.sub:SetText("")
+			v.empty.sub:Hide()
 		elseif IsPaused() then
 			v.empty.text:SetText(W.L["Paused"])
 			v.empty.sub:SetText(W.L["No new invites until you resume"])
+			v.empty.sub:Show()
 		else
 			v.empty.text:SetText(W.L["Waiting for riders"])
 			v.empty.sub:SetText(W.Lf("Whisper word: %s · or the Wuber app", D.WhisperWord()))
+			v.empty.sub:Show()
 		end
 		v.empty.icon:SetVertexColor(T.RGB(open and "glow" or "off"))
 		if open and not IsPaused() then
@@ -1605,12 +1609,135 @@ local function drawLeftEarly(v, y)
 	return y + ly + 6 + 12
 end
 
+local OPEN_GREEN = { 0.24, 0.82, 0.48 }
+
+function D.OpenHeaderState()
+	if not IsOpen() or RaidMode() or D.Role() ~= "driver" then return nil end
+	local reason = dr("AutoPauseReason")
+	if reason == "crew" then
+		return {
+			kind = "crew",
+			colour = "red",
+			border = "red",
+			title = W.L["RIDERS CANNOT SEE YOU: crew not complete."],
+			invite = true,
+			find = true,
+		}
+	end
+	if IsPaused() or reason ~= nil then return nil end
+	if dr("CrewOnCall") == true then
+		return {
+			kind = "oncall",
+			colour = "amber",
+			border = "amber",
+			title = W.L["RIDERS SEE YOU AS BUSY: crew on call"],
+			invite = true,
+			find = false,
+		}
+	end
+	if dr("CrewParked") == true or dr("LastRide") == true then return nil end
+	if not IsWarlock() and #List("Summoners") == 0 then return nil end
+	local sub
+	local BZ = W.BusyZones
+	local s = type(BZ) == "table" and call(BZ.Summary) or nil
+	local riders = type(s) == "table" and N(s.riders) or nil
+	if riders and riders >= 1 then
+		sub = W.Lf("Heard by riders: %d asked in the last 10 minutes", math.floor(riders))
+	end
+	return {
+		kind = "open",
+		colour = OPEN_GREEN,
+		border = OPEN_GREEN,
+		title = W.Lf("YOU ARE OPEN · riders see you in %s for %s", W.PlaceLabel(Dest()), money(Price())),
+		sub = sub,
+		invite = false,
+		find = false,
+	}
+end
+
+function D.PaintOpenHeader(card, width)
+	if not card then return false, 0 end
+	local spec = D.OpenHeaderState()
+	if not spec then
+		card:Hide()
+		return false, 0
+	end
+	local w = width or SLOT_W
+	card:SetWidth(w)
+	if card.border and card.border.SetColor then card.border:SetColor(spec.border) end
+	local oneLine = spec.kind ~= "open"
+	if T and T.SetFont then
+		pcall(T.SetFont, card.title, oneLine and "heading" or "body", "bold")
+	end
+	if oneLine then
+		T.Lines(card.title, 1)
+		card.title.wuberLines = nil
+		pcall(card.title.SetWordWrap, card.title, false)
+	else
+		D.WrapLines(card.title, 2)
+	end
+	card.title.wuberMin = T.SIZE.caption
+	card.title:SetWidth(math.max(40, w - 24))
+	card.title:SetText(spec.title)
+	card.title:SetTextColor(T.RGB(spec.colour))
+	if T.Fit then pcall(T.Fit, card.title) end
+	local titleH = math.max(18, math.ceil(N(T.Try(card.title, "GetStringHeight")) or 18))
+	local hy = 10 + titleH
+	if spec.sub then
+		card.sub:SetWidth(math.max(40, w - 24))
+		card.sub:SetText(spec.sub)
+		if T.Fit then pcall(T.Fit, card.sub) end
+		card.sub:Show()
+		local subH = math.max(14, math.ceil(N(T.Try(card.sub, "GetStringHeight")) or 14))
+		hy = hy + 4 + subH
+	else
+		card.sub:SetText("")
+		card.sub:Hide()
+	end
+	setShown(card.invite, spec.invite == true)
+	setShown(card.find, spec.find == true)
+	if spec.invite or spec.find then
+		hy = hy + 8
+		local bx = 12
+		if spec.invite then
+			card.invite:ClearAllPoints()
+			card.invite:SetPoint("TOPLEFT", card, "TOPLEFT", bx, -hy)
+			bx = bx + (N(card.invite:GetWidth()) or 132) + 8
+		end
+		if spec.find then
+			local fw = N(card.find:GetWidth()) or 120
+			if spec.invite and bx + fw > w - 12 then
+				bx = 12
+				hy = hy + 30
+			end
+			card.find:ClearAllPoints()
+			card.find:SetPoint("TOPLEFT", card, "TOPLEFT", bx, -hy)
+		end
+		hy = hy + 26
+	end
+	hy = hy + 10
+	card:SetHeight(hy)
+	card:Show()
+	return true, hy
+end
+
+local function drawOpenHeader(v, y)
+	local card = v.openHeader
+	if not card then return y end
+	local shown, h = D.PaintOpenHeader(card, SLOT_W)
+	if not shown then return y end
+	card:ClearAllPoints()
+	card:SetPoint("TOPLEFT", v.scroll.content, "TOPLEFT", PAD, -y)
+	return y + h + 8
+end
+
 local function drawConsole(v)
 	local t = now()
 	drawStatus(v)
 	drawSlot(v)
 	drawControls(v)
 	local y = 4
+	y = drawOpenHeader(v, y)
 	y = drawGroupFinder(v, y) -- (Group Finder, B1) nothing at all with the setting off
 	y = drawReady(v, y)
 	y = drawOwing(v, y)

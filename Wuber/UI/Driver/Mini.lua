@@ -312,6 +312,7 @@ local function buildMini()
 	f.run:Hide()
 	-- (2.3) the small fuel gauge between Pause and Close
 	if type(D.FuelGauge) == "function" then f.fuel = D.FuelGauge(f, 24, 16, "caption") end
+	if type(D.BuildOpenHeader) == "function" then f.openHeader = D.BuildOpenHeader(f, 284) end
 	f:Hide()
 	st.mini = f
 	return f
@@ -445,6 +446,14 @@ function D.UpdateMini()
 		anchorMini(f)
 	end
 	local y = 8
+	if f.openHeader and type(D.PaintOpenHeader) == "function" then
+		local shown, hh = D.PaintOpenHeader(f.openHeader, wdt - 16)
+		if shown then
+			f.openHeader:ClearAllPoints()
+			f.openHeader:SetPoint("TOPLEFT", f, "TOPLEFT", 8, -y)
+			y = y + hh + 6
+		end
+	end
 	-- (round 31) as many rows as the button's place has room for (B.MiniRows; nil: four)
 	local cap = type(DR.Button) == "table" and type(DR.Button.MiniRows) == "function" and N(call(DR.Button.MiniRows)) or nil
 	local n = math.min(cap or 4, 4, #list)

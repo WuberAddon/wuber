@@ -241,7 +241,7 @@ test("ui.driver.draw: r18 unfolded layout - riders right under the buttons, crew
 	-- no gap: the first rider's top is within 60 px of where the scroll (right under the buttons) starts
 	local first = v.rows[1]
 	ok(first and first:IsShown(), "the first rider is listed on the left")
-	local gap = v.scroll:GetTop() - first:GetTop() - (v.ready:IsShown() and (v.ready:GetHeight() + 12) or 0) -- the checklist is content, not a hole
+	local gap = v.scroll:GetTop() - first:GetTop() - (v.ready:IsShown() and (v.ready:GetHeight() + 12) or 0) - (v.openHeader and v.openHeader:IsShown() and (v.openHeader:GetHeight() + 8) or 0) -- the checklist and open header are content, not a hole
 	ok(gap >= 0 and gap <= 60, "gap between the buttons and the list: " .. tostring(gap))
 	ok(first:GetLeft() >= v.scroll:GetLeft() and first:GetRight() <= v.scroll:GetRight() + 0.5, "the rows stay in the left column")
 	for _, n in ipairs({ "Dan", "Eve", "Gus" }) do eq(count(a, n), 1, n .. " once") end

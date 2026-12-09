@@ -1,0 +1,189 @@
+-- (2.6.2 step 10b1) YOU ARE OPEN / RIDERS CANNOT SEE YOU / RIDERS SEE YOU AS BUSY / Closed empty queue.
+local T = ...
+local test, eq, ok, H = T.test, T.eq, T.ok, T.H
+
+local ANA, BEA, CAL, DAN, EVE = "Ana Smith", "Bea Jones", "Cal Brown", "Dan Rider", "Eve Rider"
+local SPOT = "Undercity"
+
+local function key(name) return (name:lower():gsub("[%s%-]+", " ")) end
+
+local function plain(t) return (tostring(t):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+
+local function hasVisible(a, text)
+	for _, t in ipairs(a:visibleTexts()) do
+		if plain(t):find(text, 1, true) then return true end
+	end
+	return false
+end
+
+local function setup(opts)
+	opts = opts or {}
+	local crew = { { name = BEA, role = "helper", app = false }, { name = CAL, role = "helper", app = false } }
+	local w = T.newWorld()
+	local chars = {
+		[key(ANA)] = {
+			captain = "",
+			wizard = true,
+			crew = crew,
+			price = 5000,
+			dest = SPOT,
+		},
+	}
+	local a = w:addClient(ANA, {
+		spot = SPOT,
+		class = "WARLOCK",
+		crewRule = true,
+		saved = { Wuber = { coach = true, chars = chars } },
+	})
+	w:addBot(BEA, { spot = SPOT, class = "MAGE" })
+	w:addBot(CAL, { spot = SPOT, class = "MAGE" })
+	T.settle(w)
+	if opts.group then w:group(opts.group) end
+	w:advance(2)
+	local W, DR, D = a.W, a.W.Drive, a.W.Driver
+	if opts.onCall then DR.SetOpt("crewOnCall", true) end
+	if opts.open then DR.SetOpen(true, opts.waitCrew) end
+	w:advance(1)
+	T.openDrive(a)
+	W.UI.ShowDrive("console")
+	w:advance(1)
+	D.RefreshNow()
+	return w, a, W, DR, D
+end
+
+test("you are open 1: open and listed shows green header with place and price, and Heard by riders when > 0", function()
+	local w, a, W, DR, D = setup({ group = { ANA, BEA, CAL }, open = true })
+	local v = D.ui.console
+	local hdr = v.openHeader
+	ok(hdr and hdr:IsShown(), "open header is shown on console")
+	ok(hasVisible(a, "YOU ARE OPEN"), "console shows YOU ARE OPEN")
+	ok(hasVisible(a, "riders see you in Undercity for 50s"), "console shows place and price")
+
+	local tr, tg, tb = hdr.title:GetTextColor()
+	ok(tg > tr and tg > tb, "YOU ARE OPEN title is green")
+
+	-- Heard by riders hidden at 0
+	W.BusyZones.Clear()
+	D.RefreshNow()
+	ok(not hasVisible(a, "Heard by riders"), "Heard by riders is hidden when 0 asked")
+
+	-- Heard by riders shown when > 0
+	W.BusyZones.Heard(key(DAN), SPOT)
+	W.BusyZones.Heard(key(EVE), nil)
+	D.RefreshNow()
+	ok(hasVisible(a, "Heard by riders: 2 asked in the last 10 minutes"), "Heard by riders shows 2 asked")
+
+	-- Also shown on the mini console
+	DR.Button.Floating = function() return true end
+	DR.button = DR.button or a.env.WuberDriveButton
+	H.state[DR.button].shown = true
+	local m0 = W.UI.drive and W.UI.drive.mini
+	if m0 then m0.dirty = true end
+	D.UpdateMini()
+	local m = W.UI.drive.mini
+	ok(m and m:IsShown() and m.openHeader and m.openHeader:IsShown(), "mini console shows open header")
+	eq(plain(m.openHeader.title:GetText()), "YOU ARE OPEN · riders see you in Undercity for 50s", "mini header text")
+	eq(plain(m.openHeader.sub:GetText()), "Heard by riders: 2 asked in the last 10 minutes", "mini Heard by riders text")
+
+	eq(#w.errors, 0, "no Lua errors")
+	T.clean(w)
+end)
+
+test("you are open 2: paused for crew shows red line with Invite my crew and Find clickers", function()
+	local w, a, W, DR, D = setup({ group = { ANA, BEA }, open = true, waitCrew = true })
+	eq(DR.AutoPauseReason(), "crew", "paused for crew")
+	D.RefreshNow()
+	local v = D.ui.console
+	local hdr = v.openHeader
+	ok(hdr and hdr:IsShown(), "header is shown when paused for crew")
+	ok(hasVisible(a, "RIDERS CANNOT SEE YOU: crew not complete."), "red crew pause line shown")
+	local tr, tg, tb = hdr.title:GetTextColor()
+	ok(tr > tg and tr > tb, "crew pause title is red")
+	ok(hdr.invite and hdr.invite:IsShown(), "Invite my crew button is shown")
+	ok(hdr.find and hdr.find:IsShown(), "Find clickers button is shown")
+	ok(not hdr.sub:IsShown(), "Heard by riders is hidden while paused for crew")
+
+	-- Clicking Find clickers switches to Clickers tab
+	local selectedTab
+	local origSelect = W.UI.SelectTab
+	W.UI.SelectTab = function(tab) selectedTab = tab end
+	a:clickOn(hdr.find)
+	eq(selectedTab, "Clickers", "Find clickers selects Clickers tab")
+	W.UI.SelectTab = origSelect
+
+	-- Clicking Invite my crew invokes InviteMissingCrew
+	local invited = false
+	local origInv = DR.InviteMissingCrew
+	DR.InviteMissingCrew = function() invited = true return true end
+	a:clickOn(hdr.invite)
+	eq(invited, true, "Invite my crew calls DR.InviteMissingCrew")
+	DR.InviteMissingCrew = origInv
+
+	-- Mini console also shows red header + buttons
+	DR.Button.Floating = function() return true end
+	DR.button = DR.button or a.env.WuberDriveButton
+	H.state[DR.button].shown = true
+	local m0 = W.UI.drive and W.UI.drive.mini
+	if m0 then m0.dirty = true end
+	D.UpdateMini()
+	local m = W.UI.drive.mini
+	ok(m and m:IsShown() and m.openHeader and m.openHeader:IsShown(), "mini console shows crew pause header")
+	eq(plain(m.openHeader.title:GetText()), "RIDERS CANNOT SEE YOU: crew not complete.", "mini red text")
+	ok(m.openHeader.invite:IsShown(), "mini Invite my crew shown")
+	ok(m.openHeader.find:IsShown(), "mini Find clickers shown")
+
+	eq(#w.errors, 0, "no Lua errors")
+	T.clean(w)
+end)
+
+test("you are open 3: crew on call shows busy line with Invite my crew", function()
+	local w, a, W, DR, D = setup({ onCall = true, open = true })
+	eq(DR.CrewOnCall(), true, "crew is on call")
+	D.RefreshNow()
+	local v = D.ui.console
+	local hdr = v.openHeader
+	ok(hdr and hdr:IsShown(), "header is shown when crew on call")
+	ok(hasVisible(a, "RIDERS SEE YOU AS BUSY: crew on call"), "on-call busy line shown")
+	ok(hdr.invite and hdr.invite:IsShown(), "Invite my crew button is shown")
+	ok(not hdr.find:IsShown(), "Find clickers button is hidden on call")
+
+	-- Mini console also shows on-call header + Invite my crew
+	DR.Button.Floating = function() return true end
+	DR.button = DR.button or a.env.WuberDriveButton
+	H.state[DR.button].shown = true
+	local m0 = W.UI.drive and W.UI.drive.mini
+	if m0 then m0.dirty = true end
+	D.UpdateMini()
+	local m = W.UI.drive.mini
+	ok(m and m:IsShown() and m.openHeader and m.openHeader:IsShown(), "mini console shows on-call header")
+	eq(plain(m.openHeader.title:GetText()), "RIDERS SEE YOU AS BUSY: crew on call", "mini on-call text")
+	ok(m.openHeader.invite:IsShown(), "mini Invite my crew shown")
+	ok(not m.openHeader.find:IsShown(), "mini Find clickers hidden")
+
+	eq(#w.errors, 0, "no Lua errors")
+	T.clean(w)
+end)
+
+test("you are open 4: closed shows only You're closed with no second line and no open header", function()
+	local w, a, W, DR, D = setup({ group = { ANA, BEA, CAL }, open = false })
+	local v = D.ui.console
+	ok(not (v.openHeader and v.openHeader:IsShown()), "open header is hidden when closed")
+	ok(hasVisible(a, "You're closed"), "You're closed is shown")
+	ok(not hasVisible(a, "Riders who ask show up here"), "no second line 'Riders who ask show up here' when closed")
+	ok(not v.empty.sub:IsShown(), "empty sub line is hidden when closed")
+
+	-- When manually paused while open, open header is hidden (not open and listed)
+	DR.SetOpen(true)
+	DR.SetPaused(true)
+	D.RefreshNow()
+	ok(not (v.openHeader and v.openHeader:IsShown()), "open header is hidden when manually paused")
+
+	-- In raid mode while open, open header is hidden
+	DR.SetPaused(false)
+	DR.SetMode("raid")
+	D.RefreshNow()
+	ok(not (v.openHeader and v.openHeader:IsShown()), "open header is hidden in raid mode")
+
+	eq(#w.errors, 0, "no Lua errors")
+	T.clean(w)
+end)
