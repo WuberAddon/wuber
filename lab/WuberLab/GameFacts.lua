@@ -1301,7 +1301,7 @@ local function build()
 	f:SetMovable(true)
 	f:RegisterForDrag("LeftButton")
 	f:SetScript("OnDragStart", function(self) if not L.InCombat() then pcall(self.StartMoving, self) end end)
-	f:SetScript("OnDragStop", function(self) if not L.InCombat() then pcall(self.StopMovingOrSizing, self) end end)
+	f:SetScript("OnDragStop", function(self) pcall(self.StopMovingOrSizing, self) end)
 	fillTex(f, 0.043, 0.043, 0.086, 0.96)
 	local bar = rawget(_G, "WuberLabBarFrame")
 	if bar then f:SetPoint("TOP", bar, "BOTTOM", 0, -6) else f:SetPoint("CENTER", UIParent, "CENTER", 0, 0) end
@@ -1314,6 +1314,7 @@ local function build()
 	scroll:EnableMouseWheel(true)
 	local content = CreateFrame("Frame", nil, scroll)
 	content:SetSize(PW * 2, contentH)
+	content:SetPoint("TOPLEFT", scroll, "TOPLEFT", 0, 0)
 	scroll:SetScrollChild(content)
 	for i, row in ipairs(PANEL) do
 		local y = -4 - (i - 1) * ROW_H
