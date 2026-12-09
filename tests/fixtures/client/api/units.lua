@@ -412,4 +412,13 @@ return {
 		build = nil,
 		game = "lab.unit.is_afk",
 	},
+	{
+		name = "DeclineGroup",
+		calls = 2,
+		first = "Wuber/Core/Runtime.lua:429",
+		fake = "function: declines pending group invite and returns nil",
+		evidence = "one-real-case",
+		source = "lab/report/lab-latest.txt:719 (INVITE: DeclineGroup from code on pending invite: result=ok blocked=0)",
+		build = 71346,
+	},
 }

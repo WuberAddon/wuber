@@ -295,11 +295,34 @@ local function tgaSize(path)
 	if not f then return nil end
 	local head = f:read(18)
 	local size = f:seek("end")
+	local pixels = nil
+	if head and #head >= 18 and head:byte(3) == 10 and head:byte(17) == 32 then
+		f:seek("set", 18 + head:byte(1))
+		local body = f:read("*a") or ""
+		local pos, n = 1, 0
+		while pos <= #body do
+			local hdr = body:byte(pos)
+			pos = pos + 1
+			if hdr >= 128 then
+				local cnt = hdr - 127
+				if pos + 3 > #body then n = -1 break end
+				pos = pos + 4
+				n = n + cnt
+			else
+				local cnt = hdr + 1
+				local bytes = cnt * 4
+				if pos + bytes - 1 > #body then n = -1 break end
+				pos = pos + bytes
+				n = n + cnt
+			end
+		end
+		pixels = n
+	end
 	f:close()
 	if not head or #head < 18 then return nil end
 	local w = head:byte(13) + head:byte(14) * 256
 	local h = head:byte(15) + head:byte(16) * 256
-	return w, h, head:byte(17), head:byte(3), size
+	return w, h, head:byte(17), head:byte(3), size, pixels
 end
 
 test("fx.emblem: the atlas: both colours are on disk in the crown's format, and the frame grid is right", function()
@@ -308,12 +331,12 @@ test("fx.emblem: the atlas: both colours are on disk in the crown's format, and 
 	eq(A.rider, "Interface\\AddOns\\Wuber\\Media\\fx\\emblem", "riders' (violet) atlas path")
 	eq(A.driver, "Interface\\AddOns\\Wuber\\Media\\fx\\emblem_teal", "Pioneer Drivers' (teal) atlas path")
 	for _, name in ipairs({ "emblem", "emblem_teal" }) do
-		local wd, ht, bpp, kind, size = tgaSize(T.H.ADDONS.Wuber .. "/Media/fx/" .. name .. ".tga")
+		local wd, ht, bpp, kind, size, pixels = tgaSize(T.H.ADDONS.Wuber .. "/Media/fx/" .. name .. ".tga")
 		eq(wd, A.w, name .. ".tga width")
 		eq(ht, A.h, name .. ".tga height")
 		eq(bpp, 32, name .. ".tga: 32 bits (alpha)")
 		ok(kind == 2 or kind == 10, name .. ".tga: true colour (uncompressed or RLE)")
-		if kind == 2 then eq(size, 18 + A.w * A.h * 4, name .. ".tga: whole") else ok(size > 18, name .. ".tga: non-empty RLE") end
+		if kind == 2 then eq(size, 18 + A.w * A.h * 4, name .. ".tga: whole") else eq(pixels, A.w * A.h, name .. ".tga: decoded RLE pixels") end
 	end
 	eq(A.w / A.cell, A.cols, "columns")
 	eq((A.w / A.cell) * (A.h / A.cell), A.frames, "the grid holds exactly the frames")

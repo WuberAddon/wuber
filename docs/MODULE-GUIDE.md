@@ -60,6 +60,7 @@ Peer-to-peer addon messaging, discovery beacons, ride state protocol, community 
 - `Wuber/Net/GroupRoute.lua` (`Net.GroupRoute`): the guild and group route for drivers: now and then one hidden `Q` or `K` on GUILD, and on RAID or PARTY when strangers are in the group, sent through the one outbox (`W.SendRoute`); hearing is in `Net.Inbox`.
 - `Wuber/Net/Clickers.lua` (`Net.Clickers`): "Clickers wanted" (`W.Clickers`): a short-crewed Warlock's ask (kind `H`), the board of asks heard, offers to click; never a driver; one build switch turns it off.
 - `Wuber/Net/BusyZones.lua` (`Net.BusyZones`): the busy-zone hint for drivers (`W.BusyZones`): the riders heard asking for a driver in the last 10 minutes, each counted once, grouped by zone; read by the Drive page's busy line.
+- `Wuber/Net/ForYou.lua` (`Net.ForYou`): local-only "For you" ride suggestions (`W.ForYou`): Hearthstone cooldown bind city and quest counts per zone; never sends anything and never stores quest titles.
 
 ## `Wuber/Theme/`
 
