@@ -204,6 +204,70 @@ function X.install(L, W)
 		hide = restorePlaceBooking })
 	added[#added + 1] = "finding_booking"
 
+	-- 2.6.3 03b: Simple Home "Where to?" tiles + Summon me
+	local function whereScene(id, title, setup)
+		table.insert(L.PHOTO_SCREENS, { id = id, side = "rider", unfold = false, title = title,
+			run = function(w)
+				return startPlaceBooking(w, function()
+					if w.db then w.db.advanced = false; w.db.coach = true end
+					local Coach = w.Mod and w.Mod("UI.Coach")
+					if type(Coach) == "table" and type(Coach.stopCoachForNow) == "function" then Coach.stopCoachForNow() end
+					local origDrivers = w.UI.Drivers
+					local origUsual = w.Usual
+					w._whereRestore = function()
+						if w.UI then w.UI.Drivers = origDrivers end
+						w.Usual = origUsual
+					end
+					setup(w)
+					if w.UI.state then w.UI.state.homeList = false; w.UI.state.wherePlace = nil; w.UI.state.filter = nil end
+					w.UI.Show("home")
+					if w.UI.state and w.UI.state.splashing and w.UI.EndSplash then w.UI.EndSplash() end
+					if type(w.UI.RefreshNow) == "function" then w.UI.RefreshNow() end
+					local s = w.UI.state and w.UI.state.screens and w.UI.state.screens.home
+					if not (s and s.where and s.where:IsShown()) then return "Where to? view not shown" end
+					return true
+				end)
+			end,
+			afterShot = function(w)
+				if w._whereRestore then pcall(w._whereRestore); w._whereRestore = nil end
+				restorePlaceBooking(w)
+			end,
+			hide = function(w)
+				if w._whereRestore then pcall(w._whereRestore); w._whereRestore = nil end
+				restorePlaceBooking(w)
+			end })
+		added[#added + 1] = id
+	end
+	whereScene("where_to_empty", "Simple Home Where to? with nobody open (three grey capitals, 2.6.3 03b)", function(w)
+		w.UI.Drivers = function() return {} end
+		w.Usual = function() return nil end
+	end)
+	whereScene("where_to_one", "Simple Home Where to? with one served place and two grey capitals (2.6.3 03b)", function(w)
+		w.UI.Drivers = function() return { { key = "vex", name = "Vex", dest = "Booty Bay", price = 10000, state = "open", team = 3 } } end
+		w.Usual = function() return nil end
+	end)
+	whereScene("where_to_three", "Simple Home Where to? with three served places, usual place, and up to button (2.6.3 03b)", function(w)
+		w.UI.Drivers = function()
+			return {
+				{ key = "vex", name = "Vex", dest = "Orgrimmar", price = 10000, state = "open", team = 3 },
+				{ key = "mia", name = "Mia", dest = "Orgrimmar", price = 30000, state = "open", team = 3 },
+				{ key = "lux", name = "Lux", dest = "Booty Bay", price = 20000, state = "open", team = 3 },
+				{ key = "cal", name = "Cal", dest = "Ratchet", price = 15000, state = "open", team = 3 },
+			}
+		end
+		w.Usual = function() return { dest = "Orgrimmar", driverKey = "vex" } end
+	end)
+	whereScene("where_to_long", "Simple Home Where to? with long place name and up to button (2.6.3 03b)", function(w)
+		w.UI.Drivers = function()
+			return {
+				{ key = "vex", name = "Vex", dest = "Feathermoon Stronghold", price = 10000, state = "open", team = 3 },
+				{ key = "mia", name = "Mia", dest = "Feathermoon Stronghold", price = 40000, state = "open", team = 3 },
+				{ key = "lux", name = "Lux", dest = "Booty Bay", price = 20000, state = "open", team = 3 },
+			}
+		end
+		w.Usual = function() return { dest = "Feathermoon Stronghold", driverKey = "vex" } end
+	end)
+
 	return added
 end
 

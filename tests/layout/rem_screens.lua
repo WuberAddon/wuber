@@ -58,6 +58,8 @@ local function putBack(w)
 	end
 	if state.simple then
 		state.simple = nil
+		if type(w.UI) == "table" and type(w.UI.state) == "table" then w.UI.state.homeList = state.homeList end
+		state.homeList = nil
 		if type(w.SetAdvanced) == "function" then pcall(w.SetAdvanced, true) end
 	end
 end
@@ -132,6 +134,10 @@ function X.install(L, W)
 			clearStage(w, (e.side or "") ~= "driver")
 			if o.simple then
 				state.simple = true
+				if type(w.UI) == "table" and type(w.UI.state) == "table" then
+					state.homeList = w.UI.state.homeList
+					w.UI.state.homeList = true
+				end
 				w.SetAdvanced(false)
 			end
 			if o.before then

@@ -19,6 +19,9 @@ WuberLabBarSteps = {
 		-- [02b]
 		-- [03a]
 		-- [03b]
+		{ k = "s", n = 31, t = "Needs THREE accounts: a rider and two drivers open to the same place. As the rider (Simple mode): open Wuber. It asks Where to? with tiles. Pick that place and press Summon me. No driver page opens: Wuber starts asking." },
+		{ k = "s", n = 32, t = "On the first driver's account, do not answer for 20 seconds. The rider's screen says \"no answer\" and asks the second driver. Accept there: the ride goes on as usual, and the first driver's late group invite is not taken as the ride's." },
+		{ k = "s", n = 35, t = "In a fight (hit a monster first), open Wuber and press Summon me: Wuber starts asking with the note that no whisper is sent in combat, or tells you to leave combat first. No blocked-action box." },
 		-- [03c]
 		-- [03d]
 		{ k = "h", t = "For you and Next stop" },
