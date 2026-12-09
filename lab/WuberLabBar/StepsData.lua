@@ -37,6 +37,7 @@ WuberLabBarSteps = {
 		-- [05d]
 		{ k = "h", t = "Flights and boats" },
 		-- [06a]
+		{ k = "s", n = 61, t = "Needs a driver open to a place you have NOT discovered by flight. Talk to a flight master: the card says you can't fly there yet and names the driver; the flight map marks that place." },
 		-- [06b]
 		{ k = "h", t = "Book from chat" },
 		-- [07]
@@ -64,6 +65,7 @@ WuberLabBarSteps = {
 		-- [14d]
 		{ k = "h", t = "Small fixes" },
 		-- [15]
+		{ k = "s", n = 151, t = "On a Warlock, open Settings and look at Driving: there is no 'Allow Scroll of Liminal Passage hops' switch and no 'Hop fee' box." },
 		{ k = "h", t = "End" },
 		{ k = "s", n = 990, t = "Click \"End test\", then log out normally (not Alt-F4) so the game saves the Lab report." },
 		{ k = "t", t = "Then say \"done\", or \"ship it\" if everything passed. Anything wrong: take a screenshot and say which step." },

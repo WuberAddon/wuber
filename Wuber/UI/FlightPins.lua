@@ -168,13 +168,17 @@ local function driverName(d)
 	return "?"
 end
 
-local function tooltipLine(d, price, fallbackPlace)
+local function tooltipLine(d, price, fallbackPlace, cantFly)
 	local place = S(d.dest) or fallbackPlace or "?"
 	local wait = type(UI.SummonWait) == "function" and N((call(UI.SummonWait, d))) or 30
 	wait = math.max(1, math.floor(wait + 0.5))
 	-- (decisions H, the author's words) the price beside the wait: the time first with no "about", then "costing" and
 	-- the gold price. The flying sentence after it is a time alone and keeps "about".
 	local line = W.Lf("%s · summon to %s · %s sec · costing %s", driverName(d), W.PlaceLabel(place), wait, T.Code("gold") .. money(price) .. "|r")
+	if cantFly then
+		local noFlightTip = W.L["No flight discovered here yet."]
+		return line .. ". " .. noFlightTip
+	end
 	local secs = type(W.FlightTime) == "function" and N((call(W.FlightTime, nil, place))) or nil
 	if secs and secs > 0 then
 		local mins = math.max(1, math.floor(secs / 60 + 0.5))
@@ -407,6 +411,8 @@ function Mod.Refresh()
 				local entry = pk and bestByPlace[pk]
 				if entry and not seenPlace[pk] then
 					seenPlace[pk] = true
+					local kind = type(TaxiNodeGetType) == "function" and S((call(TaxiNodeGetType, i))) or nil
+					local cantFly = kind ~= nil and kind ~= "" and kind ~= "CURRENT" and kind ~= "REACHABLE"
 					matches[#matches + 1] = {
 						node = nodeName,
 						short = shortName(nodeName),
@@ -415,6 +421,7 @@ function Mod.Refresh()
 						btnRect = btnRect,
 						d = entry.d,
 						price = entry.price,
+						cantFly = cantFly,
 					}
 				end
 			end
@@ -490,10 +497,10 @@ function Mod.Refresh()
 			end
 		end
 
-		local priceText = money(m.price)
-		tag.text:SetText(priceText)
+		local tagText = m.cantFly and W.Lf("%s · no flight", money(m.price)) or money(m.price)
+		tag.text:SetText(tagText)
 		local sw = N((call(tag.text.GetStringWidth, tag.text))) or 0
-		local tw = math.max(CFG.tagMinW, #priceText * 6 + CFG.tagPadX * 2, math.ceil(sw) + CFG.tagPadX * 2)
+		local tw = math.max(CFG.tagMinW, #tagText * 6 + CFG.tagPadX * 2, math.ceil(sw) + CFG.tagPadX * 2)
 		local th = CFG.tagH
 		local rect = placeTag(m.cx, m.cy, m.btnRect, tw, th, obstacles, placedTags, screenW, screenH)
 		local shownTag
@@ -503,7 +510,7 @@ function Mod.Refresh()
 			tag:ClearAllPoints()
 			tag:SetPoint("TOPLEFT", h, "TOPLEFT", rect.l - mr.l, rect.t - mr.t)
 			tag.driverKey = m.d.key
-			local tip = tooltipLine(m.d, m.price, m.short)
+			local tip = tooltipLine(m.d, m.price, m.short, m.cantFly)
 			if tag._tipLine ~= tip then
 				tag._tipLine = tip
 				T.Tip(tag, tip)
@@ -521,6 +528,7 @@ function Mod.Refresh()
 			node = m.node,
 			driver = m.d.key,
 			price = m.price,
+			cantFly = m.cantFly,
 			tag = shownTag,
 			marker = marker,
 		}
@@ -553,7 +561,7 @@ function Mod.Pins()
 	local out = {}
 	for i = 1, #active do
 		local p = active[i]
-		out[i] = { node = p.node, driver = p.driver, price = p.price, tag = p.tag, marker = p.marker }
+		out[i] = { node = p.node, driver = p.driver, price = p.price, cantFly = p.cantFly, tag = p.tag, marker = p.marker }
 	end
 	return out
 end

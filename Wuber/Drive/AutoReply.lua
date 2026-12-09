@@ -378,7 +378,7 @@ function DR.ReplyPlace(text)
 		end
 	end
 	if not match then return nil, "place not served" end
-	local back = "summon " .. match
+	local back = "summon " .. shortPlace(match)
 	if not (DR.Careful and DR.Careful(back, "whisper") == "invite") then
 		return nil, "whisper back would not invite"
 	end
