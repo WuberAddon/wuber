@@ -531,5 +531,15 @@ test("net.grouproute: guildmate rider with contact-only driver prompts quick Q o
 	r.W.Mod("Net.Discovery").heardGossip(bobKey, { BOB }, true)
 	w:advance(10)
 	eq(qToBob(), qCool, "no extra Q for contact-only driver within Q_GAP cooldown")
+
+	-- contact-only driver asked 60s ago: heardGossip sets routeHeard so confirm round asks now (45s), not 300s/600s
+	r.W.drivers[bobKey] = nil
+	r.W.db.seenDrivers[bobKey] = nil
+	fb.unconfirmed[bobKey] = nil
+	fb.routeHeard[bobKey] = nil
+	fb.qAt[bobKey] = r.W.Mod("Net.Base").now() - 60
+	r.W.Mod("Net.Discovery").heardGossip(bobKey, { BOB }, true, "guild")
+	ok(fb.routeHeard[bobKey] ~= nil, "heardGossip sets routeHeard for contact-only driver")
+	eq(r.W.WhisperRound("confirm"), 1, "confirm round immediately queues Q for contact-only driver")
 	T.clean(w)
 end)
