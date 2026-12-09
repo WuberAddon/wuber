@@ -556,6 +556,9 @@ test('game facts: one line per check with its newest answer and entry count, "no
   assert.match(tEats, /\n  MAPPIN \| Map pin \(C_Map\.GetUserWaypoint\) \| not run yet/);
   assert.match(tEats, /\n  TOMTOM \| TomTom arrow \(RegisterCallback \/ SetCrazyArrow\) \| not run yet/);
   assert.match(tEats, /\n  SPFJOURNEY \| Shortest Path Forever \(API\.Journey\) \| not run yet/);
+  assert.match(tEats, /\n  RXPARROW \| RestedXP arrow \(RXPG_ARROW\.element\) \| not run yet/);
+  assert.match(tEats, /\n  GUIDELIME \| Guidelime arrow \(GuidelimeArrow\.element\) \| not run yet/);
+  assert.match(tEats, /\n  QUESTWAY \| Quest waypoint \(C_QuestLog\.GetNextWaypoint\) \| not run yet/);
 });
 
 

@@ -2481,4 +2481,7 @@ for _, row in ipairs({
 	{ "MAPPIN", "Map pin (C_Map.GetUserWaypoint)", "moment", "not pressed yet (put a pin on a zone map, press Heading check)" },
 	{ "TOMTOM", "TomTom arrow (RegisterCallback / SetCrazyArrow)", "moment", "not pressed yet (Ctrl-click a Questie pin, press Heading check)" },
 	{ "SPFJOURNEY", "Shortest Path Forever (API.Journey)", "moment", "not pressed yet (Shift-click a distant town, press Heading check)" },
+	{ "RXPARROW", "RestedXP arrow (RXPG_ARROW.element)", "moment", "not pressed yet (with RestedXP on a guide step, press Guide check)" },
+	{ "GUIDELIME", "Guidelime arrow (GuidelimeArrow.element)", "moment", "not pressed yet (with Guidelime on a guide step, press Guide check)" },
+	{ "QUESTWAY", "Quest waypoint (C_QuestLog.GetNextWaypoint)", "moment", "not pressed yet (with finished quests in the log, press Guide check)" },
 }) do G.IDS[#G.IDS + 1] = row end

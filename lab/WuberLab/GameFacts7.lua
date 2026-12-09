@@ -195,6 +195,7 @@ do
 		wireTomTom()
 		wireSpf()
 	end
+	G.EnsureHeadingWired = wireOnPanelBuild
 
 	local origOpen = G.Open
 	if type(origOpen) == "function" then
@@ -693,6 +694,562 @@ if type(G.PANEL) == "table" then
 		"Heading check",
 		"Out of combat (and once in combat for TomTom). Reads map pin, TomTom arrow listener, and Shortest Path Forever journey. Never sets pins or navigates.",
 		function() G.HeadingPress() end,
+	}
+	local at = #G.PANEL + 1
+	for i, r in ipairs(G.PANEL) do if r[1] == "Show the answers" then at = i break end end
+	table.insert(G.PANEL, at, row)
+end
+
+do
+	local S = G.HeadingState
+	local MAX_TAGS = 40
+	local MAX_LOG_QUESTS = 25
+	local FLY_TAGS = { fly = true, zone = true, zoneskip = true, hs = true, deathskip = true }
+
+	local function addonVer(name)
+		local verR = call(tfn("C_AddOns", "GetAddOnMetadata"), name, "Version")
+		return verR and plainv(verR[1]) or "nil"
+	end
+
+	local function collectStepTags(step, keyField, doneFields, flyMatch)
+		if type(step) ~= "table" or secret(step) then return "none", false end
+		local elems = step.elements
+		if type(elems) ~= "table" or secret(elems) then return "none", false end
+		local list = {}
+		local hasFly = false
+		for i = 1, math.min(#elems, MAX_TAGS) do
+			local e = elems[i]
+			if type(e) == "table" and not secret(e) then
+				local kv = plainv(e[keyField])
+				if type(kv) == "string" and kv ~= "" then
+					local isDone = false
+					for _, df in ipairs(doneFields) do
+						if plainv(e[df]) == true then isDone = true; break end
+					end
+					list[#list + 1] = isDone and (kv .. "*") or kv
+					if not isDone and flyMatch[kv] then hasFly = true end
+				end
+			end
+		end
+		return #list > 0 and table.concat(list, ",") or "none", hasFly
+	end
+
+	local function probeRxpArrow()
+		local profFn = gfn("debugprofilestop")
+		local blockedBefore = S.pressBlocked
+		local t0 = type(profFn) == "function" and profFn() or 0
+
+		if not addonLoaded("RXPGuides") then
+			local t1 = type(profFn) == "function" and profFn() or 0
+			local ms = round1(math.max(0, t1 - t0))
+			local line = string.format("status=NOT RUN reason=RXPGuides not loaded ms=%.1f errors=0 blocked=%d", ms, S.pressBlocked - blockedBefore)
+			local rec = { at = clock(), inCombat = false, status = "NOT RUN", reason = "RXPGuides not loaded", ms = ms, errors = 0, blocked = S.pressBlocked - blockedBefore }
+			G.Put("RXPARROW", line, rec)
+			say("RXPARROW: " .. line)
+			return
+		end
+
+		local ver = addonVer("RXPGuides")
+		local frame = rawget(_G, "RXPG_ARROW")
+		local frameType = type(frame)
+		local errCount = 0
+		local anySecret = secret(frame)
+
+		if anySecret or frameType ~= "table" then
+			local t1 = type(profFn) == "function" and profFn() or 0
+			local ms = round1(math.max(0, t1 - t0))
+			local blockedDelta = S.pressBlocked - blockedBefore
+			local status = anySecret and "REFUSED" or "NOT RUN"
+			local reason = anySecret and "secret frame" or "no arrow"
+			local line = string.format("status=%s reason=%s v=%s frame=%s ms=%.1f errors=%d blocked=%d",
+				status, reason, tostring(ver), frameType, ms, errCount, blockedDelta)
+			local rec = { at = clock(), inCombat = false, status = status, reason = reason, addonVersion = ver, frameType = frameType, ms = ms, errors = errCount, blocked = blockedDelta }
+			G.Put("RXPARROW", line, rec)
+			say("RXPARROW: " .. line)
+			return
+		end
+
+		local shownVal, shownType, isShownBool = "nil", "nil", false
+		if type(frame.IsShown) == "function" then
+			local sr = call(frame.IsShown, frame)
+			if sr then
+				shownType = type(sr[1])
+				shownVal = plainv(sr[1])
+				if shownVal == "secret" then anySecret = true else isShownBool = (shownVal == true) end
+			else
+				errCount = errCount + 1
+			end
+		end
+
+		local wcRaw = frame.wrongContinent
+		local wcType = type(wcRaw)
+		local wcVal = plainv(wcRaw)
+		if wcVal == "secret" then anySecret = true end
+
+		local elem = frame.element
+		local elemType = type(elem)
+		local elemSecret = secret(elem)
+		if elemSecret then anySecret = true end
+
+		local zoneVal, zoneType, xVal, xType, yVal, yType = "nil", "nil", "nil", "nil", "nil", "nil"
+		local tagVal, arrowVal, genVal, skipVal, hiddenVal, compVal = "nil", "nil", "nil", false, false, false
+		local stepType, stepActive, parentType, parentComp, parentSkip = "nil", "nil", "nil", false, false
+		local tagsStr, hasFlyTag = "none", false
+		local fZone, fX, fY
+		local wf = { place = "none", mymap = "none", tmap = "none", saved = "none" }
+		local elemOk = false
+
+		if not elemSecret and elemType == "table" then
+			local rz, rx, ry = elem.zone, elem.x, elem.y
+			zoneType = type(rz); zoneVal = plainv(rz)
+			xType = type(rx); xVal = plainv(rx)
+			yType = type(ry); yVal = plainv(ry)
+			if zoneVal == "secret" or xVal == "secret" or yVal == "secret" then anySecret = true end
+
+			tagVal = plainv(elem.tag)
+			arrowVal = plainv(elem.arrow)
+			genVal = plainv(elem.generated)
+			skipVal = plainv(elem.skip) == true
+			hiddenVal = plainv(elem.hidden) == true
+			compVal = plainv(elem.completed) == true
+			if tagVal == "secret" or arrowVal == "secret" or genVal == "secret" then anySecret = true end
+
+			local step = elem.step
+			stepType = type(step)
+			if not secret(step) and stepType == "table" then
+				stepActive = plainv(step.active)
+				if stepActive == "secret" then anySecret = true end
+				tagsStr, hasFlyTag = collectStepTags(step, "tag", { "completed", "skip" }, FLY_TAGS)
+			elseif secret(step) then
+				anySecret = true
+			end
+
+			local parent = elem.parent
+			parentType = type(parent)
+			if not secret(parent) and parentType == "table" then
+				parentComp = plainv(parent.completed) == true
+				parentSkip = plainv(parent.skip) == true
+			elseif secret(parent) then
+				anySecret = true
+			end
+
+			fZone = finiteNum(rz, 1, 1e6)
+			fX = finiteNum(rx, 0, 100)
+			fY = finiteNum(ry, 0, 100)
+			wf = whereFields(fZone or zoneVal, fX and (fX / 100) or nil, fY and (fY / 100) or nil)
+
+			elemOk = (arrowVal ~= "nil" and arrowVal ~= false)
+				and (genVal == "nil" or genVal == 0)
+				and (not skipVal) and (not hiddenVal) and (not compVal)
+				and (stepActive == true)
+				and (not parentComp) and (not parentSkip)
+				and (fZone ~= nil and fX ~= nil and fY ~= nil)
+		end
+
+		local dest = (isShownBool and elemOk and wf.place ~= "none" and wf.tmap ~= wf.mymap) and "yes" or "no"
+		local flykey = hasFlyTag and "yes" or "no"
+		local otherContinent = nil
+		if wcVal == true then
+			if elemOk then
+				otherContinent = isShownBool and "shown-true-element-ok" or "shown-false-element-ok"
+			else
+				otherContinent = "element-bad"
+			end
+		end
+
+		local t1 = type(profFn) == "function" and profFn() or 0
+		local ms = round1(math.max(0, t1 - t0))
+		local blockedDelta = S.pressBlocked - blockedBefore
+
+		local status, reason
+		if anySecret then
+			status = "REFUSED"; reason = "secret value"
+		elseif blockedDelta > 0 then
+			status = "REFUSED"; reason = "blocked=" .. tostring(blockedDelta)
+		elseif errCount > 0 then
+			status = "REFUSED"; reason = "errors=" .. tostring(errCount)
+		elseif not isShownBool then
+			status = "NOT RUN"; reason = "arrow hidden"
+		elseif elemType ~= "table" then
+			status = "NOT RUN"; reason = "no element"
+		elseif not (fZone and fX and fY) then
+			status = "REFUSED"; reason = "bad coords"
+		else
+			status = "PROVEN"
+		end
+
+		local line = string.format(
+			"status=%s%s v=%s shown=%s(%s) wc=%s(%s) dest=%s flykey=%s%s place=%s mymap=%s tmap=%s saved=%s tags=%s zone=%s(%s) x=%s(%s) y=%s(%s) tag=%s ms=%.1f errors=%d blocked=%d frame=%s elem=%s arrow=%s gen=%s skip=%s hidden=%s comp=%s step=%s active=%s parent=%s pcomp=%s pskip=%s",
+			status, reason and (" reason=" .. reason) or "",
+			tostring(ver), tostring(shownVal), shownType,
+			tostring(wcVal), wcType,
+			dest, flykey, otherContinent and (" othercontinent=" .. otherContinent) or "",
+			wf.place, tostring(wf.mymap), tostring(wf.tmap), tostring(wf.saved), tagsStr,
+			tostring(zoneVal), zoneType, fmtNum(xVal), xType, fmtNum(yVal), yType,
+			tostring(tagVal), ms, errCount, blockedDelta,
+			frameType, elemType, tostring(arrowVal), tostring(genVal),
+			tostring(skipVal), tostring(hiddenVal), tostring(compVal),
+			stepType, tostring(stepActive), parentType, tostring(parentComp), tostring(parentSkip)
+		)
+		local rec = {
+			at = clock(), inCombat = false, status = status, reason = reason,
+			addonVersion = ver, frameType = frameType, shown = shownVal, wrongContinent = wcVal,
+			elemType = elemType, zone = zoneVal,
+			x = type(xVal) == "number" and round3(xVal) or xVal,
+			y = type(yVal) == "number" and round3(yVal) or yVal,
+			tag = tagVal, tags = tagsStr,
+			place = wf.place, mymap = wf.mymap, tmap = wf.tmap, saved = wf.saved,
+			dest = dest, flykey = flykey, othercontinent = otherContinent,
+			ms = ms, errors = errCount, blocked = blockedDelta,
+		}
+		G.Put("RXPARROW", line, rec)
+		say("RXPARROW: " .. line)
+	end
+
+	local function probeGuidelime()
+		local profFn = gfn("debugprofilestop")
+		local blockedBefore = S.pressBlocked
+		local t0 = type(profFn) == "function" and profFn() or 0
+
+		if not addonLoaded("Guidelime") then
+			local t1 = type(profFn) == "function" and profFn() or 0
+			local ms = round1(math.max(0, t1 - t0))
+			local line = string.format("status=NOT RUN reason=Guidelime not loaded ms=%.1f errors=0 blocked=%d", ms, S.pressBlocked - blockedBefore)
+			local rec = { at = clock(), inCombat = false, status = "NOT RUN", reason = "Guidelime not loaded", ms = ms, errors = 0, blocked = S.pressBlocked - blockedBefore }
+			G.Put("GUIDELIME", line, rec)
+			say("GUIDELIME: " .. line)
+			return
+		end
+
+		local ver = addonVer("Guidelime")
+		local frame = rawget(_G, "GuidelimeArrow")
+		local frameType = type(frame)
+		local errCount = 0
+		local anySecret = secret(frame)
+
+		if anySecret or frameType ~= "table" then
+			local t1 = type(profFn) == "function" and profFn() or 0
+			local ms = round1(math.max(0, t1 - t0))
+			local blockedDelta = S.pressBlocked - blockedBefore
+			local status = anySecret and "REFUSED" or "NOT RUN"
+			local reason = anySecret and "secret frame" or "no arrow"
+			local line = string.format("status=%s reason=%s v=%s frame=%s ms=%.1f errors=%d blocked=%d",
+				status, reason, tostring(ver), frameType, ms, errCount, blockedDelta)
+			local rec = { at = clock(), inCombat = false, status = status, reason = reason, addonVersion = ver, frameType = frameType, ms = ms, errors = errCount, blocked = blockedDelta }
+			G.Put("GUIDELIME", line, rec)
+			say("GUIDELIME: " .. line)
+			return
+		end
+
+		local shownVal, shownType, isShownBool = "nil", "nil", false
+		if type(frame.IsShown) == "function" then
+			local sr = call(frame.IsShown, frame)
+			if sr then
+				shownType = type(sr[1])
+				shownVal = plainv(sr[1])
+				if shownVal == "secret" then anySecret = true else isShownBool = (shownVal == true) end
+			else
+				errCount = errCount + 1
+			end
+		end
+
+		local elem = frame.element
+		local elemType = type(elem)
+		local elemSecret = secret(elem)
+		if elemSecret then anySecret = true end
+
+		local tVal, mapVal, mapType, xVal, xType, yVal, yType = "nil", "nil", "nil", "nil", "nil", "nil", "nil"
+		local compVal, genVal, specType, specVal, attType, attT = false, false, "nil", "nil", "nil", "nil"
+		local tsStr, hasFlyTs = "none", false
+		local fMap, fX, fY
+		local wf = { place = "none", mymap = "none", tmap = "none", saved = "none" }
+
+		if not elemSecret and elemType == "table" then
+			tVal = plainv(elem.t)
+			local rm, rx, ry = elem.mapID, elem.x, elem.y
+			mapType = type(rm); mapVal = plainv(rm)
+			xType = type(rx); xVal = plainv(rx)
+			yType = type(ry); yVal = plainv(ry)
+			if tVal == "secret" or mapVal == "secret" or xVal == "secret" or yVal == "secret" then anySecret = true end
+
+			compVal = plainv(elem.completed) == true
+			genVal = plainv(elem.generated) == true
+
+			local sp = elem.specialLocation
+			specType = type(sp); specVal = plainv(sp)
+			if specVal == "secret" then anySecret = true end
+
+			local att = elem.attached
+			attType = type(att)
+			if not secret(att) and attType == "table" then
+				attT = plainv(att.t)
+				if attT == "secret" then anySecret = true end
+			elseif secret(att) then
+				anySecret = true
+			end
+
+			tsStr, hasFlyTs = collectStepTags(elem.step, "t", { "completed" }, { FLY = true })
+
+			fMap = finiteNum(rm, 1, 1e6)
+			fX = finiteNum(rx, 0, 100)
+			fY = finiteNum(ry, 0, 100)
+			wf = whereFields(fMap or mapVal, fX and (fX / 100) or nil, fY and (fY / 100) or nil)
+		end
+
+		local dest = (isShownBool and tVal == "GOTO" and (not compVal) and specVal == "nil" and wf.place ~= "none" and wf.tmap ~= wf.mymap) and "yes" or "no"
+		local flykey = (specVal ~= "nil" or attT == "FLY" or hasFlyTs) and "yes" or "no"
+
+		local t1 = type(profFn) == "function" and profFn() or 0
+		local ms = round1(math.max(0, t1 - t0))
+		local blockedDelta = S.pressBlocked - blockedBefore
+
+		local status, reason
+		if anySecret then
+			status = "REFUSED"; reason = "secret value"
+		elseif blockedDelta > 0 then
+			status = "REFUSED"; reason = "blocked=" .. tostring(blockedDelta)
+		elseif errCount > 0 then
+			status = "REFUSED"; reason = "errors=" .. tostring(errCount)
+		elseif not isShownBool then
+			status = "NOT RUN"; reason = "arrow hidden"
+		elseif elemType ~= "table" then
+			status = "NOT RUN"; reason = "no element"
+		elseif not (fMap and fX and fY) then
+			status = "REFUSED"; reason = "bad coords"
+		else
+			status = "PROVEN"
+		end
+
+		local line = string.format(
+			"status=%s%s v=%s shown=%s(%s) dest=%s flykey=%s place=%s mymap=%s tmap=%s saved=%s ts=%s t=%s map=%s(%s) x=%s(%s) y=%s(%s) spec=%s(%s) att=%s(%s) ms=%.1f errors=%d blocked=%d frame=%s elem=%s comp=%s gen=%s",
+			status, reason and (" reason=" .. reason) or "",
+			tostring(ver), tostring(shownVal), shownType,
+			dest, flykey,
+			wf.place, tostring(wf.mymap), tostring(wf.tmap), tostring(wf.saved), tsStr,
+			tostring(tVal), tostring(mapVal), mapType, fmtNum(xVal), xType, fmtNum(yVal), yType,
+			tostring(specVal), specType, tostring(attT), attType,
+			ms, errCount, blockedDelta,
+			frameType, elemType, tostring(compVal), tostring(genVal)
+		)
+		local rec = {
+			at = clock(), inCombat = false, status = status, reason = reason,
+			addonVersion = ver, frameType = frameType, shown = shownVal, elemType = elemType,
+			t = tVal, mapID = mapVal,
+			x = type(xVal) == "number" and round3(xVal) or xVal,
+			y = type(yVal) == "number" and round3(yVal) or yVal,
+			specialLocation = specVal, attachedT = attT, ts = tsStr,
+			place = wf.place, mymap = wf.mymap, tmap = wf.tmap, saved = wf.saved,
+			dest = dest, flykey = flykey, ms = ms, errors = errCount, blocked = blockedDelta,
+		}
+		G.Put("GUIDELIME", line, rec)
+		say("GUIDELIME: " .. line)
+	end
+
+	local function readQuestList()
+		local out = {}
+		local nfn = tfn("C_QuestLog", "GetNumQuestLogEntries")
+		local ifn = tfn("C_QuestLog", "GetInfo")
+		if type(nfn) == "function" and type(ifn) == "function" then
+			local nr = call(nfn)
+			local entries = nr and plainv(nr[1])
+			if type(entries) == "number" then
+				for i = 1, math.min(entries, 200) do
+					if #out >= MAX_LOG_QUESTS then break end
+					local ir = call(ifn, i)
+					local info = ir and ir[1]
+					if not secret(info) and type(info) == "table" and plainv(info.isHeader) ~= true then
+						local qid = plainv(info.questID)
+						if type(qid) == "number" then
+							local comp = plainv(info.isComplete)
+							out[#out + 1] = { id = qid, wuberReady = (comp == true or comp == 1) }
+						end
+					end
+				end
+				return out
+			end
+		end
+		local cn = gfn("GetNumQuestLogEntries")
+		local cq = gfn("GetQuestLogTitle")
+		if type(cn) == "function" and type(cq) == "function" then
+			local nr = call(cn)
+			local entries = nr and plainv(nr[1])
+			if type(entries) == "number" then
+				for i = 1, math.min(entries, 200) do
+					if #out >= MAX_LOG_QUESTS then break end
+					local qr = call(cq, i)
+					if qr and plainv(qr[4]) ~= true then
+						local qid = plainv(qr[8])
+						if type(qid) == "number" then
+							local comp = plainv(qr[6])
+							out[#out + 1] = { id = qid, wuberReady = (comp == true or comp == 1) }
+						end
+					end
+				end
+			end
+		end
+		return out
+	end
+
+	local function probeQuestWay()
+		local profFn = gfn("debugprofilestop")
+		local blockedBefore = S.pressBlocked
+		local errCount = 0
+		local anySecret = false
+		local t0 = type(profFn) == "function" and profFn() or 0
+
+		local trackedId = "none"
+		local superFn = tfn("C_SuperTrack", "GetSuperTrackedQuestID")
+		if type(superFn) == "function" then
+			local sr = call(superFn)
+			if sr then
+				if secret(sr[1]) then anySecret = true else trackedId = plainv(sr[1]) end
+			else
+				errCount = errCount + 1
+			end
+		end
+
+		local readyFn = tfn("C_QuestLog", "ReadyForTurnIn")
+		local compFn = tfn("C_QuestLog", "IsComplete")
+		local wpFn = tfn("C_QuestLog", "GetNextWaypoint")
+		local wpTextFn = tfn("C_QuestLog", "GetNextWaypointText")
+
+		local qlist = readQuestList()
+		local finishedCount = 0
+		local answeredCount = 0
+		local bestSpot = nil
+		local rows = {}
+
+		for _, q in ipairs(qlist) do
+			local rVal, cVal = "nil", "nil"
+			if type(readyFn) == "function" then
+				local rr = call(readyFn, q.id)
+				if rr then
+					if secret(rr[1]) then anySecret = true else rVal = plainv(rr[1]) end
+				else
+					errCount = errCount + 1
+				end
+			end
+			if type(compFn) == "function" then
+				local cr = call(compFn, q.id)
+				if cr then
+					if secret(cr[1]) then anySecret = true else cVal = plainv(cr[1]) end
+				else
+					errCount = errCount + 1
+				end
+			end
+
+			local isFinished = (rVal == true) or (cVal == true) or q.wuberReady
+			if isFinished then finishedCount = finishedCount + 1 end
+
+			local wpN, wpTypes, wpMap = 0, "none", "none"
+			local fMap, fX, fY
+			if type(wpFn) == "function" then
+				local wr = call(wpFn, q.id)
+				if wr then
+					wpN = wr.n
+					if wpN > 0 then
+						local tparts = {}
+						for k = 1, math.min(wpN, 4) do
+							if secret(wr[k]) then anySecret = true end
+							tparts[#tparts + 1] = type(wr[k])
+						end
+						wpTypes = table.concat(tparts, ",")
+						wpMap = plainv(wr[1])
+						fMap = finiteNum(wr[1], 1, 1e6)
+						fX = finiteNum(wr[2], 0, 1)
+						fY = finiteNum(wr[3], 0, 1)
+						if isFinished and fMap and fX and fY then
+							answeredCount = answeredCount + 1
+							if not bestSpot or q.id == trackedId then
+								bestSpot = { map = fMap, x = fX, y = fY }
+							end
+						end
+					end
+				else
+					errCount = errCount + 1
+				end
+			end
+
+			local wtType = "nil"
+			if type(wpTextFn) == "function" then
+				local tr = call(wpTextFn, q.id)
+				if tr then
+					if secret(tr[1]) then anySecret = true end
+					wtType = type(tr[1])
+				else
+					errCount = errCount + 1
+				end
+			end
+
+			local qwf = (fMap and fX and fY) and whereFields(fMap, fX, fY) or nil
+			local tag = (q.id == trackedId) and " tracked" or ""
+			rows[#rows + 1] = string.format("%d:r=%s/c=%s/n=%d(%s)/m=%s/p=%s/wt=%s%s",
+				q.id, tostring(rVal), tostring(cVal), wpN, wpTypes, tostring(wpMap),
+				qwf and qwf.place or "none", wtType, tag)
+		end
+
+		local wf = bestSpot and whereFields(bestSpot.map, bestSpot.x, bestSpot.y)
+			or { place = "none", mymap = "none", tmap = "none", saved = "none" }
+
+		local t1 = type(profFn) == "function" and profFn() or 0
+		local ms = round1(math.max(0, t1 - t0))
+		local blockedDelta = S.pressBlocked - blockedBefore
+
+		local status, reason
+		if anySecret then
+			status = "REFUSED"; reason = "secret value"
+		elseif blockedDelta > 0 then
+			status = "REFUSED"; reason = "blocked=" .. tostring(blockedDelta)
+		elseif errCount > 0 then
+			status = "REFUSED"; reason = "errors=" .. tostring(errCount)
+		elseif finishedCount == 0 then
+			status = "NOT RUN"; reason = "no finished quest"
+		elseif type(wpFn) ~= "function" then
+			status = "NOT RUN"; reason = "no GetNextWaypoint"
+		elseif answeredCount == 0 then
+			status = "REFUSED"; reason = "no waypoint"
+		else
+			status = "PROVEN"
+		end
+
+		local line = string.format(
+			"status=%s%s quests=%d finished=%d answered=%d tracked=%s place=%s mymap=%s tmap=%s saved=%s entries=[%s] ms=%.1f errors=%d blocked=%d",
+			status, reason and (" reason=" .. reason) or "",
+			#qlist, finishedCount, answeredCount, tostring(trackedId),
+			wf.place, tostring(wf.mymap), tostring(wf.tmap), tostring(wf.saved),
+			table.concat(rows, ";"), ms, errCount, blockedDelta
+		)
+		local rec = {
+			at = clock(), inCombat = false, status = status, reason = reason,
+			quests = #qlist, finished = finishedCount, answered = answeredCount, tracked = trackedId,
+			place = wf.place, mymap = wf.mymap, tmap = wf.tmap, saved = wf.saved,
+			ms = ms, errors = errCount, blocked = blockedDelta,
+		}
+		G.Put("QUESTWAY", line, rec)
+		say("QUESTWAY: " .. line)
+	end
+
+	function G.GuidePress()
+		if type(G.EnsureHeadingWired) == "function" then G.EnsureHeadingWired() end
+		if L.InCombat() then
+			local rec = { at = clock(), inCombat = true, status = "skipped, in combat" }
+			G.Put("RXPARROW", "skipped, in combat", rec)
+			G.Put("GUIDELIME", "skipped, in combat", { at = clock(), inCombat = true, status = "skipped, in combat" })
+			G.Put("QUESTWAY", "skipped, in combat", { at = clock(), inCombat = true, status = "skipped, in combat" })
+			say("Guide check: skipped, in combat")
+			return rec
+		end
+		probeRxpArrow()
+		probeGuidelime()
+		probeQuestWay()
+	end
+end
+
+if type(G.PANEL) == "table" then
+	local row = {
+		"Guide check",
+		"Out of combat. Reads RestedXP arrow, Guidelime arrow, and game quest waypoints. Never changes what is tracked or navigates.",
+		function() G.GuidePress() end,
 	}
 	local at = #G.PANEL + 1
 	for i, r in ipairs(G.PANEL) do if r[1] == "Show the answers" then at = i break end end

@@ -964,6 +964,9 @@ const FACT_IDS = [
   ['MAPPIN', 'Map pin (C_Map.GetUserWaypoint)', 'moment'],
   ['TOMTOM', 'TomTom arrow (RegisterCallback / SetCrazyArrow)', 'moment'],
   ['SPFJOURNEY', 'Shortest Path Forever (API.Journey)', 'moment'],
+  ['RXPARROW', 'RestedXP arrow (RXPG_ARROW.element)', 'moment'],
+  ['GUIDELIME', 'Guidelime arrow (GuidelimeArrow.element)', 'moment'],
+  ['QUESTWAY', 'Quest waypoint (C_QuestLog.GetNextWaypoint)', 'moment'],
 ];
 
 function readFacts(f, account, out) {
