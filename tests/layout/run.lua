@@ -203,14 +203,28 @@ local function tour(cfg, res, sel)
 			return out
 		end
 	end
-	w:openTaxiMap(c, { { name = "Orgrimmar, Durotar", type = "CURRENT", cost = 0, x = 0.6, y = 0.3 },
-		{ name = "Crossroads, The Barrens", type = "REACHABLE", cost = 300, x = 0.5, y = 0.5 },
-		{ name = "Thunder Bluff, Mulgore", type = "REACHABLE", cost = 500, x = 0.4, y = 0.6 } }) -- (rec: TaxiFrame, the frame the real client shows, at its measured size)
 	local ids
+	local hasBird, hasCantFly = false, false
 	if res.screens then
 		ids = {}
-		for _, s in ipairs(L.PhotoScreens and L.PhotoScreens() or L.PHOTO_SCREENS) do if wanted(res.screens, s) and not GONE_SHOTS[s.id] and (s.id == "bird" or not s.need) then ids[#ids + 1] = s.id end end
+		for _, s in ipairs(L.PhotoScreens and L.PhotoScreens() or L.PHOTO_SCREENS) do
+			if wanted(res.screens, s) and not GONE_SHOTS[s.id] and (s.id == "bird" or not s.need) then
+				ids[#ids + 1] = s.id
+				if s.id == "bird" then hasBird = true
+				elseif s.id == "cant_fly_card" then hasCantFly = true end
+			end
+		end
 		if #ids == 0 then return 0 end
+	end
+	if not ids or hasBird or hasCantFly then
+		w:openTaxiMap(c, { { name = "Orgrimmar, Durotar", type = "CURRENT", cost = 0, x = 0.6, y = 0.3 },
+			{ name = "Crossroads, The Barrens", type = "REACHABLE", cost = 300, x = 0.5, y = 0.5 },
+			{ name = "Thunder Bluff, Mulgore", type = "REACHABLE", cost = 500, x = 0.4, y = 0.6 } }) -- (rec: TaxiFrame, the frame the real client shows, at its measured size)
+		if ids and not hasBird then
+			local tf = c.env.TaxiFrame
+			if tf and tf.Hide then tf:Hide() end
+			c.W.Fire("TAXIMAP_CLOSED")
+		end
 	end
 	local n, byShot, wordsOf, typeOf = 0, {}, {}, {}
 	c.env.Screenshot = function()
