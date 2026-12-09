@@ -106,6 +106,7 @@ do
 		wired = false,
 		totalBlocked = 0,
 		totalErrors = 0,
+		spfErrors = 0,
 		pressBlocked = 0,
 		mapPinEvents = 0,
 		ttPath = "none",
@@ -181,7 +182,7 @@ do
 					S.spfEnded = S.spfEnded + 1
 				end
 			end)
-			if ok then S.spfUnsub = unsub else S.totalErrors = S.totalErrors + 1 end
+			if ok then S.spfUnsub = unsub else S.spfErrors = S.spfErrors + 1 end
 		end
 	end
 
@@ -417,11 +418,11 @@ do
 		local errCount = 0
 		local isEmpty, isHijacked, isValid = "nil", "nil", "nil"
 		if emptyT == "function" then
-			local r = call(T.IsCrazyArrowEmpty)
+			local r = call(T.IsCrazyArrowEmpty, T)
 			if r then isEmpty = plainv(r[1]) else errCount = errCount + 1 end
 		end
 		if hijackT == "function" then
-			local r = call(T.CrazyArrowIsHijacked)
+			local r = call(T.CrazyArrowIsHijacked, T)
 			if r then isHijacked = plainv(r[1]) else errCount = errCount + 1 end
 		end
 
@@ -447,7 +448,7 @@ do
 		end
 
 		if validT == "function" then
-			local r = call(T.IsValidWaypoint, wp)
+			local r = call(T.IsValidWaypoint, T, wp)
 			if r then isValid = plainv(r[1]) else errCount = errCount + 1 end
 		end
 
@@ -538,19 +539,19 @@ do
 			local reason = apiType ~= "table" and ("API=" .. apiType) or ((apiVer ~= 1 and apiVer ~= 2) and ("version=" .. tostring(apiVer)) or ("Journey=" .. jType))
 			local t1 = type(profFn) == "function" and profFn() or 0
 			local ms = round1(math.max(0, t1 - t0))
-			local line = string.format("status=REFUSED reason=%s v=%s api=%s.%s journey=%s sub=%s ms=%.1f errors=0 blocked=%d",
-				reason, tostring(addonVer), tostring(apiVer), tostring(apiMinor), jType, subType, ms, S.pressBlocked - blockedBefore)
+			local line = string.format("status=REFUSED reason=%s v=%s api=%s.%s journey=%s sub=%s ms=%.1f errors=%d blocked=%d",
+				reason, tostring(addonVer), tostring(apiVer), tostring(apiMinor), jType, subType, ms, S.spfErrors, S.pressBlocked - blockedBefore)
 			local rec = {
 				at = clock(), inCombat = false, status = "REFUSED", reason = reason,
 				addonVersion = addonVer, apiVersion = apiVer, apiMinor = apiMinor, journeyType = jType, subscribeType = subType,
-				ms = ms, errors = 0, blocked = S.pressBlocked - blockedBefore,
+				ms = ms, errors = S.spfErrors, blocked = S.pressBlocked - blockedBefore,
 			}
 			G.Put("SPFJOURNEY", line, rec)
 			say("SPFJOURNEY: " .. line)
 			return
 		end
 
-		local errCount = 0
+		local errCount = S.spfErrors
 		local jr, jwhy = call(jFn)
 		local t1 = type(profFn) == "function" and profFn() or 0
 		local ms = round1(math.max(0, t1 - t0))
@@ -637,6 +638,8 @@ do
 			status = "REFUSED"; reason = "bad goal"
 		elseif blockedDelta > 0 then
 			status = "REFUSED"; reason = "blocked=" .. tostring(blockedDelta)
+		elseif errCount > 0 then
+			status = "REFUSED"; reason = "errors=" .. tostring(errCount)
 		elseif not (fMap and fX and fY) then
 			status = "REFUSED"; reason = "out of range"
 		else

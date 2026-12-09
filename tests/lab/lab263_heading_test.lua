@@ -220,9 +220,18 @@ test("lab 263 heading: TOMTOM RegisterCallback -> PROVEN, nil counted, x=55 -> R
 			savedCb = fn
 		end,
 		SetCrazyArrow = function() calls.forbidden = calls.forbidden + 1 end,
-		IsCrazyArrowEmpty = function() return savedCb == nil end,
-		CrazyArrowIsHijacked = function() return false end,
-		IsValidWaypoint = function(wp) return type(wp) == "table" end,
+		IsCrazyArrowEmpty = function(self)
+			eq(self, c.env.TomTom, "IsCrazyArrowEmpty called as colon method")
+			return savedCb == nil
+		end,
+		CrazyArrowIsHijacked = function(self)
+			eq(self, c.env.TomTom, "CrazyArrowIsHijacked called as colon method")
+			return false
+		end,
+		IsValidWaypoint = function(self, wp)
+			eq(self, c.env.TomTom, "IsValidWaypoint called as colon method")
+			return type(wp) == "table"
+		end,
 		AddWaypoint = function() calls.forbidden = calls.forbidden + 1 end,
 		RemoveWaypoint = function() calls.forbidden = calls.forbidden + 1 end,
 		ClearWaypoint = function() calls.forbidden = calls.forbidden + 1 end,
@@ -255,6 +264,9 @@ test("lab 263 heading: TOMTOM RegisterCallback -> PROVEN, nil counted, x=55 -> R
 	eq(rec.a.status, "PROVEN")
 	eq(rec.a.path, "callback")
 	eq(rec.a.from, "Questie")
+	eq(rec.a.isValid, true, "IsValidWaypoint returned true")
+	eq(rec.a.isEmpty, false, "IsCrazyArrowEmpty returned false")
+	eq(rec.a.isHijacked, false, "CrazyArrowIsHijacked returned false")
 	eq(rec.a.blocked, 0)
 	eq(rec.a.errors, 0)
 	eq(rec.a.place, "Orgrimmar")
@@ -407,4 +419,48 @@ test("lab 263 heading: SPFJOURNEY absent, bad version, no journey, valid journey
 	eq(rThrow.a.status, "REFUSED")
 	eq(forbiddenCalls, 0, "no forbidden SPF calls made")
 	done3()
+end)
+
+test("lab 263 heading: SPF Subscribe error does not taint TOMTOM and marks SPFJOURNEY REFUSED", function()
+	local _, c, done = setup()
+	installAddonLoaded(c, { TomTom = true, ShortestPathForever = true }, { TomTom = "v3.6.0", ShortestPathForever = "1.2.0" })
+	local savedCb = nil
+	local tt
+	tt = {
+		RegisterCallback = function(_, _, fn) savedCb = fn end,
+		IsCrazyArrowEmpty = function(self) return self ~= tt or savedCb == nil end,
+		CrazyArrowIsHijacked = function() return false end,
+		IsValidWaypoint = function(self, wp) return self == tt and type(wp) == "table" end,
+	}
+	c.env.TomTom = tt
+	c.env.ShortestPathForever = {
+		API = {
+			version = 1,
+			minor = 2,
+			Subscribe = function() error("subscribe boom") end,
+			Journey = function()
+				return {
+					goal = { map = 1454, x = 0.505, y = 0.505 },
+					guided = true,
+					secondsLeft = 60,
+					legs = { { mode = "walk" } },
+					index = 1,
+					owner = "spf",
+				}
+			end,
+		},
+	}
+
+	local btn = findPanelButton(c, "Heading check")
+	savedCb("ArrowTargetChanged", { 1454, 0.505, 0.505, from = "Questie" })
+	c:clickOn(btn)
+
+	local ttRec = facts(c, "TOMTOM")[#facts(c, "TOMTOM")]
+	eq(ttRec.a.status, "PROVEN", "TOMTOM stays PROVEN despite SPF Subscribe error")
+	eq(ttRec.a.errors, 0, "TOMTOM errors unaffected by SPF Subscribe error")
+
+	local spfRec = facts(c, "SPFJOURNEY")[#facts(c, "SPFJOURNEY")]
+	eq(spfRec.a.status, "REFUSED", "SPFJOURNEY REFUSED when Subscribe errored")
+	eq(spfRec.a.errors, 1, "SPFJOURNEY reports Subscribe error")
+	done()
 end)
