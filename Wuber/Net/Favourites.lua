@@ -1,12 +1,12 @@
 -- Module: Net.Favourites
 -- Purpose: Favourites, watched destinations, hidden drivers, "your usual", and the FAV_ONLINE /
 --   WATCH_HIT toasts (sets Net.Beacons.noteOnline).
--- API: W.WatchKey, W.IsFav, W.ToggleFav, W.IsWatched, W.ToggleWatch, W.HideDriver,
---   W.ShowAllDrivers, W.Usual, NETK.{TOAST_GAP, FAV_GAP}
+-- API: W.WatchKey, W.IsFav, W.ToggleFav, W.IsWatched, W.ToggleWatch, W.WatchEnded, W.HideDriver,
+--   W.ShowAllDrivers, W.Usual, NETK.{TOAST_GAP, FAV_GAP, WATCH_QUIET, WATCH_TTL}
 -- Internals: db
 -- Uses: Net.Base
 -- Later: (none)
--- Events: listens (none); fires DRIVERS, FAV_ONLINE, SETTINGS, WATCH_HIT; sets
+-- Events: listens DRIVERS, RIDE; fires DRIVERS, FAV_ONLINE, SETTINGS, WATCH_HIT; sets
 --   Net.Beacons.noteOnline
 -- Standalone: no
 -- Test: tests/net/favourites_test.lua
@@ -37,10 +37,96 @@ local num = W.Num
 
 NETK.TOAST_GAP = 600
 NETK.FAV_GAP = 7200 -- (2.6.0) a favourite online: at most once per driver every 2 hours
+NETK.WATCH_QUIET = 900 -- (2.6.3) a watched place stays quiet until empty for 15 minutes
+NETK.WATCH_TTL = 86400 -- (2.6.3) a watch ends after 24 hours
 local pendingFav, pendingWatch = {}, {}
+local watchRung, watchEmptyAt = {}, {}
 local toastTimer, toastCombat = false, false
 
 local function db() return W.db or W.InitDB() end
+
+local function watchAt(d0)
+	if type(d0.watchAt) ~= "table" then d0.watchAt = {} end
+	return d0.watchAt
+end
+
+local function watchEnded(d0)
+	if type(d0.watchEnded) ~= "table" then d0.watchEnded = {} end
+	return d0.watchEnded
+end
+
+local function maxWatchCopper()
+	local g = tonumber(db().bookMaxGold)
+	if not g or g ~= g then g = 10 end
+	g = math.max(1, math.min(20, math.floor(g + 0.5)))
+	return g * 10000
+end
+
+local function inRaid()
+	return type(IsInRaid) == "function" and W.Plain(IsInRaid()) == true
+end
+
+local function onRide()
+	local r = W.ride
+	return type(r) == "table" and not (W.RIDE_ENDED and W.RIDE_ENDED[r.state])
+end
+
+local function watchToastsOn()
+	return not W.InInstance() and not inRaid() and not onRide()
+end
+
+local function hasOpenAt(wk, skipKey)
+	local cap = maxWatchCopper()
+	for k, d in pairs(W.drivers) do
+		if k ~= skipKey and d and d.state == "open" and not W.IsHidden(k)
+			and W.WatchKey(d.dest) == wk and (num(d.price) or 0) <= cap then
+			return true
+		end
+	end
+	return false
+end
+
+local function endWatch(wk, silent)
+	local d0 = db()
+	if not d0.watch[wk] then return end
+	d0.watch[wk] = nil
+	watchAt(d0)[wk] = nil
+	watchEnded(d0)[wk] = true
+	watchRung[wk] = nil
+	watchEmptyAt[wk] = nil
+	if not silent then W.Fire("SETTINGS", "watch") end
+end
+
+local function checkWatchExpiry(wk, silent)
+	local d0 = db()
+	if not d0.watch[wk] then return false end
+	local at = watchAt(d0)
+	local t = clock()
+	local started = num(at[wk])
+	if not started then
+		at[wk] = t
+		return true
+	end
+	if t - started >= NETK.WATCH_TTL then
+		endWatch(wk, silent)
+		return false
+	end
+	return true
+end
+
+local function updateWatchEmpty()
+	local d0 = db()
+	local t = clock()
+	for wk in pairs(d0.watch) do
+		if watchRung[wk] then
+			if hasOpenAt(wk) then
+				watchEmptyAt[wk] = nil
+			else
+				watchEmptyAt[wk] = watchEmptyAt[wk] or t
+			end
+		end
+	end
+end
 
 local function recent(what, gap)
 	local t = num(db().toastAt[what])
@@ -91,11 +177,14 @@ local function flushToasts()
 	end
 	pendingFav = {}
 	local hits = {}
+	local watchOn = watchToastsOn()
+	local cap = maxWatchCopper()
 	for key, wk in pairs(pendingWatch) do
 		local d = W.drivers[key]
 		local what = "watch:" .. wk .. ":" .. key
 		local favToasted = W.IsFav(key) and recent("fav:" .. key) -- told already, as a favourite
-		if d and d.state == "open" and not seen[key] and not favToasted and not W.IsHidden(key) and d0.watch[wk]
+		if watchOn and d and d.state == "open" and not seen[key] and not favToasted and not W.IsHidden(key)
+			and checkWatchExpiry(wk, true) and (num(d.price) or 0) <= cap and not watchRung[wk]
 			and W.WatchKey(d.dest) == wk and not recent(what) then
 			hits[#hits + 1] = d
 			d0.toastAt[what] = stamp
@@ -116,7 +205,12 @@ local function flushToasts()
 	for i, wk in ipairs(order) do
 		local g = byPlace[wk]
 		local function fireHits() -- the toast is dropped in combat: hold this one until it ends
-			W.AfterCombat(function() W.Fire("WATCH_HIT", g[1], #g, g) end)
+			W.AfterCombat(function()
+				if not watchToastsOn() then return end
+				watchRung[wk] = true
+				watchEmptyAt[wk] = nil
+				W.Fire("WATCH_HIT", g[1], #g, g)
+			end)
 		end
 		local delay = (i - 1 + (#favs > 0 and 1 or 0)) * 6
 		if delay > 0 then W.After(delay, fireHits) else fireHits() end
@@ -135,9 +229,18 @@ BeaconsMod.noteOnline = function(d, was)
 		queued = true
 	end
 	local wk = W.WatchKey(d.dest)
-	if wk ~= "" and d0.watch[wk] then
+	if wk ~= "" and checkWatchExpiry(wk, true) and (num(d.price) or 0) <= maxWatchCopper() then
+		if watchRung[wk] then
+			local emptyAt = watchEmptyAt[wk]
+			if emptyAt and clock() - emptyAt >= NETK.WATCH_QUIET then
+				watchRung[wk] = nil
+				watchEmptyAt[wk] = nil
+			else
+				watchEmptyAt[wk] = nil
+			end
+		end
 		local wasThere = was and was.listed and was.state == "open" and W.WatchKey(was.dest) == wk
-		if not wasThere then
+		if not wasThere and not watchRung[wk] and not hasOpenAt(wk, d.key) then
 			pendingWatch[d.key] = wk
 			queued = true
 		end
@@ -168,16 +271,35 @@ end
 -- Whether the rider asked to be told about drivers to this destination.
 function W.IsWatched(dest)
 	local wk = W.WatchKey(dest)
-	return wk ~= "" and db().watch[wk] == true
+	return wk ~= "" and checkWatchExpiry(wk, true)
 end
 
--- "Tell me when a driver to X comes online": on or off (stays on until turned off; toasts
--- are rate-limited). Fires "SETTINGS" ("watch"). Returns the new state.
+-- Whether a watch on this destination has ended (after riding there or after 24 hours).
+function W.WatchEnded(dest)
+	local wk = W.WatchKey(dest)
+	if wk == "" then return false end
+	checkWatchExpiry(wk, true)
+	return watchEnded(db())[wk] == true
+end
+
+-- "Tell me when a driver to X comes online": on or off (stays on until it ends or is turned off).
+-- Fires "SETTINGS" ("watch"). Returns the new state.
 function W.ToggleWatch(dest)
 	local wk = W.WatchKey(dest)
 	if wk == "" then return false end
+	local d0 = db()
 	local on = not W.IsWatched(dest)
-	db().watch[wk] = on or nil
+	d0.watch[wk] = on or nil
+	watchEnded(d0)[wk] = nil
+	if on then
+		watchAt(d0)[wk] = clock()
+		watchEmptyAt[wk] = nil
+		watchRung[wk] = hasOpenAt(wk) or nil
+	else
+		watchAt(d0)[wk] = nil
+		watchRung[wk] = nil
+		watchEmptyAt[wk] = nil
+	end
 	W.Fire("SETTINGS", "watch")
 	return on
 end
@@ -240,6 +362,14 @@ function W.Usual()
 	if d and d.state == "open" and not W.IsHidden(best.driverKey) then out.online = d end
 	return out
 end
+
+W.Listen("DRIVERS", updateWatchEmpty)
+W.Listen("RIDE", function(r)
+	if type(r) ~= "table" then return end
+	if r.state ~= "arrived" and r.state ~= "done" then return end
+	local wk = W.WatchKey(r.dest)
+	if wk ~= "" and db().watch[wk] then endWatch(wk) end
+end)
 
 -- for the Net modules that load after this one (REFACTOR-MAP section 2)
 Mod.db = db
