@@ -84,7 +84,7 @@ test("reply chip: Drive tab and small window toggle autoReply and whisper-back",
 	w:chatFrom(n2, "lf summon to Orgrimmar please", "CHANNEL", "Trade", d.player.faction)
 	w:advance(2)
 	if DR.Button and DR.Button.Refresh then DR.Button.Refresh() end
-	d:click(d.env.WuberDriveButton)
+	d:clickOn(d.env.WuberDriveButton)
 	w:advance(1)
 	-- Note: if channel Trade wasn't joined in this harness world, CanReply(n2) already proves the gate opened;
 	-- if a lead was created, verify whisper or lead
@@ -218,9 +218,9 @@ test("reply chip: stays in step with Settings Driving and works in combat", func
 	eq(portalSw.disabled, true, "Settings answerPortals greyed out")
 
 	-- Toggle Settings row -> both chips follow
-	local fn = sw:GetScript("OnClick")
-	ok(type(fn) == "function", "Settings switch has OnClick")
-	fn(sw, "LeftButton", true)
+	d:scrollIntoView(sw)
+	w:advance(0.2)
+	d:clickOn(sw)
 	w:advance(0.5)
 	eq(DR.opts().autoReply, true, "Settings row turned autoReply on")
 	eq(dv.replyChip.label:GetText(), "Whisper back: on", "Drive tab chip followed")

@@ -1054,14 +1054,13 @@ local function drawQueue(v, y, t)
 	if not v.replyChip and type(D.ReplyChip) == "function" then v.replyChip = D.ReplyChip(c) end
 	local chipW = 0
 	if v.replyChip then
-		if v.replyChip:Paint() then
+		local chipOn = v.replyChip:Paint()
+		if chipOn then
 			v.replyChip:ClearAllPoints()
 			v.replyChip:SetPoint("TOPRIGHT", c, "TOPRIGHT", -PAD, -y)
-			v.replyChip:Show()
 			chipW = (N(v.replyChip:GetWidth()) or 0) + 8
-		else
-			v.replyChip:Hide()
 		end
+		setShown(v.replyChip, chipOn)
 	end
 	local headW = N(T.Try(v.qhead, "GetStringWidth")) or 40
 	local countRoom = math.max(20, (N(c:GetWidth()) or (SLOT_W + 2 * PAD)) - 2 * PAD - headW - 6 - (chipW > 0 and (chipW - 4) or 0))
@@ -1954,7 +1953,7 @@ end
 
 W.Listen("SETTINGS", function(key)
 	if (key == "advanced" or key == "groupFinder") and type(D.Refresh) == "function" then D.Refresh(true)
-	elseif (key == "drive" or key == "drive.autoReply" or key == "drive.autoInvite" or key == "drive.watchPublic" or key == "drive.whisperMode") and type(D.RefreshNow) == "function" then D.RefreshNow() end
+	elseif (key == "drive.autoReply" or key == "drive.autoInvite" or key == "drive.watchPublic" or key == "drive.whisperMode") and type(D.RefreshNow) == "function" then D.RefreshNow() end
 end)
 -- (Group Finder, B1) the driver's listing changed (a post, a removal, a search)
 W.Listen("GROUPFINDER", function()

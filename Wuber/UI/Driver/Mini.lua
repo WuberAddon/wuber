@@ -358,6 +358,7 @@ end
 function D.ReplyChip(parent)
 	local b = CreateFrame("Button", nil, parent)
 	b:SetSize(120, 20)
+	T.Press(b)
 	b.fill = T.PillFill(b, "glow", 20, "BACKGROUND", 0)
 	local parts = {}
 	local coords = { { 0, 0.25 }, { 0.25, 0.75 }, { 0.75, 1 } }
@@ -389,7 +390,7 @@ function D.ReplyChip(parent)
 			local word = W.L["Whisper back: on"]
 			self.fill:SetColor("glow")
 			for _, p in ipairs(self.edge) do p:Hide() end
-			self.tick:Show()
+			self.tick:SetShown(true)
 			self.label:ClearAllPoints()
 			self.label:SetPoint("LEFT", self.tick, "RIGHT", 3, 0)
 			self.label:SetText(word)
@@ -400,7 +401,7 @@ function D.ReplyChip(parent)
 			local r, g, bl = T.RGB("muted")
 			self.fill:SetColor({ r, g, bl, 0.1 })
 			for _, p in ipairs(self.edge) do
-				p:Show()
+				p:SetShown(true)
 				p:SetVertexColor(r, g, bl, 0.9)
 			end
 			self.tick:Hide()
@@ -462,9 +463,7 @@ local function placeMini(f, b)
 	f.placed = true
 	local s = be / ue
 	f:SetScale(s)
-	local oldAy = f.ay
 	f.baseW, f.ax, f.ay = math.max(240, bw), l * be / (ue * s), (bt - 4) * be / (ue * s)
-	if oldAy ~= f.ay then f.dirty = true end
 	anchorMini(f)
 	return true
 end
@@ -538,25 +537,6 @@ function D.UpdateMini()
 	local pauseW = math.floor((wdt - 16 - 2 * gap - gw) / 2)
 	local closeW = pauseW
 	local grow = 0
-	local room = N(f.ay)
-	local chipState = open and D.ReplyChipState() or nil
-	local chipFits = chipState and (not room or 8 + 24 + FOOT <= room)
-	local footH = FOOT + (chipFits and 24 or 0)
-	if f.reply then
-		if chipFits then
-			f.reply:Paint()
-			f.reply:Show()
-			local cw = N(f.reply:GetWidth()) or 0
-			if cw + 16 > wdt then
-				grow = cw + 16 - (N(f.baseW) or 300)
-				wdt = (N(f.baseW) or 300) + grow
-				pauseW = math.floor((wdt - 16 - 2 * gap - gw) / 2)
-				closeW = pauseW
-			end
-		else
-			f.reply:Hide()
-		end
-	end
 	if open then
 		local words1 = f.pause.label
 		local size, weight = words1.wuberBase or "sub", words1.wuberWeight
@@ -582,9 +562,10 @@ function D.UpdateMini()
 		anchorMini(f)
 	end
 	local y = 8
+	local room = N(f.ay)
 	if f.openHeader and type(D.PaintOpenHeader) == "function" then
 		local shown, hh = D.PaintOpenHeader(f.openHeader, wdt - 16, true)
-		if shown and (not room or y + hh + 4 + footH <= room) then
+		if shown and (not room or y + hh + 4 + FOOT <= room) then
 			f.openHeader:ClearAllPoints()
 			f.openHeader:SetPoint("TOPLEFT", f, "TOPLEFT", 8, -y)
 			y = y + hh + 4
@@ -606,7 +587,7 @@ function D.UpdateMini()
 		if i <= n then
 			if raid then D.PaintRaidRow(r, list[i], t) else D.PaintRow(r, list[i], t) end
 			local rh = N(r:GetHeight()) or 44
-			local foot = (#list > i and 16 or 0) + footH
+			local foot = (#list > i and 16 or 0) + FOOT
 			if (budget and i > 1 and y + rh + 4 > budget) or (room and y + rh + 4 + foot > room) then
 				n = i - 1
 				r:Hide()
@@ -621,29 +602,47 @@ function D.UpdateMini()
 	end
 	local run = type(W.FX) == "table" and type(W.FX.FareRun) == "function" and N(W.FX.FareRun()) or 0
 	local runExtra = run >= 2 and 16 or 0
-	if #list > n and (not room or y + 16 + runExtra + footH <= room) then
+	if #list > n and (not room or y + 16 + runExtra + FOOT <= room) then
 		f.more:ClearAllPoints()
 		f.more:SetPoint("TOP", f, "TOP", 0, -y)
 		f.more:SetText(W.Lf("+%d more in Wuber's Drive tab", #list - n))
-		f.more:Show()
+		f.more:SetShown(true)
 		y = y + 16
 	else
 		f.more:Hide()
 	end
-	if run >= 2 and (not room or y + 16 + footH <= room) then
+	if run >= 2 and (not room or y + 16 + FOOT <= room) then
 		f.run:SetWidth(wdt - 16)
 		f.run:ClearAllPoints()
 		f.run:SetPoint("TOP", f, "TOP", 0, -y)
 		f.run:SetText(W.Lf("Run of %d", run))
-		f.run:Show()
+		f.run:SetShown(true)
 		y = y + 16
 	else
 		f.run:Hide()
 	end
-	if f.reply and chipFits then
-		f.reply:ClearAllPoints()
-		f.reply:SetPoint("TOP", f, "TOP", 0, -y)
-		y = y + 24
+	local chipState = open and D.ReplyChipState() or nil
+	local chipFits = chipState and (not room or y + 24 + FOOT <= room)
+	if f.reply then
+		if chipFits then
+			f.reply:Paint()
+			local cw = N(f.reply:GetWidth()) or 0
+			if cw + 16 > wdt then
+				grow = cw + 16 - (N(f.baseW) or 300)
+				wdt = (N(f.baseW) or 300) + grow
+				pauseW = math.floor((wdt - 16 - 2 * gap - gw) / 2)
+				closeW = pauseW
+				f.grow = grow
+				anchorMini(f)
+				for i = 1, 4 do f.rows[i]:SetWidth(wdt - 16) end
+			end
+			f.reply:ClearAllPoints()
+			f.reply:SetPoint("TOP", f, "TOP", 0, -y)
+			f.reply:SetShown(true)
+			y = y + 24
+		else
+			f.reply:Hide()
+		end
 	end
 	-- closed or stopped, Pause does nothing: hidden (not dimmed), and
 	-- the line is 8 | gauge | gap | Open (or Start) | 8

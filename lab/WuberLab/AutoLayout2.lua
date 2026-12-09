@@ -1833,6 +1833,82 @@ screen({ id = "skip_boat_card_boat", side = "rider", noWin = true,
 	end })
 
 ---------------------------------------------------------------------------
+-- tests/layout/reply_chip_screens.lua: 2.6.3 step 14d (Whisper back chip)
+---------------------------------------------------------------------------
+
+do
+	local function consoleReply(id, title, on, blocked)
+		screen({ id = id, side = "driver", unfold = false, title = title,
+			need = gate("the tour's console_open", function(W) return type(W.Drive) == "table" and type(W.Driver) == "table" and haveTour("console_open") end),
+			run = function(w)
+				local r = runOf("console_open")(w)
+				if r ~= true then return r end
+				local dr, d = w.Drive, w.Driver
+				local opts = dr.opts and dr.opts() or {}
+				if shotStub(w.db, "advanced", true) == false then return "no shot stub (L.PhotoKit)" end
+				shotStub(opts, "autoReply", on)
+				shotStub(opts, "autoInvite", true)
+				shotStub(opts, "watchPublic", not blocked)
+				shotStub(opts, "whisperMode", "auto")
+				local list = dr.Sorted and dr.Sorted() or {}
+				if type(list) == "table" and #list > 1 then
+					shotStub(dr, "Sorted", function() return { list[1] } end)
+				end
+				shotStub(dr, "Crew", function() return {} end)
+				if type(w.Bounty) == "table" then
+					shotStub(w.Bounty, "Demand", function() return nil end)
+				end
+				if type(d.RefreshNow) == "function" then d.RefreshNow() end
+				local ui = type(d.ui) == "table" and d.ui.console
+				if not (ui and ui.replyChip and ui.replyChip:IsShown()) then
+					return "Drive tab reply chip not shown"
+				end
+				return true
+			end,
+			hide = function()
+				local b = tourScreen("console_open")
+				if b and type(b.hide) == "function" then pcall(b.hide) end
+			end })
+	end
+	consoleReply("console_reply_off", "Driver console: Riders line with Whisper back: off", false, false)
+	consoleReply("console_reply_on", "Driver console: Riders line with Whisper back: on", true, false)
+
+	local wait, maxWait = timing("float_open")
+	local function floatReply(id, title, on, blocked)
+		screen({ id = id, side = "driver", title = title, wait = wait, maxWait = maxWait,
+			need = gate("the tour's float_open", function(W) return type(W.Drive) == "table" and type(W.Driver) == "table" and haveTour("float_open") end),
+			ready = hookIf("float_open", "ready"),
+			run = function(w)
+				local r = runOf("float_open")(w)
+				if r ~= true then return r end
+				local dr, d = w.Drive, w.Driver
+				local opts = dr.opts and dr.opts() or {}
+				if shotStub(w.db, "advanced", true) == false then return "no shot stub (L.PhotoKit)" end
+				shotStub(opts, "autoReply", on)
+				shotStub(opts, "autoInvite", true)
+				shotStub(opts, "watchPublic", not blocked)
+				shotStub(opts, "whisperMode", "auto")
+				local scr = w.Mod and w.Mod("UI.Driver.Screens")
+				local m = scr and scr.st and scr.st.mini
+				if m then m.dirty = true end
+				if type(d.UpdateMini) == "function" then d.UpdateMini() end
+				if not (m and m.reply and m.reply:IsShown()) then
+					return "mini reply chip not shown"
+				end
+				return true
+			end,
+			post = hookIf("float_open", "post"),
+			hide = function()
+				local b = tourScreen("float_open")
+				if b and type(b.hide) == "function" then pcall(b.hide) end
+			end })
+	end
+	floatReply("float_reply_blocked", "Floating console: Whisper back: off (blocked by setting)", true, true)
+	floatReply("float_reply_off", "Floating console: Whisper back: off", false, false)
+	floatReply("float_reply_on", "Floating console: Whisper back: on", true, false)
+end
+
+---------------------------------------------------------------------------
 -- pay_part: LAST of the rows on purpose
 ---------------------------------------------------------------------------
 
