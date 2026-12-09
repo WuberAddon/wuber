@@ -62,6 +62,7 @@ WuberLabBarSteps = {
 		-- [11a]
 		{ k = "s", n = 111, t = "Settings, Riding, Tips, Replay: the five tips play from the first. (A fresh install is checked by the Lab's Auto check.)" },
 		-- [11b]
+		{ k = "s", n = 112, t = "On a Warlock in Simple mode, alone: open the Drive tab twice (close Wuber in between). Both times the card says what it takes and offers to find two clickers; no Closed screen whose Open says no." },
 		-- [11c]
 		{ k = "h", t = "Driver tools" },
 		-- [14a]

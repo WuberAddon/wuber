@@ -60,6 +60,10 @@ local function putBack(w)
 		state.simple = nil
 		if type(w.SetAdvanced) == "function" then pcall(w.SetAdvanced, true) end
 	end
+	if state.crew then
+		state.crew.ch.crew = state.crew.old
+		state.crew = nil
+	end
 end
 
 local function refresh(w)
@@ -133,6 +137,13 @@ function X.install(L, W)
 			if o.simple then
 				state.simple = true
 				w.SetAdvanced(false)
+				if o.base == "console_closed" or o.base == "console_open" or o.base == "menu_chat" then
+					local ch = type(w.Char) == "function" and w.Char()
+					if type(ch) == "table" then
+						state.crew = { ch = ch, old = ch.crew }
+						ch.crew = { { name = "Bea", role = "helper", app = false }, { name = "Cal", role = "helper", app = false } }
+					end
+				end
 			end
 			if o.before then
 				local r0 = o.before(w, view)
