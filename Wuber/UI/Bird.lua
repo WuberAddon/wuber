@@ -46,7 +46,7 @@ local MIN_BACK = 60 -- the card is only worth showing when the summon gives at l
 local STRATA = { "BACKGROUND", "LOW", "MEDIUM", "HIGH", "DIALOG", "FULLSCREEN", "FULLSCREEN_DIALOG", "TOOLTIP" }
 
 local card, shownThisOpen, placeTried
-local dockShownThisVisit, dockZoneKey, dockPollToken
+local dockShownThisVisit, dockZoneKey, dockPollToken, startDockPoll
 
 -- the game's flight map that is showing (TaxiFrame, else the newer FlightMapFrame)
 local function mapFrame()
@@ -457,6 +457,7 @@ W.On("TAXIMAP_CLOSED", function()
 		card.token = nil
 		card:Hide()
 	end
+	startDockPoll()
 end)
 
 ---------------------------------------------------------------------------
@@ -590,16 +591,23 @@ local function currentZoneKey()
 end
 
 local function pollDock(token)
-	if token ~= dockPollToken or dockShownThisVisit then return end
+	if token ~= dockPollToken or dockShownThisVisit or not W.db or W.db.birdTip == false then return end
 	local mapID = W.MyPosition()
 	local faction = W.Faction and W.Faction() or ""
 	if not (mapID and crossingHasMap(mapID, faction)) then return end
 	W.Safe("bird_dock", function()
 		Mod.ShowDock()
 	end)
-	if not dockShownThisVisit then
+	if not dockShownThisVisit and token == dockPollToken then
 		W.After(DOCK_POLL, function() pollDock(token) end)
 	end
+end
+
+startDockPoll = function()
+	dockPollToken = (dockPollToken or 0) + 1
+	if dockShownThisVisit or not W.db or W.db.birdTip == false then return end
+	local token = dockPollToken
+	pollDock(token)
 end
 
 local function onZoneEvent(resetVisit)
@@ -608,11 +616,12 @@ local function onZoneEvent(resetVisit)
 		dockZoneKey = zk
 		dockShownThisVisit = false
 	end
-	dockPollToken = (dockPollToken or 0) + 1
-	local token = dockPollToken
-	pollDock(token)
+	startDockPoll()
 end
 W.On("ZONE_CHANGED", function() onZoneEvent(false) end)
 W.On("ZONE_CHANGED_INDOORS", function() onZoneEvent(false) end)
 W.On("ZONE_CHANGED_NEW_AREA", function() onZoneEvent(true) end)
 W.On("PLAYER_ENTERING_WORLD", function() onZoneEvent(true) end)
+W.Listen("SETTINGS", function(key)
+	if key == "birdTip" then startDockPoll() end
+end)

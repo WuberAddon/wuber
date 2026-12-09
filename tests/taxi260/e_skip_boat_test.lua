@@ -149,3 +149,58 @@ test("skip_boat: silent outside radius, without matching driver, or for other fa
 	ok(not (Mod.Card() and H.visible(Mod.Card())), "no open driver to far side stays silent")
 	T.clean(w)
 end)
+
+test("skip_boat: TAXIMAP_CLOSED restarts dock polling in the same subzone", function()
+	local w = T.newWorld()
+	local r = T.rider(w, T.TESTCHAR, { spot = "Ratchet", faction = "Alliance", screenW = 1365, screenH = 768 })
+	T.settle(w)
+	local W = r.W
+	local Mod = W.Mod("UI.Bird")
+
+	-- In Ratchet subzone, outside dock radius
+	setPos(r, 1413, 0.50, 0.50, "Ratchet", "The Barrens")
+	r:fire("ZONE_CHANGED")
+	w:advance(0.5)
+
+	-- Open and close the flight map while in the same subzone
+	if r.env.TaxiFrame then r.env.TaxiFrame:Show() end
+	r:fire("TAXIMAP_OPENED")
+	w:advance(0.5)
+	if r.env.TaxiFrame then r.env.TaxiFrame:Hide() end
+	r:fire("TAXIMAP_CLOSED")
+	w:advance(0.5)
+
+	-- Now a driver opens and the player walks onto the dock (same subzone, no ZONE_CHANGED)
+	addDriver(r, "bob stone", { name = "Bob Stone", dest = "Booty Bay", price = 5000 })
+	setPos(r, 1413, 0.6380, 0.3875, "Ratchet", "The Barrens")
+	w:advance(6.0)
+
+	local c = Mod.Card()
+	ok(c and H.visible(c), "dock card shows after opening and closing flight map in same subzone")
+	T.clean(w)
+end)
+
+test("skip_boat: pollDock stops when birdTip is false", function()
+	local w = T.newWorld()
+	local r = T.rider(w, T.TESTCHAR, { spot = "Ratchet", faction = "Alliance", screenW = 1365, screenH = 768 })
+	T.settle(w)
+	local W = r.W
+	local Mod = W.Mod("UI.Bird")
+
+	W.db.birdTip = false
+	addDriver(r, "bob stone", { name = "Bob Stone", dest = "Booty Bay", price = 5000 })
+	setPos(r, 1413, 0.6380, 0.3875, "Ratchet", "The Barrens")
+
+	local calls = 0
+	local origShowDock = Mod.ShowDock
+	Mod.ShowDock = function(...)
+		calls = calls + 1
+		return origShowDock(...)
+	end
+
+	r:fire("ZONE_CHANGED")
+	w:advance(20.0)
+
+	eq(calls, 0, "pollDock does not keep calling ShowDock when birdTip is false")
+	T.clean(w)
+end)
