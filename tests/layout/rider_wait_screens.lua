@@ -51,6 +51,7 @@ function X.install(L, W)
 		w._tourBookState = nil
 		if w.db and s.max ~= nil then w.db.bookMaxGold = s.max end
 		if w.db and s.rm ~= nil then w.db.reduceMotion = s.rm end
+		if w.db and s.adv ~= nil then w.db.advanced = s.adv end
 		if w.Booking then
 			w.Booking.Plan = s.plan
 			w.Booking.State = s.state
@@ -66,6 +67,7 @@ function X.install(L, W)
 			ride = w.ride,
 			max = w.db and w.db.bookMaxGold,
 			rm = w.db and w.db.reduceMotion,
+			adv = w.db and w.db.advanced,
 		}
 		w.ride = nil
 		if w.UI and w.UI.state then w.UI.state.confirmKey = nil end
@@ -94,7 +96,7 @@ function X.install(L, W)
 		return err
 	end
 
-	table.insert(L.PHOTO_SCREENS, at + 2, { id = "confirm_place", side = "rider",
+	table.insert(L.PHOTO_SCREENS, { id = "confirm_place", side = "rider",
 		title = "Place page with open drivers under the price limit (2.6.3 03a)",
 		run = function(w)
 			return startPlaceBooking(w, function()
@@ -110,7 +112,7 @@ function X.install(L, W)
 		afterShot = restorePlaceBooking })
 	added[#added + 1] = "confirm_place"
 
-	table.insert(L.PHOTO_SCREENS, at + 3, { id = "confirm_place_one", side = "rider",
+	table.insert(L.PHOTO_SCREENS, { id = "confirm_place_one", side = "rider",
 		title = "Place page with one open driver under the price limit (2.6.3 03a)",
 		run = function(w)
 			return startPlaceBooking(w, function(drivers)
@@ -127,7 +129,7 @@ function X.install(L, W)
 		afterShot = restorePlaceBooking })
 	added[#added + 1] = "confirm_place_one"
 
-	table.insert(L.PHOTO_SCREENS, at + 4, { id = "confirm_place_nobody", side = "rider",
+	table.insert(L.PHOTO_SCREENS, { id = "confirm_place_nobody", side = "rider",
 		title = "Place page when no open driver is under the price limit (2.6.3 03a)",
 		run = function(w)
 			return startPlaceBooking(w, function(drivers)
@@ -144,7 +146,7 @@ function X.install(L, W)
 		afterShot = restorePlaceBooking })
 	added[#added + 1] = "confirm_place_nobody"
 
-	table.insert(L.PHOTO_SCREENS, at + 5, { id = "finding_booking", side = "rider",
+	table.insert(L.PHOTO_SCREENS, { id = "finding_booking", side = "rider",
 		title = "Finding screen during multi-driver booking with late invite note (2.6.3 03a)",
 		run = function(w)
 			return startPlaceBooking(w, function(drivers)
@@ -161,7 +163,7 @@ function X.install(L, W)
 					accepted = drivers[2], lateInvite = true, status = "accepted",
 				}
 				w.ride = { id = "book-1", state = "requesting", dest = "Ratchet", driver = "Mia", short = "Mia", driverKey = "mia", at = t }
-				if w.db then w.db.reduceMotion = true end
+				if w.db then w.db.reduceMotion = true; w.db.advanced = false end
 				w.Fire("RIDE")
 				if w.UI.state and w.UI.state.splashing and w.UI.EndSplash then w.UI.EndSplash() end
 				if type(w.UI.RefreshNow) == "function" then w.UI.RefreshNow() end

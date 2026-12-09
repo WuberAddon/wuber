@@ -699,6 +699,7 @@ do
 		local prevState = w.Booking.State
 		local prevRide = w.ride
 		local prevMax = w.db and w.db.bookMaxGold
+		local prevAdv = w.db and w.db.advanced
 		w.ride = nil
 		if w.UI and w.UI.state then w.UI.state.confirmKey = nil end
 		local drivers = {
@@ -721,6 +722,7 @@ do
 		w.ride = prevRide
 		w._tourBookState = nil
 		if w.db and prevMax ~= nil then w.db.bookMaxGold = prevMax end
+		if w.db and prevAdv ~= nil then w.db.advanced = prevAdv end
 		w.Booking.Plan = prevPlan
 		w.Booking.State = prevState
 		w.Booking.ON = prevON
@@ -789,6 +791,7 @@ do
 					accepted = drivers[2], lateInvite = true, status = "accepted",
 				}
 				w.ride = { id = "book-1", state = "requesting", dest = "Ratchet", driver = "Mia", short = "Mia", driverKey = "mia", at = t }
+				if w.db then w.db.advanced = false end
 				w.Fire("RIDE")
 				if w.UI.state and w.UI.state.splashing and w.UI.EndSplash then w.UI.EndSplash() end
 				refreshUI(w)
