@@ -3996,6 +3996,13 @@ L["click Start below"] = "아래의 시작을 클릭하세요"
 L["click Open below"] = "아래의 열기를 클릭하세요"
 L["Note..."] = "메모..."
 
+-- L["whispered"] = "whispered"
+-- L["Already whispered them this hour"] = "Already whispered them this hour"
+-- L["You were busy: mid-ride, paused or in combat"] = "You were busy: mid-ride, paused or in combat"
+-- L["Not a clear request for a place you serve"] = "Not a clear request for a place you serve"
+-- L["Hourly limit reached"] = "Hourly limit reached"
+-- L["Another Wuber driver answered them"] = "Another Wuber driver answered them"
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (그곳에 차원문을 클릭할 사람이 아직 부족합니다)."
 -- L[" (where you stand)"] = " (지금 서 있는 곳)"
@@ -4155,12 +4162,5 @@ L["Note..."] = "메모..."
 -- L["the summoning spell"] = "소환 주문"
 -- L["would cost "] = "예상 요금 "
 
-
--- L["whispered"] = "whispered"
--- L["Already whispered them this hour"] = "Already whispered them this hour"
--- L["You were busy: mid-ride, paused or in combat"] = "You were busy: mid-ride, paused or in combat"
--- L["Not a clear request for a place you serve"] = "Not a clear request for a place you serve"
--- L["Hourly limit reached"] = "Hourly limit reached"
--- L["Another Wuber driver answered them"] = "Another Wuber driver answered them"
 
 end

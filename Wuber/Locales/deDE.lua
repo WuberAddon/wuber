@@ -3997,6 +3997,13 @@ L["click Start below"] = "klicke unten auf Start"
 L["click Open below"] = "klicke unten auf Offen"
 L["Note..."] = "Notiz..."
 
+-- L["whispered"] = "whispered"
+-- L["Already whispered them this hour"] = "Already whispered them this hour"
+-- L["You were busy: mid-ride, paused or in combat"] = "You were busy: mid-ride, paused or in combat"
+-- L["Not a clear request for a place you serve"] = "Not a clear request for a place you serve"
+-- L["Hourly limit reached"] = "Hourly limit reached"
+-- L["Another Wuber driver answered them"] = "Another Wuber driver answered them"
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (dort sind noch nicht genug Leute, um das Portal zu klicken)."
 -- L[" (where you stand)"] = " (wo du stehst)"
@@ -4158,12 +4165,5 @@ L["Note..."] = "Notiz..."
 -- L["the summoning spell"] = "der Beschwörungszauber"
 -- L["would cost "] = "würde kosten "
 
-
--- L["whispered"] = "whispered"
--- L["Already whispered them this hour"] = "Already whispered them this hour"
--- L["You were busy: mid-ride, paused or in combat"] = "You were busy: mid-ride, paused or in combat"
--- L["Not a clear request for a place you serve"] = "Not a clear request for a place you serve"
--- L["Hourly limit reached"] = "Hourly limit reached"
--- L["Another Wuber driver answered them"] = "Another Wuber driver answered them"
 
 end
