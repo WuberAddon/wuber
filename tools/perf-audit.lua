@@ -226,11 +226,12 @@ local timerStat = {}
 local realProtect = H.protect
 local function siteOf(fn)
 	local info = type(fn) == "function" and debug.getinfo(fn, "S")
-	-- the fake's wrapper and W.After / W.Every (Core/Runtime.lua) wrap the addon's function: it is their upvalue "fn"
+	-- the fake's wrapper, W.After / W.Every (Core/Runtime.lua) and with --own the wrapper made here (H.into) wrap the
+	-- addon's function: it is their upvalue "fn"
 	local cur = fn
-	for _ = 1, 3 do
+	for _ = 1, 4 do
 		local src = info and info.short_src or ""
-		if not (src:find("harness.lua", 1, true) or src:find("Core/Runtime.lua", 1, true)) then break end
+		if not (src:find("harness.lua", 1, true) or src:find("Core/Runtime.lua", 1, true) or src:find("perf-audit.lua", 1, true)) then break end
 		local nxt
 		for i = 1, 8 do
 			local n, v = debug.getupvalue(cur, i)

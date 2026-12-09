@@ -2,10 +2,9 @@
 -- here plants something in a copy of the addon and measures it with the real tool (a one-minute rider session). And the
 -- addon's loadstring: what it makes runs in the addons' globals, never in the real ones. Loaded by tests/run.lua.
 local T = ...
-local H, test, eq, ok = T.H, T.test, T.eq, T.ok
+local H, eq, ok = T.H, T.eq, T.ok
 local LUA = os.getenv("WUBER_LUA") or "lua5.1"
 local root = T.dir .. "/.."
-local base = T.dir .. "/out/perf-own"
 local windows = package.config:sub(1, 1) == "\\"
 
 local function slurp(path)
@@ -20,19 +19,45 @@ local function put(path, text)
 	f:close()
 end
 
+-- Every process gets its own folder in the OS temp folder, and every test its own folder in that one (shards run as
+-- separate processes at the same time: in a shared folder one shard's planted files and reports overwrote another's).
+-- Each test removes its own folder when it ends. The names are all the same length, so every run loads like paths.
+local temp = (os.getenv("TEMP") or os.getenv("TMPDIR") or os.getenv("TMP") or "/tmp"):gsub("\\", "/"):gsub("/+$", "")
+local unique = os.tmpname()
+os.remove(unique) -- only the name is wanted; on Windows tmpname makes a file in the drive root
+local mine = temp .. "/wuber-perf-own-" .. os.time() .. "-" .. (tostring({}):gsub("%W", "")) .. "-"
+	.. ((unique:gsub("\\", "/"):match("([^/]*)$")):gsub("%W", ""))
+local tests, base, copied = 0, nil, false -- the running test's folder, and whether the addon is in it yet
+local function remove(dir)
+	if windows then os.execute('rmdir /s /q "' .. dir:gsub("/", "\\") .. '" 2>nul')
+	else os.execute('rm -rf "' .. dir .. '"') end
+end
+local function test(name, fn)
+	T.test(name, function()
+		tests = tests + 1
+		base, copied = mine .. "-" .. tests, false
+		local okRun, err = pcall(fn)
+		if copied then
+			remove(base)
+		end
+		if not okRun then error(err, 0) end
+	end)
+end
+
 -- a copy of the addon, in a folder named Wuber as the tool wants it
-local copied
+local originals = {}
+for _, file in ipairs({ "UI/Commands.lua", "Theme/Forms.lua" }) do originals[file] = slurp(H.ADDONS.Wuber .. "/" .. file) end
 local function copy()
 	local to = base .. "/Wuber"
 	if not copied then
 		local from = H.ADDONS.Wuber
 		if windows then
+			os.execute('mkdir "' .. base:gsub("/", "\\") .. '" 2>nul')
 			os.execute('xcopy /E /I /Q /Y "' .. from:gsub("/", "\\") .. '" "' .. to:gsub("/", "\\") .. '" >nul')
 		else
 			os.execute('mkdir -p "' .. to .. '" && cp -r "' .. from .. '/." "' .. to .. '"')
 		end
-		copied = {}
-		for _, file in ipairs({ "UI/Commands.lua", "Theme/Forms.lua" }) do copied[file] = slurp(H.ADDONS.Wuber .. "/" .. file) end
+		copied = true
 	end
 	return to
 end
@@ -48,7 +73,7 @@ local runs = {}
 local function measure(name, added)
 	if runs[name] then return runs[name] end
 	local dir = copy()
-	for file, text in pairs(copied) do put(dir .. "/" .. file, text .. (added[file] or "")) end
+	for file, text in pairs(originals) do put(dir .. "/" .. file, text .. (added[file] or "")) end
 	local out = base .. "/" .. name .. ".txt"
 	os.remove(out)
 	local p = io.popen('cd "' .. root .. '" && "' .. LUA .. '" tools/perf-audit.lua --role rider --minutes 1 --own --addon "' .. dir
@@ -74,6 +99,14 @@ test("perf-audit --own: own plus fake game is the whole, and a table made by the
 		ok(own > 0 and fake > 0, "both sides made garbage")
 		ok(math.abs(own + fake - all) <= all * 0.001, ("own %d + fake %d is not the whole %d"):format(own, fake, all))
 		ok((r.calls_total or 0) > 0 and (r.calls_SetText or 0) > 0 and (r.calls_GetTime or 0) > 0, "calls into the game are counted")
+		local planted_ = false
+		for k, v in pairs(r) do
+			if k:match("^timer_%d+$") then
+				ok(not v:find("perf-audit.lua", 1, true), "a timer is named by the tool's own wrapper: " .. v)
+				planted_ = planted_ or v:find("^UI/Commands%.lua:%d+ | C_Timer%.NewTicker") ~= nil
+			end
+		end
+		ok(planted_, "the planted ticker is listed under the addon's file and line")
 	end
 	-- what one empty table weighs in this Lua
 	local keep, n = {}, 20000
