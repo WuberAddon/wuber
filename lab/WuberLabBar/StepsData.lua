@@ -49,6 +49,7 @@ WuberLabBarSteps = {
 		-- [09a]
 		{ k = "s", n = 91, t = "Set the clock beside Open to 15 minutes and open with your crew: the console counts down; at the end Wuber finishes any riders waiting and closes." },
 		-- [09b]
+		{ k = "s", n = 92, t = "Needs your crew in a group. Start raid summons, then stop them, outside a dungeon and closed: one card offers to open for 15 minutes. Press it: the console counts down from 15." },
 		{ k = "h", t = "The empty Ride screen" },
 		-- [10a]
 		-- [10b]

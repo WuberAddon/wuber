@@ -4007,6 +4007,8 @@ L["Note..."] = "備註..."
 -- L["Open for %d more minutes"] = "Open for %d more minutes"
 -- L["Your %d minute is up: finishing the riders waiting."] = "Your %d minute is up: finishing the riders waiting."
 -- L["Your %d minutes are up: finishing the riders waiting."] = "Your %d minutes are up: finishing the riders waiting."
+-- L["Raid summons are done. Open to everyone for 15 minutes?"] = "Raid summons are done. Open to everyone for 15 minutes?"
+-- L["Open for 15 minutes"] = "Open for 15 minutes"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " （那裡的人還不夠點擊傳送門）。"

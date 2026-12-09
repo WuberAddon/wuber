@@ -531,6 +531,81 @@ W.OnLogin(function()
 	W.Every(1, function() W.Safe("shift timer", D.CheckShiftTimer) end)
 end)
 
+---------------------------------------------------------------------------
+-- Raid end card (2.6.3 09b: offer to open for 15 minutes after raid summons)
+---------------------------------------------------------------------------
+
+local function serverDay()
+	local fn = rawget(_G, "GetServerTime")
+	local ok, t = false, nil
+	if type(fn) == "function" then ok, t = pcall(fn) end
+	local sec = (ok and N(t)) or nowWall()
+	return (type(date) == "function" and date("%Y%m%d", sec)) or "0"
+end
+
+function D.RaidCardDue()
+	if IsOpen() then
+		DR.raidEnded = false
+		D.raidCardActive = false
+		return false
+	end
+	if D.Role() ~= "driver" then D.raidCardActive = false return false end
+	if not IsWarlock() and #List("Summoners") == 0 then D.raidCardActive = false return false end
+	local here = dr("CrewHere")
+	local need = DR.CREW_NEED or 3
+	local crewShort = type(here) == "number" and here < need and dr("CrewParked") ~= true
+	if dr("IsCaptain") == false or not W.InGroup() or dr("CrewStops") == true or crewShort then
+		D.raidCardActive = false
+		return false
+	end
+	if inCombat() or call(W.InInstance) == true then return false end
+	if D.raidCardActive then return true end
+	if not DR.raidEnded then return false end
+	local c = Char()
+	if c and c.raidCardDay == serverDay() then
+		DR.raidEnded = false
+		return false
+	end
+	return true
+end
+
+function D.ShowRaidCard()
+	if not D.RaidCardDue() then return false end
+	if not D.raidCardActive then
+		local c = Char()
+		if c then c.raidCardDay = serverDay() end
+		DR.raidEnded = false
+		D.raidCardActive = true
+	end
+	return true
+end
+
+function D.DismissRaidCard()
+	D.raidCardActive = false
+	DR.raidEnded = false
+	D.Refresh()
+end
+
+function D.OpenFromRaidCard()
+	if inCombat() and not IsOpen() then
+		toast(W.L["Opening works after the fight"], "warn")
+		return false
+	end
+	D.raidCardActive = false
+	DR.raidEnded = false
+	if RaidMode() and type(DR.SetMode) == "function" then
+		call(DR.SetMode, "sell")
+	end
+	local prev = D.ShiftMinutes()
+	D.SetShiftMinutes(15)
+	if not D.SetOnline(true) then
+		D.SetShiftMinutes(prev)
+		return false
+	end
+	D.Refresh()
+	return true
+end
+
 -- Only the people who summon pause the crew: a helper's pause would flip their own screen to
 -- "Paused" while the Warlocks stay open (review #17), so helpers get no pause anywhere.
 function D.CanPause() return D.Role() ~= "helper" end

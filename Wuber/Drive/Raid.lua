@@ -95,6 +95,12 @@ function DR.CanRunRaid()
 	return false, W.L["You need lead or assist"]
 end
 
+local function markRaidEnded(wasRunning)
+	if wasRunning and DR.char().captain == "" and W.InGroup() then
+		DR.raidEnded = true
+	end
+end
+
 -- Sell or raid summons (the console's segmented control). The runner only.
 function DR.SetMode(m)
 	m = m == "raid" and "raid" or "sell"
@@ -107,6 +113,7 @@ function DR.SetMode(m)
 	elseif ch.raidRun then
 		ch.raidRun = false
 		DR.Alert(W.L["Raid summons stopped: you're back to selling summons."], "raid")
+		markRaidEnded(true)
 	end
 	ch.mode = m
 	for k in pairs(DR.raidRows) do DR.raidRows[k] = nil end
@@ -123,15 +130,18 @@ end
 function DR.SetRaidRun(on)
 	local ch = DR.char()
 	if ch.captain ~= "" then return false, "member" end
+	local wasRunning = ch.raidRun == true
 	if on then
 		local ok = DR.CanRunRaid()
 		if not ok then return false, "lead" end
 		ch.paused = false
 		DR.raidLostTold = nil
+		DR.raidEnded = false
 	end
 	ch.raidRun = on and true or false
 	if not on then
 		for k in pairs(DR.raidRows) do DR.raidRows[k] = nil end
+		markRaidEnded(wasRunning)
 	end
 	DR.SendConfig()
 	DR.Send("PAU", ch.paused and 1 or 0)
