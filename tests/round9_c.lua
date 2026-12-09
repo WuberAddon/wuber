@@ -188,7 +188,11 @@ test("r9 c: S5 the footer's Messages is a speech bubble with a small new dot, ne
 	local v = W.Driver.ui.console
 	local m, c = v.links.messages, v.links.crew
 	ok(m and T.H.visible(m), "Messages shows")
-	ok((m.icon.wuberTexture or m.icon:GetTextureFilePath() or ""):find("chat", 1, true), "a speech bubble: " .. tostring(m.icon:GetTextureFilePath()))
+	local ml, mr2, mt, mb = m.icon:GetTexCoord()
+	local mc = W.Theme.ATLAS.chat
+	ok((m.icon:GetTextureFilePath() or ""):find("icons", 1, true)
+		and math.abs(ml - mc[1]) < 1e-4 and math.abs(mr2 - mc[2]) < 1e-4 and math.abs(mt - mc[3]) < 1e-4 and math.abs(mb - mc[4]) < 1e-4,
+		"a speech bubble: " .. tostring(m.icon:GetTextureFilePath()))
 	local cr = { m.icon:GetVertexColor() }
 	local mr = { c.icon:GetVertexColor() }
 	w:advance(0.7)

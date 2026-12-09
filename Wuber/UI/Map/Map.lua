@@ -384,7 +384,7 @@ local function HoverTag(child)
 	if tag.EnableMouse then tag:EnableMouse(false) end
 	Pill(tag, 22, FILL, 0.94)
 	local dot = tag:CreateTexture(nil, "ARTWORK")
-	dot:SetTexture(MEDIA .. "summon")
+	W.Theme.SetIcon(dot, "summon")
 	dot:SetSize(12, 12)
 	dot:SetPoint("LEFT", tag, "LEFT", 8, 0)
 	Accent(dot, 1)

@@ -1217,7 +1217,7 @@ local function layChips(pool, parent, list, y, turn)
 		end
 		b.m = m
 		b.turn = turn ~= nil and m.key == turn
-		b.glyph:SetTexture(T.MEDIA .. (m.role == "lock" and "summon" or "ride"))
+		T.SetIcon(b.glyph, m.role == "lock" and "summon" or "ride")
 		local silent = m.silent == true
 		b.glyph:SetVertexColor(T.RGB(silent and "off" or (m.role == "lock" and "glow" or "gold")))
 		local nm = m.key == W.myKey and W.L["You"] or short(m.name)

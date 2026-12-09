@@ -218,13 +218,13 @@ end)
 
 test("flat fx: the portal mark is the violet disc with the approved preview's white spiral (it trails an anticlockwise turn)", function()
 	local g = tga(MEDIA .. "/portal.tga")
-	ok(g and g.w == 256 and g.h == 256 and g.full, "portal.tga 256x256, whole")
+	ok(g and g.w == 128 and g.h == 128 and g.full, "portal.tga 128x128, whole")
 	if not g then return end
-	for _, c in ipairs({ { 0, 0 }, { 255, 0 }, { 0, 255 }, { 255, 255 } }) do
+	for _, c in ipairs({ { 0, 0 }, { 127, 0 }, { 0, 127 }, { 127, 127 } }) do
 		local _, _, _, a = pixel(g, c[1], c[2])
 		eq(a, 0, "corner clear")
 	end
-	local k = 256 / 100
+	local k = 128 / 100
 	-- the outer arm: the preview's spiral (not mirrored) passes (37, 33) of its 100 grid; the mirror would pass (63, 33)
 	local r, gr, b, a = pixel(g, math.floor(37 * k), math.floor(33 * k))
 	ok(a > 240 and r > 235 and gr > 235 and b > 235, string.format("white arm at (37,33) (%d,%d,%d,%d)", r, gr, b, a))

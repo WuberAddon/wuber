@@ -767,6 +767,40 @@ test("every Media texture the Lua names exists as Media/<name>.tga, and the TOC 
 	eq(#missing, 0, "missing media: " .. list(missing))
 end)
 
+test("every T.Tex/T.Icon/T.SetIcon name exists in T.ATLAS or as Media/<name>.tga, and every T.ATLAS entry is valid", function()
+	local tokens = readFile(H.ADDONS.Wuber .. "/Theme/Tokens.lua") or ""
+	local atlasBlock = tokens:match("T%.ATLAS%s*=%s*(%b{})")
+	ok(atlasBlock, "T.ATLAS table found in Theme/Tokens.lua")
+	local atlas = assert(loadstring("return " .. atlasBlock))()
+	local missing, badAtlas = {}, {}
+	for k, c in pairs(atlas) do
+		if type(c) ~= "table" or #c ~= 4 or c[1] < 0 or c[2] > 1 or c[3] < 0 or c[4] > 1 or c[1] >= c[2] or c[3] >= c[4] then
+			badAtlas[#badAtlas + 1] = tostring(k)
+		end
+	end
+	eq(#badAtlas, 0, "invalid T.ATLAS coords: " .. list(badAtlas))
+	ok(H.exists(H.ADDONS.Wuber .. "/Media/icons.tga"), "Media/icons.tga exists")
+	for _, file in ipairs((H.tocFiles("Wuber"))) do
+		local t = readFile(H.ADDONS.Wuber .. "/" .. file) or ""
+		for name in t:gmatch('T%.Icon%([^,]+,%s*"([%w_]+)"') do
+			if not atlas[name] and not H.exists(H.ADDONS.Wuber .. "/Media/" .. name .. ".tga") then
+				missing[#missing + 1] = file .. ": T.Icon " .. name
+			end
+		end
+		for name in t:gmatch('T%.Tex%([^,]+,%s*"([%w_]+)"') do
+			if not atlas[name] and not H.exists(H.ADDONS.Wuber .. "/Media/" .. name .. ".tga") then
+				missing[#missing + 1] = file .. ": T.Tex " .. name
+			end
+		end
+		for name in t:gmatch('T%.SetIcon%([^,]+,%s*"([%w_]+)"') do
+			if not atlas[name] and not H.exists(H.ADDONS.Wuber .. "/Media/" .. name .. ".tga") then
+				missing[#missing + 1] = file .. ": T.SetIcon " .. name
+			end
+		end
+	end
+	eq(#missing, 0, "missing icon/tex: " .. list(missing))
+end)
+
 test("TGA files are 32-bit (uncompressed or RLE) with power-of-two sizes", function()
 	local bad, n = {}, 0
 	for _, path in ipairs(H.listFiles(H.ADDONS.Wuber .. "/Media", "tga")) do -- (no ls)

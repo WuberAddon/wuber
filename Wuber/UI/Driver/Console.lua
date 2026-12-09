@@ -351,7 +351,7 @@ end
 
 function D.PaintSideChip(b, m, turn)
 	b.m, b.turn = m, turn ~= nil and m.key == turn
-	b.glyph:SetTexture(T.MEDIA .. (m.role == "lock" and "summon" or "ride"))
+	T.SetIcon(b.glyph, m.role == "lock" and "summon" or "ride")
 	local silent = m.silent == true
 	b.glyph:SetVertexColor(T.RGB(silent and "off" or (m.role == "lock" and "glow" or "white")))
 	b.name:SetText(m.key == W.myKey and W.L["You"] or W.Short(S(m.name) or "?"))

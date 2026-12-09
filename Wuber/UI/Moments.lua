@@ -230,9 +230,9 @@ function UI.ShowNextPop()
 	f.kicker:SetText(p.kicker)
 	f.title:SetText(p.title)
 	f.sub:SetText(p.sub or "")
-	f.tile:SetTexture(T.MEDIA .. (p.tile or "ms_tile_ride"))
+	T.SetIcon(f.tile, p.tile or "ms_tile_ride")
 	if p.icon then
-		f.icon:SetTexture(T.MEDIA .. p.icon)
+		T.SetIcon(f.icon, p.icon)
 		f.icon:Show()
 	else
 		f.icon:Hide()

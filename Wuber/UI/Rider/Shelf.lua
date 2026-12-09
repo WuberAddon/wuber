@@ -172,12 +172,12 @@ local function fillRow(r, it, width)
 	Try(r.tile, "SetDesaturated", false)
 	r.tile:SetVertexColor(1, 1, 1, 1)
 	if it.kind == "milestone" then
-		r.tile:SetTexture(T.MEDIA .. (it.tile or "ms_tile_lock"))
-		r.glyph:SetTexture(T.MEDIA .. (it.icon or "star"))
+		T.SetIcon(r.tile, it.tile or "ms_tile_lock")
+		T.SetIcon(r.glyph, it.icon or "star")
 		r.glyph:Show()
 	else
 		if not (it.kind == "title" and medal(r.tile, it.titleId)) then
-			r.tile:SetTexture(T.MEDIA .. (it.icon or "trophy"))
+			T.SetIcon(r.tile, it.icon or "trophy")
 		end
 		r.glyph:Hide()
 		if not it.earned then

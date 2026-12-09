@@ -53,7 +53,7 @@ test("gold media: *_gold sheets exist, 32-bit, power of two, same size as their 
 end)
 
 test("new media: fold 64x32, dash 32x8, shield 64x64; 32-bit power of two", function()
-	for name, want in pairs({ fold = { 64, 32 }, dash = { 32, 8 }, shield = { 64, 64 } }) do
+	for name, want in pairs({ fold = { 64, 32 }, dash = { 32, 8 } }) do
 		local g = tgaInfo(MEDIA .. "/" .. name .. ".tga")
 		ok(g, name .. ".tga exists")
 		ok(g.kind == 2 or g.kind == 10, name .. " true colour (uncompressed or RLE)")
@@ -63,6 +63,14 @@ test("new media: fold 64x32, dash 32x8, shield 64x64; 32-bit power of two", func
 		eq(g.h, want[2], name .. " height")
 		ok(pow2(g.w) and pow2(g.h), name .. " power of two")
 	end
+	local tokens = assert(io.open(T.dir .. "/../Wuber/Theme/Tokens.lua", "rb")):read("*a")
+	local atlas = assert(loadstring("return " .. assert(tokens:match("T%.ATLAS%s*=%s*(%b{})"))))()
+	local sc = atlas.shield
+	ok(sc, "shield is in T.ATLAS")
+	local ig = tgaInfo(MEDIA .. "/icons.tga")
+	ok(ig and (ig.kind == 2 or ig.kind == 10) and ig.bpp == 32 and ig.full and pow2(ig.w) and pow2(ig.h), "icons.tga is valid 32-bit power of two")
+	eq(math.floor((sc[2] - sc[1]) * ig.w + 0.5), 64, "shield width in atlas")
+	eq(math.floor((sc[4] - sc[3]) * ig.h + 0.5), 64, "shield height in atlas")
 end)
 
 local function textures(c, part)

@@ -7,13 +7,26 @@
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 
+local function isBackTex(g, atlas)
+	local tex = g and g.GetTextureFilePath and g:GetTextureFilePath() or nil
+	if type(tex) ~= "string" then return false end
+	if tex:sub(-4) == "back" then return true end
+	if tex:sub(-5) == "icons" and atlas and atlas.back and g.GetTexCoord then
+		local l, r, t, b = g:GetTexCoord()
+		local c = atlas.back
+		return math.abs(l - c[2]) < 1e-4 and math.abs(r - c[1]) < 1e-4 and math.abs(t - c[3]) < 1e-4 and math.abs(b - c[4]) < 1e-4
+			or (math.abs(l - c[1]) < 1e-4 and math.abs(r - c[2]) < 1e-4 and math.abs(t - c[3]) < 1e-4 and math.abs(b - c[4]) < 1e-4)
+	end
+	return false
+end
+
 local function backButtons(a)
 	local out = {}
+	local atlas = a.W and a.W.Theme and a.W.Theme.ATLAS
 	for _, f in ipairs(a.frames) do
 		local ok1, ot = pcall(f.GetObjectType, f)
 		local g = ok1 and ot == "Button" and rawget(f, "glyph") or nil
-		local tex = g and g.GetTextureFilePath and g:GetTextureFilePath() or nil
-		if type(tex) == "string" and tex:sub(-4) == "back" and H.visible(f) then out[#out + 1] = f end
+		if isBackTex(g, atlas) and H.visible(f) then out[#out + 1] = f end
 	end
 	return out
 end

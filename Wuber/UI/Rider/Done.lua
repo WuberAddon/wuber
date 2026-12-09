@@ -344,7 +344,7 @@ local function buildDone(body)
 		setShown(s.ask, askable)
 		-- the badge: a violet tick for a paid ride, a quiet grey coin for an unpaid end
 		s.circle:SetVertexColor(T.RGB(unpaid and "card" or "accent"))
-		s.mark:SetTexture(T.MEDIA .. (unpaid and "coin" or "check"))
+		T.SetIcon(s.mark, unpaid and "coin" or "check")
 		s.mark:SetVertexColor(T.RGB(unpaid and "muted" or "ink"))
 		s.mark:SetSize(unpaid and 20 or 18, unpaid and 20 or 18)
 		s.halo:SetShown(not unpaid)
@@ -523,7 +523,7 @@ local function buildSorry(body)
 		if st == "timeout" then
 			s.title:SetText(W.Lf("No answer from %s", who))
 			s.sub:SetText(W.L["Drivers sometimes step away. Try another one."])
-			s.glyph:SetTexture(T.MEDIA .. "ride")
+			T.SetIcon(s.glyph, "ride")
 		elseif st == "cancelled" then
 			s.title:SetText(W.L["Ride cancelled"])
 			-- (AUD-190) a fare paid by trade can be asked back: "Nothing to pay" would be wrong beside that button
@@ -532,15 +532,15 @@ local function buildSorry(body)
 			else
 				s.sub:SetText(W.L["Nothing to pay. Pick another driver when you're ready."])
 			end
-			s.glyph:SetTexture(T.MEDIA .. "close")
+			T.SetIcon(s.glyph, "close")
 		elseif st == "failed" then
 			s.title:SetText(W.L["This ride didn't work out"])
 			s.sub:SetText(W.L["Something went wrong along the way. Try another driver."])
-			s.glyph:SetTexture(T.MEDIA .. "close")
+			T.SetIcon(s.glyph, "close")
 		else
 			s.title:SetText(W.Lf("%s can't take this one", who))
 			s.sub:SetText(REASON_TEXT[rv and rv.reason or ""] or W.L["They can't take your ride right now."])
-			s.glyph:SetTexture(T.MEDIA .. "close")
+			T.SetIcon(s.glyph, "close")
 		end
 		local askable = UI.RaincheckAskable(rv)
 		setShown(s.ask, askable)
