@@ -228,3 +228,184 @@ test("ui.rider.place_page: W.Booking.ON = false keeps single-driver Confirm and 
 	eq(fscr.left:GetText(), "40 s", "single-driver Finding timer stays 40 s")
 	T.clean(w)
 end)
+
+-- Fix Round 1 proof tests (findings 1-6)
+
+test("ui.rider.place_page: [proof 1] unfolded Mod.sideUpdate keeps place routeDest on UI.Show('place')", function()
+	local w = T.newWorld()
+	local r = T.rider(w, T.TESTCHAR, { screenW = 1920, screenH = 1080 })
+	local W = r.W
+	W.Booking.ON = true
+	makeDriver(w, ANA, "Booty Bay", 10000)
+	T.settle(w)
+
+	W.db.pos = { "TOPLEFT", "TOPLEFT", 200, -60 }
+	W.UI.Toggle(true)
+	if W.UI.state.splashing then W.UI.EndSplash() end
+	W.UI.state.coaching = false
+	W.UI.state.splashed = true
+	W.UI.Show("confirm", W.Key(ANA))
+	W.UI.RefreshNow()
+	W.UI.Fold.Fits = function() return true end
+	if not W.UI.Fold.IsUnfolded() then W.UI.Fold.Toggle(); w:advance(3) end
+	ok(W.UI.Fold.IsUnfolded(), "window is unfolded")
+
+	W.UI.Show("place", "Booty Bay")
+	W.UI.RefreshNow()
+	local scr = W.UI.state.screens.confirm
+	eq(scr.map.routeDest, "Booty Bay", "sideUpdate keeps routeDest as Booty Bay in place mode")
+	eq(W.Mod("UI.Rider.Confirm").side.dest, "Booty Bay", "side.dest is Booty Bay in place mode")
+	W.Booking.ON = false
+	T.clean(w)
+end)
+
+test("ui.rider.place_page: [proof 2] single-driver Confirm wins over armed UIParent button in overlayTarget('request')", function()
+	local w = T.newWorld()
+	local r = T.rider(w)
+	local W = r.W
+	W.Booking.ON = true
+	makeDriver(w, ANA, "Booty Bay", 10000)
+	makeDriver(w, BEA, "Ratchet", 10000)
+	T.settle(w)
+
+	local ext = r.env.CreateFrame("Button", "TestPlaceBtn2", r.env.UIParent)
+	ext:SetSize(140, 36)
+	ext:SetPoint("CENTER", r.env.UIParent, "CENTER", 0, 0)
+	ext:Show()
+	W.db.pos = { "TOPLEFT", "TOPLEFT", 200, -60 }
+	W.UI.Show("home")
+	if W.UI.state.splashing then W.UI.EndSplash() end
+	W.UI.ArmPlaceRequest(ext, "Booty Bay")
+
+	local beaKey = W.Key(BEA)
+	W.UI.Show("confirm", beaKey)
+	W.UI.RefreshNow()
+	W.UI.state.animUntil = 0
+	W.UI.SyncSecure()
+	local scr = W.UI.state.screens.confirm
+	eq(r.env.WuberRequestButton.pill, scr.request, "WuberRequestButton sits on Confirm's request pill, not armed UIParent button")
+	clickGlobal(r, "WuberRequestButton")
+	eq(W.Booking.State().active, false, "single-driver Confirm click did not start Booking")
+	ok(W.ride ~= nil and W.ride.driverKey == beaKey, "single-driver Confirm click requested BEA")
+	W.Booking.ON = false
+	T.clean(w)
+end)
+
+test("ui.rider.place_page: [proof 3] blocked armed UIParent button outside Confirm toasts placeBlock reason, not offline driver", function()
+	local w = T.newWorld()
+	local r = T.rider(w)
+	local W = r.W
+	W.Booking.ON = true
+	local d1 = makeDriver(w, ANA, "Booty Bay", 10000)
+	T.settle(w)
+
+	local ext = r.env.CreateFrame("Button", "TestPlaceBtn3", r.env.UIParent)
+	ext:SetSize(140, 36)
+	ext:SetPoint("CENTER", r.env.UIParent, "CENTER", 0, 0)
+	ext:Show()
+	W.db.pos = { "TOPLEFT", "TOPLEFT", 200, -60 }
+	W.UI.Show("home")
+	if W.UI.state.splashing then W.UI.EndSplash() end
+	W.UI.Toggle(false)
+	W.UI.ArmPlaceRequest(ext, "Booty Bay")
+	eq(r.env.WuberRequestButton.pill, ext, "WuberRequestButton sits on armed UIParent button")
+
+	-- Raise driver price over limit so placeBlock("Booty Bay") == "nobody"
+	d1.W.Drive.SetPrice(200000)
+	w:advance(6)
+	T.settle(w)
+
+	local lastToast
+	local origToast = W.UI.Toast
+	W.UI.Toast = function(msg, ...) lastToast = msg; return origToast(msg, ...) end
+	clickGlobal(r, "WuberRequestButton")
+	W.UI.Toast = origToast
+	eq(lastToast, W.L["No open driver under your price limit"], "blocked armed button toasts placeBlock reason, not offline driver")
+	W.Booking.ON = false
+	T.clean(w)
+end)
+
+test("ui.rider.place_page: [proof 4] placeBlock uses W.SamePlace and skips hidden drivers", function()
+	local w = T.newWorld()
+	local r = T.rider(w)
+	local W = r.W
+	W.Booking.ON = true
+	-- Driver at "Stormwind" while place is alias "sw"; rider in a group not with driver
+	local d1 = makeDriver(w, ANA, "Stormwind", 10000)
+	T.settle(w)
+	local other = w:addClient("OtherGuy", { spot = "Orgrimmar" })
+	w:group({ W.myName, "OtherGuy" })
+
+	W.UI.Show("place", "sw")
+	if W.UI.state.splashing then W.UI.EndSplash() end
+	W.UI.RefreshNow()
+	local scr = W.UI.state.screens.confirm
+	ok((scr.warn:GetText() or ""):find("group", 1, true) ~= nil, "placeBlock matches Stormwind alias 'sw' and returns group warning")
+
+	-- Hide ANA: hidden driver must NOT trigger group warning
+	W.HideDriver(W.Key(ANA), true)
+	W.UI.RefreshNow()
+	ok(not (scr.warn:GetText() or ""):find("group", 1, true), "hidden driver does not trigger group warning")
+	W.HideDriver(W.Key(ANA), false)
+	W.Booking.ON = false
+	T.clean(w)
+end)
+
+test("ui.rider.place_page: [proof 5] Finding screen group warning does not overlap wrapped multi-driver sub text", function()
+	local w = T.newWorld()
+	local r = T.rider(w)
+	local W = r.W
+	W.Booking.ON = true
+	makeDriver(w, "Alexandrina", "Booty Bay", 10000)
+	makeDriver(w, "Bartholome", "Booty Bay", 20000)
+	makeDriver(w, "Chrysanthe", "Booty Bay", 30000)
+	makeDriver(w, "Demetriusx", "Booty Bay", 40000)
+	T.settle(w)
+	W.UI.Show("place", "Booty Bay")
+	if W.UI.state.splashing then W.UI.EndSplash() end
+	W.Booking.Start("Booty Bay", 100000)
+	local other = w:addClient("OtherGuy", { spot = "Orgrimmar" })
+	w:group({ W.myName, "OtherGuy" })
+	-- Long localized text so 3 drivers wrap s.sub to 4 lines
+	local origAsk = W.L["Asking %s · no answer"]
+	W.L["Asking %s · no answer"] = "Frage %s · leider keine Antwort erhalten im Moment (Zeit abgelaufen, naechster Fahrer wird gefragt)"
+	-- Advance past 2 drivers so findingLines wraps to 3+ lines
+	w:advance(21)
+	w:advance(21)
+	W.UI.RefreshNow()
+	W.L["Asking %s · no answer"] = origAsk
+	local fscr = W.UI.state.screens.finding
+	ok(fscr.group:IsShown(), "group warning is shown on Finding")
+	ok(fscr.group:GetTop() < fscr.left:GetBottom(), "group warning sits below s.left (top=" .. tostring(fscr.group:GetTop()) .. ", leftBottom=" .. tostring(fscr.left:GetBottom()) .. ")")
+	W.Booking.Cancel()
+	W.Booking.ON = false
+	T.clean(w)
+end)
+
+test("ui.rider.place_page: [proof 6] Finding frameTick does not call W.Mod('Net.Base') or W.Booking.State() per frame", function()
+	local w = T.newWorld()
+	local r = T.rider(w)
+	local W = r.W
+	W.Booking.ON = true
+	makeDriver(w, ANA, "Booty Bay", 10000)
+	T.settle(w)
+
+	W.UI.Show("place", "Booty Bay")
+	if W.UI.state.splashing then W.UI.EndSplash() end
+	W.Booking.Start("Booty Bay", 100000)
+	W.UI.RefreshNow()
+	local fscr = W.UI.state.screens.finding
+
+	local modCalls, stateCalls = 0, 0
+	local origMod, origState = W.Mod, W.Booking.State
+	W.Mod = function(...) modCalls = modCalls + 1; return origMod(...) end
+	W.Booking.State = function(...) stateCalls = stateCalls + 1; return origState(...) end
+	for _ = 1, 5 do fscr.frameTick() end
+	W.Mod, W.Booking.State = origMod, origState
+
+	eq(modCalls, 0, "frameTick makes 0 W.Mod calls")
+	eq(stateCalls, 0, "frameTick makes 0 W.Booking.State calls")
+	W.Booking.Cancel()
+	W.Booking.ON = false
+	T.clean(w)
+end)

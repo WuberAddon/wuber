@@ -49,7 +49,6 @@ local BLOCK_TEXT = SecureMod.BLOCK_TEXT
 local doCancel = SecureMod.doCancel
 local placeBlock = SecureMod.placeBlock
 local placeMaxCopper = SecureMod.placeMaxCopper
-local placePlan = SecureMod.placePlan
 local requestBlock = SecureMod.requestBlock
 local requestMacro = SecureMod.requestMacro
 local buildMapPanel = HomeMapMod.buildMapPanel
@@ -555,24 +554,18 @@ local function buildConfirm(body)
 		T.ShowPioneer(card, "pioneer", nil, 16, card.row, true)
 		card.avatar:SetVertexColor(T.RGB("accent"))
 		row:SetHeight(70)
-		row:Show()
+		setShown(row, true)
 		for _, h in ipairs({ s.dial, s.dialSimple, s.saved, s.pvp, s.rc }) do h:Hide() end
 		if Mod.side and Mod.side.about then Mod.side.about:Hide() end
 		s.route:SetMaxWidth(s.wide and (INNER - 46) or INNER)
-		if atDest then
-			s.route:Hide()
-		else
-			s.route:Show()
-			s.route:Update(place)
-		end
+		setShown(s.route, not atDest)
+		if not atDest then s.route:Update(place) end
 		local showPay = (why ~= "nobody" and why ~= "here")
 		local blocks = { { frame = row, h = 70 } }
+		setShown(pay, showPay)
 		if showPay then
 			s.note:SetText(W.L["Pay by trade after you arrive"])
-			pay:Show()
 			blocks[#blocks + 1] = { frame = pay, h = 40 }
-		else
-			pay:Hide()
 		end
 		s.leave:Hide()
 		s.limitLink:Hide()
@@ -623,7 +616,7 @@ local function buildConfirm(body)
 			return
 		end
 		s.limitLink:Hide()
-		card.heart:Show()
+		setShown(card.heart, true)
 		card.headline:SetWidth(INNER - 92)
 		local d = UI.Driver(ui.confirmKey)
 		if d then s.last = d end
@@ -973,6 +966,8 @@ local function buildFinding(body)
 	s.left = T.Text(f, "caption", "muted", "CENTER", "regular")
 	s.left:SetPoint("TOP", track, "BOTTOM", 0, -4)
 	leaveRow(s, f, -424)
+	s.group:ClearAllPoints()
+	s.group:SetPoint("TOP", s.left, "BOTTOM", 0, -10)
 
 	s.lateInvite = T.Text(f, "sub", "gold", "CENTER", "medium")
 	s.lateInvite:SetWidth(INNER)
@@ -1034,6 +1029,14 @@ local function buildFinding(body)
 		local rv = rideView()
 		local who = rv and rv.short or W.L["the driver"]
 		local bs = (type(W.Booking) == "table" and W.Booking.ON and type(W.Booking.State) == "function") and call(W.Booking.State) or nil
+		s.bookActive = (bs and bs.active) and true or false
+		if s.bookActive then
+			local NetBase = W.Mod and W.Mod("Net.Base")
+			local NETK = NetBase and NetBase.NETK
+			s.bookLimit = (NETK and N(NETK.BOOK_STEP)) or 20
+		else
+			s.bookLimit = nil
+		end
 		if bs and bs.active then
 			local lines = findingLines(bs)
 			s.sub:SetText(lines ~= "" and lines or W.Lf("Waiting for %s to accept...", who))
@@ -1066,12 +1069,9 @@ local function buildFinding(body)
 	function s.frameTick()
 		local rv = rideView()
 		local at = rv and rv.at
-		local NetBase = W.Mod and W.Mod("Net.Base")
-		local NETK = NetBase and NetBase.NETK
-		local bs = (type(W.Booking) == "table" and W.Booking.ON and type(W.Booking.State) == "function") and call(W.Booking.State) or nil
 		local limit
-		if bs and bs.active then
-			limit = (NETK and N(NETK.BOOK_STEP)) or 20
+		if s.bookActive then
+			limit = s.bookLimit or 20
 		else
 			-- (FAB-08) a request that goes by whisper waits 120 s (Net.Rides), so the bar runs over that, not 40
 			limit = (rv and rv.raw and rv.raw.noAddon) and 120 or REQUEST_TIMEOUT
@@ -1372,16 +1372,20 @@ end
 function Mod.sideUpdate()
 	local s = side.conf
 	if not (s and s.wide and side.holder) then return end
-	local d, dest
+	local d, dest, atDest
 	if ui.screen == "finding" then
 		local rv = rideView()
 		d = rv and UI.Driver(rv.driverKey) or nil
 		dest = rv and rv.dest or nil
+		atDest = d and dest and requestBlock(d.key) == "here"
+	elseif ui.placeName and not ui.confirmKey then
+		dest = ui.placeName
+		atDest = dest and placeBlock(dest) == "here"
 	else
 		d = UI.Driver(ui.confirmKey) or s.last
 		dest = d and d.dest or nil
+		atDest = d and dest and requestBlock(d.key) == "here"
 	end
-	local atDest = d and dest and requestBlock(d.key) == "here"
 	s.map.routeDest = (not atDest) and dest or nil
 	if s.map:IsVisible() then updateMap(s.map, UI.Drivers()) end
 	-- (round 12, item 9) World first, else the rider's last pick on Here/World (WorldMap.Wanted)

@@ -2227,4 +2227,7 @@ return {
 	{ id = "-- <Button> @Build.lua", screen = "wizard_summoner" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "! <Button> @Toasts.lua", screen = "settings_sending" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Leave group <Button> @Confirm.lua", screen = "finding_booking" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Secure.lua <Button> @Secure.lua", screen = "confirm_place" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Secure.lua <Button> @Secure.lua", screen = "confirm_place_one" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Secure.lua <Button> @Secure.lua", screen = "finding_booking" }, -- added by tools/update-gates.sh: probe it, then remove this line
 }

@@ -84,6 +84,11 @@ local function placePlan(place)
 	return call(W.Booking.Plan, place, placeMaxCopper())
 end
 
+local function samePlace(a, b)
+	if type(W.SamePlace) == "function" then return call(W.SamePlace, a, b) == true end
+	return a == b
+end
+
 local function placeBlock(place)
 	place = S(place)
 	if not place then return "gone" end
@@ -95,8 +100,10 @@ local function placeBlock(place)
 	if not (plan and plan.drivers and #plan.drivers > 0) then
 		if inGroup() and type(W.drivers) == "table" then
 			local maxC = placeMaxCopper()
+			local me = myKey()
 			for _, d in pairs(W.drivers) do
-				if type(d) == "table" and d.dest == place and d.state == "open" and (N(d.price) or 0) <= maxC and not inGroupWith(d.key) then
+				if type(d) == "table" and d.key ~= me and not (type(W.IsHidden) == "function" and call(W.IsHidden, d.key))
+					and samePlace(d.dest, place) and d.state == "open" and (N(d.price) or 0) <= maxC and not inGroupWith(d.key) then
 					return "group", plan
 				end
 			end
@@ -228,14 +235,22 @@ local function armedPlaceTarget()
 	return ap.button, ap.place
 end
 
-local function activePlaceTarget()
+local function confirmActive()
 	local win = ui.win
-	if win and win:IsShown() and ui.tab == "Ride" and ui.screen == "confirm" and ui.placeName and not ui.confirmKey
-		and not (ui.moving or ui.splashing or ui.settingsOpen or ui.closing or now() < ui.animUntil) then
-		if not placeBlock(ui.placeName) then
-			local scr = ui.screens and ui.screens.confirm
-			if scr and scr.request then return scr.request, ui.placeName end
+	return win and win:IsShown() and ui.tab == "Ride" and ui.screen == "confirm"
+		and not (ui.moving or ui.splashing or ui.settingsOpen or ui.closing or now() < ui.animUntil)
+end
+
+local function activePlaceTarget()
+	if confirmActive() then
+		if ui.placeName and not ui.confirmKey then
+			if not placeBlock(ui.placeName) then
+				local scr = ui.screens and ui.screens.confirm
+				if scr and scr.request then return scr.request, ui.placeName end
+			end
+			return nil
 		end
+		if ui.confirmKey then return nil end
 	end
 	return armedPlaceTarget()
 end
@@ -622,7 +637,15 @@ local function buildSecure()
 				combatRequest(self)
 			end
 		else
-			local why = ui.placeName and placeBlock(ui.placeName) or requestBlock(ui.confirmKey)
+			local ap = ui.armedPlace
+			local why
+			if ap and self.pill == ap.button and ap.place then
+				why = placeBlock(ap.place)
+			elseif ui.placeName and not ui.confirmKey then
+				why = placeBlock(ui.placeName)
+			else
+				why = requestBlock(ui.confirmKey)
+			end
 			UI.Toast(BLOCK_TEXT[why or ""] or W.L["Couldn't send the request"], "warn")
 		end
 	end)
