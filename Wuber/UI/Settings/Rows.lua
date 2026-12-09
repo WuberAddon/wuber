@@ -82,7 +82,7 @@ local KEYWORDS = W.LWords(function() return {
 	[W.L["My time is worth"]] = W.L["value gold hour price fare cost money worth"],
 	[W.L["Auto-accept my driver's invite"]] = W.L["invite group party join accept"],
 	[W.L["Leave the driver's group after I pay"]] = W.L["group party leave quit"],
-	[W.L["Show sellers heard in chat (preview)"]] = W.L["heard chat sellers selling summon trade public warlock list whisper"],
+	[W.L["Show sellers heard in chat"]] = W.L["heard chat sellers selling summon trade public warlock list whisper"],
 	[W.L["Share drivers with my guild and group"]] = W.L["share guild group party raid drivers hidden messages ask friends"], -- (a Row's search words: never drawn)
 	[W.L["Flight offers"]] = W.L["flight master tip flying flight path bird skip gryphon wyvern taxi"],
 	[W.L["Favourite drivers online"]] = W.L["favourite favorite favourites heart online driving starts note toast alert notify ride"], -- 2.6.0
@@ -1608,8 +1608,8 @@ local function buildRiding8(c, y)
 		W.L["On your first login after Monday 00:00, shows a card with your last week: rides, time saved, top driver and medals, and for drivers summons, riders served and title progress. Never in combat or in an instance. Nothing is sent. Off: no card; Show my week on the Trips tab still works."],
 		function() return db().weeklyRecap ~= false end, function(on) set("weeklyRecap", on and true or false) end)
 	y = buildNotesSwitch(c, y)
-	-- (Heard in chat, off by default) sellers heard in public chat, listed for a few minutes: never drivers
-	y = toggleRow(c, y, "heardSellers", W.L["Show sellers heard in chat (preview)"], W.L["List players who offer a summon in public chat. They are not Wuber drivers."],
+	-- (Heard in chat, on by default when no Wuber driver is open) sellers heard in public chat, listed for a few minutes: never drivers
+	y = toggleRow(c, y, "heardSellers", W.L["Show sellers heard in chat"], W.L["List players who offer a summon in public chat. They are not Wuber drivers."],
 		W.L["Lists players who offer a summon in public chat you can already see, even if they don't use Wuber. They are not Wuber drivers and Wuber can't check them. Nothing about them is saved or sent. A row lasts 5 minutes. Off: nothing is listed."],
 		function() return db().heardSellers == true end, function(on) set("heardSellers", on and true or false) end)
 	y = Mod.eatsRow(c, y)

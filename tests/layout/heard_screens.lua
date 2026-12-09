@@ -47,8 +47,8 @@ function X.install(L, W)
 		L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = e
 		added[#added + 1] = id
 	end
-	scene("home_heard", "home", "Rider home: the Heard in chat block under the drivers, eight rows", 8)
-	scene("home_heard_few", "home", "Rider home: the Heard in chat block under the drivers, two rows", 2)
+	scene("home_heard", "home_empty", "Rider home, nobody online: the Heard in chat block above the empty state, eight rows", 8)
+	scene("home_heard_few", "home_empty", "Rider home, nobody online: the Heard in chat block above the empty state, two rows", 2)
 	scene("home_heard_empty", "home_empty", "Rider home, nobody online: the Heard in chat block above the empty state", 2)
 	return added
 end

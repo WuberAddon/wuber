@@ -1579,8 +1579,8 @@ end
 do
 	local PLACES = { "Blackrock Depths", "Stratholme", "Thunder Bluff", "Undercity", "Orgrimmar", "Booty Bay", "Gadgetzan", "Ratchet" }
 	for _, v in ipairs({
-		{ "home_heard", "home", "Rider home: the Heard in chat block under the drivers, eight rows", 8 },
-		{ "home_heard_few", "home", "Rider home: the Heard in chat block under the drivers, two rows", 2 },
+		{ "home_heard", "home_empty", "Rider home, nobody online: the Heard in chat block above the empty state, eight rows", 8 },
+		{ "home_heard_few", "home_empty", "Rider home, nobody online: the Heard in chat block above the empty state, two rows", 2 },
 		{ "home_heard_empty", "home_empty", "Rider home, nobody online: the Heard in chat block above the empty state", 2 },
 	}) do
 		local id, base, n = v[1], v[2], v[4]
