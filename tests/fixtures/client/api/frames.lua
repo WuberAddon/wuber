@@ -163,5 +163,5 @@ return {
 	{ name = "StaticPopup_FindVisible", calls = 5, first = "Wuber/Net/Transport.lua:657", fake = "Returns the visible static popup dialog frame for which, or nil.", evidence = "guess", source = "tests/surface/apisurface.lua (S.blizz, no doc flags)", build = nil, game = "lab-ui-panel" },
 	{ name = "StaticPopup_Hide", calls = 2, first = "Wuber/Net/Transport.lua:661", fake = "Hides the named static popup dialog if visible and returns nil.", evidence = "guess", source = "tests/surface/apisurface.lua (S.blizz, no doc flags)", build = nil, game = "lab-ui-panel" },
 	{ name = "StaticPopup_Show", calls = 1, first = "Wuber/Drive/Core.lua:319", fake = "Shows the named static popup dialog and returns the dialog frame or nil.", evidence = "guess", source = "tests/surface/apisurface.lua (S.blizz, no doc flags)", build = nil, game = "lab-ui-panel" },
-	{ name = ":GetItem", calls = 1, first = "Wuber/FX/Nameplates.lua:515", fake = "not modelled: returns nil on GameTooltip unless stubbed in a test.", evidence = "guess", source = "lab/WuberLab/GameFacts6.lua:760 (HEARTH probe)", build = nil, game = "lab-hearth" },
+	{ name = ":GetItem", calls = 1, first = "Wuber/FX/Nameplates.lua:515", fake = "not modelled: returns nil on GameTooltip unless stubbed in a test.", evidence = "one-real-case", source = "tests/fx/hearthstone_tip_test.lua:20", build = "1.60.1 (71346)" },
 }
