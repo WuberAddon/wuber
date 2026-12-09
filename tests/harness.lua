@@ -6479,6 +6479,14 @@ function World:addClient(name, opts)
 		if client.secrets.GetBindLocation then return SECRET end
 		return p.bindLocation
 	end
+	env.GetItemCooldown = function(id)
+		if client.secrets.GetItemCooldown then return SECRET, SECRET, 1 end
+		local cds = p.itemCooldowns
+		local cd = type(cds) == "table" and cds[id] or nil
+		if cd == "secret" then return SECRET, SECRET, 1 end
+		if type(cd) == "table" then return cd.start or 0, cd.duration or 0, cd.enable ~= nil and cd.enable or 1 end
+		return 0, 0, 1
+	end
 	env.C_QuestLog = {
 		GetNumQuestLogEntries = function()
 			if client.secrets.C_QuestLog then return SECRET, SECRET end
@@ -7255,16 +7263,6 @@ function World:addClient(name, opts)
 		end,
 	})
 	rawset(env, "_G", env)
-	-- Set directly on env (not api) so tests that clear m.env.GetItemCooldown = nil
-	-- (e.g. scroll_hop_wire_test) do not fall back to api via __index / api.rawget.
-	rawset(env, "GetItemCooldown", function(id)
-		if client.secrets.GetItemCooldown then return SECRET, SECRET, 1 end
-		local cds = p.itemCooldowns
-		local cd = type(cds) == "table" and cds[id] or nil
-		if cd == "secret" then return SECRET, SECRET, 1 end
-		if type(cd) == "table" then return cd.start or 0, cd.duration or 0, cd.enable ~= nil and cd.enable or 1 end
-		return 0, 0, 1
-	end)
 	-- In the game the API lives in _G itself, so rawget(_G, "AcceptGroup") finds it; here it
 	-- sits behind env's __index, so rawget on the global table looks there too.
 	api.rawget = function(t, k)
@@ -7278,7 +7276,6 @@ function World:addClient(name, opts)
 	for k, v in pairs(api) do if isWidget(v) then api[k] = v end end
 	client.before = {}
 	for k in pairs(api) do client.before[k] = true end
-	client.before.GetItemCooldown = true
 	-- lockEngine: a stand-in for Ritual Rides 1.4.1's global, so Wuber 2.0's engine stays locked
 	-- off and Net's own driver mode can be tested on its own
 	if opts.lockEngine then rawset(env, "RitualRides", { VERSION = "1.4.1" }) client.lockEngine = true end
