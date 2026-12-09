@@ -3,10 +3,10 @@
 --   on GUILD, and on RAID or PARTY when strangers are in the group, so Wuber players who never meet on the channel
 --   still learn each other's drivers. Sending only; hearing is in Net.Inbox (W.db.groupShare).
 -- API: NETK.{GROUP_FIRST,GROUP_EVERY,GROUP_JITTER,GROUP_K_EVERY,GROUP_SOON,GROUP_SOON_GAP}, Mod.tick
--- Internals: guildAt, groupAt (when the next slot is due), kAt (the last K per route), strangers, sendOn
+-- Internals: guildAt, groupAt (when the next slot is due), kAt (the last K per route), lastGuildSoon, lastGuildSend, strangers, sendOn
 -- Uses: Net.Base, Net.Transport, Net.Beacons, Net.Discovery
 -- Later: Drive.Team (DR.GroupChannel: Team's own pick of RAID or PARTY), Drive.Core (DR.IsCrewKey)
--- Events: listens On GROUP_ROSTER_UPDATE, login; fires (none)
+-- Events: listens On GROUP_ROSTER_UPDATE, Listen SETTINGS, login; fires (none)
 -- Standalone: no
 -- Test: tests/net/grouproute_test.lua
 -- From: new in 2.6.0
@@ -47,6 +47,8 @@ NETK.GROUP_SOON_GAP = 120  -- ... at most once per this many seconds
 local FIRST_SPREAD = 30
 local guildAt, groupAt = nil, nil     -- when each route's next slot is due (nil until login)
 local loginAt, lastSoon, lastGroupSend = nil, nil, nil
+local lastGuildSoon, lastGuildSend = nil, nil
+local openKPending = false
 local kAt = {}                        -- route ("GUILD" or "GROUP") -> when our last K went there
 
 local function ready()
@@ -93,17 +95,27 @@ end
 local function sendOn(chan, route)
 	local t = now()
 	local last = kAt[route]
-	if not last or t - last >= NETK.GROUP_K_EVERY then
-		local names = DiscoveryMod.gossipNames(nil)
+	local forceK = route == "GUILD" and openKPending and BeaconsMod.beaconFor(nil) ~= nil
+	if not last or t - last >= NETK.GROUP_K_EVERY or forceK then
+		local names = {}
+		if BeaconsMod.beaconFor(nil) ~= nil then
+			local meName = DiscoveryMod.goodName(W.UnitName("player"))
+			if meName then names[1] = meName end
+		end
+		for _, n in ipairs(DiscoveryMod.gossipNames(nil)) do
+			if not (names[1] and n:find(":", 1, true)) then names[#names + 1] = n end
+		end
 		if names[1] and not names[1]:find(":", 1, true) then -- (a name with ":minutes" was seen, not heard just now)
 			while #names > 0 and #W.Encode("K", unpack(names)) > 250 do table.remove(names) end
 			if #names > 0 and W.SendRoute(chan, "K", unpack(names)) then
 				kAt[route] = t
+				if route == "GUILD" then openKPending = false end
 				return true
 			end
 			return false
 		end
 	end
+	if route == "GUILD" then openKPending = false end
 	return W.SendRoute(chan, "Q", BeaconsMod.chanFlag())
 end
 
@@ -119,7 +131,7 @@ function Mod.tick()
 	if not (dueGuild or dueGroup) or not ready() then return end
 	-- (a send the outbox refused, or the test addon's photo tour held, is not tried again every second: the slot is spent)
 	if dueGuild and inGuild() then
-		sendOn("GUILD", "GUILD")
+		if sendOn("GUILD", "GUILD") then lastGuildSend = t end
 		guildAt = nextSlot()
 	end
 	if dueGroup then
@@ -142,6 +154,20 @@ W.On("GROUP_ROSTER_UPDATE", function()
 	lastSoon = t
 	local soon = math.max(t + NETK.GROUP_SOON, loginAt + NETK.GROUP_FIRST)
 	if groupAt > soon or groupAt < t then groupAt = soon end
+end)
+
+-- Opening a driver shift while in a guild brings the next guild slot forward to GROUP_SOON seconds from now.
+W.Listen("SETTINGS", function(key)
+	if key ~= "drive" or not guildAt or not loginAt then return end
+	local t = now()
+	if lastGuildSoon and t - lastGuildSoon < NETK.GROUP_SOON_GAP then return end
+	if lastGuildSend and t - lastGuildSend < NETK.GROUP_SOON_GAP then return end
+	local driving = BeaconsMod.beaconFor(nil) ~= nil or (type(W.Char) == "function" and W.Char().drive == true)
+	if not (driving and inGuild()) then return end
+	lastGuildSoon = t
+	openKPending = true
+	local soon = math.max(t + NETK.GROUP_SOON, loginAt + NETK.GROUP_FIRST)
+	if guildAt > soon or guildAt < t then guildAt = soon end
 end)
 
 W.OnLogin(function()

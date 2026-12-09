@@ -89,7 +89,8 @@ test("helper list: 300 drivers -> 8 newest asked first, <= 40 in pool, walks pas
 	eq(#kd2, 40, "KnownDrivers refills to 40 from remaining list")
 	eq(kd2[1].key, "hdrvaeb lock", "41st driver (041 -> aeb) moved into pool slot 1")
 
-	-- Advance past Q_CAP window (70s) and run Round 2: asks #41..#48
+	-- Advance past Q_CAP window (70s) and run Round 2: asks #41..#48 (channel is working, no silent-channel round)
+	c.W.fallback.chanOthersAt = tNow
 	w:advance(75)
 	local asked2 = c.W.WhisperRound("full")
 	eq(asked2, 8, "second round asks next 8 drivers")

@@ -144,6 +144,7 @@ local function photoClient(w, name, class)
 	W.db.favs["real driver"] = true
 	W.db.tipPct = 10
 	if W.Drive and W.Drive.db then W.Drive.db.photoProbe = "kept" end
+	if W.net then W.net.rejoined = true end -- (no silent-channel rejoin ticks during/between photo tours)
 	return c
 end
 

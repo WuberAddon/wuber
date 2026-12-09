@@ -6,7 +6,7 @@
 --   W.Prominence, CX.ping, W.Ping, W.provider, W.engine, W.DriverImpl, W.SetEngine,
 --   W.SetLocalDriver, W.Provider, W.DriverBeacon, W.BeaconFor, W.PriceOk, W.RealmHere,
 --   W.CleanRealm, CX.isolated, CX.beacon, CX.found, W.SendBeacon, W.RiderBooked,
---   W.SetDriving, NETK.{RIDER_KEEP,PUSH_MAX,REPLY_QUIET,REPLY_CAP,STAGGER_MAX,BOOKED_FOR}
+--   W.SetDriving, NETK.{RIDER_KEEP,PUSH_MAX,REPLY_QUIET,REPLY_CAP,STAGGER_MAX,BOOKED_FOR,DRIVER_TTL_WHISPER}
 -- Internals: beaconFor, chanFlag, dangerLevel, heardBeacon, heardPing, heardWhisperPing, impl, tickBeacon,
 --   tickPass (the passphrase flag to whisper riders riding with us), whisperBeacon; hook slots noteOnline (set by Net.Favourites), noteDirectory (Net.Discovery),
 --   noteWire (our D field 23, the driver's note) and noteHeard (field 23 of a heard D), both set by Net.DriverList; noteFull (set here: the note was left out, D too long),
@@ -36,18 +36,24 @@ local plain, str, num = W.Plain, W.Str, W.Num
 
 W.hiddenDrivers = W.hiddenDrivers or {} -- beacons of hidden drivers (shown again at once if unhidden)
 
--- Drops drivers not heard from for 150 s. Fires "DRIVERS" if any went.
+NETK.DRIVER_TTL_WHISPER = 360 -- whisper/guild/group drivers stay listed past one closed-window round (300 s) plus jitter
+
+local function driverTTL(d)
+	return (d and d.via ~= nil and d.via ~= "CHANNEL") and NETK.DRIVER_TTL_WHISPER or NETK.DRIVER_TTL
+end
+
+-- Drops drivers not heard from for 150 s (360 s when last heard by whisper). Fires "DRIVERS" if any went.
 function W.ExpireDrivers()
 	local t, gone = now(), false
 	for key, d in pairs(W.drivers) do
-		if t - (d.heard or 0) > NETK.DRIVER_TTL then
+		if t - (d.heard or 0) > driverTTL(d) then
 			W.drivers[key] = nil
 			if W.FindLog then W.FindLog.Dropped(key) end
 			gone = true
 		end
 	end
 	for key, d in pairs(W.hiddenDrivers) do
-		if t - (d.heard or 0) > NETK.DRIVER_TTL then W.hiddenDrivers[key] = nil end
+		if t - (d.heard or 0) > driverTTL(d) then W.hiddenDrivers[key] = nil end
 	end
 	if gone then W.Fire("DRIVERS") end
 	return gone
@@ -149,7 +155,7 @@ local function heardBeacon(addr, name, key, f, proto, via, viaComm)
 	d.heard = now()
 	local realm = W.CleanRealm(f[15])
 	d.realm = realm ~= "" and realm or nil -- the driver's internal realm (shown only)
-	d.via = (via == "WHISPER") and "WHISPER" or "CHANNEL"
+	d.via = (via == "CHANNEL" or via == nil) and "CHANNEL" or via
 	d.viaComm = (d.via == "CHANNEL" and viaComm) and true or nil -- last heard over the Wuber community
 	if d.via == "WHISPER" then
 		d.whisperAt = d.heard
@@ -286,6 +292,7 @@ local function channelPing()
 	if not netRecent then
 		local emblemOff = W.EmblemFlag and W.EmblemFlag() -- 2.3.2: field 2 "0" (a hidden Pioneer emblem)
 		if emblemOff then W.SendChannel("Q", "", emblemOff) else W.SendChannel("Q") end
+		fb.pingAt = t
 	end
 	if not commRecent then CX.ping(t) end
 	return true
@@ -451,7 +458,8 @@ end
 W.BeaconFor = beaconFor
 
 local beacon = { online = false, sig = nil, at = -1000, nextAt = 0, pending = false }
-local beaconedPrices = {} -- price -> when last beaconed
+local beaconedPrices = {} -- price -> when last beaconed (channel/community: 150 s)
+local whisperPrices = {}  -- price -> when last whispered (whisper/guild/group: 360 s)
 
 local function signature(b) -- position alone is not a change (a queue change is, within the 5 s gap)
 	return table.concat({ b.dest, tostring(b.mapID), b.price, b.service, b.state, b.team, b.seats,
@@ -462,12 +470,15 @@ local function signature(b) -- position alone is not a change (a queue change is
 end
 
 -- Whether a request at `price` is fair: at least our price now, or a price we beaconed in
--- the last 150 s (the rider saw that one).
+-- the last 150 s on the channel (360 s by whisper).
 function W.PriceOk(price, current)
 	price = localInt(price) or 0
 	if price >= (current or 0) then return true end
+	local t = now()
 	local at = beaconedPrices[price]
-	return at ~= nil and now() - at <= NETK.DRIVER_TTL
+	if at ~= nil and t - at <= NETK.DRIVER_TTL then return true end
+	local wat = whisperPrices[price]
+	return wat ~= nil and t - wat <= NETK.DRIVER_TTL_WHISPER
 end
 
 -- Whether we hear anyone else on the channel (sent as D's field 14, for the whisper
@@ -614,7 +625,9 @@ NETK.BOOKED_FOR = 600   -- a rider who booked with us gets no answers or pushes 
 local function whisperBeacon(addr, b)
 	if not b then return false end
 	if not whisperKind(addr, "D", beaconArgs(b)) then return false end
-	beaconedPrices[b.price] = now()
+	local t = now()
+	beaconedPrices[b.price] = t
+	whisperPrices[b.price] = t
 	return true
 end
 
@@ -883,5 +896,5 @@ function W.SetDriving(on)
 end
 
 -- for the Net modules that load after this one (REFACTOR-MAP section 2)
-Mod.beaconFor, Mod.chanFlag, Mod.heardBeacon, Mod.heardPing, Mod.heardWhisperPing, Mod.impl = beaconFor, chanFlag, heardBeacon, heardPing, heardWhisperPing, impl
+Mod.beaconFor, Mod.chanFlag, Mod.driverTTL, Mod.heardBeacon, Mod.heardPing, Mod.heardWhisperPing, Mod.impl = beaconFor, chanFlag, driverTTL, heardBeacon, heardPing, heardWhisperPing, impl
 Mod.tickBeacon, Mod.whisperBeacon = tickBeacon, whisperBeacon
