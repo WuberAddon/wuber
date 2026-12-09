@@ -145,4 +145,11 @@ t('WUBER_SEEDS_NEVER and WUBER_SEEDS_ASK env vars apply when flags are omitted a
     delete process.env.WUBER_SEEDS_ASK;
   }
 });
+t('an entry carrying hours, hoursAt, and hoursFade gives the same output as without', () => {
+  const withoutFile = path.join(tmp, 'no-hours.lua');
+  const withFile = path.join(tmp, 'with-hours.lua');
+  fs.writeFileSync(withoutFile, 'WuberDB = { ["seenDrivers"] = { ["h d"] = { ["name"] = "H D", ["at"] = ' + (NOW - 10) + ', ["ruleset"] = "EU-PvE" } } }');
+  fs.writeFileSync(withFile, 'WuberDB = { ["seenDrivers"] = { ["h d"] = { ["name"] = "H D", ["at"] = ' + (NOW - 10) + ', ["ruleset"] = "EU-PvE", ["hours"] = "000000000000000000005000", ["hoursAt"] = "2025111720", ["hoursFade"] = 20400 } } }');
+  assert.deepStrictEqual(B.collect([withFile], { now: NOW }), B.collect([withoutFile], { now: NOW }));
+});
 console.log(`\n${n} passed, 0 failed`);

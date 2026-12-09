@@ -305,7 +305,7 @@ function W.HelperListInfo()
 end
 
 -- The drivers this client knows and may ask by whisper: the founder's team, favourites,
--- drivers heard in the last 14 days (W.db.seenDrivers, 30 at most) and from the trip
+-- drivers heard in the last 14 days (W.db.seenDrivers, 60 at most; 40 kept here) and from the trip
 -- history (40 in all), then the unconfirmed names from gossip; never ourselves or a hidden
 -- driver. A list of { key, name, addr, founder, fav, seen (time() last heard), trip,
 -- unconfirmed }: founders first, then favourites, then the latest heard.
@@ -415,6 +415,7 @@ function W.KnownDrivers()
 			out[#out + 1] = e
 		end
 	end
+	local stamp, usuallyOn = clock(), W.DriverUsuallyOn
 	table.sort(out, function(a, b)
 		local ra, rb = rank(a), rank(b)
 		if ra ~= rb then return ra < rb end
@@ -430,6 +431,10 @@ function W.KnownDrivers()
 				return (a.seedOrder or 0) < (b.seedOrder or 0)
 			end
 			return a.key < b.key
+		end
+		if (ra == 2 or ra == 3) and usuallyOn then
+			local ua, ub = usuallyOn(a.key, stamp), usuallyOn(b.key, stamp)
+			if ua ~= ub then return ua end
 		end
 		local sa, sb = num(a.seen) or 0, num(b.seen) or 0
 		if sa ~= sb then return sa > sb end
@@ -570,9 +575,14 @@ function W.WhisperRound(scope, force)
 		if isPureSeed(e) then return 7 end
 		return 3
 	end
+	local stamp, usuallyOn = clock(), W.DriverUsuallyOn
 	table.sort(list, function(a, b)
 		local ta, tb = tier(a), tier(b)
 		if ta ~= tb then return ta < tb end
+		if (ta == 1 or ta == 3) and usuallyOn then
+			local ua, ub = usuallyOn(a.key, stamp), usuallyOn(b.key, stamp)
+			if ua ~= ub then return ua end
+		end
 		local qa, qb = fb.qAt[a.key] or -1, fb.qAt[b.key] or -1
 		if qa ~= qb then return qa < qb end
 		return a.order < b.order
@@ -803,6 +813,7 @@ local function heardGossip(key, f, allowSelf, source)
 	for _, e in ipairs(W.KnownDrivers()) do
 		if not e.unconfirmed then known[e.key] = true end
 	end
+	for _, e in ipairs(W.Contacts()) do known[e.key] = true end
 	local added = 0
 	for i = 1, math.min(#f, NETK.GOSSIP_NAMES) do
 		-- "Name Surname:minutes": a driver the peer saw that long ago
@@ -822,6 +833,7 @@ local function heardGossip(key, f, allowSelf, source)
 				end
 			elseif allowSelf and (k == key or not age) and not W.drivers[k] then
 				fb.routeHeard[k] = t
+				if W.FindLog then W.FindLog.Hint(k, source or (W.CREATOR[key] and "directory" or "gossip")) end
 				added = added + 1
 			end
 		end

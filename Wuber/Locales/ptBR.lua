@@ -821,9 +821,6 @@ L["same continent"] = "mesmo continente"
 -- UI/Rider/Confirm.lua
 L["Leave your group from your portrait menu"] = "Saia do seu grupo pelo menu do retrato"
 L["You left your group"] = "Você saiu do seu grupo"
-L["Summon %d sec."] = "Evocação: %d s."
-L["Summon about %d min."] = "Evocação: cerca de %d min."
-L["Fly about %d min."] = "Voo: cerca de %d min."
 L["Against flying"] = "Contra voar"
 L["How long the summon takes compared with flying there."] = "Quanto tempo a evocação leva em comparação com voar até lá."
 L["%s summons you to %s."] = "%s evoca você para %s."
@@ -845,8 +842,6 @@ L["Whispers the driver and sends your request. You pay after you arrive."] = "Su
 L["Whispers: \"%s\""] = "Sussurra: \"%s\""
 L["Back"] = "Voltar"
 L["Back to the list of drivers."] = "Voltar à lista de motoristas."
-L["%s faster"] = "%s mais rápido"
-L["about %s faster"] = "cerca de %s mais rápido"
 L["Summon is %s faster"] = "A evocação é %s mais rápida"
 L["Summon is about %s faster"] = "A evocação é cerca de %s mais rápida"
 L["Saves about %s against the boat from where you stand (the wait for the summon taken off)."] = "Poupa cerca de %s em relação ao barco de onde você está (sem contar a espera pela evocação)."
@@ -1339,7 +1334,7 @@ L["value gold hour price fare cost money worth"] = "valor ouro hora preço tarif
 L["Auto-accept my driver's invite"] = "Aceitar automaticamente o convite do meu motorista"
 L["invite group party join accept"] = "convite grupo aceitar entrar invite party"
 L["group party leave quit"] = "grupo sair deixar largar leave group party quit"
-L["Show sellers heard in chat (preview)"] = "Mostrar vendedores ouvidos no chat (prévia)"
+-- L["Show sellers heard in chat"] = "Show sellers heard in chat"
 L["heard chat sellers selling summon trade public warlock list whisper"] = "ouvido chat vendedores vendendo evocação comércio público bruxo lista sussurro"
 L["Share drivers with my guild and group"] = "Compartilhar motoristas com minha guilda e meu grupo"
 L["share guild group party raid drivers hidden messages ask friends"] = "compartilhar guilda grupo raide motoristas ocultas mensagens perguntar amigos"
@@ -1786,6 +1781,11 @@ L["How Wuber finds drivers: why you might see few or none, and what helps."] = "
 L["Opens a short report to copy. Nothing is sent."] = "Abre um relatório curto para copiar. Nada é enviado."
 
 -- UI/Bird.lua
+-- L["Can't fly to %s? %s summons there · %s."] = "Can't fly to %s? %s summons there · %s."
+-- L["You have not discovered the flight to %s yet. Click to book a summon instead."] = "You have not discovered the flight to %s yet. Click to book a summon instead."
+-- L["Skip the zeppelin? %s summons to %s · %s."] = "Skip the zeppelin? %s summons to %s · %s."
+-- L["Skip the boat? %s summons to %s · %s."] = "Skip the boat? %s summons to %s · %s."
+-- L["You can book a summon to %s instead of waiting."] = "You can book a summon to %s instead of waiting."
 L["Book"] = "Reservar"
 L["Book this summon instead of flying. The flight map stays open."] = "Reserve esta evocação em vez de voar. O mapa de voo continua aberto."
 L["Hide this tip."] = "Ocultar esta dica."
@@ -1815,6 +1815,8 @@ L["Skip the bird: the flight to %s is %s, so a summon gives under a minute back.
 L["Skip the bird: Wuber does not know the flight from here to %s yet."] = "Pule o pássaro: o Wuber ainda não conhece o voo daqui até %s."
 
 -- UI/FlightPins.lua
+-- L["%s · no flight"] = "%s · no flight"
+-- L["No flight discovered here yet."] = "No flight discovered here yet."
 L["%s · summon to %s · %s sec · costing %s"] = "%s · evocar para %s · %s s · custando %s"
 L["Flying: about %s min."] = "Voo: cerca de %s min."
 L["Flight map prices: off in Settings (Riding, Flight offers)."] = "Preços no mapa de voo: desligados nas Configurações (Corridas, Ofertas de voo)."
@@ -3954,6 +3956,7 @@ L["%s asked for a summon · %s"] = "%s pediu evocação · %s"
 L["%s asked for a summon"] = "%s pediu evocação"
 L["Wuber Helper connected: %d drivers to check on your realm type and faction."] = "Wuber Helper conectado: %d motoristas para checar no seu tipo de reino e facção."
 L["Wuber list: %d names from the Wuber Helper, loaded %s. Type /reload to load a newer one."] = "Lista Wuber: %d nomes do Wuber Helper, carregada %s. Digite /reload para atualizar."
+-- L["Wuber list: %d names from the Wuber Helper, checked %s. Type /reload to load a newer one."] = "Wuber list: %d names from the Wuber Helper, checked %s. Type /reload to load a newer one."
 -- 2.6.2 step 10a2
 L["No saved crew members to invite"] = "Nenhum membro de equipe salvo para convidar"
 L["All saved crew members are already in your group"] = "Todos os membros salvos já estão no grupo"
@@ -4002,6 +4005,45 @@ L["Click Open below to start taking riders"] = "Clique em Aberto abaixo para com
 L["click Start below"] = "clique em Iniciar abaixo"
 L["click Open below"] = "clique em Aberto abaixo"
 L["Note..."] = "Nota..."
+
+
+
+
+-- 2.6.3 03a place page (TODO: 12t)
+-- L["Change price limit"] = "Change price limit"
+-- L["Price limit"] = "Price limit"
+-- L["Open Riding settings to change the most you'll pay for a one-tap ride."] = "Open Riding settings to change the most you'll pay for a one-tap ride."
+-- L["%d open driver"] = "%d open driver"
+-- L["%d open drivers"] = "%d open drivers"
+-- L["No open drivers under limit"] = "No open drivers under limit"
+-- L["Pay by trade after you arrive"] = "Pay by trade after you arrive"
+-- L["No open driver for %s at or under %s."] = "No open driver for %s at or under %s."
+-- L["Request summon · up to %s"] = "Request summon · up to %s"
+-- L["That invite is from a driver who answered too late."] = "That invite is from a driver who answered too late."
+-- L["Asking %s · no answer"] = "Asking %s · no answer"
+-- L["Asking %s · declined"] = "Asking %s · declined"
+-- L["Asking %s · accepted"] = "Asking %s · accepted"
+-- L["Asking %s..."] = "Asking %s..."
+-- L["No open driver under your price limit"] = "No open driver under your price limit"
+-- L["Most I'll pay for a one-tap ride"] = "Most I'll pay for a one-tap ride"
+-- L["per summon"] = "per summon"
+-- L["Wuber only asks open drivers at or under this amount when you book a place. Drag to set from 1g to 20g."] = "Wuber only asks open drivers at or under this amount when you book a place. Drag to set from 1g to 20g."
+-- L["Drag to set the most you'll pay for a one-tap ride, from 1g to 20g."] = "Drag to set the most you'll pay for a one-tap ride, from 1g to 20g."
+-- L["%dm"] = "%dm"
+-- L["Part-time clock"] = "Part-time clock"
+-- L["Open until I close"] = "Open until I close"
+-- L["Open for %d minute"] = "Open for %d minute"
+-- L["Open for %d minutes"] = "Open for %d minutes"
+-- L["Click to cycle 15, 30, 60 minutes, or until you close. When time is up, Wuber turns on Last ride so waiting riders are still summoned."] = "Click to cycle 15, 30, 60 minutes, or until you close. When time is up, Wuber turns on Last ride so waiting riders are still summoned."
+-- L["Open for %d more minute"] = "Open for %d more minute"
+-- L["Open for %d more minutes"] = "Open for %d more minutes"
+-- L["Your %d minute is up: finishing the riders waiting."] = "Your %d minute is up: finishing the riders waiting."
+-- L["Your %d minutes are up: finishing the riders waiting."] = "Your %d minutes are up: finishing the riders waiting."
+
+-- L["Wuber: %s summons to %s · %s"] = "Wuber: %s summons to %s · %s"
+
+-- 2.6.3 03d plain driver page (TODO: 12t)
+-- L["Pay %s by trade when you land. Nothing up front."] = "Pay %s by trade when you land. Nothing up front."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (ainda não há gente suficiente lá para clicar no portal)."
@@ -4161,6 +4203,7 @@ L["Note..."] = "Nota..."
 -- L["tells the price, "] = "informa o preço, "
 -- L["the summoning spell"] = "o feitiço de evocação"
 -- L["would cost "] = "custaria "
+
 
 
 

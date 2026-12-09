@@ -149,6 +149,10 @@ To run only the ported rows: `/lab auto <id> <id> ...` (an id or its start), or 
 | console_last_ride | AutoLayout2.lua | folded+unfolded |
 | console_left_early | AutoLayout2.lua | folded+unfolded |
 | found_crew_wait | AutoLayout2.lua | folded |
+| confirm_place | AutoLayout2.lua | folded |
+| confirm_place_one | AutoLayout2.lua | folded |
+| confirm_place_nobody | AutoLayout2.lua | folded |
+| finding_booking | AutoLayout2.lua | folded |
 | clickers_tab_need | AutoLayout2.lua | folded |
 | clickers_tab_asking | AutoLayout2.lua | folded |
 | clickers_tab_crew | AutoLayout2.lua | folded |

@@ -426,10 +426,10 @@ W.blocked = {}
 -- 2.0's driver engine adds "invite" (InviteUnit), "chat" (SendChatMessage), "comm" (the
 -- crew's addon messages), "bell" (the alert character's whispers) and "trade-open"
 -- (InitiateTrade).
-local CAP_OF = { { "AcceptGroup", "accept" }, { "AcceptTrade", "trade" }, { "SetTradeMoney", "trade" },
+local CAP_OF = { { "AcceptGroup", "accept" }, { "DeclineGroup", "decline" }, { "AcceptTrade", "trade" }, { "SetTradeMoney", "trade" },
 	{ "LeaveParty", "leave" }, { "InitiateTrade", "trade-open" }, { "InviteUnit", "invite" },
 	{ "SendChatMessage", "chat" } }
-local QUIET = { accept = true, leave = true }
+local QUIET = { accept = true, decline = true, leave = true }
 local guard, lastTry = nil, nil
 local saidBlocked = {} -- session only: the blocked-action messages already printed
 
@@ -462,7 +462,7 @@ end
 
 -- the everyday capabilities whose clean W.Try is not remembered in WuberDB.provenBuild: nothing asks W.IsProven about
 -- them, and a chat line, whisper, invite or summon accept must change no saved setting
-local NOT_PROVEN = { accept = true, bell = true, chat = true, comm = true, invite = true, leave = true, promote = true }
+local NOT_PROVEN = { accept = true, bell = true, chat = true, comm = true, decline = true, invite = true, leave = true, promote = true }
 
 -- Runs fn(...) under the name `cap`. Returns true and fn's first result, or false (refused
 -- before, refused now, or an error).

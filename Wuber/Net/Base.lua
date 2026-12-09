@@ -6,8 +6,8 @@
 --   W.BADGE_BY_ID, W.ValidBadge, W.RIDE_RANK, W.RIDE_ENDED, W.RIDE_LIMITS, W.CleanName,
 --   W.MacroName, W.Encode, W.Decode, W.NewRideId, W.Faction, W.ChannelIndex, W.OnNetwork,
 --   W.HideChannel, W.ChannelFilter, W.NotFoundName, W.fallback, W.SystemFilter,
---   W.CheckChannel, W.NetKind, W.VerAtLeast, W.HourLog (Hours, Yesterday, HeardDriver, HeardAsk, HomeEmpty),
---   NETK.{DRIVER_TTL,RIDE_TIMEOUT,QUEUE_SILENCE,RESEND_AFTER,BEACON_EVERY,BEACON_JITTER,BEACON_GAP,Q_QUIET,PING_GAP,ACCEPT_WINDOW,BURST,RATE,MAX_QUEUE,MAX_BYTES,MAX_INCOMING,INCOMING_MAX_AGE,RESTORE_MAX_AGE,MAX_PRICE,NOT_FOUND_WINDOW,SEEN_MAX,SEEN_KEEP,HOUR_LOG_DAYS,HOUR_LOG_MAX,HOUR_LOG_QUIET}
+--   W.CheckChannel, W.NetKind, W.VerAtLeast, W.DriverUsuallyOn, W.HourLog (Hours, Yesterday, HeardDriver, HeardAsk, HomeEmpty),
+--   NETK.{DRIVER_TTL,RIDE_TIMEOUT,QUEUE_SILENCE,RESEND_AFTER,BEACON_EVERY,BEACON_JITTER,BEACON_GAP,Q_QUIET,PING_GAP,ACCEPT_WINDOW,BURST,RATE,MAX_QUEUE,MAX_BYTES,MAX_INCOMING,INCOMING_MAX_AGE,RESTORE_MAX_AGE,MAX_PRICE,NOT_FOUND_WINDOW,SEEN_MAX,SEEN_KEEP,HOUR_LOG_DAYS,HOUR_LOG_MAX,HOUR_LOG_QUIET,BOOK_MAX,BOOK_STEP}
 -- Internals: CHANNEL_KINDS, ENDED, KINDS, NETK, NET_HANDLERS, RANK, REASONS, STAGES, STAGE_ALIAS, STATES,
 --   STATE_LIMIT, WHISPER_TOO, addFilters, address, call, clamp, clock, copy, fb,
 --   joinReady, hideChannel, isOurChannel, localInt, myKey, netInt, now, pruneSeen,
@@ -83,6 +83,8 @@ NETK.MAX_BYTES = 255
 NETK.MAX_INCOMING = 20   -- open requests a driver holds before saying "full"
 NETK.INCOMING_MAX_AGE = 1800
 NETK.RESTORE_MAX_AGE = 600 -- a saved ride is picked up again after /reload if this fresh
+NETK.BOOK_MAX = 3          -- a booking asks at most this many drivers one after another
+NETK.BOOK_STEP = 20        -- seconds before moving on to the next driver on silence
 
 NETK.MAX_PRICE = 99999999
 
@@ -478,6 +480,61 @@ local function seenList()
 	return d0.seenDrivers
 end
 
+local function b36Val(b)
+	if b >= 48 and b <= 57 then return b - 48 end
+	if b >= 97 and b <= 122 then return b - 87 end
+	return nil
+end
+
+local function b36Char(v)
+	if v <= 0 then return "0" end
+	if v >= 35 then return "z" end
+	if v < 10 then return string.char(48 + v) end
+	return string.char(87 + v)
+end
+
+local function validHours(h)
+	return type(h) == "string" and #h == 24 and h:match("^[0-9a-z]+$") ~= nil
+end
+
+local function fadeSteps(fadeDay, todayDay)
+	if type(fadeDay) ~= "number" or fadeDay > todayDay + 1 or todayDay - fadeDay < 7 then return 0 end
+	return math.floor((todayDay - fadeDay) / 7)
+end
+
+local function fadeHours(h, steps)
+	if steps <= 0 then return h end
+	if steps >= 6 then return string.rep("0", 24) end
+	local div = 2 ^ steps
+	local out = {}
+	for i = 1, 24 do
+		local v = b36Val(h:byte(i)) or 0
+		out[i] = b36Char(math.floor(v / div))
+	end
+	return table.concat(out)
+end
+
+-- True when seenDrivers[key] has 3+ beacons (after 7-day fading) in t's hour or the next hour.
+function W.DriverUsuallyOn(key, t)
+	if type(key) ~= "string" then return false end
+	local list = W.db and W.db.seenDrivers
+	local s = type(list) == "table" and list[key]
+	if type(s) ~= "table" or not validHours(s.hours) then return false end
+	local stamp = num(t) or clock()
+	if type(date) ~= "function" then return false end
+	local ok, dt = pcall(date, "*t", stamp)
+	if not (ok and type(dt) == "table" and dt.hour and dt.hour >= 0 and dt.hour <= 23) then return false end
+	local todayDay = W.DayInfo and W.DayInfo(stamp) or math.floor(stamp / 86400)
+	local steps = fadeSteps(s.hoursFade, todayDay)
+	if steps >= 6 then return false end
+	local div = steps >= 1 and (2 ^ steps) or 1
+	local h1 = dt.hour + 1
+	local h2 = ((dt.hour + 1) % 24) + 1
+	local v1 = math.floor((b36Val(s.hours:byte(h1)) or 0) / div)
+	local v2 = math.floor((b36Val(s.hours:byte(h2)) or 0) / div)
+	return v1 >= 3 or v2 >= 3
+end
+
 -- Forgets drivers not heard for 14 days, and the oldest past 30.
 local function pruneSeen()
 	local list, stamp, n = seenList(), num(call(time)) or 0, 0
@@ -505,12 +562,46 @@ local function rememberSeen(key, name, addr, ruleset, unlisted, place)
 	local s = list[key]
 	local isNew = type(s) ~= "table"
 	if isNew then s = {} end
-	s.name, s.addr, s.at = name, addr, num(call(time)) or 0
+	local stamp = num(call(time)) or 0
+	s.name, s.addr, s.at = name, addr, stamp
 	-- for tools/build-seeds.js: the driver's ruleset, and whether he opted out of the starter list
 	s.ruleset = ruleset or s.ruleset
 	s.unlisted = unlisted and true or nil
 	-- driver list: the known place he was last heard at (a place name only; none when he stood somewhere unknown)
 	s.place = (type(place) == "string" and place ~= "") and place or nil
+	-- Usual hours (2.6.3, 02b): local-only 24-slot base-36 counter, 1 per hour key, halved every 7 days.
+	if type(date) == "function" then
+		local ok, t = pcall(date, "*t", stamp)
+		if ok and type(t) == "table" and t.year and t.hour and t.hour >= 0 and t.hour <= 23 then
+			local hk = string.format("%04d%02d%02d%02d", t.year, t.month, t.day, t.hour)
+			local todayDay = W.DayInfo and W.DayInfo(stamp) or math.floor(stamp / 86400)
+			local h = s.hours
+			if not validHours(h) then
+				h = string.rep("0", 24)
+				s.hoursAt = nil
+				s.hoursFade = todayDay
+			else
+				if type(s.hoursFade) ~= "number" or s.hoursFade > todayDay + 1 then
+					s.hoursFade = todayDay
+				else
+					local steps = fadeSteps(s.hoursFade, todayDay)
+					if steps >= 1 then
+						h = fadeHours(h, steps)
+						s.hoursFade = todayDay
+					end
+				end
+			end
+			if s.hoursAt ~= hk then
+				local idx = t.hour + 1
+				local cur = b36Val(h:byte(idx)) or 0
+				if cur < 35 then
+					h = h:sub(1, idx - 1) .. b36Char(cur + 1) .. h:sub(idx + 1)
+				end
+				s.hoursAt = hk
+			end
+			s.hours = h
+		end
+	end
 	list[key] = s
 	if isNew then pruneSeen() end
 end

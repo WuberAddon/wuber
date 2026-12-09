@@ -12,7 +12,7 @@ local function rectOf(f) return { l = f:GetLeft(), r = f:GetRight(), t = f:GetTo
 
 local function start(text, title)
 	local w = T.newWorld()
-	local r = T.rider(w, T.TESTCHAR)
+	local r = T.rider(w, T.TESTCHAR, { saved = { Wuber = { coach = false } } })
 	T.settle(w)
 	local UI = r.W.UI
 	if text then UI.COACH[1].text = text end

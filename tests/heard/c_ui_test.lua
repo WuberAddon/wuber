@@ -4,7 +4,7 @@ local test, eq, ok = T.test, T.eq, T.ok
 
 local HEADING = "Heard in chat"
 local NOTE = "Not Wuber drivers. Wuber only read what they wrote in public chat and can't check it."
-local SWITCH = "Show sellers heard in chat (preview)"
+local SWITCH = "Show sellers heard in chat"
 
 local function world(on, withDriver)
 	local w = T.newWorld()
@@ -12,7 +12,7 @@ local function world(on, withDriver)
 	local r = T.rider(w, T.TESTCHAR)
 	T.settle(w)
 	if withDriver then T.goOnline(d) end
-	if on then r.W.db.heardSellers = true end
+	if on == true then r.W.db.heardSellers = true elseif on == false then r.W.db.heardSellers = false end
 	return w, d, r
 end
 
@@ -33,7 +33,7 @@ local function say(w, who, text) w:chatFrom(who, text, "CHANNEL", "Trade") end
 local function count(t) local n = 0 for _ in pairs(t) do n = n + 1 end return n end
 
 test("heard ui: the block is hidden with the switch off", function()
-	local w, d, r = world(false, true)
+	local w, d, r = world(false, false)
 	say(w, "Dan Seller", "WTS summons to Undercity 2g")
 	open(w, r)
 	w:advance(3)
@@ -42,25 +42,30 @@ test("heard ui: the block is hidden with the switch off", function()
 	T.clean(w)
 end)
 
-test("heard ui: with the switch on the block shows under the drivers and under the empty state", function()
+test("heard ui: with the switch on the block shows when no Wuber driver is open and hides when one is", function()
 	for _, withDriver in ipairs({ true, false }) do
 		local w, d, r = world(true, withDriver)
 		open(w, r)
 		say(w, "Dan Seller", "WTS summons to Undercity 2g")
 		say(w, "Bea Seller", "WTS summons to Stratholme")
 		w:advance(3)
-		ok(has(r, HEADING), "the heading (driver " .. tostring(withDriver) .. ")")
-		ok(has(r, NOTE), "the line that says they are not Wuber drivers")
-		ok(has(r, "Dan Seller"), "the seller's name")
-		ok(has(r, "Summon to Undercity \194\183 2g \194\183 just now") or has(r, "Summon to Undercity"), "place and price (" .. table.concat(r:visibleTexts(), " | ") .. ")")
-		ok(has(r, "no price given"), "no price given")
-		eq(count(r.W.UI.state.cards), withDriver and 1 or 0, "a heard row is no driver card")
+		if withDriver then
+			eq(has(r, HEADING), nil, "hidden when a Wuber driver is open")
+			eq(count(r.W.UI.state.cards), 1, "driver card shows")
+		else
+			ok(has(r, HEADING), "the heading when no driver is open")
+			ok(has(r, NOTE), "the line that says they are not Wuber drivers")
+			ok(has(r, "Dan Seller"), "the seller's name")
+			ok(has(r, "Summon to Undercity \194\183 2g \194\183 just now") or has(r, "Summon to Undercity"), "place and price (" .. table.concat(r:visibleTexts(), " | ") .. ")")
+			ok(has(r, "no price given"), "no price given")
+			eq(count(r.W.UI.state.cards), 0, "a heard row is no driver card")
+		end
 		T.clean(w)
 	end
 end)
 
 test("heard ui: turning the switch off takes the block and the rows away", function()
-	local w, d, r = world(true, true)
+	local w, d, r = world(true, false)
 	open(w, r)
 	say(w, "Dan Seller", "WTS summons to Undercity 2g")
 	w:advance(3)
@@ -105,7 +110,7 @@ test("heard ui: a real click sends exactly one whisper and the row says so", fun
 end)
 
 test("heard ui: in combat the button sends nothing", function()
-	local w, d, r = world(true, true)
+	local w, d, r = world(true, false)
 	open(w, r)
 	say(w, "Dan Seller", "WTS summons to Undercity 2g")
 	w:advance(3)
@@ -118,9 +123,9 @@ test("heard ui: in combat the button sends nothing", function()
 	T.clean(w)
 end)
 
-test("heard settings: the switch is on the Riding page, off on a fresh install, and found by search", function()
-	local w, d, r = world(false, true)
-	eq(r.W.db.heardSellers, false, "off on a fresh install")
+test("heard settings: the switch is on the Riding page, on on a fresh install, and found by search", function()
+	local w, d, r = world(nil, true)
+	eq(r.W.db.heardSellers, true, "on on a fresh install")
 	r.W.UI.Toggle(true)
 	w:advance(1)
 	r.W.UI.OpenSettings("riding")

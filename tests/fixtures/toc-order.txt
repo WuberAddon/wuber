@@ -44,6 +44,8 @@ Net\Provider.lua
 Net\GroupFinder.lua
 Net\Clickers.lua
 Net\BusyZones.lua
+Net\ForYou.lua
+Net\Heading.lua
 Theme\Tokens.lua
 Theme\Anim.lua
 Theme\Widgets.lua

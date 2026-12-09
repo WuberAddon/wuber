@@ -40,6 +40,170 @@ function X.install(L, W)
 			return true
 		end })
 	added[#added + 1] = "found_crew_wait"
+
+	-- 2.6.3 03a: Place page (under limit, nobody under limit) and multi-driver Finding screen
+	local haveScene = {}
+	for _, s in ipairs(L.PHOTO_SCREENS or {}) do haveScene[s.id] = true end
+	if haveScene.confirm_place and haveScene.confirm_place_one and haveScene.confirm_place_nobody and haveScene.finding_booking then
+		return added
+	end
+	local savedBook
+	local function restorePlaceBooking(w)
+		if not savedBook then return end
+		local s = savedBook
+		savedBook = nil
+		w.ride = s.ride
+		w._tourBookState = nil
+		if w.db and s.max ~= nil then w.db.bookMaxGold = s.max end
+		if w.db and s.rm ~= nil then w.db.reduceMotion = s.rm end
+		if w.db and s.adv ~= nil then w.db.advanced = s.adv end
+		if w.Booking then
+			w.Booking.Plan = s.plan
+			w.Booking.State = s.state
+			w.Booking.ON = s.on
+		end
+		if w.UI and w.UI.state and (w.UI.state.screen == "confirm" or w.UI.state.screen == "finding") and type(w.UI.Show) == "function" then
+			pcall(w.UI.Show, "home")
+		end
+		if w.UI and type(w.UI.RefreshNow) == "function" then w.UI.RefreshNow() end
+		if w.Theme and w.Theme.Animate and type(w.Theme.Animate.StopPage) == "function" then pcall(w.Theme.Animate.StopPage) end
+		if w.UI and w.UI.state and w.UI.state.screens then
+			if w.UI.state.screens.finding and w.UI.state.screens.finding.frame then w.UI.state.screens.finding.frame:Hide() end
+			if w.UI.state.screens.confirm and w.UI.state.screens.confirm.frame then w.UI.state.screens.confirm.frame:Hide() end
+		end
+	end
+	do
+		local prevReset = L.PhotoReset
+		L.PhotoReset = function(w, ...)
+			if prevReset then pcall(prevReset, w, ...) end
+			restorePlaceBooking(w)
+		end
+	end
+	local function startPlaceBooking(w, fn)
+		restorePlaceBooking(w)
+		savedBook = {
+			on = w.Booking.ON,
+			plan = w.Booking.Plan,
+			state = w.Booking.State,
+			ride = w.ride,
+			max = w.db and w.db.bookMaxGold,
+			rm = w.db and w.db.reduceMotion,
+			adv = w.db and w.db.advanced,
+		}
+		w.ride = nil
+		if w.UI and w.UI.state then w.UI.state.confirmKey = nil end
+		local drivers = {
+			{ key = "vex", name = "Vex", dest = "Orgrimmar", price = 10000, state = "open", team = 3 },
+			{ key = "mia", name = "Mia", dest = "Orgrimmar", price = 20000, state = "open", team = 3 },
+		}
+		w.Booking.ON = true
+		w.Booking.Plan = function(place, maxC)
+			local picks, all = {}, {}
+			for _, d in ipairs(drivers) do
+				if d.dest == place and d.state == "open" and (not maxC or d.price <= maxC) then
+					all[#all + 1] = d
+					if #picks < 3 then picks[#picks + 1] = { key = d.key, name = d.name, price = d.price, driver = d } end
+				end
+			end
+			return { place = place, maxCopper = maxC, drivers = picks, count = #all }
+		end
+		w.Booking.State = function() return w._tourBookState or { active = false } end
+		local ok, err = pcall(fn, drivers)
+		if not ok then
+			restorePlaceBooking(w)
+			return tostring(err)
+		end
+		if err ~= true then restorePlaceBooking(w) end
+		return err
+	end
+
+	table.insert(L.PHOTO_SCREENS, { id = "confirm_place", side = "rider",
+		title = "Place page with open drivers under the price limit (2.6.3 03a)",
+		run = function(w)
+			return startPlaceBooking(w, function()
+				w.db.bookMaxGold = 10
+				w.UI.Show("place", "Orgrimmar")
+				if w.UI.state and w.UI.state.splashing and w.UI.EndSplash then w.UI.EndSplash() end
+				if type(w.UI.RefreshNow) == "function" then w.UI.RefreshNow() end
+				local s = w.UI.state and w.UI.state.screens and w.UI.state.screens.confirm
+				if not (s and s.request and s.request:IsShown()) then return "place page request button not shown" end
+				return true
+			end)
+		end,
+		afterShot = restorePlaceBooking,
+		hide = restorePlaceBooking })
+	added[#added + 1] = "confirm_place"
+
+	table.insert(L.PHOTO_SCREENS, { id = "confirm_place_one", side = "rider",
+		title = "Place page with one open driver under the price limit (2.6.3 03a)",
+		run = function(w)
+			return startPlaceBooking(w, function(drivers)
+				w.db.bookMaxGold = 1
+				drivers[2].price = 120000
+				w.UI.Show("place", "Orgrimmar")
+				if w.UI.state and w.UI.state.splashing and w.UI.EndSplash then w.UI.EndSplash() end
+				if type(w.UI.RefreshNow) == "function" then w.UI.RefreshNow() end
+				local s = w.UI.state and w.UI.state.screens and w.UI.state.screens.confirm
+				if not (s and s.request and s.request:IsShown()) then return "place page request button not shown" end
+				return true
+			end)
+		end,
+		afterShot = restorePlaceBooking,
+		hide = restorePlaceBooking })
+	added[#added + 1] = "confirm_place_one"
+
+	table.insert(L.PHOTO_SCREENS, { id = "confirm_place_nobody", side = "rider",
+		title = "Place page when no open driver is under the price limit (2.6.3 03a)",
+		run = function(w)
+			return startPlaceBooking(w, function(drivers)
+				w.db.bookMaxGold = 1
+				drivers[1].price, drivers[2].price = 120000, 150000
+				w.UI.Show("place", "Orgrimmar")
+				if w.UI.state and w.UI.state.splashing and w.UI.EndSplash then w.UI.EndSplash() end
+				if type(w.UI.RefreshNow) == "function" then w.UI.RefreshNow() end
+				local s = w.UI.state and w.UI.state.screens and w.UI.state.screens.confirm
+				if not (s and s.limitLink and s.limitLink:IsShown()) then return "limit link not shown" end
+				return true
+			end)
+		end,
+		afterShot = restorePlaceBooking,
+		hide = restorePlaceBooking })
+	added[#added + 1] = "confirm_place_nobody"
+
+	table.insert(L.PHOTO_SCREENS, { id = "finding_booking", side = "rider",
+		title = "Finding screen during multi-driver booking with late invite note (2.6.3 03a)",
+		run = function(w)
+			return startPlaceBooking(w, function(drivers)
+				local t = (w.GetTime and w.GetTime()) or (type(GetTime) == "function" and GetTime()) or 15
+				local drivers3 = {
+					drivers[1],
+					{ key = "lux", name = "Lux", dest = "Ratchet", price = 15000, state = "open", team = 3 },
+					drivers[2],
+				}
+				w._tourBookState = {
+					active = true, place = "Ratchet", maxCopper = 100000,
+					list = drivers3, asking = nil,
+					declined = { { key = "lux", name = "Lux" } },
+					accepted = drivers[2], lateInvite = true, status = "accepted",
+				}
+				w.ride = { id = "book-1", state = "requesting", dest = "Ratchet", driver = "Mia", short = "Mia", driverKey = "mia", at = t }
+				if w.db then w.db.reduceMotion = true; w.db.advanced = false end
+				w.Fire("RIDE")
+				if w.UI.state and w.UI.state.splashing and w.UI.EndSplash then w.UI.EndSplash() end
+				if type(w.UI.RefreshNow) == "function" then w.UI.RefreshNow() end
+				if type(w.UI.UpdateStatusBar) == "function" then w.UI.UpdateStatusBar() end
+				local ph = w.UI.state and w.UI.state.phone
+				if ph and ph.island and ph.island.anim and type(ph.island.anim.Stop) == "function" then ph.island.anim:Stop() end
+				if type(w.UI.UpdateStatusBar) == "function" then w.UI.UpdateStatusBar() end
+				local s = w.UI.state and w.UI.state.screens and w.UI.state.screens.finding
+				if not (s and s.lateInvite and s.lateInvite:IsShown()) then return "late invite line not shown" end
+				return true
+			end)
+		end,
+		afterShot = restorePlaceBooking,
+		hide = restorePlaceBooking })
+	added[#added + 1] = "finding_booking"
+
 	return added
 end
 
