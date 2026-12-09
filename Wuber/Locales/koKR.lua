@@ -1777,6 +1777,9 @@ L["Opens a short report to copy. Nothing is sent."] = "복사할 짧은 보고�
 -- UI/Bird.lua
 -- L["Can't fly to %s? %s summons there · %s."] = "Can't fly to %s? %s summons there · %s."
 -- L["You have not discovered the flight to %s yet. Click to book a summon instead."] = "You have not discovered the flight to %s yet. Click to book a summon instead."
+-- L["Skip the zeppelin? %s summons to %s · %s."] = "Skip the zeppelin? %s summons to %s · %s."
+-- L["Skip the boat? %s summons to %s · %s."] = "Skip the boat? %s summons to %s · %s."
+-- L["You can book a summon to %s instead of waiting."] = "You can book a summon to %s instead of waiting."
 L["Book"] = "예약"
 L["Book this summon instead of flying. The flight map stays open."] = "비행하는 대신 이 소환을 예약합니다. 비행 지도는 열린 채로 유지됩니다."
 L["Hide this tip."] = "이 안내 숨기기."
