@@ -3982,6 +3982,21 @@ L["%d+ Wuber players checked for drivers"] = "%d+ jogadores do Wuber procuraram 
 -- L["RIDERS CANNOT SEE YOU: crew not complete."] = "RIDERS CANNOT SEE YOU: crew not complete."
 -- L["RIDERS SEE YOU AS BUSY: crew on call"] = "RIDERS SEE YOU AS BUSY: crew on call"
 
+-- L["No Warlock is asking for clickers right now."] = "No Warlock is asking for clickers right now."
+-- L["No Warlock is asking for clickers right now. Warlocks: press \"I need clickers\" above."] = "No Warlock is asking for clickers right now. Warlocks: press \"I need clickers\" above."
+-- L["Press \"I can click\" and Warlocks who need clickers see you and your zone for 30 minutes."] = "Press \"I can click\" and Warlocks who need clickers see you and your zone for 30 minutes."
+-- L["Warlocks cast and click; others click the portal. Each says yes once."] = "Warlocks cast and click; others click the portal. Each says yes once."
+-- L["Paused · %s waiting"] = "Paused · %s waiting"
+-- L["Open · waiting for riders"] = "Open · waiting for riders"
+-- L["%s to %s · whisper word: %s"] = "%s to %s · whisper word: %s"
+-- L["click Start in Wuber's Drive tab"] = "click Start in Wuber's Drive tab"
+-- L["click Open in Wuber's Drive tab"] = "click Open in Wuber's Drive tab"
+-- L["Click Start below to begin raid summons"] = "Click Start below to begin raid summons"
+-- L["Click Open below to start taking riders"] = "Click Open below to start taking riders"
+-- L["click Start below"] = "click Start below"
+-- L["click Open below"] = "click Open below"
+-- L["Note..."] = "Note..."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (ainda não há gente suficiente lá para clicar no portal)."
 -- L[" (where you stand)"] = " (onde você está)"
@@ -4143,17 +4158,3 @@ L["%d+ Wuber players checked for drivers"] = "%d+ jogadores do Wuber procuraram 
 
 
 end
--- L["No Warlock is asking for clickers right now."] = "No Warlock is asking for clickers right now."
--- L["No Warlock is asking for clickers right now. Warlocks: press \"I need clickers\" above."] = "No Warlock is asking for clickers right now. Warlocks: press \"I need clickers\" above."
--- L["Press \"I can click\" and Warlocks who need clickers see you and your zone for 30 minutes."] = "Press \"I can click\" and Warlocks who need clickers see you and your zone for 30 minutes."
--- L["Warlocks cast and click; others click the portal. Each says yes once."] = "Warlocks cast and click; others click the portal. Each says yes once."
--- L["Paused · %s waiting"] = "Paused · %s waiting"
--- L["Open · waiting for riders"] = "Open · waiting for riders"
--- L["%s to %s · whisper word: %s"] = "%s to %s · whisper word: %s"
--- L["click Start in Wuber's Drive tab"] = "click Start in Wuber's Drive tab"
--- L["click Open in Wuber's Drive tab"] = "click Open in Wuber's Drive tab"
--- L["Click Start below to begin raid summons"] = "Click Start below to begin raid summons"
--- L["Click Open below to start taking riders"] = "Click Open below to start taking riders"
--- L["click Start below"] = "click Start below"
--- L["click Open below"] = "click Open below"
--- L["Note..."] = "Note..."

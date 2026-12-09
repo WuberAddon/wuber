@@ -208,7 +208,7 @@ test("console words 7: End ride lands on unpaid Done page without the red 'Drive
 	ok(rideScreen and rideScreen.endRide and rideScreen.endRide:IsShown(), "End ride button is shown on arrived Ride page")
 
 	-- Click End ride
-	rideScreen.endRide:GetScript("OnClick")(rideScreen.endRide)
+	rideScreen.endRide:GetScript("OnClick")(rideScreen.endRide) -- direct-click: Ride.lua:864 non-secure ghost pill
 	w:advance(1)
 
 	eq(r.W.ride.state, "done", "End ride moves ride to done")

@@ -121,14 +121,14 @@ local EXPECT = {
 	help_bug = "Something not working?", bug_window = "Select all", customers_queued = "Fay Storm",
 }
 -- (round 18, 3c) the floating button + console in every plan state: its title is on screen at the shot
-for id, want in pairs({ open = "Open · waiting", paused = "Resume", paused_queue = "Paused · 3 waiting", summon_sent = "Summon sent to Dan",
+for id, want in pairs({ open = "Open - waiting", paused = "Resume", paused_queue = "Paused - 3 waiting", summon_sent = "Summon sent to Dan",
 	invited = "Invited Dan", arrived = "Waiting for Eve", queued = "Dan is in the queue", queued_member = "group leader invites",
 	summon = "Summon Dan", trade_accept = "Accept 50s from Eve", trade_accept_hand = "click Trade in the trade window",
 	trade_waiting = "Waiting for Eve to accept", trade_offer = "Eve offers 30s", portal_click = "CLICK THE PORTAL",
 	crew_summons = "Vex Ember summons Dan", crew_clicks = "your crew clicks the portal", no_shards = "No Soul Shards",
-	lead = "Give lead to Vex Ember", cantpause = "Warlocks pause", combat = "Paused during combat", closed = "click Open below",
+	lead = "Give lead to Vex Ember", cantpause = "Warlocks pause", combat = "Paused during combat", closed = "tap Open below",
 	raid_summon = "calls the clickers", raid_paused = "tap Resume", raid_wants = "3 raiders want", raid_idle = "Raid summons - nobody",
-	raid_stopped = "click Start below" }) do EXPECT["float_" .. id] = want end
+	raid_stopped = "tap Start below" }) do EXPECT["float_" .. id] = want end
 local EXPECT_UNFOLDED = { worldmap = "Bounty", demand = "Wanted nearby", earnings = "This shift" }
 
 local function has(text, want) return text:lower():find(want:lower(), 1, true) ~= nil end
@@ -921,8 +921,8 @@ test("lab photo: B5 - the floating button shots match their titles (who casts, s
 	ok(has2("float_cantpause", "Warlocks pause") and has2("float_cantpause", "Main window | 23 |") and not has2("float_cantpause", "Main window | 12 |"),
 		"a crew helper: the Warlocks' shards (23), not shards of its own")
 	ok(not has2("float_raid_idle", "Dan") and not has2("float_raid_idle", "Eve") and not has2("float_raid_idle", "Gus"), "raid idle: nobody listed")
-	ok(has2("float_closed", "click Open below") and not has2("float_closed", "Pause"), "closed: click Open below, no Pause")
-	ok(has2("float_raid_stopped", "click Start below") and not has2("float_raid_stopped", "Pause"), "raid stopped: click Start below")
+	ok(has2("float_closed", "tap Open below") and not has2("float_closed", "Pause"), "closed: tap Open below, no Pause")
+	ok(has2("float_raid_stopped", "tap Start below") and not has2("float_raid_stopped", "Pause"), "raid stopped: tap Start below")
 	ok(has2("float_open", "Close | Main window | 12"), "an open Warlock still shows its own 12 (the stubs don't leak)")
 	clean(w)
 end)
