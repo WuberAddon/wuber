@@ -80,6 +80,7 @@ local NOTES = W.LWords(function() return {
 -- A row added later (another agent's setting) is searchable with no more work; its words go here.
 local KEYWORDS = W.LWords(function() return {
 	[W.L["My time is worth"]] = W.L["value gold hour price fare cost money worth"],
+	[W.L["Most I'll pay for a one-tap ride"]] = W.L["price limit gold max most pay one tap summon book"],
 	[W.L["Auto-accept my driver's invite"]] = W.L["invite group party join accept"],
 	[W.L["Leave the driver's group after I pay"]] = W.L["group party leave quit"],
 	[W.L["Show sellers heard in chat (preview)"]] = W.L["heard chat sellers selling summon trade public warlock list whisper"],
@@ -1612,6 +1613,20 @@ local function buildRiding8(c, y)
 	y = toggleRow(c, y, "groupShare", W.L["Share drivers with my guild and group"], W.L["Hidden messages ask your guild and group which Wuber drivers they know. Nothing shows in chat."],
 		W.L["Wuber sends your guild, and your group when strangers are in it, one small hidden message about every 10 minutes: a question about which Wuber drivers they know, or the names of drivers you heard yourself. Drivers who hear the question answer you by whisper. Names you hear this way show only once each driver answers. Nothing shows in chat, and nothing is sent in combat or in an instance. Off: nothing is sent or answered this way."], -- (the Row's Tip: the tooltip sizes itself)
 		function() return db().groupShare ~= false end, function(on) set("groupShare", on and true or false) end)
+	-- (2.6.3, 263-D3) rider price limit for one-tap place booking: 1g..20g, default 10g
+	local limitRow
+	limitRow, y = row(c, y, W.L["Most I'll pay for a one-tap ride"], W.L["per summon"],
+		W.L["Wuber only asks open drivers at or under this price when you book a place. Drag to set from 1g to 20g."], "slider")
+	local bookMax = T.Slider(limitRow, INNER - 28, {
+		min = 1, max = 20, step = 1,
+		value = math.max(1, math.min(20, math.floor((N(db().bookMaxGold) or 10) + 0.5))),
+		format = function(v) return W.Money(math.floor((tonumber(v) or 10) + 0.5) * 10000) end,
+		labelW = 100,
+		onChange = function(v) set("bookMaxGold", math.max(1, math.min(20, math.floor((tonumber(v) or 10) + 0.5)))) end,
+	})
+	bookMax.holder:SetPoint("TOPLEFT", limitRow.below, "TOPLEFT", 0, 0)
+	T.Tip(bookMax, W.L["Most I'll pay for a one-tap ride"], W.L["Drag to set the most you'll pay for a one-tap ride, from 1g to 20g."])
+	st.controls.bookMaxGold = bookMax
 	-- (2.5.0) the Clickers board (Net.Clickers, on by default): only when the feature is built
 	if not (type(W.Clickers) == "table" and W.Clickers.Built()) then return y end
 	return toggleRow(c, y, "clickersBoard", W.L["Show the Clickers board"], W.L["A tab of Warlocks who need people to click their portal."],
@@ -1761,6 +1776,10 @@ local function sync8()
 	if fw then
 		local v = foldDB().narrow and "narrow" or "auto"
 		if fw.value ~= v then fw:SetValue(v) end
+	end
+	if c.bookMaxGold and not c.bookMaxGold.pending then
+		local v = math.max(1, math.min(20, math.floor((N(db().bookMaxGold) or 10) + 0.5)))
+		if c.bookMaxGold.value ~= v then c.bookMaxGold:Set(v) end
 	end
 	syncUpdates()
 end

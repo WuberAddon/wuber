@@ -3,7 +3,7 @@
 --   (WuberShareButton): macros, overlay placement, UI.SyncSecure, combat lock handling. (2.6.0) A third advert overlay,
 --   WuberEatsAdvertButton (which = "eats"), over the Mage's "Advertise deliveries" pill (W.Eats, guarded: made only when
 --   Wuber Eats is built in, never shown in combat; the line is set only in the click itself from Eats.AdvertPlan).
--- API: UI.SyncSecure
+-- API: UI.SyncSecure, UI.ArmPlaceRequest
 -- Internals: BLOCK_TEXT, buildSecure, combatRequest, doCancel, hideOverlays, requestBlock, requestMacro, settleLater
 --   (an overlay whose pill moved looks again every 0.1 s for half a second, so it follows a rising sheet)
 -- Uses: UI.Kit
@@ -60,7 +60,51 @@ local BLOCK_TEXT = W.LWords(function() return {
 	group = W.L["Leave your group first"],
 	offline = W.L["The network is unavailable"],
 	here = W.L["You're already there"],
+	nobody = W.L["No open driver under your price limit"],
+	nonet = W.L["The network is unavailable"],
 } end)
+
+local function placeMaxCopper()
+	local g = tonumber(W.db and W.db.bookMaxGold)
+	if not g or g ~= g then g = 10 end
+	g = math.max(1, math.min(20, math.floor(g + 0.5)))
+	return g * 10000
+end
+
+local function bookingOn()
+	return type(W.Booking) == "table" and W.Booking.ON == true
+end
+
+local function bookingState()
+	return bookingOn() and type(W.Booking.State) == "function" and call(W.Booking.State) or nil
+end
+
+local function placePlan(place)
+	if not bookingOn() or type(W.Booking.Plan) ~= "function" then return nil end
+	return call(W.Booking.Plan, place, placeMaxCopper())
+end
+
+local function placeBlock(place)
+	place = S(place)
+	if not place then return "gone" end
+	if W.net and W.net.cantSend then return "nonet" end
+	local bs = bookingState()
+	if rideActive() or (bs and bs.active) then return "active" end
+	if type(W.AlreadyAt) == "function" and call(W.AlreadyAt, place) then return "here" end
+	local plan = placePlan(place)
+	if not (plan and plan.drivers and #plan.drivers > 0) then
+		if inGroup() and type(W.drivers) == "table" then
+			local maxC = placeMaxCopper()
+			for _, d in pairs(W.drivers) do
+				if type(d) == "table" and d.dest == place and d.state == "open" and (N(d.price) or 0) <= maxC and not inGroupWith(d.key) then
+					return "group", plan
+				end
+			end
+		end
+		return "nobody", plan
+	end
+	return nil, plan
+end
 
 -- "/w Name-Surname text" checked: one line, a plain name, at most 255 bytes.
 local function checkMacro(macro)
@@ -123,9 +167,23 @@ local function cancelMacro(rv)
 	return ok
 end
 
--- Cancels the ride (C to the driver); the secure overlay has already whispered if it could.
+-- Cancels the ride (C to the driver) or active booking; the secure overlay has already whispered if it could.
 local function doCancel(whispered)
 	local rv = rideView()
+	local bs = bookingState()
+	if bs and bs.active then
+		call(W.Booking.Cancel)
+		if rv then ui.dismissed[rv.id] = true end
+		call(W.ClearRide)
+		ui.manual = "home"
+		if whispered or not inCombat() then
+			UI.Toast(W.L["Ride cancelled"], "info")
+		else
+			UI.Toast(W.L["Ride cancelled. No whisper in combat."], "info")
+		end
+		UI.Refresh(true)
+		return
+	end
 	if not cancellable(rv) then
 		UI.Toast(W.L["Too late to cancel now"], "warn")
 		return
@@ -146,10 +204,50 @@ local function doCancel(whispered)
 	UI.Refresh(true)
 end
 
+local function isDescendant(frame, ancestor)
+	if not (frame and ancestor) then return false end
+	local cur = frame
+	for _ = 1, 20 do
+		if cur == ancestor then return true end
+		cur = type(cur.GetParent) == "function" and cur:GetParent() or nil
+		if not cur then break end
+	end
+	return false
+end
+
+local function armedPlaceTarget()
+	local ap = ui.armedPlace
+	if not (ap and ap.button and ap.place and ap.button:IsVisible() and not ap.button.inactive) then return nil end
+	local win = ui.win
+	if isDescendant(ap.button, win) then
+		if not (win and win:IsShown()) or ui.moving or ui.splashing or ui.settingsOpen or ui.closing or now() < ui.animUntil then
+			return nil
+		end
+	end
+	if placeBlock(ap.place) then return nil end
+	return ap.button, ap.place
+end
+
+local function activePlaceTarget()
+	local win = ui.win
+	if win and win:IsShown() and ui.tab == "Ride" and ui.screen == "confirm" and ui.placeName and not ui.confirmKey
+		and not (ui.moving or ui.splashing or ui.settingsOpen or ui.closing or now() < ui.animUntil) then
+		if not placeBlock(ui.placeName) then
+			local scr = ui.screens and ui.screens.confirm
+			if scr and scr.request then return scr.request, ui.placeName end
+		end
+	end
+	return armedPlaceTarget()
+end
+
 -- What each overlay sits on, and whether it may be used now. The Drive tab's two (GO when
 -- it would also post the advert, and the Advertise pill) come from Driver.lua.
 local function overlayTarget(which)
 	local win = ui.win
+	if which == "request" then
+		local placeBtn = activePlaceTarget()
+		if placeBtn then return placeBtn end
+	end
 	if which == "share" then
 		-- the visible share pill of the current page or standalone card (UI.Share: flex, wrapped, cut, rank)
 		if win and win:IsShown() and (ui.moving or ui.splashing or ui.settingsOpen or ui.closing or now() < ui.animUntil) then
@@ -208,7 +306,8 @@ local function overlayTarget(which)
 		return scr.request
 	else
 		local rv = rideView()
-		if not cancellable(rv) then return nil end
+		local bs = bookingState()
+		if not (cancellable(rv) or (bs and bs.active)) then return nil end
 		return scr.cancel
 	end
 end
@@ -285,6 +384,28 @@ end
 -- Book as the pill does in a fight (UI.Rider.Confirm): the request goes, the whisper doesn't. Only
 -- while the open card's own Request pill is under it, for a driver who can still be asked;
 -- W.RequestRide sends nothing again for a ride already asked for, so one click is one request.
+local function combatPlaceRequest(b, place)
+	local pill = b.pill
+	if not (place and pill and overPill(b) and pill:IsVisible() and not pill.inactive) then
+		UI.Toast(W.L["Can't request in combat"], "warn")
+		return
+	end
+	if isDescendant(pill, ui.win) and not (ui.win and ui.win:IsShown() and not (ui.closing or ui.settingsOpen or ui.moving)) then
+		UI.Toast(W.L["Can't request in combat"], "warn")
+		return
+	end
+	local why, plan = placeBlock(place)
+	local ride
+	if not why then ride, why = call(W.Booking.Start, place, plan and plan.maxCopper or placeMaxCopper()) end
+	if not ride then
+		UI.Toast(BLOCK_TEXT[why or ""] or W.L["Couldn't send the request"], "warn")
+		return
+	end
+	UI.Toast(W.L["Request sent. No whisper in combat."], "info")
+	ui.manual = "home"
+	UI.Refresh(true)
+end
+
 local function combatRequest(b)
 	local key, win = ui.confirmKey, ui.win
 	local scr = ui.screens and ui.screens.confirm
@@ -458,6 +579,20 @@ local function buildSecure()
 		self.armed = nil
 		if down or inCombat() then return end
 		self:SetAttribute("macrotext", "")
+		local _, place = activePlaceTarget()
+		if place then
+			local why, plan = placeBlock(place)
+			if why then return end
+			local first = plan and plan.drivers and plan.drivers[1]
+			local d = first and (first.driver or first)
+			local macro = d and requestMacro(first.key, d)
+			if macro then
+				self:SetAttribute("type", "macro")
+				self:SetAttribute("macrotext", macro)
+			end
+			self.armed = { place = place, maxCopper = plan and plan.maxCopper or placeMaxCopper() }
+			return
+		end
 		local key = ui.confirmKey
 		local why, d = requestBlock(key)
 		if why then return end
@@ -467,15 +602,27 @@ local function buildSecure()
 		self:SetAttribute("macrotext", macro)
 		self.armed = d.key
 	end, function(self, armed)
-		if armed then
+		if type(armed) == "table" and armed.place then
+			local ride, why = call(W.Booking.Start, armed.place, armed.maxCopper)
+			if not ride and why then UI.Toast(BLOCK_TEXT[why] or W.L["Couldn't send the request"], "warn") end
+			ui.manual = "home"
+			UI.Refresh(true)
+		elseif armed then
 			local ride, why = call(W.RequestRide, armed)
 			if not ride and why then UI.Toast(BLOCK_TEXT[why] or W.L["Couldn't send the request"], "warn") end
 			ui.manual = "home"
 			UI.Refresh(true)
 		elseif inCombat() then
-			combatRequest(self)
+			local ap = ui.armedPlace
+			if ap and self.pill == ap.button and ap.place then
+				combatPlaceRequest(self, ap.place)
+			elseif ui.placeName and not ui.confirmKey and self.pill == (ui.screens and ui.screens.confirm and ui.screens.confirm.request) then
+				combatPlaceRequest(self, ui.placeName)
+			else
+				combatRequest(self)
+			end
 		else
-			local why = requestBlock(ui.confirmKey)
+			local why = ui.placeName and placeBlock(ui.placeName) or requestBlock(ui.confirmKey)
 			UI.Toast(BLOCK_TEXT[why or ""] or W.L["Couldn't send the request"], "warn")
 		end
 	end)
@@ -484,8 +631,9 @@ local function buildSecure()
 		if down or inCombat() then return end
 		self:SetAttribute("macrotext", "")
 		local rv = rideView()
-		if not cancellable(rv) then return end
-		local macro = cancelMacro(rv)
+		local bs = bookingState()
+		if not (cancellable(rv) or (bs and bs.active)) then return end
+		local macro = rv and cancelMacro(rv)
 		if not macro then
 			self.armed = "quiet"
 			return
@@ -589,10 +737,59 @@ local function buildSecure()
 	UI.secure = secure
 end
 
+-- Arms a Request button (on Confirm, Home, or a standalone UIParent card) to start a place booking.
+function UI.ArmPlaceRequest(button, place)
+	if not button then
+		ui.armedPlace = nil
+		if not inCombat() and UI.SyncSecure then UI.SyncSecure() end
+		return
+	end
+	place = S(place)
+	if not place then
+		if ui.armedPlace and ui.armedPlace.button == button then ui.armedPlace = nil end
+		if not inCombat() and UI.SyncSecure then UI.SyncSecure() end
+		return
+	end
+	ui.armedPlace = { button = button, place = place }
+	if not button._wuberPlaceHooked and type(button.HookScript) == "function" then
+		button._wuberPlaceHooked = true
+		button:HookScript("OnShow", function() if not inCombat() and UI.SyncSecure then UI.SyncSecure() end end)
+		button:HookScript("OnHide", function() if not inCombat() and UI.SyncSecure then UI.SyncSecure() end end)
+		button:HookScript("OnClick", function(self)
+			if self.inactive then return end
+			local ap = ui.armedPlace
+			if not (ap and ap.button == self and ap.place) then return end
+			if inCombat() then
+				local why, plan = placeBlock(ap.place)
+				if why then
+					UI.Toast(BLOCK_TEXT[why] or W.L["Couldn't send the request"], "warn")
+					return
+				end
+				local ride, rwhy = call(W.Booking.Start, ap.place, plan and plan.maxCopper or placeMaxCopper())
+				if not ride and rwhy then
+					UI.Toast(BLOCK_TEXT[rwhy] or W.L["Couldn't send the request"], "warn")
+				else
+					UI.Toast(W.L["Request sent. No whisper in combat."], "info")
+					ui.manual = "home"
+					UI.Refresh(true)
+				end
+			else
+				ui.animUntil = 0
+				if UI.SyncSecure then UI.SyncSecure() end
+				UI.Toast(W.L["One moment - click Request again"], "info")
+			end
+		end)
+	end
+	if not inCombat() and UI.SyncSecure then UI.SyncSecure() end
+end
+
 -- internals other modules use (bound at load by later modules, or called late)
 Mod.BLOCK_TEXT = BLOCK_TEXT
 Mod.buildSecure = buildSecure
 Mod.doCancel = doCancel
 Mod.hideOverlays = hideOverlays
+Mod.placeBlock = placeBlock
+Mod.placeMaxCopper = placeMaxCopper
+Mod.placePlan = placePlan
 Mod.requestBlock = requestBlock
 Mod.requestMacro = requestMacro
