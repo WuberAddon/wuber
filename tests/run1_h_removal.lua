@@ -47,7 +47,7 @@ test("run1h: a joined rider the summon passes over is explained, not 'Open - wai
 	DR.PlaceStale = function() return true end
 	ok(DR.NextSummon() == nil, "no summon")
 	local plan = DR.Plan()
-	ok(plan.title ~= "Open - waiting for riders", "title: " .. tostring(plan.title))
+	ok(plan.title ~= "Open · waiting for riders", "title: " .. tostring(plan.title))
 	ok((plan.title or ""):find("Dan", 1, true), "names the rider: " .. tostring(plan.title))
 	T.clean(w)
 end)

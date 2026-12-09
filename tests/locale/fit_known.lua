@@ -37,8 +37,6 @@ return {
 		ptBR = {
 		},
 		ruRU = {
-			["crew/folded | Crew.lua:185(Tokens.lua) FontString | overlap"] = "overlap: overlaps Screens.lua:214(Tokens.lua) FontString 'Ваша команда. Ч�~' (96 x 2) ('В вашей команде')",
-			["crew_noanswer_long/folded | Crew.lua:185(Tokens.lua) FontString | overlap"] = "overlap: overlaps Screens.lua:214(Tokens.lua) FontString 'Ваша команда. Ч�~' (96 x 2) ('В вашей команде')",
 			["crew_noanswer_long/folded | Wizard.lua:123(Tokens.lua) sub | cut"] = "cut: cut short ('...') ('Чтобы открытьс�~')",
 			["earnings/folded | Earnings.lua:667(Tokens.lua) label | cut"] = "cut: cut short ('...') ('Команда')",
 			["earnings/unfolded | Earnings.lua:667(Tokens.lua) label | cut"] = "cut: cut short ('...') ('Команда')",
@@ -65,11 +63,9 @@ return {
 		koKR = {
 			["console_open/unfolded | Earnings.lua:1072(Tokens.lua) sub | cut"] = "cut: cut short ('...') ('칸을 누르세요')",
 			["crew_noanswer_long/folded | Wizard.lua:123(Tokens.lua) sub | cut"] = "cut: cut short ('...') ('열려면 차원문을 클�~')",
-			["crew/folded | Crew.lua:185(Tokens.lua) FontString | overlap"] = "overlap: overlaps Screens.lua:234(Tokens.lua) FontString \"내 크루입니다. 흑마�~\" (98 x 6) ('내 크루에 있음')",
 			["messages/folded | Messages.lua:383(Tokens.lua) when | under"] = "under: partly under Messages.lua:357 Button \"환영, 지불 부�~\" (113 x 4) ('내 대기열에서 첫 번�~')",
 			["messages/unfolded | Messages.lua:383(Tokens.lua) when | under"] = "under: partly under Messages.lua:357 Button \"환영, 지불 부�~\" (113 x 4) ('내 대기열에서 첫 번�~')",
 			["messages_edit/unfolded | Messages.lua:383(Tokens.lua) when | under"] = "under: partly under Messages.lua:357 Button \"환영, 지불 부�~\" (113 x 4) ('내 대기열에서 첫 번�~')",
-			["crew_noanswer_long/folded | Crew.lua:185(Tokens.lua) FontString | overlap"] = "overlap: overlaps Screens.lua:234(Tokens.lua) FontString \"내 크루입니다. 흑마�~\" (98 x 6) ('내 크루에 있음')",
 			["messages_line_greet/unfolded | Messages.lua:383(Tokens.lua) when | under"] = "under: partly under Messages.lua:357 Button \"환영, 지불 부�~\" (113 x 4) ('내 대기열에서 첫 번�~')",
 			["messages_line_pay/unfolded | Messages.lua:383(Tokens.lua) when | under"] = "under: partly under Messages.lua:357 Button \"환영, 지불 부�~\" (113 x 4) ('내 대기열에서 첫 번�~')",
 			["messages_line_next/unfolded | Messages.lua:383(Tokens.lua) when | under"] = "under: partly under Messages.lua:357 Button \"환영, 지불 부�~\" (113 x 4) ('내 대기열에서 첫 번�~')",
@@ -101,7 +97,6 @@ return {
 			["earnings_tips/unfolded | Earnings.lua:734(Tokens.lua) label | cut"] = "cut: cut short ('...') ('重置统计')",
 			["earnings_tips/unfolded | Earnings.lua:798(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('每小时10金')",
 			["finding_grouped/folded | Booking.lua:489(Tokens.lua) to | cut"] = "cut: cut short ('...') ('Undercity')",
-			["login_drive/folded | Button.lua:983(Tokens.lua) sub | cut"] = "cut: cut short ('...') ('点击下方的“开放”�~')",
 			["login_paused/folded | Button.lua:983(Tokens.lua) sub | cut"] = "cut: cut short ('...') ('没有新的人被邀请：�~')",
 			["menu_chat/folded | Sheets.lua:561(Tokens.lua) sub | cut"] = "cut: cut short ('...') ('你下一次点击大按钮�~')",
 			["raincheck/folded | Cards.lua:276(Tokens.lua) title | overlap"] = "overlap: overlaps Moments.lua:391(Tokens.lua) label '接受' (32 x 3) ('Nia's Portals')",

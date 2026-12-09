@@ -253,7 +253,7 @@ local function drawSlot(v)
 	local plan = dr("Plan")
 	plan = type(plan) == "table" and plan or {}
 	local slot, hero = v.slot, v.hero
-	slot.title:SetText(S(plan.title) or (IsOpen() and W.L["Open - waiting for riders"] or W.L["Closed"]))
+	slot.title:SetText(S(plan.title) or (IsOpen() and W.L["Open · waiting for riders"] or W.L["Closed"]))
 	local T = W.Theme
 	if T and T.SIZE and T.SetFont then
 		local sizeName = (plan.titleSize and T.SIZE[plan.titleSize]) and plan.titleSize or "display"

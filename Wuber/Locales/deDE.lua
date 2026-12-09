@@ -3974,6 +3974,21 @@ L["%d+ Wuber players checked for drivers"] = "%d+ Wuber-Spieler haben nach Fahre
 -- L["RIDERS CANNOT SEE YOU: crew not complete."] = "RIDERS CANNOT SEE YOU: crew not complete."
 -- L["RIDERS SEE YOU AS BUSY: crew on call"] = "RIDERS SEE YOU AS BUSY: crew on call"
 
+L["No Warlock is asking for clickers right now."] = "Kein Hexenmeister sucht gerade Klicker."
+L["No Warlock is asking for clickers right now. Warlocks: press \"I need clickers\" above."] = "Kein Hexenmeister sucht gerade Klicker. Hexenmeister: Drückt oben auf „Ich brauche Klicker“."
+L["Press \"I can click\" and Warlocks who need clickers see you and your zone for 30 minutes."] = "Drück auf „Ich kann klicken“, dann sehen Hexenmeister, die Klicker brauchen, dich und deine Zone 30 Minuten lang."
+L["Warlocks cast and click; others click the portal. Each says yes once."] = "Hexenmeister zaubern und klicken; andere klicken das Portal. Jeder stimmt einmal zu."
+L["Paused · %s waiting"] = "Pausiert · %s wartet"
+L["Open · waiting for riders"] = "Offen · wartet auf Fahrgäste"
+L["%s to %s · whisper word: %s"] = "%s nach %s · Flüsterwort: %s"
+L["click Start in Wuber's Drive tab"] = "klicke im Reiter „Fahren“ von Wuber auf Start"
+L["click Open in Wuber's Drive tab"] = "klicke im Reiter „Fahren“ von Wuber auf Offen"
+L["Click Start below to begin raid summons"] = "Klicke unten auf Start, um Schlachtzugs-Beschwörungen zu beginnen"
+L["Click Open below to start taking riders"] = "Klicke unten auf Offen, um Fahrgäste anzunehmen"
+L["click Start below"] = "klicke unten auf Start"
+L["click Open below"] = "klicke unten auf Offen"
+L["Note..."] = "Notiz..."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (dort sind noch nicht genug Leute, um das Portal zu klicken)."
 -- L[" (where you stand)"] = " (wo du stehst)"

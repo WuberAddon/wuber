@@ -75,7 +75,7 @@ test("crew relog 1: a clicker logs out to relog: the Drive screen says whom it w
 	w:advance(2)
 	eq(DR.AutoPauseReason(), nil, "back online: the pause lifts by itself")
 	ok(DR.IsOpen(), "still open: no click needed")
-	eq(DR.Plan().title, "Open - waiting for riders", "the Drive screen is back to open")
+	eq(DR.Plan().title, "Open · waiting for riders", "the Drive screen is back to open")
 	T.clean(w)
 end)
 

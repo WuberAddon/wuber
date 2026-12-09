@@ -3973,6 +3973,21 @@ L["%d+ Wuber players checked for drivers"] = "%d+ joueurs Wuber ont cherché des
 -- L["RIDERS CANNOT SEE YOU: crew not complete."] = "RIDERS CANNOT SEE YOU: crew not complete."
 -- L["RIDERS SEE YOU AS BUSY: crew on call"] = "RIDERS SEE YOU AS BUSY: crew on call"
 
+L["No Warlock is asking for clickers right now."] = "Aucun démoniste ne cherche de cliqueurs pour le moment."
+L["No Warlock is asking for clickers right now. Warlocks: press \"I need clickers\" above."] = "Aucun démoniste ne cherche de cliqueurs pour le moment. Démonistes : appuyez sur \"J'ai besoin de cliqueurs\" ci-dessus."
+L["Press \"I can click\" and Warlocks who need clickers see you and your zone for 30 minutes."] = "Appuyez sur \"Je peux cliquer\" et les démonistes qui cherchent des cliqueurs vous voient, avec votre zone, pendant 30 minutes."
+L["Warlocks cast and click; others click the portal. Each says yes once."] = "Les démonistes lancent et cliquent ; les autres cliquent sur le portail. Chacun accepte une fois."
+L["Paused · %s waiting"] = "En pause · %s en attente"
+L["Open · waiting for riders"] = "Ouvert · en attente de passagers"
+L["%s to %s · whisper word: %s"] = "%s vers %s · mot à chuchoter : %s"
+L["click Start in Wuber's Drive tab"] = "cliquez sur Démarrer dans l'onglet Conduire de Wuber"
+L["click Open in Wuber's Drive tab"] = "cliquez sur Ouvrir dans l'onglet Conduire de Wuber"
+L["Click Start below to begin raid summons"] = "Cliquez sur Démarrer ci-dessous pour lancer les invocations de raid"
+L["Click Open below to start taking riders"] = "Cliquez sur Ouvrir ci-dessous pour commencer à prendre des passagers"
+L["click Start below"] = "cliquez sur Démarrer ci-dessous"
+L["click Open below"] = "cliquez sur Ouvrir ci-dessous"
+L["Note..."] = "Note..."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (pas encore assez de monde là-bas pour cliquer sur le portail)."
 -- L[" (where you stand)"] = " (là où vous êtes)"

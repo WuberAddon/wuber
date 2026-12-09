@@ -3973,6 +3973,21 @@ L["%d+ Wuber players checked for drivers"] = "운전자를 확인한 Wuber 플�
 -- L["RIDERS CANNOT SEE YOU: crew not complete."] = "RIDERS CANNOT SEE YOU: crew not complete."
 -- L["RIDERS SEE YOU AS BUSY: crew on call"] = "RIDERS SEE YOU AS BUSY: crew on call"
 
+L["No Warlock is asking for clickers right now."] = "지금 클릭 도우미를 찾는 흑마법사가 없습니다."
+L["No Warlock is asking for clickers right now. Warlocks: press \"I need clickers\" above."] = "지금 클릭 도우미를 찾는 흑마법사가 없습니다. 흑마법사는 위의 \"도우미가 필요해요\"를 누르세요."
+L["Press \"I can click\" and Warlocks who need clickers see you and your zone for 30 minutes."] = "\"클릭할 수 있어요\"를 누르면 도우미가 필요한 흑마법사에게 30분 동안 나와 내 지역이 보입니다."
+L["Warlocks cast and click; others click the portal. Each says yes once."] = "흑마법사는 시전하고 클릭하며, 나머지는 차원문을 클릭합니다. 각자 한 번씩 수락합니다."
+L["Paused · %s waiting"] = "일시 중지 · %s 대기 중"
+L["Open · waiting for riders"] = "영업 중 · 승객 대기"
+L["%s to %s · whisper word: %s"] = "%2$s행 %1$s · 귓속말 단어: %3$s"
+L["click Start in Wuber's Drive tab"] = "Wuber의 운행 탭에서 시작을 클릭하세요"
+L["click Open in Wuber's Drive tab"] = "Wuber의 운행 탭에서 열기를 클릭하세요"
+L["Click Start below to begin raid summons"] = "아래의 시작을 클릭해 공격대 소환을 시작하세요"
+L["Click Open below to start taking riders"] = "아래의 열기를 클릭해 승객 받기를 시작하세요"
+L["click Start below"] = "아래의 시작을 클릭하세요"
+L["click Open below"] = "아래의 열기를 클릭하세요"
+L["Note..."] = "메모..."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (그곳에 차원문을 클릭할 사람이 아직 부족합니다)."
 -- L[" (where you stand)"] = " (지금 서 있는 곳)"

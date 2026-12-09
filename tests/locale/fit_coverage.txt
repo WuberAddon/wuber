@@ -96,6 +96,7 @@ drawn	%s tipped in all
 drawn	%s tips
 drawn	%s to %s
 drawn	%s to %s - whisper word: %s
+drawn	%s to %s · whisper word: %s
 drawn	%s verified summons
 drawn	%s yours · %s crew
 drawn	%s · level %d+
@@ -184,6 +185,8 @@ drawn	Check my game
 drawn	Choose
 drawn	Classic
 drawn	Clear
+drawn	Click Open below to start taking riders
+drawn	Click Start below to begin raid summons
 drawn	Clickers
 drawn	Clickers available
 drawn	Clickers in a crew: Earnings now shows your own share of this shift, also with Advanced mode off.
@@ -265,6 +268,7 @@ drawn	Gold an hour, by time of day
 drawn	Got it
 drawn	Greeting
 drawn	Happy to click for Warlocks?
+drawn	Heard by riders: %d asked in the last 10 minutes
 drawn	Help: finding drivers
 drawn	Here
 drawn	Hidden messages: at most 12 at once, then 2 a second. One whisper back to a public request (once an hour for each person, never in combat), and one thank-you whisper to your driver after you pay (change or switch off in Settings). Every other line waits for your click, unless you switched it on in Messages.
@@ -334,6 +338,8 @@ drawn	Nice
 drawn	Night
 drawn	Night Owl
 drawn	No Soul Shards on this Warlock
+drawn	No Warlock is asking for clickers right now.
+drawn	No Warlock is asking for clickers right now. Warlocks: press "I need clickers" above.
 drawn	No Warlock is asking for clickers right now. Warlocks: press I need clickers above.
 drawn	No answer: %s may not have Wuber
 drawn	No charge
@@ -353,6 +359,7 @@ drawn	Not a rider (a helper)
 drawn	Not now
 drawn	Not paid, so no level progress.
 drawn	Note for riders
+drawn	Note...
 drawn	Nothing here is shared outside the game, and Wuber never sends anything in chat without your click, except the short auto-reply to riders who ask in public and the Messages lines you switch on (Settings can turn the auto-reply off).
 drawn	Nothing is said
 drawn	Nothing is said (right-click)
@@ -375,6 +382,7 @@ drawn	Open for a few hours and your best times light up here.
 drawn	Open for a while to see what you make an hour.
 drawn	Open needs 2 others in your group to click the portal: invite them from Crew.
 drawn	Open the Group Finder, go to List yourself, choose the Custom category, pick a Playstyle, click the Note box and type the note below by hand, then List me.
+drawn	Open · waiting for riders
 drawn	Opening rift... %s/%s clickers tapped
 drawn	Options
 drawn	Order
@@ -385,6 +393,7 @@ drawn	Pause
 drawn	Paused
 drawn	Paused - %s waiting
 drawn	Paused during combat
+drawn	Paused · %s waiting
 drawn	Paused: crew not complete
 drawn	Pay %s
 drawn	Pay %s %s
@@ -398,12 +407,16 @@ drawn	Ping drivers
 drawn	Players Wuber won't invite or summon. Your crew shares this list.
 drawn	Post an advert when I go online
 drawn	Posts one line in public chat, always starting [Wuber], so riders find you and get the addon.
+drawn	Press "I can click" and Warlocks who need clickers see you and your zone for 30 minutes.
 drawn	Press I can click and Warlocks who need clickers see you and your zone for 30 minutes.
 drawn	Price
 drawn	Price and place
 drawn	Public chat channels you read, not whispers.
 drawn	Public chat: "wtb tp" now counts as a summon request, and "wts tp" as a summon seller.
 drawn	Put %s in the trade window for %s.
+drawn	PvP nearby · riders are warned
+drawn	RIDERS CANNOT SEE YOU: crew not complete.
+drawn	RIDERS SEE YOU AS BUSY: crew on call
 drawn	Raid summons
 drawn	Raid summons - nobody waiting
 drawn	Raid summons stopped
@@ -558,6 +571,7 @@ drawn	Waiting for %s's %s
 drawn	Waiting for riders
 drawn	Waiting for the portal
 drawn	Warlocks
+drawn	Warlocks cast and click; others click the portal. Each says yes once.
 drawn	Warlocks pause
 drawn	Warlocks who need clickers see you and your zone. If one adds you, accept the crew offer in your Wuber.
 drawn	Warlocks who need people to click their portal. Offer to click for one.
@@ -607,6 +621,7 @@ drawn	Wuber whispers it to your rider without your click, when you start their s
 drawn	Wuber whispers it without your click to a rider without the app who is first in your line and has waited 10 seconds, once per ride.
 drawn	Wuber won't invite on an unclear whisper or for a place you don't summon to: those wait in your list. It never invites a blocked player.
 drawn	Wuber's lowest fare is %s
+drawn	YOU ARE OPEN · riders see you in %s for %s
 drawn	You
 drawn	You are not listed in the Group Finder
 drawn	You are offline but still listed in the Group Finder
@@ -649,6 +664,10 @@ drawn	about %d min
 drawn	about %s
 drawn	an hour · target %s
 drawn	casts %s
+drawn	click Open below
+drawn	click Open in Wuber's Drive tab
+drawn	click Start below
+drawn	click Start in Wuber's Drive tab
 drawn	click Trade in the trade window
 drawn	click the portal here when it opens
 drawn	click: accepts the trade
@@ -700,8 +719,3 @@ drawn	with the By clicks rule
 drawn	your crew clicks the portal
 drawn	your summoners take them in turn
 drawn	{driver} becomes your driver's name.
-drawn	Heard by riders: %d asked in the last 10 minutes
-drawn	PvP nearby · riders are warned
-drawn	RIDERS CANNOT SEE YOU: crew not complete.
-drawn	RIDERS SEE YOU AS BUSY: crew on call
-drawn	YOU ARE OPEN · riders see you in %s for %s

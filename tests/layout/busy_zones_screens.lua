@@ -38,6 +38,9 @@ function X.install(L, W)
 				if type(bz) ~= "table" then return r end
 				-- (outside a photo tour, as in the button suite's world, there is no shot stub: the shot stays as the lab made it)
 				if shotStub(bz, "Summary", function() return demo end) == false then return r end
+				if type(w.Drive) == "table" and type(w.Drive.Sorted) == "function" then
+					shotStub(w.Drive, "Sorted", function() return {} end)
+				end
 				local d = w.Driver
 				if type(d.RefreshNow) == "function" then d.RefreshNow() elseif type(d.Refresh) == "function" then d.Refresh(true) end
 				local v = type(d.ui) == "table" and d.ui.console

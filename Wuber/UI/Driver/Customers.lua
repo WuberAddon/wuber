@@ -151,7 +151,7 @@ end
 local function noteRow(s, b)
 	local f = CreateFrame("Frame", nil, b)
 	f:SetSize(320, 46)
-	f.note = T.ListButton(f, 132, 46, "Note...", nil, "note", "glow")
+	f.note = T.ListButton(f, 132, 46, W.L["Note..."], nil, "note", "glow")
 	f.note:SetPoint("LEFT", f, "LEFT", 0, 0)
 	safeScript(f.note, "OnClick", function() s.pick("note") end)
 	T.Tip(f.note, W.L["Note"], function()
@@ -231,7 +231,7 @@ function D.CustomerMenu(s, list, item, c)
 	row.gift.label:SetText(at and W.Lf("Gifted %s", dayText(at) or "") or W.L["Gifted"])
 	row.gift.label:SetTextColor(T.RGB(at and "muted" or "white"))
 	local rec = entry(c.name)
-	row.note.label:SetText((rec and S(rec.note)) and W.L["Edit note"] or "Note...")
+	row.note.label:SetText((rec and S(rec.note)) and W.L["Edit note"] or W.L["Note..."])
 	row.fit()
 	add[#add + 1] = "custnote"
 	local at2 = #list + 1

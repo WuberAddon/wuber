@@ -364,7 +364,7 @@ test("drive: a whole ride on a live realm: invite, summon, payment typed by the 
 	eq(session(cal).rides, 1, "every window counts the session")
 	eq(stats(ana).copper, 5000, "the cashier's account keeps the lifetime count")
 	eq(stats(bea).copper, 0)
-	eq(plan(ana).title, "Open - waiting for riders")
+	eq(plan(ana).title, "Open · waiting for riders")
 	eq(#w.blocked, 0)
 	for _, x in ipairs(w.typed or {}) do eq(x.by, "Dan Miller", "only the rider typed gold") end
 	clean(w)

@@ -370,8 +370,9 @@ local function buildDone(body)
 			if removed then
 				s.unpaidText:SetPara(W.L["Removed from the group"])
 			else
-				s.unpaidText:SetPara(W.L["Not paid, so no level progress."] .. "\n\n"
-					.. T.Code("red") .. W.L["Drivers can block riders who don't pay."] .. "|r"
+				local endedByRider = rv.raw and rv.raw.endedBy == "rider"
+				local warn = endedByRider and "" or ("\n\n" .. T.Code("muted") .. W.L["Drivers can block riders who don't pay."] .. "|r")
+				s.unpaidText:SetPara(W.L["Not paid, so no level progress."] .. warn
 					.. (mailLine and ("\n\n" .. mailLine) or ""))
 			end
 			rate:SetHeight(math.max(96, (s.unpaidText.paraH or 60) + 48))
