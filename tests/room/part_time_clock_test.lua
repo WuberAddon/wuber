@@ -201,3 +201,64 @@ test("part-time clock: plural forms for n = 1, 2, 5, 21", function()
 	eq(W.Plural(21, "Your %d minute is up: finishing the riders waiting.", "Your %d minutes are up: finishing the riders waiting."), "Your 21 minutes are up: finishing the riders waiting.", "21 minutes up")
 	T.clean(w)
 end)
+
+test("part-time clock: slash command open starts timer and DR.SetOpen(false) clears shiftEndsAt", function()
+	local w, a, W, DR, D = makeConsole()
+	local v = D.ui.console
+	a:clickOn(v.clock) -- 15
+	a:clickOn(v.clock) -- 30
+
+	local t0 = 1700000000
+	a.env.time = function() return t0 end
+	a:slash("/wuber drive on")
+	w:advance(1)
+	ok(DR.IsOpen(), "driver opened via slash command")
+	eq(W.Char().shiftEndsAt, t0 + 1800, "slash open sets shiftEndsAt")
+	ok(hasText(a, "Open for 30 more minutes"), "console shows 30 more minutes after slash open")
+
+	-- Direct DR.SetOpen(false) (e.g. Drive/Net.lua provider takeover) clears shiftEndsAt
+	DR.SetOpen(false)
+	w:advance(1)
+	ok(not DR.IsOpen(), "driver closed via DR.SetOpen(false)")
+	eq(W.Char().shiftEndsAt, 0, "DR.SetOpen(false) clears shiftEndsAt")
+
+	-- Reopen later via slash command gets fresh end time, then slash close clears it
+	a.env.time = function() return t0 + 2000 end
+	a:slash("/wuber drive on")
+	w:advance(1)
+	ok(DR.IsOpen(), "driver reopened via slash command")
+	eq(W.Char().shiftEndsAt, t0 + 2000 + 1800, "reopen sets fresh shiftEndsAt")
+
+	a:slash("/wuber drive off")
+	w:advance(1)
+	ok(not DR.IsOpen(), "driver closed via slash command")
+	eq(W.Char().shiftEndsAt, 0, "slash close clears shiftEndsAt")
+	T.clean(w)
+end)
+
+test("part-time clock: manual Last ride hides Open for N more minutes countdown", function()
+	local w, a, W, DR, D = makeConsole()
+	local v = D.ui.console
+	a:clickOn(v.clock) -- 15
+	a:clickOn(v.clock) -- 30
+
+	local t0 = 1700000000
+	a.env.time = function() return t0 end
+	D.SetOnline(true)
+	w:advance(1)
+	ok(hasText(a, "Open for 30 more minutes"), "shows 30 more minutes before Last ride")
+
+	w:addBot(T.TESTCHAR, { spot = "Orgrimmar", acceptsInvites = true })
+	local c = DR.Request(T.TESTCHAR, "manual", "summon")
+	ok(c ~= nil, "rider queued")
+
+	DR.SetLastRide(true)
+	w:advance(1)
+	D.RefreshNow()
+	w:advance(0.5)
+	ok(DR.IsOpen(), "still open with rider waiting")
+	ok(DR.LastRide(), "Last ride is active")
+	eq(D.ShiftTimerText(), nil, "ShiftTimerText hidden when Last ride chosen before time expires")
+	ok(not hasText(a, "more minute"), "console hides Open for N more minutes when Last ride active")
+	T.clean(w)
+end)

@@ -419,12 +419,6 @@ function setOnline(on, waitCrew)
 		if type(W.SetDriving) == "function" then call(W.SetDriving, on) else W.Fire("SETTINGS", "drive") end
 	end
 	if not (W.db and (W.db.driverSounds == "fares" or W.db.driverSounds == "off")) then W.Sound(on and "open" or "close") end
-	if on and not RaidMode() and D.Role() == "driver" and IsOpen() then
-		local mins = D.ShiftMinutes()
-		c.shiftEndsAt = mins > 0 and (nowWall() + mins * 60) or 0
-	elseif not on and not IsOpen() then
-		c.shiftEndsAt = 0
-	end
 	if on and not RaidMode() and D.Role() == "driver" and IsOpen() and not c.advertTipShown then
 		c.advertTipShown = true
 		toast(W.L["Tip: put the word Wuber in any advert you type yourself. Wuber players' addons hear it and find you."], "info")
@@ -479,19 +473,44 @@ function D.ShiftTimerText()
 	local ends = c and N(c.shiftEndsAt) or 0
 	if ends <= 0 then return nil end
 	local rem = ends - nowWall()
-	if rem > 0 then
-		local mins = math.max(1, math.ceil(rem / 60))
-		local shiftRow = W.Plural(mins, "Open for %d more minute", "Open for %d more minutes")
-		return shiftRow, "muted"
-	end
 	if DR.LastRide and DR.LastRide() then
+		if rem > 0 then return nil end
 		local mins = D.ShiftMinutes()
 		if mins <= 0 then mins = 30 end
 		local shiftRow = W.Plural(mins, "Your %d minute is up: finishing the riders waiting.", "Your %d minutes are up: finishing the riders waiting.")
 		return shiftRow, "amber"
 	end
+	if rem > 0 then
+		local mins = math.max(1, math.ceil(rem / 60))
+		local shiftRow = W.Plural(mins, "Open for %d more minute", "Open for %d more minutes")
+		return shiftRow, "muted"
+	end
 	return nil
 end
+
+local wasOpen
+local function syncShiftEndsAt()
+	local c = Char()
+	if not c then return end
+	local openNow = IsOpen()
+	if openNow then
+		if wasOpen == false and not RaidMode() and D.Role() == "driver" then
+			local mins = D.ShiftMinutes()
+			c.shiftEndsAt = mins > 0 and (nowWall() + mins * 60) or 0
+		end
+		wasOpen = true
+	else
+		c.shiftEndsAt = 0
+		wasOpen = false
+	end
+end
+
+W.Listen("SETTINGS", function(key)
+	if key == "drive" then
+		syncShiftEndsAt()
+		D.Refresh()
+	end
+end)
 
 function D.CheckShiftTimer()
 	if not IsOpen() or RaidMode() or D.Role() ~= "driver" then return false end
@@ -508,6 +527,7 @@ function D.CheckShiftTimer()
 end
 
 W.OnLogin(function()
+	wasOpen = IsOpen()
 	W.Every(1, function() W.Safe("shift timer", D.CheckShiftTimer) end)
 end)
 
