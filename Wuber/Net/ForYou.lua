@@ -1,11 +1,12 @@
 -- Module: Net.ForYou
 -- Purpose: local-only "For you" suggestions (2.6.3): Hearthstone on cooldown -> bind city, and
 --   quest counts per zone matched to Wuber places/drivers. Never sends anything; never keeps quest titles.
--- API: W.ForYou, W.ForYouInvalidate
--- Internals: HEARTH_ITEM_ID, CACHE_TTL, MAX_ITEMS, hearthOnCooldown, homeSuggestion,
---   resolveZone, questSuggestions, bestOpenDriver, buildSuggestions, invalidate
+-- API: W.ForYou, W.ForYouInvalidate, W.PolestarHandins, W.PolestarState
+-- Internals: HEARTH_ITEM_ID, CACHE_TTL, MAX_ITEMS, MAX_QUESTS, MAX_ENDS, MAX_SPAWNS,
+--   hearthOnCooldown, homeSuggestion, resolveZone, questSuggestions, handinSuggestion,
+--   bestOpenDriver, openDriverForPlace, buildSuggestions, invalidate, polestar, placeOf, spawnOf
 -- Uses: Core.Places, Net.Base, Net.Beacons, Net.DriverList
--- Later: Net.ForYou Polestar hand-ins (04b), UI.Rider.Home (05a/05b)
+-- Later: UI.Rider.Home (05a/05b)
 -- Events: listens QUEST_LOG_UPDATE, BAG_UPDATE_COOLDOWN, DRIVERS; fires (none)
 -- Standalone: no
 -- Test: tests/net/for_you_test.lua
@@ -19,10 +20,13 @@ local plain, str, num = W.Plain, W.Str, W.Num
 local HEARTH_ITEM_ID = 6948
 local CACHE_TTL = 10
 local MAX_ITEMS = 3
+local MAX_QUESTS, MAX_ENDS, MAX_SPAWNS = 30, 3, 8
 
 local cache = {}
 local lastBuildAt = -1000
 local dirty = true
+local polestarBroken = false
+local polestarCache = {}
 
 local function now()
 	if type(GetTime) == "function" then
@@ -124,14 +128,15 @@ local function placeMatchesZone(dest, zone)
 end
 
 local function questSuggestions()
-	if type(C_QuestLog) ~= "table" then return {} end
+	if type(C_QuestLog) ~= "table" then return {}, {} end
 	local nfn, ifn = C_QuestLog.GetNumQuestLogEntries, C_QuestLog.GetInfo
-	if type(nfn) ~= "function" or type(ifn) ~= "function" then return {} end
+	if type(nfn) ~= "function" or type(ifn) ~= "function" then return {}, {} end
 	local okN, rawEntries = pcall(nfn)
 	local entries = okN and num(rawEntries) or nil
-	if not entries or entries <= 0 then return {} end
+	if not entries or entries <= 0 then return {}, {} end
 
 	local byZone = {}
+	local ids = {}
 	local currentHeader = nil
 	for i = 1, math.min(entries, 200) do
 		local okI, rawInfo = pcall(ifn, i)
@@ -139,15 +144,19 @@ local function questSuggestions()
 		if type(info) == "table" then
 			if plain(info.isHeader) == true then
 				currentHeader = str(info.title)
-			elseif currentHeader then
-				local zone = resolveZone(currentHeader)
-				if zone then
-					local entry = byZone[zone.name]
-					if not entry then
-						entry = { zone = zone, count = 0 }
-						byZone[zone.name] = entry
+			else
+				local qid = num(plain(info.questID))
+				if qid then ids[#ids + 1] = qid end
+				if currentHeader then
+					local zone = resolveZone(currentHeader)
+					if zone then
+						local entry = byZone[zone.name]
+						if not entry then
+							entry = { zone = zone, count = 0 }
+							byZone[zone.name] = entry
+						end
+						entry.count = entry.count + 1
 					end
-					entry.count = entry.count + 1
 				end
 			end
 		end
@@ -174,7 +183,159 @@ local function questSuggestions()
 		if da ~= db then return da end
 		return tostring(a.place) < tostring(b.place)
 	end)
+	return out, ids
+end
+
+local function addonLoaded(name)
+	local f = (type(C_AddOns) == "table" and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
+	if type(f) ~= "function" then return false end
+	local ok, a, b = pcall(f, name)
+	if not ok then return false end
+	if b ~= nil then return plain(a) == true and plain(b) == true end
+	return plain(a) == true
+end
+
+local function polestar()
+	if polestarBroken or W.InCombat() then return nil end
+	if not addonLoaded("Polestar") then return nil end
+	local P = rawget(_G, "Polestar")
+	if type(P) ~= "table" then return nil end
+	local api, compat = P.API, P.Compat
+	if type(api) ~= "table" or api.version ~= 1 then return nil end
+	if type(compat) ~= "table" or type(compat.IsQuestReadyForTurnIn) ~= "function" then return nil end
+	return P
+end
+
+local function failPolestar()
+	polestarBroken = true
+	polestarCache = {}
+end
+
+local function boundedNumber(v, lo, hi)
+	if type(v) ~= "number" or v ~= v or v < lo or v > hi then return nil end
+	return v
+end
+
+local function spawnOf(rec, side, here)
+	if type(rec) ~= "table" or type(rec.spawns) ~= "table" then return nil end
+	local fac = rec.faction
+	if type(fac) == "string" and fac ~= "AH" and side and not fac:find(side, 1, true) then return nil end
+	local best
+	for i = 1, math.min(#rec.spawns, MAX_SPAWNS) do
+		local s = rec.spawns[i]
+		if type(s) == "table" and s.f == nil then
+			local map = boundedNumber(s.map, 1, 1e6)
+			local x = boundedNumber(s.x, 0, 100)
+			local y = boundedNumber(s.y, 0, 100)
+			if map and x and y and (not best or (here and map == here and best[1] ~= here)) then
+				best = { map, x / 100, y / 100 }
+			end
+		end
+	end
+	if best then return best[1], best[2], best[3] end
+end
+
+local function placeOf(P, id, side, here)
+	local C = P.Codex
+	if type(C) ~= "table" or type(C.IsLoaded) ~= "function" or C.IsLoaded() ~= true then return nil end
+	local q = C.Quest(id)
+	local ends = type(q) == "table" and q["end"]
+	if type(ends) ~= "table" then return nil end
+	local npcs = type(ends.npc) == "table" and ends.npc or nil
+	if npcs then
+		for i = 1, math.min(#npcs, MAX_ENDS) do
+			local map, x, y = spawnOf(C.Npc(npcs[i]), side, here)
+			if map then return map, x, y end
+		end
+	end
+	local objs = type(ends.object) == "table" and ends.object or nil
+	if objs then
+		for i = 1, math.min(#objs, MAX_ENDS) do
+			local map, x, y = spawnOf(C.Object(objs[i]), side, here)
+			if map then return map, x, y end
+		end
+	end
+end
+
+-- Ready quest hand-in places read from Polestar's Codex when already loaded (never triggers a load).
+function W.PolestarHandins(ids)
+	local out = {}
+	local P = polestar()
+	if not (P and type(ids) == "table") then return out end
+	local side = W.Faction()
+	if side == "" then side = nil end
+	local here = W.MyPosition()
+	local ok = pcall(function()
+		for i = 1, math.min(#ids, MAX_QUESTS) do
+			local id = ids[i]
+			if type(id) == "number" and P.Compat.IsQuestReadyForTurnIn(id) == true then
+				local hit = polestarCache[id]
+				if hit == nil then
+					local map, x, y = placeOf(P, id, side, here)
+					if map then
+						hit = { map, x, y }
+						polestarCache[id] = hit
+					end
+				end
+				if hit then
+					local p = W.PlaceAt(hit[1], hit[2], hit[3])
+					if p then
+						out[#out + 1] = { id = id, place = p.name, map = hit[1], x = hit[2], y = hit[3] }
+					end
+				end
+			end
+		end
+	end)
+	if not ok then
+		failPolestar()
+		return {}
+	end
 	return out
+end
+
+-- Read-only Polestar availability check (no side effects).
+function W.PolestarState()
+	local P = polestar()
+	if not P then return { present = addonLoaded("Polestar"), usable = false } end
+	local C = P.Codex
+	local codex = type(C) == "table" and type(C.IsLoaded) == "function" and C.IsLoaded() == true
+	return { present = true, usable = true, version = P.API.version, codex = codex }
+end
+
+local function handinSuggestion(ids)
+	local handins = W.PolestarHandins(ids)
+	if #handins == 0 then return nil end
+	local groups = {}
+	for i = 1, #handins do
+		local pName = handins[i].place
+		local found
+		for j = 1, #groups do
+			if W.SamePlace(groups[j].place, pName) then
+				found = groups[j]
+				break
+			end
+		end
+		if found then
+			found.count = found.count + 1
+		else
+			groups[#groups + 1] = { place = pName, count = 1 }
+		end
+	end
+	local best = groups[1]
+	for i = 2, #groups do
+		if groups[i].count > best.count then
+			best = groups[i]
+		end
+	end
+	local driver = bestOpenDriver(function(d)
+		return W.SamePlace(d.dest, best.place)
+	end)
+	return {
+		kind = "handin",
+		place = best.place,
+		count = best.count,
+		driver = driver,
+	}
 end
 
 local function openDriverForPlace(place)
@@ -188,7 +349,9 @@ end
 
 local function buildSuggestions()
 	local out = {}
-	-- 04b adds hand-ins first; 04e adds next stop; 04a ships quests then home, capped at MAX_ITEMS.
+	local quests, ids = questSuggestions()
+	local handin = handinSuggestion(ids)
+	if handin then out[#out + 1] = handin end
 	local t = W.Heading and type(W.Heading.Best) == "function" and W.Heading.Best(openDriverForPlace) or nil
 	if t then
 		local merged = false
@@ -209,7 +372,6 @@ local function buildSuggestions()
 			}
 		end
 	end
-	local quests = questSuggestions()
 	for i = 1, #quests do
 		if #out >= MAX_ITEMS then break end
 		out[#out + 1] = quests[i]
