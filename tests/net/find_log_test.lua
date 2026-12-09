@@ -108,6 +108,7 @@ end)
 test("net.findlog: driver silent for 150s is dropped, then heard again logs back with gap", function()
 	local w = world()
 	local r = T.rider(w, TESTCHAR)
+	T.rider(w, BOB) -- online in world so core whisper round does not mark BOB offline
 	T.settle(w)
 	local W = r.W
 
@@ -115,8 +116,8 @@ test("net.findlog: driver silent for 150s is dropped, then heard again logs back
 	r:fire("CHAT_MSG_ADDON", W.PREFIX, dLine, "WHISPER", BOB)
 	eq(#findEvents(W.db.findLog, "heard", W.Key(BOB)), 1, "heard initially")
 
-	-- Silent for > 150s (DRIVER_TTL = 150) + expire tick
-	w:advance(160)
+	-- Silent for > 360s (DRIVER_TTL_WHISPER = 360) + expire tick
+	w:advance(370)
 	local dropped = findEvents(W.db.findLog, "dropped", W.Key(BOB))
 	eq(#dropped, 1, "dropped logged after 150s silence")
 	eq(dropped[1].how, "whisper", "dropped preserves how")
