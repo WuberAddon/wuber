@@ -47,6 +47,7 @@ WuberLabBarSteps = {
 		-- [08c]
 		{ k = "h", t = "Part-time driving" },
 		-- [09a]
+		{ k = "s", n = 91, t = "Set the clock beside Open to 15 minutes and open with your crew: the console counts down; at the end Wuber finishes any riders waiting and closes." },
 		-- [09b]
 		{ k = "h", t = "The empty Ride screen" },
 		-- [10a]
