@@ -47,9 +47,20 @@ local function bookingStop(status)
 	booking.asking = nil
 	booking.status = status
 	booking.rideId = nil
+	booking.movedOn = {}
+	booking.token = booking.token + 1
+end
+local function bookingAccept()
+	if not booking.active then return end
+	booking.active = false
+	booking.accepted = booking.asking
+	booking.asking = nil
+	booking.status = "accepted"
+	booking.rideId = nil
 	booking.token = booking.token + 1
 end
 local bookingAdvanceOrEnd
+local inviteSeq = 0
 
 function W.RideActive()
 	return W.ride ~= nil and not ENDED[W.ride.state]
@@ -110,6 +121,7 @@ end
 local function advance(r, state)
 	if r ~= W.ride or ENDED[r.state] then return false end
 	if (RANK[state] or 0) <= (RANK[r.state] or 0) then return false end
+	if booking.active and r.id == booking.rideId then bookingAccept() end
 	r.state, r.changed = state, now()
 	r.heldAt = nil -- (time held in the old state must not be added to the new state's clock)
 	if (RANK[state] or 0) >= RANK.arrived then r.summonUp, r.summonNoName = false, nil end
@@ -121,6 +133,7 @@ local function advance(r, state)
 		end
 	end
 	if state == "done" then
+		booking.movedOn = {}
 		saveTrip(r)
 		if W.ThankDriver then W.ThankDriver(r) end
 		if W.AutoLeave then W.AutoLeave(r) end
@@ -135,6 +148,7 @@ local function finish(r, state, reason)
 	r.state, r.reason, r.changed = state, reason, now()
 	r.summonUp, r.summonNoName = false, nil
 	if r.paid then noteTime(r, "endedAt") end -- (2.3.0: a paid ride that failed may ask for a raincheck)
+	if not booking.active then booking.movedOn = {} end
 	fireRide(r)
 	return true
 end
@@ -174,6 +188,10 @@ W.On("CHAT_MSG_SYSTEM", function(text)
 	end
 	local r = W.ride
 	if r and r.driverKey == key and (r.state == "requesting" or r.state == "accepted") then
+		if booking.active and r.id == booking.rideId then
+			bookingAdvanceOrEnd(r, "declined", "closed")
+			return
+		end
 		finish(r, "declined", "closed")
 	end
 end)
@@ -272,6 +290,7 @@ end
 -- line is an optional extra (W.CancelWhisper). Returns whether it cancelled.
 function W.CancelRide()
 	if booking.active then bookingStop("cancelled") end
+	booking.movedOn = {}
 	local r = W.ride
 	if not W.RideActive() or (RANK[r.state] or 0) >= RANK.arrived then return false end
 	W.SendTo(r.addr, "C", r.id)
@@ -320,6 +339,7 @@ end
 function W.ClearRide()
 	if W.RideActive() then W.CancelRide()
 	elseif booking.active then bookingStop("cancelled") end
+	booking.movedOn = {}
 	W.ride = nil
 	persist(nil)
 end
@@ -452,14 +472,7 @@ local function heardAccept(addr, key, f)
 	r.heardAt = now()
 	if not r.acceptedAt then tellBooked(key) end
 	r.acceptedAt = r.acceptedAt or now()
-	if booking.active and r.id == booking.rideId then
-		booking.active = false
-		booking.accepted = booking.asking
-		booking.asking = nil
-		booking.status = "accepted"
-		booking.rideId = nil
-		booking.token = booking.token + 1
-	end
+	if booking.active and r.id == booking.rideId then bookingAccept() end
 	if not advance(r, "accepted") then fireRide(r) end
 	if rideGroup(r) then advance(r, "ingroup") end
 end
@@ -620,18 +633,23 @@ end
 -- the driver's own invite is accepted for us automatically (a stranger could time an invite
 -- to the same moment); anyone else's leaves the "Accept invite" button to the rider.
 W.On("PARTY_INVITE_REQUEST", function(inviter)
+	inviteSeq = inviteSeq + 1
+	local seq = inviteSeq
 	local key = W.Key(W.CleanName(inviter))
-	if key and booking.movedOn and booking.movedOn[key] and (not W.ride or W.ride.driverKey ~= key) then
+	local movedAt = key and booking.movedOn and booking.movedOn[key]
+	if movedAt and now() - movedAt <= 120 and (not W.ride or W.ride.driverKey ~= key) then
 		local declineFn = rawget(_G, "DeclineGroup")
 		local declined = not W.IsBlocked("decline") and type(declineFn) == "function" and W.Try("decline", declineFn)
 		if declined then
 			hideInvitePopup()
-			W.After(0.2, hideInvitePopup)
-			W.After(1, hideInvitePopup)
+			W.After(0.2, function() if inviteSeq == seq then hideInvitePopup() end end)
+			W.After(1, function() if inviteSeq == seq then hideInvitePopup() end end)
 		else
 			booking.lateInvite = true
 		end
 		return
+	elseif movedAt and now() - movedAt > 120 then
+		booking.movedOn[key] = nil
 	end
 	local r = W.ride
 	if not W.RideActive() or (RANK[r.state] or 0) >= RANK.ingroup then return end
@@ -1213,19 +1231,19 @@ do
 				end)
 				return r
 			end
-			booking.movedOn[entry.key] = true
+			booking.movedOn[entry.key] = now()
 			booking.declined[#booking.declined + 1] = { key = entry.key, name = entry.name, reason = "gone" }
 			booking.declinedKeys[entry.key] = "gone"
 		end
 		bookingStop("nobody")
 		W.ride = nil
-		persist(nil)
+		fireRide(nil)
 		return nil
 	end
 
 	bookingAdvanceOrEnd = function(r, endState, reason)
 		if r and r.driverKey then
-			booking.movedOn[r.driverKey] = true
+			booking.movedOn[r.driverKey] = now()
 			if endState == "declined" then
 				booking.declined[#booking.declined + 1] = { key = r.driverKey, name = r.driver, reason = reason }
 				booking.declinedKeys[r.driverKey] = reason

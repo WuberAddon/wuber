@@ -310,3 +310,169 @@ test("booking: /reload during booking keeps current ask as single ride and drops
 
 	T.clean(w)
 end)
+
+test("booking: offline driver CHAT_MSG_SYSTEM advances booking instead of getting stuck active", function()
+	local w = T.newWorld()
+	local r = T.rider(w)
+	makeDriver(w, ANA, "Ratchet", 5000)
+	makeDriver(w, BEA, "Ratchet", 6000)
+	T.settle(w)
+
+	r.W.Booking.Start("Ratchet", 10000)
+	w:advance(1)
+	eq(r.W.Booking.State().asking.key, r.W.Key(ANA), "asking driver 1")
+
+	r:fire("CHAT_MSG_SYSTEM", ("No player named '%s' is currently playing."):format(ANA))
+	w:advance(1)
+
+	eq(r.W.Booking.State().active, true, "booking stays active and advances to driver 2")
+	eq(r.W.Booking.State().asking.key, r.W.Key(BEA), "moved to driver 2 after offline driver 1")
+	eq(#rMsgsTo(w, TESTCHAR, BEA), 1, "R sent to driver 2")
+
+	r:fire("CHAT_MSG_SYSTEM", ("No player named '%s' is currently playing."):format(BEA))
+	w:advance(1)
+	eq(r.W.Booking.State().active, false, "booking ends when last driver is offline")
+	eq(r.W.Booking.State().status, "nobody", "status is nobody")
+
+	T.clean(w)
+end)
+
+test("booking: movedOn cleared on booking end, CancelRide, ClearRide, and TTL", function()
+	local w = T.newWorld()
+	local r = T.rider(w)
+	local d1 = makeDriver(w, ANA, "Ratchet", 5000)
+	local d2 = makeDriver(w, BEA, "Ratchet", 6000)
+	T.settle(w)
+
+	local declinedCalls = 0
+	r.env.DeclineGroup = function() declinedCalls = declinedCalls + 1 end
+
+	r.W.Booking.Start("Ratchet", 10000)
+	w:advance(1)
+	w:advance(20)
+	w:advance(1)
+	eq(r.W.Booking.State().asking.key, r.W.Key(BEA), "moved to driver 2")
+
+	d2.W.AcceptRequest(d2.W.incoming[1].id)
+	w:advance(1)
+	r.W.CancelRide()
+	r.W.ClearRide()
+
+	r:fire("PARTY_INVITE_REQUEST", ANA)
+	eq(declinedCalls, 0, "normal invite from previously moved-on driver not auto-declined after ride ends")
+
+	-- TTL: movedOn expires after 120s even while next driver's ride is still active
+	r.W.Booking.Start("Ratchet", 10000)
+	w:advance(1)
+	w:advance(20)
+	w:advance(1)
+	d2.W.AcceptRequest(d2.W.incoming[#d2.W.incoming].id)
+	w:advance(1)
+	d2.W.SendTo(TESTCHAR, "S", r.W.ride.id, "arrived")
+	w:advance(1)
+	w:advance(125)
+	r:fire("PARTY_INVITE_REQUEST", ANA)
+	eq(declinedCalls, 0, "movedOn invite not auto-declined after 120s TTL")
+
+	T.clean(w)
+end)
+
+test("booking: all remaining drivers failing RequestRide fires RIDE event", function()
+	local w = T.newWorld()
+	local r = T.rider(w)
+	local d1 = makeDriver(w, ANA, "Ratchet", 5000)
+	makeDriver(w, BEA, "Ratchet", 6000)
+	T.settle(w)
+
+	r.W.Booking.Start("Ratchet", 10000)
+	w:advance(1)
+
+	-- Driver 2 becomes paused during the wait
+	r.W.drivers[r.W.Key(BEA)].state = "paused"
+
+	local rideEvents = 0
+	r.W.Listen("RIDE", function() rideEvents = rideEvents + 1 end)
+
+	d1.W.DeclineRequest(d1.W.incoming[1].id, "busy")
+	w:advance(1)
+
+	eq(r.W.Booking.State().active, false, "booking inactive")
+	eq(r.W.Booking.State().status, "nobody", "status is nobody")
+	eq(r.W.ride, nil, "W.ride cleared")
+	ok(rideEvents >= 1, "RIDE event fired when all remaining drivers fail RequestRide")
+
+	T.clean(w)
+end)
+
+test("booking: invite or stage S before A clears booking.active", function()
+	local w = T.newWorld()
+	local r = T.rider(w)
+	local d1 = makeDriver(w, ANA, "Ratchet", 5000)
+	makeDriver(w, BEA, "Ratchet", 6000)
+	T.settle(w)
+
+	r.W.Booking.Start("Ratchet", 10000)
+	w:advance(1)
+	r:fire("PARTY_INVITE_REQUEST", ANA)
+	eq(r.W.ride.state, "invited", "ride advanced to invited")
+	eq(r.W.Booking.State().active, false, "booking.active cleared on invite before A")
+	eq(r.W.Booking.State().status, "accepted", "booking.status is accepted")
+
+	r.W.CancelRide()
+	r.W.ClearRide()
+
+	r.W.Booking.Start("Ratchet", 10000)
+	w:advance(1)
+	local inc = d1.W.incoming[#d1.W.incoming]
+	ok(inc, "driver 1 got second request")
+	d1.W.SendTo(inc.buyer, "S", inc.id, "summoning")
+	w:advance(1)
+	eq(r.W.ride.state, "summoning", "ride advanced to summoning on S")
+	eq(r.W.Booking.State().active, false, "booking.active cleared on S before A")
+
+	T.clean(w)
+end)
+
+test("booking: late invite hideInvitePopup timers do not hide accepted driver's popup", function()
+	local w = T.newWorld()
+	local r = T.rider(w)
+	makeDriver(w, ANA, "Ratchet", 5000)
+	local d2 = makeDriver(w, BEA, "Ratchet", 6000)
+	T.settle(w)
+
+	local popupVisible = nil
+	local hideCalls = 0
+	r.env.StaticPopup_FindVisible = function(which)
+		if which == "PARTY_INVITE" then return popupVisible end
+		return nil
+	end
+	r.env.StaticPopup_Hide = function(which)
+		if which == "PARTY_INVITE" then
+			hideCalls = hideCalls + 1
+			popupVisible = nil
+		end
+	end
+	r.env.DeclineGroup = function() end
+	r.W.db.autoAccept = false
+
+	r.W.Booking.Start("Ratchet", 10000)
+	w:advance(1)
+	w:advance(20)
+	w:advance(1)
+	d2.W.AcceptRequest(d2.W.incoming[1].id)
+	w:advance(1)
+
+	-- Late invite from driver 1
+	r:fire("PARTY_INVITE_REQUEST", ANA)
+	w:advance(0.5)
+
+	-- Accepted driver 2's invite arrives within 1s
+	popupVisible = { inviteAccepted = nil }
+	r:fire("PARTY_INVITE_REQUEST", BEA)
+	w:advance(1)
+
+	ok(popupVisible ~= nil, "accepted driver's PARTY_INVITE popup was not hidden")
+	eq(hideCalls, 0, "StaticPopup_Hide not called on accepted driver's popup")
+
+	T.clean(w)
+end)
