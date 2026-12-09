@@ -1287,22 +1287,40 @@ end
 
 local function build()
 	local f = CreateFrame("Frame", "WuberLabFactsPanel", UIParent)
-	-- two columns: the checks on the left, the second account's test lines on the right (one column would be about 1000 high)
-	f:SetSize(PW * 2, math.max(40 + #PANEL * ROW_H + 30, 66 + #LINES * LINE_H + 34))
+	-- two columns inside a scroll area: checks on the left, second account's test lines on the right
+	local screenH = (UIParent and type(UIParent.GetHeight) == "function" and tonumber(UIParent:GetHeight())) or 768
+	local maxH = math.max(360, math.floor(screenH * 0.78))
+	local contentH = math.max(#PANEL * ROW_H + 12, 28 + #LINES * LINE_H + 12)
+	local panelH = math.min(maxH, 36 + contentH + 36)
+	local scrollH = panelH - 70
+	local maxScroll = math.max(0, contentH - scrollH)
+	f:SetSize(PW * 2 + 16, panelH)
 	f:SetFrameStrata("HIGH")
 	f:SetClampedToScreen(true)
 	f:EnableMouse(true)
+	f:SetMovable(true)
+	f:RegisterForDrag("LeftButton")
+	f:SetScript("OnDragStart", function(self) if not L.InCombat() then pcall(self.StartMoving, self) end end)
+	f:SetScript("OnDragStop", function(self) pcall(self.StopMovingOrSizing, self) end)
 	fillTex(f, 0.043, 0.043, 0.086, 0.96)
 	local bar = rawget(_G, "WuberLabBarFrame")
 	if bar then f:SetPoint("TOP", bar, "BOTTOM", 0, -6) else f:SetPoint("CENTER", UIParent, "CENTER", 0, 0) end
 	local title = words(f, 14, 0.8, 0.49, 0.96)
 	title:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -10)
 	title:SetText("Game facts (developer only): checks that need your moment")
+	local scroll = CreateFrame("ScrollFrame", nil, f)
+	scroll:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -34)
+	scroll:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -16, 36)
+	scroll:EnableMouseWheel(true)
+	local content = CreateFrame("Frame", nil, scroll)
+	content:SetSize(PW * 2, contentH)
+	content:SetPoint("TOPLEFT", scroll, "TOPLEFT", 0, 0)
+	scroll:SetScrollChild(content)
 	for i, row in ipairs(PANEL) do
-		local y = -36 - (i - 1) * ROW_H
-		local b = CreateFrame("Button", nil, f)
+		local y = -4 - (i - 1) * ROW_H
+		local b = CreateFrame("Button", nil, content)
 		b:SetSize(160, 24)
-		b:SetPoint("TOPLEFT", f, "TOPLEFT", 12, y)
+		b:SetPoint("TOPLEFT", content, "TOPLEFT", 12, y)
 		fillTex(b, 0.18, 0.1, 0.28, 1)
 		local lab = words(b, 12, 1, 1, 1)
 		lab:SetPoint("CENTER", b, "CENTER", 0, 0)
@@ -1315,20 +1333,20 @@ local function build()
 			if not ok then L.Bug("facts " .. row[1], err) end
 		end)
 		tip(b, row[2])
-		local t = words(f, 11, 0.85, 0.8, 0.92)
-		t:SetPoint("TOPLEFT", f, "TOPLEFT", 182, y + 2)
+		local t = words(content, 11, 0.85, 0.8, 0.92)
+		t:SetPoint("TOPLEFT", content, "TOPLEFT", 182, y + 2)
 		t:SetWidth(PW - 196)
 		t:SetText(row[2])
 	end
-	local head = words(f, 12, 0.8, 0.49, 0.96)
-	head:SetPoint("TOPLEFT", f, "TOPLEFT", PW + 12, -38)
+	local head = words(content, 12, 0.8, 0.49, 0.96)
+	head:SetPoint("TOPLEFT", content, "TOPLEFT", PW + 12, -4)
 	head:SetWidth(PW - 24)
 	head:SetText(LINE_HEAD)
 	for i, row in ipairs(LINES) do
-		local y = -66 - (i - 1) * LINE_H
-		local b = CreateFrame("Button", nil, f)
+		local y = -32 - (i - 1) * LINE_H
+		local b = CreateFrame("Button", nil, content)
 		b:SetSize(210, 24)
-		b:SetPoint("TOPLEFT", f, "TOPLEFT", PW + 12, y)
+		b:SetPoint("TOPLEFT", content, "TOPLEFT", PW + 12, y)
 		fillTex(b, 0.18, 0.1, 0.28, 1)
 		local lab = words(b, 12, 1, 1, 1)
 		lab:SetPoint("CENTER", b, "CENTER", 0, 0)
@@ -1341,10 +1359,48 @@ local function build()
 			if not ok then L.Bug("facts " .. row[1], err) end
 		end)
 		tip(b, row[2])
-		local t = words(f, 11, 0.85, 0.8, 0.92)
-		t:SetPoint("TOPLEFT", f, "TOPLEFT", PW + 232, y + 2)
+		local t = words(content, 11, 0.85, 0.8, 0.92)
+		t:SetPoint("TOPLEFT", content, "TOPLEFT", PW + 232, y + 2)
 		t:SetWidth(PW - 246)
 		t:SetText(row[2])
+	end
+	local sb = CreateFrame("Slider", nil, f)
+	sb:SetWidth(12)
+	sb:SetPoint("TOPRIGHT", f, "TOPRIGHT", -3, -36)
+	sb:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -3, 38)
+	pcall(sb.SetOrientation, sb, "VERTICAL")
+	pcall(sb.SetMinMaxValues, sb, 0, maxScroll)
+	pcall(sb.SetValueStep, sb, 1)
+	pcall(sb.SetValue, sb, 0)
+	fillTex(sb, 0.10, 0.08, 0.16, 0.9)
+	local thumb = sb:CreateTexture(nil, "OVERLAY")
+	thumb:SetColorTexture(0.55, 0.30, 0.85, 0.95)
+	thumb:SetSize(10, math.max(24, math.floor(scrollH * math.min(1, scrollH / math.max(1, contentH)))))
+	pcall(sb.SetThumbTexture, sb, thumb)
+	local syncing = false
+	local function setScroll(v)
+		if syncing then return end
+		syncing = true
+		v = math.min(maxScroll, math.max(0, tonumber(v) or 0))
+		pcall(scroll.SetVerticalScroll, scroll, v)
+		pcall(sb.SetValue, sb, v)
+		syncing = false
+	end
+	sb:SetScript("OnValueChanged", function(_, v) setScroll(v) end)
+	local function onWheel(_, delta)
+		if maxScroll <= 0 then return end
+		local cur = (type(scroll.GetVerticalScroll) == "function" and tonumber(scroll:GetVerticalScroll())) or 0
+		setScroll(cur - (tonumber(delta) or 0) * ROW_H)
+	end
+	scroll:SetScript("OnMouseWheel", onWheel)
+	sb:EnableMouseWheel(true)
+	sb:SetScript("OnMouseWheel", onWheel)
+	if maxScroll <= 0 then
+		sb:Hide()
+	else
+		local hint = words(f, 11, 0.65, 0.6, 0.75)
+		hint:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 12, 12)
+		hint:SetText("Scroll with mouse wheel or bar")
 	end
 	local close = CreateFrame("Button", nil, f)
 	close:SetSize(80, 22)
