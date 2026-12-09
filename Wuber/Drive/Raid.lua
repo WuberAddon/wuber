@@ -572,7 +572,9 @@ W.On("CHAT_MSG_WHISPER", function(text, sender) raidLine(text, sender, true) end
 -- never runs DR.RaidTick, so its rows would stay and show in the next raid. (GROUP_LEFT also comes
 -- when an instance group, a battleground say, ends while I'm still in my raid: then the rows stay.)
 W.On("GROUP_LEFT", function()
-	if W.InGroup() or next(DR.raidRows) == nil then return end
+	if W.InGroup() then return end
+	DR.raidEnded = false
+	if next(DR.raidRows) == nil then return end
 	for k in pairs(DR.raidRows) do DR.raidRows[k] = nil end
 	raidChanged()
 end)

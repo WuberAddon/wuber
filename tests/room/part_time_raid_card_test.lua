@@ -150,3 +150,33 @@ test("part-time raid card: hidden in combat, in an instance, when crew short, or
 	D.RefreshNow()
 	ok(not (v.raidCard and v.raidCard:IsShown()), "hidden when crew left group")
 end)
+
+test("part-time raid card: GROUP_LEFT clears DR.raidEnded so fresh group does not show stale card", function()
+	local w, a, W, DR, D = makeRaidDriver()
+	local v = D.ui.console
+	DR.SetMode("raid")
+	DR.SetRaidRun(true)
+	w:advance(1)
+
+	-- Raid summons stop while inside an instance, then the raid disbands (GROUP_LEFT)
+	a.env.IsInInstance = function() return true, "raid" end
+	DR.SetRaidRun(false)
+	w:advance(1)
+	D.RefreshNow()
+	ok(not (v.raidCard and v.raidCard:IsShown()), "hidden while in instance")
+
+	w:group({ T.ANITA })
+	T.settle(w)
+	D.RefreshNow()
+	eq(DR.raidEnded, false, "GROUP_LEFT clears DR.raidEnded")
+
+	-- Leave instance and form a fresh selling crew group later in the same session
+	a.env.IsInInstance = function() return false, "none" end
+	DR.SetMode("sell")
+	w:group({ T.ANITA, T.BEA, T.CAL })
+	T.settle(w)
+	DR.SyncRoster()
+	w:advance(1)
+	D.RefreshNow()
+	ok(not (v.raidCard and v.raidCard:IsShown()), "stale raid card does not show for fresh group")
+end)

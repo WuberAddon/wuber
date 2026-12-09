@@ -556,6 +556,7 @@ function D.RaidCardDue()
 	local crewShort = type(here) == "number" and here < need and dr("CrewParked") ~= true
 	if dr("IsCaptain") == false or not W.InGroup() or dr("CrewStops") == true or crewShort then
 		D.raidCardActive = false
+		DR.raidEnded = false
 		return false
 	end
 	if inCombat() or call(W.InInstance) == true then return false end

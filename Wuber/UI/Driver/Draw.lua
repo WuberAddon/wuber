@@ -1767,7 +1767,7 @@ end
 
 local function drawRaidCard(v, y)
 	if not D.ShowRaidCard() then
-		if v.raidCard then v.raidCard:Hide() end
+		if v.raidCard then setShown(v.raidCard, false) end
 		return y
 	end
 	local card = v.raidCard
@@ -1779,10 +1779,10 @@ local function drawRaidCard(v, y)
 		T.Lines(card.text, 3)
 		card.text:SetText(W.L["Raid summons are done. Open to everyone for 15 minutes?"])
 		card.openBtn = T.Pill(card, W.L["Open for 15 minutes"], "primary", 164, 26)
-		T.Box(card.openBtn.label, card.openBtn, { min = 130, max = 210, pad = 26, flow = true })
+		T.Box(card.openBtn.label, card.openBtn, { min = 130, max = 196, pad = 26, flow = true })
 		safeScript(card.openBtn, "OnClick", function() D.OpenFromRaidCard() end)
 		card.skipBtn = T.Pill(card, W.L["Not now"], "ghost", 96, 26)
-		T.Box(card.skipBtn.label, card.skipBtn, { min = 76, max = 120, pad = 26, flow = true })
+		T.Box(card.skipBtn.label, card.skipBtn, { min = 76, max = 108, pad = 26, flow = true })
 		safeScript(card.skipBtn, "OnClick", function() D.DismissRaidCard() end)
 		card.openBtn:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", 14, 12)
 		card.skipBtn:SetPoint("LEFT", card.openBtn, "RIGHT", 8, 0)
@@ -1794,7 +1794,7 @@ local function drawRaidCard(v, y)
 	card:SetHeight(h)
 	card:ClearAllPoints()
 	card:SetPoint("TOPLEFT", v.scroll.content, "TOPLEFT", PAD, -y)
-	card:Show()
+	setShown(card, true)
 	return y + h + 12
 end
 
