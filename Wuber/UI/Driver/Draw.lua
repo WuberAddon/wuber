@@ -1069,7 +1069,7 @@ local function drawQueue(v, y, t)
 			v.qglass:ClearAllPoints()
 			v.qglass:SetPoint("LEFT", v.qcount, "LEFT", math.min(190, math.ceil(cw) + 6), 0)
 		end
-		setShown(v.qglass, queued)
+		setShown(v.qglass, queued and not D.SheetOpen())
 	end
 	y = y + 24
 	local stations = D.Stations()
