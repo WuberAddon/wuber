@@ -727,7 +727,19 @@ function D.BuildOpenHeader(parent, width)
 	T.Box(card.find.label, card.find, { min = 96, max = maxBtnW, pad = 22, flow = true })
 	safeScript(card.find, "OnClick", function()
 		local UI = W.UI
-		if UI and UI.SelectTab then UI.SelectTab("Clickers") end
+		if not UI then return end
+		if UI.IsShown and not UI.IsShown() and UI.MayOpen then
+			local mayOpen, why = UI.MayOpen("mini")
+			if not mayOpen then
+				toast(why == "cinematic" and W.L["Not during a cinematic."] or W.L["Not in combat."], "warn")
+				return
+			end
+		end
+		if UI.Show then
+			call(UI.Show, "Clickers")
+		elseif UI.SelectTab then
+			UI.SelectTab("Clickers")
+		end
 	end)
 	T.Tip(card.find, W.L["Find clickers"], W.L["Open the Clickers tab to find players who offered to click."])
 	card.invite:Hide()

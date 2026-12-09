@@ -1667,8 +1667,9 @@ function D.PaintOpenHeader(card, width, small)
 	card:SetWidth(w)
 	if card.border and card.border.SetColor then card.border:SetColor(spec.border) end
 	local oneLine = spec.kind ~= "open"
+	local slimOpen = spec.kind == "open" and not small and not spec.sub
 	if T and T.SetFont then
-		local titleFont = oneLine and "heading" or (small and "sub" or "body")
+		local titleFont = oneLine and "heading" or (slimOpen and "caption" or (small and "sub" or "body"))
 		pcall(T.SetFont, card.title, titleFont, "bold")
 	end
 	if not oneLine or T.poppins == false then
@@ -1681,7 +1682,7 @@ function D.PaintOpenHeader(card, width, small)
 	card.title.wuberMin = T.SIZE.caption
 	card.title:SetWidth(math.max(40, w - 24))
 	card.title:ClearAllPoints()
-	local padY = (spec.kind == "open" and not spec.sub) and 4 or 8
+	local padY = slimOpen and 2 or ((spec.kind == "open" and not spec.sub) and 4 or 8)
 	card.title:SetPoint("TOPLEFT", card, "TOPLEFT", 12, -padY)
 	card.title:SetPoint("TOPRIGHT", card, "TOPRIGHT", -12, -padY)
 	card.title:SetText(spec.title)
@@ -1693,7 +1694,7 @@ function D.PaintOpenHeader(card, width, small)
 		card.sub:SetWidth(math.max(40, w - 24))
 		card.sub:SetText(spec.sub)
 		if T.Fit then pcall(T.Fit, card.sub) end
-		card.sub:Show()
+		setShown(card.sub, true)
 		local subH = math.max(14, math.ceil(N(T.Try(card.sub, "GetStringHeight")) or 14))
 		hy = hy + 4 + subH
 	else
@@ -1723,7 +1724,7 @@ function D.PaintOpenHeader(card, width, small)
 	end
 	hy = hy + padY
 	card:SetHeight(hy)
-	card:Show()
+	setShown(card, true)
 	return true, hy
 end
 
@@ -1734,7 +1735,7 @@ local function drawOpenHeader(v, y)
 	if not shown then return y end
 	card:ClearAllPoints()
 	card:SetPoint("TOPLEFT", v.scroll.content, "TOPLEFT", PAD, -y)
-	return y + h + 8
+	return y + h + (h <= 22 and 4 or 8)
 end
 
 local function drawConsole(v)
@@ -1742,7 +1743,7 @@ local function drawConsole(v)
 	drawStatus(v)
 	drawSlot(v)
 	drawControls(v)
-	local y = 4
+	local y = 2
 	y = drawOpenHeader(v, y)
 	y = drawGroupFinder(v, y) -- (Group Finder, B1) nothing at all with the setting off
 	y = drawReady(v, y)

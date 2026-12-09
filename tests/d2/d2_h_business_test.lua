@@ -198,8 +198,7 @@ test("d2 h2: folded console, open with three riders and closed: the page goes on
 		ok(v.scroll:GetHeight() > 100, name .. ": the view has a height")
 		local head = v.businessHead:GetTop()
 		local crew = v.crewHead and v.crewHead:IsShown() and v.crewHead:GetTop() or nil
-		local hdrH = (v.openHeader and v.openHeader:IsShown()) and (v.openHeader:GetHeight() + 8) or 0
-		ok(head + hdrH > edge or (crew and crew + hdrH > edge), name .. ": the heading of what follows the riders starts inside the view (heading top "
+		ok(head > edge or (crew and crew > edge), name .. ": the heading of what follows the riders starts inside the view (heading top "
 			.. tostring(head) .. ", view bottom " .. tostring(edge) .. ")")
 		-- nothing is pushed below the edge: the heading starts where the page naturally goes on (16 under what is above)
 		local lowest = 1e9
@@ -210,7 +209,7 @@ test("d2 h2: folded console, open with three riders and closed: the page goes on
 		for _, f in ipairs(above) do
 			if type(f) == "table" and f.IsShown and f:IsShown() and f.GetBottom and f:GetBottom() and f:GetBottom() >= head - 0.5 and f:GetBottom() < lowest then lowest = f:GetBottom() end
 		end
-		ok(lowest < 1e9 and lowest - head <= 34 + hdrH, name .. ": nothing is pushed below the edge, the heading follows the riders at once (gap " .. tostring(lowest - head) .. ")")
+		ok(lowest < 1e9 and lowest - head <= 34, name .. ": nothing is pushed below the edge, the heading follows the riders at once (gap " .. tostring(lowest - head) .. ")")
 		v.scroll:ScrollTo(100000, true)
 		w:advance(1)
 		for _, l in ipairs(v.links) do

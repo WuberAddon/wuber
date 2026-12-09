@@ -187,3 +187,30 @@ test("you are open 4: closed shows only You're closed with no second line and no
 	eq(#w.errors, 0, "no Lua errors")
 	T.clean(w)
 end)
+
+test("you are open 5: mini console Find clickers opens main window and selects Clickers tab when main window is closed", function()
+	local w, a, W, DR, D = setup({ group = { ANA, BEA }, open = true, waitCrew = true })
+	eq(DR.AutoPauseReason(), "crew", "paused for crew")
+	-- Close the main window so only the floating mini console is visible
+	W.UI.Toggle(false)
+	w:advance(1)
+	ok(not W.UI.IsShown(), "main window is closed")
+
+	DR.Button.Floating = function() return true end
+	DR.button = DR.button or a.env.WuberDriveButton
+	H.state[DR.button].shown = true
+	local m0 = W.UI.drive and W.UI.drive.mini
+	if m0 then m0.dirty = true end
+	D.UpdateMini()
+	local m = W.UI.drive.mini
+	ok(m and m:IsShown() and m.openHeader and m.openHeader:IsShown(), "mini console shows crew pause header")
+	ok(m.openHeader.find and m.openHeader.find:IsShown(), "mini Find clickers is shown")
+
+	a:clickOn(m.openHeader.find)
+	w:advance(1)
+	ok(W.UI.IsShown(), "clicking Find clickers on mini console opens the main window")
+	eq(W.UI.state and W.UI.state.tab, "Clickers", "clicking Find clickers on mini console selects Clickers tab")
+
+	eq(#w.errors, 0, "no Lua errors")
+	T.clean(w)
+end)
