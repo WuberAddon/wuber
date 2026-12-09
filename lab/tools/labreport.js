@@ -961,6 +961,9 @@ const FACT_IDS = [
   ['GROUPCAST', 'Group summon cast (spell 698 open world)', 'moment'],
   ['DUNGEONCAST', 'Group summon cast (spell 698 in dungeon)', 'moment'],
   ['RELOADDATA', 'Helper file test (WuberHelperData reload)', 'moment'],
+  ['MAPPIN', 'Map pin (C_Map.GetUserWaypoint)', 'moment'],
+  ['TOMTOM', 'TomTom arrow (RegisterCallback / SetCrazyArrow)', 'moment'],
+  ['SPFJOURNEY', 'Shortest Path Forever (API.Journey)', 'moment'],
 ];
 
 function readFacts(f, account, out) {
