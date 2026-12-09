@@ -48,6 +48,7 @@ WuberLabBarSteps = {
 		-- [08c]
 		{ k = "h", t = "Part-time driving" },
 		-- [09a]
+		{ k = "s", n = 91, t = "Set the clock beside Open to 15 minutes and open with your crew: the console counts down; at the end Wuber finishes any riders waiting and closes." },
 		-- [09b]
 		{ k = "h", t = "The empty Ride screen" },
 		-- [10a]
@@ -65,6 +66,7 @@ WuberLabBarSteps = {
 		-- [14d]
 		{ k = "h", t = "Small fixes" },
 		-- [15]
+		{ k = "s", n = 151, t = "On a Warlock, open Settings and look at Driving: there is no 'Allow Scroll of Liminal Passage hops' switch and no 'Hop fee' box." },
 		{ k = "h", t = "End" },
 		{ k = "s", n = 990, t = "Click \"End test\", then log out normally (not Alt-F4) so the game saves the Lab report." },
 		{ k = "t", t = "Then say \"done\", or \"ship it\" if everything passed. Anything wrong: take a screenshot and say which step." },

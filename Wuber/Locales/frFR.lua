@@ -3949,6 +3949,7 @@ L["%s asked for a summon · %s"] = "%s demande une invocation · %s"
 L["%s asked for a summon"] = "%s demande une invocation"
 L["Wuber Helper connected: %d drivers to check on your realm type and faction."] = "Wuber Helper connecté : %d chauffeurs à vérifier pour votre type de royaume et faction."
 L["Wuber list: %d names from the Wuber Helper, loaded %s. Type /reload to load a newer one."] = "Liste Wuber : %d noms de Wuber Helper, chargée %s. Tapez /reload pour actualiser."
+-- L["Wuber list: %d names from the Wuber Helper, checked %s. Type /reload to load a newer one."] = "Wuber list: %d names from the Wuber Helper, checked %s. Type /reload to load a newer one."
 -- 2.6.2 step 10a2
 L["No saved crew members to invite"] = "Aucun membre d'équipe enregistré à inviter"
 L["All saved crew members are already in your group"] = "Tous les membres enregistrés sont déjà dans votre groupe"
@@ -3997,6 +3998,18 @@ L["Click Open below to start taking riders"] = "Cliquez sur Ouvrir ci-dessous po
 L["click Start below"] = "cliquez sur Démarrer ci-dessous"
 L["click Open below"] = "cliquez sur Ouvrir ci-dessous"
 L["Note..."] = "Note..."
+
+
+-- L["%dm"] = "%dm"
+-- L["Part-time clock"] = "Part-time clock"
+-- L["Open until I close"] = "Open until I close"
+-- L["Open for %d minute"] = "Open for %d minute"
+-- L["Open for %d minutes"] = "Open for %d minutes"
+-- L["Click to cycle 15, 30, 60 minutes, or until you close. When time is up, Wuber turns on Last ride so waiting riders are still summoned."] = "Click to cycle 15, 30, 60 minutes, or until you close. When time is up, Wuber turns on Last ride so waiting riders are still summoned."
+-- L["Open for %d more minute"] = "Open for %d more minute"
+-- L["Open for %d more minutes"] = "Open for %d more minutes"
+-- L["Your %d minute is up: finishing the riders waiting."] = "Your %d minute is up: finishing the riders waiting."
+-- L["Your %d minutes are up: finishing the riders waiting."] = "Your %d minutes are up: finishing the riders waiting."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (pas encore assez de monde là-bas pour cliquer sur le portail)."
@@ -4156,6 +4169,8 @@ L["Note..."] = "Note..."
 -- L["tells the price, "] = "annonce le prix, "
 -- L["the summoning spell"] = "le sort d'invocation"
 -- L["would cost "] = "coûterait "
+
+
 
 
 end

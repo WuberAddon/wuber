@@ -449,6 +449,8 @@ W.CHAR_DEFAULTS = {
 	queue = nil,            -- { at = time(), list = {...} }: the queue saved on PLAYER_LOGOUT
 	ruleset = nil,          -- the ruleset the game last named for this character (W.Ruleset; used only with no realm name)
 	rank = nil,             -- { n = verified summons, seen = { [riderKey] = day } }: made by Drive.Rank on first use
+	shiftMinutes = 0,       -- 2.6.3 part-time clock: 0 = until I close, else 15 / 30 / 60
+	shiftEndsAt = 0,        -- 2.6.3 part-time clock: wall-clock time() when the timed shift ends (0 = none)
 }
 
 local function fill(db, defaults)

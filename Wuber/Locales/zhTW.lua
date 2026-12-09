@@ -3949,6 +3949,7 @@ L["%s asked for a summon · %s"] = "%s 請求召喚 · %s"
 L["%s asked for a summon"] = "%s 請求召喚"
 L["Wuber Helper connected: %d drivers to check on your realm type and faction."] = "已連接 Wuber Helper：需檢查當前伺服器類型與陣營的 %d 位司機。"
 L["Wuber list: %d names from the Wuber Helper, loaded %s. Type /reload to load a newer one."] = "Wuber 名單：來自 Wuber Helper 的 %d 個名字，載入於 %s。輸入 /reload 載入最新名單。"
+-- L["Wuber list: %d names from the Wuber Helper, checked %s. Type /reload to load a newer one."] = "Wuber list: %d names from the Wuber Helper, checked %s. Type /reload to load a newer one."
 -- 2.6.2 step 10a2
 L["No saved crew members to invite"] = "沒有已儲存的車隊成員可邀請"
 L["All saved crew members are already in your group"] = "所有已儲存的車隊成員均已在隊中"
@@ -3997,6 +3998,18 @@ L["Click Open below to start taking riders"] = "點下方「開放」開始接�
 L["click Start below"] = "點下方「開始」"
 L["click Open below"] = "點下方「開放」"
 L["Note..."] = "備註..."
+
+
+-- L["%dm"] = "%dm"
+-- L["Part-time clock"] = "Part-time clock"
+-- L["Open until I close"] = "Open until I close"
+-- L["Open for %d minute"] = "Open for %d minute"
+-- L["Open for %d minutes"] = "Open for %d minutes"
+-- L["Click to cycle 15, 30, 60 minutes, or until you close. When time is up, Wuber turns on Last ride so waiting riders are still summoned."] = "Click to cycle 15, 30, 60 minutes, or until you close. When time is up, Wuber turns on Last ride so waiting riders are still summoned."
+-- L["Open for %d more minute"] = "Open for %d more minute"
+-- L["Open for %d more minutes"] = "Open for %d more minutes"
+-- L["Your %d minute is up: finishing the riders waiting."] = "Your %d minute is up: finishing the riders waiting."
+-- L["Your %d minutes are up: finishing the riders waiting."] = "Your %d minutes are up: finishing the riders waiting."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " （那裡的人還不夠點擊傳送門）。"
@@ -4156,6 +4169,8 @@ L["Note..."] = "備註..."
 -- L["tells the price, "] = "告知價格，"
 -- L["the summoning spell"] = "召喚法術"
 -- L["would cost "] = "需花費 "
+
+
 
 
 end

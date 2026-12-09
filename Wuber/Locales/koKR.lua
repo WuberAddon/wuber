@@ -3949,6 +3949,7 @@ L["%s asked for a summon · %s"] = "%s님이 소환을 요청함 · %s"
 L["%s asked for a summon"] = "%s님이 소환을 요청함"
 L["Wuber Helper connected: %d drivers to check on your realm type and faction."] = "Wuber Helper 연결됨: 내 서버 유형 및 진영에서 확인할 기사 %d명."
 L["Wuber list: %d names from the Wuber Helper, loaded %s. Type /reload to load a newer one."] = "Wuber 목록: Wuber Helper에서 %d명 불러옴 (%s). 최신 목록을 불러오려면 /reload를 입력하세요."
+-- L["Wuber list: %d names from the Wuber Helper, checked %s. Type /reload to load a newer one."] = "Wuber list: %d names from the Wuber Helper, checked %s. Type /reload to load a newer one."
 -- 2.6.2 step 10a2
 L["No saved crew members to invite"] = "초대할 저장된 크루원이 없습니다"
 L["All saved crew members are already in your group"] = "저장된 모든 크루원이 이미 파티에 있습니다"
@@ -3997,6 +3998,18 @@ L["Click Open below to start taking riders"] = "아래의 열기를 클릭해 �
 L["click Start below"] = "아래의 시작을 클릭하세요"
 L["click Open below"] = "아래의 열기를 클릭하세요"
 L["Note..."] = "메모..."
+
+
+-- L["%dm"] = "%dm"
+-- L["Part-time clock"] = "Part-time clock"
+-- L["Open until I close"] = "Open until I close"
+-- L["Open for %d minute"] = "Open for %d minute"
+-- L["Open for %d minutes"] = "Open for %d minutes"
+-- L["Click to cycle 15, 30, 60 minutes, or until you close. When time is up, Wuber turns on Last ride so waiting riders are still summoned."] = "Click to cycle 15, 30, 60 minutes, or until you close. When time is up, Wuber turns on Last ride so waiting riders are still summoned."
+-- L["Open for %d more minute"] = "Open for %d more minute"
+-- L["Open for %d more minutes"] = "Open for %d more minutes"
+-- L["Your %d minute is up: finishing the riders waiting."] = "Your %d minute is up: finishing the riders waiting."
+-- L["Your %d minutes are up: finishing the riders waiting."] = "Your %d minutes are up: finishing the riders waiting."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (그곳에 차원문을 클릭할 사람이 아직 부족합니다)."
@@ -4156,6 +4169,8 @@ L["Note..."] = "메모..."
 -- L["tells the price, "] = "가격을 알리는 중, "
 -- L["the summoning spell"] = "소환 주문"
 -- L["would cost "] = "예상 요금 "
+
+
 
 
 end

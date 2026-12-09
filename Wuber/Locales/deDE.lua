@@ -3950,6 +3950,7 @@ L["%s asked for a summon · %s"] = "%s bat um Beschwörung · %s"
 L["%s asked for a summon"] = "%s bat um Beschwörung"
 L["Wuber Helper connected: %d drivers to check on your realm type and faction."] = "Wuber Helper verbunden: %d Fahrer für deinen Realm-Typ und deine Fraktion zu prüfen."
 L["Wuber list: %d names from the Wuber Helper, loaded %s. Type /reload to load a newer one."] = "Wuber-Liste: %d Namen vom Wuber Helper, geladen %s. Tippe /reload für eine neuere."
+-- L["Wuber list: %d names from the Wuber Helper, checked %s. Type /reload to load a newer one."] = "Wuber list: %d names from the Wuber Helper, checked %s. Type /reload to load a newer one."
 -- 2.6.2 step 10a2
 L["No saved crew members to invite"] = "Keine gespeicherten Crew-Mitglieder zum Einladen"
 L["All saved crew members are already in your group"] = "Alle gespeicherten Crew-Mitglieder sind bereits in deiner Gruppe"
@@ -3998,6 +3999,18 @@ L["Click Open below to start taking riders"] = "Klicke unten auf Offen, um Fahrg
 L["click Start below"] = "klicke unten auf Start"
 L["click Open below"] = "klicke unten auf Offen"
 L["Note..."] = "Notiz..."
+
+
+-- L["%dm"] = "%dm"
+-- L["Part-time clock"] = "Part-time clock"
+-- L["Open until I close"] = "Open until I close"
+-- L["Open for %d minute"] = "Open for %d minute"
+-- L["Open for %d minutes"] = "Open for %d minutes"
+-- L["Click to cycle 15, 30, 60 minutes, or until you close. When time is up, Wuber turns on Last ride so waiting riders are still summoned."] = "Click to cycle 15, 30, 60 minutes, or until you close. When time is up, Wuber turns on Last ride so waiting riders are still summoned."
+-- L["Open for %d more minute"] = "Open for %d more minute"
+-- L["Open for %d more minutes"] = "Open for %d more minutes"
+-- L["Your %d minute is up: finishing the riders waiting."] = "Your %d minute is up: finishing the riders waiting."
+-- L["Your %d minutes are up: finishing the riders waiting."] = "Your %d minutes are up: finishing the riders waiting."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (dort sind noch nicht genug Leute, um das Portal zu klicken)."
@@ -4159,6 +4172,8 @@ L["Note..."] = "Notiz..."
 -- L["tells the price, "] = "nennt den Preis, "
 -- L["the summoning spell"] = "der Beschwörungszauber"
 -- L["would cost "] = "würde kosten "
+
+
 
 
 end
