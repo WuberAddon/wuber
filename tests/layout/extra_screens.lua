@@ -582,6 +582,50 @@ function X.install(L, W)
 					return rowCheck(w, s.people and s.people.list, "setup")
 				end }
 			added[#added + 1] = "wizard_noanswer_long"
+			L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = { id = "wizard_find_two_clickers", side = "driver", video = true,
+				title = "Setup step 2: Just me opens Find two clickers",
+				run = function(w)
+					local r = wizBase.run(w)
+					if r ~= true then return r end
+					if not w.UI.ShowDrive("wizard") then return "no setup screen" end
+					local ui = type(w.Driver) == "table" and w.Driver.ui
+					local s = type(ui) == "table" and type(ui.subs) == "table" and ui.subs.wizard
+					if not (type(s) == "table" and type(s.paint) == "function") then return "no setup screen" end
+					s.choice, s.step = "solo", 2
+					s.paint()
+					return true
+				end }
+			added[#added + 1] = "wizard_find_two_clickers"
+			L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = { id = "console_crew_short", side = "driver", video = true,
+				title = "Ready card: 1 clicker to go",
+				run = function(w)
+					local r = wizBase.run(w)
+					if r ~= true then return r end
+					if w.Drive and w.Drive.Readiness then
+						local orig = w.Drive.CrewHere
+						w.Drive.CrewHere = function() return 2 end
+						w.UI.ShowDrive("console")
+						if w.Driver and w.Driver.RefreshNow then w.Driver.RefreshNow() end
+						w.Drive.CrewHere = orig
+					end
+					return true
+				end }
+			added[#added + 1] = "console_crew_short"
+			L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = { id = "console_crew_empty", side = "driver", video = true,
+				title = "Ready card: 2 clickers to go",
+				run = function(w)
+					local r = wizBase.run(w)
+					if r ~= true then return r end
+					if w.Drive and w.Drive.Readiness then
+						local orig = w.Drive.CrewHere
+						w.Drive.CrewHere = function() return 1 end
+						w.UI.ShowDrive("console")
+						if w.Driver and w.Driver.RefreshNow then w.Driver.RefreshNow() end
+						w.Drive.CrewHere = orig
+					end
+					return true
+				end }
+			added[#added + 1] = "console_crew_empty"
 			L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = { id = "crew_noanswer_long", side = "driver", video = true,
 				title = "Your crew: a 12-letter name with \"No answer\" and the Add anyway button",
 				run = function(w)

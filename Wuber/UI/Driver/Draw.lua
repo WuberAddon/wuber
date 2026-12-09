@@ -417,6 +417,20 @@ local function drawReady(v, y)
 		return y
 	end
 	local ly = 36
+	local function makeReadyFixPill(line)
+		local pill = T.Pill(line, W.L["Fix"], "primary", 104, 26)
+		safeScript(pill, "OnClick", function(self)
+			local fix = self.fixData
+			if type(fix) == "table" and type(fix.run) == "function" then
+				local ok, err = pcall(fix.run)
+				if not ok then W.Error("ready fix", err) end
+			end
+			D.Refresh()
+		end)
+		T.Tip(pill, function(self) return S(self.fixData and self.fixData.label) or W.L["Fix"] end,
+			function(self) return S(self.fixData and self.fixData.tip) or W.L["Puts this right in one click."] end)
+		return pill
+	end
 	for i, l in ipairs(bad) do
 		local line = card.lines[i]
 		if not line then
@@ -428,18 +442,9 @@ local function drawReady(v, y)
 			line.text:SetPoint("LEFT", line, "LEFT", 18, 0)
 			line.text:SetPoint("RIGHT", line, "RIGHT", -112, 0)
 			T.Lines(line.text, 2)
-			line.fix = T.Pill(line, W.L["Fix"], "primary", 104, 26)
+			line.fix = makeReadyFixPill(line)
 			line.fix:SetPoint("RIGHT", line, "RIGHT", 0, 0)
-			safeScript(line.fix, "OnClick", function(self)
-				local fix = self.fixData
-				if type(fix) == "table" and type(fix.run) == "function" then
-					local ok, err = pcall(fix.run)
-					if not ok then W.Error("ready fix", err) end
-				end
-				D.Refresh()
-			end)
-			T.Tip(line.fix, function(self) return S(self.fixData and self.fixData.label) or W.L["Fix"] end,
-				function(self) return S(self.fixData and self.fixData.tip) or W.L["Puts this right in one click."] end)
+			line.extraFixes = {}
 			line:EnableMouse(true)
 			T.Tip(line, function() return RaidMode() and W.L["Ready to summon"] or W.L["Ready to drive"] end, function(self) return self.tipText end)
 			card.lines[i] = line
@@ -448,23 +453,77 @@ local function drawReady(v, y)
 		line.text:SetText(S(l.text) or "")
 		line:ClearAllPoints()
 		line:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -ly)
-		local fix = D.Fix(l.fix)
-		-- (round 9) a line with no Fix button gets its room for the words
-		-- (2.4 fix round, HUNT-134) the Fix pill is as wide as its label needs (never under 104, the kit's box): "Set up my
-		-- crew" was cut. The words first, then the line's room off the pill's width.
-		local fixW = 104
-		line.fix.fixData = fix
-		if fix then
-			line.fix:SetLabel(fix.label)
-			fixW = N(line.fix:GetWidth()) or 104
-			line.fix:Show()
-		else
-			line.fix:Hide()
+		local fixes = {}
+		if type(l.fixes) == "table" then
+			for _, f in ipairs(l.fixes) do
+				local df = D.Fix(f)
+				if df then fixes[#fixes + 1] = df end
+			end
 		end
-		line.text:SetPoint("RIGHT", line, "RIGHT", fix and -(fixW + 8) or -4, 0)
-		T.Fit(line.text)
-		line:Show()
-		ly = ly + 32
+		if #fixes == 0 then
+			local df = D.Fix(l.fix)
+			if df then fixes[1] = df end
+		end
+		for _, p in ipairs(line.extraFixes or {}) do p:Hide() end
+		if #fixes <= 1 then
+			local fix = fixes[1]
+			-- (round 9) a line with no Fix button gets its room for the words
+			-- (2.4 fix round, HUNT-134) the Fix pill is as wide as its label needs (never under 104, the kit's box): "Set up my
+			-- crew" was cut. The words first, then the line's room off the pill's width.
+			local fixW = 104
+			line.fix.fixData = fix
+			line.fix:ClearAllPoints()
+			line.fix:SetPoint("RIGHT", line, "RIGHT", 0, 0)
+			if fix then
+				line.fix:SetLabel(fix.label)
+				fixW = N(line.fix:GetWidth()) or 104
+				line.fix:Show()
+			else
+				line.fix:Hide()
+			end
+			line.icon:ClearAllPoints()
+			line.icon:SetPoint("LEFT", line, "LEFT", 0, 0)
+			line.text:ClearAllPoints()
+			line.text:SetPoint("LEFT", line, "LEFT", 18, 0)
+			line.text:SetPoint("RIGHT", line, "RIGHT", fix and -(fixW + 8) or -4, 0)
+			T.Fit(line.text)
+			line:SetHeight(30)
+			line:Show()
+			ly = ly + 32
+		else
+			line.icon:ClearAllPoints()
+			line.icon:SetPoint("TOPLEFT", line, "TOPLEFT", 0, -4)
+			line.text:ClearAllPoints()
+			line.text:SetPoint("TOPLEFT", line, "TOPLEFT", 18, -2)
+			line.text:SetPoint("TOPRIGHT", line, "TOPRIGHT", -4, -2)
+			T.Fit(line.text)
+			local textH = math.max(16, N(T.Try(line.text, "GetStringHeight")) or 16)
+			local bx, by = 18, textH + 6
+			local maxW = SLOT_W - 28
+			line.extraFixes = line.extraFixes or {}
+			for j, fix in ipairs(fixes) do
+				local pill = j == 1 and line.fix or line.extraFixes[j - 1]
+				if not pill then
+					pill = makeReadyFixPill(line)
+					line.extraFixes[j - 1] = pill
+				end
+				pill.fixData = fix
+				pill:SetLabel(fix.label)
+				local pw = N(pill:GetWidth()) or 104
+				if bx > 18 and bx + pw > maxW then
+					bx = 18
+					by = by + 30
+				end
+				pill:ClearAllPoints()
+				pill:SetPoint("TOPLEFT", line, "TOPLEFT", bx, -by)
+				pill:Show()
+				bx = bx + pw + 8
+			end
+			local rowH = by + 28
+			line:SetHeight(rowH)
+			line:Show()
+			ly = ly + rowH + 6
+		end
 	end
 	for i = #bad + 1, #card.lines do card.lines[i]:Hide() end
 	card:SetHeight(ly + 8)
