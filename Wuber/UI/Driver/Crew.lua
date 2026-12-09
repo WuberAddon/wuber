@@ -325,13 +325,11 @@ D.screens.crew = function(parent)
 			spaceOwn(r)
 			y = y + CARD_STEP + (r:GetHeight() - CARD_H)
 		end
+		s.ownNote:SetShown(anyOwn)
 		if anyOwn then
 			s.ownNote:ClearAllPoints()
 			s.ownNote:SetPoint("TOPLEFT", c, "TOPLEFT", PAD + 4, -y)
-			s.ownNote:Show()
 			y = y + math.max(14, tonumber(s.ownNote.paraH) or 14) + 8
-		else
-			s.ownNote:Hide()
 		end
 		-- (2.5.0) "Ask for clickers" and the offers heard (UI.Clickers), only while the crew is short
 		if D.ClickersCrew then y = D.ClickersCrew(s, c, y, captain) end
