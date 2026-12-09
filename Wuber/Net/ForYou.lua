@@ -1,7 +1,7 @@
 -- Module: Net.ForYou
 -- Purpose: local-only "For you" suggestions (2.6.3): Hearthstone on cooldown -> bind city, and
 --   quest counts per zone matched to Wuber places/drivers. Never sends anything; never keeps quest titles.
--- API: W.ForYou
+-- API: W.ForYou, W.ForYouInvalidate
 -- Internals: HEARTH_ITEM_ID, CACHE_TTL, MAX_ITEMS, hearthOnCooldown, homeSuggestion,
 --   resolveZone, questSuggestions, bestOpenDriver, buildSuggestions, invalidate
 -- Uses: Core.Places, Net.Base, Net.Beacons, Net.DriverList
@@ -177,9 +177,38 @@ local function questSuggestions()
 	return out
 end
 
+local function openDriverForPlace(place)
+	if type(place) ~= "string" or place == "" then return nil end
+	local target = type(W.ExactPlace) == "function" and W.ExactPlace(place) or nil
+	return bestOpenDriver(function(d)
+		if d.dest == place then return true end
+		return target ~= nil and type(W.ExactPlace) == "function" and W.ExactPlace(d.dest) == target
+	end)
+end
+
 local function buildSuggestions()
 	local out = {}
-	-- 04b adds hand-ins first; 04a ships quests then home, capped at MAX_ITEMS.
+	-- 04b adds hand-ins first; 04e adds next stop; 04a ships quests then home, capped at MAX_ITEMS.
+	local t = W.Heading and type(W.Heading.Best) == "function" and W.Heading.Best(openDriverForPlace) or nil
+	if t then
+		local merged = false
+		for i = 1, #out do
+			if out[i].kind == "handin" and out[i].place == t.place then
+				out[i].next = true
+				merged = true
+				break
+			end
+		end
+		if not merged and #out < MAX_ITEMS then
+			out[#out + 1] = {
+				kind = "next",
+				place = t.place,
+				driver = openDriverForPlace(t.place),
+				handin = t.handin == true,
+				source = t.source,
+			}
+		end
+	end
 	local quests = questSuggestions()
 	for i = 1, #quests do
 		if #out >= MAX_ITEMS then break end
@@ -196,12 +225,14 @@ local function invalidate()
 	dirty = true
 end
 
+W.ForYouInvalidate = invalidate
+
 W.On("QUEST_LOG_UPDATE", invalidate)
 W.On("BAG_UPDATE_COOLDOWN", invalidate)
 W.Listen("DRIVERS", invalidate)
 
 -- Up to three local-only ride suggestions: quests (per zone) then home (Hearthstone on cooldown).
--- Cached for 10 s and invalidated on QUEST_LOG_UPDATE, BAG_UPDATE_COOLDOWN, and DRIVERS; never rebuilt in combat.
+-- Cached for 10 s and invalidated on QUEST_LOG_UPDATE, BAG_UPDATE_COOLDOWN, DRIVERS, and Heading changes; never rebuilt in combat.
 function W.ForYou()
 	if W.InCombat() then return cache end
 	local t = now()
