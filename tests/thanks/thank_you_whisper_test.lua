@@ -247,6 +247,16 @@ test("thank-you 5: sanitization, 255-byte limit, and driver-side request word gu
 			eq(sent, false, "driver 7 blocked by THANK_PER_HOUR = 6")
 		end
 	end
+
+	-- Same driver is not thanked twice within W.THANK_GAP (600s)
+	local repeatRide1 = { id = "r_same_1", driver = "SameDriver", addr = "SameDriver", driverKey = "samedriver", paid = 5000, state = "done" }
+	local repeatRide2 = { id = "r_same_2", driver = "SameDriver", addr = "SameDriver", driverKey = "samedriver", paid = 5000, state = "done" }
+	w:advance(3700)
+	eq(W.ThankDriver(repeatRide1), true, "same driver thanked the first time")
+	w:advance(W.THANK_GAP - 1)
+	eq(W.ThankDriver(repeatRide2), false, "same driver not thanked twice within W.THANK_GAP")
+	w:advance(2)
+	eq(W.ThankDriver(repeatRide2), true, "same driver thanked again after W.THANK_GAP")
 	T.clean(w)
 end)
 

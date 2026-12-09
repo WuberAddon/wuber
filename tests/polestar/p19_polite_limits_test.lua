@@ -57,6 +57,10 @@ test("polestar 19: every number in docs/POLITE-SENDING.md is the live limit", fu
 		"POSITION_EVERY", "POSITIONS_PER_ORDER", "PIN_FADE", "PIN_HIDE", "SILENT_MAGES" }) do
 		ok(seen["EATS." .. k], "EATS." .. k .. " has a row in the Wuber Eats section")
 	end
+	-- (Booking, 2.6.3) every booking limit has its row
+	for _, k in ipairs({ "BOOK_MAX", "BOOK_STEP" }) do
+		ok(seen["NETK." .. k], "NETK." .. k .. " has a row in the Riders section")
+	end
 	T.clean(w)
 end)
 

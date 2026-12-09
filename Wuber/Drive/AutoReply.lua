@@ -347,7 +347,7 @@ function DR.PortalAsk(text)
 end
 
 local function replyBackChecks(match)
-	local back = "summon " .. match
+	local back = "summon " .. shortPlace(match)
 	if not (DR.Careful and DR.Careful(back, "whisper") == "invite") then
 		return nil, "whisper back would not invite"
 	end
