@@ -6,7 +6,14 @@ WuberLabBarSteps = {
 		{ k = "t", t = "About 20 minutes. Start WoW from fully closed first, then open Steps on the Lab bar." },
 		{ k = "h", t = "Lab facts: where you are heading" },
 		-- [00b]
+		{ k = "s", n = 40, t = "Only with Polestar and a guide on a step that sends you to another zone by flight or boat (a 'Fly to' step is best): press \"Polestar check\" once. Without Polestar, skip this step." },
+		{ k = "s", n = 41, t = "Any character, no addon needed: open the ZONE map of a town in another zone and Ctrl-click the town to put the game's pin on it. Close the map, open Game facts and press \"Heading check\". Then put the pin on the same town on the CONTINENT map and press again. Remove the pin and press once more." },
+		{ k = "s", n = 42, t = "Only with TomTom and Questie switched on (Polestar off, or its 'Answer TomTom' and 'Follow TomTom' off): open Game facts first, then Ctrl-click a Questie quest pin in another zone so TomTom's arrow points there, and press \"Heading check\". Remove the waypoint and press again. Then press once in a fight and once right after it. Without TomTom, skip this step." },
+		{ k = "s", n = 43, t = "Only with Shortest Path Forever switched on: Shift-click a town on another continent, or one you would fly to, on the world map so a journey starts, press \"Heading check\". Cancel the journey and press again. Without it, skip this step. Say if anything popped up or an error showed." },
 		-- [00c]
+		{ k = "s", n = 44, t = "Only with RestedXP Guides switched on (Polestar and Guidelime off) and a guide running, a free one is fine. Press \"Guide check\" three times: once on a quest step whose arrow points into ANOTHER zone; once on a 'Fly to' step; and, if you can, once on a step that is on the other continent. Skip steps in RestedXP to reach them. Without RestedXP, skip this step." },
+		{ k = "s", n = 45, t = "Only with Guidelime and Questie switched on (Polestar and RestedXP off) and a guide running, with Guidelime's own arrow showing: press \"Guide check\" on a quest step whose arrow points into another zone, and once more on a 'Fly to' step. Without Guidelime, skip this step." },
+		{ k = "s", n = 46, t = "Any character with one to three finished quests in the log (one handed in at a capital if you can): press \"Guide check\". Click one finished quest in the quest tracker, press again. Say if anything popped up or an error showed." },
 		{ k = "h", t = "Booking a place" },
 		-- [02]
 		-- [02b]
