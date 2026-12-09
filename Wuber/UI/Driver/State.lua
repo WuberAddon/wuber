@@ -304,7 +304,7 @@ function D.Mode()
 	-- any class runs a service once set up; before that: the welcome
 	if role ~= "driver" then return "welcome" end
 	local c = Char()
-	if c and not IsOpen() and #Queue() == 0 and D.CrewCount() == 0 then
+	if c and not RaidMode() and not IsOpen() and #Queue() == 0 and D.CrewCount() == 0 then
 		if not (W.Advanced and W.Advanced()) and IsWarlock() then return "welcome" end
 		if c.wizard ~= true and c.welcomed ~= true then return "welcome" end
 	end
