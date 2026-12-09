@@ -195,7 +195,7 @@ function D.ShowSheet(name, arg)
 			-- (round 47, AUD-213) the overlays dock back at once (UI.SyncSecure does nothing in combat)
 			if W.UI and type(W.UI.SyncSecure) == "function" then call(W.UI.SyncSecure) end
 			pageChanged()
-			if ui and ui.console and ui.console.openHeader then D.Refresh(true) end
+			if ui and ui.console and (ui.console.openHeader or ui.console.qglass) then D.Refresh(true) end
 		end
 	end
 	for n, s in pairs(ui.sheets) do
@@ -208,6 +208,7 @@ function D.ShowSheet(name, arg)
 	sh.frame:Open()
 	if sh.update then call(sh.update) end
 	if ui.console and ui.console.openHeader then ui.console.openHeader:Hide() end
+	if ui.console and ui.console.qglass then ui.console.qglass:Hide() end
 	D.SyncDock() -- the button leaves its slot while the sheet is over it
 	if W.UI and type(W.UI.SyncSecure) == "function" then call(W.UI.SyncSecure) end
 	pageChanged()
