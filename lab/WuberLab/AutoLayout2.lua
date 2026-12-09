@@ -816,6 +816,57 @@ do
 				return true
 			end)
 		end })
+	local function showNobody(w, opts)
+		if shotStub(w, "Booking", {
+			ON = true,
+			State = function()
+				return {
+					active = false,
+					place = opts.place,
+					list = opts.asked and { { key = "mia", name = "Mia" } } or {},
+					declined = {},
+					status = "nobody",
+				}
+			end,
+		}) == false then
+			return "no shot stub (L.PhotoKit)"
+		end
+		shotStub(w.UI, "BountyMine", function()
+			return { place = opts.place, copper = 5000 }
+		end)
+		shotStub(w.UI, "IsWatching", function() return false end)
+		shotStub(w, "ride", {
+			id = opts.id,
+			driver = "",
+			driverKey = "",
+			dest = opts.place,
+			price = 0,
+			state = "declined",
+			at = 1,
+		})
+		if w.db then shotStub(w.db, "selfPinAt", {}) end
+		if w.UI and type(w.UI.Toggle) == "function" then w.UI.Toggle(true) end
+		if w.UI and w.UI.state and w.UI.state.splashing and type(w.UI.EndSplash) == "function" then w.UI.EndSplash() end
+		if w.UI and type(w.UI.Show) == "function" then w.UI.Show("sorry") end
+		refreshUI(w)
+		local s = w.UI.state and w.UI.state.screens and w.UI.state.screens.sorry
+		if not (s and s.frame and s.frame:IsShown()) then return "sorry screen not shown" end
+		if not (s.unpin and s.unpin:IsShown()) then return "Unpin button not shown" end
+		if not (s.watch and s.watch:IsShown()) then return "bell button not shown" end
+		return true
+	end
+	screen({ id = "sorry_nobody_asked", side = "rider",
+		title = "Sorry screen when all asked drivers declined or timed out (2.6.3 03c)",
+		need = gate("nobody screen (W.Booking)", function(W) return type(W.Booking) == "table" end),
+		run = function(w)
+			return showNobody(w, { id = "shot-nobody-asked", place = "Booty Bay", asked = true })
+		end })
+	screen({ id = "sorry_nobody_open", side = "rider",
+		title = "Sorry screen when no driver is open to the place (2.6.3 03c)",
+		need = gate("nobody screen (W.Booking)", function(W) return type(W.Booking) == "table" end),
+		run = function(w)
+			return showNobody(w, { id = "shot-nobody-open", place = "Booty Bay", asked = false })
+		end })
 end
 
 ---------------------------------------------------------------------------

@@ -4030,6 +4030,13 @@ L["Note..."] = "Note..."
 -- L["Your %d minute is up: finishing the riders waiting."] = "Your %d minute is up: finishing the riders waiting."
 -- L["Your %d minutes are up: finishing the riders waiting."] = "Your %d minutes are up: finishing the riders waiting."
 
+-- [03c]
+-- L["Nobody could take it right now"] = "Nobody could take it right now"
+-- L["No driver is open to %s right now."] = "No driver is open to %s right now."
+-- L["Your wish is pinned: drivers see it."] = "Your wish is pinned: drivers see it."
+-- L["Unpin"] = "Unpin"
+-- L["Tell me when a driver opens"] = "Tell me when a driver opens"
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (pas encore assez de monde là-bas pour cliquer sur le portail)."
 -- L[" (where you stand)"] = " (là où vous êtes)"
@@ -4188,6 +4195,7 @@ L["Note..."] = "Note..."
 -- L["tells the price, "] = "annonce le prix, "
 -- L["the summoning spell"] = "le sort d'invocation"
 -- L["would cost "] = "coûterait "
+
 
 
 

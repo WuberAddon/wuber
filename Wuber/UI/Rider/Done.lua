@@ -90,6 +90,53 @@ local function hasOrigGroupMember(r)
 	return false
 end
 
+local SELF_PIN_GAP = 30 * 60
+
+local function nowSec()
+	return type(time) == "function" and time() or 0
+end
+
+local function placeKey(place)
+	if not place then return nil end
+	if type(W.PlaceKey) == "function" then
+		local k = call(W.PlaceKey, place)
+		if type(k) == "string" and k ~= "" then return k end
+	end
+	return place:lower()
+end
+
+local function samePlace(a, b)
+	if not (S(a) and S(b)) then return false end
+	if type(W.SamePlace) == "function" then return call(W.SamePlace, a, b) == true end
+	return a:lower() == b:lower()
+end
+
+local function selfPinStore()
+	local holder = type(W.db) == "table" and W.db or ui
+	if type(holder.selfPinAt) ~= "table" then holder.selfPinAt = {} end
+	return holder.selfPinAt
+end
+
+local function tryAutoPin(place)
+	if not S(place) or inCombat() then return false end
+	if type(W.InInstance) == "function" and call(W.InInstance) == true then return false end
+	local k = placeKey(place)
+	local store = selfPinStore()
+	local t = nowSec()
+	if k and store[k] and t - (N(store[k]) or 0) < SELF_PIN_GAP then return false end
+	if UI.BountyMine and UI.BountyMine() then return false end
+	local B = W.Bounty
+	local copper = UI.BOUNTY_PICKS and UI.BOUNTY_PICKS[1] or 5000
+	if type(B) ~= "table" or type(B.Pin) ~= "function" then return false end
+	local ok = call(B.Pin, place, copper)
+	if ok then
+		ui.bountyPlace = place
+		if k then store[k] = t end
+		return true
+	end
+	return false
+end
+
 ---------------------------------------------------------------------------
 -- Screen: Done
 ---------------------------------------------------------------------------
@@ -500,16 +547,105 @@ local function buildSorry(body)
 	s.alt = alt
 
 	s.ask = askPill(f, s)
+	s.unpin = T.Pill(f, W.L["Unpin"], "ghost", 140, 32)
+	s.unpin:SetPoint("TOP", s.sub, "BOTTOM", 0, -12)
+	safeScript(s.unpin, "OnClick", function()
+		if UI.CancelBounty then UI.CancelBounty() end
+	end)
+	T.Tip(s.unpin, W.L["Take the bounty down"], W.L["Drivers stop seeing it."])
+	s.unpin:Hide()
+
+	s.watch = T.Pill(f, W.L["Tell me when a driver opens"], "dark", INNER, 36)
+	s.watch:SetPoint("TOP", s.unpin, "BOTTOM", 0, -10)
+	s.watch.icon = T.Icon(s.watch, "bell", 16, "glow", "OVERLAY")
+	s.watch.icon:SetPoint("LEFT", s.watch, "LEFT", 18, 0)
+	s.watch.label:ClearAllPoints()
+	s.watch.label:SetPoint("LEFT", s.watch.icon, "RIGHT", 8, 0)
+	s.watch.label:SetPoint("RIGHT", s.watch, "RIGHT", -16, 0)
+	safeScript(s.watch, "OnClick", function(self)
+		if self.place and UI.ToggleWatch then UI.ToggleWatch(self.place) end
+	end)
+	T.Tip(s.watch, W.L["Tell me when a driver comes online"], function(self)
+		local p = self.place
+		if not p then return W.L["Tell me when a driver opens"] end
+		if UI.IsWatching and UI.IsWatching(p) then
+			return W.Lf("You'll get a note when a driver to %s comes online. Click to stop.", W.PlaceLabel(p))
+		end
+		return W.Lf("Get a note the moment a driver to %s comes online.", W.PlaceLabel(p))
+	end)
+	s.watch:Hide()
+
 	s.again = T.MainButton(f, W.L["Try another driver"])
 	safeScript(s.again, "OnClick", function() UI.Dismiss() end)
 	T.Tip(s.again, W.L["Try another driver"], W.L["Back to the list of drivers."], "ANCHOR_TOP")
 
-	function s.enter()
+	function s.enter(arg)
+		s.nobodyOpenPlace = (type(arg) == "string" and arg ~= "") and arg or nil
 		A.Pop(icon, 0.4)
+	end
+
+	function s.leaveScreen()
+		s.nobodyOpenPlace = nil
 	end
 
 	function s.update()
 		local rv = rideView()
+		local bs = (type(W.Booking) == "table" and W.Booking.ON and type(W.Booking.State) == "function") and call(W.Booking.State) or nil
+		local nobodyPlace, nobodyNoOpen = nil, false
+		if s.nobodyOpenPlace then
+			nobodyPlace = s.nobodyOpenPlace
+			nobodyNoOpen = true
+		elseif bs and not bs.active and bs.status == "nobody" and S(bs.place) then
+			local asked = type(bs.list) == "table" and #bs.list or 0
+			if asked == 0 then
+				nobodyPlace = bs.place
+				nobodyNoOpen = true
+			elseif rv and (rv.state == "declined" or rv.state == "timeout")
+				and not (s.seenList == bs.list and rv.id ~= s.seenRideId) then
+				nobodyPlace = bs.place
+				nobodyNoOpen = false
+				s.seenList = bs.list
+				s.seenRideId = rv.id
+			end
+		end
+		if nobodyPlace then
+			T.SetIcon(s.glyph, "close")
+			if nobodyNoOpen then
+				s.title:SetText(W.Lf("No driver is open to %s right now.", W.PlaceLabel(nobodyPlace)))
+			else
+				s.title:SetText(W.L["Nobody could take it right now"])
+			end
+			tryAutoPin(nobodyPlace)
+			local mine = UI.BountyMine and UI.BountyMine() or nil
+			local pinnedHere = mine and samePlace(mine.place, nobodyPlace) or false
+			if pinnedHere then
+				s.sub:SetText(W.L["Your wish is pinned: drivers see it."])
+				s.sub:Show()
+				s.unpin:Show()
+			else
+				s.sub:SetText("")
+				s.sub:Hide()
+				s.unpin:Hide()
+			end
+			s.watch.place = nobodyPlace
+			local on = UI.IsWatching and UI.IsWatching(nobodyPlace) or false
+			s.watch:SetLabel(on and W.L["We'll tell you when one's online"] or W.L["Tell me when a driver opens"])
+			s.watch.icon:SetVertexColor(T.RGB(on and "glow" or "muted"))
+			s.watch:ClearAllPoints()
+			if pinnedHere then
+				s.watch:SetPoint("TOP", s.unpin, "BOTTOM", 0, -10)
+			else
+				s.watch:SetPoint("TOP", s.title, "BOTTOM", 0, -16)
+			end
+			s.watch:Show()
+			s.ask:Hide()
+			alt.key = nil
+			alt:Hide()
+			return
+		end
+		s.unpin:Hide()
+		s.watch:Hide()
+		s.sub:Show()
 		local who = rv and rv.short or W.L["The driver"]
 		local st = rv and rv.state
 		if st == "timeout" then

@@ -20,6 +20,7 @@ WuberLabBarSteps = {
 		-- [03a]
 		-- [03b]
 		-- [03c]
+		{ k = "s", n = 33, t = "With only one driver open who declines: the rider sees that nobody could take it, that the wish is pinned, and the bell. Pick a grey tile and press Summon me: it says no driver is open there. Press Cancel during a booking: no further driver is asked. On the driver's account the wish shows as a pinned bounty." },
 		-- [03d]
 		{ k = "h", t = "For you and Next stop" },
 		-- [04a]
