@@ -12,7 +12,7 @@ local function world(on, withDriver)
 	local r = T.rider(w, T.TESTCHAR)
 	T.settle(w)
 	if withDriver then T.goOnline(d) end
-	if on then r.W.db.heardSellers = true else r.W.db.heardSellers = false end
+	if on == true then r.W.db.heardSellers = true elseif on == false then r.W.db.heardSellers = false end
 	return w, d, r
 end
 
@@ -124,7 +124,7 @@ test("heard ui: in combat the button sends nothing", function()
 end)
 
 test("heard settings: the switch is on the Riding page, on on a fresh install, and found by search", function()
-	local w, d, r = world(false, true)
+	local w, d, r = world(nil, true)
 	eq(r.W.db.heardSellers, true, "on on a fresh install")
 	r.W.UI.Toggle(true)
 	w:advance(1)
