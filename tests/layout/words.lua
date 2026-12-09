@@ -23,6 +23,8 @@ Words.TABLE = {
 	{ "Reading", "^weekly_empty", 150, 150 },
 	{ "Card",    "^weekly",       12, 12 },
 	{ "Card",    "^bird",         12, 12 },
+	{ "Card",    "^cant_fly_card", 12, 12 },
+	{ "Card",    "^skip_boat_card", 12, 12 },
 	{ "Card",    "^inflight",     12, 12 },
 	{ "Card",    "^rank_card",    12, 12 },
 	-- Action: one decision, mid-ride

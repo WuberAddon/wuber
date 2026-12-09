@@ -55,6 +55,8 @@ elif a[:2] == ["pr", "view"]:
 elif a[:2] == ["pr", "checks"]:
     if "--json" in a and arg("--json") == "name":
         print(0 if os.environ.get("FAKEGH_NO_CHECKS") else 11)
+    elif "--json" in a and "all-checks" in (arg("-q") or ""):
+        print(os.environ.get("FAKEGH_ALL_CHECKS", "pass"))
     elif "--json" in a:
         if os.environ.get("FAKEGH_CHECKS_FAIL"):
             print("suite (2)")
@@ -147,7 +149,7 @@ class Release(unittest.TestCase):
         self.env = dict(os.environ, RELEASE_GH=os.path.join(t, "fakegh.sh").replace("\\", "/"), RELEASE_ZIP='"%s" "%s"' % (py, os.path.join(t, "fakezip.py").replace("\\", "/")),
                         RELEASE_POLL="1", RELEASE_START_WAIT="2", FAKEGH_STATE=self.state, FAKEGH_ORIGIN=self.origin, PYTHON=py,
                         RELEASE_GATE='git rev-parse HEAD > "%s"; echo "pr-checks: PASS (full gate)"; echo "pr-checks: mode=full check=ok suite=9/0 => PASS"' % self.gate_sha)
-        for k in ("FAKEGH_CHECKS_FAIL", "FAKEGH_NO_CHECKS", "FAKEGH_MAIN_MOVES", "WUBER_PRIVATE_PATTERNS"):
+        for k in ("FAKEGH_CHECKS_FAIL", "FAKEGH_NO_CHECKS", "FAKEGH_MAIN_MOVES", "FAKEGH_ALL_CHECKS", "WUBER_PRIVATE_PATTERNS"):
             self.env.pop(k, None)
 
     def tearDown(self):
@@ -166,8 +168,43 @@ class Release(unittest.TestCase):
     def stop_lines(self, out):
         return [l for l in out.splitlines() if l.startswith("release: STOP:")]
 
-    def test_prepare_bumps_first_then_one_push_and_gates_and_zips_that_same_commit(self):
+    def test_by_default_the_hosted_checks_are_the_proof_and_no_local_gate_runs(self):
         code, out = self.run_release()
+        self.assertEqual(code, 0, out)
+        head = git(self.wt, "rev-parse", "HEAD")
+        self.assertFalse(os.path.exists(self.gate_sha), "no local gate ran")
+        self.assertFalse(os.path.exists(os.path.join(self.out, "gate.txt")))
+        st = self.gh()
+        self.assertEqual(st["checked"], head, "the hosted checks were watched on the release commit")
+        self.assertIn("release-gate: running on " + head, st["bodies"][0])
+        self.assertIn("release-gate: PASS on %s (the hosted checks)" % head, st["bodies"][-1])
+        self.assertNotIn("pr-checks: PASS", st["bodies"][-1], "no local gate is claimed")
+        self.assertIn("gate=hosted checks only", read(os.path.join(self.out, "TESTED.txt")))
+        self.assertEqual(read(os.path.join(self.out, "Wuber-%s.zip.ref" % VER)).strip(), head)
+        self.assertIn("passed the hosted checks; zip", out)
+        code, out = self.run_release("--ship")
+        self.assertEqual(code, 0, out)
+
+    def test_by_default_a_failed_hosted_check_stops_and_builds_nothing(self):
+        code, out = self.run_release(FAKEGH_CHECKS_FAIL="1")
+        self.assertEqual(code, 1, out)
+        self.assertIn("hosted checks failed", self.stop_lines(out)[0])
+        self.assertFalse(os.path.exists(os.path.join(self.out, "TESTED.txt")))
+
+    def test_green_checks_without_all_checks_are_not_a_proof(self):
+        code, out = self.run_release(FAKEGH_ALL_CHECKS="")
+        self.assertEqual(code, 1, out)
+        self.assertIn("all-checks did not pass", self.stop_lines(out)[0])
+        self.assertFalse(os.path.exists(os.path.join(self.out, "Wuber-%s.zip" % VER)))
+
+    def test_by_default_hosted_checks_that_never_start_stop_and_name_local_wide(self):
+        code, out = self.run_release(FAKEGH_NO_CHECKS="1")
+        self.assertEqual(code, 1, out)
+        self.assertIn("had not started", self.stop_lines(out)[0])
+        self.assertIn("--local-wide", self.stop_lines(out)[0])
+
+    def test_prepare_bumps_first_then_one_push_and_gates_and_zips_that_same_commit(self):
+        code, out = self.run_release("--local-wide")
         self.assertEqual(code, 0, out)
         head = git(self.wt, "rev-parse", "HEAD")
         self.assertEqual(git(self.wt, "log", "-1", "--format=%s"), "Release %s: set the version" % VER)
@@ -203,7 +240,7 @@ class Release(unittest.TestCase):
         self.assertEqual(git(self.wt, "rev-list", "--count", "HEAD"), n)
 
     def test_local_gate_failure_stops_with_one_line_and_builds_nothing(self):
-        code, out = self.run_release(RELEASE_GATE='echo "pr-checks: mode=full check=ok suite=8/1 => FAIL"; exit 1')
+        code, out = self.run_release("--local-wide", RELEASE_GATE='echo "pr-checks: mode=full check=ok suite=8/1 => FAIL"; exit 1')
         self.assertEqual(code, 1, out)
         stops = self.stop_lines(out)
         self.assertEqual(len(stops), 1, out)
@@ -213,7 +250,7 @@ class Release(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(self.out, "TESTED.txt")))
 
     def test_hosted_failure_stops_with_one_line_naming_the_check(self):
-        code, out = self.run_release(FAKEGH_CHECKS_FAIL="1", RELEASE_GATE="sleep 3; echo 'pr-checks: mode=full => PASS'")
+        code, out = self.run_release("--local-wide", FAKEGH_CHECKS_FAIL="1", RELEASE_GATE="sleep 3; echo 'pr-checks: mode=full => PASS'")
         self.assertEqual(code, 1, out)
         stops = self.stop_lines(out)
         self.assertEqual(len(stops), 1, out)
@@ -222,7 +259,7 @@ class Release(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(self.out, "Wuber-%s.zip" % VER)))
 
     def test_hosted_checks_that_never_start_stop_after_the_local_gate(self):
-        code, out = self.run_release(FAKEGH_NO_CHECKS="1")
+        code, out = self.run_release("--local-wide", FAKEGH_NO_CHECKS="1")
         self.assertEqual(code, 1, out)
         self.assertIn("had not started", self.stop_lines(out)[0])
         self.assertIn("suite=9/0", self.stop_lines(out)[0])
@@ -303,7 +340,10 @@ class Release(unittest.TestCase):
     def test_plan_runs_nothing(self):
         code, out = self.run_release("--plan", RELEASE_GATE="")
         self.assertEqual(code, 0, out)
-        self.assertIn("--wide", out)
+        self.assertIn("no local suite", out)
+        self.assertNotIn("pr-checks.sh . --wide", out)
+        code, out = self.run_release("--plan", "--local-wide", RELEASE_GATE="")
+        self.assertIn("pr-checks.sh . --wide", out)
         self.assertFalse(os.path.exists(self.state))
         self.assertEqual(git(self.wt, "log", "-1", "--format=%s"), "Notes for the release")
 

@@ -290,6 +290,7 @@ local function drawControls(v)
 	local helper = D.Role() == "helper"
 	local raid = RaidMode()
 	setShown(v.open, not helper)
+	setShown(v.clock, not helper and not raid)
 	setShown(v.pause, not helper)
 	setShown(v.advert, not helper and not raid)
 	setShown(v.pick, not helper and raid)
@@ -340,6 +341,9 @@ local function drawControls(v)
 		v.pick:SetStyle(n > 0 and "dark" or "violet")
 		return
 	end
+	local shiftMins = D.ShiftMinutes()
+	v.clock.label:SetText(shiftMins == 0 and "--" or W.Lf("%dm", shiftMins))
+	v.clock.fill:SetColor(shiftMins > 0 and "accent" or "white", shiftMins > 0 and 0.35 or 0.12)
 	local busyMins = (open and D.Role() == "driver") and N(dr("BusySoon")) or nil
 	if busyMins then
 		v.open:SetLabel(W.L["Close"] .. "\n" .. W.Lf("Busy hour in %d min", busyMins))
@@ -1373,6 +1377,7 @@ local function hideSell(v)
 	if v.comm then v.comm:Hide() end
 	if v.commHint then v.commHint:Hide() end
 	if v.pvp then v.pvp:Hide() end
+	if v.shiftLine then v.shiftLine:Hide() end
 	if DemandMod.hideLine then DemandMod.hideLine(v) end
 	if DemandMod.hideBusy then DemandMod.hideBusy(v) end
 	if v.wanted then v.wanted:Hide() end
@@ -1751,6 +1756,28 @@ local function drawOpenHeader(v, y)
 	return y + h + (h <= 22 and 4 or 8)
 end
 
+local function drawShiftTimer(v, y)
+	local text, tone = D.ShiftTimerText()
+	if not text then
+		if v.shiftLine then v.shiftLine:Hide() end
+		return y
+	end
+	local fs = v.shiftLine
+	if not fs then
+		fs = T.Text(v.scroll.content, "caption", "muted", "LEFT", "regular")
+		fs:SetWidth(SLOT_W)
+		T.Lines(fs, 2)
+		v.shiftLine = fs
+	end
+	fs:SetTextColor(T.RGB(tone or "muted"))
+	fs:SetText(text)
+	fs:ClearAllPoints()
+	fs:SetPoint("TOPLEFT", v.scroll.content, "TOPLEFT", PAD + 2, -y)
+	fs:Show()
+	local h = math.max(16, math.ceil(N(fs:GetStringHeight()) or 16))
+	return y + h + 6
+end
+
 local function drawConsole(v)
 	local t = now()
 	drawStatus(v)
@@ -1770,6 +1797,7 @@ local function drawConsole(v)
 	else
 		RaidMod.hideRaid(v)
 		y = drawDanger(v, y)
+		y = drawShiftTimer(v, y)
 		-- (2.3; r18) unfolded: the riders stay on the left under the buttons; the crew, today's takings
 		-- and the best hours are in the side pane
 		local wide = D.Wide("console")

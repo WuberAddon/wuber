@@ -82,7 +82,7 @@ local KEYWORDS = W.LWords(function() return {
 	[W.L["My time is worth"]] = W.L["value gold hour price fare cost money worth"],
 	[W.L["Auto-accept my driver's invite"]] = W.L["invite group party join accept"],
 	[W.L["Leave the driver's group after I pay"]] = W.L["group party leave quit"],
-	[W.L["Show sellers heard in chat (preview)"]] = W.L["heard chat sellers selling summon trade public warlock list whisper"],
+	[W.L["Show sellers heard in chat"]] = W.L["heard chat sellers selling summon trade public warlock list whisper"],
 	[W.L["Share drivers with my guild and group"]] = W.L["share guild group party raid drivers hidden messages ask friends"], -- (a Row's search words: never drawn)
 	[W.L["Flight offers"]] = W.L["flight master tip flying flight path bird skip gryphon wyvern taxi"],
 	[W.L["Favourite drivers online"]] = W.L["favourite favorite favourites heart online driving starts note toast alert notify ride"], -- 2.6.0
@@ -908,7 +908,7 @@ local function buildNoteRows(drive, dy)
 	f:Sync()
 	-- the block that says plainly what riders see, above the starter list row
 	local sr
-	sr, y = row(drive, y + extra, LW.seenName, LW.seenText, LW.seenText, nil, nil, { subSlack = 1.1 }) -- ~190 words: the wrap estimate runs one line short at 1366x768 and 1024x768
+	sr, y = row(drive, y + extra, LW.seenName, LW.seenText, nil, nil, nil, { subSlack = 1.1 }) -- ~190 words: the wrap estimate runs one line short at 1366x768 and 1024x768
 	return y
 end
 
@@ -1050,9 +1050,12 @@ local function buildDriving(drive, dy)
 		end)
 	local hl = type(W.HelperListInfo) == "function" and call(W.HelperListInfo) or nil
 	if type(hl) == "table" and hl.count then
-		local hhmm = type(date) == "function" and date("%H:%M", hl.made) or "00:00"
-		dy, st.notes.helperList = noteUnder(st.controls["starter"], dy,
-			W.Lf("Wuber list: %d names from the Wuber Helper, loaded %s. Type /reload to load a newer one.", hl.count, hhmm))
+		local useChecked = type(hl.checked) == "number" and hl.checked > 0
+		local hhmm = type(date) == "function" and date("%H:%M", useChecked and hl.checked or hl.made) or "00:00"
+		local text = useChecked
+			and W.Lf("Wuber list: %d names from the Wuber Helper, checked %s. Type /reload to load a newer one.", hl.count, hhmm)
+			or W.Lf("Wuber list: %d names from the Wuber Helper, loaded %s. Type /reload to load a newer one.", hl.count, hhmm)
+		dy, st.notes.helperList = noteUnder(st.controls["starter"], dy, text)
 	end
 	-- (Group Finder, B1) off by default; its words are drafts kept in W.GroupFinder.DRAFT_WORDS
 	if type(W.GroupFinder) == "table" and type(W.GroupFinder.DRAFT_WORDS) == "table" then
@@ -1324,30 +1327,32 @@ local function buildDriving(drive, dy)
 	lseg:SetPoint("BOTTOMLEFT", lr, "BOTTOMLEFT", 6, 12)
 	st.controls["drive.leavers"] = lseg
 
-	dy = toggleRow(drive, dy, "drive.allowScrollHop", W.L["Allow Scroll of Liminal Passage hops"],
-		W.L["Let Mages with Wuber book a resting scroll hop to you."], -- row desc (T.Para)
-		W.L["Let Mages with Wuber book a resting scroll hop to you."], -- row tip
-		function() return dopts().allowScrollHop == true end,
-		function(on) setOpt("allowScrollHop", on) end)
-	dy = fieldRow(drive, dy, "drive.scrollHopFee", W.L["Hop fee"],
-		W.L["Gold asked by trade for a Scroll Hop or scroll arrival."], -- row desc (T.Para)
-		W.L["Gold asked by trade for a Scroll Hop or scroll arrival."], -- row tip
-		function()
-			local v = (DR() and type(DR().Opt) == "function" and tonumber(DR().Opt("scrollHopFee"))) or tonumber(dopts().scrollHopFee) or 5000
-			return W.Money(v)
-		end,
-		function(t)
-			t = S(t) or ""
-			if t:gsub("%s", "") == "" then
-				setOpt("scrollHopFee", 5000)
-			else
-				local copper = W.ParseMoney(t)
-				if copper then setOpt("scrollHopFee", copper) end
-			end
-			W.Fire("SETTINGS", "drive.scrollHopFee")
-			local f = st.controls and st.controls["drive.scrollHopFee"]
-			if f and f.Sync then f:Sync() end
-		end, { max = 16, placeholder = "50s" })
+	if W.SCROLL_HOP_ON == true then
+		dy = toggleRow(drive, dy, "drive.allowScrollHop", W.L["Allow Scroll of Liminal Passage hops"],
+			W.L["Let Mages with Wuber book a resting scroll hop to you."], -- row desc (T.Para)
+			W.L["Let Mages with Wuber book a resting scroll hop to you."], -- row tip
+			function() return dopts().allowScrollHop == true end,
+			function(on) setOpt("allowScrollHop", on) end)
+		dy = fieldRow(drive, dy, "drive.scrollHopFee", W.L["Hop fee"],
+			W.L["Gold asked by trade for a Scroll Hop or scroll arrival."], -- row desc (T.Para)
+			W.L["Gold asked by trade for a Scroll Hop or scroll arrival."], -- row tip
+			function()
+				local v = (DR() and type(DR().Opt) == "function" and tonumber(DR().Opt("scrollHopFee"))) or tonumber(dopts().scrollHopFee) or 5000
+				return W.Money(v)
+			end,
+			function(t)
+				t = S(t) or ""
+				if t:gsub("%s", "") == "" then
+					setOpt("scrollHopFee", 5000)
+				else
+					local copper = W.ParseMoney(t)
+					if copper then setOpt("scrollHopFee", copper) end
+				end
+				W.Fire("SETTINGS", "drive.scrollHopFee")
+				local f = st.controls and st.controls["drive.scrollHopFee"]
+				if f and f.Sync then f:Sync() end
+			end, { max = 16, placeholder = "50s" })
+	end
 	dy = toggleRow(drive, dy, "drive.scrollProtection", W.L["Auto-block summon scroll abusers"],
 		W.L["Only when a scroll cast is seen during a summon."], -- row desc (T.Para)
 		W.L["Only when a scroll cast is seen during a summon."], -- row tip
@@ -1603,8 +1608,8 @@ local function buildRiding8(c, y)
 		W.L["On your first login after Monday 00:00, shows a card with your last week: rides, time saved, top driver and medals, and for drivers summons, riders served and title progress. Never in combat or in an instance. Nothing is sent. Off: no card; Show my week on the Trips tab still works."],
 		function() return db().weeklyRecap ~= false end, function(on) set("weeklyRecap", on and true or false) end)
 	y = buildNotesSwitch(c, y)
-	-- (Heard in chat, off by default) sellers heard in public chat, listed for a few minutes: never drivers
-	y = toggleRow(c, y, "heardSellers", W.L["Show sellers heard in chat (preview)"], W.L["List players who offer a summon in public chat. They are not Wuber drivers."],
+	-- (Heard in chat, on by default when no Wuber driver is open) sellers heard in public chat, listed for a few minutes: never drivers
+	y = toggleRow(c, y, "heardSellers", W.L["Show sellers heard in chat"], W.L["List players who offer a summon in public chat. They are not Wuber drivers."],
 		W.L["Lists players who offer a summon in public chat you can already see, even if they don't use Wuber. They are not Wuber drivers and Wuber can't check them. Nothing about them is saved or sent. A row lasts 5 minutes. Off: nothing is listed."],
 		function() return db().heardSellers == true end, function(on) set("heardSellers", on and true or false) end)
 	y = Mod.eatsRow(c, y)
@@ -1612,6 +1617,19 @@ local function buildRiding8(c, y)
 	y = toggleRow(c, y, "groupShare", W.L["Share drivers with my guild and group"], W.L["Hidden messages ask your guild and group which Wuber drivers they know. Nothing shows in chat."],
 		W.L["Wuber sends your guild, and your group when strangers are in it, one small hidden message about every 10 minutes: a question about which Wuber drivers they know, or the names of drivers you heard yourself. Drivers who hear the question answer you by whisper. Names you hear this way show only once each driver answers. Nothing shows in chat, and nothing is sent in combat or in an instance. Off: nothing is sent or answered this way."], -- (the Row's Tip: the tooltip sizes itself)
 		function() return db().groupShare ~= false end, function(on) set("groupShare", on and true or false) end)
+	-- (2.6.3, 263-D3) rider price limit for one-tap place booking: 1g..20g, default 10g
+	local limitRow
+	limitRow, y = row(c, y, W.L["Most I'll pay for a one-tap ride"], W.L["per summon"], W.L["Wuber only asks open drivers at or under this amount when you book a place. Drag to set from 1g to 20g."], "slider")
+	local bookMax = T.Slider(limitRow, INNER - 28, {
+		min = 1, max = 20, step = 1,
+		value = math.max(1, math.min(20, math.floor((N(db().bookMaxGold) or 10) + 0.5))),
+		format = function(v) return W.Money(math.floor((tonumber(v) or 10) + 0.5) * 10000) end,
+		labelW = 100,
+		onChange = function(v) set("bookMaxGold", math.max(1, math.min(20, math.floor((tonumber(v) or 10) + 0.5)))) end,
+	})
+	bookMax.holder:SetPoint("TOPLEFT", limitRow.below, "TOPLEFT", 0, 0)
+	T.Tip(bookMax, W.L["Most I'll pay for a one-tap ride"], W.L["Drag to set the most you'll pay for a one-tap ride, from 1g to 20g."])
+	st.controls.bookMaxGold = bookMax
 	-- (2.5.0) the Clickers board (Net.Clickers, on by default): only when the feature is built
 	if not (type(W.Clickers) == "table" and W.Clickers.Built()) then return y end
 	return toggleRow(c, y, "clickersBoard", W.L["Show the Clickers board"], W.L["A tab of Warlocks who need people to click their portal."],
@@ -1761,6 +1779,10 @@ local function sync8()
 	if fw then
 		local v = foldDB().narrow and "narrow" or "auto"
 		if fw.value ~= v then fw:SetValue(v) end
+	end
+	if c.bookMaxGold and not c.bookMaxGold.pending then
+		local v = math.max(1, math.min(20, math.floor((N(db().bookMaxGold) or 10) + 0.5)))
+		if c.bookMaxGold.value ~= v then c.bookMaxGold:Set(v) end
 	end
 	syncUpdates()
 end

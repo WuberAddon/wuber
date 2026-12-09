@@ -1,6 +1,17 @@
-<!--meta {"crumbs":[["Guides","guides/"]],"schema":["article"],"og_type":"article","path":"guides/sell-summons/","title":"Warlock summon gold calculator: make gold selling summons","description":"Work out what selling Warlock summons pays per hour with a calculator you fill in, then learn the pricing, crew and timing habits that keep riders coming.","h1":"Make gold selling summons as a Warlock","crumb":"Sell summons for gold"}-->
-<header class="page-head"><div class="wrap narrow">{{crumbs}}<p class="eyebrow">Guide · Drivers</p><h1>Make gold selling summons as a Warlock</h1><p class="lede">Start with the calculator: put in your own price and pace. Then the habits that keep a summoning shift busy, and what Wuber does for you along the way.</p></div></header>
+<!--meta {"crumbs":[["Guides","guides/"]],"schema":["article","faq"],"og_type":"article","path":"guides/sell-summons/","title":"Warlock summon gold calculator: make gold selling summons","description":"Work out what selling Warlock summons pays per hour, learn the pricing, crew and shift habits, and choose how to handle hagglers and short payers.","h1":"Make gold selling summons as a Warlock","crumb":"Sell summons for gold"}-->
+<header class="page-head"><div class="wrap narrow">{{crumbs}}<p class="eyebrow">Guide · Drivers</p><h1>Make gold selling summons as a Warlock</h1><p class="lede">Start with the calculator: put in your own price and pace. Then the habits that keep a summoning shift busy, how Wuber handles short payers, and what Wuber does for you along the way.</p></div></header>
 <div class="wrap narrow prose">
+<nav class="toc" aria-label="On this page"><p>On this page</p><ol>
+<li><a href="#calc">Summon gold calculator</a></li>
+<li><a href="#price">Pick a price you can defend</a></li>
+<li><a href="#accept-less">Taking less gold and riders who underpay</a></li>
+<li><a href="#crew">You need two clickers</a></li>
+<li><a href="#where">Where to stand and when</a></li>
+<li><a href="#advertise">Get riders to find you</a></li>
+<li><a href="#shift">Running the shift</a></li>
+<li><a href="#faq">Questions</a></li>
+</ol></nav>
+
 <section class="tool" id="calc" aria-labelledby="calc-h">
   <h2 id="calc-h" style="margin-top:0">Summon gold calculator</h2>
   <p class="muted">Fill in your own numbers. The results are estimates, not promises.</p>
@@ -24,29 +35,85 @@
 <h2 id="price">Pick a price you can defend</h2>
 <p>Look at what other drivers charge for the same place before you set yours. In Wuber, the Ride screen lists every open driver's price, so riders compare at a glance. Being a bit cheaper wins the first rides; being quick and reliable wins the regulars.</p>
 <p>Set the price on the Drive tab ("My price") or from chat with <code>/wuber price 50s</code>. Amounts like <code>1g</code> and <code>1g 50s</code> work too.</p>
-<p>Two settings under Settings, Driving help with hagglers. "Skip requests that offer less than my price" (on by default) ignores public asks and whispers that name a lower price. If you'd rather take some of those rides, turn it off and set "Lowest price I accept". <a href="{{root}}guides/accept-less-gold/">Taking less gold</a> covers that, short payments and riders who leave owing.</p>
+
+<h2 id="accept-less">Taking less gold and riders who underpay</h2>
+<p>Out of the box, Wuber holds out for your full price: it skips hagglers, asks a short payer for the rest, and blocks a rider who leaves owing. If you'd rather be easy-going, four settings under Settings, Driving change that.</p>
+
+<h3 id="defaults">What Wuber does by default</h3>
+<ul>
+<li><strong>Someone offers less than your price</strong> in public chat or a whisper, like 70s when you ask 1g: Wuber doesn't invite or whisper them.</li>
+<li><strong>A rider pays less than your price</strong> in the trade: the big button won't accept it for you. The rider's row shows what they still owe, and your next click asks them for the rest.</li>
+<li><strong>A rider lands and leaves the group still owing gold:</strong> Wuber blocks them and tells them why if they ask you again. You get a toast, and clicking it within 10 seconds undoes the block, for your crew too. If they later trade you the full amount, the block lifts by itself.</li>
+</ul>
+<p>Every setting below is on the Driving page of Settings. If you can't see one, type its name into Settings search.</p>
+
+<h3>Take whatever they pay</h3>
+<p>Turn on <strong>"Count a smaller payment as paid"</strong> (Settings, Driving, "Driving: whispers and trades"). Any payment then counts as paid: the rider isn't asked for the rest, doesn't owe anything, and is never blocked for it. From chat: <code>/wuber drive under on</code>.</p>
+<p>Only want to let one rider off? Right-click their row and choose <strong>"Mark as paid"</strong> ("They paid some other way"), or Ctrl-click the row. Do it before they leave the group, and nothing is owed.</p>
+
+<h3 id="no-blocking">Stop blocking riders who leave owing</h3>
+<p><strong>"Riders who leave without paying"</strong> (Settings, Driving, "Driving: whispers and trades") has three choices:</p>
+<ul>
+<li><strong>Block and tell them</strong> (the default): blocked, and if they ask again they get one whisper saying why, at most once every ten minutes.</li>
+<li><strong>Block quietly:</strong> blocked, with no whisper.</li>
+<li><strong>Do nothing:</strong> they stay unblocked and you only get a toast.</li>
+</ul>
+<p>From chat: <code>/wuber drive autoblock off</code>.</p>
+<p>To unblock someone, open <strong>Blocked</strong> on the Drive tab ("Players you won't serve, and why"), find them and press <strong>Unblock</strong>. They can ask you for summons again, and your crew is told too. From chat: <code>/wuber drive blocked</code> lists them and <code>/wuber drive unblock Name</code> lets one back in.</p>
+
+<h3 id="lowest-price">Set the lowest price you'll take</h3>
+<p>Your price is <strong>"My price"</strong> on the Drive tab, or <code>/wuber price 1g</code> from chat. It is one price for every place, and Wuber's lowest fare is 50s.</p>
+<p>To take some hagglers without going too low:</p>
+<ol>
+<li>Turn off <strong>"Skip requests that offer less than my price"</strong> (Settings, Driving). It is on by default.</li>
+<li>Type your floor into <strong>"Lowest price I accept"</strong>, for example <code>70s</code>. The box stays greyed out until step 1 is done.</li>
+</ol>
+<p>Now someone who offers less than your price but at least your lowest gets the ride for what they offered, and the whisper back names their price. That price becomes their fare, so they don't owe you the difference. Anyone offering less than your lowest is skipped. Leave the box empty to switch it off.</p>
+<p>A request that doesn't mention a price always counts, and pays your normal price.</p>
+
+<h3 id="regulars">Discounts for regulars</h3>
+<p>"Regulars: rides needed" and "Regulars: percent off" (Settings, Driving) give a lower price to riders who've had enough rides from you, up to 50% off. Set both numbers; leave either empty to switch it off.</p>
 
 <h2 id="crew">You need two clickers</h2>
-<p>Ritual of Summoning needs two other group members to click the portal, so a Wuber driver needs two helpers in the group before Open works. Friends, guildmates or your own extra game windows all count. See <a href="{{root}}guides/clickers/">clicking the portal</a> and <a href="{{root}}guides/multibox-summoning/">running your own crew</a>.</p>
-<p>If friends click for you, agree how to split the gold up front. Wuber's end-of-shift card shows a split by clicks or an equal split, and since 2.5.2 each clicker sees their own share on Earnings.</p>
+<p>Ritual of Summoning needs two other group members to click the portal, so a Wuber driver needs two helpers in the group before Open works. Friends, guildmates or your own extra game windows all count. Picking <strong>Just me</strong> during setup opens <strong>Find two clickers</strong> with <strong>Invite my crew</strong>, <strong>Ask my guild</strong> and <strong>Find clickers</strong>. See <a href="{{root}}guides/clickers/">clicking the portal</a> and <a href="{{root}}guides/multibox-summoning/">running your own crew</a>.</p>
+<p>If friends click for you, agree how to split the gold up front. Wuber's Shift complete card shows a split by clicks or an equal split, and each clicker sees their own share on Earnings.</p>
 
 <h2 id="where">Where to stand and when</h2>
 <p>Summon to where riders want to be. Capital cities and the places raids and dungeon groups gather are the usual picks, and you can either summon to "Where I stand" or fix a place by name.</p>
-<p>Let your own numbers decide the hours. Earnings shows gold per open hour for today, 7 days and 30 days, and a Best hours grid of when your rides came in. Under the rider list, "Seen in the last 48 hours" names places where two or more drivers were open.</p>
-<figure><img class="shot" src="{{root}}assets/img/earnings-360.webp" srcset="{{root}}assets/img/earnings-360.webp 360w, {{root}}assets/img/earnings-720.webp 720w" sizes="(max-width: 640px) 70vw, 260px" width="260" height="444" alt="Wuber's Earnings page with the best-hours grid and the fair split for the shift" loading="lazy" decoding="async"><figcaption>Earnings: your best hours and the shift's split.</figcaption></figure>
+<p>Let your own numbers decide the hours. Earnings shows gold per open hour for today, 7 days and 30 days, a Best hours grid of when your rides came in, and your driver rating average and ride count once you have at least 3 ratings. Under the rider list, "Seen in the last 48 hours" names places where two or more drivers were open.</p>
+<figure><img class="shot" src="{{root}}assets/img/earnings-360.webp" srcset="{{root}}assets/img/earnings-360.webp 360w, {{root}}assets/img/earnings-720.webp 720w" sizes="(max-width: 640px) 70vw, 260px" width="260" height="454" alt="Wuber's Earnings page with the best-hours grid and the fair split for the shift" loading="lazy" decoding="async"><figcaption>Earnings: your best hours, ratings and the shift's split.</figcaption></figure>
 
 <h2 id="advertise">Get riders to find you</h2>
 <ul>
-<li><strong>Open in Wuber.</strong> Riders running Wuber see you in their list while you're open.</li>
-<li><strong>Advertise with one click.</strong> The Advertise button posts your advert to trade chat, with your click, as the game requires. Put "Wuber" in a hand-written advert too: Wuber watches chat for it.</li>
-<li><strong>Answer public asks.</strong> With "Whisper back to public requests" on, Wuber whispers someone once when they clearly ask in public chat for a summon to your place. It waits at least an hour before whispering the same person again and never whispers in combat, in a raid, in an instance or during a ride.</li>
+<li><strong>Open in Wuber.</strong> Riders running Wuber see you in their list while you're open. With <strong>"List me in Wuber's starter list"</strong> on (Settings, Driving), your name ships in the next Wuber release so new riders can find you.</li>
+<li><strong>Advertise with one click.</strong> The Advertise button posts your advert to trade chat, with your click, as the game requires. Driver adverts end with a line for Warlocks, and putting "Wuber" in a hand-written advert lets Wuber watch chat for it too.</li>
+<li><strong>Answer public asks.</strong> With "Whisper back to public requests" on, Wuber whispers someone once when they clearly ask in public chat for a summon to your place. Short summon replies give the short name to whisper back (like "summon UC") and say where the Warlock is. Wuber waits at least an hour before whispering the same person again and never whispers in combat, in a raid, in an instance or during a ride.</li>
 <li><strong>Leave a note.</strong> "Note for riders" (up to 32 letters) shows after your place, such as a line about free rides for guildies.</li>
 </ul>
 <p>Need an advert or a summon macro? The <a href="{{root}}guides/summon-macros/#builder">advert builder</a> writes one with copy buttons.</p>
 
 <h2 id="shift">Running the shift</h2>
+<div class="split">
+<div>
+<p>The Drive tab and small console show green <strong>YOU ARE OPEN</strong> when riders can see you (with how many asked in the last 10 minutes), red <strong>RIDERS CANNOT SEE YOU</strong> when your crew is short, and amber when your crew is on call. Each chat request in your queue shows how long ago it was asked.</p>
 <p>The big button always says what its next click will do: invite, greet, summon, thank or remove from the group. Auto mode invites by itself only when a whisper clearly asks for a ride. Anything it isn't sure about waits in your list as a lead you can click.</p>
-<p>Wuber pauses you while you're away, in an instance or on a flight, and carries on when you're back. "Regulars" can take a percentage off for riders who've had a set number of rides from you.</p>
+<p><strong>Room in the group and Last ride.</strong> Riders who have arrived and paid keep their seat until the group is full and another rider is waiting. When you are ready to finish, press <strong>Last ride</strong>: Wuber closes to new riders, lets you finish the ones already in your queue, and then closes with your shift summary.</p>
+</div>
+<figure><img class="shot" src="{{root}}assets/img/last-ride-360.webp" srcset="{{root}}assets/img/last-ride-360.webp 360w, {{root}}assets/img/last-ride-720.webp 720w" sizes="(max-width: 640px) 70vw, 260px" width="260" height="454" alt="Wuber's Drive console showing Last ride with 2 riders to go" loading="lazy" decoding="async"><figcaption>Last ride: finish your current riders before closing the shift.</figcaption></figure>
+</div>
+
+<div class="split">
+<div>
+<p><strong>Sounds and First fare.</strong> Paid fares play a coin chime and a note that rises when fares come within ten minutes, with a fare toast showing tonight's total (Settings, Sounds, Driver sounds: All, Fares only or Off). Your first paid ride shows a "First fare" card once with your progress toward Cabbie. When a rider asks while no one else is waiting, you hear a sound, see a note with their name, place and price, and the taskbar flashes if the game is in the background.</p>
+<p><strong>Shift complete and protection.</strong> At the end of a shift, <strong>Shift complete</strong> shows your totals, the crew split and how many more verified summons you need for your next title. Wuber also pauses you while you're away, in an instance or on a flight, and carries on when you're back. Against summon-scroll abuse, Wuber protects you by default; see <a href="{{root}}guides/summon-scams/#drivers">avoiding summon scams</a>.</p>
 <p id="left-early">A rider who joins or is invited, then leaves the group or declines the invite before the summon, stays on a "Left before the summon" card on the Drive tab for 30 minutes. Press Block if you don't want to serve them again (you can undo it under Blocked), or Dismiss to hide the card. Nothing is sent to the rider.</p>
+</div>
+<figure><img class="shot" src="{{root}}assets/img/shift-complete-360.webp" srcset="{{root}}assets/img/shift-complete-360.webp 360w, {{root}}assets/img/shift-complete-720.webp 720w" sizes="(max-width: 640px) 70vw, 260px" width="260" height="454" alt="Wuber's Shift complete card showing shift totals, fair split and next title progress" loading="lazy" decoding="async"><figcaption>Shift complete: your shift summary, fair split and next title progress.</figcaption></figure>
+</div>
+
+<h2 id="faq">Questions</h2>
+<details class="faq"><summary>Why did Wuber block someone who paid me most of the fare?</summary><div><p>They left the group still owing part of it, and "Riders who leave without paying" was set to block. Turn on "Count a smaller payment as paid", or set "Riders who leave without paying" to "Do nothing". Unblock them from Blocked on the Drive tab.</p></div></details>
+<details class="faq"><summary>Can I take less from one rider without changing my settings?</summary><div><p>Yes. Right-click their row and choose "Mark as paid", or Ctrl-click the row, before they leave the group.</p></div></details>
+<details class="faq"><summary>Does a block stop my crew serving them too?</summary><div><p>Yes. Blocks are shared with your crew, and unblocking is shared too.</p></div></details>
 {{install}}
 </div>

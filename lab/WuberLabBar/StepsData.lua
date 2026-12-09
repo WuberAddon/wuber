@@ -6,7 +6,14 @@ WuberLabBarSteps = {
 		{ k = "t", t = "About 20 minutes. Start WoW from fully closed first, then open Steps on the Lab bar." },
 		{ k = "h", t = "Lab facts: where you are heading" },
 		-- [00b]
+		{ k = "s", n = 40, t = "Only with Polestar and a guide on a step that sends you to another zone by flight or boat (a 'Fly to' step is best): press \"Polestar check\" once. Without Polestar, skip this step." },
+		{ k = "s", n = 41, t = "Any character, no addon needed: open the ZONE map of a town in another zone and Ctrl-click the town to put the game's pin on it. Close the map, open Game facts and press \"Heading check\". Then put the pin on the same town on the CONTINENT map and press again. Remove the pin and press once more." },
+		{ k = "s", n = 42, t = "Only with TomTom and Questie switched on (Polestar off, or its 'Answer TomTom' and 'Follow TomTom' off): open Game facts first, then Ctrl-click a Questie quest pin in another zone so TomTom's arrow points there, and press \"Heading check\". Remove the waypoint and press again. Then press once in a fight and once right after it. Without TomTom, skip this step." },
+		{ k = "s", n = 43, t = "Only with Shortest Path Forever switched on: Shift-click a town on another continent, or one you would fly to, on the world map so a journey starts, press \"Heading check\". Cancel the journey and press again. Without it, skip this step. Say if anything popped up or an error showed." },
 		-- [00c]
+		{ k = "s", n = 44, t = "Only with RestedXP Guides switched on (Polestar and Guidelime off) and a guide running, a free one is fine. Press \"Guide check\" three times: once on a quest step whose arrow points into ANOTHER zone; once on a 'Fly to' step; and, if you can, once on a step that is on the other continent. Skip steps in RestedXP to reach them. Without RestedXP, skip this step." },
+		{ k = "s", n = 45, t = "Only with Guidelime and Questie switched on (Polestar and RestedXP off) and a guide running, with Guidelime's own arrow showing: press \"Guide check\" on a quest step whose arrow points into another zone, and once more on a 'Fly to' step. Without Guidelime, skip this step." },
+		{ k = "s", n = 46, t = "Any character with one to three finished quests in the log (one handed in at a capital if you can): press \"Guide check\". Click one finished quest in the quest tracker, press again. Say if anything popped up or an error showed." },
 		{ k = "h", t = "Booking a place" },
 		-- [02]
 		-- [02b]
@@ -14,6 +21,7 @@ WuberLabBarSteps = {
 		-- [03b]
 		-- [03c]
 		-- [03d]
+		{ k = "s", n = 34, t = "In Simple mode, open See all drivers and tap a driver: the page shows the price and how to pay, no flight times or sums. Switch Advanced on in Settings: the comparison is back and says each number once." },
 		{ k = "h", t = "For you and Next stop" },
 		-- [04a]
 		-- [04b]
@@ -26,11 +34,14 @@ WuberLabBarSteps = {
 		-- [04i]
 		-- [05a]
 		-- [05b]
+		{ k = "s", n = 54, t = "Needs a driver open to your Hearthstone's city, and your Hearthstone on cooldown (use it once). Hover the Hearthstone: the tooltip names the driver." },
 		-- [05c]
 		-- [05d]
 		{ k = "h", t = "Flights and boats" },
 		-- [06a]
+		{ k = "s", n = 61, t = "Needs a driver open to a place you have NOT discovered by flight. Talk to a flight master: the card says you can't fly there yet and names the driver; the flight map marks that place." },
 		-- [06b]
+		{ k = "s", n = 62, t = "Needs a driver open on the far side of a boat or zeppelin you can reach. Stand on that dock or tower and wait a few seconds: the Skip the boat card names the driver." },
 		{ k = "h", t = "Book from chat" },
 		-- [07]
 		{ k = "h", t = "Stay and streak" },
@@ -40,15 +51,19 @@ WuberLabBarSteps = {
 		-- [08c]
 		{ k = "h", t = "Part-time driving" },
 		-- [09a]
+		{ k = "s", n = 91, t = "Set the clock beside Open to 15 minutes and open with your crew: the console counts down; at the end Wuber finishes any riders waiting and closes." },
 		-- [09b]
 		{ k = "h", t = "The empty Ride screen" },
 		-- [10a]
 		-- [10b]
+		{ k = "s", n = 104, t = "With no driver open, have a second account offer a summon in public chat: Ride lists it under 'Not Wuber drivers'." },
 		-- [10c]
 		-- [10d]
 		{ k = "h", t = "Simple first steps" },
 		-- [11a]
+		{ k = "s", n = 111, t = "Settings, Riding, Tips, Replay: the five tips play from the first. (A fresh install is checked by the Lab's Auto check.)" },
 		-- [11b]
+		{ k = "s", n = 112, t = "On a Warlock in Simple mode, alone: open the Drive tab twice (close Wuber in between). Both times the card says what it takes and offers to find two clickers; no Closed screen whose Open says no." },
 		-- [11c]
 		{ k = "h", t = "Driver tools" },
 		-- [14a]
@@ -57,6 +72,7 @@ WuberLabBarSteps = {
 		-- [14d]
 		{ k = "h", t = "Small fixes" },
 		-- [15]
+		{ k = "s", n = 151, t = "On a Warlock, open Settings and look at Driving: there is no 'Allow Scroll of Liminal Passage hops' switch and no 'Hop fee' box." },
 		{ k = "h", t = "End" },
 		{ k = "s", n = 990, t = "Click \"End test\", then log out normally (not Alt-F4) so the game saves the Lab report." },
 		{ k = "t", t = "Then say \"done\", or \"ship it\" if everything passed. Anything wrong: take a screenshot and say which step." },

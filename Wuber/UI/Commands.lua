@@ -655,6 +655,8 @@ function W.MissingParts()
 	end
 	if type(W.Words) ~= "table" then out[#out + 1] = "Core_Words" end -- Core/Words.lua (2.4.2): the spam check reads it
 	if type(W.FindLog) ~= "table" then out[#out + 1] = "Net_FindLog" end
+	if type(W.ForYou) ~= "function" then out[#out + 1] = "Net_ForYou" end
+	if type(W.Heading) ~= "table" then out[#out + 1] = "Net_Heading" end
 	-- Theme/Flow.lua (2.6.0): rows that flow; the screens fall back to their old widths without it
 	if type(W.Theme) ~= "table" or type(W.Theme.FlowPlan) ~= "function" then out[#out + 1] = "Theme_Flow" end
 	-- Theme/Stack.lua (2.6.0): titles by their real heights; the screens fall back to their old offsets without it

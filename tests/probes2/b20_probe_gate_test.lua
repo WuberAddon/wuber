@@ -121,7 +121,7 @@ local function loadCoverage()
 		["Login tips"] = { "tips", "coach" },
 		["Flight offers"] = { "flightOffers" },
 		["Show drivers' notes"] = { "showDriverNotes" },
-		["Show sellers heard in chat (preview)"] = { "heardSellers" },
+		["Show sellers heard in chat"] = { "heardSellers" },
 		["Share drivers with my guild and group"] = { "groupShare" },
 		["Show the Clickers board"] = { "clickersBoard" }, -- (2.5.0) Clickers wanted
 		["Wuber Eats: on/off"] = { "eatsOff" }, -- (2.6.0) Wuber Eats' saved switch
@@ -131,6 +131,7 @@ local function loadCoverage()
 		["Whisper my driver a thank-you after I pay"] = { "thankWhisper" },
 		["Thank-you message"] = { "thankText", "thankReset" },
 		["My time is worth"] = { "timeValue" },
+		["Most I'll pay for a one-tap ride"] = { "bookMaxGold" },
 		["Invite riders who whisper me"] = { "drive.autoInvite" },
 		["Post an advert when I go online"] = { "advertOnline" },
 		["Your badge"] = { "badges" },

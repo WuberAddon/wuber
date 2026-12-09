@@ -49,6 +49,10 @@ local PROBES = {
 		get = function(W) return W.db.timeValue or 100000 end,
 		shown = function(ctl) return ctl.value end,
 		label = function(ctl) return ctl.label:GetText() end },
+	{ key = "bookMaxGold", sec = "riding", adv = false, kind = "slider", alt = 15,
+		get = function(W) return W.db.bookMaxGold or 10 end,
+		shown = function(ctl) return ctl.value end,
+		label = function(ctl) return ctl.label:GetText() end },
 
 	-- Driving (Simple)
 	{ key = "drive.autoInvite", sec = "driving", adv = false, kind = "toggle",
@@ -106,10 +110,10 @@ local PROBES = {
 			W.Fire("DRIVE_CREW")
 		end,
 		get = function(W) return W.Drive.Opt("crewOnCall") == true end },
-	{ key = "drive.allowScrollHop", sec = "driving", adv = true, kind = "toggle",
-		get = function(W) return W.Drive.Opt("allowScrollHop") == true end },
-	{ key = "drive.scrollHopFee", sec = "driving", adv = true, kind = "field", alt = "1g",
-		get = function(W) return W.Money(tonumber(W.Drive.Opt("scrollHopFee")) or 5000) end },
+	{ key = "drive.allowScrollHop", sec = "driving", adv = true, optional = true,
+		skip = "hidden while W.SCROLL_HOP_ON is false" },
+	{ key = "drive.scrollHopFee", sec = "driving", adv = true, optional = true,
+		skip = "hidden while W.SCROLL_HOP_ON is false" },
 	{ key = "drive.scrollProtection", sec = "driving", adv = true, kind = "toggle",
 		get = function(W) return W.Drive.Opt("scrollProtection") ~= false end },
 	{ key = "drive.lineTest", sec = "driving", adv = true,

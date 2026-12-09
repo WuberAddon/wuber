@@ -96,6 +96,10 @@ F.ADDED = { "Core/Registry.lua",
 	"UI/Weekly.lua",
 	-- 2.6.0: the busy-zone hint for drivers (riders heard asking, per zone)
 	"Net/BusyZones.lua",
+	-- 2.6.3: local-only "For you" suggestions (Hearthstone cooldown and quest-zone counts)
+	"Net/ForYou.lua",
+	-- 2.6.3: local-only "Next stop" heading layer
+	"Net/Heading.lua",
 	-- 2.6.1: Scroll of Liminal Passage anti-abuse protection
 	"Drive/ScrollHop.lua" }
 

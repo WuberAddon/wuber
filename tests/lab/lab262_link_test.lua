@@ -24,16 +24,23 @@ local function facts(c, id)
 	return f[id] or {}
 end
 
-local function findPanelButton(c, label)
-	c.ns.WuberLab.GameFacts.Open()
-	local panel = c.env.WuberLabFactsPanel
-	if not panel then return nil end
-	for _, child in ipairs({ panel:GetChildren() }) do
-		for _, reg in ipairs({ child:GetRegions() }) do
-			if reg.GetText and reg:GetText() == label then return child end
+local function findButtonIn(frame, label)
+	if not frame or type(frame.GetChildren) ~= "function" then return nil end
+	for _, child in ipairs({ frame:GetChildren() }) do
+		if (not child.GetObjectType or child:GetObjectType() == "Button") and type(child.GetRegions) == "function" then
+			for _, reg in ipairs({ child:GetRegions() }) do
+				if reg.GetText and reg:GetText() == label then return child end
+			end
 		end
+		local found = findButtonIn(child, label)
+		if found then return found end
 	end
 	return nil
+end
+
+local function findPanelButton(c, label)
+	c.ns.WuberLab.GameFacts.Open()
+	return findButtonIn(c.env.WuberLabFactsPanel, label)
 end
 
 local function makeEventRegistry()
