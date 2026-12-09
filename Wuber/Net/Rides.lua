@@ -6,7 +6,8 @@
 --   W.RequestWhisper, W.RequestMacro, W.CancelWhisper, W.CancelMacro, W.CheckArrival,
 --   CX.autoEnd, CX.driverHeard, W.CheckRide, W.GroupKeys, W.AutoLeave, W.tradeOpen, W.FareSteps, W.PayFare,
 --   W.RideTrader, W.TradePartnerOK, W.SummonerMapOK, W.FareLeft, W.THANK_GAP, W.THANK_PER_HOUR,
---   W.ValidateThankText, W.ThankDriver
+--   W.ValidateThankText, W.ThankDriver, W.Booking, W.Booking.ON, W.Booking.Plan, W.Booking.Start,
+--   W.Booking.Cancel, W.Booking.State
 -- Internals: heardAccept, heardDecline, heardQueue, heardStage, restoreRide, requestArgs,
 --   noteTime, rideTimes (2.3.0: rideId -> { paidAt, endedAt })
 -- Uses: Net.Base, Net.Community, Net.Transport
@@ -39,6 +40,16 @@ local whisperedRecently, junkReply = BaseMod.whisperedRecently, BaseMod.junkRepl
 local CX = CommunityMod.CX
 local hideInvitePopup, money = TransportMod.hideInvitePopup, TransportMod.money
 local plain, str, num = W.Plain, W.Str, W.Num
+
+local booking = { active = false, list = {}, index = 0, declined = {}, declinedKeys = {}, movedOn = {}, lateInvite = false, token = 0 }
+local function bookingStop(status)
+	booking.active = false
+	booking.asking = nil
+	booking.status = status
+	booking.rideId = nil
+	booking.token = booking.token + 1
+end
+local bookingAdvanceOrEnd
 
 function W.RideActive()
 	return W.ride ~= nil and not ENDED[W.ride.state]
@@ -260,6 +271,7 @@ end
 -- Cancels the ride before arrival: whispers C to the driver; state "cancelled". The chat
 -- line is an optional extra (W.CancelWhisper). Returns whether it cancelled.
 function W.CancelRide()
+	if booking.active then bookingStop("cancelled") end
 	local r = W.ride
 	if not W.RideActive() or (RANK[r.state] or 0) >= RANK.arrived then return false end
 	W.SendTo(r.addr, "C", r.id)
@@ -306,7 +318,8 @@ end
 -- Forgets the ride (after "Done" or "Try another driver"), cancelling it first if it is
 -- still under way. Does not fire "RIDE".
 function W.ClearRide()
-	if W.RideActive() then W.CancelRide() end
+	if W.RideActive() then W.CancelRide()
+	elseif booking.active then bookingStop("cancelled") end
 	W.ride = nil
 	persist(nil)
 end
@@ -416,6 +429,11 @@ local function heardAccept(addr, key, f)
 		return
 	end
 	local price = W.Int(f[2])
+	if booking.active and r.id == booking.rideId and price and booking.maxCopper and price > booking.maxCopper then
+		W.SendTo(addr, "C", id)
+		bookingAdvanceOrEnd(r, "declined", "price")
+		return
+	end
 	-- the fare may come down (the driver cut the price), never up past what the rider asked
 	-- at, and never under the network's lowest fare
 	if r.voucher then
@@ -434,6 +452,14 @@ local function heardAccept(addr, key, f)
 	r.heardAt = now()
 	if not r.acceptedAt then tellBooked(key) end
 	r.acceptedAt = r.acceptedAt or now()
+	if booking.active and r.id == booking.rideId then
+		booking.active = false
+		booking.accepted = booking.asking
+		booking.asking = nil
+		booking.status = "accepted"
+		booking.rideId = nil
+		booking.token = booking.token + 1
+	end
 	if not advance(r, "accepted") then fireRide(r) end
 	if rideGroup(r) then advance(r, "ingroup") end
 end
@@ -446,6 +472,10 @@ local function heardDecline(key, f)
 	if not r or (RANK[r.state] or 0) >= RANK.summoning then return end
 	local reason = f[2]
 	if not (reason and REASONS[reason]) then reason = "busy" end
+	if booking.active and r.id == booking.rideId then
+		bookingAdvanceOrEnd(r, "declined", reason)
+		return
+	end
 	finish(r, "declined", reason)
 end
 
@@ -590,9 +620,21 @@ end
 -- the driver's own invite is accepted for us automatically (a stranger could time an invite
 -- to the same moment); anyone else's leaves the "Accept invite" button to the rider.
 W.On("PARTY_INVITE_REQUEST", function(inviter)
+	local key = W.Key(W.CleanName(inviter))
+	if key and booking.movedOn and booking.movedOn[key] and (not W.ride or W.ride.driverKey ~= key) then
+		local declineFn = rawget(_G, "DeclineGroup")
+		local declined = not W.IsBlocked("decline") and type(declineFn) == "function" and W.Try("decline", declineFn)
+		if declined then
+			hideInvitePopup()
+			W.After(0.2, hideInvitePopup)
+			W.After(1, hideInvitePopup)
+		else
+			booking.lateInvite = true
+		end
+		return
+	end
 	local r = W.ride
 	if not W.RideActive() or (RANK[r.state] or 0) >= RANK.ingroup then return end
-	local key = W.Key(W.CleanName(inviter))
 	local fromDriver = key ~= nil and key == r.driverKey
 	-- already invited (the driver's S "invited" came before the game's box, or a re-invite):
 	-- the driver's own invite still counts; anyone else's only if no inviter is known yet
@@ -1144,5 +1186,129 @@ local function restoreRide()
 end
 
 -- for the Net modules that load after this one (REFACTOR-MAP section 2)
+do
+	W.Booking = { ON = false }
+
+	local function stepTimeout(token, id)
+		if not booking.active or booking.token ~= token then return end
+		local r = W.ride
+		if not r or r.id ~= id or r.state ~= "requesting" then return end
+		W.SendTo(r.addr, "C", r.id)
+		bookingAdvanceOrEnd(r, "timeout", nil)
+	end
+
+	local function askNext(token)
+		if not booking.active or booking.token ~= token then return nil end
+		while booking.index < #booking.list do
+			booking.index = booking.index + 1
+			local entry = booking.list[booking.index]
+			booking.asking = entry
+			W.ride = nil
+			local r = W.RequestRide(entry.key)
+			if r then
+				booking.rideId = r.id
+				local myToken, myId = token, r.id
+				W.After(NETK.BOOK_STEP, function()
+					W.Safe("book step", function() stepTimeout(myToken, myId) end)
+				end)
+				return r
+			end
+			booking.movedOn[entry.key] = true
+			booking.declined[#booking.declined + 1] = { key = entry.key, name = entry.name, reason = "gone" }
+			booking.declinedKeys[entry.key] = "gone"
+		end
+		bookingStop("nobody")
+		W.ride = nil
+		persist(nil)
+		return nil
+	end
+
+	bookingAdvanceOrEnd = function(r, endState, reason)
+		if r and r.driverKey then
+			booking.movedOn[r.driverKey] = true
+			if endState == "declined" then
+				booking.declined[#booking.declined + 1] = { key = r.driverKey, name = r.driver, reason = reason }
+				booking.declinedKeys[r.driverKey] = reason
+			end
+		end
+		if booking.index < #booking.list then
+			W.ride = nil
+			if askNext(booking.token) then return end
+			return
+		end
+		bookingStop("nobody")
+		finish(r, endState, reason)
+	end
+
+	function W.Booking.Plan(place, maxCopper)
+		local cap = maxCopper ~= nil and num(maxCopper) or nil
+		local all = W.DriverList and W.DriverList.OpenFor and W.DriverList.OpenFor(place, cap) or {}
+		local picks = {}
+		local limit = math.min(#all, NETK.BOOK_MAX)
+		for i = 1, limit do
+			local d = all[i]
+			picks[i] = {
+				key = d.key,
+				name = d.name,
+				price = d.price,
+				addr = d.addr or d.name,
+				fav = (W.IsFav and W.IsFav(d.key)) == true,
+				driver = d,
+			}
+		end
+		return { place = place, maxCopper = cap, drivers = picks, count = #all }
+	end
+
+	function W.Booking.Start(place, maxCopper)
+		if W.net and W.net.cantSend then return nil, "nonet" end
+		if W.RideActive() or booking.active then return nil, "active" end
+		local here = W.AlreadyAt(place)
+		if here then return nil, "here", here end
+		local plan = W.Booking.Plan(place, maxCopper)
+		booking.place = place
+		booking.maxCopper = plan.maxCopper
+		booking.list = plan.drivers
+		booking.index = 0
+		booking.asking = nil
+		booking.declined = {}
+		booking.declinedKeys = {}
+		booking.movedOn = {}
+		booking.accepted = nil
+		booking.lateInvite = false
+		booking.rideId = nil
+		if #plan.drivers == 0 then
+			bookingStop("nobody")
+			return nil, "nobody"
+		end
+		booking.active = true
+		booking.status = "asking"
+		booking.token = booking.token + 1
+		local r = askNext(booking.token)
+		if not r then return nil, "nobody" end
+		return r
+	end
+
+	function W.Booking.Cancel()
+		local was = booking.active or W.RideActive()
+		if W.RideActive() then W.CancelRide() end
+		if booking.active then bookingStop("cancelled") end
+		return was
+	end
+
+	function W.Booking.State()
+		return {
+			active = booking.active,
+			place = booking.place,
+			maxCopper = booking.maxCopper,
+			list = booking.list,
+			asking = booking.asking,
+			declined = booking.declined,
+			accepted = booking.accepted,
+			lateInvite = booking.lateInvite,
+			status = booking.status,
+		}
+	end
+end
+
 Mod.rideTimes = rideTimes
 Mod.heardAccept, Mod.heardDecline, Mod.heardQueue, Mod.heardStage, Mod.restoreRide = heardAccept, heardDecline, heardQueue, heardStage, restoreRide
