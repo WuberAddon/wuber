@@ -1,0 +1,390 @@
+-- Module: Net.Heading
+-- Purpose: local-only "Next stop" heading layer (2.6.3): holds reader precedence, safety rules,
+--   short-hop filtering, and change throttling for up to six destination readers. Never sends or stores anything.
+-- API: W.Heading
+-- Internals: ORDER, ORDERED_IDS, READ_TTL, MIN_READ_GAP, LIVE_PIN_TTL, WORTH_SECONDS,
+--   now, readReader, startWatch, flushListeners, onSignal
+-- Uses: Core.Base, Core.Runtime, Core.Places
+-- Later: reader steps 04c/04d/04f/04g/04h/04i, UI.Rider.Home card (05d)
+-- Events: listens PLAYER_REGEN_ENABLED; fires (none)
+-- Standalone: no
+-- Test: tests/net/heading_layer_test.lua
+-- From: new in Wuber 2.6.3
+
+local _, W = ...
+local Mod = W.Module("Net.Heading", { "Core.Base", "Core.Runtime", "Core.Places" })
+
+local plain, num = W.Plain, W.Num
+
+-- Fixed reader precedence (only place this order lives).
+-- Why this order: a guide step the player is on right now comes before a saved arrow or pin,
+-- because arrows and pins stay where they were put and go stale (so an arrow or pin older than
+-- ten minutes never outranks a guide step, not even with a driver open there); among guides,
+-- the ones with a promised, versioned call (Polestar, Shortest Path Forever) come before the
+-- ones read from an addon's own arrow frame (RestedXP, Guidelime); Polestar is first because
+-- its answer also says "this is a hand-in" and "a flight or boat is ahead"; TomTom's arrow
+-- comes before the map pin because an arrow is being followed, a pin may only mark a spot.
+local ORDER = {
+	polestar = 10,
+	spf = 20,
+	rxp = 30,
+	guidelime = 40,
+	tomtom = 50,
+	pin = 60,
+}
+local ORDERED_IDS = { "polestar", "spf", "rxp", "guidelime", "tomtom", "pin" }
+
+local READ_TTL = 10
+local MIN_READ_GAP = 2
+local LIVE_PIN_TTL = 600
+local WORTH_SECONDS = 120
+
+local readers = {}
+local listeners = {}
+local watchArmed = false
+local loggedIn = false
+local notifyScheduled = false
+local pendingCombatNotify = false
+local lastNotifyAt = -1000
+
+W.Heading = {}
+
+local function now()
+	if type(GetTime) == "function" then
+		return num(GetTime()) or 0
+	end
+	return 0
+end
+
+local function flushListeners()
+	notifyScheduled = false
+	if W.InCombat() then
+		pendingCombatNotify = true
+		return
+	end
+	lastNotifyAt = now()
+	pendingCombatNotify = false
+	for i = 1, #listeners do
+		pcall(listeners[i])
+	end
+end
+
+local function onSignal(entry)
+	entry.stale = true
+	entry.sawSignal = true
+	if W.InCombat() then
+		pendingCombatNotify = true
+		return
+	end
+	if not notifyScheduled then
+		notifyScheduled = true
+		local wait = math.max(0, MIN_READ_GAP - (now() - lastNotifyAt))
+		W.After(wait, flushListeners)
+	end
+end
+
+local function startWatch(entry)
+	if entry.watched or entry.watchDisabled or type(entry.watch) ~= "function" then return end
+	entry.watched = true
+	local ok, err = pcall(entry.watch, function()
+		onSignal(entry)
+	end)
+	if not ok then
+		entry.watchDisabled = true
+		W.Debug("heading", "watch " .. entry.id .. " error: " .. tostring(err))
+	end
+end
+
+local function startAllWatches()
+	watchArmed = true
+	for _, id in ipairs(ORDERED_IDS) do
+		local entry = readers[id]
+		if entry then startWatch(entry) end
+	end
+end
+
+W.OnLogin(function()
+	loggedIn = true
+	if #listeners > 0 then
+		startAllWatches()
+	end
+end)
+
+W.On("PLAYER_REGEN_ENABLED", function()
+	if pendingCombatNotify then
+		pendingCombatNotify = false
+		flushListeners()
+	end
+end)
+
+function W.Heading.Register(reader)
+	if type(reader) ~= "table" or type(reader.id) ~= "string" or not ORDER[reader.id] then
+		W.Debug("heading", "register refused: unknown id")
+		return false
+	end
+	if readers[reader.id] then
+		W.Debug("heading", "register refused: duplicate id " .. reader.id)
+		return false
+	end
+	if type(reader.read) ~= "function" then
+		W.Debug("heading", "register refused: missing read for " .. reader.id)
+		return false
+	end
+	local entry = {
+		id = reader.id,
+		rank = ORDER[reader.id],
+		read = reader.read,
+		watch = type(reader.watch) == "function" and reader.watch or nil,
+		disabled = false,
+		watchDisabled = false,
+		watched = false,
+		hasRead = false,
+		lastReadAt = -1000,
+		stale = true,
+		cached = nil,
+		lastPlace = nil,
+		since = nil,
+		sawSignal = false,
+	}
+	readers[reader.id] = entry
+	if watchArmed then
+		startWatch(entry)
+	end
+	return true
+end
+
+local function readReader(entry, t)
+	if entry.disabled then return nil end
+	local needRead = not entry.hasRead
+		or (entry.stale and (t - entry.lastReadAt) >= MIN_READ_GAP)
+		or ((t - entry.lastReadAt) >= READ_TTL)
+	if not needRead then
+		return entry.cached
+	end
+
+	local isFirstRead = not entry.hasRead
+	local ok, res = pcall(entry.read)
+	entry.hasRead = true
+	entry.lastReadAt = t
+	entry.stale = false
+
+	if not ok then
+		entry.disabled = true
+		entry.cached = nil
+		entry.lastPlace = nil
+		entry.since = nil
+		W.Debug("heading", "reader " .. entry.id .. " error: " .. tostring(res))
+		return nil
+	end
+
+	if res == nil then
+		entry.cached = nil
+		entry.lastPlace = nil
+		entry.since = nil
+		entry.sawSignal = false
+		return nil
+	end
+
+	if type(res) ~= "table" then
+		entry.disabled = true
+		entry.cached = nil
+		entry.lastPlace = nil
+		entry.since = nil
+		W.Debug("heading", "reader " .. entry.id .. " returned non-table")
+		return nil
+	end
+
+	local rawMap, rawX, rawY = plain(res.map), plain(res.x), plain(res.y)
+	if type(rawMap) ~= "number" or type(rawX) ~= "number" or type(rawY) ~= "number" then
+		entry.disabled = true
+		entry.cached = nil
+		entry.lastPlace = nil
+		entry.since = nil
+		W.Debug("heading", "reader " .. entry.id .. " non-numeric coords")
+		return nil
+	end
+
+	local validMap = rawMap == rawMap and rawMap > 0 and math.floor(rawMap) == rawMap
+	local validX = rawX == rawX and rawX >= 0 and rawX <= 1
+	local validY = rawY == rawY and rawY >= 0 and rawY <= 1
+	if not (validMap and validX and validY) then
+		entry.cached = nil
+		entry.lastPlace = nil
+		entry.since = nil
+		entry.sawSignal = false
+		return nil
+	end
+
+	local place = W.PlaceAt(rawMap, rawX, rawY)
+	if not place then
+		entry.cached = nil
+		entry.lastPlace = nil
+		entry.since = nil
+		entry.sawSignal = false
+		return nil
+	end
+
+	local handin = plain(res.handin) == true
+	local far = plain(res.far) == true
+	local seconds = num(res.seconds)
+	local mark = plain(res.mark) == true
+	local old = plain(res.old) == true
+
+	if old then
+		entry.since = nil
+	elseif isFirstRead and not entry.sawSignal then
+		entry.since = nil
+	elseif isFirstRead and entry.sawSignal then
+		entry.since = t
+	elseif entry.lastPlace ~= place.name then
+		entry.since = t
+	end
+	entry.lastPlace = place.name
+	entry.sawSignal = false
+
+	entry.cached = {
+		id = entry.id,
+		place = place,
+		handin = handin,
+		far = far,
+		seconds = seconds,
+		mark = mark,
+		since = entry.since,
+	}
+	return entry.cached
+end
+
+local function isWorthIt(group, placeName)
+	for i = 1, #group do
+		local c = group[i]
+		if c.far then return true end
+		if c.seconds ~= nil then
+			return c.seconds >= WORTH_SECONDS
+		end
+	end
+	local saved = num(W.TravelSaved(placeName))
+	return saved ~= nil and saved >= WORTH_SECONDS
+end
+
+function W.Heading.Targets()
+	if W.InCombat() or W.InInstance() then return {} end
+	local pm, px, py = W.MyPosition()
+	pm, px, py = num(pm), num(px), num(py)
+	if not pm then return {} end
+
+	local myPlace = (px and py) and W.PlaceAt(pm, px, py) or nil
+	local t = now()
+
+	local placeOrder = {}
+	local byPlace = {}
+
+	for _, id in ipairs(ORDERED_IDS) do
+		local entry = readers[id]
+		if entry then
+			local c = readReader(entry, t)
+			if c then
+				local place = c.place
+				local samePlace = myPlace and myPlace.name == place.name
+				local sameMap = place.mapID == pm
+				if not samePlace and not sameMap then
+					local group = byPlace[place.name]
+					if not group then
+						group = {}
+						byPlace[place.name] = group
+						placeOrder[#placeOrder + 1] = place.name
+					end
+					group[#group + 1] = c
+				end
+			end
+		end
+	end
+
+	local out = {}
+	for i = 1, #placeOrder do
+		local name = placeOrder[i]
+		local group = byPlace[name]
+		if isWorthIt(group, name) then
+			local handin = false
+			local mark = true
+			local newestSince = nil
+			for j = 1, #group do
+				local c = group[j]
+				if c.handin then handin = true end
+				if not c.mark then mark = false end
+				if c.since ~= nil and (newestSince == nil or c.since > newestSince) then
+					newestSince = c.since
+				end
+			end
+			out[#out + 1] = {
+				source = group[1].id,
+				place = name,
+				handin = handin,
+				mark = mark,
+				since = newestSince,
+			}
+		end
+	end
+
+	return out
+end
+
+function W.Heading.Best(openDriverFor)
+	local list = W.Heading.Targets()
+	if #list == 0 then return nil end
+
+	local t = now()
+	local liveWithDriver, liveFirst, otherWithDriver, otherFirst
+
+	for i = 1, #list do
+		local e = list[i]
+		local live = (not e.mark) or (e.since ~= nil and (t - e.since) <= LIVE_PIN_TTL)
+		local hasDrv = false
+		if type(openDriverFor) == "function" then
+			local ok, d = pcall(openDriverFor, e.place)
+			hasDrv = ok and d ~= nil and d ~= false
+		end
+		if live then
+			if not liveFirst then liveFirst = e end
+			if hasDrv and not liveWithDriver then liveWithDriver = e end
+		else
+			if not otherFirst then otherFirst = e end
+			if hasDrv and not otherWithDriver then otherWithDriver = e end
+		end
+	end
+
+	return liveWithDriver or liveFirst or otherWithDriver or otherFirst
+end
+
+function W.Heading.OnChange(fn)
+	if type(fn) ~= "function" then return end
+	listeners[#listeners + 1] = fn
+	if loggedIn or W.loggedIn then
+		loggedIn = true
+		startAllWatches()
+	end
+end
+
+-- [reader:polestar] step 04c writes between these two lines and nowhere else
+-- [/reader:polestar]
+--
+--
+-- [reader:spf] step 04g writes between these two lines and nowhere else
+-- [/reader:spf]
+--
+--
+-- [reader:rxp] step 04h writes between these two lines and nowhere else
+-- [/reader:rxp]
+--
+--
+-- [reader:guidelime] step 04i writes between these two lines and nowhere else
+-- [/reader:guidelime]
+--
+--
+-- [reader:tomtom] step 04d writes between these two lines and nowhere else
+-- [/reader:tomtom]
+--
+--
+-- [reader:pin] step 04f writes between these two lines and nowhere else
+-- [/reader:pin]
+--
+--

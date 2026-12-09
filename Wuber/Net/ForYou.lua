@@ -177,9 +177,38 @@ local function questSuggestions()
 	return out
 end
 
+local function openDriverForPlace(place)
+	if type(place) ~= "string" or place == "" then return nil end
+	local target = type(W.ExactPlace) == "function" and W.ExactPlace(place) or nil
+	return bestOpenDriver(function(d)
+		if d.dest == place then return true end
+		return target ~= nil and type(W.ExactPlace) == "function" and W.ExactPlace(d.dest) == target
+	end)
+end
+
 local function buildSuggestions()
 	local out = {}
-	-- 04b adds hand-ins first; 04a ships quests then home, capped at MAX_ITEMS.
+	-- 04b adds hand-ins first; 04e adds next stop; 04a ships quests then home, capped at MAX_ITEMS.
+	local t = W.Heading and type(W.Heading.Best) == "function" and W.Heading.Best(openDriverForPlace) or nil
+	if t then
+		local merged = false
+		for i = 1, #out do
+			if out[i].kind == "handin" and out[i].place == t.place then
+				out[i].next = true
+				merged = true
+				break
+			end
+		end
+		if not merged and #out < MAX_ITEMS then
+			out[#out + 1] = {
+				kind = "next",
+				place = t.place,
+				driver = openDriverForPlace(t.place),
+				handin = t.handin == true,
+				source = t.source,
+			}
+		end
+	end
 	local quests = questSuggestions()
 	for i = 1, #quests do
 		if #out >= MAX_ITEMS then break end
