@@ -850,3 +850,41 @@ screen({ id = "a_pos_reset", side = "settings", title = "Settings > This window:
 		if not X.toasted({ "Window back in its usual place", "setting reset.", "settings reset." }, d.toasts) then return "look", 'no toast "Window back in its usual place" or "N settings reset."' end
 		return "pass", "the saved place is forgotten and Wuber says the window is back"
 	end })
+
+-- (2.6.3 11a) Fresh install: emptying saved data in memory, W.InitDB and UI.MaybeCoach show no coach tip
+screen({ id = "a_no_first_tips", side = "home", title = "Fresh install: no first-open coach tips",
+	run = function(W)
+		P.homeBase(W, P.demoDrivers())
+		return true
+	end,
+	post = function(W)
+		local d = data()
+		local savedDB, savedWdb = WuberDB, W.db
+		local ui = type(W.UI) == "table" and W.UI.state or nil
+		local savedTried = ui and ui.coachTried
+		local okRun, err = pcall(function()
+			WuberDB = {}
+			if ui then ui.coachTried = false end
+			W.InitDB()
+			if type(W.UI) == "table" and type(W.UI.MaybeCoach) == "function" then
+				W.UI.MaybeCoach()
+			end
+			d.noFirstTips = {
+				coach = W.db and W.db.coach,
+				coaching = ui and ui.coaching or false,
+				shown = ui and ui.coach and ui.coach.IsShown and ui.coach:IsShown() or false,
+			}
+		end)
+		WuberDB = savedDB
+		W.db = savedWdb
+		if ui then ui.coachTried = savedTried end
+		if not okRun then return tostring(err) end
+		return true
+	end,
+	verify = function()
+		local r = data().noFirstTips
+		if not r then return "skip", "fresh install check did not run" end
+		if r.coach ~= true then return "look", "fresh install left db.coach = " .. tostring(r.coach) end
+		if r.coaching or r.shown then return "look", "fresh install started a coach tip" end
+		return "pass", "fresh install sets db.coach = true and shows no coach tip"
+	end })

@@ -47,6 +47,7 @@ WuberLabBarSteps = {
 		-- [10d]
 		{ k = "h", t = "Simple first steps" },
 		-- [11a]
+		{ k = "s", n = 111, t = "Settings, Riding, Tips, Replay: the five tips play from the first. (A fresh install is checked by the Lab's Auto check.)" },
 		-- [11b]
 		-- [11c]
 		{ k = "h", t = "Driver tools" },
