@@ -328,10 +328,6 @@ local function drawControls(v)
 	end
 	if helper then return end
 	if raid then
-		if not v.rowExtra then
-			v.pause:ClearAllPoints()
-			v.pause:SetPoint("LEFT", v.open, "RIGHT", 8, 0)
-		end
 		v.open:SetActive(true)
 		v.open:SetLabel(open and W.L["Close"] or W.L["Start"])
 		v.open:SetStyle(open and "dark" or "primary")
@@ -345,13 +341,9 @@ local function drawControls(v)
 		v.pick:SetStyle(n > 0 and "dark" or "violet")
 		return
 	end
-	if not v.rowExtra then
-		v.pause:ClearAllPoints()
-		v.pause:SetPoint("LEFT", v.clock, "RIGHT", 6, 0)
-	end
 	local shiftMins = D.ShiftMinutes()
-	v.clock:SetLabel(shiftMins == 0 and "--" or W.Lf("%dm", shiftMins))
-	v.clock:SetStyle(shiftMins > 0 and "violet" or "dark")
+	v.clock.label:SetText(shiftMins == 0 and "--" or W.Lf("%dm", shiftMins))
+	v.clock.fill:SetColor(shiftMins > 0 and "accent" or "white", shiftMins > 0 and 0.35 or 0.12)
 	v.open:SetLabel(open and W.L["Close"] or W.LC("button", "Open"))
 	-- (2.4.8) closed and the crew not in the group: Open shows disabled (its tip and a click say why)
 	v.open:SetActive(open or not (dr("IsCaptain") ~= false and dr("CrewStops") == true))
