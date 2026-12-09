@@ -4151,6 +4151,6 @@ L["Note..."] = "备注..."
 -- L["would cost "] = "飞到这里本来要花 "
 
 
--- L["Wuber: %s summons to %s Â· %s"] = "Wuber: %s summons to %s Â· %s"
+-- L["Wuber: %s summons to %s · %s"] = "Wuber: %s summons to %s · %s"
 
 end
