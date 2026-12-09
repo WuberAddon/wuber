@@ -1791,6 +1791,70 @@ screen({ id = "cant_fly_card", side = "rider", noWin = true,
 	end })
 
 ---------------------------------------------------------------------------
+-- tests/layout/cant_fly_screens.lua: 2.6.3 step 06b (skip_boat_card, skip_boat_card_boat)
+---------------------------------------------------------------------------
+
+screen({ id = "skip_boat_card", side = "rider", noWin = true,
+	title = "Skip the boat/zeppelin Bird card on a dock or tower (12-word budget)",
+	need = gate("UI.Bird", function(W)
+		return type(W.Mod("UI.Bird")) == "table" and type(W.Mod("UI.Bird").ShowDock) == "function"
+	end),
+	run = function(w)
+		local Bd = w.Mod("UI.Bird")
+		local FP = w.Mod("UI.FlightPins")
+		local now = type(GetTime) == "function" and GetTime() or 0
+		shotStub(w.UI, "Drivers", function()
+			return { {
+				key = "mia runner", name = "Mia Runner", short = "Wolfgangbert",
+				dest = "Undercity", price = 10000, state = "open", team = 3, heard = now,
+			} }
+		end)
+		shotStub(w, "Faction", function() return "H" end)
+		shotStub(w, "MyPosition", function() return 1411, 0.5082, 0.1354 end)
+		if FP and FP.Hide then FP.Hide() end
+		if Bd and Bd.Hide then Bd.Hide() end
+		local tf = _G["TaxiFrame"]
+		if tf and tf.Hide then tf:Hide() end
+		if not (Bd and Bd.ShowDock and Bd.ShowDock(true)) then return "UI.Bird.ShowDock() returned false" end
+		return true
+	end,
+	hide = function(w)
+		local Bd = w and w.Mod("UI.Bird")
+		if Bd and Bd.Hide then Bd.Hide() end
+	end })
+
+screen({ id = "skip_boat_card_boat", side = "rider", noWin = true,
+	title = "Skip the boat Bird card on a boat dock (12-word budget)",
+	need = gate("UI.Bird", function(W)
+		return type(W.Mod("UI.Bird")) == "table" and type(W.Mod("UI.Bird").ShowDock) == "function"
+	end),
+	run = function(w)
+		local Bd = w.Mod("UI.Bird")
+		local FP = w.Mod("UI.FlightPins")
+		local now = type(GetTime) == "function" and GetTime() or 0
+		shotStub(w.UI, "Drivers", function()
+			return { {
+				key = "mia runner", name = "Mia Runner", short = "Wolfgangbert",
+				dest = "Ratchet", price = 10000, state = "open", team = 3, heard = now,
+			} }
+		end)
+		shotStub(w, "Faction", function() return "A" end)
+		shotStub(w, "MyPosition", function() return 1434, 0.2567, 0.7308 end)
+		if FP and FP.Hide then FP.Hide() end
+		local prev = Bd and Bd.Card and Bd.Card()
+		if prev and prev.Hide then prev:Hide() end
+		if Bd and Bd.Hide then Bd.Hide() end
+		local tf = _G["TaxiFrame"]
+		if tf and tf.Hide then tf:Hide() end
+		if not (Bd and Bd.ShowDock and Bd.ShowDock(true)) then return "UI.Bird.ShowDock() returned false" end
+		return true
+	end,
+	hide = function(w)
+		local Bd = w and w.Mod("UI.Bird")
+		if Bd and Bd.Hide then Bd.Hide() end
+	end })
+
+---------------------------------------------------------------------------
 -- pay_part: LAST of the rows on purpose
 ---------------------------------------------------------------------------
 
