@@ -3,7 +3,7 @@
 --   (2.6.0 look) its cards flat (FLAT, T.FlatCard: see-through on the window's art, a 1 px "line" edge; Mod.FLAT for UI.Driver.Draw),
 --   the "Your business" list (v.business, v.links: the five pages as rows at the end of the page), mode bar,
 --   welcome and provider views.
--- API: D.SetMode, D.CalmSegmented, D.FuelGauge, D.PlaceModeBar
+-- API: D.SetMode, D.CalmSegmented, D.FuelGauge, D.PlaceModeBar, D.BuildOpenHeader
 -- Internals: buildConsole, buildProvider, buildWelcome, crewChip, layStatus, planStatus, paintWelcome, FLAT
 -- Uses: UI.Driver.State, UI.Driver.Rows
 -- Later: UI.Driver.Console (D.Refresh, when the header's buttons change beside the switch)
@@ -701,6 +701,54 @@ local function buildControls(v)
 	end
 end
 
+-- Open state header: full-width card showing YOU ARE OPEN, RIDERS CANNOT SEE YOU, or RIDERS SEE YOU AS BUSY.
+function D.BuildOpenHeader(parent, width)
+	local w = width or SLOT_W
+	local card = T.Card(parent, w, 40, { colour = "card", radius = 14, shadow = false, border = "line" })
+	card.title = T.Text(card, "heading", "white", "LEFT", "bold")
+	card.title:SetPoint("TOPLEFT", card, "TOPLEFT", 12, -10)
+	card.title:SetPoint("TOPRIGHT", card, "TOPRIGHT", -12, -10)
+	card.title.wuberMin = T.SIZE.caption
+	card.sub = T.Text(card, "caption", "muted", "LEFT", "regular")
+	card.sub:SetPoint("TOPLEFT", card.title, "BOTTOMLEFT", 0, -4)
+	card.sub:SetPoint("TOPRIGHT", card.title, "BOTTOMRIGHT", 0, -4)
+	T.Lines(card.sub, 2)
+	if T.poppins == false then
+		card.sub.wuberLines = 2
+		Try(card.sub, "SetWordWrap", true)
+		card.sub.wuberWrapped = true
+	end
+	local maxBtnW = math.floor((w - 24 - 8) / 2)
+	card.invite = T.Pill(card, W.L["Invite my crew"], "primary", 132, 26)
+	T.Box(card.invite.label, card.invite, { min = 100, max = maxBtnW, pad = 22, flow = true })
+	safeScript(card.invite, "OnClick", function() dr("InviteMissingCrew") end)
+	T.Tip(card.invite, W.L["Invite my crew"], W.L["Fills in /invite for each saved crew member not in your group yet."])
+	card.find = T.Pill(card, W.L["Find clickers"], "dark", 120, 26)
+	T.Box(card.find.label, card.find, { min = 96, max = maxBtnW, pad = 22, flow = true })
+	safeScript(card.find, "OnClick", function()
+		local UI = W.UI
+		if not UI then return end
+		if UI.IsShown and not UI.IsShown() and UI.MayOpen then
+			local mayOpen, why = UI.MayOpen("mini")
+			if not mayOpen then
+				toast(why == "cinematic" and W.L["Not during a cinematic."] or W.L["Not in combat."], "warn")
+				return
+			end
+		end
+		if UI.Show then
+			call(UI.Show, "Clickers")
+		elseif UI.SelectTab then
+			UI.SelectTab("Clickers")
+		end
+	end)
+	T.Tip(card.find, W.L["Find clickers"], W.L["Open the Clickers tab to find players who offered to click."])
+	card.invite:Hide()
+	card.find:Hide()
+	card.sub:Hide()
+	card:Hide()
+	return card
+end
+
 -- the scrolling middle: Ready to drive, the queue, the crew strip, the community card
 local function buildMiddle(v)
 	-- (round 9 previews) lift 12: the rows sit 3 levels up; Earnings, Messages, Crew... open over the
@@ -711,6 +759,8 @@ local function buildMiddle(v)
 	sc:SetPoint("BOTTOMRIGHT", v, "BOTTOMRIGHT", 0, 0) -- (design 2) down to the body's bottom: no bar of its own
 	v.scroll = sc
 	local c = sc.content
+
+	v.openHeader = D.BuildOpenHeader(c, SLOT_W)
 
 	-- Ready to drive
 	local ready = T.Card(c, SLOT_W, 60, { colour = "card", radius = 14, shadow = false, border = "red" })

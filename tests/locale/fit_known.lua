@@ -46,7 +46,6 @@ return {
 			["earnings_empty/unfolded | Earnings.lua:667(Tokens.lua) label | cut"] = "cut: cut short ('...') ('Команда')",
 			["earnings_heatmap/unfolded | Earnings.lua:667(Tokens.lua) label | cut"] = "cut: cut short ('...') ('Команда')",
 			["earnings_tips/unfolded | Earnings.lua:667(Tokens.lua) label | cut"] = "cut: cut short ('...') ('Команда')",
-			["login_drive/folded | Build.lua:774(Tokens.lua) sub | cut"] = "cut: cut short ('...') ('Здесь появятся ~')",
 			["login_drive/folded | Build.lua:979(Tokens.lua) label | cut"] = "cut: cut short ('...') ('Продавать приз�~')",
 			["login_drive/folded | Window.lua:457(Tokens.lua) label | pill"] = "pill: runs out of its own button Window.lua:446 Button (left by 3) ('Вождение')",
 			["menu_chat/folded | Sheets.lua:561(Tokens.lua) sub | cut"] = "cut: cut short ('...') ('Пришёл нажать н~')",

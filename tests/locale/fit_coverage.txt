@@ -429,7 +429,6 @@ drawn	Reset to default
 drawn	Resume
 drawn	Ride again · %s · %s
 drawn	Ride ended
-drawn	Riders who ask show up here
 drawn	Rides
 drawn	Riding
 drawn	Rose
@@ -701,3 +700,8 @@ drawn	with the By clicks rule
 drawn	your crew clicks the portal
 drawn	your summoners take them in turn
 drawn	{driver} becomes your driver's name.
+drawn	Heard by riders: %d asked in the last 10 minutes
+drawn	PvP nearby · riders are warned
+drawn	RIDERS CANNOT SEE YOU: crew not complete.
+drawn	RIDERS SEE YOU AS BUSY: crew on call
+drawn	YOU ARE OPEN · riders see you in %s for %s

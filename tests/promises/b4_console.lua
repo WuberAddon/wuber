@@ -169,8 +169,8 @@ return function(Hunt)
 	Hunt.promise{
 		id = "b4console.closed_empty_state",
 		area = "DriverConsole",
-		text = "When you are closed with no riders in your queue, the console says You're closed and Riders who ask show up here.",
-		source = "Wuber/UI/Driver/Draw.lua:551-553",
+		text = "When you are closed with no riders in your queue, the console says You're closed with no second line.",
+		source = "Wuber/UI/Driver/Draw.lua:1094-1097",
 		kind = "scenario",
 		needs = { role = "warlock", ride = "none" },
 		when = canDrive,
@@ -183,8 +183,8 @@ return function(Hunt)
 			if not has(ctx, "You're closed") then
 				ctx:fail("You are closed with an empty queue and the console does not say You're closed.", allText(ctx))
 			end
-			if not has(ctx, "Riders who ask show up here") then
-				ctx:fail("You are closed with an empty queue and the console does not say Riders who ask show up here.", allText(ctx))
+			if has(ctx, "Riders who ask show up here") then
+				ctx:fail("You are closed with an empty queue and the console still shows Riders who ask show up here.", allText(ctx))
 			end
 		end,
 	}

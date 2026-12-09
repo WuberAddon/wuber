@@ -63,6 +63,56 @@ function X.install(L, W)
 			return true
 		end,
 	})
+	local flt = screen("float_open")
+	if flt and type(flt.run) == "function" then
+		addAfter("float_open", {
+			id = "float_heard_riders",
+			side = "driver",
+			title = "Floating mini console: open with Heard by riders count",
+			wait = flt.wait,
+			maxWait = flt.maxWait,
+			ready = flt.ready,
+			post = flt.post,
+			run = function(w)
+				local r = flt.run(w)
+				if r ~= true then return r end
+				local dr, d = w.Drive, w.Driver
+				if shotStub(dr, "IsOpen", function() return true end) == false then return "no shot stub (L.PhotoKit)" end
+				shotStub(dr, "IsPaused", function() return false end)
+				shotStub(dr, "AutoPauseReason", function() return nil end)
+				shotStub(dr, "CrewParked", function() return false end)
+				shotStub(dr, "CrewOnCall", function() return false end)
+				if type(w.BusyZones) == "table" then
+					shotStub(w.BusyZones, "Summary", function() return { riders = 4, asking = 4, checking = 0, zones = {} } end)
+				end
+				local m = w.UI and w.UI.drive and w.UI.drive.mini
+				if m then m.dirty = true end
+				if type(d.UpdateMini) == "function" then d.UpdateMini() end
+				return true
+			end,
+		})
+	end
+	local closed = screen("console_closed")
+	if closed and type(closed.run) == "function" then
+		addAfter("console_closed", {
+			id = "console_on_call",
+			side = "driver",
+			unfold = false,
+			title = "Driver console: open with crew on call",
+			run = function(w)
+				local r = closed.run(w)
+				if r ~= true then return r end
+				local dr, d = w.Drive, w.Driver
+				if shotStub(dr, "IsOpen", function() return true end) == false then return "no shot stub (L.PhotoKit)" end
+				shotStub(dr, "IsPaused", function() return false end)
+				shotStub(dr, "AutoPauseReason", function() return nil end)
+				shotStub(dr, "CrewOnCall", function() return true end)
+				shotStub(dr, "DangerLevel", function() return 1, 120 end)
+				if type(d.RefreshNow) == "function" then d.RefreshNow() elseif type(d.Refresh) == "function" then d.Refresh(true) end
+				return true
+			end,
+		})
+	end
 	return added
 end
 
