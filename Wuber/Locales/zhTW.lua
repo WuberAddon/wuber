@@ -1782,6 +1782,9 @@ L["Opens a short report to copy. Nothing is sent."] = "開啟一份可複製的�
 -- UI/Bird.lua
 -- L["Can't fly to %s? %s summons there · %s."] = "Can't fly to %s? %s summons there · %s."
 -- L["You have not discovered the flight to %s yet. Click to book a summon instead."] = "You have not discovered the flight to %s yet. Click to book a summon instead."
+-- L["Skip the zeppelin? %s summons to %s · %s."] = "Skip the zeppelin? %s summons to %s · %s."
+-- L["Skip the boat? %s summons to %s · %s."] = "Skip the boat? %s summons to %s · %s."
+-- L["You can book a summon to %s instead of waiting."] = "You can book a summon to %s instead of waiting."
 L["Book"] = "預約"
 L["Book this summon instead of flying. The flight map stays open."] = "預約這趟召喚，不用飛。飛行地圖會保持開啟。"
 L["Hide this tip."] = "隱藏此提示。"
