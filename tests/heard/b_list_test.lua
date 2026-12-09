@@ -44,10 +44,11 @@ local function dump(v, seen)
 	return "{" .. table.concat(out, ",") .. "}"
 end
 
-test("heard list: the switch is off on a fresh install and nothing is parsed", function()
+test("heard list: the switch is on on a fresh install and nothing is parsed when turned off", function()
 	local w, d, r = world(false)
-	eq(r.W.db.heardSellers, false, "off by default")
-	eq(r.W.DEFAULTS.heardSellers, false, "the default is off")
+	eq(r.W.db.heardSellers, true, "on by default")
+	eq(r.W.DEFAULTS.heardSellers, true, "the default is on")
+	r.W.db.heardSellers = false
 	local DR = r.W.Drive
 	local calls, real = 0, DR.SellerLine
 	DR.SellerLine = function(...) calls = calls + 1 return real(...) end

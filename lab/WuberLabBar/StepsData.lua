@@ -43,6 +43,7 @@ WuberLabBarSteps = {
 		{ k = "h", t = "The empty Ride screen" },
 		-- [10a]
 		-- [10b]
+		{ k = "s", n = 104, t = "With no driver open, have a second account offer a summon in public chat: Ride lists it under 'Not Wuber drivers'." },
 		-- [10c]
 		-- [10d]
 		{ k = "h", t = "Simple first steps" },

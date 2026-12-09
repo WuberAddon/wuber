@@ -114,13 +114,17 @@ test("look260.flat cards: the Ride Home driver list, the heard block and Your us
 	eq(s.sheet.bg.colour, "panel", "the sheet behind the list is the panel colour")
 	ok(H.visible(s.rows), "the drivers' card shows")
 	flat(Th, s.rows, "panel", nil, "the drivers' card")
-	ok(H.visible(s.heardRows), "the heard block shows")
-	flat(Th, s.heardRows, "panel", nil, "the heard block")
 	local u = s.usual
 	ok(H.visible(u), "the usual card shows")
 	eq(u.bg.colour, "panel", "Your usual: the fill is the sheet's colour")
 	ok(tinted(Th, u.bg, "panel"), "Your usual: drawn in the sheet's colour")
 	eq(u.edge and u.edge.colour, "accent", "Your usual keeps its accent edge (no second edge)")
+	-- Heard in chat shows when no Wuber driver is open
+	c.W.UI.Drivers = function() return {} end
+	c.W.UI.Refresh(true)
+	w:advance(1)
+	ok(H.visible(s.heardRows), "the heard block shows when no driver is open")
+	flat(Th, s.heardRows, "panel", nil, "the heard block")
 	T.clean(w)
 end)
 
