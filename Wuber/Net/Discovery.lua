@@ -2,7 +2,7 @@
 -- Purpose: Whisper rounds, the gossip mesh (K), known drivers and contacts, community seeds,
 --   the founders' directory and driver announces (sets Net.Beacons.noteDirectory).
 -- API: W.NameFromKey, W.CommunitySeeds, W.KnownDrivers, W.IsKeptKnown, W.Contacts, W.WhisperRound,
---   W.AmFounder, W.PruneDirectory, W.DirectoryNames, W.TickAnnounce, W.HelperListInfo,
+--   W.AmFounder, W.PruneDirectory, W.DirectoryNames, W.TickAnnounce, W.HelperListInfo, W.HelperStatus,
 --   NETK.{CHANNEL_FRESH,ROUND_MAX,ROUND_STEP,OPEN_EVERY,CLOSED_EVERY,SILENT_AFTER,REJOIN_GAP,Q_GAP,Q_CAP,OFFLINE_FOR,OFFLINE_FOUNDER,KNOWN_MAX,SEEDS_KNOWN,SEEDS_PER_ROUND,PEERS_MAX,GOSSIP_NAMES,GOSSIP_FRESH,GOSSIP_PEER_GAP,GOSSIP_CAP,GOSSIP_LIVE_MIN,GOSSIP_SEEN,UNCONFIRMED_MAX,UNCONFIRMED_FOUNDER,UNCONFIRMED_TRIES,ADVERT_FRESH,MENTION_GAP,MENTION_CAP,MENTION_STEP,MENTION_QUEUE,MENTION_QUIET,DIRECTORY_KEEP,DIRECTORY_MAX,ANNOUNCE_EVERY,ANNOUNCE_MAX}
 -- Internals: capLeft, goodName, gossipNames, heardGossip, maybeGossip, rememberPeer, round, sendMentionQ, tickWhisper
 -- Uses: Net.Base, Net.Community, Net.Transport, Net.Beacons, Net.Favourites
@@ -243,14 +243,17 @@ local function validHelperName(name)
 	return name
 end
 
-local helperState = { valid = false, count = 0, driversCount = 0, made = nil, drivers = {}, asked = {}, askSeq = 0 }
+local helperState = { valid = false, count = 0, driversCount = 0, made = nil, checked = nil, loginAt = nil, drivers = {}, asked = {}, askSeq = 0 }
 
 local function loadHelperList()
-	helperState = { valid = false, count = 0, driversCount = 0, made = nil, drivers = {}, asked = {}, askSeq = 0 }
+	local loginAt = time()
+	helperState = { valid = false, count = 0, driversCount = 0, made = nil, checked = nil, loginAt = loginAt, drivers = {}, asked = {}, askSeq = 0 }
 	local raw = rawget(_G, "WuberHelperData")
 	if type(raw) ~= "table" or raw.v ~= 1 then return end
 	local made = num(raw.made)
 	if not made or made < 0 or math.floor(made) ~= made then return end
+	local checked = num(raw.checked)
+	if not checked or checked < 0 or math.floor(checked) ~= checked then checked = nil end
 	local rs = W.Ruleset()
 	if not rs or type(W.SEEDS) ~= "table" or type(W.SEEDS[rs]) ~= "table" then return end
 	local fac = type(W.Faction) == "function" and W.Faction() or ""
@@ -290,7 +293,7 @@ local function loadHelperList()
 		if a.heard ~= b.heard then return a.heard > b.heard end
 		return a.key < b.key
 	end)
-	helperState = { valid = true, count = count, driversCount = #drivers, made = made, drivers = drivers, asked = {}, askSeq = 0 }
+	helperState = { valid = true, count = count, driversCount = #drivers, made = made, checked = checked, loginAt = loginAt, drivers = drivers, asked = {}, askSeq = 0 }
 	if W.db and W.db.helperListMade ~= made then
 		W.db.helperListMade = made
 		W.Print(W.Lf("Wuber Helper connected: %d drivers to check on your realm type and faction.", #drivers))
@@ -301,7 +304,18 @@ W.OnLogin(loadHelperList)
 
 function W.HelperListInfo()
 	if not helperState.valid then return nil end
-	return { count = helperState.count, drivers = helperState.driversCount, made = helperState.made }
+	return { count = helperState.count, drivers = helperState.driversCount, made = helperState.made, checked = helperState.checked }
+end
+
+function W.HelperStatus()
+	local isMac = rawget(_G, "IsMacClient")
+	if type(isMac) == "function" and W.Plain(isMac()) == true then return "mac" end
+	if not helperState.valid then return "none" end
+	if type(helperState.checked) == "number" then
+		local ref = helperState.loginAt or time()
+		if ref - helperState.checked > 7200 then return "stale" end
+	end
+	return "ok"
 end
 
 -- The drivers this client knows and may ask by whisper: the founder's team, favourites,

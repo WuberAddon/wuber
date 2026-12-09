@@ -2266,7 +2266,8 @@ for _, part in ipairs({ "core/registry_test", "core/base_test",
 	"round8_d",
 	"round9_d",
 	"round8_f",
-	"round8_review_adv" }) do
+	"round8_review_adv",
+	"helper_nudge_test" }) do
 	local chunk = assert(loadfile(dir .. "/" .. part .. ".lua"))
 	chunk({ contract = contract,
 		H = H, S = S, test = test, pending = pending, take = take, clickGo = clickGo, netOnly = netOnly, goOffline = goOffline, eq = eq, ok = ok, count = count, list = list,
