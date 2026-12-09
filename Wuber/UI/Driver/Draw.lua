@@ -1761,6 +1761,7 @@ local function drawShiftTimer(v, y)
 	if not fs then
 		fs = T.Text(v.scroll.content, "caption", "muted", "LEFT", "regular")
 		fs:SetWidth(SLOT_W)
+		T.Lines(fs, 2)
 		v.shiftLine = fs
 	end
 	fs:SetTextColor(T.RGB(tone or "muted"))

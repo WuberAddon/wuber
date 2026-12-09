@@ -570,7 +570,7 @@ local function rowFits(v, words)
 	for _, row in ipairs(words) do
 		local pill, fs = row[1], row[1].label
 		pcall(T.SetFont, raw, fs.wuberBase, fs.wuberWeight or "medium")
-		local room = (tonumber((pill:GetWidth())) or 0) - (tonumber((pill:GetHeight())) or 0)
+		local room = (tonumber((pill:GetWidth())) or 0) - (row[3] or tonumber((pill:GetHeight())) or 0)
 		local lines = (tonumber((pill:GetHeight())) or 0) >= 34 and 2 or 1
 		local function wid(s)
 			raw:SetText((s:gsub("%s+$", "")))
@@ -598,6 +598,9 @@ local function buildControls(v)
 	local y = -(STRIP_H + 10 + HERO_H + 12)
 	v.open = T.Pill(v, W.LC("button", "Open"), "primary", w, PILL_H)
 	v.open:SetPoint("TOPLEFT", v.up, "TOPLEFT", PAD, y)
+	v.open.label:SetPoint("LEFT", v.open, "LEFT", 10, 0)
+	v.open.label:SetPoint("RIGHT", v.open, "RIGHT", -10, 0)
+	T.Box(v.open.label, v.open, { min = 0, pad = 20, lines = 2 })
 	safeScript(v.open, "OnClick", function()
 		if inCombat() and not IsOpen() then toast(RaidMode() and W.L["Starting works after the fight"] or W.L["Opening works after the fight"], "warn") return end
 		if RaidMode() and not IsOpen() then
@@ -625,14 +628,20 @@ local function buildControls(v)
 	end)
 	v.clock = T.Pill(v, "--", "dark", w, PILL_H)
 	v.clock:SetPoint("LEFT", v.open, "RIGHT", 6, 0)
+	v.clock.label:SetPoint("LEFT", v.clock, "LEFT", 8, 0)
+	v.clock.label:SetPoint("RIGHT", v.clock, "RIGHT", -8, 0)
+	T.Box(v.clock.label, v.clock, { min = 0, pad = 16, lines = 2 })
 	safeScript(v.clock, "OnClick", function() D.CycleShiftMinutes() end)
 	T.Tip(v.clock, W.L["Part-time clock"], function()
 		local m = D.ShiftMinutes()
-		local cur = m == 0 and W.L["Open until I close"] or W.Plural(m, "Open for %d minute", "Open for %d minutes")
-		return cur .. "\n\n" .. W.L["Click to cycle 15, 30, 60 minutes, or until you close. When time is up, Wuber turns on Last ride so waiting riders are still summoned."]
+		local Tip = m == 0 and W.L["Open until I close"] or W.Plural(m, "Open for %d minute", "Open for %d minutes")
+		return Tip .. "\n\n" .. W.L["Click to cycle 15, 30, 60 minutes, or until you close. When time is up, Wuber turns on Last ride so waiting riders are still summoned."]
 	end)
 	v.pause = T.Pill(v, W.L["Pause"], "dark", w, PILL_H)
 	v.pause:SetPoint("LEFT", v.clock, "RIGHT", 6, 0)
+	v.pause.label:SetPoint("LEFT", v.pause, "LEFT", 10, 0)
+	v.pause.label:SetPoint("RIGHT", v.pause, "RIGHT", -10, 0)
+	T.Box(v.pause.label, v.pause, { min = 0, pad = 20, lines = 2 })
 	safeScript(v.pause, "OnClick", function()
 		if not IsOpen() then return end -- dimmed while closed: a click changes nothing (AUD-195)
 		D.SetPaused(not IsPaused())
@@ -657,6 +666,9 @@ local function buildControls(v)
 	v.pick:Hide()
 	v.advert = T.Pill(v, W.L["Advertise"], "dark", w, PILL_H)
 	v.advert:SetPoint("LEFT", v.pause, "RIGHT", 6, 0)
+	v.advert.label:SetPoint("LEFT", v.advert, "LEFT", 10, 0)
+	v.advert.label:SetPoint("RIGHT", v.advert, "RIGHT", -10, 0)
+	T.Box(v.advert.label, v.advert, { min = 0, pad = 20, lines = 2 })
 	safeScript(v.advert, "OnClick", function()
 		-- only reached when the secure button isn't over it: say why not
 		if not IsOpen() then toast(W.L["Open first, then advertise"], "info") return end
@@ -681,17 +693,17 @@ local function buildControls(v)
 	-- lines, decided here once: Open the whole width, then Pause and Advertise (or Warlocks) half each; the content below
 	-- moves down by one row (v.rowExtra, read by Draw). English too (2.6.0): "Advertise!" did not fit a third of the row.
 	local words = {
-		{ v.open, { W.LC("button", "Open"), W.L["Close"], W.L["Start"] } },
-		{ v.clock, { "--", W.Lf("%dm", 15), W.Lf("%dm", 30), W.Lf("%dm", 60) } },
-		{ v.pause, { W.L["Pause"], W.L["Resume"] } },
-		{ v.advert, { W.L["Advertise"], W.L["Advertise!"], W.Lf("Advert %dm", 15), W.L["In combat"], W.L["No channel"] } },
+		{ v.open, { W.LC("button", "Open"), W.L["Close"], W.L["Start"] }, 20 },
+		{ v.clock, { "--", W.Lf("%dm", 15), W.Lf("%dm", 30), W.Lf("%dm", 60) }, 16 },
+		{ v.pause, { W.L["Pause"], W.L["Resume"] }, 20 },
+		{ v.advert, { W.L["Advertise"], W.L["Advertise!"], W.Lf("Advert %dm", 15), W.L["In combat"], W.L["No channel"] }, 20 },
 	}
 	if type(T.FitWidth) == "function" and type(T.FlowShare) == "function" then
 		local need, total = {}, SLOT_W - 18
 		for i, row in ipairs(words) do
 			local most = 0
 			for _, t in ipairs(row[2]) do most = math.max(most, tonumber((T.FitWidth(row[1].label, t))) or 0) end
-			need[i] = math.ceil(most) + PILL_H
+			need[i] = math.ceil(most) + (row[3] or PILL_H)
 		end
 		-- (rows that flow) T.FlowShare: each its need and the rest evenly; too narrow, the small needs first
 		local widths = T.FlowShare(need, total)

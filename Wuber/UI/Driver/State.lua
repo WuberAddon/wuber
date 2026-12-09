@@ -481,12 +481,14 @@ function D.ShiftTimerText()
 	local rem = ends - nowWall()
 	if rem > 0 then
 		local mins = math.max(1, math.ceil(rem / 60))
-		return W.Plural(mins, "Open for %d more minute", "Open for %d more minutes"), "muted"
+		local shiftRow = W.Plural(mins, "Open for %d more minute", "Open for %d more minutes")
+		return shiftRow, "muted"
 	end
 	if DR.LastRide and DR.LastRide() then
 		local mins = D.ShiftMinutes()
 		if mins <= 0 then mins = 30 end
-		return W.Plural(mins, "Your %d minute is up: finishing the riders waiting.", "Your %d minutes are up: finishing the riders waiting."), "amber"
+		local shiftRow = W.Plural(mins, "Your %d minute is up: finishing the riders waiting.", "Your %d minutes are up: finishing the riders waiting.")
+		return shiftRow, "amber"
 	end
 	return nil
 end
