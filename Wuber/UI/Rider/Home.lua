@@ -981,7 +981,9 @@ local function updateWhere(s, all)
 		go:SetHeight(math.max(52, 18 + math.max(T.DrawnSize("body"), math.ceil(N(go.title:GetStringHeight()) or 0)) + math.max(T.DrawnSize("sub"), math.ceil(N(go.sub:GetStringHeight()) or 0))))
 		w.pay1:SetText(W.L["Wuber picks the best open driver."]); w.pay2:SetText(W.Lf("Pay %s by trade when you land. Nothing up front.", priceText))
 		setShown(w.pay1, true); setShown(w.pay2, true)
-		if type(UI.ArmPlaceRequest) == "function" then UI.ArmPlaceRequest((W.net and W.net.cantSend) and nil or go, selected) end
+		if type(UI.ArmPlaceRequest) == "function" then
+			if W.net and W.net.cantSend then UI.ArmPlaceRequest(nil) else UI.ArmPlaceRequest(go, selected) end
+		end
 	end
 end
 

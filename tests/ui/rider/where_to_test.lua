@@ -190,6 +190,8 @@ test("ui.rider.where_to: See all drivers, Back, Somewhere else focus, Ride here,
 	ok(home.where:IsShown(), "back on Where to?")
 	W.net.cantSend = true
 	W.UI.RefreshNow()
+	W.UI.SyncSecure()
+	eq(W.UI.state.armedPlace, nil, "WuberRequestButton is disarmed when cantSend is true")
 	ok(home.where:IsShown(), "Where to? still shows when cantSend is true")
 	r:clickOn(home.where.go)
 	W.UI.RefreshNow()
