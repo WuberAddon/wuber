@@ -2249,7 +2249,7 @@ local contract = dofile(dir .. "/lib/contract.lua")({ newWorld = newWorld, rider
 	readFile = readFile, dir = dir })
 for _, part in ipairs({ "core/registry_test", "core/base_test",
 	"core/flightpaths_test", "core/flighttimes_test", "core/wrapped_test",
-	"net/portal_test", "net/raincheck_test", "net/bounty_test", "net/update_test", "net/grouproute_test", "net/scroll_hop_wire_test", "net/find_without_channel_test", "net/find_log_test",
+	"net/portal_test", "net/raincheck_test", "net/bounty_test", "net/update_test", "net/grouproute_test", "net/scroll_hop_wire_test", "net/find_without_channel_test", "net/find_log_test", "net/booking_test", "net/for_you_test",
 	"round8_e",
 	"ui/rider/worldmap_test", "ui/rider/booking_test", "ui/fold_test", "ui/share_test", "ui/rider/wrapped_test", "ui/rider/trips_test", "ui/bird_test", "ui/commands_test",
 	"ui/bug_test", "ui/window_test", "ui/alpha_test",
