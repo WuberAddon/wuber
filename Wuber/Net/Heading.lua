@@ -65,6 +65,9 @@ local function flushListeners()
 	local t = now()
 	lastNotifyAt = t
 	pendingCombatNotify = false
+	if type(W.ForYouInvalidate) == "function" then
+		pcall(W.ForYouInvalidate)
+	end
 	for i = 1, #listeners do
 		pcall(listeners[i])
 	end
