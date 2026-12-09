@@ -394,6 +394,7 @@ W.DEFAULTS = {
 	fx = "full",            -- effects: "full", "light" or "off"
 	plates = true,          -- crowns and badges over heads (nameplates)
 	timeValue = 100000,     -- "My time is worth": copper per hour (10g/h; slider 1g..100g)
+	bookMaxGold = 10,       -- "Most I'll pay for a one-tap ride": gold (1g..20g, default 10g)
 	favs = {},              -- favourite drivers: favs[driverKey] = true (W.ToggleFav)
 	watch = {},             -- "tell me when a driver to X comes online": watch[destKey] = true
 	hidden = {},            -- hidden drivers: hidden[driverKey] = true (W.HideDriver)
@@ -519,6 +520,12 @@ function W.InitDB()
 	if not FX_LEVELS[db.fx] then db.fx = "full" end
 	if not THEME_IDS[db.theme] then db.theme = "classic" end
 	if type(db.plates) ~= "boolean" then db.plates = true end
+	if not had then
+		db.coach = true
+		W.freshInstall = true
+	else
+		W.freshInstall = false
+	end
 	if type(db.coach) ~= "boolean" then db.coach = false end
 	if type(db.tipsOn) ~= "boolean" then db.tipsOn = true end
 	if type(db.autoAccept) ~= "boolean" then db.autoAccept = true end
@@ -534,6 +541,9 @@ function W.InitDB()
 	local tv = tonumber(db.timeValue)
 	if not tv or tv ~= tv then tv = 100000 end
 	db.timeValue = math.max(10000, math.min(1000000, math.floor(tv + 0.5)))
+	local bg = tonumber(db.bookMaxGold)
+	if not bg or bg ~= bg then bg = 10 end
+	db.bookMaxGold = math.max(1, math.min(20, math.floor(bg + 0.5)))
 	W.db = db
 	-- first load with this version: lifetime totals from the saved trips, and the
 	-- milestones those trips already earned, marked without any celebration

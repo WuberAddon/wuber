@@ -33,12 +33,14 @@ WuberLabBarSteps = {
 		-- [04i]
 		-- [05a]
 		-- [05b]
+		{ k = "s", n = 54, t = "Needs a driver open to your Hearthstone's city, and your Hearthstone on cooldown (use it once). Hover the Hearthstone: the tooltip names the driver." },
 		-- [05c]
 		-- [05d]
 		{ k = "h", t = "Flights and boats" },
 		-- [06a]
 		{ k = "s", n = 61, t = "Needs a driver open to a place you have NOT discovered by flight. Talk to a flight master: the card says you can't fly there yet and names the driver; the flight map marks that place." },
 		-- [06b]
+		{ k = "s", n = 62, t = "Needs a driver open on the far side of a boat or zeppelin you can reach. Stand on that dock or tower and wait a few seconds: the Skip the boat card names the driver." },
 		{ k = "h", t = "Book from chat" },
 		-- [07]
 		{ k = "h", t = "Stay and streak" },
@@ -58,6 +60,7 @@ WuberLabBarSteps = {
 		-- [10d]
 		{ k = "h", t = "Simple first steps" },
 		-- [11a]
+		{ k = "s", n = 111, t = "Settings, Riding, Tips, Replay: the five tips play from the first. (A fresh install is checked by the Lab's Auto check.)" },
 		-- [11b]
 		-- [11c]
 		{ k = "h", t = "Driver tools" },

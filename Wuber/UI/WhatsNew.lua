@@ -131,7 +131,7 @@ local function decide()
 	local last = W.Str(d.newsSeen)
 	if last and W.CompareVersions(v, last) ~= 1 then return nil end -- seen (or an older copy)
 	if not last then
-		local used = d.coach == true or (type(d.rides) == "table" and #d.rides > 0)
+		local used = (not W.freshInstall and d.coach == true) or (type(d.rides) == "table" and #d.rides > 0)
 			or (type(d.drive) == "table" and type(d.drive.log) == "table" and type(d.drive.log.rides) == "table" and #d.drive.log.rides > 0) -- a driver who never rode
 		if not used then
 			d.newsSeen = v -- a fresh install has no "what's new"

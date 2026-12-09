@@ -413,6 +413,7 @@ local function meta(name)
 			return name .. "(" .. tostring(s and s.name or "anon") .. ")"
 		end,
 	}
+	if H.onMeta then H.onMeta(mt) end -- (tools/perf-audit.lua --own: a widget lookup is the fake game's work)
 	metas[name] = mt
 	return mt
 end
@@ -1776,6 +1777,7 @@ function Frame:HookScript(name, fn)
 	if type(fn) ~= "function" then argerr(self, "HookScript", "Usage: HookScript(\"type\", function)") end
 	local s = st(self)
 	local old = s.scripts[name]
+	if H.into and old then old, fn = H.into(old), H.into(fn) end -- (perf-audit --own)
 	s.scripts[name] = old and function(...) old(...) fn(...) end or fn
 	if (name == "OnKeyDown" or name == "OnKeyUp") and s.otype ~= "EditBox" then s.keyboard = true end
 	if name == "OnUpdate" then H.trackUpdate(self) end
@@ -2566,6 +2568,7 @@ function AnimGroup:HookScript(name, fn)
 	animScript(self, "HookScript", name, fn)
 	local s = st(self)
 	local old = s.scripts[name]
+	if H.into and old then old, fn = H.into(old), H.into(fn) end -- (perf-audit --own)
 	s.scripts[name] = old and function(...) old(...) fn(...) end or fn
 end
 function AnimGroup:CreateAnimation(kind, name, template)
@@ -2670,6 +2673,7 @@ function Anim:HookScript(name, fn)
 	animScript(self, "HookScript", name, fn)
 	local s = st(self)
 	local old = s.scripts[name]
+	if H.into and old then old, fn = H.into(old), H.into(fn) end -- (perf-audit --own)
 	s.scripts[name] = old and function(...) old(...) fn(...) end or fn
 end
 local function num(self, method, v, min)
@@ -5066,6 +5070,7 @@ function Client:chatEvent(event, ...)
 	local args = padChat(event, ...)
 	local hidden = false
 	for _, fn in ipairs(self.chatFilters[event] or {}) do
+		if H.into then fn = H.into(fn) end -- (perf-audit --own)
 		local ok, res = pcall(fn, self.env.ChatFrame1, event, unpack(args, 1, args.n))
 		if not ok then self.world.errors[#self.world.errors + 1] = self.player.name .. " chat filter " .. event .. ": " .. tostring(res) end
 		if ok and res then hidden = true break end
@@ -5874,6 +5879,7 @@ local function vector(x, y)
 	function v.GetXY(self) return self.x, self.y end
 	function v.SetXY(self, a, b) self.x, self.y = a, b end
 	function v.Clone(self) return vector(self.x, self.y) end
+	if H.object then H.object(v) end -- (perf-audit --own: its methods are the fake game's)
 	return v
 end
 H.vector = vector
@@ -5886,6 +5892,7 @@ local function color(r, g, b, a)
 	function c.SetRGB(self, r_, g_, b_) self.r, self.g, self.b = r_, g_, b_ end
 	function c.GenerateHexColor(self) return ("ff%02x%02x%02x"):format(self.r * 255, self.g * 255, self.b * 255) end
 	function c.WrapTextInColorCode(self, text) return "|c" .. self:GenerateHexColor() .. text .. "|r" end
+	if H.object then H.object(c) end
 	return c
 end
 
@@ -6284,7 +6291,7 @@ function World:addClient(name, opts)
 	env.tostringall = function(...) local t = { ... } for i = 1, select("#", ...) do t[i] = tostring(t[i]) end return unpack(t) end
 	env.geterrorhandler = function() return function(e) w.errors[#w.errors + 1] = p.name .. " errorhandler: " .. tostring(e) end end
 	env.seterrorhandler = function() end
-	env.securecall = function(fn, ...) if type(fn) == "string" then fn = env[fn] end return fn(...) end
+	env.securecall = function(fn, ...) if type(fn) == "string" then fn = env[fn] end if H.into then fn = H.into(fn) end return fn(...) end
 	env.issecurevariable = function() return false, "Wuber" end
 	env.hooksecurefunc = function(a, b, c)
 		local t, name, fn = a, b, c
@@ -6292,11 +6299,13 @@ function World:addClient(name, opts)
 		local old = t[name]
 		if type(old) ~= "function" then error("hooksecurefunc(): " .. tostring(name) .. " is not a function", 2) end
 		if H.taint then H.taint.quiet = H.taint.quiet + 1 end -- the game's own hook installer writes it, not the addon
+		if H.into then old, fn = H.into(old), H.into(fn) end -- (perf-audit --own)
 		t[name] = function(...)
 			local r = { old(...) }
 			fn(...)
 			return unpack(r)
 		end
+		if H.outof then t[name] = H.outof(t[name], name) end
 		if H.taint then H.taint.quiet = H.taint.quiet - 1 H.taint.accept(client, t, name) end
 	end
 	env.Mixin = function(obj, ...)
@@ -6364,18 +6373,22 @@ function World:addClient(name, opts)
 		NewTicker = function(every, fn, iterations)
 			if type(every) ~= "number" or type(fn) ~= "function" then error("Usage: C_Timer.NewTicker(seconds, callback [, iterations])", 2) end
 			H.rule("timing.ticker")
+			if H.into then fn = H.into(fn) end -- (perf-audit --own)
 			local ticker
 			local t = w:after(every, function() fn(ticker) end, client, "C_Timer.NewTicker")
 			t.every = every
 			t.iterations = iterations
 			ticker = { Cancel = function() t.cancelled = true end, IsCancelled = function() return t.cancelled == true end }
+			if H.object then H.object(ticker) end
 			return ticker
 		end,
 		NewTimer = function(delay, fn)
 			if type(delay) ~= "number" or type(fn) ~= "function" then error("Usage: C_Timer.NewTimer(seconds, callback)", 2) end
+			if H.into then fn = H.into(fn) end -- (perf-audit --own)
 			local timer
 			local t = w:after(delay, function() fn(timer) end, client, "C_Timer.NewTimer")
 			timer = { Cancel = function() t.cancelled = true end, IsCancelled = function() return t.cancelled == true end }
+			if H.object then H.object(timer) end
 			return timer
 		end,
 	}
@@ -7272,6 +7285,8 @@ function World:addClient(name, opts)
 		end
 	end
 
+	if H.onApi then H.onApi(client, api) end -- (perf-audit --own: before the namespaces hide behind their proxies)
+
 	-- namespaces (C_Map...): reads are noted, like globals
 	for k, v in pairs(api) do
 		if type(k) == "string" and (k:match("^C_") or k == "OpenMapAPI" or k == "ChatFrameUtil" or k == "Enum") and type(v) == "table" then
@@ -7323,11 +7338,12 @@ function World:addClient(name, opts)
 			if k == "Wuber" and type(v) == "table" and getmetatable(v) == nil then
 				setmetatable(v, { __newindex = function(W, kk, vv)
 					if kk == "Fire" and type(vv) == "function" then
-						local fire = vv
+						local fire = H.into and H.into(vv) or vv
 						vv = function(name, ...)
 							client.fired[#client.fired + 1] = { name = name, at = w.time, args = { ... } }
 							return fire(name, ...)
 						end
+						if H.outof then vv = H.outof(vv) end -- (perf-audit --own: the record above is the fake game's)
 					end
 					rawset(W, kk, vv)
 				end })
@@ -7343,6 +7359,13 @@ function World:addClient(name, opts)
 		return v
 	end
 	for k, v in pairs(BASE) do if api[k] == nil then fast[k] = v end end
+	-- code the addon makes with loadstring runs in the addons' global table, as in the game: never in the real globals
+	-- (which would hand it io, os, debug and collectgarbage)
+	fast.loadstring = function(text, chunkname)
+		local chunk, err = loadstring(text, chunkname)
+		if chunk then setfenv(chunk, env) end
+		return chunk, err
+	end
 	client.env = env
 	-- frames named before this point (UIParent, ChatFrame1...) are the game's
 	for k, v in pairs(api) do if isWidget(v) then api[k] = v end end
@@ -7357,6 +7380,7 @@ function World:addClient(name, opts)
 	-- (localised clients, tests/lib/locales.lua) GetLocale and every text the real client localises
 	client.locale = opts.locale or self.locale
 	if client.locale and self.localeLayer and H.locales then H.locales.install(client) end
+	if H.onEnv then H.onEnv(client, env, fast, api) end -- (perf-audit --own: the finished globals, before any addon loads)
 	if H.taint then H.taint.snap(client) end -- (tests/fakegame/taint-allow.lua) what the game owns, before any addon loads
 
 	-- load the addons as the client does: every file of each TOC, called with (name, namespace)

@@ -502,6 +502,8 @@ drawn	Shown on the end-of-shift card.
 drawn	Skip
 drawn	Skip for now
 drawn	Skip requests that offer less than my price
+drawn	Skip the boat? %s summons to %s · %s.
+drawn	Skip the zeppelin? %s summons to %s · %s.
 drawn	Some pages open out to two panes.
 drawn	Something not working?
 drawn	Sound %s · effects %s · badges %s

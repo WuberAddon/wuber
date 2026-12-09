@@ -691,6 +691,131 @@ do
 			local b = tourScreen("tracker")
 			if b and type(b.hide) == "function" then pcall(b.hide) end
 		end })
+	-- 2.6.3 03a: Place page & multi-driver Finding screen
+	local function withPlaceBooking(w, fn)
+		if type(w.Booking) ~= "table" then return "no W.Booking" end
+		local prevON = w.Booking.ON
+		local prevPlan = w.Booking.Plan
+		local prevState = w.Booking.State
+		local prevRide = w.ride
+		local prevMax = w.db and w.db.bookMaxGold
+		local prevAdv = w.db and w.db.advanced
+		local prevRM = w.db and w.db.reduceMotion
+		w._placeRestore = function()
+			w.ride = prevRide
+			w._tourBookState = nil
+			if w.db and prevMax ~= nil then w.db.bookMaxGold = prevMax end
+			if w.db and prevAdv ~= nil then w.db.advanced = prevAdv end
+			if w.Booking then
+				w.Booking.Plan = prevPlan
+				w.Booking.State = prevState
+				w.Booking.ON = prevON
+			end
+			if w.db then w.db.reduceMotion = true end
+			if w.UI and w.UI.state and (w.UI.state.screen == "confirm" or w.UI.state.screen == "finding") and type(w.UI.Show) == "function" then
+				pcall(w.UI.Show, "home")
+			end
+			if w.UI and type(w.UI.RefreshNow) == "function" then w.UI.RefreshNow() end
+			if w.UI and w.UI.state and w.UI.state.screens then
+				if w.UI.state.screens.finding and w.UI.state.screens.finding.frame then w.UI.state.screens.finding.frame:Hide() end
+				if w.UI.state.screens.confirm and w.UI.state.screens.confirm.frame then w.UI.state.screens.confirm.frame:Hide() end
+			end
+			if w.db and prevRM ~= nil then w.db.reduceMotion = prevRM end
+		end
+		w.ride = nil
+		if w.UI and w.UI.state then w.UI.state.confirmKey = nil end
+		local drivers = {
+			{ key = "vex", name = "Vex", dest = "Orgrimmar", price = 10000, state = "open", team = 3 },
+			{ key = "mia", name = "Mia", dest = "Orgrimmar", price = 20000, state = "open", team = 3 },
+		}
+		w.Booking.ON = true
+		w.Booking.Plan = function(place, maxC)
+			local picks, all = {}, {}
+			for _, d in ipairs(drivers) do
+				if d.dest == place and d.state == "open" and (not maxC or d.price <= maxC) then
+					all[#all + 1] = d
+					if #picks < 3 then picks[#picks + 1] = { key = d.key, name = d.name, price = d.price, driver = d } end
+				end
+			end
+			return { place = place, maxCopper = maxC, drivers = picks, count = #all }
+		end
+		w.Booking.State = function() return w._tourBookState or { active = false } end
+		local ok, err = pcall(fn, drivers)
+		if not ok then return tostring(err) end
+		return err
+	end
+	screen({ id = "confirm_place", side = "rider",
+		title = "Place page with open drivers under the price limit (2.6.3 03a)",
+		need = gate("place page (W.Booking, UI.ArmPlaceRequest)", function(W) return type(W.Booking) == "table" and type(W.UI.ArmPlaceRequest) == "function" end),
+		run = function(w)
+			return withPlaceBooking(w, function()
+				w.db.bookMaxGold = 10
+				w.UI.Show("place", "Orgrimmar")
+				if w.UI.state and w.UI.state.splashing and w.UI.EndSplash then w.UI.EndSplash() end
+				refreshUI(w)
+				local s = w.UI.state and w.UI.state.screens and w.UI.state.screens.confirm
+				if not (s and s.request and s.request:IsShown()) then return "place page request button not shown" end
+				return true
+			end)
+		end })
+	screen({ id = "confirm_place_one", side = "rider",
+		title = "Place page with one open driver under the price limit (2.6.3 03a)",
+		need = gate("place page single driver (W.Booking, UI.ArmPlaceRequest)", function(W) return type(W.Booking) == "table" and type(W.UI.ArmPlaceRequest) == "function" end),
+		run = function(w)
+			return withPlaceBooking(w, function(drivers)
+				w.db.bookMaxGold = 1
+				drivers[2].price = 120000
+				w.UI.Show("place", "Orgrimmar")
+				if w.UI.state and w.UI.state.splashing and w.UI.EndSplash then w.UI.EndSplash() end
+				refreshUI(w)
+				local s = w.UI.state and w.UI.state.screens and w.UI.state.screens.confirm
+				if not (s and s.request and s.request:IsShown()) then return "place page request button not shown" end
+				return true
+			end)
+		end })
+	screen({ id = "confirm_place_nobody", side = "rider",
+		title = "Place page when no open driver is under the price limit (2.6.3 03a)",
+		need = gate("place page under-limit notice (W.Booking)", function(W) return type(W.Booking) == "table" and type(W.UI.ArmPlaceRequest) == "function" end),
+		run = function(w)
+			return withPlaceBooking(w, function(drivers)
+				w.db.bookMaxGold = 1
+				drivers[1].price, drivers[2].price = 120000, 150000
+				w.UI.Show("place", "Orgrimmar")
+				if w.UI.state and w.UI.state.splashing and w.UI.EndSplash then w.UI.EndSplash() end
+				refreshUI(w)
+				local s = w.UI.state and w.UI.state.screens and w.UI.state.screens.confirm
+				if not (s and s.limitLink and s.limitLink:IsShown()) then return "limit link not shown" end
+				return true
+			end)
+		end })
+	screen({ id = "finding_booking", side = "rider",
+		title = "Finding screen during multi-driver booking with late invite note (2.6.3 03a)",
+		need = gate("multi-driver Finding screen (W.Booking)", function(W) return type(W.Booking) == "table" and type(W.UI.ArmPlaceRequest) == "function" end),
+		run = function(w)
+			return withPlaceBooking(w, function(drivers)
+				local t = (w.GetTime and w.GetTime()) or (type(GetTime) == "function" and GetTime()) or 15
+				local drivers3 = {
+					drivers[1],
+					{ key = "lux", name = "Lux", dest = "Ratchet", price = 15000, state = "open", team = 3 },
+					drivers[2],
+				}
+				w._tourBookState = {
+					active = true, place = "Ratchet", maxCopper = 100000,
+					list = drivers3, asking = nil,
+					declined = { { key = "lux", name = "Lux" } },
+					accepted = drivers[2], lateInvite = true, status = "accepted",
+				}
+				w.ride = { id = "book-1", state = "requesting", dest = "Ratchet", driver = "Mia", short = "Mia", driverKey = "mia", at = t }
+				if w.db then w.db.advanced = false end
+				w.Fire("RIDE")
+				if w.UI.state and w.UI.state.splashing and w.UI.EndSplash then w.UI.EndSplash() end
+				refreshUI(w)
+				if type(w.UI.UpdateStatusBar) == "function" then w.UI.UpdateStatusBar() end
+				local s = w.UI.state and w.UI.state.screens and w.UI.state.screens.finding
+				if not (s and s.lateInvite and s.lateInvite:IsShown()) then return "late invite line not shown" end
+				return true
+			end)
+		end })
 end
 
 ---------------------------------------------------------------------------
@@ -1054,6 +1179,11 @@ do
 	-- everything the scenes changed, back as it was (L.PhotoReset calls this before every screen and at the end of the tour)
 	local function putBack(w)
 		if type(w) ~= "table" then return end
+		if w._placeRestore then
+			local pr = w._placeRestore
+			w._placeRestore = nil
+			pcall(pr)
+		end
 		if state.rank then
 			local ch = type(w.Char) == "function" and w.Char()
 			if type(ch) == "table" then ch.rank = state.rank.old end
@@ -1636,6 +1766,70 @@ screen({ id = "cant_fly_card", side = "rider", noWin = true,
 		if Bd and Bd.Hide then Bd.Hide() end
 		local tf = _G["TaxiFrame"]
 		if tf and tf.Hide then tf:Hide() end
+	end })
+
+---------------------------------------------------------------------------
+-- tests/layout/cant_fly_screens.lua: 2.6.3 step 06b (skip_boat_card, skip_boat_card_boat)
+---------------------------------------------------------------------------
+
+screen({ id = "skip_boat_card", side = "rider", noWin = true,
+	title = "Skip the boat/zeppelin Bird card on a dock or tower (12-word budget)",
+	need = gate("UI.Bird", function(W)
+		return type(W.Mod("UI.Bird")) == "table" and type(W.Mod("UI.Bird").ShowDock) == "function"
+	end),
+	run = function(w)
+		local Bd = w.Mod("UI.Bird")
+		local FP = w.Mod("UI.FlightPins")
+		local now = type(GetTime) == "function" and GetTime() or 0
+		shotStub(w.UI, "Drivers", function()
+			return { {
+				key = "mia runner", name = "Mia Runner", short = "Wolfgangbert",
+				dest = "Undercity", price = 10000, state = "open", team = 3, heard = now,
+			} }
+		end)
+		shotStub(w, "Faction", function() return "H" end)
+		shotStub(w, "MyPosition", function() return 1411, 0.5082, 0.1354 end)
+		if FP and FP.Hide then FP.Hide() end
+		if Bd and Bd.Hide then Bd.Hide() end
+		local tf = _G["TaxiFrame"]
+		if tf and tf.Hide then tf:Hide() end
+		if not (Bd and Bd.ShowDock and Bd.ShowDock(true)) then return "UI.Bird.ShowDock() returned false" end
+		return true
+	end,
+	hide = function(w)
+		local Bd = w and w.Mod("UI.Bird")
+		if Bd and Bd.Hide then Bd.Hide() end
+	end })
+
+screen({ id = "skip_boat_card_boat", side = "rider", noWin = true,
+	title = "Skip the boat Bird card on a boat dock (12-word budget)",
+	need = gate("UI.Bird", function(W)
+		return type(W.Mod("UI.Bird")) == "table" and type(W.Mod("UI.Bird").ShowDock) == "function"
+	end),
+	run = function(w)
+		local Bd = w.Mod("UI.Bird")
+		local FP = w.Mod("UI.FlightPins")
+		local now = type(GetTime) == "function" and GetTime() or 0
+		shotStub(w.UI, "Drivers", function()
+			return { {
+				key = "mia runner", name = "Mia Runner", short = "Wolfgangbert",
+				dest = "Ratchet", price = 10000, state = "open", team = 3, heard = now,
+			} }
+		end)
+		shotStub(w, "Faction", function() return "A" end)
+		shotStub(w, "MyPosition", function() return 1434, 0.2567, 0.7308 end)
+		if FP and FP.Hide then FP.Hide() end
+		local prev = Bd and Bd.Card and Bd.Card()
+		if prev and prev.Hide then prev:Hide() end
+		if Bd and Bd.Hide then Bd.Hide() end
+		local tf = _G["TaxiFrame"]
+		if tf and tf.Hide then tf:Hide() end
+		if not (Bd and Bd.ShowDock and Bd.ShowDock(true)) then return "UI.Bird.ShowDock() returned false" end
+		return true
+	end,
+	hide = function(w)
+		local Bd = w and w.Mod("UI.Bird")
+		if Bd and Bd.Hide then Bd.Hide() end
 	end })
 
 ---------------------------------------------------------------------------

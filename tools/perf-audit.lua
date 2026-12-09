@@ -1,15 +1,23 @@
 -- tools/perf-audit.lua: what Wuber costs a player in the fake game (job 2879, 26 Nov 2026).
---   lua5.1 tools/perf-audit.lua [--role driver|rider|control] [--minutes N] [--profile] [--out path]
+--   lua5.1 tools/perf-audit.lua [--role driver|rider|control] [--minutes N] [--profile|--funcs|--own] [--addon dir] [--out path]
 -- Plays N simulated minutes (default 60) of a busy session and writes a key=value report to --out (default tests/out/perf-<role>.txt):
 --   driver: a Warlock driver online with 6 riders asking, a map open, 200 chat lines a minute in Trade.
 --   rider:  a rider with the window open on Home, a driver online, a booking, the map open, chat as above.
 -- Numbers: Lua KB after a full collect (login, then every 5 min), garbage KB a minute (GC stopped for one simulated
 -- minute), per-module load KB (each file's main chunk), the timers and OnUpdate scripts that run (how often, ms a call),
 -- and with --profile a sampled CPU and allocation share per Wuber file (debug.sethook every 1000 instructions).
+-- With --own it also counts, exactly, the garbage made while Wuber's code is running (not while a fake game function
+-- is): every function the fake game hands to the addon, and every call from the fake game back into the addon, is wrapped,
+-- and the memory counter is read at each crossing with the collector stopped. Prints own_garbage_kb_per_minute_avg,
+-- fake_garbage_kb_per_minute_avg (the two add up to garbage_kb_per_minute_avg), own_garbage_kb_per_minute_after_10
+-- (minutes 11 on; n/a for a shorter run), calls_total and one calls_<method>=N line per game function Wuber called.
+-- One thing runs addon code and still counts as the fake game: to answer a text's width the fake borrows Wuber's own
+-- measure (T.TextWidth); in the real game that work is the client's.
+-- --addon dir measures another copy of the addon (the folder must be named Wuber).
 -- The fake's own work is in the numbers: compare runs, do not quote them as game ms.
 local here = (arg and arg[0] or "tools/perf-audit.lua"):gsub("\\", "/"):match("^(.*)/[^/]*$") or "."
 local root = here .. "/.."
-local role, minutes, profile, outpath, byFunc = "driver", 60, false, nil, false
+local role, minutes, profile, outpath, byFunc, own, addonDir = "driver", 60, false, nil, false, false, nil
 do
 	local i = 1
 	while arg[i] do
@@ -17,13 +25,16 @@ do
 		elseif arg[i] == "--minutes" then minutes = tonumber(arg[i + 1]) or minutes i = i + 1
 		elseif arg[i] == "--profile" then profile = true
 		elseif arg[i] == "--funcs" then profile, byFunc = true, true -- profile by function (file:line it starts) instead of by file
+		elseif arg[i] == "--own" then own = true
+		elseif arg[i] == "--addon" then addonDir = arg[i + 1] i = i + 1
 		elseif arg[i] == "--out" then outpath = arg[i + 1] i = i + 1
-		elseif arg[i] == "--help" or arg[i] == "-h" then print("usage: lua5.1 tools/perf-audit.lua [--role driver|rider] [--minutes N] [--profile|--funcs] [--out path]") os.exit(0)
+		elseif arg[i] == "--help" or arg[i] == "-h" then print("usage: lua5.1 tools/perf-audit.lua [--role driver|rider|control] [--minutes N] [--profile|--funcs|--own] [--addon dir] [--out path]") os.exit(0)
 		end
 		i = i + 1
 	end
 end
-outpath = outpath or (root .. "/tests/out/perf-" .. role .. (profile and "-prof" or "") .. ".txt")
+if own and profile then print("perf-audit: --own cannot be used with --profile or --funcs") os.exit(2) end
+outpath = outpath or (root .. "/tests/out/perf-" .. role .. (profile and "-prof" or own and "-own" or "") .. ".txt")
 package.path = root .. "/tests/?.lua;" .. package.path
 arg[0] = root .. "/tests/run.lua" -- the harness finds the repository from the running script's path
 local innerOf = setmetatable({}, { __mode = "k" })
@@ -37,6 +48,155 @@ local out = {}
 local function emit(k, v) out[#out + 1] = k .. "=" .. tostring(v) end
 local function kb() return collectgarbage("count") end
 local function full() collectgarbage("collect") collectgarbage("collect") return kb() end
+if addonDir then H.ADDONS.Wuber = (addonDir:gsub("\\", "/"):gsub("/+$", "")) end
+
+-- --own: who made the garbage. One side is running at any time, the addon or the fake game (this tool counts as the
+-- fake game). At each crossing the change of the memory counter since the last one goes to the side that was running.
+-- Nothing here allocates on the way across, so own + fake is the whole.
+local acct = { own = 0, fake = 0, mine = false, last = 0, counting = false, calls = {} }
+if own then
+	local count, getinfo, pcall_, xpcall_ = collectgarbage, debug.getinfo, pcall, xpcall
+	local function cross(toMine)
+		local now = count("count")
+		if acct.mine then acct.own = acct.own + (now - acct.last) else acct.fake = acct.fake + (now - acct.last) end
+		acct.last, acct.mine = now, toMine
+	end
+	local function back(wasMine, ...)
+		cross(wasMine)
+		return ...
+	end
+	-- the wrappers made, so none is wrapped twice (weak both ways: a closure the addon dropped is not held here)
+	local isWrapper = setmetatable({}, { __mode = "k" })
+	local intoOf = setmetatable({}, { __mode = "kv" })
+	local outOf = setmetatable({}, { __mode = "kv" })
+	local function isAddon(fn)
+		return (getinfo(fn, "S").source or ""):find("/Wuber/", 1, true) ~= nil
+	end
+	-- a call from the fake game into the addon
+	local function into(fn)
+		if type(fn) ~= "function" or isWrapper[fn] then return fn end
+		local w = intoOf[fn]
+		if w then return w end
+		if not isAddon(fn) then return fn end
+		w = function(...)
+			local was = acct.mine
+			cross(true)
+			return back(was, fn(...))
+		end
+		isWrapper[w] = true
+		intoOf[fn] = w
+		return w
+	end
+	-- a function of the fake game the addon can call; name: what its calls are counted as
+	local function outof(fn, name)
+		if type(fn) ~= "function" or isWrapper[fn] then return fn end
+		local w = name and outOf[name] and outOf[name][fn]
+		if w then return w end
+		local calls = acct.calls
+		if name then calls[name] = calls[name] or 0 end
+		w = function(...)
+			local was = acct.mine
+			if was and name and acct.counting then calls[name] = calls[name] + 1 end
+			cross(false)
+			return back(was, fn(...))
+		end
+		isWrapper[w] = true
+		if name then
+			outOf[name] = outOf[name] or setmetatable({}, { __mode = "kv" })
+			outOf[name][fn] = w
+		end
+		return w
+	end
+	H.into, H.outof = into, outof
+	-- an object the fake game hands out with methods of its own (a position, a color, a timer's handle)
+	H.object = function(t)
+		local keys = {}
+		for k, v in pairs(t) do if type(v) == "function" then keys[#keys + 1] = k end end
+		table.sort(keys)
+		for _, k in ipairs(keys) do t[k] = outof(t[k], k) end
+	end
+	-- widget methods
+	for _, class in pairs(H.classes) do
+		for k, v in pairs(class) do
+			if type(v) == "function" and type(k) == "string" and k:sub(1, 2) ~= "__" then class[k] = outof(v, k) end
+		end
+	end
+	-- a lookup answered by a function of the fake game (a widget's fields, a missing global, a namespace): not a call
+	local function lookup(mt)
+		local idx = mt and rawget(mt, "__index")
+		if type(idx) == "function" and not isWrapper[idx] then mt.__index = outof(idx) end
+	end
+	H.onMeta = function(mt)
+		lookup(mt)
+		local set = mt.__newindex
+		if type(set) == "function" then mt.__newindex = outof(set) end
+	end
+	-- the plain Lua library is the addon's own work (string.format makes the addon's strings)
+	local library = {}
+	for _, v in pairs(_G) do if type(v) == "function" then library[v] = true end end
+	for _, t in ipairs({ string, table, math, coroutine }) do
+		for _, v in pairs(t) do if type(v) == "function" then library[v] = true end end
+	end
+	local plain = { [string] = true, [table] = true, [math] = true, [coroutine] = true, [_G] = true }
+	local function walk(t, prefix, seen)
+		seen[t] = true
+		local keys = {}
+		for k in pairs(t) do if type(k) == "string" and k ~= "_G" and k ~= "bit" then keys[#keys + 1] = k end end
+		table.sort(keys)
+		for _, k in ipairs(keys) do
+			local v = rawget(t, k)
+			if type(v) == "function" then
+				if not library[v] and not isAddon(v) then rawset(t, k, outof(v, prefix .. k)) end
+			elseif type(v) == "table" and not seen[v] and not plain[v] and not H.state[v] then
+				walk(v, prefix .. k .. ".", seen)
+			end
+		end
+	end
+	local walked = setmetatable({}, { __mode = "k" })
+	H.onApi = function(client, api)
+		walked[client] = {}
+		walk(api, "", walked[client])
+	end
+	H.onEnv = function(client, env, fast, api)
+		walk(api, "", {}) -- what was added since onApi (the Settings API, a test's prepare)
+		for _, obj in ipairs(client.widgets) do -- functions the fake put on one frame (not a class method)
+			local keys = {}
+			for k, v in pairs(obj) do if type(v) == "function" and type(k) == "string" then keys[#keys + 1] = k end end
+			table.sort(keys)
+			for _, k in ipairs(keys) do
+				local v = rawget(obj, k)
+				if not isAddon(v) then rawset(obj, k, outof(v, k)) end
+			end
+		end
+		lookup(getmetatable(fast))
+		for _, v in pairs(api) do if type(v) == "table" and not H.state[v] then lookup(getmetatable(v)) end end
+		-- an error thrown through a wrapper skips its way back: the pcall that catches it puts the side right
+		rawset(env, "pcall", function(...)
+			local was = acct.mine
+			return back(was, pcall_(...))
+		end)
+		rawset(env, "xpcall", function(...)
+			local was = acct.mine
+			return back(was, xpcall_(...))
+		end)
+	end
+	local harnessProtect = H.protect
+	H.protect = function(world, client, where, fn, ...)
+		local was = acct.mine
+		return back(was, harnessProtect(world, client, where, into(fn), ...))
+	end
+	H.noteUse = function() end -- (diagnostics of the test suite; it looks up the stack, which the wrappers lengthen)
+	function acct.start()
+		acct.own, acct.fake, acct.mine = 0, 0, false
+		acct.counting = true
+		acct.last = count("count")
+	end
+	function acct.stop()
+		cross(false)
+		acct.counting = false
+		return acct.own, acct.fake
+	end
+end
 
 -- per-file load cost: each Wuber file's main chunk, KB allocated with the collector stopped
 local loadKB = {}
@@ -66,11 +226,12 @@ local timerStat = {}
 local realProtect = H.protect
 local function siteOf(fn)
 	local info = type(fn) == "function" and debug.getinfo(fn, "S")
-	-- the fake's wrapper and W.After / W.Every (Core/Runtime.lua) wrap the addon's function: it is their upvalue "fn"
+	-- the fake's wrapper, W.After / W.Every (Core/Runtime.lua) and with --own the wrapper made here (H.into) wrap the
+	-- addon's function: it is their upvalue "fn"
 	local cur = fn
-	for _ = 1, 3 do
+	for _ = 1, 4 do
 		local src = info and info.short_src or ""
-		if not (src:find("harness.lua", 1, true) or src:find("Core/Runtime.lua", 1, true)) then break end
+		if not (src:find("harness.lua", 1, true) or src:find("Core/Runtime.lua", 1, true) or src:find("perf-audit.lua", 1, true)) then break end
 		local nxt
 		for i = 1, 8 do
 			local n, v = debug.getupvalue(cur, i)
@@ -187,7 +348,10 @@ local function census(ns)
 	end
 	local keys = {}
 	for k, v in pairs(ns) do if type(v) == "table" and type(k) == "string" then keys[#keys + 1] = k end end
-	table.sort(keys, function(a, b) return (a == "db") ~= (b == "db") and a == "db" or a < b end)
+	table.sort(keys, function(a, b) -- "db" first, then by name (the one-line form of this was not an order and could crash the sort)
+		if (a == "db") ~= (b == "db") then return a == "db" end
+		return a < b
+	end)
 	for _, k in ipairs(keys) do
 		local acc = { t = 0, b = 0 }
 		walk(ns[k], acc)
@@ -230,7 +394,7 @@ local function wuberFile()
 		local src = info.short_src or info.source or ""
 		local f = src:match("/Wuber/(.*)$") or src:match("^Wuber/(.*)$")
 		if f then
-			if not byFunc then return f end
+			if not byFunc then return f, mine end
 			path = (path and (path .. " < ") or "") .. f .. ":" .. (info.linedefined or 0)
 			n = n + 1
 			if n >= 4 then break end -- --funcs: the first four Wuber functions up the stack (who called the helper)
@@ -259,6 +423,7 @@ startProf()
 
 local lineNo, tradeSeq = 0, 0
 local memSeries, garbage = {}, {}
+local ownSeries, fakeSeries = {}, {}
 local function playMinute(m)
 	-- 200 chat lines a minute: one every 0.3 s, from 40 different speakers, all in Trade
 	local step = 0.3
@@ -280,8 +445,10 @@ for m = 1, minutes do
 	if profile then collectgarbage("collect") collectgarbage("stop") lastK = kb() end -- allocation is counted with the collector stopped; one collect a minute
 	if measure then collectgarbage("collect") collectgarbage("stop") end
 	local k0 = kb()
+	if own and measure then acct.start() end
 	playMinute(m)
 	if measure then
+		if own then ownSeries[#ownSeries + 1], fakeSeries[#fakeSeries + 1] = acct.stop() end
 		garbage[#garbage + 1] = kb() - k0
 		collectgarbage("restart")
 	end
@@ -299,6 +466,23 @@ for _, p in ipairs(memSeries) do emit(("kb_at_%03dmin"):format(p[1]), string.for
 do
 	local sum = 0 for _, g in ipairs(garbage) do sum = sum + g end
 	emit("garbage_kb_per_minute_avg", #garbage > 0 and string.format("%.0f", sum / #garbage) or "n/a")
+end
+if own then
+	local function avg(list, from)
+		local sum, n = 0, 0
+		for i = from, #list do sum, n = sum + list[i], n + 1 end
+		return n > 0 and string.format("%.0f", sum / n) or "n/a"
+	end
+	emit("own_garbage_kb_per_minute_avg", avg(ownSeries, 1))
+	emit("fake_garbage_kb_per_minute_avg", avg(fakeSeries, 1))
+	emit("own_garbage_kb_per_minute_after_10", avg(ownSeries, 11))
+	local names, total = {}, 0
+	for name, n in pairs(acct.calls) do
+		if n > 0 then names[#names + 1], total = name, total + n end
+	end
+	table.sort(names)
+	emit("calls_total", total)
+	for _, name in ipairs(names) do emit("calls_" .. name, acct.calls[name]) end
 end
 emit("widgets_end", widgetCount())
 do
