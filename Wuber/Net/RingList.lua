@@ -813,7 +813,7 @@ function Mod.tick()
 	trustCall("tick") -- the trust part's one-second clock (its checks of "she is gone" reports)
 end
 
--- The trust part ignored this informant: her provisional rows are dropped (and she is no longer a second informant).
+-- The trust part distrusts this informant: her provisional rows are dropped (and she is no longer a second informant).
 function Mod.dropFrom(key)
 	for k, p in pairs(S.prov) do
 		if p.from == key then

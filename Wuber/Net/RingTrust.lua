@@ -5,50 +5,56 @@
 --   is in the field. First-hand and told marks are internal fields only; nothing here is shown, printed or saved.
 --   Part of the rings build: all of it sits behind W.RINGS_ON (Core.Base, off) and does nothing at load but define
 --   functions and its constants table.
--- API: Mod.provisional, Mod.checked, Mod.goneSaid, Mod.malformed, Mod.listsOk, Mod.audit, Mod.marked, Mod.toldRow,
---   Mod.toldGone, Mod.stats, Mod.reset, Mod.K; for the list module's clock: Mod.tick
--- Internals: K (the constants table), S (the state), strike, cutOff, enqueue, sendCheck, removeNow, close, resolve, count
+-- API: Mod.provisional, Mod.checked, Mod.goneSaid, Mod.malformed, Mod.listsOk, Mod.distrusted, Mod.audit, Mod.marked,
+--   Mod.toldRow, Mod.toldGone, Mod.stats, Mod.reset, Mod.K; for the list module's clock: Mod.tick
+-- Internals: K (the constants table), S (the state), entry, judge, distrust, credit, sendCheck, removeNow, close, resolve, count
 -- Uses: Core.Base (looked up when called: Net.Base, Net.Discovery, Net.Rings, Net.RingBudget, Net.RingGuard, Net.RingList)
 -- Later: Net.RingList calls provisional, checked, goneSaid and malformed (all optional on its side) and tick once a second;
---   Net.RingRider calls audit, toldRow, toldGone, marked, malformed and listsOk
+--   Net.RingRider calls audit, toldRow, toldGone, marked, distrusted, malformed and listsOk
 -- Events: none (the one-second clock of Net.RingList drives it; no timer of its own)
 -- Standalone: no
 -- Test: tests/net/rings_trust_test.lua
 -- From: new in Wuber 2.6.4
 --
--- Who gets the blame: a list reaches a client from the driver who made it, one hop, so the one
--- who handed over a fake row is the one who gets the strike. Rows go no further than that hop (Net.RingList and
--- Net.RingRider hold that: a told row is never passed to a driver, never in a K, never a ring member), so an honest driver
--- is not blamed for a lie she was told.
+-- Who gets the blame: a list reaches a client from the driver who made it, one hop, so the one who handed over a fake row
+-- is the one who gets the strike. Rows go no further than that hop (Net.RingList and Net.RingRider hold that: a told row
+-- is never passed to a driver, never in a K, never a ring member), so an honest driver is not blamed for a lie she was told.
+-- A DISTRUSTED sender (this module's own session set, never the guard's ignore list): her rows ABOUT OTHERS are refused
+-- (provisional is false and her provisional rows are dropped, her "g" rows start nothing, toldRow is false, marked is true so
+-- she is not chosen as home or second opinion). Her own D, X, Q and ride messages are handled exactly as before: a driver
+-- always vouches for herself, so an honest driver with bad luck never vanishes from this client's list. Net.RingGuard.ignore
+-- is not called for strikes (the guard keeps its own flood and malformed limits).
 --   1. Invented drivers (driver side). A pulled row is taken on provisionally (provisional); this client's own whisper
 --      checks it (checked). A bounce, or no answer by the time the row dies, is one strike for the informant; an answer is
---      nothing (a reward could be farmed). K.STRIKES strikes in a session: ignored for the session (Net.RingGuard.ignore
---      with no end), her provisional rows dropped, and no more rows taken from her.
+--      nothing (a reward could be farmed) but counts as a row checked. Distrusted when she has K.STRIKES strikes AND at
+--      least K.STRIKE_SHARE of the rows checked of hers were dead.
 --   2. "She is gone" (driver side). One voice (goneSaid) is a suspicion, never a removal: this client checks with its own
---      plain Q (a few seconds apart, at most K.VERIFY_QUEUE waiting). She answers: the report was false, one strike of its own
---      kind for each voice (K.FALSE_GONE of them: ignored for the session). The whisper bounces: she is gone, seen by this
---      client itself, no strike. A second, different driver saying it before the check finished removes her at once. Her own
---      first-hand D always wins: it clears the suspicion and the row is back (a D makes a row as it always did). A suspicion
---      is forgotten after K.SUSPECT_KEEP seconds.
+--      plain Q (a few seconds apart, at most K.VERIFY_QUEUE waiting). She answers: the report was false, one strike of its
+--      own kind for each voice; K.FALSE_GONE of them AND at least K.STRIKE_SHARE of the reports checked false: distrusted.
+--      The whisper bounces: she is gone, seen by this client itself, no strike (the report counts as true). A second,
+--      different driver saying it before the check finished removes her at once. Her own first-hand D always wins: it
+--      clears the suspicion and the row is back (a D makes a row as it always did). A suspicion is forgotten after
+--      K.SUSPECT_KEEP seconds.
 --   4. The rider's second opinion (rider side, called by Net.RingRider): audit(home, second, added, unknown, homeRows) says
 --      "rehome" when the second driver knew K.HIDDEN_MIN open drivers the home did not give although her first list was short
 --      (fewer than K.FIRST_FULL rows), or K.UNKNOWN_MIN of the home's rows are unknown to the second. The home is then marked
 --      for the session (marked): not asked as home again; she is still listed and bookable, she may simply be new. toldRow
---      says whether a told row may be taken: not from an ignored sender, not more than K.TOLD_PER_MESSAGE to a message, not
---      more than K.TOLD_PER_SENDER live ones from one sender.
---   5. A faulty version in the field: K.BAD_LISTS malformed lists inside K.BAD_WINDOW seconds, from any senders, switch the
---      lists off for the session (listsOk is false and Net.RingList.on answers false: today's questions go on).
+--      says whether a told row may be taken: not from a distrusted or flood-ignored sender, not more than K.TOLD_PER_MESSAGE
+--      to a message, not more than K.TOLD_PER_SENDER live ones from one sender.
+--   5. A faulty version in the field: malformed lists from K.BAD_SENDERS_MIN different senders inside K.BAD_WINDOW seconds
+--      switch the lists off for the session (listsOk is false and Net.RingList.on answers false: today's questions go on).
+--      One sender never can: she is the guard's business.
 --   7. Strikes, marks and the switch-off last for the session only and are kept in memory only: a /reload (a new session
---      of the addon) clears them. That is the design's choice ("ignored for the session"): nothing is saved, so a bad
---      list can never lock a player out for good.
+--      of the addon) clears them. That is the design's choice: nothing is saved, so a bad list can never lock a player out
+--      for good.
 
 local _, W = ...
 local Mod = W.Module("Net.RingTrust", { "Core.Base" })
 
 -- The one table of tunable numbers of this module.
 local K = {
-	STRIKES = 4,           -- strikes for invented drivers in a session that ignore an informant
-	FALSE_GONE = 2,        -- false "she is gone" reports in a session that ignore a reporter
+	STRIKES = 4,           -- strikes for invented drivers (with STRIKE_SHARE) that make an informant distrusted for the session
+	FALSE_GONE = 2,        -- false "she is gone" reports (with STRIKE_SHARE) that make a reporter distrusted
 	VERIFY_QUEUE = 8,      -- checks of "gone" reports waiting at most
 	VERIFY_GAP = 4,        -- seconds between two such checks
 	VERIFY_WAIT = 20,      -- a check with no answer and no bounce after this long is left open (no strike, no removal)
@@ -62,9 +68,9 @@ local K = {
 	TOLD_PER_SENDER = 40,  -- live told rows from one sender
 	TOLD_LIFE = 150,       -- a told row lives this long unless the driver herself speaks
 	TOLD_MAX = 400,        -- told rows held at most
-	BAD_LISTS = 3,         -- malformed lists inside BAD_WINDOW that switch the lists off
-	BAD_WINDOW = 60,
-	BAD_SENDERS_MIN = 1,   -- different senders among them (1: any senders, as the design says; 2 would stop one hostile sender)
+	BAD_WINDOW = 600,      -- malformed lists are counted over this long
+	BAD_SENDERS_MIN = 3,   -- different senders of malformed lists inside BAD_WINDOW that switch the lists off (one never does)
+	STRIKE_SHARE = 0.5,    -- a sender is distrusted only if at least this share of what I checked of hers was dead (or false)
 	SENDERS_MAX = 300,     -- senders, homes and bursts remembered at most
 }
 Mod.K = K
@@ -74,13 +80,13 @@ local S
 local function fresh()
 	return {
 		strikes = {}, nStrikes = 0,   -- key -> { invented = n, falseGone = n }
-		out = {}, nOut = 0,           -- key -> true: ignored for the session by this module
+		out = {}, nOut = 0,           -- key -> true: distrusted for the session
 		suspects = {}, nSuspects = 0, -- key -> { key, name, addr, voices = { from -> at }, nVoices, at, removed, sentAt, sending }
 		queue = {}, lastSend = -1000, -- keys of suspects whose check has not gone yet
 		homes = {}, nHomes = 0,       -- key -> true: a home that failed the second opinion
 		told = {}, nTold = 0,         -- key -> { from, at }
 		burst = {}, nBurst = 0,       -- from -> { at, n }: told rows of one instant
-		bad = {},                     -- { at, from }: malformed lists of the last minute
+		bad = {},                     -- from -> when: senders of malformed lists inside the window
 		off = false,
 		twoVoices = 0, confirmed = 0, checksSent = 0,
 	}
@@ -113,7 +119,7 @@ end
 -- Strikes
 ---------------------------------------------------------------------------
 
--- The sender with the fewest strikes (and not ignored) makes room when the table is full.
+-- The sender with the fewest strikes (and not distrusted) makes room when the table is full.
 local function makeRoom()
 	local worst, worstN
 	for key, s in pairs(S.strikes) do
@@ -126,13 +132,24 @@ local function makeRoom()
 	end
 end
 
--- Puts the sender on the ignore list for the session, drops her provisional rows and her voices.
-local function cutOff(key, why)
+local function entry(key)
+	local s = S.strikes[key]
+	if not s then
+		if S.nStrikes >= K.SENDERS_MAX then makeRoom() end
+		s = { invented = 0, falseGone = 0, checked = 0, goneChecked = 0 }
+		S.strikes[key] = s
+		S.nStrikes = S.nStrikes + 1
+	end
+	return s
+end
+
+-- Distrusts the sender for the session: her rows ABOUT OTHERS are refused, her provisional rows dropped, her voices
+-- forgotten. Her own D, X, Q and ride messages are handled exactly as before (a driver always vouches for herself):
+-- the guard is never asked to ignore her.
+local function distrust(key)
 	if S.out[key] then return end
 	S.out[key] = true
 	S.nOut = S.nOut + 1
-	local g = guard()
-	if g and type(g.ignore) == "function" then g.ignore(key, nil, why) end
 	local rl = W.Mod("Net.RingList")
 	if rl and type(rl.dropFrom) == "function" then rl.dropFrom(key) end
 	for _, s in pairs(S.suspects) do
@@ -143,34 +160,35 @@ local function cutOff(key, why)
 	end
 end
 
-local function strike(key, kind)
-	if not goodKey(key) then return end
-	local s = S.strikes[key]
-	if not s then
-		if S.nStrikes >= K.SENDERS_MAX then makeRoom() end
-		s = { invented = 0, falseGone = 0 }
-		S.strikes[key] = s
-		S.nStrikes = S.nStrikes + 1
-	end
-	s[kind] = s[kind] + 1
-	if s.invented >= K.STRIKES then cutOff(key, "strikes")
-	elseif s.falseGone >= K.FALSE_GONE then cutOff(key, "false gone") end
+-- Enough strikes AND at least K.STRIKE_SHARE of what this client checked of hers was dead (or false, for "gone" reports).
+local function judge(key, s)
+	if s.invented >= K.STRIKES and s.invented >= K.STRIKE_SHARE * s.checked then distrust(key)
+	elseif s.falseGone >= K.FALSE_GONE and s.falseGone >= K.STRIKE_SHARE * s.goneChecked then distrust(key) end
 end
 
 ---------------------------------------------------------------------------
 -- Rule 1: invented drivers (called by Net.RingList)
 ---------------------------------------------------------------------------
 
--- A pulled row is about to be taken on provisionally: false refuses it (the informant is ignored).
+-- A pulled row is about to be taken on provisionally: false refuses it (the informant is distrusted).
 function Mod.provisional(fromKey, _row)
 	if not goodKey(fromKey) then return false end
 	return not S.out[fromKey]
 end
 
--- This client's own whisper to a provisional row's driver has an outcome. Alive costs nothing; not alive is one strike for
--- the informant who gave the row.
+-- This client's own whisper to a provisional row's driver has an outcome. Every outcome counts as a row checked; not alive is
+-- also one strike for the informant who gave the row. An answer is never a reward and never a strike.
 function Mod.checked(fromKey, _key, alive)
-	if alive == false then strike(fromKey, "invented") end
+	if not goodKey(fromKey) or (alive ~= true and alive ~= false) then return end
+	local s = entry(fromKey)
+	s.checked = s.checked + 1
+	if alive == false then s.invented = s.invented + 1 end
+	judge(fromKey, s)
+end
+
+-- Whether this client distrusts the sender's word about others for the session.
+function Mod.distrusted(key)
+	return S.out[key] == true
 end
 
 ---------------------------------------------------------------------------
@@ -201,7 +219,7 @@ local function removeNow(s)
 end
 
 function Mod.goneSaid(fromKey, key)
-	if not (goodKey(fromKey) and goodKey(key)) or fromKey == key or S.out[fromKey] then return end
+	if not (goodKey(fromKey) and goodKey(key)) or fromKey == key or S.out[fromKey] then return end -- (a distrusted driver's report starts nothing)
 	local row = rowOf(key)
 	if not row then return end -- nothing held first-hand: nothing to doubt
 	local t = now()
@@ -245,20 +263,29 @@ local function sendCheck(s, t)
 	return true
 end
 
+-- The check of a suspicion has an outcome: every voice's report was true (she is gone) or false (she answered).
+local function credit(s, wasTrue)
+	for from in pairs(s.voices) do
+		local e = entry(from)
+		e.goneChecked = e.goneChecked + 1
+		if not wasTrue then e.falseGone = e.falseGone + 1 end
+		judge(from, e)
+	end
+end
+
 -- One look at a suspicion: settled by her own word, by the check, or by time.
 local function resolve(s, t)
 	local row = rowOf(s.key)
 	if t - s.at > K.SUSPECT_KEEP then return close(s) end
 	if row and row.heard and row.heard > (s.sentAt or s.at) then
 		-- her own word, after the check went (alive: the report was false) or after the report (it clears the suspicion)
-		if s.sentAt then
-			for from in pairs(s.voices) do strike(from, "falseGone") end
-		end
+		if s.sentAt then credit(s, false) end
 		return close(s)
 	end
 	if not row and not s.removed then
 		-- gone by her own X, or by a bounce of somebody's whisper (ours, or a ride's): seen first-hand here
 		S.confirmed = S.confirmed + 1
+		credit(s, true)
 		return close(s)
 	end
 	if s.removed and s.sentAt then
@@ -266,6 +293,7 @@ local function resolve(s, t)
 		if off and t < off then
 			-- the check bounced: she was gone, the two voices were right
 			S.confirmed = S.confirmed + 1
+			credit(s, true)
 			return close(s)
 		end
 	end
@@ -305,26 +333,21 @@ end
 -- Rule 5: a faulty version in the field
 ---------------------------------------------------------------------------
 
--- A list that decoded but made no sense came from fromKey. K.BAD_LISTS of them inside K.BAD_WINDOW, from any senders, switch
--- the lists off for the session.
+-- A list that decoded but made no sense came from fromKey. Malformed lists from K.BAD_SENDERS_MIN different senders inside
+-- K.BAD_WINDOW seconds (each sender counted once) switch the lists off for the session. One sender can never do it: she is
+-- the guard's business (it ignores her after three).
 function Mod.malformed(fromKey)
 	if S.off then return end
 	local t = now()
-	local list = S.bad
-	list[#list + 1] = { at = t, from = tostring(fromKey) }
-	while #list > 0 and t - list[1].at >= K.BAD_WINDOW do table.remove(list, 1) end
-	if #list >= K.BAD_LISTS then
-		local who, n = {}, 0
-		for _, e in ipairs(list) do
-			if not who[e.from] then
-				who[e.from] = true
-				n = n + 1
-			end
-		end
-		if n >= K.BAD_SENDERS_MIN then
-			S.off = true
-			S.bad = {}
-		end
+	local who, n = S.bad, 0
+	who[tostring(fromKey)] = t
+	for from, at in pairs(who) do
+		if t - at >= K.BAD_WINDOW then who[from] = nil else n = n + 1 end
+	end
+	if n > K.SENDERS_MAX then S.bad = {} end
+	if n >= K.BAD_SENDERS_MIN then
+		S.off = true
+		S.bad = {}
 	end
 end
 
@@ -366,7 +389,7 @@ end
 
 -- Whether a home was marked this session (not asked as home again; still shown and bookable).
 function Mod.marked(key)
-	return S.homes[key] == true
+	return S.homes[key] == true or S.out[key] == true
 end
 
 local function liveTold(from, t)
@@ -432,7 +455,7 @@ end
 -- Rule 8: the numbers
 ---------------------------------------------------------------------------
 
--- Plain numbers: strikes by sender (the count only; invented and falseGone apart), ignored by this module now, suspicions
+-- Plain numbers: strikes by sender (the count only; invented and falseGone apart), distrusted now, suspicions
 -- open, removals by two voices, reports confirmed by a bounce, checks sent and waiting, homes marked, told rows alive, and
 -- whether the lists are switched off.
 function Mod.stats()
@@ -441,13 +464,14 @@ function Mod.stats()
 		strikes[key] = s.invented + s.falseGone
 		if s.invented > 0 then invented[key] = s.invented end
 		if s.falseGone > 0 then falseGone[key] = s.falseGone end
+		if s.invented + s.falseGone == 0 then strikes[key] = nil end
 	end
 	local t = now()
 	local told = 0
 	for _, e in pairs(S.told) do
 		if t - e.at < K.TOLD_LIFE then told = told + 1 end
 	end
-	return { strikes = strikes, invented = invented, falseGone = falseGone, ignored = S.nOut, suspicions = S.nSuspects,
+	return { strikes = strikes, invented = invented, falseGone = falseGone, distrusted = S.nOut, suspicions = S.nSuspects,
 		twoVoices = S.twoVoices, confirmed = S.confirmed, checksSent = S.checksSent, queued = #S.queue,
 		homesMarked = S.nHomes, told = told, listsOff = S.off }
 end
