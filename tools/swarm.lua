@@ -112,6 +112,7 @@ for _, seed in ipairs(o.seeds) do
 	run.progress = function(scn, k)
 		if k % 5 == 0 then
 			io.stderr:write(string.format("swarm: seed %d, minute %d of %d, %.0f s CPU, %.0f MB\n", seed, k, scn.p.minutes, os.clock(), collectgarbage("count") / 1024))
+			io.stderr:flush()
 		end
 	end
 	local c0 = os.clock()
@@ -127,6 +128,7 @@ for _, seed in ipairs(o.seeds) do
 		out:flush()
 	end
 	io.stderr:write(string.format("run: %.0f s CPU, %.0f MB\n", cpu, collectgarbage("count") / 1024))
+	io.stderr:flush()
 	scn = nil
 	H.release()
 	collectgarbage("collect")
