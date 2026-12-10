@@ -976,19 +976,9 @@ test("rings list budget: a lighthouse with 20 subscribers and a ring of 40 where
 			worst = math.max(worst, n)
 		end
 	end
-	-- the direct answers (my D to each question) are outside the budget: 20 of them in the first seconds
-	ok(worst <= 30 + 20, "in no 60 s window more than the budget plus the 20 direct D answers: " .. worst .. " " .. table.concat(kindsAt, " "))
-	local late = {}
-	for _, at in ipairs(times) do if at > subscribed + 70 then late[#late + 1] = at end end
-	local worstLate = 0
-	for i, at in ipairs(late) do
-		local n = 0
-		for j = i, #late do
-			if late[j] < at + 60 then n = n + 1 else break end
-		end
-		worstLate = math.max(worstLate, n)
-	end
-	ok(worstLate <= 30, "after the first answers: at most 30 whispers in any minute (" .. worstLate .. ")")
+	-- every whisper that is not a ride message counts: my D answers too (the outbox holds them when the minute is full);
+	-- the driver's free first minute after opening is over (75 s), so the limit is strict from the first question on
+	ok(worst <= 30, "in no 60 s window more than 30: " .. worst .. " " .. table.concat(kindsAt, " "))
 	local gotTurn = 0
 	for i = 1, 20 do
 		if #listsTo(w, c, rname(i), "c") >= 1 then gotTurn = gotTurn + 1 end
@@ -996,5 +986,187 @@ test("rings list budget: a lighthouse with 20 subscribers and a ring of 40 where
 	eq(gotTurn, 20, "every subscriber got at least one push")
 	eq(RB.stats().dropped, 0, "nothing was dropped")
 	ok(RL.subscribers() <= 20, "no more than 20 served")
+	T.clean(w)
+end)
+
+---------------------------------------------------------------------------
+-- Review round: a push the budget dropped, f3, the per-sender gap, check slots, the first informant, the trust call
+---------------------------------------------------------------------------
+
+test("rings list lighthouse: a push the budget dropped is staged again after 30 s, and a renewal clears the wait", function()
+	local w = T.newWorld({ seed = 5 })
+	local c, RL = lighthouse(w)
+	ring(w, c, 4)
+	ask(w, c, rname(1), "", "l", "")
+	w:advance(8)
+	-- from now the budget takes every push offer and never hands it over (as when it evicts a staged item)
+	local RB = c.W.Mod("Net.RingBudget")
+	local real = RB.offer
+	local offers = 0
+	RB.offer = function(class, key, addr, kind, fn)
+		if kind == "M" and (class == "push" or class == "close") then offers = offers + 1 return true end
+		return real(class, key, addr, kind, fn)
+	end
+	member(w, c, dname(2), 9000)
+	w:advance(5)
+	eq(offers, 1, "one offer is waiting")
+	w:advance(20)
+	eq(offers, 1, "no second one while the first may still be waiting")
+	w:advance(15)
+	eq(offers, 2, "staged again 30 s later")
+	-- a renewal clears the wait: the next change is offered at once
+	ask(w, c, rname(1), "", "l", "")
+	w:advance(3)
+	member(w, c, dname(3), 9100)
+	w:advance(3)
+	eq(offers, 3, "after her renewal the next change is offered at once")
+	RB.offer = real
+	T.clean(w)
+end)
+
+test("rings list lighthouse: f3 of a list is the ring's place when the ring has one, and empty only for an everybody ring", function()
+	local w = T.newWorld({ seed = 5 })
+	local c = lighthouse(w)
+	ring(w, c, 4)
+	ask(w, c, rname(1), "", "l", "")
+	ask(w, c, rname(2), SPOT, "l", "")
+	w:advance(8)
+	eq(listsTo(w, c, rname(1), "f")[1].m.place, "", "an everybody ring, no place asked: empty")
+	eq(listsTo(w, c, rname(2), "f")[1].m.place, SPOT, "an everybody ring, a place asked: that place")
+	member(w, c, dname(2), 9000)
+	w:advance(5)
+	eq(listsTo(w, c, rname(1), "c")[1].m.place, "", "a push to the rider of all: empty")
+	eq(listsTo(w, c, rname(2), "c")[1].m.place, SPOT, "a push to the rider of the place: that place")
+	T.clean(w)
+	local w2 = T.newWorld({ seed = 5 })
+	local c2 = lighthouse(w2)
+	for i = 1, 41 do
+		member(w2, c2, dname(i), 6000 + i * 10)
+		w2:advance(0.5)
+	end
+	w2:advance(5)
+	eq(c2.W.Mod("Net.Rings").place(), SPOT, "a place ring")
+	ask(w2, c2, rname(1), "", "l", "")
+	ask(w2, c2, rname(2), SPOT, "l", "")
+	w2:advance(10)
+	eq(listsTo(w2, c2, rname(1), "f")[1].m.place, SPOT, "a place ring, no place asked: the ring's place")
+	eq(listsTo(w2, c2, rname(2), "f")[1].m.place, SPOT, "a place ring, its place asked: the same")
+	member(w2, c2, dname(2), 9000)
+	w2:advance(50) -- the budget serves the ring's own news first
+	local pushed = listsTo(w2, c2, rname(1), "c")
+	ok(#pushed >= 1, "a push came")
+	eq(pushed[1].m.place, SPOT, "a push: the ring's place")
+	T.clean(w2)
+end)
+
+test("rings list lighthouse: a rider asking over and over with stale codes gets at most one list answer per 10 s; the question still renews her subscription", function()
+	local w = T.newWorld({ seed = 5 })
+	local c, RL = lighthouse(w)
+	ring(w, c, 5)
+	w:advance(2)
+	for _ = 1, 20 do
+		ask(w, c, rname(1), "", "l", "")
+		w:advance(3)
+	end
+	local n = #listsTo(w, c, rname(1))
+	ok(n >= 4 and n <= 6, "20 questions in a minute: at most 6 lists (" .. n .. ")")
+	-- a second opinion inside the gap of a list answer: nothing
+	w:advance(20)
+	ask(w, c, rname(2), "", "l", "")
+	w:advance(1)
+	ask(w, c, rname(2), SPOT, "s", "zz")
+	w:advance(6)
+	eq(#listsTo(w, c, rname(2), "s"), 0, "a second opinion right after a list: no answer")
+	-- a renewal inside the gap only refreshes: she lives 150 s from it
+	ask(w, c, rname(3), "", "l", "")
+	w:advance(5)
+	ask(w, c, rname(3), "", "l", "")
+	w:advance(142)
+	ok(RL.subscribed(c.W.Key(rname(3))), "alive 147 s after the refreshing question")
+	w:advance(10)
+	ok(not RL.subscribed(c.W.Key(rname(3))), "gone 150 s after it")
+	T.clean(w)
+end)
+
+test("rings list pull: the check slot goes to a provisional row at most every other time, so member checks never fall below half", function()
+	local w = T.newWorld({ seed = 5 })
+	local c, RL = lighthouse(w)
+	ring(w, c, 6)
+	local chk = untilCheck(w, c)
+	local pulledAt = w.time
+	local rows = {}
+	for i = 1, 6 do rows[i] = mrow("Pu" .. alpha(i) .. " Ghost", "open", 6000, 3, 1) end
+	w:inject(chk.to, mText(c, "d", SPOT, rows), "WHISPER", c)
+	for _ = 1, 8 do
+		w:advance(20)
+		for i = 1, 6 do member(w, c, dname(i), 6000 + i * 100) end -- the members keep talking
+	end
+	local events = {}
+	for _, q in ipairs(qsFrom(w, c)) do
+		if q.at > pulledAt then
+			if q.to:find("Ghost", 1, true) then events[#events + 1] = { at = q.at, ghost = true }
+			elseif q.q and q.q.ask == "d" then events[#events + 1] = { at = q.at, ghost = false } end
+		end
+	end
+	table.sort(events, function(a, b) return a.at < b.at end)
+	local ghosts = 0
+	for i, e in ipairs(events) do
+		if e.ghost then
+			ghosts = ghosts + 1
+			ok(not (events[i + 1] and events[i + 1].ghost), "never two provisional checks in a row (at " .. string.format("%d", e.at - pulledAt) .. " s)")
+		end
+	end
+	ok(ghosts >= 3, "the provisional rows were checked (" .. ghosts .. ")")
+	T.clean(w)
+end)
+
+test("rings list pull: a second informant about a row already provisional changes nothing of it; she is only recorded, and the row counts for her", function()
+	local w = T.newWorld({ seed = 5 })
+	local c, RL = lighthouse(w)
+	RL.K.PROV_PER_SENDER = 2
+	ring(w, c, 4)
+	local chk1 = untilCheck(w, c)
+	w:inject(chk1.to, mText(c, "d", SPOT, { mrow("Zed Peer", "open", 6500, 4, 1) }), "WHISPER", c)
+	w:advance(1)
+	local first = RL.provisional()[1]
+	local chk2
+	for _ = 1, 60 do
+		for _, q in ipairs(qsFrom(w, c)) do
+			if q.q and q.q.ask == "d" and q.at > chk1.at and q.to ~= chk1.to then chk2 = chk2 or q end
+		end
+		if chk2 then break end
+		w:advance(1)
+	end
+	ok(chk2, "a check to another member went")
+	w:inject(chk2.to, mText(c, "d", SPOT, { mrow("Zed Peer", "busy", 7777, 9, 1), mrow("Aaa Ghost", "open", 6000, 1, 1), mrow("Bbb Ghost", "open", 6000, 1, 1) }), "WHISPER", c)
+	w:advance(1)
+	local list = RL.provisional()
+	local zed
+	local names = {}
+	for _, p in ipairs(list) do
+		names[#names + 1] = p.name
+		if p.name == "Zed Peer" then zed = p end
+	end
+	table.sort(names)
+	ok(zed, "Zed Peer is still there")
+	eq(zed.state, "o", "her state is the first informant's") eq(zed.price, 6500, "her price too") eq(zed.age, 4, "and her age")
+	eq(zed.from, c.W.Key(chk1.to), "the first informant stays the informant") eq(zed.at, first.at, "and the time")
+	eq(zed.also and zed.also[1], c.W.Key(chk2.to), "the second informant is recorded")
+	eq(table.concat(names, ","), "Aaa Ghost,Zed Peer", "and the row counted for her: one more of hers only (cap 2)")
+	T.clean(w)
+end)
+
+test("rings list pull: a malformed M is reported to the trust part as well as to the guard", function()
+	local w = T.newWorld({ seed = 5 })
+	local c, RL = lighthouse(w)
+	local told = {}
+	c.W.Mod("Net.RingTrust").malformed = function(from) told[#told + 1] = from end
+	ring(w, c, 3)
+	local chk = untilCheck(w, c)
+	w:inject(chk.to, c.W.Encode("M", "1", "d", SPOT, "", "nonsense", "Zed Peer:o:6500:4:1"), "WHISPER", c)
+	w:advance(1)
+	eq(#told, 1, "told once")
+	eq(told[1], c.W.Key(chk.to), "with the sender's key")
+	eq(RL.stats().malformed, 1, "and counted")
 	T.clean(w)
 end)
