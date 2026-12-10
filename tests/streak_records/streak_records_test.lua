@@ -251,3 +251,90 @@ test("streak_records: 25th rider praise shows when cooldown has elapsed", functi
 
 	T.clean(w)
 end)
+
+test("streak_records: DR.Streak and DR.TonightRides cache per day/log, clear on DRIVE_LOG, and skip pre-today entries", function()
+	local w = T.newWorld()
+	local d = T.driver(w, T.BOB)
+	T.settle(w)
+	local DR = d.W.Drive
+	clearLog(d)
+
+	local nowSec = d.env.GetServerTime()
+	local today = DR.ServerDay(nowSec)
+	local dayStart = today * 86400
+
+	-- Seed yesterday + today rides (exact server-day boundary included)
+	seedRide(d, dayStart - 1, 5000, "YestBoundary") -- yesterday (last second)
+	seedRide(d, dayStart, 5000, "TodayBoundary") -- today (exact start)
+	seedRide(d, dayStart + 60, 5000, "TodayLater", true) -- team ride today
+	seedRide(d, dayStart + 86400, 5000, "Tomorrow") -- tomorrow (excluded)
+
+	-- Prime both caches
+	local s, hasToday = DR.Streak(nowSec)
+	eq(s, 2, "initial streak is 2")
+	eq(hasToday, true, "initial hasToday is true")
+	eq(DR.TonightRides(nowSec), 2, "initial tonight rides counts exact boundary + team, skips yesterday/tomorrow")
+
+	-- 1. Zero allocations on repeated cache hits for both DR.Streak and DR.TonightRides
+	collectgarbage("collect")
+	collectgarbage("stop")
+	local memBefore = collectgarbage("count")
+	for _ = 1, 50 do
+		local s2, ht2 = DR.Streak(nowSec)
+		eq(s2, 2, "cached streak stays 2")
+		eq(ht2, true, "cached hasToday stays true")
+		eq(DR.TonightRides(nowSec), 2, "cached tonight rides stays 2")
+	end
+	local memHit = collectgarbage("count") - memBefore
+	collectgarbage("restart")
+	eq(memHit, 0, "50 cached calls allocate 0 KB")
+
+	-- 2. In-place mutation of an earlier entry (same #l.rides and last entry) hits cache until DRIVE_LOG clears it
+	local l = d.W.db.drive.log
+	l.rides[1] = string.format("%d,0,YestZeroed,Orgrimmar,t,0", dayStart - 1)
+	l.rides[2] = string.format("%d,0,TodayZeroed,Orgrimmar,t,0", dayStart)
+	local sCached, htCached = DR.Streak(nowSec)
+	eq(sCached, 2, "DR.Streak returns cached result before DRIVE_LOG")
+	eq(htCached, true, "DR.Streak hasToday stays cached before DRIVE_LOG")
+	eq(DR.TonightRides(nowSec), 2, "DR.TonightRides returns cached result before DRIVE_LOG")
+
+	d.W.Fire("DRIVE_LOG")
+	local sAfter, htAfter = DR.Streak(nowSec)
+	eq(sAfter, 1, "DRIVE_LOG invalidates streakCache")
+	eq(htAfter, true, "DRIVE_LOG recomputes hasToday from remaining team ride")
+	eq(DR.TonightRides(nowSec), 1, "DRIVE_LOG invalidates tonightCache")
+
+	-- 3. Appending a new ride invalidates cache via #l.rides / last entry even without DRIVE_LOG
+	seedRide(d, dayStart - 1, 5000, "YestRestored")
+	local sApp, _ = DR.Streak(nowSec)
+	eq(sApp, 2, "appending ride invalidates streakCache without DRIVE_LOG")
+	seedRide(d, dayStart + 120, 5000, "TodayAdded")
+	eq(DR.TonightRides(nowSec), 2, "appending ride invalidates tonightCache without DRIVE_LOG")
+
+	-- 4. Server day rollover invalidates cache
+	local nextDaySec = nowSec + 86400
+	local sNext, htNext = DR.Streak(nextDaySec)
+	eq(sNext, 3, "day rollover recomputes DR.Streak (includes tomorrow ride)")
+	eq(htNext, true, "day rollover hasToday true for tomorrow ride")
+	eq(DR.TonightRides(nextDaySec), 1, "day rollover recomputes DR.TonightRides")
+
+	-- 5. DR.TonightRides passes since = today * 86400 so pre-today entries do not allocate parts tables on cache miss
+	clearLog(d)
+	for i = 1, 500 do
+		seedRide(d, dayStart - i, 5000, "Old" .. i)
+	end
+	seedRide(d, dayStart + 10, 5000, "OnlyToday")
+	d.W.Fire("DRIVE_LOG")
+	collectgarbage("collect")
+	collectgarbage("stop")
+	local memStreakBefore = collectgarbage("count")
+	DR.Streak(nowSec) -- scans all 500 pre-today entries with since = 0
+	local memFull = collectgarbage("count") - memStreakBefore
+	local memMissBefore = collectgarbage("count")
+	eq(DR.TonightRides(nowSec), 1, "counts only today ride among 500 pre-today rides")
+	local memMiss = collectgarbage("count") - memMissBefore
+	collectgarbage("restart")
+	ok(memMiss * 3 < memFull, "DR.TonightRides cache miss skips pre-today parts allocations (" .. string.format("%.1f vs %.1f KB", memMiss, memFull) .. ")")
+
+	T.clean(w)
+end)

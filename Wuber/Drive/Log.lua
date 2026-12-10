@@ -870,10 +870,17 @@ end
 -- (2.6.3, 263-D12) Consecutive server days with at least one paid fare (copper > 0).
 -- Returns streakDays, hasToday (true when today has a paid fare; false when the streak
 -- ended yesterday and one fare today keeps it; 0, false when yesterday was missed).
+local streakCache
 function DR.Streak(atSec)
 	local l = log()
 	if not l then return 0, false end
 	local today = serverDayNum(atSec)
+	local nr, nt = #l.rides, #l.team
+	local lr, lt = l.rides[nr], l.team[nt]
+	local c = streakCache
+	if c and c.l == l and c.today == today and c.nr == nr and c.nt == nt and c.lr == lr and c.lt == lt then
+		return c.n, c.hasToday
+	end
 	local paidDays = {}
 	local function mark(at, copper)
 		if copper > 0 then
@@ -885,26 +892,38 @@ function DR.Streak(atSec)
 	eachRide(l.team, 0, mark)
 	local hasToday = paidDays[today] == true
 	local start = hasToday and today or (today - 1)
-	if not paidDays[start] then return 0, false end
-	local n, d = 0, start
-	while paidDays[d] do
-		n = n + 1
-		d = d - 1
+	local n = 0
+	if paidDays[start] then
+		local d = start
+		while paidDays[d] do
+			n = n + 1
+			d = d - 1
+		end
 	end
+	streakCache = { l = l, today = today, nr = nr, nt = nt, lr = lr, lt = lt, n = n, hasToday = hasToday }
 	return n, hasToday
 end
 
 -- (2.6.3, 263-D12) Paid rides logged on the current server day (this account and crew).
+local tonightCache
 function DR.TonightRides(atSec)
 	local l = log()
 	if not l then return 0 end
 	local today = serverDayNum(atSec)
+	local nr, nt = #l.rides, #l.team
+	local lr, lt = l.rides[nr], l.team[nt]
+	local c = tonightCache
+	if c and c.l == l and c.today == today and c.nr == nr and c.nt == nt and c.lr == lr and c.lt == lt then
+		return c.n
+	end
 	local n = 0
+	local since = today * 86400
 	local function count(at, copper)
 		if copper > 0 and serverDayNum(at) == today then n = n + 1 end
 	end
-	eachRide(l.rides, 0, count)
-	eachRide(l.team, 0, count)
+	eachRide(l.rides, since, count)
+	eachRide(l.team, since, count)
+	tonightCache = { l = l, today = today, nr = nr, nt = nt, lr = lr, lt = lt, n = n }
 	return n
 end
 
@@ -1011,7 +1030,11 @@ end
 -- by key; two payments of one ride (a short trade, then the rest) are one ride. The ride going
 -- on now is not counted: lines from after the rider joined this queue are left out.
 local rideIndex -- [key] = { sorted times }; rebuilt after the log changes
-W.Listen("DRIVE_LOG", function() rideIndex = nil end)
+W.Listen("DRIVE_LOG", function()
+	rideIndex = nil
+	streakCache = nil
+	tonightCache = nil
+end)
 
 local function indexRides()
 	local l = log()
