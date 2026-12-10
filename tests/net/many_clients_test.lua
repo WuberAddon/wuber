@@ -294,15 +294,27 @@ test("swarm accounting: the rolling 60 s window sees a burst that crosses a minu
 	eq(r.throttled or 0, 0, "the game refused none (one a second is allowed)")
 end)
 
-test("swarm accounting: a client that crashes after the warm-up reports only the drops since the warm-up", function()
+test("swarm accounting: drops count only from the warm-up end on, for drivers that crash before it, after it, or never", function()
 	local Swarm = lib()
-	local w, A = smallWorld(Swarm)
-	local c = Swarm.addClient(w, ANA, { light = true })
-	T.settle(w)
-	c.W.net.dropped = 9
-	c.swarmDroppedBase = 4
-	Swarm.retire(A, c)
-	eq(c.swarmRec.dropped, 5, "9 dropped in all, 4 before the warm-up")
+	-- every client gets 7 drops in minute 0 (warm-up) and 3 more in minute 3 (counted); drivers stay one minute and all crash
+	local added, early, late = 0, 0, 0
+	local M, scn = Swarm.simulate({ players = 24, minutes = 6, warm = 2, seed = 5, stay = 1, driverShare = 0.25, crashShare = 1,
+		onMinute = function(s, k)
+			if k ~= 0 and k ~= 3 then return end
+			for _, c in ipairs(s.clients) do
+				if c.alive and c.W.net then
+					c.W.net.dropped = c.W.net.dropped + (k == 0 and 7 or 3)
+					if k == 3 then added = added + 3 end
+				end
+			end
+		end })
+	local warmEnd = scn.A.t0 + 2 * 60
+	for _, r in ipairs(scn.A.recs) do
+		if r.diedAt and r.diedAt < warmEnd then early = early + 1 end
+		if r.diedAt and r.diedAt >= warmEnd then late = late + 1 end
+	end
+	ok(early > 0 and late > 0, "crashes on both sides of the warm-up end: " .. early .. " before, " .. late .. " after")
+	eq(M.dropped, added, "only the 3 added after the warm-up per client are counted")
 end)
 
 test("swarm scenario: the realm is an option: on the founders' realm the offline founders' names bounce, on another realm nobody asks them", function()

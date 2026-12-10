@@ -463,7 +463,9 @@ function Swarm.retire(A, c)
 	if r and not r.diedAt then
 		r.diedAt = A.w.time
 		local W = c.W
-		r.dropped = (W and W.net and W.net.dropped or 0) - (c.swarmDroppedBase or 0)
+		-- drops count from the warm-up end on: a client that goes before it adds none
+		if A.warmEnd and A.w.time < A.warmEnd then r.dropped = 0
+		else r.dropped = (W and W.net and W.net.dropped or 0) - (c.swarmDroppedBase or 0) end
 		r.throttled = c.throttled or 0
 	end
 end
@@ -606,6 +608,7 @@ function Swarm.scenario(opts)
 	local A = Swarm.account(w, { keepLog = p.keepLog })
 	local rng = newRng(p.seed)
 	local t0 = A.t0
+	A.warmEnd = t0 + p.warm * 60
 	local scn = { p = p, w = w, A = A, rng = rng, clients = {}, open = {}, lookers = {}, pending = {}, goodChecks = {}, everDriver = {},
 		pairsDone = {}, goods = {}, queueSamples = {}, nextIndex = 0, newDrivers = 0, driverList = {}, riderList = {}, places = {}, crashed = 0 }
 
