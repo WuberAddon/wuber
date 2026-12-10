@@ -369,17 +369,27 @@ end
 ---------------------------------------------------------------------------
 
 -- open/close: the bag sounds; found: the ready check; alert (the summon is up): the raid
--- warning; click: a button; coin/tip/fare1..fare8: driver fare chime and rising run ladder.
+-- warning; click: a button; coin/tip/fare1..fare8: driver fare chime and rising run ladder;
+-- lead: new chat request chime (falls back to ping if the client refuses it).
 W.SOUND = {
 	open = 850, close = 851, ping = 3175, found = 8960, alert = 8959, click = 856,
-	coin = 120, tip = 888,
+	coin = 120, tip = 888, lead = 278769,
 	fare1 = 856, fare2 = 841, fare3 = 850, fare4 = 851, fare5 = 3175, fare6 = 5274, fare7 = 8960, fare8 = 8959,
 }
+
+local function playOne(id, master)
+	if master then return pcall(PlaySound, id, "Master") end
+	return pcall(PlaySound, id)
+end
 
 function W.Sound(which)
 	if not (W.db and W.db.sound and PlaySound) then return end
 	local id = W.SOUND[which] or which
-	pcall(PlaySound, id)
+	local master = W.db.soundMaster == true
+	local ok, willPlay = playOne(id, master)
+	if which == "lead" and (not ok or not willPlay) then
+		playOne(W.SOUND.ping, master)
+	end
 end
 
 ---------------------------------------------------------------------------

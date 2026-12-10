@@ -96,6 +96,7 @@ WuberLabBarSteps = {
 		-- [17a]
 		{ k = "s", n = 53, t = "Needs a Warlock, two clickers and a rider far away. Summon the rider once, with both clickers clicking the portal at almost the same moment. Then open Earnings and look at Crew: the Warlock has 1 cast and EACH clicker has 1 click. With only three characters, skip this step and say so." },
 		-- [17b]
+		{ k = "s", n = 66, t = "In the game's own sound options untick Sound Effects (leave Master on). Open Game facts and press \"Lead sound\". Say if you heard a sound. Tick Sound Effects again afterwards." },
 		-- [17c]
 		-- [17d]
 		-- [17e]
