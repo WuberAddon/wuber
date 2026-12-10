@@ -456,16 +456,21 @@ test("14c: 6-lead cap — forwarded unclear never evicts own leads or clear requ
 	T.clean(w)
 end)
 
-test("14c: clock — repeated forwarded line updates quote, not age; rider row keeps own text", function()
+test("14c: clock — repeated forwarded line keeps age inside DR.LEAD_AGAIN and refreshes after; rider row keeps own text", function()
 	local w, leader, clicker, LDR = openOwnCrew()
 	LDR.Heard(clicker.W.myKey, "Repeat Guy", "l", "first unclear line")
 	local c = LDR.customers[key("Repeat Guy")]
 	ok(c ~= nil, "lead created")
 	local firstAt = c.at
-	w:advance(30)
+	w:advance(10)
+	LDR.Heard(clicker.W.myKey, "Repeat Guy", "l", "mid unclear line")
+	eq(c.msg, "mid unclear line", "quote updated inside DR.LEAD_AGAIN")
+	eq(c.at, firstAt, "age/at not reset inside DR.LEAD_AGAIN")
+	w:advance(20)
+	local t30 = leader.env.GetTime()
 	LDR.Heard(clicker.W.myKey, "Repeat Guy", "l", "second unclear line")
 	eq(c.msg, "second unclear line", "quote updated")
-	eq(c.at, firstAt, "age/at not reset")
+	eq(c.at, t30, "age/at refreshed after DR.LEAD_AGAIN")
 
 	-- Existing rider (not a lead): keeps own text, sets heardVia
 	local r = LDR.Request("Active Rider", "whisper", "summon Orgrimmar")
@@ -488,8 +493,8 @@ test("14c: Reply button (14b) becomes live again after HRD once 10s have passed"
 	w:advance(1)
 	eq(#w:whispersTo("Again Rider"), 1, "first whisper sent")
 
-	-- 2 minutes later, still grey (already whispered this hour)
-	w:advance(120)
+	-- Before lead expires (and > 10s after first whisper), still grey (already whispered this hour)
+	w:advance(LDR.LEAD_TTL - 15)
 	local c = LDR.customers[key("Again Rider")]
 	ok(c ~= nil, "Again Rider lead exists")
 	local stBefore = LDR.ManualReplyState(c)
