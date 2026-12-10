@@ -221,7 +221,23 @@ end)
 
 test("net.heading.pin: combat skips read; TomTom ranks ahead of pin", function()
 	local w = T.newWorld()
-	local r = T.rider(w)
+	local arrowCb = nil
+	local r = T.rider(w, nil, {
+		prepare = function(_, c)
+			local origLoaded = c.env.C_AddOns.IsAddOnLoaded
+			c.env.C_AddOns.IsAddOnLoaded = function(name)
+				if name == "TomTom" then return true, true end
+				return origLoaded(name)
+			end
+			c.env.IsAddOnLoaded = c.env.C_AddOns.IsAddOnLoaded
+			c.env.TomTom = {
+				IsCrazyArrowEmpty = function() return false end,
+				RegisterCallback = function(_, ev, fn)
+					if ev == "ArrowTargetChanged" then arrowCb = fn end
+				end,
+			}
+		end,
+	})
 	T.settle(w)
 
 	local counts = installWriteCounters(r)
@@ -240,11 +256,9 @@ test("net.heading.pin: combat skips read; TomTom ranks ahead of pin", function()
 	eq(calls, 0, "GetUserWaypoint not called in combat")
 	r.env.InCombatLockdown = function() return false end
 
-	-- Out of combat: read once; TomTom arrow + pin both present -> TomTom first
-	r.W.Heading.Register({
-		id = "tomtom",
-		read = function() return { map = 1452, x = 0.615, y = 0.385, mark = true } end, -- Everlook
-	})
+	-- Out of combat: read once; real TomTom arrow + pin both present -> TomTom first
+	ok(type(arrowCb) == "function", "TomTom reader attached ArrowTargetChanged callback")
+	arrowCb("ArrowTargetChanged", { 1452, 0.615, 0.385 }) -- Everlook
 	local targets = r.W.Heading.Targets()
 	eq(calls, 1, "GetUserWaypoint called once out of combat")
 	eq(#targets, 2, "both TomTom and pin present")
