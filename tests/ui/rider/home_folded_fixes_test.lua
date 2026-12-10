@@ -210,10 +210,12 @@ test("05c home folded: compact Your usual keeps long place and wide localized ca
 	local w, r, s = setupFoldedHome({ usual = true, forYou = false })
 	local u = s.usual
 	ok(u and u:IsShown() and u.compact, "compact Your usual is shown")
+	ok(not u.kicker:IsTruncated(), "compact Your usual English kicker is not truncated")
 	u.kicker:SetText("Votre trajet habituel")
 	u.title:SetText("Feathermoon Stronghold")
 	u.price:SetText("125g 50s")
 	u:SetCompact(true)
+	ok(not u.kicker:IsTruncated(), "compact Your usual wide localized kicker is not truncated")
 	local Hstate = H.state
 	eq(Hstate[u.title].wrap, false, "compact u.title disables word wrap")
 	eq(Hstate[u.kicker].wrap, false, "compact u.kicker disables word wrap")

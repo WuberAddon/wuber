@@ -189,8 +189,8 @@ local function buildUsual(content)
 		Try(self.kicker, "SetWordWrap", false); Try(self.kicker, "SetMaxLines", 1); Try(self.title, "SetWordWrap", false); Try(self.title, "SetMaxLines", 1)
 		if self.compact then
 			self.kicker:SetWidth(0); T.Fit(self.kicker)
-			local kw = math.min(math.ceil(N(T.TextWidth(self.kicker)) or 70), 110)
-			self.kicker:SetWidth(kw); T.Fit(self.kicker)
+			local kw = math.ceil(N(T.TextWidth(self.kicker)) or 70)
+			if kw > 120 then kw = 120; self.kicker:SetWidth(kw); T.Fit(self.kicker) end
 			self.kicker:SetPoint("LEFT", self, "LEFT", 30, 0); self.pin:SetPoint("RIGHT", self.kicker, "LEFT", -4, 0); self.price:SetPoint("RIGHT", self, "RIGHT", -12, 0)
 			local pw = math.ceil(N(T.TextWidth(self.price)) or 40)
 			self.title:SetPoint("LEFT", self.kicker, "RIGHT", 8, 0); self.title:SetWidth(math.max(60, INNER - 58 - kw - pw)); T.Fit(self.title); self.sub:Hide()
@@ -1331,7 +1331,7 @@ local function buildHome(body)
 		elseif ud then
 			s.main:SetLabel(W.Lf("Ride again · %s · %s", W.PlaceLabel(udest), money(ud.price)))
 		end
-		local clipTop = (#list > 0 or hiddenN > 0) and (LIST_TOP + 6 + headExtra) or (LIST_TOP + 4)
+		local clipTop = (#list > 0 or hiddenN > 0) and (LIST_TOP + 6 + headExtra) or LIST_TOP
 		clip:ClearAllPoints()
 		clip:SetPoint("TOPLEFT", sheet, "TOPLEFT", 0, -clipTop)
 		clip:SetPoint("BOTTOMRIGHT", sheet, "BOTTOMRIGHT", 0, mainOn and (T.MAIN.foot + T.MAIN.h + 8) or 8)
