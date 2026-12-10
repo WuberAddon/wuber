@@ -465,6 +465,19 @@ function Mod.firstHand(d)
 	return nil
 end
 
+-- The watch's "an open driver is already at this place" (hook in Net.Favourites hasOpenAt): the same test as today's loop, but
+-- hearsay does not count (a told row is not a driver who is there).
+function Mod.hasOpenAt(wk, skipKey, cap)
+	local num = W.Num
+	for k, d in pairs(W.drivers) do
+		if k ~= skipKey and d and not d.told and d.state == "open" and not W.IsHidden(k)
+			and W.WatchKey(d.dest) == wk and (num(d.price) or 0) <= cap then
+			return true
+		end
+	end
+	return false
+end
+
 -- The time-to-live of a told row: today's clock does not drop it (the rules below do); nil for anybody else.
 function Mod.ttl(d)
 	if type(d) == "table" and d.told then return L.told[d.key] and K.TOLD_TTL or 0 end -- (a told row nobody tracks is dead)

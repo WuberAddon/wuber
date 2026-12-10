@@ -844,3 +844,60 @@ test("rings list rider: a told row is not 'a driver is listed': with only told r
 	eq(Mod.stats().fails, 1, "the silent round is a failure although a told row is listed")
 	T.clean(w)
 end)
+
+---------------------------------------------------------------------------
+-- The watch: hearsay is not "an open driver is already there"
+---------------------------------------------------------------------------
+
+test("rings list rider: a watched place with a told open row there: another driver's own D still rings the watch, once", function()
+	local w, r = handHome(61, LH)
+	dFrom(w, r, LH, 6000, "open", "Orgrimmar")
+	r.hits = 0
+	r.W.Listen("WATCH_HIT", function() r.hits = r.hits + 1 end)
+	r.W.ToggleWatch(SPOT)
+	mFrom(w, r, LH, "f", { row("Cy Told", 6000) })
+	w:advance(10)
+	ok(listed(r, "Cy Told") and listed(r, "Cy Told").told, "the open row at the watched place is told")
+	eq(r.hits, 0, "hearsay rings nothing")
+	dFrom(w, r, "Bea Real", 6000)
+	w:advance(10)
+	eq(r.hits, 1, "another driver's own D at the place: the watch rings once")
+	T.clean(w)
+end)
+
+-- Drift guard: the watch toast for a driver's own D, with one other driver held first-hand beforehand, is the same with the
+-- switch off (today's loop in Net.Favourites) and on (Net.RingRider.hasOpenAt), for each condition of that loop.
+local WATCH_CASES = {
+	{ name = "an open driver at the place within the cap", dest = SPOT, state = "open", price = 6000, hits = 0 },
+	{ name = "a busy driver at the place", dest = SPOT, state = "busy", price = 6000, hits = 1 },
+	{ name = "a paused driver at the place", dest = SPOT, state = "paused", price = 6000, hits = 1 },
+	{ name = "an open driver somewhere else", dest = "Orgrimmar", state = "open", price = 6000, hits = 1 },
+	{ name = "an open driver at the place above the cap", dest = SPOT, state = "open", price = 150000, hits = 1 },
+	{ name = "an open driver at the place, hidden", dest = SPOT, state = "open", price = 6000, hidden = true, hits = 1 },
+}
+
+local function watchScene(case, rewrite)
+	local w = T.newWorld({ seed = 62 })
+	local r = R.rider(w, TESTCHAR, { rewrite = rewrite })
+	T.settle(w)
+	r.hits = 0
+	r.W.Listen("WATCH_HIT", function() r.hits = r.hits + 1 end)
+	r.W.ToggleWatch(SPOT)
+	dFrom(w, r, "Other Driver", case.price, case.state, case.dest)
+	if case.hidden then r.W.HideDriver(r.W.Key("Other Driver"), true) end
+	w:advance(10)
+	r.hits = 0
+	dFrom(w, r, "Bea Real", 6000)
+	w:advance(10)
+	local hits = r.hits
+	T.clean(w)
+	return hits
+end
+
+test("rings list rider: the watch's 'open driver already there' is the same with the switch on as with it off, for each condition of today's loop", function()
+	for _, case in ipairs(WATCH_CASES) do
+		local off, on = watchScene(case, R.keep), watchScene(case, R.on)
+		eq(off, case.hits, "switch off, " .. case.name)
+		eq(on, off, "switch on gives today's answer, " .. case.name)
+	end
+end)
