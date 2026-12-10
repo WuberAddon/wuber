@@ -351,11 +351,11 @@ test("ui.bird.next_stop: source with no signal shows card after next ForYou rebu
 	W.ForYou()
 	ok(not (Bd.NextStopCard() and H.visible(Bd.NextStopCard())), "no active reader on ForYou rebuild: no card")
 
-	-- Register a source with no signal (watch = nil, like RestedXP / Guidelime)
+	-- Register a source with no signal (watch = nil, like Guidelime)
 	addOpenDriver(r, "mia runner", "Mia Runner", "Gadgetzan", 5000)
 	local target = nil
 	W.Heading.Register({
-		id = "rxp",
+		id = "guidelime",
 		read = function() return target end,
 	})
 	-- Initial rebuild with nil target
