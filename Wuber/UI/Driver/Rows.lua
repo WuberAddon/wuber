@@ -912,8 +912,10 @@ local function leadForms(c, what, src)
 	local place = S(c.askedFor) or S(dr("DestIn", msg))
 	if place then
 		if src then add(W.Lf("asked for %s · %s", W.PlaceLabel(place), src)) end
-		add(W.Lf("asked for %s", W.PlaceLabel(place)))
+		if not S(c.heardVia) then add(W.Lf("asked for %s", W.PlaceLabel(place))) end
 	end
+	if S(c.heardVia) and src then add(src) end
+	if place and S(c.heardVia) then add(W.Lf("asked for %s", W.PlaceLabel(place))) end
 	add(SHORT_SRC[c.source or ""] or W.L["asked for a summon"])
 	return forms
 end
@@ -1003,7 +1005,8 @@ function D.PaintRow(r, c, t)
 	local name = short(c.name)
 	r.name:SetText(name)
 	r.name:SetTextColor(T.RGB(colour == "off" and "muted" or "white"))
-	local src = SOURCE_TEXT[c.source or ""]
+	local via = c.state == "lead" and S(c.heardVia) or nil
+	local src = via and W.Lf("heard by %s", short(S(dr("WhoIs", via)) or via)) or SOURCE_TEXT[c.source or ""]
 	local forms = c.state == "lead" and leadForms(c, what, src) or SUMMON.forms[what] or { what } -- (2.4) the summon's forms
 	r.what:SetText(" · " .. forms[1])
 	roomRight(r)
