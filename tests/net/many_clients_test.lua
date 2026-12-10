@@ -75,7 +75,7 @@ test("swarm fast clock: timers keep the stock order: ties by sequence, repeats, 
 		local live = { alive = true, player = { name = "Live" } }
 		local dead = { alive = false, player = { name = "Dead" } }
 		local out = {}
-		local function note(tag) return function() out[#out + 1] = tag .. "@" .. string.format("%.4f", w.time) end end
+		local function note(tag) return function() out[#out + 1] = tag .. "=" .. string.format("%.4f", w.time) end end
 		w:after(5, note("a5"), live)
 		w:after(5, note("b5"), live) -- same instant: the first made goes first
 		w:after(0, note("min"), live) -- the minimum delay, never the same instant
@@ -86,7 +86,7 @@ test("swarm fast clock: timers keep the stock order: ties by sequence, repeats, 
 		tick.every, tick.iterations = 2, 3
 		local forever = w:after(7, note("forever"), live)
 		forever.every = 7
-		w:after(6, function() out[#out + 1] = "makes@" .. w.time w:after(1, note("child"), live) end, live)
+		w:after(6, function() out[#out + 1] = "makes=" .. w.time w:after(1, note("child"), live) end, live)
 		w:after(8, function() error("boom") end, live, "failing timer")
 		w:after(9, note("after-error"), live)
 		w:advance(10)
@@ -96,7 +96,7 @@ test("swarm fast clock: timers keep the stock order: ties by sequence, repeats, 
 		return table.concat(out, ",") .. " | " .. table.concat(errs, ";") .. " | time " .. w.time .. " frames " .. tostring(w.drawn)
 	end
 	local stock, fast = play(false), play(true)
-	ok(stock:find("tick@1002.0000,tick@1004.0000,a5@1005.0000,b5@1005.0000", 1, true) and stock:find("forever@1014.0000", 1, true)
+	ok(stock:find("tick=1002.0000,tick=1004.0000,a5=1005.0000,b5=1005.0000", 1, true) and stock:find("forever=1014.0000", 1, true)
 		and not stock:find("gone4", 1, true) and not stock:find("dead3", 1, true), "the stock run did what the test expects: " .. stock)
 	eq(fast, stock, "same order, same errors, same clock")
 end)
@@ -318,4 +318,23 @@ test("swarm scenario: the extension points: rings switch, scripted actors, per-c
 	end
 	local _, scn2 = Swarm.simulate({ players = 6, minutes = 1, warm = 0, seed = 3, oldShare = 1, oldDir = H.ADDONS.Wuber })
 	eq(scn2.clients[1].addonDirs.Wuber, H.ADDONS.Wuber, "old clients load the addon from the old folder")
+end)
+
+test("swarm tool: --help prints the options and it refuses to write a result file inside the repository except tests/out", function()
+	local lua = (arg and arg[-1]) or "lua5.1"
+	local tool = T.dir .. "/../tools/swarm.lua"
+	local function run(args)
+		local cmd = '"' .. lua .. '" "' .. tool .. '" ' .. args .. " 2>&1"
+		if package.config:sub(1, 1) == "\\" then cmd = '"' .. cmd .. '"' end -- (cmd.exe drops the outer quotes of a line that starts with one)
+		local p = io.popen(cmd)
+		local out = p:read("*a")
+		p:close()
+		return out
+	end
+	local help = run("--help")
+	ok(help:find("--players N", 1, true), "--help lists the options: " .. help:sub(1, 200))
+	local refused = run("--players 4 --minutes 1 --json " .. T.dir .. "/../tools/swarm-result.jsonl")
+	ok(refused:find("refusing to write", 1, true), "a result file in tools/ is refused: " .. refused)
+	ok(not T.H.exists(T.dir .. "/../tools/swarm-result.jsonl"), "and not written")
+	ok(run("--bogus"):find("unknown option", 1, true), "an unknown option is refused")
 end)

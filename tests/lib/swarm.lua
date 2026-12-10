@@ -457,7 +457,7 @@ function Swarm.assertClean(w)
 end
 
 ---------------------------------------------------------------------------
--- Scenario engine (5013 section 4.1, "model C")
+-- Scenario engine (the design note's "model C")
 ---------------------------------------------------------------------------
 -- Swarm.simulate(o) builds a world of o.players simulated players (each one the real network code), plays o.minutes of
 -- game time and returns the metrics table (Swarm.metrics) and the scenario object. Same options, same seed, same code:
@@ -471,7 +471,7 @@ end
 --   riders    o.riderShare (default 10%) are looking: window open for about o.look minutes (default 3), wanting one place;
 --             then the window closes and another closed player starts looking.
 --   closed    everybody else: the addon runs with the window closed (they still take part in today's whisper rounds).
---   founder   o.founder: one more client, "Anita Lift" (a creator), open all run at the busiest place. o.famous of all
+--   founder   o.founder: one more client, a creator character, open all run at the busiest place. o.famous of all
 --             players hold her name in their saved list.
 --   saved lists: a share o.seenShare (default 1/3) of the open drivers, at most o.seenMax (39), is in each player's
 --             W.db.seenDrivers, and each newly open driver is added to that share of the players.
@@ -861,7 +861,7 @@ end
 function Swarm.simulate(opts) return Swarm.scenario(opts).run() end
 
 ---------------------------------------------------------------------------
--- Metrics (5013 section 4.1, "What is measured")
+-- Metrics (the design note's "What is measured")
 ---------------------------------------------------------------------------
 -- Swarm.metrics(scn) returns a plain table:
 --   pairs            pairs of a newly open driver (opened after the warm-up) and a rider looking for her place at that moment
