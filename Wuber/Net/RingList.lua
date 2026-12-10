@@ -40,6 +40,8 @@ local K = {
 	FIRST_MESSAGES = 2,
 	SUB_KEEP = 150,       -- a subscription ends this long after the last renewal
 	SECOND_GAP = 60,      -- one second opinion per sender in this time
+	LIST_GAP = 10,        -- a list, renewal or second opinion answers one sender once in this time (a nearer question only refreshes)
+	PENDING_RETRY = 30,   -- a push offer that may have been dropped is staged again after this long
 	ASKED_KEEP = 150,     -- an M answering my own question is taken this long after I asked
 	PROV_CHECK_AFTER = 45, -- a pulled (provisional) row is checked by me once it is this old
 	PROV_MAX = 60,        -- provisional rows held
@@ -278,6 +280,7 @@ local S = {
 	last = nil,            -- key -> { name, state, price, place }: my ring's rows as last seen (kept only while somebody is subscribed)
 	asked = {},            -- key -> { what, at }: a question of mine that an M may answer
 	second = {},           -- key -> when I last gave her a second opinion
+	gap = {},              -- key -> when I last answered her list, renewal or second opinion question
 	prov = {}, nProv = 0,  -- key -> { key, name, place, state (letter), price, age, at, from, checked }: pulled rows, not first-hand
 	n = 0,                 -- the order owed rows were noted in
 	stats = { f = 0, c = 0, s = 0, d = 0, rows = 0, malformed = 0, ignored = 0, pulled = 0, errors = 0 },
@@ -305,10 +308,17 @@ local function hasBooked(key)
 	return false
 end
 
+local function trustCall(name, ...)
+	local tr = W.Mod("Net.RingTrust")
+	if tr and type(tr[name]) == "function" then return tr[name](...) end
+	return nil
+end
+
 local function malformed(key)
 	S.stats.malformed = S.stats.malformed + 1
 	local g = W.Mod("Net.RingGuard")
 	if g and type(g.malformed) == "function" then g.malformed(key, "M") end
+	trustCall("malformed", key)
 end
 
 -- Stages one whisper through the budget (key gets a suffix so a list never replaces the ring upkeep's own message to the
@@ -444,6 +454,11 @@ local function filterFor(p)
 	return nil
 end
 
+-- f3 of a list: my ring's place when it has one; the place asked (or empty) for an "everybody" ring.
+local function wirePlace(p)
+	return rings().place() or p
+end
+
 local function dropSub(key)
 	if S.subs[key] then
 		S.subs[key] = nil
@@ -464,6 +479,13 @@ local function lighthouse(addr, name, key, q, t)
 	if hasBooked(key) then dropSub(key) return end
 	local filter = filterFor(q.place)
 	local sub = S.subs[key]
+	local gapAt = S.gap[key]
+	if gapAt and t - gapAt < K.LIST_GAP then
+		-- asked again too soon: the question only refreshes her subscription and her codes
+		if sub and filter == sub.place then sub.at, sub.codes, sub.pending = t, q.codes, false end
+		return
+	end
+	S.gap[key] = t
 	if filter == nil then
 		-- another place than my ring: drivers I heard first-hand there, if any (no subscription)
 		dropSub(key)
@@ -485,21 +507,22 @@ local function lighthouse(addr, name, key, q, t)
 	for k, r in pairs(sub.owed) do
 		if r.state ~= "g" then sub.owed[k] = nil end -- what she lacks goes in this answer
 	end
-	sub.name, sub.addr, sub.place, sub.codes, sub.at = name, addr, filter, q.codes, t
+	sub.name, sub.addr, sub.place, sub.codes, sub.at, sub.pending = name, addr, filter, q.codes, t, false
 	local rows = sortRows(ringRows(filter, key))
 	for _, r in ipairs(heldRows(filter, key, true)) do
 		if r.mark == 0 then rows[#rows + 1] = r end
 	end
 	rows = cap(lacking(rows, q.codes), K.FIRST_ROWS)
 	if #rows > 0 then
-		offerRows("answer", key, addr, first and "f" or "c", filter, rows, K.FIRST_MESSAGES)
+		offerRows("answer", key, addr, first and "f" or "c", wirePlace(filter), rows, K.FIRST_MESSAGES)
 	end
 end
 
 local function secondOpinion(addr, key, q, t)
 	local at = S.second[key]
 	if at and t - at < K.SECOND_GAP then return end
-	S.second[key] = t
+	if S.gap[key] and t - S.gap[key] < K.LIST_GAP then return end
+	S.second[key], S.gap[key] = t, t
 	local mine = heldRows(q.place, key, true)
 	local have = {}
 	for _, r in ipairs(mine) do have[rowCode(r)] = true end
@@ -573,7 +596,7 @@ local function pushOwed(sub)
 	for _, r in pairs(sub.owed) do
 		if r.state ~= "g" then onlyGone = false end
 	end
-	sub.pending = true
+	sub.pending, sub.pendingAt = true, now()
 	local ok = stage(onlyGone and "close" or "push", sub.key, ":m", sub.addr, "M", function()
 		sub.pending = false
 		if S.subs[sub.key] ~= sub or not Mod.on() or not openDriver() or hasBooked(sub.key) then return nil end
@@ -582,7 +605,7 @@ local function pushOwed(sub)
 			list[#list + 1] = { name = r.name, key = r.key, state = r.state, price = r.price, age = ageOf(t, r.at), mark = 1, n = r.n }
 		end
 		table.sort(list, function(a, b) return a.n < b.n end)
-		local fields, took, used = Mod.buildM("c", sub.place, list)
+		local fields, took, used = Mod.buildM("c", wirePlace(sub.place), list)
 		for i = 1, used do sub.owed[list[i].key] = nil end
 		if not fields or took == 0 then return nil end
 		S.stats.c = S.stats.c + 1
@@ -596,12 +619,6 @@ end
 -- The driver-to-driver pull (what I do with the rows another driver gave me)
 ---------------------------------------------------------------------------
 
-local function trustCall(name, ...)
-	local tr = W.Mod("Net.RingTrust")
-	if tr and type(tr[name]) == "function" then return tr[name](...) end
-	return nil
-end
-
 local function dropProv(key)
 	if S.prov[key] then
 		S.prov[key] = nil
@@ -610,21 +627,33 @@ local function dropProv(key)
 end
 
 local function addProv(from, r, place, t)
+	local function countFor(who)
+		local n = 0
+		for _, o in pairs(S.prov) do
+			local also = false
+			for _, k in ipairs(o.also) do
+				if k == who then also = true end
+			end
+			if o.from == who or also then n = n + 1 end
+		end
+		return n
+	end
 	local p = S.prov[r.key]
 	if p then
-		p.state, p.price, p.age = r.state, r.price, r.age
+		-- the first informant's word stays; a later one is only recorded (at most 3), and the row counts for her too
+		local seen = p.from == from
+		for _, k in ipairs(p.also) do
+			if k == from then seen = true end
+		end
+		if not seen and #p.also < 3 and countFor(from) < K.PROV_PER_SENDER then p.also[#p.also + 1] = from end
 		return
 	end
 	if S.nProv >= K.PROV_MAX or hidden(r.key) then return end
 	local off = B().fb.offlineUntil[r.key]
 	if off and t < off then return end
-	local mine = 0
-	for _, o in pairs(S.prov) do
-		if o.from == from then mine = mine + 1 end
-	end
-	if mine >= K.PROV_PER_SENDER then return end
+	if countFor(from) >= K.PROV_PER_SENDER then return end
 	if trustCall("provisional", from, r) == false then return end
-	S.prov[r.key] = { key = r.key, name = r.name, place = place or "", state = r.state, price = r.price, age = r.age, at = t, from = from, checked = false }
+	S.prov[r.key] = { key = r.key, name = r.name, place = place or "", state = r.state, price = r.price, age = r.age, at = t, from = from, also = {}, checked = false }
 	S.nProv = S.nProv + 1
 	S.stats.pulled = S.stats.pulled + 1
 end
@@ -695,6 +724,10 @@ end
 -- asked by a plain Q of my own. True when the slot was used.
 function Mod.provSlot(t)
 	if not Mod.on() or S.nProv == 0 or not openDriver() then return false end
+	if S.provSkip then
+		S.provSkip = false -- the slot after a provisional check is a member's
+		return false
+	end
 	t = t or now()
 	local b = B()
 	local fb, NETK = b.fb, b.NETK
@@ -709,7 +742,7 @@ function Mod.provSlot(t)
 	if not best then return false end
 	local D = W.Mod("Net.Discovery")
 	if D.capLeft(fb.qSent, t, NETK.Q_CAP, 70) <= 0 then return false end
-	best.checked = true
+	best.checked, S.provSkip = true, true
 	fb.qAt[best.key], fb.qAddr[best.key] = t, best.name
 	fb.qSent[#fb.qSent + 1] = t
 	stage("check", best.key, "", best.name, "Q", function() return rings().qArgs() end)
@@ -735,6 +768,7 @@ local function step()
 	if S.nSubs > 0 then
 		detect(t)
 		for _, sub in pairs(S.subs) do
+			if sub.pending and t - (sub.pendingAt or t) >= K.PENDING_RETRY then sub.pending = false end
 			if not sub.pending and next(sub.owed) then pushOwed(sub) end
 		end
 	end
@@ -743,6 +777,9 @@ local function step()
 	end
 	for key, at in pairs(S.second) do
 		if t - at > K.SECOND_GAP then S.second[key] = nil end
+	end
+	for key, at in pairs(S.gap) do
+		if t - at >= K.LIST_GAP then S.gap[key] = nil end
 	end
 	if S.nProv > 0 then
 		local fb = B().fb
@@ -785,7 +822,7 @@ function Mod.provisional()
 	local out = {}
 	for _, p in pairs(S.prov) do
 		out[#out + 1] = { key = p.key, name = p.name, place = p.place, state = p.state, price = p.price, age = p.age, at = p.at,
-			from = p.from, checked = p.checked }
+			from = p.from, also = { unpack(p.also) }, checked = p.checked }
 	end
 	table.sort(out, function(a, b)
 		if a.at ~= b.at then return a.at < b.at end
