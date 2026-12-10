@@ -1428,6 +1428,7 @@ local function buildHome(body)
 				end
 			end
 			local plain = up ~= nil
+			local plainTop = s.emptyUnder and 15 or 19
 			local mapHintOn = s.hintOn == true and bplace == nil and not own
 			local bb = e.bounty
 			bb.place = bplace
@@ -1457,7 +1458,7 @@ local function buildHome(body)
 			elseif plain then
 				-- the "Your usual" line holds the foot: the block starts a little higher, so the sub can
 				-- wrap to two lines and "Why can't I see anyone?" still stops above that line
-				e.title:SetPoint("TOP", e, "TOP", 0, -15) -- (D2 P1) 12 under the heading (its frame reaches 2 into the clip)
+				e.title:SetPoint("TOP", e, "TOP", 0, -plainTop) -- (D2 P1) 12 under the heading (its frame reaches into the clip)
 				if e.pulse.running then e.pulse:Stop() end
 			else
 				e.title:SetPoint("TOP", e.disc, "BOTTOM", 0, -16)
@@ -1571,7 +1572,7 @@ local function buildHome(body)
 				-- the card goes under the stack instead, at the end of the page, and the stack keeps the whole view, so
 				-- the bounty and Ping drivers stay where they always stand
 				local belowGF = false
-				if s.gfPushed and need(15) > room then
+				if s.gfPushed and need(plainTop) > room then
 					belowGF = true
 					-- (#317, run 5) your bounty's card stays on top: the stack still starts under it (only the Group
 					-- Finder card moves). It used to start at the list's top, under the card, on the folded window.
@@ -1579,20 +1580,21 @@ local function buildHome(body)
 					off = s.preGfUnder and ((N(s.preGfTop) or UI.LIST_PAD) - UI.LIST_PAD + 4) or 0
 					avail = clipH - off
 					room = avail - (T.MAIN.foot - 8) - T.MAIN.h - 12
+					plainTop = s.preGfUnder and 15 or 19
 				end
-				local top = plain and 15 or (24 + 56 + 16)
+				local top = plain and plainTop or (24 + 56 + 16)
 				local function dropDisc()
-					top = 15
+					top = plainTop
 					e.disc:Hide()
 					e.title:ClearAllPoints()
-					e.title:SetPoint("TOP", e, "TOP", 0, -15)
+					e.title:SetPoint("TOP", e, "TOP", 0, -plainTop)
 					if e.pulse.running then e.pulse:Stop() end
 				end
 				local hint = false
 				if mapHintOn then
 					if need(top, true) <= room then
 						hint = true
-					elseif not plain and need(15, true) <= room then
+					elseif not plain and need(plainTop, true) <= room then
 						dropDisc()
 						hint = true
 					end
