@@ -190,7 +190,7 @@ function pump()
 		end
 	end)
 	S.pumping = false
-	if not ok then W.Error("RingBudget", err) end
+	if not ok then S.lastError = err end -- (kept, never shown)
 end
 
 -- Stages ONE whisper for a target. class: "answer" (to somebody's first question), "check" (the ring check), "push" (a
