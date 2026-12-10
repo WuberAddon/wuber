@@ -165,7 +165,7 @@ return function(T)
 	function R.firstDiff(a, b)
 		for i = 1, math.max(#a, #b) do
 			if a[i] ~= b[i] then
-				return ("line %d of %d / %d:\n  A: %s\n  B: %s"):format(i, #a, #b, tostring(a[i]), tostring(b[i]))
+				return ("line %d of %d / %d\n  A: %s\n  B: %s"):format(i, #a, #b, tostring(a[i]), tostring(b[i]))
 			end
 		end
 		return ""
