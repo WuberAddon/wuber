@@ -309,16 +309,11 @@ test("ui.bird.next_stop: since nil gives no card (chip still there); since 16s a
 
 	-- since 16 seconds ago: no card
 	local w2, r2, W2, Bd2, state2, calls2 = setupPolestar()
-	-- Open window first so pin is not read before pinFire
+	-- Open window first so the pin signal does not show the card immediately
 	W2.UI.Toggle(true)
-	local pinFire
-	W2.Heading.Register({
-		id = "pin",
-		read = function() return { map = 1434, x = 0.270, y = 0.770, far = true, mark = true } end,
-		watch = function(f) pinFire = f end,
-	})
 	addOpenDriver(r2, "bob runner", "Bob Runner", "Booty Bay", 5000)
-	pinFire()
+	w2:advance(2.1)
+	r2:setUserWaypoint(1434, 0.270, 0.770)
 	w2:advance(0.1)
 	local tlist = W2.Heading.Targets()
 	ok(tlist[1] and type(tlist[1].since) == "number", "pin since stamped")

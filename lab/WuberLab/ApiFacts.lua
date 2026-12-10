@@ -598,7 +598,7 @@ local CHECKS = {
 		end,
 	},
 
-	-- world.lua (60)
+	-- world.lua (61)
 	{
 		id = "tooltip_addline: hover a nameplate/unit and check tooltip line appears",
 		title = "GameTooltip:AddLine",
@@ -857,6 +857,26 @@ local CHECKS = {
 		id = "worldmap_open: click 'Show on map' for a driver out of combat",
 		title = "C_Map.OpenWorldMap",
 		run = function() return fnPresence("C_Map.OpenWorldMap", tfn("C_Map", "OpenWorldMap")) end,
+	},
+	{
+		id = "mappin: put a pin on a zone map and verify C_Map.GetUserWaypoint returns uiMapID and position.x/y",
+		title = "C_Map.GetUserWaypoint",
+		run = function()
+			local r, err = ask(tfn("C_Map", "GetUserWaypoint"))
+			if not r then return "C_Map.GetUserWaypoint=" .. err, { value = err } end
+			local v = r[1]
+			if type(v) == "table" and not secret(v) then
+				local mapS = shape(v.uiMapID)
+				local pos = v.position
+				local posS = (type(pos) == "table" and not secret(pos))
+					and (shape(pos.x) .. "," .. shape(pos.y))
+					or shape(pos)
+				local s = ("table(uiMapID=%s,pos=%s)"):format(mapS, posS)
+				return "C_Map.GetUserWaypoint=" .. s, { value = s, uiMapID = mapS, pos = posS }
+			end
+			local s = shape(v)
+			return "C_Map.GetUserWaypoint=" .. s, { value = s }
+		end,
 	},
 	{
 		id = "taxi_nodes_map: open flight map and check C_TaxiMap.GetTaxiNodesForMap",
