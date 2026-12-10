@@ -1269,10 +1269,14 @@ local function watch(b)
 	end
 	local t = now()
 	if why == state.watchWhy and state.watchAt and t - state.watchAt < 2 then return end
-	state.watchAt, state.watchWhy, state.watchSeen = t, why, nil
+	local bl, bb = N(b:GetLeft()), N(b:GetBottom())
+	state.watchSeen = nil
 	if why == "faded" then b:SetAlpha(1) end
 	state.sig = nil
 	B.Place()
+	if why ~= "console" or N(b:GetLeft()) ~= bl or N(b:GetBottom()) ~= bb then
+		state.watchAt, state.watchWhy = t, why
+	end
 end
 
 ---------------------------------------------------------------------------

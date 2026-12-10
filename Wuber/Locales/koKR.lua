@@ -3500,6 +3500,9 @@ L["Invite to Wuber: whispers to customers are off."] = "Wuber에 초대: 고객�
 L["Invite to Wuber: your whisper text is empty."] = "Wuber에 초대: 귓속말 문구가 비어 있습니다."
 
 -- UI/Driver/Mini.lua
+-- L["Whisper back: on"] = "Whisper back: on"
+-- L["Whisper back: off"] = "Whisper back: off"
+-- L["Click to switch."] = "Click to switch."
 L["Hide them"] = "이 사람 숨기기"
 L["A Warlock asks you to help with their summons. Yes or No thanks: nothing changes without your tap."] = "흑마법사가 소환을 도와 달라고 요청합니다. 예 또는 괜찮아요: 내가 누르지 않으면 아무것도 바뀌지 않습니다."
 L["Crew offer"] = "크루 제안"

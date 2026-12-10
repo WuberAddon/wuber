@@ -129,6 +129,7 @@ G.rider3 = {
 	{ id = "Tell the guild <Button> @Moments.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 	{ id = "My advert line <Button> @Build.lua", action = "click", on = "first_fare_card", expect = "changed" },
 	{ id = "Crew <Button> @Draw.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
+	{ id = "Whisper back: on <Button> @Mini.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 	-- (2.6.3 03b) Simple Home "Where to?" tiles + Summon me
 	{ id = "Orgrimmar <Button> @Home.lua", action = "click", on = "where_to_empty", expect = "same", why = "Orgrimmar is already the selected tile on where_to_empty, so clicking it keeps the same selection" },
 	{ id = "Undercity <Button> @Home.lua", action = "click", on = "where_to_empty", expect = "same", why = "selects the grey tile without changing its text; selection is checked in where_to_test.lua" },
@@ -195,6 +196,8 @@ G.rider4 = {
 	{ id = "{caster} <Button> @Messages.lua", action = "click", on = "tip_chip", expect = "changed" },
 	{ id = "Reset to default <Button> @Messages.lua", action = "click", on = "tip_chip", expect = "changed" },
 	{ id = "Save <Button> @Messages.lua", action = "click", on = "tip_chip", expect = "changed" },
+	{ id = "Whisper back: on <Button> @Mini.lua", action = "click", on = "rank_own", expect = "changed" },
+	{ id = "Whisper back: off <Button> @Mini.lua", action = "click", on = "tip_edge", expect = "changed" },
 }
 G.rider5 = {
 	{ id = "[signal] <Frame> @Phone.lua", elsewhere = "rider1", why = "the same header, tab bar or minimap control on every screen: clicked on rider1's home" },
@@ -249,6 +252,7 @@ G.rider5 = {
 	{ id = "Tell me <Button> @Home.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 	{ id = "Pin a bounty <Button> @Home.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 	{ id = "Why? <Button> @Home.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
+	{ id = "Whisper back: on <Button> @Mini.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 }
 G.driver1 = {
 	{ id = "(no label) Secure.lua <Button> @Secure.lua", skip = "protected (secure) button: a click runs a secure action or macro in the game, so it is never clicked here" },
@@ -293,6 +297,8 @@ G.driver1 = {
 	{ id = "Invite my crew <Button> @Wizard.lua", action = "click", on = "wizard_find_two_clickers", expect = "changed" },
 	{ id = "Find clickers <Button> @Wizard.lua", action = "click", on = "wizard_find_two_clickers", expect = "changed" },
 	{ id = "Next <Button> @Wizard.lua", action = "click", on = "wizard_find_two_clickers", expect = "changed" },
+	{ id = "Whisper back: on <Button> @Mini.lua", action = "click", on = "console_open", expect = "changed" },
+	{ id = "Whisper back: off <Button> @Mini.lua", action = "click", on = "button_summoning", expect = "changed" },
 	{ id = "D <Button> @Rows.lua", action = "click", on = "console_lead_whispered", expect = "changed" },
 	{ id = "Options <Button> @Rows.lua", action = "click", on = "console_lead_whispered", expect = "changed" },
 	{ id = "Invite to Wuber <Button> @Rows.lua", action = "click", on = "console_lead_whispered", expect = "changed" },
@@ -380,6 +386,7 @@ G.driver3 = {
 	{ id = "Reset to default <Button> @Messages.lua", action = "click", on = "messages_edit", expect = "changed" },
 	{ id = "Save <Button> @Messages.lua", action = "click", on = "messages_edit", expect = "changed" },
 	{ id = "Saved · your crew uses it too <Button> @Toasts.lua", action = "click", on = "messages_line_greet", expect = "changed" },
+	{ id = "Whisper back: on <Button> @Mini.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 }
 G.earnings = {
 	{ id = "[signal] <Frame> @Phone.lua", elsewhere = "rider1", why = "the same header, tab bar or minimap control on every screen: clicked on rider1's home" },
@@ -658,5 +665,6 @@ G.rider6 = {
 	{ id = "Tell me <Button> @Home.lua", action = "click", on = "pay_part", expect = "changed" },
 	{ id = "Pin a bounty <Button> @Home.lua", action = "click", on = "pay_part", expect = "changed" },
 	{ id = "Why? <Button> @Home.lua", action = "click", on = "pay_part", expect = "changed" },
+	{ id = "Whisper back: on <Button> @Mini.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 }
 return E

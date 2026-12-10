@@ -83,6 +83,8 @@ WuberLabBarSteps = {
 		-- [14b]
 		-- [14c]
 		-- [14d]
+		{ k = "s", n = 145, t = "On your Warlock in Advanced mode, open: the Riders line of the Drive tab and the small window both say Whisper back: on. Click it on the small window: both say off, Settings, Driving agrees, and a Trade request for your place from a second account gets no whisper. Click again: on. Say if the small window's buttons moved off the window." },
+		{ k = "s", n = 146, t = "Needs a second account that is already in a group with someone else. Click its chat request on your list to invite it: the row says already in a group, and your next big-button click whispers it nothing. Then whisper summon from the grouped account: that one IS told it is already in a group." },
 		{ k = "h", t = "Small fixes" },
 		-- [15]
 		{ k = "s", n = 151, t = "On a Warlock, open Settings and look at Driving: there is no 'Allow Scroll of Liminal Passage hops' switch and no 'Hop fee' box." },
