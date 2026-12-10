@@ -57,7 +57,7 @@ test("console words 2: Crew page drops first 'Your crew' sentence and shows 'my 
 	ok(not intro:find("^Your crew%."), "Crew intro drops first 'Your crew.' sentence: " .. intro)
 	eq(intro, "Warlocks cast and click; others click the portal. Each says yes once.", "Crew intro starts with Warlocks cast and click")
 	ok(s.ownNote and s.ownNote:IsShown(), "'my window' caption is shown when switch is shown")
-	eq(s.ownNote.wuberText, "Share customer notes with this window. Only mark your own characters.", "caption matches tooltip")
+	eq(s.ownNote.wuberText, "Share customer notes with this window and see the chat requests it hears. Only mark your own characters.", "caption matches tooltip")
 
 	-- When BookShareOn is off, switch is hidden and caption is hidden
 	a.W.Drive.BookShareOn = function() return false end

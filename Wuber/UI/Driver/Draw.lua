@@ -1051,12 +1051,14 @@ local function drawQueue(v, y, t)
 	v.qhead:SetText(W.L["Riders"])
 	v.qhead:Show()
 	v.qcount:Show()
+	local countRoom = type(D.PlaceReplyChip) == "function" and D.PlaceReplyChip(v, c, y, PAD, SLOT_W) or 200
 	local waiting, asking = 0, 0
 	for _, x in ipairs(all) do
 		if x.state == "lead" then asking = asking + 1
 		elseif x.state ~= "paid" and x.state ~= "done" then waiting = waiting + 1 end
 	end
 	v.qcount:SetText(#all == 0 and "" or (waiting > 0 and W.Lf("%d in progress", waiting) or (asking > 0 and W.Plural(asking, "%d asking", "%d asking") or "")))
+	T.Fit(v.qcount)
 	-- (arcane fx) the hourglass of stars after the count while a rider waits for their summon (queued, invited, in the
 	-- group): a plain click-through frame, still on Light / Off / Reduce motion; made on first use
 	local queued = false
@@ -1068,12 +1070,14 @@ local function drawQueue(v, y, t)
 		if okG and glass then v.qglass = glass end
 	end
 	if v.qglass then
-		if queued then
-			local cw = N(T.Try(v.qcount, "GetStringWidth")) or 0
+		local cw = N(T.Try(v.qcount, "GetStringWidth")) or 0
+		local glassX = math.min(190, math.ceil(cw) + 6)
+		local glassFits = not v.replyChip or not v.replyChip:IsShown() or (glassX + 22 <= countRoom)
+		if queued and glassFits then
 			v.qglass:ClearAllPoints()
-			v.qglass:SetPoint("LEFT", v.qcount, "LEFT", math.min(190, math.ceil(cw) + 6), 0)
+			v.qglass:SetPoint("LEFT", v.qcount, "LEFT", glassX, 0)
 		end
-		setShown(v.qglass, queued and not D.SheetOpen())
+		setShown(v.qglass, queued and glassFits and not D.SheetOpen())
 	end
 	y = y + 24
 	local stations = D.Stations()
@@ -1091,7 +1095,8 @@ local function drawQueue(v, y, t)
 		v.coach:Hide()
 		local open = IsOpen() or helper
 		if #all > 0 and D.StayLine then D.StayLine(true, t) end
-		local stayText = (#all == 0 and not helper and not RaidMode() and D.StayLine) and D.StayLine(false, t) or nil
+		local raidUp = v.raidCard and type(v.raidCard.IsShown) == "function" and call(v.raidCard.IsShown, v.raidCard) == true
+		local stayText = (not raidUp and #all == 0 and not helper and not RaidMode() and D.StayLine) and D.StayLine(false, t) or nil
 		if stayText then
 			local tip = #all == 0 and IsOpen() and not IsPaused() and closeWords() or nil
 			return BuildMod.drawStayCard(v, y, stayText, tip)
@@ -1364,6 +1369,7 @@ end
 
 local function hideSell(v)
 	for _, f in ipairs({ v.qhead, v.qcount, v.empty, v.coach, v.crewHead, v.shards }) do f:Hide() end
+	if v.replyChip then v.replyChip:Hide() end
 	hideCards(v, 1)
 	hideNames(v)
 	if v.closeTip then v.closeTip:Hide() end
@@ -1374,6 +1380,8 @@ local function hideSell(v)
 	if v.comm then v.comm:Hide() end
 	if v.commHint then v.commHint:Hide() end
 	if v.pvp then v.pvp:Hide() end
+	if v.streakLine then v.streakLine:Hide() end
+	if v.praiseLine then v.praiseLine:Hide() end
 	if v.shiftLine then v.shiftLine:Hide() end
 	if DemandMod.hideLine then DemandMod.hideLine(v) end
 	if DemandMod.hideBusy then DemandMod.hideBusy(v) end
@@ -1753,6 +1761,26 @@ local function drawOpenHeader(v, y)
 	return y + h + (h <= 22 and 4 or 8)
 end
 
+local function drawConsoleNote(v, field, y, text, tone)
+	if not text then
+		if v[field] then v[field]:Hide() end
+		return y
+	end
+	local fs = v[field]
+	if not fs then
+		fs = T.Text(v.scroll.content, "caption", tone or "gold", "LEFT", "bold")
+		fs:SetWidth(SLOT_W)
+		T.Lines(fs, 2)
+		v[field] = fs
+	end
+	fs:SetTextColor(T.RGB(tone or "gold"))
+	fs:SetText(text)
+	fs:ClearAllPoints()
+	fs:SetPoint("TOPLEFT", v.scroll.content, "TOPLEFT", PAD + 2, -y)
+	fs:Show()
+	return y + math.max(16, math.ceil(N(fs:GetStringHeight()) or 16)) + 6
+end
+
 local function drawShiftTimer(v, y)
 	local text, tone = D.ShiftTimerText()
 	if not text then
@@ -1828,8 +1856,12 @@ local function drawConsole(v)
 	else
 		RaidMod.hideRaid(v)
 		y = drawDanger(v, y)
+		local sText, sTone = D.StreakLine()
+		y = drawConsoleNote(v, "streakLine", y, sText, sTone)
 		y = drawShiftTimer(v, y)
 		y = drawRaidCard(v, y)
+		local pText = (not D.ConsoleHasCard(v, t)) and D.PraiseLine(t) or nil
+		y = drawConsoleNote(v, "praiseLine", y, pText, "gold")
 		-- (2.3; r18) unfolded: the riders stay on the left under the buttons; the crew, today's takings
 		-- and the best hours are in the side pane
 		local wide = D.Wide("console")
@@ -1942,7 +1974,8 @@ local function drawProvider(v)
 end
 
 W.Listen("SETTINGS", function(key)
-	if (key == "advanced" or key == "groupFinder") and type(D.Refresh) == "function" then D.Refresh(true) end
+	if (key == "advanced" or key == "groupFinder") and type(D.Refresh) == "function" then D.Refresh(true)
+	elseif (key == "drive.autoReply" or key == "drive.autoInvite" or key == "drive.watchPublic" or key == "drive.whisperMode") and type(D.RefreshNow) == "function" then D.RefreshNow() end
 end)
 -- (Group Finder, B1) the driver's listing changed (a post, a removal, a search)
 W.Listen("GROUPFINDER", function()

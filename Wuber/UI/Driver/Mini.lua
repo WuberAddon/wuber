@@ -4,7 +4,7 @@
 --   chat frame and the action bars (UI.ClearOfHud, at run time). (round 31) the console shows the
 --   rows its place has room for (DR.Button.MiniRows, at run time).
 -- API: UI.CrewOffer, D.UpdateMini, UI.ShowDrive, UI.DriveSlot, UI.DriveSummary, UI.DriveWantsClick,
---   D.SyncMini, D.MiniTicking
+--   D.SyncMini, D.MiniTicking, D.ReplyChip, D.ReplyChipState, D.ReplyChipBlocked, D.PlaceReplyChip
 -- Internals: (none)
 -- Uses: UI.Driver.Screens
 -- Later: (none)
@@ -313,9 +313,146 @@ local function buildMini()
 	-- (2.3) the small fuel gauge between Pause and Close
 	if type(D.FuelGauge) == "function" then f.fuel = D.FuelGauge(f, 24, 16, "caption") end
 	if type(D.BuildOpenHeader) == "function" then f.openHeader = D.BuildOpenHeader(f, 284) end
+	f.reply = D.ReplyChip(f)
+	f.reply:Hide()
 	f:Hide()
 	st.mini = f
 	return f
+end
+
+---------------------------------------------------------------------------
+-- Whisper back one-click chip (2.6.3, step 14d)
+---------------------------------------------------------------------------
+
+local function replyBlocked()
+	local opts = DR.opts and DR.opts() or {}
+	if opts.autoReply == false then return false end
+	if opts.autoInvite ~= true or opts.watchPublic ~= true then return true end
+	if DR.ChatMode and DR.ChatMode() ~= "macro" then return true end
+	return false
+end
+
+function D.ReplyChipBlocked()
+	if D.Role and D.Role() == "helper" then return false end
+	if K.RaidMode and K.RaidMode() == true then return false end
+	return replyBlocked()
+end
+
+function D.ReplyChipState()
+	if D.Role and D.Role() == "helper" then return nil end
+	if K.RaidMode and K.RaidMode() == true then return nil end
+	local opts = DR.opts and DR.opts() or {}
+	local state = (opts.autoReply ~= false and not replyBlocked()) and "on" or "off"
+	if state == "on" and type(W.Advanced) == "function" and not W.Advanced() then return nil end
+	return state
+end
+
+local function chipTextWidth(fs, word)
+	local tw = N(T.TextWidth(fs, word)) or 0
+	local fw = type(T.FitWidth) == "function" and N(T.FitWidth(fs, word)) or 0
+	local w = math.max(tw, fw)
+	if w <= 0 then w = #word * 6 end
+	return w
+end
+
+function D.ReplyChip(parent)
+	local b = CreateFrame("Button", nil, parent)
+	b:SetSize(120, 20)
+	T.Press(b)
+	b.fill = T.PillFill(b, "glow", 20, "BACKGROUND", 0)
+	local parts = {}
+	local coords = { { 0, 0.25 }, { 0.25, 0.75 }, { 0.75, 1 } }
+	for i = 1, 3 do
+		local t = b:CreateTexture(nil, "BORDER")
+		t:SetTexture(T.MEDIA .. "pill_outline")
+		t:SetTexCoord(coords[i][1], coords[i][2], 0, 1)
+		parts[i] = t
+	end
+	parts[1]:SetPoint("TOPLEFT", b, "TOPLEFT")
+	parts[1]:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT")
+	parts[1]:SetWidth(10)
+	parts[3]:SetPoint("TOPRIGHT", b, "TOPRIGHT")
+	parts[3]:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT")
+	parts[3]:SetWidth(10)
+	parts[2]:SetPoint("TOPLEFT", parts[1], "TOPRIGHT")
+	parts[2]:SetPoint("BOTTOMRIGHT", parts[3], "BOTTOMLEFT")
+	b.edge = parts
+	b.tick = T.Icon(b, "check", 12, "ink", "ARTWORK")
+	b.tick:SetPoint("LEFT", b, "LEFT", 6, 0)
+	b.label = T.Text(b, "caption", "ink", "LEFT", "medium")
+	function b.Paint(self)
+		local state = D.ReplyChipState()
+		if not state then
+			self:Hide()
+			return false
+		end
+		if state == "on" then
+			local word = W.L["Whisper back: on"]
+			self.fill:SetColor("glow")
+			for _, p in ipairs(self.edge) do p:Hide() end
+			self.tick:SetShown(true)
+			self.label:ClearAllPoints()
+			self.label:SetPoint("LEFT", self.tick, "RIGHT", 3, 0)
+			self.label:SetText(word)
+			self.label:SetTextColor(T.RGB("ink"))
+			self:SetWidth(math.ceil(chipTextWidth(self.label, word)) + 26)
+		else
+			local word = W.L["Whisper back: off"]
+			local r, g, bl = T.RGB("muted")
+			self.fill:SetColor({ r, g, bl, 0.1 })
+			for _, p in ipairs(self.edge) do
+				p:SetShown(true)
+				p:SetVertexColor(r, g, bl, 0.9)
+			end
+			self.tick:Hide()
+			self.label:ClearAllPoints()
+			self.label:SetPoint("LEFT", self, "LEFT", 8, 0)
+			self.label:SetText(word)
+			self.label:SetTextColor(T.RGB("muted"))
+			self:SetWidth(math.ceil(chipTextWidth(self.label, word)) + 16)
+		end
+		return true
+	end
+	safeScript(b, "OnClick", function()
+		if D.ReplyChipBlocked() then
+			if UI.Show then UI.Show("settings") end
+			if UI.OpenSettings then UI.OpenSettings("drive") end
+			return
+		end
+		local opts = DR.opts and DR.opts() or {}
+		local nextOn = opts.autoReply == false
+		if type(DR.SetOpt) == "function" then DR.SetOpt("autoReply", nextOn) else opts.autoReply = nextOn end
+		if W.Fire then W.Fire("SETTINGS", "drive.autoReply") end
+		if type(D.RefreshNow) == "function" then D.RefreshNow() end
+		if mini then
+			mini.dirty = true
+			if mini:IsShown() then W.Safe("drive mini", D.UpdateMini) end
+		end
+	end)
+	T.Tip(b, W.L["Whisper back to public requests"], W.L["Whispers once to a clear public request for your place. Once an hour per person; never in combat, a raid, an instance or a ride."] .. "\n" .. W.L["Click to switch."])
+	b:Paint()
+	return b
+end
+
+function D.PlaceReplyChip(v, c, y, pad, slotW)
+	if not v.replyChip then v.replyChip = D.ReplyChip(c) end
+	local chipW = 0
+	if v.replyChip then
+		local chipOn = v.replyChip:Paint()
+		if chipOn then
+			v.replyChip:ClearAllPoints()
+			v.replyChip:SetPoint("TOPRIGHT", c, "TOPRIGHT", -pad, -y)
+			chipW = (N(v.replyChip:GetWidth()) or 0) + 8
+		end
+		v.replyChip:SetShown(chipOn == true)
+	end
+	local headW = N(Try(v.qhead, "GetStringWidth")) or 40
+	local countRoom = math.max(20, (N(c:GetWidth()) or (slotW + 2 * pad)) - 2 * pad - headW - 6 - (chipW > 0 and (chipW - 4) or 0))
+	v.qcount:ClearAllPoints()
+	v.qcount:SetPoint("LEFT", v.qhead, "RIGHT", chipW > 0 and 6 or 8, 0)
+	v.qcount:SetWidth(math.min(200, countRoom))
+	v.qcount.wuberRoom = math.min(200, countRoom)
+	return countRoom
 end
 
 -- placed under the floating button, at its scale (by coordinates, never anchored to it);
@@ -347,7 +484,10 @@ local function placeMini(f, b)
 	f.placed = true
 	local s = be / ue
 	f:SetScale(s)
+	local oldAy = f.ay
 	f.baseW, f.ax, f.ay = math.max(240, bw), l * be / (ue * s), (bt - 4) * be / (ue * s)
+	local curH = N(f:GetHeight())
+	if oldAy and f.ay ~= oldAy and curH and f.ay and f.ay > 0 and curH > f.ay then f.dirty = true end
 	anchorMini(f)
 	return true
 end
@@ -434,7 +574,7 @@ function D.UpdateMini()
 		if math.max(pw, cw) > pauseW then
 			local need = 16 + 2 * gap + gw + pw + cw
 			if need > wdt then
-				grow = need - wdt
+				grow = need - (N(f.baseW) or 300)
 				wdt = need
 			end
 			local spare = math.floor((wdt - need) / 2)
@@ -490,7 +630,7 @@ function D.UpdateMini()
 		f.more:ClearAllPoints()
 		f.more:SetPoint("TOP", f, "TOP", 0, -y)
 		f.more:SetText(W.Lf("+%d more in Wuber's Drive tab", #list - n))
-		f.more:Show()
+		f.more:SetShown(true)
 		y = y + 16
 	else
 		f.more:Hide()
@@ -500,10 +640,33 @@ function D.UpdateMini()
 		f.run:ClearAllPoints()
 		f.run:SetPoint("TOP", f, "TOP", 0, -y)
 		f.run:SetText(W.Lf("Run of %d", run))
-		f.run:Show()
+		f.run:SetShown(true)
 		y = y + 16
 	else
 		f.run:Hide()
+	end
+	local chipState = open and D.ReplyChipState() or nil
+	local chipFits = chipState and (not room or y + 24 + FOOT <= room)
+	if f.reply then
+		if chipFits then
+			f.reply:Paint()
+			local cw = N(f.reply:GetWidth()) or 0
+			if cw + 16 > wdt then
+				grow = cw + 16 - (N(f.baseW) or 300)
+				wdt = (N(f.baseW) or 300) + grow
+				pauseW = math.floor((wdt - 16 - 2 * gap - gw) / 2)
+				closeW = pauseW
+				f.grow = grow
+				anchorMini(f)
+				for i = 1, 4 do f.rows[i]:SetWidth(wdt - 16) end
+			end
+			f.reply:ClearAllPoints()
+			f.reply:SetPoint("TOP", f, "TOP", 0, -y)
+			f.reply:SetShown(true)
+			y = y + 24
+		else
+			f.reply:Hide()
+		end
 	end
 	-- closed or stopped, Pause does nothing: hidden (not dimmed), and
 	-- the line is 8 | gauge | gap | Open (or Start) | 8
@@ -827,5 +990,20 @@ end)
 W.Listen("DRIVE", function()
 	hookButton()
 	W.Safe("drive mini", D.SyncMini)
+end)
+W.Listen("SETTINGS", function(key)
+	if key == nil or key == "advanced" or key == "drive" or key == "drive.autoReply"
+		or key == "drive.autoInvite" or key == "drive.watchPublic" or key == "drive.whisperMode" then
+		if mini then
+			mini.dirty = true
+			if mini:IsShown() then W.Safe("drive mini", D.UpdateMini) end
+		end
+	end
+end)
+W.Listen("DRIVE_MODE", function()
+	if mini then
+		mini.dirty = true
+		if mini:IsShown() then W.Safe("drive mini", D.UpdateMini) end
+	end
 end)
 W.On("PLAYER_REGEN_ENABLED", function() W.Safe("drive mini", D.SyncMini) end)

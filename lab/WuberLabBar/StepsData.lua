@@ -37,8 +37,12 @@ WuberLabBarSteps = {
 		{ k = "s", n = 49, t = "Any character, no other addon needed: open the ZONE map of a far town Wuber lists and put the game's own pin on the town (Ctrl-click), open Wuber Ride: the For you row offers that town as Next stop (after 05a). Remove the pin: the chip goes within ten seconds." },
 		-- [04g]
 		-- [04h]
+		{ k = "s", n = 56, t = "Only with RestedXP Guides running a guide whose step is in a city or town Wuber lists, in another zone and far away: open Wuber Ride: the For you row offers that place as Next stop (after 05a). On a 'fly to' step: no Next stop. Without RestedXP, skip this step." },
 		-- [04i]
 		-- [05a]
+		{ k = "s", n = 51, t = "Needs a driver open to your Hearthstone's city, and your Hearthstone on cooldown (use it once). Open Ride home: the For you row offers your home with that driver." },
+		{ k = "s", n = 52, t = "With quests in a zone a driver summons to: the For you row shows how many quests and the driver. Click its x: it is gone for today." },
+		{ k = "s", n = 53, t = "Only with Polestar and a finished quest handed in at a city or town Wuber lists: the row offers that place. Without Polestar, skip this step." },
 		-- [05b]
 		{ k = "s", n = 54, t = "Needs a driver open to your Hearthstone's city, and your Hearthstone on cooldown (use it once). Hover the Hearthstone: the tooltip names the driver." },
 		-- [05c]
@@ -54,7 +58,9 @@ WuberLabBarSteps = {
 		-- [08a]
 		{ k = "s", n = 82, t = "Open and wait ten quiet minutes: a card replaces Waiting for riders with one line about riders asking or the busy hour. The busy-hour line needs a week of your own driving, so you may not see it: the Photo tour shows it." },
 		-- [08b]
+		{ k = "s", n = 81, t = "On a driver with paid rides on more than one day: the console shows your day streak." },
 		-- [08c]
+		{ k = "s", n = 83, t = "On a driver with paid rides on more than one day: Earnings shows All time and your best shift, and the weekly card shows the week's gold." },
 		{ k = "h", t = "Part-time driving" },
 		-- [09a]
 		{ k = "s", n = 91, t = "Set the clock beside Open to 15 minutes and open with your crew: the console counts down; at the end Wuber finishes any riders waiting and closes." },
@@ -73,18 +79,35 @@ WuberLabBarSteps = {
 		-- [11b]
 		{ k = "s", n = 112, t = "On a Warlock in Simple mode, alone: open the Drive tab twice (close Wuber in between). Both times the card says what it takes and offers to find two clickers; no Closed screen whose Open says no." },
 		-- [11c]
+		{ k = "s", n = 113, t = "Settings, Riding in Simple mode: no Share drivers or Clickers board rows, but Show sellers heard in chat and Wuber Eats are still there. Turn Advanced on: the two are back, with the values you had." },
 		{ k = "h", t = "Driver tools" },
 		-- [14a]
 		{ k = "s", n = 141, t = "Needs your Warlock open in a city and a second account that is not in your group. On the second account ask in Trade for a summon to a place you do not serve, then for your own place. The served request's row on your Drive tab shows whispered and the other shows no chip; hover each: one line says why." },
 		{ k = "s", n = 142, t = "Needs your Warlock, a clicker account in your group standing in ANOTHER city, and a third account in that city. On the third account ask in Trade for a summon to your Warlock's place. Your Warlock whispers them back once and its row says whispered. Say if two whispers arrived or none." },
 		-- [14b]
+		{ k = "s", n = 143, t = "Needs your Warlock with a rider in the group (mid-ride) and a second account outside it, with /console taintLog 1 set before you start. The second account asks in Trade for your place: its row shows no whispered chip. Press Reply on that row: one whisper arrives, whispered shows and Reply turns grey. Ask again from the second account and wait ten seconds: Reply works once more. Start a fight: Reply is grey and its tooltip says why. Say if an error or a blocked-action line showed." },
 		-- [14c]
+		{ k = "s", n = 144, t = "Needs your Warlock open, your own clicker account in its group standing in ANOTHER city, and a third account in that city. On the Crew page mark each of your two windows as my window on the other. On the third account type a long unclear line in Trade, for example: anyone doing summons today? need to get to (your place) soon pls. Your Warlock's list shows that line with heard by and the clicker's name, and nobody is whispered or invited by it. Switch my window off on one side: the next line no longer arrives." },
 		-- [14d]
+		{ k = "s", n = 145, t = "On your Warlock in Advanced mode, open: the Riders line of the Drive tab and the small window both say Whisper back: on. Click it on the small window: both say off, Settings, Driving agrees, and a Trade request for your place from a second account gets no whisper. Click again: on. Say if the small window's buttons moved off the window." },
+		{ k = "s", n = 146, t = "Needs a second account that is already in a group with someone else. Click its chat request on your list to invite it: the row says already in a group, and your next big-button click whispers it nothing. Then whisper summon from the grouped account: that one IS told it is already in a group." },
 		{ k = "h", t = "Small fixes" },
 		-- [15]
 		{ k = "s", n = 151, t = "On a Warlock, open Settings and look at Driving: there is no 'Allow Scroll of Liminal Passage hops' switch and no 'Hop fee' box." },
 		-- [16]
 		{ k = "s", n = 161, t = "Helper nudge: (1) with the WuberHelper addon folder renamed: signal bars red, tip says not installed, toast appears once after a minute; (2) folder back and the Helper running, /reload: bars green, tip says working, no toast." },
+		{ k = "h", t = "Driver feedback" },
+		-- [17a]
+		{ k = "s", n = 53, t = "Needs a Warlock, two clickers and a rider far away. Summon the rider once, with both clickers clicking the portal at almost the same moment. Then open Earnings and look at Crew: the Warlock has 1 cast and EACH clicker has 1 click. With only three characters, skip this step and say so." },
+		-- [17b]
+		{ k = "s", n = 66, t = "In the game's own sound options untick Sound Effects (leave Master on). Open Game facts and press \"Lead sound\". Say if you heard a sound. Tick Sound Effects again afterwards." },
+		-- [17c]
+		-- [17d]
+		{ k = "s", n = 50, t = "Summon the second account and do not pay yet. From it whisper the Warlock: how much? The big button now offers the reminder; click it once: the second account gets your price line. Wait half a minute, type how much in party chat: the same, one click, one whisper. Nothing was whispered before you clicked." },
+		-- [17e]
+		-- [17f]
+		-- [17g]
+		-- [17h]
 		{ k = "h", t = "End" },
 		{ k = "s", n = 990, t = "Click \"End test\", then log out normally (not Alt-F4) so the game saves the Lab report." },
 		{ k = "t", t = "Then say \"done\", or \"ship it\" if everything passed. Anything wrong: take a screenshot and say which step." },

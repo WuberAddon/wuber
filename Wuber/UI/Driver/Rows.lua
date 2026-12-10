@@ -552,8 +552,9 @@ local function layRow(r)
 	end
 	local owesFlow = owes and not owesIn and r.owes or false
 	local invite = r.getapp ~= nil and r.getapp:IsShown()
+	local replyBtn = r.replyBtn ~= nil and r.replyBtn:IsShown()
 	local pass = r.pass ~= nil and r.pass:IsShown()
-	local chips = invite or r.again:IsShown() or r.station:IsShown() or (r.reply ~= nil and r.reply:IsShown()) or pass or owesFlow ~= false
+	local chips = invite or r.again:IsShown() or r.station:IsShown() or (r.reply ~= nil and r.reply:IsShown()) or replyBtn or pass or owesFlow ~= false
 	-- the chip lines first (their count is the row's height): line 1 is the row's second line
 	local line, x = 1, x0
 	local full = wdt - 8
@@ -561,7 +562,7 @@ local function layRow(r)
 	local places
 	local function flow(limit) -- limit: where the first chip line ends
 		line, x, places = 1, x0, {}
-		for _, chip in ipairs({ owesFlow, r.reply or false, r.station, r.again, r.getapp or false }) do
+		for _, chip in ipairs({ owesFlow, r.reply or false, r.replyBtn or false, r.station, r.again, r.getapp or false }) do
 			if chip and chip:IsShown() then
 				local cw = N(chip:GetWidth()) or 60
 				if x + cw > limit and (x > x0 or limit < full) then
@@ -723,6 +724,54 @@ local function paintReply(r, c)
 	if r.reply then r.reply:SetShown(on == true) end
 end
 
+-- the manual Reply pill on a chat lead's second line (made on first use, plain Button)
+local function replyPill(r)
+	local b = CreateFrame("Button", nil, r)
+	b:SetSize(56, 18)
+	b:RegisterForClicks("LeftButtonUp")
+	b.fill = T.PillFill(b, { T.RGB("glow", 0.16) }, 18, "BACKGROUND", 1)
+	b.muted = T.PillFill(b, { T.RGB("muted", 0.12) }, 18, "BACKGROUND", 1)
+	b.muted:SetShown(false)
+	b.label = T.Text(b, "caption", "glow", "CENTER", "medium")
+	b.label:SetPoint("CENTER", b, "CENTER", 0, 0)
+	T.Press(b, { fill = function(self) return self.live and self.fill or self.muted end })
+	safeScript(b, "OnClick", function()
+		if not b.live or not r.c then return end
+		if type(DR.ManualReply) == "function" then
+			DR.ManualReply(r.c)
+		end
+		D.Refresh()
+	end)
+	T.Tip(b, function() return W.L["Reply"] end, function()
+		local _, tip = dr("ManualReplyState", r.c)
+		return tip or ""
+	end)
+	return b
+end
+
+local function paintReplyBtn(r, c)
+	local state = c and dr("ManualReplyState", c) or nil
+	if state ~= "live" and state ~= "grey" then
+		if r.replyBtn then r.replyBtn:Hide() end
+		return
+	end
+	if not r.replyBtn then r.replyBtn = replyPill(r) end
+	local b, live = r.replyBtn, state == "live"
+	local text = W.L["Reply"]
+	if b.live ~= live or b.label:GetText() ~= text then
+		b.live = live
+		b.fill:SetShown(live)
+		b.muted:SetShown(not live)
+		b.label:SetText(text)
+		b.label:SetTextColor(T.RGB(live and "glow" or "muted"))
+		local width = T.TextWidth(b.label, text)
+		if width <= 0 then width = #text * 6 end
+		b:SetWidth(math.floor(width + 14))
+		T.RefreshTip(b)
+	end
+	b:Show()
+end
+
 -- the "Invite to Wuber" pill on the second line: offered (teal tint) or queued (violet,
 -- a tick, "Next click sends"); a tap toggles it. Made the first time a row offers it.
 local GETAPP_TIP = W.LWords(function() return {
@@ -832,6 +881,7 @@ function D.PaintRaidRow(r, row, t)
 	paintStation(r, nil)
 	paintPass(r, nil)
 	paintReply(r, nil)
+	paintReplyBtn(r, nil)
 	if D.PaintMarks then D.PaintMarks(r, nil) end -- round 9 (UI.Driver.Customers)
 	layRow(r)
 	-- (2.4) the game's word on the summon gives way to a shorter form where the row is too narrow (never cut)
@@ -862,8 +912,10 @@ local function leadForms(c, what, src)
 	local place = S(c.askedFor) or S(dr("DestIn", msg))
 	if place then
 		if src then add(W.Lf("asked for %s · %s", W.PlaceLabel(place), src)) end
-		add(W.Lf("asked for %s", W.PlaceLabel(place)))
+		if not S(c.heardVia) then add(W.Lf("asked for %s", W.PlaceLabel(place))) end
 	end
+	if S(c.heardVia) and src then add(src) end
+	if place and S(c.heardVia) then add(W.Lf("asked for %s", W.PlaceLabel(place))) end
 	add(SHORT_SRC[c.source or ""] or W.L["asked for a summon"])
 	return forms
 end
@@ -953,7 +1005,8 @@ function D.PaintRow(r, c, t)
 	local name = short(c.name)
 	r.name:SetText(name)
 	r.name:SetTextColor(T.RGB(colour == "off" and "muted" or "white"))
-	local src = SOURCE_TEXT[c.source or ""]
+	local via = c.state == "lead" and S(c.heardVia) or nil
+	local src = via and W.Lf("heard by %s", short(S(dr("WhoIs", via)) or via)) or SOURCE_TEXT[c.source or ""]
 	local forms = c.state == "lead" and leadForms(c, what, src) or SUMMON.forms[what] or { what } -- (2.4) the summon's forms
 	r.what:SetText(" · " .. forms[1])
 	roomRight(r)
@@ -970,6 +1023,7 @@ function D.PaintRow(r, c, t)
 	paintGetApp(r, c)
 	paintPass(r, D.Passphrase(c))
 	paintReply(r, c)
+	paintReplyBtn(r, c)
 	if D.PaintMarks then D.PaintMarks(r, c) end -- round 9: note and gift marks
 	layRow(r)
 	for i = 2, #forms do

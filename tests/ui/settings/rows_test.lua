@@ -302,3 +302,105 @@ test("ui.settings.rows: 2.6.2 08b stacked T.Segmented switches bg out of capsule
 	eq(s.bg.rect.parts.TL:IsShown(), true, "NineSlice rounded rect should be shown")
 	T.clean(w)
 end)
+
+-- (2.6.3 11c) Simple Settings > Riding: "Share drivers with my guild and group" (groupShare) and
+-- "Show the Clickers board" (clickersBoard) move to Advanced; "Show sellers heard in chat" (heardSellers)
+-- and "Wuber Eats: on/off" (eatsOff) stay in Simple. Saved values are preserved.
+local function openRidingMode(c, w, adv)
+	c.W.db.coach = true
+	c.W.SetAdvanced(adv and true or false)
+	c.W.UI.Toggle(true)
+	w:advance(3)
+	c.W.UI.OpenSettings("riding")
+	w:advance(1)
+	return c.W.UI.settings
+end
+
+local function findSettingMatch(W, query, label)
+	local Find = W.Mod("UI.Settings.Find")
+	for _, m in ipairs(Find.match(query) or {}) do
+		if m.label == label then return m end
+	end
+	return nil
+end
+
+test("11c simple settings riding: Simple hides groupShare and clickersBoard while keeping heardSellers and eatsOff; Advanced shows all in order", function()
+	local w = T.newWorld()
+	local r = T.rider(w)
+	T.settle(w)
+
+	local st = openRidingMode(r, w, false)
+	ok(not H.visible(st.controls.groupShare), "Simple: Share drivers is hidden")
+	ok(not H.visible(st.controls.clickersBoard), "Simple: Show the Clickers board is hidden")
+	ok(H.visible(st.controls.heardSellers), "Simple: Show sellers heard in chat stays visible")
+	ok(H.visible(st.controls.eatsOff), "Simple: Wuber Eats: on/off stays visible")
+	ok(H.visible(st.controls.suggestions), "Simple: Suggestions stays visible")
+	ok(H.visible(st.controls.bookMaxGold), "Simple: Most I'll pay slider stays visible")
+
+	st = openRidingMode(r, w, true)
+	ok(H.visible(st.controls.groupShare), "Advanced: Share drivers is shown")
+	ok(H.visible(st.controls.clickersBoard), "Advanced: Show the Clickers board is shown")
+	ok(H.visible(st.controls.heardSellers), "Advanced: Show sellers heard in chat is shown")
+	ok(H.visible(st.controls.eatsOff), "Advanced: Wuber Eats: on/off is shown")
+
+	local gsRow = st.controls.groupShare.row or st.controls.groupShare:GetParent()
+	local cbRow = st.controls.clickersBoard.row or st.controls.clickersBoard:GetParent()
+	local aaRow = st.controls.autoAccept.row or st.controls.autoAccept:GetParent()
+	ok(gsRow and cbRow and aaRow, "Advanced Riding rows exist")
+	ok(gsRow:GetTop() > cbRow:GetTop(), "Advanced: Share drivers appears above Show the Clickers board")
+	ok(cbRow:GetTop() > aaRow:GetTop(), "Advanced: Show the Clickers board appears above Auto-accept")
+
+	eq(#w.errors, 0, "no Lua errors: " .. table.concat(w.errors, "; "))
+	T.clean(w)
+end)
+
+test("11c simple settings riding: saved OFF and ON values for groupShare and clickersBoard are preserved across Simple and Advanced", function()
+	local w = T.newWorld()
+	local rOff = w:addClient("Off Rider", { spot = "Orgrimmar", class = "MAGE",
+		saved = { Wuber = { advanced = false, groupShare = false, clickersBoard = false } } })
+	local rOn = w:addClient("On Rider", { spot = "Orgrimmar", class = "MAGE",
+		saved = { Wuber = { advanced = false, groupShare = true, clickersBoard = true } } })
+	T.settle(w)
+
+	eq(rOff.W.db.groupShare, false, "OFF saved: groupShare stays false in Simple")
+	eq(rOff.W.db.clickersBoard, false, "OFF saved: clickersBoard stays false in Simple")
+	eq(rOff.W.Clickers.BoardOn(), false, "OFF saved: Clickers.BoardOn() stays false")
+	local stOff = openRidingMode(rOff, w, true)
+	eq(stOff.controls.groupShare.on, false, "OFF saved: groupShare switch is off in Advanced")
+	eq(stOff.controls.clickersBoard.on, false, "OFF saved: clickersBoard switch is off in Advanced")
+
+	eq(rOn.W.db.groupShare, true, "ON saved: groupShare stays true in Simple")
+	eq(rOn.W.db.clickersBoard, true, "ON saved: clickersBoard stays true in Simple")
+	eq(rOn.W.Clickers.BoardOn(), true, "ON saved: Clickers.BoardOn() stays true")
+	local stOn = openRidingMode(rOn, w, true)
+	eq(stOn.controls.groupShare.on, true, "ON saved: groupShare switch is on in Advanced")
+	eq(stOn.controls.clickersBoard.on, true, "ON saved: clickersBoard switch is on in Advanced")
+
+	eq(#w.errors, 0, "no Lua errors: " .. table.concat(w.errors, "; "))
+	T.clean(w)
+end)
+
+test("11c simple settings riding: Settings search flags moved rows as Advanced in Simple mode and normal in Advanced mode", function()
+	local w = T.newWorld()
+	local r = T.rider(w)
+	T.settle(w)
+
+	openRidingMode(r, w, false)
+	local mShareS = findSettingMatch(r.W, "Share drivers", "Share drivers with my guild and group")
+	local mClickS = findSettingMatch(r.W, "Clickers board", "Show the Clickers board")
+	local mHeardS = findSettingMatch(r.W, "sellers heard", "Show sellers heard in chat")
+	local mEatsS = findSettingMatch(r.W, "Wuber Eats", "Wuber Eats: on/off")
+	ok(mShareS and mShareS.key == "riding" and mShareS.adv == true, "Simple search: Share drivers found under riding with adv=true")
+	ok(mClickS and mClickS.key == "riding" and mClickS.adv == true, "Simple search: Clickers board found under riding with adv=true")
+	ok(mHeardS and mHeardS.key == "riding" and mHeardS.adv == false, "Simple search: heardSellers stays adv=false")
+	ok(mEatsS and mEatsS.key == "riding" and mEatsS.adv == false, "Simple search: Wuber Eats stays adv=false")
+
+	openRidingMode(r, w, true)
+	local mShareA = findSettingMatch(r.W, "Share drivers", "Share drivers with my guild and group")
+	local mClickA = findSettingMatch(r.W, "Clickers board", "Show the Clickers board")
+	ok(mShareA and mShareA.key == "riding" and mShareA.adv == false, "Advanced search: Share drivers has adv=false")
+	ok(mClickA and mClickA.key == "riding" and mClickA.adv == false, "Advanced search: Clickers board has adv=false")
+
+	eq(#w.errors, 0, "no Lua errors: " .. table.concat(w.errors, "; "))
+	T.clean(w)
+end)
