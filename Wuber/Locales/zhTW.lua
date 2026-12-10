@@ -3500,6 +3500,9 @@ L["Invite to Wuber: whispers to customers are off."] = "邀請使用 Wuber：對
 L["Invite to Wuber: your whisper text is empty."] = "邀請使用 Wuber：你的密語內容是空的。"
 
 -- UI/Driver/Mini.lua
+-- L["Whisper back: on"] = "Whisper back: on"
+-- L["Whisper back: off"] = "Whisper back: off"
+-- L["Click to switch."] = "Click to switch."
 L["Hide them"] = "隱藏他們"
 L["A Warlock asks you to help with their summons. Yes or No thanks: nothing changes without your tap."] = "一位術士請你協助他的召喚。選「是」或「不用了」：沒有你點擊就不會有任何改變。"
 L["Crew offer"] = "車隊邀請"
@@ -4086,6 +4089,13 @@ L["Note..."] = "備註..."
 -- L["Your wish is pinned: drivers see it."] = "Your wish is pinned: drivers see it."
 -- L["Unpin"] = "Unpin"
 -- L["Tell me when a driver opens"] = "Tell me when a driver opens"
+-- [08b] TODO: translate
+-- L["Day %d of your streak."] = "Day %d of your streak."
+-- L["One fare today keeps your %d-day streak."] = "One fare today keeps your %d-day streak."
+-- L["New best night!"] = "New best night!"
+-- L["That's your 10th rider tonight."] = "That's your 10th rider tonight."
+-- L["That's your 25th rider tonight."] = "That's your 25th rider tonight."
+-- L["That's your 50th rider tonight."] = "That's your 50th rider tonight."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " （那裡的人還不夠點擊傳送門）。"

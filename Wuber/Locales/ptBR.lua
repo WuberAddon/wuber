@@ -3508,6 +3508,9 @@ L["Invite to Wuber: whispers to customers are off."] = "Convidar para o Wuber: o
 L["Invite to Wuber: your whisper text is empty."] = "Convidar para o Wuber: o texto do seu sussurro está vazio."
 
 -- UI/Driver/Mini.lua
+-- L["Whisper back: on"] = "Whisper back: on"
+-- L["Whisper back: off"] = "Whisper back: off"
+-- L["Click to switch."] = "Click to switch."
 L["Hide them"] = "Ocultá-los"
 L["A Warlock asks you to help with their summons. Yes or No thanks: nothing changes without your tap."] = "Um Bruxo pede que você ajude nas evocações dele. Sim ou Não, obrigado: nada muda sem o seu toque."
 L["Crew offer"] = "Convite de equipe"
@@ -4095,6 +4098,13 @@ L["Note..."] = "Nota..."
 -- L["Your wish is pinned: drivers see it."] = "Your wish is pinned: drivers see it."
 -- L["Unpin"] = "Unpin"
 -- L["Tell me when a driver opens"] = "Tell me when a driver opens"
+-- [08b] TODO: translate
+-- L["Day %d of your streak."] = "Day %d of your streak."
+-- L["One fare today keeps your %d-day streak."] = "One fare today keeps your %d-day streak."
+-- L["New best night!"] = "New best night!"
+-- L["That's your 10th rider tonight."] = "That's your 10th rider tonight."
+-- L["That's your 25th rider tonight."] = "That's your 25th rider tonight."
+-- L["That's your 50th rider tonight."] = "That's your 50th rider tonight."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (ainda não há gente suficiente lá para clicar no portal)."

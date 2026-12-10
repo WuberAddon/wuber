@@ -1119,6 +1119,10 @@ local function buildDriving(drive, dy)
 	if not st.portalSyncHooked then
 		st.portalSyncHooked = true
 		W.Listen("SETTINGS", function(key)
+			if key == "drive.autoReply" then
+				local ar = st.controls and st.controls["drive.autoReply"]
+				if ar and ar.SetOn and ar.on ~= (dopts().autoReply ~= false) then ar:SetOn(dopts().autoReply ~= false, true) end
+			end
 			if key == "drive.autoReply" or key == "drive.answerPortals" then syncPortalRow() end
 		end)
 	end

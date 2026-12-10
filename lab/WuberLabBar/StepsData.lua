@@ -54,6 +54,7 @@ WuberLabBarSteps = {
 		-- [08a]
 		{ k = "s", n = 82, t = "Open and wait ten quiet minutes: a card replaces Waiting for riders with one line about riders asking or the busy hour. The busy-hour line needs a week of your own driving, so you may not see it: the Photo tour shows it." },
 		-- [08b]
+		{ k = "s", n = 81, t = "On a driver with paid rides on more than one day: the console shows your day streak." },
 		-- [08c]
 		{ k = "h", t = "Part-time driving" },
 		-- [09a]
@@ -80,11 +81,23 @@ WuberLabBarSteps = {
 		-- [14b]
 		-- [14c]
 		-- [14d]
+		{ k = "s", n = 145, t = "On your Warlock in Advanced mode, open: the Riders line of the Drive tab and the small window both say Whisper back: on. Click it on the small window: both say off, Settings, Driving agrees, and a Trade request for your place from a second account gets no whisper. Click again: on. Say if the small window's buttons moved off the window." },
+		{ k = "s", n = 146, t = "Needs a second account that is already in a group with someone else. Click its chat request on your list to invite it: the row says already in a group, and your next big-button click whispers it nothing. Then whisper summon from the grouped account: that one IS told it is already in a group." },
 		{ k = "h", t = "Small fixes" },
 		-- [15]
 		{ k = "s", n = 151, t = "On a Warlock, open Settings and look at Driving: there is no 'Allow Scroll of Liminal Passage hops' switch and no 'Hop fee' box." },
 		-- [16]
 		{ k = "s", n = 161, t = "Helper nudge: (1) with the WuberHelper addon folder renamed: signal bars red, tip says not installed, toast appears once after a minute; (2) folder back and the Helper running, /reload: bars green, tip says working, no toast." },
+		{ k = "h", t = "Driver feedback" },
+		-- [17a]
+		{ k = "s", n = 53, t = "Needs a Warlock, two clickers and a rider far away. Summon the rider once, with both clickers clicking the portal at almost the same moment. Then open Earnings and look at Crew: the Warlock has 1 cast and EACH clicker has 1 click. With only three characters, skip this step and say so." },
+		-- [17b]
+		-- [17c]
+		-- [17d]
+		-- [17e]
+		-- [17f]
+		-- [17g]
+		-- [17h]
 		{ k = "h", t = "End" },
 		{ k = "s", n = 990, t = "Click \"End test\", then log out normally (not Alt-F4) so the game saves the Lab report." },
 		{ k = "t", t = "Then say \"done\", or \"ship it\" if everything passed. Anything wrong: take a screenshot and say which step." },
