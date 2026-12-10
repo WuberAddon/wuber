@@ -108,8 +108,11 @@ end)
 
 -- What one honest client can send to one receiver in a minute, from the code (the same figures as in Net/RingGuard.lua):
 local HONEST = {
-	WHISPER_PER_MIN = 17, -- D pushes 12 (BEACON_GAP 5 s), Q 2 (Q_GAP 45 s), F 1 (FLY_GAP 60 s), X 1, K 1
-	CHANNEL_PER_MIN = 16, -- D 12 (BEACON_GAP 5 s), Q 3 (PING_GAP 20 s), X 1
+	-- (worked out from the constants in the code, not measured in the game)
+	WHISPER_PER_MIN = 23, -- D pushes 12 (BEACON_GAP 5 s), Q 2 (Q_GAP 45 s), F 1 (FLY_GAP 60 s), X 1, K 1, a bounty W 1
+	                      -- (Bounty SENDER_GAP 60 s), a Clickers offer H 1 (OFFER_GAP 60 s), Eats position O/E 4 (POSITION_EVERY 15 s)
+	CHANNEL_PER_MIN = 20, -- D 12 (BEACON_GAP 5 s), Q 3 (PING_GAP 20 s), X 1, bounty W 1 (Bounty GAP 60 s), Clickers H 2
+	                      -- (GAP 60 s, ask and verb), Eats courier beacon E 1 (BEACON_EVERY 60 s)
 	ROUTE_PER_MIN = 3,    -- Q and K to a guild and a group, each at most once per GROUP_SOON_GAP 120 s
 	RIDE_PER_MIN = 15,    -- R with its resends (RESEND_AFTER 8 s) and C, a driver's A, S stages and P
 	LIST_PER_MIN = 3,     -- a list asked for, retried 3 quick (not built yet: to be proven by the list module)
@@ -258,6 +261,7 @@ test("rings inbox: the driver of our ride is never cut off, whatever the counter
 	T.goOnline(d)
 	T.settle(w)
 	local K = guard(r).K
+	local droppedBefore
 	r.W.RequestRide(r.W.Key(ANITA))
 	w:advance(1)
 	ok(d.W.AcceptRequest(d.W.incoming[1].id, 5, d.W.incoming[1].buyer), "accepted")
@@ -265,12 +269,23 @@ test("rings inbox: the driver of our ride is never cut off, whatever the counter
 	local id = r.W.ride.id
 	local clock = handClock(r, r.env.GetTime())
 	local flood = K.RIDE_PER_MIN * 4
-	for i = 1, flood do -- queue places at a pace far over the ride limit
+	for i = 1, K.RIDE_PER_MIN * 3 do -- queue places at a pace far over the ride limit (the ceiling is 4 times it)
 		clock.t = clock.t + 0.1
 		w:inject(ANITA, "P~1~" .. id .. "~" .. (i % 5 + 1) .. "~60", "WHISPER", r)
 	end
 	eq(guard(r).stats().droppedRide, 0, "not one message of the ride's driver dropped")
 	eq(guard(r).ignored(r.W.Key(ANITA)), false, "the driver is not ignored")
+	-- far over even the ceiling: dropped for that minute only, never a 300 s cut-off
+	for i = 1, flood do
+		clock.t = clock.t + 0.1
+		w:inject(ANITA, "P~1~" .. id .. "~" .. (i % 5 + 1) .. "~60", "WHISPER", r)
+	end
+	ok(guard(r).stats().droppedRide > 0, "over the ceiling some were dropped")
+	eq(guard(r).ignored(r.W.Key(ANITA)), false, "but the driver is not cut off")
+	clock.t = clock.t + guard(r).K.WINDOW + 1
+	droppedBefore = guard(r).stats().droppedRide
+	w:inject(ANITA, "P~1~" .. id .. "~2~60", "WHISPER", r)
+	eq(guard(r).stats().droppedRide, droppedBefore, "the next minute it is heard again")
 	-- his discovery whispers are still limited
 	for _ = 1, K.WHISPER_PER_MIN + 5 do
 		clock.t = clock.t + 0.1
@@ -293,7 +308,7 @@ test("rings inbox: the driver of our ride is never cut off, whatever the counter
 	T.clean(w)
 end)
 
-test("rings inbox: the buyer of a request we hold is never cut off by the ride limit", function()
+test("rings inbox: a stranger whose request is only held is limited at the ride limit; an accepted buyer has a high ceiling for one minute only", function()
 	local w = T.newWorld({ seed = 17 })
 	local d = R.driver(w, ANITA, { netOnly = true, rewrite = R.on })
 	local r = R.rider(w, TESTCHAR, { rewrite = R.on })
@@ -302,13 +317,83 @@ test("rings inbox: the buyer of a request we hold is never cut off by the ride l
 	r.W.RequestRide(r.W.Key(ANITA))
 	w:advance(1)
 	eq(#d.W.incoming, 1, "held")
+	eq(d.W.incoming[1].state, "new", "held, not accepted")
 	local K = guard(d).K
 	local clock = handClock(d, d.env.GetTime())
+	local key = d.W.Key(TESTCHAR)
+	local passed = 0
 	for _ = 1, K.RIDE_PER_MIN * 3 do
 		clock.t = clock.t + 0.1
-		eq(guard(d).drop(d.W.Key(TESTCHAR), "C", "WHISPER"), false, "the buyer's message passes")
+		if not guard(d).drop(key, "C", "WHISPER") then passed = passed + 1 end
 	end
-	eq(guard(d).stats().droppedRide, 0, "none dropped")
+	eq(passed, K.RIDE_PER_MIN - 1, "a held request buys no more than the ride limit (the R that made it was the first)")
+	ok(guard(d).ignored(key), "and the sender is cut off")
+	-- accepted: a high ceiling, over it only for that minute
+	w = T.newWorld({ seed = 18 })
+	d = R.driver(w, ANITA, { netOnly = true, rewrite = R.on })
+	r = R.rider(w, TESTCHAR, { rewrite = R.on })
+	T.goOnline(d)
+	T.settle(w)
+	r.W.RequestRide(r.W.Key(ANITA))
+	w:advance(1)
+	ok(d.W.AcceptRequest(d.W.incoming[1].id, 5, d.W.incoming[1].buyer), "accepted")
+	w:advance(1)
+	eq(d.W.incoming[1].state, "accepted", "accepted")
+	clock = handClock(d, d.env.GetTime())
+	passed = 0
+	for _ = 1, 200 do -- the same R again and again inside a minute
+		clock.t = clock.t + 0.25
+		if not guard(d).drop(key, "R", "WHISPER") then passed = passed + 1 end
+	end
+	eq(passed, 4 * K.RIDE_PER_MIN, "at most four times the ride limit is handled")
+	eq(guard(d).ignored(key), false, "no 300 s cut-off for a protected sender")
+	clock.t = clock.t + K.WINDOW + 1
+	eq(guard(d).drop(key, "R", "WHISPER"), false, "handled again in the next minute")
+	T.clean(w)
+end)
+
+test("rings inbox: a sender that is cut off stays cut off when 400 other names fill and churn the table", function()
+	local w = T.newWorld()
+	local c = R.rider(w, TESTCHAR, { rewrite = R.on })
+	local G, clock = guard(c), handClock(c)
+	local K = G.K
+	for _ = 1, K.WHISPER_PER_MIN + 1 do
+		clock.t = clock.t + 0.05
+		G.drop("victim", "Q", "WHISPER")
+	end
+	eq(G.drop("victim", "Q", "WHISPER"), true, "cut off")
+	for i = 1, 400 do
+		clock.t = clock.t + 0.05
+		G.drop("name" .. i, "Q", "WHISPER")
+	end
+	ok(G.stats().senders <= K.SENDERS_MAX, "still bounded: " .. G.stats().senders)
+	eq(G.drop("victim", "Q", "WHISPER"), true, "still cut off")
+	eq(G.cutOff("victim").whisper, true, "the whisper class is the one cut off")
+	clock.t = clock.t + K.IGNORE_FOR + 1
+	eq(G.drop("victim", "Q", "WHISPER"), false, "heard again after 300 s")
+	T.clean(w)
+end)
+
+test("rings inbox: ignored() is the ignore list or a cut-off for discovery messages; cutOff() names the classes", function()
+	local w = T.newWorld()
+	local c = R.rider(w, TESTCHAR, { rewrite = R.on })
+	local G, clock = guard(c), handClock(c)
+	local K = G.K
+	eq(next(G.cutOff("nobody")), nil, "nothing cut off for a stranger to the guard")
+	for _ = 1, K.ROUTE_PER_MIN + 1 do
+		clock.t = clock.t + 0.1
+		G.drop("r", "Q", "GUILD")
+	end
+	eq(G.cutOff("r").route, true, "the route class is cut off")
+	eq(G.cutOff("r").whisper, nil, "the whisper class is not")
+	eq(G.ignored("r"), true, "a discovery cut-off counts as ignored")
+	G.ignore("i", 30, "x")
+	eq(G.cutOff("i").ignore, true, "the ignore list is named")
+	for _ = 1, K.RIDE_PER_MIN + 1 do
+		clock.t = clock.t + 0.1
+		G.drop("p", "S", "WHISPER")
+	end
+	eq(G.cutOff("p").all, true, "over the ride limit: all")
 	T.clean(w)
 end)
 
@@ -496,8 +581,11 @@ test("rings inbox: RG.ignore and RG.ignored: for a time, until the session ends,
 	eq(G.ignored("y"), true, "nil seconds: until the session ends")
 	eq(G.drop("y", "Q", "WHISPER"), true, "still dropped a day later")
 	ok(G.stats().ignoredNow >= 1, "counted as ignored now")
-	local sound = pcall(G.ignore, 42, 5, "a bad key") and pcall(G.ignore, "z", "soon", {})
-	ok(sound, "bad arguments do no harm")
+	eq(G.ignore(42, 5, "a bad key"), false, "a key that is not a string is refused")
+	eq(G.ignore("z", "soon", "x"), false, "seconds that are not a number are refused")
+	eq(G.ignore("z", -5, "x"), false, "negative seconds are refused")
+	eq(G.ignored("z"), false, "and nothing was ignored")
+	eq(G.ignore("w", 30, "x"), true, "a number is taken")
 	T.clean(w)
 end)
 

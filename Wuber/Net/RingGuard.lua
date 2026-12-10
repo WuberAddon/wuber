@@ -4,7 +4,7 @@
 --   still delivers them, so all this module can do is answer nothing and do no work for a sender over the limit.
 --   Part of the rings build: all of it sits behind W.RINGS_ON (Core.Base, off) and does nothing at load but define
 --   functions and its constants table. It registers no event and no timer, ever.
--- API: Mod.drop, Mod.ignore, Mod.ignored, Mod.malformed, Mod.stats, Mod.reset, Mod.K, Mod.RIDE_KINDS
+-- API: Mod.drop, Mod.ignore, Mod.ignored, Mod.cutOff, Mod.malformed, Mod.stats, Mod.reset, Mod.K, Mod.RIDE_KINDS
 -- Internals: K (the constants table), RIDE_KINDS, the per-sender table S (a list in order of last use), the ignore list ign
 -- Uses: Core.Base; at call time only: Net.Base (the clock, W.ride, W.incoming)
 -- Later: Net.Inbox calls Mod.drop through two one-line hooks; the trust module (strikes) and the list module call
@@ -24,21 +24,28 @@
 --   ride class     the ride kinds (RIDE_KINDS), by whisper
 -- A sender over a limit is dropped in that class for IGNORE_FOR seconds. A sender over the ride limit is dropped for
 -- everything. The messages of the driver of our ride and of the buyer of a request we hold are never dropped (a ride in
--- progress is never cut off), whatever their counters say; their discovery whispers are still limited.
+-- progress is never cut off for long): the driver of our ride (W.ride) and a buyer whose request we ACCEPTED have a high
+-- ceiling of K.PROTECTED_FACTOR times the ride limit a minute (4 x 30 = 120), and over it a message is dropped for that
+-- minute only, never for 300 s. A buyer whose request is only held (state "new") has no protection at all: one R from a
+-- stranger must not buy unlimited traffic, nor an uncapped A back for each R. Their discovery whispers stay limited.
 --
 -- The limits, each at least twice what an honest client can send to one receiver in a minute (figures from the code):
---   whisper  K.WHISPER_PER_MIN 40  honest 17: a driver's D pushes 12 (a changed beacon goes to a rider at most once per
+--   whisper  K.WHISPER_PER_MIN 48  honest 23: a driver's D pushes 12 (a changed beacon goes to a rider at most once per
 --            NETK.BEACON_GAP 5 s), a Q 2 (NETK.Q_GAP 45 s per driver), a flight price F 1 (NETK.FLY_GAP 60 s), an X 1,
---            a K 1 (NETK.GOSSIP_PEER_GAP 600 s)
---   channel  K.CHANNEL_PER_MIN 40  honest 16: a beacon D 12 (NETK.BEACON_GAP 5 s, the community copy goes by its own
---            channel), a Q 3 (NETK.PING_GAP 20 s), an X 1
+--            a K 1 (NETK.GOSSIP_PEER_GAP 600 s), a bounty W 1 (Bounty SENDER_GAP 60 s), a Clickers offer H 1 (OFFER_GAP
+--            60 s), the Eats position to the other party O or E 4 (EATS POSITION_EVERY 15 s)
+--   channel  K.CHANNEL_PER_MIN 40  honest 20: a beacon D 12 (NETK.BEACON_GAP 5 s, the community copy goes by its own
+--            channel), a Q 3 (NETK.PING_GAP 20 s), an X 1, a bounty W 1 (Bounty GAP 60 s), Clickers H 2 (GAP 60 s: an
+--            ask and a verb), the Eats courier beacon E 1 (BEACON_EVERY 60 s)
+-- These honest figures come from the constants in the code, added up as if one client did everything at its fastest
+-- at once; none of them was measured in the game.
 --   route    K.ROUTE_PER_MIN 6     honest 3: a Q and a K to the guild and to the group, each at most once per
 --            NETK.GROUP_SOON_GAP 120 s
 --   ride     K.RIDE_PER_MIN 30     honest 15: R and its resends (NETK.RESEND_AFTER 8 s) and C, a driver's A, S stages, P
 --   list     K.LIST_PER_MIN 6      honest 3 (a list asked for and retried 3 quick; the list module is not built yet, the
 --            figure is the design's and has to be proven by it)
--- The whisper limit is 40, not the 12 of the first idea: a driver who changes her price every 5 seconds sends a rider 12
--- pushes and a few answers in a minute, which a limit of 12 would cut. The channel limit follows for the same reason.
+-- The whisper limit is 48, not the 12 of the first idea: a driver who changes her price every 5 seconds sends a rider 12
+-- pushes and a few answers in a minute, which a limit of 12 would cut. The channel limit (40) follows for the same reason.
 -- A whole honest client can never send more than NETK.BURST + 60 * NETK.RATE = 64 messages a minute to anybody, so these
 -- limits also keep one sender far under what one client can do.
 --
@@ -57,16 +64,17 @@ local Mod = W.Module("Net.RingGuard", { "Core.Base" })
 -- The one table of tunable numbers of this module.
 local K = {
 	WINDOW = 60,           -- the rolling window of every limit, seconds
-	WHISPER_PER_MIN = 40,  -- discovery whispers from one sender (honest 17)
+	WHISPER_PER_MIN = 48,  -- discovery whispers from one sender (honest 23)
 	LIST_PER_MIN = 6,      -- list messages (kind M) by whisper, counted in the whisper limit as well
-	CHANNEL_PER_MIN = 40,  -- channel messages from one sender, any kind (honest 16)
+	CHANNEL_PER_MIN = 40,  -- channel messages from one sender, any kind (honest 20)
 	ROUTE_PER_MIN = 6,     -- guild, party and raid messages from one sender (honest 3)
 	RIDE_PER_MIN = 30,     -- ride messages from one sender (honest 15)
 	IGNORE_FOR = 300,      -- seconds a sender is dropped after going over a limit
 	SENDERS_MAX = 300,     -- senders tracked at once
 	IDLE_AFTER = 600,      -- seconds without a message before a sender's counters are pruned
 	MALFORMED_MAX = 3,     -- malformed messages in a minute that put a sender on the ignore list
-	IGNORE_MAX = 300,      -- entries of the ignore list
+	IGNORE_MAX = 300,      -- entries of the ignore list, and of the cut-offs kept for senders pushed out of the table
+	PROTECTED_FACTOR = 4,  -- a ride's other end may send this many times RIDE_PER_MIN a minute (over it: that minute only)
 }
 Mod.K = K
 
@@ -86,6 +94,7 @@ local S = {}                    -- key -> entry { key, seen, prev, next, rings =
 local head, tail, size = nil, nil, 0 -- the list of entries, newest use first
 local ign = {}                  -- key -> { at = until (math.huge: the session), why }
 local ignSize = 0
+local kept, keptSize = {}, 0     -- key -> { off, all }: the live cut-off of a sender pushed out of S, until it ends
 local count = { seen = 0, dropped = 0, whisper = 0, list = 0, channel = 0, route = 0, ride = 0, ignored = 0 }
 
 local function now()
@@ -107,10 +116,33 @@ local function pushFront(e)
 	if not tail then tail = e end
 end
 
-local function remove(e)
+-- Is any class of this sender cut off now (or all of them)?
+local function cutOff(e, t)
+	if e.all and t < e.all then return true end
+	for _, untilAt in pairs(e.off) do
+		if t < untilAt then return true end
+	end
+	return false
+end
+
+-- A sender pushed out of the table keeps a live cut-off in "kept" (bounded; when it is full the newest one is not kept).
+local function remove(e, t)
 	unlink(e)
 	S[e.key] = nil
 	size = size - 1
+	if t and cutOff(e, t) then
+		if keptSize >= K.IGNORE_MAX then -- full: forget the ended ones (rare, and then only a short list)
+			for k, v in pairs(kept) do
+				if not cutOff(v, t) then
+					kept[k], keptSize = nil, keptSize - 1
+				end
+			end
+		end
+		if keptSize < K.IGNORE_MAX then
+			kept[e.key] = { off = e.off, all = e.all }
+			keptSize = keptSize + 1
+		end
+	end
 end
 
 -- The entry of a sender, made if need be, moved to the front; the idle ones at the old end are pruned, and when the table
@@ -124,13 +156,18 @@ local function touch(key, t)
 		end
 		e.seen = t
 	else
-		if size >= K.SENDERS_MAX and tail then remove(tail) end
+		if size >= K.SENDERS_MAX and tail then remove(tail, t) end
 		e = { key = key, seen = t, rings = {}, off = {} }
+		local k = kept[key]
+		if k then
+			e.off, e.all = k.off, k.all
+			kept[key], keptSize = nil, keptSize - 1
+		end
 		S[key] = e
 		size = size + 1
 		pushFront(e)
 	end
-	while tail and tail ~= e and t - tail.seen >= K.IDLE_AFTER do remove(tail) end
+	while tail and tail ~= e and t - tail.seen >= K.IDLE_AFTER do remove(tail, t) end
 	return e
 end
 
@@ -153,8 +190,8 @@ local function mark(e, class, limit, t)
 	ring.n = ring.n + 1
 end
 
--- Is this sender the other end of a ride in progress: the driver of our ride (W.ride), or the buyer of a request we hold or
--- accepted (W.incoming; at most NETK.MAX_INCOMING plus the few finished ones).
+-- Is this sender the other end of a ride in progress: the driver of our ride (W.ride), or a buyer whose request we accepted
+-- (W.incoming; at most NETK.MAX_INCOMING plus the few finished ones). A request only held ("new") does not count.
 local function protected(key)
 	local r = W.ride
 	if type(r) == "table" and r.driverKey == key then return true end
@@ -162,7 +199,7 @@ local function protected(key)
 	if type(inc) == "table" then
 		for i = 1, #inc do
 			local q = inc[i]
-			if type(q) == "table" and q.buyerKey == key then return true end
+			if type(q) == "table" and q.buyerKey == key and q.state == "accepted" then return true end
 		end
 	end
 	return false
@@ -188,8 +225,13 @@ function Mod.drop(key, kind, chan)
 	local t = now()
 	count.seen = count.seen + 1
 	if RIDE_KINDS[kind] then
-		if protected(key) then return false end
 		local e = touch(key, t)
+		if protected(key) then
+			local ceiling = K.RIDE_PER_MIN * K.PROTECTED_FACTOR
+			if full(e, "kept", ceiling, t) then return dropped("ride") end -- this minute only: no cut-off
+			mark(e, "kept", ceiling, t)
+			return false
+		end
 		if active(e.all, t) then return dropped("ride") end
 		local limit = K.RIDE_PER_MIN
 		if full(e, "ride", limit, t) then
@@ -228,7 +270,8 @@ end
 function Mod.ignore(key, seconds, why)
 	if type(key) ~= "string" or key == "" then return false end
 	local t = now()
-	local untilAt = type(seconds) == "number" and seconds >= 0 and t + seconds or math.huge
+	if seconds ~= nil and not (type(seconds) == "number" and seconds >= 0) then return false end -- only nil is "the session"
+	local untilAt = seconds and t + seconds or math.huge
 	if not ign[key] then
 		if ignSize >= K.IGNORE_MAX then -- full: the entry that ends soonest goes
 			local worstKey, worstAt
@@ -246,26 +289,36 @@ function Mod.ignore(key, seconds, why)
 	return true
 end
 
--- Is any class of this sender cut off now (or all of them)?
-local function cutOff(e, t)
-	if active(e.all, t) then return true end
-	for _, untilAt in pairs(e.off) do
-		if t < untilAt then return true end
-	end
-	return false
-end
-
--- Whether a sender is ignored now: on the ignore list, or dropped (in one class or in all) for going over a limit.
+-- Whether a sender is ignored now. True exactly when she is on the ignore list (Mod.ignore, Mod.malformed), or is cut off for
+-- discovery messages: in the whisper, list, channel or route class, or in all (the ride limit). Not for a ride message alone:
+-- ride messages are judged by the ride limit and the protection. For the classes, see Mod.cutOff.
 function Mod.ignored(key)
 	if type(key) ~= "string" then return false end
+	return next(Mod.cutOff(key)) ~= nil
+end
+
+-- The classes cut off for this sender now, as a set: whisper, list, channel, route, all (over the ride limit: everything)
+-- and ignore (on the ignore list). An empty table when nothing is. For the trust module and for tests.
+function Mod.cutOff(key)
+	local out = {}
+	if type(key) ~= "string" then return out end
 	local t = now()
 	local g = ign[key]
 	if g then
-		if t < g.at then return true end
-		ign[key], ignSize = nil, ignSize - 1
+		if t < g.at then
+			out.ignore = true
+		else
+			ign[key], ignSize = nil, ignSize - 1
+		end
 	end
-	local e = S[key]
-	return e ~= nil and cutOff(e, t)
+	local e = S[key] or kept[key]
+	if e then
+		if e.all and t < e.all then out.all = true end
+		for class, untilAt in pairs(e.off) do
+			if t < untilAt then out[class] = true end
+		end
+	end
+	return out
 end
 
 -- Another ring module reports a message from "key" that decoded but made no sense. MALFORMED_MAX of them inside a minute
@@ -299,6 +352,9 @@ function Mod.stats()
 	for k, e in pairs(S) do
 		if not seenKeys[k] and cutOff(e, t) then n = n + 1 end
 	end
+	for k, e in pairs(kept) do
+		if not seenKeys[k] and cutOff(e, t) then n = n + 1 end
+	end
 	return { seen = count.seen, dropped = count.dropped, droppedWhisper = count.whisper, droppedList = count.list,
 		droppedChannel = count.channel, droppedRoute = count.route, droppedRide = count.ride, droppedIgnored = count.ignored,
 		senders = size, ignoredNow = n }
@@ -308,5 +364,6 @@ end
 function Mod.reset()
 	S, head, tail, size = {}, nil, nil, 0
 	ign, ignSize = {}, 0
+	kept, keptSize = {}, 0
 	for k in pairs(count) do count[k] = 0 end
 end
