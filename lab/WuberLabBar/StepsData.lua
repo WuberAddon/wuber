@@ -103,6 +103,7 @@ WuberLabBarSteps = {
 		-- [17d]
 		-- [17e]
 		-- [17f]
+		{ k = "s", n = 52, t = "Shift-click a row on your driver list: a small box opens with the name selected. Press Ctrl+C, click into the chat line and press Ctrl+V: the name is there. Press Esc: the box closes and Wuber stays open. Do it once in a fight: no message about a blocked action." },
 		-- [17g]
 		-- [17h]
 		{ k = "h", t = "End" },
