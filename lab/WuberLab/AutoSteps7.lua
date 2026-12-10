@@ -1606,6 +1606,70 @@ do
 				if fn(UI, "RefreshNow") then UI.RefreshNow() end
 				r.empty10 = { hasSeen = hasSeen, hasBell = hasBell, hasNotWuber = hasNotWuber, mmTip = mmTip, c10 = c10 }
 			end)
+			-- 03b: Booking failover (2 drivers at same place -> d1 times out -> asks d2 -> late invite from d1 ignored)
+			guarded(r, "book03b", function()
+				if type(W.Booking) ~= "table" or not fn(W.Booking, "Start") or not fn(W.Booking, "State") then r.book03b = { none = true } return end
+				local origDrivers = W.drivers
+				local origRide = W.ride
+				local origDbRide = W.db.ride
+				local origAfter = W.After
+				local origAlready = W.AlreadyAt
+				local origDecline = rawget(_G, "DeclineGroup")
+				local origInGroup = W.InGroup
+				local origCantSend = type(W.net) == "table" and W.net.cantSend
+				local sinkReq, sinkCancel = W.RequestRide, W.CancelRide
+				local realReq, realCancel = originalOf(W, "RequestRide"), originalOf(W, "CancelRide")
+				if type(realReq) == "function" then W.RequestRide = realReq end
+				if type(realCancel) == "function" then W.CancelRide = realCancel end
+				local stepCb = nil
+				W.After = function(secs, cb)
+					if secs == 20 and type(cb) == "function" then stepCb = cb return end
+					return origAfter(secs, cb)
+				end
+				W.AlreadyAt = function() return false end
+				W.InGroup = function() return false end
+				if type(W.net) == "table" then W.net.cantSend = false end
+				rawset(_G, "DeclineGroup", nil)
+				W.ride = nil
+				local gt = (type(GetTime) == "function" and num(GetTime())) or clock()
+				local rs = fn(W, "Ruleset") and W.Ruleset() or nil
+				W.drivers = {
+					["ana one"] = { key = "ana one", name = "Ana One", addr = "Ana One", dest = "Orgrimmar", price = 5000, state = "open", team = 3, seen = gt, at = gt, ruleset = rs },
+					["bea two"] = { key = "bea two", name = "Bea Two", addr = "Bea Two", dest = "Orgrimmar", price = 6000, state = "open", team = 3, seen = gt, at = gt, ruleset = rs },
+				}
+				local r1 = W.Booking.Start("Orgrimmar", 10000)
+				local st1 = W.Booking.State()
+				local firstKey = st1 and st1.asking and st1.asking.key
+				if stepCb then pcall(stepCb) end
+				local st2 = W.Booking.State()
+				local secondKey = st2 and st2.asking and st2.asking.key
+				local rideKey2 = W.ride and W.ride.driverKey
+				-- Simulate late group invite from driver 1 while asking/accepted on driver 2
+				local lateFlag, keptDriver = false, false
+				if firstKey and secondKey and firstKey ~= secondKey then
+					if fn(W, "FireEvent") then
+						pcall(W.FireEvent, "PARTY_INVITE_REQUEST", firstKey == "ana one" and "Ana One" or "Bea Two")
+					else
+						local frame = rawget(_G, "WuberEventFrame")
+						local onEv = frame and script(frame, "OnEvent")
+						if onEv then pcall(onEv, frame, "PARTY_INVITE_REQUEST", firstKey == "ana one" and "Ana One" or "Bea Two") end
+					end
+					local st3 = W.Booking.State()
+					lateFlag = st3 and st3.lateInvite == true
+					keptDriver = (W.ride and W.ride.driverKey == secondKey) and (W.ride.inviter ~= firstKey)
+				end
+				if fn(W.Booking, "Cancel") then pcall(W.Booking.Cancel) end
+				W.RequestRide, W.CancelRide = sinkReq, sinkCancel
+				W.After = origAfter
+				W.AlreadyAt = origAlready
+				W.InGroup = origInGroup
+				if type(W.net) == "table" then W.net.cantSend = origCantSend end
+				rawset(_G, "DeclineGroup", origDecline)
+				W.drivers = origDrivers
+				W.ride = origRide
+				W.db.ride = origDbRide
+				r.book03b = { started = r1 ~= nil, firstKey = firstKey, secondKey = secondKey, rideKey2 = rideKey2, lateFlag = lateFlag, keptDriver = keptDriver }
+			end)
 			return true
 		end,
 		verify = function()
@@ -1656,6 +1720,16 @@ do
 							tostring(e.c10.mainBtn), tostring(e.c10.bounty), tostring(e.c10.ping), tostring(e.c10.why), tostring(e.c10.warlock)), "263-10c")
 					end
 				end
+			end
+			local b3 = r.book03b
+			if type(b3) ~= "table" or b3.none then
+				out[#out + 1] = result("03b Booking failover & late invite", "skip", "W.Booking not available", "263-03b")
+			elseif b3.broke then
+				out[#out + 1] = result("03b Booking failover & late invite", "look", "check broke: " .. b3.broke, "263-03b")
+			elseif b3.started and b3.firstKey and b3.secondKey and b3.firstKey ~= b3.secondKey and b3.rideKey2 == b3.secondKey and b3.keptDriver then
+				out[#out + 1] = result("03b Booking failover & late invite", "pass", "proved booking advances from timed-out driver 1 to driver 2 and ignores driver 1's late group invite", "263-03b")
+			else
+				out[#out + 1] = result("03b Booking failover & late invite", "look", ("started=%s d1=%s d2=%s kept=%s"):format(tostring(b3.started), tostring(b3.firstKey), tostring(b3.secondKey), tostring(b3.keptDriver)), "263-03b")
 			end
 			return out
 		end })
@@ -1807,6 +1881,113 @@ do
 				if fn(D, "RefreshNow") then D.RefreshNow() end
 				r.reply14d = { before = beforeText, after = afterText, optOff = optOff, back = backText }
 			end)
+			-- 14a/14c: Clicker-in-another-city relay (whispered served lead, my-window unclear lead, stops when my-window off)
+			guarded(r, "relay14ac", function()
+				if not fn(DR, "Heard") then r.relay14ac = { none = true } return end
+				local origInGroup = W.InGroup
+				local origLeader = DR.IsLeader
+				local origRole = DR.Role
+				local origOpen = DR.IsOpen
+				local origAutoPause = DR.AutoPauseReason
+				local origTrust = DR.TrustKey
+				local origShare = DR.BookShareOn
+				local origOwn = DR.BookOwn
+				local origOn = DR.on
+				local sinkLead = DR.Lead
+				local realLead = originalOf(DR, "Lead")
+				if type(realLead) == "function" then DR.Lead = realLead end
+				local ownOn = true
+				DR.on = true
+				W.InGroup = function() return true end
+				DR.IsLeader = function() return true end
+				DR.Role = function() return "driver" end
+				DR.IsOpen = function() return true end
+				DR.AutoPauseReason = function() return nil end
+				DR.TrustKey = function(k) return k == "mia" end
+				DR.BookShareOn = function() return true end
+				DR.BookOwn = function(k) return ownOn and k == "mia" end
+				local k1 = W.Key("Eva Relay")
+				local k2 = W.Key("Tom Unclear")
+				local k3 = W.Key("Sam Stopped")
+				local sinkCust = DR.customers
+				local realCust = DR.customers
+				local tr = K.tour()
+				for _, s in ipairs(tr and type(tr.saved) == "table" and tr.saved or {}) do
+					if s[1] == DR and s[2] == "customers" and type(s[3]) == "table" then realCust = s[3] break end
+				end
+				if type(realCust) == "table" then DR.customers = realCust end
+				local savedCust = {}
+				if type(DR.customers) == "table" then
+					for k, v in pairs(DR.customers) do savedCust[k] = v; DR.customers[k] = nil end
+				end
+				-- (a) served relayed Trade request
+				local h1 = DR.Heard("mia", "Eva Relay", "i", "WTB summon to Orgrimmar")
+				local c1 = DR.customers and DR.customers[k1]
+				if c1 and fn(DR, "ReplyNote") then DR.ReplyNote(k1, true, nil, "auto") end
+				local st1 = c1 and fn(DR, "ReplyStatus") and DR.ReplyStatus(c1) or nil
+				local servedOk = h1 == true and c1 ~= nil and c1.heardVia == "mia" and c1.heardKind == "i" and st1 == "sent"
+				-- (b) my-window unclear lead
+				local h2 = DR.Heard("mia", "Tom Unclear", "l", "anyone doing summons today? need to get to Orgrimmar soon pls")
+				local c2 = DR.customers and DR.customers[k2]
+				local st2 = c2 and fn(DR, "ReplyStatus") and DR.ReplyStatus(c2) or nil
+				local unclearOk = h2 == true and c2 ~= nil and c2.heardVia == "mia" and c2.heardKind == "l" and st2 == "not"
+				-- (c) my-window switched off -> stops arriving
+				ownOn = false
+				local blocked = DR.Heard("mia", "Sam Stopped", "l", "need summon pls") == false and (not DR.customers or DR.customers[k3] == nil)
+				-- Restore cleanly
+				if type(DR.customers) == "table" then
+					for k in pairs(DR.customers) do DR.customers[k] = nil end
+					for k, v in pairs(savedCust) do DR.customers[k] = v end
+				end
+				DR.customers = sinkCust
+				DR.Lead = sinkLead
+				DR.on = origOn
+				W.InGroup = origInGroup
+				DR.IsLeader, DR.Role, DR.IsOpen, DR.AutoPauseReason = origLeader, origRole, origOpen, origAutoPause
+				DR.TrustKey, DR.BookShareOn, DR.BookOwn = origTrust, origShare, origOwn
+				if fn(D, "RefreshNow") then D.RefreshNow() end
+				r.relay14ac = { servedOk = servedOk, unclearOk = unclearOk, blocked = blocked, h1 = h1, c1 = c1 ~= nil, st1 = st1, h2 = h2, c2 = c2 ~= nil, st2 = st2 }
+			end)
+			-- 17a: Double-clicker summon count (1 cast for Warlock + 1 click for EACH of 2 clickers)
+			guarded(r, "cut17a", function()
+				if not fn(DR, "Cut") then r.cut17a = { none = true } return end
+				local db = W.db.drive
+				if type(db) ~= "table" then r.cut17a = { none = true } return end
+				local oldLog = db.log
+				local oldCut = DR.cut
+				local cutCopy = {}
+				if type(oldCut) == "table" then
+					for k, v in pairs(oldCut) do
+						if type(v) == "table" then
+							local sub = {}
+							for sk, sv in pairs(v) do sub[sk] = sv end
+							cutCopy[k] = sub
+						else
+							cutCopy[k] = v
+						end
+					end
+				end
+				db.log = { rides = {}, team = {}, shift = { start = 1796800123 } }
+				if fn(DR, "CutTick") then DR.CutTick() end
+				W.Fire("DRIVE_RITUAL", "Dan Rider", "h", { caster = W.myKey, helper = "bob clicker", helperName = "Bob Clicker" })
+				W.Fire("DRIVE_RITUAL", "Dan Rider", "h", { caster = W.myKey, helper = "cam clicker", helperName = "Cam Clicker" })
+				W.Fire("DRIVE_RITUAL", "Dan Rider", "s", { caster = W.myKey })
+				local realCut = originalOf(DR, "Cut")
+				local rows = (type(realCut) == "function" and realCut()) or {}
+				local casts, bobClicks, camClicks = 0, 0, 0
+				for _, row in ipairs(rows) do
+					if row.key == W.myKey then casts = row.casts or 0 end
+					if row.key == "bob clicker" then bobClicks = row.clicks or 0 end
+					if row.key == "cam clicker" then camClicks = row.clicks or 0 end
+				end
+				db.log = oldLog
+				if type(DR.cut) == "table" and type(oldCut) == "table" then
+					for k in pairs(DR.cut) do DR.cut[k] = nil end
+					for k, v in pairs(cutCopy) do DR.cut[k] = v end
+				end
+				if fn(DR, "CutTick") then DR.CutTick() end
+				r.cut17a = { casts = casts, bobClicks = bobClicks, camClicks = camClicks }
+			end)
 			return true
 		end,
 		verify = function()
@@ -1869,6 +2050,28 @@ do
 				out[#out + 1] = result("14d Whisper back toggle sync", "pass", "proved Whisper back chip toggles on -> off -> on and stays in sync with drive.autoReply", "263-14d")
 			else
 				out[#out + 1] = result("14d Whisper back toggle sync", "look", ("before=%q after=%q optOff=%s back=%q"):format(tostring(rp.before), tostring(rp.after), tostring(rp.optOff), tostring(rp.back)), "263-14d")
+			end
+			local rl = r.relay14ac
+			if type(rl) ~= "table" or rl.none then
+				out[#out + 1] = result("14a/14c Clicker relay", "skip", "Drive.Heard not available", "263-14ac")
+			elseif rl.broke then
+				out[#out + 1] = result("14a/14c Clicker relay", "look", "check broke: " .. rl.broke, "263-14ac")
+			elseif rl.servedOk and rl.unclearOk and rl.blocked then
+				out[#out + 1] = result("14a/14c Clicker relay", "pass", "proved relayed Trade lead shows whispered, my-window unclear lead arrives tagged heard by clicker with no whisper, and stops when my-window is off", "263-14ac")
+			else
+				out[#out + 1] = result("14a/14c Clicker relay", "look", ("served=%s(h1=%s c1=%s st1=%s) unclear=%s(h2=%s c2=%s st2=%s) blocked=%s"):format(
+					tostring(rl.servedOk), tostring(rl.h1), tostring(rl.c1), tostring(rl.st1),
+					tostring(rl.unclearOk), tostring(rl.h2), tostring(rl.c2), tostring(rl.st2), tostring(rl.blocked)), "263-14ac")
+			end
+			local ct = r.cut17a
+			if type(ct) ~= "table" or ct.none then
+				out[#out + 1] = result("17a Double-clicker credit", "skip", "Drive.Cut not available", "263-17a")
+			elseif ct.broke then
+				out[#out + 1] = result("17a Double-clicker credit", "look", "check broke: " .. ct.broke, "263-17a")
+			elseif ct.casts == 1 and ct.bobClicks == 1 and ct.camClicks == 1 then
+				out[#out + 1] = result("17a Double-clicker credit", "pass", "proved 1 summon cast with 2 clickers credits 1 cast to the Warlock and 1 click to each clicker", "263-17a")
+			else
+				out[#out + 1] = result("17a Double-clicker credit", "look", ("casts=%s bob=%s cam=%s"):format(tostring(ct.casts), tostring(ct.bobClicks), tostring(ct.camClicks)), "263-17a")
 			end
 			return out
 		end })

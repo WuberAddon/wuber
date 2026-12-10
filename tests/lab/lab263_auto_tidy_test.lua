@@ -51,8 +51,10 @@ test("lab 263 tidy: StepsData.lua has unique increasing step numbers, keeps 06b 
 	local data = env.WuberLabBarSteps
 	ok(type(data) == "table" and type(data.rows) == "table", "WuberLabBarSteps.rows loaded")
 	local prevN = 0
-	local has06b, has07, hasGuidelime, hasStaleAfter = false, false, false, false
+	local has06b, has07, hasGuidelime, hasStaleAfter, hasAddonGroup = false, false, false, false, false
+	local opt3Count = 0
 	for _, r in ipairs(data.rows) do
+		if r.k == "h" and tostring(r.t or ""):find("Optional addon checks", 1, true) then hasAddonGroup = true end
 		if r.k == "s" then
 			ok(type(r.n) == "number" and r.n > prevN, "step numbers strictly increase: " .. tostring(r.n) .. " after " .. tostring(prevN))
 			prevN = r.n
@@ -61,12 +63,15 @@ test("lab 263 tidy: StepsData.lua has unique increasing step numbers, keeps 06b 
 			if t:find("[Book]", 1, true) and t:find("[Wuber]", 1, true) then has07 = true end
 			if t:lower():find("guidelime", 1, true) then hasGuidelime = true end
 			if t:find("(after 05a)", 1, true) then hasStaleAfter = true end
+			if t:find("Optional (3+ accounts", 1, true) then opt3Count = opt3Count + 1 end
 		end
 	end
 	ok(has06b, "keeps 06b Skip the boat / zeppelin step")
 	ok(has07, "keeps 07 Book from chat step")
 	ok(not hasGuidelime, "drops 04i Guidelime everywhere")
 	ok(not hasStaleAfter, "removes stale (after 05a) markers")
+	ok(hasAddonGroup, "groups optional addon checks under their own heading")
+	eq(opt3Count, 3, "marks all three 3+ account steps as Optional (3+ accounts...)")
 end)
 
 test("lab 263 tidy: a_263_rider, a_263_driver, and a_263_settings pass in Auto check without sending or mutating WuberDB", function()
@@ -115,7 +120,7 @@ test("lab 263 tidy: a_263_rider, a_263_driver, and a_263_settings pass in Auto c
 		end
 	end
 	eq(#verifyBad, 0, "all 2.6.3 verify checks passed: " .. table.concat(verifyBad, " | "))
-	ok(verifyPass >= 16, "at least 16 verify checks passed including 10c (got " .. verifyPass .. ")")
+	ok(verifyPass >= 19, "at least 19 verify checks passed including 03b, 10c, 14a/14c, 17a (got " .. verifyPass .. ")")
 
 	local sentAfter = #(w.addonLog or {}) + #(w.whispers or {}) + #(w.chatPosts or {}) + #(w.invites or {})
 	eq(sentAfter, sentBefore, "Auto check sent nothing")
