@@ -1,14 +1,21 @@
 -- Module: Net.RingRider
--- Purpose: The rider side of the rings build, today's messages only: who is asked first in a whisper round (seen names in a
---   fresh random order, founders and built-in names last), the back-off after rounds that nobody answers, and the short
---   random wait before the first question when the window opens.
---   Part of the rings build: all of it sits behind W.RINGS_ON (Core.Base, off) and does nothing at load but define
---   functions and its constants table.
--- API: Mod.on, Mod.tier, Mod.hold, Mod.stats, Mod.reset
--- Internals: K (the constants table), S (the state of this session), judge, track
--- Uses: Core.Base; at call time Net.Base (fb, NETK, now), Net.Discovery (round), W.After
--- Later: the lists half (Mod.want, Mod.home, Mod.told) comes in a later part of the same file
--- Events: none; its one-shot timers are started only from the two hooks in Net.Discovery while the switch is on
+-- Purpose: The rider side of the rings build. Section A (switch W.RINGS_ON alone, today's messages only): who is asked first
+--   in a whisper round (seen names in a fresh random order, founders and built-in names last), the back-off after rounds
+--   that nobody answers, and the short random wait before the first question when the window opens. Section B (both
+--   switches): one lighthouse for the place the rider wants, its list kept by a renewal each minute, a second opinion from
+--   another driver, and the rows she is told, which sit in W.drivers and look like any other row.
+--   Part of the rings build: all of it sits behind W.RINGS_ON (Core.Base, off; section B also W.RINGS_LISTS_ON) and does
+--   nothing at load but define functions and its constants table.
+-- API: Mod.on, Mod.tier, Mod.hold, Mod.stats, Mod.reset; section B: Mod.listsOn, Mod.want, Mod.home, Mod.told; for the
+--   hooks and Net.RingList: Mod.tick, Mod.skip, Mod.ttl, Mod.firstHand, Mod.heardM
+-- Internals: K (the constants table), S (section A state), L (section B state), judge, track; section B: pickHome, ask,
+--   advanceHome, loseHome, failHome, addTold, applyRows, secondOpinion, expireTold, step
+-- Uses: Core.Base; at call time Net.Base (fb, NETK, now), Net.Discovery (round), Net.Rings (qArgs, K.MIN_VER),
+--   Net.RingList (the codec), Net.RingBudget (offer), W.After; optional: Net.RingTrust (listsOk, toldRow, audit,
+--   goneSaid), UI.Kit (the rider list's place filter, read only)
+-- Later: (nothing)
+-- Events: none; section A starts one-shot timers only from the two hooks in Net.Discovery while the switch is on; section B
+--   runs on the one-second beacon clock (a hook in Net.Beacons) and has no timer of its own
 -- Standalone: no
 -- Test: tests/net/rings_rider_test.lua
 -- From: new in Wuber 2.6.4
@@ -21,7 +28,22 @@
 -- A round FAILS when none of the drivers it asked answered with their own D within K.Q_TIMEOUT of its last question and
 -- no driver is listed. After K.FAILS failed rounds in a row the next rounds wait 30, 60, then 120 s (each moved by a
 -- random fifth) counted from the start of the last failed round; one answer from any driver (or a listed driver heard
--- later) resets it. A forced round ("Ping drivers", the silent-channel round) is never held back or delayed.
+-- later) resets it. A forced round ("Ping drivers", the silent-channel round) is never held back or delayed, and
+-- neither is a "confirm" round (names a peer passed on in a K).
+--
+-- Section B, the hooks it adds (one line each, all "-- rings"):
+--   3. Net.Discovery, first line of the round's consider step:  Mod.skip(e, scope, force)  -> true: this driver is not asked
+--      by the open-window round, because the rider has one lighthouse (favourites, names to confirm and older-version drivers
+--      are still asked).
+--   4. Net.Beacons tickBeacon:  Mod.tick()  -> the one-second clock of section B.
+--   5. Net.Beacons driverTTL:  Mod.ttl(d)  -> a told row does not expire by today's time-to-live (this module drops it).
+--   6. Net.Beacons heardBeacon, after the old row is found:  Mod.firstHand(old)  -> a driver's own D makes her row first-hand.
+-- The wanted place: Mod.want(place) sets it (tests and the many-clients harness). In real play it is read, once a second
+--   and only while the window is open, from the place filter of the rider list (the state table of UI.Kit, never written):
+--   the place the rider typed or tapped in "Where to?". No place, no lists: the rounds run as in section A.
+-- The wire: Q with fields 4-6 (Net.RingList.qFields) through the outbox budget, M f / c / s read through Mod.heardM, which
+--   Net.RingList calls (it has already cleaned them). An M is taken only from the driver this module asked (its own record,
+--   L.asked) and, for c, only while her subscription runs (150 s after the last renewal).
 
 local _, W = ...
 local Mod = W.Module("Net.RingRider", { "Core.Base" })
@@ -36,6 +58,21 @@ local K = {
 	OPEN_DELAY_MAX = 1.0,          -- ... to this
 	ANSWERED_FOR = 300,            -- a driver who answered this lately is asked first, as today
 	ROUNDS_KEPT = 20,              -- starts of rounds kept for Mod.stats
+	-- section B
+	RETRY_SAME = 300,              -- a driver who refused or timed out is not tried again for this long
+	RENEW = 60,                    -- a renewal of the list question this often (moved by up to a tenth)
+	RENEW_SPREAD = 0.1,
+	SECOND_MIN = 20,               -- the second opinion is asked this long ...
+	SECOND_MAX = 30,               -- ... to this after the first list of a new home
+	SOLE_KEEP = 150,               -- a row only the home vouches for, and the second driver does not know, lives this long
+	TOLD_KEEP = 150,               -- rows told by a home or second driver who is gone live this long
+	TOLD_TTL = 86400,              -- what the time-to-live hook answers for a told row (this module decides, not the clock)
+	TOLD_MAX = 60,                 -- told rows held at most
+	OLD_GAP = 30,                  -- an older-version driver is asked by the rounds at most this often
+	ASKED_KEEP = 150,              -- an M is taken this long after the question it answers (a c: while the subscription runs)
+	SEND_WAIT = 30,                -- a question that the outbox has not sent after this long counts as failed
+	TRY_GAP = 1,                   -- seconds between two searches for a home
+	OLD_SCAN = 5,                  -- seconds between two looks for older-version drivers in the list
 }
 Mod.K = K
 
@@ -75,8 +112,8 @@ end
 function Mod.stats()
 	local starts = {}
 	for i, v in ipairs(S.starts) do starts[i] = v end
-	return { fails = S.fails, nextAt = S.nextAt, backingOff = S.nextAt > 0, held = S.held, deferred = S.deferred,
-		rounds = S.rounds, failed = S.failed, starts = starts }
+	return { fails = S.fails, nextAt = S.nextAt, backingOff = S.nextAt > base().now(), held = S.held, deferred = S.deferred,
+		rounds = S.rounds, failed = S.failed, starts = starts, lists = Mod.listStats and Mod.listStats() or nil }
 end
 
 ---------------------------------------------------------------------------
@@ -123,7 +160,7 @@ local function answeredSince(at)
 		if a > at then return true end
 	end
 	for _, d in pairs(W.drivers) do
-		if (d.heard or 0) > at then return true end
+		if (d.heard or 0) > at and not d.told then return true end -- (a told row's time is not an answer)
 	end
 	return false
 end
@@ -176,6 +213,7 @@ function Mod.hold(scope, force, t)
 		track(t)
 		return false
 	end
+	if scope == "confirm" then return false end -- names a peer passed on: asked at once, not judged
 	if S.fails > 0 and S.lastFailAt and answeredSince(S.lastFailAt) then
 		S.fails, S.nextAt, S.lastFailAt = 0, 0, nil
 	end
@@ -200,4 +238,584 @@ function Mod.hold(scope, force, t)
 	end
 	track(t)
 	return false
+end
+
+---------------------------------------------------------------------------
+-- Section B: one lighthouse, the list, the rows told by somebody (both switches)
+---------------------------------------------------------------------------
+
+-- The state of section B (nothing is saved, nothing is shown).
+local L = {
+	explicit = nil, useExplicit = false, -- Mod.want
+	home = nil,       -- { key, name, addr, place, state "asking" | "home", ask = { stagedAt, sentAt, got } or nil, renewAt, secondAt, secondDone, secondKey, firstSeen }
+	second = nil,     -- { key, stagedAt, sentAt, done }: the one second opinion of this home
+	tried = {},       -- key -> until: refused, timed out or too old in this search
+	fails = 0, nextAt = 0, lastTry = -1000,
+	asked = {},       -- key -> { what "l" | "s", at, place }: the questions of mine that an M may answer
+	told = {},        -- key -> { vouchers = { key -> time }, soleSince }
+	lost = {},        -- key -> when that informant stopped being my home or second opinion
+	old = {}, oldAsked = {}, oldScan = 0, -- older-version drivers seen this session, and when a round last asked them
+	changed = false,
+	st = { l = 0, s = 0, failures = 0, rehomed = 0, homes = 0, ignored = 0, refused = 0, replaced = 0, toldTotal = 0,
+		lists = { f = 0, c = 0, s = 0 }, dropped = { g = 0, sole = 0, keep = 0, hidden = 0 }, errors = 0 },
+	lastError = nil,
+}
+
+local function now() return base().now() end
+local function listCodec() return W.Mod("Net.RingList") end
+
+local function trust(name, ...)
+	local tr = W.Mod("Net.RingTrust")
+	if tr and type(tr[name]) == "function" then return tr[name](...) end
+	return nil
+end
+
+local function minVer()
+	local r = W.Mod("Net.Rings")
+	return r and r.K and r.K.MIN_VER or "2.6.4"
+end
+
+-- Both switches on, and the trust part (when there is one) has not said "no lists this session".
+function Mod.listsOn()
+	return W.RINGS_ON == true and W.RINGS_LISTS_ON == true and trust("listsOk") ~= false
+end
+
+-- A driver's row that shows a version that speaks lists (a told row never counts: its version is unknown).
+local function capable(d)
+	return type(d) == "table" and not d.told and d.ver ~= nil and W.VerAtLeast(d.ver, minVer())
+end
+
+local function active()
+	if not Mod.listsOn() or not uiShown() then return false end
+	if W.RideActive and W.RideActive() then return false end
+	if W.net and W.net.cantSend then return false end
+	return true
+end
+
+local function spread(seconds, fraction)
+	return seconds * (1 + (math.random() * 2 - 1) * fraction)
+end
+
+-- The place the rider wants: what Mod.want set, else the place of the rider list's filter (read only), else none.
+local function wantedPlace()
+	if L.useExplicit then return L.explicit end
+	local ok, place = pcall(function()
+		local kit = W.Mod("UI.Kit")
+		local ui = kit and kit.ui
+		local f = type(ui) == "table" and ui.filter or nil
+		return type(f) == "table" and f.place or nil
+	end)
+	if ok and type(place) == "string" and place ~= "" then return place end
+	return nil
+end
+
+-- Sets the place this rider is looking for (nil: go back to reading the rider list's filter).
+function Mod.want(place)
+	if place == nil then
+		L.explicit, L.useExplicit = nil, false
+	else
+		L.explicit, L.useExplicit = tostring(place), true
+	end
+end
+
+-- The key of my home driver once she has answered, else nil.
+function Mod.home()
+	local h = L.home
+	return h and h.state == "home" and h.key or nil
+end
+
+---------------------------------------------------------------------------
+-- Rows told by somebody
+---------------------------------------------------------------------------
+
+local STATE = { o = "open", b = "busy", p = "paused" }
+
+local function toldCount()
+	local n = 0
+	for _ in pairs(L.told) do n = n + 1 end
+	return n
+end
+
+-- A row of W.drivers for a driver I was told about: every field the beacon handler sets, with the value an ordinary driver
+-- has when that field is unknown, so no screen can tell it from any other row. The internal marks are told, toldBy,
+-- toldAt, toldAge. Its place is the M's place.
+local function buildRow(r, place, from, t)
+	local wire = W.CleanDest(place or "")
+	local d = { key = r.key, name = r.name, addr = r.name }
+	d.destWire = wire ~= "" and wire or nil
+	d.dest, d.destOk = W.ValidDest(wire, nil, nil, nil)
+	if not d.destWire then d.destWire = d.dest end
+	d.price = r.price
+	d.service, d.serviceRefused = W.CleanService("", r.name)
+	d.state = STATE[r.state]
+	d.team, d.seats = 1, 0
+	d.badge = W.ValidBadge("")
+	d.creator = W.IsCreator(r.key)
+	d.proto = W.PROTO
+	d.heard = t - r.age
+	d.via = "CHANNEL"
+	d.danger = 0
+	d.ruleset = W.RulesetOf(nil) or W.Ruleset()
+	d.told, d.toldBy, d.toldAt, d.toldAge = true, from, t, r.age
+	return d
+end
+
+local function dropTold(key, why)
+	local d = W.drivers[key]
+	if d and d.told then
+		W.drivers[key] = nil
+		L.changed = true
+	end
+	L.told[key] = nil
+	if why then L.st.dropped[why] = L.st.dropped[why] + 1 end
+end
+
+-- Is this informant still my home or second opinion, or lost less than TOLD_KEEP ago?
+local function vouching(v, t)
+	local h = L.home
+	if h and (h.key == v or h.secondKey == v) then return true end
+	local at = L.lost[v]
+	return at ~= nil and t - at < K.TOLD_KEEP
+end
+
+-- One row of an M from informant "from" at place: a row I lack becomes a told row; a told row gets one more voucher; a g
+-- row takes away this informant's vouching only; a first-hand row alive is never changed.
+local function applyRow(row, from, place, t, me)
+	local key = row.key
+	if key == me or key == from or W.IsHidden(key) then return false end
+	local d = W.drivers[key]
+	if row.state == "g" then
+		local meta = L.told[key]
+		if d and d.told and meta and meta.vouchers[from] then
+			meta.vouchers[from] = nil
+			if next(meta.vouchers) == nil then dropTold(key, "g") end
+		elseif d and not d.told then
+			trust("goneSaid", from, key)
+		end
+		return false
+	end
+	if d and not d.told then return false end -- she has spoken herself: her own word stands
+	if d and d.told then
+		local meta = L.told[key]
+		if not meta then return false end
+		d.state, d.price, d.heard = STATE[row.state], row.price, t - row.age
+		meta.vouchers[from] = t
+		meta.soleSince = nil
+		L.changed = true
+		return false
+	end
+	if toldCount() >= K.TOLD_MAX then L.st.refused = L.st.refused + 1 return false end
+	if trust("toldRow", from, row) == false then L.st.refused = L.st.refused + 1 return false end
+	local nd = buildRow(row, place, from, t)
+	W.drivers[key] = nd
+	L.told[key] = { vouchers = { [from] = t } }
+	L.st.toldTotal = L.st.toldTotal + 1
+	L.changed = true
+	local nb = W.Mod("Net.Beacons")
+	if nb and nb.noteOnline then W.Safe("online", nb.noteOnline, nd, nil) end -- as for any driver who appears (favourites, watches)
+	return true
+end
+
+-- The rows I hold at a place, first-hand first and the freshest first: { key, state, price } for the codes.
+local function heldRows(place, firstHandOnly)
+	local me, out = base().myKey(), {}
+	for key, d in pairs(W.drivers) do
+		if key ~= me and d.state and d.price and d.dest and W.SamePlace(d.dest, place) and not (firstHandOnly and d.told) then
+			out[#out + 1] = { key = key, state = d.state, price = d.price, told = d.told == true, heard = d.heard or 0 }
+		end
+	end
+	table.sort(out, function(a, b)
+		if a.told ~= b.told then return not a.told end
+		if a.heard ~= b.heard then return a.heard > b.heard end
+		return a.key < b.key
+	end)
+	return out
+end
+
+local function codesFor(place, firstHandOnly)
+	local out, codec = {}, listCodec()
+	for _, r in ipairs(heldRows(place, firstHandOnly)) do out[#out + 1] = codec.code(r.key, r.state, r.price) end
+	return out
+end
+
+-- A first-hand D from the driver herself: her row is hers (hook in the beacon handler, after the old row is found).
+function Mod.firstHand(d)
+	if type(d) ~= "table" then return end
+	if L.told[d.key] then
+		L.told[d.key] = nil
+		L.st.replaced = L.st.replaced + 1
+	end
+	d.told, d.toldBy, d.toldAt, d.toldAge = nil, nil, nil, nil
+end
+
+-- The time-to-live of a told row: today's clock does not drop it (the rules below do); nil for anybody else.
+function Mod.ttl(d)
+	if type(d) == "table" and d.told then return K.TOLD_TTL end
+	return nil
+end
+
+-- The told rows now: copies, oldest first.
+function Mod.told()
+	local out = {}
+	for key, meta in pairs(L.told) do
+		local d = W.drivers[key]
+		if d and d.told then
+			local n = 0
+			for _ in pairs(meta.vouchers) do n = n + 1 end
+			out[#out + 1] = { key = key, name = d.name, place = d.dest, state = d.state, price = d.price, toldBy = d.toldBy,
+				toldAt = d.toldAt, age = d.toldAge, vouchers = n, soleSince = meta.soleSince }
+		end
+	end
+	table.sort(out, function(a, b)
+		if a.toldAt ~= b.toldAt then return a.toldAt < b.toldAt end
+		return a.key < b.key
+	end)
+	return out
+end
+
+-- Every second: told rows that nobody vouches for any more, a row that only the home vouches for and the second opinion did
+-- not know, a row that was replaced, expired or hidden.
+local function expireTold(t)
+	for key, meta in pairs(L.told) do
+		local d = W.drivers[key]
+		if not d or not d.told then
+			L.told[key] = nil
+		elseif W.IsHidden(key) then
+			dropTold(key, "hidden")
+		else
+			local live = false
+			for v in pairs(meta.vouchers) do
+				if vouching(v, t) then live = true break end
+			end
+			if not live then dropTold(key, "keep")
+			elseif meta.soleSince and t - meta.soleSince >= K.SOLE_KEEP then dropTold(key, "sole") end
+		end
+	end
+	for v, at in pairs(L.lost) do
+		if t - at >= K.TOLD_KEEP then L.lost[v] = nil end
+	end
+end
+
+---------------------------------------------------------------------------
+-- One lighthouse
+---------------------------------------------------------------------------
+
+local function usable(key, t)
+	local B = base()
+	if key == B.myKey() or W.IsHidden(key) then return false end
+	local until_ = L.tried[key]
+	if until_ and t < until_ then return false end
+	local off = B.fb.offlineUntil[key]
+	if off and t < off then return false end
+	return true
+end
+
+-- Who to ask: ring-capable open drivers I hold first-hand at the place; then drivers seen lately at the place; then other
+-- ring-capable drivers; then the order of the whisper rounds (favourites, seen, others, Helper file, built-in, founders).
+-- Random inside a tier. Never a hidden driver, never one tried in this search lately.
+local function pickCandidate(place, t, except)
+	local B = base()
+	local t1, t2, t3, have = {}, {}, {}, {}
+	for key, d in pairs(W.drivers) do
+		have[key] = true
+		if not d.told and key ~= except and usable(key, t) and d.state == "open" and capable(d) then
+			local e = { key = key, name = d.name, addr = d.addr or d.name }
+			if d.dest and W.SamePlace(d.dest, place) then t1[#t1 + 1] = e else t3[#t3 + 1] = e end
+		end
+	end
+	for key, s in pairs(B.seenList()) do
+		if not have[key] and key ~= except and type(s) == "table" and s.name and usable(key, t) and W.SeenHere(s)
+			and s.place and W.SamePlace(s.place, place) then
+			t2[#t2 + 1] = { key = key, name = s.name, addr = s.addr or s.name }
+		end
+	end
+	local pool = (#t1 > 0 and t1) or (#t2 > 0 and t2) or (#t3 > 0 and t3) or nil
+	if not pool then
+		local best, bestRank = {}, 99
+		for _, e in ipairs(W.Mod("Net.Discovery") and W.KnownDrivers() or {}) do
+			if not have[e.key] and e.key ~= except and e.addr and usable(e.key, t) then
+				local rank = (e.fav and 1) or (e.founder and 6) or (e.seed and 5) or (e.helper and 4) or (e.unconfirmed or e.contact) and 3 or 2
+				if rank < bestRank then best, bestRank = {}, rank end
+				if rank == bestRank then best[#best + 1] = { key = e.key, name = e.name, addr = e.addr } end
+			end
+		end
+		pool = best
+	end
+	if #pool == 0 then return nil end
+	return pool[math.random(1, #pool)]
+end
+
+-- A whispered Q with fields 4-6 to one driver, through the outbox budget, booked like any whispered Q (the per-driver gap and
+-- the per-minute cap). rec gets stagedAt, and sentAt when the outbox hands it over. False when it could not be staged now.
+local function ask(e, what, place, codes, rec)
+	local B, D = base(), W.Mod("Net.Discovery")
+	local fb, NETK = B.fb, B.NETK
+	local t = now()
+	if W.RideActive and W.RideActive() then return false end
+	if D.capLeft(fb.qSent, t, NETK.Q_CAP, 70) <= 0 then return false end
+	local extra = listCodec().qFields(place, what, codes)
+	if not extra then return false end
+	local function args()
+		if not active() then return nil end
+		rec.sentAt = now()
+		local out = W.Mod("Net.Rings").qArgs()
+		while #out < 3 do out[#out + 1] = "" end
+		for _, v in ipairs(extra) do out[#out + 1] = v end
+		return out
+	end
+	local rb = W.Mod("Net.RingBudget")
+	local staged
+	if rb and type(rb.offer) == "function" then
+		staged = rb.offer("check", e.key .. ":q", e.addr, "Q", args) ~= false
+	else
+		local a = args()
+		staged = a ~= nil and W.Mod("Net.Transport").whisperKind(e.addr, "Q", unpack(a)) ~= false
+	end
+	if not staged then return false end
+	rec.stagedAt = t
+	fb.qAt[e.key], fb.qAddr[e.key] = t, e.addr
+	fb.qSent[#fb.qSent + 1] = t
+	L.asked[e.key] = { what = what, at = t, place = place }
+	L.st[what] = L.st[what] + 1
+	return true
+end
+
+local function loseHome(t)
+	local h = L.home
+	if not h then return end
+	L.lost[h.key] = t
+	if h.secondKey then L.lost[h.secondKey] = t end
+	L.home, L.second = nil, nil
+end
+
+-- A failure: no answer in time, a bounce, a question the outbox never sent. Three in a row: the next try waits 30, 60, 120 s.
+local function failHome(t)
+	local h = L.home
+	if h then L.tried[h.key] = t + K.RETRY_SAME end
+	L.st.failures = L.st.failures + 1
+	L.fails = L.fails + 1
+	if L.fails >= K.FAILS then
+		L.nextAt = t + spread(K.WAITS[math.min(L.fails - K.FAILS + 1, #K.WAITS)], K.SPREAD)
+	end
+	loseHome(t)
+end
+
+local function chooseHome(t, place)
+	L.lastTry = t
+	local e = pickCandidate(place, t, nil)
+	if not e then return end
+	local rec = {}
+	if not ask(e, "l", place, codesFor(place, true), rec) then return end
+	L.home = { key = e.key, name = e.name, addr = e.addr, place = place, state = "asking", ask = rec, renewAt = nil }
+	L.lost[e.key] = nil
+end
+
+local function refreshVouched(key, t)
+	for rk, meta in pairs(L.told) do
+		if meta.vouchers[key] then
+			meta.vouchers[key] = t
+			local d = W.drivers[rk]
+			if d and d.told then d.heard = t end
+		end
+	end
+end
+
+local function advanceHome(t)
+	local h, B = L.home, base()
+	local a = h.ask
+	if not a then
+		if t >= h.renewAt then
+			local rec = {}
+			if ask(h, "l", h.place, codesFor(h.place, false), rec) then h.ask = rec end
+		end
+		return
+	end
+	local off = B.fb.offlineUntil[h.key]
+	if off and off > t then failHome(t) return end -- bounced
+	local answered = a.got or (a.sentAt ~= nil and (B.fb.answeredAt[h.key] or -1) >= a.sentAt)
+	if answered then
+		h.ask = nil
+		if h.state == "asking" then
+			local d = W.drivers[h.key] or (W.hiddenDrivers and W.hiddenDrivers[h.key])
+			if not (a.got or capable(d)) then
+				-- an older version: she stays in the list as any first-hand driver but is not home; the search goes on
+				L.tried[h.key] = t + K.RETRY_SAME
+				L.old[h.key] = true
+				L.home, L.second = nil, nil
+				return
+			end
+			h.state = "home"
+			L.fails, L.nextAt = 0, 0
+			L.st.homes = L.st.homes + 1
+			h.secondAt = t + K.SECOND_MIN + math.random() * (K.SECOND_MAX - K.SECOND_MIN)
+		end
+		h.renewAt = t + spread(K.RENEW, K.RENEW_SPREAD)
+		refreshVouched(h.key, t)
+	elseif (a.sentAt and t - a.sentAt > K.Q_TIMEOUT) or (not a.sentAt and t - a.stagedAt > K.SEND_WAIT) then
+		failHome(t)
+	end
+end
+
+-- The second opinion: one other ring-capable driver of the place, asked once per home with the codes of every row I hold.
+local function secondOpinion(h, t)
+	local B = base()
+	local pool = {}
+	for key, d in pairs(W.drivers) do
+		if key ~= h.key and not d.told and d.state == "open" and capable(d) and usable(key, t) and d.dest and W.SamePlace(d.dest, h.place) then
+			pool[#pool + 1] = { key = key, name = d.name, addr = d.addr or d.name }
+		end
+	end
+	if #pool == 0 then
+		for key, meta in pairs(L.told) do
+			local d = W.drivers[key]
+			if d and d.told and key ~= h.key and usable(key, t) then pool[#pool + 1] = { key = key, name = d.name, addr = d.addr or d.name } end
+		end
+		table.sort(pool, function(a, b) return a.key < b.key end)
+	end
+	if #pool == 0 then return end
+	local e = pool[math.random(1, #pool)]
+	local rec = { key = e.key }
+	if ask(e, "s", h.place, codesFor(h.place, false), rec) then
+		h.secondDone = true
+		L.second = rec
+	end
+end
+
+local function scanOld(t)
+	if t - L.oldScan < K.OLD_SCAN then return end
+	L.oldScan = t
+	for key, d in pairs(W.drivers) do
+		if not d.told and d.ver ~= nil and not capable(d) then L.old[key] = true end
+	end
+end
+
+local function step()
+	local t = now()
+	local on = active()
+	local place = on and wantedPlace() or nil
+	local h = L.home
+	if h and (not on or not place or not W.SamePlace(place, h.place)) then loseHome(t) h = nil end
+	expireTold(t)
+	if on then scanOld(t) end
+	if on and place then
+		if L.home then
+			advanceHome(t)
+			h = L.home
+			if h and h.state == "home" and not h.secondDone and t >= h.secondAt then secondOpinion(h, t) end
+		elseif t >= L.nextAt and t - L.lastTry >= K.TRY_GAP then
+			chooseHome(t, place)
+		end
+	end
+	for key, until_ in pairs(L.tried) do
+		if t >= until_ then L.tried[key] = nil end
+	end
+	for key, a in pairs(L.asked) do
+		if t - a.at > K.ASKED_KEEP then L.asked[key] = nil end
+	end
+	if L.changed then
+		L.changed = false
+		W.DriversChanged()
+	end
+end
+
+-- The clock (hook in Net.Beacons tickBeacon, once a second): section B's upkeep. Nothing while a switch is off.
+function Mod.tick()
+	if not Mod.listsOn() then return end
+	local ok, err = pcall(step)
+	if not ok then L.st.errors, L.lastError = L.st.errors + 1, tostring(err) end
+end
+
+---------------------------------------------------------------------------
+-- What comes back: an M from my home or my second opinion (Net.RingList hands over f, c and s)
+---------------------------------------------------------------------------
+
+function Mod.heardM(addr, name, key, m)
+	if not Mod.listsOn() or type(m) ~= "table" then L.st.ignored = L.st.ignored + 1 return end
+	local ok, err = pcall(function()
+		local t, a, h = now(), L.asked[key], L.home
+		local good = false
+		if a and h and t - a.at <= K.ASKED_KEEP then
+			if m.what == "s" then
+				good = a.what == "s" and L.second ~= nil and L.second.key == key and not L.second.done
+			elseif m.what == "f" or m.what == "c" then
+				good = a.what == "l" and h.key == key
+			end
+		end
+		if not good then L.st.ignored = L.st.ignored + 1 return end
+		local place = (m.place ~= "" and m.place) or a.place
+		local me, added = base().myKey(), 0
+		if m.what == "s" then
+			L.second.done, L.second.got = true, true
+			h.secondKey = key
+			L.lost[key] = nil
+		else
+			if h.ask then h.ask.got = true end
+			if not h.firstSeen then
+				h.firstSeen = true
+				if not h.secondDone then h.secondAt = t + K.SECOND_MIN + math.random() * (K.SECOND_MAX - K.SECOND_MIN) end
+			end
+		end
+		L.st.lists[m.what] = L.st.lists[m.what] + 1
+		for _, row in ipairs(m.rows) do
+			if applyRow(row, key, place, t, me) then added = added + 1 end
+		end
+		if m.what == "s" then
+			-- her "not known to me": my rows that only my home vouches for lose their standing and die after SOLE_KEEP
+			local unknown, flagged = {}, 0
+			for _, c in ipairs(m.unknown) do unknown[c] = true end
+			local codec = listCodec()
+			for rk, meta in pairs(L.told) do
+				local d = W.drivers[rk]
+				local only = meta.vouchers[h.key] ~= nil
+				for v in pairs(meta.vouchers) do
+					if v ~= h.key then only = false end
+				end
+				if d and d.told and only and d.dest and W.SamePlace(d.dest, place) and unknown[codec.code(rk, d.state, d.price)] then
+					if not meta.soleSince then meta.soleSince = t end
+					flagged = flagged + 1
+				end
+			end
+			if trust("audit", h.key, key, added, flagged) == "rehome" then
+				L.tried[h.key] = t + K.RETRY_SAME
+				L.st.rehomed = L.st.rehomed + 1
+				loseHome(t)
+			end
+		end
+		if L.changed then
+			L.changed = false
+			W.DriversChanged()
+		end
+	end)
+	if not ok then L.st.errors, L.lastError = L.st.errors + 1, tostring(err) end
+end
+
+---------------------------------------------------------------------------
+-- What the open-window rounds may still ask (hook in the round's consider step)
+---------------------------------------------------------------------------
+
+-- True: this driver is not asked by this round. With a home, an open-window round asks only favourites, names waiting to be
+-- confirmed and older-version drivers (each at most once per OLD_GAP); everybody else is the lighthouse's business. Forced
+-- rounds ("Ping drivers") and the closed window's rounds are as in section A.
+function Mod.skip(e, scope, force)
+	if force or scope ~= "full" or not Mod.listsOn() then return false end
+	local h = L.home
+	if not h or h.state ~= "home" then return false end
+	if e.fav or e.unconfirmed then return false end
+	if L.old[e.key] then
+		local t, at = now(), L.oldAsked[e.key]
+		if at and t - at < K.OLD_GAP then return true end
+		L.oldAsked[e.key] = t
+		return false
+	end
+	return true
+end
+
+-- Plain numbers: questions sent by kind, failures, the back-off of the search, rows told, rows dropped by rule.
+function Mod.listStats()
+	local s = L.st
+	return { questions = { l = s.l, s = s.s }, failures = s.failures, fails = L.fails, nextAt = L.nextAt,
+		backingOff = L.nextAt > now(), homes = s.homes, rehomed = s.rehomed, told = toldCount(), toldTotal = s.toldTotal,
+		dropped = { g = s.dropped.g, sole = s.dropped.sole, keep = s.dropped.keep, hidden = s.dropped.hidden },
+		lists = { f = s.lists.f, c = s.lists.c, s = s.lists.s }, ignored = s.ignored, refused = s.refused,
+		replaced = s.replaced, errors = s.errors, home = Mod.home() }
 end

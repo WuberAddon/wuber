@@ -568,6 +568,7 @@ function W.WhisperRound(scope, force)
 	if W.RINGS_ON and W.Mod("Net.RingRider").hold(scope, force, t) then return 0 end -- rings
 	local list = {}
 	local function consider(e)
+		if W.RINGS_ON and W.Mod("Net.RingRider").skip(e, scope, force) then return end -- rings
 		local adv = fb.advertHeard[e.key]
 		local advFresh = adv ~= nil and t - adv.at < NETK.ADVERT_FRESH and not W.drivers[e.key]
 		local rh = fb.routeHeard[e.key]

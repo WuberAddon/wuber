@@ -40,6 +40,7 @@ NETK.DRIVER_TTL_WHISPER = 360 -- whisper/guild/group drivers stay listed past on
 
 local function driverTTL(d)
 	if W.RINGS_ON then local t = W.Mod("Net.Rings").ttl(d) if t then return t end end -- rings
+	if W.RINGS_ON then local t = W.Mod("Net.RingRider").ttl(d) if t then return t end end -- rings
 	return (d and d.via ~= nil and d.via ~= "CHANNEL") and NETK.DRIVER_TTL_WHISPER or NETK.DRIVER_TTL
 end
 
@@ -112,6 +113,7 @@ local function heardBeacon(addr, name, key, f, proto, via, viaComm)
 		return
 	end
 	local old = W.drivers[key] or W.hiddenDrivers[key]
+	if W.RINGS_ON and old and old.told then W.Mod("Net.RingRider").firstHand(old) end -- rings
 	local was = old and { state = old.state, dest = old.dest, listed = W.drivers[key] ~= nil }
 	if via == "WHISPER" and not (was and was.listed) then
 		-- asked by whisper only every few minutes (window closed): a driver who dropped off
@@ -841,6 +843,7 @@ local function tickBeacon()
 	local b = beaconFor(nil)
 	if W.RINGS_ON then W.Mod("Net.Rings").tick(b, signature, beaconArgs) end -- rings
 	if W.RINGS_ON then W.Mod("Net.RingList").tick() end -- rings
+	if W.RINGS_ON then W.Mod("Net.RingRider").tick() end -- rings
 	tickPush(b)
 	tickPass(b)
 	if W.TickAnnounce then W.TickAnnounce(b) end
