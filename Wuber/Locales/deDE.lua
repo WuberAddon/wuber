@@ -4075,6 +4075,14 @@ L["Note..."] = "Notiz..."
 -- L["Nobody this time. Thanks for staying."] = "Nobody this time. Thanks for staying."
 -- L["Another ten"] = "Another ten"
 
+-- [08b] TODO: translate
+-- L["Day %d of your streak."] = "Day %d of your streak."
+-- L["One fare today keeps your %d-day streak."] = "One fare today keeps your %d-day streak."
+-- L["New best night!"] = "New best night!"
+-- L["That's your 10th rider tonight."] = "That's your 10th rider tonight."
+-- L["That's your 25th rider tonight."] = "That's your 25th rider tonight."
+-- L["That's your 50th rider tonight."] = "That's your 50th rider tonight."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (dort sind noch nicht genug Leute, um das Portal zu klicken)."
 -- L[" (where you stand)"] = " (wo du stehst)"
