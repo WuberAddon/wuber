@@ -568,6 +568,11 @@ G.settings3 = {
 	{ id = "[circle] <Button> @WhatsNew.lua", action = "click", on = "settings_undo_news", expect = "changed" },
 	{ id = "See what's new <Button> @WhatsNew.lua", action = "click", on = "settings_undo_news", expect = "changed" },
 	{ id = "Not now <Button> @WhatsNew.lua", action = "click", on = "settings_undo_news", expect = "changed" },
+	{ id = "All <Button> @Panel.lua", action = "click", on = "settings_sound", expect = "same", why = "Driver sounds defaults to All on settings_sound, so clicking All keeps the active choice (probed in google_b2_settings_probe_test.lua)" },
+	{ id = "Fares only <Button> @Panel.lua", action = "click", on = "settings_sound", expect = "same", why = "switching Driver sounds segmented control recolours the active pill without changing visibleTexts (probed in google_b2_settings_probe_test.lua)" },
+	{ id = "Off <Button> @Panel.lua", action = "click", on = "settings_sound", expect = "same", why = "switching Driver sounds or Effects segmented control recolours the active pill without changing visibleTexts (probed in b7_settings_effect_test.lua)" },
+	{ id = "Full <Button> @Panel.lua", action = "click", on = "settings_sound", expect = "same", why = "Effects defaults to Full on settings_sound, so clicking Full keeps the active choice (probed in b7_settings_effect_test.lua)" },
+	{ id = "Light <Button> @Panel.lua", action = "click", on = "settings_sound", expect = "same", why = "switching Effects segmented control recolours the active pill without changing visibleTexts (probed in b7_settings_effect_test.lua)" },
 }
 G.simple = {
 	{ id = "Show my week <Button> @Weekly.lua", action = "click", on = "simple_trips", expect = "changed", why = "opens the weekly recap card for this week so far" },

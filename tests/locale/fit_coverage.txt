@@ -131,6 +131,7 @@ drawn	A note with a Ride button when a favourite starts driving.
 drawn	A short hint on the Ride tab.
 drawn	A short line riders read on your row. Empty: none.
 drawn	A short tip inside Wuber the next time you open it.
+drawn	A sound when a new chat request arrives.
 drawn	A summon that beats flying: beside the flight map, on it, and while you fly.
 drawn	A whisper with one of these is a request.
 drawn	About %s min left. A summon takes about %s sec.
@@ -164,6 +165,7 @@ drawn	Asking %s · declined
 drawn	Asking %s · no answer
 drawn	Asking %s...
 drawn	At most once every 15 minutes, never in combat, only when you click. Change the line in Messages.
+drawn	At once
 drawn	Auto
 drawn	Auto mode is careful now: Wuber invites by itself when a whisper clearly asks for a ride (public chat buyers only if you switch that on). Anything a whisper leaves unclear waits in your list as a lead.
 drawn	Auto-accept %s · your time %dg an hour
@@ -286,6 +288,7 @@ drawn	Got it
 drawn	Greeting
 drawn	Happy to click for Warlocks?
 drawn	Heard by riders: %d asked in the last 10 minutes
+drawn	Heard with the game's Sound Effects off.
 drawn	Help: finding drivers
 drawn	Here
 drawn	Hidden messages: at most 12 at once, then 2 a second. One whisper back to a public request (once an hour for each person, never in combat), and one thank-you whisper to your driver after you pay (change or switch off in Settings). Every other line waits for your click, unless you switched it on in Messages.
@@ -434,6 +437,7 @@ drawn	Pin %s
 drawn	Pin a bounty
 drawn	Pin a bounty so drivers see you want it:
 drawn	Ping drivers
+drawn	Play Wuber sounds on the Master channel
 drawn	Players Wuber won't invite or summon. Your crew shares this list.
 drawn	Post an advert when I go online
 drawn	Posts one line in public chat, always starting [Wuber], so riders find you and get the addon.
@@ -462,6 +466,7 @@ drawn	Remove my listing
 drawn	Remove riders after the thanks
 drawn	Removed from the group
 drawn	Replay
+drawn	Reply
 drawn	Report a bug
 drawn	Request buttons
 drawn	Request summon · %s
@@ -629,6 +634,7 @@ drawn	What riders see about you
 drawn	What's new in Wuber 2.4
 drawn	What's new in Wuber 2.5
 drawn	What's new in Wuber 2.6
+drawn	When full
 drawn	When riders wait
 drawn	Where I stand
 drawn	Where to get Wuber
@@ -703,6 +709,7 @@ drawn	Your summons: %s
 drawn	Your week on Wuber
 drawn	Your whispers. Tap one to change it.
 drawn	Your wish is pinned: drivers see it.
+drawn	Zensunim ping
 drawn	Zeppelin
 drawn	a wish, not a payment
 drawn	about %d min

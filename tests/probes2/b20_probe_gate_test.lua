@@ -176,6 +176,8 @@ local function loadCoverage()
 		["Minimap button"] = { "minimap" },
 		["Show my Pioneer emblem"] = { "myEmblem" },
 		["Sounds"] = { "sound" },
+		["Play Wuber sounds on the Master channel"] = { "soundMaster" },
+		["Zensunim ping"] = { "leadSound" },
 		["Effects"] = { "fx" },
 		["Reduce motion"] = { "reduceMotion" },
 		["Badges over heads"] = { "plates" },
@@ -249,6 +251,11 @@ local function loadCoverage()
 		"Button <Button> @Rows.lua",
 		"Chat box <Button> @Rows.lua",
 		"Off <Button> @Rows.lua",
+		"All <Button> @Panel.lua",
+		"Fares only <Button> @Panel.lua",
+		"Full <Button> @Panel.lua",
+		"Light <Button> @Panel.lua",
+		"Off <Button> @Panel.lua",
 	}
 	for _, id in ipairs(knownSettingsScreenControls) do
 		cov.settingsScreenCtrl[id] = true

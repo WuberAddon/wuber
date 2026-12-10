@@ -142,8 +142,12 @@ local PROBES = {
 		get = function(W) return W.Drive.opts().whisperMode or "auto" end },
 	{ key = "drive.acceptUnder", sec = "driving", adv = true, kind = "toggle",
 		get = function(W) return W.Drive.opts().acceptUnder == true end },
-	{ key = "drive.kickAfter", sec = "driving", adv = true, kind = "toggle",
-		get = function(W) return W.Drive.opts().kickAfter == true end },
+	{ key = "drive.kickAfter", sec = "driving", adv = true, kind = "segmented", alt = "now",
+		get = function(W)
+			local o = W.Drive.opts()
+			if o.kickAfter == false then return "off" end
+			return o.kickNow == true and "now" or "full"
+		end },
 	{ key = "drive.leavers", sec = "driving", adv = true, kind = "segmented", alt = "off",
 		get = function(W)
 			local o = W.Drive.opts()
@@ -198,8 +202,12 @@ local PROBES = {
 	-- Sound and effects (Simple)
 	{ key = "sound", sec = "sound", adv = false, kind = "toggle",
 		get = function(W) return W.db.sound ~= false end },
+	{ key = "soundMaster", sec = "sound", adv = false, kind = "toggle",
+		get = function(W) return W.db.soundMaster == true end },
 	{ key = "driverSounds", sec = "sound", adv = false, kind = "segmented", alt = "fares",
 		get = function(W) return W.db.driverSounds or "all" end },
+	{ key = "leadSound", sec = "sound", adv = false, kind = "toggle",
+		get = function(W) return W.db.leadSound ~= false end },
 	{ key = "fx", sec = "sound", adv = false, kind = "segmented", alt = "light",
 		get = function(W) return W.db.fx or "full" end },
 	{ key = "reduceMotion", sec = "sound", adv = false, kind = "toggle",

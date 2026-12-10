@@ -307,7 +307,7 @@ function DR.SendConfig()
 	-- a helper who leads after the captain left answers with the crew's copy (DR.Selling/Mode/RaidOn follow the CFG)
 	local selling = DR.Selling()
 	local raid = DR.Mode() == "raid"
-	DR.Send("CFG", selling and 1 or 0, ch.price, DR.MaxGroup(), o.kickAfter and 1 or 0, o.whisperMode, ch.dest or "",
+	DR.Send("CFG", selling and 1 or 0, ch.price, DR.MaxGroup(), o.kickAfter and (o.kickNow and 2 or 1) or 0, o.whisperMode, ch.dest or "",
 		DR.StationsWire(), raid and "raid" or "sell", DR.RaidOn() and 1 or 0,
 		o.raidsum == false and 0 or 1, o.raidclick == false and 0 or 1, DR.PassWire and DR.PassWire() or "",
 		DR.ClickersOfflineWire and DR.ClickersOfflineWire() or "")
@@ -575,7 +575,7 @@ function DR.KeepOwnConfig()
 	local ch = DR.char()
 	if ch.captain == "" or type(ch.crewOwn) == "table" then return false end
 	local opts = DR.opts()
-	ch.crewOwn = { price = ch.price, dest = ch.dest, maxGroup = opts.maxGroup, kickAfter = opts.kickAfter,
+	ch.crewOwn = { price = ch.price, dest = ch.dest, maxGroup = opts.maxGroup, kickAfter = opts.kickAfter, kickNow = opts.kickNow,
 		whisperMode = opts.whisperMode, service = ch.service, paused = ch.paused == true, caster = ch.caster }
 	if type(opts.keywords) == "table" then
 		ch.crewOwn.keywords = {}
@@ -599,6 +599,7 @@ function DR.RestoreOwnConfig()
 	if own.maxGroup == nil then opts.maxGroup = nil
 	else opts.maxGroup = (mg and mg == mg and mg >= 3) and math.min(40, math.floor(mg)) or 0 end
 	if type(own.kickAfter) == "boolean" then opts.kickAfter = own.kickAfter else opts.kickAfter = nil end
+	if type(own.kickNow) == "boolean" then opts.kickNow = own.kickNow else opts.kickNow = nil end
 	local mode = own.whisperMode
 	if mode == "auto" or mode == "macro" or mode == "box" or mode == "off" then opts.whisperMode = mode else opts.whisperMode = nil end
 	-- (AU24-31) what the captain's SVC and PAU overwrote: service name, invite words, pause, who casts

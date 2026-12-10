@@ -32,9 +32,11 @@ WuberLabBarSteps = {
 		-- [04c]
 		{ k = "s", n = 47, t = "Only with Polestar running a guide step in a city or town Wuber lists, in another zone and far away: /reload, open Wuber Ride: the For you row offers that place as Next stop (after 05a). On a step in the zone you are in: no Next stop." },
 		-- [04d]
+		{ k = "s", n = 48, t = "Only with TomTom and Questie: Ctrl-click a Questie quest pin in a town Wuber lists, in another zone and far away, so TomTom's arrow points there. Open Wuber Ride: the For you row offers that town as Next stop (after 05a). Remove the waypoint: the chip goes within ten seconds." },
 		-- [04e]
 		-- [04f]
 		-- [04g]
+		{ k = "s", n = 50, t = "Only with Shortest Path Forever: Shift-click a far town Wuber lists, in another zone, on the world map so a journey starts. Open Wuber Ride: the For you row offers that town as Next stop (after 05a). Cancel the journey: the chip goes within ten seconds." },
 		-- [04h]
 		{ k = "s", n = 56, t = "Only with RestedXP Guides running a guide whose step is in a city or town Wuber lists, in another zone and far away: open Wuber Ride: the For you row offers that place as Next stop (after 05a). On a 'fly to' step: no Next stop. Without RestedXP, skip this step." },
 		-- [04i]
@@ -107,8 +109,11 @@ WuberLabBarSteps = {
 		-- [17d]
 		{ k = "s", n = 50, t = "Summon the second account and do not pay yet. From it whisper the Warlock: how much? The big button now offers the reminder; click it once: the second account gets your price line. Wait half a minute, type how much in party chat: the same, one click, one whisper. Nothing was whispered before you clicked." },
 		-- [17e]
+		{ k = "s", n = 68, t = "On the Warlock open Settings, Driving: Remove riders after the thanks shows At once, When full and Off, with When full picked. Pick At once. Summon one rider with room left in the group, take the payment and click the big button to thank them: the same click takes them out of the group. Set it back to When full." },
 		-- [17f]
+		{ k = "s", n = 67, t = "Shift-click a row on your driver list: a small box opens with the name selected. Press Ctrl+C, click into the chat line and press Ctrl+V: the name is there. Press Esc: the box closes and Wuber stays open. Do it once in a fight: no message about a blocked action." },
 		-- [17g]
+		{ k = "s", n = 69, t = "On the Warlock open Settings, Sound: Zensunim ping is on and Play Wuber sounds on the Master channel is off. Switch the Master one on and untick Sound Effects in the game's own sound options. Have the second account type wtb summon in Trade: you hear the ping. Switch Zensunim ping off and have it ask again a minute later: no ping. Then put all three back as they were." },
 		-- [17h]
 		{ k = "h", t = "End" },
 		{ k = "s", n = 990, t = "Click \"End test\", then log out normally (not Alt-F4) so the game saves the Lab report." },

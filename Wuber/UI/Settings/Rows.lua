@@ -1298,16 +1298,31 @@ local function buildDriving(drive, dy)
 	dy = optToggle(drive, dy, "acceptUnder", W.L["Count a smaller payment as paid"], W.L["Off: they're asked for the rest."],
 		W.L["Off: the big button never accepts less than your price; the rider is asked for the rest. On: any payment counts."])
 	-- a crew window follows its captain's setting here, like "Show ride passphrase": a click there changes nothing
-	local kickTip = W.L["Paid riders stay in the group until the group is full and another rider is waiting, then the next click removes one. Your crew does the same."]
-	dy = toggleRow(drive, dy, "drive.kickAfter", W.L["Remove riders after the thanks"], W.L["Only when the group is full and another rider is waiting. Shared with your crew."],
-		kickTip,
-		function() return dopts().kickAfter == true end, function(on, t)
-			if crewWindow() then
-				if t then t:SetOn(dopts().kickAfter == true, true) end
-				return
-			end
-			setOpt("kickAfter", on)
-		end)
+	local kr
+	local kickNowTip = W.L["Your thank-you click also removes the rider."]
+	local kickFullTip = W.L["Only when the group is full and another rider is waiting."]
+	local kickOffTip = W.L["Riders stay until they leave."]
+	local function kickMode()
+		local ko = dopts()
+		if ko.kickAfter == false then return "off" end
+		return ko.kickNow == true and "now" or "full"
+	end
+	kr, dy = row(drive, dy, W.L["Remove riders after the thanks"], W.L["Shared with your crew."], kickFullTip .. " " .. W.L["Shared with your crew."], 84)
+	local kseg = Mod.segmented(kr, {
+		{ value = "now", label = W.L["At once"], tip = kickNowTip },
+		{ value = "full", label = W.L["When full"], tip = kickFullTip },
+		{ value = "off", label = W.L["Off"], tip = kickOffTip },
+	}, kickMode(), function(v, self)
+		if crewWindow() then
+			if self then self:SetValue(kickMode()) end
+			return
+		end
+		dopts().kickNow = (v == "now")
+		setOpt("kickAfter", v ~= "off")
+	end, INNER - 28, 30)
+	kseg:SetPoint("BOTTOMLEFT", kr, "BOTTOMLEFT", 16, 12)
+	kseg.row = kr
+	st.controls["drive.kickAfter"] = kseg
 	local lr
 	local blkTip = W.L["A rider who was summoned, landed and left the group owing gold is blocked by themselves (Undo for 10 seconds)."]
 	local tellTip = W.L["A blocked player who asks again gets one whisper saying why (at most once every ten minutes)."]
@@ -1780,7 +1795,7 @@ local function sync8()
 	end
 	-- (round 9) a crew window's "Show ride passphrase" is greyed and says it follows the captain
 	local member = crewWindow()
-	for key, plain in pairs({ ["drive.showPass"] = W.L["Two words you and the rider both see."], ["drive.kickAfter"] = W.L["Only when the group is full and another rider is waiting. Shared with your crew."] }) do
+	for key, plain in pairs({ ["drive.showPass"] = W.L["Two words you and the rider both see."], ["drive.kickAfter"] = W.L["Shared with your crew."] }) do
 		local sp = c[key]
 		if sp then
 			sp:SetAlpha(member and 0.4 or 1)
@@ -1788,6 +1803,12 @@ local function sync8()
 				sp.row.desc:SetText(member and W.L["Follows your captain's setting."] or plain)
 			end
 		end
+	end
+	local kseg = c["drive.kickAfter"]
+	if kseg and kseg.SetValue then
+		local ko = dopts()
+		local kv = ko.kickAfter == false and "off" or (ko.kickNow == true and "now" or "full")
+		if kseg.value ~= kv then kseg:SetValue(kv) end
 	end
 	local fw = c.foldWide
 	if fw then

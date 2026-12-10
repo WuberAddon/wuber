@@ -1504,6 +1504,11 @@ L["Count a smaller payment as paid"] = "Kleinere Zahlung als bezahlt zählen"
 L["Off: they're asked for the rest."] = "Aus: Es wird um den Rest gebeten."
 L["Off: the big button never accepts less than your price; the rider is asked for the rest. On: any payment counts."] = "Aus: Der große Knopf akzeptiert nie weniger als deinen Preis; der Fahrgast wird um den Rest gebeten. An: Jede Zahlung zählt."
 L["Remove riders after the thanks"] = "Fahrgäste nach dem Dank entfernen"
+-- L["At once"] = "At once"
+-- L["When full"] = "When full"
+-- L["Your thank-you click also removes the rider."] = "Your thank-you click also removes the rider."
+-- L["Only when the group is full and another rider is waiting."] = "Only when the group is full and another rider is waiting."
+-- L["Riders stay until they leave."] = "Riders stay until they leave."
 L["Shared with your crew."] = "Mit deiner Crew geteilt."
 L["After the thank-you whisper the rider is removed from your group, freeing the seat. Your crew does the same."] = "Nach dem Dankes-Flüstern wird der Fahrgast aus deiner Gruppe entfernt und gibt den Platz frei. Deine Crew macht dasselbe."
 L["A rider who was summoned, landed and left the group owing gold is blocked by themselves (Undo for 10 seconds)."] = "Ein Fahrgast, der beschworen wurde, gelandet ist und die Gruppe verlassen hat, ohne Gold zu zahlen, wird von selbst gesperrt (Rückgängig 10 Sekunden lang)."
@@ -4132,6 +4137,17 @@ L["Note..."] = "Notiz..."
 -- L["Gold earned: %s"] = "Gold earned: %s"
 
 -- L["Next stop %s? %s summons there · %s."] = "Next stop %s? %s summons there · %s."
+
+-- [17f] TODO: translate
+-- L["Shift-click: copy the name."] = "Shift-click: copy the name."
+-- L["Press Ctrl+C to copy."] = "Press Ctrl+C to copy."
+
+-- L["Play Wuber sounds on the Master channel"] = "Play Wuber sounds on the Master channel"
+-- L["Heard with the game's Sound Effects off."] = "Heard with the game's Sound Effects off."
+-- L["Wuber's sounds then follow the game's Master volume."] = "Wuber's sounds then follow the game's Master volume."
+-- L["Zensunim ping"] = "Zensunim ping"
+-- L["A sound when a new chat request arrives."] = "A sound when a new chat request arrives."
+-- L["Plays again when that player asks again. Needs Driver sounds on All."] = "Plays again when that player asks again. Needs Driver sounds on All."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (dort sind noch nicht genug Leute, um das Portal zu klicken)."

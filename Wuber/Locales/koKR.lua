@@ -1503,6 +1503,11 @@ L["Count a smaller payment as paid"] = "적은 금액도 지불로 인정"
 L["Off: they're asked for the rest."] = "끔: 나머지를 요청합니다."
 L["Off: the big button never accepts less than your price; the rider is asked for the rest. On: any payment counts."] = "끔: 큰 버튼은 내 가격보다 적은 금액을 받지 않으며, 승객에게 나머지를 요청합니다. 켬: 어떤 금액이든 지불로 인정합니다."
 L["Remove riders after the thanks"] = "감사 인사 후 승객 내보내기"
+-- L["At once"] = "At once"
+-- L["When full"] = "When full"
+-- L["Your thank-you click also removes the rider."] = "Your thank-you click also removes the rider."
+-- L["Only when the group is full and another rider is waiting."] = "Only when the group is full and another rider is waiting."
+-- L["Riders stay until they leave."] = "Riders stay until they leave."
 L["Shared with your crew."] = "크루와 공유됩니다."
 L["After the thank-you whisper the rider is removed from your group, freeing the seat. Your crew does the same."] = "감사 귓속말 후 승객을 내 파티에서 내보내 자리를 비웁니다. 크루도 같은 동작을 합니다."
 L["A rider who was summoned, landed and left the group owing gold is blocked by themselves (Undo for 10 seconds)."] = "소환되어 도착한 뒤 골드를 내지 않고 파티를 나간 승객은 자동으로 차단됩니다 (10초 동안 되돌리기 가능)."
@@ -4131,6 +4136,17 @@ L["Note..."] = "메모..."
 -- L["Gold earned: %s"] = "Gold earned: %s"
 
 -- L["Next stop %s? %s summons there · %s."] = "Next stop %s? %s summons there · %s."
+
+-- [17f] TODO: translate
+-- L["Shift-click: copy the name."] = "Shift-click: copy the name."
+-- L["Press Ctrl+C to copy."] = "Press Ctrl+C to copy."
+
+-- L["Play Wuber sounds on the Master channel"] = "Play Wuber sounds on the Master channel"
+-- L["Heard with the game's Sound Effects off."] = "Heard with the game's Sound Effects off."
+-- L["Wuber's sounds then follow the game's Master volume."] = "Wuber's sounds then follow the game's Master volume."
+-- L["Zensunim ping"] = "Zensunim ping"
+-- L["A sound when a new chat request arrives."] = "A sound when a new chat request arrives."
+-- L["Plays again when that player asks again. Needs Driver sounds on All."] = "Plays again when that player asks again. Needs Driver sounds on All."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (그곳에 차원문을 클릭할 사람이 아직 부족합니다)."

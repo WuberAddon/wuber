@@ -272,6 +272,8 @@ test("v24 diet b: Badges over heads writes plates and emblems; Turn on friendly 
 	eq(#r:findText("Crowns and badges over heads", true, true), 0, "old Crowns and badges row gone")
 	eq(#r:findText("Pioneer emblems over heads", true, true), 0, "old Pioneer emblems row gone")
 	eq(st.controls.emblems, nil, "emblems key left st.controls")
+	r:scrollIntoView(st.controls.plates)
+	w:advance(0.5)
 	r:click(st.controls.plates)
 	w:advance(0.5)
 	eq(r.env.WuberDB.plates, false, "WuberDB.plates set false")
