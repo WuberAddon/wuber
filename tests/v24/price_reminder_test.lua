@@ -44,6 +44,7 @@ local function setupLanded(opts)
 		shortTold = opts.shortTold,
 		reminded = opts.reminded,
 		tries = opts.tries or 0,
+		walked = opts.walked,
 	}
 	DR.customers[c.key] = c
 	DR.Changed()
@@ -301,6 +302,23 @@ test("drive.price_reminder: nothing for paid rider, not-yet-landed rider, lead, 
 		eq(#a.W.Drive.Pending(), 0, "non-speaking driver window owes nothing")
 		T.clean(w)
 	end
+end)
+
+test("drive.price_reminder: walked rider (c.walked) asking 'how much?' gets no reminder and nothing queued", function()
+	local w, a, DR, c = setupLanded({ walked = true, price = 5000, paid = 0 })
+	local before = #w:whispersTo(DAN)
+	eq(DR.PriceAsked("how much?", DAN), false, "walked rider: DR.PriceAsked returns false")
+	w:botWhisper(DAN, a, "how much?")
+	a:fire("CHAT_MSG_PARTY", "how much?", DAN)
+	w:advance(1)
+	eq(c.wantsPrice, nil, "walked rider: wantsPrice not set")
+	eq(#DR.Pending(), 0, "walked rider: nothing queued")
+	eq(#w:whispersTo(DAN), before, "walked rider: nothing whispered")
+	-- Even if wantsPrice was already set before walking in, DR.Pending must not queue pay/short
+	c.wantsPrice = true
+	c.priceTold = nil
+	eq(#DR.Pending(), 0, "walked rider with wantsPrice set: DR.Pending queues nothing")
+	T.clean(w)
 end)
 
 test("drive.price_reminder: source guard - Wuber/Drive/Chat.lua has no SendChatMessage", function()

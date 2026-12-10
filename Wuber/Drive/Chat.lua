@@ -569,7 +569,7 @@ function DR.Pending()
 		elseif c.state == "paid" then
 			if not c.thanked and DR.Speaks(c.cashier) then kind = (c.paid or 0) > (c.price or 0) and "tip" or "thanks" end
 		elseif c.state == "arrived" then
-			if c.wantsPrice and not c.priceTold and due(c) > 0 then
+			if c.wantsPrice and not c.priceTold and not c.walked and due(c) > 0 then
 				if c.short then
 					if DR.Speaks(c.cashier) then kind = "short" end
 				elseif DR.Speaks(c.caster) then
@@ -726,7 +726,7 @@ function DR.PriceAsked(text, sender)
 	text, sender = str(text), str(sender)
 	if not text or not sender then return false end
 	local c = call("Find", sender)
-	if type(c) ~= "table" or c.state ~= "arrived" then return false end
+	if type(c) ~= "table" or c.state ~= "arrived" or c.walked then return false end
 	if due(c) <= 0 then return false end
 	if call("Classify", text) ~= "price" then return false end
 	if c.wantsPrice and not c.priceTold then return false end
