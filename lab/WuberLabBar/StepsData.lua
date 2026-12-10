@@ -108,6 +108,7 @@ WuberLabBarSteps = {
 		{ k = "s", n = 50, t = "Summon the second account and do not pay yet. From it whisper the Warlock: how much? The big button now offers the reminder; click it once: the second account gets your price line. Wait half a minute, type how much in party chat: the same, one click, one whisper. Nothing was whispered before you clicked." },
 		-- [17e]
 		-- [17f]
+		{ k = "s", n = 67, t = "Shift-click a row on your driver list: a small box opens with the name selected. Press Ctrl+C, click into the chat line and press Ctrl+V: the name is there. Press Esc: the box closes and Wuber stays open. Do it once in a fight: no message about a blocked action." },
 		-- [17g]
 		-- [17h]
 		{ k = "h", t = "End" },
