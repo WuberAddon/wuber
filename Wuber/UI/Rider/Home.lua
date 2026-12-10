@@ -169,38 +169,41 @@ end
 -- "Ride again" is Home's main button; the whole card still opens the booking. (2.6.0 look) A 1 px accent edge (u.edge,
 -- an outline one sublevel under the fill, as the raid card's) that hover and press leave alone, and a small accent pin
 -- (u.pin) before the "Your usual" caption, which moves right to make room.
-local USUAL_H = 80
+local USUAL_H, USUAL_COMPACT_H = 80, 34
 local function buildUsual(content)
 	local u = CreateFrame("Button", nil, content)
-	u:SetSize(INNER, USUAL_H)
-	u:SetPoint("TOPLEFT", content, "TOPLEFT", PAD, 0)
-	u:SetFrameLevel(content:GetFrameLevel() + 3)
-	u.under = u
-	u.glow = noGlow() -- (design 1) one flat card colour: no gold halo, no violet gradient
-	u.bg = T.Rounded(u, "card", 16, "BACKGROUND", 0)
-	u.edge = T.Rounded(u, "accent", 17, "BACKGROUND", -1, 1)
-	T.FlatCard(u, u.bg, { edge = false }) -- (2.6.0 look) flat on the sheet ("panel"); the accent edge above is its edge
+	u:SetSize(INNER, USUAL_H); u:SetPoint("TOPLEFT", content, "TOPLEFT", PAD, 0); u:SetFrameLevel(content:GetFrameLevel() + 3)
+	u.under, u.glow = u, noGlow()
+	u.bg, u.edge = T.Rounded(u, "card", 16, "BACKGROUND", 0), T.Rounded(u, "accent", 17, "BACKGROUND", -1, 1)
+	T.FlatCard(u, u.bg, { edge = false })
 	u.kicker = T.Text(u, "caption", "muted", "LEFT", "bold")
-	u.kicker:SetPoint("TOPLEFT", u, "TOPLEFT", 16 + 14 + 4, -13)
-	u.kicker:SetText(W.L["Your usual"])
-	u.pin = T.Icon(u, "pin", 14, "accent", "OVERLAY")
-	u.pin:SetPoint("RIGHT", u.kicker, "LEFT", -4, 0)
-	u.title = T.Text(u, "heading", "white", "LEFT", "bold")
-	u.title:SetPoint("TOPLEFT", u, "TOPLEFT", 16, -30)
-	u.title:SetWidth(200)
-	u.sub = T.Text(u, "sub", "muted", "LEFT", "regular")
-	u.sub:SetPoint("TOPLEFT", u, "TOPLEFT", 16, -54)
-	u.sub:SetWidth(200)
-	u.price = T.Text(u, "title", "gold", "RIGHT", "bold")
-	u.price:SetPoint("RIGHT", u, "RIGHT", -16, 0)
+	u.kicker:SetPoint("TOPLEFT", u, "TOPLEFT", 34, -13); u.kicker:SetText(W.L["Your usual"])
+	u.pin = T.Icon(u, "pin", 14, "accent", "OVERLAY"); u.pin:SetPoint("RIGHT", u.kicker, "LEFT", -4, 0)
+	u.title = T.Text(u, "heading", "white", "LEFT", "bold"); u.title:SetPoint("TOPLEFT", u, "TOPLEFT", 16, -30); u.title:SetWidth(200)
+	u.sub = T.Text(u, "sub", "muted", "LEFT", "regular"); u.sub:SetPoint("TOPLEFT", u, "TOPLEFT", 16, -54); u.sub:SetWidth(200)
+	u.price = T.Text(u, "title", "gold", "RIGHT", "bold"); u.price:SetPoint("RIGHT", u, "RIGHT", -16, 0)
+	function u.SetCompact(self, compact)
+		self.compact = compact and true or false
+		self:SetHeight(self.compact and USUAL_COMPACT_H or USUAL_H)
+		self.kicker:ClearAllPoints(); self.pin:ClearAllPoints(); self.title:ClearAllPoints(); self.price:ClearAllPoints()
+		if self.compact then
+			self.kicker:SetPoint("LEFT", self, "LEFT", 30, 0); self.pin:SetPoint("RIGHT", self.kicker, "LEFT", -4, 0)
+			self.price:SetPoint("RIGHT", self, "RIGHT", -12, 0)
+			local kw, pw = math.ceil(N(T.TextWidth(self.kicker)) or 70), math.ceil(N(T.TextWidth(self.price)) or 40)
+			self.title:SetPoint("LEFT", self.kicker, "RIGHT", 8, 0); self.title:SetWidth(math.max(60, INNER - 58 - kw - pw))
+			self.sub:Hide()
+		else
+			self.kicker:SetPoint("TOPLEFT", self, "TOPLEFT", 34, -13); self.pin:SetPoint("RIGHT", self.kicker, "LEFT", -4, 0)
+			self.title:SetPoint("TOPLEFT", self, "TOPLEFT", 16, -30); self.title:SetWidth(200)
+			self.price:SetPoint("RIGHT", self, "RIGHT", -16, 0); self.sub:Show()
+		end
+		return self.compact and (USUAL_COMPACT_H + 8) or (USUAL_H + 12)
+	end
 	u:RegisterForClicks("LeftButtonUp")
 	safeScript(u, "OnEnter", function(self) self.bg:SetColor("hover") end)
 	safeScript(u, "OnLeave", function(self) self.bg:SetColor(self.flatColour, self.flatAlpha) end)
-	T.Press(u, { fill = u.bg })
-	safeScript(u, "OnClick", usualGo)
-	T.Tip(u, W.L["Your usual"], function(self)
-		return W.L["Your most frequent ride. One click takes you straight to booking it."]
-	end)
+	T.Press(u, { fill = u.bg }); safeScript(u, "OnClick", usualGo)
+	T.Tip(u, W.L["Your usual"], function() return W.L["Your most frequent ride. One click takes you straight to booking it."] end)
 	u:Hide()
 	return u
 end
@@ -892,7 +895,7 @@ local function buildWhere(s, sheet)
 	w:SetPoint("TOPLEFT", sheet, "TOPLEFT", 0, -14); w:SetPoint("BOTTOMRIGHT", sheet, "BOTTOMRIGHT", 0, 0)
 	safeScript(w, "OnHide", function() if ui.armedPlace and ui.armedPlace.button == w.go and type(UI.ArmPlaceRequest) == "function" then UI.ArmPlaceRequest(nil) end end)
 	w.heading = T.Text(w, "heading", "white", "LEFT", "bold")
-	w.heading:SetPoint("TOPLEFT", w, "TOPLEFT", PAD, -4); w.heading:SetWidth(INNER); w.heading:SetText(W.L["Where to?"]); T.FitOrWrap(w.heading)
+	w.heading:SetPoint("TOPLEFT", w, "TOPLEFT", PAD, -8); w.heading:SetWidth(INNER); w.heading:SetText(W.L["Where to?"]); T.FitOrWrap(w.heading)
 	w.count = whereText(w, "sub", "muted", "LEFT", "regular", INNER); w.count:SetPoint("TOPLEFT", w.heading, "BOTTOMLEFT", 0, -2)
 	local grid = CreateFrame("Frame", nil, w)
 	grid:SetSize(INNER, 120); grid:SetPoint("TOPLEFT", w.count, "BOTTOMLEFT", 0, -6)
@@ -1013,12 +1016,12 @@ local function buildHome(body)
 	s.chips:SetPoint("TOPLEFT", sheet, "TOPLEFT", PAD, -74)
 	s.chips.list = {}
 	s.header = T.Text(sheet, "heading", "white", "LEFT", "bold")
-	s.header:SetPoint("TOPLEFT", sheet, "TOPLEFT", PAD, -110)
+	s.header:SetPoint("TOPLEFT", sheet, "TOPLEFT", PAD, -114)
 	T.FitOrWrap(s.header)
 	s.count = T.Text(sheet, "sub", "muted", "RIGHT", "regular")
-	s.count:SetPoint("TOPRIGHT", sheet, "TOPRIGHT", -PAD, -114)
+	s.count:SetPoint("TOPRIGHT", sheet, "TOPRIGHT", -PAD, -118)
 	s.back = T.Pill(sheet, W.L["Back"], "ghost", 56, 24)
-	s.back:SetPoint("TOPRIGHT", sheet, "TOPRIGHT", -PAD, -108)
+	s.back:SetPoint("TOPRIGHT", sheet, "TOPRIGHT", -PAD, -112)
 	T.Box(s.back.label, s.back, { min = 56, pad = 20 })
 	safeScript(s.back, "OnClick", function()
 		ui.homeList = false
@@ -1216,56 +1219,36 @@ local function buildHome(body)
 		setShown(s.bell, bellOn)
 		if bellOn then s.bell:SetOn(isWatching(place)) end
 		s.count:ClearAllPoints()
-		s.count:SetPoint("TOPRIGHT", s.sheet, "TOPRIGHT", -PAD, -114)
+		s.count:SetPoint("TOPRIGHT", s.sheet, "TOPRIGHT", -PAD, -118)
 		-- (r47, REV-r47-1) the heading keeps to the room the count and the bell leave: it shrinks first, and a place
 		-- still too long wraps, so "Drivers to Feathermoon Stronghold" never draws over "0 open · 1 online"
 		local rightW = showCount and (N(T.TextWidth(s.count)) or 0) or (showBack and (N(s.back:GetWidth()) or 56) or 0)
 		s.header:SetWidth(math.max(120, INNER - rightW - 8))
 		UI.FillPlaceChips(s, all)
-		-- "Your usual" first, when that driver is online and no search is on
 		local ud, udest = nil, nil
 		if not f then ud, udest = usualRide() end
-		local u = s.usual
-		-- the raid's free summons first, then "Your usual"
-		local rc = s.raidCard
+		local u, rc = s.usual, s.raidCard
 		s.listTop = UI.LIST_PAD
-		-- a heading long enough to wrap takes a second line: what the list shows first stays clear of it (the bell, or with no
-		-- place searched the list bar and the cards: "Conductores conectados" beside the count lost its second line to them)
-		-- (#263) or the game's own answer: it draws the words about 6% wider than the font table and may wrap a heading the table keeps on one line
-		local drawnLines = N(Try(s.header, "GetNumLines")) or 1
+		local headExtra, drawnLines = 0, N(Try(s.header, "GetNumLines")) or 1
 		if s.header.wuberWrapped or drawnLines >= 2 then
-			-- the heading's second line is its drawn size and the line spacing: follow it, not a fixed 18
 			local lines = math.max(2, N(s.header.wuberLines) or 2, drawnLines)
-			-- (2.6.0, text fit F5) its real lines at its drawn size (a heading that shrank first is shorter), no typed floor of 18
-			-- (a /reload with an older file list has no Theme/Stack.lua: the heading's lines at its drawn size, by hand)
-			local headH = T.TextHeight and T.TextHeight(s.header, lines)
-				or (lines * T.DrawnSize("heading") + (lines - 1) * T.Spacing("heading"))
+			local headH = T.TextHeight and T.TextHeight(s.header, lines) or (lines * T.DrawnSize("heading") + (lines - 1) * T.Spacing("heading"))
 			local oneH = T.TextHeight and T.TextHeight(s.header, 1) or T.DrawnSize("heading")
 			local extra = math.ceil(headH - oneH)
-			if ud then
-				-- "Your usual" is on top and the view ends above the main button: the first line of the list takes 8 under the
-				-- heading's last line (not 15), or the list bar's hint line crosses the view's bottom edge by 7 (esES)
-				local headBottom = 110 + headH
-				extra = math.max(0, math.ceil(headBottom + 8 - (LIST_TOP + UI.LIST_PAD)))
-			end
-			s.listTop = s.listTop + extra
+			if ud then extra = math.max(0, math.ceil(114 + headH + 8 - (LIST_TOP + 4 + UI.LIST_PAD))) end
+			if #list > 0 or hiddenN > 0 then headExtra = extra else s.listTop = s.listTop + extra end
 		end
-		-- (design 1, K) the bell button has the first line of the list while a place is searched
 		if bellOn then
-			s.bell:SetParent(content)
-			s.bell:ClearAllPoints()
-			s.bell:SetPoint("TOPLEFT", content, "TOPLEFT", PAD, -s.listTop)
-			T.Fit(s.bell.label) -- laid out now: the game's own answer can shrink the words (they are never cut)
-			s.listTop = s.listTop + 38
+			s.bell:SetParent(content); s.bell:ClearAllPoints(); s.bell:SetPoint("TOPLEFT", content, "TOPLEFT", PAD, -s.listTop)
+			T.Fit(s.bell.label); s.listTop = s.listTop + 38
 		end
-		local mine = UI.BountyMine()
-		local bc = s.bountyChip
-		-- (#317, run 5) what the empty state stands under (your bounty's card, then the Group Finder card when it is on
-		-- top): the empty state is anchored to its BOTTOM, so the game itself lays the stack out and no measured height
-		-- can put the title or the picks under the card
+		local mine, bc = UI.BountyMine(), s.bountyChip
 		s.emptyUnder = nil
-		local fyH = (not f and s.forYou and type(CardsMod.layoutForYou) == "function") and CardsMod.layoutForYou(s, s.listTop) or 0
-		if fyH > 0 then s.listTop = s.listTop + fyH; s.emptyUnder = s.forYou elseif s.forYou then s.forYou:Hide() end
+		local deferForYou = (not f) and (not s.wide) and (ud ~= nil) and (#list > 0) and s.forYou ~= nil and type(CardsMod.layoutForYou) == "function"
+		if not deferForYou then
+			local fyH = (not f and s.forYou and type(CardsMod.layoutForYou) == "function") and CardsMod.layoutForYou(s, s.listTop) or 0
+			if fyH > 0 then s.listTop = s.listTop + fyH; s.emptyUnder = s.forYou elseif s.forYou then s.forYou:Hide() end
+		end
 		if mine then
 			bc.row:SetTitle(W.Lf("Your bounty: %s for %s", money(N(mine.copper) or 0), W.PlaceLabel(mine.place)))
 			bc.row:SetSub(W.Lf("%s min", minutesLeft(mine)))
@@ -1313,15 +1296,17 @@ local function buildHome(body)
 		end
 		if type(W.Eats) == "table" and type(W.Eats.HomeSlot) == "function" then local eh, ec = W.Eats.HomeSlot(content, INNER, PAD, s.listTop) s.listTop = s.listTop + (tonumber(eh) or 0) if ec then s.emptyUnder = ec end end -- (2.6.0) the Wuber Eats card
 		do local shMod = W.Mod and W.Mod("UI.Rider.ScrollHop"); if type(shMod) == "table" and type(shMod.HomeSlot) == "function" then local sh, sc = shMod.HomeSlot(content, INNER, PAD, s.listTop) s.listTop = s.listTop + (tonumber(sh) or 0) if sc then s.emptyUnder = sc end end end -- (2.6.1) the Scroll Hop card
+		local raidMain = raid ~= nil and not raid.queued
 		if ud then
 			u.key = ud.key
 			u.title:SetText(W.PlaceLabel(udest))
 			u.sub:SetText(W.Lf("with %s", ud.service) .. (ud.state == "busy" and W.L[" · busy"] or ""))
 			u.price:SetText(money(ud.price))
+			local uStep = u:SetCompact(not raidMain)
 			u:ClearAllPoints()
 			u:SetPoint("TOPLEFT", content, "TOPLEFT", PAD, -s.listTop)
 			if not u:IsShown() then A.Pop(u, 0.32) end
-			s.listTop = s.listTop + USUAL_H + 12
+			s.listTop = s.listTop + uStep
 		else
 			u.key = nil
 			u:Hide()
@@ -1337,7 +1322,6 @@ local function buildHome(body)
 		end
 		-- (design 2, 2.4) the one main button: "Request a summon" while a raid card is up and not queued, else
 		-- "Ride again · <place> · <price>" while "Your usual" shows. The list ends above it.
-		local raidMain = raid ~= nil and not raid.queued
 		local mainOn = raidMain or ud ~= nil
 		s.main.mode = raidMain and "raid" or "usual"
 		setShown(s.main, mainOn)
@@ -1346,8 +1330,9 @@ local function buildHome(body)
 		elseif ud then
 			s.main:SetLabel(W.Lf("Ride again · %s · %s", W.PlaceLabel(udest), money(ud.price)))
 		end
+		local clipTop = (#list > 0 or hiddenN > 0) and (LIST_TOP + 6 + headExtra) or LIST_TOP
 		clip:ClearAllPoints()
-		clip:SetPoint("TOPLEFT", sheet, "TOPLEFT", 0, -LIST_TOP)
+		clip:SetPoint("TOPLEFT", sheet, "TOPLEFT", 0, -clipTop)
 		clip:SetPoint("BOTTOMRIGHT", sheet, "BOTTOMRIGHT", 0, mainOn and (T.MAIN.foot + T.MAIN.h + 8) or 8)
 		if upl and not atHere(upl) and #list > 0 then
 			note:SetText(W.Lf("Your usual: %s - nobody's there right now", W.PlaceLabel(upl)))
@@ -1364,20 +1349,28 @@ local function buildHome(body)
 		local keepScroll = ui.scrollTarget -- (H24-14) an empty state taller than the list scrolls (below)
 		s.preGfUnder, s.preGfTop = s.emptyUnder, s.listTop
 		UI.LayoutCards(s, list)
-		-- under the list: "N busy drivers hidden · Show" and the recent places (a short list only)
+		local function growContent(newH)
+			s.content:SetHeight(newH)
+			local clipH = N(s.clip:GetHeight()) or (BODY_H - SHEET_TOP - LIST_TOP - 8)
+			ui.scrollMax = math.max(0, newH - clipH); ui.scrollTarget = clamp(keepScroll or 0, 0, ui.scrollMax)
+		end
+		if deferForYou then
+			local fyY = (N(s.content:GetHeight()) or 0) - UI.LIST_PAD + 8
+			local dfH = CardsMod.layoutForYou(s, fyY) or 0
+			if dfH > 0 then growContent(fyY + dfH + UI.LIST_PAD - 8) end
+		end
 		if #list > 0 or hiddenN > 0 then
 			local height = N(s.content:GetHeight()) or 0
-			local footH = type(ListBarMod.LayoutFoot) == "function" and ListBarMod.LayoutFoot(s, hiddenN, #list, height - UI.LIST_PAD + 6) or 0
-			if footH > 0 then
-				s.content:SetHeight(height + footH)
-				local clipH = N(s.clip:GetHeight()) or (BODY_H - SHEET_TOP - LIST_TOP - 8)
-				ui.scrollMax = math.max(0, height + footH - clipH)
-				-- (UI.LayoutCards clamped the scroll to the list without the foot: the rider's place in it is put back)
-				ui.scrollTarget = clamp(keepScroll or 0, 0, ui.scrollMax)
+			local clipH = N(s.clip:GetHeight()) or (BODY_H - SHEET_TOP - clipTop - 8)
+			local footY = height - UI.LIST_PAD + 6
+			local footH = type(ListBarMod.LayoutFoot) == "function" and ListBarMod.LayoutFoot(s, hiddenN, #list, footY) or 0
+			local noteOnly = s.listFoot and not (s.listFoot.show:IsShown() or s.listFoot.recent:IsShown())
+			if noteOnly and footH > 0 and footY < clipH and footY + footH > clipH then
+				footY = math.ceil(clipH) + 2; footH = ListBarMod.LayoutFoot(s, hiddenN, #list, footY) or 0
 			end
-		else
-			-- an empty list: the foot stays down here; the empty state may stand it above itself (below)
-			if type(ListBarMod.LayoutFoot) == "function" then ListBarMod.LayoutFoot(s, 0, math.huge, 0) end
+			if footH > 0 then growContent(footY + footH + UI.LIST_PAD - 6) end
+		elseif type(ListBarMod.LayoutFoot) == "function" then
+			ListBarMod.LayoutFoot(s, 0, math.huge, 0)
 		end
 		-- the empty state
 		local empty = #list == 0 and not raid and hiddenN == 0

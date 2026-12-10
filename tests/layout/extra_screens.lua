@@ -692,7 +692,11 @@ function X.install(L, W)
 					local clip = content and content:GetParent()
 					if not (clip and clip.GetHeight and content.GetHeight) then return end
 					local gap = row.group and 0 or (kit.CARD_GAP or 8)
-					local mx = math.max(0, content:GetHeight() - gap - clip:GetHeight())
+					local endH = (row.group and row.group.GetBottom and content.GetTop and content:GetTop() and row.group:GetBottom())
+						and (content:GetTop() - row.group:GetBottom()) or content:GetHeight()
+					local fullMx = math.max(0, content:GetHeight() - gap - clip:GetHeight())
+					local mx = math.max(0, endH - gap - clip:GetHeight())
+					if mx > 0 and mx < 48 then mx = fullMx end
 					kui.scrollMax, kui.scroll, kui.scrollTarget = mx, mx, mx
 					content:ClearAllPoints()
 					content:SetPoint("TOPLEFT", clip, "TOPLEFT", 0, mx)
