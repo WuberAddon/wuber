@@ -360,3 +360,45 @@ test("busy whisper: only direct askers get busy whisper, never public-chat or ma
 	DR.customers = savedCust
 	T.clean(w)
 end)
+
+test("reply chip: Drive tab wraps chip below Riders/count when wide in ptBR and ruRU without overlap or cut", function()
+	local cases = {
+		{ loc = "ptBR", riders = 2 },
+		{ loc = "ruRU", riders = 0 },
+	}
+	for _, tc in ipairs(cases) do
+		local w = T.newWorld()
+		local d = T.driver(w, T.ANA, {
+			spot = "Orgrimmar", screenW = 1365, screenH = 768, locale = tc.loc, languageOn = true,
+			saved = { Wuber = { coach = false, advanced = true } },
+		})
+		w:advance(5)
+		d.W.SetAdvanced(true)
+		d.W.Drive.SetOpen(true)
+		w:advance(1)
+		T.openDrive(d)
+		d.W.UI.ShowDrive("console")
+		w:advance(0.5)
+		local DR = d.W.Drive
+		local savedCust = DR.customers
+		if tc.riders > 0 then
+			DR.customers = {
+				r1 = { name = "RiderOne", order = 1, state = "queued", dest = "Orgrimmar", at = d.env.time() },
+				r2 = { name = "RiderTwo", order = 2, state = "queued", dest = "Orgrimmar", at = d.env.time() },
+			}
+		end
+		d.W.Driver.RefreshNow()
+		w:advance(0.5)
+		local dv = d.W.Driver.ui and d.W.Driver.ui.console
+		ok(dv and dv.replyChip and dv.replyChip:IsShown(), tc.loc .. ": replyChip shown")
+		ok(dv.qhead and dv.qhead:IsShown(), tc.loc .. ": qhead shown")
+		ok(apart(rect(dv.qhead), rect(dv.replyChip)), tc.loc .. ": qhead apart from replyChip")
+		if tc.riders > 0 then
+			ok(dv.qcount and dv.qcount:IsShown(), tc.loc .. ": qcount shown")
+			ok(not dv.qcount:IsTruncated(), tc.loc .. ": qcount not truncated (" .. tostring(dv.qcount:GetText()) .. ")")
+			ok(apart(rect(dv.qcount), rect(dv.replyChip)), tc.loc .. ": qcount apart from replyChip")
+		end
+		DR.customers = savedCust
+		T.clean(w)
+	end
+end)

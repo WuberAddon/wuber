@@ -1051,13 +1051,14 @@ local function drawQueue(v, y, t)
 	v.qhead:SetText(W.L["Riders"])
 	v.qhead:Show()
 	v.qcount:Show()
-	local countRoom = type(D.PlaceReplyChip) == "function" and D.PlaceReplyChip(v, c, y, PAD, SLOT_W) or 200
 	local waiting, asking = 0, 0
 	for _, x in ipairs(all) do
 		if x.state == "lead" then asking = asking + 1
 		elseif x.state ~= "paid" and x.state ~= "done" then waiting = waiting + 1 end
 	end
 	v.qcount:SetText(#all == 0 and "" or (waiting > 0 and W.Lf("%d in progress", waiting) or (asking > 0 and W.Plural(asking, "%d asking", "%d asking") or "")))
+	local countRoom, extraY = 200, 0
+	if type(D.PlaceReplyChip) == "function" then countRoom, extraY = D.PlaceReplyChip(v, c, y, PAD, SLOT_W) end
 	T.Fit(v.qcount)
 	-- (arcane fx) the hourglass of stars after the count while a rider waits for their summon (queued, invited, in the
 	-- group): a plain click-through frame, still on Light / Off / Reduce motion; made on first use
@@ -1072,14 +1073,14 @@ local function drawQueue(v, y, t)
 	if v.qglass then
 		local cw = N(T.Try(v.qcount, "GetStringWidth")) or 0
 		local glassX = math.min(190, math.ceil(cw) + 6)
-		local glassFits = not v.replyChip or not v.replyChip:IsShown() or (glassX + 22 <= countRoom)
+		local glassFits = not v.replyChip or not v.replyChip:IsShown() or (extraY or 0) > 0 or (glassX + 22 <= countRoom)
 		if queued and glassFits then
 			v.qglass:ClearAllPoints()
 			v.qglass:SetPoint("LEFT", v.qcount, "LEFT", glassX, 0)
 		end
 		setShown(v.qglass, queued and glassFits and not D.SheetOpen())
 	end
-	y = y + 24
+	y = y + 24 + (extraY or 0)
 	local stations = D.Stations()
 	D.multiStation = #stations >= 2
 	y = drawFilter(v, y, stations)
