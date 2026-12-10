@@ -41,8 +41,9 @@
 -- badge "", queue nil, tier 0, rides nil.
 --
 -- Every outgoing message goes through one queue: about one a second, bursts of 4,
--- whispers ahead of channel messages, and a queued beacon (or a queued stage for the same
--- ride) is replaced by a newer one rather than sent twice.
+-- ride whispers first, then channel beacons (D, X), then whisper-fallback messages, then
+-- other channel messages, and a queued beacon (or a queued stage for the same ride) is
+-- replaced by a newer one rather than sent twice.
 --
 -- Whisper fallback and gossip (Forever's internal realms split the channel; see the
 -- sections below), still proto 1: D gains 14 "1" = hears others on the channel and 15 the
@@ -92,6 +93,7 @@ W.drivers = W.drivers or {}
 W.incoming = W.incoming or {}
 W.ride = nil
 W.net = { sent = 0, failed = 0, heard = 0, dropped = 0, joined = false, warned = false,
+	results = { CHANNEL = {}, WHISPER = {} },
 	whisperOnly = false, -- in the channel, but only our own echoes heard there for 3 min while drivers answer by whisper
 	byWhisper = 0,       -- drivers listed now whose last beacon came by whisper
 	rejoined = false }   -- the channel was left and joined again once this session (see the whisper fallback)
