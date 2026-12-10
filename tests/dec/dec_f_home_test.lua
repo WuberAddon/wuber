@@ -92,7 +92,7 @@ test("dec f: the empty screen's button reads 'Tell me when one opens', as on the
 	w:advance(2)
 	local e = r.W.UI.state.screens.home.empty
 	ok(H.visible(e), "the empty screen is up: " .. T.list(r:visibleTexts()):sub(1, 200))
-	eq(e.watch.label:GetText(), "Tell me", "button label (word rule: short; the tooltip has the long words)")
+	eq(e.watch.label:GetText(), "Tell me when a driver opens", "empty-state main button label")
 	ok(#r:findText("comes online") == 0, "no old words: " .. T.list(r:visibleTexts()):sub(1, 300))
 	T.clean(w)
 end)

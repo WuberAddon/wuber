@@ -183,7 +183,7 @@ test("v24 simple rider: 5 OpenMap hint row under drivers hidden in Simple and sh
 	T.clean(w)
 end)
 
-test("v24 simple rider: 6 empty Ride screen shows quiet OpenMap line when it fits in both modes, gone with OpenMap", function()
+test("v24 simple rider: 6 empty Ride screen shows quiet OpenMap line under Why link in both modes, gone with OpenMap", function()
 	local w = T.newWorld()
 	local r = T.rider(w, T.TESTCHAR, { simple = true })
 	T.settle(w)
@@ -191,13 +191,19 @@ test("v24 simple rider: 6 empty Ride screen shows quiet OpenMap line when it fit
 	w:advance(1)
 	r:clickText("See all drivers")
 	w:advance(0.5)
-	-- On unfolded / tall view (or when it fits), OpenMap line has OpenMap tooltip and hides when OpenMap is installed
-	local e = r.W.UI.state.screens.home.empty
-	ok(e.mapHint and e.mapHint.wuberTip and e.mapHint.wuberTip.title == "OpenMap", "quiet line has OpenMap tooltip")
-	ok(#r:findText("More", false, true) > 0, "More link shown on empty screen")
+	local hints = r:findText("Get OpenMap to see drivers on your world map", false, true)
+	local mores = r:findText("More", false, true)
+	ok(#hints > 0, "quiet OpenMap line shown on empty screen in Simple")
+	ok(#mores > 0, "More link shown on empty screen")
+	ok(hints[1]:GetTop() < mores[1]:GetTop(), "OpenMap line sits under More link in Simple")
+	local host = hints[1]:GetParent()
+	ok(host and host.wuberTip and host.wuberTip.title == "OpenMap", "quiet line has OpenMap tooltip")
 	r.W.SetAdvanced(true)
 	w:advance(0.5)
-	ok(#r:findText("More", false, true) > 0, "More link shown on empty screen in Advanced")
+	local hintsAdv = r:findText("Get OpenMap to see drivers on your world map", false, true)
+	local moresAdv = r:findText("More", false, true)
+	ok(#hintsAdv > 0, "quiet OpenMap line shown on empty screen in Advanced")
+	ok(hintsAdv[1]:GetTop() < moresAdv[1]:GetTop(), "OpenMap line sits under More link in Advanced")
 	r.W.UI.HasOpenMap = function() return true end
 	r.W.UI.Refresh(true)
 	w:advance(0.5)

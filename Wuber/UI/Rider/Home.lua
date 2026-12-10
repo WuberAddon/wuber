@@ -667,11 +667,11 @@ local function buildEmpty(parent)
 	Try(f.bountyGo.label, "SetJustifyH", "LEFT"); T.Fit(f.bountyGo.label)
 	safeScript(f.bountyGo, "OnClick", function(self)
 		if UI.BountyMine() then UI.Toast(W.L["Bounty offers: you already have one pinned."], "info"); return end
-		local place = self.place or f.watch.place; if not place then return end
+		local place = self.place; if not place then return end
 		f.moreOpen = false; ui.bountyRequested = true; applySearch(place, true)
 	end)
 	T.Tip(f.bountyGo, W.L["Pin a bounty"], function(self)
-		local place = self.place or f.watch.place
+		local place = self.place
 		local body = W.Lf("Tell drivers you want %s: pick what you'd pay, and drivers nearby see it for 30 minutes. %s", W.PlaceLabel(place) or W.L["a place"], UI.BOUNTY_NOTE)
 		return place and W.Lf("Pin a bounty for %s\n%s", W.PlaceLabel(place), body) or body
 	end)
@@ -701,7 +701,7 @@ local function buildEmpty(parent)
 	T.Tip(wd.tell, W.L["Tell a Warlock"], W.L["Posts one line in guild or party chat asking if anyone knows a Warlock who wants to drive."]); wd.tell:Hide()
 	if UI.Share and type(UI.Share.Register) == "function" then
 		pcall(UI.Share.Register, wd.tell, function()
-			if not (wd:IsShown() and f:IsVisible()) or (wd.sharedAt and now() - wd.sharedAt < 600) then return nil end
+			if not (wd:IsShown() and f:IsShown()) or (wd.sharedAt and now() - wd.sharedAt < 600) then return nil end
 			return W.Lf("Know a Warlock? Wuber is looking for summon drivers on this realm.")
 		end, { guild = true, label = W.L["Tell a Warlock"], onShared = function() wd.sharedAt = now(); UI.Refresh(true) end })
 	end
@@ -848,7 +848,7 @@ end
 local function syncTellDock(s)
 	local t = s and s.empty and s.empty.wanted and s.empty.wanted.tell; if not t then return false end
 	local prev = t.dockHold
-	if not t:IsVisible() then t.dockHold = nil
+	if not (t:IsShown() and s.empty:IsShown() and s.empty.wanted:IsShown()) then t.dockHold = nil
 	else
 		local tb, tt, cb, ct = N(t:GetBottom()), N(t:GetTop()), N(s.clip:GetBottom()), N(s.clip:GetTop())
 		t.dockHold = (not (not (tb and tt and cb and ct) or (tb >= cb - 0.5 and tt <= ct + 0.5))) or nil
@@ -1093,9 +1093,10 @@ local function buildHome(body)
 	s.clip = clip
 	if type(clip.HookScript) == "function" then
 		pcall(clip.HookScript, clip, "OnSizeChanged", function()
-			if W.SCROLL_HOP_ON == true and UI.secure and UI.secure.scrollHop and type(UI.SyncSecure) == "function" and not (type(W.InCombat) == "function" and W.InCombat() == true) then
-				UI.SyncSecure()
-			end
+			local tellChanged = syncTellDock(s)
+			if (tellChanged or (s.empty and s.empty.wanted and s.empty.wanted.tell and s.empty.wanted.tell:IsVisible() and not s.empty.wanted.tell.dockHold)
+				or (W.SCROLL_HOP_ON == true and UI.secure and UI.secure.scrollHop))
+				and type(UI.SyncSecure) == "function" and not (type(W.InCombat) == "function" and W.InCombat() == true) then UI.SyncSecure() end
 		end)
 	end
 	-- S6: the shared soft edges, in the sheet's colour (a small lift: the bar stays under Settings and Help, REV-r25-1)
@@ -1473,8 +1474,10 @@ local function buildHome(body)
 			local watchPlace = mainEmpty and (wp or defaultWatchPlace(seenToday)) or wp
 			e.watch.place = watchPlace; e.watch:SetMode(mainEmpty); setShown(e.watch, mainEmpty or (wp ~= nil))
 			setShown(e.more, mainEmpty); setShown(e.moreMenu, moreOpen)
-			e.bountyGo.place = ubounty or (not mine and watchPlace and not atHere(watchPlace) and UI.BountyPlace(watchPlace, all)) or nil
-			e.bountyGo:SetLabel(W.L["Pin a bounty"]); setShown(e.wanted, wantedOn)
+			local bountyTarget; if f then bountyTarget = f.place else bountyTarget = watchPlace end
+			e.bountyGo.place = ubounty or (not mine and bountyTarget and not atHere(bountyTarget) and UI.BountyPlace(bountyTarget, all)) or nil
+			e.bountyGo:SetActive(e.bountyGo.place ~= nil); e.bountyGo:SetLabel(W.L["Pin a bounty"]); setShown(e.wanted, wantedOn)
+			if not e:IsShown() then A.FadeIn(e, 0.3) end
 			if UI.Share and type(UI.Share.Sync) == "function" then call(UI.Share.Sync) end
 			local wantedH = 0
 			if wantedOn then
@@ -1490,11 +1493,11 @@ local function buildHome(body)
 			if bplace and wp then e.watch:SetPoint("TOP", e.title, "BOTTOM", 0, -8); e.sub:SetPoint("TOP", e.watch, "BOTTOM", 0, -8); bb:SetPoint("TOP", e.sub, "BOTTOM", 0, -8)
 			elseif seenBlockOn then
 				e.seenBlock:ClearAllPoints()
-				if showSub then e.sub:SetPoint("TOP", e.title, "BOTTOM", 0, -4); e.seenBlock:SetPoint("TOP", e.sub, "BOTTOM", 0, -4) else e.seenBlock:SetPoint("TOP", e.title, "BOTTOM", 0, -4) end
-				e.watch:SetPoint("TOP", e.seenBlock, "BOTTOM", 0, -8); bb:SetPoint("TOPLEFT", e, "TOPLEFT", PAD, -74)
+				if showSub then e.sub:SetPoint("TOP", e.title, "BOTTOM", 0, -4); e.seenBlock:SetPoint("TOP", e.sub, "BOTTOM", 0, -2) else e.seenBlock:SetPoint("TOP", e.title, "BOTTOM", 0, -2) end
+				e.watch:SetPoint("TOP", e.seenBlock, "BOTTOM", 0, -5); bb:SetPoint("TOPLEFT", e, "TOPLEFT", PAD, -74)
 			else e.sub:SetPoint("TOP", e.title, "BOTTOM", 0, -4); e.watch:SetPoint("TOP", e.sub, "BOTTOM", 0, -12); bb:SetPoint("TOPLEFT", e, "TOPLEFT", PAD, -74) end
 			if mainEmpty then
-				e.more:ClearAllPoints(); e.more:SetPoint("TOP", e.watch, "BOTTOM", 0, -6)
+				e.more:ClearAllPoints(); e.more:SetPoint("TOP", e.watch, "BOTTOM", 0, seenBlockOn and -4 or -6)
 				e.moreMenu:ClearAllPoints(); e.moreMenu:SetPoint("TOP", e.more, "BOTTOM", 0, -4)
 				if wantedOn then e.wanted:ClearAllPoints(); e.wanted:SetPoint("TOP", moreOpen and e.moreMenu or e.more, "BOTTOM", 0, -12) end
 			end
@@ -1554,13 +1557,14 @@ local function buildHome(body)
 					local foot = 12 + T.MAIN.h + (T.MAIN.foot - 8)
 					return pinned and (y - foot) or y
 				end
+				local watchH = math.max(T.MAIN.h, math.ceil(N(e.watch:GetHeight()) or T.MAIN.h))
+				local moreH = math.max(24, math.ceil(N(e.more:GetHeight()) or 24))
 				local wantedPad = 0
 				local function need(top, hint)
 					if bplace then return bountyNeed() end
-					local y = top + titleH + (showSub and (4 + subH) or 0) + (seenBlockOn and (4 + seenH) or 0)
-					y = y + (seenBlockOn and 8 or 12) + T.MAIN.h + 6 + 24
+					local y = top + titleH + (showSub and (4 + subH) or 0) + (seenBlockOn and (2 + seenH) or 0)
+					y = y + (seenBlockOn and 5 or 12) + watchH + (seenBlockOn and 4 or 6) + moreH
 					if moreOpen then y = y + 4 + 94 end
-					if wantedOn then y = y + 12 + wantedPad + wantedH end
 					return y + (hint and (6 + mhH) or 0)
 				end
 				local room = bplace and (avail - (T.MAIN.foot - 8) - T.MAIN.h - 12) or (avail - 8)
@@ -1571,7 +1575,7 @@ local function buildHome(body)
 					off = s.preGfUnder and ((N(s.preGfTop) or UI.LIST_PAD) - UI.LIST_PAD + 4) or 0
 					avail = clipH - off
 					room = bplace and (avail - (T.MAIN.foot - 8) - T.MAIN.h - 12) or (avail - 8)
-					plainTop = seenBlockOn and 6 or (s.preGfUnder and 15 or 19)
+					plainTop = (seenBlockOn or e.moreOpen == true) and 6 or (s.preGfUnder and 15 or 19)
 					if plain and not bplace then e.title:ClearAllPoints() e.title:SetPoint("TOP", e, "TOP", 0, -plainTop) end
 				end
 				local top = plain and plainTop or (24 + 56 + 16)
@@ -1592,18 +1596,16 @@ local function buildHome(body)
 					end
 				end
 				if not hint and not plain and not bplace and need(top) > room then dropDisc() end
-				if wantedOn and not bplace then
-					local wt = off + top + titleH + (showSub and (4 + subH) or 0) + (seenBlockOn and (4 + seenH) or 0) + (seenBlockOn and 8 or 12) + T.MAIN.h + 6 + 24 + (moreOpen and 98 or 0) + 12
-					if wt < clipH and wt + wantedH > clipH then
-						wantedPad = math.ceil(clipH - wt) + 2
-						e.wanted:ClearAllPoints(); e.wanted:SetPoint("TOP", moreOpen and e.moreMenu or e.more, "BOTTOM", 0, -(12 + wantedPad))
-					end
-				end
 				if hint then
 					e.mapHint:SetHeight(mhH); e.mapHint:ClearAllPoints()
-					e.mapHint:SetPoint("TOP", wantedOn and e.wanted or (moreOpen and e.moreMenu or e.more), "BOTTOM", 0, -6); e.mapHint:Show()
+					e.mapHint:SetPoint("TOP", moreOpen and e.moreMenu or e.more, "BOTTOM", 0, -6); e.mapHint:Show()
 				end
-				local over = math.ceil(need(top, hint) - room)
+				if wantedOn and not bplace then
+					local wt = off + need(top, hint) + 12
+					if wt < clipH and wt + wantedH > clipH then wantedPad = math.ceil(clipH - wt) + 2 end
+					e.wanted:ClearAllPoints(); e.wanted:SetPoint("TOP", hint and e.mapHint or (moreOpen and e.moreMenu or e.more), "BOTTOM", 0, -(12 + wantedPad))
+				end
+				local over = math.ceil(need(top, hint) + (wantedOn and not bplace and (12 + wantedPad + wantedH) or 0) - room)
 				if over > 0 or belowGF then
 					over = math.max(over, 0)
 					local tail = belowGF and (8 + (N(s.gfBlockH) or 0)) or 0
@@ -1642,17 +1644,12 @@ local function buildHome(body)
 				e.ping:SetLabel(W.L["Ping drivers"])
 				e.ping:SetActive(true)
 			end
-			if not e:IsShown() then
-				A.FadeIn(e, 0.3)
-			end
 			-- the ring pulse follows the disc: also after a search is cleared (the empty state stayed up).
 			-- (ING-12) Only while the disc shows: where it gave way to the OpenMap line above, the rings were
 			-- stopped there and started here again on every refresh (each letter typed, and about once a second).
 			if not bplace and not plain and not own and not e.pulse.running and e.disc:IsShown() then e.pulse:Start() end
 		elseif s.empty:IsShown() then
-			s.empty.moreOpen = false
-			s.empty.pulse:Stop()
-			s.empty:Hide()
+			s.empty.moreOpen = false; s.empty.pulse:Stop(); s.empty:Hide(); syncTellDock(s)
 		end
 		s.search.Hint()
 	end

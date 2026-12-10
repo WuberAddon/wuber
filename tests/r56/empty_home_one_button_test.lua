@@ -268,3 +268,90 @@ test("10c empty home: Tell a Warlock is hidden when solo (neither in group nor i
 
 	T.clean(w)
 end)
+
+test("10c fix-r1: first refresh into hidden empty state includes Tell a Warlock height and sets dockHold when clipped", function()
+	local w = T.newWorld()
+	local r = rider(w, { advanced = true, class = "MAGE" })
+	w:player(TESTCHAR).guild = "Moon Guild"
+	r.W.AlreadyAt = function() return nil end
+	-- Start with a driver online so s.empty is hidden
+	beacon(w, "Org Driver", { dest = "Orgrimmar" })
+	showHome(w, r)
+	local s = r.W.UI.state.screens.home
+	local e = s.empty
+	ok(not e:IsShown(), "s.empty starts hidden while a driver is listed")
+
+	-- Now drop all drivers and run a SINGLE refresh (s.update directly, no second refresh!)
+	r.W.drivers = {}
+	s.update()
+	ok(e:IsShown(), "s.empty is shown on first refresh")
+	ok(e.wanted:IsShown() and e.wanted.tell:IsShown(), "wanted block and Tell a Warlock are shown on first refresh")
+	-- wantedH must include the 40px for Tell a Warlock (text >= 12 + 8 + 34 + 40 = 94+)
+	ok((e.wanted:GetHeight() or 0) >= 90, "wantedH includes 40px for Tell a Warlock on first refresh, got " .. tostring(e.wanted:GetHeight()))
+	-- When Tell a Warlock is below s.clip, dockHold must be true so WuberShareButton does not dock over a clipped pill
+	local tb, cb = e.wanted.tell:GetBottom(), s.clip:GetBottom()
+	if tb and cb and tb < cb - 0.5 then
+		eq(e.wanted.tell.dockHold, true, "dockHold is true on first refresh when Tell a Warlock is clipped below s.clip")
+		local shareBtn = r.env.WuberShareButton
+		ok(not (shareBtn and H.visible(shareBtn)), "WuberShareButton does not dock over clipped Tell a Warlock on first refresh")
+	end
+	T.clean(w)
+end)
+
+test("10c fix-r1: Pin a bounty with nil bountyGo.place does not set bountyRequested or overwrite search", function()
+	local w = T.newWorld()
+	local r = rider(w, { advanced = true })
+	-- Stand in Orgrimmar and search Orgrimmar -> atHere is true -> bountyGo.place is nil
+	r.W.AlreadyAt = function(p) return p and p:lower() == "orgrimmar" and "Orgrimmar" or nil end
+	showHome(w, r)
+	r.W.UI.SetSearch("Orgrimmar")
+	w:advance(0.5)
+	local s = r.W.UI.state.screens.home
+	local e = s.empty
+	r:clickOn(e.more)
+	w:advance(0.5)
+	eq(e.bountyGo.place, nil, "bountyGo.place is nil when searching current city")
+	r:clickOn(e.bountyGo)
+	w:advance(0.5)
+	eq(r.W.UI.state.bountyRequested, nil, "clicking Pin a bounty with nil place does not set bountyRequested")
+	ok(not H.visible(e.bounty), "no bounty card shown for current city")
+
+	-- Non-canonical text search (f.place == nil): must not silently overwrite search with defaultWatchPlace
+	r.W.UI.SetSearch("zzzznotaplace")
+	w:advance(0.5)
+	if not H.visible(e.bountyGo) then r:clickOn(e.more); w:advance(0.5) end
+	eq(e.bountyGo.place, nil, "bountyGo.place is nil on non-canonical text search")
+	r:clickOn(e.bountyGo)
+	w:advance(0.5)
+	eq(r.W.UI.state.bountyRequested, nil, "clicking Pin a bounty on non-canonical search does not set bountyRequested")
+	eq(r.W.UI.state.filter and r.W.UI.state.filter.text, "zzzznotaplace", "non-canonical search text is preserved")
+	T.clean(w)
+end)
+
+test("10c fix-r1: clip OnSizeChanged updates Tell a Warlock dockHold and undocks WuberShareButton", function()
+	local w = T.newWorld()
+	local r = rider(w, { advanced = true, class = "MAGE" })
+	w:player(TESTCHAR).guild = "Moon Guild"
+	r.W.AlreadyAt = function() return nil end
+	showHome(w, r)
+	local s = r.W.UI.state.screens.home
+	local e = s.empty
+	-- Scroll Tell a Warlock fully into view so WuberShareButton docks
+	r.W.UI.state.scrollTarget = r.W.UI.state.scrollMax or 0
+	w:advance(1)
+	r.W.UI.SyncSecure()
+	w:advance(0.2)
+	local shareBtn = r.env.WuberShareButton
+	ok(shareBtn and H.visible(shareBtn), "WuberShareButton docked when Tell a Warlock is in view")
+	eq(e.wanted.tell.dockHold, nil, "dockHold nil while Tell a Warlock is in view")
+
+	-- Shrink s.clip so Tell a Warlock is now clipped outside s.clip, then fire clip's OnSizeChanged
+	local origBottom = s.clip.GetBottom
+	s.clip.GetBottom = function() return (e.wanted.tell:GetTop() or 100) + 40 end
+	local fn = s.clip:GetScript("OnSizeChanged")
+	if fn then fn(s.clip, s.clip:GetWidth(), 40) end
+	eq(e.wanted.tell.dockHold, true, "clip OnSizeChanged sets dockHold when Tell a Warlock is clipped")
+	ok(not H.visible(shareBtn), "WuberShareButton undocks immediately on clip OnSizeChanged")
+	s.clip.GetBottom = origBottom
+	T.clean(w)
+end)

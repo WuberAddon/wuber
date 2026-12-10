@@ -426,7 +426,7 @@ test("r8 c: round 9 Y2 - the empty Home: usual hours from real times, the bell a
 	ok(H.visible(e), "the empty state")
 	eq(e.title.wuberText, "No drivers online", "plainly: nobody online")
 	eq(e.sub.wuberText, "Drivers show up here the moment they go online. Fares from 50s.", "no times made up")
-	ok(not H.visible(e.watch) and not H.visible(e.bountyGo), "nothing to offer yet")
+	ok(H.visible(e.watch) and not H.visible(e.bountyGo), "default watch button shows, bounty hidden until More")
 	-- rides in the evenings (19:00-21:59 on four days): "7-10pm"
 	local stamp = r.env.time()
 	for i = 1, 5 do
@@ -441,6 +441,7 @@ test("r8 c: round 9 Y2 - the empty Home: usual hours from real times, the bell a
 	eq(e.subTipBody, "You've mostly seen drivers around 7-10pm (local time). They appear here as soon as they open.", "the long words are its tooltip")
 	ok(H.visible(e.watch) and e.watch.label:GetText() == "Tell me when a driver opens" and e.watch.place == "Undercity", "the bell for the usual place: " .. texts(r))
 	ok(H.visible(e.more), "More link shows")
+	if W.UI.EndCoach then W.UI.EndCoach(); w:advance(0.5) end
 	r:clickOn(e.more)
 	w:advance(0.5)
 	ok(H.visible(e.bountyGo) and e.bountyGo.label:GetText() == "Pin a bounty" and e.bountyGo.place == "Undercity", "a bounty for it")
@@ -501,11 +502,14 @@ test("r8 c: 2.3.2 B6 - no bounty offer for the place you stand in", function()
 	W.RebuildTotals()
 	local s = show(w, r, "home")
 	local e = s.empty
-	ok(H.visible(e.bountyGo), "away from Undercity: the offer is there")
+	if W.UI.EndCoach then W.UI.EndCoach(); w:advance(0.5) end
+	r:clickOn(e.more)
+	w:advance(0.5)
+	ok(H.visible(e.bountyGo) and e.bountyGo.place == "Undercity", "away from Undercity: the offer is there")
 	W.AlreadyAt = function(place) return place == "Undercity" and "Undercity" or nil end
 	W.UI.Refresh(true)
 	w:advance(1)
-	ok(not H.visible(e.bountyGo), "standing in Undercity: no bounty offer")
+	ok(e.bountyGo.place ~= "Undercity", "standing in Undercity: no bounty offer for Undercity")
 	clean(w)
 end)
 

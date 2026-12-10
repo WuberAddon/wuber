@@ -27,7 +27,7 @@ local function homeNobody()
 	return w, r, W, W.UI.state.screens.home
 end
 
-test("r31 G HUNT-91: the usual line and 'More' / 'Why can't I see anyone?' do not overlap, and the line is whole", function()
+test("r31 G HUNT-91: the usual line and 'Why can't I see anyone?' do not overlap, and the line is whole", function()
 	local w, r, W, s = homeNobody()
 	local note = s.usualNote
 	-- (word rule) the usual line no longer shows while nobody is listed: the empty screen's own controls carry the usual place

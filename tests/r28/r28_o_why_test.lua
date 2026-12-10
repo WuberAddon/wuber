@@ -90,15 +90,18 @@ test("r28 REC-01: /wuber why says why no bounty is offered on Home, rule by rule
 	redraw(w, W)
 	ok(not H.visible(e.bountyGo), "no bounty pill with a driver online")
 	eq(Home.WhyBounty(), "Bounty offers: drivers are online right now.", "drivers online")
-	-- nobody online: the pill for the usual place shows
+	-- nobody online: the pill for the usual place shows under More
 	W.drivers = {}
 	redraw(w, W)
-	ok(H.visible(e.bountyGo), "the bounty pill for Undercity")
+	if W.UI.EndCoach then W.UI.EndCoach(); w:advance(0.5) end
+	r:clickOn(e.more)
+	w:advance(0.5)
+	ok(H.visible(e.bountyGo) and e.bountyGo.place == "Undercity", "the bounty pill for Undercity")
 	eq(Home.WhyBounty(), nil, "shown: nil")
 	-- one pinned already
 	W.Bounty.Mine = function() return { place = "Gadgetzan", copper = 5000, at = 0, sends = 0, left = 600 } end
 	redraw(w, W)
-	ok(not H.visible(e.bountyGo), "no pill with one pinned")
+	ok(e.bountyGo.place == nil, "no bounty target with one pinned")
 	eq(Home.WhyBounty(), "Bounty offers: you already have one pinned.", "pinned")
 	W.Bounty.Mine = function() return nil end
 	-- open as a driver yourself
@@ -113,11 +116,12 @@ test("r28 REC-01: /wuber why says why no bounty is offered on Home, rule by rule
 	-- standing in the usual place
 	W.AlreadyAt = function() return "Undercity" end
 	redraw(w, W)
-	ok(not H.visible(e.bountyGo), "no pill where you stand")
+	ok(e.bountyGo.place == nil, "no bounty target where you stand")
 	eq(Home.WhyBounty(), "Bounty offers: you are already there.", "already there")
 	W.AlreadyAt = function() return nil end
 	redraw(w, W)
-	ok(H.visible(e.bountyGo), "the pill again")
+	if not H.visible(e.bountyGo) then r:clickOn(e.more); w:advance(0.5) end
+	ok(H.visible(e.bountyGo) and e.bountyGo.place == "Undercity", "the pill again")
 	-- a search for a place a driver serves: listed, no bounty card
 	W.drivers["mia runner"] = { name = MIA, key = "mia runner", dest = "Undercity", price = 5000, state = "open", team = 3,
 		service = "Mia's Rides", heard = r.env.GetTime(), queue = 0, ver = "2.3.0" }
