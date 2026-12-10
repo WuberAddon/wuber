@@ -35,6 +35,7 @@ WuberLabBarSteps = {
 		-- [04f]
 		-- [04g]
 		-- [04h]
+		{ k = "s", n = 56, t = "Only with RestedXP Guides running a guide whose step is in a city or town Wuber lists, in another zone and far away: open Wuber Ride: the For you row offers that place as Next stop (after 05a). On a 'fly to' step: no Next stop. Without RestedXP, skip this step." },
 		-- [04i]
 		-- [05a]
 		-- [05b]
