@@ -3463,7 +3463,6 @@ L["\"Get Wuber\" goes with your next big-button click."] = "\"Obter o Wuber\" va
 L["Notes go to %s once it marks this window too"] = "As notas vão para %s quando ele marcar esta janela também"
 L["Notes no longer go to %s"] = "As notas não vão mais para %s"
 L["My own window"] = "Minha própria janela"
-L["Share customer notes with this window. Only mark your own characters."] = "Compartilhe notas de clientes com esta janela. Marque só seus próprios personagens."
 L["my window"] = "minha janela"
 L["No changes to save"] = "Sem mudanças para salvar"
 L["Nothing to save: the note is empty"] = "Nada para salvar: a nota está vazia"
@@ -4110,6 +4109,8 @@ L["Note..."] = "Nota..."
 -- L["Reply"] = "Reply"
 -- L["Whispers them Wuber's reply, once."] = "Whispers them Wuber's reply, once."
 
+-- L["heard by %s"] = "heard by %s"
+-- L["Share customer notes with this window and see the chat requests it hears. Only mark your own characters."] = "Share customer notes with this window and see the chat requests it hears. Only mark your own characters."
 -- [05a]
 -- L["Suggestions"] = "Suggestions"
 -- L["suggestions for you hearthstone quests next stop home"] = "suggestions for you hearthstone quests next stop home"
@@ -4133,6 +4134,10 @@ L["Note..."] = "Nota..."
 -- L["Click to be notified when a driver opens here."] = "Click to be notified when a driver opens here."
 -- L["Hide for today"] = "Hide for today"
 -- L["Hides this suggestion until tomorrow's server reset."] = "Hides this suggestion until tomorrow's server reset."
+-- [08c] TODO: translate
+-- L["All time: %s · %s"] = "All time: %s · %s"
+-- L["Best shift: %s on %s"] = "Best shift: %s on %s"
+-- L["Gold earned: %s"] = "Gold earned: %s"
 
 -- L["Next stop %s? %s summons there · %s."] = "Next stop %s? %s summons there · %s."
 

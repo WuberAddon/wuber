@@ -60,6 +60,7 @@ WuberLabBarSteps = {
 		-- [08b]
 		{ k = "s", n = 81, t = "On a driver with paid rides on more than one day: the console shows your day streak." },
 		-- [08c]
+		{ k = "s", n = 83, t = "On a driver with paid rides on more than one day: Earnings shows All time and your best shift, and the weekly card shows the week's gold." },
 		{ k = "h", t = "Part-time driving" },
 		-- [09a]
 		{ k = "s", n = 91, t = "Set the clock beside Open to 15 minutes and open with your crew: the console counts down; at the end Wuber finishes any riders waiting and closes." },
@@ -78,6 +79,7 @@ WuberLabBarSteps = {
 		-- [11b]
 		{ k = "s", n = 112, t = "On a Warlock in Simple mode, alone: open the Drive tab twice (close Wuber in between). Both times the card says what it takes and offers to find two clickers; no Closed screen whose Open says no." },
 		-- [11c]
+		{ k = "s", n = 113, t = "Settings, Riding in Simple mode: no Share drivers or Clickers board rows, but Show sellers heard in chat and Wuber Eats are still there. Turn Advanced on: the two are back, with the values you had." },
 		{ k = "h", t = "Driver tools" },
 		-- [14a]
 		{ k = "s", n = 141, t = "Needs your Warlock open in a city and a second account that is not in your group. On the second account ask in Trade for a summon to a place you do not serve, then for your own place. The served request's row on your Drive tab shows whispered and the other shows no chip; hover each: one line says why." },
@@ -85,6 +87,7 @@ WuberLabBarSteps = {
 		-- [14b]
 		{ k = "s", n = 143, t = "Needs your Warlock with a rider in the group (mid-ride) and a second account outside it, with /console taintLog 1 set before you start. The second account asks in Trade for your place: its row shows no whispered chip. Press Reply on that row: one whisper arrives, whispered shows and Reply turns grey. Ask again from the second account and wait ten seconds: Reply works once more. Start a fight: Reply is grey and its tooltip says why. Say if an error or a blocked-action line showed." },
 		-- [14c]
+		{ k = "s", n = 144, t = "Needs your Warlock open, your own clicker account in its group standing in ANOTHER city, and a third account in that city. On the Crew page mark each of your two windows as my window on the other. On the third account type a long unclear line in Trade, for example: anyone doing summons today? need to get to (your place) soon pls. Your Warlock's list shows that line with heard by and the clicker's name, and nobody is whispered or invited by it. Switch my window off on one side: the next line no longer arrives." },
 		-- [14d]
 		{ k = "s", n = 145, t = "On your Warlock in Advanced mode, open: the Riders line of the Drive tab and the small window both say Whisper back: on. Click it on the small window: both say off, Settings, Driving agrees, and a Trade request for your place from a second account gets no whisper. Click again: on. Say if the small window's buttons moved off the window." },
 		{ k = "s", n = 146, t = "Needs a second account that is already in a group with someone else. Click its chat request on your list to invite it: the row says already in a group, and your next big-button click whispers it nothing. Then whisper summon from the grouped account: that one IS told it is already in a group." },
