@@ -31,6 +31,7 @@ function X.install(L, W)
 			shotStub(w.db, "coach", true)
 			shotStub(w.db, "advanced", opts.simple ~= true)
 			shotStub(w.db, "suggestions", true)
+			shotStub(w.db, "groupFinder", false)
 		end
 		local okC, Coach = pcall(w.Mod, "UI.Coach")
 		if okC and type(Coach) == "table" and type(Coach.stopCoachForNow) == "function" then Coach.stopCoachForNow() end

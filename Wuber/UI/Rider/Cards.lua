@@ -787,9 +787,25 @@ local function dismissForYou(it)
 	UI.Refresh(true)
 end
 
+local headingHooked = false
+local function refreshIfHome(force)
+	if ui.win and ui.win:IsShown() and ui.screen == "home" then UI.Refresh(force) end
+end
+
+local function ensureHeadingWatch()
+	if headingHooked then return end
+	if W.db and W.db.suggestions == false then return end
+	if not (ui.win and ui.win:IsShown()) then return end
+	if type(W.Heading) == "table" and type(W.Heading.OnChange) == "function" then
+		headingHooked = true
+		W.Heading.OnChange(function() refreshIfHome(false) end)
+	end
+end
+
 local function forYouVisible()
 	if W.db and W.db.suggestions == false then return {} end
 	if type(W.InCombat) == "function" and call(W.InCombat) == true then return {} end
+	ensureHeadingWatch()
 	if type(W.ForYou) ~= "function" then return {} end
 	local raw = call(W.ForYou)
 	if type(raw) ~= "table" then return {} end
@@ -856,20 +872,18 @@ local function buildForYou(content)
 					UI.ToggleWatch(it.place)
 				end
 			end,
-			tip = {
-				title = function(self)
-					local it = self.item
-					return it and W.PlaceLabel(it.place) or W.L["Suggestions"] -- (Tip)
-				end,
-				body = function(self)
-					local it = self.item
-					if it and type(it.driver) == "table" then
-						return W.L["Click to open this place and request a summon."] -- (Tip)
-					end
-					return W.L["Click to be notified when a driver opens here."] -- (Tip)
-				end,
-			},
+			tip = false,
 		})
+		T.Tip(r, function(self)
+			local it = self.item
+			return it and W.PlaceLabel(it.place) or W.L["Suggestions"] -- (Tip)
+		end, function(self)
+			local it = self.item
+			if it and type(it.driver) == "table" then
+				return W.L["Click to open this place and request a summon."] -- (Tip)
+			end
+			return W.L["Click to be notified when a driver opens here."] -- (Tip)
+		end)
 		local cl = CreateFrame("Button", nil, r)
 		cl:SetSize(22, 22)
 		cl:SetFrameLevel((N(r:GetFrameLevel()) or 0) + 2)
@@ -925,10 +939,6 @@ local function layoutForYou(s, top)
 	return h + 8
 end
 
-local function refreshIfHome(force)
-	if ui.win and ui.win:IsShown() and ui.screen == "home" then UI.Refresh(force) end
-end
-
 W.Listen("SETTINGS", function(key)
 	if key == "advanced" and cardMenu and cardMenu:IsShown() and not W.Advanced() then cardMenu:Hide() end
 	if key == "suggestions" then UI.Refresh(true) end
@@ -937,11 +947,6 @@ W.On("PLAYER_REGEN_DISABLED", function() refreshIfHome(true) end)
 W.On("PLAYER_REGEN_ENABLED", function() refreshIfHome(true) end)
 W.On("QUEST_LOG_UPDATE", function() refreshIfHome(false) end)
 W.On("BAG_UPDATE_COOLDOWN", function() refreshIfHome(false) end)
-W.OnLogin(function()
-	if type(W.Heading) == "table" and type(W.Heading.OnChange) == "function" then
-		W.Heading.OnChange(function() refreshIfHome(false) end)
-	end
-end)
 
 -- internals other modules use (bound at load by later modules, or called late)
 Mod.applySearch = applySearch

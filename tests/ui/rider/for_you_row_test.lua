@@ -249,3 +249,75 @@ test("ui.rider.for_you_row: Simple mode Where to? tiles use suggestions (263-D21
 	ok(not home.where.tiles[1].title:GetText():find("Home ·", 1, true), "plain tile 1 when suggestions off")
 	T.clean(w)
 end)
+
+test("ui.rider.for_you_row: hovering a chip opens its tooltip with place title and action body", function()
+	local w = T.newWorld()
+	local r = T.rider(w)
+	local W = r.W
+	T.settle(w)
+
+	W.ForYou = function()
+		return {
+			{ kind = "home", place = "Orgrimmar", count = 1, driver = { key = "bob", name = "Bob", service = "Bob", price = 5000 } },
+			{ kind = "quests", place = "Tanaris", count = 3, driver = nil },
+		}
+	end
+
+	local home = openAdvHome(w, r)
+	local chips = visibleChips(home)
+	eq(#chips, 2, "2 chips shown")
+
+	local enter1 = chips[1]:GetScript("OnEnter")
+	ok(type(enter1) == "function", "chip 1 has OnEnter")
+	enter1(chips[1])
+	local card = r.env.WuberTip
+	ok(card and card:IsShown() and W.Theme.TipOwner() == chips[1], "driver chip tooltip opens")
+	eq(card and card.title and card.title:GetText(), "Orgrimmar", "driver chip tooltip title is place label")
+	eq(card and card.lines and card.lines[1] and card.lines[1]:GetText(),
+		W.L["Click to open this place and request a summon."], "driver chip tooltip body")
+	local leave1 = chips[1]:GetScript("OnLeave")
+	if leave1 then leave1(chips[1]) end
+
+	local enter2 = chips[2]:GetScript("OnEnter")
+	ok(type(enter2) == "function", "chip 2 has OnEnter")
+	enter2(chips[2])
+	ok(card and card:IsShown() and W.Theme.TipOwner() == chips[2], "nobody-yet chip tooltip opens")
+	eq(card and card.title and card.title:GetText(), "Tanaris", "nobody-yet chip tooltip title is place label")
+	eq(card and card.lines and card.lines[1] and card.lines[1]:GetText(),
+		W.L["Click to be notified when a driver opens here."], "nobody-yet chip tooltip body")
+	local leave2 = chips[2]:GetScript("OnLeave")
+	if leave2 then leave2(chips[2]) end
+
+	eq(#w.errors, 0, "no Lua errors")
+	T.clean(w)
+end)
+
+test("ui.rider.for_you_row: W.Heading.OnChange is armed lazily only when Ride home suggestions are active", function()
+	local w = T.newWorld()
+	local r = T.rider(w)
+	local W = r.W
+	T.settle(w)
+
+	local onChangeCalls = 0
+	local origOnChange = W.Heading.OnChange
+	W.Heading.OnChange = function(fn)
+		onChangeCalls = onChangeCalls + 1
+		return origOnChange(fn)
+	end
+
+	-- Opening Ride home with suggestions off must not arm Heading.OnChange
+	W.db.suggestions = false
+	openAdvHome(w, r)
+	eq(onChangeCalls, 0, "Heading.OnChange not armed when suggestions is off")
+
+	-- Turning suggestions on and refreshing Ride home arms Heading.OnChange once
+	W.db.suggestions = true
+	W.UI.RefreshNow()
+	eq(onChangeCalls, 1, "Heading.OnChange armed lazily when suggestions become active")
+
+	-- Subsequent refreshes do not re-arm
+	W.UI.RefreshNow()
+	eq(onChangeCalls, 1, "Heading.OnChange armed only once")
+
+	T.clean(w)
+end)
