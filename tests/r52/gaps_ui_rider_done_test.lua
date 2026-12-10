@@ -318,3 +318,167 @@ test("ui.rider.done: Try another driver clears the ended ride", function()
 	eq(r.W.UI.state.screen, "home", "back on the list")
 	T.clean(w)
 end)
+
+test("ui.rider.done: 03c all asked drivers decline or time out shows Nobody could take it right now with bell, no Next best", function()
+	local w = T.newWorld()
+	local r = T.rider(w, T.TESTCHAR, { screenW = 1365, screenH = 768 })
+	local W = r.W
+	W.Booking.ON = true
+	W.drivers = W.drivers or {}
+	local t = r.env.GetTime()
+	local function add(name, key, price)
+		W.drivers[key] = { name = name, key = key, dest = "Booty Bay", price = price, state = "open", team = 3, service = name .. "'s", heard = t }
+	end
+	add("Ana One", "ana one", 10000)
+	add("Bea Two", "bea two", 15000)
+	add("Cal Three", "cal three", 20000)
+	T.settle(w)
+	W.UI.Toggle(true)
+	if W.UI.state.splashing then W.UI.EndSplash() end
+	w:advance(2)
+
+	local ride = W.Booking.Start("Booty Bay", 100000)
+	ok(ride ~= nil, "booking started")
+	-- 1st driver declines
+	W.Mod("Net.Rides").heardDecline(W.ride.driverKey, { W.ride.id, "busy" })
+	-- 2nd driver declines
+	W.Mod("Net.Rides").heardDecline(W.ride.driverKey, { W.ride.id, "full" })
+	-- 3rd driver times out
+	w:advance(21)
+	W.UI.RefreshNow()
+	w:advance(1)
+
+	eq(W.UI.state.screen, "sorry", "all 3 failed -> sorry screen")
+	local s = W.UI.state.screens.sorry
+	eq(s.title.wuberText, "Nobody could take it right now", "03c title")
+	eq(s.alt:IsShown(), false, "no Next best card on 03c screen")
+	ok(s.watch and s.watch:IsShown(), "bell pill is shown")
+	-- If auto-pin succeeded (drivers expired), watch is already on; if served, watch is off: test both states
+	if W.IsWatched("Booty Bay") then
+		eq(s.watch.label:GetText(), "We'll tell you when one's online", "bell label when watching")
+		r:clickOn(s.watch)
+		w:advance(1)
+		eq(W.IsWatched("Booty Bay"), false, "clicking bell turns watch off")
+		eq(s.watch.label:GetText(), "Tell me when a driver opens", "bell label when not watching")
+		r:clickOn(s.watch)
+		w:advance(1)
+		eq(W.IsWatched("Booty Bay"), true, "clicking bell again turns watch on")
+	else
+		eq(s.watch.label:GetText(), "Tell me when a driver opens", "bell label when not watching")
+		r:clickOn(s.watch)
+		w:advance(1)
+		eq(W.IsWatched("Booty Bay"), true, "clicking bell turns watch on")
+		eq(s.watch.label:GetText(), "We'll tell you when one's online", "bell label when watching")
+		r:clickOn(s.watch)
+		w:advance(1)
+		eq(W.IsWatched("Booty Bay"), false, "clicking bell again turns watch off")
+	end
+
+	W.Booking.ON = false
+	T.clean(w)
+end)
+
+test("ui.rider.done: 03c single-driver booking after a nobody booking keeps today's Sorry screen", function()
+	local w = T.newWorld()
+	local r = T.rider(w, T.TESTCHAR, { screenW = 1365, screenH = 768 })
+	local W = r.W
+	W.Booking.ON = true
+	W.drivers = W.drivers or {}
+	local t = r.env.GetTime()
+	W.drivers["ana one"] = { name = "Ana One", key = "ana one", dest = "Booty Bay", price = 10000, state = "open", team = 3, service = "Ana's", heard = t }
+	T.settle(w)
+	W.UI.Toggle(true)
+	if W.UI.state.splashing then W.UI.EndSplash() end
+	w:advance(2)
+
+	local ride = W.Booking.Start("Booty Bay", 100000)
+	ok(ride ~= nil, "booking started")
+	W.Mod("Net.Rides").heardDecline(W.ride.driverKey, { W.ride.id, "busy" })
+	W.UI.RefreshNow()
+	w:advance(1)
+	eq(W.UI.state.screens.sorry.title.wuberText, "Nobody could take it right now", "booking failed -> 03c")
+	r:clickText("Try another driver")
+	w:advance(1)
+
+	-- Now a single-driver ride declines: must keep today's Sorry screen
+	W.ride = { id = "single-1", driver = "Ana One", driverKey = "ana one", short = "Ana", dest = "Booty Bay", price = 10000, state = "declined", reason = "busy", at = r.env.GetTime() }
+	W.Fire("RIDE")
+	W.UI.RefreshNow()
+	w:advance(1)
+	eq(W.UI.state.screen, "sorry", "single-driver decline opens sorry")
+	eq(W.UI.state.screens.sorry.title.wuberText, "Ana can't take this one", "single-driver keeps today's Sorry title")
+
+	W.Booking.ON = false
+	T.clean(w)
+end)
+
+test("ui.rider.done: 03c no open driver gives place reason, pins wish once per 30 min, not in combat or instance, Unpin removes", function()
+	local w = T.newWorld()
+	local r = T.rider(w, T.TESTCHAR, { screenW = 1365, screenH = 768 })
+	local W = r.W
+	W.Booking.ON = true
+	W.UI.Toggle(true)
+	if W.UI.state.splashing then W.UI.EndSplash() end
+	w:advance(2)
+
+	local s = W.UI.state.screens.sorry
+	-- Stub W.Booking.State for no open driver to Gadgetzan
+	local origState = W.Booking.State
+	W.Booking.State = function()
+		return { active = false, place = "Gadgetzan", list = {}, declined = {}, status = "nobody" }
+	end
+	W.ride = { id = "nobody-open-1", driver = "", driverKey = "", dest = "Gadgetzan", price = 0, state = "declined", at = r.env.GetTime() }
+	W.Fire("RIDE")
+	W.UI.RefreshNow()
+	w:advance(1)
+
+	eq(W.UI.state.screen, "sorry", "sorry screen shown")
+	eq(s.title.wuberText, "No driver is open to Gadgetzan right now.", "no-open-driver reason")
+	local mine = W.Bounty.Mine()
+	ok(mine ~= nil and mine.place == "Gadgetzan", "wish pinned automatically for Gadgetzan")
+	eq(mine.copper, W.UI.BOUNTY_PICKS[1], "uses Home's default bounty amount")
+	eq(s.sub.wuberText, "Your wish is pinned: drivers see it.", "pinned line shown")
+	ok(s.unpin and s.unpin:IsShown(), "Unpin button shown")
+
+	-- Click Unpin -> removes wish
+	r:clickOn(s.unpin)
+	w:advance(1)
+	eq(W.Bounty.Mine(), nil, "Unpin removes wish")
+	eq(s.unpin:IsShown(), false, "Unpin hidden after unpinning")
+
+	-- Second visit within 30 min -> does NOT pin again
+	w:advance(60)
+	W.ride = { id = "nobody-open-2", driver = "", driverKey = "", dest = "Gadgetzan", price = 0, state = "declined", at = r.env.GetTime() }
+	W.Fire("RIDE")
+	W.UI.RefreshNow()
+	eq(W.Bounty.Mine(), nil, "second visit within 30 min does not re-pin")
+
+	-- Visit in combat -> does NOT pin
+	local origInCombat = W.InCombat
+	W.InCombat = function() return true end
+	w:advance(1800)
+	W.ride = { id = "nobody-open-3", driver = "", driverKey = "", dest = "Gadgetzan", price = 0, state = "declined", at = r.env.GetTime() }
+	W.Fire("RIDE")
+	W.UI.RefreshNow()
+	eq(W.Bounty.Mine(), nil, "in combat does not auto-pin")
+	W.InCombat = origInCombat
+
+	-- Visit in instance -> does NOT pin
+	local origInInst = W.InInstance
+	W.InInstance = function() return true end
+	W.ride = { id = "nobody-open-4", driver = "", driverKey = "", dest = "Gadgetzan", price = 0, state = "declined", at = r.env.GetTime() }
+	W.Fire("RIDE")
+	W.UI.RefreshNow()
+	eq(W.Bounty.Mine(), nil, "in instance does not auto-pin")
+	W.InInstance = origInInst
+
+	-- Visit out of combat & out of instance after 30 min -> pins again!
+	W.ride = { id = "nobody-open-5", driver = "", driverKey = "", dest = "Gadgetzan", price = 0, state = "declined", at = r.env.GetTime() }
+	W.Fire("RIDE")
+	W.UI.RefreshNow()
+	ok(W.Bounty.Mine() ~= nil and W.Bounty.Mine().place == "Gadgetzan", "after 30 min out of combat/instance pins again")
+
+	W.Booking.State = origState
+	W.Booking.ON = false
+	T.clean(w)
+end)

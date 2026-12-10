@@ -4112,6 +4112,11 @@ L["Note..."] = "Заметка..."
 -- L["plural few: Open for %d more minutes"] = "Open for %d more minutes"
 -- L["plural few: Your %d minutes are up: finishing the riders waiting."] = "Your %d minutes are up: finishing the riders waiting."
 
+-- [03c]
+-- L["Nobody could take it right now"] = "Nobody could take it right now"
+-- L["No driver is open to %s right now."] = "No driver is open to %s right now."
+-- L["Your wish is pinned: drivers see it."] = "Your wish is pinned: drivers see it."
+-- L["Unpin"] = "Unpin"
 
 -- 2.6.3 03b place chips (TODO: 12t)
 -- L["No driver is open right now."] = "No driver is open right now."
@@ -4144,6 +4149,13 @@ L["Note..."] = "Заметка..."
 
 -- 2.6.3 03d plain driver page (TODO: 12t)
 -- L["Pay %s by trade when you land. Nothing up front."] = "Pay %s by trade when you land. Nothing up front."
+
+-- L["whispered"] = "whispered"
+-- L["Already whispered them this hour"] = "Already whispered them this hour"
+-- L["You were busy: mid-ride, paused or in combat"] = "You were busy: mid-ride, paused or in combat"
+-- L["Not a clear request for a place you serve"] = "Not a clear request for a place you serve"
+-- L["Hourly limit reached"] = "Hourly limit reached"
+-- L["Another Wuber driver answered them"] = "Another Wuber driver answered them"
 
 -- [08a] TODO: translate
 -- L["Don't leave now: it usually gets busy in %d minute."] = "Don't leave now: it usually gets busy in %d minute."
@@ -4326,6 +4338,7 @@ L["Note..."] = "Заметка..."
 -- L["tells the price, "] = "называет цену, "
 -- L["the summoning spell"] = "заклинание призыва"
 -- L["would cost "] = "обошелся бы в "
+
 
 
 

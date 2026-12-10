@@ -4046,7 +4046,6 @@ L["Note..."] = "Nota..."
 -- L["up to %s"] = "up to %s"
 -- L["Wuber picks the best open driver."] = "Wuber picks the best open driver."
 -- L["See all drivers"] = "See all drivers"
--- L["Tell me when a driver opens"] = "Tell me when a driver opens"
 -- L["Wuber: %s summons to %s · %s"] = "Wuber: %s summons to %s · %s"
 -- L["Wuber Helper: not installed."] = "Wuber Helper: not installed."
 -- L["It finds open drivers on every layer in seconds. Free for Windows."] = "It finds open drivers on every layer in seconds. Free for Windows."
@@ -4065,6 +4064,13 @@ L["Note..."] = "Nota..."
 -- 2.6.3 03d plain driver page (TODO: 12t)
 -- L["Pay %s by trade when you land. Nothing up front."] = "Pay %s by trade when you land. Nothing up front."
 
+-- L["whispered"] = "whispered"
+-- L["Already whispered them this hour"] = "Already whispered them this hour"
+-- L["You were busy: mid-ride, paused or in combat"] = "You were busy: mid-ride, paused or in combat"
+-- L["Not a clear request for a place you serve"] = "Not a clear request for a place you serve"
+-- L["Hourly limit reached"] = "Hourly limit reached"
+-- L["Another Wuber driver answered them"] = "Another Wuber driver answered them"
+
 -- [08a] TODO: translate
 -- L["Don't leave now: it usually gets busy in %d minute."] = "Don't leave now: it usually gets busy in %d minute."
 -- L["Don't leave now: it usually gets busy in %d minutes."] = "Don't leave now: it usually gets busy in %d minutes."
@@ -4077,6 +4083,12 @@ L["Note..."] = "Nota..."
 -- L["Nobody this time. Thanks for staying."] = "Nobody this time. Thanks for staying."
 -- L["Another ten"] = "Another ten"
 
+-- [03c]
+-- L["Nobody could take it right now"] = "Nobody could take it right now"
+-- L["No driver is open to %s right now."] = "No driver is open to %s right now."
+-- L["Your wish is pinned: drivers see it."] = "Your wish is pinned: drivers see it."
+-- L["Unpin"] = "Unpin"
+-- L["Tell me when a driver opens"] = "Tell me when a driver opens"
 -- [08b] TODO: translate
 -- L["Day %d of your streak."] = "Day %d of your streak."
 -- L["One fare today keeps your %d-day streak."] = "One fare today keeps your %d-day streak."
@@ -4245,6 +4257,7 @@ L["Note..."] = "Nota..."
 -- L["tells the price, "] = "dice el precio, "
 -- L["the summoning spell"] = "el hechizo de invocación"
 -- L["would cost "] = "costaría "
+
 
 
 

@@ -366,6 +366,7 @@ drawn	No answer: %s may not have Wuber
 drawn	No charge
 drawn	No clickers on the board right now.
 drawn	No driver is open right now.
+drawn	No driver is open to %s right now.
 drawn	No drivers online
 drawn	No moving it by accident.
 drawn	No note
@@ -376,6 +377,7 @@ drawn	No place called %s
 drawn	No settings match
 drawn	No thanks
 drawn	No tip
+drawn	Nobody could take it right now
 drawn	Nobody summons to %s right now
 drawn	Nobody there? Wait a minute. Tap Ping drivers. Tap Tell me.
 drawn	Nobody to wait for
@@ -698,6 +700,7 @@ drawn	Your summon is under way
 drawn	Your summons: %s
 drawn	Your week on Wuber
 drawn	Your whispers. Tap one to change it.
+drawn	Your wish is pinned: drivers see it.
 drawn	Zeppelin
 drawn	a wish, not a payment
 drawn	about %d min
@@ -759,6 +762,7 @@ drawn	when they can't be invited
 drawn	when they have paid
 drawn	when they land
 drawn	when you start their summon
+drawn	whispered
 drawn	with %s
 drawn	with the By clicks rule
 drawn	your crew clicks the portal

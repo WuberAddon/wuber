@@ -101,7 +101,9 @@ F.ADDED = { "Core/Registry.lua",
 	-- 2.6.3: local-only "Next stop" heading layer
 	"Net/Heading.lua",
 	-- 2.6.1: Scroll of Liminal Passage anti-abuse protection
-	"Drive/ScrollHop.lua" }
+	"Drive/ScrollHop.lua",
+	-- 2.6.3: Lead whisper-back notes and relayed public-request reply
+	"Drive/Leads.lua" }
 
 local H -- set by F.init (the harness: H.tocFiles, H.ADDONS, H.exists)
 
