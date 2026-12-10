@@ -104,6 +104,9 @@ T.C = {
 }
 T.C.open = T.C.glow
 T.C.green = T.C.glow -- "open" was green once: it is violet now
+T.C.helperRed = T.C.red
+T.C.helperAmber = T.C.amber
+T.C.helperGreen = hex("33E07A")
 
 -- A colour by name or table -> r, g, b, a. Unknown: white.
 function T.RGB(c, alpha)
@@ -1600,6 +1603,9 @@ function T.ApplyTheme(id, force)
 	end
 	T.C.open = T.C.glow
 	T.C.green = T.C.glow
+	T.C.helperRed = T.C.red
+	T.C.helperAmber = T.C.amber
+	T.C.helperGreen = T.C.helperGreen or hex("33E07A")
 	for s in pairs(allSlices) do
 		if type(s.colour) == "string" and T.C[s.colour] then pcall(s.SetColor, s, s.colour, s.alpha) end
 	end
