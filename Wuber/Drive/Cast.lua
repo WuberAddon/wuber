@@ -552,11 +552,12 @@ local function begin(guid, channel)
 	call("Changed")
 end
 
--- 2.3.0: a group member without Wuber who holds my portal 2 s or more is a helper;
+-- 2.3.0 / 2.6.3: a group member who holds my portal 2 s or more is a helper mid-summon;
+-- on a finished summon (all = true) every noted hold counts regardless of duration;
 -- this window (the caster's) names them in HELP's field 2, once per summon
-local function heldHelpers(cast, t)
+local function heldHelpers(cast, t, all)
 	for key, h in pairs(cast.holds or {}) do
-		if not h.told and (h.stop or t) - h.at >= 2 then
+		if not h.told and (all or (h.stop or t) - h.at >= 2) then
 			h.told = true
 			call("Do", "HELP", cast.name, h.name)
 		end
@@ -572,7 +573,7 @@ local function holdStart(unit, spellID)
 	if type(u) ~= "string" or not (u:match("^party%d+$") or u:match("^raid%d+$")) then return false end
 	local name = W.UnitName(u)
 	local key = name and W.Key(name)
-	if not key or key == W.myKey or (DR.apps and DR.apps[key]) or call("TrustKey", key) or call("IsPlainSummoner", key) then
+	if not key or key == W.myKey or call("IsPlainSummoner", key) then
 		return false
 	end
 	local m = call("CrewEntry", key)
@@ -597,7 +598,7 @@ end
 local function finish(ok)
 	local cast = DR.cast
 	if not cast then return end
-	if ok and cast.holds then heldHelpers(cast, now()) end
+	if ok and cast.holds then heldHelpers(cast, now(), true) end
 	DR.cast, DR.castIntent, DR.castIdle = nil, nil, nil
 	if cast.name then call("Do", "END", cast.name, ok and 1 or 0) end
 	if ok and cast.name and mode() == "raid" then call("LogRaid", cast.name) end
