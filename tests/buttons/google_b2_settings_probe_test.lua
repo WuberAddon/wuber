@@ -139,8 +139,12 @@ local PROBES = {
 		get = function(W) return W.Drive.opts().whisperMode or "auto" end },
 	{ key = "drive.acceptUnder", sec = "driving", adv = true, kind = "toggle",
 		get = function(W) return W.Drive.opts().acceptUnder == true end },
-	{ key = "drive.kickAfter", sec = "driving", adv = true, kind = "toggle",
-		get = function(W) return W.Drive.opts().kickAfter == true end },
+	{ key = "drive.kickAfter", sec = "driving", adv = true, kind = "segmented", alt = "now",
+		get = function(W)
+			local o = W.Drive.opts()
+			if o.kickAfter == false then return "off" end
+			return o.kickNow == true and "now" or "full"
+		end },
 	{ key = "drive.leavers", sec = "driving", adv = true, kind = "segmented", alt = "off",
 		get = function(W)
 			local o = W.Drive.opts()

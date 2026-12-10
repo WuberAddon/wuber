@@ -94,6 +94,7 @@ WuberLabBarSteps = {
 		-- [17c]
 		-- [17d]
 		-- [17e]
+		{ k = "s", n = 51, t = "On the Warlock open Settings, Driving: Remove riders after the thanks shows At once, When full and Off, with When full picked. Pick At once. Summon one rider with room left in the group, take the payment and click the big button to thank them: the same click takes them out of the group. Set it back to When full." },
 		-- [17f]
 		-- [17g]
 		-- [17h]
