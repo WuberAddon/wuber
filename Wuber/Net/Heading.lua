@@ -384,6 +384,54 @@ function W.Heading.OnChange(fn)
 end
 
 -- [reader:polestar] step 04c writes between these two lines and nowhere else
+do
+	local function polestarLoaded()
+		local f = (type(C_AddOns) == "table" and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
+		if type(f) ~= "function" then return false end
+		local ok, a, b = pcall(f, "Polestar")
+		if not ok then return false end
+		if b ~= nil then return plain(a) == true and plain(b) == true end
+		return plain(a) == true
+	end
+
+	W.Heading.Register({
+		id = "polestar",
+		read = function()
+			if not polestarLoaded() then return nil end
+			local P = rawget(_G, "Polestar")
+			if type(P) ~= "table" then return nil end
+			local nav = P.Nav
+			if type(nav) ~= "table" then return nil end
+			local navApi = nav.API
+			if type(navApi) ~= "table" or navApi.version ~= 1 then return nil end
+			if type(navApi.minor) ~= "number" or not (navApi.minor >= 1) then return nil end
+			if type(navApi.Target) ~= "function" then return nil end
+			local t = navApi.Target()
+			if t == nil then return nil end
+			if type(t) ~= "table" then return t end
+			local kind = plain(t.kind)
+			local hasNext = type(t.next) == "table"
+			if kind == "fly" and not hasNext then return nil end
+			return {
+				map = t.map,
+				x = t.x,
+				y = t.y,
+				handin = (kind == "turnin") or nil,
+				far = hasNext or nil,
+			}
+		end,
+		watch = function(fire)
+			if not polestarLoaded() then return end
+			local P = rawget(_G, "Polestar")
+			if type(P) ~= "table" then return end
+			local api = P.API
+			if type(api) ~= "table" or api.version ~= 1 then return end
+			if type(P.On) == "function" then
+				P.On("STEP_CHANGED", fire)
+			end
+		end,
+	})
+end
 -- [/reader:polestar]
 --
 --

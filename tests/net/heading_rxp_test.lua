@@ -395,27 +395,18 @@ test("net.heading.rxp: Polestar target ranks before RestedXP arrow", function()
 	local af = makeArrow({ shown = true, element = makeElement({ zone = 1446, x = 51.5, y = 28.5 }) }) -- Gadgetzan
 	r.env.RXPG_ARROW = af
 
-	-- Register synthetic polestar reader if 04c has not registered it yet;
-	-- if 04c already registered polestar, mock Polestar's Nav.API instead.
-	local registered = r.W.Heading.Register({
-		id = "polestar",
-		read = function()
-			return { map = 1452, x = 0.615, y = 0.385, far = true } -- Everlook
-		end,
-	})
-	if not registered then
-		setAddonLoaded(r, { RXPGuides = true, Polestar = true })
-		r.env.Polestar = {
-			Nav = {
-				API = {
-					version = 1,
-					Target = function()
-						return { mapID = 1452, x = 0.615, y = 0.385, far = true }
-					end,
-				},
+	setAddonLoaded(r, { RXPGuides = true, Polestar = true })
+	r.env.Polestar = {
+		Nav = {
+			API = {
+				version = 1,
+				minor = 1,
+				Target = function()
+					return { map = 1452, x = 0.615, y = 0.385, kind = "quest", next = {} }
+				end,
 			},
-		}
-	end
+		},
+	}
 
 	local list = r.W.Heading.Targets()
 	eq(#list, 2, "both polestar and rxp present")
