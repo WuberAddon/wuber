@@ -1503,6 +1503,11 @@ L["Count a smaller payment as paid"] = "将较少的付款也算作已付"
 L["Off: they're asked for the rest."] = "关闭：会请他们补足其余部分。"
 L["Off: the big button never accepts less than your price; the rider is asked for the rest. On: any payment counts."] = "关闭：大按钮绝不接受低于你价格的款项；会请乘客补足其余部分。开启：任何付款都算数。"
 L["Remove riders after the thanks"] = "致谢后移除乘客"
+-- L["At once"] = "At once"
+-- L["When full"] = "When full"
+-- L["Your thank-you click also removes the rider."] = "Your thank-you click also removes the rider."
+-- L["Only when the group is full and another rider is waiting."] = "Only when the group is full and another rider is waiting."
+-- L["Riders stay until they leave."] = "Riders stay until they leave."
 L["Shared with your crew."] = "与你的车队共享。"
 L["After the thank-you whisper the rider is removed from your group, freeing the seat. Your crew does the same."] = "发出感谢密语后，乘客会被移出你的小队，腾出座位。你的车队也一样。"
 L["A rider who was summoned, landed and left the group owing gold is blocked by themselves (Undo for 10 seconds)."] = "被召唤、已落地却离开小队并欠金币的乘客，会被自动屏蔽（10秒内可撤销）。"
@@ -4131,6 +4136,17 @@ L["Note..."] = "备注..."
 -- L["Gold earned: %s"] = "Gold earned: %s"
 
 -- L["Next stop %s? %s summons there · %s."] = "Next stop %s? %s summons there · %s."
+
+-- [17f] TODO: translate
+-- L["Shift-click: copy the name."] = "Shift-click: copy the name."
+-- L["Press Ctrl+C to copy."] = "Press Ctrl+C to copy."
+
+-- L["Play Wuber sounds on the Master channel"] = "Play Wuber sounds on the Master channel"
+-- L["Heard with the game's Sound Effects off."] = "Heard with the game's Sound Effects off."
+-- L["Wuber's sounds then follow the game's Master volume."] = "Wuber's sounds then follow the game's Master volume."
+-- L["Zensunim ping"] = "Zensunim ping"
+-- L["A sound when a new chat request arrives."] = "A sound when a new chat request arrives."
+-- L["Plays again when that player asks again. Needs Driver sounds on All."] = "Plays again when that player asks again. Needs Driver sounds on All."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " （那里还没有足够的人来点击传送门）。"

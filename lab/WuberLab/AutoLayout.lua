@@ -507,6 +507,17 @@ screen({ id = "settings_search_pay", side = "settings", unfold = true,
 		return true
 	end })
 
+-- (2.6.3 17g) Settings > Sound page at both window widths, covering the Zensunim ping and Master channel switches
+screen({ id = "settings_sound", side = "settings", unfold = true,
+	title = "Settings: Sound and effects",
+	need = gate("the tour's settings", function() return haveTour("settings") end),
+	run = function(w)
+		local r = runOf("settings")(w)
+		if r ~= true then return r end
+		w.UI.OpenSettings("sound")
+		return true
+	end })
+
 -- (AUD-155) the Confirm screen's dial for a free zeppelin trip: "The zeppelin is free, about 25 min slower" takes two lines at the
 -- unfolded verdict's 15 px, and the dial makes room for the second
 screen({ id = "confirm_dial_zeppelin", side = "rider", unfold = true,
