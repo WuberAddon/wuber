@@ -107,6 +107,7 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 		else
 			if f[1] == "1" then fb.peerOnChanAt = now() end -- they hear others on the channel
 			heardWhisperPing(addr, key)
+			if W.RINGS_ON then W.Mod("Net.RingList").asked(addr, name, key, f) end -- rings
 		end
 	elseif kind == "K" then
 		heardGossip(key, f)

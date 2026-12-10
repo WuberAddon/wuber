@@ -273,6 +273,7 @@ local function doCheck(t, ring)
 	local B, D = base(), W.Mod("Net.Discovery")
 	local NETK, fb = B.NETK, B.fb
 	if W.RideActive and W.RideActive() then return false end -- a rider with a ride under way sends no Q (as the ordinary round)
+	if W.Mod("Net.RingList").provSlot(t) then return true end -- the slot of a pulled row waiting for my own check
 	local best, bestTouch
 	for _, d in ipairs(ring.members) do
 		local q, off = fb.qAt[d.key], fb.offlineUntil[d.key]
@@ -287,7 +288,7 @@ local function doCheck(t, ring)
 	if D.capLeft(fb.qSent, t, NETK.Q_CAP, 70) <= 0 then return false end
 	fb.qAt[best.key], fb.qAddr[best.key] = t, best.addr
 	fb.qSent[#fb.qSent + 1] = t
-	send("check", best.key, best.addr, "Q", function() return qArgs() end)
+	send("check", best.key, best.addr, "Q", function() return W.Mod("Net.RingList").checkQ(qArgs(), best.key) end)
 	S.stats.checks = S.stats.checks + 1
 	return true
 end
