@@ -56,6 +56,7 @@ WuberLabBarSteps = {
 		{ k = "s", n = 62, t = "Needs a driver open on the far side of a boat or zeppelin you can reach. Stand on that dock or tower and wait a few seconds: the Skip the boat card names the driver." },
 		{ k = "h", t = "Book from chat" },
 		-- [07]
+		{ k = "s", n = 70, t = "Needs a second account driving with adverts on. As a rider, wait for its [Wuber] line in chat: it ends with [Book]. Click it: Wuber opens that driver's page. Then fight any monster: no error and no blocked-action message." },
 		{ k = "h", t = "Stay and streak" },
 		-- [08a]
 		{ k = "s", n = 82, t = "Open and wait ten quiet minutes: a card replaces Waiting for riders with one line about riders asking or the busy hour. The busy-hour line needs a week of your own driving, so you may not see it: the Photo tour shows it." },

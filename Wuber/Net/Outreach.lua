@@ -1,9 +1,9 @@
 -- Module: Net.Outreach
--- Purpose: Adverts in public chat ([Wuber] lines, W.AdvertPlan, W.HeardChatLine); no community
+-- Purpose: Adverts in public chat ([Wuber] lines, W.AdvertPlan, W.HeardChatLine, [Book] chat link); no community
 --   invites (forbidden in this client since round 12: CX.tickInvites is a no-op).
 -- API: W.ADVERT_TAG, W.ADVERT_GAP, W.ADVERT_CHANNELS, W.net.advertsHeard, W.net.advertsPosted,
 --   W.AdvertText, W.ChannelBase, W.AdvertChannel, W.AdvertWait, W.AdvertWords,
---   W.AdvertOwnText, W.AdvertPlan, W.AdvertPosted, W.HeardChatLine, W.NetStatus,
+--   W.AdvertOwnText, W.AdvertPlan, W.AdvertPosted, W.HeardChatLine, W.BookChatFilter, W.BookLinkClick, W.NetStatus,
 --   W.NetStatusLines, CX.tickInvites, NETK.{ADVERT_MAX}
 -- Internals: (none)
 -- Uses: Net.Base, Net.Community, Net.Favourites, Net.Discovery
@@ -459,6 +459,96 @@ W.On("CHAT_MSG_CHANNEL", function(text, sender, _, chanName, _, _, _, _, chanBas
 end)
 W.On("CHAT_MSG_SAY", function(text, sender) heardChatLine(text, sender, nil, "say") end)
 W.On("CHAT_MSG_YELL", function(text, sender) heardChatLine(text, sender, nil, "yell") end)
+
+-- Book from chat (2.6.3, 07): appends a violet [Book] link to [Wuber] adverts from confirmed
+-- open drivers in W.drivers. Secret values pass untouched before any string work.
+local BOOK_LINK_PREFIX = "addon:wuber:book:"
+local BOOK_LINK_MARKER = "|Haddon:wuber:book:"
+local BOOK_CHAT_EVENTS = { CHAT_MSG_CHANNEL = true, CHAT_MSG_SAY = true, CHAT_MSG_YELL = true }
+
+local function bookColor()
+	local T = W.Theme
+	if type(T) == "table" and type(T.Code) == "function" then return T.Code("accent") end
+	return "|cffa974f5"
+end
+
+local function bookChatFilter(_, event, text, sender, ...)
+	if not BOOK_CHAT_EVENTS[event] then return false, text, sender, ... end
+	local s = str(text)
+	if not s then return false, text, sender, ... end
+	if s:find(BOOK_LINK_MARKER, 1, true) then return false, text, sender, ... end
+	local low = s:lower()
+	if low:find("[wuber eats]", 1, true) then return false, text, sender, ... end
+	if not low:find("[wuber]", 1, true) then return false, text, sender, ... end
+	if event == "CHAT_MSG_CHANNEL" then
+		local _, chanName, _, _, _, _, chanBase = ...
+		if isOurChannel(chanName) or isOurChannel(chanBase) then return false, text, sender, ... end
+	end
+	local rawSender = str(sender)
+	if not rawSender then return false, text, sender, ... end
+	local name = goodName(W.CleanName(address(rawSender)))
+	local key = name and W.Key(name) or nil
+	if not key or key == myKey() or key == "?" then return false, text, sender, ... end
+	if W.IsHidden(key) then return false, text, sender, ... end
+	local d = type(W.drivers) == "table" and W.drivers[key] or nil
+	if type(d) ~= "table" or d.state ~= "open" then return false, text, sender, ... end
+	local link = bookColor() .. "|H" .. BOOK_LINK_PREFIX .. key .. "|h[" .. W.L["Book"] .. "]|h|r"
+	return false, s .. " " .. link, sender, ...
+end
+W.BookChatFilter = bookChatFilter
+
+local function onBookLinkClick(link)
+	local raw = str(link)
+	if not raw then return false end
+	local key = raw:match("^addon:wuber:book:(.+)$")
+	if not key or key == "" then return false end
+	key = W.Key(key)
+	if not key or key == "?" then return false end
+	if W.InCombat() then
+		if W.UI and type(W.UI.Toast) == "function" then
+			W.Safe("book chat toast", W.UI.Toast, W.L["Leave combat first"], "warn")
+		end
+		return false
+	end
+	if not (W.UI and type(W.UI.Show) == "function") then return false end
+	W.Sound("click")
+	W.Safe("book from chat", W.UI.Show, "confirm", key)
+	return true
+end
+W.BookLinkClick = onBookLinkClick
+
+local bookFilterAdded = false
+local bookLinkHooked = false
+local bookLinkOwner = {}
+
+local function wireBookFromChat()
+	if not bookFilterAdded then
+		local add = (type(ChatFrame_AddMessageEventFilter) == "function" and ChatFrame_AddMessageEventFilter)
+			or (type(ChatFrameUtil) == "table" and type(ChatFrameUtil.AddMessageEventFilter) == "function"
+				and function(ev, fn) return ChatFrameUtil.AddMessageEventFilter(ev, fn) end) or nil
+		if add then
+			bookFilterAdded = true
+			for _, ev in ipairs({ "CHAT_MSG_CHANNEL", "CHAT_MSG_SAY", "CHAT_MSG_YELL" }) do
+				pcall(add, ev, bookChatFilter)
+			end
+		end
+	end
+	if not bookLinkHooked then
+		local er = _G["EventRegistry"]
+		if type(er) == "table" and type(er.RegisterCallback) == "function" then
+			if pcall(er.RegisterCallback, er, "SetItemRef", function(_, link) onBookLinkClick(link) end, bookLinkOwner) then
+				bookLinkHooked = true
+			end
+		end
+		if not bookLinkHooked and type(hooksecurefunc) == "function" and type(_G["SetItemRef"]) == "function" then
+			if pcall(hooksecurefunc, "SetItemRef", function(link) onBookLinkClick(link) end) then
+				bookLinkHooked = true
+			end
+		end
+	end
+end
+wireBookFromChat()
+W.OnLogin(wireBookFromChat)
 end -- adverts
 
 -- The network as /wuber status tells it: "Network: channel joined, 3 drivers by whisper."
