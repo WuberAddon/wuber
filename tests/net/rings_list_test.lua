@@ -560,3 +560,441 @@ test("rings list lighthouse: a second opinion: the rows she lacks and her codes 
 	eq(#listsTo(w, c, rname(3), "s"), 0, "nothing lacking and nothing unknown: no message")
 	T.clean(w)
 end)
+
+---------------------------------------------------------------------------
+-- The driver's check, the pull, and who may send what
+---------------------------------------------------------------------------
+
+-- the Q messages the client whispered, read as fields: { to, f (fields), q (parseQ or nil), at }
+local function qsFrom(w, c, to)
+	local out = {}
+	for _, e in ipairs(w:messages("Q", c.player.name, "WHISPER")) do
+		if not to or (e.target and e.target:lower() == to:lower()) then
+			local _, _, f = c.W.Decode(e.text)
+			out[#out + 1] = { to = e.target, f = f, q = c.W.Mod("Net.RingList").parseQ(f), at = e.at, text = e.text }
+		end
+	end
+	return out
+end
+
+-- advance until the client has whispered a check (a Q with field 5) to somebody; returns it
+local function untilCheck(w, c, limit)
+	for _ = 1, limit or 60 do
+		for _, q in ipairs(qsFrom(w, c)) do
+			if q.q and q.q.ask == "d" then return q end
+		end
+		w:advance(1)
+	end
+end
+
+local function mText(c, what, place, rows, unknown)
+	local f = c.W.Mod("Net.RingList").buildM(what, place, rows, unknown)
+	return c.W.Encode("M", unpack(f))
+end
+
+local function mrow(name, state, price, age, mark)
+	return { name = name, state = state or "open", price = price or 6000, age = age or 5, mark = mark == nil and 1 or mark }
+end
+
+test("rings list check: with lists on the ring check asks with fields 4-6 (place, d, codes); with the first switch only it is today's plain Q", function()
+	local function checkFrom(rewrite)
+		local w = T.newWorld({ seed = 5 })
+		local c = lighthouse(w, nil, rewrite)
+		member(w, c, dname(1), 6100)
+		member(w, c, dname(2), 6200)
+		local found
+		for _ = 1, 60 do
+			for _, q in ipairs(qsFrom(w, c)) do
+				if q.to and q.to:find(" Test") then found = found or q end
+			end
+			if found then break end
+			w:advance(1)
+		end
+		return w, c, found
+	end
+	local w1, c1, q1 = checkFrom(R.onLists)
+	ok(q1, "a check went to a member")
+	ok(q1.q, "it carries the extra fields")
+	eq(q1.q.ask, "d", "field 5 is d") eq(q1.q.place, "", "field 4: my ring is everybody: no place")
+	eq(#q1.q.list, 2, "field 6: the codes of the two rows I hold")
+	local RL = c1.W.Mod("Net.RingList")
+	ok(q1.q.codes[RL.code(c1.W.Key(dname(1)), "open", 6100)] and q1.q.codes[RL.code(c1.W.Key(dname(2)), "open", 6200)], "the right codes")
+	eq(#q1.f, 6, "six fields: chan, emblem, vig, place, ask, codes")
+	T.clean(w1)
+	local w2, c2, q2 = checkFrom(R.on)
+	ok(q2, "first switch only: a check went")
+	eq(q2.q, nil, "it is today's question") ok(#q2.f <= 3, "no field 4-6 (" .. #q2.f .. " fields)")
+	T.clean(w2)
+end)
+
+test("rings list check: I answer a member's check with my D and up to 6 first-hand rows she lacks; a pulled row is never passed on; a stranger's check is only today's question", function()
+	local w = T.newWorld({ seed = 5 })
+	local c, RL = lighthouse(w)
+	ring(w, c, 8)
+	w:advance(2)
+	local function codes(list)
+		local out = {}
+		for _, i in ipairs(list) do out[#out + 1] = RL.code(c.W.Key(dname(i)), "open", 6000 + i * 100) end
+		return table.concat(out)
+	end
+	-- plant a provisional row at me: the first check of mine is answered by a member with a row about Zed Peer
+	local chk = untilCheck(w, c)
+	ok(chk, "my check went")
+	w:inject(chk.to, mText(c, "d", "", { mrow("Zed Peer", "open", 6500, 4, 1) }), "WHISPER", c)
+	w:advance(2)
+	eq(#RL.provisional(), 1, "a provisional row is planted")
+	-- a member asks me: dname(8) holds nothing of dname(1..4)
+	local asker = dname(8)
+	local dBefore = dTo(w, c, asker)
+	ask(w, c, asker, "", "d", codes({ 1, 2, 3, 4 }))
+	w:advance(6)
+	eq(dTo(w, c, asker), dBefore + 1, "my D, as today")
+	local ls = listsTo(w, c, asker, "d")
+	eq(#ls, 1, "one d list")
+	local names = rowNames(ls)
+	eq(#names, 3, "the rows she lacks: dr5, dr6, dr7 (she is dr8)")
+	for _, r in ipairs(ls[1].m.rows) do eq(r.mark, 1, "first-hand only") ok(r.name ~= "Zed Peer", "the pulled row is not passed on") end
+	-- a stranger (a rider, not in my ring) asking d: only my D
+	ask(w, c, rname(1), "", "d", "")
+	w:advance(6)
+	eq(dTo(w, c, rname(1)), 1, "a stranger gets my D")
+	eq(#listsTo(w, c, rname(1)), 0, "and no list")
+	eq(RL.subscribers(), 0, "a check is no subscription")
+	T.clean(w)
+end)
+
+test("rings list pull: a pulled row is provisional (mark 0 in my lists, not in my ring, my K or my answers to drivers), checked by my own Q not before 45 s, and becomes first-hand when she answers", function()
+	local w = T.newWorld({ seed = 5 })
+	local c, RL = lighthouse(w)
+	local calls = {}
+	local trust = c.W.Mod("Net.RingTrust")
+	trust.provisional = function(from, r) calls[#calls + 1] = "prov:" .. r.name return true end
+	trust.checked = function(from, key, alive) calls[#calls + 1] = "checked:" .. key .. ":" .. tostring(alive) end
+	trust.goneSaid = function(from, key) calls[#calls + 1] = "gone:" .. from .. ":" .. key end
+	ring(w, c, 3)
+	w:addBot("Zed Peer", { spot = SPOT })
+	local chk = untilCheck(w, c)
+	ok(chk, "my check went")
+	local pulledAt = w.time
+	w:inject(chk.to, mText(c, "d", SPOT, {
+		mrow("Zed Peer", "open", 6500, 4, 1),
+		mrow(dname(1), "open", 9999, 1, 1), -- a driver I hold first-hand: nothing changes
+		mrow(dname(2), "g", 0, 1, 1),       -- she is gone, says the informant: nothing changes either
+		mrow("Hear Say", "open", 6500, 4, 0), -- hearsay between drivers: refused
+	}), "WHISPER", c)
+	w:advance(2)
+	local prov = RL.provisional()
+	eq(#prov, 1, "one provisional row") eq(prov[1].name, "Zed Peer", "Zed Peer") eq(prov[1].price, 6500, "her price")
+	eq(c.W.drivers[c.W.Key(dname(1))].price, 6100, "a first-hand row is not changed by a pulled one")
+	ok(c.W.drivers[c.W.Key(dname(2))], "nor removed by a g row")
+	ok(not c.W.drivers[c.W.Key("Zed Peer")], "Zed Peer is not in my driver list")
+	ok(not c.W.Mod("Net.Rings").isMember(c.W.Key("Zed Peer")), "nor in my ring")
+	eq(table.concat(calls, ","), "prov:Zed Peer,gone:" .. c.W.Key(chk.to) .. ":" .. c.W.Key(dname(2)), "the trust part is told, and nothing else is done about a g row")
+	ok(RL.stats().malformed >= 1, "the hearsay row between drivers is malformed")
+	-- she is in the lists I give riders, with mark 0, behind the first-hand rows
+	ask(w, c, rname(1), "", "l", "")
+	w:advance(6)
+	local rows = {}
+	for _, l in ipairs(listsTo(w, c, rname(1))) do for _, r in ipairs(l.m.rows) do rows[#rows + 1] = r end end
+	eq(#rows, 4, "three first-hand rows and the provisional one")
+	eq(rows[4].name, "Zed Peer", "last") eq(rows[4].mark, 0, "with mark 0")
+	-- never in my K, my D pushes, or my answers to drivers
+	w:inject(rname(2), "Q~1~1", "WHISPER", c)
+	w:advance(6)
+	for _, k in ipairs(kTo(w, c, rname(2))) do for _, n in ipairs(k) do ok(n ~= "Zed Peer", "not in my K") end end
+	ask(w, c, dname(3), "", "d", "")
+	w:advance(6)
+	for _, r in ipairs(rowNames(listsTo(w, c, dname(3), "d"))) do ok(r ~= "Zed Peer", "not passed to a driver") end
+	-- my own check: a plain Q to her, in a 20 s slot, not before 45 s
+	local qsToZed = function() return qsFrom(w, c, "Zed Peer") end
+	eq(#qsToZed(), 0, "not asked yet")
+	while w.time - pulledAt < 44 do w:advance(1) end
+	eq(#qsToZed(), 0, "not asked before 45 s")
+	for _ = 1, 40 do
+		if #qsToZed() > 0 then break end
+		w:advance(1)
+	end
+	local q = qsToZed()[1]
+	ok(q, "asked after 45 s") ok(q.at - pulledAt >= 45, "at " .. tostring(q and q.at - pulledAt) .. " s")
+	eq(q.q, nil, "a plain Q") ok(#q.f <= 3, "with today's fields only")
+	eq(#RL.provisional(), 1, "still provisional until she answers")
+	-- she answers: first-hand, a ring member, no longer provisional
+	w:inject("Zed Peer", dText(c, 6500), "WHISPER", c)
+	w:advance(3)
+	eq(#RL.provisional(), 0, "no longer provisional")
+	ok(c.W.drivers[c.W.Key("Zed Peer")], "first-hand now")
+	ok(c.W.Mod("Net.Rings").isMember(c.W.Key("Zed Peer")), "and a ring member")
+	ok(table.concat(calls, ","):find("checked:" .. c.W.Key("Zed Peer") .. ":true", 1, true), "the trust part hears she was alive")
+	T.clean(w)
+end)
+
+test("rings list pull: a pulled row disappears when my check bounces, and dies at 180 s when it is never checked; at most 6 alive per informant and 60 in all", function()
+	local w = T.newWorld({ seed = 5 })
+	local c, RL = lighthouse(w)
+	local calls = {}
+	c.W.Mod("Net.RingTrust").checked = function(from, key, alive) calls[#calls + 1] = key .. ":" .. tostring(alive) end
+	ring(w, c, 3)
+	local chk = untilCheck(w, c)
+	local rows = {}
+	for i = 1, 8 do rows[i] = mrow("Pu" .. alpha(i) .. " Ghost", "open", 6000, 3, 1) end
+	-- two M's of at most six rows each: the second is not asked for, so only the first is read; the cap is per informant
+	w:inject(chk.to, mText(c, "d", SPOT, { rows[1], rows[2], rows[3], rows[4], rows[5], rows[6] }), "WHISPER", c)
+	w:advance(1)
+	eq(#RL.provisional(), 6, "six rows from one informant")
+	-- nobody of that name is online: my check bounces and the row goes
+	for _ = 1, 140 do
+		if #RL.provisional() < 6 then break end
+		w:advance(1)
+	end
+	ok(#RL.provisional() < 6, "a bounced check removes the row")
+	ok(#calls >= 1 and calls[1]:find(":false", 1, true), "the trust part hears she was gone")
+	T.clean(w)
+	-- never checked: gone at 180 s
+	local w2 = T.newWorld({ seed = 5 })
+	local c2, RL2 = lighthouse(w2)
+	RL2.K.PROV_CHECK_AFTER = 100000
+	ring(w2, c2, 3)
+	local chk2 = untilCheck(w2, c2)
+	w2:inject(chk2.to, mText(c2, "d", SPOT, { mrow("Pua Ghost", "open", 6000, 3, 1) }), "WHISPER", c2)
+	w2:advance(170)
+	eq(#RL2.provisional(), 1, "alive at 170 s")
+	w2:advance(15)
+	eq(#RL2.provisional(), 0, "gone after 180 s")
+	eq(#qsFrom(w2, c2, "Pua Ghost"), 0, "never asked")
+	T.clean(w2)
+end)
+
+test("rings list pull: an M nobody asked for, from a non-member, an old-version driver or after the answer was taken, changes nothing", function()
+	local w = T.newWorld({ seed = 5 })
+	local c, RL = lighthouse(w)
+	ring(w, c, 3)
+	member(w, c, "Olda Test", 6000, "open", SPOT)
+	w:inject("Olda Test", dText(c, 6000):gsub("%d+%.%d+%.%d+$", "2.6.2"), "WHISPER", c)
+	w:advance(1)
+	local stray = mText(c, "d", SPOT, { mrow("Zed Peer", "open", 6500, 4, 1) })
+	-- nobody asked
+	w:inject(dname(1), stray, "WHISPER", c)
+	w:advance(1)
+	eq(#RL.provisional(), 0, "an unasked d changes nothing")
+	-- somebody asked: a check went to X; an M from Y is ignored
+	local chk = untilCheck(w, c)
+	ok(chk, "a check went")
+	local other = dname(1) == chk.to and dname(2) or dname(1)
+	w:inject(other, stray, "WHISPER", c)
+	w:inject("Olda Test", stray, "WHISPER", c)
+	w:inject(rname(1), stray, "WHISPER", c)
+	w:advance(1)
+	eq(#RL.provisional(), 0, "a d from somebody else, an old-version driver or a rider changes nothing")
+	-- f, c and s are for riders: a driver's M f changes nothing at a driver
+	w:inject(chk.to, mText(c, "f", SPOT, { mrow("Zed Peer", "open", 6500, 4, 1) }), "WHISPER", c)
+	w:advance(1)
+	eq(#RL.provisional(), 0, "an f changes nothing")
+	-- the right one is taken once
+	w:inject(chk.to, stray, "WHISPER", c)
+	w:advance(1)
+	eq(#RL.provisional(), 1, "the answer to my check is taken")
+	w:inject(chk.to, mText(c, "d", SPOT, { mrow("Other Ghost", "open", 6500, 4, 1) }), "WHISPER", c)
+	w:advance(1)
+	eq(#RL.provisional(), 1, "a second answer to one check is not")
+	T.clean(w)
+end)
+
+test("rings list switches: with only the first switch no M is sent or taken and a Q never has fields 4-6; the second switch alone does nothing", function()
+	local w = T.newWorld({ seed = 5 })
+	local c = lighthouse(w, nil, R.on)
+	ring(w, c, 4)
+	ask(w, c, rname(1), "", "l", "")
+	ask(w, c, rname(2), SPOT, "s", "aabb")
+	w:inject(dname(1), mText(lighthouse(T.newWorld({ seed = 1 }), T.ANA, R.onLists), "d", SPOT, { mrow("Zed Peer") }), "WHISPER", c)
+	w:advance(90)
+	eq(#w:messages("M", c.player.name, "WHISPER"), 0, "no M sent")
+	for _, q in ipairs(qsFrom(w, c)) do ok(#q.f <= 3, "a Q with at most three fields") end
+	eq(c.W.Mod("Net.RingList").subscribers(), 0, "no subscriber")
+	eq(c.W.Mod("Net.RingList").stats().malformed, 0, "an M is an unknown kind: nothing counted")
+	T.clean(w)
+end)
+
+test("rings list pull: the provisional rows are capped per informant and in all", function()
+	local w = T.newWorld({ seed = 5 })
+	local c, RL = lighthouse(w)
+	RL.K.PROV_PER_SENDER, RL.K.PROV_MAX = 2, 3
+	ring(w, c, 3)
+	local chk = untilCheck(w, c)
+	local rows = {}
+	for i = 1, 6 do rows[i] = mrow("Pu" .. alpha(i) .. " Ghost", "open", 6000, 3, 1) end
+	w:inject(chk.to, mText(c, "d", SPOT, rows), "WHISPER", c)
+	w:advance(1)
+	eq(#RL.provisional(), 2, "two alive from one informant")
+	RL.K.PROV_PER_SENDER = 6
+	local first = chk.at
+	local chk2
+	for _ = 1, 60 do
+		for _, q in ipairs(qsFrom(w, c)) do
+			if q.q and q.q.ask == "d" and q.at > first then chk2 = chk2 or q end
+		end
+		if chk2 then break end
+		w:advance(1)
+	end
+	ok(chk2, "a second check went")
+	w:inject(chk2.to, mText(c, "d", SPOT, { rows[3], rows[4], rows[5], rows[6] }), "WHISPER", c)
+	w:advance(1)
+	eq(#RL.provisional(), 3, "three in all")
+	T.clean(w)
+end)
+
+-- the messages one client sent to one player: the kinds, sorted, as a text (no clock, no random delays)
+local function kindsTo(w, from, to)
+	local list = {}
+	for _, e in ipairs(w.addonLog) do
+		if e.from == from and e.chatType == "WHISPER" and e.target and e.target:lower() == to:lower() and e.result == 0 then
+			list[#list + 1] = e.text:match("^([^~]*)") .. (e.text:match("^D~") and e.text:gsub("^D~%d+~", "D~") or "")
+		end
+	end
+	table.sort(list)
+	return table.concat(list, "\n")
+end
+
+test("rings list old clients: an old rider's plain Q gets from a lists-on driver what the stripped addon gives; a stripped driver asked with fields 4-6 answers as to a plain Q", function()
+	local function plainAsk(rewrite, withFields)
+		local w = T.newWorld({ seed = 5 })
+		local c = lighthouse(w, nil, rewrite)
+		for i = 1, 3 do member(w, c, dname(i), 6000 + i * 100) w:advance(1) end
+		bot(w, rname(1))
+		if withFields then ask(w, c, rname(1), "", "l", "") else w:inject(rname(1), "Q~1~1", "WHISPER", c) end
+		w:advance(10)
+		local kinds = kindsTo(w, c.player.name, rname(1))
+		local ms = #w:messages("M", c.player.name, "WHISPER")
+		T.clean(w)
+		return kinds, ms
+	end
+	local on, onM = plainAsk(R.onLists, false)
+	local stripped, stripM = plainAsk(R.strip, false)
+	eq(onM, 0, "no list for a plain Q") eq(stripM, 0, "(and none from the stripped addon)")
+	ok(on:find("D", 1, true), "my D was the answer")
+	eq(on, stripped, "the answer to an old rider is exactly the stripped addon's")
+	local sf, sfM = plainAsk(R.strip, true)
+	eq(sfM, 0, "a stripped driver sends no M")
+	eq(sf, stripped, "a stripped driver asked with fields 4-6 answers as to a plain Q")
+	local off = plainAsk(R.keep, true)
+	eq(off, stripped, "with both switches off the same")
+end)
+
+test("rings list off = unchanged: three drivers, two riders asking with and without the new fields, the traffic is the stripped addon's", function()
+	local names = { T.ANITA, T.BOB, T.ANA }
+	local res = R.same(function(w, o)
+		local cs = {}
+		for i, n in ipairs(names) do
+			cs[i] = R.driver(w, n, { netOnly = true, rewrite = o.rewrite, spot = SPOT })
+			if i == 3 then w:splitChannel(cs[i], "other copy") end
+			for _, m in ipairs(names) do
+				if m ~= n then cs[i].W.db.seenDrivers[cs[i].W.Key(m)] = { name = m, addr = m, at = cs[i].env.time() - 10 } end
+			end
+		end
+		local r1 = R.rider(w, T.TESTCHAR, { rewrite = o.rewrite })
+		local r2 = R.rider(w, T.BEA, { rewrite = o.rewrite })
+		w:splitChannel(r1, "rider copy")
+		w:splitChannel(r2, "rider copy two")
+		w:advance(15)
+		for _, c in ipairs(cs) do T.goOnline(c) end
+		w:advance(30)
+		-- hand-built questions with the new fields, as a lists-on rider would send them
+		for _, n in ipairs(names) do
+			r1.W.SendTo(n, "Q", "1", "", "", SPOT, "l", "")
+			r2.W.SendTo(n, "Q", "1", "", "", "", "s", "aabbcc")
+		end
+		w:advance(20)
+		cs[1].W.Char().price = 7000
+		w:advance(12)
+		cs[2].W.SendTo(names[1], "Q", "1", "", "", "", "d", "aa")
+		w:advance(20)
+		r1.W.SendTo(names[2], "M", "1", "c", SPOT, "", "Zed Peer:o:6000:1:1")
+		w:advance(20)
+		T.goOffline(cs[2])
+		w:advance(10)
+		w:logout(cs[3])
+		w:advance(60)
+		local keys = {}
+		for k in pairs(r1.W.drivers) do keys[#keys + 1] = k end
+		table.sort(keys)
+		return { drivers = keys, errors = #w.errors, violations = #w.violations }
+	end)
+	eq(table.concat(res.problems, "\n"), "", "off: same traffic, same saved data, same timers as the addon without the build")
+	ok(#res.off.traffic > 20, "the scenario really sent messages (" .. #res.off.traffic .. ")")
+end)
+
+test("rings list budget: a lighthouse with 20 subscribers and a ring of 40 where a member changes every 10 s stays within the 30 whispers a minute, and every subscriber gets a turn", function()
+	local w = T.newWorld({ seed = 5 })
+	local c, RL = lighthouse(w)
+	local RB = c.W.Mod("Net.RingBudget")
+	local prices = {}
+	for i = 1, 40 do
+		prices[i] = 6000 + i * 10
+		member(w, c, dname(i), prices[i])
+	end
+	w:advance(75) -- the first minute after opening (free) is over
+	-- the riders hold nothing: each asks for the list once and renews with the codes of the rows she was given
+	local subscribed = w.time
+	for i = 1, 20 do
+		ask(w, c, rname(i), "", "l", "")
+		w:advance(0.5)
+	end
+	local t0 = w.time
+	local changes = 0
+	for step = 1, 18 do
+		w:advance(10)
+		changes = changes + 1
+		local i = (step * 7) % 40 + 1
+		prices[i] = prices[i] + 100
+		member(w, c, dname(i), prices[i]) -- also keeps her first-hand word fresh
+		if step % 5 == 0 then
+			for j = 1, 40 do member(w, c, dname(j), prices[j]) end -- the whole ring keeps talking
+		end
+		if step % 9 == 0 then
+			-- every rider renews with the codes of the rows the lighthouse holds now (she has them all)
+			local codes = table.concat(RL.codesOf(c.W.Mod("Net.Rings").members()))
+			for i = 1, 20 do ask(w, c, rname(i), "", "l", codes) end
+		end
+	end
+	w:advance(30)
+	-- whispers the lighthouse sent that the outbox budget counts: every addon whisper that is not a ride message
+	local ride = { R = true, A = true, N = true, C = true, S = true, T = true, P = true, B = true, G = true, V = true, L = true, Y = true, J = true }
+	local times, kindsAt = {}, {}
+	for _, e in ipairs(w.addonLog) do
+		if e.from == c.player.name and e.chatType == "WHISPER" and e.result == 0 and not ride[e.text:match("^([^~]*)")] then
+			times[#times + 1] = e.at
+			kindsAt[#kindsAt + 1] = e.text:match("^([^~]*)") .. "@" .. string.format("%d", e.at - subscribed)
+		end
+	end
+	table.sort(times)
+	local worst = 0
+	for i, at in ipairs(times) do
+		if at >= subscribed - 1 then
+			local n = 0
+			for j = i, #times do
+				if times[j] < at + 60 then n = n + 1 else break end
+			end
+			worst = math.max(worst, n)
+		end
+	end
+	-- the direct answers (my D to each question) are outside the budget: 20 of them in the first seconds
+	ok(worst <= 30 + 20, "in no 60 s window more than the budget plus the 20 direct D answers: " .. worst .. " " .. table.concat(kindsAt, " "))
+	local late = {}
+	for _, at in ipairs(times) do if at > subscribed + 70 then late[#late + 1] = at end end
+	local worstLate = 0
+	for i, at in ipairs(late) do
+		local n = 0
+		for j = i, #late do
+			if late[j] < at + 60 then n = n + 1 else break end
+		end
+		worstLate = math.max(worstLate, n)
+	end
+	ok(worstLate <= 30, "after the first answers: at most 30 whispers in any minute (" .. worstLate .. ")")
+	local gotTurn = 0
+	for i = 1, 20 do
+		if #listsTo(w, c, rname(i), "c") >= 1 then gotTurn = gotTurn + 1 end
+	end
+	eq(gotTurn, 20, "every subscriber got at least one push")
+	eq(RB.stats().dropped, 0, "nothing was dropped")
+	ok(RL.subscribers() <= 20, "no more than 20 served")
+	T.clean(w)
+end)

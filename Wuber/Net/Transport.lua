@@ -337,6 +337,7 @@ NETK.FLY_QUEUED = 3 -- shared-flight-price messages waiting at most
 -- whispered Q and K to other drivers kept it waiting 10 s and more. Same budget, same queue; an unchanged state stays at 3.
 local function priority(chan, kind, urgent, route)
 	if kind == "F" then return 4 end
+	if W.RINGS_ON and kind == "M" then return 2 end -- rings
 	if route then return 3 end -- the guild and group route waits with the channel
 	if chan == "CHANNEL" then return (urgent and kind == "D") and 2 or 3 end
 	if WHISPER_TOO[kind] or kind == "K" then return 2 end

@@ -504,11 +504,11 @@ test("rings inbox: the guild and group road is guarded, a road the inbox refuses
 	local n = 0
 	for line in (text .. "\n"):gmatch("([^\n]*)\n") do
 		if line:find("RINGS_ON", 1, true) then
-			n = n + 1
+			if line:find("RingGuard", 1, true) then n = n + 1 end -- (the list part has a hook line of its own here)
 			ok(R.isHookLine(line), "a hook line: " .. line)
 		end
 	end
-	eq(n, 2, "two hook lines in Net/Inbox.lua")
+	eq(n, 2, "two guard hook lines in Net/Inbox.lua")
 	T.clean(w)
 end)
 

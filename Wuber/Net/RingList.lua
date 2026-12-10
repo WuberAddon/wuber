@@ -7,7 +7,7 @@
 --   functions and its constants table. With either switch off an M is an unknown kind, as today.
 -- API: Mod.on, Mod.ensure, Mod.code, Mod.codesOf, Mod.letter, Mod.encodeRow, Mod.decodeRow, Mod.buildM, Mod.parseM,
 --   Mod.qFields, Mod.parseQ, Mod.K; Mod.subscribers, Mod.subscribed, Mod.provisional, Mod.stats; for the hooks: Mod.tick,
---   Mod.asked, Mod.heard, Mod.checkQ, Mod.provSlot
+--   Mod.asked, Mod.heard, Mod.checkFields, Mod.checkQ, Mod.provSlot
 -- Internals: K (the constants table), S (the state), registered, stage, offerRows, ringRows, heldRows, lacking, lighthouse,
 --   secondOpinion, driverCheck, owe, detect, pushOwed, pull, addProv, step
 -- Uses: Core.Base (looked up when called: Net.Base, Net.Beacons, Net.Discovery, Net.Rings, Net.RingBudget; optional: Net.RingGuard,
@@ -671,13 +671,17 @@ function Mod.heard(addr, name, key, fields, chan)
 	if not ok then S.stats.errors, S.lastError = S.stats.errors + 1, tostring(err) end
 end
 
--- The extra fields of the ring check's Q (called by Net.Rings when it sends the check to key): the place, "d" and the codes
--- of the rows I hold of my ring. Today's fields only (args as they are) while the lists are off.
+-- The three extra fields of the ring check's Q: my ring's place, "d" and the codes of the rows I hold of my ring (the
+-- freshest first); nil while the lists are off or I am not an open driver.
+function Mod.checkFields()
+	if not Mod.ensure() or not openDriver() then return nil end
+	return Mod.qFields(rings().place() or "", "d", Mod.codesOf(sortRows(ringRows("", nil))))
+end
+
+-- The fields of the ring check's Q (called by Net.Rings when it sends the check to key): today's fields (args), and the
+-- three above after them when the lists are on.
 function Mod.checkQ(args, key)
-	if not Mod.ensure() or not openDriver() then return args end
-	local rows = ringRows("", nil)
-	sortRows(rows)
-	local f = Mod.qFields(rings().place() or "", "d", Mod.codesOf(rows))
+	local f = Mod.checkFields()
 	if not f then return args end
 	local out = {}
 	for i, v in ipairs(args) do out[i] = v end
