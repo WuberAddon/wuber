@@ -38,6 +38,9 @@ WuberLabBarSteps = {
 		-- [04h]
 		-- [04i]
 		-- [05a]
+		{ k = "s", n = 51, t = "Needs a driver open to your Hearthstone's city, and your Hearthstone on cooldown (use it once). Open Ride home: the For you row offers your home with that driver." },
+		{ k = "s", n = 52, t = "With quests in a zone a driver summons to: the For you row shows how many quests and the driver. Click its x: it is gone for today." },
+		{ k = "s", n = 53, t = "Only with Polestar and a finished quest handed in at a city or town Wuber lists: the row offers that place. Without Polestar, skip this step." },
 		-- [05b]
 		{ k = "s", n = 54, t = "Needs a driver open to your Hearthstone's city, and your Hearthstone on cooldown (use it once). Hover the Hearthstone: the tooltip names the driver." },
 		-- [05c]
@@ -93,6 +96,7 @@ WuberLabBarSteps = {
 		-- [17a]
 		{ k = "s", n = 53, t = "Needs a Warlock, two clickers and a rider far away. Summon the rider once, with both clickers clicking the portal at almost the same moment. Then open Earnings and look at Crew: the Warlock has 1 cast and EACH clicker has 1 click. With only three characters, skip this step and say so." },
 		-- [17b]
+		{ k = "s", n = 66, t = "In the game's own sound options untick Sound Effects (leave Master on). Open Game facts and press \"Lead sound\". Say if you heard a sound. Tick Sound Effects again afterwards." },
 		-- [17c]
 		-- [17d]
 		-- [17e]
