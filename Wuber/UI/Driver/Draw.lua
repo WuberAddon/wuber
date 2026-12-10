@@ -1174,15 +1174,17 @@ local function drawQueue(v, y, t)
 	end
 	-- (decisions I, FAB-10) a row for every listed rider: rows past the first MAX_ROWS are made here, on demand
 	-- (plain Buttons, nothing secure); the page's own scroll reaches them. "+N more" stays for a row that cannot be made.
-	local n = #list
+	local n, made = #list, false
 	for i = #v.rows + 1, n do
 		local okMake, row = pcall(D.Row, c, SLOT_W)
 		if not okMake or not row then n = i - 1 break end
 		row:SetHeight(QROW_H)
 		v.rows[i] = row
+		made = true
 	end
+	if made and W.After then W.After(0.05, function() D.Refresh(true) end) end
 	local segs, seg = {}, nil
-	for i = 1, math.max(MAX_ROWS, #v.rows) do
+	for i = 1, #v.rows do
 		local r = v.rows[i]
 		if i <= n then
 			D.FlatRow(r) -- (look 2.6) the card below is the rows' fill
