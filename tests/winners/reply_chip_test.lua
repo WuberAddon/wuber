@@ -284,6 +284,42 @@ test("reply chip: small window room with 4 riders and long German/Russian words"
 	T.clean(w)
 end)
 
+test("reply chip: moving the big button into tighter room re-lays out mini immediately without hanging offscreen", function()
+	local w = T.newWorld()
+	local d, _, mini = openDriver(w, T.ANA, true)
+	local D, DR = d.W.Driver, d.W.Drive
+	local b = d.env.WuberDriveButton
+	local fakeList = {
+		{ name = "Rider1" }, { name = "Rider2" }, { name = "Rider3" }, { name = "Rider4" },
+	}
+	local savedSorted = DR.Sorted
+	local savedPaint = D.PaintRow
+	local savedMiniRows = DR.Button and DR.Button.MiniRows
+	DR.Sorted = function() return fakeList end
+	D.PaintRow = function(r) r:SetHeight(44) r:Show() end
+	if DR.Button then DR.Button.MiniRows = function() return 2 end end
+
+	-- First paint with plenty of room: reply chip fits
+	b:ClearAllPoints()
+	b:SetPoint("BOTTOMLEFT", d.env.UIParent, "BOTTOMLEFT", 200, 400)
+	mini.dirty = true
+	D.UpdateMini()
+	ok(mini.reply:IsShown(), "control: reply chip shown when there is room")
+	local tallH = mini:GetHeight()
+
+	-- Move the button down within 1s so room is smaller than tallH (like scale 2.2 at 1920x1080)
+	b:ClearAllPoints()
+	b:SetPoint("BOTTOMLEFT", d.env.UIParent, "BOTTOMLEFT", 200, tallH - 6)
+	D.UpdateMini()
+	ok(not mini.reply:IsShown(), "reply chip hides immediately when button moves into tighter room")
+	ok((mini:GetBottom() or -1) >= -0.5, "mini console stays on screen (bottom=" .. tostring(mini:GetBottom()) .. ")")
+
+	DR.Sorted = savedSorted
+	D.PaintRow = savedPaint
+	if DR.Button then DR.Button.MiniRows = savedMiniRows end
+	T.clean(w)
+end)
+
 test("busy whisper: only direct askers get busy whisper, never public-chat or manual invites", function()
 	local w = T.newWorld()
 	local d = openDriver(w, T.ANA, true)

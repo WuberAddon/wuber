@@ -463,7 +463,10 @@ local function placeMini(f, b)
 	f.placed = true
 	local s = be / ue
 	f:SetScale(s)
+	local oldAy = f.ay
 	f.baseW, f.ax, f.ay = math.max(240, bw), l * be / (ue * s), (bt - 4) * be / (ue * s)
+	local curH = N(f:GetHeight())
+	if oldAy and f.ay ~= oldAy and curH and f.ay and f.ay > 0 and curH > f.ay then f.dirty = true end
 	anchorMini(f)
 	return true
 end
