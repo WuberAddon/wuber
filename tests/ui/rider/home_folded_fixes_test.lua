@@ -229,3 +229,55 @@ test("05c home folded: compact Your usual keeps long place and wide localized ca
 	eq(#w.errors, 0, "no Lua errors: " .. table.concat(w.errors, "; "))
 	T.clean(w)
 end)
+
+test("05c home folded: belowGF + plain re-anchors e.title to -19 when preGfUnder is nil, keeps -15 when preGfUnder exists", function()
+	-- Case 1: belowGF + plain with s.preGfUnder == nil -> plainTop changes 15 -> 19, e.title must re-anchor to -19
+	local w, r, s = setupFoldedHome({ usual = true, forYou = false })
+	local W, UI = r.W, r.W.UI
+	W.drivers = {}
+	W.db.groupFinder = true
+	UI.RefreshNow()
+	w:advance(1)
+
+	local e = s.empty
+	ok(e and e:IsShown(), "Case 1: empty state shown")
+	ok(not e.disc:IsShown(), "Case 1: plain empty state hides disc")
+	eq(s.preGfUnder, nil, "Case 1: preGfUnder is nil")
+	eq(s.gfPushed, false, "Case 1: Group Finder card moved below empty stack (belowGF)")
+	ok(s.gfFirst and s.gfFirst:IsShown(), "Case 1: Group Finder card is shown")
+	ok(s.gfFirst:GetTop() < e:GetTop(), "Case 1: Group Finder card sits below empty stack")
+	local titleOff1 = math.floor(e:GetTop() - e.title:GetTop() + 0.5)
+	eq(titleOff1, 19, "Case 1: e.title re-anchored to -19 under e when plainTop changes 15 -> 19")
+	local gapWithGF = s.header:GetBottom() - e.title:GetTop()
+
+	-- Compare against no-Group-Finder plain empty state: gap under s.header must match
+	W.db.groupFinder = false
+	UI.RefreshNow()
+	w:advance(1)
+	local titleOffNoGF = math.floor(e:GetTop() - e.title:GetTop() + 0.5)
+	eq(titleOffNoGF, 19, "Case 1 baseline: no-GF plain e.title anchored at -19")
+	local gapNoGF = s.header:GetBottom() - e.title:GetTop()
+	ok(math.abs(gapWithGF - gapNoGF) < 0.5,
+		("Case 1: header-to-title gap with belowGF (%.1f) matches no-GF plain (%.1f)"):format(gapWithGF, gapNoGF))
+	eq(#w.errors, 0, "Case 1: no Lua errors: " .. table.concat(w.errors, "; "))
+	T.clean(w)
+
+	-- Case 2: belowGF + plain with s.preGfUnder ~= nil (your bounty chip above) -> plainTop stays 15, e.title stays -15
+	local w2, r2, s2 = setupFoldedHome({ usual = true, forYou = false })
+	local W2, UI2 = r2.W, r2.W.UI
+	W2.drivers = {}
+	W2.db.groupFinder = true
+	W2.Bounty.Mine = function() return { place = "Gadgetzan", copper = 5000, at = os.time() - 120, left = 1680 } end
+	UI2.RefreshNow()
+	w2:advance(1)
+
+	local e2 = s2.empty
+	ok(e2 and e2:IsShown(), "Case 2: empty state shown")
+	ok(not e2.disc:IsShown(), "Case 2: plain empty state hides disc")
+	ok(s2.preGfUnder ~= nil, "Case 2: preGfUnder is set (bounty chip above)")
+	eq(s2.gfPushed, false, "Case 2: Group Finder card moved below empty stack (belowGF)")
+	local titleOff2 = math.floor(e2:GetTop() - e2.title:GetTop() + 0.5)
+	eq(titleOff2, 15, "Case 2: e.title stays at -15 when preGfUnder exists")
+	eq(#w2.errors, 0, "Case 2: no Lua errors: " .. table.concat(w2.errors, "; "))
+	T.clean(w2)
+end)

@@ -1581,6 +1581,7 @@ local function buildHome(body)
 					avail = clipH - off
 					room = avail - (T.MAIN.foot - 8) - T.MAIN.h - 12
 					plainTop = s.preGfUnder and 15 or 19
+					if plain and not bplace then e.title:ClearAllPoints() e.title:SetPoint("TOP", e, "TOP", 0, -plainTop) end
 				end
 				local top = plain and plainTop or (24 + 56 + 16)
 				local function dropDisc()
