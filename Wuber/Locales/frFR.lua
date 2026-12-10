@@ -4125,6 +4125,8 @@ L["Note..."] = "Note..."
 -- L["Hide for today"] = "Hide for today"
 -- L["Hides this suggestion until tomorrow's server reset."] = "Hides this suggestion until tomorrow's server reset."
 
+-- L["Next stop %s? %s summons there · %s."] = "Next stop %s? %s summons there · %s."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (pas encore assez de monde là-bas pour cliquer sur le portail)."
 -- L[" (where you stand)"] = " (là où vous êtes)"
