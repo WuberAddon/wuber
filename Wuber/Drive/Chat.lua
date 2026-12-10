@@ -541,6 +541,15 @@ local function due(c)
 	return tonumber(call("Due", c)) or 0
 end
 
+-- Only direct askers (whisper, app booking, or crew relay of a direct whisper) get the "already in a group" whisper.
+function DR.BusyTells(c)
+	if type(c) ~= "table" then return false end
+	local src = c.source
+	if src == "whisper" or src == "wuber" or c.auto == "whisper" then return true end
+	if src == "relay" and not c.offer then return true end
+	return false
+end
+
 -- The whispers this window owes right now, most pressing first: { {c, kind} }.
 function DR.Pending()
 	local out, t, o = {}, now(), opts()
@@ -571,7 +580,7 @@ function DR.Pending()
 		elseif c.state == "lead" and c.heardBy == W.myKey then
 			if c.wantsPrice and not c.priceTold then
 				kind = "price"
-			elseif c.busy and not c.busyTold then
+			elseif c.busy and not c.busyTold and DR.BusyTells(c) then
 				kind = "busy"
 			end
 		end
