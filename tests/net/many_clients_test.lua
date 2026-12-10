@@ -206,7 +206,6 @@ test("swarm accounting: a whisper to somebody who is gone bounces, and the bounc
 	r.env.C_ChatInfo.SendAddonMessage("WUBER", "Q~1~1", "WHISPER", "Nobody Home")
 	w:advance(1)
 	eq(A.bounced, before + 1, "one bounce")
-	eq(r.swarmRec.tot.bnc, (r.swarmRec.tot.bnc or 0) > 0 and r.swarmRec.tot.bnc or nil, "counted for the sender")
 	ok((r.swarmRec.tot.bnc or 0) >= 1, "the sender's own bounce count")
 	ok(A.kinds.Q.W.bounced >= 1, "counted for the kind")
 	eq(#Swarm.check(A), 0, "the books add up")
@@ -227,30 +226,95 @@ test("swarm accounting: the game's throttle refusals are counted for the sender"
 	T.clean(w, { throttled = true })
 end)
 
-test("swarm clients that cannot hear the channel: silent mode hears only its own echo, refused mode hears nothing", function()
+-- the totals of the channel messages one client received and sent, by kind
+local function channelTotals(c)
+	local got, sent = {}, {}
+	for key, n in pairs(c.swarmRec.tot) do
+		local dir, kind, chat = key:match("^([rs]):(%u):(%u)$")
+		if chat == "C" then (dir == "r" and got or sent)[kind] = n end
+	end
+	return got, sent
+end
+
+local function countKeys(t) local n = 0 for _ in pairs(t) do n = n + 1 end return n end
+
+test("swarm clients that cannot hear the channel: silent ones hear only their own echo, refused ones nothing, the others hear everybody", function()
+	local Swarm = lib()
+	local M, scn = Swarm.simulate({ players = 40, minutes = 3, warm = 0, seed = 8, founder = true, noChannel = 0.5, mode = "silent" })
+	local hearers, silent, anyOthers = 0, 0, false
+	for _, c in ipairs(scn.clients) do
+		local got, sent = channelTotals(c)
+		if c.swarmHears then
+			hearers = hearers + 1
+			for kind, n in pairs(got) do if n > (sent[kind] or 0) then anyOthers = true end end
+		else
+			silent = silent + 1
+			for kind, n in pairs(got) do
+				ok(n <= (sent[kind] or 0), c.player.name .. " is silent but got " .. n .. " channel " .. kind .. " against " .. (sent[kind] or 0) .. " sent")
+			end
+		end
+	end
+	ok(hearers > 3 and silent > 3, "both kinds of client are there: " .. hearers .. " hear, " .. silent .. " do not")
+	ok(anyOthers, "clients that hear the channel get messages other clients sent")
+	-- the library's own refused path
+	local _, scn2 = Swarm.simulate({ players = 40, minutes = 3, warm = 0, seed = 8, founder = true, noChannel = 0.5, mode = "refused" })
+	local refused, heard = 0, 0
+	for _, c in ipairs(scn2.clients) do
+		local got, sent = channelTotals(c)
+		if c.swarmHears then
+			if next(got) then heard = heard + 1 end
+		else
+			refused = refused + 1
+			eq(countKeys(got), 0, c.player.name .. " was refused the channel and still got a channel message")
+			eq(countKeys(sent), 0, c.player.name .. " was refused the channel and still sent on it")
+			ok((c.joinFailures or 0) > 0, "the join was refused")
+		end
+	end
+	ok(refused > 3 and heard > 3, "refused " .. refused .. ", hearing " .. heard)
+end)
+
+test("swarm accounting: the rolling 60 s window sees a burst that crosses a minute edge, the fixed minutes do not", function()
 	local Swarm = lib()
 	local w, A = smallWorld(Swarm)
-	local d = Swarm.addClient(w, BEA, { light = true, driver = true })
-	local r1 = Swarm.addClient(w, ANA, { light = true })
-	local silent = Swarm.addClient(w, CAL, { light = true })
-	local refused = Swarm.addClient(w, BOB, { light = true })
-	w:splitChannel(silent, "alone")
-	-- a refused join, for this client only
-	local realJoin = H.World.joinChannel
-	w.joinChannel = function(self, client, name)
-		if client == refused then client.joinFailures = (client.joinFailures or 0) + 1 return end
-		return realJoin(self, client, name)
-	end
+	local r = Swarm.addClient(w, ANA, { light = true })
 	T.settle(w, 20)
-	T.goOnline(d)
-	w:advance(90)
-	ok((r1.swarmRec.tot["r:D:C"] or 0) >= 1, "the client that hears the channel gets the driver's beacon")
-	eq(silent.swarmRec.tot["r:D:C"], nil, "the silent client gets no beacon from the channel")
-	eq(refused.swarmRec.tot["r:D:C"], nil, "the refused client gets no beacon from the channel")
-	local echo = silent.swarmRec.tot["r:Q:C"] or 0
-	ok(echo <= (silent.swarmRec.tot["s:Q:C"] or 0), "the silent client hears at most its own questions")
-	eq(refused.swarmRec.tot["r:Q:C"], nil, "the refused client hears nothing, not even its own question")
-	T.clean(w)
+	-- 20 discovery whispers in the last 20 s of the minute that starts at A.t0 + 120, 20 more in the first 20 s of the next
+	local edge = A.t0 + 120
+	for i = 0, 39 do
+		w:after(edge - 20 + i - w.time, function()
+			r.env.C_ChatInfo.SendAddonMessage("WUBER", "Q~1~1", "WHISPER", "Nobody Home")
+		end, r, "burst")
+	end
+	w:advance(edge + 60 - w.time)
+	local tot = r.swarmRec
+	eq(tot.b[1].sd, 20, "minute 1 holds 20 by the fixed count")
+	eq(tot.b[2].sd, 20, "minute 2 holds 20 by the fixed count")
+	eq(Swarm.rollingMax(tot, 2, "sd"), 40, "the rolling 60 s window of minute 2 holds all 40")
+	ok(Swarm.rollingMax(tot, 1, "sd") >= 20, "and minute 1's rolling window at least its 20")
+	eq(r.throttled or 0, 0, "the game refused none (one a second is allowed)")
+end)
+
+test("swarm accounting: a client that crashes after the warm-up reports only the drops since the warm-up", function()
+	local Swarm = lib()
+	local w, A = smallWorld(Swarm)
+	local c = Swarm.addClient(w, ANA, { light = true })
+	T.settle(w)
+	c.W.net.dropped = 9
+	c.swarmDroppedBase = 4
+	Swarm.retire(A, c)
+	eq(c.swarmRec.dropped, 5, "9 dropped in all, 4 before the warm-up")
+end)
+
+test("swarm scenario: the realm is an option: on the founders' realm the offline founders' names bounce, on another realm nobody asks them", function()
+	local Swarm = lib()
+	local a = Swarm.simulate({ players = 16, minutes = 2, warm = 0, seed = 9 })
+	local b = Swarm.simulate({ players = 16, minutes = 2, warm = 0, seed = 9, realm = "other" })
+	eq(a.realm, "founders", "the default realm")
+	eq(b.realm, "CAMWOW EU9 Realm 9 PvP", "the other realm")
+	ok(a.bounced > 20, "founders' realm: the offline founders bounce (" .. a.bounced .. ")")
+	eq(b.bounced, 0, "another realm: no founders in the lists, nothing bounces")
+	local okc, err = pcall(Swarm.simulate, { players = 4, minutes = 1, seed = 9, realm = "other", founder = true })
+	ok(not okc and tostring(err):find("founders' realm", 1, true), "a founder client needs the founders' realm: " .. tostring(err))
 end)
 
 test("swarm metrics: a Lua error in the fake game fails a run loudly", function()
@@ -284,7 +348,10 @@ test("swarm scenario: the same seed gives the same metrics byte for byte, anothe
 end)
 
 test("swarm scenario: 60 players for 4 minutes: sane numbers, no Lua errors, the books add up", function()
+	collectgarbage("collect")
+	local before = collectgarbage("count")
 	local Swarm, M, scn = smallRun(7)
+	local grew = (collectgarbage("count") - before) / 1024
 	eq(#scn.w.errors, 0, "no Lua errors")
 	eq(#Swarm.check(scn.A), 0, "sent = delivered + bounced + lost + dropped + inflight")
 	eq(M.players, 60, "players")
@@ -298,7 +365,9 @@ test("swarm scenario: 60 players for 4 minutes: sane numbers, no Lua errors, the
 	eq(M.throttled, 0, "nobody was throttled by the game")
 	ok(M.driverAtLimit >= 0 and M.driverAtLimit <= 1, "share of driver-minutes at the limit is a share")
 	ok(M.kinds["Q:W"] and M.kinds["Q:C"], "questions by whisper and on the channel were counted")
-	ok(collectgarbage("count") < 400 * 1024, "the run stays small")
+	ok(grew < 300, string.format("the run stays small: it grew the heap by %.0f MB", grew))
+	ok(M.queue.samples > 0 and M.queue.max >= 0, "the drivers' outbox depth was sampled")
+	eq(M.blockedErrors, 0, "no blocked-action notes")
 	local row = Swarm.markdownRow(M, "small")
 	ok(row:find("^| small | 60 |"), "the Markdown row: " .. row)
 	ok(Swarm.toJson(M):find('"seed":7', 1, true), "the JSON line carries the seed")

@@ -9,7 +9,10 @@
 --   --founder [off: one more player, a creator character, open all run]  --famous S [0.9]  --warlocks S [0.25]
 --   --addon-dir <folder that holds Wuber.toc>  the code under test [this checkout's Wuber folder]
 --   --old-dir <folder> --old-share S [0]  that share of the players load the addon from the old folder (mixed versions)
---   --rings on|off [off]  load the others with W.RINGS_ON = true (harmless on code without the switch)
+--   --rings on|off|lists [off]  load the others with W.RINGS_ON = true (lists: and W.RINGS_LISTS_ON = true); harmless on code
+--   without the switches.  --set NAME=VALUE (repeatable)  any other switch: W.NAME = VALUE at the end of Core/Base.lua
+--   --realm founders|other|<name> [founders]  the realm every player is on: the founders' realm (the four founders are in every
+--   starter list, offline unless --founder: their names bounce) or another realm (no founders in any list)
 --   --full  full game windows instead of light clients (slow, 12 times the memory; for a check, not for hundreds)
 --   --label TEXT  first cell of the row [the seed]   --json <file>  write the JSON lines there (refused inside the
 --   repository except under tests/out)   --keep-log  keep the whole addon log (memory grows with the traffic)
@@ -58,7 +61,17 @@ do
 		elseif a == "--addon-dir" then o.addonDir = (value():gsub("\\", "/"):gsub("/+$", ""))
 		elseif a == "--old-dir" then o.oldDir = (value():gsub("\\", "/"):gsub("/+$", ""))
 		elseif a == "--old-share" then o.oldShare = num(a)
-		elseif a == "--rings" then o.rings = value() == "on"
+		elseif a == "--rings" then
+			local v = value()
+			if v ~= "on" and v ~= "off" and v ~= "lists" then io.stderr:write("swarm: --rings is on, off or lists\n") os.exit(2) end
+			o.rings = v == "on" and true or v
+		elseif a == "--set" then
+			local k, v = tostring(value()):match("^([%w_]+)=(.*)$")
+			if not k then io.stderr:write("swarm: --set needs NAME=VALUE\n") os.exit(2) end
+			o.set = o.set or {}
+			if v == "true" then v = true elseif v == "false" then v = false elseif tonumber(v) then v = tonumber(v) end
+			o.set[k] = v
+		elseif a == "--realm" then o.realm = value()
 		elseif a == "--full" then o.light = false
 		elseif a == "--keep-log" then o.keepLog = true
 		elseif a == "--label" then label = value()
@@ -81,7 +94,7 @@ if jsonPath then
 	end
 	local function absolute(path)
 		path = path:gsub("\\", "/")
-		if not (path:find("^%a:/") or path:find("^/")) then path = cwd() .. "/" .. path end
+		if not (path:sub(2, 2) == ":" or path:find("^/")) then path = cwd() .. "/" .. path end
 		local parts = {}
 		for seg in path:gmatch("[^/]+") do
 			if seg == ".." then parts[#parts] = nil elseif seg ~= "." then parts[#parts + 1] = seg end
