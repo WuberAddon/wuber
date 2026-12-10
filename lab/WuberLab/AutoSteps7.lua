@@ -1614,7 +1614,7 @@ do
 				local origDbRide = W.db.ride
 				local origAfter = W.After
 				local origAlready = W.AlreadyAt
-				local origDecline = rawget(_G, "DeclineGroup")
+				local origIsBlocked = W.IsBlocked
 				local origInGroup = W.InGroup
 				local origCantSend = type(W.net) == "table" and W.net.cantSend
 				local sinkReq, sinkCancel = W.RequestRide, W.CancelRide
@@ -1628,14 +1628,17 @@ do
 				end
 				W.AlreadyAt = function() return false end
 				W.InGroup = function() return false end
+				W.IsBlocked = function(what)
+					if what == "decline" then return true end
+					return type(origIsBlocked) == "function" and origIsBlocked(what) or false
+				end
 				if type(W.net) == "table" then W.net.cantSend = false end
-				rawset(_G, "DeclineGroup", nil)
 				W.ride = nil
 				local gt = (type(GetTime) == "function" and num(GetTime())) or clock()
 				local rs = fn(W, "Ruleset") and W.Ruleset() or nil
 				W.drivers = {
-					["ana one"] = { key = "ana one", name = "Ana One", addr = "Ana One", dest = "Orgrimmar", price = 5000, state = "open", team = 3, seen = gt, at = gt, ruleset = rs },
-					["bea two"] = { key = "bea two", name = "Bea Two", addr = "Bea Two", dest = "Orgrimmar", price = 6000, state = "open", team = 3, seen = gt, at = gt, ruleset = rs },
+					["anaone"] = { key = "anaone", name = "Anaone", addr = "Anaone", dest = "Orgrimmar", price = 5000, state = "open", team = 3, seen = gt, at = gt, ruleset = rs },
+					["beatwo"] = { key = "beatwo", name = "Beatwo", addr = "Beatwo", dest = "Orgrimmar", price = 6000, state = "open", team = 3, seen = gt, at = gt, ruleset = rs },
 				}
 				local r1 = W.Booking.Start("Orgrimmar", 10000)
 				local st1 = W.Booking.State()
@@ -1644,31 +1647,32 @@ do
 				local st2 = W.Booking.State()
 				local secondKey = st2 and st2.asking and st2.asking.key
 				local rideKey2 = W.ride and W.ride.driverKey
-				-- Simulate late group invite from driver 1 while asking/accepted on driver 2
-				local lateFlag, keptDriver = false, false
+				-- Simulate late group invite from driver 1 via W.frame's real OnEvent handler
+				local lateFlag, keptDriver, noFrame = false, false, false
 				if firstKey and secondKey and firstKey ~= secondKey then
-					if fn(W, "FireEvent") then
-						pcall(W.FireEvent, "PARTY_INVITE_REQUEST", firstKey == "ana one" and "Ana One" or "Bea Two")
+					local tr = K.tour()
+					local onEv = (tr and type(tr.frameScript) == "function" and tr.frameScript)
+						or (type(W.frame) == "table" and script(W.frame, "OnEvent"))
+					if type(W.frame) == "table" and type(onEv) == "function" then
+						pcall(onEv, W.frame, "PARTY_INVITE_REQUEST", firstKey == "anaone" and "Anaone" or "Beatwo")
+						local st3 = W.Booking.State()
+						lateFlag = st3 and st3.lateInvite == true
+						keptDriver = (W.ride and W.ride.driverKey == secondKey) and (W.ride.inviter ~= firstKey)
 					else
-						local frame = rawget(_G, "WuberEventFrame")
-						local onEv = frame and script(frame, "OnEvent")
-						if onEv then pcall(onEv, frame, "PARTY_INVITE_REQUEST", firstKey == "ana one" and "Ana One" or "Bea Two") end
+						noFrame = true
 					end
-					local st3 = W.Booking.State()
-					lateFlag = st3 and st3.lateInvite == true
-					keptDriver = (W.ride and W.ride.driverKey == secondKey) and (W.ride.inviter ~= firstKey)
 				end
 				if fn(W.Booking, "Cancel") then pcall(W.Booking.Cancel) end
 				W.RequestRide, W.CancelRide = sinkReq, sinkCancel
 				W.After = origAfter
 				W.AlreadyAt = origAlready
+				W.IsBlocked = origIsBlocked
 				W.InGroup = origInGroup
 				if type(W.net) == "table" then W.net.cantSend = origCantSend end
-				rawset(_G, "DeclineGroup", origDecline)
 				W.drivers = origDrivers
 				W.ride = origRide
 				W.db.ride = origDbRide
-				r.book03b = { started = r1 ~= nil, firstKey = firstKey, secondKey = secondKey, rideKey2 = rideKey2, lateFlag = lateFlag, keptDriver = keptDriver }
+				r.book03b = { started = r1 ~= nil, firstKey = firstKey, secondKey = secondKey, rideKey2 = rideKey2, lateFlag = lateFlag, keptDriver = keptDriver, noFrame = noFrame }
 			end)
 			return true
 		end,
@@ -1726,10 +1730,12 @@ do
 				out[#out + 1] = result("03b Booking failover & late invite", "skip", "W.Booking not available", "263-03b")
 			elseif b3.broke then
 				out[#out + 1] = result("03b Booking failover & late invite", "look", "check broke: " .. b3.broke, "263-03b")
-			elseif b3.started and b3.firstKey and b3.secondKey and b3.firstKey ~= b3.secondKey and b3.rideKey2 == b3.secondKey and b3.keptDriver then
-				out[#out + 1] = result("03b Booking failover & late invite", "pass", "proved booking advances from timed-out driver 1 to driver 2 and ignores driver 1's late group invite", "263-03b")
+			elseif b3.noFrame then
+				out[#out + 1] = result("03b Booking failover & late invite", "look", "W.frame or its OnEvent handler is missing", "263-03b")
+			elseif b3.started and b3.firstKey and b3.secondKey and b3.firstKey ~= b3.secondKey and b3.rideKey2 == b3.secondKey and b3.lateFlag and b3.keptDriver then
+				out[#out + 1] = result("03b Booking failover & late invite", "pass", "proved booking advances from timed-out driver 1 to driver 2 and rejects driver 1's late group invite (lateInvite=true)", "263-03b")
 			else
-				out[#out + 1] = result("03b Booking failover & late invite", "look", ("started=%s d1=%s d2=%s kept=%s"):format(tostring(b3.started), tostring(b3.firstKey), tostring(b3.secondKey), tostring(b3.keptDriver)), "263-03b")
+				out[#out + 1] = result("03b Booking failover & late invite", "look", ("started=%s d1=%s d2=%s late=%s kept=%s"):format(tostring(b3.started), tostring(b3.firstKey), tostring(b3.secondKey), tostring(b3.lateFlag), tostring(b3.keptDriver)), "263-03b")
 			end
 			return out
 		end })

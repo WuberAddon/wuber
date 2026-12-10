@@ -128,3 +128,34 @@ test("lab 263 tidy: a_263_rider, a_263_driver, and a_263_settings pass in Auto c
 	stripClock()
 	eq(dbSnap(c), beforeDB, "WuberDB restored identically")
 end)
+
+test("lab 263 tidy: 263-03b dispatches PARTY_INVITE_REQUEST via W.frame and proves lateInvite rejection", function()
+	H.ADDONS.WuberLab = LAB_DIR
+	local w = newWorld()
+	w:addClient("Mia Runner", { spot = "Undercity", class = "WARLOCK" })
+	local c = w:addClient("Anita Lift", { spot = "Undercity", class = "WARLOCK", money = 100000, addons = { "Wuber", "WuberLab" },
+		allowMissing = not T.HAVE_UI, screenW = 1920, screenH = 1080 })
+	settle(w)
+	c.env.Screenshot = function() c.env.C_Timer.After(0.1, function() c:fire("SCREENSHOT_SUCCEEDED") end) end
+	local L, W = c.ns.WuberLab, c.W
+	W.UI.Toggle(true)
+	w:advance(2)
+
+	local sawLateTrue = false
+	local origState = W.Booking.State
+	W.Booking.State = function(...)
+		local st = origState(...)
+		if type(st) == "table" and st.lateInvite == true then sawLateTrue = true end
+		return st
+	end
+
+	local started, why = L.AutoStart({ words = { "a_263_rider" } })
+	ok(started, "AutoStart succeeded: " .. tostring(why))
+	for _ = 1, 600 do
+		if not L.AutoRunning() then break end
+		w:advance(1)
+	end
+	W.Booking.State = origState
+	ok(not L.AutoRunning(), "Auto check finished")
+	ok(sawLateTrue, "263-03b actually dispatched PARTY_INVITE_REQUEST and observed W.Booking.State().lateInvite == true")
+end)
