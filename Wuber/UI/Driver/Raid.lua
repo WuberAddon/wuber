@@ -388,13 +388,15 @@ local function drawRaid(v, y, t)
 	R.qCount:Show()
 	R.qCount:SetText(#q == 0 and "" or (W.Plural(#q, "%d waiting", "%d waiting")))
 	y = y + 24
-	local n = math.min(#q, MAX_ROWS)
+	local n, made = math.min(#q, MAX_ROWS), false
 	for i = #v.rows + 1, n do
 		local okMake, row = pcall(D.Row, c, SLOT_W)
 		if not okMake or not row then n = i - 1 break end
 		row:SetHeight(QROW_H)
 		v.rows[i] = row
+		made = true
 	end
+	if made and W.After then W.After(0.05, function() D.Refresh(true) end) end
 	local cueRows = {}
 	for i = 1, #v.rows do
 		local r = v.rows[i]

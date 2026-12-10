@@ -73,16 +73,17 @@ test("login lazy: seenBlock, custom tip picker, and driver queue rows stay unbui
 	UI.RefreshNow()
 	ok(homeEmpty.seenBlock.rows == rows, "seenBlock is built only once")
 
-	-- Custom tip picker builds on demand when Custom is clicked on an arrived ride
+	-- Custom tip picker builds on demand when an arrived ride shows on Found
+	ok(found.pick.built == nil and #found.pick.keys == 0, "custom tip picker stays unbuilt while browsing Home")
 	r.W.SetAdvanced(true)
 	r.W.ride = { id = 1, state = "arrived", driver = "Anita Lift", driverKey = "anita lift", dest = "Orgrimmar", price = 5000 }
 	r.W.db.tipPct = 0
 	UI.Show("found")
 	w:advance(2)
-	ok(found.pick.built == nil and #found.pick.keys == 0, "custom tip picker stays unbuilt before Custom is clicked")
+	ok(found.pick.built == true and #found.pick.keys == #UI.TIP_STOPS, "custom tip picker builds on demand for an arrived ride")
 	r:clickOn(found.tipKeys[4])
 	w:advance(1)
-	ok(found.pick.built == true and #found.pick.keys == #UI.TIP_STOPS and H.visible(found.pick), "custom tip picker builds on demand when opened")
+	ok(H.visible(found.pick), "custom tip picker shows when Custom is clicked")
 
 	-- Driver queue rows build on demand when a rider enters the queue
 	local w2 = T.newWorld()
@@ -122,15 +123,16 @@ test("login lazy: first build of seenBlock, custom tip picker, and driver queue 
 	ok(homeEmpty.seenBlock.built == true and #homeEmpty.seenBlock.rows == 3 and H.visible(homeEmpty.seenBlock), "seenBlock builds and shows cleanly in combat")
 
 	-- 2. First build of Custom tip picker during combat
+	ok(found.pick.built == nil and #found.pick.keys == 0, "custom tip picker still unbuilt before arrived ride in combat")
 	r.W.SetAdvanced(true)
 	r.W.ride = { id = 1, state = "arrived", driver = "Anita Lift", driverKey = "anita lift", dest = "Orgrimmar", price = 5000 }
 	r.W.db.tipPct = 0
 	UI.Show("found")
 	w:advance(2)
-	ok(found.pick.built == nil and #found.pick.keys == 0, "custom tip picker still unbuilt before clicking Custom in combat")
+	ok(found.pick.built == true and #found.pick.keys == #UI.TIP_STOPS, "custom tip picker builds cleanly in combat")
 	r:clickOn(found.tipKeys[4])
 	w:advance(1)
-	ok(found.pick.built == true and #found.pick.keys == #UI.TIP_STOPS and H.visible(found.pick), "custom tip picker builds and shows cleanly in combat")
+	ok(H.visible(found.pick), "custom tip picker shows cleanly in combat")
 
 	eq(#w.violations, 0, "zero protected-frame violations on rider in combat: " .. T.list(w.violations))
 	eq(#w.blocked, 0, "zero blocked actions on rider in combat")

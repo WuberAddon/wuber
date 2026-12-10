@@ -832,7 +832,7 @@ local function buildFound(body)
 			setShown(b, show)
 		end
 		local showPick = want and showCustom and s.picking
-		if showPick then
+		if want then
 			ensurePick()
 			for _, b in ipairs(s.pick.keys) do
 				b:Paint(b.pct == 0 and W.L["None"] or (b.pct .. "%"), nil, b.pct == pct)

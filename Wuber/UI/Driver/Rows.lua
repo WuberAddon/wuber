@@ -619,7 +619,7 @@ local function layRow(r)
 	local reserve = stacked and 10 or (optW() + 12)
 	local room = wdt - x0 - reserve - gap
 	-- (text fit group 6) the name as the game draws it (T.FitWidth: also in the client's font), never less than before
-	local nameW = math.max(textW(r.name), math.ceil(N((T.FitWidth(r.name))) or 0))
+	local nameW = math.max(textW(r.name), math.ceil(N((T.FitWidth(r.name, r.name.wuberText))) or 0))
 	local nw = math.min(nameW, math.floor(room * 0.6))
 	r.name:SetWidth(math.max(20, nw))
 	r.what:SetWidth(math.max(20, room - nw))
