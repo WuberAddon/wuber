@@ -3456,7 +3456,6 @@ L["\"Get Wuber\" goes with your next big-button click."] = "„Wuber holen“ ge
 L["Notes go to %s once it marks this window too"] = "Notizen gehen an %s, sobald es dieses Fenster ebenfalls markiert"
 L["Notes no longer go to %s"] = "Notizen gehen nicht mehr an %s"
 L["My own window"] = "Mein eigenes Fenster"
-L["Share customer notes with this window. Only mark your own characters."] = "Kundennotizen mit diesem Fenster teilen. Markiere nur deine eigenen Charaktere."
 L["my window"] = "mein Fenster"
 L["No changes to save"] = "Keine Änderungen zu speichern"
 L["Nothing to save: the note is empty"] = "Nichts zu speichern: Die Notiz ist leer"
@@ -4102,6 +4101,8 @@ L["Note..."] = "Notiz..."
 -- L["Reply"] = "Reply"
 -- L["Whispers them Wuber's reply, once."] = "Whispers them Wuber's reply, once."
 
+-- L["heard by %s"] = "heard by %s"
+-- L["Share customer notes with this window and see the chat requests it hears. Only mark your own characters."] = "Share customer notes with this window and see the chat requests it hears. Only mark your own characters."
 -- [05a]
 -- L["Suggestions"] = "Suggestions"
 -- L["suggestions for you hearthstone quests next stop home"] = "suggestions for you hearthstone quests next stop home"
