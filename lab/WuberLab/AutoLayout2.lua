@@ -1898,6 +1898,61 @@ screen({ id = "skip_boat_card_boat", side = "rider", noWin = true,
 	end })
 
 ---------------------------------------------------------------------------
+-- tests/layout/stay_card_screens.lua: quiet stay card, Close busy-hour line, [Just 10 more minutes], and end summary
+---------------------------------------------------------------------------
+
+screen({ id = "console_stay_busy", side = "driver", unfold = true,
+	title = "Driver console: quiet stay card (busy soon), Close second line, and Just 10 more minutes",
+	need = gate("quiet stay card (Drive.BusySoon, Driver.StayLine, Driver.TenMoreInfo, the tour's console_open)", function(W)
+		return type(W.Drive) == "table" and type(W.Driver) == "table"
+			and type(W.Driver.StayLine) == "function" and type(W.Driver.TenMoreInfo) == "function"
+			and haveTour("console_open")
+	end),
+	run = function(w)
+		local r = runOf("console_open")(w)
+		if r ~= true then return r end
+		local dr, d = w.Drive, w.Driver
+		if shotStub(dr, "IsOpen", function() return true end) == false then return "no shot stub (L.PhotoKit)" end
+		shotStub(dr, "IsPaused", function() return false end)
+		shotStub(dr, "Sorted", function() return {} end)
+		shotStub(dr, "BusySoon", function() return 12 end)
+		shotStub(d, "StayLine", function()
+			return w.Plural(12, "Don't leave now: it usually gets busy in %d minute.", "Don't leave now: it usually gets busy in %d minutes.")
+		end)
+		shotStub(d, "TenMoreInfo", function() return { mode = "offer", mins = 12 } end)
+		refreshUI(w)
+		return true
+	end,
+	hide = function()
+		local b = tourScreen("console_open")
+		if b and type(b.hide) == "function" then pcall(b.hide) end
+	end })
+
+screen({ id = "console_stay_done", side = "driver", unfold = true,
+	title = "Driver console: quiet stay card fallback and ten-minute end summary",
+	need = gate("quiet stay card summary (Driver.StayLine, Driver.TenMoreInfo, the tour's console_open)", function(W)
+		return type(W.Drive) == "table" and type(W.Driver) == "table"
+			and type(W.Driver.StayLine) == "function" and type(W.Driver.TenMoreInfo) == "function"
+			and haveTour("console_open")
+	end),
+	run = function(w)
+		local r = runOf("console_open")(w)
+		if r ~= true then return r end
+		local dr, d = w.Drive, w.Driver
+		if shotStub(dr, "IsOpen", function() return true end) == false then return "no shot stub (L.PhotoKit)" end
+		shotStub(dr, "IsPaused", function() return false end)
+		shotStub(dr, "Sorted", function() return {} end)
+		shotStub(d, "StayLine", function() return w.L["It can take a while. That is normal."] end)
+		shotStub(d, "TenMoreInfo", function() return { mode = "done", rides = 2, copper = 16000 } end)
+		refreshUI(w)
+		return true
+	end,
+	hide = function()
+		local b = tourScreen("console_open")
+		if b and type(b.hide) == "function" then pcall(b.hide) end
+	end })
+
+---------------------------------------------------------------------------
 -- pay_part: LAST of the rows on purpose
 ---------------------------------------------------------------------------
 
