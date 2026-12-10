@@ -1,9 +1,9 @@
 -- Module: Drive.Leads
 -- Purpose: Lead whisper-back notes, reason codes, and relayed public-request reply (Wuber 2.6.3).
--- API: W.Drive, DR.REPLY_CODES, DR.HEARD_GAP, DR.ReplyNote, DR.ReplyStatus, DR.ReplyTip, DR.RelayReply, DR.ManualReplyState, DR.Forward, DR.Heard
+-- API: W.Drive, DR.REPLY_CODES, DR.HEARD_GAP, DR.LEAD_TTL_WHISPER, DR.LEAD_TTL_BUSY, DR.LEAD_AGAIN, DR.LEAD_SOUND_GAP, DR.ReplyNote, DR.ReplyStatus, DR.ReplyTip, DR.RelayReply, DR.ManualReplyState, DR.Forward, DR.Heard, DR.LeadLife, DR.LeadAgain
 -- Internals: (none)
 -- Uses: Drive.AutoReply, Drive.Queue (DR.TryReply, DR.Find, DR.AgreedPrice, DR.IsLeader, DR.Role, DR.apps at run time)
--- Events: (none)
+-- Events: listens Listen DRIVE_STATE
 -- Standalone: no
 -- Test: tests/drive/leads_test.lua
 -- From: (new, Wuber 2.6.3)
@@ -220,6 +220,10 @@ end
 
 function DR.RelayReply(name, place, fromKey)
 	if not (DR.IsLeader and DR.IsLeader()) or not DR.Role or DR.Role() ~= "driver" then return end
+	local rec = DR.Find and DR.Find(name) or nil
+	if rec and rec.state == "lead" then
+		DR.LeadAgain(rec, "relay")
+	end
 	local p = W.Str(place)
 	if not p or p == "" then
 		local app = fromKey and type(DR.apps) == "table" and DR.apps[fromKey] or nil
@@ -232,7 +236,6 @@ function DR.RelayReply(name, place, fromKey)
 		end
 		return
 	end
-	local rec = DR.Find and DR.Find(name) or nil
 	local dealPrice = rec and DR.AgreedPrice and DR.AgreedPrice(rec) or nil
 	if DR.TryReply then
 		DR.TryReply(name, nil, "invite", false, false, p, dealPrice)
@@ -303,6 +306,7 @@ function DR.Heard(fromKey, name, kind, text)
 		end
 		if c.state == "lead" then
 			c.msg = text
+			DR.LeadAgain(c, "relay")
 		end
 		c.heardVia = fromKey
 		if not c.heardKind or c.heardKind == "l" then
@@ -346,3 +350,52 @@ function DR.Heard(fromKey, name, kind, text)
 	if DR.ReplyAsked then DR.ReplyAsked(k) end
 	return true
 end
+
+-- 2.6.3 step 17c: a lead's life (sound when new, fresh on re-ask, 60s/180s/30s TTL).
+DR.LEAD_TTL_WHISPER = 180
+DR.LEAD_TTL_BUSY = 30
+DR.LEAD_AGAIN = 20
+DR.LEAD_SOUND_GAP = 3
+
+local lastLeadSoundAt = nil
+
+local function ringLead()
+	if not W.Sound then return false end
+	if not (DR.Role and DR.Role() == "driver") then return false end
+	if W.db and W.db.leadSound == false then return false end
+	if W.db and (W.db.driverSounds == "fares" or W.db.driverSounds == "off") then return false end
+	local now = GetTime()
+	if lastLeadSoundAt and now - lastLeadSoundAt < (DR.LEAD_SOUND_GAP or 3) then return false end
+	lastLeadSoundAt = now
+	W.Sound("lead")
+	return true
+end
+
+function DR.LeadLife(c)
+	if type(c) == "table" then
+		if c.busy then return DR.LEAD_TTL_BUSY end
+		if c.source == "whisper" then return DR.LEAD_TTL_WHISPER end
+	end
+	return DR.LEAD_TTL or 60
+end
+
+function DR.LeadAgain(c, source)
+	if type(c) ~= "table" or c.state ~= "lead" then return false end
+	local now = GetTime()
+	if now - (c.at or 0) < (DR.LEAD_AGAIN or 20) then return false end
+	c.at = now
+	c.busy = nil
+	c.busyTold = nil
+	if source ~= "whisper" then
+		ringLead()
+	end
+	if DR.Changed then DR.Changed() end
+	return true
+end
+
+W.Listen("DRIVE_STATE", function(c, was)
+	if was ~= nil or type(c) ~= "table" or c.state ~= "lead" then return end
+	if c.source == "public" or c.source == "relay" then
+		ringLead()
+	end
+end)
