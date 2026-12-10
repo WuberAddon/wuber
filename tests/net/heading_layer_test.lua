@@ -9,6 +9,20 @@ local function readFile(path)
 	return s
 end
 
+local function loadBareHeading(W, env)
+	local src = readFile("Wuber/Net/Heading.lua")
+	src = src:gsub("(%-%- %[reader:[^%]]+%])(.-)(%-%- %[/reader:[^%]]+%])", "%1\n%3")
+	local fn = assert(loadstring(src, "@Wuber/Net/Heading.lua"))
+	if env then setfenv(fn, env) end
+	local savedMod = W.Module
+	if type(W.modules) == "table" and W.modules["Net.Heading"] then
+		W.Module = function() return W.Mod("Net.Heading") end
+	end
+	local okLoad, err = pcall(fn, "Wuber", W)
+	W.Module = savedMod
+	if not okLoad then error(err, 0) end
+end
+
 local function deepEq(a, b)
 	if type(a) ~= type(b) then return false end
 	if type(a) ~= "table" then return a == b end
@@ -91,6 +105,7 @@ test("net.heading: fixed precedence order regardless of registration order; unkn
 	local w = T.newWorld()
 	local r = T.rider(w)
 	T.settle(w)
+	loadBareHeading(r.W, r.env)
 
 	setPlayerPos(r, 1413, 0.5, 0.5)
 	r.W.TravelSaved = function() return 300 end
@@ -123,6 +138,7 @@ test("net.heading: read errors and bad types disable reader; out-of-range drops 
 	local w = T.newWorld()
 	local r = T.rider(w)
 	T.settle(w)
+	loadBareHeading(r.W, r.env)
 
 	setPlayerPos(r, 1413, 0.5, 0.5)
 
@@ -183,6 +199,7 @@ test("net.heading: combat, instance, and nil MyPosition skip reads and return em
 	local w = T.newWorld()
 	local r = T.rider(w)
 	T.settle(w)
+	loadBareHeading(r.W, r.env)
 
 	local reads = 0
 	r.W.Heading.Register({
@@ -217,6 +234,7 @@ test("net.heading: 10s read cache and 2s signal throttle", function()
 	local w = T.newWorld()
 	local r = T.rider(w)
 	T.settle(w)
+	loadBareHeading(r.W, r.env)
 
 	setPlayerPos(r, 1413, 0.5, 0.5)
 	local reads = 0
@@ -262,6 +280,7 @@ test("net.heading: PlaceAt nil, player's own place, same zone, and capital is it
 	local w = T.newWorld()
 	local r = T.rider(w)
 	T.settle(w)
+	loadBareHeading(r.W, r.env)
 
 	addPlace(r, "town", "Razor Hill", 1411, 0.52, 0.42, "Durotar")
 
@@ -334,6 +353,7 @@ test("net.heading: worth-it branches, per-place judgement, merging, and since tr
 	local w = T.newWorld()
 	local r = T.rider(w)
 	T.settle(w)
+	loadBareHeading(r.W, r.env)
 
 	setPlayerPos(r, 1413, 0.5, 0.5)
 	local p1, p2, p3
@@ -406,6 +426,7 @@ test("net.heading: Best picks live+driver > live > other+driver > other", functi
 	local w = T.newWorld()
 	local r = T.rider(w)
 	T.settle(w)
+	loadBareHeading(r.W, r.env)
 
 	setPlayerPos(r, 1413, 0.5, 0.5)
 	local g1, g2, pinTarget
@@ -471,8 +492,7 @@ test("net.heading: OnChange login timing, throwing watch, 10 signals/s fold, and
 		On = function() end,
 		After = function(_, fn) fn() end,
 	}
-	local chunk = assert(loadfile("Wuber/Net/Heading.lua"))
-	chunk("Wuber", mockW)
+	loadBareHeading(mockW)
 	local preWatchCalls = 0
 	mockW.Heading.Register({
 		id = "polestar",
@@ -488,6 +508,7 @@ test("net.heading: OnChange login timing, throwing watch, 10 signals/s fold, and
 	local w = T.newWorld()
 	local r = T.rider(w)
 	T.settle(w)
+	loadBareHeading(r.W, r.env)
 	local watchCalls = 0
 	local badWatchCalls = 0
 	local fire
@@ -544,6 +565,7 @@ test("net.heading: signal within MIN_READ_GAP of lastReadAt defers flush until f
 	local w = T.newWorld()
 	local r = T.rider(w)
 	T.settle(w)
+	loadBareHeading(r.W, r.env)
 
 	setPlayerPos(r, 1413, 0.5, 0.5)
 	local target = { map = 1446, x = 0.515, y = 0.285, far = true } -- Gadgetzan
@@ -587,6 +609,7 @@ test("net.heading: nothing stored in W.db, nothing sent, and ForYou unchanged wi
 	local w = T.newWorld()
 	local r = T.rider(w)
 	T.settle(w)
+	loadBareHeading(r.W, r.env)
 
 	setPlayerPos(r, 1413, 0.5, 0.5)
 	local dbBefore = copyTable(r.W.db)

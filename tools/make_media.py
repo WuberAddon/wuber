@@ -10,6 +10,14 @@ own colours. Everything is drawn 8x larger and scaled down, so the edges are smo
                                          # the flat phone emblems at their in-game sizes (a picture for people)
     python3 tools/make_media.py --flatfx-preview tools/flat_effects_preview.png
                                          # the flat effects (portal mark, arrival, milestone, paid, coin), likewise
+    python3 tools/make_media.py --crown-gold [--big] [--rerender] [--frames DIR] [--preview PNG]
+                                         # Media/fx/crown_gold.tga: the founder's crown in gold (the gold rank look); --big:
+                                         # Media/fx/crown_gold_big.tga, the celebration's crown at 96 px a cell. Needs
+                                         # Blender for its frames (tools/fx/crown_blend.py, variant "gold")
+    python tools/make_media.py --gold-marks [--preview PNG]
+                                         # the gold rank's flat marks in gold: Media/portal_gold.tga (the map pin's mark),
+                                         # Media/fx/milestone_gold.tga (the milestone pop) and Media/fx/marks_gold.tga
+                                         # (the badges, the rank medals and the milestone tile)
 """
 import math
 import os
@@ -1859,13 +1867,14 @@ def _spiral_pts():
     return svg_subpaths(FX_SPIRAL)[0][0]
 
 
-def portal_mark(px=256, stroke=9.0):
+def portal_mark(px=256, stroke=9.0, disc=FX_VIOLET):
     """Media/portal.tga: the violet disc (r 46 of 100, #A974F5 -> #6A35D9), its white rim (r 44, 2 wide, 0.9 as
     the preview's CSS draws it) and the white two-turn spiral (round caps, the preview's 32 px weight so it still
-    reads at 18-20 px), the preview's own (not mirrored): it trails the anticlockwise turn the map pins give it."""
+    reads at 18-20 px), the preview's own (not mirrored): it trails the anticlockwise turn the map pins give it.
+    disc: the disc's two colours, top to bottom (Media/portal_gold.tga gives GOLD_DISC; nothing else differs)."""
     P = Paint(px)
     m = _sc(px * SS / 100.0)
-    _fill_circle(P, m, 50, 50, 46, FX_VIOLET)
+    _fill_circle(P, m, 50, 50, 46, disc)
     _ring(P, m, 50, 50, 44, 2.0, alpha=0.9)
     _stroke(P, m, _spiral_pts(), stroke)
     return P.image()
@@ -1930,13 +1939,16 @@ MS_BITS = [  # kind, x/cx, y/cy, colour, --x, --y, --r
     ("dot", 34, 96, "#F9C53E", -28, 16, 0), ("rect", 28, 52, "#2BC7B4", -26, -18, 240)]
 
 
-def milestone_frame(t, cell=128):
+def milestone_frame(t, cell=128, tile=FX_PINK, bits=None):
     """One frame of the milestone pop at t (0..1 of the preview's 2.6 s loop): the round tile (#9A86FF ->
-    #5B47E6, white star) springs in with a tilt, a white ring bursts, six flat confetti bits fly out."""
+    #5B47E6, white star) springs in with a tilt, a white ring bursts, six flat confetti bits fly out.
+    tile, bits: the tile's two colours and the six bits' colours (the gold pop, Media/fx/milestone_gold.tga)."""
     P = Paint(cell)
     m = _fx_view(cell)
     _burst_ring(P, m, t)
-    for kind, x, y, col, dx, dy, dr in MS_BITS:
+    for n, (kind, x, y, col, dx, dy, dr) in enumerate(MS_BITS):
+        if bits:
+            col = bits[n]
         tx, ty, s, rot, op = _flight(MS_BIT, t, EASE_OUT, dx, dy, dr)
         if op <= 0.002:
             continue
@@ -1948,7 +1960,7 @@ def milestone_frame(t, cell=128):
     if v["s"] > 0.002 and v["op"] > 0.002:
         Q = Paint(cell)
         mt = m @ _about(75, 75, _rot(v["rot"]) @ _sc(v["s"]))
-        _fill_circle(Q, mt, 75, 75, 34, FX_PINK)
+        _fill_circle(Q, mt, 75, 75, 34, tile)
         star = svg_subpaths(FX_MS_STAR)[0][0]
         Q.over(_poly_cov(Q, _xy(mt, star)), WHITE_F)
         Q.over(_stroke_cov(Q, _xy(mt, star), 3.0 * _scale_of(mt), closed=True, joins=True), WHITE_F)
@@ -2201,6 +2213,322 @@ def soulshard(px=64):
     return bleed(out.reduce(ss))
 
 
+# ---------------------------------------------------------------------------
+# The gold crown (a special rank): the founder's crown again, in gold, with a warm glint that sweeps across as it turns
+# ---------------------------------------------------------------------------
+# The founder's crown (Media/fx/crown.tga) is a Blender Cycles render (tools/fx/crown_blend.py, packed by
+# tools/make_fx.py), not flat art. The gold one is the same model, the same turn and the same camera rendered with a
+# gold skin (crown_blend.py's "gold" variant) and packed here on the founder's grid: 512 x 256, 8 x 4 cells of 64
+# with a 2 px clear gutter, 32 frames = one 72 degree turn (five-fold symmetry: the loop has no seam), drawn with
+# BLEND (straight alpha). Frame 0, the rest frame and the tooltip icon, carries no glint.
+#
+#     python tools/make_media.py --crown-gold [--big] [--rerender] [--frames DIR] [--preview PNG]
+CROWN_GOLD = {"name": "crown_gold", "cell": 64, "content": 60, "cols": 8, "rows": 4, "frames": 32, "res": 240, "samples": 40}
+# The celebration's big crown (--big): the same 32 frames at 96 px a cell, ten across, in a 1024 x 512 sheet (the
+# last 64 columns and the rows under the fourth stay clear), so the crown is still crisp at a fifth of the screen.
+CROWN_GOLD_BIG = {"name": "crown_gold_big", "cell": 96, "content": 92, "cols": 10, "rows": 4, "w": 1024, "h": 512, "frames": 32,
+                  "res": 496, "samples": 48}
+CROWN_GOLD_HALO = (1.0, 0.76, 0.28)    # the soft halo round it (the founder's is violet)
+CROWN_GOLD_GLINT = (1.0, 0.94, 0.72)   # the light that sweeps across
+CROWN_GOLD_SWEEP = (0.16, 0.78)        # the part of the loop the glint crosses in (it is gone again before the loop ends)
+
+
+def crown_gold_work(c=None):
+    import tempfile
+    return os.path.join(tempfile.gettempdir(), "wuber-fx", (c or CROWN_GOLD)["name"])
+
+
+def _fblur(a, sigma):
+    """A Gaussian blur of a float array, (h, w) or (h, w, n)."""
+    import numpy as np
+    r = int(math.ceil(3 * sigma))
+    taps = np.exp(-0.5 * (np.arange(-r, r + 1) / float(sigma)) ** 2)
+    taps /= taps.sum()
+    out = a.astype(np.float64)
+    for axis in (0, 1):  # separable; beyond the edge is clear
+        pad = [(0, 0)] * out.ndim
+        pad[axis] = (r, r)
+        p = np.pad(out, pad)
+        n = out.shape[axis]
+        acc = np.zeros_like(out)
+        for j, w in enumerate(taps):
+            acc += w * np.take(p, range(j, j + n), axis=axis)
+        out = acc
+    return out
+
+
+def crown_gold_glint(index, frames=32, content=60):
+    """The glint's strength 0..1 over a content x content cell for frame index: a band of light leaning like "/",
+    with a bright core and a soft skirt, that enters from the left and leaves on the right inside CROWN_GOLD_SWEEP.
+    Outside the sweep (frame 0 too) it is zero everywhere."""
+    import numpy as np
+    u = (index % frames) / float(frames)
+    u0, u1 = CROWN_GOLD_SWEEP
+    if not u0 < u < u1:
+        return np.zeros((content, content))
+    s = (u - u0) / (u1 - u0)
+    ys, xs = np.mgrid[0:content, 0:content].astype(np.float64)
+    q = (xs + 0.5) / content - 0.38 * ((ys + 0.5) / content - 0.5)
+    c = -0.30 + 1.60 * s
+    band = np.exp(-((q - c) / 0.085) ** 2) + 0.55 * np.exp(-((q - c) / 0.20) ** 2)
+    return np.clip(band * math.sin(math.pi * s) ** 0.6, 0, 1)
+
+
+def crown_gold_frame(path, index, frames=32, content=60):
+    """One Blender frame -> a game cell's content: scaled down (premultiplied), the glint laid on the metal (brightest
+    where it already shines), and behind it a soft gold halo and the bloom of its own highlights. Straight alpha."""
+    import numpy as np
+    src = np.asarray(Image.open(path).convert("RGBA"), dtype=np.float64) / 255.0
+    src[..., :3] *= src[..., 3:4]
+    P = np.dstack([np.asarray(Image.fromarray(src[..., i].astype(np.float32), "F").resize((content, content), Image.LANCZOS),
+                              dtype=np.float64) for i in range(4)])
+    P = np.clip(P, 0, 1)
+    a = P[..., 3]
+    col = np.clip(P[..., :3] / np.maximum(a, 1e-3)[..., None], 0, 1)
+    weights = np.array([0.30, 0.55, 0.15])
+    lum = col @ weights
+    k = crown_gold_glint(index, frames, content) * (0.30 + 0.70 * np.clip(lum, 0, 1) ** 1.4) * 0.62
+    col = np.clip(col + (np.asarray(CROWN_GOLD_GLINT) - col) * k[..., None] + 0.10 * k[..., None], 0, 1)
+    lum = col @ weights
+    P = np.dstack([col * a[..., None], a])
+    z = content / 60.0  # the halo and bloom keep their look at any cell size
+    bright = np.clip(lum - 0.62, 0, None)[..., None] * col * a[..., None]
+    g = 0.9 * _fblur(bright, 1.2 * z) + 0.7 * _fblur(bright, 3.0 * z)
+    g += _fblur(a, 2.6 * z)[..., None] * np.asarray(CROWN_GOLD_HALO) * 0.36
+    ga = np.clip(g.max(axis=2), 0, 0.85)
+    G = np.dstack([np.clip(g / np.maximum(ga, 1e-3)[..., None], 0, 1) * ga[..., None], ga])
+    out = np.clip(P + G * (1 - a[..., None]), 0, 1)
+    oa = out[..., 3]
+    rgb = np.where(oa[..., None] > 1e-4, out[..., :3] / np.maximum(oa, 1e-4)[..., None], 0)
+    arr = np.dstack([np.clip(rgb, 0, 1) * 255, oa * 255])
+    return Image.fromarray(np.clip(np.round(arr), 0, 255).astype(np.uint8), "RGBA")
+
+
+def crown_gold_sheet(work=None, c=None):
+    """Media/fx/crown_gold.tga from the Blender frames f00.png .. f31.png in work (crown_gold_render makes them); with
+    c = CROWN_GOLD_BIG the celebration's big crown, Media/fx/crown_gold_big.tga. Clear pixels next to the art take its
+    colour (bleed: no fringe when the game filters); the rest of the clear is one gold, which the file's run-length
+    packing folds away."""
+    import numpy as np
+    c = c or CROWN_GOLD
+    work = work or crown_gold_work(c)
+    sheet = Image.new("RGBA", (c.get("w", c["cols"] * c["cell"]), c.get("h", c["rows"] * c["cell"])), (0, 0, 0, 0))
+    pad = (c["cell"] - c["content"]) // 2
+    for i in range(c["frames"]):
+        fr = crown_gold_frame(os.path.join(work, "f%02d.png" % i), i, c["frames"], c["content"])
+        sheet.paste(fr, ((i % c["cols"]) * c["cell"] + pad, (i // c["cols"]) * c["cell"] + pad))
+    arr = np.asarray(bleed(sheet)).copy()
+    reach = 2 * int(round(3 * c["content"] / 60.0)) + 1
+    near = np.asarray(sheet.getchannel("A").point(lambda v: 255 if v else 0).filter(ImageFilter.MaxFilter(reach))) > 0
+    arr[~near, :3] = (226, 164, 22)
+    return Image.fromarray(arr, "RGBA")
+
+
+def crown_gold_render(work=None, rerender=False, c=None):
+    """Renders the gold crown's 32 frames with Blender (hidden, below-normal priority) unless they are there."""
+    import subprocess
+    c = c or CROWN_GOLD
+    work = work or crown_gold_work(c)
+    have = all(os.path.exists(os.path.join(work, "f%02d.png" % i)) for i in range(c["frames"]))
+    if have and not rerender:
+        return work
+    cmd = [sys.executable, os.path.join(HERE, "fx", "run_blender.py"), "crown_blend.py", work,
+           str(c["frames"]), str(c["res"]), str(c["samples"]), "gold"]
+    if subprocess.run(cmd).returncode != 0:
+        raise SystemExit("crown_blend.py failed: see blender.log in " + work)
+    return work
+
+
+def crown_gold_preview(path):
+    """A picture for people: the founder's crown above, the gold one below, eight frames of the turn at twice the size."""
+    c = CROWN_GOLD
+    sheets = [Image.open(os.path.join(OUT, "fx", n + ".tga")).convert("RGBA") for n in ("crown", "crown_gold")]
+    cell, big = c["cell"], c["cell"] * 2
+    img = Image.new("RGBA", (8 * big + 16, 2 * big + 24), (11, 11, 22, 255))
+    for r, sh in enumerate(sheets):
+        for k in range(8):
+            i = k * 4
+            fr = sh.crop(((i % 8) * cell, (i // 8) * cell, (i % 8 + 1) * cell, (i // 8 + 1) * cell)).resize((big, big), Image.BILINEAR)
+            img.alpha_composite(fr, (8 + k * big, 8 + r * (big + 8)))
+    img.convert("RGB").save(path)
+    return path
+
+
+def crown_gold_main(args):
+    """python tools/make_media.py --crown-gold [--big] [--rerender] [--frames DIR] [--preview PNG]"""
+    import importlib.util
+    c = CROWN_GOLD_BIG if "--big" in args else CROWN_GOLD
+    work = args[args.index("--frames") + 1] if "--frames" in args else None
+    work = crown_gold_render(work, "--rerender" in args, c)
+    img = crown_gold_sheet(work, c)
+    path = os.path.join(OUT, "fx", c["name"] + ".tga")
+    write_tga(img, path)
+    line = check("fx/" + c["name"], img)
+    spec = importlib.util.spec_from_file_location("tga_rle", os.path.join(HERE, "art", "tga_rle.py"))
+    rle = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(rle)
+    before, after, _ = rle.compress_file(path)  # lossless, checked by decoding it again
+    print(line)
+    print("packed: %d -> %d bytes" % (before, after))
+    if "--preview" in args:
+        print(crown_gold_preview(args[args.index("--preview") + 1]))
+    return 0
+
+
+# ---------------------------------------------------------------------------
+# The gold marks (a special rank): the flat marks Wuber draws for that rank, again in the gold crown's gold
+# ---------------------------------------------------------------------------
+# The same flat phone shapes as everyone's (the portal mark, the milestone pop, the badge tiles, the title medals),
+# with gold where the colour was: nothing is redrawn, moved or resized, so each gold mark sits exactly where the
+# usual one does. The golds are the coin's and the gold rider medal's, deepened a step so the one white glyph still
+# reads at 14 px, and they sit beside the gold crown (Media/fx/crown_gold.tga) without a jump in hue.
+#
+#     python tools/make_media.py --gold-marks [--preview PNG]
+#
+#   Media/portal_gold.tga        128 x 128: the portal mark on a gold disc (a gold-rank driver's map pin)
+#   Media/fx/milestone_gold.tga  512 x 512, 4 x 4 cells of 128, 16 frames: the milestone pop with a gold tile and gold,
+#                                cream and white confetti (the grid and timing of Media/fx/milestone.tga)
+#   Media/fx/marks_gold.tga      512 x 128, 8 x 2 cells of 64, flat stills (one frame each):
+#                                cells 0-5 the six driver badges on gold tiles (FX.BADGE_IDS order), cell 6 the
+#                                milestone's round tile in gold (the pop card's tile), cell 7 clear,
+#                                cells 8-12 the five rank medals in gold (FX.TITLE_IDS order without the founder's,
+#                                who keeps the violet crest), cells 13-15 clear
+GOLD_DISC = ("#FFCF52", "#C17F08")                # a round face, top to bottom: the pin's disc, the pop's tile
+GOLD_TILE = ("#FFCE4F", "#BD7B08")                # a tile, top-left to bottom-right
+GOLD_RING = ("#FFF6D0", "#F9C53E", "#A86D00")     # a medal's rim (the gold rider medal's)
+GOLD_FACE = ("#F3B92F", "#A56B00")                # a medal's face
+GOLD_BITS = ["#F9C53E", "#FFFFFF", "#FFE9A8", "#E2A416", "#FFF6DC", "#FFB833"]  # the pop's six confetti bits
+GOLD_BADGE_CELLS = ("bolt", "star", "flame", "moon", "crystal", "skull")        # cells 0-5
+GOLD_TILE_CELL = 6
+GOLD_TITLE_CELLS = ("learner", "cabbie", "black_cab", "chauffeur", "knowledge")  # cells 8-12
+GOLD_TITLE_FIRST = 8
+GOLD_PIN_PX = 128                                 # Media/portal.tga's shipped size (drawn at 256, then right-sized)
+
+
+def portal_gold():
+    """Media/portal_gold.tga: the portal mark with a gold disc; the white rim and spiral are the violet mark's own."""
+    return portal_mark(disc=GOLD_DISC)
+
+
+def milestone_gold_sheet():
+    """Media/fx/milestone_gold.tga: the milestone pop's 16 frames with the gold tile and gold confetti."""
+    return _oneshot(lambda t, cell: milestone_frame(t, cell, GOLD_DISC, GOLD_BITS), 16, 4, 4)
+
+
+def gold_badge(bid, px=64):
+    """A driver badge on a gold tile: phone_badge's tile and glyph, the tile's colours gold."""
+    P = Paint(px)
+    paint_tile(P, BADGE_SIDE * px / 64.0, GOLD_TILE)
+    paint_glyph(P, BADGE_SIDE * px / 64.0, BADGE_GLYPH, PG[bid])
+    return P.image()
+
+
+def gold_title(tid, px=64):
+    """A rank medal in gold: phone_title's ring, face and glyph, the ring and the face gold."""
+    _, _, fill_key, stroke_key = PHONE_TITLES[tid]
+    P = Paint(px)
+    paint_medal(P, MEDAL_SIDE * px / 64.0, GOLD_RING, GOLD_FACE, PG.get(fill_key, ""), PS.get(stroke_key, ""), 2.2)
+    return P.image()
+
+
+def gold_ms_tile(px=64):
+    """The milestone's round tile in gold (ms_tile's shape; the white glyph is laid over it by the addon)."""
+    P = Paint(px)
+    paint_tile(P, px - 2, GOLD_TILE, "circle", 1.5 / 76.0, 0.4)
+    return P.image()
+
+
+def marks_gold_sheet():
+    """Media/fx/marks_gold.tga: 512 x 128, 8 x 2 cells of 64 (the layout is in the block comment above)."""
+    clear = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+    cells = [clear] * 16
+    for i, bid in enumerate(GOLD_BADGE_CELLS):
+        cells[i] = gold_badge(bid)
+    cells[GOLD_TILE_CELL] = gold_ms_tile()
+    for i, tid in enumerate(GOLD_TITLE_CELLS):
+        cells[GOLD_TITLE_FIRST + i] = gold_title(tid)
+    return _sheet(cells, 8, 2, 64)
+
+
+GOLD_TEXTURES = [("portal_gold", portal_gold), ("fx/milestone_gold", milestone_gold_sheet), ("fx/marks_gold", marks_gold_sheet)]
+
+
+def gold_marks_preview(path):
+    """A picture for people, read back from the written files: each usual mark above its gold one at the sizes the
+    game draws them, on the phone's dark card and on a mid world colour."""
+    inter = os.path.join(OUT, "fonts", "Inter-Regular.ttf")
+    font = ImageFont.truetype(inter, 15)
+    def load(name):
+        im = Image.open(os.path.join(OUT, name + ".tga"))
+        im.load()
+        return im.convert("RGBA")
+    marks = load("fx/marks_gold")
+    def mark(i):
+        return marks.crop(((i % 8) * 64, (i // 8) * 64, (i % 8 + 1) * 64, (i // 8 + 1) * 64))
+    glyph = load("ms_car") if os.path.exists(os.path.join(OUT, "ms_car.tga")) else ms_glyph("car")
+    rows = [
+        ("Map pin mark: usual, gold (64, 32, 20, 18 px)", [load("portal"), load("portal_gold")], (64, 32, 20, 18)),
+        ("Driver badges: usual", [phone_badge(b) for b in GOLD_BADGE_CELLS], (64, 26, 20, 14)),
+        ("Driver badges: gold", [mark(i) for i in range(6)], (64, 26, 20, 14)),
+        ("Rank medals: usual", [phone_title(t) for t in GOLD_TITLE_CELLS], (64, 30, 18, 14)),
+        ("Rank medals: gold", [mark(GOLD_TITLE_FIRST + i) for i in range(5)], (64, 30, 18, 14)),
+        ("Milestone tile with its glyph: usual, gold", [Image.alpha_composite(ms_tile("ride"), glyph),
+                                                       Image.alpha_composite(mark(GOLD_TILE_CELL), glyph)], (64, 44, 26)),
+        ("Milestone pop: usual (frames 2, 4, 6, 9)", _cells(os.path.join(OUT, "fx", "milestone.tga"), 128, 4, [2, 4, 6, 9]), (180,)),
+        ("Milestone pop: gold (frames 2, 4, 6, 9)", _cells(os.path.join(OUT, "fx", "milestone_gold.tga"), 128, 4, [2, 4, 6, 9]), (180,)),
+    ]
+    grounds = [(0x17, 0x14, 0x2B), (0x6B, 0x74, 0x5A)]
+    pad, gap = 20, 10
+    half = pad * 2 + max(sum(len(items) * (s + gap) + 16 for s in sizes) for _, items, sizes in rows)
+    heights = [max(sizes) + 40 for _, _, sizes in rows]
+    out = Image.new("RGBA", (half * 2, pad * 2 + sum(heights)), (0x0E, 0x0C, 0x1D, 255))
+    d = ImageDraw.Draw(out)
+    for gi, ground in enumerate(grounds):
+        y = pad
+        d.rectangle([gi * half, 0, (gi + 1) * half - 1, out.size[1]], fill=ground + (255,))
+        for (title, items, sizes), h in zip(rows, heights):
+            d.text((gi * half + pad, y), title, font=font, fill=(235, 230, 250))
+            x = gi * half + pad
+            for s in sizes:
+                for img in items:
+                    small = img.resize((s, s), Image.BILINEAR) if s > img.size[0] else _game_size(img, s)
+                    out.alpha_composite(small, (x, y + 24 + (max(sizes) - s) // 2))
+                    x += s + gap
+                x += 16
+            y += h
+    out.convert("RGB").save(path)
+    return path
+
+
+def gold_marks_main(args):
+    """python tools/make_media.py --gold-marks [--preview PNG]: writes, checks and packs the three gold files."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("tga_rle", os.path.join(HERE, "art", "tga_rle.py"))
+    rle = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(rle)
+    spec = importlib.util.spec_from_file_location("pack_icons", os.path.join(HERE, "art", "pack_icons.py"))
+    icons = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(icons)
+    from pathlib import Path
+    for name, fn in GOLD_TEXTURES:
+        img = fn().convert("RGBA")
+        path = os.path.join(OUT, name + ".tga")
+        write_tga(img, path)
+        line = check(name, img)
+        if name == "portal_gold":
+            # the shipped Media/portal.tga is the 256 px drawing right-sized to 128 (tools/art/pack_icons.py): the gold
+            # mark goes through the same step, so the two are the same size and softness on a pin
+            small = icons.resize_premul(icons.tga_to_rgba(Path(path)), GOLD_PIN_PX, GOLD_PIN_PX)
+            Path(path).write_bytes(icons.rgba_to_tga(small))
+            print("%s  right-sized to %d px and packed: %d bytes" % (line, GOLD_PIN_PX, os.path.getsize(path)))
+            continue
+        before, after, _ = rle.compress_file(path)  # lossless, checked by decoding it again
+        print("%s  packed: %d -> %d bytes" % (line, before, after))
+    if "--preview" in args:
+        print(gold_marks_preview(args[args.index("--preview") + 1]))
+    return 0
+
+
 TEXTURES = [
     ("rounded", rounded),
     ("rounded_edge", rounded_edge),  # 2.6.0: the flat cards' 1 px edge
@@ -2264,7 +2592,7 @@ TEXTURES = [
     ("chevron", chevron_glyph),
     ("click", click_glyph),  # the Clickers tab
     ("soulshard", soulshard),  # 2.6.0: the soul shard picture, design C (still; the turning sheet is Media/fx/soulshard)
-] + PHONE_TEXTURES + FLATFX_TEXTURES  # 2.6.0: the flat phone emblems and the flat effects
+] + PHONE_TEXTURES + FLATFX_TEXTURES + GOLD_TEXTURES  # 2.6.0: the flat phone emblems and the flat effects; the gold marks
 
 
 def fonts():
@@ -2302,6 +2630,10 @@ def main():
     if sys.argv[1:2] == ["--flatfx-preview"]:
         print(flatfx_preview(sys.argv[2]))
         return 0
+    if sys.argv[1:2] == ["--crown-gold"]:
+        return crown_gold_main(sys.argv[2:])
+    if sys.argv[1:2] == ["--gold-marks"]:
+        return gold_marks_main(sys.argv[2:])
     only = set(sys.argv[1:])
     if not only:
         print("fonts:", ", ".join(fonts()) or "none")
