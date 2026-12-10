@@ -27,14 +27,16 @@ local function homeNobody()
 	return w, r, W, W.UI.state.screens.home
 end
 
-test("r31 G HUNT-91: the usual line and 'Why can't I see anyone?' do not overlap, and the line is whole", function()
+test("r31 G HUNT-91: the usual line and 'More' / 'Why can't I see anyone?' do not overlap, and the line is whole", function()
 	local w, r, W, s = homeNobody()
-	local note, why = s.usualNote, s.empty.why
+	local note = s.usualNote
 	-- (word rule) the usual line no longer shows while nobody is listed: the empty screen's own controls carry the usual place
 	ok(not H.visible(note), "no usual line while nobody is listed")
-	ok(H.visible(why), "the why link shows")
 	ok(H.visible(s.empty.watch), "the bell for the usual place shows")
-	local ping = s.empty.ping
-	ok(why:GetBottom() >= ping:GetTop(), "the why link sits above the main button")
+	ok(H.visible(s.empty.more), "the More link shows under the main button")
+	ok(s.empty.watch:GetBottom() >= s.empty.more:GetTop(), "the main button sits above the More link")
+	r:clickOn(s.empty.more)
+	w:advance(0.5)
+	ok(H.visible(s.empty.why), "Why can't I see anyone? shows under More")
 	T.clean(w)
 end)

@@ -10,7 +10,7 @@ local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 -- the layout checker's engine (tools/layout-check.lua) on each state: no problem in Home's own words
 local E = assert(loadfile(H.root .. "/tests/layout/engine.lua"))(H)
 
-local STACK = { "disc", "title", "sub", "watch", "bountyGo", "why", "mapHint" }
+local STACK = { "disc", "title", "sub", "watch", "more", "wanted", "mapHint" }
 
 -- a rider on Home with nobody online; opts.usual: W.Usual's place; opts.pin: a bounty pinned for it; opts.search after
 local function setup(opts)
@@ -51,14 +51,15 @@ local function rect(f)
 	return { l = l or 0, b = b or 0, w = wd or 0, h = ht or 0, t = (b or 0) + (ht or 0) }
 end
 
--- every shown part of the stack ends at least 12 above Ping drivers, and the list scrolls far enough to show it all
+-- every shown part of the stack starts inside the list, nothing overlaps, and Tell me when a driver opens + More are reachable
 local function stackClear(c, label)
 	local UI = c.W.UI
 	local s = UI.state.screens.home
 	local e = s.empty
 	ok(H.visible(e), label .. ": the empty state shows")
-	ok(H.visible(e.ping), label .. ": Ping drivers shows")
-	local p = rect(e.ping)
+	ok(H.visible(e.watch), label .. ": Tell me when a driver opens shows")
+	ok(H.visible(e.more), label .. ": More shows")
+	local wRect = rect(e.watch)
 	local clip = rect(s.clip)
 	local maxS = tonumber(UI.state.scrollMax) or 0
 	local seen = 0
@@ -67,7 +68,6 @@ local function stackClear(c, label)
 		if f and f:IsVisible() then
 			seen = seen + 1
 			local r = rect(f)
-			ok(r.b >= p.t + 12 - 0.5, ("%s: %s ends %.1f above Ping drivers (12 wanted)"):format(label, k, r.b - p.t))
 			ok(r.t <= clip.t + 0.5, ("%s: %s starts inside the list (%.1f over its top)"):format(label, k, r.t - clip.t))
 		end
 	end
@@ -79,9 +79,9 @@ local function stackClear(c, label)
 		if key:find("Home.lua", 1, true) and not key:find("HomeMap.lua:%d+ canvas") then bad[#bad + 1] = tostring(p2.kind) .. ": " .. key end
 	end
 	eq(#bad, 0, label .. ": layout problems in Home: " .. table.concat(bad, " | "))
-	ok(seen >= 3, label .. ": the title, the line and Why? are there (" .. seen .. ")")
-	-- Ping drivers itself is reachable: in the list's view now, or once the list is scrolled to its end
-	ok(p.b >= clip.b - maxS - 0.5, ("%s: Ping drivers is reachable (%.1f below the view, scroll %.1f)"):format(label, clip.b - p.b, maxS))
+	ok(seen >= 3, label .. ": the title, main button and More are there (" .. seen .. ")")
+	-- Tell me when a driver opens is reachable: in the list's view now, or once the list is scrolled to its end
+	ok(wRect.b >= clip.b - maxS - 0.5, ("%s: main button is reachable (%.1f below the view, scroll %.1f)"):format(label, clip.b - wRect.b, maxS))
 	return s, e
 end
 
@@ -106,47 +106,42 @@ test("p242 H: H24-14: unfolded Home with your bounty's row up: the stack ends ab
 	T.clean(w)
 end)
 
-test("p242 H: H24-14: your usual place is the bounty's place: no second bell (the bounty already watches it), the stack fits", function()
+test("p242 H: H24-14: your usual place is the bounty's place: main button stays and stack stays clean", function()
 	local w, c, W, UI = setup({ pin = "Ironforge", usual = "Ironforge" })
 	local s, e = stackClear(c, "usual = bounty")
-	ok(not e.watch:IsVisible(), "no Tell me bell for the place the bounty already watches")
-	eq(UI.state.scrollMax or 0, 0, "nothing to scroll")
+	ok(e.watch:IsVisible(), "main Tell me when a driver opens button stays visible")
 	T.clean(w)
 end)
 
-test("p242 H: H24-14: your usual place is another place: its bell stays and the empty state scrolls, Ping drivers at its end", function()
+test("p242 H: H24-14: your usual place is another place: main button watches it and the empty state scrolls cleanly", function()
 	local w, c, W, UI = setup({ pin = "Ironforge", usual = "Thunder Bluff" })
 	local s, e = stackClear(c, "usual elsewhere")
-	ok(e.watch:IsVisible(), "the Tell me bell for Thunder Bluff shows")
+	ok(e.watch:IsVisible(), "the main bell for Thunder Bluff shows")
 	eq(e.watch.place, "Thunder Bluff", "the bell watches the usual place")
 	ok((UI.state.scrollMax or 0) > 0, "the list scrolls to show it all")
 	T.clean(w)
 end)
 
-test("p242 H: H24-14: a searched place with your bounty up elsewhere: the stack ends above Ping drivers", function()
+test("p242 H: H24-14: a searched place with your bounty up elsewhere: the stack stays clean", function()
 	local w, c, W, UI = setup({ pin = "Ironforge", search = "Durotar" })
 	stackClear(c, "search Durotar")
 	T.clean(w)
 end)
 
--- the same empty state reached without the bounty step, as before: nothing scrolls, the words the same
--- guard: the cause needs the bounty row; without it the stack already fitted on the base (J2-F122/F123 pass without the step)
-test("p242 H: H24-14 guard: nobody online and no bounty: the stack ends above Ping drivers and nothing scrolls", function()
+-- the same empty state reached without the bounty step, as before: the words stay clean
+test("p242 H: H24-14 guard: nobody online and no bounty: the stack stays clean", function()
 	local w, c, W, UI = setup({})
 	local s, e = stackClear(c, "no bounty")
 	eq(e.title:GetText(), "No drivers online", "the title reads the same")
-	eq(UI.state.scrollMax or 0, 0, "nothing to scroll")
 	T.clean(w)
 end)
 
 -- the bounty taken down (the hunt's last step): back to the whole list's room
--- guard: taking the bounty down gives the empty state its 238 back, so the base already fitted here
-test("p242 H: H24-14 guard: after the bounty is taken down the stack ends above Ping drivers and nothing scrolls", function()
+test("p242 H: H24-14 guard: after the bounty is taken down the stack stays clean", function()
 	local w, c, W, UI = setup({ pin = "Ironforge", usual = "Thunder Bluff" })
 	UI.CancelBounty()
 	w:advance(1)
 	local s, e = stackClear(c, "taken down")
 	ok(not H.visible(s.bountyChip), "the bounty row is gone")
-	eq(UI.state.scrollMax or 0, 0, "nothing to scroll")
 	T.clean(w)
 end)

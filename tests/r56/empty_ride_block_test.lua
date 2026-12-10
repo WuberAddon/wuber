@@ -233,7 +233,7 @@ test("10a empty ride: search matching nobody while driver is open elsewhere show
 	T.clean(w)
 end)
 
-test("10a empty ride: with Group Finder on and 3 seen places, plainTop stays compact and Ping drivers stays inside clip", function()
+test("10a empty ride: with Group Finder on and 3 seen places, plainTop stays compact and main button stays inside clip", function()
 	local w = T.newWorld()
 	local r = rider(w)
 	r.env.C_LFGList = { HasActiveEntryInfo = function() return false end }
@@ -253,11 +253,11 @@ test("10a empty ride: with Group Finder on and 3 seen places, plainTop stays com
 	local e = s.empty
 	local sb = e and e.seenBlock
 	ok(sb and H.visible(sb), "seenBlock visible with Group Finder on")
-	ok(H.visible(e.ping), "Ping drivers visible")
+	ok(H.visible(e.watch), "Tell me when a driver opens visible")
 	local titleOff = (e:GetTop() or 0) - (e.title:GetTop() or 0)
 	ok(titleOff <= 8, "plainTop stays compact (<=8) when Group Finder moves below, got " .. tostring(titleOff))
-	ok((e.ping:GetBottom() or 0) >= (s.clip:GetBottom() or 0),
-		"Ping drivers bottom (" .. tostring(e.ping:GetBottom()) .. ") stays inside clip bottom (" .. tostring(s.clip:GetBottom()) .. ")")
+	ok((e.watch:GetBottom() or 0) >= (s.clip:GetBottom() or 0),
+		"main button bottom (" .. tostring(e.watch:GetBottom()) .. ") stays inside clip bottom (" .. tostring(s.clip:GetBottom()) .. ")")
 	T.clean(w)
 end)
 

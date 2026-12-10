@@ -182,18 +182,21 @@ test("d2 g: drivers listed and no usual: no main button, the list uses the room"
 	T.clean(w)
 end)
 
-test("d2 g: nobody online: Ping drivers is the main button at the foot, same words and action", function()
+test("d2 g: nobody online: Tell me when a driver opens is the one main button; Ping drivers is under More", function()
 	local w, c, home = world(nil, nil)
 	local e = home.empty
-	ok(H.visible(e) and H.visible(e.ping), "the empty screen and its button")
-	eq(e.ping.label:GetText(), "Ping drivers", "the words")
-	atFoot(home, e.ping, "Ping drivers")
+	ok(H.visible(e) and H.visible(e.watch), "the empty screen and its main button")
+	eq(e.watch.label:GetText(), "Tell me when a driver opens", "the words")
 	local P = primaries(home)
 	eq(#P, 1, "one main button on Home")
-	eq(P[1], e.ping, "it is Ping drivers")
+	eq(P[1], e.watch, "it is Tell me when a driver opens")
+	ok(H.visible(e.more), "More link is shown")
+	c:clickOn(e.more)
+	w:advance(0.5)
+	ok(H.visible(e.ping), "Ping drivers shows under More")
 	local pinged = 0
 	c.W.Ping = function() pinged = pinged + 1 return true end
-	e.ping:Click()
+	c:clickOn(e.ping)
 	eq(pinged, 1, "it pings")
 	T.clean(w)
 end)

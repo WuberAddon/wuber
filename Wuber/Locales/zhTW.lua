@@ -700,7 +700,6 @@ L["usual hours, 24-hour clock: %d-%d"] = "%d-%d 點"
 L["%d days ago"] = "%d 天前"
 L["yesterday"] = "昨天"
 L["Ping drivers"] = "呼叫司機"
-L["Tell me"] = "通知我"
 L["Tell me when a driver comes online"] = "司機上線時通知我"
 L["Tell me when one to %s opens\n%s"] = "有前往 %s 的司機開放時通知我\n%s"
 L["Tell drivers you want %s: pick what you'd pay, and drivers nearby see it for 30 minutes. %s"] = "告訴司機你想去 %s：選擇你願意付的價格，附近的司機會在 30 分鐘內看到。%s"
@@ -712,7 +711,6 @@ L["Can't reach the network right now"] = "現在無法連上網路"
 L["You can ping again in %s s"] = "%s 秒後可再次呼叫"
 L["Can't ping right now"] = "現在無法呼叫"
 L["Ask every driver online to check in now, in case one was missed."] = "請所有線上司機現在報到，以防遺漏。"
-L["Why?"] = "為什麼？"
 L["How Wuber finds drivers, and what helps when the list is short."] = "Wuber 如何找到司機，以及名單太短時可以怎麼做。"
 L["Why can't I see anyone?"] = "為什麼我看不到任何人？"
 L["Get OpenMap to see drivers on your world map"] = "安裝 OpenMap，在世界地圖上看到司機"
@@ -4160,6 +4158,17 @@ L["Note..."] = "備註..."
 -- L["Drivers seen by hour"] = "Drivers seen by hour"
 -- L["Each bar is an hour of the day (local time) when drivers were seen recently."] = "Each bar is an hour of the day (local time) when drivers were seen recently."
 
+-- [10c] TODO: translate
+-- L["More"] = "More"
+-- L["More options"] = "More options"
+-- L["Pin a bounty, ping drivers, or see how Wuber finds drivers."] = "Pin a bounty, ping drivers, or see how Wuber finds drivers."
+-- L["Wuber is looking for drivers. Got a Warlock, or a friend with one?"] = "Wuber is looking for drivers. Got a Warlock, or a friend with one?"
+-- L["Drive with Wuber"] = "Drive with Wuber"
+-- L["Open the Drive tab to see how selling summons works."] = "Open the Drive tab to see how selling summons works."
+-- L["Tell a Warlock"] = "Tell a Warlock"
+-- L["Posts one line in guild or party chat asking if anyone knows a Warlock who wants to drive."] = "Posts one line in guild or party chat asking if anyone knows a Warlock who wants to drive."
+-- L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "Know a Warlock? Wuber is looking for summon drivers on this realm."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " （那裡的人還不夠點擊傳送門）。"
 -- L[" (where you stand)"] = " （你所在位置）"
@@ -4318,6 +4327,7 @@ L["Note..."] = "備註..."
 -- L["tells the price, "] = "告知價格，"
 -- L["the summoning spell"] = "召喚法術"
 -- L["would cost "] = "需花費 "
+
 
 
 

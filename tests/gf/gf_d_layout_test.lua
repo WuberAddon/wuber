@@ -35,14 +35,15 @@ local function rect(f)
 	return { l = l or 0, b = b or 0, w = wd or 0, h = ht or 0, t = (b or 0) + (ht or 0) }
 end
 
-test("gf d-1: folded Home, nobody online, setting on, the tallest card: Pin a bounty lies fully inside the visible page", function()
+test("gf d-1: folded Home, nobody online, setting on, the tallest card: Tell me when a driver opens lies fully inside the visible page", function()
 	local w, c, W, UI = setup(true, true)
 	local s = UI.state.screens.home
 	ok(H.visible(s.gfSearch), "the search row shows")
 	local e = s.empty
-	ok(H.visible(e.bountyGo), "Pin a bounty shows")
-	local b, clip = rect(e.bountyGo), rect(s.clip)	ok(b.b >= clip.b - 0.5, ("Pin a bounty ends %.1f below the page's bottom"):format(clip.b - b.b))
-	ok(b.t <= clip.t + 0.5, "Pin a bounty starts inside the page")
+	ok(H.visible(e.watch), "Tell me when a driver opens shows")
+	local b, clip = rect(e.watch), rect(s.clip)
+	ok(b.b >= clip.b - 0.5, ("Tell me when a driver opens ends %.1f below the page's bottom"):format(clip.b - b.b))
+	ok(b.t <= clip.t + 0.5, "Tell me when a driver opens starts inside the page")
 	local g = rect(s.gfRows)
 	ok(g.b >= clip.b - (tonumber(UI.state.scrollMax) or 0) - 0.5, "the Group Finder card is reachable by scrolling")
 	local bad = {}
@@ -54,11 +55,13 @@ test("gf d-1: folded Home, nobody online, setting on, the tallest card: Pin a bo
 	T.clean(w)
 end)
 
-test("gf d-2: setting off: no Group Finder element on Home, no C_LFGList call, Pin a bounty as before", function()
+test("gf d-2: setting off: no Group Finder element on Home, no C_LFGList call, Pin a bounty under More", function()
 	local w, c, W, UI = setup(false)
 	local s = UI.state.screens.home
 	eq(s.gfRows, nil, "no Group Finder frames built")
-	ok(H.visible(s.empty.bountyGo), "Pin a bounty shows")
+	c:clickOn(s.empty.more)
+	w:advance(0.5)
+	ok(H.visible(s.empty.bountyGo), "Pin a bounty shows under More")
 	eq(#(w.lfg and w.lfg.calls or {}), 0, "C_LFGList calls")
 	T.clean(w)
 end)

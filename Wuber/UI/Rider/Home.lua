@@ -20,7 +20,7 @@
 -- (UI.Rider.ListBar draws the Sort and Free only chips under the place chips and the hidden-driver count and the recent
 -- places under the list; Home applies Free only and the chosen order and places those pieces.)
 -- Later: UI.Rider.HeardRows (UI.HeardBlock.Layout, Tick: the "Heard in chat" block under the drivers), UI.Fold (Register: the unfolded "ride" page), UI.Rider.WorldMap (Build, Show: its Here/World
---   control and the world view in the side pane)
+--   control and the world view in the side pane), UI.Share (Register, State: Tell a Warlock share pill), UI.Window (syncTabs)
 -- Unfolded: the drivers' sheet fills the left pane from y 16; Home's map moves
 -- into the side pane (HomeMap's Dock: 360 x 512 under the Here/World control, the rider centred).
 -- Events: listens Listen SETTINGS; fires SETTINGS
@@ -478,6 +478,12 @@ end
 -- (2.3.2, B4) You, open as a driver: what riders see of you, never a card you could book. The chip on a
 -- list that has other drivers too; the pill in the empty state. A tap goes to the Drive tab.
 local function goDrive()
+	local c = type(W.Char) == "function" and call(W.Char) or nil
+	if type(c) == "table" and c.driveTab ~= true then
+		c.driveTab = true
+		local wm = W.Mod and W.Mod("UI.Window")
+		if type(wm) == "table" and type(wm.syncTabs) == "function" then call(wm.syncTabs) end
+	end
 	if type(UI.SelectTab) == "function" then UI.SelectTab("Drive") end
 end
 local function ownBeacon()
@@ -620,100 +626,91 @@ local function buildEmpty(parent)
 	T.Tip(f.subHit, function() return f.subTipTitle end, function() return f.subTipBody end)
 	f.subHit:Hide()
 	f.seenBlock = type(ListBarMod.BuildSeenBlock) == "function" and ListBarMod.BuildSeenBlock(f, toggleWatch, bellTip) or nil
-	-- (design 2) "Ping drivers" is Home's main button on the empty screen: at the foot (the empty state ends 8 above
-	-- the page's bottom, so 4 here is the main button's 12)
-	f.ping = T.MainButton(f, W.L["Ping drivers"], { foot = T.MAIN.foot - 8 })
-	-- the bell: a note when a driver to the searched place comes online
-	f.watch = T.Pill(f, W.L["Tell me"], "dark", INNER, 36)
-	f.watch:SetPoint("TOP", f.sub, "BOTTOM", 0, -14)
-	f.watch.icon = T.Icon(f.watch, "bell", 16, "glow", "OVERLAY")
-	f.watch.icon:SetPoint("LEFT", f.watch, "LEFT", 18, 0)
-	f.watch.label:ClearAllPoints()
-	f.watch.label:SetPoint("LEFT", f.watch.icon, "RIGHT", 8, 0)
-	f.watch.label:SetPoint("RIGHT", f.watch, "RIGHT", -16, 0)
-	safeScript(f.watch, "OnClick", function(self)
-		local place = self.place or (ui.filter and ui.filter.place)
-		if place then toggleWatch(place) end
-	end)
+	-- (2.6.3 10c) one main button on the empty list: "Tell me when a driver opens" (reused as dark pill above bounty card)
+	f.watch = T.Pill(f, W.L["Tell me when a driver opens"], "primary", INNER, T.MAIN.h)
+	f.watch:SetPoint("TOP", f.sub, "BOTTOM", 0, -12)
+	T.Box(f.watch.label, f.watch, { min = INNER, pad = 28, lines = 2 })
+	f.watch.icon = T.Icon(f.watch, "bell", 16, "glow", "OVERLAY"); f.watch.icon:SetPoint("LEFT", f.watch, "LEFT", 18, 0); f.watch.icon:Hide()
+	local watchSetLabel = f.watch.SetLabel
+	function f.watch.SetLabel(self, text)
+		if self.mainMode and self.label.wuberWeight ~= "bold" then T.SetFont(self.label, "body", "bold") end
+		return watchSetLabel(self, text)
+	end
+	function f.watch.SetMode(self, mainMode)
+		self.mainMode = mainMode == true
+		self:SetStyle(self.mainMode and "primary" or "dark"); self:SetHeight(self.mainMode and T.MAIN.h or 36); setShown(self.icon, not self.mainMode)
+		self.label:ClearAllPoints()
+		if self.mainMode then self.label:SetPoint("LEFT", self, "LEFT", 14, 0); self.label:SetPoint("RIGHT", self, "RIGHT", -14, 0)
+		else self.label:SetPoint("LEFT", self.icon, "RIGHT", 8, 0); self.label:SetPoint("RIGHT", self, "RIGHT", -16, 0) end
+		Try(self.label, "SetJustifyH", self.mainMode and "CENTER" or "LEFT"); T.SetFont(self.label, "body", self.mainMode and "bold" or "medium")
+	end
+	f.watch:SetMode(true)
+	safeScript(f.watch, "OnClick", function(self) local p = self.place or (ui.filter and ui.filter.place); if p then toggleWatch(p) end end)
 	T.Tip(f.watch, W.L["Tell me when a driver comes online"], function(self)
-		local place = (type(self) == "table" and self.place) or (ui.filter and ui.filter.place)
+		local p = (type(self) == "table" and self.place) or (ui.filter and ui.filter.place)
 		local body = bellTip(self)
-		return place and W.Lf("Tell me when one to %s opens\n%s", W.PlaceLabel(place), body) or body
+		return p and W.Lf("Tell me when one to %s opens\n%s", W.PlaceLabel(p), body) or body
 	end)
 	f.watch:Hide()
-	-- (round 9, Y2) nobody online: a bounty for the rider's usual place (opens its bounty card)
-	f.bountyGo = T.Pill(f, W.L["Pin a bounty"], "dark", INNER, 36)
-	f.bountyGo:SetPoint("TOP", f.watch, "BOTTOM", 0, -2)
-	f.bountyGo.icon = T.Icon(f.bountyGo, "coin", 16, "gold", "OVERLAY")
-	f.bountyGo.icon:SetPoint("LEFT", f.bountyGo, "LEFT", 18, 0)
-	f.bountyGo.label:ClearAllPoints()
-	f.bountyGo.label:SetPoint("LEFT", f.bountyGo.icon, "RIGHT", 8, 0)
-	f.bountyGo.label:SetPoint("RIGHT", f.bountyGo, "RIGHT", -16, 0)
-	Try(f.bountyGo.label, "SetJustifyH", "LEFT")
+	-- (2.6.3 10c) small "More" link under the main button; opens Pin a bounty, Ping drivers and "Why can't I see anyone?"
+	f.more = CreateFrame("Button", nil, f); f.more:SetSize(120, 24); f.more:RegisterForClicks("LeftButtonUp")
+	f.more.label = T.Text(f.more, "sub", "glow", "CENTER", "medium")
+	f.more.label:SetPoint("LEFT", f.more, "LEFT", 10, 0); f.more.label:SetPoint("RIGHT", f.more, "RIGHT", -10, 0)
+	T.Box(f.more.label, f.more, { min = 80, pad = 20 }); f.more.label:SetText(W.L["More"])
+	f.more:SetPoint("TOP", f.watch, "BOTTOM", 0, -6); T.Press(f.more)
+	safeScript(f.more, "OnClick", function() f.moreOpen = not f.moreOpen; UI.Refresh(true) end)
+	T.Tip(f.more, W.L["More options"], W.L["Pin a bounty, ping drivers, or see how Wuber finds drivers."]); f.more:Hide()
+	f.moreMenu = CreateFrame("Frame", nil, f); f.moreMenu:SetSize(INNER, 94); f.moreMenu:SetPoint("TOP", f.more, "BOTTOM", 0, -4); f.moreMenu:Hide()
+	f.bountyGo = T.Pill(f.moreMenu, W.L["Pin a bounty"], "dark", INNER, 30); f.bountyGo:SetPoint("TOP", f.moreMenu, "TOP", 0, 0)
+	f.bountyGo.icon = T.Icon(f.bountyGo, "coin", 16, "gold", "OVERLAY"); f.bountyGo.icon:SetPoint("LEFT", f.bountyGo, "LEFT", 18, 0)
+	f.bountyGo.label:ClearAllPoints(); f.bountyGo.label:SetPoint("LEFT", f.bountyGo.icon, "RIGHT", 8, 0); f.bountyGo.label:SetPoint("RIGHT", f.bountyGo, "RIGHT", -16, 0)
+	Try(f.bountyGo.label, "SetJustifyH", "LEFT"); T.Fit(f.bountyGo.label)
 	safeScript(f.bountyGo, "OnClick", function(self)
-		if not self.place then return end
-		applySearch(self.place, true)
+		if UI.BountyMine() then UI.Toast(W.L["Bounty offers: you already have one pinned."], "info"); return end
+		local place = self.place or f.watch.place; if not place then return end
+		f.moreOpen = false; ui.bountyRequested = true; applySearch(place, true)
 	end)
 	T.Tip(f.bountyGo, W.L["Pin a bounty"], function(self)
-		local body = W.Lf("Tell drivers you want %s: pick what you'd pay, and drivers nearby see it for 30 minutes. %s", W.PlaceLabel(self.place) or W.L["a place"], UI.BOUNTY_NOTE)
-		return self.place and W.Lf("Pin a bounty for %s\n%s", W.PlaceLabel(self.place), body) or body
+		local place = self.place or f.watch.place
+		local body = W.Lf("Tell drivers you want %s: pick what you'd pay, and drivers nearby see it for 30 minutes. %s", W.PlaceLabel(place) or W.L["a place"], UI.BOUNTY_NOTE)
+		return place and W.Lf("Pin a bounty for %s\n%s", W.PlaceLabel(place), body) or body
 	end)
-	f.bountyGo:Hide()
+	f.ping = T.Pill(f.moreMenu, W.L["Ping drivers"], "dark", INNER, 30); f.ping:SetPoint("TOP", f.bountyGo, "BOTTOM", 0, -2); T.Fit(f.ping.label)
 	safeScript(f.ping, "OnClick", function(self)
 		if self.inactive then return end
 		local ok, why
-		if type(W.Ping) == "function" then
-			ok, why = call(W.Ping)
-		elseif type(W.SendChannel) == "function" then
-			call(W.SendChannel, "Q")
-			ok = true
-		end
-		if ok then
-			W.Sound("ping")
-			UI.Toast(why == "recent" and W.L["Drivers were just asked - they're answering"] or W.L["Asked every driver to check in"], "info")
-			ui.pingAt = now()
-
-		elseif why == "offline" then
-			UI.Toast(W.L["Can't reach the network right now"], "warn")
-		elseif tonumber(why) then
-			ui.pingAt = now() - (20 - tonumber(why))
-			UI.Toast(W.Lf("You can ping again in %s s", why), "info")
-		else
-			UI.Toast(W.L["Can't ping right now"], "warn")
-		end
+		if type(W.Ping) == "function" then ok, why = call(W.Ping)
+		elseif type(W.SendChannel) == "function" then call(W.SendChannel, "Q"); ok = true end
+		if ok then W.Sound("ping"); UI.Toast(why == "recent" and W.L["Drivers were just asked - they're answering"] or W.L["Asked every driver to check in"], "info"); ui.pingAt = now()
+		elseif why == "offline" then UI.Toast(W.L["Can't reach the network right now"], "warn")
+		elseif tonumber(why) then ui.pingAt = now() - (20 - tonumber(why)); UI.Toast(W.Lf("You can ping again in %s s", why), "info")
+		else UI.Toast(W.L["Can't ping right now"], "warn") end
 		UI.Refresh(true)
 	end)
 	T.Tip(f.ping, W.L["Ping drivers"], W.L["Ask every driver online to check in now, in case one was missed."])
-	-- "Why can't I see anyone?": the page that explains how drivers are found
-	-- (2.3.2, B4) open as a driver, nobody else listed: what riders see of you (a tap: the Drive tab)
-	f.own = T.Pill(f, "", "dark", 300, 38)
-	f.own:SetPoint("TOP", f.sub, "BOTTOM", 0, -14)
-	f.own.icon = T.Icon(f.own, "summon", 16, "glow", "OVERLAY")
-	f.own.icon:SetPoint("LEFT", f.own, "LEFT", 18, 0)
-	f.own.label:ClearAllPoints()
-	f.own.label:SetPoint("LEFT", f.own.icon, "RIGHT", 8, 0)
-	f.own.label:SetPoint("RIGHT", f.own, "RIGHT", -16, 0)
-	Try(f.own.label, "SetJustifyH", "LEFT")
-	safeScript(f.own, "OnClick", goDrive)
-	T.Tip(f.own, W.L["You're listed as a driver"], ownTip)
-	f.own:Hide()
-	f.why = CreateFrame("Button", nil, f)
-	f.why:SetSize(220, 24)
-	f.why:RegisterForClicks("LeftButtonUp")
-	f.why.label = T.Text(f.why, "sub", "glow", "CENTER", "medium")
-	f.why.label:SetPoint("CENTER", f.why, "CENTER", 0, 0)
-	-- (text fit) the words span the button less 10 a side, held by its box (220 at least)
-	f.why.label:ClearAllPoints()
-	f.why.label:SetPoint("LEFT", f.why, "LEFT", 10, 0)
-	f.why.label:SetPoint("RIGHT", f.why, "RIGHT", -10, 0)
-	T.Box(f.why.label, f.why, { min = 220, pad = 20 })
-	f.why.label:SetText(W.L["Why?"])
-	f.why:SetPoint("TOP", f.sub, "BOTTOM", 0, -14)
-	T.Press(f.why)
-	safeScript(f.why, "OnClick", function()
-		if type(UI.OpenHelp) == "function" then UI.OpenHelp("home") end
-	end)
+	f.why = T.Pill(f.moreMenu, W.L["Why can't I see anyone?"], "dark", INNER, 30); f.why:SetPoint("TOP", f.ping, "BOTTOM", 0, -2); T.Fit(f.why.label)
+	safeScript(f.why, "OnClick", function() if type(UI.OpenHelp) == "function" then UI.OpenHelp("home") end end)
 	T.Tip(f.why, W.L["Why can't I see anyone?"], W.L["How Wuber finds drivers, and what helps when the list is short."])
+	-- (2.6.3 10c) wanted block: only when no driver is open at all (#all == 0 and no filter)
+	local wd = CreateFrame("Frame", nil, f); wd:SetSize(INNER, 96)
+	wd.text = T.Text(wd, "sub", "muted", "CENTER", "regular"); wd.text:SetPoint("TOP", wd, "TOP", 0, 0); wd.text:SetWidth(INNER - 8)
+	Try(wd.text, "SetWordWrap", true); Try(wd.text, "SetMaxLines", 0); wd.text:SetText(W.L["Wuber is looking for drivers. Got a Warlock, or a friend with one?"])
+	wd.drive = T.Pill(wd, W.L["Drive with Wuber"], "dark", INNER, 34); wd.drive:SetPoint("TOP", wd.text, "BOTTOM", 0, -8); T.Fit(wd.drive.label)
+	safeScript(wd.drive, "OnClick", goDrive); T.Tip(wd.drive, W.L["Drive with Wuber"], W.L["Open the Drive tab to see how selling summons works."])
+	wd.tell = T.Pill(wd, W.L["Tell a Warlock"], "dark", INNER, 34); wd.tell:SetPoint("TOP", wd.drive, "BOTTOM", 0, -6); T.Fit(wd.tell.label)
+	T.Tip(wd.tell, W.L["Tell a Warlock"], W.L["Posts one line in guild or party chat asking if anyone knows a Warlock who wants to drive."]); wd.tell:Hide()
+	if UI.Share and type(UI.Share.Register) == "function" then
+		pcall(UI.Share.Register, wd.tell, function()
+			if not (wd:IsShown() and f:IsVisible()) or (wd.sharedAt and now() - wd.sharedAt < 600) then return nil end
+			return W.Lf("Know a Warlock? Wuber is looking for summon drivers on this realm.")
+		end, { guild = true, label = W.L["Tell a Warlock"], onShared = function() wd.sharedAt = now(); UI.Refresh(true) end })
+	end
+	wd:Hide(); f.wanted = wd
+	-- (2.3.2, B4) open as a driver, nobody else listed: what riders see of you (a tap: the Drive tab)
+	f.own = T.Pill(f, "", "dark", 300, 38); f.own:SetPoint("TOP", f.sub, "BOTTOM", 0, -14)
+	f.own.icon = T.Icon(f.own, "summon", 16, "glow", "OVERLAY"); f.own.icon:SetPoint("LEFT", f.own, "LEFT", 18, 0)
+	f.own.label:ClearAllPoints(); f.own.label:SetPoint("LEFT", f.own.icon, "RIGHT", 8, 0); f.own.label:SetPoint("RIGHT", f.own, "RIGHT", -16, 0)
+	Try(f.own.label, "SetJustifyH", "LEFT"); safeScript(f.own, "OnClick", goDrive); T.Tip(f.own, W.L["You're listed as a driver"], ownTip); f.own:Hide()
 	-- (2.4) empty screen: quiet OpenMap line directly under "Why can't I see anyone?" (both modes, no x)
 	local mh = CreateFrame("Frame", nil, f)
 	mh:SetSize(INNER, 18)
@@ -841,6 +838,23 @@ Mod.foldLayout = foldLayout
 
 local HORDE_CAPITALS = { "Orgrimmar", "Undercity", "Thunder Bluff" }
 local ALLIANCE_CAPITALS = { "Stormwind", "Ironforge", "Darnassus" }
+
+local function defaultWatchPlace(seenToday)
+	if type(seenToday) == "table" and seenToday[1] and S(seenToday[1].place) and not atHere(seenToday[1].place) then return seenToday[1].place end
+	local caps = (type(W.Faction) == "function" and call(W.Faction) or "") == "Alliance" and ALLIANCE_CAPITALS or HORDE_CAPITALS
+	for _, cap in ipairs(caps) do if not atHere(cap) then return cap end end
+	return caps[1]
+end
+local function syncTellDock(s)
+	local t = s and s.empty and s.empty.wanted and s.empty.wanted.tell; if not t then return false end
+	local prev = t.dockHold
+	if not t:IsVisible() then t.dockHold = nil
+	else
+		local tb, tt, cb, ct = N(t:GetBottom()), N(t:GetTop()), N(s.clip:GetBottom()), N(s.clip:GetTop())
+		t.dockHold = (not (not (tb and tt and cb and ct) or (tb >= cb - 0.5 and tt <= ct + 0.5))) or nil
+	end
+	return t.dockHold ~= prev
+end
 
 local function samePlace(a, b) return a and b and (type(W.SamePlace) == "function" and call(W.SamePlace, a, b) == true or a:lower() == b:lower()) or false end
 local function whereMaxCopper()
@@ -999,7 +1013,11 @@ local function buildHome(body)
 	local s = { frame = CreateFrame("Frame", nil, body) }
 	local home = s.frame
 	home:SetAllPoints(body)
-	safeScript(home, "OnHide", function() s.emptyLogged = false end)
+	safeScript(home, "OnHide", function()
+		s.emptyLogged = false
+		if s.empty then s.empty.moreOpen = false end
+		ui.bountyRequested = nil
+	end)
 	s.map = buildMapPanel(home)
 	local sheet = T.Card(home, nil, nil, { colour = "panel", radius = 18 })
 	sheet:SetPoint("TOPLEFT", home, "TOPLEFT", 0, -SHEET_TOP)
@@ -1296,7 +1314,7 @@ local function buildHome(body)
 		else
 			rc:Hide()
 		end
-		if type(W.Eats) == "table" and type(W.Eats.HomeSlot) == "function" then local eh, ec = W.Eats.HomeSlot(content, INNER, PAD, s.listTop) s.listTop = s.listTop + (tonumber(eh) or 0) if ec then s.emptyUnder = ec end end -- (2.6.0) the Wuber Eats card
+			if type(W.Eats) == "table" and type(W.Eats.HomeSlot) == "function" then local eh, ec = W.Eats.HomeSlot(content, INNER, PAD, s.listTop) s.listTop = s.listTop + (tonumber(eh) or 0) if ec then s.emptyUnder = ec end end -- (2.6.0) the Wuber Eats card
 		do local shMod = W.Mod and W.Mod("UI.Rider.ScrollHop"); if type(shMod) == "table" and type(shMod.HomeSlot) == "function" then local sh, sc = shMod.HomeSlot(content, INNER, PAD, s.listTop) s.listTop = s.listTop + (tonumber(sh) or 0) if sc then s.emptyUnder = sc end end end -- (2.6.1) the Scroll Hop card
 		local raidMain = raid ~= nil and not raid.queued
 		if ud then
@@ -1403,9 +1421,10 @@ local function buildHome(body)
 			local seenBlockOn = e.seenBlock ~= nil and #seenToday > 0
 			e.title:SetText(f and (f.place and W.Lf("No drivers to %s yet", W.PlaceLabel(f.place)) or W.L["No drivers match that"]) or (seenBlockOn and W.L["No driver is open right now."] or W.L["No drivers online"]))
 			local wplace = f and f.place
-			-- nobody serves a known place: offer a bounty instead of the ping and the bell
+			if not f then ui.bountyRequested = nil end
+			-- nobody serves a known place: offer a bounty instead of the empty list's bell
 			-- (2.3.2, B6) never a bounty for the city you stand in
-			local bplace = adv and wplace and UI.BountyPlace(wplace, all) or nil
+			local bplace = (adv or ui.bountyRequested) and wplace and UI.BountyPlace(wplace, all) or nil
 			if bplace and atHere(bplace) then bplace = nil end
 			-- (round 9, Y2) no search, nobody online: the rider's usual place gets the bell and a bounty
 			local up = (not f) and onNetwork() and usualPlace() or nil
@@ -1426,16 +1445,13 @@ local function buildHome(body)
 					e:SetPoint("BOTTOMRIGHT", clip, "BOTTOMRIGHT", 0, 0)
 				end
 			end
-			local plain = up ~= nil or seenBlockOn
-			local plainTop = seenBlockOn and 6 or (s.emptyUnder and 15 or 19)
+			local plain = up ~= nil or seenBlockOn or (e.moreOpen == true)
+			local plainTop = (seenBlockOn or e.moreOpen == true) and 6 or (s.emptyUnder and 15 or 19)
 			local mapHintOn = s.hintOn == true and bplace == nil and not own
 			local bb = e.bounty
 			bb.place = bplace
 			setShown(bb, bplace ~= nil)
 			setShown(e.disc, bplace == nil and not plain and not own)
-			setShown(e.ping, bplace == nil and not own)
-			setShown(e.why, bplace == nil and not own)
-			if own then e.ping:Hide() end
 			-- (2.3.2, B4) you are the open driver: say so, and what riders see
 			local ownEmpty = own ~= nil
 			setShown(e.own, ownEmpty)
@@ -1443,61 +1459,52 @@ local function buildHome(body)
 				e.own:SetLabel(ownSummary(own))
 				e.title:SetText(ownYoure(own.state))
 			end
-			e.disc:ClearAllPoints()
-			e.disc:SetPoint("TOP", e, "TOP", 0, -24)
-			e.title:ClearAllPoints()
-			if ownEmpty then
-				e.title:SetPoint("TOP", e, "TOP", 0, -24)
-				if e.pulse.running then e.pulse:Stop() end
-			elseif bplace then
-				e.title:SetPoint("TOP", e, "TOP", 0, -10)
-				e.title:SetText(W.Lf("Nobody summons to %s right now", W.PlaceLabel(bplace)))
-				if e.pulse.running then e.pulse:Stop() end
-				bb.Paint()
-			elseif plain then
-				-- the "Your usual" line holds the foot: the block starts a little higher, so the sub can
-				-- wrap to two lines and "Why can't I see anyone?" still stops above that line
-				e.title:SetPoint("TOP", e, "TOP", 0, -plainTop) -- (D2 P1) 12 under the heading (its frame reaches into the clip)
-				if e.pulse.running then e.pulse:Stop() end
-			else
-				e.title:SetPoint("TOP", e.disc, "BOTTOM", 0, -16)
-			end
+			e.disc:ClearAllPoints(); e.disc:SetPoint("TOP", e, "TOP", 0, -24); e.title:ClearAllPoints()
+			if ownEmpty then e.title:SetPoint("TOP", e, "TOP", 0, -24); if e.pulse.running then e.pulse:Stop() end
+			elseif bplace then e.title:SetPoint("TOP", e, "TOP", 0, -10); e.title:SetText(W.Lf("Nobody summons to %s right now", W.PlaceLabel(bplace))); if e.pulse.running then e.pulse:Stop() end; bb.Paint()
+			elseif plain then e.title:SetPoint("TOP", e, "TOP", 0, -plainTop); if e.pulse.running then e.pulse:Stop() end
+			else e.title:SetPoint("TOP", e.disc, "BOTTOM", 0, -16) end
 			local wp = wplace or up -- (HR-2) also above the bounty card
-			-- ... but not once your bounty is up: it already watches the place, and the card needs the room
-			-- (H24-14) ... nor for the usual place your bounty is up for (the same watch, and the stack needs the room)
 			local function minePlace(p) return p and mine and W.SamePlace and call(W.SamePlace, mine.place, p) == true end
-			local pinned = minePlace(bplace) or minePlace(wp)
-			if pinned then wp = nil end
-			e.watch.place = wp
-			setShown(e.watch, wp ~= nil)
-			e.bountyGo.place = ubounty
-			setShown(e.bountyGo, ubounty ~= nil)
-			if ubounty then e.bountyGo:SetLabel(W.L["Pin a bounty"]) end
+			local pinned = minePlace(bplace) or minePlace(wp); if pinned then wp = nil end
+			local mainEmpty = (bplace == nil) and (not own)
+			local moreOpen = mainEmpty and (e.moreOpen == true); if not mainEmpty then e.moreOpen = false end
+			local wantedOn = mainEmpty and (not f) and (#all == 0)
+			local watchPlace = mainEmpty and (wp or defaultWatchPlace(seenToday)) or wp
+			e.watch.place = watchPlace; e.watch:SetMode(mainEmpty); setShown(e.watch, mainEmpty or (wp ~= nil))
+			setShown(e.more, mainEmpty); setShown(e.moreMenu, moreOpen)
+			e.bountyGo.place = ubounty or (not mine and watchPlace and not atHere(watchPlace) and UI.BountyPlace(watchPlace, all)) or nil
+			e.bountyGo:SetLabel(W.L["Pin a bounty"]); setShown(e.wanted, wantedOn)
+			if UI.Share and type(UI.Share.Sync) == "function" then call(UI.Share.Sync) end
+			local wantedH = 0
+			if wantedOn then
+				local wTextH = math.max(T.DrawnSize("sub"), math.ceil(N(e.wanted.text:GetStringHeight()) or T.DrawnSize("sub")))
+				local tellSt = UI.Share and type(UI.Share.State) == "function" and call(UI.Share.State, e.wanted.tell) or nil
+				wantedH = wTextH + 8 + 34 + ((tellSt == "ok" or tellSt == "combat") and 40 or 0); e.wanted:SetHeight(wantedH)
+			end
 			e.watch:ClearAllPoints(); e.sub:ClearAllPoints(); bb:ClearAllPoints()
 			local seenH = seenBlockOn and ListBarMod.LayoutSeenBlock(e.seenBlock, seenToday, isWatching) or 0
 			if e.seenBlock and not seenBlockOn then e.seenBlock:Hide() end
 			local showSub = (not seenBlockOn) or (not onNetwork() and not (loginAt and now() - loginAt < JOIN_GRACE))
 			setShown(e.sub, showSub)
-			if bplace and wp then
-				e.watch:SetPoint("TOP", e.title, "BOTTOM", 0, -8); e.sub:SetPoint("TOP", e.watch, "BOTTOM", 0, -8); bb:SetPoint("TOP", e.sub, "BOTTOM", 0, -8)
+			if bplace and wp then e.watch:SetPoint("TOP", e.title, "BOTTOM", 0, -8); e.sub:SetPoint("TOP", e.watch, "BOTTOM", 0, -8); bb:SetPoint("TOP", e.sub, "BOTTOM", 0, -8)
 			elseif seenBlockOn then
 				e.seenBlock:ClearAllPoints()
-				if showSub then e.sub:SetPoint("TOP", e.title, "BOTTOM", 0, -4); e.seenBlock:SetPoint("TOP", e.sub, "BOTTOM", 0, -4)
-				else e.seenBlock:SetPoint("TOP", e.title, "BOTTOM", 0, -4) end
-				e.watch:SetPoint("TOP", e.seenBlock, "BOTTOM", 0, -4); bb:SetPoint("TOPLEFT", e, "TOPLEFT", PAD, -74)
-			else
-				e.sub:SetPoint("TOP", e.title, "BOTTOM", 0, -4); e.watch:SetPoint("TOP", e.sub, "BOTTOM", 0, (plain and note:IsShown()) and -6 or -14); bb:SetPoint("TOPLEFT", e, "TOPLEFT", PAD, -74)
+				if showSub then e.sub:SetPoint("TOP", e.title, "BOTTOM", 0, -4); e.seenBlock:SetPoint("TOP", e.sub, "BOTTOM", 0, -4) else e.seenBlock:SetPoint("TOP", e.title, "BOTTOM", 0, -4) end
+				e.watch:SetPoint("TOP", e.seenBlock, "BOTTOM", 0, -8); bb:SetPoint("TOPLEFT", e, "TOPLEFT", PAD, -74)
+			else e.sub:SetPoint("TOP", e.title, "BOTTOM", 0, -4); e.watch:SetPoint("TOP", e.sub, "BOTTOM", 0, -12); bb:SetPoint("TOPLEFT", e, "TOPLEFT", PAD, -74) end
+			if mainEmpty then
+				e.more:ClearAllPoints(); e.more:SetPoint("TOP", e.watch, "BOTTOM", 0, -6)
+				e.moreMenu:ClearAllPoints(); e.moreMenu:SetPoint("TOP", e.more, "BOTTOM", 0, -4)
+				if wantedOn then e.wanted:ClearAllPoints(); e.wanted:SetPoint("TOP", moreOpen and e.moreMenu or e.more, "BOTTOM", 0, -12) end
 			end
-			e.why:ClearAllPoints()
-			e.why:SetPoint("TOP", (ubounty and e.bountyGo) or (wp and e.watch) or (seenBlockOn and e.seenBlock) or e.sub, "BOTTOM", 0, (ubounty and 0) or (wp and -8) or (seenBlockOn and -4) or -14)
-			if wp then
-				local on = isWatching(wp)
-				e.watch:SetLabel(on and W.L["We'll tell you when one's online"] or W.L["Tell me"])
+			if watchPlace then
+				local on = isWatching(watchPlace)
+				e.watch:SetLabel(on and W.L["We'll tell you when one's online"] or W.L["Tell me when a driver opens"])
 				e.watch.icon:SetVertexColor(T.RGB(on and "glow" or "muted"))
 			end
 			if loginAt and not onNetwork() and now() - loginAt < JOIN_GRACE and not e.graceAt then
-				e.graceAt = true
-				W.After(JOIN_GRACE - (now() - loginAt) + 0.5, function() e.graceAt = nil UI.Refresh() end)
+				e.graceAt = true; W.After(JOIN_GRACE - (now() - loginAt) + 0.5, function() e.graceAt = nil UI.Refresh() end)
 			end
 			local subHours = nil
 			if ownEmpty then
@@ -1510,22 +1517,12 @@ local function buildHome(body)
 			elseif not onNetwork() and not (loginAt and now() - loginAt < JOIN_GRACE) then
 				e.sub:SetText(W.L["Can't reach the Wuber network. Leave a chat channel, then type /reload."])
 			elseif not f then
-				-- (round 9, Y2) when drivers are usually around, only from real times Wuber saw
-				-- (2.3.2, B5) only from several days of sightings, and said to be local time
-				local hours, last = usualHours(), nil
-				if not hours then last = lastSeenDriver() end
-				if hours then
-					subHours = hours
-					e.sub:SetText(W.Lf("Usually here %s", hours))
-				elseif last then
-					e.sub:SetText(W.Lf("Last driver seen %s. Drivers appear here as soon as they open.", last))
-				else
-					e.sub:SetText(W.Lf("Drivers show up here the moment they go online. Fares from %s.", money(N(W.MIN_PRICE) or 5000)))
-				end
-			else
-				e.sub:SetText(W.Lf("Drivers show up here the moment they go online. Fares from %s.", money(N(W.MIN_PRICE) or 5000)))
-
-			end
+				local hours = usualHours()
+				local last = (not hours) and lastSeenDriver() or nil
+				if hours then subHours = hours; e.sub:SetText(W.Lf("Usually here %s", hours))
+				elseif last then e.sub:SetText(W.Lf("Last driver seen %s. Drivers appear here as soon as they open.", last))
+				else e.sub:SetText(W.Lf("Drivers show up here the moment they go online. Fares from %s.", money(N(W.MIN_PRICE) or 5000))) end
+			else e.sub:SetText(W.Lf("Drivers show up here the moment they go online. Fares from %s.", money(N(W.MIN_PRICE) or 5000))) end
 			-- the quiet OpenMap line under "Why?": only when it fits without touching a gap (12 under the heading, 12
 			-- above the main button, no line on another); if not, the round icon gives way first (the title moves up), and
 			-- if there is still no room the line is not shown here.
@@ -1557,27 +1554,23 @@ local function buildHome(body)
 					local foot = 12 + T.MAIN.h + (T.MAIN.foot - 8)
 					return pinned and (y - foot) or y
 				end
+				local wantedPad = 0
 				local function need(top, hint)
 					if bplace then return bountyNeed() end
 					local y = top + titleH + (showSub and (4 + subH) or 0) + (seenBlockOn and (4 + seenH) or 0)
-					if ubounty then y = y + (seenBlockOn and 4 or 14) + 36 + 2 + 36
-					elseif wp then y = y + (seenBlockOn and 4 or ((plain and note:IsShown()) and 6 or 14)) + 36 + 8
-					else y = y + (seenBlockOn and 4 or 14) end
-					return y + 24 + (hint and (4 + mhH) or 0)
+					y = y + (seenBlockOn and 8 or 12) + T.MAIN.h + 6 + 24
+					if moreOpen then y = y + 4 + 94 end
+					if wantedOn then y = y + 12 + wantedPad + wantedH end
+					return y + (hint and (6 + mhH) or 0)
 				end
-				local room = avail - (T.MAIN.foot - 8) - T.MAIN.h - 12
-				-- (Group Finder) the card on top leaves the stack too little room (its lines can take 110 of the list's 238):
-				-- the card goes under the stack instead, at the end of the page, and the stack keeps the whole view, so
-				-- the bounty and Ping drivers stay where they always stand
+				local room = bplace and (avail - (T.MAIN.foot - 8) - T.MAIN.h - 12) or (avail - 8)
 				local belowGF = false
 				if s.gfPushed and need(plainTop) > room then
 					belowGF = true
-					-- (#317, run 5) your bounty's card stays on top: the stack still starts under it (only the Group
-					-- Finder card moves). It used to start at the list's top, under the card, on the folded window.
 					s.gfPushed = false
 					off = s.preGfUnder and ((N(s.preGfTop) or UI.LIST_PAD) - UI.LIST_PAD + 4) or 0
 					avail = clipH - off
-					room = avail - (T.MAIN.foot - 8) - T.MAIN.h - 12
+					room = bplace and (avail - (T.MAIN.foot - 8) - T.MAIN.h - 12) or (avail - 8)
 					plainTop = seenBlockOn and 6 or (s.preGfUnder and 15 or 19)
 					if plain and not bplace then e.title:ClearAllPoints() e.title:SetPoint("TOP", e, "TOP", 0, -plainTop) end
 				end
@@ -1599,18 +1592,22 @@ local function buildHome(body)
 					end
 				end
 				if not hint and not plain and not bplace and need(top) > room then dropDisc() end
+				if wantedOn and not bplace then
+					local wt = off + top + titleH + (showSub and (4 + subH) or 0) + (seenBlockOn and (4 + seenH) or 0) + (seenBlockOn and 8 or 12) + T.MAIN.h + 6 + 24 + (moreOpen and 98 or 0) + 12
+					if wt < clipH and wt + wantedH > clipH then
+						wantedPad = math.ceil(clipH - wt) + 2
+						e.wanted:ClearAllPoints(); e.wanted:SetPoint("TOP", moreOpen and e.moreMenu or e.more, "BOTTOM", 0, -(12 + wantedPad))
+					end
+				end
 				if hint then
-					e.mapHint:SetHeight(mhH)
-					e.mapHint:ClearAllPoints()
-					e.mapHint:SetPoint("TOP", e.why, "BOTTOM", 0, -4)
-					e.mapHint:Show()
+					e.mapHint:SetHeight(mhH); e.mapHint:ClearAllPoints()
+					e.mapHint:SetPoint("TOP", wantedOn and e.wanted or (moreOpen and e.moreMenu or e.more), "BOTTOM", 0, -6); e.mapHint:Show()
 				end
 				local over = math.ceil(need(top, hint) - room)
 				if over > 0 or belowGF then
 					over = math.max(over, 0)
 					local tail = belowGF and (8 + (N(s.gfBlockH) or 0)) or 0
 					e:ClearAllPoints()
-					-- (#317, run 5) under the card above it by anchors (the Group Finder card, moved below, is not above)
 					local under = s.emptyUnder
 					if belowGF then under = s.preGfUnder end
 					if under then
@@ -1628,6 +1625,7 @@ local function buildHome(body)
 					ui.scrollTarget = clamp(keepScroll or 0, 0, over + tail)
 				end
 			end
+			syncTellDock(s)
 			if subHours and showSub then
 				e.subTipTitle = W.Lf("Usually here %s", subHours)
 				e.subTipBody = W.Lf("You've mostly seen drivers around %s (local time). They appear here as soon as they open.", subHours)
@@ -1652,6 +1650,7 @@ local function buildHome(body)
 			-- stopped there and started here again on every refresh (each letter typed, and about once a second).
 			if not bplace and not plain and not own and not e.pulse.running and e.disc:IsShown() then e.pulse:Start() end
 		elseif s.empty:IsShown() then
+			s.empty.moreOpen = false
 			s.empty.pulse:Stop()
 			s.empty:Hide()
 		end
@@ -1876,7 +1875,10 @@ local function homeFrame(s, elapsed)
 		ui.scroll = y
 		s.content:ClearAllPoints()
 		s.content:SetPoint("TOPLEFT", s.clip, "TOPLEFT", 0, y)
-		if W.SCROLL_HOP_ON == true and UI.secure and UI.secure.scrollHop and type(UI.SyncSecure) == "function" and not (type(W.InCombat) == "function" and W.InCombat() == true) then
+		local tellChanged = syncTellDock(s)
+		if (tellChanged or (s.empty and s.empty.wanted and s.empty.wanted.tell and s.empty.wanted.tell:IsVisible() and not s.empty.wanted.tell.dockHold)
+			or (W.SCROLL_HOP_ON == true and UI.secure and UI.secure.scrollHop))
+			and type(UI.SyncSecure) == "function" and not (type(W.InCombat) == "function" and W.InCombat() == true) then
 			UI.SyncSecure()
 		end
 	end
