@@ -2310,16 +2310,20 @@ do
 					return "no shot stub (L.PhotoKit)"
 				end
 				shotStub(w.UI, "Drivers", function()
-					return {
+					local list = {
 						{ key = "bob", name = "Bob", service = "Bob", dest = "Orgrimmar", price = 5000, state = "open", team = 3 },
 						{ key = "vex", name = "Vex", service = "Vex", dest = "Booty Bay", price = 10000, state = "open", team = 3 },
 					}
+					if opts.usual then
+						list[#list + 1] = { key = "mia", name = "Mia", service = "Mia", dest = "Undercity", price = 5000, state = "open", team = 3 }
+					end
+					return list
 				end)
-				shotStub(w, "Usual", function() return nil end)
+				shotStub(w, "Usual", function() return opts.usual end)
 				if w.UI and w.UI.state then
-				shotStub(w.UI.state, "frontDoorTried", true)
-				w.UI.state.homeList = false; w.UI.state.wherePlace = nil; w.UI.state.filter = nil
-			end
+					shotStub(w.UI.state, "frontDoorTried", true)
+					w.UI.state.homeList = false; w.UI.state.wherePlace = nil; w.UI.state.filter = nil
+				end
 				w.UI.Show("home")
 				if w.UI.state and w.UI.state.splashing and w.UI.EndSplash then w.UI.EndSplash() end
 				refreshUI(w)
@@ -2341,6 +2345,14 @@ do
 		simple = true,
 		items = {
 			{ kind = "home", place = "Orgrimmar", count = 1, driver = { key = "bob", name = "Bob", service = "Bob", price = 5000 } },
+			{ kind = "next", place = "Booty Bay", driver = { key = "vex", name = "Vex", service = "Vex", price = 10000 } },
+			{ kind = "quests", place = "Tanaris", count = 4, driver = nil },
+		},
+	})
+	forYouScreen("home_folded_usual_foryou", "Folded Home with Your usual and 3 For you suggestions (2.6.3 05c)", {
+		usual = { dest = "Undercity", driverKey = "mia" },
+		items = {
+			{ kind = "handin", place = "Orgrimmar", count = 2, driver = { key = "bob", name = "Bob", service = "Bob", price = 5000 } },
 			{ kind = "next", place = "Booty Bay", driver = { key = "vex", name = "Vex", service = "Vex", price = 10000 } },
 			{ kind = "quests", place = "Tanaris", count = 4, driver = nil },
 		},

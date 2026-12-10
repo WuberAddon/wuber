@@ -985,4 +985,14 @@ return {
 		offline = "fake game does not define IsMacClient unless stubbed; Discovery treats nil/false as non-Mac",
 		build = nil,
 	},
+	{
+		name = "C_Map.GetUserWaypoint",
+		calls = 2,
+		first = "Wuber/Net/Heading.lua:414",
+		fake = "C_Map.GetUserWaypoint() returns client.userWaypoint ({ uiMapID, position = vector(x, y) }) or nil; returns secret fields when client.secrets.C_Map is set",
+		evidence = "docs",
+		source = "tests/surface/apisurface.lua S.ns.C_Map.GetUserWaypoint; Blizzard MapDocumentation.lua; Lab MAPPIN",
+		build = nil,
+		game = "mappin: put a pin on a zone map and verify C_Map.GetUserWaypoint returns uiMapID and position.x/y",
+	},
 }

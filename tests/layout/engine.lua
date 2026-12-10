@@ -301,7 +301,7 @@ function E.scan(c)
 										break
 									end
 								end
-								out.art[#out.art + 1] = { obj = obj, frame = s.parent, rect = ar, root = rootOf(obj, up), clip = clipOf(obj),
+								out.art[#out.art + 1] = { obj = obj, frame = s.parent, rect = ar, z = zOf(obj, order), root = rootOf(obj, up), clip = clipOf(obj),
 									path = tostring(s.texture) }
 							end
 							-- a frame filled by its own solid textures (one, or a 3-slice) is a box
@@ -604,11 +604,29 @@ function E.check(c, opts)
 		end
 	end
 	-- (plan 3.1) a text over a picture (E.ART): the art is an obstacle, whatever is drawn above (a text in the picture's own
-	-- frame, or a frame inside it, is the picture's: a flipbook host with a caption of its own is not this)
+	-- frame, or a frame inside it, is the picture's: a flipbook host with a caption of its own is not this). A picture hidden
+	-- whole under an opaque box above it (e.g. a driver row badge behind an open sheet) is not on screen.
+	local shownArt = {}
+	for _, a in ipairs(sc.art) do
+		local av = clipTo(a.rect, a.clip)
+		if av then
+			local hidden = false
+			if a.z then
+				for _, b in ipairs(boxes) do
+					if b.frame ~= a.frame and not isAncestor(b.frame, a.obj) and above(b.z, a.z) and inside(av, b.vis, 0)
+						and not (tipRoot and b.root == tipRoot) then
+						hidden = true
+						break
+					end
+				end
+			end
+			if not hidden then shownArt[#shownArt + 1] = { a = a, vis = av } end
+		end
+	end
 	for _, t in ipairs(shown) do
-		for _, a in ipairs(sc.art) do
-			local av = clipTo(a.rect, a.clip)
-			if av and a.root == t.root and not (a.frame and isAncestor(a.frame, t.obj)) then
+		for _, item in ipairs(shownArt) do
+			local a, av = item.a, item.vis
+			if a.root == t.root and not (a.frame and isAncestor(a.frame, t.obj)) then
 				local w, h = inter(t.vis, av)
 				if w > K.UNDER and h > K.UNDER then
 					local file = a.path:match("([^/\\]+)$") or a.path

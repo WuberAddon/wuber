@@ -11,6 +11,7 @@ local META = {
 		{ id = "Free only <Button> @ListBar.lua", file = "ListBar.lua", screen = "home_list" },
 		{ id = "3 busy drivers hidden \194\183 Show <Button> @ListBar.lua", file = "ListBar.lua", screen = "home_list" },
 		{ id = "1 busy driver hidden \194\183 Show <Button> @ListBar.lua", file = "ListBar.lua", screen = "home_list" },
+		{ id = "Ratchet (2) <Button> @ListBar.lua", file = "ListBar.lua", screen = "home_list" },
 		{ id = "Orgrimmar (3) <Button> @ListBar.lua", file = "ListBar.lua", screen = "home_list_recent" },
 		{ id = "Whisper <Button> @HeardRows.lua", file = "HeardRows.lua", screen = "home_heard" },
 		{ id = "(no label) Secure.lua <Button> @Secure.lua", file = "Secure.lua", name = "WuberHeardButton", screen = "home_heard" },
@@ -222,6 +223,28 @@ test("probes2 b20 ListBar: Free only with only a busy driver shows 1 busy driver
 	c:clickOn(showBtn)
 	w:advance(0.6)
 	eq(rowOrder(W), "busy solo", "busy driver restored on Show click")
+	eq(#w.errors, ctx.errors0, "no Lua errors")
+end)
+
+test("probes2 b20 ListBar: recent place chip on filtered home_list toggles watch for Ratchet", function()
+	local ctx = Lib.newWorld()
+	local w, c, W = ctx.w, ctx.c, ctx.W
+	injectBeacon(w, "Open One", { dest = "Ratchet", price = 5000, state = "open" })
+	injectBeacon(w, "Busy One", { dest = "Ratchet", price = 5100, state = "busy", queue = 2 })
+
+	local s = openRiderHome(ctx)
+	W.Mod("UI.Rider.ListBar").SetFreeOnly(true)
+	W.UI.Refresh(true)
+	w:advance(0.4)
+	local chip = s.listFoot and s.listFoot.places and s.listFoot.places[1]
+	ok(chip ~= nil and chip.place == "Ratchet", "Ratchet (2) recent place chip shown under filtered list")
+	c:scrollIntoView(chip)
+	w:advance(0.3)
+	assertTopmost(c, chip, "Ratchet (2) recent place chip")
+	eq(W.UI.IsWatching("Ratchet"), false, "not watching Ratchet before click")
+	c:clickOn(chip)
+	w:advance(0.5)
+	eq(W.UI.IsWatching("Ratchet"), true, "clicking Ratchet (2) chip enabled watch for Ratchet")
 	eq(#w.errors, ctx.errors0, "no Lua errors")
 end)
 
