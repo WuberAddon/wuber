@@ -198,12 +198,17 @@ test("hotfix 01: W.net.results counts send results including throttle 3, error, 
 	end
 	ok(w3Sent, "throttled message was still sent later")
 
-	-- Extra chat type gets its own row on first use; pcall error counts under "error"
-	r.env.C_ChatInfo.SendAddonMessage = function() error("boom") end
+	-- Extra chat type gets its own row on first use; false return counts under "false", pcall error counts under "error"
+	r.env.C_ChatInfo.SendAddonMessage = function() return false end
 	local TM = r.W.Mod("Net.Transport")
-	eq(TM.enqueue("GUILD", nil, "Q", "Q~1~0", nil), true, "guild message queued")
+	eq(TM.enqueue("GUILD", nil, "Q", "Q~1~0", nil), true, "guild false-return message queued")
 	w:advance(1)
 	ok(type(r.W.net.results.GUILD) == "table", "unlisted chat type gets its own row")
+	eq(r.W.net.results.GUILD["false"], 1, "false return counted under 'false'")
+
+	r.env.C_ChatInfo.SendAddonMessage = function() error("boom") end
+	eq(TM.enqueue("GUILD", nil, "Q", "Q~1~0", nil), true, "guild error message queued")
+	w:advance(1)
 	eq(r.W.net.results.GUILD["error"], 1, "pcall error counted under 'error'")
 	r.env.C_ChatInfo.SendAddonMessage = realSend
 	T.clean(w)

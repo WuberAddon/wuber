@@ -103,7 +103,8 @@ local function transmitRoute(item)
 		return true
 	end
 	local n = table.maxn(out)
-	local res = n >= 2 and plain(out[n]) or nil
+	local res = nil -- (false is a valid return, so no "and/or")
+	if n >= 2 then res = plain(out[n]) end
 	if res == CHAT_LOCKED then
 		holdUntil = now() + 2 -- locked: keep it, count nothing, try again when the lock ends
 		return false
@@ -191,7 +192,8 @@ local function transmit(item)
 	-- the result is the last value returned (its place moved between client versions;
 	-- older clients return a boolean, newer a number: 0 is success)
 	local n = table.maxn(out)
-	local res = n >= 2 and plain(out[n]) or nil
+	local res = nil -- (false is a valid return, so no "and/or")
+	if n >= 2 then res = plain(out[n]) end
 	local rkey = tostring(res)
 	row[rkey] = (row[rkey] or 0) + 1
 	-- (a plain false counts as sent: this client's answers can't be trusted, see Theme's
