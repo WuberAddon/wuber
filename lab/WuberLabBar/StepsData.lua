@@ -36,6 +36,7 @@ WuberLabBarSteps = {
 		-- [04e]
 		-- [04f]
 		-- [04g]
+		{ k = "s", n = 50, t = "Only with Shortest Path Forever: Shift-click a far town Wuber lists, in another zone, on the world map so a journey starts. Open Wuber Ride: the For you row offers that town as Next stop (after 05a). Cancel the journey: the chip goes within ten seconds." },
 		-- [04h]
 		{ k = "s", n = 56, t = "Only with RestedXP Guides running a guide whose step is in a city or town Wuber lists, in another zone and far away: open Wuber Ride: the For you row offers that place as Next stop (after 05a). On a 'fly to' step: no Next stop. Without RestedXP, skip this step." },
 		-- [04i]
