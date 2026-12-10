@@ -32,6 +32,7 @@ WuberLabBarSteps = {
 		-- [04c]
 		{ k = "s", n = 47, t = "Only with Polestar running a guide step in a city or town Wuber lists, in another zone and far away: /reload, open Wuber Ride: the For you row offers that place as Next stop (after 05a). On a step in the zone you are in: no Next stop." },
 		-- [04d]
+		{ k = "s", n = 48, t = "Only with TomTom and Questie: Ctrl-click a Questie quest pin in a town Wuber lists, in another zone and far away, so TomTom's arrow points there. Open Wuber Ride: the For you row offers that town as Next stop (after 05a). Remove the waypoint: the chip goes within ten seconds." },
 		-- [04e]
 		-- [04f]
 		-- [04g]
@@ -109,6 +110,7 @@ WuberLabBarSteps = {
 		-- [17e]
 		{ k = "s", n = 68, t = "On the Warlock open Settings, Driving: Remove riders after the thanks shows At once, When full and Off, with When full picked. Pick At once. Summon one rider with room left in the group, take the payment and click the big button to thank them: the same click takes them out of the group. Set it back to When full." },
 		-- [17f]
+		{ k = "s", n = 67, t = "Shift-click a row on your driver list: a small box opens with the name selected. Press Ctrl+C, click into the chat line and press Ctrl+V: the name is there. Press Esc: the box closes and Wuber stays open. Do it once in a fight: no message about a blocked action." },
 		-- [17g]
 		-- [17h]
 		{ k = "h", t = "End" },
