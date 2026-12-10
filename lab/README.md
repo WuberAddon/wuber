@@ -31,6 +31,7 @@ Turn the login switch off with `/run WuberLabDB.recAuto = false` (back on: `= ni
 **Game facts** on the Lab bar (after Auto check), or `/lab facts`: passive checks answer by themselves at login and on their events, one press runs
 the instant ones and prints what is known, and a small panel has the checks that need your moment. New file `GameFacts.lua`: restart the game once.
 Everything is in **GAME-FACTS.md**; the answers are in `WuberLabDB.facts` and `tools\labreport.cmd` prints **== Game facts**.
+`NetWatch.lua` adds the passive `NETWATCH` row (logging `chan`, `net`, `push`, and `nf` lines) and the **Channel probe** button for testing a second channel between two accounts.
 Offline test: `lua5.1 test/gamefacts_test.lua`.
 
 ## Auto check: the game looks over Wuber's screens itself
