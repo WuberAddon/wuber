@@ -15,10 +15,6 @@ local PROBES = {
 		get = function(W) return W.db.showDriverNotes ~= false end },
 	{ key = "heardSellers", sec = "riding", adv = false, kind = "toggle",
 		get = function(W) return W.db.heardSellers == true end },
-	{ key = "groupShare", sec = "riding", adv = false, kind = "toggle",
-		get = function(W) return W.db.groupShare ~= false end },
-	{ key = "clickersBoard", sec = "riding", adv = false, kind = "toggle",
-		get = function(W) return W.db.clickersBoard ~= false end },
 	{ key = "eatsOff", sec = "riding", adv = false, kind = "toggle", -- (2.6.0) Wuber Eats: on/off, on by default
 		get = function(W) return W.db.eatsOff ~= true end },
 	{ key = "flightOffers", sec = "riding", adv = false, kind = "toggle",
@@ -38,6 +34,10 @@ local PROBES = {
 		skip = "action button: clears hidden drivers list; only active when drivers are hidden" },
 
 	-- Riding (Advanced)
+	{ key = "groupShare", sec = "riding", adv = true, kind = "toggle",
+		get = function(W) return W.db.groupShare ~= false end },
+	{ key = "clickersBoard", sec = "riding", adv = true, kind = "toggle",
+		get = function(W) return W.db.clickersBoard ~= false end },
 	{ key = "autoAccept", sec = "riding", adv = true, kind = "toggle",
 		get = function(W) return W.db.autoAccept ~= false end },
 	{ key = "autoLeave", sec = "riding", adv = true, kind = "toggle",
