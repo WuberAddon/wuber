@@ -237,12 +237,24 @@ test("net.heading.spf: missing API, version 3 rejected, versions 1 and 2 accepte
 	end
 end)
 
+local function reloadHeading(W, env)
+	local fn, err = loadfile("Wuber/Net/Heading.lua")
+	if not fn then error("reloadHeading: " .. tostring(err), 0) end
+	setfenv(fn, env)
+	local savedMod = W.Module
+	W.Module = function() return {} end
+	local okLoad, rerr = pcall(fn, "Wuber", W)
+	W.Module = savedMod
+	if not okLoad then error(rerr, 0) end
+end
+
 test("net.heading.spf: Journey throws and goal.x string switch reader off for session and unsubscribe", function()
 	-- Journey throws -> off for session + unsub called
 	do
 		local w = T.newWorld()
 		local r = T.rider(w)
 		T.settle(w)
+		reloadHeading(r.W, r.env)
 		setPlayerPos(r, 1413, 0.5, 0.5)
 		local shouldThrow = true
 		local st = installFakeSPF(r, {
@@ -275,6 +287,7 @@ test("net.heading.spf: Journey throws and goal.x string switch reader off for se
 		local w = T.newWorld()
 		local r = T.rider(w)
 		T.settle(w)
+		reloadHeading(r.W, r.env)
 		setPlayerPos(r, 1413, 0.5, 0.5)
 		local badGoal = true
 		local st = installFakeSPF(r, {
@@ -570,6 +583,7 @@ test("net.heading.spf: watch subscribes once after OnChange; filters guidance vs
 	local w = T.newWorld()
 	local r = T.rider(w)
 	T.settle(w)
+	reloadHeading(r.W, r.env)
 	setPlayerPos(r, 1413, 0.5, 0.5)
 
 	local st = installFakeSPF(r, {
