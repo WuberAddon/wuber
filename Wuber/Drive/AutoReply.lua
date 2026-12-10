@@ -481,6 +481,38 @@ local function canReply(sender, isPortal, justRequested, manual)
 	if not DR.on or not DR.Role or DR.Role() ~= "driver" then
 		return false, "not a driver"
 	end
+	local target, clean = replyTarget(sender)
+	if not target then
+		return false, "not a full name"
+	end
+	local key = W.Key(clean)
+	if not key then
+		return false, "not a full name"
+	end
+	if W.myKey and key == W.myKey then
+		return false, "yourself"
+	end
+	if (type(W.InGroupWith) == "function" and W.InGroupWith(key))
+		or (type(DR.units) == "table" and DR.units[key] ~= nil) then
+		return false, "in your group"
+	end
+	if type(W.drivers) == "table" and W.drivers[key] then
+		return false, "another driver"
+	end
+	local db = DR.db
+	if type(db) == "table" and type(db.blocklist) == "table" and db.blocklist[key] then
+		return false, "blocked"
+	end
+	if type(DR.NeverRider) == "function" and DR.NeverRider(key) then
+		return false, "never a rider"
+	end
+	if type(DR.ServeHold) == "function" and DR.ServeHold(key) then
+		return false, "not served again yet" -- the driver's own "don't serve again until" (Drive.Book)
+	end
+	local c = type(DR.customers) == "table" and DR.customers[key] or nil
+	if c and c.state ~= "lead" and c.state ~= "done" and not justRequested then
+		return false, "already a rider"
+	end
 	if not (DR.Selling and DR.Selling()) then
 		return false, "not open"
 	end
@@ -546,38 +578,6 @@ local function canReply(sender, isPortal, justRequested, manual)
 		if DR.FreeSeats() <= 0 then
 			return false, "group is full"
 		end
-	end
-	local target, clean = replyTarget(sender)
-	if not target then
-		return false, "not a full name"
-	end
-	local key = W.Key(clean)
-	if not key then
-		return false, "not a full name"
-	end
-	if W.myKey and key == W.myKey then
-		return false, "yourself"
-	end
-	if (type(W.InGroupWith) == "function" and W.InGroupWith(key))
-		or (type(DR.units) == "table" and DR.units[key] ~= nil) then
-		return false, "in your group"
-	end
-	if type(W.drivers) == "table" and W.drivers[key] then
-		return false, "another driver"
-	end
-	local db = DR.db
-	if type(db) == "table" and type(db.blocklist) == "table" and db.blocklist[key] then
-		return false, "blocked"
-	end
-	if type(DR.NeverRider) == "function" and DR.NeverRider(key) then
-		return false, "never a rider"
-	end
-	if type(DR.ServeHold) == "function" and DR.ServeHold(key) then
-		return false, "not served again yet" -- the driver's own "don't serve again until" (Drive.Book)
-	end
-	local c = type(DR.customers) == "table" and DR.customers[key] or nil
-	if c and c.state ~= "lead" and c.state ~= "done" and not justRequested then
-		return false, "already a rider"
 	end
 	local now = wallNow()
 	if alreadyReplied(key, now) then
@@ -859,16 +859,16 @@ function DR.CanManualReply(c)
 	if not line or #line > 255 then
 		return false, "reply too long"
 	end
-	return true, place
+	return true, place, isPortal
 end
 
 function DR.ManualReply(c)
-	local can, placeOrWhy = DR.CanManualReply(c)
+	local can, placeOrWhy, isPortal = DR.CanManualReply(c)
 	if not can then
 		return false, placeOrWhy
 	end
 	local place = placeOrWhy
-	local isPortal = (W.Str(c.portalAsk) ~= nil and W.Str(c.portalAsk) ~= "")
+	isPortal = isPortal == true
 	local target, clean = replyTarget(c.name)
 	if not target then
 		return false, "not a full name"
