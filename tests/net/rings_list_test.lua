@@ -333,8 +333,8 @@ test("rings list lighthouse: a rider asks for the list: my D, and up to 12 rows 
 	ask(w, c, rname(1), "", "l", "")
 	w:advance(6)
 	eq(dTo(w, c, rname(1)), 1, "my own D went to her, as today")
-	local ls = listsTo(w, c, rname(1))
-	ok(#ls >= 1 and #ls <= 2, "one or two lists (" .. #ls .. ")")
+	local ls = listsTo(w, c, rname(1), "f")
+	ok(#ls >= 1 and #ls <= 2, "one or two first lists (" .. #ls .. ")")
 	eq(ls[1].m.what, "f", "the first list is an f")
 	local names = rowNames(ls)
 	eq(#names, 12, "twelve rows of the fourteen")
@@ -346,7 +346,9 @@ test("rings list lighthouse: a rider asks for the list: my D, and up to 12 rows 
 		for _, r in ipairs(l.m.rows) do eq(r.mark, 1, "first-hand rows carry mark 1") end
 	end
 	eq(RL.subscribers(), 1, "she is a subscriber")
-	eq(RL.stats().rows, 12, "the stats count the rows")
+	local rest = rowNames(listsTo(w, c, rname(1), "c"))
+	eq(table.concat(rest, ","), dname(2) .. "," .. dname(1), "the two rows left follow as c messages in her turns")
+	eq(RL.stats().rows, 14, "the stats count the rows")
 	T.clean(w)
 end)
 
@@ -1024,18 +1026,18 @@ test("rings list lighthouse: a push the budget dropped is staged again after 30 
 	T.clean(w)
 end)
 
-test("rings list lighthouse: f3 of a list is the ring's place when the ring has one, and empty only for an everybody ring", function()
+test("rings list lighthouse: f3 of a list is the place of its rows, on an everybody ring and on a place ring", function()
 	local w = T.newWorld({ seed = 5 })
 	local c = lighthouse(w)
 	ring(w, c, 4)
 	ask(w, c, rname(1), "", "l", "")
 	ask(w, c, rname(2), SPOT, "l", "")
 	w:advance(8)
-	eq(listsTo(w, c, rname(1), "f")[1].m.place, "", "an everybody ring, no place asked: empty")
+	eq(listsTo(w, c, rname(1), "f")[1].m.place, SPOT, "an everybody ring, no place asked: the place of the rows")
 	eq(listsTo(w, c, rname(2), "f")[1].m.place, SPOT, "an everybody ring, a place asked: that place")
 	member(w, c, dname(2), 9000)
 	w:advance(5)
-	eq(listsTo(w, c, rname(1), "c")[1].m.place, "", "a push to the rider of all: empty")
+	eq(listsTo(w, c, rname(1), "c")[1].m.place, SPOT, "a push to the rider of all: the place of the row")
 	eq(listsTo(w, c, rname(2), "c")[1].m.place, SPOT, "a push to the rider of the place: that place")
 	T.clean(w)
 	local w2 = T.newWorld({ seed = 5 })
@@ -1168,5 +1170,180 @@ test("rings list pull: a malformed M is reported to the trust part as well as to
 	eq(#told, 1, "told once")
 	eq(told[1], c.W.Key(chk.to), "with the sender's key")
 	eq(RL.stats().malformed, 1, "and counted")
+	T.clean(w)
+end)
+
+---------------------------------------------------------------------------
+-- Lists say where their drivers go: one place per message (f3), grouped by place
+---------------------------------------------------------------------------
+
+local PLACES = { SPOT, "Orgrimmar", "Booty Bay", "Undercity" }
+
+-- drivers at several places: counts[p] of them at PLACES[p]; returns the names by place
+local function mixedRing(w, c, counts)
+	local i, byPlace = 0, {}
+	for p, n in ipairs(counts) do
+		byPlace[p] = {}
+		for _ = 1, n do
+			i = i + 1
+			member(w, c, dname(i), 6000 + i * 100, "open", PLACES[p])
+			byPlace[p][#byPlace[p] + 1] = dname(i)
+			w:advance(1)
+		end
+	end
+	return byPlace
+end
+
+local function destOf(c, name)
+	local d = c.W.drivers[c.W.Key(name)]
+	return d and d.dest
+end
+
+-- every row of every list in m sits at the place f3 names (the driver's own destination)
+local function rowsAtTheirPlace(c, lists)
+	for _, l in ipairs(lists) do
+		for _, r in ipairs(l.m.rows) do
+			if r.state ~= "g" then eq(destOf(c, r.name), l.m.place, r.name .. " is in a message of her own place") end
+		end
+	end
+end
+
+test("rings list places: a rider with no place picked gets two messages at once, each one place, and the rest follows in her turns", function()
+	local w = T.newWorld({ seed = 5 })
+	local c, RL = lighthouse(w)
+	local by = mixedRing(w, c, { 5, 4, 3, 2 })
+	w:advance(2)
+	local d = {}
+	for p = 1, 4 do d[p] = destOf(c, by[p][1]) end
+	ok(d[1] ~= d[2] and d[2] ~= d[3] and d[3] ~= d[4], "four different places: " .. table.concat(d, ","))
+	ask(w, c, rname(1), "", "l", "")
+	w:advance(4)
+	local f = listsTo(w, c, rname(1), "f")
+	eq(#f, 2, "two first messages at once")
+	eq(f[1].m.place, d[1], "the place with the most rows first") eq(#f[1].m.rows, 5, "its five rows")
+	eq(f[2].m.place, d[2], "then the next place") eq(#f[2].m.rows, 4, "its four rows")
+	rowsAtTheirPlace(c, f)
+	w:advance(30)
+	local c2 = listsTo(w, c, rname(1), "c")
+	eq(#c2, 2, "the other two places follow as c messages")
+	eq(c2[1].m.place, d[3], "the three first") eq(#c2[1].m.rows, 3, "three rows")
+	eq(c2[2].m.place, d[4], "then the two") eq(#c2[2].m.rows, 2, "two rows")
+	rowsAtTheirPlace(c, c2)
+	local seen, n = {}, 0
+	for _, name in ipairs(rowNames(listsTo(w, c, rname(1)))) do
+		if not seen[name] then seen[name] = true n = n + 1 end
+	end
+	eq(n, 14, "all fourteen drivers, each once")
+	for _, l in ipairs(listsTo(w, c, rname(1))) do ok(#l.text <= 250, "within 250 bytes") end
+	-- a place picked: that place only
+	ask(w, c, rname(2), PLACES[2], "l", "")
+	w:advance(6)
+	local g = listsTo(w, c, rname(2))
+	eq(#g, 1, "one message") eq(g[1].m.place, d[2], "of that place") eq(#g[1].m.rows, 4, "its four rows")
+	T.clean(w)
+end)
+
+test("rings list places: a change at place X goes to subscribers of X and of everything, with f3 = X, and to nobody else", function()
+	local w = T.newWorld({ seed = 5 })
+	local c, RL = lighthouse(w)
+	local by = mixedRing(w, c, { 4, 3, 3 })
+	w:advance(2)
+	ask(w, c, rname(1), "", "l", "")
+	ask(w, c, rname(2), PLACES[2], "l", "")
+	ask(w, c, rname(3), PLACES[3], "l", "")
+	w:advance(40)
+	local before = { #listsTo(w, c, rname(1), "c"), #listsTo(w, c, rname(2), "c"), #listsTo(w, c, rname(3), "c") }
+	local orgDest = destOf(c, by[2][1])
+	member(w, c, by[2][1], 9900, "open", PLACES[2])
+	w:advance(6)
+	local a1, a2, a3 = listsTo(w, c, rname(1), "c"), listsTo(w, c, rname(2), "c"), listsTo(w, c, rname(3), "c")
+	eq(#a1, before[1] + 1, "the rider of everything gets it") eq(a1[#a1].m.place, orgDest, "f3 is the place") eq(a1[#a1].m.rows[1].price, 9900, "the new price")
+	eq(#a2, before[2] + 1, "the rider of that place gets it") eq(a2[#a2].m.place, orgDest, "with f3")
+	eq(#a3, before[3], "the rider of another place does not")
+	-- a driver closes at place 3: g row, f3 = that place, to the rider of everything and of that place
+	local bbDest = destOf(c, by[3][1])
+	w:inject(by[3][1], "X~1", "WHISPER", c)
+	w:advance(6)
+	local b1, b3 = listsTo(w, c, rname(1), "c"), listsTo(w, c, rname(3), "c")
+	eq(b1[#b1].m.place, bbDest, "the g row goes with its place") eq(b1[#b1].m.rows[1].state, "g", "a g row")
+	eq(#b3, before[3] + 1, "the rider of that place gets it")
+	eq(#listsTo(w, c, rname(2), "c"), before[2] + 1, "and the rider of Orgrimmar not")
+	-- two places change at once: one place per message, both come
+	member(w, c, by[1][1], 9800, "open", PLACES[1])
+	member(w, c, by[2][2], 9700, "open", PLACES[2])
+	w:advance(10)
+	local e1 = listsTo(w, c, rname(1), "c")
+	local last2 = { e1[#e1], e1[#e1 - 1] }
+	ok(last2[1].m.place ~= last2[2].m.place, "one place per message")
+	eq(#last2[1].m.rows + #last2[2].m.rows, 2, "each change is told")
+	rowsAtTheirPlace(c, e1)
+	T.clean(w)
+end)
+
+test("rings list places: a second opinion and a driver's check across places: one place per message, the largest first", function()
+	local w = T.newWorld({ seed = 5 })
+	local c, RL = lighthouse(w)
+	local by = mixedRing(w, c, { 5, 4, 3, 2 })
+	w:advance(2)
+	local d = {}
+	for p = 1, 4 do d[p] = destOf(c, by[p][1]) end
+	ask(w, c, rname(1), "", "s", "zz")
+	w:advance(6)
+	local s = listsTo(w, c, rname(1), "s")
+	eq(#s, 2, "a second opinion with no place: two messages")
+	eq(s[1].m.place, d[1], "the largest place first") eq(#s[1].m.rows, 5, "its rows")
+	eq(s[2].m.place, d[2], "then the next") eq(#s[2].m.rows, 4, "its rows")
+	eq(table.concat(s[1].m.unknown, ","), "zz", "her unknown code goes in the first") eq(#s[2].m.unknown, 0, "and only there")
+	rowsAtTheirPlace(c, s)
+	-- a place asked: one message of that place
+	w:advance(60)
+	ask(w, c, rname(1), PLACES[3], "s", "")
+	w:advance(6)
+	local s2 = listsTo(w, c, rname(1), "s")
+	eq(#s2, 3, "one more message") eq(s2[3].m.place, d[3], "of the place asked") eq(#s2[3].m.rows, 3, "its rows")
+	-- the check: one message, the place with the most rows she lacks (she is at the last place)
+	local asker = by[4][2]
+	ask(w, c, asker, "", "d", "")
+	w:advance(6)
+	local k = listsTo(w, c, asker, "d")
+	eq(#k, 1, "one message") eq(k[1].m.place, d[1], "the place with the most rows she lacks") eq(#k[1].m.rows, 5, "its rows")
+	local have = RL.codesOf((function() local out = {} for _, r in ipairs(k[1].m.rows) do out[#out + 1] = r end return out end)())
+	ask(w, c, asker, "", "d", table.concat(have))
+	w:advance(6)
+	k = listsTo(w, c, asker, "d")
+	eq(#k, 2, "the next check brings the next message") eq(k[2].m.place, d[2], "the next place") eq(#k[2].m.rows, 4, "its rows")
+	rowsAtTheirPlace(c, k)
+	T.clean(w)
+end)
+
+test("rings list places: a driver with an empty destination, and a pulled row whose place is empty, go out with their own f3", function()
+	local w = T.newWorld({ seed = 5 })
+	local c, RL = lighthouse(w)
+	member(w, c, dname(1), 6100, "open", SPOT)
+	member(w, c, dname(2), 6200, "open", "")
+	w:advance(2)
+	local own = destOf(c, dname(2))
+	ask(w, c, rname(1), "", "l", "")
+	w:advance(5)
+	local f = listsTo(w, c, rname(1), "f")
+	local places = {}
+	for _, l in ipairs(f) do places[#places + 1] = l.m.place .. "=" .. #l.m.rows end
+	table.sort(places)
+	local want = { SPOT .. "=1", (own or "") .. "=1" }
+	table.sort(want)
+	eq(table.concat(places, ","), table.concat(want, ","), "each row's message carries its own destination")
+	rowsAtTheirPlace(c, f)
+	-- a pulled row whose f3 is empty: provisional with an empty place, a list message with an empty f3
+	local chk = untilCheck(w, c)
+	w:inject(chk.to, mText(c, "d", "", { mrow("Zed Peer", "open", 6500, 4, 1) }), "WHISPER", c)
+	w:advance(2)
+	eq(RL.provisional()[1].place, "", "an empty place")
+	ask(w, c, rname(2), "", "l", "")
+	w:advance(6)
+	local zed
+	for _, l in ipairs(listsTo(w, c, rname(2))) do
+		for _, r in ipairs(l.m.rows) do if r.name == "Zed Peer" then zed = l end end
+	end
+	ok(zed, "she is in a list") eq(zed.m.place, "", "with an empty f3") eq(#zed.m.rows, 1, "alone in her message")
 	T.clean(w)
 end)
