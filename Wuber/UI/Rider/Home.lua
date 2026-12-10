@@ -549,8 +549,8 @@ local function usualHours()
 		byHour[t.hour] = (byHour[t.hour] or 0) + 1
 		n = n + 1
 	end
-	for _, r in ipairs(type(d0.rides) == "table" and d0.rides or {}) do if type(r) == "table" then add(r.at) end end
-	for _, s in pairs(type(d0.seenDrivers) == "table" and d0.seenDrivers or {}) do if type(s) == "table" then add(s.at) end end
+	for _, r in ipairs(type(d0.rides) == "table" and d0.rides or {}) do if type(r) == "table" and W.SeenHere(r) then add(r.at) end end
+	for _, s in pairs(type(d0.seenDrivers) == "table" and d0.seenDrivers or {}) do if type(s) == "table" and W.SeenHere(s) then add(s.at) end end
 	if n < 5 or nDays < 3 then return nil end
 	local best, bestN = nil, 0
 	for h = 0, 23 do
@@ -587,7 +587,7 @@ end
 -- The place the rider usually goes (W.Usual: most rides), for the empty Home's watch and bounty.
 local function usualPlace()
 	if type(W.Usual) ~= "function" then return nil end
-	local u = call(W.Usual)
+	local u = call(W.Usual, true)
 	local dest = type(u) == "table" and S(u.dest) or nil
 	local p = dest and type(W.FindPlace) == "function" and call(W.FindPlace, dest) or nil
 	return type(p) == "table" and S(p.name) or dest

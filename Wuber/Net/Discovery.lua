@@ -145,7 +145,7 @@ function W.CommunitySeeds()
 	return out
 end
 
--- The saved contacts: W.db.peers[key] = { name, addr, at = time() }.
+-- The saved contacts: W.db.peers[key] = { name, addr, at = time(), ruleset (new entries; W.SeenHere) }.
 local function peerList()
 	local d0 = db()
 	if type(d0.peers) ~= "table" then d0.peers = {} end
@@ -176,7 +176,11 @@ end
 local function rememberPeer(key, name, addr)
 	local list, stamp = peerList(), clock()
 	local p = list[key]
-	if type(p) ~= "table" then p = {} end
+	if type(p) ~= "table" then
+		p = { ruleset = W.Ruleset() }
+	elseif p.ruleset then
+		p.ruleset = W.Ruleset() or p.ruleset -- heard here now; an old untagged entry stays untagged
+	end
 	p.name, p.addr, p.at = name, addr, stamp
 	list[key] = p
 	prunePeers(stamp)
@@ -356,7 +360,7 @@ function W.KnownDrivers()
 		end
 	end
 	for key, on in pairs(db().favs) do
-		local e = on and entry(key, true)
+		local e = on and W.FavHere(key) and entry(key, true)
 		if e then e.fav = true end
 	end
 	-- the Wuber community's members online: seeds across internal realms
@@ -377,7 +381,7 @@ function W.KnownDrivers()
 	local rides = db().rides
 	for i = #rides, 1, -1 do
 		local t = rides[i]
-		if type(t) == "table" then
+		if type(t) == "table" and W.SeenHere(t) then
 			local e = entry(t.driverKey or t.driver, true)
 			if e then e.trip = true end
 		end
@@ -389,7 +393,7 @@ function W.KnownDrivers()
 	end
 	for i = #rides, 1, -1 do
 		local t = rides[i]
-		if type(t) == "table" then named(entry(t.driverKey or t.driver), t.driver, nil) end
+		if type(t) == "table" and W.SeenHere(t) then named(entry(t.driverKey or t.driver), t.driver, nil) end
 	end
 	local function rank(e)
 		if e.founder then return 1 end
@@ -491,12 +495,12 @@ function W.KnownDrivers()
 	return out
 end
 
--- The contacts (Wuber users we whispered with), latest first: { key, name, addr, contact = true }.
+-- The contacts (Wuber users we whispered with) of this ruleset, latest first: { key, name, addr, contact = true }.
 function W.Contacts()
 	local out, me = {}, myKey()
 	prunePeers(clock())
 	for key, p in pairs(peerList()) do
-		if key ~= me and not W.CREATOR[key] then
+		if key ~= me and not W.CREATOR[key] and W.SeenHere(p) then
 			local name = goodName(p.name) or goodName(W.NameFromKey(key))
 			if name then out[#out + 1] = { key = key, name = name, addr = address(p.addr) or name, contact = true, at = p.at } end
 		end
@@ -671,7 +675,7 @@ local function gossipNames(except)
 		local stamp, old, have = num(call(time)) or 0, {}, {}
 		for _, e in ipairs(list) do have[e.key] = true end
 		for key, sd in pairs(seenList()) do
-			local at = type(sd) == "table" and num(sd.at)
+			local at = type(sd) == "table" and W.SeenHere(sd) and num(sd.at)
 			local name = at and goodName(sd.name)
 			if name and not have[key] and key ~= except and key ~= me and not sd.unlisted and not W.IsHidden(key)
 				and stamp - at >= 0 and stamp - at < 86400 then
@@ -762,10 +766,10 @@ end
 -- the latest seen first, the window moving on by 8 at every call.
 function W.DirectoryNames(except)
 	W.PruneDirectory()
-	local rs, me, all = W.Ruleset(), myKey(), {}
+	local me, all = myKey(), {}
 	for key, e in pairs(directory()) do
 		if type(e) == "table" and key ~= except and key ~= me and not W.IsHidden(key) and goodName(e.name)
-			and (not e.ruleset or not rs or e.ruleset == rs) then
+			and W.SeenHere(e) then
 			all[#all + 1] = { key = key, name = goodName(e.name), at = num(e.lastSeen) or 0 }
 		end
 	end

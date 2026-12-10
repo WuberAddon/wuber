@@ -136,7 +136,7 @@ local function placeKey(dest)
 end
 
 local function usualPlaceKey()
-	local u = type(W.Usual) == "function" and call(W.Usual) or nil
+	local u = type(W.Usual) == "function" and call(W.Usual, true) or nil
 	if type(u) == "table" then return placeKey(u.dest) end
 	return ""
 end

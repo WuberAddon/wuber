@@ -177,3 +177,145 @@ test("rp ruleset: usual hours of a driver on another ruleset are not used", func
 	eq(c.W.DriverUsuallyOn("pvp lock", c.env.time()), false, "other ruleset")
 	clean(w)
 end)
+
+---------------------------------------------------------------------------
+-- Gossip and "usually around": the two other readers of seenDrivers
+---------------------------------------------------------------------------
+local function rpRider()
+	local w = newWorld({ realm = RP_REALM })
+	local c = rider(w, "Rp Rider", { realm = RP_REALM })
+	w:advance(1)
+	return w, c
+end
+
+local function joined(list) return table.concat(list, ",") end
+
+test("rp ruleset: gossip never passes on a saved driver from another ruleset", function()
+	local w, c = rpRider()
+	seed(c)
+	local names = joined(c.W.Mod("Net.Discovery").gossipNames(nil))
+	ok(names:find("Rp Lock", 1, true), "this ruleset's driver is passed on (" .. names .. ")")
+	ok(names:find("Old Lock", 1, true), "an old untagged one is passed on (" .. names .. ")")
+	ok(not names:find("Pvp", 1, true), "no PvP driver in the names (" .. names .. ")")
+	clean(w)
+end)
+
+test("rp ruleset: a directory name with a ruleset is not passed on while ours is unknown", function()
+	local w = newWorld({ realm = false })
+	local c = rider(w, "Rp Rider", { realm = false })
+	w:advance(1)
+	eq(c.W.Ruleset(), nil, "ruleset unknown")
+	c.W.db.directory = {
+		["pvp lock"] = { name = "Pvp Lock", lastSeen = c.env.time(), ruleset = "EU-PvP" },
+		["old lock"] = { name = "Old Lock", lastSeen = c.env.time() - 60 },
+	}
+	eq(joined(c.W.DirectoryNames("x y")), "Old Lock", "untagged only")
+	clean(w)
+end)
+
+-- six sightings at one hour on six days
+local function sixDays(c, ruleset)
+	local list = {}
+	for i = 1, 6 do list[i] = { name = "Lock " .. i, at = c.env.time() - i * 86400, ruleset = ruleset } end
+	return list
+end
+
+test("rp ruleset: usually-around hours count only this ruleset's sightings", function()
+	local w, c = rpRider()
+	local hours = c.W.Mod("UI.Rider.Home").usualHours
+	c.W.db.rides = {}
+	c.W.db.seenDrivers = sixDays(c, "EU-PvP")
+	eq(hours(), nil, "sightings on PvP say nothing about this realm")
+	c.W.db.seenDrivers = sixDays(c, "EU-RP")
+	ok(hours() ~= nil, "this ruleset's sightings count")
+	c.W.db.seenDrivers = sixDays(c, nil)
+	ok(hours() ~= nil, "old untagged sightings count")
+	c.W.db.seenDrivers = {}
+	c.W.db.rides = sixDays(c, "EU-PvP")
+	eq(hours(), nil, "trips on PvP say nothing either")
+	c.W.db.rides = sixDays(c, "EU-RP")
+	ok(hours() ~= nil, "this ruleset's trips count")
+	clean(w)
+end)
+
+---------------------------------------------------------------------------
+-- Whisper contacts, favourites and trip history
+---------------------------------------------------------------------------
+local function contactKeys(c)
+	local out = {}
+	for _, e in ipairs(c.W.Contacts()) do out[e.key] = true end
+	return out
+end
+
+test("rp ruleset: a new contact is saved with the ruleset; an old untagged one stays untagged", function()
+	local w, c = rpRider()
+	local remember = c.W.Mod("Net.Discovery").rememberPeer
+	remember("new pal", "New Pal", "New Pal")
+	eq(c.W.db.peers["new pal"].ruleset, "EU-RP", "tagged")
+	c.W.db.peers["old pal"] = { name = "Old Pal", addr = "Old Pal", at = c.env.time() - 60 }
+	remember("old pal", "Old Pal", "Old Pal")
+	eq(c.W.db.peers["old pal"].ruleset, nil, "an old entry is not tagged")
+	clean(w)
+end)
+
+test("rp ruleset: a contact from another ruleset is not asked", function()
+	local w, c = rpRider()
+	local at = c.env.time() - 60
+	c.W.db.peers = {
+		["pvp pal"] = { name = "Pvp Pal", addr = "Pvp Pal", at = at, ruleset = "EU-PvP" },
+		["rp pal"] = { name = "Rp Pal", addr = "Rp Pal", at = at, ruleset = "EU-RP" },
+		["old pal"] = { name = "Old Pal", addr = "Old Pal", at = at },
+	}
+	local keys = contactKeys(c)
+	ok(keys["rp pal"] and keys["old pal"], "same ruleset and untagged are contacts")
+	ok(not keys["pvp pal"], "the PvP contact is not")
+	ok(c.W.db.peers["pvp pal"], "but it stays saved for the PvP character")
+	c.W.WhisperRound("full", true)
+	w:advance(10)
+	for _, m in ipairs(msgs(w, "Q", c.player.name, "WHISPER")) do
+		ok(m.target ~= "Pvp Pal", "no Q to the PvP contact")
+	end
+	clean(w)
+end)
+
+test("rp ruleset: a favourite made on another ruleset is not asked", function()
+	local w, c = rpRider()
+	eq(c.W.ToggleFav("Rp Fav"), true)
+	eq(c.W.db.favRuleset["rp fav"], "EU-RP", "a new favourite is tagged")
+	c.W.db.favs["pvp fav"], c.W.db.favRuleset["pvp fav"] = true, "EU-PvP"
+	c.W.db.favs["old fav"] = true
+	ok(knows(c, "rp fav"), "same ruleset: asked")
+	ok(knows(c, "old fav"), "old untagged favourite: asked")
+	ok(not knows(c, "pvp fav"), "other ruleset: not asked")
+	ok(c.W.IsFav("pvp fav"), "it is still a favourite")
+	c.W.ToggleFav("Rp Fav")
+	eq(c.W.db.favRuleset["rp fav"], nil, "the tag goes with the favourite")
+	clean(w)
+end)
+
+local function trip(c, driver, dest, ruleset)
+	return { at = c.env.time() - 3600, driver = driver, driverKey = driver:lower(), dest = dest, price = 5000, ruleset = ruleset }
+end
+
+test("rp ruleset: a new trip is saved with the ruleset", function()
+	local w, c = rpRider()
+	c.W.AddTrip({ at = c.env.time(), driver = "Rp Lock", driverKey = "rp lock", dest = "Ratchet", price = 5000 })
+	eq(c.W.db.rides[#c.W.db.rides].ruleset, "EU-RP")
+	clean(w)
+end)
+
+test("rp ruleset: drivers from trips on another ruleset are neither asked nor suggested, and the trips still count", function()
+	local w, c = rpRider()
+	c.W.AddTrip(trip(c, "Pvp Lock", "Undercity", "EU-PvP"))
+	c.W.AddTrip(trip(c, "Pvp Lock", "Undercity", "EU-PvP"))
+	c.W.AddTrip(trip(c, "Pvp Lock", "Undercity", "EU-PvP"))
+	ok(not knows(c, "pvp lock"), "not asked")
+	eq(c.W.Usual(), nil, "no usual driver from PvP trips")
+	eq(c.W.Usual(true).dest, "Undercity", "the usual place still counts every trip")
+	c.W.AddTrip(trip(c, "Rp Lock", "Ratchet", "EU-RP"))
+	eq(c.W.Usual().driverKey, "rp lock", "the usual driver is the one on this ruleset")
+	c.W.db.rides[#c.W.db.rides + 1] = trip(c, "Old Lock", "Gadgetzan")
+	ok(knows(c, "rp lock") and knows(c, "old lock"), "same ruleset and untagged trips: asked")
+	eq(c.W.Stats().rides, 4, "every added trip counts in the stats")
+	clean(w)
+end)
