@@ -248,7 +248,19 @@ local function buildMinimap()
 		local list = UI.Drivers()
 		local open = 0
 		for _, d in ipairs(list) do if d.state == "open" then open = open + 1 end end
-		lines[#lines + 1] = { W.Plural(open, "%d driver open now", "%d drivers open now"), "white" }
+		local seenLine = nil
+		if open == 0 then
+			local DL = W.DriverList
+			local seen = type(DL) == "table" and type(DL.SeenToday) == "function" and call(DL.SeenToday) or nil
+			if type(seen) == "table" and seen[1] and seen[1].place then
+				seenLine = W.Lf("No driver open. Seen earlier: %s.", W.PlaceLabel(seen[1].place))
+			end
+		end
+		if seenLine then
+			lines[#lines + 1] = { seenLine, "white" }
+		else
+			lines[#lines + 1] = { W.Plural(open, "%d driver open now", "%d drivers open now"), "white" }
+		end
 		local places = bestPlacesLine(list)
 		if places then lines[#lines + 1] = { places, "white" } end
 		local rv = rideView()

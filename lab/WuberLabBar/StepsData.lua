@@ -71,6 +71,7 @@ WuberLabBarSteps = {
 		{ k = "s", n = 92, t = "Needs your crew in a group. Start raid summons, then stop them, outside a dungeon and closed: one card offers to open for 15 minutes. Press it: the console counts down from 15." },
 		{ k = "h", t = "The empty Ride screen" },
 		-- [10a]
+		{ k = "s", n = 101, t = "Open Ride when no driver is open: the screen says so, lists places seen earlier with a bell each. Nothing looks bookable. The minimap hover names a place seen earlier." },
 		-- [10b]
 		{ k = "s", n = 104, t = "With no driver open, have a second account offer a summon in public chat: Ride lists it under 'Not Wuber drivers'." },
 		-- [10c]

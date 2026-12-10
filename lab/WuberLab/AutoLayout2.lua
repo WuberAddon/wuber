@@ -2357,6 +2357,48 @@ do
 end
 
 ---------------------------------------------------------------------------
+-- tests/layout/empty_ride_screens.lua: 2.6.3 step 10a (home_empty_seen0/1/3)
+---------------------------------------------------------------------------
+
+do
+	local HOURS = {}
+	for h = 0, 23 do
+		HOURS[h] = { drivers = (h >= 18 and h <= 22) and (h - 17) or 0, asks = 0, nobody = 0, empty = 0 }
+	end
+	local function seenScreen(id, title, rows, endedPlace)
+		screen({ id = id, side = "rider", unfold = true, title = title,
+			need = gate("SeenToday and the tour's home_empty", function(W)
+				return type(W.DriverList) == "table" and type(W.DriverList.SeenToday) == "function" and haveTour("home_empty")
+			end),
+			run = function(w, view)
+				local r = runOf("home_empty")(w, view)
+				if r ~= true then return r end
+				if shotStub(w.DriverList, "SeenToday", function() return rows end) == false then
+					return "no shot stub (L.PhotoKit)"
+				end
+				shotStub(w, "Usual", function() return nil end)
+				if w.HourLog then shotStub(w.HourLog, "Hours", function() return HOURS end) end
+				if endedPlace then
+					shotStub(w, "WatchEnded", function(p) return p == endedPlace end)
+				end
+				refreshUI(w)
+				return true
+			end,
+			wait = (timing("home_empty")), maxWait = select(2, timing("home_empty")),
+			ready = hookIf("home_empty", "ready"), post = hookIf("home_empty", "post"), afterShot = hookIf("home_empty", "afterShot") })
+	end
+	seenScreen("home_empty_seen0", "Rider home, nobody online: 0 places seen earlier today (2.6.3 10a)", {})
+	seenScreen("home_empty_seen1", "Rider home, nobody online: 1 place seen earlier today with Watch again (2.6.3 10a)", {
+		{ place = "Orgrimmar", count = 2, ago = 2400 },
+	}, "Orgrimmar")
+	seenScreen("home_empty_seen3", "Rider home, nobody online: 3 places seen earlier today and 24-hour strip (2.6.3 10a)", {
+		{ place = "Feathermoon Stronghold", count = 2, ago = 2400 },
+		{ place = "Orgrimmar", count = 3, ago = 3600 },
+		{ place = "Booty Bay", count = 1, ago = 7200 },
+	}, "Orgrimmar")
+end
+
+---------------------------------------------------------------------------
 -- pay_part: LAST of the rows on purpose
 ---------------------------------------------------------------------------
 

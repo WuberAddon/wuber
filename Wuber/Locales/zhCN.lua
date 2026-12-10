@@ -4148,6 +4148,13 @@ L["Note..."] = "备注..."
 -- L["A sound when a new chat request arrives."] = "A sound when a new chat request arrives."
 -- L["Plays again when that player asks again. Needs Driver sounds on All."] = "Plays again when that player asks again. Needs Driver sounds on All."
 
+-- [10a] TODO: translate
+-- L["Seen earlier today"] = "Seen earlier today"
+-- L["Watch again"] = "Watch again"
+-- L["No driver open. Seen earlier: %s."] = "No driver open. Seen earlier: %s."
+-- L["Drivers seen by hour"] = "Drivers seen by hour"
+-- L["Each bar is an hour of the day (local time) when drivers were seen recently."] = "Each bar is an hour of the day (local time) when drivers were seen recently."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " （那里还没有足够的人来点击传送门）。"
 -- L[" (where you stand)"] = " （你所站的位置）"
