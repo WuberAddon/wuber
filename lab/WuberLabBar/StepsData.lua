@@ -107,7 +107,7 @@ WuberLabBarSteps = {
 		-- [17d]
 		{ k = "s", n = 50, t = "Summon the second account and do not pay yet. From it whisper the Warlock: how much? The big button now offers the reminder; click it once: the second account gets your price line. Wait half a minute, type how much in party chat: the same, one click, one whisper. Nothing was whispered before you clicked." },
 		-- [17e]
-		{ k = "s", n = 51, t = "On the Warlock open Settings, Driving: Remove riders after the thanks shows At once, When full and Off, with When full picked. Pick At once. Summon one rider with room left in the group, take the payment and click the big button to thank them: the same click takes them out of the group. Set it back to When full." },
+		{ k = "s", n = 68, t = "On the Warlock open Settings, Driving: Remove riders after the thanks shows At once, When full and Off, with When full picked. Pick At once. Summon one rider with room left in the group, take the payment and click the big button to thank them: the same click takes them out of the group. Set it back to When full." },
 		-- [17f]
 		-- [17g]
 		-- [17h]
