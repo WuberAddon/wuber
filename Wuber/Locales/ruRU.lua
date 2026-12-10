@@ -3469,7 +3469,6 @@ L["\"Get Wuber\" goes with your next big-button click."] = "«Получить W
 L["Notes go to %s once it marks this window too"] = "Заметки уйдут в %s, как только он отметит и это окно"
 L["Notes no longer go to %s"] = "Заметки больше не уходят в %s"
 L["My own window"] = "Моё окно"
-L["Share customer notes with this window. Only mark your own characters."] = "Делиться заметками о клиентах с этим окном. Отмечайте только своих персонажей."
 L["my window"] = "моё окно"
 L["No changes to save"] = "Нет изменений для сохранения"
 L["Nothing to save: the note is empty"] = "Сохранять нечего: заметка пуста"
@@ -4186,6 +4185,8 @@ L["Note..."] = "Заметка..."
 -- L["Reply"] = "Reply"
 -- L["Whispers them Wuber's reply, once."] = "Whispers them Wuber's reply, once."
 
+-- L["heard by %s"] = "heard by %s"
+-- L["Share customer notes with this window and see the chat requests it hears. Only mark your own characters."] = "Share customer notes with this window and see the chat requests it hears. Only mark your own characters."
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (там пока недостаточно людей, чтобы кликнуть по порталу)."
 -- L[" (where you stand)"] = " (где вы стоите)"

@@ -3458,7 +3458,6 @@ L["\"Get Wuber\" goes with your next big-button click."] = "\"Consigue Wuber\" v
 L["Notes go to %s once it marks this window too"] = "Las notas van a %s cuando también marque esta ventana"
 L["Notes no longer go to %s"] = "Las notas ya no van a %s"
 L["My own window"] = "Mi propia ventana"
-L["Share customer notes with this window. Only mark your own characters."] = "Comparte las notas de clientes con esta ventana. Marca solo tus propios personajes."
 L["my window"] = "mi ventana"
 L["No changes to save"] = "No hay cambios que guardar"
 L["Nothing to save: the note is empty"] = "Nada que guardar: la nota está vacía"
@@ -4104,6 +4103,8 @@ L["Note..."] = "Nota..."
 -- L["Reply"] = "Reply"
 -- L["Whispers them Wuber's reply, once."] = "Whispers them Wuber's reply, once."
 
+-- L["heard by %s"] = "heard by %s"
+-- L["Share customer notes with this window and see the chat requests it hears. Only mark your own characters."] = "Share customer notes with this window and see the chat requests it hears. Only mark your own characters."
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (aún no hay suficiente gente allí para hacer clic en el portal)."
 -- L[" (where you stand)"] = " (donde estás)"

@@ -91,7 +91,8 @@ do
 				end
 			end
 			undo(restoreCustomers)
-			local c = dr.Lead("Dan Miller", "WTB summon to Orgrimmar", "public")
+			local c = dr.Lead("Dan Miller", "anyone doing summons today? need to get to Orgrimmar soon pls", "relay")
+			if c then c.heardVia = "mia"; c.heardKind = "i" end
 			if c and type(dr.ReplyNote) == "function" then dr.ReplyNote(c.name, true, nil, "auto") end
 			local c2 = dr.Lead("Eva Stone", "WTB summon to Orgrimmar", "public")
 			if c2 and type(dr.ReplyHeard) == "function" then

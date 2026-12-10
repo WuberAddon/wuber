@@ -3455,7 +3455,6 @@ L["\"Get Wuber\" goes with your next big-button click."] = "「取得 Wuber」�
 L["Notes go to %s once it marks this window too"] = "當 %s 也標記此視窗後，備註會傳給它"
 L["Notes no longer go to %s"] = "備註不再傳給 %s"
 L["My own window"] = "我自己的視窗"
-L["Share customer notes with this window. Only mark your own characters."] = "與此視窗共用顧客備註。只標記你自己的角色。"
 L["my window"] = "我的視窗"
 L["No changes to save"] = "沒有要儲存的更改"
 L["Nothing to save: the note is empty"] = "沒有可儲存的：備註是空的"
@@ -4101,6 +4100,8 @@ L["Note..."] = "備註..."
 -- L["Reply"] = "Reply"
 -- L["Whispers them Wuber's reply, once."] = "Whispers them Wuber's reply, once."
 
+-- L["heard by %s"] = "heard by %s"
+-- L["Share customer notes with this window and see the chat requests it hears. Only mark your own characters."] = "Share customer notes with this window and see the chat requests it hears. Only mark your own characters."
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " （那裡的人還不夠點擊傳送門）。"
 -- L[" (where you stand)"] = " （你所在位置）"
