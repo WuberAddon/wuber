@@ -277,13 +277,23 @@ function W.IsFav(key)
 	return key ~= nil and db().favs[key] == true
 end
 
+-- Whether a favourite may be asked on this character: its ruleset, saved beside it in W.db.favRuleset when it
+-- was made, passes W.SeenHere. Older favourites have none.
+function W.FavHere(key)
+	local tags = db().favRuleset
+	return W.SeenHere({ ruleset = type(tags) == "table" and tags[key] or nil })
+end
+
 -- Makes a driver a favourite or not (heart on cards and pins). Fires "SETTINGS" ("favs").
 -- Returns the new state.
 function W.ToggleFav(key)
 	key = W.Key(key)
 	if not key then return false end
 	local on = not W.IsFav(key)
-	db().favs[key] = on or nil
+	local d0 = db()
+	d0.favs[key] = on or nil
+	if type(d0.favRuleset) ~= "table" then d0.favRuleset = {} end
+	d0.favRuleset[key] = on and W.Ruleset() or nil
 	W.Fire("SETTINGS", "favs")
 	return on
 end
@@ -362,12 +372,13 @@ end
 
 -- The rider's most frequent trip (driver and destination; the latest wins a tie), or nil
 -- with no trips: { driverKey, driver (name), dest, count, online (the driver table when
--- that driver is listed and open now, else nil) }.
-function W.Usual()
+-- that driver is listed and open now, else nil) }. Only trips of this ruleset (W.SeenHere) can suggest a
+-- driver; anyRuleset counts every trip, for callers that want only the usual place.
+function W.Usual(anyRuleset)
 	local counts, best, bestN, bestAt = {}, nil, 0, 0
 	for i, t in ipairs(db().rides) do
 		local key = type(t) == "table" and (t.driverKey or W.Key(t.driver))
-		if key and t.dest and not t.unpaid then -- an ended-unpaid ride is no usual
+		if key and t.dest and not t.unpaid and (anyRuleset or W.SeenHere(t)) then -- an ended-unpaid ride is no usual
 			local id = key .. "|" .. W.PlaceKey(t.dest)
 			local c = counts[id] or { driverKey = key, driver = t.driver, dest = t.dest, count = 0 }
 			c.count = c.count + 1
