@@ -108,10 +108,16 @@ local function pairHash(a, b)
 	return h
 end
 
-local function eachRow(fn)
-	for _, d in pairs(W.drivers) do fn(d) end
+-- Every first-hand row, listed or kept aside, except a player whose whisper bounced and whom the rest of the addon
+-- leaves alone until fb.offlineUntil has passed: she is no candidate, so nothing is whispered to her meanwhile.
+local function eachRow(fn, t, fb)
+	local function visit(key, d)
+		local off = fb.offlineUntil[key]
+		if not (off and t < off) then fn(d) end
+	end
+	for key, d in pairs(W.drivers) do visit(key, d) end
 	for key, d in pairs(W.hiddenDrivers or {}) do
-		if not W.drivers[key] then fn(d) end
+		if not W.drivers[key] then visit(key, d) end
 	end
 end
 
@@ -145,7 +151,7 @@ local function compute(b)
 					olds[#olds + 1] = d
 				end
 			end
-		end)
+		end, t, B.fb)
 		local order = byOrder(me)
 		local members, place = updated, nil
 		if #updated >= K.RING_MAX then
@@ -191,10 +197,10 @@ local function compute(b)
 	return ring
 end
 
--- The ring as of now (made fresh at most once per clock reading; the tick makes it every second).
+-- The ring as the last tick left it. Asking never recomputes and never touches S.sent or S.lastAt (the API has no
+-- side effects: a call between my beacon going and the next tick must not lose the targets of my X).
 local function current()
 	if not W.RINGS_ON then return EMPTY end
-	if S.ringAt ~= base().now() then compute(W.BeaconFor and W.BeaconFor(nil) or nil) end
 	return S.ring or EMPTY
 end
 
@@ -245,14 +251,32 @@ Mod.qArgs = qArgs
 -- The upkeep
 ---------------------------------------------------------------------------
 
+-- The askers today's push of a change will tell: the latest NETK.PUSH_MAX who whispered me a Q within NETK.RIDER_KEEP
+-- (the check of a member is such a Q), but not a rider who has booked. Telling them again would be a second D outside the budget.
+local function askers(t)
+	local B = base()
+	local NETK, fb = B.NETK, B.fb
+	local list, set = {}, {}
+	for key, r in pairs(fb.riders) do
+		if t - r.at <= NETK.RIDER_KEEP and not (W.RiderBooked and W.RiderBooked(key)) then list[#list + 1] = r end
+	end
+	table.sort(list, function(a, b)
+		if a.at ~= b.at then return a.at > b.at end
+		return a.key < b.key
+	end)
+	for i = 1, math.min(#list, NETK.PUSH_MAX) do set[list[i].key] = true end
+	return set
+end
+
 -- One Q to the member longest without a word or a check, who has not been asked inside today's gap. True when it went.
 local function doCheck(t, ring)
 	local B, D = base(), W.Mod("Net.Discovery")
 	local NETK, fb = B.NETK, B.fb
+	if W.RideActive and W.RideActive() then return false end -- a rider with a ride under way sends no Q (as the ordinary round)
 	local best, bestTouch
 	for _, d in ipairs(ring.members) do
-		local q = fb.qAt[d.key]
-		if not q or t - q >= NETK.Q_GAP then
+		local q, off = fb.qAt[d.key], fb.offlineUntil[d.key]
+		if (not q or t - q >= NETK.Q_GAP) and not (off and t < off) then
 			-- turns: the member whose last word or last check is the oldest goes first, so one who never answers
 			-- cannot take every check (she is dropped by the silence window, not by being asked more)
 			local touch = math.max(d.heard or 0, q or 0)
@@ -271,8 +295,9 @@ end
 -- I closed: my X to everybody who holds my D.
 local function closeAll()
 	S.online = false
+	local covered = askers(base().now()) -- (a recent asker gets my X from today's push of the close)
 	for key, s in pairs(S.sent) do
-		if send("close", key, s.addr, "X", xArgs()) then S.stats.pushes = S.stats.pushes + 1 end
+		if not covered[key] and send("close", key, s.addr, "X", xArgs()) then S.stats.pushes = S.stats.pushes + 1 end
 	end
 	S.sent, S.checkAt = {}, nil
 	compute(nil)
@@ -294,10 +319,16 @@ local function step(b, signature, beaconArgs)
 	local sig = signature(b)
 	if t - S.roundAt >= base().NETK.BEACON_GAP then
 		local sent = false
+		local B, covered = base(), nil
 		for _, d in ipairs(ring.targets) do
 			local s = S.sent[d.key]
-			if not s or s.sig ~= sig then
-				if send("push", d.key, d.addr, "D", dArgs(d.key, beaconArgs)) then
+			local off = B.fb.offlineUntil[d.key]
+			if (not s or s.sig ~= sig) and not (off and t < off) then
+				covered = covered or askers(t)
+				if covered[d.key] then
+					-- she asked me lately: today's push of a change tells her (and her question was answered with my D)
+					S.sent[d.key] = { sig = sig, addr = d.addr }
+				elseif send("push", d.key, d.addr, "D", dArgs(d.key, beaconArgs)) then
 					S.sent[d.key] = { sig = sig, addr = d.addr }
 					S.stats.pushes = S.stats.pushes + 1
 				end
@@ -387,6 +418,9 @@ function Mod.names(except)
 		if key ~= except and key ~= me and not W.IsHidden(key) and D.goodName(name) then
 			list[#list + 1] = { key = key, name = D.goodName(name), at = at }
 		end
+	end
+	for key, e in pairs(B.fb.direct) do -- the list must not grow all session (the hook skips the prune in gossipNames)
+		if t - e.at > NETK.GOSSIP_FRESH then B.fb.direct[key] = nil end
 	end
 	local b = W.BeaconFor and W.BeaconFor(nil)
 	if b then

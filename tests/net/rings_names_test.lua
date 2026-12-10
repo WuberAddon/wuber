@@ -126,3 +126,17 @@ test("rings names: a name that came in a K is never put in a K, also after she a
 	eq(table.concat(k2 or {}, "|"), "Dra Test|Hear Say", "after her own D she is named like anybody heard first-hand (" .. table.concat(k2 or {}, "|") .. ")")
 	T.clean(w)
 end)
+
+test("rings names: with the switch on the list of drivers heard first-hand is still pruned (nothing grows all session)", function()
+	local w = T.newWorld({ seed = 3 })
+	local r = client(w, T.TESTCHAR, "rider", R.on)
+	T.settle(w)
+	local B = r.W.Mod("Net.Base")
+	B.fb.direct["old timer"] = { name = "Old Timer", at = B.now() - 5000 }
+	B.fb.direct["fresh one"] = { name = "Fresh One", at = B.now() - 10 }
+	local k = r.W.Mod("Net.Rings").names("nobody")
+	eq(B.fb.direct["old timer"], nil, "an entry older than the 30-minute window is dropped when the names are made")
+	ok(B.fb.direct["fresh one"], "a fresh one stays")
+	eq(table.concat(k, "|"), "Fresh One", "and is named")
+	T.clean(w)
+end)

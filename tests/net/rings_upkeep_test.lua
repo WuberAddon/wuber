@@ -441,8 +441,21 @@ test("rings upkeep: the first minute is asked for before the first push; a drive
 		while at[hi] - at[lo] >= 60 do lo = lo + 1 end
 		worst = math.max(worst, hi - lo + 1)
 	end
+	-- what the offers themselves prove, with the stand-in or the real budget: each member got one push offer per change, in order
+	local perKey = {}
+	for _, o in ipairs(a.offers) do
+		if o.at >= t0 and o.class == "push" then perKey[o.key] = (perKey[o.key] or 0) + 1 end
+	end
+	local nKeys = 0
+	for _, n in ipairs({}) do nKeys = nKeys + n end
+	for key, n in pairs(perKey) do
+		nKeys = nKeys + 1
+		eq(n, 4, key .. " was offered one push per change")
+	end
+	eq(nKeys, 40, "all 40 members were offered pushes")
+	for i = 2, #a.offers do ok(a.offers[i].seq > a.offers[i - 1].seq, "offers are numbered in the order they were made") end
 	if a.standIn then
-		ok(true, "the budget is not merged: a stand-in that paces one a second was used, the 30-a-minute limit is not proven here (worst minute " .. worst .. ")")
+		print("SKIPPED: the 30-a-minute limit (worst minute here " .. worst .. "): needs the real outbox budget, which is not merged; the stand-in only paces one a second")
 	else
 		ok(worst <= 30, "never more than 30 discovery whispers in a rolling minute (worst " .. worst .. ")")
 	end
@@ -540,4 +553,91 @@ test("rings upkeep: nothing printed, no Lua error and no new saved value: the ch
 		eq(on.chat[i], off.chat[i], "client " .. i .. ": the same chat lines as with the switch off (nothing printed by the build)")
 		eq(on.keys[i], off.keys[i], "client " .. i .. ": the same saved keys (top level of WuberDB) as with the switch off")
 	end
+end)
+
+---------------------------------------------------------------------------
+-- Review round: no double telling, an API without side effects, no bounce loop, the same guards for the check
+---------------------------------------------------------------------------
+
+test("rings upkeep: members who check me are in today's asker list and today's push tells them: a price change reaches each of them exactly once", function()
+	local w, cs = threeDrivers()
+	w:advance(120) -- the members have checked each other: all are recent askers (no noRiders here)
+	for _, n in ipairs({ BOB, ANA }) do
+		ok(cs[1].W.Mod("Net.Base").fb.riders[cs[1].W.Key(n)], n .. " is in Anita's asker list")
+	end
+	local at = w.time
+	cs[1].W.Char().price = 7000
+	w:advance(8)
+	for _, n in ipairs({ BOB, ANA }) do
+		local c = 0
+		for _, m in ipairs(sent(w, "D", ANITA, n)) do if m.at >= at then c = c + 1 end end
+		eq(c, 1, n .. " got exactly one D for the change")
+	end
+	for _, c in ipairs(cs) do eq(rings(c).stats().errors, 0, c.player.name .. ": no error inside the upkeep") end
+	T.clean(w)
+end)
+
+test("rings upkeep: asking the ring between my beacon going and the next tick changes nothing: every member I told still gets my X", function()
+	local w, a = lone()
+	local members = crowd(w, a, 1, 3)
+	w:advance(30)
+	for _, nm in ipairs(members) do eq(#sent(w, "D", ANITA, nm), 1, "told once: " .. nm) end
+	w:advance(0.3) -- between two ticks
+	a.W.SetDriving(false)
+	local ring = rings(a)
+	ring.members()
+	ring.size()
+	ring.place()
+	ring.isMember(a.W.Key(members[1]))
+	ring.firstHand(a.W.Key(members[1]))
+	ring.stats()
+	w:advance(10)
+	for _, nm in ipairs(members) do eq(#sent(w, "X", ANITA, nm), 1, "my X went to " .. nm) end
+	T.clean(w)
+end)
+
+test("rings upkeep: a hidden member who logs off bounces once, then nobody whispers her again for 3 minutes", function()
+	local w = T.newWorld({ seed = 7 })
+	local names = { ANITA, BOB, ANA }
+	local cs = {}
+	for i, n in ipairs(names) do
+		cs[i] = ringDriver(w, n)
+		know(cs[i], names)
+	end
+	T.settle(w)
+	allIn(w, cs)
+	w:advance(60)
+	cs[1].W.db.hidden = cs[1].W.db.hidden or {}
+	cs[1].W.db.hidden[cs[1].W.Key(ANA)] = true -- hidden after she was heard: her next D puts her aside
+	w:advance(60)
+	ok(cs[1].W.hiddenDrivers[cs[1].W.Key(ANA)], "Ana is kept aside in Anita's list")
+	w:logout(cs[3])
+	local at = w.time
+	w:advance(180)
+	local n = 0
+	for _, m in ipairs(w.addonLog) do
+		if m.from == ANITA and type(m.target) == "string" and m.target:lower() == ANA:lower() and m.at >= at then n = n + 1 end
+	end
+	ok(n >= 1, "something went to her and bounced (" .. n .. ")")
+	ok(n <= 1, "one bounce, then silence (" .. n .. " whispers to her in 3 minutes)")
+	eq(rings(cs[1]).stats().errors, 0, "no error inside the upkeep")
+	T.clean(w, { violations = true })
+end)
+
+test("rings upkeep: no check goes while a ride is under way (as the ordinary round)", function()
+	local w, a = lone()
+	crowd(w, a, 1, 3)
+	local t0 = w.time
+	a.W.ride = { id = "r1", state = "accepted", driverKey = "some driver", driver = "Some Driver", changed = t0, price = 5000, dest = "Ratchet" }
+	ok(a.W.RideActive(), "a ride is active")
+	w:advance(30) -- long enough for the first check (16 to 24 s)
+	local n = 0
+	for _, m in ipairs(sent(w, "Q", ANITA)) do if m.at >= t0 then n = n + 1 end end
+	eq(n, 0, "no Q while a ride is active")
+	a.W.ride = nil
+	w:advance(60)
+	n = 0
+	for _, m in ipairs(sent(w, "Q", ANITA)) do if m.at >= t0 then n = n + 1 end end
+	ok(n >= 1, "the checks go on afterwards")
+	T.clean(w)
 end)
