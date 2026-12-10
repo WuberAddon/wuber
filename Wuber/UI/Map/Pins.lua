@@ -234,6 +234,7 @@ local function Tooltip(pin)
 	local spec = look and type(Th.PIONEER) == "table" and Th.PIONEER[look] or nil
 	-- the theme's Pioneer colour, as the badge and the app's map panel (UI.Rider.HomeMap)
 	if spec then add(spec.tip, spec.colour) end
+	if type(W.IsVig) == "function" and W.IsVig(pin.key) == true then add(W.L["Very Important Geezer"], "amber") end
 	local badge = BadgeInfo(d.badge)
 	if badge then add(W.Lf("%s badge", badge.name), "glow") end
 	local rank = W.Num(pin.rank ~= nil and pin.rank or d.rank)
@@ -639,19 +640,20 @@ local function Plain(pin, file, size, colour)
 	return t
 end
 
--- the spinning crown over the creator's pin (W.FX.Crown, else a plain gold star)
-local function ShowCrown(pin, d)
+-- the spinning crown over the creator's or VIG's pin (W.FX.Crown, else a plain gold star)
+local function ShowCrown(pin, d, look)
 	local seed = Seed(d.key or d.name)
+	local ckey = (look or "") .. ":" .. tostring(seed)
 	pin.crowns = pin.crowns or {}
-	local c = pin.crowns[seed]
+	local c = pin.crowns[ckey]
 	if not c then
 		if W.FX and type(W.FX.Crown) == "function" then
-			local ok, f = pcall(W.FX.Crown, pin.deco, 22, seed)
+			local ok, f = pcall(W.FX.Crown, pin.deco, 22, seed, look)
 			if ok and type(f) == "table" then c = f end
 		end
 		if not c then c = Plain(pin, "star", 14, GOLD) end
 		if pin.level and not plainIcon[c] and c.SetFrameLevel then pcall(c.SetFrameLevel, c, pin.level + 4) end
-		pin.crowns[seed] = c
+		pin.crowns[ckey] = c
 	end
 	for k, other in pairs(pin.crowns) do
 		if other ~= c then pcall(other.Hide, other) end
@@ -673,14 +675,16 @@ end
 local function ShowBadge(pin, d)
 	local info = BadgeInfo(d.badge)
 	local want = info and info.id
+	local gold = not pin.creator and type(W.VigGold) == "function" and W.VigGold(d.key) == true
+	local bkey = want and (want .. (gold and "_gold" or "")) or nil
 	for id, b in pairs(pin.badges) do
-		if id ~= want then pcall(b.Hide, b) end
+		if id ~= bkey then pcall(b.Hide, b) end
 	end
 	if not want then return end
-	local b = pin.badges[want]
+	local b = pin.badges[bkey]
 	if not b then
 		if W.FX and type(W.FX.Badge) == "function" then
-			local ok, f = pcall(W.FX.Badge, pin.deco, want, 14)
+			local ok, f = pcall(W.FX.Badge, pin.deco, want, 14, gold)
 			if ok and type(f) == "table" then b = f end
 		end
 		if not b then
@@ -692,7 +696,7 @@ local function ShowBadge(pin, d)
 			b:SetSize(14, 14)
 		end
 		if pin.level and not plainIcon[b] and b.SetFrameLevel then pcall(b.SetFrameLevel, b, pin.level + 4) end
-		pin.badges[want] = b
+		pin.badges[bkey] = b
 	end
 	pcall(b.ClearAllPoints, b)
 	pcall(b.SetPoint, b, "CENTER", pin, "BOTTOMRIGHT", -2, 3)
@@ -740,6 +744,16 @@ local function Paint(pin, d, chosen, glow, creator)
 		if pin.portal then Desaturate(pin.glyph, state == "paused") end
 		pin.body:SetAlpha(state == "paused" and 0.65 or 1)
 	end
+	-- the VIG look: the same mark on a gold disc (Media/portal_gold: same size, same place, same turn)
+	local gold = pin.portal and not creator and type(W.VigGold) == "function" and W.VigGold(d.key) == true
+	if gold ~= (pin.goldMark == true) then
+		local ok, loaded = pcall(pin.glyph.SetTexture, pin.glyph, MEDIA .. (gold and "portal_gold" or "portal"))
+		if gold and not (ok and loaded ~= false) then
+			pcall(pin.glyph.SetTexture, pin.glyph, MEDIA .. "portal") -- the file is not there yet (no restart): the usual mark
+			gold = false
+		end
+		pin.goldMark = gold
+	end
 	-- only the creator's pin (and the chosen one) animate for ever; the rest glow still
 	if state == "open" and (creator or chosen) then StartPulse(pin) else StopPulse(pin) end
 	if pin.auraRing then
@@ -760,8 +774,12 @@ local function Paint(pin, d, chosen, glow, creator)
 	if creator then
 		StartCreator(pin)
 		ShowCrown(pin, d)
+	elseif type(W.VigGold) == "function" and W.VigGold(d.key) == true then
+		StopCreator(pin)
+		ShowCrown(pin, d, "gold")
 	else
 		StopCreator(pin)
+		HideCrown(pin)
 	end
 	ShowBadge(pin, d)
 	StartPortalSpin(pin)

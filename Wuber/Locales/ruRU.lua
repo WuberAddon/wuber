@@ -4238,6 +4238,11 @@ L["Note..."] = "Заметка..."
 -- L["A sound when a new chat request arrives."] = "A sound when a new chat request arrives."
 -- L["Plays again when that player asks again. Needs Driver sounds on All."] = "Plays again when that player asks again. Needs Driver sounds on All."
 
+-- [17h] TODO: translate
+-- L["VIG"] = "VIG"
+-- L["Very Important Geezer"] = "Very Important Geezer"
+-- L["You are now a Very Important Geezer."] = "You are now a Very Important Geezer."
+
 -- [10a] TODO: translate
 -- L["Seen earlier today"] = "Seen earlier today"
 -- L["Watch again"] = "Watch again"

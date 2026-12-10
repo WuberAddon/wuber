@@ -493,8 +493,8 @@ drawn	Search the Group Finder
 drawn	See all drivers
 drawn	See my week
 drawn	See what your game supports.
-drawn	Seen earlier today
 drawn	See what's new
+drawn	Seen earlier today
 drawn	Select all
 drawn	Sell summons
 drawn	Send "Get Wuber"
@@ -609,6 +609,8 @@ drawn	Unpaid Intern
 drawn	Up to 6 stacks (one trade)
 drawn	Usually %s
 drawn	Usually here %s
+drawn	VIG
+drawn	Very Important Geezer
 drawn	Waiting for %s to accept
 drawn	Waiting for %s to accept...
 drawn	Waiting for %s to come back online: driving goes on by itself.

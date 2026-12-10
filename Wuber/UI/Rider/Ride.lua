@@ -285,9 +285,10 @@ local function passTick(s, rv)
 	s.passWords = words
 end
 
--- the gold rune ring for a genuine founder's summon (W.FounderSummon; any doubt: violet)
+-- the gold rune ring for a founder's or VIG's summon (W.GoldSummon; any doubt: violet)
 local function founderLook(hero, rv)
-	local gold = rv and type(W.FounderSummon) == "function" and call(W.FounderSummon, rv.raw) == true or false
+	local fn = W.GoldSummon or W.FounderSummon
+	local gold = rv and type(fn) == "function" and call(fn, rv.raw) == true or false
 	if hero.gold == gold then return end
 	hero.gold = gold
 	if hero.runesSet then hero.runes:SetTexture(T.MEDIA .. (gold and "fx\\runes_gold" or "fx\\runes")) end
@@ -1039,13 +1040,22 @@ local function buildFound(body)
 		if not paying then fitHeader(s, rv) end
 		if s.map:IsVisible() then updateMap(s.map, UI.Drivers()) end
 		local creator = rv.driverKey and type(W.IsCreator) == "function" and call(W.IsCreator, rv.driverKey) == true
+		local vig = not creator and rv.driverKey and type(W.IsVig) == "function" and call(W.IsVig, rv.driverKey) == true
 		if creator then
 			if not card.crown then card.crown = T.Crown(card, 22, rv.driverKey) end
 			card.crown:ClearAllPoints()
 			card.crown:SetPoint("CENTER", card.avatar, "TOP", 0, 1)
 			card.crown:Show()
-		elseif card.crown then
-			card.crown:Hide()
+			if card.vigCrown then card.vigCrown:Hide() end
+		elseif vig then
+			if not card.vigCrown then card.vigCrown = T.Crown(card, 22, rv.driverKey, "gold") end
+			card.vigCrown:ClearAllPoints()
+			card.vigCrown:SetPoint("CENTER", card.avatar, "TOP", 0, 1)
+			card.vigCrown:Show()
+			if card.crown then card.crown:Hide() end
+		else
+			if card.crown then card.crown:Hide() end
+			if card.vigCrown then card.vigCrown:Hide() end
 		end
 		card.avatar:SetVertexColor(T.RGB(creator and "goldDeep" or "accent"))
 		card.price:SetText(money(rv.price))

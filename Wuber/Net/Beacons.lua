@@ -191,6 +191,8 @@ local function heardBeacon(addr, name, key, f, proto, via, viaComm)
 	if Mod.noteHeard then W.Safe("note", Mod.noteHeard, d, f) else d.note = nil end
 	-- 2.6.2: field 24 "1" = this driver is open with their crew on call (absent, an older driver: off)
 	d.onCall = f[24] == "1" or nil
+	-- 2.6.3: field 25 "1" = cosmetic VIG flag (absent: off)
+	if W.VigHeard then W.Safe("vig", W.VigHeard, key, f[25]) end
 	d.ruleset = W.RulesetOf(d.realm) or W.Ruleset()
 	if d.ver then
 		fb.direct[key] = { name = name, at = d.heard }
@@ -272,8 +274,11 @@ local lastPing, lastQHeard = -1000, -1000
 function CX.ping(t)
 	if t - comm.lastQ < CX.Q_GAP or t - comm.lastQHeard < NETK.PING_GAP then return false end
 	local emblemOff = W.EmblemFlag and W.EmblemFlag() -- 2.3.2: field 2 "0" (a hidden Pioneer emblem)
+	local vig = W.VigFlag and W.VigFlag() -- 2.6.3: field 3 "1" (cosmetic VIG flag)
 	local sent
-	if emblemOff then sent = CX.send("Q", "", emblemOff) else sent = CX.send("Q") end
+	if vig then sent = CX.send("Q", "", emblemOff or "", vig)
+	elseif emblemOff then sent = CX.send("Q", "", emblemOff)
+	else sent = CX.send("Q") end
 	if not sent then return false end
 	comm.lastQ = t
 	return true
@@ -291,7 +296,10 @@ local function channelPing()
 	lastPing = t
 	if not netRecent then
 		local emblemOff = W.EmblemFlag and W.EmblemFlag() -- 2.3.2: field 2 "0" (a hidden Pioneer emblem)
-		if emblemOff then W.SendChannel("Q", "", emblemOff) else W.SendChannel("Q") end
+		local vig = W.VigFlag and W.VigFlag() -- 2.6.3: field 3 "1" (cosmetic VIG flag)
+		if vig then W.SendChannel("Q", "", emblemOff or "", vig)
+		elseif emblemOff then W.SendChannel("Q", "", emblemOff)
+		else W.SendChannel("Q") end
 		fb.pingAt = t
 	end
 	if not commRecent then CX.ping(t) end
@@ -520,20 +528,19 @@ local function beaconArgs(b)
 	local note = Mod.noteWire and Mod.noteWire() or nil
 	if type(note) == "string" and note ~= "" then tail[7] = note end
 	if b.onCall then tail[8] = "1" end
+	if W.VigFlag and W.VigFlag() == "1" then tail[9] = "1" end
 	local last = 16
-	for i = 1, 8 do if tail[i] ~= nil then last = 16 + i end end
+	for i = 1, 9 do if tail[i] ~= nil then last = 16 + i end end
 	Mod.noteFull = nil
 	if tail[7] ~= nil then
 		-- the D with the note must fit in 250 bytes (AGENTS.md): else the note stays out of this beacon, every other field whole
 		local size = 1 + 1 + #tostring(W.PROTO)
 		for i = 1, 16 do size = size + 1 + #tostring(t[i] == nil and "" or t[i]) end
-		for i = 1, 6 do size = size + 1 + #tostring(tail[i] == nil and "" or tail[i]) end
-		size = size + 1 + #tail[7]
-		if tail[8] ~= nil then size = size + 1 + #tail[8] end
+		for i = 1, last - 16 do size = size + 1 + #tostring(tail[i] == nil and "" or tail[i]) end
 		if size > 250 then
 			tail[7], Mod.noteFull = nil, true
 			last = 16
-			for i = 1, 8 do if tail[i] ~= nil then last = 16 + i end end
+			for i = 1, 9 do if tail[i] ~= nil then last = 16 + i end end
 		end
 	end
 	for i = 17, last do
