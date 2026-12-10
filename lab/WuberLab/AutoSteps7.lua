@@ -1438,3 +1438,830 @@ watch("whelpfoot", "Help footer: the Messages lines you switch on", { "Messages 
 watch("wnews", "What's new 2.4: public chat buyers only if you switch that on", { "public chat buyers only if you switch that on" }, { "whatsnew_list" }, "text")
 watch("wtipbird", "Tip skip_the_bird: the card that says Summon ... Fly", { "the card that says" }, { "a_tip_skip_the_bird" }, "text")
 watch("wtipdrive", "Tip drive_setup: Set up driving", { "Set up driving" }, { "a_tip_drive_setup" }, "text")
+
+---------------------------------------------------------------------------
+-- 2.6.3 automated checks (moved from manual StepsData.lua into /lab auto)
+---------------------------------------------------------------------------
+-- Each check is strictly local (no network, no combat, no protected calls), puts WuberDB back
+-- cleanly, and states clearly in its report what it proved.
+
+do
+	local function visibleTexts(root)
+		local out, seen = {}, {}
+		local function walk(f, depth)
+			if type(f) ~= "table" or seen[f] or depth > 25 then return end
+			seen[f] = true
+			if callm(f, "IsShown") ~= true then return end
+			local regs = { callm(f, "GetRegions") }
+			for _, r in ipairs(regs) do
+				if type(r) == "table" and callm(r, "GetObjectType") == "FontString" and callm(r, "IsShown") == true then
+					local t = textOf(r)
+					if t and t ~= "" then out[#out + 1] = t end
+				end
+			end
+			local kids = { callm(f, "GetChildren") }
+			for _, c in ipairs(kids) do walk(c, depth + 1) end
+		end
+		walk(root, 0)
+		return out
+	end
+
+	local function hasText(list, needle)
+		for _, t in ipairs(list) do
+			if t:find(needle, 1, true) then return true end
+		end
+		return false
+	end
+
+	-- a_263_rider: 03d (Simple vs Advanced Confirm), 05a (For you dismiss), 10a (Empty Ride seen-earlier + minimap),
+	-- 10b (Empty Ride public-chat sellers), 10c (Empty Ride one button, More menu, Warlock block)
+	screen({ id = "a_263_rider", side = "rider",
+		title = "2.6.3 Rider checks: Simple Confirm, For you dismiss, empty Ride seen/heard/More",
+		run = function(W)
+			return runOf("confirm")(W)
+		end,
+		post = function(W)
+			local d = data()
+			d.r263 = {}
+			local r = d.r263
+			local UI = W.UI
+			-- 03d: Simple mode Confirm hides flight dial, Advanced mode shows it
+			guarded(r, "confirm03d", function()
+				local C = modOf(W, "UI.Rider.Confirm")
+				if not C then r.confirm03d = { none = true } return end
+				local oldAdv = W.db.advanced
+				local oldTS = W.TravelSaved
+				W.TravelSaved = function() return 1500, "same continent", true end
+				W.db.advanced = false
+				if fn(UI, "Show") then UI.Show("confirm", "mia runner") end
+				if fn(UI, "RefreshNow") then UI.RefreshNow() end
+				local s = type(C.side) == "table" and C.side.conf or nil
+				local simpleDial = s and s.dial and shown(s.dial) or false
+				local simpleTexts = s and s.frame and visibleTexts(s.frame) or {}
+				local simplePrice = hasText(simpleTexts, "50s") or hasText(simpleTexts, "1g") or hasText(simpleTexts, "Pay")
+				W.db.advanced = true
+				if fn(UI, "Show") then UI.Show("confirm", "mia runner") end
+				if fn(UI, "RefreshNow") then UI.RefreshNow() end
+				local advDial = s and s.dial and shown(s.dial) or false
+				W.TravelSaved = oldTS
+				W.db.advanced = oldAdv
+				if fn(UI, "RefreshNow") then UI.RefreshNow() end
+				r.confirm03d = { simpleDial = simpleDial, simplePrice = simplePrice, advDial = advDial }
+			end)
+			-- 05a: For you row dismiss (x) hides suggestion for today
+			guarded(r, "forYou05a", function()
+				local oldFY = W.ForYou
+				local ch = fn(W, "Char") and W.Char() or nil
+				local oldDis = ch and ch.forYouDismissed
+				local disCopy = {}
+				if type(oldDis) == "table" then for k, v in pairs(oldDis) do disCopy[k] = v end end
+				if ch then ch.forYouDismissed = {} end
+				W.ForYou = function()
+					return { { kind = "quest", place = "Orgrimmar", count = 3, driver = { name = "Mia Runner", key = "mia runner", price = 5000, state = "open", dest = "Orgrimmar" } } }
+				end
+				if fn(UI, "Show") then UI.Show("home") end
+				if fn(UI, "RefreshNow") then UI.RefreshNow() end
+				local hs = uiState(W) and uiState(W).screens and uiState(W).screens.home
+				local fy = hs and hs.forYou
+				local row1 = fy and fy.rows and fy.rows[1]
+				local beforeShown = row1 and shown(row1) or false
+				local clicked = false
+				if row1 and row1.close then
+					local oc = script(row1.close, "OnClick")
+					if oc then pcall(oc, row1.close, "LeftButton") clicked = true end
+				end
+				if fn(UI, "RefreshNow") then UI.RefreshNow() end
+				local afterShown = row1 and shown(row1) or false
+				local savedDis = ch and type(ch.forYouDismissed) == "table" and next(ch.forYouDismissed) ~= nil
+				W.ForYou = oldFY
+				if ch then ch.forYouDismissed = oldDis and disCopy or nil end
+				if fn(UI, "RefreshNow") then UI.RefreshNow() end
+				r.forYou05a = { before = beforeShown, clicked = clicked, after = afterShown, saved = savedDis }
+			end)
+			-- 10a / 10b / 10c: Empty Ride screen (seen-earlier + bells + minimap, Not Wuber drivers, 10c More menu)
+			guarded(r, "empty10", function()
+				local origDrivers = W.drivers
+				local origSeen = W.DriverList and W.DriverList.SeenToday
+				local origHeardList = type(W.Heard) == "table" and W.Heard.List
+				local origHeardOpt = W.db.heardSellers
+				local origAdv = W.db.advanced
+				W.drivers = {}
+				W.db.advanced = true
+				W.db.heardSellers = true
+				if type(W.Heard) == "table" then
+					W.Heard.List = function()
+						return { { name = "Bob Seller", key = "bob seller", dest = "Orgrimmar", place = "Orgrimmar", price = 5000, text = "WTS summon to Orgrimmar 50s", at = clock() } }
+					end
+				end
+				if W.DriverList and origSeen then
+					W.DriverList.SeenToday = function() return { { place = "Orgrimmar", count = 2, ago = 1800 } } end
+				end
+				if fn(UI, "Show") then UI.Show("home") end
+				if fn(UI, "RefreshNow") then UI.RefreshNow() end
+				local hs = uiState(W) and uiState(W).screens and uiState(W).screens.home
+				local texts = hs and hs.frame and visibleTexts(hs.frame) or {}
+				local hasSeen = hasText(texts, "Orgrimmar")
+				local sb = hs and hs.empty and hs.empty.seenBlock
+				local hasBell = sb and shown(sb) or false
+				local hasNotWuber = hasText(texts, "Not Wuber drivers") or hasText(texts, "Bob Seller")
+				-- 10a minimap hover check
+				local mmTip = false
+				local mmBtn = rawget(_G, "WuberMinimapButton")
+				if type(mmBtn) == "table" then
+					local oe = script(mmBtn, "OnEnter")
+					local ol = script(mmBtn, "OnLeave")
+					if oe then
+						pcall(oe, mmBtn)
+						local gt = rawget(_G, "GameTooltip")
+						local wt = rawget(_G, "WuberTip")
+						if gt and shown(gt) and hasText(visibleTexts(gt), "Orgrimmar") then mmTip = true end
+						if wt and shown(wt) and hasText(visibleTexts(wt), "Orgrimmar") then mmTip = true end
+						if ol then pcall(ol, mmBtn) end
+					end
+				end
+				-- 10c check: one main button ("Tell me when a driver opens"), More menu, and Warlock wanted block
+				local c10 = { present = false }
+				local em = hs and hs.empty
+				if em and em.more then
+					c10.present = true
+					c10.mainBtn = hasText(texts, "Tell me when a driver opens")
+					c10.warlock = em.wanted and shown(em.wanted) and hasText(visibleTexts(em.wanted), "Warlock") or false
+					local oc = script(em.more, "OnClick")
+					if oc then
+						pcall(oc, em.more, "LeftButton")
+						if fn(UI, "RefreshNow") then UI.RefreshNow() end
+						local menuTexts = em.moreMenu and shown(em.moreMenu) and visibleTexts(em.moreMenu) or {}
+						c10.bounty = hasText(menuTexts, "Pin a bounty")
+						c10.ping = hasText(menuTexts, "Ping drivers")
+						c10.why = hasText(menuTexts, "Why can't I see anyone?")
+						pcall(oc, em.more, "LeftButton")
+						if fn(UI, "RefreshNow") then UI.RefreshNow() end
+					end
+				end
+				W.drivers = origDrivers
+				if W.DriverList and origSeen then W.DriverList.SeenToday = origSeen end
+				if type(W.Heard) == "table" and origHeardList then W.Heard.List = origHeardList end
+				W.db.heardSellers = origHeardOpt
+				W.db.advanced = origAdv
+				if fn(UI, "RefreshNow") then UI.RefreshNow() end
+				r.empty10 = { hasSeen = hasSeen, hasBell = hasBell, hasNotWuber = hasNotWuber, mmTip = mmTip, c10 = c10 }
+			end)
+			-- 03b: Booking failover (2 drivers at same place -> d1 times out -> asks d2 -> late invite from d1 ignored)
+			guarded(r, "book03b", function()
+				if type(W.Booking) ~= "table" or not fn(W.Booking, "Start") or not fn(W.Booking, "State") then r.book03b = { none = true } return end
+				local origDrivers = W.drivers
+				local origRide = W.ride
+				local origDbRide = W.db.ride
+				local origAfter = W.After
+				local origAlready = W.AlreadyAt
+				local origIsBlocked = W.IsBlocked
+				local origInGroup = W.InGroup
+				local origCantSend = type(W.net) == "table" and W.net.cantSend
+				local sinkReq, sinkCancel = W.RequestRide, W.CancelRide
+				local realReq, realCancel = originalOf(W, "RequestRide"), originalOf(W, "CancelRide")
+				if type(realReq) == "function" then W.RequestRide = realReq end
+				if type(realCancel) == "function" then W.CancelRide = realCancel end
+				local stepCb = nil
+				W.After = function(secs, cb)
+					if secs == 20 and type(cb) == "function" then stepCb = cb return end
+					return origAfter(secs, cb)
+				end
+				W.AlreadyAt = function() return false end
+				W.InGroup = function() return false end
+				W.IsBlocked = function(what)
+					if what == "decline" then return true end
+					return type(origIsBlocked) == "function" and origIsBlocked(what) or false
+				end
+				if type(W.net) == "table" then W.net.cantSend = false end
+				W.ride = nil
+				local gt = (type(GetTime) == "function" and num(GetTime())) or clock()
+				local rs = fn(W, "Ruleset") and W.Ruleset() or nil
+				W.drivers = {
+					["anaone"] = { key = "anaone", name = "Anaone", addr = "Anaone", dest = "Orgrimmar", price = 5000, state = "open", team = 3, seen = gt, at = gt, ruleset = rs },
+					["beatwo"] = { key = "beatwo", name = "Beatwo", addr = "Beatwo", dest = "Orgrimmar", price = 6000, state = "open", team = 3, seen = gt, at = gt, ruleset = rs },
+				}
+				local r1 = W.Booking.Start("Orgrimmar", 10000)
+				local st1 = W.Booking.State()
+				local firstKey = st1 and st1.asking and st1.asking.key
+				if stepCb then pcall(stepCb) end
+				local st2 = W.Booking.State()
+				local secondKey = st2 and st2.asking and st2.asking.key
+				local rideKey2 = W.ride and W.ride.driverKey
+				-- Simulate late group invite from driver 1 via W.frame's real OnEvent handler
+				local lateFlag, keptDriver, noFrame = false, false, false
+				if firstKey and secondKey and firstKey ~= secondKey then
+					local tr = K.tour()
+					local onEv = (tr and type(tr.frameScript) == "function" and tr.frameScript)
+						or (type(W.frame) == "table" and script(W.frame, "OnEvent"))
+					if type(W.frame) == "table" and type(onEv) == "function" then
+						pcall(onEv, W.frame, "PARTY_INVITE_REQUEST", firstKey == "anaone" and "Anaone" or "Beatwo")
+						local st3 = W.Booking.State()
+						lateFlag = st3 and st3.lateInvite == true
+						keptDriver = (W.ride and W.ride.driverKey == secondKey) and (W.ride.inviter ~= firstKey)
+					else
+						noFrame = true
+					end
+				end
+				if fn(W.Booking, "Cancel") then pcall(W.Booking.Cancel) end
+				W.RequestRide, W.CancelRide = sinkReq, sinkCancel
+				W.After = origAfter
+				W.AlreadyAt = origAlready
+				W.IsBlocked = origIsBlocked
+				W.InGroup = origInGroup
+				if type(W.net) == "table" then W.net.cantSend = origCantSend end
+				W.drivers = origDrivers
+				W.ride = origRide
+				W.db.ride = origDbRide
+				r.book03b = { started = r1 ~= nil, firstKey = firstKey, secondKey = secondKey, rideKey2 = rideKey2, lateFlag = lateFlag, keptDriver = keptDriver, noFrame = noFrame }
+			end)
+			return true
+		end,
+		verify = function()
+			local r = data().r263
+			if not r then return "skip", "2.6.3 rider check did not set up" end
+			local out = {}
+			local c = r.confirm03d
+			if type(c) ~= "table" or c.none then
+				out[#out + 1] = result("03d Simple vs Advanced Confirm", "skip", "UI.Rider.Confirm not available", "263-03d")
+			elseif c.broke then
+				out[#out + 1] = result("03d Simple vs Advanced Confirm", "look", "check broke: " .. c.broke, "263-03d")
+			elseif not c.simpleDial and c.simplePrice and c.advDial then
+				out[#out + 1] = result("03d Simple vs Advanced Confirm", "pass", "proved Simple mode Confirm hides the flight dial (shows price) and Advanced mode shows the dial", "263-03d")
+			else
+				out[#out + 1] = result("03d Simple vs Advanced Confirm", "look", ("simpleDial=%s simplePrice=%q advDial=%s"):format(tostring(c.simpleDial), tostring(c.simplePrice), tostring(c.advDial)), "263-03d")
+			end
+			local fy = r.forYou05a
+			if type(fy) ~= "table" then
+				out[#out + 1] = result("05a For you dismiss", "skip", "For you row not available", "263-05a")
+			elseif fy.broke then
+				out[#out + 1] = result("05a For you dismiss", "look", "check broke: " .. fy.broke, "263-05a")
+			elseif fy.before and fy.clicked and not fy.after and fy.saved then
+				out[#out + 1] = result("05a For you dismiss", "pass", "proved clicking x on a For you suggestion hides it and records the dismissal for today", "263-05a")
+			else
+				out[#out + 1] = result("05a For you dismiss", "look", ("before=%s clicked=%s after=%s saved=%s"):format(tostring(fy.before), tostring(fy.clicked), tostring(fy.after), tostring(fy.saved)), "263-05a")
+			end
+			local e = r.empty10
+			if type(e) ~= "table" then
+				out[#out + 1] = result("10a/10b Empty Ride screen", "skip", "empty Ride check did not run", "263-10a")
+			elseif e.broke then
+				out[#out + 1] = result("10a/10b Empty Ride screen", "look", "check broke: " .. e.broke, "263-10a")
+			else
+				if e.hasSeen and e.hasBell and e.mmTip then
+					out[#out + 1] = result("10a Empty Ride seen-earlier & minimap", "pass", "proved empty Ride lists places seen earlier with a bell and minimap hover names the place seen earlier", "263-10a")
+				else
+					out[#out + 1] = result("10a Empty Ride seen-earlier & minimap", "look", ("hasSeen=%s hasBell=%s mmTip=%s"):format(tostring(e.hasSeen), tostring(e.hasBell), tostring(e.mmTip)), "263-10a")
+				end
+				if e.hasNotWuber then
+					out[#out + 1] = result("10b Empty Ride Not Wuber drivers", "pass", "proved empty Ride lists a public-chat summon seller under Not Wuber drivers", "263-10b")
+				else
+					out[#out + 1] = result("10b Empty Ride Not Wuber drivers", "look", "public-chat summon seller was not shown under Not Wuber drivers on empty Ride", "263-10b")
+				end
+				if e.c10 and e.c10.present then
+					if e.c10.mainBtn and e.c10.bounty and e.c10.ping and e.c10.why and e.c10.warlock then
+						out[#out + 1] = result("10c Empty Ride one button & More menu", "pass", "proved empty Ride shows Tell me when a driver opens, More menu (Pin a bounty, Ping drivers, Why can't I see anyone?), and the Warlock block", "263-10c")
+					else
+						out[#out + 1] = result("10c Empty Ride one button & More menu", "look", ("main=%s bounty=%s ping=%s why=%s warlock=%s"):format(
+							tostring(e.c10.mainBtn), tostring(e.c10.bounty), tostring(e.c10.ping), tostring(e.c10.why), tostring(e.c10.warlock)), "263-10c")
+					end
+				end
+			end
+			local b3 = r.book03b
+			if type(b3) ~= "table" or b3.none then
+				out[#out + 1] = result("03b Booking failover & late invite", "skip", "W.Booking not available", "263-03b")
+			elseif b3.broke then
+				out[#out + 1] = result("03b Booking failover & late invite", "look", "check broke: " .. b3.broke, "263-03b")
+			elseif b3.noFrame then
+				out[#out + 1] = result("03b Booking failover & late invite", "look", "W.frame or its OnEvent handler is missing", "263-03b")
+			elseif b3.started and b3.firstKey and b3.secondKey and b3.firstKey ~= b3.secondKey and b3.rideKey2 == b3.secondKey and b3.lateFlag and b3.keptDriver then
+				out[#out + 1] = result("03b Booking failover & late invite", "pass", "proved booking advances from timed-out driver 1 to driver 2 and rejects driver 1's late group invite (lateInvite=true)", "263-03b")
+			else
+				out[#out + 1] = result("03b Booking failover & late invite", "look", ("started=%s d1=%s d2=%s late=%s kept=%s"):format(tostring(b3.started), tostring(b3.firstKey), tostring(b3.secondKey), tostring(b3.lateFlag), tostring(b3.keptDriver)), "263-03b")
+			end
+			return out
+		end })
+
+	-- a_263_driver: 08a (quiet stay card), 08b (day streak), 08c (Earnings All time + best shift + Weekly gold),
+	-- 09a (15m clock pill), 09b (post-raid 15m offer card), 14d (Whisper back toggle sync & mini bounds)
+	screen({ id = "a_263_driver", side = "driver",
+		title = "2.6.3 Driver checks: quiet stay card, streak, Earnings/Weekly, 15m clock, raid card, Whisper back sync",
+		run = function(W)
+			return P.openConsole(W)
+		end,
+		post = function(W)
+			local d = data()
+			d.d263 = {}
+			local r = d.d263
+			local D, DR = W.Driver, W.Drive
+			if type(D) ~= "table" or type(DR) ~= "table" then r.none = true return true end
+			-- 08a: Quiet stay card after 10 quiet minutes
+			guarded(r, "stay08a", function()
+				if not fn(D, "StayLine") then r.stay08a = { none = true } return end
+				local origSorted = DR.Sorted
+				local origOpen = DR.IsOpen
+				local origPaused = DR.IsPaused
+				DR.Sorted = function() return {} end
+				DR.IsOpen = function() return true end
+				DR.IsPaused = function() return false end
+				D.StayLine(true) -- reset
+				local t0 = clock()
+				local before = D.StayLine(false, t0)
+				local after = D.StayLine(false, t0 + 601)
+				local origStay = D.StayLine
+				D.StayLine = function() return after end
+				if fn(D, "RefreshNow") then D.RefreshNow() end
+				local v = type(D.ui) == "table" and D.ui.console
+				local cardShown = v and v.stayCard and shown(v.stayCard) or false
+				local cardText = v and v.stayCard and v.stayCard.text and textOf(v.stayCard.text) or ""
+				D.StayLine = origStay
+				D.StayLine(true)
+				DR.Sorted, DR.IsOpen, DR.IsPaused = origSorted, origOpen, origPaused
+				if fn(D, "RefreshNow") then D.RefreshNow() end
+				r.stay08a = { before = before, after = after, cardShown = cardShown, cardText = cardText }
+			end)
+			-- 08b & 08c: Day streak on console + Earnings All time & best shift + Weekly card gold
+			guarded(r, "streak08bc", function()
+				local db = W.db.drive
+				if type(db) ~= "table" then r.streak08bc = { none = true } return end
+				local oldLog = db.log
+				local getSrv = rawget(_G, "GetServerTime")
+				local nowT = (type(getSrv) == "function" and num(getSrv())) or (type(time) == "function" and num(time())) or 1796800000
+				local today = math.floor(nowT) - 300
+				local yest = today - 86400
+				db.log = {
+					rides = {
+						yest .. ",10000,Orgrimmar,mia,,10000",
+						today .. ",15000,Orgrimmar,bob,,15000",
+					},
+					team = {},
+				}
+				local origOpen, origPaused = DR.IsOpen, DR.IsPaused
+				local origCard = D.ConsoleHasCard
+				DR.IsOpen = function() return true end
+				DR.IsPaused = function() return false end
+				D.ConsoleHasCard = function() return false end
+				if fn(D, "RefreshNow") then D.RefreshNow() end
+				local v = type(D.ui) == "table" and D.ui.console
+				local streakText = v and v.streakLine and shown(v.streakLine) and textOf(v.streakLine) or ""
+				-- 08c: Earnings screen All time & best shift
+				local allTime, bestShift = "", ""
+				if fn(W.UI, "ShowDrive") then
+					W.UI.ShowDrive("earnings")
+					local es = type(D.ui) == "table" and type(D.ui.subs) == "table" and D.ui.subs.earnings
+					if es then
+						allTime = es.allTime and shown(es.allTime) and textOf(es.allTime) or ""
+						bestShift = es.bestShift and shown(es.bestShift) and textOf(es.bestShift) or ""
+					end
+					W.UI.ShowDrive("console")
+				end
+				-- 08c: Weekly card gold
+				local weeklyGold = false
+				local Wk = modOf(W, "UI.Weekly")
+				if Wk and fn(Wk, "Show") and fn(Wk, "Hide") then
+					local shownW = Wk.Show("this", { week = { rides = 0, saved = 0, medals = {}, summons = 2, riders = 2, gold = 25000 } }, true)
+					local wf = rawget(_G, "WuberWeeklyCard")
+					if shownW and wf and shown(wf) then
+						weeklyGold = hasText(visibleTexts(wf), "2g") or hasText(visibleTexts(wf), "50s")
+					end
+					pcall(Wk.Hide)
+				end
+				db.log = oldLog
+				DR.IsOpen, DR.IsPaused, D.ConsoleHasCard = origOpen, origPaused, origCard
+				if fn(D, "RefreshNow") then D.RefreshNow() end
+				r.streak08bc = { streakText = streakText, allTime = allTime, bestShift = bestShift, weeklyGold = weeklyGold }
+			end)
+			-- 09a: 15-minute clock pill
+			guarded(r, "clock09a", function()
+				if not fn(D, "ShiftMinutes") or not fn(D, "SetShiftMinutes") then r.clock09a = { none = true } return end
+				local oldM = D.ShiftMinutes()
+				D.SetShiftMinutes(15)
+				if fn(D, "RefreshNow") then D.RefreshNow() end
+				local v = type(D.ui) == "table" and D.ui.console
+				local lbl = v and v.clock and v.clock.label and textOf(v.clock.label) or ""
+				D.SetShiftMinutes(oldM or 0)
+				if fn(D, "RefreshNow") then D.RefreshNow() end
+				r.clock09a = { lbl = lbl }
+			end)
+			-- 09b: Post-raid 15-minute offer card
+			guarded(r, "raid09b", function()
+				if not fn(D, "RaidCardDue") then r.raid09b = { none = true } return end
+				local origOpen, origDue = DR.IsOpen, D.RaidCardDue
+				DR.IsOpen = function() return false end
+				D.RaidCardDue = function() return true end
+				if fn(D, "RefreshNow") then D.RefreshNow() end
+				local v = type(D.ui) == "table" and D.ui.console
+				local rc = v and v.raidCard
+				local rcShown = rc and shown(rc) or false
+				local rcText = rc and rc.text and textOf(rc.text) or ""
+				local btnShown = rc and rc.openBtn and shown(rc.openBtn) or false
+				DR.IsOpen, D.RaidCardDue = origOpen, origDue
+				if fn(D, "RefreshNow") then D.RefreshNow() end
+				r.raid09b = { shown = rcShown, text = rcText, btn = btnShown }
+			end)
+			-- 14d: Whisper back toggle sync (Drive tab + small window + Settings opt) & mini bounds
+			guarded(r, "reply14d", function()
+				local oldAdv = W.db.advanced
+				local oldAuto = fn(DR, "Opt") and DR.Opt("autoReply")
+				local origOpen, origPaused = DR.IsOpen, DR.IsPaused
+				W.db.advanced = true
+				if fn(DR, "SetOpt") then DR.SetOpt("autoReply", true) end
+				DR.IsOpen = function() return true end
+				DR.IsPaused = function() return false end
+				if fn(D, "RefreshNow") then D.RefreshNow() end
+				local v = type(D.ui) == "table" and D.ui.console
+				local chip = v and v.replyChip
+				local beforeText = chip and shown(chip) and chip.label and textOf(chip.label) or ""
+				local afterText, optOff, backText = "", nil, ""
+				if chip and shown(chip) then
+					local oc = script(chip, "OnClick")
+					if oc then
+						pcall(oc, chip, "LeftButton")
+						afterText = chip.label and textOf(chip.label) or ""
+						optOff = fn(DR, "Opt") and DR.Opt("autoReply") == false
+						pcall(oc, chip, "LeftButton")
+						backText = chip.label and textOf(chip.label) or ""
+					end
+				end
+				if fn(DR, "SetOpt") and oldAuto ~= nil then DR.SetOpt("autoReply", oldAuto) end
+				W.db.advanced = oldAdv
+				DR.IsOpen, DR.IsPaused = origOpen, origPaused
+				if fn(D, "RefreshNow") then D.RefreshNow() end
+				r.reply14d = { before = beforeText, after = afterText, optOff = optOff, back = backText }
+			end)
+			-- 14a/14c: Clicker-in-another-city relay (whispered served lead, my-window unclear lead, stops when my-window off)
+			guarded(r, "relay14ac", function()
+				if not fn(DR, "Heard") then r.relay14ac = { none = true } return end
+				local origInGroup = W.InGroup
+				local origLeader = DR.IsLeader
+				local origRole = DR.Role
+				local origOpen = DR.IsOpen
+				local origAutoPause = DR.AutoPauseReason
+				local origTrust = DR.TrustKey
+				local origShare = DR.BookShareOn
+				local origOwn = DR.BookOwn
+				local origOn = DR.on
+				local sinkLead = DR.Lead
+				local realLead = originalOf(DR, "Lead")
+				if type(realLead) == "function" then DR.Lead = realLead end
+				local ownOn = true
+				DR.on = true
+				W.InGroup = function() return true end
+				DR.IsLeader = function() return true end
+				DR.Role = function() return "driver" end
+				DR.IsOpen = function() return true end
+				DR.AutoPauseReason = function() return nil end
+				DR.TrustKey = function(k) return k == "mia" end
+				DR.BookShareOn = function() return true end
+				DR.BookOwn = function(k) return ownOn and k == "mia" end
+				local k1 = W.Key("Eva Relay")
+				local k2 = W.Key("Tom Unclear")
+				local k3 = W.Key("Sam Stopped")
+				local sinkCust = DR.customers
+				local realCust = DR.customers
+				local tr = K.tour()
+				for _, s in ipairs(tr and type(tr.saved) == "table" and tr.saved or {}) do
+					if s[1] == DR and s[2] == "customers" and type(s[3]) == "table" then realCust = s[3] break end
+				end
+				if type(realCust) == "table" then DR.customers = realCust end
+				local savedCust = {}
+				if type(DR.customers) == "table" then
+					for k, v in pairs(DR.customers) do savedCust[k] = v; DR.customers[k] = nil end
+				end
+				-- (a) served relayed Trade request
+				local h1 = DR.Heard("mia", "Eva Relay", "i", "WTB summon to Orgrimmar")
+				local c1 = DR.customers and DR.customers[k1]
+				if c1 and fn(DR, "ReplyNote") then DR.ReplyNote(k1, true, nil, "auto") end
+				local st1 = c1 and fn(DR, "ReplyStatus") and DR.ReplyStatus(c1) or nil
+				local servedOk = h1 == true and c1 ~= nil and c1.heardVia == "mia" and c1.heardKind == "i" and st1 == "sent"
+				-- (b) my-window unclear lead
+				local h2 = DR.Heard("mia", "Tom Unclear", "l", "anyone doing summons today? need to get to Orgrimmar soon pls")
+				local c2 = DR.customers and DR.customers[k2]
+				local st2 = c2 and fn(DR, "ReplyStatus") and DR.ReplyStatus(c2) or nil
+				local unclearOk = h2 == true and c2 ~= nil and c2.heardVia == "mia" and c2.heardKind == "l" and st2 == "not"
+				-- (c) my-window switched off -> stops arriving
+				ownOn = false
+				local blocked = DR.Heard("mia", "Sam Stopped", "l", "need summon pls") == false and (not DR.customers or DR.customers[k3] == nil)
+				-- Restore cleanly
+				if type(DR.customers) == "table" then
+					for k in pairs(DR.customers) do DR.customers[k] = nil end
+					for k, v in pairs(savedCust) do DR.customers[k] = v end
+				end
+				DR.customers = sinkCust
+				DR.Lead = sinkLead
+				DR.on = origOn
+				W.InGroup = origInGroup
+				DR.IsLeader, DR.Role, DR.IsOpen, DR.AutoPauseReason = origLeader, origRole, origOpen, origAutoPause
+				DR.TrustKey, DR.BookShareOn, DR.BookOwn = origTrust, origShare, origOwn
+				if fn(D, "RefreshNow") then D.RefreshNow() end
+				r.relay14ac = { servedOk = servedOk, unclearOk = unclearOk, blocked = blocked, h1 = h1, c1 = c1 ~= nil, st1 = st1, h2 = h2, c2 = c2 ~= nil, st2 = st2 }
+			end)
+			-- 17a: Double-clicker summon count (1 cast for Warlock + 1 click for EACH of 2 clickers)
+			guarded(r, "cut17a", function()
+				if not fn(DR, "Cut") then r.cut17a = { none = true } return end
+				local db = W.db.drive
+				if type(db) ~= "table" then r.cut17a = { none = true } return end
+				local oldLog = db.log
+				local oldCut = DR.cut
+				local cutCopy = {}
+				if type(oldCut) == "table" then
+					for k, v in pairs(oldCut) do
+						if type(v) == "table" then
+							local sub = {}
+							for sk, sv in pairs(v) do sub[sk] = sv end
+							cutCopy[k] = sub
+						else
+							cutCopy[k] = v
+						end
+					end
+				end
+				db.log = { rides = {}, team = {}, shift = { start = 1796800123 } }
+				if fn(DR, "CutTick") then DR.CutTick() end
+				W.Fire("DRIVE_RITUAL", "Dan Rider", "h", { caster = W.myKey, helper = "bob clicker", helperName = "Bob Clicker" })
+				W.Fire("DRIVE_RITUAL", "Dan Rider", "h", { caster = W.myKey, helper = "cam clicker", helperName = "Cam Clicker" })
+				W.Fire("DRIVE_RITUAL", "Dan Rider", "s", { caster = W.myKey })
+				local realCut = originalOf(DR, "Cut")
+				local rows = (type(realCut) == "function" and realCut()) or {}
+				local casts, bobClicks, camClicks = 0, 0, 0
+				for _, row in ipairs(rows) do
+					if row.key == W.myKey then casts = row.casts or 0 end
+					if row.key == "bob clicker" then bobClicks = row.clicks or 0 end
+					if row.key == "cam clicker" then camClicks = row.clicks or 0 end
+				end
+				db.log = oldLog
+				if type(DR.cut) == "table" and type(oldCut) == "table" then
+					for k in pairs(DR.cut) do DR.cut[k] = nil end
+					for k, v in pairs(cutCopy) do DR.cut[k] = v end
+				end
+				if fn(DR, "CutTick") then DR.CutTick() end
+				r.cut17a = { casts = casts, bobClicks = bobClicks, camClicks = camClicks }
+			end)
+			return true
+		end,
+		verify = function()
+			local r = data().d263
+			if not r or r.none then return "skip", "Driver console not available" end
+			local out = {}
+			local st = r.stay08a
+			if type(st) ~= "table" or st.none then
+				out[#out + 1] = result("08a Quiet stay card", "skip", "Driver.StayLine not available", "263-08a")
+			elseif st.broke then
+				out[#out + 1] = result("08a Quiet stay card", "look", "check broke: " .. st.broke, "263-08a")
+			elseif st.before == nil and st.after and st.cardShown and st.cardText ~= "" then
+				out[#out + 1] = result("08a Quiet stay card", "pass", "proved StayLine is nil before 10 min and shows the quiet stay card after 10 quiet minutes: " .. st.cardText, "263-08a")
+			else
+				out[#out + 1] = result("08a Quiet stay card", "look", ("before=%s after=%s cardShown=%s"):format(tostring(st.before), tostring(st.after), tostring(st.cardShown)), "263-08a")
+			end
+			local sk = r.streak08bc
+			if type(sk) ~= "table" or sk.none then
+				out[#out + 1] = result("08b/08c Streak & Earnings", "skip", "W.db.drive not available", "263-08b")
+			elseif sk.broke then
+				out[#out + 1] = result("08b/08c Streak & Earnings", "look", "check broke: " .. sk.broke, "263-08b")
+			else
+				if sk.streakText:find("Day 2", 1, true) then
+					out[#out + 1] = result("08b Driver day streak", "pass", "proved driver console shows day streak with 2 consecutive days of paid rides: " .. sk.streakText, "263-08b")
+				else
+					out[#out + 1] = result("08b Driver day streak", "look", "streak line was: " .. tostring(sk.streakText), "263-08b")
+				end
+				if sk.allTime:find("All time:", 1, true) and sk.bestShift:find("Best shift:", 1, true) and sk.weeklyGold then
+					out[#out + 1] = result("08c Earnings & Weekly gold", "pass", "proved Earnings shows All time and Best shift, and Weekly card shows the week's gold", "263-08c")
+				else
+					out[#out + 1] = result("08c Earnings & Weekly gold", "look", ("allTime=%q bestShift=%q weeklyGold=%s"):format(tostring(sk.allTime), tostring(sk.bestShift), tostring(sk.weeklyGold)), "263-08c")
+				end
+			end
+			local cl = r.clock09a
+			if type(cl) ~= "table" or cl.none then
+				out[#out + 1] = result("09a 15-minute clock", "skip", "Driver.ShiftMinutes not available", "263-09a")
+			elseif cl.broke then
+				out[#out + 1] = result("09a 15-minute clock", "look", "check broke: " .. cl.broke, "263-09a")
+			elseif cl.lbl == "15m" then
+				out[#out + 1] = result("09a 15-minute clock", "pass", "proved setting the console clock to 15 minutes shows 15m on the clock pill", "263-09a")
+			else
+				out[#out + 1] = result("09a 15-minute clock", "look", "clock label was: " .. tostring(cl.lbl), "263-09a")
+			end
+			local rc = r.raid09b
+			if type(rc) ~= "table" or rc.none then
+				out[#out + 1] = result("09b Post-raid 15m card", "skip", "Driver.RaidCardDue not available", "263-09b")
+			elseif rc.broke then
+				out[#out + 1] = result("09b Post-raid 15m card", "look", "check broke: " .. rc.broke, "263-09b")
+			elseif rc.shown and rc.btn and rc.text:find("15 minutes", 1, true) then
+				out[#out + 1] = result("09b Post-raid 15m card", "pass", "proved closed console after raid summons shows the Open for 15 minutes offer card", "263-09b")
+			else
+				out[#out + 1] = result("09b Post-raid 15m card", "look", ("shown=%s btn=%s text=%q"):format(tostring(rc.shown), tostring(rc.btn), tostring(rc.text)), "263-09b")
+			end
+			local rp = r.reply14d
+			if type(rp) ~= "table" then
+				out[#out + 1] = result("14d Whisper back toggle sync", "skip", "reply chip not available", "263-14d")
+			elseif rp.broke then
+				out[#out + 1] = result("14d Whisper back toggle sync", "look", "check broke: " .. rp.broke, "263-14d")
+			elseif rp.before:find("on", 1, true) and rp.after:find("off", 1, true) and rp.optOff and rp.back:find("on", 1, true) then
+				out[#out + 1] = result("14d Whisper back toggle sync", "pass", "proved Whisper back chip toggles on -> off -> on and stays in sync with drive.autoReply", "263-14d")
+			else
+				out[#out + 1] = result("14d Whisper back toggle sync", "look", ("before=%q after=%q optOff=%s back=%q"):format(tostring(rp.before), tostring(rp.after), tostring(rp.optOff), tostring(rp.back)), "263-14d")
+			end
+			local rl = r.relay14ac
+			if type(rl) ~= "table" or rl.none then
+				out[#out + 1] = result("14a/14c Clicker relay", "skip", "Drive.Heard not available", "263-14ac")
+			elseif rl.broke then
+				out[#out + 1] = result("14a/14c Clicker relay", "look", "check broke: " .. rl.broke, "263-14ac")
+			elseif rl.servedOk and rl.unclearOk and rl.blocked then
+				out[#out + 1] = result("14a/14c Clicker relay", "pass", "proved relayed Trade lead shows whispered, my-window unclear lead arrives tagged heard by clicker with no whisper, and stops when my-window is off", "263-14ac")
+			else
+				out[#out + 1] = result("14a/14c Clicker relay", "look", ("served=%s(h1=%s c1=%s st1=%s) unclear=%s(h2=%s c2=%s st2=%s) blocked=%s"):format(
+					tostring(rl.servedOk), tostring(rl.h1), tostring(rl.c1), tostring(rl.st1),
+					tostring(rl.unclearOk), tostring(rl.h2), tostring(rl.c2), tostring(rl.st2), tostring(rl.blocked)), "263-14ac")
+			end
+			local ct = r.cut17a
+			if type(ct) ~= "table" or ct.none then
+				out[#out + 1] = result("17a Double-clicker credit", "skip", "Drive.Cut not available", "263-17a")
+			elseif ct.broke then
+				out[#out + 1] = result("17a Double-clicker credit", "look", "check broke: " .. ct.broke, "263-17a")
+			elseif ct.casts == 1 and ct.bobClicks == 1 and ct.camClicks == 1 then
+				out[#out + 1] = result("17a Double-clicker credit", "pass", "proved 1 summon cast with 2 clickers credits 1 cast to the Warlock and 1 click to each clicker", "263-17a")
+			else
+				out[#out + 1] = result("17a Double-clicker credit", "look", ("casts=%s bob=%s cam=%s"):format(tostring(ct.casts), tostring(ct.bobClicks), tostring(ct.camClicks)), "263-17a")
+			end
+			return out
+		end })
+
+	-- a_263_settings: 11a (Replay tips from Riding), 11b (Solo Warlock Simple mode Drive tab twice),
+	-- 11c (Settings > Riding Simple vs Advanced), 15 (Driving hides Scroll hop rows), 17h (no VIG in Settings/Help)
+	screen({ id = "a_263_settings", side = "settings",
+		title = "2.6.3 Settings & Simple checks: Replay tips, solo Warlock door, Riding Simple/Adv, no Scroll hop rows, no VIG text",
+		run = function(W)
+			return P.settings(W, function() return true end)
+		end,
+		post = function(W)
+			local d = data()
+			d.s263 = {}
+			local r = d.s263
+			local UI = W.UI
+			-- 11a: Settings > Riding > Tips > Replay starts 5 tips from step 1
+			guarded(r, "replay11a", function()
+				local oldCoach = W.db.coach
+				if fn(UI, "OpenSettings") then UI.OpenSettings("riding") end
+				local st = settingsOf(W)
+				local btn = st and st.controls and st.controls.coach
+				local started, step1 = false, false
+				if btn then
+					local pressed = X.press(btn)
+					if pressed and fn(UI, "RefreshNow") then UI.RefreshNow() end
+					if pressed and fn(UI, "MaybeCoach") then UI.MaybeCoach() end
+					local ui = uiState(W)
+					started = ui and ui.coaching == true and W.db.coach == false or false
+					step1 = started and (ui.coachStep == nil or ui.coachStep == 1) or false
+				end
+				local Coach = modOf(W, "UI.Coach")
+				if Coach and fn(Coach, "stopCoachForNow") then Coach.stopCoachForNow() end
+				W.db.coach = oldCoach
+				r.replay11a = { hasBtn = btn ~= nil, started = started, step1 = step1 }
+			end)
+			-- 11c: Settings > Riding Simple vs Advanced (keeps saved values)
+			guarded(r, "riding11c", function()
+				local oldAdv = W.db.advanced
+				local oldGS, oldCB = W.db.groupShare, W.db.clickersBoard
+				W.db.groupShare = false
+				W.db.clickersBoard = false
+				if fn(W, "SetAdvanced") then W.SetAdvanced(false) else W.db.advanced = false end
+				if fn(UI, "Show") then UI.Show("settings") end
+				if fn(UI, "OpenSettings") then UI.OpenSettings("riding") end
+				local win = uiState(W) and uiState(W).win
+				local simpleTexts = win and visibleTexts(win) or {}
+				if fn(W, "SetAdvanced") then W.SetAdvanced(true) else W.db.advanced = true end
+				if fn(UI, "OpenSettings") then UI.OpenSettings("riding") end
+				local advTexts = win and visibleTexts(win) or {}
+				local gsKept = (W.db.groupShare == false)
+				local cbKept = (W.db.clickersBoard == false)
+				W.db.groupShare, W.db.clickersBoard = oldGS, oldCB
+				if fn(W, "SetAdvanced") then W.SetAdvanced(oldAdv) else W.db.advanced = oldAdv end
+				r.riding11c = {
+					simpleHideShare = not hasText(simpleTexts, "Share drivers with my guild and group"),
+					simpleHideBoard = not hasText(simpleTexts, "Show the Clickers board"),
+					simpleKeepHeard = hasText(simpleTexts, "Show sellers heard in chat"),
+					simpleKeepEats = hasText(simpleTexts, "Wuber Eats"),
+					advShowShare = hasText(advTexts, "Share drivers with my guild and group"),
+					advShowBoard = hasText(advTexts, "Show the Clickers board"),
+					keptValues = gsKept and cbKept,
+				}
+			end)
+			-- 15 & 17h: Settings > Driving has no Scroll hop rows; Settings & Help never mention VIG
+			guarded(r, "drive15vig", function()
+				if fn(UI, "Show") then UI.Show("settings") end
+				if fn(UI, "OpenSettings") then UI.OpenSettings("drive") end
+				local win = uiState(W) and uiState(W).win
+				local driveTexts = win and visibleTexts(win) or {}
+				local noScrollSwitch = not hasText(driveTexts, "Allow Scroll of Liminal Passage hops")
+				local noHopFee = not hasText(driveTexts, "Hop fee")
+				local noVigSettings = not hasText(driveTexts, "Very Important Geezer") and not hasText(driveTexts, "VIG")
+				local noVigHelp = true
+				if fn(UI, "Show") then UI.Show("help") end
+				local ht = win and visibleTexts(win) or {}
+				noVigHelp = not hasText(ht, "Very Important Geezer") and not hasText(ht, "VIG")
+				r.drive15vig = { scrollOff = (W.SCROLL_HOP_ON ~= true), noScrollSwitch = noScrollSwitch, noHopFee = noHopFee, noVig = noVigSettings and noVigHelp }
+			end)
+			-- 11b: Solo Warlock in Simple mode sees Find two clickers / welcome card on Drive tab twice
+			guarded(r, "solo11b", function()
+				if type(W.IsWarlock) ~= "function" or not W.IsWarlock() then r.solo11b = { notLock = true } return end
+				local oldAdv = W.db.advanced
+				local ch = fn(W, "Char") and W.Char() or nil
+				local oldWelc = ch and ch.welcomed
+				local oldWiz = ch and ch.wizard
+				local oldFD = ch and ch.frontDoor
+				local D, DR = W.Driver, W.Drive
+				local origCrew = DR and DR.Crew
+				local origHere = DR and DR.CrewHere
+				local origOpen = DR and DR.IsOpen
+				local origSorted = DR and DR.Sorted
+				local origCount = D and D.CrewCount
+				local origInGroup = W.InGroup
+				if fn(UI, "CloseSettings") then UI.CloseSettings(true) end
+				if fn(W, "SetAdvanced") then W.SetAdvanced(false) else W.db.advanced = false end
+				if DR then
+					DR.Crew = function() return {} end
+					DR.CrewHere = function() return 1 end
+					DR.IsOpen = function() return false end
+					DR.Sorted = function() return {} end
+				end
+				if D then D.CrewCount = function() return 0 end end
+				W.InGroup = function() return false end
+				if ch then ch.frontDoor, ch.welcomed = true, true end
+				local function checkOnce()
+					if fn(UI, "Toggle") then UI.Toggle(true) end
+					if fn(UI, "SelectTab") then UI.SelectTab("Drive") end
+					if D and fn(D, "RefreshNow") then D.RefreshNow() end
+					local modeOk = D and fn(D, "Mode") and D.Mode() == "welcome"
+					local cardOk = D and type(D.ui) == "table" and D.ui.welcome and shown(D.ui.welcome)
+					if fn(UI, "Toggle") then UI.Toggle(false) end
+					return modeOk and cardOk
+				end
+				local first = checkOnce()
+				if ch then ch.wizard = true end
+				local second = checkOnce()
+				if fn(UI, "Toggle") then UI.Toggle(true) end
+				if ch then ch.welcomed, ch.wizard, ch.frontDoor = oldWelc, oldWiz, oldFD end
+				if DR then DR.Crew, DR.CrewHere, DR.IsOpen, DR.Sorted = origCrew, origHere, origOpen, origSorted end
+				if D then D.CrewCount = origCount end
+				W.InGroup = origInGroup
+				if fn(W, "SetAdvanced") then W.SetAdvanced(oldAdv) else W.db.advanced = oldAdv end
+				r.solo11b = { first = first, second = second }
+			end)
+			return true
+		end,
+		verify = function()
+			local r = data().s263
+			if not r then return "skip", "2.6.3 settings check did not set up" end
+			local out = {}
+			local rp = r.replay11a
+			if type(rp) ~= "table" then
+				out[#out + 1] = result("11a Replay tips", "skip", "Replay tips check did not run", "263-11a")
+			elseif rp.broke then
+				out[#out + 1] = result("11a Replay tips", "look", "check broke: " .. rp.broke, "263-11a")
+			elseif rp.hasBtn and rp.started and rp.step1 then
+				out[#out + 1] = result("11a Replay tips", "pass", "proved Settings > Riding > Tips > Replay starts the first-open tips from step 1", "263-11a")
+			else
+				out[#out + 1] = result("11a Replay tips", "look", ("hasBtn=%s started=%s step1=%s"):format(tostring(rp.hasBtn), tostring(rp.started), tostring(rp.step1)), "263-11a")
+			end
+			local rd = r.riding11c
+			if type(rd) ~= "table" then
+				out[#out + 1] = result("11c Riding Simple vs Advanced", "skip", "Riding settings check did not run", "263-11c")
+			elseif rd.broke then
+				out[#out + 1] = result("11c Riding Simple vs Advanced", "look", "check broke: " .. rd.broke, "263-11c")
+			elseif rd.simpleHideShare and rd.simpleHideBoard and rd.simpleKeepHeard and rd.simpleKeepEats and rd.advShowShare and rd.advShowBoard and rd.keptValues then
+				out[#out + 1] = result("11c Riding Simple vs Advanced", "pass", "proved Simple mode hides Share drivers and Clickers board while keeping Show sellers and Wuber Eats, and Advanced restores both with saved values", "263-11c")
+			else
+				out[#out + 1] = result("11c Riding Simple vs Advanced", "look", ("hideShare=%s hideBoard=%s keepHeard=%s keepEats=%s advShare=%s advBoard=%s kept=%s"):format(
+					tostring(rd.simpleHideShare), tostring(rd.simpleHideBoard), tostring(rd.simpleKeepHeard), tostring(rd.simpleKeepEats),
+					tostring(rd.advShowShare), tostring(rd.advShowBoard), tostring(rd.keptValues)), "263-11c")
+			end
+			local d15 = r.drive15vig
+			if type(d15) ~= "table" then
+				out[#out + 1] = result("15 Scroll hop rows & 17h VIG hidden", "skip", "Driving settings check did not run", "263-15")
+			elseif d15.broke then
+				out[#out + 1] = result("15 Scroll hop rows & 17h VIG hidden", "look", "check broke: " .. d15.broke, "263-15")
+			else
+				if not d15.scrollOff then
+					out[#out + 1] = result("15 Scroll hop rows hidden", "skip", "W.SCROLL_HOP_ON is on in this build", "263-15")
+				elseif d15.noScrollSwitch and d15.noHopFee then
+					out[#out + 1] = result("15 Scroll hop rows hidden", "pass", "proved Settings > Driving shows neither Allow Scroll of Liminal Passage hops nor Hop fee", "263-15")
+				else
+					out[#out + 1] = result("15 Scroll hop rows hidden", "look", ("noSwitch=%s noFee=%s"):format(tostring(d15.noScrollSwitch), tostring(d15.noHopFee)), "263-15")
+				end
+				if d15.noVig then
+					out[#out + 1] = result("17h VIG hidden from Settings/Help", "pass", "proved Settings and Help contain no mention of VIG", "263-17h")
+				else
+					out[#out + 1] = result("17h VIG hidden from Settings/Help", "look", "Settings or Help mentioned VIG", "263-17h")
+				end
+			end
+			local s11 = r.solo11b
+			if type(s11) ~= "table" then
+				out[#out + 1] = result("11b Solo Warlock Simple Drive tab", "skip", "solo Warlock check did not run", "263-11b")
+			elseif s11.broke then
+				out[#out + 1] = result("11b Solo Warlock Simple Drive tab", "look", "check broke: " .. s11.broke, "263-11b")
+			elseif s11.notLock then
+				out[#out + 1] = result("11b Solo Warlock Simple Drive tab", "skip", "character is not a Warlock", "263-11b")
+			elseif s11.first and s11.second then
+				out[#out + 1] = result("11b Solo Warlock Simple Drive tab", "pass", "proved solo Warlock in Simple mode sees the Find two clickers card on both first and second Drive tab opens", "263-11b")
+			else
+				out[#out + 1] = result("11b Solo Warlock Simple Drive tab", "look", ("first=%s second=%s"):format(tostring(s11.first), tostring(s11.second)), "263-11b")
+			end
+			return out
+		end })
+end
