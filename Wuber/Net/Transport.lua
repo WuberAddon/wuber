@@ -103,7 +103,8 @@ local function transmitRoute(item)
 		return true
 	end
 	local n = table.maxn(out)
-	local res = n >= 2 and plain(out[n]) or nil
+	local res = nil -- (false is a valid return, so no "and/or")
+	if n >= 2 then res = plain(out[n]) end
 	if res == CHAT_LOCKED then
 		holdUntil = now() + 2 -- locked: keep it, count nothing, try again when the lock ends
 		return false
@@ -171,7 +172,19 @@ local function transmit(item)
 		end
 	end
 	local out = { pcall(CI.SendAddonMessage, W.PREFIX, item.text, item.chan, target) }
+	-- Send-result counter (read by the tests and by diagnostics; never alters send behaviour)
+	local results = W.net.results
+	if type(results) ~= "table" then
+		results = { CHANNEL = {}, WHISPER = {} }
+		W.net.results = results
+	end
+	local row = results[item.chan]
+	if type(row) ~= "table" then
+		row = {}
+		results[item.chan] = row
+	end
 	if not out[1] then
+		row["error"] = (row["error"] or 0) + 1
 		W.net.failed = W.net.failed + 1
 		noteHardFail()
 		return true
@@ -179,7 +192,10 @@ local function transmit(item)
 	-- the result is the last value returned (its place moved between client versions;
 	-- older clients return a boolean, newer a number: 0 is success)
 	local n = table.maxn(out)
-	local res = n >= 2 and plain(out[n]) or nil
+	local res = nil -- (false is a valid return, so no "and/or")
+	if n >= 2 then res = plain(out[n]) end
+	local rkey = tostring(res)
+	row[rkey] = (row[rkey] or 0) + 1
 	-- (a plain false counts as sent: this client's answers can't be trusted, see Theme's
 	-- SetFont, and a false alarm here would switch the account to listen-only)
 	if res == CHAT_LOCKED then
@@ -327,15 +343,14 @@ function W.QueueLength() return #queue + ask.heldN end
 
 NETK.MAX_LOW = 12 -- whisper-fallback messages (D, X, Q, K by whisper) waiting at most
 
--- Order in the queue: ride whispers (1), then the whisper fallback's (2), then the channel (3),
+-- Order in the queue: ride whispers (1), then channel beacons (D, X) ahead of waiting
+-- whisper-fallback messages (2, where only whispers count toward MAX_LOW), then the channel (3),
 -- then shared flight prices (4).
 NETK.FLY_QUEUED = 3 -- shared-flight-price messages waiting at most
--- (#19) A beacon that tells a new state (open, busy, paused) goes with the fallback's: at one message a second the
--- whispered Q and K to other drivers kept it waiting 10 s and more. Same budget, same queue; an unchanged state stays at 3.
 local function priority(chan, kind, urgent, route)
 	if kind == "F" then return 4 end
 	if route then return 3 end -- the guild and group route waits with the channel
-	if chan == "CHANNEL" then return (urgent and kind == "D") and 2 or 3 end
+	if chan == "CHANNEL" then return (kind == "D" or kind == "X") and 2 or 3 end
 	if WHISPER_TOO[kind] or kind == "K" then return 2 end
 	return 1
 end
@@ -363,6 +378,7 @@ local function enqueue(chan, target, kind, text, coalesce, done, urgent, route)
 		end
 		W.net.probeAt = now() + NETK.CANT_SEND_PROBE
 	end
+	local isBeacon = chan == "CHANNEL" and (kind == "D" or kind == "X")
 	local prio = priority(chan, kind, urgent, route)
 	if prio == 4 then
 		local low = 0
@@ -372,10 +388,10 @@ local function enqueue(chan, target, kind, text, coalesce, done, urgent, route)
 			return false
 		end
 	end
-	if prio == 2 and not urgent then
-		-- the fallback never crowds the queue: past 12 waiting, a new one is dropped
+	if prio == 2 and not urgent and not isBeacon then
+		-- the fallback never crowds the queue: past 12 waiting whispers, a new one is dropped
 		local low = 0
-		for _, item in ipairs(queue) do if item.prio == 2 then low = low + 1 end end
+		for _, item in ipairs(queue) do if item.prio == 2 and item.chan == "WHISPER" then low = low + 1 end end
 		if low >= NETK.MAX_LOW then
 			W.net.dropped = W.net.dropped + 1
 			return false
@@ -406,9 +422,12 @@ local function enqueue(chan, target, kind, text, coalesce, done, urgent, route)
 	end
 	local item = { chan = chan, target = target, kind = kind, text = text, coalesce = coalesce, prio = prio, done = done, route = route }
 	local at = #queue + 1
-	-- ahead of every message of a lower priority still waiting
+	-- ahead of every message of a lower priority still waiting, and for channel beacons ahead of waiting whispers at priority 2
 	for i, other in ipairs(queue) do
-		if (other.prio or 3) > prio or (urgent and (other.prio or 3) == prio and other.kind ~= "D") then
+		local op = other.prio or 3
+		if op > prio
+			or (isBeacon and op == prio and other.chan == "WHISPER")
+			or (urgent and op == prio and other.kind ~= "D") then
 			at = i
 			break
 		end
