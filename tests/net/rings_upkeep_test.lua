@@ -24,20 +24,52 @@ local function nameOf(i) return "Dr" .. letters(i) .. " Test" end
 
 local function rings(c) return c.W.Mod("Net.Rings") end
 
--- Every offer this client makes to the outbox budget, recorded; a stand-in sends it at once while the real budget is not there.
+-- Every offer this client makes to the outbox budget, recorded. While the real budget has no offer(), a small stand-in takes
+-- its place (c.standIn is true): it stages the offers like the real one (a newer offer for the same target and group
+-- replaces an older one; checks first, then pushes; argsFn is called when the item goes; nil cancels) and lets one go a
+-- second. With the real budget the offers are only recorded and handed on.
 local function budget(c)
 	local RB = c.W.Mod("Net.RingBudget")
 	c.offers = {}
 	local real = RB.offer
 	c.standIn = type(real) ~= "function"
+	local seq = 0
+	local hi, lo, staged, running = {}, {}, {}, false
+	local function pump()
+		running = false
+		local item
+		while not item and (#hi > 0 or #lo > 0) do
+			item = table.remove(#hi > 0 and hi or lo, 1)
+			if item.dead then item = nil end
+		end
+		if not item then return end
+		if staged[item.k] == item then staged[item.k] = nil end
+		local args = item.argsFn()
+		item.rec.sent = args ~= nil
+		if args ~= nil then c.W.SendTo(item.addr, item.kind, unpack(args)) end
+		if #hi > 0 or #lo > 0 then running = true c.W.After(1, pump) end
+	end
 	RB.offer = function(class, key, addr, kind, argsFn)
-		local rec = { class = class, key = key, addr = addr, kind = kind, at = c.world.time }
+		seq = seq + 1
+		local rec = { class = class, key = key, addr = addr, kind = kind, at = c.world.time, seq = seq }
 		c.offers[#c.offers + 1] = rec
 		if real then return real(class, key, addr, kind, argsFn) end
-		local args = argsFn()
-		rec.sent = args ~= nil
-		if args == nil then return true end
-		return c.W.SendTo(addr, kind, unpack(args))
+		local group = (class == "push" or class == "close") and "p" or "a"
+		local item = { rec = rec, k = key .. "/" .. group, addr = addr, kind = kind, argsFn = argsFn }
+		if staged[item.k] then staged[item.k].dead = true end
+		staged[item.k] = item
+		local q = group == "a" and hi or lo
+		q[#q + 1] = item
+		if not running then running = true c.W.After(1, pump) end
+		return true
+	end
+	-- the first-minute call: recorded in the same order as the offers (with the real budget too)
+	local realOpened = RB.opened
+	RB.opened = function(...)
+		seq = seq + 1
+		c.openedSeq = c.openedSeq or seq
+		c.openedCalls = (c.openedCalls or 0) + 1
+		if realOpened then return realOpened(...) end
 	end
 	return c
 end
@@ -118,4 +150,349 @@ test("rings upkeep: switch off, three drivers opening, a price change, one closi
 	end)
 	eq(table.concat(res.problems, "\n"), "", "off: same traffic, same saved data, same timers as the addon without the build")
 	ok(#res.off.traffic > 10, "the scenario really sent messages (" .. #res.off.traffic .. ")")
+end)
+
+---------------------------------------------------------------------------
+-- Switch ON: the ring tells itself
+---------------------------------------------------------------------------
+
+local function threeDrivers()
+	local w = T.newWorld({ seed = 7 })
+	local names = { ANITA, BOB, ANA }
+	local cs = {}
+	for i, n in ipairs(names) do
+		cs[i] = ringDriver(w, n)
+		know(cs[i], names)
+	end
+	T.settle(w)
+	allIn(w, cs)
+	return w, cs, names
+end
+
+local function noRiders(cs)
+	for _, c in ipairs(cs) do
+		local riders = c.W.Mod("Net.Base").fb.riders
+		for k in pairs(riders) do riders[k] = nil end
+	end
+end
+
+test("rings upkeep: three drivers who cannot hear the channel hold each other first-hand within 60 s; a price change reaches the others within 10 s by whisper with no rider involved; checks keep the rows alive", function()
+	local w, cs, names = threeDrivers()
+	w:advance(60)
+	for _, c in ipairs(cs) do
+		for _, n in ipairs(names) do
+			if n ~= c.player.name then ok(row(c, n), c.player.name .. " holds " .. n .. " first-hand within 60 s") end
+		end
+		eq(rings(c).size(), 2, c.player.name .. ": a ring of the other two")
+	end
+	-- 400 s on: today's rows would be gone (whisper rows live 360 s); the checks keep them
+	w:advance(340)
+	for _, c in ipairs(cs) do
+		for _, n in ipairs(names) do
+			if n ~= c.player.name then ok(row(c, n), c.player.name .. " still holds " .. n .. " after 400 s") end
+		end
+		ok(rings(c).stats().checks >= 5, c.player.name .. " checked members (" .. rings(c).stats().checks .. ")")
+	end
+	-- nobody is a recent asker any more for today's pushes: only the ring can tell
+	noRiders(cs)
+	local at = w.time
+	cs[1].W.Char().price = 7000
+	w:advance(10)
+	for i = 2, 3 do
+		eq(row(cs[i], ANITA).price, 7000, names[i] .. " shows the new price within 10 s")
+	end
+	local pushed = {}
+	for _, m in ipairs(sent(w, "D", ANITA)) do
+		if m.at >= at then pushed[m.target:lower()] = true end
+	end
+	ok(pushed[BOB:lower()] and pushed[ANA:lower()], "her own D went by whisper to each of the other two")
+	ok(rings(cs[1]).stats().pushes >= 2, "the upkeep counted its pushes")
+	for _, c in ipairs(cs) do eq(rings(c).stats().errors, 0, c.player.name .. ": no error inside the upkeep") end
+	T.clean(w)
+end)
+
+test("rings upkeep: a driver who closes is dropped at once by the others (her own X by whisper); a driver whose client dies is dropped when the check bounces, not on anybody's say-so", function()
+	local w, cs = threeDrivers()
+	w:advance(60)
+	noRiders(cs)
+	-- she closes: the channels are apart, so only her whispered X can do it
+	T.goOffline(cs[3])
+	w:advance(10)
+	eq(row(cs[1], ANA), nil, "Anita dropped Ana at once")
+	eq(row(cs[2], ANA), nil, "Bob dropped Ana at once")
+	ok(#sent(w, "X", ANA, ANITA) >= 1 and #sent(w, "X", ANA, BOB) >= 1, "Ana's own X went to each of them by whisper")
+	T.goOnline(cs[3])
+	w:advance(30)
+	ok(row(cs[1], ANA) and row(cs[2], ANA), "she is back at the next word of her own")
+	-- her client dies without a word
+	w:logout(cs[3])
+	local anita, bob = cs[1], cs[2]
+	local tell = "K~1~" .. ANA
+	w:inject(BOB, tell, "WHISPER", anita)
+	w:advance(1)
+	ok(row(anita, ANA), "a K naming her changes nothing in Anita's row")
+	local before = rings(anita).stats().bounces
+	local t0 = w.time
+	local gone
+	for _ = 1, 90 do
+		w:advance(1)
+		if not row(anita, ANA) and not row(bob, ANA) then gone = w.time - t0 break end
+	end
+	ok(gone, "both dropped her after their own whisper bounced (" .. tostring(gone) .. " s)")
+	ok(gone and gone <= 60, "within one pass of the checks")
+	ok(rings(anita).stats().bounces + rings(bob).stats().bounces > before, "the bounce was seen by the upkeep")
+	ok(row(anita, BOB) and row(bob, ANITA), "the two who are left keep each other")
+	for _, c in ipairs({ anita, bob }) do eq(rings(c).stats().errors, 0, c.player.name .. ": no error inside the upkeep") end
+	T.clean(w, { violations = true })
+end)
+
+---------------------------------------------------------------------------
+-- Switch ON: the check, the silence window, the ring choice (one real driver, the others are players who send one D and
+-- then say nothing: they are online, so a whisper to them never bounces)
+---------------------------------------------------------------------------
+
+-- n players named from "from" on, online, each heard once by c as a driver of version ver at dest.
+local function crowd(w, c, from, n, dest, ver, price)
+	local made = {}
+	for i = from, from + n - 1 do
+		local nm = nameOf(i)
+		if not w:player(nm) then w:addBot(nm, { spot = SPOT }) end
+		w:inject(nm, dText(ver or c.W.VERSION, dest or SPOT, price), "WHISPER", c)
+		made[#made + 1] = nm
+	end
+	return made
+end
+
+local function lone(opts)
+	local w = T.newWorld({ seed = 11 })
+	local a = ringDriver(w, ANITA, opts)
+	T.settle(w)
+	T.goOnline(a)
+	return w, a
+end
+
+local function times(list) local out = {} for i, m in ipairs(list) do out[i] = m.at end return out end
+
+test("rings upkeep: the check is one plain Q about every 20 s to ONE member, taking turns, never twice inside today's gap, byte for byte an ordinary whispered Q", function()
+	local w, a = lone()
+	local members = crowd(w, a, 1, 3)
+	local t0 = w.time
+	w:advance(120)
+	local qs = {}
+	for _, m in ipairs(sent(w, "Q", ANITA)) do if m.at >= t0 then qs[#qs + 1] = m end end
+	ok(#qs >= 4 and #qs <= 8, "about one Q every 20 s over 120 s (" .. #qs .. ")")
+	local Q = a.W.Encode("Q", a.W.Mod("Net.Beacons").chanFlag())
+	local lastAt, prev = {}, nil
+	for i, m in ipairs(qs) do
+		eq(m.text, Q, "Q " .. i .. " is the ordinary whispered Q")
+		ok(m.target:lower() ~= (prev or ""):lower(), "turns: Q " .. i .. " goes to somebody else than Q " .. (i - 1))
+		local k = m.target:lower()
+		if lastAt[k] then ok(m.at - lastAt[k] >= a.W.Mod("Net.Base").NETK.Q_GAP - 0.5, "never twice inside the gap to " .. m.target) end
+		lastAt[k], prev = m.at, m.target
+		if i > 1 then ok(m.at - qs[i - 1].at >= 20 * 0.8 - 1.5, "the interval is at least a shrunk fifth short of 20 s (" .. (m.at - qs[i - 1].at) .. ")") end
+	end
+	local classes = {}
+	for _, o in ipairs(a.offers) do if o.kind == "Q" then classes[o.class] = true end end
+	ok(classes.check and not classes.push, "the checks are offered as class check")
+	-- the ordinary round does not ask the member just checked again
+	local before = #sent(w, "Q", ANITA)
+	local lastQ
+	for _ = 1, 40 do
+		w:advance(1)
+		if #sent(w, "Q", ANITA) > before then lastQ = sent(w, "Q", ANITA)[#sent(w, "Q", ANITA)] break end
+	end
+	ok(lastQ, "another check went")
+	a.W.WhisperRound("full")
+	w:advance(10)
+	local again = 0
+	for _, m in ipairs(sent(w, "Q", ANITA, lastQ.target)) do if m.at > lastQ.at then again = again + 1 end end
+	eq(again, 0, "the ordinary round did not ask " .. lastQ.target .. " again inside the gap")
+	eq(rings(a).stats().errors, 0, "no error inside the upkeep")
+	T.clean(w)
+end)
+
+test("rings upkeep: with 35 members the check comes about every 10 s, still to one member at a time", function()
+	local w, a = lone()
+	local members = crowd(w, a, 1, 35)
+	w:advance(2)
+	eq(rings(a).size(), 35, "35 members")
+	local t0 = w.time
+	w:advance(100)
+	local qs = {}
+	for _, m in ipairs(sent(w, "Q", ANITA)) do if m.at >= t0 then qs[#qs + 1] = m end end
+	ok(#qs >= 7 and #qs <= 13, "about one Q every 10 s over 100 s (" .. #qs .. ")")
+	local seen = {}
+	for _, m in ipairs(qs) do
+		ok(not seen[m.target:lower()], "no member asked twice in 100 s: " .. m.target)
+		seen[m.target:lower()] = true
+	end
+	eq(rings(a).stats().window, 35 * 10 + 60, "the silence window of 35 members: size x interval + 60")
+	T.clean(w)
+end)
+
+test("rings upkeep: a ring member's row outlives today's time-to-live and goes only after the silence window, never on anybody's say-so", function()
+	local w, a = lone()
+	local members = crowd(w, a, 1, 35)
+	local t0 = w.time
+	w:inject(BOB, "K~1~" .. members[1], "WHISPER", a)
+	w:advance(380) -- today a whisper-heard row lives 360 s
+	for _, nm in ipairs(members) do ok(row(a, nm), nm .. " is still listed after 380 s: she is a ring member") end
+	eq(rings(a).stats().silent, 0, "nobody counted as silent yet")
+	w:advance(45) -- 425 s: past size x interval + 60 = 410 s
+	for _, nm in ipairs(members) do eq(row(a, nm), nil, nm .. " is gone after the silence window") end
+	eq(rings(a).stats().silent, 35, "all 35 counted as dropped by silence")
+	eq(rings(a).size(), 0, "the ring is empty again")
+	eq(rings(a).stats().errors, 0, "no error inside the upkeep")
+	T.clean(w)
+end)
+
+test("rings upkeep: the same silence with the switch off ends at today's time-to-live (the window is the build's doing)", function()
+	local w = T.newWorld({ seed = 11 })
+	local a = ringDriver(w, ANITA, { rewrite = R.keep })
+	T.settle(w)
+	T.goOnline(a)
+	local members = crowd(w, a, 1, 35)
+	w:advance(380)
+	for _, nm in ipairs(members) do eq(row(a, nm), nil, nm .. " is gone at 380 s: today's whisper time-to-live is 360 s") end
+	T.clean(w)
+end)
+
+test("rings upkeep: the ring is my place when 40 or more updated drivers are known, everybody below that; an old-version driver is told but is no member; never more than 40 targets", function()
+	-- 44 others over three places: the ring is my place only
+	local w, a = lone()
+	local mine = crowd(w, a, 1, 15)
+	local orgri = crowd(w, a, 16, 15, "Orgrimmar")
+	local bay = crowd(w, a, 31, 14, "Booty Bay")
+	w:advance(60)
+	eq(rings(a).size(), 15, "45 updated drivers over three places: the ring is the 15 at my place")
+	eq(rings(a).place(), "Ratchet", "the ring's place is mine")
+	for _, m in ipairs(rings(a).members()) do eq(m.place, "Ratchet", m.name .. " is at my place") end
+	for _, nm in ipairs(mine) do eq(#sent(w, "D", ANITA, nm), 1, "my D went once to " .. nm) end
+	for _, nm in ipairs(orgri) do eq(#sent(w, "D", ANITA, nm), 0, "no D to " .. nm .. " at another place") end
+	for _, nm in ipairs(bay) do eq(#sent(w, "D", ANITA, nm), 0, "no D to " .. nm .. " at another place") end
+	T.clean(w)
+
+	-- 12 over three places: one ring, everybody; an old-version driver at my place is told but is no member
+	w, a = lone()
+	crowd(w, a, 1, 4)
+	crowd(w, a, 5, 4, "Orgrimmar")
+	crowd(w, a, 9, 4, "Booty Bay")
+	local old = crowd(w, a, 13, 1, SPOT, "2.6.2")[1]
+	local oldFar = crowd(w, a, 14, 1, "Orgrimmar", "2.6.2")[1]
+	w:advance(60)
+	eq(rings(a).size(), 12, "12 updated drivers: one ring, everybody")
+	eq(rings(a).place(), nil, "no place: the ring is everybody")
+	ok(not rings(a).isMember(a.W.Key(old)), "the old-version driver is no member")
+	eq(#sent(w, "D", ANITA, old), 1, "but she is told: my D went to her once")
+	eq(#sent(w, "D", ANITA, oldFar), 0, "an old-version driver at another place is not told")
+	local total = 0
+	for i = 1, 14 do total = total + #sent(w, "D", ANITA, nameOf(i)) end
+	eq(total, 13, "12 members and the old one at my place: 13 D in the round")
+	T.clean(w)
+
+	-- 60 at my place: 40 targets, no more; the old-version drivers do not fit in
+	w, a = lone()
+	crowd(w, a, 1, 60)
+	local olds = crowd(w, a, 61, 5, SPOT, "2.6.2")
+	w:advance(60)
+	eq(rings(a).size(), 40, "60 at my place: the ring is cut to 40")
+	local told, toldOld = 0, 0
+	for i = 1, 65 do
+		local n = #sent(w, "D", ANITA, nameOf(i))
+		told = told + n
+		if i > 60 then toldOld = toldOld + n end
+	end
+	eq(told, 40, "never more than 40 targets in a round")
+	eq(toldOld, 0, "the old-version drivers are counted inside the same 40, members first")
+	T.clean(w)
+end)
+
+---------------------------------------------------------------------------
+-- The budget, and a ring driver next to one without the build
+---------------------------------------------------------------------------
+
+test("rings upkeep: the first minute is asked for before the first push; a driver in a ring of 40 changing her price once a minute stays within 30 discovery whispers a minute after her first minute", function()
+	local w, a = lone()
+	crowd(w, a, 1, 40)
+	w:advance(60)
+	eq(a.openedCalls, 1, "RingBudget.opened() was asked once when she opened")
+	ok(a.openedSeq < a.offers[1].seq, "opened() came before the first offer")
+	local t0 = w.time
+	for i = 1, 4 do
+		a.W.Char().price = 5000 + i * 500
+		w:advance(60)
+	end
+	local pushes, checks = 0, 0
+	for _, o in ipairs(a.offers) do
+		if o.at >= t0 then
+			if o.class == "push" then pushes = pushes + 1 elseif o.class == "check" then checks = checks + 1 end
+		end
+	end
+	eq(pushes, 4 * 40, "every change was offered to each of the 40 members once")
+	ok(checks >= 20 and checks <= 28, "about six checks a minute in a ring of 40 (" .. checks .. ")")
+	-- the discovery whispers (D, X, Q, K) in any rolling minute
+	local at = {}
+	for _, kind in ipairs({ "D", "X", "Q", "K" }) do
+		for _, m in ipairs(sent(w, kind, ANITA)) do if m.at >= t0 then at[#at + 1] = m.at end end
+	end
+	table.sort(at)
+	local worst, lo = 0, 1
+	for hi = 1, #at do
+		while at[hi] - at[lo] >= 60 do lo = lo + 1 end
+		worst = math.max(worst, hi - lo + 1)
+	end
+	if a.standIn then
+		ok(true, "the budget is not merged: a stand-in that paces one a second was used, the 30-a-minute limit is not proven here (worst minute " .. worst .. ")")
+	else
+		ok(worst <= 30, "never more than 30 discovery whispers in a rolling minute (worst " .. worst .. ")")
+	end
+	eq(rings(a).stats().errors, 0, "no error inside the upkeep")
+	T.clean(w)
+end)
+
+test("rings upkeep: a driver with the build and one without it at one place both see each other, and a rider can book either", function()
+	local w = T.newWorld({ seed = 5 })
+	local a = ringDriver(w, BOB, { minVer = "2.6.4" }) -- the other driver counts as an older one: told, no member
+	local b = R.driver(w, ANA, { netOnly = true, rewrite = R.strip, spot = SPOT })
+	w:splitChannel(b, "copy bob")
+	local r = R.rider(w, TESTCHAR, { rewrite = R.keep })
+	w:splitChannel(r, "rider copy")
+	know(a, { ANA })
+	know(b, { BOB })
+	know(r, { BOB, ANA })
+	T.settle(w)
+	T.goOnline(a)
+	T.goOnline(b)
+	w:advance(40)
+	ok(row(a, ANA), "the driver with the build sees the one without it")
+	ok(row(b, BOB), "the one without it sees the driver with the build")
+	noRiders({ a, b })
+	a.W.Char().price = 7000
+	w:advance(10)
+	eq(row(b, BOB).price, 7000, "her change reached the older client by whisper (it takes a D from the driver herself)")
+	eq(#a.W.Mod("Net.Rings").members(), 0, "she is no ring member (her version is lower than the build's)")
+	r.W.Ping()
+	w:advance(15)
+	ok(row(r, BOB), "the rider sees the driver with the build")
+	ok(row(r, ANA), "the rider sees the driver without it")
+	local texts = {}
+	for _, d in ipairs({ { a, BOB }, { b, ANA } }) do
+		local before = #d[1].W.incoming
+		local ride = r.W.RequestRide(r.W.Key(d[2]))
+		w:advance(4)
+		ok(ride, "the rider booked " .. d[2])
+		eq(#d[1].W.incoming, before + 1, d[2] .. " got the request")
+		local rm = sent(w, "R", TESTCHAR, d[2])
+		ok(#rm >= 1, "an R went to " .. d[2])
+		local n = 0
+		for _ in (rm[#rm].text .. "~"):gmatch("(.-)~") do n = n + 1 end
+		texts[#texts + 1] = n
+		r.W.CancelRide()
+		w:advance(4)
+		r.W.ClearRide()
+		w:advance(2)
+	end
+	eq(texts[1], texts[2], "the request to either driver has the same fields")
+	eq(rings(a).stats().errors, 0, "no error inside the upkeep")
+	T.clean(w)
 end)

@@ -44,13 +44,13 @@
 --      later; my X when I close. Through Net.RingBudget.offer (classes push and close). At most one round per
 --      NETK.BEACON_GAP. The first minute's allowance is asked for with RingBudget.opened() when I open.
 --   3. Every K.CHECK_EVERY seconds (K.CHECK_FAST above K.FAST_ABOVE members), each interval stretched or shrunk by up
---      to K.JITTER, ONE Q to ONE member, the one not heard first-hand for the longest time. It books itself like an
+--      to K.JITTER, ONE Q to ONE member, the one with the oldest word or check (the longest not heard first-hand, in turns). It books itself like an
 --      ordinary whispered Q (fb.qAt, fb.qSent and the per-minute cap), so neither the check nor the ordinary round asks
 --      the same driver again inside today's gap (NETK.Q_GAP).
 --   4. A member leaves my ring and my list when she says X, when my whisper to her bounced, or when nothing first-hand came
 --      from her for one whole check cycle plus a margin: the longer of K.SILENT_MIN and size x interval + K.SILENT_MARGIN.
 --      Nobody else's word changes a row. A member who moves or changes version falls back to today's rules.
---   5. The names of a K: an open driver passes on her ring members heard first-hand inside the window, freshest first; any
+--   5. The names of a K: an open driver passes on her ring members at her place heard first-hand inside the window, freshest first; any
 --      other client passes the drivers it heard first-hand in the last K.NAMES_FRESH seconds. Never hearsay, never the
 --      "seen in the last 24 hours" tail.
 -- A line that is not here on purpose: nothing is printed, shown or saved.
@@ -193,6 +193,7 @@ end
 
 -- The ring as of now (made fresh at most once per clock reading; the tick makes it every second).
 local function current()
+	if not W.RINGS_ON then return EMPTY end
 	if S.ringAt ~= base().now() then compute(W.BeaconFor and W.BeaconFor(nil) or nil) end
 	return S.ring or EMPTY
 end
@@ -244,17 +245,18 @@ Mod.qArgs = qArgs
 -- The upkeep
 ---------------------------------------------------------------------------
 
--- One Q to the member heard first-hand longest ago, who has not been asked inside today's gap. True when it went.
+-- One Q to the member longest without a word or a check, who has not been asked inside today's gap. True when it went.
 local function doCheck(t, ring)
 	local B, D = base(), W.Mod("Net.Discovery")
 	local NETK, fb = B.NETK, B.fb
-	local best
+	local best, bestTouch
 	for _, d in ipairs(ring.members) do
 		local q = fb.qAt[d.key]
 		if not q or t - q >= NETK.Q_GAP then
-			if not best or (d.heard or 0) < (best.heard or 0) or ((d.heard or 0) == (best.heard or 0) and d.key < best.key) then
-				best = d
-			end
+			-- turns: the member whose last word or last check is the oldest goes first, so one who never answers
+			-- cannot take every check (she is dropped by the silence window, not by being asked more)
+			local touch = math.max(d.heard or 0, q or 0)
+			if not best or touch < bestTouch or (touch == bestTouch and d.key < best.key) then best, bestTouch = d, touch end
 		end
 	end
 	if not best then return false end
@@ -390,7 +392,7 @@ function Mod.names(except)
 	if b then
 		local ring = current()
 		for _, d in ipairs(ring.members) do
-			if t - (d.heard or 0) <= ring.window then add(d.key, d.name, d.heard or 0) end
+			if W.SamePlace(d.dest, b.dest) and t - (d.heard or 0) <= ring.window then add(d.key, d.name, d.heard or 0) end
 		end
 	else
 		for key, e in pairs(B.fb.direct) do
