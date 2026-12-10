@@ -65,6 +65,11 @@ end
 
 local function budget(c) return c.W.Mod("Net.RingBudget") end
 
+-- The ring upkeep calls RB.opened() the moment a driver opens. So that a test measures the same whether or not it does, the
+-- first minute (60 s) and the gap before the next one (300 s) are waited out first.
+local OPEN_WAIT = 365
+local function afterOpening(w) w:advance(OPEN_WAIT) end
+
 -- n answers to dummy targets: uses the whole minute's budget (30 whispers, the first leaves the window after 60 s)
 local function fill(w, d, n, from)
 	local RB = budget(d)
@@ -95,6 +100,7 @@ local function flood(w, co)
 	for i = 1, 60 do w:addBot(riderName(i)) end
 	T.settle(w)
 	T.goOnline(d)
+	afterOpening(w)
 	local acceptedAt, ride
 	for round = 1, 4 do
 		for i = 1, 60 do w:inject(riderName(i), "Q~1", "WHISPER", d) end
@@ -148,6 +154,7 @@ test("rings outbox: the first minute after opening is free, then 30 again, and n
 	for i = 1, 60 do w:addBot(riderName(i)) end
 	T.settle(w)
 	T.goOnline(d)
+	afterOpening(w)
 	local RB = budget(d)
 	local t0 = w.time
 	eq(RB.opened(), true, "the first minute is given")
