@@ -1348,11 +1348,11 @@ function X.install(L, W)
 			end
 		end
 	end
-	-- (2.6.3 step 05a) For you suggestions row on Ride home + Simple Where to? tiles: tests/layout/for_you_screens.lua
+	-- (2.6.3 step 14d) Whisper back chip on Drive tab and small window: tests/layout/reply_chip_screens.lua
 	do
 		local src = debug and debug.getinfo and debug.getinfo(1, "S").source or ""
 		local dir = src:match("^@(.*)[/\\]")
-		local ch = dir and loadfile(dir .. "/for_you_screens.lua")
+		local ch = dir and loadfile(dir .. "/reply_chip_screens.lua")
 		if ch then
 			local okx, R = pcall(ch)
 			if okx and type(R) == "table" and R.install then
@@ -1361,11 +1361,11 @@ function X.install(L, W)
 			end
 		end
 	end
-	-- (2.6.3 step 14d) Whisper back chip on Drive tab and small window: tests/layout/reply_chip_screens.lua
+	-- (2.6.3 step 05a) For you suggestions row on Ride home + Simple Where to? tiles: tests/layout/for_you_screens.lua
 	do
 		local src = debug and debug.getinfo and debug.getinfo(1, "S").source or ""
 		local dir = src:match("^@(.*)[/\\]")
-		local ch = dir and loadfile(dir .. "/reply_chip_screens.lua")
+		local ch = dir and loadfile(dir .. "/for_you_screens.lua")
 		if ch then
 			local okx, R = pcall(ch)
 			if okx and type(R) == "table" and R.install then

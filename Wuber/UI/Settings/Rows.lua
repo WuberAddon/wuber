@@ -1608,14 +1608,14 @@ local function buildRiding8(c, y)
 	y = toggleRow(c, y, "favOnline", W.L["Favourite drivers online"], W.L["A note with a Ride button when a favourite starts driving."],
 		W.L["Shows a small note with a Ride button when a driver you gave a heart starts driving. At most once per driver every 2 hours, never in combat or in an instance. Off: no note."],
 		function() return db().favOnline ~= false end, function(on) set("favOnline", on and true or false) end)
-	-- (2.6.3 05a) "For you" suggestions on Ride home (on by default; stays in Simple)
-	y = toggleRow(c, y, "suggestions", W.L["Suggestions"], W.L["Suggest places you might want to go on Ride home."],
-		W.L["Shows suggestions on Ride home: your Hearthstone city while on cooldown, zones with your quests, and where your guide or arrow is sending you. Nothing is sent. Off: no suggestions."],
-		function() return db().suggestions ~= false end, function(on) set("suggestions", on and true or false) end)
 	-- (2.6.0) the weekly recap card on the first login of each week (UI.Weekly, on by default)
 	y = toggleRow(c, y, "weeklyRecap", W.L["Weekly recap"], W.L["A card with your last week, on your first login each Monday."],
 		W.L["On your first login after Monday 00:00, shows a card with your last week: rides, time saved, top driver and medals, and for drivers summons, riders served and title progress. Never in combat or in an instance. Nothing is sent. Off: no card; Show my week on the Trips tab still works."],
 		function() return db().weeklyRecap ~= false end, function(on) set("weeklyRecap", on and true or false) end)
+	-- (2.6.3 05a) "For you" suggestions on Ride home (on by default; stays in Simple)
+	y = toggleRow(c, y, "suggestions", W.L["Suggestions"], W.L["Suggest places you might want to go on Ride home."],
+		W.L["Shows suggestions on Ride home: your Hearthstone city while on cooldown, zones with your quests, and where your guide or arrow is sending you. Nothing is sent. Off: no suggestions."],
+		function() return db().suggestions ~= false end, function(on) set("suggestions", on and true or false) end)
 	y = buildNotesSwitch(c, y)
 	-- (Heard in chat, on by default when no Wuber driver is open) sellers heard in public chat, listed for a few minutes: never drivers
 	y = toggleRow(c, y, "heardSellers", W.L["Show sellers heard in chat"], W.L["List players who offer a summon in public chat. They are not Wuber drivers."],
