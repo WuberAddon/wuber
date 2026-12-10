@@ -1,4 +1,4 @@
--- Tests of the rings switch (first part; the hook guard and the off = unchanged proof follow).
+-- Tests of the rings switch (the switch itself; the hook guard and the off = unchanged proof follow).
 local T = ...
 local test, eq = T.test, T.eq
 
