@@ -1900,6 +1900,12 @@ screen({ id = "skip_boat_card_boat", side = "rider", noWin = true,
 -- tests/layout/nobody_screens.lua: 2.6.3 step 03c (sorry_nobody_asked, sorry_nobody_open)
 do
 	local function showNobody(w, opts)
+		local Bd = mod(w, "UI.Bird")
+		if Bd then
+			if type(Bd.Hide) == "function" then pcall(Bd.Hide) end
+			local card = type(Bd.Card) == "function" and Bd.Card()
+			if card and type(card.Hide) == "function" then pcall(card.Hide, card) end
+		end
 		if shotStub(w, "Booking", {
 			ON = true,
 			State = function()

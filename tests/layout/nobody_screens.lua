@@ -6,6 +6,7 @@ local X = {}
 
 function X.install(L, W)
 	local added = {}
+	if type(W) ~= "table" or type(W.Booking) ~= "table" then return added end
 	local K = L.PhotoKit
 	local function shotStub(tbl, key, value)
 		local t = K and type(K.tour) == "function" and K.tour()
@@ -20,6 +21,14 @@ function X.install(L, W)
 	end
 
 	local function showNobody(w, opts)
+		local okBd, Bd = pcall(w.Mod, "UI.Bird")
+		if okBd and type(Bd) == "table" then
+			if type(Bd.Hide) == "function" then Bd.Hide() end
+			local card = type(Bd.Card) == "function" and Bd.Card()
+			if card and card.Hide then card:Hide() end
+		end
+		local okFP, FP = pcall(w.Mod, "UI.FlightPins")
+		if okFP and type(FP) == "table" and type(FP.Hide) == "function" then FP.Hide() end
 		if shotStub(w, "Booking", {
 			ON = true,
 			State = function()
