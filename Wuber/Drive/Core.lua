@@ -77,7 +77,7 @@ DR.OPT_DEFAULTS = {
 	autoPause = true,
 	watchChannels = "services, trade, lookingforgroup, world, general",
 	keywords = DR.KEYWORDS,
-	whisperMode = "auto", autoTrade = true, acceptUnder = false, remindPay = true, kickAfter = true,
+	whisperMode = "auto", autoTrade = true, acceptUnder = false, remindPay = true, kickAfter = true, kickNow = false,
 	autoBlock = true, tellBlocked = true, needShards = true, lowShards = 3,
 	adEvery = 15, adChannels = "services, trade, lookingforgroup", awayGuard = true,
 	target = 100000, ritual = "", inviteCap = 8, inviteTimeout = 90, helpSeen = "",

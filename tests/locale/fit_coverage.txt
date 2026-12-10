@@ -164,6 +164,7 @@ drawn	Asking %s · declined
 drawn	Asking %s · no answer
 drawn	Asking %s...
 drawn	At most once every 15 minutes, never in combat, only when you click. Change the line in Messages.
+drawn	At once
 drawn	Auto
 drawn	Auto mode is careful now: Wuber invites by itself when a whisper clearly asks for a ride (public chat buyers only if you switch that on). Anything a whisper leaves unclear waits in your list as a lead.
 drawn	Auto-accept %s · your time %dg an hour
@@ -462,6 +463,7 @@ drawn	Remove my listing
 drawn	Remove riders after the thanks
 drawn	Removed from the group
 drawn	Replay
+drawn	Reply
 drawn	Report a bug
 drawn	Request buttons
 drawn	Request summon · %s
@@ -629,6 +631,7 @@ drawn	What riders see about you
 drawn	What's new in Wuber 2.4
 drawn	What's new in Wuber 2.5
 drawn	What's new in Wuber 2.6
+drawn	When full
 drawn	When riders wait
 drawn	Where I stand
 drawn	Where to get Wuber
