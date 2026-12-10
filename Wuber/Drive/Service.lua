@@ -651,7 +651,7 @@ function DR.RemoveSummoner(name)
 	return true
 end
 
-local SHARED_CFG = { kickAfter = true, whisperMode = true, maxGroup = true, raidsum = true, raidclick = true, showPass = true,
+local SHARED_CFG = { kickAfter = true, kickNow = true, whisperMode = true, maxGroup = true, raidsum = true, raidclick = true, showPass = true,
 	clickersOffline = true, crewOnCall = true }
 
 -- One habit (W.db.drive.opts[key]), cleaned; the shared ones go to the crew.

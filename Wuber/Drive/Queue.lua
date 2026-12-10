@@ -1350,7 +1350,7 @@ local function applyConfig(mine, a, b, c3, d, e, f, g, h, i, j, k)
 	if price then ch.price = math.max(W.MIN_PRICE or 5000, math.min(99999999, price)) end
 	local mg = W.Int(c3)
 	if mg then opts.maxGroup = math.max(3, math.min(40, mg)) end
-	opts.kickAfter = d == "1"
+	opts.kickAfter, opts.kickNow = (d == "1" or d == "2"), d == "2"
 	if e == "auto" or e == "macro" or e == "box" or e == "off" then opts.whisperMode = e end
 	ch.dest = W.Clean(f or "", 32)
 	DR.SyncRoster()

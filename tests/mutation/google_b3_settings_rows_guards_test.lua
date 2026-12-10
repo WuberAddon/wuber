@@ -145,13 +145,15 @@ test("mutation b3 settings rows: crew window Remove riders toggle keeps captain 
 	DR.IsCaptain = function() return false end
 	local st = openDriving(w, d)
 	local t = st.controls["drive.kickAfter"]
-	ok(t, "drive.kickAfter toggle")
+	ok(t and t.buttons and t.buttons[3], "drive.kickAfter segmented control")
 	DR.opts().kickAfter = true
+	DR.opts().kickNow = false
 	d.W.UI.UpdateSettings()
 	w:advance(0.5)
-	t:Click()
+	d:scrollIntoView(t)
+	d:clickOn(t.buttons[3])
 	w:advance(0.5)
-	eq(t.on, true, "crew toggle remains on matching captain")
+	eq(t.value, "full", "crew control remains on When full matching captain")
 	eq(DR.opts().kickAfter, true, "saved kickAfter unchanged")
 	T.clean(w)
 end)
