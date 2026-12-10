@@ -3455,7 +3455,6 @@ L["\"Get Wuber\" goes with your next big-button click."] = "「取得 Wuber」�
 L["Notes go to %s once it marks this window too"] = "當 %s 也標記此視窗後，備註會傳給它"
 L["Notes no longer go to %s"] = "備註不再傳給 %s"
 L["My own window"] = "我自己的視窗"
-L["Share customer notes with this window. Only mark your own characters."] = "與此視窗共用顧客備註。只標記你自己的角色。"
 L["my window"] = "我的視窗"
 L["No changes to save"] = "沒有要儲存的更改"
 L["Nothing to save: the note is empty"] = "沒有可儲存的：備註是空的"
@@ -4101,6 +4100,8 @@ L["Note..."] = "備註..."
 -- L["Reply"] = "Reply"
 -- L["Whispers them Wuber's reply, once."] = "Whispers them Wuber's reply, once."
 
+-- L["heard by %s"] = "heard by %s"
+-- L["Share customer notes with this window and see the chat requests it hears. Only mark your own characters."] = "Share customer notes with this window and see the chat requests it hears. Only mark your own characters."
 -- [05a]
 -- L["Suggestions"] = "Suggestions"
 -- L["suggestions for you hearthstone quests next stop home"] = "suggestions for you hearthstone quests next stop home"
@@ -4124,6 +4125,12 @@ L["Note..."] = "備註..."
 -- L["Click to be notified when a driver opens here."] = "Click to be notified when a driver opens here."
 -- L["Hide for today"] = "Hide for today"
 -- L["Hides this suggestion until tomorrow's server reset."] = "Hides this suggestion until tomorrow's server reset."
+-- [08c] TODO: translate
+-- L["All time: %s · %s"] = "All time: %s · %s"
+-- L["Best shift: %s on %s"] = "Best shift: %s on %s"
+-- L["Gold earned: %s"] = "Gold earned: %s"
+
+-- L["Next stop %s? %s summons there · %s."] = "Next stop %s? %s summons there · %s."
 
 -- L["Play Wuber sounds on the Master channel"] = "Play Wuber sounds on the Master channel"
 -- L["Heard with the game's Sound Effects off."] = "Heard with the game's Sound Effects off."

@@ -91,7 +91,8 @@ do
 				end
 			end
 			undo(restoreCustomers)
-			local c = dr.Lead("Dan Miller", "WTB summon to Orgrimmar", "public")
+			local c = dr.Lead("Dan Miller", "anyone doing summons today? need to get to Orgrimmar soon pls", "relay")
+			if c then c.heardVia = "mia"; c.heardKind = "i" end
 			if c and type(dr.ReplyNote) == "function" then dr.ReplyNote(c.name, true, nil, "auto") end
 			local c2 = dr.Lead("Eva Stone", "WTB summon to Orgrimmar", "public")
 			if c2 and type(dr.ReplyHeard) == "function" then
@@ -383,7 +384,7 @@ end
 
 do
 	local DEMO = {
-		week = { rides = 12, saved = 5400, about = true, topDriver = "Mia", topDriverN = 5, summons = 23, riders = 17 },
+		week = { rides = 12, saved = 5400, about = true, topDriver = "Mia", topDriverN = 5, summons = 23, riders = 17, gold = 240000 },
 		rank = { label = "Cabbie", n = 41, nextAt = 50, nextLabel = "Black Cab", gained = 9 },
 	}
 	local shownWas
@@ -1955,6 +1956,71 @@ screen({ id = "skip_boat_card_boat", side = "rider", noWin = true,
 	hide = function(w)
 		local Bd = w and w.Mod("UI.Bird")
 		if Bd and Bd.Hide then Bd.Hide() end
+	end })
+
+---------------------------------------------------------------------------
+-- tests/layout/cant_fly_screens.lua: 2.6.3 step 05d (next_stop_card)
+---------------------------------------------------------------------------
+
+screen({ id = "next_stop_card", side = "rider", noWin = true,
+	title = "Next stop self-appearing card (12-word budget)",
+	need = gate("UI.Bird", function(W)
+		return type(W.Mod("UI.Bird")) == "table" and type(W.Mod("UI.Bird").TryNextStop) == "function"
+	end),
+	run = function(w)
+		local Bd = w.Mod("UI.Bird")
+		local FP = w.Mod("UI.FlightPins")
+		local now = type(GetTime) == "function" and GetTime() or 0
+		if w.Booking then
+			shotStub(w.Booking, "ON", true)
+			shotStub(w.Booking, "State", function() return { active = false } end)
+			shotStub(w.Booking, "Plan", function(place, cap)
+				return {
+					place = place,
+					maxCopper = cap,
+					count = 1,
+					drivers = { {
+						key = "mia runner",
+						name = "Mia Runner",
+						price = 10000,
+						addr = "Mia Runner",
+						driver = {
+							key = "mia runner",
+							name = "Mia Runner",
+							short = "Wolfgangbert",
+							dest = place,
+							price = 10000,
+							state = "open",
+							team = 3,
+							heard = now,
+						},
+					} },
+				}
+			end)
+		end
+		if w.net then shotStub(w.net, "cantSend", false) end
+		shotStub(w, "ride", nil)
+		if w.db then
+			shotStub(w.db, "suggestions", true)
+			shotStub(w.db, "birdTip", true)
+		end
+		if w.Heading then
+			shotStub(w.Heading, "Best", function()
+				return { source = "polestar", place = "Gadgetzan", handin = false, mark = false, since = now }
+			end)
+		end
+		if w.UI and w.UI.state and w.UI.state.win and w.UI.state.win.Hide then w.UI.state.win:Hide() end
+		if FP and FP.Hide then FP.Hide() end
+		local prev = Bd and Bd.Card and Bd.Card()
+		if prev and prev.Hide then prev:Hide() end
+		if Bd and Bd.Hide then Bd.Hide() end
+		if Bd and Bd.HideNextStop then Bd.HideNextStop(true) end
+		if not (Bd and Bd.TryNextStop and Bd.TryNextStop(true)) then return "UI.Bird.TryNextStop() returned false" end
+		return true
+	end,
+	hide = function(w)
+		local Bd = w and w.Mod("UI.Bird")
+		if Bd and Bd.HideNextStop then Bd.HideNextStop(true) end
 	end })
 
 -- tests/layout/nobody_screens.lua: 2.6.3 step 03c (sorry_nobody_asked, sorry_nobody_open)

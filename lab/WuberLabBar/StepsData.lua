@@ -46,6 +46,7 @@ WuberLabBarSteps = {
 		{ k = "s", n = 54, t = "Needs a driver open to your Hearthstone's city, and your Hearthstone on cooldown (use it once). Hover the Hearthstone: the tooltip names the driver." },
 		-- [05c]
 		-- [05d]
+		{ k = "s", n = 55, t = "Needs a driver open in a town Wuber lists, in another zone and far from you (your second account can drive), and Wuber's window closed. Then any one of: a Polestar, RestedXP or Guidelime guide step in that town; TomTom's arrow set there by a Questie pin; the game's own map pin there; a Shortest Path journey there. Make the target appear or change now (finish the step, click the pin). A small Wuber card offers the summon; Summon me books it at once. Not now hides it; it never shows in a fight, never for a place in the zone you are in, and never for a pin that was already there when you logged in." },
 		{ k = "h", t = "Flights and boats" },
 		-- [06a]
 		{ k = "s", n = 61, t = "Needs a driver open to a place you have NOT discovered by flight. Talk to a flight master: the card says you can't fly there yet and names the driver; the flight map marks that place." },
@@ -59,6 +60,7 @@ WuberLabBarSteps = {
 		-- [08b]
 		{ k = "s", n = 81, t = "On a driver with paid rides on more than one day: the console shows your day streak." },
 		-- [08c]
+		{ k = "s", n = 83, t = "On a driver with paid rides on more than one day: Earnings shows All time and your best shift, and the weekly card shows the week's gold." },
 		{ k = "h", t = "Part-time driving" },
 		-- [09a]
 		{ k = "s", n = 91, t = "Set the clock beside Open to 15 minutes and open with your crew: the console counts down; at the end Wuber finishes any riders waiting and closes." },
@@ -85,6 +87,7 @@ WuberLabBarSteps = {
 		-- [14b]
 		{ k = "s", n = 143, t = "Needs your Warlock with a rider in the group (mid-ride) and a second account outside it, with /console taintLog 1 set before you start. The second account asks in Trade for your place: its row shows no whispered chip. Press Reply on that row: one whisper arrives, whispered shows and Reply turns grey. Ask again from the second account and wait ten seconds: Reply works once more. Start a fight: Reply is grey and its tooltip says why. Say if an error or a blocked-action line showed." },
 		-- [14c]
+		{ k = "s", n = 144, t = "Needs your Warlock open, your own clicker account in its group standing in ANOTHER city, and a third account in that city. On the Crew page mark each of your two windows as my window on the other. On the third account type a long unclear line in Trade, for example: anyone doing summons today? need to get to (your place) soon pls. Your Warlock's list shows that line with heard by and the clicker's name, and nobody is whispered or invited by it. Switch my window off on one side: the next line no longer arrives." },
 		-- [14d]
 		{ k = "s", n = 145, t = "On your Warlock in Advanced mode, open: the Riders line of the Drive tab and the small window both say Whisper back: on. Click it on the small window: both say off, Settings, Driving agrees, and a Trade request for your place from a second account gets no whisper. Click again: on. Say if the small window's buttons moved off the window." },
 		{ k = "s", n = 146, t = "Needs a second account that is already in a group with someone else. Click its chat request on your list to invite it: the row says already in a group, and your next big-button click whispers it nothing. Then whisper summon from the grouped account: that one IS told it is already in a group." },
@@ -99,7 +102,10 @@ WuberLabBarSteps = {
 		-- [17b]
 		{ k = "s", n = 66, t = "In the game's own sound options untick Sound Effects (leave Master on). Open Game facts and press \"Lead sound\". Say if you heard a sound. Tick Sound Effects again afterwards." },
 		-- [17c]
+		{ k = "s", n = 48, t = "Warlock open as a driver with chat watching on and Invite public askers off. From a second account in the same city type in Trade: wtb summon. On the Warlock: a sound plays and the request is on your list. When its age shows about 30 seconds, type the same line again: the age goes back to zero and the sound plays again. Then leave it alone: the request is gone about a minute later." },
+		{ k = "s", n = 49, t = "Put the second account in a group with any other character. Type wtb summon in Trade again and click the request on the Warlock to invite: the row turns dim and says already in a group. Wait: it is gone about half a minute later. Do it once more and right-click the dim row: gone at once." },
 		-- [17d]
+		{ k = "s", n = 50, t = "Summon the second account and do not pay yet. From it whisper the Warlock: how much? The big button now offers the reminder; click it once: the second account gets your price line. Wait half a minute, type how much in party chat: the same, one click, one whisper. Nothing was whispered before you clicked." },
 		-- [17e]
 		-- [17f]
 		-- [17g]

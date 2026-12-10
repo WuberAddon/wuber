@@ -256,11 +256,23 @@ test("net.heading.polestar: worth-it (next table vs TravelSaved 60/180), turnin 
 	T.clean(w)
 end)
 
+local function reloadHeading(W, env)
+	local fn, err = loadfile("Wuber/Net/Heading.lua")
+	if not fn then error("reloadHeading: " .. tostring(err), 0) end
+	setfenv(fn, env)
+	local savedMod = W.Module
+	W.Module = function() return {} end
+	local okLoad, rerr = pcall(fn, "Wuber", W)
+	W.Module = savedMod
+	if not okLoad then error(rerr, 0) end
+end
+
 test("net.heading.polestar: watch registers STEP_CHANGED once only after OnChange; API.version 2 skips On but still reads", function()
 	-- Case A: API.version 1 -> On("STEP_CHANGED", fire) called once after OnChange
 	local w = T.newWorld()
 	local r = T.rider(w)
 	T.settle(w)
+	reloadHeading(r.W, r.env)
 
 	setPlayerPos(r, 1413, 0.5, 0.5)
 	local currentTarget = { map = 1446, x = 0.515, y = 0.285, next = {} }

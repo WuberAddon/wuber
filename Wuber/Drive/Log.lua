@@ -2,7 +2,7 @@
 -- Purpose: Earnings log and stats (was Drive_Log.lua).
 -- API: W.Drive, DR.Log, DR.LogRide, DR.LogTeamRide, DR.LogRaid, DR.RaidCount, DR.LogAsk, DR.LogNet,
 --   DR.LogRivals, DR.Rivals, DR.LogTick, DR.ResetStats, DR.RestoreStats, DR.Stats, DR.LogSince, DR.LogTotals, DR.Hours,
---   DR.BestHours, DR.TryHours, DR.BusySoon, DR.ServerDay, DR.Streak, DR.TonightRides, DR.IsBestNight,
+--   DR.BestHours, DR.TryHours, DR.BusySoon, DR.ServerDay, DR.Streak, DR.TonightRides, DR.IsBestNight, DR.EarningsRecords,
 --   DR.WDAYS, DR.Heatmap, DR.RideCount, DR.ShiftCheck, DR.ShiftSummary,
 --   DR.LogReport, DR.LogPrune, DR.SummonAvg (FEAT-01: the usual summon time of the last 20 whole rides; 2.6.0: the
 --   median, so one slow ride does not move it),
@@ -957,6 +957,44 @@ function DR.IsBestNight(sum)
 		end
 	end
 	return hasPrev and todayCopper > prevBest
+end
+
+-- (2.6.3, 08c) All-time totals and best shift (highest-earning calendar day) from the log.
+-- scope "me" (default): this account's rides; "crew": includes team lines.
+-- Returns { copper, rides, bestCopper, bestAt } (bestCopper = 0, bestAt = nil when no paid rides).
+function DR.EarningsRecords(scope)
+	local l = log()
+	local out = { copper = 0, rides = 0, bestCopper = 0, bestAt = nil }
+	if not l then return out end
+	local byDay = {}
+	local function add(at, copper)
+		out.copper = out.copper + copper
+		out.rides = out.rides + 1
+		if copper > 0 then
+			local dk
+			if type(date) == "function" then
+				local ok, k = pcall(date, "%Y%m%d", at)
+				if ok and type(k) == "string" then dk = k end
+			end
+			dk = dk or tostring(math.floor(at / 86400))
+			local d = byDay[dk]
+			if not d then
+				d = { copper = 0, at = at }
+				byDay[dk] = d
+			end
+			d.copper = d.copper + copper
+			if at > d.at then d.at = at end
+		end
+	end
+	eachRide(l.rides, 0, add)
+	if scope == "crew" then eachRide(l.team, 0, add) end
+	for _, d in pairs(byDay) do
+		if d.copper > out.bestCopper or (d.copper == out.bestCopper and out.bestAt and d.at > out.bestAt) then
+			out.bestCopper = d.copper
+			out.bestAt = d.at
+		end
+	end
+	return out
 end
 
 -- The best weekday+hour slots by gold per open hour (at least 30 open minutes):
