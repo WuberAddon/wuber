@@ -374,14 +374,14 @@ test("lab 263fix netwatch: probe button joins on 1st press, sends on 2nd, handle
 	eq(c.env.GetChannelName("WuberLabNet"), 0, "WuberLabNet not joined without press")
 
 	-- First press: joins WuberLabNet, sends nothing
-	btn:Click()
+	c:clickOn(btn)
 	w:advance(3.5)
 	local idx = c.env.GetChannelName("WuberLabNet")
 	ok(idx > 0, "first press joined WuberLabNet")
 	eq(#lines(c, "chan", "probe joined WuberLabNet"), 1, "probe joined line written")
 
 	-- Second press: sends one WLABN message on CHANNEL at idx
-	btn:Click()
+	c:clickOn(btn)
 	w:advance(1)
 	local afterSend = 0
 	for _, e in ipairs(w.addonLog or {}) do
@@ -398,9 +398,9 @@ test("lab 263fix netwatch: probe button joins on 1st press, sends on 2nd, handle
 	local btn2 = findPanelButton(c2, "Channel probe")
 	c2.env.JoinTemporaryChannel = function() end
 	c2.env.JoinChannelByName = function() end
-	btn2:Click()
+	c2:clickOn(btn2)
 	w2:advance(3.5)
-	btn2:Click()
+	c2:clickOn(btn2)
 	eq(#lines(c2, "chan", "probe not in WuberLabNet"), 1, "refused join second press writes probe not in WuberLabNet")
 	local sent2 = 0
 	for _, e in ipairs(w2.addonLog or {}) do
