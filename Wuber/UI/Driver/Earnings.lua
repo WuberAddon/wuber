@@ -618,28 +618,55 @@ local function sliceLift(content, view)
 	end
 	return math.max(0, math.min(80, math.floor(view - edge + 0.5)))
 end
+-- when scrolled to the bottom, the view's top edge (at `edge` px below content's top) should not
+-- slice a text either: returns the small extra bottom padding (px) to push `edge` past it into a gap.
+local function sliceTopPad(content, edge)
+	local top = N(content:GetTop())
+	if not top or edge <= 0 then return 0 end
+	local cur = edge
+	local function walk(f)
+		for _, r in ipairs({ f:GetRegions() }) do
+			local tx = r:GetObjectType() == "FontString" and r:IsShown() and r:GetText()
+			local t, b = N(r:GetTop()), N(r:GetBottom())
+			if type(tx) == "string" and tx:match("%S") and t and b and top - t < cur - 0.5 and top - b > cur + 0.5 then
+				cur = top - b + 1
+			end
+		end
+		for _, ch in ipairs({ f:GetChildren() }) do if ch:IsShown() then walk(ch) end end
+	end
+	for _ = 1, 4 do -- a nudged edge can land in a text below: again until it rests in a gap
+		local was = cur
+		walk(content)
+		if cur == was then break end
+	end
+	return math.max(0, math.min(40, math.floor(cur - edge + 0.5)))
+end
 -- (r50 H24-05) the cue's strip: kept only while a word or button (up to `bottom`, the last control's edge) lies below the view
-local function applyStrip(s, c, bottom)
+local function applyStrip(s, c, bottom, contentH)
 	local full = (N(s.scroll:GetHeight()) or 0) + (s.strip or 0)
 	local need = full > 0 and bottom > full
 	local strip = need and CUE_STRIP or 0
+	local pad = 0
 	-- and a little more when the edge would slice the heatmap's hour labels (or any text)
 	if need then
 		-- (speed) the lift walks every text on the page asking the layout for its edges; the page only moves when its data, words
 		-- or sizes do, so the answer is kept under a stamp of what they are and asked again only when the stamp changes
 		local iou, cut = s.iou, s.cutW or s.cut
 		local heat = s.heatW or s.heat
-		local stamp = table.concat({ dataVer, full, bottom, s.range, s.scope, tostring(adv()), tostring(c == (s.side and s.side.content)),
+		local stamp = table.concat({ dataVer, full, bottom, tostring(contentH), s.range, s.scope, tostring(adv()), tostring(c == (s.side and s.side.content)),
 			tostring(s.stats:GetText()), tostring(s.allTime and s.allTime:GetText()), tostring(s.bestShift and s.bestShift:GetText()),
 			tostring(s.topText), tostring(s.tryText), tostring(iou and iou:IsShown() and iou.text:GetText()),
 			tostring(cut and cut:IsShown() and cut:GetHeight()), tostring(N(s.dash and s.dash:GetHeight())), tostring(heat and heat.picked),
 			tostring(heat and N(heat:GetHeight())) }, "|")
 		if s.liftStamp ~= stamp then
 			s.liftValue = sliceLift(c, full - CUE_STRIP)
+			local view = full - CUE_STRIP - (s.liftValue or 0)
+			s.bottomPad = contentH and contentH > view and sliceTopPad(c, contentH - view) or 0
 			-- a page the game has not placed yet (no top) answers 0: asked again next time, not kept
 			s.liftStamp = N(c:GetTop()) and stamp or nil
 		end
 		strip = strip + (s.liftValue or 0)
+		pad = s.bottomPad or 0
 	end
 	if (s.strip or 0) ~= strip then
 		s.strip = strip
@@ -647,6 +674,7 @@ local function applyStrip(s, c, bottom)
 		s.scroll:SetPoint("TOPLEFT", s.frame, "TOPLEFT", 0, -s.scrollY)
 		s.scroll:SetPoint("BOTTOMRIGHT", s.frame, "BOTTOMRIGHT", 0, 6 + strip)
 	end
+	return pad
 end
 local function moreCue(s)
 	local sc, cue = s.scroll, s.cue
@@ -1007,8 +1035,8 @@ D.screens.earnings = function(parent)
 				s.reset:SetPoint("TOPRIGHT", c, "TOPRIGHT", -PAD - 2, -ly)
 				s.reset:Show()
 				-- (r50 H24-05) unfolded too: the cue's strip follows the real bottom (the reset link), not the padding
-				applyStrip(s, c, ly + (N(s.reset:GetHeight()) or 30))
-				s.scroll:SetContentHeight(ly + 40)
+				local pad = applyStrip(s, c, ly + (N(s.reset:GetHeight()) or 30), ly + 40)
+				s.scroll:SetContentHeight(ly + 40 + pad)
 			end
 			-- (2.3) the crew's casts and clicks this shift (Crew view; unfolded: always, with the
 			-- shares), the rainchecks given
@@ -1028,8 +1056,8 @@ D.screens.earnings = function(parent)
 				y = y + 40
 				-- taller than the view: the view gives up a strip at its bottom for the cue (the cue
 				-- lives in it, so nothing is drawn under the pill); it stays while the page is taller than the view
-				applyStrip(s, c, y - 40 + (N(s.reset:GetHeight()) or 30))
-				s.scroll:SetContentHeight(y)
+				local pad = applyStrip(s, c, y - 40 + (N(s.reset:GetHeight()) or 30), y)
+				s.scroll:SetContentHeight(y + pad)
 			end
 		else
 			setShown(s.heat, false)
