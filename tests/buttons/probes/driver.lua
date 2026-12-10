@@ -288,4 +288,6 @@ return {
 		end },
 	{ id = "-- <Button> @Build.lua", on = "console_open",
 		skip = "no probe yet (added by tools/update-gates.sh): write a real probe (does + check) or give the real reason" },
+	{ id = "Whisper back: on <Button> @Mini.lua", on = "console_open",
+		skip = "no probe yet (added by tools/update-gates.sh): write a real probe (does + check) or give the real reason" },
 }

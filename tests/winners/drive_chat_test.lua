@@ -217,7 +217,7 @@ test('breakit Drive.Chat: a rider is not told twice that the driver is busy', fu
  local d = T.driver(w, T.ANA)
  T.settle(w)
  local DR = d.W.Drive
- local c = { name = 'Dan Miller', key = 'dan miller', state = 'lead', heardBy = string.lower(d.player.name), at = 0, busy = true, isBusy = true }
+ local c = { name = 'Dan Miller', key = 'dan miller', state = 'lead', source = 'whisper', heardBy = string.lower(d.player.name), at = 0, busy = true, isBusy = true }
  DR.Sorted = function() return { c } end
  local function pending(kind)
   for _, e in ipairs(DR.Pending()) do

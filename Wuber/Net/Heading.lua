@@ -440,6 +440,87 @@ end
 --
 --
 -- [reader:rxp] step 04h writes between these two lines and nowhere else
+do
+	local RXP_HOP_TAGS = {
+		fly = true,
+		zone = true,
+		zoneskip = true,
+		hs = true,
+		deathskip = true,
+	}
+
+	local function rxpLoaded()
+		local f = (type(C_AddOns) == "table" and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
+		if type(f) ~= "function" then return false end
+		local ok, a, b = pcall(f, "RXPGuides")
+		if not ok then return false end
+		if b ~= nil then return plain(a) == true and plain(b) == true end
+		return plain(a) == true
+	end
+
+	W.Heading.Register({
+		id = "rxp",
+		read = function()
+			if not rxpLoaded() then return nil end
+
+			local af = rawget(_G, "RXPG_ARROW")
+			if type(af) ~= "table" or type(af.IsShown) ~= "function" then return nil end
+			if plain(af:IsShown()) ~= true then return nil end
+
+			local deadFn = rawget(_G, "UnitIsDeadOrGhost")
+			if type(deadFn) == "function" and plain(deadFn("player")) then
+				return nil
+			end
+
+			local el = af.element
+			if type(el) ~= "table" then return nil end
+			if not plain(el.arrow) then return nil end
+
+			local gen = plain(el.generated)
+			if gen ~= nil and gen ~= 0 then return nil end
+
+			if plain(el.skip) or plain(el.hidden) or plain(el.completed) then return nil end
+
+			local step = el.step
+			if type(step) ~= "table" or plain(step.active) ~= true then return nil end
+
+			local parent = el.parent
+			if type(parent) == "table" and (plain(parent.completed) or plain(parent.skip)) then
+				return nil
+			end
+
+			local handin = false
+			local elems = step.elements
+			if type(elems) == "table" then
+				local n = #elems
+				if n > 40 then return nil end
+				for i = 1, n do
+					local e = elems[i]
+					if type(e) == "table" then
+						if not plain(e.completed) and not plain(e.skip) then
+							local tag = plain(e.tag)
+							if type(tag) == "string" then
+								if RXP_HOP_TAGS[tag] then return nil end
+								if tag == "turnin" then handin = true end
+							end
+						end
+					end
+				end
+			end
+
+			local x, y = plain(el.x), plain(el.y)
+			if type(x) == "number" and type(y) == "number" then
+				x = x / 100
+				y = y / 100
+			else
+				x = el.x
+				y = el.y
+			end
+
+			return { map = el.zone, x = x, y = y, handin = handin }
+		end,
+	})
+end
 -- [/reader:rxp]
 --
 --

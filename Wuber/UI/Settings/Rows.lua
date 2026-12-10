@@ -3,7 +3,7 @@
 --   options. (design 2) A page is groups of rows (T.RowGroup): row() adds a row to the group of the row before it,
 --   section() starts a new group under a quiet heading that does not say the page's name again.
 -- API: UI.settings
--- Internals: LISTWORDS, buildNoteRows, buildNotesSwitch, INNER, KEYWORDS, N, PAD, S, TOP_H, WIN_W, btn, index, buildDriving, keyRow, optToggle, tipsOn, setTips, buildDriving2, buildDriving3, buildRiding8,
+-- Internals: LISTWORDS, buildNoteRows, buildNotesSwitch, INNER, KEYWORDS, N, PAD, S, TOP_H, WIN_W, btn, index, buildDriving, keyRow, optToggle, tipsOn, setTips, buildDriving2, buildDriving3, buildRiding8, buildRidingAdv,
 --   buildWindow8, languageRow, eatsRow, sync8, buttonRow, call, db, dopts, hiddenCount, inCombat, isWarlock, row, runCheck,
 --   safeScript, section, headingText, groupAt, grow, set, st, toggleRow, friendlyPlatesOn, turnOnPlates, newerVersion, aboutText,
 --   syncUpdates (round 11); (decisions N) resetDone ("3 settings reset." with Undo for 10 s), SENDING and sendingRow (the
@@ -85,6 +85,7 @@ local KEYWORDS = W.LWords(function() return {
 	[W.L["Show sellers heard in chat"]] = W.L["heard chat sellers selling summon trade public warlock list whisper"],
 	[W.L["Share drivers with my guild and group"]] = W.L["share guild group party raid drivers hidden messages ask friends"], -- (a Row's search words: never drawn)
 	[W.L["Flight offers"]] = W.L["flight master tip flying flight path bird skip gryphon wyvern taxi"],
+	[W.L["Suggestions"]] = W.L["suggestions for you hearthstone quests next stop home"], -- (a Row's search words: never drawn)
 	[W.L["Favourite drivers online"]] = W.L["favourite favorite favourites heart online driving starts note toast alert notify ride"], -- 2.6.0
 	[W.L["Weekly recap"]] = W.L["week weekly recap summary monday card stats rides summons medals title"], -- 2.6.0
 	[W.L["Hidden drivers"]] = W.L["hide hidden block ignore unhide show"],
@@ -1119,6 +1120,10 @@ local function buildDriving(drive, dy)
 	if not st.portalSyncHooked then
 		st.portalSyncHooked = true
 		W.Listen("SETTINGS", function(key)
+			if key == "drive.autoReply" then
+				local ar = st.controls and st.controls["drive.autoReply"]
+				if ar and ar.SetOn and ar.on ~= (dopts().autoReply ~= false) then ar:SetOn(dopts().autoReply ~= false, true) end
+			end
 			if key == "drive.autoReply" or key == "drive.answerPortals" then syncPortalRow() end
 		end)
 	end
@@ -1607,16 +1612,16 @@ local function buildRiding8(c, y)
 	y = toggleRow(c, y, "weeklyRecap", W.L["Weekly recap"], W.L["A card with your last week, on your first login each Monday."],
 		W.L["On your first login after Monday 00:00, shows a card with your last week: rides, time saved, top driver and medals, and for drivers summons, riders served and title progress. Never in combat or in an instance. Nothing is sent. Off: no card; Show my week on the Trips tab still works."],
 		function() return db().weeklyRecap ~= false end, function(on) set("weeklyRecap", on and true or false) end)
+	-- (2.6.3 05a) "For you" suggestions on Ride home (on by default; stays in Simple)
+	y = toggleRow(c, y, "suggestions", W.L["Suggestions"], W.L["Suggest places you might want to go on Ride home."],
+		W.L["Shows suggestions on Ride home: your Hearthstone city while on cooldown, zones with your quests, and where your guide or arrow is sending you. Nothing is sent. Off: no suggestions."],
+		function() return db().suggestions ~= false end, function(on) set("suggestions", on and true or false) end)
 	y = buildNotesSwitch(c, y)
 	-- (Heard in chat, on by default when no Wuber driver is open) sellers heard in public chat, listed for a few minutes: never drivers
 	y = toggleRow(c, y, "heardSellers", W.L["Show sellers heard in chat"], W.L["List players who offer a summon in public chat. They are not Wuber drivers."],
 		W.L["Lists players who offer a summon in public chat you can already see, even if they don't use Wuber. They are not Wuber drivers and Wuber can't check them. Nothing about them is saved or sent. A row lasts 5 minutes. Off: nothing is listed."],
 		function() return db().heardSellers == true end, function(on) set("heardSellers", on and true or false) end)
 	y = Mod.eatsRow(c, y)
-	-- (2.6.0, Net.GroupRoute, on by default) the hidden question to the guild and group
-	y = toggleRow(c, y, "groupShare", W.L["Share drivers with my guild and group"], W.L["Hidden messages ask your guild and group which Wuber drivers they know. Nothing shows in chat."],
-		W.L["Wuber sends your guild, and your group when strangers are in it, one small hidden message about every 10 minutes: a question about which Wuber drivers they know, or the names of drivers you heard yourself. Drivers who hear the question answer you by whisper. Names you hear this way show only once each driver answers. Nothing shows in chat, and nothing is sent in combat or in an instance. Off: nothing is sent or answered this way."], -- (the Row's Tip: the tooltip sizes itself)
-		function() return db().groupShare ~= false end, function(on) set("groupShare", on and true or false) end)
 	-- (2.6.3, 263-D3) rider price limit for one-tap place booking: 1g..20g, default 10g
 	local limitRow
 	limitRow, y = row(c, y, W.L["Most I'll pay for a one-tap ride"], W.L["per summon"], W.L["Wuber only asks open drivers at or under this amount when you book a place. Drag to set from 1g to 20g."], "slider")
@@ -1630,6 +1635,15 @@ local function buildRiding8(c, y)
 	bookMax.holder:SetPoint("TOPLEFT", limitRow.below, "TOPLEFT", 0, 0)
 	T.Tip(bookMax, W.L["Most I'll pay for a one-tap ride"], W.L["Drag to set the most you'll pay for a one-tap ride, from 1g to 20g."])
 	st.controls.bookMaxGold = bookMax
+	return y
+end
+
+-- (2.6.3 11c) Riding rows shown only in Advanced mode: "Share drivers with my guild and group" and "Show the Clickers board"
+local function buildRidingAdv(c, y)
+	-- (2.6.0, Net.GroupRoute, on by default) the hidden question to the guild and group
+	y = toggleRow(c, y, "groupShare", W.L["Share drivers with my guild and group"], W.L["Hidden messages ask your guild and group which Wuber drivers they know. Nothing shows in chat."],
+		W.L["Wuber sends your guild, and your group when strangers are in it, one small hidden message about every 10 minutes: a question about which Wuber drivers they know, or the names of drivers you heard yourself. Drivers who hear the question answer you by whisper. Names you hear this way show only once each driver answers. Nothing shows in chat, and nothing is sent in combat or in an instance. Off: nothing is sent or answered this way."], -- (the Row's Tip: the tooltip sizes itself)
+		function() return db().groupShare ~= false end, function(on) set("groupShare", on and true or false) end)
 	-- (2.5.0) the Clickers board (Net.Clickers, on by default): only when the feature is built
 	if not (type(W.Clickers) == "table" and W.Clickers.Built()) then return y end
 	return toggleRow(c, y, "clickersBoard", W.L["Show the Clickers board"], W.L["A tab of Warlocks who need people to click their portal."],
@@ -1812,6 +1826,7 @@ Mod.optToggle = optToggle
 Mod.buildDriving2 = buildDriving2
 Mod.buildDriving3 = buildDriving3
 Mod.buildRiding8 = buildRiding8
+Mod.buildRidingAdv = buildRidingAdv
 Mod.buildWindow8 = buildWindow8
 Mod.languageRow = languageRow
 Mod.sync8 = sync8

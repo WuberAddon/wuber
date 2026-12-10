@@ -2,7 +2,8 @@
 -- Purpose: Earnings log and stats (was Drive_Log.lua).
 -- API: W.Drive, DR.Log, DR.LogRide, DR.LogTeamRide, DR.LogRaid, DR.RaidCount, DR.LogAsk, DR.LogNet,
 --   DR.LogRivals, DR.Rivals, DR.LogTick, DR.ResetStats, DR.RestoreStats, DR.Stats, DR.LogSince, DR.LogTotals, DR.Hours,
---   DR.BestHours, DR.TryHours, DR.BusySoon, DR.WDAYS, DR.Heatmap, DR.RideCount, DR.ShiftCheck, DR.ShiftSummary,
+--   DR.BestHours, DR.TryHours, DR.BusySoon, DR.ServerDay, DR.Streak, DR.TonightRides, DR.IsBestNight, DR.EarningsRecords,
+--   DR.WDAYS, DR.Heatmap, DR.RideCount, DR.ShiftCheck, DR.ShiftSummary,
 --   DR.LogReport, DR.LogPrune, DR.SummonAvg (FEAT-01: the usual summon time of the last 20 whole rides; 2.6.0: the
 --   median, so one slow ride does not move it),
 --   DR.CountAuto, DR.CountWrong, DR.AutoRecord, DR.AutoRecordText,
@@ -848,6 +849,154 @@ function DR.BusySoon()
 	return mins
 end
 
+local function serverNow()
+	local fn = rawget(_G, "GetServerTime")
+	if type(fn) == "function" then
+		local ok, t = pcall(fn)
+		if ok and type(t) == "number" then return t end
+	end
+	return now()
+end
+
+local function serverDayNum(sec)
+	return math.floor((tonumber(sec) or serverNow()) / 86400)
+end
+
+-- (2.6.3, 263-D12) Current server day index (server epoch day), or the day of `sec`.
+function DR.ServerDay(sec)
+	return serverDayNum(sec)
+end
+
+-- (2.6.3, 263-D12) Consecutive server days with at least one paid fare (copper > 0).
+-- Returns streakDays, hasToday (true when today has a paid fare; false when the streak
+-- ended yesterday and one fare today keeps it; 0, false when yesterday was missed).
+local streakCache
+function DR.Streak(atSec)
+	local l = log()
+	if not l then return 0, false end
+	local today = serverDayNum(atSec)
+	local nr, nt = #l.rides, #l.team
+	local lr, lt = l.rides[nr], l.team[nt]
+	local c = streakCache
+	if c and c.l == l and c.today == today and c.nr == nr and c.nt == nt and c.lr == lr and c.lt == lt then
+		return c.n, c.hasToday
+	end
+	local paidDays = {}
+	local function mark(at, copper)
+		if copper > 0 then
+			local d = serverDayNum(at)
+			if d <= today then paidDays[d] = true end
+		end
+	end
+	eachRide(l.rides, 0, mark)
+	eachRide(l.team, 0, mark)
+	local hasToday = paidDays[today] == true
+	local start = hasToday and today or (today - 1)
+	local n = 0
+	if paidDays[start] then
+		local d = start
+		while paidDays[d] do
+			n = n + 1
+			d = d - 1
+		end
+	end
+	streakCache = { l = l, today = today, nr = nr, nt = nt, lr = lr, lt = lt, n = n, hasToday = hasToday }
+	return n, hasToday
+end
+
+-- (2.6.3, 263-D12) Paid rides logged on the current server day (this account and crew).
+local tonightCache
+function DR.TonightRides(atSec)
+	local l = log()
+	if not l then return 0 end
+	local today = serverDayNum(atSec)
+	local nr, nt = #l.rides, #l.team
+	local lr, lt = l.rides[nr], l.team[nt]
+	local c = tonightCache
+	if c and c.l == l and c.today == today and c.nr == nr and c.nt == nt and c.lr == lr and c.lt == lt then
+		return c.n
+	end
+	local n = 0
+	local since = today * 86400
+	local function count(at, copper)
+		if copper > 0 and serverDayNum(at) == today then n = n + 1 end
+	end
+	eachRide(l.rides, since, count)
+	eachRide(l.team, since, count)
+	tonightCache = { l = l, today = today, nr = nr, nt = nt, lr = lr, lt = lt, n = n }
+	return n
+end
+
+-- (2.6.3, 263-D12) True when tonight's paid total strictly beats every earlier server day
+-- in the log (requires at least one earlier paid day in the log).
+function DR.IsBestNight(sum)
+	local l = log()
+	if not l then return false end
+	local refSec = (type(sum) == "table" and tonumber(sum.stop)) or serverNow()
+	local today = serverDayNum(refSec)
+	local byDay = {}
+	local function add(at, copper)
+		if copper > 0 then
+			local d = serverDayNum(at)
+			if d <= today then byDay[d] = (byDay[d] or 0) + copper end
+		end
+	end
+	eachRide(l.rides, 0, add)
+	eachRide(l.team, 0, add)
+	local todayCopper = byDay[today] or 0
+	if type(sum) == "table" then
+		local sc = (tonumber(sum.copper) or 0) + (tonumber(sum.crewCopper) or 0)
+		if sc > todayCopper then todayCopper = sc end
+	end
+	if todayCopper <= 0 then return false end
+	local prevBest, hasPrev = 0, false
+	for d, c in pairs(byDay) do
+		if d ~= today and c > 0 then
+			hasPrev = true
+			if c > prevBest then prevBest = c end
+		end
+	end
+	return hasPrev and todayCopper > prevBest
+end
+
+-- (2.6.3, 08c) All-time totals and best shift (highest-earning calendar day) from the log.
+-- scope "me" (default): this account's rides; "crew": includes team lines.
+-- Returns { copper, rides, bestCopper, bestAt } (bestCopper = 0, bestAt = nil when no paid rides).
+function DR.EarningsRecords(scope)
+	local l = log()
+	local out = { copper = 0, rides = 0, bestCopper = 0, bestAt = nil }
+	if not l then return out end
+	local byDay = {}
+	local function add(at, copper)
+		out.copper = out.copper + copper
+		out.rides = out.rides + 1
+		if copper > 0 then
+			local dk
+			if type(date) == "function" then
+				local ok, k = pcall(date, "%Y%m%d", at)
+				if ok and type(k) == "string" then dk = k end
+			end
+			dk = dk or tostring(math.floor(at / 86400))
+			local d = byDay[dk]
+			if not d then
+				d = { copper = 0, at = at }
+				byDay[dk] = d
+			end
+			d.copper = d.copper + copper
+			if at > d.at then d.at = at end
+		end
+	end
+	eachRide(l.rides, 0, add)
+	if scope == "crew" then eachRide(l.team, 0, add) end
+	for _, d in pairs(byDay) do
+		if d.copper > out.bestCopper or (d.copper == out.bestCopper and out.bestAt and d.at > out.bestAt) then
+			out.bestCopper = d.copper
+			out.bestAt = d.at
+		end
+	end
+	return out
+end
+
 -- The best weekday+hour slots by gold per open hour (at least 30 open minutes):
 -- { { wday, hour, perHour, rides, open } }, best first.
 function DR.BestHours(days, n)
@@ -919,7 +1068,11 @@ end
 -- by key; two payments of one ride (a short trade, then the rest) are one ride. The ride going
 -- on now is not counted: lines from after the rider joined this queue are left out.
 local rideIndex -- [key] = { sorted times }; rebuilt after the log changes
-W.Listen("DRIVE_LOG", function() rideIndex = nil end)
+W.Listen("DRIVE_LOG", function()
+	rideIndex = nil
+	streakCache = nil
+	tonightCache = nil
+end)
 
 local function indexRides()
 	local l = log()

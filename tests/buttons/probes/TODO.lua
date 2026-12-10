@@ -2456,6 +2456,35 @@ return {
 	{ id = "Crew <Button> @Build.lua", screen = "rank_card" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Crew <Button> @Draw.lua", screen = "first_fare_card" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Crew <Button> @Build.lua", screen = "first_fare_card" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Whisper back: on <Button> @Mini.lua", screen = "button_summoning" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Whisper back: on <Button> @Mini.lua", screen = "button_portal" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Whisper back: on <Button> @Mini.lua", screen = "menu_chat" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Whisper back: on <Button> @Mini.lua", screen = "pass_driver" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Whisper back: on <Button> @Mini.lua", screen = "console_summons45" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Whisper back: on <Button> @Mini.lua", screen = "console_summons900" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Whisper back: on <Button> @Mini.lua", screen = "sheet_places" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Whisper back: on <Button> @Mini.lua", screen = "wizard_noanswer_long" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Whisper back: on <Button> @Mini.lua", screen = "console_crew_short" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Whisper back: on <Button> @Mini.lua", screen = "console_crew_empty" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Whisper back: on <Button> @Mini.lua", screen = "crew_noanswer_long" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Whisper back: on <Button> @Mini.lua", screen = "console_last_ride_one" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Whisper back: on <Button> @Mini.lua", screen = "console_last_ride" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Whisper back: on <Button> @Mini.lua", screen = "gf_console_none" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Whisper back: on <Button> @Mini.lua", screen = "gf_console_still" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Whisper back: on <Button> @Mini.lua", screen = "sheet_gf_list" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Whisper back: on <Button> @Mini.lua", screen = "rank_own" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Whisper back: on <Button> @Mini.lua", screen = "tip_edge" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Whisper back: on <Button> @Mini.lua", screen = "tip_long" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Whisper back: on <Button> @Mini.lua", screen = "tip_whole" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Whisper back: on <Button> @Mini.lua", screen = "button_waiting" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Whisper back: on <Button> @Mini.lua", screen = "console_closed" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Whisper back: on <Button> @Mini.lua", screen = "note" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Whisper back: on <Button> @Mini.lua", screen = "row_marks" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Whisper back: on <Button> @Mini.lua", screen = "demand" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Whisper back: on <Button> @Mini.lua", screen = "pvp" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Whisper back: on <Button> @Mini.lua", screen = "raid" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Whisper back: on <Button> @Mini.lua", screen = "wizard_notlock" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Whisper back: on <Button> @Mini.lua", screen = "wizard_summoner" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "(no label) Build.lua <Frame> @Build.lua", screen = "console_lead_whispered" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "console_lead_whispered" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "-- <Button> @Build.lua", screen = "console_lead_whispered" }, -- added by tools/update-gates.sh: probe it, then remove this line
@@ -2483,4 +2512,7 @@ return {
 	{ id = "(no label) Secure.lua <Button> @Secure.lua", screen = "console_lead_whispered" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Open <Button> @Build.lua", screen = "console_lead_whispered" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Advertise <Button> @Build.lua", screen = "console_lead_whispered" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Whisper back: on <Button> @Mini.lua", screen = "console_lead_whispered" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Reply <Button> @Rows.lua", screen = "console_lead_whispered" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "E <Button> @Rows.lua", screen = "console_lead_whispered" }, -- added by tools/update-gates.sh: probe it, then remove this line
 }
