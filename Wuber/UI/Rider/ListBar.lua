@@ -386,7 +386,7 @@ function Mod.LayoutSeenBlock(sb, seen, isWatchingFn)
 			if ended then
 				bell.label:SetText(watchAgainWord)
 				local lw = math.ceil(math.max(T.MeasureText(watchAgainWord, "caption", "medium") * 1.08, N(T.FitWidth(bell.label, watchAgainWord)) or 0))
-				bellW = math.max(82, math.min(136, lw + 28))
+				bellW = math.max(82, math.min(180, lw + 32))
 				bell:SetSize(bellW, 20)
 				bell.fill:SetColor("card")
 				bell.icon:SetPoint("LEFT", bell, "LEFT", 7, 0)
