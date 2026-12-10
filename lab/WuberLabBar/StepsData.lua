@@ -36,6 +36,7 @@ WuberLabBarSteps = {
 		-- [04f]
 		-- [04g]
 		-- [04h]
+		{ k = "s", n = 56, t = "Only with RestedXP Guides running a guide whose step is in a city or town Wuber lists, in another zone and far away: open Wuber Ride: the For you row offers that place as Next stop (after 05a). On a 'fly to' step: no Next stop. Without RestedXP, skip this step." },
 		-- [04i]
 		-- [05a]
 		{ k = "s", n = 51, t = "Needs a driver open to your Hearthstone's city, and your Hearthstone on cooldown (use it once). Open Ride home: the For you row offers your home with that driver." },
@@ -76,6 +77,7 @@ WuberLabBarSteps = {
 		-- [11b]
 		{ k = "s", n = 112, t = "On a Warlock in Simple mode, alone: open the Drive tab twice (close Wuber in between). Both times the card says what it takes and offers to find two clickers; no Closed screen whose Open says no." },
 		-- [11c]
+		{ k = "s", n = 113, t = "Settings, Riding in Simple mode: no Share drivers or Clickers board rows, but Show sellers heard in chat and Wuber Eats are still there. Turn Advanced on: the two are back, with the values you had." },
 		{ k = "h", t = "Driver tools" },
 		-- [14a]
 		{ k = "s", n = 141, t = "Needs your Warlock open in a city and a second account that is not in your group. On the second account ask in Trade for a summon to a place you do not serve, then for your own place. The served request's row on your Drive tab shows whispered and the other shows no chip; hover each: one line says why." },

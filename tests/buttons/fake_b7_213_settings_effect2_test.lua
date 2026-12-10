@@ -61,7 +61,7 @@ test("fake b7 213 settings effect: Show the Clickers board off takes the tab awa
 	a.W.Clickers.Ask(true)
 	w:advance(2)
 	eq(#d.W.Clickers.List(), 1, "control: the asking Warlock is on Dan's board")
-	local st = openSection(d, w, "riding", false)
+	local st = openSection(d, w, "riding", true)
 	ok(clickersTabShown(d), "control: the Clickers tab shows (on by default)")
 	local sw = st.controls.clickersBoard
 	eq(sw and sw.on, true, "control: the switch starts on")
