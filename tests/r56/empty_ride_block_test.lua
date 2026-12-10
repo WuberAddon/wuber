@@ -232,3 +232,31 @@ test("10a empty ride: search matching nobody while driver is open elsewhere show
 	ok(has(r, "Booty Bay"), "empty search state for Booty Bay shows")
 	T.clean(w)
 end)
+
+test("10a empty ride: with Group Finder on and 3 seen places, plainTop stays compact and Ping drivers stays inside clip", function()
+	local w = T.newWorld()
+	local r = rider(w)
+	r.env.C_LFGList = { HasActiveEntryInfo = function() return false end }
+	r.W.db.groupFinder = true
+	beacon(w, "Fms One", { dest = "Feathermoon Stronghold", price = 5000 })
+	beacon(w, "Fms Two", { dest = "Feathermoon Stronghold", price = 5000 })
+	beacon(w, "Org One", { dest = "Orgrimmar", price = 5000 })
+	beacon(w, "Bb One", { dest = "Booty Bay", price = 5000 })
+	w:advance(200)
+	r.W.db.seenDrivers["fms one"].at = r.env.time() - 2400
+	r.W.db.seenDrivers["fms two"].at = r.env.time() - 2400
+	r.W.db.seenDrivers["org one"].at = r.env.time() - 3600
+	r.W.db.seenDrivers["bb one"].at = r.env.time() - 7200
+	showHome(w, r)
+
+	local s = r.W.UI.state.screens.home
+	local e = s.empty
+	local sb = e and e.seenBlock
+	ok(sb and H.visible(sb), "seenBlock visible with Group Finder on")
+	ok(H.visible(e.ping), "Ping drivers visible")
+	local titleOff = (e:GetTop() or 0) - (e.title:GetTop() or 0)
+	ok(titleOff <= 8, "plainTop stays compact (<=8) when Group Finder moves below, got " .. tostring(titleOff))
+	ok((e.ping:GetBottom() or 0) >= (s.clip:GetBottom() or 0),
+		"Ping drivers bottom (" .. tostring(e.ping:GetBottom()) .. ") stays inside clip bottom (" .. tostring(s.clip:GetBottom()) .. ")")
+	T.clean(w)
+end)

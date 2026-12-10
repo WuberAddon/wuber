@@ -1427,7 +1427,7 @@ local function buildHome(body)
 				end
 			end
 			local plain = up ~= nil or seenBlockOn
-			local plainTop = seenBlockOn and (s.emptyUnder and 6 or 6) or (s.emptyUnder and 15 or 19)
+			local plainTop = seenBlockOn and 6 or (s.emptyUnder and 15 or 19)
 			local mapHintOn = s.hintOn == true and bplace == nil and not own
 			local bb = e.bounty
 			bb.place = bplace
@@ -1578,7 +1578,7 @@ local function buildHome(body)
 					off = s.preGfUnder and ((N(s.preGfTop) or UI.LIST_PAD) - UI.LIST_PAD + 4) or 0
 					avail = clipH - off
 					room = avail - (T.MAIN.foot - 8) - T.MAIN.h - 12
-					plainTop = s.preGfUnder and 15 or 19
+					plainTop = seenBlockOn and 6 or (s.preGfUnder and 15 or 19)
 					if plain and not bplace then e.title:ClearAllPoints() e.title:SetPoint("TOP", e, "TOP", 0, -plainTop) end
 				end
 				local top = plain and plainTop or (24 + 56 + 16)
