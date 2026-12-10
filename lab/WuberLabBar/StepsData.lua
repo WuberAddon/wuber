@@ -59,6 +59,7 @@ WuberLabBarSteps = {
 		-- [08b]
 		{ k = "s", n = 81, t = "On a driver with paid rides on more than one day: the console shows your day streak." },
 		-- [08c]
+		{ k = "s", n = 83, t = "On a driver with paid rides on more than one day: Earnings shows All time and your best shift, and the weekly card shows the week's gold." },
 		{ k = "h", t = "Part-time driving" },
 		-- [09a]
 		{ k = "s", n = 91, t = "Set the clock beside Open to 15 minutes and open with your crew: the console counts down; at the end Wuber finishes any riders waiting and closes." },
