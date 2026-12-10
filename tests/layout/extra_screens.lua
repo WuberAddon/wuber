@@ -433,6 +433,16 @@ function X.install(L, W)
 				return true
 			end }
 		added[#added + 1] = "settings_search_pay"
+		-- (2.6.3 17g) Settings > Sound page at both window widths, covering the Zensunim ping and Master channel switches
+		L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = { id = "settings_sound", side = "settings", unfold = true,
+			title = "Settings: Sound and effects",
+			run = function(w)
+				local r = settingsBase.run(w)
+				if r ~= true then return r end
+				w.UI.OpenSettings("sound")
+				return true
+			end }
+		added[#added + 1] = "settings_sound"
 	end
 	-- (round 47 H, AUD-155) the Confirm screen's dial for a free zeppelin trip: "The zeppelin is free, about 25 min
 	-- slower" takes two lines at the unfolded verdict's 15 px, and the dial makes room for the second

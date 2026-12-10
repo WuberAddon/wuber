@@ -113,6 +113,7 @@ WuberLabBarSteps = {
 		-- [17f]
 		{ k = "s", n = 67, t = "Shift-click a row on your driver list: a small box opens with the name selected. Press Ctrl+C, click into the chat line and press Ctrl+V: the name is there. Press Esc: the box closes and Wuber stays open. Do it once in a fight: no message about a blocked action." },
 		-- [17g]
+		{ k = "s", n = 69, t = "On the Warlock open Settings, Sound: Zensunim ping is on and Play Wuber sounds on the Master channel is off. Switch the Master one on and untick Sound Effects in the game's own sound options. Have the second account type wtb summon in Trade: you hear the ping. Switch Zensunim ping off and have it ask again a minute later: no ping. Then put all three back as they were." },
 		-- [17h]
 		{ k = "h", t = "End" },
 		{ k = "s", n = 990, t = "Click \"End test\", then log out normally (not Alt-F4) so the game saves the Lab report." },
