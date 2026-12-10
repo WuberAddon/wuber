@@ -36,6 +36,7 @@ WuberLabBarSteps = {
 		-- [04f]
 		-- [04g]
 		-- [04h]
+		{ k = "s", n = 56, t = "Only with RestedXP Guides running a guide whose step is in a city or town Wuber lists, in another zone and far away: open Wuber Ride: the For you row offers that place as Next stop (after 05a). On a 'fly to' step: no Next stop. Without RestedXP, skip this step." },
 		-- [04i]
 		-- [05a]
 		{ k = "s", n = 51, t = "Needs a driver open to your Hearthstone's city, and your Hearthstone on cooldown (use it once). Open Ride home: the For you row offers your home with that driver." },
