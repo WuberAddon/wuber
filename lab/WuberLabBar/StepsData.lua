@@ -35,6 +35,7 @@ WuberLabBarSteps = {
 		{ k = "s", n = 48, t = "Only with TomTom and Questie: Ctrl-click a Questie quest pin in a town Wuber lists, in another zone and far away, so TomTom's arrow points there. Open Wuber Ride: the For you row offers that town as Next stop (after 05a). Remove the waypoint: the chip goes within ten seconds." },
 		-- [04e]
 		-- [04f]
+		{ k = "s", n = 49, t = "Any character, no other addon needed: open the ZONE map of a far town Wuber lists and put the game's own pin on the town (Ctrl-click), open Wuber Ride: the For you row offers that town as Next stop (after 05a). Remove the pin: the chip goes within ten seconds." },
 		-- [04g]
 		{ k = "s", n = 50, t = "Only with Shortest Path Forever: Shift-click a far town Wuber lists, in another zone, on the world map so a journey starts. Open Wuber Ride: the For you row offers that town as Next stop (after 05a). Cancel the journey: the chip goes within ten seconds." },
 		-- [04h]

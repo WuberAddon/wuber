@@ -1819,7 +1819,9 @@ for _, e in ipairs({ "ADDON_LOADED", "PLAYER_LOGIN", "PLAYER_LOGOUT", "PLAYER_EN
 	-- an invite taken back, a summon changing
 	"GLOBAL_MOUSE_DOWN", "GLOBAL_MOUSE_UP", "TRADE_UPDATE", "TRADE_UPDATE_WARNINGS", "PARTY_INVITE_CANCEL", "INCOMING_SUMMON_CHANGED",
 	-- (Wuber Eats) an item's name arrives after GetItemInfo first answered nil (U1 of the Eats design)
-	"GET_ITEM_INFO_RECEIVED", "BAG_UPDATE_COOLDOWN", "QUEST_LOG_UPDATE" }) do
+	"GET_ITEM_INFO_RECEIVED", "BAG_UPDATE_COOLDOWN", "QUEST_LOG_UPDATE",
+	-- (2.6.3 04f) player map pin set, moved or cleared
+	"USER_WAYPOINT_UPDATED" }) do
 	H.KNOWN_EVENTS[e] = true
 end
 
@@ -5182,6 +5184,15 @@ function Client:setQuestLog(entries, fire)
 	if fire ~= false then self:fire("QUEST_LOG_UPDATE") end
 end
 
+function Client:setUserWaypoint(mapID, x, y, fire)
+	if mapID == nil then
+		self.userWaypoint = nil
+	else
+		self.userWaypoint = { uiMapID = mapID, position = H.vector(x, y) }
+	end
+	if fire ~= false then self:fire("USER_WAYPOINT_UPDATED") end
+end
+
 function Client:setPolestar(cfg)
 	local kept = {}
 	for _, a in ipairs(self.addons) do
@@ -7161,6 +7172,12 @@ function World:addClient(name, opts)
 		end,
 		GetMapGroupID = function() return nil end,
 		GetFallbackWorldMapID = function() return 947 end,
+		GetUserWaypoint = function()
+			local wp = client.userWaypoint
+			if not wp then return nil end
+			if client.secrets.C_Map then return { uiMapID = SECRET, position = vector(SECRET, SECRET) } end
+			return wp
+		end,
 	}
 	-- the game's safe opener (C side; refused in combat). The Lua openers below taint the map when addon code calls
 	-- them: tests/lib/maptaint.lua, rule c

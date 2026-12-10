@@ -1,7 +1,7 @@
 -- Module: UI.Rider.ListBar
 -- Purpose: the thin sort and filter row of Home's driver list (Sort chip, Free only chip; it stands right above the
---   driver rows), the grey line under it that says listings cannot be checked, and under the list: "N busy drivers
---   hidden · Show" and "Seen in the last 48 hours". Also the one place that decides whether a driver's note may be
+--   driver rows), and under the list: "N busy drivers hidden · Show", "Seen in the last 48 hours", and the grey line
+--   that says listings cannot be checked. Also the one place that decides whether a driver's note may be
 --   shown (NoteOf). Reads the roster rules from W.DriverList (Net.DriverList, Build A).
 -- API: UI.Rider.ListBar.Order, SetOrder, NextOrder, FreeOnly, SetFreeOnly, NoteOf, Apply, Build, LayoutBar, LayoutFoot
 -- Internals: chip, setChip, placeChips; module state freeOnly (session only, never saved)
@@ -157,15 +157,6 @@ function Mod.Build(s, content)
 		Mod.SetFreeOnly(not Mod.freeOnly)
 		UI.Refresh(true)
 	end, WORDS.freeTipTitle, WORDS.freeTipBody)
-	bar.line = T.Text(bar, "caption", "muted", "LEFT", "regular")
-	bar.line:SetWidth(INNER)
-	T.FitOrWrap(bar.line)
-	bar.line:SetText(WORDS.line)
-	bar.hit = CreateFrame("Frame", nil, bar)
-	bar.hit:EnableMouse(true)
-	bar.hit:SetPoint("TOPLEFT", bar.line, "TOPLEFT", 0, 0)
-	bar.hit:SetPoint("BOTTOMRIGHT", bar.line, "BOTTOMRIGHT", 0, 0)
-	T.Tip(bar.hit, WORDS.lineTipTitle, WORDS.lineTipBody)
 	bar:Hide()
 
 	local foot = CreateFrame("Frame", nil, content)
@@ -185,6 +176,15 @@ function Mod.Build(s, content)
 	T.FitOrWrap(foot.recent)
 	foot.recent:SetText(WORDS.recent)
 	foot.places = {}
+	foot.line = T.Text(foot, "caption", "muted", "LEFT", "regular")
+	foot.line:SetWidth(INNER)
+	T.FitOrWrap(foot.line)
+	foot.line:SetText(WORDS.line)
+	foot.hit = CreateFrame("Frame", nil, foot)
+	foot.hit:EnableMouse(true)
+	foot.hit:SetPoint("TOPLEFT", foot.line, "TOPLEFT", 0, 0)
+	foot.hit:SetPoint("BOTTOMRIGHT", foot.line, "BOTTOMRIGHT", 0, 0)
+	T.Tip(foot.hit, WORDS.lineTipTitle, WORDS.lineTipBody)
 	foot:Hide()
 	return bar, foot
 end
@@ -202,19 +202,15 @@ function Mod.LayoutBar(s, on, y)
 	setChip(bar.free, WORDS.free, Mod.freeOnly)
 	bar.free:ClearAllPoints()
 	bar.free:SetPoint("LEFT", bar.sort, "RIGHT", GAP, 0)
-	bar.line:ClearAllPoints()
-	bar.line:SetPoint("TOPLEFT", bar.sort, "BOTTOMLEFT", 0, -4)
-	local lineH = math.max(T.DrawnSize("caption"), math.ceil(N(bar.line:GetStringHeight()) or 0))
-	local h = CHIP_H + 4 + lineH
-	bar:SetSize(INNER, h)
+	bar:SetSize(INNER, CHIP_H)
 	bar:ClearAllPoints()
 	bar:SetPoint("TOPLEFT", s.content, "TOPLEFT", KitMod.PAD, -y)
 	bar:Show()
-	return h + 14 -- the list's own top gap (UI.LIST_PAD) under the bar, as above it
+	return CHIP_H + 14 -- the list's own top gap (UI.LIST_PAD) under the bar, as above it
 end
 
--- Under the list: the hidden count and the recent places. Places the foot at y; returns its height with the gap
--- under it (0: hidden). hidden: how many drivers Free only left out; shown: rows on the list.
+-- Under the list: the hidden count, the recent places, and the listings note. Places the foot at y; returns its height
+-- with the gap under it (0: hidden). hidden: how many drivers Free only left out; shown: rows on the list.
 function Mod.LayoutFoot(s, hidden, shown, y)
 	local foot = s.listFoot
 	if not foot then return 0 end
@@ -222,7 +218,10 @@ function Mod.LayoutFoot(s, hidden, shown, y)
 	local recent = {}
 	if DL and shown <= SHORT_LIST and type(DL.RecentPlaces) == "function" then recent = DL.RecentPlaces() or {} end
 	local showHidden = Mod.freeOnly and hidden > 0
-	if not showHidden and #recent == 0 then
+	local showNote = (hidden > 0) or (shown > 0 and shown < math.huge)
+	if not showHidden and #recent == 0 and not showNote then
+		foot.line:Hide()
+		foot.hit:Hide()
 		foot:Hide()
 		return 0
 	end
@@ -269,6 +268,15 @@ function Mod.LayoutFoot(s, hidden, shown, y)
 			x = x + cw + GAP
 		end
 		h = chipTop + (row + 1) * 24 + row * 6
+	end
+	setShown(foot.line, showNote)
+	setShown(foot.hit, showNote)
+	if showNote then
+		local top = h > 0 and (h + 8) or 0
+		foot.line:ClearAllPoints()
+		foot.line:SetPoint("TOPLEFT", foot, "TOPLEFT", 0, -top)
+		local lineH = math.max(T.DrawnSize("caption"), math.ceil(N(foot.line:GetStringHeight()) or 0))
+		h = top + lineH
 	end
 	foot:SetSize(INNER, h)
 	foot:ClearAllPoints()

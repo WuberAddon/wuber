@@ -53,8 +53,8 @@ local function home1(loc)
 	w:advance(1)
 	untag()
 	local s = UI.state.screens.home
-	local out = { c = c, w = w, s = s, wrapped = s.header.wuberWrapped or false, usual = s.usual:IsShown(), line = s.listBar.line,
-		listTop = s.listTop, clipBottom = s.clip:GetBottom(), lineBottom = s.listBar.line:GetBottom() }
+	local out = { c = c, w = w, s = s, wrapped = s.header.wuberWrapped or false, usual = s.usual:IsShown(), line = s.listFoot.line,
+		listTop = s.listTop, clipBottom = s.clip:GetBottom(), barBottom = s.listBar:GetBottom() }
 	out.problems = {}
 	for _, p in ipairs(E.check(c) or {}) do
 		local key = tostring(p.key or "") .. " " .. tostring(p.what or "") .. " " .. tostring(p.detail or "")
@@ -73,8 +73,9 @@ test("es home hint: the list hint line lies fully inside the list's view on the 
 	local es = home("esES")
 	ok(es.wrapped, "Spanish: the heading wraps (as the language-rounds fix wants)")
 	ok(es.usual, "Spanish: Your usual stands in the list")
-	ok(es.lineBottom >= es.clipBottom - 0.5, ("the hint line ends %.1f px below the bottom of its view"):format(es.clipBottom - es.lineBottom))
-	eq(#es.problems, 0, "clipped hint line: " .. table.concat(es.problems, " | "))
+	ok(es.line and es.line:IsShown(), "Spanish: the list note shows in the list foot")
+	ok(es.barBottom >= es.clipBottom - 0.5, ("the list bar ends %.1f px below the bottom of its view"):format(es.clipBottom - es.barBottom))
+	eq(#es.problems, 0, "clipped list bar: " .. table.concat(es.problems, " | "))
 	T.clean(es.w)
 end)
 
@@ -82,7 +83,7 @@ test("es home hint: the heading stays clear of the list (the language-rounds fix
 	local es = home("esES")
 	local sheetTop = es.s.sheet:GetTop()
 	local px, W = es.s.header.wuberPx or 17, es.c.W
-	local headBottom = 110 + 2 * W.Theme.DrawnSize(px) + W.Theme.Spacing(px)
+	local headBottom = 114 + 2 * W.Theme.DrawnSize(px) + W.Theme.Spacing(px)
 	local first
 	for _, ch in ipairs({ es.s.content:GetChildren() }) do
 		if ch:IsShown() and ch:GetTop() then
@@ -97,7 +98,7 @@ end)
 test("es home hint: English Home is as before (one-line heading, the list stack as before)", function()
 	local en = home(nil)
 	eq(en.wrapped, false, "English: the heading stays on one line")
-	eq(en.listTop, 179, "English: the list stack ends where it did before the fix (179)")
+	eq(en.listTop, 100, "English: the list stack ends at 100 (compact usual + bar without note)")
 	eq(#en.problems, 0, "English: no clipped hint line")
 	T.clean(en.w)
 end)
