@@ -4089,6 +4089,13 @@ L["Note..."] = "Nota..."
 -- L["Your wish is pinned: drivers see it."] = "Your wish is pinned: drivers see it."
 -- L["Unpin"] = "Unpin"
 -- L["Tell me when a driver opens"] = "Tell me when a driver opens"
+-- [08b] TODO: translate
+-- L["Day %d of your streak."] = "Day %d of your streak."
+-- L["One fare today keeps your %d-day streak."] = "One fare today keeps your %d-day streak."
+-- L["New best night!"] = "New best night!"
+-- L["That's your 10th rider tonight."] = "That's your 10th rider tonight."
+-- L["That's your 25th rider tonight."] = "That's your 25th rider tonight."
+-- L["That's your 50th rider tonight."] = "That's your 50th rider tonight."
 
 -- [05a]
 -- L["Suggestions"] = "Suggestions"

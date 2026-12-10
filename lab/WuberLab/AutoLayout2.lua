@@ -2121,6 +2121,77 @@ do
 end
 
 ---------------------------------------------------------------------------
+-- tests/layout/streak_records_screens.lua: day streak, keep-streak nudge, 10th rider praise, and shift best night
+---------------------------------------------------------------------------
+
+screen({ id = "console_streak_praise", side = "driver",
+	title = "Driver console: day streak and 10th rider praise line",
+	need = gate("streak and praise lines (Driver.StreakLine, Driver.PraiseLine, the tour's console_open)", function(W)
+		return type(W.Drive) == "table" and type(W.Driver) == "table"
+			and type(W.Driver.StreakLine) == "function" and type(W.Driver.PraiseLine) == "function"
+			and haveTour("console_open")
+	end),
+	run = function(w)
+		local r = runOf("console_open")(w)
+		if r ~= true then return r end
+		local dr, d = w.Drive, w.Driver
+		if shotStub(dr, "IsOpen", function() return true end) == false then return "no shot stub (L.PhotoKit)" end
+		shotStub(dr, "IsPaused", function() return false end)
+		shotStub(w, "Advanced", function() return false end)
+		shotStub(d, "StreakLine", function() return w.Lf("Day %d of your streak.", 4), "gold" end)
+		shotStub(d, "PraiseLine", function() return w.L["That's your 10th rider tonight."] end)
+		shotStub(d, "ConsoleHasCard", function() return false end)
+		refreshUI(w)
+		return true
+	end,
+	hide = function()
+		local b = tourScreen("console_open")
+		if b and type(b.hide) == "function" then pcall(b.hide) end
+	end })
+
+screen({ id = "console_streak_nudge", side = "driver",
+	title = "Driver console: keep-streak nudge while open",
+	need = gate("keep-streak nudge (Driver.StreakLine, the tour's console_open)", function(W)
+		return type(W.Drive) == "table" and type(W.Driver) == "table"
+			and type(W.Driver.StreakLine) == "function"
+			and haveTour("console_open")
+	end),
+	run = function(w)
+		local r = runOf("console_open")(w)
+		if r ~= true then return r end
+		local dr, d = w.Drive, w.Driver
+		if shotStub(dr, "IsOpen", function() return true end) == false then return "no shot stub (L.PhotoKit)" end
+		shotStub(dr, "IsPaused", function() return false end)
+		shotStub(w, "Advanced", function() return false end)
+		shotStub(d, "StreakLine", function() return w.Lf("One fare today keeps your %d-day streak.", 4), "amber" end)
+		shotStub(d, "PraiseLine", function() return nil end)
+		refreshUI(w)
+		return true
+	end,
+	hide = function()
+		local b = tourScreen("console_open")
+		if b and type(b.hide) == "function" then pcall(b.hide) end
+	end })
+
+screen({ id = "shift_best_night", side = "driver",
+	title = "Shift complete card: New best night!",
+	need = gate("shift best night (Driver.ShiftBestNight, the tour's shift)", function(W)
+		return type(W.Driver) == "table" and type(W.Driver.ShiftBestNight) == "function"
+			and haveTour("shift")
+	end),
+	run = function(w)
+		local d = w.Driver
+		if shotStub(d, "ShiftBestNight", function() return true end) == false then return "no shot stub (L.PhotoKit)" end
+		local r = runOf("shift")(w)
+		if r ~= true then return r end
+		return true
+	end,
+	hide = function()
+		local b = tourScreen("shift")
+		if b and type(b.hide) == "function" then pcall(b.hide) end
+	end })
+
+---------------------------------------------------------------------------
 -- pay_part: LAST of the rows on purpose
 ---------------------------------------------------------------------------
 

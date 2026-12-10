@@ -4171,6 +4171,14 @@ L["Note..."] = "Заметка..."
 -- L["plural few: Don't leave now: it usually gets busy in %d minutes."] = "Don't leave now: it usually gets busy in %d minutes."
 -- L["plural few: In those ten minutes: %d riders, %s. Another ten?"] = "In those ten minutes: %d riders, %s. Another ten?"
 
+-- [08b] TODO: translate
+-- L["Day %d of your streak."] = "Day %d of your streak."
+-- L["One fare today keeps your %d-day streak."] = "One fare today keeps your %d-day streak."
+-- L["New best night!"] = "New best night!"
+-- L["That's your 10th rider tonight."] = "That's your 10th rider tonight."
+-- L["That's your 25th rider tonight."] = "That's your 25th rider tonight."
+-- L["That's your 50th rider tonight."] = "That's your 50th rider tonight."
+
 -- [05a]
 -- L["Suggestions"] = "Suggestions"
 -- L["suggestions for you hearthstone quests next stop home"] = "suggestions for you hearthstone quests next stop home"

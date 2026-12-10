@@ -1335,6 +1335,19 @@ function X.install(L, W)
 			end
 		end
 	end
+	-- (2.6.3 step 08b) day streak, keep-streak nudge, 10th rider praise, and shift best night: tests/layout/streak_records_screens.lua
+	do
+		local src = debug and debug.getinfo and debug.getinfo(1, "S").source or ""
+		local dir = src:match("^@(.*)[/\\]")
+		local ch = dir and loadfile(dir .. "/streak_records_screens.lua")
+		if ch then
+			local okx, R = pcall(ch)
+			if okx and type(R) == "table" and R.install then
+				local more = R.install(L, W)
+				if type(more) == "table" then for _, id in ipairs(more) do added[#added + 1] = id end end
+			end
+		end
+	end
 	-- (2.6.3 step 05a) For you suggestions row on Ride home + Simple Where to? tiles: tests/layout/for_you_screens.lua
 	do
 		local src = debug and debug.getinfo and debug.getinfo(1, "S").source or ""
