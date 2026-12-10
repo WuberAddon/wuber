@@ -7,6 +7,7 @@
 --               fails loudly if that line is not there exactly once)
 --   R.strip     a rewrite function: the client loads "the addon without the build": every ring module file is an
 --               empty chunk and every hook line (a line with W.RINGS_ON, not the definition line) is blank
+--   R.onAll     the same for every switch definition line "W.RINGS_<name>ON = false" (R.onLists is the same function)
 --   R.keep      the rewrite that changes nothing (the code as it is)
 --   R.compose(f, g, ...)   one rewrite that applies them in order
 -- Comparing runs:
@@ -52,13 +53,31 @@ return function(T)
 		return out:sub(2)
 	end
 
+	-- Every switch definition line of Core/Base.lua ("W.RINGS_ON = false", "W.RINGS_LISTS_ON = false", ...) turned on.
+	function R.onAll(addon, file, text)
+		if addon ~= "Wuber" or norm(file) ~= "Core/Base.lua" then return text end
+		local count = 0
+		local out = ("\n" .. text):gsub("\n(W%.RINGS_[A-Z_]*ON) = false", function(name)
+			count = count + 1
+			return "\n" .. name .. " = true"
+		end)
+		if count == 0 then error("R.onAll: no switch definition line in Core/Base.lua", 0) end
+		return out:sub(2)
+	end
+	R.onLists = R.onAll
+
 	-- Hook lines become empty lines (the line numbers of every file stay the same); a ring file becomes an empty chunk.
 	function R.strip(addon, file, text)
 		if addon ~= "Wuber" then return text end
 		local f = norm(file)
 		if ringFile[f] then return "" end
-		if f == "Core/Base.lua" then return text end
-		return (text:gsub("[^\n]*W%.RINGS_ON[^\n]*", ""))
+		-- Core/Base.lua keeps its definition lines (the guard takes nothing else there); every other file loses every hook line
+		local lines = {}
+		for line in (text .. "\n"):gmatch("([^\n]*)\n") do
+			if line:find("W%.RINGS_[A-Z_]*ON") and not (f == "Core/Base.lua" and line:find("^W%.RINGS_[A-Z_]*ON = false")) then line = "" end
+			lines[#lines + 1] = line
+		end
+		return (table.concat(lines, "\n"))
 	end
 
 	function R.compose(...)
@@ -218,7 +237,7 @@ return function(T)
 
 	-- Does this line mention the switch or a ring module?
 	function R.mentionsRing(line)
-		return line:find("RINGS_ON", 1, true) ~= nil or line:find("Net[%./\\]Ring") ~= nil
+		return line:find("RINGS_[A-Z_]*ON") ~= nil or line:find("Net[%./\\]Ring") ~= nil
 	end
 
 	local function words(code)
@@ -233,11 +252,19 @@ return function(T)
 	-- A hook is ONE complete statement on one line:  if W.RINGS_ON ... end -- rings
 	function R.isHookLine(line)
 		local t = line:match("^%s*(.-)%s*$")
-		if not t:find("^if W%.RINGS_ON[ ]") then return false, "does not start with 'if W.RINGS_ON'" end
+		if not (t:find("^if W%.RINGS_[A-Z_]*ON then ") or t:find("^if W%.RINGS_[A-Z_]*ON and ")) then
+			return false, "does not start with 'if W.RINGS_ON then ' or 'if W.RINGS_ON and '"
+		end
 		if not t:find("%f[%w_]end%s*%-%-%s*rings$") then return false, "does not end with 'end -- rings'" end
 		local body = t:gsub("%s*%-%-%s*rings$", "")
+		-- nothing may run with the switch off: no "or" in the condition outside brackets (a and b or c is true when a is false)
+		local cond = body:match("^(.-)%f[%w_]then%f[^%w_]") or ""
+		cond = cond:gsub('"[^"]*"', '""'):gsub("'[^']*'", "''")
+		repeat local n; cond, n = cond:gsub("%b()", "") until n == 0
+		if cond:find("%f[%w_]or%f[^%w_]") then return false, "an 'or' in the condition" end
 		local depth, ws = 0, words(body)
 		for i, word in ipairs(ws) do
+			if (word == "else" or word == "elseif") and depth == 1 then return false, "an '" .. word .. "' branch could run with the switch off" end
 			if word == "if" or word == "function" or word == "do" or word == "repeat" then depth = depth + 1
 			elseif word == "end" or word == "until" then
 				depth = depth - 1
@@ -257,8 +284,10 @@ return function(T)
 		for line in (text .. "\n"):gmatch("([^\n]*)\n") do
 			n = n + 1
 			if R.mentionsRing(line) then
-				local isDef = path == "Core/Base.lua" and line:find("^W%.RINGS_ON = false") ~= nil
-				if not isDef then
+				local isDef = line:find("^W%.RINGS_[A-Z_]*ON = false") ~= nil
+				if path == "Core/Base.lua" then
+					if not isDef then out[#out + 1] = ("%s:%d: Core/Base.lua takes switch definition lines only: %s"):format(path, n, line:match("^%s*(.-)%s*$")) end
+				else
 					local ok, why = R.isHookLine(line)
 					if not ok then out[#out + 1] = ("%s:%d: %s: %s"):format(path, n, why, line:match("^%s*(.-)%s*$")) end
 				end

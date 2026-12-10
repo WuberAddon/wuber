@@ -167,12 +167,27 @@ test("rings helpers: R.on switches the client on, and fails loudly unless the de
 	ok(not pcall(R.on, "Wuber", "Core/Base.lua", "  W.RINGS_ON = false\n"), "an indented line is not the definition")
 end)
 
+test("rings helpers: R.onAll turns on every switch definition, R.onLists is the same", function()
+	local text = "a\nW.RINGS_ON = false -- one\nW.RINGS_LISTS_ON = false\nb\n"
+	eq(R.onAll("Wuber", "Core/Base.lua", text), "a\nW.RINGS_ON = true -- one\nW.RINGS_LISTS_ON = true\nb\n", "both lines")
+	eq(R.onLists, R.onAll, "the alias")
+	eq(R.onAll("Wuber", "Net/Inbox.lua", text), text, "another file is left alone")
+	ok(not pcall(R.onAll, "Wuber", "Core/Base.lua", "nothing here\n"), "no definition line: an error")
+	eq(R.onAll("Wuber", "Core/Base.lua", "if W.RINGS_ON then X() end -- rings\n  W.RINGS_ON = false\nW.RINGS_ON = false\n"),
+		"if W.RINGS_ON then X() end -- rings\n  W.RINGS_ON = false\nW.RINGS_ON = true\n", "only whole definition lines")
+	local w = T.newWorld()
+	local c = R.rider(w, TESTCHAR, { rewrite = R.onAll })
+	eq(c.W.RINGS_ON, true, "a client loaded with it has the switch on")
+	T.clean(w)
+end)
+
 test("rings helpers: R.strip empties the ring files and blanks hook lines, and keeps line numbers and the definition", function()
 	for _, f in ipairs(R.RING_FILES) do eq(R.strip("Wuber", f:gsub("/", "\\"), "local x = 1"), "", f .. " is an empty chunk") end
 	local text = "a\nif W.RINGS_ON then X() end -- rings\nb\n\tif W.RINGS_ON and Y() then return end -- rings\nc"
 	eq(R.strip("Wuber", "Net/Inbox.lua", text), "a\n\nb\n\nc", "hook lines blank, the others stay")
-	local base = "W.RINGS_ON = false -- the definition\nif W.RINGS_ON then X() end -- rings"
-	eq(R.strip("Wuber", "Core/Base.lua", base), base, "Core/Base.lua is left as it is")
+	local base = "W.RINGS_ON = false -- the definition\nW.RINGS_LISTS_ON = false\nif W.RINGS_ON then X() end -- rings\nlocal y = W.RINGS_ON\nz = 1"
+	eq(R.strip("Wuber", "Core/Base.lua", base), "W.RINGS_ON = false -- the definition\nW.RINGS_LISTS_ON = false\n\n\nz = 1",
+		"Core/Base.lua keeps its definition lines and loses every other line naming a switch")
 	eq(R.strip("Moo", "Net/Rings.lua", "x"), "x", "another addon is left alone")
 	eq(R.compose(R.strip, R.on)("Wuber", "Net/Inbox.lua", "if W.RINGS_ON then X() end -- rings"), "", "R.compose applies in order")
 	local w = T.newWorld()
@@ -206,6 +221,8 @@ test("rings hook guard: it fails on a bad hook, and passes a good one (fixtures,
 		"if W.RINGS_ON then W.Mod(\"Net.Rings\").tick() end -- rings",
 		"\tif W.RINGS_ON and W.Mod(\"Net.RingGuard\").heard(kind, sender, f) then return end -- rings",
 		"\t\tif W.RINGS_ON then local m = W.Mod(\"Net.RingList\") if m.x then m.x() end end -- rings",
+		"if W.RINGS_LISTS_ON and (a or b) then X() end -- rings",
+		"if W.RINGS_ON and not W.Mod(\"Net.Rings\").quiet() then return end -- rings",
 	}
 	for _, line in ipairs(good) do
 		local ok1, why = R.isHookLine(line)
@@ -223,12 +240,26 @@ test("rings hook guard: it fails on a bad hook, and passes a good one (fixtures,
 		{ "the switch set outside Core/Base.lua", "W.RINGS_ON = false\n" },
 		{ "an if that is not closed", "if W.RINGS_ON then X() -- rings\n" },
 		{ "a comment that names the switch", "-- see W.RINGS_ON\n" },
+		{ "an else branch runs with the switch off", "if W.RINGS_ON then X() else Y() end -- rings\n" },
+		{ "an elseif branch", "if W.RINGS_ON then X() elseif Z then Y() end -- rings\n" },
+		{ "an or in the condition", "if W.RINGS_ON or Z() then X() end -- rings\n" },
+		{ "an or after an and", "if W.RINGS_ON and A or B then X() end -- rings\n" },
+		{ "a comparison in place of 'then'", "if W.RINGS_ON==false then X() end -- rings\n" },
+		{ "a condition that does not start with the switch", "if Z() and W.RINGS_ON then X() end -- rings\n" },
 	}
 	for _, b in ipairs(bad) do
 		ok(#R.hookProblems("Net/Inbox.lua", b[2]) > 0, "fails: " .. b[1])
 	end
 	eq(#R.hookProblems("Core/Base.lua", "W.RINGS_ON = false -- the switch\n"), 0, "the definition line in Core/Base.lua is allowed")
 	ok(#R.hookProblems("Core/Base.lua", "if W.RINGS_ON then\nend -- rings\n") > 0, "but Core/Base.lua has no other exception")
+	-- Core/Base.lua takes definition lines only: a hook there would never be stripped
+	eq(#R.hookProblems("Core/Base.lua", "W.RINGS_LISTS_ON = false -- a second switch\n"), 0, "a second definition line is allowed")
+	ok(#R.hookProblems("Core/Base.lua", "if W.RINGS_ON then X() end -- rings\n") > 0, "a hook in Core/Base.lua fails")
+	ok(#R.hookProblems("Core/Base.lua", "W.RINGS_ON = true\n") > 0, "a switch set to true in Core/Base.lua fails")
+	ok(#R.hookProblems("Core/Base.lua", "local x = W.RINGS_ON\n") > 0, "any other line naming the switch in Core/Base.lua fails")
+	ok(#R.hookProblems("Core/Base.lua", "  W.RINGS_ON = false\n") > 0, "an indented definition is not the definition")
+	ok(#R.hookProblems("Net/Inbox.lua", "W.RINGS_LISTS_ON = false\n") > 0, "a definition line elsewhere fails")
+	ok(R.isHookLine("if W.RINGS_LISTS_ON then X() end -- rings"), "a hook on the second switch is a hook")
 end)
 
 test("rings hook guard: the ring files show nothing to a player and run nothing at load", function()
