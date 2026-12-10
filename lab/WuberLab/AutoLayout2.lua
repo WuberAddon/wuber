@@ -55,11 +55,12 @@ end
 ---------------------------------------------------------------------------
 
 do
-	local savedCustomers
+	local savedCustomers, savedReplied
 	local function restoreCustomers(w)
 		if not savedCustomers then return end
 		local prev = savedCustomers
-		savedCustomers = nil
+		local prevRep = savedReplied
+		savedCustomers, savedReplied = nil, nil
 		local dr = type(w) == "table" and w.Drive
 		if type(dr) ~= "table" then return end
 		if type(dr.customers) == "table" then
@@ -67,6 +68,9 @@ do
 			for k, v in pairs(prev) do dr.customers[k] = v end
 		else
 			dr.customers = prev
+		end
+		if prevRep and type(dr.db) == "table" and type(dr.db.replied) == "table" then
+			dr.db.replied[prevRep.k] = prevRep.v
 		end
 		refreshUI(w)
 	end
@@ -89,6 +93,13 @@ do
 			undo(restoreCustomers)
 			local c = dr.Lead("Dan Miller", "WTB summon to Orgrimmar", "public")
 			if c and type(dr.ReplyNote) == "function" then dr.ReplyNote(c.name, true, nil, "auto") end
+			local c2 = dr.Lead("Eva Stone", "WTB summon to Orgrimmar", "public")
+			if c2 and type(dr.ReplyHeard) == "function" then
+				local dk = w.Key(c2.name)
+				savedReplied = { k = dk, v = type(dr.db) == "table" and type(dr.db.replied) == "table" and dr.db.replied[dk] or nil }
+				dr.ReplyHeard(dk)
+			end
+			if c2 and type(dr.ReplyNote) == "function" then dr.ReplyNote(c2.name, true, nil, "hand") end
 			refreshUI(w)
 			return true
 		end,
