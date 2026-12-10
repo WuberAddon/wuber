@@ -384,7 +384,7 @@ end
 
 do
 	local DEMO = {
-		week = { rides = 12, saved = 5400, about = true, topDriver = "Mia", topDriverN = 5, summons = 23, riders = 17 },
+		week = { rides = 12, saved = 5400, about = true, topDriver = "Mia", topDriverN = 5, summons = 23, riders = 17, gold = 240000 },
 		rank = { label = "Cabbie", n = 41, nextAt = 50, nextLabel = "Black Cab", gained = 9 },
 	}
 	local shownWas

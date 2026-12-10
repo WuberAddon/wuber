@@ -4215,6 +4215,10 @@ L["Note..."] = "Заметка..."
 -- L["plural few: %d quests · %s · nobody yet"] = "%d quests · %s · nobody yet"
 -- L["plural few: %d quests ready to hand in · %s"] = "%d quests ready to hand in · %s"
 -- L["plural few: %d quests ready to hand in · %s · %s %s"] = "%d quests ready to hand in · %s · %s %s"
+-- [08c] TODO: translate
+-- L["All time: %s · %s"] = "All time: %s · %s"
+-- L["Best shift: %s on %s"] = "Best shift: %s on %s"
+-- L["Gold earned: %s"] = "Gold earned: %s"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (там пока недостаточно людей, чтобы кликнуть по порталу)."
