@@ -260,3 +260,53 @@ test("10a empty ride: with Group Finder on and 3 seen places, plainTop stays com
 		"Ping drivers bottom (" .. tostring(e.ping:GetBottom()) .. ") stays inside clip bottom (" .. tostring(s.clip:GetBottom()) .. ")")
 	T.clean(w)
 end)
+
+test("10a empty ride: SeenToday and minimap hover ignore drivers from another ruleset (EU-RP skips EU-PvP)", function()
+	local w = T.newWorld({ realm = "CAMWOW EU1 Realm 3 RP" })
+	local r = rider(w)
+	eq(r.W.Ruleset(), "EU-RP", "rider is on EU-RP")
+
+	-- Account-wide seenDrivers has a PvP driver seen 10 min ago (place distinct from rider's own zone)
+	r.W.db.seenDrivers["pvp lock"] = {
+		name = "Pvp Lock", addr = "Pvp Lock", place = "Gadgetzan",
+		at = r.env.time() - 600, ruleset = "EU-PvP",
+	}
+	eq(#r.W.DriverList.SeenToday(r.env.time()), 0, "EU-PvP driver excluded from EU-RP SeenToday")
+
+	showHome(w, r)
+	local s = r.W.UI.state.screens.home
+	local sb = s.empty and s.empty.seenBlock
+	ok(not (sb and H.visible(sb)), "seenBlock hidden when only another ruleset's driver was seen")
+	ok(not has(r, "Seen earlier today"), "Seen earlier today hidden for other ruleset")
+	ok(not has(r, "Gadgetzan"), "other ruleset place not shown on empty Ride screen")
+
+	local mm = r.env.WuberMinimapButton
+	ok(mm and H.visible(mm), "minimap button visible")
+	r:hoverOn(mm)
+	local card = r.env.WuberTip
+	local line1 = card and card.lines and card.lines[1] and card.lines[1]:GetText() or ""
+	ok(line1:find("0 drivers open now", 1, true), "minimap hover ignores other ruleset: " .. tostring(line1))
+	r:moveMouse(0, 0)
+
+	-- Positive side: a driver from this same ruleset (EU-RP) IS shown in both places
+	r.W.db.seenDrivers["rp lock"] = {
+		name = "Rp Lock", addr = "Rp Lock", place = "Booty Bay",
+		at = r.env.time() - 600, ruleset = "EU-RP",
+	}
+	local list = r.W.DriverList.SeenToday(r.env.time())
+	eq(#list, 1, "same-ruleset driver included in SeenToday")
+	eq(list[1].place, "Booty Bay", "only EU-RP place returned")
+
+	r.W.UI.Refresh(true)
+	w:advance(1)
+	ok(sb and H.visible(sb), "seenBlock visible for same-ruleset driver")
+	ok(has(r, "Booty Bay, 1 driver, 10 min ago"), "same-ruleset place shown in Seen earlier today: " .. texts(r))
+	ok(not has(r, "Gadgetzan"), "other ruleset place still absent")
+
+	r:hoverOn(mm)
+	card = r.env.WuberTip
+	line1 = card and card.lines and card.lines[1] and card.lines[1]:GetText() or ""
+	eq(line1, "No driver open. Seen earlier: Booty Bay.", "minimap hover names only same-ruleset place")
+	r:moveMouse(0, 0)
+	T.clean(w)
+end)

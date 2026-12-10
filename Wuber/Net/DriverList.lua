@@ -273,13 +273,13 @@ function DL.RecentPlaces(at)
 end
 
 -- Up to 3 { place, count, ago }: places where 1 or more different drivers were heard in the last 24 hours,
--- most recently seen first (then more drivers, then by name). From this PC's own seenDrivers: unlisted,
--- hidden and entries without a known place are not counted. No driver names.
+-- most recently seen first (then more drivers, then by name). From this PC's own seenDrivers: drivers of
+-- another ruleset, unlisted, hidden and entries without a known place are not counted. No driver names.
 function DL.SeenToday(at)
 	at = num(at) or num(call(time)) or 0
 	local byPlace = {}
 	for key, s in pairs(BaseMod.seenList()) do
-		if type(s) == "table" and not s.unlisted and type(s.place) == "string" and s.place ~= "" then
+		if type(s) == "table" and W.SeenHere(s) and not s.unlisted and type(s.place) == "string" and s.place ~= "" then
 			local when = num(s.at)
 			if when and at - when <= DL.SEEN_TODAY_SECS and when <= at + 86400 and not W.IsHidden(key) then
 				local info = byPlace[s.place]
