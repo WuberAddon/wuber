@@ -198,6 +198,7 @@ local function mapPin(m, i)
 		if d.creator then lines[#lines + 1] = { W.L["Wuber founder"], "gold" } end
 		local look = T.PioneerLook(d.key) -- the shipped list only
 		if look then lines[#lines + 1] = { T.PIONEER[look].tip, T.PIONEER[look].colour } end
+		if d.vig then lines[#lines + 1] = { W.L["Very Important Geezer"], "amber" } end
 		lines[#lines + 1] = W.Lf("%s · to %s", d.name, W.PlaceLabel(d.dest))
 		lines[#lines + 1] = { money(d.price), "gold" }
 		lines[#lines + 1] = { d.state == "open" and W.L["Click to request"] or W.L["Click to see this driver"], "glow" }
@@ -505,8 +506,16 @@ local function updateMap(m, list)
 					p.crown:ClearAllPoints()
 					p.crown:SetPoint("BOTTOM", p, "TOP", 0, -4)
 					p.crown:Show()
-				elseif p.crown then
-					p.crown:Hide()
+					if p.vigCrown then p.vigCrown:Hide() end
+				elseif d.vig then
+					if not p.vigCrown then p.vigCrown = T.Crown(p, 18, d.key, "gold") end
+					p.vigCrown:ClearAllPoints()
+					p.vigCrown:SetPoint("BOTTOM", p, "TOP", 0, -4)
+					p.vigCrown:Show()
+					if p.crown then p.crown:Hide() end
+				else
+					if p.crown then p.crown:Hide() end
+					if p.vigCrown then p.vigCrown:Hide() end
 				end
 				p:SetFrameLevel((N(m.dots:GetFrameLevel()) or 0) + (d.creator and 5 or 1))
 				if d.state == "open" then

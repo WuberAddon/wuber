@@ -1225,10 +1225,10 @@ function T.FxFrame(fn, ...)
 	return f
 end
 
--- The creator's crown at size on parent: W.FX.Crown, else the plain crown glyph in gold.
+-- The creator's or VIG's crown at size on parent: W.FX.Crown, else the plain crown glyph in gold.
 -- Returns a frame (pos it with SetPoint).
-function T.Crown(parent, size, seed)
-	local f = T.FxFrame("Crown", parent, size, seed)
+function T.Crown(parent, size, seed, look)
+	local f = T.FxFrame("Crown", parent, size, seed, look)
 	if f then return f end
 	f = CreateFrame("Frame", nil, parent)
 	f:SetSize(size, size)
@@ -1252,17 +1252,30 @@ end
 
 -- A driver badge (W.BADGES id) at size on parent. still: the face-on icon (T.BadgeTexture) and no
 -- effect sheet (driver cards); else W.FX.Badge (spins), else the same icon, else a plain star token.
-function T.DriverBadge(parent, id, size, still)
+-- gold: the VIG gold sheet cell (marks_gold.tga) when true.
+function T.DriverBadge(parent, id, size, still, gold)
 	if type(id) ~= "string" or id == "" then return nil end
+	local useGold = gold == true
 	local path = T.BadgeTexture(id)
-	local f = not (still and path) and T.FxFrame("Badge", parent, id, size) or nil
+	local f = not (still and path) and T.FxFrame("Badge", parent, id, size, useGold) or nil
 	if f then return f end
 	if path then
 		f = CreateFrame("Frame", nil, parent)
 		f:SetSize(size, size)
 		f.icon = f:CreateTexture(nil, "ARTWORK")
 		f.icon:SetAllPoints(f)
-		f.icon:SetTexture(path)
+		local usedGold = false
+		if useGold and W.FX and type(W.FX.BADGE_IDS) == "table" and type(W.FX.FrameCoords) == "function" then
+			for n, bid in ipairs(W.FX.BADGE_IDS) do
+				if bid == id then
+					f.icon:SetTexture(T.MEDIA .. "fx\\marks_gold")
+					f.icon:SetTexCoord(W.FX.FrameCoords("marks_gold", n - 1))
+					usedGold = true
+					break
+				end
+			end
+		end
+		if not usedGold then f.icon:SetTexture(path) end
 		f.plain = true
 		return f
 	end
