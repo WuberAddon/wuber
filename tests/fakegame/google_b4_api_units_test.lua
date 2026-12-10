@@ -139,6 +139,7 @@ test("b4 api units: every row matches logged-in fake game presence and return sh
 		end,
 		UnitOnTaxi = function(fn) eq(type(fn("player")), "boolean", "UnitOnTaxi returns boolean") end,
 		UnitIsAFK = function(fn) eq(type(fn("player")), "boolean", "UnitIsAFK returns boolean") end,
+		UnitIsDeadOrGhost = function(fn) eq(type(fn("player")), "boolean", "UnitIsDeadOrGhost returns boolean") end,
 	}
 
 	for _, r in ipairs(rows) do

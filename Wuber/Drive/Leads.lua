@@ -1,6 +1,6 @@
 -- Module: Drive.Leads
 -- Purpose: Lead whisper-back notes, reason codes, and relayed public-request reply (Wuber 2.6.3).
--- API: W.Drive, DR.REPLY_CODES, DR.ReplyNote, DR.ReplyStatus, DR.ReplyTip, DR.RelayReply
+-- API: W.Drive, DR.REPLY_CODES, DR.ReplyNote, DR.ReplyStatus, DR.ReplyTip, DR.RelayReply, DR.ManualReplyState
 -- Internals: (none)
 -- Uses: Drive.AutoReply, Drive.Queue (DR.TryReply, DR.Find, DR.AgreedPrice, DR.IsLeader, DR.Role, DR.apps at run time)
 -- Events: (none)
@@ -86,6 +86,12 @@ DR.REPLY_CODES = {
 	["whisper back would not route here"] = "N14",
 	-- S2: already whispered within the hour
 	["already whispered within the hour"] = "S2",
+	-- M1: asked again inside the 10-second floor (manual Reply only)
+	["asked again: wait a few seconds"] = "M1",
+	-- Manual Reply hide codes
+	["no single place"] = "N1",
+	["not a lead"] = "N11",
+	["not a chat lead"] = "N11",
 	-- A2: clicker window
 	["not a driver"] = "A2",
 	-- A4: older clicker did not pass on the place
@@ -189,6 +195,27 @@ function DR.ReplyTip(c)
 		return REPLY_TIPS.N13
 	end
 	return REPLY_TIPS[code]
+end
+
+-- Hide the Reply button (do not grey it) when there is nothing to explain (8 Dec 23:55 override).
+local MANUAL_HIDE_CODES = { N1 = true, N11 = true, N12 = true, A2 = true }
+
+-- Returns state ("live" | "grey" | nil to hide), tooltip body (string or nil), place (when live).
+function DR.ManualReplyState(c)
+	if not DR.CanManualReply then return nil end
+	local can, placeOrWhy = DR.CanManualReply(c)
+	if can then
+		local dealPrice = DR.AgreedPrice and DR.AgreedPrice(c) or nil
+		local line = (dealPrice and DR.DealText and DR.DealText(placeOrWhy, dealPrice))
+			or (DR.ReplyText and DR.ReplyText(placeOrWhy)) or ""
+		local head = W.L["Whispers them Wuber's reply, once."]
+		local tip = line ~= "" and (head .. "\n" .. line) or head
+		return "live", tip, placeOrWhy
+	end
+	local code = DR.REPLY_CODES[placeOrWhy] or "N14"
+	if MANUAL_HIDE_CODES[code] then return nil end
+	if code == "M1" or code == "N14" then return "grey", nil end
+	return "grey", REPLY_TIPS[code]
 end
 
 function DR.RelayReply(name, place, fromKey)

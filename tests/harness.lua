@@ -10,7 +10,8 @@
 --     secure macro button clicked by the player. ONE exception (Wuber 2.4, the author's rule of
 --     21 Nov 2026): the auto-reply whisper from Wuber/Drive/AutoReply.lua, inside the limits of
 --     H.replyRule (a whisper only, a full two-part name, nobody in the group, never in combat, a
---     raid or an instance, once per player per hour). A SECOND and last exception (the decisions
+--     raid or an instance, once per player per hour; a Reply button click may send again after a
+--     newer public line from that player and at least H.REPLY_AGAIN seconds). A SECOND and last exception (the decisions
 --     round, the author's yes of 21 Nov 2026 22:28): a line Wuber sends by itself from
 --     Wuber/Drive/AutoLines.lua, inside the limits of H.linesRule (a whisper only, only to a rider
 --     on the sender's own list who asked by the app or a whisper and is in the sender's group,
@@ -3810,6 +3811,7 @@ end
 -- (a test may pass it; else the nearest addon file on the stack).
 H.REPLY_SITE = "Wuber/Drive/AutoReply.lua"
 H.REPLY_EVERY = 3600
+H.REPLY_AGAIN = 10
 function H.replyRule(w, client, kind, target, src)
 	local p = client.player
 	if type(kind) ~= "string" or kind:upper() ~= "WHISPER" then return "only a whisper may be sent by addon code" end
@@ -3833,8 +3835,30 @@ function H.replyRule(w, client, kind, target, src)
 	if p.combat then return "in combat" end
 	if p.group ~= nil and p.group.raid then return "in a raid" end
 	if p.instance then return "in an instance" end
-	local last = w.replies and w.replies[p.name] and w.replies[p.name][key(target)]
-	if last and w.time - last < H.REPLY_EVERY then return "a second whisper to the same player within the hour" end
+	local tKey = key(target)
+	local last = w.replies and w.replies[p.name] and w.replies[p.name][tKey]
+	if last and w.time - last < H.REPLY_EVERY then
+		local heardAfter = false
+		if w.publicHeard then
+			local own = w.publicHeard[p.name] and w.publicHeard[p.name][tKey]
+			if own and own > last then
+				heardAfter = true
+			elseif p.group ~= nil then
+				for _, c in ipairs(w.clients or {}) do
+					if c.alive and c.player and c.player.group == p.group then
+						local gt = w.publicHeard[c.player.name] and w.publicHeard[c.player.name][tKey]
+						if gt and gt > last then
+							heardAfter = true
+							break
+						end
+					end
+				end
+			end
+		end
+		if not (w.hardware == client and w.time - last >= H.REPLY_AGAIN and heardAfter) then
+			return "a second whisper to the same player within the hour"
+		end
+	end
 	return nil
 end
 
@@ -3962,11 +3986,17 @@ function World:publicLine(fromName, faction, text, kind, cname, how, fromClient)
 				for _, ch in ipairs(c.player.channels) do
 					-- (localised clients) a game channel is the same channel whatever the client calls it ("Trade" = "Handel - Stadt")
 					if (ch.name:lower() == cname:lower() or (ch.base and ch.base == cname:lower())) and (not fromClient or self:sameCopy(fromClient, c, cname)) then
+						self.publicHeard = self.publicHeard or {}
+						self.publicHeard[c.player.name] = self.publicHeard[c.player.name] or {}
+						self.publicHeard[c.player.name][key(fromName)] = self.time
 						c:chatEvent("CHAT_MSG_CHANNEL", text, c:secretArg("sender", fromName), "", ch.index .. ". " .. ch.name, "", "", ch.zoneID or 0,
 							ch.index, ch.name, 0, self.lineID, c:secretArg("guid", "Player-1-" .. key(fromName)))
 					end
 				end
 			elseif (c.layer or 1) == fromLayer then -- /say and /yell stay within one Forever layer (addon whispers do not)
+				self.publicHeard = self.publicHeard or {}
+				self.publicHeard[c.player.name] = self.publicHeard[c.player.name] or {}
+				self.publicHeard[c.player.name][key(fromName)] = self.time
 				c:chatEvent("CHAT_MSG_" .. kind, text, c:secretArg("sender", fromName), "", "", "", "", 0, 0, "", 0, self.lineID, c:secretArg("guid", "Player-1-" .. key(fromName)))
 			end
 		end
@@ -5950,7 +5980,7 @@ function World:addClient(name, opts)
 	end
 	local client = setmetatable({
 		world = self, player = p, frames = {}, widgets = {}, animGroups = {}, updaters = {}, updaterSet = {}, playing = {}, secrets = {}, prefixes = {}, popups = {},
-		chatLines = {}, chatShown = {}, chatFilters = {}, sounds = {}, alive = true, missing = {},
+		chatLines = {}, chatShown = {}, chatFilters = {}, sounds = {}, soundChannels = {}, noSound = {}, alive = true, missing = {},
 		bucket = { tokens = self.throttleBurst, at = self.time }, addons = addonList, loadRR = opts.loadRR, spot = opts.spot,
 		allAddons = opts.addons or { "Wuber" },
 		saved = opts.saved or {}, mods = {}, texturePaths = {}, plates = {}, wantPlates = {}, tipPostCalls = {}, cvarSets = {},
@@ -6193,6 +6223,8 @@ function World:addClient(name, opts)
 	env.PlaySound = function(id, channel)
 		if type(id) ~= "number" and type(id) ~= "string" then error("PlaySound(soundKitID [, channel]): bad soundKitID", 2) end
 		client.sounds[#client.sounds + 1] = id
+		client.soundChannels[#client.sounds] = channel
+		if client.noSound and client.noSound[id] then return false end
 		return true, 1
 	end
 	env.PlaySoundFile = function(path, channel)
