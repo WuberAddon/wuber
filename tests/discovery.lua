@@ -387,7 +387,10 @@ test("How Wuber finds drivers: opens from Settings, the empty state and the sign
 	w:advance(2.5)
 	-- the empty state
 	ok(#r:findText("No drivers online") > 0, "empty (" .. list(r:visibleTexts()) .. ")")
-	r:clickText("Why?")
+	if UI.EndCoach then UI.EndCoach(); w:advance(0.5) end
+	r:clickText("More")
+	w:advance(0.5)
+	r:clickText("Why can't I see anyone?")
 	w:advance(1)
 	ok(UI.HelpShown(), "opened from the empty state")
 	ok(#r:findText("How Wuber finds drivers") > 0, "the title")

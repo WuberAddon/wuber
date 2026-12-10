@@ -87,7 +87,7 @@ for _, n in ipairs({ 0, 1, 12 }) do
 			local s = r.W.UI.state.screens.home
 			if n == 0 then
 				ok(not has(r, "Sort:"), "no drivers: no bar, the empty state as before: " .. texts(r))
-				ok(has(r, "Ping drivers"), "the empty state still has Ping drivers")
+				ok(has(r, "Tell me when a driver opens") and has(r, "More"), "the empty state has main button and More")
 			else
 				ok(has(r, "Sort: Price"), "the Sort chip shows: " .. texts(r))
 				ok(has(r, "Free only"), "the Free only chip shows")
@@ -287,7 +287,7 @@ test("driver list B: recent places show only with 2+ drivers, at most 3, a tap s
 	end
 	eq(n, 3, "at most three places")
 	ok(not has(r, "Booty Bay ("), "one driver is no place")
-	ok(has(r, "Ping drivers"), "the empty state still shows Ping drivers")
+	ok(has(r, "Tell me when a driver opens") and has(r, "More"), "the empty state still shows main button and More")
 	ok(not r.W.UI.IsWatching("Orgrimmar"), "control: not watching")
 	r:clickText("Orgrimmar (3)")
 	w:advance(1)

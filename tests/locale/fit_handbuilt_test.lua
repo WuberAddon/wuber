@@ -184,8 +184,8 @@ PROBES[#PROBES + 1] = { name = "tip keys", run = function(loc)
 	return out
 end }
 
--- Home, nobody online: Why?
-PROBES[#PROBES + 1] = { name = "Home Why?", english = { 220 }, run = function(loc)
+-- Home, nobody online: Why can't I see anyone? (324 px pill inside More)
+PROBES[#PROBES + 1] = { name = "Home Why?", english = { 324 }, run = function(loc)
 	local w = T.newWorld()
 	local r = client(w, T.TESTCHAR, "MAGE", loc)
 	local W = r.W

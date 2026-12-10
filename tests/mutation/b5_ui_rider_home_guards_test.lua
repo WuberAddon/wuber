@@ -203,9 +203,11 @@ end)
 -- guards Wuber/UI/Rider/Home.lua:633 (return -> nil: bountyGo tooltip missing)
 test("mutation b5 ui rider home: empty watch and bountyGo pills anchor cleanly and bountyGo tooltip describes bounty", function()
 	local w, c, W, UI, s = openHome()
+	s.empty.watch:SetMode(false)
 	local lpt, lrel = s.empty.watch.label:GetPoint(1)
 	eq(lpt, "LEFT", "watch label anchored LEFT")
 	eq(lrel, s.empty.watch.icon, "watch label anchored to watch icon after ClearAllPoints")
+	s.empty.watch:SetMode(true)
 	local pt, rel, relPt, x = s.empty.bountyGo.icon:GetPoint(1)
 	eq(pt, "LEFT", "bountyGo icon anchored LEFT")
 	eq(x, 18, "bountyGo icon offset 18")
@@ -237,7 +239,9 @@ test("mutation b5 ui rider home: Ping drivers button handles SendChannel fallbac
 	W.Ping = nil
 	W.SendChannel = function(msg) sent[#sent + 1] = msg end
 	s.empty:Show()
-	s.empty.ping:Show()
+	s.empty.moreOpen = true
+	UI.Refresh(true)
+	w:advance(0.5)
 	s.empty.ping:SetActive(true)
 	c:clickOn(s.empty.ping)
 	eq(sent[1], "Q", "SendChannel('Q') called when W.Ping is absent")

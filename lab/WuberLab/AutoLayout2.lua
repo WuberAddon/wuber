@@ -2490,6 +2490,29 @@ do
 		{ place = "Orgrimmar", count = 3, ago = 3600 },
 		{ place = "Booty Bay", count = 1, ago = 7200 },
 	}, "Orgrimmar")
+	local function moreScreen(id, title, simple)
+		screen({ id = id, side = "rider", unfold = not simple, title = title,
+			need = gate("the tour's home_empty", function() return haveTour("home_empty") end),
+			run = function(w, view)
+				local r = runOf("home_empty")(w, view)
+				if r ~= true then return r end
+				if w.DriverList and type(w.DriverList.SeenToday) == "function" then shotStub(w.DriverList, "SeenToday", function() return {} end) end
+				shotStub(w, "Usual", function() return nil end)
+				if simple then
+					shotStub(w, "Advanced", function() return false end)
+					w.UI.state.homeList = true
+				end
+				refreshUI(w)
+				local e = w.UI.state.screens and w.UI.state.screens.home and w.UI.state.screens.home.empty
+				if e then e.moreOpen = true end
+				refreshUI(w)
+				return true
+			end,
+			wait = (timing("home_empty")), maxWait = select(2, timing("home_empty")),
+			ready = hookIf("home_empty", "ready"), post = hookIf("home_empty", "post"), afterShot = hookIf("home_empty", "afterShot") })
+	end
+	moreScreen("home_empty_more", "Rider home, nobody online: More menu open (2.6.3 10c)", false)
+	moreScreen("simple_home_empty_more", "Simple rider home, nobody online: More menu open (2.6.3 10c)", true)
 end
 
 ---------------------------------------------------------------------------

@@ -86,35 +86,28 @@ return {
 		end,
 	},
 	{
-		id = "Ping drivers <Button> @Home.lua",
+		id = "Tell me when a driver opens <Button> @Home.lua",
 		on = "home",
-		skip = "sends an addon message to other players to ping online drivers",
-	},
-	{
-		id = "Tell me <Button> @Home.lua",
-		on = "home",
-		does = "Clicking Tell me toggles watching for a driver in saved watch state.",
+		does = "Clicking Tell me when a driver opens toggles watching for a driver in saved watch state.",
 		check = function(ctx)
 			ok(next(ctx.W.db.watch or {}) ~= nil, "saved watch table updated")
 		end,
 	},
 	{
-		id = "Pin a bounty <Button> @Home.lua",
+		id = "More <Button> @Home.lua",
 		on = "home",
-		does = "Clicking Pin a bounty sets the place filter and opens the bounty picker.",
+		does = "Clicking More opens the More menu with Pin a bounty, Ping drivers and Why can't I see anyone?.",
 		check = function(ctx)
-			local st = ctx.W.UI.state
 			local empty = ctx.ctl.f:GetParent()
-			ok(st.filter and st.filter.place ~= nil, "place filter set for bounty")
-			ok(empty and empty.bounty and empty.bounty.pin:IsShown(), "bounty Pin button shown")
+			ok(empty and empty.moreMenu and empty.moreMenu:IsShown(), "More menu opened")
 		end,
 	},
 	{
-		id = "Why? <Button> @Home.lua",
+		id = "Drive with Wuber <Button> @Home.lua",
 		on = "home",
-		does = "Clicking Why? opens the home Help page.",
+		does = "Clicking Drive with Wuber switches to the Drive tab.",
 		check = function(ctx)
-			eq(ctx.W.UI.HelpShown(), true, "Help overlay opened from Why?")
+			eq(ctx.W.UI.state.tab, "Drive", "switched to Drive tab")
 		end,
 	},
 	{

@@ -76,6 +76,7 @@ WuberLabBarSteps = {
 		-- [10b]
 		{ k = "s", n = 104, t = "With no driver open, have a second account offer a summon in public chat: Ride lists it under 'Not Wuber drivers'." },
 		-- [10c]
+		{ k = "s", n = 103, t = "With no driver open, open See all drivers: one button, Tell me when a driver opens. Press More: Pin a bounty, Ping drivers and Why can't I see anyone? are there. Under them Wuber asks if you have a Warlock." },
 		-- [10d]
 		{ k = "s", n = 102, t = "Needs a second account as a driver: ring the bell on a place, then open the driver there. One toast; open a second driver there: no second toast." },
 		{ k = "h", t = "Simple first steps" },
