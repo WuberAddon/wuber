@@ -186,16 +186,17 @@ local function buildUsual(content)
 		self.compact = compact and true or false
 		self:SetHeight(self.compact and USUAL_COMPACT_H or USUAL_H)
 		self.kicker:ClearAllPoints(); self.pin:ClearAllPoints(); self.title:ClearAllPoints(); self.price:ClearAllPoints()
+		Try(self.kicker, "SetWordWrap", false); Try(self.kicker, "SetMaxLines", 1); Try(self.title, "SetWordWrap", false); Try(self.title, "SetMaxLines", 1)
 		if self.compact then
-			self.kicker:SetPoint("LEFT", self, "LEFT", 30, 0); self.pin:SetPoint("RIGHT", self.kicker, "LEFT", -4, 0)
-			self.price:SetPoint("RIGHT", self, "RIGHT", -12, 0)
-			local kw, pw = math.ceil(N(T.TextWidth(self.kicker)) or 70), math.ceil(N(T.TextWidth(self.price)) or 40)
-			self.title:SetPoint("LEFT", self.kicker, "RIGHT", 8, 0); self.title:SetWidth(math.max(60, INNER - 58 - kw - pw))
-			self.sub:Hide()
+			self.kicker:SetWidth(0); T.Fit(self.kicker)
+			local kw = math.min(math.ceil(N(T.TextWidth(self.kicker)) or 70), 110)
+			self.kicker:SetWidth(kw); T.Fit(self.kicker)
+			self.kicker:SetPoint("LEFT", self, "LEFT", 30, 0); self.pin:SetPoint("RIGHT", self.kicker, "LEFT", -4, 0); self.price:SetPoint("RIGHT", self, "RIGHT", -12, 0)
+			local pw = math.ceil(N(T.TextWidth(self.price)) or 40)
+			self.title:SetPoint("LEFT", self.kicker, "RIGHT", 8, 0); self.title:SetWidth(math.max(60, INNER - 58 - kw - pw)); T.Fit(self.title); self.sub:Hide()
 		else
-			self.kicker:SetPoint("TOPLEFT", self, "TOPLEFT", 34, -13); self.pin:SetPoint("RIGHT", self.kicker, "LEFT", -4, 0)
-			self.title:SetPoint("TOPLEFT", self, "TOPLEFT", 16, -30); self.title:SetWidth(200)
-			self.price:SetPoint("RIGHT", self, "RIGHT", -16, 0); self.sub:Show()
+			self.kicker:SetWidth(0); T.Fit(self.kicker); self.kicker:SetPoint("TOPLEFT", self, "TOPLEFT", 34, -13); self.pin:SetPoint("RIGHT", self.kicker, "LEFT", -4, 0)
+			self.title:SetPoint("TOPLEFT", self, "TOPLEFT", 16, -30); self.title:SetWidth(200); T.Fit(self.title); self.price:SetPoint("RIGHT", self, "RIGHT", -16, 0); self.sub:Show()
 		end
 		return self.compact and (USUAL_COMPACT_H + 8) or (USUAL_H + 12)
 	end
@@ -1330,7 +1331,7 @@ local function buildHome(body)
 		elseif ud then
 			s.main:SetLabel(W.Lf("Ride again · %s · %s", W.PlaceLabel(udest), money(ud.price)))
 		end
-		local clipTop = (#list > 0 or hiddenN > 0) and (LIST_TOP + 6 + headExtra) or LIST_TOP
+		local clipTop = (#list > 0 or hiddenN > 0) and (LIST_TOP + 6 + headExtra) or (LIST_TOP + 4)
 		clip:ClearAllPoints()
 		clip:SetPoint("TOPLEFT", sheet, "TOPLEFT", 0, -clipTop)
 		clip:SetPoint("BOTTOMRIGHT", sheet, "BOTTOMRIGHT", 0, mainOn and (T.MAIN.foot + T.MAIN.h + 8) or 8)
@@ -1348,30 +1349,39 @@ local function buildHome(body)
 		if type(ListBarMod.LayoutBar) == "function" then s.listTop = s.listTop + ListBarMod.LayoutBar(s, #list > 0 or hiddenN > 0, s.listTop) end
 		local keepScroll = ui.scrollTarget -- (H24-14) an empty state taller than the list scrolls (below)
 		s.preGfUnder, s.preGfTop = s.emptyUnder, s.listTop
+		if s.rows then s.rows.onLayout = nil end
 		UI.LayoutCards(s, list)
 		local function growContent(newH)
-			s.content:SetHeight(newH)
-			local clipH = N(s.clip:GetHeight()) or (BODY_H - SHEET_TOP - LIST_TOP - 8)
+			s.content:SetHeight(math.max(10, newH))
+			local clipH = N(s.clip:GetHeight()) or (BODY_H - SHEET_TOP - clipTop - 8)
 			ui.scrollMax = math.max(0, newH - clipH); ui.scrollTarget = clamp(keepScroll or 0, 0, ui.scrollMax)
 		end
-		if deferForYou then
-			local fyY = (N(s.content:GetHeight()) or 0) - UI.LIST_PAD + 8
-			local dfH = CardsMod.layoutForYou(s, fyY) or 0
-			if dfH > 0 then growContent(fyY + dfH + UI.LIST_PAD - 8) end
-		end
-		if #list > 0 or hiddenN > 0 then
-			local height = N(s.content:GetHeight()) or 0
-			local clipH = N(s.clip:GetHeight()) or (BODY_H - SHEET_TOP - clipTop - 8)
-			local footY = height - UI.LIST_PAD + 6
-			local footH = type(ListBarMod.LayoutFoot) == "function" and ListBarMod.LayoutFoot(s, hiddenN, #list, footY) or 0
-			local noteOnly = s.listFoot and not (s.listFoot.show:IsShown() or s.listFoot.recent:IsShown())
-			if noteOnly and footH > 0 and footY < clipH and footY + footH > clipH then
-				footY = math.ceil(clipH) + 2; footH = ListBarMod.LayoutFoot(s, hiddenN, #list, footY) or 0
+		local function placeBelowRows(rowsH)
+			local top, totalRowsH = s.gfPushed and (s.listTop or 0) or (s.rowsTop or s.listTop or 0), s.gfPushed and 0 or (rowsH or 0)
+			if not s.gfPushed and s.gfFirst and (s.gfBlockH or 0) > 0 then
+				local gy = totalRowsH > 0 and (top + totalRowsH + 8) or top
+				s.gfFirst:ClearAllPoints(); s.gfFirst:SetPoint("TOPLEFT", s.content, "TOPLEFT", PAD, -gy)
+				totalRowsH = (totalRowsH > 0 and (totalRowsH + 8) or 0) + s.gfBlockH
 			end
-			if footH > 0 then growContent(footY + footH + UI.LIST_PAD - 6) end
-		elseif type(ListBarMod.LayoutFoot) == "function" then
-			ListBarMod.LayoutFoot(s, 0, math.huge, 0)
+			local height = math.max(10, top + totalRowsH + UI.LIST_PAD)
+			growContent(height)
+			if deferForYou then
+				local fyY = height - UI.LIST_PAD + 8
+				local dfH = CardsMod.layoutForYou(s, fyY) or 0
+				if dfH > 0 then height = fyY + dfH + UI.LIST_PAD - 8; growContent(height) end
+			end
+			if #list > 0 or hiddenN > 0 then
+				local clipH, footY = N(s.clip:GetHeight()) or (BODY_H - SHEET_TOP - clipTop - 8), height - UI.LIST_PAD + 6
+				local footH = type(ListBarMod.LayoutFoot) == "function" and ListBarMod.LayoutFoot(s, hiddenN, #list, footY) or 0
+				local noteOnly = s.listFoot and not (s.listFoot.show:IsShown() or s.listFoot.recent:IsShown())
+				if noteOnly and footH > 0 and footY < clipH and footY + footH > clipH then footY = math.ceil(clipH) + 2; footH = ListBarMod.LayoutFoot(s, hiddenN, #list, footY) or 0 end
+				if footH > 0 then growContent(footY + footH + UI.LIST_PAD - 6) end
+			end
 		end
+		if deferForYou or #list > 0 or hiddenN > 0 then
+			placeBelowRows((s.rows and s.rows:IsShown()) and (N(s.rows.height) or N(s.rows:GetHeight()) or 0) or 0)
+			if s.rows and (#list > 0 or hiddenN > 0) then s.rows.onLayout = function(_, h) if s.rows:IsShown() then placeBelowRows(N(h) or 0) end end end
+		elseif type(ListBarMod.LayoutFoot) == "function" then ListBarMod.LayoutFoot(s, 0, math.huge, 0) end
 		-- the empty state
 		local empty = #list == 0 and not raid and hiddenN == 0
 		if empty then
@@ -1805,7 +1815,7 @@ function UI.LayoutCards(s, list)
 	-- (Heard in chat, setting heardSellers) the block of sellers heard in public chat stands under the Group Finder card, or alone:
 	-- the same place and the same rule for an empty list; it is never a driver's row
 	local hdH = UI.HeardBlock and UI.HeardBlock.Layout(s) or 0
-	s.gfPushed = false
+	s.gfPushed, s.gfFirst, s.gfBlockH, s.rowsTop = false, nil, 0, top
 	if gfH > 0 or hdH > 0 then
 		local first = gfH > 0 and s.gfRows or s.heardRows
 		local blockH = gfH + hdH + ((gfH > 0 and hdH > 0) and 8 or 0)

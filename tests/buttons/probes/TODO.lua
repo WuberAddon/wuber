@@ -2515,4 +2515,19 @@ return {
 	{ id = "Whisper back: on <Button> @Mini.lua", screen = "console_lead_whispered" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Reply <Button> @Rows.lua", screen = "console_lead_whispered" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "E <Button> @Rows.lua", screen = "console_lead_whispered" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Booty Bay · No helpers needed <Button> @Cards.lua", screen = "toast_long" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Booty Bay · No helpers needed <Button> @Cards.lua", screen = "toast_longword" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Booty Bay · No helpers needed <Button> @Cards.lua", screen = "toast_long_stack" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Booty Bay · No helpers needed <Button> @Cards.lua", screen = "simple_home" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Booty Bay · No helpers needed <Button> @Cards.lua", screen = "simple_home_empty" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Booty Bay · No helpers needed <Button> @Cards.lua", screen = "simple_ride" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Booty Bay · No helpers needed <Button> @Cards.lua", screen = "simple_pay" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Booty Bay · No helpers needed <Button> @Cards.lua", screen = "simple_done" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Booty Bay · No helpers needed <Button> @Cards.lua", screen = "home_gf" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Booty Bay · No helpers needed <Button> @Cards.lua", screen = "home_gf_busy" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Booty Bay · No helpers needed <Button> @Cards.lua", screen = "home_gf_empty" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Booty Bay · No helpers needed <Button> @Cards.lua", screen = "home_gf_empty_tall" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Booty Bay · No helpers needed <Button> @Cards.lua", screen = "home_heard" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Booty Bay · No helpers needed <Button> @Cards.lua", screen = "home_heard_few" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Booty Bay · No helpers needed <Button> @Cards.lua", screen = "home_heard_empty" }, -- added by tools/update-gates.sh: probe it, then remove this line
 }

@@ -157,3 +157,73 @@ test("05c home folded: heading sits 4 px lower under place chips (rank 14) and S
 	eq(#w2.errors, 0, "no Lua errors: " .. table.concat(w2.errors, "; "))
 	T.clean(w2)
 end)
+
+test("05c home folded: s.rows.onLayout repositions deferred For you, listFoot, and content height when rows wrap", function()
+	-- Case A: without Your usual (listFoot directly under s.rows)
+	local w1, _, s1 = setupFoldedHome({ usual = false, forYou = false })
+	ok(s1.rows and s1.rows:IsShown(), "Case A: driver rows shown")
+	ok(s1.listFoot and s1.listFoot:IsShown(), "Case A: listFoot shown")
+	ok(type(s1.rows.onLayout) == "function", "Case A: s.rows.onLayout is wired")
+	local row1 = firstVisibleDriverRow(s1)
+	ok(row1 ~= nil, "Case A: first driver row exists")
+	local beforeH = s1.rows:GetHeight()
+	-- Simulate a driver row growing 18 px taller when its sub-line wraps on a later layout pass
+	row1:SetHeight((row1:GetHeight() or 56) + 18)
+	local newRowsH = beforeH + 18
+	s1.rows:SetHeight(newRowsH)
+	s1.rows.height = newRowsH
+	if type(s1.rows.onLayout) == "function" then s1.rows:onLayout(newRowsH) end
+	ok(s1.rows:GetBottom() >= s1.listFoot:GetTop() - 0.5,
+		("Case A: s.rows bottom (%.1f) stays at or above s.listFoot top (%.1f) after row wrap"):format(
+			s1.rows:GetBottom() or 0, s1.listFoot:GetTop() or 0))
+	ok(s1.content:GetBottom() <= s1.listFoot:GetBottom() + 0.5,
+		("Case A: s.content bottom (%.1f) contains s.listFoot bottom (%.1f)"):format(
+			s1.content:GetBottom() or 0, s1.listFoot:GetBottom() or 0))
+	eq(#w1.errors, 0, "Case A: no Lua errors: " .. table.concat(w1.errors, "; "))
+	T.clean(w1)
+
+	-- Case B: with Your usual + 3 For you suggestions (deferForYou: For you then listFoot under s.rows)
+	local w2, _, s2 = setupFoldedHome({ usual = true, forYou = true })
+	ok(s2.rows and s2.rows:IsShown(), "Case B: driver rows shown")
+	ok(s2.forYou and s2.forYou:IsShown(), "Case B: deferred For you shown")
+	ok(s2.listFoot and s2.listFoot:IsShown(), "Case B: listFoot shown")
+	ok(type(s2.rows.onLayout) == "function", "Case B: s.rows.onLayout is wired")
+	local beforeH2 = s2.rows:GetHeight()
+	local newRowsH2 = beforeH2 + 22
+	s2.rows:SetHeight(newRowsH2)
+	s2.rows.height = newRowsH2
+	if type(s2.rows.onLayout) == "function" then s2.rows:onLayout(newRowsH2) end
+	ok(s2.rows:GetBottom() >= s2.forYou:GetTop() - 0.5,
+		("Case B: s.rows bottom (%.1f) stays above deferred s.forYou top (%.1f)"):format(
+			s2.rows:GetBottom() or 0, s2.forYou:GetTop() or 0))
+	ok(s2.forYou:GetBottom() >= s2.listFoot:GetTop() - 0.5,
+		("Case B: deferred s.forYou bottom (%.1f) stays above s.listFoot top (%.1f)"):format(
+			s2.forYou:GetBottom() or 0, s2.listFoot:GetTop() or 0))
+	ok(s2.content:GetBottom() <= s2.listFoot:GetBottom() + 0.5,
+		("Case B: s.content bottom (%.1f) contains s.listFoot bottom (%.1f)"):format(
+			s2.content:GetBottom() or 0, s2.listFoot:GetBottom() or 0))
+	eq(#w2.errors, 0, "Case B: no Lua errors: " .. table.concat(w2.errors, "; "))
+	T.clean(w2)
+end)
+
+test("05c home folded: compact Your usual keeps long place and wide localized caption on one line clear of price", function()
+	local w, r, s = setupFoldedHome({ usual = true, forYou = false })
+	local u = s.usual
+	ok(u and u:IsShown() and u.compact, "compact Your usual is shown")
+	u.kicker:SetText("Votre trajet habituel")
+	u.title:SetText("Feathermoon Stronghold")
+	u.price:SetText("125g 50s")
+	u:SetCompact(true)
+	local Hstate = H.state
+	eq(Hstate[u.title].wrap, false, "compact u.title disables word wrap")
+	eq(Hstate[u.kicker].wrap, false, "compact u.kicker disables word wrap")
+	local uTop, uBot = u:GetTop(), u:GetBottom()
+	local tTop, tBot = u.title:GetTop(), u.title:GetBottom()
+	ok(tTop <= uTop + 0.5 and tBot >= uBot - 0.5,
+		("compact u.title (%.1f..%.1f) stays inside 34 px card (%.1f..%.1f)"):format(tBot or 0, tTop or 0, uBot or 0, uTop or 0))
+	local tRight = (u.title:GetLeft() or 0) + (u.title:GetWidth() or 0)
+	local pLeft = u.price:GetLeft() or 0
+	ok(tRight <= pLeft - 2, ("compact u.title right (%.1f) stays clear of u.price left (%.1f)"):format(tRight, pLeft))
+	eq(#w.errors, 0, "no Lua errors: " .. table.concat(w.errors, "; "))
+	T.clean(w)
+end)
