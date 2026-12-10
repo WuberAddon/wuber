@@ -50,6 +50,55 @@ for _, count in ipairs({ 1, 2 }) do
 		end })
 end
 
+---------------------------------------------------------------------------
+-- 2.6.3 step 14a (console_lead_whispered)
+---------------------------------------------------------------------------
+
+do
+	local savedCustomers
+	local function restoreCustomers(w)
+		if not savedCustomers then return end
+		local prev = savedCustomers
+		savedCustomers = nil
+		local dr = type(w) == "table" and w.Drive
+		if type(dr) ~= "table" then return end
+		if type(dr.customers) == "table" then
+			for k in pairs(dr.customers) do dr.customers[k] = nil end
+			for k, v in pairs(prev) do dr.customers[k] = v end
+		else
+			dr.customers = prev
+		end
+		refreshUI(w)
+	end
+	screen({ id = "console_lead_whispered", side = "driver", unfold = true,
+		title = "Driver console: lead row with whispered chip",
+		need = gate("the tour's console_open and Drive.Lead", function(W)
+			return type(W.Drive) == "table" and type(W.Drive.Lead) == "function" and haveTour("console_open")
+		end),
+		run = function(w)
+			local r = runOf("console_open")(w)
+			if r ~= true then return r end
+			local dr = w.Drive
+			savedCustomers = {}
+			if type(dr.customers) == "table" then
+				for k, v in pairs(dr.customers) do
+					savedCustomers[k] = v
+					dr.customers[k] = nil
+				end
+			end
+			undo(restoreCustomers)
+			local c = dr.Lead("Dan Miller", "WTB summon to Orgrimmar", "public")
+			if c and type(dr.ReplyNote) == "function" then dr.ReplyNote(c.name, true, nil, "auto") end
+			refreshUI(w)
+			return true
+		end,
+		hide = function()
+			restoreCustomers(L.W())
+			local b = tourScreen("console_open")
+			if b and type(b.hide) == "function" then pcall(b.hide) end
+		end })
+end
+
 -- (the layout check calls Core.Flights.Reset first for sheet_fm_unknown, to forget the flights it knows: this Wuber has no
 -- such function, and the Lab never wipes what a real game has learned, so the booking card is the tour's own)
 for _, sc in ipairs({
@@ -816,6 +865,68 @@ do
 				return true
 			end)
 		end })
+	-- 2.6.3 03b: Simple Home "Where to?" tiles + Summon me
+	local function whereScreen(id, title, setup)
+		screen({ id = id, side = "rider", unfold = false, title = title,
+			need = gate("Where to? (W.Booking)", function(W) return type(W.Booking) == "table" and type(W.UI.ArmPlaceRequest) == "function" end),
+			run = function(w)
+				return withPlaceBooking(w, function()
+					if w.db then w.db.advanced = false; w.db.coach = true end
+					local Coach = w.Mod and w.Mod("UI.Coach")
+					if type(Coach) == "table" and type(Coach.stopCoachForNow) == "function" then Coach.stopCoachForNow() end
+					shotStub(w.UI, "Drivers", setup.drivers)
+					shotStub(w, "Usual", setup.usual)
+					if w.Booking then
+						local listFn = setup.drivers
+						shotStub(w.Booking, "Plan", function(place, maxCopper)
+							local cap = tonumber(maxCopper) or 100000
+							local out = {}
+							for _, d in ipairs(listFn and listFn() or {}) do
+								if d.state == "open" and d.dest == place and (tonumber(d.price) or 0) <= cap then
+									out[#out + 1] = { key = d.key, name = d.name, price = d.price, driver = d }
+								end
+							end
+							return { place = place, maxCopper = cap, drivers = out, count = #out }
+						end)
+					end
+					if w.UI.state then w.UI.state.homeList = false; w.UI.state.wherePlace = nil; w.UI.state.filter = nil end
+					w.UI.Show("home")
+					if w.UI.state and w.UI.state.splashing and w.UI.EndSplash then w.UI.EndSplash() end
+					refreshUI(w)
+					local s = w.UI.state and w.UI.state.screens and w.UI.state.screens.home
+					if not (s and s.where and s.where:IsShown()) then return "Where to? view not shown" end
+					return true
+				end)
+			end })
+	end
+	whereScreen("where_to_empty", "Simple Home Where to? with nobody open (three grey capitals, 2.6.3 03b)", {
+		drivers = function() return {} end, usual = function() return nil end,
+	})
+	whereScreen("where_to_one", "Simple Home Where to? with one served place and two grey capitals (2.6.3 03b)", {
+		drivers = function() return { { key = "vex", name = "Vex", dest = "Booty Bay", price = 10000, state = "open", team = 3 } } end,
+		usual = function() return nil end,
+	})
+	whereScreen("where_to_three", "Simple Home Where to? with three served places, usual place, and up to button (2.6.3 03b)", {
+		drivers = function()
+			return {
+				{ key = "vex", name = "Vex", dest = "Orgrimmar", price = 10000, state = "open", team = 3 },
+				{ key = "mia", name = "Mia", dest = "Orgrimmar", price = 30000, state = "open", team = 3 },
+				{ key = "lux", name = "Lux", dest = "Booty Bay", price = 20000, state = "open", team = 3 },
+				{ key = "cal", name = "Cal", dest = "Ratchet", price = 15000, state = "open", team = 3 },
+			}
+		end,
+		usual = function() return { dest = "Orgrimmar", driverKey = "vex" } end,
+	})
+	whereScreen("where_to_long", "Simple Home Where to? with long place name and up to button (2.6.3 03b)", {
+		drivers = function()
+			return {
+				{ key = "vex", name = "Vex", dest = "Feathermoon Stronghold", price = 10000, state = "open", team = 3 },
+				{ key = "mia", name = "Mia", dest = "Feathermoon Stronghold", price = 40000, state = "open", team = 3 },
+				{ key = "lux", name = "Lux", dest = "Booty Bay", price = 20000, state = "open", team = 3 },
+			}
+		end,
+		usual = function() return { dest = "Feathermoon Stronghold", driverKey = "vex" } end,
+	})
 end
 
 ---------------------------------------------------------------------------
@@ -1198,8 +1309,9 @@ do
 			state.button = nil
 		end
 		if state.simple then
-			local was = state.simple.was
+			local was, wasList = state.simple.was, state.simple.homeList
 			state.simple = nil
+			if type(w.UI) == "table" and type(w.UI.state) == "table" then w.UI.state.homeList = wasList end
 			if type(w.SetAdvanced) == "function" then pcall(w.SetAdvanced, was ~= false) end
 		end
 	end
@@ -1260,7 +1372,9 @@ do
 			putBack(w)
 			clearStage(w, (e.side or "") ~= "driver")
 			if o.simple then
-				state.simple = { was = w.Advanced() }
+				local wasList = type(w.UI) == "table" and type(w.UI.state) == "table" and w.UI.state.homeList or nil
+				state.simple = { was = w.Advanced(), homeList = wasList }
+				if type(w.UI) == "table" and type(w.UI.state) == "table" then w.UI.state.homeList = true end
 				w.SetAdvanced(false)
 			end
 			if o.before then
@@ -1830,6 +1944,122 @@ screen({ id = "skip_boat_card_boat", side = "rider", noWin = true,
 	hide = function(w)
 		local Bd = w and w.Mod("UI.Bird")
 		if Bd and Bd.Hide then Bd.Hide() end
+	end })
+
+-- tests/layout/nobody_screens.lua: 2.6.3 step 03c (sorry_nobody_asked, sorry_nobody_open)
+do
+	local function showNobody(w, opts)
+		local Bd = mod(w, "UI.Bird")
+		if Bd then
+			if type(Bd.Hide) == "function" then pcall(Bd.Hide) end
+			local card = type(Bd.Card) == "function" and Bd.Card()
+			if card and type(card.Hide) == "function" then pcall(card.Hide, card) end
+		end
+		if shotStub(w, "Booking", {
+			ON = true,
+			State = function()
+				return {
+					active = false,
+					place = opts.place,
+					list = opts.asked and { { key = "mia", name = "Mia" } } or {},
+					declined = {},
+					status = "nobody",
+				}
+			end,
+		}) == false then
+			return "no shot stub (L.PhotoKit)"
+		end
+		shotStub(w.UI, "BountyMine", function()
+			return { place = opts.place, copper = 5000 }
+		end)
+		shotStub(w.UI, "IsWatching", function() return false end)
+		shotStub(w, "ride", {
+			id = opts.id,
+			driver = "",
+			driverKey = "",
+			dest = opts.place,
+			price = 0,
+			state = "declined",
+			at = 1,
+		})
+		if w.db then shotStub(w.db, "selfPinAt", {}) end
+		if w.UI and type(w.UI.Toggle) == "function" then w.UI.Toggle(true) end
+		if w.UI and w.UI.state and w.UI.state.splashing and type(w.UI.EndSplash) == "function" then w.UI.EndSplash() end
+		if w.UI and type(w.UI.Show) == "function" then w.UI.Show("sorry") end
+		if w.UI and type(w.UI.RefreshNow) == "function" then w.UI.RefreshNow() end
+		local s = w.UI.state and w.UI.state.screens and w.UI.state.screens.sorry
+		if not (s and s.frame and s.frame:IsShown()) then return "sorry screen not shown" end
+		if not (s.unpin and s.unpin:IsShown()) then return "Unpin button not shown" end
+		if not (s.watch and s.watch:IsShown()) then return "bell button not shown" end
+		return true
+	end
+	screen({ id = "sorry_nobody_asked", side = "rider",
+		title = "Sorry screen when all asked drivers declined or timed out (2.6.3 03c)",
+		need = gate("nobody screen (W.Booking)", function(W) return type(W.Booking) == "table" end),
+		run = function(w)
+			return showNobody(w, { id = "shot-nobody-asked", place = "Booty Bay", asked = true })
+		end })
+	screen({ id = "sorry_nobody_open", side = "rider",
+		title = "Sorry screen when no driver is open to the place (2.6.3 03c)",
+		need = gate("nobody screen (W.Booking)", function(W) return type(W.Booking) == "table" end),
+		run = function(w)
+			return showNobody(w, { id = "shot-nobody-open", place = "Booty Bay", asked = false })
+		end })
+end
+
+---------------------------------------------------------------------------
+-- tests/layout/stay_card_screens.lua: quiet stay card, Close busy-hour line, [Just 10 more minutes], and end summary
+---------------------------------------------------------------------------
+
+screen({ id = "console_stay_busy", side = "driver", unfold = true,
+	title = "Driver console: quiet stay card (busy soon), Close second line, and Just 10 more minutes",
+	need = gate("quiet stay card (Drive.BusySoon, Driver.StayLine, Driver.TenMoreInfo, the tour's console_open)", function(W)
+		return type(W.Drive) == "table" and type(W.Driver) == "table"
+			and type(W.Driver.StayLine) == "function" and type(W.Driver.TenMoreInfo) == "function"
+			and haveTour("console_open")
+	end),
+	run = function(w)
+		local r = runOf("console_open")(w)
+		if r ~= true then return r end
+		local dr, d = w.Drive, w.Driver
+		if shotStub(dr, "IsOpen", function() return true end) == false then return "no shot stub (L.PhotoKit)" end
+		shotStub(dr, "IsPaused", function() return false end)
+		shotStub(dr, "Sorted", function() return {} end)
+		shotStub(dr, "BusySoon", function() return 12 end)
+		shotStub(d, "StayLine", function()
+			return w.Plural(12, "Don't leave now: it usually gets busy in %d minute.", "Don't leave now: it usually gets busy in %d minutes.")
+		end)
+		shotStub(d, "TenMoreInfo", function() return { mode = "offer", mins = 12 } end)
+		refreshUI(w)
+		return true
+	end,
+	hide = function()
+		local b = tourScreen("console_open")
+		if b and type(b.hide) == "function" then pcall(b.hide) end
+	end })
+
+screen({ id = "console_stay_done", side = "driver", unfold = true,
+	title = "Driver console: quiet stay card fallback and ten-minute end summary",
+	need = gate("quiet stay card summary (Driver.StayLine, Driver.TenMoreInfo, the tour's console_open)", function(W)
+		return type(W.Drive) == "table" and type(W.Driver) == "table"
+			and type(W.Driver.StayLine) == "function" and type(W.Driver.TenMoreInfo) == "function"
+			and haveTour("console_open")
+	end),
+	run = function(w)
+		local r = runOf("console_open")(w)
+		if r ~= true then return r end
+		local dr, d = w.Drive, w.Driver
+		if shotStub(dr, "IsOpen", function() return true end) == false then return "no shot stub (L.PhotoKit)" end
+		shotStub(dr, "IsPaused", function() return false end)
+		shotStub(dr, "Sorted", function() return {} end)
+		shotStub(d, "StayLine", function() return w.L["It can take a while. That is normal."] end)
+		shotStub(d, "TenMoreInfo", function() return { mode = "done", rides = 2, copper = 16000 } end)
+		refreshUI(w)
+		return true
+	end,
+	hide = function()
+		local b = tourScreen("console_open")
+		if b and type(b.hide) == "function" then pcall(b.hide) end
 	end })
 
 ---------------------------------------------------------------------------

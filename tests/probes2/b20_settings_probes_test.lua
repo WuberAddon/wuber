@@ -154,6 +154,7 @@ test("probes2 b20 Settings Riding: showDriverNotes switch hides and restores dri
 	eq(W.db.showDriverNotes, false, "saved showDriverNotes = false")
 
 	W.UI.CloseSettings(true)
+	W.UI.state.homeList = true
 	W.UI.Show("home")
 	W.UI.Refresh(true)
 	w:advance(0.5)
@@ -199,6 +200,7 @@ test("probes2 b20 Settings Riding: heardSellers switch shows and clears Heard in
 
 	W.UI.CloseSettings(true)
 	W.UI.SelectTab("Ride")
+	W.UI.state.homeList = true
 	W.UI.Show("home")
 	w:advance(0.4)
 	w:chatFrom("Cal Seller", "WTS summons to Undercity 2g", "CHANNEL", "Trade")
@@ -215,6 +217,7 @@ test("probes2 b20 Settings Riding: heardSellers switch shows and clears Heard in
 	eq(W.db.heardSellers, true, "saved heardSellers = true")
 
 	W.UI.CloseSettings(true)
+	W.UI.state.homeList = true
 	W.UI.Show("home")
 	w:advance(0.4)
 	w:chatFrom("Cal Seller", "WTS summons to Undercity 2g", "CHANNEL", "Trade")

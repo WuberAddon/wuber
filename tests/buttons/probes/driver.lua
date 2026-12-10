@@ -34,8 +34,13 @@ return {
 
 	-- Phone header / window chrome (probed on console_open)
 	{ id = "[signal] <Frame> @Phone.lua", on = "console_open",
-		does = "Opens the Help status page from the phone header signal bars.",
+		does = "Opens the Helper copy box (when Helper is missing/stale) or the Help status page from the phone header signal bars.",
 		check = function(ctx)
+			local hs = type(ctx.W.HelperStatus) == "function" and ctx.W.HelperStatus() or "mac"
+			if hs == "none" or hs == "stale" then
+				local box = ctx.W.UI.HelperCopyBox and ctx.W.UI.HelperCopyBox()
+				return box and box:IsShown() == true, "expected HelperCopyBox to be shown"
+			end
 			return ctx.W.UI.HelpShown() == true, "expected HelpShown() == true"
 		end },
 	{ id = "Wide <Button> @Phone.lua", on = "console_open",

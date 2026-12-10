@@ -19,7 +19,11 @@ WuberLabBarSteps = {
 		-- [02b]
 		-- [03a]
 		-- [03b]
+		{ k = "s", n = 31, t = "Needs THREE accounts: a rider and two drivers open to the same place. As the rider (Simple mode): open Wuber. It asks Where to? with tiles. Pick that place and press Summon me. No driver page opens: Wuber starts asking." },
+		{ k = "s", n = 32, t = "On the first driver's account, do not answer for 20 seconds. The rider's screen says \"no answer\" and asks the second driver. Accept there: the ride goes on as usual, and the first driver's late group invite is not taken as the ride's." },
+		{ k = "s", n = 35, t = "In a fight (hit a monster first), open Wuber and press Summon me: Wuber starts asking with the note that no whisper is sent in combat, or tells you to leave combat first. No blocked-action box." },
 		-- [03c]
+		{ k = "s", n = 33, t = "With only one driver open who declines: the rider sees that nobody could take it, that the wish is pinned, and the bell. Pick a grey tile and press Summon me: it says no driver is open there. Press Cancel during a booking: no further driver is asked. On the driver's account the wish shows as a pinned bounty." },
 		-- [03d]
 		{ k = "s", n = 34, t = "In Simple mode, open See all drivers and tap a driver: the page shows the price and how to pay, no flight times or sums. Switch Advanced on in Settings: the comparison is back and says each number once." },
 		{ k = "h", t = "For you and Next stop" },
@@ -46,6 +50,7 @@ WuberLabBarSteps = {
 		-- [07]
 		{ k = "h", t = "Stay and streak" },
 		-- [08a]
+		{ k = "s", n = 82, t = "Open and wait ten quiet minutes: a card replaces Waiting for riders with one line about riders asking or the busy hour. The busy-hour line needs a week of your own driving, so you may not see it: the Photo tour shows it." },
 		-- [08b]
 		-- [08c]
 		{ k = "h", t = "Part-time driving" },
@@ -68,6 +73,8 @@ WuberLabBarSteps = {
 		-- [11c]
 		{ k = "h", t = "Driver tools" },
 		-- [14a]
+		{ k = "s", n = 141, t = "Needs your Warlock open in a city and a second account that is not in your group. On the second account ask in Trade for a summon to a place you do not serve, then for your own place. The served request's row on your Drive tab shows whispered and the other shows no chip; hover each: one line says why." },
+		{ k = "s", n = 142, t = "Needs your Warlock, a clicker account in your group standing in ANOTHER city, and a third account in that city. On the third account ask in Trade for a summon to your Warlock's place. Your Warlock whispers them back once and its row says whispered. Say if two whispers arrived or none." },
 		-- [14b]
 		-- [14c]
 		-- [14d]
@@ -76,6 +83,8 @@ WuberLabBarSteps = {
 		{ k = "h", t = "Small fixes" },
 		-- [15]
 		{ k = "s", n = 151, t = "On a Warlock, open Settings and look at Driving: there is no 'Allow Scroll of Liminal Passage hops' switch and no 'Hop fee' box." },
+		-- [16]
+		{ k = "s", n = 161, t = "Helper nudge: (1) with the WuberHelper addon folder renamed: signal bars red, tip says not installed, toast appears once after a minute; (2) folder back and the Helper running, /reload: bars green, tip says working, no toast." },
 		{ k = "h", t = "End" },
 		{ k = "s", n = 990, t = "Click \"End test\", then log out normally (not Alt-F4) so the game saves the Lab report." },
 		{ k = "t", t = "Then say \"done\", or \"ship it\" if everything passed. Anything wrong: take a screenshot and say which step." },

@@ -145,6 +145,7 @@ local function photoClient(w, name, class)
 	W.db.tipPct = 10
 	if W.Drive and W.Drive.db then W.Drive.db.photoProbe = "kept" end
 	if W.net then W.net.rejoined = true end -- (no silent-channel rejoin ticks during/between photo tours)
+	W.db.helperNudgeAt = c.env.time() -- (no 60 s login helper nudge mutating WuberDB between isolated shots)
 	return c
 end
 

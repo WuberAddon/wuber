@@ -4033,10 +4033,62 @@ L["Note..."] = "Nota..."
 -- L["Raid summons are done. Open to everyone for 15 minutes?"] = "Raid summons are done. Open to everyone for 15 minutes?"
 -- L["Open for 15 minutes"] = "Open for 15 minutes"
 
+
+-- 2.6.3 03b place chips (TODO: 12t)
+-- L["No driver is open right now."] = "No driver is open right now."
+-- L["%d driver open right now"] = "%d driver open right now"
+-- L["%d drivers open right now"] = "%d drivers open right now"
+-- L["no driver yet"] = "no driver yet"
+-- L["Somewhere else"] = "Somewhere else"
+-- L["search"] = "search"
+-- L["Summon me"] = "Summon me"
+-- L["to %s · %s"] = "to %s · %s"
+-- L["up to %s"] = "up to %s"
+-- L["Wuber picks the best open driver."] = "Wuber picks the best open driver."
+-- L["See all drivers"] = "See all drivers"
 -- L["Wuber: %s summons to %s · %s"] = "Wuber: %s summons to %s · %s"
+-- L["Wuber Helper: not installed."] = "Wuber Helper: not installed."
+-- L["It finds open drivers on every layer in seconds. Free for Windows."] = "It finds open drivers on every layer in seconds. Free for Windows."
+-- L["Get it at wuber.io/helper"] = "Get it at wuber.io/helper"
+-- L["Wuber Helper: installed, but not updating."] = "Wuber Helper: installed, but not updating."
+-- L["Make sure it is running (look for its icon by your clock), then type /reload."] = "Make sure it is running (look for its icon by your clock), then type /reload."
+-- L["Wuber Helper: working. Drivers on every layer are found in seconds."] = "Wuber Helper: working. Drivers on every layer are found in seconds."
+-- L["Get Wuber Helper"] = "Get Wuber Helper"
+-- L["Press Ctrl+C to copy, then paste in your browser."] = "Press Ctrl+C to copy, then paste in your browser."
+-- L["Find drivers faster"] = "Find drivers faster"
+-- L["The free Wuber Helper finds open drivers on every layer in seconds."] = "The free Wuber Helper finds open drivers on every layer in seconds."
+-- L["Get it"] = "Get it"
+-- L["Your Wuber Helper isn't updating. Is it running?"] = "Your Wuber Helper isn't updating. Is it running?"
+-- L["How to fix"] = "How to fix"
 
 -- 2.6.3 03d plain driver page (TODO: 12t)
 -- L["Pay %s by trade when you land. Nothing up front."] = "Pay %s by trade when you land. Nothing up front."
+
+-- L["whispered"] = "whispered"
+-- L["Already whispered them this hour"] = "Already whispered them this hour"
+-- L["You were busy: mid-ride, paused or in combat"] = "You were busy: mid-ride, paused or in combat"
+-- L["Not a clear request for a place you serve"] = "Not a clear request for a place you serve"
+-- L["Hourly limit reached"] = "Hourly limit reached"
+-- L["Another Wuber driver answered them"] = "Another Wuber driver answered them"
+
+-- [08a] TODO: translate
+-- L["Don't leave now: it usually gets busy in %d minute."] = "Don't leave now: it usually gets busy in %d minute."
+-- L["Don't leave now: it usually gets busy in %d minutes."] = "Don't leave now: it usually gets busy in %d minutes."
+-- L["It can take a while. That is normal."] = "It can take a while. That is normal."
+-- L["Busy hour in %d min"] = "Busy hour in %d min"
+-- L["Just 10 more minutes"] = "Just 10 more minutes"
+-- L["Staying %d:%02d"] = "Staying %d:%02d"
+-- L["In those ten minutes: %d rider, %s. Another ten?"] = "In those ten minutes: %d rider, %s. Another ten?"
+-- L["In those ten minutes: %d riders, %s. Another ten?"] = "In those ten minutes: %d riders, %s. Another ten?"
+-- L["Nobody this time. Thanks for staying."] = "Nobody this time. Thanks for staying."
+-- L["Another ten"] = "Another ten"
+
+-- [03c]
+-- L["Nobody could take it right now"] = "Nobody could take it right now"
+-- L["No driver is open to %s right now."] = "No driver is open to %s right now."
+-- L["Your wish is pinned: drivers see it."] = "Your wish is pinned: drivers see it."
+-- L["Unpin"] = "Unpin"
+-- L["Tell me when a driver opens"] = "Tell me when a driver opens"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (aún no hay suficiente gente allí para hacer clic en el portal)."
@@ -4198,6 +4250,7 @@ L["Note..."] = "Nota..."
 -- L["tells the price, "] = "dice el precio, "
 -- L["the summoning spell"] = "el hechizo de invocación"
 -- L["would cost "] = "costaría "
+
 
 
 

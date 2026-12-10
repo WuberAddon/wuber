@@ -42,6 +42,7 @@ function Lib.newWorld()
 	W.db.fx = W.db.fx or "full"
 	W.db.scale = CFG.scale
 	if W.Char then W.Char().frontDoor = true end
+	W.db.helperNudgeAt = c.env.time() -- (no 60 s login helper nudge popping up mid-tour over unrelated shots)
 	pcall(W.UI.ApplyScale)
 	local X
 	local ch = loadfile(root .. "/tests/layout/extra_screens.lua")

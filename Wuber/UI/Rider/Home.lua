@@ -834,6 +834,159 @@ local function foldLayout(s, unfolded, holder)
 end
 Mod.foldLayout = foldLayout
 
+local HORDE_CAPITALS = { "Orgrimmar", "Undercity", "Thunder Bluff" }
+local ALLIANCE_CAPITALS = { "Stormwind", "Ironforge", "Darnassus" }
+
+local function samePlace(a, b) return a and b and (type(W.SamePlace) == "function" and call(W.SamePlace, a, b) == true or a:lower() == b:lower()) or false end
+local function whereMaxCopper()
+	local g = tonumber(W.db and W.db.bookMaxGold)
+	return math.max(1, math.min(20, math.floor(((g and g == g) and g or 10) + 0.5))) * 10000
+end
+local function isOpenBookable(d) return type(d) == "table" and d.state == "open" and (not W.myKey or d.key ~= W.myKey) and not (type(W.IsHidden) == "function" and call(W.IsHidden, d.key)) end
+local function pickWhereTiles(all)
+	local maxC, counts, uCounts, minPrice, order, openTotal = whereMaxCopper(), {}, {}, {}, {}, 0
+	for _, d in ipairs(all or {}) do
+		if isOpenBookable(d) then
+			openTotal = openTotal + 1
+			local dest = S(d.dest)
+			if dest and dest ~= "" and dest ~= "Unknown" then
+				local p = type(W.FindPlace) == "function" and call(W.FindPlace, dest) or nil
+				local name = type(p) == "table" and S(p.name) or dest
+				if not counts[name] then counts[name], uCounts[name], order[#order + 1] = 0, 0, name end
+				counts[name] = counts[name] + 1
+				local price = N(d.price) or 0
+				if price <= maxC then uCounts[name] = uCounts[name] + 1; if not minPrice[name] or price < minPrice[name] then minPrice[name] = price end end
+			end
+		end
+	end
+	table.sort(order, function(a, b)
+		if (uCounts[a] > 0) ~= (uCounts[b] > 0) then return uCounts[a] > 0 end
+		if counts[a] ~= counts[b] then return counts[a] > counts[b] end
+		return a < b
+	end)
+	local picks, seen = {}, {}
+	local function addPlace(place)
+		if not place or #picks >= 3 then return end
+		for _, k in ipairs(seen) do if samePlace(k, place) then return end end
+		seen[#seen + 1] = place
+		local lp = minPrice[place]
+		if not lp then for name, p in pairs(minPrice) do if samePlace(name, place) then lp = p break end end end
+		picks[#picks + 1] = { place = place, minPrice = lp }
+	end
+	addPlace(usualPlace())
+	for _, name in ipairs(order) do addPlace(name) end
+	local caps = (type(W.Faction) == "function" and call(W.Faction) or "") == "Alliance" and ALLIANCE_CAPITALS or HORDE_CAPITALS
+	for _, cap in ipairs(caps) do addPlace(cap) end
+	return picks, openTotal, maxC
+end
+
+local function whereText(parent, size, colour, justify, weight, w)
+	local fs = T.Text(parent, size, colour, justify, weight); fs:SetWidth(w); Try(fs, "SetWordWrap", true); Try(fs, "SetMaxLines", 0); return fs
+end
+
+local function buildWhere(s, sheet)
+	local w = CreateFrame("Frame", nil, sheet)
+	w:SetPoint("TOPLEFT", sheet, "TOPLEFT", 0, -14); w:SetPoint("BOTTOMRIGHT", sheet, "BOTTOMRIGHT", 0, 0)
+	safeScript(w, "OnHide", function() if ui.armedPlace and ui.armedPlace.button == w.go and type(UI.ArmPlaceRequest) == "function" then UI.ArmPlaceRequest(nil) end end)
+	w.heading = T.Text(w, "heading", "white", "LEFT", "bold")
+	w.heading:SetPoint("TOPLEFT", w, "TOPLEFT", PAD, -4); w.heading:SetWidth(INNER); w.heading:SetText(W.L["Where to?"]); T.FitOrWrap(w.heading)
+	w.count = whereText(w, "sub", "muted", "LEFT", "regular", INNER); w.count:SetPoint("TOPLEFT", w.heading, "BOTTOMLEFT", 0, -2)
+	local grid = CreateFrame("Frame", nil, w)
+	grid:SetSize(INNER, 120); grid:SetPoint("TOPLEFT", w.count, "BOTTOMLEFT", 0, -6)
+	w.grid, w.tiles = grid, {}
+	local tileW = math.floor((INNER - 8) / 2)
+	for i = 1, 4 do
+		local t = CreateFrame("Button", nil, grid)
+		t:SetSize(tileW, 54); t:RegisterForClicks("LeftButtonUp")
+		t.bg, t.edge = T.Rounded(t, "card", 14, "BACKGROUND", 0), T.Rounded(t, "line", 15, "BACKGROUND", -1, 1)
+		t.title = whereText(t, "body", "white", "LEFT", "bold", tileW - 24); t.title:SetPoint("TOPLEFT", t, "TOPLEFT", 12, -10)
+		t.sub = whereText(t, "sub", "muted", "LEFT", "regular", tileW - 24); t.sub:SetPoint("TOPLEFT", t.title, "BOTTOMLEFT", 0, -3)
+		T.Press(t, { fill = t.bg })
+		safeScript(t, "OnClick", function(self)
+			if self.somewhere then ui.homeList = true; if type(UI.RefreshNow) == "function" then UI.RefreshNow() else UI.Refresh(true) end; if s.search and s.search.edit then s.search.edit:SetFocus() end
+			elseif self.place then ui.wherePlace = self.place; UI.Refresh(true) end
+		end)
+		w.tiles[i] = t
+	end
+	w.tiles[4].somewhere = true
+	local go = T.Pill(w, "", "primary", INNER, 52)
+	go:ClearAllPoints(); go:SetPoint("TOPLEFT", grid, "BOTTOMLEFT", 0, -6); go.label:Hide()
+	go.title = whereText(go, "body", "ink", "CENTER", "bold", INNER - 24); go.title:SetPoint("TOP", go, "TOP", 0, -8)
+	go.sub = whereText(go, "sub", "ink", "CENTER", "regular", INNER - 24); go.sub:SetPoint("TOP", go.title, "BOTTOM", 0, -2)
+	safeScript(go, "OnClick", function(self)
+		if not self.place then return end
+		if self.grey then toggleWatch(self.place) return end
+		if W.net and W.net.cantSend then ui.homeList = true; UI.SetSearch(self.place) end
+	end)
+	w.go = go
+	w.pay1 = whereText(w, "sub", "muted", "CENTER", "regular", INNER); w.pay1:SetPoint("TOP", go, "BOTTOM", 0, -4)
+	w.pay2 = whereText(w, "sub", "muted", "CENTER", "regular", INNER); w.pay2:SetPoint("TOP", w.pay1, "BOTTOM", 0, -2)
+	local allBtn = T.Pill(w, W.L["See all drivers"], "ghost", 220, 24)
+	allBtn:ClearAllPoints(); allBtn:SetPoint("BOTTOM", w, "BOTTOM", 0, 4); allBtn.label:SetTextColor(T.RGB("glow"))
+	safeScript(allBtn, "OnClick", function() ui.homeList = true; UI.Refresh(true) end)
+	w.allBtn = allBtn; setShown(w, false)
+	return w
+end
+
+local function updateWhere(s, all)
+	local w = s.where
+	local picks, openTotal, maxC = pickWhereTiles(all)
+	w.count:SetText(openTotal == 0 and W.L["No driver is open right now."] or W.Plural(openTotal, "%d driver open right now", "%d drivers open right now"))
+	local selected, found = ui.wherePlace, false
+	for _, pk in ipairs(picks) do if samePlace(pk.place, selected) then selected, found = pk.place, true break end end
+	if not found then selected = picks[1] and picks[1].place or nil end
+	ui.wherePlace, w.selectedPlace = selected, selected
+	local tileW = math.floor((INNER - 8) / 2)
+	local function tileHeight(t)
+		return math.max(54, 23 + math.max(T.DrawnSize("body"), math.ceil(N(t.title:GetStringHeight()) or 0)) + math.max(T.DrawnSize("sub"), math.ceil(N(t.sub:GetStringHeight()) or 0)))
+	end
+	for i = 1, 3 do
+		local t, pk = w.tiles[i], picks[i]
+		if pk then
+			t.place, t.grey, t.selected = pk.place, pk.minPrice == nil, samePlace(pk.place, selected)
+			t.title:SetText(W.PlaceLabel(pk.place)); t.title:SetTextColor(T.RGB(t.grey and "muted" or "white"))
+			t.sub:SetText(t.grey and W.L["no driver yet"] or W.Lf("from %s", money(pk.minPrice)))
+			t.sub:SetTextColor(T.RGB("muted")); t.edge:SetColor(t.selected and "accent" or "line"); t.bg:SetColor(t.selected and "hover" or "card"); setShown(t, true)
+		else t.place = nil; setShown(t, false) end
+	end
+	local t4 = w.tiles[4]
+	t4.title:SetText(W.L["Somewhere else"]); t4.sub:SetText(W.L["search"]); t4.edge:SetColor("line"); t4.bg:SetColor("card")
+	local h1 = math.max(tileHeight(w.tiles[1]), w.tiles[2]:IsShown() and tileHeight(w.tiles[2]) or 54)
+	local h2 = math.max(w.tiles[3]:IsShown() and tileHeight(w.tiles[3]) or 54, tileHeight(t4))
+	for i = 1, 4 do
+		local t, row, col = w.tiles[i], i <= 2 and 1 or 2, (i == 1 or i == 3) and 1 or 2
+		t:SetSize(tileW, row == 1 and h1 or h2); t:ClearAllPoints()
+		t:SetPoint("TOPLEFT", w.grid, "TOPLEFT", (col - 1) * (tileW + 8), row == 1 and 0 or -(h1 + 8))
+	end
+	w.grid:SetHeight(h1 + 8 + h2)
+	local selGrey = true
+	for i = 1, 3 do if w.tiles[i]:IsShown() and samePlace(w.tiles[i].place, selected) then selGrey = w.tiles[i].grey break end end
+	local go, placeLabel = w.go, selected and W.PlaceLabel(selected) or ""
+	go.place, go.grey = selected, selGrey
+	if selGrey or not selected then
+		if type(UI.ArmPlaceRequest) == "function" then UI.ArmPlaceRequest(nil) end
+		go.title:ClearAllPoints(); go.title:SetPoint("CENTER", go, "CENTER", 0, 0); go.title:SetText(W.L["Tell me when a driver opens"]); setShown(go.sub, false)
+		go:SetHeight(math.max(46, (N(go.title:GetStringHeight()) or 16) + 20)); setShown(w.pay1, false); setShown(w.pay2, false)
+	else
+		local plan = type(W.Booking) == "table" and type(W.Booking.Plan) == "function" and call(W.Booking.Plan, selected, maxC) or nil
+		local lo, hi
+		for _, entry in ipairs(plan and plan.drivers or {}) do local p = N(entry.price) or 0; if not lo or p < lo then lo = p end; if not hi or p > hi then hi = p end end
+		if not lo then
+			for _, d in ipairs(all or {}) do
+				local p = isOpenBookable(d) and samePlace(d.dest, selected) and (N(d.price) or 0) or nil
+				if p and p <= maxC then if not lo or p < lo then lo = p end; if not hi or p > hi then hi = p end end
+			end
+		end
+		local priceText = (lo and hi) and (lo == hi and money(hi) or W.Lf("up to %s", money(hi))) or ""
+		go.title:ClearAllPoints(); go.title:SetPoint("TOP", go, "TOP", 0, -8)
+		go.title:SetText(W.L["Summon me"]); go.sub:SetText(W.Lf("to %s · %s", placeLabel, priceText)); setShown(go.sub, true)
+		go:SetHeight(math.max(52, 18 + math.max(T.DrawnSize("body"), math.ceil(N(go.title:GetStringHeight()) or 0)) + math.max(T.DrawnSize("sub"), math.ceil(N(go.sub:GetStringHeight()) or 0))))
+		w.pay1:SetText(W.L["Wuber picks the best open driver."]); w.pay2:SetText(W.Lf("Pay %s by trade when you land. Nothing up front.", priceText))
+		setShown(w.pay1, true); setShown(w.pay2, true)
+		if type(UI.ArmPlaceRequest) == "function" then UI.ArmPlaceRequest((not (W.net and W.net.cantSend)) and go or nil, selected) end
+	end
+end
+
 local function buildHome(body)
 	local s = { frame = CreateFrame("Frame", nil, body) }
 	local home = s.frame
@@ -861,6 +1014,14 @@ local function buildHome(body)
 	T.FitOrWrap(s.header)
 	s.count = T.Text(sheet, "sub", "muted", "RIGHT", "regular")
 	s.count:SetPoint("TOPRIGHT", sheet, "TOPRIGHT", -PAD, -114)
+	s.back = T.Pill(sheet, W.L["Back"], "ghost", 56, 24)
+	s.back:SetPoint("TOPRIGHT", sheet, "TOPRIGHT", -PAD, -108)
+	T.Box(s.back.label, s.back, { min = 56, pad = 20 })
+	safeScript(s.back, "OnClick", function()
+		ui.homeList = false
+		if type(UI.SetSearch) == "function" then UI.SetSearch("") else ui.filter = nil; UI.Refresh(true) end
+	end)
+	s.back:Hide()
 	-- the bell next to the count while a place is searched
 	-- (design 1, K) a small button with words (was a bare round bell), on its own line at the top of the list.
 	-- Off: the second button (bell). On: the chosen look (violet fill, ink words) and a tick instead of the bell,
@@ -1014,7 +1175,22 @@ local function buildHome(body)
 		if not hasOM and W.db and ui.openMapHintOn == nil then
 			ui.openMapHintOn = not W.db.openMapHint
 		end
-		local adv = W.Advanced()
+		local adv, bookingOn, raid = W.Advanced(), type(W.Booking) == "table" and W.Booking.ON == true, UI.RaidHere()
+		if (not adv) and bookingOn and (not ui.homeList) and (not ui.filter) and (not raid) then
+			if not s.where then s.where = buildWhere(s, s.sheet) end
+			setShown(s.search, false); setShown(s.chips, false); setShown(s.header, false); setShown(s.count, false)
+			setShown(s.bell, false); setShown(s.clip, false); setShown(s.main, false); setShown(s.back, false); setShown(s.where, true)
+			updateWhere(s, all)
+			if #all == 0 and s.frame:IsVisible() and not ui.closing and not s.emptyLogged then s.emptyLogged = true; if W.HourLog then W.Safe("hour log", W.HourLog.HomeEmpty) end end
+			return
+		end
+		if s.where and s.where:IsShown() then
+			setShown(s.where, false)
+			if ui.armedPlace and ui.armedPlace.button == s.where.go and type(UI.ArmPlaceRequest) == "function" then UI.ArmPlaceRequest(nil) end
+		end
+		setShown(s.search, true); setShown(s.clip, true); setShown(s.header, true)
+		local showBack = (not adv) and bookingOn
+		setShown(s.back, showBack)
 		s.hintOn = (not hasOM) and ui.openMapHintOn == true and not (W.db and W.db.openMapHint) -- (design 2) the last row of the list: UI.LayoutCards shows it
 		local f = ui.filter
 		s.header:SetText(f and f.place and W.Lf("Drivers to %s", W.PlaceLabel(f.place)) or (f and W.L["Matching drivers"] or W.L["Drivers online"]))
@@ -1039,15 +1215,14 @@ local function buildHome(body)
 		s.count:SetPoint("TOPRIGHT", s.sheet, "TOPRIGHT", -PAD, -114)
 		-- (r47, REV-r47-1) the heading keeps to the room the count and the bell leave: it shrinks first, and a place
 		-- still too long wraps, so "Drivers to Feathermoon Stronghold" never draws over "0 open · 1 online"
-		local countW = showCount and (N(T.TextWidth(s.count)) or 0) or 0
-		s.header:SetWidth(math.max(120, INNER - countW - 8))
+		local rightW = showCount and (N(T.TextWidth(s.count)) or 0) or (showBack and (N(s.back:GetWidth()) or 56) or 0)
+		s.header:SetWidth(math.max(120, INNER - rightW - 8))
 		UI.FillPlaceChips(s, all)
 		-- "Your usual" first, when that driver is online and no search is on
 		local ud, udest = nil, nil
 		if not f then ud, udest = usualRide() end
 		local u = s.usual
 		-- the raid's free summons first, then "Your usual"
-		local raid = UI.RaidHere()
 		local rc = s.raidCard
 		s.listTop = UI.LIST_PAD
 		-- a heading long enough to wrap takes a second line: what the list shows first stays clear of it (the bell, or with no

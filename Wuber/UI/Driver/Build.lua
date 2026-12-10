@@ -643,7 +643,12 @@ local function buildControls(v)
 			if IsOpen() then return W.L["Stop raid summons. Nobody new is queued; your Warlocks' buttons go quiet."] end
 			return W.L["Start raid summons: raiders who type 123 (or summ) in raid chat, or ask in Wuber, are queued and your Warlocks summon them one by one. No charge, no adverts, no invites."]
 		end
-		if IsOpen() then return W.L["Stop taking riders. If riders are still with you, Wuber asks first. You vanish from the map."] end
+		if IsOpen() then
+			local busyMins = D.Role() == "driver" and N(dr("BusySoon")) or nil
+			local t = W.L["Stop taking riders. If riders are still with you, Wuber asks first. You vanish from the map."]
+			if busyMins then return W.Lf("Busy hour in %d min", busyMins) .. ". " .. t end
+			return t
+		end
 		-- (2.4.8) Open is disabled until the crew is in the group: the tip says why and what to do
 		if dr("IsCaptain") ~= false and dr("CrewStops") == true then return D.OPEN_WHY.crew end
 		local t = W.L["Start taking riders: Wuber shows you on riders' maps, answers whispers and invites people who ask."]
@@ -1204,11 +1209,148 @@ local function buildProvider(root)
 	return v
 end
 
+local function setShown(f, on)
+	if on then f:Show() else f:Hide() end
+end
+
+-- (2.6.3, step 08a) Quiet stay card replacing "Waiting for riders" after 10 quiet minutes
+local function drawStayCard(v, y, stayText, tip)
+	local c = v.scroll.content
+	v.empty:Hide()
+	if v.empty.pulse.running then v.empty.pulse:Stop() end
+	if v.empty.spinning and v.empty.spinOn then v.empty.spinning:Stop() end
+	v.empty.spinOn = false
+	if not v.stayCard then
+		local sc = CreateFrame("Frame", nil, c)
+		sc:SetWidth(SLOT_W)
+		sc.bg = T.Rounded(sc, "card", 14, "BACKGROUND", 0)
+		T.FlatCard(sc, sc.bg, FLAT)
+		sc.text = T.Text(sc, "body", "white", "LEFT", "medium")
+		sc.text:SetPoint("TOPLEFT", sc, "TOPLEFT", 14, -12)
+		sc.text:SetPoint("TOPRIGHT", sc, "TOPRIGHT", -14, -12)
+		sc.text:SetWidth(SLOT_W - 28)
+		D.WrapLines(sc.text, 3)
+		v.stayCard = sc
+	end
+	v.stayCard.text:SetText(stayText)
+	local th = math.max(18, math.ceil(N(Try(v.stayCard.text, "GetStringHeight")) or 18))
+	local ch = math.max(52, th + 24)
+	v.stayCard:SetSize(SLOT_W, ch)
+	v.stayCard:ClearAllPoints()
+	v.stayCard:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -y)
+	setShown(v.stayCard, true)
+	if not tip then
+		if v.closeTip then v.closeTip:Hide() end
+		return y + ch + 14
+	end
+	if not v.closeTip then
+		v.closeTip = T.Text(c, "caption", "muted", "LEFT", "regular")
+		D.WrapLines(v.closeTip, 2)
+		v.closeTip:SetWidth(SLOT_W)
+	end
+	v.closeTip:SetText(tip)
+	v.closeTip:ClearAllPoints()
+	v.closeTip:SetPoint("TOPLEFT", c, "TOPLEFT", PAD + 4, -(y + ch + 6))
+	setShown(v.closeTip, true)
+	local tipH = math.max(14, math.ceil(N(Try(v.closeTip, "GetStringHeight")) or 14))
+	return y + ch + 6 + tipH + 14
+end
+
+-- (2.6.3, step 08a) [Just 10 more minutes] bar, countdown, and end-of-10-min summary
+local function drawTenMore(v, y, t)
+	local info = D.TenMoreInfo and D.TenMoreInfo(t) or nil
+	if not info then
+		if v.tenMore then v.tenMore:Hide() end
+		return y
+	end
+	local card = v.tenMore
+	if not card then
+		local c = v.scroll.content
+		card = CreateFrame("Frame", nil, c)
+		card:SetWidth(SLOT_W)
+		card.bg = T.Rounded(card, "card", 14, "BACKGROUND", 0)
+		T.FlatCard(card, card.bg, FLAT)
+		card.text = T.Text(card, "caption", "white", "LEFT", "medium")
+		card.text:SetPoint("TOPLEFT", card, "TOPLEFT", 12, -10)
+		card.text:SetPoint("TOPRIGHT", card, "TOPRIGHT", -12, -10)
+		card.text:SetWidth(SLOT_W - 24)
+		D.WrapLines(card.text, 2)
+		card.btn1 = T.Pill(card, "", "dark", 140, 28)
+		T.Box(card.btn1.label, card.btn1, { min = 76, max = SLOT_W - 24, pad = 20, flow = true })
+		card.btn2 = T.Pill(card, "", "primary", 120, 28)
+		T.Box(card.btn2.label, card.btn2, { min = 76, max = math.floor((SLOT_W - 32) / 2), pad = 20, flow = true })
+		v.tenMore = card
+	end
+	local h
+	if info.mode == "offer" then
+		card.text:SetText(W.Lf("Busy hour in %d min", info.mins or 15))
+		card.text:ClearAllPoints()
+		card.text:SetPoint("TOPLEFT", card, "TOPLEFT", 12, -10)
+		card.text:SetPoint("TOPRIGHT", card, "TOPRIGHT", -12, -10)
+		setShown(card.text, true)
+		local th = math.max(14, math.ceil(N(Try(card.text, "GetStringHeight")) or 14))
+		setShown(card.btn2, false)
+		card.btn1:SetStyle("dark")
+		card.btn1:SetLabel(W.L["Just 10 more minutes"])
+		safeScript(card.btn1, "OnClick", function() D.StartTenMore() end)
+		card.btn1:ClearAllPoints()
+		card.btn1:SetPoint("TOPLEFT", card, "TOPLEFT", 12, -(10 + th + 8))
+		setShown(card.btn1, true)
+		h = 10 + th + 8 + 28 + 10
+	elseif info.mode == "counting" then
+		setShown(card.btn1, false)
+		setShown(card.btn2, false)
+		card.text:SetText(W.Lf("Staying %d:%02d", math.floor(info.left / 60), info.left % 60))
+		card.text:ClearAllPoints()
+		card.text:SetPoint("LEFT", card, "LEFT", 12, 0)
+		card.text:SetPoint("RIGHT", card, "RIGHT", -12, 0)
+		setShown(card.text, true)
+		h = 34
+	else
+		local summaryPara
+		if (info.rides or 0) > 0 then
+			local pay = (info.copper or 0) > 0 and W.Money(info.copper) or "0c"
+			summaryPara = W.Plural(info.rides, "In those ten minutes: %d rider, %s. Another ten?", "In those ten minutes: %d riders, %s. Another ten?", pay)
+		else
+			summaryPara = W.L["Nobody this time. Thanks for staying."]
+		end
+		card.text:SetText(summaryPara)
+		card.text:ClearAllPoints()
+		card.text:SetPoint("TOPLEFT", card, "TOPLEFT", 12, -10)
+		card.text:SetPoint("TOPRIGHT", card, "TOPRIGHT", -12, -10)
+		setShown(card.text, true)
+		local th = math.max(14, math.ceil(N(Try(card.text, "GetStringHeight")) or 14))
+		card.btn1:SetStyle("dark")
+		card.btn1:SetLabel(W.L["Close"])
+		safeScript(card.btn1, "OnClick", function()
+			D.SetOnline(false)
+			if not IsOpen() then D.DelistOnOffline() end
+		end)
+		card.btn2:SetStyle("primary")
+		card.btn2:SetLabel(W.L["Another ten"])
+		safeScript(card.btn2, "OnClick", function() D.StartTenMore() end)
+		card.btn1:ClearAllPoints()
+		card.btn1:SetPoint("TOPLEFT", card, "TOPLEFT", 12, -(10 + th + 8))
+		setShown(card.btn1, true)
+		card.btn2:ClearAllPoints()
+		card.btn2:SetPoint("LEFT", card.btn1, "RIGHT", 8, 0)
+		setShown(card.btn2, true)
+		h = 10 + th + 8 + 28 + 10
+	end
+	card:SetSize(SLOT_W, h)
+	card:ClearAllPoints()
+	card:SetPoint("TOPLEFT", v.scroll.content, "TOPLEFT", PAD, -y)
+	setShown(card, true)
+	return y + h + 8
+end
+
 -- for other modules (REFACTOR-MAP section 2): set at the end, when every local holds its final value
 Mod.buildConsole = buildConsole
 Mod.buildProvider = buildProvider
 Mod.buildWelcome = buildWelcome
 Mod.crewChip = crewChip
+Mod.drawStayCard = drawStayCard
+Mod.drawTenMore = drawTenMore
 Mod.FLAT = FLAT
 Mod.layStatus = layStatus
 Mod.planStatus = planStatus

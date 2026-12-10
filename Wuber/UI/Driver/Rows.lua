@@ -148,6 +148,8 @@ function D.RowTip(c)
 	local label = S(c.wuberLabel)
 	if label then lines[#lines + 1] = label end
 	if S(c.msg) then lines[#lines + 1] = "\"" .. W.Clean(S(c.msg), 120) .. "\"" end
+	local replyTip = dr("ReplyTip", c)
+	if S(replyTip) then lines[#lines + 1] = replyTip end
 	if c.source == "wuber" then lines[#lines + 1] = W.L["Booked through the Wuber app."] end
 	local pass = D.Passphrase(c)
 	if pass then lines[#lines + 1] = W.Lf("Passphrase: %s (the rider sees the same words).", pass) end
@@ -551,7 +553,7 @@ local function layRow(r)
 	local owesFlow = owes and not owesIn and r.owes or false
 	local invite = r.getapp ~= nil and r.getapp:IsShown()
 	local pass = r.pass ~= nil and r.pass:IsShown()
-	local chips = invite or r.again:IsShown() or r.station:IsShown() or pass or owesFlow ~= false
+	local chips = invite or r.again:IsShown() or r.station:IsShown() or (r.reply ~= nil and r.reply:IsShown()) or pass or owesFlow ~= false
 	-- the chip lines first (their count is the row's height): line 1 is the row's second line
 	local line, x = 1, x0
 	local full = wdt - 8
@@ -559,7 +561,7 @@ local function layRow(r)
 	local places
 	local function flow(limit) -- limit: where the first chip line ends
 		line, x, places = 1, x0, {}
-		for _, chip in ipairs({ owesFlow, r.station, r.again, r.getapp or false }) do
+		for _, chip in ipairs({ owesFlow, r.reply or false, r.station, r.again, r.getapp or false }) do
 			if chip and chip:IsShown() then
 				local cw = N(chip:GetWidth()) or 60
 				if x + cw > limit and (x > x0 or limit < full) then
@@ -711,6 +713,16 @@ local function paintPass(r, words)
 	r.pass:Show()
 end
 
+-- the whisper-back chip on a lead's second line (made on first use)
+local function paintReply(r, c)
+	local on = c and dr("ReplyStatus", c) == "sent"
+	if on then
+		if not r.reply then r.reply = T.Chip(r, "", "glow") end
+		r.reply:SetChip(W.L["whispered"], "glow")
+	end
+	if r.reply then r.reply:SetShown(on == true) end
+end
+
 -- the "Invite to Wuber" pill on the second line: offered (teal tint) or queued (violet,
 -- a tick, "Next click sends"); a tap toggles it. Made the first time a row offers it.
 local GETAPP_TIP = W.LWords(function() return {
@@ -819,6 +831,7 @@ function D.PaintRaidRow(r, row, t)
 	r.app:Hide()
 	paintStation(r, nil)
 	paintPass(r, nil)
+	paintReply(r, nil)
 	if D.PaintMarks then D.PaintMarks(r, nil) end -- round 9 (UI.Driver.Customers)
 	layRow(r)
 	-- (2.4) the game's word on the summon gives way to a shorter form where the row is too narrow (never cut)
@@ -956,6 +969,7 @@ function D.PaintRow(r, c, t)
 	paintAgain(r, c)
 	paintGetApp(r, c)
 	paintPass(r, D.Passphrase(c))
+	paintReply(r, c)
 	if D.PaintMarks then D.PaintMarks(r, c) end -- round 9: note and gift marks
 	layRow(r)
 	for i = 2, #forms do
