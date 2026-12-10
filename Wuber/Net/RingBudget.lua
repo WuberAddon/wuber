@@ -29,7 +29,7 @@ local K = {
 	CLOSE_WAIT = 45,   -- a "close" may wait this long behind other work, then it goes before the changes
 	AHEAD = 4,         -- budgeted items already waiting in the outbox at most when the next staged one is handed over
 	STAGED_MAX = 120,  -- staged items at most
-	TICK = 1,          -- seconds between looks while something is staged and nothing wakes us sooner
+	TICK = 1,          -- seconds between looks while something is staged and only whispers held for the game's answer may block it
 	SERVED_MAX = 300,  -- remembered turns at most (older ones are forgotten first)
 	SERVED_KEEP = 600, -- seconds a turn is remembered
 }
@@ -50,6 +50,12 @@ local function now() return W.Now() end
 -- A budgeted whisper: an addon whisper that is not a ride message.
 local function budgeted(item)
 	return type(item) == "table" and item.chan == "WHISPER" and item.prio ~= 1
+end
+
+-- An item that may jump held whispers: not budgeted, and never a shared flight price (priority 4: it goes only when the
+-- whole burst is back, which the outbox's loop checked for the old head, not for this one).
+local function movable(item)
+	return type(item) == "table" and not budgeted(item) and item.prio ~= 4
 end
 
 local function prune(t)
@@ -80,7 +86,15 @@ local function untilRoom(t)
 	return math.max(0, oldest + K.WINDOW + K.EDGE - t)
 end
 
--- Budgeted items waiting in the outbox (or held for the whisper check, which hands them over within a second).
+-- Messages held for the whisper check (they reach the outbox within a second, or are never sent).
+local function heldForCheck()
+	local TM = W.Mod("Net.Transport")
+	local ask = TM and TM.ask
+	if type(ask) == "table" and type(ask.heldN) == "number" then return ask.heldN end
+	return 0
+end
+
+-- Budgeted items waiting in the outbox (or held for the whisper check).
 local function waiting()
 	local n = 0
 	local queue = S.queue
@@ -89,10 +103,7 @@ local function waiting()
 			if budgeted(queue[i]) then n = n + 1 end
 		end
 	end
-	local TM = W.Mod("Net.Transport")
-	local ask = TM and TM.ask
-	if type(ask) == "table" and type(ask.heldN) == "number" then n = n + ask.heldN end
-	return n
+	return n + heldForCheck()
 end
 
 -- The one wake-up timer: only while something is staged; a newer, earlier one replaces a later one.
@@ -119,27 +130,22 @@ local function remove(it)
 	S.n = S.n - 1
 end
 
--- The next item to serve: answers and checks, then a "close" that has waited out CLOSE_WAIT, then changes, then the
--- other closes. Within one kind of service the target served longest ago goes first (never served: by arrival).
+-- The next item to serve: answers and checks, then changes (a "close" that has waited out CLOSE_WAIT counts as a change),
+-- then the other closes. Within one kind of service the target served longest ago goes first (never served: by arrival).
 local BIG = 1e9
 local function rank(it, t)
-	if it.group == "a" then return 1, nil end
-	if it.class == "close" then
-		if t - it.closeAt >= K.CLOSE_WAIT then return 2, it.closeAt end
-		return 4, nil
-	end
-	return 3, nil
+	if it.group == "a" then return 1 end
+	if it.class == "close" and t - it.closeAt < K.CLOSE_WAIT then return 4 end
+	return 3
 end
 
 local function pick(t)
 	local best, bestRank, bestVal
 	for i = 1, #S.staged do
 		local it = S.staged[i]
-		local r, v = rank(it, t)
-		if v == nil then
-			local turn = S.served[it.group][it.key]
-			v = turn and (BIG + turn.n) or it.seq
-		end
+		local r = rank(it, t)
+		local turn = S.served[it.group][it.key]
+		local v = turn and (BIG + turn.n) or it.seq
 		if not best or r < bestRank or (r == bestRank and v < bestVal) then best, bestRank, bestVal = it, r, v end
 	end
 	return best
@@ -166,8 +172,8 @@ local function handOver(it, t)
 	if not turns[it.key] then S.servedN = S.servedN + 1 end
 	S.turn = S.turn + 1
 	turns[it.key] = { n = S.turn, at = t }
-	local sent = pcall(function() return W.SendTo(it.addr, it.kind, unpack(args, 1, table.maxn(args))) end)
-	if sent then S.handed = S.handed + 1 else S.failed = S.failed + 1 end
+	local ok2, taken = pcall(function() return W.SendTo(it.addr, it.kind, unpack(args, 1, table.maxn(args))) end)
+	if ok2 and taken then S.handed = S.handed + 1 else S.failed = S.failed + 1 end
 end
 
 function pump()
@@ -184,9 +190,11 @@ function pump()
 		end
 		forget(t)
 		if S.n > 0 then
-			local delay = K.TICK
-			if room(t) <= 0 then delay = math.max(untilRoom(t), 0.05) end
-			arm(delay)
+			-- Something wakes the pump again: the edge of the minute when the budget is the limit, and every budgeted item
+			-- that leaves the outbox (Mod.sent). Only whispers held for the game's answer (the whisper check) may end
+			-- without leaving, so only then is a look every TICK seconds kept.
+			if room(t) <= 0 then arm(math.max(untilRoom(t), 0.05))
+			elseif heldForCheck() > 0 then arm(K.TICK) end
 		end
 	end)
 	S.pumping = false
@@ -266,7 +274,7 @@ function Mod.arrange(queue)
 	local head = queue[1]
 	if not budgeted(head) or room(now()) > 0 then return false end
 	for i = 2, #queue do
-		if not budgeted(queue[i]) then
+		if movable(queue[i]) then
 			table.insert(queue, 1, table.remove(queue, i))
 			return false
 		end
@@ -290,7 +298,7 @@ function Mod.wait(wait, queue)
 	local t = now()
 	if room(t) > 0 then return wait end
 	for i = 1, #queue do
-		if not budgeted(queue[i]) then return wait end
+		if movable(queue[i]) then return wait end
 	end
 	return math.max(wait, untilRoom(t))
 end

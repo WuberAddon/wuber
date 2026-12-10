@@ -220,7 +220,7 @@ test("rings outbox: fair turns: every target gets its turn before any gets a sec
 	T.clean(w, { throttled = true })
 end)
 
-test("rings outbox: answers go before pushes, pushes before a fresh close, and a close that waited 45 s goes before the pushes", function()
+test("rings outbox: answers go before pushes, pushes before a fresh close, and a close that waited 45 s is served like a push", function()
 	-- (a) the close was offered 30 s before the budget opened: it waits behind the pushes
 	local w = T.newWorld({ seed = 4 })
 	local d = newDriver(w)
@@ -245,25 +245,32 @@ test("rings outbox: answers go before pushes, pushes before a fresh close, and a
 	ok(c[1].at >= p[#p].at, "the fresh close went after the pushes")
 	ok(c[1].at - offeredClose <= 45 + 20, "and still within 45 s plus the queue time: " .. (c[1].at - offeredClose))
 	T.clean(w, { throttled = true })
-	-- (b) offered at 10 s, the budget opens at 60 s: after 45 s it goes first among the pushes
+	-- (b) offered at 10 s, the budget opens at 60 s: after 45 s a close is served like a push: its place is by who was served
+	-- longest ago (never served: by arrival), not ahead of every push
 	w = T.newWorld({ seed = 5 })
 	d = newDriver(w)
 	T.settle(w)
 	RB = budget(d)
 	names = bots(w, "Wait", 12)
-	fill(w, d)
+	RB.offer("push", d.W.Key(names[11]), names[11], "Q", function() return { "pre" } end) -- (served now: its turn is recent)
+	fill(w, d, 29)
 	w:advance(10)
 	offeredClose = w.time
 	RB.offer("close", d.W.Key(names[12]), names[12], "Q", function() return { "close" } end)
+	RB.offer("close", d.W.Key(names[11]), names[11], "Q", function() return { "close" } end)
 	for i = 1, 10 do
 		RB.offer("push", d.W.Key(names[i]), names[i], "Q", function() return { "push" } end)
 	end
 	w:advance(90)
 	p, c = marked(w, T.ANITA, "push"), marked(w, T.ANITA, "close")
-	eq(#c, 1, "the close went out")
+	eq(#marked(w, T.ANITA, "pre"), 1, "the first push went at once")
+	eq(#c, 2, "both closes went out")
 	eq(#p, 10, "the pushes went out")
-	ok(c[1].at <= p[1].at, "a close that waited 45 s goes before the pushes")
-	ok(c[1].at - offeredClose <= 45 + 20, "within 45 s plus the queue time: " .. (c[1].at - offeredClose))
+	eq(c[1].target, names[12], "the close that never had a turn, offered first, goes first like a push would")
+	ok(c[1].at <= p[1].at, "an overdue close is not held behind the pushes that came after it")
+	eq(c[2].target, names[11], "the close of a target served a moment ago comes after the pushes of targets never served")
+	ok(c[2].at >= p[#p].at, "and is served after them, not ahead of every push")
+	ok(c[2].at - offeredClose <= 90, "and still goes: " .. (c[2].at - offeredClose))
 	T.clean(w, { throttled = true })
 end)
 
@@ -470,4 +477,93 @@ test("rings outbox: with the switch on the classic ride sends the same ride mess
 	eq(on.result.state, off.result.state, "the ride's state")
 	T.clean(off.world, { throttled = true })
 	T.clean(on.world, { throttled = true })
+end)
+
+---------------------------------------------------------------------------
+-- Review round: a flight price never jumps held whispers, a refused hand-over is not "handed", no polling while waiting
+---------------------------------------------------------------------------
+
+-- 30 direct whispers use the minute's budget; then five held whispers, a shared flight price (F, lowest priority) and a ride
+-- message are queued. With the switch off nothing is held: the whispers go, and the F goes once the whole burst is back.
+local function flightScenario(w, co)
+	local d = R.driver(w, T.ANITA, { rewrite = co.rewrite })
+	T.settle(w)
+	local names = bots(w, "Fl", 7)
+	for i = 1, 30 do
+		local name = botName("Dummy", i)
+		w:addBot(name)
+		d.W.SendTo(name, "Q", "fill")
+		w:advance(1)
+	end
+	w:advance(6) -- the burst is back
+	local t0 = w.time
+	for i = 1, 5 do d.W.SendTo(names[i], "Q", "held" .. i) end
+	d.W.Mod("Net.Transport").enqueue("WHISPER", names[6], "F", "F~1~H")
+	d.W.SendTo(names[7], "A", "ride1")
+	w:advance(90)
+	local at = {}
+	for _, e in ipairs(w.addonLog) do
+		if e.from == T.ANITA and e.result == 0 and e.at >= t0 then
+			local k = kindOf(e)
+			if k == "A" then at.ride = at.ride or e.at - t0 end
+			if k == "F" then at.f = at.f or e.at - t0 end
+			if k == "Q" and e.text:find("held", 1, true) then at.heldLast = math.max(at.heldLast or 0, e.at - t0) end
+		end
+	end
+	return at
+end
+
+test("rings outbox: a shared flight price never jumps held whispers and goes only when the burst is back, as with the switch off", function()
+	local off = R.run(flightScenario, R.keep)
+	local on = R.run(flightScenario, R.on)
+	ok(off.result.f and on.result.f, "the F went out in both runs")
+	ok(on.result.ride <= 1.5, "the ride message goes at once with the switch on (" .. tostring(on.result.ride) .. " s)")
+	ok(off.result.ride <= 1.5, "and with it off")
+	ok(on.result.f >= off.result.f, "the F goes no earlier than with the switch off (" .. on.result.f .. " / " .. off.result.f .. ")")
+	ok(on.result.f >= on.result.heldLast, "the F goes after the held whispers (" .. on.result.f .. " / " .. on.result.heldLast .. ")")
+	ok(on.result.heldLast >= 15, "the whispers were held by the budget (" .. on.result.heldLast .. ")")
+	T.clean(off.world, { throttled = true })
+	T.clean(on.world, { throttled = true })
+end)
+
+test("rings outbox: a hand-over the sender refused is not counted as handed", function()
+	local w = T.newWorld({ seed = 12 })
+	local d = newDriver(w)
+	T.settle(w)
+	local RB = budget(d)
+	local names = bots(w, "Ref", 2)
+	RB.offer("answer", d.W.Key(T.ANITA), T.ANITA, "Q", function() return { "me" } end) -- (never to ourselves)
+	RB.offer("answer", d.W.Key(names[1]), names[1], "Q", function() return { "ok" } end)
+	w:advance(5)
+	local s = RB.stats()
+	eq(s.handed, 1, "one hand-over was taken")
+	eq(s.failed, 1, "one was refused")
+	eq(#marked(w, T.ANITA, "me"), 0, "nothing went to ourselves")
+	eq(#marked(w, T.ANITA, "ok"), 1, "the other went")
+	T.clean(w, { throttled = true })
+end)
+
+test("rings outbox: staged items wait for the outbox without a one-second poll and all leave", function()
+	local w = T.newWorld({ seed = 13 })
+	local d = newDriver(w)
+	T.settle(w)
+	local RB = budget(d)
+	local mine = 0
+	local after = d.env.C_Timer.After
+	d.env.C_Timer.After = function(delay, fn)
+		if debug.traceback():find("RingBudget", 1, true) then mine = mine + 1 end
+		return after(delay, fn)
+	end
+	local names = bots(w, "Poll", 12)
+	for i = 1, 12 do d.W.SendTo(names[i], "Q", "line" .. i) end -- four go at once, eight wait at one a second
+	local more = bots(w, "More", 4)
+	for i = 1, 4 do RB.offer("push", d.W.Key(more[i]), more[i], "Q", function() return { "staged" } end) end
+	eq(RB.stats().staged, 4, "four staged behind the eight waiting")
+	eq(RB.stats().timer, 0, "no look is armed: the next send of the outbox wakes the budget")
+	w:advance(30)
+	eq(#marked(w, T.ANITA, "staged"), 4, "all four staged whispers left")
+	eq(RB.stats().staged, 0, "nothing staged any more")
+	ok(mine <= 9, "the budget made " .. mine .. " timers: one look per send, no poll")
+	eq(RB.stats().timer, 0, "no timer armed at the end")
+	T.clean(w, { throttled = true })
 end)
