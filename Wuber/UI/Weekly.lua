@@ -139,11 +139,13 @@ function Mod.Lines(wk, rank)
 		if #medals > 0 then out[#out + 1] = { text = W.Lf("Medals earned: %s", table.concat(medals, ", ")) } end
 	end
 	local summons = N(wk.summons) or 0
+	local gold = N(wk.gold) or 0
 	local gained = type(rank) == "table" and N(rank.gained) or nil
 	if summons > 0 or (gained and gained > 0) then
 		out[#out + 1] = { text = W.L["As a driver"], heading = true }
 		out[#out + 1] = { text = W.Lf("Summons done: %s", summons) }
 		if summons > 0 then out[#out + 1] = { text = W.Lf("Riders served: %s", N(wk.riders) or 0) } end
+		if gold > 0 then out[#out + 1] = { text = W.Lf("Gold earned: %s", W.Money(gold)) } end
 		if gained and gained > 0 then out[#out + 1] = { text = W.Lf("Verified summons: %s", gained) } end
 		if type(rank) == "table" and S(rank.label) then
 			if N(rank.nextAt) and S(rank.nextLabel) then

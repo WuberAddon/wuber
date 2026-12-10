@@ -931,11 +931,12 @@ function X.install(L, W)
 		local base
 		for _, s in ipairs(L.PHOTO_SCREENS) do if s.id == "console_open" then base = s end end
 		if base and type(base.run) == "function" then
-			local savedCustomers
+			local savedCustomers, savedReplied
 			local function restoreCustomers(w)
 				if not savedCustomers then return end
 				local prev = savedCustomers
-				savedCustomers = nil
+				local prevRep = savedReplied
+				savedCustomers, savedReplied = nil, nil
 				local dr = type(w) == "table" and w.Drive
 				if type(dr) == "table" then
 					if type(dr.customers) == "table" then
@@ -943,6 +944,9 @@ function X.install(L, W)
 						for k, v in pairs(prev) do dr.customers[k] = v end
 					else
 						dr.customers = prev
+					end
+					if prevRep and type(dr.db) == "table" and type(dr.db.replied) == "table" then
+						dr.db.replied[prevRep.k] = prevRep.v
 					end
 					if type(w.Driver) == "table" and type(w.Driver.RefreshNow) == "function" then
 						pcall(w.Driver.RefreshNow)
@@ -970,8 +974,16 @@ function X.install(L, W)
 							dr.customers[k] = nil
 						end
 					end
-					local c = dr.Lead("Dan Miller", "WTB summon to Orgrimmar", "public")
+					local c = dr.Lead("Dan Miller", "anyone doing summons today? need to get to Orgrimmar soon pls", "relay")
+					if c then c.heardVia = "mia"; c.heardKind = "i" end
 					if c and type(dr.ReplyNote) == "function" then dr.ReplyNote(c.name, true, nil, "auto") end
+					local c2 = dr.Lead("Eva Stone", "WTB summon to Orgrimmar", "public")
+					if c2 and type(dr.ReplyHeard) == "function" then
+						local dk = w.Key(c2.name)
+						savedReplied = { k = dk, v = type(dr.db) == "table" and type(dr.db.replied) == "table" and dr.db.replied[dk] or nil }
+						dr.ReplyHeard(dk)
+					end
+					if c2 and type(dr.ReplyNote) == "function" then dr.ReplyNote(c2.name, true, nil, "hand") end
 					if w.Driver and w.Driver.RefreshNow then w.Driver.RefreshNow() end
 					return true
 				end,
@@ -1327,6 +1339,45 @@ function X.install(L, W)
 		local src = debug and debug.getinfo and debug.getinfo(1, "S").source or ""
 		local dir = src:match("^@(.*)[/\\]")
 		local ch = dir and loadfile(dir .. "/stay_card_screens.lua")
+		if ch then
+			local okx, R = pcall(ch)
+			if okx and type(R) == "table" and R.install then
+				local oki, ids = pcall(R.install, L, W)
+				if oki and type(ids) == "table" then for _, id in ipairs(ids) do added[#added + 1] = id end end
+			end
+		end
+	end
+	-- (2.6.3 step 08b) day streak, keep-streak nudge, 10th rider praise, and shift best night: tests/layout/streak_records_screens.lua
+	do
+		local src = debug and debug.getinfo and debug.getinfo(1, "S").source or ""
+		local dir = src:match("^@(.*)[/\\]")
+		local ch = dir and loadfile(dir .. "/streak_records_screens.lua")
+		if ch then
+			local okx, R = pcall(ch)
+			if okx and type(R) == "table" and R.install then
+				local more = R.install(L, W)
+				if type(more) == "table" then for _, id in ipairs(more) do added[#added + 1] = id end end
+			end
+		end
+	end
+	-- (2.6.3 step 14d) Whisper back chip on Drive tab and small window: tests/layout/reply_chip_screens.lua
+	do
+		local src = debug and debug.getinfo and debug.getinfo(1, "S").source or ""
+		local dir = src:match("^@(.*)[/\\]")
+		local ch = dir and loadfile(dir .. "/reply_chip_screens.lua")
+		if ch then
+			local okx, R = pcall(ch)
+			if okx and type(R) == "table" and R.install then
+				local oki, ids = pcall(R.install, L, W)
+				if oki and type(ids) == "table" then for _, id in ipairs(ids) do added[#added + 1] = id end end
+			end
+		end
+	end
+	-- (2.6.3 step 05a) For you suggestions row on Ride home + Simple Where to? tiles: tests/layout/for_you_screens.lua
+	do
+		local src = debug and debug.getinfo and debug.getinfo(1, "S").source or ""
+		local dir = src:match("^@(.*)[/\\]")
+		local ch = dir and loadfile(dir .. "/for_you_screens.lua")
 		if ch then
 			local okx, R = pcall(ch)
 			if okx and type(R) == "table" and R.install then

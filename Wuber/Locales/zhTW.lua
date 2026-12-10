@@ -3455,7 +3455,6 @@ L["\"Get Wuber\" goes with your next big-button click."] = "「取得 Wuber」�
 L["Notes go to %s once it marks this window too"] = "當 %s 也標記此視窗後，備註會傳給它"
 L["Notes no longer go to %s"] = "備註不再傳給 %s"
 L["My own window"] = "我自己的視窗"
-L["Share customer notes with this window. Only mark your own characters."] = "與此視窗共用顧客備註。只標記你自己的角色。"
 L["my window"] = "我的視窗"
 L["No changes to save"] = "沒有要儲存的更改"
 L["Nothing to save: the note is empty"] = "沒有可儲存的：備註是空的"
@@ -3500,6 +3499,9 @@ L["Invite to Wuber: whispers to customers are off."] = "邀請使用 Wuber：對
 L["Invite to Wuber: your whisper text is empty."] = "邀請使用 Wuber：你的密語內容是空的。"
 
 -- UI/Driver/Mini.lua
+-- L["Whisper back: on"] = "Whisper back: on"
+-- L["Whisper back: off"] = "Whisper back: off"
+-- L["Click to switch."] = "Click to switch."
 L["Hide them"] = "隱藏他們"
 L["A Warlock asks you to help with their summons. Yes or No thanks: nothing changes without your tap."] = "一位術士請你協助他的召喚。選「是」或「不用了」：沒有你點擊就不會有任何改變。"
 L["Crew offer"] = "車隊邀請"
@@ -4086,6 +4088,49 @@ L["Note..."] = "備註..."
 -- L["Your wish is pinned: drivers see it."] = "Your wish is pinned: drivers see it."
 -- L["Unpin"] = "Unpin"
 -- L["Tell me when a driver opens"] = "Tell me when a driver opens"
+-- [08b] TODO: translate
+-- L["Day %d of your streak."] = "Day %d of your streak."
+-- L["One fare today keeps your %d-day streak."] = "One fare today keeps your %d-day streak."
+-- L["New best night!"] = "New best night!"
+-- L["That's your 10th rider tonight."] = "That's your 10th rider tonight."
+-- L["That's your 25th rider tonight."] = "That's your 25th rider tonight."
+-- L["That's your 50th rider tonight."] = "That's your 50th rider tonight."
+
+-- [14b] TODO: translate
+-- L["Reply"] = "Reply"
+-- L["Whispers them Wuber's reply, once."] = "Whispers them Wuber's reply, once."
+
+-- L["heard by %s"] = "heard by %s"
+-- L["Share customer notes with this window and see the chat requests it hears. Only mark your own characters."] = "Share customer notes with this window and see the chat requests it hears. Only mark your own characters."
+-- [05a]
+-- L["Suggestions"] = "Suggestions"
+-- L["suggestions for you hearthstone quests next stop home"] = "suggestions for you hearthstone quests next stop home"
+-- L["Suggest places you might want to go on Ride home."] = "Suggest places you might want to go on Ride home."
+-- L["Shows suggestions on Ride home: your Hearthstone city while on cooldown, zones with your quests, and where your guide or arrow is sending you. Nothing is sent. Off: no suggestions."] = "Shows suggestions on Ride home: your Hearthstone city while on cooldown, zones with your quests, and where your guide or arrow is sending you. Nothing is sent. Off: no suggestions."
+-- L["Home · %s"] = "Home · %s"
+-- L["Home · %s · %s %s"] = "Home · %s · %s %s"
+-- L["Next stop · %s"] = "Next stop · %s"
+-- L["nobody yet"] = "nobody yet"
+-- L["%d quest · %s"] = "%d quest · %s"
+-- L["%d quests · %s"] = "%d quests · %s"
+-- L["%d quest · %s · %s %s"] = "%d quest · %s · %s %s"
+-- L["%d quests · %s · %s %s"] = "%d quests · %s · %s %s"
+-- L["%d quest · %s · nobody yet"] = "%d quest · %s · nobody yet"
+-- L["%d quests · %s · nobody yet"] = "%d quests · %s · nobody yet"
+-- L["%d quest ready to hand in · %s"] = "%d quest ready to hand in · %s"
+-- L["%d quests ready to hand in · %s"] = "%d quests ready to hand in · %s"
+-- L["%d quest ready to hand in · %s · %s %s"] = "%d quest ready to hand in · %s · %s %s"
+-- L["%d quests ready to hand in · %s · %s %s"] = "%d quests ready to hand in · %s · %s %s"
+-- L["Click to open this place and request a summon."] = "Click to open this place and request a summon."
+-- L["Click to be notified when a driver opens here."] = "Click to be notified when a driver opens here."
+-- L["Hide for today"] = "Hide for today"
+-- L["Hides this suggestion until tomorrow's server reset."] = "Hides this suggestion until tomorrow's server reset."
+-- [08c] TODO: translate
+-- L["All time: %s · %s"] = "All time: %s · %s"
+-- L["Best shift: %s on %s"] = "Best shift: %s on %s"
+-- L["Gold earned: %s"] = "Gold earned: %s"
+
+-- L["Next stop %s? %s summons there · %s."] = "Next stop %s? %s summons there · %s."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " （那裡的人還不夠點擊傳送門）。"

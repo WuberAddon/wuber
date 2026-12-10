@@ -5,9 +5,10 @@ local META = {
 		-- Post-2.4.5 Settings controls & rows
 		{ key = "showDriverNotes", label = "Show drivers' notes", sec = "riding", adv = false },
 		{ key = "heardSellers", label = "Show sellers heard in chat", sec = "riding", adv = false },
-		{ key = "clickersBoard", label = "Show the Clickers board", sec = "riding", adv = false }, -- (2.5.0) on by default
+		{ key = "clickersBoard", label = "Show the Clickers board", sec = "riding", adv = true }, -- (2.5.0; 2.6.3 11c: moved to Advanced) on by default
 		{ key = "eatsOff", label = "Wuber Eats: on/off", sec = "riding", adv = false }, -- (2.6.0) on by default
 		{ key = "favOnline", label = "Favourite drivers online", sec = "riding", adv = false }, -- (2.6.0) on by default
+		{ key = "suggestions", label = "Suggestions", sec = "riding", adv = false }, -- (2.6.3 05a) on by default
 		{ key = "driverNote", label = "Note for riders", sec = "driving", adv = true },
 		{ key = "_info:seen", label = "What riders see about you", sec = "driving", adv = true, infoOnly = true },
 		{ key = "drive.skipLowOffers", label = "Skip requests that offer less than my price", sec = "driving", adv = true },
@@ -485,6 +486,36 @@ test("probes2 b20 Settings Riding: favOnline is on by default and a click turns 
 	w:advance(0.5)
 	eq(ctl.on, true, "favOnline toggled back on")
 	eq(W.db.favOnline, true, "a second click turned it on")
+	eq(#w.errors, ctx.errors0, "no Lua errors")
+end)
+
+---------------------------------------------------------------------------
+-- 5d. Riding (Simple): suggestions (2.6.3 05a, For you suggestions on Ride home, on by default)
+---------------------------------------------------------------------------
+
+test("probes2 b20 Settings Riding: suggestions is on by default and a click turns it off and on", function()
+	local ctx = Lib.newWorld()
+	local w, c, W = ctx.w, ctx.c, ctx.W
+	W.db.coach = true
+	local st = openSection(ctx, "riding", false)
+	local ctl = st.controls.suggestions
+	ok(ctl ~= nil, "Suggestions: its switch")
+	if not ctl then return end
+	c:scrollIntoView(ctl)
+	w:advance(0.2)
+	assertTopmost(c, ctl, "Suggestions switch")
+	eq(ctl.on, true, "suggestions starts on")
+	ok(W.db.suggestions ~= false, "the setting starts on")
+
+	c:clickOn(ctl)
+	w:advance(0.5)
+	eq(ctl.on, false, "suggestions toggled off")
+	eq(W.db.suggestions, false, "the click turned the setting off (saved)")
+
+	c:clickOn(ctl)
+	w:advance(0.5)
+	eq(ctl.on, true, "suggestions toggled back on")
+	eq(W.db.suggestions, true, "a second click turned it on")
 	eq(#w.errors, ctx.errors0, "no Lua errors")
 end)
 

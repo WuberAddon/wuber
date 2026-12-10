@@ -1,7 +1,7 @@
 -- Module: UI.Bird
 -- Purpose: "Skip the bird": when the flight map opens and an open driver's summon beats flying, a
 --   small card beside the map (never over it), once per open, with Open Wuber.
--- API: Mod.Pick, Mod.Card, Mod.Layout, Mod.Place, Mod.Show, Mod.Hide, Mod.Why, Mod.HelperCard, Mod.ShowHelperNudge, Mod.HideHelperNudge
+-- API: Mod.Pick, Mod.Card, Mod.Layout, Mod.Place, Mod.Show, Mod.Hide, Mod.Why, Mod.HelperCard, Mod.ShowHelperNudge, Mod.HideHelperNudge, Mod.NextStopCard, Mod.TryNextStop, Mod.HideNextStop
 --   Why(): nil, or the line /wuber why prints for a hidden card ("Skip the bird: ..."); read-only.
 -- Internals: mapFrame, lowerStrata, aboveStrata, buildCard, onOpen
 -- Uses: UI.Kit
@@ -873,6 +873,7 @@ W.Listen("MAYOPEN_CLOSED", function()
 		helperCard:Hide()
 	end
 	UI.HideHelperCopy()
+	if Mod.HideNextStop then Mod.HideNextStop(true) end
 end)
 
 W.Listen("PAGE", function()
@@ -880,6 +881,10 @@ W.Listen("PAGE", function()
 		helperCard:Hide()
 	end
 	UI.HideHelperCopy()
+	if Mod.HideNextStop and UI.IsShown and UI.IsShown() then
+		local nc = Mod.NextStopCard and Mod.NextStopCard()
+		if nc and nc:IsShown() then Mod.HideNextStop(true) end
+	end
 end)
 
 W.OnLogin(function()
@@ -904,3 +909,232 @@ W.OnLogin(function()
 		tryNudge()
 	end)
 end)
+
+---------------------------------------------------------------------------
+-- "Next stop" self-appearing card (2.6.3 step 05d)
+---------------------------------------------------------------------------
+do
+	local NEXT_STOP_FRESH = 15
+	local NEXT_STOP_COOLDOWN = 300
+	local NEXT_STOP_TTL = 60
+
+	local ns = {
+		card = nil,
+		lastShownAt = -1000,
+		shownPlaces = {},
+		dismissed = {},
+		lastForYouPlace = nil,
+		lastForYouRes = nil,
+	}
+
+	local function placeKey(place)
+		if type(W.NormPlace) == "function" then
+			return W.NormPlace(place)
+		end
+		return tostring(place or ""):lower()
+	end
+
+	local function maxCopper()
+		local g = tonumber(W.db and W.db.bookMaxGold)
+		if not g or g ~= g then g = 10 end
+		g = math.max(1, math.min(20, math.floor(g + 0.5)))
+		return g * 10000
+	end
+
+	local function openDriverFor(place)
+		if not (type(W.Booking) == "table" and W.Booking.ON == true and type(W.Booking.Plan) == "function") then
+			return nil
+		end
+		local plan = call(W.Booking.Plan, place, maxCopper())
+		local first = plan and plan.drivers and plan.drivers[1]
+		return first and (first.driver or first) or nil
+	end
+
+	local function driverShort(d)
+		return S(d.short) or (type(W.Short) == "function" and S(call(W.Short, d.name))) or S(d.name) or ""
+	end
+
+	local function disarm(c)
+		if c and UI.state and UI.state.armedPlace and UI.state.armedPlace.button == c.summon and type(UI.ArmPlaceRequest) == "function" then
+			UI.ArmPlaceRequest(nil)
+		end
+	end
+
+	function Mod.NextStopCard()
+		return ns.card
+	end
+
+	function Mod.HideNextStop(immediate)
+		local c = ns.card
+		if not c then return end
+		c.token = nil
+		c.place = nil
+		disarm(c)
+		if c:IsShown() then
+			if immediate then
+				c:Hide()
+			else
+				A.FadeOut(c, 0.2)
+			end
+		end
+	end
+
+	local function pillNeed(b, minW)
+		local fs = b.label
+		local h = N(call(b.GetHeight, b)) or 24
+		local fit = fs and N(call(T.FitWidth, fs, fs.wuberText or "")) or 0
+		return math.max(minW, N(call(b.GetWidth, b)) or 0, math.ceil(fit + h + 4))
+	end
+
+	local function layoutNextStopCard(c)
+		local left, pad, gap = 34, 12, 8
+		local pw1 = pillNeed(c.summon, 124)
+		local pw2 = pillNeed(c.notNow, 76)
+		c.summon:SetWidth(pw1)
+		c.notNow:SetWidth(pw2)
+		local w = math.max(240, left + pw1 + gap + pw2 + pad)
+		local stacked = false
+		if w > 340 then
+			stacked = true
+			w = math.max(240, left + pw1 + pad, left + pw2 + pad)
+		end
+		c.text:SetWidth(w - left - pad)
+		local th = N(call(c.text.GetStringHeight, c.text)) or 26
+		if th < 26 then th = 26 end
+		local btnH = stacked and (24 + 6 + 24 + 10) or (24 + 10)
+		local h = math.max(82, math.ceil(th) + 10 + 10 + btnH)
+		c:SetSize(w, h)
+		c.card:SetSize(w, h)
+		c.summon:ClearAllPoints()
+		c.notNow:ClearAllPoints()
+		if stacked then
+			c.summon:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", left, 10 + 24 + 6)
+			c.notNow:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", left, 10)
+		else
+			c.summon:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", left, 10)
+			c.notNow:SetPoint("LEFT", c.summon, "RIGHT", gap, 0)
+		end
+		T.GrowPill(c.summon)
+		T.GrowPill(c.notNow)
+		c:ClearAllPoints()
+		c:SetPoint("TOP", UIParent, "TOP", 0, DOCK_TOP_Y)
+		c:SetFrameStrata("HIGH")
+	end
+
+	local function buildNextStopCard()
+		local f = CreateFrame("Frame", "WuberNextStopCard", UIParent)
+		f:SetSize(260, 88)
+		f:SetPoint("TOP", UIParent, "TOP", 0, DOCK_TOP_Y)
+		f:SetFrameStrata("HIGH")
+		f:SetClampedToScreen(true)
+		f:EnableMouse(true)
+		f.card = T.Card(f, 260, 88, { colour = { 0.09, 0.08, 0.17, 0.97 }, radius = 14, border = "accent" })
+		f.card:SetAllPoints(f)
+		f.icon = T.Icon(f.card, "summon", 18, "glow", "ARTWORK")
+		f.icon:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -10)
+		f.text = T.Text(f.card, "caption", "white", "LEFT", "medium")
+		f.text:SetPoint("TOPLEFT", f, "TOPLEFT", 34, -10)
+		f.text:SetWidth(214)
+		T.Lines(f.text, 4)
+		f.summon = T.Pill(f.card, W.L["Summon me"], "primary", 124, 24)
+		f.summon:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 34, 10)
+		f.notNow = T.Pill(f.card, W.L["Not now"], "dark", 76, 24)
+		f.notNow:SetPoint("LEFT", f.summon, "RIGHT", 8, 0)
+		safeScript(f.notNow, "OnClick", function()
+			if f.place then
+				ns.dismissed[placeKey(f.place)] = true
+			end
+			Mod.HideNextStop()
+		end)
+		f:Hide()
+		return f
+	end
+
+	function Mod.TryNextStop(force)
+		if not (type(W.Booking) == "table" and W.Booking.ON == true) then return false end
+		if W.net and W.net.cantSend then return false end
+		local bs = type(W.Booking.State) == "function" and call(W.Booking.State) or nil
+		if (bs and bs.active) or rideActive(KitMod.rideView()) then return false end
+		if not W.db or W.db.suggestions == false or W.db.birdTip == false then return false end
+		if W.InCombat() or InCombatLockdown() or inRaidOrInstance() then return false end
+		if UI.IsShown and UI.IsShown() then return false end
+		if not UI.MayOpen("bird") then return false end
+		if card and card:IsShown() then return false end
+		local nowT = GetTime()
+		if not force and (nowT - ns.lastShownAt) < NEXT_STOP_COOLDOWN then return false end
+		if not (type(W.Heading) == "table" and type(W.Heading.Best) == "function") then return false end
+		local entry = call(W.Heading.Best, openDriverFor)
+		if type(entry) ~= "table" or not S(entry.place) then return false end
+		if not force then
+			if type(entry.since) ~= "number" then return false end
+			local age = nowT - entry.since
+			if age < 0 or age > NEXT_STOP_FRESH then return false end
+		end
+		local pk = placeKey(entry.place)
+		if not force and (ns.shownPlaces[pk] or ns.dismissed[pk]) then return false end
+		local d = openDriverFor(entry.place)
+		if not d then return false end
+		if type(UI.ArmPlaceRequest) ~= "function" then return false end
+
+		local c = ns.card or buildNextStopCard()
+		ns.card = c
+		c.place = entry.place
+		c.text:SetText(W.Lf("Next stop %s? %s summons there · %s.", W.PlaceLabel(entry.place) or entry.place, driverShort(d), money(d.price)))
+		layoutNextStopCard(c)
+		ns.lastShownAt = nowT
+		ns.shownPlaces[pk] = true
+		A.FadeIn(c, 0.2)
+		UI.ArmPlaceRequest(c.summon, entry.place)
+		local token = {}
+		c.token = token
+		W.After(NEXT_STOP_TTL, function()
+			if c.token == token then Mod.HideNextStop() end
+		end)
+		return true
+	end
+
+	W.OnLogin(function()
+		if type(W.Heading) == "table" and type(W.Heading.OnChange) == "function" then
+			W.Heading.OnChange(function()
+				W.Safe("next_stop", function() Mod.TryNextStop() end)
+			end)
+		end
+	end)
+
+	if type(W.ForYou) == "function" then
+		local origForYou = W.ForYou
+		W.ForYou = function(...)
+			local res = origForYou(...)
+			if not W.InCombat() and type(res) == "table" and res ~= ns.lastForYouRes then
+				ns.lastForYouRes = res
+				local nextPlace = nil
+				for i = 1, #res do
+					local it = res[i]
+					if type(it) == "table" and (it.kind == "next" or (it.kind == "handin" and it.next == true)) then
+						nextPlace = S(it.place)
+						break
+					end
+				end
+				if nextPlace ~= ns.lastForYouPlace then
+					ns.lastForYouPlace = nextPlace
+					if nextPlace then
+						W.Safe("next_stop_fy", function() Mod.TryNextStop() end)
+					end
+				end
+			end
+			return res
+		end
+	end
+
+	W.Listen("RIDE", function()
+		local c = ns.card
+		if not (c and c:IsShown()) then return end
+		local bs = type(W.Booking) == "table" and type(W.Booking.State) == "function" and call(W.Booking.State) or nil
+		if bs and bs.active then
+			Mod.HideNextStop(true)
+			if type(UI.Show) == "function" then
+				UI.Show("finding")
+			end
+		end
+	end)
+end

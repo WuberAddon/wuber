@@ -421,4 +421,14 @@ return {
 		source = "lab/report/lab-latest.txt:719 (INVITE: DeclineGroup from code on pending invite: result=ok blocked=0)",
 		build = 71346,
 	},
+	{
+		name = "UnitIsDeadOrGhost",
+		calls = 1,
+		first = "Wuber/Net/Heading.lua:470",
+		fake = "function: returns boolean whether the unit is dead or a ghost (default false in harness; tests override env.UnitIsDeadOrGhost)",
+		evidence = "docs",
+		source = "tests/surface/apisurface.lua S.globals.UnitIsDeadOrGhost flag aut=true (SecretArguments=AllowedWhenUntainted); the result is read through plain()",
+		build = nil,
+		game = "lab.unit.is_dead_or_ghost",
+	},
 }
