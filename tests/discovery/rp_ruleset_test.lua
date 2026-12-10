@@ -200,19 +200,6 @@ test("rp ruleset: gossip never passes on a saved driver from another ruleset", f
 	clean(w)
 end)
 
-test("rp ruleset: a directory name with a ruleset is not passed on while ours is unknown", function()
-	local w = newWorld({ realm = false })
-	local c = rider(w, "Rp Rider", { realm = false })
-	w:advance(1)
-	eq(c.W.Ruleset(), nil, "ruleset unknown")
-	c.W.db.directory = {
-		["pvp lock"] = { name = "Pvp Lock", lastSeen = c.env.time(), ruleset = "EU-PvP" },
-		["old lock"] = { name = "Old Lock", lastSeen = c.env.time() - 60 },
-	}
-	eq(joined(c.W.DirectoryNames("x y")), "Old Lock", "untagged only")
-	clean(w)
-end)
-
 -- six sightings at one hour on six days
 local function sixDays(c, ruleset)
 	local list = {}

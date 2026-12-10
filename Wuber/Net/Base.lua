@@ -514,7 +514,7 @@ local function fadeHours(h, steps)
 	return table.concat(out)
 end
 
--- Whether a saved entry about a driver (seenDrivers, peers, rides, directory) may be used on this character:
+-- Whether a saved entry about a driver (seenDrivers, peers, rides) may be used on this character:
 -- WuberDB is account-wide and whispers don't cross rulesets, so an entry tagged with another ruleset never counts
 -- (nor any tagged one while ours is unknown). Untagged old entries count everywhere.
 function W.SeenHere(s)

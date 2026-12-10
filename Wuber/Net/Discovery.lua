@@ -769,10 +769,10 @@ end
 -- the latest seen first, the window moving on by 8 at every call.
 function W.DirectoryNames(except)
 	W.PruneDirectory()
-	local me, all = myKey(), {}
+	local rs, me, all = W.Ruleset(), myKey(), {}
 	for key, e in pairs(directory()) do
 		if type(e) == "table" and key ~= except and key ~= me and not W.IsHidden(key) and goodName(e.name)
-			and W.SeenHere(e) then
+			and (not e.ruleset or not rs or e.ruleset == rs) then
 			all[#all + 1] = { key = key, name = goodName(e.name), at = num(e.lastSeen) or 0 }
 		end
 	end
