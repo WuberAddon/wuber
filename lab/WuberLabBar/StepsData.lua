@@ -46,6 +46,7 @@ WuberLabBarSteps = {
 		{ k = "s", n = 54, t = "Needs a driver open to your Hearthstone's city, and your Hearthstone on cooldown (use it once). Hover the Hearthstone: the tooltip names the driver." },
 		-- [05c]
 		-- [05d]
+		{ k = "s", n = 55, t = "Needs a driver open in a town Wuber lists, in another zone and far from you (your second account can drive), and Wuber's window closed. Then any one of: a Polestar, RestedXP or Guidelime guide step in that town; TomTom's arrow set there by a Questie pin; the game's own map pin there; a Shortest Path journey there. Make the target appear or change now (finish the step, click the pin). A small Wuber card offers the summon; Summon me books it at once. Not now hides it; it never shows in a fight, never for a place in the zone you are in, and never for a pin that was already there when you logged in." },
 		{ k = "h", t = "Flights and boats" },
 		-- [06a]
 		{ k = "s", n = 61, t = "Needs a driver open to a place you have NOT discovered by flight. Talk to a flight master: the card says you can't fly there yet and names the driver; the flight map marks that place." },
