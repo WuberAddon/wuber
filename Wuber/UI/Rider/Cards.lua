@@ -11,12 +11,12 @@
 --   c.rankChip stays); cardMarks counts its width on the name's line. buildCard(group) makes the row in that group (a plain frame: in a one-row card of its own, flat: T.FlatCard);
 --   fillCard(c, d, glow, hold) lays the group out again unless hold is true (the caller then calls group:Layout()).
 -- API: UI.IsFav, UI.ToggleFav, UI.HideDriver, UI.HeartButton, UI.DangerOf, UI.DangerLine
--- Internals: applySearch, buildCard, buildSearch, chipFor, fillCard, heartButton, isFav, matches, medalLook,
+-- Internals: applySearch, buildCard, buildForYou, buildSearch, chipFor, fillCard, forYouTileTitle, forYouVisible, heartButton, isFav, layoutForYou, matches, medalLook,
 --   updatedText, heardText (driver list: "heard 2 min ago" after 130 s), shieldChip, usualSummon (FEAT-01 b: "about 45 sec" for an open driver with nobody waiting who sends
 --   their average summon; the list card's right-hand line says "Usually about 45 sec", Confirm's grey line ends with it)
 -- Uses: UI.Kit
 -- Later: (none)
--- Events: listens Listen SETTINGS; fires SETTINGS
+-- Events: listens Listen SETTINGS, On PLAYER_REGEN_DISABLED, On PLAYER_REGEN_ENABLED, On QUEST_LOG_UPDATE, On BAG_UPDATE_COOLDOWN, login; fires SETTINGS
 -- Standalone: no
 -- Test: tests/ui/rider/cards_test.lua
 -- From: UI.lua 1407-1858 (Wuber 2.2.1)
@@ -753,18 +753,208 @@ local function buildSearch(sheet)
 	return box
 end
 
+-- (2.6.3 05a) "For you" suggestions on Ride home: server-day per-character dismissal (263-D10),
+-- chip text formatting, Simple tile labels (263-D21), and the full-list/Advanced chip card.
+local function forYouServerDay()
+	local fn = rawget(_G, "GetServerTime")
+	local ok, t = false, nil
+	if type(fn) == "function" then ok, t = pcall(fn) end
+	local sec = (ok and N(t)) or (type(time) == "function" and N(call(time)) or 0)
+	return (type(date) == "function" and date("%Y%m%d", sec)) or "0"
+end
+
+local function forYouKey(it)
+	return tostring(it.kind or "") .. ":" .. tostring(it.place or ""):lower()
+end
+
+local function isForYouDismissed(it, day)
+	local c = type(W.Char) == "function" and call(W.Char) or nil
+	local dis = type(c) == "table" and c.forYouDismissed or nil
+	if type(dis) ~= "table" then return false end
+	return dis[forYouKey(it)] == day
+end
+
+local function dismissForYou(it)
+	if type(it) ~= "table" then return end
+	local c = type(W.Char) == "function" and call(W.Char) or nil
+	if type(c) ~= "table" then return end
+	local day = forYouServerDay()
+	if type(c.forYouDismissed) ~= "table" then c.forYouDismissed = {} end
+	for k, v in pairs(c.forYouDismissed) do
+		if v ~= day then c.forYouDismissed[k] = nil end
+	end
+	c.forYouDismissed[forYouKey(it)] = day
+	UI.Refresh(true)
+end
+
+local function forYouVisible()
+	if W.db and W.db.suggestions == false then return {} end
+	if type(W.InCombat) == "function" and call(W.InCombat) == true then return {} end
+	if type(W.ForYou) ~= "function" then return {} end
+	local raw = call(W.ForYou)
+	if type(raw) ~= "table" then return {} end
+	local day, out = forYouServerDay(), {}
+	for i = 1, #raw do
+		local it = raw[i]
+		if type(it) == "table" and S(it.place) and not isForYouDismissed(it, day) then
+			out[#out + 1] = it
+			if #out >= 3 then break end
+		end
+	end
+	return out
+end
+
+local function forYouTileTitle(it)
+	local place = W.PlaceLabel(it.place)
+	local n = math.max(1, N(it.count) or 1)
+	if it.kind == "home" then return W.Lf("Home · %s", place) end
+	if it.kind == "next" then return W.Lf("Next stop · %s", place) end
+	if it.kind == "handin" then return W.Plural(n, "%d quest ready to hand in · %s", "%d quests ready to hand in · %s", place) end -- (wrapping tile row)
+	return W.Plural(n, "%d quest · %s", "%d quests · %s", place) -- (wrapping tile row)
+end
+
+local function forYouChipText(it)
+	local place = W.PlaceLabel(it.place)
+	local d = type(it.driver) == "table" and it.driver or nil
+	local dName = d and (S(d.service) or S(d.name) or S(d.key)) or nil
+	local dPrice = d and money(N(d.price) or 0) or nil
+	local n = math.max(1, N(it.count) or 1)
+	if it.kind == "home" then
+		if dName then return W.Lf("Home · %s · %s %s", place, dName, dPrice) end
+		return W.Lf("Home · %s", place) .. " · " .. W.L["nobody yet"] -- (wrapping Row)
+	elseif it.kind == "next" then
+		local head = W.Lf("Next stop · %s", place)
+		if dName then return head .. " · " .. dName .. " " .. dPrice end
+		return head .. " · " .. W.L["nobody yet"] -- (wrapping Row)
+	elseif it.kind == "handin" then
+		if dName then return W.Plural(n, "%d quest ready to hand in · %s · %s %s", "%d quests ready to hand in · %s · %s %s", place, dName, dPrice) end -- (wrapping Row)
+		return W.Plural(n, "%d quest ready to hand in · %s", "%d quests ready to hand in · %s", place) .. " · " .. W.L["nobody yet"] -- (wrapping Row)
+	else
+		if dName then return W.Plural(n, "%d quest · %s · %s %s", "%d quests · %s · %s %s", place, dName, dPrice) end -- (wrapping Row)
+		return W.Plural(n, "%d quest · %s · nobody yet", "%d quests · %s · nobody yet", place) -- (wrapping Row)
+	end
+end
+
+local FOR_YOU_HIDE_TIP = W.LWords(function() return {
+	title = W.L["Hide for today"], -- (Tip)
+	body = W.L["Hides this suggestion until tomorrow's server reset."], -- (Tip)
+} end)
+
+local function buildForYou(content)
+	local fy = T.FlatCard(T.RowGroup(content, INNER))
+	fy:SetFrameLevel(content:GetFrameLevel() + 3)
+	fy.chips = {}
+	for i = 1, 3 do
+		local r = fy:Row({
+			title = "",
+			onClick = function(self)
+				local it = self.item
+				if not it or not S(it.place) then return end
+				if type(it.driver) == "table" then
+					UI.Show("place", it.place)
+				elseif type(UI.ToggleWatch) == "function" then
+					UI.ToggleWatch(it.place)
+				end
+			end,
+			tip = {
+				title = function(self)
+					local it = self.item
+					return it and W.PlaceLabel(it.place) or W.L["Suggestions"] -- (Tip)
+				end,
+				body = function(self)
+					local it = self.item
+					if it and type(it.driver) == "table" then
+						return W.L["Click to open this place and request a summon."] -- (Tip)
+					end
+					return W.L["Click to be notified when a driver opens here."] -- (Tip)
+				end,
+			},
+		})
+		local cl = CreateFrame("Button", nil, r)
+		cl:SetSize(22, 22)
+		cl:SetFrameLevel((N(r:GetFrameLevel()) or 0) + 2)
+		cl:RegisterForClicks("LeftButtonUp")
+		cl.x = T.Icon(cl, "close", 9, "muted", "ARTWORK")
+		cl.x:SetPoint("CENTER", cl, "CENTER")
+		r.close = cl
+		r.rightFrame, r.rightW = cl, 22
+		safeScript(cl, "OnClick", function()
+			if r.item then dismissForYou(r.item) end
+		end)
+		T.Press(cl)
+		T.Tip(cl, function() return FOR_YOU_HIDE_TIP.title end, function() return FOR_YOU_HIDE_TIP.body end)
+		r.off = true
+		r:Hide()
+		fy.chips[i] = r
+	end
+	fy:Hide()
+	return fy
+end
+
+local function layoutForYou(s, top)
+	local fy = s.forYou
+	if not fy then return 0 end
+	local items = forYouVisible()
+	if #items == 0 then
+		for i = 1, 3 do
+			local r = fy.chips[i]
+			r.item, r.off = nil, true
+			r:Hide()
+		end
+		fy:Hide()
+		return 0
+	end
+	for i = 1, 3 do
+		local r, it = fy.chips[i], items[i]
+		if it then
+			r.item, r.off = it, false
+			r:SetTitle(forYouChipText(it))
+			r:Show()
+		else
+			r.item, r.off = nil, true
+			r:Hide()
+		end
+	end
+	fy:ClearAllPoints()
+	fy:SetPoint("TOPLEFT", s.content, "TOPLEFT", PAD, -top)
+	fy:LayoutNow()
+	local h = N(fy.height)
+	if not h or h <= 0 then h = fy:Layout() end
+	if not h or h <= 0 then h = 44 end
+	fy:Show()
+	return h + 8
+end
+
+local function refreshIfHome(force)
+	if ui.win and ui.win:IsShown() and ui.screen == "home" then UI.Refresh(force) end
+end
+
 W.Listen("SETTINGS", function(key)
 	if key == "advanced" and cardMenu and cardMenu:IsShown() and not W.Advanced() then cardMenu:Hide() end
+	if key == "suggestions" then UI.Refresh(true) end
+end)
+W.On("PLAYER_REGEN_DISABLED", function() refreshIfHome(true) end)
+W.On("PLAYER_REGEN_ENABLED", function() refreshIfHome(true) end)
+W.On("QUEST_LOG_UPDATE", function() refreshIfHome(false) end)
+W.On("BAG_UPDATE_COOLDOWN", function() refreshIfHome(false) end)
+W.OnLogin(function()
+	if type(W.Heading) == "table" and type(W.Heading.OnChange) == "function" then
+		W.Heading.OnChange(function() refreshIfHome(false) end)
+	end
 end)
 
 -- internals other modules use (bound at load by later modules, or called late)
 Mod.applySearch = applySearch
 Mod.buildCard = buildCard
+Mod.buildForYou = buildForYou
 Mod.buildSearch = buildSearch
 Mod.chipFor = chipFor
 Mod.fillCard = fillCard
+Mod.forYouTileTitle = forYouTileTitle
+Mod.forYouVisible = forYouVisible
 Mod.heartButton = heartButton
 Mod.isFav = isFav
+Mod.layoutForYou = layoutForYou
 Mod.matches = matches
 Mod.updatedText = updatedText
 Mod.heardText = heardText

@@ -2062,6 +2062,63 @@ screen({ id = "console_stay_done", side = "driver", unfold = true,
 		if b and type(b.hide) == "function" then pcall(b.hide) end
 	end })
 
+-- (2.6.3 step 05a) For you suggestions row on Ride home + Simple Where to? tiles
+do
+	local function forYouScreen(id, title, opts)
+		screen({ id = id, side = "rider", title = title,
+			need = gate("For you suggestions (W.ForYou, the tour's home)", function(W)
+				return type(W.ForYou) == "function" and haveTour("home")
+			end),
+			run = function(w)
+				local okBd, Bd = pcall(w.Mod, "UI.Bird")
+				if okBd and type(Bd) == "table" and type(Bd.Hide) == "function" then Bd.Hide() end
+				if w.db then
+					shotStub(w.db, "coach", true)
+					shotStub(w.db, "advanced", opts.simple ~= true)
+					shotStub(w.db, "suggestions", true)
+				end
+				local okC, Coach = pcall(w.Mod, "UI.Coach")
+				if okC and type(Coach) == "table" and type(Coach.stopCoachForNow) == "function" then Coach.stopCoachForNow() end
+				local c = type(w.Char) == "function" and w.Char() or nil
+				if type(c) == "table" then shotStub(c, "forYouDismissed", {}) end
+				if shotStub(w, "ForYou", function() return opts.items end) == false then
+					return "no shot stub (L.PhotoKit)"
+				end
+				shotStub(w.UI, "Drivers", function()
+					return {
+						{ key = "bob", name = "Bob", service = "Bob", dest = "Orgrimmar", price = 5000, state = "open", team = 3 },
+						{ key = "vex", name = "Vex", service = "Vex", dest = "Booty Bay", price = 10000, state = "open", team = 3 },
+					}
+				end)
+				shotStub(w, "Usual", function() return nil end)
+				if w.UI and w.UI.state then w.UI.state.homeList = false; w.UI.state.wherePlace = nil; w.UI.state.filter = nil end
+				w.UI.Show("home")
+				if w.UI.state and w.UI.state.splashing and w.UI.EndSplash then w.UI.EndSplash() end
+				refreshUI(w)
+				return true
+			end })
+	end
+	forYouScreen("home_foryou_0", "Advanced Home with 0 For you suggestions (2.6.3 05a)", { items = {} })
+	forYouScreen("home_foryou_1", "Advanced Home with 1 For you suggestion (2.6.3 05a)", {
+		items = { { kind = "home", place = "Orgrimmar", count = 1, driver = { key = "bob", name = "Bob", service = "Bob", price = 5000 } } },
+	})
+	forYouScreen("home_foryou_3", "Advanced Home with 3 For you suggestions (2.6.3 05a)", {
+		items = {
+			{ kind = "handin", place = "Orgrimmar", count = 2, driver = { key = "bob", name = "Bob", service = "Bob", price = 5000 } },
+			{ kind = "next", place = "Booty Bay", driver = { key = "vex", name = "Vex", service = "Vex", price = 10000 } },
+			{ kind = "quests", place = "Tanaris", count = 4, driver = nil },
+		},
+	})
+	forYouScreen("where_to_foryou", "Simple Home Where to? with For you suggestion tiles (2.6.3 05a)", {
+		simple = true,
+		items = {
+			{ kind = "home", place = "Orgrimmar", count = 1, driver = { key = "bob", name = "Bob", service = "Bob", price = 5000 } },
+			{ kind = "next", place = "Booty Bay", driver = { key = "vex", name = "Vex", service = "Vex", price = 10000 } },
+			{ kind = "quests", place = "Tanaris", count = 4, driver = nil },
+		},
+	})
+end
+
 ---------------------------------------------------------------------------
 -- pay_part: LAST of the rows on purpose
 ---------------------------------------------------------------------------
