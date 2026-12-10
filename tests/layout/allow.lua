@@ -67,6 +67,8 @@ local LIST = {
 	{ kind = "words", screen = "^console_open/", known = "125 words today, budget 120: waits for its rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^console_last_ride", known = "console_open clone with Last ride status strip (82 folded / 130 unfolded): waits for its rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^console_lead_whispered", known = "console_open clone with Whispered lead status (14a): waits for its rewrite (the word rule, plan 3)" },
+	{ kind = "words", screen = "^console_stay_busy", known = "console_open clone with quiet stay card and Just 10 more minutes offer (86 folded / 132 unfolded): waits for its rewrite (the word rule, plan 3)" },
+	{ kind = "words", screen = "^console_stay_done", known = "console_open clone with quiet stay card and ten-minute end summary (82 folded / 134 unfolded): waits for its rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^console_summon", known = "135 words today, budget 120: waits for its rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^crew/", known = "122 words today, budget 70: waits for its rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^crew_noanswer_long/", known = "77 words today, budget 70: waits for its rewrite (the word rule, plan 3)" },

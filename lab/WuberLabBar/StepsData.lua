@@ -49,6 +49,7 @@ WuberLabBarSteps = {
 		-- [07]
 		{ k = "h", t = "Stay and streak" },
 		-- [08a]
+		{ k = "s", n = 82, t = "Open and wait ten quiet minutes: a card replaces Waiting for riders with one line about riders asking or the busy hour. The busy-hour line needs a week of your own driving, so you may not see it: the Photo tour shows it." },
 		-- [08b]
 		-- [08c]
 		{ k = "h", t = "Part-time driving" },
