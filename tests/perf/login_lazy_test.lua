@@ -99,3 +99,64 @@ test("login lazy: seenBlock, custom tip picker, and driver queue rows stay unbui
 	ok(#d.W.Driver.ui.console.rows >= 1 and H.visible(d.W.Driver.ui.console.rows[1]), "driver queue row builds on demand for a rider")
 	T.clean(w) T.clean(w2)
 end)
+
+test("login lazy: first build of seenBlock, custom tip picker, and driver queue rows succeeds in combat", function()
+	local w, r, UI = login()
+	local homeEmpty = UI.state.screens.home.empty
+	local found = UI.state.screens.found
+	ok(homeEmpty.seenBlock.built == nil and #homeEmpty.seenBlock.rows == 0, "seenBlock unbuilt before combat")
+	ok(found.pick.built == nil and #found.pick.keys == 0, "custom tip picker unbuilt before combat")
+
+	w:enterCombat(r)
+	eq(r.env.InCombatLockdown(), true, "rider is in combat")
+
+	-- 1. First build of seenBlock during combat
+	local nowT = r.env.time()
+	r.W.db.seenDrivers = { ["anita lift"] = { name = "Anita Lift", place = "Orgrimmar", at = nowT - 600, ruleset = r.W.Ruleset and r.W.Ruleset() or nil } }
+	r.W.db.coach = false
+	UI.Toggle(true)
+	w:advance(3)
+	UI.EndCoach()
+	w:advance(1)
+	UI.RefreshNow()
+	ok(homeEmpty.seenBlock.built == true and #homeEmpty.seenBlock.rows == 3 and H.visible(homeEmpty.seenBlock), "seenBlock builds and shows cleanly in combat")
+
+	-- 2. First build of Custom tip picker during combat
+	r.W.SetAdvanced(true)
+	r.W.ride = { id = 1, state = "arrived", driver = "Anita Lift", driverKey = "anita lift", dest = "Orgrimmar", price = 5000 }
+	r.W.db.tipPct = 0
+	UI.Show("found")
+	w:advance(2)
+	ok(found.pick.built == nil and #found.pick.keys == 0, "custom tip picker still unbuilt before clicking Custom in combat")
+	r:clickOn(found.tipKeys[4])
+	w:advance(1)
+	ok(found.pick.built == true and #found.pick.keys == #UI.TIP_STOPS and H.visible(found.pick), "custom tip picker builds and shows cleanly in combat")
+
+	eq(#w.violations, 0, "zero protected-frame violations on rider in combat: " .. T.list(w.violations))
+	eq(#w.blocked, 0, "zero blocked actions on rider in combat")
+	eq(#w.errors, 0, "zero Lua errors on rider in combat: " .. T.list(w.errors))
+
+	-- 3. First build of driver queue row during combat
+	local w2 = T.newWorld()
+	local d = T.driver(w2, T.ANITA)
+	T.settle(w2)
+	eq(#d.W.Driver.ui.console.rows, 0, "driver queue rows unbuilt before combat")
+
+	w2:enterCombat(d)
+	eq(d.env.InCombatLockdown(), true, "driver is in combat")
+
+	local bob = { name = "Bob Stone", key = "bob stone", state = "lead", source = "whisper", at = 0, price = 5000, paid = 0 }
+	d.W.Drive.Sorted = function() return { bob } end
+	d.W.Drive.customers = { [bob.key] = bob }
+	d.W.Drive.IsOpen = function() return true end
+	T.openDrive(d)
+	w2:advance(2)
+	d.W.Driver.RefreshNow()
+	ok(#d.W.Driver.ui.console.rows >= 1 and H.visible(d.W.Driver.ui.console.rows[1]), "driver queue row builds and shows cleanly in combat")
+
+	eq(#w2.violations, 0, "zero protected-frame violations on driver in combat: " .. T.list(w2.violations))
+	eq(#w2.blocked, 0, "zero blocked actions on driver in combat")
+	eq(#w2.errors, 0, "zero Lua errors on driver in combat: " .. T.list(w2.errors))
+
+	T.clean(w) T.clean(w2)
+end)
