@@ -87,6 +87,16 @@ WuberLabBarSteps = {
 		{ k = "s", n = 151, t = "On a Warlock, open Settings and look at Driving: there is no 'Allow Scroll of Liminal Passage hops' switch and no 'Hop fee' box." },
 		-- [16]
 		{ k = "s", n = 161, t = "Helper nudge: (1) with the WuberHelper addon folder renamed: signal bars red, tip says not installed, toast appears once after a minute; (2) folder back and the Helper running, /reload: bars green, tip says working, no toast." },
+		{ k = "h", t = "Driver feedback" },
+		-- [17a]
+		{ k = "s", n = 53, t = "Needs a Warlock, two clickers and a rider far away. Summon the rider once, with both clickers clicking the portal at almost the same moment. Then open Earnings and look at Crew: the Warlock has 1 cast and EACH clicker has 1 click. With only three characters, skip this step and say so." },
+		-- [17b]
+		-- [17c]
+		-- [17d]
+		-- [17e]
+		-- [17f]
+		-- [17g]
+		-- [17h]
 		{ k = "h", t = "End" },
 		{ k = "s", n = 990, t = "Click \"End test\", then log out normally (not Alt-F4) so the game saves the Lab report." },
 		{ k = "t", t = "Then say \"done\", or \"ship it\" if everything passed. Anything wrong: take a screenshot and say which step." },
