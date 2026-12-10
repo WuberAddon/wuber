@@ -4133,6 +4133,10 @@ L["Note..."] = "Notiz..."
 
 -- L["Next stop %s? %s summons there · %s."] = "Next stop %s? %s summons there · %s."
 
+-- [17f] TODO: translate
+-- L["Shift-click: copy the name."] = "Shift-click: copy the name."
+-- L["Press Ctrl+C to copy."] = "Press Ctrl+C to copy."
+
 -- L["Play Wuber sounds on the Master channel"] = "Play Wuber sounds on the Master channel"
 -- L["Heard with the game's Sound Effects off."] = "Heard with the game's Sound Effects off."
 -- L["Wuber's sounds then follow the game's Master volume."] = "Wuber's sounds then follow the game's Master volume."
