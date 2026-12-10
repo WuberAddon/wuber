@@ -4162,6 +4162,13 @@ L["Note..."] = "Nota..."
 -- L["Very Important Geezer"] = "Very Important Geezer"
 -- L["You are now a Very Important Geezer."] = "You are now a Very Important Geezer."
 
+-- [10a] TODO: translate
+-- L["Seen earlier today"] = "Seen earlier today"
+-- L["Watch again"] = "Watch again"
+-- L["No driver open. Seen earlier: %s."] = "No driver open. Seen earlier: %s."
+-- L["Drivers seen by hour"] = "Drivers seen by hour"
+-- L["Each bar is an hour of the day (local time) when drivers were seen recently."] = "Each bar is an hour of the day (local time) when drivers were seen recently."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (ainda não há gente suficiente lá para clicar no portal)."
 -- L[" (where you stand)"] = " (onde você está)"

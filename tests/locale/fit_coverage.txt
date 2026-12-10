@@ -2,7 +2,7 @@
 # drawn in the layout sweep, not in a slot and not only used by a self-sizing kind (tooltip, chat line, paragraph, row).
 # The test fails when the count rises. Lower it when it falls. "drawn" lines: the keys the English sweep drew (written by
 # WUBER_FIT_LABELS=<a layout-check --collect-labels file> lua5.1 tests/run.lua "text fit coverage"). 3765 keys in all.
-count	1822
+count	1821
 drawn	%d Mage delivering
 drawn	%d Mages delivering
 drawn	%d Warlock
@@ -494,6 +494,7 @@ drawn	See all drivers
 drawn	See my week
 drawn	See what your game supports.
 drawn	See what's new
+drawn	Seen earlier today
 drawn	Select all
 drawn	Sell summons
 drawn	Send "Get Wuber"
@@ -622,6 +623,7 @@ drawn	Warlocks cast and click; others click the portal. Each says yes once.
 drawn	Warlocks pause
 drawn	Warlocks who need clickers see you and your zone. If one adds you, accept the crew offer in your Wuber.
 drawn	Warlocks who need people to click their portal. Offer to click for one.
+drawn	Watch again
 drawn	Water
 drawn	Water: up to %s
 drawn	Weaker

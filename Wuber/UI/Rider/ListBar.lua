@@ -3,7 +3,7 @@
 --   driver rows), and under the list: "N busy drivers hidden · Show", "Seen in the last 48 hours", and the grey line
 --   that says listings cannot be checked. Also the one place that decides whether a driver's note may be
 --   shown (NoteOf). Reads the roster rules from W.DriverList (Net.DriverList, Build A).
--- API: UI.Rider.ListBar.Order, SetOrder, NextOrder, FreeOnly, SetFreeOnly, NoteOf, Apply, Build, LayoutBar, LayoutFoot
+-- API: UI.Rider.ListBar.Order, SetOrder, NextOrder, FreeOnly, SetFreeOnly, NoteOf, Apply, Build, LayoutBar, LayoutFoot, BuildSeenBlock, LayoutSeenBlock
 -- Internals: chip, setChip, placeChips; module state freeOnly (session only, never saved)
 -- Uses: UI.Kit
 -- Later: UI.Rider.Cards (the note on the row and in its tip), UI.Rider.Confirm (the note under the name),
@@ -216,7 +216,8 @@ function Mod.LayoutFoot(s, hidden, shown, y)
 	if not foot then return 0 end
 	local DL = W.DriverList
 	local recent = {}
-	if DL and shown <= SHORT_LIST and type(DL.RecentPlaces) == "function" then recent = DL.RecentPlaces() or {} end
+	local hasSeenToday = shown == 0 and DL and type(DL.SeenToday) == "function" and #(DL.SeenToday() or {}) > 0
+	if DL and not hasSeenToday and shown <= SHORT_LIST and type(DL.RecentPlaces) == "function" then recent = DL.RecentPlaces() or {} end
 	local showHidden = Mod.freeOnly and hidden > 0
 	local showNote = (hidden > 0) or (shown > 0 and shown < math.huge)
 	if not showHidden and #recent == 0 and not showNote then
@@ -283,4 +284,162 @@ function Mod.LayoutFoot(s, hidden, shown, y)
 	foot:SetPoint("TOPLEFT", s.content, "TOPLEFT", KitMod.PAD, -y)
 	foot:Show()
 	return h + 6
+end
+
+local SEEN_BAR_W, SEEN_BAR_GAP, SEEN_STRIP_H = 10, 2, 10
+
+-- Builds the "Seen earlier today" block and 24-hour strip for the empty Ride screen.
+function Mod.BuildSeenBlock(parent, onToggle, tipFn)
+	local sb = CreateFrame("Frame", nil, parent)
+	sb:SetSize(INNER, 60)
+	sb.bg = T.Rounded(sb, "card", 12, "BACKGROUND", 0)
+	sb.bg:SetColor("card", 0.55)
+	sb.edge = T.Rounded(sb, "line", 13, "BACKGROUND", -1, 1)
+	sb.heading = T.Text(sb, "caption", "muted", "LEFT", "bold")
+	sb.heading:SetPoint("TOPLEFT", sb, "TOPLEFT", 12, -6)
+	sb.heading:SetWidth(INNER - 24)
+	T.FitOrWrap(sb.heading)
+	sb.heading:SetText(W.L["Seen earlier today"])
+	sb.rows = {}
+	for i = 1, 3 do
+		local row = CreateFrame("Frame", nil, sb)
+		row:SetSize(INNER - 24, 26)
+		row.text = T.Text(row, "sub", "muted", "LEFT", "regular")
+		row.text:SetPoint("LEFT", row, "LEFT", 0, 0)
+		T.FitOrWrap(row.text)
+		local bell = CreateFrame("Button", nil, row)
+		bell:SetSize(28, 24)
+		bell:SetPoint("RIGHT", row, "RIGHT", 0, 0)
+		bell:RegisterForClicks("LeftButtonUp")
+		bell.fill = T.PillFill(bell, "card", 24, "BACKGROUND", 0)
+		bell.icon = T.Icon(bell, "bell", 13, "muted", "OVERLAY")
+		bell.icon:SetPoint("CENTER", bell, "CENTER", 0, 0)
+		bell.tick = T.Icon(bell, "check", 13, "ink", "OVERLAY")
+		bell.tick:SetPoint("CENTER", bell, "CENTER", 0, 0)
+		bell.tick:Hide()
+		bell.label = T.Text(bell, "caption", "glow", "LEFT", "medium")
+		bell.label:Hide()
+		T.Press(bell, { fill = bell.fill })
+		safeScript(bell, "OnClick", function(self)
+			if self.place and type(onToggle) == "function" then onToggle(self.place) end
+		end)
+		T.Tip(bell, W.L["Tell me when a driver comes online"], tipFn)
+		row.bell = bell
+		row:Hide()
+		sb.rows[i] = row
+	end
+	local strip = CreateFrame("Frame", nil, sb)
+	strip:SetSize(INNER - 24, SEEN_STRIP_H)
+	strip:EnableMouse(true)
+	T.Tip(strip, W.L["Drivers seen by hour"], W.L["Each bar is an hour of the day (local time) when drivers were seen recently."])
+	strip.bars = {}
+	local totalW = 24 * SEEN_BAR_W + 23 * SEEN_BAR_GAP
+	local x0 = math.max(0, math.floor((INNER - 24 - totalW) / 2))
+	for h = 0, 23 do
+		local bar = strip:CreateTexture(nil, "ARTWORK")
+		bar:SetSize(SEEN_BAR_W, 2)
+		bar:SetPoint("BOTTOMLEFT", strip, "BOTTOMLEFT", x0 + h * (SEEN_BAR_W + SEEN_BAR_GAP), 0)
+		bar:SetColorTexture(T.RGB("line", 0.6))
+		strip.bars[h] = bar
+	end
+	sb.strip = strip
+	sb:Hide()
+	return sb
+end
+
+-- Populates and lays out the "Seen earlier today" block; returns its height (0: hidden).
+function Mod.LayoutSeenBlock(sb, seen, isWatchingFn)
+	local count = type(seen) == "table" and math.min(#seen, #sb.rows) or 0
+	if count == 0 then
+		sb:Hide()
+		return 0
+	end
+	local call = KitMod.call
+	sb.heading:SetText(W.L["Seen earlier today"])
+	local y = 6 + math.max(T.DrawnSize("caption"), math.ceil(N(sb.heading:GetStringHeight()) or 12)) + 2
+	local watchAgainWord = W.L["Watch again"]
+	for i = 1, #sb.rows do
+		local row = sb.rows[i]
+		local item = seen[i]
+		if item then
+			local place = item.place
+			local bell = row.bell
+			bell.place = place
+			local watching = type(isWatchingFn) == "function" and isWatchingFn(place) == true
+			local ended = (not watching) and type(W.WatchEnded) == "function" and call(W.WatchEnded, place) == true
+			local bellW = 28
+			bell.icon:ClearAllPoints()
+			if ended then
+				bell.label:SetText(watchAgainWord)
+				local lw = math.ceil(math.max(T.MeasureText(watchAgainWord, "caption", "medium") * 1.08, N(T.FitWidth(bell.label, watchAgainWord)) or 0))
+				bellW = math.max(82, math.min(136, lw + 28))
+				bell:SetSize(bellW, 20)
+				bell.fill:SetColor("card")
+				bell.icon:SetPoint("LEFT", bell, "LEFT", 7, 0)
+				bell.icon:SetVertexColor(T.RGB("glow"))
+				bell.icon:Show()
+				bell.tick:Hide()
+				bell.label:ClearAllPoints()
+				bell.label:SetPoint("LEFT", bell.icon, "RIGHT", 4, 0)
+				bell.label:SetPoint("RIGHT", bell, "RIGHT", -6, 0)
+				bell.label:Show()
+			elseif watching then
+				bell:SetSize(28, 20)
+				bell.fill:SetColor("accent")
+				bell.icon:Hide()
+				bell.tick:Show()
+				bell.label:Hide()
+			else
+				bell:SetSize(28, 20)
+				bell.fill:SetColor("card")
+				bell.icon:SetPoint("CENTER", bell, "CENTER", 0, 0)
+				bell.icon:SetVertexColor(T.RGB("muted"))
+				bell.icon:Show()
+				bell.tick:Hide()
+				bell.label:Hide()
+			end
+			row.text:SetWidth(math.max(100, INNER - 24 - bellW - 8))
+			row.text:SetText(W.PlaceLabel(place) .. ", " .. W.Plural(item.count or 1, "%d driver", "%d drivers") .. ", " .. W.Ago(item.ago or 0))
+			local rowH = math.max(20, math.ceil(N(row.text:GetStringHeight()) or 14) + 2)
+			row:SetSize(INNER - 24, rowH)
+			row:ClearAllPoints()
+			row:SetPoint("TOPLEFT", sb, "TOPLEFT", 12, -y)
+			row:Show()
+			y = y + rowH + 2
+		else
+			row.bell.place = nil
+			row:Hide()
+		end
+	end
+	local hours = W.HourLog and type(W.HourLog.Hours) == "function" and call(W.HourLog.Hours) or nil
+	local maxD = 0
+	if type(hours) == "table" then
+		for h = 0, 23 do
+			local d = type(hours[h]) == "table" and (N(hours[h].drivers) or 0) or 0
+			if d > maxD then maxD = d end
+		end
+	end
+	local curHour = type(date) == "function" and call(date, "*t") or nil
+	curHour = type(curHour) == "table" and N(curHour.hour) or nil
+	for h = 0, 23 do
+		local bar = sb.strip.bars[h]
+		local d = (type(hours) == "table" and type(hours[h]) == "table") and (N(hours[h].drivers) or 0) or 0
+		if maxD > 0 and d > 0 then
+			bar:SetHeight(math.max(4, math.floor((SEEN_STRIP_H - 2) * (d / maxD) + 0.5)))
+			if curHour == h then
+				bar:SetColorTexture(T.RGB("accent", 0.7))
+			else
+				bar:SetColorTexture(T.RGB("muted", 0.7))
+			end
+		else
+			bar:SetHeight(2)
+			bar:SetColorTexture(T.RGB("line", curHour == h and 0.95 or 0.6))
+		end
+	end
+	sb.strip:ClearAllPoints()
+	sb.strip:SetPoint("TOPLEFT", sb, "TOPLEFT", 12, -(y + 2))
+	local totalH = y + 2 + SEEN_STRIP_H + 4
+	sb:SetSize(INNER, totalH)
+	sb:Show()
+	return totalH
 end

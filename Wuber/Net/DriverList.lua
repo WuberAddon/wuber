@@ -5,7 +5,7 @@
 --   the last 48 hours (from this PC's own seenDrivers; nothing is sent or asked for).
 -- API: W.DriverList, W.DriverList.NOTE_MAX, W.DriverList.CleanNote, W.DriverList.Note, W.DriverList.NoteWire,
 --   W.DriverList.Full, W.DriverList.Heard, W.DriverList.Sorted, W.DriverList.FreeOnly, W.DriverList.OpenFor,
---   W.DriverList.RecentPlaces, W.DriverList.PriceRange
+--   W.DriverList.RecentPlaces, W.DriverList.SeenToday, W.DriverList.PriceRange
 -- Internals: readyRank, crewFull, bestBefore, noteOf, mine; hook slots set on Net.Beacons: noteWire (our note for beaconArgs), noteHeard
 --   (field 23 of a heard D)
 -- Uses: Net.Base, Net.Beacons
@@ -37,6 +37,9 @@ local DL = {
 	RECENT_SECS = 172800, -- "seen in the last 48 hours"
 	RECENT_MIN = 2,      -- a place counts only with this many different drivers
 	RECENT_PLACES = 3,   -- at most this many places listed
+	SEEN_TODAY_SECS = 86400, -- "seen earlier today" (last 24 hours)
+	SEEN_TODAY_MIN = 1,      -- one driver is enough for a row in the empty Ride block
+	SEEN_TODAY_PLACES = 3,   -- at most this many places listed
 }
 W.DriverList = DL
 
@@ -266,6 +269,42 @@ function DL.RecentPlaces(at)
 		return a.place < b.place
 	end)
 	while #out > DL.RECENT_PLACES do out[#out] = nil end
+	return out
+end
+
+-- Up to 3 { place, count, ago }: places where 1 or more different drivers were heard in the last 24 hours,
+-- most recently seen first (then more drivers, then by name). From this PC's own seenDrivers: drivers of
+-- another ruleset, unlisted, hidden and entries without a known place are not counted. No driver names.
+function DL.SeenToday(at)
+	at = num(at) or num(call(time)) or 0
+	local byPlace = {}
+	for key, s in pairs(BaseMod.seenList()) do
+		if type(s) == "table" and W.SeenHere(s) and not s.unlisted and type(s.place) == "string" and s.place ~= "" then
+			local when = num(s.at)
+			if when and at - when <= DL.SEEN_TODAY_SECS and when <= at + 86400 and not W.IsHidden(key) then
+				local info = byPlace[s.place]
+				if not info then
+					byPlace[s.place] = { count = 1, lastAt = when }
+				else
+					info.count = info.count + 1
+					if when > info.lastAt then info.lastAt = when end
+				end
+			end
+		end
+	end
+	local out = {}
+	for place, info in pairs(byPlace) do
+		if info.count >= DL.SEEN_TODAY_MIN then
+			out[#out + 1] = { place = place, count = info.count, ago = math.max(0, at - info.lastAt), _at = info.lastAt }
+		end
+	end
+	table.sort(out, function(a, b)
+		if a._at ~= b._at then return a._at > b._at end
+		if a.count ~= b.count then return a.count > b.count end
+		return a.place < b.place
+	end)
+	while #out > DL.SEEN_TODAY_PLACES do out[#out] = nil end
+	for _, e in ipairs(out) do e._at = nil end
 	return out
 end
 

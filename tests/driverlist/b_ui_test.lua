@@ -276,6 +276,8 @@ test("driver list B: recent places show only with 2+ drivers, at most 3, a tap s
 	seen(w, "Gadgetzan", { "Dd One", "Dd Two" })
 	seen(w, "Booty Bay", { "Ee One" })
 	w:advance(200) -- all gone from the list (150 s), still seen
+	-- age sightings past 24h (within 48h) so the 48-hour recent-places line shows instead of Seen earlier today
+	for _, s in pairs(r.W.db.seenDrivers) do s.at = r.env.time() - 25 * 3600 end
 	showHome(w, r)
 	ok(has(r, "Seen in the last 48 hours:"), "the line shows: " .. texts(r))
 	ok(has(r, "Orgrimmar (3)"), "the biggest first")

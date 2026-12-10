@@ -619,6 +619,7 @@ local function buildEmpty(parent)
 	f.subHit:EnableMouse(true)
 	T.Tip(f.subHit, function() return f.subTipTitle end, function() return f.subTipBody end)
 	f.subHit:Hide()
+	f.seenBlock = type(ListBarMod.BuildSeenBlock) == "function" and ListBarMod.BuildSeenBlock(f, toggleWatch, bellTip) or nil
 	-- (design 2) "Ping drivers" is Home's main button on the empty screen: at the foot (the empty state ends 8 above
 	-- the page's bottom, so 4 here is the main button's 12)
 	f.ping = T.MainButton(f, W.L["Ping drivers"], { foot = T.MAIN.foot - 8 })
@@ -1398,11 +1399,9 @@ local function buildHome(body)
 				e:SetPoint("TOPLEFT", clip, "TOPLEFT", 0, 0) -- nothing above: right under the heading, at the list's top
 			end
 			e:SetPoint("BOTTOMRIGHT", clip, "BOTTOMRIGHT", 0, 0)
-			if f then
-				e.title:SetText(f.place and W.Lf("No drivers to %s yet", W.PlaceLabel(f.place)) or W.L["No drivers match that"])
-			else
-				e.title:SetText(W.L["No drivers online"])
-			end
+			local seenToday = (not f and #all == 0 and not own and type(W.DriverList) == "table" and type(W.DriverList.SeenToday) == "function") and (call(W.DriverList.SeenToday) or {}) or {}
+			local seenBlockOn = e.seenBlock ~= nil and #seenToday > 0
+			e.title:SetText(f and (f.place and W.Lf("No drivers to %s yet", W.PlaceLabel(f.place)) or W.L["No drivers match that"]) or (seenBlockOn and W.L["No driver is open right now."] or W.L["No drivers online"]))
 			local wplace = f and f.place
 			-- nobody serves a known place: offer a bounty instead of the ping and the bell
 			-- (2.3.2, B6) never a bounty for the city you stand in
@@ -1415,7 +1414,7 @@ local function buildHome(body)
 			if own then bplace, up, ubounty = nil, nil, nil end
 			-- (driver list) the recent places stand above the empty state when it is the short stack (no bounty card, no bell
 			-- button, no card above it): the stack keeps all its room otherwise
-			if type(ListBarMod.LayoutFoot) == "function" and not s.emptyUnder and not own and not mine
+			if type(ListBarMod.LayoutFoot) == "function" and not seenBlockOn and not s.emptyUnder and not own and not mine
 				and bplace == nil and ubounty == nil and wplace == nil and up == nil then
 				local footH = ListBarMod.LayoutFoot(s, 0, 0, s.listTop)
 				if footH > 0 then
@@ -1427,8 +1426,8 @@ local function buildHome(body)
 					e:SetPoint("BOTTOMRIGHT", clip, "BOTTOMRIGHT", 0, 0)
 				end
 			end
-			local plain = up ~= nil
-			local plainTop = s.emptyUnder and 15 or 19
+			local plain = up ~= nil or seenBlockOn
+			local plainTop = seenBlockOn and 6 or (s.emptyUnder and 15 or 19)
 			local mapHintOn = s.hintOn == true and bplace == nil and not own
 			local bb = e.bounty
 			bb.place = bplace
@@ -1474,24 +1473,23 @@ local function buildHome(body)
 			e.bountyGo.place = ubounty
 			setShown(e.bountyGo, ubounty ~= nil)
 			if ubounty then e.bountyGo:SetLabel(W.L["Pin a bounty"]) end
-			e.watch:ClearAllPoints()
-			e.sub:ClearAllPoints()
-			bb:ClearAllPoints()
+			e.watch:ClearAllPoints(); e.sub:ClearAllPoints(); bb:ClearAllPoints()
+			local seenH = seenBlockOn and ListBarMod.LayoutSeenBlock(e.seenBlock, seenToday, isWatching) or 0
+			if e.seenBlock and not seenBlockOn then e.seenBlock:Hide() end
+			local showSub = (not seenBlockOn) or (not onNetwork() and not (loginAt and now() - loginAt < JOIN_GRACE))
+			setShown(e.sub, showSub)
 			if bplace and wp then
-				-- (HR-2) heading, the bell, then the ask and the bounty card
-				e.watch:SetPoint("TOP", e.title, "BOTTOM", 0, -8)
-				e.sub:SetPoint("TOP", e.watch, "BOTTOM", 0, -8)
-				bb:SetPoint("TOP", e.sub, "BOTTOM", 0, -8)
+				e.watch:SetPoint("TOP", e.title, "BOTTOM", 0, -8); e.sub:SetPoint("TOP", e.watch, "BOTTOM", 0, -8); bb:SetPoint("TOP", e.sub, "BOTTOM", 0, -8)
+			elseif seenBlockOn then
+				e.seenBlock:ClearAllPoints()
+				if showSub then e.sub:SetPoint("TOP", e.title, "BOTTOM", 0, -4); e.seenBlock:SetPoint("TOP", e.sub, "BOTTOM", 0, -4)
+				else e.seenBlock:SetPoint("TOP", e.title, "BOTTOM", 0, -4) end
+				e.watch:SetPoint("TOP", e.seenBlock, "BOTTOM", 0, -4); bb:SetPoint("TOPLEFT", e, "TOPLEFT", PAD, -74)
 			else
-				e.sub:SetPoint("TOP", e.title, "BOTTOM", 0, -4)				e.watch:SetPoint("TOP", e.sub, "BOTTOM", 0, (plain and note:IsShown()) and -6 or -14)
-				bb:SetPoint("TOPLEFT", e, "TOPLEFT", PAD, -74)
+				e.sub:SetPoint("TOP", e.title, "BOTTOM", 0, -4); e.watch:SetPoint("TOP", e.sub, "BOTTOM", 0, (plain and note:IsShown()) and -6 or -14); bb:SetPoint("TOPLEFT", e, "TOPLEFT", PAD, -74)
 			end
 			e.why:ClearAllPoints()
-			if ubounty or wp then
-				e.why:SetPoint("TOP", ubounty and e.bountyGo or e.watch, "BOTTOM", 0, ubounty and 0 or -8)
-			else
-				e.why:SetPoint("TOP", e.sub, "BOTTOM", 0, -14)
-			end
+			e.why:SetPoint("TOP", (ubounty and e.bountyGo) or (wp and e.watch) or (seenBlockOn and e.seenBlock) or e.sub, "BOTTOM", 0, (ubounty and 0) or (wp and -8) or (seenBlockOn and -4) or -14)
 			if wp then
 				local on = isWatching(wp)
 				e.watch:SetLabel(on and W.L["We'll tell you when one's online"] or W.L["Tell me"])
@@ -1561,10 +1559,10 @@ local function buildHome(body)
 				end
 				local function need(top, hint)
 					if bplace then return bountyNeed() end
-					local y = top + titleH + 4 + subH
-					if ubounty then y = y + 14 + 36 + 2 + 36
-					elseif wp then y = y + ((plain and note:IsShown()) and 6 or 14) + 36 + 8
-					else y = y + 14 end
+					local y = top + titleH + (showSub and (4 + subH) or 0) + (seenBlockOn and (4 + seenH) or 0)
+					if ubounty then y = y + (seenBlockOn and 4 or 14) + 36 + 2 + 36
+					elseif wp then y = y + (seenBlockOn and 4 or ((plain and note:IsShown()) and 6 or 14)) + 36 + 8
+					else y = y + (seenBlockOn and 4 or 14) end
 					return y + 24 + (hint and (4 + mhH) or 0)
 				end
 				local room = avail - (T.MAIN.foot - 8) - T.MAIN.h - 12
@@ -1580,7 +1578,7 @@ local function buildHome(body)
 					off = s.preGfUnder and ((N(s.preGfTop) or UI.LIST_PAD) - UI.LIST_PAD + 4) or 0
 					avail = clipH - off
 					room = avail - (T.MAIN.foot - 8) - T.MAIN.h - 12
-					plainTop = s.preGfUnder and 15 or 19
+					plainTop = seenBlockOn and 6 or (s.preGfUnder and 15 or 19)
 					if plain and not bplace then e.title:ClearAllPoints() e.title:SetPoint("TOP", e, "TOP", 0, -plainTop) end
 				end
 				local top = plain and plainTop or (24 + 56 + 16)
@@ -1630,7 +1628,7 @@ local function buildHome(body)
 					ui.scrollTarget = clamp(keepScroll or 0, 0, over + tail)
 				end
 			end
-			if subHours then
+			if subHours and showSub then
 				e.subTipTitle = W.Lf("Usually here %s", subHours)
 				e.subTipBody = W.Lf("You've mostly seen drivers around %s (local time). They appear here as soon as they open.", subHours)
 				e.subHit:Show()
