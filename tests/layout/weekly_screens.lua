@@ -9,7 +9,7 @@ local X = {}
 
 local DEMO = {
 	week = { rides = 12, saved = 5400, about = true, topDriver = "Mia", topDriverN = 5,
-		medals = { "5 Rides", "Explorer", "Weekend Warrior" }, summons = 23, riders = 17 },
+		medals = { "5 Rides", "Explorer", "Weekend Warrior" }, summons = 23, riders = 17, gold = 240000 },
 	rank = { label = "Cabbie", n = 41, nextAt = 50, nextLabel = "Black Cab", gained = 9 },
 }
 

@@ -22,7 +22,7 @@
 --   (2.6.0, the weekly recap) WrappedMod.Week(at) -> the week holding `at` (Monday 00:00 to the next Monday 00:00,
 --     local time): { key ("2026-11-30", its Monday), from, to, rides, saved (seconds), about, topDriver, topDriverN,
 --     medals (names of the medals earned that week, oldest first), summons (payments the earnings log took),
---     riders (different riders among them), empty (true: no ride, medal or summon) } or nil without saved data.
+--     riders (different riders among them), gold (copper taken), empty (true: no ride, medal or summon) } or nil without saved data.
 --     WeekRange(at) -> that week's first second and the next week's; WeekKey(at) -> its key.
 -- Reads W.db.rides (the rider's trips, newest last) and W.db.drive.log (the driver's lines
 -- "time,copper,name,dest,how,price" and, from 2.3.0, log.cut shift entries). Stores nothing.
@@ -267,7 +267,7 @@ function Mod.Week(at)
 	local a, b = weekRange(at)
 	if not a then return nil end
 	local list = tripsIn(type(W.db.rides) == "table" and W.db.rides or {}, a, b)
-	local out = { key = Mod.WeekKey(a), from = a, to = b, rides = #list, saved = 0, about = false, medals = {}, summons = 0, riders = 0 }
+	local out = { key = Mod.WeekKey(a), from = a, to = b, rides = #list, saved = 0, about = false, medals = {}, summons = 0, riders = 0, gold = 0 }
 	local driverN, driverName = {}, {}
 	for _, t in ipairs(list) do
 		local saved = num(t.saved) or 0
@@ -301,7 +301,7 @@ function Mod.Week(at)
 		if type(info) == "table" and type(info.name) == "string" then out.medals[#out.medals + 1] = info.name end
 	end
 	local dr = driverMonth(a, b)
-	if dr then out.summons, out.riders = dr.rides, dr.riders end
+	if dr then out.summons, out.riders, out.gold = dr.rides, dr.riders, dr.gold end
 	out.empty = out.rides == 0 and #out.medals == 0 and out.summons == 0
 	return out
 end

@@ -4125,6 +4125,10 @@ L["Note..."] = "备注..."
 -- L["Click to be notified when a driver opens here."] = "Click to be notified when a driver opens here."
 -- L["Hide for today"] = "Hide for today"
 -- L["Hides this suggestion until tomorrow's server reset."] = "Hides this suggestion until tomorrow's server reset."
+-- [08c] TODO: translate
+-- L["All time: %s · %s"] = "All time: %s · %s"
+-- L["Best shift: %s on %s"] = "Best shift: %s on %s"
+-- L["Gold earned: %s"] = "Gold earned: %s"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " （那里还没有足够的人来点击传送门）。"
