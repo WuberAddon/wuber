@@ -1910,6 +1910,8 @@ L["What's new"] = "Что нового"
 
 L["Wuber now whispers your driver a short thank-you after you pay. Change the words or switch it off in Settings."] = "Теперь после оплаты Wuber шепчет вашему водителю короткую благодарность. Измените текст или отключите это в Настройках."
 L["Drivers keep paid riders until their seat is needed, can finish with Last ride, hear every fare, and get ratings. With Wuber Helper, listed drivers join the asking pool."] = "Водители оставляют оплативших пассажиров, пока не понадобится место, могут завершить «Последней поездкой», слышат каждую оплату и получают оценки. С Wuber Helper водители из списка попадают в опрос."
+L["Pick a place and press Summon me, click [Book] on [Wuber] chat adverts, and see For you suggestions (works if you use Polestar, a guide or route addon, a waypoint arrow, or your own map pin)."] = "Выберите место и нажмите «Призвать меня», нажимайте [Book] в объявлениях [Wuber] в чате и смотрите подсказки «Для вас» (работает с Polestar, аддоном для гайдов или маршрутов, стрелкой направления или вашей собственной меткой на карте)."
+L["Drivers can open for 15, 30 or 60 minutes, see streaks and all-time earnings, and reply to chat requests with one click."] = "Водители могут открываться на 15, 30 или 60 минут, видеть серии и общий доход и отвечать на запросы в чате одним кликом."
 
 -- UI/Weekly.lua
 L["As a rider"] = "Как пассажир"

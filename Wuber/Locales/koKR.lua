@@ -1907,6 +1907,8 @@ L["What's new"] = "새로운 점"
 
 L["Wuber now whispers your driver a short thank-you after you pay. Change the words or switch it off in Settings."] = "이제 결제 후 Wuber가 운전사에게 짧은 감사 귓속말을 보냅니다. 설정에서 문구를 바꾸거나 끌 수 있습니다."
 L["Drivers keep paid riders until their seat is needed, can finish with Last ride, hear every fare, and get ratings. With Wuber Helper, listed drivers join the asking pool."] = "운전사는 자리가 필요할 때까지 결제한 승객을 유지하고, 마지막 운행으로 마칠 수 있으며, 모든 요금 소리를 듣고 평점을 받습니다. Wuber Helper가 있으면 목록의 운전사가 요청 대상에 포함됩니다."
+L["Pick a place and press Summon me, click [Book] on [Wuber] chat adverts, and see For you suggestions (works if you use Polestar, a guide or route addon, a waypoint arrow, or your own map pin)."] = "장소를 고르고 소환 요청을 누르고, 채팅의 [Wuber] 광고에서 [Book]을 클릭하고, 추천 경로 제안을 확인하세요 (Polestar, 가이드·경로 애드온, 웨이포인트 화살표 또는 내 지도 핀과 함께 작동)."
+L["Drivers can open for 15, 30 or 60 minutes, see streaks and all-time earnings, and reply to chat requests with one click."] = "기사는 15분, 30분 또는 60분 동안 열고, 연속 기록과 누적 수익을 보고, 한 번의 클릭으로 채팅 요청에 답장할 수 있습니다."
 
 -- UI/Weekly.lua
 L["As a rider"] = "승객으로서"

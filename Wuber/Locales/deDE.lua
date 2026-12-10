@@ -1908,6 +1908,8 @@ L["What's new"] = "Neuerungen"
 
 L["Wuber now whispers your driver a short thank-you after you pay. Change the words or switch it off in Settings."] = "Wuber flüstert deinem Fahrer nach dem Bezahlen jetzt ein kurzes Danke. Ändere den Text oder schalte es in den Einstellungen aus."
 L["Drivers keep paid riders until their seat is needed, can finish with Last ride, hear every fare, and get ratings. With Wuber Helper, listed drivers join the asking pool."] = "Fahrer behalten bezahlte Fahrgäste, bis der Platz gebraucht wird, können mit „Letzte Fahrt“ schließen, hören jedes Fahrgeld und erhalten Bewertungen. Mit Wuber Helper treten gelistete Fahrer dem Suchkreis bei."
+L["Pick a place and press Summon me, click [Book] on [Wuber] chat adverts, and see For you suggestions (works if you use Polestar, a guide or route addon, a waypoint arrow, or your own map pin)."] = "Wähle einen Ort und drücke Summon me, klicke [Book] in [Wuber]-Chat-Anzeigen und sieh Vorschläge unter Für dich (funktioniert mit Polestar, einem Guide- oder Routen-Addon, einem Wegpunktpfeil oder deiner eigenen Kartenmarkierung)."
+L["Drivers can open for 15, 30 or 60 minutes, see streaks and all-time earnings, and reply to chat requests with one click."] = "Fahrer können für 15, 30 oder 60 Minuten öffnen, Serien und Gesamteinnahmen sehen und Chatanfragen mit einem Klick beantworten."
 
 -- UI/Weekly.lua
 L["As a rider"] = "Als Fahrgast"

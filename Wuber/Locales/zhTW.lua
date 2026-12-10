@@ -1907,6 +1907,8 @@ L["What's new"] = "新功能"
 
 L["Wuber now whispers your driver a short thank-you after you pay. Change the words or switch it off in Settings."] = "現在付款後，Wuber 會向你的司機發送簡短的感謝密語。可在設定中更改內容或關閉此功能。"
 L["Drivers keep paid riders until their seat is needed, can finish with Last ride, hear every fare, and get ratings. With Wuber Helper, listed drivers join the asking pool."] = "司機可保留已付款的乘客直到需要空位，可用「最後一程」收尾，能聽到每筆車費並獲得評分。配合 Wuber Helper，列表中的司機會加入詢問池。"
+L["Pick a place and press Summon me, click [Book] on [Wuber] chat adverts, and see For you suggestions (works if you use Polestar, a guide or route addon, a waypoint arrow, or your own map pin)."] = "選擇地點並點擊「召喚我」，點擊聊天中 [Wuber] 廣告的 [Book]，並查看「為你推薦」建議（支援 Polestar、指南或路線插件、路徑箭頭或你自己的地圖標記）。"
+L["Drivers can open for 15, 30 or 60 minutes, see streaks and all-time earnings, and reply to chat requests with one click."] = "司機可開啟 15、30 或 60 分鐘，查看連勝天數與總收入，並一鍵回覆聊天請求。"
 
 -- UI/Weekly.lua
 L["As a rider"] = "作為乘客"

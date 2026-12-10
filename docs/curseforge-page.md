@@ -57,6 +57,17 @@ Wuber never casts, trades or touches your gold: every cast and trade is your own
 
 [Watch: does it spam chat? (short video)](https://youtu.be/U18VfGPC3Aw)
 
+## New in 2.6.3
+
+Book a place with one click, clickable [Book] links on [Wuber] chat adverts, For you and Next stop suggestions, flight-master and dock offers, timed shifts, one-click chat replies, streaks, and all-time earnings.
+
+- **Summon by place and [Book] from chat:** pick a place and press **Summon me** so Wuber asks an open driver for you, and the next one if the first cannot take you (or pins your wish with an alert bell if nobody can). `[Wuber]` adverts in chat end with a clickable `[Book]` link that opens that driver's page.
+- **For you, Next stop, flights, and docks:** Ride home suggests your Hearthstone city while on cooldown, quest zones, ready hand-ins, and **Next stop** (works if you use Polestar, a guide or route addon, a waypoint arrow, or your own map pin). Wuber also offers an open driver at flight masters for undiscovered places and at docks or zeppelin towers.
+- **Timed shifts and one-click replies:** drivers can open for 15, 30 or 60 minutes (with a post-raid 15-minute offer), reply to chat requests with one click, toggle **Whisper back**, relay requests from clickers in other cities, and credit every portal clicker.
+- **Earnings, streaks, and settings:** Earnings shows all-time totals and best shift, the Drive console tracks day streaks and tonight milestones, Ride shows one clear button when nobody is open, Roleplay realms stay isolated to their own realm type, and Settings > Sound adds Zensunim ping and Master channel support.
+
+Upgrading from 2.6.2: exit the game completely and start it again once; this update adds new files.
+
 ## New in 2.6.2
 
 Room in the group and Last ride for drivers, a thank-you whisper after you pay, ratings, fare sounds, clearer Drive status, faster cross-layer discovery, and Wuber Helper list support.
@@ -146,7 +157,7 @@ Wuber is open source under the GNU GPL-3.0 licence (releases before 2.4.4 were M
 
 ## Good to know
 
-- **Upgrading to 2.6.2:** exit the game completely and start it again once, because this update adds new files and a `/reload` is not enough.
+- **Upgrading to 2.6.3:** exit the game completely and start it again once, because this update adds new files and a `/reload` is not enough.
 - In a raid or boss fight the game can refuse Wuber's hidden messages, so Wuber holds them until after, and a driver can pop up a little late.
 - Found a bug? Settings, "Report a bug", or leave a comment. Whisper Anita Lift in game if you see me about.
 
