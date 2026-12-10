@@ -6,7 +6,10 @@
 --   Swarm.fastClock(w)      the world's timers in a binary heap, on the world INSTANCE (harness.lua is not touched):
 --                           same rules as World:after / World:advance, cost grows with the number of timers' log, not square
 --   Swarm.logText(w)        the addon log as one text (from, chat type, target, text, time, result): what the proofs compare
--- The light clients, the accounting, the scenario engine and the metrics are added below as the harness grows.
+--   Swarm.addClient(w, name, o)   a client for the harness: o.light loads only Core and Net (everything else an empty chunk), with
+--                           a stand-in W.UI so the harness can open and close "the window"; Swarm.setWindow(c, open)
+--   Swarm.netOnly(c)        a Net-only driver, as tests/run.lua's netOnly (needs a client made with o.lockEngine)
+-- The accounting, the scenario engine and the metrics are added below as the harness grows.
 -- Everything is deterministic: the same seed and the same code give the same run, byte for byte.
 return function(H)
 local Swarm = {}
@@ -151,6 +154,90 @@ function Swarm.fastClock(w)
 	for _, t in ipairs(stock) do heapPush(heap, t) end
 	for _, c in ipairs(w.clients) do watchFrames(w, c) end
 	return w
+end
+
+
+---------------------------------------------------------------------------
+-- Light clients
+---------------------------------------------------------------------------
+-- A light client is the whole network code (Core and Net, in TOC order, as every client loads them) and nothing else:
+-- every other file of the TOC is an empty chunk. It has no window of its own; W.UI is a stand-in whose IsShown answers
+-- what the harness says (Swarm.setWindow), which is all the network code asks of the UI (Net/Discovery.lua uiShown) apart
+-- from W.FindLog.Window, which the real window calls when it opens and closes and the stand-in calls the same way.
+-- Clients share their compiled chunks (as the harness does for unchanged files): one compile per file, not per client.
+
+local compiled = {}
+local function sharedChunks(fn)
+	local real = loadstring
+	loadstring = function(text, name)
+		if type(text) ~= "string" or type(name) ~= "string" then return real(text, name) end
+		local hit = compiled[name]
+		if hit and hit.text == text then return hit.chunk end
+		local chunk, err = real(text, name)
+		if chunk then compiled[name] = { text = text, chunk = chunk } end
+		return chunk, err
+	end
+	local ok, err = pcall(fn)
+	loadstring = real
+	if not ok then error(err, 0) end
+end
+
+Swarm.NET_FOLDERS = { Core = true, Net = true }
+
+function Swarm.lightRewrite(addon, file, text)
+	local top = file:match("^([^\\/]+)[\\/]")
+	if addon == "Wuber" and top and Swarm.NET_FOLDERS[top] then return text end
+	return ""
+end
+
+local function compose(a, b)
+	if not b then return a end
+	return function(addon, file, text) return b(addon, file, a(addon, file, text)) end
+end
+
+-- w:addClient with the options a harness client needs. o: light (bool), driver (bool: Net-only driver mode, engine locked),
+-- spot, class, money, saved, addonDirs (another checkout), rewrite (extra source change, runs after the light one),
+-- version, prepare.
+function Swarm.addClient(w, name, o)
+	o = o or {}
+	local rewrite = o.light and compose(Swarm.lightRewrite, o.rewrite) or o.rewrite
+	local opts = { spot = o.spot or (o.driver and "Ratchet" or "Orgrimmar"), class = o.class or (o.driver and "WARLOCK" or "MAGE"),
+		money = o.money or (not o.driver and 100000 or nil), saved = o.saved, addonDirs = o.addonDirs, rewrite = rewrite,
+		lockEngine = o.driver or o.lockEngine, allowMissing = true, version = o.version, prepare = o.prepare, channels = o.channels }
+	local c
+	sharedChunks(function() c = w:addClient(name, opts) end)
+	if o.light then
+		local W = c.W
+		W.UI = W.UI or {}
+		W.UI.IsShown = function() return c.swarmWindow == true end
+	end
+	if o.driver then Swarm.netOnly(c) end
+	return c
+end
+
+-- The window of a light client opens or closes (a full client: its own W.UI.Toggle does this).
+function Swarm.setWindow(c, open)
+	open = open and true or false
+	if (c.swarmWindow or false) == open then return end
+	c.swarmWindow = open
+	local W = c.W
+	if W.FindLog then W.FindLog.Window(open) end
+end
+
+-- A Warlock driven by Net alone, as tests/run.lua's netOnly: the beacon names the place the character stands in, unless
+-- c.swarmDest names another (the scenario engine's place).
+function Swarm.netOnly(c)
+	c.netOnly = true
+	local W, env = c.W, c.env
+	W.SetLocalDriver(function()
+		if W.Char().drive ~= true then return nil end
+		local m = env.C_Map.GetBestMapForUnit("player")
+		local pos = m and env.C_Map.GetPlayerMapPosition(m, "player")
+		local sub = env.GetSubZoneText()
+		return { dest = c.swarmDest or (sub ~= "" and sub) or env.GetZoneText(), mapID = m, x = pos and pos.x, y = pos and pos.y,
+			price = W.Char().price or W.MIN_PRICE, service = W.Char().service or W.Me(), state = "open", team = 1, seats = 4 }
+	end)
+	return c
 end
 
 ---------------------------------------------------------------------------
