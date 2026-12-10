@@ -4102,6 +4102,10 @@ L["Note..."] = "备注..."
 -- L["That's your 25th rider tonight."] = "That's your 25th rider tonight."
 -- L["That's your 50th rider tonight."] = "That's your 50th rider tonight."
 
+-- [14b] TODO: translate
+-- L["Reply"] = "Reply"
+-- L["Whispers them Wuber's reply, once."] = "Whispers them Wuber's reply, once."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " （那里还没有足够的人来点击传送门）。"
 -- L[" (where you stand)"] = " （你所站的位置）"

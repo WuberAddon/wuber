@@ -4102,6 +4102,10 @@ L["Note..."] = "Note..."
 -- L["That's your 25th rider tonight."] = "That's your 25th rider tonight."
 -- L["That's your 50th rider tonight."] = "That's your 50th rider tonight."
 
+-- [14b] TODO: translate
+-- L["Reply"] = "Reply"
+-- L["Whispers them Wuber's reply, once."] = "Whispers them Wuber's reply, once."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (pas encore assez de monde là-bas pour cliquer sur le portail)."
 -- L[" (where you stand)"] = " (là où vous êtes)"
