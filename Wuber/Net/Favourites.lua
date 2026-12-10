@@ -1,7 +1,7 @@
 -- Module: Net.Favourites
 -- Purpose: Favourites, watched destinations, hidden drivers, "your usual", and the FAV_ONLINE /
 --   WATCH_HIT toasts (sets Net.Beacons.noteOnline).
--- API: W.WatchKey, W.IsFav, W.ToggleFav, W.IsWatched, W.ToggleWatch, W.WatchEnded, W.HideDriver,
+-- API: W.WatchKey, W.IsFav, W.ToggleFav, W.IsWatched, W.AnyWatch, W.ToggleWatch, W.WatchEnded, W.HideDriver,
 --   W.ShowAllDrivers, W.Usual, NETK.{TOAST_GAP, FAV_GAP, WATCH_QUIET, WATCH_TTL}
 -- Internals: db
 -- Uses: Net.Base
@@ -302,6 +302,16 @@ end
 function W.IsWatched(dest)
 	local wk = W.WatchKey(dest)
 	return wk ~= "" and checkWatchExpiry(wk, true)
+end
+
+-- Whether the rider has at least one active watch on a place.
+function W.AnyWatch()
+	local d0 = db()
+	if type(d0.watch) ~= "table" then return false end
+	for wk in pairs(d0.watch) do
+		if checkWatchExpiry(wk, true) then return true end
+	end
+	return false
 end
 
 -- Whether a watch on this destination has ended (after riding there or after 24 hours).
