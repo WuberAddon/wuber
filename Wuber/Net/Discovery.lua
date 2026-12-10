@@ -46,8 +46,8 @@ NETK.OPEN_BURST_GAP = 120  -- at most one full-pool opening burst per this many 
 NETK.OPEN_MAX = 40         -- whispered Qs in one opening burst (every known driver)
 NETK.CLOSED_EVERY = 300    -- ... and this often while it is closed (a smaller one)
 NETK.CLOSED_OTHERS = 600   -- ... and this often for non-favourite drivers while closed
-NETK.SILENT_AFTER = 75     -- a rider who heard nobody on the channel this long after its ping runs a whisper round and tries a rejoin
-NETK.REJOIN_GAP = 300      -- channel rejoin is attempted at most once per this many seconds
+NETK.SILENT_AFTER = 75     -- a rider who heard nobody on the channel this long after its ping runs a whisper round, and tries a rejoin only if its own ping did not come back
+NETK.REJOIN_GAP = 300      -- channel rejoin is attempted at most once per this many seconds, and never if our own echo or another player was heard since joining
 NETK.Q_GAP = 45            -- one whispered Q per driver per this (see qGap)
 NETK.Q_CAP = 16            -- whispered Qs in any 60 s
 NETK.OFFLINE_FOR = 300     -- "No player named": no Q to them for 5 min
@@ -914,21 +914,19 @@ local function health(t)
 	W.net.unconfirmed = u
 end
 
--- Leaves the channel and joins it again, once a session (and at most once per REJOIN_GAP),
--- when a peer tells us by whisper they hear others while we hear only our own echoes for 5 min,
--- or when a rider hears nobody on the channel for SILENT_AFTER seconds after its own ping.
+-- Leaves and joins the channel again once a session (and at most once per REJOIN_GAP),
+-- only when a rider's own channel question did not come back and nobody else was heard on the channel;
+-- a client that has heard its own message or anyone else since it joined never leaves.
 local function maybeRejoin(t)
 	if W.net.rejoined or not W.OnNetwork() then return end
 	local since = fb.joinedAt
 	if not since then return end
 	if fb.rejoinAt and t - fb.rejoinAt < NETK.REJOIN_GAP then return end
 	if fb.chanOthersAt and t - fb.chanOthersAt < 300 then return end
-	local peerSaid = t - since >= 300 and fb.echoAt and fb.echoAt >= since and fb.peerOnChanAt and t - fb.peerOnChanAt < 120
+	if (fb.echoAt and fb.echoAt >= since) or (fb.chanOthersAt and fb.chanOthersAt >= since) then return end
 	local isRider = not (W.DriverBeacon and W.DriverBeacon())
 	local pingAt = fb.pingAt
-	local silentPing = isRider and pingAt and pingAt >= since and t - pingAt >= NETK.SILENT_AFTER
-		and not (fb.chanOthersAt and fb.chanOthersAt >= since)
-	if not (peerSaid or silentPing) then return end
+	if not (isRider and pingAt and pingAt >= since and t - pingAt >= NETK.SILENT_AFTER) then return end
 	if W.InCombat() or type(LeaveChannelByName) ~= "function" then return end
 	W.net.rejoined = true
 	fb.rejoinAt = t

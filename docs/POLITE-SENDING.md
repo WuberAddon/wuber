@@ -11,8 +11,8 @@ Every limit on what Wuber sends to other players, in plain sentences, each with 
 | A round runs at most this often (seconds) while the Wuber window is open. | `NETK.OPEN_EVERY` | 60 | `Wuber/Net/Discovery.lua` |
 | ... and this often (seconds) while it is closed (favourites every 300 s, other drivers every 600 s, all every 300 s while a place is watched). | `NETK.CLOSED_EVERY` | 300 | `Wuber/Net/Discovery.lua` |
 | While the window is closed, non-favourite drivers wait this many seconds between whispered Qs (unless a place is watched). | `NETK.CLOSED_OTHERS` | 600 | `Wuber/Net/Discovery.lua` |
-| After a channel ping with no other player heard on the channel, a rider runs one whisper round and tries a rejoin after this many seconds. | `NETK.SILENT_AFTER` | 75 | `Wuber/Net/Discovery.lua` |
-| A channel rejoin is attempted at most once per this many seconds (and at most once a session). | `NETK.REJOIN_GAP` | 300 | `Wuber/Net/Discovery.lua` |
+| After a channel ping with no other player heard on the channel, a rider runs one whisper round after this many seconds. It tries a rejoin only if its own ping did not come back on the channel either. | `NETK.SILENT_AFTER` | 75 | `Wuber/Net/Discovery.lua` |
+| A channel rejoin is attempted at most once a session and at most once per this many seconds, and never by a client that has heard its own message or another player on the channel since it joined. | `NETK.REJOIN_GAP` | 300 | `Wuber/Net/Discovery.lua` |
 | At most one whispered Q to the same driver per this many seconds. | `NETK.Q_GAP` | 45 | `Wuber/Net/Discovery.lua` |
 | At most this many whispered Qs in any 60 seconds, except the one opening round of at most 40, at most once per 120 s. | `NETK.Q_CAP` | 16 | `Wuber/Net/Discovery.lua` |
 | Opening the Wuber window asks at most this many known drivers at once. | `NETK.OPEN_MAX` | 40 | `Wuber/Net/Discovery.lua` |
