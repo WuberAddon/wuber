@@ -65,10 +65,10 @@ end
 
 local function listed(r, name) return r.W.drivers[r.W.Key(name)] end
 
--- a driver (a bot) tells the rider her D by whisper
+-- a driver (a bot) tells the rider her D by whisper: a full, current one (version, realm, map and place on it)
 local function dFrom(w, r, name, price, state, dest, ver)
 	if not w:player(name) then w:addBot(name, { spot = SPOT }) end
-	w:inject(name, "D~1~" .. (dest or SPOT) .. "~~~~" .. (price or 6000) .. "~~" .. (state or "open") .. "~1~0~~" .. (ver or r.W.VERSION), "WHISPER", r)
+	w:inject(name, "D~1~" .. (dest or SPOT) .. "~1413~500~500~" .. (price or 6000) .. "~~" .. (state or "open") .. "~1~0~~" .. (ver or r.W.VERSION) .. "~~~~Stormrage", "WHISPER", r)
 end
 
 -- an M from a bot to the rider: what is "f", "c", "s"; rows { name, state, price, age, mark }
@@ -149,7 +149,7 @@ test("rings list rider: a told row has the fields of a first-hand row, and every
 	local w, r = handHome(11, LH)
 	dFrom(w, r, LH)
 	w:advance(1)
-	dFrom(w, r, "Ann Firsthand", 6500, "open", SPOT, "")
+	dFrom(w, r, "Ann Firsthand", 6500, "open", SPOT)
 	mFrom(w, r, LH, "f", { row("Bea Told", 6000), row("Cy Told", 7000, "b"), row("Di Told", 8000, "p") })
 	w:advance(3)
 	local told, first = listed(r, "Bea Told"), listed(r, "Ann Firsthand")
@@ -157,9 +157,15 @@ test("rings list rider: a told row has the fields of a first-hand row, and every
 	ok(told.told == true and told.toldBy == r.W.Key(LH) and told.toldAt and told.toldAge == 5, "the internal marks")
 	ok(not first.told, "a first-hand row has none")
 	local internal = { told = true, toldBy = true, toldAt = true, toldAge = true, whisperAt = true, via = true }
+	local lacks = {}
 	for k, v in pairs(first) do
-		if not internal[k] then ok(told[k] ~= nil, "the told row has the field " .. k) eq(type(told[k]), type(v), "and of the same type: " .. k) end
+		if not internal[k] then
+			if told[k] == nil then lacks[#lacks + 1] = k else eq(type(told[k]), type(v), "and of the same type: " .. k) end
+		end
 	end
+	table.sort(lacks)
+	-- what a told row truly lacks (a map pin, a flight, a version, a realm): nothing else
+	eq(table.concat(lacks, ","), "mapID,realm,ver,x,y", "the fields a told row lacks next to a full, current driver")
 	for k in pairs(told) do
 		if not internal[k] then ok(first[k] ~= nil, "no field only a told row has: " .. k) end
 	end
@@ -170,7 +176,7 @@ test("rings list rider: a told row has the fields of a first-hand row, and every
 	local c = listRider(w2, {})
 	T.settle(w2)
 	for _, e in ipairs({ { LH, 6000 }, { "Ann Firsthand", 6500 }, { "Bea Told", 6000 }, { "Cy Told", 7000, "busy" }, { "Di Told", 8000, "paused" } }) do
-		dFrom(w2, c, e[1], e[2], e[3], SPOT, "")
+		dFrom(w2, c, e[1], e[2], e[3], SPOT)
 	end
 	w2:advance(2)
 	local function names(rider, order)
@@ -579,7 +585,7 @@ test("rings list rider: nothing new on screen: the window with told rows shows n
 		return set
 	end
 	local w, r = handHome(41, LH)
-	dFrom(w, r, LH, 6000, "open", SPOT, "")
+	dFrom(w, r, LH, 6000, "open", SPOT)
 	mFrom(w, r, LH, "f", { row("Bea Told", 6100), row("Cy Told", 7000, "b"), row("Di Told", 8000, "p") })
 	w:advance(3)
 	ok(listed(r, "Bea Told") and listed(r, "Bea Told").told, "the rows are told")
@@ -588,7 +594,7 @@ test("rings list rider: nothing new on screen: the window with told rows shows n
 	T.settle(w2)
 	c.W.UI.Toggle(true)
 	for _, e in ipairs({ { LH, 6000 }, { "Bea Told", 6100 }, { "Cy Told", 7000, "busy" }, { "Di Told", 8000, "paused" } }) do
-		dFrom(w2, c, e[1], e[2], e[3], SPOT, "")
+		dFrom(w2, c, e[1], e[2], e[3], SPOT)
 	end
 	w2:advance(3)
 	local told, first = texts(r), texts(c)
@@ -598,4 +604,243 @@ test("rings list rider: nothing new on screen: the window with told rows shows n
 	for s in pairs(told) do ok(first[s], "the told screen shows a string the first-hand screen lacks: " .. s) end
 	for s in pairs(first) do ok(told[s], "the first-hand screen shows a string the told screen lacks: " .. s) end
 	T.clean(w) T.clean(w2)
+end)
+
+---------------------------------------------------------------------------
+-- Review round: a told row is for the rider's own list and nothing else
+---------------------------------------------------------------------------
+
+local function sentTexts(w, from)
+	local out = {}
+	for _, e in ipairs(w.addonLog) do
+		if e.from == from and e.prefix == "WUBER" then out[#out + 1] = { kind = tostring(e.text):match("^([^~]*)"), text = tostring(e.text), to = e.target, chat = e.chatType } end
+	end
+	return out
+end
+
+test("rings list rider: a told row is tracked or dead: hide the driver, the home dies, unhide: the row is gone, not a day later", function()
+	local w, r = handHome(51, LH)
+	local Mod = r.W.Mod("Net.RingRider")
+	dFrom(w, r, LH)
+	mFrom(w, r, LH, "f", { row("Bea Told", 6000) })
+	w:advance(2)
+	ok(listed(r, "Bea Told"), "told")
+	r.W.HideDriver(r.W.Key("Bea Told"), true)
+	w:advance(2)
+	for _ = 1, 230 do w:advance(1) end -- the home never answers again: failure, loss, the 150 s keep time
+	r.W.HideDriver(r.W.Key("Bea Told"), false)
+	w:advance(2)
+	eq(listed(r, "Bea Told"), nil, "unhidden: no told row comes back")
+	eq(r.W.hiddenDrivers[r.W.Key("Bea Told")], nil, "and none is kept aside")
+	eq(Mod.ttl({ told = true, key = "nobody tracked" }), 0, "a told row nobody tracks has no time to live")
+	eq(Mod.ttl({ key = "a first-hand row" }), nil, "a first-hand row is not this module's business")
+	T.clean(w)
+end)
+
+test("rings list rider: a rider who opens as a driver drops every told row at once, sends none of them in an M or a K and whispers none of them", function()
+	local w = T.newWorld({ seed = 52 })
+	local c = lhDriver(w, "Opn Driver")
+	c.W.db.seenDrivers[c.W.Key(LH)] = { name = LH, addr = LH, at = c.env.time() - 10, place = SPOT }
+	w:addBot(LH, { spot = SPOT })
+	T.settle(w)
+	local Mod = c.W.Mod("Net.RingRider")
+	Mod.want(SPOT)
+	c.W.UI.Toggle(true)
+	w:advance(4)
+	dFrom(w, c, LH)
+	mFrom(w, c, LH, "f", { row("Bea Told", 6000), row("Cy Told", 7000) })
+	w:advance(2)
+	eq(#Mod.told(), 2, "two told rows while she is only a rider")
+	local mark = #w.addonLog
+	T.goOnline(c)
+	w:advance(3)
+	eq(#Mod.told(), 0, "open: no told row")
+	eq(listed(c, "Bea Told"), nil, "not in her driver list") eq(Mod.home(), nil, "no home")
+	local q0 = Mod.stats().lists.questions.l
+	-- a rider asks her for a list and for a second opinion; she is a driver now
+	local asker = "Ask Rider"
+	w:addBot(asker, { spot = SPOT })
+	w:inject(asker, c.W.Encode("Q", "1", "", "", SPOT, "l", ""), "WHISPER", c)
+	w:advance(12)
+	w:inject(asker, c.W.Encode("Q", "1", "", "", SPOT, "s", ""), "WHISPER", c)
+	w:advance(12)
+	w:inject(asker, c.W.Encode("Q", "1", "", "", "Orgrimmar", "l", ""), "WHISPER", c)
+	w:advance(60)
+	for _, m in ipairs(sentTexts(w, c.player.name)) do
+		ok(not m.text:find("Told", 1, true), "a message of hers names a told driver: " .. m.text)
+		ok(not tostring(m.to):find("Told", 1, true), "a whisper to a told driver: " .. tostring(m.to))
+	end
+	eq(Mod.stats().lists.questions.l, q0, "no list question once she is a driver")
+	T.clean(w)
+end)
+
+test("rings list rider: the ring files skip a row marked told, whatever put it there", function()
+	local w = T.newWorld({ seed = 53 })
+	local c = lhDriver(w, "Opn Driver")
+	w:splitChannel(c, "copy")
+	T.settle(w)
+	T.goOnline(c)
+	for i = 1, 3 do T.goOnline(lhDriver(w, dname(i), { netOnly = true })) end
+	w:advance(30)
+	c.W.Mod("Net.RingRider").tick = function() end -- (nothing may clear the row for her: the ring files must not use it)
+	local key = c.W.Key("Bea Told")
+	w:addBot("Bea Told", { spot = SPOT })
+	c.W.drivers[key] = { key = key, name = "Bea Told", addr = "Bea Told", state = "open", price = 6000, dest = SPOT, destWire = SPOT, destOk = true,
+		heard = c.env.time(), ver = c.W.VERSION, proto = c.W.PROTO, via = "WHISPER", told = true, toldBy = "x", toldAt = c.env.time(), toldAge = 5 }
+	c.W.Mod("Net.Beacons").ExpireDrivers = nil
+	w:advance(1)
+	for _, m in ipairs(c.W.Mod("Net.Rings").members()) do ok(m.name ~= "Bea Told", "a told row is a member of her ring") end
+	local asker = "Ask Rider"
+	w:addBot(asker, { spot = SPOT })
+	for _, q in ipairs({ { SPOT, "l" }, { "Orgrimmar", "l" }, { SPOT, "s" } }) do
+		w:inject(asker, c.W.Encode("Q", "1", "", "", q[1], q[2], ""), "WHISPER", c)
+		w:advance(12)
+	end
+	w:advance(60)
+	for _, m in ipairs(sentTexts(w, c.player.name)) do
+		ok(not m.text:find("Bea Told", 1, true), "a message of hers names the told row: " .. m.text)
+		ok(m.to ~= "Bea Told", "a whisper of hers goes to the told row")
+	end
+	T.clean(w)
+end)
+
+test("rings list rider: hearsay gives no toast: a favourite told is silent and her own D gives exactly one; so a watched place", function()
+	local w, r = handHome(54, LH)
+	dFrom(w, r, LH)
+	r.favToasts, r.hits = 0, 0
+	r.W.Listen("FAV_ONLINE", function() r.favToasts = r.favToasts + 1 end)
+	r.W.Listen("WATCH_HIT", function() r.hits = r.hits + 1 end)
+	r.W.ToggleFav(r.W.Key("Bea Told"))
+	mFrom(w, r, LH, "f", { row("Bea Told", 6000) })
+	w:advance(10)
+	ok(listed(r, "Bea Told") and listed(r, "Bea Told").told, "told")
+	eq(r.favToasts, 0, "no favourite toast from hearsay")
+	dFrom(w, r, "Bea Told", 6000)
+	w:advance(10)
+	eq(r.favToasts, 1, "her own D: exactly one")
+	T.clean(w)
+	-- a watched place (the home itself is elsewhere)
+	local w2, r2 = handHome(55, LH)
+	dFrom(w2, r2, LH, 6000, "open", "Orgrimmar")
+	r2.hits = 0
+	r2.W.Listen("WATCH_HIT", function() r2.hits = r2.hits + 1 end)
+	r2.W.ToggleWatch(SPOT)
+	mFrom(w2, r2, LH, "f", { row("Cy Told", 6000) })
+	w2:advance(10)
+	ok(listed(r2, "Cy Told") and listed(r2, "Cy Told").told, "told")
+	eq(r2.hits, 0, "no watch toast from hearsay")
+	dFrom(w2, r2, "Cy Told", 6000)
+	w2:advance(10)
+	eq(r2.hits, 1, "her own D: exactly one")
+	T.clean(w2)
+end)
+
+test("rings list rider: hearsay does not look fresh: heard is the time told minus the age; a bare renewal does not refresh it; a newer row does; via is as for a whisper", function()
+	local w, r = handHome(56, LH)
+	local Mod = r.W.Mod("Net.RingRider")
+	dFrom(w, r, LH)
+	mFrom(w, r, LH, "f", { row("Bea Told", 6000, "o", 600) })
+	w:advance(1)
+	local d = listed(r, "Bea Told")
+	local told = d.toldAt
+	ok(math.abs(d.heard - (told - 600)) <= 1, "heard is told minus 600 s: " .. tostring(d.heard) .. " vs " .. tostring(told - 600))
+	eq(d.via, "WHISPER", "via is what a driver heard by whisper has")
+	local heard0 = d.heard
+	tend(w, r, LH, 75) -- the home answers a renewal with her D and no news of Bea
+	d = listed(r, "Bea Told")
+	ok(d, "still told: the home keeps answering")
+	eq(d.heard, heard0, "a bare renewal does not make her fresher")
+	mFrom(w, r, LH, "c", { row("Bea Told", 6000, "o", 4) })
+	w:advance(1)
+	ok(listed(r, "Bea Told").heard >= w.time - 6, "a newer row for her does")
+	T.clean(w)
+end)
+
+test("rings list rider: the second opinion is asked only of a driver held first-hand at the place; with none she waits for the next renewal and never whispers a told name", function()
+	local w, r = handHome(57, LH)
+	local Mod = r.W.Mod("Net.RingRider")
+	dFrom(w, r, LH)
+	mFrom(w, r, LH, "f", { row("Bea Told", 6000), row("Cy Told", 7000) })
+	w:advance(1)
+	tend(w, r, LH, 50)
+	for _, q in ipairs(qsFrom(w, TESTCHAR)) do ok(q.ask ~= "s", "no second opinion: nobody first-hand to ask") end
+	dFrom(w, r, "Sec Opinion", 6200)
+	local asked
+	for _ = 1, 90 do
+		tend(w, r, LH, 1)
+		for _, q in ipairs(qsFrom(w, TESTCHAR)) do
+			if q.ask == "s" then asked = q.to end
+		end
+		if asked then break end
+	end
+	eq(asked, "Sec Opinion", "at the next renewal, the first-hand driver is asked")
+	for _, q in ipairs(qsFrom(w, TESTCHAR)) do ok(not q.to:find("Told"), "a told name was whispered: " .. q.to) end
+	T.clean(w)
+end)
+
+test("rings list rider: the audit can say rehome: the home is left, another is chosen, the old one is not chosen again meanwhile", function()
+	local w, r = handHome(58, LH)
+	local Mod = r.W.Mod("Net.RingRider")
+	local B, C = "Home Beta", "Home Gamma"
+	for _, n in ipairs({ B, C }) do
+		w:addBot(n, { spot = SPOT })
+		r.W.db.seenDrivers[r.W.Key(n)] = { name = n, addr = n, at = r.env.time() - 5, place = SPOT }
+	end
+	local audits = {}
+	r.W.Mod("Net.RingTrust").audit = function(homeKey, secondKey, added, unknown) audits[#audits + 1] = { homeKey, secondKey } return "rehome" end
+	dFrom(w, r, "Sec Opinion", 6200)
+	-- every driver asked a list question answers with her D and a list
+	local lastAsked, homes, firstHome = {}, {}, nil
+	local seen = 0
+	for _ = 1, 200 do
+		w:advance(1)
+		local qs = qsFrom(w, TESTCHAR)
+		for i = seen + 1, #qs do
+			local q = qs[i]
+			if q.ask == "l" then
+				lastAsked[#lastAsked + 1] = q.to
+				dFrom(w, r, q.to)
+				mFrom(w, r, q.to, "f", { row("Bea Told", 6000) })
+			elseif q.ask == "s" then
+				mFrom(w, r, q.to, "s", {}, SPOT, {})
+			end
+		end
+		seen = #qs
+		local h = Mod.home()
+		if h and h ~= homes[#homes] then homes[#homes + 1] = h end
+	end
+	ok(#audits >= 1, "the audit was asked")
+	ok(#homes >= 2, "after rehome another home was chosen (" .. #homes .. " homes)")
+	eq(Mod.stats().lists.rehomed >= 1, true, "rehomed counted")
+	-- a name listed twice in the order of questions is only allowed if 300 s passed: the run is 200 s
+	local count = {}
+	for _, n in ipairs(lastAsked) do count[n:lower()] = (count[n:lower()] or 0) + 1 end
+	for n, c in pairs(count) do ok(c <= 1 or n == lastAsked[#lastAsked]:lower(), "a driver the audit sent away is asked again inside 300 s: " .. n .. " x" .. c) end
+	T.clean(w)
+end)
+
+test("rings list rider: a told row is not 'a driver is listed': with only told rows in the list a silent round still counts as a failure", function()
+	local w, r = handHome(59, LH)
+	local Mod = r.W.Mod("Net.RingRider")
+	dFrom(w, r, LH)
+	mFrom(w, r, LH, "f", { row("Bea Told", 6000) })
+	w:advance(2)
+	-- her own row goes (the driver was removed from the list); the told row stays
+	r.W.drivers[r.W.Key(LH)] = nil
+	w:advance(2)
+	local d = listed(r, "Bea Told")
+	ok(d and d.told, "only a told row is left")
+	eq(listed(r, LH), nil, "no first-hand row")
+	r.W.UI.Toggle(false) -- (a closed window: no home, the rounds ask as in section A)
+	w:advance(3)
+	Mod.reset()
+	local fb = r.W.Mod("Net.Base").fb
+	for k in pairs(fb.qSent) do fb.qSent[k] = nil end
+	for k in pairs(fb.qAt) do fb.qAt[k] = nil end
+	local went = r.W.WhisperRound("full", false)
+	w:advance(20)
+	ok(went > 0, "a round went (" .. tostring(went) .. ")")
+	ok(listed(r, "Bea Told"), "the told row is still listed")
+	eq(Mod.stats().fails, 1, "the silent round is a failure although a told row is listed")
+	T.clean(w)
 end)

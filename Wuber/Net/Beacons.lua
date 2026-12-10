@@ -113,7 +113,7 @@ local function heardBeacon(addr, name, key, f, proto, via, viaComm)
 		return
 	end
 	local old = W.drivers[key] or W.hiddenDrivers[key]
-	if W.RINGS_ON and old and old.told then W.Mod("Net.RingRider").firstHand(old) end -- rings
+	if W.RINGS_ON and old and old.told then old = W.Mod("Net.RingRider").firstHand(old) end -- rings
 	local was = old and { state = old.state, dest = old.dest, listed = W.drivers[key] ~= nil }
 	if via == "WHISPER" and not (was and was.listed) then
 		-- asked by whisper only every few minutes (window closed): a driver who dropped off

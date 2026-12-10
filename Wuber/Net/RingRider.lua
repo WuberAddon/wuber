@@ -170,7 +170,10 @@ end
 local function judge(cur)
 	local fb = base().fb
 	S.rounds = S.rounds + 1
-	local answered = next(W.drivers) ~= nil
+	local answered = false
+	for _, d in pairs(W.drivers) do
+		if not d.told then answered = true break end -- (a driver is listed: first-hand rows only; hearsay is no answer)
+	end
 	for _, key in ipairs(cur.asked) do
 		local a = fb.answeredAt[key]
 		if a and a >= cur.at then answered = true end
@@ -265,7 +268,7 @@ local L = {
 	old = {}, oldAsked = {}, oldScan = 0, -- older-version drivers seen this session, and when a round last asked them
 	changed = false,
 	st = { l = 0, s = 0, failures = 0, rehomed = 0, homes = 0, ignored = 0, refused = 0, replaced = 0, toldTotal = 0,
-		lists = { f = 0, c = 0, s = 0 }, dropped = { g = 0, sole = 0, keep = 0, hidden = 0 }, errors = 0 },
+		lists = { f = 0, c = 0, s = 0 }, dropped = { g = 0, sole = 0, keep = 0, hidden = 0, open = 0 }, errors = 0 },
 	lastError = nil,
 }
 
@@ -293,8 +296,13 @@ local function capable(d)
 	return type(d) == "table" and not d.told and d.ver ~= nil and W.VerAtLeast(d.ver, minVer())
 end
 
+-- Is this client an open driver (a beacon of its own)? Then hearsay has no place here.
+local function amOpen()
+	return W.BeaconFor ~= nil and W.BeaconFor(nil) ~= nil
+end
+
 local function active()
-	if not Mod.listsOn() or not uiShown() then return false end
+	if not Mod.listsOn() or not uiShown() or amOpen() then return false end
 	if W.RideActive and W.RideActive() then return false end
 	if W.net and W.net.cantSend then return false end
 	return true
@@ -360,8 +368,9 @@ local function buildRow(r, place, from, t)
 	d.badge = W.ValidBadge("")
 	d.creator = W.IsCreator(r.key)
 	d.proto = W.PROTO
-	d.heard = t - r.age
-	d.via = "CHANNEL"
+	d.heard = t - r.age -- (hearsay is as old as the home says it is)
+	d.via = "WHISPER" -- (as a driver heard by whisper is)
+	d.whisperAt = d.heard
 	d.danger = 0
 	d.ruleset = W.RulesetOf(nil) or W.Ruleset()
 	d.told, d.toldBy, d.toldAt, d.toldAge = true, from, t, r.age
@@ -406,7 +415,8 @@ local function applyRow(row, from, place, t, me)
 	if d and d.told then
 		local meta = L.told[key]
 		if not meta then return false end
-		d.state, d.price, d.heard = STATE[row.state], row.price, t - row.age
+		d.state, d.price = STATE[row.state], row.price
+		if t - row.age > (d.heard or 0) then d.heard, d.whisperAt = t - row.age, t - row.age end -- only a newer word makes her fresher
 		meta.vouchers[from] = t
 		meta.soleSince = nil
 		L.changed = true
@@ -419,9 +429,7 @@ local function applyRow(row, from, place, t, me)
 	L.told[key] = { vouchers = { [from] = t } }
 	L.st.toldTotal = L.st.toldTotal + 1
 	L.changed = true
-	local nb = W.Mod("Net.Beacons")
-	if nb and nb.noteOnline then W.Safe("online", nb.noteOnline, nd, nil) end -- as for any driver who appears (favourites, watches)
-	return true
+	return true -- (no "is online" toast from hearsay: her own D gives it)
 end
 
 -- The rows I hold at a place, first-hand first and the freshest first: { key, state, price } for the codes.
@@ -446,19 +454,20 @@ local function codesFor(place, firstHandOnly)
 	return out
 end
 
--- A first-hand D from the driver herself: her row is hers (hook in the beacon handler, after the old row is found).
+-- A first-hand D from the driver herself: her row is hers. The hook in the beacon handler takes what this returns as the old
+-- row: nil, so the handler builds a new row and treats her as a driver who appears (the favourite and watch toasts she has
+-- not given yet come now).
 function Mod.firstHand(d)
-	if type(d) ~= "table" then return end
-	if L.told[d.key] then
+	if type(d) == "table" and L.told[d.key] then
 		L.told[d.key] = nil
 		L.st.replaced = L.st.replaced + 1
 	end
-	d.told, d.toldBy, d.toldAt, d.toldAge = nil, nil, nil, nil
+	return nil
 end
 
 -- The time-to-live of a told row: today's clock does not drop it (the rules below do); nil for anybody else.
 function Mod.ttl(d)
-	if type(d) == "table" and d.told then return K.TOLD_TTL end
+	if type(d) == "table" and d.told then return L.told[d.key] and K.TOLD_TTL or 0 end -- (a told row nobody tracks is dead)
 	return nil
 end
 
@@ -484,6 +493,13 @@ end
 -- Every second: told rows that nobody vouches for any more, a row that only the home vouches for and the second opinion did
 -- not know, a row that was replaced, expired or hidden.
 local function expireTold(t)
+	-- a told row nobody tracks is dead, wherever it sits (hidden and unhidden, an entry forgotten)
+	for key, d in pairs(W.drivers) do
+		if d.told and not L.told[key] then W.drivers[key] = nil L.changed = true end
+	end
+	for key, d in pairs(W.hiddenDrivers or {}) do
+		if d.told then W.hiddenDrivers[key] = nil L.told[key] = nil end -- hidden: hearsay is not kept aside
+	end
 	for key, meta in pairs(L.told) do
 		local d = W.drivers[key]
 		if not d or not d.told then
@@ -621,9 +637,7 @@ end
 local function refreshVouched(key, t)
 	for rk, meta in pairs(L.told) do
 		if meta.vouchers[key] then
-			meta.vouchers[key] = t
-			local d = W.drivers[rk]
-			if d and d.told then d.heard = t end
+			meta.vouchers[key] = t -- (her word on the rows is renewed; the rows' own age is not)
 		end
 	end
 end
@@ -674,13 +688,10 @@ local function secondOpinion(h, t)
 		end
 	end
 	if #pool == 0 then
-		for key, meta in pairs(L.told) do
-			local d = W.drivers[key]
-			if d and d.told and key ~= h.key and usable(key, t) then pool[#pool + 1] = { key = key, name = d.name, addr = d.addr or d.name } end
-		end
-		table.sort(pool, function(a, b) return a.key < b.key end)
+		-- nobody held first-hand at the place: no second opinion yet (a told name is never whispered here); the next renewal tries again
+		h.secondAt = t + spread(K.RENEW, K.RENEW_SPREAD)
+		return
 	end
-	if #pool == 0 then return end
 	local e = pool[math.random(1, #pool)]
 	local rec = { key = e.key }
 	if ask(e, "s", h.place, codesFor(h.place, false), rec) then
@@ -697,8 +708,23 @@ local function scanOld(t)
 	end
 end
 
+-- Hearsay is for the rider's own list and nothing else: an open driver keeps none.
+local function dropAllTold()
+	for key in pairs(L.told) do dropTold(key, "open") end
+	for key, d in pairs(W.drivers) do
+		if d.told then W.drivers[key] = nil L.changed = true end
+	end
+	for key, d in pairs(W.hiddenDrivers or {}) do
+		if d.told then W.hiddenDrivers[key] = nil end
+	end
+end
+
 local function step()
 	local t = now()
+	if amOpen() then
+		if next(L.told) ~= nil then dropAllTold() end
+		L.lost = {}
+	end
 	local on = active()
 	local place = on and wantedPlace() or nil
 	local h = L.home
@@ -738,7 +764,7 @@ end
 ---------------------------------------------------------------------------
 
 function Mod.heardM(addr, name, key, m)
-	if not Mod.listsOn() or type(m) ~= "table" then L.st.ignored = L.st.ignored + 1 return end
+	if not Mod.listsOn() or amOpen() or type(m) ~= "table" then L.st.ignored = L.st.ignored + 1 return end
 	local ok, err = pcall(function()
 		local t, a, h = now(), L.asked[key], L.home
 		local good = false
@@ -824,7 +850,7 @@ function Mod.listStats()
 	local s = L.st
 	return { questions = { l = s.l, s = s.s }, failures = s.failures, fails = L.fails, nextAt = L.nextAt,
 		backingOff = L.nextAt > now(), homes = s.homes, rehomed = s.rehomed, told = toldCount(), toldTotal = s.toldTotal,
-		dropped = { g = s.dropped.g, sole = s.dropped.sole, keep = s.dropped.keep, hidden = s.dropped.hidden },
+		dropped = { g = s.dropped.g, sole = s.dropped.sole, keep = s.dropped.keep, hidden = s.dropped.hidden, open = s.dropped.open },
 		lists = { f = s.lists.f, c = s.lists.c, s = s.lists.s }, ignored = s.ignored, refused = s.refused,
 		replaced = s.replaced, errors = s.errors, home = Mod.home() }
 end

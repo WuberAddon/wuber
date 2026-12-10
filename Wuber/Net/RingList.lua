@@ -370,7 +370,7 @@ end
 local function heldRows(p, except, withProv)
 	local t, me, out = now(), myKey(), {}
 	for key, d in pairs(W.drivers) do
-		if key ~= me and key ~= except and d.heard and not hidden(key) and (p == "" or W.SamePlace(d.dest, p)) then
+		if key ~= me and key ~= except and d.heard and not d.told and not hidden(key) and (p == "" or W.SamePlace(d.dest, p)) then -- (a told row is hearsay: never passed on)
 			out[#out + 1] = { name = d.name, key = key, state = d.state, price = d.price, age = ageOf(t, d.heard), mark = 1 }
 		end
 	end
@@ -784,7 +784,8 @@ local function step()
 	if S.nProv > 0 then
 		local fb = B().fb
 		for key, p in pairs(S.prov) do
-			if W.drivers[key] or (W.hiddenDrivers and W.hiddenDrivers[key]) then
+			local held = W.drivers[key] or (W.hiddenDrivers and W.hiddenDrivers[key])
+			if held and not held.told then
 				dropProv(key)
 				trustCall("checked", p.from, key, true)
 			else
