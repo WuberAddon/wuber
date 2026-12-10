@@ -1182,7 +1182,7 @@ local function drawQueue(v, y, t)
 		v.rows[i] = row
 	end
 	local segs, seg = {}, nil
-	for i = 1, math.max(MAX_ROWS, #v.rows) do
+	for i = 1, #v.rows do
 		local r = v.rows[i]
 		if i <= n then
 			D.FlatRow(r) -- (look 2.6) the card below is the rows' fill

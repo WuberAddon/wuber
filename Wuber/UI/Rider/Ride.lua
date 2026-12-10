@@ -767,34 +767,38 @@ local function buildFound(body)
 	T.Tip(s.tipKeys[2], W.L["10% tip"], W.L["Add 10% for your Warlock, rounded up to whole silver. Wuber remembers your choice."])
 	T.Tip(s.tipKeys[3], W.L["20% tip"], W.L["Add 20% for your Warlock, rounded up to whole silver. Wuber remembers your choice."])
 	T.Tip(s.tipKeys[4], W.L["Custom tip"], W.L["Pick any tip from 0 to 100%, rounded up to whole silver. Wuber remembers your choice."])
-	-- Custom: every stop, 0 to 100%
+	-- Custom: every stop, 0 to 100% (buttons built lazily the first time Custom is opened)
 	local pick = CreateFrame("Frame", nil, pc)
 	pick:SetPoint("TOPLEFT", pc, "TOPLEFT", 10, -130)
 	pick:SetPoint("TOPRIGHT", pc, "TOPRIGHT", -10, -130)
 	pick:SetHeight(84)
 	pick:SetFrameLevel((N(pc:GetFrameLevel()) or 0) + 6)
 	pick:EnableMouse(true)
-	pick.bg = T.Rounded(pick, "hover", 14, "BACKGROUND", 0)
 	pick.keys = {}
-	local PW = (INNER - 20 - 12 - 4 * 6) / 5
-	for i, pct in ipairs(UI.TIP_STOPS) do
-		local b = tipKey(pick, PW, 34)
-		local col, rowN = (i - 1) % 5, math.floor((i - 1) / 5)
-		b:SetPoint("TOPLEFT", pick, "TOPLEFT", 6 + col * (PW + 6), -6 - rowN * 38)
-		b.pct = pct
-		if pct == 0 then
-			T.Tip(b, W.L["No tip"], W.L["Leave no tip. Wuber remembers your choice."])
-		else
-			T.Tip(b, W.Lf("%d%% tip", pct), W.Lf("Add %d%% for your Warlock, rounded up to whole silver. Wuber remembers your choice.", pct))
-		end -- (AU24-33)
-		safeScript(b, "OnClick", function(self)
-			s.picking = false
-			UI.SetTipPct(self.pct)
-		end)
-		pick.keys[i] = b
-	end
 	pick:Hide()
 	s.pick = pick
+	local function ensurePick()
+		if pick.built then return end
+		pick.built = true
+		pick.bg = T.Rounded(pick, "hover", 14, "BACKGROUND", 0)
+		local PW = (INNER - 20 - 12 - 4 * 6) / 5
+		for i, pct in ipairs(UI.TIP_STOPS) do
+			local b = tipKey(pick, PW, 34)
+			local col, rowN = (i - 1) % 5, math.floor((i - 1) / 5)
+			b:SetPoint("TOPLEFT", pick, "TOPLEFT", 6 + col * (PW + 6), -6 - rowN * 38)
+			b.pct = pct
+			if pct == 0 then
+				T.Tip(b, W.L["No tip"], W.L["Leave no tip. Wuber remembers your choice."])
+			else
+				T.Tip(b, W.Lf("%d%% tip", pct), W.Lf("Add %d%% for your Warlock, rounded up to whole silver. Wuber remembers your choice.", pct))
+			end -- (AU24-33)
+			safeScript(b, "OnClick", function(self)
+				s.picking = false
+				UI.SetTipPct(self.pct)
+			end)
+			pick.keys[i] = b
+		end
+	end
 
 	function s.tipTick(rv)
 		local want = rv and (rv.state == "arrived" or rv.state == "paying") and (rv.price or 0) > 0
@@ -827,13 +831,17 @@ local function buildFound(body)
 			end
 			setShown(b, show)
 		end
-		for _, b in ipairs(s.pick.keys) do
-			b:Paint(b.pct == 0 and W.L["None"] or (b.pct .. "%"), nil, b.pct == pct)
+		local showPick = want and showCustom and s.picking
+		if showPick then
+			ensurePick()
+			for _, b in ipairs(s.pick.keys) do
+				b:Paint(b.pct == 0 and W.L["None"] or (b.pct .. "%"), nil, b.pct == pct)
+			end
+			s.pick:ClearAllPoints()
+			s.pick:SetPoint("TOPLEFT", pc, "TOPLEFT", 10, -(s.payRows.tipY - s.payRows.pickUp))
+			s.pick:SetPoint("TOPRIGHT", pc, "TOPRIGHT", -10, -(s.payRows.tipY - s.payRows.pickUp))
 		end
-		s.pick:ClearAllPoints()
-		s.pick:SetPoint("TOPLEFT", pc, "TOPLEFT", 10, -(s.payRows.tipY - s.payRows.pickUp))
-		s.pick:SetPoint("TOPRIGHT", pc, "TOPRIGHT", -10, -(s.payRows.tipY - s.payRows.pickUp))
-		setShown(s.pick, want and showCustom and s.picking)
+		setShown(s.pick, showPick)
 		return want
 	end
 

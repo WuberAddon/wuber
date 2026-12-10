@@ -288,10 +288,10 @@ end
 
 local SEEN_BAR_W, SEEN_BAR_GAP, SEEN_STRIP_H = 10, 2, 10
 
--- Builds the "Seen earlier today" block and 24-hour strip for the empty Ride screen.
-function Mod.BuildSeenBlock(parent, onToggle, tipFn)
-	local sb = CreateFrame("Frame", nil, parent)
-	sb:SetSize(INNER, 60)
+local function populateSeenBlock(sb)
+	if sb.built then return end
+	sb.built = true
+	local onToggle, tipFn = sb._onToggle, sb._tipFn
 	sb.bg = T.Rounded(sb, "card", 12, "BACKGROUND", 0)
 	sb.bg:SetColor("card", 0.55)
 	sb.edge = T.Rounded(sb, "line", 13, "BACKGROUND", -1, 1)
@@ -343,13 +343,27 @@ function Mod.BuildSeenBlock(parent, onToggle, tipFn)
 		strip.bars[h] = bar
 	end
 	sb.strip = strip
+end
+
+-- Builds the "Seen earlier today" block container; rows and 24-hour strip are populated lazily on first show.
+function Mod.BuildSeenBlock(parent, onToggle, tipFn)
+	local sb = CreateFrame("Frame", nil, parent)
+	sb:SetSize(INNER, 60)
+	sb.rows = {}
+	sb._onToggle = onToggle
+	sb._tipFn = tipFn
 	sb:Hide()
 	return sb
 end
 
 -- Populates and lays out the "Seen earlier today" block; returns its height (0: hidden).
 function Mod.LayoutSeenBlock(sb, seen, isWatchingFn)
-	local count = type(seen) == "table" and math.min(#seen, #sb.rows) or 0
+	if type(seen) ~= "table" or #seen == 0 then
+		sb:Hide()
+		return 0
+	end
+	if not sb.built then populateSeenBlock(sb) end
+	local count = math.min(#seen, #sb.rows)
 	if count == 0 then
 		sb:Hide()
 		return 0

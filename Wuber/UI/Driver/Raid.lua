@@ -389,8 +389,14 @@ local function drawRaid(v, y, t)
 	R.qCount:SetText(#q == 0 and "" or (W.Plural(#q, "%d waiting", "%d waiting")))
 	y = y + 24
 	local n = math.min(#q, MAX_ROWS)
+	for i = #v.rows + 1, n do
+		local okMake, row = pcall(D.Row, c, SLOT_W)
+		if not okMake or not row then n = i - 1 break end
+		row:SetHeight(QROW_H)
+		v.rows[i] = row
+	end
 	local cueRows = {}
-	for i = 1, math.max(MAX_ROWS, #v.rows) do
+	for i = 1, #v.rows do
 		local r = v.rows[i]
 		if i <= n then
 			D.FlatRow(r, false) -- (look 2.6) the console's queue drew it in its card; here it is its own card
