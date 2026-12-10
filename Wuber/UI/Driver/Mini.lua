@@ -436,23 +436,35 @@ end
 
 function D.PlaceReplyChip(v, c, y, pad, slotW)
 	if not v.replyChip then v.replyChip = D.ReplyChip(c) end
-	local chipW = 0
+	local availW = (N(c:GetWidth()) or (slotW + 2 * pad)) - 2 * pad
+	local headText = Try(v.qhead, "GetText") or ""
+	local headW = math.ceil(math.max(N(Try(v.qhead, "GetStringWidth")) or 40, N(T.FitWidth(v.qhead, headText)) or 0))
+	local countText = Try(v.qcount, "GetText") or ""
+	local countNeed = countText ~= "" and math.ceil(math.max(N(Try(v.qcount, "GetStringWidth")) or 0, N(T.FitWidth(v.qcount, countText)) or 0)) or 0
+	local chipW, extraY, sameRow = 0, 0, false
 	if v.replyChip then
 		local chipOn = v.replyChip:Paint()
 		if chipOn then
+			local rawW = math.ceil(N(v.replyChip:GetWidth()) or 0)
+			local needW = 4 + headW + (countNeed > 0 and (8 + countNeed) or 0) + 8 + rawW
 			v.replyChip:ClearAllPoints()
-			v.replyChip:SetPoint("TOPRIGHT", c, "TOPRIGHT", -pad, -y)
-			chipW = (N(v.replyChip:GetWidth()) or 0) + 8
+			if needW <= availW then
+				v.replyChip:SetPoint("TOPRIGHT", c, "TOPRIGHT", -pad, -y)
+				chipW = rawW + 8
+				sameRow = true
+			else
+				v.replyChip:SetPoint("TOPLEFT", c, "TOPLEFT", pad + 4, -(y + 22))
+				extraY = math.ceil(N(v.replyChip:GetHeight()) or 20) + 6
+			end
 		end
 		v.replyChip:SetShown(chipOn == true)
 	end
-	local headW = N(Try(v.qhead, "GetStringWidth")) or 40
-	local countRoom = math.max(20, (N(c:GetWidth()) or (slotW + 2 * pad)) - 2 * pad - headW - 6 - (chipW > 0 and (chipW - 4) or 0))
+	local countRoom = math.max(20, availW - 4 - headW - (sameRow and 6 or 8) - chipW)
 	v.qcount:ClearAllPoints()
-	v.qcount:SetPoint("LEFT", v.qhead, "RIGHT", chipW > 0 and 6 or 8, 0)
+	v.qcount:SetPoint("LEFT", v.qhead, "RIGHT", sameRow and 6 or 8, 0)
 	v.qcount:SetWidth(math.min(200, countRoom))
 	v.qcount.wuberRoom = math.min(200, countRoom)
-	return countRoom
+	return countRoom, extraY
 end
 
 -- placed under the floating button, at its scale (by coordinates, never anchored to it);

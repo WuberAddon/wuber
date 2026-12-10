@@ -310,3 +310,38 @@ test("10a empty ride: SeenToday and minimap hover ignore drivers from another ru
 	r:moveMouse(0, 0)
 	T.clean(w)
 end)
+
+test("12t empty ride: Watch again button fits without truncation in all nine locales", function()
+	local locales = { "deDE", "frFR", "esES", "esMX", "ptBR", "ruRU", "koKR", "zhCN", "zhTW" }
+	for _, loc in ipairs(locales) do
+		local w = T.newWorld()
+		local r = T.rider(w, TESTCHAR, {
+			screenW = 1365, screenH = 768, locale = loc, languageOn = true,
+			saved = { Wuber = { coach = false, advanced = true } },
+		})
+		w:advance(15)
+		r.W.SetAdvanced(true)
+		beacon(w, "Org One", { dest = "Orgrimmar", price = 5000 })
+		w:advance(200)
+		local clockNow = r.env.time()
+		r.env.time = function() return clockNow end
+		r.W.ToggleWatch("Orgrimmar")
+		clockNow = clockNow + 86401
+		r.W.db.seenDrivers["org one"].at = clockNow - 600
+		showHome(w, r)
+		local sb = r.W.UI.state.screens.home.empty.seenBlock
+		ok(sb and H.visible(sb), loc .. ": seenBlock visible")
+		local row = sb.rows[1]
+		local bell = row and row.bell
+		ok(bell and bell.label and bell.label:IsShown(), loc .. ": Watch again label shown")
+		local word = r.W.L["Watch again"]
+		ok(type(word) == "string" and word ~= "" and word ~= "Watch again", loc .. ": Watch again translated (" .. tostring(word) .. ")")
+		eq(bell.label:GetText(), word, loc .. ": label displays translated Watch again")
+		ok(not bell.label:IsTruncated(), loc .. ": Watch again not truncated (" .. tostring(word) .. ", bellW=" .. tostring(bell:GetWidth()) .. ")")
+		local room = bell:GetWidth() - 30
+		local strW = bell.label:GetStringWidth() or 0
+		ok(room >= strW, loc .. ": bell inner room (" .. tostring(room) .. ") >= text width (" .. tostring(strW) .. ") for " .. tostring(word))
+		ok((row.text:GetWidth() or 0) >= 100, loc .. ": row text keeps >= 100px width")
+		T.clean(w)
+	end
+end)
