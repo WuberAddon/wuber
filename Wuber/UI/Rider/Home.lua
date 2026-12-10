@@ -1427,7 +1427,7 @@ local function buildHome(body)
 				end
 			end
 			local plain = up ~= nil or seenBlockOn
-			local plainTop = s.emptyUnder and 15 or 19
+			local plainTop = seenBlockOn and (s.emptyUnder and 6 or 6) or (s.emptyUnder and 15 or 19)
 			local mapHintOn = s.hintOn == true and bplace == nil and not own
 			local bb = e.bounty
 			bb.place = bplace
@@ -1482,14 +1482,14 @@ local function buildHome(body)
 				e.watch:SetPoint("TOP", e.title, "BOTTOM", 0, -8); e.sub:SetPoint("TOP", e.watch, "BOTTOM", 0, -8); bb:SetPoint("TOP", e.sub, "BOTTOM", 0, -8)
 			elseif seenBlockOn then
 				e.seenBlock:ClearAllPoints()
-				if showSub then e.sub:SetPoint("TOP", e.title, "BOTTOM", 0, -4); e.seenBlock:SetPoint("TOP", e.sub, "BOTTOM", 0, -8)
-				else e.seenBlock:SetPoint("TOP", e.title, "BOTTOM", 0, -8) end
-				e.watch:SetPoint("TOP", e.seenBlock, "BOTTOM", 0, -8); bb:SetPoint("TOPLEFT", e, "TOPLEFT", PAD, -74)
+				if showSub then e.sub:SetPoint("TOP", e.title, "BOTTOM", 0, -4); e.seenBlock:SetPoint("TOP", e.sub, "BOTTOM", 0, -4)
+				else e.seenBlock:SetPoint("TOP", e.title, "BOTTOM", 0, -4) end
+				e.watch:SetPoint("TOP", e.seenBlock, "BOTTOM", 0, -4); bb:SetPoint("TOPLEFT", e, "TOPLEFT", PAD, -74)
 			else
 				e.sub:SetPoint("TOP", e.title, "BOTTOM", 0, -4); e.watch:SetPoint("TOP", e.sub, "BOTTOM", 0, (plain and note:IsShown()) and -6 or -14); bb:SetPoint("TOPLEFT", e, "TOPLEFT", PAD, -74)
 			end
 			e.why:ClearAllPoints()
-			e.why:SetPoint("TOP", (ubounty and e.bountyGo) or (wp and e.watch) or (seenBlockOn and e.seenBlock) or e.sub, "BOTTOM", 0, (ubounty and 0) or ((wp or seenBlockOn) and -8) or -14)
+			e.why:SetPoint("TOP", (ubounty and e.bountyGo) or (wp and e.watch) or (seenBlockOn and e.seenBlock) or e.sub, "BOTTOM", 0, (ubounty and 0) or (wp and -8) or (seenBlockOn and -4) or -14)
 			if wp then
 				local on = isWatching(wp)
 				e.watch:SetLabel(on and W.L["We'll tell you when one's online"] or W.L["Tell me"])
@@ -1559,10 +1559,10 @@ local function buildHome(body)
 				end
 				local function need(top, hint)
 					if bplace then return bountyNeed() end
-					local y = top + titleH + (showSub and (4 + subH) or 0) + (seenBlockOn and (8 + seenH) or 0)
-					if ubounty then y = y + (seenBlockOn and 8 or 14) + 36 + 2 + 36
-					elseif wp then y = y + (seenBlockOn and 8 or ((plain and note:IsShown()) and 6 or 14)) + 36 + 8
-					else y = y + (seenBlockOn and 8 or 14) end
+					local y = top + titleH + (showSub and (4 + subH) or 0) + (seenBlockOn and (4 + seenH) or 0)
+					if ubounty then y = y + (seenBlockOn and 4 or 14) + 36 + 2 + 36
+					elseif wp then y = y + (seenBlockOn and 4 or ((plain and note:IsShown()) and 6 or 14)) + 36 + 8
+					else y = y + (seenBlockOn and 4 or 14) end
 					return y + 24 + (hint and (4 + mhH) or 0)
 				end
 				local room = avail - (T.MAIN.foot - 8) - T.MAIN.h - 12

@@ -259,6 +259,8 @@ test("probes2 b20 ListBar: recent place chip toggles watch alert immediately eve
 		injectBeacon(w, nm, { dest = "Gadgetzan" })
 	end
 	w:advance(200) -- expire live beacons while keeping 48h sightings
+	-- age sightings past 24h (within 48h) so the 48-hour recent-places chips show instead of Seen earlier today
+	for _, s in pairs(W.db.seenDrivers) do s.at = c.env.time() - 25 * 3600 end
 
 	local s = openRiderHome(ctx)
 	ok(hasText(c, "Seen in the last 48 hours:"), "recent places heading shown")

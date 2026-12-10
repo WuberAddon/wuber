@@ -286,7 +286,7 @@ function Mod.LayoutFoot(s, hidden, shown, y)
 	return h + 6
 end
 
-local SEEN_BAR_W, SEEN_BAR_GAP, SEEN_STRIP_H = 10, 2, 18
+local SEEN_BAR_W, SEEN_BAR_GAP, SEEN_STRIP_H = 10, 2, 10
 
 -- Builds the "Seen earlier today" block and 24-hour strip for the empty Ride screen.
 function Mod.BuildSeenBlock(parent, onToggle, tipFn)
@@ -296,7 +296,7 @@ function Mod.BuildSeenBlock(parent, onToggle, tipFn)
 	sb.bg:SetColor("card", 0.55)
 	sb.edge = T.Rounded(sb, "line", 13, "BACKGROUND", -1, 1)
 	sb.heading = T.Text(sb, "caption", "muted", "LEFT", "bold")
-	sb.heading:SetPoint("TOPLEFT", sb, "TOPLEFT", 12, -10)
+	sb.heading:SetPoint("TOPLEFT", sb, "TOPLEFT", 12, -6)
 	sb.heading:SetWidth(INNER - 24)
 	T.FitOrWrap(sb.heading)
 	sb.heading:SetText(W.L["Seen earlier today"])
@@ -356,7 +356,7 @@ function Mod.LayoutSeenBlock(sb, seen, isWatchingFn)
 	end
 	local call = KitMod.call
 	sb.heading:SetText(W.L["Seen earlier today"])
-	local y = 10 + math.max(T.DrawnSize("caption"), math.ceil(N(sb.heading:GetStringHeight()) or 12)) + 6
+	local y = 6 + math.max(T.DrawnSize("caption"), math.ceil(N(sb.heading:GetStringHeight()) or 12)) + 2
 	local watchAgainWord = W.L["Watch again"]
 	for i = 1, #sb.rows do
 		local row = sb.rows[i]
@@ -373,7 +373,7 @@ function Mod.LayoutSeenBlock(sb, seen, isWatchingFn)
 				bell.label:SetText(watchAgainWord)
 				local lw = math.ceil(math.max(T.MeasureText(watchAgainWord, "caption", "medium") * 1.08, N(T.FitWidth(bell.label, watchAgainWord)) or 0))
 				bellW = math.max(82, math.min(136, lw + 28))
-				bell:SetSize(bellW, 24)
+				bell:SetSize(bellW, 20)
 				bell.fill:SetColor("card")
 				bell.icon:SetPoint("LEFT", bell, "LEFT", 7, 0)
 				bell.icon:SetVertexColor(T.RGB("glow"))
@@ -384,13 +384,13 @@ function Mod.LayoutSeenBlock(sb, seen, isWatchingFn)
 				bell.label:SetPoint("RIGHT", bell, "RIGHT", -6, 0)
 				bell.label:Show()
 			elseif watching then
-				bell:SetSize(28, 24)
+				bell:SetSize(28, 20)
 				bell.fill:SetColor("accent")
 				bell.icon:Hide()
 				bell.tick:Show()
 				bell.label:Hide()
 			else
-				bell:SetSize(28, 24)
+				bell:SetSize(28, 20)
 				bell.fill:SetColor("card")
 				bell.icon:SetPoint("CENTER", bell, "CENTER", 0, 0)
 				bell.icon:SetVertexColor(T.RGB("muted"))
@@ -400,12 +400,12 @@ function Mod.LayoutSeenBlock(sb, seen, isWatchingFn)
 			end
 			row.text:SetWidth(math.max(100, INNER - 24 - bellW - 8))
 			row.text:SetText(W.PlaceLabel(place) .. ", " .. W.Plural(item.count or 1, "%d driver", "%d drivers") .. ", " .. W.Ago(item.ago or 0))
-			local rowH = math.max(26, math.ceil(N(row.text:GetStringHeight()) or 14) + 6)
+			local rowH = math.max(20, math.ceil(N(row.text:GetStringHeight()) or 14) + 2)
 			row:SetSize(INNER - 24, rowH)
 			row:ClearAllPoints()
 			row:SetPoint("TOPLEFT", sb, "TOPLEFT", 12, -y)
 			row:Show()
-			y = y + rowH + 4
+			y = y + rowH + 2
 		else
 			row.bell.place = nil
 			row:Hide()
@@ -438,7 +438,7 @@ function Mod.LayoutSeenBlock(sb, seen, isWatchingFn)
 	end
 	sb.strip:ClearAllPoints()
 	sb.strip:SetPoint("TOPLEFT", sb, "TOPLEFT", 12, -(y + 2))
-	local totalH = y + 2 + SEEN_STRIP_H + 10
+	local totalH = y + 2 + SEEN_STRIP_H + 4
 	sb:SetSize(INNER, totalH)
 	sb:Show()
 	return totalH

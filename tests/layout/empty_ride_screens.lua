@@ -13,8 +13,8 @@ function X.install(L, W)
 		t.shotStubs[#t.shotStubs + 1] = { tbl, key, tbl[key] }
 		return K.stub(tbl, key, value)
 	end
-	local base, at
-	for i, s in ipairs(L.PHOTO_SCREENS) do if s.id == "home_empty" then base, at = s, i end end
+	local base
+	for _, s in ipairs(L.PHOTO_SCREENS) do if s.id == "home_empty" then base = s break end end
 	if not (base and type(base.run) == "function") then return added end
 
 	local HOURS = {}
@@ -23,8 +23,7 @@ function X.install(L, W)
 	end
 
 	local function addScene(id, title, rows, endedPlace)
-		at = at + 1
-		table.insert(L.PHOTO_SCREENS, at, {
+		table.insert(L.PHOTO_SCREENS, {
 			id = id, side = "rider", unfold = true, title = title,
 			run = function(w, view)
 				local r = base.run(w, view)
