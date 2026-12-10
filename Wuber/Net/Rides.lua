@@ -171,6 +171,7 @@ end)
 W.On("CHAT_MSG_SYSTEM", function(text)
 	local key = W.Key(W.NotFoundName(text))
 	if not key then return end
+	if W.RINGS_ON then W.Mod("Net.Rings").bounced(key, whisperedRecently(key)) end -- rings
 	if whisperedRecently(key) then
 		-- our whisper fallback asked someone offline: not again for 5 min (rider), and no
 		-- more of our changes to a rider who left (driver)
