@@ -946,6 +946,47 @@ local function layoutTiles(s, b, compact)
 	end
 end
 
+local bestNightState = {}
+
+-- (2.6.3, 263-D12) "New best night!" once per server day at shift end when tonight beats every prior night.
+function D.ShiftBestNight(sum)
+	if type(sum) ~= "table" then return false end
+	if sum.bestNight == true then return true end
+	if sum.bestNight == false then return false end
+	local today = type(DR.ServerDay) == "function" and DR.ServerDay() or nil
+	if bestNightState.shiftAt ~= nil and sum.at ~= nil and sum.at == bestNightState.shiftAt then
+		return true
+	end
+	if today ~= nil and bestNightState.day == today then
+		return false
+	end
+	if type(DR.IsBestNight) == "function" and DR.IsBestNight(sum) then
+		bestNightState.day = today
+		bestNightState.shiftAt = sum.at
+		return true
+	end
+	return false
+end
+
+local function measureBestNight(s)
+	local bn = s.bestNight
+	if not bn then return 0, false end
+	if not D.ShiftBestNight(D.lastShift) then
+		bn:Hide()
+		return 0, false
+	end
+	local hgt = bn:SetPara(W.L["New best night!"])
+	return (bn.paraLines or 1) <= 1 and 24 or (10 + hgt), true
+end
+
+local function placeBestNight(s, b, underY, shown)
+	local bn = s.bestNight
+	if not (bn and shown) then return end
+	bn:ClearAllPoints()
+	bn:SetPoint("TOPLEFT", b, "TOPLEFT", 20, -(underY + 10))
+	bn:Show()
+end
+
 -- the rank countdown line under the tiles (hidden at the top title)
 local function measureRank(s)
 	local r = s.rank
@@ -976,11 +1017,14 @@ function D.PaintSplit(s, sh)
 	local rows = type(cut) == "table" and type(cut.rows) == "table" and cut.rows or {}
 	local p = s.split
 	local b0 = sh.body
+	local bestH, hasBest = measureBestNight(s)
 	local rankH, rankLine = measureRank(s)
 	if #rows == 0 then
 		s.compact = false
 		layoutTiles(s, b0, false)
-		placeRank(s, b0, isAdv and 206 or 132, rankLine)
+		local underY = isAdv and 206 or 132
+		placeBestNight(s, b0, underY, hasBest)
+		placeRank(s, b0, underY + bestH, rankLine)
 		if p then
 			for _, f in ipairs({ p.head, p.headHit, p.rule, p.note, p.post }) do if f then f:Hide() end end
 			for _, l in ipairs(p.lines) do l.name:Hide() l.what:Hide() end
@@ -990,7 +1034,7 @@ function D.PaintSplit(s, sh)
 		s.done:SetWidth(320)
 		s.done:ClearAllPoints()
 		s.done:SetPoint("BOTTOMLEFT", b0, "BOTTOMLEFT", 20, 14)
-		sh:SetSheetHeight((isAdv and 352 or 278) + rankH)
+		sh:SetSheetHeight((isAdv and 352 or 278) + bestH + rankH)
 		return
 	end
 	local b = sh.body
@@ -998,7 +1042,7 @@ function D.PaintSplit(s, sh)
 	-- the card's top must clear the status strip: first squeeze the tiles, then drop the countdown, then show fewer rows
 	local room = roomUnderStrip()
 	local function need(rowsN, compact, rH)
-		return ((sh.card and sh.card.topPad) or 56) + (compact and 214 or 238) + (rH or rankH) + 20 * rowsN + 48 + 6 + 44 + 14
+		return ((sh.card and sh.card.topPad) or 56) + (compact and 214 or 238) + bestH + (rH or rankH) + 20 * rowsN + 48 + 6 + 44 + 14
 	end
 	local n = math.min(#rows, SPLIT_MAX)
 	local compact = room ~= nil and need(n, false, rankH) > room + 0.01
@@ -1011,10 +1055,12 @@ function D.PaintSplit(s, sh)
 	end
 	s.compact = compact
 	layoutTiles(s, b, compact)
-	placeRank(s, b, compact and 182 or 206, rankLine)
+	local underY = compact and 182 or 206
+	placeBestNight(s, b, underY, hasBest)
+	placeRank(s, b, underY + bestH, rankLine)
 	p.head:ClearAllPoints()
-	p.head:SetPoint("TOPLEFT", b, "TOPLEFT", 20, -((compact and 194 or 218) + rankH))
-	local y = (compact and 214 or 238) + rankH
+	p.head:SetPoint("TOPLEFT", b, "TOPLEFT", 20, -((compact and 194 or 218) + bestH + rankH))
+	local y = (compact and 214 or 238) + bestH + rankH
 	for i = 1, n do
 		local x = rows[i]
 		local l = p.lines[i]
@@ -1135,6 +1181,7 @@ D.screens.shift = function(parent)
 		setShown(t, i <= 2 or adv())
 		s.tiles[i] = t
 	end
+	s.bestNight = T.Para(b, "sub", "gold", 320, "bold")
 	s.rank = T.Para(b, "sub", "muted", 320, "regular")
 	s.done = T.Pill(b, W.L["Nice"], "primary", 320, 44)
 	s.done:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 20, 14)

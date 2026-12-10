@@ -848,6 +848,124 @@ function D.StayLine(hasRiders, t)
 	return stayState.line
 end
 
+---------------------------------------------------------------------------
+-- Streaks and praise (2.6.3 step 08b, 263-D12)
+---------------------------------------------------------------------------
+
+local PRAISE_COOLDOWN = 600 -- at most one praise line per 10 minutes
+local PRAISE_SHOW = 120 -- keep a praise line visible up to 2 minutes
+local streakUi = { praised = {} }
+
+local function praiseTextFor(n)
+	-- drawn by drawConsoleNote with T.Lines(fs, 2) (wrapping 2-line paragraph)
+	local praisePara
+	if n == 10 then praisePara = W.L["That's your 10th rider tonight."]
+	elseif n == 25 then praisePara = W.L["That's your 25th rider tonight."]
+	elseif n == 50 then praisePara = W.L["That's your 50th rider tonight."] end
+	return praisePara
+end
+
+function D.StreakLine()
+	if RaidMode() or D.Role() ~= "driver" then
+		streakUi.nudgeActive = false
+		return nil
+	end
+	local days, hasToday = 0, false
+	if type(DR.Streak) == "function" then
+		days, hasToday = DR.Streak()
+	end
+	days = N(days) or 0
+	if days < 2 then
+		streakUi.nudgeActive = false
+		return nil
+	end
+	if hasToday then
+		streakUi.nudgeActive = false
+		return W.Lf("Day %d of your streak.", days), "gold"
+	end
+	if not IsOpen() then
+		streakUi.nudgeActive = false
+		return nil
+	end
+	local today = type(DR.ServerDay) == "function" and DR.ServerDay() or 0
+	if streakUi.nudgeActive and streakUi.nudgeDay == today then
+		return W.Lf("One fare today keeps your %d-day streak.", days), "amber"
+	end
+	if streakUi.nudgeDay == today then
+		return nil
+	end
+	streakUi.nudgeDay = today
+	streakUi.nudgeActive = true
+	return W.Lf("One fare today keeps your %d-day streak.", days), "amber"
+end
+
+function D.CheckPraise(t)
+	if not IsOpen() or RaidMode() or D.Role() ~= "driver" then
+		streakUi.praiseN = nil
+		streakUi.praiseAt = nil
+		return nil
+	end
+	t = N(t) or now()
+	local n = type(DR.TonightRides) == "function" and (N(DR.TonightRides()) or 0) or 0
+	local text = praiseTextFor(n)
+	if not text then return nil end
+	local today = type(DR.ServerDay) == "function" and DR.ServerDay() or 0
+	local mark = tostring(today) .. ":" .. tostring(n)
+	if streakUi.praised[mark] then return nil end
+	if streakUi.lastPraiseAt and (t - streakUi.lastPraiseAt) < PRAISE_COOLDOWN then return nil end
+	streakUi.praised[mark] = true
+	streakUi.lastPraiseAt = t
+	streakUi.praiseN = n
+	streakUi.praiseAt = t
+	return text
+end
+
+function D.PraiseLine(t)
+	if not IsOpen() or RaidMode() or D.Role() ~= "driver" then
+		streakUi.praiseN = nil
+		streakUi.praiseAt = nil
+		return nil
+	end
+	t = N(t) or now()
+	if streakUi.praiseN and streakUi.praiseAt and (t - streakUi.praiseAt) <= PRAISE_SHOW then
+		return praiseTextFor(streakUi.praiseN)
+	end
+	streakUi.praiseN = nil
+	streakUi.praiseAt = nil
+	return nil
+end
+
+local function frameShown(f)
+	return f ~= nil and type(f.IsShown) == "function" and call(f.IsShown, f) == true
+end
+
+function D.ConsoleHasCard(v, t)
+	if frameShown(v.raidCard) or frameShown(v.tenMore) or frameShown(v.ready)
+		or frameShown(v.owing) or frameShown(v.leftEarly) then
+		return true
+	end
+	if type(v.scrollCards) == "table" then
+		for _, sc in ipairs(v.scrollCards) do
+			if frameShown(sc) then return true end
+		end
+	end
+	if D.Role() ~= "helper" and #Queue() == 0 and D.StayLine and D.StayLine(false, t) ~= nil then
+		return true
+	end
+	return false
+end
+
+W.Listen("SETTINGS", function(key)
+	if key == "drive" and not IsOpen() then
+		streakUi.nudgeActive = false
+		streakUi.praiseN = nil
+		streakUi.praiseAt = nil
+	end
+end)
+W.Listen("DRIVE_LOG", function()
+	D.CheckPraise()
+end)
+
 -- for other modules (REFACTOR-MAP section 2): set at the end, when every local holds its final value
 Mod.Char = Char
 Mod.Crew = Crew
