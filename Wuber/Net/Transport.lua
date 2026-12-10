@@ -282,6 +282,7 @@ function W.FlushQueue()
 		end
 	end
 	while #queue > 0 and tokens >= needed() do
+		if W.RINGS_ON and W.Mod("Net.RingBudget").arrange(queue) then break end -- rings
 		if not transmit(queue[1]) then
 			if now() < holdUntil then break end -- (locked: the budget stays)
 			tokens = 0
@@ -289,6 +290,7 @@ function W.FlushQueue()
 		end
 		local item = table.remove(queue, 1)
 		tokens = tokens - 1
+		if W.RINGS_ON then W.Mod("Net.RingBudget").sent(item, queue) end -- rings
 		if item.done then W.Safe("sent", item.done) end -- (shared flight prices count what went)
 	end
 	if #queue > 0 then
@@ -297,6 +299,7 @@ function W.FlushQueue()
 		local wait = math.max(0.1, (needed() - tokens) / rate)
 		if now() < slowUntil then wait = math.min(wait, slowUntil - now() + 0.05) end
 		if now() < holdUntil then wait = math.max(wait, holdUntil - now()) end
+		if W.RINGS_ON then wait = W.Mod("Net.RingBudget").wait(wait, queue) end -- rings
 		-- a timer already waiting stays unless the head now needs less wait (a ride message
 		-- queued behind a shared flight price): then an earlier one is armed as well
 		armFlush(wait)
@@ -334,6 +337,7 @@ NETK.FLY_QUEUED = 3 -- shared-flight-price messages waiting at most
 -- whispered Q and K to other drivers kept it waiting 10 s and more. Same budget, same queue; an unchanged state stays at 3.
 local function priority(chan, kind, urgent, route)
 	if kind == "F" then return 4 end
+	if W.RINGS_ON and kind == "M" then return 2 end -- rings
 	if route then return 3 end -- the guild and group route waits with the channel
 	if chan == "CHANNEL" then return (urgent and kind == "D") and 2 or 3 end
 	if WHISPER_TOO[kind] or kind == "K" then return 2 end

@@ -39,6 +39,7 @@ W.hiddenDrivers = W.hiddenDrivers or {} -- beacons of hidden drivers (shown agai
 NETK.DRIVER_TTL_WHISPER = 360 -- whisper/guild/group drivers stay listed past one closed-window round (300 s) plus jitter
 
 local function driverTTL(d)
+	if W.RINGS_ON then local t = W.Mod("Net.Rings").ttl(d) if t then return t end end -- rings
 	return (d and d.via ~= nil and d.via ~= "CHANNEL") and NETK.DRIVER_TTL_WHISPER or NETK.DRIVER_TTL
 end
 
@@ -838,6 +839,8 @@ end
 local function tickBeacon()
 	tickPrivate(W.DriverBeacon())
 	local b = beaconFor(nil)
+	if W.RINGS_ON then W.Mod("Net.Rings").tick(b, signature, beaconArgs) end -- rings
+	if W.RINGS_ON then W.Mod("Net.RingList").tick() end -- rings
 	tickPush(b)
 	tickPass(b)
 	if W.TickAnnounce then W.TickAnnounce(b) end
