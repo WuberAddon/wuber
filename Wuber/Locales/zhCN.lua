@@ -4043,7 +4043,6 @@ L["Note..."] = "备注..."
 -- L["up to %s"] = "up to %s"
 -- L["Wuber picks the best open driver."] = "Wuber picks the best open driver."
 -- L["See all drivers"] = "See all drivers"
--- L["Tell me when a driver opens"] = "Tell me when a driver opens"
 -- L["Wuber: %s summons to %s · %s"] = "Wuber: %s summons to %s · %s"
 -- L["Wuber Helper: not installed."] = "Wuber Helper: not installed."
 -- L["It finds open drivers on every layer in seconds. Free for Windows."] = "It finds open drivers on every layer in seconds. Free for Windows."
@@ -4080,6 +4079,13 @@ L["Note..."] = "备注..."
 -- L["In those ten minutes: %d riders, %s. Another ten?"] = "In those ten minutes: %d riders, %s. Another ten?"
 -- L["Nobody this time. Thanks for staying."] = "Nobody this time. Thanks for staying."
 -- L["Another ten"] = "Another ten"
+
+-- [03c]
+-- L["Nobody could take it right now"] = "Nobody could take it right now"
+-- L["No driver is open to %s right now."] = "No driver is open to %s right now."
+-- L["Your wish is pinned: drivers see it."] = "Your wish is pinned: drivers see it."
+-- L["Unpin"] = "Unpin"
+-- L["Tell me when a driver opens"] = "Tell me when a driver opens"
 
 -- [14b] TODO: translate
 -- L["Reply"] = "Reply"
@@ -4243,6 +4249,7 @@ L["Note..."] = "备注..."
 -- L["tells the price, "] = "告知价格，"
 -- L["the summoning spell"] = "召唤法术"
 -- L["would cost "] = "飞到这里本来要花 "
+
 
 
 

@@ -1957,6 +1957,67 @@ screen({ id = "skip_boat_card_boat", side = "rider", noWin = true,
 		if Bd and Bd.Hide then Bd.Hide() end
 	end })
 
+-- tests/layout/nobody_screens.lua: 2.6.3 step 03c (sorry_nobody_asked, sorry_nobody_open)
+do
+	local function showNobody(w, opts)
+		local Bd = mod(w, "UI.Bird")
+		if Bd then
+			if type(Bd.Hide) == "function" then pcall(Bd.Hide) end
+			local card = type(Bd.Card) == "function" and Bd.Card()
+			if card and type(card.Hide) == "function" then pcall(card.Hide, card) end
+		end
+		if shotStub(w, "Booking", {
+			ON = true,
+			State = function()
+				return {
+					active = false,
+					place = opts.place,
+					list = opts.asked and { { key = "mia", name = "Mia" } } or {},
+					declined = {},
+					status = "nobody",
+				}
+			end,
+		}) == false then
+			return "no shot stub (L.PhotoKit)"
+		end
+		shotStub(w.UI, "BountyMine", function()
+			return { place = opts.place, copper = 5000 }
+		end)
+		shotStub(w.UI, "IsWatching", function() return false end)
+		shotStub(w, "ride", {
+			id = opts.id,
+			driver = "",
+			driverKey = "",
+			dest = opts.place,
+			price = 0,
+			state = "declined",
+			at = 1,
+		})
+		if w.db then shotStub(w.db, "selfPinAt", {}) end
+		if w.UI and type(w.UI.Toggle) == "function" then w.UI.Toggle(true) end
+		if w.UI and w.UI.state and w.UI.state.splashing and type(w.UI.EndSplash) == "function" then w.UI.EndSplash() end
+		if w.UI and type(w.UI.Show) == "function" then w.UI.Show("sorry") end
+		if w.UI and type(w.UI.RefreshNow) == "function" then w.UI.RefreshNow() end
+		local s = w.UI.state and w.UI.state.screens and w.UI.state.screens.sorry
+		if not (s and s.frame and s.frame:IsShown()) then return "sorry screen not shown" end
+		if not (s.unpin and s.unpin:IsShown()) then return "Unpin button not shown" end
+		if not (s.watch and s.watch:IsShown()) then return "bell button not shown" end
+		return true
+	end
+	screen({ id = "sorry_nobody_asked", side = "rider",
+		title = "Sorry screen when all asked drivers declined or timed out (2.6.3 03c)",
+		need = gate("nobody screen (W.Booking)", function(W) return type(W.Booking) == "table" end),
+		run = function(w)
+			return showNobody(w, { id = "shot-nobody-asked", place = "Booty Bay", asked = true })
+		end })
+	screen({ id = "sorry_nobody_open", side = "rider",
+		title = "Sorry screen when no driver is open to the place (2.6.3 03c)",
+		need = gate("nobody screen (W.Booking)", function(W) return type(W.Booking) == "table" end),
+		run = function(w)
+			return showNobody(w, { id = "shot-nobody-open", place = "Booty Bay", asked = false })
+		end })
+end
+
 ---------------------------------------------------------------------------
 -- tests/layout/stay_card_screens.lua: quiet stay card, Close busy-hour line, [Just 10 more minutes], and end summary
 ---------------------------------------------------------------------------
