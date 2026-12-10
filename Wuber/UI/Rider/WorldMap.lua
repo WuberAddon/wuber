@@ -1007,8 +1007,18 @@ local function drawDrivers(wm)
 				p.crown:SetPoint("BOTTOM", p.icon, "TOP", 0, -2)
 				p.crown:Show()
 			end
-		elseif p.crown then
-			p.crown:Hide()
+			if p.vigCrown then p.vigCrown:Hide() end
+		elseif d.vig then
+			if not p.vigCrown then p.vigCrown = T.Crown(p, 14, d.key, "gold") end
+			if p.vigCrown then
+				p.vigCrown:ClearAllPoints()
+				p.vigCrown:SetPoint("BOTTOM", p.icon, "TOP", 0, -2)
+				p.vigCrown:Show()
+			end
+			if p.crown then p.crown:Hide() end
+		else
+			if p.crown then p.crown:Hide() end
+			if p.vigCrown then p.vigCrown:Hide() end
 		end
 		local placed = false
 		if g.rank <= WM.TAGS then

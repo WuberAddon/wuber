@@ -206,6 +206,7 @@ local function driverView(d)
 	local queue = N(d.queue)
 	if queue then queue = clamp(math.floor(queue), 0, 40) end
 	local creator = type(W.IsCreator) == "function" and call(W.IsCreator, key) == true
+	local vig = type(W.IsVig) == "function" and call(W.IsVig, key) == true
 	-- FEAT-01: the driver's average summon in seconds (D field 21), 10..900 or nil
 	local avg = N(d.avgSummon)
 	if avg and (avg < 10 or avg > 900) then avg = nil end
@@ -216,7 +217,7 @@ local function driverView(d)
 		key = key, name = name, short = W.Short(name), dest = S(d.dest) or "Unknown",
 		price = math.max(0, N(d.price) or 0), service = service or name, state = state,
 		team = team, seats = N(d.seats), heard = N(d.heard), mapID = N(d.mapID), x = x, y = y,
-		badge = S(d.badge), queue = queue, creator = creator, raw = d, avgSummon = avg and math.floor(avg) or nil,
+		badge = S(d.badge), queue = queue, creator = creator, vig = vig, raw = d, avgSummon = avg and math.floor(avg) or nil,
 		rank = rank and math.floor(rank) or nil,
 		onCall = W.Plain(d.onCall) == true or nil,
 		-- the Warlock who casts, when the one riders talk to isn't one

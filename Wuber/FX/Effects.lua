@@ -25,8 +25,8 @@
 --       callers and hooks; ownRandom = true draws its particles from a private generator, so an effect
 --       2.2.3 never played leaves the shared math.random sequence (ride ids) untouched
 --   W.FX.Flipbook(parent, name, size) -> a looping flipbook frame
---   W.FX.Crown(parent, size, seed)    -> the founder's spinning crown (static when fx is off)
---   W.FX.Badge(parent, id, size)      -> a driver badge token (static unless fx is "full")
+--   W.FX.Crown(parent, size, seed, look) -> the founder's or VIG's spinning crown (static when fx is off)
+--   W.FX.Badge(parent, id, size, gold)   -> a driver badge token (static unless fx is "full")
 --   W.FX.Has(name), W.FX.Mode(), W.FX.Refresh(), W.FX.StopAll()
 --
 -- One shared driver frame: flipbooks step at 20 fps (at most MAX_LIVE at once, crowns
@@ -54,11 +54,15 @@ local pi, sin, cos, exp, floor, min, max, sqrt = math.pi, math.sin, math.cos, ma
 -- file, sheet size, cell size, columns, origin of the grid
 local SHEETS = {
 	crown = { file = "crown", w = 512, h = 256, cell = 64, cols = 8, blend = "BLEND" },
+	crown_gold = { file = "crown_gold", w = 512, h = 256, cell = 64, cols = 8, blend = "BLEND" },
+	crown_gold_big = { file = "crown_gold_big", w = 1024, h = 512, cell = 96, cols = 10, blend = "BLEND" },
 	badges = { file = "badges", w = 512, h = 512, cell = 64, cols = 8, blend = "BLEND" },
 	portal_open = { file = "portal_open", w = 1024, h = 512, cell = 128, cols = 8, blend = "ADD" },
 	portal_loop = { file = "portal_loop", w = 512, h = 512, cell = 128, cols = 4, blend = "ADD" },
 	arrival = { file = "arrival", w = 1024, h = 512, cell = 128, cols = 8, blend = "BLEND" }, -- 2.6.0: flat art, real alpha
 	milestone = { file = "milestone", w = 512, h = 512, cell = 128, cols = 4, blend = "BLEND" },
+	milestone_gold = { file = "milestone_gold", w = 512, h = 512, cell = 128, cols = 4, blend = "BLEND" },
+	marks_gold = { file = "marks_gold", w = 512, h = 128, cell = 64, cols = 8, blend = "BLEND" },
 	paid = { file = "paid", w = 512, h = 512, cell = 128, cols = 4, blend = "BLEND" }, -- 2.6.0: the flat paid flash (tools/make_media.py)
 	-- founder gold: the same grids, recoloured offline (tools/make_fx.py --gold); lazy like the rest
 	portal_open_gold = { file = "portal_open_gold", w = 1024, h = 512, cell = 128, cols = 8, blend = "ADD" },
@@ -83,10 +87,13 @@ function FX.BadgeFirst(id) return BADGE_FIRST[id] end
 
 local BOOKS = {
 	crown = { sheet = "crown", first = 0, count = 32, fps = 16, loop = true },
+	crown_gold = { sheet = "crown_gold", first = 0, count = 32, fps = 16, loop = true },
+	crown_gold_big = { sheet = "crown_gold_big", first = 0, count = 32, fps = 16, loop = true },
 	portal_open = { sheet = "portal_open", first = 0, count = 32, fps = 20 },
 	portal_loop = { sheet = "portal_loop", first = 0, count = 16, fps = 20, loop = true },
 	arrival = { sheet = "arrival", first = 0, count = 32, fps = 20 },
 	milestone = { sheet = "milestone", first = 0, count = 16, fps = 20 },
+	milestone_gold = { sheet = "milestone_gold", first = 0, count = 16, fps = 20 },
 	paid = { sheet = "paid", first = 0, count = 16, fps = 20 },
 	portal_open_gold = { sheet = "portal_open_gold", first = 0, count = 32, fps = 20 },
 	portal_loop_gold = { sheet = "portal_loop_gold", first = 0, count = 16, fps = 20, loop = true },
@@ -95,6 +102,10 @@ local BOOKS = {
 }
 for id, first in pairs(BADGE_FIRST) do
 	BOOKS["badge_" .. id] = { sheet = "badges", first = first, count = 10, fps = 12, loop = true, badge = id }
+end
+-- the VIG look: one still gold frame per badge and per rank medal (marks_gold.tga; its cell 6 is the gold milestone tile)
+for n, id in ipairs(FX.BADGE_IDS) do
+	BOOKS["badge_" .. id .. "_gold"] = { sheet = "marks_gold", first = n - 1, count = 1, fps = 1, loop = true, badge = id }
 end
 
 -- The arcane pack. fullOnly: moves only on "full" (Light and Off hold the rest frame, face-on);
@@ -119,6 +130,9 @@ function FX.TitleForRung(rung, founder)
 end
 for id, first in pairs(TITLE_FIRST) do
 	BOOKS["title_" .. id] = { sheet = "title_emblems", first = first, count = 10, fps = 12, loop = true, badge = id }
+end
+for n = 1, 5 do -- the five rungs; the founder's crest has no gold twin
+	BOOKS["title_" .. FX.TITLE_IDS[n] .. "_gold"] = { sheet = "marks_gold", first = 7 + n, count = 1, fps = 1, loop = true, badge = FX.TITLE_IDS[n] }
 end
 -- (for the tests) a sheet's grid and a book's frame run, copied
 function FX.SheetInfo(name)
@@ -302,6 +316,7 @@ end
 local books = setmetatable({}, { __mode = "k" }) -- every flipbook made (for Refresh)
 
 local function wantsMotion(book)
+	if book.def.count == 1 then return false end
 	local mode = FX.Mode()
 	if mode == "off" then return false end
 	if book.still then return false end -- (round 13, I2) held face-on (SetStill)
@@ -506,8 +521,8 @@ end
 -- Tried once; if anything about it fails, the shared driver does the work from then on.
 local nativeFailed = false
 local function tryNative(book)
-	if nativeFailed or FX.noNative or book.def.sheet ~= "crown" then return false end
-	local sheet = SHEETS.crown
+	if nativeFailed or FX.noNative or (book.def.sheet ~= "crown" and book.def.sheet ~= "crown_gold") then return false end
+	local sheet = SHEETS[book.def.sheet]
 	local ok = pcall(function()
 		local ag = book.tex:CreateAnimationGroup()
 		local a = ag:CreateAnimation("FlipBook")
@@ -544,7 +559,7 @@ local function crownExtra(book, t, steps)
 	local size = book.size or 32
 	local mode = FX.Mode()
 	local ph = book.phase or 0
-	-- the violet glow breathing behind it
+	-- the glow breathing behind it
 	if book.glow then
 		local a = 0.42
 		if mode ~= "off" then a = 0.36 + 0.14 * sin(t * 2.1 + ph) end
@@ -618,20 +633,23 @@ loadSprites = function(book)
 	for _, m in ipairs(book.motes or {}) do loadSprite(m) end
 end
 
--- The founder's crown: glow behind, the Cycles-rendered crown turning, a glint on its gems
--- and motes circling it. seed (name or number) sets where in the turn it starts.
-function FX.Crown(parent, size, seed)
+-- The founder's or VIG's crown: glow behind, the Cycles-rendered crown turning, a glint on its gems
+-- and motes circling it. seed (name or number) sets where in the turn it starts. look: nil (founder),
+-- "gold" (VIG), or "goldBig" (VIG celebration, no native FlipBook).
+function FX.Crown(parent, size, seed, look)
 	local ok, res = pcall(function()
 		size = W.Num(size) or 32
-		local book = newBook(parent, "crown", size, "crown")
+		local gold = look == "gold" or look == "goldBig"
+		local bname = look == "goldBig" and "crown_gold_big" or (look == "gold" and "crown_gold" or "crown")
+		local book = newBook(parent, bname, size, "crown")
 		if not book then return nil end
 		book.size = size
 		book.priority = 2
 		book:SetSeed(seed or 0)
 		book.phase = (hash(seed or 0) % 100) / 100 * 2.6
 		book.restFrame = 0
-		if not (W.db and W.db.fxNoNative) then tryNative(book) end
-		local glow = addSprite(book, "glow", "BACKGROUND", -1, C.violet, "ADD", true)
+		if look ~= "goldBig" and not (W.db and W.db.fxNoNative) then tryNative(book) end
+		local glow = addSprite(book, "glow", "BACKGROUND", -1, gold and { 1, 0.72, 0.20 } or C.violet, "ADD", true)
 		glow:SetPoint("CENTER", book, "CENTER", 0, -size * 0.04)
 		glow:SetSize(size * 1.7, size * 1.45)
 		book.glow = glow
@@ -639,7 +657,8 @@ function FX.Crown(parent, size, seed)
 		book.glint:Hide()
 		book.motes = {}
 		for i = 1, 3 do
-			local m = addSprite(book, "spark", "OVERLAY", 2, i == 2 and C.gold or C.magenta, "ADD", true)
+			local col = gold and (i == 2 and { 1, 0.93, 0.70 } or C.gold) or (i == 2 and C.gold or C.magenta)
+			local m = addSprite(book, "spark", "OVERLAY", 2, col, "ADD", true)
 			m:Hide()
 			book.motes[i] = m
 		end
@@ -658,18 +677,21 @@ function FX.Crown(parent, size, seed)
 	return nil
 end
 
--- A driver's badge token (W.BADGES id). Unknown ids: nil (nothing shows).
-function FX.Badge(parent, id, size)
+-- A driver's badge token (W.BADGES id). Unknown ids: nil (nothing shows). gold: VIG gold cell when true.
+function FX.Badge(parent, id, size, gold)
 	id = W.Str(id)
 	if not id or not BADGE_FIRST[id] then return nil end
 	local ok, res = pcall(function()
-		local book = newBook(parent, "badge_" .. id, W.Num(size) or 20, "badge")
+		local useGold = gold == true
+		local book = newBook(parent, "badge_" .. id .. (useGold and "_gold" or ""), W.Num(size) or 20, "badge")
 		if not book then return nil end
+		book.gold = useGold
 		book.restFrame = 0
-		book.SetBadge = function(self, other)
+		book.SetBadge = function(self, other, g)
 			other = W.Str(other)
 			if not other or not BADGE_FIRST[other] then return false end
-			return self:SetBook("badge_" .. other)
+			if g ~= nil then self.gold = g == true end
+			return self:SetBook("badge_" .. other .. (self.gold and "_gold" or ""))
 		end
 		pcall(refreshBook, book)
 		return book
@@ -698,20 +720,22 @@ function FX.TitleEmblem(parent, size, ringSize)
 		local host = CreateFrame("Frame") host:SetParent(parent or UIParent)
 		host:SetSize(max(size, ringSize), max(size, ringSize))
 		call(host, "EnableMouse", false)
-		host.SetTitle = function(self, id)
+		host.SetTitle = function(self, id, gold)
 			if not (id and TITLE_FIRST[id]) then
 				self:Hide()
 				return
 			end
+			local bname = (gold == true and BOOKS["title_" .. id .. "_gold"]) and ("title_" .. id .. "_gold") or ("title_" .. id)
 			if not self.emblem then
-				self.emblem = FX.Flipbook(self, "title_" .. id, size)
+				self.emblem = FX.Flipbook(self, bname, size)
 				if self.emblem then
 					self.emblem:SetPoint("CENTER", self, "CENTER", 0, 0)
 				end
-			elseif self.titleId ~= id then
-				self.emblem:SetBook("title_" .. id)
+			elseif self.titleBook ~= bname then
+				self.emblem:SetBook(bname)
 			end
 			self.titleId = id
+			self.titleBook = bname
 			self:Show()
 		end
 		return host
@@ -808,6 +832,13 @@ EFFECTS.milestone = {
 		{ kind = "book", book = "milestone", w = 1.0, t0 = 0 },
 	},
 }
+-- The VIG look: the same pop in gold (UI.ShowNextPop plays it for a VIG's own pops).
+EFFECTS.milestone_gold = {
+	size = 220, dur = 0.8,
+	layers = {
+		{ kind = "book", book = "milestone_gold", w = 1.0, t0 = 0 },
+	},
+}
 
 -- 2.6.0: the flat paid flash is its book alone (the green tile, its tick, the ring and three coins); 16 frames = 0.8 s.
 EFFECTS.paid = {
@@ -826,6 +857,26 @@ EFFECTS.coins = {
 			line = 0.9, r0y = 0.55, size = { 0.13, 0.17 }, a = 1 },
 		{ kind = "burst", part = "twinkle", n = 14, at = 0.1, spawn = 1.4, life = { 0.5, 0.9 }, speed = { 0, 0.05 }, drag = 0, grav = -0.2,
 			line = 0.9, r0y = 0.3, cols = { C.white, C.gold }, size = { 0.04, 0.07 }, a = 1, twinkle = true },
+	},
+}
+-- The VIG celebration's light round the crown as it lands at 0.55 s (FX.Moments plays it once; the crown and the words
+-- are its card's, not layers here).
+EFFECTS.vig = {
+	size = 500, dur = 3.6,
+	layers = {
+		{ kind = "sprite", part = "glow", w = 1.35, col = C.gold, a = 0.50, t0 = 0.05, t1 = 3.4, fin = 0.45, fout = 0.6, pulse = 0.08 },
+		{ kind = "sprite", part = "rays", w = 1.55, col = C.gold, a = 0.42, t0 = 0.55, t1 = 3.3, fin = 0.12, fout = 0.7, s0 = 0.6, s1 = 1.0, sdur = 0.9, spin = 18 },
+		{ kind = "sprite", part = "rays", w = 1.05, col = { 1, 0.93, 0.70 }, a = 0.26, t0 = 0.60, t1 = 3.2, fin = 0.2, fout = 0.7, s0 = 0.6, s1 = 1.0, sdur = 0.9, spin = -12 },
+		{ kind = "sprite", part = "ring", w = 1.9, col = { 1, 0.93, 0.70 }, a = 0.95, t0 = 0.55, t1 = 1.25, fin = 0.03, fout = 0.55, s0 = 0.12, s1 = 1.0, sdur = 0.6 },
+		{ kind = "sprite", part = "ring", w = 2.3, col = C.gold, a = 0.40, t0 = 0.67, t1 = 1.45, fin = 0.03, fout = 0.6, s0 = 0.12, s1 = 1.0, sdur = 0.7 },
+		{ kind = "sprite", part = "flare", w = 2.4, h = 0.42, col = { 1, 0.93, 0.70 }, a = 0.95, t0 = 0.55, t1 = 1.05, fin = 0.03, fout = 0.42, s0 = 0.3, s1 = 1.2, sdur = 0.4 },
+		{ kind = "sprite", part = "star", w = 1.0, col = { 1, 0.93, 0.70 }, a = 0.9, t0 = 0.55, t1 = 0.95, fin = 0.03, fout = 0.35, s0 = 0.3, s1 = 1.1, sdur = 0.3 },
+		{ kind = "burst", part = "coin", n = 20, at = 0.55, life = { 1.1, 1.6 }, speed = { 0.9, 1.9 }, drag = 1.1, grav = -2.6,
+			dir = 90, spread = 150, r0y = -0.05, size = { 0.085, 0.125 }, a = 1 },
+		{ kind = "burst", part = "spark", n = 28, at = 0.55, life = { 0.5, 1.0 }, speed = { 0.8, 2.0 }, drag = 2.2, grav = 0,
+			cols = { C.gold, { 1, 0.93, 0.70 }, C.deepgold }, size = { 0.02, 0.045 }, a = 1 },
+		{ kind = "burst", part = "twinkle", n = 14, at = 0.7, spawn = 1.6, life = { 0.6, 1.0 }, speed = { 1.2, 3.6 }, drag = 5, grav = 0,
+			cols = { C.white, C.gold }, size = { 0.035, 0.06 }, a = 1, twinkle = true },
 	},
 }
 

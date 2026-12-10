@@ -4125,6 +4125,11 @@ L["Note..."] = "备注..."
 -- L["Hide for today"] = "Hide for today"
 -- L["Hides this suggestion until tomorrow's server reset."] = "Hides this suggestion until tomorrow's server reset."
 
+-- [17h] TODO: translate
+-- L["VIG"] = "VIG"
+-- L["Very Important Geezer"] = "Very Important Geezer"
+-- L["You are now a Very Important Geezer."] = "You are now a Very Important Geezer."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " （那里还没有足够的人来点击传送门）。"
 -- L[" (where you stand)"] = " （你所站的位置）"

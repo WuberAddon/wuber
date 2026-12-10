@@ -503,6 +503,41 @@ langShownBtn = item("Wuber shows: enUS", "Which language Wuber shows now, and th
 	local shown, client = langShown()
 	say(("Wuber shows %s; the game client is %s; language test %s"):format(shown, client, langTestOn() and "ON" or "off"))
 end)
+-- (2.6.3 17h) Lab-only VIG test buttons (never use the real code; TEST code with made-up target hashes only)
+item("VIG test code", "Toggles the VIG test flag using the made-up TEST code (second press clears saved VIG flags). Never contains any real code.", function()
+	local W = wuberW()
+	if not (W and type(W.UnlockVig) == "function") then say("Wuber VIG check isn't loaded") return end
+	if type(W.db) == "table" and W.db.vig == true then
+		W.db.vig = nil
+		W.db.vigSeen = nil
+		if W.Plates and type(W.Plates.EnsureSelf) == "function" then pcall(W.Plates.EnsureSelf) end
+		say("VIG test flags cleared.")
+		return
+	end
+	local s, h1, h2 = "wuber-vig:TEST", 0, 0
+	for i = 1, #s do
+		local b = s:byte(i)
+		h1 = (h1 * 131 + b) % 2147483647
+		h2 = (h2 * 137 + b) % 2147483629
+	end
+	pcall(W.UnlockVig, "TEST", h1, h2)
+end)
+item("VIG party", "Replays the VIG celebration once without changing any saved data.", function()
+	local W = wuberW()
+	if not (W and type(W.FX) == "table" and type(W.FX.OnVig) == "function") then say("Wuber VIG celebration isn't loaded") return end
+	pcall(W.FX.OnVig, true)
+end)
+item("VIG pop", "Shows one milestone pop in the VIG gold look without changing any saved data.", function()
+	local W = wuberW()
+	if not (W and type(W.UI) == "table" and type(W.UI.Celebrate) == "function") then
+		say("Wuber milestone pop isn't loaded")
+		return
+	end
+	local orig = W.VigGold
+	W.VigGold = function() return true end
+	pcall(W.UI.Celebrate, "first_ride")
+	W.VigGold = orig
+end)
 -- Reload: a secure button (type "macro", macrotext "/reload"), created at PLAYER_LOGIN only (below); this is its place in the menu
 local reloadY = menuY
 menuY = menuY + ITEM_H + 4

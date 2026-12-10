@@ -45,7 +45,7 @@ local FRIENDLY_CVARS = { "nameplateShowFriends", "nameplateShowFriendlyPlayers" 
 local SELF_REF_ZOOM = 12     -- camera distance (yards) at which your own crown is its base size
 
 local byUnit = {}            -- [unit token] = holder
-local free = { crown = {}, badge = {}, pioneer = {} }
+local free = { crown = {}, vig = {}, badge = {}, pioneer = {} }
 local count = 0
 
 -- FX.Emblem's hook slot (it loads later and fills it): plate events and the 2 s sweep reach it.
@@ -113,12 +113,13 @@ local function pioneerOf(key)
 	return T.PioneerLook(key)
 end
 
--- "crown", "pioneer" (with "rider" / "driver"), "badge" (with the badge id) or nil
+-- "crown", "pioneer" (with "rider" / "driver"), "vig", "badge" (with the badge id) or nil
 local function lookFor(key)
 	if not key then return nil end
 	if W.IsCreator(key) then return "crown" end
 	local pioneer = pioneerOf(key)
 	if pioneer then return "pioneer", pioneer end
+	if type(W.IsVig) == "function" and W.IsVig(key) == true then return "vig" end
 	local d = driverFor(key)
 	local badge = d and W.Str(d.badge)
 	if badge and W.FX and W.FX.Has("badge_" .. badge) then return "badge", badge end
@@ -148,6 +149,8 @@ local function newHolder(kind, badge)
 	local h
 	if kind == "crown" then
 		h = fx.Crown(UIParent, CROWN_SIZE, 0)
+	elseif kind == "vig" then
+		h = fx.Crown(UIParent, CROWN_SIZE, 0, "gold")
 	elseif kind == "pioneer" then
 		local T = W.Theme
 		h = T and type(T.PioneerBadge) == "function" and T.PioneerBadge(UIParent, badge, PIONEER_SIZE, false) or nil
@@ -185,7 +188,7 @@ local function place(h, plate)
 	h:ClearAllPoints()
 	if not pcall(h.SetParent, h, plate) then pcall(h.SetParent, h, UIParent) end
 	call(h, "SetScale", 1)
-	if h.plateKind == "crown" then
+	if h.plateKind == "crown" or h.plateKind == "vig" then
 		h:SetSize(CROWN_SIZE, CROWN_SIZE)
 		h:SetPoint("BOTTOM", plate, "TOP", 0, CROWN_GAP + (mooHere() and MOO_LIFT or 0))
 	else
@@ -211,7 +214,7 @@ local function attach(unit, plate, kind, badge, key)
 		release(h)
 		return nil
 	end
-	if kind == "crown" and h.SetSeed then h:SetSeed(key) end
+	if (kind == "crown" or kind == "vig") and h.SetSeed then h:SetSeed(key) end
 	h.unit, h.plate, h.key, h.badgeId = unit, plate, key, badge
 	h:Show()
 	if h.Refresh then h:Refresh() end
@@ -266,7 +269,7 @@ function P.Sweep()
 		if keep then
 			local key = playerKey(unit)
 			local kind, badge = lookFor(key)
-			keep = key == h.key and kind == h.plateKind and (kind == "crown" or badge == h.badgeId) and getPlate(unit) == h.plate
+			keep = key == h.key and kind == h.plateKind and (kind == "crown" or kind == "vig" or badge == h.badgeId) and getPlate(unit) == h.plate
 		end
 		if not keep then drop(unit) end
 	end
@@ -315,7 +318,9 @@ local function placeSelf()
 end
 
 local function selfWanted()
-	return wanted() and W.IsCreator(W.myKey or W.Me())
+	if not wanted() then return false end
+	local me = W.myKey or W.Me()
+	return W.IsCreator(me) or (type(W.IsVig) == "function" and W.IsVig(me) == true)
 end
 
 function P.EnsureSelf()
@@ -327,12 +332,20 @@ function P.EnsureSelf()
 		end
 		return
 	end
+	local me = W.myKey or W.Me()
+	local isFounder = W.IsCreator(me)
+	local wantKind = isFounder and "founder" or "vig"
+	if selfCrown and selfCrown.selfKind ~= wantKind then
+		selfCrown:Hide()
+		selfCrown = nil
+	end
 	if not selfCrown then
-		selfCrown = W.FX and W.FX.Crown(UIParent, CROWN_SIZE, W.myKey or "me")
+		selfCrown = W.FX and W.FX.Crown(UIParent, CROWN_SIZE, W.myKey or "me", isFounder and nil or "gold")
 		if not selfCrown then return end
 		call(selfCrown, "SetFrameStrata", "BACKGROUND")
 		call(selfCrown, "EnableMouse", false)
 		selfCrown.isSelf = true
+		selfCrown.selfKind = wantKind
 		-- (decisions H) a tooltip that says what the floating crown is. It answers the mouse moving over it only,
 		-- and only where the client can turn clicks off for a frame: a click always goes through to the game world.
 		if type(selfCrown.SetMouseMotionEnabled) == "function" and type(selfCrown.SetMouseClickEnabled) == "function" then
@@ -340,7 +353,11 @@ function P.EnsureSelf()
 			call(selfCrown, "SetMouseClickEnabled", false)
 		end
 		if W.Theme and W.Theme.Tip then
-			W.Theme.Tip(selfCrown, W.L["Wuber founder"], W.L["Your founder's crown. It shows on your card, pin and over your head by itself; it can't be picked or given to anyone else."])
+			if isFounder then
+				W.Theme.Tip(selfCrown, W.L["Wuber founder"], W.L["Your founder's crown. It shows on your card, pin and over your head by itself; it can't be picked or given to anyone else."])
+			else
+				W.Theme.Tip(selfCrown, W.L["VIG"], W.L["Very Important Geezer"])
+			end
 		end
 	end
 	placeSelf()
@@ -434,8 +451,18 @@ end
 ---------------------------------------------------------------------------
 
 local CROWN_ICON = "|TInterface\\AddOns\\Wuber\\Media\\fx\\crown:16:16:0:0:512:256:2:62:2:62|t"
+local CROWN_ICON_GOLD = "|TInterface\\AddOns\\Wuber\\Media\\fx\\crown_gold:16:16:0:0:512:256:2:62:2:62|t"
 
-local function badgeIcon(id)
+local function badgeIcon(id, key)
+	if id and type(W.VigGold) == "function" and W.VigGold(key) == true and W.FX and type(W.FX.BADGE_IDS) == "table" then
+		for i, bid in ipairs(W.FX.BADGE_IDS) do
+			if bid == id then
+				local n = i - 1
+				return ("|TInterface\\AddOns\\Wuber\\Media\\fx\\marks_gold:14:14:0:0:512:128:%d:%d:2:62|t "):format(
+					n * 64 + 2, n * 64 + 62)
+			end
+		end
+	end
 	local first = W.FX and W.FX.BadgeFirst and W.FX.BadgeFirst(id)
 	if not first then return "" end
 	local col, row = first % 8, math.floor(first / 8)
@@ -446,17 +473,25 @@ end
 local PIN_ICON = "|TInterface\\AddOns\\Wuber\\Media\\pin:14:14|t"
 
 local function lineFor(key)
+	local isVig = type(W.IsVig) == "function" and W.IsVig(key) == true
+	local vigSub = isVig and ("\n" .. W.Theme.Code("amber") .. CROWN_ICON_GOLD .. " " .. W.L["Very Important Geezer"] .. "|r") or ""
 	if W.IsCreator(key) then
-		return CROWN_ICON .. " " .. W.L["Wuber founder"], 0.976, 0.773, 0.243
+		return CROWN_ICON .. " " .. W.L["Wuber founder"] .. vigSub, 0.976, 0.773, 0.243
 	end
 	-- a Pioneer's line (under the driver's, when he drives)
 	local pioneer = pioneerOf(key)
 	local pio = pioneer and W.Theme.PIONEER[pioneer]
 	local d = driverFor(key)
 	if not d then
-		if not pio then return nil end
-		local r, g, b = W.Theme.RGB(pio.colour)
-		return PIN_ICON .. " " .. pio.tip, r, g, b
+		if pio then
+			local r, g, b = W.Theme.RGB(pio.colour)
+			return PIN_ICON .. " " .. pio.tip .. vigSub, r, g, b
+		end
+		if isVig then
+			local r, g, b = W.Theme.RGB("amber")
+			return CROWN_ICON_GOLD .. " " .. W.L["Very Important Geezer"], r, g, b
+		end
+		return nil
 	end
 	local text = W.L["Wuber driver"]
 	local price = W.Num(d.price)
@@ -467,13 +502,14 @@ local function lineFor(key)
 		text = text .. " · " .. W.Lf("to %s", dest)
 	end
 	if pio then text = text .. "\n" .. W.Theme.Code(pio.colour) .. pio.tip .. "|r" end
+	if isVig then text = text .. vigSub end
 	local rode = W.RodeWith(key)
 	if rode == 1 then
 		text = text .. "\n" .. W.L["You rode with them once"] -- Tooltip line (GameTooltip:AddLine)
 	elseif rode >= 2 then
 		text = text .. "\n" .. W.Plural(rode, "You rode with them %d time", "You rode with them %d times") -- Tooltip line (GameTooltip:AddLine)
 	end
-	return badgeIcon(W.Str(d.badge)) .. text, 0.804, 0.490, 0.961
+	return badgeIcon(W.Str(d.badge), key) .. text, 0.804, 0.490, 0.961
 end
 P.TooltipLine = lineFor
 

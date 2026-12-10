@@ -4215,6 +4215,11 @@ L["Note..."] = "Заметка..."
 -- L["plural few: %d quests ready to hand in · %s"] = "%d quests ready to hand in · %s"
 -- L["plural few: %d quests ready to hand in · %s · %s %s"] = "%d quests ready to hand in · %s · %s %s"
 
+-- [17h] TODO: translate
+-- L["VIG"] = "VIG"
+-- L["Very Important Geezer"] = "Very Important Geezer"
+-- L["You are now a Very Important Geezer."] = "You are now a Very Important Geezer."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (там пока недостаточно людей, чтобы кликнуть по порталу)."
 -- L[" (where you stand)"] = " (где вы стоите)"
