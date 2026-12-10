@@ -306,3 +306,30 @@ test("rings rider: the first question when the window opens waits 0.1 to 1.0 s, 
 	ok(a ~= nil, "a question went")
 	eq(a, b, "the closed window's first question is not delayed")
 end)
+
+test("rings rider: a confirm round (names passed on in a K) is not held by the back-off; stats().backingOff follows the clock", function()
+	local w, r = makeRider(12, 60, { rewrite = R.on })
+	T.settle(w, 100)
+	local Mod = r.W.Mod("Net.RingRider")
+	Mod.reset()
+	silentRounds(w, r, 4, 1500)
+	ok(Mod.stats().backingOff, "after silent rounds she is backing off")
+	eq(attempt(r), 0, "a full round is held")
+	-- a name from a K waits to be confirmed: its round goes at once
+	local fb = r.W.Mod("Net.Base").fb
+	local name = "Passed Ona"
+	w:addBot(name, { spot = "Ratchet" })
+	local key = r.W.Key(name)
+	fb.unconfirmed[key] = { key = key, name = name, at = r.env.time(), from = "x", tries = 0 }
+	local before = #qTargets(w)
+	local n = r.W.WhisperRound("confirm")
+	ok(n > 0, "the confirm round queued the name (" .. tostring(n) .. ")")
+	w:advance(3)
+	local asked = false
+	for i = before + 1, #qTargets(w) do if qTargets(w)[i] == name then asked = true end end
+	ok(asked, "and the question went out while she was backing off")
+	-- the clock passes the wait: no longer backing off, though nobody answered
+	w:advance(200)
+	ok(not Mod.stats().backingOff, "backingOff is false once the clock is past the wait")
+	T.clean(w)
+end)

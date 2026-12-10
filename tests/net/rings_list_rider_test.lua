@@ -7,7 +7,7 @@
 --   version as home; no ring-capable driver; a closed window; favourites still asked; the whisper count with 40 seen names.
 -- Helpers: tests/lib/rings.lua (R.onLists: both switches on).
 local T = ...
-local test, eq, ok = T.test, T.eq, T.ok
+local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 local R = dofile(T.dir .. "/lib/rings.lua")(T)
 local TESTCHAR = T.TESTCHAR
 
@@ -314,4 +314,288 @@ test("rings list rider: a lying home: the second opinion flags the invented name
 	for _, q in ipairs(qsFrom(w, TESTCHAR)) do ok(not q.to:find("Fake"), "no question ever went to an invented name: " .. q.to) end
 	ok(listed(r, SO) and listed(r, LH), "the real drivers are still listed")
 	T.clean(w)
+end)
+
+test("rings list rider: the wanted place is the place filter of the rider list: typing a place starts the search, clearing it forgets the home", function()
+	local w = T.newWorld({ seed = 16 })
+	local r = listRider(w, { LH })
+	w:addBot(LH, { spot = SPOT })
+	T.settle(w)
+	local Mod = r.W.Mod("Net.RingRider")
+	r.W.UI.Toggle(true)
+	w:advance(5)
+	eq(Mod.stats().lists.questions.l, 0, "no place wanted: no list question")
+	r.W.UI.SetSearch(SPOT)
+	w:advance(4)
+	eq(Mod.stats().lists.questions.l, 1, "a place typed: one list question to the driver she knows")
+	dFrom(w, r, LH)
+	w:advance(2)
+	eq(Mod.home(), r.W.Key(LH), "she is home")
+	r.W.UI.SetSearch("")
+	w:advance(2)
+	eq(Mod.home(), nil, "the filter is cleared: the home is forgotten (nothing is sent to say so)")
+	T.clean(w)
+end)
+
+test("rings list rider: an older-version driver who answers stays listed but is not home, and the search moves on at once", function()
+	local w, r = handHome(17, LH)
+	local Mod = r.W.Mod("Net.RingRider")
+	local LH2 = "Lig Houseb"
+	w:addBot(LH2, { spot = SPOT })
+	r.W.db.seenDrivers[r.W.Key(LH2)] = { name = LH2, addr = LH2, at = r.env.time() - 5, place = SPOT }
+	dFrom(w, r, LH, 6000, "open", SPOT, "2.0.0")
+	w:advance(3)
+	ok(listed(r, LH), "the older driver is listed like any first-hand driver")
+	ok(Mod.home() == nil, "she is not home")
+	eq(Mod.stats().lists.failures, 0, "no failure: she answered")
+	local asked2 = false
+	for _, q in ipairs(qsFrom(w, TESTCHAR)) do if q.to == LH2 and q.ask == "l" then asked2 = true end end
+	ok(asked2, "the next candidate was asked")
+	dFrom(w, r, LH2)
+	w:advance(2)
+	eq(Mod.home(), r.W.Key(LH2), "the next candidate is home")
+	T.clean(w)
+end)
+
+test("rings list rider: with no ring-capable driver she behaves as without lists: no home, no told row, each driver asked once for a list in five minutes, the rounds ask everybody", function()
+	local w = T.newWorld({ seed = 18 })
+	local ds = {}
+	for i = 1, 3 do ds[i] = R.driver(w, dname(i), { netOnly = true, rewrite = R.keep, spot = SPOT }) end
+	local known = { dname(1), dname(2), dname(3) }
+	local r = listRider(w, known, { minVer = "99.0.0" })
+	T.settle(w)
+	for i = 1, 3 do T.goOnline(ds[i], { price = 6000 + i * 100 }) end
+	local Mod = r.W.Mod("Net.RingRider")
+	Mod.want(SPOT)
+	r.W.UI.Toggle(true)
+	w:advance(300)
+	for i = 1, 3 do ok(listed(r, dname(i)), dname(i) .. " is found by today's rounds") end
+	eq(Mod.home(), nil, "no home") eq(#Mod.told(), 0, "no told row")
+	ok(Mod.stats().lists.questions.l <= 3, "at most one list question per driver (" .. Mod.stats().lists.questions.l .. ")")
+	local plain = 0
+	for _, q in ipairs(qsFrom(w, TESTCHAR)) do if not q.ask then plain = plain + 1 end end
+	ok(plain >= 3, "the ordinary rounds ask as before (" .. plain .. " plain questions)")
+	T.clean(w)
+end)
+
+test("rings list rider: with the window closed no list question is ever sent; closing the window forgets the home and its rows go after 150 s", function()
+	local w = T.newWorld({ seed = 19 })
+	local r = listRider(w, { LH })
+	w:addBot(LH, { spot = SPOT })
+	T.settle(w)
+	local Mod = r.W.Mod("Net.RingRider")
+	Mod.want(SPOT)
+	w:advance(700)
+	for _, q in ipairs(qsFrom(w, TESTCHAR)) do ok(not q.ask, "no list question with the window closed") end
+	-- opened: a home; closed again: forgotten
+	r.W.UI.Toggle(true)
+	w:advance(4)
+	dFrom(w, r, LH)
+	mFrom(w, r, LH, "f", { row("Bea Told", 6000) })
+	w:advance(3)
+	eq(Mod.home(), r.W.Key(LH), "home with the window open")
+	r.W.UI.Toggle(false)
+	local closedAt = w.time
+	w:advance(5)
+	eq(Mod.home(), nil, "the window is closed: no home")
+	ok(listed(r, "Bea Told"), "the told row waits")
+	local before = Mod.stats().lists.questions.l
+	w:advance(160)
+	eq(listed(r, "Bea Told"), nil, "gone 150 s after the home was forgotten")
+	eq(Mod.stats().lists.questions.l, before, "and no list question was sent meanwhile")
+	T.clean(w)
+end)
+
+test("rings list rider: with a home she asks favourites directly and nobody else; 40 seen names and a home: a handful of whispers a minute; a told row outlives today's time-to-live while the home answers", function()
+	local w = T.newWorld({ seed = 20 })
+	local names = {}
+	for i = 1, 40 do names[i] = sname(i) end
+	local r = listRider(w, { LH })
+	local stamp = r.env.time()
+	for i, n in ipairs(names) do
+		w:addBot(n, { spot = SPOT })
+		r.W.db.seenDrivers[r.W.Key(n)] = { name = n, addr = n, at = stamp - 20 - i, place = "Orgrimmar" }
+	end
+	local FAV = "Fav Driver"
+	w:addBot(FAV, { spot = SPOT })
+	r.W.db.seenDrivers[r.W.Key(FAV)] = { name = FAV, addr = FAV, at = stamp - 15, place = "Orgrimmar" }
+	r.W.ToggleFav(r.W.Key(FAV))
+	w:addBot(LH, { spot = SPOT })
+	T.settle(w)
+	local Mod = r.W.Mod("Net.RingRider")
+	Mod.want(SPOT)
+	r.W.UI.Toggle(true)
+	w:advance(3)
+	dFrom(w, r, LH)
+	mFrom(w, r, LH, "f", { row("Bea Told", 6000) })
+	w:advance(2)
+	eq(Mod.home(), r.W.Key(LH), "home")
+	tend(w, r, LH, 12) -- (the questions of a round that began before the home was found are still going out)
+	local mark = #qsFrom(w, TESTCHAR)
+	local t0 = w.time
+	local alive = 0
+	for _ = 1, 420 do
+		tend(w, r, LH, 1)
+		if listed(r, "Bea Told") then alive = alive + 1 end
+	end
+	local plainFav, plainOthers = 0, 0
+	local qs = qsFrom(w, TESTCHAR)
+	for i = mark + 1, #qs do
+		local q = qs[i]
+		if not q.ask then
+			if q.to == FAV then plainFav = plainFav + 1 else plainOthers = plainOthers + 1 end
+		end
+	end
+	ok(plainFav >= 2, "the favourite is asked directly (" .. plainFav .. " times in 7 minutes)")
+	eq(plainOthers, 0, "nobody else is asked by the open-window rounds")
+	eq(alive, 420, "the told row lived the whole time (today's 150 s would have dropped it)")
+	-- whispers of every kind from the rider in any 60 s after the first list
+	local times = {}
+	for _, e in ipairs(w.addonLog) do
+		if e.from == TESTCHAR and e.chatType == "WHISPER" and e.at >= t0 then times[#times + 1] = e.at end
+	end
+	local worst = 0
+	for i = 1, #times do
+		local n = 0
+		for j = i, #times do if times[j] - times[i] < 60 then n = n + 1 end end
+		worst = math.max(worst, n)
+	end
+	ok(worst <= 5, "at most five whispers in any minute with a home and 40 seen names (" .. worst .. "), not today's up to 16")
+	T.clean(w)
+end)
+
+test("rings list rider: the trust part can end the second opinion's home (rehome), refuse a row, and switch lists off for the session", function()
+	local w, r = handHome(21, LH)
+	local Mod = r.W.Mod("Net.RingRider")
+	local Trust = r.W.Mod("Net.RingTrust")
+	local refused = {}
+	Trust.toldRow = function(from, rw) if rw.name == "Bad Rowa" then refused[#refused + 1] = rw.name return false end end
+	dFrom(w, r, LH)
+	mFrom(w, r, LH, "f", { row("Bea Told", 6000), row("Bad Rowa", 6100) })
+	w:advance(2)
+	ok(listed(r, "Bea Told"), "an ordinary row is taken")
+	eq(listed(r, "Bad Rowa"), nil, "a row the trust part refuses is not listed")
+	eq(#refused, 1, "it was asked once") eq(Mod.stats().lists.refused, 1, "and counted")
+	Trust.listsOk = function() return false end
+	w:advance(3)
+	eq(Mod.home(), nil, "listsOk() false: no home, as in section A")
+	local questions = Mod.stats().lists.questions.l
+	w:advance(120)
+	eq(Mod.stats().lists.questions.l, questions, "no list question for the rest of the session")
+	T.clean(w)
+end)
+
+---------------------------------------------------------------------------
+-- Full clients: booking a told row, and the screen
+---------------------------------------------------------------------------
+
+local RIDE_KINDS = { R = true, A = true, N = true, C = true, S = true, T = true, P = true, B = true, G = true, V = true, L = true, Y = true, J = true }
+
+-- The ride messages of a world as "kind from to", in order (everything that is not a ride message is left out).
+local function rideLog(w)
+	local out = {}
+	for _, e in ipairs(w.addonLog) do
+		local kind = e.prefix == "WUBER" and tostring(e.text):match("^([^~]*)") or nil
+		if kind and RIDE_KINDS[kind] and e.chatType == "WHISPER" and e.result == 0 then
+			out[#out + 1] = kind .. " " .. tostring(e.from) .. " > " .. tostring(e.target)
+		end
+	end
+	return out
+end
+
+-- One ride with full clients. told: the rider is cut off from the channel and only knows a lighthouse, so the driver is a told
+-- row; otherwise she hears the driver on the channel as today. The same ride either way.
+local function bookScene(told)
+	local w = T.newWorld({ seed = 31 })
+	local x = lhDriver(w, T.ANITA)
+	local lh = lhDriver(w, "Lig Housea")
+	-- (the control rider whispers the lighthouse too, so the ride's notice to her is in both runs)
+	local r = told and listRider(w, { "Lig Housea" }) or listRider(w, { "Lig Housea", T.ANITA }, { rewrite = R.on })
+	T.settle(w)
+	T.goOnline(x)
+	T.goOnline(lh)
+	w:advance(20)
+	if told then
+		r.W.Mod("Net.RingRider").want(SPOT)
+		r.W.UI.Toggle(true)
+		w:advance(14) -- (before the second opinion: it would ask the told driver herself)
+		local d = r.W.drivers[r.W.Key(T.ANITA)]
+		ok(d and d.told, "the driver is known to the rider only as a told row")
+	else
+		r.W.UI.Toggle(true)
+		w:advance(14)
+		-- (she is cut off from the channel: the driver's own D reaches her by whisper, as it would if she had asked)
+		local dText
+		for _, e in ipairs(w.addonLog) do
+			if e.from == T.ANITA and e.prefix == "WUBER" and tostring(e.text):match("^D~") then dText = e.text end
+		end
+		ok(dText, "the driver has sent a D")
+		w:inject(T.ANITA, dText, "WHISPER", r)
+		w:advance(2)
+		ok(r.W.drivers[r.W.Key(T.ANITA)] and not r.W.drivers[r.W.Key(T.ANITA)].told, "the control rider hears the driver herself")
+	end
+	local before = #rideLog(w)
+	T.requestVia(r, "anita lift")
+	w:advance(1)
+	T.take(x)
+	w:advance(3)
+	local states = { r.W.ride and r.W.ride.state }
+	w:group({ T.ANITA, TESTCHAR })
+	w:move(TESTCHAR, SPOT)
+	w:advance(3)
+	states[#states + 1] = r.W.ride and r.W.ride.state
+	if w:openTrade(r, x) then
+		w:tradeMoney(r, 5000)
+		w:tradeAccept(r)
+		w:tradeAccept(x)
+	end
+	w:advance(3)
+	states[#states + 1] = r.W.ride and r.W.ride.state
+	r.W.Rate(5)
+	w:advance(3)
+	local log = rideLog(w)
+	local mine = {}
+	for i = before + 1, #log do mine[#mine + 1] = log[i] end
+	T.clean(w)
+	return mine, states, #(r.env.WuberDB.rides or {})
+end
+
+test("rings list rider: she books a driver she only knows as a told row, with full clients, and the ride sends exactly today's ride messages", function()
+	local told, tStates, tTrips = bookScene(true)
+	local plain, pStates, pTrips = bookScene(false)
+	ok(#plain >= 5, "the ride sends ride messages (" .. #plain .. ")")
+	eq(table.concat(told, "\n"), table.concat(plain, "\n"), "the same ride messages in the same order")
+	eq(table.concat(tStates, ","), table.concat(pStates, ","), "the same stages")
+	eq(tTrips, pTrips, "the same number of trips saved")
+	ok(tTrips >= 1, "the ride completed and was saved")
+end)
+
+test("rings list rider: nothing new on screen: the window with told rows shows no text that the same drivers first-hand would not show", function()
+	local function texts(client)
+		local set = {}
+		for _, t in ipairs(H.drawnTexts(client)) do
+			if not t.text:match("^%d+:%d+$") then set[t.text] = true end -- (the clock differs between two worlds)
+		end
+		return set
+	end
+	local w, r = handHome(41, LH)
+	dFrom(w, r, LH, 6000, "open", SPOT, "")
+	mFrom(w, r, LH, "f", { row("Bea Told", 6100), row("Cy Told", 7000, "b"), row("Di Told", 8000, "p") })
+	w:advance(3)
+	ok(listed(r, "Bea Told") and listed(r, "Bea Told").told, "the rows are told")
+	local w2 = T.newWorld({ seed = 41 })
+	local c = listRider(w2, {})
+	T.settle(w2)
+	c.W.UI.Toggle(true)
+	for _, e in ipairs({ { LH, 6000 }, { "Bea Told", 6100 }, { "Cy Told", 7000, "busy" }, { "Di Told", 8000, "paused" } }) do
+		dFrom(w2, c, e[1], e[2], e[3], SPOT, "")
+	end
+	w2:advance(3)
+	local told, first = texts(r), texts(c)
+	local n = 0
+	for s in pairs(first) do n = n + 1 end
+	ok(n > 5, "the window shows text (" .. n .. " strings)")
+	for s in pairs(told) do ok(first[s], "the told screen shows a string the first-hand screen lacks: " .. s) end
+	for s in pairs(first) do ok(told[s], "the first-hand screen shows a string the told screen lacks: " .. s) end
+	T.clean(w) T.clean(w2)
 end)

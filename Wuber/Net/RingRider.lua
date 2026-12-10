@@ -87,6 +87,7 @@ local S = {
 	failed = 0,       -- rounds that failed
 	starts = {},      -- when the latest rounds started
 	replaying = false,
+	silentSeen = nil, autoAt = nil, -- the silent-channel round: which ping it answered, and when it started
 }
 
 local function base() return W.Mod("Net.Base") end
@@ -208,6 +209,13 @@ function Mod.hold(scope, force, t)
 	if not Mod.on() then return false end
 	local Disc = W.Mod("Net.Discovery")
 	local round = Disc.round
+	-- the silent-channel round (once a session, the tick starts it as a forced round) is the rider's own business, not a
+	-- "Ping drivers" press: the home's rule applies to it
+	S.autoAt = nil
+	if force and round and round.silentPingAt ~= nil and round.silentPingAt ~= S.silentSeen then
+		S.silentSeen = round.silentPingAt
+		S.autoAt = t
+	end
 	if force then
 		-- "Ping drivers" and the silent-channel round always go; they are judged like any round
 		track(t)
@@ -720,7 +728,7 @@ end
 
 -- The clock (hook in Net.Beacons tickBeacon, once a second): section B's upkeep. Nothing while a switch is off.
 function Mod.tick()
-	if not Mod.listsOn() then return end
+	if W.RINGS_ON ~= true or W.RINGS_LISTS_ON ~= true then return end -- (a trust part that says "no lists" ends the home in step)
 	local ok, err = pcall(step)
 	if not ok then L.st.errors, L.lastError = L.st.errors + 1, tostring(err) end
 end
@@ -797,7 +805,8 @@ end
 -- confirmed and older-version drivers (each at most once per OLD_GAP); everybody else is the lighthouse's business. Forced
 -- rounds ("Ping drivers") and the closed window's rounds are as in section A.
 function Mod.skip(e, scope, force)
-	if force or scope ~= "full" or not Mod.listsOn() then return false end
+	if force and S.autoAt ~= base().now() then return false end
+	if scope ~= "full" or not Mod.listsOn() then return false end
 	local h = L.home
 	if not h or h.state ~= "home" then return false end
 	if e.fav or e.unconfirmed then return false end
