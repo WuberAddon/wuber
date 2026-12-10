@@ -154,6 +154,7 @@ drawn	Also called
 drawn	Always
 drawn	Always narrow
 drawn	Animations
+drawn	Another ten
 drawn	Anything you want to remember (200 letters)
 drawn	Ask for clickers
 drawn	Ask or search settings
@@ -226,6 +227,7 @@ drawn	Delivering: on
 drawn	Details
 drawn	Dismiss
 drawn	Distances (time saved, map pins)
+drawn	Don't leave now: it usually gets busy in %d minutes.
 drawn	Don't pay this trade: pay %s.
 drawn	Don't serve again until %s
 drawn	Don't show
@@ -296,6 +298,7 @@ drawn	How whispers leave
 drawn	I can click
 drawn	I have a second account to alert
 drawn	I need clickers
+drawn	In those ten minutes: %d riders, %s. Another ten?
 drawn	In your bags
 drawn	In your own words (empty: sends nothing).
 drawn	Invite my crew
@@ -304,7 +307,9 @@ drawn	Invite riders who whisper me
 drawn	Invite to Wuber
 drawn	Invited %s
 drawn	Invites and groups
+drawn	It can take a while. That is normal.
 drawn	It reaches every Wuber on your realm.
+drawn	Just 10 more minutes
 drawn	Just me
 drawn	Just you
 drawn	Kalimdor

@@ -431,7 +431,10 @@ function setOnline(on, waitCrew)
 		toast(W.L["Tip: put the word Wuber in any advert you type yourself. Wuber players' addons hear it and find you."], "info")
 	end
 	D.Refresh()
-	if shiftEnds and not IsOpen() then D.ShiftEnded(dr("ShiftSummary"), cut) end
+	if shiftEnds and not IsOpen() then
+		if D.ClearTenMore then D.ClearTenMore() end
+		D.ShiftEnded(dr("ShiftSummary"), cut)
+	end
 	return true
 end
 
@@ -755,6 +758,94 @@ function D.PaintAdvert(v, online)
 		b:SetActive(why ~= "crew")
 		if why ~= "crew" then b.label:SetTextColor(T.RGB("muted")) end
 	end
+end
+
+-- (2.6.3, step 08a) Quiet stay line & [Just 10 more minutes] state (in-memory per quiet spell / open shift)
+local QUIET_SECS = 600
+local TEN_MORE_SECS = 600
+local stayState = {}
+
+local function epochNow()
+	if type(time) == "function" then
+		local ok, t = pcall(time)
+		if ok and type(t) == "number" then return t end
+	end
+	return math.floor(GetTime())
+end
+
+function D.ClearTenMore()
+	stayState.tenStart, stayState.tenEnd, stayState.tenDone = nil, nil, nil
+end
+
+function D.StartTenMore()
+	if not IsOpen() or RaidMode() or D.Role() ~= "driver" then return false end
+	stayState.tenStart = epochNow()
+	stayState.tenEnd = now() + TEN_MORE_SECS
+	stayState.tenDone = nil
+	if type(D.RefreshNow) == "function" then D.RefreshNow() elseif type(D.Refresh) == "function" then D.Refresh(true) end
+	return true
+end
+
+function D.TenMoreInfo(t)
+	if not IsOpen() or RaidMode() or D.Role() ~= "driver" then
+		D.ClearTenMore()
+		return nil
+	end
+	t = t or now()
+	if stayState.tenDone then
+		return { mode = "done", rides = stayState.tenDone.rides, copper = stayState.tenDone.copper }
+	end
+	if stayState.tenEnd then
+		if t < stayState.tenEnd then
+			return { mode = "counting", left = math.max(0, math.ceil(stayState.tenEnd - t)) }
+		end
+		local tot = dr("LogTotals", stayState.tenStart or epochNow())
+		stayState.tenDone = {
+			rides = type(tot) == "table" and N(tot.rides) or 0,
+			copper = type(tot) == "table" and N(tot.copper) or 0,
+		}
+		stayState.tenStart, stayState.tenEnd = nil, nil
+		return { mode = "done", rides = stayState.tenDone.rides, copper = stayState.tenDone.copper }
+	end
+	local mins = N(dr("BusySoon"))
+	if mins then return { mode = "offer", mins = mins } end
+	return nil
+end
+
+-- Returns the ONE stay line after 10 quiet minutes while open, or nil before 10 minutes / when riders are present.
+function D.StayLine(hasRiders, t)
+	if not IsOpen() or IsPaused() or RaidMode() or D.Role() ~= "driver" then
+		stayState.quietSince, stayState.line = nil, nil
+		return nil
+	end
+	if hasRiders then
+		stayState.quietSince, stayState.line = nil, nil
+		return nil
+	end
+	t = t or now()
+	if not stayState.quietSince then
+		stayState.quietSince = t
+		return nil
+	end
+	if t - stayState.quietSince < QUIET_SECS then return nil end
+	if stayState.line then return stayState.line end
+
+	local BZ = W.BusyZones
+	local s = type(BZ) == "table" and call(BZ.Summary) or nil
+	local asking = type(s) == "table" and N(s.asking) or 0
+	if asking > 0 then
+		stayState.line = W.Plural(asking, "%d rider asked for a summon in the last 10 minutes", "%d riders asked for a summon in the last 10 minutes")
+	else
+		local mins = N(dr("BusySoon"))
+		if mins then
+			local busyPara = W.Plural(mins, "Don't leave now: it usually gets busy in %d minute.", "Don't leave now: it usually gets busy in %d minutes.")
+			stayState.line = busyPara
+		else
+			local quietPara = W.L["It can take a while. That is normal."]
+			stayState.line = quietPara
+		end
+	end
+	return stayState.line
 end
 
 -- for other modules (REFACTOR-MAP section 2): set at the end, when every local holds its final value
