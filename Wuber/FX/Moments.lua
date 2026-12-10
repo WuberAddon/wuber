@@ -406,6 +406,9 @@ local function playVig(replay)
 	local cy, cs = h * 0.16, math.floor(h * 0.22 + 0.5)
 	if not vigCard then vigCard = buildVigCard(h) end
 	local card = vigCard
+	local textW = math.max(320, math.floor(h * 0.9))
+	card.kicker:SetWidth(textW)
+	card.title:SetWidth(textW)
 	card.kicker:SetText(W.L["VIG"])
 	card.title:SetText(W.L["Very Important Geezer"])
 	card.halo:SetSize(h * 1.25, h * 0.95)
@@ -486,6 +489,7 @@ function FX.OnVig(replay)
 	local ok, err = pcall(playVig, replay == true)
 	if not ok then W.Error("fx vig", err) end
 end
+Mod.StopVig = stopVigCard
 
 W.Listen("RIDE", function(r) FX.OnRide(r) end)
 W.Listen("RATING", function(id, name, stars) FX.OnRating(id, name, stars) end)

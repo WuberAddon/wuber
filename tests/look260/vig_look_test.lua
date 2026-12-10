@@ -616,3 +616,35 @@ test("vig combat unlock: combat interrupting post-combat celebration before 3.10
 	T.clean(w2)
 	T.clean(w)
 end)
+
+test("vig celebration: kicker and title have explicit box width for --collect-labels and StopVig hides cleanly", function()
+	local w = T.newWorld()
+	local r = T.rider(w, "VigBox Rider")
+	T.settle(w)
+	local W = r.W
+	W.db.fx = false -- calm mode
+	W.FX.OnVig(true)
+	w:advance(0.5)
+	local sawKicker, sawTitle = false, false
+	for _, o in ipairs(r.widgets) do
+		local s = H.state[o]
+		if s and s.otype == "FontString" and o:IsVisible() then
+			if s.text == "VIG" and s.w and s.w >= 320 then sawKicker = true end
+			if s.text == "Very Important Geezer" and s.w and s.w >= 320 then sawTitle = true end
+		end
+	end
+	ok(sawKicker, "VIG kicker has explicit box width for --collect-labels")
+	ok(sawTitle, "Very Important Geezer title has explicit box width for --collect-labels")
+	local M = W.Mod("FX.Moments")
+	ok(type(M) == "table" and type(M.StopVig) == "function", "FX.Moments.StopVig exists")
+	M.StopVig()
+	local anyVisible = false
+	for _, o in ipairs(r.widgets) do
+		local s = H.state[o]
+		if s and s.otype == "FontString" and (s.text == "VIG" or s.text == "Very Important Geezer") and o:IsVisible() then
+			anyVisible = true
+		end
+	end
+	eq(anyVisible, false, "StopVig hides VIG celebration texts immediately")
+	T.clean(w)
+end)

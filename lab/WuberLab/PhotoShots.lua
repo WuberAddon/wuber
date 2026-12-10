@@ -380,7 +380,7 @@ local function demoDrivers()
 		["mia runner"] = { name = "Mia Runner", key = "mia runner", dest = "Undercity", price = 5000, state = "open", team = 3,
 			service = "Mia's Rides", heard = t0, ver = "2.3.0", badge = "bolt" },
 		["bob stone"] = { name = "Bob Stone", key = "bob stone", dest = "Ratchet", price = 6000, state = "open", team = 1,
-			service = "Bob's Rides", heard = t0, badge = "star", rank = 35 },
+			service = "Bob's Rides", heard = t0, badge = "star" },
 		["ivy moss"] = { name = "Ivy Moss", key = "ivy moss", dest = "Booty Bay", price = 7500, state = "busy", team = 2,
 			service = "Ivy's Express", heard = t0, queue = 2, badge = "flame" },
 	}
@@ -457,7 +457,6 @@ local function homeBase(W, drivers, mine)
 	stub(W, "SummonerMapOK", function() return true end)
 	stub(W, "AlreadyAt", function() return nil end) -- (wherever the tester stands, the demo rider is elsewhere)
 	stub(W, "IsCreator", function(k) return k == DEMO_FOUNDER_KEY end)
-	stub(W, "IsVig", function(k) return k == "bob stone" end)
 	stub(W, "FounderSummon", function() return false end)
 	stub(W, "InGroup", function() return false end)
 	bounty(W, mine, DEMAND)
