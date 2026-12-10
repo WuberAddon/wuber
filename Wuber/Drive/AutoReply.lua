@@ -1,7 +1,8 @@
 -- Module: Drive.AutoReply
 -- Purpose: Auto-reply whisper for clear public summon requests (Wuber 2.4).
--- API: W.Drive, DR.REPLY_EVERY, DR.REPLY_MAX, DR.PORTAL_REPLY_HOURLY, DR.ReplyText, DR.DealText,
---   DR.ReplyPlace, DR.PortalAsk, DR.CanReply, DR.ReplyTurn, DR.TryReply, DR.LastReply, DR.ReplyHeard
+-- API: W.Drive, DR.REPLY_EVERY, DR.REPLY_MAX, DR.REPLY_AGAIN, DR.PORTAL_REPLY_HOURLY, DR.ReplyText, DR.DealText,
+--   DR.ReplyPlace, DR.PortalAsk, DR.CanReply, DR.ReplyTurn, DR.TryReply, DR.LastReply, DR.ReplyHeard,
+--   DR.ReplyAsked, DR.CanManualReply, DR.ManualReply
 -- Internals: (none)
 -- Uses: Drive.Places, Drive.Careful (nothing bound at load: DR.AskedPlaces, DR.PlaceEntry, DR.Norm, DR.DestIn,
 --   DR.MultiStation and DR.Careful are called at run time; the list keeps this file after them in the TOC)
@@ -22,6 +23,14 @@
 -- place this driver serves, to their full two-part name, at most once per person per hour (remembered in the
 -- saved table), never in combat, in a raid, in an instance or while a ride is in progress, never to anyone in
 -- the group. Never add a second call and never loosen a limit without the author's yes.
+--
+-- THE REPLY BUTTON (the author's yes of 8 Dec 2026): DR.ManualReply sends one whisper through the same
+-- sendWhisper on a driver's click of the row's Reply button. It skips ONLY (1) the strict reading of the
+-- public line, (2) DR.ReplyTurn, (3) DR.Busy (mid-ride), and (4) the automatic-whisper settings
+-- (autoInvite, watchPublic, autoReply, ChatMode). Every other limit stays: once per person per hour
+-- (re-allowed after a newer public request from that person, with a DR.REPLY_AGAIN = 10 s floor), 30/hr
+-- and 8 s gap (10/hr portals) shared with automatic whispers, never in combat/raid/instance, never to
+-- group/blocked/held/riders/drivers/self, only while open and able to invite, one lead per click.
 
 local _, W = ...
 local Mod = W.Module("Drive.AutoReply", { "Drive.Places", "Drive.Careful" })
@@ -37,11 +46,13 @@ DR.REPLY_MAX = 200
 DR.REPLY_GAP = 8
 DR.REPLY_HOURLY = 30
 DR.PORTAL_REPLY_HOURLY = 10
+DR.REPLY_AGAIN = 10
 
 local sentAt = {} -- W.Now() of each whisper-back sent, oldest first (this session only)
 local portalSentAt = {} -- W.Now() of each portal whisper-back sent in the last hour
 
 local sessionReplied = {}
+local askedAt = {} -- key -> wallNow() of newest public request heard this session (at most DR.REPLY_MAX entries)
 local lastReply = nil
 
 local function wallNow()
@@ -109,6 +120,37 @@ local function recordReply(key, now)
 	r[key] = now
 	sessionReplied[key] = { wall = now, mono = (W.Now and W.Now()) or 0 }
 	return true
+end
+
+-- Records that this person made a public request now (session only, capped at DR.REPLY_MAX).
+-- Used by the manual Reply button to allow one re-reply after a newer public request (>= DR.REPLY_AGAIN s).
+local function recordAsked(nameOrKey)
+	local clean = W.SplitName and W.SplitName(nameOrKey) or W.Str(nameOrKey)
+	local key = clean and clean ~= "" and (W.Key and W.Key(clean) or clean) or nil
+	if not key or key == "" or #key > 80 then return false end
+	local now = wallNow()
+	if askedAt[key] == nil then
+		local count = 0
+		for _ in pairs(askedAt) do count = count + 1 end
+		while count >= DR.REPLY_MAX do
+			local oldK, oldT
+			for k, v in pairs(askedAt) do
+				local tv = W.Num(v) or 0
+				if not oldK or tv < oldT or (tv == oldT and tostring(k) < tostring(oldK)) then
+					oldK, oldT = k, tv
+				end
+			end
+			if not oldK then break end
+			askedAt[oldK] = nil
+			count = count - 1
+		end
+	end
+	askedAt[key] = now
+	return true
+end
+
+function DR.ReplyAsked(nameOrKey)
+	return recordAsked(nameOrKey)
 end
 
 -- (#72, multibox) A crew window told us it whispered this asker: the same hour holds here, so a sister window never
@@ -435,73 +477,9 @@ local function underCap(isPortal)
 	return true
 end
 
-function DR.CanReply(sender, isPortal, justRequested)
+local function canReply(sender, isPortal, justRequested, manual)
 	if not DR.on or not DR.Role or DR.Role() ~= "driver" then
 		return false, "not a driver"
-	end
-	if not (DR.Selling and DR.Selling()) then
-		return false, "not open"
-	end
-	if DR.LastRide and DR.LastRide() then
-		return false, "last ride"
-	end
-	local opts = DR.opts and DR.opts() or {}
-	if opts.autoInvite ~= true then
-		return false, "Inviting riders who whisper you or ask in the app is off"
-	end
-	if opts.watchPublic ~= true then
-		return false, "Listing people who ask for a summon in public chat is off"
-	end
-	if opts.autoReply == false then
-		return false, "Whisper back to public requests is off"
-	end
-	-- "How whispers leave": only the mode that whispers (macro, which "auto" is) replies by itself. Off sends
-	-- nothing; Chat box needs the player's own Enter, so an auto-reply sends nothing there.
-	if DR.ChatMode and DR.ChatMode() ~= "macro" then
-		return false, "whispers are not set to go by themselves"
-	end
-	if W.IsBlocked and W.IsBlocked("chat") then
-		return false, "the game refuses addon chat"
-	end
-	if W.IsBlocked and W.IsBlocked("invite") then
-		return false, "the game refuses addon invites"
-	end
-	if DR.IsPaused and DR.IsPaused() then
-		return false, "paused"
-	end
-	if DR.Travelling and DR.Travelling() then
-		return false, "travelling"
-	end
-	if DR.CanInvite and not DR.CanInvite() then
-		return false, "cannot invite"
-	end
-	if W.InCombat and W.InCombat() then
-		return false, "in combat"
-	end
-	if DR.InRaid and DR.InRaid() then
-		return false, "in a raid"
-	end
-	if W.InInstance and W.InInstance() then
-		return false, "in an instance"
-	end
-	-- (driver auto pause) away or on a flight (an instance is named above)
-	if DR.AutoPauseReason and DR.AutoPauseReason() then
-		return false, "paused (away or on a flight)"
-	end
-	-- (2.5.1) "Keep driving with clickers offline": the reply's words promise a summon right away, so none goes out
-	if DR.CrewParked and DR.CrewParked() then
-		return false, "clickers offline"
-	end
-	if not justRequested and DR.Busy and DR.Busy() then
-		return false, "a ride is in progress"
-	end
-	if DR.inviteHold and W.Now and W.Now() < DR.inviteHold then
-		return false, "invites paused"
-	end
-	if DR.GroupSize and DR.MaxGroup and DR.Count and DR.FreeSeats then
-		if DR.FreeSeats() <= 0 then
-			return false, "group is full"
-		end
 	end
 	local target, clean = replyTarget(sender)
 	if not target then
@@ -535,14 +513,106 @@ function DR.CanReply(sender, isPortal, justRequested)
 	if c and c.state ~= "lead" and c.state ~= "done" and not justRequested then
 		return false, "already a rider"
 	end
-	if alreadyReplied(key, wallNow()) then
-		return false, "already whispered within the hour"
+	if not (DR.Selling and DR.Selling()) then
+		return false, "not open"
+	end
+	if DR.LastRide and DR.LastRide() then
+		return false, "last ride"
+	end
+	if not manual then
+		local opts = DR.opts and DR.opts() or {}
+		if opts.autoInvite ~= true then
+			return false, "Inviting riders who whisper you or ask in the app is off"
+		end
+		if opts.watchPublic ~= true then
+			return false, "Listing people who ask for a summon in public chat is off"
+		end
+		if opts.autoReply == false then
+			return false, "Whisper back to public requests is off"
+		end
+		-- "How whispers leave": only the mode that whispers (macro, which "auto" is) replies by itself. Off sends
+		-- nothing; Chat box needs the player's own Enter, so an auto-reply sends nothing there.
+		if DR.ChatMode and DR.ChatMode() ~= "macro" then
+			return false, "whispers are not set to go by themselves"
+		end
+	end
+	if W.IsBlocked and W.IsBlocked("chat") then
+		return false, "the game refuses addon chat"
+	end
+	if W.IsBlocked and W.IsBlocked("invite") then
+		return false, "the game refuses addon invites"
+	end
+	if DR.IsPaused and DR.IsPaused() then
+		return false, "paused"
+	end
+	if DR.Travelling and DR.Travelling() then
+		return false, "travelling"
+	end
+	if DR.CanInvite and not DR.CanInvite() then
+		return false, "cannot invite"
+	end
+	if W.InCombat and W.InCombat() then
+		return false, "in combat"
+	end
+	if DR.InRaid and DR.InRaid() then
+		return false, "in a raid"
+	end
+	if W.InInstance and W.InInstance() then
+		return false, "in an instance"
+	end
+	-- (driver auto pause) away or on a flight (an instance is named above)
+	if DR.AutoPauseReason and DR.AutoPauseReason() then
+		return false, "paused (away or on a flight)"
+	end
+	-- (2.5.1) "Keep driving with clickers offline": the reply's words promise a summon right away, so none goes out
+	if DR.CrewParked and DR.CrewParked() then
+		return false, "clickers offline"
+	end
+	if not manual and not justRequested and DR.Busy and DR.Busy() then
+		return false, "a ride is in progress"
+	end
+	if DR.inviteHold and W.Now and W.Now() < DR.inviteHold then
+		return false, "invites paused"
+	end
+	if DR.GroupSize and DR.MaxGroup and DR.Count and DR.FreeSeats then
+		if DR.FreeSeats() <= 0 then
+			return false, "group is full"
+		end
+	end
+	local now = wallNow()
+	if alreadyReplied(key, now) then
+		if not manual then
+			return false, "already whispered within the hour"
+		end
+		local r = repliedDB(false)
+		local stamp = W.Num(r and r[key])
+		local asked = W.Num(askedAt[key])
+		if not stamp or stamp > now then
+			return false, "already whispered within the hour"
+		end
+		if not asked or asked <= stamp then
+			local mins = math.max(1, math.floor((now - stamp) / 60))
+			return false, "already whispered within the hour", mins
+		end
+		local elapsed = now - stamp
+		local sess = sessionReplied[key]
+		if sess and sess.wall == stamp and W.Now then
+			local monoElapsed = W.Now() - sess.mono
+			if monoElapsed < elapsed then elapsed = monoElapsed end
+		end
+		if elapsed < DR.REPLY_AGAIN then
+			return false, "asked again: wait a few seconds"
+		end
 	end
 	local room, roomWhy = underCap(isPortal)
 	if not room then
 		return false, roomWhy
 	end
 	return true
+end
+
+function DR.CanReply(sender, isPortal, justRequested)
+	return canReply(sender, isPortal, justRequested, false)
 end
 
 -- (the lead's review) One whisper per asker, however many Wuber drivers hear the line: five drivers open in one
@@ -637,6 +707,31 @@ function DR.ReplyTurn(askerKey, place, isRelay)
 	return true
 end
 
+local function deliverReply(key, clean, target, place, line, isPortal)
+	local now = wallNow()
+	-- (lead review) remembered BEFORE the call, so an error can never whisper the same player twice; a whisper
+	-- that cannot be remembered is not sent
+	local rdb = repliedDB(false)
+	local beforeStamp, beforeSess = rdb and rdb[key], sessionReplied[key]
+	if not recordReply(key, now) then
+		return false, "nowhere to remember the whisper"
+	end
+	local ok, sent = W.Try("chat", sendWhisper, line, target)
+	if not (ok and sent) then
+		-- (prep-242 AU24-11) the game refused: forget it, so the asker is answered next time
+		local r = repliedDB(false)
+		if r then r[key] = beforeStamp end
+		sessionReplied[key] = beforeSess
+		return false, (W.IsBlocked and W.IsBlocked("chat")) and "the game refuses addon chat" or "could not send"
+	end
+	local monoNow = W.Now and W.Now() or 0
+	sentAt[#sentAt + 1] = monoNow
+	if isPortal then portalSentAt[#portalSentAt + 1] = monoNow end
+	tellCrew(key)
+	lastReply = { to = clean, place = place, at = now }
+	return true
+end
+
 -- dealPrice (accept lower price): the asker's own price the driver accepts; the whisper names it (DR.DealText).
 local function tryReply(sender, text, verdict, invited, justRequested, relayPlace, dealPrice)
 	local isPortal = (verdict == "portal")
@@ -691,31 +786,109 @@ local function tryReply(sender, text, verdict, invited, justRequested, relayPlac
 	if not line or #line > 255 then
 		return false, "reply too long"
 	end
-	local now = wallNow()
-	-- (lead review) remembered BEFORE the call, so an error can never whisper the same player twice; a whisper
-	-- that cannot be remembered is not sent
-	local rdb = repliedDB(false)
-	local beforeStamp, beforeSess = rdb and rdb[key], sessionReplied[key]
-	if not recordReply(key, now) then
-		return false, "nowhere to remember the whisper"
+	return deliverReply(key, clean, target, place, line, isPortal)
+end
+
+local function manualPlace(c)
+	local served = servedList()
+	if not served or #served == 0 then
+		return nil, "no single place"
 	end
-	local ok, sent = W.Try("chat", sendWhisper, line, target)
-	if not (ok and sent) then
-		-- (prep-242 AU24-11) the game refused: forget it, so the asker is answered next time
-		local r = repliedDB(false)
-		if r then r[key] = beforeStamp end
-		sessionReplied[key] = beforeSess
-		return false, (W.IsBlocked and W.IsBlocked("chat")) and "the game refuses addon chat" or "could not send"
+	local place, isPortal = nil, false
+	local pa = W.Str(c.portalAsk)
+	if pa and pa ~= "" then
+		for _, s in ipairs(served) do
+			if sameKnown(pa, s) then
+				place = s
+				isPortal = true
+				break
+			end
+		end
 	end
-	local monoNow = W.Now and W.Now() or 0
-	sentAt[#sentAt + 1] = monoNow
-	if isPortal then portalSentAt[#portalSentAt + 1] = monoNow end
-	tellCrew(key)
-	lastReply = { to = clean, place = place, at = now }
-	return true
+	if not place then
+		if #served == 1 then
+			place = W.Str(served[1])
+		else
+			local cand = W.Str(c.station) or W.Str(c.askedFor)
+			if cand and cand ~= "" then
+				for _, s in ipairs(served) do
+					if sameKnown(cand, s) then
+						place = s
+						break
+					end
+				end
+			end
+		end
+	end
+	if not place or place == "" then
+		return nil, "no single place"
+	end
+	local checked, why = replyBackChecks(place)
+	if not checked then
+		return nil, why
+	end
+	return checked, nil, isPortal
+end
+
+function DR.CanManualReply(c)
+	if type(c) ~= "table" then
+		return false, "not a lead"
+	end
+	if c.state ~= "lead" then
+		if c.state ~= "done" then
+			return false, "already a rider"
+		end
+		return false, "not a lead"
+	end
+	if c.source == "whisper" or c.helperOf or c.cameWith or c.busy or c.wantsPrice or c.elsewhere or c.askWhere then
+		return false, "not a chat lead"
+	end
+	if not DR.on or not DR.Role or DR.Role() ~= "driver" then
+		return false, "not a driver"
+	end
+	local place, pWhy, isPortal = manualPlace(c)
+	if not place then
+		return false, pWhy
+	end
+	local can, why, mins = canReply(c.name, isPortal, false, true)
+	if not can then
+		return false, why, mins
+	end
+	local dealPrice = DR.AgreedPrice and DR.AgreedPrice(c) or nil
+	local line = (dealPrice and DR.DealText(place, dealPrice)) or DR.ReplyText(place)
+	if not line or #line > 255 then
+		return false, "reply too long"
+	end
+	return true, place, isPortal
+end
+
+function DR.ManualReply(c)
+	local can, placeOrWhy, isPortal = DR.CanManualReply(c)
+	if not can then
+		return false, placeOrWhy
+	end
+	local place = placeOrWhy
+	isPortal = isPortal == true
+	local target, clean = replyTarget(c.name)
+	if not target then
+		return false, "not a full name"
+	end
+	local key = W.Key(clean)
+	if not key then
+		return false, "not a full name"
+	end
+	local dealPrice = DR.AgreedPrice and DR.AgreedPrice(c) or nil
+	local line = (dealPrice and DR.DealText(place, dealPrice)) or DR.ReplyText(place)
+	if not line or #line > 255 then
+		return false, "reply too long"
+	end
+	local ok, why = deliverReply(key, clean, target, place, line, isPortal)
+	if DR.ReplyNote then DR.ReplyNote(key, ok, why, "hand") end
+	return ok, why
 end
 
 function DR.TryReply(sender, text, verdict, invited, justRequested, relayPlace, dealPrice)
+	recordAsked(sender)
 	local ok, why = tryReply(sender, text, verdict, invited, justRequested, relayPlace, dealPrice)
 	if DR.ReplyNote then DR.ReplyNote(sender, ok, why, "auto") end
 	return ok, why

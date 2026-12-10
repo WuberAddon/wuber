@@ -4100,6 +4100,10 @@ L["Note..."] = "Nota..."
 -- L["That's your 25th rider tonight."] = "That's your 25th rider tonight."
 -- L["That's your 50th rider tonight."] = "That's your 50th rider tonight."
 
+-- [14b] TODO: translate
+-- L["Reply"] = "Reply"
+-- L["Whispers them Wuber's reply, once."] = "Whispers them Wuber's reply, once."
+
 -- [05a]
 -- L["Suggestions"] = "Suggestions"
 -- L["suggestions for you hearthstone quests next stop home"] = "suggestions for you hearthstone quests next stop home"
