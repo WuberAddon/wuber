@@ -840,6 +840,7 @@ local function tickBeacon()
 	tickPrivate(W.DriverBeacon())
 	local b = beaconFor(nil)
 	if W.RINGS_ON then W.Mod("Net.Rings").tick(b, signature, beaconArgs) end -- rings
+	if W.RINGS_ON then W.Mod("Net.RingList").tick() end -- rings
 	tickPush(b)
 	tickPass(b)
 	if W.TickAnnounce then W.TickAnnounce(b) end
