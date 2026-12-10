@@ -463,6 +463,7 @@ drawn	Remove my listing
 drawn	Remove riders after the thanks
 drawn	Removed from the group
 drawn	Replay
+drawn	Reply
 drawn	Report a bug
 drawn	Request buttons
 drawn	Request summon · %s
