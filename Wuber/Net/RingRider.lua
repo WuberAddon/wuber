@@ -63,6 +63,7 @@ local K = {
 	RENEW = 60,                    -- a renewal of the list question this often (moved by up to a tenth)
 	RENEW_SPREAD = 0.1,
 	SECOND_MIN = 20,               -- the second opinion is asked this long ...
+	SECOND_WINDOW = 3,             -- the second opinion may come in two M: judged this long after the first
 	SECOND_MAX = 30,               -- ... to this after the first list of a new home
 	SOLE_KEEP = 150,               -- a row only the home vouches for, and the second driver does not know, lives this long
 	TOLD_KEEP = 150,               -- rows told by a home or second driver who is gone live this long
@@ -312,7 +313,8 @@ local function spread(seconds, fraction)
 	return seconds * (1 + (math.random() * 2 - 1) * fraction)
 end
 
--- The place the rider wants: what Mod.want set, else the place of the rider list's filter (read only), else none.
+-- The place the rider wants: what Mod.want set, else the place of the rider list's filter (read only), else "" (everything:
+-- she has no place picked and looks at all drivers; her home is asked for every place).
 local function wantedPlace()
 	if L.useExplicit then return L.explicit end
 	local ok, place = pcall(function()
@@ -322,10 +324,10 @@ local function wantedPlace()
 		return type(f) == "table" and f.place or nil
 	end)
 	if ok and type(place) == "string" and place ~= "" then return place end
-	return nil
+	return ""
 end
 
--- Sets the place this rider is looking for (nil: go back to reading the rider list's filter).
+-- Sets the place this rider is looking for ("": everything; nil: go back to reading the rider list's filter).
 function Mod.want(place)
 	if place == nil then
 		L.explicit, L.useExplicit = nil, false
@@ -436,7 +438,7 @@ end
 local function heldRows(place, firstHandOnly)
 	local me, out = base().myKey(), {}
 	for key, d in pairs(W.drivers) do
-		if key ~= me and d.state and d.price and d.dest and W.SamePlace(d.dest, place) and not (firstHandOnly and d.told) then
+		if key ~= me and d.state and d.price and (place == "" or (d.dest and W.SamePlace(d.dest, place))) and not (firstHandOnly and d.told) then
 			out[#out + 1] = { key = key, state = d.state, price = d.price, told = d.told == true, heard = d.heard or 0 }
 		end
 	end
@@ -557,12 +559,12 @@ local function pickCandidate(place, t, except)
 		have[key] = true
 		if not d.told and key ~= except and usable(key, t) and d.state == "open" and capable(d) then
 			local e = { key = key, name = d.name, addr = d.addr or d.name }
-			if d.dest and W.SamePlace(d.dest, place) then t1[#t1 + 1] = e else t3[#t3 + 1] = e end
+			if place == "" or (d.dest and W.SamePlace(d.dest, place)) then t1[#t1 + 1] = e else t3[#t3 + 1] = e end
 		end
 	end
 	for key, s in pairs(B.seenList()) do
 		if not have[key] and key ~= except and type(s) == "table" and s.name and usable(key, t) and W.SeenHere(s)
-			and s.place and W.SamePlace(s.place, place) then
+			and (place == "" or (s.place and W.SamePlace(s.place, place))) then
 			t2[#t2 + 1] = { key = key, name = s.name, addr = s.addr or s.name }
 		end
 	end
@@ -684,7 +686,12 @@ local function advanceHome(t)
 			L.st.homes = L.st.homes + 1
 			h.secondAt = t + K.SECOND_MIN + math.random() * (K.SECOND_MAX - K.SECOND_MIN)
 		end
-		h.renewAt = t + spread(K.RENEW, K.RENEW_SPREAD)
+		if h.widen then
+			h.widen = nil
+			h.renewAt = t -- the place was cleared: the same home is asked again for everything at once
+		else
+			h.renewAt = t + spread(K.RENEW, K.RENEW_SPREAD)
+		end
 		refreshVouched(h.key, t)
 	elseif (a.sentAt and t - a.sentAt > K.Q_TIMEOUT) or (not a.sentAt and t - a.stagedAt > K.SEND_WAIT) then
 		failHome(t)
@@ -696,7 +703,7 @@ local function secondOpinion(h, t)
 	local B = base()
 	local pool = {}
 	for key, d in pairs(W.drivers) do
-		if key ~= h.key and not d.told and d.state == "open" and capable(d) and usable(key, t) and d.dest and W.SamePlace(d.dest, h.place) then
+		if key ~= h.key and not d.told and d.state == "open" and capable(d) and usable(key, t) and (h.place == "" or (d.dest and W.SamePlace(d.dest, h.place))) then
 			pool[#pool + 1] = { key = key, name = d.name, addr = d.addr or d.name }
 		end
 	end
@@ -721,6 +728,20 @@ local function scanOld(t)
 	end
 end
 
+-- The second opinion's verdict, a moment after its first M (it may come in two): the trust part hears how many rows it added
+-- and how many of mine it did not know; "rehome" leaves the home.
+local function auditSecond(t)
+	local h, s = L.home, L.second
+	s.audited = true
+	local flagged = 0
+	for _ in pairs(s.flagged or {}) do flagged = flagged + 1 end
+	if trust("audit", h.key, s.key, s.added or 0, flagged) == "rehome" then
+		L.tried[h.key] = t + K.RETRY_SAME
+		L.st.rehomed = L.st.rehomed + 1
+		loseHome(t)
+	end
+end
+
 -- Hearsay is for the rider's own list and nothing else: an open driver keeps none.
 local function dropAllTold()
 	for key in pairs(L.told) do dropTold(key, "open") end
@@ -739,9 +760,20 @@ local function step()
 		L.lost = {}
 	end
 	local on = active()
-	local place = on and wantedPlace() or nil
+	local place = on and wantedPlace() or nil -- "" is everything
 	local h = L.home
-	if h and (not on or not place or not W.SamePlace(place, h.place)) then loseHome(t) h = nil end
+	if h and (not on or not place) then
+		loseHome(t) h = nil
+	elseif h and h.place ~= "" and place ~= h.place and not W.SamePlace(place, h.place) then
+		if place == "" then
+			-- from a place to none: the same home, asked for everything at once
+			h.place = ""
+			if h.state == "home" and not h.ask then h.renewAt = t else h.widen = true end
+		else
+			loseHome(t) h = nil
+		end
+	end
+	-- (a home made for everything keeps its home when a place is picked: its list covers every place)
 	expireTold(t)
 	if on then scanOld(t) end
 	if on and place then
@@ -749,6 +781,7 @@ local function step()
 			advanceHome(t)
 			h = L.home
 			if h and h.state == "home" and not h.secondDone and t >= h.secondAt then secondOpinion(h, t) end
+			if L.second and L.second.gotAt and not L.second.audited and t - L.second.gotAt >= K.SECOND_WINDOW then auditSecond(t) end
 		elseif t >= L.nextAt and t - L.lastTry >= K.TRY_GAP then
 			chooseHome(t, place)
 		end
@@ -783,16 +816,18 @@ function Mod.heardM(addr, name, key, m)
 		local good = false
 		if a and h and t - a.at <= K.ASKED_KEEP then
 			if m.what == "s" then
-				good = a.what == "s" and L.second ~= nil and L.second.key == key and not L.second.done
+				good = a.what == "s" and L.second ~= nil and L.second.key == key and not L.second.audited
+					and (L.second.gotAt == nil or t - L.second.gotAt <= K.SECOND_WINDOW)
 			elseif m.what == "f" or m.what == "c" then
 				good = a.what == "l" and h.key == key
 			end
 		end
 		if not good then L.st.ignored = L.st.ignored + 1 return end
-		local place = (m.place ~= "" and m.place) or a.place
+		local place = m.place -- (the place of a row is f3 of the M it came in; empty: a driver with no set destination)
 		local me, added = base().myKey(), 0
 		if m.what == "s" then
-			L.second.done, L.second.got = true, true
+			L.second.got = true
+			L.second.gotAt = L.second.gotAt or t
 			h.secondKey = key
 			L.lost[key] = nil
 		else
@@ -804,11 +839,14 @@ function Mod.heardM(addr, name, key, m)
 		end
 		L.st.lists[m.what] = L.st.lists[m.what] + 1
 		for _, row in ipairs(m.rows) do
-			if applyRow(row, key, place, t, me) then added = added + 1 end
+			if applyRow(row, key, row.place ~= nil and row.place or place, t, me) then added = added + 1 end -- (a row's own place when parseM gives one)
 		end
 		if m.what == "s" then
 			-- her "not known to me": my rows that only my home vouches for lose their standing and die after SOLE_KEEP
-			local unknown, flagged = {}, 0
+			local sec = L.second
+			sec.added = (sec.added or 0) + added
+			sec.unknown, sec.flagged = sec.unknown or {}, sec.flagged or {}
+			local unknown = sec.unknown
 			for _, c in ipairs(m.unknown) do unknown[c] = true end
 			local codec = listCodec()
 			for rk, meta in pairs(L.told) do
@@ -817,15 +855,11 @@ function Mod.heardM(addr, name, key, m)
 				for v in pairs(meta.vouchers) do
 					if v ~= h.key then only = false end
 				end
-				if d and d.told and only and d.dest and W.SamePlace(d.dest, place) and unknown[codec.code(rk, d.state, d.price)] then
+				if d and d.told and only and (a.place == "" or (d.dest and W.SamePlace(d.dest, a.place)))
+					and unknown[codec.code(rk, d.state, d.price)] then
 					if not meta.soleSince then meta.soleSince = t end
-					flagged = flagged + 1
+					sec.flagged[rk] = true
 				end
-			end
-			if trust("audit", h.key, key, added, flagged) == "rehome" then
-				L.tried[h.key] = t + K.RETRY_SAME
-				L.st.rehomed = L.st.rehomed + 1
-				loseHome(t)
 			end
 		end
 		if L.changed then

@@ -307,7 +307,7 @@ test("rings list rider: a lying home: the second opinion flags the invented name
 		unknown[#unknown + 1] = codec.code(k, d.state, d.price)
 	end
 	mFrom(w, r, SO, "s", {}, SPOT, unknown)
-	w:advance(2)
+	w:advance(5)
 	eq(#trustCalls, 1, "the trust part was told: home, second, rows added, rows not known")
 	eq(trustCalls[1][3], 0, "no rows added") eq(trustCalls[1][4], 3, "three rows not known to her")
 	ok(listed(r, "Fake Onea"), "the three live on for now")
@@ -322,7 +322,7 @@ test("rings list rider: a lying home: the second opinion flags the invented name
 	T.clean(w)
 end)
 
-test("rings list rider: the wanted place is the place filter of the rider list: typing a place starts the search, clearing it forgets the home", function()
+test("rings list rider: the wanted place is the place filter of the rider list (none: everything); typing a place keeps the home", function()
 	local w = T.newWorld({ seed = 16 })
 	local r = listRider(w, { LH })
 	w:addBot(LH, { spot = SPOT })
@@ -330,16 +330,15 @@ test("rings list rider: the wanted place is the place filter of the rider list: 
 	local Mod = r.W.Mod("Net.RingRider")
 	r.W.UI.Toggle(true)
 	w:advance(5)
-	eq(Mod.stats().lists.questions.l, 0, "no place wanted: no list question")
-	r.W.UI.SetSearch(SPOT)
-	w:advance(4)
-	eq(Mod.stats().lists.questions.l, 1, "a place typed: one list question to the driver she knows")
+	eq(Mod.stats().lists.questions.l, 1, "no place wanted: one list question for everything")
+	eq(qsFrom(w, TESTCHAR)[#qsFrom(w, TESTCHAR)].fields[4], "", "with field 4 empty")
 	dFrom(w, r, LH)
 	w:advance(2)
-	eq(Mod.home(), r.W.Key(LH), "she is home")
-	r.W.UI.SetSearch("")
-	w:advance(2)
-	eq(Mod.home(), nil, "the filter is cleared: the home is forgotten (nothing is sent to say so)")
+	eq(Mod.home(), r.W.Key(LH), "she is home, for everything")
+	r.W.UI.SetSearch(SPOT)
+	w:advance(4)
+	eq(Mod.home(), r.W.Key(LH), "a place typed: the same home")
+	eq(Mod.stats().lists.questions.l, 1, "and no new question")
 	T.clean(w)
 end)
 
@@ -900,4 +899,115 @@ test("rings list rider: the watch's 'open driver already there' is the same with
 		eq(off, case.hits, "switch off, " .. case.name)
 		eq(on, off, "switch on gives today's answer, " .. case.name)
 	end
+end)
+
+---------------------------------------------------------------------------
+-- No place picked: she still has a home, and asks for everything (field 4 empty)
+---------------------------------------------------------------------------
+
+-- The rider, window open, no place picked, knowing only LH (a bot).
+local function everythingScene(seed)
+	local w = T.newWorld({ seed = seed })
+	local r = listRider(w, { LH })
+	w:addBot(LH, { spot = SPOT })
+	T.settle(w)
+	r.W.UI.Toggle(true)
+	w:advance(4)
+	return w, r
+end
+
+-- A hand-driven home for everything: answers a list question of hers (any place) with her D and one first list per place.
+local function serveEverything(w, r, lh, seconds, byPlace)
+	local seen = w.servedQs or 0 -- (questions already answered, so one sent before the first call is answered too)
+	for _ = 1, seconds do
+		w:advance(1)
+		local qs = qsFrom(w, r.player.name)
+		for i = seen + 1, #qs do
+			local q = qs[i]
+			if q.to:lower() == lh:lower() and q.ask == "l" then
+				dFrom(w, r, lh)
+				for _, place in ipairs({ SPOT, "Orgrimmar", "Stormwind" }) do
+					if byPlace[place] then mFrom(w, r, lh, "f", byPlace[place], place) end
+				end
+			end
+		end
+		seen = #qs
+		w.servedQs = seen
+	end
+end
+
+local SIX = { [SPOT] = { row("Bea Told", 6100), row("Cy Told", 6200) }, ["Orgrimmar"] = { row("Di Told", 6300), row("Ed Told", 6400) },
+	["Stormwind"] = { row("Fay Told", 6500) } }
+
+test("rings list rider: no place picked: she still has a home, asks for everything, and lists six drivers at three places with the right destination each", function()
+	local w, r = everythingScene(71)
+	local Mod = r.W.Mod("Net.RingRider")
+	serveEverything(w, r, LH, 90, SIX)
+	eq(Mod.home(), r.W.Key(LH), "she has a home without a place")
+	local qs = qsFrom(w, TESTCHAR)
+	local lq
+	for _, q in ipairs(qs) do if q.ask == "l" then lq = q end end
+	ok(lq, "a list question went out")
+	eq(lq.fields[4], "", "field 4 is empty: everything") eq(lq.fields[5], "l", "field 5 is l")
+	local want = { ["Bea Told"] = SPOT, ["Cy Told"] = SPOT, ["Di Told"] = "Orgrimmar", ["Ed Told"] = "Orgrimmar", ["Fay Told"] = "Stormwind" }
+	for name, place in pairs(want) do
+		local d = listed(r, name)
+		ok(d and d.told, name .. " is a told row")
+		if d then eq(d.dest, place, name .. " is at the place of the M it came in") end
+	end
+	ok(listed(r, LH), "and the home herself, first-hand")
+	ok(distinctTargets(qs) <= 2, "at most two drivers were whispered (" .. distinctTargets(qs) .. ")")
+	T.clean(w)
+end)
+
+test("rings list rider: picking a place while she has an everything home keeps the home and sends no new home search; going back to no place asks the same home again at once with field 4 empty", function()
+	local w, r = everythingScene(72)
+	local Mod = r.W.Mod("Net.RingRider")
+	serveEverything(w, r, LH, 10, SIX)
+	eq(Mod.home(), r.W.Key(LH), "home")
+	local homes0, q0 = Mod.stats().lists.homes, Mod.stats().lists.questions.l
+	r.W.UI.SetSearch("Orgrimmar")
+	serveEverything(w, r, LH, 40, SIX)
+	eq(Mod.home(), r.W.Key(LH), "a picked place does not change the home")
+	eq(Mod.stats().lists.homes, homes0, "no new home was found")
+	eq(Mod.stats().lists.questions.l, q0, "and no new list question went out for it")
+	ok(listed(r, "Di Told"), "the rows of every place stay")
+	-- from a place to none, with a home made for a place
+	local w2, r2 = handHome(73, LH)
+	local Mod2 = r2.W.Mod("Net.RingRider")
+	dFrom(w2, r2, LH)
+	mFrom(w2, r2, LH, "f", { row("Bea Told", 6000) })
+	w2:advance(2)
+	eq(Mod2.home(), r2.W.Key(LH), "a home for Ratchet")
+	local before = #qsFrom(w2, TESTCHAR)
+	Mod2.want(nil)
+	w2:advance(3)
+	local qs = qsFrom(w2, TESTCHAR)
+	local again
+	for i = before + 1, #qs do if qs[i].ask == "l" then again = qs[i] end end
+	ok(again, "the same home was asked again at once")
+	eq(again.to, LH, "the same driver") eq(again.fields[4], "", "with field 4 empty")
+	eq(Mod2.home(), r2.W.Key(LH), "still her home")
+	T.clean(w) T.clean(w2)
+end)
+
+test("rings list rider: a row from an M with an empty f3 is shown as an ordinary driver with no set destination", function()
+	local w, r = handHome(74, LH)
+	dFrom(w, r, LH)
+	mFrom(w, r, LH, "f", { row("Bea Told", 6000) }, "")
+	w:advance(2)
+	local d = listed(r, "Bea Told")
+	ok(d and d.told, "told")
+	-- the control: a driver whose own D has no destination and no map
+	local w2 = T.newWorld({ seed = 74 })
+	local c = listRider(w2, {})
+	T.settle(w2)
+	w2:addBot("Bea Told", { spot = SPOT })
+	w2:inject("Bea Told", "D~1~~~~~6000~~open~1~0~~" .. c.W.VERSION, "WHISPER", c)
+	w2:advance(2)
+	local f = listed(c, "Bea Told")
+	ok(f, "the control driver is listed")
+	eq(d.dest, f.dest, "same dest") eq(d.destWire, f.destWire, "same destWire") eq(d.destOk, f.destOk, "same destOk")
+	ok(d.dest ~= SPOT, "not the place she asked for")
+	T.clean(w) T.clean(w2)
 end)
