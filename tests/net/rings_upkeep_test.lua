@@ -496,3 +496,48 @@ test("rings upkeep: a driver with the build and one without it at one place both
 	eq(rings(a).stats().errors, 0, "no error inside the upkeep")
 	T.clean(w)
 end)
+
+test("rings upkeep: nothing printed, no Lua error and no new saved value: the chat lines and the saved keys of every client equal a switch-off run", function()
+	local function paths(t, prefix, depth, out)
+		for k, v in pairs(t) do
+			local p = prefix .. "/" .. tostring(k)
+			out[#out + 1] = p
+			if type(v) == "table" and depth < 1 then paths(v, p, depth + 1, out) end
+		end
+		return out
+	end
+	local function run(rewrite)
+		local w = T.newWorld({ seed = 7 })
+		local names = { ANITA, BOB, ANA }
+		local cs = {}
+		for i, n in ipairs(names) do
+			cs[i] = ringDriver(w, n, { rewrite = rewrite })
+			know(cs[i], names)
+		end
+		T.settle(w)
+		allIn(w, cs)
+		w:advance(90)
+		cs[1].W.Char().price = 7000
+		w:advance(20)
+		T.goOffline(cs[3])
+		w:advance(30)
+		w:logout(cs[2])
+		w:advance(90)
+		local out = { chat = {}, keys = {}, errors = #w.errors }
+		for i, c in ipairs(cs) do
+			out.chat[i] = table.concat(c.chatLines or {}, "\n")
+			local p = {}
+			if c.alive and c.env.WuberDB then paths(c.env.WuberDB, "", 3, p) end
+			table.sort(p)
+			out.keys[i] = table.concat(p, ",")
+		end
+		T.clean(w, { violations = true })
+		return out
+	end
+	local on, off = run(R.on), run(R.keep)
+	eq(on.errors, 0, "no Lua error")
+	for i = 1, 3 do
+		eq(on.chat[i], off.chat[i], "client " .. i .. ": the same chat lines as with the switch off (nothing printed by the build)")
+		eq(on.keys[i], off.keys[i], "client " .. i .. ": the same saved keys (top level of WuberDB) as with the switch off")
+	end
+end)
