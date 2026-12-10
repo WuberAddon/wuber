@@ -380,32 +380,29 @@ local function build(win)
 	local sound = makePage("sound", false)
 	st.secY.sound = { sound, 0 }
 	y = section(sound, 6, W.L["Sound"])
-	y = toggleRow(sound, y, "sound", W.L["Sounds"], W.L["Pings, chimes and the summon alert."],
-		W.L["Plays a sound when a driver accepts, when the summon is up, and on milestones."],
-		function() return db().sound ~= false end, function(on) set("sound", on) end)
+	y = toggleRow(sound, y, "sound", W.L["Sounds"], W.L["Pings, chimes and the summon alert."], W.L["Plays a sound when a driver accepts, when the summon is up, and on milestones."], function() return db().sound ~= false end, function(on) set("sound", on) end)
+	local masterTip = W.L["Wuber's sounds then follow the game's Master volume."]
+	y = toggleRow(sound, y, "soundMaster", W.L["Play Wuber sounds on the Master channel"], W.L["Heard with the game's Sound Effects off."], masterTip, function() return db().soundMaster == true end, function(on) set("soundMaster", on) end)
 	local dsTip = W.L["All: fare chimes, rising run notes and request alerts. Fares only: coin chime and rising notes on fares. Off: silent."]
 	local dsr; dsr, y = row(sound, y, W.L["Driver sounds"], W.L["Coin chime and rising notes on every fare."], dsTip, 84)
 	local dsTip1, dsTip2, dsTip3 = W.L["Fare chimes, rising notes and request alerts."], W.L["Coin chime and rising notes on fares only."], W.L["No driver sounds or flashes. Toasts still show."]
 	local ds = RowsMod.segmented(dsr, { { value = "all", label = W.L["All"], tip = dsTip1 }, { value = "fares", label = W.L["Fares only"], tip = dsTip2 }, { value = "off", label = W.L["Off"], tip = dsTip3 } }, (db().driverSounds == "fares" or db().driverSounds == "off") and db().driverSounds or "all", function(v) set("driverSounds", v) end, INNER - 28, 30)
 	ds:SetPoint("BOTTOMLEFT", dsr, "BOTTOMLEFT", 16, 12); st.controls.driverSounds = ds
+	local leadTip = W.L["Plays again when that player asks again. Needs Driver sounds on All."]
+	y = toggleRow(sound, y, "leadSound", W.L["Zensunim ping"], W.L["A sound when a new chat request arrives."], leadTip, function() return db().leadSound ~= false end, function(on) set("leadSound", on) end)
 	y = section(sound, y + 4, W.L["Effects"])
 	local er; er, y = row(sound, y, W.L["Effects"], W.L["Portals, sparkles and celebrations."], W.L["Full: every effect. Light: no full-screen effects, still badges. Off: no effects at all. Only the minimap button still pulses, while your summon is up or the big button has a click for you."], 84)
 	local fx = RowsMod.segmented(er, { { value = "full", label = W.L["Full"], tip = W.L["Every effect, full screen portals included."] }, { value = "light", label = W.L["Light"], tip = W.L["Effects in the window only, still badges."] }, { value = "off", label = W.L["Off"], tip = W.L["No effects. Calm and quick."] } }, T.FxLevel(), function(v) set("fx", v) end, INNER - 28, 30)
 	fx:SetPoint("BOTTOMLEFT", er, "BOTTOMLEFT", 16, 12); st.controls.fx = fx
 	-- (design 2) pages and sheets fade in place instead of sliding (Theme.Anim's T.ReduceMotion reads it)
-	y = toggleRow(sound, y, "reduceMotion", W.L["Reduce motion"], "", W.L["Nothing slides, grows, pulses or turns. Pages and sheets fade in place instead."],
-		function() return db().reduceMotion == true end, function(on) set("reduceMotion", on and true or false) end)
+	y = toggleRow(sound, y, "reduceMotion", W.L["Reduce motion"], "", W.L["Nothing slides, grows, pulses or turns. Pages and sheets fade in place instead."], function() return db().reduceMotion == true end, function(on) set("reduceMotion", on and true or false) end)
 	local emblemsOn = type(W.Emblem) == "table" and type(W.Emblem.Active) == "function" and W.Emblem.Active() == true
 	y = toggleRow(sound, y, "plates", W.L["Badges over heads"],
 		emblemsOn and W.L["Crowns, badges and Pioneer emblems over nameplates."] or W.L["Crowns and badges over nameplates."],
 		emblemsOn and W.L["Shows badges, crowns and Pioneer emblems (violet riders, teal drivers) over heads. Needs friendly nameplates on. Not in dungeons or raids."]
 		or W.L["Shows driver badges (and the founders' crown) above players' heads. Needs friendly nameplates on."],
-		function() return db().plates ~= false and db().emblems ~= false end, function(on)
-			on = on and true or false
-			set("plates", on)
-			set("emblems", on)
-			if type(W.Emblem) == "table" and type(W.Emblem.Sweep) == "function" then W.Safe("emblem", W.Emblem.Sweep) end
-		end)
+		function() return db().plates ~= false and db().emblems ~= false end,
+		function(on) on = on and true or false; set("plates", on); set("emblems", on); if type(W.Emblem) == "table" and type(W.Emblem.Sweep) == "function" then W.Safe("emblem", W.Emblem.Sweep) end end)
 	st.sound = sound
 	st.soundBaseY = y
 	-- a full-width button: the game's friendly nameplates (needed for the badges over heads)
@@ -627,7 +624,7 @@ end
 function UI.UpdateSettings()
 	if not st.panel then return end
 	local c = st.controls
-	for _, key in ipairs({ "advanced", "mapPins", "plates", "myEmblem", "minimap", "sound", "autoAccept", "autoLeave", "thankWhisper", "advertOnline", "starter", "reduceMotion", "groupFinder", "showDriverNotes", "heardSellers", "clickersBoard" }) do
+	for _, key in ipairs({ "advanced", "mapPins", "plates", "myEmblem", "minimap", "sound", "soundMaster", "leadSound", "autoAccept", "autoLeave", "thankWhisper", "advertOnline", "starter", "reduceMotion", "groupFinder", "showDriverNotes", "heardSellers", "clickersBoard" }) do
 		local t = c[key]
 		if t and t.get then
 			local on = t.get() and true or false

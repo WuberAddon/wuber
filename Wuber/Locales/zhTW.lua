@@ -4125,6 +4125,13 @@ L["Note..."] = "備註..."
 -- L["Hide for today"] = "Hide for today"
 -- L["Hides this suggestion until tomorrow's server reset."] = "Hides this suggestion until tomorrow's server reset."
 
+-- L["Play Wuber sounds on the Master channel"] = "Play Wuber sounds on the Master channel"
+-- L["Heard with the game's Sound Effects off."] = "Heard with the game's Sound Effects off."
+-- L["Wuber's sounds then follow the game's Master volume."] = "Wuber's sounds then follow the game's Master volume."
+-- L["Zensunim ping"] = "Zensunim ping"
+-- L["A sound when a new chat request arrives."] = "A sound when a new chat request arrives."
+-- L["Plays again when that player asks again. Needs Driver sounds on All."] = "Plays again when that player asks again. Needs Driver sounds on All."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " （那裡的人還不夠點擊傳送門）。"
 -- L[" (where you stand)"] = " （你所在位置）"

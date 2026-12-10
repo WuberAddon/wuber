@@ -4215,6 +4215,13 @@ L["Note..."] = "Заметка..."
 -- L["plural few: %d quests ready to hand in · %s"] = "%d quests ready to hand in · %s"
 -- L["plural few: %d quests ready to hand in · %s · %s %s"] = "%d quests ready to hand in · %s · %s %s"
 
+-- L["Play Wuber sounds on the Master channel"] = "Play Wuber sounds on the Master channel"
+-- L["Heard with the game's Sound Effects off."] = "Heard with the game's Sound Effects off."
+-- L["Wuber's sounds then follow the game's Master volume."] = "Wuber's sounds then follow the game's Master volume."
+-- L["Zensunim ping"] = "Zensunim ping"
+-- L["A sound when a new chat request arrives."] = "A sound when a new chat request arrives."
+-- L["Plays again when that player asks again. Needs Driver sounds on All."] = "Plays again when that player asks again. Needs Driver sounds on All."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (там пока недостаточно людей, чтобы кликнуть по порталу)."
 -- L[" (where you stand)"] = " (где вы стоите)"
