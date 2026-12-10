@@ -522,3 +522,97 @@ test("vig gold portal: end-to-end VIG summon is gold on any ruleset, FounderSumm
 	end
 	T.clean(w)
 end)
+
+test("vig celebration: placeSelf 0.2s ticker does not flash selfCrown during celebration", function()
+	local w = T.newWorld()
+	local r = T.rider(w, "NoFlash Rider")
+	T.settle(w)
+	local W = r.W
+	W.UnlockVig(TEST_CODE, TEST_H1, TEST_H2)
+	local sc = W.Plates.SelfCrown()
+	ok(sc ~= nil, "selfCrown exists after out-of-combat unlock")
+	eq(sc:GetAlpha(), 0, "selfCrown starts at alpha 0 during celebration")
+
+	-- Spy on SetAlpha to catch any 0.2s placeSelf tick resetting alpha to 1 before t = 3.10
+	local maxBefore = 0
+	local origSetAlpha = sc.SetAlpha
+	sc.SetAlpha = function(self, a, ...)
+		if a and a > maxBefore then maxBefore = a end
+		return origSetAlpha(self, a, ...)
+	end
+
+	-- Advance through several 0.2s placeSelf ticks before t = 3.10: alpha must NEVER be set > 0
+	for i = 1, 10 do
+		w:advance(0.25)
+		eq(sc:GetAlpha(), 0, "selfCrown stays alpha 0 at tick " .. i)
+	end
+	eq(maxBefore, 0, "placeSelf never flashed selfCrown alpha above 0 before t = 3.10")
+
+	-- Advance into the 3.10..3.40 fade-in window (currently at t = 2.50, +0.70 -> t = 3.20):
+	-- placeSelf must also not jump alpha to 1 during fade-in
+	local maxDuringFade = 0
+	sc.SetAlpha = function(self, a, ...)
+		if a and a > maxDuringFade then maxDuringFade = a end
+		return origSetAlpha(self, a, ...)
+	end
+	w:advance(0.70)
+	local midAlpha = sc:GetAlpha()
+	ok(midAlpha > 0 and midAlpha < 1, "selfCrown fades in smoothly around t = 3.20, got " .. tostring(midAlpha))
+	ok(maxDuringFade < 1, "placeSelf never jumped selfCrown alpha to 1 during fade-in, got " .. tostring(maxDuringFade))
+
+	-- Advance past 3.60: celebration ends and selfCrown is at full alpha 1
+	sc.SetAlpha = origSetAlpha
+	w:advance(0.60)
+	eq(sc:GetAlpha(), 1, "selfCrown reaches alpha 1 after celebration ends")
+	T.clean(w)
+end)
+
+test("vig combat unlock: combat interrupting post-combat celebration before 3.10 still ensures selfCrown", function()
+	local w = T.newWorld()
+	local r = T.rider(w, "CombatVig Rider")
+	T.settle(w)
+	local W = r.W
+
+	-- Unlock in combat: EnsureSelf is skipped while in combat
+	r.player.combat = true
+	W.UnlockVig(TEST_CODE, TEST_H1, TEST_H2)
+	eq(W.db.vig, true, "vig saved in combat")
+	eq(W.Plates.SelfCrown(), nil, "no selfCrown created while in combat")
+
+	-- Combat ends -> queued celebration starts (full mode), sets vigSeen = true
+	r.player.combat = false
+	r:fire("PLAYER_REGEN_ENABLED")
+	w:advance(0.5)
+	eq(W.db.vigSeen, true, "post-combat celebration started")
+
+	-- Combat resumes BEFORE t = 3.10 -> stopVigCard() aborts celebration
+	r.player.combat = true
+	r:fire("PLAYER_REGEN_DISABLED")
+	eq(W.FX.Stats().playing, 0, "combat stops celebration")
+
+	-- Combat ends again -> selfCrown MUST exist, be shown, and have alpha 1
+	r.player.combat = false
+	r:fire("PLAYER_REGEN_ENABLED")
+	w:advance(0.3)
+	local sc = W.Plates.SelfCrown()
+	ok(sc ~= nil, "selfCrown exists after combat ends following aborted celebration")
+	ok(sc and sc:IsShown(), "selfCrown is shown")
+	eq(sc and sc:GetAlpha(), 1, "selfCrown has alpha 1 after aborted celebration")
+
+	-- Also: unlock in combat when vigSeen is already true still creates selfCrown after combat
+	local w2 = T.newWorld()
+	local r2 = T.rider(w2, "CombatVigSeen Rider")
+	T.settle(w2)
+	r2.W.db.vigSeen = true
+	r2.player.combat = true
+	r2.W.UnlockVig(TEST_CODE, TEST_H1, TEST_H2)
+	eq(r2.W.Plates.SelfCrown(), nil, "no selfCrown created in combat even when vigSeen is true")
+	r2.player.combat = false
+	r2:fire("PLAYER_REGEN_ENABLED")
+	w2:advance(0.1)
+	local sc2 = r2.W.Plates.SelfCrown()
+	ok(sc2 ~= nil and sc2:IsShown(), "selfCrown created when combat ends even if vigSeen was already true")
+	eq(sc2 and sc2:GetAlpha(), 1, "selfCrown alpha is 1")
+	T.clean(w2)
+	T.clean(w)
+end)

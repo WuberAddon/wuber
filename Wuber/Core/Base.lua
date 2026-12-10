@@ -111,7 +111,15 @@ function W.UnlockVig(code, t1, t2)
 	if type(db) ~= "table" then return false end
 	db.vig = true
 	local inFight = type(W.InCombat) == "function" and W.InCombat() == true
-	if not inFight and W.Plates and type(W.Plates.EnsureSelf) == "function" then pcall(W.Plates.EnsureSelf) end
+	if W.Plates and type(W.Plates.EnsureSelf) == "function" then
+		if not inFight then
+			pcall(W.Plates.EnsureSelf)
+		elseif type(W.AfterCombat) == "function" then
+			W.AfterCombat(function()
+				if W.Plates and type(W.Plates.EnsureSelf) == "function" then pcall(W.Plates.EnsureSelf) end
+			end)
+		end
+	end
 	if type(W.SendBeacon) == "function" then pcall(W.SendBeacon) end
 	if W.FX and type(W.FX.OnVig) == "function" then pcall(W.FX.OnVig) end
 	return true

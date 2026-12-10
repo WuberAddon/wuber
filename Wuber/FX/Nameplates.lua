@@ -303,7 +303,7 @@ local function placeSelf()
 		h:SetAlpha(0) -- first person: nothing to crown
 		return
 	end
-	h:SetAlpha(1)
+	if not h.alphaHold then h:SetAlpha(1) end
 	local k = zoom and math.max(0.35, math.min(2.5, SELF_REF_ZOOM / zoom)) or 1
 	local up = 34
 	if api(IsMounted) == true then up = up + 22 end

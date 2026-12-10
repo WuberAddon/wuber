@@ -603,6 +603,8 @@ drawn	Unpaid Intern
 drawn	Up to 6 stacks (one trade)
 drawn	Usually %s
 drawn	Usually here %s
+drawn	VIG
+drawn	Very Important Geezer
 drawn	Waiting for %s to accept
 drawn	Waiting for %s to accept...
 drawn	Waiting for %s to come back online: driving goes on by itself.
