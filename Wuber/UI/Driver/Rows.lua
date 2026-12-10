@@ -1120,6 +1120,7 @@ function D.PaintRow(r, c, t)
 	-- out again for that form, which sends the button to the row's second line when the words need the room (layRow)
 	if not fits(r.what) then layRow(r) end
 	rowArcane(r, c)
+	r:SetAlpha((c.state == "lead" and c.busy) and 0.5 or 1)
 	r:Show()
 end
 

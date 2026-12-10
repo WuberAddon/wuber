@@ -4,14 +4,15 @@
 --   DR.TEMPLATE_ORDER, DR.PLACEHOLDERS, DR.RAID_TEMPLATES, DR.chat, DR.attempts, DR.Keyword,
 --   DR.ServiceName, DR.Guild, DR.Template, DR.PayeeKey, DR.KeyHasApp, DR.IsPlainSummoner,
 --   DR.PayeeBlind, DR.PayeeHasApp, DR.ShortOf, DR.PlacesText, DR.Text, DR.TemplateSpam, DR.SetTemplate,
---   DR.ChatMode, DR.Speaks, DR.RunnerWindow, DR.ModeNow, DR.Pending, DR.MarkSent, DR.PumpChat,
---   DR.WatchEcho, DR.ResetChat, DR.ChatBox, DR.OpenBox, DR.WritesEnglish, DR.SaidLf (localisation: the language
---   other players are written to, and a sentence in it)
+--   DR.ChatMode, DR.Speaks, DR.RunnerWindow, DR.ModeNow, DR.Pending, DR.MarkSent, DR.PriceAsked,
+--   DR.PumpChat, DR.WatchEcho, DR.ResetChat, DR.ChatBox, DR.OpenBox, DR.WritesEnglish, DR.SaidLf
+--   (localisation: the language other players are written to, and a sentence in it)
 -- Internals: (none)
 -- Uses: (none)
 -- Later: (none) (Drive.Book's DR.GetAppOwed / DR.GetAppSent and Drive.Mail's DR.MailOwed / DR.MailSent are
 --   reached through DR at run time, from DR.Pending and DR.MarkSent)
--- Events: listens On CHAT_MSG_WHISPER_INFORM; fires DRIVE_ALERT
+-- Events: listens On CHAT_MSG_WHISPER_INFORM, CHAT_MSG_WHISPER, CHAT_MSG_PARTY, CHAT_MSG_PARTY_LEADER,
+--   CHAT_MSG_RAID, CHAT_MSG_RAID_LEADER; fires DRIVE_ALERT
 -- Standalone: no
 -- Test: tests/drive/chat_test.lua
 -- From: Drive_Chat.lua 1-563 (Wuber 2.2.1)
@@ -568,7 +569,13 @@ function DR.Pending()
 		elseif c.state == "paid" then
 			if not c.thanked and DR.Speaks(c.cashier) then kind = (c.paid or 0) > (c.price or 0) and "tip" or "thanks" end
 		elseif c.state == "arrived" then
-			if c.short and not c.shortTold then
+			if c.wantsPrice and not c.priceTold and not c.walked and due(c) > 0 then
+				if c.short then
+					if DR.Speaks(c.cashier) then kind = "short" end
+				elseif DR.Speaks(c.caster) then
+					kind = "pay"
+				end
+			elseif c.short and not c.shortTold then
 				if DR.Speaks(c.cashier) then kind = "short" end
 			elseif o.remindPay ~= false and (c.tries or 0) > 0 and not c.reminded and due(c) > 0
 				and not c.walked and t - (c.arrivedAt or t) >= 25 and DR.Speaks(c.caster) then
@@ -622,6 +629,8 @@ function DR.MarkSent(c, kind)
 		call("Do", "GR", c.name)
 	elseif kind == "pay" then
 		c.reminded = true
+		c.priceTold = true
+		c.priceAskAt = now()
 	elseif kind == "price" then
 		c.priceTold = true
 	elseif kind == "offer" then
@@ -630,6 +639,8 @@ function DR.MarkSent(c, kind)
 		c.told = true
 	elseif kind == "short" then
 		c.shortTold = true
+		c.priceTold = true
+		c.priceAskAt = now()
 	elseif kind == "busy" then
 		c.busyTold = true
 	elseif kind == "getapp" then
@@ -707,6 +718,29 @@ W.On("CHAT_MSG_WHISPER_INFORM", function(text, target)
 		DR.MarkSent(b.c, b.kind)
 	end
 end)
+
+-- A landed rider asked the price in a whisper, party or raid chat: queue the reminder for the
+-- next big-button click (never sends chat itself).
+function DR.PriceAsked(text, sender)
+	if not DR.on or call("Role") ~= "driver" or call("Selling") ~= true then return false end
+	text, sender = str(text), str(sender)
+	if not text or not sender then return false end
+	local c = call("Find", sender)
+	if type(c) ~= "table" or c.state ~= "arrived" or c.walked then return false end
+	if due(c) <= 0 then return false end
+	if call("Classify", text) ~= "price" then return false end
+	if c.wantsPrice and not c.priceTold then return false end
+	if c.priceAskAt and now() - c.priceAskAt < 20 then return false end
+	c.wantsPrice = true
+	c.priceTold = nil
+	changed()
+	return true
+end
+
+local function onPriceAsk(text, sender) DR.PriceAsked(text, sender) end
+for _, ev in ipairs({ "CHAT_MSG_WHISPER", "CHAT_MSG_PARTY", "CHAT_MSG_PARTY_LEADER", "CHAT_MSG_RAID", "CHAT_MSG_RAID_LEADER" }) do
+	W.On(ev, onPriceAsk)
+end
 
 ---------------------------------------------------------------------------
 -- box: the line waits in the chat box for your Enter

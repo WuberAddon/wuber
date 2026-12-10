@@ -4134,6 +4134,12 @@ L["Note..."] = "Nota..."
 -- L["Click to be notified when a driver opens here."] = "Click to be notified when a driver opens here."
 -- L["Hide for today"] = "Hide for today"
 -- L["Hides this suggestion until tomorrow's server reset."] = "Hides this suggestion until tomorrow's server reset."
+-- [08c] TODO: translate
+-- L["All time: %s · %s"] = "All time: %s · %s"
+-- L["Best shift: %s on %s"] = "Best shift: %s on %s"
+-- L["Gold earned: %s"] = "Gold earned: %s"
+
+-- L["Next stop %s? %s summons there · %s."] = "Next stop %s? %s summons there · %s."
 
 -- [17f] TODO: translate
 -- L["Shift-click: copy the name."] = "Shift-click: copy the name."

@@ -4215,6 +4215,12 @@ L["Note..."] = "Заметка..."
 -- L["plural few: %d quests · %s · nobody yet"] = "%d quests · %s · nobody yet"
 -- L["plural few: %d quests ready to hand in · %s"] = "%d quests ready to hand in · %s"
 -- L["plural few: %d quests ready to hand in · %s · %s %s"] = "%d quests ready to hand in · %s · %s %s"
+-- [08c] TODO: translate
+-- L["All time: %s · %s"] = "All time: %s · %s"
+-- L["Best shift: %s on %s"] = "Best shift: %s on %s"
+-- L["Gold earned: %s"] = "Gold earned: %s"
+
+-- L["Next stop %s? %s summons there · %s."] = "Next stop %s? %s summons there · %s."
 
 -- [17f] TODO: translate
 -- L["Shift-click: copy the name."] = "Shift-click: copy the name."
