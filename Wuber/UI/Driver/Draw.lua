@@ -1051,23 +1051,7 @@ local function drawQueue(v, y, t)
 	v.qhead:SetText(W.L["Riders"])
 	v.qhead:Show()
 	v.qcount:Show()
-	if not v.replyChip and type(D.ReplyChip) == "function" then v.replyChip = D.ReplyChip(c) end
-	local chipW = 0
-	if v.replyChip then
-		local chipOn = v.replyChip:Paint()
-		if chipOn then
-			v.replyChip:ClearAllPoints()
-			v.replyChip:SetPoint("TOPRIGHT", c, "TOPRIGHT", -PAD, -y)
-			chipW = (N(v.replyChip:GetWidth()) or 0) + 8
-		end
-		setShown(v.replyChip, chipOn)
-	end
-	local headW = N(T.Try(v.qhead, "GetStringWidth")) or 40
-	local countRoom = math.max(20, (N(c:GetWidth()) or (SLOT_W + 2 * PAD)) - 2 * PAD - headW - 6 - (chipW > 0 and (chipW - 4) or 0))
-	v.qcount:ClearAllPoints()
-	v.qcount:SetPoint("LEFT", v.qhead, "RIGHT", chipW > 0 and 6 or 8, 0)
-	v.qcount:SetWidth(math.min(200, countRoom))
-	v.qcount.wuberRoom = math.min(200, countRoom)
+	local countRoom = type(D.PlaceReplyChip) == "function" and D.PlaceReplyChip(v, c, y, PAD, SLOT_W) or 200
 	local waiting, asking = 0, 0
 	for _, x in ipairs(all) do
 		if x.state == "lead" then asking = asking + 1

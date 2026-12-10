@@ -4,7 +4,7 @@
 --   chat frame and the action bars (UI.ClearOfHud, at run time). (round 31) the console shows the
 --   rows its place has room for (DR.Button.MiniRows, at run time).
 -- API: UI.CrewOffer, D.UpdateMini, UI.ShowDrive, UI.DriveSlot, UI.DriveSummary, UI.DriveWantsClick,
---   D.SyncMini, D.MiniTicking, D.ReplyChip, D.ReplyChipState, D.ReplyChipBlocked
+--   D.SyncMini, D.MiniTicking, D.ReplyChip, D.ReplyChipState, D.ReplyChipBlocked, D.PlaceReplyChip
 -- Internals: (none)
 -- Uses: UI.Driver.Screens
 -- Later: (none)
@@ -432,6 +432,27 @@ function D.ReplyChip(parent)
 	T.Tip(b, W.L["Whisper back to public requests"], W.L["Whispers once to a clear public request for your place. Once an hour per person; never in combat, a raid, an instance or a ride."] .. "\n" .. W.L["Click to switch."])
 	b:Paint()
 	return b
+end
+
+function D.PlaceReplyChip(v, c, y, pad, slotW)
+	if not v.replyChip then v.replyChip = D.ReplyChip(c) end
+	local chipW = 0
+	if v.replyChip then
+		local chipOn = v.replyChip:Paint()
+		if chipOn then
+			v.replyChip:ClearAllPoints()
+			v.replyChip:SetPoint("TOPRIGHT", c, "TOPRIGHT", -pad, -y)
+			chipW = (N(v.replyChip:GetWidth()) or 0) + 8
+		end
+		v.replyChip:SetShown(chipOn == true)
+	end
+	local headW = N(Try(v.qhead, "GetStringWidth")) or 40
+	local countRoom = math.max(20, (N(c:GetWidth()) or (slotW + 2 * pad)) - 2 * pad - headW - 6 - (chipW > 0 and (chipW - 4) or 0))
+	v.qcount:ClearAllPoints()
+	v.qcount:SetPoint("LEFT", v.qhead, "RIGHT", chipW > 0 and 6 or 8, 0)
+	v.qcount:SetWidth(math.min(200, countRoom))
+	v.qcount.wuberRoom = math.min(200, countRoom)
+	return countRoom
 end
 
 -- placed under the floating button, at its scale (by coordinates, never anchored to it);
