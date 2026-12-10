@@ -993,5 +993,6 @@ return {
 		evidence = "docs",
 		source = "tests/surface/apisurface.lua S.ns.C_Map.GetUserWaypoint; Blizzard MapDocumentation.lua; Lab MAPPIN",
 		build = nil,
+		game = "mappin: put a pin on a zone map and verify C_Map.GetUserWaypoint returns uiMapID and position.x/y",
 	},
 }
