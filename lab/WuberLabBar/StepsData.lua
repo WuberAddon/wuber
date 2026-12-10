@@ -30,6 +30,7 @@ WuberLabBarSteps = {
 		-- [04a]
 		-- [04b]
 		-- [04c]
+		{ k = "s", n = 47, t = "Only with Polestar running a guide step in a city or town Wuber lists, in another zone and far away: /reload, open Wuber Ride: the For you row offers that place as Next stop (after 05a). On a step in the zone you are in: no Next stop." },
 		-- [04d]
 		-- [04e]
 		-- [04f]
