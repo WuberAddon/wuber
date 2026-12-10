@@ -35,6 +35,7 @@ test("r31 G HUNT-91: the usual line and 'More' / 'Why can't I see anyone?' do no
 	ok(H.visible(s.empty.watch), "the bell for the usual place shows")
 	ok(H.visible(s.empty.more), "the More link shows under the main button")
 	ok(s.empty.watch:GetBottom() >= s.empty.more:GetTop(), "the main button sits above the More link")
+	if W.UI.EndCoach then W.UI.EndCoach(); w:advance(0.5) end
 	r:clickOn(s.empty.more)
 	w:advance(0.5)
 	ok(H.visible(s.empty.why), "Why can't I see anyone? shows under More")

@@ -191,6 +191,7 @@ test("d2 g: nobody online: Tell me when a driver opens is the one main button; P
 	eq(#P, 1, "one main button on Home")
 	eq(P[1], e.watch, "it is Tell me when a driver opens")
 	ok(H.visible(e.more), "More link is shown")
+	if c.W.UI.EndCoach then c.W.UI.EndCoach(); w:advance(0.5) end
 	c:clickOn(e.more)
 	w:advance(0.5)
 	ok(H.visible(e.ping), "Ping drivers shows under More")

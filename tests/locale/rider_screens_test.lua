@@ -11,7 +11,7 @@ local test, eq, ok = T.test, T.eq, T.ok
 -- the keys this test reads on screen, each shown as "[de] <English>"
 local KEYS = {
 	-- Home (the empty list), Cards (a driver's card), Confirm (the booking card), Booking (the fly-or-summon dial)
-	"No drivers online", "Ping drivers", "Why?", "Fly", "Summon", "Favourite",
+	"No drivers online", "Tell me when a driver opens", "More", "Ping drivers", "Why can't I see anyone?", "Fly", "Summon", "Favourite",
 	-- ListBar (its words sit in a table the file fills as it loads)
 	"Sort: Price", "Drivers set their own price and note. Wuber can't check them.",
 	-- Confirm's waiting screen, Done (a cancelled ride)
@@ -52,16 +52,24 @@ local function seen(r)
 	return table.concat(r:visibleTexts(), " | ")
 end
 
-test("locale rider: Home's empty list reads the client's language (title, Ping drivers, Why?)", function()
+test("locale rider: Home's empty list reads the client's language (title, Tell me when a driver opens, More, Ping drivers, Why can't I see anyone?)", function()
 	local w = T.newWorld()
 	local r = germanRider(w)
+	if r.W.Char then r.W.Char().frontDoor = true end
 	r.W.UI.Toggle(true)
 	w:advance(3)
+	if r.W.UI.EndCoach then r.W.UI.EndCoach(); w:advance(0.5) end
 	r.W.UI.Show("home")
 	w:advance(2)
 	ok(shows(r, "[de] No drivers online"), "the empty title is translated (" .. seen(r) .. ")")
+	ok(shows(r, "[de] Tell me when a driver opens"), "the main button is translated")
+	ok(shows(r, "[de] More"), "the More link is translated")
+	r:scrollIntoView(r.W.UI.state.screens.home.empty.more)
+	w:advance(0.5)
+	r:clickOn(r.W.UI.state.screens.home.empty.more)
+	w:advance(0.5)
 	ok(shows(r, "[de] Ping drivers"), "the Ping drivers button is translated")
-	ok(shows(r, "[de] Why?"), "the Why? link is translated")
+	ok(shows(r, "[de] Why can't I see anyone?"), "the Why button is translated")
 	T.clean(w)
 end)
 
@@ -71,6 +79,7 @@ test("locale rider: the list bar, the booking card and its dial read the client'
 	T.settle(w)
 	T.goOnline(d, { price = 5000 })
 	local r = germanRider(w)
+	if r.W.Char then r.W.Char().frontDoor = true end
 	r.W.UI.Toggle(true)
 	w:advance(3)
 	r.W.UI.Show("home")
@@ -105,6 +114,7 @@ end)
 test("locale rider: Trips reads the client's language", function()
 	local w = T.newWorld()
 	local r = germanRider(w)
+	if r.W.Char then r.W.Char().frontDoor = true end
 	r.W.UI.Toggle(true)
 	w:advance(1)
 	r.W.UI.SelectTab("Trips")

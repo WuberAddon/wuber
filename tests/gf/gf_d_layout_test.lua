@@ -8,7 +8,7 @@ local E = assert(loadfile(H.root .. "/tests/layout/engine.lua"))(H)
 local function setup(on, tall)
 	local untag = E.tag({ Wuber = H.ADDONS.Wuber })
 	local w = T.newWorld()
-	local c = T.rider(w, T.TESTCHAR, { screenW = 1920, screenH = 1080, saved = { Wuber = { coach = true } } })
+	local c = T.rider(w, T.TESTCHAR, { screenW = 1920, screenH = 1080, saved = { Wuber = { coach = true, tipsOn = false, newsSeen = "9.9.9" } } })
 	w:advance(15)
 	local W, UI = c.W, c.W.UI
 	W.Usual = function() return { dest = "Ironforge" } end
@@ -17,8 +17,10 @@ local function setup(on, tall)
 		W.GroupFinder.Pending = function() return true end
 		W.GroupFinder.ExtraCount = function() return 999 end
 	end
+	if W.Char then W.Char().frontDoor = true end
 	UI.Toggle(true)
 	w:advance(3)
+	if UI.EndCoach then UI.EndCoach(); w:advance(0.5) end
 	W.db.fold = { v = 1, pages = {}, narrow = true }
 	UI.Fold.Apply()
 	w:advance(2)
@@ -59,6 +61,8 @@ test("gf d-2: setting off: no Group Finder element on Home, no C_LFGList call, P
 	local w, c, W, UI = setup(false)
 	local s = UI.state.screens.home
 	eq(s.gfRows, nil, "no Group Finder frames built")
+	c:scrollIntoView(s.empty.more)
+	w:advance(0.5)
 	c:clickOn(s.empty.more)
 	w:advance(0.5)
 	ok(H.visible(s.empty.bountyGo), "Pin a bounty shows under More")
