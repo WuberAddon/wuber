@@ -1,7 +1,7 @@
 -- Module: UI.Driver.Rows
 -- Purpose: Queue rows: what a row says (D.Describe, D.RowTip), what its clicks do (D.RowAction,
 --   D.RowClick, D.OpenMenu, raid rows), D.Row / D.PaintRow.
--- API: D.STATE, D.Describe, D.RowTip, D.RowAction, D.RowClick, D.OpenMenu, D.RaidAction,
+-- API: D.STATE, D.Describe, D.RowTip, D.RowAction, D.RowClick, D.CopyName, D.OpenMenu, D.RaidAction,
 --   D.RaidRowClick, D.DescribeRaid, D.RaidTip, D.Row, D.FlatRow, D.LayRow, D.RideCount, D.PaintAgain,
 --   D.PaintRaidRow, D.PaintRow, D.RowArcane, D.Passphrase, D.RaincheckRide, D.GiveRaincheck, D.ToggleGetApp
 -- Internals: paintOwes (look 2.6: "owes 50s" as a gold-tinted tag after the state words, console rows only), layRow (design 3: the chips flow onto more lines and the row grows, r.grown / r.laidH; lists place
@@ -172,6 +172,7 @@ function D.RowTip(c)
 		lines[#lines + 1] = W.L["Click: options."]
 	end
 	lines[#lines + 1] = W.L["Ctrl-click: mark as paid."]
+	lines[#lines + 1] = W.L["Shift-click: copy the name."] -- RowTip
 	lines[#lines + 1] = W.L["Right-click: take off the list."]
 	lines[#lines + 1] = W.L["Shift-right-click: block (never serve again)."]
 	lines[#lines + 1] = W.L["Hold, or the Options button: all options."]
@@ -219,8 +220,92 @@ function D.RowAction(c, what, reason)
 	return true
 end
 
+local copyFrame
+
+local function buildCopyName()
+	local boxW, boxH = 230, 38
+	local f = CreateFrame("Frame", "WuberCopyName", UIParent)
+	f:SetSize(boxW, boxH)
+	f:SetFrameStrata("DIALOG")
+	f:SetClampedToScreen(true)
+	f:EnableMouse(true)
+	f.card = T.Card(f, boxW, boxH, { colour = { 0.09, 0.08, 0.17, 0.98 }, radius = 12, border = "accent" })
+	f.card:SetAllPoints(f)
+	local box = T.Field(f.card, boxW - 38, 26, {
+		max = 128,
+		size = "body",
+		get = function() return f.copyText or "" end,
+		onEnter = function() f:Hide() end,
+		onEscape = function() f:Hide() end,
+	})
+	box:SetPoint("LEFT", f, "LEFT", 6, 0)
+	local eb = box.edit
+	eb:SetAutoFocus(false)
+	local function selectName(self)
+		local want = f.copyText or ""
+		if (S(self:GetText()) or "") ~= want then self:SetText(want) end
+		pcall(self.HighlightText, self)
+	end
+	pcall(eb.HookScript, eb, "OnEditFocusGained", function(self) pcall(selectName, self) end)
+	pcall(eb.HookScript, eb, "OnMouseUp", function(self) pcall(selectName, self) end)
+	pcall(eb.HookScript, eb, "OnTextChanged", function(self, userInput)
+		if userInput then pcall(selectName, self) end
+	end)
+	pcall(eb.HookScript, eb, "OnEditFocusLost", function() f:Hide() end)
+	T.Tip(f, function() return f.copyText or "" end, W.L["Press Ctrl+C to copy."])
+	T.Tip(eb, function() return f.copyText or "" end, W.L["Press Ctrl+C to copy."])
+	local close = CreateFrame("Button", nil, f.card)
+	close:SetSize(22, 22)
+	close:SetPoint("RIGHT", f, "RIGHT", -6, 0)
+	close:RegisterForClicks("LeftButtonUp")
+	close.glyph = T.Icon(close, "close", 9, "muted", "ARTWORK")
+	close.glyph:SetPoint("CENTER", close, "CENTER")
+	T.Press(close)
+	safeScript(close, "OnClick", function() f:Hide() end)
+	f.box = box
+	f.edit = eb
+	f.close = close
+	f:Hide()
+	return f
+end
+
+local function placeCopyName(f, anchor)
+	f:ClearAllPoints()
+	if type(anchor) == "table" and type(anchor.GetRight) == "function" then
+		local right, left = N(anchor:GetRight()), N(anchor:GetLeft())
+		local sw = UIParent and N(UIParent:GetWidth()) or 0
+		local bw = N(f:GetWidth()) or 230
+		if right and sw > 0 and right + 6 + bw <= sw then
+			f:SetPoint("TOPLEFT", anchor, "TOPRIGHT", 6, 0)
+		elseif left and left - 6 - bw >= 0 then
+			f:SetPoint("TOPRIGHT", anchor, "TOPLEFT", -6, 0)
+		else
+			f:SetPoint("TOP", anchor, "BOTTOM", 0, -4)
+		end
+	else
+		f:SetPoint("CENTER", UIParent, "CENTER", 0, 40)
+	end
+end
+
+-- (2.6.3 17f) Plain copy box for a row's full name: made on first use, never in UISpecialFrames,
+-- never calls /who or sends chat, works in combat.
+function D.CopyName(c, anchor)
+	local name = type(c) == "table" and S(c.name) or nil
+	if not name then return nil end
+	copyFrame = copyFrame or buildCopyName()
+	copyFrame.copyText = name
+	placeCopyName(copyFrame, anchor)
+	copyFrame.edit:SetText(name)
+	copyFrame:Show()
+	pcall(copyFrame.edit.SetFocus, copyFrame.edit)
+	pcall(copyFrame.edit.HighlightText, copyFrame.edit)
+	T.RefreshTip(copyFrame)
+	T.RefreshTip(copyFrame.edit)
+	return copyFrame
+end
+
 -- a click on a row (button "LeftButton"/"RightButton"; ctrl/shift read from the game)
-function D.RowClick(c, button)
+function D.RowClick(c, button, anchor)
 	if not live(c) then return end
 	local shift = call(IsShiftKeyDown) == true
 	local ctrl = call(IsControlKeyDown) == true
@@ -229,6 +314,7 @@ function D.RowClick(c, button)
 		return D.RowAction(c, "drop")
 	end
 	if ctrl then return D.RowAction(c, "paid") end
+	if shift and (button == nil or button == "LeftButton") then return D.CopyName(c, anchor) end
 	if S(c.helperOf) then return D.OpenMenu(c) end
 	if c.state == "lead" then return D.RowAction(c, "invite") end
 	-- (r30 HUNT-12) "Invite riders who whisper me" off: the click invites a queued rider
@@ -458,7 +544,7 @@ function D.Row(parent, w)
 			return
 		end
 		if self.raidRow then return D.RaidRowClick(self.c, button or "LeftButton") end
-		D.RowClick(self.c, button or "LeftButton")
+		D.RowClick(self.c, button or "LeftButton", self)
 	end)
 	T.Tip(r, function(self) return S(self.c and self.c.name) or W.L["Rider"] end, function(self)
 		if self.raidRow then return D.RaidTip(self.c) end
@@ -1034,6 +1120,7 @@ function D.PaintRow(r, c, t)
 	-- out again for that form, which sends the button to the row's second line when the words need the room (layRow)
 	if not fits(r.what) then layRow(r) end
 	rowArcane(r, c)
+	r:SetAlpha((c.state == "lead" and c.busy) and 0.5 or 1)
 	r:Show()
 end
 

@@ -68,7 +68,7 @@ function DR.Rank(state) return RANK[state] or 0 end
 
 local order = 0
 
-DR.LEAD_TTL = 180
+DR.LEAD_TTL = 60
 DR.QUEUE_TTL = 900
 DR.OFFER_GAP = 900 -- an app offer from a rider that was not taken: every further app offer from them is refused for this long
 DR.offerRefused = {} -- rider key -> GetTime() of the refusal (memory only; pruned in DR.QueueTick)
@@ -413,6 +413,7 @@ function DR.Lead(name, msg, source)
 	local c = DR.customers[k]
 	if c then
 		c.msg = msg
+		if c.state == "lead" and DR.LeadAgain then DR.LeadAgain(c, source) end
 		DR.Changed()
 		return c
 	end
@@ -742,7 +743,7 @@ local function publicLine(text, sender, inMarket)
 		end
 		if not portalPlace then return end
 	end
-	if not c then c = DR.Lead(sender, text, "public") end
+	c = DR.Lead(sender, text, "public") or c
 	keepDeal(c)
 	if c and portalPlace then c.portalAsk = portalPlace end
 	-- (accept lower price) the whisper back names their price only when the deal is on their record
@@ -1349,7 +1350,7 @@ local function applyConfig(mine, a, b, c3, d, e, f, g, h, i, j, k)
 	if price then ch.price = math.max(W.MIN_PRICE or 5000, math.min(99999999, price)) end
 	local mg = W.Int(c3)
 	if mg then opts.maxGroup = math.max(3, math.min(40, mg)) end
-	opts.kickAfter = d == "1"
+	opts.kickAfter, opts.kickNow = (d == "1" or d == "2"), d == "2"
 	if e == "auto" or e == "macro" or e == "box" or e == "off" then opts.whisperMode = e end
 	ch.dest = W.Clean(f or "", 32)
 	DR.SyncRoster()
@@ -1938,7 +1939,7 @@ function DR.QueueTick(now)
 		if state == "lead" then
 			if c.cameWith then
 				if not unit then DR.Remove(c, "left") end
-			elseif age > DR.LEAD_TTL then
+			elseif age > (DR.LeadLife and DR.LeadLife(c) or DR.LEAD_TTL) then
 				DR.Remove(c, "expired")
 			end
 		elseif state == "queued" then

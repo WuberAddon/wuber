@@ -436,6 +436,95 @@ end
 --
 --
 -- [reader:spf] step 04g writes between these two lines and nowhere else
+do
+	local unsub = nil
+	local subscribed = false
+
+	local function stopWatch()
+		local fn = unsub
+		unsub = nil
+		if type(fn) == "function" then
+			pcall(fn)
+		end
+	end
+
+	local function spfLoaded()
+		local f = (type(C_AddOns) == "table" and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
+		if type(f) ~= "function" then return false end
+		local ok, a, b = pcall(f, "ShortestPathForever")
+		if not ok then return false end
+		if b ~= nil then return plain(a) == true and plain(b) == true end
+		return plain(a) == true
+	end
+
+	local function spfApi()
+		if not spfLoaded() then return nil end
+		local spf = rawget(_G, "ShortestPathForever")
+		if type(spf) ~= "table" then return nil end
+		local api = spf.API
+		if type(api) ~= "table" then return nil end
+		local v = plain(api.version)
+		if v ~= 1 and v ~= 2 then return nil end
+		return api
+	end
+
+	local function isDeadOrGhost()
+		local fn = rawget(_G, "UnitIsDeadOrGhost")
+		if type(fn) == "function" then
+			local ok, dead = pcall(fn, "player")
+			if ok and plain(dead) then return true end
+		end
+		return false
+	end
+
+	local function readSpf()
+		local api = spfApi()
+		if not api or type(api.Journey) ~= "function" then return nil end
+		if isDeadOrGhost() then return nil end
+		local ok, j = pcall(api.Journey)
+		if not ok then
+			stopWatch()
+			error(j)
+		end
+		if type(j) ~= "table" then return nil end
+		if plain(j.guided) ~= true then return nil end
+		local goal = j.goal
+		if type(goal) ~= "table" then return nil end
+		local gm, gx, gy = goal.map, goal.x, goal.y
+		if type(plain(gm)) ~= "number" or type(plain(gx)) ~= "number" or type(plain(gy)) ~= "number" then
+			stopWatch()
+			return { map = gm, x = gx, y = gy }
+		end
+		local out = { map = gm, x = gx, y = gy }
+		local sec = num(j.secondsLeft)
+		if sec and sec > 0 then
+			out.seconds = sec
+		end
+		local owner = plain(j.owner)
+		if type(owner) == "string" and (owner == "TomTom" or owner:sub(-4) == ":Pin") then
+			out.mark = true
+		end
+		return out
+	end
+
+	local function watchSpf(fire)
+		if subscribed then return end
+		local api = spfApi()
+		if not api or type(api.Subscribe) ~= "function" then return end
+		subscribed = true
+		local u = api.Subscribe(function(changes)
+			if type(changes) ~= "table" then return end
+			if plain(changes.started) or plain(changes.changed) or plain(changes.ended) then
+				fire()
+			end
+		end)
+		if type(u) == "function" then
+			unsub = u
+		end
+	end
+
+	W.Heading.Register({ id = "spf", read = readSpf, watch = watchSpf })
+end
 -- [/reader:spf]
 --
 --
@@ -529,6 +618,105 @@ end
 --
 --
 -- [reader:tomtom] step 04d writes between these two lines and nowhere else
+do
+	local attached = false
+	local inWorld = false
+	local kept = nil
+	local keptOld = false
+	local notify = nil
+	local owner = {}
+
+	local function tomtomLoaded()
+		local f = (type(C_AddOns) == "table" and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
+		if type(f) ~= "function" then return false end
+		local ok, a, b = pcall(f, "TomTom")
+		if not ok then return false end
+		if b ~= nil then return plain(a) == true and plain(b) == true end
+		return plain(a) == true
+	end
+
+	local function realTomTom()
+		if not tomtomLoaded() then return nil end
+		local tt = rawget(_G, "TomTom")
+		if type(tt) ~= "table" then return nil end
+		if type(tt.IsCrazyArrowEmpty) ~= "function" then return nil end
+		return tt
+	end
+
+	local function onTarget(uid)
+		if type(uid) == "table" and not plain(uid.corpse) and plain(uid.from) ~= "TomTom/poi" then
+			kept = uid
+			keptOld = not inWorld
+		else
+			kept = nil
+			keptOld = false
+		end
+		if type(notify) == "function" then
+			notify()
+		end
+	end
+
+	local function handler(_, uid)
+		local e = readers.tomtom
+		if e and e.disabled then return end
+		W.Safe("tomtom heading", onTarget, uid)
+	end
+
+	local function attach()
+		if attached then return end
+		local tt = realTomTom()
+		if not tt then return end
+		if type(tt.RegisterCallback) == "function" then
+			local ok = pcall(tt.RegisterCallback, owner, "ArrowTargetChanged", handler)
+			if ok then attached = true end
+		elseif type(tt.SetCrazyArrow) == "function" and type(hooksecurefunc) == "function" then
+			local ok = pcall(hooksecurefunc, tt, "SetCrazyArrow", function(_, uid)
+				handler(nil, uid)
+			end)
+			if ok then attached = true end
+		end
+	end
+
+	W.On("PLAYER_ENTERING_WORLD", function()
+		inWorld = true
+	end)
+
+	W.Heading.Register({
+		id = "tomtom",
+		read = function()
+			if not kept then return nil end
+			if not tomtomLoaded() then return nil end
+			local tt = rawget(_G, "TomTom")
+			if type(tt) ~= "table" then return nil end
+			if type(tt.IsCrazyArrowEmpty) == "function" and plain(tt:IsCrazyArrowEmpty()) == true then
+				kept = nil
+				keptOld = false
+				return nil
+			end
+			if type(tt.CrazyArrowIsHijacked) == "function" and plain(tt:CrazyArrowIsHijacked()) == true then
+				return nil
+			end
+			if type(tt.IsValidWaypoint) == "function" and plain(tt:IsValidWaypoint(kept)) == false then
+				kept = nil
+				keptOld = false
+				return nil
+			end
+			return {
+				map = kept[1],
+				x = kept[2],
+				y = kept[3],
+				mark = true,
+				old = keptOld,
+			}
+		end,
+		watch = function(fire)
+			notify = fire
+		end,
+	})
+
+	attach()
+	W.OnLogin(attach)
+end
 -- [/reader:tomtom]
 --
 --

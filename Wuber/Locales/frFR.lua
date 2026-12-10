@@ -1503,6 +1503,11 @@ L["Count a smaller payment as paid"] = "Compter un paiement partiel comme payé"
 L["Off: they're asked for the rest."] = "Désactivé : on leur demande le reste."
 L["Off: the big button never accepts less than your price; the rider is asked for the rest. On: any payment counts."] = "Désactivé : le grand bouton n'accepte jamais moins que votre prix ; on demande le reste au passager. Activé : tout paiement compte."
 L["Remove riders after the thanks"] = "Retirer les passagers après les remerciements"
+-- L["At once"] = "At once"
+-- L["When full"] = "When full"
+-- L["Your thank-you click also removes the rider."] = "Your thank-you click also removes the rider."
+-- L["Only when the group is full and another rider is waiting."] = "Only when the group is full and another rider is waiting."
+-- L["Riders stay until they leave."] = "Riders stay until they leave."
 L["Shared with your crew."] = "Partagé avec votre équipe."
 L["After the thank-you whisper the rider is removed from your group, freeing the seat. Your crew does the same."] = "Après le chuchotement de remerciement, le passager est retiré de votre groupe, ce qui libère la place. Votre équipe fait de même."
 L["A rider who was summoned, landed and left the group owing gold is blocked by themselves (Undo for 10 seconds)."] = "Un passager qui a été invoqué, est arrivé et a quitté le groupe en devant de l'or est bloqué automatiquement (Annuler pendant 10 secondes)."
@@ -4129,6 +4134,19 @@ L["Note..."] = "Note..."
 -- L["All time: %s · %s"] = "All time: %s · %s"
 -- L["Best shift: %s on %s"] = "Best shift: %s on %s"
 -- L["Gold earned: %s"] = "Gold earned: %s"
+
+-- L["Next stop %s? %s summons there · %s."] = "Next stop %s? %s summons there · %s."
+
+-- [17f] TODO: translate
+-- L["Shift-click: copy the name."] = "Shift-click: copy the name."
+-- L["Press Ctrl+C to copy."] = "Press Ctrl+C to copy."
+
+-- L["Play Wuber sounds on the Master channel"] = "Play Wuber sounds on the Master channel"
+-- L["Heard with the game's Sound Effects off."] = "Heard with the game's Sound Effects off."
+-- L["Wuber's sounds then follow the game's Master volume."] = "Wuber's sounds then follow the game's Master volume."
+-- L["Zensunim ping"] = "Zensunim ping"
+-- L["A sound when a new chat request arrives."] = "A sound when a new chat request arrives."
+-- L["Plays again when that player asks again. Needs Driver sounds on All."] = "Plays again when that player asks again. Needs Driver sounds on All."
 
 -- [17h] TODO: translate
 -- L["VIG"] = "VIG"

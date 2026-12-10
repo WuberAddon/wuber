@@ -32,9 +32,11 @@ WuberLabBarSteps = {
 		-- [04c]
 		{ k = "s", n = 47, t = "Only with Polestar running a guide step in a city or town Wuber lists, in another zone and far away: /reload, open Wuber Ride: the For you row offers that place as Next stop (after 05a). On a step in the zone you are in: no Next stop." },
 		-- [04d]
+		{ k = "s", n = 48, t = "Only with TomTom and Questie: Ctrl-click a Questie quest pin in a town Wuber lists, in another zone and far away, so TomTom's arrow points there. Open Wuber Ride: the For you row offers that town as Next stop (after 05a). Remove the waypoint: the chip goes within ten seconds." },
 		-- [04e]
 		-- [04f]
 		-- [04g]
+		{ k = "s", n = 50, t = "Only with Shortest Path Forever: Shift-click a far town Wuber lists, in another zone, on the world map so a journey starts. Open Wuber Ride: the For you row offers that town as Next stop (after 05a). Cancel the journey: the chip goes within ten seconds." },
 		-- [04h]
 		{ k = "s", n = 56, t = "Only with RestedXP Guides running a guide whose step is in a city or town Wuber lists, in another zone and far away: open Wuber Ride: the For you row offers that place as Next stop (after 05a). On a 'fly to' step: no Next stop. Without RestedXP, skip this step." },
 		-- [04i]
@@ -46,6 +48,7 @@ WuberLabBarSteps = {
 		{ k = "s", n = 54, t = "Needs a driver open to your Hearthstone's city, and your Hearthstone on cooldown (use it once). Hover the Hearthstone: the tooltip names the driver." },
 		-- [05c]
 		-- [05d]
+		{ k = "s", n = 55, t = "Needs a driver open in a town Wuber lists, in another zone and far from you (your second account can drive), and Wuber's window closed. Then any one of: a Polestar, RestedXP or Guidelime guide step in that town; TomTom's arrow set there by a Questie pin; the game's own map pin there; a Shortest Path journey there. Make the target appear or change now (finish the step, click the pin). A small Wuber card offers the summon; Summon me books it at once. Not now hides it; it never shows in a fight, never for a place in the zone you are in, and never for a pin that was already there when you logged in." },
 		{ k = "h", t = "Flights and boats" },
 		-- [06a]
 		{ k = "s", n = 61, t = "Needs a driver open to a place you have NOT discovered by flight. Talk to a flight master: the card says you can't fly there yet and names the driver; the flight map marks that place." },
@@ -101,10 +104,16 @@ WuberLabBarSteps = {
 		-- [17b]
 		{ k = "s", n = 66, t = "In the game's own sound options untick Sound Effects (leave Master on). Open Game facts and press \"Lead sound\". Say if you heard a sound. Tick Sound Effects again afterwards." },
 		-- [17c]
+		{ k = "s", n = 48, t = "Warlock open as a driver with chat watching on and Invite public askers off. From a second account in the same city type in Trade: wtb summon. On the Warlock: a sound plays and the request is on your list. When its age shows about 30 seconds, type the same line again: the age goes back to zero and the sound plays again. Then leave it alone: the request is gone about a minute later." },
+		{ k = "s", n = 49, t = "Put the second account in a group with any other character. Type wtb summon in Trade again and click the request on the Warlock to invite: the row turns dim and says already in a group. Wait: it is gone about half a minute later. Do it once more and right-click the dim row: gone at once." },
 		-- [17d]
+		{ k = "s", n = 50, t = "Summon the second account and do not pay yet. From it whisper the Warlock: how much? The big button now offers the reminder; click it once: the second account gets your price line. Wait half a minute, type how much in party chat: the same, one click, one whisper. Nothing was whispered before you clicked." },
 		-- [17e]
+		{ k = "s", n = 68, t = "On the Warlock open Settings, Driving: Remove riders after the thanks shows At once, When full and Off, with When full picked. Pick At once. Summon one rider with room left in the group, take the payment and click the big button to thank them: the same click takes them out of the group. Set it back to When full." },
 		-- [17f]
+		{ k = "s", n = 67, t = "Shift-click a row on your driver list: a small box opens with the name selected. Press Ctrl+C, click into the chat line and press Ctrl+V: the name is there. Press Esc: the box closes and Wuber stays open. Do it once in a fight: no message about a blocked action." },
 		-- [17g]
+		{ k = "s", n = 69, t = "On the Warlock open Settings, Sound: Zensunim ping is on and Play Wuber sounds on the Master channel is off. Switch the Master one on and untick Sound Effects in the game's own sound options. Have the second account type wtb summon in Trade: you hear the ping. Switch Zensunim ping off and have it ask again a minute later: no ping. Then put all three back as they were." },
 		-- [17h]
 		{ k = "s", n = 56, t = "Stand still out of a fight on a character that is not one of the founder's and press \"VIG test code\": the gold celebration plays once and a small gold crown stays over your head. Open Settings and Wuber's help: nothing there mentions it. Say if an error showed." },
 		{ k = "s", n = 57, t = "Stand still out of a fight and press \"VIG party\": a gold crown drops in above the middle of the screen and lands with a flash, a ring and gold coins; \"VIG\" and \"Very Important Geezer\" show in gold under it; you hear the level-up fanfare; chat says you are now a Very Important Geezer. It is gone after about four seconds and a small gold crown stays over your head. Hover that crown: it says VIG and Very Important Geezer. Say if anything looked wrong or an error showed." },
