@@ -988,7 +988,7 @@ do
 
 	local function layoutNextStopCard(c)
 		local left, pad, gap = 34, 12, 8
-		local pw1 = pillNeed(c.summon, 92)
+		local pw1 = pillNeed(c.summon, 124)
 		local pw2 = pillNeed(c.notNow, 76)
 		c.summon:SetWidth(pw1)
 		c.notNow:SetWidth(pw2)
@@ -1036,7 +1036,7 @@ do
 		f.text:SetPoint("TOPLEFT", f, "TOPLEFT", 34, -10)
 		f.text:SetWidth(214)
 		T.Lines(f.text, 4)
-		f.summon = T.Pill(f.card, W.L["Summon me"], "primary", 92, 24)
+		f.summon = T.Pill(f.card, W.L["Summon me"], "primary", 124, 24)
 		f.summon:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 34, 10)
 		f.notNow = T.Pill(f.card, W.L["Not now"], "dark", 76, 24)
 		f.notNow:SetPoint("LEFT", f.summon, "RIGHT", 8, 0)

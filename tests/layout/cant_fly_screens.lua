@@ -137,7 +137,14 @@ function X.install(L, W)
 		title = "Next stop self-appearing card (12-word budget)",
 		run = function(w)
 			local now = type(env.GetTime) == "function" and env.GetTime() or 0
+			shotStub(w, "ride", nil)
+			if w.net then shotStub(w.net, "cantSend", false) end
+			if w.db then
+				shotStub(w.db, "suggestions", true)
+				shotStub(w.db, "birdTip", true)
+			end
 			shotStub(w.Booking, "ON", true)
+			shotStub(w.Booking, "State", function() return { active = false } end)
 			shotStub(w.Booking, "Plan", function(place, cap)
 				return {
 					place = place,
@@ -172,6 +179,8 @@ function X.install(L, W)
 				if type(f) == "table" and type(f.Hide) == "function" then f:Hide() end
 			end
 			FP.Hide()
+			local prev = Bd.Card()
+			if prev and prev.Hide then prev:Hide() end
 			Bd.Hide()
 			if Bd.HideNextStop then Bd.HideNextStop(true) end
 			local ok = Bd.TryNextStop and Bd.TryNextStop(true)

@@ -1999,6 +1999,11 @@ screen({ id = "next_stop_card", side = "rider", noWin = true,
 			end)
 		end
 		if w.net then shotStub(w.net, "cantSend", false) end
+		shotStub(w, "ride", nil)
+		if w.db then
+			shotStub(w.db, "suggestions", true)
+			shotStub(w.db, "birdTip", true)
+		end
 		if w.Heading then
 			shotStub(w.Heading, "Best", function()
 				return { source = "polestar", place = "Gadgetzan", handin = false, mark = false, since = now }
