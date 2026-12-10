@@ -975,4 +975,14 @@ return {
 		source = "Lab QUEST probe (1.60.1 build 71346)",
 		build = "1.60.1 (71346)",
 	},
+	{
+		name = "IsMacClient",
+		calls = 1,
+		first = "Wuber/Net/Discovery.lua:311",
+		fake = "returns false by default (nil/missing unless stubbed by test)",
+		evidence = "docs",
+		source = "tests/surface/apisurface.lua S.called.g.IsMacClient; Blizzard IsMacClient() API",
+		offline = "fake game does not define IsMacClient unless stubbed; Discovery treats nil/false as non-Mac",
+		build = nil,
+	},
 }

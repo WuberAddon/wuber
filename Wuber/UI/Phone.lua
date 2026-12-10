@@ -223,6 +223,31 @@ local SIGNAL_TIP = W.LWords(function() return {
 	[4] = W.L["On Wuber's network with drivers online. Full bars."],
 } end)
 
+local HELPER_COLOUR = { none = "helperRed", stale = "helperAmber", ok = "helperGreen" }
+local function helperStatus()
+	return type(W.HelperStatus) == "function" and W.HelperStatus() or "mac"
+end
+
+local function signalTip()
+	local helperTip = SIGNAL_TIP[UI.SignalBars()] or SIGNAL_TIP[0]
+	local hs = helperStatus()
+	if hs == "none" then
+		helperTip = helperTip .. "\n" .. W.L["Wuber Helper: not installed."]
+		helperTip = helperTip .. "\n" .. W.L["It finds open drivers on every layer in seconds. Free for Windows."]
+		helperTip = helperTip .. "\n" .. W.L["Get it at wuber.io/helper"]
+		return helperTip
+	elseif hs == "stale" then
+		helperTip = helperTip .. "\n" .. W.L["Wuber Helper: installed, but not updating."]
+		helperTip = helperTip .. "\n" .. W.L["Make sure it is running (look for its icon by your clock), then type /reload."]
+		return helperTip
+	elseif hs == "ok" then
+		helperTip = helperTip .. "\n" .. W.L["Wuber Helper: working. Drivers on every layer are found in seconds."]
+		helperTip = helperTip .. "\n" .. W.L["Few drivers? Tap to see how Wuber finds them"]
+		return helperTip
+	end
+	return helperTip .. "\n" .. W.L["Few drivers? Tap to see how Wuber finds them"]
+end
+
 local function gameClock()
 	local h, m = call(GetGameTime)
 	h, m = N(h), N(m)
@@ -434,11 +459,16 @@ local function buildPhone(win)
 	ph.signal.lit = T.Tex(ph.signal, "signal", "OVERLAY")
 	ph.signal.lit:SetPoint("TOPLEFT", ph.signal, "TOPLEFT", 0, 0)
 	ph.signal.lit:SetPoint("BOTTOMLEFT", ph.signal, "BOTTOMLEFT", 0, 0)
-	ph.signal.lit:SetVertexColor(T.RGB("white"))
-	T.Tip(ph.signal, W.L["Network"], function()
-		return (SIGNAL_TIP[UI.SignalBars()] or SIGNAL_TIP[0]) .. "\n" .. W.L["Few drivers? Tap to see how Wuber finds them"]
-	end, "ANCHOR_BOTTOM")
+	local hs0 = helperStatus()
+	ph.signal.helperStatus = hs0
+	ph.signal.lit:SetVertexColor(T.RGB(HELPER_COLOUR[hs0] or "white"))
+	T.Tip(ph.signal, W.L["Network"], signalTip, "ANCHOR_BOTTOM")
 	safeScript(ph.signal, "OnMouseUp", function()
+		local hs = helperStatus()
+		if (hs == "none" or hs == "stale") and type(UI.ShowHelperCopy) == "function" then
+			UI.ShowHelperCopy()
+			return
+		end
 		if type(UI.OpenHelp) == "function" then UI.OpenHelp("status") end
 	end)
 	T.Press(ph.signal)
@@ -484,6 +514,7 @@ local function buildPhone(win)
 				ph.signal.dim:SetVertexColor(T.RGB("white", 0.28))
 				ph.battery:SetVertexColor(T.RGB("white", 0.5))
 			end
+			ph.signal.lit:SetVertexColor(T.RGB(HELPER_COLOUR[ph.signal.helperStatus or helperStatus()] or "white"))
 			home.bar.fill:SetColor(homeRest())
 		end)
 	end
@@ -653,8 +684,11 @@ function UI.UpdateStatusBar()
 		ph.clock.last = t
 	end
 	local bars = UI.SignalBars()
-	if ph.signal.bars ~= bars then
+	local hs = helperStatus()
+	if ph.signal.bars ~= bars or ph.signal.helperStatus ~= hs then
 		ph.signal.bars = bars
+		ph.signal.helperStatus = hs
+		ph.signal.lit:SetVertexColor(T.RGB(HELPER_COLOUR[hs] or "white"))
 		if bars <= 0 then
 			ph.signal.lit:Hide()
 		else

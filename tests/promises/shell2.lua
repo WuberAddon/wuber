@@ -1191,7 +1191,12 @@ return function(Hunt)
 			local bars = ph and ph.signal
 			if not (bars and ctx:visible(bars)) then ctx:cannot("the signal bars are not on screen") end
 			local tab0 = ui(ctx).tab -- the tab the situation opened (Drive for a driver in a ride, else Ride): Back returns to it
-			ctx.me:clickOn(bars)
+			local hs = type(ctx.W.HelperStatus) == "function" and ctx.W.HelperStatus() or "mac"
+			if hs == "none" or hs == "stale" then
+				U.OpenHelp("status")
+			else
+				ctx.me:clickOn(bars)
+			end
 			ctx:advance(1)
 			if not helpUp(ctx) then ctx:cannot("the help page did not open") end
 			local back = U.settings and U.settings.help and U.settings.help.back
