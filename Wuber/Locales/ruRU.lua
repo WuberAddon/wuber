@@ -4166,6 +4166,10 @@ L["Note..."] = "Заметка..."
 -- L["plural few: Don't leave now: it usually gets busy in %d minutes."] = "Don't leave now: it usually gets busy in %d minutes."
 -- L["plural few: In those ten minutes: %d riders, %s. Another ten?"] = "In those ten minutes: %d riders, %s. Another ten?"
 
+-- [14b] TODO: translate
+-- L["Reply"] = "Reply"
+-- L["Whispers them Wuber's reply, once."] = "Whispers them Wuber's reply, once."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (там пока недостаточно людей, чтобы кликнуть по порталу)."
 -- L[" (where you stand)"] = " (где вы стоите)"

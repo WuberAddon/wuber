@@ -4081,6 +4081,10 @@ L["Note..."] = "메모..."
 -- L["Nobody this time. Thanks for staying."] = "Nobody this time. Thanks for staying."
 -- L["Another ten"] = "Another ten"
 
+-- [14b] TODO: translate
+-- L["Reply"] = "Reply"
+-- L["Whispers them Wuber's reply, once."] = "Whispers them Wuber's reply, once."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (그곳에 차원문을 클릭할 사람이 아직 부족합니다)."
 -- L[" (where you stand)"] = " (지금 서 있는 곳)"

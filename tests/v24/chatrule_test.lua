@@ -70,6 +70,50 @@ test("v24 chatrule: the fake game holds the auto-reply whisper to its limits", f
 	T.clean(w)
 end)
 
+test("v24 chatrule: second whisper within the hour allowed only on real click after re-ask and REPLY_AGAIN", function()
+	local w = T.newWorld()
+	local a = T.driver(w, T.ANITA, { spot = "Orgrimmar" })
+	local mate = T.driver(w, T.ANA, { spot = "Undercity" })
+	w:addBot("Dan Miller", { spot = "Orgrimmar", faction = "Horde" })
+	T.settle(w)
+	local rule = H.replyRule
+	eq(H.REPLY_AGAIN, 10, "H.REPLY_AGAIN is 10 seconds")
+	local lastAt = w.time
+	w.replies = { [T.ANITA] = { [H.key("Dan Miller")] = lastAt } }
+	-- without a click: refused even after 10s and a new public line
+	w:advance(15)
+	w:chatFrom("Dan Miller", "wtb summon org", "CHANNEL", "Trade", "Horde")
+	eq(rule(w, a, "WHISPER", "Dan-Miller", SITE), "a second whisper to the same player within the hour", "refused without a click")
+	-- with a click, at 9 seconds after last whisper: refused
+	w.replies[T.ANITA][H.key("Dan Miller")] = w.time - 9
+	w.publicHeard = { [T.ANITA] = { [H.key("Dan Miller")] = w.time - 1 } }
+	w.hardware = a
+	eq(rule(w, a, "WHISPER", "Dan-Miller", SITE), "a second whisper to the same player within the hour", "refused at 9 seconds")
+	-- with a click, >= 10 seconds, but no new public line after last whisper: refused
+	w.replies[T.ANITA][H.key("Dan Miller")] = w.time - 10
+	w.publicHeard = { [T.ANITA] = { [H.key("Dan Miller")] = w.time - 12 } }
+	eq(rule(w, a, "WHISPER", "Dan-Miller", SITE), "a second whisper to the same player within the hour", "refused with no new public line")
+	-- with all three (real click, >= 10s, newer public line to this client): allowed
+	w.publicHeard = { [T.ANITA] = { [H.key("Dan Miller")] = w.time - 1 } }
+	eq(rule(w, a, "WHISPER", "Dan-Miller", SITE), nil, "allowed with click, >=10s and newer public line")
+	-- a new public line delivered only to a group member counts
+	w:group({ T.ANITA, T.ANA })
+	T.settle(w, 1)
+	w.replies[T.ANITA][H.key("Dan Miller")] = w.time - 10
+	w.publicHeard = { [T.ANA] = { [H.key("Dan Miller")] = w.time - 1 } }
+	w.hardware = a
+	eq(rule(w, a, "WHISPER", "Dan-Miller", SITE), nil, "newer public line delivered to group member counts")
+	-- a public line delivered to a non-group client does not count
+	mate.player.group = nil
+	T.settle(w, 1)
+	w.replies[T.ANITA][H.key("Dan Miller")] = w.time - 10
+	w.publicHeard = { [T.ANA] = { [H.key("Dan Miller")] = w.time - 1 } }
+	w.hardware = a
+	eq(rule(w, a, "WHISPER", "Dan-Miller", SITE), "a second whisper to the same player within the hour", "non-group client's public line does not count")
+	w.hardware = nil
+	T.clean(w)
+end)
+
 test("v24 chatrule: check.lua fails on SendChatMessage anywhere but the one call site", function()
 	local scan = T.CHECK.scanChat
 	local call = "local _, W = ...\nlocal function send(t, n) C_ChatInfo.SendChatMessage(t, 'WHISPER', nil, n) end\n"

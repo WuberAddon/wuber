@@ -75,6 +75,7 @@ WuberLabBarSteps = {
 		{ k = "s", n = 141, t = "Needs your Warlock open in a city and a second account that is not in your group. On the second account ask in Trade for a summon to a place you do not serve, then for your own place. The served request's row on your Drive tab shows whispered and the other shows no chip; hover each: one line says why." },
 		{ k = "s", n = 142, t = "Needs your Warlock, a clicker account in your group standing in ANOTHER city, and a third account in that city. On the third account ask in Trade for a summon to your Warlock's place. Your Warlock whispers them back once and its row says whispered. Say if two whispers arrived or none." },
 		-- [14b]
+		{ k = "s", n = 143, t = "Needs your Warlock with a rider in the group (mid-ride) and a second account outside it, with /console taintLog 1 set before you start. The second account asks in Trade for your place: its row shows no whispered chip. Press Reply on that row: one whisper arrives, whispered shows and Reply turns grey. Ask again from the second account and wait ten seconds: Reply works once more. Start a fight: Reply is grey and its tooltip says why. Say if an error or a blocked-action line showed." },
 		-- [14c]
 		-- [14d]
 		{ k = "h", t = "Small fixes" },
