@@ -32,6 +32,7 @@ WuberLabBarSteps = {
 		-- [04c]
 		{ k = "s", n = 47, t = "Only with Polestar running a guide step in a city or town Wuber lists, in another zone and far away: /reload, open Wuber Ride: the For you row offers that place as Next stop (after 05a). On a step in the zone you are in: no Next stop." },
 		-- [04d]
+		{ k = "s", n = 48, t = "Only with TomTom and Questie: Ctrl-click a Questie quest pin in a town Wuber lists, in another zone and far away, so TomTom's arrow points there. Open Wuber Ride: the For you row offers that town as Next stop (after 05a). Remove the waypoint: the chip goes within ten seconds." },
 		-- [04e]
 		-- [04f]
 		-- [04g]

@@ -529,6 +529,105 @@ end
 --
 --
 -- [reader:tomtom] step 04d writes between these two lines and nowhere else
+do
+	local attached = false
+	local inWorld = false
+	local kept = nil
+	local keptOld = false
+	local notify = nil
+	local owner = {}
+
+	local function tomtomLoaded()
+		local f = (type(C_AddOns) == "table" and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
+		if type(f) ~= "function" then return false end
+		local ok, a, b = pcall(f, "TomTom")
+		if not ok then return false end
+		if b ~= nil then return plain(a) == true and plain(b) == true end
+		return plain(a) == true
+	end
+
+	local function realTomTom()
+		if not tomtomLoaded() then return nil end
+		local tt = rawget(_G, "TomTom")
+		if type(tt) ~= "table" then return nil end
+		if type(tt.IsCrazyArrowEmpty) ~= "function" then return nil end
+		return tt
+	end
+
+	local function onTarget(uid)
+		if type(uid) == "table" and not plain(uid.corpse) and plain(uid.from) ~= "TomTom/poi" then
+			kept = uid
+			keptOld = not inWorld
+		else
+			kept = nil
+			keptOld = false
+		end
+		if type(notify) == "function" then
+			notify()
+		end
+	end
+
+	local function handler(_, uid)
+		local e = readers.tomtom
+		if e and e.disabled then return end
+		W.Safe("tomtom heading", onTarget, uid)
+	end
+
+	local function attach()
+		if attached then return end
+		local tt = realTomTom()
+		if not tt then return end
+		if type(tt.RegisterCallback) == "function" then
+			local ok = pcall(tt.RegisterCallback, owner, "ArrowTargetChanged", handler)
+			if ok then attached = true end
+		elseif type(tt.SetCrazyArrow) == "function" and type(hooksecurefunc) == "function" then
+			local ok = pcall(hooksecurefunc, tt, "SetCrazyArrow", function(_, uid)
+				handler(nil, uid)
+			end)
+			if ok then attached = true end
+		end
+	end
+
+	W.On("PLAYER_ENTERING_WORLD", function()
+		inWorld = true
+	end)
+
+	W.Heading.Register({
+		id = "tomtom",
+		read = function()
+			if not kept then return nil end
+			if not tomtomLoaded() then return nil end
+			local tt = rawget(_G, "TomTom")
+			if type(tt) ~= "table" then return nil end
+			if type(tt.IsCrazyArrowEmpty) == "function" and plain(tt:IsCrazyArrowEmpty()) == true then
+				kept = nil
+				keptOld = false
+				return nil
+			end
+			if type(tt.CrazyArrowIsHijacked) == "function" and plain(tt:CrazyArrowIsHijacked()) == true then
+				return nil
+			end
+			if type(tt.IsValidWaypoint) == "function" and plain(tt:IsValidWaypoint(kept)) == false then
+				kept = nil
+				keptOld = false
+				return nil
+			end
+			return {
+				map = kept[1],
+				x = kept[2],
+				y = kept[3],
+				mark = true,
+				old = keptOld,
+			}
+		end,
+		watch = function(fire)
+			notify = fire
+		end,
+	})
+
+	attach()
+	W.OnLogin(attach)
+end
 -- [/reader:tomtom]
 --
 --
