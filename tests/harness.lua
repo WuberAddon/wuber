@@ -5184,6 +5184,15 @@ function Client:setQuestLog(entries, fire)
 	if fire ~= false then self:fire("QUEST_LOG_UPDATE") end
 end
 
+function Client:setUserWaypoint(mapID, x, y, fire)
+	if mapID == nil then
+		self.userWaypoint = nil
+	else
+		self.userWaypoint = { uiMapID = mapID, position = H.vector(x, y) }
+	end
+	if fire ~= false then self:fire("USER_WAYPOINT_UPDATED") end
+end
+
 function Client:setPolestar(cfg)
 	local kept = {}
 	for _, a in ipairs(self.addons) do

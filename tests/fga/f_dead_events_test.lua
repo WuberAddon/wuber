@@ -99,6 +99,7 @@ local DOCUMENTED = {
 	UNIT_SPELLCAST_SENT = "UnitDocumentation.lua:4805",
 	UNIT_SPELLCAST_START = "UnitDocumentation.lua:4819",
 	UNIT_SPELLCAST_SUCCEEDED = "UnitDocumentation.lua:4847",
+	USER_WAYPOINT_UPDATED = "MapDocumentation.lua:635",
 	ZONE_CHANGED = "MapDocumentation.lua:653",
 	ZONE_CHANGED_INDOORS = "MapDocumentation.lua:659",
 	ZONE_CHANGED_NEW_AREA = "MapDocumentation.lua:665",
