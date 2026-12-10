@@ -7,7 +7,7 @@
 --   functions and its constants table. With either switch off an M is an unknown kind, as today.
 -- API: Mod.on, Mod.ensure, Mod.code, Mod.codesOf, Mod.letter, Mod.encodeRow, Mod.decodeRow, Mod.buildM, Mod.parseM,
 --   Mod.qFields, Mod.parseQ, Mod.K; Mod.subscribers, Mod.subscribed, Mod.provisional, Mod.stats; for the hooks: Mod.tick,
---   Mod.asked, Mod.heard, Mod.checkFields, Mod.checkQ, Mod.provSlot
+--   Mod.asked, Mod.heard, Mod.checkFields, Mod.checkQ, Mod.provSlot; for the trust part: Mod.dropFrom
 -- Internals: K (the constants table), S (the state), registered, stage, offerRows, ringRows, heldRows, lacking, lighthouse,
 --   secondOpinion, driverCheck, owe, detect, pushOwed, pull, addProv, step
 -- Uses: Core.Base (looked up when called: Net.Base, Net.Beacons, Net.Discovery, Net.Rings, Net.RingBudget; optional: Net.RingGuard,
@@ -59,7 +59,10 @@ Mod.K = K
 
 -- True when this build carries both switches and both are on. The one question every list hook asks.
 function Mod.on()
-	return W.RINGS_ON == true and W.RINGS_LISTS_ON == true
+	if not (W.RINGS_ON == true and W.RINGS_LISTS_ON == true) then return false end
+	-- a faulty version in the field (three malformed lists in a minute) switches the lists off for the session (the trust part)
+	local tr = W.Mod("Net.RingTrust")
+	return not (tr and type(tr.listsOk) == "function" and tr.listsOk() == false)
 end
 
 local registered = false
@@ -794,6 +797,7 @@ local function step()
 					trustCall("checked", p.from, key, false)
 				elseif t - p.at > K.PROV_LIFE then
 					dropProv(key)
+					if p.checked then trustCall("checked", p.from, key, false) end -- my own whisper got no answer and no bounce
 				end
 			end
 		end
@@ -806,6 +810,20 @@ function Mod.tick()
 	if not Mod.ensure() then return end
 	local ok, err = pcall(step)
 	if not ok then S.stats.errors, S.lastError = S.stats.errors + 1, tostring(err) end
+	trustCall("tick") -- the trust part's one-second clock (its checks of "she is gone" reports)
+end
+
+-- The trust part ignored this informant: her provisional rows are dropped (and she is no longer a second informant).
+function Mod.dropFrom(key)
+	for k, p in pairs(S.prov) do
+		if p.from == key then
+			dropProv(k)
+		else
+			for i = #p.also, 1, -1 do
+				if p.also[i] == key then table.remove(p.also, i) end
+			end
+		end
+	end
 end
 
 -- How many riders I serve.
