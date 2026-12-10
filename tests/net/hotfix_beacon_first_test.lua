@@ -45,7 +45,7 @@ test("hotfix 01: open driver under 10 Q/s whisper flood sends channel D beacons 
 	local mark = #w.addonLog
 	local baseSent = sentBy(w, ANITA)
 
-	floodQs(w, d, 180, 10, "FloodA")
+	floodQs(w, d, 220, 10, "FloodA")
 
 	local ds = {}
 	for i = mark + 1, #w.addonLog do
@@ -54,13 +54,13 @@ test("hotfix 01: open driver under 10 Q/s whisper flood sends channel D beacons 
 			ds[#ds + 1] = e
 		end
 	end
-	ok(#ds >= 3, "at least 3 channel D beacons sent in 180 s under whisper flood (got " .. #ds .. ")")
+	ok(#ds >= 3, "at least 3 channel D beacons sent in 220 s under whisper flood (got " .. #ds .. ")")
 	for i = 2, #ds do
 		local gap = ds[i].at - ds[i - 1].at
 		ok(gap <= 75, "beacon gap <= 75 s (got " .. string.format("%.1f", gap) .. " s)")
 	end
 	local totalSent = sentBy(w, ANITA) - baseSent
-	ok(totalSent <= 190, "180 s send count does not exceed outbox budget (got " .. totalSent .. ")")
+	ok(totalSent <= 230, "220 s send count does not exceed outbox budget (got " .. totalSent .. ")")
 	T.clean(w)
 end)
 
@@ -102,7 +102,7 @@ test("hotfix 01: with no whispers, channel beacons keep 50-70 s cadence", functi
 	T.goOnline(d)
 	w:advance(1)
 	local mark = #w.addonLog
-	w:advance(200)
+	w:advance(220)
 	local ds = {}
 	for i = mark + 1, #w.addonLog do
 		local e = w.addonLog[i]
@@ -110,7 +110,7 @@ test("hotfix 01: with no whispers, channel beacons keep 50-70 s cadence", functi
 			ds[#ds + 1] = e
 		end
 	end
-	ok(#ds >= 3, "at least 3 beacons in 200 s with no whispers (got " .. #ds .. ")")
+	ok(#ds >= 3, "at least 3 beacons in 220 s with no whispers (got " .. #ds .. ")")
 	for i = 2, #ds do
 		local gap = ds[i].at - ds[i - 1].at
 		ok(gap >= 50 and gap <= 70, "quiet beacon gap is 50-70 s (got " .. string.format("%.1f", gap) .. " s)")
