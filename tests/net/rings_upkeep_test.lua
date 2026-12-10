@@ -641,3 +641,36 @@ test("rings upkeep: no check goes while a ride is under way (as the ordinary rou
 	ok(n >= 1, "the checks go on afterwards")
 	T.clean(w)
 end)
+
+test("rings upkeep: with the real budget a driver in a ring of 40 who changes her price every 7 s (members asking her all the while) never sends more than 30 discovery whispers in any rolling minute", function()
+	local w, a = lone()
+	local members = crowd(w, a, 1, 40)
+	if a.standIn then
+		print("SKIPPED: the real outbox budget (Net.RingBudget.offer) is not in this build; nothing to prove here")
+		T.clean(w)
+		return
+	end
+	w:advance(60) -- the first minute may go at the outbox's own pace
+	local t0 = w.time
+	for i = 1, 36 do
+		a.W.Char().price = 5000 + (i % 7) * 100 + i
+		if i % 8 == 1 then
+			for _, nm in ipairs(members) do w:inject(nm, "Q~1~0", "WHISPER", a) end -- they ask her: today's asker list
+		end
+		w:advance(7)
+	end
+	local at = {}
+	for _, kind in ipairs({ "D", "X", "Q", "K" }) do
+		for _, m in ipairs(sent(w, kind, ANITA)) do if m.at >= t0 then at[#at + 1] = m.at end end
+	end
+	table.sort(at)
+	local worst, lo = 0, 1
+	for hi = 1, #at do
+		while at[hi] - at[lo] >= 60 do lo = lo + 1 end
+		worst = math.max(worst, hi - lo + 1)
+	end
+	ok(#at > 20, "she kept telling and checking (" .. #at .. " whispers in 4 minutes)")
+	ok(worst <= 30, "never more than 30 discovery whispers in a rolling minute (worst " .. worst .. ")")
+	eq(rings(a).stats().errors, 0, "no error inside the upkeep")
+	T.clean(w)
+end)
