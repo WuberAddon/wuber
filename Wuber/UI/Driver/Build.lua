@@ -842,11 +842,7 @@ local function buildMiddle(v)
 	T.FlatCard(v.qcards[1], v.qcards[1].bg, FLAT)
 	v.qcards[1].lines = {}
 	v.qcards[1]:Hide()
-	v.rows = {}
-	for i = 1, MAX_ROWS do
-		v.rows[i] = D.Row(c, SLOT_W)
-		v.rows[i]:SetHeight(QROW_H)
-	end
+	v.rows = {} -- built on demand in Draw.lua / Raid.lua when riders enter the queue
 	v.more = T.Text(c, "caption", "muted", "CENTER", "medium")
 	v.more:SetWidth(SLOT_W)
 

@@ -44,7 +44,7 @@ Current version: {{version}}. Licence: GPL-3.0-only. Made by fans; not affiliate
 - Avoiding summon scams and scroll abuse: {{base}}guides/summon-scams/
 - Driver titles, rider levels, Trophy shelf and Your week: {{base}}guides/driver-titles/
 - Troubleshooting: {{base}}guides/troubleshooting/
-- Wuber Helper (Windows companion app): {{base}}helper/
+- Wuber Helper (Windows companion app, from the Microsoft Store: https://apps.microsoft.com/detail/9NSHNZK6QBPN ; a zip is the second choice): {{base}}helper/
 - FAQ: {{base}}faq/
 - Privacy (what Wuber sends): {{base}}privacy/
 - Changelog: {{base}}changelog/

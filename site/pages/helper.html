@@ -1,5 +1,5 @@
-<!--meta {"path":"helper/","title":"Wuber Helper: shared driver list for Windows","description":"Download the optional Wuber Helper app for Windows so your driver list stays fresh every 15 minutes.","crumb":"Wuber Helper","crumbs":[],"schema":[]}-->
-<header class="page-head"><div class="wrap narrow">{{crumbs}}<p class="eyebrow">Windows companion app</p><h1>Wuber Helper</h1><p class="lede">A small open-source Windows app that keeps the shared driver list fresh, so drivers are waiting when you log in.</p><div class="hero-actions"><a class="btn btn-gold" href="https://github.com/WuberAddon/wuber-helper/releases/latest" rel="noopener">Download Wuber Helper</a><a class="btn btn-ghost" href="https://github.com/WuberAddon/wuber-helper" rel="noopener">Source code on GitHub</a></div></div></header>
+<!--meta {"path":"helper/","title":"Wuber Helper: shared driver list for Windows","description":"Get the optional Wuber Helper app for Windows from the Microsoft Store, so your driver list stays fresh every 15 minutes.","crumb":"Wuber Helper","crumbs":[],"schema":[]}-->
+<header class="page-head"><div class="wrap narrow">{{crumbs}}<p class="eyebrow">Windows companion app</p><h1>Wuber Helper</h1><p class="lede">A small open-source Windows app that keeps the shared driver list fresh, so drivers are waiting when you log in.</p><div class="store-get"><a class="store-badge" href="https://apps.microsoft.com/detail/9NSHNZK6QBPN" rel="noopener"><img src="{{root}}assets/img/ms-store-badge.svg" width="220" height="60" alt="Get it from the Microsoft Store"></a><ul><li>It updates itself, so you always have the newest version.</li><li>Windows does not show the "unknown app" warning.</li></ul><p class="store-alt"><a href="#zip">Or download the zip</a></p></div></div></header>
 <div class="wrap narrow prose">
 <figure><img src="{{root}}assets/img/helper-window.webp" width="960" height="814" alt="The Wuber Helper window showing character checkboxes, list counts and status" style="width:100%;max-width:720px;height:auto;border-radius:8px;border:1px solid #3b3b4f"><figcaption>The Wuber Helper sits in your system tray and updates the shared list every 15 minutes.</figcaption></figure>
 
@@ -18,15 +18,20 @@
 
 <h2 id="install">How to install</h2>
 <ol>
-<li>Download the zip from the <a href="https://github.com/WuberAddon/wuber-helper/releases/latest" rel="noopener">latest release</a>.</li>
-<li>Unzip it anywhere and run <code>WuberHelper.exe</code>.</li>
-<li>Windows shows a blue <strong>Windows protected your PC</strong> box. That is because the app is new, not because something is wrong. Click <strong>More info</strong>, then <strong>Run anyway</strong>. You only need to do this once.</li>
+<li>Open <a href="https://apps.microsoft.com/detail/9NSHNZK6QBPN" rel="noopener">Wuber Helper in the Microsoft Store</a>, install it and open it.</li>
 <li>The Helper finds your game. Tick your characters and press <strong>Join the Wuber list</strong>.</li>
 <li>If the game was open while you installed, <strong>restart WoW once</strong>. The Helper adds a small <strong>WuberHelper</strong> entry to your AddOns list; make sure it is ticked (at character select, click <strong>AddOns</strong>).</li>
 <li>That's it. The Helper sits in your system tray, next to the clock. Tick <strong>Start with Windows</strong> if you want it to run by itself. In the game, Wuber picks up the fresh driver list each time you log in or type <code>/reload</code>.</li>
 </ol>
 
-<div class="callout"><strong>Coming soon: the Microsoft Store.</strong> Microsoft is checking Wuber Helper now. Once it is approved you can install it from the Store with one click: no warning box, and updates install themselves. The Store button will appear here as soon as it is live.</div>
+<h3 id="zip">Or download the zip</h3>
+<p>If you would rather not use the Store, the same app comes as a zip.</p>
+<ol>
+<li>Download the zip from the <a href="https://github.com/WuberAddon/wuber-helper/releases/latest" rel="noopener">latest release</a>.</li>
+<li>Unzip it anywhere and run <code>WuberHelper.exe</code>.</li>
+<li>Windows shows a blue <strong>Windows protected your PC</strong> box. That is because the app is new, not because something is wrong. Click <strong>More info</strong>, then <strong>Run anyway</strong>. You only need to do this once.</li>
+<li>Carry on from step 2 above: tick your characters and join the list.</li>
+</ol>
 
 <h2 id="sends">What it sends and what never leaves your PC</h2>
 <p>The Helper reads only Wuber's saved file as plain text and never touches the running game. It sends four things only:</p>
@@ -48,7 +53,7 @@
 </ol>
 
 <h2 id="verify">Check the download</h2>
-<p>Until the Store version is out, the download is not signed, so you can verify the zip against the <a href="https://github.com/WuberAddon/wuber-helper/releases/latest" rel="noopener">release page</a> before running it:</p>
+<p>This is only for the zip; the Store checks its own downloads. The zip is not signed, so you can verify it against the <a href="https://github.com/WuberAddon/wuber-helper/releases/latest" rel="noopener">release page</a> before running it:</p>
 <ul>
 <li>Compare the SHA-256 fingerprint in PowerShell (<code style="overflow-wrap:anywhere">Get-FileHash WuberHelper-&lt;version&gt;.zip -Algorithm SHA256</code>) against the <code>.sha256</code> file on the release page.</li>
 <li>Check the build record against the public source with <code style="overflow-wrap:anywhere">gh attestation verify WuberHelper-&lt;version&gt;.zip -R WuberAddon/wuber-helper</code>.</li>
