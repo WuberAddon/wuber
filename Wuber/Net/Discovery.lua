@@ -565,6 +565,7 @@ function W.WhisperRound(scope, force)
 	local t = now()
 	if scope == "full" then round.lastFull = t end
 	if scope ~= "confirm" then round.lastCore = t end
+	if W.RINGS_ON and W.Mod("Net.RingRider").hold(scope, force, t) then return 0 end -- rings
 	local list = {}
 	local function consider(e)
 		local adv = fb.advertHeard[e.key]
@@ -595,6 +596,7 @@ function W.WhisperRound(scope, force)
 		if isPureSeed(e) then return 7 end
 		return 3
 	end
+	if W.RINGS_ON then tier = W.Mod("Net.RingRider").tier(tier, t) end -- rings
 	local stamp, usuallyOn = clock(), W.DriverUsuallyOn
 	table.sort(list, function(a, b)
 		local ta, tb = tier(a), tier(b)
