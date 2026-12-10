@@ -105,11 +105,28 @@ test("sound switches: clicking Master channel switch toggles W.db.soundMaster an
 	eq(#w.errors, 0, "no Lua errors")
 end)
 
-test("sound switches: clicking Zensunim ping switch toggles W.db.leadSound and fires SETTINGS", function()
+test("sound switches: clicking Zensunim ping switch toggles W.db.leadSound, fires SETTINGS, and gates public lead sound", function()
 	local ctx = Lib.newWorld()
 	local w, c, W = ctx.w, ctx.c, ctx.W
 	local fired = {}
 	W.Listen("SETTINGS", function(k) fired[#fired + 1] = k end)
+
+	local function leadSoundCount()
+		local n = 0
+		local leadId = W.SOUND and W.SOUND.lead
+		for _, id in ipairs(c.sounds or {}) do
+			if id == leadId then n = n + 1 end
+		end
+		return n
+	end
+
+	-- Open as a driver watching public chat (without auto-inviting public askers)
+	W.Drive.opts().watchPublic = true
+	W.Drive.opts().autoPublic = false
+	ok(W.Drive.SetOpen(true), "driver open")
+	w:advance(3)
+	local faction = (c.player and c.player.faction) or "Horde"
+	local dest = W.Drive.Dest() or "Orgrimmar"
 
 	local st = openSound(ctx, false)
 	local ctl = st.controls.leadSound
@@ -117,7 +134,7 @@ test("sound switches: clicking Zensunim ping switch toggles W.db.leadSound and f
 	eq(ctl.on, true, "leadSound starts on")
 	eq(W.db.leadSound, true, "W.db.leadSound starts true")
 
-	-- Click OFF
+	-- Click OFF: new public lead makes no lead sound
 	c:scrollIntoView(ctl)
 	c:clickOn(ctl)
 	w:advance(0.4)
@@ -125,13 +142,27 @@ test("sound switches: clicking Zensunim ping switch toggles W.db.leadSound and f
 	eq(W.db.leadSound, false, "W.db.leadSound saved as false")
 	eq(fired[#fired], "leadSound", "SETTINGS fired with leadSound on off")
 
-	-- Click ON
+	local beforeOff = leadSoundCount()
+	w:addBot("Cal Seeker", { spot = "Ratchet", acceptsInvites = false, faction = faction })
+	w:chatFrom("Cal Seeker", "wtb summon to " .. dest, "CHANNEL", "Trade", faction)
+	w:advance(1)
+	ok(W.Drive.customers["cal seeker"] ~= nil, "Cal Seeker landed as a lead")
+	eq(leadSoundCount(), beforeOff, "Zensunim ping off: new public lead makes no lead sound")
+
+	-- Click ON: new public lead makes one lead sound
 	c:scrollIntoView(ctl)
 	c:clickOn(ctl)
-	w:advance(0.4)
+	w:advance(5)
 	eq(ctl.on, true, "leadSound toggled on")
 	eq(W.db.leadSound, true, "W.db.leadSound saved as true")
 	eq(fired[#fired], "leadSound", "SETTINGS fired with leadSound on on")
+
+	local beforeOn = leadSoundCount()
+	w:addBot("Bea Seeker", { spot = "Ratchet", acceptsInvites = false, faction = faction })
+	w:chatFrom("Bea Seeker", "wtb summon to " .. dest, "CHANNEL", "Trade", faction)
+	w:advance(1)
+	ok(W.Drive.customers["bea seeker"] ~= nil, "Bea Seeker landed as a lead")
+	eq(leadSoundCount(), beforeOn + 1, "Zensunim ping on: new public lead makes one lead sound")
 	eq(#w.errors, 0, "no Lua errors")
 end)
 
