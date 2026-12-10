@@ -1030,6 +1030,29 @@ do
 		say("Sound test: listening to 8 sounds; press Rising or Not rising.")
 		return rec
 	end
+
+	local LEAD_SOUND_ID = 278769
+	function G.LeadSoundPress()
+		local res = call(gfn("PlaySound"), LEAD_SOUND_ID, "Master")
+		local will, handle
+		if not res then
+			will, handle = "error", "none"
+		else
+			will = res[1] and "yes" or "no"
+			handle = (type(res[2]) == "number") and tostring(res[2]) or "none"
+		end
+		local rec = {
+			at = clock(),
+			id = LEAD_SOUND_ID,
+			channel = "Master",
+			will = will,
+			handle = handle,
+		}
+		local line = string.format("id=%d will=%s handle=%s", LEAD_SOUND_ID, will, handle)
+		G.Put("LEADSOUND", line, rec)
+		say("Lead sound: " .. line)
+		return rec
+	end
 end
 
 ---------------------------------------------------------------------------
@@ -2446,6 +2469,7 @@ if type(G.PANEL) == "table" then
 		{ "2.6.2 facts", "Any character. Reads quest log entries/headers/complete both ways, Hearthstone bind/cooldown, and hooks item tooltips for 30 s (hover your Hearthstone). Sends nothing.", function() G.Facts262Press() end },
 		{ "Flight facts", "At a flight master with the map open (and optionally on a dock/tower). Reads every taxi node type and your map position. Never flies or clicks a node.", function() G.Flight262Press() end },
 		{ "Sound test", "Any character, sound on. Checks pitch calls, plays a coin sound then 8 built-in sounds 1 s apart, and asks Rising or Not rising. Sends nothing.", function() G.SoundTestPress() end },
+		{ "Lead sound", "Any character. Plays sound 278769 on the Master channel and records whether the client will play it and its handle. Sends nothing.", function() G.LeadSoundPress() end },
 		{ "Link test", "Needs a [Wuber] advert in chat. Prints a local [Book] link, checks click hooks, and for 5 min adds [Book] to [Wuber] channel lines while watching for blocks. Sends nothing.", function() G.LinkTestPress() end },
 		{ "Polestar check", "Out of combat (and once in combat). Checks Polestar presence, API.version, quest turn-in agreement, and Codex hand-in places only when already loaded. Never loads Polestar data.", function() G.PolestarPress() end },
 		{ "Leave test", "In a group with a second account or friend (ask them to invite you once more before pressing). Checks WuberDB.blockedBuild, calls DeclineGroup from code, then leaves after 5 s from a timer.", function() G.LeaveTestPress() end },
@@ -2468,6 +2492,7 @@ for _, row in ipairs({
 	{ "TAXI", "Flight map facts (TaxiNodeGetType)", "moment", "not pressed yet (press Flight facts at a flight master)" },
 	{ "DOCK", "Dock position (map, coords, zone)", "moment", "not pressed yet (press Flight facts on a dock or tower)" },
 	{ "PITCH", "Sound test (pitch calls and ladder)", "moment", "not pressed yet (press Sound test and pick Rising or Not rising)" },
+	{ "LEADSOUND", "Lead sound (278769 on Master)", "moment", "not pressed yet (press Lead sound with Sound Effects unticked)" },
 	{ "LINK", "Link test (clickable chat link and filter)", "moment", "not pressed yet (press Link test, click [Book], fight within 5 min)" },
 	{ "POLESTAR", "Polestar check (quest hand-ins)", "moment", "not pressed yet (press Polestar check twice, then once in combat)" },
 	{ "NAVTARGET", "Polestar nav target (Nav.API.Target)", "moment", "not pressed yet (press Polestar check twice, then once in combat)" },
