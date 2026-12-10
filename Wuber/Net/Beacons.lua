@@ -754,11 +754,12 @@ end
 local function heardWhisperPing(addr, key, noPush)
 	local t = now()
 	if not noPush then fb.riders[key] = { key = key, addr = addr, at = t } end
-	local b = beaconFor(key)
-	if not b or askerBooked(key) then
+	if askerBooked(key) then
 		owed[key] = nil
 		return
 	end
+	local b = beaconFor(key)
+	if not b then return end
 	local sig = signature(b)
 	local prev = told[key]
 	if prev and prev.sig == sig and t - prev.at < NETK.REPLY_QUIET then return end

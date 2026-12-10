@@ -166,6 +166,8 @@ test("hotfix 02: going offline with 60 askers sends X to all 60", function()
 	end
 	local mark = #w.addonLog
 	d.W.SetDriving(false)
+	-- Rider still owed X sends a Q while driver is offline: must NOT clear their pending X
+	w:inject("Off01", "Q~1~0", "WHISPER", d)
 	d.chatLock = false
 	for _ = 1, 70 do w:advance(1) end
 	local xs = whispered(w, ANITA, "X", mark)
