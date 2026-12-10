@@ -46,6 +46,7 @@ WuberLabBarSteps = {
 		{ k = "s", n = 54, t = "Needs a driver open to your Hearthstone's city, and your Hearthstone on cooldown (use it once). Hover the Hearthstone: the tooltip names the driver." },
 		-- [05c]
 		-- [05d]
+		{ k = "s", n = 55, t = "Needs a driver open in a town Wuber lists, in another zone and far from you (your second account can drive), and Wuber's window closed. Then any one of: a Polestar, RestedXP or Guidelime guide step in that town; TomTom's arrow set there by a Questie pin; the game's own map pin there; a Shortest Path journey there. Make the target appear or change now (finish the step, click the pin). A small Wuber card offers the summon; Summon me books it at once. Not now hides it; it never shows in a fight, never for a place in the zone you are in, and never for a pin that was already there when you logged in." },
 		{ k = "h", t = "Flights and boats" },
 		-- [06a]
 		{ k = "s", n = 61, t = "Needs a driver open to a place you have NOT discovered by flight. Talk to a flight master: the card says you can't fly there yet and names the driver; the flight map marks that place." },
@@ -101,6 +102,8 @@ WuberLabBarSteps = {
 		-- [17b]
 		{ k = "s", n = 66, t = "In the game's own sound options untick Sound Effects (leave Master on). Open Game facts and press \"Lead sound\". Say if you heard a sound. Tick Sound Effects again afterwards." },
 		-- [17c]
+		{ k = "s", n = 48, t = "Warlock open as a driver with chat watching on and Invite public askers off. From a second account in the same city type in Trade: wtb summon. On the Warlock: a sound plays and the request is on your list. When its age shows about 30 seconds, type the same line again: the age goes back to zero and the sound plays again. Then leave it alone: the request is gone about a minute later." },
+		{ k = "s", n = 49, t = "Put the second account in a group with any other character. Type wtb summon in Trade again and click the request on the Warlock to invite: the row turns dim and says already in a group. Wait: it is gone about half a minute later. Do it once more and right-click the dim row: gone at once." },
 		-- [17d]
 		{ k = "s", n = 50, t = "Summon the second account and do not pay yet. From it whisper the Warlock: how much? The big button now offers the reminder; click it once: the second account gets your price line. Wait half a minute, type how much in party chat: the same, one click, one whisper. Nothing was whispered before you clicked." },
 		-- [17e]
