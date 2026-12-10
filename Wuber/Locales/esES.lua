@@ -4130,6 +4130,8 @@ L["Note..."] = "Nota..."
 -- L["Best shift: %s on %s"] = "Best shift: %s on %s"
 -- L["Gold earned: %s"] = "Gold earned: %s"
 
+-- L["Next stop %s? %s summons there · %s."] = "Next stop %s? %s summons there · %s."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (aún no hay suficiente gente allí para hacer clic en el portal)."
 -- L[" (where you stand)"] = " (donde estás)"
