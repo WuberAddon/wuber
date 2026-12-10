@@ -669,8 +669,16 @@ local function buildConfirm(body)
 			card.crown:ClearAllPoints()
 			card.crown:SetPoint("CENTER", card.avatar, "TOP", 0, 2)
 			card.crown:Show()
-		elseif card.crown then
-			card.crown:Hide()
+			if card.vigCrown then card.vigCrown:Hide() end
+		elseif d.vig then
+			if not card.vigCrown then card.vigCrown = T.Crown(card.row, 22, d.key, "gold") end
+			card.vigCrown:ClearAllPoints()
+			card.vigCrown:SetPoint("CENTER", card.avatar, "TOP", 0, 2)
+			card.vigCrown:Show()
+			if card.crown then card.crown:Hide() end
+		else
+			if card.crown then card.crown:Hide() end
+			if card.vigCrown then card.vigCrown:Hide() end
 		end
 		-- a Pioneer Driver's badge on the avatar's corner (the shipped list only; a founder: none)
 		local pb = T.ShowPioneer(card, "pioneer", T.PioneerLook(d.key), 16, card.row, true)

@@ -647,7 +647,10 @@ function W.WhisperRound(scope, force)
 			if off and now() < off then return end
 			fb.qAddr[e.key] = e.addr
 			local emblemOff = W.EmblemFlag and W.EmblemFlag() -- 2.3.2: field 2 "0" (a hidden Pioneer emblem)
-			if emblemOff then whisperKind(e.addr, "Q", chanFlag(), emblemOff) else whisperKind(e.addr, "Q", chanFlag()) end
+			local vig = W.VigFlag and W.VigFlag() -- 2.6.3: field 3 "1" (cosmetic VIG flag)
+			if vig then whisperKind(e.addr, "Q", chanFlag(), emblemOff or "", vig)
+			elseif emblemOff then whisperKind(e.addr, "Q", chanFlag(), emblemOff)
+			else whisperKind(e.addr, "Q", chanFlag()) end
 		end
 		if i == 1 then send() else W.After((i - 1) * NETK.ROUND_STEP + math.random() * 0.3, send) end
 	end
@@ -1045,7 +1048,10 @@ local function sendMentionQ(key, addr)
 	fb.qAt[key] = t
 	fb.qAddr[key] = addr
 	local emblemOff = W.EmblemFlag and W.EmblemFlag()
-	if emblemOff then whisperKind(addr, "Q", chanFlag(), emblemOff) else whisperKind(addr, "Q", chanFlag()) end
+	local vig = W.VigFlag and W.VigFlag()
+	if vig then whisperKind(addr, "Q", chanFlag(), emblemOff or "", vig)
+	elseif emblemOff then whisperKind(addr, "Q", chanFlag(), emblemOff)
+	else whisperKind(addr, "Q", chanFlag()) end
 	return true
 end
 

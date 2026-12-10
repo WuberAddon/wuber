@@ -289,7 +289,7 @@ end
 ---------------------------------------------------------------------------
 
 local MEDIA = { "icon", "arc", "back", "badge", "check", "circle", "close", "crest", "fade", "glow", "gradient",
-	"header", "minimap", "pill", "pin", "portal", "pulse", "radar", "ride", "ring", "rounded",
+	"header", "minimap", "pill", "pin", "portal", "portal_gold", "pulse", "radar", "ride", "ring", "rounded",
 	"search", "shadow", "star", "star_outline", "summon", "wordmark" }
 
 -- The fonts to try: the game's two, and the ones W.Theme uses (if it is loaded).
@@ -624,6 +624,8 @@ local function run(msg)
 		W.Safe("language", W.Locale.Command, rest)
 	elseif cmd == "eats" and type(W.Eats) == "table" and type(W.Eats.Command) == "function" then
 		W.Safe("eats", W.Eats.Command, rest) -- (2.6.0) /wuber eats on | off: Wuber Eats' saved switch (Eats/Switch.lua)
+	elseif cmd == "vig" then
+		if type(W.UnlockVig) == "function" then W.Safe("vig", W.UnlockVig, rest) end
 	else
 		help() -- "help", "settings", "options" or anything else: the Settings screen
 	end

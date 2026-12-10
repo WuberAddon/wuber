@@ -2,7 +2,8 @@
 -- Purpose: identity and constants (W.VERSION, PREFIX, CHANNEL, CREATOR), rulesets and seed drivers (the
 --   W.SEEDS block tools/build-seeds.js rewrites), secret-value guards (W.Plain/Str/Num), saved-settings
 --   defaults and W.InitDB / W.Char.
--- API: W.ADDON, Wuber, W.VERSION, W.PREFIX, W.CHANNEL, W.PROTO, W.CREATOR, W.IsCreator, W.MIN_PRICE,
+-- API: W.ADDON, Wuber, W.VERSION, W.PREFIX, W.CHANNEL, W.PROTO, W.CREATOR, W.IsCreator, W.IsVig, W.VigGold,
+--   W.CheckVigCode, W.UnlockVig, W.VigFlag, W.VigHeard, W.MIN_PRICE,
 --   W.SCROLL_HOP_ON, W.FOUNDER_RULESET, W.RulesetOf, W.Ruleset, W.OnFounderRuleset, W.SEEDS, W.SEED_FOUNDERS, W.SeedList,
 --   W.IsSeed, W.PIONEERS, W.PioneerKind, W.IsPioneer, W.PioneerNames, W.Plain, W.Str, W.Num, W.DEFAULTS,
 --   W.CHAR_DEFAULTS, W.InitDB, W.Char, W.Advanced, W.SetAdvanced
@@ -68,6 +69,60 @@ function W.IsCreator(nameOrKey)
 	if not me and W.UnitName and W.Key then me = W.Key(W.UnitName("player")) end
 	if k == me then return true end
 	return type(W.OnFounderRuleset) == "function" and W.OnFounderRuleset() == true
+end
+-- VIG (cosmetic gold look, unlocked account-wide by a secret code; never affects price, order, trust or counts).
+local vigHeard = {}
+local VIG_H1, VIG_H2 = 263776935, 472934790
+function W.CheckVigCode(code, t1, t2)
+	if type(code) ~= "string" then return false end
+	local norm = code:upper():gsub("[^A-Z0-9]", "")
+	if norm == "" then return false end
+	local s = "wuber-vig:" .. norm
+	local h1, h2 = 0, 0
+	for i = 1, #s do
+		local b = s:byte(i)
+		h1 = (h1 * 131 + b) % 2147483647
+		h2 = (h2 * 137 + b) % 2147483629
+	end
+	return h1 == (t1 or VIG_H1) and h2 == (t2 or VIG_H2)
+end
+function W.IsVig(nameOrKey)
+	local k = W.Key and W.Key(nameOrKey)
+	if k == nil then return false end
+	local me = W.myKey
+	if not me and W.UnitName and W.Key then me = W.Key(W.UnitName("player")) end
+	if k == me and type(W.db) == "table" and W.db.vig == true then return true end
+	return vigHeard[k] == true
+end
+function W.VigGold(nameOrKey)
+	return W.IsVig(nameOrKey) and not W.IsCreator(nameOrKey)
+end
+function W.VigFlag()
+	return (type(W.db) == "table" and W.db.vig == true) and "1" or nil
+end
+function W.VigHeard(nameOrKey, flag)
+	local k = W.Key and W.Key(nameOrKey)
+	if not k then return end
+	if flag == "1" then vigHeard[k] = true end
+end
+function W.UnlockVig(code, t1, t2)
+	if not W.CheckVigCode(code, t1, t2) then return false end
+	local db = W.db or (W.InitDB and W.InitDB())
+	if type(db) ~= "table" then return false end
+	db.vig = true
+	local inFight = type(W.InCombat) == "function" and W.InCombat() == true
+	if W.Plates and type(W.Plates.EnsureSelf) == "function" then
+		if not inFight then
+			pcall(W.Plates.EnsureSelf)
+		elseif type(W.AfterCombat) == "function" then
+			W.AfterCombat(function()
+				if W.Plates and type(W.Plates.EnsureSelf) == "function" then pcall(W.Plates.EnsureSelf) end
+			end)
+		end
+	end
+	if type(W.SendBeacon) == "function" then pcall(W.SendBeacon) end
+	if W.FX and type(W.FX.OnVig) == "function" then pcall(W.FX.OnVig) end
+	return true
 end
 W.MIN_PRICE = 5000      -- 50s: the lowest fare on the network (drivers' time is worth it).
                         -- Riders never see a driver beaconing less; drivers can't set less.

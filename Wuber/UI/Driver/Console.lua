@@ -41,15 +41,20 @@ local function rankEmblem(card, rung)
 		if card.emblem then card.emblem:Hide() end
 		return
 	end
+	local book = "title_" .. id
+	if type(W.VigGold) == "function" and type(W.Me) == "function" and call(W.VigGold, W.Me()) == true
+		and type(FXm.Has) == "function" and FXm.Has(book .. "_gold") then
+		book = book .. "_gold"
+	end
 	if not card.emblem then
-		local okE, emb = pcall(FXm.Flipbook, card, "title_" .. id, 30)
+		local okE, emb = pcall(FXm.Flipbook, card, book, 30)
 		if okE and emb then
 			emb:SetPoint("CENTER", card, "RIGHT", -30, 0)
-			card.emblem, card.emblemId = emb, id
+			card.emblem, card.emblemId = emb, book
 		end
-	elseif card.emblemId ~= id then
-		card.emblem:SetBook("title_" .. id)
-		card.emblemId = id
+	elseif card.emblemId ~= book then
+		card.emblem:SetBook(book)
+		card.emblemId = book
 	end
 	if card.emblem then card.emblem:Show() end
 end

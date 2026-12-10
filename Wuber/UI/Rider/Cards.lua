@@ -209,6 +209,16 @@ local function creatorLook(c, on)
 	if c.royal then setShown(c.royal.chip, on and true or false) end
 end
 
+local function vigLook(c, on)
+	if on and not c.vig then
+		local chip = T.Badge(c, W.L["VIG"], "amber")
+		overCard(chip, c)
+		T.Tip(chip, W.L["VIG"], W.L["Very Important Geezer"])
+		c.vig = { chip = chip }
+	end
+	if c.vig then setShown(c.vig.chip, on and true or false) end
+end
+
 -- (2.4) the driver's verified summon rank chip: plain grey T.Badge after the name (after Founder when there is one)
 local function rankLook(c, rank)
 	local n = N(rank)
@@ -254,7 +264,7 @@ local function medalLook(c, d)
 		c.medal = FXm.TitleEmblem(c, ROWK.medal, ROWK.medal)
 	end
 	if c.medal then
-		if id then c.medal:SetTitle(id) else c.medal:Hide() end
+		if id then c.medal:SetTitle(id, d.vig and not d.creator) else c.medal:Hide() end
 	end
 end
 
@@ -310,6 +320,7 @@ local function buildCard(parent)
 		if d.creator then lines = lines .. W.L[" A Wuber founder. Wuber was made by this driver's team."] end
 		local look = T.PioneerLook(d.key) -- the shipped list only; a founder: none
 		if look then lines = lines .. " " .. T.PIONEER[look].tip .. "." end
+		if d.vig then lines = lines .. " " .. W.L["Very Important Geezer"] .. "." end
 		local LB = W.Mod("UI.Rider.ListBar")
 		local noteOf = LB and LB.NoteOf
 		local note = noteOf and noteOf(d)
@@ -336,13 +347,15 @@ end
 local function cardMarks(c, d)
 	local av = c.avatar
 	local id = d.badge
-	if id and id ~= c.badgeId then
+	local gold = d.vig and not d.creator
+	local mkey = id and (id .. (gold and "_gold" or "")) or nil
+	if mkey and mkey ~= c.badgeId then
 		if c.mark then c.mark:Hide() end
 		c.marks = c.marks or {}
-		c.mark = c.marks[id] or T.DriverBadge(av, id, T.ROW.disc, true)
-		c.marks[id] = c.mark
-		c.badgeId = id
-	elseif not id and c.mark then
+		c.mark = c.marks[mkey] or T.DriverBadge(av, id, T.ROW.disc, true, gold)
+		c.marks[mkey] = c.mark
+		c.badgeId = mkey
+	elseif not mkey and c.mark then
 		c.mark:Hide()
 		c.badgeId = nil
 	end
@@ -353,6 +366,17 @@ local function cardMarks(c, d)
 		c.crownMark:SetPoint("CENTER", av, "CENTER")
 	end
 	if c.crownMark then setShown(c.crownMark, crown and true or false) end
+	-- a VIG (not founder) with no badge picked: the gold crown's rest frame stands in the disc
+	local vigCrown = gold and id == nil
+	if vigCrown and not c.vigCrownMark then
+		local t = av:CreateTexture(nil, "OVERLAY")
+		t:SetSize(T.ROW.disc - 4, T.ROW.disc - 4)
+		t:SetPoint("CENTER", av, "CENTER")
+		t:SetTexture(T.MEDIA .. "fx\\crown_gold")
+		t:SetTexCoord(2 / 512, 62 / 512, 2 / 256, 62 / 256)
+		c.vigCrownMark = t
+	end
+	if c.vigCrownMark then setShown(c.vigCrownMark, vigCrown and true or false) end
 	local has = id ~= nil and c.mark ~= nil
 	if has then
 		c.mark:ClearAllPoints()
@@ -360,7 +384,7 @@ local function cardMarks(c, d)
 		c.mark:Show()
 	end
 	setShown(av.disc, not has)
-	setShown(av.initial, not has and not crown)
+	setShown(av.initial, not has and not crown and not vigCrown)
 	local initial = initialOf(d.name or d.service)
 	if av.initialShown ~= initial then
 		av.initialShown = initial
@@ -372,6 +396,7 @@ local function cardMarks(c, d)
 	-- room there: the second line then runs under them, up to the chevron. A name too long for that keeps its own
 	-- column: the price, the heart and the chevron stand together at the row's middle, as wide as they are.
 	local chip = (d.creator and c.royal and c.royal.chip) or nil
+	local vchip = (d.vig and c.vig and c.vig.chip) or nil
 	local rchip = (c.rankChip and c.rankChip:IsShown()) and c.rankChip or nil
 	local medal = (c.medal and c.medal:IsShown()) and c.medal or nil
 	local mw = medal and ROWK.medal + ROWK.gap or 0
@@ -380,6 +405,7 @@ local function cardMarks(c, d)
 	local tw = math.ceil((N(T.MeasureText(c.titleText, T.ROW.title, "bold")) or 0) * 1.04)
 	if T.poppins == false then tw = math.max(tw, math.ceil((N(T.FitWidth(c.title, c.titleText, T.ROW.title, "bold")) or 0) / T.FIT.margin * 1.04)) end
 	local cw = chip and (N(chip:GetWidth()) or 60) + ROWK.gap or 0
+	local vw = vchip and (N(vchip:GetWidth()) or 40) + ROWK.gap or 0
 	local rw = rchip and (N(rchip:GetWidth()) or 60) + ROWK.gap or 0
 	local function roomFor(rightW) return math.max(40, c.group.width - c.textX - (rightW + T.ROW.gap) - T.ROW.pad) end
 	local roomA = roomFor(ROWK.chev)
@@ -413,7 +439,7 @@ local function cardMarks(c, d)
 	if c.belowBox then c.belowBox:Hide() end
 	local avail = roomFor(c.rightW) - (onLine and (ROWK.lead + block) or 0)
 	local used = tw
-	local chipBelow, rchipBelow, medalBelow = false, false, false
+	local chipBelow, vchipBelow, rchipBelow, medalBelow = false, false, false, false
 	if medal then
 		medal:ClearAllPoints()
 		if used + mw <= avail then
@@ -432,10 +458,25 @@ local function cardMarks(c, d)
 			chipBelow = true
 		end
 	end
+	if vchip then
+		vchip:ClearAllPoints()
+		if not medalBelow and not chipBelow and used + vw <= avail then
+			if chip then
+				vchip:SetPoint("LEFT", chip, "RIGHT", ROWK.gap, 0)
+			else
+				vchip:SetPoint("LEFT", c.title, "LEFT", used + ROWK.gap, 0)
+			end
+			used = used + vw
+		else
+			vchipBelow = true
+		end
+	end
 	if rchip then
 		rchip:ClearAllPoints()
-		if not chipBelow and not medalBelow and used + rw <= avail then
-			if chip then
+		if not chipBelow and not vchipBelow and not medalBelow and used + rw <= avail then
+			if vchip then
+				rchip:SetPoint("LEFT", vchip, "RIGHT", ROWK.gap, 0)
+			elseif chip then
 				rchip:SetPoint("LEFT", chip, "RIGHT", ROWK.gap, 0)
 			else
 				rchip:SetPoint("LEFT", c.title, "LEFT", used + ROWK.gap, 0)
@@ -447,6 +488,7 @@ local function cardMarks(c, d)
 	local items = {}
 	if medalBelow then items[#items + 1] = medal end
 	if chipBelow then items[#items + 1] = chip end
+	if vchipBelow then items[#items + 1] = vchip end
 	if rchipBelow then items[#items + 1] = rchip end
 	if pbox then items[#items + 1] = pbox end
 	if #items >= 2 then
@@ -639,6 +681,7 @@ local function fillCard(c, d, glow, hold)
 	shieldChip(c, c.dangerLevel)
 	c.blockW = pw + ROWK.price + ROWK.heart + (c.dangerLevel >= 1 and ROWK.shield or 0)
 	creatorLook(c, d.creator)
+	vigLook(c, d.vig)
 	rankLook(c, d.rank)
 	medalLook(c, d)
 	cardMarks(c, d)

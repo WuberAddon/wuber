@@ -57,6 +57,7 @@ WuberLabBarSteps = {
 		{ k = "s", n = 62, t = "Needs a driver open on the far side of a boat or zeppelin you can reach. Stand on that dock or tower and wait a few seconds: the Skip the boat card names the driver." },
 		{ k = "h", t = "Book from chat" },
 		-- [07]
+		{ k = "s", n = 70, t = "Needs a second account driving with adverts on. As a rider, wait for its [Wuber] line in chat: it ends with [Book]. Click it: Wuber opens that driver's page. Then fight any monster: no error and no blocked-action message." },
 		{ k = "h", t = "Stay and streak" },
 		-- [08a]
 		{ k = "s", n = 82, t = "Open and wait ten quiet minutes: a card replaces Waiting for riders with one line about riders asking or the busy hour. The busy-hour line needs a week of your own driving, so you may not see it: the Photo tour shows it." },
@@ -116,6 +117,14 @@ WuberLabBarSteps = {
 		-- [17g]
 		{ k = "s", n = 69, t = "On the Warlock open Settings, Sound: Zensunim ping is on and Play Wuber sounds on the Master channel is off. Switch the Master one on and untick Sound Effects in the game's own sound options. Have the second account type wtb summon in Trade: you hear the ping. Switch Zensunim ping off and have it ask again a minute later: no ping. Then put all three back as they were." },
 		-- [17h]
+		{ k = "s", n = 56, t = "Stand still out of a fight on a character that is not one of the founder's and press \"VIG test code\": the gold celebration plays once and a small gold crown stays over your head. Open Settings and Wuber's help: nothing there mentions it. Say if an error showed." },
+		{ k = "s", n = 57, t = "Stand still out of a fight and press \"VIG party\": a gold crown drops in above the middle of the screen and lands with a flash, a ring and gold coins; \"VIG\" and \"Very Important Geezer\" show in gold under it; you hear the level-up fanfare; chat says you are now a Very Important Geezer. It is gone after about four seconds and a small gold crown stays over your head. Hover that crown: it says VIG and Very Important Geezer. Say if anything looked wrong or an error showed." },
+		{ k = "s", n = 58, t = "Switch on Reduce motion in Wuber's Settings and press \"VIG party\" again: the crown and the words fade in and out, nothing drops, bursts or moves. Switch Reduce motion off again." },
+		{ k = "s", n = 59, t = "Only with a second account running this build near your VIG character: on the second account, look at the VIG: a gold crown turns over their head. Hover them: the tooltip has a line \"Very Important Geezer\". If the VIG is open as a driver, open See all drivers: their row shows a VIG badge after the name; hover the badge." },
+		{ k = "s", n = 60, t = "Press \"VIG pop\": a milestone card pops at the top with a gold round tile and a gold burst of confetti (no violet, pink or green in it), and you hear the fanfare. Say if any of it was not gold or an error showed." },
+		{ k = "s", n = 63, t = "Only on a Warlock that is not one of the founder's characters, after the VIG step above: open the Drive page. The medal on your rank card is gold and stands still. If you have picked a badge, open See all drivers while you are open: your picture is that badge on gold." },
+		{ k = "s", n = 64, t = "Only with a second account running this build: open the VIG as a driver, then on the second account open the world map. The VIG's pin has a gold disc with the white spiral, turns like the others, is the same size, and has the gold crown above it. Pause the VIG: the pin goes grey like any paused pin." },
+		{ k = "s", n = 65, t = "Only with a second account running this build: summon it from the VIG Warlock. Both screens show a gold summoning portal, and the rider lands in a gold burst, not a violet one. Say if anything was violet or an error showed." },
 		{ k = "h", t = "End" },
 		{ k = "s", n = 990, t = "Click \"End test\", then log out normally (not Alt-F4) so the game saves the Lab report." },
 		{ k = "t", t = "Then say \"done\", or \"ship it\" if everything passed. Anything wrong: take a screenshot and say which step." },
