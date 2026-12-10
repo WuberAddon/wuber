@@ -26,6 +26,8 @@
 --     ("f" first list, "c" changes, "s" second opinion, "d" answer to a driver's check), f3 the place, f4 for "s" the
 --     asker's codes that match none of the sender's rows. A row is name:state:price:age:mark (state o b p g, price in
 --     whole copper, age in seconds 0..999, mark 1 = heard from her myself, 0 = told). At most 6 rows, 250 bytes.
+--   f3 is the place of EVERY row of the message (the driver's own destination); a list for several places is several M,
+--   one place each (the place with the most rows first). Check codes have no place in them.
 --   The check code of a row: two base-36 characters of a small hash of  key|stateLetter|price  (Mod.code).
 --   One limit is the encoder's: W.Encode shortens a text field to 60 bytes, so at most 30 codes (60 characters) are SENT in
 --   a field; up to 40 are accepted.
@@ -36,8 +38,7 @@ local Mod = W.Module("Net.RingList", { "Core.Base" })
 -- The one table of tunable numbers of this module.
 local K = {
 	SUBS_MAX = 20,        -- riders one lighthouse serves
-	FIRST_ROWS = 12,      -- rows of a first list (in at most FIRST_MESSAGES messages)
-	FIRST_MESSAGES = 2,
+	FIRST_MESSAGES = 2,   -- messages of a first answer (one place each, up to 6 rows each); what is left is owed and follows
 	SUB_KEEP = 150,       -- a subscription ends this long after the last renewal
 	SECOND_GAP = 60,      -- one second opinion per sender in this time
 	LIST_GAP = 10,        -- a list, renewal or second opinion answers one sender once in this time (a nearer question only refreshes)
@@ -359,7 +360,7 @@ local function ringRows(p, except)
 	local t, out = now(), {}
 	for _, m in ipairs(rings().members()) do
 		if m.key ~= except and not hidden(m.key) and (p == "" or W.SamePlace(m.place, p)) then
-			out[#out + 1] = { name = m.name, key = m.key, state = m.state, price = m.price, age = ageOf(t, m.at), mark = 1 }
+			out[#out + 1] = { name = m.name, key = m.key, state = m.state, price = m.price, place = m.place, age = ageOf(t, m.at), mark = 1 }
 		end
 	end
 	return out
@@ -371,13 +372,13 @@ local function heldRows(p, except, withProv)
 	local t, me, out = now(), myKey(), {}
 	for key, d in pairs(W.drivers) do
 		if key ~= me and key ~= except and d.heard and not d.told and not hidden(key) and (p == "" or W.SamePlace(d.dest, p)) then -- (a told row is hearsay: never passed on)
-			out[#out + 1] = { name = d.name, key = key, state = d.state, price = d.price, age = ageOf(t, d.heard), mark = 1 }
+			out[#out + 1] = { name = d.name, key = key, state = d.state, price = d.price, place = d.dest, age = ageOf(t, d.heard), mark = 1 }
 		end
 	end
 	if withProv then
 		for key, r in pairs(S.prov) do
 			if key ~= except and not W.drivers[key] and (p == "" or (r.place ~= "" and W.SamePlace(r.place, p))) then
-				out[#out + 1] = { name = r.name, key = key, state = r.state, price = r.price, age = ageOf(t, t - (r.age + (t - r.at))), mark = 0 }
+				out[#out + 1] = { name = r.name, key = key, state = r.state, price = r.price, place = r.place, age = ageOf(t, t - (r.age + (t - r.at))), mark = 0 }
 			end
 		end
 	end
@@ -398,22 +399,75 @@ local function cap(rows, n)
 	return out
 end
 
--- Stages the rows as M of kind what, up to msgs messages (the rows that did not fit go in the next one).
-local function offerRows(class, key, addr, what, place, rows, msgs, unknown)
+-- The rows grouped by place (f3 of a message is the place of every row in it): the place with the most rows first, the
+-- rows of a place keep their order, ties go to the place met first.
+local function orderRows(rows)
+	local groups, by = {}, {}
+	for _, r in ipairs(rows) do
+		local p = cleanPlace(r.place)
+		local g = by[p]
+		if not g then
+			g = { rows = {}, first = #groups + 1 }
+			by[p] = g
+			groups[#groups + 1] = g
+		end
+		g.rows[#g.rows + 1] = r
+	end
+	table.sort(groups, function(a, b)
+		if #a.rows ~= #b.rows then return #a.rows > #b.rows end
+		return a.first < b.first
+	end)
+	local out = {}
+	for _, g in ipairs(groups) do
+		for _, r in ipairs(g.rows) do out[#out + 1] = r end
+	end
+	return out
+end
+
+-- Rows owed to a subscriber (they follow as c messages in her fair turns, like changes). A newer row already owed stays.
+local function oweRows(sub, rows)
+	local t = now()
+	for _, r in ipairs(rows) do
+		if r.key ~= sub.key and not sub.owed[r.key] then
+			S.n = S.n + 1
+			sub.owed[r.key] = { name = r.name, key = r.key, state = r.state, price = r.price, place = r.place or "", mark = r.mark,
+				at = t - (r.age or 0), n = S.n }
+		end
+	end
+end
+
+-- Stages the rows (grouped by place, see orderRows) as M of kind what: each message holds the rows of ONE place, f3 being
+-- that place, up to msgs messages. place is f3 when there is no row (a second opinion that only has unknown codes). The
+-- rows left after the last message go to overflow(rows) when it is given.
+local function offerRows(class, key, addr, what, place, rows, msgs, unknown, overflow)
 	local queue = {}
 	for i, r in ipairs(rows) do queue[i] = r end
 	local fn
 	fn = function()
 		if not Mod.on() or not openDriver() then return nil end
-		if #queue == 0 and not (unknown and #unknown > 0) then return nil end
-		local fields, took, used = Mod.buildM(what, place, queue, unknown)
-		for _ = 1, used do table.remove(queue, 1) end
-		if not fields or (took == 0 and not (unknown and #unknown > 0)) then return nil end
-		S.stats[what] = S.stats[what] + 1
-		S.stats.rows = S.stats.rows + took
-		msgs, unknown = msgs - 1, nil
-		if #queue > 0 and msgs > 0 then stage(class, key, ":m", addr, "M", fn) end
-		return fields
+		while true do
+			if #queue == 0 and not (unknown and #unknown > 0) then return nil end
+			local pl = queue[1] and cleanPlace(queue[1].place) or cleanPlace(place)
+			local chunk = {}
+			for _, r in ipairs(queue) do
+				if cleanPlace(r.place) ~= pl then break end
+				chunk[#chunk + 1] = r
+			end
+			local fields, took, used = Mod.buildM(what, pl, chunk, unknown)
+			if not fields then return nil end
+			for _ = 1, used do table.remove(queue, 1) end
+			if took > 0 or (unknown and #unknown > 0) then
+				S.stats[what] = S.stats[what] + 1
+				S.stats.rows = S.stats.rows + took
+				msgs, unknown = msgs - 1, nil
+				if #queue > 0 then
+					if msgs > 0 then stage(class, key, ":m", addr, "M", fn)
+					elseif overflow then overflow(queue) end
+				end
+				return fields
+			end
+			if used == 0 then return nil end
+		end
 	end
 	return stage(class, key, ":m", addr, "M", fn)
 end
@@ -452,11 +506,6 @@ local function filterFor(p)
 	if rp == nil then return p end
 	if W.SamePlace(rp, p) then return "" end
 	return nil
-end
-
--- f3 of a list: my ring's place when it has one; the place asked (or empty) for an "everybody" ring.
-local function wirePlace(p)
-	return rings().place() or p
 end
 
 local function dropSub(key)
@@ -512,9 +561,12 @@ local function lighthouse(addr, name, key, q, t)
 	for _, r in ipairs(heldRows(filter, key, true)) do
 		if r.mark == 0 then rows[#rows + 1] = r end
 	end
-	rows = cap(lacking(rows, q.codes), K.FIRST_ROWS)
+	rows = orderRows(lacking(rows, q.codes))
 	if #rows > 0 then
-		offerRows("answer", key, addr, first and "f" or "c", wirePlace(filter), rows, K.FIRST_MESSAGES)
+		-- two messages now (one place each); every other row she lacks is owed to her and follows in her turns
+		offerRows("answer", key, addr, first and "f" or "c", "", rows, K.FIRST_MESSAGES, nil, function(left)
+			if S.subs[key] == sub then oweRows(sub, left) end
+		end)
 	end
 end
 
@@ -530,9 +582,9 @@ local function secondOpinion(addr, key, q, t)
 	for _, c in ipairs(q.list) do
 		if not have[c] then unknown[#unknown + 1] = c end
 	end
-	local rows = cap(lacking(mine, q.codes), K.MAX_ROWS)
+	local rows = orderRows(lacking(mine, q.codes))
 	if #rows > 0 or #unknown > 0 then
-		offerRows("answer", key, addr, "s", q.place, rows, 1, unknown)
+		offerRows("answer", key, addr, "s", q.place, rows, q.place == "" and 2 or 1, unknown)
 	end
 end
 
@@ -542,7 +594,7 @@ local function driverCheck(addr, key, q)
 	for _, r in ipairs(heldRows(q.place, key, false)) do
 		if r.mark == 1 then rows[#rows + 1] = r end
 	end
-	rows = cap(lacking(rows, q.codes), K.MAX_ROWS)
+	rows = orderRows(lacking(rows, q.codes))
 	if #rows > 0 then offerRows("answer", key, addr, "d", q.place, rows, 1) end
 end
 
@@ -580,13 +632,13 @@ local function detect(t)
 		local was = last[key]
 		if not was or was.state ~= m.state or was.price ~= m.price or was.place ~= m.place then
 			if was and was.place ~= m.place then
-				owe({ name = was.name, key = key, state = "g", price = 0, mark = 1, at = t }, was.place)
+				owe({ name = was.name, key = key, state = "g", price = 0, place = was.place, mark = 1, at = t }, was.place)
 			end
-			owe({ name = m.name, key = key, state = m.state, price = m.price, mark = 1, at = t }, m.place)
+			owe({ name = m.name, key = key, state = m.state, price = m.price, place = m.place, mark = 1, at = t }, m.place)
 		end
 	end
 	for key, was in pairs(last) do
-		if not cur[key] then owe({ name = was.name, key = key, state = "g", price = 0, mark = 1, at = t }, was.place) end
+		if not cur[key] then owe({ name = was.name, key = key, state = "g", price = 0, place = was.place, mark = 1, at = t }, was.place) end
 	end
 end
 
@@ -600,12 +652,20 @@ local function pushOwed(sub)
 	local ok = stage(onlyGone and "close" or "push", sub.key, ":m", sub.addr, "M", function()
 		sub.pending = false
 		if S.subs[sub.key] ~= sub or not Mod.on() or not openDriver() or hasBooked(sub.key) then return nil end
-		local list, t = {}, now()
+		-- one place per message: the place of the row noted first; the rest stays owed for her next turn
+		local head
 		for _, r in pairs(sub.owed) do
-			list[#list + 1] = { name = r.name, key = r.key, state = r.state, price = r.price, age = ageOf(t, r.at), mark = 1, n = r.n }
+			if not head or r.n < head.n then head = r end
+		end
+		if not head then return nil end
+		local pl, list, t = cleanPlace(head.place), {}, now()
+		for _, r in pairs(sub.owed) do
+			if cleanPlace(r.place) == pl then
+				list[#list + 1] = { name = r.name, key = r.key, state = r.state, price = r.price, place = pl, age = ageOf(t, r.at), mark = r.mark or 1, n = r.n }
+			end
 		end
 		table.sort(list, function(a, b) return a.n < b.n end)
-		local fields, took, used = Mod.buildM("c", wirePlace(sub.place), list)
+		local fields, took, used = Mod.buildM("c", pl, list)
 		for i = 1, used do sub.owed[list[i].key] = nil end
 		if not fields or took == 0 then return nil end
 		S.stats.c = S.stats.c + 1
