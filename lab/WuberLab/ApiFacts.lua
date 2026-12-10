@@ -485,6 +485,14 @@ local CHECKS = {
 			return "UnitIsAFK(player)=" .. s, { value = s }
 		end,
 	},
+	{
+		id = "lab.unit.is_dead_or_ghost",
+		title = "UnitIsDeadOrGhost",
+		run = function()
+			local s = firstShape(gfn("UnitIsDeadOrGhost"), "player")
+			return "UnitIsDeadOrGhost(player)=" .. s, { value = s }
+		end,
+	},
 
 	-- frames.lua (15)
 	{

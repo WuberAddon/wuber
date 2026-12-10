@@ -5980,7 +5980,7 @@ function World:addClient(name, opts)
 	end
 	local client = setmetatable({
 		world = self, player = p, frames = {}, widgets = {}, animGroups = {}, updaters = {}, updaterSet = {}, playing = {}, secrets = {}, prefixes = {}, popups = {},
-		chatLines = {}, chatShown = {}, chatFilters = {}, sounds = {}, alive = true, missing = {},
+		chatLines = {}, chatShown = {}, chatFilters = {}, sounds = {}, soundChannels = {}, noSound = {}, alive = true, missing = {},
 		bucket = { tokens = self.throttleBurst, at = self.time }, addons = addonList, loadRR = opts.loadRR, spot = opts.spot,
 		allAddons = opts.addons or { "Wuber" },
 		saved = opts.saved or {}, mods = {}, texturePaths = {}, plates = {}, wantPlates = {}, tipPostCalls = {}, cvarSets = {},
@@ -6223,6 +6223,8 @@ function World:addClient(name, opts)
 	env.PlaySound = function(id, channel)
 		if type(id) ~= "number" and type(id) ~= "string" then error("PlaySound(soundKitID [, channel]): bad soundKitID", 2) end
 		client.sounds[#client.sounds + 1] = id
+		client.soundChannels[#client.sounds] = channel
+		if client.noSound and client.noSound[id] then return false end
 		return true, 1
 	end
 	env.PlaySoundFile = function(path, channel)
