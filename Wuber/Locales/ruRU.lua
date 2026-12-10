@@ -4112,6 +4112,11 @@ L["Note..."] = "Заметка..."
 -- L["plural few: Open for %d more minutes"] = "Open for %d more minutes"
 -- L["plural few: Your %d minutes are up: finishing the riders waiting."] = "Your %d minutes are up: finishing the riders waiting."
 
+-- [03c]
+-- L["Nobody could take it right now"] = "Nobody could take it right now"
+-- L["No driver is open to %s right now."] = "No driver is open to %s right now."
+-- L["Your wish is pinned: drivers see it."] = "Your wish is pinned: drivers see it."
+-- L["Unpin"] = "Unpin"
 
 -- 2.6.3 03b place chips (TODO: 12t)
 -- L["No driver is open right now."] = "No driver is open right now."
@@ -4325,6 +4330,7 @@ L["Note..."] = "Заметка..."
 -- L["tells the price, "] = "называет цену, "
 -- L["the summoning spell"] = "заклинание призыва"
 -- L["would cost "] = "обошелся бы в "
+
 
 
 

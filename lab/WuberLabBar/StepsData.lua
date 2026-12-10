@@ -23,6 +23,7 @@ WuberLabBarSteps = {
 		{ k = "s", n = 32, t = "On the first driver's account, do not answer for 20 seconds. The rider's screen says \"no answer\" and asks the second driver. Accept there: the ride goes on as usual, and the first driver's late group invite is not taken as the ride's." },
 		{ k = "s", n = 35, t = "In a fight (hit a monster first), open Wuber and press Summon me: Wuber starts asking with the note that no whisper is sent in combat, or tells you to leave combat first. No blocked-action box." },
 		-- [03c]
+		{ k = "s", n = 33, t = "With only one driver open who declines: the rider sees that nobody could take it, that the wish is pinned, and the bell. Pick a grey tile and press Summon me: it says no driver is open there. Press Cancel during a booking: no further driver is asked. On the driver's account the wish shows as a pinned bounty." },
 		-- [03d]
 		{ k = "s", n = 34, t = "In Simple mode, open See all drivers and tap a driver: the page shows the price and how to pay, no flight times or sums. Switch Advanced on in Settings: the comparison is back and says each number once." },
 		{ k = "h", t = "For you and Next stop" },
