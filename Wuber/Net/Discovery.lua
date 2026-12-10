@@ -371,7 +371,7 @@ function W.KnownDrivers()
 	end
 	pruneSeen()
 	for key, s in pairs(seenList()) do
-		local e = entry(key, true)
+		local e = W.SeenHere(s) and entry(key, true)
 		if e then e.seen = s.at end
 	end
 	local rides = db().rides
@@ -384,7 +384,9 @@ function W.KnownDrivers()
 	end
 	-- names and addresses: as last heard, then as saved, then from the key
 	for key, d in pairs(W.drivers) do named(entry(key), d.name, d.addr) end
-	for key, s in pairs(seenList()) do named(entry(key), s.name, s.addr) end
+	for key, s in pairs(seenList()) do
+		if W.SeenHere(s) then named(entry(key), s.name, s.addr) end
+	end
 	for i = #rides, 1, -1 do
 		local t = rides[i]
 		if type(t) == "table" then named(entry(t.driverKey or t.driver), t.driver, nil) end

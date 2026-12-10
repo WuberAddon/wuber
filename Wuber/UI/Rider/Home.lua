@@ -574,7 +574,7 @@ local function lastSeenDriver()
 	if type(list) ~= "table" then return nil end
 	local stamp, last = N(call(time)) or 0, nil
 	for _, s in pairs(list) do
-		local at = type(s) == "table" and N(s.at)
+		local at = type(s) == "table" and W.SeenHere(s) and N(s.at)
 		if at and at <= stamp + 60 and (not last or at > last) then last = at end
 	end
 	if not last then return nil end
@@ -593,7 +593,7 @@ local function usualPlace()
 	return type(p) == "table" and S(p.name) or dest
 end
 -- (2.3.2, B6) whether the rider already stands in this place (no bounty or "usual" offer for it)
-Mod.usualHours, Mod.usualPlace = usualHours, usualPlace
+Mod.usualHours, Mod.usualPlace, Mod.lastSeenDriver = usualHours, usualPlace, lastSeenDriver
 
 local function buildEmpty(parent)
 	local f = CreateFrame("Frame", nil, parent)

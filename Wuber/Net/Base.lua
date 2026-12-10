@@ -6,7 +6,7 @@
 --   W.BADGE_BY_ID, W.ValidBadge, W.RIDE_RANK, W.RIDE_ENDED, W.RIDE_LIMITS, W.CleanName,
 --   W.MacroName, W.Encode, W.Decode, W.NewRideId, W.Faction, W.ChannelIndex, W.OnNetwork,
 --   W.HideChannel, W.ChannelFilter, W.NotFoundName, W.fallback, W.SystemFilter,
---   W.CheckChannel, W.NetKind, W.VerAtLeast, W.DriverUsuallyOn, W.HourLog (Hours, Yesterday, HeardDriver, HeardAsk, HomeEmpty),
+--   W.CheckChannel, W.NetKind, W.VerAtLeast, W.SeenHere, W.DriverUsuallyOn, W.HourLog (Hours, Yesterday, HeardDriver, HeardAsk, HomeEmpty),
 --   NETK.{DRIVER_TTL,RIDE_TIMEOUT,QUEUE_SILENCE,RESEND_AFTER,BEACON_EVERY,BEACON_JITTER,BEACON_GAP,Q_QUIET,PING_GAP,ACCEPT_WINDOW,BURST,RATE,MAX_QUEUE,MAX_BYTES,MAX_INCOMING,INCOMING_MAX_AGE,RESTORE_MAX_AGE,MAX_PRICE,NOT_FOUND_WINDOW,SEEN_MAX,SEEN_KEEP,HOUR_LOG_DAYS,HOUR_LOG_MAX,HOUR_LOG_QUIET,BOOK_MAX,BOOK_STEP}
 -- Internals: CHANNEL_KINDS, ENDED, KINDS, NETK, NET_HANDLERS, RANK, REASONS, STAGES, STAGE_ALIAS, STATES,
 --   STATE_LIMIT, WHISPER_TOO, addFilters, address, call, clamp, clock, copy, fb,
@@ -514,12 +514,19 @@ local function fadeHours(h, steps)
 	return table.concat(out)
 end
 
+-- Whether a seenDrivers entry may be used on this character: WuberDB is account-wide and whispers don't cross
+-- rulesets, so an entry tagged with another ruleset never counts (nor any tagged one while ours is unknown).
+-- Untagged old entries count everywhere.
+function W.SeenHere(s)
+	return not s.ruleset or s.ruleset == W.Ruleset()
+end
+
 -- True when seenDrivers[key] has 3+ beacons (after 7-day fading) in t's hour or the next hour.
 function W.DriverUsuallyOn(key, t)
 	if type(key) ~= "string" then return false end
 	local list = W.db and W.db.seenDrivers
 	local s = type(list) == "table" and list[key]
-	if type(s) ~= "table" or not validHours(s.hours) then return false end
+	if type(s) ~= "table" or not validHours(s.hours) or not W.SeenHere(s) then return false end
 	local stamp = num(t) or clock()
 	if type(date) ~= "function" then return false end
 	local ok, dt = pcall(date, "*t", stamp)
