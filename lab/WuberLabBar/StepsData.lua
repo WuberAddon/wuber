@@ -33,6 +33,7 @@ WuberLabBarSteps = {
 		-- [04d]
 		-- [04e]
 		-- [04f]
+		{ k = "s", n = 49, t = "Any character, no other addon needed: open the ZONE map of a far town Wuber lists and put the game's own pin on the town (Ctrl-click), open Wuber Ride: the For you row offers that town as Next stop (after 05a). Remove the pin: the chip goes within ten seconds." },
 		-- [04g]
 		-- [04h]
 		-- [04i]

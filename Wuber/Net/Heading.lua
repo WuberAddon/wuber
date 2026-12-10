@@ -404,6 +404,89 @@ end
 --
 --
 -- [reader:pin] step 04f writes between these two lines and nowhere else
+do
+	local pinInitDone = false
+	local pinLoginMap, pinLoginX, pinLoginY = nil, nil, nil
+	local pinMoved = false
+	local pinFire = nil
+
+	local function readRawPin()
+		if type(C_Map) ~= "table" or type(C_Map.GetUserWaypoint) ~= "function" then
+			return nil
+		end
+		local rawP = C_Map.GetUserWaypoint()
+		if rawP == nil then return nil end
+		local p = plain(rawP)
+		if p == nil then return nil end
+		if type(p) ~= "table" then
+			return { map = nil, x = nil, y = nil }
+		end
+		local rawMap = p.uiMapID
+		local map = plain(rawMap)
+		if rawMap ~= nil and map == nil then return nil end
+		local rawPos = p.position
+		if rawPos == nil then
+			return { map = map, x = nil, y = nil }
+		end
+		local pos = plain(rawPos)
+		if pos == nil then return nil end
+		if type(pos) ~= "table" then
+			return { map = map, x = nil, y = nil }
+		end
+		local rawX, rawY = pos.x, pos.y
+		local x, y = plain(rawX), plain(rawY)
+		if (rawX ~= nil and x == nil) or (rawY ~= nil and y == nil) then
+			return nil
+		end
+		return { map = map, x = x, y = y }
+	end
+
+	W.On("PLAYER_ENTERING_WORLD", function()
+		if pinInitDone then return end
+		pinInitDone = true
+		if W.InCombat() or W.InInstance() then return end
+		local ok, res = pcall(readRawPin)
+		if ok and res and type(res.map) == "number" and type(res.x) == "number" and type(res.y) == "number"
+			and res.x == res.x and res.y == res.y then
+			pinLoginMap, pinLoginX, pinLoginY = res.map, res.x, res.y
+		end
+	end)
+
+	W.On("USER_WAYPOINT_UPDATED", function()
+		pinMoved = true
+		pinLoginMap, pinLoginX, pinLoginY = nil, nil, nil
+		if pinFire then pinFire() end
+	end)
+
+	W.Heading.Register({
+		id = "pin",
+		read = function()
+			local res = readRawPin()
+			if not res then
+				pinLoginMap, pinLoginX, pinLoginY = nil, nil, nil
+				return nil
+			end
+			local isOld = false
+			if not pinMoved and pinLoginMap ~= nil
+				and res.map == pinLoginMap and res.x == pinLoginX and res.y == pinLoginY then
+				isOld = true
+			elseif pinLoginMap ~= nil then
+				pinMoved = true
+				pinLoginMap, pinLoginX, pinLoginY = nil, nil, nil
+			end
+			return {
+				map = res.map,
+				x = res.x,
+				y = res.y,
+				mark = true,
+				old = isOld or nil,
+			}
+		end,
+		watch = function(fire)
+			pinFire = fire
+		end,
+	})
+end
 -- [/reader:pin]
 --
 --
