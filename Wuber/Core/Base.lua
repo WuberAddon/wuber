@@ -151,7 +151,8 @@ local RULE_WORDS = { pve = "PvE", normal = "PvE", pvp = "PvP", rp = "RP", rppvp 
 	hardcore = "HC", hc = "HC" }
 function W.RulesetOf(realm)
 	if type(realm) ~= "string" or realm == "" then return nil end
-	local low = realm:lower()
+	-- "Roleplay" is RP; "RP PvP" and "RP-PvP" are one ruleset, not the last word's
+	local low = realm:lower():gsub("roleplay", "rp"):gsub("%f[%a]rp[%s%-]+pvp", "rppvp")
 	local region, rule
 	for token in low:gmatch("[%w%-]+") do
 		local t = token:gsub("%-$", "")
