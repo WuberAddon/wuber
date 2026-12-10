@@ -4062,6 +4062,13 @@ L["Note..."] = "메모..."
 -- 2.6.3 03d plain driver page (TODO: 12t)
 -- L["Pay %s by trade when you land. Nothing up front."] = "Pay %s by trade when you land. Nothing up front."
 
+-- L["whispered"] = "whispered"
+-- L["Already whispered them this hour"] = "Already whispered them this hour"
+-- L["You were busy: mid-ride, paused or in combat"] = "You were busy: mid-ride, paused or in combat"
+-- L["Not a clear request for a place you serve"] = "Not a clear request for a place you serve"
+-- L["Hourly limit reached"] = "Hourly limit reached"
+-- L["Another Wuber driver answered them"] = "Another Wuber driver answered them"
+
 -- [08a] TODO: translate
 -- L["Don't leave now: it usually gets busy in %d minute."] = "Don't leave now: it usually gets busy in %d minute."
 -- L["Don't leave now: it usually gets busy in %d minutes."] = "Don't leave now: it usually gets busy in %d minutes."

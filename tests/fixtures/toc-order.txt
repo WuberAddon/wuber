@@ -102,6 +102,7 @@ Drive\Careful.lua
 Drive\AutoReply.lua
 Drive\Team.lua
 Drive\Queue.lua
+Drive\Leads.lua
 Drive\Chat.lua
 Drive\Trade.lua
 Drive\Service.lua

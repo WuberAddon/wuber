@@ -93,6 +93,7 @@ Driver engine: service state, customer queue, raid summons, trade payment detect
 - `Wuber/Drive/AutoReply.lua` (`Drive.AutoReply`): auto-reply whispers for clear public summon requests (`DR.TryReply`, `DR.CanReply`, `DR.ReplyText`).
 - `Wuber/Drive/Team.lua` (`Drive.Team`): crew coordination over `WUBERT` (`DR.OfferCrew`, `DR.AnswerOffer`, `DR.LeaveCrew`, `DR.SyncNow`, `DR.KeepOwnConfig`/`RestoreOwnConfig`).
 - `Wuber/Drive/Queue.lua` (`Drive.Queue`): rider queue and state machine (`DR.customers`, `DR.Create`, `DR.SetState`, `DR.Sorted`, `DR.Lead`, `DR.Request`, `DR.Invite`, `DR.MarkPaid`).
+- `Wuber/Drive/Leads.lua` (`Drive.Leads`): lead whisper-back notes, reason codes, and relayed public-request reply (`DR.REPLY_CODES`, `DR.ReplyNote`, `DR.ReplyStatus`, `DR.ReplyTip`, `DR.RelayReply`).
 - `Wuber/Drive/Chat.lua` (`Drive.Chat`): outgoing driver message templates, placeholders, and paced chat queue (`DR.TEMPLATES`, `DR.Template`, `DR.PumpChat`).
 - `Wuber/Drive/Trade.lua` (`Drive.Trade`): trade-window payment detection (`DR.TradeUpdate`, `DR.TradeDone`, `DR.PumpTrade`).
 - `Wuber/Drive/Service.lua` (`Drive.Service`): open/pause state, price, destination, service name, caster/summoners, soul shards, and advert scheduling (`DR.SetOpen`, `DR.SetPrice`, `DR.SetDest`).

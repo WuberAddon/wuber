@@ -759,6 +759,7 @@ drawn	when they can't be invited
 drawn	when they have paid
 drawn	when they land
 drawn	when you start their summon
+drawn	whispered
 drawn	with %s
 drawn	with the By clicks rule
 drawn	your crew clicks the portal

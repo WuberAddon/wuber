@@ -927,6 +927,60 @@ function X.install(L, W)
 			end
 		end
 	end
+	do
+		local base
+		for _, s in ipairs(L.PHOTO_SCREENS) do if s.id == "console_open" then base = s end end
+		if base and type(base.run) == "function" then
+			local savedCustomers
+			local function restoreCustomers(w)
+				if not savedCustomers then return end
+				local prev = savedCustomers
+				savedCustomers = nil
+				local dr = type(w) == "table" and w.Drive
+				if type(dr) == "table" then
+					if type(dr.customers) == "table" then
+						for k in pairs(dr.customers) do dr.customers[k] = nil end
+						for k, v in pairs(prev) do dr.customers[k] = v end
+					else
+						dr.customers = prev
+					end
+					if type(w.Driver) == "table" and type(w.Driver.RefreshNow) == "function" then
+						pcall(w.Driver.RefreshNow)
+					end
+				end
+			end
+			if type(L.PhotoReset) == "function" then
+				local prevReset = L.PhotoReset
+				L.PhotoReset = function(w, ...)
+					restoreCustomers(w)
+					return prevReset(w, ...)
+				end
+			end
+			L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = { id = "console_lead_whispered", side = "driver", unfold = true,
+				title = "Driver console: lead row with whispered chip",
+				run = function(w)
+					local dr = w.Drive
+					if type(dr) ~= "table" or type(dr.Lead) ~= "function" then return "no W.Drive" end
+					local r = base.run(w)
+					if r ~= true then return r end
+					savedCustomers = {}
+					if type(dr.customers) == "table" then
+						for k, v in pairs(dr.customers) do
+							savedCustomers[k] = v
+							dr.customers[k] = nil
+						end
+					end
+					local c = dr.Lead("Dan Miller", "WTB summon to Orgrimmar", "public")
+					if c and type(dr.ReplyNote) == "function" then dr.ReplyNote(c.name, true, nil, "auto") end
+					if w.Driver and w.Driver.RefreshNow then w.Driver.RefreshNow() end
+					return true
+				end,
+				hide = function()
+					restoreCustomers(W)
+				end }
+			added[#added + 1] = "console_lead_whispered"
+		end
+	end
 	-- (round 47 lead) NEW SCENES GO ABOVE THIS LINE, each as its own do ... end block. The pay_part block below stays LAST.
 	-- (round 46 lead) LAST on purpose: this scene leaves a ride under way, and a scene after it that needs none
 	-- (the tip card) would be skipped
