@@ -558,3 +558,48 @@ test("14c: leader guards — auto-paused, blocked, held, never-rider, Wuber driv
 	eq(#w.errors, 0, "no Lua errors")
 	T.clean(w)
 end)
+
+test("14c: existing own public/whisper lead is not converted to heard by clicker or evicted under 6-lead cap", function()
+	local w, leader, clicker, LDR = openOwnCrew()
+
+	-- 1) Existing own public lead (heard directly in LFG/World/Trade)
+	local pub = LDR.Lead("Own Pub", "need summon to Orgrimmar", "public")
+	ok(pub ~= nil, "own public lead created")
+	local retPub = LDR.Heard(clicker.W.myKey, "Own Pub", "l", "anyone doing summons?")
+	eq(retPub, false, "HRD does not overwrite own public lead")
+	eq(pub.msg, "need summon to Orgrimmar", "own public lead keeps its quote")
+	eq(pub.heardVia, nil, "own public lead has no heardVia")
+	eq(pub.heardKind, nil, "own public lead has no heardKind")
+	local rPub = makeRow(leader)
+	leader.W.Driver.PaintRow(rPub, pub, leader.env.GetTime())
+	local shownPub = rPub.what:GetText() or ""
+	ok(shownPub:find("heard by Mia", 1, true) == nil, "own public lead does not show 'heard by Mia': " .. shownPub)
+
+	-- 2) Existing own whisper lead (heard directly by whisper)
+	local whisp = LDR.Lead("Own Whisp", "how much for org?", "whisper")
+	ok(whisp ~= nil, "own whisper lead created")
+	local retWhisp = LDR.Heard(clicker.W.myKey, "Own Whisp", "l", "anyone summoning?")
+	eq(retWhisp, false, "HRD does not overwrite own whisper lead")
+	eq(whisp.msg, "how much for org?", "own whisper lead keeps its quote")
+	eq(whisp.heardVia, nil, "own whisper lead has no heardVia")
+	eq(whisp.heardKind, nil, "own whisper lead has no heardKind")
+	local stW, codeW = LDR.ReplyStatus(whisp)
+	eq(stW, "none", "own whisper lead keeps whisper reply status")
+	eq(codeW, "A1", "own whisper lead keeps A1 code (not overwritten by N1)")
+	local rWhisp = makeRow(leader)
+	leader.W.Driver.PaintRow(rWhisp, whisp, leader.env.GetTime())
+	local shownWhisp = rWhisp.what:GetText() or ""
+	ok(shownWhisp:find("heard by Mia", 1, true) == nil, "own whisper lead does not show 'heard by Mia': " .. shownWhisp)
+
+	-- 3) Fill to 6 leads and send a 7th forwarded lead: neither Own Pub nor Own Whisp may be evicted
+	for i = 3, 6 do
+		LDR.Lead("Own" .. i, "summon pls " .. i, "public")
+	end
+	LDR.Heard(clicker.W.myKey, "Seventh Fwd", "l", "anyone doing summons?")
+	eq(LDR.customers[key("Seventh Fwd")], nil, "7th forwarded lead dropped when 6 own leads exist")
+	ok(LDR.customers[key("Own Pub")] ~= nil, "own public lead not evicted under 6-lead cap")
+	ok(LDR.customers[key("Own Whisp")] ~= nil, "own whisper lead not evicted under 6-lead cap")
+
+	eq(#w.errors, 0, "no Lua errors")
+	T.clean(w)
+end)
