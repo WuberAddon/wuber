@@ -2513,4 +2513,6 @@ return {
 	{ id = "Open <Button> @Build.lua", screen = "console_lead_whispered" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Advertise <Button> @Build.lua", screen = "console_lead_whispered" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Whisper back: on <Button> @Mini.lua", screen = "console_lead_whispered" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Reply <Button> @Rows.lua", screen = "console_lead_whispered" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "E <Button> @Rows.lua", screen = "console_lead_whispered" }, -- added by tools/update-gates.sh: probe it, then remove this line
 }
