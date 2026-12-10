@@ -704,7 +704,6 @@ L["usual hours, 24-hour clock: %d-%d"] = "%dh-%dh"
 L["%d days ago"] = "há %d dias"
 L["yesterday"] = "ontem"
 L["Ping drivers"] = "Chamar motoristas"
-L["Tell me"] = "Avise-me"
 L["Tell me when a driver comes online"] = "Avise-me quando um motorista ficar online"
 L["Tell me when one to %s opens\n%s"] = "Avise-me quando abrir um para %s\n%s"
 L["Tell drivers you want %s: pick what you'd pay, and drivers nearby see it for 30 minutes. %s"] = "Diga aos motoristas que você quer %s: escolha quanto pagaria, e os motoristas por perto veem durante 30 minutos. %s"
@@ -716,7 +715,6 @@ L["Can't reach the network right now"] = "Não foi possível alcançar a rede ag
 L["You can ping again in %s s"] = "Você pode pingar de novo em %s s"
 L["Can't ping right now"] = "Não é possível chamar agora"
 L["Ask every driver online to check in now, in case one was missed."] = "Peça a todos os motoristas online que se apresentem agora, caso algum tenha passado batido."
-L["Why?"] = "Por quê?"
 L["How Wuber finds drivers, and what helps when the list is short."] = "Como o Wuber encontra motoristas e o que ajuda quando a lista está curta."
 L["Why can't I see anyone?"] = "Por que não vejo ninguém?"
 L["Get OpenMap to see drivers on your world map"] = "Instale o OpenMap para ver motoristas no seu mapa-múndi"
@@ -4169,6 +4167,17 @@ L["Note..."] = "Nota..."
 -- L["Drivers seen by hour"] = "Drivers seen by hour"
 -- L["Each bar is an hour of the day (local time) when drivers were seen recently."] = "Each bar is an hour of the day (local time) when drivers were seen recently."
 
+-- [10c] TODO: translate
+-- L["More"] = "More"
+-- L["More options"] = "More options"
+-- L["Pin a bounty, ping drivers, or see how Wuber finds drivers."] = "Pin a bounty, ping drivers, or see how Wuber finds drivers."
+-- L["Wuber is looking for drivers. Got a Warlock, or a friend with one?"] = "Wuber is looking for drivers. Got a Warlock, or a friend with one?"
+-- L["Drive with Wuber"] = "Drive with Wuber"
+-- L["Open the Drive tab to see how selling summons works."] = "Open the Drive tab to see how selling summons works."
+-- L["Tell a Warlock"] = "Tell a Warlock"
+-- L["Posts one line in guild or party chat asking if anyone knows a Warlock who wants to drive."] = "Posts one line in guild or party chat asking if anyone knows a Warlock who wants to drive."
+-- L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "Know a Warlock? Wuber is looking for summon drivers on this realm."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (ainda não há gente suficiente lá para clicar no portal)."
 -- L[" (where you stand)"] = " (onde você está)"
@@ -4327,6 +4336,7 @@ L["Note..."] = "Nota..."
 -- L["tells the price, "] = "informa o preço, "
 -- L["the summoning spell"] = "o feitiço de evocação"
 -- L["would cost "] = "custaria "
+
 
 
 

@@ -53,6 +53,30 @@ function X.install(L, W)
 		{ place = "Booty Bay", count = 1, ago = 7200 },
 	}, "Orgrimmar")
 
+	local function addMoreScene(id, title, simple)
+		table.insert(L.PHOTO_SCREENS, {
+			id = id, side = "rider", unfold = not simple, title = title,
+			run = function(w, view)
+				local r = base.run(w, view)
+				if r ~= true then return r end
+				shotStub(w.DriverList, "SeenToday", function() return {} end)
+				shotStub(w, "Usual", function() return nil end)
+				if simple then
+					shotStub(w, "Advanced", function() return false end)
+					w.UI.state.homeList = true
+				end
+				if w.UI.RefreshNow then w.UI.RefreshNow() else w.UI.Refresh(true) end
+				local e = w.UI.state.screens and w.UI.state.screens.home and w.UI.state.screens.home.empty
+				if e then e.moreOpen = true end
+				if w.UI.RefreshNow then w.UI.RefreshNow() else w.UI.Refresh(true) end
+				return true
+			end,
+		})
+		added[#added + 1] = id
+	end
+	addMoreScene("home_empty_more", "Rider home, nobody online: More menu open (2.6.3 10c)", false)
+	addMoreScene("simple_home_empty_more", "Simple rider home, nobody online: More menu open (2.6.3 10c)", true)
+
 	return added
 end
 

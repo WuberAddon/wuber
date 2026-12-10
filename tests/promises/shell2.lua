@@ -1168,7 +1168,10 @@ return function(Hunt)
 			ctx:advance(70)
 			dismissTip(ctx)
 			ctx:advance(1.5)
-			local fs = ctx.me:findText("^Why%?$", false, false)
+			local more = ctx.me:findText("^More$", false, false)
+			if #more > 0 then ctx.me:clickOn(more[1]); ctx:advance(0.5) end
+			local fs = ctx.me:findText("Why can't I see anyone%?", false, false)
+			if #fs == 0 then fs = ctx.me:findText("^Why%?$", false, false) end
 			if #fs == 0 then ctx:fail("Nobody is online and Home has no Why? link.", onScreen(ctx)) end
 			ctx.me:clickOn(fs[1])
 			ctx:advance(1)
@@ -1273,8 +1276,10 @@ return function(Hunt)
 			ctx:advance(3)
 			ctx:note("close the tip card")
 			if Tips.Up and Tips.Up() then ctx:cannot("the tip card did not close") end
+			local more = ctx.me:findText("^More$", false, false)
+			if #more > 0 then ctx.me:clickOn(more[1]); ctx:advance(0.5) end
 			local missing = {}
-			for _, want in ipairs({ "No drivers online", "Ping drivers", "Why?" }) do
+			for _, want in ipairs({ "No drivers online", "Ping drivers", "Why can't I see anyone?" }) do
 				if not visibleText(ctx, want:gsub("%p", "%%%0")) then missing[#missing + 1] = want end
 			end
 			if #missing > 0 then

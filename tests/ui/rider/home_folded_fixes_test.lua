@@ -232,10 +232,13 @@ end)
 
 test("05c home folded: belowGF + plain re-anchors e.title to -19 when preGfUnder is nil, keeps -15 when preGfUnder exists", function()
 	-- Case 1: belowGF + plain with s.preGfUnder == nil -> plainTop changes 15 -> 19, e.title must re-anchor to -19
+	-- (10c's one-button empty stack fits under a 1-row Group Finder card; the tall 2-row card triggers belowGF)
 	local w, r, s = setupFoldedHome({ usual = true, forYou = false })
 	local W, UI = r.W, r.W.UI
 	W.drivers = {}
 	W.db.groupFinder = true
+	W.GroupFinder.Pending = function() return true end
+	W.GroupFinder.ExtraCount = function() return 999 end
 	UI.RefreshNow()
 	w:advance(1)
 
@@ -280,4 +283,31 @@ test("05c home folded: belowGF + plain re-anchors e.title to -19 when preGfUnder
 	eq(titleOff2, 15, "Case 2: e.title stays at -15 when preGfUnder exists")
 	eq(#w2.errors, 0, "Case 2: no Lua errors: " .. table.concat(w2.errors, "; "))
 	T.clean(w2)
+end)
+
+test("05c home folded: 1-row Group Finder card stays above one-button empty stack without overlap or clipping", function()
+	local w, r, s = setupFoldedHome({ usual = true, forYou = false })
+	local W, UI = r.W, r.W.UI
+	W.drivers = {}
+	W.db.groupFinder = true
+	UI.RefreshNow()
+	w:advance(1)
+
+	local e = s.empty
+	ok(e and e:IsShown(), "empty state shown")
+	eq(s.gfPushed, true, "1-row Group Finder card stays above empty stack (no belowGF)")
+	ok(s.gfFirst and s.gfFirst:IsShown(), "Group Finder card is shown")
+	ok(s.gfFirst:GetBottom() >= e.title:GetTop() - 0.5,
+		("Group Finder bottom (%.1f) sits at or above e.title top (%.1f)"):format(
+			s.gfFirst:GetBottom() or 0, e.title:GetTop() or 0))
+	ok(e.watch and e.watch:IsShown(), "Tell me when a driver opens is shown")
+	ok(e.watch:GetBottom() >= s.clip:GetBottom() - 0.5,
+		("e.watch bottom (%.1f) stays inside s.clip bottom (%.1f)"):format(
+			e.watch:GetBottom() or 0, s.clip:GetBottom() or 0))
+	ok(e.more and e.more:IsShown(), "More link is shown")
+	ok(e.more:GetBottom() >= s.clip:GetBottom() - 0.5,
+		("e.more bottom (%.1f) stays inside s.clip bottom (%.1f)"):format(
+			e.more:GetBottom() or 0, s.clip:GetBottom() or 0))
+	eq(#w.errors, 0, "no Lua errors: " .. table.concat(w.errors, "; "))
+	T.clean(w)
 end)

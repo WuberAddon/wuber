@@ -7,7 +7,7 @@
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 
-local STACK = { "disc", "title", "sub", "watch", "bountyGo", "why", "mapHint" }
+local STACK = { "disc", "title", "sub" }
 
 local function setup(pin)
 	local w = T.newWorld()
@@ -38,18 +38,21 @@ end
 
 local function stackClear(c, label)
 	local e = c.W.UI.state.screens.home.empty
-	ok(H.visible(e.ping), label .. ": Ping drivers shows")
-	local p = rect(e.ping)
+	ok(H.visible(e.watch), label .. ": main button shows")
+	ok(H.visible(e.more), label .. ": More link shows")
+	local p = rect(e.watch)
 	local seen = 0
 	for _, k in ipairs(STACK) do
 		local f = e[k]
 		if f and f:IsVisible() then
 			seen = seen + 1
 			local r = rect(f)
-			ok(r.b >= p.t + 12 - 0.5, ("%s: %s ends %.1f above Ping drivers (12 wanted)"):format(label, k, r.b - p.t))
+			ok(r.b >= p.t + 12 - 0.5, ("%s: %s ends %.1f above main button (12 wanted)"):format(label, k, r.b - p.t))
 		end
 	end
-	ok(seen >= 3, label .. ": the title, the line and Why? are there")
+	ok(seen >= 2, label .. ": the title and the line are there")
+	local m = rect(e.more)
+	ok(p.b >= m.t + 4 - 0.5, ("%s: More sits cleanly below main button (%.1f)"):format(label, p.b - m.t))
 end
 
 -- the title and the line report 0 (font not loaded) on one refresh; returns a function that brings the real heights back

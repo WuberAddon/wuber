@@ -74,8 +74,8 @@ test("r25 T1 follow-up: the tip sheet covers Home's page, which stays whole and 
 				ok(card.sheet.dim and card.sheet.dim:GetAlpha() > 0, "the page behind is dimmed" .. tag)
 				ok(card.sheet:IsMouseEnabled(), "the sheet takes the clicks" .. tag)
 				local e = W.Mod("UI.Window").screens.home.empty
-				if not withDriver and e and e.ping then
-					ok(H.visible(e.ping), "Home's empty state stays where it was (no give-way)" .. tag)
+				if not withDriver and e and e.watch then
+					ok(H.visible(e.watch), "Home's empty state stays where it was (no give-way)" .. tag)
 				end
 				Mod.Hide()
 				w:advance(1)

@@ -958,11 +958,11 @@ test("W.Usual: the most frequent driver and dest; Home's \"Your usual\" only whi
 		eq(#findCI(r, "Ride again"), 0, "no card while Anita is offline")
 		-- (word rule) no "Your usual ... nobody's there" line while nobody is listed: the empty screen's own controls say it
 		eq(#findCI(r, "Your usual: Ratchet"), 0, "no usual note while nobody is listed (" .. texts(r) .. ")")
-		ok(#findCI(r, "Tell me") > 0, "the bell for the usual place shows (" .. texts(r) .. ")")
-		do -- "Ping drivers" is the main button at the foot of the page: the lines sit above it
-			local p = findCI(r, "Ping drivers")[1]
-			local why = findCI(r, "Why?")[1]
-			ok(p and why and p:GetTop() <= why:GetBottom(), "Ping drivers is under Why?")
+		ok(#findCI(r, "Tell me when a driver opens") > 0, "the main bell button shows (" .. texts(r) .. ")")
+		do -- "More" sits under "Tell me when a driver opens"
+			local wbtn = findCI(r, "Tell me when a driver opens")[1]
+			local more = findCI(r, "More")[1]
+			ok(wbtn and more and more:GetTop() <= wbtn:GetBottom(), "More is under Tell me when a driver opens")
 		end
 		goOnline(d)
 		r.W.UI.Show("home")

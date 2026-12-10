@@ -1697,9 +1697,14 @@ test("the window: empty state and Ping drivers", function()
 	if r.W.Char then r.W.Char().frontDoor = true end
 	r.W.UI.Show("home")
 	w:advance(2.5)
+	if r.W.UI.EndCoach then r.W.UI.EndCoach() end
+	w:advance(0.5)
 	ok(#r:findText("No drivers online") > 0, "empty state (" .. list(r:visibleTexts()) .. ")")
 	local q0 = #msgs(w, "Q", TESTCHAR)
-	r:clickText("Ping drivers")
+	local e = r.W.UI.state.screens.home.empty
+	eq(r:clickOn(e.more), e.more, "clicked More")
+	w:advance(0.5)
+	eq(r:clickOn(e.ping), e.ping, "clicked Ping drivers")
 	w:advance(1)
 	eq(#msgs(w, "Q", TESTCHAR), q0 + 1, "Q sent")
 	clean(w)

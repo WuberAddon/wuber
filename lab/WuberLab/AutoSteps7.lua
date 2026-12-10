@@ -1579,24 +1579,23 @@ do
 						if ol then pcall(ol, mmBtn) end
 					end
 				end
-				-- 10c check (if emptyMore / single main button exists on this build)
+				-- 10c check: one main button ("Tell me when a driver opens"), More menu, and Warlock wanted block
 				local c10 = { present = false }
-				if hs and hs.emptyMore then
+				local em = hs and hs.empty
+				if em and em.more then
 					c10.present = true
 					c10.mainBtn = hasText(texts, "Tell me when a driver opens")
-					c10.warlock = hasText(texts, "Warlock")
-					local oc = script(hs.emptyMore, "OnClick")
+					c10.warlock = em.wanted and shown(em.wanted) and hasText(visibleTexts(em.wanted), "Warlock") or false
+					local oc = script(em.more, "OnClick")
 					if oc then
-						pcall(oc, hs.emptyMore, "LeftButton")
-						local menuTexts = hs.frame and visibleTexts(hs.frame) or {}
-						local pop = hs.emptyMoreMenu or rawget(_G, "WuberMenu")
-						if pop and shown(pop) then
-							for _, t in ipairs(visibleTexts(pop)) do menuTexts[#menuTexts + 1] = t end
-						end
+						pcall(oc, em.more, "LeftButton")
+						if fn(UI, "RefreshNow") then UI.RefreshNow() end
+						local menuTexts = em.moreMenu and shown(em.moreMenu) and visibleTexts(em.moreMenu) or {}
 						c10.bounty = hasText(menuTexts, "Pin a bounty")
 						c10.ping = hasText(menuTexts, "Ping drivers")
 						c10.why = hasText(menuTexts, "Why can't I see anyone?")
-						pcall(oc, hs.emptyMore, "LeftButton")
+						pcall(oc, em.more, "LeftButton")
+						if fn(UI, "RefreshNow") then UI.RefreshNow() end
 					end
 				end
 				W.drivers = origDrivers
