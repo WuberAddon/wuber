@@ -88,6 +88,17 @@ local function hoursText(minutes)
 	return W.Lf("%s h", W.Locale.Decimal(h >= 10 and tostring(math.floor(h + 0.5)) or (("%.1f"):format(h):gsub("%.0$", ""))))
 end
 
+-- "3 Dec" (an epoch), or nil; localized via W.Locale.ShortDate when non-English
+local function dayText(t)
+	t = N(t)
+	if not t or type(date) ~= "function" then return nil end
+	local shownDate = W.Locale and W.Locale.ShortDate and W.Locale.ShortDate(t)
+	if shownDate then return shownDate end
+	local ok, s = pcall(date, "%d %b", t)
+	if not ok or type(s) ~= "string" then return nil end
+	return (s:gsub("^0", ""))
+end
+
 local CHART_H, BAR_W, BAR_GAP = 96, 10, 3
 
 -- (design round 4, F) a share 0..1 of the busiest hour -> a step of T.RAMP (stronger for more)
@@ -619,7 +630,8 @@ local function applyStrip(s, c, bottom)
 		local iou, cut = s.iou, s.cutW or s.cut
 		local heat = s.heatW or s.heat
 		local stamp = table.concat({ dataVer, full, bottom, s.range, s.scope, tostring(adv()), tostring(c == (s.side and s.side.content)),
-			tostring(s.stats:GetText()), tostring(s.topText), tostring(s.tryText), tostring(iou and iou:IsShown() and iou.text:GetText()),
+			tostring(s.stats:GetText()), tostring(s.allTime and s.allTime:GetText()), tostring(s.bestShift and s.bestShift:GetText()),
+			tostring(s.topText), tostring(s.tryText), tostring(iou and iou:IsShown() and iou.text:GetText()),
 			tostring(cut and cut:IsShown() and cut:GetHeight()), tostring(N(s.dash and s.dash:GetHeight())), tostring(heat and heat.picked),
 			tostring(heat and N(heat:GetHeight())) }, "|")
 		if s.liftStamp ~= stamp then
@@ -687,6 +699,14 @@ D.screens.earnings = function(parent)
 	s.rating:SetPoint("TOPLEFT", dash, "TOPLEFT", 15, -134)
 	s.rating:SetWidth(INNER - 30)
 	s.rating:Hide()
+	s.allTime = T.Text(dash, "caption", "muted", "LEFT", "regular")
+	s.allTime:SetPoint("TOPLEFT", dash, "TOPLEFT", 15, -134)
+	s.allTime:SetWidth(INNER - 30)
+	s.allTime:Hide()
+	s.bestShift = T.Text(dash, "caption", "muted", "LEFT", "regular")
+	s.bestShift:SetPoint("TOPLEFT", dash, "TOPLEFT", 15, -150)
+	s.bestShift:SetWidth(INNER - 30)
+	s.bestShift:Hide()
 	s.statsHit = CreateFrame("Frame", nil, dash)
 	s.statsHit:SetPoint("TOPLEFT", dash, "TOPLEFT", 15, -116)
 	s.statsHit:SetSize(INNER - 30, 18)
@@ -861,25 +881,52 @@ D.screens.earnings = function(parent)
 		s.stats:SetPoint("TOPLEFT", dash, "TOPLEFT", 15, -(118 + subMore))
 		s.statsHit:ClearAllPoints()
 		s.statsHit:SetPoint("TOPLEFT", dash, "TOPLEFT", 15, -(116 + subMore))
+		local nextY = 134 + subMore
 		s.rating:ClearAllPoints()
-		s.rating:SetPoint("TOPLEFT", dash, "TOPLEFT", 15, -(134 + subMore))
+		s.rating:SetPoint("TOPLEFT", dash, "TOPLEFT", 15, -nextY)
 		s.stats:SetText(W.Plural(N(tot.rides) or 0, "%d ride", "%d rides") .. " · " .. T.Code("gold") .. earned(copper) .. "|r · " .. W.Lf("%s open", hoursText(open)))
 		local avg, rcount = dr("RatingSummary")
 		avg, rcount = N(avg), N(rcount) or 0
 		if avg and rcount >= 3 then
 			s.rating:SetText(W.Plural(rcount, "%2$s from %1$d ride", "%2$s from %1$d rides", W.Locale.Decimal(("%.1f"):format(avg))))
 			s.rating:Show()
+			nextY = nextY + math.max(12, math.ceil(N(s.rating:GetStringHeight()) or 12)) + 2
 		else
 			s.rating:SetText("")
 			s.rating:Hide()
 		end
-		local ratingH = s.rating:IsShown() and math.max(12, math.ceil(N(s.rating:GetStringHeight()) or 12)) or 0
-		local chartShift = subMore > 0 and (subMore + (s.rating:IsShown() and math.max(0, ratingH - 12) or 0)) or 0
+		local rec = dr("EarningsRecords", scope)
+		local allRides = type(rec) == "table" and (N(rec.rides) or 0) or 0
+		local allCopper = type(rec) == "table" and (N(rec.copper) or 0) or 0
+		if allRides > 0 or allCopper > 0 then
+			s.allTime:ClearAllPoints()
+			s.allTime:SetPoint("TOPLEFT", dash, "TOPLEFT", 15, -nextY)
+			s.allTime:SetText(W.Lf("All time: %s · %s", earned(allCopper), W.Plural(allRides, "%d ride", "%d rides")))
+			s.allTime:Show()
+			nextY = nextY + math.max(12, math.ceil(N(s.allTime:GetStringHeight()) or 12)) + 2
+		else
+			s.allTime:SetText("")
+			s.allTime:Hide()
+		end
+		local bestCopper = type(rec) == "table" and (N(rec.bestCopper) or 0) or 0
+		local bestDay = bestCopper > 0 and dayText(rec.bestAt) or nil
+		if bestCopper > 0 and bestDay then
+			s.bestShift:ClearAllPoints()
+			s.bestShift:SetPoint("TOPLEFT", dash, "TOPLEFT", 15, -nextY)
+			s.bestShift:SetText(W.Lf("Best shift: %s on %s", earned(bestCopper), bestDay))
+			s.bestShift:Show()
+			nextY = nextY + math.max(12, math.ceil(N(s.bestShift:GetStringHeight()) or 12)) + 2
+		else
+			s.bestShift:SetText("")
+			s.bestShift:Hide()
+		end
+		local hasExtra = nextY > 134 + subMore
+		local chartShift = hasExtra and math.max(0, nextY + 2 - dash.chartTop) or subMore
 		dash.chartBox:ClearAllPoints()
 		dash.chartBox:SetPoint("TOPLEFT", dash, "TOPLEFT", 0, -(dash.chartTop + chartShift))
 		dash.chartBox:SetPoint("BOTTOMRIGHT", dash, "BOTTOMRIGHT", 0, 0)
 		setShown(dash.chartBox, isAdv)
-		local simpleH = s.rating:IsShown() and (134 + subMore + ratingH + 14) or (148 + subMore)
+		local simpleH = hasExtra and (nextY + 10) or (148 + subMore)
 		dash:SetHeight(isAdv and (s.dashFullH + chartShift) or simpleH)
 		if isAdv then paintChart(s) end
 		-- (2.3) unfolded: the numbers stay left, the patterns go right (the heatmap,

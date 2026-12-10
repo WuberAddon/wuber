@@ -4094,6 +4094,11 @@ L["Note..."] = "備註..."
 -- L["That's your 25th rider tonight."] = "That's your 25th rider tonight."
 -- L["That's your 50th rider tonight."] = "That's your 50th rider tonight."
 
+-- [08c] TODO: translate
+-- L["All time: %s · %s"] = "All time: %s · %s"
+-- L["Best shift: %s on %s"] = "Best shift: %s on %s"
+-- L["Gold earned: %s"] = "Gold earned: %s"
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " （那裡的人還不夠點擊傳送門）。"
 -- L[" (where you stand)"] = " （你所在位置）"
