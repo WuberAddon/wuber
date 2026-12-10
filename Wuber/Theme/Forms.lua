@@ -472,7 +472,10 @@ local function collectRows(c, view)
 		else
 			t, b = reach(fr, 0, t, b)
 		end
-		atoms[#atoms + 1] = { top = ct - t, bottom = ct - b }
+		atoms[#atoms + 1] = {
+			top = math.floor((ct - t) * 100 + 0.5) / 100,
+			bottom = math.floor((ct - b) * 100 + 0.5) / 100,
+		}
 	end
 	local okC, kids = pcall(function() return { c:GetChildren() } end)
 	for _, f in ipairs(okC and kids or {}) do
