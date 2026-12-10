@@ -511,7 +511,6 @@ local function onBookLinkClick(link)
 		return false
 	end
 	if not (W.UI and type(W.UI.Show) == "function") then return false end
-	W.Sound("click")
 	W.Safe("book from chat", W.UI.Show, "confirm", key)
 	return true
 end

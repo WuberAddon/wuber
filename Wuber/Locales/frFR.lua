@@ -4148,9 +4148,6 @@ L["Note..."] = "Note..."
 -- L["A sound when a new chat request arrives."] = "A sound when a new chat request arrives."
 -- L["Plays again when that player asks again. Needs Driver sounds on All."] = "Plays again when that player asks again. Needs Driver sounds on All."
 
--- [07] TODO: translate
--- L["Book"] = "Book"
-
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (pas encore assez de monde là-bas pour cliquer sur le portail)."
 -- L[" (where you stand)"] = " (là où vous êtes)"
