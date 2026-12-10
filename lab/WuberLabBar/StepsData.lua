@@ -93,6 +93,7 @@ WuberLabBarSteps = {
 		-- [17b]
 		-- [17c]
 		-- [17d]
+		{ k = "s", n = 50, t = "Summon the second account and do not pay yet. From it whisper the Warlock: how much? The big button now offers the reminder; click it once: the second account gets your price line. Wait half a minute, type how much in party chat: the same, one click, one whisper. Nothing was whispered before you clicked." },
 		-- [17e]
 		-- [17f]
 		-- [17g]
