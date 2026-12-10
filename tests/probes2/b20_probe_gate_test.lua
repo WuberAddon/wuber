@@ -155,6 +155,7 @@ local function loadCoverage()
 		["Auto-block summon scroll abusers"] = { "drive.scrollProtection" },
 		["Favourite drivers online"] = { "favOnline" }, -- (2.6.0) the favourite driver online toast
 		["Weekly recap"] = { "weeklyRecap" }, -- (2.6.0) the weekly recap card
+		["Suggestions"] = { "suggestions" }, -- (2.6.3 05a) For you suggestions on Ride home
 		["Chat channels"] = { "drive.watchChannels", "drive.adChannels" },
 		["Request words"] = { "drive.keywords" },
 		["How whispers leave"] = { "drive.whisperMode" },

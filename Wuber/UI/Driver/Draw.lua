@@ -1051,12 +1051,14 @@ local function drawQueue(v, y, t)
 	v.qhead:SetText(W.L["Riders"])
 	v.qhead:Show()
 	v.qcount:Show()
+	local countRoom = type(D.PlaceReplyChip) == "function" and D.PlaceReplyChip(v, c, y, PAD, SLOT_W) or 200
 	local waiting, asking = 0, 0
 	for _, x in ipairs(all) do
 		if x.state == "lead" then asking = asking + 1
 		elseif x.state ~= "paid" and x.state ~= "done" then waiting = waiting + 1 end
 	end
 	v.qcount:SetText(#all == 0 and "" or (waiting > 0 and W.Lf("%d in progress", waiting) or (asking > 0 and W.Plural(asking, "%d asking", "%d asking") or "")))
+	T.Fit(v.qcount)
 	-- (arcane fx) the hourglass of stars after the count while a rider waits for their summon (queued, invited, in the
 	-- group): a plain click-through frame, still on Light / Off / Reduce motion; made on first use
 	local queued = false
@@ -1068,12 +1070,14 @@ local function drawQueue(v, y, t)
 		if okG and glass then v.qglass = glass end
 	end
 	if v.qglass then
-		if queued then
-			local cw = N(T.Try(v.qcount, "GetStringWidth")) or 0
+		local cw = N(T.Try(v.qcount, "GetStringWidth")) or 0
+		local glassX = math.min(190, math.ceil(cw) + 6)
+		local glassFits = not v.replyChip or not v.replyChip:IsShown() or (glassX + 22 <= countRoom)
+		if queued and glassFits then
 			v.qglass:ClearAllPoints()
-			v.qglass:SetPoint("LEFT", v.qcount, "LEFT", math.min(190, math.ceil(cw) + 6), 0)
+			v.qglass:SetPoint("LEFT", v.qcount, "LEFT", glassX, 0)
 		end
-		setShown(v.qglass, queued and not D.SheetOpen())
+		setShown(v.qglass, queued and glassFits and not D.SheetOpen())
 	end
 	y = y + 24
 	local stations = D.Stations()
@@ -1365,6 +1369,7 @@ end
 
 local function hideSell(v)
 	for _, f in ipairs({ v.qhead, v.qcount, v.empty, v.coach, v.crewHead, v.shards }) do f:Hide() end
+	if v.replyChip then v.replyChip:Hide() end
 	hideCards(v, 1)
 	hideNames(v)
 	if v.closeTip then v.closeTip:Hide() end
@@ -1969,7 +1974,8 @@ local function drawProvider(v)
 end
 
 W.Listen("SETTINGS", function(key)
-	if (key == "advanced" or key == "groupFinder") and type(D.Refresh) == "function" then D.Refresh(true) end
+	if (key == "advanced" or key == "groupFinder") and type(D.Refresh) == "function" then D.Refresh(true)
+	elseif (key == "drive.autoReply" or key == "drive.autoInvite" or key == "drive.watchPublic" or key == "drive.whisperMode") and type(D.RefreshNow) == "function" then D.RefreshNow() end
 end)
 -- (Group Finder, B1) the driver's listing changed (a post, a removal, a search)
 W.Listen("GROUPFINDER", function()
