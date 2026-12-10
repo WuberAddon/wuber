@@ -213,7 +213,7 @@ local function build(win)
 
 	-- Riding: Advanced (no heading)
 	local ridingAdv = makePage("riding", true)
-	y = 6
+	y = RowsMod.buildRidingAdv(ridingAdv, 6)
 	y = toggleRow(ridingAdv, y, "autoAccept", W.L["Auto-accept my driver's invite"], W.L["Only the driver you booked; nobody else."],
 		W.L["When the driver you booked invites you, Wuber joins their group for you. Invites from anyone else are left alone."],
 		function() return db().autoAccept ~= false end, function(on) set("autoAccept", on) end)

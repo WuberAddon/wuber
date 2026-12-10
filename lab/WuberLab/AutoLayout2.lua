@@ -91,7 +91,8 @@ do
 				end
 			end
 			undo(restoreCustomers)
-			local c = dr.Lead("Dan Miller", "WTB summon to Orgrimmar", "public")
+			local c = dr.Lead("Dan Miller", "anyone doing summons today? need to get to Orgrimmar soon pls", "relay")
+			if c then c.heardVia = "mia"; c.heardKind = "i" end
 			if c and type(dr.ReplyNote) == "function" then dr.ReplyNote(c.name, true, nil, "auto") end
 			local c2 = dr.Lead("Eva Stone", "WTB summon to Orgrimmar", "public")
 			if c2 and type(dr.ReplyHeard) == "function" then
@@ -383,7 +384,7 @@ end
 
 do
 	local DEMO = {
-		week = { rides = 12, saved = 5400, about = true, topDriver = "Mia", topDriverN = 5, summons = 23, riders = 17 },
+		week = { rides = 12, saved = 5400, about = true, topDriver = "Mia", topDriverN = 5, summons = 23, riders = 17, gold = 240000 },
 		rank = { label = "Cabbie", n = 41, nextAt = 50, nextLabel = "Black Cab", gained = 9 },
 	}
 	local shownWas
@@ -1957,6 +1958,71 @@ screen({ id = "skip_boat_card_boat", side = "rider", noWin = true,
 		if Bd and Bd.Hide then Bd.Hide() end
 	end })
 
+---------------------------------------------------------------------------
+-- tests/layout/cant_fly_screens.lua: 2.6.3 step 05d (next_stop_card)
+---------------------------------------------------------------------------
+
+screen({ id = "next_stop_card", side = "rider", noWin = true,
+	title = "Next stop self-appearing card (12-word budget)",
+	need = gate("UI.Bird", function(W)
+		return type(W.Mod("UI.Bird")) == "table" and type(W.Mod("UI.Bird").TryNextStop) == "function"
+	end),
+	run = function(w)
+		local Bd = w.Mod("UI.Bird")
+		local FP = w.Mod("UI.FlightPins")
+		local now = type(GetTime) == "function" and GetTime() or 0
+		if w.Booking then
+			shotStub(w.Booking, "ON", true)
+			shotStub(w.Booking, "State", function() return { active = false } end)
+			shotStub(w.Booking, "Plan", function(place, cap)
+				return {
+					place = place,
+					maxCopper = cap,
+					count = 1,
+					drivers = { {
+						key = "mia runner",
+						name = "Mia Runner",
+						price = 10000,
+						addr = "Mia Runner",
+						driver = {
+							key = "mia runner",
+							name = "Mia Runner",
+							short = "Wolfgangbert",
+							dest = place,
+							price = 10000,
+							state = "open",
+							team = 3,
+							heard = now,
+						},
+					} },
+				}
+			end)
+		end
+		if w.net then shotStub(w.net, "cantSend", false) end
+		shotStub(w, "ride", nil)
+		if w.db then
+			shotStub(w.db, "suggestions", true)
+			shotStub(w.db, "birdTip", true)
+		end
+		if w.Heading then
+			shotStub(w.Heading, "Best", function()
+				return { source = "polestar", place = "Gadgetzan", handin = false, mark = false, since = now }
+			end)
+		end
+		if w.UI and w.UI.state and w.UI.state.win and w.UI.state.win.Hide then w.UI.state.win:Hide() end
+		if FP and FP.Hide then FP.Hide() end
+		local prev = Bd and Bd.Card and Bd.Card()
+		if prev and prev.Hide then prev:Hide() end
+		if Bd and Bd.Hide then Bd.Hide() end
+		if Bd and Bd.HideNextStop then Bd.HideNextStop(true) end
+		if not (Bd and Bd.TryNextStop and Bd.TryNextStop(true)) then return "UI.Bird.TryNextStop() returned false" end
+		return true
+	end,
+	hide = function(w)
+		local Bd = w and w.Mod("UI.Bird")
+		if Bd and Bd.HideNextStop then Bd.HideNextStop(true) end
+	end })
+
 -- tests/layout/nobody_screens.lua: 2.6.3 step 03c (sorry_nobody_asked, sorry_nobody_open)
 do
 	local function showNobody(w, opts)
@@ -2218,6 +2284,64 @@ do
 	floatReply("float_reply_blocked", "Floating console: Whisper back: off (blocked by setting)", true, true)
 	floatReply("float_reply_off", "Floating console: Whisper back: off", false, false)
 	floatReply("float_reply_on", "Floating console: Whisper back: on", true, false)
+end
+
+-- (2.6.3 step 05a) For you suggestions row on Ride home + Simple Where to? tiles
+do
+	local function forYouScreen(id, title, opts)
+		screen({ id = id, side = "rider", title = title,
+			need = gate("For you suggestions (W.ForYou, the tour's home)", function(W)
+				return type(W.ForYou) == "function" and haveTour("home")
+			end),
+			run = function(w)
+				local okBd, Bd = pcall(w.Mod, "UI.Bird")
+				if okBd and type(Bd) == "table" and type(Bd.Hide) == "function" then Bd.Hide() end
+				if w.db then
+					shotStub(w.db, "coach", true)
+					shotStub(w.db, "advanced", opts.simple ~= true)
+					shotStub(w.db, "suggestions", true)
+					shotStub(w.db, "groupFinder", false)
+				end
+				local okC, Coach = pcall(w.Mod, "UI.Coach")
+				if okC and type(Coach) == "table" and type(Coach.stopCoachForNow) == "function" then Coach.stopCoachForNow() end
+				local c = type(w.Char) == "function" and w.Char() or nil
+				if type(c) == "table" then shotStub(c, "forYouDismissed", {}) end
+				if shotStub(w, "ForYou", function() return opts.items end) == false then
+					return "no shot stub (L.PhotoKit)"
+				end
+				shotStub(w.UI, "Drivers", function()
+					return {
+						{ key = "bob", name = "Bob", service = "Bob", dest = "Orgrimmar", price = 5000, state = "open", team = 3 },
+						{ key = "vex", name = "Vex", service = "Vex", dest = "Booty Bay", price = 10000, state = "open", team = 3 },
+					}
+				end)
+				shotStub(w, "Usual", function() return nil end)
+				if w.UI and w.UI.state then w.UI.state.homeList = false; w.UI.state.wherePlace = nil; w.UI.state.filter = nil end
+				w.UI.Show("home")
+				if w.UI.state and w.UI.state.splashing and w.UI.EndSplash then w.UI.EndSplash() end
+				refreshUI(w)
+				return true
+			end })
+	end
+	forYouScreen("home_foryou_0", "Advanced Home with 0 For you suggestions (2.6.3 05a)", { items = {} })
+	forYouScreen("home_foryou_1", "Advanced Home with 1 For you suggestion (2.6.3 05a)", {
+		items = { { kind = "home", place = "Orgrimmar", count = 1, driver = { key = "bob", name = "Bob", service = "Bob", price = 5000 } } },
+	})
+	forYouScreen("home_foryou_3", "Advanced Home with 3 For you suggestions (2.6.3 05a)", {
+		items = {
+			{ kind = "handin", place = "Orgrimmar", count = 2, driver = { key = "bob", name = "Bob", service = "Bob", price = 5000 } },
+			{ kind = "next", place = "Booty Bay", driver = { key = "vex", name = "Vex", service = "Vex", price = 10000 } },
+			{ kind = "quests", place = "Tanaris", count = 4, driver = nil },
+		},
+	})
+	forYouScreen("where_to_foryou", "Simple Home Where to? with For you suggestion tiles (2.6.3 05a)", {
+		simple = true,
+		items = {
+			{ kind = "home", place = "Orgrimmar", count = 1, driver = { key = "bob", name = "Bob", service = "Bob", price = 5000 } },
+			{ kind = "next", place = "Booty Bay", driver = { key = "vex", name = "Vex", service = "Vex", price = 10000 } },
+			{ kind = "quests", place = "Tanaris", count = 4, driver = nil },
+		},
+	})
 end
 
 ---------------------------------------------------------------------------

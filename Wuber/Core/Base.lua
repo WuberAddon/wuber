@@ -385,6 +385,8 @@ W.DEFAULTS = {
 	pos = nil,              -- the window's place: { point, relPoint, x, y }
 	scale = nil,            -- nil: fits the screen (W.AutoScale)
 	sound = true,
+	soundMaster = false,    -- true: Wuber's sounds play on the Master channel
+	leadSound = true,       -- the sound for a new chat request
 	driverSounds = "all",   -- driver sounds: "all", "fares" (fares only), or "off"
 	mapPins = true,         -- drivers on the world map
 	lastDest = nil,         -- the destination picked last time
@@ -424,6 +426,7 @@ W.DEFAULTS = {
 	groupFinder = false,    -- the Group Finder preview (draft, Net.GroupFinder): off by default; on, Wuber may search and delist from clicks
 	simpleNote = nil,       -- true while a player whose saved data is older than Simple mode has not been told yet
 	showNotes = true,       -- "Show my notes on players" (Net.Notes): marks and lines from the player's own private notes; they never leave the PC
+	suggestions = true,     -- "Suggestions" (UI.Rider.Home / Cards): "For you" suggestions on Ride home
 	askRemoved = true,      -- "Ask to keep a note when I am removed after a summon" (Warlocks only; a later step)
 	theme = "classic",      -- window theme: "classic", "daylight", "night", "fel", "ember", "contrast", "parchment", "ocean" or "rose" (Theme.Tokens)
 }
@@ -453,6 +456,7 @@ W.CHAR_DEFAULTS = {
 	shiftMinutes = 0,       -- 2.6.3 part-time clock: 0 = until I close, else 15 / 30 / 60
 	shiftEndsAt = 0,        -- 2.6.3 part-time clock: wall-clock time() when the timed shift ends (0 = none)
 	raidCardDay = "",       -- 2.6.3 raid end card: server day ("%Y%m%d") the card last showed
+	forYouDismissed = {},   -- 2.6.3 05a: { ["kind:place"] = "YYYYMMDD" } hidden until next server day
 }
 
 local function fill(db, defaults)

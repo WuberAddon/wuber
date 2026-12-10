@@ -865,13 +865,16 @@ local function pickWhereTiles(all)
 		return a < b
 	end)
 	local picks, seen = {}, {}
-	local function addPlace(place)
+	local function addPlace(place, title)
 		if not place or #picks >= 3 then return end
 		for _, k in ipairs(seen) do if samePlace(k, place) then return end end
 		seen[#seen + 1] = place
 		local lp = minPrice[place]
 		if not lp then for name, p in pairs(minPrice) do if samePlace(name, place) then lp = p break end end end
-		picks[#picks + 1] = { place = place, minPrice = lp }
+		picks[#picks + 1] = { place = place, minPrice = lp, title = title }
+	end
+	if type(CardsMod.forYouVisible) == "function" then
+		for _, it in ipairs(CardsMod.forYouVisible()) do addPlace(it.place, CardsMod.forYouTileTitle(it)) end
 	end
 	addPlace(usualPlace())
 	for _, name in ipairs(order) do addPlace(name) end
@@ -944,7 +947,7 @@ local function updateWhere(s, all)
 		local t, pk = w.tiles[i], picks[i]
 		if pk then
 			t.place, t.grey, t.selected = pk.place, pk.minPrice == nil, samePlace(pk.place, selected)
-			t.title:SetText(W.PlaceLabel(pk.place)); t.title:SetTextColor(T.RGB(t.grey and "muted" or "white"))
+			t.title:SetText(pk.title or W.PlaceLabel(pk.place)); t.title:SetTextColor(T.RGB(t.grey and "muted" or "white"))
 			t.sub:SetText(t.grey and W.L["no driver yet"] or W.Lf("from %s", money(pk.minPrice)))
 			t.sub:SetTextColor(T.RGB("muted")); t.edge:SetColor(t.selected and "accent" or "line"); t.bg:SetColor(t.selected and "hover" or "card"); setShown(t, true)
 		else t.place = nil; setShown(t, false) end
@@ -1085,6 +1088,7 @@ local function buildHome(body)
 	s.usualNote:SetWidth(INNER)
 	s.usualNote:Hide()
 	s.raidCard = UI.BuildRaidCard(content)
+	s.forYou = type(CardsMod.buildForYou) == "function" and CardsMod.buildForYou(content) or nil
 	s.bountyChip = buildBountyChip(content)
 	s.ownChip = buildOwnChip(content)
 	-- the Sort and Free only chips; the hidden count and the recent places (a game that did not load ListBar.lua draws none)
@@ -1260,6 +1264,8 @@ local function buildHome(body)
 		-- top): the empty state is anchored to its BOTTOM, so the game itself lays the stack out and no measured height
 		-- can put the title or the picks under the card
 		s.emptyUnder = nil
+		local fyH = (not f and s.forYou and type(CardsMod.layoutForYou) == "function") and CardsMod.layoutForYou(s, s.listTop) or 0
+		if fyH > 0 then s.listTop = s.listTop + fyH; s.emptyUnder = s.forYou elseif s.forYou then s.forYou:Hide() end
 		if mine then
 			bc.row:SetTitle(W.Lf("Your bounty: %s for %s", money(N(mine.copper) or 0), W.PlaceLabel(mine.place)))
 			bc.row:SetSub(W.Lf("%s min", minutesLeft(mine)))

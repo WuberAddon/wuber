@@ -68,7 +68,7 @@ function DR.Rank(state) return RANK[state] or 0 end
 
 local order = 0
 
-DR.LEAD_TTL = 180
+DR.LEAD_TTL = 60
 DR.QUEUE_TTL = 900
 DR.OFFER_GAP = 900 -- an app offer from a rider that was not taken: every further app offer from them is refused for this long
 DR.offerRefused = {} -- rider key -> GetTime() of the refusal (memory only; pruned in DR.QueueTick)
@@ -413,6 +413,7 @@ function DR.Lead(name, msg, source)
 	local c = DR.customers[k]
 	if c then
 		c.msg = msg
+		if c.state == "lead" and DR.LeadAgain then DR.LeadAgain(c, source) end
 		DR.Changed()
 		return c
 	end
@@ -707,6 +708,7 @@ local function publicLine(text, sender, inMarket)
 			dealNow = { key = key, price = offered, place = (how == "match" and named) or portalPlace or nil }
 		end
 	end
+	if helper and DR.Forward then DR.Forward(sender, text, verdict, portalPlace) end
 	local c = DR.customers[key]
 	if c and c.state ~= "lead" and c.state ~= "done" then return end -- already a rider: a second price changes nothing
 	-- a lead heard again with a price: the first accepted price is theirs
@@ -741,7 +743,7 @@ local function publicLine(text, sender, inMarket)
 		end
 		if not portalPlace then return end
 	end
-	if not c then c = DR.Lead(sender, text, "public") end
+	c = DR.Lead(sender, text, "public") or c
 	keepDeal(c)
 	if c and portalPlace then c.portalAsk = portalPlace end
 	-- (accept lower price) the whisper back names their price only when the deal is on their record
@@ -1937,7 +1939,7 @@ function DR.QueueTick(now)
 		if state == "lead" then
 			if c.cameWith then
 				if not unit then DR.Remove(c, "left") end
-			elseif age > DR.LEAD_TTL then
+			elseif age > (DR.LeadLife and DR.LeadLife(c) or DR.LEAD_TTL) then
 				DR.Remove(c, "expired")
 			end
 		elseif state == "queued" then

@@ -9,7 +9,7 @@
 --   CFG rules, put back once on every way out of the crew)
 -- Internals: (none)
 -- Uses: (none)
--- Later: Drive.AutoReply (DR.ReplyHeard for RPL: an asker a crew window whispered), Drive.Danger (DR.DangerWire for HI field 11, DR.DangerHeard), Drive.Raincheck (DR.RaincheckSync
+-- Later: Drive.AutoReply (DR.ReplyHeard for RPL: an asker a crew window whispered), Drive.Leads (DR.Heard for HRD: a chat line a clicker on my own window heard), Drive.Danger (DR.DangerWire for HI field 11, DR.DangerHeard), Drive.Raincheck (DR.RaincheckSync
 --   when a window joins), Drive.Raid (DR.RaidSync: the raid rows to a window that joins or reloads, and back to
 --   an order keeper that reloads)
 -- Events: listens On CHAT_MSG_ADDON, login; fires DRIVE_CREW, DRIVE_OFFER, DRIVE_RAID, DRIVE_REMOVED,
@@ -30,6 +30,7 @@
 --   ST name, state, caster, paid, cashier, flags, station, price, rideId (2.3.0)
 --   BLK key, reason, date   UBL key
 --   IOU op i|a|u|v, id, riderKey, cover, expires, rideId (2.3.0, the raincheck book)
+--   HRD name, kind i|l|p, text (2.6.3, what a clicker on my own window heard in chat; bulk lane, info only)
 --   HI also: place, map, mode, danger "level:seconds:zone" (2.3.0)
 --   CRW name:L,name:H,name:P,...  (the captain's crew list; P = an "Add anyway" helper
 --       without Wuber: never a rider, never trusted, never asked)
@@ -816,7 +817,9 @@ local GROUP_KINDS = { CFG = true, PAU = true, SVC = true, TPL = true, ASK = true
 	-- 2.3.0 raincheck book facts
 	IOU = true,
 	-- (#72) a crew window whispered an asker (Drive.AutoReply): the one hour holds on every own window
-	RPL = true }
+	RPL = true,
+	-- (2.6.3 14c) what a clicker on my own window heard in public chat (Drive.Leads): info only
+	HRD = true }
 local LEAD_KINDS = { CFG = true, PAU = true, SVC = true, TPL = true }
 
 local function onAddon(prefix, text, ch, sender)
@@ -884,6 +887,10 @@ local function onAddon(prefix, text, ch, sender)
 	end
 	if kind == "RPL" then
 		if DR.ReplyHeard then DR.ReplyHeard(p[3]) end
+		return
+	end
+	if kind == "HRD" then
+		if DR.Heard then DR.Heard(key, p[3], p[4], p[5]) end
 		return
 	end
 	-- round 9: the captain's passphrase setting (CFG field 12) for this window (Drive.Net)
