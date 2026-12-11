@@ -495,7 +495,7 @@ test("rings list lighthouse: another place than my ring's is a K of first-hand d
 	T.clean(w)
 end)
 
-test("rings list lighthouse: subscriptions end after 150 s, and when the rider books or I stop driving", function()
+test("rings list lighthouse: subscriptions end after 250 s, and when the rider books or I stop driving", function()
 	local w = T.newWorld({ seed = 5 })
 	local c, RL = lighthouse(w)
 	ring(w, c, 3)
@@ -516,8 +516,8 @@ test("rings list lighthouse: subscriptions end after 150 s, and when the rider b
 	w:advance(4)
 	eq(#listsTo(w, c, rname(3), "c"), 0, "no push for the rider who booked")
 	eq(#listsTo(w, c, rname(1), "c"), renewed + 1, "a push for the one who renewed")
-	w:advance(50)
-	eq(RL.subscribers(), 1, "the one who did not renew: gone 150 s after her question")
+	w:advance(145)
+	eq(RL.subscribers(), 1, "the one who did not renew: gone 250 s after her question")
 	local ended = #listsTo(w, c, rname(2), "c")
 	member(w, c, dname(2), 9100)
 	member(w, c, dname(1), 9100)
@@ -1084,14 +1084,14 @@ test("rings list lighthouse: a rider asking over and over with stale codes gets 
 	ask(w, c, rname(2), SPOT, "s", "zz")
 	w:advance(6)
 	eq(#listsTo(w, c, rname(2), "s"), 0, "a second opinion right after a list: no answer")
-	-- a renewal inside the gap only refreshes: she lives 150 s from it
+	-- a renewal inside the gap only refreshes: she lives 250 s from it
 	ask(w, c, rname(3), "", "l", "")
 	w:advance(5)
 	ask(w, c, rname(3), "", "l", "")
-	w:advance(142)
-	ok(RL.subscribed(c.W.Key(rname(3))), "alive 147 s after the refreshing question")
+	w:advance(242)
+	ok(RL.subscribed(c.W.Key(rname(3))), "alive 247 s after the refreshing question")
 	w:advance(10)
-	ok(not RL.subscribed(c.W.Key(rname(3))), "gone 150 s after it")
+	ok(not RL.subscribed(c.W.Key(rname(3))), "gone 250 s after it")
 	T.clean(w)
 end)
 
@@ -1601,7 +1601,7 @@ test("rings list budget: 30 drivers over 15 places, 20 riders ask for everything
 		w:advance(0.5)
 	end
 	local fullAt
-	local renew = t0 + 100 -- a rider renews at 100 s: her subscription lasts 150 s
+	local renew = t0 + 100 -- a rider renews at 100 s: her subscription lasts 250 s, so one lost renewal is survived
 	for step = 1, 160 do
 		w:advance(5)
 		absorb()
