@@ -2,11 +2,11 @@
 -- Purpose: Ride toasts and minimap flash on RIDE (on arrival with a fare due it asks UI.OpenForPay,
 --   from UI.Rider.Pay, to open the app on the pay screen), the milestone / level-up pop card (UI.Celebrate,
 --   UI.ShowNextPop), favourite/watch online toasts.
--- API: UI.MilestoneIcon, UI.MilestoneTile, UI.MilestoneInfo, UI.ShowNextPop, UI.Celebrate, UI.RaincheckOffer, UI.RaincheckDate, UI.RankCard, UI.FirstFareCard
+-- API: UI.MilestoneIcon, UI.MilestoneTile, UI.MilestoneInfo, UI.ShowNextPop, UI.Celebrate, UI.RaincheckOffer, UI.RaincheckDate, UI.RankCard, UI.FirstFareCard, UI.PioneerClaimCard
 -- Internals: onRide, buildOffer, buildOfferCard, wireOffer, rankHeld, wireRank, buildRankCard
 -- Uses: UI.Kit, UI.Rider.Ride
 -- Later: UI.Share, UI.WhatsNew (PlaceBeside), UI.Tips (NoteTabAsked)
--- Events: listens Listen MILESTONE, Listen FAV_ONLINE, Listen WATCH_HIT, Listen RAINCHECK, Listen DRIVE_RANK, Listen DRIVE_PAID, On PLAYER_REGEN_DISABLED, On PLAYER_REGEN_ENABLED; fires (none);
+-- Events: listens MILESTONE, FAV_ONLINE, WATCH_HIT, RAINCHECK, DRIVE_RANK, DRIVE_PAID, DRIVE, On PLAYER_REGEN_DISABLED, On PLAYER_REGEN_ENABLED; fires (none);
 --   gives Mod.popCount()
 --   (the accessor UI.Window reads pops through), Mod.WhyMilestone() (/wuber why: a held card's reason)
 -- Standalone: no
@@ -558,14 +558,17 @@ end)
 ---------------------------------------------------------------------------
 
 local RANK_SHEET_H = 176
-local rankCard, lastRank
+local CLAIM_AT = 420
+local CLAIM_SHEET_H = 160
+local CLAIM_OPEN_H = 228
+local rankCard, claimCard, lastRank
 
 local function rankHeld()
 	local why = heldFor("rank")
 	if why then return why end
 	if popFrame and popFrame:IsShown() then return "pop" end
 	if (offerFrame and offerFrame:IsShown()) or (offerCard and offerCard:IsShown()) then return "offer" end
-	if rankCard and rankCard:IsShown() then return "rank" end
+	if (rankCard and rankCard:IsShown()) or (claimCard and claimCard:IsShown()) then return "rank" end
 	return nil
 end
 
@@ -666,11 +669,11 @@ end
 
 -- the New title card stands beside the phone like the What's new card: clear of Wuber's window, the floating big
 -- button and the mini console (UI.WhatsNew's PlaceBeside); where there is no such room it keeps the top of the screen
-local function placeRank(f)
+local function placeRank(f, h)
 	local NewsMod = W.Mod("UI.WhatsNew")
 	local ok, placed = false, false
 	if type(NewsMod) == "table" and type(NewsMod.PlaceBeside) == "function" then
-		ok, placed = pcall(NewsMod.PlaceBeside, f, 310, RANK_SHEET_H, -84)
+		ok, placed = pcall(NewsMod.PlaceBeside, f, 310, h or RANK_SHEET_H, -84)
 	end
 	if not (ok and placed) then
 		f:ClearAllPoints()
@@ -680,8 +683,9 @@ end
 
 -- while it shows: the phone or the big button moved under it, so it stands beside them again
 local function watchRank(token)
-	if token ~= ui.rankWatch or not (rankCard and rankCard:IsShown()) then return end
-	placeRank(rankCard)
+	local f = (rankCard and rankCard:IsShown() and rankCard) or (claimCard and claimCard:IsShown() and claimCard) or nil
+	if token ~= ui.rankWatch or not f then return end
+	placeRank(f, f:GetHeight())
 	W.After(1, function() watchRank(token) end)
 end
 
@@ -748,17 +752,18 @@ function UI.RankCard()
 	return f
 end
 
--- Shows the waiting first-fare card once per character (never for a driver who already has a title).
+-- Shows the waiting first-fare card once per character (never for a driver who already has a title),
+-- or the Pioneer Driver claim card when nothing else is waiting.
 function UI.FirstFareCard()
 	local ch = W.Char()
 	local ff = type(ch) == "table" and type(ch.firstFare) == "table" and ch.firstFare or nil
-	if not ff or ch.firstFareSeen then return nil end
+	if not ff or ch.firstFareSeen then return UI.PioneerClaimCard() end
 	local DR = W.Drive
 	local info = type(DR) == "table" and type(DR.RankInfo) == "function" and DR.RankInfo() or nil
 	local rung = info and N(info.rung) or 1
 	if rung >= 2 then
 		ch.firstFareSeen = true
-		return nil
+		return UI.PioneerClaimCard()
 	end
 	if rankHeld() then
 		if not ui.rankWait then
@@ -801,10 +806,138 @@ function UI.FirstFareCard()
 	return f
 end
 
+local function buildClaimCard()
+	local f = T.SheetCard(UIParent, 310, CLAIM_SHEET_H, W.L["Pioneer Driver"])
+	f:SetFrameStrata("FULLSCREEN_DIALOG")
+	f:SetPoint("TOP", UIParent, "TOP", 0, -84)
+	local body = f.body
+	f.head = T.Text(body, "heading", "white", "LEFT", "bold")
+	f.head:SetPoint("TOPLEFT", body, "TOPLEFT", 16, -4)
+	f.head:SetPoint("TOPRIGHT", body, "TOPRIGHT", -16, -4)
+	Try(f.head, "SetWordWrap", true)
+	f.sub = T.Text(body, "sub", "muted", "LEFT", "regular")
+	f.sub:SetPoint("TOPLEFT", f.head, "BOTTOMLEFT", 0, -6)
+	f.sub:SetPoint("TOPRIGHT", f.head, "BOTTOMRIGHT", 0, -6)
+	Try(f.sub, "SetWordWrap", true)
+	local p = T.Pill(body, W.L["Show my claim"], "dark", 140, 30)
+	p:SetPoint("TOPLEFT", f.sub, "BOTTOMLEFT", 0, -14)
+	safeScript(p, "OnClick", function()
+		if f.showDetails then f:showDetails() end
+	end)
+	f.claimBtn = p
+	f.who = T.Text(body, "sub", "white", "LEFT", "bold")
+	f.who:SetPoint("TOPLEFT", body, "TOPLEFT", 16, -4)
+	f.who:SetPoint("TOPRIGHT", body, "TOPRIGHT", -16, -4)
+	f.who:Hide()
+	f.ruleset = T.Text(body, "sub", "white", "LEFT", "regular")
+	f.ruleset:SetPoint("TOPLEFT", f.who, "BOTTOMLEFT", 0, -4)
+	f.ruleset:SetPoint("TOPRIGHT", f.who, "BOTTOMRIGHT", 0, -4)
+	Try(f.ruleset, "SetWordWrap", true)
+	f.ruleset:Hide()
+	f.count = T.Text(body, "sub", "muted", "LEFT", "regular")
+	f.count:SetPoint("TOPLEFT", f.ruleset, "BOTTOMLEFT", 0, -4)
+	f.count:SetPoint("TOPRIGHT", f.ruleset, "BOTTOMRIGHT", 0, -4)
+	f.count:Hide()
+	f.when = T.Text(body, "sub", "muted", "LEFT", "regular")
+	f.when:SetPoint("TOPLEFT", f.count, "BOTTOMLEFT", 0, -4)
+	f.when:SetPoint("TOPRIGHT", f.count, "BOTTOMRIGHT", 0, -4)
+	f.when:Hide()
+	f.note = T.Text(body, "caption", "muted", "LEFT", "regular")
+	f.note:SetPoint("TOPLEFT", f.when, "BOTTOMLEFT", 0, -8)
+	f.note:SetPoint("TOPRIGHT", f.when, "BOTTOMRIGHT", 0, -8)
+	Try(f.note, "SetWordWrap", true)
+	f.note:Hide()
+	function f.showPrompt(self, count)
+		self:SetHeight(CLAIM_SHEET_H)
+		self.claimCount = count
+		self.who:Hide()
+		self.ruleset:Hide()
+		self.count:Hide()
+		self.when:Hide()
+		self.note:Hide()
+		self.head:SetText(W.Plural(count, "%d confirmed summon.", "%d confirmed summons."))
+		self.sub:SetText(W.L["You can claim a Pioneer Driver place."])
+		self.head:Show()
+		self.sub:Show()
+		self.claimBtn:Show()
+	end
+	function f.showDetails(self)
+		self:SetHeight(CLAIM_OPEN_H)
+		self.head:Hide()
+		self.sub:Hide()
+		self.claimBtn:Hide()
+		local who = S(W.myName) or myShortName()
+		local rs = type(W.Ruleset) == "function" and call(W.Ruleset) or nil
+		local today = type(date) == "function" and date("%Y-%m-%d", now()) or ""
+		self.who:SetText(who)
+		if type(rs) == "string" and rs ~= "" then
+			self.ruleset:SetText(W.Lf("Realm type: %s", rs))
+		else
+			self.ruleset:SetText(W.L["Realm type: not known. Please write it in your post."])
+		end
+		local n = self.claimCount or CLAIM_AT
+		self.count:SetText(W.Plural(n, "Confirmed summon: %d", "Confirmed summons: %d"))
+		self.when:SetText(today)
+		self.note:SetText(W.L["Post a picture of this card in the Wuber Discord's pioneers channel."])
+		self.who:Show()
+		self.ruleset:Show()
+		self.count:Show()
+		self.when:Show()
+		self.note:Show()
+		placeRank(self, CLAIM_OPEN_H)
+	end
+	safeScript(f, "OnShow", function() UI.Refresh(true) end)
+	safeScript(f, "OnHide", function()
+		UI.Refresh(true)
+		W.After(0.3, UI.RankCard)
+	end)
+	f:Hide()
+	return f
+end
+
+-- Shows the Pioneer Driver claim card once per character at 420+ confirmed summons while places are left.
+function UI.PioneerClaimCard()
+	local left = N(W.PIONEER_LEFT) or 0
+	if left <= 0 then return nil end
+	local ch = W.Char()
+	if type(ch) ~= "table" or ch.pioneerClaimSeen then return nil end
+	local DR = W.Drive
+	local info = type(DR) == "table" and type(DR.RankInfo) == "function" and DR.RankInfo() or nil
+	local n = info and N(info.n)
+	if not n or n < CLAIM_AT then return nil end
+	n = math.floor(n)
+	if rankHeld() then
+		if not ui.rankWait then
+			ui.rankWait = true
+			W.After(1, function()
+				ui.rankWait = false
+				UI.RankCard()
+			end)
+		end
+		return nil
+	end
+	claimCard = claimCard or buildClaimCard()
+	ui.rankCard = claimCard
+	claimCard:showPrompt(n)
+	ch.pioneerClaimSeen = true
+	placeRank(claimCard, CLAIM_SHEET_H)
+	if not (claimCard.open and claimCard:IsShown()) then claimCard:Open() end
+	ui.rankWatch = (ui.rankWatch or 0) + 1
+	local token = ui.rankWatch
+	W.After(1, function() watchRank(token) end)
+	return claimCard
+end
+
 -- a cinematic closes the title card: not seen (what was saved before is put back), and it comes again when UI.MayOpen says so
 W.Listen("MAYOPEN_CLOSED", function(reason)
-	if reason ~= "cinematic" or not (rankCard and rankCard:IsShown()) then return end
+	if reason ~= "cinematic" then return end
 	local ch = W.Char()
+	if claimCard and claimCard:IsShown() then
+		if type(ch) == "table" then ch.pioneerClaimSeen = nil end
+		claimCard:Close(true)
+		return
+	end
+	if not (rankCard and rankCard:IsShown()) then return end
 	if rankCard.firstFare then
 		if type(ch) == "table" then ch.firstFareSeen = nil end
 		rankCard:Close(true)
@@ -830,15 +963,26 @@ W.Listen("DRIVE_PAID", function(name, copper, tip, cashierKey, mine, how)
 end)
 
 W.Listen("DRIVE_RANK", function(n, rung, title, rungChanged)
+	n = N(n)
 	rung = N(rung)
-	if rungChanged ~= true or not rung or rung < 2 then return end
-	rung = math.floor(rung)
-	lastRank = { n = N(n) or 0, rung = rung, title = S(title) }
-	local ch = W.Char()
-	if type(ch) ~= "table" then return end
-	if type(ch.rank) ~= "table" then ch.rank = { n = N(n) or 0, seen = {} } end
-	ch.rank.cardRung = rung
-	UI.RankCard()
+	if rungChanged == true and rung and rung >= 2 then
+		rung = math.floor(rung)
+		lastRank = { n = n or 0, rung = rung, title = S(title) }
+		local ch = W.Char()
+		if type(ch) == "table" then
+			if type(ch.rank) ~= "table" then ch.rank = { n = n or 0, seen = {} } end
+			ch.rank.cardRung = rung
+		end
+		UI.RankCard()
+		return
+	end
+	if n and n >= CLAIM_AT then
+		UI.PioneerClaimCard()
+	end
+end)
+
+W.Listen("DRIVE", function()
+	UI.PioneerClaimCard()
 end)
 
 -- the pill's words and its overlay follow a fight even when the window is shut (the window's refresh does nothing then)

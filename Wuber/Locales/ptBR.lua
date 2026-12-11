@@ -4218,6 +4218,17 @@ L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "Conhe
 -- L["%s · Set by you."] = "%s · Set by you."
 -- L["The game no longer names your realm. Choose the realm type your character plays on, so Wuber shows drivers and Pioneer Drivers from your own world."] = "The game no longer names your realm. Choose the realm type your character plays on, so Wuber shows drivers and Pioneer Drivers from your own world."
 
+-- [2.6.4 04b] translated in 08t
+-- L["%d confirmed summon."] = "%d confirmed summon."
+-- L["%d confirmed summons."] = "%d confirmed summons."
+-- L["You can claim a Pioneer Driver place."] = "You can claim a Pioneer Driver place."
+-- L["Show my claim"] = "Show my claim"
+-- L["Realm type: %s"] = "Realm type: %s"
+-- L["Realm type: not known. Please write it in your post."] = "Realm type: not known. Please write it in your post."
+-- L["Confirmed summon: %d"] = "Confirmed summon: %d"
+-- L["Confirmed summons: %d"] = "Confirmed summons: %d"
+-- L["Post a picture of this card in the Wuber Discord's pioneers channel."] = "Post a picture of this card in the Wuber Discord's pioneers channel."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (ainda não há gente suficiente lá para clicar no portal)."
 -- L[" (where you stand)"] = " (onde você está)"
