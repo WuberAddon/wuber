@@ -402,14 +402,19 @@ end
 
 -- Stages one whisper through the budget (key gets a suffix so a list never replaces the ring upkeep's own message to the
 -- same player); direct only while the budget is not there.
-local function stage(class, key, suffix, addr, kind, argsFn)
+local function stage(class, key, suffix, addr, kind, argsFn, done)
 	local rb = W.Mod("Net.RingBudget")
 	if rb and type(rb.offer) == "function" then
-		return rb.offer(class, key .. suffix, addr, kind, argsFn) ~= false
+		return rb.offer(class, key .. suffix, addr, kind, argsFn, done) ~= false
 	end
 	local args = argsFn()
-	if args == nil then return false end
-	return W.SendTo(addr, kind, unpack(args, 1, table.maxn(args))) ~= false
+	if args == nil then
+		if done then done("cancelled") end
+		return false
+	end
+	local sent = W.SendTo(addr, kind, unpack(args, 1, table.maxn(args))) ~= false
+	if done then done(sent and "sent" or "refused") end
+	return sent
 end
 
 ---------------------------------------------------------------------------
@@ -962,7 +967,7 @@ function Mod.provSlot(t)
 	local best
 	for key, p in pairs(S.prov) do
 		local q = fb.qAt[key]
-		if not p.checked and t - p.at >= K.PROV_CHECK_AFTER and (not q or t - q >= NETK.Q_GAP)
+		if not p.checked and not p.waiting and t - p.at >= K.PROV_CHECK_AFTER and (not q or t - q >= NETK.Q_GAP)
 			and (not best or p.at < best.at or (p.at == best.at and key < best.key)) then
 			best = p
 		end
@@ -970,10 +975,18 @@ function Mod.provSlot(t)
 	if not best then return false end
 	local D = W.Mod("Net.Discovery")
 	if D.capLeft(fb.qSent, t, NETK.Q_CAP, 70) <= 0 then return false end
-	best.checked, S.provSkip = true, true
+	-- the row counts as checked only when the outbox really sent the whisper (its done function says so); any other outcome
+	-- (replaced by an answer to the same key, dropped, refused, cancelled) puts the row back to be checked later: an unsent
+	-- whisper is no check and its silence is no strike
+	best.waiting, S.provSkip = true, true
 	fb.qAt[best.key], fb.qAddr[best.key] = t, best.name
 	fb.qSent[#fb.qSent + 1] = t
-	stage("check", best.key, "", best.name, "Q", function() return rings().qArgs() end)
+	local row = best
+	local staged = stage("check", best.key, "", best.name, "Q", function() return rings().qArgs() end, function(outcome)
+		row.waiting = nil
+		if outcome == "sent" then row.checked = true end
+	end)
+	if not staged then row.waiting = nil end
 	return true
 end
 

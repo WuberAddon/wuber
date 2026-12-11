@@ -54,7 +54,8 @@ local Mod = W.Module("Net.RingTrust", { "Core.Base" })
 -- The one table of tunable numbers of this module.
 local K = {
 	AUDIT_CHECKS = 4,      -- rows the second driver did not know that this client asks itself, at most
-	STRIKES = 4,           -- strikes for invented drivers (with STRIKE_SHARE) that make an informant distrusted for the session
+	STRIKES = 6,           -- dead rows (with DEAD_SHARE) that make an informant distrusted for the session (was 4 and half)
+	DEAD_SHARE = 0.8,      -- ... and the share of the rows I checked of hers that were dead (the unambiguous case: nearly none lived)
 	FALSE_GONE = 2,        -- false "she is gone" reports (with STRIKE_SHARE) that make a reporter distrusted
 	VERIFY_QUEUE = 8,      -- checks of "gone" reports waiting at most
 	VERIFY_GAP = 4,        -- seconds between two such checks
@@ -101,14 +102,19 @@ local function rowOf(key)
 	return W.drivers[key] or (W.hiddenDrivers and W.hiddenDrivers[key])
 end
 
-local function stage(class, key, suffix, addr, kind, argsFn)
+local function stage(class, key, suffix, addr, kind, argsFn, done)
 	local rb = W.Mod("Net.RingBudget")
 	if rb and type(rb.offer) == "function" then
-		return rb.offer(class, key .. suffix, addr, kind, argsFn) ~= false
+		return rb.offer(class, key .. suffix, addr, kind, argsFn, done) ~= false
 	end
 	local args = argsFn()
-	if args == nil then return false end
-	return W.SendTo(addr, kind, unpack(args, 1, table.maxn(args))) ~= false
+	if args == nil then
+		if done then done("cancelled") end
+		return false
+	end
+	local sent = W.SendTo(addr, kind, unpack(args, 1, table.maxn(args))) ~= false
+	if done then done(sent and "sent" or "refused") end
+	return sent
 end
 
 local function goodKey(key)
@@ -162,7 +168,7 @@ end
 
 -- Enough strikes AND at least K.STRIKE_SHARE of what this client checked of hers was dead (or false, for "gone" reports).
 local function judge(key, s)
-	if s.invented >= K.STRIKES and s.invented >= K.STRIKE_SHARE * s.checked then distrust(key)
+	if s.invented >= K.STRIKES and s.invented >= K.DEAD_SHARE * s.checked then distrust(key)
 	elseif s.falseGone >= K.FALSE_GONE and s.falseGone >= K.STRIKE_SHARE * s.goneChecked then distrust(key) end
 end
 
@@ -255,11 +261,22 @@ local function sendCheck(s, t)
 	fb.qAt[s.key], fb.qAddr[s.key] = t, s.addr
 	fb.qSent[#fb.qSent + 1] = t
 	s.sending = true
-	S.checksSent = S.checksSent + 1
-	stage("check", s.key, ":v", s.addr, "Q", function()
-		s.sentAt = now()
+	-- sentAt only from the outbox's word that the whisper left; any other outcome sends the check back to the queue
+	local staged = stage("check", s.key, ":v", s.addr, "Q", function()
 		return W.Mod("Net.Rings").qArgs()
+	end, function(outcome)
+		s.sending = nil
+		if outcome == "sent" then
+			s.sentAt = now()
+			S.checksSent = S.checksSent + 1
+		else
+			S.lastSend = 0 -- the check did not go: it comes again at the next free moment
+			local queued = false
+			for _, k in ipairs(S.queue) do if k == s.key then queued = true end end
+			if not queued and S.suspects[s.key] == s and #S.queue < K.VERIFY_QUEUE then S.queue[#S.queue + 1] = s.key end
+		end
 	end)
+	if not staged then s.sending = nil return false end
 	return true
 end
 
@@ -320,6 +337,14 @@ function Mod.tick()
 	local ok = pcall(function()
 		local t = now()
 		for _, s in pairs(S.suspects) do resolve(s, t) end
+		-- a suspicion that found the queue full, or whose check never left, goes in again when there is room
+		for key, s in pairs(S.suspects) do
+			if not s.sentAt and not s.sending and #S.queue < K.VERIFY_QUEUE then
+				local queued = false
+				for _, k in ipairs(S.queue) do if k == key then queued = true end end
+				if not queued then S.queue[#S.queue + 1] = key end
+			end
+		end
 		if #S.queue > 0 and t - S.lastSend >= K.VERIFY_GAP then
 			for i, key in ipairs(S.queue) do
 				local s = S.suspects[key]
