@@ -32,6 +32,8 @@ local K = {
 	TICK = 1,          -- seconds between looks while something is staged and only whispers held for the game's answer may block it
 	SERVED_MAX = 300,  -- remembered turns at most (older ones are forgotten first)
 	SERVED_KEEP = 600, -- seconds a turn is remembered
+	LONG_RUN = 10,     -- and ring work with lists for riders at most this many in a row: then one plain answer goes, so a client of
+	                   -- an older version gets her D within about 11 sends (22 s at 30 a minute; 8 made a rider's lost rows too slow)
 	RING_RUN = 3,      -- ring work goes first at most this many sends in a row; then one answer to a plain question goes (so they keep
 	                   -- at least a quarter of a full budget)
 	HELD_WAIT = 2,     -- a hand-over held for the whisper check is waited for this long (the check gives its answer within 1 s)
@@ -383,6 +385,8 @@ function Mod.arrange(queue)
 	local t = now()
 	local binds = budgeted(head) and tight(t)
 	local capped = (S.ringRun or 0) >= K.RING_RUN
+	local held = (S.longRun or 0) >= K.LONG_RUN -- (after LONG_RUN ring or list sends in a row ahead of plain answers, one goes)
+	binds = binds and not held
 	local isTight = binds and not capped
 	if binds and not ringWork(head) then
 		-- the budget is the limit: ring work goes before answers to plain questions (and before the client's own rounds); past
@@ -422,6 +426,8 @@ end
 function Mod.sent(item, queue)
 	S.queue = queue
 	if not budgeted(item) then return end
+	if not ringWork(item) then S.longRun = 0
+	elseif S.jumped then S.longRun = (S.longRun or 0) + 1 end
 	if not ringWork(item) then S.ringRun = 0
 	elseif S.jumped and not listWork(item) then S.ringRun = (S.ringRun or 0) + 1 end -- (counted only when it went ahead of a
 	-- waiting plain answer; a list for a rider never counts)

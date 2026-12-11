@@ -1926,3 +1926,43 @@ test("rings list lighthouse: a renewal 120 s and 132 s after the question still 
 	ok(g, "the rider is told the member closed")
 	T.clean(w)
 end)
+
+test("rings list budget: 20 subscribers and a ring that never stops changing fill the budget with list work; a plain asker still gets my D within 30 s", function()
+	local w = T.newWorld({ seed = SEED })
+	local c, RL = lighthouse(w)
+	local RB = c.W.Mod("Net.RingBudget")
+	ring(w, c, 20)
+	w:advance(75) -- the free first minute is over
+	for i = 1, 20 do ask(w, c, rname(i), "", "l", "") w:advance(0.5) end
+	local price = 7000
+	local function churn(secs)
+		for _ = 1, secs do
+			for _ = 1, 3 do
+				price = price + 10
+				member(w, c, dname(price % 20 + 1), price)
+			end
+			w:advance(1)
+		end
+	end
+	-- (their own D answers go first: wait until each rider has hers, so only list work is left)
+	for _ = 1, 300 do
+		local all = true
+		for i = 1, 20 do if dTo(w, c, rname(i)) < 1 then all = false break end end
+		if all then break end
+		churn(1)
+	end
+	churn(60)
+	ok(RB.room() == 0, "the budget is full of list work")
+	local asker = "Plain Asker"
+	ask(w, c, asker, "", nil, nil, true)
+	local at = w.time
+	local got
+	for _ = 1, 120 do
+		churn(1)
+		if dTo(w, c, asker) >= 1 then got = w.time - at break end
+	end
+	-- (the rule: after 10 ring or list sends in a row while a plain answer waits, one plain answer goes: about 11 sends at 30 a
+	-- minute, 22 s; 30 s leaves room for her K, which goes before the D)
+	ok(got ~= nil and got <= 30, "a plain asker gets my D within 30 s (" .. tostring(got) .. ")")
+	T.clean(w)
+end)
