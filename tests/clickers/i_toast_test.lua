@@ -218,3 +218,24 @@ test("clicker toast: never in a fight, an instance, or on a ride (each both ways
 	eq(#captured, 3, "toasts when not on a ride")
 	T.clean(w)
 end)
+
+test("clicker toast: never when MayOpen(toast) is false, and does not spend a limit slot", function()
+	local w, mia, d, captured, locks = setup({ extraLocks = { ZOE } })
+	eq(d.W.Clickers.Available(true), true, "Dan says I can click")
+	w:advance(1)
+	local origMay = d.W.UI.MayOpen
+	d.W.UI.MayOpen = function(what)
+		if what == "toast" then return false, "map" end
+		return origMay(what)
+	end
+	mia.W.Clickers.Ask(true)
+	w:advance(2)
+	eq(#captured, 0, "no toast when MayOpen(toast) is false")
+
+	-- Unblock UI.MayOpen("toast") -> another ask still toasts immediately (no 10-min slot spent)
+	d.W.UI.MayOpen = origMay
+	locks[2].W.Clickers.Ask(true)
+	w:advance(2)
+	eq(#captured, 1, "slot was not spent while MayOpen(toast) was false")
+	T.clean(w)
+end)

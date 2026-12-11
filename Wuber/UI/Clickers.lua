@@ -650,6 +650,7 @@ local function maybeAskToast(key, name)
 	if type(W.InInstance) == "function" and W.InInstance() == true then return false end
 	if type(W.RideActive) == "function" and W.RideActive() == true then return false end
 	if type(UI.Toast) ~= "function" then return false end
+	if type(UI.MayOpen) == "function" and UI.MayOpen("toast") ~= true then return false end
 	local t = toastStamp()
 	local db = W.db
 	if not t or type(db) ~= "table" then return false end

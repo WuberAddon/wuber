@@ -43,6 +43,7 @@ local META = {
 		{ id = "[circle] <Button> @Weekly.lua", file = "Weekly.lua", screen = "weekly_list" },
 		{ id = "Got it <Button> @Weekly.lua", file = "Weekly.lua", screen = "weekly_empty" },
 		{ id = "[circle] <Button> @Weekly.lua", file = "Weekly.lua", screen = "weekly_empty" },
+		{ id = "Click for her <Button> @Toasts.lua", file = "Toasts.lua", screen = "clicker_toast" },
 	},
 }
 
@@ -603,6 +604,40 @@ test("probes2 b20 Settings Find: search results for post-2.4.5 settings open tar
 		w:advance(0.3)
 	end
 	eq(#w.errors, ctx.errors0, "no Lua errors")
+end)
+
+test("probes2 b20 Clickers: Click for her toast button is topmost and sends offer", function()
+	local w = T.newWorld()
+	local lock = w:addClient("Mia Lock", { spot = "Undercity", class = "WARLOCK", saved = { Wuber = { chars = {
+		["mia lock"] = { captain = "", wizard = true, crew = {
+			{ name = "Bea Helper", role = "helper", app = false },
+			{ name = "Cal Helper", role = "helper", app = false },
+		} },
+	} } } })
+	lock.crewRule = true
+	w:addBot("Bea Helper", { spot = "Undercity", class = "MAGE" })
+	w:addBot("Cal Helper", { spot = "Undercity", class = "MAGE" })
+	local c = w:addClient("Dan Clicker", { spot = "Orgrimmar", class = "MAGE" })
+	T.settle(w)
+	w:group({ "Mia Lock", "Bea Helper" })
+	w:advance(2)
+	local captured
+	local origToast = c.W.UI.Toast
+	c.W.UI.Toast = function(text, kind, onClick, direct, button)
+		local t = origToast(text, kind, onClick, direct, button)
+		if kind == "ask" then captured = t end
+		return t
+	end
+	eq(c.W.Clickers.Available(true), true, "Dan says I can click")
+	w:advance(1)
+	lock.W.Clickers.Ask(true)
+	w:advance(2)
+	ok(captured and captured.action and isVisible(captured.action), "Click for her button is visible")
+	assertTopmost(c, captured.action, "Click for her toast button")
+	c:clickOn(captured.action)
+	w:advance(2)
+	eq(c.W.Clickers.Offered("mia lock"), true, "clicking Click for her sent the offer")
+	T.clean(w)
 end)
 
 return META

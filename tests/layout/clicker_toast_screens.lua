@@ -13,15 +13,16 @@ function X.install(L, W)
 	local up = {}
 	local function drop()
 		for _, t in ipairs(up) do
-			local click = t.GetScript and t:GetScript("OnClick")
+			local click = t.GetScript and t:GetScript("OnClick") -- direct-click: layout shot cleanup dismisses the toast after shooting
 			if click and t:IsShown() then pcall(click, t, "LeftButton", false) end
 		end
 		up = {}
 	end
 	L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = { id = "clicker_toast", side = "rider", unfold = true,
 		title = "Rider home: Mia needs a clicker toast with Click for her button",
-		run = function(w) return base.run(w) end,
-		post = function(w)
+		run = function(w)
+			local r = base.run(w)
+			if r ~= true then return r end
 			local sunk = w.UI.Toast
 			w.UI.Toast = realToast
 			local t = realToast(w.Lf("%s needs a clicker.", "Mia"), "ask", function() end, nil,
