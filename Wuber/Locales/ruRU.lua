@@ -4279,6 +4279,8 @@ L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "Зн�
 -- L["plural few: %d portals clicked this shift"] = "%d portals clicked this shift"
 
 
+-- TODO (2.6.4 05e, translated in 08t)
+-- L["You know the job. Start your own service?"] = "You know the job. Start your own service?"
 -- [2.6.4 09a] translated in 08t
 -- L["Got an idea?"] = "Got an idea?"
 -- L["Tell us what would make Wuber better."] = "Tell us what would make Wuber better."

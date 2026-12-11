@@ -3060,6 +3060,43 @@ screen({ id = "console_pioneer_race_one", side = "driver",
 		if b and type(b.hide) == "function" then pcall(b.hide) end
 	end })
 
+-- tests/layout/own_service_nudge_screens.lua: 25-click Warlock nudge on the Drive welcome card
+screen({ id = "welcome_own_service_nudge", side = "driver",
+	title = "Drive welcome card: 25-click Warlock nudge (You know the job. Start your own service?)",
+	need = gate("25-click Warlock nudge (W.ClickTotal, the tour's console_closed)", function(W)
+		return type(W.Drive) == "table" and type(W.Driver) == "table"
+			and type(W.ClickTotal) == "function" and haveTour("console_closed")
+	end),
+	run = function(W)
+		local b = tourScreen("console_closed")
+		if not (b and type(b.run) == "function") then return "no tour console_closed" end
+		local r = b.run(W)
+		if r ~= true then return r end
+		local dr, d = W.Drive, W.Driver
+		P.shotStub(W, "IsWarlock", function() return true end)
+		P.shotStub(W, "Advanced", function() return false end)
+		P.shotStub(W, "ClickTotal", function() return 25 end)
+		P.shotStub(dr, "IsOpen", function() return false end)
+		P.shotStub(dr, "Crew", function() return {} end)
+		if type(d.CrewCount) == "function" then P.shotStub(d, "CrewCount", function() return 0 end) end
+		if type(dr.Mode) == "function" then P.shotStub(dr, "Mode", function() return "sell" end) end
+		P.shotStub(dr, "Stats", function() return { rides = 0, copper = 0, tips = 0 }, { rides = 0, copper = 0, tips = 0 } end)
+		local ch = type(W.Char) == "function" and W.Char()
+		if type(ch) == "table" then
+			P.shotStub(ch, "wizard", false)
+			P.shotStub(ch, "welcomed", false)
+			P.shotStub(ch, "drive", false)
+			P.shotStub(ch, "rank", nil)
+			P.shotStub(ch, "ownServiceNudged", false)
+		end
+		P.driveRefresh(W)
+		return true
+	end,
+	hide = function()
+		local b = tourScreen("console_closed")
+		if b and type(b.hide) == "function" then pcall(b.hide) end
+	end })
+
 ---------------------------------------------------------------------------
 -- pay_part: LAST of the rows on purpose
 ---------------------------------------------------------------------------

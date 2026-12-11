@@ -28,6 +28,7 @@ WuberLabBarSteps = {
 		-- [05d]
 		{ k = "s", n = 54, t = "Press I can click; when a second account asks for clickers, one toast offers Click to help." },
 		-- [05e]
+		{ k = "s", n = 55, t = "On a Warlock with 25 or more clicks that never drove: the Drive tab shows once, You know the job. Start your own service?" },
 		{ k = "h", t = "Driver medals" },
 		-- [06a]
 		{ k = "s", n = 61, t = "On a driver with paid rides: open the Trophy shelf. The Driving row shows the medals you have already earned." },
