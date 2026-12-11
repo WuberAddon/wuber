@@ -36,8 +36,10 @@ Current version: {{version}}. Licence: GPL-3.0-only. Made by fans; not affiliate
 
 ## Guides
 - How to get a summon in WoW Forever: {{base}}guides/get-a-summon/
+- For you, Next stop and one-click booking: {{base}}guides/for-you-and-next-stop/
 - Wuber Eats (order conjured water and food from a Mage): {{base}}guides/wuber-eats/
 - Sell summons for gold as a Warlock (pricing, taking less gold, calculator): {{base}}guides/sell-summons/
+- Timed shifts, Last ride, one-click Reply and streaks: {{base}}guides/timed-shifts/
 - Clicking the summoning portal, the Clickers tab, Crew on call and raid summons: {{base}}guides/clickers/
 - Summon macros and "123" queues compared with Wuber (with an advert builder): {{base}}guides/summon-macros/
 - Running your own summoning crew on several accounts: {{base}}guides/multibox-summoning/
