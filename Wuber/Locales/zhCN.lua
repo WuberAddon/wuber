@@ -4258,6 +4258,7 @@ L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "认�
 -- L["Rush Hour"] = "Rush Hour"
 -- L["Complete 3 paid summons within 20 minutes."] = "Complete 3 paid summons within 20 minutes."
 
+-- L["Your Wuber Helper is out of date: wuber.io/helper"] = "Your Wuber Helper is out of date: wuber.io/helper"
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " （那里还没有足够的人来点击传送门）。"
 -- L[" (where you stand)"] = " （你所站的位置）"

@@ -19,9 +19,12 @@ local _, W = ...
 local Mod = W.Module("UI.Settings.Pages", { "UI.Settings.Rows" })
 local RowsMod = W.Mod("UI.Settings.Rows")
 local N = RowsMod.N
+local PAD = RowsMod.PAD
 local INNER = RowsMod.INNER
 local WIN_W = RowsMod.WIN_W
+local call = RowsMod.call
 local db = RowsMod.db
+local isWarlock = RowsMod.isWarlock
 local safeScript = RowsMod.safeScript
 local st = RowsMod.st
 local T = W.Theme
@@ -541,3 +544,95 @@ function Mod.sectionRanges()
 	end
 	return list
 end
+
+local function starterVisible()
+	local adv = type(W.Advanced) == "function" and W.Advanced() == true
+	if not adv then return false end
+	if isWarlock() or st.showDriving then return true end
+	local role = (W.Drive and type(W.Drive.Role) == "function") and call(W.Drive.Role) or nil
+	return role == "helper" or role == "driver"
+end
+
+local function shiftBelow(pg, afterY, delta)
+	if not (pg and delta ~= 0) then return end
+	for _, h in ipairs(st.headings or {}) do
+		if h:GetParent() == pg and h.topY and h.topY > afterY then
+			h.topY = h.topY + delta
+			h:ClearAllPoints()
+			h:SetPoint("TOPLEFT", pg, "TOPLEFT", PAD + 16, -h.topY)
+		end
+	end
+	for _, g in ipairs(st.groups or {}) do
+		if g:GetParent() == pg and g.topY and g.topY > afterY then
+			g.topY = g.topY + delta
+			g.nextY = g.nextY + delta
+			g:ClearAllPoints()
+			g:SetPoint("TOPLEFT", pg, "TOPLEFT", PAD, -g.topY)
+		end
+	end
+	if pg == st.driveAdv then
+		if st.driveCmd and st.driveCmd.topY and st.driveCmd.topY > afterY then
+			st.driveCmd.topY = st.driveCmd.topY + delta
+			st.driveCmd:ClearAllPoints()
+			st.driveCmd:SetPoint("TOPLEFT", pg, "TOPLEFT", PAD + 4, -st.driveCmd.topY)
+		end
+		if st.bellY and st.bellY > afterY then st.bellY = st.bellY + delta end
+		if pg.baseH then pg.baseH = pg.baseH + delta end
+	elseif pg == st.winChk then
+		st.checkY = (st.checkY or 0) + delta
+		st.winBase = (st.winBase or 0) + delta
+		if st.results then
+			st.results:ClearAllPoints()
+			st.results:SetPoint("TOPLEFT", pg, "TOPLEFT", PAD, -st.checkY)
+		end
+	end
+end
+
+local function setRowNote(ctl, noteKey, text)
+	local r = ctl and ctl.row
+	if not (r and r.group) then return false, nil end
+	if st[noteKey] == text then return false, r.below end
+	st[noteKey] = text
+	local before = N(r:GetHeight()) or 0
+	if text then
+		if not r.below and r._below then r.below, r._below = r._below, nil; r.below:Show() end
+		if r.below then
+			RowsMod.fitNoteUnderPara(r.below, text)
+			r.group:Layout()
+			r.group.nextY = r.group.nextY + ((N(r:GetHeight()) or before) - before)
+		else
+			RowsMod.noteUnder(ctl, 0, text)
+		end
+	elseif r.below then
+		r.below:Hide(); r._below, r.below = r.below, nil; r.group:Layout()
+		r.group.nextY = r.group.nextY + ((N(r:GetHeight()) or before) - before)
+	end
+	local delta = (N(r:GetHeight()) or before) - before
+	if delta ~= 0 then shiftBelow(r.group:GetParent(), r.group.topY or 0, delta) end
+	return true, text and r.below or nil
+end
+
+local function syncStarterNote()
+	local hl = type(W.HelperListInfo) == "function" and call(W.HelperListInfo) or nil
+	local listText
+	if type(hl) == "table" and hl.count then
+		local useChecked = type(hl.checked) == "number" and hl.checked > 0
+		local hhmm = type(date) == "function" and date("%H:%M", useChecked and hl.checked or hl.made) or "00:00"
+		listText = useChecked
+			and W.Lf("Wuber list: %d names from the Wuber Helper, checked %s. Type /reload to load a newer one.", hl.count, hhmm)
+			or W.Lf("Wuber list: %d names from the Wuber Helper, loaded %s. Type /reload to load a newer one.", hl.count, hhmm)
+	end
+	local outdated = type(W.HelperOutdated) == "function" and call(W.HelperOutdated) == true
+	local outdatedText = outdated and W.L["Your Wuber Helper is out of date: wuber.io/helper"] or nil
+	local onStarter = starterVisible()
+	local starterText = (listText and (onStarter and outdatedText) and (listText .. "\n" .. outdatedText))
+		or listText or (onStarter and outdatedText) or nil
+	local checkText = (not onStarter) and outdatedText or nil
+	st.notes = st.notes or {}
+	local changed1, starterBelow = setRowNote(st.controls and st.controls["starter"], "starterNoteText", starterText)
+	local changed2, checkBelow = setRowNote(st.controls and st.controls["check"], "checkNoteText", checkText)
+	st.notes.helperList = listText and starterBelow or nil
+	st.notes.helperOutdated = outdatedText and (onStarter and starterBelow or checkBelow) or nil
+	return changed1 or changed2
+end
+RowsMod.syncStarterNote = syncStarterNote
