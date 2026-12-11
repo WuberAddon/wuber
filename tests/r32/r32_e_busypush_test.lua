@@ -6,8 +6,10 @@ local test, eq, ok = T.test, T.eq, T.ok
 -- (the outbox's burst of 4 and its 12 waiting whisper-fallback messages): the rest are spread
 -- about a second apart, inside the allowance, and nothing is dropped.
 
+local ringsOff = dofile(T.dir .. "/lib/rings_off.lua")(T) -- pins the unbudgeted pace (Leylines: 30 whispers a minute)
+
 local function setup(n)
-	local w = T.newWorld()
+	local w = ringsOff(T.newWorld())
 	local d = T.driver(w, T.ANITA, { spot = "Ratchet" })
 	T.settle(w)
 	T.goOnline(d)

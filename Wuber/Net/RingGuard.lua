@@ -42,8 +42,11 @@
 --   route    K.ROUTE_PER_MIN 6     honest 3: a Q and a K to the guild and to the group, each at most once per
 --            NETK.GROUP_SOON_GAP 120 s
 --   ride     K.RIDE_PER_MIN 30     honest 15: R and its resends (NETK.RESEND_AFTER 8 s) and C, a driver's A, S stages, P
---   list     K.LIST_PER_MIN 6      honest 3 (a list asked for and retried 3 quick; the list module is not built yet, the
---            figure is the design's and has to be proven by it)
+--   list     K.LIST_PER_MIN 42     honest 21: one lighthouse's M to one rider (Net.RingList): a first answer of
+--            K.FIRST_MESSAGES 2 and the rest of a 39-driver list owed at 6 rows a message (5 more), a second answer a
+--            K.LIST_GAP 10 s later (2), and a push of a change at most once per NETK.BEACON_GAP 5 s (12) = 21. It is inside
+--            the whisper limit (48) and counted in it as well; the 6 of the first idea cut off an honest lighthouse for 300 s
+--            in the middle of one list sync
 -- The whisper limit is 48, not the 12 of the first idea: a driver who changes her price every 5 seconds sends a rider 12
 -- pushes and a few answers in a minute, which a limit of 12 would cut. The channel limit (40) follows for the same reason.
 -- A whole honest client can never send more than NETK.BURST + 60 * NETK.RATE = 64 messages a minute to anybody, so these
@@ -65,7 +68,7 @@ local Mod = W.Module("Net.RingGuard", { "Core.Base" })
 local K = {
 	WINDOW = 60,           -- the rolling window of every limit, seconds
 	WHISPER_PER_MIN = 48,  -- discovery whispers from one sender (honest 23)
-	LIST_PER_MIN = 6,      -- list messages (kind M) by whisper, counted in the whisper limit as well
+	LIST_PER_MIN = 42,     -- list messages (kind M) by whisper, counted in the whisper limit as well (honest 21)
 	CHANNEL_PER_MIN = 40,  -- channel messages from one sender, any kind (honest 20)
 	ROUTE_PER_MIN = 6,     -- guild, party and raid messages from one sender (honest 3)
 	RIDE_PER_MIN = 30,     -- ride messages from one sender (honest 15)

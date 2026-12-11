@@ -3,7 +3,7 @@
 --   DR.Tick.
 -- API: DR.NONPAY_REASON, DR.BlockEntry, DR.Blacklist, DR.Unblacklist, DR.BlockedList, DR.LeftEarlyList,
 --   DR.BlockLeftEarly, DR.DismissLeftEarly (a rider who left before the summon: the Block row), DR.NonPayer,
---   DR.Refuse, DR.BlockedAskToast, DR.Readiness, DR.Ready, DR.Tick
+--   DR.Refuse, DR.BlockedAskToast, DR.Readiness, DR.Ready, DR.FirstShiftTicks, DR.Tick
 -- Internals: (none)
 -- Uses: Drive.Service
 -- Later: Drive.Danger, Drive.Cut, Drive.Raincheck (DR.DangerTick, DR.CutTick, DR.RaincheckTick from DR.Tick),
@@ -358,6 +358,42 @@ function DR.Ready()
 		if line.ok == false then return false end
 	end
 	return true
+end
+
+-- (2.6.4) Five ticks for a driver whose lifetime paid rides are 0: Crew, Price and place,
+-- Open, First rider, First fare. Nil once a fare has been paid (or for raid/helper).
+function DR.FirstShiftTicks()
+	if not DR.on or DR.Role() ~= "driver" or DR.Mode() == "raid" or not DR.IsCaptain() then return nil end
+	local d = W.db and W.db.drive
+	local statsRides = type(d) == "table" and type(d.stats) == "table" and (tonumber(d.stats.rides) or 0) or 0
+	local logRides = type(d) == "table" and type(d.log) == "table" and type(d.log.rides) == "table" and #d.log.rides or 0
+	if statsRides > 0 or logRides > 0 then return nil end
+	local ch = DR.char()
+	local crewOk = not (DR.IsCaptain() ~= false and DR.CrewStops() == true)
+	local price = tonumber(ch and ch.price) or 0
+	local minPrice = W.MIN_PRICE or 5000
+	local dest = DR.Dest and DR.Dest() or ""
+	local pricePlaceOk = price >= minPrice and dest ~= "" and dest ~= "our spot"
+	local openOk = DR.IsOpen and DR.IsOpen() == true or false
+	local riderOk = false
+	if type(DR.customers) == "table" then
+		for _, c in pairs(DR.customers) do
+			if type(c) == "table" and c.state ~= "lead" then
+				riderOk = true
+				break
+			end
+		end
+	end
+	if not riderOk and type(d) == "table" and type(d.log) == "table" and type(d.log.wreq) == "table" and next(d.log.wreq) ~= nil then
+		riderOk = true
+	end
+	return {
+		{ id = "crew",       label = W.L["Crew"],            done = crewOk },
+		{ id = "pricePlace", label = W.L["Price and place"], done = pricePlaceOk },
+		{ id = "open",       label = W.L["Open"],            done = openOk },
+		{ id = "firstRider", label = W.L["First rider"],     done = riderOk },
+		{ id = "firstFare",  label = W.L["First fare"],      done = false },
+	}
 end
 
 ---------------------------------------------------------------------------

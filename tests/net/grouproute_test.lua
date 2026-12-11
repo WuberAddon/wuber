@@ -2,6 +2,7 @@
 -- Loaded by tests/run.lua with its helper table T. The route never counts a driver by itself: a K only names
 -- unconfirmed drivers, a driver answers a Q by whisper with its own D, and old Wuber ignores both over these chats.
 local T = ...
+local ringsOff = dofile(T.dir .. "/lib/rings_off.lua")(T) -- these pin the closed-window and order rules from before Leylines
 local test, eq, ok = T.test, T.eq, T.ok
 local ANITA, TESTCHAR, BOB, ANA, BEA, CAL = T.ANITA, T.TESTCHAR, T.BOB, T.ANA, T.BEA, T.CAL
 local ZED = "Zed Nobody"
@@ -385,7 +386,7 @@ test("net.grouproute: opening a shift in a guild brings the next guild ask forwa
 end)
 
 test("net.grouproute: guildmate rider on another layer learns of and lists driver within seconds of shift open", function()
-	local w = world()
+	local w = ringsOff(world())
 	local d = T.driver(w, BOB)
 	local r = T.rider(w, TESTCHAR)
 	w:splitChannel(d, "layer2")
@@ -403,7 +404,7 @@ test("net.grouproute: guildmate rider on another layer learns of and lists drive
 end)
 
 test("net.grouproute: guildmate rider with driver already in seenDrivers still prompts quick Q on shift open, and skips when listed or on cooldown", function()
-	local w = world()
+	local w = ringsOff(world())
 	local d = T.driver(w, BOB)
 	local r = T.rider(w, TESTCHAR)
 	w:splitChannel(d, "layer2")
@@ -457,7 +458,7 @@ test("net.grouproute: guildmate rider with driver already in seenDrivers still p
 end)
 
 test("net.grouproute: guildmate rider with favourite (not in seenDrivers) prompts quick Q on shift open", function()
-	local w = world()
+	local w = ringsOff(world())
 	local d = T.driver(w, BOB)
 	local r = T.rider(w, TESTCHAR)
 	w:splitChannel(d, "layer2")
@@ -488,7 +489,7 @@ test("net.grouproute: guildmate rider with favourite (not in seenDrivers) prompt
 end)
 
 test("net.grouproute: guildmate rider with contact-only driver prompts quick Q on shift open and respects cooldowns", function()
-	local w = world()
+	local w = ringsOff(world())
 	local d = T.driver(w, BOB)
 	local r = T.rider(w, TESTCHAR)
 	w:splitChannel(d, "layer2")

@@ -5,9 +5,7 @@
 -- API: W.ADDON, Wuber, W.VERSION, W.PREFIX, W.CHANNEL, W.PROTO, W.CREATOR, W.IsCreator, W.IsVig, W.VigGold,
 --   W.CheckVigCode, W.UnlockVig, W.VigFlag, W.VigHeard, W.MIN_PRICE,
 --   W.SCROLL_HOP_ON, W.FOUNDER_RULESET, W.RulesetOf, W.Ruleset, W.SetRuleset, W.RulesetChosen, W.OnFounderRuleset, W.SEEDS, W.SEED_FOUNDERS, W.SeedList,
---   W.IsSeed, W.PIONEERS, W.PioneerKind, W.IsPioneer, W.PioneerNames, W.Plain, W.Str, W.Num, W.DEFAULTS,
---   W.SCROLL_HOP_ON, W.FOUNDER_RULESET, W.RulesetOf, W.Ruleset, W.OnFounderRuleset, W.SEEDS, W.SEED_FOUNDERS, W.SeedList,
---   W.IsSeed, W.PIONEERS, W.PIONEER_PLACES, W.PIONEER_LEFT, W.PioneerKind, W.IsPioneer, W.PioneerNames, W.Plain, W.Str, W.Num, W.DEFAULTS,
+--   W.IsSeed, W.PIONEERS, W.PIONEER_NO, W.PIONEER_PLACES, W.PIONEER_LEFT, W.PioneerKind, W.PioneerNo, W.IsPioneer, W.PioneerNames, W.Plain, W.Str, W.Num, W.DEFAULTS,
 --   W.CHAR_DEFAULTS, W.InitDB, W.Char, W.Advanced, W.SetAdvanced
 -- Internals: (none)
 -- Uses: (none)
@@ -129,7 +127,8 @@ end
 W.MIN_PRICE = 5000      -- 50s: the lowest fare on the network (drivers' time is worth it).
                         -- Riders never see a driver beaconing less; drivers can't set less.
 W.SCROLL_HOP_ON = false -- 2.6.1: Scroll of Liminal Passage hop route switch (anti-abuse protection is on by default)
-W.RINGS_ON = false      -- 2.6.4: first-hand rings (Net.Rings and the Ring* files); a developer switch, no setting, no command, no saved value
+W.RINGS_ON = true       -- 2.6.4: first-hand rings (Net.Rings and the Ring* files); a developer switch, no setting, no command, no saved value
+W.RINGS_LISTS_ON = true  -- 2.6.4: the list message M and the new Q fields (Net.RingList); needs W.RINGS_ON, same kind of switch
 
 ---------------------------------------------------------------------------
 -- Rulesets and seed drivers
@@ -399,22 +398,26 @@ end
 -- (W.Ruleset() nil) does the player's own character count on any list. Empty lists:
 -- nothing shows anywhere. The founders' look (W.IsCreator) is separate and wins where both apply.
 W.PIONEERS = { riders = {}, drivers = {} }
+W.PIONEER_NO = {}
+
 W.PIONEER_PLACES = 100
 W.PIONEER_LEFT = 100
 
 local function pioneerCache()
 	local P = W.PIONEERS
 	if type(P) ~= "table" then return nil end
+	local N = W.PIONEER_NO
 	local rs = W.Ruleset()
 	local dList = type(P.drivers) == "table" and P.drivers or nil
 	local rList = type(P.riders) == "table" and P.riders or nil
 	local dRs = rs and dList and dList[rs] or nil
 	local rRs = rs and rList and rList[rs] or nil
+	local nRs = rs and type(N) == "table" and N[rs] or nil
 	local c = pCache
-	if c and c.p == P and c.rs == rs and c.dList == dList and c.rList == rList and c.dRs == dRs and c.rRs == rRs then
+	if c and c.p == P and c.n == N and c.rs == rs and c.dList == dList and c.rList == rList and c.dRs == dRs and c.rRs == rRs and c.nRs == nRs then
 		return c
 	end
-	local drivers, riders, empty = {}, {}, true
+	local drivers, riders, nos, empty = {}, {}, {}, true
 	for i = 1, 2 do
 		local list, set = i == 1 and dList or rList, i == 1 and drivers or riders
 		if list then
@@ -438,9 +441,39 @@ local function pioneerCache()
 			end
 		end
 	end
-	c = { p = P, rs = rs, dList = dList, rList = rList, dRs = dRs, rRs = rRs, drivers = drivers, riders = riders, empty = empty }
+	if type(N) == "table" then
+		local function addNo(tbl)
+			if type(tbl) ~= "table" then return end
+			for name, num in pairs(tbl) do
+				if type(num) == "number" and num > 0 and num == math.floor(num) then
+					local k = W.Key and W.Key(name)
+					if k then nos[k] = num end
+				end
+			end
+		end
+		if rs ~= nil then
+			addNo(N[rs])
+		else
+			for _, tbl in pairs(N) do addNo(tbl) end
+		end
+	end
+	c = { p = P, n = N, rs = rs, dList = dList, rList = rList, dRs = dRs, rRs = rRs, nRs = nRs, drivers = drivers, riders = riders, nos = nos, empty = empty }
 	pCache = c
 	return c
+end
+
+-- Claim number for a listed Pioneer Driver from W.PIONEER_NO, or nil when none.
+function W.PioneerNo(nameOrKey)
+	local c = pioneerCache()
+	if not c or c.empty then return nil end
+	local k = W.Key and W.Key(nameOrKey)
+	if not k then return nil end
+	if c.rs == nil then
+		local me = W.myKey or (W.UnitName and W.Key(W.UnitName("player")))
+		if k ~= me then return nil end
+	end
+	if not c.drivers[k] then return nil end
+	return c.nos[k]
 end
 
 -- "driver", "rider" or nil (driver wins when a name is on both lists).
