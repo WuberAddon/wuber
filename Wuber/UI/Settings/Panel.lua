@@ -576,7 +576,7 @@ function UI.LayoutSettings()
 			st.creditsHead:SetWidth(INNER)
 			st.creditsCount = T.Text(st.winFoot, "caption", "teal", "CENTER", "bold")
 			st.creditsCount:SetWidth(INNER)
-			st.creditsBox = T.Scroll(st.winFoot, { colour = "panel", size = 14 })
+			st.creditsBox = T.Scroll(st.winFoot, { colour = "panel", size = 14, lift = 8 })
 			st.creditsBox:SetWidth(INNER)
 			st.credits = T.Text(st.creditsBox.content, "caption", "muted", "CENTER", "regular")
 			st.credits:SetWidth(INNER - 8)
@@ -1143,6 +1143,8 @@ function Mod.settingsBar(on)
 	local rs = st.find and st.find.results
 	local rf = rs and rs.edgeFade
 	if rf and rf.holder then rf.holder:SetShown(on and true or false) end
+	local cf = st.creditsBox and st.creditsBox.edgeFade
+	if cf and cf.holder then cf.holder:SetShown(on and true or false) end
 end
 
 function UI.OpenHelp(from, where)

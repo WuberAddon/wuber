@@ -2547,7 +2547,15 @@ do
 			if shotStub(w, "PIONEERS", { drivers = { [rs] = drivers }, riders = { [rs] = { "Rider001", "Rider002" } } }) == false then
 				return "no shot stub (L.PhotoKit)"
 			end
-			w.UI.OpenSettings()
+			w.UI.OpenSettings("window")
+			local st = w.UI.settings
+			if st and st.content and st.clip and st.scrollMax then
+				local target = st.scrollMax - 10
+				st.scroll = math.max(st.scrollMin or 0, math.min(st.scrollMax, target))
+				st.scrollTarget = st.scroll
+				st.content:ClearAllPoints()
+				st.content:SetPoint("TOPLEFT", st.clip, "TOPLEFT", 0, st.scroll)
+			end
 			return true
 		end })
 
@@ -2561,7 +2569,15 @@ do
 			if shotStub(w, "PIONEERS", { drivers = { [rs] = { "Driver001" } }, riders = {} }) == false then
 				return "no shot stub (L.PhotoKit)"
 			end
-			w.UI.OpenSettings()
+			w.UI.OpenSettings("window")
+			local st = w.UI.settings
+			if st and st.content and st.clip and st.scrollMax then
+				local target = st.scrollMax - 10
+				st.scroll = math.max(st.scrollMin or 0, math.min(st.scrollMax, target))
+				st.scrollTarget = st.scroll
+				st.content:ClearAllPoints()
+				st.content:SetPoint("TOPLEFT", st.clip, "TOPLEFT", 0, st.scroll)
+			end
 			return true
 		end })
 end

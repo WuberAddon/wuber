@@ -95,12 +95,12 @@ test("pioneer credits: 100 names fit at all three sizes in English in a scrollin
 	-- Open Settings at all three sizes (small, medium, large)
 	for _, scale in ipairs({ 0.85, 1.0, 1.15 }) do
 		W.db.winScale = scale
-		W.UI.OpenSettings()
+		W.UI.OpenSettings("window")
 		local st = W.UI.settings
-		ok(st.creditsHead and st.creditsHead:IsShown(), "credits heading shown at scale " .. scale)
-		ok(st.creditsCount and st.creditsCount:IsShown(), "credits count shown at scale " .. scale)
+		ok(st.creditsHead and st.creditsHead:IsVisible(), "credits heading visible at scale " .. scale)
+		ok(st.creditsCount and st.creditsCount:IsVisible(), "credits count visible at scale " .. scale)
 		ok((st.creditsCount:GetText() or ""):find("100 Pioneer Drivers", 1, true), "count says 100 Pioneer Drivers at scale " .. scale)
-		ok(st.creditsBox and st.creditsBox:IsShown(), "scrolling box shown at scale " .. scale)
+		ok(st.creditsBox and st.creditsBox:IsVisible(), "scrolling box visible at scale " .. scale)
 		ok(st.creditsBox:GetHeight() <= 100, "scrolling box height bounded at scale " .. scale)
 		ok((st.creditsBox.max or 0) > 0, "scrolling box scrolls for 100 names at scale " .. scale)
 		local txt = st.credits and st.credits:GetText() or ""
@@ -111,9 +111,9 @@ test("pioneer credits: 100 names fit at all three sizes in English in a scrollin
 	-- Unknown realm type: credits stay hidden
 	r.realm = "Somewhere Odd"
 	eq(W.Ruleset(), nil, "unknown realm type")
-	W.UI.OpenSettings()
+	W.UI.OpenSettings("window")
 	local st = W.UI.settings
-	ok(not (st.creditsBox and st.creditsBox:IsShown()), "unknown realm type: credits box hidden")
+	ok(not (st.creditsBox and st.creditsBox:IsVisible()), "unknown realm type: credits box hidden")
 
 	W.PIONEERS = shippedP
 	T.clean(w)
