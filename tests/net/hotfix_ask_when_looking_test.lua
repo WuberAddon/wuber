@@ -411,3 +411,53 @@ test("hotfix 03 (10): opening round orders same tier by e.seen descending; ordin
 	eq(r.W.Key(ordFirst), r.W.Key(names[1]), "ordinary round keeps qAt order, not e.seen descending")
 	T.clean(w)
 end)
+
+-- 11. Opening window within 10 s of login (before round.loginDone) still runs the opening burst.
+test("hotfix 03 (11): opening window within 10s of login still runs 40-driver opening burst", function()
+	local w = T.newWorld()
+	local r = T.rider(w, TESTCHAR)
+	local names = addOnlineDrivers(w, r, 20, "EarlyDrv")
+	w:advance(2) -- within 10 s of login, before round.loginDone
+	r.W.UI.Toggle(true)
+	w:advance(25)
+	local asked = {}
+	for _, m in ipairs(whisperedQs(w, TESTCHAR)) do
+		asked[r.W.Key(m.target)] = true
+	end
+	for _, name in ipairs(names) do
+		ok(asked[r.W.Key(name)], name .. " got Q when window opened within 10s of login")
+	end
+
+	-- Re-opening within 120 s after that does not re-trigger the opening burst (at most 8)
+	r.W.UI.Toggle(false)
+	w:advance(20)
+	local before2 = #whisperedQs(w, TESTCHAR)
+	r.W.UI.Toggle(true)
+	w:advance(15)
+	local got2 = #whisperedQs(w, TESTCHAR) - before2
+	ok(got2 <= 8, "re-open within 120 s after early-open burst asks at most 8 (got " .. got2 .. ")")
+	T.clean(w)
+end)
+
+-- 12. Unhiding a whisper+channel driver between 150 s and 660 s restores her; after 660 s drops her.
+test("hotfix 03 (12): unhiding whisper+channel driver between 150s and 660s restores her; after 660s drops her", function()
+	local w = T.newWorld()
+	local r = T.rider(w, TESTCHAR)
+	local aKey = r.W.Key(ANITA)
+	T.settle(w)
+	w:inject(ANITA, makeD("Ratchet"), "WHISPER", r)
+	w:advance(10)
+	w:inject(ANITA, makeD("Ratchet"), "CHANNEL", r)
+	r.W.HideDriver(ANITA, true)
+	eq(r.W.drivers[aKey], nil, "hidden driver removed from W.drivers")
+	w:advance(300) -- 310 s from whisper (< 660 s), 300 s from channel (> 150 s)
+	r.W.HideDriver(ANITA, false)
+	ok(r.W.drivers[aKey] ~= nil, "whisper+channel driver restored on unhide between 150s and 660s")
+
+	-- Hide again and advance past 660 s from whisper -> unhide does not restore expired driver
+	r.W.HideDriver(ANITA, true)
+	w:advance(360) -- 670 s from whisper (> 660 s), 660 s from channel (> 150 s)
+	r.W.HideDriver(ANITA, false)
+	eq(r.W.drivers[aKey], nil, "whisper+channel driver not restored after 660s from whisper")
+	T.clean(w)
+end)
