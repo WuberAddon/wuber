@@ -6,6 +6,7 @@ WuberLabBarSteps = {
 		{ k = "t", t = "Start WoW from fully closed, run Auto check on the Lab bar first, then run the steps below." },
 		{ k = "h", t = "Lab tools for this test" },
 		-- [00b]
+		{ k = "s", n = 20, t = "Lab tool: Pretend confirmed summons. Type /lab pioneer 417 to see the Pioneer lines later in this list; /lab pioneer stop ends it. This window only; nothing is saved." },
 		{ k = "h", t = "Your first shift" },
 		-- [02a]
 		{ k = "s", n = 21, t = "On a Warlock that was never paid as a driver: the Drive tab shows Your first shift with five ticks. Open with your crew: the first three are ticked." },
