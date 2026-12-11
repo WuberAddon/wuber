@@ -1362,7 +1362,7 @@ local function drawFirstShift(card, ticks, hasBad, ly)
 		card.shiftHead:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -(ly + 4))
 		card.shiftHead:SetPoint("RIGHT", card, "RIGHT", -14, 0)
 		T.Fit(card.shiftHead)
-		card.shiftHead:Show()
+		setShown(card.shiftHead, true)
 		local headH = math.max(14, math.ceil(N(T.Try(card.shiftHead, "GetStringHeight")) or 14))
 		ly = ly + 4 + headH + 4
 	elseif card.shiftHead then
@@ -1391,7 +1391,7 @@ local function drawFirstShift(card, ticks, hasBad, ly)
 		row:SetHeight(rowH)
 		row:ClearAllPoints()
 		row:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -ly)
-		row:Show()
+		setShown(row, true)
 		ly = ly + rowH + 2
 	end
 	for i = #ticks + 1, #card.shiftRows do card.shiftRows[i]:Hide() end
@@ -1440,7 +1440,7 @@ local function drawFirstShiftCard(v, y, ticks)
 	card:SetHeight(ly + 8)
 	card:ClearAllPoints()
 	card:SetPoint("TOPLEFT", v.scroll.content, "TOPLEFT", PAD, -y)
-	card:Show()
+	setShown(card, true)
 	return y + ly + 8 + 12
 end
 
