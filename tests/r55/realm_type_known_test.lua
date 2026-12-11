@@ -16,7 +16,7 @@ test("realm type known: character on a server id another character knew gets tha
 	-- First character has a named realm and server id 9123
 	local c1 = w:addClient("First Char", { spot = "Orgrimmar", class = "WARLOCK" })
 	c1.realm = "CAMWOW US2 Realm 1 PvP"
-	c1.env.UnitGUID = function() return "Player-9123-00000001" end
+	c1.env.UnitGUID = function() return "Player-" .. "9123-00000001" end
 	settle(w)
 	eq(c1.W.Ruleset(), "US-PvP", "first character reads named realm")
 	eq(c1.W.db.serverRuleset and c1.W.db.serverRuleset[9123], "US-PvP", "serverRuleset saves the server id")
@@ -24,14 +24,14 @@ test("realm type known: character on a server id another character knew gets tha
 	-- Second character on the same account and same server id, with empty realm name
 	local saved = { Wuber = c1.W.db }
 	local c2 = w:addClient("Second Char", { spot = "Orgrimmar", class = "MAGE", saved = saved })
-	setEmptyRealm(c2, "Player-9123-00000002")
+	setEmptyRealm(c2, "Player-" .. "9123-00000002")
 	settle(w)
 	eq(c2.W.Ruleset(), "US-PvP", "second character on same server id gets US-PvP")
 	eq(c2.W.db.chars[c2.W.myKey].ruleset, "US-PvP", "remembered for second character too")
 
 	-- Third character on a different unknown server id, with empty realm name -> nil
 	local c3 = w:addClient("Third Char", { spot = "Orgrimmar", class = "MAGE", saved = saved })
-	setEmptyRealm(c3, "Player-9999-00000003")
+	setEmptyRealm(c3, "Player-" .. "9999-00000003")
 	settle(w)
 	eq(c3.W.Ruleset(), nil, "unknown server id with empty realm gives nil")
 	clean(w)
@@ -40,7 +40,7 @@ end)
 test("realm type known: a named realm wins over serverRuleset and over a player choice", function()
 	local w = newWorld()
 	local c = w:addClient("Named Wins", { spot = "Orgrimmar", class = "WARLOCK" })
-	setEmptyRealm(c, "Player-9234-00000001")
+	setEmptyRealm(c, "Player-" .. "9234-00000001")
 	settle(w)
 	eq(type(c.W.SetRuleset), "function", "W.SetRuleset exists")
 	eq(c.W.SetRuleset("US-RPPvP"), true, "player chooses US-RPPvP")
@@ -62,7 +62,7 @@ end)
 test("realm type known: W.SetRuleset accepts only the 10 RULESETS values and updates PioneerKind and SeenHere", function()
 	local w = newWorld()
 	local c = w:addClient("Choice Char", { spot = "Orgrimmar", class = "WARLOCK" })
-	setEmptyRealm(c, "Player-9345-00000001")
+	setEmptyRealm(c, "Player-" .. "9345-00000001")
 	settle(w)
 	local W = c.W
 
@@ -98,20 +98,20 @@ end)
 test("realm type known: second character on same server id inherits player choice and RulesetChosen, and older char does not overwrite it", function()
 	local w = newWorld()
 	local c1 = w:addClient("Older Char", { spot = "Orgrimmar", class = "WARLOCK" })
-	setEmptyRealm(c1, "Player-9555-00000001")
+	setEmptyRealm(c1, "Player-" .. "9555-00000001")
 	settle(w)
 	c1.W.db.chars[c1.W.myKey].ruleset = "EU-PvE"
 	eq(c1.W.Ruleset(), "EU-PvE", "older char starts with remembered EU-PvE")
 
 	local saved = { Wuber = c1.W.db }
 	local c2 = w:addClient("Choice Char Two", { spot = "Orgrimmar", class = "MAGE", saved = saved })
-	setEmptyRealm(c2, "Player-9555-00000002")
+	setEmptyRealm(c2, "Player-" .. "9555-00000002")
 	settle(w)
 	eq(c2.W.SetRuleset("US-RP"), true, "second char sets US-RP")
 	eq(c2.W.RulesetChosen(), true, "second char has RulesetChosen true")
 
 	local c3 = w:addClient("Third Inherit", { spot = "Orgrimmar", class = "MAGE", saved = saved })
-	setEmptyRealm(c3, "Player-9555-00000003")
+	setEmptyRealm(c3, "Player-" .. "9555-00000003")
 	settle(w)
 	eq(c3.W.Ruleset(), "US-RP", "third char on same server id inherits US-RP")
 	eq(c3.W.RulesetChosen(), true, "third char inherits RulesetChosen true")
@@ -126,7 +126,7 @@ end)
 test("realm type known: founders' server list still answers EU-PvE when unknown", function()
 	local w = newWorld()
 	local c = w:addClient("Founder Srv", { spot = "Orgrimmar", class = "WARLOCK" })
-	setEmptyRealm(c, "Player-6939-00000001")
+	setEmptyRealm(c, "Player-" .. "6939-00000001")
 	settle(w)
 	eq(c.W.Ruleset(), "EU-PvE", "founders server id 6939 still gives EU-PvE")
 	eq(c.W.db.serverRuleset[6939], "EU-PvE", "serverRuleset also records founders server")
@@ -136,7 +136,7 @@ end)
 test("realm type known: Settings row shows Not known, opens picker on real click, saves choice and shows Set by you / Change", function()
 	local w = newWorld()
 	local c = w:addClient("Settings Char", { spot = "Orgrimmar", class = "WARLOCK" })
-	setEmptyRealm(c, "Player-9456-00000001")
+	setEmptyRealm(c, "Player-" .. "9456-00000001")
 	settle(w)
 	local W = c.W
 

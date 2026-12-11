@@ -187,6 +187,7 @@ local function loadCoverage()
 		["Theme"] = { "theme" },
 		["Wide pages"] = { "foldWide", "foldReset" },
 		["Check my game"] = { "check" },
+		["Realm type"] = { "realmTypeBtn" },
 	}
 	for label, keys in pairs(LABEL_TO_KEYS) do
 		local allCovered = true
@@ -229,6 +230,7 @@ local function loadCoverage()
 		"(no label) Rows.lua <EditBox> @Rows.lua",
 		"Test <Button> @Rows.lua",
 		"Forget <Button> @Rows.lua",
+		"Choose <Button> @Rows.lua",
 		"No note <Frame> @Rows.lua",
 		"Classic <Button> @Rows.lua",
 		"Daylight <Button> @Rows.lua",

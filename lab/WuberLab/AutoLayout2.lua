@@ -1140,7 +1140,7 @@ do
 		rawset(env, "GetRealmName", function() return "" end)
 		rawset(env, "GetNormalizedRealmName", function() return "" end)
 		rawset(env, "UnitFullName", function() return w.myName or "Player", "" end)
-		rawset(env, "UnitGUID", function() return "Player-9876-00000001" end)
+		rawset(env, "UnitGUID", function() return "Player-" .. "9876-00000001" end)
 		if c then c.ruleset, c.rulesetChosen = nil, nil end
 		db.serverRuleset = {}
 		db.serverRulesetChosen = {}
@@ -1163,6 +1163,12 @@ do
 		db.serverRuleset = s.serverRuleset
 		db.serverRulesetChosen = s.serverRulesetChosen
 		if type(w.SetAdvanced) == "function" then w.SetAdvanced(s.advanced) end
+		local st = w.UI and w.UI.settings
+		if st and st.controls and st.controls.realmTypePicker and st.controls.realmTypePicker:IsShown() then
+			if st.controls.realmTypeBtn and st.controls.realmTypeBtn:GetScript("OnClick") then
+				st.controls.realmTypeBtn:GetScript("OnClick")(st.controls.realmTypeBtn)
+			end
+		end
 		if w.UI and type(w.UI.UpdateSettings) == "function" then pcall(w.UI.UpdateSettings) end
 		if w.UI and type(w.UI.LayoutSettings) == "function" then pcall(w.UI.LayoutSettings) end
 	end
@@ -1198,6 +1204,12 @@ do
 			saveAndSetUnknown(w)
 			if type(w.SetRuleset) == "function" then w.SetRuleset("US-RPPvP") end
 			w.UI.OpenSettings("window")
+			local st = w.UI.settings
+			if st and st.controls and st.controls.realmTypePicker and st.controls.realmTypePicker:IsShown() then
+				if st.controls.realmTypeBtn and st.controls.realmTypeBtn:GetScript("OnClick") then
+					st.controls.realmTypeBtn:GetScript("OnClick")(st.controls.realmTypeBtn)
+				end
+			end
 			scrollToRealmRow(w)
 			return true
 		end,

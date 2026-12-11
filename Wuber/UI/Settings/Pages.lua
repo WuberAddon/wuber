@@ -116,8 +116,8 @@ function Mod.realmTypeRow(parent, y)
 		if r.group then r.group:Layout() end
 		if type(UI.LayoutSettings) == "function" then UI.LayoutSettings() end
 	end
-	r, y = RowsMod.row(parent, y, W.L["Realm type"], realmTypeDesc(),
-		W.L["The game no longer names your realm. Choose the realm type your character plays on, so Wuber shows drivers and Pioneer Drivers from your own world."],
+	local realmTip = W.L["The game no longer names your realm. Choose the realm type your character plays on, so Wuber shows drivers and Pioneer Drivers from your own world."]
+	r, y = RowsMod.row(parent, y, W.L["Realm type"], realmTypeDesc(), realmTip,
 		nil, nil, { right = "button", value = W.L["Choose"], onClick = function() setOpen(not open) end })
 	st.realmTypeRow = r
 	st.controls.realmTypeBtn = r.button

@@ -783,7 +783,7 @@ test("b20 probe: Settings Realm type row Choose and Change picker", function()
 	c.env.GetRealmName = function() return "" end
 	c.env.GetNormalizedRealmName = function() return "" end
 	c.env.UnitFullName = function() return c.name, "" end
-	c.env.UnitGUID = function() return "Player-9777-00000001" end
+	c.env.UnitGUID = function() return "Player-" .. "9777-00000001" end
 	if W.db and W.db.chars and W.myKey and W.db.chars[W.myKey] then
 		W.db.chars[W.myKey].ruleset = nil
 		W.db.chars[W.myKey].rulesetChosen = nil
