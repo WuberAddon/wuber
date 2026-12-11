@@ -74,6 +74,7 @@ local K = {
 	REHOME_DROP = true,            -- a home the second opinion caught: the rows only she vouches for go at once (not TOLD_KEEP later)
 	SELF_AUDIT = true,             -- no second opinion to be had: some of the home's rows are checked by my own plain question (Net.RingTrust.selfAudit)
 	SELF_CHECKS = 4,               -- ... at most this many, names this client has not seen first, once a session per driver
+	SELF_FRESH = 60,               -- ... only rows she gave as heard this recently (an honest home's older rows may be drivers who just left)
 	TOLD_KEEP = 150,               -- rows told by a home or second driver who is gone live this long
 	TOLD_TTL = 86400,              -- what the time-to-live hook answers for a told row (this module decides, not the clock)
 	TOLD_MAX = 60,                 -- told rows held at most
@@ -853,7 +854,9 @@ local function secondOpinion(h, t)
 		-- names never seen by this client first (an invented one is among them); names seen lately only when those are too few
 		local mine, seen, known = {}, base().seenList(), {}
 		for rk, meta in pairs(L.told) do
-			if meta.vouchers[h.key] and meta.firsts and meta.firsts[h.key] then
+			local d = W.drivers[rk]
+			local fresh = d and d.told and d.heard and t - d.heard <= K.SELF_FRESH
+			if fresh and meta.vouchers[h.key] and meta.firsts and meta.firsts[h.key] then
 				if type(seen[rk]) == "table" then known[#known + 1] = rk else mine[#mine + 1] = rk end
 			end
 		end

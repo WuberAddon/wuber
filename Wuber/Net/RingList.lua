@@ -751,7 +751,9 @@ local function secondOpinion(addr, key, q, t)
 	S.second[key], S.gap[key] = t, t
 	local mine = heldRows(q.place, key, K.PROV_TO_RIDERS)
 	local have = {}
-	for _, r in ipairs(mine) do have[rowCode(r)] = true end
+	-- (what I know counts my pulled rows too: only what I send leaves them out, or an honest home's drivers that I hold
+	-- only as pulled rows would be reported unknown and get her caught)
+	for _, r in ipairs(heldRows(q.place, key, true)) do have[rowCode(r)] = true end
 	local unknown = {}
 	for _, c in ipairs(q.list) do
 		if not have[c] then unknown[#unknown + 1] = c end
