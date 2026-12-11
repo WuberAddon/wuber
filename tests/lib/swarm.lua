@@ -371,6 +371,17 @@ local function countSent(A, client, e)
 	if chat == "W" then rollBump(A, r, "sw") end
 	if chat == "W" and Swarm.DISCOVERY_KINDS[kind] then bump(A, r, "sd") rollBump(A, r, "sd") end
 	if chat == "W" and kind == "M" then rollBump(A, r, "sm") end
+	if chat == "W" then -- per kind (and for Q and M what is asked / what list), for the per-kind driver table
+		local sub = ""
+		if kind == "Q" or kind == "M" then
+			local i, want = 0, kind == "Q" and 7 or 4
+			for part in (e.text .. "~"):gmatch("([^~]*)~") do
+				i = i + 1
+				if i == want then sub = part break end
+			end
+		end
+		bump(A, r, "k:" .. kind .. sub)
+	end
 	if e.dropped then
 		st.dropped = st.dropped + 1
 		return nil
@@ -383,6 +394,7 @@ local function watchClient(A, c)
 	if c.swarmWatched then return end
 	c.swarmWatched = true
 	recOf(A, c)
+	A.byName[c.player.name] = c
 	local realFire, realChat = c.fire, c.chatEvent
 	c.fire = function(self, event, ...)
 		if event == "CHAT_MSG_ADDON" then
@@ -390,6 +402,19 @@ local function watchClient(A, c)
 			if prefix == "WUBER" and type(text) == "string" then
 				local kind, chat = kindOf(text), CHATK[chatType] or "O"
 				local r = self.swarmRec
+				if chat == "W" then -- what each role gets, by kind and by the sender's role (for the per-kind driver table)
+					local sender = select(4, ...)
+					local from = type(sender) == "string" and A.byName[(sender:match("^([^%-]+)") or sender)]
+					local sub = ""
+					if kind == "Q" or kind == "M" then
+						local i, want = 0, kind == "Q" and 7 or 4
+						for part in (text .. "~"):gmatch("([^~]*)~") do
+							i = i + 1
+							if i == want then sub = part break end
+						end
+					end
+					bump(A, r, "rk:" .. kind .. sub .. "<" .. (from and from.swarmRole or "?"))
+				end
 				bump(A, r, "r" .. chat:lower())
 				r.tot["r:" .. kind .. ":" .. chat] = (r.tot["r:" .. kind .. ":" .. chat] or 0) + 1
 				if chat == "W" then rollBump(A, r, "rw") end
@@ -413,7 +438,7 @@ end
 
 function Swarm.account(w, o)
 	o = o or {}
-	local A = { w = w, t0 = o.t0 or w.time, keepLog = o.keepLog and true or false, recs = {}, kinds = {}, bounced = 0 }
+	local A = { w = w, t0 = o.t0 or w.time, keepLog = o.keepLog and true or false, recs = {}, kinds = {}, bounced = 0, byName = {} }
 	w.swarmAccount = A
 	local realSend = w.sendAddon
 	local cur, last
@@ -1031,8 +1056,50 @@ function Swarm.scenario(opts)
 		end
 	end
 
+	-- every 5 s: which liar each looking rider holds (her home, or the first teller of a told row), as episodes from the first
+	-- sample that holds her to the first that does not (censored: the rider stopped looking or left)
+	local function liarWatch()
+		local t, eps = w.time, scn.liarEps
+		local open = scn.liarOpen
+		local seen = {}
+		for r in pairs(scn.lookers) do
+			local RR = r.alive and r.W.Mod and r.W.Mod("Net.RingRider")
+			if RR then
+				local holds = {}
+				local h = type(RR.home) == "function" and RR.home()
+				if h and scn.liarKeys[h] then holds[h] = true end
+				if type(RR.told) == "function" then
+					for _, row in ipairs(RR.told()) do
+						local by = row.toldBy
+						if by and scn.liarKeys[by] then holds[by] = true end
+					end
+				end
+				for k in pairs(holds) do
+					local id = r.player.name .. "|" .. k
+					seen[id] = true
+					if not open[id] then
+						local ep = { start = t, rider = r }
+						open[id] = ep
+						eps[#eps + 1] = ep
+					end
+				end
+			end
+		end
+		for id, ep in pairs(open) do
+			if not seen[id] then
+				ep.closed = t
+				ep.censored = not (ep.rider.alive and scn.lookers[ep.rider]) or nil
+				open[id] = nil
+			end
+		end
+	end
+
 	local function tick()
 		if p.rings and p.rings ~= "off" and floor(w.time - t0) % 5 == 0 then watchRings() end
+		if p.liarShare > 0 and floor(w.time - t0) % 5 == 0 and w.time >= t0 + p.warm * 60 then
+			scn.liarEps, scn.liarOpen = scn.liarEps or {}, scn.liarOpen or {}
+			liarWatch()
+		end
 		if floor(w.time - t0) % 5 == 0 and w.time >= t0 + p.warm * 60 then
 			for _, d in ipairs(scn.open) do
 				if d.alive and d.W.QueueLength then
@@ -1131,6 +1198,8 @@ local function stats(vals)
 	return { n = n, mean = sum / n, p50 = vals[math.ceil(0.5 * n)], busy = vals[math.ceil(0.95 * n)], worst = vals[n] }
 end
 
+local function w_endAt(scn) return scn.A.endAt or scn.w.time end
+
 function Swarm.metrics(scn)
 	local p, A = scn.p, scn.A
 	local M = { players = p.players, minutes = p.minutes, warm = p.warm, seed = p.seed, noChannel = p.noChannel, mode = p.mode,
@@ -1192,6 +1261,7 @@ function Swarm.metrics(scn)
 		series[role] = { sd = {}, rd = {}, sw = {}, rw = {}, fsd = {}, frd = {}, sm = {} }
 	end
 	local atLimit, driverMinutes = 0, 0
+	local driverKinds = {} -- whispers drivers sent, by kind (Q and M with what they ask / what list they are), over driver-minutes
 	local throttled, bounced, dropped = 0, 0, 0
 	local lastMinute = p.minutes - 1
 	for _, r in ipairs(A.recs) do
@@ -1211,6 +1281,10 @@ function Swarm.metrics(scn)
 			s.fsd[#s.fsd + 1] = b.sd or 0
 			s.frd[#s.frd + 1] = b.rd or 0
 			if role == "driver" then
+				for key, v in pairs(b) do
+					if key:sub(1, 2) == "k:" then driverKinds[key:sub(3)] = (driverKinds[key:sub(3)] or 0) + v
+					elseif key:sub(1, 3) == "rk:" then driverKinds[key] = (driverKinds[key] or 0) + v end
+				end
 				driverMinutes = driverMinutes + 1
 				if rsd >= 30 then atLimit = atLimit + 1 end
 			end
@@ -1228,6 +1302,26 @@ function Swarm.metrics(scn)
 			sentFixed = stats(s.fsd), recvFixed = stats(s.frd) }
 	end
 	M.driverAtLimit = driverMinutes > 0 and atLimit / driverMinutes or 0
+	M.driverKinds = {}
+	for k, v in pairs(driverKinds) do M.driverKinds[k] = driverMinutes > 0 and v / driverMinutes or 0 end
+	do -- riders holding a liar (as their home, or rows she told them): how soon each such hold ends
+		local endAt, eligible, dropped120, durs = w_endAt(scn), 0, 0, {}
+		for _, ep in ipairs(scn.liarEps or {}) do
+			local stop = ep.closed or endAt
+			local dur = stop - ep.start
+			if ep.closed and not ep.censored then
+				eligible = eligible + 1
+				durs[#durs + 1] = dur
+				if dur <= 120 then dropped120 = dropped120 + 1 end
+			elseif dur >= 120 then
+				eligible = eligible + 1 -- held 120 s or more (still held at the end, or the rider left after that)
+				durs[#durs + 1] = dur
+			end
+		end
+		table.sort(durs)
+		M.liarHolds = { episodes = eligible, dropped120 = dropped120, share = eligible > 0 and dropped120 / eligible or nil,
+			median = #durs > 0 and durs[math.ceil(#durs / 2)] or nil }
+	end
 	local function droppedOf(c)
 		local W = c.W
 		return (W and W.net and W.net.dropped or 0) - (c.swarmDroppedBase or 0)

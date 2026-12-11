@@ -75,6 +75,14 @@ do
 			o.set = o.set or {}
 			if v == "true" then v = true elseif v == "false" then v = false elseif tonumber(v) then v = tonumber(v) end
 			o.set[k] = v
+		elseif a == "--tune" then
+			-- --tune Net.RingList.SUB_KEEP=200 (repeatable): one number of a module's K table, set in every client of this
+			-- folder (not the old-version clients) right after it is made; for measuring a timing change before writing it
+			local m, k, v = tostring(value()):match("^([%w_]+%.[%w_]+)%.([%w_]+)=(.*)$")
+			if not m then io.stderr:write("swarm: --tune needs Module.Name.KEY=VALUE\n") os.exit(2) end
+			if v == "true" then v = true elseif v == "false" then v = false elseif tonumber(v) then v = tonumber(v) end
+			o.tune = o.tune or {}
+			o.tune[#o.tune + 1] = { mod = m, key = k, value = v }
 		elseif a == "--realm" then o.realm = value()
 		elseif a == "--full" then o.light = false
 		elseif a == "--keep-log" then o.keepLog = true
@@ -82,6 +90,17 @@ do
 		elseif a == "--json" then jsonPath = value()
 		else io.stderr:write("swarm: unknown option " .. a .. " (--help lists them)\n") os.exit(2) end
 		i = i + 1
+	end
+end
+if o.tune then
+	local tune = o.tune
+	o.setup = function(_, c, info)
+		if info and info.old then return end
+		for _, t in ipairs(tune) do
+			local mod = c.W and c.W.Mod and c.W.Mod(t.mod)
+			if not (mod and type(mod.K) == "table" and mod.K[t.key] ~= nil) then error("swarm: --tune " .. t.mod .. "." .. t.key .. ": no such number", 0) end
+			mod.K[t.key] = t.value
+		end
 	end
 end
 if o.mode and o.mode ~= "silent" and o.mode ~= "refused" then io.stderr:write("swarm: --mode is silent or refused\n") os.exit(2) end
