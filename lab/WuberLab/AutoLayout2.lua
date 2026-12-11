@@ -2267,6 +2267,64 @@ screen({ id = "console_stay_done", side = "driver", unfold = true,
 		if b and type(b.hide) == "function" then pcall(b.hide) end
 	end })
 
+screen({ id = "console_waiting_room", side = "driver",
+	title = "Driver console (Simple): waiting room with live rider count and Advertise pointer",
+	need = gate("waiting room (Driver.StayLine, BusyZones.Summary, the tour's console_open)", function(W)
+		return type(W.Drive) == "table" and type(W.Driver) == "table"
+			and type(W.Driver.StayLine) == "function" and type(W.BusyZones) == "table"
+			and haveTour("console_open")
+	end),
+	run = function(w)
+		local r = runOf("console_open")(w)
+		if r ~= true then return r end
+		local dr, d = w.Drive, w.Driver
+		if shotStub(w.db, "advanced", false) == false then return "no shot stub (L.PhotoKit)" end
+		shotStub(dr, "IsOpen", function() return true end)
+		shotStub(dr, "IsPaused", function() return false end)
+		shotStub(dr, "Sorted", function() return {} end)
+		shotStub(dr, "Crew", function() return {} end)
+		if type(w.Bounty) == "table" then
+			shotStub(w.Bounty, "Demand", function() return nil end)
+		end
+		shotStub(w.BusyZones, "Summary", function() return { riders = 4, asking = 4, checking = 0, zones = {} } end)
+		shotStub(d, "AdvertPlan", function() return { text = "[Wuber] Summoning!" } end)
+		refreshUI(w)
+		return true
+	end,
+	hide = function()
+		local b = tourScreen("console_open")
+		if b and type(b.hide) == "function" then pcall(b.hide) end
+	end })
+
+screen({ id = "console_waiting_room_one", side = "driver",
+	title = "Driver console (Simple): waiting room with one rider looking",
+	need = gate("waiting room singular (Driver.StayLine, BusyZones.Summary, the tour's console_open)", function(W)
+		return type(W.Drive) == "table" and type(W.Driver) == "table"
+			and type(W.Driver.StayLine) == "function" and type(W.BusyZones) == "table"
+			and haveTour("console_open")
+	end),
+	run = function(w)
+		local r = runOf("console_open")(w)
+		if r ~= true then return r end
+		local dr, d = w.Drive, w.Driver
+		if shotStub(w.db, "advanced", false) == false then return "no shot stub (L.PhotoKit)" end
+		shotStub(dr, "IsOpen", function() return true end)
+		shotStub(dr, "IsPaused", function() return false end)
+		shotStub(dr, "Sorted", function() return {} end)
+		shotStub(dr, "Crew", function() return {} end)
+		if type(w.Bounty) == "table" then
+			shotStub(w.Bounty, "Demand", function() return nil end)
+		end
+		shotStub(w.BusyZones, "Summary", function() return { riders = 1, asking = 1, checking = 0, zones = {} } end)
+		shotStub(d, "AdvertPlan", function() return { text = "[Wuber] Summoning!" } end)
+		refreshUI(w)
+		return true
+	end,
+	hide = function()
+		local b = tourScreen("console_open")
+		if b and type(b.hide) == "function" then pcall(b.hide) end
+	end })
+
 ---------------------------------------------------------------------------
 -- tests/layout/streak_records_screens.lua: day streak, keep-streak nudge, 10th rider praise, and shift best night
 ---------------------------------------------------------------------------
@@ -2672,6 +2730,33 @@ screen({ id = "shift_one_rider", side = "driver",
 	end })
 
 ---------------------------------------------------------------------------
+-- tests/layout/thank_yous_screens.lua: Earnings with recent rider thank-yous
+---------------------------------------------------------------------------
+
+screen({ id = "earnings_thanks", side = "driver",
+	title = "Earnings: recent rider thank-yous",
+	need = gate("recent thank-yous on Earnings (Drive.RecentThanks, the tour's earnings)", function(W)
+		return type(W.Drive) == "table" and type(W.Drive.RecentThanks) == "function" and haveTour("earnings")
+	end),
+	run = function(w)
+		local dr, d = w.Drive, w.Driver
+		if shotStub(w, "Advanced", function() return false end) == false then return "no shot stub (L.PhotoKit)" end
+		shotStub(dr, "RecentThanks", function()
+			return {
+				{ name = "Dan", text = "thanks, you saved my raid." },
+				{ name = "Bea", text = "fast summon!" },
+			}
+		end)
+		local r = runOf("earnings")(w)
+		if r ~= true then return r end
+		local e = w.UI and w.UI.drive and w.UI.drive.screens and w.UI.drive.screens.earnings
+		if e and e.update then e.update() end
+		return true
+	end,
+	hide = function()
+		local b = tourScreen("earnings")
+		if b and type(b.hide) == "function" then pcall(b.hide) end
+	end })
 -- tests/layout/clicker_toast_screens.lua: 2.6.4 step 05d (clicker_toast)
 ---------------------------------------------------------------------------
 

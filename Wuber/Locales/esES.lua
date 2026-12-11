@@ -4195,6 +4195,8 @@ L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "¿Con
 -- L["Sent next time the Wuber Helper runs."] = "Sent next time the Wuber Helper runs."
 -- L["Send an idea or feedback from inside the game. The Wuber Helper delivers it."] = "Send an idea or feedback from inside the game. The Wuber Helper delivers it."
 
+-- L["Thank-yous"] = "Thank-yous"
+-- L["%s: %s"] = "%s: %s"
 -- UI/Settings/Panel.lua (2.6.4 step 07, translated in 08t)
 -- L["Realm type"] = "Realm type"
 -- L["realm server region eu us pve pvp rp rppvp hardcore"] = "realm server region eu us pve pvp rp rppvp hardcore"
@@ -4216,6 +4218,10 @@ L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "¿Con
 -- (2.6.4 06b: riders helped, English TODO; translated in 08t)
 -- L["Riders you've helped: %d"] = "Riders you've helped: %d"
 -- L["Riders you've helped: %d (+%d tonight)"] = "Riders you've helped: %d (+%d tonight)"
+-- [02b] waiting room (translated in 08t)
+-- L["%d rider looked in the last %d minutes"] = "%d rider looked in the last %d minutes"
+-- L["%d riders looked in the last %d minutes"] = "%d riders looked in the last %d minutes"
+-- L["Tap Advertise above to post in chat."] = "Tap Advertise above to post in chat."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (aún no hay suficiente gente allí para hacer clic en el portal)."

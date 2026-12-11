@@ -130,6 +130,7 @@ W.MIN_PRICE = 5000      -- 50s: the lowest fare on the network (drivers' time is
                         -- Riders never see a driver beaconing less; drivers can't set less.
 W.SCROLL_HOP_ON = false -- 2.6.1: Scroll of Liminal Passage hop route switch (anti-abuse protection is on by default)
 W.RINGS_ON = false      -- 2.6.4: first-hand rings (Net.Rings and the Ring* files); a developer switch, no setting, no command, no saved value
+W.RINGS_LISTS_ON = false -- 2.6.4: the list message M and the new Q fields (Net.RingList); needs W.RINGS_ON, same kind of switch
 
 ---------------------------------------------------------------------------
 -- Rulesets and seed drivers

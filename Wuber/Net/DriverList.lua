@@ -198,6 +198,7 @@ function DL.OpenFor(place, maxCopper)
 	local inOtherGroup = W.InGroup and W.InGroup()
 	local list = DL.Sorted("best", function(d)
 		if type(d) ~= "table" or d.state ~= "open" then return false end
+		if W.RINGS_ON and W.Mod("Net.RingRider").isTold(d) then return false end -- rings
 		if not d.dest or not W.SamePlace(d.dest, place) then return false end
 		if d.key == W.myKey then return false end
 		if W.IsHidden and W.IsHidden(d.key) then return false end

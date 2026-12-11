@@ -35,9 +35,11 @@ drawn	%d player
 drawn	%d raiders want a summon
 drawn	%d ride
 drawn	%d rider asked for a summon in the last 10 minutes
+drawn	%d rider looked in the last %d minutes
 drawn	%d riders
 drawn	%d riders asked
 drawn	%d riders asked for a summon in the last 10 minutes
+drawn	%d riders looked in the last %d minutes
 drawn	%d riders want %s
 drawn	%d rides
 drawn	%d sec
@@ -115,6 +117,7 @@ drawn	%s · no flight
 drawn	%s, or %s
 drawn	%s. For example: %s. Tap to put it where the cursor is.
 drawn	%s. Tap to put it where the cursor is.
+drawn	%s: %s
 drawn	%s: %s.
 drawn	+%d more below
 drawn	+%d more in Wuber's Drive tab
@@ -575,6 +578,7 @@ drawn	Summons
 drawn	Take down
 drawn	Take off the list
 drawn	Taking turns
+drawn	Tap Advertise above to post in chat.
 drawn	Tap a square for its numbers.
 drawn	Tell %s
 drawn	Tell a Warlock
@@ -586,6 +590,7 @@ drawn	Tell us what would make Wuber better.
 drawn	Test
 drawn	Thank you for riding with %s
 drawn	Thank-you message
+drawn	Thank-yous
 drawn	Thanks
 drawn	Thanks for the tip
 drawn	That Mage isn't delivering any more

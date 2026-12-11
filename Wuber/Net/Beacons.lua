@@ -113,6 +113,7 @@ local function heardBeacon(addr, name, key, f, proto, via, viaComm)
 		return
 	end
 	local old = W.drivers[key] or W.hiddenDrivers[key]
+	if W.RINGS_ON and old and old.told then old = W.Mod("Net.RingRider").firstHand(old) end -- rings
 	local was = old and { state = old.state, dest = old.dest, listed = W.drivers[key] ~= nil }
 	if via == "WHISPER" and not (was and was.listed) then
 		-- asked by whisper only every few minutes (window closed): a driver who dropped off
@@ -872,6 +873,8 @@ local function tickBeacon()
 	tickPrivate(W.DriverBeacon())
 	local b = beaconFor(nil)
 	if W.RINGS_ON then W.Mod("Net.Rings").tick(b, signature, beaconArgs) end -- rings
+	if W.RINGS_ON then W.Mod("Net.RingList").tick() end -- rings
+	if W.RINGS_ON then W.Mod("Net.RingRider").tick() end -- rings
 	tickPush(b)
 	tickPass(b)
 	if W.TickAnnounce then W.TickAnnounce(b) end
