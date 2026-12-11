@@ -4178,6 +4178,14 @@ L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "¿Con
 -- L["%d of %d places were left when this version came out."] = "%d of %d places were left when this version came out."
 -- L["Hide this Pioneer Driver progress line for this character."] = "Hide this Pioneer Driver progress line for this character."
 
+-- [2.6.4 05c] translated in 08t
+-- L["Suggested share: %s"] = "Suggested share: %s"
+-- L["%d portal clicked this shift"] = "%d portal clicked this shift"
+-- L["%d portals clicked this shift"] = "%d portals clicked this shift"
+-- L["This is a suggested split, not a promise of payment."] = "This is a suggested split, not a promise of payment."
+-- L["Shift closed: %s. Click for your summary."] = "Shift closed: %s. Click for your summary."
+
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (aún no hay suficiente gente allí para hacer clic en el portal)."
 -- L[" (where you stand)"] = " (donde estás)"
@@ -4338,4 +4346,5 @@ L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "¿Con
 -- L["tells the price, "] = "dice el precio, "
 -- L["the summoning spell"] = "el hechizo de invocación"
 -- L["would cost "] = "costaría "
+
 end

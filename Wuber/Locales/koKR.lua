@@ -4175,6 +4175,14 @@ L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "흑�
 -- L["%d of %d places were left when this version came out."] = "%d of %d places were left when this version came out."
 -- L["Hide this Pioneer Driver progress line for this character."] = "Hide this Pioneer Driver progress line for this character."
 
+-- [2.6.4 05c] translated in 08t
+-- L["Suggested share: %s"] = "Suggested share: %s"
+-- L["%d portal clicked this shift"] = "%d portal clicked this shift"
+-- L["%d portals clicked this shift"] = "%d portals clicked this shift"
+-- L["This is a suggested split, not a promise of payment."] = "This is a suggested split, not a promise of payment."
+-- L["Shift closed: %s. Click for your summary."] = "Shift closed: %s. Click for your summary."
+
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (그곳에 차원문을 클릭할 사람이 아직 부족합니다)."
 -- L[" (where you stand)"] = " (지금 서 있는 곳)"
@@ -4333,4 +4341,5 @@ L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "흑�
 -- L["tells the price, "] = "가격을 알리는 중, "
 -- L["the summoning spell"] = "소환 주문"
 -- L["would cost "] = "예상 요금 "
+
 end

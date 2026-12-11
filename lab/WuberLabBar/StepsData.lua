@@ -19,6 +19,7 @@ WuberLabBarSteps = {
 		-- [05a]
 		-- [05b]
 		-- [05c]
+		{ k = "s", n = 53, t = "Needs a driver with you as crew: after a shift the helper's card shows your clicks and the suggested share." },
 		-- [05d]
 		-- [05e]
 		{ k = "h", t = "Driver medals" },
