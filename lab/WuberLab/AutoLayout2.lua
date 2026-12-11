@@ -1181,6 +1181,36 @@ do
 end
 
 ---------------------------------------------------------------------------
+-- tests/layout/feedback_screens.lua: Send feedback sheet over Help (feedback_sheet)
+---------------------------------------------------------------------------
+
+do
+	local function closeFeedback(w)
+		local B = type(w) == "table" and type(w.UI) == "table" and w.UI.Bug
+		if type(B) == "table" and type(B.CloseFeedback) == "function" then pcall(B.CloseFeedback, true) end
+	end
+	screen({ id = "feedback_sheet", side = "settings", unfold = true,
+		title = "Send feedback sheet over Help with the sent confirmation shown",
+		need = gate("UI.Bug.OpenFeedback and the tour's help_bug", function(W)
+			return type(W.UI) == "table" and type(W.UI.Bug) == "table" and type(W.UI.Bug.OpenFeedback) == "function" and haveTour("help_bug")
+		end),
+		run = function(w)
+			local r = runOf("help_bug")(w)
+			if r ~= true then return r end
+			undo(closeFeedback)
+			w.UI.Bug.OpenFeedback()
+			local f = w.UI.Bug.feedbackFrame
+			if f and f.status then f.status:Show() end
+			return true
+		end,
+		hide = function()
+			closeFeedback(L.W())
+			local b = tourScreen("help_bug")
+			if b and type(b.hide) == "function" then pcall(b.hide) end
+		end })
+end
+
+---------------------------------------------------------------------------
 -- tests/layout/toast_fit_screens.lua: a toast holds its whole text (toast_long, toast_longword, toast_long_stack)
 ---------------------------------------------------------------------------
 
@@ -2514,6 +2544,73 @@ do
 	moreScreen("home_empty_more", "Rider home, nobody online: More menu open (2.6.3 10c)", false)
 	moreScreen("simple_home_empty_more", "Simple rider home, nobody online: More menu open (2.6.3 10c)", true)
 end
+
+screen({ id = "helper_shift", side = "driver",
+	title = "Helper's end-of-shift card",
+	need = gate("helper's end-of-shift card (Driver.ShowSheet, the tour's console_closed)", function(W)
+		return type(W.Driver) == "table" and type(W.Driver.ShowSheet) == "function"
+			and haveTour("console_closed")
+	end),
+	run = function(w)
+		local r = runOf("console_closed")(w)
+		if r ~= true then return r end
+		local d = w.Driver
+		d.lastHelperShift = { clicks = 4, share = 12000, at = 100 }
+		if not d.ShowSheet("helpershift") then return "helpershift sheet did not open" end
+		return true
+	end,
+	hide = function()
+		local b = tourScreen("console_closed")
+		if b and type(b.hide) == "function" then pcall(b.hide) end
+	end })
+
+---------------------------------------------------------------------------
+-- tests/layout/pioneer_race_screens.lua: Pioneer Driver race line on the Drive tab
+---------------------------------------------------------------------------
+
+local function makePioneerRaceRun(left)
+	return function(w)
+		local r = runOf("console_open")(w)
+		if r ~= true then return r end
+		local dr = w.Drive
+		if shotStub(dr, "IsOpen", function() return true end) == false then return "no shot stub (L.PhotoKit)" end
+		shotStub(dr, "IsPaused", function() return false end)
+		shotStub(w, "Advanced", function() return false end)
+		shotStub(w, "PIONEER_PLACES", 100)
+		shotStub(w, "PIONEER_LEFT", left)
+		shotStub(w, "IsPioneer", function() return false end)
+		shotStub(dr, "Stats", function() return { rides = 1, copper = 5000, tips = 0 }, { rides = 0, copper = 0, tips = 0 } end)
+		shotStub(dr, "RankInfo", function() return { n = 317 } end)
+		local ch = type(w.Char) == "function" and w.Char()
+		if type(ch) == "table" then shotStub(ch, "pioneerRaceHidden", false) end
+		refreshUI(w)
+		return true
+	end
+end
+
+local function pioneerRaceNeed(W)
+	return type(W.Drive) == "table" and type(W.Driver) == "table"
+		and type(W.PIONEER_PLACES) == "number" and type(W.PIONEER_LEFT) == "number"
+		and haveTour("console_open")
+end
+
+screen({ id = "console_pioneer_race", side = "driver",
+	title = "Driver console: Pioneer Driver race line (82 of 100 places left)",
+	need = gate("Pioneer Driver race line (W.PIONEER_LEFT, the tour's console_open)", pioneerRaceNeed),
+	run = makePioneerRaceRun(82),
+	hide = function()
+		local b = tourScreen("console_open")
+		if b and type(b.hide) == "function" then pcall(b.hide) end
+	end })
+
+screen({ id = "console_pioneer_race_one", side = "driver",
+	title = "Driver console: Pioneer Driver race line (1 of 100 place left)",
+	need = gate("Pioneer Driver race line singular (W.PIONEER_LEFT, the tour's console_open)", pioneerRaceNeed),
+	run = makePioneerRaceRun(1),
+	hide = function()
+		local b = tourScreen("console_open")
+		if b and type(b.hide) == "function" then pcall(b.hide) end
+	end })
 
 ---------------------------------------------------------------------------
 -- tests/layout/thank_yous_screens.lua: Earnings with recent rider thank-yous

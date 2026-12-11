@@ -435,4 +435,16 @@ return {
 			assert(isShown(ctx.c.env.WuberBug), "Report a bug did not open WuberBug")
 		end,
 	},
+	{
+		id = "Send feedback <Button> @Panel.lua",
+		on = "help_bug",
+		does = "Send feedback opens the WuberFeedback sheet.",
+		before = function(ctx)
+			return { shown = isShown(ctx.c.env.WuberFeedback) }
+		end,
+		check = function(ctx, before)
+			assert(not before.shown, "WuberFeedback should be hidden before clicking Send feedback")
+			assert(isShown(ctx.c.env.WuberFeedback), "Send feedback did not open WuberFeedback")
+		end,
+	},
 }

@@ -1153,7 +1153,7 @@ function X.install(L, W)
 	do
 		local src = debug and debug.getinfo and debug.getinfo(1, "S").source or ""
 		local dir = src:match("^@(.*)[/\\]")
-		for _, file in ipairs({ "left_early_screens.lua", "raid_card_screens.lua" }) do
+		for _, file in ipairs({ "left_early_screens.lua", "raid_card_screens.lua", "feedback_screens.lua" }) do
 			local ch = dir and loadfile(dir .. "/" .. file)
 			if ch then
 				local okx, J = pcall(ch)
@@ -1431,6 +1431,24 @@ function X.install(L, W)
 		local src = debug and debug.getinfo and debug.getinfo(1, "S").source or ""
 		local dir = src:match("^@(.*)[/\\]")
 		local ch = dir and loadfile(dir .. "/thank_yous_screens.lua")
+	-- (2.6.4 step 05c) Helper's end-of-shift card: tests/layout/helper_card_screens.lua
+	do
+		local src = debug and debug.getinfo and debug.getinfo(1, "S").source or ""
+		local dir = src:match("^@(.*)[/\\]")
+		local ch = dir and loadfile(dir .. "/helper_card_screens.lua")
+		if ch then
+			local okx, R = pcall(ch)
+			if okx and type(R) == "table" and R.install then
+				local oki, ids = pcall(R.install, L, W)
+				if oki and type(ids) == "table" then for _, id in ipairs(ids) do added[#added + 1] = id end end
+			end
+		end
+	end
+	-- (2.6.4 step 04a) Pioneer Driver race line on the Drive tab: tests/layout/pioneer_race_screens.lua
+	do
+		local src = debug and debug.getinfo and debug.getinfo(1, "S").source or ""
+		local dir = src:match("^@(.*)[/\\]")
+		local ch = dir and loadfile(dir .. "/pioneer_race_screens.lua")
 		if ch then
 			local okx, R = pcall(ch)
 			if okx and type(R) == "table" and R.install then
