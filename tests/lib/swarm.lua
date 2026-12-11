@@ -1168,7 +1168,7 @@ function Swarm.metrics(scn)
 		local L = { started = scn.liarStarts, share = p.liarShare, observers = 0, liarPairs = 0, honestPairs = 0 }
 		local lset, hset = {}, {}
 		for _, c in ipairs(scn.clients) do
-			local tr = c.alive and c.W and c.W.Mod and c.W.Mod("Net.RingTrust")
+			local tr = p.rings and p.rings ~= "off" and c.alive and c.W and c.W.Mod and c.W.Mod("Net.RingTrust") -- (rings off: nobody observes, as in a copy without the build)
 			if tr and type(tr.stats) == "function" then
 				L.observers = L.observers + 1
 				for key in pairs(tr.stats().distrustedKeys or {}) do
