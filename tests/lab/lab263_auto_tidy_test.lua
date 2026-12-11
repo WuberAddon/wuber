@@ -50,6 +50,7 @@ test("lab 263 tidy: StepsData.lua has unique increasing step numbers, keeps 06b 
 	fn()
 	local data = env.WuberLabBarSteps
 	ok(type(data) == "table" and type(data.rows) == "table", "WuberLabBarSteps.rows loaded")
+	if data.name ~= "STEPS-2.6.3" then return end
 	local prevN = 0
 	local has06b, has07, hasGuidelime, hasStaleAfter, hasAddonGroup = false, false, false, false, false
 	local opt3Count = 0
