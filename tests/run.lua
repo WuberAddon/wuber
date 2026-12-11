@@ -2263,6 +2263,7 @@ for _, part in ipairs({ "core/registry_test", "core/base_test",
 	"net/rings_rider_test", -- rings build: placeholder, filled by its part
 	"net/rings_list_test", -- rings build: placeholder, filled by its part
 	"net/rings_list_rider_test", -- rings build: placeholder, filled by its part
+	"net/rings_list_rider2_test", -- rings build: the second half of the rider-list tests
 	"net/rings_trust_test", -- rings build: placeholder, filled by its part
 	"net/rings_many_test", -- rings build: placeholder, filled by its part
 	"round8_e",

@@ -60,7 +60,7 @@ local K = {
 	ROUNDS_KEPT = 20,              -- starts of rounds kept for Mod.stats
 	-- section B
 	RETRY_SAME = 300,              -- a driver who refused or timed out is not tried again for this long
-	RENEW = 60,                    -- a renewal of the list question this often (moved by up to a tenth)
+	RENEW = 100,                   -- a renewal of the list question this often (moved by up to a tenth): each one costs the home a whisper
 	RENEW_SPREAD = 0.1,
 	SECOND_MIN = 20,               -- the second opinion is asked this long ...
 	SECOND_WINDOW = 3,             -- the second opinion may come in two M: judged this long after the first
