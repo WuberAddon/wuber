@@ -144,7 +144,7 @@ function D.RowTip(c)
 	if type(c) ~= "table" then return "" end
 	local lines = {}
 	local look = T.PioneerLook(S(c.name)) -- a Pioneer: the shipped list only
-	if look then lines[#lines + 1] = T.PIONEER[look].tip end
+	if look then lines[#lines + 1] = T.PioneerTip(S(c.name), look) or T.PIONEER[look].tip end
 	local label = S(c.wuberLabel)
 	if label then lines[#lines + 1] = label end
 	if S(c.msg) then lines[#lines + 1] = "\"" .. W.Clean(S(c.msg), 120) .. "\"" end
@@ -432,7 +432,7 @@ function D.RaidTip(row)
 	local lines = {}
 	local what = D.DescribeRaid(row)
 	local look = T.PioneerLook(S(row.name))
-	if look then lines[#lines + 1] = T.PIONEER[look].tip end
+	if look then lines[#lines + 1] = T.PioneerTip(S(row.name), look) or T.PIONEER[look].tip end
 	lines[#lines + 1] = (what:gsub("^%l", string.upper)) .. "."
 	lines[#lines + 1] = " "
 	lines[#lines + 1] = W.L["Click: summon this one next."]

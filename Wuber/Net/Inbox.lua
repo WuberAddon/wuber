@@ -63,6 +63,7 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 		-- (names to ask, never shown). Everything else here is dropped: no D or X counted, no contact, no K back, no
 		-- channel mark, nothing printed. Old Wuber drops both, as it drops anything over these chats.
 		if (kind == "Q" or kind == "K") and db().groupShare ~= false then
+			if W.RINGS_ON and W.Mod("Net.RingGuard").drop(key, kind, chan) then return end -- rings
 			if kind == "Q" then heardWhisperPing(addr, key, true) else heardGossip(key, f, true, chan == "GUILD" and "guild" or "group") end
 		end
 		return
@@ -73,6 +74,7 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 	elseif chan ~= "WHISPER" then
 		return
 	end
+	if W.RINGS_ON and W.Mod("Net.RingGuard").drop(key, kind, chan) then return end -- rings
 	if chan == "CHANNEL" then
 		fb.chanHeard[key] = now()
 		if viaComm then
@@ -105,6 +107,7 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 		else
 			if f[1] == "1" then fb.peerOnChanAt = now() end -- they hear others on the channel
 			heardWhisperPing(addr, key)
+			if W.RINGS_ON then W.Mod("Net.RingList").asked(addr, name, key, f) end -- rings
 		end
 	elseif kind == "K" then
 		heardGossip(key, f)

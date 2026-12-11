@@ -142,7 +142,7 @@ local function drawStatus(v)
 	local raid = RaidMode()
 	if raid and key ~= "combat" then key = "r" .. key end
 	local st = STATUS[key]
-	local pb = T.ShowPioneer(s, "pioneer", T.PioneerLook(W.myKey), 16, nil, true) -- mine, left of the dot
+	local pb = T.ShowPioneer(s, "pioneer", T.PioneerLook(W.myKey), 16, nil, true, W.myKey) -- mine, left of the dot
 	if pb then pb:ClearAllPoints() pb:SetPoint("LEFT", s, "LEFT", 0, 0) end
 	if (s.pioneerShift or 0) ~= (pb and 20 or 0) then
 		s.pioneerShift = pb and 20 or 0
@@ -420,11 +420,7 @@ local function drawReady(v, y)
 		card:Hide()
 		return y
 	end
-	card.title:SetText(#bad > 0 and (raid and W.L["Ready to summon?"] or W.L["Ready to drive?"]) or W.L["Your first shift"])
-	card.title:SetTextColor(T.RGB(#bad > 0 and "red" or "white"))
-	T.Fit(card.title)
-	if card.border then card.border:SetColor(#bad > 0 and "red" or "line") end
-	local ly = 20 + math.max(16, math.ceil(N(T.Try(card.title, "GetStringHeight")) or 16))
+	local ly = BuildMod.readyTitle(card, #bad > 0, raid)
 	local function makeReadyFixPill(line)
 		local pill = T.Pill(line, W.L["Fix"], "primary", 104, 26)
 		safeScript(pill, "OnClick", function(self)
@@ -1391,6 +1387,7 @@ local function hideSell(v)
 	if v.streakLine then v.streakLine:Hide() end
 	if v.praiseLine then v.praiseLine:Hide() end
 	if v.shiftLine then v.shiftLine:Hide() end
+	if v.pioneerRace then v.pioneerRace:Hide() end
 	if DemandMod.hideLine then DemandMod.hideLine(v) end
 	if DemandMod.hideBusy then DemandMod.hideBusy(v) end
 	if v.wanted then v.wanted:Hide() end
@@ -1850,6 +1847,8 @@ local function drawConsole(v)
 	drawSlot(v)
 	drawControls(v)
 	local y = 2
+	local pioNo = T.PioneerLook(W.myKey) == "driver" and type(W.PioneerNo) == "function" and W.PioneerNo(W.myKey) or nil
+	y = drawConsoleNote(v, "pioneerLine", y, pioNo and W.Lf("Pioneer Driver No. %d", pioNo) or nil, "teal")
 	y = drawOpenHeader(v, y)
 	y = BuildMod.drawTenMore(v, y, t)
 	y = drawGroupFinder(v, y) -- (Group Finder, B1) nothing at all with the setting off
@@ -1897,6 +1896,7 @@ local function drawConsole(v)
 			y = drawCrew(v, y)
 		end
 		y = drawCommunity(v, y)
+		y = BuildMod.drawPioneerRace(v, y)
 	end
 	y = BuildMod.drawFirstShiftCard(v, y, (not RaidMode() and D.Role() == "driver" and BuildMod.hasActiveAlertOrQueue()) and dr("FirstShiftTicks") or nil)
 	y = drawBusiness(v, y)

@@ -3801,7 +3801,7 @@ L["%d Mage delivering"] = "%d Magier liefert"
 L["%d Mages delivering"] = "%d Magier liefern"
 
 -- UI/Eats/Console.lua
-L["Sign up as a Mage courier"] = "Als Magier-Kurier anmelden"
+-- L["Start delivering"] = "Start delivering"
 L["Delivering: on"] = "Liefern: an"
 L["Delivering: off"] = "Liefern: aus"
 L["Water ready"] = "Wasser bereit"
@@ -4171,6 +4171,60 @@ L["Open the Drive tab to see how selling summons works."] = "Öffne den Tab Fahr
 L["Tell a Warlock"] = "Einem Hexenmeister erzählen"
 L["Posts one line in guild or party chat asking if anyone knows a Warlock who wants to drive."] = "Sendet eine Zeile im Gilden- oder Gruppenchat und fragt, ob jemand einen Hexenmeister kennt, der fahren möchte."
 L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "Kennst du einen Hexenmeister? Wuber sucht Beschwörungsfahrer auf diesem Realm."
+-- L["Pioneer Driver: %d of %d confirmed summons."] = "Pioneer Driver: %d of %d confirmed summons."
+-- L["%d of %d place was left when this version came out."] = "%d of %d place was left when this version came out."
+-- L["%d of %d places were left when this version came out."] = "%d of %d places were left when this version came out."
+-- L["Hide this Pioneer Driver progress line for this character."] = "Hide this Pioneer Driver progress line for this character."
+
+-- [05a] TODO: translate
+-- L["You have clicked %d portal."] = "You have clicked %d portal."
+-- L["You have clicked %d portals."] = "You have clicked %d portals."
+-- [2.6.4 05c] translated in 08t
+-- L["Suggested share: %s"] = "Suggested share: %s"
+-- L["%d portal clicked this shift"] = "%d portal clicked this shift"
+-- L["%d portals clicked this shift"] = "%d portals clicked this shift"
+-- L["This is a suggested split, not a promise of payment."] = "This is a suggested split, not a promise of payment."
+-- L["Shift closed: %s. Click for your summary."] = "Shift closed: %s. Click for your summary."
+
+
+-- [2.6.4 09a] translated in 08t
+-- L["Got an idea?"] = "Got an idea?"
+-- L["Tell us what would make Wuber better."] = "Tell us what would make Wuber better."
+-- L["Send feedback"] = "Send feedback"
+-- L["What would make Wuber better?"] = "What would make Wuber better?"
+-- L["The Wuber Helper sends it after you log out or /reload. Only your words and your Wuber version are sent."] = "The Wuber Helper sends it after you log out or /reload. Only your words and your Wuber version are sent."
+-- L["Sent next time the Wuber Helper runs."] = "Sent next time the Wuber Helper runs."
+-- L["Send an idea or feedback from inside the game. The Wuber Helper delivers it."] = "Send an idea or feedback from inside the game. The Wuber Helper delivers it."
+
+-- L["Thank-yous"] = "Thank-yous"
+-- L["%s: %s"] = "%s: %s"
+-- UI/Settings/Panel.lua (2.6.4 step 07, translated in 08t)
+-- L["Realm type"] = "Realm type"
+-- L["realm server region eu us pve pvp rp rppvp hardcore"] = "realm server region eu us pve pvp rp rppvp hardcore"
+-- L["Not known"] = "Not known"
+-- L["EU"] = "EU"
+-- L["US"] = "US"
+-- L["PvE"] = "PvE"
+-- L["PvP"] = "PvP"
+-- L["RP"] = "RP"
+-- L["RP-PvP"] = "RP-PvP"
+-- L["Hardcore"] = "Hardcore"
+-- L["%s · Set by you."] = "%s · Set by you."
+-- L["The game no longer names your realm. Choose the realm type your character plays on, so Wuber shows drivers and Pioneer Drivers from your own world."] = "The game no longer names your realm. Choose the realm type your character plays on, so Wuber shows drivers and Pioneer Drivers from your own world."
+
+-- [05d] TODO: translate (08t)
+-- L["%s needs a clicker."] = "%s needs a clicker."
+-- L["Click to help"] = "Click to help"
+
+-- 2.6.4 04c (translated in 08t)
+-- L["Pioneer Driver No. %d"] = "Pioneer Driver No. %d"
+-- L["Pioneer Driver No. %d: one of Wuber's first drivers"] = "Pioneer Driver No. %d: one of Wuber's first drivers"
+-- L["%d Pioneer Driver"] = "%d Pioneer Driver"
+-- L["%d Pioneer Drivers"] = "%d Pioneer Drivers"
+-- [02b] waiting room (translated in 08t)
+-- L["%d rider looked in the last %d minutes"] = "%d rider looked in the last %d minutes"
+-- L["%d riders looked in the last %d minutes"] = "%d riders looked in the last %d minutes"
+-- L["Tap Advertise above to post in chat."] = "Tap Advertise above to post in chat."
 
 -- [02a] translated in 08t
 -- L["Your first shift"] = "Your first shift"
@@ -4337,6 +4391,7 @@ L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "Kenns
 -- L["tells the price, "] = "nennt den Preis, "
 -- L["the summoning spell"] = "der Beschwörungszauber"
 -- L["would cost "] = "würde kosten "
+
 
 
 

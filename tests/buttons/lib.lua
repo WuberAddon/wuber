@@ -270,7 +270,7 @@ local GROUPS = {
 	rider5 = { "sheet_places", "sheet_fm_unknown", "sheet_done", "sheet_home_online" },
 	rider6 = { "inflight", "pay_part", "finding_grouped", "blocked_off", "blocked_full", "crew_noanswer_long" },
 	settings1 = { "settings", "settings_driving", "settings_search", "settings_search_pay", "settings_nomatch" },
-	simple = { "simple_" }, settings3 = { "settings_" }, settings2 = { "settings_opened", "settings_invite", "help", "wuber_test", "bug_window" }, floats = { "float_", "chat_float" },
+	simple = { "simple_" }, settings3 = { "settings_" }, settings2 = { "settings_opened", "settings_invite", "help", "help_", "wuber_test", "bug_window", "feedback_sheet" }, floats = { "float_", "chat_float" },
 }
 Lib.GROUP_NAMES = { "rider1", "rider2", "rider3", "rider4", "driver1", "driver2", "driver3", "earnings", "earnings2", "earnings3", "earnings4", "rider5", "rider6", "settings1", "settings2", "settings3", "simple", "floats" }
 function Lib.groupOf(id)
@@ -278,7 +278,7 @@ function Lib.groupOf(id)
 	for g, list in pairs(GROUPS) do
 		for _, p in ipairs(list) do
 			local exact = (p == id)
-			local pre = (p:sub(-1) == "_" or p == "home" or p == "console" or p == "wizard" or p == "customers" or p == "messages" or p == "help" or p == "confirm" or p == "portal" or p == "button_" or p == "float_")
+			local pre = (p:sub(-1) == "_" or p == "home" or p == "console" or p == "wizard" or p == "customers" or p == "messages" or p == "confirm" or p == "portal" or p == "button_" or p == "float_")
 			if (exact or (pre and id:sub(1, #p) == p)) and #p > bl then best, bl = g, #p end
 		end
 	end
