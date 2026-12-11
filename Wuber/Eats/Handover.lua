@@ -11,13 +11,13 @@
 --   the trade (design U8) is noted for the Mage (Eats.Refused: "The game refused the trade", Try again / Cancel). The
 --   stars after a delivery: the rating t goes only after this client saw the delivery (Eats.Rate). Open trade on proven
 --   builds only (design U6, Eats.TradeOpenable: Eats.PROVEN_BUILDS or W.IsProven("trade-open"), never when blocked).
---   A small tally in WuberDB.eats (counts only: no names, no positions, no ids). Eats never calls W.AddTrip: an order
---   is not a ride.
+--   A small tally in WuberDB.eats (counts plus pairs, which saves for 7 days which buyers have rated; no positions, no ids).
+--   Eats never calls W.AddTrip: an order is not a ride.
 -- API: Eats.PROVEN_BUILDS, Eats.TradeOpenable, Eats.ByHandText, Eats.TradeTicks, Eats.TradeWarning, Eats.ActiveOrder,
 --   Eats.GotIt, Eats.Refused, Eats.ClearRefused, Eats.Seen, Eats.Rate, Eats.Rated, Eats.Tally, Eats.TAGS
--- Internals: REFUSALS, watch, seen, rated, refused, verified, pending, clock, tally, bump, mine, conjured, partner,
---   targetKey, orderWith, onShow, goods, onGoods, onAccept, prove, onInfo, check, onClosed, onBags, onError,
---   refusedOrder, proveBuyer, proveMage, heardG, heardT, slotItem
+-- Internals: REFUSALS, watch, seen, rated, refused, verified, pending, clock, stamp, dayOf, tally, bump, mine, conjured,
+--   partner, targetKey, orderWith, onShow, goods, onGoods, onAccept, prove, onInfo, check, onClosed, onBags, onError,
+--   refusedOrder, proveBuyer, proveMage, heardG, countRating, heardT, slotItem
 -- Uses: Eats.Core, Eats.Switch, Eats.Items, Eats.Net, Eats.Order
 -- Later: UI.Eats.Handover (the Mage's hand-over on the console, the buyer's strip and the stars), Eats.Titles (reads
 --   Eats.Tally().verified)
@@ -58,7 +58,23 @@ local pending = {}   -- id -> true: the Mage heard I got it; a rating makes it v
 
 local function clock() return W.Num(GetTime and GetTime()) or 0 end
 
--- WuberDB.eats: { got (the buyer's orders received), delivered, verified, stars (sum), rated } - counts only
+local function stamp()
+	if type(time) == "function" then
+		local ok, v = pcall(time)
+		if ok and type(v) == "number" then return v end
+	end
+	return 0
+end
+
+local function dayOf(at)
+	if type(W.DayInfo) == "function" then
+		local ok, d = pcall(W.DayInfo, at)
+		if ok and type(d) == "number" then return d end
+	end
+	return math.floor(at / 86400)
+end
+
+-- WuberDB.eats: { got (the buyer's orders received), delivered, verified, stars (sum), rated, pairs = { [mage|buyer] = time() } (7 days: which buyers have rated) }
 local function tally()
 	local db = W.db
 	if type(db) ~= "table" then return nil end
@@ -460,13 +476,34 @@ local function heardG(msg, sender)
 	end
 end
 
--- the Mage hears the rating of a delivered order from its buyer: counted once; I got it plus a rating is verified
+-- the Mage hears the rating of a delivered order from its buyer: counted once per order, and at most once per
+-- (buyer, Mage) pair per day (saved for 7 days); I got it plus a rating is still verified
+local function countRating(o)
+	local t = tally()
+	if not t then return true end
+	if type(t.pairs) ~= "table" then t.pairs = {} end
+	local now = stamp()
+	local cutoff = now - 7 * 86400
+	for k, v in pairs(t.pairs) do
+		if type(v) ~= "number" or v < cutoff then t.pairs[k] = nil end
+	end
+	local mageKey = W.Key(W.Me())
+	if type(mageKey) ~= "string" or mageKey == "" or type(o.buyer) ~= "string" or o.buyer == "" then return true end
+	local pair = mageKey .. "|" .. o.buyer
+	local prev = t.pairs[pair]
+	if type(prev) == "number" and dayOf(prev) == dayOf(now) then return false end
+	t.pairs[pair] = now
+	return true
+end
+
 local function heardT(msg, sender)
 	local o = Eats.Order(msg.id)
 	if not (o and o.role == "mage" and o.state == "delivered" and o.buyer == sender.key) or rated[o.id] then return end
 	rated[o.id] = msg.stars
-	bump("rated")
-	bump("stars", msg.stars)
+	if countRating(o) then
+		bump("rated")
+		bump("stars", msg.stars)
+	end
 	if pending[o.id] and not verified[o.id] then
 		verified[o.id], pending[o.id] = true, nil
 		bump("verified")
