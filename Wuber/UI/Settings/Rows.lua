@@ -3,7 +3,7 @@
 --   options. (design 2) A page is groups of rows (T.RowGroup): row() adds a row to the group of the row before it,
 --   section() starts a new group under a quiet heading that does not say the page's name again.
 -- API: UI.settings
--- Internals: LISTWORDS, buildNoteRows, buildNotesSwitch, INNER, KEYWORDS, N, PAD, S, TOP_H, WIN_W, btn, index, buildDriving, keyRow, optToggle, tipsOn, setTips, buildDriving2, buildDriving3, buildRiding8, buildRidingAdv,
+-- Internals: LISTWORDS, buildNoteRows, buildNotesSwitch, INNER, KEYWORDS, N, PAD, S, TOP_H, WIN_W, btn, index, buildDriving, keyRow, optToggle, tipsOn, setTips, buildDriving2, buildDriving3, buildRiding8, buildRidingAdv, syncStarterNote,
 --   buildWindow8, languageRow, eatsRow, sync8, buttonRow, call, db, dopts, hiddenCount, inCombat, isWarlock, row, runCheck,
 --   safeScript, section, headingText, groupAt, grow, set, st, toggleRow, friendlyPlatesOn, turnOnPlates, newerVersion, aboutText,
 --   syncUpdates (round 11); (decisions N) resetDone ("3 settings reset." with Undo for 10 s), SENDING and sendingRow (the
@@ -162,6 +162,7 @@ local function section(parent, y, title)
 	if not words then return y end
 	local h = T.RowHeading(parent, words)
 	h:SetPoint("TOPLEFT", parent, "TOPLEFT", PAD + 16, -y)
+	h.topY = y
 	st.headings = st.headings or {}
 	st.headings[#st.headings + 1] = h
 	return y + 15 + h.gap
@@ -197,7 +198,7 @@ local function row(parent, y, label, desc, tip, height, textW, more)
 		-- (design 3) a caption too long to stand beside its name (it left "Group / size" two words on two lines) goes under the
 		-- name as the row's second line instead, whole; a short one stays at the right
 		local need = math.ceil((N(T.MeasureText(label, "body", "bold")) or 0) * 1.04) + math.ceil(N(T.MeasureText(desc or "", "body", "medium")) or 0) + 2
-		local fits = need + T.ROW.gap + T.ROW.pad * 2 + 4 <= INNER
+		local fits = (T.poppins ~= false) and (need + T.ROW.gap + T.ROW.pad * 2 + 4 <= INNER)
 		if fits then
 			o.sub, o.right, o.value = nil, "value", desc or ""
 		else
@@ -233,16 +234,8 @@ end
 -- (quick wins) a quiet line of plain text under a switch's own words, inside the switch's row (the same card, no divider
 -- between, no control). It wraps and the row grows; ctl is the switch (st.controls[...]), y the y under its row.
 -- Returns the new y and the text. The row's label, sub line and tooltip are not touched.
-local function noteUnder(ctl, y, text)
-	local r = ctl and ctl.row
-	if not (r and r.group and not r.below) then return y end
-	local f = CreateFrame("Frame", nil, r)
-	f:SetSize(INNER - 28, 14)
-	f.text = T.Para(f, "caption", "muted", INNER - 28, "regular")
-	f.text:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
+local function fitNoteUnderPara(f, text)
 	local ph = f.text:SetPara(text)
-	-- (k4) a run with no spaces wider than the room (Chinese) breaks inside the word: its lines are counted as Help counts them
-	-- (a word that fits changes nothing)
 	local Pages = W.Mod("UI.Settings.Pages")
 	for word in tostring(text):gmatch("%S+") do
 		if (N(T.MeasureText(word, "caption", "regular")) or 0) * 1.07 > INNER - 28 then
@@ -258,6 +251,16 @@ local function noteUnder(ctl, y, text)
 		end
 	end
 	f:SetHeight(ph)
+end
+
+local function noteUnder(ctl, y, text)
+	local r = ctl and ctl.row
+	if not (r and r.group and not r.below) then return y end
+	local f = CreateFrame("Frame", nil, r)
+	f:SetSize(INNER - 28, 14)
+	f.text = T.Para(f, "caption", "muted", INNER - 28, "regular")
+	f.text:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
+	fitNoteUnderPara(f, text)
 	local before = N(r:GetHeight()) or 0
 	r.below = f
 	r.group:Layout()
@@ -387,6 +390,7 @@ local function buttonRow(parent, y, key, label, desc, tip, text, onClick, width)
 	local r
 	r, y = row(parent, y, label, desc, tip, nil, nil, { right = "button", value = text, buttonW = width, onClick = function(_, b) onClick(b) end })
 	local b = r.button
+	b.row = r
 	st.controls[key] = b
 	return y, b, r
 end
@@ -1050,15 +1054,10 @@ local function buildDriving(drive, dy)
 			W.Fire("SETTINGS", "starter")
 			if type(W.SendBeacon) == "function" then call(W.SendBeacon) end
 		end)
-	local hl = type(W.HelperListInfo) == "function" and call(W.HelperListInfo) or nil
-	if type(hl) == "table" and hl.count then
-		local useChecked = type(hl.checked) == "number" and hl.checked > 0
-		local hhmm = type(date) == "function" and date("%H:%M", useChecked and hl.checked or hl.made) or "00:00"
-		local text = useChecked
-			and W.Lf("Wuber list: %d names from the Wuber Helper, checked %s. Type /reload to load a newer one.", hl.count, hhmm)
-			or W.Lf("Wuber list: %d names from the Wuber Helper, loaded %s. Type /reload to load a newer one.", hl.count, hhmm)
-		dy, st.notes.helperList = noteUnder(st.controls["starter"], dy, text)
-	end
+	local beforeStarterH = st.controls["starter"] and st.controls["starter"].row and (N(st.controls["starter"].row:GetHeight()) or 0) or 0
+	if type(Mod.syncStarterNote) == "function" then Mod.syncStarterNote() end
+	local afterStarterH = st.controls["starter"] and st.controls["starter"].row and (N(st.controls["starter"].row:GetHeight()) or 0) or 0
+	dy = dy + (afterStarterH - beforeStarterH)
 	-- (Group Finder, B1) off by default; its words are drafts kept in W.GroupFinder.DRAFT_WORDS
 	if type(W.GroupFinder) == "table" and type(W.GroupFinder.DRAFT_WORDS) == "table" then
 		local gw = W.GroupFinder.DRAFT_WORDS
@@ -1765,6 +1764,8 @@ local function buildDriving3(drive, dy)
 		end)
 	local cmd = T.Text(drive, "caption", "muted", "LEFT", "regular")
 	cmd:SetPoint("TOPLEFT", drive, "TOPLEFT", PAD + 4, -(dy + 10))
+	cmd.topY = dy + 10
+	st.driveCmd = cmd
 	cmd:SetWidth(INNER - 8)
 	cmd:SetText(W.L["Typed commands: /wuber drive help"])
 	return dy + 32
@@ -1834,6 +1835,7 @@ Mod.INNER = INNER
 Mod.aboutText = aboutText
 Mod.NOTES = NOTES
 Mod.noteUnder = noteUnder
+Mod.fitNoteUnderPara = fitNoteUnderPara
 Mod.KEYWORDS = KEYWORDS
 Mod.index = index
 Mod.N = N

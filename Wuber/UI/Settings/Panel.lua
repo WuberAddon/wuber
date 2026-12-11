@@ -530,6 +530,7 @@ local function build(win)
 	-- last card (unfolded: the list's Help link)
 	FindMod.build(p)
 	st.helpRow = st.find.help
+	if type(RowsMod.syncStarterNote) == "function" then RowsMod.syncStarterNote() end
 	UI.LayoutSettings()
 	-- the unfolded layout: registered with the window, built on the first unfold
 	local F = UI.Fold
@@ -646,6 +647,9 @@ function UI.UpdateSettings()
 		mr.desc:SetTextColor(T.RGB("muted"))
 	end
 	-- Driving
+	if type(RowsMod.syncStarterNote) == "function" and RowsMod.syncStarterNote() then
+		UI.LayoutSettings()
+	end
 	for _, key in ipairs({ "autoInvite", "autoReply", "autoPublic", "acceptUnder", "kickAfter" }) do
 		local t = c["drive." .. key]
 		if t and t.get then
