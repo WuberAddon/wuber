@@ -1257,7 +1257,7 @@ function DR.MedalStats()
 	local sh = type(l.shift) == "table" and l.shift or nil
 	local shStart = sh and tonumber(sh.start) or nil
 	local shStop = shStart and (tonumber(sh.stop) or now()) or nil
-	local shiftPaid, byDay = 0, {}
+	local shiftPaid, openHourPaid, byDay = 0, false, {}
 	local riders, places, times = {}, {}, {}
 	local offset = serverNow() - now()
 	eachRide(l.rides, 0, function(at, copper, parts)
@@ -1291,6 +1291,10 @@ function DR.MedalStats()
 		if shStart and at >= shStart and at <= shStop then
 			shiftPaid = shiftPaid + 1
 		elseif not shStart or at < shStart then
+			if not openHourPaid and type(l.open) == "table" and type(date) == "function"
+				and (tonumber(l.open[hourKey(at)]) or 0) > 0 then
+				openHourPaid = true
+			end
 			local dk = type(date) == "function" and date("%Y%m%d", at) or tostring(math.floor(at / 86400))
 			byDay[dk] = (byDay[dk] or 0) + 1
 		end
@@ -1298,13 +1302,7 @@ function DR.MedalStats()
 	local maxPre = 0
 	for _, n in pairs(byDay) do if n > maxPre then maxPre = n end end
 	out.maxShift = math.max(shiftPaid, maxPre)
-	if shiftPaid >= 1 then
-		out.hasShift = true
-	elseif out.paidRides >= 1 and type(l.open) == "table" then
-		for _, m in pairs(l.open) do
-			if (tonumber(m) or 0) > 0 then out.hasShift = true break end
-		end
-	end
+	out.hasShift = shiftPaid >= 1 or openHourPaid
 	if #times >= 3 then
 		table.sort(times)
 		for i = 1, #times - 2 do

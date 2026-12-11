@@ -225,3 +225,38 @@ test("driver medals 8: first-load backfill awards existing log medals quietly af
 	eq(#w.errors, 0, "no Lua errors")
 	T.clean(w)
 end)
+
+test("driver medals 9: DR.LogRide and DR.LogRating trigger W.CheckMilestones directly", function()
+	local w, d = driverWorld()
+	local W = d.W
+	local DR = W.Drive
+	DR.LogRide(60000, "Rider Tip", "t", 50000)
+	ok(earned(d, "firstfare"), "DR.LogRide triggers CheckMilestones for First Fare")
+	ok(earned(d, "firsttip"), "DR.LogRide triggers CheckMilestones for First Tip")
+	eq(d.events, 1, "one MILESTONE event fired (for First Tip; First Fare is quiet)")
+
+	DR.LogRating("ride-99", "Rider Tip", 5)
+	ok(earned(d, "fivestars"), "DR.LogRating triggers CheckMilestones for First Five Stars")
+	eq(d.events, 2, "second MILESTONE event fired for First Five Stars")
+	eq(#w.errors, 0, "no Lua errors")
+	T.clean(w)
+end)
+
+test("driver medals 10: First Shift does not credit a ride from another hour's open minutes", function()
+	local w, d = driverWorld()
+	local W = d.W
+	local l = log(d)
+	local t0 = os.time({ year = 2026, month = 11, day = 5, hour = 14, min = 0, sec = 0 })
+	local otherHourKey = os.date("%Y%m%d%H", t0 - 3600)
+	l.open[otherHourKey] = 30
+	addRide(l, t0, 50000, "Rider One", "Orgrimmar", 50000)
+	W.CheckMilestones()
+	ok(not earned(d, "firstshift"), "open minutes in a different hour do not earn First Shift")
+
+	local sameHourKey = os.date("%Y%m%d%H", t0)
+	l.open[sameHourKey] = 15
+	W.CheckMilestones()
+	ok(earned(d, "firstshift"), "open minutes in the ride's own hour earn First Shift")
+	eq(#w.errors, 0, "no Lua errors")
+	T.clean(w)
+end)
