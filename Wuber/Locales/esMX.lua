@@ -4173,6 +4173,10 @@ L["Open the Drive tab to see how selling summons works."] = "Abre la pestaña Co
 L["Tell a Warlock"] = "Avisar a un brujo"
 L["Posts one line in guild or party chat asking if anyone knows a Warlock who wants to drive."] = "Publica una línea en el chat de hermandad o grupo preguntando si alguien conoce a un brujo que quiera conducir."
 L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "¿Conoces a un brujo? Wuber busca conductores de invocación en este reino."
+-- L["Pioneer Driver: %d of %d confirmed summons."] = "Pioneer Driver: %d of %d confirmed summons."
+-- L["%d of %d place was left when this version came out."] = "%d of %d place was left when this version came out."
+-- L["%d of %d places were left when this version came out."] = "%d of %d places were left when this version came out."
+-- L["Hide this Pioneer Driver progress line for this character."] = "Hide this Pioneer Driver progress line for this character."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (aún no hay suficiente gente allí para hacer clic en el portal)."
@@ -4334,8 +4338,4 @@ L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "¿Con
 -- L["tells the price, "] = "dice el precio, "
 -- L["the summoning spell"] = "el hechizo de invocación"
 -- L["would cost "] = "costaría "
--- L["Pioneer Driver: %d of %d confirmed summons."] = "Pioneer Driver: %d of %d confirmed summons."
--- L["%d of %d place was left when this version came out."] = "%d of %d place was left when this version came out."
--- L["%d of %d places were left when this version came out."] = "%d of %d places were left when this version came out."
--- L["Hide this Pioneer Driver progress line for this character."] = "Hide this Pioneer Driver progress line for this character."
 end

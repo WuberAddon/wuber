@@ -4170,6 +4170,10 @@ L["Open the Drive tab to see how selling summons works."] = "開啟駕駛分頁�
 L["Tell a Warlock"] = "告訴術士朋友"
 L["Posts one line in guild or party chat asking if anyone knows a Warlock who wants to drive."] = "在公會或隊伍頻道發一句話，詢問是否有人認識想接單的術士。"
 L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "認識術士嗎？Wuber 正在本服尋找召喚司機。"
+-- L["Pioneer Driver: %d of %d confirmed summons."] = "Pioneer Driver: %d of %d confirmed summons."
+-- L["%d of %d place was left when this version came out."] = "%d of %d place was left when this version came out."
+-- L["%d of %d places were left when this version came out."] = "%d of %d places were left when this version came out."
+-- L["Hide this Pioneer Driver progress line for this character."] = "Hide this Pioneer Driver progress line for this character."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " （那裡的人還不夠點擊傳送門）。"
@@ -4329,8 +4333,4 @@ L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "認�
 -- L["tells the price, "] = "告知價格，"
 -- L["the summoning spell"] = "召喚法術"
 -- L["would cost "] = "需花費 "
--- L["Pioneer Driver: %d of %d confirmed summons."] = "Pioneer Driver: %d of %d confirmed summons."
--- L["%d of %d place was left when this version came out."] = "%d of %d place was left when this version came out."
--- L["%d of %d places were left when this version came out."] = "%d of %d places were left when this version came out."
--- L["Hide this Pioneer Driver progress line for this character."] = "Hide this Pioneer Driver progress line for this character."
 end

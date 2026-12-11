@@ -1359,8 +1359,7 @@ local function pioneerRaceText()
 	if count >= PIONEER_TARGET then return nil end
 	local total = N(W.PIONEER_PLACES) or 100
 	local first = W.Lf("Pioneer Driver: %d of %d confirmed summons.", count, PIONEER_TARGET)
-	local second = W.Plural(left, "%d of %d place was left when this version came out.",
-		"%d of %d places were left when this version came out.", total)
+	local second = W.Plural(left, "%d of %d place was left when this version came out.", "%d of %d places were left when this version came out.", total)
 	return first, second
 end
 

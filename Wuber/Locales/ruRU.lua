@@ -4260,6 +4260,11 @@ L["Open the Drive tab to see how selling summons works."] = "Откройте в
 L["Tell a Warlock"] = "Позвать чернокнижника"
 L["Posts one line in guild or party chat asking if anyone knows a Warlock who wants to drive."] = "Отправляет строку в чат гильдии или группы с вопросом, знает ли кто-то чернокнижника, желающего водить."
 L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "Знаете чернокнижника? Wuber ищет водителей призыва на этом сервере."
+-- L["Pioneer Driver: %d of %d confirmed summons."] = "Pioneer Driver: %d of %d confirmed summons."
+-- L["%d of %d place was left when this version came out."] = "%d of %d place was left when this version came out."
+-- L["%d of %d places were left when this version came out."] = "%d of %d places were left when this version came out."
+-- L["Hide this Pioneer Driver progress line for this character."] = "Hide this Pioneer Driver progress line for this character."
+-- L["plural few: %d of %d places were left when this version came out."] = "%d of %d places were left when this version came out."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (там пока недостаточно людей, чтобы кликнуть по порталу)."
@@ -4420,9 +4425,4 @@ L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "Зн�
 -- L["tells the price, "] = "называет цену, "
 -- L["the summoning spell"] = "заклинание призыва"
 -- L["would cost "] = "обошелся бы в "
--- L["Pioneer Driver: %d of %d confirmed summons."] = "Pioneer Driver: %d of %d confirmed summons."
--- L["%d of %d place was left when this version came out."] = "%d of %d place was left when this version came out."
--- L["%d of %d places were left when this version came out."] = "%d of %d places were left when this version came out."
--- L["plural few: %d of %d places were left when this version came out."] = "%d of %d places were left when this version came out."
--- L["Hide this Pioneer Driver progress line for this character."] = "Hide this Pioneer Driver progress line for this character."
 end

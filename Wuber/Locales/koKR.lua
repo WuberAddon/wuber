@@ -4170,6 +4170,10 @@ L["Open the Drive tab to see how selling summons works."] = "운행 탭을 열�
 L["Tell a Warlock"] = "흑마법사에게 알리기"
 L["Posts one line in guild or party chat asking if anyone knows a Warlock who wants to drive."] = "길드나 파티 채팅에 운행할 흑마법사를 아는지 묻는 한 줄을 올립니다."
 L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "흑마법사를 아시나요? Wuber가 이 서버에서 소환 기사를 찾고 있습니다."
+-- L["Pioneer Driver: %d of %d confirmed summons."] = "Pioneer Driver: %d of %d confirmed summons."
+-- L["%d of %d place was left when this version came out."] = "%d of %d place was left when this version came out."
+-- L["%d of %d places were left when this version came out."] = "%d of %d places were left when this version came out."
+-- L["Hide this Pioneer Driver progress line for this character."] = "Hide this Pioneer Driver progress line for this character."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (그곳에 차원문을 클릭할 사람이 아직 부족합니다)."
@@ -4329,8 +4333,4 @@ L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "흑�
 -- L["tells the price, "] = "가격을 알리는 중, "
 -- L["the summoning spell"] = "소환 주문"
 -- L["would cost "] = "예상 요금 "
--- L["Pioneer Driver: %d of %d confirmed summons."] = "Pioneer Driver: %d of %d confirmed summons."
--- L["%d of %d place was left when this version came out."] = "%d of %d place was left when this version came out."
--- L["%d of %d places were left when this version came out."] = "%d of %d places were left when this version came out."
--- L["Hide this Pioneer Driver progress line for this character."] = "Hide this Pioneer Driver progress line for this character."
 end
