@@ -2530,7 +2530,7 @@ do
 		end
 	end
 	screen({ id = "clicker_toast", side = "rider", unfold = true,
-		title = "Rider home: Mia needs a clicker toast with Click for her button",
+		title = "Rider home: Mia needs a clicker toast with Click to help button",
 		need = gate("the toast (UI.Toast, the tour's home)", function(W)
 			return type(W.UI) == "table" and type(W.UI.Toast) == "function" and haveTour("home")
 		end),
@@ -2543,7 +2543,7 @@ do
 			local real = realOf(w.UI, "Toast") or sunk
 			w.UI.Toast = real
 			local okT, t = pcall(real, w.Lf("%s needs a clicker.", "Mia"), "ask", function() end, nil,
-				{ label = w.L["Click for her"], fn = function() end })
+				{ label = w.L["Click to help"], fn = function() end })
 			w.UI.Toast = sunk
 			if not okT or type(t) ~= "table" then return "the clicker toast did not show" end
 			up[#up + 1] = t

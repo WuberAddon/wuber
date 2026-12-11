@@ -678,7 +678,7 @@ local function maybeAskToast(key, name)
 	local function clickFor()
 		offerKey(key)
 	end
-	local shown = UI.Toast(W.Lf("%s needs a clicker.", short), "ask", openTab, nil, { label = W.L["Click for her"], fn = clickFor })
+	local shown = UI.Toast(W.Lf("%s needs a clicker.", short), "ask", openTab, nil, { label = W.L["Click to help"], fn = clickFor })
 	if not shown then
 		db.clicker.toastAt = kept
 		return false

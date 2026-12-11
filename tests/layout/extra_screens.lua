@@ -1426,7 +1426,7 @@ function X.install(L, W)
 			end
 		end
 	end
-	-- (2.6.4 step 05d) Clicker toast "Mia needs a clicker. [Click for her]": tests/layout/clicker_toast_screens.lua
+	-- (2.6.4 step 05d) Clicker toast "Mia needs a clicker. [Click to help]": tests/layout/clicker_toast_screens.lua
 	do
 		local src = debug and debug.getinfo and debug.getinfo(1, "S").source or ""
 		local dir = src:match("^@(.*)[/\\]")

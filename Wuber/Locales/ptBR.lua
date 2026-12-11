@@ -4182,7 +4182,7 @@ L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "Conhe
 
 -- [05d] TODO: translate (08t)
 -- L["%s needs a clicker."] = "%s needs a clicker."
--- L["Click for her"] = "Click for her"
+-- L["Click to help"] = "Click to help"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (ainda não há gente suficiente lá para clicar no portal)."

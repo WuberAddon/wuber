@@ -1,5 +1,5 @@
 -- Clicker toast (2.6.4 step 05d): a player who pressed "I can click" in the last 30 minutes gets one quiet toast
--- when a Warlock's ask for clickers is heard: "Mia needs a clicker. [Click for her]". Limits: at most once in 10
+-- when a Warlock's ask for clickers is heard: "Mia needs a clicker. [Click to help]". Limits: at most once in 10
 -- minutes and three an hour (saved across /reload); never in a fight, an instance or on a ride.
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
@@ -50,7 +50,7 @@ local function offersSent(w, from, to)
 	return out
 end
 
-test("clicker toast: I can click hears ask, shows quiet toast, and Click for her sends offer", function()
+test("clicker toast: I can click hears ask, shows quiet toast, and Click to help sends offer", function()
 	local w, mia, d, captured = setup()
 	eq(d.W.Clickers.Available(true), true, "Dan says I can click")
 	w:advance(1)
@@ -61,11 +61,11 @@ test("clicker toast: I can click hears ask, shows quiet toast, and Click for her
 	eq(captured[1].text, "Mia needs a clicker.", "toast text names the Warlock")
 	ok(d.W.UI.ToastShowing(), "toast is on screen")
 	local t = captured[1].frame
-	ok(t and t.action and t.action:IsShown(), "Click for her button is shown")
-	eq(t.action.label:GetText(), "Click for her", "button label")
+	ok(t and t.action and t.action:IsShown(), "Click to help button is shown")
+	eq(t.action.label:GetText(), "Click to help", "button label")
 	d:clickOn(t.action)
 	w:advance(2)
-	eq(#offersSent(w, DAN), 1, "clicking Click for her sends the offer whisper")
+	eq(#offersSent(w, DAN), 1, "clicking Click to help sends the offer whisper")
 	eq(#mia.W.Clickers.Offers(), 1, "the Warlock has it")
 	eq(d.W.Clickers.Offered(key(MIA)), true, "Warlock marked offered")
 	local texts = H.drawnTextSet and H.drawnTextSet(d) or {}

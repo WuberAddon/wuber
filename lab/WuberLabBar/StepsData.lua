@@ -19,7 +19,7 @@ WuberLabBarSteps = {
 		-- [05b]
 		-- [05c]
 		-- [05d]
-		{ k = "s", n = 54, t = "Press I can click; when a second account asks for clickers, one toast offers Click for her." },
+		{ k = "s", n = 54, t = "Press I can click; when a second account asks for clickers, one toast offers Click to help." },
 		-- [05e]
 		{ k = "h", t = "Driver medals" },
 		-- [06a]

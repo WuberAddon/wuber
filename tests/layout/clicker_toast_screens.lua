@@ -1,4 +1,4 @@
--- Layout scene for 2.6.4 step 05d: the quiet toast "Mia needs a clicker. [Click for her]".
+-- Layout scene for 2.6.4 step 05d: the quiet toast "Mia needs a clicker. [Click to help]".
 -- Installed by tests/layout/extra_screens.lua (X.install calls this file's install), so it works alone
 -- (--screen clicker_toast) and inside a whole sweep.
 -- Returns install(L, W): adds the screen, returns the ids it added.
@@ -19,7 +19,7 @@ function X.install(L, W)
 		up = {}
 	end
 	L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = { id = "clicker_toast", side = "rider", unfold = true,
-		title = "Rider home: Mia needs a clicker toast with Click for her button",
+		title = "Rider home: Mia needs a clicker toast with Click to help button",
 		run = function(w)
 			local ok = base.run(w)
 			if w.UI and w.UI.state and w.UI.state.phone and w.UI.state.phone.Show then w.UI.state.phone:Show() end
@@ -30,7 +30,7 @@ function X.install(L, W)
 			local sunk = w.UI.Toast
 			w.UI.Toast = realToast
 			local t = realToast(w.Lf("%s needs a clicker.", "Mia"), "ask", function() end, nil,
-				{ label = w.L["Click for her"], fn = function() end })
+				{ label = w.L["Click to help"], fn = function() end })
 			w.UI.Toast = sunk
 			if type(t) ~= "table" then return "the clicker toast did not show" end
 			up[#up + 1] = t

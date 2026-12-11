@@ -2676,5 +2676,5 @@ return {
 	{ id = "[icons] <Button> @Cards.lua", screen = "clicker_toast" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Booty Bay <Button> @Home.lua", screen = "clicker_toast" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "To Booty Bay · No helpers needed <Button> @Cards.lua", screen = "clicker_toast" }, -- added by tools/update-gates.sh: probe it, then remove this line
-	{ id = "Click for her <Button> @Toasts.lua", screen = "clicker_toast" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Click to help <Button> @Toasts.lua", screen = "clicker_toast" }, -- added by tools/update-gates.sh: probe it, then remove this line
 }
