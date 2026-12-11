@@ -2267,6 +2267,7 @@ for _, part in ipairs({ "core/registry_test", "core/base_test",
 	"net/rings_list_rider2_test", -- rings build: the second half of the rider-list tests
 	"net/rings_trust_test", -- rings build: placeholder, filled by its part
 	"net/rings_many_test", -- rings build: placeholder, filled by its part
+	"net/rings_fix_protocol_test", -- rings build: the protocol fixes of the first review round
 	"net/rings_demand_test", -- rings build: closed windows, subscriptions and the outbox under load (ring closure part)
 	"round8_e",
 	"ui/rider/worldmap_test", "ui/rider/booking_test", "ui/rider/place_page_test", "ui/rider/confirm_plain_test", "ui/rider/where_to_test", "ui/rider/for_you_row_test", "ui/rider/home_folded_fixes_test", "ui/fold_test", "ui/share_test", "ui/rider/wrapped_test", "ui/rider/trips_test", "ui/bird_test", "ui/next_stop_card_test", "ui/commands_test",

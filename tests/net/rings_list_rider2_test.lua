@@ -96,13 +96,16 @@ local function handHome(seed, lhName, opts)
 end
 
 -- Keeps a hand-driven lighthouse alive: whenever the rider has sent her a list question, she answers with her D.
-local function tend(w, r, lh, seconds)
+local function tend(w, r, lh, seconds, withM)
 	local seen = #qsFrom(w, r.player.name)
 	for _ = 1, seconds do
 		w:advance(1)
 		local qs = qsFrom(w, r.player.name)
 		for i = seen + 1, #qs do
-			if qs[i].to:lower() == lh:lower() and qs[i].ask then dFrom(w, r, lh) end
+			if qs[i].to:lower() == lh:lower() and qs[i].ask then
+				dFrom(w, r, lh)
+				if withM then mFrom(w, r, lh, "f", {}) end -- (a new home is a driver who sent an M: an empty f says "served, nothing to send")
+			end
 		end
 		seen = #qs
 	end
@@ -714,12 +717,12 @@ test("rings list rider: a place this client cannot validate is kept as received:
 	dFrom(w, r, LH)
 	w:advance(2)
 	mFrom(w, r, LH, "f", { row("Bea Told", 6000) }, ODD)
+	local seen = #qsFrom(w, TESTCHAR) -- (she is home with this M: the question for everything goes at once)
 	w:advance(2)
 	local d = listed(r, "Bea Told")
 	ok(d and d.told, "told")
 	eq(d.toldPlace, ODD, "her place as received")
-	-- the next renewal: her field 6 holds the code of the row with the place as the home wrote it
-	local seen = #qsFrom(w, TESTCHAR)
+	-- the next question: her field 6 holds the code of the row with the place as the home wrote it
 	local renew
 	for _ = 1, 130 do
 		tend(w, r, LH, 1)
@@ -766,7 +769,7 @@ test("rings list rider: the window opening, lists on: closing the window ends th
 	clearQs(r)
 	local before = #qsFrom(w, TESTCHAR)
 	r.W.UI.Toggle(true)
-	tend(w, r, LH, 30)
+	tend(w, r, LH, 30, true)
 	local asked = {}
 	local qs = qsFrom(w, TESTCHAR)
 	for i = before + 1, #qs do asked[qs[i].to] = true end

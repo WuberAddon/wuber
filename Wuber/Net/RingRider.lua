@@ -76,6 +76,7 @@ local K = {
 	TRY_GAP = 1,                   -- seconds between two searches for a home
 	OLD_SCAN = 5,                  -- seconds between two looks for older-version drivers in the list
 	BURST_WAIT = 12,               -- with lists on the window-opening burst waits this long for a home before it goes
+	M_WAIT = 12,                   -- a ring-capable driver who answered a first list question with her D alone: her M may still come this long after the question; then she did not take me
 	-- the closed window (section A and B: the switch alone)
 	CLOSED_GAP = 600,              -- with the window closed only favourites and seen drivers last at a watched place are asked, each at most this often
 }
@@ -287,7 +288,7 @@ local L = {
 	old = {}, oldAsked = {}, oldScan = 0, -- older-version drivers seen this session, and when a round last asked them
 	changed = false,
 	st = { l = 0, s = 0, failures = 0, rehomed = 0, homes = 0, ignored = 0, refused = 0, replaced = 0, toldTotal = 0,
-		lists = { f = 0, c = 0, s = 0 }, dropped = { g = 0, sole = 0, keep = 0, hidden = 0, open = 0 }, errors = 0 },
+		lists = { f = 0, c = 0, s = 0 }, dropped = { g = 0, sole = 0, keep = 0, hidden = 0, open = 0 }, errors = 0, notTaken = 0 },
 	lastError = nil,
 }
 
@@ -342,6 +343,17 @@ local function wantedPlace()
 		return type(f) == "table" and f.place or nil
 	end)
 	if ok and type(place) == "string" and place ~= "" then return place end
+	-- the simple "Where to?" screen (no filter, not the list view, not Advanced): the place picked there
+	local picked = pcall(function()
+		local ui = W.Mod("UI.Kit").ui
+		if type(ui) == "table" and not ui.filter and not ui.homeList and type(ui.wherePlace) == "string" and ui.wherePlace ~= ""
+			and not (W.Advanced and W.Advanced()) then
+			place = ui.wherePlace
+			return
+		end
+		place = nil
+	end)
+	if picked and type(place) == "string" and place ~= "" then return place end
 	return ""
 end
 
@@ -387,7 +399,7 @@ end
 -- toldAt, toldAge. Its place is the M's place.
 -- The place of a told row: as a beacon with no map position and this text for a place gives it (empty: no set destination).
 local function setPlace(d, place)
-	d.toldPlace = (type(place) == "string" and place ~= "") and place or nil -- (as the home wrote it: the codes and the checks use this, whatever this client makes of the name)
+	d.toldPlace = type(place) == "string" and place or "" -- (as the home wrote it, an empty place too: the codes and the checks use this, whatever this client makes of the name)
 	local wire = W.CleanDest(place or "")
 	d.destWire = wire ~= "" and wire or nil
 	d.dest, d.destOk = W.ValidDest(wire, nil, nil, nil)
@@ -442,8 +454,8 @@ local function applyRow(row, from, place, t, me)
 		if d and d.told and meta and meta.vouchers[from] then
 			meta.vouchers[from] = nil
 			if next(meta.vouchers) == nil then dropTold(key, "g") end
-		elseif d and not d.told then
-			trust("goneSaid", from, key)
+		elseif d and not d.told and row.mark == 1 then
+			trust("goneSaid", from, key) -- (only her word as heard first-hand is a voice: hearsay is not)
 		end
 		return false
 	end
@@ -476,7 +488,7 @@ end
 -- The place of a row for the codes and the place tests: a told row keeps the place its home wrote (a name this client cannot
 -- validate would otherwise turn into "Unknown" and give a code the home does not know); a first-hand row, its own place.
 local function placeOf(d)
-	if d.told and d.toldPlace then return d.toldPlace end
+	if d.told and d.toldPlace ~= nil then return d.toldPlace end
 	return d.dest
 end
 
@@ -774,7 +786,22 @@ local function advanceHome(t)
 	end
 	local off = B.fb.offlineUntil[h.key]
 	if off and off > t then failHome(t) return end -- bounced
-	local answered = a.got or (a.sentAt ~= nil and (B.fb.answeredAt[h.key] or -1) >= a.sentAt)
+	local dOnly = not a.got and a.sentAt ~= nil and (B.fb.answeredAt[h.key] or -1) >= a.sentAt
+	if dOnly and h.state == "asking" then
+		local d = W.drivers[h.key] or (W.hiddenDrivers and W.hiddenDrivers[h.key])
+		if capable(d) then
+			-- a driver who speaks lists answered with her D and sent no M (yet): home is the driver who sent an M. A full or
+			-- wrong-place lighthouse answers her D alone; one who took me with nothing to give sends an empty f. Her M may still
+			-- be in the outbox: after K.M_WAIT she did not take me, and the search goes on without a failure.
+			if t - a.sentAt > K.M_WAIT then
+				L.tried[h.key] = t + K.RETRY_SAME
+				L.st.notTaken = L.st.notTaken + 1
+				loseHome(t)
+			end
+			return
+		end
+	end
+	local answered = a.got or dOnly
 	if answered then
 		h.ask = nil
 		if h.state == "asking" then
@@ -1046,5 +1073,5 @@ function Mod.listStats()
 		backingOff = L.nextAt > now(), homes = s.homes, rehomed = s.rehomed, told = toldCount(), toldTotal = s.toldTotal,
 		dropped = { g = s.dropped.g, sole = s.dropped.sole, keep = s.dropped.keep, hidden = s.dropped.hidden, open = s.dropped.open },
 		lists = { f = s.lists.f, c = s.lists.c, s = s.lists.s }, ignored = s.ignored, refused = s.refused,
-		replaced = s.replaced, errors = s.errors, home = Mod.home() }
+		replaced = s.replaced, errors = s.errors, notTaken = s.notTaken, home = Mod.home() }
 end

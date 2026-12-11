@@ -785,7 +785,10 @@ local function serve(w, r, alive, seconds, hook)
 		local qs = rQs(w, r)
 		for j = seen + 1, #qs do
 			local to = qs[j].to
-			if alive[to] then rD(w, r, to, alive[to]) end
+			if alive[to] then
+				rD(w, r, to, alive[to])
+				if qs[j].ask == "l" then rM(w, r, to, "f", {}) end -- (a home is a driver who sent an M: an empty f is "served, nothing to send")
+			end
 			if hook then hook(qs[j]) end
 		end
 		seen = #qs
@@ -995,6 +998,7 @@ test("rings trust gone (rider): one teller about a driver she heard herself star
 	local w2, r2 = riderWorld(20, { LH })
 	local TR2 = r2.W.Mod("Net.RingTrust")
 	rD(w2, r2, LH) rD(w2, r2, SO, 6200) rD(w2, r2, LH2, 6300)
+	rM(w2, r2, LH, "f", {})
 	local victim
 	local tellers = 0
 	serve(w2, r2, { [LH] = 6000 }, 90, function(q)

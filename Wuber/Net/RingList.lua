@@ -651,18 +651,18 @@ local function lighthouse(addr, name, key, q, t)
 	if gapAt and t - gapAt < K.LIST_GAP then
 		-- asked again too soon: the question only refreshes her subscription and her codes
 		if sub and sameFilter(filter, sub.place) then sub.at, sub.codes, sub.pending = t, q.codes, false end
-		return
+		return sub == nil and "turned away" or nil
 	end
 	S.gap[key] = t
 	if filter == nil then
 		-- another place than my ring: drivers I heard first-hand there, if any (no subscription)
 		dropSub(key)
 		stageNames(key, addr, namesOf(heldRows(q.place, key, false)))
-		return
+		return "turned away"
 	end
 	if not sub and S.nSubs >= K.SUBS_MAX then
 		stageNames(key, addr, namesOf(sortRows(ringRows(filter, key))))
-		return
+		return "turned away"
 	end
 	local first = sub == nil
 	if first then
@@ -690,8 +690,13 @@ local function lighthouse(addr, name, key, q, t)
 	end
 	sub.name, sub.addr, sub.place, sub.codes, sub.held, sub.at, sub.pending = name, addr, filter, q.codes, held, t, false
 	local rows = ringRows(filter, key)
-	for _, r in ipairs(heldRows(filter, key, true)) do
-		if r.mark == 0 then rows[#rows + 1] = r end
+	-- (what she asked for decides the extra rows: a place ring answers a rider of its own place with filter "", but the pulled
+	-- rows of other places are not hers; a rider of everything gets the first-hand rows of other places too once my ring has
+	-- narrowed to my place and so leaves them out)
+	local narrowed, inRing = rings().place() ~= nil, {}
+	for _, r in ipairs(rows) do inRing[r.key] = true end
+	for _, r in ipairs(heldRows(q.place, key, true)) do
+		if (r.mark == 0 or (narrowed and q.place == "")) and not inRing[r.key] then rows[#rows + 1] = r end
 	end
 	rows = lacking(rows, q.codes, held)
 	-- a row she holds that is no longer in her place (the driver left, or moved to another place) is told as gone
@@ -726,6 +731,14 @@ local function lighthouse(addr, name, key, q, t)
 		offerRows("answer", key, addr, first and "f" or "c", rows, K.FIRST_MESSAGES, { sub = sub, overflow = function(left)
 			if S.subs[key] == sub then oweRows(sub, left) end
 		end })
+	elseif first then
+		-- subscribed and nothing to send: an empty f says so. Without it her home could not tell "you are served" from a full
+		-- or wrong-place lighthouse, who answers with her D alone. (A renewal with nothing new sends nothing.)
+		stage("answer", key, ":m", addr, "M", function()
+			if S.subs[key] ~= sub or not Mod.on() or not openDriver() then return nil end
+			S.stats.f = S.stats.f + 1
+			return (Mod.buildM("f", {}, nil, q.place))
+		end)
 	end
 end
 
@@ -764,9 +777,14 @@ function Mod.asked(addr, name, key, fields)
 		local q = Mod.parseQ(fields)
 		if not q or key == myKey() or not openDriver() then return end
 		local t = now()
-		if q.ask == "l" then lighthouse(addr, name, key, q, t)
+		-- (a rider turned away and a driver's check are not riders for the plain pushes of my D: today's handler has just enrolled her)
+		if q.ask == "l" then
+			if lighthouse(addr, name, key, q, t) == "turned away" then B().fb.riders[key] = nil end
 		elseif q.ask == "s" then secondOpinion(addr, key, q, t)
-		else driverCheck(addr, key, q) end
+		else
+			B().fb.riders[key] = nil
+			driverCheck(addr, key, q)
+		end
 	end)
 	if not ok then S.stats.errors, S.lastError = S.stats.errors + 1, tostring(err) end
 end

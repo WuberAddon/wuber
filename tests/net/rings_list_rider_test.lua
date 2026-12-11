@@ -333,6 +333,7 @@ test("rings list rider: the wanted place is the place filter of the rider list (
 	eq(Mod.stats().lists.questions.l, 1, "no place wanted: one list question for everything")
 	eq(qsFrom(w, TESTCHAR)[#qsFrom(w, TESTCHAR)].fields[4], "", "with field 4 empty")
 	dFrom(w, r, LH)
+	mFrom(w, r, LH, "f", {}) -- (her M: a driver is home once she has sent one; an empty f is "you are served, nothing to send")
 	w:advance(2)
 	eq(Mod.home(), r.W.Key(LH), "she is home, for everything")
 	r.W.UI.SetSearch(SPOT)
@@ -357,6 +358,7 @@ test("rings list rider: an older-version driver who answers stays listed but is 
 	for _, q in ipairs(qsFrom(w, TESTCHAR)) do if q.to == LH2 and q.ask == "l" then asked2 = true end end
 	ok(asked2, "the next candidate was asked")
 	dFrom(w, r, LH2)
+	mFrom(w, r, LH2, "f", {})
 	w:advance(2)
 	eq(Mod.home(), r.W.Key(LH2), "the next candidate is home")
 	T.clean(w)
