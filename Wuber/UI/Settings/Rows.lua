@@ -3,7 +3,7 @@
 --   options. (design 2) A page is groups of rows (T.RowGroup): row() adds a row to the group of the row before it,
 --   section() starts a new group under a quiet heading that does not say the page's name again.
 -- API: UI.settings
--- Internals: LISTWORDS, buildNoteRows, buildNotesSwitch, INNER, KEYWORDS, N, PAD, S, TOP_H, WIN_W, btn, index, buildDriving, keyRow, optToggle, tipsOn, setTips, buildDriving2, buildDriving3, buildRiding8, buildRidingAdv,
+-- Internals: LISTWORDS, buildNoteRows, buildNotesSwitch, INNER, KEYWORDS, N, PAD, S, TOP_H, WIN_W, btn, index, buildDriving, keyRow, optToggle, tipsOn, setTips, buildDriving2, buildDriving3, buildRiding8, buildRidingAdv, syncStarterNote,
 --   buildWindow8, languageRow, eatsRow, sync8, buttonRow, call, db, dopts, hiddenCount, inCombat, isWarlock, row, runCheck,
 --   safeScript, section, headingText, groupAt, grow, set, st, toggleRow, friendlyPlatesOn, turnOnPlates, newerVersion, aboutText,
 --   syncUpdates (round 11); (decisions N) resetDone ("3 settings reset." with Undo for 10 s), SENDING and sendingRow (the
@@ -232,16 +232,8 @@ end
 -- (quick wins) a quiet line of plain text under a switch's own words, inside the switch's row (the same card, no divider
 -- between, no control). It wraps and the row grows; ctl is the switch (st.controls[...]), y the y under its row.
 -- Returns the new y and the text. The row's label, sub line and tooltip are not touched.
-local function noteUnder(ctl, y, text)
-	local r = ctl and ctl.row
-	if not (r and r.group and not r.below) then return y end
-	local f = CreateFrame("Frame", nil, r)
-	f:SetSize(INNER - 28, 14)
-	f.text = T.Para(f, "caption", "muted", INNER - 28, "regular")
-	f.text:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
+local function fitNoteUnderPara(f, text)
 	local ph = f.text:SetPara(text)
-	-- (k4) a run with no spaces wider than the room (Chinese) breaks inside the word: its lines are counted as Help counts them
-	-- (a word that fits changes nothing)
 	local Pages = W.Mod("UI.Settings.Pages")
 	for word in tostring(text):gmatch("%S+") do
 		if (N(T.MeasureText(word, "caption", "regular")) or 0) * 1.07 > INNER - 28 then
@@ -257,12 +249,62 @@ local function noteUnder(ctl, y, text)
 		end
 	end
 	f:SetHeight(ph)
+end
+
+local function noteUnder(ctl, y, text)
+	local r = ctl and ctl.row
+	if not (r and r.group and not r.below) then return y end
+	local f = CreateFrame("Frame", nil, r)
+	f:SetSize(INNER - 28, 14)
+	f.text = T.Para(f, "caption", "muted", INNER - 28, "regular")
+	f.text:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
+	fitNoteUnderPara(f, text)
 	local before = N(r:GetHeight()) or 0
 	r.below = f
 	r.group:Layout()
 	local extra = (N(r:GetHeight()) or before) - before
 	r.group.nextY = r.group.nextY + extra
 	return y + extra, f
+end
+
+local function syncStarterNote()
+	local ctl = st and st.controls and st.controls["starter"]
+	local r = ctl and ctl.row
+	if not (r and r.group) then return false end
+	local hl = type(W.HelperListInfo) == "function" and call(W.HelperListInfo) or nil
+	local listText
+	if type(hl) == "table" and hl.count then
+		local useChecked = type(hl.checked) == "number" and hl.checked > 0
+		local hhmm = type(date) == "function" and date("%H:%M", useChecked and hl.checked or hl.made) or "00:00"
+		listText = useChecked
+			and W.Lf("Wuber list: %d names from the Wuber Helper, checked %s. Type /reload to load a newer one.", hl.count, hhmm)
+			or W.Lf("Wuber list: %d names from the Wuber Helper, loaded %s. Type /reload to load a newer one.", hl.count, hhmm)
+	end
+	local outdated = type(W.HelperOutdated) == "function" and call(W.HelperOutdated) == true
+	local outdatedText = outdated and W.L["Your Wuber Helper is out of date: wuber.io/helper"] or nil
+	local text = listText and outdatedText and (listText .. "\n" .. outdatedText) or listText or outdatedText
+	if st.starterNoteText == text then return false end
+	st.starterNoteText, st.notes = text, st.notes or {}
+	local before = N(r:GetHeight()) or 0
+	if text then
+		if not r.below and r._below then r.below, r._below = r._below, nil; r.below:Show() end
+		if r.below then
+			fitNoteUnderPara(r.below, text)
+			r.group:Layout()
+			r.group.nextY = r.group.nextY + ((N(r:GetHeight()) or before) - before)
+		else
+			noteUnder(ctl, 0, text)
+		end
+		st.notes.helperList = listText and r.below or nil
+		st.notes.helperOutdated = outdatedText and r.below or nil
+	else
+		if r.below then
+			r.below:Hide(); r._below, r.below = r.below, nil; r.group:Layout()
+			r.group.nextY = r.group.nextY + ((N(r:GetHeight()) or before) - before)
+		end
+		st.notes.helperList, st.notes.helperOutdated = nil, nil
+	end
+	return true
 end
 
 local function toggleRow(parent, y, key, label, desc, tip, get, put)
@@ -1049,21 +1091,10 @@ local function buildDriving(drive, dy)
 			W.Fire("SETTINGS", "starter")
 			if type(W.SendBeacon) == "function" then call(W.SendBeacon) end
 		end)
-	local hl = type(W.HelperListInfo) == "function" and call(W.HelperListInfo) or nil
-	local outdated = type(W.HelperOutdated) == "function" and call(W.HelperOutdated) == true
-	local outdatedText = outdated and W.L["Your Wuber Helper is out of date: wuber.io/helper"] or nil
-	if type(hl) == "table" and hl.count then
-		local useChecked = type(hl.checked) == "number" and hl.checked > 0
-		local hhmm = type(date) == "function" and date("%H:%M", useChecked and hl.checked or hl.made) or "00:00"
-		local text = useChecked
-			and W.Lf("Wuber list: %d names from the Wuber Helper, checked %s. Type /reload to load a newer one.", hl.count, hhmm)
-			or W.Lf("Wuber list: %d names from the Wuber Helper, loaded %s. Type /reload to load a newer one.", hl.count, hhmm)
-		if outdatedText then text = text .. "\n" .. outdatedText end
-		dy, st.notes.helperList = noteUnder(st.controls["starter"], dy, text)
-		if outdatedText then st.notes.helperOutdated = st.notes.helperList end
-	elseif outdatedText then
-		dy, st.notes.helperOutdated = noteUnder(st.controls["starter"], dy, outdatedText)
-	end
+	local beforeStarterH = st.controls["starter"] and st.controls["starter"].row and (N(st.controls["starter"].row:GetHeight()) or 0) or 0
+	syncStarterNote()
+	local afterStarterH = st.controls["starter"] and st.controls["starter"].row and (N(st.controls["starter"].row:GetHeight()) or 0) or 0
+	dy = dy + (afterStarterH - beforeStarterH)
 	-- (Group Finder, B1) off by default; its words are drafts kept in W.GroupFinder.DRAFT_WORDS
 	if type(W.GroupFinder) == "table" and type(W.GroupFinder.DRAFT_WORDS) == "table" then
 		local gw = W.GroupFinder.DRAFT_WORDS
@@ -1839,6 +1870,7 @@ Mod.INNER = INNER
 Mod.aboutText = aboutText
 Mod.NOTES = NOTES
 Mod.noteUnder = noteUnder
+Mod.syncStarterNote = syncStarterNote
 Mod.KEYWORDS = KEYWORDS
 Mod.index = index
 Mod.N = N

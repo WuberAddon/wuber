@@ -203,6 +203,7 @@ local function loadCoverage()
 	local knownSettingsScreenControls = {
 		"[circle] <Button> @Panel.lua",
 		"[circle] <Slider> @Panel.lua",
+		"[circle] <Slider> @Rows.lua",
 		"Reset <Button> @Panel.lua",
 		"Ask or search: how do I mute sounds? <Frame> @Find.lua",
 		"(no label) Find.lua <EditBox> @Find.lua",

@@ -659,6 +659,9 @@ function UI.UpdateSettings()
 		mr.desc:SetTextColor(T.RGB("muted"))
 	end
 	-- Driving
+	if type(RowsMod.syncStarterNote) == "function" and RowsMod.syncStarterNote() then
+		UI.LayoutSettings()
+	end
 	for _, key in ipairs({ "autoInvite", "autoReply", "autoPublic", "acceptUnder", "kickAfter" }) do
 		local t = c["drive." .. key]
 		if t and t.get then

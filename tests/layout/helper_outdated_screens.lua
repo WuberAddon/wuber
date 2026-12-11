@@ -9,8 +9,14 @@ function M.install(L, W)
 	end
 	if not base or type(base.run) ~= "function" then return {} end
 
-	local K = L.PhotoKit or {}
-	local shotStub = K.shotStub
+	local function shotStub(tbl, key, value)
+		local t = L.PhotoKit
+		if type(t) ~= "table" then return false end
+		t.shotStubs = t.shotStubs or {}
+		t.shotStubs[#t.shotStubs + 1] = { tbl, key, tbl[key] }
+		tbl[key] = value
+		return true
+	end
 	local function mod(w, name)
 		return type(w) == "table" and type(w.Mod) == "function" and w.Mod(name) or nil
 	end
@@ -22,7 +28,9 @@ function M.install(L, W)
 		unfold = true,
 		title = "Settings > Driving with outdated Wuber Helper note",
 		run = function(w)
-			w.HelperOutdated = function() return true end
+			if shotStub(w, "HelperOutdated", function() return true end) == false then
+				return "no shot stub (L.PhotoKit)"
+			end
 			local r = base.run(w)
 			if r ~= true then return r end
 			local P = mod(w, "UI.Settings.Panel")
