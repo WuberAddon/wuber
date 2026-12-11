@@ -72,7 +72,7 @@ local SAVED = { "id", "driver", "addr", "driverKey", "service", "dest", "price",
 	"origGroup", "wasGrouped", "waitingOut", "autoAccepted", "payClicked", "noAddon",
 	"startedAt", "arrivedAt", "arrivedZone", "unpaid", "removed", "endedBy", "flightCost", "flightExact", "paidSoFar",
 	"payee", "payto", "summoner", "summonedBy", "crew",
-	"voucher", "voucherCover", "voucherTaken", "voucherRefused", "fare", "raincheck", "paidAt", "endedAt", "showPass", "arrivalSent", "thankSent" } -- (2.3.0: raincheck; round 9: showPass; 2.4: arrivalSent; 2.6.2: thankSent)
+	"voucher", "voucherCover", "voucherTaken", "voucherRefused", "fare", "raincheck", "paidAt", "endedAt", "showPass", "arrivalSent", "thankSent", "moneyBefore" } -- (2.3.0: raincheck; round 9: showPass; 2.4: arrivalSent; 2.6.2: thankSent)
 
 -- 2.3.0 (W.Raincheck.CanAsk): rideId -> { paidAt (in full, by trade), endedAt } (time(); session, <= 20); also r.paidAt/endedAt (saved)
 local rideTimes, rideTimesOrder = {}, {}
@@ -143,10 +143,16 @@ local function advance(r, state)
 	return true
 end
 
+-- Whether the ride's driver, or whoever invited us for it, is in our group.
+local function rideGroup(r)
+	return W.InGroupWith(r.driverKey) or (r.inviter ~= nil and W.InGroupWith(r.inviter))
+end
+
 -- Ends the ride (declined, cancelled, timeout, failed). Fires "RIDE".
 local function finish(r, state, reason)
 	if r ~= W.ride or ENDED[r.state] then return false end
 	r.state, r.reason, r.changed = state, reason, now()
+	r.endedInGroup = rideGroup(r) or nil
 	r.summonUp, r.summonNoName = false, nil
 	if r.paid then noteTime(r, "endedAt") end -- (2.3.0: a paid ride that failed may ask for a raincheck)
 	if not booking.active then booking.movedOn = {} end
@@ -197,15 +203,11 @@ W.On("CHAT_MSG_SYSTEM", function(text)
 	end
 end)
 
--- Whether the ride's driver, or whoever invited us for it, is in our group.
-local function rideGroup(r)
-	return W.InGroupWith(r.driverKey) or (r.inviter ~= nil and W.InGroupWith(r.inviter))
-end
-
 -- A ride that ended only because its driver went quiet or offline (timeout, failed, "closed") comes back
--- when we are in that driver's group within 120 s; never a paid, cancelled or rider-ended ride.
+-- when we are in that driver's group within 120 s; never a paid, cancelled, rider-ended,
+-- already-grouped, or ended-in-group ride.
 local function revive(r)
-	if not r or not ENDED[r.state] or r.paid or r.endedBy then return false end
+	if not r or not ENDED[r.state] or r.paid or r.endedBy or r.wasGrouped or r.endedInGroup then return false end
 	if not (r.state == "timeout" or r.state == "failed" or (r.state == "declined" and r.reason == "closed")) then return false end
 	if now() - (r.changed or 0) > 120 or not rideGroup(r) then return false end
 	r.state, r.reason, r.changed, r.heldAt = "ingroup", nil, now(), nil
@@ -1042,12 +1044,17 @@ W.On("TRADE_SHOW", function()
 		local who = W.UnitName("npc")
 		r.moneyBefore = nil
 		r.stranger = who
+		persist(r)
 		W.Fire("TRADE_STRANGER", who, r)
 		return
 	end
 	r.stranger = nil
 	r.moneyBefore = money()
-	if rank >= RANK.arrived and rank < RANK.paying then advance(r, "paying") end
+	if rank >= RANK.arrived and rank < RANK.paying then
+		advance(r, "paying")
+	else
+		persist(r)
+	end
 end)
 
 W.On("TRADE_ACCEPT_UPDATE", function(mine, theirs)
@@ -1128,6 +1135,7 @@ W.On("TRADE_CLOSED", function()
 		-- no "Trade complete." in 5 s: it didn't go through
 		if r.tradeClosedAt == closedAt and not tradeCompleted(r) and not (r.moneyUntil and now() <= r.moneyUntil) then
 			r.moneyBefore, r.moneyUntil, r.tradeClosedAt = nil, nil, nil
+			if r == W.ride then persist(r) end
 		end
 	end)
 end)

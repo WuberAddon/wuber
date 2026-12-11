@@ -96,3 +96,27 @@ test("drive.trade: D1 never records a vendor as NPC or a trade during a raid", f
 	eq(DR.Stats().copper, 0, "in raid mode no fare is recorded")
 	T.clean(w)
 end)
+
+test("drive.trade: rider enters gold and accepts before driver /reload, driver accepts last on real client", function()
+	local w, d, r = setupArrivedTrade()
+	w.tradeOrder = "real"
+	w:typeTradeMoney(r.player, 5, 0, 0)
+	w:tradeAccept(r.player)
+	w:advance(0.3)
+
+	local d2 = w:reload(d)
+	w:advance(1)
+	local DR = d2.W.Drive
+	eq(DR.trade, nil, "control: DR.trade is nil right after reload before any trade event")
+	local paidEvents = 0
+	d2.W.Listen("DRIVE_PAID", function() paidEvents = paidEvents + 1 end)
+
+	w:tradeAccept(d2.player)
+	w:advance(2)
+
+	eq(paidEvents, 1, "driver recorded exactly one DRIVE_PAID when accepting last after reload")
+	eq(DR.Stats().copper, 50000, "driver earnings log has 5g (50000c) from the rider")
+	local c = DR.customers[RIDER_KEY]
+	eq(c and c.state, "paid", "rider row shows paid on the driver's list")
+	T.clean(w)
+end)
