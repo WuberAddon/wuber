@@ -465,6 +465,7 @@ function DR.LastRide()
 		local at = cap and tonumber(lastRideFrom[cap])
 		if at and (nowWall() - at) <= LAST_RIDE_TTL then return true end
 		if cap then lastRideFrom[cap] = nil end
+		return false
 	end
 	local ch = DR.char()
 	local lr = ch and ch.lastRide
@@ -498,6 +499,7 @@ function DR.ClearLastRideFrom()
 end
 
 function DR.CheckLastRide()
+	if DR.IsCaptain and not DR.IsCaptain() then return false end
 	if closingLastRide or not DR.LastRide() then return false end
 	if DR.UnfinishedCount() > 0 then return false end
 	closingLastRide = true

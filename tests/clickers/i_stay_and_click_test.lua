@@ -341,3 +341,34 @@ test("05b stay: 120s Stay timer is cancelled when leaving for a new crew", funct
 	eq(DRb.CaptainKey(), key(ZED), "old 120s Stay timer does not leave new crew")
 	T.clean(w)
 end)
+
+test("05b stay: CheckLastRide does not run on non-captain helper or read stale ch.lastRide", function()
+	local w, a, b = setupCrew()
+	local DRa, DRb = a.W.Drive, b.W.Drive
+	-- Stale solo ch.lastRide on a crew member must not leak through DR.LastRide()
+	local chb = DRb.char()
+	chb.lastRide = { at = os.time() + 1000 }
+	ok(not DRb.LastRide(), "non-captain LastRide ignores stale local ch.lastRide")
+
+	-- Captain sets LastRide with an unsynced local queued rider; helper has 0 unfinished
+	DRa.Create(R1, "queued", "whisper")
+	DRa.SetLastRide(true)
+	w:advance(1.5)
+	eq(DRb.CheckLastRide(), false, "non-captain CheckLastRide returns false")
+	ok(DRa.Selling(), "captain remains open while local rider is queued")
+	T.clean(w)
+end)
+
+test("05b stay: switching to raid mode clears stayUntil", function()
+	local w, a = setupCrew()
+	local DRa = a.W.Drive
+	DRa.SetOpt("kickAfter", true)
+	DRa.SetOpt("kickNow", true)
+	DRa.Apply("STAY", key(BEA), "120")
+	w:advance(121)
+	DRa.SetMode("raid")
+	DRa.SetMode("sell")
+	DRa.SetOpen(true)
+	eq(#(DRa.ExpiredStayCrew()), 0, "raid mode clears stayUntil")
+	T.clean(w)
+end)
