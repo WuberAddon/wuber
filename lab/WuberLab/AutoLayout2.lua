@@ -2644,6 +2644,33 @@ do
 end
 
 ---------------------------------------------------------------------------
+-- tests/layout/thank_yous_screens.lua: Earnings with recent rider thank-yous
+---------------------------------------------------------------------------
+
+screen({ id = "earnings_thanks", side = "driver",
+	title = "Earnings: recent rider thank-yous",
+	need = gate("recent thank-yous on Earnings (Drive.RecentThanks, the tour's earnings)", function(W)
+		return type(W.Drive) == "table" and type(W.Drive.RecentThanks) == "function" and haveTour("earnings")
+	end),
+	run = function(w)
+		local dr, d = w.Drive, w.Driver
+		if shotStub(w, "Advanced", function() return false end) == false then return "no shot stub (L.PhotoKit)" end
+		shotStub(dr, "RecentThanks", function()
+			return {
+				{ name = "Dan", text = "thanks, you saved my raid." },
+				{ name = "Bea", text = "fast summon!" },
+			}
+		end)
+		local r = runOf("earnings")(w)
+		if r ~= true then return r end
+		local e = w.UI and w.UI.drive and w.UI.drive.screens and w.UI.drive.screens.earnings
+		if e and e.update then e.update() end
+		return true
+	end,
+	hide = function()
+		local b = tourScreen("earnings")
+		if b and type(b.hide) == "function" then pcall(b.hide) end
+	end })
 -- tests/layout/clicker_toast_screens.lua: 2.6.4 step 05d (clicker_toast)
 ---------------------------------------------------------------------------
 

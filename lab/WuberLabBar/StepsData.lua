@@ -28,6 +28,7 @@ WuberLabBarSteps = {
 		-- [06a]
 		-- [06b]
 		-- [06c]
+		{ k = "s", n = 63, t = "Needs a second account as a rider: take one paid ride and whisper thanks from the rider. Earnings shows the thank-you." },
 		{ k = "h", t = "Your realm type" },
 		-- [07]
 		{ k = "s", n = 71, t = "Open Settings: the Realm type row shows the realm type Wuber uses for this character. Only if it says Not known: choose yours, and the Ride tab lists drivers from your own world." },
