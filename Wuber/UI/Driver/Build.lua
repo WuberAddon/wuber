@@ -1091,6 +1091,10 @@ local WELCOME = W.LWords(function() return {
 	},
 } end)
 
+local function setShown(f, on)
+	if on then f:Show() else f:Hide() end
+end
+
 local function ownServiceNudgeShown()
 	if not IsWarlock() then return false end
 	local ch = Char()
@@ -1263,9 +1267,8 @@ local function buildProvider(root)
 	return v
 end
 
-local function setShown(f, on)
-	if on then f:Show() else f:Hide() end
-end
+-- Set shown/hidden without repeating if/else across draw helpers.
+local function setShown_unused() end
 
 -- (2.6.4, step 02b) Waiting room card while open with an empty queue
 local function drawStayCard(v, y, stayText, tip)
