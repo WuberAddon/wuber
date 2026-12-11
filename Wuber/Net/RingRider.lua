@@ -360,6 +360,7 @@ end
 -- toldAt, toldAge. Its place is the M's place.
 -- The place of a told row: as a beacon with no map position and this text for a place gives it (empty: no set destination).
 local function setPlace(d, place)
+	d.toldPlace = (type(place) == "string" and place ~= "") and place or nil -- (as the home wrote it: the codes and the checks use this, whatever this client makes of the name)
 	local wire = W.CleanDest(place or "")
 	d.destWire = wire ~= "" and wire or nil
 	d.dest, d.destOk = W.ValidDest(wire, nil, nil, nil)
@@ -441,12 +442,20 @@ local function applyRow(row, from, place, t, me)
 	return true -- (no "is online" toast from hearsay: her own D gives it)
 end
 
+-- The place of a row for the codes and the place tests: a told row keeps the place its home wrote (a name this client cannot
+-- validate would otherwise turn into "Unknown" and give a code the home does not know); a first-hand row, its own place.
+local function placeOf(d)
+	if d.told and d.toldPlace then return d.toldPlace end
+	return d.dest
+end
+
 -- The rows I hold at a place, first-hand first and the freshest first: { key, state, price } for the codes.
 local function heldRows(place, firstHandOnly)
 	local me, out = base().myKey(), {}
 	for key, d in pairs(W.drivers) do
-		if key ~= me and d.state and d.price and (place == "" or (d.dest and W.SamePlace(d.dest, place))) and not (firstHandOnly and d.told) then
-			out[#out + 1] = { key = key, state = d.state, price = d.price, place = d.dest, told = d.told == true, heard = d.heard or 0 }
+		local at = placeOf(d)
+		if key ~= me and d.state and d.price and (place == "" or (at and W.SamePlace(at, place))) and not (firstHandOnly and d.told) then
+			out[#out + 1] = { key = key, state = d.state, price = d.price, place = at, told = d.told == true, heard = d.heard or 0 }
 		end
 	end
 	table.sort(out, function(a, b)
@@ -485,6 +494,48 @@ function Mod.hasOpenAt(wk, skipKey, cap)
 		end
 	end
 	return false
+end
+
+-- The readers of the driver table that act (hooks in Net.Bounty, Net.DriverList, Net.Provider, Drive.Log, Net.Discovery): a told row
+-- is for the rider's own list and nothing else, so each of them takes the same loop without it.
+function Mod.isTold(d)
+	return type(d) == "table" and d.told == true
+end
+
+-- Bounty: an open driver who serves this place now (the loop of Net.Bounty without hearsay).
+function Mod.served(place)
+	for _, d in pairs(W.drivers) do
+		if not d.told and d.state == "open" and d.dest and W.SamePlace(d.dest, place) then return d end
+	end
+	return nil
+end
+
+-- A list of drivers without the told rows (the list given to another addon).
+function Mod.noTold(list)
+	local out = {}
+	for _, d in ipairs(list) do
+		if not Mod.isTold(d) then out[#out + 1] = d end
+	end
+	return out
+end
+
+-- Drive.Log: the drivers other than me and my crew now on Wuber (the loop of Drive.Rivals without hearsay).
+function Mod.rivals(isCrewKey)
+	local n = 0
+	local me = W.Key(W.Me())
+	for key, d in pairs(W.drivers or {}) do
+		if type(d) == "table" and not d.told and key ~= me and not isCrewKey(key) then n = n + 1 end
+	end
+	return n
+end
+
+-- Net.Discovery health: the told rows come by a whisper too, but not from the driver: they are not "drivers by whisper".
+function Mod.whisperTold()
+	local n = 0
+	for _, d in pairs(W.drivers) do
+		if d.told and d.via == "WHISPER" then n = n + 1 end
+	end
+	return n
 end
 
 -- The time-to-live of a told row: today's clock does not drop it (the rules below do); nil for anybody else.
@@ -864,8 +915,8 @@ function Mod.heardM(addr, name, key, m)
 				for v in pairs(meta.vouchers) do
 					if v ~= h.key then only = false end
 				end
-				if d and d.told and only and (a.place == "" or (d.dest and W.SamePlace(d.dest, a.place)))
-					and unknown[codec.code(rk, d.state, d.price, d.dest)] then
+				if d and d.told and only and (a.place == "" or (placeOf(d) and W.SamePlace(placeOf(d), a.place)))
+					and unknown[codec.code(rk, d.state, d.price, placeOf(d))] then
 					if not meta.soleSince then meta.soleSince = t end
 					sec.flagged[rk] = true
 				end

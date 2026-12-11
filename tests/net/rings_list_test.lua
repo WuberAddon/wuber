@@ -1761,18 +1761,46 @@ test("rings list lighthouse: a question with EMPTY codes means she holds nothing
 	T.clean(w)
 end)
 
-test("rings list lighthouse: a g row for a row she moved away from goes only to a rider I told about it", function()
+test("rings list lighthouse: a rider whose codes show a member (she heard her on the channel) is told when that member closes", function()
+	local w = T.newWorld({ seed = 5 })
+	local c, RL = lighthouse(w)
+	ring(w, c, 3)
+	w:advance(2)
+	local all = {}
+	for i = 1, 3 do all[#all + 1] = RL.code(c.W.Key(dname(i)), "open", 6000 + i * 100, SPOT) end
+	ask(w, c, rname(1), "", "l", table.concat(all)) -- she holds all three already: I tell her nothing, so I never told her
+	w:advance(8)
+	eq(#rowNames(listsTo(w, c, rname(1))), 0, "nothing to tell her yet")
+	w:inject(dname(2), "X~1", "WHISPER", c) -- a member closes
+	w:advance(8)
+	local g
+	for _, l in ipairs(listsTo(w, c, rname(1), "c")) do
+		for _, r in ipairs(l.m.rows) do if r.name == dname(2) then g = r end end
+	end
+	ok(g, "she is told") eq(g and g.state, "g", "with a g row")
+	T.clean(w)
+end)
+
+test("rings list lighthouse: a g row for a driver who moved away goes only to a rider I told about her (or whose codes show her)", function()
 	local w = T.newWorld({ seed = 5 })
 	local c, RL = lighthouse(w)
 	local X, Y = SPOT, "Orgrimmar"
-	member(w, c, dname(1), 6100, "open", X) member(w, c, dname(2), 6200, "open", X)
-	w:advance(3)
-	ask(w, c, rname(1), X, "l", "")
-	w:advance(6)
-	-- a driver opens at X and moves to Y before the push goes out: the rider of X was never told about her
-	member(w, c, dname(3), 6300, "open", X)
-	member(w, c, dname(3), 6300, "open", Y)
-	w:advance(10)
-	for _, n in ipairs(rowNames(listsTo(w, c, rname(1)))) do ok(n ~= dname(3), "nothing about a driver she was never told about") end
+	ring(w, c, 20)
+	w:advance(75) -- the free first minute is over: the budget is the limit now
+	for i = 1, 12 do ask(w, c, rname(i), X, "l", "") w:advance(0.2) end
+	local last = rname(12)
+	for _ = 1, 600 do
+		if #listsTo(w, c, last, "f") >= 2 then break end
+		w:advance(0.5)
+	end
+	eq(#listsTo(w, c, last, "f"), 2, "her two first messages are out")
+	eq(#listsTo(w, c, last, "c"), 0, "her owed rows wait for the budget")
+	-- a driver opens at X and moves to Y while the push to her waits: I never told her about her
+	member(w, c, dname(30), 6300, "open", X)
+	w:advance(1.5)
+	member(w, c, dname(30), 6300, "open", Y)
+	w:advance(1.5)
+	w:advance(120)
+	for _, n in ipairs(rowNames(listsTo(w, c, last))) do ok(n ~= dname(30), "nothing about a driver she was never told about") end
 	T.clean(w)
 end)

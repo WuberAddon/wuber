@@ -156,7 +156,7 @@ test("rings list rider: a told row has the fields of a first-hand row, and every
 	ok(told and first, "both rows are listed")
 	ok(told.told == true and told.toldBy == r.W.Key(LH) and told.toldAt and told.toldAge == 5, "the internal marks")
 	ok(not first.told, "a first-hand row has none")
-	local internal = { told = true, toldBy = true, toldAt = true, toldAge = true, whisperAt = true, via = true }
+	local internal = { told = true, toldBy = true, toldAt = true, toldAge = true, toldPlace = true, whisperAt = true, via = true }
 	local lacks = {}
 	for k, v in pairs(first) do
 		if not internal[k] then

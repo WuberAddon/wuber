@@ -9,11 +9,14 @@ Every limit on what Wuber sends to other players, in plain sentences, each with 
 | A round of whispered Q asks at most this many names. | `NETK.ROUND_MAX` | 8 | `Wuber/Net/Discovery.lua` |
 | Whispered Qs in a round go this many seconds apart. | `NETK.ROUND_STEP` | 1 | `Wuber/Net/Discovery.lua` |
 | A round runs at most this often (seconds) while the Wuber window is open. | `NETK.OPEN_EVERY` | 60 | `Wuber/Net/Discovery.lua` |
-| ... and this often (seconds) while it is closed (including drivers heard before). | `NETK.CLOSED_EVERY` | 300 | `Wuber/Net/Discovery.lua` |
-| After a channel ping with no other player heard on the channel, a rider runs one whisper round and tries a rejoin after this many seconds. | `NETK.SILENT_AFTER` | 75 | `Wuber/Net/Discovery.lua` |
-| A channel rejoin is attempted at most once per this many seconds (and at most once a session). | `NETK.REJOIN_GAP` | 300 | `Wuber/Net/Discovery.lua` |
+| ... and this often (seconds) while it is closed (favourites every 300 s, other drivers every 600 s, all every 300 s while a place is watched). | `NETK.CLOSED_EVERY` | 300 | `Wuber/Net/Discovery.lua` |
+| While the window is closed, non-favourite drivers wait this many seconds between whispered Qs (unless a place is watched). | `NETK.CLOSED_OTHERS` | 600 | `Wuber/Net/Discovery.lua` |
+| After a channel ping with no other player heard on the channel, a rider runs one whisper round after this many seconds. It tries a rejoin only if its own ping did not come back on the channel either. | `NETK.SILENT_AFTER` | 75 | `Wuber/Net/Discovery.lua` |
+| A channel rejoin is attempted at most once a session and at most once per this many seconds, and never by a client that has heard its own message or another player on the channel since it joined. | `NETK.REJOIN_GAP` | 300 | `Wuber/Net/Discovery.lua` |
 | At most one whispered Q to the same driver per this many seconds. | `NETK.Q_GAP` | 45 | `Wuber/Net/Discovery.lua` |
-| At most this many whispered Qs in any 60 seconds. | `NETK.Q_CAP` | 16 | `Wuber/Net/Discovery.lua` |
+| At most this many whispered Qs in any 60 seconds, except the one opening round of at most 40, at most once per 120 s. | `NETK.Q_CAP` | 16 | `Wuber/Net/Discovery.lua` |
+| Opening the Wuber window asks at most this many known drivers at once. | `NETK.OPEN_MAX` | 40 | `Wuber/Net/Discovery.lua` |
+| An opening burst runs at most once per this many seconds. | `NETK.OPEN_BURST_GAP` | 120 | `Wuber/Net/Discovery.lua` |
 | A driver heard on the channel this recently (seconds) gets no whispered Q. | `NETK.CHANNEL_FRESH` | 90 | `Wuber/Net/Discovery.lua` |
 | After "No player named", no Q to that player for this many seconds. | `NETK.OFFLINE_FOR` | 300 | `Wuber/Net/Discovery.lua` |
 | ... for a founder, this many seconds (a founder is often not logged in). | `NETK.OFFLINE_FOUNDER` | 1800 | `Wuber/Net/Discovery.lua` |
@@ -49,10 +52,8 @@ Every limit on what Wuber sends to other players, in plain sentences, each with 
 | A change is beaconed at most once per this many seconds. | `NETK.BEACON_GAP` | 5 | `Wuber/Net/Base.lua` |
 | A driver answers at most one Q in this many seconds. | `NETK.Q_QUIET` | 15 | `Wuber/Net/Base.lua` |
 | A rider who whispered a Q gets our changes for this many seconds ... | `NETK.RIDER_KEEP` | 330 | `Wuber/Net/Beacons.lua` |
-| ... at most this many riders (the latest). | `NETK.PUSH_MAX` | 25 | `Wuber/Net/Beacons.lua` |
-| One whispered answer per rider per this many seconds. | `NETK.REPLY_QUIET` | 15 | `Wuber/Net/Beacons.lua` |
-| At most this many whispered answers in any 15 seconds at once. | `NETK.REPLY_CAP` | 10 | `Wuber/Net/Beacons.lua` |
-| Answers past that cap are staggered, at most this many more. | `NETK.STAGGER_MAX` | 24 | `Wuber/Net/Beacons.lua` |
+| ... memory cap of remembered askers (oldest go first; drained at most one a second). | `NETK.PUSH_MAX` | 600 | `Wuber/Net/Beacons.lua` |
+| One whispered answer per rider per this many seconds (same beacon). | `NETK.REPLY_QUIET` | 15 | `Wuber/Net/Beacons.lua` |
 | A rider who booked with us gets no answers or pushes for this many seconds. | `NETK.BOOKED_FOR` | 600 | `Wuber/Net/Beacons.lua` |
 | Portal answers to public requests (inside the 30/hr whisper limit). | DR.PORTAL_REPLY_HOURLY | 10 / hr | `Wuber/Drive/AutoReply.lua` |
 | A relayed public summon request is answered by the leader inside the same 1/hr/person and 30/hr whisper limits. | DR.REPLY_HOURLY | 30 / hr | `Wuber/Drive/AutoReply.lua` |
@@ -76,6 +77,9 @@ The "wuber" Q above is also shared between a player's own windows (crew, captain
 | A flight message is at most this many bytes. | `NETK.FLY_BYTES` | 250 | `Wuber/Net/Flights.lua` |
 | Incoming flight messages accepted: at most this many in the cap window. | `NETK.FLY_IN_CAP` | 3 | `Wuber/Net/Flights.lua` |
 | A flight-price ask names at most this many flights. | `NETK.FLY_WANTS` | 8 | `Wuber/Net/Flights.lua` |
+| A listed driver's channel beacon is answered with a shared flight price at most this many times a session. | `NETK.FLY_CHAN_MAX` | 1 | `Wuber/Net/Flights.lua` |
+| A flight-price reply to a channel beacon waits at least this many seconds. | `NETK.FLY_CHAN_MIN` | 10 | `Wuber/Net/Flights.lua` |
+| A flight-price reply to a channel beacon waits at most this many seconds. | `NETK.FLY_CHAN_MAX_DELAY` | 180 | `Wuber/Net/Flights.lua` |
 | At most this many flight-price messages wait in the send queue. | `NETK.FLY_QUEUED` | 3 | `Wuber/Net/Transport.lua` |
 | At most this many V (raincheck) messages per ride each way. | `RK.PER_RIDE` | 3 | `Wuber/Net/Raincheck.lua` |
 | An IOU fact is at most this many bytes. | `RK.IOU_MAX` | 90 | `Wuber/Net/Raincheck.lua` |
@@ -152,4 +156,4 @@ Nothing goes out in combat or in an instance, with "Share drivers with my guild 
 | At most this many whisper-fallback messages (D, X, Q, K) wait. | `NETK.MAX_LOW` | 12 | `Wuber/Net/Transport.lua` |
 | After "can't send", probe again no sooner than this many seconds. | `NETK.CANT_SEND_PROBE` | 300 | `Wuber/Net/Transport.lua` |
 
-Other limits are not listed because the code already states them next to the number: for example the 250-byte addon message rule in AGENTS.md. The tables hold 89 limits.
+Other limits are not listed because the code already states them next to the number: for example the 250-byte addon message rule in AGENTS.md. The tables hold 92 limits.
