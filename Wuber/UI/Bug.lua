@@ -4,7 +4,7 @@
 --   report in a copy box (version, game build, UI scale, folded, role, class and level, open or closed, the last 10 errors
 --   and the last 20 events, the settings that differ from their defaults, and the other loaded addons) and a box for what happened. Other players' names become "player 1",
 --   "player 2"; nothing from chat; the report is cut to a cap (CAP) in a fixed order (CUT_ORDER) and ends with a line saying what was cut; nothing is ever sent: the player copies it to CurseForge.
--- API: UI.Bug, UI.Bug.Open, UI.Bug.Close, UI.Bug.Shown, UI.Bug.Report
+-- API: UI.Bug, UI.Bug.Open, UI.Bug.Close, UI.Bug.Shown, UI.Bug.Report, UI.Bug.OpenFeedback, UI.Bug.CloseFeedback, UI.Bug.FeedbackShown
 -- Internals: names, anonymise, ago, line, shownName, charCount, assemble, build, frame
 -- Uses: UI.Kit
 -- Later: UI.Fold (IsUnfolded), UI.Window (UI.IsShown), Drive.Core (DR.Role), Drive.Careful (DR.OopsLog), Net.Beacons (W.DriverBeacon)
@@ -714,6 +714,7 @@ end
 
 -- Opens the report with a fresh text, the report selected (Ctrl+C copies it). The window opens first when it is closed.
 function Bug.Open()
+	if Bug.FeedbackShown() then Bug.CloseFeedback(true) end
 	local ui = KitMod.ui
 	if ui.win and not ui.win:IsShown() and UI.Toggle then call(UI.Toggle, true) end
 	local f = frame()
@@ -730,12 +731,171 @@ function Bug.Open()
 	return true
 end
 
-function Bug.Close()
+function Bug.Close(instant)
 	local f = Bug.frame
 	if not f then return end
 	pcall(f.note.edit.ClearFocus, f.note.edit)
 	pcall(f.copy.edit.ClearFocus, f.copy.edit)
-	f:Close()
+	f:Close(instant)
 end
 
 function Bug.Shown() return Bug.frame ~= nil and Bug.frame.open == true and Bug.frame.holder:IsShown() == true end
+
+---------------------------------------------------------------------------
+-- Send feedback (2.6.4, 09a): saved locally to WuberDB.feedback for Wuber Helper
+---------------------------------------------------------------------------
+
+local FEEDBACK_MAX = 500
+local FEEDBACK_KEEP = 5
+local FEEDBACK_TTL = 30 * 86400
+
+local function trimUtf8(s, maxChars)
+	if #s <= maxChars then return s end
+	local count, i, n = 0, 1, #s
+	while i <= n do
+		local b = s:byte(i)
+		if b < 128 or b >= 192 then
+			count = count + 1
+			if count > maxChars then return s:sub(1, i - 1) end
+		end
+		i = i + 1
+	end
+	return s
+end
+
+local function saveFeedback(raw)
+	if type(raw) ~= "string" then return false end
+	local text = raw:gsub("^%s+", ""):gsub("%s+$", "")
+	if text == "" then return false end
+	text = trimUtf8(text, FEEDBACK_MAX)
+	local now = type(time) == "function" and time() or 0
+	local id = string.format("%d-%06d", now, math.random(100000, 999999))
+	if type(WuberDB) ~= "table" then WuberDB = {} end
+	if type(WuberDB.feedback) ~= "table" then WuberDB.feedback = {} end
+	local list = WuberDB.feedback
+	while #list >= FEEDBACK_KEEP do table.remove(list, 1) end
+	list[#list + 1] = { id = id, at = now, ver = W.VERSION, text = text }
+	return true
+end
+
+local function pruneFeedback()
+	local db = type(WuberDB) == "table" and WuberDB or nil
+	local list = db and type(db.feedback) == "table" and db.feedback or nil
+	if not list or #list == 0 then return end
+	local sent = {}
+	local raw = rawget(_G, "WuberHelperData")
+	if type(raw) == "table" then
+		local okIds, ids = pcall(function() return raw.feedbackSent end)
+		if okIds and type(ids) == "string" then
+			for id in ids:gmatch("[^,%s]+") do sent[id] = true end
+		end
+	end
+	local now = type(time) == "function" and time() or 0
+	local cutoff = now - FEEDBACK_TTL
+	local kept = {}
+	for _, e in ipairs(list) do
+		if type(e) == "table" and type(e.id) == "string" and not sent[e.id] then
+			local at = tonumber(e.at)
+			if not at or at >= cutoff then kept[#kept + 1] = e end
+		end
+	end
+	db.feedback = kept
+end
+
+W.OnLogin(function()
+	if type(W.After) == "function" then W.After(5, pruneFeedback) end
+end)
+
+local function feedbackLayout(f)
+	local w = f.win
+	local h = (tonumber((w and w:GetHeight())) or SIZE.h) - (UI.HEAD_H or 56) - sheetFoot() - titleDrop(f)
+	f:SetSheetHeight(math.max(300, h))
+	local host = f.body
+	f.note:ClearAllPoints()
+	f.note:SetPoint("TOPLEFT", host, "TOPLEFT", 16, -8)
+	f.note:SetPoint("TOPRIGHT", host, "TOPRIGHT", -16, -8)
+	f.note:SetHeight(140)
+	f.info:ClearAllPoints()
+	f.info:SetPoint("TOPLEFT", f.note, "BOTTOMLEFT", 0, -12)
+	f.info:SetPoint("TOPRIGHT", f.note, "BOTTOMRIGHT", 0, -12)
+	f.status:ClearAllPoints()
+	f.status:SetPoint("TOPLEFT", f.info, "BOTTOMLEFT", 0, -10)
+	f.status:SetPoint("TOPRIGHT", f.info, "BOTTOMRIGHT", 0, -10)
+end
+
+local function makeFeedbackFrame()
+	local win = KitMod.ui.win
+	if not win then return nil end
+	if Bug.feedbackFrame and Bug.feedbackFrame.win == win then return Bug.feedbackFrame end
+	local holder = CreateFrame("Frame", "WuberFeedback", win)
+	holder:SetFrameStrata(sheetStrata(win))
+	holder:SetFrameLevel(400)
+	holder:Hide()
+	local f = T.Sheet(holder, SIZE.h, W.L["Send feedback"], { head = UI.HEAD_H or 56 })
+	f.win, f.holder = win, holder
+	place(f)
+	Bug.feedbackFrame = f
+	local tab
+	holder:SetScript("OnUpdate", function()
+		if not f.open then tab = nil return end
+		if f.foot ~= sheetFoot() then place(f) feedbackLayout(f) end
+		followWindow(f)
+		if tab == nil then tab = KitMod.ui.tab or false end
+		if (KitMod.ui.tab or false) ~= tab then tab = nil Bug.CloseFeedback() end
+	end)
+	holder:SetScript("OnHide", function()
+		f.open = false
+		f:Hide()
+		if f.note then pcall(f.note.edit.ClearFocus, f.note.edit) end
+	end)
+	f:SetScript("OnHide", function() holder:Hide() f:HeadDown() end)
+	if type(UISpecialFrames) == "table" and not W.GamepadUI() then table.insert(UISpecialFrames, "WuberFeedback") end
+	local host = f.body
+	f.note = T.Field(host, SIZE.inner, 140, { multi = true, max = FEEDBACK_MAX, size = "caption",
+		placeholder = W.L["What would make Wuber better?"],
+		onChange = function() if f.status then f.status:Hide() end end,
+		onEscape = function() Bug.CloseFeedback() end })
+	T.Tip(f.note.edit, W.L["Send feedback"], W.L["What would make Wuber better?"])
+	f.info = T.Text(host, "caption", "muted", "LEFT", "regular")
+	Try(f.info, "SetWordWrap", true)
+	f.info:SetText(W.L["The Wuber Helper sends it after you log out or /reload. Only your words and your Wuber version are sent."])
+	f.status = T.Text(host, "caption", "green", "LEFT", "bold")
+	Try(f.status, "SetWordWrap", true)
+	f.status:SetText(W.L["Sent next time the Wuber Helper runs."])
+	f.status:Hide()
+	f.send = f:MainButton(W.L["Send"], function()
+		if saveFeedback(f.note:Text()) then
+			f.note:SetText("")
+			f.status:Show()
+		end
+	end, W.L["Send an idea or feedback from inside the game. The Wuber Helper delivers it."])
+	f.onClose = function() pcall(f.note.edit.ClearFocus, f.note.edit) end
+	feedbackLayout(f)
+	return f
+end
+
+function Bug.OpenFeedback()
+	if Bug.Shown() then Bug.Close(true) end
+	local ui = KitMod.ui
+	if ui.win and not ui.win:IsShown() and UI.Toggle then call(UI.Toggle, true) end
+	local f = makeFeedbackFrame()
+	if not f then return false end
+	f.note:SetText("")
+	f.status:Hide()
+	place(f)
+	followWindow(f)
+	feedbackLayout(f)
+	f:Open()
+	f.holder:Show()
+	pcall(f.note.edit.SetFocus, f.note.edit)
+	return true
+end
+
+function Bug.CloseFeedback(instant)
+	local f = Bug.feedbackFrame
+	if not f then return end
+	pcall(f.note.edit.ClearFocus, f.note.edit)
+	f:Close(instant)
+end
+
+function Bug.FeedbackShown() return Bug.feedbackFrame ~= nil and Bug.feedbackFrame.open == true and Bug.feedbackFrame.holder:IsShown() == true end

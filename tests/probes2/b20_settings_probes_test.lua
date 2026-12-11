@@ -33,6 +33,7 @@ local META = {
 		{ key = "driverSounds", label = "Driver sounds", sec = "sound", adv = false },
 		{ key = "resetPos", label = "Window size", sec = "window", adv = false },
 		{ key = "check", label = "Check my game", sec = "window", adv = false },
+		{ key = "realmTypeBtn", label = "Realm type", sec = "window", adv = false, optional = true },
 		{ key = "foldReset", label = "Wide pages", sec = "window", adv = true },
 		{ key = "myEmblem", label = "Show my Pioneer emblem", sec = "map", adv = true, optional = true },
 	},
@@ -772,6 +773,51 @@ test("probes2 b20 Settings Actions: Simple and Advanced action buttons and unfol
 	w:advance(0.3)
 	eq(W.UI.Bug.Shown(), true, "clicking unfolded nav Report a bug opened Bug sheet")
 	W.UI.Bug.Close()
+	eq(#w.errors, ctx.errors0, "no Lua errors")
+end)
+
+test("b20 probe: Settings Realm type row Choose and Change picker", function()
+	local ctx = Lib.newWorld()
+	local c, w, W = ctx.c, ctx.w, ctx.W
+	c.realm = ""
+	c.env.GetRealmName = function() return "" end
+	c.env.GetNormalizedRealmName = function() return "" end
+	c.env.UnitFullName = function() return c.name, "" end
+	c.env.UnitGUID = function() return "Player-" .. "9777-00000001" end
+	if W.db and W.db.chars and W.myKey and W.db.chars[W.myKey] then
+		W.db.chars[W.myKey].ruleset = nil
+		W.db.chars[W.myKey].rulesetChosen = nil
+	end
+	W.db.serverRuleset = {}
+	W.db.serverRulesetChosen = {}
+
+	local st = openSection(ctx, "window", false)
+	local btn = st.controls.realmTypeBtn
+	ok(st.realmTypeRow ~= nil, "Realm type row exists")
+	c:scrollIntoView(btn)
+	w:advance(0.2)
+	clearOfTop(c, w, st, btn)
+	assertTopmost(c, btn, "Realm type Choose button")
+	c:clickOn(btn)
+	w:advance(0.2)
+
+	local usBtn = st.controls.realmTypeRegion and st.controls.realmTypeRegion.buttonsByVal and st.controls.realmTypeRegion.buttonsByVal.US
+	local rpBtn = st.controls.realmTypeTypes and st.controls.realmTypeTypes.RPPvP
+	ok(usBtn and rpBtn, "region and type buttons exist")
+	c:scrollIntoView(rpBtn)
+	w:advance(0.2)
+	clearOfTop(c, w, st, usBtn)
+	assertTopmost(c, usBtn, "Realm type US button")
+	c:clickOn(usBtn)
+	w:advance(0.1)
+	clearOfTop(c, w, st, rpBtn)
+	assertTopmost(c, rpBtn, "Realm type RP-PvP button")
+	c:clickOn(rpBtn)
+	w:advance(0.2)
+
+	eq(W.Ruleset(), "US-RPPvP", "probe choice saved US-RPPvP")
+	eq(W.RulesetChosen(), true, "probe choice marked chosen")
+	eq(btn.label:GetText(), W.L["Change"], "button updated to Change")
 	eq(#w.errors, ctx.errors0, "no Lua errors")
 end)
 

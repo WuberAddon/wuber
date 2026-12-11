@@ -34,6 +34,7 @@ local WORDS = W.LWords(function() return {
 	details = W.L["Details"], -- drawn by a T.Para line (wraps; the card grows)
 	title = W.L["Thirsty? A Mage can bring it."], -- drawn by a T.Para line (wraps; the card grows)
 	mage = W.L["Deliver as a Mage"], -- drawn on a full-width T.Pill (T.Box: grows, then wraps)
+	start = W.L["Start delivering"], -- drawn on a full-width T.Pill (T.Box: grows, then wraps)
 	combat = W.L["After combat"], -- drawn by a T.Para line (wraps; the card grows)
 } end)
 -- the plain reason for each core probe item (Eats.probe.reason)
@@ -75,6 +76,12 @@ local function buildOn(card)
 	card.mageBtn:SetScript("OnClick", function() Eats.Safe("card-mage", function()
 		if W.InCombat() then
 			card.note = WORDS.combat
+		elseif not (type(Eats.Delivering) == "function" and Eats.Delivering()) and not card.mageOpen then
+			card.note = nil
+			local signed = (type(Eats.SignedUp) == "function" and Eats.SignedUp()) or (type(Eats.SignUp) == "function" and Eats.SignUp())
+			if signed and type(Eats.SetDelivering) == "function" and Eats.SetDelivering(true) then
+				card.mageOpen = true
+			end
 		else
 			card.note, card.mageOpen = nil, not card.mageOpen
 			if not card.mageOpen then wantMage = false end
@@ -189,6 +196,10 @@ local function drawOn(card)
 	end
 	y = place(card, card.shopHolder, shopH, y)
 	if isMage then
+		local startMode = not (type(Eats.Delivering) == "function" and Eats.Delivering()) and not card.mageOpen
+		local label = startMode and WORDS.start or WORDS.mage
+		card.mageBtn:SetLabel(label)
+		T.Tip(card.mageBtn, label)
 		y = place(card, card.mageBtn, tonumber((card.mageBtn:GetHeight())) or 36, y)
 	else
 		card.mageBtn:Hide()

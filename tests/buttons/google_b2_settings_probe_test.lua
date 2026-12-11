@@ -228,6 +228,8 @@ local PROBES = {
 		skip = "action button: resets window position and size" },
 	{ key = "theme", sec = "window", adv = false, kind = "segmented", alt = "daylight",
 		get = function(W) return W.db.theme or "classic" end },
+	{ key = "realmTypeBtn", sec = "window", adv = false,
+		skip = "opens realm type picker when unknown or player-chosen (probed in b20_settings_probes_test.lua)" },
 	{ key = "check", sec = "window", adv = false,
 		skip = "action button: runs Check my game diagnostics, no saved setting" },
 

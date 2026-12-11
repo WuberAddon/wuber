@@ -2252,13 +2252,23 @@ end
 -- (tests/lib/contract.lua: registered, deps = header Uses, public names and their types).
 local contract = dofile(dir .. "/lib/contract.lua")({ newWorld = newWorld, rider = rider, eq = eq, ok = ok, list = list,
 	readFile = readFile, dir = dir })
-for _, part in ipairs({ "core/registry_test", "core/base_test",
+for _, part in ipairs({ "core/registry_test", "core/base_test", "core/runtime_cache_test", "core/places_dest_test",
 	"net/many_clients_test",
 	"core/flightpaths_test", "core/flighttimes_test", "core/wrapped_test",
 	"net/portal_test", "net/raincheck_test", "net/bounty_test", "net/update_test", "net/grouproute_test", "net/scroll_hop_wire_test", "net/find_without_channel_test", "net/find_log_test", "net/booking_test", "net/for_you_test", "net/heading_layer_test", "net/heading_polestar_test", "net/heading_spf_test", "net/heading_rxp_test", "net/heading_tomtom_test", "net/heading_pin_test", "net/usual_hours_test", "net/hotfix_flight_spread_test", "net/hotfix_beacon_first_test", "net/hotfix_tell_askers_test", "net/hotfix_ask_when_looking_test", "net/hotfix_keep_seat_test", "net/reload_rides_test",
+	"net/rings_switch_test", -- rings build: the switch, the hook guard, off = unchanged
+	"net/rings_outbox_test", -- rings build: placeholder, filled by its part
+	"net/rings_inbox_test", -- rings build: placeholder, filled by its part
+	"net/rings_upkeep_test", -- rings build: placeholder, filled by its part
+	"net/rings_names_test", -- rings build: placeholder, filled by its part
+	"net/rings_rider_test", -- rings build: placeholder, filled by its part
+	"net/rings_list_test", -- rings build: placeholder, filled by its part
+	"net/rings_list_rider_test", -- rings build: placeholder, filled by its part
+	"net/rings_trust_test", -- rings build: placeholder, filled by its part
+	"net/rings_many_test", -- rings build: placeholder, filled by its part
 	"round8_e",
 	"ui/rider/worldmap_test", "ui/rider/booking_test", "ui/rider/place_page_test", "ui/rider/confirm_plain_test", "ui/rider/where_to_test", "ui/rider/for_you_row_test", "ui/rider/home_folded_fixes_test", "ui/fold_test", "ui/share_test", "ui/rider/wrapped_test", "ui/rider/trips_test", "ui/bird_test", "ui/next_stop_card_test", "ui/commands_test",
-	"ui/bug_test", "ui/window_test", "ui/alpha_test",
+	"ui/bug_test", "ui/feedback_test", "ui/window_test", "ui/alpha_test",
 	"ui/settings/find_test", "ui/settings/pages_test", "ui/settings/panel_test", "ui/settings/rows_test", "ui/settings/scroll_rows_test", "ui/phone_test", "ui/phone_shadow_test", "ui/moments_test", "ui/driver/messages_test", "ui/driver/scroll_blocked_test", "ui/driver/scroll_banners_test", "ui/rider/scroll_hop_card_test",
 	"drive/danger_test", "drive/plan_test", "drive/kitchen_test", "drive/cut_test", "drive/raincheck_test", "drive/earnings_try_test", "drive/book_test", "drive/raid_test", "drive/queue_test", "drive/fix337_tp_as_summon_test", "drive/public_mine_test", "drive/short_summon_reply_test", "drive/reload_trade_test",
 	"ui/driver/demand_test", "ui/driver/customers_test", "ui/driver/draw_test", "ui/driver/build_test", "ui/driver/rows_test", "ui/driver/sheets_test", "ui/accessibility_esc_test", "ui/accessibility_enter_test", "ui/driver/raid_test", "ui/driver/mini_test", "ui/driver/mini_main_button_test", "ui/driver/earnings_test", "fx/gold_test", "fx/emblem_test", "fx/badge_test", "fx/phone_emblems_test", "fx/flat_effects_test", "fx/portal_pin_spin_test", "fx/arcane_test", "fx/arcane_pack_test", "fx/arcane_final_test", "fx/arcane_wired_test", "fx/arcane_driver_test", "fx/emblem_rank_card_only_test", "fx/arcane_ride_layout_test", "fx/hearthstone_tip_test",
