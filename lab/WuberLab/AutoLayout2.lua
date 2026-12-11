@@ -2536,8 +2536,9 @@ do
 		end),
 		run = function(w)
 			undo(drop)
-			local r = runOf("home")(w)
-			if r ~= true then return r end
+			return runOf("home")(w)
+		end,
+		post = function(w)
 			local sunk = w.UI.Toast
 			local real = realOf(w.UI, "Toast") or sunk
 			w.UI.Toast = real

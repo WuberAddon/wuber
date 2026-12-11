@@ -35,7 +35,7 @@ local function setup(opts)
 	local origToast = d.W.UI.Toast
 	d.W.UI.Toast = function(text, kind, onClick, direct, button)
 		local t = origToast(text, kind, onClick, direct, button)
-		captured[#captured + 1] = { text = text, kind = kind, frame = t }
+		if t then captured[#captured + 1] = { text = text, kind = kind, frame = t } end
 		return t
 	end
 	return w, mia, d, captured, locks
@@ -237,5 +237,28 @@ test("clicker toast: never when MayOpen(toast) is false, and does not spend a li
 	locks[2].W.Clickers.Ask(true)
 	w:advance(2)
 	eq(#captured, 1, "slot was not spent while MayOpen(toast) was false")
+	T.clean(w)
+end)
+
+test("clicker toast: sticky portal toast suppresses it without spending a limit slot", function()
+	local w, mia, d, captured, locks = setup({ extraLocks = { ZOE } })
+	eq(d.W.Clickers.Available(true), true, "Dan says I can click")
+	w:advance(1)
+
+	-- Show a sticky portal toast: UI.Toast(..., "ask", ...) returns nil while portal is showing
+	local portal = d.W.UI.Toast("Click the portal", "portal", function() end)
+	ok(portal ~= nil, "portal toast is showing")
+	mia.W.Clickers.Ask(true)
+	w:advance(2)
+	eq(#captured, 1, "only the portal toast was shown (clicker toast suppressed)")
+	eq(#(d.W.db.clicker and d.W.db.clicker.toastAt or {}), 0, "suppressed ask toast did not record toastAt")
+
+	-- Dismiss the portal toast -> another ask still toasts immediately (no 10-min slot spent)
+	d:clickOn(portal)
+	w:advance(1)
+	locks[2].W.Clickers.Ask(true)
+	w:advance(2)
+	eq(#captured, 2, "slot was not spent while sticky portal toast was showing")
+	eq(captured[2].text, "Zoe needs a clicker.", "second Warlock's clicker toast shows")
 	T.clean(w)
 end)

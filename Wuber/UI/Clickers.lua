@@ -670,8 +670,6 @@ local function maybeAskToast(key, name)
 		db.clicker.toastAt = kept
 		return false
 	end
-	kept[#kept + 1] = t
-	db.clicker.toastAt = kept
 	local short = (type(W.Short) == "function" and W.Short(name)) or name
 	local function openTab()
 		if type(UI.Toggle) == "function" then UI.Toggle(true) end
@@ -680,7 +678,13 @@ local function maybeAskToast(key, name)
 	local function clickFor()
 		offerKey(key)
 	end
-	UI.Toast(W.Lf("%s needs a clicker.", short), "ask", openTab, nil, { label = W.L["Click for her"], fn = clickFor })
+	local shown = UI.Toast(W.Lf("%s needs a clicker.", short), "ask", openTab, nil, { label = W.L["Click for her"], fn = clickFor })
+	if not shown then
+		db.clicker.toastAt = kept
+		return false
+	end
+	kept[#kept + 1] = t
+	db.clicker.toastAt = kept
 	return true
 end
 
