@@ -47,7 +47,9 @@ local Mod = W.Module("Net.RingList", { "Core.Base" })
 local K = {
 	SUBS_MAX = 20,        -- riders one lighthouse serves
 	FIRST_MESSAGES = 2,   -- messages of a first answer (up to 6 rows each, any places); what is left is owed and follows
-	SUB_KEEP = 250,       -- a subscription ends this long after the last renewal
+	SUB_KEEP = 125,       -- a subscription ends this long after the last renewal (a rider renews every 100 s, 110 at most, while her
+	                      -- window is open: so a closed window costs at most this long of changes; a lost renewal costs a re-subscription,
+	                      -- whose first list carries only the rows her codes lack)
 	SECOND_GAP = 60,      -- one second opinion per sender in this time
 	LIST_GAP = 10,        -- a list, renewal or second opinion answers one sender once in this time (a nearer question only refreshes)
 	PENDING_RETRY = 30,   -- a push offer that may have been dropped is staged again after this long

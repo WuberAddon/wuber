@@ -303,8 +303,10 @@ test("rings rider: the first question when the window opens waits 0.1 to 1.0 s, 
 		return at
 	end
 	local a, b = firstQ(R.on), firstQ(R.keep)
-	ok(a ~= nil, "a question went")
-	eq(a, b, "the closed window's first question is not delayed")
+	ok(b ~= nil, "switch off: the login round asks")
+	-- (changed by the ring closure part: with the switch on a closed window asks only favourites and drivers at a watched
+	-- place; this rider has neither, so her closed window asks nobody. It was: the first question at the same instant.)
+	eq(a, nil, "switch on: a closed window with no favourite and no watch asks nobody")
 end)
 
 test("rings rider: a confirm round (names passed on in a K) is not held by the back-off; stats().backingOff follows the clock", function()
@@ -321,10 +323,12 @@ test("rings rider: a confirm round (names passed on in a K) is not held by the b
 	w:addBot(name, { spot = "Ratchet" })
 	local key = r.W.Key(name)
 	fb.unconfirmed[key] = { key = key, name = name, at = r.env.time(), from = "x", tries = 0 }
+	r.W.UI.Toggle(true) -- (a closed window confirms nobody with the switch on: the ring closure part opens it for this round)
 	local before = #qTargets(w)
 	local n = r.W.WhisperRound("confirm")
 	ok(n > 0, "the confirm round queued the name (" .. tostring(n) .. ")")
 	w:advance(3)
+	r.W.UI.Toggle(false)
 	local asked = false
 	for i = before + 1, #qTargets(w) do if qTargets(w)[i] == name then asked = true end end
 	ok(asked, "and the question went out while she was backing off")

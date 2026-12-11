@@ -32,6 +32,9 @@ local K = {
 	TICK = 1,          -- seconds between looks while something is staged and only whispers held for the game's answer may block it
 	SERVED_MAX = 300,  -- remembered turns at most (older ones are forgotten first)
 	SERVED_KEEP = 600, -- seconds a turn is remembered
+	HELD_WAIT = 2,     -- a hand-over held for the whisper check is waited for this long (the check gives its answer within 1 s)
+	LOW_MAX = 12,      -- whispers the outbox keeps waiting at most (its own NETK.MAX_LOW): past it an answer to a plain question
+	                   -- is given up so that ring work (a list, a check, a change for the ring or a subscribed rider) still fits
 }
 Mod.K = K
 
@@ -42,6 +45,7 @@ local S = {
 	sentAt = {}, staged = {}, byId = {}, n = 0, seq = 0, turn = 0, served = { a = {}, p = {} }, servedN = 0,
 	dropped = 0, handed = 0, cancelled = 0, failed = 0, freeUntil = 0, lastOpen = nil,
 	queue = nil, armed = nil, gen = 0, pumping = false,
+	held = {},  -- key -> until: ring work handed over and held for the whisper check, not yet in the outbox
 }
 local GROUP = { answer = "a", check = "a", push = "p", close = "p" }
 
@@ -50,6 +54,35 @@ local function now() return W.Now() end
 -- A budgeted whisper: an addon whisper that is not a ride message.
 local function budgeted(item)
 	return type(item) == "table" and item.chan == "WHISPER" and item.prio ~= 1
+end
+
+-- Ring work in the outbox: an item this budget handed over (a list, a check, a change, a close), or a beacon (D or X) for a
+-- ring member or a rider who asked me for a list. Everything else budgeted is an answer to a plain question (or the
+-- client's own round), which waits behind ring work and is the first thing given up when the outbox is full.
+local function ringWork(item)
+	if item.ringWork then return true end
+	local hd = S.handing
+	if hd and item.kind == hd.kind then
+		local okK, key = pcall(W.Key, item.target)
+		if okK and key == hd.key then
+			item.ringWork = true
+			return true
+		end
+	end
+	if next(S.held) then
+		local okK, key = pcall(W.Key, item.target)
+		if okK and S.held[key] then
+			S.held[key] = nil
+			item.ringWork = true
+			return true
+		end
+	end
+	if item.kind ~= "D" and item.kind ~= "X" then return false end
+	local ok, key = pcall(W.Key, item.target)
+	if not ok or type(key) ~= "string" then return false end
+	local rings, list = W.Mod("Net.Rings"), W.Mod("Net.RingList")
+	if rings and type(rings.isMember) == "function" and rings.isMember(key) then return true end
+	return list and type(list.subscribed) == "function" and list.subscribed(key) == true or false
 end
 
 -- An item that may jump held whispers: not budgeted, and never a shared flight price (priority 4: it goes only when the
@@ -94,16 +127,46 @@ local function heldForCheck()
 	return 0
 end
 
--- Budgeted items waiting in the outbox (or held for the whisper check).
-local function waiting()
+-- Budgeted items waiting in the outbox (or held for the whisper check). ringOnly: only ring work counts (answers to plain
+-- questions wait behind it and never hold it back).
+local function waiting(ringOnly)
 	local n = 0
 	local queue = S.queue
 	if queue then
 		for i = 1, #queue do
-			if budgeted(queue[i]) then n = n + 1 end
+			if budgeted(queue[i]) and (not ringOnly or ringWork(queue[i])) then n = n + 1 end
 		end
 	end
+	if ringOnly then return n end -- (whispers held for the whisper check are not ring work: they never hold it back)
 	return n + heldForCheck()
+end
+
+-- The budget is the limit: more budgeted whispers wait than the rolling minute still lets go. Only then does ring work go
+-- before answers to plain questions (with room to spare everything keeps the outbox's own order).
+local function tight(t)
+	local r = room(t)
+	return r ~= math.huge and r <= waiting()
+end
+
+-- The outbox keeps at most LOW_MAX whispers of its low kind waiting and drops a new one past that. Before ring work is handed
+-- over, the oldest waiting answer to a plain question is given up instead (counted as dropped, as the outbox counts its own);
+-- a ride message is never touched (it is not budgeted).
+local function makeRoom()
+	local queue = S.queue
+	if not queue then return end
+	local low, victim = 0, nil
+	for i = 1, #queue do
+		local it = queue[i]
+		if it.chan == "WHISPER" and it.prio == 2 then
+			low = low + 1
+			if not victim and i > 1 and budgeted(it) and not ringWork(it) then victim = i end
+		end
+	end
+	if low >= K.LOW_MAX and victim then
+		table.remove(queue, victim)
+		if W.net then W.net.dropped = (W.net.dropped or 0) + 1 end
+		S.gaveUp = (S.gaveUp or 0) + 1
+	end
 end
 
 -- The one wake-up timer: only while something is staged; a newer, earlier one replaces a later one.
@@ -172,7 +235,27 @@ local function handOver(it, t)
 	if not turns[it.key] then S.servedN = S.servedN + 1 end
 	S.turn = S.turn + 1
 	turns[it.key] = { n = S.turn, at = t }
+	makeRoom()
+	local queue, before = S.queue, {}
+	if queue then
+		for i = 1, #queue do before[queue[i]] = true end
+	end
+	local okH, hkey = pcall(W.Key, it.addr)
+	S.handing = okH and type(hkey) == "string" and { key = hkey, kind = it.kind } or nil -- (the outbox may send at once, inside W.SendTo)
 	local ok2, taken = pcall(function() return W.SendTo(it.addr, it.kind, unpack(args, 1, table.maxn(args))) end)
+	S.handing = nil
+	local found = false
+	if queue then
+		for i = 1, #queue do
+			if not before[queue[i]] then queue[i].ringWork, found = true, true end -- (what this hand-over put in the outbox)
+		end
+	end
+	if not found and ok2 and taken then
+		-- held for the whisper check (the game is asked whether she is there): it reaches the outbox within HELD_WAIT and is
+		-- known there by its target
+		local okK, key = pcall(W.Key, it.addr)
+		if okK and type(key) == "string" then S.held[key] = t + K.HELD_WAIT end
+	end
 	if ok2 and taken then S.handed = S.handed + 1 else S.failed = S.failed + 1 end
 end
 
@@ -182,8 +265,9 @@ function pump()
 	local ok, err = pcall(function()
 		local t = now()
 		while S.n > 0 do
-			local free = room(t) - waiting()
-			if free <= 0 or waiting() >= K.AHEAD then break end
+			local ringOnly = tight(t)
+			local free = room(t) - waiting(ringOnly)
+			if free <= 0 or waiting(ringOnly) >= K.AHEAD then break end
 			local it = pick(t)
 			remove(it)
 			handOver(it, t)
@@ -263,7 +347,7 @@ function Mod.stats()
 	local held = r == math.huge and 0 or math.max(0, w - r)
 	return {
 		sent = prune(t), held = held, staged = S.n, dropped = S.dropped, handed = S.handed, cancelled = S.cancelled,
-		failed = S.failed, first = math.max(0, S.freeUntil - t), timer = S.armed and 1 or 0,
+		failed = S.failed, first = math.max(0, S.freeUntil - t), timer = S.armed and 1 or 0, gaveUp = S.gaveUp or 0,
 	}
 end
 
@@ -272,6 +356,28 @@ end
 function Mod.arrange(queue)
 	S.queue = queue
 	local head = queue[1]
+	local t = now()
+	local isTight = budgeted(head) and tight(t)
+	if isTight and not ringWork(head) then
+		-- the budget is the limit: ring work goes before answers to plain questions (and before the client's own rounds)
+		for i = 2, #queue do
+			local it = queue[i]
+			if budgeted(it) and ringWork(it) then
+				table.insert(queue, 1, table.remove(queue, i))
+				head = it
+				break
+			end
+		end
+	end
+	for key, until_ in pairs(S.held) do
+		if t >= until_ then S.held[key] = nil end
+	end
+	if isTight and budgeted(head) and not ringWork(head) and (S.n > 0 or next(S.held)) and room(t) > 0 and waiting(true) < K.AHEAD then
+		-- staged ring work and room for it: it is handed over first (a moment later, never inside the outbox's own loop), and
+		-- the answers to plain questions wait for it
+		arm(0) -- (only while something is staged; work held for the check: the outbox's own next look finds it)
+		return true
+	end
 	if not budgeted(head) or room(now()) > 0 then return false end
 	for i = 2, #queue do
 		if movable(queue[i]) then

@@ -75,6 +75,8 @@ local K = {
 	SEND_WAIT = 30,                -- a question that the outbox has not sent after this long counts as failed
 	TRY_GAP = 1,                   -- seconds between two searches for a home
 	OLD_SCAN = 5,                  -- seconds between two looks for older-version drivers in the list
+	-- the closed window (section A and B: the switch alone)
+	CLOSED_GAP = 600,              -- with the window closed only favourites and seen drivers last at a watched place are asked, each at most this often
 }
 Mod.K = K
 
@@ -225,6 +227,13 @@ function Mod.hold(scope, force, t)
 		-- "Ping drivers" and the silent-channel round always go; they are judged like any round
 		track(t)
 		return false
+	end
+	-- the login round of a closed window (the first round of the session that is not forced, the window not open): the
+	-- closed-window rule applies to it (Mod.skip); rounds run by hand later are not that round
+	if scope == "full" and not S.loginSeen and not uiShown() then
+		S.loginSeen, S.loginRound = true, t
+	elseif scope == "full" then
+		S.loginSeen = true
 	end
 	if scope == "confirm" then return false end -- names a peer passed on: asked at once, not judged
 	if S.fails > 0 and S.lastFailAt and answeredSince(S.lastFailAt) then
@@ -888,10 +897,38 @@ end
 -- What the open-window rounds may still ask (hook in the round's consider step)
 ---------------------------------------------------------------------------
 
+-- A driver who opens knowing no ring member: the round Net.Rings starts at this second asks only her favourites and the
+-- drivers she has seen (no founders, no starter names, no names passed on).
+function Mod.openRound()
+	S.openRoundAt = base().now()
+end
+
+-- The closed window (the switch alone): presence goes only to those who are looking. A player whose window is closed and who
+-- is not an open driver asks nobody but her favourites (the "favourite online" toast) and seen drivers last seen at a place
+-- she watches (the watch toast), each at most once per K.CLOSED_GAP. Everything else she would have asked (the rounds every
+-- 5 minutes, the login round, names passed on in a K) waits until she opens the window. A press of "Ping drivers" is never held.
+local function closedSkip(e)
+	local fits = e.fav == true
+	if not fits and W.IsWatched then
+		local s = base().seenList()[e.key]
+		local d = W.drivers[e.key]
+		local place = (d and not d.told and d.dest) or (type(s) == "table" and s.place) or nil
+		fits = place ~= nil and W.IsWatched(place) == true
+	end
+	if not fits then return true end
+	local q = base().fb.qAt[e.key]
+	return q ~= nil and now() - q < K.CLOSED_GAP
+end
+
 -- True: this driver is not asked by this round. With a home, an open-window round asks only favourites, names waiting to be
 -- confirmed and older-version drivers (each at most once per OLD_GAP); everybody else is the lighthouse's business. Forced
 -- rounds ("Ping drivers") and the closed window's rounds are as in section A.
 function Mod.skip(e, scope, force)
+	if S.openRoundAt == base().now() and scope == "full" and not force then return not (e.fav or e.seen) end
+	local own = not force or S.autoAt == base().now() -- (the silent-channel round is the client's own; "Ping drivers" is a press)
+	if Mod.on() and own and not amOpen() and not uiShown() and (scope ~= "full" or force or S.loginRound == base().now()) then
+		return closedSkip(e)
+	end
 	if force and S.autoAt ~= base().now() then return false end
 	if scope ~= "full" or not Mod.listsOn() then return false end
 	local h = L.home

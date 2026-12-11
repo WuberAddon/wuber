@@ -310,12 +310,22 @@ local function step(b, signature, beaconArgs)
 		if S.online then closeAll() elseif S.ring ~= EMPTY then compute(nil) end
 		return
 	end
+	local opening = false
 	if not S.online then
 		S.online, S.sent = true, {}
 		local rb = W.Mod("Net.RingBudget")
 		if rb and type(rb.opened) == "function" then rb.opened() end
+		opening = true
 	end
 	local ring = compute(b)
+	if opening and ring.size == 0 and W.WhisperRound then
+		-- her ring starts from the drivers she knows: when she opens knowing no ring member first-hand, one round to her
+		-- favourites and seen drivers (Net.RingRider.openRound). A closed window asks almost nobody with the switch on, so
+		-- without it a new driver would wait for the next 5-minute round to know anybody first-hand.
+		local rr = W.Mod("Net.RingRider")
+		if rr and type(rr.openRound) == "function" then rr.openRound() end
+		pcall(W.WhisperRound, "full")
+	end
 	-- tell the targets who do not yet hold my D of this signature: all of them after a change, the new ones at any time
 	local sig = signature(b)
 	if t - S.roundAt >= base().NETK.BEACON_GAP then

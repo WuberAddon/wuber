@@ -494,7 +494,7 @@ test("rings list lighthouse: another place than my ring's is a K of first-hand d
 	T.clean(w)
 end)
 
-test("rings list lighthouse: subscriptions end after 250 s, and when the rider books or I stop driving", function()
+test("rings list lighthouse: subscriptions end after 125 s, and when the rider books or I stop driving", function()
 	local w = T.newWorld({ seed = 5 })
 	local c, RL = lighthouse(w)
 	ring(w, c, 3)
@@ -503,8 +503,8 @@ test("rings list lighthouse: subscriptions end after 250 s, and when the rider b
 	ask(w, c, rname(3), "", "l", "")
 	w:advance(5)
 	eq(RL.subscribers(), 3, "three subscribers")
-	-- 1 renews, 2 does not, 3 books elsewhere
-	w:advance(100)
+	-- 1 renews, 2 does not, 3 books elsewhere (125 s since the ring closure part; it was 250)
+	w:advance(60)
 	ask(w, c, rname(1), "", "l", "")
 	w:inject(rname(3), "B~1", "WHISPER", c)
 	w:advance(8)
@@ -515,8 +515,8 @@ test("rings list lighthouse: subscriptions end after 250 s, and when the rider b
 	w:advance(4)
 	eq(#listsTo(w, c, rname(3), "c"), 0, "no push for the rider who booked")
 	eq(#listsTo(w, c, rname(1), "c"), renewed + 1, "a push for the one who renewed")
-	w:advance(145)
-	eq(RL.subscribers(), 1, "the one who did not renew: gone 250 s after her question")
+	w:advance(65)
+	eq(RL.subscribers(), 1, "the one who did not renew: gone 125 s after her question")
 	local ended = #listsTo(w, c, rname(2), "c")
 	member(w, c, dname(2), 9100)
 	member(w, c, dname(1), 9100)
@@ -1083,14 +1083,14 @@ test("rings list lighthouse: a rider asking over and over with stale codes gets 
 	ask(w, c, rname(2), SPOT, "s", "zz")
 	w:advance(6)
 	eq(#listsTo(w, c, rname(2), "s"), 0, "a second opinion right after a list: no answer")
-	-- a renewal inside the gap only refreshes: she lives 250 s from it
+	-- a renewal inside the gap only refreshes: she lives 125 s from it (250 before the ring closure part)
 	ask(w, c, rname(3), "", "l", "")
 	w:advance(5)
 	ask(w, c, rname(3), "", "l", "")
-	w:advance(242)
-	ok(RL.subscribed(c.W.Key(rname(3))), "alive 247 s after the refreshing question")
+	w:advance(122)
+	ok(RL.subscribed(c.W.Key(rname(3))), "alive 122 s after the refreshing question")
 	w:advance(10)
-	ok(not RL.subscribed(c.W.Key(rname(3))), "gone 250 s after it")
+	ok(not RL.subscribed(c.W.Key(rname(3))), "gone 125 s after it")
 	T.clean(w)
 end)
 
@@ -1456,6 +1456,7 @@ end)
 test("rings list owed rows: what is owed is rebuilt when its message is built: a row that changed while the push waited is sent with its new price only", function()
 	local w = T.newWorld({ seed = 5 })
 	local c, RL = lighthouse(w)
+	RL.K.SUB_KEEP = 250 -- (these riders never renew; real ones renew every 100 s, which this test is not about)
 	ring(w, c, 20)
 	w:advance(75) -- the free first minute is over: the budget is the limit now
 	for i = 1, 12 do
@@ -1544,7 +1545,7 @@ test("rings list lighthouse: a renewal that spells the place another way refresh
 	ask(w, c, rname(1), "Orgrimmar", "l", "")
 	w:advance(5)
 	ask(w, c, rname(1), "orgrimmar!", "l", "") -- inside the gap: only a refresh
-	w:advance(247) -- 252 s after the first question, 247 after the refresh
+	w:advance(122) -- 127 s after the first question, 122 after the refresh (the keep is 125 s since the ring closure part)
 	ok(RL.subscribed(c.W.Key(rname(1))), "still subscribed: the refresh counted")
 	eq(RL.subscribers(), 1, "one subscriber")
 	w:advance(10)
