@@ -4180,6 +4180,7 @@ L["Tell a Warlock"] = "Avisar um bruxo"
 L["Posts one line in guild or party chat asking if anyone knows a Warlock who wants to drive."] = "Envia uma linha no chat de guilda ou grupo perguntando se alguém conhece um bruxo que queira dirigir."
 L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "Conhece um bruxo? O Wuber procura motoristas de evocação neste reino."
 
+-- L["Your Wuber Helper is out of date: wuber.io/helper"] = "Your Wuber Helper is out of date: wuber.io/helper"
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (ainda não há gente suficiente lá para clicar no portal)."
 -- L[" (where you stand)"] = " (onde você está)"

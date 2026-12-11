@@ -28,6 +28,7 @@ WuberLabBarSteps = {
 		-- [07]
 		{ k = "h", t = "Your Wuber Helper" },
 		-- [07h]
+		{ k = "s", n = 57, t = "With a Wuber Helper older than 1.0.7: open Settings. Under List me it says, Your Wuber Helper is out of date: wuber.io/helper. Nothing popped up at login." },
 		{ k = "h", t = "End" },
 		{ k = "s", n = 990, t = "Click \"End test\", then log out normally (not Alt-F4) so WoW saves the Lab report." },
 		{ k = "t", t = "Then say \"done\", or \"ship it\" if everything passed. Anything wrong: take a screenshot and say which step." },

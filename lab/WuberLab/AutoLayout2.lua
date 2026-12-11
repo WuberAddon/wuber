@@ -2516,6 +2516,31 @@ do
 end
 
 ---------------------------------------------------------------------------
+-- 2.6.4 step 07h: Settings > Driving with outdated Wuber Helper note
+---------------------------------------------------------------------------
+
+screen({ id = "settings_helper_outdated", side = "settings", only = "unfolded", unfold = true,
+	title = "Settings > Driving with outdated Wuber Helper note",
+	need = gate("the tour's settings_driving", function() return haveTour("settings_driving") end),
+	run = function(w)
+		shotStub(w, "HelperOutdated", function() return true end)
+		local r = runOf("settings_driving")(w)
+		if r ~= true then return r end
+		local P = mod(w, "UI.Settings.Panel")
+		if type(L.PhotoOpenSetting) == "function" and P then
+			L.PhotoOpenSetting(w.UI, P, "List me in Wuber's starter list")
+			local st = w.UI and w.UI.settings
+			if type(st) == "table" and type(st.scroll) == "number" and st.content and st.clip then
+				local y = math.min(st.scrollMax or st.scroll, st.scroll + 45)
+				st.scroll, st.scrollTarget = y, y
+				st.content:ClearAllPoints()
+				st.content:SetPoint("TOPLEFT", st.clip, "TOPLEFT", 0, y)
+			end
+		end
+		return true
+	end })
+
+---------------------------------------------------------------------------
 -- pay_part: LAST of the rows on purpose
 ---------------------------------------------------------------------------
 

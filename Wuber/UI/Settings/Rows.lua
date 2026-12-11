@@ -1050,13 +1050,19 @@ local function buildDriving(drive, dy)
 			if type(W.SendBeacon) == "function" then call(W.SendBeacon) end
 		end)
 	local hl = type(W.HelperListInfo) == "function" and call(W.HelperListInfo) or nil
+	local outdated = type(W.HelperOutdated) == "function" and call(W.HelperOutdated) == true
+	local outdatedText = outdated and W.L["Your Wuber Helper is out of date: wuber.io/helper"] or nil
 	if type(hl) == "table" and hl.count then
 		local useChecked = type(hl.checked) == "number" and hl.checked > 0
 		local hhmm = type(date) == "function" and date("%H:%M", useChecked and hl.checked or hl.made) or "00:00"
 		local text = useChecked
 			and W.Lf("Wuber list: %d names from the Wuber Helper, checked %s. Type /reload to load a newer one.", hl.count, hhmm)
 			or W.Lf("Wuber list: %d names from the Wuber Helper, loaded %s. Type /reload to load a newer one.", hl.count, hhmm)
+		if outdatedText then text = text .. "\n" .. outdatedText end
 		dy, st.notes.helperList = noteUnder(st.controls["starter"], dy, text)
+		if outdatedText then st.notes.helperOutdated = st.notes.helperList end
+	elseif outdatedText then
+		dy, st.notes.helperOutdated = noteUnder(st.controls["starter"], dy, outdatedText)
 	end
 	-- (Group Finder, B1) off by default; its words are drafts kept in W.GroupFinder.DRAFT_WORDS
 	if type(W.GroupFinder) == "table" and type(W.GroupFinder.DRAFT_WORDS) == "table" then
