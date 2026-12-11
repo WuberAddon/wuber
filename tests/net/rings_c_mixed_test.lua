@@ -81,6 +81,7 @@ test("rings: 2.6.4 and newer clients discover each other with Leylines on", func
 	ok(nOld > 5 and nOld < #scn.clients - 5, "a real mix of old and new clients: " .. nOld)
 	ok(seen["new>old"] > 0, "a new rider held an open old driver")
 	ok(seen["old>new"] > 0, "an old rider held an open new driver")
-	ok(home["new>old"] + home["old>new"] > 0, "a rider got a driver of the other version as home")
+	ok(home["new>old"] > 0, "a new rider got an old driver as home")
+	ok(home["old>new"] > 0, "an old rider got a new driver as home")
 	sh('rm -rf "' .. dir .. '" || rmdir /s /q "' .. dir:gsub("/", "\\") .. '"')
 end)
