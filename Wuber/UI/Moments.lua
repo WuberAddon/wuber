@@ -241,7 +241,7 @@ function UI.ShowNextPop()
 	end
 	if p.icon then
 		T.SetIcon(f.icon, p.icon)
-		f.icon:Show()
+		setShown(f.icon, true)
 	else
 		f.icon:Hide()
 	end
