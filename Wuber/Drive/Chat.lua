@@ -741,6 +741,7 @@ local function onPriceAsk(text, sender) DR.PriceAsked(text, sender) end
 for _, ev in ipairs({ "CHAT_MSG_WHISPER", "CHAT_MSG_PARTY", "CHAT_MSG_PARTY_LEADER", "CHAT_MSG_RAID", "CHAT_MSG_RAID_LEADER" }) do
 	W.On(ev, onPriceAsk)
 end
+W.On("CHAT_MSG_WHISPER", function(text, sender) call("HearThank", text, sender) end)
 
 ---------------------------------------------------------------------------
 -- box: the line waits in the chat box for your Enter

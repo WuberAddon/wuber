@@ -419,6 +419,19 @@ local function runSay(ok, why)
 	return ok
 end
 
+-- /lab leylines on|off (2.6.4 live check): Wuber's Leylines switches (W.RINGS_ON and W.RINGS_LISTS_ON) in this window only.
+-- Nothing is saved; a /reload turns them off again. Refused when the ring files did not load (the game was not restarted after updating).
+function L.LeylinesSet(on)
+	local W = _G.Wuber
+	if type(W) ~= "table" or type(W.modules) ~= "table" or not W.modules["Net.Rings"] or not W.modules["Net.RingList"] then
+		L.Say("Leylines: the ring files are not loaded here (restart the game after updating)")
+		return false
+	end
+	W.RINGS_ON, W.RINGS_LISTS_ON = on and true or false, on and true or false
+	L.Say("Leylines test " .. (on and "ON" or "off") .. " in this window (a /reload turns it off)")
+	return true
+end
+
 local TOOL_BUTTONS = {
 	{ "run", "Start test run", function()
 		if L.RunActive() then L.RunStop("stopped by the tester") else runSay(L.RunStart()) end
@@ -1064,6 +1077,11 @@ function L.Slash(msg)
 				L.Say("usage: /lab pioneer <n> | stop")
 			end
 		end
+	elseif cmd == "leylines" then
+		local r = rest:lower()
+		if r == "on" then L.LeylinesSet(true)
+		elseif r == "off" or r == "stop" then L.LeylinesSet(false)
+		else L.Say("usage: /lab leylines on | off") end
 	elseif cmd == "logincheck" or cmd == "login" then
 		L.Say("login checks again: " .. L.RunLoginChecks() .. " started (see the log)")
 	elseif cmd == "results" and rest:lower() == "reset" then

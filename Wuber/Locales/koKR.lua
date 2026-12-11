@@ -4195,6 +4195,8 @@ L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "ÌùëÎß
 -- L["Sent next time the Wuber Helper runs."] = "Sent next time the Wuber Helper runs."
 -- L["Send an idea or feedback from inside the game. The Wuber Helper delivers it."] = "Send an idea or feedback from inside the game. The Wuber Helper delivers it."
 
+-- L["Thank-yous"] = "Thank-yous"
+-- L["%s: %s"] = "%s: %s"
 -- UI/Settings/Panel.lua (2.6.4 step 07, translated in 08t)
 -- L["Realm type"] = "Realm type"
 -- L["realm server region eu us pve pvp rp rppvp hardcore"] = "realm server region eu us pve pvp rp rppvp hardcore"
