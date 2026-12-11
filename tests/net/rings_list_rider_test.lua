@@ -130,10 +130,26 @@ test("rings list rider: five lists-on drivers at one place, she knows one: withi
 	w:advance(60)
 	for i = 1, 5 do ok(listed(r, dname(i)), dname(i) .. " is listed") end
 	local qs = qsFrom(w, TESTCHAR)
-	ok(distinctTargets(qs) <= 2, "questions went to at most two drivers (home and second opinion), not five: " .. distinctTargets(qs))
+	-- (2.6.5: with no second driver she knows, she checks a few of the home's rows by her own plain question: at most four, once)
+	local asked, plain = {}, {}
+	for _, q in ipairs(qs) do
+		if q.ask then asked[#asked + 1] = q else plain[#plain + 1] = q end
+	end
+	ok(distinctTargets(asked) <= 2, "list questions went to at most two drivers (home and second opinion), not five: " .. distinctTargets(asked))
+	ok(distinctTargets(plain) <= 4, "her own checks went to at most four names: " .. distinctTargets(plain))
 	eq(Mod.home(), r.W.Key(dname(1)), "her home is the one she knew")
 	local told = Mod.told()
-	ok(#told >= 3, "the rows of the others were told (" .. #told .. ")")
+	-- (2.6.5: a row she checked herself answers with the driver's own D and is first-hand now; every other row is still told)
+	local viaList = #told
+	for i = 2, 5 do
+		local d = listed(r, dname(i))
+		local checked = false
+		for _, q in ipairs(plain) do
+			if q.to:lower() == dname(i):lower() then checked = true end
+		end
+		if d and not d.told then ok(checked, dname(i) .. " is first-hand only because she checked her herself") end
+	end
+	ok(viaList + #plain >= 3, "the rows of the others came by the list: told or checked (" .. #told .. " told, " .. #plain .. " checks)")
 	local st = Mod.stats().lists
 	ok(st.questions.l >= 1 and st.lists.f >= 1, "one list question, one first list")
 	T.clean(w)
@@ -254,9 +270,9 @@ test("rings list rider: the home dies: a failure, a new home, and the rows she t
 	local LH2 = "Lig Houseb"
 	w:addBot(LH2, { spot = SPOT })
 	r.W.db.seenDrivers[r.W.Key(LH2)] = { name = LH2, addr = LH2, at = r.env.time() - 5, place = SPOT }
-	-- she is gone: no more answers; the renewal (about 60 s later, judged 8 s after it went) fails
+	-- she is gone: no more answers; the renewal (about 200 s later, judged 20 s after it went) fails
 	local lostAt
-	for _ = 1, 120 do
+	for _ = 1, 300 do
 		w:advance(1)
 		if Mod.stats().lists.failures >= 1 then lostAt = w.time break end
 	end
@@ -276,7 +292,7 @@ test("rings list rider: the home dies: a failure, a new home, and the rows she t
 	T.clean(w)
 end)
 
-test("rings list rider: a lying home: the second opinion flags the invented names, they are gone 150 s later, and she never whispered them", function()
+test("rings list rider: a lying home: the second opinion flags the invented names, they are gone 20 s later, and she never whispered them", function()
 	local w, r = handHome(15, LH)
 	local Mod = r.W.Mod("Net.RingRider")
 	local SO = "Sec Opinion"
@@ -312,10 +328,10 @@ test("rings list rider: a lying home: the second opinion flags the invented name
 	eq(trustCalls[1][3], 0, "no rows added") eq(trustCalls[1][4], 3, "three rows not known to her")
 	ok(listed(r, "Fake Onea"), "the three live on for now")
 	local t0 = w.time
-	for _ = 1, 140 do tend(w, r, LH, 1) end
-	ok(listed(r, "Fake Onea"), "still there before 150 s")
+	for _ = 1, 10 do tend(w, r, LH, 1) end
+	ok(listed(r, "Fake Onea"), "still there before 20 s (2.6.5: sole rows live 20 s, were 150)")
 	for _ = 1, 20 do tend(w, r, LH, 1) end
-	for _, n in ipairs({ "Fake Onea", "Fake Twob", "Fake Threec" }) do eq(listed(r, n), nil, n .. " is gone 150 s later") end
+	for _, n in ipairs({ "Fake Onea", "Fake Twob", "Fake Threec" }) do eq(listed(r, n), nil, n .. " is gone 20 s after the second opinion") end
 	ok(Mod.stats().lists.dropped.sole >= 3, "dropped by the sole-voucher rule")
 	for _, q in ipairs(qsFrom(w, TESTCHAR)) do ok(not q.to:find("Fake"), "no question ever went to an invented name: " .. q.to) end
 	ok(listed(r, SO) and listed(r, LH), "the real drivers are still listed")

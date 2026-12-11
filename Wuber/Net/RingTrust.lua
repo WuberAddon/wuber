@@ -74,6 +74,7 @@ local K = {
 	BAD_SENDERS_MIN = 3,   -- different senders of malformed lists inside BAD_WINDOW that switch the lists off (one never does)
 	STRIKE_SHARE = 0.5,    -- a sender is distrusted only if at least this share of what I checked of hers was dead (or false)
 	SENDERS_MAX = 300,     -- senders, homes and bursts remembered at most
+	SELF_DEAD = 2,         -- rows of a home that no second opinion could check, checked by my own whisper and dead (bounced): she is caught
 }
 Mod.K = K
 
@@ -300,6 +301,8 @@ local function credit(s, wasTrue)
 	end
 end
 
+local markHome -- (the second opinion's part, below)
+
 -- One look at a suspicion: settled by her own word, by the check, or by time.
 local function resolve(s, t)
 	local row = rowOf(s.key)
@@ -313,6 +316,12 @@ local function resolve(s, t)
 		local off = s.sentAt and base().fb.offlineUntil[s.key]
 		if off and t < off then
 			close(s)
+			if s.self then
+				-- a row of a home no second opinion could check: a dead one is her word against the game's
+				S.selfDead = S.selfDead or {}
+				S.selfDead[s.audit] = (S.selfDead[s.audit] or 0) + 1
+				if S.selfDead[s.audit] >= K.SELF_DEAD then markHome(s.audit) end
+			end
 			return Mod.checked(s.audit, s.key, false)
 		end
 		if not row then close(s) end
@@ -411,7 +420,7 @@ local function count(x)
 	return 0
 end
 
-local function markHome(key)
+markHome = function(key)
 	if S.homes[key] then return end
 	if S.nHomes >= K.SENDERS_MAX then S.homes, S.nHomes = {}, 0 end
 	S.homes[key] = true
@@ -422,14 +431,14 @@ end
 -- strike. Up to K.AUDIT_CHECKS of the rows the second did not know (flagged: key -> true, rows only the home vouches for) get
 -- a plain question of this client's own, as a suspicion does; the outcome counts as a row checked, and a dead one as a strike,
 -- for the home: the same share rule judges her (4 dead rows and half of those checked).
-local function verifyRows(homeKey, flagged)
+local function verifyRows(homeKey, flagged, self)
 	if type(flagged) ~= "table" then return end
 	local n = 0
 	for key in pairs(flagged) do
 		if n >= K.AUDIT_CHECKS then break end
 		local row = rowOf(key)
 		if row and not S.suspects[key] and S.nSuspects < K.SUSPECT_MAX then
-			S.suspects[key] = { key = key, name = row.name, addr = row.addr or row.name, voices = {}, nVoices = 0, at = now(), audit = homeKey }
+			S.suspects[key] = { key = key, name = row.name, addr = row.addr or row.name, voices = {}, nVoices = 0, at = now(), audit = homeKey, self = self or nil }
 			S.nSuspects = S.nSuspects + 1
 			if #S.queue < K.VERIFY_QUEUE then S.queue[#S.queue + 1] = key end
 			n = n + 1
@@ -450,6 +459,13 @@ function Mod.audit(homeKey, secondKey, added, unknown, homeRows, flagged)
 		return "rehome"
 	end
 	return nil
+end
+
+-- A home with no second opinion to be had: up to K.AUDIT_CHECKS of the rows she gave as heard first-hand (flagged: key ->
+-- true) get this client's own plain question; K.SELF_DEAD of them bounced marks her (Mod.marked), as a failed second opinion does.
+function Mod.selfAudit(homeKey, flagged)
+	if not goodKey(homeKey) or S.out[homeKey] or S.homes[homeKey] then return end
+	verifyRows(homeKey, flagged, true)
 end
 
 -- Whether a home was marked this session (not asked as home again; still shown and bookable).

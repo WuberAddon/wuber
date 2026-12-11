@@ -155,7 +155,7 @@ test("rings fix protocol: a ring-capable driver who answers with her D alone (fu
 	dFrom(w, r, first)
 	w:advance(3)
 	ok(Mod.home() == nil, "her D alone does not make her home")
-	w:advance(12)
+	w:advance(25) -- (2.6.5: the home's list answer is waited 20 s)
 	ok(Mod.home() == nil, "and none came after it: she is not home")
 	local st = Mod.stats().lists
 	eq(st.failures, 0, "no failure counted")
@@ -183,7 +183,7 @@ test("rings fix protocol: an empty f makes her home with no row told, is no malf
 	eq(g.stats().ignoredNow, 0, "nobody is ignored")
 	-- a renewal with nothing new gets no M: her D alone is enough once she is home
 	local seen = #qsFrom(w, r.player.name)
-	for _ = 1, 140 do
+	for _ = 1, 240 do -- (2.6.5: a renewal every 200 s)
 		w:advance(1)
 		local qs = qsFrom(w, r.player.name)
 		for i = seen + 1, #qs do
@@ -285,7 +285,7 @@ test("rings fix protocol: a told row with an empty place is hashed with the empt
 	local wrong = RL.code(r.W.Key("Bea Told"), "o", 6000, "Unknown")
 	ok(want ~= wrong, "the two spellings give two codes")
 	local seen = #qsFrom(w, r.player.name)
-	for _ = 1, 140 do
+	for _ = 1, 240 do -- (2.6.5: a renewal every 200 s)
 		w:advance(1)
 		local qs = qsFrom(w, r.player.name)
 		for i = seen + 1, #qs do
@@ -323,7 +323,7 @@ local function untilCheck(w, c, limit)
 	end
 end
 
-test("rings fix protocol: a place ring gives a rider of its place none of the provisional rows of other places, and gives 'everything' those", function()
+test("rings fix protocol: a place ring gives no rider any provisional (pulled) row, of its place or of others (2.6.5)", function()
 	local w = T.newWorld({ seed = SEED })
 	local c, RL = lighthouse(w)
 	for i = 1, 41 do
@@ -347,7 +347,7 @@ test("rings fix protocol: a place ring gives a rider of its place none of the pr
 	end
 	ok(not has(listsTo(w, c, rname(1)), "Zed Peer"), "the rider of Ratchet is not given the row at Orgrimmar")
 	ok(#allRows(listsTo(w, c, rname(1))) >= 30, "but gets the ring's own rows (" .. #allRows(listsTo(w, c, rname(1))) .. ")")
-	ok(has(listsTo(w, c, rname(2)), "Zed Peer"), "the rider of everything is given it")
+	ok(not has(listsTo(w, c, rname(2)), "Zed Peer"), "the rider of everything is not given it either (2.6.5: pulled rows go to no rider)")
 	T.clean(w)
 end)
 

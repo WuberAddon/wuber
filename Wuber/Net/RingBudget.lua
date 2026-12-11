@@ -32,6 +32,9 @@ local K = {
 	TICK = 1,          -- seconds between looks while something is staged and only whispers held for the game's answer may block it
 	SERVED_MAX = 300,  -- remembered turns at most (older ones are forgotten first)
 	SERVED_KEEP = 600, -- seconds a turn is remembered
+	RESERVE = 1,       -- slots of the rolling minute kept for answers to plain questions while ring or list work could use them (used
+	                   -- at most this many times a minute): a burst of list work leaves PER_MIN - RESERVE, so a plain asker who comes
+	                   -- after the burst still has a slot instead of waiting for the window to open again
 	LONG_RUN = 10,     -- and ring work with lists for riders at most this many in a row: then one plain answer goes, so a client of
 	                   -- an older version gets her D within about 11 sends (22 s at 30 a minute; 8 made a rider's lost rows too slow)
 	RING_RUN = 3,      -- ring work goes first at most this many sends in a row; then one answer to a plain question goes (so they keep
@@ -129,6 +132,16 @@ local function untilRoom(t)
 	local c = #S.sentAt
 	local oldest = S.sentAt[c - K.PER_MIN + 1]
 	return math.max(0, oldest + K.WINDOW + K.EDGE - t)
+end
+
+-- Reserved slots still usable this rolling minute (each use is a plain answer that took one).
+local function reserveLeft(t)
+	local uses, n = S.reserveUses or {}, 0
+	for i = #uses, 1, -1 do
+		if t - uses[i] >= K.WINDOW + K.EDGE then table.remove(uses, i) else n = n + 1 end
+	end
+	S.reserveUses = uses
+	return math.max(0, K.RESERVE - n)
 end
 
 -- Messages held for the whisper check (they reach the outbox within a second, or are never sent).
@@ -291,6 +304,7 @@ function pump()
 		while S.n > 0 do
 			local ringOnly = tight(t)
 			local free = room(t) - waiting(ringOnly)
+			if ringOnly and free ~= math.huge then free = free - reserveLeft(t) end -- (the reserved slot is not handed to ring work)
 			if free <= 0 or waiting(ringOnly) >= K.AHEAD then break end
 			local it = pick(t)
 			remove(it)
@@ -388,8 +402,26 @@ function Mod.arrange(queue)
 	local capped = (S.ringRun or 0) >= K.RING_RUN
 	local held = (S.longRun or 0) >= K.LONG_RUN -- (after LONG_RUN ring or list sends in a row ahead of plain answers, one goes)
 	binds = binds and not held
-	local isTight = binds and not capped
-	if binds and not ringWork(head) then
+	-- the reserved last slot of the rolling minute (K.RESERVE) goes to a waiting answer to a plain question: ring and list work
+	-- were handed only the other 29 (they go in bursts, at the outbox's pace), so she need not wait for the window to open again.
+	-- It is used at most RESERVE times a minute: at the cap a slot also frees each time the oldest send ages out, and those keep
+	-- the usual order (ring and list work first), or plain answers would take every slot
+	local r0 = room(t)
+	local lastSlot = binds and r0 ~= math.huge and r0 >= 1 and r0 <= reserveLeft(t)
+	if lastSlot and ringWork(head) then
+		for i = 2, #queue do
+			local it = queue[i]
+			if budgeted(it) and not ringWork(it) then
+				table.insert(queue, 1, table.remove(queue, i))
+				head = it
+				S.jumped = false
+				break
+			end
+		end
+	end
+	S.reserveTaken = (lastSlot and budgeted(head) and not ringWork(head)) or nil -- (counted in Mod.sent if she goes)
+	local isTight = binds and not capped and not (lastSlot and not ringWork(head))
+	if binds and not ringWork(head) and not lastSlot then
 		-- the budget is the limit: ring work goes before answers to plain questions (and before the client's own rounds); past
 		-- RING_RUN in a row one plain answer goes, but a list for a rider (owed rows included) is never held back by that turn
 		for i = 2, #queue do
@@ -434,6 +466,12 @@ function Mod.sent(item, queue)
 	-- waiting plain answer; a list for a rider never counts)
 	S.jumped = false
 	S.sentAt[#S.sentAt + 1] = now()
+	if S.reserveTaken and not ringWork(item) then
+		-- a plain answer took a reserved slot (Mod.arrange): one use of the reserve this minute
+		S.reserveTaken = nil
+		S.reserveUses = S.reserveUses or {}
+		S.reserveUses[#S.reserveUses + 1] = now()
+	end
 	if S.n > 0 and not S.pumping then arm(0) end
 end
 
