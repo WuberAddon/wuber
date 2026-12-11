@@ -4266,6 +4266,10 @@ L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "Зн�
 -- L["Hide this Pioneer Driver progress line for this character."] = "Hide this Pioneer Driver progress line for this character."
 -- L["plural few: %d of %d places were left when this version came out."] = "%d of %d places were left when this version came out."
 
+-- [05a] TODO: translate
+-- L["You have clicked %d portal."] = "You have clicked %d portal."
+-- L["You have clicked %d portals."] = "You have clicked %d portals."
+-- L["plural few: You have clicked %d portals."] = "You have clicked %d portals."
 -- [2.6.4 05c] translated in 08t
 -- L["Suggested share: %s"] = "Suggested share: %s"
 -- L["%d portal clicked this shift"] = "%d portal clicked this shift"
@@ -4434,5 +4438,9 @@ L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "Зн�
 -- L["tells the price, "] = "называет цену, "
 -- L["the summoning spell"] = "заклинание призыва"
 -- L["would cost "] = "обошелся бы в "
+
+
+
+
 
 end

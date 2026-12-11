@@ -43,6 +43,7 @@ function X.install(L, W)
 		shotStub(dr, "IsWarlock", const(s.warlock == true))
 		shotStub(dr, "IsCaptain", const(s.captain ~= false))
 		shotStub(dr, "Lock", const(nil))
+		shotStub(w, "ClickTotal", const(s.clicks or 0))
 		local UI = w.UI
 		if UI.SelectTab("Clickers") == false then return "no Clickers tab" end
 		UI.ClickersBoard.Update()
@@ -68,9 +69,9 @@ function X.install(L, W)
 		{ "clickers_tab_crew", "driver", "Clickers tab: a Warlock in someone's crew sees the plain reason, no button",
 			{ warlock = true, captain = false } },
 		{ "clickers_tab_can", "rider", "Clickers tab: a player who is no Warlock: Happy to click for Warlocks? and I can click",
-			{ warlock = false } },
+			{ warlock = false, clicks = 1 } },
 		{ "clickers_tab_can_on", "rider", "Clickers tab: the same player listed as a clicker (the switch on)",
-			{ warlock = false, canOn = true } },
+			{ warlock = false, canOn = true, clicks = 37 } },
 	}
 	for i, sc in ipairs(scenes) do
 		table.insert(L.PHOTO_SCREENS, at + i, { id = sc[1], side = sc[2], title = sc[3],
