@@ -424,6 +424,10 @@ local TOOL_BUTTONS = {
 		if L.RunActive() then L.RunStop("stopped by the tester") else runSay(L.RunStart()) end
 	end },
 	{ "pretend", "Pretend rider (this window)", function() runSay(L.PretendStart()) end },
+	{ "pioneer", "Pretend confirmed summons: off", function()
+		if L.pretendCount then L.PretendCountStop() else L.PretendCountStart(417) end
+	end,
+		tip = "Pretend confirmed summons: makes DR.RankInfo() report 417 (or /lab pioneer <n>) in this window only. Nothing is saved to WuberDB; gone on /reload or stop." },
 	{ "fakes", "Fake drivers: off", function() if L.fakesOn then L.FakesOff() else L.FakesOn() end end },
 	{ "sim", "Pretend to summon (no shards): off", function() L.SimToggle() end },
 	{ "simclick", "Pretend I clicked", function() L.SimHelperClick() end },
@@ -841,6 +845,10 @@ Refresh = function()
 		tb.run:SetLabel(L.RunActive() and "Test run: going (stop)" or "Start test run")
 		tb.run:SetColour(L.RunActive() and { 0.45, 0.2, 0.7, 1 } or nil)
 		tb.pretend:SetColour(L.pretend and { 0.5, 0.3, 0.05, 1 } or nil)
+		if tb.pioneer then
+			tb.pioneer:SetLabel(L.pretendCount and ("Pretend confirmed summons: " .. tostring(L.pretendCount)) or "Pretend confirmed summons: off")
+			tb.pioneer:SetColour(L.pretendCount and { 0.5, 0.3, 0.05, 1 } or nil)
+		end
 		if tb.trail and L.TrailOn then
 			tb.trail:SetLabel(L.TrailOn() and "Usage trail: ON" or "Usage trail: off")
 			tb.trail:SetColour(L.TrailOn() and { 0.15, 0.45, 0.22, 1 } or nil)
@@ -1042,6 +1050,19 @@ function L.Slash(msg)
 			if L.pretend then L.PretendAbort("stopped by the tester") else L.Say("no pretend ride is going") end
 		else
 			runSay(L.PretendStart())
+		end
+	elseif cmd == "pioneer" then
+		if rest:lower() == "stop" or rest:lower() == "off" then
+			L.PretendCountStop()
+		elseif rest == "" then
+			L.PretendCountStart(417)
+		else
+			local n = tonumber(rest)
+			if n and n >= 0 and n == n then
+				L.PretendCountStart(math.floor(n))
+			else
+				L.Say("usage: /lab pioneer <n> | stop")
+			end
 		end
 	elseif cmd == "logincheck" or cmd == "login" then
 		L.Say("login checks again: " .. L.RunLoginChecks() .. " started (see the log)")
