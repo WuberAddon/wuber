@@ -4338,4 +4338,10 @@ L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "Kenns
 
 
 
+-- 2.6.4 04c (translated in 08t)
+-- L["Pioneer Driver No. %d"] = "Pioneer Driver No. %d"
+-- L["Pioneer Driver No. %d: one of Wuber's first drivers"] = "Pioneer Driver No. %d: one of Wuber's first drivers"
+-- L["%d Pioneer Driver"] = "%d Pioneer Driver"
+-- L["%d Pioneer Drivers"] = "%d Pioneer Drivers"
+
 end

@@ -2515,6 +2515,57 @@ do
 	moreScreen("simple_home_empty_more", "Simple rider home, nobody online: More menu open (2.6.3 10c)", true)
 end
 
+do
+	screen({ id = "pioneer_console", side = "driver",
+		title = "Drive console: Pioneer Driver No. 7",
+		need = gate("Pioneer number (W.PioneerNo)", function(W)
+			return type(W.PioneerNo) == "function" and type(W.Driver) == "table" and haveTour("console_closed")
+		end),
+		run = function(w)
+			local r = runOf("console_closed")(w)
+			if r ~= true then return r end
+			local rs = type(w.Ruleset) == "function" and w.Ruleset() or "EU-PvE"
+			local me = w.myKey or "anita lift"
+			if shotStub(w, "PIONEERS", { drivers = { [rs] = { "Alpha One", "Beta Two", me } }, riders = {} }) == false then
+				return "no shot stub (L.PhotoKit)"
+			end
+			shotStub(w, "PIONEER_NO", { [rs] = { [me] = 7 } })
+			shotStub(w, "IsCreator", function() return false end)
+			if w.Driver and w.Driver.RefreshNow then w.Driver.RefreshNow() end
+			return true
+		end })
+
+	screen({ id = "pioneer_credits", side = "rider",
+		title = "Settings: 100 Pioneer Drivers in a scrolling credits box",
+		need = gate("Pioneer credits (W.PIONEERS)", function(W)
+			return type(W.PIONEERS) == "table" and type(W.UI) == "table"
+		end),
+		run = function(w)
+			local rs = type(w.Ruleset) == "function" and w.Ruleset() or "EU-PvE"
+			local drivers = {}
+			for i = 1, 100 do drivers[i] = string.format("Driver%03d", i) end
+			if shotStub(w, "PIONEERS", { drivers = { [rs] = drivers }, riders = { [rs] = { "Rider001", "Rider002" } } }) == false then
+				return "no shot stub (L.PhotoKit)"
+			end
+			w.UI.OpenSettings()
+			return true
+		end })
+
+	screen({ id = "pioneer_credits_one", side = "rider",
+		title = "Settings: 1 Pioneer Driver in credits box",
+		need = gate("Pioneer credits (W.PIONEERS)", function(W)
+			return type(W.PIONEERS) == "table" and type(W.UI) == "table"
+		end),
+		run = function(w)
+			local rs = type(w.Ruleset) == "function" and w.Ruleset() or "EU-PvE"
+			if shotStub(w, "PIONEERS", { drivers = { [rs] = { "Driver001" } }, riders = {} }) == false then
+				return "no shot stub (L.PhotoKit)"
+			end
+			w.UI.OpenSettings()
+			return true
+		end })
+end
+
 ---------------------------------------------------------------------------
 -- pay_part: LAST of the rows on purpose
 ---------------------------------------------------------------------------

@@ -68,6 +68,7 @@ local st = RowsMod.st
 local toggleRow = RowsMod.toggleRow
 local turnOnPlates = RowsMod.turnOnPlates
 local creditsText = PagesMod.creditsText
+local creditsInfo = PagesMod.creditsInfo
 local badgeMotion = PagesMod.badgeMotion
 local coverSoon = PagesMod.coverSoon
 local coverTab = PagesMod.coverTab
@@ -94,7 +95,7 @@ Mod.optionsFrame = PagesMod.optionsFrame
 local function build(win)
 	st.controls = {}
 	st.fields, st.sliders = {}, {}
-	st.credits = nil
+	st.creditsHead, st.creditsCount, st.creditsBox, st.credits = nil, nil, nil, nil
 	st.chain, st.frameTop = {}, {}
 	local p = CreateFrame("Frame", nil, pagesOf(win))
 	-- (design 2, C) from the top of the screen down to the tab bar (as high as before): the back chevron and the
@@ -569,19 +570,60 @@ function UI.LayoutSettings()
 		st.about:ClearAllPoints()
 		st.about:SetPoint("TOP", st.winFoot, "TOP", 0, -8)
 		-- the Pioneers' credits under the footer, made only when the lists have names
-		local credits = creditsText()
-		if credits and not st.credits then
-			st.credits = T.Text(st.winFoot, "caption", "muted", "CENTER", "regular")
-			st.credits:SetWidth(INNER)
+		local info = creditsInfo()
+		if info and not st.creditsBox then
+			st.creditsHead = T.Text(st.winFoot, "caption", "glow", "CENTER", "regular")
+			st.creditsHead:SetWidth(INNER)
+			st.creditsCount = T.Text(st.winFoot, "caption", "teal", "CENTER", "bold")
+			st.creditsCount:SetWidth(INNER)
+			st.creditsBox = T.Scroll(st.winFoot, { colour = "panel", size = 14 })
+			st.creditsBox:SetWidth(INNER)
+			st.credits = T.Text(st.creditsBox.content, "caption", "muted", "CENTER", "regular")
+			st.credits:SetWidth(INNER - 8)
 			Try(st.credits, "SetWordWrap", true)
+			st.credits:SetPoint("TOP", st.creditsBox.content, "TOP", 0, -2)
 		end
-		if st.credits then
-			st.credits:SetText(credits or "")
-			st.credits:SetShown(credits ~= nil)
-			st.credits:ClearAllPoints()
-			st.credits:SetPoint("TOP", st.about, "BOTTOM", 0, -10)
-			local okh, h = pcall(st.credits.GetStringHeight, st.credits)
-			if credits then fy = fy + 10 + math.max(N(okh and h) or 0, 13 * (1 + select(2, credits:gsub("\n", "")))) end
+		if st.creditsBox then
+			if info then
+				st.creditsHead:SetText(info.head)
+				st.creditsHead:Show()
+				st.creditsHead:ClearAllPoints()
+				st.creditsHead:SetPoint("TOP", st.about, "BOTTOM", 0, -10)
+				local okHead, hh = pcall(st.creditsHead.GetStringHeight, st.creditsHead)
+				local headH = math.max(N(okHead and hh) or 0, 14)
+				fy = fy + 10 + headH
+				local anchor = st.creditsHead
+				if info.count then
+					st.creditsCount:SetText(info.count)
+					st.creditsCount:Show()
+					st.creditsCount:ClearAllPoints()
+					st.creditsCount:SetPoint("TOP", st.creditsHead, "BOTTOM", 0, -4)
+					local okCnt, ch = pcall(st.creditsCount.GetStringHeight, st.creditsCount)
+					local cntH = math.max(N(okCnt and ch) or 0, 14)
+					fy = fy + 4 + cntH
+					anchor = st.creditsCount
+				else
+					st.creditsCount:Hide()
+				end
+				st.credits:SetText(info.body)
+				st.credits:Show()
+				local okBody, bh = pcall(st.credits.GetStringHeight, st.credits)
+				local paraLines = type(T.ParaLines) == "function" and N(T.ParaLines(info.body, "caption", "regular", INNER - 8)) or nil
+				local lines = math.max(paraLines or 0, 1 + select(2, info.body:gsub("\n", "")))
+				local contentH = math.max(N(okBody and bh) or 0, 14 * lines) + 6
+				local boxH = math.min(88, math.max(24, contentH))
+				st.creditsBox:SetSize(INNER, boxH)
+				st.creditsBox:SetContentHeight(contentH)
+				st.creditsBox:ClearAllPoints()
+				st.creditsBox:SetPoint("TOP", anchor, "BOTTOM", 0, -6)
+				st.creditsBox:Show()
+				fy = fy + 6 + boxH
+			else
+				st.creditsHead:Hide()
+				st.creditsCount:Hide()
+				st.creditsBox:Hide()
+				st.credits:Hide()
+			end
 		end
 		st.winFoot.baseH = fy + 60
 	end

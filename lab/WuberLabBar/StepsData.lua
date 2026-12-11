@@ -13,6 +13,7 @@ WuberLabBarSteps = {
 		-- [04a]
 		-- [04b]
 		-- [04c]
+		{ k = "s", n = 43, t = "On a character in the Pioneer list (or the Lab's pretend list): the console says Pioneer Driver No. N, and Settings shows the Pioneer Drivers as a count with a scrolling box." },
 		{ k = "h", t = "Your clicks" },
 		-- [05a]
 		-- [05b]

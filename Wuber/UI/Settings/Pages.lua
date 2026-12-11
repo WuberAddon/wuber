@@ -2,7 +2,7 @@
 -- Purpose: The pages frame that Settings and Help are pushed into, the moves of a page and of a section, and the
 --   small helpers split out of UI.Settings.Panel (a pure move, no change in what anything does).
 -- API: UI.HELP_TITLE, UI.HELP, UI.HELP_FOOTER (the text of the Help page)
--- Internals: Mod.SECTIONS, Mod.sectionRanges, Mod.paragraph, Mod.placePara, Mod.creditsText, Mod.pagesOf, Mod.mayTravel, Mod.coverTab, Mod.pushedShown, Mod.coverSoon, Mod.panelMove, Mod.sectionMove,
+-- Internals: Mod.SECTIONS, Mod.sectionRanges, Mod.paragraph, Mod.placePara, Mod.creditsText, Mod.creditsInfo, Mod.pagesOf, Mod.mayTravel, Mod.coverTab, Mod.pushedShown, Mod.coverSoon, Mod.panelMove, Mod.sectionMove,
 --   Mod.helpTitle, Mod.timeFormat, Mod.scaleNow, Mod.badgeMotion, Mod.linesFor, Mod.optionsFrame, buildOptionsPage
 -- Pages (design 2, N): st.pages is one frame the size of the window that cuts its children off; Settings, Help and
 --   a section are pushed into it (A.Push) and popped (A.PopPage). In combat the swap is at once (opts.secure).
@@ -326,12 +326,24 @@ end)
 
 -- the credits: "Thanks to our first riders and drivers", the Pioneers' short names
 -- (W.PioneerNames: the shipped lists only); nil while both lists are empty
-function Mod.creditsText()
+function Mod.creditsInfo()
 	local n, lines = type(W.PioneerNames) == "function" and RowsMod.call(W.PioneerNames) or nil, {}
 	if type(n) ~= "table" then return nil end
-	if type(n.drivers) == "table" and #n.drivers > 0 then lines[#lines + 1] = W.Lf("Drivers: %s", table.concat(n.drivers, ", ")) end
-	if type(n.riders) == "table" and #n.riders > 0 then lines[#lines + 1] = W.Lf("Riders: %s", table.concat(n.riders, ", ")) end
-	return #lines > 0 and (T.Code("glow") .. W.L["Thanks to our first riders and drivers"] .. "|r\n" .. table.concat(lines, "\n")) or nil
+	local dc = type(n.drivers) == "table" and #n.drivers or 0
+	local rc = type(n.riders) == "table" and #n.riders or 0
+	if dc > 0 then lines[#lines + 1] = W.Lf("Drivers: %s", table.concat(n.drivers, ", ")) end
+	if rc > 0 then lines[#lines + 1] = W.Lf("Riders: %s", table.concat(n.riders, ", ")) end
+	if #lines == 0 then return nil end
+	return {
+		head = T.Code("glow") .. W.L["Thanks to our first riders and drivers"] .. "|r",
+		count = dc > 0 and W.Plural(dc, "%d Pioneer Driver", "%d Pioneer Drivers") or nil,
+		body = table.concat(lines, "\n"),
+	}
+end
+
+function Mod.creditsText()
+	local info = Mod.creditsInfo()
+	return info and (info.head .. "\n" .. info.body) or nil
 end
 
 -- the sections, top to bottom (Driving only while it shows): key, label, tip
