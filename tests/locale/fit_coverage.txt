@@ -787,3 +787,6 @@ drawn	your summoners take them in turn
 drawn	{driver} becomes your driver's name.
 drawn	Drivers can open for 15, 30 or 60 minutes, see streaks and all-time earnings, and reply to chat requests with one click.
 drawn	Pick a place and press Summon me, click [Book] on [Wuber] chat adverts, and see For you suggestions (works if you use Polestar, a guide or route addon, a waypoint arrow, or your own map pin).
+drawn	%d of %d place was left when this version came out.
+drawn	%d of %d places were left when this version came out.
+drawn	Pioneer Driver: %d of %d confirmed summons.
