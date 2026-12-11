@@ -46,10 +46,12 @@ local function noChatSpam(w)
 	end
 end
 
--- the most whispered Qs one player sent in any 60 s, and in any one round (2 s bursts)
-local function qPeaks(w, from)
+-- the most whispered Qs one player sent in any 60 s (optionally from `since` onward)
+local function qPeaks(w, from, since)
 	local times = {}
-	for _, e in ipairs(whispered(w, "Q", from)) do times[#times + 1] = e.at end
+	for _, e in ipairs(whispered(w, "Q", from)) do
+		if not since or e.at >= since then times[#times + 1] = e.at end
+	end
 	table.sort(times)
 	local perMin, j = 0, 1
 	for i = 1, #times do
@@ -166,14 +168,18 @@ test("whisper: 30 known drivers and a saved list of 40: capped, rotated, never a
 	eq(count(r.W.db.seenDrivers), 40, "saved list capped at 60: all 40 kept (SPEC5 gossip: SEEN_MAX 30 -> 60)")
 	eq(r.W.db.seenDrivers["old lock"], nil, "15 days old: forgotten")
 	ok(#list_ <= 40, "known drivers: " .. #list_)
-	-- ten minutes with the window open (rounds every 60 s) and a ping every 20 s on top
+	-- ten minutes with the window open (rounds every 60 s) and a ping every 20 s on top;
+	-- opening the window runs one 40-name opening burst, then the 16/min cap holds
+	local openAt = w.time
 	if HAVE_UI then r.W.UI.Toggle(true) end
 	for _ = 1, 30 do
 		w:advance(20)
 		r.W.Ping()
 	end
 	local perMin, total = qPeaks(w, TESTCHAR)
-	ok(perMin <= 16, "at most 16 whispered Qs a minute: " .. perMin)
+	local afterOpen = qPeaks(w, TESTCHAR, openAt + 70)
+	ok(perMin <= 40, "opening burst at most 40 whispered Qs a minute: " .. perMin)
+	ok(afterOpen <= 16, "after opening burst, at most 16 whispered Qs a minute: " .. afterOpen)
 	ok(total >= 30, "but they keep going round: " .. total)
 	-- every one of the 30 got asked at some point (rotation), none more than every 45 s
 	local per = {}
