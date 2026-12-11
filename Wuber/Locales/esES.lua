@@ -4331,10 +4331,8 @@ L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "¿Con
 -- L["tells the price, "] = "dice el precio, "
 -- L["the summoning spell"] = "el hechizo de invocación"
 -- L["would cost "] = "costaría "
-
-
-
-
-
-
+-- L["Pioneer Driver: %d of %d confirmed summons."] = "Pioneer Driver: %d of %d confirmed summons."
+-- L["%d of %d place was left when this version came out."] = "%d of %d place was left when this version came out."
+-- L["%d of %d places were left when this version came out."] = "%d of %d places were left when this version came out."
+-- L["Hide this Pioneer Driver progress line for this character."] = "Hide this Pioneer Driver progress line for this character."
 end
