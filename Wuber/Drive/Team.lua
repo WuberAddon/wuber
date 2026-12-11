@@ -31,6 +31,7 @@
 --   BLK key, reason, date   UBL key
 --   IOU op i|a|u|v, id, riderKey, cover, expires, rideId (2.3.0, the raincheck book)
 --   HRD name, kind i|l|p, text (2.6.3, what a clicker on my own window heard in chat; bulk lane, info only)
+--   STAY seconds (2.6.4, clicker asks to stay up to 120 s or 0 to cancel/leave)
 --   HI also: place, map, mode, danger "level:seconds:zone" (2.3.0)
 --   CRW name:L,name:H,name:P,...  (the captain's crew list; P = an "Add anyway" helper
 --       without Wuber: never a rider, never trusted, never asked)
@@ -149,7 +150,7 @@ local function pack(kind, ...)
 end
 
 -- Kinds whose newer message makes a queued older one stale: it is replaced in place.
-local LATEST = { HI = true, CFG = true, SVC = true, PAU = true, CRW = true }
+local LATEST = { HI = true, CFG = true, SVC = true, PAU = true, CRW = true, STAY = true }
 
 local function queue(item)
 	local kind = item.ch ~= "WHISPER" and item.text:match("^([^~]*)") or nil
@@ -310,7 +311,7 @@ function DR.SendConfig()
 	DR.Send("CFG", selling and 1 or 0, ch.price, DR.MaxGroup(), o.kickAfter and (o.kickNow and 2 or 1) or 0, o.whisperMode, ch.dest or "",
 		DR.StationsWire(), raid and "raid" or "sell", DR.RaidOn() and 1 or 0,
 		o.raidsum == false and 0 or 1, o.raidclick == false and 0 or 1, DR.PassWire and DR.PassWire() or "",
-		DR.ClickersOfflineWire and DR.ClickersOfflineWire() or "")
+		DR.ClickersOfflineWire and DR.ClickersOfflineWire() or "", DR.LastRideWire and DR.LastRideWire() or "")
 end
 
 -- SVC: service, keywords, caster or -; 2.1: the summoners in cast order (full names)
@@ -566,6 +567,8 @@ end
 -- Forget what the old captain's crew said (open, mode, run, stations, summoners).
 local function forgetCrewState()
 	DR.crewOpen, DR.crewMode, DR.crewRaidRun, DR.crewStations, DR.crewSummoners = nil, nil, nil, nil, nil
+	if DR.ClearStay then DR.ClearStay() end
+	if DR.ClearLastRideFrom then DR.ClearLastRideFrom() end
 end
 
 -- A crew member's own settings, which the captain's CFG overwrites (Drive.Queue applyConfig): kept aside, in the
@@ -804,6 +807,13 @@ local function heardWhisper(kind, key, sender, p)
 		if ch.captain ~= "" and W.Key(ch.captain) == key then applyCrew(p[3]) end
 		return
 	end
+	if kind == "STAY" then
+		local rk = DR.ResolveKey and DR.ResolveKey(sender) or key
+		if rk and rk ~= W.myKey and DR.TrustKey(rk) and DR.units[rk] and DR.Apply then
+			DR.Apply("STAY", rk, p[3])
+		end
+		return
+	end
 end
 
 ---------------------------------------------------------------------------
@@ -819,7 +829,7 @@ local GROUP_KINDS = { CFG = true, PAU = true, SVC = true, TPL = true, ASK = true
 	-- (#72) a crew window whispered an asker (Drive.AutoReply): the one hour holds on every own window
 	RPL = true,
 	-- (2.6.3 14c) what a clicker on my own window heard in public chat (Drive.Leads): info only
-	HRD = true }
+	HRD = true, STAY = true }
 local LEAD_KINDS = { CFG = true, PAU = true, SVC = true, TPL = true }
 
 local function onAddon(prefix, text, ch, sender)
@@ -897,6 +907,8 @@ local function onAddon(prefix, text, ch, sender)
 	if kind == "CFG" and DR.PassHeard then DR.PassHeard(key, p[14]) end
 	-- 2.5.1: the captain's "Keep driving with clickers offline" (CFG field 13), so this window holds as the runner's does
 	if kind == "CFG" and DR.ClickersOfflineHeard then DR.ClickersOfflineHeard(key, p[15]) end
+	-- 2.6.4: the captain's Last Ride state (CFG field 14)
+	if kind == "CFG" and DR.LastRideHeard then DR.LastRideHeard(key, p[16]) end
 	if DR.Apply then DR.Apply(kind, key, p[3], p[4], p[5], p[6], p[7], p[8], p[9], p[10], p[11], p[12], p[13]) end
 end
 
