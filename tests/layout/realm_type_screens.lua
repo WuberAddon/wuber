@@ -20,7 +20,9 @@ local function saveAndSetUnknown(w)
 		charChosen = c and c.rulesetChosen,
 		serverRuleset = db.serverRuleset,
 		serverRulesetChosen = db.serverRulesetChosen,
+		advanced = type(w.Advanced) == "function" and w.Advanced() == true or false,
 	}
+	if type(w.SetAdvanced) == "function" then w.SetAdvanced(false) end
 	rawset(env, "GetRealmName", function() return "" end)
 	rawset(env, "GetNormalizedRealmName", function() return "" end)
 	rawset(env, "UnitFullName", function() return w.myName or "Player", "" end)
@@ -47,6 +49,7 @@ local function restoreState(w)
 	end
 	db.serverRuleset = s.serverRuleset
 	db.serverRulesetChosen = s.serverRulesetChosen
+	if type(w.SetAdvanced) == "function" then w.SetAdvanced(s.advanced) end
 	if w.UI and type(w.UI.UpdateSettings) == "function" then pcall(w.UI.UpdateSettings) end
 	if w.UI and type(w.UI.LayoutSettings) == "function" then pcall(w.UI.LayoutSettings) end
 end
@@ -71,7 +74,6 @@ function X.install(L, W)
 	L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = {
 		id = "settings_realm_type_unknown",
 		side = "settings",
-		unfold = true,
 		title = "Settings: This window, Realm type Not known with picker open",
 		run = function(w)
 			saveAndSetUnknown(w)
@@ -91,7 +93,6 @@ function X.install(L, W)
 	L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = {
 		id = "settings_realm_type_chosen",
 		side = "settings",
-		unfold = true,
 		title = "Settings: This window, Realm type set by player (US RP-PvP)",
 		run = function(w)
 			saveAndSetUnknown(w)

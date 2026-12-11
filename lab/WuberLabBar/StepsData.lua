@@ -25,6 +25,7 @@ WuberLabBarSteps = {
 		-- [06c]
 		{ k = "h", t = "Your realm type" },
 		-- [07]
+		{ k = "s", n = 71, t = "Open Settings: the Realm type row shows the realm type Wuber uses for this character. Only if it says Not known: choose yours, and the Ride tab lists drivers from your own world." },
 		{ k = "h", t = "Your Wuber Helper" },
 		-- [07h]
 		{ k = "h", t = "End" },

@@ -2520,7 +2520,7 @@ end
 ---------------------------------------------------------------------------
 
 -- (2.6.4 07) Realm type row in Settings > This window: Not known with picker open, and chosen by player
-screen({ id = "settings_realm_type_unknown", side = "settings", unfold = true,
+screen({ id = "settings_realm_type_unknown", side = "settings",
 	title = "Settings: This window, Realm type Not known with picker open",
 	need = gate("SetRuleset (2.6.4 step 07)", function(W) return type(W.SetRuleset) == "function" end),
 	run = function(w)
@@ -2529,7 +2529,7 @@ screen({ id = "settings_realm_type_unknown", side = "settings", unfold = true,
 		if not (st and st.controls and st.controls.realmTypeBtn) then return "no realmTypeBtn" end
 		return true
 	end })
-screen({ id = "settings_realm_type_chosen", side = "settings", unfold = true,
+screen({ id = "settings_realm_type_chosen", side = "settings",
 	title = "Settings: This window, Realm type set by player (US RP-PvP)",
 	need = gate("SetRuleset (2.6.4 step 07)", function(W) return type(W.SetRuleset) == "function" end),
 	run = function(w)
