@@ -193,7 +193,7 @@ test("helper outdated: no toast and no chat line at login; shown once across clo
 	clean(w)
 end)
 
-test("helper outdated: Simple mode hides List me (driveAdv); Advanced mode shows the outdated line", function()
+test("helper outdated: Simple mode and non-Warlock riders show outdated line; Advanced Warlock moves it to starter", function()
 	local w = newWorld({ realm = "CAMWOW US4 Realm 1 PvE" })
 	local c = helperClient(w, "Simple Mode", {
 		helperData = { v = 1, made = 1765093320, helper = "1.0.6" },
@@ -201,31 +201,66 @@ test("helper outdated: Simple mode hides List me (driveAdv); Advanced mode shows
 	c.W.SetAdvanced(false)
 	w:advance(1)
 	local rows = openDrivingSettings(w, c)
-	local note = rows and rows.st and rows.st.notes and rows.st.notes.helperOutdated
-	ok(note ~= nil, "helperOutdated note exists under starter row")
-	ok(not note:IsVisible(), "Simple mode hides driveAdv so starter and outdated note are not visible")
+	local noteSimple = rows and rows.st and rows.st.notes and rows.st.notes.helperOutdated
+	ok(noteSimple ~= nil, "helperOutdated note exists in Simple mode")
+	ok(noteSimple:IsVisible(), "Simple mode shows outdated note")
+	ok((noteSimple.text:GetText() or ""):find(OUTDATED_LINE, 1, true), "Simple mode shows exact outdated text")
+	eq(countOutdatedInSettings(rows), 1, "Simple mode shows outdated line once")
 
 	c.W.SetAdvanced(true)
 	w:advance(0.1)
-	ok(note:IsVisible(), "Advanced mode shows starter and outdated note")
-	ok((note.text:GetText() or ""):find(OUTDATED_LINE, 1, true), "Advanced mode shows exact outdated text")
+	local noteAdv = rows and rows.st and rows.st.notes and rows.st.notes.helperOutdated
+	ok(noteAdv ~= nil and noteAdv:IsVisible(), "Advanced mode shows outdated note")
+	ok((noteAdv.text:GetText() or ""):find(OUTDATED_LINE, 1, true), "Advanced mode shows exact outdated text")
+	eq(countOutdatedInSettings(rows), 1, "Advanced mode shows outdated line once")
+
+	local cRider = w:addClient("Non Warlock", {
+		spot = "Orgrimmar",
+		class = "MAGE",
+		faction = "Horde",
+		realm = "CAMWOW US4 Realm 1 PvE",
+		allowMissing = true,
+	})
+	cRider.env.WuberHelperData = { v = 1, made = 1765093320, helper = "1.0.6" }
+	cRider.W.Mod("Net.Discovery").loadHelperList()
+	cRider.W.SetAdvanced(true)
+	w:advance(1)
+	cRider.W.UI.OpenSettings("window")
+	w:advance(0.1)
+	local rowsRider = cRider.W.Mod("UI.Settings.Rows")
+	local noteRider = rowsRider and rowsRider.st and rowsRider.st.notes and rowsRider.st.notes.helperOutdated
+	ok(noteRider ~= nil and noteRider:IsVisible(), "non-Warlock rider shows outdated note")
+	ok((noteRider.text:GetText() or ""):find(OUTDATED_LINE, 1, true), "non-Warlock rider shows exact outdated text")
 	clean(w)
 end)
 
-test("helper outdated: UI.UpdateSettings adds and clears note after Settings is already built", function()
+test("helper outdated: UI.UpdateSettings shifts sections below starter when note is added and cleared", function()
 	local w = newWorld({ realm = "CAMWOW US4 Realm 1 PvE" })
 	local c = helperClient(w, "Dynamic Update")
 	w:advance(1)
 	local rows = openDrivingSettings(w, c)
 	eq(countOutdatedInSettings(rows), 0, "initially no outdated note")
 
+	local starterGroup = rows.st.controls["starter"].row.group
+	local belowGroup
+	for _, g in ipairs(rows.st.groups or {}) do
+		if g:GetParent() == rows.st.driveAdv and g.topY and g.topY > starterGroup.topY then
+			belowGroup = g
+			break
+		end
+	end
+	ok(belowGroup ~= nil, "found a group below starter in driveAdv")
+	local yBefore = belowGroup.topY
+
 	c.W.HelperOutdated = function() return true end
 	c.W.UI.UpdateSettings()
 	eq(countOutdatedInSettings(rows), 1, "UpdateSettings adds outdated note after build")
 	ok(starterNoteText(rows):find(OUTDATED_LINE, 1, true), "dynamic note has exact text")
+	ok(belowGroup.topY > yBefore, "group below starter shifted down when note was added")
 
 	c.W.HelperOutdated = function() return false end
 	c.W.UI.UpdateSettings()
 	eq(countOutdatedInSettings(rows), 0, "UpdateSettings clears outdated note when false")
+	eq(belowGroup.topY, yBefore, "group below starter returned to original Y when note cleared")
 	clean(w)
 end)

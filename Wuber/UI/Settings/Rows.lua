@@ -161,6 +161,7 @@ local function section(parent, y, title)
 	if not words then return y end
 	local h = T.RowHeading(parent, words)
 	h:SetPoint("TOPLEFT", parent, "TOPLEFT", PAD + 16, -y)
+	h.topY = y
 	st.headings = st.headings or {}
 	st.headings[#st.headings + 1] = h
 	return y + 15 + h.gap
@@ -265,46 +266,6 @@ local function noteUnder(ctl, y, text)
 	local extra = (N(r:GetHeight()) or before) - before
 	r.group.nextY = r.group.nextY + extra
 	return y + extra, f
-end
-
-local function syncStarterNote()
-	local ctl = st and st.controls and st.controls["starter"]
-	local r = ctl and ctl.row
-	if not (r and r.group) then return false end
-	local hl = type(W.HelperListInfo) == "function" and call(W.HelperListInfo) or nil
-	local listText
-	if type(hl) == "table" and hl.count then
-		local useChecked = type(hl.checked) == "number" and hl.checked > 0
-		local hhmm = type(date) == "function" and date("%H:%M", useChecked and hl.checked or hl.made) or "00:00"
-		listText = useChecked
-			and W.Lf("Wuber list: %d names from the Wuber Helper, checked %s. Type /reload to load a newer one.", hl.count, hhmm)
-			or W.Lf("Wuber list: %d names from the Wuber Helper, loaded %s. Type /reload to load a newer one.", hl.count, hhmm)
-	end
-	local outdated = type(W.HelperOutdated) == "function" and call(W.HelperOutdated) == true
-	local outdatedText = outdated and W.L["Your Wuber Helper is out of date: wuber.io/helper"] or nil
-	local text = listText and outdatedText and (listText .. "\n" .. outdatedText) or listText or outdatedText
-	if st.starterNoteText == text then return false end
-	st.starterNoteText, st.notes = text, st.notes or {}
-	local before = N(r:GetHeight()) or 0
-	if text then
-		if not r.below and r._below then r.below, r._below = r._below, nil; r.below:Show() end
-		if r.below then
-			fitNoteUnderPara(r.below, text)
-			r.group:Layout()
-			r.group.nextY = r.group.nextY + ((N(r:GetHeight()) or before) - before)
-		else
-			noteUnder(ctl, 0, text)
-		end
-		st.notes.helperList = listText and r.below or nil
-		st.notes.helperOutdated = outdatedText and r.below or nil
-	else
-		if r.below then
-			r.below:Hide(); r._below, r.below = r.below, nil; r.group:Layout()
-			r.group.nextY = r.group.nextY + ((N(r:GetHeight()) or before) - before)
-		end
-		st.notes.helperList, st.notes.helperOutdated = nil, nil
-	end
-	return true
 end
 
 local function toggleRow(parent, y, key, label, desc, tip, get, put)
@@ -428,6 +389,7 @@ local function buttonRow(parent, y, key, label, desc, tip, text, onClick, width)
 	local r
 	r, y = row(parent, y, label, desc, tip, nil, nil, { right = "button", value = text, buttonW = width, onClick = function(_, b) onClick(b) end })
 	local b = r.button
+	b.row = r
 	st.controls[key] = b
 	return y, b, r
 end
@@ -1092,7 +1054,7 @@ local function buildDriving(drive, dy)
 			if type(W.SendBeacon) == "function" then call(W.SendBeacon) end
 		end)
 	local beforeStarterH = st.controls["starter"] and st.controls["starter"].row and (N(st.controls["starter"].row:GetHeight()) or 0) or 0
-	syncStarterNote()
+	if type(Mod.syncStarterNote) == "function" then Mod.syncStarterNote() end
 	local afterStarterH = st.controls["starter"] and st.controls["starter"].row and (N(st.controls["starter"].row:GetHeight()) or 0) or 0
 	dy = dy + (afterStarterH - beforeStarterH)
 	-- (Group Finder, B1) off by default; its words are drafts kept in W.GroupFinder.DRAFT_WORDS
@@ -1801,6 +1763,8 @@ local function buildDriving3(drive, dy)
 		end)
 	local cmd = T.Text(drive, "caption", "muted", "LEFT", "regular")
 	cmd:SetPoint("TOPLEFT", drive, "TOPLEFT", PAD + 4, -(dy + 10))
+	cmd.topY = dy + 10
+	st.driveCmd = cmd
 	cmd:SetWidth(INNER - 8)
 	cmd:SetText(W.L["Typed commands: /wuber drive help"])
 	return dy + 32
@@ -1870,7 +1834,7 @@ Mod.INNER = INNER
 Mod.aboutText = aboutText
 Mod.NOTES = NOTES
 Mod.noteUnder = noteUnder
-Mod.syncStarterNote = syncStarterNote
+Mod.fitNoteUnderPara = fitNoteUnderPara
 Mod.KEYWORDS = KEYWORDS
 Mod.index = index
 Mod.N = N
