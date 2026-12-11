@@ -986,7 +986,7 @@ W.Listen("DRIVE_RANK", function(n, rung, title, rungChanged)
 		return
 	end
 	if n and n >= CLAIM_AT then
-		UI.PioneerClaimCard()
+		UI.RankCard()
 	end
 end)
 
