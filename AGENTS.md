@@ -105,6 +105,7 @@ Every Discord post or edit (bot, webhook, release feed, pinned and welcome posts
 - One logical change per commit; check.lua and its tests green.
 - **No pushes to main, no force pushes, no tags and no releases.** Those are the maintainer's. Releases (zip, CurseForge upload) are made by the maintainer; `tools/release.sh` prepares one without merging or tagging, and only its `--ship` step (run after the maintainer's yes) merges and tags.
 - Merging into main happens through a pull request, after the checks pass and the maintainer approves.
+- Generated files merge by themselves: `tests/fixtures/test-times.txt`, `tests/locale/fit_known.lua` and `tests/locale/fit_coverage.txt` have merge drivers (`tools/merge-drivers/README.md`; one-time `python tools/merge-drivers/setup.py` per clone). GitHub does not run them, so a pull request whose only clashes are in those files is made mergeable with `python tools/premerge.py <PR>` (merges the base in with the drivers on, regenerates, runs the fit and plan tests and the scrub check with both lists, pushes a merge commit to the branch; `--check` only reports). Never edit those files by hand to settle a clash, and never raise the coverage count.
 
 ## If you are asked to review a pull request
 Change no file, push nothing, and post the review with `gh pr review <n> --comment --body "..."`. Never push main, tags or releases.
