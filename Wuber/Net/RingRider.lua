@@ -292,6 +292,7 @@ local L = {
 	told = {},        -- key -> { vouchers = { key -> time }, soleSince }
 	lost = {},        -- key -> when that informant stopped being my home or second opinion
 	old = {}, oldAsked = {}, oldScan = 0, -- older-version drivers seen this session, and when a round last asked them
+	selfAudited = {}, -- key -> true: homes whose rows I checked myself this session
 	changed = false,
 	st = { l = 0, s = 0, failures = 0, rehomed = 0, homes = 0, ignored = 0, refused = 0, replaced = 0, toldTotal = 0,
 		lists = { f = 0, c = 0, s = 0 }, dropped = { g = 0, sole = 0, keep = 0, hidden = 0, open = 0, rehome = 0 }, errors = 0, notTaken = 0 },
@@ -858,7 +859,7 @@ local function secondOpinion(h, t)
 			end
 		end
 	end
-	if #pool == 0 and K.SELF_AUDIT and not h.selfAudited then
+	if #pool == 0 and K.SELF_AUDIT and not h.selfAudited and not L.selfAudited[h.key] then
 		-- nobody to ask for a second opinion: a few of her rows are asked by my own whisper (an invented name bounces)
 		-- names never seen by this client first (an invented one is among them); names seen lately only when those are too few
 		local mine, seen, known = {}, base().seenList(), {}
@@ -872,6 +873,7 @@ local function secondOpinion(h, t)
 		end
 		if #mine > 0 then
 			h.selfAudited = true
+			L.selfAudited[h.key] = true -- (once a session per driver: a home asked about again is not checked twice)
 			local pick = {}
 			for _ = 1, math.min(K.SELF_CHECKS, #mine) do
 				local i = math.random(1, #mine)

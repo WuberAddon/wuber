@@ -371,6 +371,15 @@ local function countSent(A, client, e)
 	if chat == "W" then rollBump(A, r, "sw") end
 	if chat == "W" and Swarm.DISCOVERY_KINDS[kind] then bump(A, r, "sd") rollBump(A, r, "sd") end
 	if chat == "W" and kind == "M" then rollBump(A, r, "sm") end
+	if chat == "W" and kind == "Q" and A.traceQ and client.swarmRole == "rider" and not e.text:find("~[lsd]~") then
+		local RR = client.W.Mod and client.W.Mod("Net.RingRider")
+		local looking = A.scn and A.scn.lookers[client]
+		local k = (looking and "looking" or "notLooking") .. "/" .. ((RR and RR.home and RR.home()) and "home" or "noHome")
+		local to = A.byName[(e.target or ""):match("^([^%-]+)") or ""]
+		k = k .. "/to:" .. (to and to.swarmRole or "unknown")
+		A.qOrigins = A.qOrigins or {}
+		A.qOrigins[k] = (A.qOrigins[k] or 0) + 1
+	end
 	if chat == "W" then -- per kind (and for Q and M what is asked / what list), for the per-kind driver table
 		local sub = ""
 		if kind == "Q" or kind == "M" then
@@ -438,7 +447,7 @@ end
 
 function Swarm.account(w, o)
 	o = o or {}
-	local A = { w = w, t0 = o.t0 or w.time, keepLog = o.keepLog and true or false, recs = {}, kinds = {}, bounced = 0, byName = {} }
+	local A = { w = w, t0 = o.t0 or w.time, keepLog = o.keepLog and true or false, recs = {}, kinds = {}, bounced = 0, byName = {}, traceQ = os.getenv("SWARM_TRACEQ") == "1" }
 	w.swarmAccount = A
 	local realSend = w.sendAddon
 	local cur, last
@@ -1137,6 +1146,7 @@ function Swarm.scenario(opts)
 		end
 	end
 
+	A.scn = scn
 	function scn.run()
 		for i = 1, p.players do newClient() end
 		if p.founder then
@@ -1248,7 +1258,8 @@ function Swarm.metrics(scn)
 	if goodN > 0 then M.good90 = good / goodN end
 	M.fakeRows = rows > 0 and fake / rows or 0
 	M.notOpenRows = rows > 0 and notOpen / rows or 0
-	M.fakeBy = scn.fakeBy or {} -- rows of players not open as drivers just then (liars' lies, and honest stale rows)
+	M.fakeBy = scn.fakeBy or {}
+	M.qOrigins = A.qOrigins -- rows of players not open as drivers just then (liars' lies, and honest stale rows)
 	do -- who this client's trust part distrusts (liars and honest drivers alike), counted over the clients alive at the end
 		local L = { started = scn.liarStarts, share = p.liarShare, observers = 0, liarPairs = 0, honestPairs = 0 }
 		local lset, hset = {}, {}
