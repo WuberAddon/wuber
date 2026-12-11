@@ -1794,7 +1794,7 @@ screen({ id = "console_pause_crew", side = "driver", unfold = true,
 		return true
 	end,
 	hide = function()
-		local b = tourScreen("console_open")
+		local b = tourScreen("console_closed")
 		if b and type(b.hide) == "function" then pcall(b.hide) end
 	end })
 
@@ -2111,7 +2111,7 @@ screen({ id = "console_stay_busy", side = "driver", unfold = true,
 		return true
 	end,
 	hide = function()
-		local b = tourScreen("console_open")
+		local b = tourScreen("console_closed")
 		if b and type(b.hide) == "function" then pcall(b.hide) end
 	end })
 
@@ -2135,7 +2135,7 @@ screen({ id = "console_stay_done", side = "driver", unfold = true,
 		return true
 	end,
 	hide = function()
-		local b = tourScreen("console_open")
+		local b = tourScreen("console_closed")
 		if b and type(b.hide) == "function" then pcall(b.hide) end
 	end })
 
@@ -2164,7 +2164,7 @@ screen({ id = "console_streak_praise", side = "driver",
 		return true
 	end,
 	hide = function()
-		local b = tourScreen("console_open")
+		local b = tourScreen("console_closed")
 		if b and type(b.hide) == "function" then pcall(b.hide) end
 	end })
 
@@ -2188,7 +2188,7 @@ screen({ id = "console_streak_nudge", side = "driver",
 		return true
 	end,
 	hide = function()
-		local b = tourScreen("console_open")
+		local b = tourScreen("console_closed")
 		if b and type(b.hide) == "function" then pcall(b.hide) end
 	end })
 
@@ -2521,12 +2521,12 @@ end
 
 screen({ id = "console_first_shift", side = "driver",
 	title = "Driver console: Your first shift (five ticks)",
-	need = gate("first shift ticks (Drive.FirstShiftTicks, the tour's console_open)", function(W)
+	need = gate("first shift ticks (Drive.FirstShiftTicks, the tour's console_closed)", function(W)
 		return type(W.Drive) == "table" and type(W.Driver) == "table"
-			and type(W.Drive.FirstShiftTicks) == "function" and haveTour("console_open")
+			and type(W.Drive.FirstShiftTicks) == "function" and haveTour("console_closed")
 	end),
 	run = function(w)
-		local r = runOf("console_open")(w)
+		local r = runOf("console_closed")(w)
 		if r ~= true then return r end
 		local dr = w.Drive
 		if shotStub(dr, "Readiness", function() return {} end) == false then return "no shot stub (L.PhotoKit)" end
@@ -2543,7 +2543,7 @@ screen({ id = "console_first_shift", side = "driver",
 		return true
 	end,
 	hide = function()
-		local b = tourScreen("console_open")
+		local b = tourScreen("console_closed")
 		if b and type(b.hide) == "function" then pcall(b.hide) end
 	end })
 
