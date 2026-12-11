@@ -68,7 +68,9 @@ local K = {
 	SECOND_MAX = 30,               -- ... to this after the first list of a new home
 	SOLE_KEEP = 150,               -- a row only the home vouches for, and the second driver does not know, lives this long
 	REHOME_DROP = true,            -- a home the second opinion caught: the rows only she vouches for go at once (not TOLD_KEEP later)
-	SECOND_ANY_PLACE = true,       -- no driver held first-hand at the place: the second opinion is asked of one at another place (her ring knows the place too)
+	SECOND_ANY_PLACE = false,      -- (measured: more traffic and no fewer fake rows; kept off)
+	SELF_AUDIT = true,             -- no second opinion to be had: some of the home's rows are checked by my own plain question (Net.RingTrust.selfAudit)
+	SELF_CHECKS = 4,               -- ... at most this many, picked at random among the rows she gave as heard first-hand       -- no driver held first-hand at the place: the second opinion is asked of one at another place (her ring knows the place too)
 	SECOND_KEEP = 0,               -- rows only the second opinion vouches for live this long after her answer (0: while she is the second)
 	TOLD_KEEP = 150,               -- rows told by a home or second driver who is gone live this long
 	TOLD_TTL = 86400,              -- what the time-to-live hook answers for a told row (this module decides, not the clock)
@@ -855,6 +857,24 @@ local function secondOpinion(h, t)
 			end
 		end
 	end
+	if #pool == 0 and K.SELF_AUDIT and not h.selfAudited then
+		-- nobody to ask for a second opinion: a few of her rows are asked by my own whisper (an invented name bounces)
+		local mine = {}
+		for rk, meta in pairs(L.told) do
+			if meta.vouchers[h.key] and meta.firsts and meta.firsts[h.key] then mine[#mine + 1] = rk end
+		end
+		if #mine > 0 then
+			h.selfAudited = true
+			local pick = {}
+			for _ = 1, math.min(K.SELF_CHECKS, #mine) do
+				local i = math.random(1, #mine)
+				pick[mine[i]] = true
+				mine[i] = mine[#mine]
+				mine[#mine] = nil
+			end
+			trust("selfAudit", h.key, pick)
+		end
+	end
 	if #pool == 0 then
 		-- nobody held first-hand at the place: no second opinion yet (a told name is never whispered here); the next renewal tries again
 		h.secondAt = t + spread(K.RENEW, K.RENEW_SPREAD)
@@ -876,6 +896,24 @@ local function scanOld(t)
 	end
 end
 
+-- A home the trust part caught (a failed second opinion, or rows of hers that bounced): she is left at once and, with
+-- K.REHOME_DROP, what only she vouches for goes now and she vouches for nothing more.
+local function caughtHome(t)
+	local h = L.home
+	if not h then return end
+	local caught = h.key
+	loseHome(t)
+	if K.REHOME_DROP then
+		L.lost[caught] = nil
+		for rk, meta in pairs(L.told) do
+			if meta.vouchers[caught] then
+				meta.vouchers[caught] = nil
+				if next(meta.vouchers) == nil then dropTold(rk, "rehome") end
+			end
+		end
+	end
+end
+
 -- The second opinion's verdict, a moment after its first M (it may come in two): the trust part hears how many rows it added
 -- and how many of mine it did not know; "rehome" leaves the home.
 local function auditSecond(t)
@@ -891,18 +929,7 @@ local function auditSecond(t)
 	if trust("audit", h.key, s.key, s.added or 0, flagged, given, mine) == "rehome" then
 		L.tried[h.key] = t + K.RETRY_SAME
 		L.st.rehomed = L.st.rehomed + 1
-		local caught = h.key
-		loseHome(t)
-		if K.REHOME_DROP then
-			-- her word is what the second opinion caught: what only she vouches for goes now, and she vouches for nothing more
-			L.lost[caught] = nil
-			for rk, meta in pairs(L.told) do
-				if meta.vouchers[caught] then
-					meta.vouchers[caught] = nil
-					if next(meta.vouchers) == nil then dropTold(rk, "rehome") end
-				end
-			end
-		end
+		caughtHome(t)
 	end
 end
 
@@ -953,6 +980,12 @@ local function step()
 		if L.home then
 			advanceHome(t)
 			h = L.home
+			if h and h.state == "home" and K.SELF_AUDIT and h.selfAudited and trust("marked", h.key) == true then
+				L.tried[h.key] = t + K.RETRY_SAME
+				L.st.rehomed = L.st.rehomed + 1
+				caughtHome(t)
+				h = nil
+			end
 			if h and h.state == "home" and not h.secondDone and t >= h.secondAt then secondOpinion(h, t) end
 			if L.second and L.second.gotAt and not L.second.audited and t - L.second.gotAt >= K.SECOND_WINDOW then auditSecond(t) end
 		elseif t >= L.nextAt and t - L.lastTry >= K.TRY_GAP then

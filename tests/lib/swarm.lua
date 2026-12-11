@@ -926,7 +926,16 @@ function Swarm.scenario(opts)
 		for _, d in ipairs(scn.open) do openNow[d.swarmKey] = true end
 		for k in pairs(c.W.drivers) do
 			rows = rows + 1
-			if not scn.everDriver[k] then fake = fake + 1 end
+			if not scn.everDriver[k] then
+				fake = fake + 1
+				local d = c.W.drivers[k]
+				local RR = c.W.Mod and c.W.Mod("Net.RingRider")
+				local home = RR and RR.home and RR.home()
+				local by = d and d.toldBy
+				local cls = not (d and d.told) and "firsthand" or (by and scn.liarKeys[by] and (by == home and "liarHome" or "liarOther")) or (by == home and "honestHome" or "honestOther")
+				scn.fakeBy = scn.fakeBy or {}
+				scn.fakeBy[cls] = (scn.fakeBy[cls] or 0) + 1
+			end
 			if not openNow[k] then notOpen = notOpen + 1 end
 		end
 		scn.goods[#scn.goods + 1] = { open = trulyOpen, held = held, rows = rows, fake = fake, notOpen = notOpen }
@@ -1238,7 +1247,8 @@ function Swarm.metrics(scn)
 	M.goodRiders = goodN
 	if goodN > 0 then M.good90 = good / goodN end
 	M.fakeRows = rows > 0 and fake / rows or 0
-	M.notOpenRows = rows > 0 and notOpen / rows or 0 -- rows of players not open as drivers just then (liars' lies, and honest stale rows)
+	M.notOpenRows = rows > 0 and notOpen / rows or 0
+	M.fakeBy = scn.fakeBy or {} -- rows of players not open as drivers just then (liars' lies, and honest stale rows)
 	do -- who this client's trust part distrusts (liars and honest drivers alike), counted over the clients alive at the end
 		local L = { started = scn.liarStarts, share = p.liarShare, observers = 0, liarPairs = 0, honestPairs = 0 }
 		local lset, hset = {}, {}
