@@ -485,11 +485,17 @@ test("rings list lighthouse: another place than my ring's is a K of first-hand d
 	ask(w, c, rname(2), "Booty Bay", "l", "")
 	w:advance(8)
 	eq(#kTo(w, c, rname(2)), 0, "no K when nobody is known there")
-	eq(dTo(w, c, rname(2)), 1, "my D, as today")
+	-- my D, as today: now an owed answer, handed to the outbox at its own pace behind the whispers already waiting (the ring's
+	-- first D to its members is still draining here), so it comes some seconds later than the K
+	for _ = 1, 12 do
+		if dTo(w, c, rname(2)) >= 1 then break end
+		w:advance(5)
+	end
+	eq(dTo(w, c, rname(2)), 1, "my D, as today (within a minute)")
 	-- my own place: a list
 	ask(w, c, rname(3), SPOT, "l", "")
 	w:advance(8)
-	eq(#rowNames(listsTo(w, c, rname(3))), 12, "my place: a first list of twelve")
+	eq(#rowNames(listsTo(w, c, rname(3), "f")), 12, "my place: a first list of twelve")
 	eq(RL.subscribers(), 1, "and a subscriber")
 	T.clean(w)
 end)
@@ -961,7 +967,18 @@ test("rings list budget: a lighthouse with 20 subscribers and a ring of 40 where
 			for i = 1, 20 do ask(w, c, rname(i), "", "l", codes) end
 		end
 	end
-	w:advance(30)
+	-- every asker gets my D now (no cap, no stagger: "tell every asker"), and a D answer is a budgeted whisper too, so with 20 riders
+	-- renewing together the pushes wait for their turn longer than before: give them until every subscriber has had one
+	local gotAll
+	for step2 = 1, 40 do
+		w:advance(10)
+		local n = 0
+		for i = 1, 20 do
+			if #listsTo(w, c, rname(i), "c") >= 1 then n = n + 1 end
+		end
+		if n == 20 then gotAll = w.time - t0 break end
+	end
+	MEASUREDTURN = tostring(gotAll)
 	-- whispers the lighthouse sent that the outbox budget counts: every addon whisper that is not a ride message
 	local ride = { R = true, A = true, N = true, C = true, S = true, T = true, P = true, B = true, G = true, V = true, L = true, Y = true, J = true }
 	local times, kindsAt = {}, {}
@@ -985,11 +1002,7 @@ test("rings list budget: a lighthouse with 20 subscribers and a ring of 40 where
 	-- every whisper that is not a ride message counts: my D answers too (the outbox holds them when the minute is full);
 	-- the driver's free first minute after opening is over (75 s), so the limit is strict from the first question on
 	ok(worst <= 30, "in no 60 s window more than 30: " .. worst .. " " .. table.concat(kindsAt, " "))
-	local gotTurn = 0
-	for i = 1, 20 do
-		if #listsTo(w, c, rname(i), "c") >= 1 then gotTurn = gotTurn + 1 end
-	end
-	eq(gotTurn, 20, "every subscriber got at least one push")
+	ok(gotAll and gotAll <= 300, "every subscriber has had a push within 300 s of the first question (measured 250 s; it was 210 s before the D answers were uncapped): " .. MEASUREDTURN)
 	eq(RB.stats().dropped, 0, "nothing was dropped")
 	ok(RL.subscribers() <= 20, "no more than 20 served")
 	T.clean(w)
