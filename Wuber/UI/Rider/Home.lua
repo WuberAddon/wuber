@@ -951,6 +951,7 @@ local function buildWhere(s, sheet)
 end
 
 local function updateWhere(s, all)
+	if W.RINGS_ON then local kept = {} for _, d in ipairs(all or {}) do if not W.Mod("Net.RingRider").isTold(W.drivers[d.key]) then kept[#kept + 1] = d end end all = kept end -- rings
 	local w = s.where
 	local picks, openTotal, maxC = pickWhereTiles(all)
 	w.count:SetText(openTotal == 0 and W.L["No driver is open right now."] or W.Plural(openTotal, "%d driver open right now", "%d drivers open right now"))

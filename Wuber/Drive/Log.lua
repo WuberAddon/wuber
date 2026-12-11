@@ -406,6 +406,7 @@ end
 
 -- How many drivers other than me and my crew are on Wuber now.
 function DR.Rivals()
+	if W.RINGS_ON then return W.Mod("Net.RingRider").rivals(isCrewKey) end -- rings
 	local n = 0
 	local me = W.Key(W.Me())
 	for key, d in pairs(W.drivers or {}) do

@@ -258,8 +258,9 @@ return function(T)
 		if not t:find("%f[%w_]end%s*%-%-%s*rings$") then return false, "does not end with 'end -- rings'" end
 		local body = t:gsub("%s*%-%-%s*rings$", "")
 		-- nothing may run with the switch off: no "or" in the condition outside brackets (a and b or c is true when a is false)
-		local cond = body:match("^(.-)%f[%w_]then%f[^%w_]") or ""
-		cond = cond:gsub('"[^"]*"', '""'):gsub("'[^']*'", "''")
+		-- (strings first, then the condition: a "then" or an "or" inside a string must not move the cut)
+		local plain = body:gsub('"[^"]*"', '""'):gsub("'[^']*'", "''")
+		local cond = plain:match("^(.-)%f[%w_]then%f[^%w_]") or ""
 		repeat local n; cond, n = cond:gsub("%b()", "") until n == 0
 		if cond:find("%f[%w_]or%f[^%w_]") then return false, "an 'or' in the condition" end
 		local depth, ws = 0, words(body)
