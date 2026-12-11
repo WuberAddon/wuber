@@ -67,6 +67,10 @@ local K = {
 	                               -- (2.6.5: was 100. A 2.6.4 home keeps a subscription 150 s: past it the renewal subscribes again and
 	                               -- gets only the rows its codes lack; a 2.6.5 home keeps it 260 s)
 	RENEW_SPREAD = 0.1,
+	RENEW_SHORT = 100,             -- a home that dropped my subscription (a 2.6.4 lighthouse keeps it 150 s) is renewed this often (a lighthouse that took me anew
+	                               -- answers with an f; a renewal of a live subscription is answered with a c or nothing: no new field, only timing)
+	RESYNC_WAIT = 12,              -- ... and asked once with no codes this long after (the lighthouse answers one sender once in 10 s)
+	RESYNC_JUDGE = 90,             -- ... the rows she gave first-hand before and no answer said again by then lose her vouch
 	SECOND_MIN = 20,               -- the second opinion is asked this long ...
 	SECOND_WINDOW = 3,             -- the second opinion may come in two M: judged this long after the first
 	SECOND_MAX = 30,               -- ... to this after the first list of a new home
@@ -297,7 +301,7 @@ local L = {
 	selfAudited = {}, -- key -> true: homes whose rows I checked myself this session
 	changed = false,
 	st = { l = 0, s = 0, failures = 0, rehomed = 0, homes = 0, ignored = 0, refused = 0, replaced = 0, toldTotal = 0,
-		lists = { f = 0, c = 0, s = 0 }, dropped = { g = 0, sole = 0, keep = 0, hidden = 0, open = 0, rehome = 0 }, errors = 0, notTaken = 0 },
+		lapsed = 0, lists = { f = 0, c = 0, s = 0 }, dropped = { g = 0, sole = 0, keep = 0, hidden = 0, open = 0, rehome = 0 }, errors = 0, notTaken = 0 },
 	lastError = nil,
 }
 
@@ -790,7 +794,15 @@ local function advanceHome(t)
 	if not a then
 		if t >= h.renewAt then
 			local rec = {}
-			if ask(h, "l", h.place, codesFor(h.place, false), rec) then h.ask = rec end
+			local resync = h.resync
+			-- (a resync asks with no codes: the home sends every row she holds, as f or owed rows, so the rows she no longer holds show)
+			if ask(h, "l", h.place, resync and {} or codesFor(h.place, false), rec) then
+				h.ask = rec
+				L.asked[h.key].renew = true
+				if resync then
+					h.resync, h.judgeAt = nil, t + K.RESYNC_JUDGE
+				end
+			end
 		end
 		return
 	end
@@ -832,9 +844,15 @@ local function advanceHome(t)
 			h.widen = nil
 			h.renewAt = t -- the place was cleared: the same home is asked again for everything at once
 		else
-			h.renewAt = t + spread(K.RENEW, K.RENEW_SPREAD)
+			h.renewAt = t + spread(h.shortKeep and K.RENEW_SHORT or K.RENEW, K.RENEW_SPREAD)
 		end
-		refreshVouched(h.key, t)
+		if h.skipRefresh then
+			-- the home dropped my subscription: her rows are not vouched again by this answer, they are resynced first
+			h.skipRefresh = nil
+			h.renewAt = t + K.RESYNC_WAIT
+		else
+			refreshVouched(h.key, t)
+		end
 	elseif (a.sentAt and t - a.sentAt > K.HOME_WAIT) or (not a.sentAt and t - a.stagedAt > K.SEND_WAIT) then
 		failHome(t)
 	end
@@ -987,6 +1005,17 @@ local function step()
 				caughtHome(t)
 				h = nil
 			end
+			if h and h.judgeAt and t >= h.judgeAt then
+				-- the resync is over: a row she gave first-hand that neither the lapse answer nor the resync said again is a driver who left
+				h.judgeAt = nil
+				local seen = h.resyncSeen or {}
+				h.resyncSeen = nil
+				for rk, meta in pairs(L.told) do
+					if meta.vouchers[h.key] and meta.firsts and meta.firsts[h.key] and not seen[rk] then
+						meta.vouchers[h.key], meta.firsts[h.key] = nil, nil
+					end
+				end
+			end
 			if h and h.state == "home" and not h.secondDone and t >= h.secondAt then secondOpinion(h, t) end
 			if L.second and L.second.gotAt and not L.second.audited and t - L.second.gotAt >= K.SECOND_WINDOW then auditSecond(t) end
 		elseif t >= L.nextAt and t - L.lastTry >= K.TRY_GAP then
@@ -1039,6 +1068,11 @@ function Mod.heardM(addr, name, key, m)
 			L.lost[key] = nil
 		else
 			if h.ask then h.ask.got = true end
+			if m.what == "f" and a.renew and h.state == "home" and not h.shortKeep then
+				-- a lighthouse that took me anew answers a renewal with an f: my subscription lapsed (a 2.6.4 home keeps it 150 s)
+				h.shortKeep, h.resync, h.skipRefresh, h.resyncSeen = true, true, true, {}
+				L.st.lapsed = L.st.lapsed + 1
+			end
 			if not h.firstSeen then
 				h.firstSeen = true
 				if not h.secondDone then h.secondAt = t + K.SECOND_MIN + math.random() * (K.SECOND_MAX - K.SECOND_MIN) end
@@ -1046,6 +1080,7 @@ function Mod.heardM(addr, name, key, m)
 		end
 		L.st.lists[m.what] = L.st.lists[m.what] + 1
 		for _, row in ipairs(m.rows) do
+			if h.resyncSeen and m.what ~= "s" and row.state ~= "g" then h.resyncSeen[row.key] = true end
 			if applyRow(row, key, row.place ~= nil and row.place or place, t, me) then added = added + 1 end -- (a row's own place when parseM gives one)
 		end
 		if m.what == "s" then
@@ -1144,5 +1179,5 @@ function Mod.listStats()
 		backingOff = L.nextAt > now(), homes = s.homes, rehomed = s.rehomed, told = toldCount(), toldTotal = s.toldTotal,
 		dropped = { g = s.dropped.g, sole = s.dropped.sole, keep = s.dropped.keep, hidden = s.dropped.hidden, open = s.dropped.open, rehome = s.dropped.rehome },
 		lists = { f = s.lists.f, c = s.lists.c, s = s.lists.s }, ignored = s.ignored, refused = s.refused,
-		replaced = s.replaced, errors = s.errors, notTaken = s.notTaken, home = Mod.home() }
+		replaced = s.replaced, errors = s.errors, notTaken = s.notTaken, lapsed = s.lapsed, home = Mod.home() }
 end
