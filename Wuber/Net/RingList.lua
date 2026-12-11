@@ -533,7 +533,7 @@ end
 local function noteHeld(sub, r)
 	local h = sub.held[r.key]
 	if r.state ~= "g" then
-		sub.told[r.key] = true
+		sub.told[r.key] = rowCode(r) -- the version told (a row that has changed since is news again)
 		sub.held[r.key] = { code = rowCode(r), place = r.place or "", at = now() }
 	elseif h then
 		sub.held[r.key] = { code = h.code, place = h.place, gone = true, at = now() }
@@ -695,15 +695,24 @@ local function lighthouse(addr, name, key, q, t)
 		end
 	end
 	rows = sortRows(rows)
-	-- the rows I never told her go first (a row she may hold beyond her 30 codes and that I sent before waits behind them: sent
-	-- first it could keep the missing ones out of an answer of two messages for good)
+	-- order of the answer: g rows, then rows she was told that have changed since (she may act on an old price), then rows I
+	-- never told her, then rows I told her in this very version (she may hold them beyond her 30 codes, or have lost them): those
+	-- last, so that they cannot keep the missing ones out of an answer of two messages for good
 	do
-		local fresh, again = {}, {}
+		local news, fresh, again = {}, {}, {}
 		for _, r in ipairs(rows) do
-			if sub.told[r.key] and r.state ~= "g" then again[#again + 1] = r else fresh[#fresh + 1] = r end
+			local was = r.state ~= "g" and sub.told[r.key]
+			if not was then fresh[#fresh + 1] = r
+			elseif was ~= rowCode(r) then news[#news + 1] = r
+			else again[#again + 1] = r end
 		end
-		for _, r in ipairs(again) do fresh[#fresh + 1] = r end
-		rows = fresh
+		-- (a g row has no told version: it sits in fresh, and is put in front of everything below)
+		local out = {}
+		for _, r in ipairs(rows) do if r.state == "g" then out[#out + 1] = r end end
+		for _, r in ipairs(news) do out[#out + 1] = r end
+		for _, r in ipairs(fresh) do if r.state ~= "g" then out[#out + 1] = r end end
+		for _, r in ipairs(again) do out[#out + 1] = r end
+		rows = out
 	end
 	if #rows > 0 then
 		-- two messages now, whatever the places; every other row she lacks is owed to her and follows in her turns
