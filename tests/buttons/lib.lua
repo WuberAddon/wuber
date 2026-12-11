@@ -220,9 +220,7 @@ end
 function Lib.signature(ctx)
 	local c = ctx.c
 	local parts, shown = {}, 0
-	for i, t in ipairs(c:visibleTexts()) do
-		if not (i == 1 and t:match("^%d%d:%d%d$")) then parts[#parts + 1] = t end
-	end
+	for _, t in ipairs(c:visibleTexts()) do parts[#parts + 1] = t end
 	local ids = {}
 	for i, f in ipairs(c.frames) do
 		local s = S[f]

@@ -8,14 +8,9 @@ function X.install(L, W)
 	local function screen(id)
 		for i, s in ipairs(L.PHOTO_SCREENS) do if s.id == id then return s, i end end
 	end
-	local function addAfter(base, s)
-		local _, at = screen(base)
-		table.insert(L.PHOTO_SCREENS, (at or #L.PHOTO_SCREENS) + 1, s)
-		added[#added + 1] = s.id
-	end
 	local base = screen("trips")
 	if base and type(base.run) == "function" then
-		addAfter("trips", {
+		L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = {
 			id = "sheet_trophy_driving",
 			side = "rider",
 			title = "Trophy shelf: Driving medals row",
@@ -37,7 +32,8 @@ function X.install(L, W)
 				end
 				return true
 			end,
-		})
+		}
+		added[#added + 1] = "sheet_trophy_driving"
 	end
 	return added
 end
