@@ -1191,7 +1191,7 @@ local function paintWelcome(v)
 		if nudge then
 			local th = v.nudge.text:SetPara(W.L["You know the job. Start your own service?"]) or 14
 			v.nudge:SetHeight(math.max(40, 8 + th + 6))
-			v.nudge:Show()
+			setShown(v.nudge, true)
 		else
 			v.nudge:Hide()
 		end
@@ -1206,7 +1206,7 @@ local function paintWelcome(v)
 		titleTop = 52 + math.ceil(N(v.nudge:GetHeight()) or 42) + 2
 		v.title:SetPoint("TOP", v, "TOP", 0, -titleTop)
 	else
-		v.art:Show()
+		setShown(v.art, true)
 		v.title:SetPoint("TOP", v.art, "BOTTOM", 0, -12)
 	end
 	v.title:SetText(w.title)
