@@ -881,6 +881,7 @@ local function health(t)
 	for _, d in pairs(W.drivers) do
 		if d.via == "WHISPER" then n = n + 1 end
 	end
+	if W.RINGS_ON then n = n - W.Mod("Net.RingRider").whisperTold() end -- rings
 	W.net.byWhisper = n
 	local since = fb.joinedAt
 	local quiet = since ~= nil and t - since >= 180 and (fb.chanOthersAt == nil or t - fb.chanOthersAt >= 180) and W.OnNetwork()

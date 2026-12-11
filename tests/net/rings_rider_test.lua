@@ -333,3 +333,39 @@ test("rings rider: a confirm round (names passed on in a K) is not held by the b
 	ok(not Mod.stats().backingOff, "backingOff is false once the clock is past the wait")
 	T.clean(w)
 end)
+
+-- Drift guard: every place outside the ring files that reads the driver table (W.drivers, W.DriversSorted, W.DriverList). A told row
+-- (a row made from what a home said) is for the rider's own list and nothing else: a reader that toasts, saves, sends, counts toward a
+-- decision, picks a driver by itself, books, pays, rates, pins or flies must skip it (one hook line). The decision for each reader is in
+-- the note of the rider side (the table of readers). A new reader, or a reader that went, fails this test.
+local READERS = { ["Drive/AutoLines.lua"] = 1, ["Drive/AutoReply.lua"] = 2, ["Drive/Book.lua"] = 1, ["Drive/Leads.lua"] = 1, ["Drive/Log.lua"] = 1, ["Drive/Queue.lua"] = 1, ["FX/Nameplates.lua"] = 2, ["Net/Base.lua"] = 2, ["Net/Beacons.lua"] = 14, ["Net/Bounty.lua"] = 1, ["Net/BusyZones.lua"] = 1, ["Net/Clickers.lua"] = 1, ["Net/Discovery.lua"] = 9, ["Net/DriverList.lua"] = 6, ["Net/Favourites.lua"] = 8, ["Net/Flights.lua"] = 5, ["Net/ForYou.lua"] = 4, ["Net/GroupFinder.lua"] = 1, ["Net/Heard.lua"] = 2, ["Net/Inbox.lua"] = 3, ["Net/Outreach.lua"] = 6, ["Net/Provider.lua"] = 1, ["Net/Rides.lua"] = 6, ["UI/Bug.lua"] = 1, ["UI/Commands.lua"] = 1, ["UI/Driver/Sheets.lua"] = 1, ["UI/Kit.lua"] = 7, ["UI/Map/Base.lua"] = 6, ["UI/Minimap.lua"] = 1, ["UI/Rider/Home.lua"] = 1, ["UI/Rider/ListBar.lua"] = 3, ["UI/Rider/ScrollHop.lua"] = 5, ["UI/Secure.lua"] = 3, ["UI/Settings/Rows.lua"] = 1, ["UI/Window.lua"] = 1 }
+
+test("rings rider: the readers of the driver table are the ones decided on: a new reader must be judged against a told row", function()
+	local files, root = R.wuberFiles()
+	local found = {}
+	for _, rel in ipairs(files) do
+		if not R.isRingFile(rel) then
+			local text = R.readFile(root .. "/" .. rel)
+			local n = 0
+			for line in (text .. "\n"):gmatch("([^\n]*)\n") do
+				if not line:match("^%s*%-%-") then
+					local code = line:gsub("%-%-.*$", "")
+					if code:find("W%.drivers[^%w_]") or code:find("W%.drivers$") or code:find("W.DriversSorted", 1, true)
+						or code:find("W.DriverList", 1, true) or code:find("DL%.Sorted") or code:find("DL%.OpenFor") then
+						n = n + 1
+					end
+				end
+			end
+			if n > 0 then found[rel] = n end
+		end
+	end
+	local problems = {}
+	for rel, n in pairs(found) do
+		if READERS[rel] ~= n then problems[#problems + 1] = rel .. ": " .. n .. " reader line(s), decided " .. tostring(READERS[rel] or 0) end
+	end
+	for rel, n in pairs(READERS) do
+		if not found[rel] then problems[#problems + 1] = rel .. ": decided " .. n .. ", found none" end
+	end
+	table.sort(problems)
+	eq(table.concat(problems, "\n"), "", "a reader of the driver table appeared or went: decide whether it may act on a told row (a row from hearsay: no toast, save, send, count, auto-pick, booking), put it in the reader table of 06-rider-side.md, then update READERS here")
+end)
