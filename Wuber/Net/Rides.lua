@@ -72,7 +72,7 @@ local SAVED = { "id", "driver", "addr", "driverKey", "service", "dest", "price",
 	"origGroup", "wasGrouped", "waitingOut", "autoAccepted", "payClicked", "noAddon",
 	"startedAt", "arrivedAt", "arrivedZone", "unpaid", "removed", "endedBy", "flightCost", "flightExact", "paidSoFar",
 	"payee", "payto", "summoner", "summonedBy", "crew",
-	"voucher", "voucherCover", "voucherTaken", "voucherRefused", "fare", "raincheck", "paidAt", "endedAt", "showPass", "arrivalSent", "thankSent" } -- (2.3.0: raincheck; round 9: showPass; 2.4: arrivalSent; 2.6.2: thankSent)
+	"voucher", "voucherCover", "voucherTaken", "voucherRefused", "fare", "raincheck", "paidAt", "endedAt", "showPass", "arrivalSent", "thankSent", "moneyBefore" } -- (2.3.0: raincheck; round 9: showPass; 2.4: arrivalSent; 2.6.2: thankSent)
 
 -- 2.3.0 (W.Raincheck.CanAsk): rideId -> { paidAt (in full, by trade), endedAt } (time(); session, <= 20); also r.paidAt/endedAt (saved)
 local rideTimes, rideTimesOrder = {}, {}
@@ -123,6 +123,7 @@ local function advance(r, state)
 	if (RANK[state] or 0) <= (RANK[r.state] or 0) then return false end
 	if booking.active and r.id == booking.rideId then bookingAccept() end
 	r.state, r.changed = state, now()
+	if (RANK[state] or 0) >= RANK.accepted then r.acceptedAt = r.acceptedAt or now() end
 	r.heldAt = nil -- (time held in the old state must not be added to the new state's clock)
 	if (RANK[state] or 0) >= RANK.arrived then r.summonUp, r.summonNoName = false, nil end
 	if state == "arrived" then
@@ -142,10 +143,16 @@ local function advance(r, state)
 	return true
 end
 
+-- Whether the ride's driver, or whoever invited us for it, is in our group.
+local function rideGroup(r)
+	return W.InGroupWith(r.driverKey) or (r.inviter ~= nil and W.InGroupWith(r.inviter))
+end
+
 -- Ends the ride (declined, cancelled, timeout, failed). Fires "RIDE".
 local function finish(r, state, reason)
 	if r ~= W.ride or ENDED[r.state] then return false end
 	r.state, r.reason, r.changed = state, reason, now()
+	r.endedInGroup = rideGroup(r) or nil
 	r.summonUp, r.summonNoName = false, nil
 	if r.paid then noteTime(r, "endedAt") end -- (2.3.0: a paid ride that failed may ask for a raincheck)
 	if not booking.active then booking.movedOn = {} end
@@ -196,9 +203,16 @@ W.On("CHAT_MSG_SYSTEM", function(text)
 	end
 end)
 
--- Whether the ride's driver, or whoever invited us for it, is in our group.
-local function rideGroup(r)
-	return W.InGroupWith(r.driverKey) or (r.inviter ~= nil and W.InGroupWith(r.inviter))
+-- A ride that ended only because its driver went quiet or offline (timeout, failed, "closed") comes back
+-- when we are in that driver's group within 120 s; never a paid, cancelled, rider-ended,
+-- already-grouped, or ended-in-group ride.
+local function revive(r)
+	if not r or not ENDED[r.state] or r.paid or r.endedBy or r.wasGrouped or r.endedInGroup then return false end
+	if not (r.state == "timeout" or r.state == "failed" or (r.state == "declined" and r.reason == "closed")) then return false end
+	if now() - (r.changed or 0) > 120 or not rideGroup(r) then return false end
+	r.state, r.reason, r.changed, r.heldAt = "ingroup", nil, now(), nil
+	r.acceptedAt = r.acceptedAt or now()
+	return true
 end
 
 -- The place's name when the rider already stands in dest (the same place by name, or the
@@ -610,6 +624,8 @@ function W.CheckRide()
 	end
 	if (RANK[r.state] or 0) >= RANK.accepted and (RANK[r.state] or 0) < RANK.ingroup and rideGroup(r) then
 		advance(r, "ingroup")
+	elseif r.state == "requesting" and r.restored and not r.wasGrouped and rideGroup(r) then
+		advance(r, "ingroup")
 	end
 	W.CheckArrival()
 end
@@ -669,13 +685,20 @@ end)
 
 W.On("GROUP_ROSTER_UPDATE", function()
 	local r = W.ride
-	if not W.RideActive() then return end
+	if not W.RideActive() then
+		if revive(r) then fireRide(r) end
+		return
+	end
 	if r.summonAccepted and not r.summonAcceptedSent and str(r.id) and r.id ~= "" and str(r.addr) and r.addr ~= "" then
 		r.summonAcceptedSent = true
 		W.SendTo(r.addr, "Y", r.id)
 	end
 	local rank = RANK[r.state] or 0
-	if rank >= RANK.accepted and rank < RANK.ingroup and rideGroup(r) then advance(r, "ingroup") end
+	if rank >= RANK.accepted and rank < RANK.ingroup and rideGroup(r) then
+		advance(r, "ingroup")
+	elseif r.state == "requesting" and r.restored and not r.wasGrouped and rideGroup(r) then
+		advance(r, "ingroup")
+	end
 	-- the way back: "in the group" with no group (the summon ran out in the group and the rider left later) is waiting for the invite again
 	if r.state == "ingroup" and not W.InGroup() then
 		r.state, r.changed = "accepted", now()
@@ -1021,12 +1044,17 @@ W.On("TRADE_SHOW", function()
 		local who = W.UnitName("npc")
 		r.moneyBefore = nil
 		r.stranger = who
+		persist(r)
 		W.Fire("TRADE_STRANGER", who, r)
 		return
 	end
 	r.stranger = nil
 	r.moneyBefore = money()
-	if rank >= RANK.arrived and rank < RANK.paying then advance(r, "paying") end
+	if rank >= RANK.arrived and rank < RANK.paying then
+		advance(r, "paying")
+	else
+		persist(r)
+	end
 end)
 
 W.On("TRADE_ACCEPT_UPDATE", function(mine, theirs)
@@ -1107,6 +1135,7 @@ W.On("TRADE_CLOSED", function()
 		-- no "Trade complete." in 5 s: it didn't go through
 		if r.tradeClosedAt == closedAt and not tradeCompleted(r) and not (r.moneyUntil and now() <= r.moneyUntil) then
 			r.moneyBefore, r.moneyUntil, r.tradeClosedAt = nil, nil, nil
+			if r == W.ride then persist(r) end
 		end
 	end)
 end)
@@ -1196,7 +1225,8 @@ local function restoreRide()
 	end
 	local r = {}
 	for _, k in ipairs(SAVED) do r[k] = s[k] end
-	r.at, r.changed, r.resent, r.addr = now(), now(), true, r.addr or r.driver
+	r.at, r.changed, r.resent, r.addr = now(), now(), r.state ~= "requesting", r.addr or r.driver
+	r.restored = true
 	if (RANK[r.state] or 0) >= RANK.accepted then r.acceptedAt = now() end -- (acceptedAt is not saved: the driver's live G is believed again after a reload)
 	for _, f in ipairs({ "paidAt", "endedAt" }) do if num(r[f]) then noteTime(r, f, num(r[f])) end end -- (2.3.0)
 	W.ride = r

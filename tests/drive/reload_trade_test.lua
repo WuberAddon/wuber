@@ -1,0 +1,198 @@
+-- Tests of Drive.Trade after a /reload (03r, D1: an already-open trade is picked up on its first event).
+local T = ...
+local test, eq, ok = T.test, T.eq, T.ok
+local ANITA, TESTCHAR = T.ANITA, T.TESTCHAR
+local RIDER_KEY = (TESTCHAR:lower():gsub("[%s%-]+", " "))
+
+local function setupArrivedTrade()
+	local w = T.newWorld()
+	local d = T.driver(w, ANITA, { spot = "Orgrimmar" })
+	local r = T.rider(w, TESTCHAR, { spot = "Ratchet", money = 200000 })
+	T.settle(w)
+	T.goOnline(d)
+	local ride = r.W.RequestRide("anita lift")
+	ok(ride, "ride requested")
+	w:advance(1)
+	ok(d.W.AcceptRequest(ride.id, 5), "driver accepted")
+	w:advance(1)
+	w:invite(d, TESTCHAR)
+	w:advance(0.5)
+	if not r.W.InGroup() then
+		r.env.AcceptGroup()
+		w:advance(1)
+	end
+	w:move(TESTCHAR, "Orgrimmar")
+	d.W.Drive.Do("ARRIVED", TESTCHAR)
+	w:advance(1)
+	ok(w:openTrade(r, d), "trade opened between rider and driver")
+	w:advance(0.5)
+	ok(d.W.Drive.trade ~= nil, "control: driver has DR.trade before reload")
+	return w, d, r
+end
+
+test("drive.trade: arrived, driver /reload with trade open picks up trade and counts fare once", function()
+	local w, d, r = setupArrivedTrade()
+	local d2 = w:reload(d)
+	w:advance(1)
+	local DR = d2.W.Drive
+	eq(DR.trade, nil, "control: DR.trade is nil right after reload before any trade event")
+	local paidEvents = 0
+	d2.W.Listen("DRIVE_PAID", function() paidEvents = paidEvents + 1 end)
+
+	w:typeTradeMoney(r.player, 5, 0, 0)
+	w:tradeAccept(r.player)
+	w:advance(0.3)
+	w:tradeAccept(d2.player)
+	w:advance(2)
+
+	eq(paidEvents, 1, "driver recorded exactly one DRIVE_PAID")
+	eq(DR.Stats().copper, 50000, "driver earnings log has 5g (50000c) from the rider")
+	local c = DR.customers[RIDER_KEY]
+	eq(c and c.state, "paid", "rider row shows paid on the driver's list")
+	T.clean(w)
+end)
+
+test("drive.trade: D1 never records a vendor as NPC or a trade during a raid", function()
+	local w = T.newWorld()
+	local d = T.driver(w, ANITA, { spot = "Orgrimmar" })
+	T.settle(w)
+	T.goOnline(d)
+	local DR = d.W.Drive
+
+	-- Vendor or non-trade NPC: UnitName("NPC") returns a name and UnitIsPlayer("NPC") is false
+	local origUnitName, origUnitIsPlayer = d.env.UnitName, d.env.UnitIsPlayer
+	d.env.UnitName = function(u)
+		if u == "NPC" then return "Innkeeper Gryshka" end
+		return origUnitName(u)
+	end
+	d.env.UnitIsPlayer = function(u)
+		if u == "NPC" then return false end
+		return origUnitIsPlayer(u)
+	end
+	d:fire("TRADE_MONEY_CHANGED")
+	d:fire("TRADE_ACCEPT_UPDATE", 0, 0)
+	eq(DR.trade, nil, "vendor NPC on trade event never creates DR.trade")
+	d.env.UnitName = function(u)
+		if u == "NPC" then return nil end
+		return origUnitName(u)
+	end
+	d:fire("TRADE_MONEY_CHANGED")
+	eq(DR.trade, nil, "missing NPC name on trade event never creates DR.trade")
+	d.env.UnitName, d.env.UnitIsPlayer = origUnitName, origUnitIsPlayer
+
+	-- In a raid run, trade events record nothing (raidMode() == true)
+	local r = T.rider(w, TESTCHAR, { spot = "Orgrimmar", money = 200000 })
+	T.settle(w)
+	DR.Mode = function() return "raid" end
+	ok(w:openTrade(r, d), "trade opened in raid mode")
+	w:advance(0.5)
+	eq(DR.trade, nil, "in raid mode TRADE_SHOW records no trade")
+	w:typeTradeMoney(r.player, 5, 0, 0)
+	w:tradeAccept(r.player)
+	w:advance(0.3)
+	w:tradeAccept(d.player)
+	w:advance(2)
+	eq(DR.trade, nil, "in raid mode trade events never record a trade")
+	eq(DR.Stats().copper, 0, "in raid mode no fare is recorded")
+	T.clean(w)
+end)
+
+test("drive.trade: rider enters gold and accepts before driver /reload, driver accepts last on real client", function()
+	local w, d, r = setupArrivedTrade()
+	w.tradeOrder = "real"
+	w:typeTradeMoney(r.player, 5, 0, 0)
+	w:tradeAccept(r.player)
+	w:advance(0.3)
+
+	local d2 = w:reload(d)
+	w:advance(1)
+	local DR = d2.W.Drive
+	eq(DR.trade, nil, "control: DR.trade is nil right after reload before any trade event")
+	local paidEvents = 0
+	d2.W.Listen("DRIVE_PAID", function() paidEvents = paidEvents + 1 end)
+
+	w:tradeAccept(d2.player)
+	w:advance(2)
+
+	eq(paidEvents, 1, "driver recorded exactly one DRIVE_PAID when accepting last after reload")
+	eq(DR.Stats().copper, 50000, "driver earnings log has 5g (50000c) from the rider")
+	local c = DR.customers[RIDER_KEY]
+	eq(c and c.state, "paid", "rider row shows paid on the driver's list")
+	T.clean(w)
+end)
+
+test("drive.trade: late pick-up preserves pre-reload accept state and TRADE_CLOSED prefers savedTrade over NPC", function()
+	-- 1. Driver accepts first before reload, rider enters gold after reload -> openTradeRecord(true) keeps mine == 1
+	local w, d, r = setupArrivedTrade()
+	w:tradeAccept(d.player)
+	w:advance(0.3)
+	eq(d.W.Drive.trade.mine, 1, "control: driver accept recorded before reload")
+	local d2 = w:reload(d)
+	w:advance(1)
+	eq(d2.W.Drive.trade, nil, "control: DR.trade is nil right after reload")
+	w:typeTradeMoney(r.player, 5, 0, 0)
+	ok(d2.W.Drive.trade ~= nil, "DR.trade picked up on money change")
+	eq(d2.W.Drive.trade.mine, 1, "pre-reload mine=1 preserved on late pick-up")
+	T.clean(w)
+
+	-- 2. TRADE_CLOSED with UnitName("NPC") still resolving uses savedTrade instead of post-trade openTradeRecord(true)
+	local w2, d3, r2 = setupArrivedTrade()
+	w2.tradeOrder = "real"
+	w2:typeTradeMoney(r2.player, 5, 0, 0)
+	w2:tradeAccept(r2.player)
+	w2:advance(0.3)
+	local d4 = w2:reload(d3)
+	w2:advance(1)
+	local origUnitName, origUnitIsPlayer = d4.env.UnitName, d4.env.UnitIsPlayer
+	d4.env.UnitName = function(u)
+		if u == "NPC" then return TESTCHAR end
+		return origUnitName(u)
+	end
+	d4.env.UnitIsPlayer = function(u)
+		if u == "NPC" then return true end
+		return origUnitIsPlayer(u)
+	end
+	w2:tradeAccept(d4.player)
+	w2:advance(2)
+	d4.env.UnitName, d4.env.UnitIsPlayer = origUnitName, origUnitIsPlayer
+	eq(d4.W.Drive.Stats().copper, 50000, "TRADE_CLOSED used savedTrade pre-reload money even when NPC still resolved")
+	T.clean(w2)
+end)
+
+test("drive.trade: duplicate TRADE_CLOSED at same timestamp does not overwrite DR.lastTrade", function()
+	local w, d, r = setupArrivedTrade()
+	w:typeTradeMoney(r.player, 5, 0, 0)
+	w:tradeAccept(r.player)
+	w:advance(0.3)
+
+	local d2 = w:reload(d)
+	w:advance(1)
+	local DR = d2.W.Drive
+	eq(DR.trade, nil, "control: DR.trade is nil right after reload")
+
+	local origUnitName, origUnitIsPlayer = d2.env.UnitName, d2.env.UnitIsPlayer
+	local origGetTargetTradeMoney = d2.env.GetTargetTradeMoney
+	d2.env.UnitName = function(u)
+		if u == "NPC" then return TESTCHAR end
+		return origUnitName(u)
+	end
+	d2.env.UnitIsPlayer = function(u)
+		if u == "NPC" then return true end
+		return origUnitIsPlayer(u)
+	end
+	d2.env.GetTargetTradeMoney = function() return 0 end
+
+	-- Real client fires TRADE_CLOSED twice at the same millisecond for completed trades
+	d2:fire("TRADE_CLOSED")
+	d2:fire("TRADE_CLOSED")
+	d2.env.UnitName, d2.env.UnitIsPlayer = origUnitName, origUnitIsPlayer
+	d2.env.GetTargetTradeMoney = origGetTargetTradeMoney
+
+	ok(DR.lastTrade ~= nil, "DR.lastTrade is set after TRADE_CLOSED")
+	eq(DR.lastTrade and DR.lastTrade.money, 50000, "duplicate TRADE_CLOSED did not overwrite DR.lastTrade with zeroed record")
+
+	d2:fire("UI_INFO_MESSAGE", 0, d2.env.ERR_TRADE_COMPLETE)
+	w:advance(0.5)
+	eq(DR.Stats().copper, 50000, "UI_INFO_MESSAGE after duplicate TRADE_CLOSED still counts pre-reload 5g")
+	T.clean(w)
+end)

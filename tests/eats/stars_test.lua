@@ -67,9 +67,9 @@ test("eats stars: after a trade this client saw: one rating, sent once; the Mage
 	eq(tally.stars, 4, "the stars' sum")
 	eq(tally.rated, 1, "one rating")
 	eq(Eb.Tally().got, 1, "the buyer: one received")
-	-- what is saved: counts only (no names, no positions, no order ids)
+	-- what is saved: counts and pairs only (no positions, no order ids)
 	for _, k in ipairs(E.keys(m.W.db.eats)) do
-		ok(k == "delivered" or k == "verified" or k == "stars" or k == "rated" or k == "got", "only counts are saved: " .. k)
+		ok(k == "delivered" or k == "verified" or k == "stars" or k == "rated" or k == "got" or k == "pairs" or k:sub(1, 6) == "pairs.", "only counts and pairs are saved: " .. k)
 	end
 	T.clean(w)
 end)
