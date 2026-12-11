@@ -2,6 +2,7 @@
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 local ANITA, BOB, TESTCHAR = T.ANITA, T.BOB, T.TESTCHAR
+local ringsOff = dofile(T.dir .. "/lib/rings_off.lua")(T) -- these pin the closed-window and order rules from before Leylines
 
 local function whisperedQs(w, from, to)
 	local out = {}
@@ -38,7 +39,7 @@ end
 -- 1. Fails today: closed window asks non-favourite drivers every 600 s (<= 4 Qs in 30 min),
 --    while favourites and watched places stay at 300 s and their toasts still fire.
 test("hotfix 03 (1): closed window asks non-favs every 600s; favs and watches stay 300s with toasts", function()
-	local w = T.newWorld()
+	local w = ringsOff(T.newWorld())
 	local r = T.rider(w, TESTCHAR)
 	local names = addOnlineDrivers(w, r, 6, "DrvA")
 	T.settle(w)
@@ -54,7 +55,7 @@ test("hotfix 03 (1): closed window asks non-favs every 600s; favs and watches st
 	T.clean(w)
 
 	-- Both ways (a): favourite among them still gets a Q every 300 s and FAV_ONLINE fires
-	w = T.newWorld()
+	w = ringsOff(T.newWorld())
 	r = T.rider(w, TESTCHAR)
 	local favName = "FavDrv"
 	local favDriver = T.driver(w, favName)
@@ -79,7 +80,7 @@ test("hotfix 03 (1): closed window asks non-favs every 600s; favs and watches st
 	T.clean(w)
 
 	-- Both ways (b): with a watch on a place, all 6 are asked every 300 s and WATCH_HIT rings
-	w = T.newWorld()
+	w = ringsOff(T.newWorld())
 	r = T.rider(w, TESTCHAR)
 	local watchNames = addOnlineDrivers(w, r, 5, "DrvW")
 	local watchDriverName = "WatchDrv"
@@ -334,7 +335,7 @@ end)
 --    (b) 12 due in one ordinary round: founder not picked ahead of a driver who answered 100 s ago;
 --    (c) login round still asks a founder.
 test("hotfix 03 (9): founders like anybody else in closed/ordinary rounds, still asked at login", function()
-	local w = T.newWorld({ realm = T.H.FOUNDER_REALM })
+	local w = ringsOff(T.newWorld({ realm = T.H.FOUNDER_REALM }))
 	local fNever = "Hayley Cab"
 	local fSeen = "Farra Way"
 	T.rider(w, fNever)
@@ -380,7 +381,7 @@ end)
 -- 10. Opening-round order (item 4): inside same tier, most recently heard (e.seen) is asked first;
 --     in an ordinary round, order is today's (not e.seen newest-first).
 test("hotfix 03 (10): opening round orders same tier by e.seen descending; ordinary round keeps today's order", function()
-	local w = T.newWorld()
+	local w = ringsOff(T.newWorld())
 	local r = T.rider(w, TESTCHAR)
 	local offsets = {}
 	for i = 1, 20 do offsets[i] = (21 - i) * 60 end -- Driver01 oldest (1200s ago), Driver20 newest (60s ago)

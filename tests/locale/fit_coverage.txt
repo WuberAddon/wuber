@@ -294,7 +294,9 @@ drawn	First Five Stars
 drawn	First Ride
 drawn	First Shift
 drawn	First Tip
+drawn	First fare
 drawn	First fare!
+drawn	First rider
 drawn	Five in a Shift
 drawn	Flight offers
 drawn	Fly
@@ -765,6 +767,7 @@ drawn	Your bounty is up: drivers see you want it.
 drawn	Your bounty: %s for %s
 drawn	Your crew
 drawn	Your crew. Warlocks cast and click; others click the portal. Each says yes once.
+drawn	Your first shift
 drawn	Your next big-button click whispers how to get Wuber
 drawn	Your note
 drawn	Your portal to %s is coming.

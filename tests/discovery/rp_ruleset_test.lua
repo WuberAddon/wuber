@@ -1,6 +1,7 @@
 -- Drivers of another ruleset never reach a rider: WuberDB is account-wide, so a Roleplay character must skip the
 -- drivers its PvP alt heard (whispers do not cross rulesets), and Roleplay realm names must read as such.
 local T = ...
+local ringsOff = dofile(T.dir .. "/lib/rings_off.lua")(T)
 local H, test, eq, ok = T.H, T.test, T.eq, T.ok
 local newWorld, clean, msgs = T.newWorld, T.clean, T.msgs
 
@@ -181,8 +182,9 @@ end)
 ---------------------------------------------------------------------------
 -- Gossip and "usually around": the two other readers of seenDrivers
 ---------------------------------------------------------------------------
-local function rpRider()
+local function rpRider(wrap)
 	local w = newWorld({ realm = RP_REALM })
+	if wrap then wrap(w) end
 	local c = rider(w, "Rp Rider", { realm = RP_REALM })
 	w:advance(1)
 	return w, c
@@ -191,7 +193,7 @@ end
 local function joined(list) return table.concat(list, ",") end
 
 test("rp ruleset: gossip never passes on a saved driver from another ruleset", function()
-	local w, c = rpRider()
+	local w, c = rpRider(ringsOff)
 	seed(c)
 	local names = joined(c.W.Mod("Net.Discovery").gossipNames(nil))
 	ok(names:find("Rp Lock", 1, true), "this ruleset's driver is passed on (" .. names .. ")")

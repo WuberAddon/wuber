@@ -126,16 +126,27 @@ local function problems(list) return table.concat(list, "\n") end
 -- a. the switch
 ---------------------------------------------------------------------------
 
-test("rings switch: W.RINGS_ON is a boolean and false by default", function()
+test("rings switch: both switches are on as shipped, and the version floor is 2.6.4", function()
 	local w = T.newWorld()
 	local c = T.rider(w, TESTCHAR)
-	eq(type(c.W.RINGS_ON), "boolean", "the switch is a boolean")
-	eq(c.W.RINGS_ON, false, "the switch is off by default")
+	eq(c.W.RINGS_ON, true, "the first switch is on by default")
+	eq(c.W.RINGS_LISTS_ON, true, "the second switch is on by default")
+	eq(c.W.Mod("Net.Rings").on(), true, "Net.Rings.on() says so")
+	eq(c.W.Mod("Net.RingList").on(), true, "Net.RingList.on() says so")
+	eq(c.W.Mod("Net.Rings").K.MIN_VER, "2.6.4", "the first release that speaks rings")
+	T.clean(w)
+end)
+
+test("rings switch: R.off loads a client with both switches off", function()
+	local w = T.newWorld()
+	local c = R.rider(w, TESTCHAR, { rewrite = R.off })
+	eq(c.W.RINGS_ON, false, "the first switch")
+	eq(c.W.RINGS_LISTS_ON, false, "the second switch")
 	eq(c.W.Mod("Net.Rings").on(), false, "Net.Rings.on() says so")
 	T.clean(w)
 end)
 
-test("rings switch: no setting, slash command or saved value turns it on", function()
+test("rings switch: no setting, slash command or saved value changes it", function()
 	-- the source text: the switch is named only by its definition, by hook lines and inside the ring files
 	local files, root = R.wuberFiles()
 	local named, mentionsInUI = 0, {}
@@ -157,7 +168,7 @@ test("rings switch: no setting, slash command or saved value turns it on", funct
 	end
 	eq(#mentionsInUI, 0, "no settings or command file mentions the switch: " .. table.concat(mentionsInUI, ", "))
 	local base = R.readFile(root .. "/Core/Base.lua")
-	local defs = select(2, base:gsub("\nW%.RINGS_ON = false", ""))
+	local defs = select(2, base:gsub("\nW%.RINGS_ON = true", ""))
 	eq(defs, 1, "one definition line in Core/Base.lua")
 	local defaults = base:match("W%.DEFAULTS%s*=%s*(%b{})") or ""
 	ok(not defaults:lower():find("rings_on", 1, true), "no default in W.DEFAULTS")
@@ -165,13 +176,13 @@ test("rings switch: no setting, slash command or saved value turns it on", funct
 	local w = T.newWorld()
 	local c = T.rider(w, TESTCHAR)
 	T.settle(w)
-	for _, cmd in ipairs({ "rings", "rings on", "ringson", "rings 1", "RINGS_ON true" }) do
+	for _, cmd in ipairs({ "rings", "rings off", "ringsoff", "rings 0", "RINGS_ON false" }) do
 		pcall(c.W.SlashCommand, cmd)
-		eq(c.W.RINGS_ON, false, "still off after /wuber " .. cmd)
+		eq(c.W.RINGS_ON, true, "still on after /wuber " .. cmd)
 	end
 	w:advance(5)
 	for k in pairs(c.env.WuberDB) do
-		ok(not tostring(k):lower():find("ringson", 1, true) and tostring(k):lower() ~= "rings", "no saved key " .. tostring(k))
+		ok(not tostring(k):lower():find("ringso", 1, true) and tostring(k):lower() ~= "rings", "no saved key " .. tostring(k))
 	end
 end)
 
@@ -278,7 +289,8 @@ test("rings hook guard: it fails on a bad hook, and passes a good one (fixtures,
 	-- Core/Base.lua takes definition lines only: a hook there would never be stripped
 	eq(#R.hookProblems("Core/Base.lua", "W.RINGS_LISTS_ON = false -- a second switch\n"), 0, "a second definition line is allowed")
 	ok(#R.hookProblems("Core/Base.lua", "if W.RINGS_ON then X() end -- rings\n") > 0, "a hook in Core/Base.lua fails")
-	ok(#R.hookProblems("Core/Base.lua", "W.RINGS_ON = true\n") > 0, "a switch set to true in Core/Base.lua fails")
+	eq(#R.hookProblems("Core/Base.lua", "W.RINGS_ON = true -- as shipped\n"), 0, "the definition line may say true")
+	ok(#R.hookProblems("Core/Base.lua", "W.RINGS_ON = nil\n") > 0, "a switch set to anything but true or false fails")
 	ok(#R.hookProblems("Core/Base.lua", "local x = W.RINGS_ON\n") > 0, "any other line naming the switch in Core/Base.lua fails")
 	ok(#R.hookProblems("Core/Base.lua", "  W.RINGS_ON = false\n") > 0, "an indented definition is not the definition")
 	ok(#R.hookProblems("Net/Inbox.lua", "W.RINGS_LISTS_ON = false\n") > 0, "a definition line elsewhere fails")
@@ -331,8 +343,8 @@ test("rings hook guard: loading the ring files with the switch off adds no timer
 		T.settle(w)
 		return n, #w.timers
 	end
-	local a1, a2 = timersAfterLoad(R.keep)
-	local b1, b2 = timersAfterLoad(R.strip)
+	local a1, a2 = timersAfterLoad(R.off)
+	local b1, b2 = timersAfterLoad(R.compose(R.off, R.strip))
 	eq(a1, b1, "same pending timers right after loading")
 	eq(a2, b2, "same pending timers after the login")
 end)
@@ -451,7 +463,7 @@ test("rings switch ON: a driver and a rider load and settle for a minute with no
 	T.clean(on.world)
 	-- REPLACE THIS ASSERTION: while the ring files are skeletons the traffic with the switch on is the same as with it off.
 	-- Each later part adds its own behaviour test (tests/net/rings_*_test.lua) and the lead then drops or narrows this one.
-	local off = R.run(minute, R.keep)
+	local off = R.run(minute, R.off)
 	eq(R.firstDiff(on.traffic, off.traffic), "", "switch ON = switch off, while the ring files are empty")
 	eq(R.digest(on.clients), R.digest(off.clients), "the same drivers and saved data")
 end)
@@ -612,7 +624,7 @@ end)
 
 test("rings simple mode: with the switches off a told row is counted as today", function()
 	local w = T.newWorld()
-	local r = R.rider(w, TESTCHAR)
+	local r = R.rider(w, TESTCHAR, { rewrite = R.off })
 	T.settle(w)
 	row(r, "Told Driver", true)
 	local home = simpleHome(w, r)

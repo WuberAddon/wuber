@@ -381,7 +381,7 @@ test("rings upkeep: a ring member heard by whisper who stays silent is gone afte
 		T.clean(w)
 		return out
 	end
-	local on, off = silentRows(R.on), silentRows(R.keep)
+	local on, off = silentRows(R.on), silentRows(R.off)
 	eq(on[300], 35, "on: all there at 300 s")
 	eq(on[670], 35, "on: all still there at 670 s (the ring's window is longer than today's 660 s)")
 	eq(on[830], 35, "on: and at 830 s")
@@ -392,7 +392,7 @@ end)
 
 test("rings upkeep: with the switch off a row without a whisper time goes at 150 s (the rule the ring module's copy is pinned to)", function()
 	local w = T.newWorld({ seed = 11 })
-	local a = ringDriver(w, ANITA, { rewrite = R.keep })
+	local a = ringDriver(w, ANITA, { rewrite = R.off })
 	T.settle(w)
 	T.goOnline(a)
 	local members = crowd(w, a, 1, 5)
@@ -407,7 +407,7 @@ end)
 test("rings upkeep: the expiry pass of the build equals today's for every row that is no ring member (drift guard)", function()
 	local w = T.newWorld({ seed = 11 })
 	local on = R.rider(w, TESTCHAR, { rewrite = R.on })
-	local off = R.rider(w, T.BOB, { rewrite = R.keep })
+	local off = R.rider(w, T.BOB, { rewrite = R.off })
 	T.settle(w)
 	local t = on.W.Mod("Net.Base").now()
 	local ages, whispers = { 10, 100, 149, 151, 300, 500, 659, 661, 900 }, { false, 10, 100, 500, 650, 665, 900 }
@@ -598,7 +598,7 @@ test("rings upkeep: a driver with the build and one without it at one place both
 	local a = ringDriver(w, BOB, { minVer = "2.6.4" }) -- the other driver counts as an older one: told, no member
 	local b = R.driver(w, ANA, { netOnly = true, rewrite = R.strip, spot = SPOT })
 	w:splitChannel(b, "copy bob")
-	local r = R.rider(w, TESTCHAR, { rewrite = R.keep })
+	local r = R.rider(w, TESTCHAR, { rewrite = R.off })
 	w:splitChannel(r, "rider copy")
 	know(a, { ANA })
 	know(b, { BOB })
@@ -677,7 +677,7 @@ test("rings upkeep: nothing printed, no Lua error and no new saved value: the ch
 		T.clean(w, { violations = true })
 		return out
 	end
-	local on, off = run(R.on), run(R.keep)
+	local on, off = run(R.on), run(R.off)
 	eq(on.errors, 0, "no Lua error")
 	for i = 1, 3 do
 		eq(on.chat[i], off.chat[i], "client " .. i .. ": the same chat lines as with the switch off (nothing printed by the build)")

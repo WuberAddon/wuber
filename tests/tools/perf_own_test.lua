@@ -74,6 +74,11 @@ local function measure(name, added)
 	if runs[name] then return runs[name] end
 	local dir = copy()
 	for file, text in pairs(originals) do put(dir .. "/" .. file, text .. (added[file] or "")) end
+	-- Leylines off in the copy: its extra timers can push the idle planted ticker (no CPU time) out of the report's top 40
+	local bf = assert(io.open(dir .. "/Core/Base.lua", "rb"))
+	local baseText = bf:read("*a")
+	bf:close()
+	put(dir .. "/Core/Base.lua", (baseText:gsub("\n(W%.RINGS_[A-Z_]*ON) = true", "\n%1 = false")))
 	local out = base .. "/" .. name .. ".txt"
 	os.remove(out)
 	local p = io.popen('cd "' .. root .. '" && "' .. LUA .. '" tools/perf-audit.lua --role rider --minutes 1 --own --addon "' .. dir

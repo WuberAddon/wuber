@@ -477,7 +477,7 @@ local function ride(w, co)
 end
 
 test("rings outbox: with the switch on the classic ride sends the same ride messages as with it off", function()
-	local off = R.run(ride, R.keep)
+	local off = R.run(ride, R.off)
 	local on = R.run(ride, R.on)
 	ok(#off.result.ride >= 4, "the ride sent its messages (" .. #off.result.ride .. "): " .. table.concat(off.result.ride, " | ") .. " state=" .. tostring(off.result.state))
 	eq(table.concat(on.result.ride, "\n"), table.concat(off.result.ride, "\n"), "the ride messages")
@@ -521,7 +521,7 @@ local function flightScenario(w, co)
 end
 
 test("rings outbox: a shared flight price never jumps held whispers and goes only when the burst is back, as with the switch off", function()
-	local off = R.run(flightScenario, R.keep)
+	local off = R.run(flightScenario, R.off)
 	local on = R.run(flightScenario, R.on)
 	ok(off.result.f and on.result.f, "the F went out in both runs")
 	ok(on.result.ride <= 1.5, "the ride message goes at once with the switch on (" .. tostring(on.result.ride) .. " s)")

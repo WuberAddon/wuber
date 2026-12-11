@@ -2,6 +2,7 @@
 -- same helpers as round five. Test names start "r6 engine:".
 
 local T = ...
+local ringsOff = dofile(T.dir .. "/lib/rings_off.lua")(T)
 local H, test, eq, ok = T.H, T.test, T.eq, T.ok
 
 test("r6 engine: the file loads", function()
@@ -420,7 +421,7 @@ local function whisperedTo(w, kind, from, to)
 end
 
 test("r6 engine: stagger (#9): 30 riders asking at once all get one answer (none dropped), a booked rider none", function()
-	local w = H.NewWorld({})
+	local w = ringsOff(H.NewWorld({}))
 	local a = driver(w, ANITA, { spot = SPOT })
 	local riders = {}
 	for i = 1, 30 do
@@ -483,7 +484,7 @@ test("r6 engine: firstround (#13): with Wuber opened right after login the first
 end)
 
 test("r6 engine: gossip (#13): few drivers live: recently seen ones are passed on with their age; fresh before stale", function()
-	local w = H.NewWorld({})
+	local w = ringsOff(H.NewWorld({}))
 	local r = rider(w, TESTCHAR)
 	w:addBot(BOB, { spot = "Orgrimmar" })
 	settle(w)

@@ -4241,6 +4241,10 @@ L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "Conhe
 -- L["Stay a minute for the next portal?"] = "Stay a minute for the next portal?"
 -- L["Stay"] = "Stay"
 -- L["Leave"] = "Leave"
+-- [02a] translated in 08t
+-- L["Your first shift"] = "Your first shift"
+-- L["First rider"] = "First rider"
+-- L["First fare"] = "First fare"
 -- TODO (2.6.4 06a, translated in 08t)
 -- L["First Fare"] = "First Fare"
 -- L["Complete your first paid summon."] = "Complete your first paid summon."

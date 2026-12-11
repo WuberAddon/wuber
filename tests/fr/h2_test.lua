@@ -2,11 +2,12 @@ local T = ...
 local H, test, eq, ok = T.H, T.test, T.eq, T.ok
 local clean = T.clean
 local ANITA = T.ANITA
+local ringsOff = dofile(T.dir .. "/lib/rings_off.lua")(T) -- the rider's window stays closed: with Leylines on it asks no stranger
 
 -- HUNT-125: a rider who booked from the driver's advert alone (the driver never saw his Q and he
 -- never heard a beacon) still learns that the driver shows the ride passphrase.
 local function scene(flagFirst)
-	local w = T.newWorld({ realm = H.FOUNDER_REALM }) -- the driver is heard on a world that names a realm
+	local w = ringsOff(T.newWorld({ realm = H.FOUNDER_REALM })) -- the driver is heard on a world that names a realm
 	local d = T.driver(w, ANITA)
 	local r = T.rider(w)
 	w:splitChannel(r, "B") -- another copy of the channel: only whispers reach him
