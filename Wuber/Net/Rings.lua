@@ -4,7 +4,7 @@
 --   ring member a plain Q every 20 seconds, and drops a member only on her own X, on her own whisper bouncing, or after
 --   a whole check cycle of silence. Also the names in a K (first-hand only). Part of the rings build: all of it sits
 --   behind W.RINGS_ON (Core.Base, off) and does nothing at load but define functions and its constants table.
--- API: Mod.on, Mod.tick, Mod.ttl, Mod.bounced, Mod.names, Mod.members, Mod.isMember, Mod.place, Mod.size,
+-- API: Mod.on, Mod.tick, Mod.ttl, Mod.expire, Mod.bounced, Mod.names, Mod.members, Mod.isMember, Mod.place, Mod.size,
 --   Mod.firstHand, Mod.stats, Mod.K
 -- Internals: K (the constants table), S (the state), order, rows, compute, step, send, qArgs, dArgs, doCheck, closeAll
 -- Uses: Core.Base (looked up when called: Net.Base, Net.Beacons, Net.Discovery, Net.Transport, Net.RingBudget)
@@ -21,8 +21,10 @@
 --      One hook is the whole upkeep: it says whether this client is an open driver (b, or nil), hands over the
 --      two local helpers Rings must not copy (signature: the notion of "my beacon changed" that tickPush uses;
 --      beaconArgs: the fields of a D), and gives the module its once-a-second clock, so it needs no timer of its own.
---   2. Net.Beacons driverTTL:  Mod.ttl(d). A ring member's row lives for the ring's silence window instead of the
---      shorter time-to-live of today; nothing else can stretch it.
+--   2. Net.Beacons W.ExpireDrivers, first line:  return Mod.expire(). The expiry rule is written inline twice in that
+--      function, so no one-line hook can change it from outside; the whole pass is handed over instead. Mod.expire asks
+--      Mod.ttl(d) first (a number: that row lives that many seconds since it was last heard; nil: today's rule, which the
+--      module carries as a copy that a test pins to the addon's own).
 --   3. Net.Rides, the "No player named" handler (the one that marks a player offline):  Mod.bounced(key, mine). My own
 --      whisper to her bounced: she is gone, seen with my own eyes. The row itself is dropped by the existing code.
 --   4. Net.Discovery gossipNames, first line:  return Mod.names(except). The names of a K come from first-hand word only.
@@ -251,8 +253,9 @@ Mod.qArgs = qArgs
 -- The upkeep
 ---------------------------------------------------------------------------
 
--- The askers today's push of a change will tell: the latest NETK.PUSH_MAX who whispered me a Q within NETK.RIDER_KEEP
--- (the check of a member is such a Q), but not a rider who has booked. Telling them again would be a second D outside the budget.
+-- The askers today's push of a change will tell: every rider in fb.riders (a Q within NETK.RIDER_KEEP; the check of a member is
+-- such a Q; NETK.PUSH_MAX is only the memory cap of the list), but not one who has booked. Telling them again would be a
+-- second D.
 local function askers(t)
 	local B = base()
 	local NETK, fb = B.NETK, B.fb
@@ -260,11 +263,7 @@ local function askers(t)
 	for key, r in pairs(fb.riders) do
 		if t - r.at <= NETK.RIDER_KEEP and not (W.RiderBooked and W.RiderBooked(key)) then list[#list + 1] = r end
 	end
-	table.sort(list, function(a, b)
-		if a.at ~= b.at then return a.at > b.at end
-		return a.key < b.key
-	end)
-	for i = 1, math.min(#list, NETK.PUSH_MAX) do set[list[i].key] = true end
+	for _, r in ipairs(list) do set[r.key] = true end
 	return set
 end
 
@@ -356,11 +355,39 @@ function Mod.tick(b, signature, beaconArgs)
 	if not ok then S.errors, S.lastError = S.errors + 1, tostring(err) end
 end
 
--- Hook 2 (Net.Beacons driverTTL): the time-to-live of a ring member's row, nil for anybody else.
+-- How long the ring lets this row live since it was last heard: a number of seconds for a ring member, nil for anybody else
+-- (then today's rule decides). The contract of the parts built on this one: a number replaces today's rule for that row.
 function Mod.ttl(d)
 	local ring = S.ring
 	if not (S.online and ring and type(d) == "table" and d.key and ring.set[d.key]) then return nil end
 	return ring.window
+end
+
+-- Hook 2 (Net.Beacons W.ExpireDrivers, first line): the whole expiry pass is done here, so the ring's say over a member's row
+-- comes first and today's rule decides for everybody else. The rule below is a COPY of the two inline conditions of
+-- W.ExpireDrivers (the listed drivers and the kept-aside ones); a test pins it to the addon's own on a grid of rows.
+local function lives(d, t, NETK)
+	local ttl = Mod.ttl(d)
+	if ttl == nil then ttl = W.Mod("Net.RingRider").ttl(d) end -- (a told row's life is the rider's: 0 when nobody tracks it)
+	if ttl then return t - (d.heard or 0) <= ttl end
+	return not (t - (d.heard or 0) > NETK.DRIVER_TTL and (d.whisperAt == nil or t - d.whisperAt > NETK.DRIVER_TTL_WHISPER))
+end
+
+function Mod.expire()
+	local B = base()
+	local t, NETK, gone = B.now(), B.NETK, false
+	for key, d in pairs(W.drivers) do
+		if not lives(d, t, NETK) then
+			W.drivers[key] = nil
+			if W.FindLog then W.FindLog.Dropped(key) end
+			gone = true
+		end
+	end
+	for key, d in pairs(W.hiddenDrivers) do
+		if not lives(d, t, NETK) then W.hiddenDrivers[key] = nil end
+	end
+	if gone then W.Fire("DRIVERS") end
+	return gone
 end
 
 -- Hook 3 (Net.Rides, "No player named"): the game said our whisper to her bounced. The existing code drops her row.

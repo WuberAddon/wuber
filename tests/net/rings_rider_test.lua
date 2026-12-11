@@ -369,3 +369,58 @@ test("rings rider: the readers of the driver table are the ones decided on: a ne
 	table.sort(problems)
 	eq(table.concat(problems, "\n"), "", "a reader of the driver table appeared or went: decide whether it may act on a told row (a row from hearsay: no toast, save, send, count, auto-pick, booking), put it in the reader table of 06-rider-side.md, then update READERS here")
 end)
+
+-- The window opening asks every known driver at once (up to 40) in today's addon; with the build on, the first-contact order and the
+-- back-off still decide whom a rider asks: the opening burst is not taken over by the build, a round of at most ROUND_MAX goes.
+test("rings rider: the window opening: today's burst asks everybody with the switch off; the build's first-contact order asks a round of eight, favourite first", function()
+	local function opened(rewrite)
+		local w, r = makeRider(33, 20, { rewrite = rewrite })
+		T.settle(w, 30) -- (the login round and its spaced questions are over before the window opens)
+		local fb = r.W.Mod("Net.Base").fb
+		local fav = seenName(20)
+		r.W.ToggleFav(r.W.Key(fav))
+		emptyList(fb.qAt)
+		emptyList(fb.qSent)
+		local before = #qTargets(w)
+		r.W.UI.Toggle(true)
+		w:advance(25)
+		local all, first, seen, n = qTargets(w), {}, {}, 0
+		for i = before + 1, #all do
+			if not seen[all[i]] then seen[all[i]] = true n = n + 1 first[#first + 1] = all[i] end
+		end
+		local cap = r.W.Mod("Net.Base").NETK.ROUND_MAX
+		T.clean(w)
+		return n, first, fav, cap
+	end
+	local offN, _, _, cap = opened(R.keep)
+	ok(offN >= 20, "switch off: all twenty seen drivers (and the founders) asked within 25 s of opening: the other team's burst, untouched (" .. offN .. ")")
+	local onN, first, fav = opened(R.on)
+	ok(onN >= 1 and onN <= cap, "switch on: one round of at most " .. cap .. " (" .. onN .. ")")
+	local favIn = false
+	for _, k in ipairs(first) do if k == fav then favIn = true end end
+	ok(favIn, "and the favourite is among them")
+end)
+
+-- The expiry pass is one takeover line in W.ExpireDrivers (Net.Rings asks Net.RingRider for a told row's life first): a row nobody
+-- tracks is dead at once, a tracked one lives by the rider's rules, and today's rule is for everybody else.
+test("rings rider: the expiry pass takes a told row's life from Net.RingRider (0 for a row nobody tracks), today's rule for others", function()
+	local w, r = makeRider(34, 0, { rewrite = R.on })
+	T.settle(w, 5)
+	local W = r.W
+	local now = r.env.GetTime()
+	local function row(key, told)
+		local d = { key = key, name = key, addr = key, state = "open", price = 5000, heard = now - 5, whisperAt = now - 5, via = "WHISPER", dest = "Ratchet" }
+		if told then d.told, d.toldBy, d.toldAt, d.toldAge = true, "x", now - 5, 0 end
+		return d
+	end
+	eq(W.Mod("Net.RingRider").ttl(row("untracked", true)), 0, "an untracked told row has a life of 0")
+	eq(W.Mod("Net.RingRider").ttl(row("plain", false)), nil, "nobody else is asked of it")
+	W.drivers["untracked"] = row("untracked", true)
+	W.drivers["plain"] = row("plain", false)
+	W.hiddenDrivers["hiddentold"] = row("hiddentold", true)
+	W.ExpireDrivers()
+	eq(W.drivers["untracked"], nil, "the told row nobody tracks is gone in the first pass")
+	eq(W.hiddenDrivers["hiddentold"], nil, "and so is a hidden one")
+	ok(W.drivers["plain"] ~= nil, "a whispered driver heard 5 s ago is kept by today's rule")
+	T.clean(w)
+end)

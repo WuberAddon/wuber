@@ -185,11 +185,11 @@ test("rings upkeep: three drivers who cannot hear the channel hold each other fi
 		end
 		eq(rings(c).size(), 2, c.player.name .. ": a ring of the other two")
 	end
-	-- 400 s on: today's rows would be gone (whisper rows live 360 s); the checks keep them
-	w:advance(340)
+	-- 700 s on: a whisper row lives 660 s today and a ring row 150 s without a word, so only the checks keep them
+	w:advance(640)
 	for _, c in ipairs(cs) do
 		for _, n in ipairs(names) do
-			if n ~= c.player.name then ok(row(c, n), c.player.name .. " still holds " .. n .. " after 400 s") end
+			if n ~= c.player.name then ok(row(c, n), c.player.name .. " still holds " .. n .. " after 700 s") end
 		end
 		ok(rings(c).stats().checks >= 5, c.player.name .. " checked members (" .. rings(c).stats().checks .. ")")
 	end
@@ -330,15 +330,20 @@ test("rings upkeep: with 35 members the check comes about every 10 s, still to o
 	T.clean(w)
 end)
 
-test("rings upkeep: a ring member's row outlives today's time-to-live and goes only after the silence window, never on anybody's say-so", function()
+-- the rows of the crowd as if heard on the channel (no whisper time): today they live 150 s
+local function asChannel(a, names)
+	for _, nm in ipairs(names) do row(a, nm).whisperAt = nil end
+end
+
+test("rings upkeep: a ring member's row heard on the channel outlives today's 150 s and goes only after the silence window, never on anybody's say-so", function()
 	local w, a = lone()
 	local members = crowd(w, a, 1, 35)
-	local t0 = w.time
+	asChannel(a, members)
 	w:inject(BOB, "K~1~" .. members[1], "WHISPER", a)
-	w:advance(380) -- today a whisper-heard row lives 360 s
+	w:advance(380) -- today a row without a whisper lives 150 s; the ring's window is 35 x 10 + 60 = 410 s
 	for _, nm in ipairs(members) do ok(row(a, nm), nm .. " is still listed after 380 s: she is a ring member") end
 	eq(rings(a).stats().silent, 0, "nobody counted as silent yet")
-	w:advance(45) -- 425 s: past size x interval + 60 = 410 s
+	w:advance(45) -- 425 s: past the window
 	for _, nm in ipairs(members) do eq(row(a, nm), nil, nm .. " is gone after the silence window") end
 	eq(rings(a).stats().silent, 35, "all 35 counted as dropped by silence")
 	eq(rings(a).size(), 0, "the ring is empty again")
@@ -346,14 +351,78 @@ test("rings upkeep: a ring member's row outlives today's time-to-live and goes o
 	T.clean(w)
 end)
 
-test("rings upkeep: the same silence with the switch off ends at today's time-to-live (the window is the build's doing)", function()
+test("rings upkeep: a ring member heard by whisper who stays silent is gone after the window (425 s), sooner than today's 660 s; with the switch off the same rows stay until 660 s", function()
+	local function silentRows(rewrite)
+		local w = T.newWorld({ seed = 11 })
+		local a = ringDriver(w, ANITA, { rewrite = rewrite })
+		T.settle(w)
+		T.goOnline(a)
+		local members = crowd(w, a, 1, 35)
+		local out = {}
+		for _, at in ipairs({ 380, 425, 600, 670 }) do
+			w:advance(at - (out.last or 0))
+			out.last = at
+			local n = 0
+			for _, nm in ipairs(members) do if row(a, nm) then n = n + 1 end end
+			out[at] = n
+		end
+		T.clean(w)
+		return out
+	end
+	local on, off = silentRows(R.on), silentRows(R.keep)
+	eq(on[380], 35, "on: all there at 380 s")
+	eq(on[425], 0, "on: all gone at 425 s (the ring's window is 410 s)")
+	eq(off[425], 35, "off: today's whisper rows are still there at 425 s")
+	eq(off[600], 35, "off: and at 600 s")
+	eq(off[670], 0, "off: gone after 660 s")
+end)
+
+test("rings upkeep: with the switch off a row without a whisper time goes at 150 s (the rule the ring module's copy is pinned to)", function()
 	local w = T.newWorld({ seed = 11 })
 	local a = ringDriver(w, ANITA, { rewrite = R.keep })
 	T.settle(w)
 	T.goOnline(a)
-	local members = crowd(w, a, 1, 35)
-	w:advance(380)
-	for _, nm in ipairs(members) do eq(row(a, nm), nil, nm .. " is gone at 380 s: today's whisper time-to-live is 360 s") end
+	local members = crowd(w, a, 1, 5)
+	asChannel(a, members)
+	w:advance(160)
+	for _, nm in ipairs(members) do eq(row(a, nm), nil, nm .. " is gone at 160 s: today's channel time-to-live is 150 s") end
+	T.clean(w)
+end)
+
+-- The ring module takes over the expiry pass (one hook in W.ExpireDrivers) and carries a copy of today's rule for every row
+-- that is not a ring member. This pins the copy: the same rows, the same instant, the switch on without a ring and off.
+test("rings upkeep: the expiry pass of the build equals today's for every row that is no ring member (drift guard)", function()
+	local w = T.newWorld({ seed = 11 })
+	local on = R.rider(w, TESTCHAR, { rewrite = R.on })
+	local off = R.rider(w, T.BOB, { rewrite = R.keep })
+	T.settle(w)
+	local t = on.W.Mod("Net.Base").now()
+	local ages, whispers = { 10, 100, 149, 151, 300, 500, 659, 661, 900 }, { false, 10, 100, 500, 650, 665, 900 }
+	local function fill(c)
+		local n = 0
+		for _, age in ipairs(ages) do
+			for _, wa in ipairs(whispers) do
+				n = n + 1
+				local key = "row" .. n
+				local d = { key = key, name = key, heard = t - age, whisperAt = wa and (t - wa) or nil }
+				if n % 2 == 0 then c.W.drivers[key] = d else c.W.hiddenDrivers[key] = d end
+			end
+		end
+		return n
+	end
+	local n = fill(on)
+	fill(off)
+	local goneOn, goneOff = on.W.ExpireDrivers(), off.W.ExpireDrivers()
+	eq(goneOn, goneOff, "the pass reports the same")
+	local kept = 0
+	for i = 1, n do
+		local key = "row" .. i
+		local a = on.W.drivers[key] ~= nil or on.W.hiddenDrivers[key] ~= nil
+		local b = off.W.drivers[key] ~= nil or off.W.hiddenDrivers[key] ~= nil
+		eq(a, b, key .. ": kept alike")
+		if a then kept = kept + 1 end
+	end
+	ok(kept > 5 and kept < n - 5, "the grid has rows on both sides of the rule (" .. kept .. " of " .. n .. ")")
 	T.clean(w)
 end)
 
