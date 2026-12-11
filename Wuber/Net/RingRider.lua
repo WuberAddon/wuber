@@ -357,12 +357,17 @@ end
 -- A row of W.drivers for a driver I was told about: every field the beacon handler sets, with the value an ordinary driver
 -- has when that field is unknown, so no screen can tell it from any other row. The internal marks are told, toldBy,
 -- toldAt, toldAge. Its place is the M's place.
-local function buildRow(r, place, from, t)
+-- The place of a told row: as a beacon with no map position and this text for a place gives it (empty: no set destination).
+local function setPlace(d, place)
 	local wire = W.CleanDest(place or "")
-	local d = { key = r.key, name = r.name, addr = r.name }
 	d.destWire = wire ~= "" and wire or nil
 	d.dest, d.destOk = W.ValidDest(wire, nil, nil, nil)
 	if not d.destWire then d.destWire = d.dest end
+end
+
+local function buildRow(r, place, from, t)
+	local d = { key = r.key, name = r.name, addr = r.name }
+	setPlace(d, place)
 	d.price = r.price
 	d.service, d.serviceRefused = W.CleanService("", r.name)
 	d.state = STATE[r.state]
@@ -418,6 +423,7 @@ local function applyRow(row, from, place, t, me)
 		local meta = L.told[key]
 		if not meta then return false end
 		d.state, d.price = STATE[row.state], row.price
+		setPlace(d, place) -- (she may have moved: the place of the M she came in)
 		if t - row.age > (d.heard or 0) then d.heard, d.whisperAt = t - row.age, t - row.age end -- only a newer word makes her fresher
 		meta.vouchers[from] = t
 		meta.soleSince = nil
@@ -439,7 +445,7 @@ local function heldRows(place, firstHandOnly)
 	local me, out = base().myKey(), {}
 	for key, d in pairs(W.drivers) do
 		if key ~= me and d.state and d.price and (place == "" or (d.dest and W.SamePlace(d.dest, place))) and not (firstHandOnly and d.told) then
-			out[#out + 1] = { key = key, state = d.state, price = d.price, told = d.told == true, heard = d.heard or 0 }
+			out[#out + 1] = { key = key, state = d.state, price = d.price, place = d.dest, told = d.told == true, heard = d.heard or 0 }
 		end
 	end
 	table.sort(out, function(a, b)
@@ -452,7 +458,7 @@ end
 
 local function codesFor(place, firstHandOnly)
 	local out, codec = {}, listCodec()
-	for _, r in ipairs(heldRows(place, firstHandOnly)) do out[#out + 1] = codec.code(r.key, r.state, r.price) end
+	for _, r in ipairs(heldRows(place, firstHandOnly)) do out[#out + 1] = codec.code(r.key, r.state, r.price, r.place) end -- (the code carries the row's own place)
 	return out
 end
 
@@ -856,7 +862,7 @@ function Mod.heardM(addr, name, key, m)
 					if v ~= h.key then only = false end
 				end
 				if d and d.told and only and (a.place == "" or (d.dest and W.SamePlace(d.dest, a.place)))
-					and unknown[codec.code(rk, d.state, d.price)] then
+					and unknown[codec.code(rk, d.state, d.price, d.dest)] then
 					if not meta.soleSince then meta.soleSince = t end
 					sec.flagged[rk] = true
 				end
