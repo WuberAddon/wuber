@@ -4,9 +4,10 @@
 -- Internals: (none)
 -- Uses: (none)
 -- Later: (none)
--- Events: listens On TRADE_SHOW, On TRADE_MONEY_CHANGED, On PLAYER_TRADE_MONEY, On
---   TRADE_TARGET_ITEM_CHANGED, On TRADE_PLAYER_ITEM_CHANGED, On TRADE_UPDATE, On TRADE_ACCEPT_UPDATE,
---   On TRADE_CLOSED, On UI_INFO_MESSAGE, On UI_ERROR_MESSAGE, Listen DRIVE_STATE; fires -
+-- Events: listens On PLAYER_LOGIN, On PLAYER_LOGOUT, On TRADE_SHOW, On TRADE_MONEY_CHANGED,
+--   On PLAYER_TRADE_MONEY, On TRADE_TARGET_ITEM_CHANGED, On TRADE_PLAYER_ITEM_CHANGED, On TRADE_UPDATE,
+--   On TRADE_ACCEPT_UPDATE, On TRADE_CLOSED, On TRADE_REQUEST_CANCEL, On UI_INFO_MESSAGE,
+--   On UI_ERROR_MESSAGE, Listen DRIVE_STATE; fires -
 -- Standalone: no
 -- Test: tests/drive/trade_test.lua
 -- From: Drive_Trade.lua 1-261 (Wuber 2.2.1)
@@ -27,6 +28,12 @@ local DR = W.Drive
 local plain, num, str = W.Plain, W.Num, W.Str
 
 DR.trade = nil -- the open trade: { name, key, money, due, ready, giving, mine, theirs, start, at }
+local savedTrade
+
+local function clearSavedTrade()
+	savedTrade = nil
+	if W.db and W.db.drive then W.db.drive.trade = nil end
+end
 
 local function now() return W.Now() end
 
@@ -93,7 +100,57 @@ local function purse()
 	return ok and num(m) or nil
 end
 
+local function resolve(name)
+	if not name then return nil end
+	local k = call("ResolveKey", name)
+	if type(k) == "string" then return k end
+	return W.Key(name)
+end
+
+-- Raid summons are free: no trade is read while a raid runs (DR.Mode "raid").
+local function raidMode() return call("Mode") == "raid" end
+
+-- Shared by TRADE_SHOW and late pick-up on the first trade event after a /reload mid-trade.
+local function openTradeRecord(late)
+	if not late then clearSavedTrade() end
+	if raidMode() then
+		if not late then DR.trade = nil end
+		return false
+	end
+	local name = W.UnitName("NPC") -- the trade partner's unit token
+	if late then
+		if not name then return false end
+		local isP = rawget(_G, "UnitIsPlayer")
+		if type(isP) == "function" then
+			local ok, isp = pcall(isP, "NPC")
+			if not ok or isp ~= true then return false end
+		end
+	end
+	local key = resolve(name)
+	local prev = late and savedTrade
+	savedTrade = nil
+	if prev and (not prev.key or not key or prev.key == key) then
+		DR.trade = {
+			name = name,
+			key = key or prev.key,
+			money = prev.money or 0,
+			mine_money = prev.mine_money,
+			giving = prev.giving,
+			due = 0,
+			mine = prev.mine or 0,
+			theirs = prev.theirs or 0,
+			start = prev.start or purse(),
+			at = now(),
+			late = true,
+		}
+	else
+		DR.trade = { name = name, key = key, money = 0, due = 0, mine = 0, theirs = 0, start = purse(), at = now(), late = late or nil }
+	end
+	return true
+end
+
 local function update()
+	if not DR.trade then openTradeRecord(true) end
 	local t = DR.trade
 	if not t then return end
 	t.money = theirMoney() or 0
@@ -110,24 +167,8 @@ local function update()
 end
 DR.TradeUpdate = update
 
-local function resolve(name)
-	if not name then return nil end
-	local k = call("ResolveKey", name)
-	if type(k) == "string" then return k end
-	return W.Key(name)
-end
-
--- Raid summons are free: no trade is read while a raid runs (DR.Mode "raid").
-local function raidMode() return call("Mode") == "raid" end
-
 W.On("TRADE_SHOW", function()
-	if raidMode() then
-		DR.trade = nil
-		return
-	end
-	local name = W.UnitName("NPC") -- the trade partner's unit token
-	DR.trade = { name = name, key = resolve(name), money = 0, due = 0, mine = 0, theirs = 0, start = purse(), at = now() }
-	update()
+	if openTradeRecord(false) then update() end
 end)
 
 W.On("TRADE_MONEY_CHANGED", update)
@@ -184,6 +225,7 @@ end
 DR.TradeDone = tradeDone
 
 W.On("TRADE_ACCEPT_UPDATE", function(mine, theirs)
+	if not DR.trade then update() end
 	local t = DR.trade
 	if not t then return end
 	t.mine, t.theirs = num(mine) or 0, num(theirs) or 0
@@ -192,6 +234,15 @@ end)
 
 W.On("TRADE_CLOSED", function()
 	local t = DR.trade
+	if not t then
+		if savedTrade then
+			t = savedTrade
+			savedTrade = nil
+		elseif not (DR.lastTrade and DR.lastTrade.closedAt == now()) and openTradeRecord(true) then
+			update()
+			t = DR.trade
+		end
+	end
 	if not t then return end
 	DR.trade = nil
 	t.closedAt = now()
@@ -203,6 +254,54 @@ W.On("TRADE_CLOSED", function()
 		W.After(1, function() tradeDone(t) end)
 	end
 	call("Changed")
+end)
+
+W.On("TRADE_REQUEST_CANCEL", function()
+	clearSavedTrade()
+end)
+
+W.On("PLAYER_LOGOUT", function()
+	local t = DR.trade or savedTrade
+	if not (W.db and W.db.drive) then return end
+	if not t then
+		W.db.drive.trade = nil
+		return
+	end
+	W.db.drive.trade = {
+		owner = W.myKey,
+		savedAt = type(time) == "function" and time() or 0,
+		name = t.name,
+		key = t.key,
+		money = t.money or 0,
+		mine_money = t.mine_money or 0,
+		giving = t.giving or false,
+		start = t.start,
+		mine = t.mine or 0,
+		theirs = t.theirs or 0,
+	}
+end)
+
+W.On("PLAYER_LOGIN", function()
+	local d = W.db and W.db.drive
+	local s = d and d.trade
+	if d then d.trade = nil end
+	if type(s) ~= "table" then return end
+	if s.owner ~= nil and s.owner ~= W.myKey then return end
+	local age = (type(time) == "function" and time() or 0) - (num(s.savedAt) or 0)
+	if age >= 0 and age < 120 then
+		savedTrade = {
+			name = s.name,
+			key = s.key,
+			money = s.money or 0,
+			mine_money = s.mine_money or 0,
+			giving = s.giving or false,
+			start = s.start,
+			mine = s.mine or 0,
+			theirs = s.theirs or 0,
+			at = now(),
+			late = true,
+		}
+	end
 end)
 
 -- The game's lines about a trade: "Trade complete", or why it did not go through.
