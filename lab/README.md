@@ -280,6 +280,11 @@ photo tour, with raid summons on, or while a real ride, rider, request, raid row
 going on; a real player asking meanwhile stops it at once. Afterwards the fakes leave every list and
 `WuberDB` is put back exactly as it was (checked for leftovers; a logout or combat does the same).
 
+**Pretend confirmed summons** (Tools: *Pretend confirmed summons*, `/lab pioneer <n>` / `/lab pioneer stop`):
+in this window only, wraps `DR.RankInfo()` at runtime to report `<n>` confirmed summons (417 from
+the Tools button) so the Pioneer race line and claim card can be checked without touching `WuberDB`.
+Gone on `/reload`, logout, or `stop`.
+
 ## Passive play - the lab checks normal play by itself
 
 For a session of ordinary play (log in, sell summons or ride, log out) instead of a sit-through run.
