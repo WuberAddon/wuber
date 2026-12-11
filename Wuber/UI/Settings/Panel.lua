@@ -91,99 +91,6 @@ local UI = W.UI
 Mod.sectionMove = sectionMove
 Mod.optionsFrame = PagesMod.optionsFrame
 
-local REALM_TYPE_LABELS = { PvE = "PvE", PvP = "PvP", RP = "RP", RPPvP = "RP-PvP", HC = "Hardcore" }
-local REALM_TYPES = {
-	{ id = "PvE", label = "PvE" },
-	{ id = "PvP", label = "PvP" },
-	{ id = "RP", label = "RP" },
-	{ id = "RPPvP", label = "RP-PvP" },
-	{ id = "HC", label = "Hardcore" },
-}
-
-local function formatRuleset(rs)
-	if type(rs) ~= "string" then return nil end
-	local reg, typ = rs:match("^([A-Z]+)%-(.+)$")
-	if not (reg and typ) then return rs end
-	return W.Lf("%s %s", W.L[reg], W.L[REALM_TYPE_LABELS[typ] or typ])
-end
-
-local function realmTypeDesc()
-	local rs = type(W.Ruleset) == "function" and call(W.Ruleset) or nil
-	if not rs then return W.L["Not known"] end
-	local label = formatRuleset(rs)
-	if type(W.RulesetChosen) == "function" and call(W.RulesetChosen) == true then
-		return W.Lf("%s · Set by you.", label)
-	end
-	return label
-end
-
-local function syncRealmType()
-	local r = st.realmTypeRow
-	if not r then return end
-	local rs = type(W.Ruleset) == "function" and call(W.Ruleset) or nil
-	local chosen = rs ~= nil and type(W.RulesetChosen) == "function" and call(W.RulesetChosen) == true
-	if r.SetSub then r:SetSub(realmTypeDesc()) end
-	local canChoose = (rs == nil) or chosen
-	if r.button then
-		r.button:SetShown(canChoose)
-		if canChoose and r.SetValue then
-			r:SetValue(rs == nil and W.L["Choose"] or W.L["Change"])
-		end
-	end
-end
-
-local function realmTypeRow(parent, y)
-	local r, open, picker, selRegion
-	local function setOpen(want)
-		open = want and true or false
-		if open and not picker then
-			local cur = type(W.Ruleset) == "function" and call(W.Ruleset) or nil
-			selRegion = (type(cur) == "string" and cur:match("^([A-Z]+)%-")) or "EU"
-			local w = INNER - 28
-			picker = CreateFrame("Frame", nil, r)
-			picker:SetSize(w, 102)
-			local regSeg = RowsMod.segmented(picker, {
-				{ value = "EU", label = W.L["EU"] },
-				{ value = "US", label = W.L["US"] },
-			}, selRegion, function(v) selRegion = v end, w, 28)
-			regSeg:SetPoint("TOPLEFT", picker, "TOPLEFT", 0, -2)
-			regSeg.buttonsByVal = { EU = regSeg.buttons[1], US = regSeg.buttons[2] }
-			st.controls.realmTypeRegion = regSeg
-			local cols, gap, btnH = 3, 6, 28
-			local btnW = math.floor((w - gap * (cols - 1)) / cols)
-			local typeBtns = {}
-			for i, t in ipairs(REALM_TYPES) do
-				local colIdx = (i - 1) % cols
-				local rowIdx = math.floor((i - 1) / cols)
-				local tb = T.Pill(picker, W.L[t.label], "dark", btnW, btnH)
-				tb:SetPoint("TOPLEFT", picker, "TOPLEFT", colIdx * (btnW + gap), -(36 + rowIdx * (btnH + gap)))
-				tb.fill:SetColor("raised")
-				tb:HookScript("OnLeave", function(self) self.fill:SetColor("raised") end)
-				safeScript(tb, "OnClick", function()
-					if type(W.SetRuleset) == "function" then call(W.SetRuleset, selRegion .. "-" .. t.id) end
-					setOpen(false)
-					syncRealmType()
-					if type(UI.UpdateSettings) == "function" then UI.UpdateSettings() end
-				end)
-				typeBtns[t.id] = tb
-			end
-			st.controls.realmTypeTypes = typeBtns
-			st.controls.realmTypePicker = picker
-		end
-		if picker then picker:SetShown(open) end
-		r.below = open and picker or nil
-		if r.group then r.group:Layout() end
-		if type(UI.LayoutSettings) == "function" then UI.LayoutSettings() end
-	end
-	r, y = row(parent, y, W.L["Realm type"], realmTypeDesc(),
-		W.L["The game no longer names your realm. Choose the realm type your character plays on, so Wuber shows drivers and Pioneer Drivers from your own world."],
-		nil, nil, { right = "button", value = W.L["Choose"], onClick = function() setOpen(not open) end })
-	st.realmTypeRow = r
-	st.controls.realmTypeBtn = r.button
-	syncRealmType()
-	return y
-end
-
 local function build(win)
 	st.controls = {}
 	st.fields, st.sliders = {}, {}
@@ -582,7 +489,7 @@ local function build(win)
 	end)
 	T.Tip(resetBtn, W.L["Reset"], W.L["Puts the window back at its usual place and size: the middle of the screen, or beside the chat box when the middle would cover it."])
 	st.controls.resetPos = resetBtn
-	y = RowsMod.themeRow(winSec, y) y = RowsMod.languageRow(winSec, y) y = realmTypeRow(winSec, y) winSec.baseH = y + 6 -- (2.5.0) the language row: none on an English client
+	y = RowsMod.themeRow(winSec, y) y = RowsMod.languageRow(winSec, y) y = PagesMod.realmTypeRow(winSec, y) winSec.baseH = y + 6 -- (2.5.0) the language row: none on an English client
 
 	-- This window: Advanced (Wide pages), then Check my game and its results card in a frame of their own,
 	-- so the check is the last row of the page in both modes, directly above the footer
@@ -736,8 +643,7 @@ function UI.UpdateSettings()
 	if c.scale and not c.scale.pending then
 		local v = scaleNow()
 		if math.abs((c.scale.value or 0) - v) > 0.001 then c.scale:Set(v) end
-	end if c.theme and type(c.theme.Paint) == "function" then c.theme.Paint() end
-	syncRealmType()
+	end if c.theme and type(c.theme.Paint) == "function" then c.theme.Paint() end if PagesMod.syncRealmType then PagesMod.syncRealmType() end
 	local n = hiddenCount()
 	if st.hiddenRow then
 		st.hiddenRow:SetActive(n > 0)

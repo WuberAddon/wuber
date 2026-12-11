@@ -95,6 +95,34 @@ test("realm type known: W.SetRuleset accepts only the 10 RULESETS values and upd
 	clean(w)
 end)
 
+test("realm type known: second character on same server id inherits player choice and RulesetChosen, and older char does not overwrite it", function()
+	local w = newWorld()
+	local c1 = w:addClient("Older Char", { spot = "Orgrimmar", class = "WARLOCK" })
+	setEmptyRealm(c1, "Player-9555-00000001")
+	settle(w)
+	c1.W.db.chars[c1.W.myKey].ruleset = "EU-PvE"
+	eq(c1.W.Ruleset(), "EU-PvE", "older char starts with remembered EU-PvE")
+
+	local saved = { Wuber = c1.W.db }
+	local c2 = w:addClient("Choice Char Two", { spot = "Orgrimmar", class = "MAGE", saved = saved })
+	setEmptyRealm(c2, "Player-9555-00000002")
+	settle(w)
+	eq(c2.W.SetRuleset("US-RP"), true, "second char sets US-RP")
+	eq(c2.W.RulesetChosen(), true, "second char has RulesetChosen true")
+
+	local c3 = w:addClient("Third Inherit", { spot = "Orgrimmar", class = "MAGE", saved = saved })
+	setEmptyRealm(c3, "Player-9555-00000003")
+	settle(w)
+	eq(c3.W.Ruleset(), "US-RP", "third char on same server id inherits US-RP")
+	eq(c3.W.RulesetChosen(), true, "third char inherits RulesetChosen true")
+
+	-- Older char does not overwrite serverRuleset[9555] with its old EU-PvE
+	eq(c1.W.Ruleset(), "US-RP", "older char gets player server choice US-RP")
+	eq(c1.W.db.serverRuleset[9555], "US-RP", "serverRuleset[9555] is not overwritten")
+	eq(c1.W.RulesetChosen(), true, "older char also sees RulesetChosen true")
+	clean(w)
+end)
+
 test("realm type known: founders' server list still answers EU-PvE when unknown", function()
 	local w = newWorld()
 	local c = w:addClient("Founder Srv", { spot = "Orgrimmar", class = "WARLOCK" })

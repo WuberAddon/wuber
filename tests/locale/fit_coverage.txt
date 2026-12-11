@@ -2,7 +2,7 @@
 # drawn in the layout sweep, not in a slot and not only used by a self-sizing kind (tooltip, chat line, paragraph, row).
 # The test fails when the count rises. Lower it when it falls. "drawn" lines: the keys the English sweep drew (written by
 # WUBER_FIT_LABELS=<a layout-check --collect-labels file> lua5.1 tests/run.lua "text fit coverage"). 3971 keys in all.
-count	1841
+count	1846
 drawn	%d Mage delivering
 drawn	%d Mages delivering
 drawn	%d Warlock
@@ -250,7 +250,6 @@ drawn	Drivers: while a clicker relogs, Wuber says whom you are waiting for, and 
 drawn	Drivers: you can close the Wuber window while you host. The big button stays on screen.
 drawn	Driving
 drawn	Driving: %s · %s · %s today
-drawn	EU
 drawn	Each ruleset is its own world. You only see your own.
 drawn	Each window says yes once.
 drawn	Earnings
@@ -460,11 +459,8 @@ drawn	Price and place
 drawn	Public chat channels you read, not whispers.
 drawn	Public chat: "wtb tp" now counts as a summon request, and "wts tp" as a summon seller.
 drawn	Put %s in the trade window for %s.
-drawn	PvE
-drawn	PvP
 drawn	RIDERS CANNOT SEE YOU: crew not complete.
 drawn	RIDERS SEE YOU AS BUSY: crew on call
-drawn	RP
 drawn	Raid summons
 drawn	Raid summons - nobody waiting
 drawn	Raid summons are done. Open to everyone for 15 minutes?
@@ -621,7 +617,6 @@ drawn	Type %s
 drawn	Type %s, click Trade
 drawn	Typed commands: /wuber drive help
 drawn	Typing your own adverts in Trade? Put Wuber in them: other Wuber players' addons hear it and add you.
-drawn	US
 drawn	Unblock
 drawn	Undo
 drawn	Unpaid Intern

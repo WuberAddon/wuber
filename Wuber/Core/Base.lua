@@ -242,11 +242,23 @@ function W.Ruleset()
 	end
 	if (r and r ~= "") or (n and n ~= "") or not chars then return nil end -- named: the name decides
 	local c = chars[me]
+	if id and type(db.serverRuleset) == "table" and type(db.serverRulesetChosen) == "table" and db.serverRulesetChosen[id] == true then
+		local sr = db.serverRuleset[id]
+		if type(sr) == "string" and RULESETS[sr] then
+			if type(c) ~= "table" then
+				c = {}
+				chars[me] = c
+			end
+			if c.ruleset ~= sr then c.ruleset = sr end
+			c.rulesetChosen = true
+			return sr
+		end
+	end
 	local m = type(c) == "table" and c.ruleset or nil
 	if type(m) == "string" and RULESETS[m] then
 		if id then
 			if type(db.serverRuleset) ~= "table" then db.serverRuleset = {} end
-			if db.serverRuleset[id] ~= m then db.serverRuleset[id] = m end
+			if db.serverRuleset[id] == nil then db.serverRuleset[id] = m end
 		end
 		return m
 	end
