@@ -76,3 +76,33 @@ test("o25 pill: a folded window leaves the pill in the bottom-right corner", fun
 	ok(pill:GetRight() > sc:GetRight() - 40, "the pill is in the bottom-right corner")
 	T.clean(w)
 end)
+
+test("o25 pill: caches Wuber only pill size and short-circuits WindowCoversPillHome edge checks", function()
+	local w, c, UI = setup({ 1920, 1080 })
+	if UI.Fold.IsUnfolded() then UI.Fold.Toggle() w:advance(2) end
+	ok(c.W.Map.ShowDriver("bob stone"), "the map opens on Bob")
+	w:advance(0.5)
+	local pill = c.W.Map.OnlyPill()
+	local sc = c.env.WorldMapFrame.ScrollContainer
+	ok(type(pill.w) == "number" and pill.w > 0, "pill.w cached")
+	eq(pill.h, 26, "pill.h cached at 26")
+	local win = c.env.WuberFrame
+	win:ClearAllPoints()
+	win:SetPoint("TOPLEFT", c.env.UIParent, "TOPLEFT", 10, -10)
+	local rightCalls, leftCalls, sizeCalls = 0, 0, 0
+	local origRight, origLeft, origW = win.GetRight, win.GetLeft, pill.GetWidth
+	win.GetRight = function(self) rightCalls = rightCalls + 1; return origRight(self) end
+	win.GetLeft = function(self) leftCalls = leftCalls + 1; return origLeft(self) end
+	pill.GetWidth = function(self) sizeCalls = sizeCalls + 1; return origW(self) end
+	w:advance(0.5)
+	ok(rightCalls >= 3, "WindowCoversPillHome ran on map ticks (" .. rightCalls .. ")")
+	ok(leftCalls < rightCalls, "GetLeft short-circuited when WuberFrame is left of pill home (" .. leftCalls .. " < " .. rightCalls .. ")")
+	eq(sizeCalls, 0, "pill:GetWidth not called when pill.w is cached")
+	ok(pill:GetRight() > sc:GetRight() - 40, "pill stays at bottom-right when uncovered")
+	win:ClearAllPoints()
+	win:SetPoint("BOTTOMRIGHT", sc, "BOTTOMRIGHT", -4, 4)
+	w:advance(0.3)
+	ok(pill:GetLeft() < sc:GetLeft() + 40, "pill moves to bottom-left when WuberFrame covers home")
+	win.GetRight, win.GetLeft, pill.GetWidth = origRight, origLeft, origW
+	T.clean(w)
+end)

@@ -3800,7 +3800,7 @@ L["%d Mage delivering"] = "%d mage livre"
 L["%d Mages delivering"] = "%d mages livrent"
 
 -- UI/Eats/Console.lua
-L["Sign up as a Mage courier"] = "S'inscrire comme livreur mage"
+-- L["Start delivering"] = "Start delivering"
 L["Delivering: on"] = "Livraison : oui"
 L["Delivering: off"] = "Livraison : non"
 L["Water ready"] = "Eau prête"
@@ -4185,6 +4185,29 @@ L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "Vous 
 -- L["This is a suggested split, not a promise of payment."] = "This is a suggested split, not a promise of payment."
 -- L["Shift closed: %s. Click for your summary."] = "Shift closed: %s. Click for your summary."
 
+
+-- [2.6.4 09a] translated in 08t
+-- L["Got an idea?"] = "Got an idea?"
+-- L["Tell us what would make Wuber better."] = "Tell us what would make Wuber better."
+-- L["Send feedback"] = "Send feedback"
+-- L["What would make Wuber better?"] = "What would make Wuber better?"
+-- L["The Wuber Helper sends it after you log out or /reload. Only your words and your Wuber version are sent."] = "The Wuber Helper sends it after you log out or /reload. Only your words and your Wuber version are sent."
+-- L["Sent next time the Wuber Helper runs."] = "Sent next time the Wuber Helper runs."
+-- L["Send an idea or feedback from inside the game. The Wuber Helper delivers it."] = "Send an idea or feedback from inside the game. The Wuber Helper delivers it."
+
+-- UI/Settings/Panel.lua (2.6.4 step 07, translated in 08t)
+-- L["Realm type"] = "Realm type"
+-- L["realm server region eu us pve pvp rp rppvp hardcore"] = "realm server region eu us pve pvp rp rppvp hardcore"
+-- L["Not known"] = "Not known"
+-- L["EU"] = "EU"
+-- L["US"] = "US"
+-- L["PvE"] = "PvE"
+-- L["PvP"] = "PvP"
+-- L["RP"] = "RP"
+-- L["RP-PvP"] = "RP-PvP"
+-- L["Hardcore"] = "Hardcore"
+-- L["%s · Set by you."] = "%s · Set by you."
+-- L["The game no longer names your realm. Choose the realm type your character plays on, so Wuber shows drivers and Pioneer Drivers from your own world."] = "The game no longer names your realm. Choose the realm type your character plays on, so Wuber shows drivers and Pioneer Drivers from your own world."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (pas encore assez de monde là-bas pour cliquer sur le portail)."

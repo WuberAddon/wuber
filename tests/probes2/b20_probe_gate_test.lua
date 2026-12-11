@@ -25,6 +25,7 @@ local function isSettingsControl(screen, id)
 	return id:match("@Rows%.lua$") ~= nil
 		or id:match("@Panel%.lua$") ~= nil
 		or id:match("@Find%.lua$") ~= nil
+		or id:match("@Pages%.lua$") ~= nil
 end
 
 -- Extract non-skipped setting keys from tests/buttons/google_b2_settings_probe_test.lua,
@@ -187,6 +188,7 @@ local function loadCoverage()
 		["Theme"] = { "theme" },
 		["Wide pages"] = { "foldWide", "foldReset" },
 		["Check my game"] = { "check" },
+		["Realm type"] = { "realmTypeBtn" },
 	}
 	for label, keys in pairs(LABEL_TO_KEYS) do
 		local allCovered = true
@@ -229,6 +231,14 @@ local function loadCoverage()
 		"(no label) Rows.lua <EditBox> @Rows.lua",
 		"Test <Button> @Rows.lua",
 		"Forget <Button> @Rows.lua",
+		"Choose <Button> @Rows.lua",
+		"Change <Button> @Rows.lua",
+		"Check <Button> @Rows.lua",
+		"EU <Button> @Pages.lua",
+		"US <Button> @Pages.lua",
+		"PvE <Button> @Pages.lua",
+		"PvP <Button> @Pages.lua",
+		"RP <Button> @Pages.lua",
 		"No note <Frame> @Rows.lua",
 		"Classic <Button> @Rows.lua",
 		"Daylight <Button> @Rows.lua",
