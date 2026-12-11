@@ -359,6 +359,20 @@ local function priority(chan, kind, urgent, route)
 	return 1
 end
 
+-- How many whisper-fallback messages (priority 2, chat type WHISPER, held ones included) wait now.
+local function fallbackWaiting()
+	local n = 0
+	for _, item in ipairs(queue) do
+		if item.prio == 2 and item.chan == "WHISPER" then n = n + 1 end
+	end
+	for _, h in pairs(ask.held) do
+		for _, it in ipairs(h.items) do
+			if priority("WHISPER", it.kind) == 2 then n = n + 1 end
+		end
+	end
+	return n
+end
+
 local function enqueue(chan, target, kind, text, coalesce, done, urgent, route)
 	local stale -- a waiting beacon that an urgent newer one replaces: it goes only once the new one is really queued
 	if coalesce then
@@ -772,5 +786,5 @@ local function money()
 end
 
 -- for the Net modules that load after this one (REFACTOR-MAP section 2)
-Mod.enqueue, Mod.hideInvitePopup, Mod.money, Mod.whisperKind = enqueue, hideInvitePopup, money, whisperKind
+Mod.enqueue, Mod.fallbackWaiting, Mod.hideInvitePopup, Mod.money, Mod.whisperKind = enqueue, fallbackWaiting, hideInvitePopup, money, whisperKind
 Mod.ASK, Mod.ask = ASK, ask -- (the tests read the whisper check's numbers and state)

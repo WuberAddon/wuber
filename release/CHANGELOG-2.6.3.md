@@ -14,6 +14,7 @@ This is everything since Wuber 2.6.2 (the v2.6.2 tag), newest first.
 - **Simple mode Warlocks:** Warlocks in Simple mode with no crew now land on the setup card every time they open Drive or tap Open.
 
 ## For riders
+- **Drivers show up sooner:** when a driver starts driving, riders who are looking for one now see them sooner, also on a busy evening.
 - **Summon by place and [Book] from chat:** pick a place and press **Summon me** so Wuber asks an open driver for you, and the next one if the first cannot take you (or tells you why if nobody can, pins your wish, and offers the alert bell). `[Wuber]` adverts in chat now end with a clickable `[Book]` link that opens that driver's page in Wuber.
 - **For you suggestions and Next stop:** Ride home suggests places you might want to go (your Hearthstone city while on cooldown, zones with your quests, ready hand-ins, and **Next stop**) with an `x` to hide a suggestion until the next server day and a **Suggestions** switch in Settings. **Next stop** works if you use Polestar, a route or guide addon, a waypoint arrow, or your own map pin, naming a city or town an open Wuber driver summons to (quiet for your current zone). Hovering your Hearthstone on cooldown names the driver for your home city.
 - **Flights and docks:** at a flight master, Wuber offers an open driver for a place you have not discovered yet and marks its flight-map tag "no flight". Standing at a boat dock or zeppelin tower, Wuber offers an open driver to the far side when one is available.

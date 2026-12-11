@@ -50,9 +50,16 @@
 --      ordinary whispered Q (fb.qAt, fb.qSent and the per-minute cap), so neither the check nor the ordinary round asks
 --      the same driver again inside today's gap (NETK.Q_GAP).
 --   4. A member leaves my ring and my list when she says X, when my whisper to her bounced, or when nothing first-hand came
---      from her for one whole check cycle plus a margin: the longer of K.SILENT_MIN and size x interval + K.SILENT_MARGIN.
+--      from her for K.SILENT_CYCLES (2) worst-case check cycles: the longer of K.SILENT_MIN and
+--      K.SILENT_CYCLES x size x interval x (1 + K.JITTER). One worst cycle is the longest a live member can wait for her
+--      next check (every interval is stretched by up to a fifth); the second is the margin for one check that was lost.
 --      Nobody else's word changes a row. A member who moves or changes version falls back to today's rules.
---   5. The names of a K: an open driver passes on her ring members at her place heard first-hand inside the window, freshest first; any
+--   5. Who today's push already tells: every rider in the asker list (fb.riders: a Q within NETK.RIDER_KEEP, not one who has
+--      booked) gets my D of a change and my X of a close from today's own push, at the outbox's pace. A ring member who is
+--      such an asker is not told twice: the ring leaves her to the push, and remembers that she is waiting for it (the push
+--      writes fb.replyAt when it has told her). If she leaves the asker list without having been told (the push is paced
+--      by the same 30-a-minute budget, so a driver with many askers can need minutes), the ring tells her then, once.
+--   6. The names of a K: an open driver passes on her ring members at her place heard first-hand inside the window, freshest first; any
 --      other client passes the drivers it heard first-hand in the last K.NAMES_FRESH seconds. Never hearsay, never the
 --      "seen in the last 24 hours" tail.
 -- A line that is not here on purpose: nothing is printed, shown or saved.
@@ -68,8 +75,8 @@ local K = {
 	CHECK_FAST = 10,     -- ... in a ring of more than FAST_ABOVE members
 	FAST_ABOVE = 30,
 	JITTER = 0.2,        -- each interval is stretched or shrunk by up to this fraction
-	SILENT_MIN = 150,    -- a member silent for the longer of this and (size x interval + SILENT_MARGIN) is gone
-	SILENT_MARGIN = 60,
+	SILENT_MIN = 150,    -- a member silent for the longer of this and SILENT_CYCLES worst-case check cycles is gone
+	SILENT_CYCLES = 2,   -- one cycle is the longest wait for her next check (size x interval x (1 + JITTER)), one for a lost check
 	NAMES_FRESH = 150,   -- a rider's K names only drivers heard first-hand this recently
 }
 Mod.K = K
@@ -85,10 +92,13 @@ local function base() return W.Mod("Net.Base") end
 local S = {
 	online = false,         -- I have a beacon (I am an open driver)
 	roundAt = -1000,        -- when my last round of D went out
-	sent = {},              -- key -> { sig, addr }: the target got my D of this signature
+	sent = {},              -- key -> { sig, addr, cover, since }: the target got my D of this signature (cover: today's push owes it)
 	ring = nil,             -- the ring as of the last tick: { members, set, targets, place, size, window, interval, rows }
 	ringAt = nil,
 	checkAt = nil,          -- when the next check is due
+	told = {},              -- key -> the last time today's push or answer told her (fb.replyAt is forgotten after a minute; this is not)
+	sig = nil, sigAt = nil, -- my beacon's signature and when I first saw it (the change today's push tells the askers of)
+	closing = {},           -- key -> { addr, since }: an asker whom today's push of my X has to tell (the ring tells her if it cannot)
 	lastAt = {},            -- key -> her last first-hand word, as of the last tick (for telling silence from an X)
 	bounced = {},           -- key -> true: she bounced and has not been counted gone yet
 	errors = 0, lastError = nil,
@@ -178,7 +188,7 @@ local function compute(b)
 		local size = #members
 		local iv = interval(size)
 		ring = { members = members, set = set, targets = targets, place = place, size = size, interval = iv,
-			window = math.max(K.SILENT_MIN, size * iv + K.SILENT_MARGIN), rows = all }
+			window = math.max(K.SILENT_MIN, math.ceil(K.SILENT_CYCLES * size * iv * (1 + K.JITTER))), rows = all }
 	end
 	-- members that went: a bounce is counted at the hook; the rest left by her X or by silence
 	for key, at in pairs(S.lastAt) do
@@ -194,6 +204,9 @@ local function compute(b)
 	for key, d in pairs(ring.set) do S.lastAt[key] = d.heard or 0 end
 	for key in pairs(S.sent) do
 		if not ring.rows[key] then S.sent[key] = nil end
+	end
+	for key in pairs(S.told) do
+		if not ring.rows[key] then S.told[key] = nil end
 	end
 	S.ring = ring
 	return ring
@@ -295,28 +308,79 @@ end
 -- I closed: my X to everybody who holds my D.
 local function closeAll()
 	S.online = false
-	local covered = askers(base().now()) -- (a recent asker gets my X from today's push of the close)
+	local now = base().now()
+	local covered = askers(now) -- (a recent asker gets my X from today's push of the close)
+	S.closing = {}
 	for key, s in pairs(S.sent) do
-		if not covered[key] and send("close", key, s.addr, "X", xArgs()) then S.stats.pushes = S.stats.pushes + 1 end
+		if covered[key] then
+			S.closing[key] = { addr = s.addr, since = now } -- waits for today's push; pendingClose looks again
+		elseif send("close", key, s.addr, "X", xArgs()) then
+			S.stats.pushes = S.stats.pushes + 1
+		end
 	end
-	S.sent, S.checkAt = {}, nil
+	S.sent, S.told, S.checkAt, S.sig, S.sigAt = {}, {}, nil, nil, nil
 	compute(nil)
+end
+
+-- While closed: an asker whom today's push of my X was to tell and did not reach before she left the asker list gets my X
+-- from me (today's push drains at the outbox's pace, so a driver with many askers can need minutes). One who was told
+-- (the push wrote fb.replyAt) or who has booked meanwhile is left alone.
+local function pendingClose(t)
+	if not next(S.closing) then return end
+	local fb = base().fb
+	local set = askers(t)
+	for key, c in pairs(S.closing) do
+		local told = fb.replyAt[key]
+		if told and told >= c.since then
+			S.closing[key] = nil
+		elseif not set[key] then
+			S.closing[key] = nil
+			if not (W.RiderBooked and W.RiderBooked(key)) and send("close", key, c.addr, "X", xArgs()) then
+				S.stats.pushes = S.stats.pushes + 1
+			end
+		end
+	end
+end
+
+-- Targets that today's push of my change was to tell (they are askers): once it has (fb.replyAt) they are done; if she left
+-- the asker list without being told, she is told by the round below like any target.
+local function verifyCovered(t, ring)
+	local fb = base().fb
+	for _, d in ipairs(ring.targets) do -- (fb.replyAt is forgotten after a minute: what it says is kept here)
+		local at = fb.replyAt[d.key]
+		if at and at > (S.told[d.key] or 0) then S.told[d.key] = at end
+	end
+	local set
+	for key, s in pairs(S.sent) do
+		if s.cover then
+			local told = S.told[key]
+			if told and told >= s.since then
+				s.cover = nil
+			else
+				set = set or askers(t)
+				if not set[key] then S.sent[key] = nil end
+			end
+		end
+	end
 end
 
 local function step(b, signature, beaconArgs)
 	local t = base().now()
 	if not b then
-		if S.online then closeAll() elseif S.ring ~= EMPTY then compute(nil) end
+		if S.online then closeAll() else pendingClose(t) end
+		if not S.online and S.ring ~= EMPTY then compute(nil) end
 		return
 	end
 	if not S.online then
-		S.online, S.sent = true, {}
+		S.online, S.sent, S.closing, S.told = true, {}, {}, {}
 		local rb = W.Mod("Net.RingBudget")
 		if rb and type(rb.opened) == "function" then rb.opened() end
 	end
 	local ring = compute(b)
 	-- tell the targets who do not yet hold my D of this signature: all of them after a change, the new ones at any time
 	local sig = signature(b)
+	if sig ~= S.sig then S.sig, S.sigAt = sig, t end
+	verifyCovered(t, ring)
 	if t - S.roundAt >= base().NETK.BEACON_GAP then
 		local sent = false
 		local B, covered = base(), nil
@@ -327,7 +391,7 @@ local function step(b, signature, beaconArgs)
 				covered = covered or askers(t)
 				if covered[d.key] then
 					-- she asked me lately: today's push of a change tells her (and her question was answered with my D)
-					S.sent[d.key] = { sig = sig, addr = d.addr }
+					S.sent[d.key] = { sig = sig, addr = d.addr, cover = true, since = S.sigAt }
 				elseif send("push", d.key, d.addr, "D", dArgs(d.key, beaconArgs)) then
 					S.sent[d.key] = { sig = sig, addr = d.addr }
 					S.stats.pushes = S.stats.pushes + 1
