@@ -29,6 +29,7 @@ WuberLabBarSteps = {
 		{ k = "h", t = "Driver medals" },
 		-- [06a]
 		-- [06b]
+		{ k = "s", n = 62, t = "On a driver with paid rides: the console says how many riders you have brought, and how many tonight." },
 		-- [06c]
 		{ k = "s", n = 63, t = "Needs a second account as a rider: take one paid ride and whisper thanks from the rider. Earnings shows the thank-you." },
 		{ k = "h", t = "Your realm type" },

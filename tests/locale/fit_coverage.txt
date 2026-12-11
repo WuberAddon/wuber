@@ -504,6 +504,8 @@ drawn	Reset to default
 drawn	Resume
 drawn	Ride again · %s · %s
 drawn	Ride ended
+drawn	Riders you've helped: %d
+drawn	Riders you've helped: %d (+%d tonight)
 drawn	Rides
 drawn	Riding
 drawn	Rose

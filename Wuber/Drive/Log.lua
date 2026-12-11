@@ -3,7 +3,7 @@
 -- API: W.Drive, DR.Log, DR.LogRide, DR.LogTeamRide, DR.LogRaid, DR.RaidCount, DR.LogAsk, DR.LogNet,
 --   DR.LogRivals, DR.Rivals, DR.LogTick, DR.ResetStats, DR.RestoreStats, DR.Stats, DR.LogSince, DR.LogTotals, DR.Hours,
 --   DR.BestHours, DR.TryHours, DR.BusySoon, DR.ServerDay, DR.Streak, DR.TonightRides, DR.IsBestNight, DR.EarningsRecords,
---   DR.WDAYS, DR.Heatmap, DR.RideCount, DR.ShiftCheck, DR.ShiftSummary,
+--   DR.WDAYS, DR.Heatmap, DR.RideCount, DR.RidersHelped, DR.ShiftCheck, DR.ShiftSummary,
 --   DR.LogReport, DR.LogPrune, DR.SummonAvg (FEAT-01: the usual summon time of the last 20 whole rides; 2.6.0: the
 --   median, so one slow ride does not move it),
 --   DR.CountAuto, DR.CountWrong, DR.AutoRecord, DR.AutoRecordText,
@@ -1053,6 +1053,37 @@ function DR.TonightRides(atSec)
 	return n
 end
 
+-- (2.6.4, 06b) All-time and current-shift paid rides from this account's own log (account-wide, like trips).
+local helpedCache
+function DR.RidersHelped()
+	local l = log()
+	if not l then return 0, 0 end
+	local sh = l.shift
+	local openShift = type(sh) == "table" and tonumber(sh.start) and not sh.stop
+	local shiftStart = openShift and tonumber(sh.start) or nil
+	local nr = #l.rides
+	local lr = l.rides[nr]
+	local c = helpedCache
+	if c and c.l == l and c.nr == nr and c.lr == lr and c.shiftStart == shiftStart then
+		return c.total, c.tonight
+	end
+	local total, tonight = 0, 0
+	for i = 1, nr do
+		local line = l.rides[i]
+		local at, copper = tostring(line):match("^(%d+),(%d+),")
+		copper = tonumber(copper) or 0
+		if copper > 0 then
+			total = total + 1
+			if shiftStart then
+				at = tonumber(at)
+				if at and at >= shiftStart then tonight = tonight + 1 end
+			end
+		end
+	end
+	helpedCache = { l = l, nr = nr, lr = lr, shiftStart = shiftStart, total = total, tonight = tonight }
+	return total, tonight
+end
+
 -- (2.6.3, 263-D12) True when tonight's paid total strictly beats every earlier server day
 -- in the log (requires at least one earlier paid day in the log).
 function DR.IsBestNight(sum)
@@ -1198,6 +1229,7 @@ W.Listen("DRIVE_LOG", function()
 	rideIndex = nil
 	streakCache = nil
 	tonightCache = nil
+	helpedCache = nil
 end)
 
 local function indexRides()

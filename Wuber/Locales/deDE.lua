@@ -4216,6 +4216,9 @@ L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "Kenns
 -- L["%s needs a clicker."] = "%s needs a clicker."
 -- L["Click to help"] = "Click to help"
 
+-- (2.6.4 06b: riders helped, English TODO; translated in 08t)
+-- L["Riders you've helped: %d"] = "Riders you've helped: %d"
+-- L["Riders you've helped: %d (+%d tonight)"] = "Riders you've helped: %d (+%d tonight)"
 -- 2.6.4 04c (translated in 08t)
 -- L["Pioneer Driver No. %d"] = "Pioneer Driver No. %d"
 -- L["Pioneer Driver No. %d: one of Wuber's first drivers"] = "Pioneer Driver No. %d: one of Wuber's first drivers"
