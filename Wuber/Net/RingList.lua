@@ -52,6 +52,7 @@ local K = {
 	MAX_ROWS = 6,         -- rows in one M
 	MAX_BYTES = 250,      -- bytes of one M
 	PLACE_MAX = 32,       -- bytes of a place
+	PLACES_BYTES = 60,    -- bytes of f3 (the places of one message, joined by ";" (W.Encode strips "|" from a field, so the wire cannot carry it); the encoder keeps 60 bytes of a field)
 	AGE_MAX = 999,        -- age in seconds on the wire
 	CODES_SEND = 30,      -- codes put in a field (W.Encode keeps 60 bytes of a text field)
 	CODES_RECV = 40,      -- codes read from a field
@@ -154,7 +155,7 @@ end
 
 local function cleanPlace(text)
 	if type(text) ~= "string" then return "" end
-	return W.CleanDest(text)
+	return (W.CleanDest(text):gsub("[|;]", ""))
 end
 
 -- One row as the text of a field, or nil, why when it cannot go (a bad name, a state not known, a price out of range).
@@ -178,17 +179,28 @@ function Mod.encodeRow(row)
 	return name .. ":" .. letter .. ":" .. string.format("%d", price) .. ":" .. string.format("%d", age) .. ":" .. mark
 end
 
--- One row field read: { name, key, state (a letter), price, age, mark (1 or 0) }, or nil, why. Nothing is trusted: the
--- name must pass the rule for a name to whisper, the price must be in range, the age is capped.
+-- One row field read: { name, key, state (a letter), price, age, mark (1 or 0), index (the place index, or nil) }, or nil,
+-- why. Nothing is trusted: the name must pass the rule for a name to whisper, the price must be in range, the age is capped,
+-- the index is a whole number from 1 to 99.
 function Mod.decodeRow(text)
 	if type(text) ~= "string" or #text > 100 then return nil, "row" end
-	local n, s, p, a, m = text:match("^([^:]*):([^:]*):([^:]*):([^:]*):([^:]*)$")
+	local n, s, p, a, m, ix = text:match("^([^:]*):([^:]*):([^:]*):([^:]*):([^:]*):([^:]*)$")
+	if not n then
+		n, s, p, a, m = text:match("^([^:]*):([^:]*):([^:]*):([^:]*):([^:]*)$")
+		ix = nil
+	end
 	if not n then return nil, "row" end
 	local name = goodName(n)
 	if not name then return nil, "name" end
 	if not (s == "o" or s == "b" or s == "p" or s == "g") then return nil, "state" end
 	if not (p:match("^%d+$") and #p <= 9 and a:match("^%d+$") and #a <= 9) then return nil, "number" end
 	if not (m == "0" or m == "1") then return nil, "mark" end
+	local index
+	if ix then
+		if not (ix:match("^%d+$") and #ix <= 2) then return nil, "index" end
+		index = tonumber(ix)
+		if index < 1 then return nil, "index" end
+	end
 	local price = tonumber(p)
 	if s == "g" then
 		if price ~= 0 then return nil, "price" end
@@ -197,7 +209,7 @@ function Mod.decodeRow(text)
 	end
 	local key = W.Key(name)
 	if not key then return nil, "name" end
-	return { name = name, key = key, state = s, price = price, age = math.min(tonumber(a), K.AGE_MAX), mark = tonumber(m) }
+	return { name = name, key = key, state = s, price = price, age = math.min(tonumber(a), K.AGE_MAX), mark = tonumber(m), index = index }
 end
 
 local function hearsFlag()
@@ -206,45 +218,98 @@ local function hearsFlag()
 	return ok and v == "1" and "1" or "0"
 end
 
--- The fields of one M for W.SendTo(name, "M", unpack(fields)): what is "f", "c", "s" or "d", place the place of the rows,
--- rows a list of { name, state, price, age, mark } in the order wanted, unknownCodes (only for "s") the asker's codes
--- that match none of my rows. Rows are added while they fit in K.MAX_BYTES and K.MAX_ROWS; a row that cannot be encoded is
--- skipped. Returns the fields, how many rows went in, and how many entries of rows were used up (taken or skipped), so
--- the caller can go on from there. nil when what is not one of the four.
-function Mod.buildM(what, place, rows, unknownCodes)
+-- The fields of one M for W.SendTo(name, "M", unpack(fields)): what is "f", "c", "s" or "d"; rows a list of
+-- { name, place, state, price, age, mark } in the order wanted (each row carries the place it is at: the driver's own
+-- destination); unknownCodes (only for "s") the asker's codes that match none of my rows; place only the place f3 names when no row
+-- is in the message. Several places travel in one message: f3 is their list joined by ";" (at most K.PLACES_BYTES bytes, each
+-- place at most 32; the first spelling met is the one written, places compare by W.NormPlace), and a row ends with ":i", the
+-- index of its place, unless that is the first. Rows are added while the message fits in K.MAX_BYTES, K.MAX_ROWS and f3 fits;
+-- the first row that does not fit ends the message (it waits for the next). A row that cannot be encoded is skipped.
+-- Returns the fields, how many rows went in, and how many entries of rows were used up (taken or skipped), so the caller
+-- can go on from there. nil when what is not one of the four.
+-- The old call shape buildM(what, place, rows, unknownCodes) still works: every row gets that place.
+function Mod.buildM(what, a, b, c)
 	if not (what == "f" or what == "c" or what == "s" or what == "d") then return nil end
-	local fields = { hearsFlag(), what, cleanPlace(place), what == "s" and codesText(unknownCodes) or "" }
-	local len = #("M~" .. tostring(W.PROTO))
-	for _, f in ipairs(fields) do len = len + 1 + #f end
-	local took, used = 0, 0
+	local rows, unknown, place
+	if type(a) == "table" then
+		rows, unknown, place = a, b, c
+	else
+		place, unknown, rows = a, c, {}
+		for i, r in ipairs(b or {}) do
+			local copy = {}
+			for k, v in pairs(r) do copy[k] = v end
+			copy.place = a
+			rows[i] = copy
+		end
+	end
+	local hears, f4 = hearsFlag(), what == "s" and codesText(unknown) or ""
+	local base = #("M~" .. tostring(W.PROTO)) + 1 + #hears + 1 + #what + 1 + #f4
+	local list, index, f3len, rowsLen = {}, {}, 0, 0
+	local encoded, took, used = {}, 0, 0
 	for _, row in ipairs(rows or {}) do
 		if took >= K.MAX_ROWS then break end
 		local enc = Mod.encodeRow(row)
 		if enc then
-			if len + 1 + #enc > K.MAX_BYTES then break end
-			fields[#fields + 1] = enc
-			len = len + 1 + #enc
+			local p = cleanPlace(type(row) == "table" and row.place or "")
+			local np = W.NormPlace(p)
+			local at = index[np]
+			local newF3 = f3len
+			if not at then newF3 = f3len + (#list > 0 and 1 or 0) + #p end
+			if newF3 > K.PLACES_BYTES then break end
+			local suffix = ((at or #list + 1) > 1) and (":" .. (at or #list + 1)) or ""
+			if base + 1 + newF3 + rowsLen + 1 + #enc + #suffix > K.MAX_BYTES then break end
+			if not at then
+				list[#list + 1] = p
+				index[np] = #list
+				f3len = newF3
+			end
+			encoded[#encoded + 1] = enc .. suffix
+			rowsLen = rowsLen + 1 + #enc + #suffix
 			took = took + 1
 		end
 		used = used + 1
 	end
+	if #list == 0 then list[1] = cleanPlace(place) end
+	local fields = { hears, what, table.concat(list, ";"), f4 }
+	for _, e in ipairs(encoded) do fields[#fields + 1] = e end
 	return fields, took, used
 end
 
--- An M read (the fields W.Decode gave): { hears (bool), what, place, unknown = { codes }, rows = { rows }, bad = n (rows
--- dropped) }, or nil, why for an unknown what or more than K.MAX_ROWS rows (the whole message is dropped).
+-- The places of an f3, cleaned (";" on the wire; a hand-built message may use "|" too); an empty field is one empty place.
+local function splitPlaces(text)
+	local out, from = {}, 1
+	while true do
+		local s = text:find("[;|]", from)
+		if not s then
+			out[#out + 1] = cleanPlace(text:sub(from))
+			return out
+		end
+		out[#out + 1] = cleanPlace(text:sub(from, s - 1))
+		from = s + 1
+	end
+end
+
+-- An M read (the fields W.Decode gave): { hears (bool), what, place (the first place), places = { every place of f3 },
+-- unknown = { codes }, rows = { rows, each with its place }, bad = n (rows dropped) }, or nil, why for an unknown what, a
+-- places field over K.PLACES_BYTES, or more than K.MAX_ROWS rows (the whole message is dropped). A row whose index points at
+-- no place is bad.
 function Mod.parseM(fields)
 	if type(fields) ~= "table" then return nil, "fields" end
 	local what = type(fields[2]) == "string" and W.Clean(fields[2], 4) or ""
 	if not (what == "f" or what == "c" or what == "s" or what == "d") then return nil, "what" end
 	if #fields - 4 > K.MAX_ROWS then return nil, "rows" end
-	local m = { hears = fields[1] == "1", what = what, place = cleanPlace(fields[3]), rows = {}, bad = 0,
+	local raw = type(fields[3]) == "string" and fields[3] or ""
+	if #raw > K.PLACES_BYTES then return nil, "places" end
+	local places = splitPlaces(raw)
+	local m = { hears = fields[1] == "1", what = what, place = places[1], places = places, rows = {}, bad = 0,
 		unknown = what == "s" and parseCodes(fields[4]) or {} }
 	local seen = {}
 	for i = 5, #fields do
 		local row = Mod.decodeRow(fields[i])
-		if row and not seen[row.key] then
+		local p = row and places[row.index or 1]
+		if row and p and not seen[row.key] then
 			seen[row.key] = true
+			row.place = p
 			m.rows[#m.rows + 1] = row
 		else
 			m.bad = m.bad + 1
@@ -338,6 +403,12 @@ end
 -- Rows I can give
 ---------------------------------------------------------------------------
 
+-- Two places are the same place when W.NormPlace says so (the one rule of this module); an empty place is no place.
+local function same(a, b)
+	local na = W.NormPlace(a)
+	return na ~= "" and na == W.NormPlace(b)
+end
+
 local function sortRows(rows)
 	table.sort(rows, function(a, b)
 		if a.mark ~= b.mark then return a.mark > b.mark end
@@ -359,11 +430,17 @@ end
 local function ringRows(p, except)
 	local t, out = now(), {}
 	for _, m in ipairs(rings().members()) do
-		if m.key ~= except and not hidden(m.key) and (p == "" or W.SamePlace(m.place, p)) then
+		if m.key ~= except and not hidden(m.key) and (p == "" or same(m.place, p)) then
 			out[#out + 1] = { name = m.name, key = m.key, state = m.state, price = m.price, place = m.place, age = ageOf(t, m.at), mark = 1 }
 		end
 	end
 	return out
+end
+
+-- A provisional row that is still worth giving: not bounced since (my own whisper to her failed), not first-hand now.
+local function liveProv(key, r)
+	local off = B().fb.offlineUntil[key]
+	return not W.drivers[key] and not (off and now() < off)
 end
 
 -- Every row I hold for place p ("" = all): first-hand ones (mark 1: a driver's own D), and with withProv the provisional
@@ -371,18 +448,33 @@ end
 local function heldRows(p, except, withProv)
 	local t, me, out = now(), myKey(), {}
 	for key, d in pairs(W.drivers) do
-		if key ~= me and key ~= except and d.heard and not hidden(key) and (p == "" or W.SamePlace(d.dest, p)) then
+		if key ~= me and key ~= except and d.heard and not hidden(key) and (p == "" or same(d.dest, p)) then
 			out[#out + 1] = { name = d.name, key = key, state = d.state, price = d.price, place = d.dest, age = ageOf(t, d.heard), mark = 1 }
 		end
 	end
 	if withProv then
 		for key, r in pairs(S.prov) do
-			if key ~= except and not W.drivers[key] and (p == "" or (r.place ~= "" and W.SamePlace(r.place, p))) then
+			if key ~= except and liveProv(key, r) and (p == "" or (r.place ~= "" and same(r.place, p))) then
 				out[#out + 1] = { name = r.name, key = key, state = r.state, price = r.price, place = r.place, age = ageOf(t, t - (r.age + (t - r.at))), mark = 0 }
 			end
 		end
 	end
 	return sortRows(out)
+end
+
+-- The row of a driver as I hold it now (nil when I hold none): first-hand from her own D, else (unless firstHandOnly) the
+-- provisional row.
+local function currentRow(key, firstHandOnly)
+	local t = now()
+	local d = W.drivers[key]
+	if d and d.heard and not hidden(key) then
+		return { name = d.name, key = key, state = d.state, price = d.price, place = d.dest, age = ageOf(t, d.heard), mark = 1 }
+	end
+	local r = S.prov[key]
+	if not firstHandOnly and r and liveProv(key, r) then
+		return { name = r.name, key = key, state = r.state, price = r.price, place = r.place, age = ageOf(t, t - (r.age + (t - r.at))), mark = 0 }
+	end
+	return nil
 end
 
 local function lacking(rows, codes)
@@ -393,76 +485,58 @@ local function lacking(rows, codes)
 	return out
 end
 
-local function cap(rows, n)
-	local out = {}
-	for i = 1, math.min(n, #rows) do out[i] = rows[i] end
-	return out
+-- What I owe a subscriber is KEYS: { n (the order noted), name, place, gone }. The row itself is built from what I hold when
+-- its message is built, so an old price never follows a new one. An entry already owed stays unless it is newer news.
+local function oweKey(sub, key, name, place, gone)
+	S.n = S.n + 1
+	sub.owed[key] = { n = S.n, name = name, place = place or "", gone = gone and true or false, at = now() }
 end
 
--- The rows grouped by place (f3 of a message is the place of every row in it): the place with the most rows first, the
--- rows of a place keep their order, ties go to the place met first.
-local function orderRows(rows)
-	local groups, by = {}, {}
-	for _, r in ipairs(rows) do
-		local p = cleanPlace(r.place)
-		local g = by[p]
-		if not g then
-			g = { rows = {}, first = #groups + 1 }
-			by[p] = g
-			groups[#groups + 1] = g
-		end
-		g.rows[#g.rows + 1] = r
-	end
-	table.sort(groups, function(a, b)
-		if #a.rows ~= #b.rows then return #a.rows > #b.rows end
-		return a.first < b.first
-	end)
-	local out = {}
-	for _, g in ipairs(groups) do
-		for _, r in ipairs(g.rows) do out[#out + 1] = r end
-	end
-	return out
-end
-
--- Rows owed to a subscriber (they follow as c messages in her fair turns, like changes). A newer row already owed stays.
 local function oweRows(sub, rows)
-	local t = now()
 	for _, r in ipairs(rows) do
-		if r.key ~= sub.key and not sub.owed[r.key] then
-			S.n = S.n + 1
-			sub.owed[r.key] = { name = r.name, key = r.key, state = r.state, price = r.price, place = r.place or "", mark = r.mark,
-				at = t - (r.age or 0), n = S.n }
-		end
+		if r.key ~= sub.key and not sub.owed[r.key] then oweKey(sub, r.key, r.name, r.place, false) end
 	end
 end
 
--- Stages the rows (grouped by place, see orderRows) as M of kind what: each message holds the rows of ONE place, f3 being
--- that place, up to msgs messages. place is f3 when there is no row (a second opinion that only has unknown codes). The
--- rows left after the last message go to overflow(rows) when it is given.
-local function offerRows(class, key, addr, what, place, rows, msgs, unknown, overflow)
-	local queue = {}
+-- Whether she holds this row already: what I sent her of this driver, else what her last codes say.
+local function hasRow(sub, row)
+	local code, sent = rowCode(row), sub.sentCode[row.key]
+	if sent then return sent == code end
+	return sub.codes ~= nil and sub.codes[code] == true
+end
+
+-- Stages the rows as M of kind what, up to msgs messages of up to 6 rows of any places (f3 lists the places). The rows are
+-- looked up again when each message is built: a driver gone since is left out. opts: unknown (codes, only for "s"), place
+-- (f3 when no row is in the message), firstHand (only rows I heard myself), sub (her sent codes are noted), overflow(rows)
+-- (what is left after the last message).
+local function offerRows(class, key, addr, what, rows, msgs, opts)
+	opts = opts or {}
+	local queue, unknown = {}, opts.unknown
 	for i, r in ipairs(rows) do queue[i] = r end
 	local fn
 	fn = function()
 		if not Mod.on() or not openDriver() then return nil end
 		while true do
-			if #queue == 0 and not (unknown and #unknown > 0) then return nil end
-			local pl = queue[1] and cleanPlace(queue[1].place) or cleanPlace(place)
-			local chunk = {}
+			local fresh = {}
 			for _, r in ipairs(queue) do
-				if cleanPlace(r.place) ~= pl then break end
-				chunk[#chunk + 1] = r
+				local cur = currentRow(r.key, opts.firstHand)
+				if cur then fresh[#fresh + 1] = cur end
 			end
-			local fields, took, used = Mod.buildM(what, pl, chunk, unknown)
+			queue = fresh
+			if #queue == 0 and not (unknown and #unknown > 0) then return nil end
+			local fields, took, used = Mod.buildM(what, queue, unknown, opts.place)
 			if not fields then return nil end
-			for _ = 1, used do table.remove(queue, 1) end
+			for i = 1, used do
+				local r = table.remove(queue, 1)
+				if opts.sub and i <= used then opts.sub.sentCode[r.key] = rowCode(r) end
+			end
 			if took > 0 or (unknown and #unknown > 0) then
 				S.stats[what] = S.stats[what] + 1
 				S.stats.rows = S.stats.rows + took
 				msgs, unknown = msgs - 1, nil
 				if #queue > 0 then
 					if msgs > 0 then stage(class, key, ":m", addr, "M", fn)
-					elseif overflow then overflow(queue) end
+					elseif opts.overflow then opts.overflow(queue) end
 				end
 				return fields
 			end
@@ -504,7 +578,7 @@ local function filterFor(p)
 	if p == "" then return "" end
 	local rp = rings().place()
 	if rp == nil then return p end
-	if W.SamePlace(rp, p) then return "" end
+	if same(rp, p) then return "" end
 	return nil
 end
 
@@ -531,7 +605,7 @@ local function lighthouse(addr, name, key, q, t)
 	local gapAt = S.gap[key]
 	if gapAt and t - gapAt < K.LIST_GAP then
 		-- asked again too soon: the question only refreshes her subscription and her codes
-		if sub and filter == sub.place then sub.at, sub.codes, sub.pending = t, q.codes, false end
+		if sub and filter == sub.place then sub.at, sub.codes, sub.sentCode, sub.pending = t, q.codes, {}, false end
 		return
 	end
 	S.gap[key] = t
@@ -547,26 +621,26 @@ local function lighthouse(addr, name, key, q, t)
 	end
 	local first = sub == nil
 	if first then
-		sub = { key = key, owed = {} }
+		sub = { key = key, owed = {}, sentCode = {} }
 		S.subs[key] = sub
 		S.nSubs = S.nSubs + 1
 		S.last = S.last or snapshot()
 	end
 	if sub.place ~= filter then sub.owed = {} end
-	for k, r in pairs(sub.owed) do
-		if r.state ~= "g" then sub.owed[k] = nil end -- what she lacks goes in this answer
+	for k, e in pairs(sub.owed) do
+		if not e.gone then sub.owed[k] = nil end -- what she lacks goes in this answer
 	end
-	sub.name, sub.addr, sub.place, sub.codes, sub.at, sub.pending = name, addr, filter, q.codes, t, false
-	local rows = sortRows(ringRows(filter, key))
+	sub.name, sub.addr, sub.place, sub.codes, sub.sentCode, sub.at, sub.pending = name, addr, filter, q.codes, {}, t, false
+	local rows = ringRows(filter, key)
 	for _, r in ipairs(heldRows(filter, key, true)) do
 		if r.mark == 0 then rows[#rows + 1] = r end
 	end
-	rows = orderRows(lacking(rows, q.codes))
+	rows = sortRows(lacking(rows, q.codes))
 	if #rows > 0 then
-		-- two messages now (one place each); every other row she lacks is owed to her and follows in her turns
-		offerRows("answer", key, addr, first and "f" or "c", "", rows, K.FIRST_MESSAGES, nil, function(left)
+		-- two messages now, whatever the places; every other row she lacks is owed to her and follows in her turns
+		offerRows("answer", key, addr, first and "f" or "c", rows, K.FIRST_MESSAGES, { sub = sub, overflow = function(left)
 			if S.subs[key] == sub then oweRows(sub, left) end
-		end)
+		end })
 	end
 end
 
@@ -582,9 +656,9 @@ local function secondOpinion(addr, key, q, t)
 	for _, c in ipairs(q.list) do
 		if not have[c] then unknown[#unknown + 1] = c end
 	end
-	local rows = orderRows(lacking(mine, q.codes))
+	local rows = lacking(mine, q.codes)
 	if #rows > 0 or #unknown > 0 then
-		offerRows("answer", key, addr, "s", q.place, rows, q.place == "" and 2 or 1, unknown)
+		offerRows("answer", key, addr, "s", rows, q.place == "" and 2 or 1, { unknown = unknown, place = q.place })
 	end
 end
 
@@ -594,8 +668,8 @@ local function driverCheck(addr, key, q)
 	for _, r in ipairs(heldRows(q.place, key, false)) do
 		if r.mark == 1 then rows[#rows + 1] = r end
 	end
-	rows = orderRows(lacking(rows, q.codes))
-	if #rows > 0 then offerRows("answer", key, addr, "d", q.place, rows, 1) end
+	rows = lacking(rows, q.codes)
+	if #rows > 0 then offerRows("answer", key, addr, "d", rows, 1, { place = q.place, firstHand = true }) end
 end
 
 -- Hook (Net.Inbox, a whispered Q after today's handling): a Q with field 5 asks for a list, a second opinion or a check.
@@ -613,17 +687,13 @@ function Mod.asked(addr, name, key, fields)
 end
 
 -- A row of my ring changed first-hand: each subscriber of its place is owed it (the latest state per driver wins).
-local function owe(row, place)
+local function owe(key, name, place, gone)
 	for _, sub in pairs(S.subs) do
-		if sub.key ~= row.key and (sub.place == "" or W.SamePlace(place, sub.place)) then
-			S.n = S.n + 1
-			row.n = S.n
-			sub.owed[row.key] = row
-		end
+		if sub.key ~= key and (sub.place == "" or same(place, sub.place)) then oweKey(sub, key, name, place, gone) end
 	end
 end
 
-local function detect(t)
+local function detect()
 	local cur = snapshot()
 	local last = S.last
 	S.last = cur
@@ -631,42 +701,46 @@ local function detect(t)
 	for key, m in pairs(cur) do
 		local was = last[key]
 		if not was or was.state ~= m.state or was.price ~= m.price or was.place ~= m.place then
-			if was and was.place ~= m.place then
-				owe({ name = was.name, key = key, state = "g", price = 0, place = was.place, mark = 1, at = t }, was.place)
-			end
-			owe({ name = m.name, key = key, state = m.state, price = m.price, place = m.place, mark = 1, at = t }, m.place)
+			if was and was.place ~= m.place then owe(key, was.name, was.place, true) end
+			owe(key, m.name, m.place, false)
 		end
 	end
 	for key, was in pairs(last) do
-		if not cur[key] then owe({ name = was.name, key = key, state = "g", price = 0, place = was.place, mark = 1, at = t }, was.place) end
+		if not cur[key] then owe(key, was.name, was.place, true) end
 	end
 end
 
--- The owed rows of one subscriber go in one offer (the rows that do not fit wait for the next turn).
+-- The owed keys of one subscriber go in one offer: when it is handed over the rows are built from what I hold then, in the
+-- order noted; a driver gone since (and not told as gone), or whose row she has already, is left out. What does not fit
+-- (6 rows, 250 bytes) stays owed for her next turn.
 local function pushOwed(sub)
 	local onlyGone = true
-	for _, r in pairs(sub.owed) do
-		if r.state ~= "g" then onlyGone = false end
+	for _, e in pairs(sub.owed) do
+		if not e.gone then onlyGone = false end
 	end
 	sub.pending, sub.pendingAt = true, now()
 	local ok = stage(onlyGone and "close" or "push", sub.key, ":m", sub.addr, "M", function()
 		sub.pending = false
 		if S.subs[sub.key] ~= sub or not Mod.on() or not openDriver() or hasBooked(sub.key) then return nil end
-		-- one place per message: the place of the row noted first; the rest stays owed for her next turn
-		local head
-		for _, r in pairs(sub.owed) do
-			if not head or r.n < head.n then head = r end
-		end
-		if not head then return nil end
-		local pl, list, t = cleanPlace(head.place), {}, now()
-		for _, r in pairs(sub.owed) do
-			if cleanPlace(r.place) == pl then
-				list[#list + 1] = { name = r.name, key = r.key, state = r.state, price = r.price, place = pl, age = ageOf(t, r.at), mark = r.mark or 1, n = r.n }
+		local keys, t = {}, now()
+		for key, e in pairs(sub.owed) do keys[#keys + 1] = key end
+		table.sort(keys, function(a, b) return sub.owed[a].n < sub.owed[b].n end)
+		local list = {}
+		for _, key in ipairs(keys) do
+			local e, row = sub.owed[key], currentRow(key, false)
+			if row then
+				if hasRow(sub, row) then sub.owed[key] = nil else list[#list + 1] = row end
+			elseif e.gone then
+				list[#list + 1] = { name = e.name, key = key, state = "g", price = 0, place = e.place, age = ageOf(t, e.at), mark = 1 }
+			else
+				sub.owed[key] = nil
 			end
 		end
-		table.sort(list, function(a, b) return a.n < b.n end)
-		local fields, took, used = Mod.buildM("c", pl, list)
-		for i = 1, used do sub.owed[list[i].key] = nil end
+		local fields, took, used = Mod.buildM("c", list)
+		for i = 1, used do
+			sub.owed[list[i].key] = nil
+			sub.sentCode[list[i].key] = list[i].state ~= "g" and rowCode(list[i]) or nil
+		end
 		if not fields or took == 0 then return nil end
 		S.stats.c = S.stats.c + 1
 		S.stats.rows = S.stats.rows + took
@@ -728,7 +802,7 @@ local function pull(from, m, t)
 			if held then
 				if r.state == "g" then trustCall("goneSaid", from, r.key) end
 			elseif r.state ~= "g" then
-				addProv(from, r, m.place, t)
+				addProv(from, r, r.place or m.place, t)
 			end
 		end
 	end
@@ -764,7 +838,15 @@ end
 -- freshest first); nil while the lists are off or I am not an open driver.
 function Mod.checkFields()
 	if not Mod.ensure() or not openDriver() then return nil end
-	return Mod.qFields(rings().place() or "", "d", Mod.codesOf(sortRows(ringRows("", nil))))
+	local rows = ringRows("", nil)
+	for _, r in ipairs(heldRows("", nil, true)) do
+		if r.mark == 0 then rows[#rows + 1] = r end
+	end
+	table.sort(rows, function(a, b)
+		if a.age ~= b.age then return a.age < b.age end
+		return a.key < b.key
+	end)
+	return Mod.qFields(rings().place() or "", "d", Mod.codesOf(rows))
 end
 
 -- The fields of the ring check's Q (called by Net.Rings when it sends the check to key): today's fields (args), and the
@@ -826,7 +908,7 @@ local function step()
 		if t - sub.at > K.SUB_KEEP or hasBooked(key) then dropSub(key) end
 	end
 	if S.nSubs > 0 then
-		detect(t)
+		detect()
 		for _, sub in pairs(S.subs) do
 			if sub.pending and t - (sub.pendingAt or t) >= K.PENDING_RETRY then sub.pending = false end
 			if not sub.pending and next(sub.owed) then pushOwed(sub) end
