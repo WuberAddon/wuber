@@ -359,6 +359,10 @@ end
 -- no event, stamped 0 (date unknown: the first load backfill). Returns the list of new ids.
 function W.CheckMilestones(silent)
 	local db = W.db or W.InitDB()
+	if not silent and W.loggedIn and db.driveMedalsFor ~= "2.6.4" and type(W.Drive) == "table" and type(W.Drive.MedalStats) == "function" then
+		db.driveMedalsFor = "2.6.4"
+		W.CheckMilestones(true)
+	end
 	local s = W.Stats()
 	local stamp = 0
 	if not silent and type(time) == "function" then

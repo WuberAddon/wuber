@@ -132,6 +132,10 @@ test("driver medals 5: Night Shift checks 00:00..04:59 server time (05:00 exclud
 	local at0000 = os.time({ year = 2026, month = 11, day = 5, hour = 0, min = 0, sec = 0 })
 	local nowFn = function() return time() end
 	d.env.GetServerTime = nowFn
+	d.env.GetGameTime = function()
+		local t = d.env.time()
+		return tonumber(d.env.date("%H", t)), tonumber(d.env.date("%M", t))
+	end
 
 	addRide(l, at0500, 50000, "Rider One", "Orgrimmar", 50000)
 	W.CheckMilestones()
@@ -257,6 +261,107 @@ test("driver medals 10: First Shift does not credit a ride from another hour's o
 	l.open[sameHourKey] = 15
 	W.CheckMilestones()
 	ok(earned(d, "firstshift"), "open minutes in the ride's own hour earn First Shift")
+	eq(#w.errors, 0, "no Lua errors")
+	T.clean(w)
+end)
+
+test("driver medals 11: Night Shift uses GetGameTime server-vs-local offset even when GetServerTime == time()", function()
+	local w, d = driverWorld()
+	local W = d.W
+	local l = log(d)
+	local at2000 = os.time({ year = 2026, month = 11, day = 5, hour = 20, min = 0, sec = 0 })
+	local at0100 = os.time({ year = 2026, month = 11, day = 6, hour = 1, min = 0, sec = 0 })
+	local tnow = d.env.time()
+	local lh = tonumber(d.env.date("%H", tnow))
+	local lm = tonumber(d.env.date("%M", tnow))
+	d.env.GetServerTime = function() return time() end
+
+	-- Server is 5 hours behind local: at local 01:00, server is 20:00 (not Night Shift)
+	d.env.GetGameTime = function() return (lh - 5) % 24, lm end
+	addRide(l, at0100, 50000, "Rider One", "Orgrimmar", 50000)
+	W.CheckMilestones()
+	ok(not earned(d, "nightshift"), "local 01:00 when server is 20:00 does not earn Night Shift")
+
+	-- Server is 5 hours ahead of local: at local 20:00, server is 01:00 (Night Shift)
+	d.env.GetGameTime = function() return (lh + 5) % 24, lm end
+	addRide(l, at2000, 50000, "Rider Two", "Orgrimmar", 50000)
+	W.CheckMilestones()
+	ok(earned(d, "nightshift"), "local 20:00 when server is 01:00 earns Night Shift")
+	eq(#w.errors, 0, "no Lua errors")
+	T.clean(w)
+end)
+
+test("driver medals 12: Five in a Shift does not lump 3 rides in shift 1 + 2 rides in shift 2 on the same day", function()
+	local w, d = driverWorld()
+	local W = d.W
+	local l = log(d)
+	local t0 = os.time({ year = 2026, month = 11, day = 5, hour = 10, min = 0, sec = 0 })
+	l.shift = { start = t0, stop = t0 + 1800 }
+	for i = 1, 3 do
+		addRide(l, t0 + i * 60, 50000, "Rider A" .. i, "Orgrimmar", 50000)
+	end
+	l.shift = { start = t0 + 3600, stop = t0 + 5400 }
+	for i = 1, 2 do
+		addRide(l, t0 + 3600 + i * 60, 50000, "Rider B" .. i, "Orgrimmar", 50000)
+	end
+	l.shift = {}
+	W.CheckMilestones()
+	ok(not earned(d, "fiveshift"), "3 rides in shift 1 + 2 rides in shift 2 on same day must not earn Five in a Shift")
+	eq(#w.errors, 0, "no Lua errors")
+	T.clean(w)
+end)
+
+test("driver medals 13: Far Post does not award on unknown place where PlaceFamily is nil", function()
+	local w, d = driverWorld()
+	local W = d.W
+	local l = log(d)
+	eq(W.PlaceFamily("our spot"), nil, "unknown place has nil PlaceFamily")
+	addRide(l, 1700000000, 50000, "Rider One", "our spot", 50000)
+	W.CheckMilestones()
+	ok(not earned(d, "farpost"), "unknown place (nil PlaceFamily) does not earn Far Post")
+	eq(#w.errors, 0, "no Lua errors")
+	T.clean(w)
+end)
+
+test("driver medals 14: non-silent CheckMilestones in 1s login window backfills driver medals quietly", function()
+	local w = T.newWorld()
+	local t0 = 1700000000
+	local pre = {
+		milestones = {},
+		drive = {
+			log = {
+				rides = { t0 .. ",60000,Rider One,Ratchet,t,50000" },
+				team = {}, asks = {}, ratings = { t0 .. ",5,r1,Rider One" },
+				shift = { start = t0 - 10, stop = t0 + 120 }, open = {},
+			},
+		},
+	}
+	local d = T.driver(w, T.TESTCHAR, { screenW = 1365, screenH = 768, saved = { Wuber = pre } })
+	local events = 0
+	d.W.Listen("MILESTONE", function() events = events + 1 end)
+	-- Call non-silent CheckMilestones before the 1s After timer fires
+	d.W.db.driveMedalsFor = nil
+	d.W.loggedIn = true
+	d.W.CheckMilestones()
+	eq(events, 0, "backfill in 1s window fires 0 MILESTONE events")
+	eq(d.W.db.driveMedalsFor, "2.6.4", "driveMedalsFor marked")
+	eq(d.W.db.milestones.firsttip, 0, "backfilled medal stamped 0")
+	eq(d.W.db.milestones.fivestars, 0, "backfilled 5-star medal stamped 0")
+	eq(#w.errors, 0, "no Lua errors")
+	T.clean(w)
+end)
+
+test("driver medals 15: DR.MedalStats caches across repeated calls and invalidates on log writes", function()
+	local w, d = driverWorld()
+	local DR = d.W.Drive
+	local s1 = DR.MedalStats()
+	local s2 = DR.MedalStats()
+	ok(s1 == s2, "repeated DR.MedalStats() returns cached table")
+
+	DR.LogRide(60000, "Rider One", "t", 50000)
+	local s3 = DR.MedalStats()
+	ok(s3 ~= s1, "DR.LogRide invalidates MedalStats cache")
+	eq(s3.paidRides, 1, "updated paidRides after LogRide")
 	eq(#w.errors, 0, "no Lua errors")
 	T.clean(w)
 end)

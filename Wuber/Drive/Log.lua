@@ -168,7 +168,12 @@ end
 
 local function copperOf(v) return math.max(0, math.floor(tonumber(v) or 0)) end
 
-local function changed() W.Fire("DRIVE_LOG") end
+local medalVer, medalCache = 0, nil
+local function changed()
+	medalVer = medalVer + 1
+	medalCache = nil
+	W.Fire("DRIVE_LOG")
+end
 
 ---------------------------------------------------------------------------
 -- Writing
@@ -1248,19 +1253,55 @@ local function prune(map)
 	for i = 1, #keys - MAX_HOURS do map[keys[i]] = nil end
 end
 
+local function serverTzOffset()
+	local fn = rawget(_G, "GetGameTime")
+	if type(fn) ~= "function" or type(date) ~= "function" then return 0 end
+	local ok, sh, sm = pcall(fn)
+	sh, sm = tonumber(sh), tonumber(sm)
+	if not (ok and sh and sm) then return 0 end
+	local t = now()
+	local lh, lm = tonumber(date("%H", t)), tonumber(date("%M", t))
+	if not (lh and lm) then return 0 end
+	local diff = ((sh * 60 + sm) - (lh * 60 + lm)) % 1440
+	if diff > 720 then diff = diff - 1440 end
+	return diff * 60
+end
+
+local function openCount(open)
+	if type(open) ~= "table" then return 0 end
+	local n = 0
+	for _, v in pairs(open) do if (tonumber(v) or 0) > 0 then n = n + 1 end end
+	return n
+end
+
 -- (2.6.4, step 06a) Driver medal stats read from the account's own log (nothing sent).
 function DR.MedalStats()
 	local l = log()
-	local out = { paidRides = 0, hasShift = false, maxShift = 0, hasTip = false, fiveStars = false,
-		riders = 0, nightShift = false, farPost = false, places = 0, rushHour = false }
-	if not l then return out end
+	if not l then
+		return { paidRides = 0, hasShift = false, maxShift = 0, hasTip = false, fiveStars = false,
+			riders = 0, nightShift = false, farPost = false, places = 0, rushHour = false }
+	end
+	local rides = type(l.rides) == "table" and l.rides or {}
+	local ratings = type(l.ratings) == "table" and l.ratings or {}
 	local sh = type(l.shift) == "table" and l.shift or nil
 	local shStart = sh and tonumber(sh.start) or nil
-	local shStop = shStart and (tonumber(sh.stop) or now()) or nil
-	local shiftPaid, openHourPaid, byDay = 0, false, {}
+	local shStop = shStart and tonumber(sh.stop) or nil
+	local offset = serverTzOffset()
+	local ridesN, lastRide = #rides, rides[#rides]
+	local ratingsN, lastRating = #ratings, ratings[#ratings]
+	local c = medalCache
+	if c and c.l == l and c.ver == medalVer and c.ridesN == ridesN and c.lastRide == lastRide
+		and c.ratingsN == ratingsN and c.lastRating == lastRating
+		and c.sh == sh and c.shStart == shStart and c.shStop == shStop and c.offset == offset
+		and (c.out.hasShift or c.openN == openCount(l.open)) then
+		return c.out
+	end
+	local out = { paidRides = 0, hasShift = false, maxShift = 0, hasTip = false, fiveStars = false,
+		riders = 0, nightShift = false, farPost = false, places = 0, rushHour = false }
+	local shEnd = shStart and (shStop or now()) or nil
+	local shiftPaid, openHourPaid = 0, false
 	local riders, places, times = {}, {}, {}
-	local offset = serverNow() - now()
-	eachRide(l.rides, 0, function(at, copper, parts)
+	eachRide(rides, 0, function(at, copper, parts)
 		if copper <= 0 then return end
 		out.paidRides = out.paidRides + 1
 		times[#times + 1] = at
@@ -1275,7 +1316,10 @@ function DR.MedalStats()
 		end
 		local place = parts[2]
 		if place and place ~= "" then
-			if not out.farPost and W.PlaceFamily and W.PlaceFamily(place) ~= "city" then out.farPost = true end
+			if not out.farPost and W.PlaceFamily then
+				local fam = W.PlaceFamily(place)
+				if fam ~= nil and fam ~= "city" then out.farPost = true end
+			end
 			if W.PlaceKey then
 				local pk = W.PlaceKey(place)
 				if pk and pk ~= "" and not places[pk] then
@@ -1288,20 +1332,14 @@ function DR.MedalStats()
 			local h = hourOf(at + offset)
 			if h and h >= 0 and h < 5 then out.nightShift = true end
 		end
-		if shStart and at >= shStart and at <= shStop then
+		if shStart and at >= shStart and at <= shEnd then
 			shiftPaid = shiftPaid + 1
-		elseif not shStart or at < shStart then
-			if not openHourPaid and type(l.open) == "table" and type(date) == "function"
-				and (tonumber(l.open[hourKey(at)]) or 0) > 0 then
-				openHourPaid = true
-			end
-			local dk = type(date) == "function" and date("%Y%m%d", at) or tostring(math.floor(at / 86400))
-			byDay[dk] = (byDay[dk] or 0) + 1
+		elseif not openHourPaid and type(l.open) == "table" and type(date) == "function"
+			and (tonumber(l.open[hourKey(at)]) or 0) > 0 then
+			openHourPaid = true
 		end
 	end)
-	local maxPre = 0
-	for _, n in pairs(byDay) do if n > maxPre then maxPre = n end end
-	out.maxShift = math.max(shiftPaid, maxPre)
+	out.maxShift = shiftPaid
 	out.hasShift = shiftPaid >= 1 or openHourPaid
 	if #times >= 3 then
 		table.sort(times)
@@ -1309,12 +1347,18 @@ function DR.MedalStats()
 			if times[i + 2] - times[i] <= 1200 then out.rushHour = true break end
 		end
 	end
-	for _, line in ipairs(type(l.ratings) == "table" and l.ratings or {}) do
+	for _, line in ipairs(ratings) do
 		if type(line) == "string" then
 			local s = tonumber(line:match("^[^,]+,([^,]+),"))
 			if s and s >= 5 then out.fiveStars = true break end
 		end
 	end
+	medalCache = {
+		l = l, ver = medalVer, ridesN = ridesN, lastRide = lastRide,
+		ratingsN = ratingsN, lastRating = lastRating,
+		sh = sh, shStart = shStart, shStop = shStop, offset = offset,
+		openN = out.hasShift and -1 or openCount(l.open), out = out,
+	}
 	return out
 end
 
