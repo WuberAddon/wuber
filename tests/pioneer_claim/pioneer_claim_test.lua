@@ -57,12 +57,11 @@ test("pioneer claim card: 420th confirmed summon shows card once per character, 
 
 	local rs = d.W.Ruleset()
 	ok(type(rs) == "string" and rs ~= "", "known ruleset is present")
-	local today = type(date) == "function" and date("%Y-%m-%d") or ""
+	local today = d.env.date("%Y-%m-%d")
+	ok(type(today) == "string" and today ~= "", "fake game date() returns today")
 	shownTexts(d, "Realm type: " .. rs, "Confirmed summons: 420", "Post a picture of this card in the Wuber Discord's pioneers channel.")
 	ok(textRegion(d, "Anita", true) ~= nil, "character name shows on claim card")
-	if today ~= "" then
-		ok(textRegion(d, today, true) ~= nil, "date shows on claim card: " .. today)
-	end
+	ok(textRegion(d, today, true) ~= nil, "date shows on claim card: " .. today)
 	eq(#(w.guildPosts or {}), 0, "no guild post after clicking Show my claim")
 
 	local d2 = w:reload(d) or d
@@ -131,5 +130,20 @@ test("pioneer claim card: cinematic closes the card and clears pioneerClaimSeen 
 	eq(d.W.Char().pioneerClaimSeen, nil, "pioneerClaimSeen cleared on cinematic")
 	w:advance(0.5)
 	shownTexts(d, "You can claim a Pioneer Driver place.")
+	T.clean(w)
+end)
+
+test("pioneer claim card: already-listed Pioneer Driver without pioneerClaimSeen is not prompted to claim again", function()
+	local w, d = driver(419)
+	d.W.SetRuleset("EU-PvE")
+	local shipped = d.W.PIONEERS
+	d.W.PIONEERS = { riders = {}, drivers = { ["EU-PvE"] = { d.W.Me() } } }
+	d.W.PIONEER_LEFT = 50
+	d.W.Char().rank.n = 420
+	d.W.Fire("DRIVE_RANK", 420, 6, "Master", false)
+	w:advance(1)
+	ok(not textRegion(d, "You can claim a Pioneer Driver place."), "already-listed Pioneer Driver is not prompted to claim")
+	eq(d.W.Char().pioneerClaimSeen, nil, "pioneerClaimSeen stays nil for already-listed Pioneer Driver")
+	d.W.PIONEERS = shipped
 	T.clean(w)
 end)

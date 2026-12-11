@@ -699,6 +699,10 @@ function UI.RankCard()
 	rung = math.floor(rung)
 	local seen = N(r.cardSeen) or 0
 	if seen >= rung then return UI.FirstFareCard() end
+	if claimCard and claimCard:IsShown() then
+		ch.pioneerClaimSeen = nil
+		claimCard:Close(true)
+	end
 	if rankHeld() then
 		if not ui.rankWait then
 			ui.rankWait = true
@@ -869,7 +873,7 @@ local function buildClaimCard()
 		self.claimBtn:Hide()
 		local who = S(W.myName) or myShortName()
 		local rs = type(W.Ruleset) == "function" and call(W.Ruleset) or nil
-		local today = type(date) == "function" and date("%Y-%m-%d", now()) or ""
+		local today = type(date) == "function" and date("%Y-%m-%d") or ""
 		self.who:SetText(who)
 		if type(rs) == "string" and rs ~= "" then
 			self.ruleset:SetText(W.Lf("Realm type: %s", rs))
@@ -902,6 +906,10 @@ function UI.PioneerClaimCard()
 	if left <= 0 then return nil end
 	local ch = W.Char()
 	if type(ch) ~= "table" or ch.pioneerClaimSeen then return nil end
+	if type(W.IsPioneer) == "function" then
+		local me = (type(W.Me) == "function" and call(W.Me)) or W.myKey
+		if me and call(W.IsPioneer, me, "driver") == true then return nil end
+	end
 	local DR = W.Drive
 	local info = type(DR) == "table" and type(DR.RankInfo) == "function" and DR.RankInfo() or nil
 	local n = info and N(info.n)
@@ -983,7 +991,7 @@ W.Listen("DRIVE_RANK", function(n, rung, title, rungChanged)
 end)
 
 W.Listen("DRIVE", function()
-	UI.PioneerClaimCard()
+	UI.RankCard()
 end)
 
 -- the pill's words and its overlay follow a fight even when the window is shut (the window's refresh does nothing then)
