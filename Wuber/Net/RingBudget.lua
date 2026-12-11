@@ -87,6 +87,14 @@ local function ringWork(item)
 	return list and type(list.subscribed) == "function" and list.subscribed(key) == true or false
 end
 
+-- A list for a rider: an M, or a whisper to a rider subscribed to my list. Never held back by the plain answers' turn.
+local function listWork(item)
+	if item.kind == "M" then return true end
+	local ok, key = pcall(W.Key, item.target)
+	local list = W.Mod("Net.RingList")
+	return ok and type(key) == "string" and list and type(list.subscribed) == "function" and list.subscribed(key) == true or false
+end
+
 -- An item that may jump held whispers: not budgeted, and never a shared flight price (priority 4: it goes only when the
 -- whole burst is back, which the outbox's loop checked for the old head, not for this one).
 local function movable(item)
@@ -373,12 +381,15 @@ function Mod.arrange(queue)
 	S.queue = queue
 	local head = queue[1]
 	local t = now()
-	local isTight = budgeted(head) and tight(t) and (S.ringRun or 0) < K.RING_RUN
-	if isTight and not ringWork(head) then
-		-- the budget is the limit: ring work goes before answers to plain questions (and before the client's own rounds)
+	local binds = budgeted(head) and tight(t)
+	local capped = (S.ringRun or 0) >= K.RING_RUN
+	local isTight = binds and not capped
+	if binds and not ringWork(head) then
+		-- the budget is the limit: ring work goes before answers to plain questions (and before the client's own rounds); past
+		-- RING_RUN in a row one plain answer goes, but a list for a rider (owed rows included) is never held back by that turn
 		for i = 2, #queue do
 			local it = queue[i]
-			if budgeted(it) and ringWork(it) then
+			if budgeted(it) and ringWork(it) and (not capped or listWork(it)) then
 				table.insert(queue, 1, table.remove(queue, i))
 				head = it
 				S.jumped = true
@@ -412,7 +423,8 @@ function Mod.sent(item, queue)
 	S.queue = queue
 	if not budgeted(item) then return end
 	if not ringWork(item) then S.ringRun = 0
-	elseif S.jumped then S.ringRun = (S.ringRun or 0) + 1 end -- (counted only when it went ahead of a waiting plain answer)
+	elseif S.jumped and not listWork(item) then S.ringRun = (S.ringRun or 0) + 1 end -- (counted only when it went ahead of a
+	-- waiting plain answer; a list for a rider never counts)
 	S.jumped = false
 	S.sentAt[#S.sentAt + 1] = now()
 	if S.n > 0 and not S.pumping then arm(0) end
