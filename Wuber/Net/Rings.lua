@@ -113,7 +113,7 @@ end
 local function eachRow(fn, t, fb)
 	local function visit(key, d)
 		local off = fb.offlineUntil[key]
-		if not (off and t < off) then fn(d) end
+		if not (off and t < off) and not d.told then fn(d) end -- (a told row is hearsay: never a member or a target)
 	end
 	for key, d in pairs(W.drivers) do visit(key, d) end
 	for key, d in pairs(W.hiddenDrivers or {}) do
@@ -400,7 +400,7 @@ end
 -- The time of her last first-hand word (her own D), or nil: no row of hers.
 function Mod.firstHand(key)
 	local d = key and (W.drivers[key] or (W.hiddenDrivers and W.hiddenDrivers[key]))
-	return d and d.heard or nil
+	return d and not d.told and d.heard or nil
 end
 
 function Mod.stats()
