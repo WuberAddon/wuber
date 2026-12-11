@@ -201,6 +201,17 @@ local function rideGroup(r)
 	return W.InGroupWith(r.driverKey) or (r.inviter ~= nil and W.InGroupWith(r.inviter))
 end
 
+-- A ride that ended only because its driver went quiet or offline (timeout, failed, "closed") comes back
+-- when we are in that driver's group within 120 s; never a paid, cancelled or rider-ended ride.
+local function revive(r)
+	if not r or not ENDED[r.state] or r.paid or r.endedBy then return false end
+	if not (r.state == "timeout" or r.state == "failed" or (r.state == "declined" and r.reason == "closed")) then return false end
+	if now() - (r.changed or 0) > 120 or not rideGroup(r) then return false end
+	r.state, r.reason, r.changed, r.heldAt = "ingroup", nil, now(), nil
+	r.acceptedAt = r.acceptedAt or now()
+	return true
+end
+
 -- The place's name when the rider already stands in dest (the same place by name, or the
 -- city of dest on the rider's own map), else nil: no ride is booked there.
 function W.AlreadyAt(dest)
@@ -610,6 +621,8 @@ function W.CheckRide()
 	end
 	if (RANK[r.state] or 0) >= RANK.accepted and (RANK[r.state] or 0) < RANK.ingroup and rideGroup(r) then
 		advance(r, "ingroup")
+	elseif r.state == "requesting" and r.restored and not r.wasGrouped and rideGroup(r) then
+		advance(r, "ingroup")
 	end
 	W.CheckArrival()
 end
@@ -669,13 +682,20 @@ end)
 
 W.On("GROUP_ROSTER_UPDATE", function()
 	local r = W.ride
-	if not W.RideActive() then return end
+	if not W.RideActive() then
+		if revive(r) then fireRide(r) end
+		return
+	end
 	if r.summonAccepted and not r.summonAcceptedSent and str(r.id) and r.id ~= "" and str(r.addr) and r.addr ~= "" then
 		r.summonAcceptedSent = true
 		W.SendTo(r.addr, "Y", r.id)
 	end
 	local rank = RANK[r.state] or 0
-	if rank >= RANK.accepted and rank < RANK.ingroup and rideGroup(r) then advance(r, "ingroup") end
+	if rank >= RANK.accepted and rank < RANK.ingroup and rideGroup(r) then
+		advance(r, "ingroup")
+	elseif r.state == "requesting" and r.restored and not r.wasGrouped and rideGroup(r) then
+		advance(r, "ingroup")
+	end
 	-- the way back: "in the group" with no group (the summon ran out in the group and the rider left later) is waiting for the invite again
 	if r.state == "ingroup" and not W.InGroup() then
 		r.state, r.changed = "accepted", now()
@@ -1196,7 +1216,8 @@ local function restoreRide()
 	end
 	local r = {}
 	for _, k in ipairs(SAVED) do r[k] = s[k] end
-	r.at, r.changed, r.resent, r.addr = now(), now(), true, r.addr or r.driver
+	r.at, r.changed, r.resent, r.addr = now(), now(), r.state ~= "requesting", r.addr or r.driver
+	r.restored = true
 	if (RANK[r.state] or 0) >= RANK.accepted then r.acceptedAt = now() end -- (acceptedAt is not saved: the driver's live G is believed again after a reload)
 	for _, f in ipairs({ "paidAt", "endedAt" }) do if num(r[f]) then noteTime(r, f, num(r[f])) end end -- (2.3.0)
 	W.ride = r

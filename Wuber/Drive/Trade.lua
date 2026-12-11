@@ -93,7 +93,30 @@ local function purse()
 	return ok and num(m) or nil
 end
 
+local function resolve(name)
+	if not name then return nil end
+	local k = call("ResolveKey", name)
+	if type(k) == "string" then return k end
+	return W.Key(name)
+end
+
+-- Raid summons are free: no trade is read while a raid runs (DR.Mode "raid").
+local function raidMode() return call("Mode") == "raid" end
+
+-- Shared by TRADE_SHOW and late pick-up on the first trade event after a /reload mid-trade.
+local function openTradeRecord(late)
+	if raidMode() then
+		if not late then DR.trade = nil end
+		return false
+	end
+	local name = W.UnitName("NPC") -- the trade partner's unit token
+	if late and not name then return false end
+	DR.trade = { name = name, key = resolve(name), money = 0, due = 0, mine = 0, theirs = 0, start = purse(), at = now(), late = late or nil }
+	return true
+end
+
 local function update()
+	if not DR.trade then openTradeRecord(true) end
 	local t = DR.trade
 	if not t then return end
 	t.money = theirMoney() or 0
@@ -110,24 +133,8 @@ local function update()
 end
 DR.TradeUpdate = update
 
-local function resolve(name)
-	if not name then return nil end
-	local k = call("ResolveKey", name)
-	if type(k) == "string" then return k end
-	return W.Key(name)
-end
-
--- Raid summons are free: no trade is read while a raid runs (DR.Mode "raid").
-local function raidMode() return call("Mode") == "raid" end
-
 W.On("TRADE_SHOW", function()
-	if raidMode() then
-		DR.trade = nil
-		return
-	end
-	local name = W.UnitName("NPC") -- the trade partner's unit token
-	DR.trade = { name = name, key = resolve(name), money = 0, due = 0, mine = 0, theirs = 0, start = purse(), at = now() }
-	update()
+	if openTradeRecord(false) then update() end
 end)
 
 W.On("TRADE_MONEY_CHANGED", update)
@@ -184,6 +191,7 @@ end
 DR.TradeDone = tradeDone
 
 W.On("TRADE_ACCEPT_UPDATE", function(mine, theirs)
+	if not DR.trade then update() end
 	local t = DR.trade
 	if not t then return end
 	t.mine, t.theirs = num(mine) or 0, num(theirs) or 0

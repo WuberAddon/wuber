@@ -1,0 +1,42 @@
+-- Tests of the three fake-game facts fixed for 03r (F1: login makes online, F2: logout cancels trade, F3: relog keeps zone).
+local T = ...
+local test, eq, ok = T.test, T.eq, T.ok
+local Hunt = require("tests.hunt.lib")
+
+test("fakegame: World:addClient sets player online again after World:logout", function()
+	local w = T.newWorld()
+	local c = w:addClient("Anita Lift", { spot = "Orgrimmar", class = "WARLOCK" })
+	w:advance(1)
+	local saved = w:logout(c)
+	eq(w:player("Anita Lift").online, false, "offline after logout")
+	w:advance(2)
+	local c2 = w:addClient("Anita Lift", { saved = saved, class = "WARLOCK" })
+	eq(c2.player.online, true, "online again after login")
+	T.clean(w)
+end)
+
+test("fakegame: World:logout cancels an open trade and sends TRADE_CLOSED to the other side", function()
+	local w = T.newWorld()
+	local a = w:addClient("Anita Lift", { spot = "Orgrimmar", class = "WARLOCK" })
+	local b = w:addClient("Mia Runner", { spot = "Orgrimmar", class = "MAGE" })
+	w:advance(1)
+	ok(w:openTrade(a, b), "trade opened")
+	w:advance(0.5)
+	local closed = 0
+	b.W.On("TRADE_CLOSED", function() closed = closed + 1 end)
+	w:logout(a)
+	eq(b.player.trade, nil, "partner trade cleared on logout")
+	ok(closed >= 1, "partner received TRADE_CLOSED")
+	T.clean(w)
+end)
+
+test("fakegame: Ctx:relog leaves the player in the zone they logged out in", function()
+	Hunt.init({ quiet = true })
+	local ctx = Hunt.build(Hunt.full({}), 1)
+	ctx.w:move(ctx.me.player.name, "Undercity")
+	eq(ctx.me.player.zone, "Undercity", "control: moved to Undercity before relog")
+	ctx:relog(2)
+	eq(ctx.me.player.zone, "Undercity", "still in Undercity after relog")
+	Hunt.release()
+	T.clean(ctx.w)
+end)

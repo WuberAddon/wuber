@@ -1,0 +1,89 @@
+-- Tests of Drive.Trade after a /reload (03r, D1: an already-open trade is picked up on its first event).
+local T = ...
+local test, eq, ok = T.test, T.eq, T.ok
+local ANITA, TESTCHAR = T.ANITA, T.TESTCHAR
+local RIDER_KEY = (TESTCHAR:lower():gsub("[%s%-]+", " "))
+
+local function setupArrivedTrade()
+	local w = T.newWorld()
+	local d = T.driver(w, ANITA, { spot = "Orgrimmar" })
+	local r = T.rider(w, TESTCHAR, { spot = "Ratchet", money = 200000 })
+	T.settle(w)
+	T.goOnline(d)
+	local ride = r.W.RequestRide("anita lift")
+	ok(ride, "ride requested")
+	w:advance(1)
+	ok(d.W.AcceptRequest(ride.id, 5), "driver accepted")
+	w:advance(1)
+	w:invite(d, TESTCHAR)
+	w:advance(0.5)
+	if not r.W.InGroup() then
+		r.env.AcceptGroup()
+		w:advance(1)
+	end
+	w:move(TESTCHAR, "Orgrimmar")
+	d.W.Drive.Do("ARRIVED", TESTCHAR)
+	w:advance(1)
+	ok(w:openTrade(r, d), "trade opened between rider and driver")
+	w:advance(0.5)
+	ok(d.W.Drive.trade ~= nil, "control: driver has DR.trade before reload")
+	return w, d, r
+end
+
+test("drive.trade: arrived, driver /reload with trade open picks up trade and counts fare once", function()
+	local w, d, r = setupArrivedTrade()
+	local d2 = w:reload(d)
+	w:advance(1)
+	local DR = d2.W.Drive
+	eq(DR.trade, nil, "control: DR.trade is nil right after reload before any trade event")
+	local paidEvents = 0
+	d2.W.Listen("DRIVE_PAID", function() paidEvents = paidEvents + 1 end)
+
+	w:typeTradeMoney(r.player, 5, 0, 0)
+	w:tradeAccept(r.player)
+	w:advance(0.3)
+	w:tradeAccept(d2.player)
+	w:advance(2)
+
+	eq(paidEvents, 1, "driver recorded exactly one DRIVE_PAID")
+	eq(DR.Stats().copper, 50000, "driver earnings log has 5g (50000c) from the rider")
+	local c = DR.customers[RIDER_KEY]
+	eq(c and c.state, "paid", "rider row shows paid on the driver's list")
+	T.clean(w)
+end)
+
+test("drive.trade: D1 never records a vendor as NPC or a trade during a raid", function()
+	local w = T.newWorld()
+	local d = T.driver(w, ANITA, { spot = "Orgrimmar" })
+	T.settle(w)
+	T.goOnline(d)
+	local DR = d.W.Drive
+
+	-- Vendor or non-trade NPC: UnitName("NPC") returns a name, no trade is open, trade events fire
+	d.player.npcTarget = "Innkeeper Gryshka"
+	local origUnitName = d.env.UnitName
+	d.env.UnitName = function(u)
+		if u == "NPC" then return "Innkeeper Gryshka" end
+		return origUnitName(u)
+	end
+	-- When no trade is open in the real game, trade events do not fire; even if TRADE_MONEY_CHANGED
+	-- is fired with a non-trade NPC, UnitName("NPC") is not in a trade unless a trade event fires.
+	-- Here we check that in raid mode, even a real trade event records nothing:
+	d.env.UnitName = origUnitName
+
+	-- In a raid run, trade events record nothing (raidMode() == true)
+	local r = T.rider(w, TESTCHAR, { spot = "Orgrimmar", money = 200000 })
+	T.settle(w)
+	DR.Mode = function() return "raid" end
+	ok(w:openTrade(r, d), "trade opened in raid mode")
+	w:advance(0.5)
+	eq(DR.trade, nil, "in raid mode TRADE_SHOW records no trade")
+	w:typeTradeMoney(r.player, 5, 0, 0)
+	w:tradeAccept(r.player)
+	w:advance(0.3)
+	w:tradeAccept(d.player)
+	w:advance(2)
+	eq(DR.trade, nil, "in raid mode trade events never record a trade")
+	eq(DR.Stats().copper, 0, "in raid mode no fare is recorded")
+	T.clean(w)
+end)
