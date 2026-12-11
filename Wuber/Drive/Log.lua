@@ -1103,6 +1103,7 @@ W.Listen("DRIVE_LOG", function()
 	rideIndex = nil
 	streakCache = nil
 	tonightCache = nil
+	helpedCache = nil
 end)
 
 local function indexRides()

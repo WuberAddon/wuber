@@ -1016,9 +1016,8 @@ local function measureHelped(s)
 	local h = s.helped
 	if not h then return 0, nil end
 	local sum = D.lastShift or {}
-	local tonight = N(sum.rides) or 0
 	local total = type(DR.RidersHelped) == "function" and (N((DR.RidersHelped())) or 0) or 0
-	if total < tonight then total = tonight end
+	local tonight = math.min(total, N(sum.rides) or 0)
 	local line = type(D.RidersHelpedText) == "function" and D.RidersHelpedText(total, tonight) or nil
 	if not line then
 		h:Hide()
@@ -1074,13 +1073,13 @@ function D.PaintSplit(s, sh)
 	local n = math.min(#rows, SPLIT_MAX)
 	local compact = room ~= nil and need(n, false, rankH, helpedH) > room + 0.01
 	if compact then
-		if rankH > 0 and need(n, true, rankH, helpedH) > room + 0.01 then
-			rankH, rankLine = 0, nil
-			if s.rank then s.rank:Hide() end
-		end
 		if helpedH > 0 and need(n, true, rankH, helpedH) > room + 0.01 then
 			helpedH, helpedLine = 0, nil
 			if s.helped then s.helped:Hide() end
+		end
+		if rankH > 0 and need(n, true, rankH, helpedH) > room + 0.01 then
+			rankH, rankLine = 0, nil
+			if s.rank then s.rank:Hide() end
 		end
 		while n > 1 and need(n, true, rankH, helpedH) > room + 0.01 do n = n - 1 end
 	end
