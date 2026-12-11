@@ -85,7 +85,7 @@ test("d1 k: Wrapped shows one x; the window's x comes back", function()
 end)
 
 test("d1 k: the Ride screen has a button 'Tell me when one opens' and no bell-only round button", function()
-	local w = T.newWorld()
+	local w = dofile(T.dir .. "/lib/rings_off.lua")(T)(T.newWorld())
 	local d = T.driver(w, T.ANITA, { spot = "Ratchet" })
 	local r = T.rider(w, T.TESTCHAR, { spot = "Orgrimmar" })
 	T.settle(w)

@@ -3,7 +3,7 @@ local test, eq, ok = T.test, T.eq, T.ok
 
 -- r47 H3 (REV-r47-1): the Home search heading "Drivers to <place>" and its count "N open · M online" share one line.
 test("r47 h3: the Home heading for the longest place stops short of its count", function()
-	local w = T.newWorld()
+	local w = dofile(T.dir .. "/lib/rings_off.lua")(T)(T.newWorld())
 	local d = T.driver(w, T.ANITA, { spot = "Ratchet" })
 	local r = T.rider(w, T.TESTCHAR, { spot = "Orgrimmar" })
 	T.settle(w)

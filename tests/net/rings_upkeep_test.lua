@@ -595,7 +595,7 @@ end)
 
 test("rings upkeep: a driver with the build and one without it at one place both see each other, and a rider can book either", function()
 	local w = T.newWorld({ seed = 5 })
-	local a = ringDriver(w, BOB, { minVer = "2.6.4" }) -- the other driver counts as an older one: told, no member
+	local a = ringDriver(w, BOB, { minVer = "2.6.5" }) -- the other driver counts as an older one: told, no member
 	local b = R.driver(w, ANA, { netOnly = true, rewrite = R.strip, spot = SPOT })
 	w:splitChannel(b, "copy bob")
 	local r = R.rider(w, TESTCHAR, { rewrite = R.off })

@@ -1186,7 +1186,7 @@ end)
 ---------------------------------------------------------------------------
 
 test("Q storm: 12 drivers answer one ping at most once each, spread out", function()
-	local w = newWorld()
+	local w = dofile(dir .. "/lib/rings_off.lua")({ dir = dir })(newWorld())
 	local ds = {}
 	for i = 1, 12 do ds[i] = driver(w, "Lock" .. string.char(64 + i) .. " Driver") end
 	for i = 1, 12 do goOnline(ds[i], { wait = 0 }) end
