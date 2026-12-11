@@ -428,6 +428,10 @@ local function applyRow(row, from, place, t, me)
 		setPlace(d, place) -- (she may have moved: the place of the M she came in)
 		if t - row.age > (d.heard or 0) then d.heard, d.whisperAt = t - row.age, t - row.age end -- only a newer word makes her fresher
 		meta.vouchers[from] = t
+		if row.mark == 1 then
+			meta.firsts = meta.firsts or {}
+			meta.firsts[from] = true
+		end
 		meta.soleSince = nil
 		L.changed = true
 		return false
@@ -436,7 +440,7 @@ local function applyRow(row, from, place, t, me)
 	if trust("toldRow", from, row) == false then L.st.refused = L.st.refused + 1 return false end
 	local nd = buildRow(row, place, from, t)
 	W.drivers[key] = nd
-	L.told[key] = { vouchers = { [from] = t } }
+	L.told[key] = { vouchers = { [from] = t }, firsts = row.mark == 1 and { [from] = true } or {} } -- (firsts: who gave her as heard first-hand; "told" by an honest driver is her honest hearsay, never a strike)
 	L.st.toldTotal = L.st.toldTotal + 1
 	L.changed = true
 	return true -- (no "is online" toast from hearsay: her own D gives it)
@@ -796,11 +800,14 @@ local function auditSecond(t)
 	s.audited = true
 	local flagged = 0
 	for _ in pairs(s.flagged or {}) do flagged = flagged + 1 end
-	local given = 0 -- the rows my home told me (the trust part judges "unknown to the second" against them)
-	for _, meta in pairs(L.told) do
-		if meta.vouchers[h.key] then given = given + 1 end
+	local given, mine = 0, {} -- the rows my home gave as heard first-hand; only those she answers for (a row she marked "told" is her honest hearsay)
+	for rk, meta in pairs(L.told) do
+		if meta.firsts and meta.firsts[h.key] then
+			given = given + 1
+			if s.flagged and s.flagged[rk] then mine[rk] = true end
+		end
 	end
-	if trust("audit", h.key, s.key, s.added or 0, flagged, given) == "rehome" then
+	if trust("audit", h.key, s.key, s.added or 0, flagged, given, mine) == "rehome" then
 		L.tried[h.key] = t + K.RETRY_SAME
 		L.st.rehomed = L.st.rehomed + 1
 		loseHome(t)

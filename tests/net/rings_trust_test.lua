@@ -690,8 +690,8 @@ test("rings trust lying home: a home who lists drivers that are not there is fou
 		end
 	end)
 	ok(answered, "she asked another driver for a second opinion")
-	ok(TR.distrusted(lhKey), "the home is distrusted: eleven of her rows were not known to the second driver")
-	eq(TR.stats().strikes[lhKey], 11, "a strike for every row")
+	ok(TR.distrusted(lhKey), "the home is distrusted: four of the rows the second did not know were asked by the rider herself and bounced")
+	eq(TR.stats().strikes[lhKey], 4, "a strike for each of the four rows she asked")
 	ok(TR.marked(lhKey), "marked: not asked as home again")
 	ok(Mod.home() ~= lhKey, "she has left the lying home")
 	ok(Mod.home() ~= nil, "and has another home (" .. tostring(Mod.home()) .. ")")
@@ -713,6 +713,93 @@ test("rings trust lying home: a home who lists drivers that are not there is fou
 	local ride = r.W.RequestRide(lhKey)
 	ok(ride, "and she can be booked")
 	if ride then r.W.ClearRide() end
+	eq(#w.errors, 0, "no error")
+	T.clean(w)
+end)
+
+test("rings trust honest home (rider): a home whose rows the second driver does not know, because she hears other drivers, is left but is not distrusted: the rider asks the rows herself and they answer", function()
+	local w, r = riderWorld(16, { LH })
+	local Mod, TR = r.W.Mod("Net.RingRider"), r.W.Mod("Net.RingTrust")
+	local codec = r.W.Mod("Net.RingList")
+	local lhKey = r.W.Key(LH)
+	local alive = { [LH] = 6000, [LH2] = 6300, [SO] = 6200 }
+	rD(w, r, LH)
+	local names = {}
+	for i = 1, 8 do
+		names[i] = "Hn" .. alpha(i) .. " Honest"
+		alive[names[i]] = 6000 + i
+		w:addBot(names[i], { spot = SPOT })
+	end
+	local rows = {}
+	for i, n in ipairs(names) do rows[i] = rrow(n, "o", 6000 + i) end
+	rM(w, r, LH, "f", { rows[1], rows[2], rows[3], rows[4], rows[5], rows[6] })
+	rM(w, r, LH, "f", { rows[7], rows[8] })
+	w:advance(2)
+	eq(#Mod.told(), 8, "eight told rows")
+	rD(w, r, LH2, 6300) rD(w, r, SO, 6200)
+	local answered
+	serve(w, r, alive, 150, function(q)
+		if q and q.ask == "s" and not answered then
+			answered = q.to
+			local unknown = {}
+			for i = 1, 6 do
+				local d = listed(r, names[i])
+				if d then unknown[#unknown + 1] = codec.code(r.W.Key(names[i]), d.state, d.price, d.dest) end
+			end
+			rM(w, r, q.to, "s", {}, unknown)
+		end
+	end)
+	ok(answered, "she asked another driver for a second opinion")
+	ok(TR.marked(lhKey), "the home is marked: not asked as home again")
+	ok(Mod.home() ~= lhKey, "she has left the home")
+	ok(not TR.distrusted(lhKey), "but she is not distrusted: the drivers she named are there")
+	eq((TR.stats().invented or {})[lhKey], nil, "not a single strike")
+	local asked = 0
+	for _, q in ipairs(rQs(w, r)) do
+		for i = 1, 6 do if q.to == names[i] and not q.ask then asked = asked + 1 end end
+	end
+	ok(asked >= 1 and asked <= 4, "the rider asked some of the unknown rows herself, at most four (" .. asked .. ")")
+	eq(#w.errors, 0, "no error")
+	T.clean(w)
+end)
+
+test("rings trust honest home (rider): rows an honest home marks as told (her own hearsay, from a liar) are not hers to answer for: the second driver does not know them, the rider asks none, no strike", function()
+	local w, r = riderWorld(17, { LH })
+	local Mod, TR = r.W.Mod("Net.RingRider"), r.W.Mod("Net.RingTrust")
+	local codec = r.W.Mod("Net.RingList")
+	local lhKey = r.W.Key(LH)
+	local alive = { [LH] = 6000, [LH2] = 6300, [SO] = 6200 }
+	rD(w, r, LH)
+	local fakes, rows = {}, {}
+	for i = 1, 8 do
+		fakes[i] = "Hs" .. alpha(i) .. " Heard"
+		rows[i] = { name = fakes[i], state = "o", price = 5000 + i, age = 5, mark = 0 }
+	end
+	rM(w, r, LH, "f", { rows[1], rows[2], rows[3], rows[4], rows[5], rows[6] })
+	rM(w, r, LH, "f", { rows[7], rows[8] })
+	w:advance(2)
+	eq(#Mod.told(), 8, "eight told rows, all marked told by the home")
+	rD(w, r, LH2, 6300) rD(w, r, SO, 6200)
+	local answered
+	serve(w, r, alive, 150, function(q)
+		if q and q.ask == "s" and not answered then
+			answered = q.to
+			local unknown = {}
+			for _, n in ipairs(fakes) do
+				local d = listed(r, n)
+				if d then unknown[#unknown + 1] = codec.code(r.W.Key(n), d.state, d.price, d.dest) end
+			end
+			rM(w, r, q.to, "s", {}, unknown)
+		end
+	end)
+	ok(answered, "she asked another driver for a second opinion")
+	ok(not TR.distrusted(lhKey), "the home is not distrusted: she said these rows were hearsay")
+	eq((TR.stats().invented or {})[lhKey], nil, "not a single strike")
+	local asked = 0
+	for _, q in ipairs(rQs(w, r)) do
+		for _, n in ipairs(fakes) do if q.to == n then asked = asked + 1 end end
+	end
+	eq(asked, 0, "and the rider did not ask them")
 	eq(#w.errors, 0, "no error")
 	T.clean(w)
 end)
@@ -814,11 +901,10 @@ test("rings trust audit: the second opinion says rehome when it knew three open 
 	eq(TR.audit("home twelve", "second a", 1e9, 0, 8), "rehome", "a huge count is only a count")
 	eq(TR.marked("home one"), true, "the mark lasts")
 	eq(TR.stats().homesMarked >= 5, true, "the stats count the marks")
-	-- strikes: a home whose rows were nearly all unknown to the second is distrusted; a new one with a few unknown rows is not
+	-- "unknown to the second" alone is never a strike (her ring may just be another one): only the rider's own checks are
 	eq(TR.audit("liar home", "second a", 0, 11, 11), "rehome", "eleven of eleven rows unknown")
-	ok(TR.distrusted("liar home"), "eleven strikes, all rows dead: distrusted")
-	eq(TR.audit("new home", "second a", 0, 4, 12), "rehome", "four of twelve unknown")
-	ok(not TR.distrusted("new home"), "four strikes but a third of her rows: not distrusted")
+	ok(not TR.distrusted("liar home"), "no strike without a check of my own")
+	eq(TR.stats().strikes["liar home"], nil, "not one")
 	-- she is still shown and bookable: a mark is not an ignore
 	ok(not c.W.Mod("Net.RingGuard").ignored("home one"), "a marked home is not ignored: she may simply be new")
 	w:advance(3600)

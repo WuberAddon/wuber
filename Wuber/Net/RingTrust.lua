@@ -53,6 +53,7 @@ local Mod = W.Module("Net.RingTrust", { "Core.Base" })
 
 -- The one table of tunable numbers of this module.
 local K = {
+	AUDIT_CHECKS = 4,      -- rows the second driver did not know that this client asks itself, at most
 	STRIKES = 4,           -- strikes for invented drivers (with STRIKE_SHARE) that make an informant distrusted for the session
 	FALSE_GONE = 2,        -- false "she is gone" reports (with STRIKE_SHARE) that make a reporter distrusted
 	VERIFY_QUEUE = 8,      -- checks of "gone" reports waiting at most
@@ -276,6 +277,20 @@ end
 local function resolve(s, t)
 	local row = rowOf(s.key)
 	if t - s.at > K.SUSPECT_KEEP then return close(s) end
+	if s.audit then
+		-- a row the second driver did not know, asked by my own whisper: her word after it (alive) or a bounce (dead)
+		if row and row.heard and row.heard > (s.sentAt or s.at) then
+			close(s)
+			return Mod.checked(s.audit, s.key, true)
+		end
+		local off = s.sentAt and base().fb.offlineUntil[s.key]
+		if off and t < off then
+			close(s)
+			return Mod.checked(s.audit, s.key, false)
+		end
+		if not row then close(s) end
+		return
+	end
 	if row and row.heard and row.heard > (s.sentAt or s.at) then
 		-- her own word, after the check went (alive: the report was false) or after the report (it clears the suspicion)
 		if s.sentAt then credit(s, false) end
@@ -368,20 +383,33 @@ local function markHome(key)
 	S.nHomes = S.nHomes + 1
 end
 
+-- "Not known to the second driver" is no proof that a row is dead (her ring may simply be another one), so it is not a
+-- strike. Up to K.AUDIT_CHECKS of the rows the second did not know (flagged: key -> true, rows only the home vouches for) get
+-- a plain question of this client's own, as a suspicion does; the outcome counts as a row checked, and a dead one as a strike,
+-- for the home: the same share rule judges her (4 dead rows and half of those checked).
+local function verifyRows(homeKey, flagged)
+	if type(flagged) ~= "table" then return end
+	local n = 0
+	for key in pairs(flagged) do
+		if n >= K.AUDIT_CHECKS then break end
+		local row = rowOf(key)
+		if row and not S.suspects[key] and S.nSuspects < K.SUSPECT_MAX then
+			S.suspects[key] = { key = key, name = row.name, addr = row.addr or row.name, voices = {}, nVoices = 0, at = now(), audit = homeKey }
+			S.nSuspects = S.nSuspects + 1
+			if #S.queue < K.VERIFY_QUEUE then S.queue[#S.queue + 1] = key end
+			n = n + 1
+		end
+	end
+end
+
 -- The second opinion of a rider about her home lighthouse. added: the open drivers the second knew and the home did not
 -- give (a number or a list), unknown: the home's rows the second does not know (a number or a list), homeRows: the rows
 -- of the home's first list (a number or a list; when left out the caller says the list was short). "rehome" or nil.
-function Mod.audit(homeKey, secondKey, added, unknown, homeRows)
+function Mod.audit(homeKey, secondKey, added, unknown, homeRows, flagged)
 	if not goodKey(homeKey) or not goodKey(secondKey) or homeKey == secondKey then return nil end
 	local full = homeRows ~= nil and count(homeRows) >= K.FIRST_FULL
 	local u = count(unknown)
-	if u > 0 and not S.out[homeKey] then
-		-- every row of hers the second driver does not know is a dead row suspected: a strike, out of the rows judged
-		local e = entry(homeKey)
-		e.invented = e.invented + u
-		e.checked = e.checked + math.max(u, count(homeRows))
-		judge(homeKey, e)
-	end
+	if u > 0 and not S.out[homeKey] then verifyRows(homeKey, flagged) end
 	if (count(added) >= K.HIDDEN_MIN and not full) or count(unknown) >= K.UNKNOWN_MIN then
 		markHome(homeKey)
 		return "rehome"
