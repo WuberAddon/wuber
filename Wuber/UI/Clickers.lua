@@ -700,10 +700,14 @@ local function onLeaveClick()
 	if type(DR) == "table" and DR.LeaveCrew then DR.LeaveCrew() end
 end
 
+local function nowTime()
+	return (type(GetTime) == "function" and GetTime()) or 0
+end
+
 function UB.ShowStayPrompt()
 	if W.InCombat and W.InCombat() then return nil end
 	if type(UI.Toast) ~= "function" then return nil end
-	lastStayPromptAt = (type(GetTime) == "function" and GetTime()) or 0
+	lastStayPromptAt = nowTime()
 	return UI.Toast(L["Stay a minute for the next portal?"], "stay", nil, true, {
 		{ label = L["Stay"], fn = onStayClick },
 		{ label = L["Leave"], fn = onLeaveClick },
@@ -713,7 +717,7 @@ end
 local function maybePromptStay(phase, data)
 	if phase == "h" then
 		if type(data) == "table" and data.helper == W.myKey and data.caster ~= W.myKey and data.key then
-			myClickRides[data.key] = (type(GetTime) == "function" and GetTime()) or 0
+			myClickRides[data.key] = nowTime()
 		end
 		return
 	end
@@ -725,7 +729,7 @@ local function maybePromptStay(phase, data)
 	if not (DR.CaptainKey and DR.CaptainKey()) then return end
 	if DR.LastRide and DR.LastRide() then return end
 	if not (DR.NextWaiting and DR.NextWaiting()) then return end
-	local now = (type(GetTime) == "function" and GetTime()) or 0
+	local now = nowTime()
 	if now - lastStayPromptAt < 5 then return end
 	local clicked = data.key and myClickRides[data.key] and (now - myClickRides[data.key]) <= 120
 	if not clicked and data.key and DR.customers and DR.customers[data.key] then

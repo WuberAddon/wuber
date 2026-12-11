@@ -2798,4 +2798,8 @@ return {
 	{ id = "Advertise <Button> @Build.lua", screen = "helper_shift" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Whisper back: on <Button> @Mini.lua", screen = "helper_shift" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Nice <Button> @Sheets.lua", screen = "helper_shift" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Orgrimmar <Button> @Home.lua", screen = "toast_stay_prompt" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "See all drivers <Button> @Home.lua", screen = "toast_stay_prompt" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Somewhere else <Button> @Home.lua", screen = "toast_stay_prompt" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Summon me <Button> @Home.lua", screen = "toast_stay_prompt" }, -- added by tools/update-gates.sh: probe it, then remove this line
 }
