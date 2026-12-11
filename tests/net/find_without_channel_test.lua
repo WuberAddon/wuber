@@ -14,6 +14,14 @@ local function whisperedQs(w, from, to)
 	return out
 end
 
+local function refuseChannel(client)
+	local prev = client.fire
+	client.fire = function(self, event, ...)
+		if event == "CHAT_MSG_ADDON" and select(3, ...) == "CHANNEL" then return end
+		return prev(self, event, ...)
+	end
+end
+
 local function makeD(dest)
 	return "D~1~" .. (dest or "Ratchet") .. "~1413~500~500~5000~~open~1~0~~2.6.2"
 end
@@ -26,7 +34,7 @@ test("find-without-channel (a): silent channel runs a whisper round and rejoins 
 		w:splitChannel(c, "other")
 	end
 	local r = T.rider(w, TESTCHAR)
-	w:splitChannel(r, "lonely")
+	refuseChannel(r)
 	local stamp = r.env.time()
 	r.W.db.seenDrivers = {
 		[r.W.Key(ANITA)] = { name = ANITA, addr = ANITA, at = stamp - 10 },
@@ -223,7 +231,7 @@ test("find-without-channel (g): after silent-channel rejoin, closed window does 
 	local c = T.rider(w, ANITA)
 	w:splitChannel(c, "other")
 	local r = T.rider(w, TESTCHAR)
-	w:splitChannel(r, "lonely")
+	refuseChannel(r)
 	local stamp = r.env.time()
 	r.W.db.seenDrivers = {
 		[r.W.Key(ANITA)] = { name = ANITA, addr = ANITA, at = stamp - 10 },

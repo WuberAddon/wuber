@@ -415,7 +415,7 @@ test("whisper: round-one peers ignore whispered D, Q and K; ours ignore nothing 
 	clean(w)
 end)
 
-test("channel health: whisper-only after 3 min; one leave and rejoin when a peer hears others there", function()
+test("channel health: whisper-only after 3 min; a client that hears its own echo never leaves the channel", function()
 	local w = newWorld({ realm = T.H.FOUNDER_REALM })
 	local d = client(w, ANITA, { warlock = true, copy = "lonely" })
 	w:splitChannel(d, "lonely", { healOnRejoin = true })
@@ -437,18 +437,12 @@ test("channel health: whisper-only after 3 min; one leave and rejoin when a peer
 		r.W.Ping()
 		w:advance(60)
 	end
-	eq(d.leftChannels, 1, "Anita left WuberNet once")
-	ok(d.W.net.rejoined, "and says so in W.net")
-	w:advance(20)
-	ok(d.W.OnNetwork(), "joined again")
-	r.W.Ping()
-	w:advance(70)
-	local x = r.W.drivers["anita lift"]
-	ok(x and x.via == "CHANNEL", "now heard on the channel: " .. tostring(x and x.via))
+	eq(d.leftChannels, nil, "Anita never left WuberNet")
+	eq(d.W.net.rejoined, false, "and rejoined stays false")
 	eq(r.leftChannels, nil, "Wuber never left")
 	-- never again this session
 	for _ = 1, 6 do w:advance(60) end
-	eq(d.leftChannels, 1, "once only")
+	eq(d.leftChannels, nil, "still never left")
 	noChatSpam(w)
 	clean(w)
 end)
