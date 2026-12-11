@@ -2643,6 +2643,43 @@ do
 	moreScreen("simple_home_empty_more", "Simple rider home, nobody online: More menu open (2.6.3 10c)", true)
 end
 
+---------------------------------------------------------------------------
+-- tests/layout/clicker_toast_screens.lua: 2.6.4 step 05d (clicker_toast)
+---------------------------------------------------------------------------
+
+do
+	local up = {}
+	local function drop()
+		local list = up
+		up = {}
+		for _, t in ipairs(list) do
+			local click = t.GetScript and t:GetScript("OnClick")
+			if click and t:IsShown() then pcall(click, t, "LeftButton", false) end
+		end
+	end
+	screen({ id = "clicker_toast", side = "rider", unfold = true,
+		title = "Rider home: Mia needs a clicker toast with Click to help button",
+		need = gate("the toast (UI.Toast, the tour's home)", function(W)
+			return type(W.UI) == "table" and type(W.UI.Toast) == "function" and haveTour("home")
+		end),
+		run = function(w)
+			undo(drop)
+			return runOf("home")(w)
+		end,
+		post = function(w)
+			local sunk = w.UI.Toast
+			local real = realOf(w.UI, "Toast") or sunk
+			w.UI.Toast = real
+			local okT, t = pcall(real, w.Lf("%s needs a clicker.", "Mia"), "ask", function() end, nil,
+				{ label = w.L["Click to help"], fn = function() end })
+			w.UI.Toast = sunk
+			if not okT or type(t) ~= "table" then return "the clicker toast did not show" end
+			up[#up + 1] = t
+			return true
+		end,
+		afterShot = drop })
+end
+
 screen({ id = "helper_shift", side = "driver",
 	title = "Helper's end-of-shift card",
 	need = gate("helper's end-of-shift card (Driver.ShowSheet, the tour's console_closed)", function(W)

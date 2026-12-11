@@ -22,6 +22,7 @@ WuberLabBarSteps = {
 		-- [05c]
 		{ k = "s", n = 53, t = "Needs a driver with you as crew: after a shift the helper's card shows your clicks and the suggested share." },
 		-- [05d]
+		{ k = "s", n = 54, t = "Press I can click; when a second account asks for clickers, one toast offers Click to help." },
 		-- [05e]
 		{ k = "h", t = "Driver medals" },
 		-- [06a]

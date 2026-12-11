@@ -82,6 +82,7 @@ drawn	%s joined
 drawn	%s left of %s
 drawn	%s min
 drawn	%s more to %s
+drawn	%s needs a clicker.
 drawn	%s new places
 drawn	%s of %s
 drawn	%s offers %s
@@ -208,6 +209,7 @@ drawn	Classic
 drawn	Clear
 drawn	Click Open below to start taking riders
 drawn	Click Start below to begin raid summons
+drawn	Click to help
 drawn	Clickers
 drawn	Clickers available
 drawn	Clickers in a crew: Earnings now shows your own share of this shift, also with Advanced mode off.
