@@ -4171,6 +4171,11 @@ L["Tell a Warlock"] = "Prévenir un démoniste"
 L["Posts one line in guild or party chat asking if anyone knows a Warlock who wants to drive."] = "Publie une ligne dans le chat de guilde ou de groupe pour demander si quelqu'un connaît un démoniste qui veut conduire."
 L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "Vous connaissez un démoniste ? Wuber cherche des chauffeurs d'invocation sur ce royaume."
 
+-- (2.6.4 06b: riders helped, English TODO; translated in 08t)
+-- L["You have brought %d rider where they needed to be."] = "You have brought %d rider where they needed to be."
+-- L["You have brought %d riders where they needed to be."] = "You have brought %d riders where they needed to be."
+-- L["+%d tonight."] = "+%d tonight."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (pas encore assez de monde là-bas pour cliquer sur le portail)."
 -- L[" (where you stand)"] = " (là où vous êtes)"
@@ -4334,10 +4339,5 @@ L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "Vous 
 
 
 
-
--- (2.6.4 06b: riders helped, English TODO; translated in 08t)
--- L["You have brought %d rider where they needed to be."] = "You have brought %d rider where they needed to be."
--- L["You have brought %d riders where they needed to be."] = "You have brought %d riders where they needed to be."
--- L["+%d tonight."] = "+%d tonight."
 
 end
