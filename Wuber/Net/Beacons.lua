@@ -808,11 +808,9 @@ local function tickPush(b)
 	end
 	local sig = signature(b)
 	if not push.online or sig ~= push.sig then
-		local queueOnly -- (a change of my queue alone is not pushed to a list subscriber: her renewal's D brings it)
-		if W.RINGS_ON then queueOnly = push.online and W.Mod("Net.RingList").queueOnly(b, signature, push.sig) end -- rings
 		push.online, push.sig = true, sig
 		for key, r in pairs(fb.riders) do
-			if not askerBooked(key) and not (queueOnly and W.Mod("Net.RingList").subNoQueue(key)) then
+			if not askerBooked(key) then
 				local prev = told[key]
 				if not (prev and prev.sig == sig and t - prev.at < NETK.REPLY_QUIET) then
 					if not owed[key] then

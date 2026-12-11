@@ -67,10 +67,6 @@ local K = {
 	AGE_MAX = 999,        -- age in seconds on the wire
 	CODES_SEND = 30,      -- codes put in a field (W.Encode keeps 60 bytes of a text field)
 	CODES_RECV = 40,      -- codes read from a field
-	LIST_NO_K = true,     -- 2.6.5: no K gossip answers a list question (l, s or d): the M answering it carries the rows (a rider turned away still
-	                      -- gets the K that stageNames sends). Only fewer whispers: nothing on the wire changes meaning
-	SUB_NO_QUEUE = true,  -- 2.6.5: a change of my queue alone is not pushed to my list subscribers (their renewal's D carries it)
-	M_NO_K = true,        -- 2.6.5: and a rider does not answer a home's M with her own K (the home's ring is where those names come from)
 	PROV_TO_RIDERS = false, -- pulled (provisional) rows are not given to riders: a driver's check answer is hearsay to me, and a lying
 	                      -- driver's invented names would reach the riders of honest lighthouses (they are still checked and used for my ring)
 }
@@ -374,34 +370,6 @@ local S = {
 	stats = { f = 0, c = 0, s = 0, d = 0, rows = 0, malformed = 0, ignored = 0, pulled = 0, errors = 0 },
 	lastError = nil,
 }
-
--- True while this rider holds a live list subscription of mine (Net.Beacons: no queue-only pushes to her, K.SUB_NO_QUEUE).
-function Mod.subNoQueue(key)
-	return K.SUB_NO_QUEUE == true and Mod.on() and S.subs[key] ~= nil
-end
-
--- True when my beacon's signature differs from prevSig only by the queue (nil-masked as Net.Rings does for its pushes).
-function Mod.queueOnly(b, signature, prevSig)
-	if not K.SUB_NO_QUEUE or not Mod.on() or not prevSig or type(b) ~= "table" then return false end
-	local q = b.queue
-	b.queue = nil
-	local ok, s = pcall(signature, b)
-	b.queue = q
-	if not ok then return false end
-	local same = S.lastNoQueue == s
-	S.lastNoQueue = s
-	return same
-end
-
--- True: no K gossip goes back for this whisper (Net.Inbox asks before maybeGossip). A list question (l, s, d) is answered by
--- an M, and an M by nothing: the names a K would carry are the lighthouse's business there.
-function Mod.quietK(kind, fields)
-	if not Mod.on() then return false end
-	if kind == "Q" then return K.LIST_NO_K == true and Mod.parseQ(fields) ~= nil end
-	if kind == "M" then return K.M_NO_K == true end
-	return false
-end
-
 
 local function B() return W.Mod("Net.Base") end
 local function now() return B().now() end

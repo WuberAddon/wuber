@@ -79,6 +79,7 @@ local K = {
 	SECOND_WINDOW = 3,             -- the second opinion may come in two M: judged this long after the first
 	SECOND_MAX = 30,               -- ... to this after the first list of a new home
 	SOLE_KEEP = 20,                -- a row only the home vouches for, and the second driver does not know, lives this long (2.6.5: was 150)
+	MOVED_LEAVE = true,            -- 2.6.5: a home who was at the place I ask for and moved away is left for another (Mod.tick)
 	HEARSAY_LIFE = 150,            -- 2.6.5: a row only one informant vouches for, given by her as hearsay (mark 0), lives this long from when she first
 	                               -- told it, however often she says it again; once one such row runs out (or the second opinion did not know it), her
 	                               -- hearsay is not taken again this session (an honest 2.6.4 lighthouse gives riders first-hand rows only). A second
@@ -97,8 +98,6 @@ local K = {
 	OLD_SCAN = 5,                  -- seconds between two looks for older-version drivers in the list
 	BURST_WAIT = 30,               -- with lists on the window-opening burst waits this long for a home before it goes (2.6.5: was 12)
 	M_WAIT = 20,                   -- a ring-capable driver who answered a first list question with her D alone: her M may still come this long after the question; then she did not take me
-	CONFIRM_HOLD = true,           -- 2.6.5: names from a K wait while a list question to a home is out (her M may name them), at most HOME_WAIT ...
-	CONFIRM_TOLD = true,           -- ... and a name a home has told me since is not asked by the confirm round (no Q, so no D and K back)
 	WHERE_MAX = 2,                 -- "Where to?": told open drivers asked with a plain Q at most this many ...
 	WHERE_EVERY = 30,              -- ... in this many seconds
 	WHERE_GAP = 300,               -- and each of them at most once in this long
@@ -269,16 +268,7 @@ function Mod.hold(scope, force, t, opening)
 	elseif scope == "full" then
 		S.loginSeen = true
 	end
-	if scope == "confirm" then
-		-- names a peer passed on: asked at once, not judged; with a list question out they wait for its answer first (once)
-		if K.CONFIRM_HOLD and Mod.listsOn() and Mod.homeAsking() and round and not S.confirmHeld then
-			S.confirmHeld = true
-			round.confirmAt = t + K.HOME_WAIT
-			return true
-		end
-		S.confirmHeld = false
-		return false
-	end
+	if scope == "confirm" then return false end -- names a peer passed on: asked at once, not judged
 	if S.fails > 0 and S.lastFailAt and answeredSince(S.lastFailAt) then
 		S.fails, S.nextAt, S.lastFailAt = 0, 0, nil
 	end
@@ -325,7 +315,7 @@ local L = {
 	whereAt = -1000, whereAsked = {}, -- "Where to?": when told drivers were last asked, and when each was
 	changed = false,
 	st = { l = 0, s = 0, failures = 0, rehomed = 0, homes = 0, ignored = 0, refused = 0, replaced = 0, toldTotal = 0,
-		lapsed = 0, lists = { f = 0, c = 0, s = 0 }, dropped = { g = 0, sole = 0, keep = 0, hidden = 0, open = 0, rehome = 0, hearsay = 0 }, errors = 0, notTaken = 0, whereQ = 0 },
+		lapsed = 0, lists = { f = 0, c = 0, s = 0 }, dropped = { g = 0, sole = 0, keep = 0, hidden = 0, open = 0, rehome = 0, hearsay = 0 }, errors = 0, notTaken = 0, whereQ = 0, moved = 0 },
 	lastError = nil,
 }
 
@@ -423,12 +413,6 @@ end
 function Mod.home()
 	local h = L.home
 	return h and h.state == "home" and h.key or nil
-end
-
--- True while a list question to a would-be home is out (Mod.hold is above L).
-function Mod.homeAsking()
-	local h = L.home
-	return h ~= nil and h.state == "asking"
 end
 
 ---------------------------------------------------------------------------
@@ -1099,6 +1083,21 @@ local function step()
 				caughtHome(t)
 				h = nil
 			end
+			if h and h.state == "home" and K.MOVED_LEAVE and h.place ~= "" then
+				local d = W.drivers[h.key]
+				local here = d and not d.told and d.dest or nil
+				if here and W.SamePlace(here, h.place) then
+					h.wasHere = true
+				elseif here and h.wasHere then
+					-- she was at the place I ask for and has moved away: once her ring narrows to her new place she no longer serves
+					-- mine and answers my renewals with her D alone, which a live subscription with nothing new does too. Another home
+					-- is looked for at once (no failure counted); her rows live TOLD_KEEP unless the new home vouches for them.
+					L.tried[h.key] = t + K.RETRY_SAME
+					L.st.moved = L.st.moved + 1
+					loseHome(t)
+					h = nil
+				end
+			end
 			if h and h.judgeAt and t >= h.judgeAt then
 				-- the resync is over: a row she gave first-hand that neither the lapse answer nor the resync said again is a driver who left
 				h.judgeAt = nil
@@ -1258,10 +1257,6 @@ function Mod.skip(e, scope, force)
 		local rings = W.Mod("Net.Rings")
 		if rings and type(rings.size) == "function" and rings.size() > 0 then return not (e.fav or e.unconfirmed) end
 	end
-	if scope == "confirm" and K.CONFIRM_TOLD and Mod.listsOn() and e.unconfirmed and L.home and L.home.state == "home" then
-		local d = W.drivers[e.key]
-		if d and d.told then return true end -- my home told me about her since the K: no Q needed
-	end
 	if scope ~= "full" or not Mod.listsOn() then return false end
 	local h = L.home
 	if not h or h.state ~= "home" then return false end
@@ -1282,5 +1277,5 @@ function Mod.listStats()
 		backingOff = L.nextAt > now(), homes = s.homes, rehomed = s.rehomed, told = toldCount(), toldTotal = s.toldTotal,
 		dropped = { g = s.dropped.g, sole = s.dropped.sole, keep = s.dropped.keep, hidden = s.dropped.hidden, open = s.dropped.open, rehome = s.dropped.rehome, hearsay = s.dropped.hearsay },
 		lists = { f = s.lists.f, c = s.lists.c, s = s.lists.s }, ignored = s.ignored, refused = s.refused,
-		replaced = s.replaced, errors = s.errors, notTaken = s.notTaken, lapsed = s.lapsed, whereQ = s.whereQ, home = Mod.home() }
+		replaced = s.replaced, errors = s.errors, notTaken = s.notTaken, lapsed = s.lapsed, whereQ = s.whereQ, moved = s.moved, home = Mod.home() }
 end

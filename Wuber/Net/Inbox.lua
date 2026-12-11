@@ -141,9 +141,7 @@ W.On("CHAT_MSG_ADDON", function(prefix, text, chan, sender, _, _, localID, chanN
 		fb.offlineUntil[key] = nil
 		local good = goodName(name)
 		if good then rememberPeer(key, good, addr) end
-		local quietK
-		if W.RINGS_ON then quietK = W.Mod("Net.RingList").quietK(kind, f) end -- rings
-		if kind ~= "F" and not quietK then maybeGossip(addr, key, kind) end
+		if kind ~= "F" then maybeGossip(addr, key, kind) end
 	end
 	-- shared flight prices ride on the same exchanges (and on a 2.2.1 driver's beacon, spread out)
 	if chan == "WHISPER" then
