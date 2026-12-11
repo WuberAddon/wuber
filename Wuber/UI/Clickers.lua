@@ -109,13 +109,17 @@ end
 
 local board = nil
 
-local function onOffer(row)
-	local key = row.clickKey
+local function offerKey(key)
 	local cl = CL()
-	if not (key and cl) then return end
+	if not (key and cl) then return false end
 	local ok = cl.Offer(key)
 	if ok and UI.Toast then UI.Toast(WORDS.sent, "info") end
 	UB.Update()
+	return ok
+end
+
+local function onOffer(row)
+	offerKey(row.clickKey)
 end
 
 local function buildBoard(body)
@@ -648,6 +652,67 @@ local function wireShare()
 end
 
 ---------------------------------------------------------------------------
+-- (2.6.4) Quiet toast for "I can click" players when a Warlock asks for clickers
+---------------------------------------------------------------------------
+
+local TOAST_GAP = 600
+local TOAST_HOUR = 3600
+local TOAST_MAX_HOUR = 3
+
+local function toastStamp()
+	if type(time) ~= "function" then return nil end
+	local ok, v = pcall(time)
+	return ok and type(v) == "number" and v or nil
+end
+
+local function maybeAskToast(key, name)
+	local cl = CL()
+	if not (cl and cl.Built() and cl.BoardOn() and cl.IsAvailable()) then return false end
+	name = W.Str(name)
+	if not (key and name) or cl.Offered(key) then return false end
+	if type(W.InCombat) == "function" and W.InCombat() == true then return false end
+	if type(W.InInstance) == "function" and W.InInstance() == true then return false end
+	if type(W.RideActive) == "function" and W.RideActive() == true then return false end
+	if type(UI.Toast) ~= "function" then return false end
+	if type(UI.MayOpen) == "function" and UI.MayOpen("toast") ~= true then return false end
+	local t = toastStamp()
+	local db = W.db
+	if not t or type(db) ~= "table" then return false end
+	if type(db.clicker) ~= "table" then db.clicker = { n = 0, via = {} } end
+	local raw = type(db.clicker.toastAt) == "table" and db.clicker.toastAt or {}
+	local kept = {}
+	for _, at in ipairs(raw) do
+		if type(at) == "number" and t - at < TOAST_HOUR and at <= t + 60 then
+			if t - at < TOAST_GAP then
+				db.clicker.toastAt = raw
+				return false
+			end
+			kept[#kept + 1] = at
+		end
+	end
+	if #kept >= TOAST_MAX_HOUR then
+		db.clicker.toastAt = kept
+		return false
+	end
+	local short = (type(W.Short) == "function" and W.Short(name)) or name
+	local function openTab()
+		if type(UI.Toggle) == "function" then UI.Toggle(true) end
+		if type(UI.SelectTab) == "function" then UI.SelectTab("Clickers") end
+	end
+	local function clickFor()
+		offerKey(key)
+	end
+	local shown = UI.Toast(W.Lf("%s needs a clicker.", short), "ask", openTab, nil, { label = W.L["Click to help"], fn = clickFor })
+	if not shown then
+		db.clicker.toastAt = kept
+		return false
+	end
+	kept[#kept + 1] = t
+	db.clicker.toastAt = kept
+	return true
+end
+
+---------------------------------------------------------------------------
 -- Wiring (only when built)
 ---------------------------------------------------------------------------
 
@@ -656,7 +721,11 @@ local function wire()
 	if not (cl and cl.Built()) then return end
 	if UI.AddTab then UI.AddTab("Clickers", UB.Build) end
 	wireShare()
-	W.Listen("CLICKERS", function(what)
+	W.Listen("CLICKERS", function(what, key, name)
+		if what == "ask_heard" then
+			maybeAskToast(key, name)
+			return
+		end
 		if board and board.body:IsVisible() then UB.Update() end
 		if what ~= "board" and what ~= "avail" and D.Refresh then D.Refresh(true) end
 	end)
