@@ -8,6 +8,7 @@ WuberLabBarSteps = {
 		-- [00b]
 		{ k = "h", t = "Your first shift" },
 		-- [02a]
+		{ k = "s", n = 21, t = "On a Warlock that was never paid as a driver: the Drive tab shows Your first shift with five ticks. Open with your crew: the first three are ticked." },
 		-- [02b]
 		{ k = "h", t = "Pioneer Drivers" },
 		-- [04a]
