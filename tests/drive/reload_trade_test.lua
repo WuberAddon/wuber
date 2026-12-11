@@ -158,3 +158,41 @@ test("drive.trade: late pick-up preserves pre-reload accept state and TRADE_CLOS
 	eq(d4.W.Drive.Stats().copper, 50000, "TRADE_CLOSED used savedTrade pre-reload money even when NPC still resolved")
 	T.clean(w2)
 end)
+
+test("drive.trade: duplicate TRADE_CLOSED at same timestamp does not overwrite DR.lastTrade", function()
+	local w, d, r = setupArrivedTrade()
+	w:typeTradeMoney(r.player, 5, 0, 0)
+	w:tradeAccept(r.player)
+	w:advance(0.3)
+
+	local d2 = w:reload(d)
+	w:advance(1)
+	local DR = d2.W.Drive
+	eq(DR.trade, nil, "control: DR.trade is nil right after reload")
+
+	local origUnitName, origUnitIsPlayer = d2.env.UnitName, d2.env.UnitIsPlayer
+	local origGetTargetTradeMoney = d2.env.GetTargetTradeMoney
+	d2.env.UnitName = function(u)
+		if u == "NPC" then return TESTCHAR end
+		return origUnitName(u)
+	end
+	d2.env.UnitIsPlayer = function(u)
+		if u == "NPC" then return true end
+		return origUnitIsPlayer(u)
+	end
+	d2.env.GetTargetTradeMoney = function() return 0 end
+
+	-- Real client fires TRADE_CLOSED twice at the same millisecond for completed trades
+	d2:fire("TRADE_CLOSED")
+	d2:fire("TRADE_CLOSED")
+	d2.env.UnitName, d2.env.UnitIsPlayer = origUnitName, origUnitIsPlayer
+	d2.env.GetTargetTradeMoney = origGetTargetTradeMoney
+
+	ok(DR.lastTrade ~= nil, "DR.lastTrade is set after TRADE_CLOSED")
+	eq(DR.lastTrade and DR.lastTrade.money, 50000, "duplicate TRADE_CLOSED did not overwrite DR.lastTrade with zeroed record")
+
+	d2:fire("UI_INFO_MESSAGE", 0, d2.env.ERR_TRADE_COMPLETE)
+	w:advance(0.5)
+	eq(DR.Stats().copper, 50000, "UI_INFO_MESSAGE after duplicate TRADE_CLOSED still counts pre-reload 5g")
+	T.clean(w)
+end)

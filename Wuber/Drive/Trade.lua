@@ -238,7 +238,7 @@ W.On("TRADE_CLOSED", function()
 		if savedTrade then
 			t = savedTrade
 			savedTrade = nil
-		elseif openTradeRecord(true) then
+		elseif not (DR.lastTrade and DR.lastTrade.closedAt == now()) and openTradeRecord(true) then
 			update()
 			t = DR.trade
 		end
