@@ -174,6 +174,7 @@ local function riders(open)
 		end
 	end
 	W.Char().wizard = true
+	W.Char().pioneerRaceHidden = true
 	W.db.holdTip = true
 	W.db.drive.stats.rides = 16
 	DR.SkipTarget = function() return cs[1], "cast" end

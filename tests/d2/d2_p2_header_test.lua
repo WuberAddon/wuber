@@ -117,6 +117,7 @@ test("d2 p2: folded console with three riders: the page visibly goes on (the Cre
 		cs[i] = { name = n, key = n:lower(), state = i == 1 and "lead" or "queued", at = t0 - 10 * i, wantsPrice = true }
 	end
 	W.Char().wizard = true
+	W.Char().pioneerRaceHidden = true
 	W.db.holdTip = true
 	W.db.drive.stats.rides = 16
 	DR.SkipTarget = function() return cs[1], "cast" end
