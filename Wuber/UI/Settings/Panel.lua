@@ -846,6 +846,11 @@ function Mod.openBug()
 	if type(b) == "table" and type(b.Open) == "function" then call(b.Open) end
 end
 
+function Mod.openFeedback()
+	local b = UI.Bug
+	if type(b) == "table" and type(b.OpenFeedback) == "function" then call(b.OpenFeedback) end
+end
+
 local function buildHelp(win)
 	help.texts = {}
 	local p = CreateFrame("Frame", nil, pagesOf(win))
@@ -991,6 +996,20 @@ local function buildHelp(win)
 	T.Tip(bugBtn, W.L["Report a bug"], W.L["Opens a short report to copy. Other players' names are left out and nothing is sent: you paste it in the comments on Wuber's CurseForge page."])
 	help.bug = bugBtn
 	help.bugRow = bugRow
+	-- (2.6.4, 09a) Send feedback row directly under Report a bug
+	local fbRow = T.Card(c, INNER, 60, { colour = "card", radius = 12, shadow = false })
+	local _, fbHead = paragraph(fbRow, 12, W.L["Got an idea?"], HELP_HEAD_PX, "white", "bold", INNER - 140, 14)
+	local _, fbBody = paragraph(fbRow, 12, W.L["Tell us what would make Wuber better."], HELP_PX, "muted", "regular", INNER - 140, 14)
+	help.feedbackHead, help.feedbackBody = fbHead, fbBody
+	help.feedbackW = RowsMod.pillW(W.L["Send feedback"], 112, 30)
+	local fbBtn = T.Pill(fbRow, W.L["Send feedback"], "dark", help.feedbackW, 30)
+	fbBtn:SetPoint("RIGHT", fbRow, "RIGHT", -10, 0)
+	fbBtn.fill:SetColor("raised")
+	fbBtn:HookScript("OnLeave", function(self) self.fill:SetColor("raised") end)
+	safeScript(fbBtn, "OnClick", function() Mod.openFeedback() end)
+	T.Tip(fbBtn, W.L["Send feedback"], W.L["Send an idea or feedback from inside the game. The Wuber Helper delivers it."])
+	help.feedback = fbBtn
+	help.feedbackRow = fbRow
 	Mod.helpLayout(WIN_W)
 end
 
@@ -1043,7 +1062,9 @@ function Mod.helpLayout(w)
 	end
 	y = y + row(help.tipRow, help.tipHead, help.tipBody, help.tipW) + 8
 	help.tops[#help.cards + 1] = y -- the bug row
-	y = y + row(help.bugRow, help.bugHead, help.bugBody, help.bugW) + 16
+	y = y + row(help.bugRow, help.bugHead, help.bugBody, help.bugW) + 8
+	help.tops[#help.cards + 2] = y -- the feedback row
+	y = y + row(help.feedbackRow, help.feedbackHead, help.feedbackBody, help.feedbackW) + 16
 	c:SetHeight(y)
 	help.height = y
 end
