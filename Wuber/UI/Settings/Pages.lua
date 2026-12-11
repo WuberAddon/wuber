@@ -3,7 +3,7 @@
 --   small helpers split out of UI.Settings.Panel (a pure move, no change in what anything does).
 -- API: UI.HELP_TITLE, UI.HELP, UI.HELP_FOOTER (the text of the Help page)
 -- Internals: Mod.SECTIONS, Mod.sectionRanges, Mod.paragraph, Mod.placePara, Mod.creditsText, Mod.pagesOf, Mod.mayTravel, Mod.coverTab, Mod.pushedShown, Mod.coverSoon, Mod.panelMove, Mod.sectionMove,
---   Mod.helpTitle, Mod.timeFormat, Mod.scaleNow, Mod.badgeMotion, Mod.linesFor, Mod.optionsFrame, Mod.realmTypeRow, Mod.syncRealmType, buildOptionsPage
+--   Mod.helpTitle, Mod.timeFormat, Mod.scaleNow, Mod.badgeMotion, Mod.linesFor, Mod.optionsFrame, Mod.realmTypeRow, Mod.syncRealmType, Mod.SetRealmTypePickerOpen, buildOptionsPage
 -- Pages (design 2, N): st.pages is one frame the size of the window that cuts its children off; Settings, Help and
 --   a section are pushed into it (A.Push) and popped (A.PopPage). In combat the swap is at once (opts.secure).
 -- Options page: at login one plain frame "WuberOptionsPage" goes into the game's Options > AddOns list when the client
@@ -69,6 +69,8 @@ function Mod.syncRealmType()
 	end
 end
 
+function Mod.SetRealmTypePickerOpen() end
+
 function Mod.realmTypeRow(parent, y)
 	local r, open, picker, regSeg, selRegion
 	local function setOpen(want)
@@ -116,6 +118,7 @@ function Mod.realmTypeRow(parent, y)
 		if r.group then r.group:Layout() end
 		if type(UI.LayoutSettings) == "function" then UI.LayoutSettings() end
 	end
+	Mod.SetRealmTypePickerOpen = setOpen
 	local realmTip = W.L["The game no longer names your realm. Choose the realm type your character plays on, so Wuber shows drivers and Pioneer Drivers from your own world."]
 	r, y = RowsMod.row(parent, y, W.L["Realm type"], realmTypeDesc(), realmTip,
 		nil, nil, { right = "button", value = W.L["Choose"], onClick = function() setOpen(not open) end })

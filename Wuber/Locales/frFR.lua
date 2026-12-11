@@ -4171,6 +4171,20 @@ L["Tell a Warlock"] = "Prévenir un démoniste"
 L["Posts one line in guild or party chat asking if anyone knows a Warlock who wants to drive."] = "Publie une ligne dans le chat de guilde ou de groupe pour demander si quelqu'un connaît un démoniste qui veut conduire."
 L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "Vous connaissez un démoniste ? Wuber cherche des chauffeurs d'invocation sur ce royaume."
 
+-- UI/Settings/Panel.lua (2.6.4 step 07, translated in 08t)
+-- L["Realm type"] = "Realm type"
+-- L["realm server region eu us pve pvp rp rppvp hardcore"] = "realm server region eu us pve pvp rp rppvp hardcore"
+-- L["Not known"] = "Not known"
+-- L["EU"] = "EU"
+-- L["US"] = "US"
+-- L["PvE"] = "PvE"
+-- L["PvP"] = "PvP"
+-- L["RP"] = "RP"
+-- L["RP-PvP"] = "RP-PvP"
+-- L["Hardcore"] = "Hardcore"
+-- L["%s · Set by you."] = "%s · Set by you."
+-- L["The game no longer names your realm. Choose the realm type your character plays on, so Wuber shows drivers and Pioneer Drivers from your own world."] = "The game no longer names your realm. Choose the realm type your character plays on, so Wuber shows drivers and Pioneer Drivers from your own world."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (pas encore assez de monde là-bas pour cliquer sur le portail)."
 -- L[" (where you stand)"] = " (là où vous êtes)"
@@ -4329,24 +4343,4 @@ L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "Vous 
 -- L["tells the price, "] = "annonce le prix, "
 -- L["the summoning spell"] = "le sort d'invocation"
 -- L["would cost "] = "coûterait "
-
-
-
-
-
-
--- UI/Settings/Panel.lua (2.6.4 step 07, translated in 08t)
--- L["Realm type"] = "Realm type"
--- L["realm server region eu us pve pvp rp rppvp hardcore"] = "realm server region eu us pve pvp rp rppvp hardcore"
--- L["Not known"] = "Not known"
--- L["EU"] = "EU"
--- L["US"] = "US"
--- L["PvE"] = "PvE"
--- L["PvP"] = "PvP"
--- L["RP"] = "RP"
--- L["RP-PvP"] = "RP-PvP"
--- L["Hardcore"] = "Hardcore"
--- L["%s · Set by you."] = "%s · Set by you."
--- L["The game no longer names your realm. Choose the realm type your character plays on, so Wuber shows drivers and Pioneer Drivers from your own world."] = "The game no longer names your realm. Choose the realm type your character plays on, so Wuber shows drivers and Pioneer Drivers from your own world."
-
 end

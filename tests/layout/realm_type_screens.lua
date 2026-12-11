@@ -50,21 +50,33 @@ local function restoreState(w)
 	db.serverRuleset = s.serverRuleset
 	db.serverRulesetChosen = s.serverRulesetChosen
 	if type(w.SetAdvanced) == "function" then w.SetAdvanced(s.advanced) end
-	local st = w.UI and w.UI.settings
-	if st and st.controls and st.controls.realmTypePicker and st.controls.realmTypePicker:IsShown() then
-		if st.controls.realmTypeBtn and st.controls.realmTypeBtn:GetScript("OnClick") then
-			st.controls.realmTypeBtn:GetScript("OnClick")(st.controls.realmTypeBtn)
-		end
+	local Pages = type(w.Mod) == "function" and w.Mod("UI.Settings.Pages") or nil
+	if Pages and type(Pages.SetRealmTypePickerOpen) == "function" then
+		Pages.SetRealmTypePickerOpen(false)
 	end
 	if w.UI and type(w.UI.UpdateSettings) == "function" then pcall(w.UI.UpdateSettings) end
 	if w.UI and type(w.UI.LayoutSettings) == "function" then pcall(w.UI.LayoutSettings) end
 end
 
+local function stage(w)
+	local ok, M = pcall(w.Mod, "UI.WhatsNew")
+	if ok and type(M) == "table" and type(M.Hide) == "function" then pcall(M.Hide) end
+	local UI = w.UI
+	if type(UI.SelectTab) == "function" and type(UI.state) == "table" and UI.state.tab ~= "Drive" then
+		if type(UI.CloseSettings) == "function" then pcall(UI.CloseSettings, true) end
+		if type(w.Char) == "function" and type(w.Char()) == "table" then w.Char().wizard = true end
+		pcall(UI.SelectTab, "Drive")
+	end
+	local D = w.Driver
+	if type(D) == "table" and type(D.ShowScreen) == "function" then pcall(D.ShowScreen, "messages") end
+end
+
 local function scrollToRealmRow(w)
 	local st = w.UI and w.UI.settings
 	if not st then return end
-	st.scrollTarget = st.scrollMax or 0
-	st.scroll = st.scrollTarget
+	local target = math.max(st.scrollMin or 0, math.min(st.scrollMax or 0, 150))
+	st.scrollTarget = target
+	st.scroll = target
 	if st.content and st.clip then
 		st.content:ClearAllPoints()
 		st.content:SetPoint("TOPLEFT", st.clip, "TOPLEFT", 0, st.scroll)
@@ -82,13 +94,16 @@ function X.install(L, W)
 		side = "settings",
 		title = "Settings: This window, Realm type Not known with picker open",
 		run = function(w)
+			stage(w)
+			local r = base.run(w)
+			if r ~= true then return r end
 			saveAndSetUnknown(w)
 			w.UI.OpenSettings("window")
 			local st = w.UI.settings
 			if not (st and st.controls and st.controls.realmTypeBtn) then return "no realmTypeBtn" end
-			if st.controls.realmTypeBtn:GetScript("OnClick") then
-				st.controls.realmTypeBtn:GetScript("OnClick")(st.controls.realmTypeBtn)
-			end
+			local Pages = type(w.Mod) == "function" and w.Mod("UI.Settings.Pages") or nil
+			if not (Pages and type(Pages.SetRealmTypePickerOpen) == "function") then return "no SetRealmTypePickerOpen" end
+			Pages.SetRealmTypePickerOpen(true)
 			scrollToRealmRow(w)
 			return true
 		end,
@@ -101,14 +116,15 @@ function X.install(L, W)
 		side = "settings",
 		title = "Settings: This window, Realm type set by player (US RP-PvP)",
 		run = function(w)
+			stage(w)
+			local r = base.run(w)
+			if r ~= true then return r end
 			saveAndSetUnknown(w)
 			if type(w.SetRuleset) == "function" then w.SetRuleset("US-RPPvP") end
 			w.UI.OpenSettings("window")
-			local st = w.UI.settings
-			if st and st.controls and st.controls.realmTypePicker and st.controls.realmTypePicker:IsShown() then
-				if st.controls.realmTypeBtn and st.controls.realmTypeBtn:GetScript("OnClick") then
-					st.controls.realmTypeBtn:GetScript("OnClick")(st.controls.realmTypeBtn)
-				end
+			local Pages = type(w.Mod) == "function" and w.Mod("UI.Settings.Pages") or nil
+			if Pages and type(Pages.SetRealmTypePickerOpen) == "function" then
+				Pages.SetRealmTypePickerOpen(false)
 			end
 			scrollToRealmRow(w)
 			return true

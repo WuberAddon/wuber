@@ -1163,11 +1163,9 @@ do
 		db.serverRuleset = s.serverRuleset
 		db.serverRulesetChosen = s.serverRulesetChosen
 		if type(w.SetAdvanced) == "function" then w.SetAdvanced(s.advanced) end
-		local st = w.UI and w.UI.settings
-		if st and st.controls and st.controls.realmTypePicker and st.controls.realmTypePicker:IsShown() then
-			if st.controls.realmTypeBtn and st.controls.realmTypeBtn:GetScript("OnClick") then
-				st.controls.realmTypeBtn:GetScript("OnClick")(st.controls.realmTypeBtn)
-			end
+		local Pages = type(w.Mod) == "function" and w.Mod("UI.Settings.Pages") or nil
+		if Pages and type(Pages.SetRealmTypePickerOpen) == "function" then
+			Pages.SetRealmTypePickerOpen(false)
 		end
 		if w.UI and type(w.UI.UpdateSettings) == "function" then pcall(w.UI.UpdateSettings) end
 		if w.UI and type(w.UI.LayoutSettings) == "function" then pcall(w.UI.LayoutSettings) end
@@ -1190,9 +1188,9 @@ do
 			w.UI.OpenSettings("window")
 			local st = w.UI.settings
 			if not (st and st.controls and st.controls.realmTypeBtn) then return "no realmTypeBtn" end
-			if st.controls.realmTypeBtn:GetScript("OnClick") then
-				st.controls.realmTypeBtn:GetScript("OnClick")(st.controls.realmTypeBtn)
-			end
+			local Pages = type(w.Mod) == "function" and w.Mod("UI.Settings.Pages") or nil
+			if not (Pages and type(Pages.SetRealmTypePickerOpen) == "function") then return "no SetRealmTypePickerOpen" end
+			Pages.SetRealmTypePickerOpen(true)
 			scrollToRealmRow(w)
 			return true
 		end,
@@ -1204,11 +1202,9 @@ do
 			saveAndSetUnknown(w)
 			if type(w.SetRuleset) == "function" then w.SetRuleset("US-RPPvP") end
 			w.UI.OpenSettings("window")
-			local st = w.UI.settings
-			if st and st.controls and st.controls.realmTypePicker and st.controls.realmTypePicker:IsShown() then
-				if st.controls.realmTypeBtn and st.controls.realmTypeBtn:GetScript("OnClick") then
-					st.controls.realmTypeBtn:GetScript("OnClick")(st.controls.realmTypeBtn)
-				end
+			local Pages = type(w.Mod) == "function" and w.Mod("UI.Settings.Pages") or nil
+			if Pages and type(Pages.SetRealmTypePickerOpen) == "function" then
+				Pages.SetRealmTypePickerOpen(false)
 			end
 			scrollToRealmRow(w)
 			return true

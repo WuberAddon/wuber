@@ -1140,7 +1140,7 @@ function X.install(L, W)
 	do
 		local src = debug and debug.getinfo and debug.getinfo(1, "S").source or ""
 		local dir = src:match("^@(.*)[/\\]")
-		for _, file in ipairs({ "dec_n_screens.lua", "realm_type_screens.lua" }) do
+		for _, file in ipairs({ "realm_type_screens.lua", "dec_n_screens.lua" }) do
 			local ch = dir and loadfile(dir .. "/" .. file)
 			if ch then
 				local okx, J = pcall(ch)

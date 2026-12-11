@@ -178,11 +178,32 @@ test("realm type known: Settings row shows Not known, opens picker on real click
 	ok(not st.controls.realmTypePicker:IsShown(), "picker closes after choosing")
 	eq(st.controls.realmTypeBtn:IsShown(), true, "Change button is shown after player choice")
 	eq(st.controls.realmTypeBtn.label:GetText(), W.L["Change"], "button label is Change")
+	local baseW = st.controls.realmTypeBtn:GetWidth()
+	st.realmTypeRow:SetValue("Choose a realm type")
+	ok(st.controls.realmTypeBtn:GetWidth() > baseW, "SetValue grows r.button for a wider label")
+	st.realmTypeRow:SetValue(W.L["Change"])
+	eq(st.controls.realmTypeBtn:GetWidth(), baseW, "SetValue resizes r.button back for Change")
 	ok((st.realmTypeRow.sub:GetText() or ""):find("US RP%-PvP") ~= nil, "row shows US RP-PvP")
 	ok((st.realmTypeRow.sub:GetText() or ""):find("Set by you") ~= nil, "row shows Set by you")
 	-- Also check Advanced mode keeps the row
 	W.SetAdvanced(true)
 	w:advance(0.2)
 	ok(st.realmTypeRow:IsShown(), "realmTypeRow stays shown in Advanced mode")
+	clean(w)
+end)
+
+test("realm type known: non-empty unrecognized realm name falls back to saved choice and serverRuleset", function()
+	local w = newWorld()
+	local c = w:addClient("Unrecognized", { spot = "Orgrimmar", class = "WARLOCK" })
+	c.realm = "Mystery Realm"
+	c.env.GetRealmName = function() return "Mystery Realm" end
+	c.env.GetNormalizedRealmName = function() return "MysteryRealm" end
+	c.env.UnitFullName = function() return c.name, "MysteryRealm" end
+	c.env.UnitGUID = function() return "Player-" .. "9555-00000001" end
+	settle(w)
+	eq(c.W.Ruleset(), nil, "unrecognized realm name starts nil")
+	ok(c.W.SetRuleset("EU-RP"), "SetRuleset saves choice")
+	eq(c.W.Ruleset(), "EU-RP", "Ruleset returns saved choice when realm name is unrecognized")
+	eq(c.W.RulesetChosen(), true, "RulesetChosen is true for unrecognized realm name")
 	clean(w)
 end)

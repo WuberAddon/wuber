@@ -4171,6 +4171,20 @@ L["Tell a Warlock"] = "흑마법사에게 알리기"
 L["Posts one line in guild or party chat asking if anyone knows a Warlock who wants to drive."] = "길드나 파티 채팅에 운행할 흑마법사를 아는지 묻는 한 줄을 올립니다."
 L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "흑마법사를 아시나요? Wuber가 이 서버에서 소환 기사를 찾고 있습니다."
 
+-- UI/Settings/Panel.lua (2.6.4 step 07, translated in 08t)
+-- L["Realm type"] = "Realm type"
+-- L["realm server region eu us pve pvp rp rppvp hardcore"] = "realm server region eu us pve pvp rp rppvp hardcore"
+-- L["Not known"] = "Not known"
+-- L["EU"] = "EU"
+-- L["US"] = "US"
+-- L["PvE"] = "PvE"
+-- L["PvP"] = "PvP"
+-- L["RP"] = "RP"
+-- L["RP-PvP"] = "RP-PvP"
+-- L["Hardcore"] = "Hardcore"
+-- L["%s · Set by you."] = "%s · Set by you."
+-- L["The game no longer names your realm. Choose the realm type your character plays on, so Wuber shows drivers and Pioneer Drivers from your own world."] = "The game no longer names your realm. Choose the realm type your character plays on, so Wuber shows drivers and Pioneer Drivers from your own world."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (그곳에 차원문을 클릭할 사람이 아직 부족합니다)."
 -- L[" (where you stand)"] = " (지금 서 있는 곳)"
@@ -4329,24 +4343,4 @@ L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "흑�
 -- L["tells the price, "] = "가격을 알리는 중, "
 -- L["the summoning spell"] = "소환 주문"
 -- L["would cost "] = "예상 요금 "
-
-
-
-
-
-
--- UI/Settings/Panel.lua (2.6.4 step 07, translated in 08t)
--- L["Realm type"] = "Realm type"
--- L["realm server region eu us pve pvp rp rppvp hardcore"] = "realm server region eu us pve pvp rp rppvp hardcore"
--- L["Not known"] = "Not known"
--- L["EU"] = "EU"
--- L["US"] = "US"
--- L["PvE"] = "PvE"
--- L["PvP"] = "PvP"
--- L["RP"] = "RP"
--- L["RP-PvP"] = "RP-PvP"
--- L["Hardcore"] = "Hardcore"
--- L["%s · Set by you."] = "%s · Set by you."
--- L["The game no longer names your realm. Choose the realm type your character plays on, so Wuber shows drivers and Pioneer Drivers from your own world."] = "The game no longer names your realm. Choose the realm type your character plays on, so Wuber shows drivers and Pioneer Drivers from your own world."
-
 end

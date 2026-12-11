@@ -240,7 +240,7 @@ function W.Ruleset()
 		end
 		return rs
 	end
-	if (r and r ~= "") or (n and n ~= "") or not chars then return nil end -- named: the name decides
+	if not chars then return nil end
 	local c = chars[me]
 	if id and type(db.serverRuleset) == "table" and type(db.serverRulesetChosen) == "table" and db.serverRulesetChosen[id] == true then
 		local sr = db.serverRuleset[id]
@@ -254,6 +254,10 @@ function W.Ruleset()
 			return sr
 		end
 	end
+	if type(c) == "table" and c.rulesetChosen == true and type(c.ruleset) == "string" and RULESETS[c.ruleset] then
+		return c.ruleset
+	end
+	if (r and r ~= "") or (n and n ~= "") then return nil end -- named: the name decides unless the player chose
 	local m = type(c) == "table" and c.ruleset or nil
 	if type(m) == "string" and RULESETS[m] then
 		if id then
