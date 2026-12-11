@@ -634,8 +634,9 @@ local function expireTold(t)
 			dropTold(key, "hidden")
 		else
 			local live = false
-			for v in pairs(meta.vouchers) do
-				if vouching(v, t) then live = true break end
+			for v, at in pairs(meta.vouchers) do
+				-- (a row her informant gave only as hearsay lives while she says it again: her answering renewals do not keep it)
+				if vouching(v, t) and ((meta.firsts and meta.firsts[v]) or t - at < K.TOLD_KEEP) then live = true break end
 			end
 			if not live then dropTold(key, "keep")
 			elseif meta.soleSince and t - meta.soleSince >= K.SOLE_KEEP then dropTold(key, "sole") end
@@ -768,8 +769,8 @@ end
 
 local function refreshVouched(key, t)
 	for rk, meta in pairs(L.told) do
-		if meta.vouchers[key] then
-			meta.vouchers[key] = t -- (her word on the rows is renewed; the rows' own age is not)
+		if meta.vouchers[key] and meta.firsts and meta.firsts[key] then
+			meta.vouchers[key] = t -- (her word on the rows she gave as heard first-hand is renewed; the rows' own age is not; hearsay is not renewed by an answer)
 		end
 	end
 end
@@ -1053,6 +1054,11 @@ function Mod.skip(e, scope, force)
 		return closedSkip(e)
 	end
 	if force and S.autoAt ~= base().now() then return false end
+	if scope == "full" and Mod.on() and amOpen() then
+		-- an open driver whose ring has members is told about them by the ring: the open-window round asks only favourites and names to confirm
+		local rings = W.Mod("Net.Rings")
+		if rings and type(rings.size) == "function" and rings.size() > 0 then return not (e.fav or e.unconfirmed) end
+	end
 	if scope ~= "full" or not Mod.listsOn() then return false end
 	local h = L.home
 	if not h or h.state ~= "home" then return false end

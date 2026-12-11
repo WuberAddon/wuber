@@ -425,3 +425,42 @@ test("rings fix protocol: the place picked on the simple 'Where to?' screen is t
 	eq(q and q.fields[4], SPOT, "for the place picked")
 	T.clean(w)
 end)
+
+---------------------------------------------------------------------------
+-- A home's hearsay rows do not live for ever on her renewals; an open driver with a ring is not asked by the open-window round
+---------------------------------------------------------------------------
+
+test("rings fix protocol: a row the home gave only as hearsay (mark 0) is not kept alive by her answering renewals; a first-hand row of hers is", function()
+	local w, r = handRider(36, { LH })
+	local Mod = r.W.Mod("Net.RingRider")
+	dFrom(w, r, LH)
+	mFrom(w, r, LH, "f", { row("Pha Ntom", 6000, "o", 5, 0), row("Rea Lone", 6100, "o", 5, 1) })
+	w:advance(2)
+	ok(r.W.drivers[r.W.Key("Pha Ntom")] and r.W.drivers[r.W.Key("Rea Lone")], "both rows are told")
+	local seen = #qsFrom(w, r.player.name)
+	for _ = 1, 400 do
+		w:advance(1)
+		local qs = qsFrom(w, r.player.name)
+		for i = seen + 1, #qs do
+			if qs[i].to:lower() == LH:lower() and qs[i].ask then dFrom(w, r, LH) end
+		end
+		seen = #qs
+	end
+	eq(Mod.home(), r.W.Key(LH), "she is still home and answering")
+	ok(r.W.drivers[r.W.Key("Pha Ntom")] == nil, "the hearsay row aged out although she kept answering")
+	ok(r.W.drivers[r.W.Key("Rea Lone")] ~= nil, "her first-hand row is still there")
+	T.clean(w)
+end)
+
+test("rings fix protocol: an open driver whose ring has members does not ask the seen drivers in a window-open round; favourites and a pressed Ping still go", function()
+	local w = T.newWorld({ seed = SEED })
+	local c = lighthouse(w)
+	for i = 1, 3 do member(w, c, dname(i), 6000 + i * 100) w:advance(1) end
+	w:advance(3)
+	ok(c.W.Mod("Net.Rings").size() > 0, "her ring has members")
+	local Mod = c.W.Mod("Net.RingRider")
+	ok(Mod.skip({ key = "seen one" }, "full", false) == true, "a seen driver is not asked by the round")
+	ok(Mod.skip({ key = "fav one", fav = true }, "full", false) == false, "a favourite is")
+	ok(Mod.skip({ key = "seen one" }, "full", true) == false, "a pressed Ping drivers asks everybody")
+	T.clean(w)
+end)
