@@ -245,6 +245,8 @@ local TOAST_KIND = {
 	update = { colour = "accent", glyph = "star", stay = 8 },
 	-- (decisions N) "3 settings reset." with its Undo button (UI.UndoToast): 10 s to change your mind
 	undo = { colour = "accent", glyph = "check", stay = 10 },
+	-- (2.6.4 05b) "Stay a minute for the next portal?" with [Stay] and [Leave] buttons
+	stay = { colour = "accent", glyph = "summon", stay = 15 },
 }
 -- glyphs on light circles are drawn in ink, on dark ones in white
 local LIGHT = { glow = true, accent = true, gold = true, amber = true, magenta = true, muted = true } -- (design 1) accent is the one violet: ink on it

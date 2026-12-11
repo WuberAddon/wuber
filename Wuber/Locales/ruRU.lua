@@ -4261,6 +4261,11 @@ L["Tell a Warlock"] = "Позвать чернокнижника"
 L["Posts one line in guild or party chat asking if anyone knows a Warlock who wants to drive."] = "Отправляет строку в чат гильдии или группы с вопросом, знает ли кто-то чернокнижника, желающего водить."
 L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "Знаете чернокнижника? Wuber ищет водителей призыва на этом сервере."
 
+-- TODO (2.6.4 05b, translated in 08t)
+-- L["Stay a minute for the next portal?"] = "Stay a minute for the next portal?"
+-- L["Stay"] = "Stay"
+-- L["Leave"] = "Leave"
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (там пока недостаточно людей, чтобы кликнуть по порталу)."
 -- L[" (where you stand)"] = " (где вы стоите)"

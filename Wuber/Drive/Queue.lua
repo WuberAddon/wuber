@@ -1548,6 +1548,9 @@ function DR.Apply(kind, from, a, b, c3, d, e, f, g, h, i, j, k)
 	elseif kind == "SVC" then
 		applyService(mine, a, b, c3, d)
 		return
+	elseif kind == "STAY" then
+		if not mine and DR.ApplyStay then DR.ApplyStay(from, a, now) end
+		return
 	elseif kind == "TPL" then
 		if mine then return end
 		if a and (TEMPLATE_KINDS[a] or (type(DR.TEMPLATES) == "table" and DR.TEMPLATES[a] ~= nil)) and b then

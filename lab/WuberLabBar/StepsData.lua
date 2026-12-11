@@ -17,6 +17,7 @@ WuberLabBarSteps = {
 		{ k = "h", t = "Your clicks" },
 		-- [05a]
 		-- [05b]
+		{ k = "s", n = 52, t = "Needs two accounts: one opens as a driver with the other as crew. On the crew account, the Stay for the next portal choice is there and can be switched on and off." },
 		-- [05c]
 		-- [05d]
 		-- [05e]

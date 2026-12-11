@@ -4171,6 +4171,11 @@ L["Tell a Warlock"] = "흑마법사에게 알리기"
 L["Posts one line in guild or party chat asking if anyone knows a Warlock who wants to drive."] = "길드나 파티 채팅에 운행할 흑마법사를 아는지 묻는 한 줄을 올립니다."
 L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "흑마법사를 아시나요? Wuber가 이 서버에서 소환 기사를 찾고 있습니다."
 
+-- TODO (2.6.4 05b, translated in 08t)
+-- L["Stay a minute for the next portal?"] = "Stay a minute for the next portal?"
+-- L["Stay"] = "Stay"
+-- L["Leave"] = "Leave"
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (그곳에 차원문을 클릭할 사람이 아직 부족합니다)."
 -- L[" (where you stand)"] = " (지금 서 있는 곳)"

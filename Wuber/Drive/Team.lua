@@ -31,6 +31,7 @@
 --   BLK key, reason, date   UBL key
 --   IOU op i|a|u|v, id, riderKey, cover, expires, rideId (2.3.0, the raincheck book)
 --   HRD name, kind i|l|p, text (2.6.3, what a clicker on my own window heard in chat; bulk lane, info only)
+--   STAY seconds (2.6.4, clicker asks to stay up to 120 s or 0 to cancel/leave)
 --   HI also: place, map, mode, danger "level:seconds:zone" (2.3.0)
 --   CRW name:L,name:H,name:P,...  (the captain's crew list; P = an "Add anyway" helper
 --       without Wuber: never a rider, never trusted, never asked)
@@ -149,7 +150,7 @@ local function pack(kind, ...)
 end
 
 -- Kinds whose newer message makes a queued older one stale: it is replaced in place.
-local LATEST = { HI = true, CFG = true, SVC = true, PAU = true, CRW = true }
+local LATEST = { HI = true, CFG = true, SVC = true, PAU = true, CRW = true, STAY = true }
 
 local function queue(item)
 	local kind = item.ch ~= "WHISPER" and item.text:match("^([^~]*)") or nil
@@ -566,6 +567,7 @@ end
 -- Forget what the old captain's crew said (open, mode, run, stations, summoners).
 local function forgetCrewState()
 	DR.crewOpen, DR.crewMode, DR.crewRaidRun, DR.crewStations, DR.crewSummoners = nil, nil, nil, nil, nil
+	if DR.ClearStay then DR.ClearStay() end
 end
 
 -- A crew member's own settings, which the captain's CFG overwrites (Drive.Queue applyConfig): kept aside, in the
@@ -804,6 +806,13 @@ local function heardWhisper(kind, key, sender, p)
 		if ch.captain ~= "" and W.Key(ch.captain) == key then applyCrew(p[3]) end
 		return
 	end
+	if kind == "STAY" then
+		local rk = DR.ResolveKey and DR.ResolveKey(sender) or key
+		if rk and rk ~= W.myKey and DR.TrustKey(rk) and DR.units[rk] and DR.Apply then
+			DR.Apply("STAY", rk, p[3])
+		end
+		return
+	end
 end
 
 ---------------------------------------------------------------------------
@@ -819,7 +828,7 @@ local GROUP_KINDS = { CFG = true, PAU = true, SVC = true, TPL = true, ASK = true
 	-- (#72) a crew window whispered an asker (Drive.AutoReply): the one hour holds on every own window
 	RPL = true,
 	-- (2.6.3 14c) what a clicker on my own window heard in public chat (Drive.Leads): info only
-	HRD = true }
+	HRD = true, STAY = true }
 local LEAD_KINDS = { CFG = true, PAU = true, SVC = true, TPL = true }
 
 local function onAddon(prefix, text, ch, sender)

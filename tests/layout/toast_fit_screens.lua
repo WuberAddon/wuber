@@ -15,11 +15,16 @@ function X.install(L, W)
 	if not (base and type(base.run) == "function" and type(W.UI.Toast) == "function") then return added end
 	local realToast, realUndo = W.UI.Toast, W.UI.UndoToast
 	local up = {}
-	local function show(w, text, kind, undo)
+	local function show(w, text, kind, undo, stayPrompt)
 		local sunk = w.UI.Toast
 		w.UI.Toast = realToast
-		local t = realToast(text, kind, function() end)
-		if t and undo and type(realUndo) == "function" then up[#up + 1] = realUndo("3 settings reset.", function() end) end
+		local t
+		if stayPrompt and w.UI.ClickersBoard and type(w.UI.ClickersBoard.ShowStayPrompt) == "function" then
+			t = w.UI.ClickersBoard.ShowStayPrompt()
+		else
+			t = realToast(text, kind, function() end)
+			if t and undo and type(realUndo) == "function" then up[#up + 1] = realUndo("3 settings reset.", function() end) end
+		end
 		w.UI.Toast = sunk
 		if type(t) ~= "table" then return false end
 		up[#up + 1] = t
@@ -32,12 +37,12 @@ function X.install(L, W)
 		end
 		up = {}
 	end
-	local function scene(id, title, text, kind, undo)
+	local function scene(id, title, text, kind, undo, stayPrompt)
 		L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = { id = id, side = "rider", unfold = true, title = title,
 			run = function(w) return base.run(w) end,
 			-- (post runs once the page has settled, after the tour set the fold and the sizes: the toast is placed against the phone as it stands)
 			post = function(w)
-				if not show(w, text, kind, undo) then return "the toast did not show" end
+				if not show(w, text, kind, undo, stayPrompt) then return "the toast did not show" end
 				return true
 			end,
 			afterShot = drop }
@@ -49,6 +54,8 @@ function X.install(L, W)
 		"No place called " .. ("x"):rep(44) .. "~", "warn")
 	scene("toast_long_stack", "Rider home: a long toast with an Undo toast stacked under it",
 		"No place called " .. ("Stormwind Harbour Crossing "):rep(1) .. "Inn", "portal", true)
+	scene("toast_stay_prompt", "Clickers: Stay a minute for the next portal toast",
+		nil, "stay", false, true)
 	return added
 end
 

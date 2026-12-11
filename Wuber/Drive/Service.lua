@@ -475,6 +475,7 @@ function DR.CheckLastRide()
 	closingLastRide = true
 	local ch = DR.char()
 	if ch then ch.lastRide = nil end
+	if DR.ClearStay then DR.ClearStay() end
 	if W.Driver and type(W.Driver.SetOnline) == "function" then
 		local ok, err = pcall(W.Driver.SetOnline, false, nil, true)
 		if not ok and W.Error then W.Error("lastRide SetOnline", err) end

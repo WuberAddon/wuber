@@ -6,7 +6,7 @@
 --   crew": the usual crew offer) and anyone's "I can click" card. Its own tab and rows only: nothing on Ride, Trips,
 --   the driver list or the map. (2.6.0) A board row says the Warlock's suggested split, and a trade with a crew member
 --   shows that member's suggested share so far (Drive.Cut, read only) under the trade window.
--- API: UI.ClickersBoard (Build, Update, Board, WORDS, SplitText, ShareLine), D.ClickersCrew
+-- API: UI.ClickersBoard (Build, Update, Board, WORDS, SplitText, ShareLine, ShowStayPrompt), D.ClickersCrew
 -- Internals: WORDS, ageText, needText, board, buildBoard, crewCard, offerRow, layoutAsk, needState, onNeed, drawNeed,
 --   onAdd, drawAvail, canCard, drawCan, shareBand, shareLine, showShare, wireShare
 -- Uses: UI.Kit, UI.Driver.Screens, UI.Driver.Wizard
@@ -624,8 +624,97 @@ local function wireShare()
 end
 
 ---------------------------------------------------------------------------
+-- (2.6.4 05b) Clicker's "Stay a minute for the next portal?" prompt
+---------------------------------------------------------------------------
+
+local STAY_SECONDS = 120
+local myClickRides = {}
+local stayTimerToken = 0
+local lastStayPromptAt = -100
+
+local function leavePartySafe()
+	W.AfterCombat(function()
+		if W.InGroup and not W.InGroup() then return end
+		local fn = type(C_PartyInfo) == "table" and C_PartyInfo.LeaveParty or nil
+		if type(fn) ~= "function" then fn = LeaveParty end
+		if type(fn) == "function" then W.Try("leave", fn) end
+	end)
+end
+
+local function onStayClick()
+	local DR = W.Drive
+	if type(DR) == "table" and type(DR.Send) == "function" then
+		DR.Send("STAY", STAY_SECONDS)
+	end
+	stayTimerToken = stayTimerToken + 1
+	local tok = stayTimerToken
+	if W.After then
+		W.After(STAY_SECONDS, function()
+			if tok ~= stayTimerToken then return end
+			local dr = W.Drive
+			if type(dr) ~= "table" then return end
+			if dr.IsCaptain and dr.IsCaptain() then return end
+			if not (dr.CaptainKey and dr.CaptainKey()) then return end
+			if dr.opts and dr.opts().kickAfter == false then return end
+			leavePartySafe()
+			if dr.LeaveCrew then dr.LeaveCrew() end
+		end)
+	end
+end
+
+local function onLeaveClick()
+	stayTimerToken = stayTimerToken + 1
+	local DR = W.Drive
+	if type(DR) == "table" and type(DR.Send) == "function" then
+		DR.Send("STAY", 0)
+	end
+	leavePartySafe()
+	if type(DR) == "table" and DR.LeaveCrew then DR.LeaveCrew() end
+end
+
+function UB.ShowStayPrompt()
+	if W.InCombat and W.InCombat() then return nil end
+	if type(UI.Toast) ~= "function" then return nil end
+	lastStayPromptAt = (type(GetTime) == "function" and GetTime()) or 0
+	return UI.Toast(L["Stay a minute for the next portal?"], "stay", nil, true, {
+		{ label = L["Stay"], fn = onStayClick },
+		{ label = L["Leave"], fn = onLeaveClick },
+	})
+end
+
+local function maybePromptStay(phase, data)
+	if phase == "h" then
+		if type(data) == "table" and data.helper == W.myKey and data.caster ~= W.myKey and data.key then
+			myClickRides[data.key] = (type(GetTime) == "function" and GetTime()) or 0
+		end
+		return
+	end
+	if phase ~= "s" or type(data) ~= "table" or data.caster == W.myKey then return end
+	if W.InCombat and W.InCombat() then return end
+	local DR = W.Drive
+	if type(DR) ~= "table" then return end
+	if DR.IsCaptain and DR.IsCaptain() then return end
+	if not (DR.CaptainKey and DR.CaptainKey()) then return end
+	if DR.LastRide and DR.LastRide() then return end
+	if not (DR.NextWaiting and DR.NextWaiting()) then return end
+	local now = (type(GetTime) == "function" and GetTime()) or 0
+	if now - lastStayPromptAt < 5 then return end
+	local clicked = data.key and myClickRides[data.key] and (now - myClickRides[data.key]) <= 120
+	if not clicked and data.key and DR.customers and DR.customers[data.key] then
+		local helps = DR.customers[data.key].helps
+		clicked = type(helps) == "table" and helps[W.myKey] == true
+	end
+	if not clicked then return end
+	UB.ShowStayPrompt()
+end
+
+---------------------------------------------------------------------------
 -- Wiring (only when built)
 ---------------------------------------------------------------------------
+
+local function wireStay()
+	W.Listen("DRIVE_RITUAL", function(_, phase, data) maybePromptStay(phase, data) end)
+end
 
 local function wire()
 	local cl = CL()
@@ -643,4 +732,7 @@ local function wire()
 	W.Every(10, function() if board and board.body:IsVisible() then UB.Update() end end)
 end
 -- (at login: the tab is added once the window is built; nothing reaches another file while this one loads)
-W.OnLogin(wire)
+W.OnLogin(function()
+	wire()
+	wireStay()
+end)
