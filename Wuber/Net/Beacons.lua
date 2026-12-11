@@ -6,7 +6,7 @@
 --   W.Prominence, CX.ping, W.Ping, W.provider, W.engine, W.DriverImpl, W.SetEngine,
 --   W.SetLocalDriver, W.Provider, W.DriverBeacon, W.BeaconFor, W.PriceOk, W.RealmHere,
 --   W.CleanRealm, CX.isolated, CX.beacon, CX.found, W.SendBeacon, W.RiderBooked,
---   W.SetDriving, NETK.{RIDER_KEEP,PUSH_MAX,REPLY_QUIET,REPLY_CAP,STAGGER_MAX,BOOKED_FOR,DRIVER_TTL_WHISPER}
+--   W.SetDriving, NETK.{RIDER_KEEP,PUSH_MAX,REPLY_QUIET,REPLY_CAP,STAGGER_MAX,BOOKED_FOR,DRIVER_TTL_WHISPER,PRICE_GRACE_WHISPER}
 -- Internals: beaconFor, chanFlag, dangerLevel, heardBeacon, heardPing, heardWhisperPing, impl, tickBeacon,
 --   tickPass (the passphrase flag to whisper riders riding with us), whisperBeacon; hook slots noteOnline (set by Net.Favourites), noteDirectory (Net.Discovery),
 --   noteWire (our D field 23, the driver's note) and noteHeard (field 23 of a heard D), both set by Net.DriverList; noteFull (set here: the note was left out, D too long),
@@ -36,24 +36,25 @@ local plain, str, num = W.Plain, W.Str, W.Num
 
 W.hiddenDrivers = W.hiddenDrivers or {} -- beacons of hidden drivers (shown again at once if unhidden)
 
-NETK.DRIVER_TTL_WHISPER = 360 -- whisper/guild/group drivers stay listed past one closed-window round (300 s) plus jitter
+NETK.DRIVER_TTL_WHISPER = 660 -- whisper/guild/group drivers stay listed past one closed-window round (600 s) plus jitter
+NETK.PRICE_GRACE_WHISPER = 360 -- how long a whispered price counts; not tied to how long a driver is listed
 
 local function driverTTL(d)
 	return (d and d.via ~= nil and d.via ~= "CHANNEL") and NETK.DRIVER_TTL_WHISPER or NETK.DRIVER_TTL
 end
 
--- Drops drivers not heard from for 150 s (360 s when last heard by whisper). Fires "DRIVERS" if any went.
+-- Drops drivers not heard from for 150 s (and 660 s since whisperAt when heard by whisper). Fires "DRIVERS" if any went.
 function W.ExpireDrivers()
 	local t, gone = now(), false
 	for key, d in pairs(W.drivers) do
-		if t - (d.heard or 0) > driverTTL(d) then
+		if t - (d.heard or 0) > NETK.DRIVER_TTL and (d.whisperAt == nil or t - d.whisperAt > NETK.DRIVER_TTL_WHISPER) then
 			W.drivers[key] = nil
 			if W.FindLog then W.FindLog.Dropped(key) end
 			gone = true
 		end
 	end
 	for key, d in pairs(W.hiddenDrivers) do
-		if t - (d.heard or 0) > driverTTL(d) then W.hiddenDrivers[key] = nil end
+		if t - (d.heard or 0) > NETK.DRIVER_TTL and (d.whisperAt == nil or t - d.whisperAt > NETK.DRIVER_TTL_WHISPER) then W.hiddenDrivers[key] = nil end
 	end
 	if gone then W.Fire("DRIVERS") end
 	return gone
@@ -467,7 +468,7 @@ W.BeaconFor = beaconFor
 
 local beacon = { online = false, sig = nil, at = -1000, nextAt = 0, pending = false }
 local beaconedPrices = {} -- price -> when last beaconed (channel/community: 150 s)
-local whisperPrices = {}  -- price -> when last whispered (whisper/guild/group: 360 s)
+local whisperPrices = {}  -- price -> when last whispered (whisper/guild/group: NETK.PRICE_GRACE_WHISPER, 360 s)
 
 local function signature(b) -- position alone is not a change (a queue change is, within the 5 s gap)
 	return table.concat({ b.dest, tostring(b.mapID), b.price, b.service, b.state, b.team, b.seats,
@@ -478,7 +479,7 @@ local function signature(b) -- position alone is not a change (a queue change is
 end
 
 -- Whether a request at `price` is fair: at least our price now, or a price we beaconed in
--- the last 150 s on the channel (360 s by whisper).
+-- the last 150 s on the channel (NETK.PRICE_GRACE_WHISPER, 360 s, by whisper).
 function W.PriceOk(price, current)
 	price = localInt(price) or 0
 	if price >= (current or 0) then return true end
@@ -486,7 +487,7 @@ function W.PriceOk(price, current)
 	local at = beaconedPrices[price]
 	if at ~= nil and t - at <= NETK.DRIVER_TTL then return true end
 	local wat = whisperPrices[price]
-	return wat ~= nil and t - wat <= NETK.DRIVER_TTL_WHISPER
+	return wat ~= nil and t - wat <= NETK.PRICE_GRACE_WHISPER
 end
 
 -- Whether we hear anyone else on the channel (sent as D's field 14, for the whisper
@@ -621,11 +622,11 @@ end
 -- Being a driver: the whisper fallback (riders who can't hear us on the channel)
 ---------------------------------------------------------------------------
 
+local fallbackWaiting = TransportMod.fallbackWaiting
+
 NETK.RIDER_KEEP = 330   -- a rider who whispered us a Q gets our changes for this long (5.5 min: riders ask a quiet driver every 5 min)
-NETK.PUSH_MAX = 25      -- ... at most this many riders (the latest; was 10)
+NETK.PUSH_MAX = 600     -- memory cap of fb.riders (oldest go first)
 NETK.REPLY_QUIET = 15   -- one whispered answer per rider per this many seconds
-NETK.REPLY_CAP = 10     -- whispered answers in any 15 s at once (more are staggered, below)
-NETK.STAGGER_MAX = 24   -- answers past the cap: one about a second apart, at most this many more
 NETK.BOOKED_FOR = 600   -- a rider who booked with us gets no answers or pushes for this long
 
 -- Our beacon by addon whisper to one rider. Returns whether it was queued.
@@ -636,24 +637,6 @@ local function whisperBeacon(addr, b)
 	beaconedPrices[b.price] = t
 	whisperPrices[b.price] = t
 	return true
-end
-
--- The riders who whispered us a Q in the last 5.5 min, the latest first (at most 10).
-local function recentRiders()
-	local t, list = now(), {}
-	for key, r in pairs(fb.riders) do
-		if t - r.at <= NETK.RIDER_KEEP then
-			list[#list + 1] = r
-		else
-			fb.riders[key] = nil
-		end
-	end
-	table.sort(list, function(a, b)
-		if a.at ~= b.at then return a.at > b.at end
-		return a.key < b.key
-	end)
-	while #list > NETK.PUSH_MAX do table.remove(list) end
-	return list
 end
 
 -- Whether a rider has a ride with us: they asked us for a ride (R) or their ride with us ended
@@ -681,104 +664,153 @@ local function askerBooked(key)
 	return hasRide(key)
 end
 
--- Q by whisper: a rider who can't hear the channel asks us. Answered with our D by whisper
--- after a moment (0.3-1.5 s), at most once per rider per 15 s and ten in any 15 s; not at
--- all while we aren't driving (the rider still gets our D when we go online, for 5.5 min).
--- (past ten answers in 15 s the next 24 are spread about a second
--- apart instead of dropped; one answer per rider per Q (a pending one is not doubled); none
--- to a rider who has booked, checked again when it goes.)
-local pushPending = {} -- [key] = true: a staggered push to this rider is still to go (tickPush)
--- (noPush: a Q heard over the guild or group route: answered the same way, but the asker is never put on the push list)
+local owed = {} -- [key] = { key, addr, at, repeats }: riders we owe our beacon (or X)
+local told = {} -- [key] = { sig, at }: beacon signature (or "X") we last whispered them, and when
+
+local function pruneRiders(t)
+	local count = 0
+	for key, r in pairs(fb.riders) do
+		if t - r.at > NETK.RIDER_KEEP then
+			fb.riders[key] = nil
+		else
+			count = count + 1
+		end
+	end
+	if count > NETK.PUSH_MAX then
+		local list = {}
+		for _, r in pairs(fb.riders) do list[#list + 1] = r end
+		table.sort(list, function(a, b)
+			if a.at ~= b.at then return a.at < b.at end
+			return a.key < b.key
+		end)
+		for i = 1, count - NETK.PUSH_MAX do
+			fb.riders[list[i].key] = nil
+		end
+	end
+	for key, v in pairs(told) do
+		if t - v.at > NETK.RIDER_KEEP then told[key] = nil end
+	end
+end
+
+-- Drains owed riders at the outbox's own pace, topping up to a watermark of 2 waiting whispers.
+-- Order: repeat askers (untold) newest first, first-time askers (untold) newest first, already-told newest first.
+local function drainOwed()
+	if not next(owed) then return end
+	local slots = 2 - fallbackWaiting()
+	if slots <= 0 then return end
+	local t = now()
+	local list, tiers = {}, {}
+	for key, r in pairs(owed) do
+		if t - r.at > NETK.RIDER_KEEP or askerBooked(key) then
+			owed[key] = nil
+		else
+			list[#list + 1] = r
+			local rb = beaconFor(key)
+			local sig = rb and signature(rb) or "X"
+			if told[key] and told[key].sig == sig then
+				tiers[key] = 3
+			elseif (r.repeats or 0) > 0 then
+				tiers[key] = 1
+			else
+				tiers[key] = 2
+			end
+		end
+	end
+	if #list == 0 then return end
+	table.sort(list, function(a, b)
+		local ta, tb = tiers[a.key], tiers[b.key]
+		if ta ~= tb then return ta < tb end
+		if a.at ~= b.at then return a.at > b.at end
+		return a.key < b.key
+	end)
+	local sentCount = 0
+	for _, r in ipairs(list) do
+		if sentCount >= slots then break end
+		t = now()
+		if t - r.at > NETK.RIDER_KEEP or askerBooked(r.key) then
+			owed[r.key] = nil
+		else
+			local rb = beaconFor(r.key)
+			local sig = rb and signature(rb) or "X"
+			local sent
+			if rb then
+				sent = whisperBeacon(r.addr, rb)
+			else
+				sent = whisperKind(r.addr, "X")
+			end
+			if sent then
+				owed[r.key] = nil
+				told[r.key] = { sig = sig, at = t }
+				fb.replyAt[r.key] = t
+				sentCount = sentCount + 1
+			else
+				break
+			end
+		end
+	end
+end
+
+-- Q by whisper: a rider who can't hear the channel asks us. Recorded in fb.riders (unless noPush
+-- for guild/group) and owed our beacon if we are driving, drained at the outbox's pace.
 local function heardWhisperPing(addr, key, noPush)
 	local t = now()
 	if not noPush then fb.riders[key] = { key = key, addr = addr, at = t } end
-	if not beaconFor(key) or askerBooked(key) then return end
-	if fb.replyPending[key] or pushPending[key] then return end
-	local last = fb.replyAt[key]
-	if last and t - last < NETK.REPLY_QUIET then return end
-	for i = #fb.replies, 1, -1 do
-		if t - fb.replies[i] >= NETK.REPLY_QUIET then table.remove(fb.replies, i) end
+	if askerBooked(key) then
+		owed[key] = nil
+		return
 	end
-	local n = #fb.replies
-	if n >= NETK.REPLY_CAP + NETK.STAGGER_MAX then return end
-	-- the first few at once (the send burst), then about one a second: the outbox's own pace,
-	-- so the queue never backs up past its whisper-fallback limit
-	local delay = 0.3 + math.random() * 1.2
-	if n >= 4 then delay = (n - 3) * 1.0 + math.random() * 0.5 end
-	fb.replyAt[key] = t
-	fb.replies[#fb.replies + 1] = t
-	fb.replyPending[key] = true
-	W.After(delay, function()
-		fb.replyPending[key] = nil
-		if askerBooked(key) then return end
-		whisperBeacon(addr, beaconFor(key))
-	end)
+	local b = beaconFor(key)
+	if not b then return end
+	local sig = signature(b)
+	local prev = told[key]
+	if prev and prev.sig == sig and t - prev.at < NETK.REPLY_QUIET then return end
+	local cur = owed[key]
+	if cur then
+		cur.addr = addr
+		cur.at = t
+		if not (prev and prev.sig == sig) then
+			cur.repeats = (cur.repeats or 0) + 1
+		end
+	else
+		owed[key] = { key = key, addr = addr, at = t, repeats = 0 }
+	end
+	drainOwed()
 end
 
 -- Every second: our beacon changed (state, price, dest... not the position), or we went
--- online or offline -> the same D (or X) by whisper to the riders who asked by whisper in
--- the last 5.5 min. At most one such round per 5 s.
--- (AUD-29: the first PUSH_NOW go at once (the outbox's burst), the rest about a second
--- apart, the outbox's own pace, so a busy driver's 25 riders all hear it and the outbox's
--- whisper-fallback limit never drops one. A staggered one sends what is true when it goes:
--- our beacon then, or X if we went offline meanwhile; a send the outbox refused is tried
--- again a little later, and a rider counts as told only once it went.)
-local push = { sig = nil, at = -1000, online = false }
-local PUSH_NOW, PUSH_RETRY, PUSH_TRIES = 4, 5, 3
-local function pushOne(r, tries)
-	local b, sent = beaconFor(nil), nil
-	if b then
-		if askerBooked(r.key) then return end
-		sent = whisperBeacon(r.addr, b)
-		if sent then fb.replyAt[r.key] = now() end -- just told: a Q from them now needs no answer
-	else
-		sent = whisperKind(r.addr, "X")
-	end
-	if not sent and tries < PUSH_TRIES then
-		pushPending[r.key] = true
-		W.After(PUSH_RETRY, function()
-			pushPending[r.key] = nil
-			pushOne(r, tries + 1)
-		end)
-	end
-end
-local function pushAll(list)
-	local n = 0
-	for _, r in ipairs(list) do
-		n = n + 1
-		if n <= PUSH_NOW then
-			pushOne(r, 1)
-		else
-			pushPending[r.key] = true
-			W.After((n - PUSH_NOW) * 1.0, function()
-				pushPending[r.key] = nil
-				pushOne(r, 1)
-			end)
-		end
-	end
-end
+-- online or offline -> every rider who asked by whisper in the last 5.5 min is owed our D (or X),
+-- drained at the outbox's pace up to a watermark of 2 waiting whispers.
+local push = { sig = nil, online = false }
 local function tickPush(b)
+	local t = now()
+	pruneRiders(t)
 	if not b then
 		if push.online then
 			push.online, push.sig = false, nil
-			local list = {}
-			for _, r in ipairs(recentRiders()) do
-				if not pushPending[r.key] then list[#list + 1] = r end
+			for key, r in pairs(fb.riders) do
+				if not askerBooked(key) and not owed[key] then
+					owed[key] = { key = key, addr = r.addr, at = r.at, repeats = 0 }
+				end
 			end
-			pushAll(list)
 		end
+		drainOwed()
 		return
 	end
 	local sig = signature(b)
-	if push.online and sig == push.sig then return end
-	if now() - push.at < NETK.BEACON_GAP then return end
-	push.online, push.sig, push.at = true, sig, now()
-	local list = {}
-	for _, r in ipairs(recentRiders()) do
-		-- (not to a rider who booked, nor one whose answer or push is about to go: one D, not two)
-		if not askerBooked(r.key) and not fb.replyPending[r.key] and not pushPending[r.key] then list[#list + 1] = r end
+	if not push.online or sig ~= push.sig then
+		push.online, push.sig = true, sig
+		for key, r in pairs(fb.riders) do
+			if not askerBooked(key) then
+				local prev = told[key]
+				if not (prev and prev.sig == sig and t - prev.at < NETK.REPLY_QUIET) then
+					if not owed[key] then
+						owed[key] = { key = key, addr = r.addr, at = r.at, repeats = 0 }
+					end
+				end
+			end
+		end
 	end
-	pushAll(list)
+	drainOwed()
 end
 
 -- HUNT-112: a rider who asks us by whisper (another copy of the channel: no channel D reaches
