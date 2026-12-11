@@ -446,3 +446,42 @@ test("swarm rings: --rings lowers the version floor for the clients under test, 
 	local good, err = pcall(Swarm.simulate, keep)
 	ok(not good and tostring(err):find("no ring ever formed", 1, true) ~= nil, "a rings run without a ring fails loudly: " .. tostring(err))
 end)
+
+test("swarm accounting: list messages (M) count as discovery whispers, with a column of their own; riders ask for a place; signs of life are in the metrics", function()
+	local Swarm = lib()
+	local o = { players = 60, minutes = 8, warm = 0, seed = 5, rings = "lists", driverShare = 0.1, noChannel = 0, founder = false, keepLog = true, wantShare = 1 }
+	local M, scn = Swarm.simulate(o)
+	ok(Swarm.DISCOVERY_KINDS.M == true, "M is a discovery kind")
+	local tot, sd, byKind = 0, 0, 0
+	for _, r in ipairs(scn.A.recs) do
+		for k, b in pairs(r.b) do sd = sd + (b.sd or 0) end
+		for _, kind in ipairs({ "D", "X", "Q", "K", "M" }) do byKind = byKind + (r.tot["s:" .. kind .. ":W"] or 0) end
+		tot = tot + (r.tot["s:M:W"] or 0)
+	end
+	ok(tot > 0, "list messages were sent by whisper (" .. tot .. ")")
+	eq(sd, byKind, "the discovery count holds every one of D X Q K M")
+	ok(M.driver.sentM and M.driver.sentM.n == M.driver.minutes, "a separate M column exists for drivers")
+	ok(M.driver.sentM.worst > 0 and M.driver.sent.worst >= M.driver.sentM.worst, "drivers' M whispers are inside their sent count")
+	local s = M.signs
+	ok(type(s) == "table", "signs of life are in the metrics")
+	ok(s and s.wantRiders and s.wantRiders > 0 and s.wantRiders == s.riderStarts, "every rider asked for her own place at wantShare 1 (" .. tostring(s and s.wantRiders) .. " of " .. tostring(s and s.riderStarts) .. ")")
+	ok(s and type(s.guardDropped) == "table" and s.guardDropped.total ~= nil, "honest RingGuard drops are counted")
+	ok(s and s.budgetGaveUp ~= nil, "RingBudget gave-up count")
+	ok(s and s.honestDistrusted ~= nil and s.liarsCaught ~= nil, "RingTrust honest distrusted and liars caught")
+	ok(s and s.homesFound ~= nil and s.homeFailures ~= nil, "rider homes found and home failures")
+	local function placeQs(scn2) -- Q whispers that name a place (field 6: Q~chan~..~..~..~place~ask)
+		local n = 0
+		for _, e in ipairs(scn2.w.addonLog) do
+			if e.chatType == "WHISPER" and e.text:sub(1, 2) == "Q~" then
+				local f = {}
+				for x in (e.text .. "~"):gmatch("([^~]*)~") do f[#f + 1] = x end
+				if (f[6] or "") ~= "" then n = n + 1 end
+			end
+		end
+		return n
+	end
+	ok(placeQs(scn) > 0, "the riders' own place reaches the wire in questions (Q field 6)")
+	local none, nonescn = Swarm.simulate({ players = 60, minutes = 8, warm = 0, seed = 5, rings = "lists", driverShare = 0.1, noChannel = 0, founder = false, wantShare = 0, keepLog = true })
+	eq(none.signs.wantRiders, 0, "wantShare 0: no rider is given a place")
+	eq(placeQs(nonescn), 0, "and no question names a place")
+end)

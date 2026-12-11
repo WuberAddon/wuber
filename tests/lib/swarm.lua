@@ -256,10 +256,10 @@ end
 -- For whispers  sent = delivered + bounced + lost + dropped + inflight  (A:check lists every kind where it does not add up).
 -- For channel messages "delivered" counts every receiver (the sender's own echo too).
 -- Per client (client.swarmRec): tot (totals by key) and b[k] (the same by minute). Keys: sw, sc, so (sent whispers, channel,
--- other), rw, rc, ro (received), sd, rd (discovery whispers sent and received: kinds D X Q K), thr (throttled), bnc (bounced),
+-- other), rw, rc, ro (received), sd, rd (discovery whispers sent and received: kinds D X Q K M), sm (M whispers sent), thr (throttled), bnc (bounced),
 -- and in tot only  "s:<kind>:<chat>"  and  "r:<kind>:<chat>".
 
-Swarm.DISCOVERY_KINDS = { D = true, X = true, Q = true, K = true }
+Swarm.DISCOVERY_KINDS = { D = true, X = true, Q = true, K = true, M = true } -- M: the lists of rings (a driver sends many of them)
 local CHATK = { WHISPER = "W", CHANNEL = "C" }
 
 local function bucketOf(A) return floor((A.w.time - A.t0) / 60) end
@@ -350,6 +350,7 @@ local function countSent(A, client, e)
 	r.tot["s:" .. kind .. ":" .. chat] = (r.tot["s:" .. kind .. ":" .. chat] or 0) + 1
 	if chat == "W" then rollBump(A, r, "sw") end
 	if chat == "W" and Swarm.DISCOVERY_KINDS[kind] then bump(A, r, "sd") rollBump(A, r, "sd") end
+	if chat == "W" and kind == "M" then rollBump(A, r, "sm") end
 	if e.dropped then
 		st.dropped = st.dropped + 1
 		return nil
@@ -534,7 +535,7 @@ end
 
 Swarm.DEFAULTS = { players = 600, minutes = 40, warm = 10, seed = 1, driverShare = 0.02, riderShare = 0.10, stay = 30, look = 3,
 	noChannel = 0.7, mode = "silent", seenShare = 1 / 3, seenMax = 39, famous = 0.9, warlockShare = 0.25, oldShare = 0,
-	light = true, rings = false, keepLog = false, founder = false, crashShare = 0.5, realm = false, liarShare = 0 }
+	light = true, rings = false, keepLog = false, founder = false, crashShare = 0.5, realm = false, liarShare = 0, wantShare = 0.5 }
 
 local FIRST = { "Aldric", "Brenna", "Corvin", "Dessa", "Eamon", "Fenna", "Gorrin", "Hilda", "Ivor", "Jessa", "Kellan", "Lyra",
 	"Marek", "Nessa", "Orrin", "Petra", "Quill", "Rhona", "Soren", "Tamsin", "Ulric", "Vesna", "Wyatt", "Xanthe", "Yorick",
@@ -683,7 +684,7 @@ function Swarm.scenario(opts)
 	A.warmEnd = t0 + p.warm * 60
 	local scn = { p = p, w = w, A = A, rng = rng, clients = {}, open = {}, lookers = {}, pending = {}, goodChecks = {}, everDriver = {},
 		pairsDone = {}, goods = {}, queueSamples = {}, nextIndex = 0, newDrivers = 0, driverList = {}, riderList = {}, places = {}, crashed = 0,
-		liarKeys = {}, liarStarts = 0, inventedN = 0, liarRng = newRng(p.seed + 977) }
+		liarKeys = {}, liarStarts = 0, inventedN = 0, liarRng = newRng(p.seed + 977), wantRng = newRng(p.seed + 1313), riderStarts = 0, wantRiders = 0 }
 
 	-- the places
 	local spots = {}
@@ -886,6 +887,18 @@ function Swarm.scenario(opts)
 		c.swarmEnd = kEnd
 		Swarm.setRole(A, c, "rider", kStart)
 		scn.riderList[#scn.riderList + 1] = c
+		-- the place she looks for: o.wantShare of the riders tell the rings part (RingRider.want) their own place, the rest
+		-- look at everything (want("")); light clients have no rider list to read it from
+		scn.riderStarts = scn.riderStarts + 1
+		local RR = p.rings and p.rings ~= "off" and c.W.Mod and c.W.Mod("Net.RingRider")
+		if RR and type(RR.want) == "function" then
+			if scn.wantRng.float() < p.wantShare then
+				RR.want(scn.places[c.swarmWant].name)
+				scn.wantRiders = scn.wantRiders + 1
+			else
+				RR.want("")
+			end
+		end
 		w:after(t0 + kStart * 60 + rng.int(1, 20) - w.time, function()
 			if not c.alive then return end
 			Swarm.setWindow(c, true)
@@ -1072,10 +1085,13 @@ end
 --   good90, goodRiders  riders who, 90 s after opening the window, hold at least min(12, open drivers of their place) of those
 --   fakeRows         share of the rows in those riders' lists that name nobody who ever drove (0 until liars exist)
 --   driver / rider / closed / founder  each: minutes (client-minutes), sent and received discovery whispers per ROLLING minute
---                    (kinds D X Q K) as { mean, p50, busy (95th percentile of client-minutes), worst }: for each client-minute the
+--                    (kinds D X Q K M) as { mean, p50, busy (95th percentile of client-minutes), worst }: for each client-minute the
 --                    largest count in any 60 s window that ended inside that minute; sentAll / recvAll the same for every Wuber
 --                    whisper; sentFixed / recvFixed the count in the fixed 60 s window of the minute (the lower figure)
---   driverAtLimit    share of driver-minutes in which some rolling 60 s window held 30 or more discovery whispers sent
+--   driverAtLimit    share of driver-minutes in which some rolling 60 s window held 30 or more discovery whispers sent (kinds D X Q K M;
+--                    sentM is the M column alone; sentAll counts every whisper)
+--   signs            riderStarts, wantRiders (riders given their own place), guardDropped (RingGuard drops of the honest clients: total and by
+--                    class), budgetGaveUp, honestDistrusted, liarsCaught, homesFound, homeFailures
 --   queue            the drivers' outbox depth (W.QueueLength), sampled every 5 s from the warm-up on
 --   blockedErrors    "the game blocked" notes (not Lua errors)
 --   throttled, dropped (the addon's W.net.dropped since the warm-up), bounced   counts from the warm-up on
@@ -1150,7 +1166,7 @@ function Swarm.metrics(scn)
 	-- count of the fixed 60 s window of the minute, for every client-minute from the warm-up on
 	local series = {}
 	for _, role in ipairs({ "driver", "rider", "closed", "founder" }) do
-		series[role] = { sd = {}, rd = {}, sw = {}, rw = {}, fsd = {}, frd = {} }
+		series[role] = { sd = {}, rd = {}, sw = {}, rw = {}, fsd = {}, frd = {}, sm = {} }
 	end
 	local atLimit, driverMinutes = 0, 0
 	local throttled, bounced, dropped = 0, 0, 0
@@ -1167,6 +1183,7 @@ function Swarm.metrics(scn)
 			s.sd[#s.sd + 1] = rsd
 			s.rd[#s.rd + 1] = Swarm.rollingMax(r, k, "rd")
 			s.sw[#s.sw + 1] = Swarm.rollingMax(r, k, "sw")
+			s.sm[#s.sm + 1] = Swarm.rollingMax(r, k, "sm")
 			s.rw[#s.rw + 1] = Swarm.rollingMax(r, k, "rw")
 			s.fsd[#s.fsd + 1] = b.sd or 0
 			s.frd[#s.frd + 1] = b.rd or 0
@@ -1184,7 +1201,7 @@ function Swarm.metrics(scn)
 	end
 	for _, role in ipairs({ "driver", "rider", "closed", "founder" }) do
 		local s = series[role]
-		M[role] = { minutes = #s.sd, sent = stats(s.sd), recv = stats(s.rd), sentAll = stats(s.sw), recvAll = stats(s.rw),
+		M[role] = { minutes = #s.sd, sent = stats(s.sd), recv = stats(s.rd), sentAll = stats(s.sw), recvAll = stats(s.rw), sentM = stats(s.sm),
 			sentFixed = stats(s.fsd), recvFixed = stats(s.frd) }
 	end
 	M.driverAtLimit = driverMinutes > 0 and atLimit / driverMinutes or 0
@@ -1195,6 +1212,28 @@ function Swarm.metrics(scn)
 	for _, c in ipairs(scn.clients) do if c.alive then dropped = dropped + droppedOf(c) end end
 	for _, r in ipairs(A.recs) do if r.diedAt then dropped = dropped + (r.dropped or 0) end end
 	M.throttled, M.bounced, M.dropped = throttled, bounced, dropped
+	-- signs of life of the rings parts, summed over the honest clients alive at the end (a liar's own counters are left out)
+	do
+		local g = { total = 0, whisper = 0, list = 0, channel = 0, route = 0, ride = 0, ignored = 0 }
+		local sg = { riderStarts = scn.riderStarts, wantRiders = scn.wantRiders, budgetGaveUp = 0, homesFound = 0, homeFailures = 0,
+			honestDistrusted = M.liars.honestDistrusted, liarsCaught = M.liars.liarsDistrusted, guardDropped = g }
+		for _, c in ipairs(scn.clients) do
+			if c.alive and c.W and c.W.Mod and not c.swarmLiar then
+				local RG, RB, RR = c.W.Mod("Net.RingGuard"), c.W.Mod("Net.RingBudget"), c.W.Mod("Net.RingRider")
+				local gs = RG and type(RG.stats) == "function" and RG.stats()
+				if gs then
+					g.total = g.total + (gs.dropped or 0)
+					g.whisper, g.list, g.channel = g.whisper + (gs.droppedWhisper or 0), g.list + (gs.droppedList or 0), g.channel + (gs.droppedChannel or 0)
+					g.route, g.ride, g.ignored = g.route + (gs.droppedRoute or 0), g.ride + (gs.droppedRide or 0), g.ignored + (gs.droppedIgnored or 0)
+				end
+				local bs = RB and type(RB.stats) == "function" and RB.stats()
+				if bs then sg.budgetGaveUp = sg.budgetGaveUp + (bs.gaveUp or 0) end
+				local ls = RR and type(RR.listStats) == "function" and RR.listStats()
+				if ls then sg.homesFound, sg.homeFailures = sg.homesFound + (ls.homes or 0), sg.homeFailures + (ls.failures or 0) end
+			end
+		end
+		M.signs = sg
+	end
 	M.crashed = scn.crashed
 	local blocked = 0
 	for _, e in ipairs(scn.w.errors) do
@@ -1251,7 +1290,7 @@ local function pct(x) return x and string.format("%.0f%%", x * 100) or "-" end
 local function p50p95max(s) return string.format("%d / %d / %d", s.p50, s.busy, s.worst) end
 local function mb(s) return string.format("%.1f / %d", s.mean, s.busy) end
 
-Swarm.MARKDOWN_HEADER = "| Label | Players | Realm | Without channel | Seen within 60 s | within 120 s | Median s | Good list at 90 s | Driver sends per rolling minute: p50 / p95 / max | Driver receives per rolling minute: p50 / p95 / max | Driver minutes at 30 or more sent | Rider sends: mean / p95 | Rider receives: mean / p95 | Closed sends: mean / p95 | Closed receives: mean / p95 | Founder receives: mean / max | Bounced | Dropped | Throttled | Outbox depth (driver): mean / p95 / max | Fake rows | Pairs |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"
+Swarm.MARKDOWN_HEADER = "| Label | Players | Realm | Without channel | Seen within 60 s | within 120 s | Median s | Good list at 90 s | Driver sends per rolling minute: p50 / p95 / max | Driver receives per rolling minute: p50 / p95 / max | Driver minutes at 30 or more sent | Rider sends: mean / p95 | Rider receives: mean / p95 | Closed sends: mean / p95 | Closed receives: mean / p95 | Founder receives: mean / max | Bounced | Dropped | Throttled | Outbox depth (driver): mean / p95 / max | Fake rows | Pairs | Driver M sent: p50 / p95 / max | Honest guard drops | Budget gave up | Honest distrusted / liars caught | Homes found / failures |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"
 
 function Swarm.markdownRow(M, label)
 	local f = M.founder.minutes > 0 and string.format("%.1f / %d", M.founder.recv.mean, M.founder.recv.worst) or "-"
@@ -1259,7 +1298,17 @@ function Swarm.markdownRow(M, label)
 	local cells = { label or "", tostring(M.players), tostring(M.realm), pct(M.noChannel) .. " " .. tostring(M.mode), pct(M.seen60), pct(M.seen120),
 		M.median and string.format("%.0f", M.median) or "-", pct(M.good90), p50p95max(M.driver.sent), p50p95max(M.driver.recv), pct(M.driverAtLimit),
 		mb(M.rider.sent), mb(M.rider.recv), mb(M.closed.sent), mb(M.closed.recv), f,
-		tostring(M.bounced), tostring(M.dropped), tostring(M.throttled), q, pct(M.fakeRows), tostring(M.pairs) }
+		tostring(M.bounced), tostring(M.dropped), tostring(M.throttled), q, pct(M.fakeRows), tostring(M.pairs),
+		p50p95max(M.driver.sentM) }
+	local sg = M.signs
+	if sg then
+		cells[#cells + 1] = tostring(sg.guardDropped.total)
+		cells[#cells + 1] = tostring(sg.budgetGaveUp)
+		cells[#cells + 1] = sg.honestDistrusted .. " / " .. sg.liarsCaught
+		cells[#cells + 1] = sg.homesFound .. " / " .. sg.homeFailures
+	else
+		for _ = 1, 4 do cells[#cells + 1] = "-" end
+	end
 	return "| " .. table.concat(cells, " | ") .. " |"
 end
 
