@@ -1087,7 +1087,7 @@ local function step()
 				local here = d and not d.told and d.dest or nil
 				if here and W.SamePlace(here, h.place) then
 					h.wasHere = true
-				elseif here and here ~= "" and h.wasHere then -- (a cleared destination is no move)
+				elseif here and here ~= "" and h.wasHere then -- (no place known is no move)
 					-- she was at the place I ask for and has moved away: once her ring narrows to her new place she no longer serves
 					-- mine and answers my renewals with her D alone, which a live subscription with nothing new does too. Another home
 					-- is looked for at once (no failure counted); her rows live TOLD_KEEP unless the new home vouches for them.
