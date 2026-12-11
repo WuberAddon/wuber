@@ -239,6 +239,10 @@ end)
 
 local SPOT = "Ratchet"
 
+-- The random draws of a run differ between platforms (the hosted runners draw other numbers than a Windows PC), so a test must
+-- not depend on one of them: WUBER_LIST_SEED=n runs the whole file with another seed (a sweep before a push).
+local SEED = tonumber(os.getenv("WUBER_LIST_SEED")) or 5
+
 local function alpha(i)
 	local s = ""
 	repeat
@@ -313,6 +317,17 @@ local function dTo(w, c, to)
 	return n
 end
 
+-- My D answer to a question is owed: it goes to the outbox at its own pace behind whatever waits there, so how soon it
+-- arrives depends on the run's random timing (another platform draws other numbers). A test waits for the n-th one, up to a
+-- minute, then waits 15 s more so that a duplicate would be counted too, and then counts (exactly n).
+local function waitD(w, c, to, n)
+	for _ = 1, 60 do
+		if dTo(w, c, to) >= n then break end
+		w:advance(1)
+	end
+	w:advance(15)
+end
+
 local function rowNames(lists)
 	local out = {}
 	for _, l in ipairs(lists) do
@@ -330,12 +345,13 @@ local function ring(w, c, n, price0)
 end
 
 test("rings list lighthouse: a rider asks for the list: my D, and up to 12 rows she lacks in at most 2 messages, freshest first", function()
-	local w = T.newWorld({ seed = 5 })
+	local w = T.newWorld({ seed = SEED })
 	local c, RL = lighthouse(w)
 	ring(w, c, 14)
 	w:advance(2)
 	ask(w, c, rname(1), "", "l", "")
 	w:advance(6)
+	waitD(w, c, rname(1), 1)
 	eq(dTo(w, c, rname(1)), 1, "my own D went to her, as today")
 	local ls = listsTo(w, c, rname(1), "f")
 	ok(#ls >= 1 and #ls <= 2, "one or two first lists (" .. #ls .. ")")
@@ -357,7 +373,7 @@ test("rings list lighthouse: a rider asks for the list: my D, and up to 12 rows 
 end)
 
 test("rings list lighthouse: a renewal sends only the rows she lacks; with every code matching nothing but my D", function()
-	local w = T.newWorld({ seed = 5 })
+	local w = T.newWorld({ seed = SEED })
 	local c, RL = lighthouse(w)
 	ring(w, c, 14)
 	w:advance(2)
@@ -381,6 +397,7 @@ test("rings list lighthouse: a renewal sends only the rows she lacks; with every
 	ask(w, c, rname(1), "", "l", table.concat(codesOf(1, 14)))
 	w:advance(5)
 	eq(#listsTo(w, c, rname(1)), before, "no list for a renewal that holds everything")
+	waitD(w, c, rname(1), 2)
 	eq(dTo(w, c, rname(1)), 2, "my D answers, as today")
 	eq(RL.subscribers(), 1, "still one subscriber")
 	-- a renewal with fewer codes: a c list with the rows she lacks
@@ -393,7 +410,7 @@ test("rings list lighthouse: a renewal sends only the rows she lacks; with every
 end)
 
 test("rings list lighthouse: a member changes her price: each subscriber gets one c row; a closed member goes as a g row; another place is not pushed", function()
-	local w = T.newWorld({ seed = 5 })
+	local w = T.newWorld({ seed = SEED })
 	local c, RL = lighthouse(w)
 	ring(w, c, 4)
 	member(w, c, "Orga Test", 7000, "open", "Orgrimmar")
@@ -433,7 +450,7 @@ test("rings list lighthouse: a member changes her price: each subscriber gets on
 end)
 
 test("rings list lighthouse: the 21st rider gets my D and a K with three names, no list and no subscription; a rider already served still renews", function()
-	local w = T.newWorld({ seed = 5 })
+	local w = T.newWorld({ seed = SEED })
 	local c, RL = lighthouse(w)
 	ring(w, c, 6)
 	for i = 1, 20 do
@@ -445,6 +462,7 @@ test("rings list lighthouse: the 21st rider gets my D and a K with three names, 
 	ask(w, c, rname(21), "", "l", "")
 	w:advance(10)
 	eq(RL.subscribers(), 20, "still twenty: the 21st is not subscribed")
+	waitD(w, c, rname(21), 1)
 	eq(dTo(w, c, rname(21)), 1, "my D went to her")
 	eq(#listsTo(w, c, rname(21)), 0, "no list")
 	local ks = kTo(w, c, rname(21))
@@ -462,7 +480,7 @@ test("rings list lighthouse: the 21st rider gets my D and a K with three names, 
 end)
 
 test("rings list lighthouse: another place than my ring's is a K of first-hand drivers there, never a list", function()
-	local w = T.newWorld({ seed = 5 })
+	local w = T.newWorld({ seed = SEED })
 	local c, RL = lighthouse(w)
 	for i = 1, 41 do
 		member(w, c, dname(i), 6000 + i * 10)
@@ -487,21 +505,23 @@ test("rings list lighthouse: another place than my ring's is a K of first-hand d
 	eq(#kTo(w, c, rname(2)), 0, "no K when nobody is known there")
 	-- my D, as today: now an owed answer, handed to the outbox at its own pace behind the whispers already waiting (the ring's
 	-- first D to its members is still draining here), so it comes some seconds later than the K
-	for _ = 1, 12 do
-		if dTo(w, c, rname(2)) >= 1 then break end
-		w:advance(5)
-	end
+	waitD(w, c, rname(2), 1)
 	eq(dTo(w, c, rname(2)), 1, "my D, as today (within a minute)")
-	-- my own place: a list
+	-- my own place: a list (the minute spent waiting for the D made the ring's words old, so its drivers talk again)
+	for i = 1, 41 do member(w, c, dname(i), 6000 + i * 10) end
+	w:advance(3)
 	ask(w, c, rname(3), SPOT, "l", "")
-	w:advance(8)
+	for _ = 1, 60 do
+		if #rowNames(listsTo(w, c, rname(3), "f")) >= 12 then break end
+		w:advance(1)
+	end
 	eq(#rowNames(listsTo(w, c, rname(3), "f")), 12, "my place: a first list of twelve")
 	eq(RL.subscribers(), 1, "and a subscriber")
 	T.clean(w)
 end)
 
 test("rings list lighthouse: subscriptions end after 250 s, and when the rider books or I stop driving", function()
-	local w = T.newWorld({ seed = 5 })
+	local w = T.newWorld({ seed = SEED })
 	local c, RL = lighthouse(w)
 	ring(w, c, 3)
 	ask(w, c, rname(1), "", "l", "")
@@ -538,7 +558,7 @@ test("rings list lighthouse: subscriptions end after 250 s, and when the rider b
 end)
 
 test("rings list lighthouse: a second opinion: the rows she lacks and her codes that match nothing; one a minute per sender; no subscription", function()
-	local w = T.newWorld({ seed = 5 })
+	local w = T.newWorld({ seed = SEED })
 	local c, RL = lighthouse(w)
 	ring(w, c, 8)
 	w:advance(2)
@@ -610,7 +630,7 @@ end
 
 test("rings list check: with lists on the ring check asks with fields 4-6 (place, d, codes); with the first switch only it is today's plain Q", function()
 	local function checkFrom(rewrite)
-		local w = T.newWorld({ seed = 5 })
+		local w = T.newWorld({ seed = SEED })
 		local c = lighthouse(w, nil, rewrite)
 		member(w, c, dname(1), 6100)
 		member(w, c, dname(2), 6200)
@@ -640,7 +660,7 @@ test("rings list check: with lists on the ring check asks with fields 4-6 (place
 end)
 
 test("rings list check: I answer a member's check with my D and up to 6 first-hand rows she lacks; a pulled row is never passed on; a stranger's check is only today's question", function()
-	local w = T.newWorld({ seed = 5 })
+	local w = T.newWorld({ seed = SEED })
 	local c, RL = lighthouse(w)
 	ring(w, c, 8)
 	w:advance(2)
@@ -660,6 +680,7 @@ test("rings list check: I answer a member's check with my D and up to 6 first-ha
 	local dBefore = dTo(w, c, asker)
 	ask(w, c, asker, "", "d", codes({ 1, 2, 3, 4 }))
 	w:advance(6)
+	waitD(w, c, asker, dBefore + 1)
 	eq(dTo(w, c, asker), dBefore + 1, "my D, as today")
 	local ls = listsTo(w, c, asker, "d")
 	eq(#ls, 1, "one d list")
@@ -669,6 +690,7 @@ test("rings list check: I answer a member's check with my D and up to 6 first-ha
 	-- a stranger (a rider, not in my ring) asking d: only my D
 	ask(w, c, rname(1), "", "d", "")
 	w:advance(6)
+	waitD(w, c, rname(1), 1)
 	eq(dTo(w, c, rname(1)), 1, "a stranger gets my D")
 	eq(#listsTo(w, c, rname(1)), 0, "and no list")
 	eq(RL.subscribers(), 0, "a check is no subscription")
@@ -676,7 +698,7 @@ test("rings list check: I answer a member's check with my D and up to 6 first-ha
 end)
 
 test("rings list pull: a pulled row is provisional (mark 0 in my lists, not in my ring, my K or my answers to drivers), checked by my own Q not before 45 s, and becomes first-hand when she answers", function()
-	local w = T.newWorld({ seed = 5 })
+	local w = T.newWorld({ seed = SEED })
 	local c, RL = lighthouse(w)
 	local calls = {}
 	local trust = c.W.Mod("Net.RingTrust")
@@ -741,7 +763,7 @@ test("rings list pull: a pulled row is provisional (mark 0 in my lists, not in m
 end)
 
 test("rings list pull: a pulled row disappears when my check bounces, and dies at 180 s when it is never checked; at most 6 alive per informant and 60 in all", function()
-	local w = T.newWorld({ seed = 5 })
+	local w = T.newWorld({ seed = SEED })
 	local c, RL = lighthouse(w)
 	local calls = {}
 	c.W.Mod("Net.RingTrust").checked = function(from, key, alive) calls[#calls + 1] = key .. ":" .. tostring(alive) end
@@ -762,7 +784,7 @@ test("rings list pull: a pulled row disappears when my check bounces, and dies a
 	ok(#calls >= 1 and calls[1]:find(":false", 1, true), "the trust part hears she was gone")
 	T.clean(w)
 	-- never checked: gone at 180 s
-	local w2 = T.newWorld({ seed = 5 })
+	local w2 = T.newWorld({ seed = SEED })
 	local c2, RL2 = lighthouse(w2)
 	RL2.K.PROV_CHECK_AFTER = 100000
 	ring(w2, c2, 3)
@@ -777,7 +799,7 @@ test("rings list pull: a pulled row disappears when my check bounces, and dies a
 end)
 
 test("rings list pull: an M nobody asked for, from a non-member, an old-version driver or after the answer was taken, changes nothing", function()
-	local w = T.newWorld({ seed = 5 })
+	local w = T.newWorld({ seed = SEED })
 	local c, RL = lighthouse(w)
 	ring(w, c, 3)
 	member(w, c, "Olda Test", 6000, "open", SPOT)
@@ -812,7 +834,7 @@ test("rings list pull: an M nobody asked for, from a non-member, an old-version 
 end)
 
 test("rings list switches: with only the first switch no M is sent or taken and a Q never has fields 4-6; the second switch alone does nothing", function()
-	local w = T.newWorld({ seed = 5 })
+	local w = T.newWorld({ seed = SEED })
 	local c = lighthouse(w, nil, R.on)
 	ring(w, c, 4)
 	ask(w, c, rname(1), "", "l", "")
@@ -827,7 +849,7 @@ test("rings list switches: with only the first switch no M is sent or taken and 
 end)
 
 test("rings list pull: the provisional rows are capped per informant and in all", function()
-	local w = T.newWorld({ seed = 5 })
+	local w = T.newWorld({ seed = SEED })
 	local c, RL = lighthouse(w)
 	RL.K.PROV_PER_SENDER, RL.K.PROV_MAX = 2, 3
 	ring(w, c, 3)
@@ -868,7 +890,7 @@ end
 
 test("rings list old clients: an old rider's plain Q gets from a lists-on driver what the stripped addon gives; a stripped driver asked with fields 4-6 answers as to a plain Q", function()
 	local function plainAsk(rewrite, withFields)
-		local w = T.newWorld({ seed = 5 })
+		local w = T.newWorld({ seed = SEED })
 		local c = lighthouse(w, nil, rewrite)
 		for i = 1, 3 do member(w, c, dname(i), 6000 + i * 100) w:advance(1) end
 		bot(w, rname(1))
@@ -935,7 +957,7 @@ test("rings list off = unchanged: three drivers, two riders asking with and with
 end)
 
 test("rings list budget: a lighthouse with 20 subscribers and a ring of 40 where a member changes every 10 s stays within the 30 whispers a minute, and every subscriber gets a turn", function()
-	local w = T.newWorld({ seed = 5 })
+	local w = T.newWorld({ seed = SEED })
 	local c, RL = lighthouse(w)
 	local RB = c.W.Mod("Net.RingBudget")
 	local prices = {}
@@ -1013,7 +1035,7 @@ end)
 ---------------------------------------------------------------------------
 
 test("rings list lighthouse: a push the budget dropped is staged again after 30 s, and a renewal clears the wait", function()
-	local w = T.newWorld({ seed = 5 })
+	local w = T.newWorld({ seed = SEED })
 	local c, RL = lighthouse(w)
 	ring(w, c, 4)
 	ask(w, c, rname(1), "", "l", "")
@@ -1044,7 +1066,7 @@ test("rings list lighthouse: a push the budget dropped is staged again after 30 
 end)
 
 test("rings list lighthouse: f3 of a list is the place of its rows, on an everybody ring and on a place ring", function()
-	local w = T.newWorld({ seed = 5 })
+	local w = T.newWorld({ seed = SEED })
 	local c = lighthouse(w)
 	ring(w, c, 4)
 	ask(w, c, rname(1), "", "l", "")
@@ -1057,7 +1079,7 @@ test("rings list lighthouse: f3 of a list is the place of its rows, on an everyb
 	eq(listsTo(w, c, rname(1), "c")[1].m.place, SPOT, "a push to the rider of all: the place of the row")
 	eq(listsTo(w, c, rname(2), "c")[1].m.place, SPOT, "a push to the rider of the place: that place")
 	T.clean(w)
-	local w2 = T.newWorld({ seed = 5 })
+	local w2 = T.newWorld({ seed = SEED })
 	local c2 = lighthouse(w2)
 	for i = 1, 41 do
 		member(w2, c2, dname(i), 6000 + i * 10)
@@ -1079,7 +1101,7 @@ test("rings list lighthouse: f3 of a list is the place of its rows, on an everyb
 end)
 
 test("rings list lighthouse: a rider asking over and over with stale codes gets at most one list answer per 10 s; the question still renews her subscription", function()
-	local w = T.newWorld({ seed = 5 })
+	local w = T.newWorld({ seed = SEED })
 	local c, RL = lighthouse(w)
 	ring(w, c, 5)
 	w:advance(2)
@@ -1108,7 +1130,7 @@ test("rings list lighthouse: a rider asking over and over with stale codes gets 
 end)
 
 test("rings list pull: the check slot goes to a provisional row at most every other time, so member checks never fall below half", function()
-	local w = T.newWorld({ seed = 5 })
+	local w = T.newWorld({ seed = SEED })
 	local c, RL = lighthouse(w)
 	ring(w, c, 6)
 	local chk = untilCheck(w, c)
@@ -1140,7 +1162,7 @@ test("rings list pull: the check slot goes to a provisional row at most every ot
 end)
 
 test("rings list pull: a second informant about a row already provisional changes nothing of it; she is only recorded, and the row counts for her", function()
-	local w = T.newWorld({ seed = 5 })
+	local w = T.newWorld({ seed = SEED })
 	local c, RL = lighthouse(w)
 	RL.K.PROV_PER_SENDER = 2
 	ring(w, c, 4)
@@ -1176,7 +1198,7 @@ test("rings list pull: a second informant about a row already provisional change
 end)
 
 test("rings list pull: a malformed M is reported to the trust part as well as to the guard", function()
-	local w = T.newWorld({ seed = 5 })
+	local w = T.newWorld({ seed = SEED })
 	local c, RL = lighthouse(w)
 	local told = {}
 	c.W.Mod("Net.RingTrust").malformed = function(from) told[#told + 1] = from end
@@ -1338,7 +1360,7 @@ local function allRows(lists)
 end
 
 test("rings list places: a rider with no place picked gets 12 rows in two messages at once whatever their places; the rest follows as c, six a message", function()
-	local w = T.newWorld({ seed = 5 })
+	local w = T.newWorld({ seed = SEED })
 	local c, RL = lighthouse(w)
 	mixedRing(w, c, { 5, 4, 3, 2 })
 	w:advance(2)
@@ -1375,7 +1397,7 @@ test("rings list places: a rider with no place picked gets 12 rows in two messag
 end)
 
 test("rings list places: a change at place X goes to subscribers of X and of everything, with X in f3, and to nobody else", function()
-	local w = T.newWorld({ seed = 5 })
+	local w = T.newWorld({ seed = SEED })
 	local c, RL = lighthouse(w)
 	local by = mixedRing(w, c, { 4, 3, 3 })
 	w:advance(2)
@@ -1413,7 +1435,7 @@ test("rings list places: a change at place X goes to subscribers of X and of eve
 end)
 
 test("rings list places: a second opinion is one message (two with no place asked), a driver's check one message of six rows, any places", function()
-	local w = T.newWorld({ seed = 5 })
+	local w = T.newWorld({ seed = SEED })
 	local c, RL = lighthouse(w)
 	local by = mixedRing(w, c, { 5, 4, 3, 2 })
 	w:advance(2)
@@ -1440,7 +1462,7 @@ test("rings list places: a second opinion is one message (two with no place aske
 end)
 
 test("rings list places: a driver with an empty destination and a pulled row with an empty place go out with an empty place in f3", function()
-	local w = T.newWorld({ seed = 5 })
+	local w = T.newWorld({ seed = SEED })
 	local c, RL = lighthouse(w)
 	member(w, c, dname(1), 6100, "open", SPOT)
 	member(w, c, dname(2), 6200, "open", "")
@@ -1467,7 +1489,7 @@ test("rings list places: a driver with an empty destination and a pulled row wit
 end)
 
 test("rings list owed rows: what is owed is rebuilt when its message is built: a row that changed while the push waited is sent with its new price only", function()
-	local w = T.newWorld({ seed = 5 })
+	local w = T.newWorld({ seed = SEED })
 	local c, RL = lighthouse(w)
 	ring(w, c, 20)
 	w:advance(75) -- the free first minute is over: the budget is the limit now
@@ -1510,7 +1532,7 @@ test("rings list owed rows: what is owed is rebuilt when its message is built: a
 end)
 
 test("rings list lighthouse: a member who only moves to another place is news: told gone at the old place, with her new place at the new one and to everything; a renewal after a lost push repairs it", function()
-	local w = T.newWorld({ seed = 5 })
+	local w = T.newWorld({ seed = SEED })
 	local c, RL = lighthouse(w)
 	local X, Y = SPOT, "Orgrimmar"
 	for i = 1, 3 do member(w, c, dname(i), 6000 + i * 100, "open", X) w:advance(1) end
@@ -1550,7 +1572,7 @@ test("rings list lighthouse: a member who only moves to another place is news: t
 end)
 
 test("rings list lighthouse: a renewal that spells the place another way refreshes the same subscription", function()
-	local w = T.newWorld({ seed = 5 })
+	local w = T.newWorld({ seed = SEED })
 	local c, RL = lighthouse(w)
 	for i = 1, 3 do member(w, c, dname(i), 6000 + i * 100, "open", "Orgrimmar") w:advance(1) end
 	w:advance(2)
@@ -1566,7 +1588,7 @@ test("rings list lighthouse: a renewal that spells the place another way refresh
 end)
 
 test("rings list lighthouse: a renewal's answer sends a row she was told that has changed since before the rows never told to her", function()
-	local w = T.newWorld({ seed = 5 })
+	local w = T.newWorld({ seed = SEED })
 	local c, RL = lighthouse(w)
 	ring(w, c, 20)
 	w:advance(75) -- the free first minute is over: the budget is the limit now
@@ -1606,36 +1628,48 @@ test("rings list lighthouse: a renewal's answer sends a row she was told that ha
 end)
 
 test("rings list owed rows: a pulled row that bounced before its turn is not sent to a rider", function()
-	local w = T.newWorld({ seed = 5 })
+	local w = T.newWorld({ seed = SEED })
 	local c, RL = lighthouse(w)
 	ring(w, c, 14)
+	w:advance(75) -- the free first minute is over: the budget is the limit now, so a push waits for its turn
+	for i = 1, 12 do
+		member(w, c, dname(i), 6000 + i * 100) -- (the ring keeps talking)
+	end
+	member(w, c, dname(13), 6300) member(w, c, dname(14), 6400)
 	local chk = untilCheck(w, c)
+	RL.K.PROV_CHECK_AFTER = 100000 -- (my own check of her would bounce her too soon: the bounce here is the test's own)
 	w:inject(chk.to, mText(c, "d", SPOT, { mrow("Pua Ghost", "open", 6000, 3, 1) }), "WHISPER", c)
 	w:advance(1)
 	eq(#RL.provisional(), 1, "a provisional row")
-	ask(w, c, rname(1), "", "l", "")
-	for _ = 1, 80 do
-		if #listsTo(w, c, rname(1), "f") >= 2 then break end
-		w:advance(0.1)
+	-- twelve riders ask together: the last one's owed rows wait behind the others' answers
+	for i = 1, 12 do
+		ask(w, c, rname(i), "", "l", "")
+		w:advance(0.2)
 	end
-	local f = listsTo(w, c, rname(1), "f")
-	eq(#listsTo(w, c, rname(1), "c"), 0, "nothing of the owed rows has gone yet")
+	local last = rname(12)
+	for _ = 1, 600 do
+		if #listsTo(w, c, last, "f") >= 2 then break end
+		w:advance(0.5)
+	end
+	local f = listsTo(w, c, last, "f")
+	eq(#f, 2, "her two first messages are out")
+	eq(#listsTo(w, c, last, "c"), 0, "nothing of her owed rows has been built yet")
 	local inF = false
 	for _, n in ipairs(rowNames(f)) do if n == "Pua Ghost" then inF = true end end
-	eq(inF, false, "she sorts last: she is owed, not in the first twelve")
+	eq(inF, false, "the pulled row sorts last: she is owed, not in the first twelve")
 	eq(#rowNames(f), 12, "twelve rows went")
 	-- her bounce comes before her turn
 	c.W.Mod("Net.Base").fb.offlineUntil[c.W.Key("Pua Ghost")] = w.time + 600
-	w:advance(60)
-	for _, n in ipairs(rowNames(listsTo(w, c, rname(1)))) do ok(n ~= "Pua Ghost", "a bounced provisional row is never sent") end
+	w:advance(90)
+	for _, n in ipairs(rowNames(listsTo(w, c, last))) do ok(n ~= "Pua Ghost", "a bounced provisional row is never sent") end
 	local k = 0
-	for _, l in ipairs(listsTo(w, c, rname(1), "c")) do k = k + #l.m.rows end
+	for _, l in ipairs(listsTo(w, c, last, "c")) do k = k + #l.m.rows end
 	eq(k, 2, "the other two owed rows were sent")
 	T.clean(w)
 end)
 
 test("rings list check codes: the check carries the codes of my ring rows and of my provisional rows", function()
-	local w = T.newWorld({ seed = 5 })
+	local w = T.newWorld({ seed = SEED })
 	local c, RL = lighthouse(w)
 	ring(w, c, 5)
 	local chk = untilCheck(w, c)
@@ -1672,7 +1706,7 @@ local TOWNS = { "Alpha Town", "Bravo Town", "Charlie Town", "Delta Town", "Echo 
 -- is stale after a while). Returns when every rider holds every row (nil when not within 900 s), the most whispers in any 60 s
 -- window, the rows sent to riders in all and how many of them were sent to a rider who already held them.
 local function spread(nDrivers, nPlaces, nRiders, lose)
-	local w = T.newWorld({ seed = 5 })
+	local w = T.newWorld({ seed = SEED })
 	local c, RL = lighthouse(w)
 	local RB = c.W.Mod("Net.RingBudget")
 	local function talk()
@@ -1796,7 +1830,7 @@ test("rings list budget: one M to a rider is lost in a ring of 39 (the driver no
 end)
 
 test("rings list lighthouse: a question with EMPTY codes means she holds nothing: what I noted is forgotten and everything is sent again", function()
-	local w = T.newWorld({ seed = 5 })
+	local w = T.newWorld({ seed = SEED })
 	local c, RL = lighthouse(w)
 	ring(w, c, 14)
 	w:advance(2)
@@ -1815,7 +1849,7 @@ test("rings list lighthouse: a question with EMPTY codes means she holds nothing
 end)
 
 test("rings list lighthouse: a rider whose codes show a member (she heard her on the channel) is told when that member closes", function()
-	local w = T.newWorld({ seed = 5 })
+	local w = T.newWorld({ seed = SEED })
 	local c, RL = lighthouse(w)
 	ring(w, c, 3)
 	w:advance(2)
@@ -1835,7 +1869,7 @@ test("rings list lighthouse: a rider whose codes show a member (she heard her on
 end)
 
 test("rings list lighthouse: a g row for a driver who moved away goes only to a rider I told about her (or whose codes show her)", function()
-	local w = T.newWorld({ seed = 5 })
+	local w = T.newWorld({ seed = SEED })
 	local c, RL = lighthouse(w)
 	local X, Y = SPOT, "Orgrimmar"
 	ring(w, c, 20)
