@@ -2516,6 +2516,54 @@ do
 end
 
 ---------------------------------------------------------------------------
+-- tests/layout/pioneer_race_screens.lua: Pioneer Driver race line on the Drive tab
+---------------------------------------------------------------------------
+
+local function makePioneerRaceRun(left)
+	return function(w)
+		local r = runOf("console_open")(w)
+		if r ~= true then return r end
+		local dr = w.Drive
+		if shotStub(dr, "IsOpen", function() return true end) == false then return "no shot stub (L.PhotoKit)" end
+		shotStub(dr, "IsPaused", function() return false end)
+		shotStub(w, "Advanced", function() return false end)
+		shotStub(w, "PIONEER_PLACES", 100)
+		shotStub(w, "PIONEER_LEFT", left)
+		shotStub(w, "IsPioneer", function() return false end)
+		shotStub(dr, "Stats", function() return { rides = 1, copper = 5000, tips = 0 }, { rides = 0, copper = 0, tips = 0 } end)
+		shotStub(dr, "RankInfo", function() return { n = 317 } end)
+		local ch = type(w.Char) == "function" and w.Char()
+		if type(ch) == "table" then shotStub(ch, "pioneerRaceHidden", false) end
+		refreshUI(w)
+		return true
+	end
+end
+
+local function pioneerRaceNeed(W)
+	return type(W.Drive) == "table" and type(W.Driver) == "table"
+		and type(W.PIONEER_PLACES) == "number" and type(W.PIONEER_LEFT) == "number"
+		and haveTour("console_open")
+end
+
+screen({ id = "console_pioneer_race", side = "driver",
+	title = "Driver console: Pioneer Driver race line (82 of 100 places left)",
+	need = gate("Pioneer Driver race line (W.PIONEER_LEFT, the tour's console_open)", pioneerRaceNeed),
+	run = makePioneerRaceRun(82),
+	hide = function()
+		local b = tourScreen("console_open")
+		if b and type(b.hide) == "function" then pcall(b.hide) end
+	end })
+
+screen({ id = "console_pioneer_race_one", side = "driver",
+	title = "Driver console: Pioneer Driver race line (1 of 100 place left)",
+	need = gate("Pioneer Driver race line singular (W.PIONEER_LEFT, the tour's console_open)", pioneerRaceNeed),
+	run = makePioneerRaceRun(1),
+	hide = function()
+		local b = tourScreen("console_open")
+		if b and type(b.hide) == "function" then pcall(b.hide) end
+	end })
+
+---------------------------------------------------------------------------
 -- pay_part: LAST of the rows on purpose
 ---------------------------------------------------------------------------
 

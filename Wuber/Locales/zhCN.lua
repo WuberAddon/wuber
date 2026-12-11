@@ -4170,6 +4170,10 @@ L["Open the Drive tab to see how selling summons works."] = "打开驾驶标签�
 L["Tell a Warlock"] = "告诉术士朋友"
 L["Posts one line in guild or party chat asking if anyone knows a Warlock who wants to drive."] = "在公会或小队频道发一句话，询问是否有人认识想接单的术士。"
 L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "认识术士吗？Wuber 正在本服寻找召唤司机。"
+-- L["Pioneer Driver: %d of %d confirmed summons."] = "Pioneer Driver: %d of %d confirmed summons."
+-- L["%d of %d place was left when this version came out."] = "%d of %d place was left when this version came out."
+-- L["%d of %d places were left when this version came out."] = "%d of %d places were left when this version came out."
+-- L["Hide this Pioneer Driver progress line for this character."] = "Hide this Pioneer Driver progress line for this character."
 
 -- [05a] TODO: translate
 -- L["You have clicked %d portal."] = "You have clicked %d portal."

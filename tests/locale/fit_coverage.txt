@@ -4,10 +4,6 @@
 # WUBER_FIT_LABELS=<a layout-check --collect-labels file> lua5.1 tests/run.lua "text fit coverage"). 3765 keys in all.
 count	1821
 drawn	%d Mage delivering
-drawn	Drive with Wuber
-drawn	More
-drawn	Tell a Warlock
-drawn	Wuber is looking for drivers. Got a Warlock, or a friend with one?
 drawn	%d Mages delivering
 drawn	%d Warlock
 drawn	%d Wuber player checked for drivers
@@ -30,6 +26,8 @@ drawn	%d min
 drawn	%d min ago
 drawn	%d more listings mention Wuber: open the Group Finder
 drawn	%d more verified summons to %s
+drawn	%d of %d place was left when this version came out.
+drawn	%d of %d places were left when this version came out.
 drawn	%d of them to %s
 drawn	%d open driver
 drawn	%d open drivers
@@ -239,7 +237,9 @@ drawn	Don't serve again until %s
 drawn	Don't show
 drawn	Don't show again
 drawn	Done
+drawn	Drive with Wuber
 drawn	Drivers can block riders who don't pay.
+drawn	Drivers can open for 15, 30 or 60 minutes, see streaks and all-time earnings, and reply to chat requests with one click.
 drawn	Drivers can show a two-word passphrase, so you know you've got the right Warlock.
 drawn	Drivers keep paid riders until their seat is needed, can finish with Last ride, hear every fare, and get ratings. With Wuber Helper, listed drivers join the asking pool.
 drawn	Drivers on the world map
@@ -345,6 +345,7 @@ drawn	Mark as paid
 drawn	Me
 drawn	Messages
 drawn	Money and where you are
+drawn	More
 drawn	More users, more drivers. Your list grows with every ride and favourite.
 drawn	Most I'll pay for a one-tap ride
 drawn	My other account
@@ -436,11 +437,13 @@ drawn	Pay %s by trade when you land. Nothing up front.
 drawn	Pay by trade after you arrive
 drawn	Pay your helpers by trade.
 drawn	People in your group now. Warlocks summon and click; anyone else clicks the portal.
+drawn	Pick a place and press Summon me, click [Book] on [Wuber] chat adverts, and see For you suggestions (works if you use Polestar, a guide or route addon, a waypoint arrow, or your own map pin).
 drawn	Pictures
 drawn	Pin %s
 drawn	Pin a bounty
 drawn	Pin a bounty so drivers see you want it:
 drawn	Ping drivers
+drawn	Pioneer Driver: %d of %d confirmed summons.
 drawn	Play Wuber sounds on the Master channel
 drawn	Players Wuber won't invite or summon. Your crew shares this list.
 drawn	Post an advert when I go online
@@ -556,6 +559,7 @@ drawn	Take off the list
 drawn	Taking turns
 drawn	Tap a square for its numbers.
 drawn	Tell %s
+drawn	Tell a Warlock
 drawn	Tell me
 drawn	Tell me when a driver opens
 drawn	Tell me when one opens
@@ -669,6 +673,7 @@ drawn	Wuber Eats: Mages can deliver conjured water and food to other Wuber playe
 drawn	Wuber Eats: on/off
 drawn	Wuber can whisper back once to a clear public request for a summon to your place. Settings, Driving, "Whisper back to public requests" turns it off.
 drawn	Wuber is a radio network. Drivers call out; every Wuber on your realm hears them.
+drawn	Wuber is looking for drivers. Got a Warlock, or a friend with one?
 drawn	Wuber network
 drawn	Wuber now asks your guild and group, in hidden messages, which drivers they know. Settings, Riding, "Share drivers with my guild and group" turns it off.
 drawn	Wuber now whispers your driver a short thank-you after you pay. Change the words or switch it off in Settings.
@@ -685,6 +690,8 @@ drawn	You are not listed in the Group Finder
 drawn	You are offline but still listed in the Group Finder
 drawn	You can close this window. The big button stays on screen and keeps hosting.
 drawn	You can make
+drawn	You have clicked %d portal.
+drawn	You have clicked %d portals.
 drawn	You invite and take the gold.
 drawn	You need %s.
 drawn	You need a Warlock to cast: pick one in the next step.
@@ -785,7 +792,3 @@ drawn	with the By clicks rule
 drawn	your crew clicks the portal
 drawn	your summoners take them in turn
 drawn	{driver} becomes your driver's name.
-drawn	Drivers can open for 15, 30 or 60 minutes, see streaks and all-time earnings, and reply to chat requests with one click.
-drawn	Pick a place and press Summon me, click [Book] on [Wuber] chat adverts, and see For you suggestions (works if you use Polestar, a guide or route addon, a waypoint arrow, or your own map pin).
-drawn	You have clicked %d portal.
-drawn	You have clicked %d portals.
