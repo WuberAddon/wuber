@@ -12,12 +12,15 @@ WuberLabBarSteps = {
 		-- [02b]
 		{ k = "h", t = "Pioneer Drivers" },
 		-- [04a]
+		{ k = "s", n = 41, t = "On a Warlock that has been paid once: set the Lab's pretend confirmed summons to 417. The Drive tab shows the Pioneer Driver line with your count and the places left; its close button hides it." },
 		-- [04b]
 		-- [04c]
 		{ k = "h", t = "Your clicks" },
 		-- [05a]
+		{ k = "s", n = 51, t = "On a character that has clicked portals before: the Clickers tab says how many." },
 		-- [05b]
 		-- [05c]
+		{ k = "s", n = 53, t = "Needs a driver with you as crew: after a shift the helper's card shows your clicks and the suggested share." },
 		-- [05d]
 		-- [05e]
 		{ k = "h", t = "Driver medals" },

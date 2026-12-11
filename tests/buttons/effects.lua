@@ -149,6 +149,10 @@ G.rider3 = {
 	{ id = "(long text) <Button> @Cards.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 	{ id = "[icons] <Button> @Cards.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 	{ id = "To Booty Bay · No helpers needed <Button> @Cards.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
+	-- (2.6.4 05c) Helper's end-of-shift card
+	{ id = "Closed <Frame> @Build.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
+	{ id = "Shift complete <Frame> @Sheets.lua", action = "click", on = "helper_shift", expect = "changed" },
+	{ id = "Nice <Button> @Sheets.lua", action = "click", on = "helper_shift", expect = "changed" },
 }
 G.rider4 = {
 	{ id = "(no label) Secure.lua <Button> @Secure.lua", skip = "protected (secure) button: a click runs a secure action or macro in the game, so it is never clicked here" },
@@ -521,6 +525,7 @@ G.settings2 = {
 	{ id = "curseforge.com/wow/addons/wuber <EditBox> @Panel.lua", action = "click", on = "help", expect = "same", why = "edit field: a click only gives it the cursor, nothing else shows" },
 	{ id = "Show a tip <Button> @Panel.lua", action = "click", on = "help_bug", expect = "changed" },
 	{ id = "Report a bug <Button> @Panel.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
+	{ id = "Send feedback <Button> @Panel.lua", action = "click", on = "help_bug", expect = "changed" },
 	{ id = "(no label) Bug.lua <Frame> @Bug.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 	{ id = "[circle] <Button> @Bug.lua", action = "click", on = "bug_window", expect = "changed" },
 	{ id = "What did you do, and what went wrong? <Frame> @Bug.lua", action = "click", on = "bug_window", expect = "changed", why = "edit field: a click gives it the focus, its placeholder hint goes (and the focus look shows)" },
@@ -528,6 +533,8 @@ G.settings2 = {
 	{ id = "(long text) <Frame> @Bug.lua", action = "click", on = "bug_window", expect = "same", why = "edit field: a click only gives it the cursor, nothing else shows" },
 	{ id = "(long text) <EditBox> @Bug.lua", action = "click", on = "bug_window", expect = "same", why = "edit field: a click only gives it the cursor, nothing else shows" },
 	{ id = "Select all <Button> @Bug.lua", action = "click", on = "bug_window", expect = "same", why = "focuses the report box and calls HighlightText() without changing visible text or frames (checked in google_b2_probes_test.lua)" },
+	{ id = "[rounded] <Frame> @Bug.lua", action = "click", on = "feedback_sheet", expect = "same", why = "edit field: already focused when the feedback sheet opens, so clicking it keeps focus" },
+	{ id = "Send <Button> @Bug.lua", action = "click", on = "feedback_sheet", expect = "same", why = "empty message does nothing on Send" },
 }
 G.settings3 = {
 	{ id = "No note <Frame> @Rows.lua", action = "click", on = "settings_invite_warning", expect = "changed", why = "edit field: a click gives it the focus, its placeholder hint goes (and the focus look shows)" },

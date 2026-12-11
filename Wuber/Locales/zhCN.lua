@@ -3800,7 +3800,7 @@ L["%d Mage delivering"] = "%d 位法师正在送餐"
 L["%d Mages delivering"] = "%d 位法师正在送餐"
 
 -- UI/Eats/Console.lua
-L["Sign up as a Mage courier"] = "注册成为法师送餐员"
+-- L["Start delivering"] = "Start delivering"
 L["Delivering: on"] = "配送：开"
 L["Delivering: off"] = "配送：关"
 L["Water ready"] = "水已备好"
@@ -4170,6 +4170,30 @@ L["Open the Drive tab to see how selling summons works."] = "打开驾驶标签�
 L["Tell a Warlock"] = "告诉术士朋友"
 L["Posts one line in guild or party chat asking if anyone knows a Warlock who wants to drive."] = "在公会或小队频道发一句话，询问是否有人认识想接单的术士。"
 L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "认识术士吗？Wuber 正在本服寻找召唤司机。"
+-- L["Pioneer Driver: %d of %d confirmed summons."] = "Pioneer Driver: %d of %d confirmed summons."
+-- L["%d of %d place was left when this version came out."] = "%d of %d place was left when this version came out."
+-- L["%d of %d places were left when this version came out."] = "%d of %d places were left when this version came out."
+-- L["Hide this Pioneer Driver progress line for this character."] = "Hide this Pioneer Driver progress line for this character."
+
+-- [05a] TODO: translate
+-- L["You have clicked %d portal."] = "You have clicked %d portal."
+-- L["You have clicked %d portals."] = "You have clicked %d portals."
+-- [2.6.4 05c] translated in 08t
+-- L["Suggested share: %s"] = "Suggested share: %s"
+-- L["%d portal clicked this shift"] = "%d portal clicked this shift"
+-- L["%d portals clicked this shift"] = "%d portals clicked this shift"
+-- L["This is a suggested split, not a promise of payment."] = "This is a suggested split, not a promise of payment."
+-- L["Shift closed: %s. Click for your summary."] = "Shift closed: %s. Click for your summary."
+
+
+-- [2.6.4 09a] translated in 08t
+-- L["Got an idea?"] = "Got an idea?"
+-- L["Tell us what would make Wuber better."] = "Tell us what would make Wuber better."
+-- L["Send feedback"] = "Send feedback"
+-- L["What would make Wuber better?"] = "What would make Wuber better?"
+-- L["The Wuber Helper sends it after you log out or /reload. Only your words and your Wuber version are sent."] = "The Wuber Helper sends it after you log out or /reload. Only your words and your Wuber version are sent."
+-- L["Sent next time the Wuber Helper runs."] = "Sent next time the Wuber Helper runs."
+-- L["Send an idea or feedback from inside the game. The Wuber Helper delivers it."] = "Send an idea or feedback from inside the game. The Wuber Helper delivers it."
 
 -- UI/Settings/Panel.lua (2.6.4 step 07, translated in 08t)
 -- L["Realm type"] = "Realm type"
@@ -4343,4 +4367,9 @@ L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "认�
 -- L["tells the price, "] = "告知价格，"
 -- L["the summoning spell"] = "召唤法术"
 -- L["would cost "] = "飞到这里本来要花 "
+
+
+
+
+
 end

@@ -484,11 +484,11 @@ local function inSpot(spot)
 	return math.sqrt(dx * dx + dy * dy) <= (N(spot.r) or 60)
 end
 
-local function bestDriverFor(dest)
+local function pickBestDriver(matchFn)
 	local best, bestGlow
 	local me = myKey()
 	for _, d in ipairs(UI.Drivers() or {}) do
-		if d.state == "open" and d.key ~= me and d.dest and W.SamePlace(d.dest, dest) then
+		if d.state == "open" and d.key ~= me and d.dest and matchFn(d) then
 			local glow = UI.Prominence and N((select(1, UI.Prominence(d)))) or 0
 			if not best or glow > bestGlow or (glow == bestGlow and d.price < best.price) then
 				best, bestGlow = d, glow
@@ -496,6 +496,25 @@ local function bestDriverFor(dest)
 		end
 	end
 	return best
+end
+
+local function bestDriverFor(dest)
+	return pickBestDriver(function(d)
+		return W.SamePlace(d.dest, dest)
+	end)
+end
+
+local function placeContinent(name)
+	local p = W.ExactPlace(name)
+	if not p then return nil end
+	return (W.PlaceWorld(p))
+end
+
+local function bestFarDriver(farCont)
+	if not farCont then return nil end
+	return pickBestDriver(function(d)
+		return placeContinent(d.dest) == farCont
+	end)
 end
 
 local function dockMatch()
@@ -506,19 +525,35 @@ local function dockMatch()
 	if not (rc and rx and ry) then return nil end
 	local faction = W.Faction and W.Faction() or ""
 	local bestD, bestDest, bestKind, bestSpot, bestDist
+	local farD, farDest, farKind, farSpot, farDist
 	for _, c in ipairs(W.CROSSINGS or {}) do
 		if faction == "" or c[faction] then
-			for _, pair in ipairs({ { c.a, c[2] }, { c.b, c[1] } }) do
-				local spot, dest = pair[1], pair[2]
+			for _, pair in ipairs({ { c.a, c[2], c.b }, { c.b, c[1], c.a } }) do
+				local spot, dest, otherSpot = pair[1], pair[2], pair[3]
 				if spot and spot.mapID == mapID then
 					local sc, sx, sy = W.WorldPos(spot.mapID, spot.x, spot.y)
 					if sc == rc then
 						local dx, dy = rx - sx, ry - sy
 						local dist = math.sqrt(dx * dx + dy * dy)
-						if dist <= (N(spot.r) or 60) and (not bestDist or dist < bestDist) then
-							local d = bestDriverFor(dest)
-							if d then
-								bestD, bestDest, bestKind, bestSpot, bestDist = d, dest, c[3], spot, dist
+						if dist <= (N(spot.r) or 60) then
+							if not bestDist or dist < bestDist then
+								local d = bestDriverFor(dest)
+								if d then
+									bestD, bestDest, bestKind, bestSpot, bestDist = d, dest, c[3], spot, dist
+								end
+							end
+							if not bestD and (not farDist or dist < farDist) then
+								local farCont = placeContinent(dest)
+								if not farCont and otherSpot then
+									farCont = (W.WorldPos(otherSpot.mapID, otherSpot.x, otherSpot.y))
+								end
+								if farCont and farCont ~= rc then
+									local fd = bestFarDriver(farCont)
+									if fd then
+										local fp = W.ExactPlace(fd.dest)
+										farD, farDest, farKind, farSpot, farDist = fd, (fp and fp.name or fd.dest), c[3], spot, dist
+									end
+								end
 							end
 						end
 					end
@@ -526,7 +561,8 @@ local function dockMatch()
 			end
 		end
 	end
-	return bestD, bestDest, bestKind, bestSpot
+	if bestD then return bestD, bestDest, bestKind, bestSpot end
+	return farD, farDest, farKind, farSpot
 end
 
 local function placeDock(c)

@@ -3800,7 +3800,7 @@ L["%d Mage delivering"] = "배달 중인 마법사 %d명"
 L["%d Mages delivering"] = "배달 중인 마법사 %d명"
 
 -- UI/Eats/Console.lua
-L["Sign up as a Mage courier"] = "마법사 배달원으로 등록"
+-- L["Start delivering"] = "Start delivering"
 L["Delivering: on"] = "배달: 켜짐"
 L["Delivering: off"] = "배달: 꺼짐"
 L["Water ready"] = "물 준비됨"
@@ -4170,6 +4170,30 @@ L["Open the Drive tab to see how selling summons works."] = "운행 탭을 열�
 L["Tell a Warlock"] = "흑마법사에게 알리기"
 L["Posts one line in guild or party chat asking if anyone knows a Warlock who wants to drive."] = "길드나 파티 채팅에 운행할 흑마법사를 아는지 묻는 한 줄을 올립니다."
 L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "흑마법사를 아시나요? Wuber가 이 서버에서 소환 기사를 찾고 있습니다."
+-- L["Pioneer Driver: %d of %d confirmed summons."] = "Pioneer Driver: %d of %d confirmed summons."
+-- L["%d of %d place was left when this version came out."] = "%d of %d place was left when this version came out."
+-- L["%d of %d places were left when this version came out."] = "%d of %d places were left when this version came out."
+-- L["Hide this Pioneer Driver progress line for this character."] = "Hide this Pioneer Driver progress line for this character."
+
+-- [05a] TODO: translate
+-- L["You have clicked %d portal."] = "You have clicked %d portal."
+-- L["You have clicked %d portals."] = "You have clicked %d portals."
+-- [2.6.4 05c] translated in 08t
+-- L["Suggested share: %s"] = "Suggested share: %s"
+-- L["%d portal clicked this shift"] = "%d portal clicked this shift"
+-- L["%d portals clicked this shift"] = "%d portals clicked this shift"
+-- L["This is a suggested split, not a promise of payment."] = "This is a suggested split, not a promise of payment."
+-- L["Shift closed: %s. Click for your summary."] = "Shift closed: %s. Click for your summary."
+
+
+-- [2.6.4 09a] translated in 08t
+-- L["Got an idea?"] = "Got an idea?"
+-- L["Tell us what would make Wuber better."] = "Tell us what would make Wuber better."
+-- L["Send feedback"] = "Send feedback"
+-- L["What would make Wuber better?"] = "What would make Wuber better?"
+-- L["The Wuber Helper sends it after you log out or /reload. Only your words and your Wuber version are sent."] = "The Wuber Helper sends it after you log out or /reload. Only your words and your Wuber version are sent."
+-- L["Sent next time the Wuber Helper runs."] = "Sent next time the Wuber Helper runs."
+-- L["Send an idea or feedback from inside the game. The Wuber Helper delivers it."] = "Send an idea or feedback from inside the game. The Wuber Helper delivers it."
 
 -- UI/Settings/Panel.lua (2.6.4 step 07, translated in 08t)
 -- L["Realm type"] = "Realm type"
@@ -4343,4 +4367,9 @@ L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "흑�
 -- L["tells the price, "] = "가격을 알리는 중, "
 -- L["the summoning spell"] = "소환 주문"
 -- L["would cost "] = "예상 요금 "
+
+
+
+
+
 end
