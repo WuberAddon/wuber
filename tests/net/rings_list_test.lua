@@ -762,7 +762,7 @@ test("rings list pull: a pulled row is provisional (mark 0 in my lists, not in m
 	T.clean(w)
 end)
 
-test("rings list pull: a pulled row disappears when my check bounces, and dies at 180 s when it is never checked; at most 6 alive per informant and 60 in all", function()
+test("rings list pull: a pulled row disappears when my check bounces, and dies at K.PROV_LIFE (360 s in 2.6.5) when it is never checked; at most 6 alive per informant and 60 in all", function()
 	local w = T.newWorld({ seed = SEED })
 	local c, RL = lighthouse(w)
 	local calls = {}
@@ -783,17 +783,18 @@ test("rings list pull: a pulled row disappears when my check bounces, and dies a
 	ok(#RL.provisional() < 6, "a bounced check removes the row")
 	ok(#calls >= 1 and calls[1]:find(":false", 1, true), "the trust part hears she was gone")
 	T.clean(w)
-	-- never checked: gone at 180 s
+	-- never checked: gone at K.PROV_LIFE (2.6.5: 360 s, was 180)
 	local w2 = T.newWorld({ seed = SEED })
 	local c2, RL2 = lighthouse(w2)
 	RL2.K.PROV_CHECK_AFTER = 100000
 	ring(w2, c2, 3)
 	local chk2 = untilCheck(w2, c2)
 	w2:inject(chk2.to, mText(c2, "d", SPOT, { mrow("Pua Ghost", "open", 6000, 3, 1) }), "WHISPER", c2)
-	w2:advance(170)
-	eq(#RL2.provisional(), 1, "alive at 170 s")
+	local life = RL2.K.PROV_LIFE
+	w2:advance(life - 10)
+	eq(#RL2.provisional(), 1, "alive " .. (life - 10) .. " s on")
 	w2:advance(15)
-	eq(#RL2.provisional(), 0, "gone after 180 s")
+	eq(#RL2.provisional(), 0, "gone after " .. life .. " s")
 	eq(#qsFrom(w2, c2, "Pua Ghost"), 0, "never asked")
 	T.clean(w2)
 end)
