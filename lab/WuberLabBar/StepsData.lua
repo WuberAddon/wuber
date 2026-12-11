@@ -28,6 +28,7 @@ WuberLabBarSteps = {
 		-- [05e]
 		{ k = "h", t = "Driver medals" },
 		-- [06a]
+		{ k = "s", n = 61, t = "On a driver with paid rides: open the Trophy shelf. The Driving row shows the medals you have already earned." },
 		-- [06b]
 		{ k = "s", n = 62, t = "On a driver with paid rides: the console says how many riders you have brought, and how many tonight." },
 		-- [06c]
