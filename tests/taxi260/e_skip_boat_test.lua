@@ -128,7 +128,7 @@ test("skip_boat: silent outside radius, without matching driver, or for other fa
 	local W = r.W
 	local Mod = W.Mod("UI.Bird")
 
-	addDriver(r, "mia runner", { name = "Mia Runner", dest = "Undercity", price = 10000 })
+	addDriver(r, "mia runner", { name = "Mia Runner", dest = "Darnassus", price = 10000 })
 
 	-- Alliance at Horde zeppelin tower -> silent
 	setPos(r, 1411, 0.5082, 0.1354, "Zeppelin Tower", "Durotar")
@@ -142,7 +142,7 @@ test("skip_boat: silent outside radius, without matching driver, or for other fa
 	w:advance(0.5)
 	ok(not (Mod.Card() and H.visible(Mod.Card())), "outside dock radius stays silent")
 
-	-- Inside Theramore radius, but driver only goes to Undercity (not Menethil Harbor) -> silent
+	-- Inside Theramore radius, but driver only goes to Darnassus (same continent, near side) -> silent
 	setPos(r, 1445, 0.7173, 0.5666, "Theramore Isle", "Dustwallow Marsh")
 	r:fire("ZONE_CHANGED")
 	w:advance(0.5)
