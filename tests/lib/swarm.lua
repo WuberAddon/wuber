@@ -774,7 +774,10 @@ function Swarm.scenario(opts)
 	-- an old version never has the build, also when its folder is a copy of today's code
 	local oldOff = Swarm.switchRewrite({ RINGS_ON = false, RINGS_LISTS_ON = false })
 	local function newRewrite(old)
-		if old then return oldOff end
+		if old then
+			if p.oldAsBuilt then return nil end -- a released version that has the build switched on (the mixed-versions proof)
+			return oldOff
+		end
 		if p.rewrite then return function(a, f, t) return p.rewrite(a, f, ringsOn(a, f, t)) end end
 		return ringsOn or p.rewrite
 	end
