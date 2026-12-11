@@ -1732,13 +1732,13 @@ end)
 test("rings list budget: a ring of 39 (more rows than the 30 codes a rider can send), 20 riders: never more than 30 a minute, every rider holds all 39, rows beyond her 30 codes come again only every other renewal", function()
 	local r = spread(39, 13, 20)
 	ok(r.fullAt, "every rider holds all 39 rows: " .. r.held)
-	-- the floor is 20 x (my D + 2 + 4 messages of 6 rows) = 140 whispers = 280 s; measured 695 s (rows beyond her 30 codes are
-	-- trusted for one renewal only, so they come again every other renewal: 1083 rows sent for 780 needed, 303 sent again)
-	ok(r.fullAt and r.fullAt <= 760, "all 20 riders hold all 39 rows within 760 s (" .. tostring(r.fullAt) .. ")")
+	-- the floor is 20 x (my D + 2 + 4 messages of 6 rows) = 140 whispers = 280 s; measured 630 s (rows beyond her 30 codes are
+	-- trusted for one renewal only, so they come again every other renewal, behind the rows never told: 837 rows sent for 780 needed, 57 sent again)
+	ok(r.fullAt and r.fullAt <= 700, "all 20 riders hold all 39 rows within 700 s (" .. tostring(r.fullAt) .. ")")
 	ok(r.worst <= 30, "in no 60 s window more than 30: " .. r.worst)
 	eq(r.dropped, 0, "nothing was dropped")
 	-- a row beyond her 30 codes is trusted for one renewal only, so it comes again every other renewal: a bounded cost
-	ok(r.again <= 350, "rows sent again to a rider who held them: bounded (measured 303 of 1083) (" .. r.again .. ")")
+	ok(r.again <= 150, "rows sent again to a rider who held them: bounded (measured 57 of 837) (" .. r.again .. ")")
 	eq(r.sent - r.again, 39 * 20, "each rider got each row")
 end)
 
@@ -1751,7 +1751,7 @@ test("rings list budget: one M to a rider is lost in a ring of 39 (the driver no
 	end)
 	eq(lost, 2, "two messages were lost")
 	ok(r.fullAt, "every rider holds all 39 rows in the end: " .. r.held)
-	ok(r.fullAt and r.fullAt <= 760, "within 760 s, about two renewals after the plain run (" .. tostring(r.fullAt) .. ")")
+	ok(r.fullAt and r.fullAt <= 860, "within 860 s, about two renewals after the plain run of 630 s (measured 800) (" .. tostring(r.fullAt) .. ")")
 	ok(r.worst <= 30, "in no 60 s window more than 30: " .. r.worst)
 end)
 
