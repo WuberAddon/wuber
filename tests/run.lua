@@ -2260,7 +2260,6 @@ for _, part in ipairs({ "core/registry_test", "core/base_test", "core/runtime_ca
 	"net/rings_outbox_test", -- rings build: placeholder, filled by its part
 	"net/rings_inbox_test", -- rings build: placeholder, filled by its part
 	"net/rings_upkeep_test", -- rings build: placeholder, filled by its part
-	"net/rings_c_push_test", -- rings: K.PUSH_HOLD
 	"net/rings_names_test", -- rings build: placeholder, filled by its part
 	"net/rings_rider_test", -- rings build: placeholder, filled by its part
 	"net/rings_list_test", -- rings build: placeholder, filled by its part
