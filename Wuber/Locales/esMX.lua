@@ -4174,6 +4174,10 @@ L["Tell a Warlock"] = "Avisar a un brujo"
 L["Posts one line in guild or party chat asking if anyone knows a Warlock who wants to drive."] = "Publica una línea en el chat de hermandad o grupo preguntando si alguien conoce a un brujo que quiera conducir."
 L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "¿Conoces a un brujo? Wuber busca conductores de invocación en este reino."
 
+-- [05a] TODO: translate
+-- L["You have clicked %d portal."] = "You have clicked %d portal."
+-- L["You have clicked %d portals."] = "You have clicked %d portals."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (aún no hay suficiente gente allí para hacer clic en el portal)."
 -- L[" (where you stand)"] = " (donde estás)"
@@ -4338,8 +4342,5 @@ L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "¿Con
 
 
 
--- [05a] TODO: translate
--- L["You have clicked %d portal."] = "You have clicked %d portal."
--- L["You have clicked %d portals."] = "You have clicked %d portals."
 
 end
