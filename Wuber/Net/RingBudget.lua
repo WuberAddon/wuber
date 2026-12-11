@@ -388,8 +388,24 @@ function Mod.arrange(queue)
 	local capped = (S.ringRun or 0) >= K.RING_RUN
 	local held = (S.longRun or 0) >= K.LONG_RUN -- (after LONG_RUN ring or list sends in a row ahead of plain answers, one goes)
 	binds = binds and not held
-	local isTight = binds and not capped
-	if binds and not ringWork(head) then
+	-- the last slot of the rolling minute is kept for a waiting answer to a plain question: when ring or list work has used the
+	-- other 29 (it goes in a burst, at the outbox's pace), the plain answer takes the slot at once instead of waiting for the
+	-- window to open again (a minute), so the "within about 11 sends" rule also holds when the minute was spent before she asked
+	local r0 = room(t)
+	local lastSlot = binds and r0 ~= math.huge and r0 == 1
+	if lastSlot and ringWork(head) then
+		for i = 2, #queue do
+			local it = queue[i]
+			if budgeted(it) and not ringWork(it) then
+				table.insert(queue, 1, table.remove(queue, i))
+				head = it
+				S.jumped = false
+				break
+			end
+		end
+	end
+	local isTight = binds and not capped and not (lastSlot and not ringWork(head))
+	if binds and not ringWork(head) and not lastSlot then
 		-- the budget is the limit: ring work goes before answers to plain questions (and before the client's own rounds); past
 		-- RING_RUN in a row one plain answer goes, but a list for a rider (owed rows included) is never held back by that turn
 		for i = 2, #queue do
