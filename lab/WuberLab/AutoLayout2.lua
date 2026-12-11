@@ -1185,6 +1185,10 @@ end
 ---------------------------------------------------------------------------
 
 do
+	local function closeFeedback(w)
+		local B = type(w) == "table" and type(w.UI) == "table" and w.UI.Bug
+		if type(B) == "table" and type(B.CloseFeedback) == "function" then pcall(B.CloseFeedback, true) end
+	end
 	screen({ id = "feedback_sheet", side = "settings", unfold = true,
 		title = "Send feedback sheet over Help with the sent confirmation shown",
 		need = gate("UI.Bug.OpenFeedback and the tour's help_bug", function(W)
@@ -1193,14 +1197,14 @@ do
 		run = function(w)
 			local r = runOf("help_bug")(w)
 			if r ~= true then return r end
+			undo(closeFeedback)
 			w.UI.Bug.OpenFeedback()
 			local f = w.UI.Bug.feedbackFrame
 			if f and f.status then f.status:Show() end
 			return true
 		end,
 		hide = function()
-			local B = W.UI and W.UI.Bug
-			if type(B) == "table" and type(B.CloseFeedback) == "function" then pcall(B.CloseFeedback) end
+			closeFeedback(L.W())
 			local b = tourScreen("help_bug")
 			if b and type(b.hide) == "function" then pcall(b.hide) end
 		end })

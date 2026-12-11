@@ -1036,11 +1036,12 @@ function Mod.helpLayout(w)
 		card:SetHeight(h)
 		return h
 	end
-	y = y + row(help.tipRow, help.tipHead, help.tipBody, help.tipW) + 8
+	local function pillW(btn, w) return math.max(w or 112, btn and btn.GetWidth and tonumber(btn:GetWidth()) or 0) end
+	y = y + row(help.tipRow, help.tipHead, help.tipBody, pillW(help.tip, help.tipW)) + 8
 	help.tops[#help.cards + 1] = y -- the bug row
-	y = y + row(help.bugRow, help.bugHead, help.bugBody, help.bugW) + 8
+	y = y + row(help.bugRow, help.bugHead, help.bugBody, pillW(help.bug, help.bugW)) + 8
 	help.tops[#help.cards + 2] = y -- the feedback row
-	y = y + row(help.feedbackRow, help.feedbackHead, help.feedbackBody, help.feedbackW) + 16
+	y = y + row(help.feedbackRow, help.feedbackHead, help.feedbackBody, pillW(help.feedback, help.feedbackW)) + 16
 	c:SetHeight(y)
 	help.height = y
 end

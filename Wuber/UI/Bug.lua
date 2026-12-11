@@ -714,7 +714,7 @@ end
 
 -- Opens the report with a fresh text, the report selected (Ctrl+C copies it). The window opens first when it is closed.
 function Bug.Open()
-	if Bug.FeedbackShown() then Bug.CloseFeedback() end
+	if Bug.FeedbackShown() then Bug.CloseFeedback(true) end
 	local ui = KitMod.ui
 	if ui.win and not ui.win:IsShown() and UI.Toggle then call(UI.Toggle, true) end
 	local f = frame()
@@ -731,12 +731,12 @@ function Bug.Open()
 	return true
 end
 
-function Bug.Close()
+function Bug.Close(instant)
 	local f = Bug.frame
 	if not f then return end
 	pcall(f.note.edit.ClearFocus, f.note.edit)
 	pcall(f.copy.edit.ClearFocus, f.copy.edit)
-	f:Close()
+	f:Close(instant)
 end
 
 function Bug.Shown() return Bug.frame ~= nil and Bug.frame.open == true and Bug.frame.holder:IsShown() == true end
@@ -861,7 +861,7 @@ local function makeFeedbackFrame()
 end
 
 function Bug.OpenFeedback()
-	if Bug.Shown() then Bug.Close() end
+	if Bug.Shown() then Bug.Close(true) end
 	local ui = KitMod.ui
 	if ui.win and not ui.win:IsShown() and UI.Toggle then call(UI.Toggle, true) end
 	local f = makeFeedbackFrame()
@@ -877,11 +877,11 @@ function Bug.OpenFeedback()
 	return true
 end
 
-function Bug.CloseFeedback()
+function Bug.CloseFeedback(instant)
 	local f = Bug.feedbackFrame
 	if not f then return end
 	pcall(f.note.edit.ClearFocus, f.note.edit)
-	f:Close()
+	f:Close(instant)
 end
 
 function Bug.FeedbackShown() return Bug.feedbackFrame ~= nil and Bug.feedbackFrame.open == true and Bug.feedbackFrame.holder:IsShown() == true end
