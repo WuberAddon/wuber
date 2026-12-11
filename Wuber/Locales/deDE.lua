@@ -4338,4 +4338,11 @@ L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "Kenns
 
 
 
+-- [2.6.4 05c] translated in 08t
+-- L["Suggested share: %s"] = "Suggested share: %s"
+-- L["%d portal clicked this shift"] = "%d portal clicked this shift"
+-- L["%d portals clicked this shift"] = "%d portals clicked this shift"
+-- L["This is a suggested split, not a promise of payment."] = "This is a suggested split, not a promise of payment."
+-- L["Shift closed: %s. Click for your summary."] = "Shift closed: %s. Click for your summary."
+
 end

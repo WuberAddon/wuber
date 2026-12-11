@@ -337,6 +337,28 @@ local function cutNow()
 	return { rows = rows, rule = rule, pct = pct, text = S(dr("CutText")) }
 end
 
+function D.HelperShiftEnded()
+	if IsWarlock() or RaidMode() or D.Role() ~= "helper" then return nil end
+	local row
+	if type(D.CutRows) == "function" then
+		for _, x in ipairs((D.CutRows())) do
+			if x.key == W.myKey then row = x break end
+		end
+	end
+	local clicks = row and math.max(0, math.floor(N(row.clicks) or 0)) or 0
+	local share = row and math.max(0, math.floor(N(row.share) or 0)) or 0
+	if clicks < 1 and share < 1 then return nil end
+	D.lastHelperShift = { clicks = clicks, share = share, at = now() }
+	local onDrive = W.UI and W.UI.IsShown and W.UI.IsShown() and W.UI.state and W.UI.state.tab == "Drive"
+	if onDrive and D.ShowSheet("helpershift") then return D.lastHelperShift end
+	local shareText = share > 0 and money(share) or "0c"
+	toast(W.Lf("Shift closed: %s. Click for your summary.", W.Lf("Suggested share: %s", shareText)), "found", function()
+		if W.UI and W.UI.ShowDrive then W.UI.ShowDrive("console") end
+		D.ShowSheet("helpershift")
+	end)
+	return D.lastHelperShift
+end
+
 function D.ShiftEnded(sum, cut)
 	if type(sum) ~= "table" then return nil end
 	local rides, crewRides = N(sum.rides) or 0, N(sum.crewRides) or 0
@@ -510,8 +532,12 @@ local function syncShiftEndsAt()
 		end
 		wasOpen = true
 	else
+		local ended = wasOpen == true
 		c.shiftEndsAt = 0
 		wasOpen = false
+		if ended and not IsWarlock() and not RaidMode() and D.Role() == "helper" then
+			D.HelperShiftEnded()
+		end
 	end
 end
 

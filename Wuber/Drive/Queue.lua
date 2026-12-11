@@ -1317,7 +1317,9 @@ local function applyConfig(mine, a, b, c3, d, e, f, g, h, i, j, k)
 			W.Fire("SETTINGS", "drive")
 		end
 	else
+		local was = DR.crewOpen == true
 		DR.crewOpen = on
+		if was ~= on then W.Fire("SETTINGS", "drive") end
 	end
 	-- 2.1: the runner's stations (on/off), mode and raid summons
 	if g ~= nil or h ~= nil then

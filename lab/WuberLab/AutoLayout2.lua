@@ -2210,6 +2210,25 @@ screen({ id = "shift_best_night", side = "driver",
 		if b and type(b.hide) == "function" then pcall(b.hide) end
 	end })
 
+screen({ id = "helper_shift", side = "driver",
+	title = "Helper's end-of-shift card",
+	need = gate("helper's end-of-shift card (Driver.ShowSheet, the tour's console_closed)", function(W)
+		return type(W.Driver) == "table" and type(W.Driver.ShowSheet) == "function"
+			and haveTour("console_closed")
+	end),
+	run = function(w)
+		local r = runOf("console_closed")(w)
+		if r ~= true then return r end
+		local d = w.Driver
+		d.lastHelperShift = { clicks = 4, share = 12000, at = 100 }
+		if not d.ShowSheet("helpershift") then return "helpershift sheet did not open" end
+		return true
+	end,
+	hide = function()
+		local b = tourScreen("console_closed")
+		if b and type(b.hide) == "function" then pcall(b.hide) end
+	end })
+
 ---------------------------------------------------------------------------
 -- tests/layout/reply_chip_screens.lua: 2.6.3 step 14d (Whisper back chip)
 ---------------------------------------------------------------------------
