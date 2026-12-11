@@ -20,7 +20,11 @@ function X.install(L, W)
 	end
 	L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = { id = "clicker_toast", side = "rider", unfold = true,
 		title = "Rider home: Mia needs a clicker toast with Click for her button",
-		run = function(w) return base.run(w) end,
+		run = function(w)
+			local ok = base.run(w)
+			if w.UI and w.UI.state and w.UI.state.phone and w.UI.state.phone.Show then w.UI.state.phone:Show() end
+			return ok
+		end,
 		-- (post runs once the page has settled, after the tour set the fold and the sizes: the toast is placed against the phone as it stands)
 		post = function(w)
 			local sunk = w.UI.Toast
