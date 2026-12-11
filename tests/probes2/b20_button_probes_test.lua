@@ -43,6 +43,8 @@ local META = {
 		{ id = "[circle] <Button> @Weekly.lua", file = "Weekly.lua", screen = "weekly_list" },
 		{ id = "Got it <Button> @Weekly.lua", file = "Weekly.lua", screen = "weekly_empty" },
 		{ id = "[circle] <Button> @Weekly.lua", file = "Weekly.lua", screen = "weekly_empty" },
+		-- (2.6.4 05c) helper's end-of-shift card close button
+		{ id = "Nice <Button> @Sheets.lua", file = "Sheets.lua", screen = "helper_shift" },
 	},
 }
 
@@ -603,6 +605,26 @@ test("probes2 b20 Settings Find: search results for post-2.4.5 settings open tar
 		w:advance(0.3)
 	end
 	eq(#w.errors, ctx.errors0, "no Lua errors")
+end)
+
+test("b20 probes: helper_shift Nice button closes the helper end-of-shift card", function()
+	local w = H.NewWorld({})
+	local c = w:addClient("Bea Jones", { spot = "Undercity", class = "MAGE" })
+	w:advance(16)
+	c.W.UI.ShowDrive("console")
+	w:advance(0.5)
+	local D = c.W.Driver
+	D.lastHelperShift = { clicks = 4, share = 12000, at = 100 }
+	ok(D.ShowSheet("helpershift"), "helpershift sheet opens")
+	w:advance(1)
+	eq(D.SheetOpen(), true, "helpershift sheet is open")
+	local st = D.ui and D.ui.sheets and D.ui.sheets.helpershift
+	local nice = st and st.done
+	assertTopmost(c, nice, "helper_shift Nice")
+	c:clickOn(nice)
+	w:advance(0.5)
+	eq(D.SheetOpen(), false, "Nice closed helpershift sheet")
+	T.clean(w)
 end)
 
 return META
