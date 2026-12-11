@@ -24,7 +24,7 @@ function X.install(L, W)
 	end
 	local base = screen("console_closed")
 	if base and type(base.run) == "function" then
-		addAfter("console_closed", {
+		L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = {
 			id = "welcome_own_service_nudge",
 			side = "driver",
 			title = "Drive welcome card: 25-click Warlock nudge (You know the job. Start your own service?)",
@@ -54,7 +54,8 @@ function X.install(L, W)
 				if not (v.nudge and v.nudge.IsVisible and v.nudge:IsVisible()) then return "own-service nudge did not show" end
 				return true
 			end,
-		})
+		}
+		added[#added + 1] = "welcome_own_service_nudge"
 	end
 	return added
 end
