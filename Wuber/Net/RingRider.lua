@@ -50,7 +50,8 @@ local Mod = W.Module("Net.RingRider", { "Core.Base" })
 
 -- The one table of tunable numbers of this module.
 local K = {
-	Q_TIMEOUT = 8,                 -- seconds after the last question of a round in which a driver may answer it
+	Q_TIMEOUT = 20,                -- seconds after the last question of a round in which a driver may answer it (2.6.5: was 8; a busy
+	                               -- driver's answer waits behind her 30 a minute, and a rider who gave up asked the next driver too)
 	FAILS = 3,                     -- failed rounds in a row before the next ones are held back
 	WAITS = { 30, 60, 120 },       -- the wait before the next round after the 3rd, 4th, 5th (and later) failed round
 	SPREAD = 0.2,                  -- every wait is moved by up to this fraction, either way
@@ -61,28 +62,27 @@ local K = {
 	-- section B
 	RETRY_SAME = 300,              -- a driver who refused or timed out is not tried again for this long
 	FIRST_CODES = 29,              -- codes in the first question to a home: never a full field (30), or the driver would trust her own record of what she told us
-	RENEW = 100,                   -- a renewal of the list question this often (moved by up to a tenth): each one costs the home a whisper
+	RENEW = 200,                   -- a renewal of the list question this often (moved by up to a tenth): each one costs the home a whisper
+	                               -- (2.6.5: was 100. A 2.6.4 home keeps a subscription 150 s: past it the renewal subscribes again and
+	                               -- gets only the rows its codes lack; a 2.6.5 home keeps it 260 s)
 	RENEW_SPREAD = 0.1,
 	SECOND_MIN = 20,               -- the second opinion is asked this long ...
 	SECOND_WINDOW = 3,             -- the second opinion may come in two M: judged this long after the first
 	SECOND_MAX = 30,               -- ... to this after the first list of a new home
-	SOLE_KEEP = 150,               -- a row only the home vouches for, and the second driver does not know, lives this long
+	SOLE_KEEP = 20,                -- a row only the home vouches for, and the second driver does not know, lives this long (2.6.5: was 150)
 	REHOME_DROP = true,            -- a home the second opinion caught: the rows only she vouches for go at once (not TOLD_KEEP later)
-	SECOND_ANY_PLACE = false,      -- (measured: more traffic and no fewer fake rows; kept off)
 	SELF_AUDIT = true,             -- no second opinion to be had: some of the home's rows are checked by my own plain question (Net.RingTrust.selfAudit)
-	SELF_CHECKS = 4,
-	FRESH_SKIP = 120,              -- my own rounds skip a driver whose own word (her D) I heard this recently: she tells me her changes herself               -- ... at most this many, picked at random among the rows she gave as heard first-hand       -- no driver held first-hand at the place: the second opinion is asked of one at another place (her ring knows the place too)
-	SECOND_KEEP = 0,               -- rows only the second opinion vouches for live this long after her answer (0: while she is the second)
+	SELF_CHECKS = 4,               -- ... at most this many, names this client has not seen first, once a session per driver
 	TOLD_KEEP = 150,               -- rows told by a home or second driver who is gone live this long
 	TOLD_TTL = 86400,              -- what the time-to-live hook answers for a told row (this module decides, not the clock)
 	TOLD_MAX = 60,                 -- told rows held at most
 	OLD_GAP = 30,                  -- an older-version driver is asked by the rounds at most this often
-	ASKED_KEEP = 150,              -- an M is taken this long after the question it answers (a c: while the subscription runs)
+	ASKED_KEEP = 260,              -- an M is taken this long after the question it answers (a c: while the subscription runs; above RENEW)
 	SEND_WAIT = 30,                -- a question that the outbox has not sent after this long counts as failed
 	TRY_GAP = 1,                   -- seconds between two searches for a home
 	OLD_SCAN = 5,                  -- seconds between two looks for older-version drivers in the list
-	BURST_WAIT = 12,               -- with lists on the window-opening burst waits this long for a home before it goes
-	M_WAIT = 12,                   -- a ring-capable driver who answered a first list question with her D alone: her M may still come this long after the question; then she did not take me
+	BURST_WAIT = 30,               -- with lists on the window-opening burst waits this long for a home before it goes (2.6.5: was 12)
+	M_WAIT = 20,                   -- a ring-capable driver who answered a first list question with her D alone: her M may still come this long after the question; then she did not take me
 	-- the closed window (section A and B: the switch alone)
 	CLOSED_GAP = 600,              -- with the window closed only favourites and seen drivers last at a watched place are asked, each at most this often
 }
@@ -445,12 +445,7 @@ end
 -- Is this informant still my home or second opinion, or lost less than TOLD_KEEP ago?
 local function vouching(v, t)
 	local h = L.home
-	if h and h.key == v then return true end
-	if h and h.secondKey == v then
-		local s = L.second
-		if K.SECOND_KEEP <= 0 or not (s and s.gotAt) or t - s.gotAt < K.SECOND_KEEP then return true end
-		return false
-	end
+	if h and (h.key == v or h.secondKey == v) then return true end
 	local at = L.lost[v]
 	return at ~= nil and t - at < K.TOLD_KEEP
 end
@@ -852,13 +847,6 @@ local function secondOpinion(h, t)
 			pool[#pool + 1] = { key = key, name = d.name, addr = d.addr or d.name }
 		end
 	end
-	if #pool == 0 and K.SECOND_ANY_PLACE and h.place ~= "" then
-		for key, d in pairs(W.drivers) do
-			if key ~= h.key and not d.told and d.state == "open" and capable(d) and usable(key, t) then
-				pool[#pool + 1] = { key = key, name = d.name, addr = d.addr or d.name }
-			end
-		end
-	end
 	if #pool == 0 and K.SELF_AUDIT and not h.selfAudited and not L.selfAudited[h.key] then
 		-- nobody to ask for a second opinion: a few of her rows are asked by my own whisper (an invented name bounces)
 		-- names never seen by this client first (an invented one is among them); names seen lately only when those are too few
@@ -1127,10 +1115,6 @@ function Mod.skip(e, scope, force)
 		return closedSkip(e)
 	end
 	if force and S.autoAt ~= base().now() then return false end
-	if Mod.listsOn() and K.FRESH_SKIP > 0 and not e.fav then
-		local d = W.drivers[e.key]
-		if d and not d.told and d.heard and now() - d.heard < K.FRESH_SKIP then return true end
-	end
 	if scope == "full" and Mod.on() and amOpen() then
 		-- an open driver whose ring has members is told about them by the ring: the open-window round asks only favourites and names to confirm
 		local rings = W.Mod("Net.Rings")
