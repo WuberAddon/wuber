@@ -126,8 +126,26 @@ local function openTradeRecord(late)
 			if not ok or isp ~= true then return false end
 		end
 	end
+	local key = resolve(name)
+	local prev = late and savedTrade
 	savedTrade = nil
-	DR.trade = { name = name, key = resolve(name), money = 0, due = 0, mine = 0, theirs = 0, start = purse(), at = now(), late = late or nil }
+	if prev and (not prev.key or not key or prev.key == key) then
+		DR.trade = {
+			name = name,
+			key = key or prev.key,
+			money = prev.money or 0,
+			mine_money = prev.mine_money,
+			giving = prev.giving,
+			due = 0,
+			mine = prev.mine or 0,
+			theirs = prev.theirs or 0,
+			start = prev.start or purse(),
+			at = now(),
+			late = true,
+		}
+	else
+		DR.trade = { name = name, key = key, money = 0, due = 0, mine = 0, theirs = 0, start = purse(), at = now(), late = late or nil }
+	end
 	return true
 end
 
@@ -217,11 +235,12 @@ end)
 W.On("TRADE_CLOSED", function()
 	local t = DR.trade
 	if not t then
-		if openTradeRecord(true) then update() end
-		t = DR.trade
-		if not t and savedTrade then
+		if savedTrade then
 			t = savedTrade
 			savedTrade = nil
+		elseif openTradeRecord(true) then
+			update()
+			t = DR.trade
 		end
 	end
 	if not t then return end

@@ -120,3 +120,41 @@ test("drive.trade: rider enters gold and accepts before driver /reload, driver a
 	eq(c and c.state, "paid", "rider row shows paid on the driver's list")
 	T.clean(w)
 end)
+
+test("drive.trade: late pick-up preserves pre-reload accept state and TRADE_CLOSED prefers savedTrade over NPC", function()
+	-- 1. Driver accepts first before reload, rider enters gold after reload -> openTradeRecord(true) keeps mine == 1
+	local w, d, r = setupArrivedTrade()
+	w:tradeAccept(d.player)
+	w:advance(0.3)
+	eq(d.W.Drive.trade.mine, 1, "control: driver accept recorded before reload")
+	local d2 = w:reload(d)
+	w:advance(1)
+	eq(d2.W.Drive.trade, nil, "control: DR.trade is nil right after reload")
+	w:typeTradeMoney(r.player, 5, 0, 0)
+	ok(d2.W.Drive.trade ~= nil, "DR.trade picked up on money change")
+	eq(d2.W.Drive.trade.mine, 1, "pre-reload mine=1 preserved on late pick-up")
+	T.clean(w)
+
+	-- 2. TRADE_CLOSED with UnitName("NPC") still resolving uses savedTrade instead of post-trade openTradeRecord(true)
+	local w2, d3, r2 = setupArrivedTrade()
+	w2.tradeOrder = "real"
+	w2:typeTradeMoney(r2.player, 5, 0, 0)
+	w2:tradeAccept(r2.player)
+	w2:advance(0.3)
+	local d4 = w2:reload(d3)
+	w2:advance(1)
+	local origUnitName, origUnitIsPlayer = d4.env.UnitName, d4.env.UnitIsPlayer
+	d4.env.UnitName = function(u)
+		if u == "NPC" then return TESTCHAR end
+		return origUnitName(u)
+	end
+	d4.env.UnitIsPlayer = function(u)
+		if u == "NPC" then return true end
+		return origUnitIsPlayer(u)
+	end
+	w2:tradeAccept(d4.player)
+	w2:advance(2)
+	d4.env.UnitName, d4.env.UnitIsPlayer = origUnitName, origUnitIsPlayer
+	eq(d4.W.Drive.Stats().copper, 50000, "TRADE_CLOSED used savedTrade pre-reload money even when NPC still resolved")
+	T.clean(w2)
+end)
