@@ -93,6 +93,8 @@ local K = {
 	OLD_SCAN = 5,                  -- seconds between two looks for older-version drivers in the list
 	BURST_WAIT = 30,               -- with lists on the window-opening burst waits this long for a home before it goes (2.6.5: was 12)
 	M_WAIT = 20,                   -- a ring-capable driver who answered a first list question with her D alone: her M may still come this long after the question; then she did not take me
+	CONFIRM_HOLD = true,           -- 2.6.5: names from a K wait while a list question to a home is out (her M may name them), at most HOME_WAIT ...
+	CONFIRM_TOLD = true,           -- ... and a name a home has told me since is not asked by the confirm round (no Q, so no D and K back)
 	WHERE_MAX = 2,                 -- "Where to?": told open drivers asked with a plain Q at most this many ...
 	WHERE_EVERY = 30,              -- ... in this many seconds
 	WHERE_GAP = 300,               -- and each of them at most once in this long
@@ -263,7 +265,16 @@ function Mod.hold(scope, force, t, opening)
 	elseif scope == "full" then
 		S.loginSeen = true
 	end
-	if scope == "confirm" then return false end -- names a peer passed on: asked at once, not judged
+	if scope == "confirm" then
+		-- names a peer passed on: asked at once, not judged; with a list question out they wait for its answer first (once)
+		if K.CONFIRM_HOLD and Mod.listsOn() and Mod.homeAsking() and round and not S.confirmHeld then
+			S.confirmHeld = true
+			round.confirmAt = t + K.HOME_WAIT
+			return true
+		end
+		S.confirmHeld = false
+		return false
+	end
 	if S.fails > 0 and S.lastFailAt and answeredSince(S.lastFailAt) then
 		S.fails, S.nextAt, S.lastFailAt = 0, 0, nil
 	end
@@ -407,6 +418,12 @@ end
 function Mod.home()
 	local h = L.home
 	return h and h.state == "home" and h.key or nil
+end
+
+-- True while a list question to a would-be home is out (Mod.hold is above L).
+function Mod.homeAsking()
+	local h = L.home
+	return h ~= nil and h.state == "asking"
 end
 
 ---------------------------------------------------------------------------
@@ -1222,6 +1239,10 @@ function Mod.skip(e, scope, force)
 		-- an open driver whose ring has members is told about them by the ring: the open-window round asks only favourites and names to confirm
 		local rings = W.Mod("Net.Rings")
 		if rings and type(rings.size) == "function" and rings.size() > 0 then return not (e.fav or e.unconfirmed) end
+	end
+	if scope == "confirm" and K.CONFIRM_TOLD and Mod.listsOn() and e.unconfirmed and L.home and L.home.state == "home" then
+		local d = W.drivers[e.key]
+		if d and d.told then return true end -- my home told me about her since the K: no Q needed
 	end
 	if scope ~= "full" or not Mod.listsOn() then return false end
 	local h = L.home
