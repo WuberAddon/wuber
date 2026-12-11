@@ -1794,7 +1794,7 @@ screen({ id = "console_pause_crew", side = "driver", unfold = true,
 		return true
 	end,
 	hide = function()
-		local b = tourScreen("console_closed")
+		local b = tourScreen("console_open")
 		if b and type(b.hide) == "function" then pcall(b.hide) end
 	end })
 
@@ -2111,7 +2111,7 @@ screen({ id = "console_stay_busy", side = "driver", unfold = true,
 		return true
 	end,
 	hide = function()
-		local b = tourScreen("console_closed")
+		local b = tourScreen("console_open")
 		if b and type(b.hide) == "function" then pcall(b.hide) end
 	end })
 
@@ -2135,7 +2135,7 @@ screen({ id = "console_stay_done", side = "driver", unfold = true,
 		return true
 	end,
 	hide = function()
-		local b = tourScreen("console_closed")
+		local b = tourScreen("console_open")
 		if b and type(b.hide) == "function" then pcall(b.hide) end
 	end })
 
@@ -2164,7 +2164,7 @@ screen({ id = "console_streak_praise", side = "driver",
 		return true
 	end,
 	hide = function()
-		local b = tourScreen("console_closed")
+		local b = tourScreen("console_open")
 		if b and type(b.hide) == "function" then pcall(b.hide) end
 	end })
 
@@ -2188,7 +2188,7 @@ screen({ id = "console_streak_nudge", side = "driver",
 		return true
 	end,
 	hide = function()
-		local b = tourScreen("console_closed")
+		local b = tourScreen("console_open")
 		if b and type(b.hide) == "function" then pcall(b.hide) end
 	end })
 
