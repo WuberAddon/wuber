@@ -1219,7 +1219,7 @@ local function paintWelcome(v)
 	v.title:SetText(w.title)
 	local th = math.ceil(N(v.title:GetStringHeight()) or 26)
 	local h = v.sub:SetPara(w.sub) or 40
-	local y = nudge and -(titleTop + th + 2 + h + 5) or -(titleTop + 26 + 6 + h + 10)
+	local y = nudge and -(titleTop + th + 2 + h + 5) or -(titleTop + th + 6 + h + 10)
 	for i, p in ipairs(v.points) do
 		p.icon:ClearAllPoints()
 		p.icon:SetPoint("TOPLEFT", v, "TOPLEFT", 24, y)

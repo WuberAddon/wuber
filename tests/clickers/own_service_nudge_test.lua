@@ -125,3 +125,23 @@ test("own_service_nudge: Show me and Close hide the nudge permanently per charac
 	ok(hasText(c3, "You know the job. Start your own service?"), "second character sees nudge once")
 	T.clean(w2)
 end)
+
+test("own_service_nudge: non-nudge welcome places points below wrapped deDE title and sub", function()
+	local w = T.newWorld()
+	w:setLocale("deDE")
+	local c = setupWarlock(w, T.BOB, { simple = true, clicksAll = 0 })
+	local v = c.W.Driver.ui.welcome
+	ok(v ~= nil and v:IsVisible(), "welcome card visible")
+	ok(not v.nudge:IsVisible(), "nudge hidden")
+	-- Simulate a 2-line wrapped German title (th = 48 > 26)
+	v.title:SetHeight(48)
+	v.title.GetStringHeight = function() return 48 end
+	v.paintedFor = nil
+	c.W.Driver.RefreshNow()
+	local th = v.title:GetStringHeight() or 0
+	ok(th > 26, "wrapped deDE title height > 26, got " .. tostring(th))
+	local subBottom = v.sub:GetBottom() or 0
+	local p1Top = v.points[1].text:GetTop() or 0
+	ok(subBottom > p1Top, ("points[1] (%s) must sit below sub (%s) when title wraps (th=%s)"):format(tostring(p1Top), tostring(subBottom), tostring(th)))
+	T.clean(w)
+end)
