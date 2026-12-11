@@ -4279,6 +4279,15 @@ L["Know a Warlock? Wuber is looking for summon drivers on this realm."] = "Зн�
 -- L["plural few: %d portals clicked this shift"] = "%d portals clicked this shift"
 
 
+-- [2.6.4 09a] translated in 08t
+-- L["Got an idea?"] = "Got an idea?"
+-- L["Tell us what would make Wuber better."] = "Tell us what would make Wuber better."
+-- L["Send feedback"] = "Send feedback"
+-- L["What would make Wuber better?"] = "What would make Wuber better?"
+-- L["The Wuber Helper sends it after you log out or /reload. Only your words and your Wuber version are sent."] = "The Wuber Helper sends it after you log out or /reload. Only your words and your Wuber version are sent."
+-- L["Sent next time the Wuber Helper runs."] = "Sent next time the Wuber Helper runs."
+-- L["Send an idea or feedback from inside the game. The Wuber Helper delivers it."] = "Send an idea or feedback from inside the game. The Wuber Helper delivers it."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L[" (not enough people there to click the portal yet)."] = " (там пока недостаточно людей, чтобы кликнуть по порталу)."
 -- L[" (where you stand)"] = " (где вы стоите)"
