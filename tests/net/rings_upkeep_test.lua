@@ -1004,3 +1004,106 @@ test("rings upkeep: a driver with 100 askers and a ring of 40 who changes her pr
 	eq(rings(a).stats().errors, 0, "no error inside the upkeep")
 	T.clean(w)
 end)
+
+---------------------------------------------------------------------------
+-- A ring member taken off today's push list gets her row back
+---------------------------------------------------------------------------
+
+-- members of a small ring who all asked me at once; the ring has told them (and taken them off today's push list)
+local function askedAndTold()
+	local w, a = lone()
+	local members = crowd(w, a, 1, 4)
+	for _, nm in ipairs(members) do w:inject(nm, "Q~1~0", "WHISPER", a) end
+	w:advance(40)
+	return w, a, members
+end
+
+test("rings upkeep: a ring member who asked and then stops being my target (the ring narrows to my place at 40 and she is elsewhere) still gets my next D from today's push", function()
+	local w, a = lone()
+	local far = crowd(w, a, 1, 1, "Orgrimmar")[1]
+	crowd(w, a, 2, 5)
+	w:inject(far, "Q~1~0", "WHISPER", a)
+	w:advance(30)
+	a.W.Char().price = 6000 -- a change: the ring tells her and takes her off today's push list
+	w:advance(20)
+	eq(rings(a).size(), 6, "a ring of 6, everybody")
+	crowd(w, a, 10, 40)
+	w:advance(10)
+	eq(rings(a).place(), SPOT, "the ring is my place now")
+	ok(not rings(a).isMember(a.W.Key(far)), "she is no longer a member")
+	local at = w.time
+	a.W.Char().price = 7000
+	w:advance(60)
+	eq(countSince(w, "D", far, at), 1, "she got my next D, once, from today's push")
+	eq(rings(a).stats().errors, 0, "no error inside the upkeep")
+	T.clean(w)
+end)
+
+test("rings upkeep: a ring member who asked, then says X herself (she rides now) and is no longer in what I told, still gets my X from today's push", function()
+	local w, a, members = askedAndTold()
+	a.W.Char().price = 6000 -- a change: the ring tells them and takes them off today's push list
+	w:advance(20)
+	w:inject(members[1], "X~1", "WHISPER", a)
+	w:advance(5)
+	eq(row(a, members[1]), nil, "her row is gone")
+	local at = w.time
+	T.goOffline(a)
+	w:advance(60)
+	eq(countSince(w, "X", members[1], at), 1, "she got my X, once")
+	for i = 2, 4 do eq(countSince(w, "X", members[i], at), 1, members[i] .. " got my X once") end
+	T.clean(w)
+end)
+
+test("rings upkeep: a ring member whose staged D was lost (evicted from the budget's staging) is told again by the ring, once", function()
+	local w, a, members = askedAndTold()
+	local victim = members[2]
+	rings(a).K.STAGED_WAIT = 60 -- (180 s in the build: the silent test members would be gone from the ring by then)
+	local RB = a.W.Mod("Net.RingBudget")
+	local prev, dropped = RB.offer, false
+	RB.offer = function(class, key, addr, kind, argsFn)
+		if class == "push" and key == a.W.Key(victim) and not dropped then dropped = true return true end -- taken, never sent
+		return prev(class, key, addr, kind, argsFn)
+	end
+	for _, nm in ipairs(members) do w:inject(nm, "Q~1~0", "WHISPER", a) end -- they ask again: today's push list
+	w:advance(30)
+	local at = w.time
+	a.W.Char().price = 7000
+	w:advance(100)
+	ok(dropped, "the offer to her was dropped once")
+	for _, nm in ipairs(members) do eq(countSince(w, "D", nm, at), 1, nm .. " got exactly one D for the change") end
+	T.clean(w)
+end)
+
+test("rings upkeep: a ring member whose D went out of the budget but was refused by the outbox is told again, once", function()
+	local w, a, members = askedAndTold()
+	if a.standIn then
+		print("SKIPPED: a refused send is only counted by the real outbox budget")
+		T.clean(w)
+		return
+	end
+	local victim = members[2]
+	local RB = a.W.Mod("Net.RingBudget")
+	local prev, failed = RB.offer, false
+	RB.offer = function(class, key, addr, kind, argsFn)
+		if class == "push" and key == a.W.Key(victim) and not failed then
+			return prev(class, key, addr, kind, function()
+				local args = argsFn()
+				if args ~= nil and not failed then
+					failed = true
+					local old = a.W.SendTo
+					a.W.SendTo = function() a.W.SendTo = old return false end -- the outbox refuses this one
+				end
+				return args
+			end)
+		end
+		return prev(class, key, addr, kind, argsFn)
+	end
+	for _, nm in ipairs(members) do w:inject(nm, "Q~1~0", "WHISPER", a) end
+	w:advance(30)
+	local at = w.time
+	a.W.Char().price = 7000
+	w:advance(60)
+	ok(failed, "the send to her was refused once")
+	for _, nm in ipairs(members) do eq(countSince(w, "D", nm, at), 1, nm .. " got exactly one D for the change") end
+	T.clean(w)
+end)
