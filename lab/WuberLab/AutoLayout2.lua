@@ -2515,6 +2515,22 @@ do
 	moreScreen("simple_home_empty_more", "Simple rider home, nobody online: More menu open (2.6.3 10c)", true)
 end
 
+screen({ id = "sheet_trophy_driving", side = "rider",
+	title = "Trophy shelf: Driving medals row",
+	need = gate("Trophy shelf (UI.OpenShelf, the tour's trips)", function(W)
+		return type(W.UI) == "table" and type(W.UI.OpenShelf) == "function" and haveTour("trips")
+	end),
+	run = function(w)
+		local r = runOf("trips")(w)
+		if r ~= true then return r end
+		w.UI.OpenShelf()
+		return true
+	end,
+	hide = function()
+		local b = tourScreen("trips")
+		if b and type(b.hide) == "function" then pcall(b.hide) end
+	end })
+
 ---------------------------------------------------------------------------
 -- pay_part: LAST of the rows on purpose
 ---------------------------------------------------------------------------

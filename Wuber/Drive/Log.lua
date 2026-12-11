@@ -8,7 +8,7 @@
 --   median, so one slow ride does not move it),
 --   DR.CountAuto, DR.CountWrong, DR.AutoRecord, DR.AutoRecordText,
 --   DR.CountRide (a full fare from a rider who left the group a moment ago: Drive.Queue's applyPaid),
---   DR.LogRating, DR.RatingSummary
+--   DR.LogRating, DR.RatingSummary, DR.MedalStats
 -- Internals: (none)
 -- Uses: (none)
 -- Later: (none)
@@ -181,6 +181,7 @@ function DR.LogRide(copper, name, how, price)
 	price = copperOf(price)
 	push(l.rides, table.concat({ now(), copper, field(name, 40), field(destNow(), 40), how == "m" and "m" or "t", price }, ","), MAX_LINES.rides)
 	changed()
+	if copper > 0 and W.CheckMilestones then W.Safe("milestones", W.CheckMilestones) end
 end
 
 function DR.LogTeamRide(copper, name, cashierKey, payeeKey)
@@ -213,6 +214,7 @@ function DR.LogRating(rideId, buyer, stars)
 	end
 	push(list, table.concat({ now(), stars, rideId, who }, ","), MAX_LINES.ratings)
 	changed()
+	if stars >= 5 and W.CheckMilestones then W.Safe("milestones", W.CheckMilestones) end
 	return true
 end
 
@@ -1246,6 +1248,78 @@ local function prune(map)
 	for i = 1, #keys - MAX_HOURS do map[keys[i]] = nil end
 end
 
+-- (2.6.4, step 06a) Driver medal stats read from the account's own log (nothing sent).
+function DR.MedalStats()
+	local l = log()
+	local out = { paidRides = 0, hasShift = false, maxShift = 0, hasTip = false, fiveStars = false,
+		riders = 0, nightShift = false, farPost = false, places = 0, rushHour = false }
+	if not l then return out end
+	local sh = type(l.shift) == "table" and l.shift or nil
+	local shStart = sh and tonumber(sh.start) or nil
+	local shStop = shStart and (tonumber(sh.stop) or now()) or nil
+	local shiftPaid, byDay = 0, {}
+	local riders, places, times = {}, {}, {}
+	local offset = serverNow() - now()
+	eachRide(l.rides, 0, function(at, copper, parts)
+		if copper <= 0 then return end
+		out.paidRides = out.paidRides + 1
+		times[#times + 1] = at
+		if not out.hasTip and tipOf(copper, parts) > 0 then out.hasTip = true end
+		local rname = parts[1]
+		if rname and rname ~= "" and W.Key then
+			local rk = W.Key(rname)
+			if rk and rk ~= "" and not riders[rk] then
+				riders[rk] = true
+				out.riders = out.riders + 1
+			end
+		end
+		local place = parts[2]
+		if place and place ~= "" then
+			if not out.farPost and W.PlaceFamily and W.PlaceFamily(place) ~= "city" then out.farPost = true end
+			if W.PlaceKey then
+				local pk = W.PlaceKey(place)
+				if pk and pk ~= "" and not places[pk] then
+					places[pk] = true
+					out.places = out.places + 1
+				end
+			end
+		end
+		if not out.nightShift and type(date) == "function" then
+			local h = hourOf(at + offset)
+			if h and h >= 0 and h < 5 then out.nightShift = true end
+		end
+		if shStart and at >= shStart and at <= shStop then
+			shiftPaid = shiftPaid + 1
+		elseif not shStart or at < shStart then
+			local dk = type(date) == "function" and date("%Y%m%d", at) or tostring(math.floor(at / 86400))
+			byDay[dk] = (byDay[dk] or 0) + 1
+		end
+	end)
+	local maxPre = 0
+	for _, n in pairs(byDay) do if n > maxPre then maxPre = n end end
+	out.maxShift = math.max(shiftPaid, maxPre)
+	if shiftPaid >= 1 then
+		out.hasShift = true
+	elseif out.paidRides >= 1 and type(l.open) == "table" then
+		for _, m in pairs(l.open) do
+			if (tonumber(m) or 0) > 0 then out.hasShift = true break end
+		end
+	end
+	if #times >= 3 then
+		table.sort(times)
+		for i = 1, #times - 2 do
+			if times[i + 2] - times[i] <= 1200 then out.rushHour = true break end
+		end
+	end
+	for _, line in ipairs(type(l.ratings) == "table" and l.ratings or {}) do
+		if type(line) == "string" then
+			local s = tonumber(line:match("^[^,]+,([^,]+),"))
+			if s and s >= 5 then out.fiveStars = true break end
+		end
+	end
+	return out
+end
+
 -- What login does to the log (also for tests): old hours and lines over the caps go.
 function DR.LogPrune()
 	local l = log()
@@ -1257,4 +1331,11 @@ end
 W.OnLogin(function()
 	DR.LogPrune()
 	W.Every(5, DR.LogTick)
+	W.After(1, function()
+		local db = W.db
+		if type(db) == "table" and db.driveMedalsFor ~= "2.6.4" then
+			db.driveMedalsFor = "2.6.4"
+			if W.CheckMilestones then W.Safe("milestones", W.CheckMilestones, true) end
+		end
+	end)
 end)
